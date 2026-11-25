@@ -50,6 +50,11 @@ export type OptionsExpiryDayCopy = Readonly<{
    */
   scope: string
   /**
+   * 更早的到期没有规模记录（定稿表 `historyNote`）：详情正文里**单独一行**，不并进 `caveat`、
+   * 也不进 ⓘ。它与状态无关（讲的是「更早的没有」），所以在状态判断**之前**算好、四个状态都出。
+   */
+  historyLine: string
+  /**
    * 各腿的金额与占比，顺序固定 BTC → ETH。
    *
    * `available` 两条都在；`unreadable` / `missing-underlying-price` **有几条出几条**（契约允许
@@ -138,11 +143,14 @@ export function optionsExpiryDayCopy(
   // 同一个词一行只说一次：已经压在缺的那条腿上，行尾就不再重复。
   const word = legs.some((leg) => leg.word !== undefined) ? undefined : stateWord
   const scope = resolveKey(`${optionsExpiryCopyBase}.scopeSentence`)
+  // 与状态无关：先算好，四个分支都带上。
+  const historyLine = resolveKey(`${optionsExpiryCopyBase}.historyNote`)
   if (entry.state !== 'available') {
     return {
       state: entry.state,
       label,
       scope,
+      historyLine,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
     }
@@ -155,6 +163,7 @@ export function optionsExpiryDayCopy(
     state: entry.state,
     label,
     scope,
+    historyLine,
     legs,
     helpLines: [...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
   }

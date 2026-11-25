@@ -102,6 +102,13 @@ describe('options expiry day copy', () => {
     }
   })
 
+  /** 更早的到期没有规模记录（定稿表 `historyNote`）：正文单独一行，四个状态都出——与状态无关。 */
+  it('carries the history note in every state, outside the state decision', () => {
+    for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      expect(copy({ state }).historyLine, state).toBe(calendarText.optionsExpiry.historyNote)
+    }
+  })
+
   /** 详情第一句（定稿表 `scopeSentence`，PRD §2④）：四个状态都出，且是正文那一份。 */
   it('carries the scope sentence as the detail’s first line, in every state', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {

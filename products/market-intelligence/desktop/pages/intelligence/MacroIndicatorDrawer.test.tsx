@@ -373,6 +373,37 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 更早的到期没有规模记录（定稿表 `historyNote`）：正文里**紧跟范围句**的单独一行。
+   *
+   * 一条钉三件事：① 这句在、且是范围句的下一行，与它同级同字号；② 只在正文出现一次——
+   * ⓘ 里没有它，`caveat` 不重复它；③ 它不承担趋势口径（不出现「趋势／较上次／分位／高位」）。
+   */
+  it('prints the history note right under the scope sentence, once, and claims no trend', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    const history = calendarText.optionsExpiry.historyNote
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000 }, eth: { notionalUsd: 300_000_000 }, totalNotionalUsd: 1_500_000_000
+      }) })
+    const scope = document.body.querySelector('[data-day-expiry-scope]')
+    const note = document.body.querySelector('[data-day-expiry-history]')
+    expect(note?.textContent).toBe(history)
+    // ① 正文顺序是「范围句 → 历史说明」。
+    expect(scope?.nextElementSibling).toBe(note)
+    expect(note?.className).toContain('mk-dayexpiry__history')
+    // 同级同字号：它用的是范围句那条规则（同一个类），不是另抄一份字号。
+    expect(note?.classList.contains('mk-dayexpiry__scope')).toBe(true)
+    // ③ 不承担趋势口径。
+    expect(document.body.textContent).not.toMatch(/趋势|较上次|分位|高位/u)
+    // ② 只在正文出现一次；点开 ⓘ 之后仍然只有一处（说明它不在 ⓘ、caveat 也没重复）。
+    expect(document.body.textContent?.split(history).length).toBe(2)
+    const info = [...document.body.querySelectorAll<HTMLElement>('[data-day-expiry] button')]
+    await act(async () => info[0]?.click())
+    expect(document.body.textContent?.split(history).length).toBe(2)
+  })
+
+  /**
    * 详情第一句（定稿表 `scopeSentence`，PRD §2④）：范围写死在这一句里，**正文档**——不是灰注，
    * 也不塞进 ⓘ（那颗 ⓘ 里只有快照时刻与单所口径两句）。四个状态都出：读不到时更需要说清范围。
    */
@@ -383,9 +414,11 @@ describe('key-indicator drawer', () => {
         optionsExpiry: expiry({ state: entry }) })
       const scope = document.body.querySelector('[data-day-expiry-scope]')
       expect(scope?.textContent, entry).toBe(calendarText.optionsExpiry.scopeSentence)
-      // 排在数字那一块之前：读者先看到范围，再看规模。
+      // 顺序：范围句 → 历史说明 → 数字块（读者先看到范围与「更早的没有记录」，再看规模）。
+      const note = document.body.querySelector('[data-day-expiry-history]')
       const row = document.body.querySelector('[data-day-expiry]')
-      expect(scope !== null && row !== null && scope.nextElementSibling === row, entry).toBe(true)
+      expect(scope?.nextElementSibling, entry).toBe(note)
+      expect(note?.nextElementSibling, entry).toBe(row)
     }
   })
 
