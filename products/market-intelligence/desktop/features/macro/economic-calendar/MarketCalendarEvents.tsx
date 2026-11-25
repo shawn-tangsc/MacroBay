@@ -128,7 +128,9 @@ export function MarketCalendarInspector({ event, source, text }: { event: Market
           : <>{calendarDisplayDate(event.scheduledAt, timeZone)} {calendarDisplayTime(event.scheduledAt, timeZone)} {timeZoneLabel}</>}
       </dd></div>
       <div><dt>{text.market.observed}</dt><dd>{formatTime(event.sourceObservedAt, 'second')}</dd></div>
-      <div><dt>{text.details.source}</dt><dd data-market-country>{calendarCountryLabel(event, text)} · {sourceLabel(text, event.source)}</dd></div>
+      {/* 国家位可能是**空**（`GLB` 这类没有国家的辖区，判据在 `calendarCountryLabel` 一处）：
+          空的时候只写来源，别留一个「 · 」在前面——那看起来像丢了一格数据。 */}
+      <div><dt>{text.details.source}</dt><dd data-market-country>{[calendarCountryLabel(event, text), sourceLabel(text, event.source)].filter(Boolean).join(' · ')}</dd></div>
       {/* 源没给重要性就是「未提供」：不许挑一档顶上去（读者会以为那是源的判断）。 */}
       <div data-market-importance><dt>{text.details.importance}</dt><dd>{event.importance === undefined
         ? text.market.missingValue
