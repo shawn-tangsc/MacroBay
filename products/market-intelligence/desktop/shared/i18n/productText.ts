@@ -1117,12 +1117,15 @@ mi: miText['zh-CN'],
             newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
           },
           calendar: {
-            /* R47 休市标记（界面设计定稿表 2026-11-25，本组 17 键）：
+            /* R47 休市标记（界面设计定稿表 v5，本组 19 键）：
                主句三键互斥、一天只出一条；同一天两类都成立时主句取 closed，假日名进 ⓘ。
                `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀；
                源没给时刻就用不带时刻的 `earlyClose` / `lateOpen`——**不许编时刻、不许留占位**。
                `{dayType}` 只从 `dayType.*` 闭集取词，未知码一律 `generic`，绝不把码印给读者。
-               `markersOff` 是**视图级**提示（源被读者关掉时不按天画），`unreadable` 才是按天的主句。 */
+               `markersOff` 是**视图级**提示（源被读者关掉时不按天画），`unreadable` 才是按天的主句。
+               ⓘ 的拼法固定：`note.holiday` + `note.join` + 交易所句（`note.marketOpen` /
+               `note.earlyClose` / `note.lateOpen`），假日在前；连接符也是键，组件不许硬编码标点。
+               `note.holiday` 是**中性子句**：不许加「开市 / 休市 / 照常」，那天开不开由交易所句说。 */
             holiday: {
               closed: '美股休市 · 加密照常交易',
               holidayOpen: '美国联邦假日 · 加密照常交易',
@@ -1135,7 +1138,9 @@ mi: miText['zh-CN'],
               markersOffNote: '「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。',
               note: {
                 closed: '纽约证券交易所休市（{dayType}）。加密交易所 24/7 照常。',
-                holidayOpen: '美国联邦假日：{name}。纽约证券交易所照常开市。',
+                holiday: '美国联邦假日：{name}',
+                marketOpen: '纽约证券交易所照常开市。',
+                join: '；',
                 merged: '美国联邦假日：{name}；纽约证券交易所休市（{dayType}）。',
                 unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
                 earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
@@ -2930,7 +2935,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             newsInterpretationResult: analysisNewsInterpretationResultText['en-US']
           },
           calendar: {
-            /* R47 closure markers (UI copy table, 2026-11-25; 17 keys in this group):
+            /* R47 closure markers (UI copy table v5; 19 keys in this group):
                the three main sentences are mutually exclusive and a day prints exactly one;
                when both facts hold the closure wins and the holiday name goes into the ⓘ.
                `{time}` is **exchange local time**, printed as the source gave it, never converted
@@ -2938,7 +2943,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                the no-time key is used — never invent a time and never leave a placeholder.
                `{dayType}` only comes from the `dayType.*` closed set; an unknown code prints
                `generic`, never the code itself. `markersOff` is **view-level** (a source the reader
-               turned off is not drawn per day); `unreadable` is the per-day sentence. */
+               turned off is not drawn per day); `unreadable` is the per-day sentence.
+               The ⓘ is always `note.holiday` + `note.join` + an exchange sentence
+               (`note.marketOpen` / `note.earlyClose` / `note.lateOpen`), holiday first; the joiner
+               is a key too, so no component hardcodes the mark. `note.holiday` is a **neutral
+               clause**: no open / closed / as-usual wording — the exchange sentence says that. */
             holiday: {
               closed: 'US markets closed · Crypto trades as usual',
               holidayOpen: 'US federal holiday · Crypto trades as usual',
@@ -2951,7 +2960,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               markersOffNote: 'The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.',
               note: {
                 closed: 'The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.',
-                holidayOpen: 'US federal holiday: {name}. The New York Stock Exchange trades normally.',
+                holiday: 'US federal holiday: {name}',
+                marketOpen: 'The New York Stock Exchange trades normally.',
+                join: '; ',
                 merged: 'US federal holiday: {name}; the New York Stock Exchange is closed ({dayType}).',
                 unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
                 earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',

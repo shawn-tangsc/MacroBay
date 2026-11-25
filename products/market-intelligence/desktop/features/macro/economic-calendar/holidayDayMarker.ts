@@ -1,15 +1,18 @@
 import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
- * 一天的休市标记：**主句一条、ⓘ 一段**（R47 文案键定稿表 + 界面设计四条）。
+ * 一天的休市标记：**主句一条、ⓘ 一到两段**（R47 文案键定稿表 v5 + 界面设计四条）。
  *
- * 三条硬判据都在这里、也只有一处：
+ * 四条硬判据都在这里、也只有一处：
  * 1. **优先级**：休市 > 半日市 / 延后开市 > 联邦假日，一天只出一条主句；同一天两类都成立时
  *    主句取休市、假日名进 ⓘ（`note.merged`）——绝不把两件事拼进一句，也不并排两条主句。
  * 2. **源没给时刻就不出时刻**：`earlyClose` / `lateOpen` 用不带时刻的键，参数为空；
  *    这里**没有任何默认时刻**（`09:30` / 常规开盘 / `{time}` 占位都不存在）。
  * 3. `{dayType}` 是**闭集词**（另一个键），不是源里的码：未知码一律 `dayType.generic`，
  *    绝不把 `full` 这类码印给读者。
+ * 4. **ⓘ 的拼法固定**：`note.holiday` + `note.join` + 交易所句（`note.marketOpen` /
+ *    `note.earlyClose` / `note.lateOpen`），假日在前。连接符也是键，渲染处照 `noteJoinKey`
+ *    取句子来连，**不许自己写标点**。假日子句是中性的（不说开/关），那天开不开只由交易所句说。
  *
  * `markersOff` **不是日标记**：源被读者关掉时每天都会命中，按天画就是一个月三十条噪音。
  * 它由 `holidayMarkersOffCopy()` 单独给出，挂在视图一级。
@@ -20,14 +23,21 @@ const key = (suffix: string): string => `${holidayCopyBase}.${suffix}`
 
 export type HolidayMarkerParams = Readonly<Record<string, string>>
 
+/** ⓘ 的一段：一个键 + 它自己的占位（目前只有 `{name}` / `{time}`，都是源给的值）。 */
+export type HolidayNoteSegment = Readonly<{
+  key: string
+  params?: HolidayMarkerParams
+}>
+
 export type HolidayDayMarker = Readonly<{
   /** 主句键；一天只这一条。 */
   mainKey: string
   /** 主句占位：**只有源给的值**（目前只有 `{time}`，交易所当地 `HH:MM`，原样印）。 */
   mainParams: HolidayMarkerParams
-  /** ⓘ 的那一段；没有合适的键时缺席（宁可不写，也不拼一句假话）。 */
-  noteKey?: string
-  noteParams?: HolidayMarkerParams
+  /** ⓘ 的各段，按顺序渲染；没有合适的键时缺席（宁可不写，也不拼一句假话）。 */
+  noteSegments?: readonly HolidayNoteSegment[]
+  /** 段间连接符的键；有段落就一定有（一段时用不上，只为让渲染处不必分叉）。 */
+  noteJoinKey?: string
   /**
    * `{dayType}` 的**取值键**：由渲染处解析成闭集里的词再填。
    * 不在这里塞词，是因为文案表是文案的唯一出处。
@@ -35,43 +45,76 @@ export type HolidayDayMarker = Readonly<{
   noteDayTypeKey?: string
 }>
 
+const noteJoinKey = key('note.join')
+
+function notes(...segments: readonly HolidayNoteSegment[]): Readonly<{
+  noteSegments: readonly HolidayNoteSegment[]
+  noteJoinKey: string
+}> {
+  return Object.freeze({ noteSegments: Object.freeze(segments), noteJoinKey })
+}
+
+/**
+ * 假日那一句：中性子句，只说「是哪一天」，**不碰开市/休市**。
+ * 源没给名字（空串）时这一句整段省掉——不写「未知假日」，也不降级成「休市」（那会把半日市说成休市）。
+ */
+function holidaySegment(note: MarketCalendarDayNote): HolidayNoteSegment | undefined {
+  const name = note.holiday?.name.trim()
+  if (name === undefined || name === '') return undefined
+  return Object.freeze({ key: key('note.holiday'), params: Object.freeze({ name }) })
+}
+
 /** 半日市 / 延后开市 / 休市 → 一天一条主句；没有交易所事件时才是联邦假日。 */
 export function holidayDayMarker(note: MarketCalendarDayNote | undefined): HolidayDayMarker | undefined {
   if (note === undefined) return undefined
   if (note.closed !== undefined) {
     const noteDayTypeKey = holidayDayTypeKey(note.closed.dayType)
     return note.holiday === undefined
-      ? Object.freeze({ mainKey: key('closed'), mainParams: {}, noteKey: key('note.closed'), noteParams: {}, noteDayTypeKey })
+      ? Object.freeze({
+        mainKey: key('closed'), mainParams: Object.freeze({}),
+        ...notes({ key: key('note.closed'), params: {} }), noteDayTypeKey
+      })
       : Object.freeze({
-        mainKey: key('closed'), mainParams: {},
-        noteKey: key('note.merged'), noteParams: { name: note.holiday.name }, noteDayTypeKey
+        mainKey: key('closed'), mainParams: Object.freeze({}),
+        ...notes({ key: key('note.merged'), params: { name: note.holiday.name } }), noteDayTypeKey
       })
   }
+  const holiday = holidaySegment(note)
   if (note.earlyClose !== undefined) {
     const time = note.earlyClose.closeLocal
     // 源没给时刻：主句用不带时刻的键，参数为空——不许补一个默认收盘时间。
-    if (time === undefined) return Object.freeze({ mainKey: key('earlyClose'), mainParams: {} })
+    // ⓘ 里只剩得下假日那一句时也要留：那天是假日这件事本身仍然成立。
+    if (time === undefined) {
+      return Object.freeze({
+        mainKey: key('earlyClose'), mainParams: Object.freeze({}),
+        ...(holiday === undefined ? {} : notes(holiday))
+      })
+    }
+    // ⓘ 里写明「交易所当地时间」：主句不换算读者时区，这一句是配套，缺它就是歧义。
+    const exchange = { key: key('note.earlyClose'), params: { time } }
     return Object.freeze({
-      mainKey: key('earlyCloseAt'), mainParams: { time },
-      // ⓘ 里写明「交易所当地时间」：主句不换算读者时区，这一句是配套，缺它就是歧义。
-      noteKey: key('note.earlyClose'), noteParams: { time }
+      mainKey: key('earlyCloseAt'), mainParams: Object.freeze({ time }),
+      ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
     })
   }
   if (note.lateOpen !== undefined) {
     const time = note.lateOpen.openLocal
     // 显式标注：三元表达式里 `{}` 会被推成 `{ time?: undefined }`，不满足「只有字符串参数」的形状。
     const mainParams: HolidayMarkerParams = time === undefined ? {} : { time }
+    // 这句 ⓘ 不带占位：没有时刻时它照样成立（并写明是交易所当地时间）。
+    const exchange = { key: key('note.lateOpen'), params: {} }
     return Object.freeze({
       mainKey: key(time === undefined ? 'lateOpen' : 'lateOpenAt'),
       mainParams,
-      // 这句 ⓘ 不带占位：没有时刻时它照样成立（并写明是交易所当地时间）。
-      noteKey: key('note.lateOpen'), noteParams: {}
+      ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
     })
   }
   if (note.holiday !== undefined) {
+    const marketOpen: HolidayNoteSegment = { key: key('note.marketOpen'), params: {} }
     return Object.freeze({
-      mainKey: key('holidayOpen'), mainParams: {},
-      noteKey: key('note.holidayOpen'), noteParams: { name: note.holiday.name }
+      mainKey: key('holidayOpen'), mainParams: Object.freeze({}),
+      // 名字读不到时只剩交易所那一句，但主句照出：那天是假日这件事仍然成立。
+      ...notes(...(holiday === undefined ? [marketOpen] : [holiday, marketOpen]))
     })
   }
   return undefined
@@ -84,7 +127,10 @@ export function holidayDayTypeKey(dayType: string | undefined): string {
 
 /** 读不到：源开着但这一年没拉到。**按天**出现（与「被读者关掉」分开）。 */
 export function holidayUnreadableMarker(): HolidayDayMarker {
-  return Object.freeze({ mainKey: key('unreadable'), mainParams: {}, noteKey: key('note.unreadable'), noteParams: {} })
+  return Object.freeze({
+    mainKey: key('unreadable'), mainParams: Object.freeze({}),
+    ...notes({ key: key('note.unreadable'), params: {} })
+  })
 }
 
 /**
