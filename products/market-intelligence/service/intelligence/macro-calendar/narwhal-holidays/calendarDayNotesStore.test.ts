@@ -35,7 +35,8 @@ describe('day notes storage', () => {
       expect(names).toContain('mi_calendar_day_note_fetch')
       const versions = (storage.database.prepare('select version from mi_macro_calendar_migrations order by version').all() as { version: number }[])
         .map((row) => row.version)
-      expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22])
+      // 22 = R47 两张休市表；23 = R46 的到期快照表（后落的顺延）。
+      expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23])
       // 二次 ensure 不报错、也不多一行版本。
       migrateMacroCalendarSchema(storage.database)
       expect(storage.database.prepare('select count(*) n from mi_macro_calendar_migrations where version = 22').get()).toEqual({ n: 1 })
