@@ -218,7 +218,8 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
             {/* 来源位（PRD §2② / Chief 2026-11-25）：标覆盖范围的是**卡片与详情**，月格只有数字。
                 值和别的文案一样由 `optionsExpiryTotalCopy` 一处给出，卡片不另解一遍键。 */}
             <em className="mi-calendar-card__row-expiry-venue" data-options-expiry-venue>{expiryCopy.venue}</em>
-            <span className="mi-calendar-card__row-expiry-label">{expiryCopy.label}</span>
+            {/* **卡片不印 `sizeLabel`**（Chief 2026-11-25）：标签自己就带「Deribit」，和上面的来源位并排
+                就是一行两个 Deribit。规模标签留给抽屉，卡片这一行只说「仅 Deribit」+ 数字。 */}
             <span className="mi-calendar-card__row-expiry-value">{expiryCopy.value}</span>
             {expiryCopy.help === undefined ? null : helpTrigger({ text: expiryCopy.help })}
           </span> : null}

@@ -251,7 +251,8 @@ it('prints the two-leg total on the day’s own row, never a single leg', async 
   const cell = host.querySelector('[data-calendar-options-expiry]')
   expect(cell?.getAttribute('data-calendar-options-expiry')).toBe('available')
   expect(cell?.textContent).toContain(formatDashboardNotional(total))
-  expect(cell?.textContent).toContain(expiryText.sizeLabel)
+  // 卡片**不印**规模标签（Chief 2026-11-25）：标签自带 Deribit，与来源位并排就是一行两个 Deribit。
+  expect(cell?.textContent).not.toContain(expiryText.sizeLabel)
   // 单条腿的数不许出现在这一行（那会被读成全量）。
   expect(cell?.textContent).not.toContain(formatDashboardNotional(800_000_000))
   host.remove()
@@ -310,9 +311,10 @@ it('draws one row for the expiry day, with the name appearing once', async () =>
   const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
     upcomingWithExpiryRow)
   expect(host.querySelectorAll('.mi-calendar-card__row')).toHaveLength(1)
-  // 名字与规模各只出现一次（同一天一行、一行一个名字）。
+  // 名字、来源位、金额各只出现一次（同一天一行、一行一个名字）。
   expect((host.textContent ?? '').split(expiryText.title.monthly).length).toBe(2)
-  expect((host.textContent ?? '').split(expiryText.sizeLabel).length).toBe(2)
+  expect((host.textContent ?? '').split(expiryText.venueOnly).length).toBe(2)
+  expect((host.textContent ?? '').split(formatDashboardNotional(1_200_000_000)).length).toBe(2)
   host.remove()
 })
 
@@ -347,6 +349,23 @@ it('keeps the expiry amount and its ⓘ whole in a narrow column', async () => {
     .toBe(formatDashboardNotional(1_200_000_000))
   expect(block?.querySelector('[data-options-expiry-venue]')?.textContent).toBe(expiryText.venueOnly)
   expect(block?.querySelector('button[aria-label]')).not.toBeUndefined()
+  host.remove()
+})
+
+/**
+ * 没有国家这一回事的行（期权到期的辖区 `GLB`）：国家位**留空**（PRD §2①）。
+ *
+ * 判据在共享 helper 里（`calendarCountryLabel`），这条断的是**卡片真的走了它**——卡片自己再补一段
+ * `?? 未知国家` 的话，「GLB」或「未知国家」就会印在这一格上，而当日列表与抽屉是另一套。
+ */
+it('leaves the country cell blank on a row that has no country, instead of printing the code', async () => {
+  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [expiryRow({ countryCode: 'GLB' })], state: 'available' }}
+    state="ready" sourcesState="available" calendarExtras={{ today: '2026-10-13' }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  expect(host.querySelector('[data-country]')?.textContent).toBe('')
+  // 也不许造一个「全球」出来，更不许把码印给读者。
+  expect(host.textContent).not.toContain('GLB')
+  expect(host.textContent).not.toContain('全球')
   host.remove()
 })
 

@@ -28,4 +28,19 @@ describe('calendarCountryLabel', () => {
     expect(calendarCountryLabel({}, text)).toBe('未知国家')
     expect(calendarCountryLabel({ countryName: undefined, countryCode: undefined }, text)).toBe('未知国家')
   })
+
+  /**
+   * 例外：**没有国家这一回事**的行——期权到期的辖区是 `GLB`（全球，不是某个国家）。
+   *
+   * PRD §2①：国家栏留空、不造「全球」。`GLB` 印出来读者看不懂；造一个「全球」是替产品编一个
+   * 它还没有的层级。这一条钉的是**回落路径本身**：卡片、当日列表、抽屉三处都只调这个函数，
+   * 所以「哪个界面漏了」在纯函数这一层就先红，不用三个组件各赌一次。
+   */
+  it('leaves the cell blank for a row that has no country at all', () => {
+    expect(calendarCountryLabel({ countryCode: 'GLB' }, text)).toBe('')
+    // 名字也救不回来：这一格是「没有这件事」，不是「不知道是哪国」（那才是「未知国家」）。
+    expect(calendarCountryLabel({ countryName: '全球', countryCode: 'GLB' }, text)).toBe('')
+    // 别的辖区照旧回落，不因为这条例外把原码整片放空。
+    expect(calendarCountryLabel({ countryCode: 'DE' }, text)).toBe('DE')
+  })
 })
