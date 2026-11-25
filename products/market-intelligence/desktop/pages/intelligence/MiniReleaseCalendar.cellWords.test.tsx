@@ -166,16 +166,23 @@ describe('the mini calendar puts one holiday word on the date row', () => {
    * 而半日市、延后开市、假日都照常开市——压底会把它们读成休市；灰度下靠「有字 + 灰底」
    * 两条线索同时表达，不只靠颜色。
    *
-   * 断言的是规则集合：整个样式表里只有 `[data-cell-word='closed']` 这一条底色规则，且底色走 token
-   * （字面量色值是门禁）。给另外三个词加底色、或把灰底换成硬编码色值，这条即红。
+   * 两件事一起钉：
+   * 1. 规则集合：整个样式表里只有 `[data-cell-word='closed']` 这一条底色规则，颜色走 token；
+   * 2. **叠加、不是覆盖**：用 `background-image` + `linear-gradient`，不动 `background-color`——
+   *    否则「今天」的浅色底与「选中」的强调底会被灰底整块盖掉（Chief 2026-11-26 定的口径）。
+   *    写成 `background:` 简写（会重置 background-color）即红。
    */
-  it('sinks only the exchange-closed cell, with a token colour', () => {
+  it('sinks only the exchange-closed cell, layered over today and selection with a token colour', () => {
     const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
     const sunk = [...styles.matchAll(/\.mk-minical__day\[data-cell-word='([a-zA-Z]+)'\]\s*\{([^}]*)\}/g)]
       .map(match => ({ word: match[1]!, body: match[2]! }))
     expect(sunk.map(rule => rule.word)).toEqual(['closed'])
     const body = sunk[0]!.body
-    expect(body).toContain('background:')
+    // 叠加层：只写背景图，不写简写（简写会把「今天 / 选中」的底色一起重置掉）。
+    expect(body).toContain('background-image:')
+    expect(body).toContain('linear-gradient(')
+    expect(body).not.toMatch(/background:/)
+    expect(body).not.toContain('background-color')
     expect(body).toMatch(/var\(--/)
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
     expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
