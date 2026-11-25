@@ -1117,23 +1117,24 @@ mi: miText['zh-CN'],
             newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
           },
           calendar: {
-            /* R47 休市标记（界面设计定稿表 v7，本组 22 键）：
+            /* R47 休市标记（界面设计定稿表 v7，本组 24 键）：
                主句三键互斥、一天只出一条；同一天两类都成立时主句取 closed，假日名进 ⓘ。
-               `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀；
-               源没给时刻就用不带时刻的 `earlyClose` / `lateOpen`——**不许编时刻、不许留占位**。
+               `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀。
+               **源没给时刻（缺失或空串），整条 ⓘ 不出现**：ⓘ 带的是交易所的钟点，没有钟点就没有
+               要解释的东西；主句改用不带时刻的 `earlyClose` / `lateOpen`，事实没丢。不许编时刻、
+               不许留占位，也不另存「不带时刻」的变体。
                `{dayType}` 只从 `dayType.*` 闭集取词，未知码一律 `generic`，绝不把码印给读者。
                `markersOff` 是**视图级**提示（源被读者关掉时不按天画），`unreadable` 才是按天的主句。
                ⓘ 的拼法固定：`note.holiday` + `note.join` + 交易所句（`note.marketOpen` /
-               `note.earlyClose` / `note.lateOpen`），假日在前；连接符也是键，组件不许硬编码标点。
-               `note.holiday` 是**中性子句**：不许加「开市 / 休市 / 照常」，那天开不开由交易所句说。
-               假日名读不到时用 `note.holidayNoName` 顶替那一句（不带冒号、不带占位），ⓘ 仍是两句，
-               「这天是假日」这个事实不能丢。
-               英文那三句交易所句（`marketOpen` / `earlyClose` / `lateOpen`）**小写开头**，因为它们
-               只跟在连接符后面（定稿表 v6）；没有假日的半日市 / 延后开市那天，ⓘ 独占一段，
-               改取大写版 `note.earlyCloseAlone` / `note.lateOpenAlone`（定稿表 v7）——两把键除首字母
-               大小写外与各自的小写版**逐字相同**（中文两键完全一致），改一句没改另一句就是红的。
-               `marketOpen` 没有独占版：它只出现在「假日 + 照常开市」那天，永远在连接符后面。
-               渲染时不许自己转大写——文案表才是读者看到的那句话的唯一出处。 */
+               `note.earlyClose` / `note.lateOpen`），假日在前。连接符是**句号**（中文 `。`、
+               英文 `. `）：每段自己起句，所以三句交易所句一律**大写开头**，同一句话只存一个键。
+               不许 `toUpperCase()` / 拼首字母补大小写，也不许用分号当连接符。
+               `note.holiday` 是**中性子句**：不许加「开市 / 休市 / 照常」，那天开不开由交易所句说；
+               假日名读不到时用 `note.holidayNoName` 顶替那一句（不带冒号、不带占位），ⓘ 仍是两句。
+               `cell.*` 是**月格短词**（只放在日期格那一小行）：每个词都带主体（「美股」/「美国联邦」），
+               因为月格里没有地方写「加密照常交易」——光秃秃的「休市」会被加密读者读成全都停了。
+               它们是主句的压缩，半日市那个词**不带时刻**。没有 `cell.unreadable`：整年表拉不到时
+               月格一个词都不铺，由视图一级的 `unreadable`（「休市信息暂时读不到」）交代。 */
             holiday: {
               closed: '美股休市 · 加密照常交易',
               holidayOpen: '美国联邦假日 · 加密照常交易',
@@ -1149,14 +1150,14 @@ mi: miText['zh-CN'],
                 holiday: '美国联邦假日：{name}',
                 holidayNoName: '美国联邦假日',
                 marketOpen: '纽约证券交易所照常开市。',
-                join: '；',
-                merged: '美国联邦假日：{name}；纽约证券交易所休市（{dayType}）。',
+                join: '。',
+                merged: '美国联邦假日：{name}。纽约证券交易所休市（{dayType}）。',
                 unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
                 earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
-                earlyCloseAlone: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
-                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。',
-                lateOpenAlone: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
+                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
               },
+              /* 月格那一小行只放这四个词：主句的压缩，主体不省、时刻不带。 */
+              cell: { closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日' },
               dayType: { holiday: '假日', generic: '休市' }
             },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
@@ -2946,7 +2947,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             newsInterpretationResult: analysisNewsInterpretationResultText['en-US']
           },
           calendar: {
-            /* R47 closure markers (UI copy table v7; 22 keys in this group):
+            /* R47 closure markers (UI copy table v7; 24 keys in this group):
                the three main sentences are mutually exclusive and a day prints exactly one;
                when both facts hold the closure wins and the holiday name goes into the ⓘ.
                `{time}` is **exchange local time**, printed as the source gave it, never converted
@@ -2961,13 +2962,20 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                clause**: no open / closed / as-usual wording — the exchange sentence says that.
                An unreadable holiday name uses `note.holidayNoName` in its place (no colon, no
                placeholder), so the ⓘ stays two sentences and the fact is not lost.
-               The three exchange sentences start **lowercase** because they only ever follow the
-               joiner (v6); on a half day or a delayed open with no federal holiday the ⓘ is one
-               standalone paragraph, so it takes the capitalised `note.earlyCloseAlone` /
-               `note.lateOpenAlone` instead (v7). Those two keys are the lowercase ones with only
-               the first letter changed (identical in Chinese); edit one and not the other and the
-               guard goes red. `marketOpen` has no standalone twin: it never leaves the joiner.
-               Never upper-case at render time — the copy table is what the reader sees. */
+               The joiner is a **full stop** (Chinese `。`, English `. `): each clause stands as its
+               own sentence, so all three exchange sentences start **capitalised** and every
+               sentence is stored exactly once — there is no standalone-only twin, no `toUpperCase()`
+               and no first-letter patching, and a semicolon must never be the joiner.
+               When the source gave no time (missing or empty string) the **whole ⓘ is absent**: it
+               carries the exchange clock time, and with no clock time there is nothing to explain;
+               the timeless main sentence already states the fact. Never invent a time, never leave a
+               placeholder, and never store a second no-time variant.
+               `cell.*` are the **month-grid short words** (the small line in a date cell): each one
+               names its subject (`US …`), because the grid has no room for “Crypto trades as usual”
+               and a bare “closed” reads to a crypto reader as everything stopped. They are the main
+               sentence compressed, and the half-day word carries **no time**. There is no
+               `cell.unreadable`: when the whole year cannot be fetched the grid prints no word at
+               all — the view-level `unreadable` sentence says so. */
             holiday: {
               closed: 'US markets closed · Crypto trades as usual',
               holidayOpen: 'US federal holiday · Crypto trades as usual',
@@ -2982,15 +2990,14 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 closed: 'The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.',
                 holiday: 'US federal holiday: {name}',
                 holidayNoName: 'US federal holiday',
-                marketOpen: 'the New York Stock Exchange trades normally.',
-                join: '; ',
-                merged: 'US federal holiday: {name}; the New York Stock Exchange is closed ({dayType}).',
+                marketOpen: 'The New York Stock Exchange trades normally.',
+                join: '. ',
+                merged: 'US federal holiday: {name}. The New York Stock Exchange is closed ({dayType}).',
                 unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
-                earlyClose: 'the session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
-                earlyCloseAlone: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
-                lateOpen: 'the New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.',
-                lateOpenAlone: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+                earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
+                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
               },
+              cell: { closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday' },
               dayType: { holiday: 'holiday', generic: 'closed' }
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
