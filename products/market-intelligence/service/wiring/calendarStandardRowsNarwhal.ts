@@ -9,7 +9,11 @@ import { calendarNumericUnitHintForMetricKey } from '../intelligence/macro-calen
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../intelligence/macro-calendar/marketCalendarStandardTable'
 import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
-import { scheduleReleaseValueRefresh, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import type { JobRuntime } from '@platform/jobs'
+
+import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
+import { syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**
  * 日历标准行的两条接线：启动时同步官方发布、采集时写标准行。
@@ -114,10 +118,10 @@ export function startCalendarStandardRows(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 写入层：成功/失败都记一笔。 */
   writeLayer?: Parameters<typeof syncOfficialStandardRowsAtStartup>[0]['writeLayer']
-  /**
-   * 发布落地后要跑的那一步（用户 2026-11-25：修订值不能等重启）。
-   * 返回给 BEA 作业当 `onLanded`：同一条函数，启动与落地两个入口不各写一份规则。
-   */
+  /** 落地后那条一次性同步要用它：只入队、不起周期（架构师 2026-11-25）。 */
+  jobRuntime: Pick<JobRuntime, 'registerHandler' | 'enqueueDefinition'>
+  /** 一次性同步运行前重查开关：读者关掉了这条源就不花这次请求。 */
+  profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
 }>): () => Promise<void> {
   syncOfficialStandardRowsAtStartup({
     database: input.database,
@@ -128,7 +132,17 @@ export function startCalendarStandardRows(input: Readonly<{
     ...(input.log === undefined ? {} : { log: input.log }),
     ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
   })
-  const readSeries = (metricKey: string) => readFredSeriesByPeriod(metricKey, input.fredObservations())
-  // 启动**不**回刷（架构师 2026-11-25）：修订只在官方发布落地时按那一期重读，扫全表会打爆额度。
-  return () => scheduleReleaseValueRefresh({ database: input.database, readSeries })
+  // 启动**不**回刷（架构师 2026-11-25）：修订只在官方发布落地时按那一场发布重读，扫全表会打爆额度。
+  // 落地那条路在 `wiring/landedReleaseSyncJob.ts`，与启动共用同一台阶梯判据与写法。
+  const landedSync = createLandedReleaseSyncJob({
+    jobRuntime: input.jobRuntime,
+    database: () => input.database,
+    listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
+    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+    readEnabled: async () => (await input.profiles.list())
+      .some((profile) => profile.providerId === landedReleaseSyncJobPolicy.providerId && profile.enabled === true),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
+  // 采集 handler 只入队：同步的耗时与失败不拖住采集结果（见 `landedReleaseSyncJob` 顶部）。
+  return landedSync.enqueueNow
 }

@@ -4,6 +4,8 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { fredSeriesFor } from './fredIndicatorYoY'
 import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
+import { officialExpansionMetricKeys, officialMetricKeyOfEvent } from './marketCalendarOfficialExpansionPolicy'
+import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
 
 /**
  * **历史补值**（管欠账，管未来的是补值扫描）。
@@ -176,50 +178,114 @@ function writeOfficialSeriesValue(database: DatabaseSync, target: Readonly<{
 export const officialSeriesRefreshWriterId = 'fred-rates-liquidity' as const
 export const officialSeriesRefreshParserVersion = 'official-series-revision-refresh-v1' as const
 
-export type ReleaseValueRefreshReport = Readonly<{
+export type ReleaseValueReconcileReport = Readonly<{
   scanned: number
+  /** 原来没有值、这次补上的（补值）。 */
+  filled: number
+  /** 原来有值、被官方序列的修订覆盖的（回刷）。 */
   refreshed: number
   unchanged: number
   skipped: Readonly<Record<string, number>>
 }>
 
 /**
- * **修订回刷**：官方序列（FRED）已经修订了刚发布的那一期，库里那一行还是修订前的值 → 覆盖它。
+ * **官方一场发布落地之后**要动的范围：哪一期、哪些码。
  *
- * 为什么是「刚发布那一期」而不是全表比差（架构师 2026-11-25）：补值原来打算在启动时扫全表
- * 逐行比差，那是 5 次/60 秒的额度下必然炸掉的读法。**信号只有一处**：官方发布对同一期的
- * 第二次写入（BEA 腿今晚 13:31Z 那两条）——发布落地时只对**那一期**重读一次序列。
+ * 信号只有一处（架构师 2026-11-25）：官方发布对同一期的第二次写入。一场发布写成一条
+ * `release_group_key`（`US.BEA.PCE.2026-10`），所以「刚落地那一场」= 最新一条已发布修订的
+ * 那个组——组里的事件键各自映射成标准码，再按**发布组**展开成整组码。
  *
- * 覆盖走 `writeOfficialSeriesValue`：判定与审计在 `calendarStandardValueMerge`、行写入在
- * `upsertCalendarStandardRow`，与补值同一条路；状态保持 `published`（不许为了重填改回
+ * 为什么必须展开：BEA 只发布 PCE 的两个**年率**码，月率那两个码由 FRED 补值填（注册表里
+ * `notPublishedMetricKeys` 写着）。不展开的话月率永远缺，卡片四格凑不齐、只能一直停在上一期。
+ */
+export type LandedReleaseScope = Readonly<{
+  /** 统计期（`2026-10`）：卡片要显示的那一期。 */
+  period: string
+  /**
+   * 发布所在月（`2026-11`）：**同步按它查**。
+   *
+   * 标准表的月视图是按**发布日期**分月的（`listEffectiveMonthAsOf` 的窗口落在 `scheduled_date` 上），
+   * 而 10 月那一期是 11-25 发的——按统计期去查会一条都查不到，那正是「发布进不了标准表」的成因。
+   */
+  releaseMonth: string
+  metricKeys: readonly string[]
+}>
+
+export function landedReleaseScope(database: DatabaseSync, input: Readonly<{
+  /** 只有这条源的落地会调它（BEA 作业的 `updated`）：别的源落地不该动 PCE 那几格。 */
+  providerId: string
+}>): LandedReleaseScope | undefined {
+  const latest = database.prepare(`select release_group_key, period_key, scheduled_date from mi_macro_calendar_revisions
+    where revision_kind = 'official-release' and lifecycle_state = 'released' and provider_id = ?
+    order by detected_at_ms desc limit 1`).get(input.providerId) as
+    { release_group_key?: string | null; period_key?: string; scheduled_date?: string } | undefined
+  if (latest?.period_key === undefined) return undefined
+  const period = normalizeOfficialPeriodKey(latest.period_key).slice(0, 7)
+  const releaseMonth = (latest.scheduled_date ?? latest.period_key).slice(0, 7)
+  if (latest.release_group_key === null || latest.release_group_key === undefined) return { period, releaseMonth, metricKeys: [] }
+  const rows = database.prepare(`select event_key from mi_macro_calendar_revisions
+    where revision_kind = 'official-release' and release_group_key = ?`).all(latest.release_group_key) as unknown as
+    ReadonlyArray<{ event_key: string }>
+  const metricKeys = new Set<string>()
+  for (const row of rows) {
+    const metricKey = officialMetricKeyOfEvent(row.event_key)
+    if (metricKey === undefined) continue
+    for (const key of officialExpansionMetricKeys(metricKey)) metricKeys.add(key)
+  }
+  return { period, releaseMonth, metricKeys: [...metricKeys] }
+}
+
+/**
+ * **按「发布涉及的那几个码」把这几个码在库里的行与官方序列对齐**：没有值的补上、有值但与
+ * 修订后不同的覆盖掉。
+ *
+ * 一次发布只读**每个码一次**序列（`readSeries` 回的是最近十几期的「期次 → 值」），所以这
+ * 一件事的两半（补值、修订回刷）共用同一次请求：PCE 一家四个码 = 四次请求，一场发布一次。
+ * 不扫全表、不按行问（架构师 2026-11-25：5 次/60 秒的额度下扫全表必炸）。
+ *
+ * 两半都走 `writeOfficialSeriesValue`：判定与审计在 `calendarStandardValueMerge`、行写入在
+ * `upsertCalendarStandardRow`；已有值被覆盖时状态保持 `published`（不许为了重填改回
  * `backfilling`，界面会闪）。
  */
-export async function refreshReleaseValuesForPeriod(database: DatabaseSync, input: Readonly<{
-  period: string
+export async function reconcileReleaseSeriesValues(database: DatabaseSync, input: Readonly<{
+  metricKeys: readonly string[]
   readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
   nowMs: number
-  metricKeys?: readonly string[]
+  /** 只对这一期做；不给就是这些码在库里的全部行（序列窗口天然有界）。 */
+  period?: string
+  /**
+   * 刚落地那一期：**这一期已经有的值不动**。
+   *
+   * 两个源给同一格时精度不同（BEA 公布 `3.8`、FRED 的 `pc1` 是 `3.84459`），都允许覆盖就会
+   * 每跑一次翻一次、每翻一次写一条审计。这一期以**刚同步进来的官方值**为准；回刷只处理
+   * 比它更早的期次——那正是同一场发布会修订的那几个月。
+   */
+  landedPeriod?: string
   onError?: (message: string) => void
-}>): Promise<ReleaseValueRefreshReport> {
-  const period = input.period.slice(0, 7)
-  const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, values_json
-    from ${calendarStandardTablePolicy.eventsTable}
-    where row_kind = 'release' and status = 'published' and substr(period_key, 1, 7) = ?
-      and json_extract(values_json, '$.actual') is not null
-      and trim(cast(json_extract(values_json, '$.actual') as text)) <> ''`).all(period) as unknown as ReadonlyArray<{
-        country_code: string; metric_key: string; period_key: string; first_scheduled_date: string; values_json: string
-      }>
+}>): Promise<ReleaseValueReconcileReport> {
   const skips: Record<string, number> = { 'no-series': 0, 'read-failed': 0, 'no-observation': 0 }
-  const wanted = input.metricKeys === undefined ? undefined : new Set(input.metricKeys)
+  const keys = [...new Set(input.metricKeys)]
+  if (keys.length === 0) return { scanned: 0, filled: 0, refreshed: 0, unchanged: 0, skipped: skips }
+  const period = input.period?.slice(0, 7)
+  const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, values_json,
+      status
+    from ${calendarStandardTablePolicy.eventsTable}
+    where row_kind = 'release' and status <> 'cancelled'
+      and metric_key in (${keys.map(() => '?').join(', ')})
+      ${period === undefined ? '' : 'and substr(period_key, 1, 7) = ?'}`).all(
+    ...keys, ...(period === undefined ? [] : [period])) as unknown as ReadonlyArray<{
+      country_code: string; metric_key: string; period_key: string; first_scheduled_date: string
+      values_json: string; status: string
+    }>
   const byMetric = new Map<string, typeof rows[number][]>()
   for (const row of rows) {
-    if (wanted !== undefined && !wanted.has(row.metric_key)) continue
     if (fredSeriesFor(row.metric_key) === undefined) { skips['no-series'] = (skips['no-series'] ?? 0) + 1; continue }
     const bucket = byMetric.get(row.metric_key)
     if (bucket === undefined) byMetric.set(row.metric_key, [row])
     else bucket.push(row)
   }
   let scanned = 0
+  let filled = 0
   let refreshed = 0
   let unchanged = 0
   for (const [metricKey, bucket] of byMetric) {
@@ -228,31 +294,32 @@ export async function refreshReleaseValuesForPeriod(database: DatabaseSync, inpu
       series = await input.readSeries(metricKey)
     } catch (error) {
       skips['read-failed'] = (skips['read-failed'] ?? 0) + bucket.length
-      input.onError?.(`官方序列回刷读取失败：${(error as Error)?.message ?? 'unknown'}`)
+      input.onError?.(`官方序列读取失败：${(error as Error)?.message ?? 'unknown'}`)
       continue
     }
     for (const row of bucket) {
       scanned += 1
-      const officialValue = series.get(period)
+      const officialValue = series.get(row.period_key.slice(0, 7))
       if (officialValue === undefined) { skips['no-observation'] = (skips['no-observation'] ?? 0) + 1; continue }
-      const stored = (JSON.parse(row.values_json) as { actual?: unknown }).actual
-      if (typeof stored === 'string' && stored === officialValue) { unchanged += 1; continue }
+      const stored = (() => {
+        try { return (JSON.parse(row.values_json) as { actual?: unknown }).actual } catch { return undefined }
+      })()
+      const hadValue = typeof stored === 'string' && stored.trim() !== ''
+      if (hadValue && stored === officialValue) { unchanged += 1; continue }
+      // 落地那一期及以后：已有的值以官方为准，不拿序列回刷（见 `landedPeriod`）。
+      if (hadValue && input.landedPeriod !== undefined && row.period_key.slice(0, 7) >= input.landedPeriod.slice(0, 7)) {
+        unchanged += 1
+        continue
+      }
       writeOfficialSeriesValue(database, {
         countryCode: row.country_code, metricKey: row.metric_key, periodKey: row.period_key,
         firstScheduledDate: row.first_scheduled_date
       }, officialValue, input.nowMs)
-      refreshed += 1
+      if (hadValue) refreshed += 1
+      else filled += 1
     }
   }
-  return { scanned, refreshed, unchanged, skipped: skips }
-}
-
-/** 发布落地时**那一期**是哪个：只读最新一条已发布的官方发布修订，不做全表扫。 */
-export function landedReleasePeriod(database: DatabaseSync): string | undefined {
-  const row = database.prepare(`select period_key from mi_macro_calendar_revisions
-    where lifecycle_state = 'released' and revision_kind = 'official-release'
-    order by detected_at_ms desc limit 1`).get() as { period_key?: string } | undefined
-  return row?.period_key?.slice(0, 7)
+  return { scanned, filled, refreshed, unchanged, skipped: skips }
 }
 
 /** 启动入口：带迁移标记，只跑一次；失败不留半标记（与回放同一套语义）。 */

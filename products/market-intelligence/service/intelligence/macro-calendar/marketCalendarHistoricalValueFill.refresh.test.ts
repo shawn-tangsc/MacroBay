@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import { fillHistoricalReleaseValues, refreshReleaseValuesForPeriod } from './marketCalendarHistoricalValueFill'
+import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues } from './marketCalendarHistoricalValueFill'
 
 const now = '2026-11-25T14:10:00.000Z'
 
@@ -36,12 +36,12 @@ const rowOf = (database: DatabaseSync, metricKey: string, periodKey = '2026-09')
   return { ...row, values: JSON.parse(row.values_json) as Record<string, string> }
 }
 
-describe('官方序列修订回刷（用户 2026-11-25 报卡片数据不对）', () => {
+describe('发布落地后的序列对齐（用户 2026-11-25 报卡片数据不对）', () => {
   it('revised official value overwrites the stored one and leaves an audit row', async () => {
     const database = setup()
     const asked: string[] = []
-    const report = await refreshReleaseValuesForPeriod(database, {
-      period: '2026-09',
+    const report = await reconcileReleaseSeriesValues(database, {
+      metricKeys: ['US.PCE.SA.YOY', 'US.NONFARM.SA.CHANGE'],
       nowMs: Date.parse(now),
       readSeries: async (metricKey) => {
         asked.push(metricKey)
@@ -63,11 +63,51 @@ describe('官方序列修订回刷（用户 2026-11-25 报卡片数据不对）'
     expect(audit).toEqual([{ value_before: '3.64887', value_after: '3.66925', decision: 'write', provider_id: 'fred-rates-liquidity' }])
   })
 
+  /**
+   * 一场发布会同时提出两种活：这一期缺的格子要补、前几期被修订的要覆盖。
+   * **一个码只读一次序列**，两半共用同一次请求——BEA 今晚一次改了 4–9 月，
+   * 逐期问会发 6 次请求（额度 5 次/60 秒）。
+   */
+  it('fills the landed period and refreshes the revised earlier periods in one series read per key', async () => {
+    const database = setup()
+    // 10 月：年率已经有 BEA 给的值，月率那格还空着（BEA 不发布月率，等 FRED 补）。
+    upsertCalendarStandardRow(database, {
+      ...published('US.PCE.SA.YOY', '2026-10', '2026-11-25', '3.8'),
+      status: 'published' as const
+    })
+    upsertCalendarStandardRow(database, {
+      ...published('US.PCE.SA.MOM', '2026-10', '2026-11-25', ''),
+      status: 'backfilling' as const, valuesJson: '{}'
+    })
+    const asked: string[] = []
+    const report = await reconcileReleaseSeriesValues(database, {
+      metricKeys: ['US.PCE.SA.YOY', 'US.PCE.SA.MOM'],
+      nowMs: Date.parse(now),
+      readSeries: async (metricKey) => {
+        asked.push(metricKey)
+        return metricKey === 'US.PCE.SA.YOY'
+          ? new Map([['2026-10', '3.8'], ['2026-09', '3.66925']])
+          : new Map([['2026-10', '0.31750'], ['2026-09', '0.49084']])
+      }
+    })
+    // 两个码各一次，不按行问。
+    expect(asked).toEqual(['US.PCE.SA.YOY', 'US.PCE.SA.MOM'])
+    expect(report.filled).toBe(1)
+    expect(report.refreshed).toBe(1)
+    expect(report.unchanged).toBe(1)
+    // 月率那一格从「没有值」变成补上的值，状态推进到已发布（补值的生命周期那一步）。
+    expect(rowOf(database, 'US.PCE.SA.MOM', '2026-10')).toMatchObject({
+      values: { actual: '0.31750' }, status: 'published'
+    })
+    // 9 月的年率按修订后的数覆盖。
+    expect(rowOf(database, 'US.PCE.SA.YOY').values.actual).toBe('3.66925')
+  })
+
   it('is idempotent: the second pass reports unchanged and writes nothing', async () => {
     const database = setup()
     const readSeries = async () => new Map([['2026-09', '3.66925']])
-    await refreshReleaseValuesForPeriod(database, { period: '2026-09', nowMs: Date.parse(now), readSeries })
-    const second = await refreshReleaseValuesForPeriod(database, { period: '2026-09', nowMs: Date.parse(now), readSeries })
+    await reconcileReleaseSeriesValues(database, { metricKeys: ['US.PCE.SA.YOY'], nowMs: Date.parse(now), readSeries })
+    const second = await reconcileReleaseSeriesValues(database, { metricKeys: ['US.PCE.SA.YOY'], nowMs: Date.parse(now), readSeries })
     expect(second.refreshed).toBe(0)
     expect(second.unchanged).toBe(1)
     const audits = database.prepare(`select count(*) as n from mi_calendar_value_revisions`).get() as { n: number }
@@ -76,8 +116,8 @@ describe('官方序列修订回刷（用户 2026-11-25 报卡片数据不对）'
 
   it('keeps rows the official series has no observation for, and never reads a metric without a series', async () => {
     const database = setup()
-    const report = await refreshReleaseValuesForPeriod(database, {
-      period: '2026-09',
+    const report = await reconcileReleaseSeriesValues(database, {
+      metricKeys: ['US.PCE.SA.YOY', 'US.NONFARM.SA.CHANGE'],
       nowMs: Date.parse(now),
       readSeries: async () => new Map([['2026-01', '9.9']])
     })
@@ -85,15 +125,13 @@ describe('官方序列修订回刷（用户 2026-11-25 报卡片数据不对）'
     expect(report.skipped['no-observation']).toBe(1)
     expect(report.skipped['no-series']).toBe(1)
     expect(rowOf(database, 'US.PCE.SA.YOY').values.actual).toBe('3.64887')
-    // 空值行（backfilling）不在回刷范围里：它归历史补值。
-    expect(rowOf(database, 'US.CORE_PCE.SA.YOY', '2026-10').values).toEqual({})
   })
 
   it('treats a failed read as an error to retry, not as "the value did not change"', async () => {
     const database = setup()
     const errors: string[] = []
-    const report = await refreshReleaseValuesForPeriod(database, {
-      period: '2026-09',
+    const report = await reconcileReleaseSeriesValues(database, {
+      metricKeys: ['US.PCE.SA.YOY'],
       nowMs: Date.parse(now),
       readSeries: async () => { throw new Error('fred down') },
       onError: (message) => errors.push(message)

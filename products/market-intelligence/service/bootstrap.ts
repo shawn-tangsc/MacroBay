@@ -37,6 +37,7 @@ import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from './wi
 import { wireZeroXRouterCalendarSchedule } from './wiring/zeroXRouterCalendarSchedule'
 import { scheduleHistoricalValueFill } from './wiring/calendarStandardRows'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from './wiring/calendarStandardRowsNarwhal'
+import { wireMacroIndicatorReadings } from './wiring/macroIndicatorReadings'
 import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
 import { newsInterpretationWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
@@ -55,13 +56,7 @@ import { landedFilterReader, registerCalendarEventReminder } from './intelligenc
 import { createCalendarReminderSettingsStore } from './intelligence/macro-calendar/calendarEventReminderSettingsStore'
 import { createPolicyPathQueryService } from './intelligence/policy-path/policyPathQueryService'
 import { registerPolicyPathIpc } from './intelligence/policy-path/ipc/registerPolicyPathIpc'
-import { createMacroIndicatorReadService } from './intelligence/macro-calendar/macroIndicatorReadService'
-import { readMacroIndicatorCardGap } from './intelligence/macro-calendar/macroIndicatorCardGapRead'
-import { registerMacroIndicatorIpc } from './intelligence/macro-calendar/ipc/registerMacroIndicatorIpc'
-import { createFredObservationsFetcher, readFredIndicatorYoY, readFredObservationForPeriod } from './intelligence/macro-calendar/fredIndicatorYoY'
-import { readNextReleaseForMetric } from './intelligence/macro-calendar/marketCalendarStandardMonthRead'
-import { readStandardActuals } from './intelligence/macro-calendar/macroIndicatorStandardActuals'
-import { readPolymarketConsensus } from './intelligence/macro-calendar/polymarketConsensus'
+import { readFredObservationForPeriod } from './intelligence/macro-calendar/fredIndicatorYoY'
 import { registerSyncRunIpc } from './intelligence/audit/ipc/registerSyncRunIpc'
 import { readPublishedTargetRange } from './intelligence/policy-path/readPublishedTargetRange'
 import { createSyncAuditStoreIfAvailable } from './intelligence/audit/syncAuditStore'
@@ -376,6 +371,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // `after` 是模块启动完成信号，`readLatest` 是惰性闭包（FRED fetcher 建在后面）。
   const releasesLanded = startCalendarStandardRows({
     database: macroCalendarBackend.storage.database,
+    jobRuntime: deps.jobRuntime,
+    profiles: calendarProfiles,
     listEffectiveMonthAsOf: macroCalendarBackend.repository.listEffectiveMonthAsOf,
     after: intelligenceModule.startupReady,
     readFredObservationForPeriod,
@@ -512,19 +509,13 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_READ_DIAGNOSTIC', state: 'failed', errorCode: error instanceof Error ? error.message : 'unknown' }))
   }
   registerPolicyPathIpc(register, policyPathQueryService)
-  // FRED 的 key 只从模块那份凭据存储出（`fetchText` 负责加 `api_key`），这里不碰凭据本身。
-  const fredObservations = createFredObservationsFetcher((url, sourceId) => intelligenceModule.fetchText(url, sourceId))
-  // 排期只问标准表一处（编一个期次会去查一个不存在的盘）；盘口走预测市场那个源的出口，
-  // 它是 `authMode: none`，和 FRED 一样不在这里碰凭据。
-  const standardCalendarDatabase = macroCalendarBackend.storage.database
-  registerMacroIndicatorIpc(register, createMacroIndicatorReadService(macroCalendarBackend.repository, {
-    readOfficialYoY: (metricKey) => readFredIndicatorYoY(metricKey, fredObservations),
-    nextReleaseFor: (metricKey, asOf) => readNextReleaseForMetric(standardCalendarDatabase, { metricKey, asOf }),
-    readStandardActual: (metricKey, asOf) => readStandardActuals(standardCalendarDatabase, { metricKey, asOf }),
-    readMarketConsensus: (input) => readPolymarketConsensus({ ...input, fetchText: (url) => intelligenceModule.fetchText(url, 'policy-path-market') }),
-    // 「这一格为什么没有数」也只问标准表一处：待发布 / 无此数据 / 未提供（产品 41 号文）。
-    readCardGap: (metricKey, asOf) => readMacroIndicatorCardGap(standardCalendarDatabase, { metricKey, asOf })
-  }))
+  // 三张指标卡的只读接线整段在 `wiring/macroIndicatorReadings.ts`：这里只给出口与库。
+  const { fredObservations } = wireMacroIndicatorReadings({
+    register,
+    repository: macroCalendarBackend.repository,
+    database: macroCalendarBackend.storage.database,
+    fetchText: (url, sourceId) => intelligenceModule.fetchText(url, sourceId)
+  })
   registerSyncRunIpc(register, deps.jobRuntime, undefined, syncAudit, {
     // Read-only: the run log joins a task to the analysis it produced, and never writes either side.
     listRuns: () => intelligenceModule.marketAnalysisRuntime.repository.listRuns()
