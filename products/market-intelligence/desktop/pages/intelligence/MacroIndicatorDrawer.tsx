@@ -356,6 +356,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           unmappedCountByDay={unmappedCountByDay}
           events={releases.events} timeZone={timeZone} now={nowInstant}
           state={releases.state} refreshing={releases.refreshing}
+          {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
           onSelectDay={selectDay}
           onMonthChange={changeMonth} onRefresh={releases.reload}
           onOpenCatalog={() => setCatalogOpen(true)}

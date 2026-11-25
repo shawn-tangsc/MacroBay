@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, ListTree, RefreshCw } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { LoadingState } from '@platform/ui/components/loading'
+import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
@@ -40,7 +41,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotesState }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -70,6 +71,14 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 只进计数、不进名字：格子里只写标准表那些有分级的名字，未映射的名字在当天列表里读。
    */
   unmappedCountByDay?: ReadonlyMap<string, number>
+  /**
+   * 休市标记这次读的三态（与 `events` 同一次读，契约在 `marketCalendarQueryContracts`）。
+   *
+   * 只有 `disabled`（读者自己在设置里关掉了休市源）在标题行说一句「休市标记已关闭」。
+   * **不按天画**：这个状态下每一天都一样，按天铺就是 28–31 行噪音；它只交代「是你自己关的」，
+   * 不解释那天为什么空——那天在月格里本来就该和普通日一样。
+   */
+  dayNotesState?: 'available' | 'unavailable' | 'disabled'
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   const weeks = useMemo(() => buildWeeks(month, groupByDay(events, timeZone, now)), [month, events, timeZone, now])
@@ -108,6 +117,10 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
         <i className="mk-mdot mk-mdot--todo" />{text.minicalLegend.todo}
         <i className="mk-mdot mk-mdot--today" />{text.minicalLegend.today}
       </span>
+      {/* 视图级一句：源被读者关掉时不按天标休市，只在这里交代一句，ⓘ 里说清原委（定稿文案）。 */}
+      {dayNotesState === 'disabled' ? <span className="mk-minical__markers-off" data-minical-markers-off="true">
+        {text.holiday.markersOff}{helpTrigger({ text: text.holiday.markersOffNote })}
+      </span> : null}
       <span className="mk-minical__tools">
         <button className="mk-iconbtn" type="button" aria-label={text.minicalTools.prev}
           onClick={() => step(-1)}><ChevronLeft aria-hidden="true" size={14} /></button>

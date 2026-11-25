@@ -1,5 +1,6 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
 
 /**
@@ -26,9 +27,18 @@ import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar
  * 两者必须一起走：来源状态里有「这条源是不是已经停止出数」和它最后一次成功批次，抽屉要靠它把
  * 「数据可能停在上一次采集」写出来。只传事件的旧形状让那一句永远没地方落地（2026-11-16）。
  */
+export type MarketCalendarDayNotesState = typeof marketCalendarPublicPolicy.dayNotesStates[number]
+
 export type MarketCalendarMonthRead = Readonly<{
   events: readonly MarketCalendarEvent[]
   sources: readonly MarketCalendarSource[]
+  /**
+   * 休市标记这一次读的三态（R47 §5.2 的契约字段，`available` / `unavailable` / `disabled`）。
+   *
+   * 抽屉只按它决定要不要说「休市标记已关闭」：`disabled` 是**读者自己在设置里关掉了那个源**，
+   * 不是数据坏了、也不是这几天没有休市。缺省＝这条读没带这个字段，界面一个字都不多说。
+   */
+  dayNotesState?: MarketCalendarDayNotesState
 }>
 
 export async function readMarketCalendarMonth(
@@ -37,6 +47,7 @@ export async function readMarketCalendarMonth(
 ): Promise<MarketCalendarMonthRead | null> {
   const events: MarketCalendarEvent[] = []
   let sources: readonly MarketCalendarSource[] = []
+  let dayNotesState: MarketCalendarDayNotesState | undefined
   let cursor: string | undefined
   let pages = 0
   do {
@@ -46,9 +57,14 @@ export async function readMarketCalendarMonth(
     events.push(...page.events)
     // Every page reports the route's sources; the last page read carries the current state.
     sources = page.sources
+    // 三态是同一次读的属性，各页同值；首页没带就继续看下一页，别自己补一个默认态。
+    dayNotesState = dayNotesState ?? page.dayNotesState
     cursor = page.nextCursor
     pages += 1
     if (cursor !== undefined && pages >= marketCalendarReadPolicy.maximumPages) return null
   } while (cursor !== undefined)
-  return { events, sources }
+  return {
+    events, sources,
+    ...(dayNotesState === undefined ? {} : { dayNotesState })
+  }
 }

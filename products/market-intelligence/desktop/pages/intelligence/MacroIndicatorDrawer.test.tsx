@@ -271,6 +271,26 @@ describe('key-indicator drawer', () => {
     expect(document.body.querySelector('.mk-minical__nodata')?.textContent).toBe('暂无日程数据')
   })
 
+  /**
+   * 源被读者关掉：抽屉标题行**说一句**「休市标记已关闭」，且只有这一处——不按天标
+   * （每一天都会命中这个状态，按天铺就是整月噪音）。数据来自月页三态，抽屉不自己判源开关。
+   */
+  it('tells the reader once that holiday markers are off, and marks no day', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => calendarEvents,
+      dayNotesState: 'disabled' })
+    expect(document.body.querySelectorAll('[data-minical-markers-off]')).toHaveLength(1)
+    expect(document.body.querySelector('[data-minical-markers-off]')?.textContent).toContain('休市标记已关闭')
+    const cells = [...document.body.querySelectorAll<HTMLButtonElement>('button.mk-minical__day')]
+    expect(cells.length).toBeGreaterThan(20)
+    for (const cell of cells) expect(cell.textContent ?? '').not.toContain('休市标记已关闭')
+  })
+
+  it('says nothing about holiday markers when the source is on', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => calendarEvents,
+      dayNotesState: 'available' })
+    expect(document.body.querySelector('[data-minical-markers-off]')).toBeNull()
+  })
+
   it('carries no sample-data markers any more (ratchet)', () => {
     // 这一笔之后抽屉里没有任何示意数据：源码里再出现 MOCK / 示意数据 就是回退。
     for (const file of ['MacroIndicatorDrawer.tsx', 'MiniReleaseCalendar.tsx', 'macroIndicatorDrawerText.ts', 'useCalendarMonthReleases.ts']) {
@@ -416,6 +436,8 @@ const rightColumnTitle = () => rightColumn()?.querySelector('h2')?.textContent ?
 async function renderDrawer(input: Readonly<{
   now: string
   readCalendarMonth: (month: string, asOf: string) => Promise<readonly unknown[] | null>
+  /** 这一次读带的休市标记三态；缺省＝这次读没带这个字段。 */
+  dayNotesState?: 'available' | 'unavailable' | 'disabled'
   calendarBlock?: React.ReactNode
 }>): Promise<void> {
   host = document.createElement('div')
@@ -428,7 +450,10 @@ async function renderDrawer(input: Readonly<{
         now={input.now} readCalendarMonth={async (month, asOf) => {
           // 用例只关心事件：读入口现在给整页（事件 + 来源状态），包一层在这里。
           const events = await input.readCalendarMonth(month, asOf)
-          return events === null ? null : { events: events as never, sources: [] }
+          return events === null ? null : {
+            events: events as never, sources: [],
+            ...(input.dayNotesState === undefined ? {} : { dayNotesState: input.dayNotesState })
+          }
         }}
         {...(input.calendarBlock === undefined ? {} : { calendarBlock: input.calendarBlock })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)
