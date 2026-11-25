@@ -10,7 +10,10 @@ import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { MarketCalendarCard } from './MarketCalendarCard'
+import { holidayDayStatusCopy } from './holidayDayStatusCopy'
+import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import type { CalendarCardRow } from './projectUpcomingCalendarCard'
+import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 
@@ -221,6 +224,70 @@ it('fills the day-status slot between the header and the scrolling body', async 
     expect(host.textContent).toContain(text.empty)
     host.remove()
   }
+})
+
+/**
+ * 休市 ⓘ 的拼句**只有一份实现**（Chief 2026-11-26）：卡片与抽屉都调 `holidayDayStatusCopy`。
+ *
+ * 以前卡片自己又拼一遍（取键 + 填 `{dayType}` + 用 `note.join` 连段），改连接符或加一个占位就得改
+ * 两处，漏一处两个界面就两套说法。两条断言，各钉一侧：
+ * ① 卡片渲染出来的 ⓘ 文本 === 抽屉那条字符串（同一个判定函数、同一个出口、同一份文案表）**逐字相同**；
+ * ② 两侧都等于按文案表拼出来的金句——所以把 `holidayDayStatusCopy` 的连接符改错，卡片与抽屉**同时红**：
+ * **红成一片，才说明只有一份**。
+ */
+const holidayCopyCase = (): Readonly<{
+  today: string
+  dayNotes: readonly MarketCalendarDayNote[]
+  drawerHelp: string | undefined
+  golden: string
+}> => {
+  const today = '2026-10-13'
+  // 两段：假日名 + 半日市收盘（`closed` 那一支只有一段，用不上连接符，也就钉不住连接符）。
+  const dayNotes: readonly MarketCalendarDayNote[] = [{
+    day: today,
+    holiday: { scope: 'USA', name: '感恩节', key: 'thanksgiving' },
+    earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }
+  }]
+  // `resolveProductTextKey` 要语言与键两个参数：只传键会拿键当语言，整条解成空串（假绿/假红都从这里来）。
+  const resolveZh = (key: string): string => resolveProductTextKey('zh-CN', key)
+  // 抽屉渲染的就是这个函数的 `help`（同一个 slot、同一份文案表）——这就是「抽屉那条字符串」。
+  const drawerHelp = holidayDayStatusCopy(
+    calendarDayStatusSlot({ dayNotes, dayNotesState: 'available' }, today), resolveZh)?.help
+  const holiday = productText['zh-CN'].pages.intelligence.portal.calendar.holiday
+  const golden = [
+    holiday.note.holiday.replace('{name}', '感恩节'),
+    holiday.note.earlyClose.replace('{time}', '13:00')
+  ].join(holiday.note.join)
+  return { today, dayNotes, drawerHelp, golden }
+}
+
+it('renders the same holiday ⓘ sentence as the drawer, word for word', async () => {
+  const { today, dayNotes, drawerHelp, golden } = holidayCopyCase()
+  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [], state: 'empty' }}
+    state="ready" sourcesState="available"
+    calendarExtras={{ today, dayNotesState: 'available', dayNotes }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  const trigger = host.querySelector('[data-calendar-card-day-slot] button[aria-label="查看说明"]') as HTMLButtonElement | null
+  expect(trigger).not.toBeNull()
+  await act(async () => { trigger!.click() })
+  // 卡片上不止一颗 ⓘ：按触发器的 `aria-describedby` 认准这一颗的内容，不拿整页文本凑。
+  const cardHelp = document.getElementById(trigger!.getAttribute('aria-describedby')!)?.textContent
+  expect(drawerHelp).toBeDefined()
+  // ① 逐字相同：卡片 DOM 与抽屉那条字符串完全相等（不是「都包含某个词」）。
+  expect(cardHelp).toBe(drawerHelp)
+  // ② 卡片这一侧也走同一张连接符表。
+  expect(cardHelp, '卡片').toBe(golden)
+  host.remove()
+})
+
+/**
+ * 抽屉那一侧的同一条金句。抽屉渲染的就是 `holidayDayStatusCopy(...).help`，
+ * 但它自己的用例只断「有没有那几句」，**没有一条守连接符**——改连接符时它会静默绿着。
+ * 这一条补上：两侧同时红，才证明拼句只有一份。
+ */
+it('keeps the drawer’s holiday ⓘ on the copy table’s own connector', () => {
+  const { drawerHelp, golden } = holidayCopyCase()
+  expect(drawerHelp, '抽屉').toBe(golden)
 })
 
 /**

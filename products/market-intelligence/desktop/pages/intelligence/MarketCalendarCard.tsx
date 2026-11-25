@@ -22,8 +22,8 @@ import { calendarCardReactionPolicy } from './calendarCardReaction'
 import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import { calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayDayMarker, holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
-import { fillLabelParams } from '@platform/ui/components/textKeyParams'
+import { holidayMarkersOffCopy } from '../../features/macro/economic-calendar/holidayDayMarker'
+import { holidayDayStatusCopy } from './holidayDayStatusCopy'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
 
@@ -295,29 +295,15 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
    */
   const dayStatusSlot = calendarDayStatusSlot(calendarExtras ?? {}, calendarExtras?.today ?? '')
   const dayMarkersOff = calendarExtras?.dayNotesState === 'disabled'
-  const dayMarkerCopy = dayMarkersOff
-    ? undefined
-    : dayStatusSlot.kind === 'marker' ? holidayDayMarker(dayStatusSlot.note)
-      : dayStatusSlot.kind === 'unreadable' ? holidayUnreadableMarker() : undefined
+  /**
+   * 主句与 ⓘ **只由 `holidayDayStatusCopy` 一处拼**（填 `{dayType}` 闭集词、按 `note.join` 连段都在那里，
+   * 抽屉走的是同一个函数）。卡片以前自己又拼一遍，改连接符或加一个占位就得改两处，漏一处两个界面就两套说法。
+   */
+  const dayStatusCopy = dayMarkersOff ? undefined : holidayDayStatusCopy(dayStatusSlot, resolveKey)
   const daySlotMain = dayMarkersOff
     ? resolveKey(holidayMarkersOffCopy().labelKey)
-    : dayMarkerCopy === undefined ? undefined
-      : fillLabelParams(resolveKey(dayMarkerCopy.mainKey), dayMarkerCopy.mainParams)
-  /**
-   * ⓘ 里的句子：被关掉是单句；其余按 `noteSegments` 拼、连接符用表里的 `note.join`
-   * （句子自己带句号，这里**不写标点**）。`{dayType}` 是**闭集词**，源里的码不许印给读者。
-   */
-  const dayNoteSegments = dayMarkerCopy?.noteSegments
-  const dayNoteJoinKey = dayMarkerCopy?.noteJoinKey
-  const dayTypeWord = dayMarkerCopy?.noteDayTypeKey === undefined ? undefined : resolveKey(dayMarkerCopy.noteDayTypeKey)
-  const dayMarkerNote = dayNoteSegments === undefined || dayNoteJoinKey === undefined ? undefined
-    : dayNoteSegments
-      .map(segment => fillLabelParams(resolveKey(segment.key), {
-        ...segment.params,
-        ...(dayTypeWord === undefined ? {} : { dayType: dayTypeWord })
-      }))
-      .join(resolveKey(dayNoteJoinKey))
-  const daySlotNote = dayMarkersOff ? resolveKey(holidayMarkersOffCopy().noteKey) : dayMarkerNote
+    : dayStatusCopy?.main
+  const daySlotNote = dayMarkersOff ? resolveKey(holidayMarkersOffCopy().noteKey) : dayStatusCopy?.help
   /**
    * 期权到期（R46 §2②/§3）：卡片上**只有一个数——BTC + ETH 合计**，并且挂在**标准表那一天的事件行**上。
    *
