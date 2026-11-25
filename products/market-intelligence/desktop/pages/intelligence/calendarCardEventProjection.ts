@@ -1,6 +1,8 @@
 import { providerLifecycleState } from '../../shared/marketCalendarEventLifecycle'
 import type { CalendarCardEvent } from './projectUpcomingCalendarCard'
-import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+import {
+  marketCalendarReleaseGroupByMetricKey, tierOfMetricKey
+} from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 
 /**
  * Maps the two calendar routes onto the card's event shape.
@@ -16,6 +18,13 @@ import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/ma
 /** An official event, which owns its lifecycle; mapped only to the card's field names. */
 export function toCardEventFromOfficial(view: Readonly<{
   eventKey: string; titleKey: string; importance?: 'high' | 'medium' | 'low'
+  /**
+   * 官方腿只有美国这一路（契约把 `countryCode` 钉成字面量 `'US'`）。**照抄它**：
+   * 丢掉这一格，卡片就会把「美国的核心 PCE」画成「未知国家」（用户 2026-11-25 看到的那三条）。
+   * 名字由装配处按界面语言解好再传（`countryName`），投影不查表。
+   */
+  countryCode?: string
+  countryName?: string
   /** 指标码（有就给分级；官方腿的 `eventKey` 是发布行键，不是码）。 */
   eventNameKey?: string
   /** 三个官方腿的 `sourceId`；卡片按来源启停过滤时用。 */
@@ -28,6 +37,8 @@ export function toCardEventFromOfficial(view: Readonly<{
 }>): CalendarCardEvent {
   return {
     eventKey: view.eventKey, titleKey: view.titleKey, importance: view.importance,
+    ...(view.countryName ? { countryName: view.countryName } : {}),
+    ...(view.countryCode ? { countryCode: view.countryCode } : {}),
     /**
      * 官方腿只有经济指标：有指标码就按码表取分级（码在表里查不到 → `null`，即「未分级」）；
      * **连码都没有**（官方发布行只有 `eventKey` 这种发布键）→ 留 `undefined`：
@@ -72,4 +83,46 @@ export function toCardEventFromProvider(view: Readonly<{
     scheduledAt: view.scheduledAt, detectedAt: view.sourceObservedAt,
     actual: view.providerActual ?? null, previous: view.providerPrevious ?? null, consensus: view.consensus ?? null
   }
+}
+
+/**
+ * **官方腿的「发布族」→ 标准表的发布组**（用户 2026-11-25：同一场发布在两路各列一遍）。
+ *
+ * 官方行按发布族合成一条（`核心 PCE`），标准表按指标码逐行（`核心 PCE 年率`）——同一场发布，
+ * 两种粒度。判据只用已登记的事实：官方行的 `titleKey` 是族名，市场行的 `eventNameKey` 查发布组表。
+ * **族→组没登记的不猜**（`fomc` 这类官方独有、标准表没有对应组），照列。
+ */
+export const OFFICIAL_FAMILY_RELEASE_GROUP: Readonly<Record<string, string>> = Object.freeze({
+  cpi: 'us-cpi',
+  'consumer-price-index': 'us-cpi',
+  'core-cpi': 'us-cpi',
+  pce: 'us-pce',
+  'core-pce': 'us-pce',
+  gdp: 'us-gdp',
+  'employment-situation': 'us-employment-situation'
+})
+
+/**
+ * 去掉**与标准表同一场发布**的官方行。
+ *
+ * 只按「发布组 + 同一分钟」判：族→组查得到、且标准表在这个时刻确有该组的行，才认为这一场
+ * 已有更细的写法；否则官方行照列（`fomc`、以及标准表还没写进来的发布，都是它自己在撑）。
+ * **不是把「未知国家」的行藏掉**：这里判的是「同一场发布重复」，与有没有国家名无关。
+ */
+export function withoutOfficialDuplicates<T extends Readonly<{ titleKey: string; scheduledAt?: string }>>(
+  official: readonly T[],
+  market: readonly Readonly<{ eventNameKey?: string; scheduledAt: string }>[]
+): readonly T[] {
+  const taken = new Set<string>()
+  for (const row of market) {
+    const group = row.eventNameKey === undefined
+      ? undefined
+      : marketCalendarReleaseGroupByMetricKey[row.eventNameKey]
+    if (group !== undefined) taken.add(`${group}|${row.scheduledAt}`)
+  }
+  return official.filter((row) => {
+    const group = OFFICIAL_FAMILY_RELEASE_GROUP[row.titleKey]
+    if (group === undefined) return true
+    return !taken.has(`${group}|${row.scheduledAt ?? ''}`)
+  })
 }

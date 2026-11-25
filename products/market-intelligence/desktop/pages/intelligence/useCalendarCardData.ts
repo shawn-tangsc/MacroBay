@@ -4,7 +4,8 @@ import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalen
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
 import { readMarketCalendarMonth } from './readMarketCalendarMonth'
-import { toCardEventFromOfficial, toCardEventFromProvider } from './calendarCardEventProjection'
+import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
+import { countryNameOf } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
 import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
 import { projectUpcomingCalendarCard, type CalendarCardEvent, type CalendarCardProjection } from './projectUpcomingCalendarCard'
 import { useDataChangeRevision } from './useDataChangeRevision'
@@ -147,7 +148,21 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
         // Paged: reading one page hid the provider's later days from the card.
         withQueryDeadline(readMarketCalendarMonth(marketCalendarClient, { month, locale, asOf }))
       ])
-      const events: CalendarCardEvent[] = official.state === 'available' ? official.events.map(toCardEventFromOfficial) : []
+      /**
+       * 官方腿：先去掉与标准表**同一场发布**的行（同一场两路各列一遍，用户 2026-11-25 看到的
+       * 「未知国家 核心 PCE / GDP / PCE 物价」就是官方腿的族行）。市场读失败时不做这个判断——
+       * 没有标准表可对照，删掉就可能少一条发布。
+       *
+       * 国家：官方这条路只有美国（契约字面量 `'US'`），照抄并把名字按界面语言解好；
+       * 丢掉它，卡片就会把「美国的核心 PCE」画成「未知国家」。
+       */
+      const officialEvents = official.state === 'available'
+        ? withoutOfficialDuplicates(official.events, market?.events ?? [])
+        : []
+      const events: CalendarCardEvent[] = officialEvents.map(view => toCardEventFromOfficial({
+        ...view,
+        ...(countryNameOf(view.countryCode, locale) === null ? {} : { countryName: countryNameOf(view.countryCode, locale)! })
+      }))
       if (market !== null) {
         events.push(...market.events.map(event => ({
           ...toCardEventFromProvider({ ...event, eventNameKey: event.eventNameKey }),
