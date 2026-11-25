@@ -167,6 +167,14 @@ describe('policy drawer distribution', () => {
     await act(async () => { info.click() })
     expect(document.body.textContent).toContain(text.basisNote)
     expect(document.body.textContent).toContain(text.change24hPending)
+    // 图例那句（「—」不是 0）也已收进「当前分布」的 ⓘ，正文不留。
+    expect(rendered.textContent).not.toContain(text.compareHint)
+    const distribution = [...rendered.querySelectorAll('h3')]
+      .find(heading => heading.textContent?.includes(text.distributionTitle))!
+    const distributionInfo = distribution.querySelector('button[aria-label]') as HTMLButtonElement
+    expect(distributionInfo.getAttribute('aria-label')).toBe(text.compareHintInfoLabel)
+    await act(async () => { distributionInfo.click() })
+    expect(document.body.textContent).toContain(text.compareHint)
     const rows = rendered.querySelectorAll('.mi-policy-drawer__distribution tbody tr')
     expect(rows).toHaveLength(5)
     expect(rendered.textContent).toContain('维持')

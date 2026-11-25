@@ -128,7 +128,21 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
     {/* The card names one bucket; the reader still needs to see what the other four are priced at,
         or 30% looks like it does not exist. */}
     {reading.phase.kind !== 'settlement' && probability?.distribution ? <section className="mi-policy-drawer__section">
-      <h3>{text.distributionTitle}</h3>
+      <h3>
+        <span className="mi-policy-drawer__section-label">{text.distributionTitle}
+          {/* 图例是**读一段**的说明，不是正文：正文本不该常驻（界面设计 2026-11-25 的第五笔）。 */}
+          <Popover
+            content={<p className="mi-policy-drawer__basis-note">{text.compareHint}</p>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.compareHintInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />
+        </span>
+      </h3>
       {/* One row per bucket, one column per time point: the shape is the bar in the first cell,
           and the two right-hand columns say whether today's number is news or a week-old level. */}
       <table className="mi-policy-drawer__distribution">
@@ -153,7 +167,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
           })
         })()}</tbody>
       </table>
-      <p className="mi-policy-drawer__note">{text.compareHint}</p>
     </section> : null}
 
     <section className="mi-policy-drawer__section">
