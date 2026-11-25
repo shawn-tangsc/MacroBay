@@ -35,8 +35,6 @@ export type OptionsExpiryLeg = Readonly<{
   /** 有数那条的金额；缺标的价那条没有金额，只有 `word`。 */
   amount?: string
   share?: string
-  /** 缺数那条为什么没有数：定稿表那句状态词，绝不补 0。 */
-  word?: string
 }>
 
 export type OptionsExpiryDayCopy = Readonly<{
@@ -121,31 +119,27 @@ export function optionsExpiryDayCopy(
   const venue = resolveKey(`${optionsExpiryCopyBase}.venueOnly`)
   /**
    * 逐腿一条规则，四态共用（渲染处不再判）：
+   * - **有几条腿出几条**：有数的腿出金额与占比，缺的那条**不出**（PRD 一条有数一条缺，缺的那格不补 0）；
    * - `not-collected` 一条都不出——「还没采」旁边摆数字是自相矛盾；
-   * - 其余三态**有数的那条出金额**，缺的那条**留在原位写这一块自己的词**（`unreadable` → 暂时读不到、
-   *   `missing-underlying-price` → 未提供）。PRD §2②：详情允许一条有数一条缺；整条腿消失，读者会
-   *   读成「那个资产那天没有到期」；
-   * - 一条有数的都没有时不出腿，由行首那个词说一次——整块没有数，逐腿再各写一遍同一个词是噪音。
+   * - **状态词始终出一次**（`unreadable` → 暂时读不到、`missing-underlying-price` → 未提供、
+   *   `not-collected` → 未接入）：缺了哪条腿由它说，不逐腿各写一遍（同一行两遍同一个词是噪音）；
+   * - 合计始终不出（那是卡片的）。
    */
   const symbols = [['BTC', entry.btc], ['ETH', entry.eth]] as const
   const stateWord = entry.state === 'available'
     ? undefined
     : resolveKey(`${optionsExpiryCopyBase}.${stateWordKey[entry.state]}`)
-  const withNumber = symbols.filter(([, leg]) => leg !== undefined)
-  const legs = entry.state === 'not-collected' || withNumber.length === 0
+  const legs = entry.state === 'not-collected'
     ? []
-    : symbols.flatMap(([symbol, leg]) => leg === undefined
-      ? (stateWord === undefined ? [] : [legWord(symbol, stateWord)])
-      : [legCopy(symbol, leg, resolveKey)])
+    : symbols.flatMap(([symbol, leg]) => leg === undefined ? [] : [legCopy(symbol, leg, resolveKey)])
   const scope = resolveKey(`${optionsExpiryCopyBase}.scopeSentence`)
   if (entry.state !== 'available') {
-    // 行首那个词只在「这一块没有腿」时出现一次；腿已经各自带着它，再说一遍就是同一行两遍。
     return {
       state: entry.state,
       label,
       scope,
       venue,
-      ...(legs.length === 0 && stateWord !== undefined ? { word: stateWord } : {}),
+      ...(stateWord === undefined ? {} : { word: stateWord }),
       ...(legs.length === 0 ? {} : { legs })
     }
   }
@@ -161,11 +155,6 @@ export function optionsExpiryDayCopy(
     legs,
     helpLines: [...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
   }
-}
-
-/** 缺数那条：占着它自己的位置写这一块的状态词，不消失、不补 0。 */
-function legWord(symbol: 'BTC' | 'ETH', word: string): OptionsExpiryLeg {
-  return { symbol, word }
 }
 
 function legCopy(

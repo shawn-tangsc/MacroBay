@@ -323,6 +323,34 @@ describe('key-indicator drawer', () => {
     expect(row?.textContent).not.toContain('未提供')
   })
 
+  /**
+   * 非 `available` 时逐腿说清（Chief 2026-11-25）：有数那条出金额，缺的那条写这一块自己的词；
+   * 腿已经带着那个词，行首不再重复一遍；合计始终不出。
+   */
+  it('puts the block’s word on the leg with no number, and says it only once', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
+      }) })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('暂时读不到')
+    // 同一行只说一遍：腿已经带着它，行首不再重复（两个词 = 只出现一次）。
+    expect((row?.textContent ?? '').split('暂时读不到').length).toBe(2)
+    expect(row?.textContent).not.toContain('$0')
+  })
+
+  it('states the single-venue scope on the row, in every state', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+        optionsExpiry: expiry({ state }) })
+      const venue = document.body.querySelector('[data-day-expiry-venue]')
+      expect(venue?.textContent, state).toBe(calendarText.optionsExpiry.venueOnly)
+    }
+  })
+
   it('says 未提供 when there is open interest but no underlying price', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
       optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })

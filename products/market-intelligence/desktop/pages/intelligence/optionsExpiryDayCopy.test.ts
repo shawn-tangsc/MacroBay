@@ -64,17 +64,33 @@ describe('options expiry day copy', () => {
   })
 
   /**
-   * 详情里允许一条有数一条缺（PRD §2②/判据 11）：有数那条照出；`missing-underlying-price` 缺的
-   * 那条**留在原位写「未提供」**（整条腿消失，读者会读成「那天没有到期」）；`unreadable` 缺的那条
-   * 不出（那句是「这次读失败」，不是「这条腿没有数」）；`not-collected` 一条都不出。
+   * 逐腿说清（Chief 2026-11-25）：有数那条出金额，缺的那条**留在原位写这一块自己的词**
+   * （`unreadable` → 暂时读不到、`missing-underlying-price` → 未提供）。腿已经带着那个词，
+   * 行首不再重复一遍；`not-collected` 一条腿都不出（「还没采」旁边不摆数字）。
    */
-  it('keeps the known leg, and says 未提供 in place of the leg that has no underlying price', () => {
+  it('puts the block’s own word on the leg with no number, and never repeats it at the row head', () => {
     const known = { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
-    expect(copy({ state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known }).legs)
-      .toEqual([{ symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }])
-    expect(copy({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known }).legs)
-      .toEqual([{ symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }, { symbol: 'ETH', word: '未提供' }])
-    expect(copy({ state: 'not-collected', btc: known }).legs).toBeUndefined()
+    const btc = { symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }
+    const unreadable = copy({ state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
+    expect(unreadable.legs).toEqual([btc, { symbol: 'ETH', word: '暂时读不到' }])
+    expect(unreadable.word).toBeUndefined()
+    const missing = copy({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
+    expect(missing.legs).toEqual([btc, { symbol: 'ETH', word: '未提供' }])
+    expect(missing.word).toBeUndefined()
+    // 还没采：一条腿都不出，只出那个词。
+    const notCollected = copy({ state: 'not-collected', btc: known })
+    expect(notCollected.legs).toBeUndefined()
+    expect(notCollected.word).toBe('未接入')
+    // 整块一条有数的都没有：不出腿，由行首说一次。
+    expect(copy({ state: 'unreadable' }).legs).toBeUndefined()
+    expect(copy({ state: 'unreadable' }).word).toBe('暂时读不到')
+  })
+
+  /** 来源位（定稿表 `venueOnly`）：归详情头部，四个状态都出——读不到时更需要知道只算一家。 */
+  it('states the single-venue scope in every state', () => {
+    for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      expect(copy({ state }).venue, state).toBe(calendarText.optionsExpiry.venueOnly)
+    }
   })
 
   /** 详情第一句（定稿表 `scopeSentence`，PRD §2④）：四个状态都出，且是正文那一份。 */
