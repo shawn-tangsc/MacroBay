@@ -92,12 +92,26 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
   const nextMeeting = reading.settlement?.nextMeeting
   const meetingDate = nextMeeting?.meetingDate ?? reading.meetingDate
   const daysAway = nextMeeting?.daysUntil ?? reading.daysUntilMeeting
+  // 买卖与近 30 日也进同一颗 ⓘ（界面上是两行数值，没有链接，搬得动）。
+  const range30dText = probability?.range30d === undefined
+    ? '—'
+    : `${percentOf(probability.range30d.min)}–${percentOf(probability.range30d.max)}`
+  const quoteText = probability?.quote === undefined
+    ? '—'
+    : `${(probability.quote.bid * 100).toFixed(0)} / ${(probability.quote.ask * 100).toFixed(0)}`
   // 24h 那一行不再常驻正文（大数字旁边已经有「+0.1pp · 24h」，正文再写一遍是同一事实说两遍）：
   // 值与缺值原因一起进「盘口与口径」的 ⓘ，正文那一格不再重复。
   const change24hText = probability?.changeInPp24h === undefined
     ? `—（${text.change24hPending}）`
     : `${probability!.changeInPp24h > 0 ? '+' : ''}${probability!.changeInPp24h.toFixed(1)}pp`
-  // SEP 那句解读（中位比区间中点高/低几次 25bp）也进它自己的 ⓘ；截至/区间/上一季与五列数字留在正文。
+  // SEP 的「截至/区间/上一季」那行也进它自己的 ⓘ（9 月 16 日这个日期卡片上本来就有，抽屉里不必常驻）；
+  // 五列数字留在正文。
+  const sepAsOfText = reading.sep === undefined ? undefined : [
+    `${text.asOf} ${reading.sep.asOf}`,
+    ...(reading.sep.rangeCurrentYear === undefined ? [] : [`${text.sepRange} ${reading.sep.rangeCurrentYear.low}–${reading.sep.rangeCurrentYear.high}%`]),
+    ...(reading.sep.previousMedian === undefined ? [] : [`${text.previous} ${reading.sep.previousMedian}%`])
+  ].join(' · ')
+  // SEP 那句解读（中位比区间中点高/低几次 25bp）也进它自己的 ⓘ。
   const sepStepsText = reading.sep?.stepsFromCurrent === undefined ? undefined
     : reading.sep.stepsFromCurrent === 0
       ? text.sepStepsLevel
@@ -172,8 +186,11 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
     <section className="mi-policy-drawer__section">
       <h3>
         <span className="mi-policy-drawer__section-label">{text.sepPath}
-          {sepStepsText === undefined ? null : <Popover
-            content={<p className="mi-policy-drawer__basis-note">{sepStepsText}</p>}
+          {reading.sep === undefined ? null : <Popover
+            content={<>
+              {sepAsOfText === undefined ? null : <p className="mi-policy-drawer__basis-note">{sepAsOfText}</p>}
+              {sepStepsText === undefined ? null : <p className="mi-policy-drawer__basis-note">{sepStepsText}</p>}
+            </>}
             trigger={(triggerProps) => <IconButton
               {...triggerProps}
               ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.sepStepsInfoLabel"
@@ -191,11 +208,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
             <b>{reading.sep?.medianPath?.[key]?.toFixed(1) ?? '—'}</b><span>{label}</span>
           </div>)}
         </div>
-        <p className="mi-policy-drawer__note">
-          {text.asOf} {reading.sep.asOf}
-          {reading.sep.rangeCurrentYear ? ` · ${text.sepRange} ${reading.sep.rangeCurrentYear.low}–${reading.sep.rangeCurrentYear.high}%` : ''}
-          {reading.sep.previousMedian === undefined ? '' : ` · ${text.previous} ${reading.sep.previousMedian}%`}
-        </p>
       </> : <StateView state="empty" reasonCode="not-yet" size="md" />}
     </section>
 
@@ -221,6 +233,8 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
           <Popover
             content={<>
               {probability ? <p className="mi-policy-drawer__basis-note">{text.change24h} {change24hText}</p> : null}
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.range30d} {range30dText}</p> : null}
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.quote} {quoteText}</p> : null}
               <p className="mi-policy-drawer__basis-note">{text.basisNote}</p>
             </>}
             trigger={(triggerProps) => <IconButton
@@ -240,10 +254,8 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
         </span>
       </h3>
       <dl className="mi-policy-drawer__kv">
-        {probability ? <>
-          <div><dt>{text.range30d}</dt><dd>{probability.range30d ? `${percentOf(probability.range30d.min)}–${percentOf(probability.range30d.max)}` : '—'}</dd></div>
-          <div><dt>{text.quote}</dt><dd>{probability.quote ? `${(probability.quote.bid * 100).toFixed(0)} / ${(probability.quote.ask * 100).toFixed(0)}` : '—'}</dd></div>
-        </> : null}
+        {/* 正文只留三行：场所是**外链**，浮层不吃指针事件（`pointer-events: none`），搬进去就成了死链；
+            政策区间与截至分别是大数字的口径与新鲜度，读者要一眼看到。买卖与近 30 日在 ⓘ 里。 */}
         <div><dt>{text.venue}</dt><dd>{probability?.marketUrl
           ? <a href={probability.marketUrl} rel="noreferrer" target="_blank">{probability.venue}<ExternalLink aria-hidden="true" size={11} /></a>
           : probability?.venue ?? '—'}</dd></div>

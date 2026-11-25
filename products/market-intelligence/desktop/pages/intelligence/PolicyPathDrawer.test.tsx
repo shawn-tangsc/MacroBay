@@ -162,11 +162,15 @@ describe('policy drawer distribution', () => {
     // 24h 那一行也收进这颗 ⓘ：正文的明细里不再有它（大数字旁已经写过一次），缺值原因只在浮层里。
     const detail = rendered.querySelector('.mi-policy-drawer__kv')!
     expect(detail.textContent).not.toContain(text.change24h)
-    expect(rendered.textContent).toContain(text.range30d)
+    // 买卖与近 30 日也进了同一颗 ⓘ；正文只留三行（场所是外链、政策区间与截至要一眼看到）。
+    expect(rendered.textContent).not.toContain(text.range30d)
+    expect(rendered.textContent).toContain(text.venue)
     expect(rendered.textContent).not.toContain(text.change24hPending)
     await act(async () => { info.click() })
     expect(document.body.textContent).toContain(text.basisNote)
     expect(document.body.textContent).toContain(text.change24hPending)
+    expect(document.body.textContent).toContain(text.range30d)
+    expect(document.body.textContent).toContain(text.quote)
     // 图例那句（「—」不是 0）也已收进「当前分布」的 ⓘ，正文不留。
     expect(rendered.textContent).not.toContain(text.compareHint)
     const distribution = [...rendered.querySelectorAll('h3')]
@@ -197,6 +201,7 @@ describe('policy drawer keeps the one-screen cuts readable', () => {
     settlement: undefined,
     probability: {
       venue: 'polymarket', asOf: '2026-10-31T05:39:50.406Z', outcome: 'hike-25' as const, value: 0.69,
+      marketUrl: 'https://polymarket.com/event/fed-decision-in-december-2026',
       changeInPp24h: 0.1,
       distribution: { 'no-change': 0.285, 'hike-25': 0.69, 'hike-50-plus': 0.0155, 'cut-25': 0.008, 'cut-50-plus': 0.004 }
     }
@@ -206,8 +211,11 @@ describe('policy drawer keeps the one-screen cuts readable', () => {
     const rendered = await render(withQuote)
     const detail = rendered.querySelector('.mi-policy-drawer__kv')!
     expect(detail.textContent).not.toContain(text.change24h)
-    // 近 30 日仍在正文：它没有第二个出处，收走等于把可核对的东西藏了。
-    expect(detail.textContent).toContain(text.range30d)
+    // 场所留在正文，且它的外链仍然可点：浮层不吃指针事件，搬进 ⓘ 会变成死链。
+    const venueLink = [...rendered.querySelectorAll('.mi-policy-drawer__kv a')]
+      .find(link => link.getAttribute('href') === withQuote.probability.marketUrl)!
+    expect(venueLink).toBeDefined()
+    expect(detail.textContent).toContain(text.venue)
     const basis = [...rendered.querySelectorAll('h3')].find(heading => heading.textContent?.includes(text.basis))!
     await act(async () => { (basis.querySelector('button[aria-label]') as HTMLButtonElement).click() })
     expect(document.body.textContent).toContain('+0.1pp')
@@ -233,12 +241,14 @@ describe('policy drawer keeps the one-screen cuts readable', () => {
     const section = [...rendered.querySelectorAll('.mi-policy-drawer__section')]
       .find(node => node.textContent?.includes(text.sepPath))!
     expect(section.querySelector('.mi-policy-drawer__path')?.textContent).toContain('4.1')
-    expect(section.textContent).toContain(text.sepRange)
-    expect(section.textContent).toContain(text.previous)
+    // 截至/区间/上一季也进了同一颗 ⓘ：9 月 16 日这个日期卡片上本来就有，正文不必常驻。
+    expect(section.textContent).not.toContain(text.sepRange)
     await act(async () => {
       (section.querySelector('button[aria-label]') as HTMLButtonElement).click()
     })
     expect(document.body.textContent).toContain(sentence)
+    expect(document.body.textContent).toContain(text.sepRange)
+    expect(document.body.textContent).toContain(text.previous)
   })
 })
 
