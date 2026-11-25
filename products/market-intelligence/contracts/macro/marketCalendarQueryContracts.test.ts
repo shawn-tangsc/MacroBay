@@ -55,6 +55,16 @@ describe('market calendar exact safe contracts', () => {
     expect(c.isMarketCalendarEvent({ ...event, officialLink: { ...officialLink, get evidenceHash() { reads++; return 'private' } } })).toBe(false)
     expect(reads).toBe(0)
   })
+  it('admits the options venue as an event source (R46)', async () => {
+    const c = await contracts()
+    // 期权到期是 `financial-event`：三个发布值都必须为 null，来源是交易场所 feed。
+    const optionsEvent = { ...event, eventType: 'financial-event', source: 'deribit-options',
+      sourceFeedId: 'deribit-options', consensus: null, providerPrevious: null, providerActual: null }
+    expect(c.isMarketCalendarEvent(optionsEvent)).toBe(true)
+    // 闭集里没有它时整页判非法、行级断言仍全绿（假绿）；这里钉住它必须真的在闭集里。
+    expect(c.marketCalendarPublicPolicy.sourceFeeds).toContain('deribit-options')
+  })
+
   it('validates bounded scope without invoking accessors or accepting extra caller fields', async () => {
     const c = await contracts()
     expect(c.isMarketCalendarQuery(input)).toBe(true)

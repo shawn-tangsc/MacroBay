@@ -29,6 +29,10 @@ export const marketCalendarSourceFeedIds = Object.freeze({
     bls: 'macro-calendar-bls',
     bea: 'macro-calendar-bea',
     fed: 'macro-calendar-fed'
+  } as const),
+  /** 交易场所（R46）：期权到期这类「交易所自己定的事」，既不是官方发布，也不是市场源三路。 */
+  venue: Object.freeze({
+    'deribit-options': 'deribit-options'
   } as const)
 })
 
@@ -54,5 +58,8 @@ export function sourceFeedIdOf(row: Readonly<{ sourceProviderId: string
   if (row.sourceProviderId === zeroXRouterSourcePolicy.requestGovernance.providerId) {
     return marketCalendarSourceFeedIds.zeroXRouter[row.eventType]
   }
+  // 交易场所：providers 自己就是 feed id（`deribit-options`），不按事件类型分路。
+  const venueFeed = (marketCalendarSourceFeedIds.venue as Readonly<Record<string, FeedId>>)[row.sourceProviderId]
+  if (venueFeed !== undefined) return venueFeed
   return undefined
 }
