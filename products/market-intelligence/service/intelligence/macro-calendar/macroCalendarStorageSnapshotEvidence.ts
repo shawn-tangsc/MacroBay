@@ -31,8 +31,8 @@ export const calendarSnapshotEvidencePolicy = Object.freeze({
    * 若将来把它开放成读者备份，必须先改成接受旧版本并建空侧表，别让读者丢可恢复数据。
    */
   // 这份清单是**建表迁移**写下的版本（`macroCalendarSchema` 的 DDL 序列）；数据迁移（13–21）
-  // 由启动归一各自写 marker，不在这条路径上逐条枚举。22 = R47 的两张休市表（2026-11-25）。
-  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22], hashPattern: /^[a-f0-9]{64}$/,
+  // 由启动归一各自写 marker，不在这条路径上逐条枚举。22 = R47 的两张休市表、23 = R46 的到期快照表。
+  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23], hashPattern: /^[a-f0-9]{64}$/,
   canonicalMarketProvider: '0xrouter', archiveMarketProvider: 'macro-calendar-0xrouter'
 })
 export type SnapshotFailureCode = 'schema-invalid' | 'evidence-invalid' | 'evidence-unresolved' | 'capacity' | 'path-invalid' | 'bundle-invalid' | 'incomplete' | 'io-failure'

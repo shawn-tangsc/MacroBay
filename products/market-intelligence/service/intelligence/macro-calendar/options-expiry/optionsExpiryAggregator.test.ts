@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  aggregateOptionsExpiries,
+  type OptionsExpiryChain,
+  type OptionsExpiryContract,
+  type OptionsExpiryQuote
+} from './optionsExpiryAggregator'
+
+const MONTH_DAY = '2026-11-27'
+const MONTH_MS = Date.parse(`${MONTH_DAY}T08:00:00.000Z`)
+const DAY_MS = 86_400_000
+const observedAt = '2026-11-25T19:00:00.000Z'
+
+const contract = (overrides: Partial<OptionsExpiryContract> = {}): OptionsExpiryContract => Object.freeze({
+  instrumentName: 'BTC-27NOV26-60000-C', expiryMs: MONTH_MS, contractSize: 1,
+  settlementPeriod: 'month', optionType: 'call', ...overrides
+})
+const quote = (name: string, openInterest: number, underlyingPrice?: number): OptionsExpiryQuote => Object.freeze({
+  instrumentName: name, openInterest, ...(underlyingPrice === undefined ? {} : { underlyingPrice })
+})
+const chain = (overrides: Partial<OptionsExpiryChain> = {}): OptionsExpiryChain => Object.freeze({
+  currency: 'BTC', observedAt, contracts: [], quotes: [], ...overrides
+})
+
+describe('monthly expiry aggregation (R46 §5)', () => {
+  it('counts only settlement_period="month" — the day expiry at the same 08:00Z must not join', () => {
+    const dayExpiry = contract({
+      instrumentName: 'BTC-26NOV26-60000-C', expiryMs: MONTH_MS - DAY_MS, settlementPeriod: 'day', optionType: 'call'
+    })
+    const chainInput = chain({
+      contracts: [contract(), dayExpiry],
+      quotes: [quote('BTC-27NOV26-60000-C', 100, 60_000), quote('BTC-26NOV26-60000-C', 900, 60_000)]
+    })
+    const { snapshots, dropped } = aggregateOptionsExpiries([chainInput])
+    expect(snapshots).toHaveLength(1)
+    expect(snapshots[0]).toMatchObject({
+      expiryDate: MONTH_DAY, currency: 'BTC', openInterestTotal: 100, notionalUsd: 100 * 60_000
+    })
+    // 日到期被数出来，不是被静默忽略。
+    expect(dropped.notMonthly).toBe(1)
+  })
+
+  it('multiplies by the contract size read off the wire, never a hard-coded 1', () => {
+    const chainInput = chain({
+      contracts: [contract({ contractSize: 10 })],
+      quotes: [quote('BTC-27NOV26-60000-C', 100, 60_000)]
+    })
+    const [snapshot] = aggregateOptionsExpiries([chainInput]).snapshots
+    // 100 张 × 面值 10 × 6 万 ＝ 6000 万；按面值 1 算只有 600 万。
+    expect(snapshot?.openInterestTotal).toBe(1000)
+    expect(snapshot?.notionalUsd).toBe(100 * 10 * 60_000)
+  })
+
+  it('keeps call and put OI from the same snapshot, per currency', () => {
+    const chainInput = chain({
+      contracts: [
+        contract({ instrumentName: 'BTC-C', optionType: 'call' }),
+        contract({ instrumentName: 'BTC-P', optionType: 'put' })
+      ],
+      quotes: [quote('BTC-C', 30, 60_000), quote('BTC-P', 70, 60_000)]
+    })
+    const eth = chain({
+      currency: 'ETH',
+      contracts: [contract({ instrumentName: 'ETH-C', optionType: 'call', contractSize: 1 })],
+      quotes: [quote('ETH-C', 40, 3_000)]
+    })
+    const { snapshots } = aggregateOptionsExpiries([chainInput, eth])
+    expect(snapshots).toHaveLength(2)
+    const btc = snapshots.find((snapshot) => snapshot.currency === 'BTC')
+    expect(btc).toMatchObject({ openInterestCalls: 30, openInterestPuts: 70, openInterestTotal: 100, observedAt })
+    expect(btc?.notionalUsd).toBe((30 + 70) * 60_000)
+    expect(snapshots.find((snapshot) => snapshot.currency === 'ETH')?.notionalUsd).toBe(40 * 3_000)
+  })
+
+  it('answers "missing underlying price" instead of subtracting the unpriced contract', () => {
+    const chainInput = chain({
+      contracts: [
+        contract({ instrumentName: 'BTC-C', optionType: 'call' }),
+        contract({ instrumentName: 'BTC-P', optionType: 'put' })
+      ],
+      quotes: [quote('BTC-C', 30, 60_000), quote('BTC-P', 70)]
+    })
+    const [snapshot] = aggregateOptionsExpiries([chainInput]).snapshots
+    // OI 仍然如实求和，规模**为空**：剔掉缺价那条再报 1800000 就是静默低估。
+    expect(snapshot?.openInterestTotal).toBe(100)
+    expect(snapshot?.notionalUsd).toBeNull()
+    expect(snapshot?.state).toBe('missing-underlying-price')
+  })
+
+  it('treats a listed month contract with no quote as missing, not as zero', () => {
+    const chainInput = chain({
+      contracts: [contract({ instrumentName: 'BTC-C' }), contract({ instrumentName: 'BTC-P', optionType: 'put' })],
+      quotes: [quote('BTC-C', 30, 60_000)]
+    })
+    const [snapshot] = aggregateOptionsExpiries([chainInput]).snapshots
+    expect(snapshot?.state).toBe('missing-underlying-price')
+    expect(snapshot?.notionalUsd).toBeNull()
+  })
+
+  it('drops a month contract outside the 08:00Z window and one without a usable size', () => {
+    const late = contract({ instrumentName: 'BTC-LATE', expiryMs: MONTH_MS + 2 * 60 * 60 * 1_000 })
+    const noSize = contract({ instrumentName: 'BTC-NOSIZE', contractSize: 0 })
+    const { snapshots, dropped } = aggregateOptionsExpiries([chain({
+      contracts: [late, noSize],
+      quotes: [quote('BTC-LATE', 10, 60_000), quote('BTC-NOSIZE', 10, 60_000)]
+    })])
+    expect(snapshots).toHaveLength(0)
+    expect(dropped.outsideExpiryWindow).toBe(1)
+    expect(dropped.noContractSize).toBe(1)
+  })
+})

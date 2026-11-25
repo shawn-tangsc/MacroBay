@@ -1,0 +1,170 @@
+/**
+ * 期权主到期的**聚合口径**（R46 技术方案 §5）。全仓只有这一份：
+ *
+ * - **月度 = `settlement_period === 'month'`**，不是「到期日列表里挑一条最近的」。
+ *   Deribit 的日到期与月度同刻（2026-11-26 周四的日到期、11-27 周五的月度都是 08:00Z），
+ *   只按时刻筛会把日/周/月一起算进来，OI 直接翻两三倍。
+ * - 到期时刻写死 **08:00 UTC**，±10 分钟只作二次校验（源若改时刻，这里会把它记成窗口外，不许静默放行）。
+ * - 规模 = `Σ(OI × contract_size × underlying_price)`；`contract_size` **从合约清单读**，不许硬编码 1。
+ * - 任一参与合约**缺标的价** → 整档 `missing-underlying-price`、总额为空：
+ *   不许剔掉缺价合约再报一个更小的数（那是静默低估）。
+ */
+export const optionsExpirySnapshotPolicy = Object.freeze({
+  sourceId: 'deribit-options',
+  currencies: ['BTC', 'ETH'] as const,
+  /** 源给的闭集；只有 `month` 参与聚合，日/周到期是另外两档（不是季度）。 */
+  settlementPeriods: ['day', 'week', 'month'] as const,
+  monthlySettlementPeriod: 'month',
+  /** 到期时刻：08:00 UTC（实测 BTC/ETH 同日同刻）。 */
+  expiryHourUtc: 8,
+  /** 二次校验窗口（分钟）：源改了时刻就落在窗口外，被数出来而不是被当成月度。 */
+  expiryWindowMinutes: 10,
+  table: 'mi_options_expiry_snapshots',
+  /** 详情不要求历史（PRD §7）：过期 30 天后删；`retentionDays` 是偏斜卡的既有口径，不是这一张表。 */
+  purgeAfterDays: 30
+})
+
+export type OptionsExpiryCurrency = typeof optionsExpirySnapshotPolicy.currencies[number]
+export type OptionsExpirySnapshotState = 'available' | 'missing-underlying-price'
+
+/** 一条合约：`contractSize` 与 `settlementPeriod` 都来自 `get_instruments`，不是猜的。 */
+export type OptionsExpiryContract = Readonly<{
+  instrumentName: string
+  expiryMs: number
+  contractSize: number
+  settlementPeriod: string
+  optionType: 'call' | 'put'
+}>
+
+/** 一条合约的摘要：只有 OI 与标的价参与聚合。 */
+export type OptionsExpiryQuote = Readonly<{
+  instrumentName: string
+  openInterest: number
+  underlyingPrice?: number
+}>
+
+export type OptionsExpiryChain = Readonly<{
+  currency: OptionsExpiryCurrency
+  /** 这一轮读链的时刻（UTC，规范瞬时）。 */
+  observedAt: string
+  contracts: readonly OptionsExpiryContract[]
+  quotes: readonly OptionsExpiryQuote[]
+}>
+
+export type OptionsExpirySnapshot = Readonly<{
+  /** UTC 日历日（到期日）。 */
+  expiryDate: string
+  currency: OptionsExpiryCurrency
+  observedAt: string
+  openInterestTotal: number
+  openInterestCalls: number
+  openInterestPuts: number
+  /** 缺标的价时为空——**不是 0**。 */
+  notionalUsd: number | null
+  state: OptionsExpirySnapshotState
+  /** 参与聚合的合约数（诊断用；不进契约）。 */
+  contracts: number
+}>
+
+export type OptionsExpiryAggregation = Readonly<{
+  snapshots: readonly OptionsExpirySnapshot[]
+  dropped: Readonly<{
+    /** `settlement_period` 不是 month（日/周到期）。 */
+    notMonthly: number
+    /** 月度但时刻不在 08:00 UTC ± 窗口内：源改了时刻，不许当月度。 */
+    outsideExpiryWindow: number
+    /** 没有可用面值（缺失 / ≤0）：不参与，也不当 1。 */
+    noContractSize: number
+    /** 有合约没有摘要：这一天可能少算，整档按缺数处理。 */
+    noQuote: number
+    /** 参与合约里缺标的价：整档 missing-underlying-price。 */
+    noUnderlyingPrice: number
+    /** 到期日解析不出来的行。 */
+    unreadableExpiry: number
+  }>
+}>
+
+const MINUTE_MS = 60_000
+const HOUR_MS = 60 * MINUTE_MS
+
+/**
+ * 聚合：同一 `observedAt` 的一批链 → 每个（到期日, 币种）一行。
+ *
+ * 看涨/看跌 OI 与总额**用同一批合约、同一观测时刻**算——这是「同快照」判据（PRD 判据 6）
+ * 的实现方式：它们只能来自这一行，不可能来自两次采集。
+ */
+export function aggregateOptionsExpiries(chains: readonly OptionsExpiryChain[]): OptionsExpiryAggregation {
+  const policy = optionsExpirySnapshotPolicy
+  const dropped = { notMonthly: 0, outsideExpiryWindow: 0, noContractSize: 0, noQuote: 0, noUnderlyingPrice: 0, unreadableExpiry: 0 }
+  const groups = new Map<string, {
+    expiryDate: string
+    currency: OptionsExpiryCurrency
+    observedAt: string
+    total: number
+    calls: number
+    puts: number
+    notional: number
+    contracts: number
+    missingPrice: boolean
+  }>()
+  for (const chain of chains) {
+    const quotes = new Map(chain.quotes.map((quote) => [quote.instrumentName, quote]))
+    for (const contract of chain.contracts) {
+      if (contract.settlementPeriod !== policy.monthlySettlementPeriod) { dropped.notMonthly += 1; continue }
+      const expiryDate = utcDayOf(contract.expiryMs)
+      if (expiryDate === undefined) { dropped.unreadableExpiry += 1; continue }
+      const expected = Date.parse(`${expiryDate}T00:00:00.000Z`) + policy.expiryHourUtc * HOUR_MS
+      if (Math.abs(contract.expiryMs - expected) > policy.expiryWindowMinutes * MINUTE_MS) {
+        dropped.outsideExpiryWindow += 1
+        continue
+      }
+      if (!Number.isFinite(contract.contractSize) || contract.contractSize <= 0) { dropped.noContractSize += 1; continue }
+      const quote = quotes.get(contract.instrumentName)
+      if (quote === undefined) { dropped.noQuote += 1 }
+      const key = `${expiryDate}|${chain.currency}`
+      const group = groups.get(key) ?? {
+        expiryDate, currency: chain.currency, observedAt: chain.observedAt,
+        total: 0, calls: 0, puts: 0, notional: 0, contracts: 0, missingPrice: false
+      }
+      // 没有摘要＝这一条我们不知道 OI：整档按缺数处理，不拿剩下的凑一个更小的总额。
+      if (quote === undefined) group.missingPrice = true
+      const openInterest = quote === undefined ? 0 : quote.openInterest
+      const size = openInterest * contract.contractSize
+      group.total += size
+      if (contract.optionType === 'call') group.calls += size
+      else group.puts += size
+      if (openInterest !== 0) {
+        if (quote?.underlyingPrice === undefined) {
+          dropped.noUnderlyingPrice += 1
+          group.missingPrice = true
+        } else {
+          group.notional += size * quote.underlyingPrice
+        }
+      }
+      group.contracts += 1
+      groups.set(key, group)
+    }
+  }
+  const snapshots = [...groups.values()]
+    .sort((left, right) => left.expiryDate.localeCompare(right.expiryDate) || left.currency.localeCompare(right.currency))
+    .map((group) => Object.freeze({
+      expiryDate: group.expiryDate,
+      currency: group.currency,
+      observedAt: group.observedAt,
+      openInterestTotal: group.total,
+      openInterestCalls: group.calls,
+      openInterestPuts: group.puts,
+      notionalUsd: group.missingPrice ? null : group.notional,
+      state: group.missingPrice ? 'missing-underlying-price' as const : 'available' as const,
+      contracts: group.contracts
+    }))
+  return Object.freeze({ snapshots: Object.freeze(snapshots), dropped: Object.freeze(dropped) })
+}
+
+/** 到期日（UTC 日历日）；毫秒不是有效瞬时就是 `undefined`。 */
+export function utcDayOf(expiryMs: number): string | undefined {
+  if (!Number.isFinite(expiryMs)) return undefined
+  const date = new Date(expiryMs)
+  if (!Number.isFinite(date.getTime())) return undefined
+  return date.toISOString().slice(0, 10)
+}

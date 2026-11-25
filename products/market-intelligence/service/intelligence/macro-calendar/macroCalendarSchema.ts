@@ -91,6 +91,16 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      * `failed` 不删旧行：旧年的休市照常显示，只是这一年退回「读不到」。
      */
     execute("create table if not exists mi_calendar_day_note_fetch (year integer not null, scope_kind text not null check(scope_kind in ('exchange','country')), scope_code text not null, state text not null check(state in ('ok','failed')), failure_code text, fetched_at text not null, primary key (year, scope_kind, scope_code, fetched_at)); insert or ignore into mi_macro_calendar_migrations(version) values (22)")
+    /**
+     * **R46：期权主到期的规模快照**（技术方案 §2.2）。版本 **23**：R47 先落占了 22，本条顺延。
+     *
+     * - 主键含 `observed_at`：同一到期日每轮各留一条、读侧取最新；「规模与看涨/看跌占比来自同一
+     *   时刻」由**同一行**保证，不需要读侧再对齐两次采集。
+     * - `notional_usd` 是**物化列**：验收要拿独立复算对零误差，读时算会让复算变成同一份代码自证。
+     * - `notional_usd` 可为空而**不是 0**：缺标的价时它是「没数」，写成 0 就是编了一个数。
+     * - 这张表只有采集侧写；事件行由规则生成，两者只靠 `expiry_date` 关联（§1）。
+     */
+    execute("create table if not exists mi_options_expiry_snapshots (expiry_date text not null, currency text not null check(currency in ('BTC','ETH')), observed_at text not null, source_provider_id text not null, open_interest_total real, open_interest_calls real, open_interest_puts real, notional_usd real, state text not null check(state in ('available','missing-underlying-price')), primary key (expiry_date, currency, observed_at)); create index if not exists idx_mi_options_expiry_day on mi_options_expiry_snapshots(expiry_date, currency, observed_at desc); insert or ignore into mi_macro_calendar_migrations(version) values (23)")
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }
