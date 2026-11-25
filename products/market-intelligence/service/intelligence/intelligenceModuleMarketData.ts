@@ -280,10 +280,11 @@ export function createIntelligenceMarketData(input: {
     store: capitalConditionsStore,
     now: () => new Date().toISOString()
   })
-  // The historical reader shares the platform fetch and the source switch with the live refresh,
-  // but reads each core asset's own endpoint; the aggregate `stablecoincharts/all` series is never
-  // used to answer the core metric. The client streams and caps each per-asset response (~22-24 MB).
-  const capitalConditionsAssetHistoryHttp = createCapitalConditionsHttpClient({
+  // The historical reader reads **the same all-USD-stablecoin daily series the card derives its
+  // snapshot from** (`stablecoincharts/all`, capped at 2 MB), off the same platform fetch and the
+  // same source switch as the live refresh. No per-asset endpoint is asked any more: one metric name
+  // must not carry two universes, which is what USDT+USDC vs every USD-pegged asset amounts to.
+  const capitalConditionsHistoryHttp = createCapitalConditionsHttpClient({
     platformFetch
   })
   /**
@@ -342,6 +343,6 @@ export function createIntelligenceMarketData(input: {
     capitalConditions,
     capitalConditionsQuery,
     cryptoEtfFlowClient,
-    capitalConditionsAssetHistoryHttp
+    capitalConditionsHistoryHttp
   }
 }
