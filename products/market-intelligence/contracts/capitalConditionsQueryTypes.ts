@@ -52,7 +52,7 @@ export type CapitalConditionsSnapshotResult =
         change7dPercent: number
         change30dUsd: number
         change30dPercent: number
-        dailyFlows?: readonly { tradingDate: string; netFlowUsd: number }[]
+        dailyFlows?: readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[]
       }
       conclusion: 'partial' | 'unavailable'
     }

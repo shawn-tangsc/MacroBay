@@ -50,6 +50,7 @@ describe('CapitalConditionsPanel', () => {
     const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const state = fullState()
     state.currentUsd = '$254.9B'
+    state.stablecoinSeries = { ...state.stablecoinSeries!, totalUsd: '$254.9B' }
     state.change1dUsd = '+$42M'
     state.change1dPercent = '+0.17%'
     state.change7dUsd = '+$82.4M'
@@ -775,6 +776,15 @@ function fullState() {
   }))
   return {
     state: 'available' as const, conclusion: 'partial' as const, observedAt: '2026-08-18T07:00:00.000Z', currentUsd: '$1B', change1dUsd: '$0', change1dPercent: '0.00%', change7dUsd: '$0', change7dPercent: '0.00%', change30dUsd: '$0', change30dPercent: '0.00%',
+    // 表里的三格与总供给来自逐日序列（用户 2026-11-25 定的口径），不再读上面那几个快照字段。
+    stablecoinSeries: {
+      totalUsd: '$1B', asOfDay: '2026-08-17',
+      windows: [
+        { days: 1 as const, flow: '+$42M', percent: '+0.17%' },
+        { days: 7 as const, flow: '+$82.4M', percent: '+0.03%' },
+        { days: 30 as const, flow: '-$500M', percent: '-0.21%' }
+      ]
+    },
     // Mirrors the projection: it already cut the window to the last seven days before the panel sees it.
     flowHistory: { state: 'available' as const, rows: Array.from({ length: 30 }, (_, index) => ({ tradingDate: `2026-08-${String(index + 1).padStart(2, '0')}`, funds: (index - 10) * 1_000_000, btc: (index + 1) * 1_000_000, eth: -(index + 1) * 1_000_000 })).slice(-7) },
     etfReading: {
@@ -797,6 +807,15 @@ function streakState() {
   const ethRows = btcRows.map((row) => ({ ...row, direction: 'outflow' as const }))
   return {
     state: 'available' as const, conclusion: 'partial' as const, observedAt: '2026-08-18T07:00:00.000Z', currentUsd: '$1B', change1dUsd: '$0', change1dPercent: '0.00%', change7dUsd: '$0', change7dPercent: '0.00%', change30dUsd: '$0', change30dPercent: '0.00%',
+    // 表里的三格与总供给来自逐日序列（用户 2026-11-25 定的口径），不再读上面那几个快照字段。
+    stablecoinSeries: {
+      totalUsd: '$1B', asOfDay: '2026-08-17',
+      windows: [
+        { days: 1 as const, flow: '+$42M', percent: '+0.17%' },
+        { days: 7 as const, flow: '+$82.4M', percent: '+0.03%' },
+        { days: 30 as const, flow: '-$500M', percent: '-0.21%' }
+      ]
+    },
     etfReading: {
       state: 'available' as const,
       comparison: { state: 'aligned' as const },

@@ -70,19 +70,31 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
   /** 这一格没启用：表留着，词写在这一行的数据列里（行内状态词，不整表换块）。 */
   cellOff?: DashboardCapitalCellOff
 }>): React.ReactElement {
-  const column = (flow: 'change1dUsd' | 'change7dUsd' | 'change30dUsd', percent: 'change1dPercent' | 'change7dPercent' | 'change30dPercent'): React.ReactElement =>
-    state === undefined
-      ? <td />
-      : <td data-flow-direction={flowDirection(state[flow])}>{state[flow]}</td>
   const dataText = useProductTextKey() as (key: string) => string
+  /**
+   * 用户 2026-11-25：三格与总供给全部来自**同一条逐日序列**（全部美元稳定币、完整 UTC 日）。
+   * 序列不够长的窗口显示「数据不足」——不拿少的几天凑，也不退回源端的日/周/月锚点。
+   */
+  const series = state?.stablecoinSeries
+  const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
+  const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
+  const column = (days: 1 | 7 | 30): React.ReactElement => {
+    const window = windowOf(days)
+    if (state === undefined) return <td />
+    return window === undefined
+      ? <td data-window-insufficient="true">{insufficient}</td>
+      : <td data-flow-direction={flowDirection(window.flow)}>{window.flow}</td>
+  }
   // 状态行只有一处：这一格没启用（**没有动作**，动作在标题行）> 整卡读不到（带动作）。
   const statusRow: Readonly<{ kind: 'cell-off' | 'unavailable'; tone: 'disabled' | 'unreadable'; sentence: string; action?: Readonly<{ label: string; run: () => void }> }> | undefined =
     cellOff === undefined
       ? notice === undefined ? undefined : { kind: 'unavailable', tone: 'unreadable', sentence: notice.sentence, action: notice.action }
       : { kind: 'cell-off', tone: 'disabled', sentence: format(dataText('pages.intelligence.portal.data.sourcesNotEnabledWithSource'), { source: cellOff.sourceLabel }) }
   // state-ternary: reviewed — 只决定要不要给百分号小格子挂方向属性；五列表头两种状态下都在。
-  const head = (label: string, flow: 'change1dUsd' | 'change7dUsd' | 'change30dUsd', percent: 'change1dPercent' | 'change7dPercent' | 'change30dPercent'): React.ReactElement =>
-    <th scope="col">{label}<span className="mi-capital-conditions__pct" {...(state === undefined ? {} : { 'data-flow-direction': flowDirection(state[flow]) })}>{state === undefined ? '' : `(${state[percent]})`}</span></th>
+  const head = (label: string, days: 1 | 7 | 30): React.ReactElement => {
+    const window = windowOf(days)
+    return <th scope="col">{label}<span className="mi-capital-conditions__pct" {...(window === undefined ? {} : { 'data-flow-direction': flowDirection(window.flow) })}>{window === undefined ? '' : `(${window.percent})`}</span></th>
+  }
   return <table className="mi-capital-conditions__etf-table mi-capital-conditions__stable-table">
     <colgroup>
       <col className="mi-capital-conditions__etf-col-asset" />
@@ -91,9 +103,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
     </colgroup>
     <thead><tr>
       <th scope="col">{text.asset}</th>
-      {head(text.change1d, 'change1dUsd', 'change1dPercent')}
-      {head(text.change7d, 'change7dUsd', 'change7dPercent')}
-      {head(text.change30d, 'change30dUsd', 'change30dPercent')}
+      {head(text.change1d, 1)}
+      {head(text.change7d, 7)}
+      {head(text.change30d, 30)}
       <th scope="col">{text.totalSupply}</th>
     </tr></thead>
     <tbody>
@@ -118,15 +130,17 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
         <th scope="row">
           <span className="mi-capital-conditions__asset-name">{text.stablecoin}</span>
           <span className="mi-capital-conditions__asset-scope">{text.stablecoinScope}</span>
+          {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
+          {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。
           ? DASH_CELLS.map((key) => <td key={key} data-cell-dash="true">—</td>)
           : <>
-              {column('change1dUsd', 'change1dPercent')}
-              {column('change7dUsd', 'change7dPercent')}
-              {column('change30dUsd', 'change30dPercent')}
-              <td className="mi-capital-conditions__stable-supply">{state === undefined ? null : state.currentUsd}</td>
+              {column(1)}
+              {column(7)}
+              {column(30)}
+              <td className="mi-capital-conditions__stable-supply">{series === undefined ? null : series.totalUsd}</td>
             </>}
       </tr>
     </tbody>

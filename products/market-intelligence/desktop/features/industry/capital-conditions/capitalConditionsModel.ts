@@ -12,6 +12,7 @@ import {
   type EtfPublicAssetSnapshot
 } from '../../../../contracts/intelligenceQueryContracts'
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
+import { summarizeStablecoinSeries } from './capitalStablecoinSeries'
 
 export const dashboardCapitalConditionsPresentationPolicy = {
   usd: {
@@ -64,7 +65,17 @@ export type DashboardEtfSignalChip =
       /** The trading day the flows belong to, not the instant this was read. */
       observedAt: string
     }>
-type DashboardStablecoinFlow = { tradingDate: string; netFlowUsd: number }
+type DashboardStablecoinFlow = { tradingDate: string; netFlowUsd: number; totalUsd: number }
+
+/**
+ * 稳定币那三格与总供给的**呈现值**：全部从 `dailyFlows`（全部美元稳定币的逐日供给差）算出来。
+ * 不足天数的窗口不进 `windows`——界面据此显示「数据不足」，而不是拿少的几天凑一个数。
+ */
+type DashboardStablecoinSeries = Readonly<{
+  totalUsd: string
+  asOfDay: string
+  windows: readonly Readonly<{ days: 1 | 7 | 30; flow: string; percent: string }>[]
+}>
 /**
  * "No chart today" has two meanings and they must not read the same: the sources did not answer
  * (`unavailable`), or they answered with too few aligned days (`not-yet`, with the count).
@@ -158,6 +169,8 @@ export type DashboardCapitalConditionsState =
       flowHistory?: DashboardFlowHistory
       observedAt: string
       currentUsd: string
+      /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
+      stablecoinSeries?: DashboardStablecoinSeries
       change1dUsd: string
       change1dPercent: string
       change7dUsd: string
@@ -191,8 +204,9 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
     const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf)
+    const stablecoinSeries = projectStablecoinSeries(dailyFlows)
     return {
-      state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), observedAt: core.observedAt,
+      state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
       currentUsd, change1dUsd, change1dPercent, change7dUsd, change7dPercent, change30dUsd, change30dPercent,
       ...(dailyFlows ? { dailyFlows } : {})
     }
@@ -304,6 +318,26 @@ function etfCoverage(
     const coveredDays = missingWindow ? 0 : Math.min(...covered.map((window) => window.coveredDays))
     return { windowDays: days, coveredDays, complete: !missingWindow && covered.every((window) => window.complete) }
   })
+}
+
+/**
+ * 用户 2026-11-25：范围＝全部美元稳定币、日界＝完整 UTC 日、总供给＝序列末日值、
+ * 1D/7D/30D＝序列最后 1/7/30 根柱之和（百分比分母是窗口**起点**供给）。
+ *
+ * 三个数**只从这一条序列来**，与源端的 `circulating` / `circulatingPrev*` 无关；口径的判据在
+ * `capitalStablecoinSeries.test.ts` 里逐条钉着。
+ */
+function projectStablecoinSeries(rows: readonly DashboardStablecoinFlow[] | undefined): DashboardStablecoinSeries | undefined {
+  if (!rows || rows.length === 0) return undefined
+  const summary = summarizeStablecoinSeries(rows)
+  const totalUsd = summary.currentUsd === undefined ? undefined : formatUsd(summary.currentUsd, false)
+  if (totalUsd === undefined || !totalUsd || summary.lastTradingDate === undefined) return undefined
+  const windows = summary.windows.flatMap((window) => {
+    const flow = formatUsd(window.netFlowUsd, true)
+    const percent = formatPercent(window.percent)
+    return flow && percent ? [{ days: window.days, flow, percent }] : []
+  })
+  return { totalUsd, asOfDay: summary.lastTradingDate, windows }
 }
 
 function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined, etf: DashboardEtfReading, asOf: string): DashboardFlowHistory | 'unavailable' {
@@ -438,7 +472,8 @@ function isDisplayNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999_999_999_999_999
 }
 
-function formatUsd(value: number, signed: boolean): string | undefined {
+/** 同一套金额格式化：卡片、表格与用例共用，别在别处再写一遍。 */
+export function formatUsd(value: number, signed: boolean): string | undefined {
   if (!isDisplayNumber(value)) return undefined
   const normalized = Object.is(value, -0) ? 0 : value
   const absolute = Math.abs(normalized)

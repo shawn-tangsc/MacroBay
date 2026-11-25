@@ -19,7 +19,8 @@ export const coreStablecoinWindowPolicy = Object.freeze({
   maximumUsdValue: Number.MAX_SAFE_INTEGER
 })
 
-export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number }>
+/** 一天：净流（供给差）**和**那天收盘时的总供给。总供给是表里「总供给」与百分比分母的唯一出处。 */
+export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number; totalUsd: number }>
 
 export type StablecoinCapitalSnapshot = Readonly<{
   coreCurrentUsd: number
@@ -113,11 +114,18 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
       const current = complete[index]!
       if (previous.tradingDate >= current.tradingDate || Date.parse(`${current.tradingDate}T00:00:00.000Z`) - Date.parse(`${previous.tradingDate}T00:00:00.000Z`) !== capitalConditionsDailyFlowPolicy.dayMilliseconds) return undefined
     }
-    const start = Math.max(0, complete.length - capitalConditionsDailyFlowPolicy.maximumRows)
-    const selected = complete.slice(start)
+    // 每条真差值都要**它前一天**的 total 当基线，所以多留一天：`maximumRows` 条差值 = `maximumRows + 1`
+    // 个 total。留少了 30 日窗口就永远凑不满（要 31 条差值），表格会一直显示「数据不足」。
+    const baselineIndex = Math.max(0, complete.length - (capitalConditionsDailyFlowPolicy.maximumRows + 1))
+    const baseline = complete[baselineIndex]
+    const selected = complete.slice(baselineIndex + 1)
+    if (!baseline) return Object.freeze([])
     return Object.freeze(selected.map((row, index) => Object.freeze({
       tradingDate: row.tradingDate,
-      netFlowUsd: row.total - (index === 0 ? (complete[start - 1]?.total ?? row.total) : selected[index - 1]!.total)
+      // 没有前一天 total 的那一天**丢掉**，不写 `total − total`：0 是「那天净流是零」这个真实读数，
+      // 不是「没得比」。留一个假零会让 1D/7D 的求和多出一根柱、也让「7 根之和 = 7D」对不上。
+      netFlowUsd: row.total - (index === 0 ? baseline.total : selected[index - 1]!.total),
+      totalUsd: row.total
     })))
   } catch {
     return undefined

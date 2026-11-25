@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   dashboardCapitalConditionsPresentationPolicy,
-  projectDashboardCapitalConditionsSnapshot,
+  projectDashboardCapitalConditionsSnapshot, formatUsd as formatUsdForTest,
   projectEtfOutflowChip
 } from './capitalConditionsModel'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'
@@ -86,6 +86,59 @@ describe('dashboard capital conditions model', () => {
 
     expect(result).toMatchObject({ state: 'available', etfReading: { state: 'unreadable' } })
     expect(JSON.stringify(result)).not.toContain('cumulative')
+  })
+
+  it('stablecoin 口径：三格与总供给来自同一条逐日序列，7 根柱之和就是 7D (criteria 1-3)', () => {
+    const rows = stablecoinRows()
+    const base = {
+      state: 'available' as const, asOf, conclusion: 'partial' as const, etf: etfSnapshot(),
+      coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 254_900_000_000, change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0, dailyFlows: rows }
+    }
+    const result = projectDashboardCapitalConditionsSnapshot(base, asOf)
+    if (result.state !== 'available' || result.flowHistory?.state !== 'available' || !result.stablecoinSeries) throw new Error('expected a readable series: ' + JSON.stringify(result).slice(0, 300))
+
+    // ① 图上那 7 根柱（`flowHistory.rows` 的 funds）相加 = 7D 那一格。
+    const lastSevenBars = result.flowHistory.rows.map((row) => row.funds ?? 0).reduce((sum, value) => sum + value, 0)
+    const sevenDay = result.stablecoinSeries.windows.find((window) => window.days === 7)!
+    expect(sevenDay.flow).toBe(formatUsdForTest(lastSevenBars, true))
+
+    // ② 1D = 最后一根柱；表里的日期 = 图末柱的日期。
+    const lastBar = result.flowHistory.rows.at(-1)!
+    expect(result.stablecoinSeries.windows.find((window) => window.days === 1)!.flow).toBe(formatUsdForTest(lastBar.funds ?? 0, true))
+    expect(result.stablecoinSeries.asOfDay).toBe(lastBar.tradingDate)
+    expect(result.stablecoinSeries.totalUsd).toBe(formatUsdForTest(rows.at(-1)!.totalUsd, false))
+
+    // ③ 源端 prevDay/prevWeek/prevMonth（这里体现为快照的 change* 字段）改多离谱，三格都不许变。
+    const absurd = projectDashboardCapitalConditionsSnapshot({
+      ...base,
+      coreStablecoins: { ...base.coreStablecoins, change1dUsd: 123_456_789, change7dUsd: -987_654_321, change30dUsd: 555_555_555, change1dPercent: 4200, change7dPercent: -9100, change30dPercent: 1234 }
+    }, asOf)
+    if (absurd.state !== 'available' || !absurd.stablecoinSeries) throw new Error('expected a readable series')
+    expect(absurd.stablecoinSeries).toEqual(result.stablecoinSeries)
+  })
+
+  it('stablecoin 口径：30D 要 31 个完整日，少一天就是没有这一格 (criterion 4)', () => {
+    const thirty = stablecoinRows()
+    // 31 个**连续**完整日：07-18..08-17，供给与净流自洽（净流就是相邻两天的供给差）。
+    let running = 250_000_000_000
+    const thirtyOne = Array.from({ length: 31 }, (_, index) => {
+      const tradingDate = new Date(Date.parse('2026-07-18T00:00:00.000Z') + index * 86_400_000).toISOString().slice(0, 10)
+      const netFlowUsd = index === 0 ? 0 : -index
+      running += netFlowUsd
+      return { tradingDate, netFlowUsd, totalUsd: running }
+    })
+    const build = (dailyFlows: typeof thirty | typeof thirtyOne) => projectDashboardCapitalConditionsSnapshot({
+      state: 'available' as const, asOf, conclusion: 'partial' as const, etf: etfSnapshot(),
+      coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 1, change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0, dailyFlows }
+    }, asOf)
+
+    const shortest = build(thirty)
+    if (shortest.state !== 'available' || !shortest.stablecoinSeries) throw new Error('expected a readable series')
+    expect(shortest.stablecoinSeries.windows.map((window) => window.days)).toEqual([1, 7])
+
+    const longest = build(thirtyOne)
+    if (longest.state !== 'available' || !longest.stablecoinSeries) throw new Error('expected a readable series')
+    expect(longest.stablecoinSeries.windows.map((window) => window.days)).toEqual([1, 7, 30])
   })
 
   it('keeps one slot per calendar day up to asOf, carrying whichever series exist', () => {
@@ -253,7 +306,13 @@ function etfSnapshot(length = 30) {
 
 function stablecoinRows() {
   const dates = Array.from({ length: 30 }, (_, index) => new Date(Date.parse('2026-07-19T00:00:00.000Z') + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10))
-  return dates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: index === 0 ? 100 : -index }))
+  // 供给与净流必须自洽（净流就是相邻两天的供给差）：这样「柱之和 = 窗口那一格」在夹具里也成立。
+  let total = 250_000_000_000
+  return dates.map((tradingDate, index) => {
+    const netFlowUsd = index === 0 ? 100 : -index
+    total += netFlowUsd
+    return { tradingDate, netFlowUsd, totalUsd: total }
+  })
 }
 
 function etfSnapshotStartingAt(start: string, length: number) {

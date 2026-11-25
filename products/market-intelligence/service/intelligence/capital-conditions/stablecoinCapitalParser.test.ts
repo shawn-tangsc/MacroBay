@@ -47,12 +47,16 @@ describe('parseStablecoinCapitalSnapshot', () => {
     })
   })
 
-  it('keeps the latest thirty completed official daily stablecoin flow rows without retaining source rows', () => {
-    const result = parseStablecoinDailyHistory(historyPayload(31), '2026-08-31T12:00:00.000Z')
+  it('keeps thirty-one real diffs from thirty-two completed days, each carrying its own day supply', () => {
+    // 30 日窗口要 31 条真差值（每根柱都要前一天的供给做基线）→ 源上要 32 个完整日。
+    const result = parseStablecoinDailyHistory(historyPayload(32), '2026-08-31T12:00:00.000Z')
 
-    expect(result).toHaveLength(30)
-    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1 })
-    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-29', netFlowUsd: 1 })
+    expect(result).toHaveLength(31)
+    // 第一天有基线（07-30 的 100），所以它的净流是真差值，不是补出来的 0。
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    // 每天的总供给是那天收盘的值：最后一天 131 = 第一天的 100 + 31 天 × 1。
+    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-30', netFlowUsd: 1, totalUsd: 131 })
+    expect(result?.some((row) => row.netFlowUsd === 0)).toBe(false)
     expect(JSON.stringify(result)).not.toMatch(/totalCirculating|peggedUSD|source/i)
   })
 
@@ -64,24 +68,31 @@ describe('parseStablecoinCapitalSnapshot', () => {
     }))
 
     expect(parseStablecoinDailyHistory(payload, '2026-08-31T12:00:00.000Z')).toEqual([
-      { tradingDate: '2026-07-30', netFlowUsd: 0 },
-      { tradingDate: '2026-07-31', netFlowUsd: 1 },
-      { tradingDate: '2026-08-01', netFlowUsd: 1 },
-      { tradingDate: '2026-08-02', netFlowUsd: 1 },
-      { tradingDate: '2026-08-03', netFlowUsd: 1 }
+      { tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 },
+      { tradingDate: '2026-08-01', netFlowUsd: 1, totalUsd: 102 },
+      { tradingDate: '2026-08-02', netFlowUsd: 1, totalUsd: 103 },
+      { tradingDate: '2026-08-03', netFlowUsd: 1, totalUsd: 104 }
     ])
   })
 
-  it('uses an explicit zero flow when the selected window has no preceding total', () => {
+  it('drops the first complete day instead of inventing a zero flow for it', () => {
+    // 旧写法在「窗口从头开始」时写 `total - total`，于是多出一根 0 值柱：1D/7D 的求和多一根、
+    // 「7 根之和 = 7D」也对不上。没有基线的那一天直接丢掉，行里只留真差值。
     const result = parseStablecoinDailyHistory(historyPayload(5), '2026-08-31T12:00:00.000Z')
 
-    expect(result?.[0]).toEqual({ tradingDate: '2026-07-30', netFlowUsd: 0 })
-    expect(result?.slice(1)).toEqual([
-      { tradingDate: '2026-07-31', netFlowUsd: 1 },
-      { tradingDate: '2026-08-01', netFlowUsd: 1 },
-      { tradingDate: '2026-08-02', netFlowUsd: 1 },
-      { tradingDate: '2026-08-03', netFlowUsd: 1 }
-    ])
+    expect(result).toHaveLength(4)
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    expect(result?.some((row) => row.netFlowUsd === 0)).toBe(false)
+  })
+
+  it('gives twenty-nine real diffs from exactly thirty completed days, so no window is padded', () => {
+    // 30 个完整日 → 第一条没有基线、丢掉 → 29 条真差值。30 日窗口要 31 条，于是「数据不足」，
+    // 不会拿少的那天凑数（判据在 capitalStablecoinSeries.test.ts）。
+    const result = parseStablecoinDailyHistory(historyPayload(30), '2026-08-31T12:00:00.000Z')
+
+    expect(result).toHaveLength(29)
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-28', netFlowUsd: 1, totalUsd: 129 })
   })
 
   it.each([
@@ -94,10 +105,14 @@ describe('parseStablecoinCapitalSnapshot', () => {
   })
 
   it('keeps one to four complete days: those are real readings, not a malformed payload', () => {
-    for (const count of [1, 4]) {
-      const rows = parseStablecoinDailyHistory(historyPayload(count), '2026-08-31T12:00:00.000Z')
-      expect(rows).toHaveLength(count)
-    }
+    // 少到没有差值可算时返回空序列（不是判这版不可用）：1 个完整日没有前一天可比 → 0 条；
+    // 4 个完整日 → 3 条真差值。卡片据条数说「数据不足」，不拿假零补。
+    expect(parseStablecoinDailyHistory(historyPayload(1), '2026-08-31T12:00:00.000Z')).toEqual([])
+    expect(parseStablecoinDailyHistory(historyPayload(4), '2026-08-31T12:00:00.000Z')).toEqual([
+      { tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 },
+      { tradingDate: '2026-08-01', netFlowUsd: 1, totalUsd: 102 },
+      { tradingDate: '2026-08-02', netFlowUsd: 1, totalUsd: 103 }
+    ])
   })
 })
 

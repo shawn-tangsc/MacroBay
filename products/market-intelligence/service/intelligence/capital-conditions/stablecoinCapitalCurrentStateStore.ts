@@ -6,7 +6,8 @@ import { capitalConditionsDailyFlowPolicy } from '../../../contracts/intelligenc
 import type { StablecoinCapitalSnapshot } from './stablecoinCapitalParser'
 
 export const stablecoinCapitalCurrentStatePolicy = Object.freeze({
-  schemaVersion: 1,
+  /** 2：`dailyFlows` 的每一行多了 `totalUsd`（当日总供给）；1 版读出来的行算不出百分比分母，按迁移处理。 */
+  schemaVersion: 2,
   sourceId: 'defillama-stablecoins',
   maximumSnapshotBytes: 4 * 1024,
   maximumHealthBytes: 4 * 1024,
@@ -66,7 +67,7 @@ export function createCapitalConditionsCurrentStateStore(deps: { storage: Capita
   async function current(): Promise<CapitalConditionsCurrentState> {
     if (cached) return cached
     try {
-      cached = (await deps.storage.read()) ?? emptyState()
+      cached = migrateStoredState(await deps.storage.read())
     } catch {
       readFailed = true
       cached = emptyState()
@@ -184,6 +185,18 @@ export function createCapitalConditionsStateJsonStorage(filePath: string): Capit
   }
 }
 
+/**
+ * 旧版状态迁移：只留健康计数，快照与历史丢掉。
+ *
+ * 1 版的行只有净流、没有每日总供给，换算不出「窗口起点那天的供给」这个分母；继续显示旧口径的数就是
+ * 把两套口径混在一张表里。丢掉之后下一次成功采集（≤10 分钟）就会按新口径重建，读侧也不会读到半截。
+ */
+function migrateStoredState(state: CapitalConditionsCurrentState | null): CapitalConditionsCurrentState {
+  if (!state) return emptyState()
+  if (state.schemaVersion === stablecoinCapitalCurrentStatePolicy.schemaVersion) return state
+  return Object.freeze({ schemaVersion: stablecoinCapitalCurrentStatePolicy.schemaVersion, health: state.health })
+}
+
 function emptyState(): CapitalConditionsCurrentState {
   return Object.freeze({
     schemaVersion: stablecoinCapitalCurrentStatePolicy.schemaVersion,
@@ -287,12 +300,13 @@ function isSnapshot(value: StablecoinCapitalSnapshot): boolean {
     (value.dailyFlows === undefined || isDailyFlows(value.dailyFlows))
 }
 
-function isDailyFlows(value: readonly { tradingDate: string; netFlowUsd: number }[]): boolean {
+function isDailyFlows(value: readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[]): boolean {
   if (!Array.isArray(value) || value.length > capitalConditionsDailyFlowPolicy.maximumRows) return false
   let previous: string | undefined
   for (const row of value) {
     const instant = typeof row?.tradingDate === 'string' ? Date.parse(`${row.tradingDate}T00:00:00.000Z`) : NaN
-    if (!row || typeof row !== 'object' || Object.getOwnPropertyNames(row).length !== 2 || typeof row.tradingDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.tradingDate) || !Number.isFinite(instant) || new Date(instant).toISOString().slice(0, 10) !== row.tradingDate || typeof row.netFlowUsd !== 'number' || !Number.isFinite(row.netFlowUsd) || Object.is(row.netFlowUsd, -0)) return false
+    if (!row || typeof row !== 'object' || Object.getOwnPropertyNames(row).length !== 3 || typeof row.tradingDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.tradingDate) || !Number.isFinite(instant) || new Date(instant).toISOString().slice(0, 10) !== row.tradingDate || typeof row.netFlowUsd !== 'number' || !Number.isFinite(row.netFlowUsd) || Object.is(row.netFlowUsd, -0) ||
+      typeof row.totalUsd !== 'number' || !Number.isFinite(row.totalUsd) || row.totalUsd <= 0) return false
     if (previous && instant - Date.parse(`${previous}T00:00:00.000Z`) !== capitalConditionsDailyFlowPolicy.dayMilliseconds) return false
     previous = row.tradingDate
   }

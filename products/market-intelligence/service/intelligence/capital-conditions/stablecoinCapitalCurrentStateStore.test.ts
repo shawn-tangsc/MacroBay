@@ -30,7 +30,7 @@ describe('capital conditions current state store', () => {
     await expect(store.recordSuccess({ snapshot, verifiedAt: '2026-08-17T00:10:00.000Z' })).resolves.toEqual({ state: 'unchanged' })
 
     expect(await store.read()).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       snapshot: {
         ...snapshot,
         observedAt: '2026-08-17T00:00:00.000Z',
@@ -183,7 +183,7 @@ describe('capital conditions current state store', () => {
     expect(end - Date.parse(history[0]!.verifiedAt)).toBeGreaterThanOrEqual(30 * 60 * 60 * 1_000)
   })
 
-  it('reads a state file written before history existed and keeps its snapshot', async () => {
+  it('drops a schema-1 snapshot on read: its rows carry no daily supply, so its numbers cannot be re-based', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'capital-conditions-legacy-'))
     const filePath = join(directory, 'capital-conditions-state.json')
     const legacySnapshot = { ...snapshot, observedAt: '2026-10-30T23:50:00.000Z', verifiedAt: '2026-10-30T23:50:00.000Z' }
@@ -196,17 +196,16 @@ describe('capital conditions current state store', () => {
       }
     }), 'utf8')
 
-    // The old shape is read as the old behaviour: the current snapshot is present and queryable.
+    // 1 版的行只有净流、没有每日总供给，换算不出百分比分母：宁可这一版不可用，也不拿旧口径的数继续显示。
     await expect(createCapitalConditionsCurrentStateStore({ storage: createCapitalConditionsStateJsonStorage(filePath) }).read())
-      .resolves.toHaveProperty('snapshot', legacySnapshot)
+      .resolves.toBeNull()
     const upgraded = createCapitalConditionsCurrentStateStore({ storage: createCapitalConditionsStateJsonStorage(filePath) })
     await expect(upgraded.recordSuccess({ snapshot: { ...snapshot, coreCurrentUsd: 320 }, verifiedAt: '2026-10-31T13:00:00.000Z' }))
       .resolves.toEqual({ state: 'updated' })
 
-    // The first write after the upgrade seeds the legacy point into history so a cutoff can still
-    // read it, and the file stays readable on the next cold load.
+    // 丢掉旧点之后，历史从升级后的第一轮开始，不把旧口径的数混进可回看的窗口。
     const history = await upgraded.readHistory()
-    expect(history.map((entry) => entry.verifiedAt)).toEqual(['2026-10-30T23:50:00.000Z', '2026-10-31T13:00:00.000Z'])
+    expect(history.map((entry) => entry.verifiedAt)).toEqual(['2026-10-31T13:00:00.000Z'])
     await expect(createCapitalConditionsCurrentStateStore({ storage: createCapitalConditionsStateJsonStorage(filePath) }).read())
       .resolves.toHaveProperty('snapshot.verifiedAt', '2026-10-31T13:00:00.000Z')
     await rm(directory, { recursive: true, force: true })
@@ -257,10 +256,11 @@ function p95(samples: readonly number[]): number {
 const tenMinutesMs = 10 * 60 * 1_000
 
 /** The largest daily-flow series the contract accepts, so a history point is at its byte ceiling. */
-function maximalDailyFlows(): readonly { tradingDate: string; netFlowUsd: number }[] {
+function maximalDailyFlows(): readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[] {
   const firstDay = Date.parse('2026-09-01T00:00:00.000Z')
-  return Array.from({ length: 30 }, (_, index) => ({
+  return Array.from({ length: 31 }, (_, index) => ({
     tradingDate: new Date(firstDay + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10),
-    netFlowUsd: -1234567890.123456
+    netFlowUsd: -1234567890.123456,
+    totalUsd: 123456789012.345 - index * 1234567890.123456
   }))
 }

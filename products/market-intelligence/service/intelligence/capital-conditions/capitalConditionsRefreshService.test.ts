@@ -58,7 +58,8 @@ describe('capital conditions refresh service', () => {
 
   it('atomically persists a compact completed-day history alongside the current snapshot', async () => {
     const storage = createInMemoryCapitalConditionsStateStorage()
-    expect(parseStablecoinDailyHistory(historyPayload(), '2026-08-18T12:00:00.000Z')).toHaveLength(6)
+    // 7 个完整日里有 1 天当基线 → 6 条差值。
+    expect(parseStablecoinDailyHistory(historyPayload(), '2026-08-18T12:00:00.000Z')).toHaveLength(5)
     const service = createCapitalConditionsRefreshService({
       isEnabled: async () => true,
       http: {
@@ -70,12 +71,11 @@ describe('capital conditions refresh service', () => {
     })
     await expect(service.refresh()).resolves.toEqual({ state: 'updated' })
     expect((await storage.read())?.snapshot?.dailyFlows).toEqual([
-      { tradingDate: '2026-08-12', netFlowUsd: 0 },
-      { tradingDate: '2026-08-13', netFlowUsd: 1 },
-      { tradingDate: '2026-08-14', netFlowUsd: 1 },
-      { tradingDate: '2026-08-15', netFlowUsd: 1 },
-      { tradingDate: '2026-08-16', netFlowUsd: 1 },
-      { tradingDate: '2026-08-17', netFlowUsd: 1 }
+      { tradingDate: '2026-08-13', netFlowUsd: 1, totalUsd: 101 },
+      { tradingDate: '2026-08-14', netFlowUsd: 1, totalUsd: 102 },
+      { tradingDate: '2026-08-15', netFlowUsd: 1, totalUsd: 103 },
+      { tradingDate: '2026-08-16', netFlowUsd: 1, totalUsd: 104 },
+      { tradingDate: '2026-08-17', netFlowUsd: 1, totalUsd: 105 }
     ])
   })
 

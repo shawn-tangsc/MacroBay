@@ -31,17 +31,20 @@ export const capitalConditionsDailyFlowPolicy = {
    * card says how many days it has instead of calling the whole reading a failure.
    */
   minimumChartRows: 5,
-  maximumRows: 30,
+  /** 30 日窗口要 **31** 个完整日（窗口起点那一天 + 30 根柱）；少一天就不算，不拿不足的天数凑。 */
+  maximumRows: 31,
   dayMilliseconds: 24 * 60 * 60 * 1_000,
   tradingDatePattern: /^\d{4}-\d{2}-\d{2}$/
 } as const
 
-export function isValidCapitalConditionsDailyFlows(value: unknown, asOf: unknown): value is readonly { tradingDate: string; netFlowUsd: number }[] {
+export function isValidCapitalConditionsDailyFlows(value: unknown, asOf: unknown): value is readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[] {
   if (!Array.isArray(value) || value.length > capitalConditionsDailyFlowPolicy.maximumRows || !isCanonicalCapitalConditionsSnapshotTime(asOf)) return false
   const currentDate = asOf.slice(0, 10)
   return value.every((row, index) => {
-    if (!isPlainRecord(row) || !hasExactKeys(row, ['tradingDate', 'netFlowUsd']) || !isTradingDate(row.tradingDate) || row.tradingDate >= currentDate ||
-      typeof row.netFlowUsd !== 'number' || !Number.isFinite(row.netFlowUsd) || Object.is(row.netFlowUsd, -0)) return false
+    if (!isPlainRecord(row) || !hasExactKeys(row, ['tradingDate', 'netFlowUsd', 'totalUsd']) || !isTradingDate(row.tradingDate) || row.tradingDate >= currentDate ||
+      typeof row.netFlowUsd !== 'number' || !Number.isFinite(row.netFlowUsd) || Object.is(row.netFlowUsd, -0) ||
+      // 每日供给是百分比的分母：0 或负数没有意义，宁可判这一版不可用。
+      typeof row.totalUsd !== 'number' || !Number.isFinite(row.totalUsd) || row.totalUsd <= 0) return false
     return index === 0 || Date.parse(`${row.tradingDate}T00:00:00.000Z`) - Date.parse(`${value[index - 1]!.tradingDate}T00:00:00.000Z`) === capitalConditionsDailyFlowPolicy.dayMilliseconds
   })
 }

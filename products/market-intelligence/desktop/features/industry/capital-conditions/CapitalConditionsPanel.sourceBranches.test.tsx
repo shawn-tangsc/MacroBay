@@ -45,6 +45,14 @@ const withNumbers: DashboardCapitalConditionsState = {
   change7dPercent: '11.1%',
   change30dUsd: '-$40M',
   change30dPercent: '3.2%',
+  stablecoinSeries: {
+    totalUsd: '$1.2B', asOfDay: '2026-08-17',
+    windows: [
+      { days: 1 as const, flow: '+$95M', percent: '8.60%' },
+      { days: 7 as const, flow: '+$120M', percent: '11.10%' },
+      { days: 30 as const, flow: '-$40M', percent: '3.20%' }
+    ]
+  },
   flowHistory: { state: 'available', rows: [{ tradingDate: '2026-08-18', funds: 95_000_000, btc: -95_000_000, eth: -1_300_000 }] },
   etfReading: {
     state: 'available',
