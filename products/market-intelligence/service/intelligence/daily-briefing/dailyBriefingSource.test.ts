@@ -686,10 +686,25 @@ describe('trading day basis is written down (R47 §6.3)', () => {
   })
 
   it('stays quiet when the table answers', async () => {
+    const captured = await lines(makeSource(withClosurePort(() => ({
+      closed: new Set(['2026-10-12']), earlyClose: new Map<string, string>()
+    }))))
+    expect(captured.filter((line) => line.includes('"trading-day-rule-fallback"'))).toHaveLength(0)
+  })
+
+  /**
+   * 按月核对（§6.3）：表可用时逐日比一遍规则与表，**只报不修**，且要能指到具体某一天。
+   */
+  it('reports the exact day the rule and the table disagree on', async () => {
     // 2026-10-29（周四）规则说开市；表里把它标成休市（特别休市那种形态）。
     const captured = await lines(makeSource(withClosurePort(() => ({
       closed: new Set(['2026-10-29']), earlyClose: new Map<string, string>()
     }))))
-    expect(captured.filter((line) => line.includes('"trading-day-rule-fallback"'))).toHaveLength(0)
+    const difference = captured.filter((line) => line.includes('"trading-day-difference"'))
+    expect(difference).toHaveLength(1)
+    expect(JSON.parse(difference[0]!)).toMatchObject({
+      marker: 'trading-day-difference', month: '2026-10',
+      deviations: [{ day: '2026-10-29', rule: 'open', table: 'closed' }]
+    })
   })
 })

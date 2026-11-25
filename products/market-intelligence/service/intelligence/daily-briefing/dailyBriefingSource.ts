@@ -10,7 +10,7 @@ import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../c
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import {
-  logTradingDayDiagnostic, readTradingDayClosuresWithBasis, tradingDayRuleFallback
+  logTradingDayDiagnostic, readTradingDayClosuresWithBasis, tradingDayDifferenceDiagnostic, tradingDayRuleFallback
 } from './dailyBriefingTradingDayClosures'
 import type { DailyBriefingFactSnapshot, TimelineItem } from './dailyBriefingFactSnapshot'
 import { dailyBriefingPolicy, isDailyBriefingWindowHours, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
@@ -138,6 +138,12 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
         logTradingDayDiagnostic(tradingDayRuleFallback({
           asOf: input.asOf, basis: 'rule', reason: tradingDay.reason, years: tradingDay.years
         }))
+      } else {
+        // 表可用：按月核对「规则说开市、表说休市」——只报不修（表是事实，规则是近似）。
+        for (const month of new Set([input.asOf.slice(0, 7), windowStart.slice(0, 7)])) {
+          const difference = tradingDayDifferenceDiagnostic({ month, asOf: input.asOf, closures: tradingDayClosures })
+          if (difference !== undefined) logTradingDayDiagnostic(difference)
+        }
       }
       const policyPath = deps.policyPathQuery?.read({ asOf: input.asOf })
       // One timeline read feeds both the fact-layer conclusion and the window's prior conclusions:

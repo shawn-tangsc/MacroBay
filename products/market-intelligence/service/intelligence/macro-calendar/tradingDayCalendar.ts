@@ -103,6 +103,47 @@ export function nextUsEquityTradingDay(day: string, closures?: UsEquityTradingDa
 }
 
 /**
+ * 一个月的每一天（`YYYY-MM` → `YYYY-MM-DD` 列表）。月末按日历算，不写死 30/31。
+ */
+export function monthDays(month: string): readonly string[] {
+  const [year, monthNumber] = month.split('-').map(Number)
+  if (!Number.isInteger(year) || !Number.isInteger(monthNumber) || monthNumber < 1 || monthNumber > 12) return []
+  const days = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()
+  return Array.from({ length: days }, (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`)
+}
+
+/** 规则与表对同一天给出的两种答案。`rule: 'open'` + `table: 'closed'` 就是「规则漏了这次休市」。 */
+export type TradingDayDeviation = Readonly<{
+  day: string
+  rule: 'open' | 'closed'
+  table: 'open' | 'closed'
+}>
+
+/**
+ * 「规则说开市、表说休市」的按月核对（R47 §6.3）：**只报不修**——表是事实，规则是近似。
+ *
+ * 两边的判据各自独立：`isUsEquityTradingDay(day)` 是不带表的规则，`isUsEquityTradingDay(day, closures)`
+ * 是表优先的结果。反向（表把规则判的休市改回开市）在本数据模型里不会出现——表只做「加休市」，
+ * 所以实际能报出来的只有「规则漏了一天」；类型仍留两侧，将来表若带上「改开市」不必改形状。
+ */
+export function tradingDayDifferences(
+  month: string,
+  closures: UsEquityTradingDayClosures
+): readonly TradingDayDeviation[] {
+  const deviations: TradingDayDeviation[] = []
+  for (const day of monthDays(month)) {
+    const ruleOpen = isUsEquityTradingDay(day)
+    const tableOpen = isUsEquityTradingDay(day, closures)
+    if (ruleOpen !== tableOpen) {
+      deviations.push(Object.freeze({
+        day, rule: ruleOpen ? 'open' as const : 'closed' as const, table: tableOpen ? 'open' as const : 'closed' as const
+      }))
+    }
+  }
+  return Object.freeze(deviations)
+}
+
+/**
  * Trading days in `(after, through]`.
  *
  * This is the distance between an observed session and the session the brief expects: zero means

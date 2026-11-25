@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  readTradingDayClosures, readTradingDayClosuresWithBasis, tradingDayRuleFallback
+  readTradingDayClosures, readTradingDayClosuresWithBasis, tradingDayDifferenceDiagnostic, tradingDayRuleFallback
 } from './dailyBriefingTradingDayClosures'
 
 const closures = { closed: new Set(['2026-11-26']), earlyClose: new Map([['2026-11-27', '13:00']]) }
@@ -64,5 +64,31 @@ describe('trading day basis is recorded, not inferred (R47 §6.3 T2)', () => {
     expect(line.basis).toBe('rule')
     expect(line.reason).toBe('no-table')
     expect(line.years).toEqual([2026])
+  })
+})
+
+/**
+ * **规则说开市、表说休市**（方案 §6.3 的差异核对）：只报不修——表是事实，规则是近似。
+ * 日志必须能落到具体某一天，否则「按月核对」等于什么都没核。
+ */
+describe('rule vs table differences are reported per month (R47 §6.3)', () => {
+  it('points at the exact day when the rule calls it open and the table calls it closed', () => {
+    // 2026-11-19（周四）规则不认、表里是休市：特别休市（国葬那类）的形态。
+    const table = { closed: new Set(['2026-11-19']), earlyClose: new Map<string, string>() }
+    const line = tradingDayDifferenceDiagnostic({
+      month: '2026-11', asOf: '2026-11-20T00:00:00.000Z', closures: table
+    })
+    expect(line?.marker).toBe('trading-day-difference')
+    expect(line?.month).toBe('2026-11')
+    expect(line?.deviations).toEqual([{ day: '2026-11-19', rule: 'open', table: 'closed' }])
+  })
+
+  it('writes nothing when both sides agree, and nothing without a table', () => {
+    // 表里只有规则也知道的那一天：两边一致。
+    const same = { closed: new Set(['2026-11-26']), earlyClose: new Map([['2026-11-27', '13:00']]) }
+    expect(tradingDayDifferenceDiagnostic({ month: '2026-11', asOf: '2026-11-27T00:00:00.000Z', closures: same }))
+      .toBeUndefined()
+    expect(tradingDayDifferenceDiagnostic({ month: '2026-11', asOf: '2026-11-27T00:00:00.000Z', closures: undefined }))
+      .toBeUndefined()
   })
 })

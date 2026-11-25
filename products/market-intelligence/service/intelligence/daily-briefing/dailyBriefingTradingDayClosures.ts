@@ -1,4 +1,5 @@
 import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
+import { tradingDayDifferences } from '../macro-calendar/tradingDayCalendar'
 
 /**
  * 交易日口径（R47 §6.1/§6.3）：表里有这一年的休市表就用表，没有就交给规则。
@@ -79,6 +80,34 @@ export function tradingDayRuleFallback(input: Readonly<{
     basis: input.basis,
     reason: input.reason,
     years: input.years
+  })
+}
+
+/**
+ * 「规则说开市、表说休市」的按月核对（R47 §6.3）：**只报不修**——表是事实，规则是近似，
+ * 看到差异记一笔，不改规则去追。
+ *
+ * 两边一致（含没有表）时返回 `undefined`：不写空日志，否则每天一行「今天没有差异」就是噪音。
+ * `deviations` 逐天列出，日志里能直接指到是哪一天。
+ */
+export function tradingDayDifferenceDiagnostic(input: Readonly<{
+  month: string
+  asOf: string
+  closures: UsEquityTradingDayClosures | undefined
+}>): Readonly<{
+  marker: 'trading-day-difference'
+  month: string
+  asOf: string
+  deviations: ReturnType<typeof tradingDayDifferences>
+}> | undefined {
+  if (input.closures === undefined) return undefined
+  const deviations = tradingDayDifferences(input.month, input.closures)
+  if (deviations.length === 0) return undefined
+  return Object.freeze({
+    marker: 'trading-day-difference' as const,
+    month: input.month,
+    asOf: input.asOf,
+    deviations
   })
 }
 
