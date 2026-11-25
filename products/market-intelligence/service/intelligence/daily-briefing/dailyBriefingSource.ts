@@ -9,7 +9,9 @@ import type { SourceProfileStore } from '../application/sourceProfileStore'
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
-import { readTradingDayClosures } from './dailyBriefingTradingDayClosures'
+import {
+  logTradingDayDiagnostic, readTradingDayClosuresWithBasis, tradingDayRuleFallback
+} from './dailyBriefingTradingDayClosures'
 import type { DailyBriefingFactSnapshot, TimelineItem } from './dailyBriefingFactSnapshot'
 import { dailyBriefingPolicy, isDailyBriefingWindowHours, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingSource, DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingService'
@@ -126,10 +128,17 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
           ? { registeredScheduleIds: deps.calendarCommands.registeredScheduleIds }
           : {})
       })
-      // 交易日口径（R47 §6.2）：早收日 13:00 就收盘了。表不可用就退回规则——计算 fail-soft，
-      // 但日报行会因此带上 `basis`，不许把近似冒充成源给的事实。
-      const tradingDayClosures = readTradingDayClosures(
+      // 交易日口径（R47 §6.2/§6.3）：早收日 13:00 就收盘了。表不可用就退回规则——计算 fail-soft，
+      // 但**必须留底**：`basis` 说清这一轮是表还是规则，并写一条日志。不许把近似冒充成源给的事实，
+      // 也不许只在注释里说。
+      const tradingDay = readTradingDayClosuresWithBasis(
         deps.publicQuery.readUsEquityTradingDayClosures, input.asOf, windowStart)
+      const tradingDayClosures = tradingDay.closures
+      if (tradingDay.basis === 'rule' && tradingDay.reason !== undefined) {
+        logTradingDayDiagnostic(tradingDayRuleFallback({
+          asOf: input.asOf, basis: 'rule', reason: tradingDay.reason, years: tradingDay.years
+        }))
+      }
       const policyPath = deps.policyPathQuery?.read({ asOf: input.asOf })
       // One timeline read feeds both the fact-layer conclusion and the window's prior conclusions:
       // two reads could disagree about which nodes are visible at the cutoff.
