@@ -28,6 +28,18 @@ export type CalendarFeedDefinition = {
    * 没配置就不该注册定时任务（用户 2026-11-15），也不该被日报补跑当成在采的源。
    */
   optIn?: true
+  /**
+   * 这条 feed 的**官方发布映射明确不写**的指标码：发布页上没有我们解析得到的值。
+   *
+   * 为什么要有这一格（2026-11-25）：PCE 的月率码（`US.PCE.SA.MOM` / `US.CORE_PCE.SA.MOM`）
+   * 从来没人登记进发布映射，而卡片要四行同期——不写清楚，下一个人会以为是漏登记，
+   * 补一个没有值来源的映射，或者让月率永远缺。
+   *
+   * 事实：BEA 发布页的解析只认「与去年同期相比」那一句（`percent-yoy`），页面上没有我们
+   * 解析出来的月率数；这两个码由 FRED 补值填（`fredIndicatorYoY` 里 `PCEPI`/`PCEPILFE` 取 `pch`）。
+   * 谁要把它们加进发布映射，先得让解析器真拿到月率值——`calendarFeedRegistry.test.ts` 会红。
+   */
+  notPublishedMetricKeys?: readonly string[]
 }
 
 export type CalendarFeedCapabilities = {
@@ -78,7 +90,10 @@ export const calendarFeedRegistry: Readonly<Record<CalendarFeedId, CalendarFeedD
     owner: 'official',
     collection: 'provider',
     dashboardSection: 'macro-calendar',
-    schedule: { kind: 'provider', intervalSeconds: 6 * 60 * 60 }
+    schedule: { kind: 'provider', intervalSeconds: 6 * 60 * 60 },
+    /* PCE 的**月率**不在这条发布链里：发布页只解析「去年同期」那一句，两个年率码进发布映射
+       （`macroCalendarReleaseValueMappings`），月率两个码由 FRED 补值填。见字段注释。 */
+    notPublishedMetricKeys: ['US.PCE.SA.MOM', 'US.CORE_PCE.SA.MOM']
   },
   'macro-calendar-bls': {
     feedId: 'macro-calendar-bls',
