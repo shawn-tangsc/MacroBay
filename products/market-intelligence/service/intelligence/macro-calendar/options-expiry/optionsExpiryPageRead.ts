@@ -16,14 +16,42 @@ import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
  * **本轮 = 该天两腿里最晚的 `observed_at`**，只有等于它的腿才带出：两条腿各自的时刻不同时，
  * 拿一条腿的时刻给另一条背书、或把两次采集的数拼成一个合计，都是「上一轮的数当这一轮」。
  */
+/**
+ * **源的状态，不是快照的年龄**（架构师 2026-11-25 阻断 1）。
+ *
+ * 库里有一行只说明「以前采到过」，不说明「这一轮有数」：采集停了两周，卡片照旧 `available`
+ * 带金额、还不显示快照时刻，读者读到的是「现在 $1.2B」。所以这个读口必须知道两件事：
+ * - `enabled`：读者还开着这个源吗（设置页的开关，来自源档案）；
+ * - `lastFailureCode`：最近一轮采集成不成功（既有 option-skew 健康读口，**不另拍快照年龄阈值**）。
+ *
+ * 判断顺序写死在这里：**关掉 → 未接入；最近一轮失败 → 暂时读不到；两种情况都不出任何金额**。
+ */
+export type OptionsExpirySourceState = Readonly<{
+  /** 没建过档案默认开（与日历域既有口径一致：没有档案 ≠ 关掉了）。 */
+  enabled: boolean
+  /** 最近一轮的失败码；`undefined` = 最近一轮没有失败。**任何失败码都算**，不挑是哪一种。 */
+  lastFailureCode?: string
+}>
+
 export function readOptionsExpiryPageEntries(
   database: DatabaseSync,
-  days: readonly string[]
+  days: readonly string[],
+  source: OptionsExpirySourceState = { enabled: true }
 ): readonly MarketCalendarOptionsExpiry[] {
   const wanted = [...new Set(days)].filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
   if (wanted.length === 0) return Object.freeze([])
+  // 源被关掉：这是「未接入」，不是「暂时读不到」——读者在设置页看到的就是已关闭。
+  if (!source.enabled) {
+    return Object.freeze(wanted.map((day) => Object.freeze({ day, state: 'not-collected' as const })))
+  }
+  // 最近一轮没成功：库里那一行是**上一轮**的，不许当这一轮发出去（金额一个都不出现）。
+  if (source.lastFailureCode !== undefined) {
+    return Object.freeze(wanted.map((day) => Object.freeze({ day, state: 'unreadable' as const })))
+  }
   const snapshots = readLatestOptionsExpirySnapshots(database, wanted)
   if (snapshots.length === 0) {
+    // 源开着、最近一轮也没失败，这些天却没有快照：
+    // 表里一行都没有 ＝ 还没采到过（未接入）；表里采过别的天 ＝ 这几天暂时没有（读不到）。
     const everCollected = database.prepare('select 1 from mi_options_expiry_snapshots limit 1').get() !== undefined
     return Object.freeze(wanted.map((day) => Object.freeze({
       day,

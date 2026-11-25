@@ -90,6 +90,25 @@ describe('deribit options client', () => {
     expect(snapshot.missingCurrencies).toEqual([])
   })
 
+  it('drops a quote whose open interest is missing instead of calling it zero', async () => {
+    // `open_interest` 缺失 ≠ 0：0 是「无人持仓」这个真实的数，缺失是「不知道」。
+    // 当成 0 会让到期聚合少算一截却还是 `available`——静默低估（与「面值不许硬编码 1」同一类错）。
+    const summaries = {
+      jsonrpc: '2.0',
+      result: [
+        { instrument_name: 'BTC-19DEC26-90000-C', mark_iv: 51.7, bid_price: 0.01, ask_price: 0.02, open_interest: 12, underlying_price: 90000 },
+        { instrument_name: 'BTC-19DEC26-80000-P', mark_iv: 58.4, bid_price: 0.01, ask_price: 0.03, underlying_price: 90000 }
+      ]
+    }
+    const { fetchImpl } = stubFetch({ summaries: () => jsonResponse(summaries) })
+    const snapshot = await createDeribitOptionsClient({ fetch: fetchImpl }).fetchChain(NOW_MS)
+    expect(snapshot.state).toBe('available')
+    if (snapshot.state !== 'available') return
+    // 没有 OI 那一条不进来：聚合侧于是把它数成 `noQuote`（整档「未提供」），而不是拿一个更小的数报 available。
+    expect(snapshot.chains.find((chain) => chain.currency === 'BTC')?.quotes.map((quote) => quote.instrumentName))
+      .toEqual(['BTC-19DEC26-90000-C'])
+  })
+
   it('keeps the round usable when only ETH fails: BTC skew still records, ETH is named missing', async () => {
     const { fetchImpl } = stubFetch({ ethInstruments: () => jsonResponse({}, 503) })
     const snapshot = await createDeribitOptionsClient({ fetch: fetchImpl }).fetchChain(NOW_MS)

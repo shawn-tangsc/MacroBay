@@ -122,6 +122,33 @@ describe('options expiry page entries (R46 §6)', () => {
     } finally { storage.close() }
   })
 
+  /**
+   * **库里有一行 ≠ 这一轮有数**（架构师 2026-11-25 阻断 1）：采集停了两周，最后一行还在，
+   * 页面照旧 `available` 带金额，读者看到的是「现在 $1.2B」。所以源状态进这个读口：
+   * 关掉 → 未接入；最近一轮失败 → 暂时读不到；**两种情况都不许出现任何金额**。
+   */
+  it('never shows a stored snapshot as this round once the source is off', () => {
+    const storage = database([snapshot()])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY], { enabled: false })
+      expect(entry).toEqual({ day: DAY, state: 'not-collected' })
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('never shows a stored snapshot as this round after a failed round', () => {
+    const storage = database([snapshot()])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY],
+        { enabled: true, lastFailureCode: 'connection-unavailable' })
+      expect(entry).toEqual({ day: DAY, state: 'unreadable' })
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.eth).toBeUndefined()
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
   it('calls a day with no snapshot "unreadable" once the source has collected before', () => {
     const storage = database([snapshot({ expiryDate: '2026-11-27' })])
     try {

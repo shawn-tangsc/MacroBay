@@ -163,12 +163,20 @@ function readQuotes(payload: unknown): DeribitOptionQuote[] | undefined {
     if (typeof name !== 'string') continue
     const markIv = Number(row.mark_iv)
     if (!Number.isFinite(markIv)) continue
+    /**
+     * **缺 `open_interest` 不许当 0**：0 是「这条合约无人持仓」这个真实的数，缺失是「不知道」。
+     * 当成 0 会让到期规模静默少算一截却仍然 `available`——与「面值不许硬编码 1」同一类错。
+     * 这里直接不出这条摘要：聚合侧于是把它数成 `noQuote`（整档「未提供」），偏斜那一侧本来也会
+     * 按 `minimumOpenInterestExclusive: 0` 排除它，所以口径没有第二套。
+     */
+    const openInterest = Number(row.open_interest)
+    if (!Number.isFinite(openInterest) || openInterest < 0) continue
     quotes.push({
       instrumentName: name,
       markIv,
       bidPrice: numberOrZero(row.bid_price),
       askPrice: numberOrZero(row.ask_price),
-      openInterest: numberOrZero(row.open_interest),
+      openInterest,
       ...(Number.isFinite(Number(row.underlying_price)) && Number(row.underlying_price) > 0
         ? { underlyingPrice: Number(row.underlying_price) }
         : {})

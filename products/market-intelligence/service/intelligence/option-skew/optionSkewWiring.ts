@@ -37,6 +37,13 @@ export function wireOptionSkew(deps: {
   isEnabled: () => Promise<boolean>
   onReady: (parts: Readonly<{
     readSnapshot: () => OptionSkewStoreRead
+    /**
+     * 最近一轮的失败码，**不筛种类**（连接、HTTP、形状都算）。
+     *
+     * 日历的到期规模要用它判「这一轮到底采没采到」：`readSnapshot().lastFailureCause` 只把两种
+     * 连接类失败摊出来，形状失败在它那里是 `undefined`——于是上一轮的快照会被当成这一轮发出去。
+     */
+    readLastFailureCode: () => string | undefined
     /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
     probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
   }>) => void
@@ -56,7 +63,7 @@ export function wireOptionSkew(deps: {
   })
   const ready = store.load()
     .then(async () => {
-      deps.onReady({ readSnapshot: () => store.readSnapshot(), probe: () => runtime.probe() })
+      deps.onReady({ readSnapshot: () => store.readSnapshot(), readLastFailureCode: () => store.readState().lastFailureCode, probe: () => runtime.probe() })
       /* **排期只有一条路径**：`runtime.start()` 末尾自己会 `sync()` 一次（按已存开关排期，
          否则重启后源会显示「未注册自动任务」）。这里不再补一次——两条路径以后容易不一致。 */
       runtime.start()

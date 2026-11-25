@@ -15,6 +15,7 @@ import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/nar
 import { loadUsEquityTradingDayClosures, readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { readOptionsExpiryPageEntries } from '../intelligence/macro-calendar/options-expiry/optionsExpiryPageRead'
+import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
   from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
@@ -92,6 +93,11 @@ export function wireCalendarReadings(input: Readonly<{
    * 月查询是同步口（契约没改成异步），所以三态里的 `disabled` 读的是本进程的启用快照。
    */
   onSourceToggle?: (sourceId: string, refresh: () => void) => void
+  /**
+   * 期权到期那个源的**最近一轮失败码**（R46 阻断 1）：取自既有 option-skew 健康读口，
+   * **不按快照年龄拍阈值**。`undefined` = 最近一轮没有失败。
+   */
+  readOptionsExpiryFailure?: () => string | undefined
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -115,6 +121,22 @@ export function wireCalendarReadings(input: Readonly<{
     }
   }
   void refreshDayNotesSourceEnabled()
+  /**
+   * 期权到期的源开关（R46 阻断 1）：读者关掉这个源时，卡上必须是「未接入」、**不带任何金额**——
+   * 库里最后一行只说明「以前采到过」，不说明这一轮有数。
+   */
+  let optionsExpirySourceEnabled = true
+  const refreshOptionsExpirySourceEnabled = async () => {
+    try {
+      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      optionsExpirySourceEnabled = profiles.find((profile) => profile.sourceId === optionsExpirySnapshotPolicy.sourceId)?.enabled ?? true
+    } catch {
+      // 读档案失败不改变已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
+    }
+  }
+  void refreshOptionsExpirySourceEnabled()
+  // 开关一拨就重读档案（`onSourceToggle` 在装配处是**链式**的：不会把期权偏斜那条挤掉）。
+  input.onSourceToggle?.(optionsExpirySnapshotPolicy.sourceId, () => { void refreshOptionsExpirySourceEnabled() })
   const standardCalendarReader = createStandardMonthPageReader({
     database: input.database,
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
@@ -133,7 +155,13 @@ export function wireCalendarReadings(input: Readonly<{
       return { state: 'available', notes: projected.notes }
     },
     // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
-    optionsExpiry: (days) => readOptionsExpiryPageEntries(input.database, days)
+    optionsExpiry: (days) => {
+      const lastFailureCode = input.readOptionsExpiryFailure?.()
+      return readOptionsExpiryPageEntries(input.database, days, {
+        enabled: optionsExpirySourceEnabled,
+        ...(lastFailureCode === undefined ? {} : { lastFailureCode })
+      })
+    }
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。
