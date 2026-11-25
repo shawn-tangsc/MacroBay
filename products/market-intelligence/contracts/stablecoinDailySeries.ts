@@ -52,6 +52,11 @@ export function summarizeStablecoinSeries(rows: readonly StablecoinSeriesRow[]):
 /**
  * 服务端构造快照用的派生：字段名沿用旧契约（不动一大片消费者），语义由本文件钉死。
  * 窗口不足时对应字段**缺席**——消费者显示「暂时读不到」，不许拿旧算法或不足的天数顶上。
+ *
+ * **`core` 是旧名，别再按名字猜范围**：`coreCurrentUsd` 现在是「全部美元稳定币的总供给」，不是
+ * 「USDT + USDC 这两只核心资产」。`coreStablecoinIdentityPolicy` 里那两只只剩**身份校验**的用途
+ * （少一只、重复、换锚就是另一个源，判这一版不可用），数字一个都不从那里取。统一之前它确实是两只的
+ * 源端锚点差（0.4.5 及以前），所以字段名留了下来；改名要动一大片消费者，另议。
  */
 export type StablecoinSeriesSnapshot = Readonly<{
   coreCurrentUsd: number
