@@ -17,7 +17,7 @@ import {
  * R44 高档族」）。将来加一个高档族而忘了加文案，这条当场红并点名族名——那正是「未登记的族
  * 不显示说明」会静默吞掉的东西。
  *
- * 概念键那张表（`04-event-explanations-final.md` §2）有 25 个键、覆盖 29 个族：四对同一份数据
+ * 概念键那张表（`04-event-explanations-final.md` §2）有 26 个键、覆盖 29 个族：四对同一份数据
  * 的族共用一段。这里同时判「共用」与「不共用」两向，避免把 `ANNUM_REAL_GDP` 那种水平值并进
  * 增长率那一段。
  */
@@ -33,10 +33,11 @@ const enText = productText['en-US'].pages.intelligence.portal.calendar
 const zhExplanations = zhText.explanations
 const enExplanations = enText.explanations
 
-describe('calendarEventExplanation: 25 个概念键覆盖 29 个高档族', () => {
+describe('calendarEventExplanation: 26 个概念键覆盖 29 个高档族', () => {
   it('高档族正好是 29 个（R44 定稿的组合）', () => {
     expect(highRows.map(metricKeyOf).sort()).toEqual([
-      'EMU.POLICY_RATE.NONE.LEVEL', 'GB.POLICY_RATE.NONE.LEVEL', 'JP.POLICY_RATE.NONE.LEVEL',
+      'EMU.POLICY_RATE.NONE.LEVEL', 'GB.POLICY_RATE.NONE.LEVEL', 'GLB.OPTIONS_EXPIRY.NONE.LEVEL',
+      'JP.POLICY_RATE.NONE.LEVEL',
       'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.LEVEL', 'US.AHE.NONE.LEVEL',
       'US.ANNUM_REAL_GDP.NONE.LEVEL', 'US.AVERAGE_WEEKLY_HOURS.NONE.LEVEL', 'US.CORE_CPI.NONE.LEVEL',
       'US.CORE_PCE.NONE.LEVEL', 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.LEVEL',
@@ -68,11 +69,11 @@ describe('calendarEventExplanation: 25 个概念键覆盖 29 个高档族', () =
     }
   })
 
-  it('25 个概念键都至少被一族用到，没有无人引用的文案', () => {
+  it('26 个概念键都至少被一族用到，没有无人引用的文案', () => {
     const used = new Set(highRows.map(metricKeyOf).map(calendarEventExplanationKeyFor))
     expect([...used].filter((key) => key === undefined)).toEqual([])
     expect([...used].sort()).toEqual([...calendarEventExplanationKeys].sort())
-    expect(calendarEventExplanationKeys).toHaveLength(25)
+    expect(calendarEventExplanationKeys).toHaveLength(26)
   })
 
   it('四对同一份数据共用一段，它们各自的数据行不合并', () => {
