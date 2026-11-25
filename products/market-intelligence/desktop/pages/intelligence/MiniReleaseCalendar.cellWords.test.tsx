@@ -64,6 +64,7 @@ const render = async (options: Readonly<{
     holidayMarkersOff={calendar.holiday.markersOff} holidayMarkersOffHelp={calendar.holiday.markersOffNote}
     holidayMarkersUnreadable={calendar.holiday.unreadable}
     holidayMarkersUnreadableHelp={calendar.holiday.note.unreadable}
+    moreCapped={calendar.minicalMoreCapped}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return {
     host,
@@ -178,6 +179,54 @@ describe('the mini calendar puts one holiday word on the date row', () => {
     expect(body).toMatch(/var\(--/)
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
     expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
+  })
+
+  /**
+   * 角标降级（产品 2026-11-26 定）：那天**有短词** 且 未显示条数 ≥10 时，可见改成 `9+`（固定值，
+   * `+15` 也写 `9+`）；其余情况照印真实数。三条不许越过：
+   * 1. 只在「有短词 + 两位数」时降级——没短词的日子整格 103px，照印 `+12`；
+   * 2. **短词不许为角标让位**：冲突时永远角标降级，不缩写、不截断、不换行（词仍是完整那个词）；
+   * 3. 可见与读屏分开：`aria-label` 仍报真实条数（`minicalMoreAria`），`9+` 不许进 aria。
+   */
+  it('caps the badge at 9+ only when that day has a word and 10+ rows are hidden', async () => {
+    const many = (day: string, count: number): readonly MarketCalendarEvent[] =>
+      Array.from({ length: count }, (_, index) => event(day, `事件${index}`))
+    const view = await render({
+      dayNotesState: 'available',
+      // 26 号有休市词；27 号没有词。两天都是 13 条事件 → 各显示 3 条、各未显示 10 条。
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })],
+      events: [...many('2026-11-26', 13), ...many('2026-11-27', 13)]
+    })
+    try {
+      const cellOf = (dayNumber: string): HTMLElement => [...view.host.querySelectorAll('button.mk-minical__day')]
+        .find(cell => cell.querySelector('.mk-minical__day-head > em')?.textContent === dayNumber) as HTMLElement
+      const withWord = cellOf('26')
+      const withoutWord = cellOf('27')
+      // ① 有词 + 两位数 → `9+`
+      expect(withWord.querySelector('.mk-mcell__more')?.textContent).toBe(calendar.minicalMoreCapped)
+      // ② 读屏报真实条数（10 条未显示），`9+` 不进 aria
+      const aria = withWord.querySelector('.mk-mcell__more')?.getAttribute('aria-label') ?? ''
+      expect(aria).toBe(text.minicalMoreAria.replace('{count}', '10'))
+      expect(aria).not.toContain(calendar.minicalMoreCapped)
+      // ③ 短词没为角标让位：还是完整那个词（没缩写、没截断成半句）
+      expect(withWord.querySelector('[data-cell-word]')?.textContent).toBe(cellWords.closed)
+      // ④ 没短词的日子不降级：照印真实数
+      expect(withoutWord.querySelector('[data-cell-word]')).toBeNull()
+      expect(withoutWord.querySelector('.mk-mcell__more')?.textContent).toBe(text.minicalMore.replace('{count}', '10'))
+    } finally { await view.done() }
+  })
+
+  /** 阈值边界：未显示 9 条时仍是真实数 `+9`——降级只在两位数才发生。 */
+  it('keeps the real count below the threshold, even on a day with a word', async () => {
+    const view = await render({
+      dayNotesState: 'available',
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })],
+      events: Array.from({ length: 12 }, (_, index) => event('2026-11-26', `事件${index}`))
+    })
+    try {
+      const badge = view.host.querySelector('.mk-mcell__more')
+      expect(badge?.textContent).toBe(text.minicalMore.replace('{count}', '9'))
+    } finally { await view.done() }
   })
 
   it('keeps the +N badge as the date row’s last flex item, never absolutely positioned', async () => {    const view = await render({

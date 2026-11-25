@@ -33,6 +33,12 @@ const CELL_ITEM_LIMIT = 3
 const CELL_ROW_HEIGHT = 16
 /** 格子里日期号那一行占的高度（含内距）。 */
 const CELL_HEADER_HEIGHT = 22
+/**
+ * 角标降级的阈值（产品 2026-11-26 定）：那天**有短词**且未显示条数 ≥ 这个数时，可见改成 `9+`
+ * （固定值：`+15` 也写 `9+`），**读屏仍报真实条数**。没有短词的日子不降级——整格 103px，
+ * 照印真实数。低于阈值（`+2`…`+9`）一律印真实数。
+ */
+const CELL_MORE_CAP_THRESHOLD = 10
 
 /**
  * 一个格子能放几条：用网格自身高度除以周数得到单格高度，再扣掉日期号那一行。
@@ -43,7 +49,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -93,6 +99,13 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 哪一天取哪个由 `holidayCellWord` 按日标记的优先级决定，这里只负责取值与排版。
    */
   cellWords?: Readonly<Record<HolidayCellWord, string>>
+  /**
+   * 角标降级后的可见字（`pages.intelligence.portal.calendar.minicalMoreCapped`，产品定稿 `9+`）。
+   *
+   * **只是一个显示值**：降级条件是「那天有短词 + 未显示 ≥10」，且 `aria-label` 仍报真实条数。
+   * 不传就不降级（照印真实数）——这条写入路径没带上那个键时，宁可多印一个数，也不印一个假的。
+   */
+  moreCapped?: string
   /**
    * 「休市标记已关闭」那一句与它的 ⓘ 原委：**句子只有一个来源**（产品文案表
    * `pages.intelligence.portal.calendar.holiday` 里那一对键），由调用方解析好传进来——
@@ -219,7 +232,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
               {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
               {hidden > 0 ? <span className="mk-mcell__more" role="img"
                 aria-label={text.minicalMoreAria.replace('{count}', String(hidden))}>
-                {text.minicalMore.replace('{count}', String(hidden))}
+                {/* 可见与读屏分开：降级**只改这行字**，`aria-label` 永远报真实条数（`9+` 不进 aria）。
+                    降级条件是「那天有短词 + 未显示 ≥10」：没有短词的日子整格 103px，照印真实数；
+                    有短词时短词本身不许为角标让位（不缩写、不截断、不换行）。 */}
+                {word !== undefined && hidden >= CELL_MORE_CAP_THRESHOLD && moreCapped !== undefined
+                  ? moreCapped
+                  : text.minicalMore.replace('{count}', String(hidden))}
               </span> : null}
             </span>
             {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>

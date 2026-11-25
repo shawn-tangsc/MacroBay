@@ -381,6 +381,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
           {...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes })}
           cellWords={calendarText.holiday.cell}
+          moreCapped={calendarText.minicalMoreCapped}
           holidayMarkersOff={holidayMarkers.off}
           holidayMarkersOffHelp={holidayMarkers.help}
           holidayMarkersUnreadable={holidayMarkers.unreadable}
