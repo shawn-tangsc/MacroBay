@@ -246,7 +246,9 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
         change1dPercent: value.coreStablecoins.change1dPercent as number, change7dUsd: value.coreStablecoins.change7dUsd as number,
         change7dPercent: value.coreStablecoins.change7dPercent as number, change30dUsd: value.coreStablecoins.change30dUsd as number,
         change30dPercent: value.coreStablecoins.change30dPercent as number,
-        ...(value.coreStablecoins.dailyFlows ? { dailyFlows: value.coreStablecoins.dailyFlows as readonly { tradingDate: string; netFlowUsd: number }[] } : {})
+        // 行里带当日总供给：三格与总供给都由这条序列算（用户 2026-11-25 的口径）。读侧还有
+        // `isValidCapitalConditionsDailyFlows` 复核一次，所以这里的断言只是把已知形状交出去。
+        ...(value.coreStablecoins.dailyFlows ? { dailyFlows: value.coreStablecoins.dailyFlows as readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[] } : {})
       }, conclusion: 'partial'
     }
     return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : capitalConditionsUnavailable()

@@ -289,7 +289,7 @@ describe('registerIntelligencePublicQueryIpc', () => {
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
     const expected = {
       state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10, dailyFlows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 })) }, conclusion: 'partial'
+      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10, dailyFlows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index })) }, conclusion: 'partial'
     }
     mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
