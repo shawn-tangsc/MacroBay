@@ -1140,72 +1140,6 @@ button.mi-agent-card__status:focus-visible {
   filter: saturate(0.88) sepia(0.06) hue-rotate(28deg) contrast(1.03) brightness(1.02);
 }
 
-/* The agent control floats above the workspace: fixed to the window, never part of a column,
-   draggable, so it can be moved clear of a chart. */
-/* One rule for this control. Three copies used to stack here — a stale muted 44px block from the
-   first version overrode the highlighted 56px one, and a later 48px override won the size — so the
-   button rendered small, grey and easy to lose against the workspace. The highlighted treatment is
-   now the default, not a hover state, and the box is the size the drag clamp assumes. */
-.mi-agent-floating__button {
-  position: fixed;
-  /* Above the content and above antd's drawers (1000), or the workspace text buries it; below
-     antd's modal layer so a real dialog still owns the top. */
-  z-index: var(--mi-agent-floating-z);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--surface);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent), 0 10px 24px rgb(0 0 0 / 55%);
-  cursor: grab;
-  touch-action: none;
-}
-.mi-agent-floating__button:hover { background: color-mix(in srgb, var(--accent) 82%, var(--surface)); }
-.mi-agent-floating__button:active { cursor: grabbing; }
-.mi-agent-floating__button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.mi-agent-floating {
-  position: fixed;
-  /* The portal declares --mi-terminal-*; this panel lives in the dashboard subtree, where a
-     failed var() resolves to transparent — so it uses the shell theme tokens instead. */
-  z-index: var(--mi-agent-floating-z);
-  display: flex;
-  flex-direction: column;
-  /* Roomier than the original 460x620 and smaller than the 900x1200 that then felt oversized,
-     always bounded by the window. */
-  width: min(760px, 74vw);
-  height: min(900px, 78vh);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
-}
-.mi-agent-floating > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border); }
-.mi-agent-floating > header h2 { margin: 0; font-size: 13px; }
-.mi-agent-floating__clear, .mi-agent-floating__close { border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
-.mi-agent-floating__clear { margin-left: auto; margin-right: 6px; padding: 2px 10px; }
-.mi-agent-floating__close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
-.mi-agent-floating__clear:hover, .mi-agent-floating__close:hover { border-color: var(--accent); color: var(--accent); }
-/* The chat owns the scrolling so its composer can stay pinned to the bottom of the panel, the
-   way a conversation box behaves; the panel body itself never scrolls. */
-.mi-agent-floating__body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-.mi-agent-floating__body > .mi-analysis-chat { flex: 1; min-height: 0; }
-
-/* The agent control floats above the workspace: fixed to the window, never part of a column,
-   draggable, so it can be moved clear of a chart. */
-
-:root {
-  /* The floating agent control must outrank page content and antd drawers, which sit at 1000. */
-  --mi-agent-floating-z: 1100;
-  /* The three calendar kinds, told apart by colour. Declared once, because the chip rules are
-     not inside the portal scope that owns the --mi-terminal-* palette. */
-  --mi-calendar-kind-indicator: #7fd1a6;
-  --mi-calendar-kind-financial: #6ea8fe;
-  --mi-calendar-kind-central-bank: #e0b357;
-}
 
 /* The right column's calendar card: a compact watch list, not a bulleted list.
    The card itself never scrolls: the header is its identity and must stay put, so only the body
@@ -1297,3 +1231,69 @@ button.mi-agent-card__status:focus-visible {
 /* 配置抽屉开着时，右下的 AI 对话浮球让位（它在抽屉之外、fixed，铺满后会盖住抽屉内容）。
    只隐藏、不改它的交互与位置：抽屉一关，属性移除，它原样回来。 */
 html[data-settings-drawer='open'] .mi-agent-floating__button { display: none; }
+/* The agent control floats above the workspace: fixed to the window, never part of a column,
+   draggable, so it can be moved clear of a chart. */
+/* One rule for this control. Three copies used to stack here — a stale muted 44px block from the
+   first version overrode the highlighted 56px one, and a later 48px override won the size — so the
+   button rendered small, grey and easy to lose against the workspace. The highlighted treatment is
+   now the default, not a hover state, and the box is the size the drag clamp assumes. */
+.mi-agent-floating__button {
+  position: fixed;
+  /* Above the content and above antd's drawers (1000), or the workspace text buries it; below
+     antd's modal layer so a real dialog still owns the top. */
+  z-index: var(--mi-agent-floating-z);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent), 0 10px 24px rgb(0 0 0 / 55%);
+  cursor: grab;
+  touch-action: none;
+}
+.mi-agent-floating__button:hover { background: color-mix(in srgb, var(--accent) 82%, var(--surface)); }
+.mi-agent-floating__button:active { cursor: grabbing; }
+.mi-agent-floating__button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-agent-floating {
+  position: fixed;
+  /* The portal declares --mi-terminal-*; this panel lives in the dashboard subtree, where a
+     failed var() resolves to transparent — so it uses the shell theme tokens instead. */
+  z-index: var(--mi-agent-floating-z);
+  display: flex;
+  flex-direction: column;
+  /* Roomier than the original 460x620 and smaller than the 900x1200 that then felt oversized,
+     always bounded by the window. */
+  width: min(760px, 74vw);
+  height: min(900px, 78vh);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+.mi-agent-floating > header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.mi-agent-floating > header h2 { margin: 0; font-size: 13px; }
+.mi-agent-floating__clear, .mi-agent-floating__close { border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; }
+.mi-agent-floating__clear { margin-left: auto; margin-right: 6px; padding: 2px 10px; }
+.mi-agent-floating__close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; }
+.mi-agent-floating__clear:hover, .mi-agent-floating__close:hover { border-color: var(--accent); color: var(--accent); }
+/* The chat owns the scrolling so its composer can stay pinned to the bottom of the panel, the
+   way a conversation box behaves; the panel body itself never scrolls. */
+.mi-agent-floating__body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
+.mi-agent-floating__body > .mi-analysis-chat { flex: 1; min-height: 0; }
+
+/* The agent control floats above the workspace: fixed to the window, never part of a column,
+   draggable, so it can be moved clear of a chart. */
+
+:root {
+  /* The floating agent control must outrank page content and antd drawers, which sit at 1000. */
+  --mi-agent-floating-z: 1100;
+  /* The three calendar kinds, told apart by colour. Declared once, because the chip rules are
+     not inside the portal scope that owns the --mi-terminal-* palette. */
+  --mi-calendar-kind-indicator: #7fd1a6;
+  --mi-calendar-kind-financial: #6ea8fe;
+  --mi-calendar-kind-central-bank: #e0b357;
+}
