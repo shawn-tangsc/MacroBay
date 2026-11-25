@@ -1161,6 +1161,10 @@ button.mi-agent-card__status:focus-visible {
 /* 卡级日状态槽（界面结论 §3.4）：`</header>` 之后、滚动区之前的一行 muted 小字 + ⓘ。
    它**不在滚动区里**，所以内容滚到哪这一句都在；一天都不按天画，视图一级只一条。 */
 .mi-calendar-card__day-slot { display: flex; align-items: center; gap: 4px; margin: 0 10px 8px; color: var(--muted); font-size: var(--font-meta); }
+/* 「读不到」不是「你关掉的」（Chief 2026-11-26）：前者是数据没到手，用告警色 `--caution`——与抽屉
+   里那一句**同色**，同一个词才不会在两张脸上被读成两个状态；后者是读者自己的设置，仍是次级灰。
+   两者同槽互斥、颜色分开：同色就是在说它们是同一类事。 */
+.mi-calendar-card__day-slot[data-calendar-card-day-slot='unreadable'] { color: var(--caution); }
 .mi-calendar-card__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 6px 6px; list-style: none; }
 /* Two semantic columns: a metadata rail (time over kind, right-aligned to one gutter) and one
    content stack (name, values, verdict, reaction). The rail's border makes the gutter deliberate

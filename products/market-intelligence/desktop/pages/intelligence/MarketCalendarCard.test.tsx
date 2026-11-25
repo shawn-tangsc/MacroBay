@@ -292,6 +292,33 @@ it('keeps the drawer’s holiday ⓘ on the copy table’s own connector', () =>
 })
 
 /**
+ * 「休市信息暂时读不到」在卡片与抽屉里**必须是同一个颜色**（Chief 2026-11-26）。
+ *
+ * 同一个词两个颜色，读者会当成两个不同状态：抽屉里它是失败态（`--caution`），卡片上若还是次级灰
+ * （`--muted`），一句话就被读成「可以不看」。而「休市标记已关闭」是**读者的选择**、不是失败，
+ * 两者同槽互斥但颜色分开——它留在 `--muted`。
+ *
+ * 这条断的是**两边引用同一个 token**（不是两个碰巧相同的颜色值）：卡片那条规则与抽屉那条规则
+ * 各自解析出来的颜色 token 相等。
+ */
+it('paints the unreadable holiday sentence in the same caution colour as the drawer', () => {
+  const tokenOf = (rule: string): string => /color:\s*var\((--[\w-]+)\)/u.exec(rule)?.[1] ?? ''
+  const cardRule = /\.mi-calendar-card__day-slot\[data-calendar-card-day-slot='unreadable'\] \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(cardRule, '卡片那条读不到的规则').not.toBe('')
+  // 抽屉那条：同一句、同一槽、告警色（`macroIndicatorDrawer.css` 里最小日历那一句）。
+  const drawerStyles = readFileSync(resolve(process.cwd(),
+    'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+  const drawerRule = /\.mk-minical__markers-off\[data-minical-unreadable='true'\] \{([^}]*)\}/u.exec(drawerStyles)?.[1] ?? ''
+  expect(drawerRule, '抽屉那条读不到的规则').not.toBe('')
+  expect(tokenOf(cardRule)).toBe('--caution')
+  // 两处引用的是**同一个 token**，不是两个恰好看上去一样的值。
+  expect(tokenOf(cardRule)).toBe(tokenOf(drawerRule))
+  // 「休市标记已关闭」是读者的选择，不是失败：它仍是次级灰，不跟着变告警色。
+  const offRule = /\.mi-calendar-card__day-slot \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(offRule).toContain('color: var(--muted)')
+})
+
+/**
  * 期权到期（R46 §2②/§3）：**数值位挂在标准表那一天的事件行上**，卡片上只有一个数——BTC + ETH 合计。
  *
  * 口径：`available` 且契约给了合计才印金额（`formatDashboardNotional`，不手拼）；缺腿 / 读不到 /
