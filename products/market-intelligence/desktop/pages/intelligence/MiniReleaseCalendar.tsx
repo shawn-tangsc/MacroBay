@@ -10,7 +10,7 @@ import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contra
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
-import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
@@ -122,6 +122,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   holidayMarkersUnreadableHelp: string
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
+  // 整月那句话归哪一句：判据在 `dayStatusSlot` 一处，这里只照它画（不自己比状态字符串）。
+  const viewLevel = calendarDayNotesViewLevel(dayNotesState === undefined ? {} : { dayNotesState })
   const weeks = useMemo(() => buildWeeks(month, groupByDay(events, timeZone, now)), [month, events, timeZone, now])
   /**
    * **每格放几条由格子高度决定**（用户 2026-11-19）：窗口越高、格子越高，就多放一条；
@@ -178,10 +180,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
       {/* 视图级一句，两句话互斥、同槽、不并排：
           - 源被读者关掉 → 「休市标记已关闭」（是你自己关的）；
           - 这一年没拉到 → 「休市信息暂时读不到」（读不到，不写开市、也不静默，判据 3）。
-          两种情况下月格都不按天铺：一个词都不铺，所以这两句是读者唯一能看到的交代。 */}
-      {dayNotesState === 'disabled' ? <span className="mk-minical__markers-off" data-minical-markers-off="true">
+          两种情况下月格都不按天铺：一个词都不铺，所以这两句是读者唯一能看到的交代。
+          **归哪一句由 `calendarDayNotesViewLevel` 判**（与按天那条同一个文件）：组件不再自己比
+          `dayNotesState === '…'`——两边各比一次，改口径时必然漏一处。 */}
+      {viewLevel === 'disabled' ? <span className="mk-minical__markers-off" data-minical-markers-off="true">
         {holidayMarkersOff}{helpTrigger({ text: holidayMarkersOffHelp })}
-      </span> : dayNotesState === 'unavailable' ? <span className="mk-minical__markers-off" data-minical-unreadable="true">
+      </span> : viewLevel === 'unavailable' ? <span className="mk-minical__markers-off" data-minical-unreadable="true">
         {holidayMarkersUnreadable}{helpTrigger({ text: holidayMarkersUnreadableHelp })}
       </span> : null}
       <span className="mk-minical__tools">

@@ -299,6 +299,9 @@
 .mk-minical__empty { flex: 1; display: grid; place-items: center; margin-top: 6px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: var(--font-meta); color: var(--muted); text-align: center; padding: 0 12px; }
 .mk-minical__h h3 { margin: 0; font-size: var(--font-section); font-weight: 600; color: var(--text-strong); }
 .mk-minical__markers-off { display: flex; align-items: center; gap: 4px; flex: none; font-size: var(--font-meta); color: var(--muted); white-space: nowrap; }
+/* 「读不到」不是「你关掉的」：前者是数据没到手，用告警色 `--caution`；后者是设置状态，仍是灰的。
+   两句同槽、互斥，但颜色分开——同色就是在说它们是同一类事。 */
+.mk-minical__markers-off[data-minical-unreadable='true'] { color: var(--caution); }
 .mk-minical__lg { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
 .mk-minical__wk,
 .mk-minical__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }

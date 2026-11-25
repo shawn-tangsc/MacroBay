@@ -162,6 +162,21 @@ describe('the mini calendar puts one holiday word on the date row', () => {
   })
 
   /**
+   * 「读不到」与「被你关掉」是两件事：前者用告警色 `--caution`，后者仍是灰的（`--muted`）。
+   * 颜色只挂在 `data-minical-unreadable` 那一种上——两句同色就等于告诉读者它们是同一类事。
+   */
+  it('colours the unreadable view sentence with the caution token, not the muted grey', () => {
+    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const rule = styles.slice(styles.indexOf(".mk-minical__markers-off[data-minical-unreadable='true']"))
+    expect(rule.length, 'readable-sentence colour rule').toBeGreaterThan(0)
+    const body = rule.slice(0, rule.indexOf('}'))
+    expect(body).toContain('color: var(--caution)')
+    // 也不许顺手把「已关闭」那句改成告警色：它是设置状态，不是数据读不到。
+    const offRule = styles.slice(styles.indexOf('.mk-minical__markers-off {'), styles.indexOf('}', styles.indexOf('.mk-minical__markers-off {')))
+    expect(offRule).toContain('color: var(--muted)')
+  })
+
+  /**
    * 压底只给「交易所全天不开」那一种（界面结论 §2.1 / 判据 13）：压底的意思是「这天不可用」，
    * 而半日市、延后开市、假日都照常开市——压底会把它们读成休市；灰度下靠「有字 + 灰底」
    * 两条线索同时表达，不只靠颜色。
