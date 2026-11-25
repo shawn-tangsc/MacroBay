@@ -1,7 +1,7 @@
 import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
- * 一天的休市标记：**主句一条、ⓘ 一到两段**（R47 文案键定稿表 v5 + 界面设计四条）。
+ * 一天的休市标记：**主句一条、ⓘ 一到两段**（R47 文案键定稿表 v6 + 界面设计四条）。
  *
  * 四条硬判据都在这里、也只有一处：
  * 1. **优先级**：休市 > 半日市 / 延后开市 > 联邦假日，一天只出一条主句；同一天两类都成立时
