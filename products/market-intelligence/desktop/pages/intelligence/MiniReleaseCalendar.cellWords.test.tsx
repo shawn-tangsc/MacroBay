@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
@@ -159,6 +160,26 @@ describe('the mini calendar puts one holiday word on the date row', () => {
     } finally { await view.done() }
   })
 
+  /**
+   * 压底只给「交易所全天不开」那一种（界面结论 §2.1 / 判据 13）：压底的意思是「这天不可用」，
+   * 而半日市、延后开市、假日都照常开市——压底会把它们读成休市；灰度下靠「有字 + 灰底」
+   * 两条线索同时表达，不只靠颜色。
+   *
+   * 断言的是规则集合：整个样式表里只有 `[data-cell-word='closed']` 这一条底色规则，且底色走 token
+   * （字面量色值是门禁）。给另外三个词加底色、或把灰底换成硬编码色值，这条即红。
+   */
+  it('sinks only the exchange-closed cell, with a token colour', () => {
+    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const sunk = [...styles.matchAll(/\.mk-minical__day\[data-cell-word='([a-zA-Z]+)'\]\s*\{([^}]*)\}/g)]
+      .map(match => ({ word: match[1]!, body: match[2]! }))
+    expect(sunk.map(rule => rule.word)).toEqual(['closed'])
+    const body = sunk[0]!.body
+    expect(body).toContain('background:')
+    expect(body).toMatch(/var\(--/)
+    expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
+    expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
+  })
+
   it('keeps the +N badge as the date row’s last flex item, never absolutely positioned', async () => {    const view = await render({
       // 4 条事件、默认最多放 3 条 → 角标出 `+1`。
       events: ['a', 'b', 'c', 'd'].map((suffix) => event('2026-11-25', `事件${suffix}`))
@@ -169,7 +190,7 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       expect(badge!.closest('.mk-minical__day-head')).not.toBeNull()
       // 是这一行的最后一个孩子：日期号 → 词 → 角标。
       expect(badge!.parentElement?.lastElementChild).toBe(badge)
-      // 三条 CSS 规则（角标 / 日期行 / 只截词的词）由抽屉那条结构用例钉（`MacroIndicatorDrawer.test.tsx`
+      // 三条 CSS 规则（角标 / 日期行 / 那天的词）由抽屉那条结构用例钉（`MacroIndicatorDrawer.test.tsx`
       // 「puts the corner badge at the end of the date row…」），这里只钉 DOM 的位置关系，不重复一份。
     } finally { await view.done() }
   })
