@@ -324,10 +324,10 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * 非 `available` 时逐腿说清（Chief 2026-11-25）：有数那条出金额，缺的那条写这一块自己的词；
-   * 腿已经带着那个词，行首不再重复一遍；合计始终不出。
+   * 非 `available` 时逐腿说清（Chief 2026-11-25）：**有几条腿出几条**（有数那条出金额、缺的那条不出），
+   * 状态词在腿之后说一次；合计始终不出。
    */
-  it('puts the block’s word on the leg with no number, and says it only once', async () => {
+  it('prints the leg it has, then the block’s word once', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
       optionsExpiry: expiry({
         state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z',
@@ -335,8 +335,7 @@ describe('key-indicator drawer', () => {
       }) })
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
-    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('暂时读不到')
-    // 同一行只说一遍：腿已经带着它，行首不再重复（两个词 = 只出现一次）。
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')).toBeNull()
     expect((row?.textContent ?? '').split('暂时读不到').length).toBe(2)
     expect(row?.textContent).not.toContain('$0')
   })
@@ -357,9 +356,9 @@ describe('key-indicator drawer', () => {
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('未提供')
     expect(row?.textContent).not.toContain('未接入')
-    // 有数那条腿照出；缺标的价那条**留在原位写「未提供」**（PRD §2②/判据 11），画成 0 就是编数。
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
-    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('未提供')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')).toBeNull()
+    expect(row?.querySelector('[data-day-expiry-word]')?.textContent).toBe('未提供')
     expect(row?.textContent).not.toContain('$0')
   })
 

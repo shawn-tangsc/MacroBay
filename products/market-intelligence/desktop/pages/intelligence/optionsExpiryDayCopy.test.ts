@@ -64,24 +64,21 @@ describe('options expiry day copy', () => {
   })
 
   /**
-   * 逐腿说清（Chief 2026-11-25）：有数那条出金额，缺的那条**留在原位写这一块自己的词**
-   * （`unreadable` → 暂时读不到、`missing-underlying-price` → 未提供）。腿已经带着那个词，
-   * 行首不再重复一遍；`not-collected` 一条腿都不出（「还没采」旁边不摆数字）。
+   * 逐腿说清（Chief 2026-11-25）：**有几条腿出几条**——有数那条出金额，缺的那条**不出**
+   * （不补 0、也不占位）；状态词在腿之后说一次，不逐腿各写一遍；`not-collected` 一条腿都不出。
    */
-  it('puts the block’s own word on the leg with no number, and never repeats it at the row head', () => {
+  it('prints the legs it has and says the block’s word once, never a placeholder leg', () => {
     const known = { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
     const btc = { symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }
     const unreadable = copy({ state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
-    expect(unreadable.legs).toEqual([btc, { symbol: 'ETH', word: '暂时读不到' }])
-    expect(unreadable.word).toBeUndefined()
+    expect(unreadable.legs).toEqual([btc])
+    expect(unreadable.word).toBe('暂时读不到')
     const missing = copy({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
-    expect(missing.legs).toEqual([btc, { symbol: 'ETH', word: '未提供' }])
-    expect(missing.word).toBeUndefined()
-    // 还没采：一条腿都不出，只出那个词。
+    expect(missing.legs).toEqual([btc])
+    expect(missing.word).toBe('未提供')
     const notCollected = copy({ state: 'not-collected', btc: known })
     expect(notCollected.legs).toBeUndefined()
     expect(notCollected.word).toBe('未接入')
-    // 整块一条有数的都没有：不出腿，由行首说一次。
     expect(copy({ state: 'unreadable' }).legs).toBeUndefined()
     expect(copy({ state: 'unreadable' }).word).toBe('暂时读不到')
   })
