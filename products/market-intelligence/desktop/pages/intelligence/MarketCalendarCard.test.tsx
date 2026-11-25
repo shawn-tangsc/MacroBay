@@ -34,12 +34,12 @@ const row = (overrides: Partial<CalendarCardRow> = {}): CalendarCardRow => ({
   awaitingData: false, ...overrides
 })
 
-async function render(node: React.ReactElement, language: 'zh-CN' | 'en-US' = 'zh-CN') {
+async function render(node: React.ReactElement, language: 'zh-CN' | 'en-US' = 'zh-CN', timeZone = 'UTC') {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => root.render(
-    <ShellLanguageProvider language={language}><ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider></ShellLanguageProvider>
+    <ShellLanguageProvider language={language}><ShellTimeZoneProvider timeZone={timeZone}>{node}</ShellTimeZoneProvider></ShellLanguageProvider>
   ))
   return host
 }
@@ -316,6 +316,29 @@ it('draws one row for the expiry day, with the name appearing once', async () =>
   expect((host.textContent ?? '').split(expiryText.venueOnly).length).toBe(2)
   expect((host.textContent ?? '').split(formatDashboardNotional(1_200_000_000)).length).toBe(2)
   host.remove()
+})
+
+/**
+ * 期权到期这一行的时刻（Chief 2026-11-25，产品审）：印的是**UTC 结算时刻 08:00Z 经壳的格式化器
+ * 换算**，不是读者本地重算的一天，也不是写死的「08:00」。
+ *
+ * 08:00Z 在 `Asia/Shanghai` 是 16:00、在 `America/New_York`（12 月，EST）是 03:00——两个时区都必须
+ * 跟着设置走（同一行、同一个原子时刻）。谁把这一格改成「`entry.day` + 拼一个钟点」、或者直接印
+ * UTC 的 08:00，这里先红。08:00→16:00 的换算本身是通用格式化器的活，这条守的是**这一行走了它**。
+ */
+it('prints the options expiry row in the reader time zone, from the UTC settlement instant', async () => {
+  const renderAt = (timeZone: string, day: string, at: string) => render(
+    <MarketCalendarCard projection={{ today: [], upcoming: [expiryRow({ date: day, at })], state: 'available' }}
+      state="ready" sourcesState="available" calendarExtras={{ today: day }}
+      onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />, 'zh-CN', timeZone)
+  // 上海（UTC+8）：08:00Z → 16:00，同一天。
+  const shanghai = await renderAt('Asia/Shanghai', '2026-10-15', '2026-10-15T08:00:00.000Z')
+  expect(shanghai.querySelector('[data-calendar-card-row] time')?.textContent).toBe('10-15 16:00')
+  shanghai.remove()
+  // 纽约（12 月，EST = UTC−5）：08:00Z → 03:00，同一天。
+  const newYork = await renderAt('America/New_York', '2026-12-15', '2026-12-15T08:00:00.000Z')
+  expect(newYork.querySelector('[data-calendar-card-row] time')?.textContent).toBe('12-15 03:00')
+  newYork.remove()
 })
 
 /**
