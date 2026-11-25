@@ -5,6 +5,7 @@ import { expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
+import { productText } from '../../shared/i18n/productText'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
@@ -14,6 +15,7 @@ import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
  * 格内用紧凑记号 `×2`；整句「本期 2 次」在当日列表那一行里（114px 的格子塞句子会挤掉名字）。
  */
 const text = macroIndicatorDrawerText['zh-CN']
+const holiday = productText['zh-CN'].pages.intelligence.portal.calendar.holiday
 const event = (releaseCount?: number): MarketCalendarEvent => ({
   eventKey: 'US.CORE_CPI.NSA.YOY', title: '核心 CPI 年率', eventNameKey: 'US.CORE_CPI.NSA.YOY', countryCode: 'US', countryName: '美国',
   eventType: 'economic-indicator', importance: 'high', scheduledAt: '2026-11-25T13:30:00.000Z',
@@ -27,6 +29,7 @@ const render = async (events: readonly MarketCalendarEvent[]) => {
   const root = createRoot(host)
   await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today="2026-11-16"
     events={events} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
+    holidayMarkersOff={holiday.markersOff} holidayMarkersOffHelp={holiday.markersOffNote}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return { host, done: async () => { await act(async () => root.unmount()); host.remove() } }
 }

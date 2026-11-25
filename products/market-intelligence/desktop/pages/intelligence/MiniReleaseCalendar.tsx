@@ -41,7 +41,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotesState }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotesState, holidayMarkersOff, holidayMarkersOffHelp }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -79,6 +79,13 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 不解释那天为什么空——那天在月格里本来就该和普通日一样。
    */
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
+  /**
+   * 「休市标记已关闭」那一句与它的 ⓘ 原委：**句子只有一个来源**（产品文案表
+   * `pages.intelligence.portal.calendar.holiday` 里那一对键），由调用方解析好传进来——
+   * 看板那张卡读同一对键，两处改一句时不会只改一半。
+   */
+  holidayMarkersOff: string
+  holidayMarkersOffHelp: string
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   const weeks = useMemo(() => buildWeeks(month, groupByDay(events, timeZone, now)), [month, events, timeZone, now])
@@ -119,7 +126,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
       </span>
       {/* 视图级一句：源被读者关掉时不按天标休市，只在这里交代一句，ⓘ 里说清原委（定稿文案）。 */}
       {dayNotesState === 'disabled' ? <span className="mk-minical__markers-off" data-minical-markers-off="true">
-        {text.holiday.markersOff}{helpTrigger({ text: text.holiday.markersOffNote })}
+        {holidayMarkersOff}{helpTrigger({ text: holidayMarkersOffHelp })}
       </span> : null}
       <span className="mk-minical__tools">
         <button className="mk-iconbtn" type="button" aria-label={text.minicalTools.prev}

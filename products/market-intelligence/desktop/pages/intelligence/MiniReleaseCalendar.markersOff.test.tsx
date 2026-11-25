@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { productText } from '../../shared/i18n/productText'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
@@ -19,6 +20,11 @@ import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
  * 这句只交代「是你自己关的」，所以它必须只有一处——当成日标记铺 28–31 行就是噪音。
  */
 const text = macroIndicatorDrawerText['zh-CN']
+/**
+ * 句子**只有一个来源**：产品文案表那对键（看板那张卡读同一对键）。抽屉的文案模块里没有副本，
+ * 否则改一句只改一半——这条是那句「模块可以各有一份，句子不能各写一份」的判据。
+ */
+const holiday = productText['zh-CN'].pages.intelligence.portal.calendar.holiday
 
 const event = (): MarketCalendarEvent => ({
   eventKey: 'US.CORE_CPI.NSA.YOY', title: '核心 CPI 年率', eventNameKey: 'US.CORE_CPI.NSA.YOY',
@@ -34,6 +40,7 @@ const render = async (dayNotesState?: 'available' | 'unavailable' | 'disabled') 
   await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today="2026-11-16"
     events={[event()]} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
     {...(dayNotesState === undefined ? {} : { dayNotesState })}
+    holidayMarkersOff={holiday.markersOff} holidayMarkersOffHelp={holiday.markersOffNote}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return {
     host,
@@ -51,18 +58,18 @@ describe('the mini calendar says once that holiday markers are off', () => {
     try {
       // 一处：标题行那一处。
       expect(view.host.querySelectorAll('[data-minical-markers-off]')).toHaveLength(1)
-      expect(view.host.querySelector('[data-minical-markers-off]')?.textContent).toContain(text.holiday.markersOff)
+      expect(view.host.querySelector('[data-minical-markers-off]')?.textContent).toContain(holiday.markersOff)
       // 整棵树里也只出现一次：30 个格子里一处都没有。
-      expect(occurrences(view.host, text.holiday.markersOff)).toBe(1)
+      expect(occurrences(view.host, holiday.markersOff)).toBe(1)
       // 不落进任何一天：格子（原生 button）与当月列表都不携带这句话。
       for (const cell of view.host.querySelectorAll('button')) {
-        expect(cell.textContent ?? '').not.toContain(text.holiday.markersOff)
+        expect(cell.textContent ?? '').not.toContain(holiday.markersOff)
       }
       // 那颗 ⓘ 恰好一颗，浮层里放原委那一句。
       const info = view.host.querySelectorAll('[data-minical-markers-off] button')
       expect(info).toHaveLength(1)
       await act(async () => (info[0] as HTMLButtonElement).click())
-      expect(document.body.textContent ?? '').toContain(text.holiday.markersOffNote)
+      expect(document.body.textContent ?? '').toContain(holiday.markersOffNote)
     } finally { await view.done() }
   })
 
@@ -70,7 +77,7 @@ describe('the mini calendar says once that holiday markers are off', () => {
     const view = await render('available')
     try {
       expect(view.host.querySelector('[data-minical-markers-off]')).toBeNull()
-      expect(occurrences(view.host, text.holiday.markersOff)).toBe(0)
+      expect(occurrences(view.host, holiday.markersOff)).toBe(0)
     } finally { await view.done() }
   })
 
@@ -78,8 +85,14 @@ describe('the mini calendar says once that holiday markers are off', () => {
     const view = await render(undefined)
     try {
       expect(view.host.querySelector('[data-minical-markers-off]')).toBeNull()
-      expect(occurrences(view.host, text.holiday.markersOff)).toBe(0)
+      expect(occurrences(view.host, holiday.markersOff)).toBe(0)
     } finally { await view.done() }
+  })
+
+  it('keeps the sentence out of the drawer copy module, so there is one source', () => {
+    // 抽屉自己的文案表里不许再有一份：有副本就一定会有人只改一半。
+    expect('holiday' in macroIndicatorDrawerText['zh-CN']).toBe(false)
+    expect('holiday' in macroIndicatorDrawerText['en-US']).toBe(false)
   })
 
   it('does not turn the sentence into an unreadable-data state', async () => {

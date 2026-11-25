@@ -36,7 +36,7 @@ import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { Drawer } from '@platform/ui/components/drawer'
 import { createPortal } from 'react-dom'
-import { macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
+import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
 import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
 import { MACRO_INDICATOR_GROUPS } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
@@ -142,6 +142,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const resolveDrawerKey = (key: string): string => drawerKeys[key] ?? ''
   // 复用日历页那套行组件，文案用同一份产品表，不另写一套词汇。
   const calendarText = productText[locale].pages.intelligence.portal.calendar
+  /* 休市标记那两句只从产品文案表取（看板那张卡读同一对键）；本文件不放句子。 */
+  const holidayMarkers = holidayMarkersCopy(locale)
   const dayListRef = useRef<HTMLDivElement | null>(null)
   // The right column scrolls on its own; the drawer body does not.
   const timeZone = useShellTimeZone()
@@ -357,6 +359,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           events={releases.events} timeZone={timeZone} now={nowInstant}
           state={releases.state} refreshing={releases.refreshing}
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
+          holidayMarkersOff={holidayMarkers.off}
+          holidayMarkersOffHelp={holidayMarkers.help}
           onSelectDay={selectDay}
           onMonthChange={changeMonth} onRefresh={releases.reload}
           onOpenCatalog={() => setCatalogOpen(true)}

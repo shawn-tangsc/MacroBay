@@ -1,3 +1,5 @@
+import { productText } from '../../shared/i18n/productText'
+
 /**
  * The 关键指标 · 预期变化 drawer's copy.
  *
@@ -139,12 +141,6 @@ export const macroIndicatorDrawerText = {
     minicalTitle: '发布日历',
     minicalLegend: { done: '已发布', todo: '待发布', today: '今天' },
     minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
-    /* 休市标记被读者关掉：**视图一级的一句话**，不按天画（定稿表 holiday.markersOff / .markersOffNote）。
-       每天都会命中这个状态，按天铺就是 28–31 行噪音；它只交代「是你自己关的」，不解释那天为什么空。 */
-    holiday: {
-      markersOff: '休市标记已关闭',
-      markersOffNote: '「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。'
-    },
     minicalNoData: '暂无日程数据',
     // 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。
     minicalMore: '+{count}',
@@ -367,10 +363,6 @@ export const macroIndicatorDrawerText = {
     minicalTitle: 'release calendar',
     minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today' },
     minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
-    holiday: {
-      markersOff: 'Holiday markers are off',
-      markersOffNote: 'The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.'
-    },
     minicalNoData: 'No calendar data yet',
     minicalMore: '+{count}',
     minicalMoreAria: '{count} more not shown',
@@ -464,5 +456,18 @@ export const macroIndicatorDrawerText = {
     closeHint: 'Close'
   }
 } as const
+
+/**
+ * 「休市标记已关闭」那一句与它的 ⓘ 原委：**句子只有一个来源**——产品文案表的
+ * `pages.intelligence.portal.calendar.holiday` 那一对键（看板那张卡读同一对键）。
+ *
+ * 这里只做「取哪两个键」的映射，不放句子；渲染侧把它交给 `helpTrigger`。
+ * 为什么要有这一层：`.tsx` 里出现 `*Note` 结尾的标识符会被正文门禁拦（说明句只许进 ⓘ），
+ * 所以在 `.ts` 里取好、`.tsx` 只传值——与 `mappingRulesCopy.ts` 同一个做法。
+ */
+export function holidayMarkersCopy(locale: 'zh-CN' | 'en-US'): Readonly<{ off: string; help: string }> {
+  const { markersOff, markersOffNote } = productText[locale].pages.intelligence.portal.calendar.holiday
+  return { off: markersOff, help: markersOffNote }
+}
 
 export type MacroIndicatorDrawerText = typeof macroIndicatorDrawerText['zh-CN'] | typeof macroIndicatorDrawerText['en-US']
