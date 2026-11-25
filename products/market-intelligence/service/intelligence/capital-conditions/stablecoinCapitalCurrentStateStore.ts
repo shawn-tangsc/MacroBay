@@ -60,14 +60,39 @@ export type CapitalConditionsStateStorage = {
 
 export type CapitalConditionsCurrentStateStore = ReturnType<typeof createCapitalConditionsCurrentStateStore>
 
-export function createCapitalConditionsCurrentStateStore(deps: { storage: CapitalConditionsStateStorage }) {
+export function createCapitalConditionsCurrentStateStore(deps: {
+  storage: CapitalConditionsStateStorage
+  /**
+   * 装配层注进来的日志出口。**别用 `console.warn`**：主进程的 JSON 日志（app.log）只收这条通道，
+   * `console.warn` 走 stdout——开发时在终端里、打包后直接丢。日历线吃过这个亏：写着「加了留痕」，
+   * 打包后按关键词在 app.log 里 0 条命中。
+   */
+  log?: (level: 'warn', event: string, fields?: Record<string, unknown>) => void
+}) {
   let cached: CapitalConditionsCurrentState | undefined
   let readFailed = false
+
+  /**
+   * 旧版状态被丢掉时必须留痕：整块数一夜之间空掉、历史也归零，事后只有这一条能把「升级丢的」与
+   * 「真没采到」分开。只在这里报一次——`current()` 有缓存，不会每次读都重复。
+   */
+  function reportDroppedState(stored: CapitalConditionsCurrentState): void {
+    if (deps.log === undefined || stored.schemaVersion === stablecoinCapitalCurrentStatePolicy.schemaVersion) return
+    deps.log('warn', 'capital-conditions.state-version-dropped', {
+      storedSchemaVersion: stored.schemaVersion,
+      schemaVersion: stablecoinCapitalCurrentStatePolicy.schemaVersion,
+      droppedSnapshot: stored.snapshot !== undefined,
+      droppedHistoryEntries: stored.history?.length ?? 0,
+      reason: 'schema-1 rows carry no daily supply, so the percentage denominator cannot be re-based'
+    })
+  }
 
   async function current(): Promise<CapitalConditionsCurrentState> {
     if (cached) return cached
     try {
-      cached = migrateStoredState(await deps.storage.read())
+      const stored = await deps.storage.read()
+      if (stored) reportDroppedState(stored)
+      cached = migrateStoredState(stored)
     } catch {
       readFailed = true
       cached = emptyState()

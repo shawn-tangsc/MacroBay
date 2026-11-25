@@ -211,6 +211,41 @@ describe('capital conditions current state store', () => {
     await rm(directory, { recursive: true, force: true })
   })
 
+  /**
+   * 丢掉旧版状态必须是**有留痕的**丢：否则将来有人看到稳定币这一整块数消失、历史也空了，只能当故障查
+   * 半天（上一版日历线就吃过「加了留痕、实际没有」的亏：日志写了 `console.warn`，打包后直接丢）。
+   */
+  it('logs one diagnostic line, with the reason, when a schema-1 state is dropped', async () => {
+    const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const store = createCapitalConditionsCurrentStateStore({
+      storage: createInMemoryCapitalConditionsStateStorage({
+        schemaVersion: 1,
+        snapshot: { ...snapshot, observedAt: '2026-10-30T23:50:00.000Z', verifiedAt: '2026-10-30T23:50:00.000Z' } as never,
+        health: {
+          status: 'healthy', lastAttemptAt: '2026-10-30T23:50:00.000Z', lastSuccessAt: '2026-10-30T23:50:00.000Z',
+          consecutiveFailures: 0, snapshotReplaceCount: 1, snapshotNoWriteCount: 0, rejectionCount: 0, responseBodyTooLargeCount: 0
+        }
+      } as never),
+      log: (level, event, fields) => { lines.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+
+    // 读两次：迁移有缓存，留痕只该有一条，不能每读一次就重复报一次。
+    await expect(store.read()).resolves.toBeNull()
+    await expect(store.read()).resolves.toBeNull()
+
+    expect(lines).toEqual([{
+      level: 'warn',
+      event: 'capital-conditions.state-version-dropped',
+      fields: {
+        storedSchemaVersion: 1,
+        schemaVersion: 2,
+        droppedSnapshot: true,
+        droppedHistoryEntries: 0,
+        reason: 'schema-1 rows carry no daily supply, so the percentage denominator cannot be re-based'
+      }
+    }])
+  })
+
   it('measures cold read and atomic write p95 within the current-state budget', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'capital-conditions-performance-'))
     const filePath = join(directory, 'capital-conditions-state.json')

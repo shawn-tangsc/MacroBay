@@ -238,7 +238,8 @@ export function getIntelligenceModule(
       platformFetch: hooks.platformFetch,
       timeZone: shellTimeZone,
       ...(hooks?.submitNotification === undefined ? {} : { submitNotification: hooks.submitNotification }),
-      ...(hooks.createPlatformWebSocket === undefined ? {} : { createPlatformWebSocket: hooks.createPlatformWebSocket })
+      ...(hooks.createPlatformWebSocket === undefined ? {} : { createPlatformWebSocket: hooks.createPlatformWebSocket }),
+      ...(hooks?.log === undefined ? {} : { log: hooks.log })
     })
     /* 名字在这里解构出来：下文引用一个字没改。 */
     const {

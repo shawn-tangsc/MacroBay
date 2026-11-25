@@ -74,13 +74,19 @@ export function createIntelligenceMarketData(input: {
   timeZone: () => string
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   createPlatformWebSocket?: () => PlatformWebSocketConstructor
+  /**
+   * 平台落盘日志（app.log）。这里只往下一层透传：稳定币状态被版本升级丢掉时要留一条诊断，
+   * 用 `console.warn` 在打包后是拿不到的（走 stdout，app.log 收不到）。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }) {
   const {
     jobRuntime, dataDir, profileStore, credentialStore, pipeline, macroMarketStore, macroCalendarEvidenceArchive,
-    platformFetch, timeZone, submitNotification, createPlatformWebSocket
+    platformFetch, timeZone, submitNotification, createPlatformWebSocket, log
   } = input
   const capitalConditionsStore = createCapitalConditionsCurrentStateStore({
-    storage: createCapitalConditionsStateJsonStorage(join(dataDir, 'capital-conditions-state.json'))
+    storage: createCapitalConditionsStateJsonStorage(join(dataDir, 'capital-conditions-state.json')),
+    ...(log === undefined ? {} : { log })
   })
   const etfCurrentStateStore = createEtfCurrentStateStore({
     storage: createEtfCurrentStateSqliteStorage(join(dataDir, 'etf-current-state.sqlite'))
@@ -292,7 +298,8 @@ export function createIntelligenceMarketData(input: {
       if (result.state === 'updated' && before?.snapshot) {
         const after = await capitalConditionsStore.read().catch(() => null)
         const snapshot = after?.snapshot
-        if (snapshot) {
+        // 一日变化缺席（序列不够两天）就不发：一条「总供给 X，一日 …」少半句的通知没有意义。
+        if (snapshot && snapshot.change1dUsd !== undefined) {
           await notifyStablecoinCapitalUpdate(submitNotification, {
             totalSupplyUsd: snapshot.coreCurrentUsd,
             change1dUsd: snapshot.change1dUsd
