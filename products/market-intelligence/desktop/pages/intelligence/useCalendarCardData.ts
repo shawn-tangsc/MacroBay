@@ -217,16 +217,21 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       if (!live) return
       const events = pages.flatMap(page => page.events)
         .filter(event => !enabled.known || (event.sourceIds ?? []).some(id => enabled.on.includes(id)))
-      // 三态是同一次读的属性、各月同值；以**当月**那条为准，没有就取第一条带了这个字段的读。
-      // 一条都没带 → `undefined`（「这条写入路径没带上」），不补默认态。
-      const currentMonth = asOf.slice(0, 7)
-      const currentRead = pages.find(page => page.month === currentMonth && page.dayNotesState !== undefined)
-        ?? pages.find(page => page.dayNotesState !== undefined)
-      setDayNotesState(currentRead?.dayNotesState)
-      // 按天标记只认当月那一份：三个月一起读时，别把邻月的「休市」安到今天的槽上。
-      setDayNotes(pages.find(page => page.month === currentMonth)?.dayNotes)
-      // 到期规模同属「当月那一份」，与日标记一个道理：邻月的到期日不该出现在这一窗里。
-      setOptionsExpiry(pages.find(page => page.month === currentMonth)?.optionsExpiry)
+      /**
+       * 日状态跟**读者所在的那个月**（`today`，按显示时区算），不跟 `asOf` 的 UTC 月。
+       *
+       * 上海 2026-01-01 04:00 时 UTC 还是 2025-12-31T20:00：`today` 已在 1 月，按 UTC 月取就会拿到
+       * 12 月那份标记——元旦的休市主句在卡片上直接不出现。三态与标记取**同一页**，不各取一份：
+       * 读者关过源（`disabled`）与那天有没有标记必须是同一次读的属性。
+       *
+       * 那个月没读到 → `undefined`（「这条写入路径没带上」）：不补默认态，也不拿邻月的标记顶上。
+       */
+      const dayNotesMonth = today.slice(0, 7)
+      const dayNotesRead = pages.find(page => page.month === dayNotesMonth)
+      setDayNotesState(dayNotesRead?.dayNotesState)
+      setDayNotes(dayNotesRead?.dayNotes)
+      // 到期规模仍按查询窗的 UTC 月取（卡片按行的 UTC 日匹配，这一处不动）。
+      setOptionsExpiry(pages.find(page => page.month === asOf.slice(0, 7))?.optionsExpiry)
       const projection = projectUpcomingCalendarCard(events, asOf)
       setSnapshot({ projection, stale: false })
       setState('ready')
@@ -247,7 +252,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       setState(current => current === 'ready' ? 'ready' : 'error')
     })
     return () => { live = false }
-  }, [asOf, locale, attempt, readReaction, revision])
+  }, [asOf, today, locale, attempt, readReaction, revision])
   return {
     projection: snapshot?.projection ?? emptyProjection,
     state,

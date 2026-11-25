@@ -3,6 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
+
+import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { useCalendarCardData, type CalendarCardDataState } from './useCalendarCardData'
 
 /**
@@ -98,4 +101,70 @@ it('carries the per-day notes of the current month, and “today” in the displ
   expect(latest?.calendarExtras.dayNotes).toEqual([{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
   // `asOf` 是 12:00Z；显示时区由壳决定，这里只钉「它是一条 YYYY-MM-DD」。
   expect(latest?.calendarExtras.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+/**
+ * 跨月那一刻（架构师 2026-11-26 阻断）：`today` 按**显示时区**算，而标记以前按 `asOf` 的 UTC 月取。
+ * 上海 2026-01-01 04:00（UTC 还是 2025-12-31T20:00）时，`today` 已是 1 月 1 日，标记却来自 12 月
+ * 那一份——元旦的休市主句在卡片上直接不出现。
+ *
+ * 钉两件：① 标记取自**读者所在那个月**（1 月那份，含元旦休市）；② 三态也取自同一份——
+ * 12 月那份写着 `disabled`（读者关过源），不许把它安到 1 月这天上。
+ */
+/** 跨月那一刻的观测时刻：**不许晚于 asOf**（契约会判这一页不可用）。 */
+const crossMonthSources = [
+  { eventType: 'economic-indicator', status: 'success', sourceObservedAt: '2025-12-30T00:00:00.000Z' },
+  { eventType: 'financial-event', status: 'success', sourceObservedAt: '2025-12-30T00:00:00.000Z' },
+  { eventType: 'central-bank-activity', status: 'success', sourceObservedAt: '2025-12-30T00:00:00.000Z' }
+] as const
+
+function stubCrossMonth(): void {
+  const invoke = vi.fn(async (_product: string, method: string, payload?: { month?: string }) => {
+    if (method === 'intelligence.macro.economicCalendar.queryMonth') {
+      return { state: 'available', asOf: '2025-12-31T20:00:00.000Z', events: [] }
+    }
+    if (method === 'intelligence.macro.marketCalendar.queryMonth') {
+      const month = payload?.month ?? ''
+      if (month === '2025-12') {
+        // 读者不在这个月：这份带着「源被关掉」，用来证明它不会被借给 1 月。
+        return { state: 'available', month, locale: 'zh', asOf: '2025-12-31T20:00:00.000Z', events: [], sources: crossMonthSources, dayNotesState: 'disabled' }
+      }
+      return {
+        state: 'available', month, locale: 'zh', asOf: '2025-12-31T20:00:00.000Z', events: [], sources: crossMonthSources,
+        dayNotesState: 'available', dayNotes: [{ day: '2026-01-01', closed: { exchange: 'XNYS', dayType: 'full' } }]
+      }
+    }
+    if (method === 'intelligenceSources.getPanelView') {
+      return { providers: [{ sources: [{ sourceId: 'macro-calendar-bls', enabled: true }] }] }
+    }
+    return { state: 'unavailable', failureCode: 'calendar-query-unavailable' }
+  })
+  vi.stubGlobal('platform', { products: { invoke } })
+}
+
+async function mountCrossMonth(): Promise<void> {
+  stubCrossMonth()
+  function Probe(): null {
+    latest = useCalendarCardData({ asOf: '2025-12-31T20:00:00.000Z', locale: 'zh' })
+    return null
+  }
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root!.render(<ShellTimeZoneProvider timeZone="Asia/Shanghai"><Probe /></ShellTimeZoneProvider>))
+  await act(async () => { await Promise.resolve() })
+  await act(async () => { await Promise.resolve() })
+}
+
+it('takes the day notes from the month the reader is in, not from the UTC month', async () => {
+  await mountCrossMonth()
+  expect(latest?.state).toBe('ready')
+  // 「今天」在 1 月（上海），标记就必须是 1 月那份里的元旦休市。
+  expect(latest?.calendarExtras.today).toBe('2026-01-01')
+  expect(latest?.calendarExtras.dayNotes).toEqual([{ day: '2026-01-01', closed: { exchange: 'XNYS', dayType: 'full' } }])
+  // 三态也取自同一份：12 月那份写着 disabled，不许借过来。
+  expect(latest?.calendarExtras.dayNotesState).toBe('available')
+  // 卡片的日状态槽读的就是这两个字段：切出来必须是「休市」那一档（改之前这里是 none，主句不出现）。
+  expect(latest === undefined ? undefined : calendarDayStatusSlot(latest.calendarExtras, latest.calendarExtras.today).kind)
+    .toBe('marker')
 })
