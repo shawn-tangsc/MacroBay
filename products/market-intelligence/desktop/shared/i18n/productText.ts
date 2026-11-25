@@ -1117,6 +1117,32 @@ mi: miText['zh-CN'],
             newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
           },
           calendar: {
+            /* R47 休市标记（界面设计定稿表 2026-11-25，本组 17 键）：
+               主句三键互斥、一天只出一条；同一天两类都成立时主句取 closed，假日名进 ⓘ。
+               `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀；
+               源没给时刻就用不带时刻的 `earlyClose` / `lateOpen`——**不许编时刻、不许留占位**。
+               `{dayType}` 只从 `dayType.*` 闭集取词，未知码一律 `generic`，绝不把码印给读者。
+               `markersOff` 是**视图级**提示（源被读者关掉时不按天画），`unreadable` 才是按天的主句。 */
+            holiday: {
+              closed: '美股休市 · 加密照常交易',
+              holidayOpen: '美国联邦假日 · 加密照常交易',
+              unreadable: '休市信息暂时读不到',
+              earlyCloseAt: '美股半日市 · {time} 收盘',
+              earlyClose: '美股半日市 · 加密照常交易',
+              lateOpenAt: '美股开市延后至 {time} · 加密照常交易',
+              lateOpen: '美股开市延后 · 加密照常交易',
+              markersOff: '休市标记已关闭',
+              markersOffNote: '「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。',
+              note: {
+                closed: '纽约证券交易所休市（{dayType}）。加密交易所 24/7 照常。',
+                holidayOpen: '美国联邦假日：{name}。纽约证券交易所照常开市。',
+                merged: '美国联邦假日：{name}；纽约证券交易所休市（{dayType}）。',
+                unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
+                earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
+                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
+              },
+              dayType: { holiday: '假日', generic: '休市' }
+            },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
             blsUnavailableNotice: 'BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。',
@@ -2904,6 +2930,35 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             newsInterpretationResult: analysisNewsInterpretationResultText['en-US']
           },
           calendar: {
+            /* R47 closure markers (UI copy table, 2026-11-25; 17 keys in this group):
+               the three main sentences are mutually exclusive and a day prints exactly one;
+               when both facts hold the closure wins and the holiday name goes into the ⓘ.
+               `{time}` is **exchange local time**, printed as the source gave it, never converted
+               to the reader's zone, no suffix on the main sentence; when the source gave no time
+               the no-time key is used — never invent a time and never leave a placeholder.
+               `{dayType}` only comes from the `dayType.*` closed set; an unknown code prints
+               `generic`, never the code itself. `markersOff` is **view-level** (a source the reader
+               turned off is not drawn per day); `unreadable` is the per-day sentence. */
+            holiday: {
+              closed: 'US markets closed · Crypto trades as usual',
+              holidayOpen: 'US federal holiday · Crypto trades as usual',
+              unreadable: 'Holiday calendar temporarily unreadable',
+              earlyCloseAt: 'US markets close early · {time}',
+              earlyClose: 'US markets close early · Crypto trades as usual',
+              lateOpenAt: 'US market opens late, at {time} · Crypto trades as usual',
+              lateOpen: 'US market opens late · Crypto trades as usual',
+              markersOff: 'Holiday markers are off',
+              markersOffNote: 'The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.',
+              note: {
+                closed: 'The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.',
+                holidayOpen: 'US federal holiday: {name}. The New York Stock Exchange trades normally.',
+                merged: 'US federal holiday: {name}; the New York Stock Exchange is closed ({dayType}).',
+                unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
+                earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
+                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+              },
+              dayType: { holiday: 'holiday', generic: 'closed' }
+            },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
             officialUnavailableShort: 'The BLS official schedule cannot be fetched',
             officialUnavailableNote: 'The site refuses this network (403), so automatic syncing has stopped. The BLS events listed come from the content synced on {date}; to get the current schedule, export the ICS from the official site and import it.',
