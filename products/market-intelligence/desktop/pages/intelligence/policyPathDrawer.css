@@ -28,7 +28,8 @@
 .mi-policy-drawer__delta[data-direction='down'] { color: #3fbf6f; }
 .mi-policy-drawer__delta[data-direction='flat'] { color: var(--muted); }
 
-.mi-policy-drawer__section { padding: 16px 0; border-bottom: 1px solid var(--border); }
+/* 节内距 16 → 12（仍在主档 4/6/8/10/12/16 内）：四节共省 32px，是这次收进一屏的一笔（界面设计 2026-11-25 的数）。 */
+.mi-policy-drawer__section { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .mi-policy-drawer__section:last-child { border-bottom: 0; padding-bottom: 4px; }
 .mi-policy-drawer__section h3 {
   display: flex;

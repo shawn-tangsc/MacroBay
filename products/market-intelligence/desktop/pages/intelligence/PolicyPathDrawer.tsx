@@ -35,8 +35,6 @@ export type PolicyPathDrawerText = Readonly<{
   rangeLower: string; rangeUpper: string
   /** Where the odds come from and what they are not: one sentence, visible under the basis table. */
   basisNote: string
-  /** Points at the dissenters listed above; it used to ride the card's accessible name only. */
-  dissentNote: string
   preferred: Readonly<Record<'raise' | 'lower' | 'maintain', string>>
   /** Why a dash appears where a 24h change belongs: the series is younger than the window. */
   change24hPending: string
@@ -94,6 +92,17 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
   const nextMeeting = reading.settlement?.nextMeeting
   const meetingDate = nextMeeting?.meetingDate ?? reading.meetingDate
   const daysAway = nextMeeting?.daysUntil ?? reading.daysUntilMeeting
+  // 24h 那一行不再常驻正文（大数字旁边已经有「+0.1pp · 24h」，正文再写一遍是同一事实说两遍）：
+  // 值与缺值原因一起进「盘口与口径」的 ⓘ，正文那一格不再重复。
+  const change24hText = probability?.changeInPp24h === undefined
+    ? `—（${text.change24hPending}）`
+    : `${probability!.changeInPp24h > 0 ? '+' : ''}${probability!.changeInPp24h.toFixed(1)}pp`
+  // SEP 那句解读（中位比区间中点高/低几次 25bp）也进它自己的 ⓘ；截至/区间/上一季与五列数字留在正文。
+  const sepStepsText = reading.sep?.stepsFromCurrent === undefined ? undefined
+    : reading.sep.stepsFromCurrent === 0
+      ? text.sepStepsLevel
+      : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
+        .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')
   return <MiSideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer="overlay"
     meta={<>
       <span>{text.meeting} {policyPathDay(meetingDate, locale)} · {text.daysAway.replace('{days}', String(daysAway))}</span>
@@ -148,7 +157,19 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
     </section> : null}
 
     <section className="mi-policy-drawer__section">
-      <h3>{text.sepPath}
+      <h3>
+        <span className="mi-policy-drawer__section-label">{text.sepPath}
+          {sepStepsText === undefined ? null : <Popover
+            content={<p className="mi-policy-drawer__basis-note">{sepStepsText}</p>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.sepStepsInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />}
+        </span>
         {reading.sep ? <a href={reading.sep.sourceUrl} rel="noreferrer" target="_blank">{text.openSource}<ExternalLink aria-hidden="true" size={11} /></a> : null}
       </h3>
       {reading.sep ? <>
@@ -162,12 +183,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
           {reading.sep.rangeCurrentYear ? ` · ${text.sepRange} ${reading.sep.rangeCurrentYear.low}–${reading.sep.rangeCurrentYear.high}%` : ''}
           {reading.sep.previousMedian === undefined ? '' : ` · ${text.previous} ${reading.sep.previousMedian}%`}
         </p>
-        {reading.sep.stepsFromCurrent === undefined ? null : <p className="mi-policy-drawer__note">
-          {reading.sep.stepsFromCurrent === 0
-            ? text.sepStepsLevel
-            : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
-              .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')}
-        </p>}
       </> : <StateView state="empty" reasonCode="not-yet" size="md" />}
     </section>
 
@@ -181,10 +196,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
         </div>
         <p className="mi-policy-drawer__note">{text.dissents} {(reading.lastDecision?.dissents ?? [])
           .map((row) => `${row.name}（${text.preferred[row.preferred]}）`).join('、') || '—'}</p>
-        {/* This sentence used to live in the card's accessible name: sighted readers never saw it,
-            screen readers did. It is guidance, not a transcription of what is on screen, so it
-            belongs where the reader can look at the dissenters it points to. */}
-        <p className="mi-policy-drawer__note">{text.dissentNote}</p>
       </> : <StateView state="empty" reasonCode="not-yet" size="md" />}
     </section>
 
@@ -195,7 +206,10 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
             ⓘ 在标题旁、不在正文末尾，读者想核对口径时就地展开。 */}
         <span className="mi-policy-drawer__section-label">{text.basis}
           <Popover
-            content={<p className="mi-policy-drawer__basis-note">{text.basisNote}</p>}
+            content={<>
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.change24h} {change24hText}</p> : null}
+              <p className="mi-policy-drawer__basis-note">{text.basisNote}</p>
+            </>}
             trigger={(triggerProps) => <IconButton
               {...triggerProps}
               ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.basisInfoLabel"
@@ -214,15 +228,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
       </h3>
       <dl className="mi-policy-drawer__kv">
         {probability ? <>
-          <div><dt>{text.change24h}</dt>
-            {/* The reason is the line itself now: it used to sit in a hint, so a reader who could not
-                hover got a dash and no explanation. */}
-            {probability.changeInPp24h === undefined
-              ? <dd>
-                  <span className="mi-policy-drawer__muted">—</span><span className="mi-policy-drawer__muted">（{text.change24hPending}）</span>
-                </dd>
-              : <dd>{`${probability.changeInPp24h > 0 ? '+' : ''}${probability.changeInPp24h.toFixed(1)}pp`}</dd>}
-          </div>
           <div><dt>{text.range30d}</dt><dd>{probability.range30d ? `${percentOf(probability.range30d.min)}–${percentOf(probability.range30d.max)}` : '—'}</dd></div>
           <div><dt>{text.quote}</dt><dd>{probability.quote ? `${(probability.quote.bid * 100).toFixed(0)} / ${(probability.quote.ask * 100).toFixed(0)}` : '—'}</dd></div>
         </> : null}

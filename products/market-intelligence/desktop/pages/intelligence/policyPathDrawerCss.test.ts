@@ -28,7 +28,7 @@ describe('policy drawer shell sizing', () => {
     const [overlay = ''] = ruleBody(workspaceCss, '.mi-analysis-drawer--overlay')
     expect(overlay).toContain('width: clamp(380px, 44%, 420px)')
     expect(overlay).toContain('top: 42px')
-    expect(overlay).toContain('bottom: 12px')
+    expect(overlay).toContain('bottom: 0')
     expect(overlay).toContain('max-height: 760px')
     expect(overlay).toContain('border-radius: 0 12px 12px 0')
     expect(overlay).toContain('overflow: hidden')

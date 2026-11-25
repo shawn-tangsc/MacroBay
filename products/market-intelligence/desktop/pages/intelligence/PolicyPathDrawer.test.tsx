@@ -159,11 +159,14 @@ describe('policy drawer distribution', () => {
     expect(info.getAttribute('aria-label')).toBe(text.basisInfoLabel)
     expect(basis.textContent).not.toContain(text.basisNote)
     expect(rendered.textContent).not.toContain(text.basisNote)
+    // 24h 那一行也收进这颗 ⓘ：正文的明细里不再有它（大数字旁已经写过一次），缺值原因只在浮层里。
+    const detail = rendered.querySelector('.mi-policy-drawer__kv')!
+    expect(detail.textContent).not.toContain(text.change24h)
+    expect(rendered.textContent).toContain(text.range30d)
+    expect(rendered.textContent).not.toContain(text.change24hPending)
     await act(async () => { info.click() })
     expect(document.body.textContent).toContain(text.basisNote)
-    // The pointer to the dissenters is guidance, not a transcription: it is visible here and no
-    // longer only in the card's accessible name.
-    expect(rendered.textContent).toContain(text.dissentNote)
+    expect(document.body.textContent).toContain(text.change24hPending)
     const rows = rendered.querySelectorAll('.mi-policy-drawer__distribution tbody tr')
     expect(rows).toHaveLength(5)
     expect(rendered.textContent).toContain('维持')
@@ -171,6 +174,63 @@ describe('policy drawer distribution', () => {
     expect(rendered.textContent).toContain('69.0%')
     // No observation a day or a week back yet: dashes, not zeros.
     expect(rows[3]?.textContent).toContain('—')
+  })
+})
+
+/**
+ * 一屏看完的四笔（用户 2026-11-25「怎么下面没有了？还要滚动条？」）：
+ * 收进 ⓘ 的三处**不许再常驻正文**，但必须在对应 ⓘ 里读得到——判据是「不在正文、在浮层」，
+ * 不是「删掉了」。几何（内容高、余量）归界面设计的无头探针，这里不钉声明值，也就不会假绿。
+ */
+describe('policy drawer keeps the one-screen cuts readable', () => {
+  const withQuote = {
+    ...reading,
+    phase: { kind: 'normal' as const },
+    settlement: undefined,
+    probability: {
+      venue: 'polymarket', asOf: '2026-10-31T05:39:50.406Z', outcome: 'hike-25' as const, value: 0.69,
+      changeInPp24h: 0.1,
+      distribution: { 'no-change': 0.285, 'hike-25': 0.69, 'hike-50-plus': 0.0155, 'cut-25': 0.008, 'cut-50-plus': 0.004 }
+    }
+  }
+
+  it('keeps the 24h value out of the body detail list and inside the basis ⓘ', async () => {
+    const rendered = await render(withQuote)
+    const detail = rendered.querySelector('.mi-policy-drawer__kv')!
+    expect(detail.textContent).not.toContain(text.change24h)
+    // 近 30 日仍在正文：它没有第二个出处，收走等于把可核对的东西藏了。
+    expect(detail.textContent).toContain(text.range30d)
+    const basis = [...rendered.querySelectorAll('h3')].find(heading => heading.textContent?.includes(text.basis))!
+    await act(async () => { (basis.querySelector('button[aria-label]') as HTMLButtonElement).click() })
+    expect(document.body.textContent).toContain('+0.1pp')
+  })
+
+  it('keeps the SEP reading out of the body and inside the SEP ⓘ, leaving the columns and the as-of line', async () => {
+    const sepReading = {
+      ...withQuote,
+      sep: {
+        asOf: '2026-09-16',
+        medianPath: { y2026: 4.1, y2027: 4.1, y2028: 3.9, y2029: 3.6, longerRun: 3.2 },
+        medianCurrentYear: 4.1,
+        rangeCurrentYear: { low: 3.9, high: 4.4 },
+        previousMedian: 3.8,
+        stepsFromCurrent: 1,
+        sourceUrl: 'https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20260916.htm'
+      }
+    }
+    const rendered = await render(sepReading)
+    const sentence = text.sepSteps.replace('{steps}', '1').replace('{direction}', '↑')
+    expect(rendered.textContent).not.toContain(sentence)
+    // 五列数字与「截至/区间/上一季」这行是核对来源的硬信息，必须留在正文。
+    const section = [...rendered.querySelectorAll('.mi-policy-drawer__section')]
+      .find(node => node.textContent?.includes(text.sepPath))!
+    expect(section.querySelector('.mi-policy-drawer__path')?.textContent).toContain('4.1')
+    expect(section.textContent).toContain(text.sepRange)
+    expect(section.textContent).toContain(text.previous)
+    await act(async () => {
+      (section.querySelector('button[aria-label]') as HTMLButtonElement).click()
+    })
+    expect(document.body.textContent).toContain(sentence)
   })
 })
 
@@ -192,19 +252,21 @@ describe('policy path drawer uncollected sections', () => {
 })
 
 describe('policy drawer pending 24h change', () => {
-  it('writes the reason for the dash on the line itself, with no hover and no extra tab stop', async () => {
+  it('keeps the reason for the dash one click away, inside the basis ⓘ', async () => {
     const rendered = await render({
       ...reading,
       phase: { kind: 'normal' },
       settlement: undefined,
       probability: { venue: 'polymarket', asOf: '2026-10-31T05:39:50.406Z', outcome: 'hike-25', value: 0.69 }
     })
-    // The reason used to live in a hint (first a `title`, then a tooltip): the pointer got it, and
-    // everyone else got a dash. It is now the value's own line.
+    // 这一行 2026-11-25 从正文收进了「盘口与口径」的 ⓘ（正文与 hero 是同一事实写两遍）。
+    // 但「没有值」仍要能读到原因：不是把原因删掉，而是换到 ⓘ 里，且不靠 `title` 这种只有指针能拿到的写法。
     expect(rendered.querySelector('dd[title]')).toBeNull()
     expect(rendered.querySelector('dd[tabindex="0"]')).toBeNull()
-    const dash = [...rendered.querySelectorAll('dd')].find((cell) => cell.textContent?.includes('—'))
-    expect(dash).toBeDefined()
-    expect(dash?.textContent).toContain(text.change24hPending)
+    expect(rendered.textContent).not.toContain(text.change24hPending)
+    const basis = [...rendered.querySelectorAll('h3')].find(heading => heading.textContent?.includes(text.basis))!
+    await act(async () => { (basis.querySelector('button[aria-label]') as HTMLButtonElement).click() })
+    expect(document.body.textContent).toContain(text.change24hPending)
+    expect(document.body.textContent).toContain(text.change24h)
   })
 })
