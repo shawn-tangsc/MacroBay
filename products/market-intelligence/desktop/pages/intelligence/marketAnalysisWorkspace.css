@@ -71,7 +71,23 @@
    顶部 42px 的拖拽带，没有 `no-drag` 时关闭键「看得见、点不动」——按下被当成拖窗口
    （用户 2026-11-21：「这个抽屉怎么关不掉」）。平台对 portal 到 body 的 antd 抽屉已写同款规则
    （apps/desktop-shell styles.css 的 `.ant-drawer-*`），这里是我们自己画的壳，得自己声明。 */
-.mi-analysis-drawer--overlay { position: fixed; z-index: var(--layer-modal-top); -webkit-app-region: no-drag; }
+/* 尺寸只落在 **overlay 变体**（利率路径）：inline 的分析详情保持原宽，基础规则一个字不动。
+   宽度取 `clamp(380, 44%, 420)`：960 容器 420、800 容器 380，右侧仍留 540 / 420 看报价。
+   高度用 top/bottom 夹住（42 避开窗口拖拽带与红绿灯，12 在下方留一条缝），高窗再用 760 封顶；
+   圆角只给右上一对（左侧贴左沿），`overflow:hidden` 防止 header 的直角从圆角处顶出来。
+   滚动仍然只有正文一条：`overscroll-behavior: contain` 不让滚到底带着背后那层一起滚。 */
+.mi-analysis-drawer--overlay {
+  position: fixed;
+  z-index: var(--layer-modal-top);
+  -webkit-app-region: no-drag;
+  top: 42px;
+  bottom: 12px;
+  width: clamp(380px, 44%, 420px);
+  max-height: 760px;
+  border-radius: 0 12px 12px 0;
+  overflow: hidden;
+}
+.mi-analysis-drawer--overlay .mi-analysis-drawer__body { overscroll-behavior: contain; }
 .mi-agent-drawer[data-placement="right"] { inset: 0 0 0 auto; width: min(1280px, 94vw); border-right: 0; border-left: 1px solid var(--border); box-shadow: -12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); }
 .mi-analysis-drawer__controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .mi-analysis-drawer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }

@@ -153,8 +153,14 @@ describe('policy drawer distribution', () => {
         distribution: { 'no-change': 0.285, 'hike-25': 0.69, 'hike-50-plus': 0.0155, 'cut-25': 0.008, 'cut-50-plus': 0.004 }
       }
     })
-    // The odds' basis is a visible sentence here, not a hover.
-    expect(rendered.textContent).toContain(text.basisNote)
+    // 口径那段不再常驻正文：标题旁有 ⓘ，点开才读到那句（用户 2026-11-25 要抽屉更小）。
+    const basis = [...rendered.querySelectorAll('h3')].find(heading => heading.textContent?.includes(text.basis))!
+    const info = basis.querySelector('button[aria-label]') as HTMLButtonElement
+    expect(info.getAttribute('aria-label')).toBe(text.basisInfoLabel)
+    expect(basis.textContent).not.toContain(text.basisNote)
+    expect(rendered.textContent).not.toContain(text.basisNote)
+    await act(async () => { info.click() })
+    expect(document.body.textContent).toContain(text.basisNote)
     // The pointer to the dissenters is guidance, not a transcription: it is visible here and no
     // longer only in the card's accessible name.
     expect(rendered.textContent).toContain(text.dissentNote)

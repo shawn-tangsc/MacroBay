@@ -974,6 +974,8 @@ mi: miText['zh-CN'],
               longerRun: '长期',
               outcomes: { 'no-change': '维持利率', 'hike-25': '加息 25bp', 'hike-50-plus': '加息 50bp 以上', 'cut-25': '降息 25bp', 'cut-50-plus': '降息 50bp 以上' },
               basisNote: '盘口取 Polymarket 当前主档（上面写着的那一档）的买卖中间价；五档按合计归一化（合计通常略高于 1，多出的是场所抽水）。24h 是同一档前后的百分点差。这是交易者当下愿意成交的价格，不是模型预测，也不代表实际结果。',
+              /* 标题旁 ⓘ 的读屏名：这句说明搬进浮层后，按钮自己得说清展开的是什么口径。 */
+              basisInfoLabel: '盘口与口径说明',
               /* 共识来源必须能一眼看出是盘口反推，不是商业源问卷（用户 2026-11-14 定的顺序：有盘用盘口）。
                  这两句只加在卡片；日历行的「预期」那格要不要用，等产品经理定。 */
               marketExpectation: '市场预期 · Polymarket',
@@ -2769,6 +2771,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               longerRun: 'longer run',
               outcomes: { 'no-change': 'Hold', 'hike-25': 'hike 25bp', 'hike-50-plus': 'hike 50bp+', 'cut-25': 'cut 25bp', 'cut-50-plus': 'cut 50bp+' },
               basisNote: 'The odds are the mid of the bucket named above on Polymarket; the five buckets are normalised by their sum (usually slightly above 1, the venue margin), and 24h is that bucket before and after. It is what traders will transact at now, not a model forecast, and not the outcome.',
+              basisInfoLabel: 'How to read the odds',
               marketExpectation: 'Market expectation · Polymarket',
               marketExpectationVolume: 'Volume {volume}',
               probabilityLabel: 'Hike odds',

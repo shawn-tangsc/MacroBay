@@ -62,7 +62,6 @@
   "products/market-intelligence/desktop/pages/intelligence/policyPathCard.css :: .mi-policy-card[data-staleness='delayed'] .mi-policy-card__status": 1,
   "products/market-intelligence/desktop/pages/intelligence/policyPathCard.css :: .mi-policy-card[data-staleness='live'] .mi-policy-card__status": 1,
   "products/market-intelligence/desktop/pages/intelligence/policyPathCard.css :: .mi-policy-card[data-staleness='stale'] .mi-policy-card__status": 1,
-  "products/market-intelligence/desktop/pages/intelligence/policyPathDrawer.css :: .mi-policy-drawer__chip": 1,
   "products/market-intelligence/desktop/pages/intelligence/policyPathDrawer.css :: .mi-policy-drawer__conclusion[data-direction='dovish']": 1,
   "products/market-intelligence/desktop/pages/intelligence/policyPathDrawer.css :: .mi-policy-drawer__conclusion[data-direction='hawkish']": 1,
   "products/market-intelligence/desktop/pages/intelligence/policyPathDrawer.css :: .mi-policy-drawer__delta[data-direction='down']": 1,

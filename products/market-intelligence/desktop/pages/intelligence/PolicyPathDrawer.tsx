@@ -1,10 +1,13 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Info } from 'lucide-react'
 
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
 import { StateView } from '@platform/ui/components/state'
 
 import { MiSideDrawer } from './MiSideDrawer'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { policyPathDay, policyPathMonth } from './policyPathMonth'
 
 import { POLICY_PATH_OUTCOME_ORDER, POLICY_PATH_OUTCOMES, namedOutcomes } from '../../../contracts/policyPath'
@@ -82,6 +85,8 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
   // 两处都不许自己切字符串（红线第 4 条）。
   const locale = useShellLanguage()
   const formatTime = useShellTimeFormat()
+  // ⓘ 只收键，句子由这条解析器取：组件里不写文案（红线第 3 条）。
+  const resolveProductText = useProductTextKey()
   const probability = reading.probability
   const vote = reading.lastDecision?.vote
   // On the decision day the next meeting is the one after the realised one; the calendar still
@@ -184,7 +189,22 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
     </section>
 
     <section className="mi-policy-drawer__section">
-      <h3>{text.basis}
+      <h3>
+        {/* 标题行 = 名称 + ⓘ + 来源链。口径那两句是**读一段**的说明，按平台分工进 Popover：
+            正文留一份长句会把整节压成说明文（用户 2026-11-25：抽屉要更小）。
+            ⓘ 在标题旁、不在正文末尾，读者想核对口径时就地展开。 */}
+        <span className="mi-policy-drawer__section-label">{text.basis}
+          <Popover
+            content={<p className="mi-policy-drawer__basis-note">{text.basisNote}</p>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.basisInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />
+        </span>
         {/* Both bounds, each to its own series: the row shows 3.75–4.00, and a reader should be
             able to check either half instead of trusting the pair. */}
         <span className="mi-policy-drawer__source-links">FRED ·
@@ -212,9 +232,8 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
         <div><dt>{text.range}</dt><dd>{reading.targetRange ? `${reading.targetRange.lowerPercent.toFixed(2)}–${reading.targetRange.upperPercent.toFixed(2)}%` : '—'}</dd></div>
         {probability?.asOf ? <div><dt>{text.asOf}</dt><dd>{formatTime(probability.asOf)}</dd></div> : null}
       </dl>
-      {/* The card used to hide this behind a hand-drawn "?" bubble; the basis is where a reader looks
-          for it, and a sentence that says what the number is not should not need a hover. */}
-      <p className="mi-policy-drawer__note">{text.basisNote}</p>
+      {/* 这里原来有一段「盘口取…不是模型预测」的常驻长句；它现在在标题旁的 ⓘ 里，
+          正文不再留说明文。 */}
     </section>
   </MiSideDrawer>
 }
