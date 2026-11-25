@@ -25,7 +25,7 @@ export function DayStatusRows({ status, expiry }: Readonly<{
     {/* 详情第一句（PRD §2④）：范围写死在这句话里，正文档——不是灰注，也不塞进 ⓘ。 */}
     {expiry === undefined ? null : <p className="mk-dayexpiry__scope" data-day-expiry-scope>{expiry.scope}</p>}
     {/* 更早的到期没有规模记录（定稿表那条历史说明）：正文的单独一行，与状态无关，不并进 ⓘ。 */}
-    {expiry === undefined ? null : <p className="mk-dayexpiry__scope mk-dayexpiry__history" data-day-expiry-history>{expiry.historyLine}</p>}
+    {expiry === undefined ? null : <p className="mk-dayexpiry__scope" data-day-expiry-history>{expiry.historyLine}</p>}
     {expiry === undefined ? null : <div className="mk-dayexpiry" data-day-expiry={expiry.state}>
       {/* 范围由**标签**承担（界面结论 §2.1：一个落点里「Deribit」只出现一次）：
           标签「Deribit 到期名义规模」已经同时指名指标与交易所，不再并排一个来源位。 */}

@@ -465,7 +465,6 @@ describe('key-indicator drawer', () => {
     expect(note?.textContent).toBe(history)
     // ① 正文顺序是「范围句 → 历史说明」。
     expect(scope?.nextElementSibling).toBe(note)
-    expect(note?.className).toContain('mk-dayexpiry__history')
     // 同级同字号：它用的是范围句那条规则（同一个类），不是另抄一份字号。
     expect(note?.classList.contains('mk-dayexpiry__scope')).toBe(true)
     // ③ 不承担趋势口径。
