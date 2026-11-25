@@ -563,12 +563,24 @@ describe('key-indicator drawer', () => {
     expect(document.body.querySelector('[data-day-status]')?.textContent).not.toContain('{')
   })
 
-  it('says the holiday table is unreadable, and still empties the day the ordinary way', async () => {
+  /**
+   * 整年表没拉到：**只说一次**——月格标题行那句（`[data-minical-unreadable]`）接管，当日状态条
+   * 不再重复同一句。两处都说，读者会以为是两件事（一个是「整月读不到」、一个是「这天读不到」）。
+   * 判据仍在 `calendarDayStatusSlot` 一处：`unavailable` 时按天给 `none`，组件不再自己判一遍。
+   */
+  it('says the holiday table is unreadable once, at the month level — never per day', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
       dayNotesState: 'unavailable' })
-    const bar = document.body.querySelector('[data-day-status]')
-    expect(bar?.getAttribute('data-day-status')).toBe('unreadable')
-    expect(bar?.textContent).toContain('休市信息暂时读不到')
+    const slot = document.body.querySelectorAll('[data-minical-unreadable]')
+    expect(slot).toHaveLength(1)
+    expect(slot[0]!.textContent).toContain('休市信息暂时读不到')
+    // 整棵树里只出现一次。
+    expect((document.body.textContent ?? '').split('休市信息暂时读不到').length - 1).toBe(1)
+    // 按天那条不画；日行里也一个字都不带。
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+    for (const cell of document.body.querySelectorAll('button.mk-minical__day')) {
+      expect(cell.textContent ?? '').not.toContain('休市信息暂时读不到')
+    }
     // 读不到说的是休市表，不解释事件有没有：空态句照旧。
     expect(document.body.textContent).toContain('当日暂无事件')
   })

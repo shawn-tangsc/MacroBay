@@ -182,7 +182,8 @@ it('shows both sections with the event name, time and importance', async () => {
  * 一条槽**换**内容、绝不并排（一天只一条主句）：
  * - `disabled` → 视图级一句 `markersOff`（读者自己关的源，不按天画）；
  * - `marker` → 那天的主句 + ⓘ；那天 0 条事件时**不再出空态句**（标记已经回答了「为什么这里是空的」）；
- * - `unreadable` → 「休市信息暂时读不到」+ ⓘ，空态句照旧传（那是另一件事：这块也没读到内容）；
+ * - 整月读不到（`unavailable`）→ 卡片这一级说一句「休市信息暂时读不到」+ ⓘ（卡片上没有月格标题行，
+ *   这句的落点就是这里）；空态句照旧传（那是另一件事：这块也没读到内容）；
  * - `none` / 三态缺席 → 整块不画。
  */
 it('fills the day-status slot between the header and the scrolling body', async () => {
@@ -210,7 +211,7 @@ it('fills the day-status slot between the header and the scrolling body', async 
   expect(closed.textContent).not.toContain(text.empty)
   closed.remove()
 
-  // ③ 读不到：按天的一句 + 空态句照旧（这是两件事：那天有状态，但内容这块也没读到）。
+  // ③ 整月读不到：卡片这一级一句 + 空态句照旧（这是两件事：休市表没拿到，但内容这块也没读到）。
   const unreadable = await renderCard({ today: '2026-10-13', dayNotesState: 'unavailable' })
   const unreadableSlot = unreadable.querySelector('[data-calendar-card-day-slot]')
   expect(unreadableSlot?.textContent).toContain(holiday.unreadable)

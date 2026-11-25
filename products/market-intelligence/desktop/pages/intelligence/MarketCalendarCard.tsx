@@ -21,9 +21,9 @@ import { useSampleNow } from './SampleModeProvider'
 import { calendarCardReactionPolicy } from './calendarCardReaction'
 import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
-import { calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayMarkersOffCopy } from '../../features/macro/economic-calendar/holidayDayMarker'
-import { holidayDayStatusCopy } from './holidayDayStatusCopy'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
+import { holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
+import { holidayDayMarkerCopy, holidayDayStatusCopy } from './holidayDayStatusCopy'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
 
@@ -289,17 +289,26 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
     ? sourcesState
     : state === 'error' ? 'unreadable' : undefined
   /**
-   * 卡级日状态槽（界面结论 §2.5 / §3.4）：判定只在 `calendarDayStatusSlot` 一处——卡片不自己看源开关、
-   * 不自己判哪天是什么日子。一句话一个槽，**换**内容、绝不并排：
-   * `disabled`（读者自己关的源）→ 视图级一句；`marker` / `unreadable` → 那天的主句 + ⓘ；`none` → 不画。
+   * 卡级日状态槽（界面结论 §2.5 / §3.4）：一句话一个槽，**换**内容、绝不并排。
+   *
+   * 两层各一处判据，都在 `dayStatusSlot.ts`：
+   * - **按天**由 `calendarDayStatusSlot` 判——只有 `available` 才说话（`marker` / `none`）；
+   * - **整月**由 `calendarDayNotesViewLevel` 判——`disabled`（读者自己关的源）/ `unavailable`
+   *   （这一年没拉到）各一句视图级的话。卡片这一级就是它的落点（卡片上没有月格标题行）。
+   * 组件不自己比 `dayNotesState === '…'`：改口径时只改那一处。
    */
   const dayStatusSlot = calendarDayStatusSlot(calendarExtras ?? {}, calendarExtras?.today ?? '')
-  const dayMarkersOff = calendarExtras?.dayNotesState === 'disabled'
+  const viewLevel = calendarDayNotesViewLevel(calendarExtras ?? {})
+  const dayMarkersOff = viewLevel === 'disabled'
+  const dayMarkersUnreadable = viewLevel === 'unavailable'
   /**
-   * 主句与 ⓘ **只由 `holidayDayStatusCopy` 一处拼**（填 `{dayType}` 闭集词、按 `note.join` 连段都在那里，
-   * 抽屉走的是同一个函数）。卡片以前自己又拼一遍，改连接符或加一个占位就得改两处，漏一处两个界面就两套说法。
+   * 主句与 ⓘ **只由 `holidayDayMarkerCopy` 一处拼**（填 `{dayType}` 闭集词、按 `note.join` 连段都在
+   * 那里，抽屉走的是同一个出口）。卡片以前自己又拼一遍，改连接符或加一个占位就得改两处。
    */
-  const dayStatusCopy = dayMarkersOff ? undefined : holidayDayStatusCopy(dayStatusSlot, resolveKey)
+  const dayStatusCopy = dayMarkersOff ? undefined
+    : dayStatusSlot.kind === 'marker' ? holidayDayStatusCopy(dayStatusSlot, resolveKey)
+      : dayMarkersUnreadable ? holidayDayMarkerCopy(holidayUnreadableMarker(), resolveKey)
+        : undefined
   const daySlotMain = dayMarkersOff
     ? resolveKey(holidayMarkersOffCopy().labelKey)
     : dayStatusCopy?.main
@@ -333,7 +342,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
         跟着内容滚走，读者滚到一半就看不见「为什么今天什么都没有」。`veil === undefined && ready` 才画，
         遮罩盖住整卡时这句话没有意义。 */}
     {veil === undefined && state === 'ready' && daySlotMain !== undefined ? <p className="mi-calendar-card__day-slot"
-      data-calendar-card-day-slot={dayMarkersOff ? 'markers-off' : dayStatusSlot.kind}>
+      data-calendar-card-day-slot={dayMarkersOff ? 'markers-off' : dayMarkersUnreadable ? 'unreadable' : dayStatusSlot.kind}>
       {daySlotMain}{daySlotNote === undefined ? null : helpTrigger({ text: daySlotNote })}
     </p> : null}
     {/* Only the list scrolls. The header is the card's identity — the reader keeps seeing what

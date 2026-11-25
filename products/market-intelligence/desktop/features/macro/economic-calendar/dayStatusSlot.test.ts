@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarDayStatusSlot } from './dayStatusSlot'
+import { calendarDayNotesViewLevel, calendarDayStatusSlot } from './dayStatusSlot'
 
 const base: MarketCalendarDayNote = {
   day: '2026-11-26', closed: { exchange: 'XNYS', dayType: 'full' },
@@ -23,12 +23,21 @@ describe('a day’s status slot is about the day, not about its event count (界
     expect(calendarDayStatusSlot({ dayNotesState: 'available' }, '2026-11-25')).toEqual({ kind: 'none' })
   })
 
-  it('says "temporarily unreadable" per day when the year was never fetched', () => {
-    // 源开着、这一年没拉到：那天的开/关我们不知道——按天说读不到，不许画成开市。
-    expect(calendarDayStatusSlot({ dayNotesState: 'unavailable' }, '2026-11-26')).toEqual({ kind: 'unreadable' })
+  it('leaves a year that was never fetched to the view-level sentence, saying nothing per day', () => {
+    // 「整月读不到」与「这天读不到」是两件事：前者由视图级那一句交代，按天再画一遍会被读成后者
+    // （Chief 2026-11-26 拍的口径）。所以按天这里一律 `none`。
+    expect(calendarDayStatusSlot({ dayNotesState: 'unavailable' }, '2026-11-26')).toEqual({ kind: 'none' })
     // 就算同时带着别的年份的标记，也不能拿它充数。
     expect(calendarDayStatusSlot({ dayNotes: [note({ day: '2025-11-27' })], dayNotesState: 'unavailable' }, '2026-11-26'))
-      .toEqual({ kind: 'unreadable' })
+      .toEqual({ kind: 'none' })
+  })
+
+  it('names the view-level sentence in one place, so no component compares the state itself', () => {
+    // 两个界面把这句话画在哪儿由各自决定，但「哪一种状态该说这句话」只有这一处判据。
+    expect(calendarDayNotesViewLevel({ dayNotesState: 'disabled' })).toBe('disabled')
+    expect(calendarDayNotesViewLevel({ dayNotesState: 'unavailable' })).toBe('unavailable')
+    expect(calendarDayNotesViewLevel({ dayNotesState: 'available' })).toBeUndefined()
+    expect(calendarDayNotesViewLevel({})).toBeUndefined()
   })
 
   it('keeps the reader’s own switch to one view-level line, not a marker every day', () => {

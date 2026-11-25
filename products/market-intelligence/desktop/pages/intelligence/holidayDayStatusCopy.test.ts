@@ -54,10 +54,9 @@ describe('holiday day-status copy', () => {
         '2026-11-13'), resolveKey)).toBeUndefined()
   })
 
-  it('says the table is unreadable on a day we cannot judge', () => {
-    const copy = holidayDayStatusCopy(calendarDayStatusSlot({ dayNotesState: 'unavailable' }, '2026-11-13'), resolveKey)
-    expect(copy?.kind).toBe('unreadable')
-    expect(copy?.main).toBe('休市信息暂时读不到')
-    expect(copy?.help).toContain('休市表这次没有取到')
+  it('never renders the month-level "unreadable" line per day — that one belongs to the view', () => {
+    // 「整月读不到」由月格标题行 / 卡片那一级各说一次；日状态条再说一遍会被读成「这天读不到」。
+    expect(holidayDayStatusCopy(calendarDayStatusSlot({ dayNotesState: 'unavailable' }, '2026-11-13'), resolveKey))
+      .toBeUndefined()
   })
 })
