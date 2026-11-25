@@ -1202,8 +1202,11 @@ button.mi-agent-card__status:focus-visible {
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.mi-calendar-card__row-expiry-venue { color: var(--muted-strong); font-style: normal; }
-.mi-calendar-card__row-expiry-value { color: var(--muted-strong); font-weight: 650; }
+/* 两项都**不参与收缩**（`flex: none`）：块宽不够时整项换到下一行，而不是被压窄；金额再叠
+   `white-space: nowrap`——`nowrap` 下继承来的 `overflow-wrap: anywhere` 不生效，`$` 与数字
+   不可能被拆到两行。这两条把「金额不会被切开」从探针实测（界面结论 §2.1）变成结构保证。 */
+.mi-calendar-card__row-expiry-venue { flex: none; color: var(--muted-strong); font-style: normal; }
+.mi-calendar-card__row-expiry-value { flex: none; color: var(--muted-strong); font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
 /* 预期差：一行自己的话，但必须比读数更醒目。方向用既有颜色 token，并给底色与描边，
    「无一致预期 / 不可比」保持安静，不出现数字。 */
 .mi-calendar-card__row-surprise { display: inline-flex; align-items: center; width: fit-content; margin-top: 4px; padding: 1px 6px; border: 1px solid color-mix(in srgb, var(--muted) 32%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--surface-strong) 72%, transparent); font-size: 11px; font-style: normal; font-variant-numeric: tabular-nums; font-weight: 650; line-height: 16px; white-space: nowrap; }

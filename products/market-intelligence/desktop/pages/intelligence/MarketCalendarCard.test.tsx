@@ -353,6 +353,26 @@ it('keeps the expiry amount and its ⓘ whole in a narrow column', async () => {
 })
 
 /**
+ * 结构保证（界面结论 §2.1，界面设计 2026-11-25 的探针之后）。
+ *
+ * 探针实测那一版「金额完整」是靠 `overflow-wrap: anywhere` 的**继承**成立的：换行发生在收缩之前，
+ * 所以量出来金额宽＝文字宽。但容器一旦比金额自己还窄，继承下来的 `anywhere` 就会把 `$4.00B`
+ * 从中间折成两行——那是实测覆盖不到的地方。这里把它变成结构上的保证：
+ * - `flex: none`：两项都**不参与收缩**，宁可整项换到下一行，也不被压窄；
+ * - `white-space: nowrap`：金额内部不可断（`nowrap` 下 `overflow-wrap` 不生效），
+ *   `$` 与数字永远在同一行。
+ */
+it('keeps the expiry amount and its source as whole, unshrinkable items', () => {
+  const value = /\.mi-calendar-card__row-expiry-value \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  const venue = /\.mi-calendar-card__row-expiry-venue \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(value, '金额那一项自己的规则').not.toBe('')
+  expect(value).toContain('flex: none')
+  expect(value).toContain('white-space: nowrap')
+  expect(venue, '来源位那一项自己的规则').not.toBe('')
+  expect(venue).toContain('flex: none')
+})
+
+/**
  * 没有国家这一回事的行（期权到期的辖区 `GLB`）：国家位**留空**（PRD §2①）。
  *
  * 判据在共享 helper 里（`calendarCountryLabel`），这条断的是**卡片真的走了它**——卡片自己再补一段
