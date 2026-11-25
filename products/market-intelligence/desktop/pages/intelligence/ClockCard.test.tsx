@@ -245,3 +245,30 @@ it('still reads as an expectation after the colour is gone', async () => {
     expect(clockCardText[locale].categoryEntry, `${locale} 的预期句`).toMatch(/\{name\} [^{}]+ \{value\}/u)
   }
 })
+
+/**
+ * 刚发布的那期还在环上（用户 2026-11-26）：箭头落过去区，浮层按「已发布」说，给实际值。
+ * 已发布的那一行**不上橘色**——橘色只表示预期，靠「已发布」三个字说明它是谁。
+ */
+it('says 已发布 and the actual value when the release just happened', async () => {
+  const released = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy',
+      lastRelease: { date: '2026-11-25', at: '2026-11-25T13:30:00.000Z', value: '3.26%' },
+      nextRelease: { date: '2026-12-23', expected: '3.00%', expectedFromMarket: true as const },
+      periodDays: 28 }
+  ]
+  const { host } = await render({ model: build({ today: '2026-11-25', metrics: released }) })
+  const pce = [...host.querySelectorAll<HTMLButtonElement>('button.mi-clock__category-name')]
+    .find((button) => button.textContent === 'PCE')!
+  expect(pce.getAttribute('aria-label')).toBe('PCE，11–25 · 今天')
+  await act(async () => pce.click())
+  const detail = document.querySelector<HTMLElement>('.mi-clock__category-detail')!
+  expect(detail.textContent).toContain('11–25 · 今天')
+  expect(detail.textContent).toContain('核心 PCE 年率（季调） 已发布 3.26% · 11–25 · 今天')
+  // 已发布那一行没有橘色那一层；下一期的预期行仍带它。
+  const rows = [...detail.querySelectorAll('li')]
+  const releasedRow = rows.find((row) => (row.textContent ?? '').includes('已发布'))!
+  expect(releasedRow.querySelector('.mi-clock__category-value')).toBeNull()
+  const expectedRow = rows.find((row) => (row.textContent ?? '').includes('预期'))!
+  expect(expectedRow.querySelector('.mi-clock__category-value')?.textContent).toBe('3.00%')
+})

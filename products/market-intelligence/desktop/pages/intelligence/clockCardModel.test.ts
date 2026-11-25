@@ -282,3 +282,89 @@ describe('the ring carries four category arrows', () => {
   })
 })
 
+
+/**
+ * 挂期规则（用户 2026-11-26）：每类**先看最近一次已发布的那一期**——距今不足 3 天就挂在它身上、
+ * 落在过去区；满 3 天才切到下一期、进未来区。旧规则是「发布一完立刻跳到下一期」，
+ * 于是昨天刚发的 PCE 在环上完全看不见，用户的抱怨就是这个。
+ *
+ * 过去区的保留期仍是 P/3，两条取更紧的：月更类先撞 3 天，周更类先撞 P/3。
+ * 3 天是定值（`clockCardGeometry.pastHoldDays`）：改成 0 等于退回旧规则，下面几条全红。
+ */
+describe('a category stays on the release just published for three days', () => {
+  const releasedToday: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy',
+      lastRelease: { date: '2026-11-25', at: '2026-11-25T13:30:00.000Z', value: '3.26%' },
+      nextRelease: { date: '2026-12-23', expected: '3.00%', expectedFromMarket: true },
+      periodDays: 28 }
+  ]
+
+  it('hangs the arrow on today’s release, in the past half', () => {
+    const model = build({ today: '2026-11-25', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('past')
+    expect(pce.date).toBe('2026-11-25')
+    expect(pce.daysAgo).toBe(0)
+    expect(pce.daysUntil).toBeUndefined()
+    // 刚发布：过去区角度贴着 12 点（0°）。
+    expect(pce.angle).toBe(0)
+    // 浮层里那一行是**已发布**口径，给实际值；不再是下一期的预期。
+    expect(pce.entries[0]).toMatchObject({ metricKey: 'US.CORE_PCE.YOY', released: true, value: '3.26%', daysAgo: 0 })
+    // 下一期仍然在浮层里（不因为这一期还挂着就把下期藏掉）。
+    expect(pce.entries.some((entry) => entry.daysUntil !== undefined)).toBe(true)
+  })
+
+  it('still hangs on it the day after, further into the past half', () => {
+    const model = build({ today: '2026-11-26', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('past')
+    expect(pce.daysAgo).toBe(1)
+    expect(pce.angle).toBeCloseTo(clockPastAngle(1, 28), 6)
+  })
+
+  it('switches to the next release once three days have passed', () => {
+    const model = build({ today: '2026-11-28', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('future')
+    expect(pce.date).toBe('2026-12-23')
+    expect(pce.daysUntil).toBe(25)
+    expect(pce.daysAgo).toBeUndefined()
+    // 3 天是定值：这条用例同时钉住「不许谁随手调大调小」。
+    expect(clockCardGeometry.pastHoldDays).toBe(3)
+  })
+
+  it('applies to all four categories, not just PCE', () => {
+    const allFresh: readonly ClockScheduleMetric[] = [
+      { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
+      { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', lastRelease: { date: '2026-11-25', value: '3.7%' }, nextRelease: { date: '2026-12-10', expected: '3.2%' }, periodDays: 30 },
+      { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', lastRelease: { date: '2026-11-25', value: '+88K' }, nextRelease: { date: '2026-12-04', expected: '+90K' }, periodDays: 28 },
+      { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', lastRelease: { date: '2026-11-25', value: '92.9%' }, nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 }
+    ]
+    const model = build({ today: '2026-11-26', metrics: allFresh })
+    expect(model.arrows.map((arrow) => arrow.zone)).toEqual(['past', 'past', 'past', 'past'])
+    // 四类都挂在同一天发布的那一期上（角度都贴 12 点，名字靠推开让位）。
+    for (const arrow of model.arrows) expect(arrow.date).toBe('2026-11-25')
+  })
+
+  it('keeps the P/3 retention: a fast-moving metric leaves the past half earlier', () => {
+    const weekly: readonly ClockScheduleMetric[] = [{
+      metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy',
+      lastRelease: { date: '2026-11-23', value: '3.7%' },
+      nextRelease: { date: '2026-11-30', expected: '3.6%' },
+      periodDays: 6
+    }]
+    // 2 天前发布：还在 3 天窗口里，但已经撞上 P/3 = 2 → 不挂过去区，切到下一期。
+    const model = build({ today: '2026-11-25', metrics: weekly })
+    const cpi = model.arrows.find((arrow) => arrow.category === 'cpi')!
+    expect(cpi.zone).toBe('future')
+    expect(cpi.date).toBe('2026-11-30')
+  })
+
+  it('does not resurrect older releases once the window has passed', () => {
+    const model = build({ today: '2026-11-30', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('future')
+    // 5 天前那期不上环：过去区只承接「刚发布」的那一期，不铺开历史。
+    expect(pce.entries.some((entry) => entry.released === true)).toBe(false)
+  })
+})

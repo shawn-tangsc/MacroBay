@@ -54,8 +54,13 @@ export type ClockRingArrowEntry = Readonly<{
   metricKey: string
   nameKey: string
   date: string
-  daysUntil: number
-  /** 当期值（已格式化，如 `3.7%`）；没有就不给。 */
+  /** 未来区那一行：距今天数。与 `daysAgo` 二选一。 */
+  daysUntil?: number
+  /** 已发布那一行：距发布天数。与 `daysUntil` 二选一。 */
+  daysAgo?: number
+  /** 这一行是**已发布**的：`value` 是实际值，不是预期（用户 2026-11-26）。 */
+  released?: true
+  /** 数值（已格式化，如 `3.7%`）：已发布给实际值，未来给预期；没有就不给。 */
   value?: string
   /** 利率类：主推档概率（已格式化）；没有不给。 */
   probability?: string
@@ -63,18 +68,26 @@ export type ClockRingArrowEntry = Readonly<{
 
 export type ClockRingArrow = Readonly<{
   category: ClockRingCategory
+  /**
+   * 箭头落在哪半圈（用户 2026-11-26）：最近一次发布还在保留窗口里就是 `past`，
+   * 满 3 天后切到下一期、变成 `future`。
+   */
+  zone: 'past' | 'future'
   /** 箭尖所在角度（12 点起顺时针）。 */
   angle: number
-  /** 这一类的**最近一期**发布：箭头挂这天，其余日期只在浮层里。 */
+  /** 箭头挂的这一期：过去区是**已发布**那一期，未来区是下一期。 */
   date: string
-  daysUntil: number
+  /** 未来区：距今天数（≥0）。过去区不给。 */
+  daysUntil?: number
+  /** 过去区：距那次发布的天数（≥0）。未来区不给。 */
+  daysAgo?: number
   /** 箭尖坐标（卡坐标）。 */
   tip: Readonly<{ x: number; y: number }>
   /** 朝外三角的 SVG 路径（SVG 用户坐标）。 */
   path: string
   /** 名字盒（卡坐标，已夹进卡内并避开别的名字）；降级时不渲染。 */
   name?: Readonly<{ x: number; y: number; width: number }>
-  /** 浮层内容：这一类的全部指标，按日期由近到远。 */
+  /** 浮层内容：这一类的全部指标，已发布的在前、按日期由近到远。 */
   entries: readonly ClockRingArrowEntry[]
 }>
 

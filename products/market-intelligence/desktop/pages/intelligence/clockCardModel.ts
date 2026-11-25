@@ -12,7 +12,8 @@
  * - 中央两张面与 ±24 小时窗口 → `clockCenterFace`
  */
 import {
-  POLICY_METRIC_KEY, clockDayGap, clockFutureAngle, clockRingPoint
+  POLICY_METRIC_KEY, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
+  clockPeriodIsUsable, clockRingPoint
 } from './clockPlaqueLayout'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
@@ -88,13 +89,33 @@ export function buildClockCardModel(input: Readonly<{
 /** 摆好位置前的一个大类：角度、日期、这一类的全部指标。 */
 type ClockRingAnchor = Readonly<{
   category: ClockRingCategory
+  zone: 'past' | 'future'
   angle: number
   date: string
-  daysUntil: number
+  daysUntil?: number
+  daysAgo?: number
   entries: readonly ClockRingArrowEntry[]
 }>
 
-/** 每个大类一支箭头：位置取该类**最近一期**发布，其余日期只在浮层里。 */
+/** 一个已发布的候选：哪一期、距今几天、这一期的周期（过去区角度按它摊开）。 */
+type ClockRingPublished = Readonly<{
+  metricKey: string
+  nameKey: string
+  date: string
+  daysAgo: number
+  periodDays?: number
+  value?: string
+}>
+
+/**
+ * 每个大类一支箭头（用户 2026-11-26 改了挂期规则）。
+ *
+ * **先看最近一次已发布的那一期**：距今不足 `pastHoldDays`（3 天）而且还在保留期 P/3 内，
+ * 箭头就挂在它身上、落在过去区——刚发完的那期不会立刻消失。满 3 天（或超过 P/3）才切到下一期、
+ * 进未来区，与原来一样。两条保留条件同时生效、取更紧的：月更类先撞 3 天，周更类先撞 P/3。
+ *
+ * 过去区不给没发布过的东西：那一期没有实际值就写「未提供」，绝不拿预期顶。
+ */
 function buildRingArrows(input: Readonly<{
   today: string
   metrics: readonly ClockScheduleMetric[]
@@ -102,45 +123,59 @@ function buildRingArrows(input: Readonly<{
   categoryNames: Readonly<Record<ClockRingCategory, string>>
 }>): Readonly<{ arrows: readonly ClockRingArrow[]; notes: readonly ClockRingNote[] }> {
   const notes: ClockRingNote[] = []
-  const grouped = new Map<ClockRingCategory, ClockRingArrowEntry[]>()
+  const published = new Map<ClockRingCategory, ClockRingPublished[]>()
+  const upcoming = new Map<ClockRingCategory, ClockRingArrowEntry[]>()
   const unreadable = new Set<ClockRingCategory>()
+  const push = <T,>(map: Map<ClockRingCategory, T[]>, category: ClockRingCategory, entry: T): void => {
+    const list = map.get(category)
+    if (list === undefined) map.set(category, [entry])
+    else list.push(entry)
+  }
   for (const metric of input.metrics) {
     const category = clockCategoryOf(metric.metricKey)
-    const next = metric.nextRelease
-    if (next === undefined) continue
-    const daysUntil = clockDayGap(input.today, next.date)
-    if (Number.isNaN(daysUntil)) { unreadable.add(category); continue }
-    // 过去期不挂箭头：只有「今天及以后」的那一期才算下一期。
-    if (daysUntil < 0) continue
-    const entry: ClockRingArrowEntry = {
-      metricKey: metric.metricKey,
-      nameKey: metric.nameKey,
-      date: next.date,
-      daysUntil,
-      ...(next.expected === undefined ? {} : { value: next.expected }),
-      // 政策没有「预期值」，那个数是盘口主推档的概率——同一格，浮层里按概率说。
-      ...(metric.metricKey === POLICY_METRIC_KEY && next.expected !== undefined
-        ? { probability: next.expected } : {})
+    const last = metric.lastRelease
+    if (last !== undefined) {
+      const daysAgo = clockDayGap(last.date, input.today)
+      if (Number.isNaN(daysAgo)) unreadable.add(category)
+      // 未来日期的「上次发布」是排期错乱，不挂过去区，也不冒充已发布。
+      else if (daysAgo >= 0) {
+        push(published, category, { metricKey: metric.metricKey, nameKey: metric.nameKey, date: last.date, daysAgo,
+          ...(metric.periodDays === undefined ? {} : { periodDays: metric.periodDays }),
+          ...(last.value === undefined ? {} : { value: last.value }) })
+      }
     }
-    const list = grouped.get(category)
-    if (list === undefined) {
-      grouped.set(category, [entry])
-    } else {
-      list.push(entry)
+    const next = metric.nextRelease
+    if (next !== undefined) {
+      const daysUntil = clockDayGap(input.today, next.date)
+      if (Number.isNaN(daysUntil)) unreadable.add(category)
+      // 过去期不挂未来箭头：只有「今天及以后」的那一期才算下一期。
+      else if (daysUntil >= 0) {
+        push(upcoming, category, {
+          metricKey: metric.metricKey,
+          nameKey: metric.nameKey,
+          date: next.date,
+          daysUntil,
+          ...(next.expected === undefined ? {} : { value: next.expected }),
+          // 政策没有「预期值」，那个数是盘口主推档的概率——同一格，浮层里按概率说。
+          ...(metric.metricKey === POLICY_METRIC_KEY && next.expected !== undefined
+            ? { probability: next.expected } : {})
+        })
+      }
     }
   }
 
   const anchors: ClockRingAnchor[] = []
   for (const category of clockRingCategories) {
-    const entries = (grouped.get(category) ?? []).slice()
-      .sort((left, right) => left.daysUntil - right.daysUntil || left.metricKey.localeCompare(right.metricKey))
-    if (entries.length === 0) {
+    const past = (published.get(category) ?? []).slice()
+      .sort((left, right) => left.daysAgo - right.daysAgo || left.metricKey.localeCompare(right.metricKey))
+    const future = (upcoming.get(category) ?? []).slice()
+      .sort((left, right) => (left.daysUntil ?? 0) - (right.daysUntil ?? 0) || left.metricKey.localeCompare(right.metricKey))
+    const anchor = pastAnchor(category, past, future) ?? futureAnchor(category, future)
+    if (anchor === undefined) {
       notes.push({ category, reason: unreadable.has(category) ? 'schedule-unreadable' : 'no-release' })
       continue
     }
-    const nearest = entries[0]!
-    anchors.push({ category, angle: clockFutureAngle(nearest.daysUntil), date: nearest.date,
-      daysUntil: nearest.daysUntil, entries })
+    anchors.push(anchor)
   }
 
   // 名字只能容纳「大类名」：宽度按文案表里那一行算（英文 Rate/CPI/Jobs/PCE 也走同一条）。
@@ -156,9 +191,11 @@ function buildRingArrows(input: Readonly<{
     const tip = clockRingPoint(anchor.angle, clockArrowGeometry.tipRadius)
     return {
       category: anchor.category,
+      zone: anchor.zone,
       angle: anchor.angle,
       date: anchor.date,
-      daysUntil: anchor.daysUntil,
+      ...(anchor.daysUntil === undefined ? {} : { daysUntil: anchor.daysUntil }),
+      ...(anchor.daysAgo === undefined ? {} : { daysAgo: anchor.daysAgo }),
       tip,
       path: clockArrowPath(anchor.angle),
       ...(name === undefined ? {} : { name }),
@@ -166,4 +203,59 @@ function buildRingArrows(input: Readonly<{
     }
   })
   return { arrows, notes }
+}
+
+/**
+ * 过去区的锚：最近一次发布还在窗口里（不足 3 天、且不足 P/3、周期可信）就挂它。
+ *
+ * 窗口内那一期的条目**按发布事件成组**（同一天发布的那几条一起给），后面再跟这一类的下一期，
+ * 读者滚一眼就知道「刚发了什么、下次什么时候」。过去区绝不拿预期值冒充实际值。
+ */
+function pastAnchor(
+  category: ClockRingCategory,
+  past: readonly ClockRingPublished[],
+  future: readonly ClockRingArrowEntry[]
+): ClockRingAnchor | undefined {
+  const nearest = past[0]
+  if (nearest === undefined) return undefined
+  // 不足 3 天：发布当天算第 1 天，3 天整就切走（边界见用例）。
+  if (nearest.daysAgo >= clockCardGeometry.pastHoldDays) return undefined
+  // 保留期 P/3：周期读不出来的时候不上过去区（拿坏周期摊 360° 会把箭头摆到随机角度）。
+  if (!clockPeriodIsUsable(nearest.periodDays)) return undefined
+  if (nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
+  const released = past
+    .filter((entry) => entry.date === nearest.date)
+    .map<ClockRingArrowEntry>((entry) => ({
+      metricKey: entry.metricKey,
+      nameKey: entry.nameKey,
+      date: entry.date,
+      daysAgo: entry.daysAgo,
+      released: true,
+      ...(entry.value === undefined ? {} : { value: entry.value })
+    }))
+  return {
+    category,
+    zone: 'past',
+    angle: clockPastAngle(nearest.daysAgo, nearest.periodDays),
+    date: nearest.date,
+    daysAgo: nearest.daysAgo,
+    entries: [...released, ...future]
+  }
+}
+
+/** 未来区的锚：这一类的下一期里最近的那一个（没有下一期就是没有箭头，另记原因）。 */
+function futureAnchor(
+  category: ClockRingCategory,
+  future: readonly ClockRingArrowEntry[]
+): ClockRingAnchor | undefined {
+  const nearest = future[0]
+  if (nearest === undefined || nearest.daysUntil === undefined) return undefined
+  return {
+    category,
+    zone: 'future',
+    angle: clockFutureAngle(nearest.daysUntil),
+    date: nearest.date,
+    daysUntil: nearest.daysUntil,
+    entries: future
+  }
 }

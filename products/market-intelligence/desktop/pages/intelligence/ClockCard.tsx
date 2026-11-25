@@ -73,6 +73,13 @@ export type ClockCardText = Readonly<{
   /** 名字按钮的可访问名：`{name}，{date} · {days} 天后`。 */
   categoryAria: string
   categoryNext: string
+  /** 过去区（用户 2026-11-26）：`{date} · {days} 天前` / `{date} · 今天`。 */
+  categoryAgo: string
+  categoryToday: string
+  categoryAriaAgo: string
+  categoryAriaToday: string
+  /** 已发布那一行：`{name} 已发布 {value} · {when}`（不上色，靠这两个字说明）。 */
+  categoryEntryReleased: string
   categoryEntry: string
   categoryEntryNoValue: string
   categoryEntryOdds: string
@@ -295,33 +302,66 @@ function ringNoteLines(notes: ClockCardModel['notes'], text: ClockCardText): str
   })
 }
 
-/** 名字按钮的可访问名：`利率，12-09 · 15 天后`。 */
+/**
+ * 名字按钮的可访问名：未来区 `利率，12-09 · 15 天后`；过去区 `利率，11-25 · 今天` / `… · 3 天前`。
+ * 两半圈说的是两件事（要发生的 / 刚发生的），所以念法也跟着换，不用「天后」去说一件已经发生的事。
+ */
 function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
+  const name = text.categories?.[arrow.category] ?? String(arrow.category)
+  const date = shortMonthDay(arrow.date)
+  if (arrow.zone === 'past') {
+    return (arrow.daysAgo === 0 ? text.categoryAriaToday : text.categoryAriaAgo)
+      .replace('{name}', name).replace('{date}', date).replace('{days}', String(arrow.daysAgo ?? 0))
+  }
   return text.categoryAria
-    .replace('{name}', text.categories?.[arrow.category] ?? String(arrow.category))
-    .replace('{date}', shortMonthDay(arrow.date))
+    .replace('{name}', name)
+    .replace('{date}', date)
     .replace('{days}', String(arrow.daysUntil))
 }
 
-/** 浮层：大类名 + 下一期日期·天数 + 该类每条指标一行（利率类带概率）。 */
+/**
+ * 浮层：大类名 + 那一期的日期·天数 + 该类每条指标一行（利率类带概率）。
+ *
+ * 两半圈说的是两件事（用户 2026-11-26）：未来区写「下期什么时候、预期多少」；
+ * 过去区写「几天前发布、实际多少」——**已发布那一行不带橘色**（橘色只表示预期），
+ * 靠「已发布」两个字说明它是谁，颜色不承担语义。
+ */
 function ClockCategoryDetail({ arrow, text }: Readonly<{ arrow: ClockRingArrow; text: ClockCardText }>): React.ReactElement {
   return <div className="mi-clock__category-detail">
     <strong>{text.categories?.[arrow.category] ?? String(arrow.category)}</strong>
-    <span>{text.categoryNext.replace('{date}', shortMonthDay(arrow.date)).replace('{days}', String(arrow.daysUntil))}</span>
+    <span>{whenOfDate(shortMonthDay(arrow.date), arrow.daysUntil, arrow.daysAgo, text)}</span>
     <ul>
       {arrow.entries.map((entry) => {
+        // 同一个指标可能同时有「已发布」和「下一期」两行（用户 2026-11-26），key 要带上半圈。
+        const key = `${entry.metricKey}:${entry.released === true ? 'past' : 'future'}`
         const name = text.names[entry.nameKey] ?? entry.nameKey
-        const when = text.categoryNext.replace('{date}', shortMonthDay(entry.date)).replace('{days}', String(entry.daysUntil))
+        const when = whenOfDate(shortMonthDay(entry.date), entry.daysUntil, entry.daysAgo, text)
         if (entry.probability !== undefined) {
-          return <li key={entry.metricKey}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability).replace('{when}', when)}</li>
+          return <li key={key}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability).replace('{when}', when)}</li>
+        }
+        if (entry.released === true) {
+          // 已发布：有值就写实际值（不上色），没有就写「未提供」——绝不拿预期顶。
+          return <li key={key}>{entry.value === undefined
+            ? text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)
+            : text.categoryEntryReleased.replace('{name}', name).replace('{value}', entry.value).replace('{when}', when)}</li>
         }
         if (entry.value === undefined) {
-          return <li key={entry.metricKey}>{text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)}</li>
+          return <li key={key}>{text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)}</li>
         }
-        return <li key={entry.metricKey}>{entryWithValue(text.categoryEntry, name, entry.value, when)}</li>
+        return <li key={key}>{entryWithValue(text.categoryEntry, name, entry.value, when)}</li>
       })}
     </ul>
   </div>
+}
+
+/** 一行「什么时候」：未来区 `12–23 · 27 天后`，过去区 `11–25 · 今天` / `… · 3 天前`。 */
+function whenOfDate(date: string, daysUntil: number | undefined, daysAgo: number | undefined, text: ClockCardText): string {
+  if (daysUntil !== undefined) return text.categoryNext.replace('{date}', date).replace('{days}', String(daysUntil))
+  if (daysAgo !== undefined) {
+    return (daysAgo === 0 ? text.categoryToday : text.categoryAgo)
+      .replace('{date}', date).replace('{days}', String(daysAgo))
+  }
+  return date
 }
 
 /**
