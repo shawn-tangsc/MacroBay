@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -9,7 +9,7 @@ import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { EXPECTATION_BIN_PX } from './ExpectationChart'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
@@ -272,6 +272,83 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 期权月度到期（R46 §5/§6）：四态**照常出这一行**，三个「没有数字」的词不许互换；
+   * `available` 才出两腿金额与占比，合计不在这里（那是卡片的）。
+   * 数据只读月页那一次读（`releases.optionsExpiry`），不第二次查库。
+   */
+  const expiry = (overrides: Record<string, unknown>): readonly MarketCalendarOptionsExpiry[] =>
+    [{ day: '2026-11-13', ...overrides } as never]
+
+  it('draws both legs and their call/put split, and never the card total', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5234, putShare: 0.4766 },
+        eth: { notionalUsd: 300_000_000, callShare: 0.4, putShare: 0.6 },
+        totalNotionalUsd: 1_500_000_000
+      })
+    })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.getAttribute('data-day-expiry')).toBe('available')
+    expect(row?.textContent).toContain('Deribit 到期名义规模')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 52% · 看跌 48%')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
+    // 合计不画：`$1.50B` 一个字都不许出现在这一屏（那是卡片合计的）。
+    expect(document.body.textContent).not.toContain('$1.50B')
+    // ⓘ 里是快照时刻（UTC，带时区标识）与单所口径。
+    const info = [...row!.querySelectorAll('button')]
+    expect(info).toHaveLength(1)
+    await act(async () => info[0]!.click())
+    expect(document.body.textContent).toContain('GMT')
+    expect(document.body.textContent).toContain('单所口径')
+  })
+
+  it('says 未接入 when the source was never connected — not the other two words', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.textContent).toContain('未接入')
+    expect(row?.textContent).not.toContain('暂时读不到')
+    expect(row?.textContent).not.toContain('未提供')
+  })
+
+  it('says 暂时读不到 when the source is connected but this read failed', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({ state: 'unreadable' }) })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.textContent).toContain('暂时读不到')
+    expect(row?.textContent).not.toContain('未接入')
+    expect(row?.textContent).not.toContain('未提供')
+    // 一条已知的腿摆在合计位上比空着更坏：非 available 不出腿。
+    expect(row?.querySelector('[data-expiry-leg]')).toBeNull()
+  })
+
+  it('says 未提供 when there is open interest but no underlying price', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.textContent).toContain('未提供')
+    expect(row?.textContent).not.toContain('未接入')
+    expect(row?.querySelector('[data-expiry-leg]')).toBeNull()
+  })
+
+  it('draws nothing when the day has no expiry entry at all', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: [{ day: '2026-11-27', state: 'available' } as never] })
+    expect(document.body.querySelector('[data-day-expiry]')).toBeNull()
+  })
+
+  it('reads the month once — the expiry row reuses that same result', async () => {
+    const readCalendarMonth = vi.fn(async () => [])
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth,
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    expect(document.body.querySelector('[data-day-expiry]')).not.toBeNull()
+    expect(readCalendarMonth).toHaveBeenCalledTimes(1)
+  })
+
+  /**
    * 日状态槽（界面结论 §3.4）：按天那一条只在当日列表上方、与「今天有几条事件」无关。
    * 四条判据：休市日出标记且不出空态句；`unreadable` 出读不到且照旧出空态句；
    * `none` 不画；`disabled` 不按天画（那是 mini 日历标题行的视图级一句）。
@@ -498,6 +575,8 @@ async function renderDrawer(input: Readonly<{
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   /** 这一次读带的当月日状态标记（休市 / 半日市 / 延后开市 / 联邦假日）。 */
   dayNotes?: readonly MarketCalendarDayNote[]
+  /** 这一次读带的期权月度到期规模（四态）。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   calendarBlock?: React.ReactNode
 }>): Promise<void> {
   host = document.createElement('div')
@@ -513,7 +592,8 @@ async function renderDrawer(input: Readonly<{
           return events === null ? null : {
             events: events as never, sources: [],
             ...(input.dayNotesState === undefined ? {} : { dayNotesState: input.dayNotesState }),
-            ...(input.dayNotes === undefined ? {} : { dayNotes: input.dayNotes })
+            ...(input.dayNotes === undefined ? {} : { dayNotes: input.dayNotes }),
+            ...(input.optionsExpiry === undefined ? {} : { optionsExpiry: input.optionsExpiry })
           }
         }}
         {...(input.calendarBlock === undefined ? {} : { calendarBlock: input.calendarBlock })} />

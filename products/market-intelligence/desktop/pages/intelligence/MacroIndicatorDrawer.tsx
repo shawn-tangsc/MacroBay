@@ -38,8 +38,11 @@ import { Drawer } from '@platform/ui/components/drawer'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
+import { optionsExpiryDayCopy } from './optionsExpiryDayCopy'
+import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+import { formatShellCompactInstant } from '@platform/ui/time/shellTimeFormat'
 import { nextMeasuredSize } from './macroIndicatorDrawerMeasure'
 import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
 import { MACRO_INDICATOR_GROUPS } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
@@ -255,6 +258,17 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   }, selectedDay)
   const dayStatusCopy = holidayDayStatusCopy(dayStatus, (key) => resolveProductTextKey(locale, key))
   /**
+   * 期权到期那一行（R46 §5/§6）：**只读月页那一次读的结果**（`releases.optionsExpiry`），不另查一次。
+   * 四态照常出这一行——`not-collected` / `unreadable` / `missing-underlying-price` 各出各自的词，
+   * 不是「没有到期」。`totalNotionalUsd` 不画，那是卡片合计的。
+   */
+  const expiryEntry = releases.optionsExpiry?.find((entry) => entry.day === selectedDay)
+  const expiryCopy = expiryEntry === undefined ? undefined : optionsExpiryDayCopy(
+    expiryEntry,
+    (key) => resolveProductTextKey(locale, key),
+    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale })
+  )
+  /**
    * 三张卡的分组来自数据层的唯一出处（`MACRO_INDICATOR_GROUPS`）：这里只把键译成文案，
    * 不另写一份分组——设置页也从同一张表派生，两处不会各长各的。
    */
@@ -395,11 +409,10 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
               {/* 自动挑到别的日子时要说清是哪一天、为什么——否则读者以为标题里的日期是「今天」。 */}
               {!dayWasPicked && selectedDay !== today
                 ? <p className="mk-col-r__note" data-day-not-today>{text.mkDay.notToday}</p> : null}
-              {/* 按天一条：休市/半日市/延后开市/联邦假日，或「休市信息读不到」。`none` 不画。 */}
-              {dayStatusCopy === undefined ? null : <div className="mk-daystatus" data-day-status={dayStatusCopy.kind}>
-                <span className="mk-daystatus__main">{dayStatusCopy.main}</span>
-                {dayStatusCopy.help === undefined ? null : helpTrigger({ text: dayStatusCopy.help })}
-              </div>}
+              {/* 两条「这一天是什么日子 / 期权到期多大」：纯展示，展示与拼句都在各自的模块里。 */}
+              <DayStatusRows
+                {...(dayStatusCopy === undefined ? {} : { status: dayStatusCopy })}
+                {...(expiryCopy === undefined ? {} : { expiry: expiryCopy })} />
               <CalendarDayEventList
                 label={calendarText.dayEvents.listLabel}
                 title={calendarText.dayEvents.title.replace('{date}', selectedDay)}

@@ -92,6 +92,12 @@
    休市日通常 0 条事件，这条仍然要画。没有颜色信号：事实本身由文字说清。 */
 .mk-daystatus { display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
 .mk-daystatus__main { min-width: 0; }
+/* 期权月度到期（R46）：一行说的是这一天的规模或它为什么没有数。四态都出这一行，
+   三个「没有数字」的词不许互相顶替；合计不在这里（卡片才有）。 */
+.mk-dayexpiry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-meta); color: var(--muted); }
+.mk-dayexpiry__label { color: var(--text); }
+.mk-dayexpiry__leg b { font-weight: 600; color: var(--text-strong); }
+.mk-dayexpiry__word { color: var(--text); }
 /* 次要层收成一行，就地展开：容器内的一个按钮，不跳页、不弹窗。 */
 .mk-col-r__more {
   display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
