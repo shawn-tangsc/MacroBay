@@ -1,9 +1,10 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import { computeOptionSkew } from './optionSkewCalculator'
-import type { DeribitOptionsClient } from './deribitOptionsClient'
+import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
+import { aggregateOptionsExpiries, type OptionsExpirySnapshot } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 
 export type OptionSkewRunResult =
   | Readonly<{ state: 'disabled' }>
@@ -44,6 +45,14 @@ export function createOptionSkewRuntime(deps: {
   isEnabled: () => Promise<boolean>
   now?: () => string
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string }>) => void
+  /**
+   * 到期规模快照的写入口（R46 §5）：**同一轮采集顺手算**，不额外拉链、不加作业。
+   * 不注入就不写——偏斜卡不依赖它，测试与只读装配可以只要偏斜。
+   */
+  expirySnapshots?: Readonly<{
+    write: (snapshots: readonly OptionsExpirySnapshot[]) => number
+    purge: (today: string) => number
+  }>
 }): OptionSkewRuntime {
   const now = deps.now ?? (() => new Date().toISOString())
   const log = deps.log ?? (() => undefined)
@@ -66,6 +75,10 @@ export function createOptionSkewRuntime(deps: {
       return { state: 'skipped', failureCode: snapshot.failureCode }
     }
 
+    // 到期规模：链已经在这一轮里了，按 `settlement_period='month'` 聚合并写快照表。
+    // 失败只记一条日志——它不该让偏斜那一轮变成失败（两张卡共用一次采集，一张腿断不该连累另一张）。
+    recordExpiries(snapshot)
+
     const computed = computeOptionSkew({
       instruments: snapshot.instruments,
       quotes: snapshot.quotes,
@@ -87,6 +100,42 @@ export function createOptionSkewRuntime(deps: {
     }
     await deps.store.recordPoint(point)
     return { state: 'recorded', day: point.day, riskReversal: point.riskReversal }
+  }
+
+  function recordExpiries(snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>): void {
+    const sink = deps.expirySnapshots
+    if (sink === undefined) return
+    try {
+      const chains = snapshot.chains.map((chain) => ({
+        currency: chain.currency,
+        observedAt: snapshot.observedAt,
+        contracts: chain.instruments.map((instrument) => ({
+          instrumentName: instrument.instrumentName,
+          expiryMs: instrument.expiryMs,
+          // 缺面值/缺档位**不当 1、不当 month**：交给聚合器数成丢弃，静默补默认值就是编数据。
+          contractSize: instrument.contractSize ?? 0,
+          settlementPeriod: instrument.settlementPeriod ?? '',
+          optionType: instrument.optionType
+        })),
+        quotes: chain.quotes.map((quote) => ({
+          instrumentName: quote.instrumentName,
+          openInterest: quote.openInterest,
+          ...(quote.underlyingPrice === undefined ? {} : { underlyingPrice: quote.underlyingPrice })
+        }))
+      }))
+      const aggregation = aggregateOptionsExpiries(chains)
+      const written = sink.write(aggregation.snapshots)
+      sink.purge(utcDayOf(snapshot.observedAt))
+      const dropped = aggregation.dropped
+      const droppedTotal = dropped.notMonthly + dropped.outsideExpiryWindow + dropped.noContractSize
+        + dropped.noQuote + dropped.noUnderlyingPrice + dropped.unreadableExpiry
+      if (droppedTotal > 0) {
+        log({ level: 'warn', message: `Options expiry rows dropped: ${JSON.stringify(dropped)}.` })
+      }
+      if (written > 0) log({ level: 'info', message: `Options expiry snapshots written: ${written}.` })
+    } catch {
+      log({ level: 'warn', message: 'Options expiry snapshot write failed.' })
+    }
   }
 
   async function sync(): Promise<void> {

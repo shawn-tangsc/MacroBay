@@ -281,12 +281,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const optionSkewWiring = wireOptionSkew({
     jobRuntime: deps.jobRuntime,
     platformFetch,
-    dataDir: getIntelligenceProductDataDir(),
+    dataDir: getIntelligenceProductDataDir(), database: macroCalendarBackend.storage.database,
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    onReady: (parts) => {
-      intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot())
-      intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe())
-    }
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()) }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {

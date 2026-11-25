@@ -45,6 +45,13 @@ export type DeribitOptionInstrument = Readonly<{
   expiryMs: number
   strike: number
   optionType: 'call' | 'put'
+  /**
+   * 合约面值（R46 §5）：到期规模要用它。**缺了不丢合约**——偏斜只关心 IV 与行权价，
+   * 到期聚合那边把它当成「没有可用面值」数出来（不硬编码 1）。
+   */
+  contractSize?: number
+  /** 源给的 `day / week / month`（没有 `quarter`）。到期聚合只认 `month`。 */
+  settlementPeriod?: string
 }>
 
 /** One contract's summary, normalized off the wire. `markIv` is a percentage (58.4 = 58.4%). */

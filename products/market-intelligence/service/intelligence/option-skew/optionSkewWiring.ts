@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRuntime } from '@platform/jobs'
 
@@ -6,6 +7,8 @@ import { createDeribitOptionsClient } from './deribitOptionsClient'
 import { createOptionSkewPointStore, type OptionSkewStoreRead } from './optionSkewPointStore'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
+import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -29,6 +32,8 @@ export function wireOptionSkew(deps: {
   jobRuntime: JobRuntime
   platformFetch: typeof fetch
   dataDir: string
+  /** 日历库：到期规模快照写它（R46 §5）。不传就不写（演示装配可以只要偏斜）。 */
+  database?: DatabaseSync
   isEnabled: () => Promise<boolean>
   onReady: (parts: Readonly<{
     readSnapshot: () => OptionSkewStoreRead
@@ -41,7 +46,13 @@ export function wireOptionSkew(deps: {
     jobRuntime: deps.jobRuntime,
     store,
     client: createDeribitOptionsClient({ fetch: (url, init) => deps.platformFetch(url, init) }),
-    isEnabled: deps.isEnabled
+    isEnabled: deps.isEnabled,
+    ...(deps.database === undefined ? {} : {
+      expirySnapshots: {
+        write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
+        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today)
+      }
+    })
   })
   const ready = store.load()
     .then(async () => {

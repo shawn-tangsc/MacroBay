@@ -5,6 +5,17 @@ import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOption
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import type { OptionSkewPoint } from './optionSkewPolicy'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
+import type { OptionSkewChainFixture } from './optionSkewChainFixture'
+
+/** 一条可用的链快照：BTC 一定有；到期聚合读 `chains`（R46 §5）。 */
+function availableSnapshot(fixture: OptionSkewChainFixture, observedAt: string): DeribitChainSnapshot {
+  return {
+    state: 'available', ...fixture,
+    chains: [{ currency: 'BTC' as const, ...fixture }],
+    missingCurrencies: ['ETH'] as const,
+    observedAt
+  }
+}
 
 const NOW_MS = Date.parse('2026-11-22T07:00:00.000Z')
 
@@ -56,7 +67,7 @@ describe('option skew runtime', () => {
     const runtime = createOptionSkewRuntime({
       jobRuntime: jobRuntimeStub() as never,
       store,
-      client: clientReturning({ state: 'available', ...fixture, observedAt: new Date(NOW_MS).toISOString() }),
+      client: clientReturning(availableSnapshot(fixture, new Date(NOW_MS).toISOString())),
       isEnabled: async () => true
     })
     const result = await runtime.run(NOW_MS)
@@ -99,7 +110,7 @@ describe('option skew runtime', () => {
     const runtime = createOptionSkewRuntime({
       jobRuntime: jobRuntimeStub() as never,
       store,
-      client: clientReturning({ state: 'available', ...fixture, observedAt: new Date(NOW_MS).toISOString() }),
+      client: clientReturning(availableSnapshot(fixture, new Date(NOW_MS).toISOString())),
       isEnabled: async () => true
     })
     expect(await runtime.run(NOW_MS)).toEqual({ state: 'skipped', failureCode: 'no-bracketing-expiry' })
@@ -139,5 +150,61 @@ describe('option skew runtime', () => {
     })
     expect(await runtime.probe()).toEqual({ state: 'available' })
     expect(probe).toHaveBeenCalledTimes(1)
+  })
+})
+describe('expiry snapshots from the same round (R46 §5)', () => {
+  const observedAt = new Date(NOW_MS).toISOString()
+  const monthExpiry = '2026-11-27'
+  const monthMs = Date.parse(`${monthExpiry}T08:00:00.000Z`)
+  const instruments = [
+    { instrumentName: 'BTC-27NOV26-60000-C', expiryMs: monthMs, strike: 60_000, optionType: 'call' as const,
+      contractSize: 1, settlementPeriod: 'month' },
+    // 同刻的日到期：只按时刻筛会把它也算进月度（R46 §5 的翻倍来源）。
+    { instrumentName: 'BTC-26NOV26-60000-C', expiryMs: monthMs - 86_400_000, strike: 60_000, optionType: 'call' as const,
+      contractSize: 1, settlementPeriod: 'day' }
+  ]
+  const quotes = [
+    { instrumentName: 'BTC-27NOV26-60000-C', markIv: 50, bidPrice: 0.01, askPrice: 0.02, openInterest: 10, underlyingPrice: 60_000 },
+    { instrumentName: 'BTC-26NOV26-60000-C', markIv: 50, bidPrice: 0.01, askPrice: 0.02, openInterest: 900, underlyingPrice: 60_000 }
+  ]
+  const snapshot: DeribitChainSnapshot = {
+    state: 'available', instruments, quotes,
+    chains: [{ currency: 'BTC', instruments, quotes }], missingCurrencies: ['ETH'], observedAt
+  }
+
+  it('writes the monthly row and leaves the same-instant day expiry out', async () => {
+    const writes: unknown[][] = []
+    const purged: string[] = []
+    const { store } = memoryStore()
+    const runtime = createOptionSkewRuntime({
+      jobRuntime: jobRuntimeStub() as never,
+      store,
+      client: clientReturning(snapshot),
+      isEnabled: async () => true,
+      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, purge: (today) => { purged.push(today); return 0 } }
+    })
+    // 这一轮偏斜算不出来（没有 25Δ 括号），但到期规模照写：两条链互不连累。
+    expect(await runtime.run(NOW_MS)).toEqual({ state: 'skipped', failureCode: 'no-bracketing-expiry' })
+    expect(writes).toHaveLength(1)
+    expect(writes[0]).toHaveLength(1)
+    expect(writes[0]![0]).toMatchObject({ expiryDate: monthExpiry, currency: 'BTC', openInterestTotal: 10, notionalUsd: 600_000 })
+    // 日到期那 900 张没有进月度行。
+    expect((writes[0]![0] as { openInterestTotal: number }).openInterestTotal).toBe(10)
+    expect(purged).toEqual(['2026-11-22'])
+  })
+
+  it('never lets a failed fetch touch the stored snapshots', async () => {
+    const writes: unknown[][] = []
+    const { store, failures } = memoryStore()
+    const runtime = createOptionSkewRuntime({
+      jobRuntime: jobRuntimeStub() as never,
+      store,
+      client: clientReturning({ state: 'unavailable', failureCode: 'connection-unavailable' }),
+      isEnabled: async () => true,
+      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, purge: () => 0 }
+    })
+    expect(await runtime.run(NOW_MS)).toEqual({ state: 'skipped', failureCode: 'connection-unavailable' })
+    expect(writes).toEqual([])
+    expect(failures).toEqual(['connection-unavailable'])
   })
 })
