@@ -24,10 +24,14 @@ const WRITER = 'upsertCalendarStandardRow'
  * 允许的调用点（路径 + 为什么）。新增一处必须在这里写清理由，**不是把数字改大**。
  * - `marketCalendarStandardDualWrite`：采集侧把一行观测写成标准行（唯一常规写者）。
  * - `options-expiry/optionsExpirySchedule`：R46 的规则生成日程（每月一条，不依赖采集）。
+ * - `marketCalendarHistoricalValueFill`：补值改走**同一个**写入端（`c19e50475`，字段级合并 + 审计、
+ *   回刷只按落地那一期）。这一处是**收口**，不是新开旁路：它替掉的是原来自己拼 SQL 的那条路，
+ *   所以清单里加的是「收口后的合法调用点」——去掉它才会把旁路请回来。
  */
 const ALLOWED_CALLERS: readonly Readonly<{ path: string; why: string }>[] = Object.freeze([
   { path: 'market-intelligence/service/intelligence/macro-calendar/marketCalendarStandardDualWrite.ts', why: '采集侧写标准行' },
-  { path: 'market-intelligence/service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule.ts', why: 'R46 规则生成的期权到期日程' }
+  { path: 'market-intelligence/service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule.ts', why: 'R46 规则生成的期权到期日程' },
+  { path: 'market-intelligence/service/intelligence/macro-calendar/marketCalendarHistoricalValueFill.ts', why: 'c19e50475 把补值收进唯一写入端（字段级合并 + 审计），是收口后的调用点，不是新旁路' }
 ])
 
 function productionFiles(dir: string, out: string[] = []): string[] {
