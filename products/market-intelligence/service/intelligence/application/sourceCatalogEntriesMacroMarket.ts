@@ -206,6 +206,34 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     readinessNote: 'Only BTC/ETH ETF current-state refresh is authorized; generic collection and Run Now remain unavailable.',
     adapterConfig: { probeContract: zeroXRouterSourcePolicy.connectionProbe.contract },
     requestGovernance: zeroXRouterSourcePolicy.requestGovernance
+  }),
+  /* R47 休市：产品自有年度作业采集（启用才注册），通用采集器不排期，所以预设是 `manual`——
+     否则通用运行时会把一个没有适配器的源按 frequent/balanced 排成定时任务。 */
+  source({
+    sourceId: 'macro-calendar-narwhal-holidays',
+    displayName: 'Narwhal market holidays',
+    sourceGroup: 'aggregate-data-provider',
+    adapterType: 'rest-api-poller',
+    category: 'macro',
+    defaultCollectionPreset: 'manual',
+    defaultScopePolicy: 'all',
+    parserStrategy: 'narwhal-calendar-holidays-v1',
+    intelligenceLayer: 'macro',
+    dataDomain: 'macro',
+    reliabilityTier: 'aggregator',
+    authMode: 'api-key',
+    readiness: 'live',
+    defaultEnabled: true,
+    supportsRunNow: true,
+    supportsSentiment: false,
+    supportsReplay: false,
+    collectionOwner: 'product',
+    readinessNote: '美股休市、提前收盘与延后开市；由产品自己的年度作业采集（启用才注册）。/exchanges/status 实时口不接，避免多一条采集链。',
+    adapterConfig: {
+      baseUrl: narwhalSourcePolicy.baseUrl,
+      holidaysPath: '/v1/calendars/holidays',
+      closuresPath: '/v1/calendars/exchanges'
+    }
   })
 ]
 

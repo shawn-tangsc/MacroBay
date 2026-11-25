@@ -203,6 +203,7 @@ export const intelligenceSourcesText = {
     'macro-calendar-narwhal-central-bank-activities': '央行会议与公开活动的日程',
     'macro-calendar-narwhal-economic-data': '经济指标的发布日程与市场预期',
     'macro-calendar-narwhal-financial-events': '金融事件的发生日程与时间点',
+    'macro-calendar-narwhal-holidays': '美股与主要交易所的休市、提前收盘与延后开市',
     'macro-calendar-bea': '美国经济分析局的官方发布日程',
     'macro-calendar-bls': '美国劳工统计局的官方发布日程',
     'macro-calendar-coinmarketcal': '加密活动与代币事件的日程',
@@ -227,6 +228,7 @@ export const intelligenceSourcesText = {
     'macro-calendar-narwhal-economic-data': 'Narwhal 经济数据',
     'macro-calendar-narwhal-financial-events': 'Narwhal 金融事件',
     'macro-calendar-narwhal-central-bank-activities': 'Narwhal 央行活动',
+    'macro-calendar-narwhal-holidays': 'Narwhal 休市日历',
     'fred-rates-liquidity': '美债利率与流动性', fred: 'FRED（已弃用）',
     'treasury-fiscal-data': '财政部财政数据', 'sec-rss': 'SEC 监管公告', 'cftc-rss': 'CFTC 监管公告',
     'binance-announcements': '币安公告', 'binance-api-updates': '币安 API 更新',
@@ -313,6 +315,7 @@ export const intelligenceSourcesText = {
       'macro-calendar-narwhal-economic-data': 'Narwhal 经济数据',
       'macro-calendar-narwhal-financial-events': 'Narwhal 金融事件',
       'macro-calendar-narwhal-central-bank-activities': 'Narwhal 央行活动',
+      'macro-calendar-narwhal-holidays': 'Narwhal 休市日历',
       'macro-calendar-coinmarketcal': 'CoinMarketCal'
     }
   },
@@ -891,6 +894,7 @@ export const intelligenceSourcesText = {
     'macro-calendar-narwhal-economic-data': 'Economic release schedule and market expectations',
     'macro-calendar-narwhal-financial-events': 'When financial events happen',
     'macro-calendar-narwhal-central-bank-activities': 'Central bank meetings and public events',
+    'macro-calendar-narwhal-holidays': 'Exchange closures, early closes and late opens',
     'bea-economic-series': 'BEA figures for GDP and PCE',
     'binance-announcements': 'Binance announcements: listings, delistings and rule changes',
     'binance-api-updates': 'Maintenance only; nothing here is shown to readers yet',
@@ -937,6 +941,7 @@ export const intelligenceSourcesText = {
     'macro-calendar-narwhal-economic-data': 'Narwhal economic data',
     'macro-calendar-narwhal-financial-events': 'Narwhal financial events',
     'macro-calendar-narwhal-central-bank-activities': 'Narwhal central bank activities',
+    'macro-calendar-narwhal-holidays': 'Narwhal market holidays',
     'fred-rates-liquidity': 'Treasury rates and liquidity', fred: 'FRED (deprecated)',
     'treasury-fiscal-data': 'Treasury fiscal data', 'sec-rss': 'SEC regulatory notices', 'cftc-rss': 'CFTC regulatory notices',
     'binance-announcements': 'Binance announcements', 'binance-api-updates': 'Binance API updates',
@@ -1012,6 +1017,7 @@ export const intelligenceSourcesText = {
       'macro-calendar-narwhal-economic-data': 'Narwhal economic data',
       'macro-calendar-narwhal-financial-events': 'Narwhal financial events',
       'macro-calendar-narwhal-central-bank-activities': 'Narwhal central bank activities',
+      'macro-calendar-narwhal-holidays': 'Narwhal market holidays',
       'macro-calendar-coinmarketcal': 'CoinMarketCal'
     }
   },

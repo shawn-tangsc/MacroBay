@@ -38,6 +38,7 @@ export const agentRegistry: readonly AgentDefinition[] = [
           'macro-calendar-narwhal-economic-data',
           'macro-calendar-narwhal-financial-events',
           'macro-calendar-narwhal-central-bank-activities',
+          'macro-calendar-narwhal-holidays',
           ...zeroXRouterCalendarSourceIds,
           'macro-calendar-coinmarketcal',
           'federal-reserve-rss',

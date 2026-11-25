@@ -63,6 +63,7 @@ describe('the derived panels match what the registry declared before purposes ex
     ['macro-calendar-narwhal-economic-data', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-financial-events', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-central-bank-activities', ['dashboard', 'economic-calendar']],
+    ['macro-calendar-narwhal-holidays', ['economic-calendar']],
     ['realmarketapi-market', ['dashboard']],
     ['twelve-data-market', ['dashboard']],
     ['coinbase-status', []],

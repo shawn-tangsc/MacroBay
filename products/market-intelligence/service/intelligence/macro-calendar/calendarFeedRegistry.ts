@@ -44,6 +44,9 @@ const calendarFeedOrder = [
   'macro-calendar-narwhal-economic-data',
   'macro-calendar-narwhal-financial-events',
   'macro-calendar-narwhal-central-bank-activities',
+  /* R47 休市：**同一家接口、另两次请求**，不 coveredBy 任何一条（把休市写成被经济数据覆盖，
+     状态列会说假话）。年度作业、启用才注册；`/exchanges/status` 实时口不接。 */
+  'macro-calendar-narwhal-holidays',
   /* 0xRouter 三路：**读者可配置、默认关**（用户 2026-11-15：「只有配置了的，才注册定时获取的任务」）。
      采集由 `zeroXRouterCalendarScheduler` 拥有，启用才注册作业；进表身份另由来源权重口径决定。 */
   'macro-calendar-0xrouter-economic-data',
@@ -106,6 +109,17 @@ export const calendarFeedRegistry: Readonly<Record<CalendarFeedId, CalendarFeedD
     dashboardSection: 'macro-calendar',
     /** 一次采集写三类，作业挂在这一条上。 */
     schedule: { kind: 'job', intervalSeconds: 30 * 60 }
+  },
+  'macro-calendar-narwhal-holidays': {
+    feedId: 'macro-calendar-narwhal-holidays',
+    providerId: 'narwhal',
+    providerDisplayName: 'Narwhal',
+    displayName: 'Narwhal market holidays',
+    description: 'Exchange holiday calendar (closures, early closes, late opens). Not a covered feed: it has its own annual job.',
+    owner: 'market',
+    collection: 'job',
+    dashboardSection: 'macro-calendar',
+    schedule: { kind: 'job', intervalSeconds: 24 * 60 * 60 }
   },
   'macro-calendar-0xrouter-economic-data': {
     feedId: 'macro-calendar-0xrouter-economic-data',
