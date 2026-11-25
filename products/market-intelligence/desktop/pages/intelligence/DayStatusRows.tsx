@@ -29,7 +29,7 @@ export function DayStatusRows({ status, expiry }: Readonly<{
           标签「Deribit 到期名义规模」已经同时指名指标与交易所，不再并排一个来源位。 */}
       <span className="mk-dayexpiry__label" data-day-expiry-label>{expiry.label}</span>
       {(expiry.legs ?? []).map((leg) => <span className="mk-dayexpiry__leg" key={leg.symbol} data-expiry-leg={leg.symbol}>
-        <b>{leg.symbol}</b> {leg.amount}
+        <b>{leg.symbol}</b> {leg.amount ?? leg.word}
         {leg.share === undefined ? null : <span className="mk-dayexpiry__share"> · {leg.share}</span>}
       </span>)}
       {/* 状态词在腿之后说一次：先给有数的，再说这块缺了什么（不逐腿各写一遍）。 */}

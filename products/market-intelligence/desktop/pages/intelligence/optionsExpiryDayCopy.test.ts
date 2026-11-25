@@ -56,26 +56,31 @@ describe('options expiry day copy', () => {
   it('uses one word per state and never swaps them', () => {
     expect(copy({ state: 'not-collected' }).word).toBe('未接入')
     expect(copy({ state: 'unreadable' }).word).toBe('暂时读不到')
-    expect(copy({ state: 'missing-underlying-price' }).word).toBe('未提供')
+    // 缺价那一支的词压在缺的腿上（按资产成立），行尾不再重复。
+    expect(copy({ state: 'missing-underlying-price' }).word).toBeUndefined()
+    expect(copy({ state: 'missing-underlying-price' }).legs).toEqual([
+      { symbol: 'BTC', word: '未提供' },
+      { symbol: 'ETH', word: '未提供' }
+    ])
     for (const state of ['not-collected', 'unreadable', 'missing-underlying-price']) {
-      expect(copy({ state }).legs, state).toBeUndefined()
       expect(copy({ state }).helpLines, state).toBeUndefined()
     }
   })
 
   /**
-   * 逐腿说清（Chief 2026-11-25）：**有几条腿出几条**——有数那条出金额，缺的那条**不出**
-   * （不补 0、也不占位）；状态词在腿之后说一次，不逐腿各写一遍；`not-collected` 一条腿都不出。
+   * 逐腿说清（Chief 2026-11-25 最终）：同一个词一行只说一次，位置由**它的成立方式**决定——
+   * 缺价是**按资产**成立的事实，压在缺的那条腿上（PRD 判据 11：BTC 给数、ETH 写未提供）；
+   * 读不到 / 还没采是**整块**的状态，压在腿上就是替那个资产断言一个不是它的原因，所以行尾说一次。
    */
-  it('prints the legs it has and says the block’s word once, never a placeholder leg', () => {
+  it('puts 未提供 on the leg that lacks a price, and the read-state word at the row', () => {
     const known = { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
     const btc = { symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }
     const unreadable = copy({ state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
     expect(unreadable.legs).toEqual([btc])
     expect(unreadable.word).toBe('暂时读不到')
     const missing = copy({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known })
-    expect(missing.legs).toEqual([btc])
-    expect(missing.word).toBe('未提供')
+    expect(missing.legs).toEqual([btc, { symbol: 'ETH', word: '未提供' }])
+    expect(missing.word).toBeUndefined()
     const notCollected = copy({ state: 'not-collected', btc: known })
     expect(notCollected.legs).toBeUndefined()
     expect(notCollected.word).toBe('未接入')
@@ -142,7 +147,10 @@ describe('options expiry total copy on the card', () => {
 
   it('uses the same word per state as the drawer, and never a number', () => {
     for (const state of ['not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      expect(total({ state }).value, state).toBe(copy({ state }).word)
+      // 词只有一个来源：详情那边要么在行尾、要么压在缺的那条腿上（缺价那一支）。
+      const day = copy({ state })
+      const dayWord = day.word ?? day.legs?.find((leg) => leg.word !== undefined)?.word
+      expect(total({ state }).value, state).toBe(dayWord)
       expect(total({ state }).value, state).not.toMatch(/\$/)
     }
   })

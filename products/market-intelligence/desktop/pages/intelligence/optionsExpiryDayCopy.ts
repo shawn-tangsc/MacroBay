@@ -33,9 +33,11 @@ const stateWordKey = Object.freeze({
 
 export type OptionsExpiryLeg = Readonly<{
   symbol: 'BTC' | 'ETH'
-  /** 有数那条的金额；缺标的价那条没有金额，只有 `word`。 */
+  /** 有数那条的金额；缺标的价那条没有金额。 */
   amount?: string
   share?: string
+  /** 缺标的价那条原位说的那个词（「未提供」）——按资产成立的事实，不补 0。 */
+  word?: string
 }>
 
 export type OptionsExpiryDayCopy = Readonly<{
@@ -113,11 +115,13 @@ export function optionsExpiryDayCopy(
   const label = resolveKey(`${optionsExpiryCopyBase}.sizeLabel`)
   /**
    * 逐腿一条规则，四态共用（渲染处不再判）：
-   * - **有几条腿出几条**：有数的腿出金额与占比，缺的那条**不出**（PRD 一条有数一条缺，缺的那格不补 0）；
-   * - `not-collected` 一条都不出——「还没采」旁边摆数字是自相矛盾；
-   * - **状态词始终出一次**（`unreadable` → 暂时读不到、`missing-underlying-price` → 未提供、
-   *   `not-collected` → 未接入）：缺了哪条腿由它说，不逐腿各写一遍（同一行两遍同一个词是噪音）；
-   * - 合计始终不出（那是卡片的）。
+   * - 有数那条：金额 + 占比；
+   * - `missing-underlying-price`：缺的那条**原位写「未提供」**——「有 OI、没标的价」是**按资产**
+   *   成立的事实（PRD 判据 11：BTC 有数、ETH 缺，就 BTC 给数、ETH 写未提供），压在腿上读者才知道
+   *   缺的是哪一条；这一支行尾不再重复同一个词；
+   * - `unreadable` / `not-collected`：缺的那条**不出**——失败的是这一次读、或这一块还没采，
+   *   压在资产上就是替它断言一个不是它的原因；
+   * - `not-collected` 一条腿都不出；合计始终不出（那是卡片的）。
    */
   const symbols = [['BTC', entry.btc], ['ETH', entry.eth]] as const
   const stateWord = entry.state === 'available'
@@ -125,14 +129,21 @@ export function optionsExpiryDayCopy(
     : resolveKey(`${optionsExpiryCopyBase}.${stateWordKey[entry.state]}`)
   const legs = entry.state === 'not-collected'
     ? []
-    : symbols.flatMap(([symbol, leg]) => leg === undefined ? [] : [legCopy(symbol, leg, resolveKey)])
+    : symbols.flatMap(([symbol, leg]) =>
+      leg !== undefined
+        ? [legCopy(symbol, leg, resolveKey)]
+        : entry.state === 'missing-underlying-price' && stateWord !== undefined
+          ? [{ symbol, word: stateWord }]
+          : [])
+  // 同一个词一行只说一次：已经压在缺的那条腿上，行尾就不再重复。
+  const word = legs.some((leg) => leg.word !== undefined) ? undefined : stateWord
   const scope = resolveKey(`${optionsExpiryCopyBase}.scopeSentence`)
   if (entry.state !== 'available') {
     return {
       state: entry.state,
       label,
       scope,
-      ...(stateWord === undefined ? {} : { word: stateWord }),
+      ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
     }
   }

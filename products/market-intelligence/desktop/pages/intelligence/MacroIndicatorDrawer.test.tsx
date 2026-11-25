@@ -358,15 +358,17 @@ describe('key-indicator drawer', () => {
     }
   })
 
-  it('says 未提供 when there is open interest but no underlying price', async () => {
+  it('says 未提供 in place of the leg that has no underlying price, and only there', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
       optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('未提供')
     expect(row?.textContent).not.toContain('未接入')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
-    expect(row?.querySelector('[data-expiry-leg="ETH"]')).toBeNull()
-    expect(row?.querySelector('[data-day-expiry-word]')?.textContent).toBe('未提供')
+    // 缺价是**按资产**成立的事实：词压在缺的那条腿上，读者才知道缺的是哪一条。
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('未提供')
+    // 同一个词一行只说一次：行尾不再重复。
+    expect(row?.querySelector('[data-day-expiry-word]')).toBeNull()
     expect(row?.textContent).not.toContain('$0')
   })
 
