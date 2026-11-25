@@ -4,14 +4,15 @@ import { formatDashboardNotional } from './dashboardOpenInterestModel'
 /**
  * 期权到期那一行的**文案与数字**：四态各出各的词，读得到几条腿就出几条。
  *
- * 四条口径写在这里、不许在渲染处重判（定稿表 `pages.intelligence.portal.calendar.optionsExpiry`）：
+ * 口径写在这里、不许在渲染处重判（定稿表 `pages.intelligence.portal.calendar.optionsExpiry`）：
  * 1. 三个「没有数字」的词**不许互换**：未接入＝源没接；暂时读不到＝接了、这次失败；未提供＝有 OI、没标的价。
  *    四态**照常出这一行**——它不是「没有到期」。
  * 2. `available` 出 BTC / ETH 两腿金额与占比；`{calls}`/`{puts}` 是 0–100 的整数，来自同一份 OI 快照。
- * 3. `totalNotionalUsd` **不画**（那是卡片合计的）。两个非 `available` 状态**逐腿说清**：
- *    有数那条出金额，缺的那条写这一块自己的词（暂时读不到 / 未提供）；一条有数的都没有时只出
- *    行首那个词一次。**不许把一条腿摆到合计位上**，所以这一行没有合计这个词。
- * 4. 来源位「仅 Deribit」归**详情头部**（定稿表那一行），四个状态都出。
+ * 3. `totalNotionalUsd` **不画**（那是卡片合计的）。`unreadable` / `missing-underlying-price`
+ *    **有几条腿出几条**：有数那条出金额，缺的那条**不出**（不补 0、不拿另一条顶）；状态词在全块说**一次**。
+ *    `not-collected` 一条腿都不出——「还没采」旁边摆数字是自相矛盾。
+ * 4. 覆盖范围**每个落点只说一次**：卡片是来源位「仅 Deribit」+ 金额；抽屉是标签「Deribit 到期名义规模」
+ *    + 两腿，**不再并排来源位**（界面结论 §2.1）。两样并排会在同一行出现两个 Deribit。
  *
  * 金额走全仓统一的 `formatDashboardNotional`，时刻由调用方用壳的格式化器按 UTC 渲染（带时区标识）。
  */
