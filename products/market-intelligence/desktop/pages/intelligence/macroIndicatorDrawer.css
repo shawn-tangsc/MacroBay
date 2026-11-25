@@ -88,6 +88,10 @@
 .mk-col-r .mi-economic-calendar__event-kind { display: none; }
 /* 右列里那种「说清一句」的小字：不是空态块，只是解释这一列为什么是现在这样。 */
 .mk-col-r__note { margin: 0 0 4px; font-size: var(--font-meta); color: var(--muted); }
+/* 日状态槽（界面结论 §3.4）：一天一条主句，只说「这天是什么日子」。与当日列表的条数无关——
+   休市日通常 0 条事件，这条仍然要画。没有颜色信号：事实本身由文字说清。 */
+.mk-daystatus { display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
+.mk-daystatus__main { min-width: 0; }
 /* 次要层收成一行，就地展开：容器内的一个按钮，不跳页、不弹窗。 */
 .mk-col-r__more {
   display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;

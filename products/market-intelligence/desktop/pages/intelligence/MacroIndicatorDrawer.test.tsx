@@ -9,7 +9,7 @@ import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { EXPECTATION_BIN_PX } from './ExpectationChart'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
@@ -272,6 +272,64 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 日状态槽（界面结论 §3.4）：按天那一条只在当日列表上方、与「今天有几条事件」无关。
+   * 四条判据：休市日出标记且不出空态句；`unreadable` 出读不到且照旧出空态句；
+   * `none` 不画；`disabled` 不按天画（那是 mini 日历标题行的视图级一句）。
+   */
+  it('draws the holiday marker on a holiday with no events, and drops the empty-day sentence', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available', dayNotes: [{ day: '2026-11-13', closed: { exchange: 'XNYS', dayType: 'full' } }]
+    })
+    const bar = document.body.querySelector('[data-day-status]')
+    expect(bar?.getAttribute('data-day-status')).toBe('marker')
+    expect(bar?.textContent).toContain('美股休市 · 加密照常交易')
+    // 那天 0 条事件：空态句不传（主句已经说明了这天的缘由）。
+    expect(bar?.textContent).not.toContain('当日暂无事件')
+    expect(document.body.textContent).not.toContain('当日暂无事件')
+    // ⓘ 恰好一颗，里面是交易所那句，「假日」来自闭集词表而不是源里的码。
+    const info = [...bar!.querySelectorAll('button')]
+    expect(info).toHaveLength(1)
+    await act(async () => info[0]!.click())
+    expect(document.body.textContent).toContain('纽约证券交易所休市（假日）')
+  })
+
+  it('fills the clock the source gave, and invents none when it gave nothing', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available',
+      dayNotes: [{ day: '2026-11-13', earlyClose: { exchange: 'XNYS', closeLocal: '13:00' } }]
+    })
+    expect(document.body.querySelector('[data-day-status]')?.textContent).toContain('美股半日市 · 13:00 收盘')
+    // 主句里不许留占位。
+    expect(document.body.querySelector('[data-day-status]')?.textContent).not.toContain('{')
+  })
+
+  it('says the holiday table is unreadable, and still empties the day the ordinary way', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'unavailable' })
+    const bar = document.body.querySelector('[data-day-status]')
+    expect(bar?.getAttribute('data-day-status')).toBe('unreadable')
+    expect(bar?.textContent).toContain('休市信息暂时读不到')
+    // 读不到说的是休市表，不解释事件有没有：空态句照旧。
+    expect(document.body.textContent).toContain('当日暂无事件')
+  })
+
+  it('draws no day bar on a day the table says nothing about', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available' })
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+  })
+
+  it('draws no day bar when the reader turned the source off', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'disabled', dayNotes: [{ day: '2026-11-13', closed: { exchange: 'XNYS' } }]
+    })
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+  })
+
+  /**
    * 源被读者关掉：抽屉标题行**说一句**「休市标记已关闭」，且只有这一处——不按天标
    * （每一天都会命中这个状态，按天铺就是整月噪音）。数据来自月页三态，抽屉不自己判源开关。
    */
@@ -438,6 +496,8 @@ async function renderDrawer(input: Readonly<{
   readCalendarMonth: (month: string, asOf: string) => Promise<readonly unknown[] | null>
   /** 这一次读带的休市标记三态；缺省＝这次读没带这个字段。 */
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
+  /** 这一次读带的当月日状态标记（休市 / 半日市 / 延后开市 / 联邦假日）。 */
+  dayNotes?: readonly MarketCalendarDayNote[]
   calendarBlock?: React.ReactNode
 }>): Promise<void> {
   host = document.createElement('div')
@@ -452,7 +512,8 @@ async function renderDrawer(input: Readonly<{
           const events = await input.readCalendarMonth(month, asOf)
           return events === null ? null : {
             events: events as never, sources: [],
-            ...(input.dayNotesState === undefined ? {} : { dayNotesState: input.dayNotesState })
+            ...(input.dayNotesState === undefined ? {} : { dayNotesState: input.dayNotesState }),
+            ...(input.dayNotes === undefined ? {} : { dayNotes: input.dayNotes })
           }
         }}
         {...(input.calendarBlock === undefined ? {} : { calendarBlock: input.calendarBlock })} />
