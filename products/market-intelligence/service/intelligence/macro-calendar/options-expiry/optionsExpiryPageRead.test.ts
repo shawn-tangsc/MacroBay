@@ -68,6 +68,43 @@ describe('options expiry page entries (R46 §6)', () => {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
       expect(entry?.state).toBe('unreadable')
       expect(entry?.totalNotionalUsd).toBeUndefined()
+      // 本轮 = 该天两腿里最晚的 observed_at。早一轮那条腿必须丢掉：
+      // 留着它等于用 ETH 的时刻给 BTC 的旧数背书。
+      expect(entry?.snapshotAt).toBe('2026-12-20T09:00:00.000Z')
+      expect(entry?.eth?.notionalUsd).toBe(500_000)
+      expect(entry?.btc).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('does not carry a missing-price leg from an older round into the latest one', () => {
+    const storage = database([
+      // 08:00 那轮 BTC 缺标的价；09:00 那轮 ETH 有数。缺价是**那一轮**的事实，不许贴到这一轮上。
+      snapshot({ notionalUsd: null, state: 'missing-underlying-price' }),
+      snapshot({ currency: 'ETH', observedAt: '2026-12-20T09:00:00.000Z', notionalUsd: 500_000 })
+    ])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('unreadable')
+      expect(entry?.snapshotAt).toBe('2026-12-20T09:00:00.000Z')
+      expect(entry?.eth?.notionalUsd).toBe(500_000)
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('does not let one leg stand in for the total when the other leg has no number', () => {
+    const storage = database([
+      // 同一轮里 BTC 那一行是「有档位、没金额」（库里的行不由我们假造，读到什么就用什么）。
+      snapshot({ notionalUsd: null }),
+      snapshot({ currency: 'ETH', notionalUsd: 500_000 })
+    ])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('unreadable')
+      expect(entry?.snapshotAt).toBe(observedAt)
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.eth?.notionalUsd).toBe(500_000)
     } finally { storage.close() }
   })
 

@@ -88,11 +88,20 @@ function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalenda
   if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
   if (!primitives.optionsExpiry.states.includes(String(value.state))) return false
   if (value.snapshotAt !== undefined && !primitives.instant(value.snapshotAt)) return false
+  // **有腿 / 有合计就必须有那一份快照的时刻**：数字离开时刻，读者分不清是这一轮还是上一轮。
+  if (value.snapshotAt === undefined
+    && (value.btc !== undefined || value.eth !== undefined || value.totalNotionalUsd !== undefined)) return false
   const btcOk = value.btc === undefined || isOptionsExpiryLeg(value.btc, primitives)
   const ethOk = value.eth === undefined || isOptionsExpiryLeg(value.eth, primitives)
   if (!btcOk || !ethOk) return false
   if (value.totalNotionalUsd !== undefined && (value.btc === undefined || value.eth === undefined)) return false
-  if (value.totalNotionalUsd !== undefined && !amount(value.totalNotionalUsd)) return false
+  if (value.totalNotionalUsd !== undefined) {
+    if (!amount(value.totalNotionalUsd)) return false
+    // **合计 = 两腿之和（±1）**：多一个 0、少一条腿，都不许当成「全量」发给读者。
+    const btcAmount = (value.btc as Readonly<{ notionalUsd: number }>).notionalUsd
+    const ethAmount = (value.eth as Readonly<{ notionalUsd: number }>).notionalUsd
+    if (Math.abs(value.totalNotionalUsd - (btcAmount + ethAmount)) > 1) return false
+  }
   // `available` 必须真有两条腿与合计；`not-collected` 不许带任何数（那是「还没采」）；
   // `unreadable` / `missing-underlying-price` **可以带一条已知的腿**（详情允许一条有数一条缺），
   // 但**不许带合计**：把一条腿的数说成合计，比空着更坏。
@@ -115,7 +124,7 @@ function isOptionsExpiryLeg(value: unknown, primitives: MarketCalendarPageFieldP
   return Math.abs((value.callShare as number) + (value.putShare as number) - 1) < 1e-6
 }
 
-function amount(value: unknown): boolean {
+function amount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
 }
 

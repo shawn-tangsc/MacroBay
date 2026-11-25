@@ -201,9 +201,9 @@ describe('options expiry numbers (R46 §7.2)', () => {
   it('accepts both legs with a total, and a single known leg without one', async () => {
     const { c, page } = await base()
     expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [available] }, input)).toBe(true)
-    // 详情允许一条有数一条缺：合计位必须空着。
+    // 详情允许一条有数一条缺：合计位必须空着——但那一份快照的时刻必须在，否则读者分不清新旧。
     expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [{
-      day: `${input.month}-27`, state: 'unreadable',
+      day: `${input.month}-27`, state: 'unreadable', snapshotAt: input.asOf,
       btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 }
     }] }, input)).toBe(true)
     expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [{ day: `${input.month}-27`, state: 'not-collected' }] }, input)).toBe(true)
@@ -228,5 +228,20 @@ describe('options expiry numbers (R46 §7.2)', () => {
     expect(reject([{ ...available, day: '2026-13-01' }])).toBe(false)
     expect(reject([available, available])).toBe(false)
     expect(reject([{ ...available, state: 'maybe' }])).toBe(false)
+  })
+
+  it('rejects a total that is not the sum of both legs, and any number without a snapshot instant', async () => {
+    const { c, page } = await base()
+    const reject = (optionsExpiry: unknown) => c.isMarketCalendarPage({ ...page, optionsExpiry }, input)
+    // 合计 = 1，两腿是 6e6 + 5e5：这个数只能是自己编的，校验不许放行。
+    expect(reject([{ ...available, totalNotionalUsd: 1 }])).toBe(false)
+    // 合计必须等于两腿之和（±1 容差，覆盖浮点求和）。
+    expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [{ ...available, totalNotionalUsd: 6_500_001 }] }, input)).toBe(true)
+    // 有腿 / 有合计就必须有那一份快照的时刻：否则读者把两次采集的数当成同一刻。
+    expect(reject([{ ...available, snapshotAt: undefined }])).toBe(false)
+    expect(reject([{ day: `${input.month}-27`, state: 'unreadable',
+      btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 } }])).toBe(false)
+    expect(reject([{ day: `${input.month}-27`, state: 'missing-underlying-price',
+      eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 } }])).toBe(false)
   })
 })

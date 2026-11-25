@@ -9,12 +9,12 @@ import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
  *
  * 四态的判据全在这一个函数里，卡片与抽屉读同一份，所以两边不可能各说一套：
  * - 一条快照都没有、且这一张**从来没采到过** → `not-collected`（未接入）；
- * - 采到过，但这一天没有快照（或只有一条腿） → `unreadable`（暂时读不到）；
- * - 有快照但缺标的价 → `missing-underlying-price`（未提供）；
- * - 两条腿都有数、且**同一时刻** → `available`，并给出合计。
+ * - 采到过，但这一天没有快照（或本轮只有一条腿） → `unreadable`（暂时读不到）；
+ * - 本轮有快照但缺标的价 → `missing-underlying-price`（未提供）；
+ * - 两条腿都在本轮、都有具体金额 → `available`，并给出合计。
  *
- * 两条腿的观测时刻不同时**不拼**：宁可按「读不到」处理，也不把两次采集的数拼成一个合计
- * （那正是「同快照」判据要挡的）。
+ * **本轮 = 该天两腿里最晚的 `observed_at`**，只有等于它的腿才带出：两条腿各自的时刻不同时，
+ * 拿一条腿的时刻给另一条背书、或把两次采集的数拼成一个合计，都是「上一轮的数当这一轮」。
  */
 export function readOptionsExpiryPageEntries(
   database: DatabaseSync,
@@ -44,41 +44,32 @@ function projectEntry(
   legs: ReadonlyMap<string, OptionsExpirySnapshot> | undefined
 ): MarketCalendarOptionsExpiry {
   if (legs === undefined) return Object.freeze({ day, state: 'unreadable' as const })
-  const btc = legs.get('BTC')
-  const eth = legs.get('ETH')
-  const missingPrice = btc?.state === 'missing-underlying-price' || eth?.state === 'missing-underlying-price'
-  const both = btc !== undefined && eth !== undefined
-    && btc.state === 'available' && eth.state === 'available'
-  // 「同快照」：两个币种的快照必须是同一轮；不同时刻不拼合计。
-  const sameRound = both && btc.observedAt === eth.observedAt
-  if (sameRound) {
-    const btcLeg = legOf(btc)
-    const ethLeg = legOf(eth)
+  const present = [legs.get('BTC'), legs.get('ETH')]
+    .filter((snapshot): snapshot is OptionsExpirySnapshot => snapshot !== undefined)
+  if (present.length === 0) return Object.freeze({ day, state: 'unreadable' as const })
+  // 本轮 = 该天两腿里最晚的 `observed_at`；早一轮的腿一律丢掉（不混轮、不互相背书）。
+  const snapshotAt = present
+    .reduce((latest, snapshot) => snapshot.observedAt > latest ? snapshot.observedAt : latest, present[0]!.observedAt)
+  const inRound = (currency: string) => present
+    .find((snapshot) => snapshot.currency === currency && snapshot.observedAt === snapshotAt)
+  const btcLeg = legOf(inRound('BTC'))
+  const ethLeg = legOf(inRound('ETH'))
+  // **合计只在两腿都有具体金额时才存在**：一条腿没数就不许落 `available`、更不许拿另一条腿当合计。
+  if (btcLeg !== undefined && ethLeg !== undefined) {
     return Object.freeze({
-      day, state: 'available' as const, snapshotAt: btc.observedAt,
-      ...(btcLeg === undefined ? {} : { btc: btcLeg }),
-      ...(ethLeg === undefined ? {} : { eth: ethLeg }),
-      // 合计只在两条腿都有数时出现（两条腿 num 都在，才可能走到这里）。
-      totalNotionalUsd: (btc.notionalUsd ?? 0) + (eth.notionalUsd ?? 0)
+      day, state: 'available' as const, snapshotAt,
+      btc: btcLeg, eth: ethLeg,
+      totalNotionalUsd: btcLeg.notionalUsd + ethLeg.notionalUsd
     })
   }
-  if (missingPrice) {
-    const knownBtc = btc !== undefined && btc.state === 'available' ? legOf(btc) : undefined
-    const knownEth = eth !== undefined && eth.state === 'available' ? legOf(eth) : undefined
-    return Object.freeze({
-      day, state: 'missing-underlying-price' as const,
-      ...(knownBtc === undefined ? {} : { btc: knownBtc }),
-      ...(knownEth === undefined ? {} : { eth: knownEth })
-    })
-  }
-  // 只有一条腿（另一条这一轮没读到）：把已知的那条带出来，**不给合计**。
-  const knownBtc = btc !== undefined && btc.state === 'available' ? legOf(btc) : undefined
-  const knownEth = eth !== undefined && eth.state === 'available' ? legOf(eth) : undefined
+  // 本轮里有一条腿缺标的价 → 「未提供」；本轮只是少一条腿（或那条腿没数）→ 「暂时读不到」。
+  const state = present.some((snapshot) => snapshot.observedAt === snapshotAt && snapshot.state === 'missing-underlying-price')
+    ? 'missing-underlying-price' as const
+    : 'unreadable' as const
   return Object.freeze({
-    day, state: 'unreadable' as const,
-    ...(knownBtc === undefined ? {} : { btc: knownBtc }),
-    ...(knownEth === undefined ? {} : { eth: knownEth }),
-    ...(btc === undefined && eth === undefined ? {} : { snapshotAt: (btc ?? eth)!.observedAt })
+    day, state, snapshotAt,
+    ...(btcLeg === undefined ? {} : { btc: btcLeg }),
+    ...(ethLeg === undefined ? {} : { eth: ethLeg })
   })
 }
 
