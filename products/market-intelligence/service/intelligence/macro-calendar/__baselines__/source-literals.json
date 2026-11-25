@@ -106,8 +106,8 @@
       "why": "旧源自己的采集器与存储层：这里按源断言是本职，退役时同笔删"
     },
     "service/intelligence/macro-calendar/calendarFeedRegistry.ts": {
-      "count": 32,
-      "why": "日历 feed 登记表本身：每条 feed 的 id 就是这张表的数据，不是分支。2026-11-15 由 17 涨到 32，是新增 0xRouter 三路源（用户要求「只有配置了的才注册定时任务」）——这三条是数据表自身的一部分，不是抄件；将来删源时同笔降回。"
+      "count": 37,
+      "why": "日历 feed 登记表本身：每条 feed 的 id 就是这张表的数据，不是分支。2026-11-25 由 32 涨到 37，是 R47 休市源四件套（源提交 eec524568）：feed 定义与三条 feed 名映射，共 5 处。这 5 处同样是 feed 表自身的数据，不是抄件；删源时同笔降回。"
     },
     "service/intelligence/macro-calendar/calendarStandardWriteLayer.ts": {
       "count": 3,
