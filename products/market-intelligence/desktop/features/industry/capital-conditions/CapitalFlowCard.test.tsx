@@ -190,9 +190,9 @@ describe('the stablecoin row name', () => {
     const container = mount()
     const rowName = container.querySelector('.mi-capital-conditions__stable-table tbody th')!
     // Two lines, but one spoken name: the concatenation is what a screen reader reads.
-    expect(rowName.textContent).toBe('稳定币（USDT + USDC）')
+    expect(rowName.textContent).toBe('稳定币（全部美元稳定币）')
     expect(rowName.querySelector('.mi-capital-conditions__asset-name')?.textContent).toBe('稳定币')
-    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')?.textContent).toBe('（USDT + USDC）')
+    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')?.textContent).toBe('（全部美元稳定币）')
   })
 })
 
@@ -347,11 +347,21 @@ describe('daily values dialog', () => {
 })
 
 describe('the explanation lives in the title info bubble', () => {
-  it('keeps no sentence in the card body', () => {
+  /**
+   * ⓘ 里剩下的两句（`chartScopeNoteEtf` / `columnScopeNote`）**只进浮层**，不进卡片正文。
+   *
+   * 原先这里还有一条 `chartScopeNoteMain` 的断言，钉的是「主句不落在正文」——那句已经**整条撤出**：
+   * 口径改成图下与表内那两行（`CapitalFlowProvenance` 的范围句 + 截至句），正文里本来就该看得见它们，
+   * 所以不能把这条断言换成「正文不出现新口径那两句」。旧主句不再被挂出这件事，由
+   * `capitalFlowProvenance.test.tsx` 的「no longer renders the two retired sentences anywhere in
+   * the card」接管（断的是面板源码里不再有 `key('chartScopeNoteMain')` 与 `notComparable`）。
+   */
+  it('keeps the info-bubble lines out of the card body', () => {
     const container = mount()
     const body = container.textContent ?? ''
-    expect(body).not.toContain(zhText.chartScopeNoteMain)
+    expect(body).not.toContain(zhText.chartScopeNoteEtf)
     expect(body).not.toContain(zhText.columnScopeNote)
+    // 旧 ⓘ 那句（`notComparable`）整条撤了；它若回来，会以这句话的形状出现在正文里。
     expect(body).not.toContain('不可相互核对')
   })
 
