@@ -93,10 +93,26 @@ it('uses only tokens this stylesheet defines, so it cannot render invisible', as
   const { join } = await import('node:path')
   // Same repo-relative read the other style guards use; a file URL is not available here.
   const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
-  const block = css.slice(css.indexOf('/* The agent control floats above the workspace'))
+  /**
+   * 两段各自**按自己的边界**取：从自己的注释到**下一节**的注释（最后一节取到文件尾）。
+   * 以前代理那一段从它那行一直切到文件尾——于是日历卡那节的 `var()`（例如 `--font-meta`）
+   * 全被算进代理块，一张卡用了个字号档就能让这条守卫报「代理控件用了别处没有的 token」；
+   * 反过来 `cardBlock` 的起点在终点之后，取到空串，`--mi-terminal-*` 那条断言其实是空转。
+   * 两节的先后顺序不写死：谁在前，谁就取到另一节之前。
+   */
+  const agentStart = css.indexOf('/* The agent control floats above the workspace')
+  const cardStart = css.indexOf("/* The right column's calendar card")
+  expect(agentStart, '代理浮控那一节的注释').toBeGreaterThan(-1)
+  expect(cardStart, '日历卡那一节的注释').toBeGreaterThan(-1)
+  const sectionFrom = (start: number): string => {
+    const next = [agentStart, cardStart].filter(other => other > start).sort((a, b) => a - b)[0]
+    return css.slice(start, next ?? css.length)
+  }
+  const block = sectionFrom(agentStart)
   // Shell-level tokens (--accent, --surface, --border) are legitimate; the rule is that this
-  // block may only use tokens the stylesheet already relies on somewhere.
-  const rest = css.slice(0, css.indexOf('/* The agent control floats'))
+  // block may only use tokens the stylesheet already relies on somewhere. 两节都在文件末尾，
+  // 所以「两节之外」就是第一个小节注释之前的那一段。
+  const rest = css.slice(0, Math.min(agentStart, cardStart))
   // Custom properties are resolved at use time, not in source order, so a declaration anywhere
   // in the file counts; only the *usage* has to exist outside these two blocks.
   const knownElsewhere = new Set([
@@ -113,7 +129,7 @@ it('uses only tokens this stylesheet defines, so it cannot render invisible', as
   expect(block).toContain('position: fixed')
   // The portal scope declares --mi-terminal-*; elements outside it would resolve those to
   // nothing and render transparent, so neither block may use them.
-  const cardBlock = css.slice(css.indexOf("/* The right column's calendar card"), css.indexOf('/* The agent control floats'))
+  const cardBlock = sectionFrom(cardStart)
   for (const text of [block, cardBlock]) {
     expect([...text.matchAll(/var\((--mi-terminal-[a-z-]+)\)/g)]).toEqual([])
   }
