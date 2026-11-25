@@ -35,6 +35,15 @@ export const marketCalendarPublicPolicy = Object.freeze({
   dayNoteCountry: 'USA',
   dayNoteLocalTimePattern: /^(?:[01]\d|2[0-3]):[0-5]\d$/,
   maximumDayNotes: 31,
+  /**
+   * 期权到期规模的四态（R46 §2⑤）：三种「没有数字」必须分开——
+   * - `not-collected`：这个源还一次都没采到过（未接入/未开始采集）；
+   * - `unreadable`：采过，但这一次/这一档没有快照（暂时读不到）；
+   * - `missing-underlying-price`：采到了，但缺标的价（未提供）；
+   * - `available`：两条腿都有数。
+   */
+  optionsExpiryStates: ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const,
+  maximumOptionsExpiryEntries: 31,
   importance: ['high', 'medium', 'low'],
   /** 发布状态闭集（六值）：**唯一定义在这里**，别处只许引用，不许再写一遍字面量。 */
   releaseStatuses: ['scheduled', 'published', 'cancelled', 'unknown', 'backfilling', 'missing'], countryCodePattern: /^[A-Z]{2,3}$/, forbiddenCountryCodes: ['ZZ'],
@@ -194,19 +203,9 @@ export type MarketCalendarSource = Readonly<{ eventType: MarketCalendarEvent['ev
   lastBatchAt?: string
   /** 连续错过 N 个自己的采集周期（判据在 `marketCalendarFeedLiveness`）。从未成功过的源不判。 */
   collectorSilent?: boolean }>
-/**
- * **那一天的状态**（R47 §5.1）：休市不是事件行，所以它不占 `events`、不计事件数、不参与排序。
- *
- * 一天最多一条：同一天既有联邦假日又休市时，存储里是两行，读侧合成一条主句（休市优先），
- * 假日名进 ⓘ。`earlyClose` / `lateOpen` 是必做项（PRD 判据 8/9），不是可选装饰。
- */
-export type MarketCalendarDayNote = Readonly<{
-  day: string
-  closed?: Readonly<{ exchange: 'XNYS'; dayType?: string }>
-  earlyClose?: Readonly<{ exchange: 'XNYS'; closeLocal: string; dayType?: string }>
-  lateOpen?: Readonly<{ exchange: 'XNYS'; openLocal?: string; dayType?: string }>
-  holiday?: Readonly<{ scope: 'USA'; name: string; key: string }>
-}>
+export type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
+import { isDayNotesStateForPage, isOptionsExpiryForPage, type MarketCalendarPageFieldPrimitives } from './marketCalendarPageFieldContracts'
 export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; locale: 'zh' | 'en'; asOf: string;
   events: readonly MarketCalendarEvent[]; sources: readonly MarketCalendarSource[];
   /**
@@ -217,7 +216,9 @@ export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; l
   dataStartDate?: string | null; nextCursor?: string
   /** 当月的整天标记（可选：旧消费者与旧快照没有这个字段，等于「这条写入路径没带上」）。 */
   dayNotes?: readonly MarketCalendarDayNote[]
-  dayNotesState?: typeof marketCalendarPublicPolicy.dayNotesStates[number] }> |
+  dayNotesState?: typeof marketCalendarPublicPolicy.dayNotesStates[number]
+  /** 当月的期权到期规模（可选；缺席＝不是这条写入路径，不是「没有到期」）。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[] }> |
   Readonly<{ state: 'unavailable'; failureCode: 'input-invalid' | 'query-unavailable' }>
 export type MarketCalendarRefreshResult = Readonly<{ state: 'completed' | 'partial' | 'unavailable';
   sources: readonly MarketCalendarSource[]; failureCode?: typeof marketCalendarPublicPolicy.refreshFailures[number] }>
@@ -363,10 +364,30 @@ function safeArray<T>(value: unknown, item: (value: unknown) => value is T): val
     return Boolean(lengthDescriptor && 'value' in lengthDescriptor && lengthDescriptor.value === length)
   } catch { return false }
 }
+/**
+ * 页面可选字段（休市标记 / 期权规模）校验要用的原语，从本文件的 policy 取一次。
+ * 校验器本身在 `marketCalendarPageFieldContracts`，**不反向 import 本文件**——避免契约循环。
+ */
+const pageFieldPrimitives: MarketCalendarPageFieldPrimitives = Object.freeze({
+  exact: marketExact, instant: marketInstant, safeArray, text,
+  dayNotes: Object.freeze({
+    states: marketCalendarPublicPolicy.dayNotesStates as readonly string[],
+    exchange: marketCalendarPublicPolicy.dayNoteExchange,
+    country: marketCalendarPublicPolicy.dayNoteCountry,
+    localTimePattern: marketCalendarPublicPolicy.dayNoteLocalTimePattern,
+    maximum: marketCalendarPublicPolicy.maximumDayNotes
+  }),
+  optionsExpiry: Object.freeze({
+    states: marketCalendarPublicPolicy.optionsExpiryStates as readonly string[],
+    maximum: marketCalendarPublicPolicy.maximumOptionsExpiryEntries
+  })
+})
+
 export function isMarketCalendarPage(value: unknown, query: MarketCalendarQuery): value is MarketCalendarPage {
   if (marketExact(value, ['state', 'failureCode']) && value.state === 'unavailable') return value.failureCode === 'input-invalid' || value.failureCode === 'query-unavailable'
-  if (!isDayNotesStateForPage(value, query)) return false
-  return marketExact(value, ['state', 'month', 'locale', 'asOf', 'events', 'sources'], ['nextCursor', 'dataStartDate', 'dayNotes', 'dayNotesState']) && value.state === 'available' &&
+  if (!isDayNotesStateForPage(value, query.month, pageFieldPrimitives)) return false
+  if (!isOptionsExpiryForPage(value, query.month, pageFieldPrimitives)) return false
+  return marketExact(value, ['state', 'month', 'locale', 'asOf', 'events', 'sources'], ['nextCursor', 'dataStartDate', 'dayNotes', 'dayNotesState', 'optionsExpiry']) && value.state === 'available' &&
     (!Object.hasOwn(value, 'dataStartDate') || value.dataStartDate === null || typeof value.dataStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.dataStartDate)) &&
     value.month === query.month && value.locale === query.locale && value.asOf === query.asOf &&
     safeArray(value.events, isMarketCalendarEvent) && value.events.length <= marketCalendarPublicPolicy.maximumEvents && value.events.every(item =>
@@ -377,67 +398,6 @@ export function isMarketCalendarPage(value: unknown, query: MarketCalendarQuery)
     (!Object.hasOwn(value, 'nextCursor') || typeof value.nextCursor === 'string' && marketCalendarPublicPolicy.opaquePattern.test(value.nextCursor)) &&
     new TextEncoder().encode(JSON.stringify(value)).length <= marketCalendarPublicPolicy.pageBytes
 }
-/**
- * 休市字段的校验（R47 §5.1）：**四类标记的闭集，一天一条，`day` 必须落在查询月内**。
- *
- * 三态与标记是成对的：`available` 之外不许带标记（读不到的那一年不能显示去年的休市），
- * 而 `available` 时标记可以为空（缺行＝那天没有休市）。`earlyClose.closeLocal` 必须是 `HH:MM`，
- * `lateOpen.openLocal` 可以缺——源没给时刻就不许编一个。
- */
-function isDayNotesStateForPage(value: unknown, query: MarketCalendarQuery): boolean {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const page = value as Record<string, unknown>
-  const state = page.dayNotesState
-  if (state !== undefined && !(marketCalendarPublicPolicy.dayNotesStates as readonly unknown[]).includes(state)) return false
-  const notes = page.dayNotes
-  if (notes === undefined) return true
-  if (!safeArray(notes, isMarketCalendarDayNote) || notes.length > marketCalendarPublicPolicy.maximumDayNotes) return false
-  if (!notes.every((note) => note.day.startsWith(`${query.month}-`))) return false
-  const days = new Set(notes.map((note) => note.day))
-  if (days.size !== notes.length) return false
-  // 读不到 / 源被关：不许带任何标记，否则读者会把上一年的休市当成这一年的。
-  if (state !== 'available' && notes.length > 0) return false
-  return true
-}
-
-function isMarketCalendarDayNote(value: unknown): value is MarketCalendarDayNote {
-  if (!marketExact(value, ['day'], ['closed', 'earlyClose', 'lateOpen', 'holiday'])) return false
-  if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
-  const present = ['closed', 'earlyClose', 'lateOpen', 'holiday'].filter((key) => Object.hasOwn(value, key))
-  if (present.length === 0) return false
-  const exchange = marketCalendarPublicPolicy.dayNoteExchange
-  if (Object.hasOwn(value, 'closed')) {
-    if (!marketExact(value.closed, ['exchange'], ['dayType']) || value.closed.exchange !== exchange) return false
-    if (!optionalText(value.closed.dayType)) return false
-  }
-  if (Object.hasOwn(value, 'earlyClose')) {
-    if (!marketExact(value.earlyClose, ['exchange', 'closeLocal'], ['dayType'])
-      || value.earlyClose.exchange !== exchange) return false
-    if (typeof value.earlyClose.closeLocal !== 'string'
-      || !marketCalendarPublicPolicy.dayNoteLocalTimePattern.test(value.earlyClose.closeLocal)) return false
-    if (!optionalText(value.earlyClose.dayType)) return false
-  }
-  if (Object.hasOwn(value, 'lateOpen')) {
-    if (!marketExact(value.lateOpen, ['exchange'], ['openLocal', 'dayType'])
-      || value.lateOpen.exchange !== exchange) return false
-    if (value.lateOpen.openLocal !== undefined && (typeof value.lateOpen.openLocal !== 'string'
-      || !marketCalendarPublicPolicy.dayNoteLocalTimePattern.test(value.lateOpen.openLocal))) return false
-    if (!optionalText(value.lateOpen.dayType)) return false
-  }
-  if (Object.hasOwn(value, 'holiday')) {
-    if (!marketExact(value.holiday, ['scope', 'name', 'key'])
-      || value.holiday.scope !== marketCalendarPublicPolicy.dayNoteCountry) return false
-    if (!text(value.holiday.name) || !text(value.holiday.key)) return false
-  }
-  return true
-}
-
-/** 可缺省的小字符串（`dayType` 是源值原样透传）：缺席是 `undefined`，出现就必须是短文本。 */
-function optionalText(value: unknown): boolean {
-  return value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= 40
-    && !/[\u0000-\u001f\u007f]/u.test(value))
-}
-
 export function isMarketCalendarRefreshResult(value: unknown): value is MarketCalendarRefreshResult {
   return marketExact(value, ['state', 'sources'], ['failureCode']) && ['completed', 'partial', 'unavailable'].includes(value.state as string) &&
     safeArray(value.sources, source) && (value.sources.length === 0 && value.state === 'unavailable' ||

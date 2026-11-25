@@ -1,0 +1,163 @@
+/**
+ * 页面可选字段（休市标记 / 期权到期规模）的类型与校验。
+ *
+ * 从 `marketCalendarQueryContracts` 拆出来只为体积（那一个文件越过 500 行）：**校验逻辑一个字没改**，
+ * 只是把要用的原语（`marketExact` / `marketInstant` / `safeArray` / `text`）与政策值作为参数传进来，
+ * 这样本模块**不反向 import 主契约**——两个契约文件之间没有循环依赖。
+ */
+export type MarketCalendarPageFieldPrimitives = Readonly<{
+  exact: (value: unknown, required: readonly string[], optional?: readonly string[]) => value is Record<string, unknown>
+  instant: (value: unknown) => value is string
+  safeArray: <T>(value: unknown, item: (entry: unknown) => entry is T) => value is readonly T[]
+  text: (value: unknown) => value is string
+  dayNotes: Readonly<{ states: readonly string[]; exchange: string; country: string; localTimePattern: RegExp; maximum: number }>
+  optionsExpiry: Readonly<{ states: readonly string[]; maximum: number }>
+}>
+
+/**
+ * **那一天的状态**（R47 §5.1）：休市不是事件行，所以它不占 `events`、不计事件数、不参与排序。
+ *
+ * 一天最多一条：同一天既有联邦假日又休市时，存储里是两行，读侧合成一条主句（休市优先），
+ * 假日名进 ⓘ。`earlyClose` / `lateOpen` 是必做项（PRD 判据 8/9），不是可选装饰。
+ */
+export type MarketCalendarDayNote = Readonly<{
+  day: string
+  closed?: Readonly<{ exchange: 'XNYS'; dayType?: string }>
+  earlyClose?: Readonly<{ exchange: 'XNYS'; closeLocal: string; dayType?: string }>
+  lateOpen?: Readonly<{ exchange: 'XNYS'; openLocal?: string; dayType?: string }>
+  holiday?: Readonly<{ scope: 'USA'; name: string; key: string }>
+}>
+/**
+ * **期权到期的规模**（R46 §5/§6）：一天一条，与 `dayNotes` 同形，卡片与抽屉读同一份。
+ *
+ * 三条口径写死在形状里，读侧不再各判一次：
+ * - **合计只在两条腿都有数时才存在**（`totalNotionalUsd` 缺席＝「未提供」）：
+ *   把 BTC 的数填在合计位上比空着更坏，读者会以为是全量。
+ * - 单条腿的 `callShare`/`putShare` 是**比例**（0..1，两条之和为 1），来自同一份快照；
+ *   没有 OI 时两者一起缺席，不写 0。
+ * - `snapshotAt` 是那一份快照的时刻（UTC）；没有快照就没有它——不让读者把旧数当新的。
+ */
+export type MarketCalendarOptionsExpiry = Readonly<{
+  day: string
+  state: 'available' | 'not-collected' | 'unreadable' | 'missing-underlying-price'
+  snapshotAt?: string
+  btc?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
+  eth?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
+  totalNotionalUsd?: number
+}>
+/**
+ * 休市字段的校验（R47 §5.1）：**四类标记的闭集，一天一条，`day` 必须落在查询月内**。
+ *
+ * 三态与标记是成对的：`available` 之外不许带标记（读不到的那一年不能显示去年的休市），
+ * 而 `available` 时标记可以为空（缺行＝那天没有休市）。`earlyClose.closeLocal` 必须是 `HH:MM`，
+ * `lateOpen.openLocal` 可以缺——源没给时刻就不许编一个。
+ */
+export function isDayNotesStateForPage(value: unknown, month: string, primitives: MarketCalendarPageFieldPrimitives): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const page = value as Record<string, unknown>
+  const state = page.dayNotesState
+  if (state !== undefined && !primitives.dayNotes.states.includes(String(state))) return false
+  const notes = page.dayNotes
+  if (notes === undefined) return true
+  if (!primitives.safeArray(notes, (note) => isMarketCalendarDayNote(note, primitives)) || notes.length > primitives.dayNotes.maximum) return false
+  if (!notes.every((note) => note.day.startsWith(`${month}-`))) return false
+  const days = new Set(notes.map((note) => note.day))
+  if (days.size !== notes.length) return false
+  // 读不到 / 源被关：不许带任何标记，否则读者会把上一年的休市当成这一年的。
+  if (state !== 'available' && notes.length > 0) return false
+  return true
+}
+
+/**
+ * 期权到期规模的校验：四态闭集、一天一条、落在查询月内、**合计不许在缺腿时出现**。
+ * 比例成对出现且和为 1（浮点容差），`snapshotAt` 必须是规范瞬时。
+ */
+export function isOptionsExpiryForPage(value: unknown, month: string, primitives: MarketCalendarPageFieldPrimitives): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const page = value as Record<string, unknown>
+  const entries = page.optionsExpiry
+  if (entries === undefined) return true
+  if (!primitives.safeArray(entries, (entry) => isMarketCalendarOptionsExpiry(entry, primitives))) return false
+  if (entries.length > primitives.optionsExpiry.maximum) return false
+  if (!entries.every((entry) => entry.day.startsWith(`${month}-`))) return false
+  return new Set(entries.map((entry) => entry.day)).size === entries.length
+}
+
+function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalendarPageFieldPrimitives): value is MarketCalendarOptionsExpiry {
+  if (!primitives.exact(value, ['day', 'state'], ['snapshotAt', 'btc', 'eth', 'totalNotionalUsd'])) return false
+  if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
+  if (!primitives.optionsExpiry.states.includes(String(value.state))) return false
+  if (value.snapshotAt !== undefined && !primitives.instant(value.snapshotAt)) return false
+  const btcOk = value.btc === undefined || isOptionsExpiryLeg(value.btc, primitives)
+  const ethOk = value.eth === undefined || isOptionsExpiryLeg(value.eth, primitives)
+  if (!btcOk || !ethOk) return false
+  if (value.totalNotionalUsd !== undefined && (value.btc === undefined || value.eth === undefined)) return false
+  if (value.totalNotionalUsd !== undefined && !amount(value.totalNotionalUsd)) return false
+  // `available` 必须真有两条腿与合计；`not-collected` 不许带任何数（那是「还没采」）；
+  // `unreadable` / `missing-underlying-price` **可以带一条已知的腿**（详情允许一条有数一条缺），
+  // 但**不许带合计**：把一条腿的数说成合计，比空着更坏。
+  if (value.state === 'available') {
+    return value.btc !== undefined && value.eth !== undefined && value.totalNotionalUsd !== undefined
+  }
+  if (value.totalNotionalUsd !== undefined) return false
+  if (value.state === 'not-collected') return value.btc === undefined && value.eth === undefined
+  return true
+}
+
+function isOptionsExpiryLeg(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {
+  if (!primitives.exact(value, ['notionalUsd'], ['callShare', 'putShare'])) return false
+  if (!amount(value.notionalUsd)) return false
+  const hasCall = value.callShare !== undefined
+  const hasPut = value.putShare !== undefined
+  if (hasCall !== hasPut) return false
+  if (!hasCall || !hasPut) return true
+  if (!share(value.callShare) || !share(value.putShare)) return false
+  return Math.abs((value.callShare as number) + (value.putShare as number) - 1) < 1e-6
+}
+
+function amount(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function share(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
+}
+
+function isMarketCalendarDayNote(value: unknown, primitives: MarketCalendarPageFieldPrimitives): value is MarketCalendarDayNote {
+  if (!primitives.exact(value, ['day'], ['closed', 'earlyClose', 'lateOpen', 'holiday'])) return false
+  if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
+  const present = ['closed', 'earlyClose', 'lateOpen', 'holiday'].filter((key) => Object.hasOwn(value, key))
+  if (present.length === 0) return false
+  const exchange = primitives.dayNotes.exchange
+  if (Object.hasOwn(value, 'closed')) {
+    if (!primitives.exact(value.closed, ['exchange'], ['dayType']) || value.closed.exchange !== exchange) return false
+    if (!optionalText(value.closed.dayType)) return false
+  }
+  if (Object.hasOwn(value, 'earlyClose')) {
+    if (!primitives.exact(value.earlyClose, ['exchange', 'closeLocal'], ['dayType'])
+      || value.earlyClose.exchange !== exchange) return false
+    if (typeof value.earlyClose.closeLocal !== 'string'
+      || !primitives.dayNotes.localTimePattern.test(String(value.earlyClose.closeLocal))) return false
+    if (!optionalText(value.earlyClose.dayType)) return false
+  }
+  if (Object.hasOwn(value, 'lateOpen')) {
+    if (!primitives.exact(value.lateOpen, ['exchange'], ['openLocal', 'dayType'])
+      || value.lateOpen.exchange !== exchange) return false
+    if (value.lateOpen.openLocal !== undefined && (typeof value.lateOpen.openLocal !== 'string'
+      || !primitives.dayNotes.localTimePattern.test(String(value.lateOpen.openLocal)))) return false
+    if (!optionalText(value.lateOpen.dayType)) return false
+  }
+  if (Object.hasOwn(value, 'holiday')) {
+    if (!primitives.exact(value.holiday, ['scope', 'name', 'key'])
+      || value.holiday.scope !== primitives.dayNotes.country) return false
+    if (!primitives.text(value.holiday.name) || !primitives.text(value.holiday.key)) return false
+  }
+  return true
+}
+
+/** 可缺省的小字符串（`dayType` 是源值原样透传）：缺席是 `undefined`，出现就必须是短文本。 */
+function optionalText(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && value.length > 0 && value.length <= 40
+    && !/[\u0000-\u001f\u007f]/u.test(value))
+}
+

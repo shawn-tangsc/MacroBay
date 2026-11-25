@@ -149,3 +149,47 @@ describe('按天标记接进月页（R47 §5.2）', () => {
     expect(result.dayNotes).toBeUndefined()
   })
 })
+
+describe('期权到期规模接进月页（R46 §6）', () => {
+  const asOf = '2026-11-14T00:00:00.000Z'
+  const expiryRow: CalendarStandardRow = {
+    ...base, countryCode: 'GLB', metricKey: 'evt.options-expiry', periodKey: '2026-11-27',
+    scheduledDate: '2026-11-27', scheduledAt: '2026-11-27T08:00:00.000Z', timePrecision: 'minute',
+    status: 'scheduled', valuesJson: '{}', valueState: 'missing', importance: undefined,
+    sourceProviderId: 'deribit-options', sourceEventId: 'deribit:options-expiry:2026-11-27',
+    parserVersion: 'deribit-expiry-rule-v1'
+  }
+  const entry = { day: '2026-11-27', state: 'available' as const, snapshotAt: asOf,
+    btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 },
+    eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 }, totalNotionalUsd: 6_500_000 }
+
+  const query = (rows: readonly CalendarStandardRow[], optionsExpiry?: (days: readonly string[]) => readonly typeof entry[]) => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    for (const row of rows) upsertCalendarStandardRow(database, row)
+    const asked: string[][] = []
+    const page = createStandardMonthPageReader({
+      database, resolveTitle: (row) => row.sourceLabel ?? 'T:'.concat(row.metricKey), sourceOf: () => 'Narwhal' as const,
+      ...(optionsExpiry === undefined ? {} : {
+        optionsExpiry: (days) => { asked.push([...days]); return optionsExpiry(days) }
+      })
+    }).queryMonth({ month: '2026-11', locale: 'zh', asOf })
+    return { page, asked, database }
+  }
+
+  it('asks only about the expiry days it found, and carries the numbers', () => {
+    const { page, asked } = query([expiryRow], () => [entry])
+    if (page.state !== 'available') throw new Error('unavailable')
+    expect(asked).toEqual([['2026-11-27']])
+    expect(page.optionsExpiry).toEqual([entry])
+    // 事件行照旧在：数字与事件是两条链。
+    expect(page.events.map((row) => row.eventNameKey)).toContain('evt.options-expiry')
+  })
+
+  it('leaves the field absent when this month has no expiry event, and does not invent entries', () => {
+    const { page, asked } = query([base], () => [entry])
+    if (page.state !== 'available') throw new Error('unavailable')
+    expect(asked).toEqual([])
+    expect(page.optionsExpiry).toBeUndefined()
+  })
+})

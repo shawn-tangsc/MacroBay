@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource }
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource }
   from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
@@ -50,6 +50,11 @@ export function createStandardMonthPageReader(deps: Readonly<{
     state: 'available' | 'unavailable' | 'disabled'
     notes: readonly MarketCalendarDayNote[]
   }>
+  /**
+   * 期权到期的规模（R46 §6）：只问到期的那些天，一天一条。不传＝这条写入路径没带上，
+   * 页面不画规模（不是「没有到期」——事件行照旧）。
+   */
+  optionsExpiry?: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
@@ -83,11 +88,16 @@ export function createStandardMonthPageReader(deps: Readonly<{
           contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
         }
         const dayNotes = deps.dayNotes?.(input.month)
+        const expiryDays = [...new Set(inMonth
+          .filter((event) => event.eventNameKey === 'evt.options-expiry')
+          .map((event) => event.scheduledAt.slice(0, 10)))]
+        const optionsExpiry = expiryDays.length === 0 ? undefined : deps.optionsExpiry?.(expiryDays)
         return {
           state: 'available', month: input.month, locale: input.locale, asOf: input.asOf,
           events: page, sources: sourcesOf(inMonth, input.asOf, readProviderLastBatches(deps.database)),
           // 空月要说清是「没有事件」还是「早于数据起点」：起点从库里最早一天派生，不写死在界面里。
           dataStartDate: readDataStartDate(deps.database),
+          ...(optionsExpiry === undefined || optionsExpiry.length === 0 ? {} : { optionsExpiry }),
           ...(dayNotes === undefined ? {} : {
             dayNotesState: dayNotes.state,
             // 读不到 / 源被关时不带任何标记：上一年的休市挂在这一年上会被读成这一年的。

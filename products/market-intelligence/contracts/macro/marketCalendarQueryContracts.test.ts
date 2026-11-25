@@ -182,3 +182,51 @@ describe('day notes (R47 §5.1)', () => {
     expect(reject([], 'partial')).toBe(false)
   })
 })
+
+describe('options expiry numbers (R46 §7.2)', () => {
+  const base = async () => {
+    const c = await contracts()
+    const page = { state: 'available' as const, month: input.month, locale: input.locale, asOf: input.asOf, events: [event],
+      sources: c.marketCalendarPublicPolicy.kinds.map((eventType, index) => ({ eventType,
+        status: index === 0 ? 'success' as const : 'success-empty' as const, sourceObservedAt: input.asOf })) }
+    return { c, page }
+  }
+  const available = {
+    day: `${input.month}-27`, state: 'available', snapshotAt: input.asOf,
+    btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 },
+    eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 },
+    totalNotionalUsd: 6_500_000
+  }
+
+  it('accepts both legs with a total, and a single known leg without one', async () => {
+    const { c, page } = await base()
+    expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [available] }, input)).toBe(true)
+    // 详情允许一条有数一条缺：合计位必须空着。
+    expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [{
+      day: `${input.month}-27`, state: 'unreadable',
+      btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 }
+    }] }, input)).toBe(true)
+    expect(c.isMarketCalendarPage({ ...page, optionsExpiry: [{ day: `${input.month}-27`, state: 'not-collected' }] }, input)).toBe(true)
+  })
+
+  it('rejects a total built from one leg, or numbers on a "nothing collected" day', async () => {
+    const { c, page } = await base()
+    const reject = (optionsExpiry: unknown) => c.isMarketCalendarPage({ ...page, optionsExpiry }, input)
+    // 一条腿当合计：整格必须是「未提供」。
+    expect(reject([{ ...available, eth: undefined }])).toBe(false)
+    expect(reject([{ day: `${input.month}-27`, state: 'unreadable', btc: available.btc, totalNotionalUsd: 6_000_000 }])).toBe(false)
+    // available 缺一条腿或合计。
+    expect(reject([{ ...available, eth: undefined }])).toBe(false)
+    expect(reject([{ ...available, totalNotionalUsd: undefined }])).toBe(false)
+    // 还没采到就不许带数。
+    expect(reject([{ day: `${input.month}-27`, state: 'not-collected', btc: available.btc }])).toBe(false)
+    // 占比要成对且和为 1。
+    expect(reject([{ ...available, btc: { notionalUsd: 1, callShare: 0.4 } }])).toBe(false)
+    expect(reject([{ ...available, btc: { notionalUsd: 1, callShare: 0.4, putShare: 0.5 } }])).toBe(false)
+    expect(reject([{ ...available, btc: { notionalUsd: 1, callShare: 1.4, putShare: -0.4 } }])).toBe(false)
+    // 别国的月、重复的一天、未定义态。
+    expect(reject([{ ...available, day: '2026-13-01' }])).toBe(false)
+    expect(reject([available, available])).toBe(false)
+    expect(reject([{ ...available, state: 'maybe' }])).toBe(false)
+  })
+})

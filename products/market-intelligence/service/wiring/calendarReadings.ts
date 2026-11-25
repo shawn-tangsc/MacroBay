@@ -14,6 +14,7 @@ import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwh
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { loadUsEquityTradingDayClosures, readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
+import { readOptionsExpiryPageEntries } from '../intelligence/macro-calendar/options-expiry/optionsExpiryPageRead'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
   from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
@@ -130,7 +131,9 @@ export function wireCalendarReadings(input: Readonly<{
         input.log?.('warn', 'calendar.day-notes-dropped', { month, dropped: read.dropped + projected.dropped })
       }
       return { state: 'available', notes: projected.notes }
-    }
+    },
+    // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
+    optionsExpiry: (days) => readOptionsExpiryPageEntries(input.database, days)
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。

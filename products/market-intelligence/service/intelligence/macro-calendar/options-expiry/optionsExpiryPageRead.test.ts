@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+
+import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
+import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
+import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
+import { readOptionsExpiryPageEntries } from './optionsExpiryPageRead'
+import { writeOptionsExpirySnapshots } from './optionsExpirySnapshotStore'
+
+const DAY = '2026-12-25'
+const observedAt = '2026-12-20T08:00:00.000Z'
+
+const snapshot = (overrides: Partial<OptionsExpirySnapshot> = {}): OptionsExpirySnapshot => Object.freeze({
+  expiryDate: DAY, currency: 'BTC', observedAt,
+  openInterestTotal: 100, openInterestCalls: 40, openInterestPuts: 60,
+  notionalUsd: 6_000_000, state: 'available', contracts: 4, ...overrides
+})
+
+function database(rows: readonly OptionsExpirySnapshot[]) {
+  const storage = createMacroCalendarSqlite(':memory:')
+  migrateMacroCalendarSchema(storage.database)
+  if (rows.length > 0) writeOptionsExpirySnapshots(storage.database, rows, 'deribit-options')
+  return storage
+}
+
+describe('options expiry page entries (R46 §6)', () => {
+  it('answers "not collected" while the table has never seen a snapshot', () => {
+    const storage = database([])
+    try {
+      expect(readOptionsExpiryPageEntries(storage.database, [DAY])).toEqual([{ day: DAY, state: 'not-collected' }])
+    } finally { storage.close() }
+  })
+
+  it('joins both legs from one round and derives the total and the call/put split', () => {
+    const storage = database([
+      snapshot(),
+      snapshot({ currency: 'ETH', openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40, notionalUsd: 500_000 })
+    ])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('available')
+      expect(entry?.snapshotAt).toBe(observedAt)
+      expect(entry?.btc).toMatchObject({ notionalUsd: 6_000_000 })
+      expect(entry?.btc?.callShare).toBeCloseTo(0.4, 10)
+      expect(entry?.btc?.putShare).toBeCloseTo(0.6, 10)
+      expect(entry?.eth?.callShare).toBeCloseTo(0.2, 10)
+      expect(entry?.totalNotionalUsd).toBe(6_500_000)
+    } finally { storage.close() }
+  })
+
+  it('never turns one leg into the total: a missing leg leaves the total absent', () => {
+    const storage = database([snapshot()])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('unreadable')
+      // 详情允许一条有数一条缺——但合计位必须是空的。
+      expect(entry?.btc?.notionalUsd).toBe(6_000_000)
+      expect(entry?.eth).toBeUndefined()
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('refuses to sum two rounds that were not read together', () => {
+    const storage = database([
+      snapshot(),
+      snapshot({ currency: 'ETH', observedAt: '2026-12-20T09:00:00.000Z', notionalUsd: 500_000 })
+    ])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('unreadable')
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('says "not provided" when a leg has OI but no underlying price', () => {
+    const storage = database([
+      snapshot({ notionalUsd: null, state: 'missing-underlying-price' }),
+      snapshot({ currency: 'ETH', notionalUsd: 500_000 })
+    ])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('missing-underlying-price')
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.eth?.notionalUsd).toBe(500_000)
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('calls a day with no snapshot "unreadable" once the source has collected before', () => {
+    const storage = database([snapshot({ expiryDate: '2026-11-27' })])
+    try {
+      expect(readOptionsExpiryPageEntries(storage.database, [DAY])).toEqual([{ day: DAY, state: 'unreadable' }])
+    } finally { storage.close() }
+  })
+})
