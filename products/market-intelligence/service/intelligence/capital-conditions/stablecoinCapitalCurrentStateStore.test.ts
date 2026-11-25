@@ -30,15 +30,16 @@ describe('capital conditions current state store', () => {
     await expect(store.recordSuccess({ snapshot, verifiedAt: '2026-08-17T00:10:00.000Z' })).resolves.toEqual({ state: 'unchanged' })
 
     expect(await store.read()).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       snapshot: {
         ...snapshot,
+        basis: 'all-usd-complete-day',
         observedAt: '2026-08-17T00:00:00.000Z',
         verifiedAt: '2026-08-17T00:10:00.000Z'
       },
       history: [
-        { ...snapshot, observedAt: '2026-08-17T00:00:00.000Z', verifiedAt: '2026-08-17T00:00:00.000Z' },
-        { ...snapshot, observedAt: '2026-08-17T00:00:00.000Z', verifiedAt: '2026-08-17T00:10:00.000Z' }
+        { ...snapshot, basis: 'all-usd-complete-day', observedAt: '2026-08-17T00:00:00.000Z', verifiedAt: '2026-08-17T00:00:00.000Z' },
+        { ...snapshot, basis: 'all-usd-complete-day', observedAt: '2026-08-17T00:00:00.000Z', verifiedAt: '2026-08-17T00:10:00.000Z' }
       ],
       health: {
         status: 'healthy',
@@ -212,6 +213,107 @@ describe('capital conditions current state store', () => {
   })
 
   /**
+   * 判据 4（产品 2026-11-26 定）：口径切换要留一条**新旧两组数并排**的差异记录，一次切换只落一组。
+   *
+   * 「旧算法最后一次」只有在切换那一刻还拿得到：更早的行已经在迁移时被丢掉了，事后再算就是编数
+   * （源端 `circulating` 与三个 prev 锚点是抓取当时才成立的数）。所以旧数在迁移时记下来，等第一个
+   * 新口径读数落库时一起发，发完即销。
+   */
+  it('records the basis switch once: old and new readings side by side at the same instant', async () => {
+    const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const store = createCapitalConditionsCurrentStateStore({
+      storage: createInMemoryCapitalConditionsStateStorage({
+        schemaVersion: 2,
+        snapshot: {
+          coreCurrentUsd: 243_999_000_000,
+          change1dUsd: 34_700_000,
+          change1dPercent: 34_700_000 / 243_964_300_000 * 100,
+          change7dUsd: -1_203_000_000,
+          change7dPercent: -1_203_000_000 / 245_202_000_000 * 100,
+          change30dUsd: -9_990_000_000,
+          change30dPercent: -9_990_000_000 / 253_989_000_000 * 100,
+          observedAt: '2026-11-25T12:07:18.083Z',
+          verifiedAt: '2026-11-25T12:07:18.083Z'
+        },
+        health: {
+          status: 'healthy', lastAttemptAt: '2026-11-25T12:07:18.083Z', lastSuccessAt: '2026-11-25T12:07:18.083Z',
+          consecutiveFailures: 0, snapshotReplaceCount: 1, snapshotNoWriteCount: 0, rejectionCount: 0, responseBodyTooLargeCount: 0
+        }
+      } as never),
+      log: (level, event, fields) => { lines.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+
+    const firstAllStablecoins = {
+      coreCurrentUsd: 243_125_904_511.35,
+      change1dUsd: -871_800_000,
+      change1dPercent: -871_800_000 / 243_997_700_000 * 100,
+      change7dUsd: -1_383_700_000,
+      change7dPercent: -1_383_700_000 / 244_509_600_000 * 100,
+      change30dUsd: -10_823_700_000,
+      change30dPercent: -10_823_700_000 / 253_949_600_000 * 100
+    } as const
+    await expect(store.recordSuccess({ snapshot: firstAllStablecoins, verifiedAt: '2026-11-26T05:00:00.000Z' }))
+      .resolves.toEqual({ state: 'updated' })
+
+    // 2 版的行也是旧口径：迁移先把它记成「旧算法最后一次」，丢掉的告警照发一条。
+    expect(lines.filter((line) => line.event === 'capital-conditions.state-version-dropped')).toHaveLength(1)
+    expect(lines.filter((line) => line.event === 'MI_CAPITAL_CONDITIONS_BASIS_SWITCH')).toEqual([{
+      level: 'info',
+      event: 'MI_CAPITAL_CONDITIONS_BASIS_SWITCH',
+      fields: {
+        capturedAt: '2026-11-26T05:00:00.000Z',
+        surface: 'card',
+        oldBasis: 'usdt-usdc-now',
+        newBasis: 'all-usd-complete-day',
+        old: { totalSupplyUsd: 243_999_000_000, change1d: 34_700_000, change7d: -1_203_000_000, change30d: -9_990_000_000 },
+        new: { totalSupplyUsd: 243_125_904_511.35, change1d: -871_800_000, change7d: -1_383_700_000, change30d: -10_823_700_000 }
+      }
+    }])
+
+    // 第二轮同一口径：切换已经落过一次，不许每轮刷新再发一遍。
+    await store.recordSuccess({ snapshot: { ...firstAllStablecoins, coreCurrentUsd: 243_200_000_000 }, verifiedAt: '2026-11-26T05:10:00.000Z' })
+    expect(lines.filter((line) => line.event === 'MI_CAPITAL_CONDITIONS_BASIS_SWITCH')).toHaveLength(1)
+
+    // 切换记录发完即销：盘上不再留着旧口径的那组数。
+    const persisted = await store.read()
+    expect(persisted).not.toHaveProperty('pendingBasisSwitch')
+    expect(JSON.stringify(persisted)).not.toContain('usdt-usdc-now')
+  })
+
+  it('records no basis switch on a fresh install: there is no old basis to compare against', async () => {
+    const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const store = createCapitalConditionsCurrentStateStore({
+      storage: createInMemoryCapitalConditionsStateStorage(),
+      log: (level, event, fields) => { lines.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    await store.recordSuccess({ snapshot, verifiedAt: '2026-11-26T05:00:00.000Z' })
+    await store.recordSuccess({ snapshot: { ...snapshot, coreCurrentUsd: 320 }, verifiedAt: '2026-11-26T05:10:00.000Z' })
+    expect(lines).toEqual([])
+  })
+
+  it('keeps the pending switch across a failed round, so a rejected collection does not lose the old reading', async () => {
+    const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const store = createCapitalConditionsCurrentStateStore({
+      storage: createInMemoryCapitalConditionsStateStorage({
+        schemaVersion: 2,
+        snapshot: { ...snapshot, observedAt: '2026-11-25T00:00:00.000Z', verifiedAt: '2026-11-25T00:00:00.000Z' } as never,
+        health: {
+          status: 'healthy', lastAttemptAt: '2026-11-25T00:00:00.000Z', lastSuccessAt: '2026-11-25T00:00:00.000Z',
+          consecutiveFailures: 0, snapshotReplaceCount: 1, snapshotNoWriteCount: 0, rejectionCount: 0, responseBodyTooLargeCount: 0
+        }
+      } as never),
+      log: (level, event, fields) => { lines.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+
+    await store.recordFailure({ attemptedAt: '2026-11-26T04:50:00.000Z' })
+    expect(lines.filter((line) => line.event === 'MI_CAPITAL_CONDITIONS_BASIS_SWITCH')).toEqual([])
+    await store.recordSuccess({ snapshot: { ...snapshot, coreCurrentUsd: 320 }, verifiedAt: '2026-11-26T05:00:00.000Z' })
+    const switches = lines.filter((line) => line.event === 'MI_CAPITAL_CONDITIONS_BASIS_SWITCH')
+    expect(switches).toHaveLength(1)
+    expect(switches[0]!.fields).toMatchObject({ oldBasis: 'usdt-usdc-now', newBasis: 'all-usd-complete-day' })
+  })
+
+  /**
    * 丢掉旧版状态必须是**有留痕的**丢：否则将来有人看到稳定币这一整块数消失、历史也空了，只能当故障查
    * 半天（上一版日历线就吃过「加了留痕、实际没有」的亏：日志写了 `console.warn`，打包后直接丢）。
    */
@@ -238,10 +340,10 @@ describe('capital conditions current state store', () => {
       event: 'capital-conditions.state-version-dropped',
       fields: {
         storedSchemaVersion: 1,
-        schemaVersion: 2,
+        schemaVersion: 3,
         droppedSnapshot: true,
         droppedHistoryEntries: 0,
-        reason: 'schema-1 rows carry no daily supply, so the percentage denominator cannot be re-based'
+        reason: 'stored rows predate the per-day supply and the basis marker, so they cannot be re-based on the current basis'
       }
     }])
   })
