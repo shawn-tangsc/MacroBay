@@ -1161,18 +1161,20 @@ mi: miText['zh-CN'],
               dayType: { holiday: '假日', generic: '休市' }
             },
             /**
-             * R46 期权月度到期（定稿表 2026-11-25，11 键）。三个「没有数字」的词**不许互换**：
+             * R46 期权月度到期（定稿表 2026-11-25，12 键）。三个「没有数字」的词**不许互换**：
              * 未接入＝源没接（含没配代理）；暂时读不到＝接了、这次读失败；未提供＝有 OI、没标的价。
              * 事件行在这三种情况下照常出现，不是「没有这件事」。
              * `{time}` 由壳的时间格式化器给出、**按 UTC 渲染并带时区标识**，所以文案里不再写「（UTC）」；
              * `{calls}` / `{puts}` 是 0–100 的整数、不带小数点，且必须来自**同一份** OI 快照。
              * 卡片上那个数是 **BTC+ETH 合计**；任一条腿不是数字就整格显示对应的那个词，不许拿一半当全部
              * （详情里才允许一条有数、一条缺数）。规模只算 Deribit 一家，不写「全网」「市场规模」。
+             * `historyNote` 是详情正文里**单独一行**：不并进 `caveat`，也不是 ⓘ 里的内容。
              */
             optionsExpiry: {
               title: { monthly: 'BTC/ETH 期权月度到期', quarterly: 'BTC/ETH 期权月度到期 · 季度大到期' },
               venueOnly: '仅 Deribit',
               scopeSentence: '规模只算 Deribit 一家交易所的未平仓合约，不含 CME、Binance 等平台的期权。',
+              historyNote: '更早的到期没有规模记录：这个数从第一次抓到未平仓快照时才开始有。',
               sizeLabel: 'Deribit 到期名义规模',
               callsPuts: '看涨 {calls}% · 看跌 {puts}%',
               snapshot: '未平仓快照：{time}',
@@ -1234,7 +1236,8 @@ mi: miText['zh-CN'],
             /*
              * 事件说明（R36 #34「说明文案」那一半，产品审定稿
              * `docs-private/iterations/r36-calendar-event-enrichment/04-event-explanations-final.md`）。
-             * 25 段 / 25 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 26 段 / 26 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 最近一段是规则生成的到期事件（`options-expiry`），不是官方发布，说明照这件事本身写。
              * 按「概念」取键，不按族名各写一份——四对同一份数据的族共用一段（见该稿 §1①）；
              * 族 → 键的映射在 `calendarEventExplanation.ts`，不在这张表里。
              * 取不到键 → 详情里**整段不出现**：不留空行、不写兜底句、不拿别的族的文案顶上。
@@ -1364,6 +1367,16 @@ mi: miText['zh-CN'],
                 what: '日本央行公布的政策利率决定，会后有行长记者会。',
                 why: '日元是全球套息交易的主要融资货币，日本利率方向一变，跨境资金的成本就跟着变。',
                 watch: '看结果是否符合预期、声明对工资和通胀的表述，以及行长对下次调整的暗示。'
+              },
+              /*
+               * R46 期权到期：概念键 `options-expiry`（族 `OPTIONS_EXPIRY`、辖区 `GLB`）。
+               * 它不是官方发布——日期由规则生成（每月最后一个周五 08:00 UTC）——所以「为什么值得看」
+               * 讲的是到期结算这件事本身，不是某个机构的数据。
+               */
+              'options-expiry': {
+                what: 'Deribit 上 BTC 与 ETH 期权的月度到期，在每月最后一个周五 08:00 UTC 结算；季度末的那个月就是这一次，不另算一条。',
+                why: '到期会把当月的未平仓合约一次性结算掉，所以日历上这一天的规模，是这批合约的到期名义金额。日期由规则决定、不用等公告，BTC 和 ETH 落在同一时刻。',
+                watch: '看到期名义规模和看涨/看跌占比：前者是未平仓合约数 × 合约面值 × 标的价，是到期金额不是成交额；它只算 Deribit 一家，不含 CME、Binance 等平台，别当成所有交易所的到期量。'
               },
             },
             /*
@@ -3022,7 +3035,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               dayType: { holiday: 'holiday', generic: 'closed' }
             },
             /**
-             * R46 options expiry (copy table 2026-11-25; 11 keys). The three "no number" words are not
+             * R46 options expiry (copy table 2026-11-25; 12 keys). The three "no number" words are not
              * interchangeable: not connected = no source (or no proxy); temporarily unreadable =
              * connected, this read failed; not provided = open interest but no underlying price. The
              * event row still prints in all three — it does not mean the event is absent.
@@ -3030,11 +3043,13 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
              * never repeats "(UTC)". `{calls}` / `{puts}` are 0–100 integers from the same OI snapshot.
              * The card figure is BTC+ETH combined; when either leg has no number the whole cell shows
              * that word — never half of the total (the detail view may show one leg short).
+             * `historyNote` is its own line in the detail body: not folded into `caveat`, not in the ⓘ.
              */
             optionsExpiry: {
               title: { monthly: 'BTC/ETH options expiry (monthly)', quarterly: 'BTC/ETH options expiry (monthly) · Quarterly expiry' },
               venueOnly: 'Deribit only',
               scopeSentence: 'The size counts open interest at Deribit only — it does not include options at CME, Binance or other venues.',
+              historyNote: 'Earlier expiries have no size record: the figure is only available from the first expiry whose open interest we captured.',
               sizeLabel: 'Deribit expiry notional',
               callsPuts: 'Calls {calls}% · Puts {puts}%',
               snapshot: 'Open interest snapshot: {time}',
@@ -3077,7 +3092,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             /*
              * 事件说明（R36 #34「说明文案」那一半，产品审定稿
              * `docs-private/iterations/r36-calendar-event-enrichment/04-event-explanations-final.md`）。
-             * 25 段 / 25 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 26 段 / 26 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 最近一段是规则生成的到期事件（`options-expiry`），不是官方发布，说明照这件事本身写。
              * 按「概念」取键，不按族名各写一份——四对同一份数据的族共用一段（见该稿 §1①）；
              * 族 → 键的映射在 `calendarEventExplanation.ts`，不在这张表里。
              * 取不到键 → 详情里**整段不出现**：不留空行、不写兜底句、不拿别的族的文案顶上。
@@ -3207,6 +3223,16 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 what: 'The Bank of Japan sets its policy rate and holds a press conference by the governor afterwards.',
                 why: 'The yen is the main funding currency in global carry trades, so a change in the direction of Japanese rates changes the cost of cross-border funding.',
                 watch: 'Check whether the decision matched expectations, what the statement says about wages and inflation, and any hint the governor gives about the next move.'
+              },
+              /*
+               * R46 options expiry: concept key `options-expiry` (family `OPTIONS_EXPIRY`, jurisdiction `GLB`).
+               * It is not an official release — the date comes from a rule (08:00 UTC, last Friday of the
+               * month) — so "why watch" explains the settlement itself, not an agency's figure.
+               */
+              'options-expiry': {
+                what: "The monthly expiry of Deribit's BTC and ETH options settles at 08:00 UTC on the last Friday of each month; a quarter-end month is that same expiry, not an extra one.",
+                why: 'Expiry settles the contracts still open for the month in one go, so the figure on the calendar is the notional amount expiring. The date comes from a rule rather than an announcement, and BTC and ETH settle at the same moment.',
+                watch: "Look at the expiry notional and the calls/puts split: open interest × contract size × underlying price gives the amount expiring, not turnover. It counts Deribit only — options at CME, Binance and other venues are not included, so read it as one venue's expiry, not every exchange's."
               },
             },
             /*
