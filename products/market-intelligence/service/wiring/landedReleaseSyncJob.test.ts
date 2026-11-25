@@ -6,6 +6,7 @@ import { createMacroCalendarSqlite } from '../intelligence/macro-calendar/macroC
 import { landedReleaseScope } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
 import type { MacroCalendarRevision } from '../intelligence/macro-calendar/macroCalendarContracts'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
+import { scheduleLandedReleaseAlignment } from './calendarStandardRows'
 
 /**
  * 发布落地后的一次性同步（架构师 2026-11-25）：**别靠重启**。
@@ -101,6 +102,51 @@ describe('landedReleaseScope', () => {
     const { storage, database } = setup()
     try {
       expect(landedReleaseScope(database, { providerId: 'macro-calendar-bls' })).toBeUndefined()
+    } finally { storage.close() }
+  })
+})
+
+/**
+ * 启动时补上一场留下的修订（Chief 2026-11-25 批准）：只取刚落地那一族的码、每个码读一次、
+ * 第一次读失败就停。判据就是用户那一格：9 月年率 3.64887 → 3.66925。
+ */
+describe('scheduleLandedReleaseAlignment', () => {
+  it('refreshes the earlier periods of the just-landed family once, after the startup signal', async () => {
+    const { storage, database } = setup()
+    try {
+      const asked: string[] = []
+      await scheduleLandedReleaseAlignment({
+        database, after: Promise.resolve(),
+        readSeries: async (metricKey) => {
+          asked.push(metricKey)
+          return new Map(Object.entries(series[metricKey] ?? {}))
+        },
+        nowMs: () => Date.parse(landedAt),
+        providerId: landedReleaseSyncJobPolicy.providerId
+      })
+      // 一族四个码，各读一次（不按期次问）。
+      expect(new Set(asked).size).toBe(asked.length)
+      expect(asked.length).toBeLessThanOrEqual(4)
+      expect(valueOf(database, 'US.PCE.SA.YOY', '2026-09')?.values.actual).toBe('3.66925')
+      const audits = database.prepare(`select value_before, value_after, decision from mi_calendar_value_revisions
+        where metric_key = 'US.PCE.SA.YOY' and period_key = '2026-09'`).all() as Array<Record<string, string>>
+      expect(audits).toEqual([{ value_before: '3.64887', value_after: '3.66925', decision: 'write' }])
+    } finally { storage.close() }
+  })
+
+  it('stops after the first unreadable series instead of hammering the quota', async () => {
+    const { storage, database } = setup()
+    try {
+      const asked: string[] = []
+      await scheduleLandedReleaseAlignment({
+        database, after: Promise.resolve(),
+        readSeries: async (metricKey) => { asked.push(metricKey); throw new Error('429') },
+        nowMs: () => Date.parse(landedAt),
+        providerId: landedReleaseSyncJobPolicy.providerId
+      })
+      expect(asked).toHaveLength(1)
+      // 一格都没动：读失败不是「值没变」，也不是「这一期没有值」。
+      expect(valueOf(database, 'US.PCE.SA.YOY', '2026-09')?.values.actual).toBe('3.64887')
     } finally { storage.close() }
   })
 })

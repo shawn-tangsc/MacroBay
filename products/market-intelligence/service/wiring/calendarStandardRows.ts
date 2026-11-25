@@ -20,7 +20,9 @@ import { fixCalendarEventCountries } from '../intelligence/macro-calendar/market
 import { fixFomcEventTypes } from '../intelligence/macro-calendar/marketCalendarFomcEventTypeFix'
 import { ensureReleaseStatusCheckExtended } from '../intelligence/macro-calendar/marketCalendarReleaseStatusMigration'
 import { reconcileExpiredReleaseStatuses } from '../intelligence/macro-calendar/marketCalendarReleaseStatusReconcile'
-import { ensureHistoricalValuesFilled } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
+import {
+  ensureHistoricalValuesFilled, landedReleaseScope, reconcileReleaseSeriesValues
+} from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
 import { fillStandardSeriesIds } from '../intelligence/macro-calendar/marketCalendarStandardSeriesIdFill'
 import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/macro-calendar/marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
@@ -54,6 +56,46 @@ export function scheduleHistoricalValueFill(input: Readonly<{
       readLatest: input.readLatest
     }))
     .catch((error: unknown) => console.warn(`[macro-calendar] 历史补值调度失败（已忽略）：${(error as Error)?.message ?? 'unknown'}`))
+}
+
+/**
+ * **启动时对齐「最近一次落地那一族」**（Chief 2026-11-25 批准，三条硬条件都在这里体现）。
+ *
+ * 为什么需要：修订回刷只挂在「发布落地」那一次。今晚 13:31 那次落地发生在修法之前，于是
+ * 用户重启后只看到 10 月那期进来、9 月仍是修订前的 3.6%——要等 12-23 下一场才动。这一趟把
+ * 「上一场留下的修订」在启动时补上。
+ *
+ * 三条边界：
+ * 1. **范围只取最近一次落地那一族的码**（`landedReleaseScope`），不是扫表；
+ * 2. 每个码的序列**只读一次**，第一次读失败就停（`stopAfterReadFailure`）——额度见底时退让；
+ * 3. 与落地后那一次**共用** `reconcileReleaseSeriesValues`，这里不另写一份写法。
+ *
+ * 失败不阻断启动：吞错只留一行日志，下一次发布或下一次启动再对齐。
+ */
+export function scheduleLandedReleaseAlignment(input: Readonly<{
+  database: DatabaseSync
+  /** 启动完成信号：FRED fetcher 建好之后才取值（与历史补值同一个理由）。 */
+  after: Promise<unknown>
+  readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
+  nowMs?: () => number
+  providerId: string
+}>): Promise<void> {
+  return input.after
+    .then(async () => {
+      const scope = landedReleaseScope(input.database, { providerId: input.providerId })
+      if (scope === undefined || scope.metricKeys.length === 0) return
+      const report = await reconcileReleaseSeriesValues(input.database, {
+        metricKeys: scope.metricKeys,
+        readSeries: input.readSeries,
+        nowMs: (input.nowMs ?? Date.now)(),
+        landedPeriod: scope.period,
+        stopAfterReadFailure: true,
+        onError: (message) => console.warn(`[macro-calendar] 启动对齐（${scope.period}）：${message}`)
+      })
+      console.warn(`[macro-calendar] 启动对齐（${scope.period}）：扫描 ${report.scanned} 行、补 ${report.filled}、`
+        + `覆盖 ${report.refreshed}、一致 ${report.unchanged}、跳过 ${JSON.stringify(report.skipped)}`)
+    })
+    .catch((error: unknown) => console.warn(`[macro-calendar] 启动对齐失败（已忽略，下次重试）：${(error as Error)?.message ?? 'unknown'}`))
 }
 
 /**

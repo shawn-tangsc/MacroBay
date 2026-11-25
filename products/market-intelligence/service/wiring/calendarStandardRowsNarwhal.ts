@@ -12,7 +12,7 @@ import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketC
 import type { JobRuntime } from '@platform/jobs'
 
 import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
-import { syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
 import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**
@@ -132,8 +132,14 @@ export function startCalendarStandardRows(input: Readonly<{
     ...(input.log === undefined ? {} : { log: input.log }),
     ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
   })
-  // 启动**不**回刷（架构师 2026-11-25）：修订只在官方发布落地时按那一场发布重读，扫全表会打爆额度。
-  // 落地那条路在 `wiring/landedReleaseSyncJob.ts`，与启动共用同一台阶梯判据与写法。
+  // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
+  // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
+  void scheduleLandedReleaseAlignment({
+    database: input.database,
+    after: input.after,
+    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+    providerId: landedReleaseSyncJobPolicy.providerId
+  })
   const landedSync = createLandedReleaseSyncJob({
     jobRuntime: input.jobRuntime,
     database: () => input.database,

@@ -261,6 +261,13 @@ export async function reconcileReleaseSeriesValues(database: DatabaseSync, input
    * 比它更早的期次——那正是同一场发布会修订的那几个月。
    */
   landedPeriod?: string
+  /**
+   * 撞上配额就退让：第一次读失败就停掉剩下的码，不硬刷。
+   *
+   * 启动时这一趟只对齐**一场发布的那一族**（4 个码），但如果额度已经被前面的补值用光，
+   * 继续按码重试只会把 429 拉长；留到下一场发布或下次启动再对齐。
+   */
+  stopAfterReadFailure?: boolean
   onError?: (message: string) => void
 }>): Promise<ReleaseValueReconcileReport> {
   const skips: Record<string, number> = { 'no-series': 0, 'read-failed': 0, 'no-observation': 0 }
@@ -295,6 +302,7 @@ export async function reconcileReleaseSeriesValues(database: DatabaseSync, input
     } catch (error) {
       skips['read-failed'] = (skips['read-failed'] ?? 0) + bucket.length
       input.onError?.(`官方序列读取失败：${(error as Error)?.message ?? 'unknown'}`)
+      if (input.stopAfterReadFailure === true) break
       continue
     }
     for (const row of bucket) {
