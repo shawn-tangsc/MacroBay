@@ -340,13 +340,21 @@ describe('key-indicator drawer', () => {
     expect(row?.textContent).not.toContain('$0')
   })
 
-  it('states the single-venue scope on the row, in every state', async () => {
+  /**
+   * 覆盖范围在详情只出现**一次**（Chief 2026-11-25）：由规模标签指名交易所，旁边不再并排一个
+   * 「仅 Deribit」——两处都写会读成「仅 Deribit ｜ Deribit 到期名义规模」。四个状态都要说清
+   * 这个规模只算一家，读不到的时候更需要。
+   */
+  it('states the single-venue scope once on the row, in every state', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
         optionsExpiry: expiry({ state }) })
-      const venue = document.body.querySelector('[data-day-expiry-venue]')
-      expect(venue?.textContent, state).toBe(calendarText.optionsExpiry.venueOnly)
+      const label = document.body.querySelector('[data-day-expiry-label]')
+      expect(label?.textContent, state).toBe(calendarText.optionsExpiry.sizeLabel)
+      expect(label?.textContent, state).toContain('Deribit')
+      // 同一块里不许再有一个来源位。
+      expect(document.body.querySelector('[data-day-expiry-venue]'), state).toBeNull()
     }
   })
 

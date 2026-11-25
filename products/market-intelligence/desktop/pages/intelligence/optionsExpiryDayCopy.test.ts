@@ -83,10 +83,17 @@ describe('options expiry day copy', () => {
     expect(copy({ state: 'unreadable' }).word).toBe('暂时读不到')
   })
 
-  /** 来源位（定稿表 `venueOnly`）：归详情头部，四个状态都出——读不到时更需要知道只算一家。 */
-  it('states the single-venue scope in every state', () => {
+  /**
+   * 覆盖范围在**详情**这一侧只出现一次（Chief 2026-11-25）：由规模标签自己指名交易所
+   * （「Deribit 到期名义规模」），不再并排一个来源位——两处都写会读成
+   * 「仅 Deribit ｜ Deribit 到期名义规模」。卡片那一侧才是来源位（那里没有标签）。
+   */
+  it('states the single-venue scope once, through the label, in every state', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      expect(copy({ state }).venue, state).toBe(calendarText.optionsExpiry.venueOnly)
+      const block = copy({ state })
+      expect(block.label, state).toBe(calendarText.optionsExpiry.sizeLabel)
+      expect(block.label, state).toContain('Deribit')
+      expect(block, state).not.toHaveProperty('venue')
     }
   })
 
