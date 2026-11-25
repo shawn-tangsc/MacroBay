@@ -171,38 +171,56 @@ it('shows both sections with the event name, time and importance', async () => {
 })
 
 /**
- * 「休市标记已关闭」是**视图级**一句，不是某一天的主句（界面设计 2026-11-25 定稿）。
+ * 「休市标记已关闭」是**视图级**一句，挂在**卡级日状态槽**上，不是某一天的主句（界面设计 2026-11-25，
+ * 结论 §2.5 / §3.1）。
  *
- * 源被读者自己在设置里关掉时，日历长得和普通日完全一样：月格没有标记、当日列表照常——读者会自己
- * 编一个原因（坏了 / 没采到）。所以这句话只出现一次、挂在「今日」段标题行右侧；**一天都不画**，
- * 否则源一关，一个月二十八到三十一天里天天都是「已关闭」。它与「读不到」是两件事：读不到是源开着
- * 但这次失败，按天标。
+ * 两条判据分开：
+ * - **「空的内容节不渲染」管的是事件行**（用户 2026-11-19）：`今日` / `即将到来` 两段照旧 `length > 0`
+ *   才画，不许为了放这句话把空段撑成「0 条 + 一句解释」的空壳；
+ * - **日状态是另一层**：只看「这一天有没有状态」，与事件条数无关。所以那句挂在卡片数据区顶层
+ *   （`state === 'ready'` 就一直在），「今日」没有事件时也在——那恰恰是读者最会以为数据坏了的时刻。
+ *
+ * 形态：一行 muted 小字 + 一颗 `IconButton sm` 的 ⓘ；**一天都不画**，否则源一关，一个月二三十天
+ * 里天天都是「已关闭」。它与「读不到」是两件事：读不到是源开着但这次失败，按天标。
  */
-it('says once that holiday markers are off, and never marks a single day', async () => {
+it('says once that holiday markers are off — even on a day with nothing to list', async () => {
   const portal = productText['zh-CN'].pages.intelligence.portal
   const markersOff = portal.calendar.holiday.markersOff
-  const renderWith = (dayNotesState?: 'available' | 'unavailable' | 'disabled') => render(
-    <MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' })], upcoming: [], state: 'available' }}
+  const renderWith = (projection: Parameters<typeof MarketCalendarCard>[0]['projection'], dayNotesState?: 'available' | 'unavailable' | 'disabled') => render(
+    <MarketCalendarCard projection={projection}
       state="ready" sourcesState="available" {...(dayNotesState === undefined ? {} : { dayNotesState })}
       onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  const withToday = { today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' })], upcoming: [], state: 'available' } as const
+  // 感恩节那种日子：今天一条发布都没有，`今日` 段整节不画——标记正该在这天出现。
+  const nothingToday = { today: [], upcoming: [row()], state: 'available' } as const
 
-  const off = await renderWith('disabled')
-  const hints = off.querySelectorAll('[data-calendar-card-markers-off]')
-  expect(hints).toHaveLength(1)
-  expect(hints[0]!.textContent).toContain(markersOff)
-  // 挂在段标题那一行里，不是日条：不在任何一行事件里，行数也没多出来。
-  expect(hints[0]!.closest('li')).toBeNull()
-  expect(hints[0]!.closest('.mi-calendar-card__section')).not.toBeNull()
-  expect(off.querySelectorAll('[data-calendar-card-row]')).toHaveLength(1)
-  // 说明收在 ⓘ 里：一行 muted 小字 + 一颗图标按钮。
-  expect(hints[0]!.querySelector('button')).not.toBeNull()
-  off.remove()
+  for (const projection of [withToday, nothingToday]) {
+    const off = await renderWith(projection, 'disabled')
+    const hints = off.querySelectorAll('[data-calendar-card-markers-off]')
+    expect(hints).toHaveLength(1)
+    expect(hints[0]!.textContent).toContain(markersOff)
+    // 卡级日状态槽：在数据区顶层，不在任何内容节内部，也不是日条。
+    expect(hints[0]!.closest('li')).toBeNull()
+    expect(hints[0]!.closest('.mi-calendar-card__section')).toBeNull()
+    expect(hints[0]!.closest('.mi-calendar-card__list')).toBeNull()
+    // 说明收在 ⓘ 里：一行 muted 小字 + 一颗图标按钮。
+    expect(hints[0]!.querySelector('button')).not.toBeNull()
+    off.remove()
+  }
+
+  // 11-19 那条不破：今天没有事件时，`今日` 段整节不渲染（不是撑成「0 条」的空壳）。
+  const emptyToday = await renderWith(nothingToday, 'disabled')
+  expect(emptyToday.querySelectorAll('.mi-calendar-card__section')).toHaveLength(1)
+  expect(emptyToday.textContent).not.toContain(text.todaySection)
+  emptyToday.remove()
 
   // 另外两态与「这条写入路径没带这个字段」都不出现：读不到有它自己那句（按天标），一句不能顶两件事。
   for (const state of ['available', 'unavailable', undefined] as const) {
-    const host = await renderWith(state)
-    expect(host.querySelectorAll('[data-calendar-card-markers-off]'), String(state)).toHaveLength(0)
-    host.remove()
+    for (const projection of [withToday, nothingToday]) {
+      const host = await renderWith(projection, state)
+      expect(host.querySelectorAll('[data-calendar-card-markers-off]'), `${String(state)}/${projection.today.length}`).toHaveLength(0)
+      host.remove()
+    }
   }
 })
 

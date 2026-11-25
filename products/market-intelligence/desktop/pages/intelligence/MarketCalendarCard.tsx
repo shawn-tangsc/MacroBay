@@ -289,19 +289,21 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
           {state === 'ready' && stale ? <p className="mi-calendar-card__state" data-calendar-card-stale>{text.staleNotice}</p> : null}
           {/* state-ternary: reviewed — 空态就是读数区的内容；由投影的 empty 判定，不是用状态位藏表格 */}
           {state === 'ready' && projection.state === 'empty' ? <p className="mi-calendar-card__state">{text.empty}</p> : null}
+          {/* 卡级日状态槽（界面设计 2026-11-25 结论 §2.5 / §3.1）：**日状态是另一层**，只看这一天有没有
+              状态、与事件条数无关。所以源被读者自己关掉时这句在这里说一次，「今日」一条事件都没有时
+              也在——那恰恰是读者最会以为数据坏了的时刻。而空的内容节照旧整节不画（下面 11-19 那条），
+              不为了放这句话把空段撑成「0 条 + 一句解释」的空壳。**一天都不画**：源一关每天都会命中，
+              按天画就是一个月二三十条「已关闭」。它与「读不到」是两件事——那是源开着但这次失败，按天标。 */}
+          {/* state-ternary: reviewed — 这是日状态槽里的一行提示，不决定任何内容容器画不画；下面两段仍按 length 渲染 */}
+          {state === 'ready' && dayNotesState === 'disabled' ? <p className="mi-calendar-card__day-status"
+            data-calendar-card-markers-off>
+            {resolveKey('pages.intelligence.portal.calendar.holiday.markersOff')}{helpTrigger({ text: resolveKey('pages.intelligence.portal.calendar.holiday.markersOffNote') })}
+          </p> : null}
           {/* 某一小节没有内容就**整节不渲染**（用户 2026-11-19）：不留一行讲空话——
               原句「最近 N 天内没有已公布的事件」占掉一整行，而这行没有任何可看的东西。 */}
           {/* state-ternary: reviewed — 按数据长度渲染（length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}
           {state === 'ready' && projection.today.length > 0 ? <>
-            <p className="mi-calendar-card__section">
-              {text.todaySection}
-              {/* 视图级一句，挂在段标题行右侧（界面设计 2026-11-25 定稿）：源关掉时日历看着和普通日一样，
-                  读者会自己编一个原因。**一天都不画**——按天画就是一个月二三十条「已关闭」。 */}
-              {dayNotesState === 'disabled' ? <span className="mi-calendar-card__markers-off"
-                data-calendar-card-markers-off>
-                {resolveKey('pages.intelligence.portal.calendar.holiday.markersOff')}{helpTrigger({ text: resolveKey('pages.intelligence.portal.calendar.holiday.markersOffNote') })}
-              </span> : null}
-            </p>
+            <p className="mi-calendar-card__section">{text.todaySection}</p>
             <ul className="mi-calendar-card__list">{projection.today.map(row)}</ul>
           </> : null}
           {/* state-ternary: reviewed — 按数据长度渲染（upcoming.length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}

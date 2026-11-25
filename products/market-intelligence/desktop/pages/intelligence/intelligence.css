@@ -1223,10 +1223,10 @@ button.mi-agent-card__status:focus-visible {
 .mi-calendar-card__open { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
 .mi-calendar-card__open:hover { border-color: var(--border); color: var(--text); }
 .mi-calendar-card__open:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.mi-calendar-card__section { display: flex; align-items: center; gap: 6px; margin: 10px 10px 4px; font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
-/* 「休市标记已关闭」：段标题行右侧一行 muted 小字 + ⓘ（界面设计 2026-11-25 定稿）。它**不是日条**，
-   所以不占行、不进列表，只在视图一级说一次；字重与字距回到正文口径，免得读成第二级标题。 */
-.mi-calendar-card__markers-off { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--font-meta); font-weight: 400; letter-spacing: 0; }
+.mi-calendar-card__section { margin: 10px 10px 4px; font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--muted); }
+/* 卡级日状态槽：「休市标记已关闭」一行 muted 小字 + ⓘ（界面设计 2026-11-25 §2.5 / §3.1）。
+   它**不是日条**、不在任何内容节里，所以自带左右边距、与两段标题同一左基线，只在视图一级说一次。 */
+.mi-calendar-card__day-status { display: flex; align-items: center; gap: 4px; margin: 8px 10px 0; color: var(--muted); font-size: var(--font-meta); }
 .mi-calendar-card__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0 6px 6px; list-style: none; }
 /* Two semantic columns: a metadata rail (time over kind, right-aligned to one gutter) and one
    content stack (name, values, verdict, reaction). The rail's border makes the gutter deliberate
