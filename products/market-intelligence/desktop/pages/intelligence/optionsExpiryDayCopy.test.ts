@@ -62,6 +62,27 @@ describe('options expiry day copy', () => {
       expect(copy({ state }).helpLines, state).toBeUndefined()
     }
   })
+
+  /**
+   * 详情里允许一条有数一条缺（PRD §2②/判据 11）：有数那条照出；`missing-underlying-price` 缺的
+   * 那条**留在原位写「未提供」**（整条腿消失，读者会读成「那天没有到期」）；`unreadable` 缺的那条
+   * 不出（那句是「这次读失败」，不是「这条腿没有数」）；`not-collected` 一条都不出。
+   */
+  it('keeps the known leg, and says 未提供 in place of the leg that has no underlying price', () => {
+    const known = { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
+    expect(copy({ state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known }).legs)
+      .toEqual([{ symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }])
+    expect(copy({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: known }).legs)
+      .toEqual([{ symbol: 'BTC', amount: '$1.20B', share: '看涨 50% · 看跌 50%' }, { symbol: 'ETH', word: '未提供' }])
+    expect(copy({ state: 'not-collected', btc: known }).legs).toBeUndefined()
+  })
+
+  /** 详情第一句（定稿表 `scopeSentence`，PRD §2④）：四个状态都出，且是正文那一份。 */
+  it('carries the scope sentence as the detail’s first line, in every state', () => {
+    for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      expect(copy({ state }).scope, state).toBe(calendarText.optionsExpiry.scopeSentence)
+    }
+  })
 })
 
 /**
@@ -80,7 +101,9 @@ describe('options expiry total copy on the card', () => {
     })
     expect(result.value).toBe(formatDashboardNotional(1_500_000_000))
     expect(result.venue).toBe('仅 Deribit')
-    expect(result.label).toBe(calendarText.optionsExpiry.sizeLabel)
+    // 卡片**不带**规模标签（Chief 2026-11-25）：标签自带 Deribit，与来源位并排就是一行两个 Deribit；
+    // 标签是给详情写的（PRD §2③）。这里连字段都不带出去，渲染处想印也没有。
+    expect(JSON.stringify(result)).not.toContain(calendarText.optionsExpiry.sizeLabel)
     expect(result.title).toBe(calendarText.optionsExpiry.title.monthly)
     expect(result.help).toBe(calendarText.optionsExpiry.caveat)
   })

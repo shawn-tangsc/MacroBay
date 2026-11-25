@@ -321,8 +321,6 @@ describe('key-indicator drawer', () => {
     expect(row?.textContent).toContain('暂时读不到')
     expect(row?.textContent).not.toContain('未接入')
     expect(row?.textContent).not.toContain('未提供')
-    // 一条已知的腿摆在合计位上比空着更坏：非 available 不出腿。
-    expect(row?.querySelector('[data-expiry-leg]')).toBeNull()
   })
 
   it('says 未提供 when there is open interest but no underlying price', async () => {
@@ -331,7 +329,27 @@ describe('key-indicator drawer', () => {
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('未提供')
     expect(row?.textContent).not.toContain('未接入')
-    expect(row?.querySelector('[data-expiry-leg]')).toBeNull()
+    // 有数那条腿照出；缺标的价那条**留在原位写「未提供」**（PRD §2②/判据 11），画成 0 就是编数。
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('未提供')
+    expect(row?.textContent).not.toContain('$0')
+  })
+
+  /**
+   * 详情第一句（定稿表 `scopeSentence`，PRD §2④）：范围写死在这一句里，**正文档**——不是灰注，
+   * 也不塞进 ⓘ（那颗 ⓘ 里只有快照时刻与单所口径两句）。四个状态都出：读不到时更需要说清范围。
+   */
+  it('prints the scope sentence as the first line of the expiry detail, not inside the help', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    for (const entry of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+        optionsExpiry: expiry({ state: entry }) })
+      const scope = document.body.querySelector('[data-day-expiry-scope]')
+      expect(scope?.textContent, entry).toBe(calendarText.optionsExpiry.scopeSentence)
+      // 排在数字那一块之前：读者先看到范围，再看规模。
+      const row = document.body.querySelector('[data-day-expiry]')
+      expect(scope !== null && row !== null && scope.nextElementSibling === row, entry).toBe(true)
+    }
   })
 
   it('draws nothing when the day has no expiry entry at all', async () => {

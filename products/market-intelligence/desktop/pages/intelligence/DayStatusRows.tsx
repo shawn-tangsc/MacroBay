@@ -22,11 +22,15 @@ export function DayStatusRows({ status, expiry }: Readonly<{
       <span className="mk-daystatus__main">{status.main}</span>
       {status.help === undefined ? null : helpTrigger({ text: status.help })}
     </div>}
+    {/* 详情第一句（PRD §2④）：范围写死在这句话里，正文档——不是灰注，也不塞进 ⓘ。 */}
+    {expiry === undefined ? null : <p className="mk-dayexpiry__scope" data-day-expiry-scope>{expiry.scope}</p>}
     {expiry === undefined ? null : <div className="mk-dayexpiry" data-day-expiry={expiry.state}>
+      {/* 来源位在最前：先说「只算 Deribit 一家」，读者才知道后面那个规模是什么范围（PRD §2④）。 */}
+      <span className="mk-dayexpiry__venue" data-day-expiry-venue>{expiry.venue}</span>
       <span className="mk-dayexpiry__label">{expiry.label}</span>
       {expiry.word === undefined ? null : <span className="mk-dayexpiry__word">{expiry.word}</span>}
       {(expiry.legs ?? []).map((leg) => <span className="mk-dayexpiry__leg" key={leg.symbol} data-expiry-leg={leg.symbol}>
-        <b>{leg.symbol}</b> {leg.amount}
+        <b>{leg.symbol}</b> {leg.amount ?? leg.word}
         {leg.share === undefined ? null : <span className="mk-dayexpiry__share"> · {leg.share}</span>}
       </span>)}
       {expiry.helpLines === undefined ? null : helpTrigger({ lines: expiry.helpLines })}
