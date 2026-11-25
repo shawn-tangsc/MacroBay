@@ -30,7 +30,9 @@ const zeroXRouterFeedKeys: Readonly<Record<string, string>> = {
  * `deribit-options` 的采集归 `optionSkewRuntime`（一小时一轮、随开关排期）。
  */
 const productOwnedJobIds: Readonly<Record<string, readonly string[]>> = {
-  'deribit-options': [OPTION_SKEW_COLLECT_JOB_ID]
+  'deribit-options': [OPTION_SKEW_COLLECT_JOB_ID],
+  // 休市表（R47）：一年两次请求的年度作业，随开关排期；状态词只认 `listSchedules()` 的实结果。
+  'macro-calendar-narwhal-holidays': ['market-intelligence.refreshNarwhalHolidays.automatic']
 }
 
 /** Sources whose automatic collection is owned by the job runtime. */

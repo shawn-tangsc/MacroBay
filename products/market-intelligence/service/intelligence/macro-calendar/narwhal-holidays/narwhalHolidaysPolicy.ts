@@ -21,6 +21,8 @@ export const narwhalHolidaysPolicy = Object.freeze({
    */
   country: 'USA',
   exchange: 'XNYS',
+  /** 鉴权头：与 Narwhal 日历源同一条密钥、同一种带法（`authorization: Bearer <key>`）。 */
+  authScheme: 'Bearer',
   /** 只取这个 scope：`USA` 的响应里 `coverage[0].scope` 就是它（实测）。 */
   countryScope: 'federal_government',
   /** `scope` 的闭集（openapi 枚举，实测 8 值）。闭集外的值丢弃并计数，不猜。 */

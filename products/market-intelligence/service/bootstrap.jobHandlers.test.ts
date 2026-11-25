@@ -99,6 +99,9 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.refreshMarketCalendar.central-bank-activities',
   'market-intelligence.refreshMarketCalendar.economic-data',
   'market-intelligence.refreshMarketCalendar.financial-events',
+  // 休市表年度拉取（R47）：注册在日历读侧装配（`wiring/calendarReadings.ts`），
+  // 启用才排期；漏登记＝这条作业第一次跑才会炸。
+  'market-intelligence.refreshNarwhalHolidays',
   'market-intelligence.refreshSentimentAggregates',
   'market-intelligence.reindex',
   'market-intelligence.replayWindow',

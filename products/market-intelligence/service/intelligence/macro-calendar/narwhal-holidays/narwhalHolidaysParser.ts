@@ -12,6 +12,8 @@ import { narwhalHolidaysPolicy } from './narwhalHolidaysPolicy'
  */
 export type NarwhalDayNotesParseResult = Readonly<{
   notes: readonly CalendarDayNote[]
+  /** 响应里的条数（含被丢弃的）：拉取后要能断言「写进去的 + 丢掉的 == 响应条数」。 */
+  rows: number
   dropped: number
   ruleFilledTimes: number
 }>
@@ -58,7 +60,7 @@ export function parseNarwhalHolidays(body: unknown, input: Readonly<{ year: numb
       holidayKey, holidayName: name, observedAt: input.observedAt
     }))
   }
-  return { state: 'ok', result: Object.freeze({ notes: Object.freeze(notes), dropped, ruleFilledTimes: 0 }) }
+  return { state: 'ok', result: Object.freeze({ notes: Object.freeze(notes), rows: rows.length, dropped, ruleFilledTimes: 0 }) }
 }
 
 export function parseNarwhalExchangeClosures(body: unknown, input: Readonly<{ year: number; observedAt: string }>): NarwhalDayNotesParse {
@@ -112,7 +114,7 @@ export function parseNarwhalExchangeClosures(body: unknown, input: Readonly<{ ye
     notes.push(Object.freeze({ ...shared, noteKind: 'late-open' as const,
       ...(opensAt === undefined ? {} : { openLocal: opensAt }) }))
   }
-  return { state: 'ok', result: Object.freeze({ notes: Object.freeze(notes), dropped, ruleFilledTimes }) }
+  return { state: 'ok', result: Object.freeze({ notes: Object.freeze(notes), rows: rows.length, dropped, ruleFilledTimes }) }
 }
 
 function objectOf(value: unknown): Record<string, unknown> | undefined {

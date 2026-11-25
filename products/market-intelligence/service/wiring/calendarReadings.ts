@@ -7,7 +7,11 @@ import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendar
 import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { getPlatformFetch } from '@platform/network/platformFetch'
+
 import { calendarDayNotesToPageNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesProjection'
+import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
+import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { loadUsEquityTradingDayClosures, readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
@@ -110,7 +114,6 @@ export function wireCalendarReadings(input: Readonly<{
     }
   }
   void refreshDayNotesSourceEnabled()
-  input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => { void refreshDayNotesSourceEnabled() })
   const standardCalendarReader = createStandardMonthPageReader({
     database: input.database,
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
@@ -171,6 +174,35 @@ export function wireCalendarReadings(input: Readonly<{
         })
       })
     }
+  })
+  // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
+  // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
+  const narwhalHolidaysJob = registerNarwhalHolidaysJob(input.jobRuntime, {
+    database: input.database,
+    // 平台代理感知 fetch：产品代码不直接调全局 fetch（守卫盯着这一点）。
+    request: async ({ url, headers }) => {
+      const response = await getPlatformFetch()(url, { headers, redirect: 'error' })
+      const text = await response.text()
+      let body: unknown = text
+      try { body = JSON.parse(text) } catch { /* 非 JSON 交给解析器判 shape-invalid */ }
+      return { status: response.status, body }
+    },
+    // 密钥与 Narwhal 日历同一条（挂在第一 feed 上）；这一层只借出口，不缓存。
+    readApiKey: async () => (await input.intelligenceModule.sourceCredentials.getByRef(narwhalCalendarCredentialRef))?.apiKey,
+    isSourceEnabled: async () => (await input.intelligenceModule.sourceProfileStore.listProfiles())
+      .find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true,
+    ...(input.log === undefined ? {} : { log: input.log }),
+    announce: (message) => {
+      input.log?.('info', 'macro-calendar.job-registered', { message })
+      console.warn(message)
+    }
+  })
+  void narwhalHolidaysJob.syncSchedule()
+    .then((registered) => registered ? narwhalHolidaysJob.runtime.run() : undefined)
+    .catch(() => undefined)
+  input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => {
+    void refreshDayNotesSourceEnabled()
+    void narwhalHolidaysJob.syncSchedule()
   })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
