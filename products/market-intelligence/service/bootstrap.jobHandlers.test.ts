@@ -111,6 +111,9 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   // 分析线的收尸作业（`SWEEP_STALLED_ANALYSIS_RUNS_JOB`）：它确实在注册面上，
   // 快照没登记就会红——补上是让快照与注册面一致，不是放宽断言。
   'market-intelligence.sweepStalledAnalysisRuns',
+  // 发布落地后的一次性同步（2026-11-25）：BEA 作业 `updated` 时入队，**不进调度表**
+  // （一次性定义没有 `audience`）。不登记它，这条链路要等真机第一次发布才会被发现没接线。
+  'market-intelligence.syncLandedRelease',
   'market-intelligence.translateItems',
   'market-intelligence.verifyMarketAnalysisPredictions',
 ]
