@@ -72,6 +72,25 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      * **只插不改，失败行例外**（`where state='failed'`）：`ready` 是那一刻的账，失败只是标记、可重试。
      */
     execute("create table if not exists mi_macro_calendar_event_interpretation (event_key text not null, data_key text not null, locale text not null check(locale in ('zh-CN','en-US')), state text not null check(state in ('ready','failed')), text text, model_ref text, generated_at text not null, snapshot_hash text not null, evidence_scope_json text not null, failure_code text, primary key (event_key, data_key, locale)); create index if not exists idx_mi_calendar_interpretation_event on mi_macro_calendar_event_interpretation(event_key, locale, generated_at desc); insert or ignore into mi_macro_calendar_migrations(version) values (12)")
+    /**
+     * **R47：休市与法定假日按天落表**（技术方案 §2.1/§2.2）。版本 **22** 不是 13：
+     * 这个库里还有一批「数据迁移」占着 13–21（它们由启动归一各写各的 marker，不走本文件的 DDL），
+     * 真库 `mi_macro_calendar_migrations` 实测 15 条、max 21（2026-11-25 只读副本）。
+     * 于是本轮从 `max(源码 12, 真库 21) + 1 = 22` 起——R46（期权到期）同要 22，先落者占 22。
+     *
+     * 两个设计点，改之前先读技术方案：
+     * - `note_kind` 是**四值闭集**（休市 / 法定假日 / 半日市 / 延后开市）：半日市不是休市，
+     *   把它存成 `closed` 读侧就得靠 `day_type` 过滤，漏一处就把半日市画成全天休市。
+     * - `day` 存**源给的当地日历日**，不换成 UTC 日：把「周五 16:00 ET 收盘后」与「周六 UTC」
+     *   混成一天，正是这一列要避免的错。
+     */
+    execute("create table if not exists mi_calendar_day_notes (day text not null, scope_kind text not null check(scope_kind in ('exchange','country')), scope_code text not null, note_kind text not null check(note_kind in ('closed','holiday','early-close','late-open')), holiday_key text, holiday_name text, day_type text, status text, close_local text, open_local text, source_provider_id text not null, observed_at text not null, primary key (day, scope_kind, scope_code, note_kind)); create index if not exists idx_mi_calendar_day_notes_month on mi_calendar_day_notes(day)")
+    /**
+     * **「这一年拉成功了吗」单独一张表**（技术方案 §2.2）：`dayNotesState` 由它算，不由「有没有行」算。
+     * 少了这张表，「这一年一次都没拉到」与「这一年确实没有休市」就分不开——前者会被画成「今天开市」。
+     * `failed` 不删旧行：旧年的休市照常显示，只是这一年退回「读不到」。
+     */
+    execute("create table if not exists mi_calendar_day_note_fetch (year integer not null, scope_kind text not null check(scope_kind in ('exchange','country')), scope_code text not null, state text not null check(state in ('ok','failed')), failure_code text, fetched_at text not null, primary key (year, scope_kind, scope_code, fetched_at)); insert or ignore into mi_macro_calendar_migrations(version) values (22)")
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }

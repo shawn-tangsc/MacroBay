@@ -210,6 +210,10 @@
       "count": 2,
       "why": "新源自己的采集/装配：provider id 是它的数据"
     },
+    "service/intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy.ts": {
+      "count": 2,
+      "why": "R47 新源（休市与法定假日）：源 id 与 provider id 的唯一定义处，三张注册表与读侧都从这里取；不是按源分支的读数逻辑"
+    },
     "service/intelligence/macro-calendar/rendering/marketCalendarEventSourceWritesRead.ts": {
       "count": 2,
       "why": "#47 的详情读口：两块各是一条来源记录，来源 id 是这一块的身份，必须在查询里写出来（这里只读，不做来源分支判断）。"
