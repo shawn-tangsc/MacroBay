@@ -129,6 +129,6 @@ export function startCalendarStandardRows(input: Readonly<{
     ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
   })
   const readSeries = (metricKey: string) => readFredSeriesByPeriod(metricKey, input.fredObservations())
-  void scheduleReleaseValueRefresh({ database: input.database, after: input.after, readSeries })
+  // 启动**不**回刷（架构师 2026-11-25）：修订只在官方发布落地时按那一期重读，扫全表会打爆额度。
   return () => scheduleReleaseValueRefresh({ database: input.database, readSeries })
 }

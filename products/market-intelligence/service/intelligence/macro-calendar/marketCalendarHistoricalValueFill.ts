@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { fredSeriesFor } from './fredIndicatorYoY'
-import { hashIncomingValues, recordCalendarValueRevision } from './marketCalendarValueRevisionAudit'
+import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
 
 /**
  * **历史补值**（管欠账，管未来的是补值扫描）。
@@ -65,16 +65,14 @@ export async function fillHistoricalReleaseValues(database: DatabaseSync, input:
 }>): Promise<HistoricalValueFillReport> {
   const rows = openReleaseRowsAwaitingValue(database, input.today)
   /**
-   * **状态与 `value_state` 都由「这次到底拿到值没有」决定**（Chief 2026-11-19）：
-   * 拿到非空 `actual` 才写 `present` + 推进 `published`；拿到**空值**（FRED `pc1` 在 2026-10 就是空）
-   * 只写 `missing`，**不推进状态**——否则读者看到「已发布 + 无值」，而事实是「源没给这一期」。
+   * **值这一半全部走唯一写入端**（架构师 2026-11-25）：字段级判定与审计在
+   * `calendarStandardValueMerge`，行写入走 `upsertCalendarStandardRow`——
+   * 原来这里直接 `update … set values_json = ?` 只写 actual，会把同行的 previous/consensus 抹掉，
+   * 而且拒绝覆盖的证据（`keep:*`）在这里无处可留。
+   *
+   * 追加值只给 `actual`：补的就是这一期缺的实际值；其余字段由 upsert 的 `json_patch` 逐字段保留。
    */
-  const updateWithValue = database.prepare(`update ${calendarStandardTablePolicy.eventsTable}
-    set status = 'published', value_state = 'present', values_json = ?, observed_at = ?
-    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?`)
-  const updateWithoutValue = database.prepare(`update ${calendarStandardTablePolicy.eventsTable}
-    set value_state = 'missing', values_json = ?, observed_at = ?
-    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?`)
+
   const skips = emptySkips()
   const maximumReads = input.maximumReads ?? 40
   const seen = new Map<string, { period: string; value: string } | undefined>()
@@ -95,17 +93,84 @@ export async function fillHistoricalReleaseValues(database: DatabaseSync, input:
     if (reading === undefined) { skips['no-observation'] += 1; continue }
     // 期次严格相等：`2026-10` 只认 `2026-10`（季度码取前 7 位比较）。
     if (!reading.period.startsWith(row.period_key.slice(0, 7))) { skips['period-mismatch'] += 1; continue }
-    const valuesJson = JSON.stringify({ actual: reading.value })
     const hasValue = typeof reading.value === 'string' && reading.value.trim() !== ''
-    const update = hasValue ? updateWithValue : updateWithoutValue
     if (!hasValue) skips['empty-value'] = (skips['empty-value'] ?? 0) + 1
-    update.run(valuesJson, new Date(input.nowMs).toISOString(),
-      row.country_code, row.metric_key, row.period_key, row.first_scheduled_date)
+    writeOfficialSeriesValue(database, {
+      countryCode: row.country_code, metricKey: row.metric_key, periodKey: row.period_key,
+      firstScheduledDate: row.first_scheduled_date
+    }, hasValue ? reading.value : undefined, input.nowMs)
     if (hasValue) filled += 1
   }
   return { scanned: rows.length, filled, skipped: skips }
 }
 
+
+
+/**
+ * **官方序列值落库的唯一一段**：补值与修订回刷都走它。
+ *
+ * 值这一半完全交给 `calendarStandardValueMerge`（判定 + 审计），行写入走
+ * `upsertCalendarStandardRow`——唯一的写入口。追加值只给 `actual`，其余字段由 upsert 的
+ * `json_patch` 逐字段保留（原来这里直接 `update … set values_json = ?` 只写 actual，
+ * 会把同行的 previous/consensus 抹掉，且拒绝覆盖的证据无处可留）。
+ */
+function writeOfficialSeriesValue(database: DatabaseSync, target: Readonly<{
+  countryCode: string; metricKey: string; periodKey: string; firstScheduledDate: string
+}>, value: string | undefined, nowMs: number): boolean {
+  const row = database.prepare(`select scheduled_date, scheduled_at, time_precision, identity_kind, source_label,
+    series_id, importance, values_json, source_provider_id, source_event_id, parser_version, first_seen_at
+    from ${calendarStandardTablePolicy.eventsTable}
+    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ? limit 1`)
+    .get(target.countryCode, target.metricKey, target.periodKey, target.firstScheduledDate) as
+      Readonly<Record<string, string | null>> | undefined
+  if (row === undefined) return false
+  const existingValues = (() => {
+    try { return JSON.parse(String(row.values_json ?? '{}')) as Partial<Record<'actual' | 'previous' | 'consensus', string>> }
+    catch { return {} }
+  })()
+  const observedAt = new Date(nowMs).toISOString()
+  const identity = {
+    countryCode: target.countryCode, metricKey: target.metricKey, periodKey: target.periodKey,
+    firstScheduledDate: target.firstScheduledDate
+  }
+  const plan = planCalendarStandardValueMerge({
+    database, providerId: officialSeriesRefreshWriterId, sourceEventId: String(row.source_event_id ?? ''),
+    parserVersion: officialSeriesRefreshParserVersion, observedAt, identity,
+    incoming: { actual: value }, existingValues, fields: ['actual'],
+    ...(value === undefined ? {} : { status: 'published' as const })
+  })
+  upsertCalendarStandardRow(database, {
+    countryCode: target.countryCode, metricKey: target.metricKey, periodKey: target.periodKey,
+    scheduledDate: String(row.scheduled_date), firstScheduledDate: target.firstScheduledDate,
+    ...(row.scheduled_at === null ? {} : { scheduledAt: String(row.scheduled_at) }),
+    timePrecision: row.time_precision === 'minute' ? 'minute' : 'date',
+    ...(value === undefined ? {} : { status: 'published' as const }),
+    ...(row.identity_kind === 'source' ? { identityKind: 'source' as const } : {}),
+    ...(row.source_label === null ? {} : { sourceLabel: String(row.source_label) }),
+    ...(row.series_id === null ? {} : { seriesId: String(row.series_id) }),
+    ...(row.importance === null ? {} : { importance: row.importance as 'high' | 'medium' | 'low' }),
+    valueState: plan.valueState,
+    valuesJson: JSON.stringify(plan.values),
+    sourceProviderId: String(row.source_provider_id), sourceEventId: String(row.source_event_id),
+    parserVersion: String(row.parser_version), observedAt, firstSeenAt: String(row.first_seen_at)
+  })
+  recordCalendarStandardValueAudit({
+    database, providerId: officialSeriesRefreshWriterId, sourceEventId: String(row.source_event_id),
+    parserVersion: officialSeriesRefreshParserVersion, observedAt, identity, incoming: { actual: value }, plan,
+    fields: ['actual']
+  })
+  /**
+   * 状态推进是**生命周期**，不是值合并：`upsertCalendarStandardRow` 的冲突分支不写 `status`
+   * （它只合并值、来源与时刻），所以「拿到实际值 → published」这一步仍由这里显式做。
+   * 拿不到值时不推进（源没给这一期 ≠ 我们没写）。
+   */
+  if (value !== undefined) {
+    database.prepare(`update ${calendarStandardTablePolicy.eventsTable} set status = 'published'
+      where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?`)
+      .run(target.countryCode, target.metricKey, target.periodKey, target.firstScheduledDate)
+  }
+  return true
+}
 
 /** 官方序列回刷官方源的写入方：**不是**某个采集源，是 FRED 这条官方序列（审计里要认得出它）。 */
 export const officialSeriesRefreshWriterId = 'fred-rates-liquidity' as const
@@ -119,41 +184,36 @@ export type ReleaseValueRefreshReport = Readonly<{
 }>
 
 /**
- * **修订回刷**：官方序列（FRED）已经修订了某期，库里那一行还是修订前的值 → 覆盖它，并留审计。
+ * **修订回刷**：官方序列（FRED）已经修订了刚发布的那一期，库里那一行还是修订前的值 → 覆盖它。
  *
- * 为什么必须有这一笔（用户 2026-11-25 报卡片数据不对，Chief 定性为缺陷）：BEA 每期发布都会
- * 回溯修订前几个月（今晚这次是 4–9 月），而「历史补值」只填空行——**已经存下来的值从来不刷新**，
- * 于是 2026-09 年率在库里永远停在 3.64887（3.6%），官方修订后是 3.66925（3.7%）。
+ * 为什么是「刚发布那一期」而不是全表比差（架构师 2026-11-25）：补值原来打算在启动时扫全表
+ * 逐行比差，那是 5 次/60 秒的额度下必然炸掉的读法。**信号只有一处**：官方发布对同一期的
+ * 第二次写入（BEA 腿今晚 13:31Z 那两条）——发布落地时只对**那一期**重读一次序列。
  *
- * 四条口径：
- * 1. **只回刷已经发布、且已有 actual 的行**：空行仍归历史补值，两条链路不抢同一行；
- * 2. **按指标批量读一次序列**（`readSeries`），一条指标十几期共用一次请求，不按期次逐条问；
- * 3. **值没变不动**：审计层 `write` 且前后相同直接不落行，跑两遍第二遍 `refreshed: 0`；
- * 4. **覆盖留审计**：`value_before` / `value_after` / `decision='write'` / 写入方是官方序列 id，
- *    读者在详情里能查到「这一格什么时候被谁改过」。
- *
- * 读不到（请求失败）不算「值没变」：那一段直接跳过并计入 `skipped['read-failed']`，
- * 下一轮再试——不许把「读不到」写成「一致」。
+ * 覆盖走 `writeOfficialSeriesValue`：判定与审计在 `calendarStandardValueMerge`、行写入在
+ * `upsertCalendarStandardRow`，与补值同一条路；状态保持 `published`（不许为了重填改回
+ * `backfilling`，界面会闪）。
  */
-export async function refreshPublishedReleaseValues(database: DatabaseSync, input: Readonly<{
+export async function refreshReleaseValuesForPeriod(database: DatabaseSync, input: Readonly<{
+  period: string
   readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
   nowMs: number
-  maximumSeries?: number
+  metricKeys?: readonly string[]
   onError?: (message: string) => void
 }>): Promise<ReleaseValueRefreshReport> {
+  const period = input.period.slice(0, 7)
   const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, values_json
     from ${calendarStandardTablePolicy.eventsTable}
-    where row_kind = 'release' and status = 'published'
+    where row_kind = 'release' and status = 'published' and substr(period_key, 1, 7) = ?
       and json_extract(values_json, '$.actual') is not null
-      and trim(cast(json_extract(values_json, '$.actual') as text)) <> ''`).all() as unknown as ReadonlyArray<{
+      and trim(cast(json_extract(values_json, '$.actual') as text)) <> ''`).all(period) as unknown as ReadonlyArray<{
         country_code: string; metric_key: string; period_key: string; first_scheduled_date: string; values_json: string
       }>
-  const skips: Record<string, number> = { 'no-series': 0, 'read-failed': 0, 'no-observation': 0, 'period-mismatch': 0 }
-  const update = database.prepare(`update ${calendarStandardTablePolicy.eventsTable}
-    set values_json = json_set(values_json, '$.actual', ?), observed_at = ?
-    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?`)
+  const skips: Record<string, number> = { 'no-series': 0, 'read-failed': 0, 'no-observation': 0 }
+  const wanted = input.metricKeys === undefined ? undefined : new Set(input.metricKeys)
   const byMetric = new Map<string, typeof rows[number][]>()
   for (const row of rows) {
+    if (wanted !== undefined && !wanted.has(row.metric_key)) continue
     if (fredSeriesFor(row.metric_key) === undefined) { skips['no-series'] = (skips['no-series'] ?? 0) + 1; continue }
     const bucket = byMetric.get(row.metric_key)
     if (bucket === undefined) byMetric.set(row.metric_key, [row])
@@ -162,11 +222,7 @@ export async function refreshPublishedReleaseValues(database: DatabaseSync, inpu
   let scanned = 0
   let refreshed = 0
   let unchanged = 0
-  let seriesRead = 0
-  const maximumSeries = input.maximumSeries ?? 12
   for (const [metricKey, bucket] of byMetric) {
-    if (seriesRead >= maximumSeries) break
-    seriesRead += 1
     let series: ReadonlyMap<string, string>
     try {
       series = await input.readSeries(metricKey)
@@ -175,28 +231,28 @@ export async function refreshPublishedReleaseValues(database: DatabaseSync, inpu
       input.onError?.(`官方序列回刷读取失败：${(error as Error)?.message ?? 'unknown'}`)
       continue
     }
-    const seriesId = fredSeriesFor(metricKey)?.seriesId ?? metricKey
     for (const row of bucket) {
       scanned += 1
-      const period = row.period_key.slice(0, 7)
       const officialValue = series.get(period)
       if (officialValue === undefined) { skips['no-observation'] = (skips['no-observation'] ?? 0) + 1; continue }
       const stored = (JSON.parse(row.values_json) as { actual?: unknown }).actual
-      const before = typeof stored === 'string' ? stored : null
-      if (before === officialValue) { unchanged += 1; continue }
-      const observedAt = new Date(input.nowMs).toISOString()
-      update.run(officialValue, observedAt, row.country_code, row.metric_key, row.period_key, row.first_scheduled_date)
-      recordCalendarValueRevision(database, {
-        countryCode: row.country_code === 'USA' ? 'US' : row.country_code, metricKey, periodKey: row.period_key,
-        firstScheduledDate: row.first_scheduled_date, field: 'actual', valueBefore: before, valueAfter: officialValue,
-        decision: 'write', providerId: officialSeriesRefreshWriterId,
-        sourceEventId: `${seriesId}|${period}`, parserVersion: officialSeriesRefreshParserVersion,
-        observedAt, incomingHash: hashIncomingValues({ actual: officialValue })
-      })
+      if (typeof stored === 'string' && stored === officialValue) { unchanged += 1; continue }
+      writeOfficialSeriesValue(database, {
+        countryCode: row.country_code, metricKey: row.metric_key, periodKey: row.period_key,
+        firstScheduledDate: row.first_scheduled_date
+      }, officialValue, input.nowMs)
       refreshed += 1
     }
   }
   return { scanned, refreshed, unchanged, skipped: skips }
+}
+
+/** 发布落地时**那一期**是哪个：只读最新一条已发布的官方发布修订，不做全表扫。 */
+export function landedReleasePeriod(database: DatabaseSync): string | undefined {
+  const row = database.prepare(`select period_key from mi_macro_calendar_revisions
+    where lifecycle_state = 'released' and revision_kind = 'official-release'
+    order by detected_at_ms desc limit 1`).get() as { period_key?: string } | undefined
+  return row?.period_key?.slice(0, 7)
 }
 
 /** 启动入口：带迁移标记，只跑一次；失败不留半标记（与回放同一套语义）。 */

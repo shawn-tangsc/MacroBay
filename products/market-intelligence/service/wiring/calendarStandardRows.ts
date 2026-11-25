@@ -20,7 +20,7 @@ import { fixCalendarEventCountries } from '../intelligence/macro-calendar/market
 import { fixFomcEventTypes } from '../intelligence/macro-calendar/marketCalendarFomcEventTypeFix'
 import { ensureReleaseStatusCheckExtended } from '../intelligence/macro-calendar/marketCalendarReleaseStatusMigration'
 import { reconcileExpiredReleaseStatuses } from '../intelligence/macro-calendar/marketCalendarReleaseStatusReconcile'
-import { ensureHistoricalValuesFilled, refreshPublishedReleaseValues } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
+import { ensureHistoricalValuesFilled, landedReleasePeriod, refreshReleaseValuesForPeriod } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
 import { fillStandardSeriesIds } from '../intelligence/macro-calendar/marketCalendarStandardSeriesIdFill'
 import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/macro-calendar/marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
@@ -58,33 +58,31 @@ export function scheduleHistoricalValueFill(input: Readonly<{
 
 
 /**
- * **官方序列修订回刷**的接线：启动一次 + 每次官方发布落地后一次。
+ * **官方序列修订回刷**的接线：只在官方发布落地后跑，**启动不扫全表**（架构师 2026-11-25）。
  *
- * 为什么要第二个入口（用户 2026-11-25）：修订值和发布是同一件事的两半——BEA 今晚一次修订了
- * 4–9 月，只挂启动链就要等下次重启才生效，而读者当晚就在看那一页。发布落地后同笔回刷，
- * 读者不需要重启。两条入口共用 `refreshPublishedReleaseValues`，不各写一份规则。
+ * 信号只有一处：发布作业 `updated` → 取刚刚落地那一期 → 只对那一期重读序列。
+ * 为什么不能挂启动：启动扫全表逐行比差是 5 次/60 秒额度下必然炸掉的读法；而修订本来就跟着发布来。
  *
- * 失败不阻断：回刷失败只留一行日志，下一次发布或下一次启动会再试（读不到 ≠ 值没变）。
+ * 失败不阻断：回刷失败只留一行日志，下一次发布会再试（读不到 ≠ 值没变）。
  */
 export function scheduleReleaseValueRefresh(input: Readonly<{
   database: DatabaseSync
-  after?: Promise<unknown>
   readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
+  nowMs?: number
 }>): Promise<void> {
-  const run = async (): Promise<void> => {
-    const report = await refreshPublishedReleaseValues(input.database, {
-      readSeries: input.readSeries,
-      nowMs: Date.now(),
-      onError: (message) => console.warn(`[macro-calendar] 官方序列回刷：${message}`)
+  const period = landedReleasePeriod(input.database)
+  if (period === undefined) return Promise.resolve()
+  return refreshReleaseValuesForPeriod(input.database, {
+    period, readSeries: input.readSeries, nowMs: input.nowMs ?? Date.now(),
+    onError: (message) => console.warn(`[macro-calendar] 官方序列回刷：${message}`)
+  })
+    .then((report) => {
+      if (report.scanned > 0) {
+        console.warn(`[macro-calendar] 官方序列回刷（${period}）：扫描 ${report.scanned} 行、覆盖 ${report.refreshed}、一致 ${report.unchanged}、跳过 ${JSON.stringify(report.skipped)}`)
+      }
     })
-    if (report.scanned > 0) {
-      console.warn(`[macro-calendar] 官方序列回刷：扫描 ${report.scanned} 行、覆盖 ${report.refreshed}、一致 ${report.unchanged}、跳过 ${JSON.stringify(report.skipped)}`)
-    }
-  }
-  return (input.after === undefined ? run() : input.after.then(run))
     .catch((error: unknown) => console.warn(`[macro-calendar] 官方序列回刷失败（已忽略，下次重试）：${(error as Error)?.message ?? 'unknown'}`))
 }
-
 /**
  * 启动时把**本月与下月**的官方发布写进标准表。
  *
