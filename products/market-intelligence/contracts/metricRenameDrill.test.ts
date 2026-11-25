@@ -40,6 +40,61 @@ const CONSUMER_FILES = [
   'desktop/pages/intelligence/useCalendarCardData.ts'
 ] as const
 
+/**
+ * 数据表名单：这 12 个码出现在这些文件里是「关于这个码的事实」，不是抄件——改名时它们各改一行，
+ * 那是事实表的正常维护，不是消费者。
+ *
+ * **`calendarFeedRegistry.ts`（2026-11-25 登记）**：它是「每条 feed 的事实」登记表（谁发布什么、
+ * 排期、能力、可见性）。`notPublishedMetricKeys` 写明 BEA 那条 feed **不发布**哪两个 PCE 月率码，
+ * 这个字段有两个行为读取方：`marketCalendarHistoricalValueFill` 靠它判哪两格要由 FRED 补值，
+ * `calendarFeedRegistry.test` 断言这两条码必须在标准码表里。它不按码取数（不是消费者），
+ * 也不回答「这个码叫什么」（不是名称映射的抄件）——它回答的是「这条 feed 发布什么」。
+ *
+ * 名单每加一行都要能被复核，只有两种正当形式：
+ * 1. 同笔配一条专用反向用例，证明那个文件确实该在这个名单里；
+ * 2. **那个文件自己有一条「按码声明的正好是这几个」的精确断言**——多加一个码就必须改那条断言，
+ *    是一次看得见的动作。`calendarFeedRegistry.test.ts` 的「声明恰好等于这两个 PCE 月率码」
+ *    就是第 2 种：`notPublishedMetricKeys` 一旦多一条，那条断言先红。
+ * `calendarFeedRegistry.ts` 走的是第 2 种，所以这一笔没有再补一条专用反向用例——这不是放宽判据，
+ * 而是「加码」本身已经被一条断言钉住。判据函数本身由下面 `still flags a code kept in a file
+ * outside the data tables` 那条夹具守住。将来若这个文件里出现**按码的条件逻辑**（不是声明），
+ * 那不是再往名单加一行的事：那段逻辑要拆出去。
+ */
+const DATA_TABLES = new Set<string>([
+  'contracts/metricKeyConcept.ts',
+  'service/intelligence/macro-calendar/macroIndicatorCardGroups.ts',
+  'service/intelligence/macro-calendar/marketCalendarCodeNames.ts',
+  'service/intelligence/macro-calendar/marketCalendarDisplayNameTables.ts',
+  'service/intelligence/macro-calendar/marketCalendarMetricIdentity.ts',
+  'service/intelligence/macro-calendar/marketCalendarNarwhalMeasureKeys.ts',
+  'service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts',
+  'service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts',
+  'service/intelligence/macro-calendar/fredIndicatorYoY.ts',
+  'service/intelligence/macro-calendar/coreIndicatorValueSources.ts',
+  'service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts',
+  'service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts',
+  // feed 事实表：某条 feed 不发布哪些码（只做否定声明，不做映射）
+  'service/intelligence/macro-calendar/calendarFeedRegistry.ts'
+])
+
+/**
+ * 判据本体：返回写在数据表之外的卡片码。正向扫描与反向用例走**同一条**判据——
+ * 名单换了、夹具换了，判据本身不动。
+ */
+function codesOutsideDataTables(
+  sources: ReadonlyMap<string, string>,
+  allowed: ReadonlySet<string> = DATA_TABLES
+): string[] {
+  const offenders: string[] = []
+  for (const key of MACRO_INDICATOR_CARD_KEYS) {
+    for (const [relative, source] of sources) {
+      if (!source.includes(`'${key}'`)) continue
+      if (!allowed.has(relative)) offenders.push(`${relative}: ${key}`)
+    }
+  }
+  return [...new Set(offenders)]
+}
+
 describe('守卫 D：换码后消费者一处都不用改', () => {
   it('没有消费者把卡片 12 个码写死', () => {
     const offenders: string[] = []
@@ -58,31 +113,27 @@ describe('守卫 D：换码后消费者一处都不用改', () => {
    * （今晚那次就是这样漏的）。**设置页与卡片读数都不在名单里**：它们只读派生的码表。
    */
   it('keeps the twelve codes inside the data tables, not in consumers', () => {
-    const allowed = new Set<string>([
-      'contracts/metricKeyConcept.ts',
-      'service/intelligence/macro-calendar/macroIndicatorCardGroups.ts',
-      'service/intelligence/macro-calendar/marketCalendarCodeNames.ts',
-      'service/intelligence/macro-calendar/marketCalendarDisplayNameTables.ts',
-      'service/intelligence/macro-calendar/marketCalendarMetricIdentity.ts',
-      // 同一张表搬了家、不是新开一张：Narwhal 的 measure → 码 那 132 条 2026-11-21 从
-      // `marketCalendarMetricIdentity.ts` 抽成纯数据模块（文件体积门禁），全仓只有这一份。
-      'service/intelligence/macro-calendar/marketCalendarNarwhalMeasureKeys.ts',
-      'service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts',
-      'service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts',
-      'service/intelligence/macro-calendar/fredIndicatorYoY.ts',
-      'service/intelligence/macro-calendar/coreIndicatorValueSources.ts',
-      'service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts',
-      'service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts'
+    expect(codesOutsideDataTables(productionSources()),
+      '这些文件既不是数据表，也不是那唯一一处名称映射——又一处按码建的表').toEqual([])
+  })
+
+  /**
+   * 反向：同一份判据，把码写进**白名单之外**的文件，必须红。
+   *
+   * 为什么必须有这条：判据是「码只许住在这张名单里」，那么名单每加一行都要能证明
+   * 「加进去的是数据表，不是把守卫变瞎」。这里用内存夹具走同一条判据：夹具在名单外 → 点名红；
+   * 把同一个文件临时算进名单 → 绿。差别只在名单，判据没动。
+   */
+  it('still flags a code kept in a file outside the data tables', () => {
+    const probe = new Map<string, string>([
+      ['service/intelligence/macro-calendar/someFutureTable.ts', "export const rows = ['US.PCE.SA.MOM']"]
     ])
-    const offenders: string[] = []
-    for (const key of MACRO_INDICATOR_CARD_KEYS) {
-      for (const [relative, source] of productionSources()) {
-        if (!source.includes(`'${key}'`)) continue
-        if (!allowed.has(relative)) offenders.push(`${relative}: ${key}`)
-      }
-    }
-    expect([...new Set(offenders)].join('\n'),
-      '这些文件既不是数据表，也不是那唯一一处名称映射——又一处按码建的表').toBe('')
+    expect(codesOutsideDataTables(probe)).toEqual([
+      'service/intelligence/macro-calendar/someFutureTable.ts: US.PCE.SA.MOM'
+    ])
+    expect(codesOutsideDataTables(probe, new Set([
+      'service/intelligence/macro-calendar/someFutureTable.ts'
+    ]))).toEqual([])
   })
 })
 
