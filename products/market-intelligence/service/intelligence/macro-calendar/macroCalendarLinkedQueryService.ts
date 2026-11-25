@@ -2,16 +2,26 @@ import { randomUUID } from 'node:crypto'
 import type { MacroEconomicCalendarMonthResult } from './macroEconomicCalendarQueryService'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, marketCalendarPublicPolicy,
-  type MarketCalendarEvent, type MarketCalendarOfficialLink, type MarketCalendarPage, type MarketCalendarQuery,
-  type MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+  type MarketCalendarDayNote, type MarketCalendarEvent, type MarketCalendarOfficialLink, type MarketCalendarOptionsExpiry,
+  type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 // Design 122: three bounded batches, ephemeral pagination; no archive/history reads.
 export const MacroCalendarLinkedQueryPolicy = Object.freeze({ maximumEvents: 3000, maximumPages: 3000,
   maximumContexts: 16, contextLifetimeMs: 60_000 })
+type CalendarDayNotesState = typeof marketCalendarPublicPolicy.dayNotesStates[number]
 type SafeOfficialQuery = { queryMonth: (input: { month: string; asOf: string }) => MacroEconomicCalendarMonthResult }
 export type SafeMarketQuery = { queryMonth: (input: MarketCalendarQuery, observe?: (event: MarketCalendarEvent, evidence: { providerId: string; descriptorId: string; locale: string; evidenceHash: string; sourceEventId: string; indicatorId: string | null }) => void) => unknown }
 type Context = { query: Omit<MarketCalendarQuery, 'cursor'>; events: readonly MarketCalendarEvent[];
-  sources: readonly MarketCalendarSource[]; offset: number; createdAt: number }
+  sources: readonly MarketCalendarSource[]; offset: number; createdAt: number
+  /**
+   * 月级字段（不是事件、也不进分页）：休市标记与三态、期权到期规模、数据起点。
+   * **只从第一页取一份**存进 Context，之后每页都从这份取——同一次读的属性，各页同值；
+   * 每页各取一份，翻到某一页就可能忽然说「读不到」或者丢掉短词。
+   */
+  dayNotes?: readonly MarketCalendarDayNote[]
+  dayNotesState?: CalendarDayNotesState
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
+  dataStartDate?: string | null }
 
 /** Main-only composition. No partial page is linked before the selected batches finish. */
 export function createMacroCalendarLinkedQueryService(deps: {
@@ -25,7 +35,18 @@ export function createMacroCalendarLinkedQueryService(deps: {
   function deliver(context: Context): MarketCalendarPage {
     let offset = context.offset
     const events: MarketCalendarEvent[] = []
-    const base = { state: 'available' as const, ...context.query, sources: context.sources }
+    /**
+     * 月级字段必须跟着走：它们是**同一次读**的属性，不是分页的一部分。
+     * 以前这里只搬 `events` / `sources`，`dayNotes` / `dayNotesState` / `optionsExpiry` / `dataStartDate`
+     * 被整块丢掉，而契约把它们当可选——于是它们静默消失：月格没有短词、也没有「读不到」那句
+     * （真机缺陷 2026-11-26）。缺席与「带了个 undefined」是两件事（后者会让校验判整页不可用），
+     * 所以逐个字段只在有值时展开。
+     */
+    const base = { state: 'available' as const, ...context.query, sources: context.sources,
+      ...(context.dayNotes === undefined ? {} : { dayNotes: context.dayNotes }),
+      ...(context.dayNotesState === undefined ? {} : { dayNotesState: context.dayNotesState }),
+      ...(context.optionsExpiry === undefined ? {} : { optionsExpiry: context.optionsExpiry }),
+      ...(context.dataStartDate === undefined ? {} : { dataStartDate: context.dataStartDate }) }
     const cursor = randomUUID()
     while (offset < context.events.length && events.length < marketCalendarPublicPolicy.maximumEvents) {
       const next = context.events[offset]!
@@ -58,6 +79,8 @@ export function createMacroCalendarLinkedQueryService(deps: {
         const events: MarketCalendarEvent[] = []
         const evidenceByEvent = new Map<string, unknown>()
         let sources: readonly MarketCalendarSource[] | undefined
+        /** 月级字段：只认第一页那一份（`pages === 1` 时抓，之后不再覆盖）。 */
+        let monthLevel: Pick<Context, 'dayNotes' | 'dayNotesState' | 'optionsExpiry' | 'dataStartDate'> = {}
         const seenCursors = new Set<string>(), seenEvents = new Set<string>()
         let cursor: string | undefined
         let pages = 0
@@ -68,6 +91,14 @@ export function createMacroCalendarLinkedQueryService(deps: {
           if (sources && JSON.stringify(sources) !== JSON.stringify(page.sources)) return unavailable()
           sources = page.sources
           if (++pages > policy.maximumPages || events.length + page.events.length > policy.maximumEvents) return unavailable()
+          if (pages === 1) {
+            monthLevel = {
+              ...(page.dayNotes === undefined ? {} : { dayNotes: page.dayNotes }),
+              ...(page.dayNotesState === undefined ? {} : { dayNotesState: page.dayNotesState }),
+              ...(page.optionsExpiry === undefined ? {} : { optionsExpiry: page.optionsExpiry }),
+              ...(page.dataStartDate === undefined ? {} : { dataStartDate: page.dataStartDate })
+            }
+          }
           for (const event of page.events) {
             if (seenEvents.has(event.eventKey)) return unavailable()
             seenEvents.add(event.eventKey)
@@ -90,7 +121,7 @@ export function createMacroCalendarLinkedQueryService(deps: {
           const unique = link && candidates.filter(items => items.some(item => item.officialEventKey === link.officialEventKey)).length === 1
           return unique ? { ...event, officialLink: link } : event
         })
-        return deliver({ query, events: projected, sources: sources!, offset: 0, createdAt: now() })
+        return deliver({ query, events: projected, sources: sources!, offset: 0, createdAt: now(), ...monthLevel })
       } catch { return unavailable() }
     }
   })

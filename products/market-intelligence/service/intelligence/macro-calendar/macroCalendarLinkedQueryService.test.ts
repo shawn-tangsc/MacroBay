@@ -78,4 +78,39 @@ describe('linked calendar query composition', () => {
     expect(calls).toContainEqual({ month: query.month, asOf: query.asOf })
     expect(calls).toContainEqual(query)
   })
+
+  /**
+   * 月级字段一次都不能丢（真机缺陷 2026-11-26：11-26 没有「美股休市」、11-27 没有「美股半日市」、
+   * 期权到期在月格上的数也没有）。这条组合查询把月页重建成新对象，`{ ...base, events }` 只搬了
+   * 事件与来源，`dayNotes` / `dayNotesState` / `optionsExpiry` / `dataStartDate` 全被丢掉；
+   * 契约把它们当**可选**，所以校验照样通过——静默消失，既不报错也不说「读不到」。
+   *
+   * 两个判据：
+   * 1. 四个字段原样出现在组合出去的那一页；
+   * 2. **只用第一页那一份**：分页读第二页时即使第二页给了别的值，也不许换成第二页的
+   *    （同一次读的属性，各页同值；每页各取一份就会让某些页忽然说「读不到」或丢掉短词）。
+   */
+  it('carries the month-level fields from the first market page, and keeps that one copy across pages', async () => {
+    const firstPageCursor = '00000000-0000-4000-8000-000000000099'
+    const dayNotes = [{ day: '2026-09-11', closed: { exchange: 'XNYS' as const, dayType: 'full' } }]
+    const optionsExpiry = [{ day: '2026-09-25', state: 'not-collected' as const }]
+    const marketPage = (events: readonly MarketCalendarEvent[], extra: Record<string, unknown>, nextCursor?: string) =>
+      ({ ...page([...events], nextCursor), ...extra }) as MarketCalendarPage
+    const service = createMacroCalendarLinkedQueryService({
+      official: { queryMonth: () => ({ state: 'available', asOf: query.asOf, events: [official] }) },
+      market: { queryMonth: input => input.cursor
+        // 第二页故意给不同的值：它不该被用上（一次读只有一个三态、一份标记）。
+        ? marketPage([marketEvent(2)], { dayNotesState: 'unavailable', dataStartDate: null })
+        : marketPage([marketEvent(1)], { dayNotes, dayNotesState: 'available', optionsExpiry, dataStartDate: '2019-01-01' }, firstPageCursor) },
+      link: derivedLink
+    })
+    const result = await service.queryMonth(query)
+    if (result.state !== 'available') throw new Error('expected available')
+    expect(result.dayNotes).toEqual(dayNotes)
+    expect(result.dayNotesState).toBe('available')
+    expect(result.optionsExpiry).toEqual(optionsExpiry)
+    expect(result.dataStartDate).toBe('2019-01-01')
+    // 事件仍按两页合并，与字段无关。
+    expect(result.events.map(event => event.eventKey)).toEqual([marketEvent(1).eventKey, marketEvent(2).eventKey])
+  })
 })
