@@ -10,8 +10,10 @@
  * not expire: weekends, New Year's Day, Martin Luther King Jr. Day, Washington's Birthday, Good
  * Friday, Memorial Day, Juneteenth, Independence Day, Labor Day, Thanksgiving and Christmas, with
  * a Saturday holiday observed on the preceding Friday and a Sunday holiday on the following
- * Monday. Special one-off closings (a national day of mourning) are deliberately not modelled:
- * they move one session, and the brief's tolerance for a missing session covers them.
+ * Monday. Special one-off closings (a national day of mourning) and **early closes** are not
+ * modelled by the rules: the source table is the fact, the rules are the offline fallback
+ * (`UsEquityTradingDayClosures`). A session that ended at 13:00 must not be treated as still open
+ * at 14:00 -- that is what made a row missing its newest close look fresh.
  *
  * All day arithmetic is in UTC civil dates. The calendar's own time zone only decides when a US
  * cash session has finished for a real instant (`lastCompletedUsSession`); the day keys this
@@ -21,7 +23,7 @@
 export const tradingDayCalendarPolicy = Object.freeze({
   /** The exchange calendar the closing observations belong to. */
   timeZone: 'America/New_York',
-  /** The regular US cash close, in local time. Early closes are treated as a later finish. */
+  /** The regular US cash close, in local time. Early closes come from the closure table. */
   regularCloseHour: 16,
   calendarDatePattern: /^\d{4}-\d{2}-\d{2}$/,
   /** How far back a previous trading day is searched; no exchange closure is longer. */
@@ -42,6 +44,11 @@ export type UsEquityHolidayKey =
 
 const DAY_MS = 24 * 60 * 60 * 1_000
 
+/** 形状与 `basis` 在 `usEquityTradingDayClosures`（读表与算日子两边都依赖它，彼此不依赖）。 */
+export type { UsEquityTradingDayClosures } from './usEquityTradingDayClosures'
+export { tradingDayBasis } from './usEquityTradingDayClosures'
+import type { UsEquityTradingDayClosures } from './usEquityTradingDayClosures'
+
 /** The holiday a US trading date is closed for, or `undefined` on a session day. */
 export function usEquityHoliday(day: string): UsEquityHolidayKey | undefined {
   const instant = dayMs(day)
@@ -57,32 +64,40 @@ export function usEquityHoliday(day: string): UsEquityHolidayKey | undefined {
   return undefined
 }
 
-/** Whether a US cash session traded on this civil date. */
-export function isUsEquityTradingDay(day: string): boolean {
+/**
+ * Whether a US cash session traded on this civil date.
+ *
+ * `closures` hits first: a confirmed exchange closure is a fact, and the rules do not model the
+ * special closings (a national day of mourning) that the table does. An early close is still a
+ * trading day -- it belongs to `earlyClose`, not to `closed`.
+ */
+export function isUsEquityTradingDay(day: string, closures?: UsEquityTradingDayClosures): boolean {
   const instant = dayMs(day)
   if (instant === undefined) return false
   const weekday = new Date(instant).getUTCDay()
-  return weekday !== 0 && weekday !== 6 && usEquityHoliday(day) === undefined
+  if (weekday === 0 || weekday === 6) return false
+  if (closures?.closed.has(day) === true) return false
+  return usEquityHoliday(day) === undefined
 }
 
 /** The last trading day strictly before `day`; `undefined` only for an unreadable date. */
-export function previousUsEquityTradingDay(day: string): string | undefined {
+export function previousUsEquityTradingDay(day: string, closures?: UsEquityTradingDayClosures): string | undefined {
   const instant = dayMs(day)
   if (instant === undefined) return undefined
   for (let offset = 1; offset <= tradingDayCalendarPolicy.maximumLookbackDays; offset += 1) {
     const candidate = iso(instant - offset * DAY_MS)
-    if (isUsEquityTradingDay(candidate)) return candidate
+    if (isUsEquityTradingDay(candidate, closures)) return candidate
   }
   return undefined
 }
 
 /** The next trading day strictly after `day`; `undefined` only for an unreadable date. */
-export function nextUsEquityTradingDay(day: string): string | undefined {
+export function nextUsEquityTradingDay(day: string, closures?: UsEquityTradingDayClosures): string | undefined {
   const instant = dayMs(day)
   if (instant === undefined) return undefined
   for (let offset = 1; offset <= tradingDayCalendarPolicy.maximumLookbackDays; offset += 1) {
     const candidate = iso(instant + offset * DAY_MS)
-    if (isUsEquityTradingDay(candidate)) return candidate
+    if (isUsEquityTradingDay(candidate, closures)) return candidate
   }
   return undefined
 }
@@ -95,13 +110,13 @@ export function nextUsEquityTradingDay(day: string): string | undefined {
  * A value at or after `through` is zero rather than negative — an observation stamped later than
  * the expected session (an ETF row stamped when it was published) is not "ahead" of the calendar.
  */
-export function tradingDaysBetween(after: string, through: string): number {
+export function tradingDaysBetween(after: string, through: string, closures?: UsEquityTradingDayClosures): number {
   const start = dayMs(after)
   const end = dayMs(through)
   if (start === undefined || end === undefined || end <= start) return 0
   let count = 0
   for (let instant = start + DAY_MS; instant <= end; instant += DAY_MS) {
-    if (isUsEquityTradingDay(iso(instant))) count += 1
+    if (isUsEquityTradingDay(iso(instant), closures)) count += 1
   }
   return count
 }
@@ -111,22 +126,26 @@ export function tradingDaysBetween(after: string, through: string): number {
  *
  * The brief is generated at a morning hour, before the US session opens, so the answer is the
  * previous trading day — but reading the clock instead of assuming it keeps a late regeneration
- * from treating a session that has not closed as an expected observation. Early closes are not
- * modelled: waiting for the regular close can only make the brief accept an older close, never
- * invent a newer one.
+ * from treating a session that has not closed as an expected observation.
+ *
+ * **When the session ended comes from the closure table** (R47 §6.2): a confirmed early close ends
+ * at its own `close_local` (13:00 on the two half days of 2026), so 14:00 is after the close, not
+ * before it. Without a table the regular 16:00 applies and `basis` says `'rule'` — the rules do not
+ * know about early closes, and the old behaviour is the fallback rather than the truth.
  */
-export function lastCompletedUsSession(asOf: string): string | undefined {
+export function lastCompletedUsSession(asOf: string, closures?: UsEquityTradingDayClosures): string | undefined {
   const instant = Date.parse(asOf)
   if (!Number.isFinite(instant)) return undefined
   const local = easternParts(new Date(instant))
   if (local === undefined) {
-    return previousUsEquityTradingDay(iso(instant))
+    return previousUsEquityTradingDay(iso(instant), closures)
   }
-  const today = isUsEquityTradingDay(local.date)
-  const closed = local.hour >= tradingDayCalendarPolicy.regularCloseHour
+  const today = isUsEquityTradingDay(local.date, closures)
+  const closeMinutes = closeMinutesOf(local.date, closures)
+  const minutesNow = local.hour * 60 + local.minute
   // A trading day whose close has passed is the answer; otherwise step back over the weekend and
   // any holiday to the last session that really finished.
-  return today && closed ? local.date : previousUsEquityTradingDay(local.date)
+  return today && minutesNow >= closeMinutes ? local.date : previousUsEquityTradingDay(local.date, closures)
 }
 
 /**
@@ -135,12 +154,28 @@ export function lastCompletedUsSession(asOf: string): string | undefined {
  * `undefined` means the calendar could not judge the observation (an unparseable instant or day);
  * the caller then keeps its own staleness rule rather than inventing a verdict.
  */
-export function tradingSessionsBehind(observedAt: string, asOf: string): number | undefined {
+export function tradingSessionsBehind(
+  observedAt: string,
+  asOf: string,
+  closures?: UsEquityTradingDayClosures
+): number | undefined {
   const observedDay = observedAt.slice(0, 10)
   if (!tradingDayCalendarPolicy.calendarDatePattern.test(observedDay)) return undefined
-  const expected = lastCompletedUsSession(asOf)
+  const expected = lastCompletedUsSession(asOf, closures)
   if (expected === undefined) return undefined
-  return tradingDaysBetween(observedDay, expected)
+  return tradingDaysBetween(observedDay, expected, closures)
+}
+
+/**
+ * 收盘时刻：源给的就用源的（`13:00`），否则常规 16:00。**唯一一处**——调用点不许自己写时刻。
+ */
+function closeMinutesOf(day: string, closures: UsEquityTradingDayClosures | undefined): number {
+  const early = closures?.earlyClose.get(day)
+  if (early !== undefined) {
+    const [hour, minute] = early.split(':').map(Number)
+    if (Number.isInteger(hour) && Number.isInteger(minute)) return hour * 60 + minute
+  }
+  return tradingDayCalendarPolicy.regularCloseHour * 60
 }
 
 function dayMs(day: string): number | undefined {
@@ -154,18 +189,18 @@ function iso(instant: number): string {
   return new Date(instant).toISOString().slice(0, 10)
 }
 
-type EasternParts = Readonly<{ date: string; hour: number }>
+type EasternParts = Readonly<{ date: string; hour: number; minute: number }>
 
 function easternParts(instant: Date): EasternParts | undefined {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: tradingDayCalendarPolicy.timeZone,
-      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+      year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
     }).formatToParts(instant)
     const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
     const date = `${value('year')}-${value('month')}-${value('day')}`
     if (!tradingDayCalendarPolicy.calendarDatePattern.test(date)) return undefined
-    return Object.freeze({ date, hour: Number(value('hour')) })
+    return Object.freeze({ date, hour: Number(value('hour')), minute: Number(value('minute')) })
   } catch {
     return undefined
   }
