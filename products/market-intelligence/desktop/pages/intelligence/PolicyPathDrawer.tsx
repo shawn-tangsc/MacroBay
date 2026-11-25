@@ -183,7 +183,7 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
       </table>
     </section> : null}
 
-    <section className="mi-policy-drawer__section">
+    <section className="mi-policy-drawer__section mi-policy-drawer__section--sep">
       <h3>
         <span className="mi-policy-drawer__section-label">{text.sepPath}
           {reading.sep === undefined ? null : <Popover

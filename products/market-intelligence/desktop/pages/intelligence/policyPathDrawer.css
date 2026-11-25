@@ -53,6 +53,10 @@
   text-decoration: none;
 }
 .mi-policy-drawer__section h3 a:hover { color: var(--accent); }
+/* SEP 这一节的标题下距收到 8（仍在主档 4/6/8/10/12/16 内）：反对票若出现三条、名字折成两行，
+   内容会多 18px，8px 的下距把这 6px 让出来，把最坏情况也包进一屏（界面设计 2026-11-25 的量）。
+   只落在这一节，其余节仍是 10。 */
+.mi-policy-drawer__section--sep h3 { margin-bottom: 8px; }
 /* 标题行左半边 = 节名 + ⓘ；右半边仍是来源链。两半各自成组，space-between 才不会被三块均分。 */
 .mi-policy-drawer__section-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 /* ⓘ 里那段口径说明：多行说明按 meta 档排（11px），不再用档外的 10.5。 */
