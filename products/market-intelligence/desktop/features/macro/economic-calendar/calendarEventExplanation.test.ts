@@ -111,6 +111,19 @@ describe('calendarEventExplanation: 26 个概念键覆盖 29 个高档族', () =
     expect(calendarEventExplanationKeyFor('us.cpi.NSA.YOY')).toBeUndefined() // 大小写不对也不猜
   })
 
+  /**
+   * `GLB` 只登记了期权到期这一族（R46 §2③ 的辖区就是 `GLB`）：**别的族名在 `GLB` 下不给键**。
+   *
+   * 这条挡的是「凡是 `GLB` 都给说明」那个退化——把美国某段（或期权那一段）顶给别的全球事件，
+   * 与按名字猜是同一件事：读者会读到一段与本条无关的说明，比没有说明更糟。
+   */
+  it('gives a GLB explanation for OPTIONS_EXPIRY only, never for another GLB family', () => {
+    expect(calendarEventExplanationKeyFor('GLB.OPTIONS_EXPIRY.NONE.LEVEL')).toBe('options-expiry')
+    for (const family of ['CPI', 'NONFARM', 'FOMC', 'POLICY_RATE', 'OPTIONS_EXPIRY_NEXT']) {
+      expect(calendarEventExplanationKeyFor(`GLB.${family}.NONE.LEVEL`), family).toBeUndefined()
+    }
+  })
+
   it('取到键才给三段，顺序是 是什么 → 为什么值得看 → 看哪里', () => {
     expect(calendarEventExplanation('US.CPI.NSA.YOY', zhExplanations)).toEqual([
       zhExplanations.cpi.what, zhExplanations.cpi.why, zhExplanations.cpi.watch
