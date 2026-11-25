@@ -1,7 +1,7 @@
 import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
@@ -30,6 +30,8 @@ export type CalendarMonthReleases = Readonly<{
   dayNotesState?: MarketCalendarDayNotesState
   /** 当月的日状态标记（与 `events` 同一次读）：按天那条从这里取，不看事件条数。 */
   dayNotes?: readonly MarketCalendarDayNote[]
+  /** 期权月度到期的规模（同一次读）：四态原样带出，抽屉只读不判。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   /** 只有**手动刷新**才置位：换月也在读，但那时不该把整格换成转圈。 */
   refreshing: boolean
   reload: () => void
@@ -56,6 +58,7 @@ export function useCalendarMonthReleases(input: Readonly<{
   const [readMonth, setReadMonth] = useState<string | undefined>(undefined)
   const [dayNotesState, setDayNotesState] = useState<MarketCalendarDayNotesState | undefined>(undefined)
   const [dayNotes, setDayNotes] = useState<readonly MarketCalendarDayNote[] | undefined>(undefined)
+  const [optionsExpiry, setOptionsExpiry] = useState<readonly MarketCalendarOptionsExpiry[] | undefined>(undefined)
   const [refreshing, setRefreshing] = useState(false)
   const [tick, setTick] = useState(0)
   // 读入口放进 ref：宿主每次渲染都可能传新函数，进依赖会让同一份快照被反复读。
@@ -73,6 +76,7 @@ export function useCalendarMonthReleases(input: Readonly<{
       setReadMonth(undefined)
       setDayNotesState(undefined)
       setDayNotes(undefined)
+      setOptionsExpiry(undefined)
       setRefreshing(false)
       return undefined
     }
@@ -83,21 +87,22 @@ export function useCalendarMonthReleases(input: Readonly<{
         if (!current) return
         // 只有这一页真的回来了才记住它属于哪个月：先记下、再交结果，调用方拿到的永远自洽。
         setReadMonth(month)
-        if (page === null) { setState('unavailable'); setEvents([]); setSources([]); setDayNotesState(undefined); setDayNotes(undefined); return }
+        if (page === null) { setState('unavailable'); setEvents([]); setSources([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined); return }
         setState('ready')
         setEvents(page.events.flatMap(marketEventOf))
         // 三态跟事件同一次读回来：它说明的是「日历还标不标休市」，不是「这个月有没有休市」。
         setDayNotesState(page.dayNotesState)
         setDayNotes(page.dayNotes)
+        setOptionsExpiry(page.optionsExpiry)
         // 来源状态与事件同一次读回来：抽屉靠它把「这条源已停止出数」写出来。
         setSources(page.sources)
       })
-      .catch(() => { if (current) { setReadMonth(month); setState('unavailable'); setEvents([]); setDayNotesState(undefined); setDayNotes(undefined) } })
+      .catch(() => { if (current) { setReadMonth(month); setState('unavailable'); setEvents([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined) } })
       .finally(() => { if (current) setRefreshing(false) })
     return () => { current = false }
   }, [enabled, month, asOf, locale, tick])
 
-  return { state, events, sources, readMonth, dayNotesState, dayNotes, refreshing, reload }
+  return { state, events, sources, readMonth, dayNotesState, dayNotes, optionsExpiry, refreshing, reload }
 }
 
 /**

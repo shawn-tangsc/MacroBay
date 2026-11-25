@@ -42,6 +42,30 @@ describe('per-day status markers ride the same month read (R47 §5.2)', () => {
     expect(read?.dayNotesState).toBe('available')
   })
 
+  it('merges the expiry entries by day the same way, first page wins', async () => {
+    const expiry = (day: string, state: string) => ({ day, state }) as never
+    const queryMonth = vi.fn(async input => ({
+      state: 'available' as const, month: '2026-10', locale: 'zh' as const, asOf: query.asOf,
+      events: [], sources: [source],
+      optionsExpiry: [expiry('2026-10-30', 'available'), expiry(input.cursor === undefined ? '2026-10-16' : '2026-10-30', 'unreadable')],
+      ...(input.cursor === undefined ? { nextCursor: 'c1' } : {})
+    }))
+    const read = await readMarketCalendarMonth({ queryMonth }, query)
+    // 一天一条、按天排序；重复的 `2026-10-30` 取先到的那条（先到先得，与 dayNotes 同一套规则）。
+    expect(read?.optionsExpiry?.map((entry) => entry.day)).toEqual(['2026-10-16', '2026-10-30'])
+    expect(read?.optionsExpiry?.find((entry) => entry.day === '2026-10-30')?.state).toBe('available')
+  })
+
+  it('leaves the expiry field absent when a read did not carry it', async () => {
+    const queryMonth = vi.fn(async () => ({
+      state: 'available' as const, month: '2026-10', locale: 'zh' as const, asOf: query.asOf,
+      events: [], sources: [source]
+    }))
+    const read = await readMarketCalendarMonth({ queryMonth }, query)
+    expect(read).not.toBeNull()
+    expect(read).not.toHaveProperty('optionsExpiry')
+  })
+
   it('leaves the field absent when a read did not carry it — absent is not "no closures"', async () => {
     const queryMonth = vi.fn(async () => ({
       state: 'available' as const, month: '2026-10', locale: 'zh' as const, asOf: query.asOf,

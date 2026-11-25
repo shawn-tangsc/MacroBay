@@ -1,5 +1,5 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
 
@@ -47,6 +47,13 @@ export type MarketCalendarMonthRead = Readonly<{
    * 缺省＝这条读没带上（旧快照 / 旧写入路径），调用方不许把它读成「没有休市」。
    */
   dayNotes?: readonly MarketCalendarDayNote[]
+  /**
+   * 期权月度到期的规模（R46 §5/§6）：一天一条，与 `dayNotes` 同形、同一份月读。
+   *
+   * 四态在这里原样带出（`available` / `not-collected` / `unreadable` / `missing-underlying-price`），
+   * **读侧不再判一次**——判据只在 `readOptionsExpiryPageEntries` 一处。缺省＝这次读没带这个字段。
+   */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
 }>
 
 export async function readMarketCalendarMonth(
@@ -57,6 +64,7 @@ export async function readMarketCalendarMonth(
   let sources: readonly MarketCalendarSource[] = []
   let dayNotesState: MarketCalendarDayNotesState | undefined
   let dayNotes: readonly MarketCalendarDayNote[] | undefined
+  let optionsExpiry: readonly MarketCalendarOptionsExpiry[] | undefined
   let cursor: string | undefined
   let pages = 0
   do {
@@ -69,7 +77,8 @@ export async function readMarketCalendarMonth(
     // 三态是同一次读的属性，各页同值；首页没带就继续看下一页，别自己补一个默认态。
     dayNotesState = dayNotesState ?? page.dayNotesState
     // 每一页都带同一份月标记；按天合并（先到先得）既挡住重复，也让以后分页下发时不用改调用方。
-    dayNotes = mergeDayNotes(dayNotes, page.dayNotes)
+    dayNotes = mergeByDay(dayNotes, page.dayNotes)
+    optionsExpiry = mergeByDay(optionsExpiry, page.optionsExpiry)
     cursor = page.nextCursor
     pages += 1
     if (cursor !== undefined && pages >= marketCalendarReadPolicy.maximumPages) return null
@@ -77,24 +86,25 @@ export async function readMarketCalendarMonth(
   return {
     events, sources,
     ...(dayNotesState === undefined ? {} : { dayNotesState }),
-    ...(dayNotes === undefined ? {} : { dayNotes })
+    ...(dayNotes === undefined ? {} : { dayNotes }),
+    ...(optionsExpiry === undefined ? {} : { optionsExpiry })
   }
 }
 
 /**
- * 按月标记的合并：**一天一条，先到先得**。
+ * 按天合并（`dayNotes` 与 `optionsExpiry` 共用这一套）：**一天一条，先到先得**。
  *
  * 契约已经禁止一页里出现重复的 `day`；这里再合成一次是因为「每页同一份」与「以后按页下发」
- * 两种可能都要能走——重复的标记画两次，就是同一天两条主句。
+ * 两种可能都要能走——重复的标记画两次，就是同一天两条主句、两行规模。
  */
-function mergeDayNotes(
-  current: readonly MarketCalendarDayNote[] | undefined,
-  incoming: readonly MarketCalendarDayNote[] | undefined
-): readonly MarketCalendarDayNote[] | undefined {
+function mergeByDay<T extends Readonly<{ day: string }>>(
+  current: readonly T[] | undefined,
+  incoming: readonly T[] | undefined
+): readonly T[] | undefined {
   if (incoming === undefined) return current
-  const byDay = new Map<string, MarketCalendarDayNote>()
-  for (const note of [...(current ?? []), ...incoming]) {
-    if (!byDay.has(note.day)) byDay.set(note.day, note)
+  const byDay = new Map<string, T>()
+  for (const entry of [...(current ?? []), ...incoming]) {
+    if (!byDay.has(entry.day)) byDay.set(entry.day, entry)
   }
   return Object.freeze([...byDay.values()].sort((left, right) => left.day.localeCompare(right.day)))
 }
