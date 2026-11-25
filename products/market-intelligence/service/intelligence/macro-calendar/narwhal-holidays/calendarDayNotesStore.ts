@@ -124,20 +124,68 @@ export function readCalendarDayNoteFetchStates(
 }
 
 /**
+ * **「这一年休市表能不能用」的唯一判定**（R47 §5.2 / §6.1 / §6.3）。
+ *
+ * 过去两个消费者各判一次、判据还不一样：页面要 `country` 与 `exchange` 都 ok，交易日集合只要
+ * `exchange` ok。于是假日接口挂掉时，日历说「读不到」，日报却继续按「表」算、也不说 basis——
+ * 同一件事实两个说法，读者和日志都看不出哪句是真的。现在两处都读这一个函数的结果。
+ *
+ * 判据（**两个 scope 都 ok 才算可用**）与影响面：
+ * - 任一 scope 没拉过 / 最近一次失败 → `unavailable`：日历不画标记（判据 3 不允许把「不知道」
+ *   画成开市）；交易日集合同时退回规则（`basis='rule'`）并写 `trading-day-rule-fallback`。
+ *   代价是规则不认特别休市（国葬那类），可能把那天算成交易日——所以那条日志必须留着。
+ * - 读者自己关掉源 → `disabled`：同上按不可用处理，但理由不同（§6.3 明文要求 basis='rule'）。
+ * - 两个 scope 都 ok → `available`：缺行＝那天确实没有休市 / 假日。
+ */
+export type CalendarDayNotesAvailability = Readonly<{
+  state: 'available' | 'unavailable' | 'disabled'
+  /** 这次判定给交易日计算的口径：表可用才是 `source`，其余一律 `rule`。 */
+  basis: 'source' | 'rule'
+  /** 只有 `unavailable` 时非空：缺的是哪一边（`country` 影响假日名，`exchange` 影响休市与半日市）。 */
+  missingScopes: readonly CalendarDayScopeKind[]
+  reason?: 'source-disabled'
+}>
+
+export function calendarDayNotesAvailability(
+  database: DatabaseSync,
+  year: number,
+  options: Readonly<{ sourceEnabled?: boolean }> = {}
+): CalendarDayNotesAvailability {
+  // 源被读者关掉：不读表、不判断表，直接说「不可用」——理由与「读不到」分开。
+  if (options.sourceEnabled === false) {
+    return Object.freeze({
+      state: 'disabled' as const, basis: 'rule' as const, missingScopes: Object.freeze([] as CalendarDayScopeKind[]),
+      reason: 'source-disabled' as const
+    })
+  }
+  const states = readCalendarDayNoteFetchStates(database, year)
+  const missingScopes: CalendarDayScopeKind[] = []
+  if (states.country.state !== 'ok') missingScopes.push('country')
+  if (states.exchange.state !== 'ok') missingScopes.push('exchange')
+  return missingScopes.length === 0
+    ? Object.freeze({ state: 'available' as const, basis: 'source' as const, missingScopes: Object.freeze([] as CalendarDayScopeKind[]) })
+    : Object.freeze({
+      state: 'unavailable' as const, basis: 'rule' as const, missingScopes: Object.freeze(missingScopes)
+    })
+}
+
+/**
  * 交易日判定要的集合：**确认过**的休市日与半日市收盘时刻。
  *
- * 返回 `undefined` ＝「这一年没有可用的表」（没拉过、拉失败、或调用方要的年份里有缺）——
- * 调用方据此走规则兜底并记 `basis='rule'`，**不许静默换口径**。
+ * 返回 `undefined` ＝「这一年没有可用的表」（没拉过、拉失败、源被关掉、或调用方要的年份里有缺）——
+ * 调用方据此走规则兜底并记 `basis='rule'`，**不许静默换口径**。判据来自
+ * `calendarDayNotesAvailability`，与页面那一侧**同一次判断**：`country` 失败也算不可用。
  */
 export function loadUsEquityTradingDayClosures(
   database: DatabaseSync,
-  years: readonly number[]
+  years: readonly number[],
+  options: Readonly<{ sourceEnabled?: boolean }> = {}
 ): UsEquityTradingDayClosures | undefined {
   const wanted = [...new Set(years)].filter((year) => Number.isInteger(year)).sort()
   if (wanted.length === 0) return undefined
-  // 任一年没有成功拉过：整段退回规则——半张表比没有表更危险（一半用事实、一半用近似还不标）。
+  // 任一年不可用：整段退回规则——半张表比没有表更危险（一半用事实、一半用近似还不标）。
   for (const year of wanted) {
-    if (readCalendarDayNoteFetchStates(database, year).exchange.state !== 'ok') return undefined
+    if (calendarDayNotesAvailability(database, year, options).basis !== 'source') return undefined
   }
   const days = database.prepare(
     `select day, note_kind, close_local from ${notesTable}

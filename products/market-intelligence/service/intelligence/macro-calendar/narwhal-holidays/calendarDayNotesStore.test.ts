@@ -4,6 +4,7 @@ import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 import type { CalendarDayNote } from './calendarDayNotesModel'
 import {
+  calendarDayNotesAvailability,
   loadUsEquityTradingDayClosures,
   readCalendarDayNoteFetchStates,
   readCalendarDayNotes,
@@ -155,6 +156,78 @@ describe('an old database (v21) opens on the new build', () => {
       expect(db.prepare('select count(*) n from mi_macro_calendar_migrations where version = 22').get()).toEqual({ n: 1 })
       migrateMacroCalendarSchema(db)
       expect(db.prepare('select count(*) n from mi_macro_calendar_migrations where version = 22').get()).toEqual({ n: 1 })
+    } finally { storage.close() }
+  })
+})
+
+/**
+ * **「这一年休市表能不能用」只判一次**（R47 §5.2 / §6.1）：页面/卡片与交易日集合过去各判一次，
+ * 判据还不一样（页面要两个 scope、交易日只要 exchange）。结果假日接口挂了时：日历说「读不到」，
+ * 日报照样按「表」算、还 nowhere 说 basis——同一件事实两个说法。
+ *
+ * 现在两处都从 `calendarDayNotesAvailability` 取同一个判定：**两个 scope 都 ok 才算可用**。
+ * 影响面写在这里，免得下一个人当 bug 改回去：
+ * - 假日接口挂了 → 日历不画标记（判据 3 不允许把「不知道」画成开市）；
+ * - 同一时刻交易日集合也退回规则（`basis='rule'`），并写 `trading-day-rule-fallback`；
+ *   代价是规则不认特别休市，可能把国葬那天算成交易日——所以那条日志必须留在。
+ * - 读者把源关掉 → 两处同样按「不可用」处理（§6.3 明文要求 basis='rule'）。
+ */
+describe('one judgement decides whether the closure table can be used', () => {
+  const fetched = (
+    db: ReturnType<typeof database>['database'],
+    scopeKind: 'country' | 'exchange',
+    state: 'ok' | 'failed',
+    failureCode?: string
+  ) => recordCalendarDayNoteFetch(db, {
+    year: 2026,
+    scopeKind,
+    scopeCode: scopeKind === 'country' ? 'USA' : 'XNYS',
+    state,
+    fetchedAt: observedAt,
+    ...(failureCode === undefined ? {} : { failureCode })
+  })
+
+  it('says the year is unusable when only the holiday scope failed', () => {
+    const storage = database()
+    try {
+      const db = storage.database
+      fetched(db, 'exchange', 'ok')
+      fetched(db, 'country', 'failed', 'http-500')
+      writeCalendarDayNotes(db, [note()], 'macro-calendar-narwhal-holidays')
+      const availability = calendarDayNotesAvailability(db, 2026)
+      expect(availability).toMatchObject({ state: 'unavailable', basis: 'rule', missingScopes: ['country'] })
+      // **两个消费者同一判断**：页面说不读不到，交易日集合也不许拿这张表去算。
+      expect(loadUsEquityTradingDayClosures(db, [2026])).toBeUndefined()
+      expect(loadUsEquityTradingDayClosures(db, [2026], { sourceEnabled: true })).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('says the year is usable only when both scopes answered', () => {
+    const storage = database()
+    try {
+      const db = storage.database
+      fetched(db, 'exchange', 'ok')
+      fetched(db, 'country', 'ok')
+      writeCalendarDayNotes(db, [note()], 'macro-calendar-narwhal-holidays')
+      expect(calendarDayNotesAvailability(db, 2026)).toMatchObject({
+        state: 'available', basis: 'source', missingScopes: []
+      })
+      expect(loadUsEquityTradingDayClosures(db, [2026])).toBeDefined()
+    } finally { storage.close() }
+  })
+
+  it('treats the reader’s own switch as "not usable" everywhere — and says why', () => {
+    const storage = database()
+    try {
+      const db = storage.database
+      fetched(db, 'exchange', 'ok')
+      fetched(db, 'country', 'ok')
+      writeCalendarDayNotes(db, [note()], 'macro-calendar-narwhal-holidays')
+      expect(calendarDayNotesAvailability(db, 2026, { sourceEnabled: false })).toMatchObject({
+        state: 'disabled', basis: 'rule', reason: 'source-disabled', missingScopes: []
+      })
+      // §6.3 明文：源被读者关掉时 basis='rule'，不许继续拿旧表冒充事实。
+      expect(loadUsEquityTradingDayClosures(db, [2026], { sourceEnabled: false })).toBeUndefined()
     } finally { storage.close() }
   })
 })

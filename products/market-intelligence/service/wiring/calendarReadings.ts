@@ -12,7 +12,9 @@ import { getPlatformFetch } from '@platform/network/platformFetch'
 import { calendarDayNotesToPageNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesProjection'
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
-import { loadUsEquityTradingDayClosures, readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import {
+  calendarDayNotesAvailability, loadUsEquityTradingDayClosures, readCalendarDayNotes
+} from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { readOptionsExpiryPageEntries } from '../intelligence/macro-calendar/options-expiry/optionsExpiryPageRead'
 import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -165,11 +167,11 @@ export function wireCalendarReadings(input: Readonly<{
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
     resolveTitle: (row, locale) => resolveStandardRowTitle(row, locale),
     dayNotes: (month) => {
-      if (!dayNotesSourceEnabled) return { state: 'disabled', notes: [] }
       const year = Number(month.slice(0, 4))
-      const states = readCalendarDayNoteFetchStates(input.database, year)
-      // 两个 scope 都成功拉过，缺行才读成「那天没有休市」；任一没拉过/失败就是读不到。
-      if (states.country.state !== 'ok' || states.exchange.state !== 'ok') return { state: 'unavailable', notes: [] }
+      // **判定只有一处**（`calendarDayNotesAvailability`）：页面与交易日集合读的是同一个结论，
+      // 两处不许各判一次——否则假日接口一挂，日历说「读不到」、日报照样按表算还不说 basis。
+      const availability = calendarDayNotesAvailability(input.database, year, { sourceEnabled: dayNotesSourceEnabled })
+      if (availability.basis !== 'source') return { state: availability.state, notes: [] }
       const read = readCalendarDayNotes(input.database, month)
       const projected = calendarDayNotesToPageNotes(read.notes, month)
       if (read.dropped + projected.dropped > 0) {
@@ -211,7 +213,9 @@ export function wireCalendarReadings(input: Readonly<{
     queryMonth: standardCalendarReader.queryMonth,
     // 交易日口径（R47 §6）：表里有那一年就用表，没有就是 `undefined`——日报行据此走规则兜底，
     // 并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
-    readUsEquityTradingDayClosures: (years) => loadUsEquityTradingDayClosures(input.database, years),
+    // 源开关与页面同一份缓存：关掉源时两处同时退回规则（§6.3 明文），日志会说 basis='rule'。
+    readUsEquityTradingDayClosures: (years) => loadUsEquityTradingDayClosures(
+      input.database, years, { sourceEnabled: dayNotesSourceEnabled }),
     // **判定只有一个数**：标准表 `max(observed_at)`；作业记录不参与（用户 2026-11-16 定死）。
     readCollectionFreshness: async () => {
       const writeFailure = input.writeLayer === undefined ? undefined : latestCurrentWriteFailure(input.writeLayer)
