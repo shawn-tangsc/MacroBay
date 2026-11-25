@@ -81,17 +81,21 @@ describe('一天一条主句，优先级不可换', () => {
     expect(marker?.noteSegments?.map((segment) => segment.key)).not.toContain(key('note.closed'))
     expect(noteParagraph(marker!, 'zh-CN')).toBe('美国联邦假日：Columbus Day；纽约证券交易所照常开市。')
     expect(noteParagraph(marker!, 'en-US')).toBe(
-      'US federal holiday: Columbus Day; The New York Stock Exchange trades normally.'
+      'US federal holiday: Columbus Day; the New York Stock Exchange trades normally.'
     )
     expectLocalized(usedKeys(marker))
   })
 
-  it('a holiday without a usable name keeps the exchange sentence, never "unknown holiday"', () => {
+  it('a holiday without a usable name keeps the fact with its own clause, never "unknown holiday"', () => {
     const marker = holidayDayMarker(note({ holiday: { scope: 'USA', name: '   ', key: 'columbus_day' } }))
     expect(marker?.mainKey).toBe(key('holidayOpen'))
-    // 名字读不到：只留交易所那一句，不写「未知假日」，也不降级成「休市」。
-    expect(marker?.noteSegments).toEqual([{ key: key('note.marketOpen'), params: {} }])
-    expect(noteParagraph(marker!, 'zh-CN')).toBe('纽约证券交易所照常开市。')
+    // 名字读不到：用不带 `{name}` 的中性子句顶替，不写「未知假日」，也不降级成「休市」。
+    expect(marker?.noteSegments).toEqual([
+      { key: key('note.holidayNoName'), params: {} },
+      { key: key('note.marketOpen'), params: {} }
+    ])
+    expect(noteParagraph(marker!, 'zh-CN')).toBe('美国联邦假日；纽约证券交易所照常开市。')
+    expect(noteParagraph(marker!, 'en-US')).toBe('US federal holiday; the New York Stock Exchange trades normally.')
     expect(noteParagraph(marker!, 'zh-CN')).not.toContain('未知')
     expect(noteParagraph(marker!, 'zh-CN')).not.toContain('休市')
     expectLocalized(usedKeys(marker))
@@ -118,6 +122,9 @@ describe('一天一条主句，优先级不可换', () => {
     expect(noteParagraph(marker!, 'zh-CN')).toBe(
       '美国联邦假日：Christmas Day；当天交易时段缩短，13:00 收盘（交易所当地时间）。加密交易所 24/7 照常。'
     )
+    expect(noteParagraph(marker!, 'en-US')).toBe(
+      'US federal holiday: Christmas Day; the session is shortened and closes at 13:00 (exchange local time). Crypto exchanges run 24/7.'
+    )
     expect(noteParagraph(marker!, 'zh-CN')).not.toContain('照常开市')
     expectLocalized(usedKeys(marker))
   })
@@ -141,6 +148,9 @@ describe('一天一条主句，优先级不可换', () => {
     expect(marker?.noteSegments?.map((segment) => segment.key)).toEqual([key('note.holiday'), key('note.lateOpen')])
     expect(noteParagraph(marker!, 'zh-CN')).toBe(
       '美国联邦假日：Martin Luther King Jr. Day；纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
+    )
+    expect(noteParagraph(marker!, 'en-US')).toBe(
+      'US federal holiday: Martin Luther King Jr. Day; the New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
     )
     expectLocalized(usedKeys(marker))
   })
@@ -196,25 +206,47 @@ describe('读不到与源被关掉是两件事，且都不按天画', () => {
 })
 
 describe('假日子句是中性的：开不开只由交易所句说', () => {
-  const neutral = key('note.holiday')
-  const exchangeSentences = [key('note.marketOpen'), key('note.earlyClose'), key('note.lateOpen')]
+  const neutralKeys = [key('note.holiday'), key('note.holidayNoName')]
+  /** 永远跟在连接符后面的三句：它们不进句首，所以英文小写开头。 */
+  const afterJoinSentences = [key('note.marketOpen'), key('note.earlyClose'), key('note.lateOpen')]
 
-  it('never puts open / closed / as-usual wording into the holiday clause', () => {
+  it('never puts open / closed / as-usual wording into a holiday clause', () => {
     // 原 `note.holidayOpen` 把「假日」和「照常开市」写进一句，半日市那天就是假话。
+    // 带名字与不带名字两个子句都要中性：开不开只由交易所那句说。
     const banned = ['开市', '休市', '照常', 'open', 'closed', 'normal']
-    for (const language of LOCALIZED) {
-      const sentence = resolveProductTextKey(language, neutral)
-      for (const word of banned) {
-        expect(sentence.toLowerCase(), `${language} ${word}`).not.toContain(word.toLowerCase())
+    for (const neutral of neutralKeys) {
+      for (const language of LOCALIZED) {
+        const sentence = resolveProductTextKey(language, neutral)
+        for (const word of banned) {
+          expect(sentence.toLowerCase(), `${language} ${neutral} ${word}`).not.toContain(word.toLowerCase())
+        }
+        // 结尾没有标点：它是一个子句，标点由 `note.join` 和交易所句自己带。
+        expect(sentence).not.toMatch(/[。．.；;：:]$/u)
       }
-      // 结尾没有标点：它是一个子句，标点由 `note.join` 和交易所句自己带。
-      expect(sentence).not.toMatch(/[。．.；;]$/u)
+    }
+  })
+
+  it('the no-name clause carries no {name} placeholder and no colon', () => {
+    for (const language of LOCALIZED) {
+      const sentence = resolveProductTextKey(language, key('note.holidayNoName'))
+      expect(sentence).not.toContain('{name}')
+      expect(sentence).not.toContain('：')
+      expect(sentence).not.toContain(':')
+    }
+  })
+
+  it('sentences that follow the joiner start lowercase in English', () => {
+    // 中文没有大小写；英文那三句不在句首，所以首字母必须小写（大写会拼出「; The …」以外的错句）。
+    for (const sentenceKey of afterJoinSentences) {
+      const sentence = resolveProductTextKey('en-US', sentenceKey)
+      expect(sentence.charAt(0), sentenceKey).toBe(sentence.charAt(0).toLowerCase())
+      expect(sentence.charAt(0), sentenceKey).not.toBe(sentence.charAt(0).toUpperCase())
     }
   })
 
   it('the joiner is its own key in both languages, not a hardcoded mark in a component', () => {
     expect(resolveProductTextKey('zh-CN', key('note.join'))).toBe('；')
     expect(resolveProductTextKey('en-US', key('note.join'))).toBe('; ')
-    expectLocalized([neutral, ...exchangeSentences])
+    expectLocalized([...neutralKeys, ...afterJoinSentences])
   })
 })

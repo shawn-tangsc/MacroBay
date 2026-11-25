@@ -10,9 +10,11 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
  *    这里**没有任何默认时刻**（`09:30` / 常规开盘 / `{time}` 占位都不存在）。
  * 3. `{dayType}` 是**闭集词**（另一个键），不是源里的码：未知码一律 `dayType.generic`，
  *    绝不把 `full` 这类码印给读者。
- * 4. **ⓘ 的拼法固定**：`note.holiday` + `note.join` + 交易所句（`note.marketOpen` /
+ * 4. **ⓘ 的拼法固定**：假日子句 + `note.join` + 交易所句（`note.marketOpen` /
  *    `note.earlyClose` / `note.lateOpen`），假日在前。连接符也是键，渲染处照 `noteJoinKey`
- *    取句子来连，**不许自己写标点**。假日子句是中性的（不说开/关），那天开不开只由交易所句说。
+ *    取句子来连，**不许自己写标点**。两个假日子句都是中性的（不说开/关），那天开不开只由
+ *    交易所句说；假日名读不到时换成不带 `{name}` 的 `note.holidayNoName`——「这天是假日」
+ *    这个事实不能丢。
  *
  * `markersOff` **不是日标记**：源被读者关掉时每天都会命中，按天画就是一个月三十条噪音。
  * 它由 `holidayMarkersOffCopy()` 单独给出，挂在视图一级。
@@ -56,12 +58,15 @@ function notes(...segments: readonly HolidayNoteSegment[]): Readonly<{
 
 /**
  * 假日那一句：中性子句，只说「是哪一天」，**不碰开市/休市**。
- * 源没给名字（空串）时这一句整段省掉——不写「未知假日」，也不降级成「休市」（那会把半日市说成休市）。
+ * 源没给名字（空串）时换成不带 `{name}` 的 `note.holidayNoName`——不写「未知假日」，
+ * 也不降级成「休市」（那会把半日市说成休市），但「这天是假日」这个事实留着。
  */
 function holidaySegment(note: MarketCalendarDayNote): HolidayNoteSegment | undefined {
-  const name = note.holiday?.name.trim()
-  if (name === undefined || name === '') return undefined
-  return Object.freeze({ key: key('note.holiday'), params: Object.freeze({ name }) })
+  if (note.holiday === undefined) return undefined
+  const name = note.holiday.name.trim()
+  return name === ''
+    ? Object.freeze({ key: key('note.holidayNoName'), params: {} })
+    : Object.freeze({ key: key('note.holiday'), params: Object.freeze({ name }) })
 }
 
 /** 半日市 / 延后开市 / 休市 → 一天一条主句；没有交易所事件时才是联邦假日。 */
@@ -109,12 +114,10 @@ export function holidayDayMarker(note: MarketCalendarDayNote | undefined): Holid
       ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
     })
   }
-  if (note.holiday !== undefined) {
-    const marketOpen: HolidayNoteSegment = { key: key('note.marketOpen'), params: {} }
+  if (holiday !== undefined) {
     return Object.freeze({
       mainKey: key('holidayOpen'), mainParams: Object.freeze({}),
-      // 名字读不到时只剩交易所那一句，但主句照出：那天是假日这件事仍然成立。
-      ...notes(...(holiday === undefined ? [marketOpen] : [holiday, marketOpen]))
+      ...notes(holiday, { key: key('note.marketOpen'), params: {} })
     })
   }
   return undefined
