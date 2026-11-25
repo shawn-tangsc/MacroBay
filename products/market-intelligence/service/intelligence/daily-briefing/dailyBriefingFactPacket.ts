@@ -10,6 +10,7 @@ import type { BriefingPriorConclusion, DailyBriefingPeriodKind, DailyBriefingRun
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import type { NewsSentimentItemView } from '../news-sentiment/newsSentimentQuery'
 import type { BriefingCalendarFreshnessReading } from './dailyBriefingCalendarCatchUp'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 
 /**
  * The frozen inputs of one edition, before selection and rendering.
@@ -110,6 +111,11 @@ export type DailyBriefingFactPacket = Readonly<{
    * run used. Absent on older callers and fixtures: then the section may only say "not readable".
    */
   calendarFreshness?: BriefingCalendarFreshnessReading
+  /**
+   * 交易日口径的事实（R47 §6.1）：确认过的休市日 + 半日市收盘时刻。读不到就是缺席——
+   * 日报行按规则判并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
+   */
+  tradingDayClosures?: UsEquityTradingDayClosures
   /**
    * 两级取值的计数（`A0.12`）：第一级回查了几条事件、第二级真的发了几次搜索。
    * 留在 fact 层供用例与排查读，不进文档、不呈现给读者。

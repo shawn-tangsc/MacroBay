@@ -91,6 +91,7 @@ import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { MarketCalendarFreshness } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 
@@ -141,6 +142,8 @@ export type MarketIntelligencePublicQueryService = {
   setMacroEconomicCalendarQuery: (query: Pick<MacroEconomicCalendarQuery, 'queryMonth'> | undefined) => void
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
   setMarketCalendarQuery: (query: MarketCalendarBinding | undefined) => void
+  /** 交易日口径的事实（R47 §6，同步）：未绑 / 那年没拉到 = `undefined`，由调用方走规则兜底。 */
+  readUsEquityTradingDayClosures: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
   /** 日历实际有多旧、最后一次尝试为什么结束（`A0.8`）；语义与两种失败见 `marketCalendarReadSurface`。 */
   queryMarketCalendarFreshness: () => Promise<MarketCalendarFreshness>
   /**
@@ -373,6 +376,7 @@ export function createMarketIntelligencePublicQueryService(
     },
     queryMarketCalendarMonth: (queryInput) => marketCalendar.queryMonth(queryInput),
     setMarketCalendarQuery: (query) => marketCalendar.bind(query),
+    readUsEquityTradingDayClosures: (years) => marketCalendar.tradingDayClosures(years),
     queryMarketCalendarFreshness: () => marketCalendar.freshness(),
     async queryCrossAssetSnapshot(queryInput) {
       // Fail closed, but never silently: the snapshot stays `undefined` (every consumer keeps its

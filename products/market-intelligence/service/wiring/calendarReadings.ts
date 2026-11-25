@@ -8,7 +8,7 @@ import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import { calendarDayNotesToPageNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesProjection'
-import { readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { loadUsEquityTradingDayClosures, readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
@@ -155,6 +155,9 @@ export function wireCalendarReadings(input: Readonly<{
   }
   input.intelligenceModule.publicQueryService.setMarketCalendarQuery({
     queryMonth: standardCalendarReader.queryMonth,
+    // 交易日口径（R47 §6）：表里有那一年就用表，没有就是 `undefined`——日报行据此走规则兜底，
+    // 并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
+    readUsEquityTradingDayClosures: (years) => loadUsEquityTradingDayClosures(input.database, years),
     // **判定只有一个数**：标准表 `max(observed_at)`；作业记录不参与（用户 2026-11-16 定死）。
     readCollectionFreshness: async () => {
       const writeFailure = input.writeLayer === undefined ? undefined : latestCurrentWriteFailure(input.writeLayer)

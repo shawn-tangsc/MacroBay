@@ -39,6 +39,12 @@ export type DailyBriefingFactSnapshot = Readonly<{
    * old the calendar happened to be when either ran.
    */
   calendarFreshness?: BriefingCalendarFreshnessReading
+  /**
+   * 交易日口径的事实（R47 §6）。**不进 digest**：两种语言、同一期读的是同一份事实，
+   * 而休市表是「怎么判这个事实新旧」的输入，和 `calendarFreshness` 同类——它变化不该让
+   * 同一份事实变成另一份，否则重试生成会莫名其妙地判成「新事实」。
+   */
+  tradingDayClosures?: NonNullable<DailyBriefingFactPacket['tradingDayClosures']>
 }>
 
 export type DailyBriefingSnapshot = Readonly<{ id: string; hash: string }>

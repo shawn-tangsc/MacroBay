@@ -22,6 +22,7 @@ import {
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { briefingAmplitude, briefingPriceCurve } from './dailyBriefingSeries'
 import { previousUsEquityTradingDay, tradingSessionsBehind } from '../macro-calendar/tradingDayCalendar'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 
 const gap: FactImportance = Object.freeze({ tier: 'must', source: 'rule', reasonCode: 'gap' })
 const context: FactImportance = Object.freeze({ tier: 'support', source: 'rule', reasonCode: 'context' })
@@ -80,10 +81,11 @@ export function buildBriefingReadingRows(
     funding: packet.readings.funding,
     capital: packet.readings.capital
   })
-  const mapped = pulses.map((row) => toPulseRow(row, packet.readings.capital, packet.asOf, previousFearGreed))
+  const closures = packet.tradingDayClosures
+  const mapped = pulses.map((row) => toPulseRow(row, packet.readings.capital, packet.asOf, previousFearGreed, closures))
   const fearGreed = mapped.find((row) => row.id === 'fear-greed') ?? null
   return Object.freeze({
-    market: Object.freeze(buildMarketRows(packet)),
+    market: Object.freeze(buildMarketRows(packet, closures)),
     funds: Object.freeze(mapped.filter((row) => row.id !== 'fear-greed')),
     fearGreed
   })
@@ -102,12 +104,13 @@ function toPulseRow(
   row: ReturnType<typeof buildMarketPulseRows>[number],
   capital: CapitalConditionsSnapshotResult,
   asOf: string,
-  previousFearGreed: FearGreedBaseline | undefined
+  previousFearGreed: FearGreedBaseline | undefined,
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingPulseRow {
   const cadence = rowCadence[row.id]
   // A reading outside its expected observation window is a gap: the reader must see that the
   // number is old. A weekend or a market holiday is not outside that window.
-  const state = readingRowState(cadence, row, asOf)
+  const state = readingRowState(cadence, row, asOf, closures)
   const isGap = state !== 'available'
   const materiality = isGap ? materialVerdict('gap') : pulseRowMateriality(row.id, row)
   const baseline = cadence === 'publication-day' ? previousFearGreed : undefined
@@ -148,10 +151,11 @@ function toPulseRow(
 function readingRowState(
   cadence: BriefingRowCadence,
   row: ReturnType<typeof buildMarketPulseRows>[number],
-  asOf: string
+  asOf: string,
+  closures: UsEquityTradingDayClosures | undefined
 ): DailyBriefingReadingState {
   if (row.state !== 'stale' || cadence !== 'trading-day' || !row.observedAt) return row.state
-  const behind = tradingSessionsBehind(row.observedAt, asOf)
+  const behind = tradingSessionsBehind(row.observedAt, asOf, closures)
   if (behind === undefined) return row.state
   return behind <= briefingCadencePolicy.tradingDayMaxMissingSessions ? 'available' : row.state
 }
@@ -199,7 +203,10 @@ function stablecoinAuxiliaryChanges(capital: CapitalConditionsSnapshotResult): r
     .map((change) => Object.freeze({ ...change, value: normalize(change.value) }))
 }
 
-function buildMarketRows(packet: DailyBriefingFactPacket): readonly BriefingMarketRow[] {
+function buildMarketRows(
+  packet: DailyBriefingFactPacket,
+  closures: UsEquityTradingDayClosures | undefined
+): readonly BriefingMarketRow[] {
   const cross = packet.market.crossAsset
   const macro = packet.market.macroMarket
   const rates = packet.market.macroRates
@@ -239,10 +246,10 @@ function buildMarketRows(packet: DailyBriefingFactPacket): readonly BriefingMark
     crossRow('btc', 'dailyBriefing.row.btc', cross, packet.asOf, { must: true, code: 'largest-move' }, drawing('btc')),
     crossRow('eth', 'dailyBriefing.row.eth', cross, packet.asOf, { must: true, code: 'largest-move' }, drawing('eth')),
     crossRow('index', 'dailyBriefing.row.index', cross, packet.asOf, { must: false, code: 'index-move' }, drawing('index')),
-    macroRow('dxy', dxy?.synthetic ? 'dailyBriefing.row.dxySynthetic' : 'dailyBriefing.row.dxy', dxy, packet.asOf, 'fx-move'),
-    macroRow('gold', 'dailyBriefing.row.gold', gold, packet.asOf, 'gold-move'),
-    ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move'),
-    ratesRow('us10y-real', 'dailyBriefing.row.us10yReal', realTenYear, packet.asOf, 'yield-move')
+    macroRow('dxy', dxy?.synthetic ? 'dailyBriefing.row.dxySynthetic' : 'dailyBriefing.row.dxy', dxy, packet.asOf, 'fx-move', closures),
+    macroRow('gold', 'dailyBriefing.row.gold', gold, packet.asOf, 'gold-move', closures),
+    ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move', closures),
+    ratesRow('us10y-real', 'dailyBriefing.row.us10yReal', realTenYear, packet.asOf, 'yield-move', closures)
   ]
 }
 
@@ -323,13 +330,14 @@ function macroRow(
   labelKey: string,
   reading: { level: number; atMs: number; returns?: Readonly<Partial<Record<string, number>>> } | undefined,
   asOf: string,
-  code: BriefingMateriality['reasonCode']
+  code: BriefingMateriality['reasonCode'],
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingMarketRow {
   if (!reading || !Number.isFinite(reading.level)) {
     return gapRow(id, labelKey, 'query-failed', 'unavailable', null, 'trading-day', null)
   }
   const observedAt = new Date(reading.atMs).toISOString()
-  const stale = tradingRowIsStale(observedAt, asOf)
+  const stale = tradingRowIsStale(observedAt, asOf, closures)
   const value = reading.returns?.['24h']
   if (stale) {
     return {
@@ -377,13 +385,14 @@ function ratesRow(
   labelKey: string,
   reading: { actual: number; previous?: number; period: string } | undefined,
   asOf: string,
-  code: BriefingMateriality['reasonCode']
+  code: BriefingMateriality['reasonCode'],
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingMarketRow {
   if (!reading || !Number.isFinite(reading.actual)) {
     return gapRow(id, labelKey, 'query-failed', 'unavailable', null, 'trading-day', null)
   }
   const observedAt = `${reading.period}T00:00:00.000Z`
-  if (tradingRowIsStale(observedAt, asOf)) {
+  if (tradingRowIsStale(observedAt, asOf, closures)) {
     return { ...gapRow(id, labelKey, 'stale-fallback', 'stale', { number: normalize(reading.actual), format: 'yield' }, 'trading-day', observedAt), valueBasis: 'published' as const }
   }
   const changeBp = reading.previous === undefined
@@ -415,8 +424,12 @@ function ratesRow(
  * not make a close stale. An unreadable instant falls back to the wall clock so a corrupt timestamp
  * still fails closed.
  */
-function tradingRowIsStale(observedAt: string, asOf: string): boolean {
-  const behind = tradingSessionsBehind(observedAt, asOf)
+function tradingRowIsStale(
+  observedAt: string,
+  asOf: string,
+  closures: UsEquityTradingDayClosures | undefined
+): boolean {
+  const behind = tradingSessionsBehind(observedAt, asOf, closures)
   return behind === undefined
     ? age(asOf, observedAt) > marketStaleAfterMs
     : behind > briefingCadencePolicy.tradingDayMaxMissingSessions

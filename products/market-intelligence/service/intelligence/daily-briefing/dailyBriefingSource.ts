@@ -9,6 +9,7 @@ import type { SourceProfileStore } from '../application/sourceProfileStore'
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 import type { DailyBriefingFactSnapshot, TimelineItem } from './dailyBriefingFactSnapshot'
 import { dailyBriefingPolicy, isDailyBriefingWindowHours, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingSource, DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingService'
@@ -45,6 +46,7 @@ export type DailyBriefingSourceDeps = Readonly<{
     | 'queryMacroEconomicCalendarMonth'
     | 'queryMarketCalendarMonth'
     | 'queryMarketCalendarFreshness'
+    | 'readUsEquityTradingDayClosures'
     | 'getCrossAssetQueryFailure'>
   news: NewsQuery
   profiles: Pick<SourceProfileStore, 'listProfiles'>
@@ -124,6 +126,9 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
           ? { registeredScheduleIds: deps.calendarCommands.registeredScheduleIds }
           : {})
       })
+      // 交易日口径（R47 §6.2）：早收日 13:00 就收盘了。表不可用就退回规则——计算 fail-soft，
+      // 但日报行会因此带上 `basis`，不许把近似冒充成源给的事实。
+      const tradingDayClosures = readTradingDayClosures(deps, input.asOf, windowStart)
       const policyPath = deps.policyPathQuery?.read({ asOf: input.asOf })
       // One timeline read feeds both the fact-layer conclusion and the window's prior conclusions:
       // two reads could disagree about which nodes are visible at the cutoff.
@@ -166,6 +171,7 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
           ...(macroRates ? { macroRates } : {})
         }),
         calendarFreshness,
+        ...(tradingDayClosures === undefined ? {} : { tradingDayClosures }),
         enabled: Object.freeze({
           fearGreed: enabled.fearGreed,
           funding: enabled.funding,
@@ -214,6 +220,28 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
         ...(conflicts === undefined ? {} : { macroValueConflicts: conflicts })
       })
     }
+  }
+}
+
+/**
+ * 交易日口径（R47 §6.1）：表里有这一年的休市表就用表，没有就交给规则。
+ *
+ * 同步读（绑定的是一个 DB 查询），失败一律当「没有表」——计算的 fail-soft 是设计，
+ * 但调用方必须能从 `tradingDayBasis` 看出这次用的是近似。
+ */
+function readTradingDayClosures(
+  deps: DailyBriefingSourceDeps,
+  asOf: string,
+  windowStart: string
+): UsEquityTradingDayClosures | undefined {
+  const read = deps.publicQuery.readUsEquityTradingDayClosures
+  if (read === undefined) return undefined
+  const years = [...new Set([asOf, windowStart].map((instant) => Number(instant.slice(0, 4))))]
+    .filter((year) => Number.isInteger(year))
+  try {
+    return read(years)
+  } catch {
+    return undefined
   }
 }
 
