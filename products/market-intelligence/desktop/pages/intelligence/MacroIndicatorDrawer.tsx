@@ -38,7 +38,7 @@ import { Drawer } from '@platform/ui/components/drawer'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
-import { optionsExpiryDayCopy } from './optionsExpiryDayCopy'
+import { optionsExpiryCopyForDay } from './optionsExpiryForDay'
 import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
@@ -252,22 +252,13 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * `disabled`（读者自己关了休市源）在这里是 `none`：那是**视图级**一句，已在 mini 日历标题行，
    * 按天再画就是一个月三十条同义话。
    */
-  const dayStatus = calendarDayStatusSlot({
-    ...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes }),
-    ...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })
-  }, selectedDay)
+  // `releases` 本身就带 `dayNotes` / `dayNotesState`：原样交给判定，三态缺席时不猜。
+  const dayStatus = calendarDayStatusSlot(releases, selectedDay)
   const dayStatusCopy = holidayDayStatusCopy(dayStatus, (key) => resolveProductTextKey(locale, key))
-  /**
-   * 期权到期那一行（R46 §5/§6）：**只读月页那一次读的结果**（`releases.optionsExpiry`），不另查一次。
-   * 四态照常出这一行——`not-collected` / `unreadable` / `missing-underlying-price` 各出各自的词，
-   * 不是「没有到期」。`totalNotionalUsd` 不画，那是卡片合计的。
-   */
-  const expiryEntry = releases.optionsExpiry?.find((entry) => entry.day === selectedDay)
-  const expiryCopy = expiryEntry === undefined ? undefined : optionsExpiryDayCopy(
-    expiryEntry,
+  // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话。
+  const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
     (key) => resolveProductTextKey(locale, key),
-    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale })
-  )
+    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }))
   /**
    * 三张卡的分组来自数据层的唯一出处（`MACRO_INDICATOR_GROUPS`）：这里只把键译成文案，
    * 不另写一份分组——设置页也从同一张表派生，两处不会各长各的。
@@ -388,6 +379,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           events={releases.events} timeZone={timeZone} now={nowInstant}
           state={releases.state} refreshing={releases.refreshing}
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
+          {...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes })}
+          cellWords={calendarText.holiday.cell}
           holidayMarkersOff={holidayMarkers.off}
           holidayMarkersOffHelp={holidayMarkers.help}
           onSelectDay={selectDay}

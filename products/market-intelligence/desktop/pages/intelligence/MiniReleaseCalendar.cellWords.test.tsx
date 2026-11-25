@@ -1,0 +1,176 @@
+// @vitest-environment happy-dom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { describe, expect, it } from 'vitest'
+
+import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { productText } from '../../shared/i18n/productText'
+import { MiniReleaseCalendar } from './MiniReleaseCalendar'
+import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
+
+/**
+ * 月格日期行上的**日词**（界面结论 §2.1 / 界面设计 v2 形态①）：一天最多一个词，
+ * 优先级 休市 > 半日市 / 延后开市 > 联邦假日，词取 `calendar.cell` 那四格。
+ *
+ * 四条判据 + 一条结构判据：
+ * 1. `available` 且有这一天的标记 → 出词，且只在**那一个**格子里；
+ * 2. `disabled`（读者自己关掉）→ 一个词都不铺，仍走视图级那句；
+ * 3. `unavailable`（这一年没拉到）→ 一个词都不铺；
+ * 4. 同一天多个事实 → 按优先级只出一个词；
+ * 5. 角标是日期行里的**末尾 flex 项**，不是绝对定位（两位数 `+12` 才不会压进词里）。
+ */
+const text = macroIndicatorDrawerText['zh-CN']
+const calendar = productText['zh-CN'].pages.intelligence.portal.calendar
+// 四格在 `calendar.holiday.cell` 下（不是 `calendar.cell`）。
+const cellWords = calendar.holiday.cell
+
+let daySeq = 0
+const event = (day: string, name = '核心 CPI 年率'): MarketCalendarEvent => ({
+  eventKey: `${name}-${day}-${daySeq++}`, title: name, eventNameKey: 'US.CORE_CPI.NSA.YOY',
+  countryCode: 'US', countryName: '美国',
+  eventType: 'economic-indicator', importance: 'high', scheduledAt: `${day}T13:30:00.000Z`,
+  consensus: null, providerPrevious: null, providerActual: null,
+  source: '0xRouter', sourceObservedAt: '2026-11-24T00:00:00.000Z', coverage: 'observed-unverified'
+} as MarketCalendarEvent)
+
+const note = (day: string, overrides: Partial<MarketCalendarDayNote> = {}): MarketCalendarDayNote =>
+  ({ day, ...overrides }) as MarketCalendarDayNote
+/**
+ * 期权主到期那一行（R46）：`eventNameKey` 是 `evt.options-expiry`、类别 `financial-event`、
+ * 档位高，**没有指标码**——月格只会计数，不给它名字位（PRD §2①，用户 2026-11-25 拍板）。
+ */
+const expiry = (day: string): MarketCalendarEvent => ({
+  eventKey: `evt.options-expiry:${day}`, title: 'BTC/ETH 期权月度到期', eventNameKey: 'evt.options-expiry',
+  countryCode: 'GLB', eventType: 'financial-event', importance: 'high',
+  scheduledAt: `${day}T08:00:00.000Z`, consensus: null, providerPrevious: null, providerActual: null,
+  source: '0xRouter', sourceObservedAt: '2026-11-24T00:00:00.000Z', coverage: 'observed-unverified'
+} as MarketCalendarEvent)
+
+const render = async (options: Readonly<{
+  dayNotes?: readonly MarketCalendarDayNote[]
+  dayNotesState?: 'available' | 'unavailable' | 'disabled'
+  events?: readonly MarketCalendarEvent[]
+}> = {}) => {
+  const host = document.createElement('div'); document.body.append(host)
+  const root = createRoot(host)
+  const events = options.events ?? [event('2026-11-25')]
+  await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today="2026-11-16"
+    events={events} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
+    cellWords={cellWords}
+    {...(options.dayNotesState === undefined ? {} : { dayNotesState: options.dayNotesState })}
+    {...(options.dayNotes === undefined ? {} : { dayNotes: options.dayNotes })}
+    holidayMarkersOff={calendar.holiday.markersOff} holidayMarkersOffHelp={calendar.holiday.markersOffNote}
+    onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
+  return {
+    host,
+    done: async () => { await act(async () => root.unmount()); host.remove() }
+  }
+}
+
+const words = (host: HTMLElement): readonly Element[] => [...host.querySelectorAll('[data-cell-word]')]
+
+describe('the mini calendar puts one holiday word on the date row', () => {
+  it('shows the word for the day the read marked, and only that day', async () => {
+    const view = await render({
+      dayNotesState: 'available',
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })]
+    })
+    try {
+      const btn26 = [...view.host.querySelectorAll('button.mk-minical__day')].find(b => b.querySelector('em')?.textContent === '26')
+      const found = words(view.host)
+      expect(found).toHaveLength(1)
+      expect(found[0]!.getAttribute('data-cell-word')).toBe('closed')
+      expect(found[0]!.textContent).toBe(cellWords.closed)
+      // 词在日期号那一行里，不进事件区、也不占事件行。
+      expect(found[0]!.closest('.mk-minical__day-head')).not.toBeNull()
+      expect(found[0]!.closest('.mk-mcell__row')).toBeNull()
+      // 那天是 26 号：日期号与词在同一个格子里。
+      expect(found[0]!.closest('.mk-minical__day')?.textContent).toContain('26')
+    } finally { await view.done() }
+  })
+
+  it('lays no word when the reader turned the source off — the view sentence is the only line', async () => {
+    const view = await render({
+      dayNotesState: 'disabled',
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })]
+    })
+    try {
+      expect(words(view.host)).toHaveLength(0)
+      expect(view.host.querySelectorAll('[data-minical-markers-off]')).toHaveLength(1)
+    } finally { await view.done() }
+  })
+
+  it('lays no word when this year’s holiday table could not be read', async () => {
+    const view = await render({
+      dayNotesState: 'unavailable',
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })]
+    })
+    try {
+      expect(words(view.host)).toHaveLength(0)
+      // 读不到不是「读者关的」：视图级那句不出现。
+      expect(view.host.querySelectorAll('[data-minical-markers-off]')).toHaveLength(0)
+    } finally { await view.done() }
+  })
+
+  it('keeps one word per day, picked by 休市 > 半日市 / 延后开市 > 联邦假日', async () => {
+    const view = await render({
+      dayNotesState: 'available',
+      dayNotes: [
+        // 同一天既是休市又是联邦假日：主句取休市（假日名进当日列表的 ⓘ）。
+        note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' }, holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving' } }),
+        note('2026-11-27', { earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }, holiday: { scope: 'USA', name: 'Day after Thanksgiving', key: 'day-after' } }),
+        note('2026-11-30', { lateOpen: { exchange: 'XNYS', openLocal: '10:30' } }),
+        note('2026-11-11', { holiday: { scope: 'USA', name: 'Veterans Day', key: 'veterans' } })
+      ]
+    })
+    try {
+      const kinds = words(view.host).map(word => [word.closest('.mk-minical__day')?.textContent, word.getAttribute('data-cell-word')])
+      expect(words(view.host)).toHaveLength(4)
+      expect(kinds).toEqual([
+        [expect.stringContaining('11'), 'holidayOpen'],
+        [expect.stringContaining('26'), 'closed'],
+        [expect.stringContaining('27'), 'earlyClose'],
+        [expect.stringContaining('30'), 'lateOpen']
+      ])
+      // 一天只一个词。
+      for (const word of words(view.host)) {
+        expect(word.closest('.mk-minical__day')?.querySelectorAll('[data-cell-word]')).toHaveLength(1)
+      }
+    } finally { await view.done() }
+  })
+
+  it('keeps the +N badge as the date row’s last flex item, never absolutely positioned', async () => {    const view = await render({
+      // 4 条事件、默认最多放 3 条 → 角标出 `+1`。
+      events: ['a', 'b', 'c', 'd'].map((suffix) => event('2026-11-25', `事件${suffix}`))
+    })
+    try {
+      const badge = view.host.querySelector('.mk-mcell__more')
+      expect(badge).not.toBeNull()
+      expect(badge!.closest('.mk-minical__day-head')).not.toBeNull()
+      // 是这一行的最后一个孩子：日期号 → 词 → 角标。
+      expect(badge!.parentElement?.lastElementChild).toBe(badge)
+      // 三条 CSS 规则（角标 / 日期行 / 只截词的词）由抽屉那条结构用例钉（`MacroIndicatorDrawer.test.tsx`
+      // 「puts the corner badge at the end of the date row…」），这里只钉 DOM 的位置关系，不重复一份。
+    } finally { await view.done() }
+  })
+
+  /**
+   * 期权到期那一行**拿到期事件自己**验一遍（此前只靠通用规则「没有指标码 → 未标级 → 只计数」，
+   * 没有一条用例是拿到期行去断的）。两件事一起断：名字**不许**进格，**条数要算**进角标。
+   *
+   * 判据落在 `filterVisibleByTier` 一处；把到期行放进 `visible`（格子里出名字）这条必须红。
+   */
+  it('counts the options expiry in the +N badge and never lets its name into the month cell', async () => {
+    const view = await render({ events: [expiry('2026-11-25')] })
+    try {
+      const cell = [...view.host.querySelectorAll('button.mk-minical__day')]
+        .find(button => button.querySelector('em')?.textContent === '25')!
+      expect(cell, '25 号那一格').not.toBeUndefined()
+      // 名字不进格：到期行没有指标码，归「未标级」。
+      expect(cell.querySelectorAll('.mk-mcell__row')).toHaveLength(0)
+      expect(cell.textContent).not.toContain('BTC/ETH 期权月度到期')
+      // 但**要计数**：角标 +1，这条到期没有丢，读者知道那天有事。
+      expect(cell.querySelector('.mk-mcell__more')?.textContent).toBe('+1')
+    } finally { await view.done() }
+  })
+})

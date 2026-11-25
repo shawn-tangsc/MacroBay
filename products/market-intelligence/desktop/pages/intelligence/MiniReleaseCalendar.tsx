@@ -6,10 +6,12 @@ import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
 import { helpTrigger } from '@platform/ui/components/popover'
 
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
+import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
+import { holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
@@ -41,7 +43,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotesState, holidayMarkersOff, holidayMarkersOffHelp }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, holidayMarkersOff, holidayMarkersOffHelp }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -80,6 +82,17 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    */
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   /**
+   * 按天的休市标记（与 `dayNotesState` 同一次读带回来）。判据只走 `calendarDayStatusSlot`
+   * 一处：`available` 且有这一天的标记才出词；`unavailable` / `disabled` / 缺字段都不铺词。
+   */
+  dayNotes?: readonly MarketCalendarDayNote[]
+  /**
+   * 月格日期行上那四个短词（`pages.intelligence.portal.calendar.cell` 的
+   * `closed` / `earlyClose` / `lateOpen` / `holidayOpen`），调用方按语言解析好传进来。
+   * 哪一天取哪个由 `holidayCellWord` 按日标记的优先级决定，这里只负责取值与排版。
+   */
+  cellWords?: Readonly<Record<HolidayCellWord, string>>
+  /**
    * 「休市标记已关闭」那一句与它的 ⓘ 原委：**句子只有一个来源**（产品文案表
    * `pages.intelligence.portal.calendar.holiday` 里那一对键），由调用方解析好传进来——
    * 看板那张卡读同一对键，两处改一句时不会只改一半。
@@ -113,6 +126,23 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     return () => observer.disconnect()
   }, [weeks.length])
   const noReleases = state === 'ready' && events.length === 0
+  /**
+   * 月格里那天出哪个词（一天最多一个）：判定只走 `calendarDayStatusSlot` 一处，
+   * 优先级由 `holidayCellWord` 沿用当日列表那条主句的判定（休市 > 半日市 / 延后开市 > 联邦假日）。
+   *
+   * `unavailable`（这一年没拉到）/ `disabled`（读者自己关掉）/ 三态缺席 → 一个词都不铺：
+   * 前两者已经在视图一级说过一句，按天再铺就是把「读不到」画成「休市」。
+   */
+  const cellWordOf = (day: string): Readonly<{ kind: HolidayCellWord; text: string }> | undefined => {
+    if (cellWords === undefined) return undefined
+    const slot = calendarDayStatusSlot({
+      ...(dayNotes === undefined ? {} : { dayNotes }),
+      ...(dayNotesState === undefined ? {} : { dayNotesState })
+    }, day)
+    if (slot.kind !== 'marker') return undefined
+    const kind = holidayCellWord(slot.note)
+    return { kind, text: cellWords[kind] }
+  }
   const [year, monthNumber] = month.split('-')
   const step = (delta: number) => onMonthChange(shiftMonth(month, delta))
 
@@ -164,10 +194,21 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           const shown = tiered.visible
           // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
           const hidden = tiered.hiddenTotal + unmappedCount
+          const word = cellWordOf(cell.dateKey)
           return <button className="mk-minical__day" type="button" key={`${rowIndex}-${cell.dateKey}`}
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
             onClick={() => onSelectDay(cell.dateKey)}>
-            <em>{cell.day}</em>
+            {/* 日期行是一行 flex：日期号、那天的短词、右上角 `+N` 三样依次排开。
+                角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项
+                （`margin-left:auto`），词放不下时只截词（`min-width:0` + 省略号），谁也不许挤谁。 */}
+            <span className="mk-minical__day-head">
+              <em>{cell.day}</em>
+              {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
+              {hidden > 0 ? <span className="mk-mcell__more" role="img"
+                aria-label={text.minicalMoreAria.replace('{count}', String(hidden))}>
+                {text.minicalMore.replace('{count}', String(hidden))}
+              </span> : null}
+            </span>
             {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>
               <i className={`mk-mdot mk-mdot--${item.state}`} />
               {/* 国家在名字前、次级色紧挨名字；只有国名会被截，事件名不截。 */}
@@ -178,10 +219,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
                 ? <em className="mk-mcell__repeat" data-release-count={item.releaseCount}>{`×${item.releaseCount}`}</em>
                 : null}
             </span>)}
-            {hidden > 0 ? <span className="mk-mcell__more" role="img"
-              aria-label={text.minicalMoreAria.replace('{count}', String(hidden))}>
-              {text.minicalMore.replace('{count}', String(hidden))}
-            </span> : null}
           </button>
         }))}
       </div>

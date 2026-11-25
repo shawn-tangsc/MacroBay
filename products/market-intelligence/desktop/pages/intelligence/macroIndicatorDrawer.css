@@ -94,6 +94,8 @@
 .mk-daystatus__main { min-width: 0; }
 /* 详情第一句（PRD §2④）：范围写死。正文档——不是灰注，也不进 ⓘ；读者先知道「只算一家」再看数。 */
 .mk-dayexpiry__scope { margin: 0 0 2px; font-size: var(--font-body); line-height: var(--line-body); color: var(--text); }
+/* 更早的到期没有规模记录（定稿表 historyNote）：与范围句同级同字号，正文档——不是灰注、不进 ⓘ。 */
+.mk-dayexpiry__history { margin: 0 0 2px; font-size: var(--font-body); line-height: var(--line-body); color: var(--text); }
 /* 期权月度到期（R46）：一行说的是这一天的规模或它为什么没有数。四态都出这一行，
    三个「没有数字」的词不许互相顶替；合计不在这里（卡片才有）。 */
 .mk-dayexpiry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-meta); color: var(--muted); }
@@ -317,9 +319,17 @@
 /* 格内国名：次级色、紧挨名字；**只有国名会截**（名字截了就读不出是哪件事）。 */
 .mk-mcell__country { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--muted); font-style: normal; }
-/* 格子的角标：右上角、绝对定位，**不占行高**——格子高度与事件行数都不因它变（用户报的「跟事件名挤在一起」）。
-   日期号在左上、角标在右上，两端各自 `min-width: 0`，互相不挤。 */
-.mk-mcell__more { position: absolute; right: 4px; top: 2px; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 日期行：日期号 + 那天的短词 + 右上角 `+N`，一行 flex（界面设计 v2 量完的形态①）。
+   角标**不再绝对定位**：两位数（`+12`）以前与相邻行首只差 1px，会压进「美股开市延后」；
+   现在它是行末一项（`margin-left:auto`），放不下时**只截词**（`min-width:0` + 省略号），
+   角标不缩、事件行也不因此变矮。 */
+.mk-minical__day-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.mk-minical__day-head > em { flex: none; }
+/* 一天最多一个词的短词（`calendar.cell` 四格）：截短的是它，不是日期号也不是角标。 */
+.mk-mcell__word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-meta); color: var(--muted-strong); }
+/* 格子的角标：日期行的末尾一项，**不占行高**——格子高度与事件行数都不因它变。 */
+.mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-minical__day[data-state='nodata'] em { color: var(--muted); }
 .mk-minical__nodata { margin: 4px 0 0; font-size: var(--font-meta); color: var(--muted); }
 .mk-minical__day:first-child { border-left: 1px solid var(--border); }

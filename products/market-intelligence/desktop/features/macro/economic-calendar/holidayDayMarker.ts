@@ -139,6 +139,26 @@ export function holidayDayTypeKey(dayType: string | undefined): string {
   return dayType === 'full' ? key('dayType.holiday') : key('dayType.generic')
 }
 
+/**
+ * 月格日期行上的**短词**（`pages.intelligence.portal.calendar.cell` 那四格）。
+ *
+ * **优先级不在这里再写一份**：先走 `holidayDayMarker` 那一次判定（休市 > 半日市 / 延后开市 >
+ * 联邦假日），再把它的主句键折成四格之一。照抄一遍 `if (closed) … else if (earlyClose) …`
+ * 就是同一条规则两个实现——将来改一处、另一处照旧，月格和当日列表会各说一套。
+ *
+ * 返回的是四格里的**字段名**，不是句子：句子由文案表按语言给。
+ */
+export type HolidayCellWord = 'closed' | 'earlyClose' | 'lateOpen' | 'holidayOpen'
+
+export function holidayCellWord(note: MarketCalendarDayNote): HolidayCellWord {
+  const main = holidayDayMarker(note)?.mainKey
+  if (main === key('closed')) return 'closed'
+  if (main === key('earlyClose') || main === key('earlyCloseAt')) return 'earlyClose'
+  if (main === key('lateOpen') || main === key('lateOpenAt')) return 'lateOpen'
+  // 走到这里是「联邦假日」那一支；`holidayDayMarker` 只有这四类主句。
+  return 'holidayOpen'
+}
+
 /** 读不到：源开着但这一年没拉到。**按天**出现（与「被读者关掉」分开）。 */
 export function holidayUnreadableMarker(): HolidayDayMarker {
   return Object.freeze({

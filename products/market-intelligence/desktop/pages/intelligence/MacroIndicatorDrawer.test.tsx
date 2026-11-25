@@ -7,6 +7,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { EXPECTATION_BIN_PX } from './ExpectationChart'
+import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
@@ -166,16 +167,30 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * 角标是**角标**：绝对定位在右上角、不占行高，所以格子高度与事件行数都不因它变。
-   * 把它改回事件列之后（或压到最后一行下面），这条即红。
+   * 角标是**日期行末尾的一项**（Chief 2026-11-25 改结构）：不再绝对定位，所以两位数的 `+12`
+   * 不会压进相邻行首；放不下时缩的是**那天的词**，日期号与角标都不缩，事件行也不因它变矮。
+   * 把角标改回绝对定位、或把词改成不可伸缩，这条即红。
    */
-  it('pins the corner badge absolutely so it cannot take a row', () => {
+  it('puts the corner badge at the end of the date row, and only the word may truncate', () => {
     const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
-    const rule = styles.slice(styles.indexOf('.mk-mcell__more'))
-    const body = rule.slice(0, rule.indexOf('}'))
-    expect(body).toContain('position: absolute')
-    expect(body).toContain('top:')
-    expect(body).not.toContain('bottom:')
+    const ruleOf = (selector: string): string => {
+      const at = styles.indexOf(selector)
+      expect(at, selector).toBeGreaterThan(-1)
+      return styles.slice(at, styles.indexOf('}', at))
+    }
+    const more = ruleOf('.mk-mcell__more {')
+    expect(more).toContain('margin-left: auto')
+    expect(more).toContain('flex: none')
+    expect(more).not.toContain('position: absolute')
+    const word = ruleOf('.mk-mcell__word {')
+    expect(word).toContain('min-width: 0')
+    expect(word).toContain('overflow: hidden')
+    expect(word).toContain('text-overflow: ellipsis')
+    expect(word).toContain('white-space: nowrap')
+    const head = ruleOf('.mk-minical__day-head {')
+    expect(head).toContain('display: flex')
+    expect(head).toContain('min-width: 0')
+    expect(ruleOf('.mk-minical__day-head > em {')).toContain('flex: none')
   })
 
   it('defaults to today when today has events, and lists only what explains rate expectations', async () => {
@@ -279,9 +294,19 @@ describe('key-indicator drawer', () => {
   const expiry = (overrides: Record<string, unknown>): readonly MarketCalendarOptionsExpiry[] =>
     [{ day: '2026-11-13', ...overrides } as never]
 
+  /**
+   * 标准表里到期那一行（08:00Z）。数字位挂在**这一条事件**上：抽屉先在当天的事件里找到它，
+   * 再用它自己的 UTC 日去取条目——西半球读者在本地 12-24 看到的就是 12-25T08:00Z 这一条。
+   */
+  const expiryEventRow = (day = '2026-11-13'): MarketCalendarEvent => ({
+    ...dayEvent(`evt.options-expiry:${day}`, 'BTC/ETH 期权月度到期', `${day}T08:00:00.000Z`,
+      { eventType: 'financial-event' }),
+    eventNameKey: 'evt.options-expiry', countryCode: 'GLB'
+  })
+
   it('draws both legs and their call/put split, and never the card total', async () => {
     await renderDrawer({
-      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 1_200_000_000, callShare: 0.5234, putShare: 0.4766 },
@@ -306,7 +331,7 @@ describe('key-indicator drawer', () => {
   })
 
   it('says 未接入 when the source was never connected — not the other two words', async () => {
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'not-collected' }) })
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('未接入')
@@ -315,7 +340,7 @@ describe('key-indicator drawer', () => {
   })
 
   it('says 暂时读不到 when the source is connected but this read failed', async () => {
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'unreadable' }) })
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('暂时读不到')
@@ -328,7 +353,7 @@ describe('key-indicator drawer', () => {
    * 状态词在腿之后说一次；合计始终不出。
    */
   it('prints the leg it has, then the block’s word once', async () => {
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({
         state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
@@ -348,7 +373,7 @@ describe('key-indicator drawer', () => {
   it('states the single-venue scope once on the row, in every state', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state }) })
       const label = document.body.querySelector('[data-day-expiry-label]')
       expect(label?.textContent, state).toBe(calendarText.optionsExpiry.sizeLabel)
@@ -359,7 +384,7 @@ describe('key-indicator drawer', () => {
   })
 
   it('says 未提供 in place of the leg that has no underlying price, and only there', async () => {
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })
     const row = document.body.querySelector('[data-day-expiry]')
     expect(row?.textContent).toContain('未提供')
@@ -373,6 +398,55 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 期权到期这一行的**时刻**（PRD §1：交易所定在 08:00 UTC）：读者看到的是自己时区的
+   * 16:00（Shanghai）或 03:00（New York，EST）。换算是通用格式化器的事，但「这一行真的走了它」
+   * 以前没人守——这一行一旦被改成日期、写死钟点或按 UTC 印，通用用例照样绿。
+   */
+  it('puts the options expiry row at 16:00 in Shanghai and 03:00 in New York, from the same 08:00 UTC', async () => {
+    for (const [timeZone, expected] of [['Asia/Shanghai', '16:00'], ['America/New_York', '03:00']] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', timeZone,
+        readCalendarMonth: async () => [expiryEventRow()] })
+      const row = [...document.body.querySelectorAll('[data-calendar-row]')]
+        .find(candidate => candidate.textContent?.includes('BTC/ETH 期权月度到期'))
+      expect(row, `${timeZone}：到期行应在当日列表里`).not.toBeUndefined()
+      expect(row!.querySelector('.mi-economic-calendar__event-time')?.textContent, timeZone).toBe(expected)
+      await act(async () => root?.unmount())
+      root = undefined
+      document.body.replaceChildren()
+    }
+  })
+
+  /**
+   * 日键（架构师 2026-11-25 阻断）：条目的 `day` 是**UTC 日**（08:00Z），抽屉的 `selectedDay` 是
+   * **读者时区**的日。`America/Anchorage`（UTC−9）下 2026-12-25T08:00Z 是本地 12-24 23:00——
+   * 抽屉在 12-24 列着这条事件；拿本地日去比 UTC 日，数字位整条消失，而卡片（按 UTC 日取）还显示着。
+   *
+   * 验收：本地 12-24 打开抽屉，数字位在，两腿就是卡片那位合计所由的同一份快照。
+   */
+  it('finds the expiry by the event’s own UTC day, so a western reader still sees the numbers', async () => {
+    const entry = {
+      day: '2026-12-25', state: 'available' as const, snapshotAt: '2026-12-24T00:00:00.000Z',
+      btc: { notionalUsd: 800_000_000 }, eth: { notionalUsd: 400_000_000 }, totalNotionalUsd: 1_200_000_000
+    }
+    // 2026-12-24T20:00Z 在安克雷奇是 12-24 11:00：抽屉选中的是**本地** 12-24。
+    await renderDrawer({
+      now: '2026-12-24T20:00:00.000Z', timeZone: 'America/Anchorage',
+      readCalendarMonth: async () => [expiryEventRow('2026-12-25')],
+      optionsExpiry: [entry as never]
+    })
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row, '本地 12-24 打开抽屉，数字位必须在').not.toBeNull()
+    expect(row?.getAttribute('data-day-expiry')).toBe('available')
+    const legs = [...(row?.querySelectorAll('[data-expiry-leg]') ?? [])].map(leg => leg.textContent ?? '')
+    // 两腿 = 卡片合计所由的同一份快照：卡片印 `totalNotionalUsd`，抽屉印它的两条腿。
+    expect(legs.join(' ')).toContain(formatDashboardNotional(entry.btc.notionalUsd))
+    expect(legs.join(' ')).toContain(formatDashboardNotional(entry.eth.notionalUsd))
+    expect(formatDashboardNotional(entry.totalNotionalUsd)).not.toBe(formatDashboardNotional(entry.btc.notionalUsd))
+    // 合计不在这里（卡片才画）。
+    expect(row?.textContent).not.toContain(formatDashboardNotional(entry.totalNotionalUsd))
+  })
+
+  /**
    * 更早的到期没有规模记录（定稿表 `historyNote`）：正文里**紧跟范围句**的单独一行。
    *
    * 一条钉三件事：① 这句在、且是范围句的下一行，与它同级同字号；② 只在正文出现一次——
@@ -381,7 +455,7 @@ describe('key-indicator drawer', () => {
   it('prints the history note right under the scope sentence, once, and claims no trend', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     const history = calendarText.optionsExpiry.historyNote
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 1_200_000_000 }, eth: { notionalUsd: 300_000_000 }, totalNotionalUsd: 1_500_000_000
@@ -410,7 +484,7 @@ describe('key-indicator drawer', () => {
   it('prints the scope sentence as the first line of the expiry detail, not inside the help', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     for (const entry of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state: entry }) })
       const scope = document.body.querySelector('[data-day-expiry-scope]')
       expect(scope?.textContent, entry).toBe(calendarText.optionsExpiry.scopeSentence)
@@ -423,13 +497,13 @@ describe('key-indicator drawer', () => {
   })
 
   it('draws nothing when the day has no expiry entry at all', async () => {
-    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: [{ day: '2026-11-27', state: 'available' } as never] })
     expect(document.body.querySelector('[data-day-expiry]')).toBeNull()
   })
 
   it('reads the month once — the expiry row reuses that same result', async () => {
-    const readCalendarMonth = vi.fn(async () => [])
+    const readCalendarMonth = vi.fn(async () => [expiryEventRow()])
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth,
       optionsExpiry: expiry({ state: 'not-collected' }) })
     expect(document.body.querySelector('[data-day-expiry]')).not.toBeNull()
@@ -665,13 +739,15 @@ async function renderDrawer(input: Readonly<{
   dayNotes?: readonly MarketCalendarDayNote[]
   /** 这一次读带的期权月度到期规模（四态）。 */
   optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
+  /** 读者时区：缺省上海。到期行的时刻判据要两个时区各跑一次。 */
+  timeZone?: string
   calendarBlock?: React.ReactNode
 }>): Promise<void> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
+    root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone={input.timeZone ?? 'Asia/Shanghai'}>
       <MacroIndicatorDrawer locale="zh-CN"
         onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
         now={input.now} readCalendarMonth={async (month, asOf) => {
