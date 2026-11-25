@@ -41,7 +41,6 @@ type Text = {
   /** 形状/版本不符时读者唯一能做的动作（完全退出后重开）；这一种不给重试按钮。 */
   contractMismatch: string
   stablecoin: string
-  stablecoinScope: string
   asset: string
   totalSupply: string
   change1d: string

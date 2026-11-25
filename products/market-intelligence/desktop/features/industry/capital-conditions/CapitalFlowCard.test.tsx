@@ -186,13 +186,15 @@ describe('the stablecoin row name', () => {
     expect(css).toMatch(/\.mi-capital-conditions__etf-table tbody td \{[^}]*white-space: nowrap/)
   })
 
-  it('draws the scope on its own line, one size down, and still speaks the full name', () => {
+  it('names the row 稳定币 alone, and the range stays on the card (user 2026-11-26)', () => {
     const container = mount()
     const rowName = container.querySelector('.mi-capital-conditions__stable-table tbody th')!
-    // Two lines, but one spoken name: the concatenation is what a screen reader reads.
-    expect(rowName.textContent).toBe('稳定币（全部美元稳定币）')
     expect(rowName.querySelector('.mi-capital-conditions__asset-name')?.textContent).toBe('稳定币')
-    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')?.textContent).toBe('（全部美元稳定币）')
+    // 名字后面的范围括号去掉了：「稳定币」本身就说明范围。
+    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')).toBeNull()
+    expect(rowName.textContent).not.toContain('（')
+    // 范围不许跟着从屏幕上消失：图下那行口径说明照旧（与表里共用同一个组件）。
+    expect(container.textContent).toContain('全部美元稳定币')
   })
 })
 

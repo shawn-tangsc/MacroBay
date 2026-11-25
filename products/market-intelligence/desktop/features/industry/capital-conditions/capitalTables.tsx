@@ -27,7 +27,6 @@ export type CapitalTableText = Readonly<{
   change30d: string
   totalSupply: string
   stablecoin: string
-  stablecoinScope: string
   btc: string
   eth: string
   latest: string
@@ -128,8 +127,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
         </tr>}
       <tr data-cell-off={cellOff === undefined ? undefined : 'stablecoin'}>
         <th scope="row">
+          {/* 行名只说「稳定币」：范围不在名字后面重复（用户 2026-11-26）。范围句仍在屏幕上——
+              图与表共用的那行口径说明（`CapitalFlowProvenance`）各印一次。 */}
           <span className="mi-capital-conditions__asset-name">{text.stablecoin}</span>
-          <span className="mi-capital-conditions__asset-scope">{text.stablecoinScope}</span>
           {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
         </th>

@@ -11,8 +11,8 @@ import { EtfTable, StablecoinTable, type AvailableState } from './capitalTables'
  * 稳定币表与 ETF 表在**屏幕上**怎么说（用户 2026-11-25 的口径，判据 4/6/7）：
  *
  * - ④ 窗口天不够 → 那一格写「数据不足」，不拿少的几天凑；
- * - ⑥ 范围（全部美元稳定币）与截至日各出现**至少一次**，而且是**屏幕上**的字——只在 aria-label 里
- *      不算（那是只对读屏可见，读者看不见）；
+ * - ⑥ 行名只说「稳定币」（用户 2026-11-26 去掉了名字后面的范围括号），截至日仍写在屏幕上；
+ *      范围句换到图与表共用的那行口径说明里，由 `CapitalConditionsPanel` 那一侧钉「仍可见」；
  * - ⑦ 稳定币行与 BTC/ETH 行同一天时，两个「截至」是同一个日期；整张卡不许出现「今天 / 此刻」。
  */
 const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
@@ -55,14 +55,14 @@ describe('the stablecoin table shows the settled series', () => {
     expect(markup).toContain('-$3196.7M')
   })
 
-  it('prints the range and the as-of day on screen, not only in an aria-label (criterion 6)', () => {
+  it('names the row 稳定币 alone and still prints the as-of day (criterion 6)', () => {
     const markup = stableTable(stateWith([1, 7, 30]))
-    // 范围：行名旁那一段文字是可见文本（不是 aria-label）。
-    expect(markup).toContain('（全部美元稳定币）')
+    // 行名只说「稳定币」：范围不在名字后面重复（用户 2026-11-26——「稳定币」本身就说明范围）。
+    expect(markup).not.toContain('（')
+    expect(markup).not.toContain('mi-capital-conditions__asset-scope')
     // 截至：与图末柱同一天的日期，写在行名下。
     expect(markup).toContain('截至 11-24')
-    // 反例钉住：不许把这两句藏进 aria-label 里交差。
-    expect(markup).not.toMatch(/aria-label="[^"]*全部美元稳定币/)
+    // 反例钉住：不许把日期藏进 aria-label 里交差。
     expect(markup).not.toMatch(/aria-label="[^"]*截至/)
   })
 

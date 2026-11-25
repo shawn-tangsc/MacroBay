@@ -70,7 +70,13 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain(`<th scope="col">${text.totalSupply}</th>`)
     for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}<span`)
     expect(markup).toContain(`<span class="mi-capital-conditions__asset-name">${text.stablecoin}</span>`)
-    expect(markup).toContain(`<span class="mi-capital-conditions__asset-scope">${text.stablecoinScope}</span>`)
+    // 行名后面不再挂范围括号（用户 2026-11-26：名字本身就说明范围）。
+    expect(markup).not.toContain('mi-capital-conditions__asset-scope')
+    // 行名自己的文字里不许再出现括号——中英两种括号都算（不依赖那个即将被删的文案键）。
+    expect(/<span class="mi-capital-conditions__asset-name">([^<]*)<\/span>/.exec(markup)?.[1]).not.toMatch(/[（(]/)
+    // 但范围不许跟着消失：图与表共用的那行口径说明照旧在屏幕上。
+    expect(markup).toContain('class="mi-capital-conditions__flow-note"')
+    expect(markup).toContain(`<span>${text.fundsScope}</span>`)
     expect(markup).toContain('$254.9B')
     for (const value of ['+$42M', '+0.17%', '+$82.4M', '+0.03%', '-$500M', '-0.21%']) expect(markup).toContain(value)
     expect(markup).toContain('class="mi-capital-conditions__etf-table"')
