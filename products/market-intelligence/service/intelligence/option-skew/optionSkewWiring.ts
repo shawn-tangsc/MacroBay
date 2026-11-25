@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { JobRuntime } from '@platform/jobs'
 
 import { createDeribitOptionsClient } from './deribitOptionsClient'
-import { createOptionSkewPointStore, type OptionSkewStoreRead } from './optionSkewPointStore'
+import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from './optionSkewPointStore'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -44,6 +44,11 @@ export function wireOptionSkew(deps: {
      * 连接类失败摊出来，形状失败在它那里是 `undefined`——于是上一轮的快照会被当成这一轮发出去。
      */
     readLastFailureCode: () => string | undefined
+    /**
+     * **链没抓到**的原因（到期规模只认这一个）：`lastFailureCode` 还包括「链抓到了但 25Δ 括号
+     * 没凑出来」，拿它判采集失败会把有数的到期说成「暂时读不到」。
+     */
+    readLastFetchFailureCode: () => string | undefined
     /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
     probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
   }>) => void
@@ -63,7 +68,12 @@ export function wireOptionSkew(deps: {
   })
   const ready = store.load()
     .then(async () => {
-      deps.onReady({ readSnapshot: () => store.readSnapshot(), readLastFailureCode: () => store.readState().lastFailureCode, probe: () => runtime.probe() })
+      deps.onReady({
+        readSnapshot: () => store.readSnapshot(),
+        readLastFailureCode: () => store.readState().lastFailureCode,
+        readLastFetchFailureCode: () => readFetchFailureCode(store.readState()),
+        probe: () => runtime.probe()
+      })
       /* **排期只有一条路径**：`runtime.start()` 末尾自己会 `sync()` 一次（按已存开关排期，
          否则重启后源会显示「未注册自动任务」）。这里不再补一次——两条路径以后容易不一致。 */
       runtime.start()

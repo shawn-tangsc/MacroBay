@@ -34,6 +34,23 @@ import type { CalendarReminderSettingsStore } from '../intelligence/macro-calend
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
 
 /**
+ * 到期页那份「源状态」只由两件事构成：**开关**，以及**链有没有抓到**（`fetchFailureCode`）。
+ *
+ * 偏斜卡的失败码不进来：那一侧还包括「链抓到了、25Δ 括号没凑出来」，而这一轮到期规模
+ * 已经写进表了——把它当采集失败，读者看到的是「暂时读不到」，而表里明明有数。
+ * 导出成具名函数是为了让用例直接判它，而不是在用例里复刻一遍取值规则。
+ */
+export function optionsExpirySourceState(input: Readonly<{
+  enabled: boolean
+  fetchFailureCode?: string
+}>): Readonly<{ enabled: boolean; lastFailureCode?: string }> {
+  return Object.freeze({
+    enabled: input.enabled,
+    ...(input.fetchFailureCode === undefined ? {} : { lastFailureCode: input.fetchFailureCode })
+  })
+}
+
+/**
  * 日历的**读侧**：标准表月查询 + 新鲜度 + 事件提醒 + 日报的补跑命令（方案 W5 的余下部分）。
  *
  * 三件事绑在同一次装配里，是因为它们共用同一个月读取器与同一个「最后写入时刻」：
@@ -97,7 +114,13 @@ export function wireCalendarReadings(input: Readonly<{
    * 期权到期那个源的**最近一轮失败码**（R46 阻断 1）：取自既有 option-skew 健康读口，
    * **不按快照年龄拍阈值**。`undefined` = 最近一轮没有失败。
    */
-  readOptionsExpiryFailure?: () => string | undefined
+  /**
+   * 到期规模的「这一轮采没采到」：**只给链没抓到的原因**（`lastFetchFailureCode`）。
+   *
+   * 偏斜那个 `lastFailureCode` 还包括「链抓到了、25Δ 括号没凑出来」——那不是采集失败，
+   * 到期规模那一轮已经写进表了（架构师 2026-11-25）。
+   */
+  readOptionsExpiryFetchFailure?: () => string | undefined
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -155,13 +178,10 @@ export function wireCalendarReadings(input: Readonly<{
       return { state: 'available', notes: projected.notes }
     },
     // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
-    optionsExpiry: (days) => {
-      const lastFailureCode = input.readOptionsExpiryFailure?.()
-      return readOptionsExpiryPageEntries(input.database, days, {
-        enabled: optionsExpirySourceEnabled,
-        ...(lastFailureCode === undefined ? {} : { lastFailureCode })
-      })
-    }
+    optionsExpiry: (days) => readOptionsExpiryPageEntries(
+      input.database, days,
+      optionsExpirySourceState({ enabled: optionsExpirySourceEnabled, fetchFailureCode: input.readOptionsExpiryFetchFailure?.() })
+    )
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。

@@ -273,14 +273,14 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   sourceEnableListeners.set('policy-path-market', () => { void policyPathRuntime.sync() })
   // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；
   // 探针同时接给「数据源 → Deribit 期权 → 测试连接」，失败如实报「需要代理」。
-  /** 最近一轮采集的失败码（R46 阻断 1）：日历的到期规模用它判「这一轮采没采到」。 */
-  let readOptionSkewFailureCode: (() => string | undefined) | undefined
+  /** 最近一轮**链没抓到**的原因（R46 阻断 1）：到期规模只认它——`lastFailureCode` 还包括「链抓到了、25Δ 括号没凑出来」，拿它判会把表里已有的到期说成「暂时读不到」。 */
+  let readOptionSkewFetchFailureCode: (() => string | undefined) | undefined
   const optionSkewWiring = wireOptionSkew({
     jobRuntime: deps.jobRuntime,
     platformFetch,
     dataDir: getIntelligenceProductDataDir(), database: macroCalendarBackend.storage.database,
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFailureCode = parts.readLastFailureCode }
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
@@ -334,7 +334,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     timeZone: () => currentReaderTimeZone(),
     ...(deps.log === undefined ? {} : { log: deps.log }),
     writeLayer: macroCalendarBackend.writeLayer,
-    readOptionsExpiryFailure: () => readOptionSkewFailureCode?.(),
+    readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(),
     /* **链式登记**：一个源可能有多条 listener（偏斜的排期 + 日历的开关缓存），
        直接 `set` 会把先登记那条挤掉——那正是「拨了开关、偏斜作业不动」的来源。 */
     onSourceToggle: (sourceId, refresh) => {

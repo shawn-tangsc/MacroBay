@@ -8,6 +8,17 @@ import {
   type OptionSkewStoreState
 } from './optionSkewPolicy'
 
+/**
+ * **到期规模只认这一个**：链有没有抓到。
+ *
+ * 与 `lastFailureCode`（偏斜这一轮算不出 25Δ 括号）不是一回事：链抓到了、规模也写进表了，
+ * 只是偏斜没算出来——那不是「这一轮没采到」。取值只此一处，谁把它换成 `lastFailureCode`，
+ * `optionSkewExpiryHealth.test.ts` 先红。
+ */
+export function readFetchFailureCode(state: OptionSkewStoreState): string | undefined {
+  return state.lastFetchFailureCode
+}
+
 /** What the card's query reads. `lastFailureCause` separates "nothing yet" from "could not fetch". */
 export type OptionSkewStoreRead = Readonly<{
   points: readonly OptionSkewPoint[]
@@ -20,7 +31,12 @@ export type OptionSkewPointStore = Readonly<{
   /** Synchronous, from memory: the card query is synchronous and must not touch the disk. */
   readSnapshot: () => OptionSkewStoreRead
   recordPoint: (point: OptionSkewPoint) => Promise<void>
+  /** 偏斜这一轮没算出来：**不动** `lastFetchFailureCode`（链是抓到的）。 */
   recordFailure: (input: { at: string; failureCode: string }) => Promise<void>
+  /** 链没抓到：写 `lastFetchFailureCode`，到期规模据此判「这一轮没采到」。 */
+  recordFetchFailure: (input: { at: string; failureCode: string }) => Promise<void>
+  /** 链抓到了：清掉 `lastFetchFailureCode`（算不算得出值与它无关）。 */
+  clearFetchFailure: (input: { at: string }) => Promise<void>
   readState: () => OptionSkewStoreState
 }>
 
@@ -92,6 +108,24 @@ export function createOptionSkewPointStore(deps: {
         lastFailureCode: input.failureCode,
         consecutiveFailures: state.consecutiveFailures + 1
       })
+    },
+    async recordFetchFailure(input: { at: string; failureCode: string }): Promise<void> {
+      // 两条都记：偏斜卡要知道这一轮没拿到数，到期规模要知道这一轮**真的没采到**。
+      await persist({
+        ...state,
+        schemaVersion: 1,
+        points: state.points,
+        lastAttemptAt: input.at,
+        lastFailureCode: input.failureCode,
+        lastFetchFailureCode: input.failureCode,
+        consecutiveFailures: state.consecutiveFailures + 1
+      })
+    },
+    async clearFetchFailure(input: { at: string }): Promise<void> {
+      if (state.lastFetchFailureCode === undefined) return
+      // 抓到就清：上一轮的抓取失败不该让这一轮的到期规模继续读成「暂时读不到」。
+      const { lastFetchFailureCode: _cleared, ...rest } = state
+      await persist({ ...rest, schemaVersion: 1, points: state.points, lastAttemptAt: input.at })
     },
     readState(): OptionSkewStoreState {
       return state

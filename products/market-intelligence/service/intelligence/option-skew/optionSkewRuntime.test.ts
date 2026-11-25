@@ -22,14 +22,20 @@ const NOW_MS = Date.parse('2026-11-22T07:00:00.000Z')
 function memoryStore() {
   const points: OptionSkewPoint[] = []
   const failures: string[] = []
+  /** 链没抓到的那些轮（与「算不出来」分开记，判据见 `optionSkewPolicy` 的字段注释）。 */
+  const fetchFailures: string[] = []
+  let clearedFetchFailures = 0
   const store: OptionSkewPointStore = {
     load: async () => undefined,
     readSnapshot: () => ({ points }),
     recordPoint: async (point) => { points.push(point) },
     recordFailure: async ({ failureCode }) => { failures.push(failureCode) },
+    // 真 store 两条都记（偏斜卡要失败码、到期规模要「链没抓到」），假 store 照同一个形状。
+    recordFetchFailure: async ({ failureCode }) => { failures.push(failureCode); fetchFailures.push(failureCode) },
+    clearFetchFailure: async () => { clearedFetchFailures += 1 },
     readState: () => ({ schemaVersion: 1, points, consecutiveFailures: failures.length })
   }
-  return { store, points, failures }
+  return { store, points, failures, fetchFailures, clearedFetchFailures: () => clearedFetchFailures }
 }
 
 function clientReturning(snapshot: DeribitChainSnapshot): DeribitOptionsClient {

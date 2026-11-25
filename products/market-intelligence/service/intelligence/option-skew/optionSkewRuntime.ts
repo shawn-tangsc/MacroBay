@@ -70,10 +70,18 @@ export function createOptionSkewRuntime(deps: {
     const at = nowMs === undefined ? now() : new Date(nowMs).toISOString()
     const snapshot = await deps.client.fetchChain(Date.parse(at))
     if (snapshot.state === 'unavailable') {
-      await deps.store.recordFailure({ at, failureCode: snapshot.failureCode })
+      // 抓失败：偏斜与到期规模两边都算「这一轮没采到」。
+      await deps.store.recordFetchFailure({ at, failureCode: snapshot.failureCode })
       log({ level: 'warn', message: `Option skew fetch failed: ${snapshot.failureCode}.` })
       return { state: 'skipped', failureCode: snapshot.failureCode }
     }
+    /**
+     * 链抓到了：**先清掉上一轮的抓取失败**（架构师 2026-11-25）。
+     *
+     * 到期规模在这一轮里已经要被写进表了；后面 `computeOptionSkew` 算不算得出 25Δ 括号，
+     * 是偏斜卡的事。不清这一步，上一轮断网留下的失败码会让今天有数的到期显示成「暂时读不到」。
+     */
+    await deps.store.clearFetchFailure({ at })
 
     // 到期规模：链已经在这一轮里了，按 `settlement_period='month'` 聚合并写快照表。
     // 失败只记一条日志——它不该让偏斜那一轮变成失败（两张卡共用一次采集，一张腿断不该连累另一张）。
