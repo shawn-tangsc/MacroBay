@@ -76,6 +76,11 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
     }
     // 每条真差值都要**它前一天**的 total 当基线，所以多留一天：`maximumRows` 条差值 = `maximumRows + 1`
     // 个 total。留少了 30 日窗口就永远凑不满（要 31 条差值），表格会一直显示「数据不足」。
+    //
+    // 沿革（别让它成为无人认领的代码）：这段「多留一天当基线、基线日不进序列」最早出现在
+    // `58c05e2b6` 同一份工作区里、作者未留名，不是这条线自己的改动。当时逐步核过它与 `totalUsd` /
+    // 31 根柱的口径一致（差值之和 = 末值减起点），就随那一笔一起提交了；之后统一那笔又把它收进
+    // `contracts/stablecoinDailySeries.ts` 的唯一实现。要改这里，先守住「柱之和 = 窗口差」这个不变式。
     const baselineIndex = Math.max(0, complete.length - (capitalConditionsDailyFlowPolicy.maximumRows + 1))
     const baseline = complete[baselineIndex]
     const selected = complete.slice(baselineIndex + 1)
