@@ -22,7 +22,7 @@ import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from './SelectedCalendarEventDrawer'
 import { runSourceNowOnce, testSourceConnectionOnce, writeSourceEnabled } from '../../settings/intelligence-sources/sourceWrites'
 import type { SourceFilter } from '../../settings/intelligence-sources/SettingsSourceTree'
-import { readMarketCalendarMonth } from './readMarketCalendarMonth'
+import { readMonthOnce } from './monthReadOnce'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
@@ -176,7 +176,7 @@ function IntelligencePageBody(): React.ReactElement {
    * month of the provider's calendar on every render.
    */
   const readMarketMonth = useCallback(
-    (month: string, asOf: string) => readMarketCalendarMonth(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
+    (month: string, asOf: string) => readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
     [language]
   )
   // 图表竖线、曲线标注与抽屉**读同一次月查询**：整页（事件 + 来源状态）一起给，消费方各取所需。

@@ -3,7 +3,8 @@ import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesC
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
-import { readMarketCalendarMonth, type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
+import { type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
+import { readMonthOnce } from './monthReadOnce'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -168,7 +169,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       const [official, market] = await Promise.all([
         withQueryDeadline(macroEconomicCalendarClient.queryMonth({ month, asOf })),
         // Paged: reading one page hid the provider's later days from the card.
-        withQueryDeadline(readMarketCalendarMonth(marketCalendarClient, { month, locale, asOf }))
+        withQueryDeadline(readMonthOnce(marketCalendarClient, { month, locale, asOf }))
       ])
       /**
        * 官方腿：先去掉与标准表**同一场发布**的行（同一场两路各列一遍，用户 2026-11-25 看到的
