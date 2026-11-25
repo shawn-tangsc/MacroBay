@@ -1,3 +1,4 @@
+import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
 import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, type StablecoinCapitalSnapshot } from './stablecoinCapitalParser'
 import type { CapitalConditionsCurrentStateStore } from './stablecoinCapitalCurrentStateStore'
 
@@ -68,11 +69,16 @@ async function requestAndParse(deps: {
     }
     const parsed = parseStablecoinCapitalSnapshot(response.payload)
     if (parsed.state !== 'available') return undefined
-    if (!deps.http.requestStablecoinHistoryPayload) return Object.freeze({ state: 'available' as const, snapshot: parsed.snapshot })
+    // 没有逐日序列就构造不出这一版读数：宁可这一轮不可用，也不拿源端的 circulating / prev* 顶。
+    if (!deps.http.requestStablecoinHistoryPayload) return undefined
     const history = await deps.http.requestStablecoinHistoryPayload()
     if (history.state === 'unavailable') return Object.freeze({ state: 'transport-unavailable' as const, bodyTooLarge: history.reason === 'response-body-too-large' })
     const dailyFlows = parseStablecoinDailyHistory(history.payload, now)
-    return dailyFlows ? Object.freeze({ state: 'available' as const, snapshot: Object.freeze({ ...parsed.snapshot, dailyFlows }) }) : undefined
+    if (!dailyFlows) return undefined
+    // 总供给与三格**全部**由这条序列派生（用户 2026-11-25/26）：源端的 circulating 与三个 prev 字段一个都不用。
+    const derived = snapshotFromStablecoinSeries(dailyFlows)
+    if (!derived) return undefined
+    return Object.freeze({ state: 'available' as const, snapshot: Object.freeze({ ...derived, dailyFlows }) })
   } catch {
     return undefined
   }

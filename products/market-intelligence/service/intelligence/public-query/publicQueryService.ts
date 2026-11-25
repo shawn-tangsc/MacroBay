@@ -473,7 +473,7 @@ function divergenceReader(service: MarketIntelligencePublicQueryService, asOf: s
   return {
     stablecoin: async () => {
       const snapshot = await service.queryCapitalConditionsSnapshot({ asOf })
-      return snapshot.state === 'available'
+      return snapshot.state === 'available' && snapshot.coreStablecoins.change7dPercent !== undefined
         ? { change7dPercent: snapshot.coreStablecoins.change7dPercent, observedAt: snapshot.coreStablecoins.observedAt }
         : undefined
     },

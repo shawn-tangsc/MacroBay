@@ -193,10 +193,11 @@ function publicationChange(
 function stablecoinAuxiliaryChanges(capital: CapitalConditionsSnapshotResult): readonly BriefingRowChange[] {
   if (capital.state !== 'available') return []
   const core = capital.coreStablecoins
+  // 窗口不足时那个字段**缺席**：不出这一行，不拿别的数顶上（用户 2026-11-26 的退让口径）。
   const candidates: readonly BriefingRowChange[] = [
-    { value: core.change1dUsd, unit: 'usd', window: '1d' },
-    { value: core.change7dPercent, unit: 'percent', window: '7d' },
-    { value: core.change30dPercent, unit: 'percent', window: '30d' }
+    ...(core.change1dUsd === undefined ? [] : [{ value: core.change1dUsd, unit: 'usd' as const, window: '1d' as const }]),
+    ...(core.change7dPercent === undefined ? [] : [{ value: core.change7dPercent, unit: 'percent' as const, window: '7d' as const }]),
+    ...(core.change30dPercent === undefined ? [] : [{ value: core.change30dPercent, unit: 'percent' as const, window: '30d' as const }])
   ]
   return candidates
     .filter((change) => Number.isFinite(change.value) && change.value !== 0)

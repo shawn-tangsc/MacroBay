@@ -12,7 +12,7 @@ import {
   type EtfPublicAssetSnapshot
 } from '../../../../contracts/intelligenceQueryContracts'
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
-import { summarizeStablecoinSeries } from './capitalStablecoinSeries'
+import { STABLECOIN_WINDOWS } from './capitalStablecoinSeries'
 
 export const dashboardCapitalConditionsPresentationPolicy = {
   usd: {
@@ -171,12 +171,13 @@ export type DashboardCapitalConditionsState =
       currentUsd: string
       /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
       stablecoinSeries?: DashboardStablecoinSeries
-      change1dUsd: string
-      change1dPercent: string
-      change7dUsd: string
-      change7dPercent: string
-      change30dUsd: string
-      change30dPercent: string
+      /** 老字段：窗口不足时缺席；卡片已改读 `stablecoinSeries`。 */
+      change1dUsd?: string
+      change1dPercent?: string
+      change7dUsd?: string
+      change7dPercent?: string
+      change30dUsd?: string
+      change30dPercent?: string
       dailyFlows?: readonly DashboardStablecoinFlow[]
     }
   | { state: 'empty' }
@@ -200,14 +201,21 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     const change7dPercent = formatPercent(core.change7dPercent)
     const change30dUsd = formatUsd(core.change30dUsd, true)
     const change30dPercent = formatPercent(core.change30dPercent)
-    if (!currentUsd || !change1dUsd || !change1dPercent || !change7dUsd || !change7dPercent || !change30dUsd || !change30dPercent) return { state: 'unavailable', reason: 'value-unformattable' }
+    // 窗口不足时那几项缺席：缺席就是「暂时读不到」，不填 0，也不因此判整卡不可用。
+    if (!currentUsd) return { state: 'unavailable', reason: 'value-unformattable' }
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
     const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf)
-    const stablecoinSeries = projectStablecoinSeries(dailyFlows)
+    const stablecoinSeries = projectStablecoinSeries({ ...core, ...(dailyFlows ? { dailyFlows } : {}) })
     return {
       state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
-      currentUsd, change1dUsd, change1dPercent, change7dUsd, change7dPercent, change30dUsd, change30dPercent,
+      currentUsd,
+      ...(change1dUsd === undefined ? {} : { change1dUsd }),
+      ...(change1dPercent === undefined ? {} : { change1dPercent }),
+      ...(change7dUsd === undefined ? {} : { change7dUsd }),
+      ...(change7dPercent === undefined ? {} : { change7dPercent }),
+      ...(change30dUsd === undefined ? {} : { change30dUsd }),
+      ...(change30dPercent === undefined ? {} : { change30dPercent }),
       ...(dailyFlows ? { dailyFlows } : {})
     }
   } catch {
@@ -220,12 +228,12 @@ function isAvailable(value: unknown, asOf: string): value is {
     observedAt: string
     verifiedAt: string
     currentUsd: number
-    change1dUsd: number
-    change1dPercent: number
-    change7dUsd: number
-    change7dPercent: number
-    change30dUsd: number
-    change30dPercent: number
+    change1dUsd?: number
+    change1dPercent?: number
+    change7dUsd?: number
+    change7dPercent?: number
+    change30dUsd?: number
+    change30dPercent?: number
     dailyFlows?: unknown
   }
   etf: unknown
@@ -234,10 +242,12 @@ function isAvailable(value: unknown, asOf: string): value is {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   if (value.state !== 'available' || value.asOf !== asOf || value.conclusion !== 'partial' && value.conclusion !== 'unavailable') return false
   const core = value.coreStablecoins
-  if ((!isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']) &&
-    !isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent', 'dailyFlows'])) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
-  if (!['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'].every((key) => isDisplayNumber(core[key]))) return false
-  return true
+  // 底子三项必到；六个窗口字段各自可缺席（缺席 = 窗口天数不够）；键集只认这十项。
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  if (!isRecordWithAllowedKeys(core, allowedCoreKeys) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
+  if (!isDisplayNumber(core.currentUsd)) return false
+  const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
+  return windowKeys.every((key) => core[key] === undefined || isDisplayNumber(core[key]))
 }
 
 /** 两支都对不上时的原因：读不到 → 缺一支 → 最新交易日不同（落后的一方是 `lagging`）。 */
@@ -327,17 +337,31 @@ function etfCoverage(
  * 三个数**只从这一条序列来**，与源端的 `circulating` / `circulatingPrev*` 无关；口径的判据在
  * `capitalStablecoinSeries.test.ts` 里逐条钉着。
  */
-function projectStablecoinSeries(rows: readonly DashboardStablecoinFlow[] | undefined): DashboardStablecoinSeries | undefined {
-  if (!rows || rows.length === 0) return undefined
-  const summary = summarizeStablecoinSeries(rows)
-  const totalUsd = summary.currentUsd === undefined ? undefined : formatUsd(summary.currentUsd, false)
-  if (totalUsd === undefined || !totalUsd || summary.lastTradingDate === undefined) return undefined
-  const windows = summary.windows.flatMap((window) => {
-    const flow = formatUsd(window.netFlowUsd, true)
-    const percent = formatPercent(window.percent)
-    return flow && percent ? [{ days: window.days, flow, percent }] : []
+function projectStablecoinSeries(core: {
+  currentUsd: number
+  change1dUsd?: number
+  change1dPercent?: number
+  change7dUsd?: number
+  change7dPercent?: number
+  change30dUsd?: number
+  change30dPercent?: number
+  /** 只用来取「截至」那一天：序列已在上游校验过，这里按已校验的形状读。 */
+  dailyFlows?: unknown
+}): DashboardStablecoinSeries | undefined {
+  // 用户 2026-11-26：四个面读**同一份**快照字段，卡片不再自己按序列求和——否则「删掉派生应当四个面
+  // 同时坏」这条判据就守不住。字段缺席 = 窗口天数不够 = 界面上「暂时读不到 / 数据不足」。
+  const totalUsd = formatUsd(core.currentUsd, false)
+  const rows = core.dailyFlows as readonly DashboardStablecoinFlow[] | undefined
+  const asOfDay = rows?.at(-1)?.tradingDate
+  if (!totalUsd || asOfDay === undefined) return undefined
+  const windows = STABLECOIN_WINDOWS.flatMap((days) => {
+    const change = days === 1 ? core.change1dUsd : days === 7 ? core.change7dUsd : core.change30dUsd
+    const percent = days === 1 ? core.change1dPercent : days === 7 ? core.change7dPercent : core.change30dPercent
+    const flow = formatUsd(change, true)
+    const rate = formatPercent(percent)
+    return flow === undefined || rate === undefined ? [] : [{ days, flow, percent: rate }]
   })
-  return { totalUsd, asOfDay: summary.lastTradingDate, windows }
+  return { totalUsd, asOfDay, windows }
 }
 
 function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined, etf: DashboardEtfReading, asOf: string): DashboardFlowHistory | 'unavailable' {
@@ -434,8 +458,8 @@ export function etfChipAnalysisOf(read: ModuleSignalAnalysisRead | ModuleSignalR
 function numbersOutsideDisplayPolicy(value: unknown): boolean {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   const core = value.coreStablecoins
-  if (!isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']) &&
-    !isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent', 'dailyFlows'])) return false
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  if (!isRecordWithAllowedKeys(core, allowedCoreKeys)) return false
   const numeric = ['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
   return numeric.every((key) => typeof core[key] === 'number') && numeric.some((key) => !isDisplayNumber(core[key]))
 }
@@ -472,8 +496,8 @@ function isDisplayNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999_999_999_999_999
 }
 
-/** 同一套金额格式化：卡片、表格与用例共用，别在别处再写一遍。 */
-export function formatUsd(value: number, signed: boolean): string | undefined {
+/** 同一套金额格式化：卡片、表格与用例共用，别在别处再写一遍。缺席（窗口不足）就返回 `undefined`。 */
+export function formatUsd(value: number | undefined, signed: boolean): string | undefined {
   if (!isDisplayNumber(value)) return undefined
   const normalized = Object.is(value, -0) ? 0 : value
   const absolute = Math.abs(normalized)
@@ -482,11 +506,19 @@ export function formatUsd(value: number, signed: boolean): string | undefined {
   return `${signed && normalized > 0 ? '+' : normalized < 0 ? '-' : ''}$${number}${unit?.suffix ?? ''}`
 }
 
-function formatPercent(value: number): string | undefined {
+function formatPercent(value: number | undefined): string | undefined {
   if (!isDisplayNumber(value)) return undefined
   const normalized = Object.is(value, -0) ? 0 : value
   const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, maximumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, useGrouping: false }).format(Math.abs(normalized))
   return `${normalized > 0 ? '+' : normalized < 0 ? '-' : ''}${number}%`
+}
+
+/** 键集必须落在这张允许表里（可以少、不能多）：少的是窗口不足，多的是另一版契约。 */
+function isRecordWithAllowedKeys(value: unknown, allowed: ReadonlySet<string>): value is Record<string, any> {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
+  const names = Object.getOwnPropertyNames(value)
+  return names.length > 0 && names.every((name) => allowed.has(name)) &&
+    ['observedAt', 'verifiedAt', 'currentUsd'].every((name) => Object.getOwnPropertyDescriptor(value, name)?.enumerable === true)
 }
 
 function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, any> {

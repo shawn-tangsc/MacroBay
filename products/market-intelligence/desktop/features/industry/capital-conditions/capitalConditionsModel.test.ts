@@ -88,55 +88,46 @@ describe('dashboard capital conditions model', () => {
     expect(JSON.stringify(result)).not.toContain('cumulative')
   })
 
-  it('stablecoin 口径：三格与总供给来自同一条逐日序列，7 根柱之和就是 7D (criteria 1-3)', () => {
+  it('stablecoin 口径：卡片照读服务端派生的那一份，不自己再求和 (criteria 1-3)', () => {
+    // 毒化：快照说 7D 是个荒唐值，而序列按自己的和会算出别的数。卡片必须显示快照那个数——
+    // 只要它自己再求和一次，这条就红（也说明「删掉派生四个面同时坏」守不住）。
     const rows = stablecoinRows()
-    const base = {
+    const poisoned = projectDashboardCapitalConditionsSnapshot({
       state: 'available' as const, asOf, conclusion: 'partial' as const, etf: etfSnapshot(),
-      coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 254_900_000_000, change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0, dailyFlows: rows }
-    }
-    const result = projectDashboardCapitalConditionsSnapshot(base, asOf)
-    if (result.state !== 'available' || result.flowHistory?.state !== 'available' || !result.stablecoinSeries) throw new Error('expected a readable series: ' + JSON.stringify(result).slice(0, 300))
-
-    // ① 图上那 7 根柱（`flowHistory.rows` 的 funds）相加 = 7D 那一格。
-    const lastSevenBars = result.flowHistory.rows.map((row) => row.funds ?? 0).reduce((sum, value) => sum + value, 0)
-    const sevenDay = result.stablecoinSeries.windows.find((window) => window.days === 7)!
-    expect(sevenDay.flow).toBe(formatUsdForTest(lastSevenBars, true))
-
-    // ② 1D = 最后一根柱；表里的日期 = 图末柱的日期。
-    const lastBar = result.flowHistory.rows.at(-1)!
-    expect(result.stablecoinSeries.windows.find((window) => window.days === 1)!.flow).toBe(formatUsdForTest(lastBar.funds ?? 0, true))
-    expect(result.stablecoinSeries.asOfDay).toBe(lastBar.tradingDate)
-    expect(result.stablecoinSeries.totalUsd).toBe(formatUsdForTest(rows.at(-1)!.totalUsd, false))
-
-    // ③ 源端 prevDay/prevWeek/prevMonth（这里体现为快照的 change* 字段）改多离谱，三格都不许变。
-    const absurd = projectDashboardCapitalConditionsSnapshot({
-      ...base,
-      coreStablecoins: { ...base.coreStablecoins, change1dUsd: 123_456_789, change7dUsd: -987_654_321, change30dUsd: 555_555_555, change1dPercent: 4200, change7dPercent: -9100, change30dPercent: 1234 }
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd: 243_125_904_511, change1dUsd: 511_400_000, change1dPercent: 0.21,
+        change7dUsd: -3_196_700_000, change7dPercent: -1.3, change30dUsd: 300_000_000, change30dPercent: 0.12,
+        dailyFlows: rows
+      }
     }, asOf)
-    if (absurd.state !== 'available' || !absurd.stablecoinSeries) throw new Error('expected a readable series')
-    expect(absurd.stablecoinSeries).toEqual(result.stablecoinSeries)
+    if (poisoned.state !== 'available' || !poisoned.stablecoinSeries) throw new Error('expected a readable series')
+
+    expect(poisoned.stablecoinSeries.totalUsd).toBe(formatUsdForTest(243_125_904_511, false))
+    expect(poisoned.stablecoinSeries.windows).toEqual([
+      { days: 1, flow: '+$511.4M', percent: '+0.21%' },
+      // 表格额度走的是 B/M 紧凑格式（与柱标的 -$3196.7M 是同一个数，只是单位档不同）。
+      { days: 7, flow: '-$3.2B', percent: '-1.30%' },
+      { days: 30, flow: '+$300M', percent: '+0.12%' }
+    ])
+    // 序列按自己求和是 -182（见夹具），与上面的 7D 不同：卡片显示的是快照，不是它自己算的。
+    const seriesSum = rows.slice(-7).reduce((sum, row) => sum + row.netFlowUsd, 0)
+    expect(seriesSum).not.toBe(-3_196_700_000)
+    expect(poisoned.stablecoinSeries.asOfDay).toBe(rows.at(-1)!.tradingDate)
   })
 
-  it('stablecoin 口径：30D 要 31 个完整日，少一天就是没有这一格 (criterion 4)', () => {
-    const thirty = stablecoinRows()
-    // 31 个**连续**完整日：07-18..08-17，供给与净流自洽（净流就是相邻两天的供给差）。
-    let running = 250_000_000_000
-    const thirtyOne = Array.from({ length: 31 }, (_, index) => {
-      const tradingDate = new Date(Date.parse('2026-07-18T00:00:00.000Z') + index * 86_400_000).toISOString().slice(0, 10)
-      const netFlowUsd = index === 0 ? 0 : -index
-      running += netFlowUsd
-      return { tradingDate, netFlowUsd, totalUsd: running }
-    })
-    const build = (dailyFlows: typeof thirty | typeof thirtyOne) => projectDashboardCapitalConditionsSnapshot({
+  it('stablecoin 口径：窗口字段缺席就是没有那一格，不补数 (criterion 4)', () => {
+    const rows = stablecoinRows()
+    const build = (core: Record<string, number>) => projectDashboardCapitalConditionsSnapshot({
       state: 'available' as const, asOf, conclusion: 'partial' as const, etf: etfSnapshot(),
-      coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 1, change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0, dailyFlows }
+      coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 1, dailyFlows: rows, ...core }
     }, asOf)
 
-    const shortest = build(thirty)
-    if (shortest.state !== 'available' || !shortest.stablecoinSeries) throw new Error('expected a readable series')
-    expect(shortest.stablecoinSeries.windows.map((window) => window.days)).toEqual([1, 7])
+    const shortest = build({ change1dUsd: 5, change1dPercent: 0.01 })
+    if (shortest.state !== 'available' || !shortest.stablecoinSeries) throw new Error('expected a readable series: ' + JSON.stringify(shortest).slice(0, 200))
+    expect(shortest.stablecoinSeries.windows.map((window) => window.days)).toEqual([1])
 
-    const longest = build(thirtyOne)
+    const longest = build({ change1dUsd: 5, change1dPercent: 0.01, change7dUsd: 6, change7dPercent: 0.02, change30dUsd: 7, change30dPercent: 0.03 })
     if (longest.state !== 'available' || !longest.stablecoinSeries) throw new Error('expected a readable series')
     expect(longest.stablecoinSeries.windows.map((window) => window.days)).toEqual([1, 7, 30])
   })

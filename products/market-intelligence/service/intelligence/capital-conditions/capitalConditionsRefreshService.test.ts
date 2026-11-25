@@ -46,14 +46,18 @@ describe('capital conditions refresh service', () => {
     const storage = createInMemoryCapitalConditionsStateStorage()
     const service = createCapitalConditionsRefreshService({
       isEnabled: async () => true,
-      http: { requestStablecoinPayload: vi.fn(async () => ({ state: 'available' as const, payload: validPayload(), acceptedBytes: 200 })) },
+      http: {
+        requestStablecoinPayload: vi.fn(async () => ({ state: 'available' as const, payload: validPayload(), acceptedBytes: 200 })),
+        requestStablecoinHistoryPayload: vi.fn(async () => ({ state: 'available' as const, payload: historyPayload(), acceptedBytes: 200 }))
+      },
       store: createCapitalConditionsCurrentStateStore({ storage }),
       now: () => '2026-08-18T00:00:00.000Z'
     })
 
     await expect(service.refresh()).resolves.toEqual({ state: 'updated' })
     await expect(service.refresh()).resolves.toEqual({ state: 'unchanged' })
-    expect((await storage.read())?.snapshot?.coreCurrentUsd).toBe(310)
+    // 总供给＝序列最后一个完整日（08-17）的值，源端的 circulating 不再参与。
+    expect((await storage.read())?.snapshot?.coreCurrentUsd).toBe(105)
   })
 
   it('atomically persists a compact completed-day history alongside the current snapshot', async () => {
@@ -83,7 +87,10 @@ describe('capital conditions refresh service', () => {
     const write = vi.fn(async () => undefined)
     const service = createCapitalConditionsRefreshService({
       isEnabled: async () => true,
-      http: { requestStablecoinPayload: vi.fn(async () => ({ state: 'available' as const, payload: validPayload(), acceptedBytes: 200 })) },
+      http: {
+        requestStablecoinPayload: vi.fn(async () => ({ state: 'available' as const, payload: validPayload(), acceptedBytes: 200 })),
+        requestStablecoinHistoryPayload: vi.fn(async () => ({ state: 'available' as const, payload: historyPayload(), acceptedBytes: 200 }))
+      },
       store: createCapitalConditionsCurrentStateStore({ storage: { read: async () => null, write } }),
       now: () => '2026-08-18T00:00:00.000Z'
     })

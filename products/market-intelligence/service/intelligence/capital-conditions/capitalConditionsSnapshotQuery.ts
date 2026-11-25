@@ -59,12 +59,13 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
             observedAt: snapshot.observedAt,
             verifiedAt: snapshot.verifiedAt,
             currentUsd: snapshot.coreCurrentUsd,
-            change1dUsd: snapshot.change1dUsd,
-            change1dPercent: snapshot.change1dPercent,
-            change7dUsd: snapshot.change7dUsd,
-            change7dPercent: snapshot.change7dPercent,
-            change30dUsd: snapshot.change30dUsd,
-            change30dPercent: snapshot.change30dPercent,
+            // 窗口不足就**缺席**：缺席在界面上的意思是「暂时读不到」，不是 0。
+            ...(snapshot.change1dUsd === undefined ? {} : { change1dUsd: snapshot.change1dUsd }),
+            ...(snapshot.change1dPercent === undefined ? {} : { change1dPercent: snapshot.change1dPercent }),
+            ...(snapshot.change7dUsd === undefined ? {} : { change7dUsd: snapshot.change7dUsd }),
+            ...(snapshot.change7dPercent === undefined ? {} : { change7dPercent: snapshot.change7dPercent }),
+            ...(snapshot.change30dUsd === undefined ? {} : { change30dUsd: snapshot.change30dUsd }),
+            ...(snapshot.change30dPercent === undefined ? {} : { change30dPercent: snapshot.change30dPercent }),
             ...(snapshot.dailyFlows ? { dailyFlows: snapshot.dailyFlows.filter((row) => row.tradingDate <= input.asOf.slice(0, 10)) } : {})
           }),
           conclusion: snapshot.change30dUsd === 0 ? 'unavailable' as const : 'partial' as const

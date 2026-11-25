@@ -36,10 +36,13 @@ function sanitize(value: unknown, input: CapitalConditionsSnapshotQueryInput): C
   if (isExactRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === capitalConditionsSnapshotPolicy.unavailableFailureCode) return unavailable()
   if (!isAvailableRecord(value) || value.state !== 'available' || value.asOf !== input.asOf) return unavailable()
   const core = value.coreStablecoins
-  const coreFields = ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
-  if ((!isExactRecord(core, coreFields) && !isExactRecord(core, [...coreFields, 'dailyFlows'])) ||
+  // 窗口字段各自可缺席（窗口天数不够 → 界面显示「暂时读不到」）；键集只认这十项。
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
+  if (!isAllowedRecord(core, allowedCoreKeys) ||
     !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt ||
-    !['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'].every((key) => typeof core[key] === 'number' && Number.isFinite(core[key]) && !Object.is(core[key], -0)) ||
+    !isDisplayCoreNumber(core.currentUsd) ||
+    !windowKeys.every((key) => core[key] === undefined || isDisplayCoreNumber(core[key])) ||
     (core.dailyFlows !== undefined && !isValidCapitalConditionsDailyFlows(core.dailyFlows, input.asOf))) return unavailable()
   const etf = value.etf
   const safeEtf = isVisibleEtfPublicSnapshot(etf, input.asOf) ? toEtfPublicSnapshot(etf) : undefined
@@ -49,10 +52,13 @@ function sanitize(value: unknown, input: CapitalConditionsSnapshotQueryInput): C
     state: 'available', asOf: input.asOf, etf: safeEtf ?? { state: 'unavailable' },
     coreStablecoins: Object.freeze({
       observedAt: core.observedAt as string, verifiedAt: core.verifiedAt as string,
-      currentUsd: core.currentUsd as number, change1dUsd: core.change1dUsd as number,
-      change1dPercent: core.change1dPercent as number, change7dUsd: core.change7dUsd as number,
-      change7dPercent: core.change7dPercent as number, change30dUsd: core.change30dUsd as number,
-      change30dPercent: core.change30dPercent as number,
+      currentUsd: core.currentUsd as number,
+      ...(core.change1dUsd === undefined ? {} : { change1dUsd: core.change1dUsd as number }),
+      ...(core.change1dPercent === undefined ? {} : { change1dPercent: core.change1dPercent as number }),
+      ...(core.change7dUsd === undefined ? {} : { change7dUsd: core.change7dUsd as number }),
+      ...(core.change7dPercent === undefined ? {} : { change7dPercent: core.change7dPercent as number }),
+      ...(core.change30dUsd === undefined ? {} : { change30dUsd: core.change30dUsd as number }),
+      ...(core.change30dPercent === undefined ? {} : { change30dPercent: core.change30dPercent as number }),
       ...(core.dailyFlows ? { dailyFlows: core.dailyFlows } : {})
     }),
     conclusion: 'partial'
@@ -70,6 +76,17 @@ function isAvailableRecord(value: unknown): value is Record<string, unknown> {
   } catch {
     return false
   }
+}
+
+function isAllowedRecord(value: unknown, allowed: ReadonlySet<string>): value is Record<string, any> {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
+  const names = Object.getOwnPropertyNames(value)
+  return names.length > 0 && names.every((name) => allowed.has(name)) &&
+    ['observedAt', 'verifiedAt', 'currentUsd'].every((name) => Object.getOwnPropertyDescriptor(value, name)?.enumerable === true)
+}
+
+function isDisplayCoreNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && !Object.is(value, -0)
 }
 
 function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, unknown> {

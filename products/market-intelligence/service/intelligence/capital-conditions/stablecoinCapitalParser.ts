@@ -1,4 +1,5 @@
 import { capitalConditionsDailyFlowPolicy } from '../../../contracts/intelligenceQueryContracts'
+import type { StablecoinSeriesSnapshot } from '../../../contracts/stablecoinDailySeries'
 
 export const coreStablecoinIdentityPolicy = Object.freeze({
   sourceId: 'defillama-stablecoins',
@@ -10,73 +11,32 @@ export const coreStablecoinIdentityPolicy = Object.freeze({
   unavailableFailureCode: 'core-stablecoin-invalid'
 } as const)
 
-export const coreStablecoinWindowPolicy = Object.freeze({
-  currentField: 'circulating',
-  dayField: 'circulatingPrevDay',
-  weekField: 'circulatingPrevWeek',
-  monthField: 'circulatingPrevMonth',
-  usdField: 'peggedUSD',
-  maximumUsdValue: Number.MAX_SAFE_INTEGER
-})
+/**
+ * 只用来认「这批资产是 USDT / USDC 且没换锚」——**数字一个都不从这里取**（用户 2026-11-25：
+ * 总供给与 1D/7D/30D 全部由逐日序列派生）。源端的 `circulating` 与三个 prev 字段在这一处不再使用。
+ */
+export const coreStablecoinIdentityFields = Object.freeze({ usdField: 'peggedUSD' })
 
 /** 一天：净流（供给差）**和**那天收盘时的总供给。总供给是表里「总供给」与百分比分母的唯一出处。 */
 export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number; totalUsd: number }>
 
-export type StablecoinCapitalSnapshot = Readonly<{
-  coreCurrentUsd: number
-  change1dUsd: number
-  change1dPercent: number
-  change7dUsd: number
-  change7dPercent: number
-  change30dUsd: number
-  change30dPercent: number
-  dailyFlows?: readonly StablecoinDailyFlow[]
-}>
+/** 快照的数值部分由 `snapshotFromStablecoinSeries` 派生（窗口不足的字段缺席），这里加上序列本身。 */
+export type StablecoinCapitalSnapshot = Readonly<StablecoinSeriesSnapshot & { dailyFlows?: readonly StablecoinDailyFlow[] }>
 
 export type StablecoinCapitalParseResult =
-  | Readonly<{ state: 'available'; snapshot: StablecoinCapitalSnapshot }>
+  | Readonly<{ state: 'available' }>
   | Readonly<{ state: 'unavailable'; failureCode: typeof coreStablecoinIdentityPolicy.unavailableFailureCode }>
-
-type AssetValues = Readonly<{ current: number; day: number; week: number; month: number }>
 
 export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapitalParseResult {
   try {
     const assets = readAssets(payload)
     if (!assets) return unavailable()
-
     const core = coreStablecoinIdentityPolicy.assets.map((identity) => {
       const matches = assets.filter((asset) => readAssetId(asset) === identity.assetId)
-      return matches.length === 1 && matchesIdentity(matches[0], identity) ? readCoreValues(matches[0]) : undefined
+      return matches.length === 1 && matchesIdentity(matches[0], identity)
     })
-    if (core.some((values) => !values)) return unavailable()
-
-    const [usdt, usdc] = core as [AssetValues, AssetValues]
-    const coreCurrentUsd = usdt.current + usdc.current
-    const coreDayUsd = usdt.day + usdc.day
-    const coreWeekUsd = usdt.week + usdc.week
-    const coreMonthUsd = usdt.month + usdc.month
-    if (!isPositiveUsd(coreWeekUsd) || !isPositiveUsd(coreMonthUsd) || !isValidUsd(coreCurrentUsd)) return unavailable()
-
-    const change1dUsd = coreCurrentUsd - coreDayUsd
-    const change7dUsd = coreCurrentUsd - coreWeekUsd
-    const change1dPercent = change1dUsd / coreDayUsd * 100
-    const change30dUsd = coreCurrentUsd - coreMonthUsd
-    const change7dPercent = change7dUsd / coreWeekUsd * 100
-    const change30dPercent = change30dUsd / coreMonthUsd * 100
-    if (![change1dUsd, change1dPercent, change7dUsd, change30dUsd, change7dPercent, change30dPercent].every(Number.isFinite)) return unavailable()
-
-    return Object.freeze({
-      state: 'available' as const,
-      snapshot: Object.freeze({
-        coreCurrentUsd,
-        change1dUsd,
-        change1dPercent,
-        change7dUsd,
-        change7dPercent,
-        change30dUsd,
-        change30dPercent
-      })
-    })
+    // 身份不对（少一只、重复、换锚、换符号）就是另一个源，判这一版不可用；数字不在这里读。
+    return core.every(Boolean) ? Object.freeze({ state: 'available' as const }) : unavailable()
   } catch {
     return unavailable()
   }
@@ -154,28 +114,12 @@ function readAssetId(asset: Record<string, unknown>): string | undefined {
     : undefined
 }
 
-function readCoreValues(asset: Record<string, unknown>): AssetValues | undefined {
-  const current = readPeggedUsd(asset, coreStablecoinWindowPolicy.currentField)
-  const day = readPeggedUsd(asset, coreStablecoinWindowPolicy.dayField)
-  const week = readPeggedUsd(asset, coreStablecoinWindowPolicy.weekField)
-  const month = readPeggedUsd(asset, coreStablecoinWindowPolicy.monthField)
-  return current === undefined || day === undefined || week === undefined || month === undefined
-    ? undefined
-    : Object.freeze({ current, day, week, month })
-}
 
-function readPeggedUsd(asset: Record<string, unknown>, field: string): number | undefined {
-  const values = safeRecord(readValue(asset, field))
-  const value = values && readValue(values, coreStablecoinWindowPolicy.usdField)
-  return isValidUsd(value) ? value : undefined
-}
+
+
 
 function isValidUsd(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= coreStablecoinWindowPolicy.maximumUsdValue
-}
-
-function isPositiveUsd(value: unknown): value is number {
-  return isValidUsd(value) && value > 0
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
 }
 
 function isCanonicalUtcMillis(value: unknown): value is string {

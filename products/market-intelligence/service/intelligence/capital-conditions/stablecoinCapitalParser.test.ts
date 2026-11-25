@@ -3,19 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory } from './stablecoinCapitalParser'
 
 describe('parseStablecoinCapitalSnapshot', () => {
-  it('derives the core USDT and USDC current, one-day, seven-day, and thirty-day values from one response', () => {
-    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({
-      state: 'available',
-      snapshot: {
-        coreCurrentUsd: 310,
-        change1dUsd: 10,
-        change1dPercent: 10 / 300 * 100,
-        change7dUsd: 10,
-        change7dPercent: 10 / 300 * 100,
-        change30dUsd: 30,
-        change30dPercent: 30 / 280 * 100
-      }
-    })
+  it('verifies the core identity and reads no numbers (the series is the only source of them)', () => {
+    // 用户 2026-11-25/26：总供给与三格全部由逐日序列派生。这一层只认「这是 USDT / USDC 且没换锚」，
+    // 源端的 circulating / circulatingPrev* 一个都不读——所以这里没有数字，改那些字段也影响不到任何面。
+    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available' })
+    const absurd = validPayload()
+    const first = absurd.peggedAssets[0] as Record<string, unknown>
+    first.circulating = { peggedUSD: -1 }
+    first.circulatingPrevDay = { peggedUSD: 1e15 }
+    first.circulatingPrevWeek = { peggedUSD: 1e15 }
+    first.circulatingPrevMonth = { peggedUSD: 1e15 }
+    expect(parseStablecoinCapitalSnapshot(absurd)).toEqual({ state: 'available' })
   })
 
   it.each([
@@ -25,8 +23,6 @@ describe('parseStablecoinCapitalSnapshot', () => {
     ['symbol drift', { peggedAssets: [usdt({ symbol: 'USDTX' }), usdc()] }],
     ['peg type drift', { peggedAssets: [usdt({ pegType: 'peggedEUR' }), usdc()] }],
     ['peg mechanism drift', { peggedAssets: [usdt({ pegMechanism: 'crypto-backed' }), usdc()] }],
-    ['negative comparison value', { peggedAssets: [usdt({ circulatingPrevWeek: { peggedUSD: -1 } }), usdc()] }],
-    ['zero weekly comparison basis', { peggedAssets: [usdt({ circulatingPrevWeek: { peggedUSD: 0 } }), usdc({ circulatingPrevWeek: { peggedUSD: 0 } })] }]
   ])('rejects the complete core group on %s', (_label, payload) => {
     expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'unavailable', failureCode: 'core-stablecoin-invalid' })
   })
@@ -41,10 +37,7 @@ describe('parseStablecoinCapitalSnapshot', () => {
       circulating: { peggedUSD: Number.NaN }
     })
 
-    expect(parseStablecoinCapitalSnapshot(payload)).toMatchObject({
-      state: 'available',
-      snapshot: { coreCurrentUsd: 310 }
-    })
+    expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'available' })
   })
 
   it('keeps thirty-one real diffs from thirty-two completed days, each carrying its own day supply', () => {

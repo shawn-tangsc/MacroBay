@@ -123,11 +123,13 @@ export function projectCapital(result: CapitalConditionsSnapshotResult | undefin
     observations.capital = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
     return
   }
+  // 窗口不足的字段缺席 → 不产生这条事实，Analyst 看到的是「没有」，不是 0。
+  const core = result.coreStablecoins
   const rows: ReadonlyArray<readonly [string, string, number, string]> = [
-    ['stablecoins', 'current-usd', result.coreStablecoins.currentUsd, 'USD'],
-    ['stablecoins', 'change-1d-usd', result.coreStablecoins.change1dUsd, 'USD'],
-    ['stablecoins', 'change-7d-usd', result.coreStablecoins.change7dUsd, 'USD'],
-    ['stablecoins', 'change-30d-usd', result.coreStablecoins.change30dUsd, 'USD']
+    ['stablecoins', 'current-usd', core.currentUsd, 'USD'],
+    ...(core.change1dUsd === undefined ? [] : [['stablecoins', 'change-1d-usd', core.change1dUsd, 'USD'] as const]),
+    ...(core.change7dUsd === undefined ? [] : [['stablecoins', 'change-7d-usd', core.change7dUsd, 'USD'] as const]),
+    ...(core.change30dUsd === undefined ? [] : [['stablecoins', 'change-30d-usd', core.change30dUsd, 'USD'] as const])
   ]
   for (const [subject, metric, value, unit] of rows) facts.push(fact('capital', subject, metric, value, unit, 'defillama-stablecoins', result.coreStablecoins.observedAt, asOf, 'comparable'))
   const etfFactCount = result.etf.state === 'available'

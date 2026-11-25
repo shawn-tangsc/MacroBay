@@ -59,7 +59,8 @@ export const capitalFlowNotificationSentences: Readonly<Record<CapitalFlowSenten
     etfRevisedBody: '{day} 从 {previousDirection} {previousAmount} 改为 {direction} {amount}',
     etfReason: 'ETF 资金流的读数变了：新的一天，或你已经看过的那一天被修订。',
     stablecoinTitle: '稳定币总供给更新',
-    stablecoinBody: '总供给 {amount}，一日{direction} {change}',
+    // 范围与卡片同一句（「全部美元稳定币」）：两处字面不一致就是缺陷，有用例对账。
+    stablecoinBody: '总供给（全部美元稳定币）{amount}，一日{direction} {change}',
     stablecoinReason: '稳定币总供给的读数变了；同一天只提醒一次。'
   }),
   'en-US': Object.freeze({
@@ -70,7 +71,7 @@ export const capitalFlowNotificationSentences: Readonly<Record<CapitalFlowSenten
     etfRevisedBody: '{day} changed from {previousDirection} {previousAmount} to {direction} {amount}',
     etfReason: 'The ETF flow reading changed: a new day, or a day you had already seen was revised.',
     stablecoinTitle: 'Stablecoin supply updated',
-    stablecoinBody: 'Total supply {amount}, one-day {direction} {change}',
+    stablecoinBody: 'Total supply (all USD stablecoins) {amount}, one-day {direction} {change}',
     stablecoinReason: 'The stablecoin total supply changed; at most one notice a day.'
   })
 })

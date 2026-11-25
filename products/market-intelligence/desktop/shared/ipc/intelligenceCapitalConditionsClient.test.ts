@@ -40,14 +40,14 @@ describe('intelligenceCapitalConditionsClient', () => {
   })
 
   it('reconstructs only compact daily stablecoin flows', async () => {
-    const dailyFlows = ['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 }))
+    const dailyFlows = ['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index }))
     const invoke = vi.fn(async () => ({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } })
   })
 
   it('rejects a daily stablecoin window containing the as-of current day', async () => {
-    const dailyFlows = ['2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17', '2026-08-18'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 }))
+    const dailyFlows = ['2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17', '2026-08-18'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index }))
     const invoke = vi.fn(async () => ({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 
