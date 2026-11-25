@@ -4,9 +4,20 @@ import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 import { calendarImportanceGradeForRow } from '../calendarEventImportance'
 import { ensureCalendarStandardTables } from '../marketCalendarStandardTable'
-import { writeOptionsExpirySchedule, lastFridayOfMonth, optionsExpiryDates } from './optionsExpirySchedule'
+import { writeOptionsExpirySchedule, lastFridayOfMonth, optionsExpiryDates, optionsExpirySchedulePolicy } from './optionsExpirySchedule'
+import { optionsExpirySnapshotPolicy } from './optionsExpiryAggregator'
 
 describe('options expiry dates (R46 §4)', () => {
+  /**
+   * 到期时刻**只有一处字面量**（聚合口径那一处），排期引用它。
+   *
+   * 两处各写一个 8 时，改了聚合那侧、排期这侧没改：生成的事件行落在 09:00，采集按 08:00 算，
+   * 那条行永远匹配不上快照——卡片上那一天就是「暂时读不到」，而没有任何一处报错。
+   */
+  it('takes the expiry hour from the aggregation policy instead of writing a second 8', () => {
+    expect(optionsExpirySchedulePolicy.expiryHourUtc).toBe(optionsExpirySnapshotPolicy.expiryHourUtc)
+  })
+
   it('is the last Friday of the month at 08:00 UTC', () => {
     expect(lastFridayOfMonth(2026, 11)).toBe('2026-11-27')
     expect(lastFridayOfMonth(2026, 12)).toBe('2026-12-25')

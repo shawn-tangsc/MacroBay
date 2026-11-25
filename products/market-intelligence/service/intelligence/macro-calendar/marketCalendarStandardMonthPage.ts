@@ -7,6 +7,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
 import { calendarFeedRegistry } from './calendarFeedRegistry'
+import { optionsExpirySchedulePolicy } from './options-expiry/optionsExpirySchedule'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
 
 /**
@@ -89,7 +90,8 @@ export function createStandardMonthPageReader(deps: Readonly<{
         }
         const dayNotes = deps.dayNotes?.(input.month)
         const expiryDays = [...new Set(inMonth
-          .filter((event) => event.eventNameKey === 'evt.options-expiry')
+          // 事件键只在 `optionsExpirySchedulePolicy` 里写一次：这里再抄一遍，改名时就漏掉这一处。
+          .filter((event) => event.eventNameKey === optionsExpirySchedulePolicy.eventKey)
           .map((event) => event.scheduledAt.slice(0, 10)))]
         const optionsExpiry = expiryDays.length === 0 ? undefined : deps.optionsExpiry?.(expiryDays)
         return {

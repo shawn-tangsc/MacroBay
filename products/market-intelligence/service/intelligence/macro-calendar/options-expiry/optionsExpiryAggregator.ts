@@ -15,7 +15,10 @@ export const optionsExpirySnapshotPolicy = Object.freeze({
   /** 源给的闭集；只有 `month` 参与聚合，日/周到期是另外两档（不是季度）。 */
   settlementPeriods: ['day', 'week', 'month'] as const,
   monthlySettlementPeriod: 'month',
-  /** 到期时刻：08:00 UTC（实测 BTC/ETH 同日同刻）。 */
+  /**
+   * 到期时刻：08:00 UTC（实测 BTC/ETH 同日同刻）。**全仓只有这一个字面量**——
+   * 排期那侧（`optionsExpirySchedulePolicy.expiryHourUtc`）引用它，不另写一个 8。
+   */
   expiryHourUtc: 8,
   /** 二次校验窗口（分钟）：源改了时刻就落在窗口外，被数出来而不是被当成月度。 */
   expiryWindowMinutes: 10,

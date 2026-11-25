@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import { upsertCalendarStandardRow } from '../marketCalendarStandardTable'
+import { optionsExpirySnapshotPolicy } from './optionsExpiryAggregator'
 
 /**
  * **期权主到期：日期由规则生成，事件行永远在**（R46 技术方案 §4）。
@@ -19,8 +20,11 @@ export const optionsExpirySchedulePolicy = Object.freeze({
   eventKey: 'evt.options-expiry',
   /** 全球事件：`GLB` 是契约允许的辖区，**不能落 `US`**（否则会进「美国」分组与只看美国的事实）。 */
   countryCode: 'GLB',
-  /** 到期时刻固定 08:00 UTC（实测 BTC/ETH 同日同刻）。 */
-  expiryHourUtc: 8,
+  /**
+   * 到期时刻固定 08:00 UTC。**数值不在这里写第二遍**：引用聚合口径那一处，
+   * 两处各写一个 8 时，改了一处就会生成一条落在窗口外的行（采集侧按另一处算）。
+   */
+  expiryHourUtc: optionsExpirySnapshotPolicy.expiryHourUtc,
   /** 写未来 14 个月：覆盖一整年 + 两个月的余量，规则跑一次够用一年。 */
   monthsAhead: 14,
   parserVersion: 'deribit-expiry-rule-v1',
