@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  dashboardCapitalConditionsPresentationPolicy,
-  projectDashboardCapitalConditionsSnapshot, formatUsd as formatUsdForTest,
+  projectDashboardCapitalConditionsSnapshot,
   projectEtfOutflowChip
 } from './capitalConditionsModel'
+import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from './capitalConditionsPresentation'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'
 
 const asOf = '2026-08-18T08:00:00.000Z'

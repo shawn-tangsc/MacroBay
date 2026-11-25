@@ -127,10 +127,8 @@ export function projectCapital(result: CapitalConditionsSnapshotResult | undefin
   const core = result.coreStablecoins
   const rows: ReadonlyArray<readonly [string, string, number, string]> = [
     ['stablecoins', 'current-usd', core.currentUsd, 'USD'],
-    ...(core.change1dUsd === undefined ? [] : [['stablecoins', 'change-1d-usd', core.change1dUsd, 'USD'] as const]),
-    ...(core.change7dUsd === undefined ? [] : [['stablecoins', 'change-7d-usd', core.change7dUsd, 'USD'] as const]),
-    ...(core.change30dUsd === undefined ? [] : [['stablecoins', 'change-30d-usd', core.change30dUsd, 'USD'] as const])
-  ]
+    ...([['1d', core.change1dUsd], ['7d', core.change7dUsd], ['30d', core.change30dUsd]] as const)
+      .flatMap(([window, value]) => value === undefined ? [] : [['stablecoins', `change-${window}-usd`, value, 'USD'] as const])]
   for (const [subject, metric, value, unit] of rows) facts.push(fact('capital', subject, metric, value, unit, 'defillama-stablecoins', result.coreStablecoins.observedAt, asOf, 'comparable'))
   const etfFactCount = result.etf.state === 'available'
     ? projectEtfDailyFlows(result.etf.btc, result.etf.sourceId, asOf, facts) + projectEtfDailyFlows(result.etf.eth, result.etf.sourceId, asOf, facts)

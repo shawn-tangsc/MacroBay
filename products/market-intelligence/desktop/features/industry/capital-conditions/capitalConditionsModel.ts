@@ -12,27 +12,15 @@ import {
   type EtfPublicAssetSnapshot
 } from '../../../../contracts/intelligenceQueryContracts'
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
+import {
+  dashboardCapitalConditionsPresentationPolicy,
+  formatPercent,
+  formatUsd,
+  isDisplayNumber,
+  isExactRecord,
+  isRecordWithAllowedKeys
+} from './capitalConditionsPresentation'
 import { STABLECOIN_WINDOWS } from './capitalStablecoinSeries'
-
-export const dashboardCapitalConditionsPresentationPolicy = {
-  usd: {
-    maximumFractionDigits: 1,
-    compactUnits: [
-      { suffix: 'B', threshold: 1_000_000_000 },
-      { suffix: 'M', threshold: 1_000_000 },
-      { suffix: 'K', threshold: 1_000 }
-    ]
-  },
-  percent: { fractionDigits: 2, includePositiveSign: true },
-  etfState: 'unavailable',
-  flowChart: {
-    defaultVisibleRows: 7,
-    maximumMagnitudePercent: 100,
-    minimumVisibleMagnitudePercent: 2,
-    series: ['funds', 'btc', 'eth'],
-    directions: { inflow: 'inflow', outflow: 'outflow', zero: 'zero' }
-  }
-} as const
 
 type DashboardEtfFlowRow = { tradingDate: string; netFlowUsd: number; direction: 'inflow' | 'outflow' | 'zero'; magnitudePercent: number }
 export type DashboardEtfCumulativeWindow = { windowDays: number; coveredDays: number; netFlowUsd: string; complete: boolean }
@@ -490,42 +478,4 @@ export function projectEtfOutflowChip(
   const cumulativeUsd = formatUsd(netFlowUsd, true)
   if (!amountUsd || !cumulativeUsd) return { state: 'insufficient' }
   return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, coveredDays, requiredDays, observedAt: loudest.observedAt }
-}
-
-function isDisplayNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999_999_999_999_999
-}
-
-/** 同一套金额格式化：卡片、表格与用例共用，别在别处再写一遍。缺席（窗口不足）就返回 `undefined`。 */
-export function formatUsd(value: number | undefined, signed: boolean): string | undefined {
-  if (!isDisplayNumber(value)) return undefined
-  const normalized = Object.is(value, -0) ? 0 : value
-  const absolute = Math.abs(normalized)
-  const unit = dashboardCapitalConditionsPresentationPolicy.usd.compactUnits.find((candidate) => absolute >= candidate.threshold)
-  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: dashboardCapitalConditionsPresentationPolicy.usd.maximumFractionDigits, useGrouping: false }).format(absolute / (unit?.threshold ?? 1))
-  return `${signed && normalized > 0 ? '+' : normalized < 0 ? '-' : ''}$${number}${unit?.suffix ?? ''}`
-}
-
-function formatPercent(value: number | undefined): string | undefined {
-  if (!isDisplayNumber(value)) return undefined
-  const normalized = Object.is(value, -0) ? 0 : value
-  const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, maximumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, useGrouping: false }).format(Math.abs(normalized))
-  return `${normalized > 0 ? '+' : normalized < 0 ? '-' : ''}${number}%`
-}
-
-/** 键集必须落在这张允许表里（可以少、不能多）：少的是窗口不足，多的是另一版契约。 */
-function isRecordWithAllowedKeys(value: unknown, allowed: ReadonlySet<string>): value is Record<string, any> {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-  const names = Object.getOwnPropertyNames(value)
-  return names.length > 0 && names.every((name) => allowed.has(name)) &&
-    ['observedAt', 'verifiedAt', 'currentUsd'].every((name) => Object.getOwnPropertyDescriptor(value, name)?.enumerable === true)
-}
-
-function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, any> {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-  const names = Object.getOwnPropertyNames(value)
-  return names.length === fields.length && fields.every((field) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, field)
-    return descriptor?.enumerable === true && 'value' in descriptor
-  })
 }
