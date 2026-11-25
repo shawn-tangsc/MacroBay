@@ -168,10 +168,10 @@ describe('key-indicator drawer', () => {
 
   /**
    * 角标是**日期行末尾的一项**（Chief 2026-11-25 改结构）：不再绝对定位，所以两位数的 `+12`
-   * 不会压进相邻行首；放不下时缩的是**那天的词**，日期号与角标都不缩，事件行也不因它变矮。
-   * 把角标改回绝对定位、或把词改成不可伸缩，这条即红。
+   * 不会压进相邻行首；日期号与角标都不缩，事件行也不因它变矮。
+   * 把角标改回绝对定位、或把日期号改成可伸缩，这条即红。
    */
-  it('puts the corner badge at the end of the date row, and only the word may truncate', () => {
+  it('puts the corner badge at the end of the date row, and the date number never shrinks', () => {
     const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
     const ruleOf = (selector: string): string => {
       const at = styles.indexOf(selector)
@@ -182,15 +182,35 @@ describe('key-indicator drawer', () => {
     expect(more).toContain('margin-left: auto')
     expect(more).toContain('flex: none')
     expect(more).not.toContain('position: absolute')
-    const word = ruleOf('.mk-mcell__word {')
-    expect(word).toContain('min-width: 0')
-    expect(word).toContain('overflow: hidden')
-    expect(word).toContain('text-overflow: ellipsis')
-    expect(word).toContain('white-space: nowrap')
     const head = ruleOf('.mk-minical__day-head {')
     expect(head).toContain('display: flex')
     expect(head).toContain('min-width: 0')
     expect(ruleOf('.mk-minical__day-head > em {')).toContain('flex: none')
+  })
+
+  /**
+   * **那天的词不许被截断**（R47 判据 13 / PRD v7：月格里出现「美股休…」这种半截词或省略号即红）。
+   *
+   * 实测四个词都放得下（最紧的英文 `early close` 还剩 11px），所以 `text-overflow: ellipsis`
+   * 既是一句假话、也是唯一会制造半截词的东西：拿掉它，也不许改用 `overflow: hidden` 把它整段切掉。
+   * 直接父级（日期行）同样不许裁——那一层裁掉就是同一个后果，只是换了个地方发生。
+   * 要恢复省略号，先拿真机量出「词确实放不下」，再回来改判据与这条守卫。
+   */
+  it('never truncates the holiday word with an ellipsis or a clipping box', () => {
+    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const ruleOf = (selector: string): string => {
+      const at = styles.indexOf(selector)
+      expect(at, selector).toBeGreaterThan(-1)
+      return styles.slice(at, styles.indexOf('}', at))
+    }
+    const word = ruleOf('.mk-mcell__word {')
+    // 结构：可以收缩（`min-width: 0`）才能把角标留在行末，但**不靠裁切**表达「放不下」。
+    expect(word).toContain('min-width: 0')
+    expect(word).toContain('white-space: nowrap')
+    expect(word).not.toContain('text-overflow')
+    expect(word).not.toContain('overflow')
+    // 直接父级也不许裁：换一处裁掉，读者看到的还是半截词。
+    expect(ruleOf('.mk-minical__day-head {')).not.toContain('overflow')
   })
 
   it('defaults to today when today has events, and lists only what explains rate expectations', async () => {

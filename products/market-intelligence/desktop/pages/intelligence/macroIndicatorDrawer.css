@@ -319,12 +319,14 @@
   color: var(--muted); font-style: normal; }
 /* 日期行：日期号 + 那天的短词 + 右上角 `+N`，一行 flex（界面设计 v2 量完的形态①）。
    角标**不再绝对定位**：两位数（`+12`）以前与相邻行首只差 1px，会压进「美股开市延后」；
-   现在它是行末一项（`margin-left:auto`），放不下时**只截词**（`min-width:0` + 省略号），
-   角标不缩、事件行也不因此变矮。 */
+   现在它是行末一项（`margin-left:auto`），角标不缩、事件行也不因此变矮。 */
 .mk-minical__day-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .mk-minical__day-head > em { flex: none; }
-/* 一天最多一个词的短词（`calendar.cell` 四格）：截短的是它，不是日期号也不是角标。 */
-.mk-mcell__word { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+/* 一天最多一个词的短词（`calendar.cell` 四格）。**它不许被截断**（PRD v7 判据 13：
+   月格里出现「美股休…」这种半截词或省略号即红）——所以这里既没有 `text-overflow: ellipsis`
+   也没有 `overflow: hidden`。四个词实测都放得下（最紧的英文 `early close` 还剩 11px），
+   真放不下时宁可让它挤出来被看见（那是形态要重量的信号），也不印半截词。 */
+.mk-mcell__word { min-width: 0; white-space: nowrap;
   font-size: var(--font-meta); color: var(--muted-strong); }
 /* 格子的角标：日期行的末尾一项，**不占行高**——格子高度与事件行数都不因它变。 */
 .mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
