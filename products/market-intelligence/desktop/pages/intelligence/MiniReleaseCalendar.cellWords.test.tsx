@@ -201,6 +201,17 @@ describe('the mini calendar puts one holiday word on the date row', () => {
     expect(body).toMatch(/var\(--/)
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
     expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
+    /**
+     * **两个停靠点必须是同一个颜色**：压底要的是「一层均匀的灰」，`linear-gradient(x, x)` 画的
+     * 才是这一层；两停靠点不同就成了从上到下的渐变（压底变阴影），读者会读成两种意思。
+     * 只断言「有 linear-gradient」拦不住这件事——这里把两个停靠点切出来逐字比。
+     */
+    const gradient = body.replace(/\s+/g, ' ').match(/background-image: linear-gradient\((.*)\);/)
+    expect(gradient, '背景图必须是一条 linear-gradient').not.toBeNull()
+    const stops = gradient![1]!.split(/,\s*(?=color-mix\()/)
+    expect(stops).toHaveLength(2)
+    expect(stops[1]).toBe(stops[0])
+    expect(stops[0]).toMatch(/^color-mix\(in srgb, var\(--[a-z-]+\) [\d.]+%, transparent\)$/)
   })
 
   /**
