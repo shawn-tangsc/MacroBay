@@ -210,10 +210,16 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
               ? readableAnalysisName(text.readableNames, 'eventName', entry.titleKey)
               : expiryCopy.title}
           </span>
-          {expiryCopy !== undefined ? <span className="mi-calendar-card__row-value" data-calendar-options-expiry={expiryCopy.state}>
-            {/* 来源位在前：先说「只算 Deribit 一家」，读者才知道这个规模是什么范围。 */}
-            <em className="mi-calendar-card__row-country" data-options-expiry-venue>{expiryCopy.venue}</em>
-            {expiryCopy.label} {expiryCopy.value}
+          {/* 到期那一块**不复用** `.mi-calendar-card__row-value`：那条是别的读数行在用的
+              `nowrap + ellipsis + overflow: hidden`，这一块末尾还有一颗 ⓘ，窄列下先被裁掉的就是它
+              ——读者看到半句话，还点不到解释。块级、允许换行，三样东西各自成项（换行也不会把
+              金额从中间切开）。规则见 `intelligence.css` 的 `.mi-calendar-card__row-expiry`。 */}
+          {expiryCopy !== undefined ? <span className="mi-calendar-card__row-expiry" data-calendar-options-expiry={expiryCopy.state}>
+            {/* 来源位（PRD §2② / Chief 2026-11-25）：标覆盖范围的是**卡片与详情**，月格只有数字。
+                值和别的文案一样由 `optionsExpiryTotalCopy` 一处给出，卡片不另解一遍键。 */}
+            <em className="mi-calendar-card__row-expiry-venue" data-options-expiry-venue>{expiryCopy.venue}</em>
+            <span className="mi-calendar-card__row-expiry-label">{expiryCopy.label}</span>
+            <span className="mi-calendar-card__row-expiry-value">{expiryCopy.value}</span>
             {expiryCopy.help === undefined ? null : helpTrigger({ text: expiryCopy.help })}
           </span> : null}
           {expiryCopy !== undefined || statesSurprise(entry) ? null

@@ -263,7 +263,7 @@ it('puts the single-venue source on the row, because the card states the scope',
   const venue = host.querySelector('[data-options-expiry-venue]')
   expect(venue?.textContent).toBe(expiryText.venueOnly)
   // 同一行里就有规模：来源位与数字是一个整体，不是角落里一句话。
-  expect(venue?.closest('.mi-calendar-card__row-value')?.textContent).toContain(formatDashboardNotional(1_200_000_000))
+  expect(venue?.closest('.mi-calendar-card__row-expiry')?.textContent).toContain(formatDashboardNotional(1_200_000_000))
   // 别的行没有来源位。
   const other = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available' }}
     state="ready" sourcesState="available" calendarExtras={{ today: '2026-10-13' }}
@@ -313,6 +313,40 @@ it('draws one row for the expiry day, with the name appearing once', async () =>
   // 名字与规模各只出现一次（同一天一行、一行一个名字）。
   expect((host.textContent ?? '').split(expiryText.title.monthly).length).toBe(2)
   expect((host.textContent ?? '').split(expiryText.sizeLabel).length).toBe(2)
+  host.remove()
+})
+
+/**
+ * 窄列下的完整性（Chief 2026-11-25，真机视角）：到期那一行有三样东西——金额、来源位、一颗 ⓘ。
+ *
+ * 它**不能挂在 `.mi-calendar-card__row-value` 上**：那条是别的行在用的
+ * `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，到期行末尾多一颗 ⓘ 之后，
+ * 窄列下 ⓘ 或金额先被省略掉——读者看到的是半句话，还点不到解释。
+ *
+ * 所以这里钉两件事：① 这一块是自己的 class，规则允许换行、不管字号写 px（走 `--font-*` 档位）；
+ * ② 三样东西都在块里，金额是独立一项（换行时不会被从中间切开）。
+ */
+it('keeps the expiry amount and its ⓘ whole in a narrow column', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    upcomingWithExpiryRow)
+  const block = host.querySelector('[data-calendar-options-expiry]')
+  // ① 不复用那条会截断的读数规则。
+  expect(block?.className).not.toContain('mi-calendar-card__row-value')
+  const rule = /\.mi-calendar-card__row-expiry \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(rule, '到期块自己的规则').not.toBe('')
+  expect(rule).toContain('flex-wrap: wrap')
+  expect(rule).toContain('white-space: normal')
+  // 「收起再省略」那一套在这块上一条都不许有：它正是会把 ⓘ 吃掉的东西。
+  expect(rule).not.toContain('overflow: hidden')
+  expect(rule).not.toContain('ellipsis')
+  // 字号走档位；写死数字由这条与全仓棘轮一起挡。
+  expect(rule).toMatch(/font-size:\s*var\(--font-/u)
+  expect(rule).not.toMatch(/font-size:\s*\d/u)
+  // ② 金额、来源位、ⓘ 三样都在，金额自己是一项。
+  expect(block?.querySelector('.mi-calendar-card__row-expiry-value')?.textContent)
+    .toBe(formatDashboardNotional(1_200_000_000))
+  expect(block?.querySelector('[data-options-expiry-venue]')?.textContent).toBe(expiryText.venueOnly)
+  expect(block?.querySelector('button[aria-label]')).not.toBeUndefined()
   host.remove()
 })
 
