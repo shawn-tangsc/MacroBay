@@ -298,18 +298,20 @@ describe('the default page follows whether this period has a market', () => {
   })
 
   /**
-   * 边界与时钟环**同一天同一判据**（产品 2026-11-26 定）：11-13 发布 → 13/14/15 首屏是已发布页，
-   * 16 号（`daysSince = 3`）起回到下次发布页。哪天有人把那个常量或比较符改掉，两处一起红。
+   * 边界与时钟环**同一天同一判据**（产品 2026-11-26 定）：11-25 发布 → 25/26/27 首屏是已发布页，
+   * 28 号（`daysSince = 3`）起回到下次发布页——与 `clockCardModel.test` 里那条环上用例同一组日期，
+   * 哪天有人改了这个常量或比较符，两处一起红，不会只红一边。
    */
   it('hands the default back to the next release on the same day the ring does', async () => {
-    for (const now of ['2026-11-13T00:00:00.000Z', '2026-11-14T00:00:00.000Z', '2026-11-15T00:00:00.000Z']) {
-      await renderCards({ facts: releasedNoMarket, now })
+    const releasedOn25 = releasedNoMarket.map((fact) => ({ ...fact, releasedAt: '2026-11-25T13:30:00.000Z' }))
+    for (const now of ['2026-11-25T00:00:00.000Z', '2026-11-26T00:00:00.000Z', '2026-11-27T00:00:00.000Z']) {
+      await renderCards({ facts: releasedOn25, now })
       expect(document.body.querySelector('[data-card="released"]'), `${now} 仍应是已发布页`).not.toBeNull()
     }
     // 换一棵新的组件树：默认页「只定一次」，同一棵树里换 now 不会再定第二次（那正是要保的行为）。
     await act(async () => root?.unmount())
     root = createRoot(host!)
-    await renderCards({ facts: releasedNoMarket, now: '2026-11-16T00:00:00.000Z' })
+    await renderCards({ facts: releasedOn25, now: '2026-11-28T00:00:00.000Z' })
     expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
     expect(document.body.querySelector('[data-card="released"]')).toBeNull()
   })
