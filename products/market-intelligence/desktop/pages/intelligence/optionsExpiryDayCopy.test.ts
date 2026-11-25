@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import type { MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { calendarNamesFor } from '../../../service/intelligence/macro-calendar/marketCalendarCodeNames'
+import { optionsExpirySchedulePolicy } from '../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import { productText } from '../../shared/i18n/productText'
-import { optionsExpiryDayCopy } from './optionsExpiryDayCopy'
+import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTotalCopy } from './optionsExpiryDayCopy'
 
 /**
  * 期权到期那一行的取键与数字：四态各出各的词，`available` 才出两条腿。
@@ -59,4 +62,55 @@ describe('options expiry day copy', () => {
       expect(copy({ state }).helpLines, state).toBeUndefined()
     }
   })
+})
+
+/**
+ * 卡片上**合计**那一位（R46 §2②/§3）：一个数（BTC + ETH）或三个「没有数字」的词之一。
+ * 与抽屉共用同一份键与同一套词——两个表面各有一块渲染，句子不许各写一份。
+ */
+const total = (entry: Record<string, unknown>) =>
+  optionsExpiryTotalCopy({ day: '2026-11-27', ...entry } as MarketCalendarOptionsExpiry, resolveKey)
+
+describe('options expiry total copy on the card', () => {
+  it('prints the two-leg total, the single-venue source and the number’s own caveat', () => {
+    const result = total({
+      state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 1_200_000_000 }, eth: { notionalUsd: 300_000_000 },
+      totalNotionalUsd: 1_500_000_000
+    })
+    expect(result.value).toBe(formatDashboardNotional(1_500_000_000))
+    expect(result.venue).toBe('仅 Deribit')
+    expect(result.label).toBe(calendarText.optionsExpiry.sizeLabel)
+    expect(result.title).toBe(calendarText.optionsExpiry.title.monthly)
+    expect(result.help).toBe(calendarText.optionsExpiry.caveat)
+  })
+
+  it('never puts one leg where the total belongs: a missing total is 未提供, not a smaller number', () => {
+    // 契约保证 `available` 带合计；这里钉的是**万一缺席**时的行为：不拿 BTC 顶合计、不写 0。
+    const result = total({ state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 800_000_000 } })
+    expect(result.value).toBe(calendarText.optionsExpiry.notProvided)
+    expect(result.value).not.toMatch(/\$/)
+  })
+
+  it('names the quarterly expiry differently without inventing a second kind of row', () => {
+    expect(total({ day: '2026-12-25', state: 'not-collected' }).title).toBe(calendarText.optionsExpiry.title.quarterly)
+    expect(total({ day: '2026-11-27', state: 'not-collected' }).title).toBe(calendarText.optionsExpiry.title.monthly)
+  })
+
+  it('uses the same word per state as the drawer, and never a number', () => {
+    for (const state of ['not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      expect(total({ state }).value, state).toBe(copy({ state }).word)
+      expect(total({ state }).value, state).not.toMatch(/\$/)
+    }
+  })
+})
+
+/**
+ * 事件码是卡片认行的**唯一身份**（`titleKey` 是已经本地化好的名字，换界面语言就变）。
+ * 这个码今天写在三处：产出方（标准表日程）、名表、卡片。三处任一处漂移，卡片都会静默失效——
+ * 数字还在、只是永远挂不到那一行上。所以交叉断言，改一边另一边就红。
+ */
+it('matches the one event code the schedule writes and the name table knows', () => {
+  expect(optionsExpiryEventKey).toBe(optionsExpirySchedulePolicy.eventKey)
+  expect(calendarNamesFor(optionsExpiryEventKey)).toBeDefined()
 })
