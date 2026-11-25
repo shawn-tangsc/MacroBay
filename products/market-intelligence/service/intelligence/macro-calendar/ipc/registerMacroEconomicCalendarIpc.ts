@@ -15,6 +15,7 @@ import type { FedFomcManualRefreshService } from '../fed-statements/fedFomcManua
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroCalendarLinkedQueryService, type SafeMarketQuery } from '../macroCalendarLinkedQueryService'
+import { withMonthLevelFields, type CalendarMonthLevelProviders } from '../macroCalendarMonthLevelProviders'
 import { linkZeroXRouterEvent, zeroXRouterOfficialEventLinks } from '../0xrouter-calendar/zeroXRouterOfficialEventLinkRegistry'
 import { createMacroCalendarWriteActions } from '../macroCalendarWriteActions'
 import { listUnmappedCalendarObservationsForRendering } from '../rendering/marketCalendarUnmappedMonthRead'
@@ -65,7 +66,13 @@ export function registerMacroEconomicCalendarIpc(
    * 事件解读（R36 #34 第二半）。未注入＝两个方法不注册：解读是可选能力，
    * 没有模型服务时整条日历仍然可用，只是没有那一段。
    */
-  interpretation?: MacroCalendarInterpretationService
+  interpretation?: MacroCalendarInterpretationService,
+  /**
+   * 月级字段的两个供应商（休市标记 + 到期规模）。**与标准月读是同一份**
+   * （`wiring/calendarReadings.ts` 建一次，两边都从这里取）：渲染口这条路的页是按观测重建的，
+   * 本身没有这两个字段——不补，月格就没有休市短词、也没有到期规模（真机 2026-11-26）。
+   */
+  monthLevel?: CalendarMonthLevelProviders
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   // Seed the synchronous view before the first query; until it lands, a row falls back to its
@@ -111,7 +118,9 @@ export function registerMacroEconomicCalendarIpc(
     try {
       if (isMarketCalendarQuery(payload) && market) {
         const value = await (linkedMarket?.queryMonth(payload) ?? market.queryMonth(payload))
-        if (isMarketCalendarPage(value, payload)) return value
+        // 补完再校验：`isMarketCalendarPage` 是出口的唯一判据，**不许在校验之后改形状**。
+        const merged = monthLevel === undefined ? value : withMonthLevelFields(value, monthLevel)
+        if (isMarketCalendarPage(merged, payload)) return merged
       }
     } catch {}
     return { state: 'unavailable', failureCode: 'query-unavailable' }

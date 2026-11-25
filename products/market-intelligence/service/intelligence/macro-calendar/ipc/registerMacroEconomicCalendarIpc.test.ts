@@ -7,6 +7,65 @@ import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCa
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../marketCalendarStandardTable'
 
 describe('registerMacroEconomicCalendarIpc', () => {
+  /**
+   * 渲染口这条路的页是**按观测重建**的，本身没有月级字段（`dayNotes` / `dayNotesState` /
+   * `optionsExpiry`）——只有标准月读那一侧才有。不补，月格就没有休市短词、也没有到期规模
+   * （真机 2026-11-26）。红证就出在这一层：组合层那份用例全绿，而真机是空的。
+   */
+  it('adds the month-level fields the source page does not carry, before validating the page', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const input = { month: '2026-11', locale: 'zh', asOf: '2026-11-25T00:00:00.000Z' } as const
+    const expiryEvent = { eventKey: '00000000-0000-4000-8000-0000000000e1', title: 'BTC/ETH 期权月度到期',
+      countryCode: 'GLB', eventType: 'financial-event', importance: 'high', scheduledAt: '2026-11-27T08:00:00.000Z',
+      consensus: null, providerPrevious: null, providerActual: null, source: 'Narwhal',
+      sourceObservedAt: input.asOf, coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const page = { state: 'available', ...input, events: [expiryEvent], sources: marketCalendarPublicPolicy.kinds.map(eventType =>
+      ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
+    const dayNote = { day: '2026-11-26', closed: { exchange: 'XNYS' as const, dayType: 'full' } }
+    const optionsExpiry = [{ day: '2026-11-27', state: 'not-collected' as const }]
+    const optionsExpiryDays: (readonly string[])[] = []
+    registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
+      listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
+    } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
+    { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
+    undefined, undefined,
+    {
+      dayNotes: () => ({ state: 'available' as const, notes: [dayNote] }),
+      optionsExpiry: (days) => { optionsExpiryDays.push(days); return optionsExpiry }
+    })
+    const query = handlers.get(marketCalendarPublicPolicy.methods.query)
+    const result = await query!(input) as Record<string, unknown>
+    expect(result.dayNotesState).toBe('available')
+    expect(result.dayNotes).toEqual([dayNote])
+    expect(result.optionsExpiry).toEqual(optionsExpiry)
+    // 到期日只从**到期事件**取，不是整页每一天。
+    expect(optionsExpiryDays).toEqual([['2026-11-27']])
+  })
+
+  it('keeps what the source page already carries and never fills an unavailable page', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const input = { month: '2026-11', locale: 'zh', asOf: '2026-11-25T00:00:00.000Z' } as const
+    const ownNote = { day: '2026-11-26', closed: { exchange: 'XNYS' as const } }
+    const page = { state: 'available', ...input, events: [], dayNotesState: 'available', dayNotes: [ownNote],
+      optionsExpiry: [{ day: '2026-11-27', state: 'not-collected' as const }],
+      sources: marketCalendarPublicPolicy.kinds.map(eventType => ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
+    const dayNotes = vi.fn(() => ({ state: 'disabled' as const, notes: [] }))
+    const optionsExpiry = vi.fn(() => [{ day: '2026-11-20', state: 'not-collected' as const }])
+    registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
+      listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
+    } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
+    { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
+    undefined, undefined, { dayNotes, optionsExpiry })
+    const query = handlers.get(marketCalendarPublicPolicy.methods.query)
+    const result = await query!(input) as Record<string, unknown>
+    // 源页带了的以源页为准：一个字段只有一处出处，补值不许把它覆盖掉。
+    expect(result.dayNotesState).toBe('available')
+    expect(result.dayNotes).toEqual([ownNote])
+    expect(result.optionsExpiry).toEqual([{ day: '2026-11-27', state: 'not-collected' }])
+    expect(dayNotes).not.toHaveBeenCalled()
+    expect(optionsExpiry).not.toHaveBeenCalled()
+  })
+
   it('registers exact market refresh/query boundaries and rejects unsafe service responses', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const scope = { month: '2026-09', locale: 'zh' }

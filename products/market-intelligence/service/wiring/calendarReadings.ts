@@ -9,14 +9,11 @@ import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
-import { calendarDayNotesToPageNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesProjection'
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
-import {
-  calendarDayNotesAvailability, loadUsEquityTradingDayClosures, readCalendarDayNotes
-} from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { loadUsEquityTradingDayClosures } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
-import { readOptionsExpiryPageEntries } from '../intelligence/macro-calendar/options-expiry/optionsExpiryPageRead'
+import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
 import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
@@ -42,15 +39,11 @@ import type { IntelligenceModule } from '../intelligence/intelligenceModule'
  * 已经写进表了——把它当采集失败，读者看到的是「暂时读不到」，而表里明明有数。
  * 导出成具名函数是为了让用例直接判它，而不是在用例里复刻一遍取值规则。
  */
-export function optionsExpirySourceState(input: Readonly<{
-  enabled: boolean
-  fetchFailureCode?: string
-}>): Readonly<{ enabled: boolean; lastFailureCode?: string }> {
-  return Object.freeze({
-    enabled: input.enabled,
-    ...(input.fetchFailureCode === undefined ? {} : { lastFailureCode: input.fetchFailureCode })
-  })
-}
+/**
+ * 供应商移到 `macroCalendarMonthLevelProviders`（渲染口的 IPC 也要同一份）；这里保留导出，
+ * 既有调用点与用例不用改。
+ */
+export { optionsExpirySourceState } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
 
 /**
  * 日历的**读侧**：标准表月查询 + 新鲜度 + 事件提醒 + 日报的补跑命令（方案 W5 的余下部分）。
@@ -126,6 +119,8 @@ export function wireCalendarReadings(input: Readonly<{
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
+  /** 月级字段的两个供应商：渲染口的 IPC 与标准月读共用这一份（`bootstrap` 负责转交）。 */
+  monthLevelProviders: CalendarMonthLevelProviders
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -162,28 +157,25 @@ export function wireCalendarReadings(input: Readonly<{
   void refreshOptionsExpirySourceEnabled()
   // 开关一拨就重读档案（`onSourceToggle` 在装配处是**链式**的：不会把期权偏斜那条挤掉）。
   input.onSourceToggle?.(optionsExpirySnapshotPolicy.sourceId, () => { void refreshOptionsExpirySourceEnabled() })
+  /**
+   * 月级字段的**两个供应商，一份实现**（R47 休市标记 + R46 到期规模）：标准月读与渲染口 IPC
+   * 都从这里取。以前它们只内联地喂给标准月读，渲染口那一路（观测重建的页）从头到尾没有这两个字段
+   * ——月格因此没有短词、也没有「读不到」那句（真机缺陷 2026-11-26）。
+   */
+  const monthLevelProviders = createCalendarMonthLevelProviders({
+    database: input.database,
+    isDayNotesSourceEnabled: () => dayNotesSourceEnabled,
+    isOptionsExpirySourceEnabled: () => optionsExpirySourceEnabled,
+    ...(input.readOptionsExpiryFetchFailure === undefined ? {} : { readOptionsExpiryFailureCode: input.readOptionsExpiryFetchFailure }),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
   const standardCalendarReader = createStandardMonthPageReader({
     database: input.database,
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
     resolveTitle: (row, locale) => resolveStandardRowTitle(row, locale),
-    dayNotes: (month) => {
-      const year = Number(month.slice(0, 4))
-      // **判定只有一处**（`calendarDayNotesAvailability`）：页面与交易日集合读的是同一个结论，
-      // 两处不许各判一次——否则假日接口一挂，日历说「读不到」、日报照样按表算还不说 basis。
-      const availability = calendarDayNotesAvailability(input.database, year, { sourceEnabled: dayNotesSourceEnabled })
-      if (availability.basis !== 'source') return { state: availability.state, notes: [] }
-      const read = readCalendarDayNotes(input.database, month)
-      const projected = calendarDayNotesToPageNotes(read.notes, month)
-      if (read.dropped + projected.dropped > 0) {
-        input.log?.('warn', 'calendar.day-notes-dropped', { month, dropped: read.dropped + projected.dropped })
-      }
-      return { state: 'available', notes: projected.notes }
-    },
+    dayNotes: monthLevelProviders.dayNotes,
     // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
-    optionsExpiry: (days) => readOptionsExpiryPageEntries(
-      input.database, days,
-      optionsExpirySourceState({ enabled: optionsExpirySourceEnabled, fetchFailureCode: input.readOptionsExpiryFetchFailure?.() })
-    )
+    optionsExpiry: monthLevelProviders.optionsExpiry
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。
@@ -292,7 +284,7 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
-  return Object.freeze({ standardCalendarReader, calendarReminder })
+  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders })
 }
 
 /**
