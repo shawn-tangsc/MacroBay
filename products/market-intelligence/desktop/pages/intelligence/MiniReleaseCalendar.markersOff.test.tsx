@@ -41,6 +41,7 @@ const render = async (dayNotesState?: 'available' | 'unavailable' | 'disabled') 
     events={[event()]} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
     {...(dayNotesState === undefined ? {} : { dayNotesState })}
     holidayMarkersOff={holiday.markersOff} holidayMarkersOffHelp={holiday.markersOffNote}
+    holidayMarkersUnreadable={holiday.unreadable} holidayMarkersUnreadableHelp={holiday.note.unreadable}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return {
     host,

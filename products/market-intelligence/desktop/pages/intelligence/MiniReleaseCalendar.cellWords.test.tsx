@@ -15,7 +15,8 @@ import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
  * 四条判据 + 一条结构判据：
  * 1. `available` 且有这一天的标记 → 出词，且只在**那一个**格子里；
  * 2. `disabled`（读者自己关掉）→ 一个词都不铺，仍走视图级那句；
- * 3. `unavailable`（这一年没拉到）→ 一个词都不铺；
+ * 3. `unavailable`（这一年没拉到）→ 一个词都不铺，**但视图级要有一句「休市信息暂时读不到」**，
+ *    只出现一次，不与「被关掉」那句并排（判据 3 不许静默）；
  * 4. 同一天多个事实 → 按优先级只出一个词；
  * 5. 角标是日期行里的**末尾 flex 项**，不是绝对定位（两位数 `+12` 才不会压进词里）。
  */
@@ -60,6 +61,8 @@ const render = async (options: Readonly<{
     {...(options.dayNotesState === undefined ? {} : { dayNotesState: options.dayNotesState })}
     {...(options.dayNotes === undefined ? {} : { dayNotes: options.dayNotes })}
     holidayMarkersOff={calendar.holiday.markersOff} holidayMarkersOffHelp={calendar.holiday.markersOffNote}
+    holidayMarkersUnreadable={calendar.holiday.unreadable}
+    holidayMarkersUnreadableHelp={calendar.holiday.note.unreadable}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return {
     host,
@@ -68,6 +71,9 @@ const render = async (options: Readonly<{
 }
 
 const words = (host: HTMLElement): readonly Element[] => [...host.querySelectorAll('[data-cell-word]')]
+/** 一句话在整棵树里出现几次（文本节点计数，不看属性）。 */
+const occurrences = (host: HTMLElement, sentence: string): number =>
+  (host.textContent ?? '').split(sentence).length - 1
 
 describe('the mini calendar puts one holiday word on the date row', () => {
   it('shows the word for the day the read marked, and only that day', async () => {
@@ -100,15 +106,29 @@ describe('the mini calendar puts one holiday word on the date row', () => {
     } finally { await view.done() }
   })
 
-  it('lays no word when this year’s holiday table could not be read', async () => {
+  /**
+   * 整年表没拉到：月格一个词都不铺（铺词就是把「读不到」画成「休市」），但**不许静默**——
+   * 视图一级要有一句「休市信息暂时读不到」，而且**只出现一次**（它不是按天的标记）。
+   * 读者自己关掉源是另一件事、另一句话，这两句不许互相顶替（判据 3 / 13）。
+   */
+  it('lays no word and says once, at view level, that the holiday table could not be read', async () => {
     const view = await render({
       dayNotesState: 'unavailable',
       dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })]
     })
     try {
       expect(words(view.host)).toHaveLength(0)
-      // 读不到不是「读者关的」：视图级那句不出现。
+      // 读不到不是「读者关的」：被关掉那一句不许出现。
       expect(view.host.querySelectorAll('[data-minical-markers-off]')).toHaveLength(0)
+      // 必须有一句，而且整棵树里只有一处——不是每个格子各说一遍。
+      const slot = view.host.querySelectorAll('[data-minical-unreadable]')
+      expect(slot).toHaveLength(1)
+      expect(slot[0]!.textContent).toContain(calendar.holiday.unreadable)
+      expect(occurrences(view.host, calendar.holiday.unreadable)).toBe(1)
+      // 也不许落进任何一天：格子（原生 button）里一个字都不带。
+      for (const cell of view.host.querySelectorAll('button.mk-minical__day')) {
+        expect(cell.textContent ?? '').not.toContain(calendar.holiday.unreadable)
+      }
     } finally { await view.done() }
   })
 

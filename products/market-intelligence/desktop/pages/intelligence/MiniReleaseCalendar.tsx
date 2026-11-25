@@ -43,7 +43,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, holidayMarkersOff, holidayMarkersOffHelp }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -76,9 +76,10 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   /**
    * 休市标记这次读的三态（与 `events` 同一次读，契约在 `marketCalendarQueryContracts`）。
    *
-   * 只有 `disabled`（读者自己在设置里关掉了休市源）在标题行说一句「休市标记已关闭」。
-   * **不按天画**：这个状态下每一天都一样，按天铺就是 28–31 行噪音；它只交代「是你自己关的」，
-   * 不解释那天为什么空——那天在月格里本来就该和普通日一样。
+   * 非 `available` 的两种都**不按天画**（每一天都一样，按天铺就是 28–31 行噪音），只在标题行
+   * 各说一句、两句话互斥：`disabled`（读者自己关掉了休市源）说「休市标记已关闭」，
+   * `unavailable`（这一年没拉到）说「休市信息暂时读不到」——后者**不许静默**（判据 3）。
+   * `disabled` 不解释那天为什么空——那天在月格里本来就该和普通日一样。
    */
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   /**
@@ -99,6 +100,13 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    */
   holidayMarkersOff: string
   holidayMarkersOffHelp: string
+  /**
+   * 「休市信息暂时读不到」那一句与它的 ⓘ：`dayNotesState==='unavailable'`（这一年两个 scope
+   * 至少一个没拉成功）时在**标题行**说一次。月格这时一个词都不铺——按天铺 28–31 个「读不到」
+   * 是噪音，而且铺成词会被读成「那天休市」。它与 `holidayMarkersOff` 同槽、互斥，不并排。
+   */
+  holidayMarkersUnreadable: string
+  holidayMarkersUnreadableHelp: string
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   const weeks = useMemo(() => buildWeeks(month, groupByDay(events, timeZone, now)), [month, events, timeZone, now])
@@ -154,9 +162,14 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
         <i className="mk-mdot mk-mdot--todo" />{text.minicalLegend.todo}
         <i className="mk-mdot mk-mdot--today" />{text.minicalLegend.today}
       </span>
-      {/* 视图级一句：源被读者关掉时不按天标休市，只在这里交代一句，ⓘ 里说清原委（定稿文案）。 */}
+      {/* 视图级一句，两句话互斥、同槽、不并排：
+          - 源被读者关掉 → 「休市标记已关闭」（是你自己关的）；
+          - 这一年没拉到 → 「休市信息暂时读不到」（读不到，不写开市、也不静默，判据 3）。
+          两种情况下月格都不按天铺：一个词都不铺，所以这两句是读者唯一能看到的交代。 */}
       {dayNotesState === 'disabled' ? <span className="mk-minical__markers-off" data-minical-markers-off="true">
         {holidayMarkersOff}{helpTrigger({ text: holidayMarkersOffHelp })}
+      </span> : dayNotesState === 'unavailable' ? <span className="mk-minical__markers-off" data-minical-unreadable="true">
+        {holidayMarkersUnreadable}{helpTrigger({ text: holidayMarkersUnreadableHelp })}
       </span> : null}
       <span className="mk-minical__tools">
         <button className="mk-iconbtn" type="button" aria-label={text.minicalTools.prev}

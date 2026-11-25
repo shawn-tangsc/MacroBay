@@ -30,6 +30,7 @@ const render = async (events: readonly MarketCalendarEvent[]) => {
   await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today="2026-11-16"
     events={events} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
     holidayMarkersOff={holiday.markersOff} holidayMarkersOffHelp={holiday.markersOffNote}
+    holidayMarkersUnreadable={holiday.unreadable} holidayMarkersUnreadableHelp={holiday.note.unreadable}
     onSelectDay={() => undefined} onMonthChange={() => undefined} onRefresh={() => undefined} />))
   return { host, done: async () => { await act(async () => root.unmount()); host.remove() } }
 }
