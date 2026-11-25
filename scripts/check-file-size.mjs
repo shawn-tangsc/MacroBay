@@ -75,6 +75,5 @@ if (failures.length > 0) {
   process.exit(1)
 }
 
-const stale = Object.keys(baseline)
 const oversizeKnown = Object.values(baseline).filter((n) => n > LIMIT).length
-console.log(`文件体积门禁通过：${stale.length} 个基线文件中 ${oversizeKnown} 个超过 ${LIMIT} 行，本批没有增长；新增文件均不超过 ${LIMIT} 行。`)
+console.log(`文件体积门禁通过：${oversizeKnown} 个已登记的超长文件，本批均未增长；新增文件均不超过 ${LIMIT} 行。`)
