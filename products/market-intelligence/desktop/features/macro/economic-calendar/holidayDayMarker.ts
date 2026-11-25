@@ -14,7 +14,8 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
  *    `note.earlyClose` / `note.lateOpen`），假日在前。连接符也是键，渲染处照 `noteJoinKey`
  *    取句子来连，**不许自己写标点**。两个假日子句都是中性的（不说开/关），那天开不开只由
  *    交易所句说；假日名读不到时换成不带 `{name}` 的 `note.holidayNoName`——「这天是假日」
- *    这个事实不能丢。
+ *    这个事实不能丢。**没有假日那一句时**（半日市 / 延后开市独占一段），交易所句改取大写版
+ *    `note.earlyCloseAlone` / `note.lateOpenAlone`（判据 14：与小写版只差首字母，中文完全一致）。
  *
  * `markersOff` **不是日标记**：源被读者关掉时每天都会命中，按天画就是一个月三十条噪音。
  * 它由 `holidayMarkersOffCopy()` 单独给出，挂在视图一级。
@@ -61,6 +62,21 @@ function notes(...segments: readonly HolidayNoteSegment[]): Readonly<{
  * 源没给名字（空串）时换成不带 `{name}` 的 `note.holidayNoName`——不写「未知假日」，
  * 也不降级成「休市」（那会把半日市说成休市），但「这天是假日」这个事实留着。
  */
+/**
+ * 交易所那一句：跟在连接符后面用**小写版**，独占一段用 `*Alone` **大写版**
+ * （两把键除首字母大小写外逐字相同，中文完全一致——判据 14）。
+ * 这里只选键，绝不改字：文案表是读者看到的那句话的唯一出处。
+ */
+function exchangeSegment(
+  holiday: HolidayNoteSegment | undefined,
+  joinedKey: 'note.earlyClose' | 'note.lateOpen',
+  params: HolidayMarkerParams
+): HolidayNoteSegment {
+  if (holiday !== undefined) return { key: key(joinedKey), params }
+  const aloneKey = joinedKey === 'note.earlyClose' ? 'note.earlyCloseAlone' : 'note.lateOpenAlone'
+  return { key: key(aloneKey), params }
+}
+
 function holidaySegment(note: MarketCalendarDayNote): HolidayNoteSegment | undefined {
   if (note.holiday === undefined) return undefined
   const name = note.holiday.name.trim()
@@ -96,7 +112,7 @@ export function holidayDayMarker(note: MarketCalendarDayNote | undefined): Holid
       })
     }
     // ⓘ 里写明「交易所当地时间」：主句不换算读者时区，这一句是配套，缺它就是歧义。
-    const exchange = { key: key('note.earlyClose'), params: { time } }
+    const exchange = exchangeSegment(holiday, 'note.earlyClose', { time })
     return Object.freeze({
       mainKey: key('earlyCloseAt'), mainParams: Object.freeze({ time }),
       ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
@@ -107,7 +123,7 @@ export function holidayDayMarker(note: MarketCalendarDayNote | undefined): Holid
     // 显式标注：三元表达式里 `{}` 会被推成 `{ time?: undefined }`，不满足「只有字符串参数」的形状。
     const mainParams: HolidayMarkerParams = time === undefined ? {} : { time }
     // 这句 ⓘ 不带占位：没有时刻时它照样成立（并写明是交易所当地时间）。
-    const exchange = { key: key('note.lateOpen'), params: {} }
+    const exchange = exchangeSegment(holiday, 'note.lateOpen', {})
     return Object.freeze({
       mainKey: key(time === undefined ? 'lateOpen' : 'lateOpenAt'),
       mainParams,

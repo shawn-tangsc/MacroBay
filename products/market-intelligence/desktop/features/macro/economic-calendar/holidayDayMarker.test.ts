@@ -105,7 +105,12 @@ describe('一天一条主句，优先级不可换', () => {
     const marker = holidayDayMarker(note({ earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' } }))
     expect(marker?.mainKey).toBe(key('earlyCloseAt'))
     expect(marker?.mainParams).toEqual({ time: '13:00' })
-    expect(marker?.noteSegments).toEqual([{ key: key('note.earlyClose'), params: { time: '13:00' } }])
+    // 没有假日 → ⓘ 独占一段，取大写版；不拼连接符，也不许凭空补一句假日。
+    expect(marker?.noteSegments).toEqual([{ key: key('note.earlyCloseAlone'), params: { time: '13:00' } }])
+    expect(noteParagraph(marker!, 'zh-CN')).toBe('当天交易时段缩短，13:00 收盘（交易所当地时间）。加密交易所 24/7 照常。')
+    expect(noteParagraph(marker!, 'en-US')).toBe(
+      'The session is shortened and closes at 13:00 (exchange local time). Crypto exchanges run 24/7.'
+    )
     expectLocalized(usedKeys(marker))
   })
 
@@ -136,6 +141,12 @@ describe('一天一条主句，优先级不可换', () => {
     const withoutTime = holidayDayMarker(note({ lateOpen: { exchange: 'XNYS' } }))
     expect(withoutTime?.mainKey).toBe(key('lateOpen'))
     expect(withoutTime?.mainParams).toEqual({})
+    // 没有假日 → 独占一段取大写版，段落从它开头。
+    expect(withTime?.noteSegments).toEqual([{ key: key('note.lateOpenAlone'), params: {} }])
+    expect(withoutTime?.noteSegments).toEqual([{ key: key('note.lateOpenAlone'), params: {} }])
+    expect(noteParagraph(withTime!, 'en-US')).toBe(
+      'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+    )
     expectLocalized(usedKeys(withTime))
     expectLocalized(usedKeys(withoutTime))
   })
@@ -248,5 +259,46 @@ describe('假日子句是中性的：开不开只由交易所句说', () => {
     expect(resolveProductTextKey('zh-CN', key('note.join'))).toBe('；')
     expect(resolveProductTextKey('en-US', key('note.join'))).toBe('; ')
     expectLocalized([...neutralKeys, ...afterJoinSentences])
+  })
+})
+
+/**
+ * 判据 14：独占段那句与连接符后那句**除首字母大小写外逐字相同**（中文两键完全一致）。
+ * 挡的是「改一句没改另一句」；也明写不许在渲染时统一转大写——文案表才是读者看到的那句。
+ */
+describe('独占段与连接符后只差首字母大小写', () => {
+  const pairs = [
+    { alone: key('note.earlyCloseAlone'), joined: key('note.earlyClose') },
+    { alone: key('note.lateOpenAlone'), joined: key('note.lateOpen') }
+  ] as const
+
+  it('English: the standalone key is the joined key with only its first letter capitalised', () => {
+    for (const { alone, joined } of pairs) {
+      const aloneText = resolveProductTextKey('en-US', alone)
+      const joinedText = resolveProductTextKey('en-US', joined)
+      expect(aloneText.charAt(0), alone).toBe(joinedText.charAt(0).toUpperCase())
+      expect(aloneText.slice(1), alone).toBe(joinedText.slice(1))
+      // 独占那段必须大写开头：它站在段落第一个位置。
+      expect(aloneText.charAt(0), alone).not.toBe(aloneText.charAt(0).toLowerCase())
+    }
+  })
+
+  it('Chinese: both keys are literally the same sentence', () => {
+    for (const { alone, joined } of pairs) {
+      expect(resolveProductTextKey('zh-CN', alone), alone).toBe(resolveProductTextKey('zh-CN', joined))
+    }
+  })
+
+  it('the standalone key is used exactly when there is no holiday clause to join', () => {
+    // 有假日：走连接符后那一句；没有假日：直接取独占版。两种都必须被取到，否则这把键是死键。
+    const withHoliday = holidayDayMarker(note({
+      holiday: { scope: 'USA', name: 'Columbus Day', key: 'columbus_day' },
+      lateOpen: { exchange: 'XNYS', openLocal: '10:00' }
+    }))
+    const withoutHoliday = holidayDayMarker(note({ lateOpen: { exchange: 'XNYS', openLocal: '10:00' } }))
+    expect(withHoliday?.noteSegments?.map((segment) => segment.key)).toContain(key('note.lateOpen'))
+    expect(withHoliday?.noteSegments?.map((segment) => segment.key)).not.toContain(key('note.lateOpenAlone'))
+    expect(withoutHoliday?.noteSegments?.map((segment) => segment.key)).toEqual([key('note.lateOpenAlone')])
+    for (const { alone, joined } of pairs) expectLocalized([alone, joined])
   })
 })
