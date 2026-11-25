@@ -47,12 +47,6 @@ export type OptionsExpiryDayCopy = Readonly<{
    */
   scope: string
   /**
-   * 来源位（定稿表 `venueOnly`），行首那一句「仅 Deribit」。
-   * 定稿表把它归给**详情头部**（卡片行的覆盖范围由 `sizeLabel` 自己说），四个状态都出——
-   * 读不到的时候，读者更需要知道这个规模只算一家。
-   */
-  venue: string
-  /**
    * 各腿的金额与占比，顺序固定 BTC → ETH。
    *
    * `available` 两条都在；`unreadable` / `missing-underlying-price` **有几条出几条**（契约允许
@@ -116,7 +110,6 @@ export function optionsExpiryDayCopy(
   formatInstant: (instant: string) => string
 ): OptionsExpiryDayCopy {
   const label = resolveKey(`${optionsExpiryCopyBase}.sizeLabel`)
-  const venue = resolveKey(`${optionsExpiryCopyBase}.venueOnly`)
   /**
    * 逐腿一条规则，四态共用（渲染处不再判）：
    * - **有几条腿出几条**：有数的腿出金额与占比，缺的那条**不出**（PRD 一条有数一条缺，缺的那格不补 0）；
@@ -138,7 +131,6 @@ export function optionsExpiryDayCopy(
       state: entry.state,
       label,
       scope,
-      venue,
       ...(stateWord === undefined ? {} : { word: stateWord }),
       ...(legs.length === 0 ? {} : { legs })
     }
@@ -151,7 +143,6 @@ export function optionsExpiryDayCopy(
     state: entry.state,
     label,
     scope,
-    venue,
     legs,
     helpLines: [...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
   }

@@ -99,7 +99,6 @@
 .mk-dayexpiry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-meta); color: var(--muted); }
 .mk-dayexpiry__label { color: var(--text); }
 /* 来源位（「仅 Deribit」）：比规模低一档，但必须留在这一行里——读不到时读者更需要知道只算一家。 */
-.mk-dayexpiry__venue { color: var(--muted-strong); }
 .mk-dayexpiry__leg b { font-weight: 600; color: var(--text-strong); }
 .mk-dayexpiry__word { color: var(--text); }
 /* 次要层收成一行，就地展开：容器内的一个按钮，不跳页、不弹窗。 */
