@@ -1160,6 +1160,27 @@ mi: miText['zh-CN'],
               cell: { closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日' },
               dayType: { holiday: '假日', generic: '休市' }
             },
+            /**
+             * R46 期权月度到期（定稿表 2026-11-25，11 键）。三个「没有数字」的词**不许互换**：
+             * 未接入＝源没接（含没配代理）；暂时读不到＝接了、这次读失败；未提供＝有 OI、没标的价。
+             * 事件行在这三种情况下照常出现，不是「没有这件事」。
+             * `{time}` 由壳的时间格式化器给出、**按 UTC 渲染并带时区标识**，所以文案里不再写「（UTC）」；
+             * `{calls}` / `{puts}` 是 0–100 的整数、不带小数点，且必须来自**同一份** OI 快照。
+             * 卡片上那个数是 **BTC+ETH 合计**；任一条腿不是数字就整格显示对应的那个词，不许拿一半当全部
+             * （详情里才允许一条有数、一条缺数）。规模只算 Deribit 一家，不写「全网」「市场规模」。
+             */
+            optionsExpiry: {
+              title: { monthly: 'BTC/ETH 期权月度到期', quarterly: 'BTC/ETH 期权月度到期 · 季度大到期' },
+              venueOnly: '仅 Deribit',
+              scopeSentence: '规模只算 Deribit 一家交易所的未平仓合约，不含 CME、Binance 等平台的期权。',
+              sizeLabel: 'Deribit 到期名义规模',
+              callsPuts: '看涨 {calls}% · 看跌 {puts}%',
+              snapshot: '未平仓快照：{time}',
+              caveat: '单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。',
+              notConnected: '未接入',
+              temporarilyUnreadable: '暂时读不到',
+              notProvided: '未提供'
+            },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
             blsUnavailableNotice: 'BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。',
@@ -2999,6 +3020,28 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               },
               cell: { closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday' },
               dayType: { holiday: 'holiday', generic: 'closed' }
+            },
+            /**
+             * R46 options expiry (copy table 2026-11-25; 11 keys). The three "no number" words are not
+             * interchangeable: not connected = no source (or no proxy); temporarily unreadable =
+             * connected, this read failed; not provided = open interest but no underlying price. The
+             * event row still prints in all three — it does not mean the event is absent.
+             * `{time}` comes from the shell formatter, rendered in UTC with a zone marker, so the copy
+             * never repeats "(UTC)". `{calls}` / `{puts}` are 0–100 integers from the same OI snapshot.
+             * The card figure is BTC+ETH combined; when either leg has no number the whole cell shows
+             * that word — never half of the total (the detail view may show one leg short).
+             */
+            optionsExpiry: {
+              title: { monthly: 'BTC/ETH options expiry (monthly)', quarterly: 'BTC/ETH options expiry (monthly) · Quarterly expiry' },
+              venueOnly: 'Deribit only',
+              scopeSentence: 'The size counts open interest at Deribit only — it does not include options at CME, Binance or other venues.',
+              sizeLabel: 'Deribit expiry notional',
+              callsPuts: 'Calls {calls}% · Puts {puts}%',
+              snapshot: 'Open interest snapshot: {time}',
+              caveat: 'Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.',
+              notConnected: 'Not connected',
+              temporarilyUnreadable: 'Temporarily unreadable',
+              notProvided: 'Not provided'
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
             officialUnavailableShort: 'The BLS official schedule cannot be fetched',
