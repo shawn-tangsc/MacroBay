@@ -29,8 +29,14 @@ import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
  * 只有拿不到高度（首帧、无布局环境）才用它。
  */
 const CELL_ITEM_LIMIT = 3
-/** 一行事件的估高（`--font-meta` + 1px 行距）；只用来把格子高度换算成能放几行。 */
-const CELL_ROW_HEIGHT = 16
+/**
+ * 一行事件的估高；只用来把格子高度换算成能放几行。
+ *
+ * 实际行高是 16.5（`--font-meta` 11 × `--line-meta` 1.5），这里**向上取 17**：宁可少报一条，
+ * 也不让算出来的最后一条被格子的 `overflow: hidden` 裁掉半截（2026-11-26 那格「只放得下 1 条」
+ * 就是这类按整数估高与真实行高对不上时的典型后果）。
+ */
+const CELL_ROW_HEIGHT = 17
 /** 格子里日期号那一行占的高度（含内距）。 */
 const CELL_HEADER_HEIGHT = 22
 /**

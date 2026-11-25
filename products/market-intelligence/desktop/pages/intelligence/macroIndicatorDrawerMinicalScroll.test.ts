@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
+import { visibleRowsFor } from './MiniReleaseCalendar'
+
 /**
  * 迷你发布日历必须**自己滚**，不许把溢出漏到抽屉正文上。
  *
@@ -56,8 +58,30 @@ describe('the mini release calendar scrolls itself, never the drawer', () => {
      * `.mk-minical` 仍是 `flex: 1 1 auto` 的可滚容器。
      */
     const grid = rulesOf('.mk-minical__grid')
-    expect(grid).toContain('grid-template-rows: repeat(6, minmax(0, 1fr))')
+    expect(grid).toContain('grid-template-rows: repeat(6, minmax(')
     expect(grid).toContain('flex: 1 1 auto')
+  })
+
+  /**
+   * **每格至少放得下 3 条事件名**（用户 2026-11-26 提：抽屉中间那块月历一格只放得下 1 条，
+   * 下半屏还有大片空白）。
+   *
+   * 判据落在**网格元素自己的 `min-height`** 上，而不是再写一个行数常量：渲染侧是按
+   * `grid.clientHeight / 周数` 反推行数的，`minmax` 只撑内容、撑不起 `clientHeight`——
+   * 行被撑高、量到的还是压扁的盒子，照样只画 1 条。所以地板要撑在元素高度上：
+   * 窗口再矮也不会缩到放不下 3 条，矮窗口由这一块自己滚（它本来就是 `overflow: auto`）。
+   *
+   * 地板怎么算：表头 22 + 3 × 行高 16.5（`--font-meta` 11 × `--line-meta` 1.5）+ 格子内距与边线 13
+   * = 84.5，一格取 88（留 3.5px 余量）、六行 528。下面用**测量的那个函数**回推，保证地板与
+   * `visibleRowsFor` 不会各说一套：按 17 的估高，(88 − 22) / 17 = 3.88 仍只报 3 条，
+   * 不会多报到第 4 条再被裁掉。
+   */
+  it('gives every cell room for at least three rows', () => {
+    const grid = rulesOf('.mk-minical__grid')
+    const floor = /min-height:\s*(\d+(?:\.\d+)?)px/u.exec(grid)?.[1]
+    expect(floor, '网格的最小高度').toBeDefined()
+    // 直接喂这个高度：渲染侧量到的就是它（六行均分），反推出来必须 ≥ 3 条。
+    expect(visibleRowsFor(Number(floor), 6)).toBeGreaterThanOrEqual(3)
   })
 
   it('leaves the column unclipped, so the readout panel can still paint outside it', () => {

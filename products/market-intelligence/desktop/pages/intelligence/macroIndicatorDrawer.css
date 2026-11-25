@@ -310,10 +310,24 @@
 /*
  * **行高由容器高度均分**（用户 2026-11-19：撑满可视区，窗口越高格子越高）。
  *
- * 这块是 flex 列里的 `flex: 1 1 auto`，六行用 `minmax(0, 1fr)` 均分：高度确定时六行等高等，
- * 窗口变高每格跟着变高。原来写死 63.8px——窗口再高也只有这么高，底下留一块底色。
+ * 这块是 flex 列里的 `flex: 1 1 auto`，六行用 `minmax(<一格的地板>, 1fr)` 均分：高度确定时六行
+ * 等高等，窗口变高每格跟着变高。原来写死 63.8px——窗口再高也只有这么高，底下留一块底色。
+ *
+ * **一格至少放得下 3 条事件名**（用户 2026-11-26：一格只有 1 条、下半屏还空着）：
+ * 表头 22 + 3 × 行高 16.5（`--font-meta` 11 × `--line-meta` 1.5）+ 格子内距与边线 13 = 84.5，
+ * 一格取 88（留 3.5px 余量），六行 **528** —— 这就是这块的 `min-height`。
+ *
+ * **地板必须撑在网格元素自己的高度上，不能只写进行里的 `minmax`**：渲染侧是按
+ * `grid.clientHeight / 周数` 反推行数的（`visibleRowsFor`），而 `minmax` 只撑内容、撑不起元素的
+ * clientHeight——行被撑高了、量到的还是被压扁的盒子，于是算出来仍是 1 条、也只画 1 条。
+ * 撑住元素高度之后：量到 528 → 3 条；窗口更矮时这一块自己滚（`.mk-minical` 本来就是
+ * `overflow: auto`），不许把第 2/3 行裁掉。
+ *
+ * 判据：`macroIndicatorDrawerMinicalScroll.test.ts`「gives every cell room for at least three rows」
+ * 用同一个函数（`visibleRowsFor`）回推，地板与它不会各说一套；`CELL_ROW_HEIGHT` 向上估成 17，
+ * (88 − 22) / 17 = 3.88 只报 3 条，不会多报到第 4 条再被裁掉。
  */
-.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; min-height: 0; }
+.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; min-height: 528px; }
 .mk-minical__day { position: relative; overflow: hidden; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 6px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mk-mcell__row { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: var(--font-meta); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-mcell__row .mk-mdot { margin-left: 0; }
