@@ -25,18 +25,20 @@ export function readMacroIndicatorCardGap(
      * 从「无此数据」变成「待发布」——同一格两句话，读者分不清 10 月到底是没来源还是没到。
      * 只看闭集里的两种；其它（还没回填、解析失败的占位）不在这里冒充「无此数据」。
      */
-    const missing = database.prepare(`select missing_reason, missing_basis
+    const missing = database.prepare(`select missing_reason, missing_basis, period_key
       from mi_calendar_events
       where metric_key = ? and row_kind = 'release'
         and coalesce(scheduled_at, scheduled_date) < ?
         and missing_reason in ('structural-no-source', 'source-no-value')
       order by coalesce(scheduled_at, scheduled_date) desc limit 1`).get(input.metricKey, input.asOf) as
-      { missing_reason: string; missing_basis: string | null } | undefined
+      { missing_reason: string; missing_basis: string | null; period_key: string } | undefined
     if (missing !== undefined) {
       return Object.freeze({
         missing: Object.freeze({
           reason: missing.missing_reason as 'structural-no-source' | 'source-no-value',
-          ...(missing.missing_basis === null ? {} : { basis: missing.missing_basis })
+          ...(missing.missing_basis === null ? {} : { basis: missing.missing_basis }),
+          // 期次一起带出去：缺值原因属于哪一期，期次闸要据此判「这一格算不算落地」。
+          ...(typeof missing.period_key === 'string' ? { period: missing.period_key } : {})
         })
       })
     }

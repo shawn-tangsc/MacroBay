@@ -235,6 +235,72 @@ describe('macroIndicatorReadService', () => {
     })
   })
 
+  /**
+   * 四格同期（架构师 2026-11-25）：年率两格的 10 月值已经到了、月率两格还停在 9 月时，
+   * **整卡退回 9 月**，不许把 10 月的年率配上 9 月的月率。判据只看「每格有没有值」，
+   * 不看 BEA 发布映射里有没有这个码（月率那两格永远不在映射里，拿它当全集会一直退到 8 月）。
+   */
+  it('folds the card back to the previous complete period instead of mixing two periods', async () => {
+    await withRepository(async ({ repository }) => {
+      const standardRows = {
+        'US.PCE.SA.YOY': [
+          { period: '2026-10', actual: '3.84459', releasedAt: '2026-11-25T13:30:00.000Z', observedAt: '2026-11-25T13:31:00.000Z', providerId: 'macro-calendar-bea' },
+          { period: '2026-09', actual: '3.66925', releasedAt: '2026-10-29T12:30:00.000Z', observedAt: '2026-10-29T12:31:00.000Z', providerId: 'macro-calendar-bea' }
+        ],
+        'US.PCE.SA.MOM': [
+          { period: '2026-09', actual: '0.49084', releasedAt: '2026-10-29T12:30:00.000Z', observedAt: '2026-10-29T12:31:00.000Z', providerId: 'macro-calendar-bea' }
+        ],
+        'US.CORE_PCE.SA.YOY': [
+          { period: '2026-10', actual: '3.26112', releasedAt: '2026-11-25T13:30:00.000Z', observedAt: '2026-11-25T13:31:00.000Z', providerId: 'macro-calendar-bea' },
+          { period: '2026-09', actual: '3.12116', releasedAt: '2026-10-29T12:30:00.000Z', observedAt: '2026-10-29T12:31:00.000Z', providerId: 'macro-calendar-bea' }
+        ],
+        'US.CORE_PCE.SA.MOM': [
+          { period: '2026-09', actual: '0.31650', releasedAt: '2026-10-29T12:30:00.000Z', observedAt: '2026-10-29T12:31:00.000Z', providerId: 'macro-calendar-bea' }
+        ]
+      }
+      const read = createMacroIndicatorReadService(repository, {
+        readStandardActual: (metricKey) => standardRows[metricKey as keyof typeof standardRows] ?? []
+      }).read({ asOf })
+
+      const pce = await factsOf(read)
+      const periods = ['US.PCE.SA.YOY', 'US.PCE.SA.MOM', 'US.CORE_PCE.SA.YOY', 'US.CORE_PCE.SA.MOM']
+        .map((key) => pce[key]!.period)
+      expect(periods).toEqual(['2026-09', '2026-09', '2026-09', '2026-09'])
+      // 退回那一期的值是那一期自己的：年率 3.66925（9 月），不是 10 月的 3.84459。
+      expect(pce['US.PCE.SA.YOY']!.value).toBe(3.66925)
+      expect(pce['US.CORE_PCE.SA.MOM']!.value).toBe(0.3165)
+      expect(pce['US.PCE.SA.YOY']!.state).toBe('provided')
+    })
+  })
+
+  /**
+   * 缺值原因属于哪一期，就只写在哪一期：11 月的「未提供」不许挂在 9 月那格的值旁边。
+   * 这是期次闸此前漏掉的第二个混期入口。
+   */
+  it('does not attach a missing reason that belongs to another period', async () => {
+    await withRepository(async ({ repository, seedLegacy }) => {
+      seedLegacy({ indicatorId: '8637', scheduledDate: '2026-10-14', scheduledAt: '2026-10-14T12:30:00.000Z', actual: '3.7%', previous: '3.4%' })
+      const read = createMacroIndicatorReadService(repository, {
+        readCardGap: () => ({ missing: { reason: 'source-no-value', period: '2026-11' } })
+      }).read({ asOf })
+      const cpi = (await factsOf(read))['US.CPI.NSA.YOY']!
+      expect(cpi).toMatchObject({ state: 'provided', value: 3.7, period: '2026-09' })
+      expect(cpi.gap).toBeUndefined()
+    })
+  })
+
+  /** 同一期的缺值原因照常挂上：这一格的「无此数据」必须留着。 */
+  it('keeps a missing reason recorded for the period the cell is showing', async () => {
+    await withRepository(async ({ repository, seedLegacy }) => {
+      seedLegacy({ indicatorId: '8637', scheduledDate: '2026-10-14', scheduledAt: '2026-10-14T12:30:00.000Z', previous: '3.4%' })
+      const read = createMacroIndicatorReadService(repository, {
+        readCardGap: () => ({ missing: { reason: 'structural-no-source', period: '2026-09' } })
+      }).read({ asOf })
+      expect((await factsOf(read))['US.CPI.NSA.YOY']!.gap)
+        .toEqual({ missing: { reason: 'structural-no-source', period: '2026-09' } })
+    })
+  })
+
   /** 没有排期就不带「下一期」：拿上一期凑会让盘口去查一个不存在的盘。 */
   it('carries no next release when the calendar has no schedule', async () => {
     await withRepository(async ({ repository }) => {

@@ -57,7 +57,15 @@ export type MacroIndicatorCardRow = Readonly<{
  */
 export type MacroIndicatorCardGap = Readonly<{
   pending?: Readonly<{ period?: string; releaseAt: string }>
-  missing?: Readonly<{ reason: 'structural-no-source' | 'source-no-value'; basis?: string }>
+  missing?: Readonly<{
+    reason: 'structural-no-source' | 'source-no-value'
+    basis?: string
+    /**
+     * 这条缺值属于**哪一期**。期次闸要它：缺值原因只有挂在自己那一期上才算数——
+     * 把 10 月的「无此数据」写在 9 月的值旁边，是另一种混期（架构师 2026-11-25）。
+     */
+    period?: string
+  }>
 }>
 
 export type MacroIndicatorCardFact = Readonly<{
