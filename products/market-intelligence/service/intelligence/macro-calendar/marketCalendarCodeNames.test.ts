@@ -74,8 +74,8 @@ describe('码名', () => {
     }
   })
 
-  it('事件型有显示名（20 条，取自 20 号表）', () => {
-    expect(Object.keys(eventTypeNameByCode)).toHaveLength(20)
+  it('事件型有显示名（21 条：20 号表 20 条 + R46 的期权到期）', () => {
+    expect(Object.keys(eventTypeNameByCode)).toHaveLength(21)
     expect(nameForMetricKey('evt.central-bank-speech')?.zhShort).toBeTruthy()
     expect(nameForMetricKey('evt.fomc')?.zhFull).toBe('美联储议息会议')
   })

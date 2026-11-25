@@ -25,6 +25,7 @@ import { fillStandardSeriesIds } from '../intelligence/macro-calendar/marketCale
 import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/macro-calendar/marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
 import { backfillCalendarImportanceGrades } from '../intelligence/macro-calendar/marketCalendarImportanceGradeBackfill'
+import { writeOptionsExpirySchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import type { CalendarStandardWriteLayer } from '../intelligence/macro-calendar/calendarStandardWriteLayer'
 
 /**
@@ -313,6 +314,19 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    *
    * 放在规范化之后：先让重复行合掉，再给留下来的行补档，避免给马上要删的行白写一次。
    */
+  /**
+   * **期权主到期的日程**（R46 §4）：日期由规则生成，**不依赖采集**——事件行永远在，
+   * 数字只在快照表里（读不到时是数字位进入三态，不是这条事件消失）。
+   * 每月一条、写未来 14 个月；同一身份 upsert 不新增行，失败只记一行、下次启动重试。
+   * 放在档位回填之前：新写的行当次就能拿到档，不用等下一轮。
+   */
+  try {
+    const schedule = writeOptionsExpirySchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString() })
+    report(`[macro-calendar] 期权到期日程：写 ${schedule.written} 条`
+      + (schedule.dates.length === 0 ? '' : `（${schedule.dates[0]!.day} → ${schedule.dates[schedule.dates.length - 1]!.day}）`))
+  } catch (error) {
+    report(`[macro-calendar] 期权到期日程写入失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
+  }
   try {
     const grades = backfillCalendarImportanceGrades(input.database)
     report(`[macro-calendar] 重要性档回填：扫 ${grades.scanned} 行、补上 ${grades.filled} 行、`

@@ -362,6 +362,8 @@ export const eventTypeNameByCode: Readonly<Record<string, Readonly<{
   'evt.money-and-credit': { zhFull: '货币与信贷', zhShort: '货币与信贷', enFull: 'Money and Credit', enShort: 'Money & Credit' },
   'evt.mortgage-applications': { zhFull: '抵押贷款申请', zhShort: '抵押贷款申请', enFull: 'Mortgage Applications', enShort: 'Mortgage Apps' },
   'evt.oil-rig-count': { zhFull: '石油钻井数', zhShort: '石油钻井数', enFull: 'Oil Rig Count', enShort: 'Rig Count' },
+  /* R46：期权主到期（界面原型定稿名）。缺这一条，整行会退回码本身。 */
+  'evt.options-expiry': { zhFull: 'BTC/ETH 期权月度到期', zhShort: '期权月度到期', enFull: 'BTC/ETH options expiry (monthly)', enShort: 'Options Expiry' },
   'evt.petroleum-inventories': { zhFull: '石油库存报告', zhShort: '石油库存', enFull: 'Petroleum Inventories', enShort: 'Petroleum Stocks' },
   'evt.policy-rate-decision': { zhFull: '利率决议', zhShort: '利率决议', enFull: 'Fed Rate Decision', enShort: 'Rate Decision' },
 })

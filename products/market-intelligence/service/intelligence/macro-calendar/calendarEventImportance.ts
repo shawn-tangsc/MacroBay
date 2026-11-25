@@ -223,6 +223,10 @@ export const calendarImportanceRows: readonly CalendarImportanceRow[] = Object.f
   { country: 'US', family: 'NAHB_HOUSING_MARKET', tier: 'low', basis: 'PRD §10.2 R3 房产：房产景气调查：行业面、单月噪声，与加密无直接传导' },
   { country: 'US', family: 'NEW_HOME_SALES', tier: 'low', basis: 'PRD §10.2 R3 房产：房产销量，与已列低档的房产销量同一类' },
   { country: 'US', family: 'PENDING_HOME_SALES', tier: 'low', basis: 'PRD §10.2 R3 房产：房产销量，同上' },
+  // —— R46：交易场所自己的日程（加密原生，辖区 `GLB`）——
+  // 档表按（辖区, 族）查，`GLB` 不在任何国家分组里，所以必须显式一行；落 `US` 会把它塞进「美国」分组，
+  // 并让勾了「只看美国」的读者收到一条加密事实。
+  { country: 'GLB', family: 'OPTIONS_EXPIRY', tier: 'high', basis: 'R46 §2①：影响一类资产（BTC/ETH 的到期结构），一月一条不构成噪音' },
 ])
 
 /**
@@ -235,8 +239,24 @@ export const eventKeyFamilyPrefixes: readonly Readonly<{ prefix: string; family:
   Object.freeze([
     { prefix: 'US.FOMC.', family: 'FOMC', basis: '标准表的 FOMC 源内身份：US.FOMC.<首发布日>' },
     { prefix: 'evt.fomc', family: 'FOMC', basis: '事件码表里已登记的事件键' },
-    { prefix: 'evt.monetary-policy', family: 'POLICY_RATE', basis: '事件码表里已登记的利率决议键（有则用）' }
+    { prefix: 'evt.monetary-policy', family: 'POLICY_RATE', basis: '事件码表里已登记的利率决议键（有则用）' },
+    { prefix: 'evt.options-expiry', family: 'OPTIONS_EXPIRY', basis: 'R46 §3：期权主到期的事件码（日期规则生成，不依赖采集）' }
   ])
+
+/**
+ * **结算时刻**而不是「开始」的事件族（R46 §8）。
+ *
+ * 开始前提醒的句子是「{事件} N 分钟后开始」；套在结算上就是一句错话
+ * （「BTC/ETH 期权到期 30 分钟后开始」）。提醒扫描在**档位判断之前**就按这个族排除，
+ * 跳过原因记 `settlement-instant`——不靠「不写档」，因为档位是事件的事实，不是提醒的开关。
+ */
+export const settlementEventFamilies: readonly string[] = Object.freeze(['OPTIONS_EXPIRY'])
+
+/** 这个事件键说的是「开始」还是「结算」；认不出族一律按「开始」（既有语态）。 */
+export function eventInstantKindOf(eventKey: string | undefined): 'start' | 'settle' {
+  const family = eventKey === undefined ? undefined : familyOfEventKey(eventKey)
+  return family !== undefined && settlementEventFamilies.includes(family) ? 'settle' : 'start'
+}
 
 /**
  * **已登记的标题键 → 族**（无码、无事件键时的第三档身份）。
