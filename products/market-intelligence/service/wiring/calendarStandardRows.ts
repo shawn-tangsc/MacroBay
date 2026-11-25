@@ -20,7 +20,7 @@ import { fixCalendarEventCountries } from '../intelligence/macro-calendar/market
 import { fixFomcEventTypes } from '../intelligence/macro-calendar/marketCalendarFomcEventTypeFix'
 import { ensureReleaseStatusCheckExtended } from '../intelligence/macro-calendar/marketCalendarReleaseStatusMigration'
 import { reconcileExpiredReleaseStatuses } from '../intelligence/macro-calendar/marketCalendarReleaseStatusReconcile'
-import { ensureHistoricalValuesFilled } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
+import { ensureHistoricalValuesFilled, refreshPublishedReleaseValues } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
 import { fillStandardSeriesIds } from '../intelligence/macro-calendar/marketCalendarStandardSeriesIdFill'
 import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/macro-calendar/marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
@@ -54,6 +54,35 @@ export function scheduleHistoricalValueFill(input: Readonly<{
       readLatest: input.readLatest
     }))
     .catch((error: unknown) => console.warn(`[macro-calendar] 历史补值调度失败（已忽略）：${(error as Error)?.message ?? 'unknown'}`))
+}
+
+
+/**
+ * **官方序列修订回刷**的接线：启动一次 + 每次官方发布落地后一次。
+ *
+ * 为什么要第二个入口（用户 2026-11-25）：修订值和发布是同一件事的两半——BEA 今晚一次修订了
+ * 4–9 月，只挂启动链就要等下次重启才生效，而读者当晚就在看那一页。发布落地后同笔回刷，
+ * 读者不需要重启。两条入口共用 `refreshPublishedReleaseValues`，不各写一份规则。
+ *
+ * 失败不阻断：回刷失败只留一行日志，下一次发布或下一次启动会再试（读不到 ≠ 值没变）。
+ */
+export function scheduleReleaseValueRefresh(input: Readonly<{
+  database: DatabaseSync
+  after?: Promise<unknown>
+  readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
+}>): Promise<void> {
+  const run = async (): Promise<void> => {
+    const report = await refreshPublishedReleaseValues(input.database, {
+      readSeries: input.readSeries,
+      nowMs: Date.now(),
+      onError: (message) => console.warn(`[macro-calendar] 官方序列回刷：${message}`)
+    })
+    if (report.scanned > 0) {
+      console.warn(`[macro-calendar] 官方序列回刷：扫描 ${report.scanned} 行、覆盖 ${report.refreshed}、一致 ${report.unchanged}、跳过 ${JSON.stringify(report.skipped)}`)
+    }
+  }
+  return (input.after === undefined ? run() : input.after.then(run))
+    .catch((error: unknown) => console.warn(`[macro-calendar] 官方序列回刷失败（已忽略，下次重试）：${(error as Error)?.message ?? 'unknown'}`))
 }
 
 /**

@@ -351,7 +351,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...(deps.log === undefined ? {} : { log: deps.log }),
     releaseValues: { database: macroCalendarBackend.storage.database, readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value }
   })
-  const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh }) : undefined
+  const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({
     jobRuntime: deps.jobRuntime,
     workflow: blsScheduleAndLatestValues,
@@ -374,7 +374,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   ] as const
   // 启动同步官方发布进标准表 + 历史补值（顺序契约与吞错语义见 wiring/calendarStandardRowsNarwhal.ts）：
   // `after` 是模块启动完成信号，`readLatest` 是惰性闭包（FRED fetcher 建在后面）。
-  startCalendarStandardRows({
+  const releasesLanded = startCalendarStandardRows({
     database: macroCalendarBackend.storage.database,
     listEffectiveMonthAsOf: macroCalendarBackend.repository.listEffectiveMonthAsOf,
     after: intelligenceModule.startupReady,

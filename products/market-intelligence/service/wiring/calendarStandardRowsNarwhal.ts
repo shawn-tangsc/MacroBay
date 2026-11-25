@@ -3,13 +3,13 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { createNarwhalCalendarAssembly } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { calendarStandardConservation } from '../intelligence/macro-calendar/marketCalendarStandardConservation'
 import { dualWriteMeasureRows } from '../intelligence/macro-calendar/marketCalendarStandardDualWrite'
-import { readFredObservationForPeriod } from '../intelligence/macro-calendar/fredIndicatorYoY'
+import { readFredObservationForPeriod, readFredSeriesByPeriod } from '../intelligence/macro-calendar/fredIndicatorYoY'
 import { calendarNumericJsonFor } from '../intelligence/macro-calendar/marketCalendarNumericParse'
 import { calendarNumericUnitHintForMetricKey } from '../intelligence/macro-calendar/marketCalendarNumericUnits'
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../intelligence/macro-calendar/marketCalendarStandardTable'
 import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
-import { syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { scheduleReleaseValueRefresh, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
 
 /**
  * 日历标准行的两条接线：启动时同步官方发布、采集时写标准行。
@@ -114,7 +114,11 @@ export function startCalendarStandardRows(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 写入层：成功/失败都记一笔。 */
   writeLayer?: Parameters<typeof syncOfficialStandardRowsAtStartup>[0]['writeLayer']
-}>): void {
+  /**
+   * 发布落地后要跑的那一步（用户 2026-11-25：修订值不能等重启）。
+   * 返回给 BEA 作业当 `onLanded`：同一条函数，启动与落地两个入口不各写一份规则。
+   */
+}>): () => Promise<void> {
   syncOfficialStandardRowsAtStartup({
     database: input.database,
     listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
@@ -124,4 +128,7 @@ export function startCalendarStandardRows(input: Readonly<{
     ...(input.log === undefined ? {} : { log: input.log }),
     ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
   })
+  const readSeries = (metricKey: string) => readFredSeriesByPeriod(metricKey, input.fredObservations())
+  void scheduleReleaseValueRefresh({ database: input.database, after: input.after, readSeries })
+  return () => scheduleReleaseValueRefresh({ database: input.database, readSeries })
 }
