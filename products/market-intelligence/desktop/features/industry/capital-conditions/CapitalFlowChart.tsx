@@ -5,6 +5,7 @@ import { flowAccessibleName, type FlowAccessibleText } from './capitalFlowAccess
 import { formatFlowUsd } from './capitalFlowFormat'
 import { pickFlowLabelIndexes, placeFlowLabels, type FlowLabelAnchor, type FlowLabelBox } from './capitalFlowLabels'
 import { FLOW_SERIES, shortFlowDate, type FlowChartRow } from './capitalFlowRows'
+import { CapitalFlowProvenance } from './capitalFlowProvenance'
 import { placeFlowTooltip } from './capitalFlowTooltip'
 
 import './capitalFlowChart.css'
@@ -16,6 +17,9 @@ type ChartText = FlowAccessibleText & {
   fundsScope: string
   btc: string
   eth: string
+  /** 口径说明两行：范围句与截至句（模板，`{date}` 由 `CapitalFlowProvenance` 填）。 */
+  flowScope: string
+  flowAsOfTemplate: string
 }
 
 type HoveredFlow = { row: FlowChartRow; x: number; y: number; tooltipLeft: number; tooltipTop: number }
@@ -139,6 +143,8 @@ export function CapitalFlowChart({ rows, text }: Readonly<{ rows: readonly FlowC
     <div className="mi-capital-conditions__chart-ticks" aria-hidden="true">
       {tickIndexes.map((index) => <span key={rows[index]?.tradingDate}>{shortFlowDate(rows[index]?.tradingDate ?? '')}</span>)}
     </div>
+    {/* 口径说明贴着图走：图例在卡片与弹窗两处各渲染一次，放图例就会两处各写一遍。 */}
+    <CapitalFlowProvenance text={text} rows={rows} />
   </>
 }
 

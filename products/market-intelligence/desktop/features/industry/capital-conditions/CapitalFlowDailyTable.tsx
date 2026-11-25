@@ -1,5 +1,6 @@
 import { flowAccessibleName, type FlowAccessibleText } from './capitalFlowAccessibleName'
 import { formatFlowUsd } from './capitalFlowFormat'
+import { CapitalFlowProvenance } from './capitalFlowProvenance'
 import { shortFlowDate, type FlowChartRow } from './capitalFlowRows'
 
 type DailyTableText = FlowAccessibleText & {
@@ -11,6 +12,9 @@ type DailyTableText = FlowAccessibleText & {
   dailyCaption: string
   dailyUnits: string
   dateColumn: string
+  /** 与图上同一份口径说明：范围句与截至句（模板，`{date}` 由 `CapitalFlowProvenance` 填）。 */
+  flowScope: string
+  flowAsOfTemplate: string
 }
 
 /**
@@ -30,6 +34,8 @@ export function CapitalFlowDailyTable({ rows, text }: Readonly<{
     <div className="mi-capital-conditions__daily-head">
       <span className="mi-capital-conditions__daily-units">{text.dailyUnits}</span>
     </div>
+    {/* 与图上同一句、同一个类：范围 + 截至，表里也要能读到这两件事。 */}
+    <CapitalFlowProvenance text={text} rows={rows} />
     {/* The visible head already says what this is; the caption stays for the table's own name. */}
     <div className="mi-capital-conditions__daily-scroll">
       <table className="mi-capital-conditions__daily-table" tabIndex={0}>

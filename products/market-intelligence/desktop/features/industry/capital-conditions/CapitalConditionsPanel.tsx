@@ -59,9 +59,10 @@ type Text = {
   /** 窗口那句的说明：今天没读数时为什么图上没有今天（只进浮层，不进正文）。 */
   chartWindowHelp: string
   infoAria: string
-  chartScopeNoteMain: string
   chartScopeNoteEtf: string
   columnScopeNote: string
+  /** 图上那两行口径说明的截至句模板（`{date}` 由 `CapitalFlowProvenance` 填）。 */
+  fundsAsOfUtc: string
   dailyUnits: string
   dailyFundsShort: string
   fundsColumn: string
@@ -77,8 +78,6 @@ type Text = {
   /** 对比列单独说：两支窗口不等长不可比；只有 `laggingDays` 存在时才念落后几天。 */
   etfComparisonUnaligned: string
   etfComparisonLagging: string
-  /** One template: both notes quote `stablecoin` through `{row}`, so they cannot drift apart. */
-  notComparable: string
   expandDaily: string
   dailyCaption: string
   dateColumn: string
@@ -298,11 +297,14 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
   const [dialogOpen, setDialogOpen] = useState(false)
   const resolveText = useProductTextKey()
   const inlineText = (key: string): string => resolveText(key)
+  // 图上与表里那两行口径说明共用一份文案：组件侧字段名是 `flowScope` / `flowAsOfTemplate`，
+  // 这里从产品文案表的 `fundsScope` / `fundsAsOfUtc` 映射一次，两个挂载点（图、表）都拿同一个对象。
+  const flowText = { ...text, flowScope: text.fundsScope, flowAsOfTemplate: text.fundsAsOfUtc }
   if (skeleton) {
     return <section className="mi-capital-conditions__etf-flow" data-etf-flow="skeleton">
       <header><div className="mi-capital-conditions__etf-flow-title"><h3>{text.etfFlow}</h3></div></header>
       <CapitalFlowLegend text={text} />
-      <CapitalFlowChart rows={[]} text={text} />
+      <CapitalFlowChart rows={[]} text={flowText} />
     </section>
   }
   // "The sources did not answer" stays an error with a retry; "they answered with too few days"
@@ -334,13 +336,11 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
           解释图标永远不离开它解释的那句话。所以这两件事分组，动作留作兄弟。 */}
       <div className="mi-capital-conditions__etf-flow-title">
         <h3>{text.etfFlow}</h3>
-        {/* Everything the numbers cannot carry themselves lives here: what the series are, which row
-            they must not be reconciled with, and what each column covers. */}
+        {/* Everything the numbers cannot carry themselves lives here: what the series are and
+            what each column covers. */}
         <Popover
           lines={[
-            { labelKey: key('chartScopeNoteMain') },
             { labelKey: key('chartScopeNoteEtf') },
-            { labelKey: key('notComparable'), params: { row: `${text.stablecoin}${text.stablecoinScope}` } },
             { labelKey: key('columnScopeNote') }
           ]}
           resolveText={resolveText}
@@ -355,8 +355,8 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
         aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>{text.expandDaily}</button>
     </header>
     <CapitalFlowLegend text={text} />
-    <CapitalFlowChart rows={rows} text={text} />
-    <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={text} resolveText={resolveText} />
+    <CapitalFlowChart rows={rows} text={flowText} />
+    <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={flowText} resolveText={resolveText} />
   </section>
 }
 
