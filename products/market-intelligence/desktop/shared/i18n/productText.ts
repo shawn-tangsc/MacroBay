@@ -1048,9 +1048,7 @@ mi: miText['zh-CN'],
               title: '资金面', loading: '正在加载资金面…', empty: '暂时没有可用的资金面数据。',
               /* 形状/版本不符**不给重试**：点了必然再失败，比没有按钮更坏。这句只说读者能做的动作。 */
               contractMismatch: '这块数据的格式来自另一个版本，这次读不出来。完全退出观潮后重新打开才会恢复——刷新页面不够。',
-              /* The row name is drawn as two lines; the scope keeps its own brackets (and, in
-                 English, the space before them), so the spoken name is the plain concatenation. */
-              stablecoin: '稳定币', stablecoinScope: '（全部美元稳定币）', asset: '资产', totalSupply: '总供给',
+              stablecoin: '稳定币', asset: '资产', totalSupply: '总供给',
               change1d: '1D', change7d: '7D', change30d: '30D', stablecoinInsufficient: '数据不足',
               latest: '最新', windowDays: '{days} 日', coverage: '仅 {days} 天', streakColumn: '连续',
               rowAsOf: '截至 {day}',
@@ -2922,7 +2920,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             capitalConditions: {
               title: 'Capital conditions', loading: 'Loading capital conditions…', empty: 'Capital-conditions data is not available yet.',
               contractMismatch: 'This data comes from another version of the app, so it cannot be read here. Quit the app completely and open it again to recover; reloading the page is not enough.',
-              stablecoin: 'Stablecoins', stablecoinScope: ' (All USD stablecoins)', asset: 'Asset', totalSupply: 'Total supply',
+              stablecoin: 'Stablecoins', asset: 'Asset', totalSupply: 'Total supply',
               change1d: '1D', change7d: '7D', change30d: '30D', stablecoinInsufficient: 'Insufficient data',
               latest: 'Latest', windowDays: '{days}-day', coverage: '({days} days only)', streakColumn: 'Streak',
               rowAsOf: 'As of {day}',
