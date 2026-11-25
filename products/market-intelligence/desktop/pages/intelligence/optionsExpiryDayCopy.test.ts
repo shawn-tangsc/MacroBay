@@ -39,7 +39,7 @@ describe('options expiry day copy', () => {
       { symbol: 'BTC', amount: '$1.20B', share: '看涨 52% · 看跌 48%' },
       { symbol: 'ETH', amount: '$300M', share: '看涨 40% · 看跌 60%' }
     ])
-    expect(result.helpLines).toEqual(['未平仓快照：T(2026-11-12T08:00:00.000Z)', calendarText.optionsExpiry.caveat])
+    expect(result.helpLines).toEqual(['规模按 T(2026-11-12T08:00:00.000Z) 的未平仓合约数计算', calendarText.optionsExpiry.caveat])
     // 合计是卡片的：这里连字段都不带出去。
     expect(JSON.stringify(result)).not.toContain('1_500_000_000')
   })
