@@ -1,0 +1,65 @@
+import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { CalendarDayNote } from './calendarDayNotesModel'
+
+/**
+ * 表里的行 → 页面字段（R47 §5.2）。**唯一一处**映射，读侧与测试都走它。
+ *
+ * 三条规则：
+ * 1. **只画美国口径**：`scope_code` 不是 `USA`/`XNYS` 的行丢掉并计数——把别的辖区套上美国文案，
+ *    就是 PRD 判据 5/10 明令禁止的那类错。
+ * 2. **一天一条**：源数据自相矛盾时（同一天 `closed` 与 `early-close` 并存）以 `closed` 为主，
+ *    另一条丢弃并计数，不画两条。
+ * 3. **`provisional` 不画**：它还没被交易所确认，画出来就是拿「大概是」冒充「是」。
+ */
+export function calendarDayNotesToPageNotes(
+  notes: readonly CalendarDayNote[],
+  month: string
+): Readonly<{ notes: readonly MarketCalendarDayNote[]; dropped: number }> {
+  const byDay = new Map<string, {
+    day: string
+    closed?: Readonly<{ exchange: 'XNYS'; dayType?: string }>
+    earlyClose?: Readonly<{ exchange: 'XNYS'; closeLocal: string; dayType?: string }>
+    lateOpen?: Readonly<{ exchange: 'XNYS'; openLocal?: string; dayType?: string }>
+    holiday?: Readonly<{ scope: 'USA'; name: string; key: string }>
+  }>()
+  let dropped = 0
+  for (const note of notes) {
+    if (!note.day.startsWith(`${month}-`)) { dropped += 1; continue }
+    // `status` 缺席只可能是假日行（源不给状态）；休市/半日市/延后开市一律要 confirmed。
+    if (note.noteKind !== 'holiday' && note.status !== undefined && note.status !== 'confirmed') { dropped += 1; continue }
+    if (note.status === 'provisional') { dropped += 1; continue }
+    const entry = byDay.get(note.day) ?? { day: note.day }
+    if (note.scopeKind === 'exchange' && note.scopeCode === 'XNYS') {
+      if (note.noteKind === 'closed') {
+        // `closed` 赢过 `early-close`：一天关着就不可能是半日市。
+        if (entry.earlyClose !== undefined) dropped += 1
+        entry.closed = Object.freeze({ exchange: 'XNYS' as const, ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
+        delete entry.earlyClose
+      } else if (note.noteKind === 'early-close') {
+        if (entry.closed !== undefined) { dropped += 1; continue }
+        if (note.closeLocal === undefined) { dropped += 1; continue }
+        entry.earlyClose = Object.freeze({ exchange: 'XNYS' as const, closeLocal: note.closeLocal,
+          ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
+      } else if (note.noteKind === 'late-open') {
+        entry.lateOpen = Object.freeze({ exchange: 'XNYS' as const,
+          ...(note.openLocal === undefined ? {} : { openLocal: note.openLocal }),
+          ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
+      } else {
+        // `holiday` 出现在交易所口径下是错行：不猜，丢弃。
+        dropped += 1
+        continue
+      }
+    } else if (note.scopeKind === 'country' && note.scopeCode === 'USA' && note.noteKind === 'holiday') {
+      if (note.holidayName === undefined || note.holidayKey === undefined) { dropped += 1; continue }
+      entry.holiday = Object.freeze({ scope: 'USA' as const, name: note.holidayName, key: note.holidayKey })
+    } else {
+      dropped += 1
+      continue
+    }
+    byDay.set(note.day, entry)
+  }
+  const projected = [...byDay.values()]
+    .sort((left, right) => left.day.localeCompare(right.day))
+    .map((entry) => Object.freeze(entry) as MarketCalendarDayNote)
+  return Object.freeze({ notes: Object.freeze(projected), dropped })
+}

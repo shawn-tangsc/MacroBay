@@ -7,6 +7,9 @@ import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendar
 import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { calendarDayNotesToPageNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesProjection'
+import { readCalendarDayNoteFetchStates, readCalendarDayNotes } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
   from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
@@ -79,6 +82,11 @@ export function wireCalendarReadings(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 写入层（用户 2026-11-19）：freshness 的 `writeFailure` 从它取值，不再从健康 revision。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'all'>
+  /**
+   * 登记「某个源的开关变了」的回调（装配根已有一张 listener 表，这里只借用，不另建一份）。
+   * 月查询是同步口（契约没改成异步），所以三态里的 `disabled` 读的是本进程的启用快照。
+   */
+  onSourceToggle?: (sourceId: string, refresh: () => void) => void
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -87,10 +95,39 @@ export function wireCalendarReadings(input: Readonly<{
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
   // 来源由「行 → feed id」的映射算出来（适配器内），装配处不再保留那条
   // 「其余 → 0xRouter」的死分支——旧源删掉之后它会把认不出的 provider 说成一个不存在的来源。
+  /**
+   * 「休市源被关掉」与「休市源挂了」是两句不同的话（PRD §4.3），而月查询是同步口：
+   * 这里只缓存**那个开关**，表本身的状态每次查询现读（那是数据，不是开关）。
+   * 没建过档案默认开——与日历域既有口径一致（「没有档案 ≠ 关掉了」）。
+   */
+  let dayNotesSourceEnabled = true
+  const refreshDayNotesSourceEnabled = async () => {
+    try {
+      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      dayNotesSourceEnabled = profiles.find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true
+    } catch {
+      // 读档案失败不改变开关的已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
+    }
+  }
+  void refreshDayNotesSourceEnabled()
+  input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => { void refreshDayNotesSourceEnabled() })
   const standardCalendarReader = createStandardMonthPageReader({
     database: input.database,
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
     resolveTitle: (row, locale) => resolveStandardRowTitle(row, locale),
+    dayNotes: (month) => {
+      if (!dayNotesSourceEnabled) return { state: 'disabled', notes: [] }
+      const year = Number(month.slice(0, 4))
+      const states = readCalendarDayNoteFetchStates(input.database, year)
+      // 两个 scope 都成功拉过，缺行才读成「那天没有休市」；任一没拉过/失败就是读不到。
+      if (states.country.state !== 'ok' || states.exchange.state !== 'ok') return { state: 'unavailable', notes: [] }
+      const read = readCalendarDayNotes(input.database, month)
+      const projected = calendarDayNotesToPageNotes(read.notes, month)
+      if (read.dropped + projected.dropped > 0) {
+        input.log?.('warn', 'calendar.day-notes-dropped', { month, dropped: read.dropped + projected.dropped })
+      }
+      return { state: 'available', notes: projected.notes }
+    }
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。

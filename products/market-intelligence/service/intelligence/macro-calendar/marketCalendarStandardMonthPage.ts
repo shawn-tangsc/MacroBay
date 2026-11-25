@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 
-import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource }
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource }
   from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
@@ -42,6 +42,14 @@ export function createStandardMonthPageReader(deps: Readonly<{
   limit?: number
   /** 诊断出口：默认进日志；测试可注入哨兵。 */
   onMissingSourceFeedId?: (count: number, month: string) => void
+  /**
+   * **当天的休市标记与三态**（R47 §5.2）。不传＝这条写入路径没带上：页面不画标记，
+   * 也不假装「今天开市」——那是把不知道画成知道。
+   */
+  dayNotes?: (month: string) => Readonly<{
+    state: 'available' | 'unavailable' | 'disabled'
+    notes: readonly MarketCalendarDayNote[]
+  }>
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
@@ -74,11 +82,17 @@ export function createStandardMonthPageReader(deps: Readonly<{
         if (nextCursor !== undefined) {
           contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
         }
+        const dayNotes = deps.dayNotes?.(input.month)
         return {
           state: 'available', month: input.month, locale: input.locale, asOf: input.asOf,
           events: page, sources: sourcesOf(inMonth, input.asOf, readProviderLastBatches(deps.database)),
           // 空月要说清是「没有事件」还是「早于数据起点」：起点从库里最早一天派生，不写死在界面里。
           dataStartDate: readDataStartDate(deps.database),
+          ...(dayNotes === undefined ? {} : {
+            dayNotesState: dayNotes.state,
+            // 读不到 / 源被关时不带任何标记：上一年的休市挂在这一年上会被读成这一年的。
+            ...(dayNotes.state === 'available' ? { dayNotes: dayNotes.notes } : {})
+          }),
           ...(nextCursor === undefined ? {} : { nextCursor })
         }
       } catch {

@@ -339,7 +339,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     timeZone: () => currentReaderTimeZone(),
     ...(deps.log === undefined ? {} : { log: deps.log }),
-    writeLayer: macroCalendarBackend.writeLayer
+    writeLayer: macroCalendarBackend.writeLayer, onSourceToggle: (sourceId, refresh) => { sourceEnableListeners.set(sourceId, () => { void refresh() }) }
   })
   const blsScheduleAndLatestValues = createBlsScheduleAndLatestValuesSyncWorkflow({
     schedule: macroCalendarBackend.blsEmploymentSchedule,

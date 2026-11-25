@@ -133,3 +133,52 @@ describe('market calendar exact safe contracts', () => {
     expect(c.isMarketCalendarPage({ ...page, sources: extraSources }, input)).toBe(false)
   })
 })
+
+describe('day notes (R47 §5.1)', () => {
+  const base = async () => {
+    const c = await contracts()
+    const page = { state: 'available' as const, month: input.month, locale: input.locale, asOf: input.asOf, events: [event],
+      sources: c.marketCalendarPublicPolicy.kinds.map((eventType, index) => ({ eventType,
+        status: index === 0 ? 'success' as const : 'success-empty' as const, sourceObservedAt: input.asOf })) }
+    return { c, page }
+  }
+
+  it('accepts the four marker kinds, one row per day, inside the queried month', async () => {
+    const { c, page } = await base()
+    const dayNotes = [
+      { day: `${input.month}-26`, closed: { exchange: 'XNYS', dayType: 'full' }, holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } },
+      { day: `${input.month}-27`, earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' } },
+      { day: `${input.month}-30`, lateOpen: { exchange: 'XNYS', openLocal: '10:00' } },
+      { day: `${input.month}-12`, holiday: { scope: 'USA', name: 'Columbus Day', key: 'columbus_day' } }
+    ]
+    expect(c.isMarketCalendarPage({ ...page, dayNotes, dayNotesState: 'available' }, input)).toBe(true)
+    // 只留时刻、不画「依据」的延后开市：源没给时刻也合法。
+    expect(c.isMarketCalendarPage({ ...page, dayNotes: [{ day: `${input.month}-30`, lateOpen: { exchange: 'XNYS' } }], dayNotesState: 'available' }, input)).toBe(true)
+  })
+
+  it('rejects day notes that could be rendered as a different claim', async () => {
+    const { c, page } = await base()
+    const reject = (dayNotes: unknown, dayNotesState: string) =>
+      c.isMarketCalendarPage({ ...page, dayNotes, dayNotesState }, input)
+    // 上一年的休市挂在读不到的三态上，会被读成这一年的。
+    expect(reject([{ day: '2025-11-26', closed: { exchange: 'XNYS' } }], 'available')).toBe(false)
+    // 读不到 / 源被关时不许带标记。
+    expect(reject([{ day: `${input.month}-26`, closed: { exchange: 'XNYS' } }], 'unavailable')).toBe(false)
+    expect(reject([{ day: `${input.month}-26`, closed: { exchange: 'XNYS' } }], 'disabled')).toBe(false)
+    // 同一天两条标记：一天只许一条。
+    expect(reject([
+      { day: `${input.month}-26`, closed: { exchange: 'XNYS' } },
+      { day: `${input.month}-26`, holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } }
+    ], 'available')).toBe(false)
+    // 半日市没有收盘时刻，或者时刻不是 HH:MM。
+    expect(reject([{ day: `${input.month}-27`, earlyClose: { exchange: 'XNYS' } }], 'available')).toBe(false)
+    expect(reject([{ day: `${input.month}-27`, earlyClose: { exchange: 'XNYS', closeLocal: '1 pm' } }], 'available')).toBe(false)
+    // 别的交易所 / 别的辖区套美国标记。
+    expect(reject([{ day: `${input.month}-26`, closed: { exchange: 'XNAS' } }], 'available')).toBe(false)
+    expect(reject([{ day: `${input.month}-26`, holiday: { scope: 'DEU', name: 'Tag der Deutschen Einheit', key: 'german_unity' } }], 'available')).toBe(false)
+    // 空对象：一天什么都没有，不许占位。
+    expect(reject([{ day: `${input.month}-26` }], 'available')).toBe(false)
+    // 三态闭集外。
+    expect(reject([], 'partial')).toBe(false)
+  })
+})

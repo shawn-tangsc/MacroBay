@@ -114,3 +114,38 @@ describe('空月要说清「早于数据起点」', () => {
     expect(page.dataStartDate).toBe('2026-11-05')
   })
 })
+
+describe('按天标记接进月页（R47 §5.2）', () => {
+  const asOf = '2026-11-14T00:00:00.000Z'
+  const note = { day: '2026-11-26', closed: { exchange: 'XNYS' as const, dayType: 'full' },
+    holiday: { scope: 'USA' as const, name: 'Thanksgiving Day', key: 'thanksgiving_day' } }
+  const page = (dayNotes: Parameters<typeof createStandardMonthPageReader>[0]['dayNotes']) =>
+    createStandardMonthPageReader({ database: seeded(1), resolveTitle: () => 'T', sourceOf: () => 'Narwhal',
+      ...(dayNotes === undefined ? {} : { dayNotes }) }).queryMonth({ month: '2026-11', locale: 'zh', asOf })
+
+  it('carries the markers and the three-state verdict without touching events', () => {
+    const healthy = page(() => ({ state: 'available', notes: [note] }))
+    if (healthy.state !== 'available') throw new Error('unavailable')
+    expect(healthy.dayNotesState).toBe('available')
+    expect(healthy.dayNotes).toEqual([note])
+    // 标记不是事件行：事件数不变。
+    expect(healthy.events).toHaveLength(1)
+  })
+
+  it('keeps "unreadable" and "source disabled" free of markers, and the page still readable', () => {
+    for (const state of ['unavailable', 'disabled'] as const) {
+      const result = page(() => ({ state, notes: [] }))
+      if (result.state !== 'available') throw new Error('unavailable')
+      expect(result.dayNotesState).toBe(state)
+      expect(result.dayNotes).toBeUndefined()
+      expect(result.events).toHaveLength(1)
+    }
+  })
+
+  it('leaves both fields absent when the read path cannot supply them — no fake "today is open"', () => {
+    const result = page(undefined)
+    if (result.state !== 'available') throw new Error('unavailable')
+    expect(result.dayNotesState).toBeUndefined()
+    expect(result.dayNotes).toBeUndefined()
+  })
+})
