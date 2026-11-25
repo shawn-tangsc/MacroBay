@@ -79,23 +79,23 @@ async function mount(dayNotesState?: 'available' | 'unavailable' | 'disabled', d
 it('carries the read’s own three-state through to the card', async () => {
   await mount('disabled')
   expect(latest?.state).toBe('ready')
-  expect(latest?.dayStatusRead.dayNotesState).toBe('disabled')
+  expect(latest?.calendarExtras.dayNotesState).toBe('disabled')
 })
 
 it('leaves it undefined when this read did not carry the field', async () => {
   await mount()
   expect(latest?.state).toBe('ready')
-  expect(latest?.dayStatusRead.dayNotesState).toBeUndefined()
+  expect(latest?.calendarExtras.dayNotesState).toBeUndefined()
 })
 
 it('does not turn "unreadable" into "the reader turned it off"', async () => {
   await mount('unavailable')
-  expect(latest?.dayStatusRead.dayNotesState).toBe('unavailable')
+  expect(latest?.calendarExtras.dayNotesState).toBe('unavailable')
 })
 
 it('carries the per-day notes of the current month, and “today” in the display zone', async () => {
   await mount('available', [{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
-  expect(latest?.dayStatusRead.dayNotes).toEqual([{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
+  expect(latest?.calendarExtras.dayNotes).toEqual([{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
   // `asOf` 是 12:00Z；显示时区由壳决定，这里只钉「它是一条 YYYY-MM-DD」。
-  expect(latest?.dayStatusRead.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(latest?.calendarExtras.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 })

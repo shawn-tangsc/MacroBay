@@ -4,7 +4,7 @@ import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalen
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
 import { readMarketCalendarMonth, type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
-import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
@@ -88,10 +88,12 @@ export type CalendarCardDataState = Readonly<{
    * **只透传、不解释**：判定在 `calendarDayStatusSlot` 一处，卡片只照它画。字段缺省＝这条写入路径
    * 没带上（旧快照），不许补成任何一个默认态。
    */
-  dayStatusRead: Readonly<{
+  calendarExtras: Readonly<{
     today: string
     dayNotes?: readonly MarketCalendarDayNote[]
     dayNotesState?: MarketCalendarDayNotesState
+    /** 当月期权到期规模（R46）：一天一条，与 `dayNotes` 同一次月读带回来。 */
+    optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   }>
   reload: () => void
 }>
@@ -139,6 +141,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   const [attempt, setAttempt] = useState(reloadKey)
   const [dayNotesState, setDayNotesState] = useState<MarketCalendarDayNotesState>()
   const [dayNotes, setDayNotes] = useState<readonly MarketCalendarDayNote[]>()
+  const [optionsExpiry, setOptionsExpiry] = useState<readonly MarketCalendarOptionsExpiry[]>()
   // 「今天」按**显示时区**算，与迷你日历同一处口径（`calendarDisplayDate`）：换时区后跟着变。
   const timeZone = useShellTimeZone()
   const today = calendarDisplayDate(asOf, timeZone)
@@ -195,7 +198,8 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
         month, events, officialRead: official.state === 'available', providerRead: market !== null,
         // 休市标记那一路按读回来原样带上；`market` 为 null（这一路没读到）时不补值。
         ...(market?.dayNotesState === undefined ? {} : { dayNotesState: market.dayNotesState }),
-        ...(market?.dayNotes === undefined ? {} : { dayNotes: market.dayNotes })
+        ...(market?.dayNotes === undefined ? {} : { dayNotes: market.dayNotes }),
+        ...(market?.optionsExpiry === undefined ? {} : { optionsExpiry: market.optionsExpiry })
       }
     })).then(async pages => {
       if (!live) return
@@ -220,6 +224,8 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       setDayNotesState(currentRead?.dayNotesState)
       // 按天标记只认当月那一份：三个月一起读时，别把邻月的「休市」安到今天的槽上。
       setDayNotes(pages.find(page => page.month === currentMonth)?.dayNotes)
+      // 到期规模同属「当月那一份」，与日标记一个道理：邻月的到期日不该出现在这一窗里。
+      setOptionsExpiry(pages.find(page => page.month === currentMonth)?.optionsExpiry)
       const projection = projectUpcomingCalendarCard(events, asOf)
       setSnapshot({ projection, stale: false })
       setState('ready')
@@ -245,10 +251,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     projection: snapshot?.projection ?? emptyProjection,
     state,
     sourcesState,
-    dayStatusRead: {
+    calendarExtras: {
       today,
       ...(dayNotes === undefined ? {} : { dayNotes }),
-      ...(dayNotesState === undefined ? {} : { dayNotesState })
+      ...(dayNotesState === undefined ? {} : { dayNotesState }),
+      ...(optionsExpiry === undefined ? {} : { optionsExpiry })
     },
     stale: snapshot?.stale ?? false,
     reload: () => setAttempt(value => value + 1)

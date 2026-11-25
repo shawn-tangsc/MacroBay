@@ -48,6 +48,8 @@ export function toCardEventFromOfficial(view: Readonly<{
       ? undefined
       : (tierOfMetricKey(view.eventNameKey) ?? null),
     ...(view.providerIds === undefined ? {} : { sourceIds: view.providerIds }),
+    // 事件码一路带到行上：卡片认「某一条已知事件」时用它，不用已经本地化过的名字。
+    ...(view.eventNameKey === undefined ? {} : { eventNameKey: view.eventNameKey }),
     // The official route only publishes economic indicators; the provider carries its own kind.
     category: 'economic-indicator',
     lifecycleState: view.lifecycleState, scheduledDate: view.scheduledDate,
@@ -78,6 +80,8 @@ export function toCardEventFromProvider(view: Readonly<{
       : null,
     ...(view.countryName ? { countryName: view.countryName } : {}),
     ...(view.countryCode === undefined || view.countryCode === null ? {} : { countryCode: view.countryCode }),
+    // `title` 是已本地化的名字，`eventNameKey` 才是身份：两者都带上，卡片各取所需。
+    ...(view.eventNameKey === undefined ? {} : { eventNameKey: view.eventNameKey }),
     category: view.eventType,
     lifecycleState: providerLifecycleState(view), scheduledDate: view.scheduledAt.slice(0, 10),
     scheduledAt: view.scheduledAt, detectedAt: view.sourceObservedAt,

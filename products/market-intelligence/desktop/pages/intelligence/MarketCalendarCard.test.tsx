@@ -8,6 +8,7 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { MarketCalendarCard } from './MarketCalendarCard'
 import type { CalendarCardRow } from './projectUpcomingCalendarCard'
 
@@ -184,9 +185,9 @@ it('shows both sections with the event name, time and importance', async () => {
 it('fills the day-status slot between the header and the scrolling body', async () => {
   const portal = productText['zh-CN'].pages.intelligence.portal
   const holiday = portal.calendar.holiday
-  const renderCard = (dayStatusRead: Readonly<{ today: string; dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]; dayNotesState?: 'available' | 'unavailable' | 'disabled' }>,
+  const renderCard = (calendarExtras: Readonly<{ today: string; dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]; dayNotesState?: 'available' | 'unavailable' | 'disabled' }>,
     projection: Parameters<typeof MarketCalendarCard>[0]['projection'] = { today: [], upcoming: [], state: 'empty' }) => render(
-    <MarketCalendarCard projection={projection} state="ready" sourcesState="available" dayStatusRead={dayStatusRead as never}
+    <MarketCalendarCard projection={projection} state="ready" sourcesState="available" calendarExtras={calendarExtras as never}
       onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
 
   // ① 读者自己关掉了源：整棵树里只出现一次，而且在 body 外面。
@@ -220,6 +221,113 @@ it('fills the day-status slot between the header and the scrolling body', async 
     expect(host.textContent).toContain(text.empty)
     host.remove()
   }
+})
+
+/**
+ * 期权到期（R46 §2②/§3）：**数值位挂在标准表那一天的事件行上**，卡片上只有一个数——BTC + ETH 合计。
+ *
+ * 口径：`available` 且契约给了合计才印金额（`formatDashboardNotional`，不手拼）；缺腿 / 读不到 /
+ * 没采到各出各自的词，**绝不拿一条腿当合计**，也绝不静默成「没有到期」；「仅 Deribit」是来源位
+ * （PRD §2②：标覆盖范围的是卡片与详情）。
+ */
+const expiryRow = (overrides: Partial<CalendarCardRow> = {}): CalendarCardRow => row({
+  // 市场腿的 `titleKey` 是**已本地化的名字**（换语言就变）；认行只认 `eventNameKey`。
+  eventKey: `evt.options-expiry:2026-10-15`, titleKey: 'BTC/ETH 期权月度到期', eventNameKey: 'evt.options-expiry',
+  date: '2026-10-15', at: '2026-10-15T08:00:00.000Z', category: 'financial-event', ...overrides
+})
+const expiryText = productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry
+const renderExpiry = (optionsExpiry: readonly Record<string, unknown>[], projection: Parameters<typeof MarketCalendarCard>[0]['projection']) => render(
+  <MarketCalendarCard projection={projection} state="ready" sourcesState="available"
+    calendarExtras={{ today: '2026-10-13', optionsExpiry: optionsExpiry as never }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+const upcomingWithExpiryRow = { today: [], upcoming: [expiryRow()], state: 'available' as const }
+
+it('prints the two-leg total on the day’s own row, never a single leg', async () => {
+  const total = 1_200_000_000
+  const host = await renderExpiry([{
+    day: '2026-10-15', state: 'available', snapshotAt: '2026-10-13T00:00:00.000Z',
+    btc: { notionalUsd: 800_000_000 }, eth: { notionalUsd: 400_000_000 }, totalNotionalUsd: total
+  }], upcomingWithExpiryRow)
+  const cell = host.querySelector('[data-calendar-options-expiry]')
+  expect(cell?.getAttribute('data-calendar-options-expiry')).toBe('available')
+  expect(cell?.textContent).toContain(formatDashboardNotional(total))
+  expect(cell?.textContent).toContain(expiryText.sizeLabel)
+  // 单条腿的数不许出现在这一行（那会被读成全量）。
+  expect(cell?.textContent).not.toContain(formatDashboardNotional(800_000_000))
+  host.remove()
+})
+
+it('puts the single-venue source on the row, because the card states the scope', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    upcomingWithExpiryRow)
+  const venue = host.querySelector('[data-options-expiry-venue]')
+  expect(venue?.textContent).toBe(expiryText.venueOnly)
+  // 同一行里就有规模：来源位与数字是一个整体，不是角落里一句话。
+  expect(venue?.closest('.mi-calendar-card__row-value')?.textContent).toContain(formatDashboardNotional(1_200_000_000))
+  // 别的行没有来源位。
+  const other = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available' }}
+    state="ready" sourcesState="available" calendarExtras={{ today: '2026-10-13' }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  expect(other.querySelector('[data-options-expiry-venue]')).toBeNull()
+  other.remove()
+  host.remove()
+})
+
+it('says 未提供 rather than printing a number when the total is missing', async () => {
+  const host = await renderExpiry([{
+    day: '2026-10-15', state: 'available', snapshotAt: '2026-10-13T00:00:00.000Z',
+    btc: { notionalUsd: 800_000_000 }
+  }], upcomingWithExpiryRow)
+  const cell = host.querySelector('[data-calendar-options-expiry]')
+  expect(cell?.textContent).toContain(expiryText.notProvided)
+  expect(cell?.textContent).not.toContain('$')
+  host.remove()
+})
+
+it('words the other three states, and never turns them into “no expiry”', async () => {
+  const cases = [
+    ['unreadable', expiryText.temporarilyUnreadable],
+    ['not-collected', expiryText.notConnected],
+    ['missing-underlying-price', expiryText.notProvided]
+  ] as const
+  for (const [state, sentence] of cases) {
+    const host = await renderExpiry([{ day: '2026-10-15', state }], upcomingWithExpiryRow)
+    const cell = host.querySelector('[data-calendar-options-expiry]')
+    expect(cell?.getAttribute('data-calendar-options-expiry'), state).toBe(state)
+    expect(cell?.textContent, state).toContain(sentence)
+    expect(cell?.textContent, state).not.toMatch(/\$\d/)
+    // 这一行照常出现：词各说各的，不画成「没有到期」。
+    expect(host.textContent, state).not.toContain(text.empty)
+    host.remove()
+  }
+})
+
+/**
+ * **同一天只许一行**：到期日的事件行本来就在标准表里（`evt.options-expiry`，08:00）。
+ * 另起一条 `<li>` 印 MM-DD，读者就会看到同一天两个名字、两个日期。
+ */
+it('draws one row for the expiry day, with the name appearing once', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    upcomingWithExpiryRow)
+  expect(host.querySelectorAll('.mi-calendar-card__row')).toHaveLength(1)
+  // 名字与规模各只出现一次（同一天一行、一行一个名字）。
+  expect((host.textContent ?? '').split(expiryText.title.monthly).length).toBe(2)
+  expect((host.textContent ?? '').split(expiryText.sizeLabel).length).toBe(2)
+  host.remove()
+})
+
+/**
+ * 「只读这一份」：卡片是纯展示——到期值来自 props 里的 `calendarExtras.optionsExpiry`（同一次月读），
+ * 自己不读库、不新开 IPC。这条按**源码**核，注释不算数。
+ */
+it('reads the expiry from the props it was given, and never from a second read', () => {
+  const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/MarketCalendarCard.tsx'), 'utf8')
+  // 只许 `import type`（类型不影响运行期）；取值入口一个都不许出现在卡片里。
+  expect(source).not.toMatch(/import \{[^}]*\} from '\.\/useCalendarCardData'/u)
+  for (const forbidden of ['readMarketCalendarMonth', 'marketCalendarClient', 'macroEconomicCalendarClient']) {
+    expect(source.includes(forbidden), forbidden).toBe(false)
+  }
+  expect(source).toContain('calendarExtras?.optionsExpiry')
 })
 
 it('replaces the three readings with the verdict when the surprise is statable', async () => {

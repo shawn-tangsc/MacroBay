@@ -11,7 +11,7 @@ import '../../shared/styles/sourceAvailability.css'
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView, STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
-import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
+import { optionsExpiryEventKey, optionsExpiryTotalCopy, type OptionsExpiryTotalCopy } from './optionsExpiryDayCopy'
 import type { CrossAssetId } from '../../../contracts/crossAssetObservationContracts'
 import { formatReadableAnalysisValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 import { crossAssetSignedValue } from '../../features/industry/cross-asset/crossAssetFormat'
@@ -24,7 +24,7 @@ import { calendarCountryLabel } from '../../features/macro/economic-calendar/cal
 import { calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { holidayDayMarker, holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
-import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
 
 /**
@@ -71,7 +71,7 @@ export type MarketCalendarCardText = Readonly<{
   readableNames: MarketAnalysisReadableNames
 }>
 
-export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', dayStatusRead, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
+export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', calendarExtras, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
   projection: CalendarCardProjection
   /** 来源三态：没配置 / 没启用时整卡一句 + 一个动作；只有 `available` 才画事件。 */
   sourcesState?: CalendarCardSourcesState
@@ -80,16 +80,16 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   /** Rows came from an earlier read; the newest attempt failed. */
   stale?: boolean
   /**
-   * 卡级日状态槽的输入（界面结论 §3.4）：读者「今天」是哪一天，以及这一次读带回来的按天标记。
-   *
-   * 判定只在 `calendarDayStatusSlot` 一处——卡片不自己看源开关、不自己判哪天是什么日子：
-   * `disabled` 是**读者自己在设置里关掉了那个源**（视图级一句，不按天）；`unavailable` 是源开着
-   * 但这一年没拉到（按天说读不到）；缺省＝这条写入路径没带上，界面一个字都不多说。
+   * 这一屏的**附加只读事实**，与事件行一起由同一次月读带回来（不再查第二次库）：
+   * - `today`：读者「今天」是哪一天（显示时区），日状态槽与到期行的分段都按它算；
+   * - `dayNotes` / `dayNotesState`：按天休市标记与它的三态，判定只在 `calendarDayStatusSlot` 一处；
+   * - `optionsExpiry`：当月期权到期规模（R46），卡片只读**合计**，见下面那条口径。
    */
-  dayStatusRead?: Readonly<{
+  calendarExtras?: Readonly<{
     today: string
     dayNotes?: readonly MarketCalendarDayNote[]
     dayNotesState?: CalendarDayNotesState
+    optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
   }>
   text: MarketCalendarCardText
   onOpenCalendar: (month: string) => void
@@ -176,8 +176,9 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
     // says whether the print surprised the market.
     showsSurpriseBadge(entry) ? surpriseText(entry) : null
   ].filter(Boolean).join(' ')
-  const row = (entry: CalendarCardRow) => (
-    <li key={entry.eventKey}>
+  const row = (entry: CalendarCardRow) => {
+    const expiryCopy = expiryCopyOf(entry)
+    return <li key={entry.eventKey}>
       {/* A row is selectable as the agent's context, and its text is also copyable; the copy
           button lives inside, so the row itself is a div with button semantics rather than a
           nested button (which would be invalid markup). */}
@@ -205,9 +206,18 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
             {/* 与当日列表**同一个函数**：名字 → 源给的国家码原样 → 「未知国家」。
                 以前这里只认名字、缺了就整格消失——同一件事两个判断，用户看到的就是「一块有一块没有」。 */}
             <em className="mi-calendar-card__row-country" data-country>{calendarCountryLabel({ countryName: entry.countryName, countryCode: entry.countryCode }, { market: { unknownCountry: text.unknownCountry } })}</em>
-            {readableAnalysisName(text.readableNames, 'eventName', entry.titleKey)}
+            {expiryCopy === undefined
+              ? readableAnalysisName(text.readableNames, 'eventName', entry.titleKey)
+              : expiryCopy.title}
           </span>
-          {statesSurprise(entry) ? null : <span className="mi-calendar-card__row-value">{valuesOf(entry)}</span>}
+          {expiryCopy !== undefined ? <span className="mi-calendar-card__row-value" data-calendar-options-expiry={expiryCopy.state}>
+            {/* 来源位在前：先说「只算 Deribit 一家」，读者才知道这个规模是什么范围。 */}
+            <em className="mi-calendar-card__row-country" data-options-expiry-venue>{expiryCopy.venue}</em>
+            {expiryCopy.label} {expiryCopy.value}
+            {expiryCopy.help === undefined ? null : helpTrigger({ text: expiryCopy.help })}
+          </span> : null}
+          {expiryCopy !== undefined || statesSurprise(entry) ? null
+            : <span className="mi-calendar-card__row-value">{valuesOf(entry)}</span>}
           {/* 预期差单独一行：三种语态共用同一个契约判断，且「无一致预期 / 不可比」都不出现数字。 */}
           {showsSurpriseBadge(entry) ? <em className="mi-calendar-card__row-surprise" data-calendar-surprise={surpriseState(entry)}>
             {surpriseText(entry)}
@@ -263,7 +273,7 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
         </Tooltip> : null}
       </div>
     </li>
-  )
+    }
   /**
    * 遮罩只在「一条源都用不了」时出现：来源三态（没配置/没启用）或这一读没读出来。
    * 部分可用不遮——那会把能看的事件一起挡掉。
@@ -276,8 +286,8 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
    * 不自己判哪天是什么日子。一句话一个槽，**换**内容、绝不并排：
    * `disabled`（读者自己关的源）→ 视图级一句；`marker` / `unreadable` → 那天的主句 + ⓘ；`none` → 不画。
    */
-  const dayStatusSlot = calendarDayStatusSlot(dayStatusRead ?? {}, dayStatusRead?.today ?? '')
-  const dayMarkersOff = dayStatusRead?.dayNotesState === 'disabled'
+  const dayStatusSlot = calendarDayStatusSlot(calendarExtras ?? {}, calendarExtras?.today ?? '')
+  const dayMarkersOff = calendarExtras?.dayNotesState === 'disabled'
   const dayMarkerCopy = dayMarkersOff
     ? undefined
     : dayStatusSlot.kind === 'marker' ? holidayDayMarker(dayStatusSlot.note)
@@ -301,6 +311,24 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
       }))
       .join(resolveKey(dayNoteJoinKey))
   const daySlotNote = dayMarkersOff ? resolveKey(holidayMarkersOffCopy().noteKey) : dayMarkerNote
+  /**
+   * 期权到期（R46 §2②/§3）：卡片上**只有一个数——BTC + ETH 合计**，并且挂在**标准表那一天的事件行**上。
+   *
+   * 三条口径各写一次：`available` 且契约给了合计才印金额（`formatDashboardNotional`，不手拼）；
+   * 缺腿 / 读不到 / 没采到各出各自的词——**绝不拿一条腿当合计**（把 BTC 的数填在合计位上，
+   * 读者会以为是全量），也绝不静默成「没有到期」；「仅 Deribit」是**来源位**，与规模同一行
+   * （PRD §2②：标覆盖范围的是卡片与详情，月格只有数字）。
+   *
+   * **同一天只许一行**：到期日的事件行本来就在标准表里（`evt.options-expiry`，08:00），
+   * 这里只把数值位接上去，不另起一条 `<li>`——另起一条就是同一天两个名字、两个日期。
+   */
+  const expiryByDay = new Map((calendarExtras?.optionsExpiry ?? []).map(entry => [entry.day, entry]))
+  const expiryCopyOf = (entry: CalendarCardRow): OptionsExpiryTotalCopy | undefined => {
+    // 认行只认**事件码**：`titleKey` 是已本地化的名字，换界面语言就变（中文能对上、英文静默失效）。
+    if (entry.eventNameKey !== optionsExpiryEventKey) return undefined
+    const expiry = expiryByDay.get(entry.date)
+    return expiry === undefined ? undefined : optionsExpiryTotalCopy(expiry, resolveKey)
+  }
   return <section className="mi-calendar-card" aria-label={text.title}>
     <header>
       {/* 卡头只留标题 + ⓘ（用户 2026-11-19）：右上角那颗「打开经济日历」与右侧栏的切换入口重复，

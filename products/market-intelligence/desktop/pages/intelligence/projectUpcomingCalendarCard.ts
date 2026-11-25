@@ -28,6 +28,12 @@ export type CalendarCardEvent = Readonly<{
   /** 这条事件来自哪些日历来源（`sourceId`）：卡片按「来源当前启用」过滤时只读它。 */
   sourceIds?: readonly string[]
   titleKey: string
+  /**
+   * 事件码（`evt.*` / 指标码）。**`titleKey` 不是它**：市场腿的 `titleKey` 是已经本地化好的名字，
+   * 界面语言一换就变；拿名字当身份去比，中文界面能对上、英文界面静默失效。
+   * 卡片要「认某一条已知事件」（例如把期权到期的规模挂到标准表那一行上）时只认这个码。
+   */
+  eventNameKey?: string
   /** The 0xRouter route's country for this event, already localised; absent on the official route. */
   countryName?: string
   /** 国家码原值（名字查不到时的第二档）。 */
@@ -52,6 +58,8 @@ export type CalendarCardEvent = Readonly<{
 export type CalendarCardRow = Readonly<{
   eventKey: string
   titleKey: string
+  /** 事件码：卡片认「某一条已知事件」时唯一的身份，见 `CalendarCardEvent.eventNameKey`。 */
+  eventNameKey?: string
   /** The 0xRouter route's country, already localised; absent on the official route. */
   countryName?: string
   /** 国家码原值（名字查不到时的第二档）。 */
@@ -163,6 +171,7 @@ function cardSurprise(assessment: MarketCalendarSurpriseAssessment): CalendarCar
 function toRow(event: CalendarCardEvent, kind: CalendarCardRow['kind'], asOf: string): CalendarCardRow {
   return {
     eventKey: event.eventKey, titleKey: event.titleKey,
+    ...(event.eventNameKey === undefined ? {} : { eventNameKey: event.eventNameKey }),
     ...(event.countryName ? { countryName: event.countryName } : {}),
     ...(event.countryCode ? { countryCode: event.countryCode } : {}),
     month: instantOf(event).slice(0, 7),
