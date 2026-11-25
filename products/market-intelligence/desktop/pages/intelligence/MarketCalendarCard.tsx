@@ -67,7 +67,7 @@ export type MarketCalendarCardText = Readonly<{
   readableNames: MarketAnalysisReadableNames
 }>
 
-export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
+export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', dayNotesState, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
   projection: CalendarCardProjection
   /** 来源三态：没配置 / 没启用时整卡一句 + 一个动作；只有 `available` 才画事件。 */
   sourcesState?: CalendarCardSourcesState
@@ -75,6 +75,14 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   state?: 'loading' | 'ready' | 'error'
   /** Rows came from an earlier read; the newest attempt failed. */
   stale?: boolean
+  /**
+   * 休市标记那一路**这一次读**的三态（R47 §5.2 契约，`available` / `unavailable` / `disabled`）。
+   *
+   * 只认字段本身，不自己去看源开关：`disabled` 是**读者自己在设置里关掉了那个源**，不是数据坏了、
+   * 也不是这几天没有休市。缺省＝这条读没带上（旧快照 / 旧写入路径），界面一个字都不多说；
+   * `unavailable` 由按天那条 `holiday.unreadable` 说，与这一句不是同一件事。
+   */
+  dayNotesState?: 'available' | 'unavailable' | 'disabled'
   text: MarketCalendarCardText
   onOpenCalendar: (month: string) => void
   /**
@@ -285,7 +293,15 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
               原句「最近 N 天内没有已公布的事件」占掉一整行，而这行没有任何可看的东西。 */}
           {/* state-ternary: reviewed — 按数据长度渲染（length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}
           {state === 'ready' && projection.today.length > 0 ? <>
-            <p className="mi-calendar-card__section">{text.todaySection}</p>
+            <p className="mi-calendar-card__section">
+              {text.todaySection}
+              {/* 视图级一句，挂在段标题行右侧（界面设计 2026-11-25 定稿）：源关掉时日历看着和普通日一样，
+                  读者会自己编一个原因。**一天都不画**——按天画就是一个月二三十条「已关闭」。 */}
+              {dayNotesState === 'disabled' ? <span className="mi-calendar-card__markers-off"
+                data-calendar-card-markers-off>
+                {resolveKey('pages.intelligence.portal.calendar.holiday.markersOff')}{helpTrigger({ text: resolveKey('pages.intelligence.portal.calendar.holiday.markersOffNote') })}
+              </span> : null}
+            </p>
             <ul className="mi-calendar-card__list">{projection.today.map(row)}</ul>
           </> : null}
           {/* state-ternary: reviewed — 按数据长度渲染（upcoming.length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}

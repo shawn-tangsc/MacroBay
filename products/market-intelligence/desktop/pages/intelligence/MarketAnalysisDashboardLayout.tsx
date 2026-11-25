@@ -309,6 +309,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           projection={cardData.projection}
           state={cardData.state}
           sourcesState={cardData.sourcesState}
+          {...(cardData.dayNotesState === undefined ? {} : { dayNotesState: cardData.dayNotesState })}
           stale={cardData.stale}
           text={{
             ...text.calendarCard,

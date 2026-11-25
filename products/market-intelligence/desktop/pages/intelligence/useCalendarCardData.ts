@@ -3,7 +3,7 @@ import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesC
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
-import { readMarketCalendarMonth } from './readMarketCalendarMonth'
+import { readMarketCalendarMonth, type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
 import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
 import { countryNameOf } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
 import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
@@ -79,6 +79,13 @@ export type CalendarCardDataState = Readonly<{
   sourcesState: CalendarCardSourcesState
   /** The rows on screen are from an earlier successful read; the newest attempt failed. */
   stale: boolean
+  /**
+   * 休市标记那一路的三态，当月那次读带回来的原值（`available` / `unavailable` / `disabled`）。
+   *
+   * **只透传、不解释**：卡片据此决定要不要说那句「休市标记已关闭」；缺省（这条写入路径没带这个
+   * 字段）就不说，不许补成任何一个默认态。
+   */
+  dayNotesState?: MarketCalendarDayNotesState
   reload: () => void
 }>
 
@@ -123,6 +130,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   const [state, setState] = useState<CalendarCardLoadState>('loading')
   const [sourcesState, setSourcesState] = useState<CalendarCardSourcesState>('available')
   const [attempt, setAttempt] = useState(reloadKey)
+  const [dayNotesState, setDayNotesState] = useState<MarketCalendarDayNotesState>()
   // 日历来源采集写库 → 重读这一窗；读数不会因此清空（下面那条已有：有行就留着，失败标 stale）。
   const revision = useDataChangeRevision({ panel: 'economic-calendar' })
   useEffect(() => {
@@ -172,7 +180,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       // A month that answered `unavailable` is a failed read, not an empty window. Losing the
       // provider route only costs its rows (it is the extra route); losing the official route for
       // every month means the card has nothing to stand on.
-      return { events, officialRead: official.state === 'available', providerRead: market !== null }
+      return {
+        month, events, officialRead: official.state === 'available', providerRead: market !== null,
+        // 休市标记那一路按读回来原样带上；`market` 为 null（这一路没读到）时不补值。
+        ...(market?.dayNotesState === undefined ? {} : { dayNotesState: market.dayNotesState })
+      }
     })).then(async pages => {
       if (!live) return
       // 没有任何一行时，「读不到」不许画成「没有」：只要**任何一路**没读到，就不能声称这一窗没有事件
@@ -188,6 +200,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       if (!live) return
       const events = pages.flatMap(page => page.events)
         .filter(event => !enabled.known || (event.sourceIds ?? []).some(id => enabled.on.includes(id)))
+      // 三态是同一次读的属性、各月同值；以**当月**那条为准，没有就取第一条带了这个字段的读。
+      // 一条都没带 → `undefined`（「这条写入路径没带上」），不补默认态。
+      const currentMonth = asOf.slice(0, 7)
+      setDayNotesState((pages.find(page => page.month === currentMonth && page.dayNotesState !== undefined)
+        ?? pages.find(page => page.dayNotesState !== undefined))?.dayNotesState)
       const projection = projectUpcomingCalendarCard(events, asOf)
       setSnapshot({ projection, stale: false })
       setState('ready')
@@ -213,6 +230,7 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     projection: snapshot?.projection ?? emptyProjection,
     state,
     sourcesState,
+    ...(dayNotesState === undefined ? {} : { dayNotesState }),
     stale: snapshot?.stale ?? false,
     reload: () => setAttempt(value => value + 1)
   }

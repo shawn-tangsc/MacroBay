@@ -170,6 +170,42 @@ it('shows both sections with the event name, time and importance', async () => {
   expect(firstRow.querySelector('[data-calendar-surprise]')).toBeNull()
 })
 
+/**
+ * 「休市标记已关闭」是**视图级**一句，不是某一天的主句（界面设计 2026-11-25 定稿）。
+ *
+ * 源被读者自己在设置里关掉时，日历长得和普通日完全一样：月格没有标记、当日列表照常——读者会自己
+ * 编一个原因（坏了 / 没采到）。所以这句话只出现一次、挂在「今日」段标题行右侧；**一天都不画**，
+ * 否则源一关，一个月二十八到三十一天里天天都是「已关闭」。它与「读不到」是两件事：读不到是源开着
+ * 但这次失败，按天标。
+ */
+it('says once that holiday markers are off, and never marks a single day', async () => {
+  const portal = productText['zh-CN'].pages.intelligence.portal
+  const markersOff = portal.calendar.holiday.markersOff
+  const renderWith = (dayNotesState?: 'available' | 'unavailable' | 'disabled') => render(
+    <MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' })], upcoming: [], state: 'available' }}
+      state="ready" sourcesState="available" {...(dayNotesState === undefined ? {} : { dayNotesState })}
+      onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+
+  const off = await renderWith('disabled')
+  const hints = off.querySelectorAll('[data-calendar-card-markers-off]')
+  expect(hints).toHaveLength(1)
+  expect(hints[0]!.textContent).toContain(markersOff)
+  // 挂在段标题那一行里，不是日条：不在任何一行事件里，行数也没多出来。
+  expect(hints[0]!.closest('li')).toBeNull()
+  expect(hints[0]!.closest('.mi-calendar-card__section')).not.toBeNull()
+  expect(off.querySelectorAll('[data-calendar-card-row]')).toHaveLength(1)
+  // 说明收在 ⓘ 里：一行 muted 小字 + 一颗图标按钮。
+  expect(hints[0]!.querySelector('button')).not.toBeNull()
+  off.remove()
+
+  // 另外两态与「这条写入路径没带这个字段」都不出现：读不到有它自己那句（按天标），一句不能顶两件事。
+  for (const state of ['available', 'unavailable', undefined] as const) {
+    const host = await renderWith(state)
+    expect(host.querySelectorAll('[data-calendar-card-markers-off]'), String(state)).toHaveLength(0)
+    host.remove()
+  }
+})
+
 it('replaces the three readings with the verdict when the surprise is statable', async () => {
   const host = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '3.4%', previous: '3.4%', consensus: '3.1%',
     surprise: { direction: 'beat', value: 0.2999999999999998, unit: 'pp', reason: null } })], upcoming: [], state: 'available'}}
