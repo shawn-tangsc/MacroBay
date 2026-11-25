@@ -197,7 +197,7 @@ it('colours only the expected numbers in the hover detail', async () => {
   expect(pce).not.toBeNull()
   await act(async () => pceButton.click())
   const rows = [...document.querySelectorAll('.mi-clock__category-detail li')].map((row) => row.textContent)
-  expect(rows).toContain('核心 PCE 年率（季调） 预期 3.12% · 11–25 · 1 天后')
+  expect(rows).toContain('核心 PCE 年率（季调） 预期 3.12%')
   const values = [...document.querySelectorAll('.mi-clock__category-value')].map((node) => node.textContent)
   expect(values).toEqual(['3.12%'])
   // 整行不是橘色：只有数字那层带类，「未提供」那行一个都没有。
@@ -263,12 +263,47 @@ it('says 已发布 and the actual value when the release just happened', async (
   expect(pce.getAttribute('aria-label')).toBe('PCE，11–25 · 今天')
   await act(async () => pce.click())
   const detail = document.querySelector<HTMLElement>('.mi-clock__category-detail')!
-  expect(detail.textContent).toContain('11–25 · 今天')
-  expect(detail.textContent).toContain('核心 PCE 年率（季调） 已发布 3.26% · 11–25 · 今天')
+  // 时间只在分组标题：已发布组写日期，未来组写日期 + 倒计时；行内一个时间都没有。
+  expect([...detail.querySelectorAll('.mi-clock__category-group')].map((node) => node.textContent))
+    .toEqual(['11–25', '12–23 · 28 天后'])
+  expect(detail.textContent).toContain('核心 PCE 年率（季调） 已发布 3.26%')
   // 已发布那一行没有橘色那一层；下一期的预期行仍带它。
   const rows = [...detail.querySelectorAll('li')]
   const releasedRow = rows.find((row) => (row.textContent ?? '').includes('已发布'))!
   expect(releasedRow.querySelector('.mi-clock__category-value')).toBeNull()
   const expectedRow = rows.find((row) => (row.textContent ?? '').includes('预期'))!
   expect(expectedRow.querySelector('.mi-clock__category-value')?.textContent).toBe('3.00%')
+})
+
+/**
+ * 行内不再带时间（用户 2026-11-26）：满屏「· 11-25 · 1 天前」那种重复日期不许回来。
+ * 判据落在**行**上：任何一行里都不许出现「天前 / 天后 / MM–DD」；时间只在两个组标题里。
+ */
+it('keeps every date out of the rows and only in the two group headings', async () => {
+  const entries = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy',
+      lastRelease: { date: '2026-11-25', at: '2026-11-25T13:30:00.000Z', value: '3.26%' },
+      nextRelease: { date: '2026-12-23', expected: '3.00%', expectedFromMarket: true as const },
+      periodDays: 28 }
+  ]
+  const { host } = await render({ model: build({ today: '2026-11-25', metrics: entries }) })
+  const pce = [...host.querySelectorAll<HTMLButtonElement>('button.mi-clock__category-name')]
+    .find((button) => button.textContent === 'PCE')!
+  await act(async () => pce.click())
+  const detail = document.querySelector<HTMLElement>('.mi-clock__category-detail')!
+  const rows = [...detail.querySelectorAll('li')].map((row) => row.textContent ?? '')
+  expect(rows.length).toBeGreaterThanOrEqual(2)
+  for (const row of rows) {
+    expect(row, `行里不许有倒计时：${row}`).not.toMatch(/天前|天后/u)
+    expect(row, `行里不许有日期：${row}`).not.toMatch(/\d{2}–\d{2}/u)
+  }
+  // 两个组标题：已发布只写日期（不带「1 天前」），未来写日期 + 倒计时。
+  const groups = [...detail.querySelectorAll<HTMLElement>('.mi-clock__category-group')].map((node) => node.textContent)
+  expect(groups).toEqual(['11–25', '12–23 · 28 天后'])
+  // 文案模板里那两段 `· {when}` 已去掉，别留着没人用的参数。
+  for (const locale of ['zh-CN', 'en-US'] as const) {
+    for (const key of ['categoryEntry', 'categoryEntryNoValue', 'categoryEntryOdds', 'categoryEntryReleased'] as const) {
+      expect(clockCardText[locale][key], `${locale} ${key}`).not.toContain('{when}')
+    }
+  }
 })

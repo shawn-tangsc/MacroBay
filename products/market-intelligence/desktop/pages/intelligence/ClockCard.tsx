@@ -5,7 +5,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import { Popover } from '@platform/ui/components/popover'
 
-import type { ClockCardModel, ClockCenterFace, ClockRingArrow } from './clockCardModel'
+import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry } from './clockCardModel'
 import { clockCardCenter, clockCardGeometry } from './clockCardModel'
 import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
 import './clockCard.css'
@@ -73,9 +73,7 @@ export type ClockCardText = Readonly<{
   /** 名字按钮的可访问名：`{name}，{date} · {days} 天后`。 */
   categoryAria: string
   categoryNext: string
-  /** 过去区（用户 2026-11-26）：`{date} · {days} 天前` / `{date} · 今天`。 */
-  categoryAgo: string
-  categoryToday: string
+  /** 过去区（用户 2026-11-26）：读屏名用 `{name}，{date} · 今天` / `… · {days} 天前`。 */
   categoryAriaAgo: string
   categoryAriaToday: string
   /** 已发布那一行：`{name} 已发布 {value} · {when}`（不上色，靠这两个字说明）。 */
@@ -320,48 +318,53 @@ function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
 }
 
 /**
- * 浮层：大类名 + 那一期的日期·天数 + 该类每条指标一行（利率类带概率）。
+ * 浮层：大类名 + **两个分组标题**，行内只有名字和值（用户 2026-11-26）。
  *
- * 两半圈说的是两件事（用户 2026-11-26）：未来区写「下期什么时候、预期多少」；
- * 过去区写「几天前发布、实际多少」——**已发布那一行不带橘色**（橘色只表示预期），
- * 靠「已发布」两个字说明它是谁，颜色不承担语义。
+ * 原来每一行都带 `· 11-25 · 1 天前`，一屏九个时间。现在时间只出现两次：
+ * 已发布那组的标题写日期（`11-25`，不带「1 天前」），未来那组的标题写日期加倒计时
+ * （`12-23 · 27 天后`）——注意只有未来那组带倒计时，已经发生的不用再说还剩多少时间。
+ *
+ * 行里只留「名字 + 值」；已发布那行写「已发布」、未来那行写「预期」，靠这两个词分辨，
+ * 颜色只作强化（橘色只上在预期值上）。
  */
 function ClockCategoryDetail({ arrow, text }: Readonly<{ arrow: ClockRingArrow; text: ClockCardText }>): React.ReactElement {
+  const released = arrow.entries.filter((entry) => entry.released === true)
+  const upcoming = arrow.entries.filter((entry) => entry.released !== true)
   return <div className="mi-clock__category-detail">
     <strong>{text.categories?.[arrow.category] ?? String(arrow.category)}</strong>
-    <span>{whenOfDate(shortMonthDay(arrow.date), arrow.daysUntil, arrow.daysAgo, text)}</span>
-    <ul>
-      {arrow.entries.map((entry) => {
-        // 同一个指标可能同时有「已发布」和「下一期」两行（用户 2026-11-26），key 要带上半圈。
-        const key = `${entry.metricKey}:${entry.released === true ? 'past' : 'future'}`
-        const name = text.names[entry.nameKey] ?? entry.nameKey
-        const when = whenOfDate(shortMonthDay(entry.date), entry.daysUntil, entry.daysAgo, text)
-        if (entry.probability !== undefined) {
-          return <li key={key}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability).replace('{when}', when)}</li>
-        }
-        if (entry.released === true) {
-          // 已发布：有值就写实际值（不上色），没有就写「未提供」——绝不拿预期顶。
-          return <li key={key}>{entry.value === undefined
-            ? text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)
-            : text.categoryEntryReleased.replace('{name}', name).replace('{value}', entry.value).replace('{when}', when)}</li>
-        }
-        if (entry.value === undefined) {
-          return <li key={key}>{text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)}</li>
-        }
-        return <li key={key}>{entryWithValue(text.categoryEntry, name, entry.value, when)}</li>
-      })}
-    </ul>
+    {released.length === 0 ? null : <>
+      <span className="mi-clock__category-group" data-group="released">{shortMonthDay(released[0]!.date)}</span>
+      <ul>{released.map((entry) => detailRow(entry, text, false))}</ul>
+    </>}
+    {upcoming.length === 0 ? null : <>
+      {/* 未来组：日期 + 倒计时（`12–23 · 27 天后`）。 */}
+      <span className="mi-clock__category-group" data-group="upcoming">
+        {text.categoryNext.replace('{date}', shortMonthDay(upcoming[0]!.date)).replace('{days}', String(upcoming[0]!.daysUntil ?? 0))}
+      </span>
+      <ul>{upcoming.map((entry) => detailRow(entry, text, true))}</ul>
+    </>}
   </div>
 }
 
-/** 一行「什么时候」：未来区 `12–23 · 27 天后`，过去区 `11–25 · 今天` / `… · 3 天前`。 */
-function whenOfDate(date: string, daysUntil: number | undefined, daysAgo: number | undefined, text: ClockCardText): string {
-  if (daysUntil !== undefined) return text.categoryNext.replace('{date}', date).replace('{days}', String(daysUntil))
-  if (daysAgo !== undefined) {
-    return (daysAgo === 0 ? text.categoryToday : text.categoryAgo)
-      .replace('{date}', date).replace('{days}', String(daysAgo))
+/** 浮层里的一行：名字 + 值（利率那行的盘口概率也是一种值）。行内不再带任何时间。 */
+function detailRow(entry: ClockRingArrowEntry, text: ClockCardText, colourValue: boolean): React.ReactElement {
+  const name = text.names[entry.nameKey] ?? entry.nameKey
+  const key = `${entry.metricKey}:${entry.released === true ? 'past' : 'future'}`
+  if (entry.probability !== undefined) {
+    return <li key={key}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability)}</li>
   }
-  return date
+  if (entry.released === true) {
+    // 已发布：有值就写实际值（不上色），没有就写「未提供」——绝不拿预期顶。
+    return <li key={key}>{entry.value === undefined
+      ? text.categoryEntryNoValue.replace('{name}', name)
+      : text.categoryEntryReleased.replace('{name}', name).replace('{value}', entry.value)}</li>
+  }
+  if (entry.value === undefined) {
+    return <li key={key}>{text.categoryEntryNoValue.replace('{name}', name)}</li>
+  }
+  return <li key={key}>{colourValue
+    ? entryWithValue(text.categoryEntry, name, entry.value)
+    : text.categoryEntry.replace('{name}', name).replace('{value}', entry.value)}</li>
 }
 
 /**
@@ -370,9 +373,9 @@ function whenOfDate(date: string, daysUntil: number | undefined, daysAgo: number
  * 句子本身仍是文案表里那一条（`{name} {value} · {when}`），这里只负责把 `{value}` 从句子中间
  * 切出来——不另写第二份句式，翻译改了，着色位置也跟着改。概率行与「未提供」行不走这里。
  */
-function entryWithValue(template: string, name: string, value: string, when: string): React.ReactElement {
+function entryWithValue(template: string, name: string, value: string): React.ReactElement {
   const [head = '', tail = ''] = template.split('{value}')
-  const fill = (part: string): string => part.replace('{name}', name).replace('{when}', when)
+  const fill = (part: string): string => part.replace('{name}', name)
   return <>{fill(head)}<span className="mi-clock__category-value">{value}</span>{fill(tail)}</>
 }
 
