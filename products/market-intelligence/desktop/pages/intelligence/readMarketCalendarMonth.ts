@@ -1,5 +1,5 @@
 import type { MarketCalendarClient } from '../../shared/ipc/marketCalendarClient'
-import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarReadPolicy } from '../../features/macro/economic-calendar/useMarketCalendar'
 
@@ -39,6 +39,14 @@ export type MarketCalendarMonthRead = Readonly<{
    * 不是数据坏了、也不是这几天没有休市。缺省＝这条读没带这个字段，界面一个字都不多说。
    */
   dayNotesState?: MarketCalendarDayNotesState
+  /**
+   * 这一月**每天**的状态标记（R47 §5.2 契约字段 `dayNotes`）。
+   *
+   * 与 `dayNotesState` 是两个问题：三态说「这一次读能不能判」，这份说「哪几天是什么日子」。
+   * 它是**按天的**、与事件数无关——今天 0 条事件时它照样在，卡片的日状态槽靠它（§2.5）。
+   * 缺省＝这条读没带上（旧快照 / 旧写入路径），调用方不许把它读成「没有休市」。
+   */
+  dayNotes?: readonly MarketCalendarDayNote[]
 }>
 
 export async function readMarketCalendarMonth(
@@ -48,6 +56,7 @@ export async function readMarketCalendarMonth(
   const events: MarketCalendarEvent[] = []
   let sources: readonly MarketCalendarSource[] = []
   let dayNotesState: MarketCalendarDayNotesState | undefined
+  let dayNotes: readonly MarketCalendarDayNote[] | undefined
   let cursor: string | undefined
   let pages = 0
   do {
@@ -59,12 +68,33 @@ export async function readMarketCalendarMonth(
     sources = page.sources
     // 三态是同一次读的属性，各页同值；首页没带就继续看下一页，别自己补一个默认态。
     dayNotesState = dayNotesState ?? page.dayNotesState
+    // 每一页都带同一份月标记；按天合并（先到先得）既挡住重复，也让以后分页下发时不用改调用方。
+    dayNotes = mergeDayNotes(dayNotes, page.dayNotes)
     cursor = page.nextCursor
     pages += 1
     if (cursor !== undefined && pages >= marketCalendarReadPolicy.maximumPages) return null
   } while (cursor !== undefined)
   return {
     events, sources,
-    ...(dayNotesState === undefined ? {} : { dayNotesState })
+    ...(dayNotesState === undefined ? {} : { dayNotesState }),
+    ...(dayNotes === undefined ? {} : { dayNotes })
   }
+}
+
+/**
+ * 按月标记的合并：**一天一条，先到先得**。
+ *
+ * 契约已经禁止一页里出现重复的 `day`；这里再合成一次是因为「每页同一份」与「以后按页下发」
+ * 两种可能都要能走——重复的标记画两次，就是同一天两条主句。
+ */
+function mergeDayNotes(
+  current: readonly MarketCalendarDayNote[] | undefined,
+  incoming: readonly MarketCalendarDayNote[] | undefined
+): readonly MarketCalendarDayNote[] | undefined {
+  if (incoming === undefined) return current
+  const byDay = new Map<string, MarketCalendarDayNote>()
+  for (const note of [...(current ?? []), ...incoming]) {
+    if (!byDay.has(note.day)) byDay.set(note.day, note)
+  }
+  return Object.freeze([...byDay.values()].sort((left, right) => left.day.localeCompare(right.day)))
 }
