@@ -4,6 +4,9 @@ import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalen
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
 import { readMarketCalendarMonth, type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
+import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
 import { countryNameOf } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
 import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
@@ -80,12 +83,16 @@ export type CalendarCardDataState = Readonly<{
   /** The rows on screen are from an earlier successful read; the newest attempt failed. */
   stale: boolean
   /**
-   * 休市标记那一路的三态，当月那次读带回来的原值（`available` / `unavailable` / `disabled`）。
+   * 卡级日状态槽的**输入**：读者「今天」是哪一天（按显示时区算），以及这一次读带回来的按天标记。
    *
-   * **只透传、不解释**：卡片据此决定要不要说那句「休市标记已关闭」；缺省（这条写入路径没带这个
-   * 字段）就不说，不许补成任何一个默认态。
+   * **只透传、不解释**：判定在 `calendarDayStatusSlot` 一处，卡片只照它画。字段缺省＝这条写入路径
+   * 没带上（旧快照），不许补成任何一个默认态。
    */
-  dayNotesState?: MarketCalendarDayNotesState
+  dayStatusRead: Readonly<{
+    today: string
+    dayNotes?: readonly MarketCalendarDayNote[]
+    dayNotesState?: MarketCalendarDayNotesState
+  }>
   reload: () => void
 }>
 
@@ -131,6 +138,10 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   const [sourcesState, setSourcesState] = useState<CalendarCardSourcesState>('available')
   const [attempt, setAttempt] = useState(reloadKey)
   const [dayNotesState, setDayNotesState] = useState<MarketCalendarDayNotesState>()
+  const [dayNotes, setDayNotes] = useState<readonly MarketCalendarDayNote[]>()
+  // 「今天」按**显示时区**算，与迷你日历同一处口径（`calendarDisplayDate`）：换时区后跟着变。
+  const timeZone = useShellTimeZone()
+  const today = calendarDisplayDate(asOf, timeZone)
   // 日历来源采集写库 → 重读这一窗；读数不会因此清空（下面那条已有：有行就留着，失败标 stale）。
   const revision = useDataChangeRevision({ panel: 'economic-calendar' })
   useEffect(() => {
@@ -183,7 +194,8 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       return {
         month, events, officialRead: official.state === 'available', providerRead: market !== null,
         // 休市标记那一路按读回来原样带上；`market` 为 null（这一路没读到）时不补值。
-        ...(market?.dayNotesState === undefined ? {} : { dayNotesState: market.dayNotesState })
+        ...(market?.dayNotesState === undefined ? {} : { dayNotesState: market.dayNotesState }),
+        ...(market?.dayNotes === undefined ? {} : { dayNotes: market.dayNotes })
       }
     })).then(async pages => {
       if (!live) return
@@ -203,8 +215,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       // 三态是同一次读的属性、各月同值；以**当月**那条为准，没有就取第一条带了这个字段的读。
       // 一条都没带 → `undefined`（「这条写入路径没带上」），不补默认态。
       const currentMonth = asOf.slice(0, 7)
-      setDayNotesState((pages.find(page => page.month === currentMonth && page.dayNotesState !== undefined)
-        ?? pages.find(page => page.dayNotesState !== undefined))?.dayNotesState)
+      const currentRead = pages.find(page => page.month === currentMonth && page.dayNotesState !== undefined)
+        ?? pages.find(page => page.dayNotesState !== undefined)
+      setDayNotesState(currentRead?.dayNotesState)
+      // 按天标记只认当月那一份：三个月一起读时，别把邻月的「休市」安到今天的槽上。
+      setDayNotes(pages.find(page => page.month === currentMonth)?.dayNotes)
       const projection = projectUpcomingCalendarCard(events, asOf)
       setSnapshot({ projection, stale: false })
       setState('ready')
@@ -230,7 +245,11 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
     projection: snapshot?.projection ?? emptyProjection,
     state,
     sourcesState,
-    ...(dayNotesState === undefined ? {} : { dayNotesState }),
+    dayStatusRead: {
+      today,
+      ...(dayNotes === undefined ? {} : { dayNotes }),
+      ...(dayNotesState === undefined ? {} : { dayNotesState })
+    },
     stale: snapshot?.stale ?? false,
     reload: () => setAttempt(value => value + 1)
   }

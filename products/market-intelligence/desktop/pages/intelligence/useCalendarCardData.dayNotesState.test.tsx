@@ -41,7 +41,7 @@ const marketSources = [
   { eventType: 'central-bank-activity', status: 'success', sourceObservedAt: '2026-10-13T00:00:00.000Z' }
 ] as const
 
-function stubPlatform(dayNotesState?: 'available' | 'unavailable' | 'disabled'): void {
+function stubPlatform(dayNotesState?: 'available' | 'unavailable' | 'disabled', dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]): void {
   const invoke = vi.fn(async (_product: string, method: string) => {
     if (method === 'intelligence.macro.economicCalendar.queryMonth') {
       return { state: 'available', asOf, events: [officialEvent] }
@@ -49,7 +49,8 @@ function stubPlatform(dayNotesState?: 'available' | 'unavailable' | 'disabled'):
     if (method === 'intelligence.macro.marketCalendar.queryMonth') {
       return {
         state: 'available', month: '2026-10', locale: 'zh', asOf, events: [], sources: marketSources,
-        ...(dayNotesState === undefined ? {} : { dayNotesState })
+        ...(dayNotesState === undefined ? {} : { dayNotesState }),
+        ...(dayNotes === undefined ? {} : { dayNotes })
       }
     }
     if (method === 'intelligenceSources.getPanelView') {
@@ -60,8 +61,8 @@ function stubPlatform(dayNotesState?: 'available' | 'unavailable' | 'disabled'):
   vi.stubGlobal('platform', { products: { invoke } })
 }
 
-async function mount(dayNotesState?: 'available' | 'unavailable' | 'disabled'): Promise<void> {
-  stubPlatform(dayNotesState)
+async function mount(dayNotesState?: 'available' | 'unavailable' | 'disabled', dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]): Promise<void> {
+  stubPlatform(dayNotesState, dayNotes)
   function Probe(): null {
     latest = useCalendarCardData({ asOf, locale: 'zh' })
     return null
@@ -78,16 +79,23 @@ async function mount(dayNotesState?: 'available' | 'unavailable' | 'disabled'): 
 it('carries the read’s own three-state through to the card', async () => {
   await mount('disabled')
   expect(latest?.state).toBe('ready')
-  expect(latest?.dayNotesState).toBe('disabled')
+  expect(latest?.dayStatusRead.dayNotesState).toBe('disabled')
 })
 
 it('leaves it undefined when this read did not carry the field', async () => {
   await mount()
   expect(latest?.state).toBe('ready')
-  expect(latest?.dayNotesState).toBeUndefined()
+  expect(latest?.dayStatusRead.dayNotesState).toBeUndefined()
 })
 
 it('does not turn "unreadable" into "the reader turned it off"', async () => {
   await mount('unavailable')
-  expect(latest?.dayNotesState).toBe('unavailable')
+  expect(latest?.dayStatusRead.dayNotesState).toBe('unavailable')
+})
+
+it('carries the per-day notes of the current month, and “today” in the display zone', async () => {
+  await mount('available', [{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
+  expect(latest?.dayStatusRead.dayNotes).toEqual([{ day: '2026-10-14', closed: { exchange: 'XNYS' } }])
+  // `asOf` 是 12:00Z；显示时区由壳决定，这里只钉「它是一条 YYYY-MM-DD」。
+  expect(latest?.dayStatusRead.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 })

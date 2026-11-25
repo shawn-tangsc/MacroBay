@@ -21,6 +21,10 @@ import { useSampleNow } from './SampleModeProvider'
 import { calendarCardReactionPolicy } from './calendarCardReaction'
 import type { MarketAnalysisReadableNames } from '../../../contracts/marketAnalysisReadableText'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
+import { calendarDayStatusSlot, type CalendarDayNotesState } from '../../features/macro/economic-calendar/dayStatusSlot'
+import { holidayDayMarker, holidayMarkersOffCopy, holidayUnreadableMarker } from '../../features/macro/economic-calendar/holidayDayMarker'
+import { fillLabelParams } from '@platform/ui/components/textKeyParams'
+import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingCalendarCard'
 
 /**
@@ -67,7 +71,7 @@ export type MarketCalendarCardText = Readonly<{
   readableNames: MarketAnalysisReadableNames
 }>
 
-export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', dayNotesState, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
+export function MarketCalendarCard({ projection, state = 'ready', stale = false, sourcesState = 'available', dayStatusRead, text, onOpenCalendar, onRefresh, onSelectEvent, onOpenEventInCalendar, selectedEventKey }: Readonly<{
   projection: CalendarCardProjection
   /** 来源三态：没配置 / 没启用时整卡一句 + 一个动作；只有 `available` 才画事件。 */
   sourcesState?: CalendarCardSourcesState
@@ -76,13 +80,17 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   /** Rows came from an earlier read; the newest attempt failed. */
   stale?: boolean
   /**
-   * 休市标记那一路**这一次读**的三态（R47 §5.2 契约，`available` / `unavailable` / `disabled`）。
+   * 卡级日状态槽的输入（界面结论 §3.4）：读者「今天」是哪一天，以及这一次读带回来的按天标记。
    *
-   * 只认字段本身，不自己去看源开关：`disabled` 是**读者自己在设置里关掉了那个源**，不是数据坏了、
-   * 也不是这几天没有休市。缺省＝这条读没带上（旧快照 / 旧写入路径），界面一个字都不多说；
-   * `unavailable` 由按天那条 `holiday.unreadable` 说，与这一句不是同一件事。
+   * 判定只在 `calendarDayStatusSlot` 一处——卡片不自己看源开关、不自己判哪天是什么日子：
+   * `disabled` 是**读者自己在设置里关掉了那个源**（视图级一句，不按天）；`unavailable` 是源开着
+   * 但这一年没拉到（按天说读不到）；缺省＝这条写入路径没带上，界面一个字都不多说。
    */
-  dayNotesState?: 'available' | 'unavailable' | 'disabled'
+  dayStatusRead?: Readonly<{
+    today: string
+    dayNotes?: readonly MarketCalendarDayNote[]
+    dayNotesState?: CalendarDayNotesState
+  }>
   text: MarketCalendarCardText
   onOpenCalendar: (month: string) => void
   /**
@@ -263,6 +271,36 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
   const veil: 'missing' | 'disabled' | 'unreadable' | undefined = sourcesState !== 'available'
     ? sourcesState
     : state === 'error' ? 'unreadable' : undefined
+  /**
+   * 卡级日状态槽（界面结论 §2.5 / §3.4）：判定只在 `calendarDayStatusSlot` 一处——卡片不自己看源开关、
+   * 不自己判哪天是什么日子。一句话一个槽，**换**内容、绝不并排：
+   * `disabled`（读者自己关的源）→ 视图级一句；`marker` / `unreadable` → 那天的主句 + ⓘ；`none` → 不画。
+   */
+  const dayStatusSlot = calendarDayStatusSlot(dayStatusRead ?? {}, dayStatusRead?.today ?? '')
+  const dayMarkersOff = dayStatusRead?.dayNotesState === 'disabled'
+  const dayMarkerCopy = dayMarkersOff
+    ? undefined
+    : dayStatusSlot.kind === 'marker' ? holidayDayMarker(dayStatusSlot.note)
+      : dayStatusSlot.kind === 'unreadable' ? holidayUnreadableMarker() : undefined
+  const daySlotMain = dayMarkersOff
+    ? resolveKey(holidayMarkersOffCopy().labelKey)
+    : dayMarkerCopy === undefined ? undefined
+      : fillLabelParams(resolveKey(dayMarkerCopy.mainKey), dayMarkerCopy.mainParams)
+  /**
+   * ⓘ 里的句子：被关掉是单句；其余按 `noteSegments` 拼、连接符用表里的 `note.join`
+   * （句子自己带句号，这里**不写标点**）。`{dayType}` 是**闭集词**，源里的码不许印给读者。
+   */
+  const dayNoteSegments = dayMarkerCopy?.noteSegments
+  const dayNoteJoinKey = dayMarkerCopy?.noteJoinKey
+  const dayTypeWord = dayMarkerCopy?.noteDayTypeKey === undefined ? undefined : resolveKey(dayMarkerCopy.noteDayTypeKey)
+  const dayMarkerNote = dayNoteSegments === undefined || dayNoteJoinKey === undefined ? undefined
+    : dayNoteSegments
+      .map(segment => fillLabelParams(resolveKey(segment.key), {
+        ...segment.params,
+        ...(dayTypeWord === undefined ? {} : { dayType: dayTypeWord })
+      }))
+      .join(resolveKey(dayNoteJoinKey))
+  const daySlotNote = dayMarkersOff ? resolveKey(holidayMarkersOffCopy().noteKey) : dayMarkerNote
   return <section className="mi-calendar-card" aria-label={text.title}>
     <header>
       {/* 卡头只留标题 + ⓘ（用户 2026-11-19）：右上角那颗「打开经济日历」与右侧栏的切换入口重复，
@@ -270,6 +308,13 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
           ⓘ 说明**这份名单筛的是什么**：只显示一二级指标与高重要性事件。 */}
       <h2>{text.title}{helpTrigger({ text: text.filterNote })}</h2>
     </header>
+    {/* 卡级日状态槽（界面结论 §3.4）：**在 body 外面**——body 是 `overflow: auto` 的滚动区，常驻状态
+        跟着内容滚走，读者滚到一半就看不见「为什么今天什么都没有」。`veil === undefined && ready` 才画，
+        遮罩盖住整卡时这句话没有意义。 */}
+    {veil === undefined && state === 'ready' && daySlotMain !== undefined ? <p className="mi-calendar-card__day-slot"
+      data-calendar-card-day-slot={dayMarkersOff ? 'markers-off' : dayStatusSlot.kind}>
+      {daySlotMain}{daySlotNote === undefined ? null : helpTrigger({ text: daySlotNote })}
+    </p> : null}
     {/* Only the list scrolls. The header is the card's identity — the reader keeps seeing what
         they are looking at while scanning further down the schedule — so it stays outside the
         scroll region instead of travelling with the rows. */}
@@ -287,18 +332,11 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: onRefresh }} /> : null}
           {/* state-ternary: reviewed — 这是一行 stale 提示，不决定任何内容容器画不画 */}
           {state === 'ready' && stale ? <p className="mi-calendar-card__state" data-calendar-card-stale>{text.staleNotice}</p> : null}
-          {/* state-ternary: reviewed — 空态就是读数区的内容；由投影的 empty 判定，不是用状态位藏表格 */}
-          {state === 'ready' && projection.state === 'empty' ? <p className="mi-calendar-card__state">{text.empty}</p> : null}
-          {/* 卡级日状态槽（界面设计 2026-11-25 结论 §2.5 / §3.1）：**日状态是另一层**，只看这一天有没有
-              状态、与事件条数无关。所以源被读者自己关掉时这句在这里说一次，「今日」一条事件都没有时
-              也在——那恰恰是读者最会以为数据坏了的时刻。而空的内容节照旧整节不画（下面 11-19 那条），
-              不为了放这句话把空段撑成「0 条 + 一句解释」的空壳。**一天都不画**：源一关每天都会命中，
-              按天画就是一个月二三十条「已关闭」。它与「读不到」是两件事——那是源开着但这次失败，按天标。 */}
-          {/* state-ternary: reviewed — 这是日状态槽里的一行提示，不决定任何内容容器画不画；下面两段仍按 length 渲染 */}
-          {state === 'ready' && dayNotesState === 'disabled' ? <p className="mi-calendar-card__day-status"
-            data-calendar-card-markers-off>
-            {resolveKey('pages.intelligence.portal.calendar.holiday.markersOff')}{helpTrigger({ text: resolveKey('pages.intelligence.portal.calendar.holiday.markersOffNote') })}
-          </p> : null}
+          {/* state-ternary: reviewed — 空态就是读数区的内容；由投影的 empty 判定，不是用状态位藏表格。
+              休市日 0 条事件时让位：日状态槽那条标记已经回答了「为什么这里是空的」（§3.4）。
+              `unreadable` 不让位——读不到不是答案，空态句照旧传。 */}
+          {state === 'ready' && projection.state === 'empty' && dayStatusSlot.kind !== 'marker'
+            ? <p className="mi-calendar-card__state">{text.empty}</p> : null}
           {/* 某一小节没有内容就**整节不渲染**（用户 2026-11-19）：不留一行讲空话——
               原句「最近 N 天内没有已公布的事件」占掉一整行，而这行没有任何可看的东西。 */}
           {/* state-ternary: reviewed — 按数据长度渲染（length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}

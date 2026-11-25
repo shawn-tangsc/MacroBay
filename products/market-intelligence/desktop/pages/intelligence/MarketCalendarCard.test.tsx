@@ -171,56 +171,54 @@ it('shows both sections with the event name, time and importance', async () => {
 })
 
 /**
- * 「休市标记已关闭」是**视图级**一句，挂在**卡级日状态槽**上，不是某一天的主句（界面设计 2026-11-25，
- * 结论 §2.5 / §3.1）。
+ * 卡级日状态槽（界面结论 §3.4）：`</header>` 之后、`__body` **之前**的一个节点，`veil === undefined &&
+ * state === 'ready'` 就在。为什么必须在 body 外面：body 是 `overflow: auto` 的滚动区，常驻状态跟着
+ * 内容滚走，读者滚到一半就看不见「为什么今天什么都没有」。
  *
- * 两条判据分开：
- * - **「空的内容节不渲染」管的是事件行**（用户 2026-11-19）：`今日` / `即将到来` 两段照旧 `length > 0`
- *   才画，不许为了放这句话把空段撑成「0 条 + 一句解释」的空壳；
- * - **日状态是另一层**：只看「这一天有没有状态」，与事件条数无关。所以那句挂在卡片数据区顶层
- *   （`state === 'ready'` 就一直在），「今日」没有事件时也在——那恰恰是读者最会以为数据坏了的时刻。
- *
- * 形态：一行 muted 小字 + 一颗 `IconButton sm` 的 ⓘ；**一天都不画**，否则源一关，一个月二三十天
- * 里天天都是「已关闭」。它与「读不到」是两件事：读不到是源开着但这次失败，按天标。
+ * 一条槽**换**内容、绝不并排（一天只一条主句）：
+ * - `disabled` → 视图级一句 `markersOff`（读者自己关的源，不按天画）；
+ * - `marker` → 那天的主句 + ⓘ；那天 0 条事件时**不再出空态句**（标记已经回答了「为什么这里是空的」）；
+ * - `unreadable` → 「休市信息暂时读不到」+ ⓘ，空态句照旧传（那是另一件事：这块也没读到内容）；
+ * - `none` / 三态缺席 → 整块不画。
  */
-it('says once that holiday markers are off — even on a day with nothing to list', async () => {
+it('fills the day-status slot between the header and the scrolling body', async () => {
   const portal = productText['zh-CN'].pages.intelligence.portal
-  const markersOff = portal.calendar.holiday.markersOff
-  const renderWith = (projection: Parameters<typeof MarketCalendarCard>[0]['projection'], dayNotesState?: 'available' | 'unavailable' | 'disabled') => render(
-    <MarketCalendarCard projection={projection}
-      state="ready" sourcesState="available" {...(dayNotesState === undefined ? {} : { dayNotesState })}
+  const holiday = portal.calendar.holiday
+  const renderCard = (dayStatusRead: Readonly<{ today: string; dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]; dayNotesState?: 'available' | 'unavailable' | 'disabled' }>,
+    projection: Parameters<typeof MarketCalendarCard>[0]['projection'] = { today: [], upcoming: [], state: 'empty' }) => render(
+    <MarketCalendarCard projection={projection} state="ready" sourcesState="available" dayStatusRead={dayStatusRead as never}
       onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
-  const withToday = { today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' })], upcoming: [], state: 'available' } as const
-  // 感恩节那种日子：今天一条发布都没有，`今日` 段整节不画——标记正该在这天出现。
-  const nothingToday = { today: [], upcoming: [row()], state: 'available' } as const
 
-  for (const projection of [withToday, nothingToday]) {
-    const off = await renderWith(projection, 'disabled')
-    const hints = off.querySelectorAll('[data-calendar-card-markers-off]')
-    expect(hints).toHaveLength(1)
-    expect(hints[0]!.textContent).toContain(markersOff)
-    // 卡级日状态槽：在数据区顶层，不在任何内容节内部，也不是日条。
-    expect(hints[0]!.closest('li')).toBeNull()
-    expect(hints[0]!.closest('.mi-calendar-card__section')).toBeNull()
-    expect(hints[0]!.closest('.mi-calendar-card__list')).toBeNull()
-    // 说明收在 ⓘ 里：一行 muted 小字 + 一颗图标按钮。
-    expect(hints[0]!.querySelector('button')).not.toBeNull()
-    off.remove()
-  }
+  // ① 读者自己关掉了源：整棵树里只出现一次，而且在 body 外面。
+  const off = await renderCard({ today: '2026-10-13', dayNotesState: 'disabled' })
+  const offNodes = off.querySelectorAll('[data-calendar-card-day-slot]')
+  expect(offNodes).toHaveLength(1)
+  expect(offNodes[0]!.textContent).toContain(holiday.markersOff)
+  expect(offNodes[0]!.closest('.mi-calendar-card__body')).toBeNull()
+  expect(offNodes[0]!.querySelector('button')).not.toBeNull()
+  off.remove()
 
-  // 11-19 那条不破：今天没有事件时，`今日` 段整节不渲染（不是撑成「0 条」的空壳）。
-  const emptyToday = await renderWith(nothingToday, 'disabled')
-  expect(emptyToday.querySelectorAll('.mi-calendar-card__section')).toHaveLength(1)
-  expect(emptyToday.textContent).not.toContain(text.todaySection)
-  emptyToday.remove()
+  // ② 休市日：那天一条事件都没有，主句仍然要在——空态句让位（标记就是答案）。
+  const closed = await renderCard({ today: '2026-10-13', dayNotesState: 'available', dayNotes: [{ day: '2026-10-13', closed: { exchange: 'XNYS' } }] })
+  const closedSlot = closed.querySelector('[data-calendar-card-day-slot]')
+  expect(closedSlot?.textContent).toContain(holiday.closed)
+  expect(closedSlot?.querySelector('button')).not.toBeNull()
+  expect(closed.textContent).not.toContain(text.empty)
+  closed.remove()
 
-  // 另外两态与「这条写入路径没带这个字段」都不出现：读不到有它自己那句（按天标），一句不能顶两件事。
-  for (const state of ['available', 'unavailable', undefined] as const) {
-    for (const projection of [withToday, nothingToday]) {
-      const host = await renderWith(projection, state)
-      expect(host.querySelectorAll('[data-calendar-card-markers-off]'), `${String(state)}/${projection.today.length}`).toHaveLength(0)
-      host.remove()
-    }
+  // ③ 读不到：按天的一句 + 空态句照旧（这是两件事：那天有状态，但内容这块也没读到）。
+  const unreadable = await renderCard({ today: '2026-10-13', dayNotesState: 'unavailable' })
+  const unreadableSlot = unreadable.querySelector('[data-calendar-card-day-slot]')
+  expect(unreadableSlot?.textContent).toContain(holiday.unreadable)
+  expect(unreadable.textContent).toContain(text.empty)
+  unreadable.remove()
+
+  // ④ 那天没有状态（源开着、这天不是休市）/ 三态缺席：整块不画，空态句照旧。
+  for (const read of [{ today: '2026-10-13', dayNotesState: 'available' as const }, { today: '2026-10-13' }]) {
+    const host = await renderCard(read)
+    expect(host.querySelectorAll('[data-calendar-card-day-slot]')).toHaveLength(0)
+    expect(host.textContent).toContain(text.empty)
+    host.remove()
   }
 })
 
