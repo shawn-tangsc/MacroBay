@@ -1,6 +1,8 @@
 import { MACRO_INDICATOR_CARD_KEYS, type MacroIndicatorCardKey } from './macroIndicatorCardGroups'
 import { zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
 import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
+import { formatIndicatorCardValue, type MacroIndicatorCardValueKind }
+  from '../../../contracts/macro/macroIndicatorCardDisplay'
 
 /**
  * 三张关键指标卡的取值事实——**按身份取，不按名字、不按标题**。
@@ -241,4 +243,81 @@ export function resolveMacroIndicatorFact(
 
 export function resolveMacroIndicatorFacts(rows: readonly MacroIndicatorCardRow[]): readonly MacroIndicatorCardFact[] {
   return MACRO_INDICATOR_CARD_KEYS.map((key) => resolveMacroIndicatorFact(key, rows))
+}
+
+/**
+ * **借备源预期时「不借」的理由**（闭集，用户 2026-11-11 口径：状态/理由必须是固定枚举）。
+ *
+ * 三种分开记，出问题时才知道是口径不对还是数据没到：
+ * - `backup-actual-mismatch`：备源那一行自己的实际值与卡片显示的实际值对不上（口径不同的信号）；
+ * - `backup-period-mismatch`：期次对不上（拿 10 月的预期配 9 月的实际）；
+ * - `backup-consensus-missing`：备源这一期压根没给预期。
+ */
+export type MacroIndicatorBackupExpectationRejection =
+  | 'backup-actual-mismatch'
+  | 'backup-period-mismatch'
+  | 'backup-consensus-missing'
+
+/** 备源那一行的读数（同一次发布、同一个测度）：`period` 与 `observedAt` 必填，缺一个就不借。 */
+export type MacroIndicatorBackupExpectation = Readonly<{
+  indicatorId: string
+  period: string
+  observedAt: string
+  /** 备源自己的实际值（数字）。缺＝这一期它没给实际值，比不了。 */
+  actual?: number
+  /** 备源的问卷预期。缺＝这一期它没给预期。 */
+  consensus?: number
+}>
+
+export type MacroIndicatorBackupExpectationDecision = Readonly<{
+  fact: MacroIndicatorCardFact
+  /** 不借的理由；借了就 `undefined`。调用方据此记一条日志（只记不显示）。 */
+  rejected?: MacroIndicatorBackupExpectationRejection
+}>
+
+/**
+ * **借备源的预期，但先对实际值**（用户 2026-11 拍板，Chief 2026-11-27 落地）。
+ *
+ * 判据只有一条：备源那一行自己的实际值与卡片显示的实际值，**同期同测度、按卡片显示精度
+ * 四舍五入后完全相等**，才许用它的预期算高低。不相等就不借、不出标记，只记一条日志。
+ *
+ * 三条不许走样的边界：
+ * 1. **比对用卡片同一个格式化函数**（`formatIndicatorCardValue`），不另写四舍五入——
+ *    另写一个 `Math.round(x * 10) / 10` 在 .x5 边界上会和 `toFixed` 分叉，标记会悄悄不出现；
+ * 2. **实际值与预期必须来自同一条备源行**（同一个 `indicatorId` + 同一期）：拼行的话两个数
+ *    永远对得上，比对就白做了；
+ * 3. **卡片已经有共识就不借**：主源给了预期就以主源为准，备源只在缺的时候补位。
+ *
+ * 不要求先证明两条序列等值（两期样本证明不了）：靠这条现场比对把口径风险交给数值去挡——
+ * 万一未季调与季调真的不一样，两条实际值会先打架，标记自动不出现。
+ */
+export function applyBackupExpectation(input: Readonly<{
+  fact: MacroIndicatorCardFact
+  /** 这一行的量纲（决定显示精度）；来自分组表，不在这里重写。 */
+  kind: MacroIndicatorCardValueKind
+  backup?: MacroIndicatorBackupExpectation
+}>): MacroIndicatorBackupExpectationDecision {
+  const { fact, kind, backup } = input
+  // 主源已经给了预期：备源只在缺的时候补位，不覆盖。
+  if (fact.consensus !== undefined || backup === undefined) return { fact }
+  if (fact.period === undefined || backup.period.trim() === '' || backup.period !== fact.period) {
+    return { fact, rejected: 'backup-period-mismatch' }
+  }
+  if (backup.consensus === undefined) return { fact, rejected: 'backup-consensus-missing' }
+  if (fact.value === undefined || backup.actual === undefined) return { fact, rejected: 'backup-actual-mismatch' }
+  // 显示精度：两边都走卡片那个格式化函数，比的是读者看到的那两个串。
+  if (formatIndicatorCardValue(fact.value, kind) !== formatIndicatorCardValue(backup.actual, kind)) {
+    return { fact, rejected: 'backup-actual-mismatch' }
+  }
+  return {
+    fact: Object.freeze({
+      ...fact,
+      consensus: Object.freeze({
+        value: backup.consensus,
+        // 出处是商业源的问卷，与主源同一档；来源名由 `fact.source` 决定，这里不写句子。
+        provenance: 'source-survey' as const,
+        asOf: backup.observedAt
+      })
+    })
+  }
 }

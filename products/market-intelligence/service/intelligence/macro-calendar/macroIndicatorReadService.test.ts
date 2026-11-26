@@ -45,7 +45,10 @@ type LegacySeed = Readonly<{
   scheduledAt: string
   actual?: string
   previous?: string
+  /** 来源问卷的预期原文（只有「借备源预期」那条路会读它）。 */
+  consensus?: string
   locale?: string
+  lastSeenAt?: string
 }>
 
 async function withRepository(run: (input: Readonly<{
@@ -69,13 +72,15 @@ async function withRepository(run: (input: Readonly<{
         storage.database.prepare(`insert into mi_macro_calendar_market_event_observations
           (observation_id, collection_id, provider_id, descriptor_id, locale, source_event_id, identity_state,
            market_fact_key, indicator_id, event_kind, display_name, country_code, importance, scheduled_date,
-           scheduled_at, provider_actual_json, provider_previous_json, business_snapshot_hash, caveats_json,
-           schema_version, candidate_key)
-          values (?, 'c', '0xrouter', 'd', ?, 's', 'unverified', 'fact', ?, 'economic-indicator', ?, 'US', 'high', ?, ?, ?, ?, 'h', '[]', 1, ?)`)
+           scheduled_at, provider_actual_json, provider_previous_json, consensus_json, last_seen_at,
+           business_snapshot_hash, caveats_json, schema_version, candidate_key)
+          values (?, 'c', '0xrouter', 'd', ?, 's', 'unverified', 'fact', ?, 'economic-indicator', ?, 'US', 'high', ?, ?, ?, ?, ?, ?, 'h', '[]', 1, ?)`)
           .run(`${row.indicatorId}-${row.scheduledAt}-${row.locale ?? 'zh'}`, row.locale ?? 'zh', row.indicatorId,
             `row ${row.indicatorId}`, row.scheduledDate, row.scheduledAt,
             row.actual === undefined ? null : JSON.stringify({ displayValue: row.actual }),
             row.previous === undefined ? null : JSON.stringify({ displayValue: row.previous }),
+            row.consensus === undefined ? null : JSON.stringify({ displayValue: row.consensus }),
+            row.lastSeenAt ?? null,
             `${row.indicatorId}-${row.scheduledAt}-${row.locale ?? 'zh'}`)
       }
     })
@@ -324,4 +329,77 @@ describe('parseSourceNumber', () => {
   it.each([undefined, '', '—', 'n/a', '1.2B'])('returns undefined for %s instead of 0', (display) => {
     expect(parseSourceNumber(display)).toBeUndefined()
   })
+})
+
+/**
+ * **借备源预期**（用户 2026-11 拍板，Chief 2026-11-27 落地）。
+ *
+ * 卡片格的四个 PCE 码走季调；0xRouter 那条「未季调」行（9312）带问卷预期 3.2%。判据不是
+ * 「两条序列等值」（两期样本证明不了），而是**每次现场比实际值**：备源自己的实际值与卡片显示的
+ * 实际值按显示精度完全相等才借；对不上就不借、不出标记，只记一条日志（理由走闭集）。
+ */
+const standardPce = (metricKey: string): readonly {
+  period?: string; releasedAt: string; observedAt: string; providerId: string; actual: string
+}[] => {
+  const actual: Record<string, string> = {
+    'US.PCE.SA.YOY': '3.8%',
+    'US.PCE.SA.MOM': '0.3%',
+    'US.CORE_PCE.SA.YOY': '3.3%',
+    'US.CORE_PCE.SA.MOM': '0.3%'
+  }
+  const value = actual[metricKey]
+  return value === undefined
+    ? []
+    : [{
+        period: '2026-10', releasedAt: '2026-11-25T13:30:00.000Z',
+        observedAt: '2026-11-26T00:27:42.000Z', providerId: 'macro-calendar-fred', actual: value
+      }]
+}
+
+describe('macroIndicatorReadService · 借备源预期', () => {
+  const asOfAfterPce = '2026-11-26T00:40:00.000Z'
+
+  it('borrows the survey expectation from the registered 0xRouter row when the actual values agree', async () => {
+    await withRepository(async ({ repository, seedLegacy }) => {
+      seedLegacy({
+        indicatorId: '9312', scheduledDate: '2026-11-25', scheduledAt: '2026-11-25T13:30:00.000Z',
+        actual: '3.3%', consensus: '3.2%', lastSeenAt: '2026-11-26T00:27:45.000Z'
+      })
+      const facts = await factsOf(createMacroIndicatorReadService(repository, {
+        readStandardActual: (metricKey) => standardPce(metricKey)
+      }).read({ asOf: asOfAfterPce }))
+
+      const corePce = facts['US.CORE_PCE.SA.YOY']!
+      expect(corePce.value).toBe(3.3)
+      expect(corePce.period).toBe('2026-10')
+      // 借来的预期：值与观测时刻都来自**那一条**备源观测。
+      expect(corePce.consensus).toEqual({
+        value: 3.2, provenance: 'source-survey', asOf: '2026-11-26T00:27:45.000Z'
+      })
+      // 只借给登记过的那一格，别的码不受影响。
+      expect(facts['US.PCE.SA.YOY']!.consensus).toBeUndefined()
+    })
+  })
+
+  it('does not borrow when the backup actual disagrees: no mark, and the closed-set reason is logged once', async () => {
+    await withRepository(async ({ repository, seedLegacy }) => {
+      // 备源自己的实际值改成 3.4%：万一未季调与季调真不一样，两条实际值先打架，标记自动不出现。
+      seedLegacy({
+        indicatorId: '9312', scheduledDate: '2026-11-25', scheduledAt: '2026-11-25T13:30:00.000Z',
+        actual: '3.4%', consensus: '3.2%', lastSeenAt: '2026-11-26T00:27:45.000Z'
+      })
+      const rejections: unknown[] = []
+      const facts = await factsOf(createMacroIndicatorReadService(repository, {
+        readStandardActual: (metricKey) => standardPce(metricKey),
+        logBackupExpectationRejection: (input) => rejections.push(input)
+      }).read({ asOf: asOfAfterPce }))
+
+      expect(facts['US.CORE_PCE.SA.YOY']!.consensus).toBeUndefined()
+      expect(rejections).toEqual([{
+        metricKey: 'US.CORE_PCE.SA.YOY', period: '2026-10', indicatorId: '9312',
+        reason: 'backup-actual-mismatch'
+      }])
+    })
+  })
+
 })

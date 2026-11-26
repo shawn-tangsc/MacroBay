@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
+import { IndicatorCards, chipText, type IndicatorCardGroup } from './IndicatorCards'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
@@ -328,5 +328,30 @@ describe('the default page follows whether this period has a market', () => {
     // 还没读完：先画等待态（下一期那页的加载态），不抢先切到已发布页。
     await renderCards({})
     expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+})
+
+/**
+ * **预期差那一格的判据**（用户 2026-11 拍板：PCE 预期有值就必须出高低标记）。
+ *
+ * 标记只由事实里的 `consensus` 决定——服务层「借备源预期」对不上实际值时不写共识，
+ * 那一格就渲染不出「高于/低于预期」。这条断言的是**标记本身出不出来**，不是「日志调了一次」。
+ */
+describe('预期差标记', () => {
+  const row = { metricKey: 'US.CORE_PCE.SA.YOY' as const, label: text.cardRows.coreYoy, kind: 'yoy' as const }
+  const fact: MacroIndicatorCardFact = {
+    metricKey: 'US.CORE_PCE.SA.YOY', state: 'provided', period: '2026-10', value: 3.3, unit: 'percent'
+  }
+
+  it('does not draw a mark when the fact carries no expectation', () => {
+    expect(chipText(fact, row, text)).toBeUndefined()
+  })
+
+  it('draws the mark from the fact expectation, which the backup gate only fills when the actual values agree', () => {
+    const chip = chipText({
+      ...fact,
+      consensus: { value: 3.2, provenance: 'source-survey', asOf: '2026-11-26T00:27:45.000Z' }
+    }, row, text)
+    expect(chip).toEqual({ label: `+0.1pp · ${text.cardFace.chipUp}`, tone: 'up' })
   })
 })

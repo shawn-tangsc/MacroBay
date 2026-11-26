@@ -24,7 +24,7 @@ import type { MacroCalendarRepository } from '../intelligence/macro-calendar/mac
  */
 export function wireMacroIndicatorReadings(input: Readonly<{
   register: ProductIpcRegistrar
-  repository: Pick<MacroCalendarRepository, 'readLatestReleaseForMetric'>
+  repository: Pick<MacroCalendarRepository, 'readLatestReleaseForMetric' | 'readBackupExpectationRow'>
   database: DatabaseSync
   /** 模块的出口：FRED 的 key 由它加上，这里不碰凭据本身。 */
   fetchText: (url: string, sourceId: string) => Promise<string>

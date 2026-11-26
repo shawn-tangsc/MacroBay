@@ -1,15 +1,18 @@
 import {
   MACRO_INDICATOR_CARD_KEYS, legacyIndicatorIdsByMetricKey, narwhalMeasuresByMetricKey,
   resolveMacroIndicatorFacts,
+  type MacroIndicatorBackupExpectationRejection,
   type MacroIndicatorCardFact, type MacroIndicatorCardGap, type MacroIndicatorCardKey,
   type MacroIndicatorCardRow
 } from './macroIndicatorCardFacts'
+import { periodOfLegacy, withBackupExpected } from './macroIndicatorBackupExpectation'
 import {
   planMacroIndicatorCardPeriods, type MacroIndicatorCardPeriodPlan, type MacroIndicatorPeriodValue
 } from './macroIndicatorCardPeriodGate'
 import { applyOfficialYoY, type FredYoYReading } from './fredIndicatorYoY'
 import type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './macroCalendarRepository'
 import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
+import { parseSourceNumber } from './macroIndicatorSourceNumber'
 import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
 import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseContracts'
 
@@ -20,7 +23,8 @@ import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseCon
  * 不另判一次「哪一行算这个指标」——身份来自两张既有映射表（`narwhalMeasureMetricKeys`、
  * `zeroXRouterIndicatorIdentities`），期次来自既有的 `zeroXRouterCanonicalIdentity`。
  */
-export type MacroIndicatorReadRepository = Pick<MacroCalendarRepository, 'readLatestReleaseForMetric'>
+export type MacroIndicatorReadRepository = Pick<MacroCalendarRepository,
+  'readLatestReleaseForMetric' | 'readBackupExpectationRow'>
 
 /**
  * 卡片读数只接受**规范 UTC 毫秒时刻**：别的形状（`2026-11-13` 这种只有日期的）会让
@@ -78,6 +82,18 @@ export type MacroIndicatorReadDependencies = Readonly<{
    * 只从标准表取；不注入就没有这一档，卡上按原来的「未提供」走，不猜。
    */
   readCardGap?: (metricKey: string, asOf: string) => MacroIndicatorCardGap | undefined
+  /**
+   * **备源预期不借**的那一条日志（用户 2026-11 拍板：只记不显示）。
+   *
+   * 写在服务层、每次读记一次——**不许放进渲染层**：卡片每次重绘都会跑，放渲染层会一天刷几千条，
+   * 真出问题时反而被淹没。理由用闭集枚举（`MacroIndicatorBackupExpectationRejection`）。
+   */
+  logBackupExpectationRejection?: (input: Readonly<{
+    metricKey: string
+    period: string | undefined
+    indicatorId: string
+    reason: MacroIndicatorBackupExpectationRejection
+  }>) => void
 }>
 
 export type MacroIndicatorReadService = Readonly<{
@@ -138,9 +154,21 @@ export function createMacroIndicatorReadService(
       const withPeriod = ladderByKey === undefined
         ? withStandard
         : applyPeriodPlans(withStandard, planMacroIndicatorCardPeriods({ facts: withStandard, ladder: ladderByKey }), ladderByKey)
+      /**
+       * **借备源预期**：放在期次闸之后——比的是「卡片最终显示的那个实际值」和它在哪一期，
+       * 不是闸门之前的中间值（闸门可能把整卡退回上一期，那时期次也要跟着对）。
+       */
+      const withBackupExpectation = withPeriod.map((fact) => withBackupExpected({
+        fact,
+        readRow: (indicatorId, scheduledDate) => repository.readBackupExpectationRow({
+          indicatorId, ...(scheduledDate === undefined ? {} : { scheduledDate }), asOf
+        }),
+        ...(dependencies.logBackupExpectationRejection === undefined
+          ? {} : { log: dependencies.logBackupExpectationRejection })
+      }))
       return dependencies.nextReleaseFor === undefined
-        ? withPeriod
-        : await Promise.all(withPeriod.map((fact) => withNextRelease(fact, dependencies, asOf)))
+        ? withBackupExpectation
+        : await Promise.all(withBackupExpectation.map((fact) => withNextRelease(fact, dependencies, asOf)))
     }
   }
 }
@@ -374,15 +402,6 @@ function toLegacyRow(
 }
 
 /** 期次只从既有身份函数取：`2026-11-10` 那次 CPI 发布的身份属于 `2026-10`。 */
-function periodOfLegacy(legacy: readonly MacroCalendarLegacyMetricRow[]): string | undefined {
-  for (const row of legacy) {
-    const identity = zeroXRouterCanonicalIdentity({
-      countryCode: row.countryCode, indicatorId: row.indicatorId, scheduledAt: row.scheduledAt
-    })
-    if (identity !== undefined) return identity.periodKey
-  }
-  return undefined
-}
 
 /**
  * 上期值：旧源在**发布当时**给的那个数。
@@ -402,18 +421,8 @@ function unitOfMeasure(release: NarwhalReleaseRow, metricKey: string): 'percent'
   return value?.unit === undefined ? undefined : unitByNarwhalUnit[value.unit]
 }
 
-/**
- * 来源原文里的数：`"165"`、`"3.7%"`、`"+29K"`、`"-18"`。
- *
- * 解析不出就返回 undefined——**不把看不懂的字符串读成 0**。
- */
-export function parseSourceNumber(display: string | undefined): number | undefined {
-  if (display === undefined) return undefined
-  const cleaned = display.replace(/[\s,%＋+]/g, '').replace(/[Kk]$/, '')
-  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return undefined
-  const value = Number(cleaned)
-  return Number.isFinite(value) ? value : undefined
-}
+/** 来源原文里的数：实现只有一处（`macroIndicatorSourceNumber`），这里转出给既有调用方。 */
+export { parseSourceNumber }
 
 function unitOfDisplay(display: string | undefined): 'percent' | 'thousands' | undefined {
   if (display === undefined) return undefined

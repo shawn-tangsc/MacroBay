@@ -20,6 +20,7 @@ const DAY_MS = 24 * HOUR_MS
 
 // 行量纲的唯一定义在数据层（分组表所在模块），这里只引用，不另立一份。
 import type { MacroIndicatorRowKind } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
+import { formatIndicatorCardValue } from '../../../contracts/macro/macroIndicatorCardDisplay'
 type IndicatorRowKind = MacroIndicatorRowKind
 
 export type IndicatorRow = Readonly<{ metricKey: MacroIndicatorCardKey; label: string; kind: IndicatorRowKind }>
@@ -372,7 +373,7 @@ function stateLine(input: Readonly<{
 }
 
 /** 预期差那一格：方向只有三种，`0.0pp` 是「正好」不是「没有」。 */
-function chipText(
+export function chipText(
   fact: MacroIndicatorCardFact | undefined,
   row: IndicatorRow,
   text: MacroIndicatorDrawerText
@@ -447,13 +448,13 @@ function countdownTag(
   return { label: text.countdown.minutes.replace('{minutes}', String(countdown.minutes)), tier: 'imminent' }
 }
 
-/** 值：人数类带号（+165K），年率与失业率不带正号，月率与时薪带正负号。 */
-function formatValue(value: number, kind: IndicatorRowKind): string {
-  if (kind === 'change') return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(Math.round(value))}K`
-  const size = Math.abs(value).toFixed(1)
-  if (kind === 'yoy' || kind === 'rate') return `${value < 0 ? '−' : ''}${size}%`
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${size}%`
-}
+/**
+ * 值：人数类带号（+165K），年率与失业率不带正号，月率与时薪带正负号。
+ *
+ * 实现在契约层（`formatIndicatorCardValue`）：服务侧「借备源预期」的比对必须与这里同一个
+ * 四舍五入，否则 .x5 边界上两边会分叉（用户 2026-11 拍板）。
+ */
+const formatValue = formatIndicatorCardValue
 
 /** 预期差：百分比用 pp、人数用 K；`0` 写 `0.0pp` 且不带符号（它表示「正好」）。 */
 function formatDiff(diff: number, kind: IndicatorRowKind): string {
