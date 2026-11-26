@@ -112,7 +112,9 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
         // （2026 的 12 行就是这样）。
         const stateOk = (scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok'
         // 只有启动补名那一轮才查「有没有名字」；日常作业沿用「ok 就算新鲜」，0 请求那条口径保住。
-        const missingNames = stateOk && backfillNames
+        // 只查交易所那一路：联邦假日那一路的名字是解析器硬要求（`textOf(row.name)`，缺了就整批拒收），
+        // 恒为 0，去数它只是白花的查询；真出现无名行时也不该把联邦那一路拖进「待补」的语义。
+        const missingNames = stateOk && backfillNames && scope.scopeKind === 'exchange'
           ? countCalendarDayNotesWithoutName(deps.database, year, scope.scopeKind, scope.scopeCode)
           : 0
         const fresh = stateOk && missingNames === 0
