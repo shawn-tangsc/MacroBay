@@ -4,10 +4,11 @@ import { optionsExpirySourceState } from '../../wiring/calendarReadings'
 import { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macro-calendar/macroCalendarSchema'
 import { readOptionsExpiryPageEntries } from '../macro-calendar/options-expiry/optionsExpiryPageRead'
-import type { OptionsExpirySnapshot } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import type { OptionsExpirySnapshot, OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import type { DeribitOptionInstrument, DeribitOptionQuote } from './optionSkewPolicy'
 import { writeOptionsExpirySnapshots, purgeOptionsExpirySnapshots, readLatestOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { readOptionsExpiryMonthSchedule, writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewPointStore } from './optionSkewPointStore'
@@ -147,10 +148,10 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
  */
 const MONTHLY_EXPIRY_MS = Date.parse(`${DAY}T08:00:00.000Z`)
 
-function monthlyChain(): Readonly<{ instruments: DeribitOptionInstrument[]; quotes: DeribitOptionQuote[] }> {
+function monthlyChain(expiryMs: number = MONTHLY_EXPIRY_MS): Readonly<{ instruments: DeribitOptionInstrument[]; quotes: DeribitOptionQuote[] }> {
   const contracts = [
-    { instrumentName: `BTC-${DAY}-60000-C`, expiryMs: MONTHLY_EXPIRY_MS, strike: 60_000, optionType: 'call' as const, contractSize: 1, settlementPeriod: 'month' },
-    { instrumentName: `BTC-${DAY}-60000-P`, expiryMs: MONTHLY_EXPIRY_MS, strike: 60_000, optionType: 'put' as const, contractSize: 1, settlementPeriod: 'month' }
+    { instrumentName: `BTC-${DAY}-60000-C`, expiryMs, strike: 60_000, optionType: 'call' as const, contractSize: 1, settlementPeriod: 'month' },
+    { instrumentName: `BTC-${DAY}-60000-P`, expiryMs, strike: 60_000, optionType: 'put' as const, contractSize: 1, settlementPeriod: 'month' }
   ]
   const quotes = contracts.map((contract) => ({
     instrumentName: contract.instrumentName, markIv: 50, bidPrice: 0.01, askPrice: 100,
@@ -163,7 +164,7 @@ function runtimeWith(input: {
   store: OptionSkewPointStore
   snapshot: DeribitChainSnapshot
   logs: string[]
-  expirySnapshots?: Readonly<{ write: (rows: readonly OptionsExpirySnapshot[]) => number; purge: (today: string) => number }>
+  expirySnapshots?: Readonly<{ write: (rows: readonly OptionsExpirySnapshot[]) => number; writeMonths: (months: readonly OptionsExpirySourceMonth[], observedAt: string) => number; purge: (today: string) => number }>
 }) {
   return createOptionSkewRuntime({
     jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
@@ -199,6 +200,7 @@ describe('到期规模：一轮采集跑完，表里该有一行', () => {
         logs,
         expirySnapshots: {
           write: (rows) => writeOptionsExpirySnapshots(storage.database, rows, optionsExpirySnapshotPolicy.sourceId),
+          writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(storage.database, months, observedAt, optionsExpirySnapshotPolicy.sourceId),
           purge: (today) => purgeOptionsExpirySnapshots(storage.database, today)
         }
       })
@@ -232,6 +234,7 @@ describe('到期规模：一轮采集跑完，表里该有一行', () => {
       logs,
       expirySnapshots: {
         write: () => { throw new Error('database is locked') },
+        writeMonths: () => 0,
         purge: () => 0
       }
     })
@@ -248,5 +251,45 @@ describe('到期规模：一轮采集跑完，表里该有一行', () => {
 
     await runtime.run(NOW_MS)
     expect(logs.some((line) => line.includes('no database wired'))).toBe(true)
+  })
+})
+
+describe('源优先、规则兜底：采集这一轮记什么', () => {
+  it('stores the source’s monthly instant and reports exactly one difference line with both ends', async () => {
+    const store = realStore()
+    await store.load()
+    const storage = createMacroCalendarSqlite(':memory:')
+    migrateMacroCalendarSchema(storage.database)
+    const logs: string[] = []
+    try {
+      // 源把 2026-12 的月度到期报成 07:30Z；规则是 08:00Z。
+      const runtime = runtimeWith({
+        store,
+        snapshot: {
+          state: 'available', ...buildOptionSkewChainFixture(),
+          chains: [{ currency: 'BTC' as const, ...monthlyChain(MONTHLY_EXPIRY_MS - 30 * 60 * 1_000) }],
+          missingCurrencies: ['ETH'] as const,
+          observedAt
+        },
+        logs,
+        expirySnapshots: {
+          write: (rows) => writeOptionsExpirySnapshots(storage.database, rows, optionsExpirySnapshotPolicy.sourceId),
+          writeMonths: (months, at) => writeOptionsExpiryMonthSchedule(storage.database, months, at, optionsExpirySnapshotPolicy.sourceId),
+          purge: (today) => purgeOptionsExpirySnapshots(storage.database, today)
+        }
+      })
+
+      await runtime.run(NOW_MS)
+
+      // 源给了就以源为准：日程表里存的是 07:30Z，不是规则值。
+      expect(readOptionsExpiryMonthSchedule(storage.database)).toEqual([
+        { month: '2026-12', expiryDate: DAY, scheduledAt: `${DAY}T07:30:00.000Z` }
+      ])
+      // 不一致只报一条，两端值都在——这是「只报不删」的可见面。
+      const lines = logs.filter((line) => line.includes('options-expiry.schedule-difference'))
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(`${DAY}T08:00:00.000Z`)
+      expect(lines[0]).toContain(`${DAY}T07:30:00.000Z`)
+    } finally { storage.close() }
   })
 })

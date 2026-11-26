@@ -4,7 +4,8 @@ import { computeOptionSkew } from './optionSkewCalculator'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
-import { aggregateOptionsExpiries, type OptionsExpirySnapshot } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { aggregateOptionsExpiries, readOptionsExpirySourceMonths, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '../macro-calendar/options-expiry/optionsExpirySchedule'
 
 export type OptionSkewRunResult =
   | Readonly<{ state: 'disabled' }>
@@ -51,6 +52,8 @@ export function createOptionSkewRuntime(deps: {
    */
   expirySnapshots?: Readonly<{
     write: (snapshots: readonly OptionsExpirySnapshot[]) => number
+    /** 源给的月度日程（一个月一行）。`observedAt` 是本轮读数时刻，写进来源留痕。 */
+    writeMonths: (months: readonly OptionsExpirySourceMonth[], observedAt: string) => number
     purge: (today: string) => number
   }>
 }): OptionSkewRuntime {
@@ -120,7 +123,7 @@ export function createOptionSkewRuntime(deps: {
       log({ level: 'warn', message: 'Options expiry snapshots skipped: no database wired.' })
       return
     }
-    let stage: 'aggregate' | 'write' | 'purge' = 'aggregate'
+    let stage: 'aggregate' | 'months' | 'write' | 'purge' = 'aggregate'
     try {
       const chains = snapshot.chains.map((chain) => ({
         currency: chain.currency,
@@ -139,6 +142,23 @@ export function createOptionSkewRuntime(deps: {
           ...(quote.underlyingPrice === undefined ? {} : { underlyingPrice: quote.underlyingPrice })
         }))
       }))
+      /**
+       * **源说每个月哪天几点**（用户 2026-11-26 拍）：先落这份日程，再写规模。
+       * 日程与规模分开存：一个月的合约缺面值/缺摘要时，规模侧会丢，但「这个月哪天到期」照样是真的。
+       */
+      const months = readOptionsExpirySourceMonths(chains)
+      stage = 'months'
+      sink.writeMonths(months, snapshot.observedAt)
+      /**
+       * 源与规则对不上就记一条（只报不删）：两端值都在，是「日期挪了」还是「时刻挪了」一眼看出。
+       * 判据只有 `mergeOptionsExpirySchedule` 一份，这条日志是它的输出，不是第二套比较。
+       */
+      const afterDay = utcDayOf(snapshot.observedAt)
+      if (afterDay !== undefined) {
+        for (const difference of optionsExpiryScheduleDifferences({ afterDay, source: months })) {
+          log({ level: 'warn', message: JSON.stringify(optionsExpiryScheduleDifferenceLine(difference)) })
+        }
+      }
       const aggregation = aggregateOptionsExpiries(chains)
       stage = 'write'
       const written = sink.write(aggregation.snapshots)

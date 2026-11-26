@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   aggregateOptionsExpiries,
+  readOptionsExpirySourceMonths,
   type OptionsExpiryChain,
   type OptionsExpiryContract,
   type OptionsExpiryQuote
@@ -98,15 +99,26 @@ describe('monthly expiry aggregation (R46 §5)', () => {
     expect(snapshot?.notionalUsd).toBeNull()
   })
 
-  it('drops a month contract outside the 08:00Z window and one without a usable size', () => {
-    const late = contract({ instrumentName: 'BTC-LATE', expiryMs: MONTH_MS + 2 * 60 * 60 * 1_000 })
+  it('takes the source’s expiry instant instead of the 08:00Z rule, and only drops the unusable size', () => {
+    // 源把这一档挪到 07:30Z（用户 2026-11-26 拍：时刻以源为准）。旧实现按 08:00Z±10 分钟卡窗，
+    // 这一条会被判成「窗口外」整档消失——那正是「源改了时刻 → 读者以为这个月没有到期」。
+    const moved = contract({ instrumentName: 'BTC-MOVED', expiryMs: MONTH_MS - 30 * 60 * 1_000 })
     const noSize = contract({ instrumentName: 'BTC-NOSIZE', contractSize: 0 })
     const { snapshots, dropped } = aggregateOptionsExpiries([chain({
-      contracts: [late, noSize],
-      quotes: [quote('BTC-LATE', 10, 60_000), quote('BTC-NOSIZE', 10, 60_000)]
+      contracts: [moved, noSize],
+      quotes: [quote('BTC-MOVED', 10, 60_000), quote('BTC-NOSIZE', 10, 60_000)]
     })])
-    expect(snapshots).toHaveLength(0)
-    expect(dropped.outsideExpiryWindow).toBe(1)
+    expect(snapshots).toHaveLength(1)
+    expect(snapshots[0]?.expiryDate).toBe('2026-11-27')
     expect(dropped.noContractSize).toBe(1)
+  })
+
+  it('reports what the source says each month expires at, ignoring size and quotes', () => {
+    const moved = contract({ instrumentName: 'BTC-MOVED', expiryMs: MONTH_MS - 30 * 60 * 1_000 })
+    const noSize = contract({ instrumentName: 'BTC-NOSIZE2', expiryMs: MONTH_MS - 30 * 60 * 1_000, contractSize: 0 })
+    const day = contract({ instrumentName: 'BTC-DAY', expiryMs: MONTH_MS - 30 * 60 * 1_000, settlementPeriod: 'day' })
+    const months = readOptionsExpirySourceMonths([chain({ contracts: [moved, noSize, day], quotes: [] })])
+    // 一个月一条；缺面值照样有日程；日到期不进主到期。
+    expect(months).toEqual([{ month: '2026-11', expiryDate: '2026-11-27', scheduledAt: '2026-11-27T07:30:00.000Z' }])
   })
 })

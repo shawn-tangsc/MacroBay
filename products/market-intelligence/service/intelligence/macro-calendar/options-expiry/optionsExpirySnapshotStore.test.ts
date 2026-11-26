@@ -22,12 +22,15 @@ function database() {
 }
 
 describe('options expiry snapshot storage', () => {
-  it('creates the table at migration version 23', () => {
+  it('creates the table at migration version 23 (and the month schedule at 24)', () => {
     const storage = database()
     try {
       const versions = (storage.database.prepare('select version from mi_macro_calendar_migrations order by version').all() as { version: number }[])
         .map((row) => row.version)
-      expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23])
+      expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24])
+      // 24 = 源日程表（源优先、规则兜底）：一个月一行，和快照表是两件事。
+      expect(storage.database.prepare("select count(*) n from sqlite_schema where type='table' and name='mi_options_expiry_month_schedule'").get())
+        .toEqual({ n: 1 })
       expect(storage.database.prepare("select count(*) n from sqlite_schema where type='table' and name='mi_options_expiry_snapshots'").get())
         .toEqual({ n: 1 })
     } finally { storage.close() }

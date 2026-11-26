@@ -9,6 +9,7 @@ import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -71,6 +72,9 @@ export function wireOptionSkew(deps: {
     ...(deps.database === undefined ? {} : {
       expirySnapshots: {
         write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
+        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(
+          deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId
+        ),
         purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today)
       }
     })

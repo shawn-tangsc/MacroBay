@@ -101,6 +101,15 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      * - 这张表只有采集侧写；事件行由规则生成，两者只靠 `expiry_date` 关联（§1）。
      */
     execute("create table if not exists mi_options_expiry_snapshots (expiry_date text not null, currency text not null check(currency in ('BTC','ETH')), observed_at text not null, source_provider_id text not null, open_interest_total real, open_interest_calls real, open_interest_puts real, notional_usd real, state text not null check(state in ('available','missing-underlying-price')), primary key (expiry_date, currency, observed_at)); create index if not exists idx_mi_options_expiry_day on mi_options_expiry_snapshots(expiry_date, currency, observed_at desc); insert or ignore into mi_macro_calendar_migrations(version) values (23)")
+    /**
+     * **源说每个月哪天几点到期**（迁移 24，用户 2026-11-26 拍：源优先、规则兜底）。
+     *
+     * - 一个月一行（`month` 主键）：同一轮再写是 upsert，源改了口径只覆盖这一行，不新增。
+     * - 存 `scheduled_at` 整条瞬时：**源把到期挪到 07:30Z，这里就存 07:30Z**，不再套 08:00Z 规则值。
+     * - 没有行就是「源没给这个月」：发起方据此退回规则，不在这里编一个值。
+     * - 只服务**月度主到期**（`settlement_period='month'`）；日/周到期不进这张表。
+     */
+    execute("create table if not exists mi_options_expiry_month_schedule (month text primary key, expiry_date text not null, scheduled_at text not null, observed_at text not null, source_provider_id text not null); insert or ignore into mi_macro_calendar_migrations(version) values (24)")
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }

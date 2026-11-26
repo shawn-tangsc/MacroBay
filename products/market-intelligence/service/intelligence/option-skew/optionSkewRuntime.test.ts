@@ -187,7 +187,7 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
       store,
       client: clientReturning(snapshot),
       isEnabled: async () => true,
-      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, purge: (today) => { purged.push(today); return 0 } }
+      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, writeMonths: () => 0, purge: (today) => { purged.push(today); return 0 } }
     })
     // 这一轮偏斜算不出来（没有 25Δ 括号），但到期规模照写：两条链互不连累。
     expect(await runtime.run(NOW_MS)).toEqual({ state: 'skipped', failureCode: 'no-bracketing-expiry' })
@@ -207,7 +207,7 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
       store,
       client: clientReturning({ state: 'unavailable', failureCode: 'connection-unavailable' }),
       isEnabled: async () => true,
-      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, purge: () => 0 }
+      expirySnapshots: { write: (rows) => { writes.push([...rows]); return rows.length }, writeMonths: () => 0, purge: () => 0 }
     })
     expect(await runtime.run(NOW_MS)).toEqual({ state: 'skipped', failureCode: 'connection-unavailable' })
     expect(writes).toEqual([])

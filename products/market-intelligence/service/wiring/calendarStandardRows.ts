@@ -27,7 +27,9 @@ import { fillStandardSeriesIds } from '../intelligence/macro-calendar/marketCale
 import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/macro-calendar/marketCalendarIntegrityAudit'
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
 import { backfillCalendarImportanceGrades } from '../intelligence/macro-calendar/marketCalendarImportanceGradeBackfill'
-import { writeOptionsExpirySchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
+import { optionsExpiryScheduleDifferenceLine, writeOptionsExpirySchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
+import { readOptionsExpiryMonthSchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
+import type { OptionsExpirySourceMonth } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
 import type { CalendarStandardWriteLayer } from '../intelligence/macro-calendar/calendarStandardWriteLayer'
 
 /**
@@ -363,9 +365,29 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 放在档位回填之前：新写的行当次就能拿到档，不用等下一轮。
    */
   try {
-    const schedule = writeOptionsExpirySchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString() })
+    /**
+     * **源优先、规则兜底**（用户 2026-11-26 拍）。源给的月度日程是上一轮采集写下来的；
+     * 读不出来／还没有（采集没跑、代理不通、源没返回）都退回规则——**这条事件行永远在**。
+     */
+    let sourceMonths: readonly OptionsExpirySourceMonth[] = []
+    let sourceBasis = 'source'
+    try {
+      sourceMonths = readOptionsExpiryMonthSchedule(input.database)
+    } catch (error) {
+      sourceBasis = 'rule'
+      report(`[macro-calendar] 期权到期日程：源日程读不出来，本月全部按规则生成（${(error as Error)?.message ?? 'unknown'}）`)
+    }
+    const schedule = writeOptionsExpirySchedule(input.database, {
+      now: (input.now ?? (() => new Date()))().toISOString(),
+      source: sourceMonths
+    })
     report(`[macro-calendar] 期权到期日程：写 ${schedule.written} 条`
+      + (sourceMonths.length === 0 ? '（源没有月度日程，按规则兜底）' : `（源给 ${sourceMonths.length} 个月，basis=${sourceBasis}）`)
       + (schedule.dates.length === 0 ? '' : `（${schedule.dates[0]!.day} → ${schedule.dates[schedule.dates.length - 1]!.day}）`))
+    // 源与规则对不上：一条一记，两端值都在。**只报不删**——旧行的事另案（日历时序有审计要求）。
+    for (const difference of schedule.differences) {
+      input.log?.('warn', 'options-expiry.schedule-difference', optionsExpiryScheduleDifferenceLine(difference))
+    }
   } catch (error) {
     report(`[macro-calendar] 期权到期日程写入失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
   }
