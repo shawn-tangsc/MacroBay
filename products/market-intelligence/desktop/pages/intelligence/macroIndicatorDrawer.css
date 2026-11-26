@@ -97,6 +97,10 @@
 .mk-dayexpiry__word { color: var(--text); }
 /* 到期时刻（档位详情那一行头）：与规模同一个 meta 档、次级色，数字用等宽数字对齐。 */
 .mk-dayexpiry__at { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 档位详情（点开某一档）：**合并数常显在上面、腿在下面**（界面设计 2026-11-26 定稿）。
+   两块各占满一行（`flex-basis: 100%`），块内仍沿用外面那行 flex 的间距；数字用等宽数字对齐。 */
+.mk-dayexpiry__tier-total { flex-basis: 100%; color: var(--text-strong); font-size: var(--font-body); font-variant-numeric: tabular-nums; }
+.mk-dayexpiry__tier-legs { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 4px 8px; }
 /* 三档小表：在数字块下面另起一段，一行一档（档位名在左、这一档的规模在右），不设表头、不排百分比。
    宽度占满整块是为了换行——它是同一块里的第二行，不是并排的第二列。 */
 .mk-dayexpiry__series { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }

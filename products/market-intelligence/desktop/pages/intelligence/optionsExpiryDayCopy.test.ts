@@ -315,19 +315,22 @@ describe('options expiry tier copy', () => {
     }]
   })
 
-  it('narrows to the clicked tier: its name, its instant, its own two legs', () => {
+  it('narrows to the clicked tier: its merged figure on top, its own two legs below', () => {
     const tier = optionsExpiryTierCopy(day, 'weekly', resolveKey, formatInstant)
-    expect(tier?.label).toBe(calendarText.optionsExpiry.cadence.weekly)
-    expect(tier?.at).toBe('2026-12-04T08:00:00.000Z')
+    if (tier?.state !== 'available') throw new Error('expected an available tier')
+    expect(tier.label).toBe(calendarText.optionsExpiry.cadence.weekly)
+    expect(tier.at).toBe('2026-12-04T08:00:00.000Z')
     // 时刻走调用方给的格式化器，不拿原文拼散文。
-    expect(tier?.expiresAt).toBe(calendarText.optionsExpiry.expiresAt.replace('{time}', 'T(2026-12-04T08:00:00.000Z)'))
-    // 这一档按币种拆开：不是把两币加在一起的那一个数。
-    expect(tier?.legs).toEqual([
+    expect(tier.expiresAt).toBe(calendarText.optionsExpiry.expiresAt.replace('{time}', 'T(2026-12-04T08:00:00.000Z)'))
+    // **合并数常显**（这一档两币相加），腿在它下面：不是只给一个笼统的数。
+    expect(tier.amount).toBe('$2.00B')
+    expect(tier.legs).toEqual([
       { symbol: 'BTC', amount: '$1.60B', share: '看涨 45% · 看跌 55%' },
       { symbol: 'ETH', amount: '$400M', share: '看涨 50% · 看跌 50%' }
     ])
-    // 说明句与当日那一块同一份（范围 / 更早没有记录 / 快照 / 单所口径）。
-    expect(tier?.helpLines).toEqual(day.helpLines)
+    // 说明句与当日那一块同一份（范围 / 更早没有记录 / 快照 / 单所口径）；外链标签也同一把键。
+    expect(tier.helpLines).toEqual(day.helpLines)
+    expect(tier.venueOpen).toBe(calendarText.optionsExpiry.venueOpen)
   })
 
   it('has no tier copy for a tier this day does not have', () => {
@@ -341,8 +344,8 @@ describe('options expiry tier copy', () => {
       series: [{ period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }]
     })
     const tier = optionsExpiryTierCopy(missing, 'daily', resolveKey, formatInstant)
-    expect(tier?.legs).toEqual([])
-    expect(tier?.word).toBe(calendarText.optionsExpiry.notProvided)
+    if (tier?.state !== 'missing-underlying-price') throw new Error('expected a missing-price tier')
+    expect(tier.word).toBe(calendarText.optionsExpiry.notProvided)
   })
 })
 

@@ -73,6 +73,8 @@ export type OptionsExpiryDayCopy = Readonly<{
    * 范围与历史与状态无关，四个状态都带上；后两句只在有数时才有意义。
    */
   helpLines: readonly string[]
+  /** 详情块底那行外链的标签（`venueOpen`：查看期权页）。不带交易所名。 */
+  venueOpen: string
 }>
 
 /**
@@ -94,9 +96,10 @@ export type OptionsExpirySeriesRow = Readonly<{
     /**
      * 这一档**按币种拆开**的腿（BTC → ETH）：点开某一档的详情时读者要看的就是它——那一档里
      * BTC 与 ETH 各自的规模与看涨看跌，而不是两币相加的一个数（Chief 2026-11-26）。
+     * 金额必然有：这一档有数才会有腿，没有「用词代替金额」那一支。
      */
-    btc: OptionsExpiryLeg
-    eth: OptionsExpiryLeg
+    btc: OptionsExpiryTierLeg
+    eth: OptionsExpiryTierLeg
   }>
   | Readonly<{ state: 'missing-underlying-price'; word: string }>
 )
@@ -190,6 +193,7 @@ export function optionsExpiryDayCopy(
       state: entry.state,
       label,
       helpLines: explain,
+      venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
       ...seriesField,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
@@ -204,7 +208,8 @@ export function optionsExpiryDayCopy(
     label,
     legs,
     ...seriesField,
-    helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
+    helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== ''),
+    venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`)
   }
 }
 
@@ -228,16 +233,25 @@ export type OptionsExpiryTierCopy = Readonly<{
   expiresAt: string
   /** 这一档的到期瞬时（ISO）：详情抽屉的播报与 `when` 要用原值，不拿渲染后的句子反解。 */
   at: string
-  /**
-   * 这一档的两条腿，顺序 BTC → ETH。契约是判别联合：`available` 的两条腿**必然都在**，
-   * 缺标的价那一档一条腿都没有（那时只有 `word`）——没有「只带一条腿」的合法形状，
-   * 所以这里也没有「腿缺席时怎么兜」的分支。
-   */
-  legs: readonly OptionsExpiryLeg[]
-  /** 这一档确实没有数时那一个词（与当日合计位同一个词）。 */
-  word?: string
   helpLines: readonly string[]
-}>
+  /** 详情块底那行外链的标签（`venueOpen`：查看期权页）。不带交易所名。 */
+  venueOpen: string
+}> & (
+  | Readonly<{
+    state: 'available'
+    /** 这一档的合并数（两币相加）：详情里**常显**在腿上面，腿在它下面。 */
+    amount: string
+    /**
+     * 这一档按币种拆开的腿，顺序 BTC → ETH。契约是判别联合：`available` 的两条腿**必然都在**，
+     * 所以这里没有「腿缺席时怎么兜」的分支，腿上的金额也必然是数（不是那个词）。
+     */
+    legs: readonly OptionsExpiryTierLeg[]
+  }>
+  | Readonly<{ state: 'missing-underlying-price'; word: string }>
+)
+
+/** 档位详情的一条腿：**金额必然有**（那一档有数才会有腿），没有「词代替金额」这一支。 */
+export type OptionsExpiryTierLeg = Readonly<{ symbol: 'BTC' | 'ETH'; amount: string; share?: string }>
 
 export function optionsExpiryTierCopy(
   day: OptionsExpiryDayCopy,
@@ -257,10 +271,11 @@ export function optionsExpiryTierCopy(
     expiresAt: resolveKey(`${optionsExpiryCopyBase}.expiresAt`).replace('{time}', formatInstant(row.at)),
     at: row.at,
     helpLines: day.helpLines,
-    // 与契约那两支一一对应：有数就有两条腿，缺价就只有那个词（一个数都不出，也不补 0）。
+    venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
+    // 与契约那两支一一对应：有数就是「合并数常显 + 腿在下面」，缺价只有一个词（不补 0）。
     ...(row.state === 'available'
-      ? { legs: [row.btc, row.eth] as const }
-      : { legs: [] as const, word: row.word })
+      ? { state: 'available' as const, amount: row.amount, legs: [row.btc, row.eth] as const }
+      : { state: 'missing-underlying-price' as const, word: row.word })
   }
 }
 
@@ -300,9 +315,25 @@ function seriesRows(
         ? { tier, label, at: row.scheduledAt, state: 'available' as const,
           amount: formatDashboardNotional(row.notionalUsd),
           // 两币各自的腿跟着这一档走：点开那一档要看的正是它们（契约保证加起来等于上面那个数）。
-          btc: legCopy('BTC', row.btc, resolveKey), eth: legCopy('ETH', row.eth, resolveKey) }
+          btc: tierLegOf('BTC', row.btc, resolveKey), eth: tierLegOf('ETH', row.eth, resolveKey) }
         : { tier, label, at: row.scheduledAt, state: 'missing-underlying-price' as const, word: notProvided }
     })
+}
+
+/** 档位详情的一条腿：`available` 的腿一定带金额，所以这里不碰那个词。 */
+function tierLegOf(
+  symbol: 'BTC' | 'ETH',
+  leg: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>,
+  resolveKey: (key: string) => string
+): OptionsExpiryTierLeg {
+  const share = leg.callShare === undefined || leg.putShare === undefined
+    ? undefined
+    : resolveKey(`${optionsExpiryCopyBase}.callsPuts`)
+      .replace('{calls}', String(Math.round(leg.callShare * 100)))
+      .replace('{puts}', String(Math.round(leg.putShare * 100)))
+  return share === undefined
+    ? { symbol, amount: formatDashboardNotional(leg.notionalUsd) }
+    : { symbol, amount: formatDashboardNotional(leg.notionalUsd), share }
 }
 
 function legCopy(

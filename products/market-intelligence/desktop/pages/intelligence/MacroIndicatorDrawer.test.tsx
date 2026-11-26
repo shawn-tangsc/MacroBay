@@ -610,6 +610,60 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 档位详情里**合并数常显、腿在下面**，块底给有数那几个币种的外链（界面设计 2026-11-26）：
+   * 读者第一眼拿到「这一档多少钱」，再往下才是 BTC / ETH 各多少；要点开交易所页面就从块底走。
+   */
+  it('shows the tier merged figure above its legs, with the venue links at the bottom', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [tierRow('day', 700_000_000, at)]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')!
+    // 合并数在腿**上面**：DOM 顺序即阅读顺序。
+    const total = detail.querySelector('[data-expiry-tier-total]')
+    const legs = detail.querySelector('[data-expiry-tier-legs]')
+    expect(total?.textContent).toBe('$700M')
+    expect(total!.compareDocumentPosition(legs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...legs!.querySelectorAll('[data-expiry-leg]')].map((leg) => leg.getAttribute('data-expiry-leg')))
+      .toEqual(['BTC', 'ETH'])
+    // 块底外链：标签是「查看期权页」，两条腿各一个链接，指向该币种的期权页。
+    const venues = detail.querySelector('[data-expiry-venues]')
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues!.querySelectorAll<HTMLAnchorElement>('[data-expiry-venue-link]')].map((link) => link.textContent))
+      .toEqual(['BTC', 'ETH'])
+    expect(venues!.querySelector<HTMLAnchorElement>('[data-expiry-venue-link="BTC"]')?.href)
+      .toBe('https://www.deribit.com/options/BTC')
+  })
+
+  /**
+   * 缺标的价那一档：只出那个词——**没有合并数、没有腿、也没有外链**（点了看不到东西的入口不给）。
+   */
+  it('shows only the word on a missing-price tier: no figure, no legs, no venue links', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 },
+        series: [{ period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')!
+    expect(detail.querySelector('[data-expiry-tier-total]')).toBeNull()
+    expect(detail.querySelector('[data-expiry-tier-legs]')).toBeNull()
+    expect(detail.querySelector('[data-expiry-venues]')).toBeNull()
+    expect(detail.querySelector('[data-expiry-tier-word]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.notProvided)
+  })
+
+  /**
    * 换时区，列表行与详情**一起变**（用户 2026-11-26：同一件事不许两个时刻）。
    * 纽约读 08:00Z 是 03:00：列表写 03:00，详情也得写 03:00，不是写死 UTC 的 08:00。
    */
@@ -683,6 +737,25 @@ describe('key-indicator drawer', () => {
     // 可点的只有那条月档事件行。
     expect(group?.querySelectorAll('button[data-market-event]')).toHaveLength(1)
     expect(group?.textContent ?? '').toContain('期权到期 · 3 条')
+  })
+
+  /**
+   * 月档事件详情那一块**同样**在块底给外链（同一天两个地方两种排法，读者只会以为其中一个错了）。
+   */
+  it('puts the same venue links at the bottom of the month expiry block', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000
+      })
+    })
+    const block = await openExpiryDetail()
+    const venues = block?.querySelector('[data-expiry-venues]')
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues?.querySelectorAll('[data-expiry-venue-link]') ?? []].map((link) => link.textContent))
+      .toEqual(['BTC', 'ETH'])
   })
 
   it('puts the same word on a tier that has no underlying price as on the total', async () => {
