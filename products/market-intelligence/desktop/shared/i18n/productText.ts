@@ -1205,8 +1205,8 @@ mi: miText['zh-CN'],
                与 `minicalMore` 是两把键：不复用同一个键再塞条件（条件在渲染处判）。 */
             minicalMoreCapped: '9+',
             /* 月级到期规模：这轮没读到「全部到期日的总持仓」时，这个月的到期不标重要性。
-               同一件事只有这一个出口：**全仓只有这一把键**（产品 v8 定稿），不许另立第二把，
-               也不许在别处再写一句同义的话。 */
+               同一件事只有这一个出口——**不设** `optionsExpiry.significanceUnknown`（撤过又被加回来过
+               一次，去留以产品 2026-11-26 签字为准：不加），也不许在别处再写一句同义的话。 */
             minicalExpiryScale: { unavailable: '这轮没读到全部到期日的总持仓，所以这个月的到期没有标出哪些更重要。' },
             unifiedDay: { total: '当日共 {count} 条', grouped: '已按类型分组', groupCount: '{type} · {count} 条', empty: '当日暂无事件', timePending: '待定', more: '还有 {count} 条', loading: '加载中', incomplete: '未完整加载', back: '返回当日列表', storageUnavailable: '存储受限，已有数据保留', coverage: '读取范围：{months}（UTC 月，含网格相邻月）；官方每月最多 200 条' },
             calendarPanel: { title: '日历源', configure: '在数据源中配置', loading: '正在加载日历源…', unavailable: '当前面板没有可配置的日历源。', pending: '待接入', enabled: '已启用', disabled: '未启用' },
@@ -3075,8 +3075,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                A separate key from `minicalMore`: never one key plus a condition. */
             minicalMoreCapped: '9+',
             /* Month-level expiry size: when the total open interest across all expiries could not be read,
-               this month's expiries are not marked for importance. One outlet only: this is the single key
-               in the repository (product sign-off v8) — never a second key, never the same sentence elsewhere. */
+               this month's expiries are not marked for importance. One outlet only — no
+               `optionsExpiry.significanceUnknown` (product sign-off 2026-11-26 settles it as absent), never a
+               second key, never the same sentence elsewhere. */
             minicalExpiryScale: { unavailable: 'The total open interest across all expiries was not available this round, so this month\'s expiries are not marked for importance.' },
             unifiedDay: { total: '{count} events today', grouped: 'Grouped by type', groupCount: '{type} · {count} events', empty: 'No events today', timePending: 'TBD', more: '{count} more', loading: 'Loading', incomplete: 'Partially loaded', back: 'Back to day list', storageUnavailable: 'Storage limited; existing data retained', coverage: 'Reading {months} (UTC months, including the grid\'s neighbouring months); up to 200 official events per month' },
             calendarPanel: { title: 'Calendar sources', configure: 'Configure in data sources', loading: 'Loading calendar sources…', unavailable: 'No calendar sources are available for this panel.', pending: 'Pending', enabled: 'Enabled', disabled: 'Disabled' },
