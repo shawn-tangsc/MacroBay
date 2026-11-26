@@ -84,6 +84,27 @@ function depthDamage(text: string): readonly string[] {
   return damage
 }
 
+/**
+ * **图例多两项之后，标题必须先让位**（界面设计 2026-11-26 量出的真实风险）。
+ *
+ * 这一行是 `title + 图例 + 工具` 的 flex：图例 5 项共约 660px，左列窄于约 665px 时，
+ * `h3` 若没有 `min-width: 0` 就不缩，被挤出容器的是工具按钮（`.mk-minical` 是 `overflow: auto`，
+ * 表现是横向滚动条）。判据是结构，不是像素：那条规则必须同时有 min-width / overflow / ellipsis / nowrap。
+ */
+describe('月历标题行：内容变宽时先截标题', () => {
+  it('lets the heading shrink and truncate instead of pushing the tools out', () => {
+    const css = readFileSync(
+      join(desktopRoot, 'pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+    const start = css.indexOf('.mk-minical__h h3 {')
+    expect(start).toBeGreaterThan(-1)
+    const rules = [...css.matchAll(/\.mk-minical__h h3 \{([^}]*)\}/g)].map(match => match[1] ?? '')
+    const merged = rules.join(' ')
+    for (const declaration of ['min-width: 0', 'overflow: hidden', 'text-overflow: ellipsis', 'white-space: nowrap']) {
+      expect(merged, declaration).toContain(declaration)
+    }
+  })
+})
+
 describe('calendar drawer stylesheets', () => {
   it('never leaves a declaration outside a selector (or a stray brace)', () => {
     const problems: string[] = []
