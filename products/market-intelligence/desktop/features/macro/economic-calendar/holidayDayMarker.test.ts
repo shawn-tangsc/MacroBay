@@ -6,11 +6,13 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import {
+  holidayCellWord,
   holidayCopyBase,
   holidayDayMarker,
   holidayDayTypeKey,
   holidayMarkersOffCopy,
   holidayUnreadableMarker,
+  type HolidayCellWord,
   type HolidayDayMarker
 } from './holidayDayMarker'
 
@@ -261,7 +263,8 @@ describe('读不到与源被关掉是两件事，且都不按天画', () => {
 
 describe('假日子句是中性的，连接符是句号', () => {
   const neutralKeys = [key('note.holiday'), key('note.holidayNoName')]
-  const exchangeSentences = [key('note.marketOpen'), key('note.earlyClose'), key('note.lateOpen')]
+  const exchangeSentences = [key('note.marketOpen'), key('note.earlyClose'), key('note.lateOpen'),
+    key('note.closedNamed'), key('note.earlyCloseNamed'), key('note.lateOpenNamed')]
   /** 一天里能拼出来的全部组合：句号拼法下每一段都是自己起句的完整句。 */
   const composed: Array<[string, MarketCalendarDayNote]> = [
     ['holiday only', note({ holiday: { scope: 'USA', name: 'Columbus Day', key: 'k' } })],
@@ -277,6 +280,14 @@ describe('假日子句是中性的，连接符是句号', () => {
     ['closure + holiday', note({
       holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'k' },
       closed: { exchange: 'XNYS', dayType: 'full' }
+    })],
+    ['closure + holiday without name', note({
+      holiday: { scope: 'USA', name: '  ', key: 'k' },
+      closed: { exchange: 'XNYS', dayType: 'full' }
+    })],
+    ['closure + exchange name only', note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Good Friday', key: 'k' }
     })]
   ]
 
@@ -394,5 +405,252 @@ describe('月格短词是主句的压缩，且必须带主体', () => {
 
   it('each word resolves in both languages', () => {
     for (const word of CELL_KEYS) expectLocalized([key(`cell.${word}`)])
+  })
+})
+
+/**
+ * 「联邦名字缺席时，交易所自己的名字顶上」这组（Chief 2026-11-26，界面结论 §3.8）。
+ *
+ * 起因：4-03 耶稣受难日、11-27/12-24 半日市，名字只有**交易所那一路**有；联邦表里没有这一天
+ * （或给了个空名字），于是读者只看到「休市（假日）」——那天的名字其实拿得到。
+ *
+ * 三条硬口径：
+ * 1. **只判有没有，不比对字符串**：7-03 联邦叫 `Independence Day`、交易所叫
+ *    `Independence Day (observed)`，一比对就得写「去后缀再比」这种猜测规则。
+ * 2. 名字 = 联邦名 trim 非空 ? 联邦名 : 交易所名；两个都没有才退回不带名字的句子。
+ * 3. 名字**替掉 `{dayType}`**（不是并排写两个）：主句与月格四词一个字不改，名字只进 ⓘ。
+ */
+describe('联邦名字缺席时，交易所给的名字顶上那一句', () => {
+  const NAMED = ['note.closedNamed', 'note.earlyCloseNamed', 'note.lateOpenNamed'] as const
+  const cellCopy = (language: (typeof LOCALIZED)[number]) =>
+    productText[language].pages.intelligence.portal.calendar.holiday.cell
+  const exchangeNamed = (name: string) => ({ exchange: 'XNYS' as const, name, key: 'k' })
+
+  /** 4-03 耶稣受难日：联邦表里没有这一天，名字只有交易所这一路有。 */
+  const goodFriday = note({
+    closed: { exchange: 'XNYS', dayType: 'full' }, exchangeHoliday: exchangeNamed('Good Friday')
+  })
+
+  it('a closure with only an exchange name says the name, never the day-type word', () => {
+    const marker = holidayDayMarker(goodFriday)!
+    expect(marker.mainKey).toBe(key('closed'))
+    expect(marker.noteSegments).toEqual([{ key: key('note.closedNamed'), params: { name: 'Good Friday' } }])
+    // 名字**替掉** `{dayType}`：这一句里不该再有闭集词的位置，也就不该再交一把 dayType 键。
+    expect(marker.noteDayTypeKey).toBeUndefined()
+    const zh = noteParagraph(marker, 'zh-CN')
+    expect(zh).toBe('纽约证券交易所因 Good Friday 休市。加密交易所 24/7 照常。')
+    expect(zh, '不许再写「（假日）」').not.toContain('（假日）')
+    expect(zh, '左括号后必须紧跟名字').not.toContain('（）')
+    expect(noteParagraph(marker, 'en-US')).toBe(
+      'The New York Stock Exchange is closed for Good Friday. Crypto exchanges run 24/7.'
+    )
+    expect(zh, '占位必须被填掉').not.toContain('{')
+    expectLocalized(usedKeys(marker))
+  })
+
+  it('a half day with an exchange name says the name and the time, and explains the clock once', () => {
+    const marker = holidayDayMarker(note({
+      earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+      exchangeHoliday: exchangeNamed('Day after Thanksgiving')
+    }))!
+    expect(marker.mainKey).toBe(key('earlyCloseAt'))
+    expect(marker.mainParams).toEqual({ time: '13:00' })
+    // 一句说全：名字与钟点在同一句里，所以「交易所当地时间」只出现一次。
+    expect(marker.noteSegments).toEqual([{
+      key: key('note.earlyCloseNamed'), params: { time: '13:00', name: 'Day after Thanksgiving' }
+    }])
+    const zh = noteParagraph(marker, 'zh-CN')
+    expect(zh).toBe('交易时段因 Day after Thanksgiving 缩短，13:00 收盘（交易所当地时间）。加密交易所 24/7 照常。')
+    expect(zh).toContain('13:00')
+    expect(zh.split('交易所当地时间')).toHaveLength(2)
+    const en = noteParagraph(marker, 'en-US')
+    expect(en).toContain('Day after Thanksgiving')
+    expect(en).toContain('13:00')
+    expect(en.split('exchange local time')).toHaveLength(2)
+    expectLocalized(usedKeys(marker))
+  })
+
+  it('the same shape holds for Christmas Eve', () => {
+    const marker = holidayDayMarker(note({
+      earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+      exchangeHoliday: exchangeNamed('Christmas Eve')
+    }))!
+    expect(marker.noteSegments?.[0]?.key).toBe(key('note.earlyCloseNamed'))
+    expect(noteParagraph(marker, 'zh-CN')).toContain('Christmas Eve')
+  })
+
+  it('a delayed open with an exchange name says the name too', () => {
+    const marker = holidayDayMarker(note({
+      lateOpen: { exchange: 'XNYS', openLocal: '10:00' }, exchangeHoliday: exchangeNamed('Day after Thanksgiving')
+    }))!
+    expect(marker.mainKey).toBe(key('lateOpenAt'))
+    expect(marker.noteSegments).toEqual([{
+      key: key('note.lateOpenNamed'), params: { name: 'Day after Thanksgiving' }
+    }])
+    const zh = noteParagraph(marker, 'zh-CN')
+    expect(zh).toBe('纽约证券交易所当天因 Day after Thanksgiving 延后开市（交易所当地时间）。加密 24/7 照常。')
+    expect(zh.split('交易所当地时间')).toHaveLength(2)
+    expectLocalized(usedKeys(marker))
+  })
+
+  /**
+   * 联邦名在的日子**一个字不改**，走原来的 `merged`：名字只出现一次、也不印交易所那一路的
+   * `(observed)`——7-03 就是联邦 `Independence Day` 与交易所 `Independence Day (observed)` 并存。
+   */
+  it('keeps merged when the federal name exists, and never prints the exchange "(observed)" form', () => {
+    const marker = holidayDayMarker(note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      holiday: { scope: 'USA', name: 'Independence Day', key: 'independence_day' },
+      exchangeHoliday: exchangeNamed('Independence Day (observed)')
+    }))!
+    expect(marker.mainKey).toBe(key('closed'))
+    expect(marker.noteSegments).toEqual([{ key: key('note.merged'), params: { name: 'Independence Day' } }])
+    expect(marker.noteDayTypeKey).toBe(key('dayType.holiday'))
+    for (const language of LOCALIZED) {
+      const paragraph = noteParagraph(marker, language)
+      expect(paragraph, language).not.toContain('(observed)')
+      // 同一个名字全文只出现一次（并排写两次就是同一个名字说两遍）。
+      expect(paragraph.split('Independence Day'), language).toHaveLength(2)
+    }
+    expect(noteParagraph(marker, 'zh-CN')).toBe('美国联邦假日：Independence Day。纽约证券交易所休市（假日）。')
+  })
+
+  it('a federal name wins over an exchange name even when they differ in wording', () => {
+    const marker = holidayDayMarker(note({
+      earlyClose: { exchange: 'XNYS', closeLocal: '13:00' },
+      holiday: { scope: 'USA', name: 'Christmas Day', key: 'christmas_day' },
+      exchangeHoliday: exchangeNamed('Christmas Eve')
+    }))!
+    // 联邦优先：ⓘ 仍是「假日句 + 交易所句」两段，交易所那一句里不带名字。
+    expect(marker.noteSegments?.map((segment) => segment.key)).toEqual([key('note.holiday'), key('note.earlyClose')])
+    expect(noteParagraph(marker, 'zh-CN')).toContain('Christmas Day')
+    expect(noteParagraph(marker, 'zh-CN')).not.toContain('Christmas Eve')
+  })
+
+  /**
+   * 名字置空串、再置全空白：**退回不带名字的句子**。空串走到文案里就是「休市（）」，
+   * 全空白会印出一对只有空格的括号——两者都是半个句子。
+   */
+  it('falls back to the name-less sentences when the name is empty or only whitespace', () => {
+    for (const name of ['', '   ']) {
+      const closedMarker = holidayDayMarker(note({
+        closed: { exchange: 'XNYS', dayType: 'full' }, exchangeHoliday: exchangeNamed(name)
+      }))!
+      expect(closedMarker.noteSegments, JSON.stringify(name))
+        .toEqual([{ key: key('note.closed'), params: {} }])
+      expect(closedMarker.noteDayTypeKey, JSON.stringify(name)).toBe(key('dayType.holiday'))
+      const closedParagraph = noteParagraph(closedMarker, 'zh-CN')
+      expect(closedParagraph, JSON.stringify(name)).toBe('纽约证券交易所休市（假日）。加密交易所 24/7 照常。')
+      expect(closedParagraph).not.toContain('（）')
+      expect(closedParagraph).not.toContain('未知')
+      expect(closedParagraph).not.toContain('{')
+
+      const halfDay = holidayDayMarker(note({
+        earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }, exchangeHoliday: exchangeNamed(name)
+      }))!
+      expect(halfDay.noteSegments, JSON.stringify(name))
+        .toEqual([{ key: key('note.earlyClose'), params: { time: '13:00' } }])
+      expect(noteParagraph(halfDay, 'zh-CN'), JSON.stringify(name))
+        .toBe('当天交易时段缩短，13:00 收盘（交易所当地时间）。加密交易所 24/7 照常。')
+    }
+  })
+
+  it('a named half day without a clock time still prints no ⓘ at all', () => {
+    for (const closeLocal of ['', '   ', undefined]) {
+      const marker = holidayDayMarker(note({
+        earlyClose: { exchange: 'XNYS', closeLocal: closeLocal as string },
+        exchangeHoliday: exchangeNamed('Christmas Eve')
+      }))!
+      // 沿用既有规则：没有钟点就没有要解释的东西，ⓘ 整条不出现——名字也一起不出现，不印半句。
+      expect(marker.mainKey, String(closeLocal)).toBe(key('earlyClose'))
+      expect(marker.mainParams).toEqual({})
+      expect(marker.noteSegments, String(closeLocal)).toBeUndefined()
+    }
+  })
+
+  /**
+   * 联邦假日还在、名字却是空的：现在走 `note.merged` 会印出「美国联邦假日：。」——空冒号。
+   * 假日子句降级成 `note.holidayNoName`，交易所那一句照旧，两件事各说各的。
+   */
+  it('keeps the federal clause but drops the colon when the federal name is empty', () => {
+    const marker = holidayDayMarker(note({
+      holiday: { scope: 'USA', name: '   ', key: 'k' },
+      closed: { exchange: 'XNYS', dayType: 'full' }
+    }))!
+    expect(marker.noteSegments?.map((segment) => segment.key))
+      .toEqual([key('note.holidayNoName'), key('note.closed')])
+    expect(marker.noteDayTypeKey).toBe(key('dayType.holiday'))
+    const zh = noteParagraph(marker, 'zh-CN')
+    expect(zh).toBe('美国联邦假日。纽约证券交易所休市（假日）。加密交易所 24/7 照常。')
+    expect(zh, '不许出现空冒号').not.toContain('：。')
+    expect(zh).not.toContain('{')
+    expectLocalized(usedKeys(marker))
+  })
+
+  it('adds the exchange name on that same day without printing the federal colon', () => {
+    const marker = holidayDayMarker(note({
+      holiday: { scope: 'USA', name: '', key: 'k' },
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      exchangeHoliday: exchangeNamed('Good Friday')
+    }))!
+    expect(marker.noteSegments?.map((segment) => segment.key))
+      .toEqual([key('note.holidayNoName'), key('note.closedNamed')])
+    // 带名字的那一句没有 `{dayType}` 占位，就不该再交这把键。
+    expect(marker.noteDayTypeKey).toBeUndefined()
+    expect(noteParagraph(marker, 'zh-CN'))
+      .toBe('美国联邦假日。纽约证券交易所因 Good Friday 休市。加密交易所 24/7 照常。')
+    expectLocalized(usedKeys(marker))
+  })
+
+  /** 联邦名前后带空格：进句子前就 trim，否则会印出「美国联邦假日： Thanksgiving Day」。 */
+  it('trims the federal name before it reaches the sentence', () => {
+    const marker = holidayDayMarker(note({
+      holiday: { scope: 'USA', name: '  Thanksgiving Day  ', key: 'k' },
+      closed: { exchange: 'XNYS', dayType: 'full' }
+    }))!
+    expect(marker.noteSegments).toEqual([{ key: key('note.merged'), params: { name: 'Thanksgiving Day' } }])
+    expect(noteParagraph(marker, 'zh-CN')).toBe('美国联邦假日：Thanksgiving Day。纽约证券交易所休市（假日）。')
+  })
+
+  it('leaves the main sentence, the cell word and the four grid words untouched', () => {
+    const origins: Array<[string, MarketCalendarDayNote, HolidayCellWord, string]> = [
+      ['4-03 Good Friday', goodFriday, 'closed', '美股休市 · 加密照常交易'],
+      ['11-27 half day', note({
+        earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }, exchangeHoliday: exchangeNamed('Day after Thanksgiving')
+      }), 'earlyClose', '美股半日市 · 13:00 收盘'],
+      ['12-24 half day', note({
+        earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }, exchangeHoliday: exchangeNamed('Christmas Eve')
+      }), 'earlyClose', '美股半日市 · 13:00 收盘']
+    ]
+    for (const [label, dayNote, cellWord, mainSentence] of origins) {
+      const marker = holidayDayMarker(dayNote)!
+      expect(fill(resolveProductTextKey('zh-CN', marker.mainKey), marker.mainParams), label).toBe(mainSentence)
+      expect(holidayCellWord(dayNote), label).toBe(cellWord)
+    }
+    // 月格四词一字不改（主句的压缩，主体不省、时刻不带）。
+    expect(cellCopy('zh-CN')).toEqual({
+      closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日'
+    })
+    expect(cellCopy('en-US')).toEqual({
+      closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday'
+    })
+  })
+
+  it('ships all three keys in both languages, with {name} left for the renderer', () => {
+    for (const suffix of NAMED) {
+      for (const language of LOCALIZED) {
+        const sentence = resolveProductTextKey(language, key(suffix))
+        expect(sentence, `${language} ${suffix}`).not.toBe('')
+        expect(sentence, `${language} ${suffix}`).not.toBe(key(suffix))
+        // `{name}` 只由渲染器填：文案里恰好一个占位，不拼字、不预置任何具体名字。
+        expect(sentence.split('{name}'), `${language} ${suffix}`).toHaveLength(2)
+        for (const builtIn of ['Good Friday', 'Thanksgiving', 'Christmas Eve', 'observed']) {
+          expect(sentence, `${language} ${suffix}`).not.toContain(builtIn)
+        }
+      }
+    }
+    // 名字原样交给渲染器：不 trim 出别的词、不加前缀后缀。
+    const marker = holidayDayMarker(goodFriday)!
+    expect(marker.noteSegments?.[0]?.params).toEqual({ name: 'Good Friday' })
   })
 })

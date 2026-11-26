@@ -156,6 +156,25 @@ describe('day notes (R47 §5.1)', () => {
     expect(c.isMarketCalendarPage({ ...page, dayNotes: [{ day: `${input.month}-30`, lateOpen: { exchange: 'XNYS' } }], dayNotesState: 'available' }, input)).toBe(true)
   })
 
+  it('carries the exchange holiday name beside the federal one, never merged into it', async () => {
+    const { c, page } = await base()
+    const withName = (exchangeHoliday: unknown, extra: Record<string, unknown> = {}) =>
+      c.isMarketCalendarPage({ ...page, dayNotesState: 'available',
+        dayNotes: [{ day: `${input.month}-26`, closed: { exchange: 'XNYS', dayType: 'full' }, ...extra, exchangeHoliday }] }, input)
+    // 两个口径并列：联邦的 `holiday` 与交易所的 `exchangeHoliday` 是同一天的两件事，不是一个字段。
+    expect(withName({ exchange: 'XNYS', name: 'Good Friday', key: 'good_friday' })).toBe(true)
+    expect(withName({ exchange: 'XNYS', name: 'Thanksgiving Day', key: 'thanksgiving_day' },
+      { holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } })).toBe(true)
+    // 缺 `key` / 别的交易所 / 空名字 / 多一个键：这四种都是别的来源或另一个口径，不许混进来。
+    expect(withName({ exchange: 'XNYS', name: 'Good Friday' })).toBe(false)
+    expect(withName({ exchange: 'XNAS', name: 'Good Friday', key: 'good_friday' })).toBe(false)
+    expect(withName({ exchange: 'XNYS', name: '', key: 'good_friday' })).toBe(false)
+    expect(withName({ exchange: 'XNYS', name: 'Good Friday', key: 'good_friday', merged: true })).toBe(false)
+    // 没有名字就不要这个键：空串走到文案里就是「休市（）」。
+    expect(c.isMarketCalendarPage({ ...page, dayNotesState: 'available',
+      dayNotes: [{ day: `${input.month}-26`, closed: { exchange: 'XNYS', dayType: 'full' } }] }, input)).toBe(true)
+  })
+
   it('rejects day notes that could be rendered as a different claim', async () => {
     const { c, page } = await base()
     const reject = (dayNotes: unknown, dayNotesState: string) =>

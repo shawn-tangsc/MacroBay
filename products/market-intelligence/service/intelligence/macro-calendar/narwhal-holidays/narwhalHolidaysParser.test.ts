@@ -115,6 +115,54 @@ describe('exchange closures', () => {
     expect(withoutTime?.openLocal).toBeUndefined()
   })
 
+  it('keeps the name the source gave for every closure kind, not just for federal holidays', () => {
+    const parsed = parseNarwhalExchangeClosures(fixture('xnys-2026-closures.json'), { year: 2026, observedAt })
+    if (parsed.state !== 'ok') throw new Error('fixture must parse')
+    const byDay = new Map(parsed.result.notes.map((note) => [note.day, note]))
+    // 4-03 耶稣受难日**只在交易所这一路出现**（联邦表里没有这一天）：没有名字，
+    // 读者就只能看到「纽约证券交易所休市（假日）」——名字是源给的，我们以前只存了联邦那一路。
+    expect(byDay.get('2026-04-03')?.holidayName).toBe('Good Friday')
+    expect(byDay.get('2026-04-03')?.holidayKey).toBe('good_friday')
+    // 两个半日市同样有名字：11-27 感恩节次日、12-24 平安夜。
+    expect(byDay.get('2026-11-27')?.holidayName).toBe('Day after Thanksgiving')
+    expect(byDay.get('2026-11-27')?.holidayKey).toBe('day_after_thanksgiving')
+    expect(byDay.get('2026-12-24')?.holidayName).toBe('Christmas Eve')
+    // 三种 note 都带：`full` 那条既有名字、`early_close` 两条也有。
+    expect(parsed.result.notes.filter((note) => note.noteKind === 'closed').every((note) => note.holidayName !== undefined)).toBe(true)
+    expect(parsed.result.notes.filter((note) => note.noteKind === 'early-close').every((note) => note.holidayName !== undefined)).toBe(true)
+  })
+
+  it('keeps the name on a delayed open too, and leaves the field out when the source gave none', () => {
+    const parsed = parseNarwhalExchangeClosures({
+      mic: 'XNYS', closures: [
+        { date: '2026-12-08', name: 'National Day of Mourning', holiday_key: 'national_day_of_mourning',
+          day_type: 'late_open', status: 'confirmed', opens_at: '10:00' },
+        { date: '2026-12-09', day_type: 'late_open', status: 'confirmed' }
+      ]
+    }, { year: 2026, observedAt })
+    if (parsed.state !== 'ok') throw new Error('body must parse')
+    expect(parsed.result.notes[0]?.holidayName).toBe('National Day of Mourning')
+    expect(parsed.result.notes[0]?.holidayKey).toBe('national_day_of_mourning')
+    // 源没给名字：字段**缺席**，不是一个空串——空串会一路走到文案里变成「休市（）」。
+    expect(Object.hasOwn(parsed.result.notes[1]!, 'holidayName')).toBe(false)
+    expect(Object.hasOwn(parsed.result.notes[1]!, 'holidayKey')).toBe(false)
+  })
+
+  it('reads a blank name or key as absent, and refuses one that is not a string', () => {
+    const parsed = parseNarwhalExchangeClosures({
+      mic: 'XNYS', closures: [
+        { date: '2026-11-27', name: '   ', holiday_key: '', day_type: 'early_close', status: 'confirmed', closes_at: '13:00' }
+      ]
+    }, { year: 2026, observedAt })
+    if (parsed.state !== 'ok') throw new Error('blank name is not a shape change')
+    expect(Object.hasOwn(parsed.result.notes[0]!, 'holidayName')).toBe(false)
+    expect(Object.hasOwn(parsed.result.notes[0]!, 'holidayKey')).toBe(false)
+    // 不是字符串 = 源改了形状，整批拒收（不许猜一个名字）。
+    expect(parseNarwhalExchangeClosures({
+      mic: 'XNYS', closures: [{ date: '2026-11-27', name: 42, day_type: 'full', status: 'confirmed' }]
+    }, { year: 2026, observedAt }).state).toBe('shape-invalid')
+  })
+
   it('refuses another MIC and a changed shape', () => {
     expect(parseNarwhalExchangeClosures({ mic: 'XNAS', closures: [] }, { year: 2026, observedAt }).state).toBe('shape-invalid')
     expect(parseNarwhalExchangeClosures({ closures: [] }, { year: 2026, observedAt }).state).toBe('shape-invalid')

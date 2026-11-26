@@ -81,20 +81,62 @@ function clockOf(value: string | undefined): string | undefined {
   return trimmed === '' ? undefined : trimmed
 }
 
+/**
+ * 这一天的名字：**联邦名优先，联邦名缺席时才用交易所自己的名字**（Chief 2026-11-26）。
+ *
+ * 只判「有没有」、**不比对两个字符串**：7-03 联邦叫 `Independence Day`、交易所叫
+ * `Independence Day (observed)`，一比对就得写「去掉后缀再比」这种靠猜的规则，而两个名字
+ * 恰好相同也只是巧合。空串与全空白都算缺席——那样会印出「休市（）」。
+ */
+function federalHolidayName(note: MarketCalendarDayNote): string | undefined {
+  const name = note.holiday?.name.trim() ?? ''
+  return name === '' ? undefined : name
+}
+
+function exchangeHolidayName(note: MarketCalendarDayNote): string | undefined {
+  const name = note.exchangeHoliday?.name.trim() ?? ''
+  return name === '' ? undefined : name
+}
+
+/**
+ * ⓘ 里「交易所那一句」：名字在场时用带名字的键（名字**替掉** `{dayType}`，不并排写两个），
+ * 缺席时用原来的键。返回 `usesDayType` 是给调用方判「还要不要交 `dayType` 键」用的——
+ * 带名字的句子没有那个占位，多交一把就是悬空参数。
+ */
+function exchangeSegment(
+  unnamedKey: string,
+  namedKey: string,
+  params: HolidayMarkerParams,
+  exchangeName: string | undefined
+): Readonly<{ segment: HolidayNoteSegment; usesDayType: boolean }> {
+  return exchangeName === undefined
+    ? Object.freeze({ segment: Object.freeze({ key: key(unnamedKey), params }), usesDayType: true })
+    : Object.freeze({ segment: Object.freeze({ key: key(namedKey), params: Object.freeze({ ...params, name: exchangeName }) }), usesDayType: false })
+}
+
 /** 半日市 / 延后开市 / 休市 → 一天一条主句；没有交易所事件时才是联邦假日。 */
 export function holidayDayMarker(note: MarketCalendarDayNote | undefined): HolidayDayMarker | undefined {
   if (note === undefined) return undefined
   if (note.closed !== undefined) {
-    const noteDayTypeKey = holidayDayTypeKey(note.closed.dayType)
-    return note.holiday === undefined
-      ? Object.freeze({
+    const federal = federalHolidayName(note)
+    // 联邦名在场：走原来那句「联邦假日 + 休市」，交易所那一路的名字一个都不加（一天只印一个名字）。
+    if (federal !== undefined) {
+      return Object.freeze({
         mainKey: key('closed'), mainParams: Object.freeze({}),
-        ...notes({ key: key('note.closed'), params: {} }), noteDayTypeKey
+        ...notes({ key: key('note.merged'), params: { name: federal } }),
+        noteDayTypeKey: holidayDayTypeKey(note.closed.dayType)
       })
-      : Object.freeze({
-        mainKey: key('closed'), mainParams: Object.freeze({}),
-        ...notes({ key: key('note.merged'), params: { name: note.holiday.name } }), noteDayTypeKey
-      })
+    }
+    // 联邦名缺席（或压根不是联邦假日）：交易所自己的名字顶上，歇的是交易所那一天。
+    const exchange = exchangeSegment('note.closed', 'note.closedNamed', {}, exchangeHolidayName(note))
+    // 联邦假日还在、只是名字是空的：假日子句降级成不带名字的 `holidayNoName`（不出空冒号），
+    // 交易所那一句照旧——两件事各说各的，谁都不替对方下结论。
+    const holiday = holidaySegment(note)
+    return Object.freeze({
+      mainKey: key('closed'), mainParams: Object.freeze({}),
+      ...notes(...(holiday === undefined ? [exchange.segment] : [holiday, exchange.segment])),
+      ...(exchange.usesDayType ? { noteDayTypeKey: holidayDayTypeKey(note.closed.dayType) } : {})
+    })
   }
   const holiday = holidaySegment(note)
   if (note.earlyClose !== undefined) {
@@ -106,10 +148,11 @@ export function holidayDayMarker(note: MarketCalendarDayNote | undefined): Holid
       return Object.freeze({ mainKey: key('earlyClose'), mainParams: Object.freeze({}) })
     }
     // ⓘ 里写明「交易所当地时间」：主句不换算读者时区，这一句是配套，缺它就是歧义。
-    const exchange: HolidayNoteSegment = { key: key('note.earlyClose'), params: { time } }
+    const exchange = exchangeSegment('note.earlyClose', 'note.earlyCloseNamed', { time },
+      federalHolidayName(note) === undefined ? exchangeHolidayName(note) : undefined)
     return Object.freeze({
       mainKey: key('earlyCloseAt'), mainParams: Object.freeze({ time }),
-      ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
+      ...notes(...(holiday === undefined ? [exchange.segment] : [holiday, exchange.segment]))
     })
   }
   if (note.lateOpen !== undefined) {
@@ -119,10 +162,11 @@ export function holidayDayMarker(note: MarketCalendarDayNote | undefined): Holid
     if (time === undefined) {
       return Object.freeze({ mainKey: key('lateOpen'), mainParams: Object.freeze({}) })
     }
-    const exchange: HolidayNoteSegment = { key: key('note.lateOpen'), params: {} }
+    const exchange = exchangeSegment('note.lateOpen', 'note.lateOpenNamed', {},
+      federalHolidayName(note) === undefined ? exchangeHolidayName(note) : undefined)
     return Object.freeze({
       mainKey: key('lateOpenAt'), mainParams: Object.freeze({ time }),
-      ...notes(...(holiday === undefined ? [exchange] : [holiday, exchange]))
+      ...notes(...(holiday === undefined ? [exchange.segment] : [holiday, exchange.segment]))
     })
   }
   if (holiday !== undefined) {

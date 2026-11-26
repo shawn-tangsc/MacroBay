@@ -21,9 +21,12 @@ describe('day notes → page markers', () => {
     expect(projected.dropped).toBe(0)
     expect(projected.notes).toEqual([
       { day: '2026-11-12', holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'day_after_thanksgiving' } },
-      { day: '2026-11-26', closed: { exchange: 'XNYS', dayType: 'full' } },
-      { day: '2026-11-27', earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' } },
-      { day: '2026-11-30', lateOpen: { exchange: 'XNYS', openLocal: '10:00', dayType: 'late_open' } }
+      { day: '2026-11-26', closed: { exchange: 'XNYS', dayType: 'full' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Thanksgiving Day', key: 'day_after_thanksgiving' } },
+      { day: '2026-11-27', earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Thanksgiving Day', key: 'day_after_thanksgiving' } },
+      { day: '2026-11-30', lateOpen: { exchange: 'XNYS', openLocal: '10:00', dayType: 'late_open' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Thanksgiving Day', key: 'day_after_thanksgiving' } }
     ])
   })
 
@@ -32,7 +35,8 @@ describe('day notes → page markers', () => {
       note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close' }),
       note({ day: '2026-11-27' })
     ], '2026-11')
-    expect(projected.notes).toEqual([{ day: '2026-11-27', closed: { exchange: 'XNYS', dayType: 'full' } }])
+    expect(projected.notes).toEqual([{ day: '2026-11-27', closed: { exchange: 'XNYS', dayType: 'full' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Thanksgiving Day', key: 'day_after_thanksgiving' } }])
     // 被丢掉的那一类要能数出来：不是「没有」，是「自相矛盾里取了一条」。
     expect(projected.dropped).toBe(1)
   })
@@ -48,6 +52,50 @@ describe('day notes → page markers', () => {
     ], '2026-11')
     expect(projected.notes).toEqual([])
     expect(projected.dropped).toBe(6)
+  })
+
+  it('carries the exchange holiday name, so a day with no federal holiday still has one', () => {
+    // 4-03 耶稣受难日：联邦表里没有这一天，名字只有交易所这一路有。
+    const goodFriday = calendarDayNotesToPageNotes([
+      note({ day: '2026-04-03', holidayName: 'Good Friday', holidayKey: 'good_friday' })
+    ], '2026-04')
+    expect(goodFriday.notes).toEqual([
+      { day: '2026-04-03', closed: { exchange: 'XNYS', dayType: 'full' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Good Friday', key: 'good_friday' } }
+    ])
+    // 半日市同样带名字：11-27 感恩节次日（13:00 收盘）。
+    const thanksgivingEve = calendarDayNotesToPageNotes([
+      note({ day: '2026-11-27', noteKind: 'early-close', dayType: 'early_close', closeLocal: '13:00',
+        holidayName: 'Day after Thanksgiving', holidayKey: 'day_after_thanksgiving' })
+    ], '2026-11')
+    expect(thanksgivingEve.notes).toEqual([
+      { day: '2026-11-27', earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Day after Thanksgiving', key: 'day_after_thanksgiving' } }
+    ])
+  })
+
+  it('keeps the federal and the exchange name apart — two fields, never one merged word', () => {
+    const projected = calendarDayNotesToPageNotes([
+      note({ scopeKind: 'country', scopeCode: 'USA', noteKind: 'holiday', status: undefined,
+        holidayName: 'Thanksgiving Day', holidayKey: 'thanksgiving_day' }),
+      note({ holidayName: 'Thanksgiving Day', holidayKey: 'thanksgiving_day' })
+    ], '2026-11')
+    // 同一天两个来源各说一遍：数据层两个字段都留着（谁上屏由渲染处按「联邦优先」判一次），
+    // 绝不合成一个 `name` —— 合成之后读者就分不清这个名字是哪个口径给的。
+    expect(projected.notes).toEqual([{
+      day: '2026-11-26',
+      holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Thanksgiving Day', key: 'thanksgiving_day' },
+      closed: { exchange: 'XNYS', dayType: 'full' }
+    }])
+  })
+
+  it('writes no exchange holiday at all when the source gave no name', () => {
+    const projected = calendarDayNotesToPageNotes([
+      note({ day: '2026-11-26', holidayName: undefined, holidayKey: undefined })
+    ], '2026-11')
+    // 缺席，不是 `{ name: '' }`：空名字走到文案里就是「休市（）」。
+    expect(projected.notes).toEqual([{ day: '2026-11-26', closed: { exchange: 'XNYS', dayType: 'full' } }])
   })
 
   it('a country row with an exchange kind is a broken row, not a marker', () => {

@@ -26,6 +26,17 @@ export type MarketCalendarDayNote = Readonly<{
   earlyClose?: Readonly<{ exchange: 'XNYS'; closeLocal: string; dayType?: string }>
   lateOpen?: Readonly<{ exchange: 'XNYS'; openLocal?: string; dayType?: string }>
   holiday?: Readonly<{ scope: 'USA'; name: string; key: string }>
+  /**
+   * **交易所给的假日名**（Chief 2026-11-26）：与联邦的 `holiday` **并列、不许合并**。
+   *
+   * 耶稣受难日只有交易所休市、联邦表里没有这一天；感恩节次日、平安夜是半日市。这些天的名字
+   * 只有源里「交易所闭市」那一路有——以前只存了联邦那一路，读者就只看到「休市（假日）」。
+   *
+   * 两个名字都在的那天（11-26 / 07-03 / 12-25）**两个字段都留**：哪一句上屏由渲染处按
+   * 「联邦名字优先」判一次，数据层不替它丢——丢了之后读者就无从知道那一天还有一种叫法。
+   * 源没给名字时**这个键不出现**（不是一个空串）。
+   */
+  exchangeHoliday?: Readonly<{ exchange: 'XNYS'; name: string; key: string }>
 }>
 /**
  * **期权到期的规模**（R46 §5/§6）：一天一条，与 `dayNotes` 同形，卡片与抽屉读同一份。
@@ -235,9 +246,9 @@ function share(value: unknown): boolean {
 }
 
 function isMarketCalendarDayNote(value: unknown, primitives: MarketCalendarPageFieldPrimitives): value is MarketCalendarDayNote {
-  if (!primitives.exact(value, ['day'], ['closed', 'earlyClose', 'lateOpen', 'holiday'])) return false
+  if (!primitives.exact(value, ['day'], ['closed', 'earlyClose', 'lateOpen', 'holiday', 'exchangeHoliday'])) return false
   if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
-  const present = ['closed', 'earlyClose', 'lateOpen', 'holiday'].filter((key) => Object.hasOwn(value, key))
+  const present = ['closed', 'earlyClose', 'lateOpen', 'holiday', 'exchangeHoliday'].filter((key) => Object.hasOwn(value, key))
   if (present.length === 0) return false
   const exchange = primitives.dayNotes.exchange
   if (Object.hasOwn(value, 'closed')) {
@@ -262,6 +273,12 @@ function isMarketCalendarDayNote(value: unknown, primitives: MarketCalendarPageF
     if (!primitives.exact(value.holiday, ['scope', 'name', 'key'])
       || value.holiday.scope !== primitives.dayNotes.country) return false
     if (!primitives.text(value.holiday.name) || !primitives.text(value.holiday.key)) return false
+  }
+  // 交易所给的假日名：与联邦那个**并列**，各自校验（缺 key、别的交易所、空名字都不合法）。
+  if (Object.hasOwn(value, 'exchangeHoliday')) {
+    if (!primitives.exact(value.exchangeHoliday, ['exchange', 'name', 'key'])
+      || value.exchangeHoliday.exchange !== exchange) return false
+    if (!primitives.text(value.exchangeHoliday.name) || !primitives.text(value.exchangeHoliday.key)) return false
   }
   return true
 }

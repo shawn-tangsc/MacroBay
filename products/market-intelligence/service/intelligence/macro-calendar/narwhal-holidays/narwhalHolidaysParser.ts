@@ -97,8 +97,12 @@ export function parseNarwhalExchangeClosures(body: unknown, input: Readonly<{ ye
       dropped += 1
       continue
     }
+    // 名字与键**三种 note 都要带**（`full` / `early_close` / `late_open`）：源每一行都给了，
+    // 以前只有 `/holidays` 那一路写进 `holidayName`，交易所这半边到读侧就没名字了。
     const shared = { day, scopeKind: 'exchange' as const, scopeCode: narwhalHolidaysPolicy.exchange,
-      dayType, status: status as CalendarDayNoteStatus, observedAt: input.observedAt }
+      dayType, status: status as CalendarDayNoteStatus, observedAt: input.observedAt,
+      ...(holidayKey === undefined ? {} : { holidayKey }),
+      ...(holidayName === undefined ? {} : { holidayName }) }
     if (dayType === 'full') {
       notes.push(Object.freeze({ ...shared, noteKind: 'closed' as const }))
       continue
@@ -129,10 +133,17 @@ function textOf(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
-/** 可选字符串：缺席是 `undefined`，出现了但不是非空字符串就是 `false`（＝形状不认识）。 */
+/**
+ * 可选字符串：缺席是 `undefined`，出现了但不是字符串就是 `false`（＝形状不认识）。
+ *
+ * **空串与纯空白等同缺席**（Chief 2026-11-26）：名字这一列没有值就是没有值——当成形状变化
+ * 整批拒收，等于让源多给一个空格就把整年的休市表打掉；而把它当名字存下来，读侧就会印出
+ * 「休市（）」。所以判空之后返回**原值**（源给了什么就存什么，不做 trim 改写）。
+ */
 function optionalText(value: unknown): string | undefined | false {
   if (value === undefined || value === null) return undefined
-  return typeof value === 'string' && value.trim() !== '' ? value : false
+  if (typeof value !== 'string') return false
+  return value.trim() === '' ? undefined : value
 }
 
 /** 可选当地时刻：缺席是 `undefined`，给了但不合 `HH:MM` 就是 `null`（＝形状不认识）。 */

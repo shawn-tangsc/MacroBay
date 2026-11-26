@@ -1107,7 +1107,7 @@ mi: miText['zh-CN'],
             newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
           },
           calendar: {
-            /* R47 休市标记（界面设计定稿表 v7，本组 24 键）：
+            /* R47 休市标记（界面设计定稿表 v8，本组 27 键）：
                主句三键互斥、一天只出一条；同一天两类都成立时主句取 closed，假日名进 ⓘ。
                `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀。
                **源没给时刻（缺失或空串），整条 ⓘ 不出现**：ⓘ 带的是交易所的钟点，没有钟点就没有
@@ -1121,6 +1121,10 @@ mi: miText['zh-CN'],
                不许 `toUpperCase()` / 拼首字母补大小写，也不许用分号当连接符。
                `note.holiday` 是**中性子句**：不许加「开市 / 休市 / 照常」，那天开不开由交易所句说；
                假日名读不到时用 `note.holidayNoName` 顶替那一句（不带冒号、不带占位），ⓘ 仍是两句。
+               **名字的两个口径不合并**（Chief 2026-11-26）：联邦那一路的名字进 `note.holiday` /
+               `note.merged`；交易所那一路的名字只在**联邦名缺席**时进三个 `*Named` 键，名字**替掉**
+               那个 `{dayType}`（名字严格更具体，两个标签说同一件事）。所以一天最多一个名字，且它
+               出现在说这件事的那一句里。名字原样印、只 trim，不翻译、不加工、不加 `(observed)`。
                `cell.*` 是**月格短词**（只放在日期格那一小行）：每个词都带主体（「美股」/「美国联邦」），
                因为月格里没有地方写「加密照常交易」——光秃秃的「休市」会被加密读者读成全都停了。
                它们是主句的压缩，半日市那个词**不带时刻**。没有 `cell.unreadable`：整年表拉不到时
@@ -1137,6 +1141,7 @@ mi: miText['zh-CN'],
               markersOffNote: '「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。',
               note: {
                 closed: '纽约证券交易所休市（{dayType}）。加密交易所 24/7 照常。',
+                closedNamed: '纽约证券交易所因 {name} 休市。加密交易所 24/7 照常。',
                 holiday: '美国联邦假日：{name}',
                 holidayNoName: '美国联邦假日',
                 marketOpen: '纽约证券交易所照常开市。',
@@ -1144,7 +1149,9 @@ mi: miText['zh-CN'],
                 merged: '美国联邦假日：{name}。纽约证券交易所休市（{dayType}）。',
                 unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
                 earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
-                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
+                earlyCloseNamed: '交易时段因 {name} 缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
+                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。',
+                lateOpenNamed: '纽约证券交易所当天因 {name} 延后开市（交易所当地时间）。加密 24/7 照常。'
               },
               /* 月格那一小行只放这四个词：主句的压缩，主体不省、时刻不带。 */
               cell: { closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日' },
@@ -3039,6 +3046,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               markersOffNote: 'The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.',
               note: {
                 closed: 'The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.',
+                closedNamed: 'The New York Stock Exchange is closed for {name}. Crypto exchanges run 24/7.',
                 holiday: 'US federal holiday: {name}',
                 holidayNoName: 'US federal holiday',
                 marketOpen: 'The New York Stock Exchange trades normally.',
@@ -3046,7 +3054,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 merged: 'US federal holiday: {name}. The New York Stock Exchange is closed ({dayType}).',
                 unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
                 earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
-                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+                earlyCloseNamed: 'The session closes early for {name}, at {time} (exchange local time). Crypto exchanges run 24/7.',
+                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.',
+                lateOpenNamed: 'The New York Stock Exchange opens late that day for {name} (exchange local time). Crypto runs 24/7.'
               },
               cell: { closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday' },
               dayType: { holiday: 'holiday', generic: 'closed' }

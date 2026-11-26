@@ -10,6 +10,9 @@ import type { CalendarDayNote } from './calendarDayNotesModel'
  * 2. **一天一条**：源数据自相矛盾时（同一天 `closed` 与 `early-close` 并存）以 `closed` 为主，
  *    另一条丢弃并计数，不画两条。
  * 3. **`provisional` 不画**：它还没被交易所确认，画出来就是拿「大概是」冒充「是」。
+ * 4. **两个假日名并列、不合并**：联邦的进 `holiday`，交易所给的进 `exchangeHoliday`。同一天两个都在
+ *    （11-26 / 07-03 / 12-25）就都留着——哪一句上屏由渲染处按「联邦优先」判一次（Chief 2026-11-26）；
+ *    在这里先丢掉一个，读者就无从知道这一天还有另一种叫法。
  */
 export function calendarDayNotesToPageNotes(
   notes: readonly CalendarDayNote[],
@@ -21,6 +24,7 @@ export function calendarDayNotesToPageNotes(
     earlyClose?: Readonly<{ exchange: 'XNYS'; closeLocal: string; dayType?: string }>
     lateOpen?: Readonly<{ exchange: 'XNYS'; openLocal?: string; dayType?: string }>
     holiday?: Readonly<{ scope: 'USA'; name: string; key: string }>
+    exchangeHoliday?: Readonly<{ exchange: 'XNYS'; name: string; key: string }>
   }>()
   let dropped = 0
   for (const note of notes) {
@@ -48,6 +52,12 @@ export function calendarDayNotesToPageNotes(
         // `holiday` 出现在交易所口径下是错行：不猜，丢弃。
         dropped += 1
         continue
+      }
+      // 交易所给的名字：与联邦那个字段**并列**（不合并），名字缺席就不挂这个键——空串会一路
+      // 走到文案里变成「休市（）」。只在这一行真的写进了一个标记之后才挂，被丢掉的那条不借名字。
+      if (note.holidayName !== undefined && note.holidayKey !== undefined) {
+        entry.exchangeHoliday = Object.freeze({ exchange: 'XNYS' as const,
+          name: note.holidayName, key: note.holidayKey })
       }
     } else if (note.scopeKind === 'country' && note.scopeCode === 'USA' && note.noteKind === 'holiday') {
       if (note.holidayName === undefined || note.holidayKey === undefined) { dropped += 1; continue }
