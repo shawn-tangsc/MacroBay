@@ -4,6 +4,7 @@ import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/ec
 import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, marketCalendarPublicPolicy,
   type MarketCalendarDayNote, type MarketCalendarEvent, type MarketCalendarOfficialLink, type MarketCalendarOptionsExpiry,
   type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { optionsExpiryDaysOf } from './macroCalendarMonthLevelProviders'
 
 // Design 122: three bounded batches, ephemeral pagination; no archive/history reads.
 export const MacroCalendarLinkedQueryPolicy = Object.freeze({ maximumEvents: 3000, maximumPages: 3000,
@@ -27,6 +28,20 @@ type Context = { query: Omit<MarketCalendarQuery, 'cursor'>; events: readonly Ma
 export function createMacroCalendarLinkedQueryService(deps: {
   official: SafeOfficialQuery; market: SafeMarketQuery; now?: () => number
   link?: (official: MacroEconomicCalendarEventView, market: MarketCalendarEvent, evidence?: unknown) => MarketCalendarOfficialLink | undefined
+  /**
+   * **观测页里没有、标准表里有的那一族事件**（今天只有期权到期：规则生成、只落标准表，观测表 0 行）。
+   *
+   * 渲染口这条读口按观测重建页，所以 `events` 里没有到期那一行；而规模是挂在「有没有到期事件」
+   * 上的——没有事件行，就没有「那些天」可问（真机 2026-11-27 一点数字都没有）。
+   *
+   * **并在这里、不并 IPC 出口**：这里是唯一把整月各页聚齐的地方。在出口逐页并，同一行会出现在
+   * 每一页上——读侧按 `eventKey` 去重，重复一次就整页判非法，前端看到的是同一天好几条。
+   */
+  venue?: Readonly<{
+    events: (scope: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>) => readonly MarketCalendarEvent[]
+    /** 规模四态**原样**取回（判据只在 `readOptionsExpiryPageEntries` 一处，这里不判）。 */
+    optionsExpiry: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
+  }>
 }) {
   const contexts = new Map<string, Context>()
   const now = deps.now ?? Date.now
@@ -109,6 +124,30 @@ export function createMacroCalendarLinkedQueryService(deps: {
           if (cursor && seenCursors.has(cursor)) return unavailable()
           if (cursor) seenCursors.add(cursor)
         } while (cursor)
+        /**
+         * 到期这一族：整月一次拿齐，按 `eventKey` 去重后并进这一份事件流（**只并在聚合后的这一遍**
+         * ——逐页并会让同一行出现在每一页）。三条过滤与契约的页面校验同源，**并进来的事件不许把
+         * 整页拖下水**；不过滤的话，一行不合规就整页判非法、读者看到「读取失败」。
+         */
+        if (deps.venue !== undefined) {
+          try {
+            for (const event of deps.venue.events({ month, locale, asOf })) {
+              if (!isMarketCalendarEvent(event) || !event.scheduledAt.startsWith(`${month}-`)
+                || event.sourceObservedAt > asOf || seenEvents.has(event.eventKey)) continue
+              seenEvents.add(event.eventKey)
+              const { officialLink: _ignored, ...independent } = event
+              events.push(independent)
+            }
+            // **先并事件、再问规模**：到期日就来自这些行。第一页没带这一族时，月级字段原先只能是空。
+            const expiryDays = optionsExpiryDaysOf(events)
+            if (monthLevel.optionsExpiry === undefined && expiryDays.length > 0) {
+              const read = deps.venue.optionsExpiry(expiryDays)
+              if (read.length > 0) monthLevel = { ...monthLevel, optionsExpiry: read }
+            }
+          } catch {
+            // 补充事件读失败不改这一页的结论：观测页本身是好的，不能因为「多一条没并上」说读不到。
+          }
+        }
         const candidates = official.state === 'available' && official.asOf === asOf && deps.link
           ? events.map(event => official.events.flatMap(item => {
             const link = deps.link!(item, event, evidenceByEvent.get(event.eventKey))

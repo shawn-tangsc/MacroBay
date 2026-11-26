@@ -82,6 +82,13 @@ export function registerMacroEconomicCalendarIpc(
     repository, ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides })
   })
   const linkedMarket = market ? createMacroCalendarLinkedQueryService({ official: service, market,
+    /**
+     * 到期这一族（只落标准表、观测页里没有）由**同一份**供应商并进事件流：
+     * 并进聚合后的那一遍才只有一份，出口逐页并会每页各来一条（读侧按 eventKey 去重，重复即整页非法）。
+     */
+    ...(monthLevel?.venueEvents === undefined ? {} : {
+      venue: Object.freeze({ events: monthLevel.venueEvents, optionsExpiry: monthLevel.optionsExpiry })
+    }),
     link: (official, marketEvent, evidence) => {
       if (!evidence || typeof evidence !== 'object') return undefined
       const source = evidence as Record<string, unknown>

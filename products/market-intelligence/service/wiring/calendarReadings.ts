@@ -178,6 +178,14 @@ export function wireCalendarReadings(input: Readonly<{
     optionsExpiry: monthLevelProviders.optionsExpiry
   })
   /**
+   * 渲染口那条读口要的一份补充：**观测里没有、标准表里有的到期事件族**（整月、不分页）。
+   * 与标准月页同一个 reader：事件码与行→事件的适配都只有一处，不另建第二个读法。
+   */
+  const monthLevelWithVenue: CalendarMonthLevelProviders = Object.freeze({
+    ...monthLevelProviders,
+    venueEvents: (scope) => standardCalendarReader.queryOptionsExpiryEvents(scope)
+  })
+  /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。
    * 曾经这里写着「新鲜度从作业记录算」，换源时那次 68 小时的误判就是照那段话实现的——
    * 作业会改名、会停跑，数据不会。注释与代码相反比死代码更危险，所以这段按实际写。
@@ -284,7 +292,7 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
-  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders })
+  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue })
 }
 
 /**

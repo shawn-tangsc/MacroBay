@@ -113,4 +113,54 @@ describe('linked calendar query composition', () => {
     // 事件仍按两页合并，与字段无关。
     expect(result.events.map(event => event.eventKey)).toEqual([marketEvent(1).eventKey, marketEvent(2).eventKey])
   })
+
+  /**
+   * 到期这一族只落标准表，观测页里一行都没有（真库 2026-11：观测表 0 行、标准表 1 行）。
+   * 组合层要把整月那一族并进事件流，**且只并一次**——它按 eventKey 去重、聚齐所有页之后才并；
+   * 若在出口逐页并，同一行会出现在每一页，读侧 `seenEvents` 一见重复就整页判非法。
+   */
+  it('merges the venue event family once, and reads its size from the merged days', async () => {
+    const cursor = '00000000-0000-4000-8000-000000000098'
+    const venueEvent: MarketCalendarEvent = { eventKey: '00000000-0000-4000-8000-0000000000e2',
+      title: 'BTC/ETH 期权月度到期', countryCode: 'GLB', eventType: 'financial-event', importance: 'high',
+      scheduledAt: '2026-09-25T08:00:00.000Z', consensus: null, providerPrevious: null, providerActual: null,
+      source: 'deribit-options', sourceFeedId: 'deribit-options',
+      sourceObservedAt: '2026-09-11T00:27:42.685Z', coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const entry = { day: '2026-09-25', state: 'not-collected' as const }
+    const asked: (readonly string[])[] = []
+    let venueReads = 0
+    const service = createMacroCalendarLinkedQueryService({
+      official: { queryMonth: () => ({ state: 'available', asOf: query.asOf, events: [official] }) },
+      market: { queryMonth: input => input.cursor ? page([marketEvent(2)]) : page([marketEvent(1)], cursor) },
+      link: derivedLink,
+      venue: { events: () => { venueReads += 1; return [venueEvent, venueEvent] }, optionsExpiry: days => { asked.push(days); return [entry] } }
+    })
+    const result = await service.queryMonth(query)
+    if (result.state !== 'available') throw new Error('expected available')
+    // 一次读只问一次那一族；重复的两条按 eventKey 合成一条。
+    expect(venueReads).toBe(1)
+    expect(result.events.filter(event => event.eventKey === venueEvent.eventKey)).toHaveLength(1)
+    expect(result.events.map(event => event.eventKey)).toEqual([marketEvent(1).eventKey, marketEvent(2).eventKey, venueEvent.eventKey])
+    // 规模问的是**并完之后**的到期日，不是观测页原来那些天。
+    expect(asked).toEqual([['2026-09-25']])
+    expect(result.optionsExpiry).toEqual([entry])
+  })
+
+  it('drops a venue event that is not valid for this page, instead of killing the whole read', async () => {
+    const valid: MarketCalendarEvent = { eventKey: '00000000-0000-4000-8000-0000000000e3',
+      title: 'BTC/ETH 期权月度到期', countryCode: 'GLB', eventType: 'financial-event', importance: 'high',
+      scheduledAt: '2026-09-25T08:00:00.000Z', consensus: null, providerPrevious: null, providerActual: null,
+      source: 'deribit-options', sourceFeedId: 'deribit-options', sourceObservedAt: query.asOf,
+      coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const service = createMacroCalendarLinkedQueryService({
+      official: { queryMonth: () => ({ state: 'available', asOf: query.asOf, events: [official] }) },
+      market: { queryMonth: () => page([marketEvent(1)]) },
+      // 三条都不该进来：别的月、晚于这次快照、以及不是事件形状的东西。
+      venue: { events: () => [{ ...valid, scheduledAt: '2026-10-30T08:00:00.000Z' },
+        { ...valid, eventKey: '00000000-0000-4000-8000-0000000000e4', sourceObservedAt: '2026-09-20T00:00:00.000Z' },
+        { notAnEvent: true } as unknown as MarketCalendarEvent], optionsExpiry: () => [] }
+    })
+    const result = await service.queryMonth(query)
+    expect(result).toMatchObject({ state: 'available', events: [marketEvent(1)] })
+  })
 })

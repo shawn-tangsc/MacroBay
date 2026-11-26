@@ -7,7 +7,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
 import { calendarFeedRegistry } from './calendarFeedRegistry'
-import { optionsExpirySchedulePolicy } from './options-expiry/optionsExpirySchedule'
+import { optionsExpiryDaysOf, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
 
 /**
@@ -24,6 +24,17 @@ import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from
  */
 export type StandardMonthPageReader = Readonly<{
   queryMonth: (input: unknown) => MarketCalendarPage
+  /**
+   * **整月里属于期权到期这一族的事件**（不分页、不取页）。
+   *
+   * 续接 2026-11-26 的真机缺陷：这一族由规则生成，只落标准表，观测表里 0 行；渲染口那条读口
+   * 按观测重建页，`events` 里没有它，规模也就没有「那些天」可问。组合层把这一份并进事件流，
+   * **只并这一族**——两个 universe 混在一起会变成「同一指标两个口径」。
+   *
+   * **不能复用 `queryMonth`**：它按 100 条分页，而这一族的事件在 11 月这种密月里排在第 1074 位
+   * （真库实测），首页根本看不到它。所以这里整月读一遍、只挑这一族。
+   */
+  queryOptionsExpiryEvents: (input: unknown) => readonly MarketCalendarEvent[]
 }>
 
 const isQuery = (value: unknown): value is { month: string; locale: 'zh' | 'en'; asOf: string; cursor?: string } => {
@@ -59,20 +70,27 @@ export function createStandardMonthPageReader(deps: Readonly<{
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
+  /**
+   * **整月事件，不分页**：一次标准表读 + 一次适配。月页与「到期那一族」共用这一份，
+   * 不各写一遍读法与适配参数（两处各写一份，将来改了名称解析就会只有一边生效）。
+   */
+  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en' }>): readonly MarketCalendarEvent[] => {
+    const rows = readStandardCalendarMonth(deps.database, { month: input.month, limit: 5_000 })
+    return standardRowsToMarketEvents(rows, {
+      locale: input.locale, resolveTitle: deps.resolveTitle,
+      ...(deps.sourceOf === undefined ? {} : {
+        resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
+          deps.sourceOf!({ sourceProviderId: row.sourceProviderId })
+      })
+    })
+      // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
+      .filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
+  }
   return {
     queryMonth(input) {
       if (!isQuery(input)) return { state: 'unavailable', failureCode: 'input-invalid' }
       try {
-        const rows = readStandardCalendarMonth(deps.database, { month: input.month, limit: 5_000 })
-        const events = standardRowsToMarketEvents(rows, {
-          locale: input.locale, resolveTitle: deps.resolveTitle,
-          ...(deps.sourceOf === undefined ? {} : {
-            resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
-              deps.sourceOf!({ sourceProviderId: row.sourceProviderId })
-          })
-        })
-        // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
-        const inMonth = events.filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
+        const inMonth = monthEvents(input)
         // **可选字段要能量出来**：`sourceFeedId` 缺了不等于「没有来源」，而是「这条写入路径没带上」。
         // 长期不为 0 就说明有路径漏了；不为 0 也不改行为（页面照出），只报数。
         const missingFeedId = inMonth.filter((event) => event.sourceFeedId === undefined).length
@@ -89,10 +107,8 @@ export function createStandardMonthPageReader(deps: Readonly<{
           contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
         }
         const dayNotes = deps.dayNotes?.(input.month)
-        const expiryDays = [...new Set(inMonth
-          // 事件键只在 `optionsExpirySchedulePolicy` 里写一次：这里再抄一遍，改名时就漏掉这一处。
-          .filter((event) => event.eventNameKey === optionsExpirySchedulePolicy.eventKey)
-          .map((event) => event.scheduledAt.slice(0, 10)))]
+        // 「哪些天有到期」的判据只有一处（`optionsExpiryDaysOf`）：与组合层并事件时用的是同一个。
+        const expiryDays = optionsExpiryDaysOf(inMonth)
         const optionsExpiry = expiryDays.length === 0 ? undefined : deps.optionsExpiry?.(expiryDays)
         return {
           state: 'available', month: input.month, locale: input.locale, asOf: input.asOf,
@@ -110,6 +126,17 @@ export function createStandardMonthPageReader(deps: Readonly<{
       } catch {
         return { state: 'unavailable', failureCode: 'query-unavailable' }
       }
+    },
+    /**
+     * 到期这一族的整月读数（不分页）：见类型注释。两条过滤都与契约的页面校验同源——
+     * 落在这个月、且不晚于这次读的快照——**并进来的事件不许把整页拖下水**。
+     * 读不到就返回空：这里是补充事件，失败不该把已经读到的观测页也打掉。
+     */
+    queryOptionsExpiryEvents(input) {
+      if (!isQuery(input)) return []
+      try {
+        return optionsExpiryEventsOf(monthEvents(input)).filter((event) => event.sourceObservedAt <= input.asOf)
+      } catch { return [] }
     }
   }
 }

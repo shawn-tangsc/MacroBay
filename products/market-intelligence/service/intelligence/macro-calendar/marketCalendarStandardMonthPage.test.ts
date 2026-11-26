@@ -193,3 +193,55 @@ describe('期权到期规模接进月页（R46 §6）', () => {
     expect(page.optionsExpiry).toBeUndefined()
   })
 })
+
+/**
+ * 渲染口那条读口按观测重建页：到期这一族只落标准表，所以 `events` 里没有它。组合层要用
+ * 「整月里属于这一族的事件」把它并回来——**不能拿月页的事件列表去挑**：月页按 100 条分页，
+ * 密月里这一族根本不在第一页（真库 2026-11：整月 1163 行，到期那行排在第 1074 位）。
+ */
+describe('期权到期这一族：整月读齐，不看分页（2026-11-27 真机）', () => {
+  const asOf = '2026-11-26T06:00:00.000Z'
+  const expiryRow: CalendarStandardRow = {
+    ...base, countryCode: 'GLB', metricKey: 'evt.options-expiry', periodKey: '2026-11-27',
+    scheduledDate: '2026-11-27', scheduledAt: '2026-11-27T08:00:00.000Z', timePrecision: 'minute',
+    status: 'scheduled', valuesJson: '{}', valueState: 'missing', importance: 'high',
+    sourceProviderId: 'deribit-options', sourceEventId: 'deribit:options-expiry:2026-11-27',
+    observedAt: '2026-11-26T00:27:42.685Z', firstSeenAt: '2026-11-26T00:27:42.685Z',
+    parserVersion: 'deribit-expiry-rule-v1'
+  }
+  /** 150 行普通发布（占满第一页还多）+ 一行到期：到期那行按日期排在第 151 位。 */
+  const dense = (): DatabaseSync => {
+    const database = seeded(150)
+    upsertCalendarStandardRow(database, expiryRow)
+    return database
+  }
+
+  it('finds the expiry event even though it is not on the first page', () => {
+    const reading = reader(dense())
+    const first = reading.queryMonth({ month: '2026-11', locale: 'zh', asOf })
+    if (first.state !== 'available') throw new Error('unavailable')
+    // 月页第一页里确实没有它——这正是「在月页 events 上挑」会漏掉的原因。
+    expect(first.events).toHaveLength(100)
+    expect(first.events.some((event) => event.eventNameKey === 'evt.options-expiry')).toBe(false)
+    const family = reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })
+    expect(family).toHaveLength(1)
+    expect(family.map((event) => event.scheduledAt)).toEqual(['2026-11-27T08:00:00.000Z'])
+    expect(family.map((event) => event.sourceFeedId)).toEqual(['deribit-options'])
+    // 逐页读到的那一份里确实没有它——否则这条用例证明不了「不能靠月页挑」。
+    expect(first.events.some((event) => event.eventKey === family[0]!.eventKey)).toBe(false)
+  })
+
+  it('returns only that family, and nothing later than the snapshot it is asked for', () => {
+    const reading = reader(dense())
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })).toHaveLength(1)
+    // 别的指标不是这一族：一条都不许混进来。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })
+      .every((event) => event.eventNameKey === 'evt.options-expiry')).toBe(true)
+    // 快照早于这一行的观测时刻 → 不许把「还没看到的」当已看到。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf: '2026-11-26T00:00:00.000Z' })).toEqual([])
+    // 别的月份没有这一族。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-12', locale: 'zh', asOf })).toEqual([])
+    // 形状不合法的入参不读库：给它空数组，不是「这个月没有到期」的结论。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-13', locale: 'zh', asOf })).toEqual([])
+  })
+})

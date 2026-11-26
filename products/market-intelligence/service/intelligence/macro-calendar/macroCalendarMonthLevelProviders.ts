@@ -27,6 +27,14 @@ export type CalendarDayNotesState = typeof marketCalendarPublicPolicy.dayNotesSt
 export type CalendarMonthLevelProviders = Readonly<{
   dayNotes: (month: string) => Readonly<{ state: CalendarDayNotesState; notes: readonly MarketCalendarDayNote[] }>
   optionsExpiry: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
+  /**
+   * **渲染口那条路上「观测里没有、标准表里有」的事件族**（今天只有期权到期）：整月、不分页。
+   *
+   * 期权到期是规则生成的（每月最后一个周五），只落标准表，观测表里 0 行；而渲染口这条读口
+   * 按观测重建页，所以 `events` 里没有它。不并进来，规模就没有「那些天」可问——数字位静默空着
+   * （真机 2026-11-27）。缺席＝这条装配没带（旧调用点 / 测试替身），不并。
+   */
+  venueEvents?: (scope: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>) => readonly MarketCalendarEvent[]
 }>
 
 /**
@@ -79,13 +87,21 @@ export function createCalendarMonthLevelProviders(input: Readonly<{
 }
 
 /**
+ * 这一批事件里**属于期权到期这一族**的那些（判据只有 `eventNameKey === 事件码` 一条）。
+ *
+ * 事件码只在 `optionsExpirySchedulePolicy` 写一次，这里抄一遍就会在改名那天静默漏掉一处：
+ * 到期事件认不出来 → 规模问不到那些天 → 数字位没有任何报错地空着。
+ */
+export function optionsExpiryEventsOf(events: readonly MarketCalendarEvent[]): readonly MarketCalendarEvent[] {
+  return events.filter((event) => event.eventNameKey === optionsExpirySchedulePolicy.eventKey)
+}
+
+/**
  * 有到期事件的那几天（`YYYY-MM-DD`）。事件键只在 `optionsExpirySchedulePolicy` 写一次，
  * 这里抄一遍就会在改名那天静默漏掉一处。
  */
 export function optionsExpiryDaysOf(events: readonly MarketCalendarEvent[]): readonly string[] {
-  return [...new Set(events
-    .filter((event) => event.eventNameKey === optionsExpirySchedulePolicy.eventKey)
-    .map((event) => event.scheduledAt.slice(0, 10)))]
+  return [...new Set(optionsExpiryEventsOf(events).map((event) => event.scheduledAt.slice(0, 10)))]
 }
 
 /**
