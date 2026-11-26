@@ -4,7 +4,7 @@ import { computeOptionSkew } from './optionSkewCalculator'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
-import { aggregateOptionsExpiries, readOptionsExpirySourceMonths, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '../macro-calendar/options-expiry/optionsExpirySchedule'
 
 export type OptionSkewRunResult =
@@ -52,6 +52,8 @@ export function createOptionSkewRuntime(deps: {
    */
   expirySnapshots?: Readonly<{
     write: (snapshots: readonly OptionsExpirySnapshot[]) => number
+    /** 按档落行 + 当轮分母（R46 §2.1/§2.2，v25）：一轮一个事务，与 `write` 各写各的表。 */
+    writeDays?: (rows: readonly OptionsExpiryPeriodRow[], round: OptionsExpiryRoundSummary | undefined) => number
     /** 源给的月度日程（一个月一行）。`observedAt` 是本轮读数时刻，写进来源留痕。 */
     writeMonths: (months: readonly OptionsExpirySourceMonth[], observedAt: string) => number
     purge: (today: string) => number
@@ -162,6 +164,12 @@ export function createOptionSkewRuntime(deps: {
       const aggregation = aggregateOptionsExpiries(chains)
       stage = 'write'
       const written = sink.write(aggregation.snapshots)
+      /**
+       * **按档落行**（v25）：与旧表双写。顺序在 `write` 之后——新表是给人看的面板数据，
+       * 旧表先留住一条能回滚的路。两步各自的失败互不牵连（见 wiring 的实现）。
+       */
+      const daysAggregation = aggregateOptionsExpiryDays(chains)
+      const daysWritten = sink.writeDays === undefined ? 0 : sink.writeDays(daysAggregation.rows, daysAggregation.round)
       stage = 'purge'
       sink.purge(utcDayOf(snapshot.observedAt))
       /**

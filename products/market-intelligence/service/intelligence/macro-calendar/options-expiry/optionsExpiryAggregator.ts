@@ -203,3 +203,166 @@ export function readOptionsExpirySourceMonths(chains: readonly OptionsExpiryChai
   }
   return Object.freeze([...byMonth.values()].sort((left, right) => left.month.localeCompare(right.month)))
 }
+
+/**
+ * **按档落行**（R46 §2.1，v25）：一行 = 到期日 × 币种 × 档。
+ *
+ * 与月度聚合的区别只有三条，其余口径完全相同：
+ * - **不设档位白名单**：源给什么档就落什么档（闭集外的值照写、另记日志），不再把非 `month` 的合约丢掉；
+ * - 每档自己的钱（`notional_usd`、看涨看跌占比）都留着——详情那张三档小表要的就是它；
+ * - 另出一份**当轮全链合计**（`round`）：分母只有这一个来源，缺任一档数就整轮为空。
+ *
+ * 缺数规则沿用月度那条：缺摘要或缺价 → 这一档四个数一起为空，**不拿其余档求和**。
+ */
+export type OptionsExpiryPeriodRow = Readonly<{
+  expiryDate: string
+  currency: OptionsExpiryCurrency
+  /** 源给的档原值（`day` / `week` / `month` / 闭集外的值）。 */
+  settlementPeriod: string
+  /** 这一档的到期瞬时（源给的 `expiration_timestamp`）。 */
+  expiryAt: string
+  observedAt: string
+  notionalUsd: number | null
+  openInterestTotal: number | null
+  /**
+   * **存持仓量，不存占比**（Chief 2026-11-26 最终口径）：逐档占比没法加权成当日占比，
+   * 当日占比只能由读侧用 Σcalls / Σoi_total 现算（`Σoi_total <= 0` 时不出占比）。
+   */
+  openInterestCalls: number | null
+  openInterestPuts: number | null
+  state: OptionsExpirySnapshotState
+  missingCause?: 'noQuote' | 'noUnderlyingPrice'
+  contracts: number
+}>
+
+export type OptionsExpiryRoundSummary = Readonly<{
+  observedAt: string
+  /** 全链分母（全部到期日、全部档、两币）；任一档缺数就是 `null`——不拿剩下的凑一个更小的分母。 */
+  totalNotionalUsd: number | null
+  state: OptionsExpirySnapshotState
+  /** 本轮落了几行（读侧用它对账：少了说明这一轮没写全）。 */
+  scopeRowCount: number
+}>
+
+export type OptionsExpiryDaysAggregation = Readonly<{
+  rows: readonly OptionsExpiryPeriodRow[]
+  round: OptionsExpiryRoundSummary | undefined
+  dropped: Readonly<{
+    noContractSize: number
+    noQuote: number
+    noUnderlyingPrice: number
+    unreadableExpiry: number
+    /** 同一档在同一轮里给了两个瞬时：后写覆盖，这里计数供日志。 */
+    samePeriodDifferentInstant: number
+    /** 闭集外的档：**照算**，这里只是给日志一个数（值 → 合约数）。 */
+    unknownPeriods: Readonly<Record<string, number>>
+  }>
+}>
+
+const KNOWN_SETTLEMENT_PERIODS: readonly string[] = optionsExpirySnapshotPolicy.settlementPeriods
+
+export function aggregateOptionsExpiryDays(chains: readonly OptionsExpiryChain[]): OptionsExpiryDaysAggregation {
+  const dropped = { noContractSize: 0, noQuote: 0, noUnderlyingPrice: 0, unreadableExpiry: 0, samePeriodDifferentInstant: 0 }
+  const unknownPeriods: Record<string, number> = {}
+  const groups = new Map<string, {
+    expiryDate: string
+    currency: OptionsExpiryCurrency
+    settlementPeriod: string
+    expiryAtMs: number
+    observedAt: string
+    total: number
+    calls: number
+    puts: number
+    notional: number
+    contracts: number
+    noQuote: boolean
+    noPrice: boolean
+  }>()
+  for (const chain of chains) {
+    const quotes = new Map(chain.quotes.map((quote) => [quote.instrumentName, quote]))
+    for (const contract of chain.contracts) {
+      const expiryDate = utcDayOf(contract.expiryMs)
+      if (expiryDate === undefined) { dropped.unreadableExpiry += 1; continue }
+      if (!Number.isFinite(contract.contractSize) || contract.contractSize <= 0) { dropped.noContractSize += 1; continue }
+      const period = contract.settlementPeriod
+      if (!KNOWN_SETTLEMENT_PERIODS.includes(period)) {
+        unknownPeriods[period] = (unknownPeriods[period] ?? 0) + 1
+      }
+      const key = `${expiryDate}|${chain.currency}|${period}`
+      const seen = groups.get(key)
+      const group = seen ?? {
+        expiryDate, currency: chain.currency, settlementPeriod: period,
+        expiryAtMs: contract.expiryMs, observedAt: chain.observedAt,
+        total: 0, calls: 0, puts: 0, notional: 0, contracts: 0, noQuote: false, noPrice: false
+      }
+      /**
+       * 同一档出现两个瞬时：**后写覆盖 + 记日志**（主键里没有 `expiry_at`，一天一档只有一行）。
+       * 覆盖而不是取最早/最晚：源在同一轮里对同一档给了两个时刻，我们自己挑一个等于替源下判断；
+       * 取最后出现的那个是可解释的「后写赢」，差异由调用方按 `sameDayDifferentInstant` 记一行。
+       */
+      if (seen !== undefined && group.expiryAtMs !== contract.expiryMs) dropped.samePeriodDifferentInstant += 1
+      const quote = quotes.get(contract.instrumentName)
+      if (quote === undefined) { dropped.noQuote += 1; group.noQuote = true }
+      const openInterest = quote === undefined ? 0 : quote.openInterest
+      const size = openInterest * contract.contractSize
+      group.total += size
+      if (contract.optionType === 'call') group.calls += size
+      else group.puts += size
+      if (openInterest !== 0) {
+        if (quote?.underlyingPrice === undefined) {
+          dropped.noUnderlyingPrice += 1
+          group.noPrice = true
+        } else {
+          group.notional += size * quote.underlyingPrice
+        }
+      }
+      group.contracts += 1
+      // 同一档两个瞬时：**后写覆盖**（主键里没有 `expiry_at`），差异只计数、由调用方记日志。
+      group.expiryAtMs = contract.expiryMs
+      groups.set(key, group)
+    }
+  }
+  const rows = [...groups.values()]
+    .sort((left, right) => left.expiryDate.localeCompare(right.expiryDate)
+      || left.currency.localeCompare(right.currency)
+      || periodOrder(left.settlementPeriod) - periodOrder(right.settlementPeriod))
+    .map((group) => {
+      const missing = group.noQuote || group.noPrice
+      const missingCause = missing ? (group.noQuote ? 'noQuote' as const : 'noUnderlyingPrice' as const) : undefined
+      return Object.freeze({
+        expiryDate: group.expiryDate,
+        currency: group.currency,
+        settlementPeriod: group.settlementPeriod,
+        expiryAt: new Date(group.expiryAtMs).toISOString(),
+        observedAt: group.observedAt,
+        notionalUsd: missing ? null : group.notional,
+        openInterestTotal: missing ? null : group.total,
+        openInterestCalls: missing ? null : group.calls,
+        openInterestPuts: missing ? null : group.puts,
+        state: missing ? 'missing-underlying-price' as const : 'available' as const,
+        ...(missingCause === undefined ? {} : { missingCause }),
+        contracts: group.contracts
+      })
+    })
+  const observedAt = chains[0]?.observedAt
+  const round = observedAt === undefined ? undefined : Object.freeze({
+    observedAt,
+    totalNotionalUsd: rows.some((row) => row.notionalUsd === null)
+      ? null
+      : rows.reduce((sum, row) => sum + (row.notionalUsd ?? 0), 0),
+    state: rows.some((row) => row.notionalUsd === null) ? 'missing-underlying-price' as const : 'available' as const,
+    scopeRowCount: rows.length
+  })
+  return Object.freeze({
+    rows: Object.freeze(rows),
+    round,
+    dropped: Object.freeze({ ...dropped, unknownPeriods: Object.freeze(unknownPeriods) })
+  })
+}
+
+/** 档的规范序（`series` 同刻排序与行序共用一处）：`day, week, month, quarter`，未知档排最后。 */
+export function periodOrder(period: string): number {
+  const known = ['day', 'week', 'month', 'quarter']
+  const index = known.indexOf(period)
+  return index < 0 ? known.length : index
+}

@@ -9,6 +9,7 @@ import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { purgeOptionsExpiryDays, writeOptionsExpiryRound } from '../macro-calendar/options-expiry/optionsExpiryDaysStore'
 import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 
 /**
@@ -72,10 +73,12 @@ export function wireOptionSkew(deps: {
     ...(deps.database === undefined ? {} : {
       expirySnapshots: {
         write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
+        // 按档落行（v25）：与旧表双写，各自一个事务；新表失败不许影响旧表那一笔，反之亦然。
+        writeDays: (rows, round) => writeOptionsExpiryRound(deps.database!, rows, round, optionsExpirySnapshotPolicy.sourceId),
         writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(
           deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId
         ),
-        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today)
+        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today) + purgeOptionsExpiryDays(deps.database!, today)
       }
     })
   })
