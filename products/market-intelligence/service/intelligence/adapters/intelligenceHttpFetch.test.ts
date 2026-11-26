@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { httpRequest } from '@platform/jobs'
 
-import { applySourceCredential, createIntelligenceFetchText, executeIntelligenceFetchTarget } from './intelligenceHttpFetch'
+import {
+  IntelligenceSourceFetchError,
+  applySourceCredential,
+  createIntelligenceFetchText,
+  executeIntelligenceFetchTarget
+} from './intelligenceHttpFetch'
 import type { HttpClientResponse } from '@platform/jobs/transport/httpClient'
 import type { IntelligenceSourceProfile } from '../schema/intelligenceSource'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
@@ -110,6 +115,31 @@ describe('createIntelligenceFetchText', () => {
     })
 
     await expect(fetchText('https://example.com/feed.xml', 'coindesk-rss')).rejects.toThrow('HTTP 503')
+  })
+
+  it('keeps the reader-facing message and carries who blocked the request alongside it', async () => {
+    // 2026-11-26 CFTC 每轮都是 `HTTP 403`，可同一地址、同一条代理通道用 curl/node 打都是 200。
+    // 可见那句必须保持原样（设置页直接显示它），但状态码、实际 URL、应答头与首段正文要带得出来，
+    // 否则下一轮还是只能猜「是源坏了还是代理拦的」。
+    mockedHttpRequest.mockResolvedValueOnce({
+      ...response('<html><body><h1>Access Denied</h1><p>Reference #18.abc</p></body></html>', 403),
+      headers: { server: 'cloudflare', 'cf-ray': '8d1f2c-AMS', 'content-type': 'text/html' }
+    })
+
+    const fetchText = createIntelligenceFetchText({ profileStore: profileStore(({ profileId: 'p' })) })
+
+    const error = await fetchText('https://www.cftc.gov/RSS/RSSGP/rssgp.xml', 'cftc-rss').catch((thrown: unknown) => thrown)
+    expect(error).toBeInstanceOf(IntelligenceSourceFetchError)
+    const failure = error as IntelligenceSourceFetchError
+    // 读者可见的那句一个字没变。
+    expect(failure.message).toBe('HTTP 403 while fetching cftc-rss.')
+    // 排障需要的那几样都在，且正文去掉了 HTML 标签。
+    expect(failure.diagnostic).toContain('status=403')
+    expect(failure.diagnostic).toContain('url=https://www.cftc.gov/RSS/RSSGP/rssgp.xml')
+    expect(failure.diagnostic).toContain('server=cloudflare')
+    expect(failure.diagnostic).toContain('cf-ray=8d1f2c-AMS')
+    expect(failure.diagnostic).toContain('body="Access Denied Reference #18.abc"')
+    expect(failure.diagnostic).not.toContain('<h1>')
   })
 })
 

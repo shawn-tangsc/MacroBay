@@ -108,6 +108,7 @@ export function registerIntelligenceJobs(
       message: `Collected ${input.sourceId}: ${counts.httpCalls} request(s), ${counts.fetchedBytes} byte(s), `
         + `${counts.parsed} parsed, ${counts.appended} new, ${counts.duplicates} duplicate`
         + (result.reasonCode === undefined ? '.' : `; ${result.reasonCode}: ${result.reason ?? ''}`)
+        + (result.diagnostic === undefined ? '' : ` [${result.diagnostic}]`)
     })
     // 抓住了正文却一条都没解析出来：对 RSS 这类源来说这不是「今天很安静」，是源坏了。
     const empty = result.reasonCode === undefined && counts.httpCalls > 0 && counts.parsed === 0

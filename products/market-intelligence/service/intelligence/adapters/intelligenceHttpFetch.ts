@@ -8,6 +8,46 @@ import type { IntelligenceCredentialStore } from '../store/intelligenceCredentia
 
 export const INTELLIGENCE_DEFAULT_USER_AGENT = 'MacroBay/1.0 (intelligence-collector; +https://macrobay.app)'
 
+/**
+ * 抓取失败时带着「是谁拦的」：`message` 是读者可见的那句（保持原样），`diagnostic` 只进作业日志。
+ *
+ * 把两者分开，是因为设置页的「最近一次运行」直接显示 `message`——往里塞应答头就等于把内部术语
+ * 摆到读者面前；而排障又确实需要状态码、应答头与首段正文。
+ */
+export class IntelligenceSourceFetchError extends Error {
+  readonly diagnostic: string
+
+  constructor(message: string, diagnostic: string) {
+    super(message)
+    this.name = 'IntelligenceSourceFetchError'
+    this.diagnostic = diagnostic
+  }
+}
+
+const FAILURE_SNIPPET_CHARS = 160
+
+/** 一行写完：状态码 + 实际请求的 URL + 有辨识度的应答头 + 首段正文（去标签、截断）。 */
+function describeFailedResponse(input: {
+  url: string
+  status: number
+  headers?: Record<string, string>
+  bodyText: string
+}): string {
+  const header = (name: string) => input.headers?.[name] ?? input.headers?.[name.toLowerCase()]
+  const parts = [`status=${input.status}`, `url=${input.url}`]
+  for (const name of ['server', 'cf-ray', 'x-cache', 'content-type']) {
+    const value = header(name)
+    if (value) parts.push(`${name}=${value}`)
+  }
+  const snippet = input.bodyText
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, FAILURE_SNIPPET_CHARS)
+  if (snippet) parts.push(`body="${snippet}"`)
+  return parts.join(' ')
+}
+
 export function createIntelligenceFetchText(deps: {
   profileStore: SourceProfileStore
   credentialStore?: IntelligenceCredentialStore
@@ -76,7 +116,13 @@ export async function executeIntelligenceFetchTarget(
   )
 
   if (response.status >= 400) {
-    throw new Error(`HTTP ${response.status} while fetching ${sourceId}.`)
+    // 读者可见的摘要保持原样（设置页「最近一次运行」直接显示它），拦在哪一层的信息单独带着走：
+    // 2026-11-26 CFTC 每一轮都是 `HTTP 403`，而同一地址、同一条代理通道用 curl/node 打都是 200，
+    // 只有 App 里那一跳失败——不把状态码、应答头与首段正文写下来，谁都只能猜是源坏了还是代理拦的。
+    throw new IntelligenceSourceFetchError(
+      `HTTP ${response.status} while fetching ${sourceId}.`,
+      describeFailedResponse({ url: requestUrl, status: response.status, headers: response.headers, bodyText: response.bodyText })
+    )
   }
 
   if (!response.bodyText.trim()) {

@@ -49,8 +49,9 @@ export type NewsSentimentWindow = '1h' | '4h' | '24h' | '7d' | 'all'
  * 舆情看这些文本源（2026-11-26 用户：把已注册的免费官方源标进舆情）。
  *
  * `federal-reserve-rss` 与 `cftc-rss` 是官方一手源，采集与分类器早就接好，只是以前被登记成
- * maintenance-only（不进任何读者可见用途）。旧的「CFTC 端点失效，P0 不启用」已过时：
- * 2026-11-21 实测 `cftc.gov/PressRoom/PressReleases/index.xml` 返回 200。
+ * maintenance-only（不进任何读者可见用途）。旧的「CFTC 端点失效，P0 不启用」已过时，但**别照那句
+ * 「2026-11-21 实测 index.xml 返回 200」去改地址**：那个地址返回的是新闻稿列表网页（text/html），
+ * RSS 解析器一条都读不出来。真正可解析的官方 RSS 是 `/RSS/RSSGP/rssgp.xml`（`7bcffff15`）。
  *
  * 进这里只是**允许被评分**；具体一条进不进，还取决于分类器的 `sentimentEligible`
  * （Fed 只有 hawkish/dovish 文本为真，CFTC/SEC 只在 full-intelligence 时为真）。
