@@ -424,7 +424,7 @@ describe('key-indicator drawer', () => {
     })
     const row = await openExpiryDetail()
     expect(row?.getAttribute('data-day-expiry')).toBe('available')
-    expect(row?.textContent).toContain('当日合计')
+    expect(row?.textContent).toContain('Deribit 当日合计')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 52% · 看跌 48%')
     expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
@@ -483,10 +483,13 @@ describe('key-indicator drawer', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state }) })
-      const label = (await openExpiryDetail())?.querySelector('[data-day-expiry-label]')
+      const block = await openExpiryDetail()
+      const label = block?.querySelector('[data-day-expiry-label]')
       expect(label?.textContent, state).toBe(calendarText.optionsExpiry.sizeLabel)
-      // 标签「当日合计」不再指名交易所（产品 2026-11-26 定稿）：交易所由 ⓘ 的范围句说一次。
-      expect(label?.textContent, state).not.toContain('Deribit')
+      // 交易所名必须留在**可见那一行**（Chief 2026-11-26：规模只算一家，读者得看得见），
+      // 且一个词同时说范围与口径——不并排第二个来源位。
+      expect(label?.textContent, state).toContain('Deribit')
+      expect((block?.textContent ?? '').split('Deribit').length - 1, state).toBe(1)
       // 同一块里不许再有一个来源位。
       expect(document.body.querySelector('[data-day-expiry-venue]'), state).toBeNull()
     }
@@ -578,7 +581,7 @@ describe('key-indicator drawer', () => {
     expect(document.body.querySelector('[data-day-expiry-history]')).toBeNull()
     // 这一行只剩标签与两腿。
     const row = await openExpiryDetail()
-    expect(row?.textContent).toContain('当日合计')
+    expect(row?.textContent).toContain('Deribit 当日合计')
     expect(row?.textContent).toContain('$1.20B')
     // ③ 不承担趋势口径。
     expect(document.body.textContent).not.toMatch(/趋势|较上次|分位|高位/u)
@@ -652,14 +655,14 @@ describe('key-indicator drawer', () => {
     expect(listRow).not.toBeUndefined()
     expect(listRow!.querySelector('[data-day-expiry]')).toBeNull()
     expect(column.querySelector('[data-day-expiry]')).toBeNull()
-    expect(column.textContent).not.toContain('当日合计')
+    expect(column.textContent).not.toContain('Deribit 当日合计')
     expect(column.textContent).not.toContain('$1.20B')
     expect(column.textContent).not.toContain('$300M')
     // 详情：点开这一行，标签与两腿金额才出现。
     await act(async () => listRow!.click())
     const block = await openExpiryDetail()
     expect(block, '详情里必须能看到这一块').not.toBeNull()
-    expect(block!.textContent).toContain('当日合计')
+    expect(block!.textContent).toContain('Deribit 当日合计')
     expect(block!.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
     expect(block!.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
   })

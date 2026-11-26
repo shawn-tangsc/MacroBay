@@ -1164,11 +1164,13 @@ mi: miText['zh-CN'],
             optionsExpiry: {
               title: { monthly: 'BTC/ETH 期权月度到期', quarterly: 'BTC/ETH 期权月度到期 · 季度大到期' },
               venueOnly: '仅 Deribit',
-              scopeSentence: '规模只算 Deribit 一家交易所的未平仓合约，不含 CME、Binance 等平台的期权。',
+              scopeSentence: '只算这一家交易所，不含 CME、Binance 等平台。',
               historyNote: '更早的到期没有规模记录：这个数从第一次有未平仓合约数的那次到期才开始有。',
-              /* 「当日合计」：这个数是当日日/周/月三档之和，标签必须跟数走。
-                 **不许**再写回「月度规模 / 月度到期规模」，那会把三档合计说成一个月的量。 */
-              sizeLabel: '当日合计',
+              /* 「Deribit 当日合计」：一个词同时说清**范围**（只算一家）与**口径**（当日日/周/月三档
+                 合计），所以不再并排来源位；范围句只说不含哪些平台、**不重复交易所名**，否则一个落点
+                 里 Deribit 出现两次。
+                 **不许**再写「月度规模 / 月度到期规模」，那会把三档合计说成一个月的量。 */
+              sizeLabel: 'Deribit 当日合计',
               callsPuts: '看涨 {calls}% · 看跌 {puts}%',
               snapshot: '规模按 {time} 的未平仓合约数计算',
               caveat: '单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。',
@@ -3045,11 +3047,13 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             optionsExpiry: {
               title: { monthly: 'BTC/ETH options expiry (monthly)', quarterly: 'BTC/ETH options expiry (monthly) · Quarterly expiry' },
               venueOnly: 'Deribit only',
-              scopeSentence: 'The size counts open interest at Deribit only — it does not include options at CME, Binance or other venues.',
+              scopeSentence: 'This is one venue only, not CME, Binance and other exchanges.',
               historyNote: 'Earlier expiries have no size record: the figure goes back only to the first expiry with recorded open interest.',
-              /* `Day total`: the figure is the sum of the day, week and month buckets, so the label follows
-                 the number. Never write it back as "monthly size" / "monthly expiry notional". */
-              sizeLabel: 'Day total',
+              /* `Deribit day total`: one phrase states both the scope (one venue) and the basis (the sum of
+                 the day, week and month buckets), so no separate venue slot. The scope sentence only says
+                 what is excluded and never repeats the venue. Never write it back as "monthly size" /
+                 "monthly expiry notional". */
+              sizeLabel: 'Deribit day total',
               callsPuts: 'Calls {calls}% · Puts {puts}%',
               snapshot: 'Size is calculated from open interest at {time}',
               caveat: 'Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.',
