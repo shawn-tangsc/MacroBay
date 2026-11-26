@@ -569,15 +569,10 @@ mi: miText['zh-CN'],
                 // 判读句与"不像"：剧本名与腿名都是短名，句子里不再出现第二套标的叫法。
                 verdict: '像：{scenario} · {story}',
                 refuted: '不像 {scenario}（{leg}{direction}）',
-                // 没有剧本匹配时：说清**最接近**的那个剧本，以及是哪条腿没走成——只点名字读起来像半句话，
-                // 甚至像自相矛盾（「看不出是哪一种」+「不像 X」）。
-                nearestMiss: '最接近的是 {scenario}，但 {leg}没走成',
                 // 缺腿时「按仅有的数据能排除什么」：每一条都是被读到的某条腿否掉的，与缺的那条无关。
                 ruledOut: '能排除 {scenario}（{leg}没走成）',
-                // 认不出组合时的兜底描述：不是"我不知道"，而是把四条腿说成人话，读者能拿上表逐格核对。
-                noDriverNone: '几条线都在自己的平常波动里，看不出有谁在推',
-                noDriverOne: '只有 {direction}，其余几条都在自己的平常波动里',
-                noDriverSeveral: '有几条线各自在走（{detail}），但没有组成任何一个剧本',
+                /* 没有剧本匹配时**整块不画**（用户 2026-11-26），所以这里既没有「看不出是哪一种」那句，
+                   也没有兜底描述与「最接近的是 X 但 Y 没走成」——它们在界面上已经没有位置，留着就是死键。 */
                 // 腿的方向说法自带数值，这样"没变化"不必硬塞一个数进去。
                 directions: { up: '涨了 {value}', down: '跌了 {value}', flat: '没变化' },
                 legs: { dxy: '美元', gold: '黄金', index: '纳指', btc: 'BTC' },
@@ -589,8 +584,7 @@ mi: miText['zh-CN'],
                   // 缺腿时不再整条停住：说清缺哪条、判不出是哪一种，能排除的另起一行列出来（用户 2026-11-24）。
                   // 「档」在本产品里专指重要性（高/中/低/未分级），剧本是「哪一种」，别混用。
                   'legs-missing': '{leg}这个窗口没有数据，判不出是哪一种',
-                  stale: '{leg}的数据已停止更新，判不出是哪一种',
-                  'no-match': '看不出是哪一种：几条线没走出能被认出的组合'
+                  stale: '{leg}的数据已停止更新，判不出是哪一种'
                 },
                 notices: {
                   'index-proxy': '纳指取的是代币化代理', 'dxy-synthetic': '美元为合成指数', 'gold-synthetic': '黄金为合成报价'
@@ -2476,12 +2470,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 },
                 verdict: 'Like: {scenario} · {story}',
                 refuted: 'Unlike {scenario} ({leg} {direction})',
-                nearestMiss: 'Closest was {scenario}, but {leg} did not move that way',
                 // What the legs we do have rule out, when one leg has no value.
                 ruledOut: 'Rules out {scenario} ({leg} did not move that way)',
-                noDriverNone: 'Every line is inside its own usual range — nothing is pushing',
-                noDriverOne: 'Only {direction}; the rest are inside their own usual range',
-                noDriverSeveral: 'Several lines are moving on their own ({detail}), but they do not form a scenario',
+                /* When no scenario matches the whole block is not drawn (user, 2026-11-26): there is no
+                   "no recognisable combination" line, no "what the legs actually did" fallback and no
+                   "closest was" sentence left for it to live in. */
                 directions: { up: 'up {value}', down: 'down {value}', flat: 'unchanged' },
                 legs: { dxy: 'the dollar', gold: 'gold', index: 'the index', btc: 'BTC' },
                 correlation: 'ρ {value} · {window}·{interval} · {samples}/{expected}',
@@ -2492,8 +2485,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                   // A missing leg no longer stops the whole reading: name it, say the scenario cannot be
                   // pinned, and list what the legs we do have rule out (user, 2026-11-24).
                   'legs-missing': '{leg} has no value in this window, so the scenario cannot be pinned down',
-                  stale: '{leg} stopped updating, so the scenario cannot be pinned down',
-                  'no-match': 'No recognisable combination: these lines do not fit any of the five scenarios'
+                  stale: '{leg} stopped updating, so the scenario cannot be pinned down'
                 },
                 notices: {
                   'index-proxy': 'the index leg is the tokenised proxy', 'dxy-synthetic': 'the dollar is a synthetic index', 'gold-synthetic': 'gold is a synthetic quote'

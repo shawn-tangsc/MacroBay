@@ -29,8 +29,18 @@ function fill(template: string | undefined, values: Readonly<Record<string, stri
  * - **It never states a verdict it cannot back.** Missing or stale legs, and combinations no scenario
  *   describes, come out as the product saying it cannot tell — with the leg named — rather than as a guess.
  */
-export function CrossAssetReadingLine({ reading, text }: { reading: CrossAssetReading; text: Text }): ReactElement {
+export function CrossAssetReadingLine({ reading, text }: { reading: CrossAssetReading; text: Text }): ReactElement | null {
   const copy = text.reading
+  /**
+   * **没有命中任何一个剧本时，整块不画**（用户 2026-11-26 的截图）。
+   *
+   * 那一段的每一句都在复述「什么都没发生」——看不出是哪一种、几条线都在自己的平常波动里、最接近的是 X
+   * 但 Y 没走成——读者扫过去只得到一句「没有消息」，却占掉图下一整行。有判断才占这行位置。
+   *
+   * 缺腿 / 数据停更 / 窗口不判 **不在此列**：那三种是在说「为什么判不出」，是内容，不是空话
+   * （缺腿时还要列出「能排除哪一个」，用户 2026-11-24 定的 A 案）。
+   */
+  if (reading.state === 'undetermined' && reading.reason === 'no-match') return null
   const scenarioName = (id: string): string => (copy.scenarios as Record<string, string>)[id] ?? id
   const legName = (leg: string): string => (copy.legs as Record<string, string>)[leg] ?? leg
   const refutedText = (scenario: string, leg: string, direction?: string): string => {
@@ -45,8 +55,10 @@ export function CrossAssetReadingLine({ reading, text }: { reading: CrossAssetRe
   /** The verdict with the scenario name emphasised where it actually falls in the translated sentence. */
   const verdict = (): ReactElement => {
     if (reading.state !== 'judged') {
+      // 「认不出组合」已在上面的早退里整块不画，所以这里只剩「为什么判不出」那三种；键照旧从表里取
+      // （与同文件其它 `as Record<string, string>` 一样：文案的唯一出处是 `productText`）。
       return <p className="mi-cross-asset__reading-verdict" data-reading-reason={reading.reason}>
-        {fill(copy.undetermined[reading.reason], { leg: reading.leg === undefined ? '' : legName(reading.leg) })}
+        {fill((copy.undetermined as Record<string, string>)[reading.reason], { leg: reading.leg === undefined ? '' : legName(reading.leg) })}
       </p>
     }
     const name = scenarioName(reading.scenario)
@@ -64,44 +76,24 @@ export function CrossAssetReadingLine({ reading, text }: { reading: CrossAssetRe
       ? reading.notices.map(notice => <small key={notice} data-reading-notice={notice}>{(copy.notices as Record<string, string>)[notice] ?? notice}</small>)
       : null}
     {/* Only the scenarios one leg away are worth naming: two legs off is plainly "not it".
-        With a verdict, each near miss gets a row with its leg and number. Without one, the reader is owed the
-        closest scenario *and* the leg that stopped it — every entry in that list is exactly one leg away, so
-        naming them all would repeat the same sentence instead of adding anything. */}
+        With a verdict, each near miss gets a row with its leg and number. Without one (a missing or
+        stale leg) the reader gets exactly what those legs *do* rule out — every entry is disproven by a leg that
+        arrived, so it holds whatever the missing one would have said (user, 2026-11-24: do not stop
+        the whole reading when only one leg is absent).
+        A combination no scenario describes draws none of this: that branch returns early (see the top). */}
     {reading.state === 'judged'
       ? <ul className="mi-cross-asset__reading-refuted">
         {reading.refuted.map(item => <li key={`${item.scenario}-${item.leg}`} data-reading-refuted={item.scenario}>
           {refutedText(item.scenario, item.leg, reading.legs.find(leg => leg.leg === item.leg)?.direction)}
         </li>)}
       </ul>
-      : <>
-        {/* The fallback: with no scenario fitting, say what the legs actually did ("every line is inside
-            its own usual range", "only the index moved") rather than only that the product cannot tell —
-            the reader can check every clause against the table beside it. */}
-        {reading.legs === undefined ? null : <p className="mi-cross-asset__reading-fallback" data-reading-fallback={reading.legs.filter(leg => leg.direction !== 'flat').length}>
-          {(() => {
-            const moved = reading.legs.filter(leg => leg.direction !== 'flat')
-            if (moved.length === 0) return copy.noDriverNone
-            const detail = moved.map(leg => `${legName(leg.leg)}${(copy.directions as Record<string, string>)[leg.direction]
-              .replace('{value}', crossAssetMagnitudeValue(leg.returnPercent, '%'))}`).join(' · ')
-            return moved.length === 1
-              ? fill(copy.noDriverOne, { direction: detail })
-              : fill(copy.noDriverSeveral, { detail })
-          })()}
-        </p>}
-        {/* One leg short: list what the legs we *do* have rule out. Every entry is disproven by a leg that
-            arrived, so it holds whatever the missing leg would have said (user, 2026-11-24: do not stop the
-            whole reading when only one leg is absent). */}
-        {reading.reason !== 'no-match' && reading.refuted.length > 0
-          ? <ul className="mi-cross-asset__reading-refuted" data-reading-ruled-out={reading.refuted.length}>
-            {reading.refuted.map(item => <li key={`${item.scenario}-${item.leg}`} data-reading-ruled-out={item.scenario}>
-              {fill(copy.ruledOut, { scenario: scenarioName(item.scenario), leg: legName(item.leg) })}
-            </li>)}
-          </ul>
-          : null}
-        {reading.reason === 'no-match' && reading.refuted.length > 0 ? <p className="mi-cross-asset__reading-nearest" data-reading-nearest={reading.refuted[0]!.scenario}>
-          {fill(copy.nearestMiss, { scenario: scenarioName(reading.refuted[0]!.scenario), leg: legName(reading.refuted[0]!.leg) })}
-        </p> : null}
-      </>}
+      : reading.refuted.length > 0
+        ? <ul className="mi-cross-asset__reading-refuted" data-reading-ruled-out={reading.refuted.length}>
+          {reading.refuted.map(item => <li key={`${item.scenario}-${item.leg}`} data-reading-ruled-out={item.scenario}>
+            {fill(copy.ruledOut, { scenario: scenarioName(item.scenario), leg: legName(item.leg) })}
+          </li>)}
+        </ul>
+        : null}
     {reading.state === 'judged' ? <p className="mi-cross-asset__reading-relative">{fill(copy.relative, {
       btcMinusIndex: reading.relativeReturns.btcMinusIndex === null ? text.windowNoData : crossAssetSignedValue(reading.relativeReturns.btcMinusIndex, text.pp),
       ethMinusBtc: reading.relativeReturns.ethMinusBtc === null ? text.windowNoData : crossAssetSignedValue(reading.relativeReturns.ethMinusBtc, text.pp)
