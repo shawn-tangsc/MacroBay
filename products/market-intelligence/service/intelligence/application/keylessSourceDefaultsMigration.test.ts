@@ -48,8 +48,9 @@ describe('keyless source defaults migration', () => {
   it('opens keyless live sources that old defaults left off, and leaves the others alone', async () => {
     const markerPath = tempMarker()
     const { store } = await setup([
-      profile('federal-reserve-rss', false),      // 键盘免钥匙 + live，但**维护备用**（没有任何读者可见产出）→ 不动
+      profile('ethereum-foundation-blog', false), // 免钥匙 + live，但**维护备用**（没有任何读者可见产出）→ 不动
       profile('coindesk-rss', false),             // 免钥匙 + live → 打开
+      profile('federal-reserve-rss', false),      // 2026-11-26 起标进舆情：免钥匙 + live + 有产出 → 打开
       // 免钥匙 + live、没有任何看板模块读它、但有 purposes（仅分析）→ 仍然打开。
       profile('defillama-tvl', false),
       profile('binance-spot-market', false),
@@ -59,11 +60,12 @@ describe('keyless source defaults migration', () => {
 
     const result = await migrateKeylessSourceDefaults({ store, markerPath })
     expect([...result.opened].sort()).toEqual([
-      'binance-spot-market', 'coindesk-rss', 'defillama-tvl'
+      'binance-spot-market', 'coindesk-rss', 'defillama-tvl', 'federal-reserve-rss'
     ])
     expect((await store.getProfile('coindesk-rss'))?.enabled).toBe(true)
     expect((await store.getProfile('defillama-tvl'))?.enabled).toBe(true)
-    expect((await store.getProfile('federal-reserve-rss'))?.enabled).toBe(false)
+    expect((await store.getProfile('federal-reserve-rss'))?.enabled).toBe(true)
+    expect((await store.getProfile('ethereum-foundation-blog'))?.enabled).toBe(false)
     expect((await store.getProfile('twelve-data-market'))?.enabled).toBe(false)
     expect((await store.getProfile('bea-economic-series'))?.enabled).toBe(false)
   })
