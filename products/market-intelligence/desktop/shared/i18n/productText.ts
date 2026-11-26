@@ -1150,8 +1150,8 @@ mi: miText['zh-CN'],
                 unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
                 earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
                 earlyCloseNamed: '交易时段因 {name} 缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
-                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。',
-                lateOpenNamed: '纽约证券交易所当天因 {name} 延后开市（交易所当地时间）。加密 24/7 照常。'
+                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密交易所 24/7 照常。',
+                lateOpenNamed: '纽约证券交易所当天因 {name} 延后开市（交易所当地时间）。加密交易所 24/7 照常。'
               },
               /* 月格那一小行只放这四个词：主句的压缩，主体不省、时刻不带。 */
               cell: { closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日' },
@@ -3055,8 +3055,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
                 earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
                 earlyCloseNamed: 'The session closes early for {name}, at {time} (exchange local time). Crypto exchanges run 24/7.',
-                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.',
-                lateOpenNamed: 'The New York Stock Exchange opens late that day for {name} (exchange local time). Crypto runs 24/7.'
+                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto exchanges run 24/7.',
+                lateOpenNamed: 'The New York Stock Exchange opens late that day for {name} (exchange local time). Crypto exchanges run 24/7.'
               },
               cell: { closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday' },
               dayType: { holiday: 'holiday', generic: 'closed' }

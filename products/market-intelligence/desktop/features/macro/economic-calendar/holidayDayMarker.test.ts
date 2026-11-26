@@ -158,7 +158,7 @@ describe('一天一条主句，优先级不可换', () => {
     expect(withTime?.noteSegments).toEqual([{ key: key('note.lateOpen'), params: {} }])
     expect(withoutTime?.noteSegments).toBeUndefined()
     expect(noteParagraph(withTime!, 'en-US')).toBe(
-      'The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+      'The New York Stock Exchange opens late that day (exchange local time). Crypto exchanges run 24/7.'
     )
     expectLocalized(usedKeys(withTime))
   })
@@ -170,10 +170,10 @@ describe('一天一条主句，优先级不可换', () => {
     }))
     expect(marker?.noteSegments?.map((segment) => segment.key)).toEqual([key('note.holiday'), key('note.lateOpen')])
     expect(noteParagraph(marker!, 'zh-CN')).toBe(
-      '美国联邦假日：Martin Luther King Jr. Day。纽约证券交易所当天延后开市（交易所当地时间）。加密 24/7 照常。'
+      '美国联邦假日：Martin Luther King Jr. Day。纽约证券交易所当天延后开市（交易所当地时间）。加密交易所 24/7 照常。'
     )
     expect(noteParagraph(marker!, 'en-US')).toBe(
-      'US federal holiday: Martin Luther King Jr. Day. The New York Stock Exchange opens late that day (exchange local time). Crypto runs 24/7.'
+      'US federal holiday: Martin Luther King Jr. Day. The New York Stock Exchange opens late that day (exchange local time). Crypto exchanges run 24/7.'
     )
     expectLocalized(usedKeys(marker))
   })
@@ -488,7 +488,7 @@ describe('联邦名字缺席时，交易所给的名字顶上那一句', () => {
       key: key('note.lateOpenNamed'), params: { name: 'Day after Thanksgiving' }
     }])
     const zh = noteParagraph(marker, 'zh-CN')
-    expect(zh).toBe('纽约证券交易所当天因 Day after Thanksgiving 延后开市（交易所当地时间）。加密 24/7 照常。')
+    expect(zh).toBe('纽约证券交易所当天因 Day after Thanksgiving 延后开市（交易所当地时间）。加密交易所 24/7 照常。')
     expect(zh.split('交易所当地时间')).toHaveLength(2)
     expectLocalized(usedKeys(marker))
   })
