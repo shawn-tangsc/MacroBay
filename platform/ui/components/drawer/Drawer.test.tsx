@@ -225,6 +225,38 @@ describe('Drawer', () => {
     expect(document.querySelector('.ant-drawer-mask')).toBeNull()
   })
 
+  it('closes a modal drawer when its mask is clicked', async () => {
+    // 遮罩可关闭是浮层的基本预期，也是 antd 的默认；契约里**没有** `mask` / `maskClosable` 口子，
+    // 所以调用方关不掉它，坏了也只能靠这条用例发现（2026-11-26：真机上点遮罩不关，之前一条都没有）。
+    const onClose = vi.fn()
+    await mount({ onClose })
+    expect(passedProps.at(-1)?.maskClosable).toBe(true)
+
+    const mask = document.querySelector<HTMLElement>('.ant-drawer-mask')
+    expect(mask).not.toBeNull()
+    await act(async () => {
+      mask!.click()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes a modal drawer on Escape, through the same path antd uses', async () => {
+    const onClose = vi.fn()
+    await mount({ onClose })
+    // 键盘关闭同样没有口子：浮层必须能按 Esc 关。
+    expect(passedProps.at(-1)?.keyboard).toBe(true)
+
+    const panel = document.querySelector('.ant-drawer-content')
+    expect(panel).not.toBeNull()
+    // rc-drawer 在面板上听 `keydown` 并读 `keyCode`；happy-dom 不替我们填这个旧字段。
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(event, 'keyCode', { value: 27 })
+    await act(async () => {
+      panel!.dispatchEvent(event)
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('does not claim aria-modal on an inline panel, and keeps it on the modal one', async () => {
     // 流内面板无遮罩、不锁焦点、背景照样能操作，`aria-modal="true"` 却在对读屏说「其余内容
     // 不可用」——与事实相反，读屏用户会被卡在面板里（2026-11-11 用到 `inline` 时量到）。
