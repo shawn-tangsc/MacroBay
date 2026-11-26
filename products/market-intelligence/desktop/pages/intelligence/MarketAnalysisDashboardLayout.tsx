@@ -20,17 +20,11 @@ import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from './analysisDrawerDrag'
 import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
 import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
 import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
+import { detailTriggerNow } from './analysisDetailTrigger'
 import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from './selectedCalendarEvent'
 import './marketAnalysisWorkspace.css'
 
-/**
- * What the layout injects into the dashboard child.
- *
- * The child is composed by the page entry (which owns the product text registry) and rendered here
- * (which owns the timeline, the calendar card and the Agent column), so the seam between them is
- * named rather than left as an anonymous object.
- */
 /**
  * 单栏阈值：与 `marketAnalysisWorkspace.css` 里那条容器查询（`@container mi-analysis-dashboard
  * (max-width: 1303px)`）**同值**。容器就是布局根自己（`container: mi-analysis-dashboard`），
@@ -279,7 +273,10 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   // its own Chinese vocabulary (see `analysisConclusionVocabulary.ts`).
   const detailText = { ...timelineText, ...workspaceText, ...(locale ? { readableLocale: locale } : {}) }
   const openEntry = openEntryId ? timeline.state.entries.find(entry => entry.id === openEntryId) : undefined
-  const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => setOpenEntryId(entry?.id)
+  // 打开详情的那颗元素：关掉后焦点回它。只能在点开这一刻取（之后兄弟已 inert，焦点被收走），
+  // 判据在 `detailTriggerNow`；两个入口（时间线那一行、结论卡那颗按钮）都从这里过。
+  const detailTrigger = useRef<HTMLElement | null>(null)
+  const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => { if (entry) detailTrigger.current = detailTriggerNow(); setOpenEntryId(entry?.id) }
   // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
   layerAbove.current = timelineOpen || analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
   // The dashboard renders this ref as a named mount point directly under the
@@ -421,6 +418,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           workspaceText={workspaceText}
           timeline={timeline}
           openEntry={openEntry}
+          returnFocusTo={detailTrigger.current}
           onOpenChange={setOpenEntry}
         />
         {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so

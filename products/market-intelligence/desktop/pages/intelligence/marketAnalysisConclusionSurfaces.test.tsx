@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useEffect, useState } from 'react'
+import { act, createElement, useEffect, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +10,7 @@ import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from 
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { LatestAnalysisConclusionCard, selectLatestPublishedEntry } from './LatestAnalysisConclusionCard'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
+import { detailTriggerNow } from './analysisDetailTrigger'
 import { TimelinePanel } from './TimelinePanel'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
 import { parseConclusionDirection } from './analysisConclusionDirectionPolicy'
@@ -662,6 +663,73 @@ describe('market analysis conclusion surfaces', () => {
     await act(async () => container.querySelector<HTMLButtonElement>('.mi-analysis-drawer__header button')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.querySelector('.mi-analysis-drawer')).toBeNull()
     expect(container.querySelector('.mi-analysis-timeline__entry')?.className).toContain('is-selected')
+  })
+})
+
+/**
+ * 关掉详情后焦点回到**打开它的那颗元素**（键盘读者不该被丢回 body 从头走一遍）。
+ *
+ * 这一层有两个入口，两条都钉：时间线那一行、结论卡那颗按钮。下面这个 Surface 与布局里一样把两张
+ * 入口和详情放在同一屏，共用一个 `openEntry`。
+ *
+ * happy-dom 的 `.click()` 不移动焦点，真实浏览器 `mousedown` 会——所以先 `.focus()` 再点，
+ * 复现的就是真机那一刻的 `document.activeElement`。
+ */
+describe('关掉详情后焦点回触发处', () => {
+  function Surface({ timeline }: { timeline: UseMarketAnalysisTimelineResult }): React.ReactElement {
+    const [openEntry, setOpenEntry] = useState<ReturnType<typeof entry>>()
+    // 与布局里同一处抓：点开的那一刻的元素，渲染时经 `returnFocusTo` 交给抽屉。
+    const trigger = useRef<HTMLElement | null>(null)
+    const openFrom = (selected: ReturnType<typeof entry> | undefined) => {
+      if (selected) trigger.current = detailTriggerNow()
+      setOpenEntry(selected)
+    }
+    return createElement('div', {},
+      createElement(LatestAnalysisConclusionCard, { text: detailText, workspaceText, timeline, onOpenDetail: selected => openFrom(selected as never) }),
+      createElement(TimelinePanel, { text: timelineText, timeline, onOpenChange: selected => openFrom(selected as never) }),
+      createElement(AnalysisDetailDrawer, { text: detailText, workspaceText, timeline, openEntry: openEntry as never, returnFocusTo: trigger.current, onOpenChange: selected => openFrom(selected as never) })
+    )
+  }
+  const closeDrawer = async (container: HTMLElement) => {
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-analysis-drawer__header button')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  }
+
+  it('从时间线那一行打开：关掉后焦点回那一行', async () => {
+    const { container } = await mountSurface([entry()], timeline => createElement(Surface, { timeline }))
+    const row = container.querySelector<HTMLButtonElement>('.mi-analysis-timeline__entry')!
+    row.focus()
+    expect(document.activeElement).toBe(row)
+    await clickEntry(container)
+    const panel = container.querySelector('.mi-analysis-drawer')
+    expect(panel).not.toBeNull()
+    // 顺带钉住「有遮罩」这个事实：组件注释里那句「不画遮罩」不再成立，下一个人不该照它回退。
+    expect(container.querySelector('[data-mi-side-drawer-scrim]')).not.toBeNull()
+    // 触发处落在 `inert` 的容器里，浏览器会把焦点收走；happy-dom 不做这一步，这里显式模拟。
+    // 没有焦点回收时，关掉后 `activeElement` 就停在 body——那正是这条要拦的。
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    await closeDrawer(container)
+    expect(container.querySelector('.mi-analysis-drawer')).toBeNull()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('从结论卡那一颗打开：关掉后焦点回那一颗', async () => {
+    const { container } = await mountSurface([entry()], timeline => createElement(Surface, { timeline }))
+    const trigger = container.querySelector<HTMLElement>('.mi-analysis-conclusion-card [role="button"]')!
+    expect(trigger).not.toBeNull()
+    trigger.focus()
+    await act(async () => { trigger.click() })
+    // 卡片正文点了先读这一条的详情，读到才开抽屉：两三个 tick 内它会自己开。
+    for (let tick = 0; tick < 5 && container.querySelector('.mi-analysis-drawer') === null; tick += 1) {
+      await act(async () => { await Promise.resolve() })
+    }
+    expect(container.querySelector('.mi-analysis-drawer')).not.toBeNull()
+    // 同上：结论卡在容器里，抽屉一开它就是 `inert`，浏览器会先把焦点收走。
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    await closeDrawer(container)
+    expect(container.querySelector('.mi-analysis-drawer')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
   })
 })
 
