@@ -475,7 +475,7 @@ describe('key-indicator drawer', () => {
 
   /**
    * 覆盖范围在详情只出现**一次**（Chief 2026-11-25）：由规模标签指名交易所，旁边不再并排一个
-   * 「仅 Deribit」——两处都写会读成「仅 Deribit ｜ Deribit 到期名义规模」。四个状态都要说清
+   * 「仅 Deribit」——两处都写会让同一只抽屉里交易所名出现两遍。四个状态都要说清
    * 这个规模只算一家，读不到的时候更需要。
    */
   it('states the single-venue scope once on the row, in every state', async () => {
