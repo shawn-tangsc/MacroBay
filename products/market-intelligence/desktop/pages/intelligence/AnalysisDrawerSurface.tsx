@@ -15,7 +15,9 @@ import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
  * - **位移语义在 `drawerSlidePercent`**：合上 = 100%（在右缘外）、跟手 = 宽 − 位移、开着 = 0。
  *   这里只把它变成一条 CSS，别自己算正负——2026-11-24 真机就是 `translateX(-offset)` 让抽屉
  *   跑到看板左半边、右边漏一条。
- * - 遮罩只负责变暗，**没有关闭动作**（抽屉压在它上面，点不到）；两档统一只有 X 与 Esc。
+ * - **两档都有遮罩**（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半就是
+ *   遮罩，**点它关闭**；整幅档 `width: 100%` 且 z 更高，压在自己那块遮罩上，点了也点不到——
+ *   那条关闭路不存在，不是没接。X 与 Esc 两档照旧。
  * - 把手开着时 `inert`：焦点已经在关闭键上，别再 Tab 回一个被盖住的入口。
  * - **聊天框开着时把手整块不渲染**：它 z 比聊天框遮罩高、又竖直居中，聊天框没铺满时会在上沿
  *   露半截，成为第二个入口（2026-11-24 复核 A）。比降 z 干净。
@@ -56,13 +58,13 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
       onClick={onOpen}
       ref={gripRef}
       type="button"><i /></button>}
-    {/* 整幅档的遮罩：只负责变暗。**它没有关闭动作**——抽屉 `width:100%` 且 z 更高，
-        压在它上面，点它永远点不到；两档统一只有 X 与 Esc 两条关闭路。
-        并排档没有遮罩：看板要能读。 */}
-    {open && tier === 'full'
-      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim />
+    {/* 遮罩两档都有，`aria-hidden`：它只是「点外面关掉」的靶子，读屏没有可念的东西。
+        并排档点得到（左半露着）；整幅档点不到（抽屉 100% 压在上面），关闭仍是 X 与 Esc。 */}
+    {open
+      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim onClick={onClose} />
       : null}
-    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full'}
+    {/* `aria-modal`＝开着：两档背后都 `inert`（并排档也扩了，用户 2026-11-27），外面进不去读屏。 */}
+    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={open}
       className="mi-agent-drawer" data-edge={edge}
       data-open={open}
       data-drag={dragging || settling ? 'true' : undefined}

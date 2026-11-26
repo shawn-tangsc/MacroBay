@@ -179,10 +179,13 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     setAnalysisDrawerOpen(false)
     setReturnGripFocus(true)
   }, [])
-  // Esc 关抽屉。开着时键盘焦点在抽屉里，Esc 是它唯一能退出的路（并排档没有遮罩可点）。
+  // 抽屉上面还压着别的层（时间线 / 详情 / 设置 / 看图）时 Esc 归它：一层只关一层。
+  // 用 ref 不用依赖：那几层在这只 effect 之后才声明，事件是在按下那一刻读的。
+  const layerAbove = useRef(false)
+  // Esc 关抽屉。焦点在抽屉里，Esc 是键盘的退出路（并排档也能点遮罩，但遮罩不是键盘）。
   useEffect(() => {
     if (!analysisDrawerOpen) return
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') closeAnalysisDrawer() }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !layerAbove.current) closeAnalysisDrawer() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [analysisDrawerOpen, closeAnalysisDrawer])
@@ -211,13 +214,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     setReturnGripFocus(false)
   }, [analysisDrawerOpen, returnGripFocus])
   /**
-   * 拖出抽屉：右缘 0–24px 全高起拖（刨掉底部胶囊的 40×40），左移 ≥ 4px 跟手；
-   * 界面其余地方要左移 > 8px 且 ≥ 1.5 × 竖直位移。判据在 `analysisDrawerDrag.ts`。
-   *
-   * 底部胶囊是 `position: fixed`（外径 40、距底 12、水平居中），所以命中矩形按视口算——
-   * 它不在舞台里。胶囊今天就钉在这个位置（窄档不可拖），矩形跟着 CSS 一起算。
+   * 抽屉宽：与样式里那条 `width` 同源（908 的布局根 → 454，吸附线 151.33）。右缘 0–24px 全高起拖、
+   * 左移 ≥ 4px 跟手（判据在 `analysisDrawerDrag.ts`）；胶囊 `position: fixed`，命中矩形按视口算。
    */
-  /** 抽屉宽：与样式里那条 `width` 同源（908 的布局根 → 454，吸附线 151.33）。 */
   const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })
   const drawerDrag = useAnalysisDrawerDrag({
     edge: MARKET_ANALYSIS_DRAWER.edge,
@@ -281,6 +280,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const detailText = { ...timelineText, ...workspaceText, ...(locale ? { readableLocale: locale } : {}) }
   const openEntry = openEntryId ? timeline.state.entries.find(entry => entry.id === openEntryId) : undefined
   const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => setOpenEntryId(entry?.id)
+  // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
+  layerAbove.current = timelineOpen || analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
   // The dashboard renders this ref as a named mount point directly under the
   // macro release strip; the card is portalled into it so the dashboard stays
   // free of timeline state while the card reads as part of the dashboard.
@@ -366,9 +367,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         />
 
   // 另有模态层开着时圆钮不渲染：它的 z（1100）比那些层（1000/1150/1200）高，压上去就是第二层入口。
-  // 胶囊在**底部居中**，跟右半的抽屉不重叠（960 档离抽屉左沿还有 6px），所以并排档要显示——
-  // 点它 = 问一句。只有整幅档（抽屉盖住整幅、模态）才不渲染。
-  // `dashboardModalOpen` 是看板报上来的（设置 / 关键指标 / 政策详情），布局不猜。
+  // 并排档仍渲染（用户 2026-11-24：跟右半的抽屉不重叠，点它 = 问一句），只是被遮罩压着、宿主 inert；
+  // 整幅档（盖住整幅）才不渲染。`dashboardModalOpen` 是看板报上来的（设置 / 关键指标 / 政策详情）。
   const agentSuppressed = timelineOpen || analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
     || (compact && analysisDrawerOpen && drawerTier === 'full') || dashboardModalOpen
   return <div
@@ -380,11 +380,11 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
        也不让图的框选/双击吃到这一下。松手即撤，别把整页的手势都改掉。 */
     style={drawerDragging ? { userSelect: 'none', touchAction: 'pan-y' } : undefined}>
     {/* 遮蔽整层用 `inert`：键盘 Tab 走不进去、点不动（遮罩只管指针与视觉，那是另一件事）。
-        底部聊天框是全宽模态；左抽屉只有整幅档才是模态，并排档看板必须仍可读。 */}
+        两档都是模态（用户 2026-11-27 给并排档补遮罩）：被遮罩压着的看板不能再 Tab 进去。 */}
     <div className="mi-analysis-dashboard-layout__panes"
       data-drawer={compact && analysisDrawerOpen ? drawerTier : undefined}
       data-edge={MARKET_ANALYSIS_DRAWER.edge}
-      inert={compact && (chatSheetOpen || (analysisDrawerOpen && drawerTier === 'full'))}>
+      inert={compact && (chatSheetOpen || analysisDrawerOpen)}>
       <div className="mi-analysis-dashboard-layout__dashboard">
         {conclusionHost && !compact ? createPortal(conclusionCardNode, conclusionHost) : null}
         {/* The dashboard owns its layout; it renders the mount point and this
@@ -493,7 +493,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         {conclusionCardNode}
       </AnalysisDrawerSurface>
       : null}
-    {/* 会话入口的落点：整页常驻，窄档也在（agent 栏本身在窄档是隐藏的）。 */}
-    <div className="mi-analysis-dashboard-layout__agent-control" data-agent-control-host ref={setFloatingHost} />
+    {/* 会话入口的落点：整页常驻，窄档也在（agent 栏本身在窄档是隐藏的）。
+        抽屉开着时整块 `inert`：胶囊 z 990 在遮罩之下，看得见却点不到，Tab 也不该停在那儿。 */}
+    <div className="mi-analysis-dashboard-layout__agent-control" data-agent-control-host inert={compact && analysisDrawerOpen} ref={setFloatingHost} />
   </div>
 }

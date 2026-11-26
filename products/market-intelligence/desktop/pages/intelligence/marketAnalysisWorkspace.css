@@ -168,17 +168,18 @@
  * **翻边只改一处**：靠哪一边由 `MARKET_ANALYSIS_DRAWER.edge` 决定，下面左右两套规则都以
  * `data-edge` 为键；340 的宽度与 900 的并排阈值同理，不在样式里散落。
  *
- * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。左抽屉与它的遮罩都在 1000–1001，
- * 低于圆钮；整幅档开着时圆钮根本不渲染（不是压上去），所以不会出现第二层入口。
+ * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。两个面与它们的遮罩都压在 1000 之下，
+ * 数字只在**层根**写一次（`--mi-agent-layer-z`，布局根这一层的数，不进 `:root` 那张跨组件表）：
+ * 抽屉＝那层、聊天框＝那层 − 1、遮罩＝那层 − 2。兄弟层只能 `calc()` 出来，不许各写一个裸数。
  */
-.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; }
+.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; --mi-agent-layer-z: 998; }
 /* 左抽屉与把手的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
    **只在窄档加**：宽档一个定位上下文都不多，逐像素不变。 */
 .mi-analysis-dashboard-layout[data-compact] { position: relative; }
-/* 并排档：抽屉**覆盖**在右缘那 340 上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
-   要的是覆盖式抽屉，不是让位分栏）。看板左侧仍可见可读，所以这一档没有遮罩。
-   拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
-.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: 998; background: var(--surface); }
+/* 并排档：抽屉**覆盖**在右缘那半屏上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
+   要的是覆盖式抽屉，不是让位分栏）。两档都盖遮罩（用户 2026-11-27）——并排档露出来的左半
+   就是遮罩，点它关闭。拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
+.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: var(--mi-agent-layer-z); background: var(--surface); }
 .mi-agent-drawer[data-edge='left'] { left: 0; right: auto; border-right: 1px solid var(--border); box-shadow: 12px 0 32px rgb(0 0 0 / 28%); }
 .mi-agent-drawer[data-edge='right'] { right: 0; left: auto; border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 28%); }
 /* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
@@ -201,15 +202,16 @@
    看起来就是「只有筛选按钮、下面一片空白」。 */
 .mi-agent-drawer__news { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 0 12px 12px; }
 .mi-agent-drawer__news > .mi-news-sentiment { flex: 1 1 0; min-height: 0; }
-/* 整幅档的遮罩：只负责变暗，**没有关闭动作**——抽屉 `width:100%` 且 z 更高，压在它上面，
-   点它永远点不到；两档统一只有 X 与 Esc。并排档没有遮罩（看板仍要能读，不是模态）。 */
-.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: 996; background: rgb(0 0 0 / 58%); }
+/* 抽屉的遮罩：两档都有（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半
+   可点＝关闭；整幅档抽屉 `width:100%` 且 z 更高，压在自己这块遮罩上，点了也点不到——
+   那条关闭路不存在，不是没接。颜色只有一个来源 `--scrim`。 */
+.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-agent-layer-z) - 2); background: var(--scrim); }
 /*
  * 边缘把手：视觉 4px、命中 22×128，竖直居中，落在页的 12px 边距里。
- * z 与遮罩同层、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口。
- * 抽屉开着时**位置与形状不变**（键盘仍能 Tab 到、Enter 打开）。
+ * z 在遮罩之上、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口；抽屉开着的遮罩下也点不到它。
+ * 抽屉关着时**位置与形状不变**（Tab 得到、Enter 打开）；开着时它是 `inert`，键盘也进不去。
  */
-.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: 997; }
+.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: calc(var(--mi-agent-layer-z) - 1); }
 .mi-agent-drawer__grip[data-edge='left'] { left: 0; }
 .mi-agent-drawer__grip[data-edge='right'] { right: 0; }
 .mi-agent-drawer__grip i { width: 4px; height: 128px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -223,10 +225,11 @@
  * 高度 **40dvh 起、70dvh 封顶，中间随内容长**：输入框贴视口底，所以长高不会让它上下跳；
  * 用 `dvh` 而不是 `vh`——软键盘弹起时框跟着缩，输入框不会被键盘吃掉（pad 上必须）。
  *
- * 层次：遮罩 1000、聊天框 1001，都低于圆钮 1100；框开着时圆钮不渲染。
+ * 层次：数字只在层根（`--mi-agent-layer-z`）：聊天框＝那层 − 1、遮罩＝那层 − 2，都低于圆钮 1100；
+ * 框开着时圆钮不渲染。遮罩颜色只有 `--scrim` 一个来源。
  */
-.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: 996; background: rgb(0 0 0 / 58%); }
-.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: 997; border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
+.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: calc(var(--mi-agent-layer-z) - 2); background: var(--scrim); }
+.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: calc(var(--mi-agent-layer-z) - 1); border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
 .mi-agent-sheet[data-open="false"] { display: none; }
 .mi-agent-sheet__handle { display: grid; place-items: center; height: 20px; flex: none; }
 .mi-agent-sheet__handle i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }

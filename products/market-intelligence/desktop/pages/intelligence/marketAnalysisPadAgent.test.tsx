@@ -237,9 +237,11 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-open')).toBe('true')
     expect(drawer(container).getAttribute('data-tier')).toBe('side')
-    // 并排档没有遮罩、看板不 inert：抽屉只盖住右边那一条，左侧仍可见可读。
-    expect(container.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
-    expect(panes(container).hasAttribute('inert')).toBe(false)
+    // 并排档也是模态（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）：有遮罩、看板 inert、
+    // 抽屉自己报 `aria-modal`。看板仍「看得见」，只是点不进去、Tab 也进不去。
+    expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
+    expect(panes(container).hasAttribute('inert')).toBe(true)
+    expect(drawer(container).getAttribute('aria-modal')).toBe('true')
     const css = readCss()
     // 至少半屏（固定 340 太窄）；窄于 420 就全宽。仍是覆盖，不是挤压。
     expect(css).toContain('--mi-analysis-drawer-width: 420px')
@@ -351,7 +353,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
   it('聊天框开着时把手不渲染（它露在聊天框上沿之上），关掉就回来', async () => {
     const container = await mountNarrow(908)
     await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    // 把手 z 997 高于聊天框遮罩 996、又竖直居中：聊天框没铺满时会在上沿露半截——那是第二个入口。
+    // 把手 z（层根 − 1）高于聊天框遮罩（层根 − 2）、又竖直居中：聊天框没铺满时会在上沿露半截。
     // 比降 z 干净的做法：聊天框开着时整块不渲染。
     expect(container.querySelector('.mi-agent-drawer__grip')).toBeNull()
     // 聊天框关掉：把手回来，且不 inert（抽屉关着，键盘 Tab 得能到它）。
@@ -385,7 +387,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(sheet.querySelectorAll('.mi-analysis-chat__binding')).toHaveLength(1)
   })
 
-  it('X / Esc 两路都能关，关掉后焦点回把手；遮罩没有关闭动作', async () => {
+  it('X / Esc / 点遮罩三路都能关，关掉后焦点回把手', async () => {
     // X
     const viaX = await mountNarrow(908)
     await act(async () => grip(viaX).click())
@@ -404,13 +406,66 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => root?.unmount())
     root = undefined
     document.body.replaceChildren()
-    // 「点遮罩关」这条路不存在：抽屉 `width:100%` 且 z 更高，压在遮罩上，点了也点不到。
-    // 所以遮罩不带 onClick——两档统一只有 X 与 Esc 两条关闭路。
-    const viaScrim = await mountNarrow(748)
+    // 点遮罩（并排档露出来的那半屏）：关一次，焦点回把手，遮罩自己跟着消失。
+    const viaScrim = await mountNarrow(908)
     await act(async () => grip(viaScrim).click())
     expect(drawer(viaScrim).getAttribute('data-open')).toBe('true')
     await act(async () => scrim(viaScrim).click())
-    expect(drawer(viaScrim).getAttribute('data-open')).toBe('true')
+    expect(drawer(viaScrim).getAttribute('data-open')).toBe('false')
+    expect(document.activeElement).toBe(grip(viaScrim))
+    // 关掉就没有遮罩了：再点不到第二次（「恰好关一次」不是靠计数，是靠它已经不在了）。
+    expect(viaScrim.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
+  })
+
+  it('整幅档的遮罩压在抽屉下面：点了也点不到，关闭仍是 X 与 Esc', async () => {
+    // 几何判据在样式里：抽屉 `width:100%` 盖满整幅，遮罩 z 比它低（层根 − 2 对 层根）。
+    // happy-dom 不算几何，所以这里钉结构：两者都在、抽屉整幅、遮罩更低。
+    const css = readCss()
+    expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }")
+    expect(css).toMatch(/\.mi-agent-drawer__scrim \{[^}]*z-index: calc\(var\(--mi-agent-layer-z\) - 2\)/u)
+    const container = await mountNarrow(748)
+    await act(async () => grip(container).click())
+    expect(drawer(container).getAttribute('data-tier')).toBe('full')
+    expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
+  })
+
+  it('关着时抽屉不报 aria-modal、也没有遮罩', async () => {
+    const container = await mountNarrow(908)
+    expect(drawer(container).getAttribute('data-open')).toBe('false')
+    expect(drawer(container).getAttribute('aria-modal')).toBe('false')
+    expect(container.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
+  })
+
+  it('并排档开着时圆钮那块 inert：胶囊在遮罩之下，Tab 不该停在那儿', async () => {
+    const container = await mountNarrow(908)
+    const host = container.querySelector<HTMLElement>('[data-agent-control-host]')!
+    expect(host.hasAttribute('inert')).toBe(false)
+    await act(async () => grip(container).click())
+    expect(host.hasAttribute('inert')).toBe(true)
+    // 关掉就撤：胶囊回来，键盘又该能到它。
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(host.hasAttribute('inert')).toBe(false)
+  })
+
+  it('Esc 只关最上面一层：抽屉上还开着「AI 分析设置」时，第一下只关它', async () => {
+    const container = await mountNarrow(908)
+    await act(async () => grip(container).click())
+    // 分析关着时结论卡上是「启用分析」：点了它，设置弹框在抽屉**之上**打开。
+    const enable = [...container.querySelectorAll('button')]
+      .find(button => button.textContent === portal.analysisTimeline.enableAnalysis)
+    expect(enable).toBeDefined()
+    await act(async () => enable!.click())
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(document.body.querySelector('.ant-modal')).not.toBeNull()
+    // 上面那层开着时，Esc 不该顺手把下面的抽屉也关掉（一层只关一层）。
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(drawer(container).getAttribute('data-open')).toBe('true')
+    // 上面那层用它的 ✕ 关掉：抽屉仍开着，Esc 又归抽屉了。
+    await act(async () => document.body.querySelector<HTMLButtonElement>('.ant-modal-close')!.click())
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(drawer(container).getAttribute('data-open')).toBe('true')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(drawer(container).getAttribute('data-open')).toBe('false')
   })
 
   it('靠哪一边只由一处常量决定，样式左右两套都在', async () => {
