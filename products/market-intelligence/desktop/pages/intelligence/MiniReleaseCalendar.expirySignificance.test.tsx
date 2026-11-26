@@ -76,4 +76,34 @@ describe('月格蓝条与「算不出重要性」', () => {
       expect(view.host.querySelector('[data-minical-expiry-unknown]')).toBeNull()
     } finally { await view.done() }
   })
+
+  it('allows two blue bars in one month: the rule is per day, not one per month', async () => {
+    // 「当月最大」是按天判的；一个月里出现两个过线日（不同档或源把月拆成两次）时，
+    // **不该**为了「一个月只标一次」把第二条去重掉——那是另一条规则，没人定过。
+    const view = await render([
+      { day: '2026-11-26', significance: 'important' },
+      { day: '2026-11-27', significance: 'important' }
+    ])
+    try {
+      expect(cellOf(view.host, '26').getAttribute('data-cell-expiry')).toBe('true')
+      expect(cellOf(view.host, '27').getAttribute('data-cell-expiry')).toBe('true')
+      // 两条蓝条都在时，那句「没标出」照旧不出。
+      expect(view.host.querySelector('[data-minical-expiry-unknown]')).toBeNull()
+    } finally { await view.done() }
+  })
+
+  it('leaves counts, order and every other mark untouched — the bar is the only difference', async () => {
+    // 蓝条只加一个标记。同一天同一批事件，把重要性从「算不出」换成「重要」，
+    // 除 `data-cell-expiry` 之外整块 DOM 必须一模一样：事件数、格子顺序、短词与其它标记都不许动。
+    // 对照用 `not-important`（判过、静默）：换成 `uncomputable` 会多出「没标出」那一句，
+    // 那是另一条规则，不是蓝条带来的差异。
+    const withBar = await render([{ day: '2026-11-27', significance: 'important' }])
+    const withoutBar = await render([{ day: '2026-11-27', significance: 'not-important' }])
+    try {
+      const strip = (html: string) => html.split(' data-cell-expiry="true"').join('')
+      expect(strip(withBar.host.innerHTML)).toBe(strip(withoutBar.host.innerHTML))
+      expect(cellOf(withBar.host, '27').getAttribute('data-cell-expiry')).toBe('true')
+      expect(cellOf(withoutBar.host, '27').getAttribute('data-cell-expiry')).toBeNull()
+    } finally { await withBar.done(); await withoutBar.done() }
+  })
 })
