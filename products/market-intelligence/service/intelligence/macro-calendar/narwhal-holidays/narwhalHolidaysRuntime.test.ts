@@ -72,8 +72,12 @@ describe('yearly closure refresh', () => {
   /**
    * **`ok` 不等于「拉全了」**：2026 那轮抓取在名字入表之前，12 行交易所休市 `holiday_name`
    * 全空而行标记是 `ok`。照 `ok` 跳过，这一年就永远补不上名字——老库必须自动再拉一次。
+   *
+   * 但**只补一次在启动那一轮**（`backfillNames: true`）：源本身可能有一行永远不给名字，
+   * 日常作业按行数判会天天重拉、`unchanged` 再也不出现，而且每次尝试都会往
+   * `mi_calendar_day_note_fetch` 插一行（主键含 `fetched_at`），表随天数长。
    */
-  it('refetches a year whose rows carry no name even though the fetch state says ok', async () => {
+  it('refetches a nameless year only on the startup backfill, never on the daily tick', async () => {
     const run = harness({ now: '2026-11-25T11:05:00.000Z' })
     try {
       await run.runtime.run()
@@ -84,35 +88,21 @@ describe('yearly closure refresh', () => {
       const stored = readCalendarDayNotes(run.storage.database, '2026-11').notes
       expect(stored.filter((entry) => entry.scopeKind === 'exchange').every((entry) => entry.holidayName === undefined)).toBe(true)
 
-      const second = await run.runtime.run()
-      expect(second.requests).toBeGreaterThan(0)
-      expect(second.state).toBe('refreshed')
+      // 日常作业不判名字：0 请求，「没变化就 0 请求」这条口径保住。
+      const daily = await run.runtime.run()
+      expect(daily.requests).toBe(0)
+      expect(daily.state).toBe('unchanged')
+
+      // 启动那一轮才补：拉一次、名字回来。
+      const startup = await run.runtime.run({ backfillNames: true })
+      expect(startup.requests).toBeGreaterThan(0)
       const repaired = readCalendarDayNotes(run.storage.database, '2026-11').notes
         .find((entry) => entry.day === '2026-11-27' && entry.noteKind === 'early-close')
       expect(repaired?.holidayName).toBe('Day after Thanksgiving')
-    } finally { run.storage.close() }
-  })
 
-  /**
-   * 「有没有名字」不能当稳定性判据：源真要有一行没名字，这一年会每天重拉、`unchanged` 永不出现。
-   * 补过一次就记住，同一进程不再为它反复拉（跨进程最多每天一次，与作业频率一致）。
-   */
-  it('repairs missing names once per process, then stops asking again', async () => {
-    const run = harness({ now: '2026-11-25T11:05:00.000Z' })
-    try {
-      await run.runtime.run()
-      const wipe = () => run.storage.database.prepare(
-        "update mi_calendar_day_notes set holiday_name = null where scope_kind = 'exchange' and scope_code = 'XNYS'"
-      ).run()
-      wipe()
-      const repaired = await run.runtime.run()
-      expect(repaired.requests).toBeGreaterThan(0)
-      // 源仍不给名字（再清一次，模拟「这一行本来就没有」）：这次不许再拉。
-      wipe()
-      const third = await run.runtime.run()
-      expect(third.requests).toBe(0)
-      expect(third.state).toBe('unchanged')
-      expect(third.skippedScopes).toBe(2)
+      // 补完再启动：不再拉。
+      const again = await run.runtime.run({ backfillNames: true })
+      expect(again.requests).toBe(0)
     } finally { run.storage.close() }
   })
 

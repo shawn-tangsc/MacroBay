@@ -48,8 +48,13 @@ export type NarwhalHolidaysRunOutcome = Readonly<{
 }>
 
 export type NarwhalHolidaysRuntime = Readonly<{
-  /** 拉当前年（12 月加下一年）；已 ok 的 scope 跳过。 */
-  run: (input?: Readonly<{ years?: readonly number[] }>) => Promise<NarwhalHolidaysRunOutcome>
+  /**
+   * 拉当前年（12 月加下一年）；已 `ok` 的 scope 跳过。
+   *
+   * `backfillNames: true` 只在**启动那一次**传：它额外判「这一年的行有没有名字」，缺就补拉一次
+   * （老库那批名字是在入表之前抓的）。日常作业不传，避免源本来缺名时天天重拉。
+   */
+  run: (input?: Readonly<{ years?: readonly number[]; backfillNames?: boolean }>) => Promise<NarwhalHolidaysRunOutcome>
 }>
 
 type Scope = Readonly<{
@@ -69,15 +74,6 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): NarwhalHolidaysRuntime {
   const policy = narwhalHolidaysPolicy
-  /**
-   * 这个进程里已经为「缺名字」补拉过的 `(year, scope)`。
-   *
-   * 「有没有名字」不是稳定的完整性判据：源本身完全可能某一行没给名字（临时休市、特别哀悼日）。
-   * 只按行数判，这一年会每天重拉一次、`unchanged` 再也不出现——「没变化就 0 请求」那条口径
-   * 就名存实亡，日志里也分不清「老库待补」和「源本来就没有」。所以补过一次就记住，
-   * 同一进程不再反复拉；跨进程最多每天一次（每日作业本来就是这个频率）。
-   */
-  const nameRepaired = new Set<string>()
   const scopes: readonly Scope[] = Object.freeze([
     { scopeKind: 'country' as const, scopeCode: policy.country,
       url: (year: number) => narwhalHolidaysUrl(policy.country, year),
@@ -87,10 +83,14 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
       parse: (body, input) => parseNarwhalExchangeClosures(body, input) }
   ])
 
-  async function run(input?: Readonly<{ years?: readonly number[] }>): Promise<NarwhalHolidaysRunOutcome> {
+  async function run(input?: Readonly<{ years?: readonly number[]; backfillNames?: boolean }>): Promise<NarwhalHolidaysRunOutcome> {
     const now = deps.now ?? (() => new Date().toISOString())
     const observedAt = now()
     const years = input?.years === undefined ? targetYears(observedAt) : [...input.years]
+    // 「缺名字要不要重拉」只在启动那一次判（装配处传 `backfillNames: true`），日常作业不判。
+    // 理由：源本身可能有一行永远不给名字，按行数判会让这一年每天重拉、`unchanged` 再不出现，
+    // 而每次尝试都会往 `mi_calendar_day_note_fetch` 插一行（主键含 `fetched_at`），表随天数长。
+    const backfillNames = input?.backfillNames === true
     const apiKey = await deps.readApiKey()
     if (apiKey === undefined || apiKey.trim() === '') {
       // **没键也写 failed 行**：页面据此说「读不到」，而不是把「没配」画成「今天开市」。
@@ -111,11 +111,11 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
         // 「抓取发生在名字入表之前」的老库：状态是新的、数据是缺的，于是这一年永远补不上名字
         // （2026 的 12 行就是这样）。
         const stateOk = (scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok'
-        const repairKey = `${year}:${scope.scopeKind}`
-        const missingNames = stateOk
+        // 只有启动补名那一轮才查「有没有名字」；日常作业沿用「ok 就算新鲜」，0 请求那条口径保住。
+        const missingNames = stateOk && backfillNames
           ? countCalendarDayNotesWithoutName(deps.database, year, scope.scopeKind, scope.scopeCode)
           : 0
-        const fresh = stateOk && (missingNames === 0 || nameRepaired.has(repairKey))
+        const fresh = stateOk && missingNames === 0
         if (fresh) {
           skippedScopes += 1
           continue
@@ -154,8 +154,6 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
         recordCalendarDayNoteFetch(deps.database, {
           year, scopeKind: scope.scopeKind, scopeCode: scope.scopeCode, state: 'ok', fetchedAt: observedAt
         })
-        // 补过就不再反复拉（源自己要是有行没名字，也别把「没变化」这个信号弄丢一年）。
-        if (missingNames > 0) nameRepaired.add(repairKey)
         // 对账（不阻断）：写进去的 + 丢弃的必须等于响应条数；不等说明解析吞了行。
         if (parsed.result.notes.length + parsed.result.dropped !== parsed.result.rows) {
           deps.log?.('warn', 'macro-calendar.narwhal-holidays.reconcile-mismatch', {

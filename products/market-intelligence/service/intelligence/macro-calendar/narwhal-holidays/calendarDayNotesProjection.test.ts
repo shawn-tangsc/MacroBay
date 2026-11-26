@@ -59,6 +59,23 @@ describe('day notes → page markers', () => {
     }
   })
 
+  /**
+   * 半日市赢过延后开市：两个都是「调整交易时段」，现实里不会同天；真撞上时取半日市（更早收盘），
+   * 延后开市那一行丢弃并计数，名字也不许盖到半日市上（行序里 `late-open` 永远最后到）。
+   */
+  it('lets a half day win over a delayed open and keeps its own name', () => {
+    const projected = calendarDayNotesToPageNotes([
+      note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close',
+        holidayKey: 'day_after_thanksgiving', holidayName: 'Day after Thanksgiving' }),
+      note({ day: '2026-11-27', noteKind: 'late-open', dayType: 'late_open', openLocal: '10:00',
+        holidayKey: 'late_open_key', holidayName: 'Something Else' })
+    ], '2026-11')
+    expect(projected.notes).toEqual([{ day: '2026-11-27',
+      earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Day after Thanksgiving', key: 'day_after_thanksgiving' } }])
+    expect(projected.dropped).toBe(1)
+  })
+
   it('keeps one marker per day: a closure wins over a half day, and neither is drawn twice', () => {
     const projected = calendarDayNotesToPageNotes([
       note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close' }),

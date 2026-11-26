@@ -253,7 +253,7 @@ export function wireCalendarReadings(input: Readonly<{
     }
   })
   void narwhalHolidaysJob.syncSchedule()
-    .then((registered) => registered ? narwhalHolidaysJob.runtime.run() : undefined)
+    .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
     .catch(() => undefined)
   input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => {
     void refreshDayNotesSourceEnabled()
