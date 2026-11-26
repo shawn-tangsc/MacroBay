@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   aggregateOptionsExpiries,
+  aggregateOptionsExpiryDays,
   readOptionsExpirySourceMonths,
   type OptionsExpiryChain,
   type OptionsExpiryContract,
@@ -33,13 +34,15 @@ describe('monthly expiry aggregation (R46 §5)', () => {
       contracts: [contract(), dayExpiry],
       quotes: [quote('BTC-27NOV26-60000-C', 100, 60_000), quote('BTC-26NOV26-60000-C', 900, 60_000)]
     })
-    const { snapshots, dropped } = aggregateOptionsExpiries([chainInput])
+    const { snapshots } = aggregateOptionsExpiries([chainInput])
     expect(snapshots).toHaveLength(1)
     expect(snapshots[0]).toMatchObject({
       expiryDate: MONTH_DAY, currency: 'BTC', openInterestTotal: 100, notionalUsd: 100 * 60_000
     })
-    // 日到期被数出来，不是被静默忽略。
-    expect(dropped.notMonthly).toBe(1)
+    // 日到期**不是被丢掉**：它落到按档表那一路（同一份链，另一处聚合），这里只挑月度主到期。
+    const tiers = aggregateOptionsExpiryDays([chainInput])
+    expect(tiers.rows.map((row) => row.settlementPeriod)).toEqual(['day', 'month'])
+    expect(tiers.rows.find((row) => row.settlementPeriod === 'month')?.openInterestTotal).toBe(100)
   })
 
   it('multiplies by the contract size read off the wire, never a hard-coded 1', () => {

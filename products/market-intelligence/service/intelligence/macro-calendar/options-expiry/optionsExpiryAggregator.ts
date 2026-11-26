@@ -81,8 +81,6 @@ export type OptionsExpirySourceMonth = Readonly<{
 export type OptionsExpiryAggregation = Readonly<{
   snapshots: readonly OptionsExpirySnapshot[]
   dropped: Readonly<{
-    /** `settlement_period` 不是 month（日/周到期）。 */
-    notMonthly: number
     /** 没有可用面值（缺失 / ≤0）：不参与，也不当 1。 */
     noContractSize: number
     /** 有合约没有摘要：这一天可能少算，整档按缺数处理。 */
@@ -96,14 +94,16 @@ export type OptionsExpiryAggregation = Readonly<{
 
 
 /**
- * 聚合：同一 `observedAt` 的一批链 → 每个（到期日, 币种）一行。
+ * 聚合：同一 `observedAt` 的一批链 → 每个（到期日, 币种）一行——**只挑月度主到期**（旧表与事件行用）。
+ * 日/周/季各档的规模在 `aggregateOptionsExpiryDays` 里落成 `mi_options_expiry_days`，
+ * 这里不再把它们数成「丢弃」：两处口径曾经各数一次，日志里的 `notMonthly` 让「采到了」看着像「丢了」。
  *
  * 看涨/看跌 OI 与总额**用同一批合约、同一观测时刻**算——这是「同快照」判据（PRD 判据 6）
  * 的实现方式：它们只能来自这一行，不可能来自两次采集。
  */
 export function aggregateOptionsExpiries(chains: readonly OptionsExpiryChain[]): OptionsExpiryAggregation {
   const policy = optionsExpirySnapshotPolicy
-  const dropped = { notMonthly: 0, noContractSize: 0, noQuote: 0, noUnderlyingPrice: 0, unreadableExpiry: 0 }
+  const dropped = { noContractSize: 0, noQuote: 0, noUnderlyingPrice: 0, unreadableExpiry: 0 }
   const groups = new Map<string, {
     expiryDate: string
     currency: OptionsExpiryCurrency
@@ -118,7 +118,8 @@ export function aggregateOptionsExpiries(chains: readonly OptionsExpiryChain[]):
   for (const chain of chains) {
     const quotes = new Map(chain.quotes.map((quote) => [quote.instrumentName, quote]))
     for (const contract of chain.contracts) {
-      if (contract.settlementPeriod !== policy.monthlySettlementPeriod) { dropped.notMonthly += 1; continue }
+      // 日/周档**不再算丢弃**：它们进按档表（`aggregateOptionsExpiryDays`），这里只挑月度主到期。
+      if (contract.settlementPeriod !== policy.monthlySettlementPeriod) continue
       const expiryDate = utcDayOf(contract.expiryMs)
       if (expiryDate === undefined) { dropped.unreadableExpiry += 1; continue }
       /**

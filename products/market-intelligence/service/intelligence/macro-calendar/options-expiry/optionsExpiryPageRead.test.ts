@@ -56,6 +56,39 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
     } finally { storage.close() }
   })
 
+  /**
+   * **一天几档，就读出几档**（用户 2026-11-26「日/周还是要采进来」）：`series` 按档给数，
+   * 当日合计 = 各档相加（先按币种合并两腿，再把各档加进那一天）。
+   */
+  it('reads one series row per expiry tier, and the day total is their sum', () => {
+    const storage = database([
+      row({ settlementPeriod: 'month', notionalUsd: 6_000_000, openInterestTotal: 100, openInterestCalls: 40, openInterestPuts: 60 }),
+      row({ settlementPeriod: 'week', expiryAt: '2026-12-18T08:00:00.000Z', notionalUsd: 3_000_000, openInterestTotal: 50, openInterestCalls: 20, openInterestPuts: 30 }),
+      row({ settlementPeriod: 'day', expiryAt: '2026-12-24T08:00:00.000Z', notionalUsd: 1_000_000, openInterestTotal: 20, openInterestCalls: 10, openInterestPuts: 10 }),
+      row({ currency: 'ETH', settlementPeriod: 'month', notionalUsd: 500_000, openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40 }),
+      // 每一档两腿都在（一档只有一条腿时整档不出数，那是 fail-closed 的口径）。
+      row({ currency: 'ETH', settlementPeriod: 'week', expiryAt: '2026-12-18T08:00:00.000Z', notionalUsd: 300_000, openInterestTotal: 30, openInterestCalls: 12, openInterestPuts: 18 }),
+      row({ currency: 'ETH', settlementPeriod: 'day', expiryAt: '2026-12-24T08:00:00.000Z', notionalUsd: 150_000, openInterestTotal: 15, openInterestCalls: 8, openInterestPuts: 7 })
+    ], round({ totalNotionalUsd: 10_950_000, scopeRowCount: 6 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('available')
+      // 每档一个数：月档是两币合并（6M + 0.5M），周/日各一档。
+      // 顺序按各档的到期瞬时（契约那个序），不是档位大小：周 12-18 → 日 12-24 → 月 12-25。
+      expect(entry?.series?.map((item) => ({ p: item.period, n: item.notionalUsd }))).toEqual([
+        { p: 'week', n: 3_300_000 },
+        { p: 'day', n: 1_150_000 },
+        { p: 'month', n: 6_500_000 }
+      ])
+      // 合计 = 各档之和；两腿也各自把它们加进去（BTC 6M+3M+1M，ETH 0.5M）。
+      expect(entry?.totalNotionalUsd).toBe(10_950_000)
+      expect(entry?.btc?.notionalUsd).toBe(10_000_000)
+      expect(entry?.eth?.notionalUsd).toBe(950_000)
+      const seriesSum = (entry?.series ?? []).reduce((total, item) => total + (item.notionalUsd ?? 0), 0)
+      expect(seriesSum).toBe(entry?.totalNotionalUsd)
+    } finally { storage.close() }
+  })
+
   it('never turns one leg into the total', () => {
     const storage = database([row()])
     try {

@@ -248,7 +248,8 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
     await runtime.run(NOW_MS)
     const round = logs.find((message) => message.startsWith('Options expiry round:'))
     expect(round, '每轮都要有一行：没有这一行，成因就没有出口').toBeDefined()
-    expect(round).toContain('periods=1')
+    // 按档统计实际入行数（不是「丢掉多少非月末」）：这一轮只有一条闭集外的 quarter 档行。
+    expect(round).toContain('periods={"quarter":1}')
     expect(round).toContain('"quarter":1')
     expect(round).toContain('"noContractSize":1')
   })

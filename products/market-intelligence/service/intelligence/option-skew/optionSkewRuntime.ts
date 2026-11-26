@@ -186,7 +186,10 @@ export function createOptionSkewRuntime(deps: {
         message: `Options expiry round: chains=${snapshot.chains.map((chain) => chain.currency).join('+') || 'none'}`
           + ` aggregated=${aggregation.snapshots.length} written=${written}`
           + ` dropped=${JSON.stringify(aggregation.dropped)}`
-          + `; periods=${daysAggregation.rows.length} written=${daysWritten}`
+          + `; periods=${JSON.stringify(daysAggregation.rows.reduce((counts, row) => {
+            counts[row.settlementPeriod] = (counts[row.settlementPeriod] ?? 0) + 1
+            return counts
+          }, {} as Record<string, number>))} written=${daysWritten}`
           + ` dropped=${JSON.stringify(daysAggregation.dropped)}.`
       })
     } catch (error) {
