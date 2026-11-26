@@ -49,6 +49,8 @@ const expiry = (day: string): MarketCalendarEvent => ({
 } as MarketCalendarEvent)
 
 const render = async (options: Readonly<{
+  /** 要渲染的月份；缺省 2026-11（别的月用来验邻月格与 4-03 这类跨月名字）。 */
+  month?: string
   dayNotes?: readonly MarketCalendarDayNote[]
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   events?: readonly MarketCalendarEvent[]
@@ -61,7 +63,8 @@ const render = async (options: Readonly<{
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
   const events = options.events ?? [event('2026-11-25')]
-  await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today="2026-11-16"
+  const month = options.month ?? '2026-11'
+  await act(async () => root.render(<MiniReleaseCalendar text={text} month={month} today="2026-11-16"
     events={events} timeZone="UTC" now="2026-11-16T00:00:00.000Z" state="ready" refreshing={false}
     cellWords={cellWords}
     {...(options.dayNotesState === undefined ? {} : { dayNotesState: options.dayNotesState })}
@@ -393,6 +396,129 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       expect(cell.textContent).not.toContain('BTC/ETH 期权月度到期')
       // 但**要计数**：角标 +1，这条到期没有丢，读者知道那天有事。
       expect(cell.querySelector('.mk-mcell__more')?.textContent).toBe('+1')
+    } finally { await view.done() }
+  })
+})
+
+/**
+ * 月格顶部那一行**名字**（用户 2026-11-27 定，界面设计定稿）：休市日的节日名独立一行，
+ * 紧挨日期行下面，**不进日期行**（日期行仍是 星 → 日期号 → 短词 → `+N` 四样）。
+ *
+ * 六条判据：
+ * 1. 名字是源值原样（只 trim），可见文本就是完整那一串；
+ * 2. 4-03 / 12-24 这类只有交易所口径有名字的日子也出（联邦表里没有 4-03）；
+ * 3. 名字缺席 → 整行不渲染（不空行、不占位、不写「未知」）；
+ * 4. 邻月格（`data-state="outside"`）照旧不出名字；
+ * 5. 名字占掉**这一格**一行：有名字的格子比没名字的少显示一条，`+N` 与读屏条数把少掉的那条算进去；
+ * 6. 可访问名里名字只出现一次，且是完整全串（截断只影响视觉）。
+ */
+describe('月格顶部那一行：休市日的节日名', () => {
+  const cellOf = (host: HTMLElement, day: string): HTMLElement =>
+    [...host.querySelectorAll<HTMLElement>('button.mk-minical__day')]
+      .find(cell => cell.querySelector('.mk-minical__day-head > em')?.textContent === day)!
+  const halfDay = (day: string, name: string): MarketCalendarDayNote =>
+    note(day, { earlyClose: { exchange: 'XNYS', closeLocal: '13:00', dayType: 'early_close' },
+      exchangeHoliday: { exchange: 'XNYS', name, key: name.toLowerCase().replaceAll(' ', '_') } })
+
+  it('puts the source name on its own line right under the date row', async () => {
+    const view = await render({ dayNotesState: 'available', dayNotes: [halfDay('2026-11-27', 'Day after Thanksgiving')] })
+    try {
+      const cell = cellOf(view.host, '27')
+      const name = cell.querySelector('[data-mcell-holiday]')
+      expect(name, '11-27 那格要有名字行').not.toBeNull()
+      expect(name!.textContent).toBe('Day after Thanksgiving')
+      // 独立一行：不在日期行里，也不在事件行里；DOM 上紧挨在日期行**下面**。
+      expect(name!.closest('.mk-minical__day-head')).toBeNull()
+      expect(name!.closest('.mk-mcell__row')).toBeNull()
+      expect(name!.previousElementSibling?.classList.contains('mk-minical__day-head')).toBe(true)
+      // 日期行一个字没动：短词还在，且仍是那一个。
+      expect(cell.querySelector('.mk-minical__day-head [data-cell-word]')?.textContent).toBe(cellWords.earlyClose)
+    } finally { await view.done() }
+  })
+
+  it('names Good Friday in April and Christmas Eve in December, each from the exchange side', async () => {
+    const april = await render({ month: '2026-04', events: [], dayNotesState: 'available',
+      dayNotes: [note('2026-04-03', { closed: { exchange: 'XNYS', dayType: 'full' },
+        exchangeHoliday: { exchange: 'XNYS', name: 'Good Friday', key: 'good_friday' } })] })
+    try {
+      expect(cellOf(april.host, '3').querySelector('[data-mcell-holiday]')?.textContent).toBe('Good Friday')
+    } finally { await april.done() }
+    const december = await render({ month: '2026-12', events: [], dayNotesState: 'available',
+      dayNotes: [halfDay('2026-12-24', 'Christmas Eve')] })
+    try {
+      expect(cellOf(december.host, '24').querySelector('[data-mcell-holiday]')?.textContent).toBe('Christmas Eve')
+    } finally { await december.done() }
+  })
+
+  it('draws no such line at all when the source gave no name', async () => {
+    const view = await render({ dayNotesState: 'available', dayNotes: [
+      // 26 有名字、27 只有休市标记没有名字：同一次渲染里一比一。
+      note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' },
+        holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } }),
+      note('2026-11-27', { closed: { exchange: 'XNYS', dayType: 'full' } })
+    ] })
+    try {
+      expect(cellOf(view.host, '26').querySelector('[data-mcell-holiday]')?.textContent).toBe('Thanksgiving Day')
+      const unnamed = cellOf(view.host, '27')
+      expect(unnamed.querySelector('[data-mcell-holiday]'), '没名字就不许有这一行').toBeNull()
+      // 也不许留占位：格子里没有这一串半成品。
+      expect(unnamed.textContent ?? '').not.toContain('未知')
+      expect(unnamed.textContent ?? '').not.toContain('（）')
+      expect(unnamed.querySelectorAll('.mk-mcell__holiday')).toHaveLength(0)
+    } finally { await view.done() }
+  })
+
+  it('never names a day that belongs to the neighbouring month', async () => {
+    const view = await render({ dayNotesState: 'available', events: [], dayNotes: [
+      note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' },
+        holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } }),
+      // 12-01 落在 11 月网格的最后一周里，是 outside 格。
+      halfDay('2026-12-01', 'Christmas Eve')
+    ] })
+    try {
+      expect(cellOf(view.host, '26').querySelector('[data-mcell-holiday]')?.textContent).toBe('Thanksgiving Day')
+      const outside = [...view.host.querySelectorAll<HTMLElement>('.mk-minical__day[data-state="outside"]')]
+      expect(outside.length, '这个月网格里要有邻月格').toBeGreaterThan(0)
+      for (const cell of outside) {
+        expect(cell.querySelector('[data-mcell-holiday]')).toBeNull()
+        expect(cell.textContent ?? '').not.toContain('Christmas Eve')
+      }
+    } finally { await view.done() }
+  })
+
+  it('spends one event row out of that cell, and the +N count follows', async () => {
+    const many = (day: string): readonly MarketCalendarEvent[] =>
+      Array.from({ length: 4 }, (_, index) => event(day, `事件${index}`))
+    const view = await render({ dayNotesState: 'available',
+      events: [...many('2026-11-26'), ...many('2026-11-27')],
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' },
+        holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } })] })
+    try {
+      const named = cellOf(view.host, '26')
+      const unnamed = cellOf(view.host, '27')
+      // 兜底 3 行：有名字的格子只放 2 行，没名字的照放 3 行。
+      expect(named.querySelectorAll('.mk-mcell__row')).toHaveLength(2)
+      expect(unnamed.querySelectorAll('.mk-mcell__row')).toHaveLength(3)
+      // 角标把被扣掉的那条算进去：2 / 1。
+      expect(named.querySelector('.mk-mcell__more')?.textContent).toBe('+2')
+      expect(unnamed.querySelector('.mk-mcell__more')?.textContent).toBe('+1')
+      // 读屏报的条数同一份，不许另写一套。
+      expect(named.querySelector('[role="img"]')?.getAttribute('aria-label'))
+        .toBe(text.minicalMoreAria.replace('{count}', '2'))
+      expect(unnamed.querySelector('[role="img"]')?.getAttribute('aria-label'))
+        .toBe(text.minicalMoreAria.replace('{count}', '1'))
+    } finally { await view.done() }
+  })
+
+  it('reads the full name exactly once in the cell’s accessible name', async () => {
+    const view = await render({ dayNotesState: 'available', dayNotes: [halfDay('2026-11-27', 'Day after Thanksgiving')] })
+    try {
+      const cell = cellOf(view.host, '27')
+      // 名字是可见文本（不是 sr-only 那一套），自然进可访问名。
+      expect(cell.querySelector('[data-mcell-holiday]')?.closest('.mk-mcell__sr-only')).toBeNull()
+      // 不盖 aria-label：日期号与事件名都还在可访问名里。
+      expect(cell.getAttribute('aria-label')).toBeNull()
+      expect(occurrences(cell, 'Day after Thanksgiving'), '名字只念一次').toBe(1)
     } finally { await view.done() }
   })
 })

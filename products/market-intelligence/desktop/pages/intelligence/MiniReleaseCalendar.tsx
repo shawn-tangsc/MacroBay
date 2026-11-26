@@ -12,7 +12,7 @@ import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/ma
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
-import { holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
+import { holidayCellName, holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
@@ -196,23 +196,36 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   }, [weeks.length])
   const noReleases = state === 'ready' && events.length === 0
   /**
-   * 月格里那天出哪个词（一天最多一个）：判定只走 `calendarDayStatusSlot` 一处，
-   * 优先级由 `holidayCellWord` 沿用当日列表那条主句的判定（休市 > 半日市 / 延后开市 > 联邦假日）。
+   * 这一天在月格里的**全部**节日信息：红框要不要、日期行那个短词、顶部那一行名字。
    *
-   * `unavailable`（这一年没拉到）/ `disabled`（读者自己关掉）/ 三态缺席 → 一个词都不铺：
-   * 前两者已经在视图一级说过一句，按天再铺就是把「读不到」画成「休市」。
+   * **一次取完**（Chief 2026-11-27）：`calendarDayStatusSlot` 只走一遍。原先「短词」与「红框/橘条」
+   * 各走一次，加上名字就三次——一天判三次、三处可能给出三个答案，改口径时必然漏一处。
+   *
+   * 三条口径都沿用既有判定，这里不另立：
+   * - 有没有标记＝`calendarDayStatusSlot` 一处（`unavailable` / `disabled` / 三态缺席都不按天说，
+   *   前两者已由视图一级交代过一句）；
+   * - 短词＝`holidayCellWord`（休市 > 半日市 / 延后开市 > 联邦假日，闭集四格）；
+   * - 名字＝`holidayCellName`（联邦名优先、trim 后非空才算），与当日列表同一个优先级。
    */
-  const cellWordOf = (day: string): Readonly<{ kind: HolidayCellWord; text: string }> | undefined => {
-    if (cellWords === undefined) return undefined
+  const cellHolidayOf = (day: string): Readonly<{
+    /** 有标记（红框）：四种词与「只有名字」都算。 */
+    marker: boolean
+    word?: Readonly<{ kind: HolidayCellWord; text: string }>
+    name?: string
+  }> => {
     const slot = calendarDayStatusSlot({
       ...(dayNotes === undefined ? {} : { dayNotes }),
       ...(dayNotesState === undefined ? {} : { dayNotesState })
     }, day)
-    if (slot.kind !== 'marker') return undefined
+    if (slot.kind !== 'marker') return { marker: false }
     const kind = holidayCellWord(slot.note)
-    // 判不出这四类就不铺词（`holidayCellWord` 对不认识的标记返回 `undefined`）。
-    if (kind === undefined) return undefined
-    return { kind, text: cellWords[kind] }
+    const name = holidayCellName(slot.note)
+    return {
+      marker: true,
+      // 判不出这四类就不铺词（`holidayCellWord` 对不认识的标记返回 `undefined`）；红框照旧。
+      ...(kind === undefined || cellWords === undefined ? {} : { word: { kind, text: cellWords[kind] } }),
+      ...(name === undefined ? {} : { name })
+    }
   }
   /**
    * 蓝条只给**过门槛**的到期日（用户 2026-11-26）：`significance === 'important'`。
@@ -243,14 +256,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * - 期权交割＝当月页已有的 `optionsExpiry[].day`。
    */
   const cellMarksOf = (day: string, items: readonly Item[]): Readonly<{
-    holiday: boolean; tierOne: boolean; expiry: boolean; anyExpiry: boolean
+    tierOne: boolean; expiry: boolean; anyExpiry: boolean
   }> => {
-    const holiday = calendarDayStatusSlot({
-      ...(dayNotes === undefined ? {} : { dayNotes }),
-      ...(dayNotesState === undefined ? {} : { dayNotesState })
-    }, day).kind === 'marker'
     return {
-      holiday,
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
       // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
       expiry: expiryDays.has(day),
@@ -323,12 +331,21 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           }
           // **格子里只写一级、二级指标与决议类事件的名字**，其余（未标级的讲话、库存这类）全部
           // 折进右上角那个数字——判据是 `filterVisibleByTier` 一处实现，不在这里另写一套。
+          // 这一格的节日信息**一次取完**：短词、名字、红框判据同一份（不再各判一次）。
+          const holiday = cellHolidayOf(cell.dateKey)
+          /**
+           * **名字占这一格的一行**（用户 2026-11-27 定）：`visibleRowsFor` 算的是没有名字时的行数，
+           * 名字单独一行就从**这一格**扣一行——不预留整月，也不做「事件少时才出名字」：
+           * 同一天的名字忽隐忽现，比少显示一条事件更让人看不懂。
+           * 被扣掉的那条进 `hidden`，角标与读屏那条计数本来就数它，不另写一套。
+           */
+          const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 1)
           const tiered = filterVisibleByTier(cell.items.map(item => ({ metricKey: item.metricKey, item })),
-            { maximumVisible: visibleRows })
+            { maximumVisible: rowsInCell })
           const shown = tiered.visible
           // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
           const hidden = tiered.hiddenTotal + unmappedCount
-          const word = cellWordOf(cell.dateKey)
+          const word = holiday.word
           const marks = cellMarksOf(cell.dateKey, cell.items)
           // **两个含义两条通道**（用户 2026-11-26 定）：橘条只表示一级指标发布，期权交割改画上缘蓝条。
           // 位置分开，所以同一天两件事都成立时上下各一条，谁也不用让谁。
@@ -343,7 +360,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           ].join(' ')
           return <button className="mk-minical__day" type="button" key={`${rowIndex}-${cell.dateKey}`}
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
-            {...(marks.holiday ? { 'data-holiday-marker': 'true' } : {})}
+            {...(holiday.marker ? { 'data-holiday-marker': 'true' } : {})}
             {...(bar ? { 'data-cell-bar': 'true' } : {})}
             {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})}
             onClick={() => onSelectDay(cell.dateKey)}>
@@ -375,6 +392,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
                     : text.minicalMore.replace('{count}', String(hidden))}
                 </span>) : null}
             </span>
+            {/* 名字是**独立一行、紧挨日期行下面**（用户 2026-11-27 定，界面设计出形态）：
+                不进日期行（那一行仍是 星 → 日期号 → 短词 → `+N`），也不进事件区。
+                名字缺席时整行不渲染——不留空行、不留占位、不写「未知」。
+                截断只影响视觉（CSS 省略号），可访问名拿到的仍是源值全串。 */}
+            {holiday.name === undefined ? null
+              : <span className="mk-mcell__holiday" data-mcell-holiday>{holiday.name}</span>}
             {markText === '' ? null : <span className="mk-mcell__sr-only" data-cell-marks>{markText}</span>}
             {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>
               <i className={`mk-mdot mk-mdot--${item.state}`} />

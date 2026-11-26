@@ -6,6 +6,7 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
 import { productText } from '../../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import {
+  holidayCellName,
   holidayCellWord,
   holidayCopyBase,
   holidayDayMarker,
@@ -662,5 +663,49 @@ describe('联邦名字缺席时，交易所给的名字顶上那一句', () => {
     // 名字原样交给渲染器：不 trim 出别的词、不加前缀后缀。
     const marker = holidayDayMarker(goodFriday)!
     expect(marker.noteSegments?.[0]?.params).toEqual({ name: 'Good Friday' })
+  })
+})
+
+/**
+ * 月格顶部那一行的**名字**（用户 2026-11-27 定）：取值只有这一处，不许界面层再判一次。
+ *
+ * 口径与当日主句同源——联邦名优先、trim 后非空才算、**不比对两个字符串**；
+ * 名字原样返回（只 trim，不翻译、不转大小写）；两边都没有就返回 `undefined`，
+ * 界面据此整行不渲染（不空行、不占位、不写「未知」）。
+ */
+describe('月格顶部的名字只有一个取法', () => {
+  it('takes the federal name first and never the exchange "(observed)" spelling beside it', () => {
+    expect(holidayCellName(note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      holiday: { scope: 'USA', name: 'Independence Day', key: 'independence_day' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Independence Day (observed)', key: 'independence_day' }
+    }))).toBe('Independence Day')
+  })
+
+  it('falls back to the exchange name on a day the federal table does not name', () => {
+    expect(holidayCellName(note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Good Friday', key: 'good_friday' }
+    }))).toBe('Good Friday')
+    expect(holidayCellName(note({
+      earlyClose: { exchange: 'XNYS', closeLocal: '13:00' },
+      exchangeHoliday: { exchange: 'XNYS', name: 'Christmas Eve', key: 'christmas_eve' }
+    }))).toBe('Christmas Eve')
+  })
+
+  it('prints the source string as it came, only trimmed', () => {
+    expect(holidayCellName(note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      exchangeHoliday: { exchange: 'XNYS', name: '  Day after Thanksgiving  ', key: 'k' }
+    }))).toBe('Day after Thanksgiving')
+  })
+
+  it('returns nothing when neither side named the day, or the name is blank', () => {
+    expect(holidayCellName(note({ closed: { exchange: 'XNYS', dayType: 'full' } }))).toBeUndefined()
+    expect(holidayCellName(note({
+      closed: { exchange: 'XNYS', dayType: 'full' },
+      holiday: { scope: 'USA', name: '   ', key: 'k' },
+      exchangeHoliday: { exchange: 'XNYS', name: ' ', key: 'k' }
+    }))).toBeUndefined()
   })
 })

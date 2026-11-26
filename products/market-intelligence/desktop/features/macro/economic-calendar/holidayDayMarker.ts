@@ -105,6 +105,19 @@ function exchangeHolidayName(note: MarketCalendarDayNote): string | undefined {
 }
 
 /**
+ * 月格顶部那一行的**名字**（用户 2026-11-27 定，界面设计出形态）。
+ *
+ * 取值只有这一处：复用上面那两个名字判定（联邦优先、trim 后非空才算、不比对两个字符串），
+ * **界面层不许再判一次**——同一个名字在月格与当日列表里是两套优先级，读者就会看到同一天两个说法。
+ *
+ * 返回的是源串本身（只 trim，不翻译、不转大小写）；两边都没有名字时返回 `undefined`，
+ * 调用方据此**整行不渲染**（不空行、不占位、不写「未知」）。
+ */
+export function holidayCellName(note: MarketCalendarDayNote): string | undefined {
+  return federalHolidayName(note) ?? exchangeHolidayName(note)
+}
+
+/**
  * ⓘ 里「交易所那一句」：名字在场时用带名字的键（名字**替掉** `{dayType}`，不并排写两个），
  * 缺席时用原来的键。返回 `usesDayType` 是给调用方判「还要不要交 `dayType` 键」用的——
  * 带名字的句子没有那个占位，多交一把就是悬空参数。

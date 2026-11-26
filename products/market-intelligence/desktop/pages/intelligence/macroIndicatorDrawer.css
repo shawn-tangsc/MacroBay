@@ -365,6 +365,12 @@
    真放不下时宁可让它挤出来被看见（那是形态要重量的信号），也不印半截词。 */
 .mk-mcell__word { min-width: 0; white-space: nowrap;
   font-size: var(--font-meta); color: var(--muted-strong); }
+/* 休市日的**名字**（用户 2026-11-27 定，界面设计定稿）：日期行下面独立一行，与事件行同一个
+   meta 档，颜色取 `--text-strong`（它是这一天的主语，比短词更值得先看见）。
+   长名字截断——`min-width: 0` + `overflow: hidden` + 省略号；截断**只影响视觉**，可访问名拿到的
+   仍是源值全串。不加底、不加框、不加图标：红框只是格子的边，名字是字。 */
+.mk-mcell__holiday { min-width: 0; font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-strong); }
 /* 格子的角标：日期行的末尾一项，**不占行高**——格子高度与事件行数都不因它变。 */
 .mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-minical__day[data-state='nodata'] em { color: var(--muted); }
