@@ -86,6 +86,42 @@ export function scanHexColorLiteral(css: string, file: string): DangerColorUse[]
   return uses
 }
 
+/**
+ * 遮罩色只有一个来源：`var(--scrim)`（与 antd 的 `colorBgMask` 同一个 rgba）。裸写的半透明黑
+ * 就是第二个来源——改 token 时它不动，界面上两处遮罩从此不是一个颜色，而且没有任何报错。
+ *
+ * 认两种写法（同一条规则，因为它们是同一种缺陷的两种拼法）：
+ * `rgb(0 0 0 / 45%)` 与 `rgba(0, 0, 0, 0.45)`。**必须带 alpha**：不透明的黑底不是遮罩，
+ * 判红它会逼人给普通底色也开一个 token。
+ *
+ * 只认 `background` / `background-color`：`box-shadow` 里的半透明黑是阴影，不是遮罩，
+ * 顺手一起判红等于用一条遮罩规则管住所有阴影。
+ */
+const BLACK_ALPHA = String.raw`rgba?\(\s*0\s*[, ]\s*0\s*[, ]\s*0\s*[,/]\s*[\d.]+%?\s*\)`
+const BLACK_ALPHA_BACKGROUND = new RegExp(String.raw`(?:^|;)\s*background(?:-color)?\s*:\s*([^;}]*${BLACK_ALPHA}[^;}]*)`, 'im')
+const BLACK_ALPHA_LITERAL = new RegExp(BLACK_ALPHA, 'i')
+
+/** 取出一个文件里所有「裸写半透明黑当底色」的规则块。零容忍，不留基线。 */
+export function scanBlackAlphaBackground(css: string, file: string): DangerColorUse[] {
+  const text = stripCssComments(css)
+  const uses: DangerColorUse[] = []
+  const rulePattern = /([^{}]+)\{([^{}]*)\}/g
+  let match: RegExpExecArray | null
+  while ((match = rulePattern.exec(text)) !== null) {
+    const selector = (match[1] ?? '').replace(/\s+/g, ' ').trim()
+    const body = match[2] ?? ''
+    const declaration = BLACK_ALPHA_BACKGROUND.exec(body)
+    if (!declaration) continue
+    const value = BLACK_ALPHA_LITERAL.exec(declaration[0])?.[0] ?? ''
+    const bodyOffset = match.index + (match[1] ?? '').length + 1
+    // 报的是颜色字面量的位置，不是 `background` 这个词的位置——行号要指到那一行。
+    const valueOffset = bodyOffset + declaration.index + declaration[0].indexOf(value)
+    const line = text.slice(0, valueOffset).split('\n').length
+    uses.push({ file, selector, line, value })
+  }
+  return uses
+}
+
 export function toBaseline(uses: readonly DangerColorUse[]): Record<string, number> {
   const counts: Record<string, number> = {}
   for (const use of uses) {
