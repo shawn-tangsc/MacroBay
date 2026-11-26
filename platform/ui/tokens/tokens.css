@@ -120,10 +120,12 @@
    * with. Before this there were two numbers — `rgba(0, 0, 0, 0.45)` baked into antd and
    * `rgb(0 0 0 / 58%)` written twice inside one product — and no source for the next layer.
    *
-   * **Colour only.** Position, inset, `z-index`, and whether a click closes the layer stay with
-   * the layer itself: the two hand-drawn layers differ on exactly that (one is pane-sized and is
-   * not clickable, one is window-sized and closes on click), so a component would have to take
-   * all of it back as props — the escape hatch this library refuses.
+   * **Colour only.** Position, inset, `z-index` and whatever a click on the layer does stay with
+   * the layer itself: the layers that consume this token are all click-to-close, but they arrive
+   * at different geometry — one is sized to the pane and stacks inside it, one covers the window —
+   * so a component would have to take all of that back as props, the escape hatch this library
+   * refuses. (An earlier draft of this note said one layer "is not clickable"; the product added
+   * click-to-close to it, which is exactly the kind of fact that must not live in a colour comment.)
    *
    * 45% is antd's shipped mask (`colorBgMask`) and the value the user has already seen on every
    * modal and drawer, so no surface changes because a token was introduced. `tokens.test.ts`
