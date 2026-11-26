@@ -73,14 +73,14 @@ describe('今天那颗星', () => {
       expect(star?.tagName.toLowerCase()).toBe('svg')
       expect(star?.getAttribute('class')).toContain('lucide-star')
       expect(today.textContent).not.toContain('★')
-      // 实心靠 `strokeWidth={0}`（出 `stroke-width="0"`）；颜色不写在 svg 上：
-      // lucide 默认 `fill="none"`，真正的颜色只有样式表那一处 `fill: var(--danger)`。
+      // 实心靠 `strokeWidth={0}`（出 `stroke-width="0"`）；颜色**一个通道**：svg 取 currentColor，
+      // 样式表只写 `color: var(--danger)`（Chief 2026-11-26 裁决），并按 `check:danger-color` 的
+      // 流程登记在基线里——不给 `fill:` 另开一条「换属性就绕开门禁」的路。
       expect(star?.getAttribute('stroke-width')).toBe('0')
-      expect(['none', null]).toContain(star?.getAttribute('fill'))
+      expect(star?.getAttribute('fill')).toBe('currentColor')
       expect(today.querySelectorAll('[data-today-star]')).toHaveLength(1)
-      expect(ruleOf('.mk-today-star {')).toMatch(/fill: var\(--danger\)/)
-      // 不是 `color:`：星是图形，而 danger-color 门禁看的就是 `color:`（所以不登记基线）。
-      expect(ruleOf('.mk-today-star {')).not.toMatch(/(^|[^-])color:/)
+      expect(ruleOf('.mk-today-star {')).toMatch(/color: var\(--danger\)/)
+      expect(ruleOf('.mk-today-star {')).not.toMatch(/fill:/)
       // **星在日期号左边**（用户原话「就在日期数字左边」）。这一条钉的是 DOM 顺序：
       // 只钉「有星」时方向反了也不会红——2026-11-26 就是这样漏过一轮的。
       const date = today.querySelector('.mk-minical__day-head > em')!
@@ -139,9 +139,9 @@ describe('今天那颗星', () => {
       expect(star?.closest('[data-holiday-marker]')).toBe(today)
       // 星不加 margin：间距由日期行自己的 gap 决定，改一边不会两边都动。
       expect(ruleOf('.mk-today-star {')).not.toMatch(/margin/)
-      // 颜色只走 token，不写色值。
-      expect(ruleOf('.mk-today-star {')).toMatch(/fill: var\(--danger\)/)
-      expect(ruleOf('.mk-today-star {')).not.toMatch(/(^|[^-])color:/)
+      // 颜色只走 token、一个通道（`color` + `fill="currentColor"`），不写色值。
+      expect(ruleOf('.mk-today-star {')).toMatch(/color: var\(--danger\)/)
+      expect(ruleOf('.mk-today-star {')).not.toMatch(/fill: var\(--danger\)/)
     } finally { await view.done() }
   })
 
