@@ -163,7 +163,15 @@ const REQUESTED_LEVELS: readonly NotificationRequestedLevel[] = ['toast', 'popup
  * 三项同时满足才算：提醒类、不需要读者动手、一次发生。额度/安全/连接类都在别的档里，天然被挡住。
  * 新增一条 reminder 事件会自动获得资格，但一旦它改成 `requiresUserAction` 就当场红。
  */
-export function allowsCenterOmission(declaration: Pick<NotificationEventDeclaration, 'category' | 'requiresUserAction' | 'dedupeUnit'>): boolean {
+/**
+ * 「发生了、你不用动手、一次发生」——**两条规矩共用这一份谓词**：
+ * ① 批准档里可以省掉 `center`；② `criticalFact` 才能穿免打扰。
+ *
+ * 名字按**语义**取，不按某一条用途取：以前叫 `isNonActionableOccurrence`，改名是因为它一旦只为
+ * 「省 center」放宽（比如允许 `completed`），**夜里能响的集合会跟着一起变大**，而改的人不会知道。
+ * 要动这个函数，先想清楚两处都在用它。
+ */
+export function isNonActionableOccurrence(declaration: Pick<NotificationEventDeclaration, 'category' | 'requiresUserAction' | 'dedupeUnit'>): boolean {
   return declaration.category === 'reminder' &&
     declaration.requiresUserAction === false &&
     declaration.dedupeUnit === 'occurrence'
@@ -208,7 +216,7 @@ export function createNotificationEventCatalog(input: {
       // center 是批准档之一，可以省略——但**只给这一种事件**：提醒类（reminder）、不需要读者动手、
       // 一次发生（occurrence）。失败、要读者处理、持续状况必须留在中心，否则读者会丢事实。
       // 违反就**装配期拒收**：静默按 required 补上，会让一张写错的批准表永远发现不了。
-      if (!approvedDisruptionLevels.includes('center') && !allowsCenterOmission(declaration)) {
+      if (!approvedDisruptionLevels.includes('center') && !isNonActionableOccurrence(declaration)) {
         throw new Error(`notification-event-center-omission-not-allowed:${declaration.id}`)
       }
       // 免打扰穿透只有两种资格，且互斥：诊断（读者亲手点的那一下）与关键事实（真事件、发生即说）。
@@ -225,7 +233,7 @@ export function createNotificationEventCatalog(input: {
       }
       // 关键事实的语义就是「发生了、不用动手、一次发生」——与「可以省略 center」同一组条件，
       // 直接复用那一份判断，不在这里复制第二套。
-      if (declaration.criticalFact === true && !allowsCenterOmission(declaration)) {
+      if (declaration.criticalFact === true && !isNonActionableOccurrence(declaration)) {
         throw new Error(`notification-event-critical-fact-not-a-fact:${declaration.id}`)
       }
       const entry: NotificationEventCatalogEntry = Object.freeze({

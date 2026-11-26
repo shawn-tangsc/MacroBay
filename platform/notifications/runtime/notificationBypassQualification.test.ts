@@ -29,7 +29,7 @@ describe('notificationBypassQualification', () => {
 
   it('downgrades — not drops — once the class daily budget is spent', () => {
     /* 第 11 条：`bypassed: false` 由计划器重算档位，中心那条照留（与每日上限「整条不发」不同）。 */
-    const exhausted = decide({ criticalFactBypassesToday: criticalFactBypassPolicy.dailyLimit })
+    const exhausted = decide({ criticalFactBypassesToday: criticalFactBypassPolicy.perClassDailyLimit })
     expect(exhausted).toEqual({ bypassed: false, suppressedReason: 'bypass-budget-exhausted' })
   })
 

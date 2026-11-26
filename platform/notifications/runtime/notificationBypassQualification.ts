@@ -5,14 +5,16 @@
  * - `diagnostic`：读者亲手点的那一下测试（`namespace === 'test'`）；
  * - `critical-fact`：真事件，关键事实（如一级指标偏离预期），发生即说，不看钟点。
  *
- * 额度**按类算、不按事件算**：写进事件声明的话，10 个指标各 10 条就是 100 条，挡不住「半夜连响」。
+ * 额度**按类算、不按事件算**，而且**不是**事件声明上的 `dailyLimit` 字段——那两个语义相反：
+ * 声明上的 `dailyLimit` 超了整条不发，这里的穿透额度超了只降成中心。写进事件声明的话，
+ * 10 个指标各 10 条就是 100 条，挡不住「半夜连响」。
  * 计数由平台从通知记录里数（只数 `bypassed` 且事件是 `criticalFact` 的行），生产者不许自己数——
  * 同一件事两个计数器，迟早只更新一个。
  *
  * 超预算**不是不发，是降级**：`bypassed: false` 重算档位，中心那条照留。与每日上限的区别要记牢——
  * 每日上限超了整条不发，穿透额度超了只降成中心。
  */
-export const criticalFactBypassPolicy = Object.freeze({ dailyLimit: 10 })
+export const criticalFactBypassPolicy = Object.freeze({ perClassDailyLimit: 10 })
 
 export type QuietHoursBypassQualification = 'diagnostic' | 'critical-fact'
 
@@ -34,7 +36,7 @@ export type QuietHoursBypassInput = Readonly<{
   namespace?: string
   /** 今天（UTC 日）已经穿掉的条数，由平台数，不由生产者给。 */
   criticalFactBypassesToday: number
-  /** 额度，默认 `criticalFactBypassPolicy.dailyLimit`；只给用例和将来的口径调整留口。 */
+  /** 额度，默认 `criticalFactBypassPolicy.perClassDailyLimit`；只给用例与将来口径调整留口。 */
   dailyLimit?: number
 }>
 
@@ -44,7 +46,7 @@ export function decideQuietHoursBypass(input: QuietHoursBypassInput): QuietHours
     return { bypassed: true, qualification: 'diagnostic' }
   }
   if (!input.criticalFact) return { bypassed: false }
-  const limit = input.dailyLimit ?? criticalFactBypassPolicy.dailyLimit
+  const limit = input.dailyLimit ?? criticalFactBypassPolicy.perClassDailyLimit
   if (input.criticalFactBypassesToday < limit) {
     return { bypassed: true, qualification: 'critical-fact' }
   }

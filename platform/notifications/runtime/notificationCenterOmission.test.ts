@@ -131,7 +131,7 @@ describe('a required-center event is unchanged', () => {
  *
  * 装配期守卫只挡「批准表本身不写 center」。按次收窄是**另一条能产生投递的路**：一条失败/要读者
  * 动手/持续状况的事件，只要提交时传一个不含 center 的收窄，就能让它在中心消失——而这正是守卫
- * 要防的事。判据必须复用目录那一份 `allowsCenterOmission`，两处各写一套迟早漂移。
+ * 要防的事。判据必须复用目录那一份 `isNonActionableOccurrence`，两处各写一套迟早漂移。
  */
 describe('a centre-omission rule also holds on the narrowing path', () => {
   it('refuses to narrow a required-centre event down to a set without the centre', async () => {

@@ -10,7 +10,7 @@
  */
 import type { NotificationCopyKey } from '../../i18n/notificationCopy'
 import {
-  allowsCenterOmission,
+  isNonActionableOccurrence,
   type NotificationApprovedLevel,
   type NotificationEventCatalog,
   type NotificationEventCatalogEntry
@@ -252,8 +252,8 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 收窄能把 `center` 撤掉——但**只对允许省略 center 的事件成立**。装配期守卫（目录登记时）挡的是
   // 「批准表本身不写 center」，按次收窄是另一条能产生投递的路：失败、要读者动手、持续状况的事件
   // 只要提交时传一个不含 center 的收窄，就绕开了那条守卫，读者会丢一条该留在中心的事实。
-  // 判据直接复用目录那一份（`allowsCenterOmission`），不在这里复制第二套条件。
-  if (!levels.includes('center') && !allowsCenterOmission(entry)) {
+  // 判据直接复用目录那一份（`isNonActionableOccurrence`），不在这里复制第二套条件。
+  if (!levels.includes('center') && !isNonActionableOccurrence(entry)) {
     return rejected(
       'surface-not-approved',
       `notification event "${entry.id}" requires a centre record and cannot be narrowed away`

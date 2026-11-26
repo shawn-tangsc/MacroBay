@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  allowsCenterOmission,
+  isNonActionableOccurrence,
   createNotificationEventCatalog,
   type NotificationEventDeclaration
 } from './notificationEventCatalog'
@@ -42,11 +42,11 @@ function catalogWith(entry: NotificationEventDeclaration, levels: readonly ('cen
 
 describe('who may omit center', () => {
   it('allows only reminder + no action + one occurrence', () => {
-    expect(allowsCenterOmission({ category: 'reminder', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(true)
-    expect(allowsCenterOmission({ category: 'reminder', requiresUserAction: true, dedupeUnit: 'occurrence' })).toBe(false)
-    expect(allowsCenterOmission({ category: 'reminder', requiresUserAction: false, dedupeUnit: 'condition' })).toBe(false)
-    expect(allowsCenterOmission({ category: 'failure', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(false)
-    expect(allowsCenterOmission({ category: 'needs-action', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(false)
+    expect(isNonActionableOccurrence({ category: 'reminder', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(true)
+    expect(isNonActionableOccurrence({ category: 'reminder', requiresUserAction: true, dedupeUnit: 'occurrence' })).toBe(false)
+    expect(isNonActionableOccurrence({ category: 'reminder', requiresUserAction: false, dedupeUnit: 'condition' })).toBe(false)
+    expect(isNonActionableOccurrence({ category: 'failure', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(false)
+    expect(isNonActionableOccurrence({ category: 'needs-action', requiresUserAction: false, dedupeUnit: 'occurrence' })).toBe(false)
   })
 
   it('refuses a failure event that drops center instead of silently restoring it', () => {
@@ -86,7 +86,7 @@ describe('who may omit center', () => {
     expect(omitted.map((entry) => entry.id)).toEqual(['platform.probe.desktop-only'])
     for (const entry of omitted) {
       expect(
-        allowsCenterOmission(entry),
+        isNonActionableOccurrence(entry),
         `${entry.id} 不允许省略 center（category=${entry.category}, requiresUserAction=${String(entry.requiresUserAction)}, dedupeUnit=${entry.dedupeUnit}）`
       ).toBe(true)
     }
