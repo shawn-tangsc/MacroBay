@@ -3,7 +3,7 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
 /**
  * 一天的休市标记：**主句一条、ⓘ 一到两段**（R47 文案键定稿表 v8 + 界面设计四条）。
  *
- * 五条硬判据都在这里、也只有一处：
+ * 六条硬判据都在这里、也只有一处：
  * 1. **优先级**：休市 > 半日市 / 延后开市 > 联邦假日，一天只出一条主句；同一天两类都成立时
  *    主句取休市、假日名进 ⓘ（`note.merged`）——绝不把两件事拼进一句。
  * 2. **源没给时刻就不出时刻**：`earlyClose` / `lateOpen` 用不带时刻的键，参数为空；
@@ -18,6 +18,12 @@ import type { MarketCalendarDayNote } from '../../../../contracts/macro/marketCa
  *    **不许自己写标点，也不许自己转大小写**。
  * 5. **一句话一个键**：同一句话在「连接符后」与「独占一段」两种位置必须是同一个键——
  *    没有 `*Alone` 那套大小写变体（v7 已作废），多存一把就是红。
+ * 6. **名字跟着它所属的那一句**（Chief 2026-11-26）：联邦名 trim 后非空就用联邦名，进
+ *    `note.holiday` / `note.merged`；联邦名缺席时才用交易所自己给的名字，且只进交易所那一句
+ *    （`closedNamed` / `earlyCloseNamed` / `lateOpenNamed`），名字**替掉** `{dayType}`。
+ *    两个名字都在的那天只印第一个，两句永不同时带名。只判「有没有」、**不比对字符串**——
+ *    7-03 联邦 `Independence Day`、交易所 `Independence Day (observed)`，一比对就得写
+ *    「去后缀再比」这种猜测规则。判定也只有这一处，卡片与抽屉不许再判一次。
  *
  * `markersOff` **不是日标记**：源被读者关掉时每天都会命中，按天画就是一个月三十条噪音。
  * 它由 `holidayMarkersOffCopy()` 单独给出，挂在视图一级。
