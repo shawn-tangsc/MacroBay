@@ -127,6 +127,63 @@ describe('Drawer 的 destroyOnHidden 透传', () => {
 })
 
 /**
+ * `push` 读的是**被推的那一层**自己的值，不是子层的：嵌套抽屉打开时 `rc-drawer` 只调
+ * `parentContext.push()`，置的是**父层**的 `pushed`，位移量取父层自己的 `pushDistance`。
+ * 所以 `push={false}` 写在父层才有用，写在子层只影响子层自己的子抽屉。
+ *
+ * 断的是真实结果——父层被不被推开——而不是「prop 有没有转发下去」：转发漏了，界面就是
+ * 「打开详情，主抽屉自己往左挪 180」，那才是这条要拦的东西。
+ */
+describe('Drawer 的 push：位移由被推的那一层自己决定', () => {
+  /** 父层放在右缘（默认），子层左置：两者用根类名区分，断言拿父层的 wrapper。 */
+  async function mountNested(outerPush?: false): Promise<void> {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => {
+      root!.render(
+        <Drawer
+          mode="modal"
+          open
+          onClose={() => undefined}
+          size="large"
+          titleKey="ui.test.title"
+          resolveText={key}
+          {...(outerPush === undefined ? {} : { push: outerPush })}>
+          <Drawer mode="modal" open onClose={() => undefined} size="narrow" side="left" titleKey="ui.test.title" resolveText={key}>
+            <span data-probe="inner">detail</span>
+          </Drawer>
+        </Drawer>
+      )
+    })
+    // 子层挂载后在 effect 里通知父层「推一下」，父层因此重渲染一次才带上位移。
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+
+  const outerWrapper = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('.ant-drawer.drawer--right')?.querySelector<HTMLElement>('.ant-drawer-content-wrapper') ?? null
+
+  it('父层没写 push 时，子层一开就按 antd 默认把它推开 180px', async () => {
+    await mountNested()
+
+    expect(outerWrapper()?.style.transform).toBe('translateX(-180px)')
+  })
+
+  it('push 写在被推的父层上才生效，零位移', async () => {
+    await mountNested(false)
+
+    // `pushed && pushDistance` 里距离为 0 就不写 transform——父层原地不动。
+    expect(outerWrapper()?.style.transform ?? '').toBe('')
+    expect(document.body.querySelector('[data-probe="inner"]')).not.toBeNull()
+  })
+})
+
+/**
  * 正文类名是**挂载点**，不是第二套内距（`#44`：日历要挂 `container-type`，却只能挂在
  * `.ant-drawer-body` 这个 antd 内部类名上——antd 改一次，容器就静默消失）。
  */

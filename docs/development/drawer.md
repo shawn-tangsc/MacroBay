@@ -76,6 +76,12 @@ what it looks like belongs in the spec instead of being threaded through per cal
 `afterOpenChange` is deliberately **not** offered: no consumer needs it, and it does not answer the
 lifecycle question — whether the content exists is unaffected by it.
 
+`push` is the one prop outside that rule, because it does not describe how *this* drawer looks: it is
+**how far this drawer moves when a nested drawer above it opens**. It is read off the drawer that
+gets pushed — the parent — so `push={false}` belongs on the **outer** drawer; passing it to the inner
+one only sets how far the inner drawer would move for its own children, and does nothing to the
+parent. antd's default is 180px.
+
 ## Rules the component enforces
 
 - **The close control is the component's.** It renders `IconButton` with `ui.drawer.close`, resolved

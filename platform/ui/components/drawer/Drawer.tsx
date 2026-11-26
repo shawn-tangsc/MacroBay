@@ -76,9 +76,12 @@ type DrawerBase = {
   bodyClassName?: string
   resolveText: (key: string) => string
   /**
-   * 与相邻抽屉的关系：`false` = **不推开别人**。antd 默认会把外层的抽屉推开 180px
-   * （`defaultPushState.distance = 180`），而嵌套在别人 React 树里的抽屉（哪怕 portal 到 body）
-   * 仍然通过 context 触发这次推动——「打开详情，主抽屉自己往左挪 180」就是这么来的。
+   * **本层被推时的位移距离**：嵌套的抽屉打开时，动的是**父层**，距离取父层自己的这个值（antd 默认
+   * 180px，`false` = 0，`{ distance: n }` 指定）。所以 **`push` 要写在会被推的那一层上**——
+   * 「打开详情，主抽屉自己往左挪 180」正是父层没写 `push={false}` 的后果。
+   *
+   * 写在子层上**对父层零作用**：它只决定子层将来被它自己的子抽屉推多远（`rc-drawer`
+   * `DrawerPopup`：子层打开只调 `parentContext.push()`，置的是父层的 `pushed`）。
    * 不传＝antd 默认（保持既有行为，历史调用方一行不用改）。
    */
   push?: boolean | { distance?: number }
