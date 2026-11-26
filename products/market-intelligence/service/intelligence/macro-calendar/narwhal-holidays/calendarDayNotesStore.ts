@@ -103,7 +103,6 @@ export function readCalendarDayNotes(
   return Object.freeze({ notes: Object.freeze(notes), dropped })
 }
 
-/** 这一年的两个 scope 各自最近一次拉取的结果（`USA` 与 `XNYS`。缺的那一格是 `never`）。 */
 /**
  * 这一年**交易所**那一路上**没有名字**的行数（`holiday_name` 为 NULL 或空白）。
  *
@@ -131,6 +130,7 @@ export function countCalendarDayNotesWithoutName(
   return row?.n ?? 0
 }
 
+/** 这一年的两个 scope 各自最近一次拉取的结果（`USA` 与 `XNYS`。缺的那一格是 `never`）。 */
 export function readCalendarDayNoteFetchStates(
   database: DatabaseSync,
   year: number
