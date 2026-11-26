@@ -107,7 +107,15 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
       if (stopped) return
       await dispatch(definition)
     },
-    isLocked: (key) => lock.isLocked(key)
+    isLocked: (key) => lock.isLocked(key),
+    /**
+     * 间隔排期的重挂读**落盘记录**，不读「注册的此刻」：重启之后历史还在，下一轮就该落在
+     * 「上次完成 + 间隔」，而不是把到期时刻往后推一个间隔。投影用的是同一条公式。
+     */
+    hasActiveRun: (definitionId) =>
+      store.queryRuns({ definitionId, statuses: ['queued', 'running'], limit: 1 }).length > 0,
+    lastCompletedAt: (definitionId) =>
+      store.queryRuns({ definitionId, statuses: ['completed'], limit: 1 })[0]?.completedAt ?? null
   })
 
   function reportRunTerminal(run: JobRunRecord | undefined, cause: JobRunTerminalCause): void {

@@ -127,8 +127,14 @@ function projectNextRunAt(
     return nextMs === null ? null : new Date(nextMs).toISOString()
   }
   if (trigger.kind === 'interval') {
-    // 与 jobScheduler 的重挂语义一致：lastComplete 从上次完成时刻重挂；
-    // lastStart 的定时器从注册时刻按固定节拍触发，这里用上次开始时刻作锚点。
+    // **与调度器同一条公式**：`lastComplete` 的下一次 = 上次完成 + 间隔（过期则立即补一次）。
+    // 调度器在 `setSchedule` 时读落盘记录算同一个时刻——两处不许各算一套，否则投影说「还有 10 分钟」，
+    // 实际却要再等一整个间隔。
+    //
+    // 边界：**从未完成过**时这里返回 `null`（没有可推导的时刻，是「未知」不是「马上」），
+    // 而调度器会从注册此刻起算一个间隔。这个差别是有意的：投影不知道注册时刻，编一个
+    // 「此刻 + 间隔」只会每渲染一次就漂一次。
+    // `lastStart` 的定时器从注册时刻按固定节拍触发，这里用上次开始时刻作锚点。
     const anchorIso = trigger.anchor === 'lastComplete' ? completedAt : startedAt
     const anchorMs = anchorIso ? Date.parse(anchorIso) : Number.NaN
     if (!Number.isFinite(anchorMs)) return null
