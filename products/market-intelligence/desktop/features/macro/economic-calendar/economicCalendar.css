@@ -245,10 +245,13 @@ div.mi-economic-calendar__event:hover { background: transparent; }
 .mi-economic-calendar__event-country { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 2px; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); font-weight: 400; }
 .mi-economic-calendar__event:hover, .mi-economic-calendar__event[aria-pressed='true'] { border-color: var(--mi-economic-lime); background: color-mix(in srgb, var(--mi-economic-lime) 10%, var(--mi-economic-surface)); }
 .mi-economic-calendar__event-time { min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-variant-numeric: tabular-nums; font-size: var(--mi-calendar-time-size); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-/* 期权到期的各档行：**只有时刻 + 档位名**，不是事件——不可点、不算条数，所以没有 hover/选中态。
-   时间列与事件行同一个宽度，两行读起来才是同一列。 */
-.mi-economic-calendar__tier-row { display: grid; grid-template-columns: var(--mi-calendar-time-width) minmax(0, 1fr); align-items: baseline; gap: 0 6px; min-width: 0; padding: 1px 0; }
-.mi-economic-calendar__tier-name { min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); text-overflow: ellipsis; white-space: nowrap; }
+/* 期权到期的各档行：**只有时刻 + 档位名**，不是事件——不可点、没有 hover/选中态。
+   它仍是一条**列出来的行**（组标题与 tab 都数它），所以列要与事件行对齐，而不是自成一套。
+   **第二列留空（国家列）是刻意的**：事件标题落在第三列，档位名也落在第三列，同一天两种行并排
+   才是同一列。少了这个空列，档位名会从第二列起（50px 处），和从 108px 起的标题差出一截，
+   看起来像排版坏了（界面设计 2026-11-26）。抽屉右列用同一条规则，不另写一份。 */
+.mi-economic-calendar__tier-row { display: grid; grid-template-columns: var(--mi-calendar-time-width) var(--mi-calendar-country-width) minmax(0, 1fr); align-items: baseline; gap: 0 6px; min-width: 0; padding: 1px 0; }
+.mi-economic-calendar__tier-name { grid-column: 3; min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); text-overflow: ellipsis; white-space: nowrap; }
 .mi-economic-calendar__source-tag.ant-tag { margin-inline-end: 0; border-color: var(--mi-economic-line); background: color-mix(in srgb, var(--mi-economic-lime) 8%, var(--mi-economic-surface)); color: var(--mi-economic-muted); font-size: 9px; line-height: 16px; }
 .mi-economic-calendar__more { color: var(--mi-economic-muted); font-size: 10px; padding-left: 2px; }
 .mi-economic-calendar__empty-state { display: flex; align-items: center; justify-content: space-between; gap: var(--mi-economic-gap); padding: 14px; border-top: 1px solid var(--mi-economic-line); background: var(--mi-economic-surface-strong); }
