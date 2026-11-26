@@ -85,6 +85,8 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     expect(document.body.querySelector('.mi-calendar-detail')).not.toBeNull()
     expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--modal')).toBe(true)
     expect(document.body.querySelector('.ant-drawer-mask')).not.toBeNull()
+    // 位置是同一档常量给的：仍在左缘（两条入口共用 `CalendarDetailPanelPolicy`）。
+    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--left')).toBe(true)
     expect(document.body.querySelector('.ant-drawer-header button[aria-label]')).not.toBeNull()
     const body = document.body.querySelector('[data-calendar-detail-container]')!
     // 同一个发布，竖线与抽屉同名：抽屉读的是分析侧那份词表（设计 145 §8 D）。

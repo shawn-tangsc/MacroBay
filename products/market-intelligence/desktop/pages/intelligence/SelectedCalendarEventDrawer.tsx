@@ -40,7 +40,7 @@ type DetailState =
  * The calendar event's detail, opened from the market dashboard.
  *
  * It reuses the calendar's own detail surfaces rather than drawing second ones: the same drawer shell
- * (left, unmasked, closable from the header corner, floating off the content area's edges), the same
+ * (modal with a mask, at the window's left edge, closable from the header corner), the same
  * official body — importance, category, period, source, release time, actual/previous, lifecycle and
  * caveats — and, for a release the official route does not hold, the same provider body the calendar's
  * day list uses. A second body would be a second answer to "what did this event say", and the two

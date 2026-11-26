@@ -458,7 +458,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
             </>
             : <LoadingState label={calendarText.unifiedDay.loading} minHeight={160} />}
       </div>
-      {/* 事件详情：与经济日历页同一个抽屉组件（`CalendarInspector`，左侧 inline、平台上按 Esc/× 关），
+      {/* 事件详情：与经济日历页同一个抽屉组件（`CalendarInspector`：`modal` 带遮罩、左缘、按 Esc/× 关），
           正文也复用同一份 `MarketCalendarInspector`。点另一条就换内容，同一个抽屉不叠第二层。 */}
       {/* 事件详情要从**整个应用的左缘**滑出，所以挂到 `document.body`：
           指标抽屉自身带 transform 动画，`position: fixed` 的子孙会锚到它身上（第一版就弹在抽屉里）。

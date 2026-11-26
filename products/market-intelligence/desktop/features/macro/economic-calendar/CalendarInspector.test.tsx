@@ -41,8 +41,9 @@ it('opens the platform drawer as a modal: a full-window mask, and clicking it cl
     const props = captured.props.at(-1)!
     expect(props.size).toBe('large')
     expect(props.mode).toBe('modal')
-    // `side` 只活在 `inline` 分支里：改成 modal 后它整个不传（传了会被静默丢掉）。
-    expect(props.side).toBeUndefined()
+    // **位置留在左缘**（架构师 `3f7b70329` 把几何轴与语义轴拆开之后，modal 也能左置）：
+    // 遮罩与左置不再互相排斥，判据是「有遮罩」+「在左」+「宽度不变」三件同时成立。
+    expect(props.side).toBe('left')
     expect(props.contentPadding).toBe('flush')
     expect(props.header).toBe('titled')
     expect(props.titleKey).toBe('pages.intelligence.portal.calendar.details.title')
@@ -52,6 +53,12 @@ it('opens the platform drawer as a modal: a full-window mask, and clicking it cl
     const root_ = document.querySelector('.drawer--modal')
     expect(root_).not.toBeNull()
     expect(root_?.querySelector('.ant-drawer-mask')).not.toBeNull()
+    // 边不许被顺带换掉：根上同时有 `drawer--left`，且没有 `drawer--right`。
+    expect(root_?.classList.contains('drawer--left')).toBe(true)
+    expect(root_?.classList.contains('drawer--right')).toBe(false)
+    // 宽度也没换档（`large` 只在一处常量里出现）。
+    expect(root_?.classList.contains('drawer--large')).toBe(true)
+    expect(document.querySelector('.ant-drawer-content-wrapper')?.getAttribute('style') ?? '').not.toContain('right')
     // 面板仍是那只带 token 的 `mi-calendar-detail`，正文容器一字未改。
     const panel = document.querySelector('.mi-calendar-detail')
     expect(panel).not.toBeNull()

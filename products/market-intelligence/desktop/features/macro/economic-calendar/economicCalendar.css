@@ -84,8 +84,9 @@
   /* One column, and the detail is an overlay layer on top of it — not a sibling that takes width.
      The page was briefly a `row-reverse` flex row with the panel as the second column, which
      squeezed the seven week columns every time an event was opened (calendar widths changed by the
-     panel's 480px). The drawer this replaced was a maskless overlay, and that is what this page
-     needs: the reader opens an event to read it *against* the month, not to lose the month.
+     panel's 480px). The drawer this replaced was a maskless overlay; the reader asked for the mask
+     back (2026-11-26), so the detail is now a `modal` drawer — still at the window's left edge, so
+     the layout below is unchanged.
 
      `position: relative` anchors the overlay layer (`.mi-calendar-detail-layer`) the detail drawer
      sits in, so opening it cannot move the grid. */
@@ -109,25 +110,19 @@
   overflow: hidden;
 }
 /*
- * 详情的承载（R38，2026-11-11）：**平台抽屉**（`inline` + `large` 640），只做框。
+ * 详情的承载：**平台抽屉**（`modal` + `left` + `large`），只做框。
  *
- * 这里只解决一件事：抽屉是**覆盖层，不进流**。平台 `inline` 抽屉按 antd 的根是 `position: fixed`
- * 的，所以把它放进这只定位层里、改锚到宿主容器（日历页是 `<main>`，看板是面板区），
- * 七列周视图的列宽因此开/关都不变（被排进流内就是 R34 回归）。
- * 层本身不接收指针：无遮罩时「外部」就是日历，读者点另一行就是换内容。
+ * 抽屉走 antd 的 portal（挂 body），所以这一层里并不装可见的面板——它留的是**锚点**与
+ * 「不进流」这条不变量：详情开与关都不改七列周视图的列宽（被排进流内就是 R34 回归）。
+ * 遮罩由 `modal` 自带，覆盖整窗；左置由 `side` 决定（`3f7b70329` 拆开两根轴之后才成立）。
+ *
+ * 这里**不再有** `.drawer--inline` 的定位规则：那个分支已经不走了，留着就是一条没人命中的死规则。
  */
 .mi-calendar-detail-layer {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-}
-.mi-calendar-detail-layer > .drawer--inline {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inset-inline-end: auto;
-  max-height: 100%;
 }
 
 :root[data-theme='light'] .mi-economic-calendar {
@@ -213,12 +208,6 @@
 .mi-calendar-day-list__head { display: flex; align-items: baseline; gap: var(--mi-calendar-group-gap); min-width: 0; }
 .mi-calendar-day-list__head > h2 { flex: 1 1 auto; flex-shrink: 1000; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mi-calendar-day-list__head > [data-day-summary] { flex: none; margin: 0 0 0 auto; white-space: nowrap; text-align: right; }
-/*
- * The detail is a **side panel** now: it owns a column and squeezes the calendar instead of covering
- * it. The panel carries its own width, close control and focus policy; nothing about the old
- * floating 12px card survives here — the inset, radius and `getContainer` placement were the
- * drawer's, and the panel has no mask to click away or shadow to cast.
- */
 /* The current day is a fixed square badge while its number is one line of the cell's type, so the
    number is centered in that square on both axes; left to itself the line box sits at the top. */
 .mi-economic-calendar__date[aria-current='date'] { display: grid; place-items: center; justify-self: start; width: var(--mi-calendar-row-height); height: var(--mi-calendar-row-height); border-radius: 50%; background: var(--mi-economic-lime); color: var(--mi-economic-surface); }

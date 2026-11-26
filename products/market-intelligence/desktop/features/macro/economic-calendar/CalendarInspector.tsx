@@ -28,13 +28,17 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
  */
 
 /**
- * **一档形态，调用点不许各写一份**：宽度取平台 `large`，带遮罩（`modal`）。
+ * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`。
  *
- * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩。
- * 只想要其中一处有遮罩，就得开第二档——那是另一个决定，不在这条常量里顺手做。
- * `side` 不在这里：它只活在 `inline` 分支里，`modal` 一律右置（平台类型已经这么规定了）。
+ * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘。
+ * 只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定，不在这条常量里顺手做。
+ *
+ * `side` 与 `mode` 现在是**两根轴**（架构师 `3f7b70329`）：早先 `side` 只许写在 `inline` 分支里、
+ * `modal` 一律右置，`<Drawer mode="modal" side="left" />` 会被静默丢掉。拆开之后左置浮层才有遮罩。
  */
-export const CalendarDetailPanelPolicy = Object.freeze({ mode: 'modal' as const, size: 'large' as const })
+export const CalendarDetailPanelPolicy = Object.freeze({
+  mode: 'modal' as const, side: 'left' as const, size: 'large' as const
+})
 
 /** One title for both entry points (this page and the dashboard's calendar card). */
 const DETAIL_TITLE_KEY = 'pages.intelligence.portal.calendar.details.title'
@@ -112,6 +116,7 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
         onClose={onClose}
         open
         resolveText={resolveText}
+        side={CalendarDetailPanelPolicy.side}
         size={CalendarDetailPanelPolicy.size}
         {...(push === undefined ? {} : { push })}
         titleKey={DETAIL_TITLE_KEY}>

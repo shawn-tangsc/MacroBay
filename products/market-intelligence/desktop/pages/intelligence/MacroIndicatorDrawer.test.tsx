@@ -311,6 +311,9 @@ describe('key-indicator drawer', () => {
     // 遮罩在详情自己那只根节点里，且盖的是整窗（antd 的 `.ant-drawer` 根是 fixed inset:0）。
     const mask = detailRoot!.querySelector('.ant-drawer-mask')
     expect(mask).not.toBeNull()
+    // 边也没被顺带换掉：详情仍在左缘（`modal` 与 `left` 是两根轴，`3f7b70329`）。
+    expect(detailRoot!.classList.contains('drawer--left')).toBe(true)
+    expect(detailRoot!.classList.contains('drawer--right')).toBe(false)
     expect(indicatorRoot!.querySelector('.ant-drawer-mask')).not.toBeNull()
     // 点遮罩会关：详情那一层的遮罩可点，背后那只抽屉此刻没有可点的机会。
     expect(detailRoot!.classList.contains('drawer--modal')).toBe(true)
