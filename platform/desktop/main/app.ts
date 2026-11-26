@@ -285,14 +285,8 @@ const {
   mainWindowHost,
   taskIpcScheduleValidationOptions
 } = platformCore
-// 出网守卫：必须在任何 Node/undici 出网之前装好。本行在模块加载期执行（早于下面的
-// `app.whenReady()`），导入阶段不发起网络请求；首个出网点都在 ready 之后：更新检查
-// （主窗出现后延迟 15 秒）、代理生效、模型/端点探测、产品启动链，以及远端 MCP 传输——
-// `@modelcontextprotocol/sdk` 的 sse/streamableHttp 客户端在调用方不注入 `fetch` 时回落
-// 到 Node 全局 fetch（本仓的 `mcpRuntimeServerHostFactory` 没有注入）。`platformFetch`
-// 本身走 Electron `net.fetch`（Chromium 栈），不经过 undici；这条守卫兜的是 Node 全局
-// fetch/undici、并且只兜 `setTypeOfService` 这一个系统调用。它是预防性兜底，不是某次
-// 已发生故障的修复记录。
+// 出网守卫：模块加载期安装，早于 `app.whenReady()`，也早于任何 Node/undici 出网。
+// 启动顺序、来路与「只兜一个系统调用」的边界见 platform/network/socketTypeOfServiceGuard.ts。
 installSocketTypeOfServiceGuard({ log: appLog.log })
 async function refreshTaskStateAfterCommit(): Promise<void> {
   const state = await agentServices.state.getState()

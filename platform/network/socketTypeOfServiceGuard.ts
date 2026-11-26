@@ -22,7 +22,9 @@ import type { AppLogLevel } from '../observability/logging/appLog'
  * `mcpRuntimeServerHostFactory` 正是这样构造的），Claude 运行时的 HTTP 则在子进程里。
  * 同类调用在我们依赖里可能出现，所以提前兜住——这是防御，不是已发生的故障。
  *
- * 安装位置必须是**启动早期、任何出网之前**（见 `platform/desktop/main/app.ts`）。
+ * 安装时机：必须在 `app.ts` 的模块加载期完成（早于 `app.whenReady()`）。导入阶段不发起
+ * 网络请求，首个出网点都在 ready 之后：更新检查（主窗出现后延迟 15 秒）、代理生效、模型/
+ * 端点探测、产品启动链，以及上面的远端 MCP 传输。安装位置见 `platform/desktop/main/app.ts`。
  */
 
 export type SocketTypeOfServiceLog = (
