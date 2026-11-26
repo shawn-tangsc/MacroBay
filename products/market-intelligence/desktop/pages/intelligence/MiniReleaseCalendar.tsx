@@ -238,6 +238,10 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
         {text.minicalLegend.holiday}
         <i className="mk-lgsq mk-lgsq--bar" data-legend-swatch="bar" aria-hidden="true" />
         {text.minicalLegend.bar}
+        {/* 期权交割从橘条里分出来，改画上缘蓝条（用户 2026-11-26 定）；文案复用已有的
+            `minicalMarks.expiry`，同一条词不在两处各写一遍。 */}
+        <i className="mk-lgsq mk-lgsq--expiry" data-legend-swatch="expiry" aria-hidden="true" />
+        {text.minicalMarks.expiry}
       </span>
       {/* 视图级一句，两句话互斥、同槽、不并排：
           - 源被读者关掉 → 「休市标记已关闭」（是你自己关的）；
@@ -288,8 +292,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           const hidden = tiered.hiddenTotal + unmappedCount
           const word = cellWordOf(cell.dateKey)
           const marks = cellMarksOf(cell.dateKey, cell.items)
-          // 橘条＝一级指标 **或** 期权交割；一天只有一条，两个条件撞同一天也不叠两条。
-          const bar = marks.tierOne || marks.expiry
+          // **两个含义两条通道**（用户 2026-11-26 定）：橘条只表示一级指标发布，期权交割改画上缘蓝条。
+          // 位置分开，所以同一天两件事都成立时上下各一条，谁也不用让谁。
+          const bar = marks.tierOne
           /**
            * 描边和橘条**读屏听不到**，所以每格补一句视觉隐藏文本。**不盖 `aria-label`**：
            * 那会把日期号与事件名从可访问名里抹掉，这一格就只剩一句「期权交割」。
@@ -302,6 +307,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
             {...(marks.holiday ? { 'data-holiday-marker': 'true' } : {})}
             {...(bar ? { 'data-cell-bar': 'true' } : {})}
+            {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})}
             onClick={() => onSelectDay(cell.dateKey)}>
             {/* 日期行是一行 flex：日期号、那天的短词、右上角 `+N` 三样依次排开。
                 角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项

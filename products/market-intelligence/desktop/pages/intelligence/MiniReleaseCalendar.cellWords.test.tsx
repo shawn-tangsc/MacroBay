@@ -203,11 +203,13 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       // 节假日四种词都算红框：休市与半日市各一格。
       expect(cellAt(view.host, '26').getAttribute('data-holiday-marker')).toBe('true')
       expect(cellAt(view.host, '27').getAttribute('data-holiday-marker')).toBe('true')
-      // 11-27 半日市 + 到期：两条通道同时成立（不靠优先级让位）。
-      expect(cellAt(view.host, '27').getAttribute('data-cell-bar')).toBe('true')
-      // 11-12 一级指标：只有橘条，没有红框。
+      // 11-27 半日市 + 到期：红框与**上缘蓝条**同时成立；橘条只留给一级指标，不因到期置位。
+      expect(cellAt(view.host, '27').getAttribute('data-cell-expiry')).toBe('true')
+      expect(cellAt(view.host, '27').getAttribute('data-cell-bar')).toBeNull()
+      // 11-12 一级指标：只有橘条，没有红框、没有蓝条。
       expect(cellAt(view.host, '12').getAttribute('data-holiday-marker')).toBeNull()
       expect(cellAt(view.host, '12').getAttribute('data-cell-bar')).toBe('true')
+      expect(cellAt(view.host, '12').getAttribute('data-cell-expiry')).toBeNull()
       // 普通日两个都没有；「今天 + 休市」那格不会凭空多出一条橘条。
       expect(cellAt(view.host, '13').getAttribute('data-holiday-marker')).toBeNull()
       expect(cellAt(view.host, '13').getAttribute('data-cell-bar')).toBeNull()
@@ -268,18 +270,22 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
       expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
     }
-    // 图例两个样块：画的正是格子上那两条线，不是另造一套记号。
+    // 图例三个样块：红框、底橘条、顶蓝条，画的正是格子上那三条线，不是另造一套记号。
     expect(styles).toContain('.mk-lgsq--holiday { box-shadow: inset 0 0 0 1px var(--danger); }')
     expect(styles).toContain('.mk-lgsq--bar::after')
+    expect(styles).toContain('.mk-lgsq--expiry::after')
   })
 
-  it('shows a legend for the frame and the bar next to the existing dots', async () => {
+  it('shows a legend for the frame and the two bars next to the existing dots', async () => {
     const view = await render()
     try {
       const swatches = [...view.host.querySelectorAll('[data-legend-swatch]')]
-      expect(swatches.map(swatch => swatch.getAttribute('data-legend-swatch'))).toEqual(['holiday', 'bar'])
+      expect(swatches.map(swatch => swatch.getAttribute('data-legend-swatch'))).toEqual(['holiday', 'bar', 'expiry'])
       expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.holiday)
       expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.bar)
+      // 期权交割在格子里是上缘蓝条，图例也必须有一项；橘条文案里不许再出现它（同一件事说两次）。
+      expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalMarks.expiry)
+      expect(text.minicalLegend.bar).not.toContain(text.minicalMarks.expiry)
     } finally { await view.done() }
   })
 
