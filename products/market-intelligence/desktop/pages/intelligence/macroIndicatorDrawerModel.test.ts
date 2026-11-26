@@ -25,7 +25,9 @@ const event = (overrides: Partial<MarketCalendarEvent> = {}): MarketCalendarEven
 const groups = (events: readonly MarketCalendarEvent[]) => dayGroups(events, '2026-11-25', 'Asia/Shanghai',
   '{name} · {index}/{total}',
   (count) => `其余 ${count} 条`,
-  (tier, count) => `${tier} ${count} 条`)
+  (tier, count) => `${tier} ${count} 条`,
+  (count) => `高重要性事件 ${count} 条`,
+  (count) => `期权到期 ${count} 条`)
 
 describe('dayGroups: one level, tier first', () => {
   it('puts tier 1 and tier 2 on top, and folds everything else into one collapsed group', () => {
@@ -102,5 +104,29 @@ it('puts every high-importance row in its own group, and keeps the four groups a
   const total = result.reduce((sum, group) => sum + group.items.length, 0)
   expect(total).toBe(7)
   const keys = result.flatMap((group) => group.items.map((item) => item.key))
+  expect(new Set(keys).size).toBe(keys.length)
+})
+
+/**
+ * 期权到期是**自己一类、排最上面**（用户 2026-11-26 真机：「你单独给我插在我的高重要性事件里面
+ * 干嘛呢？单独一个分类啊，下面就是期权到期列表」）。
+ *
+ * 判据只有这两条：到期行进 `expiry` 组且是第一组；它**不出现在**另外四组里（同一条不许被数两遍）。
+ */
+it('lists the options-expiry row as its own first group, and in no other group', () => {
+  const expiry = event({ eventKey: 'x1', eventNameKey: 'evt.options-expiry',
+    eventType: 'financial-event', importance: 'high' })
+  const highEvent = event({ eventKey: 'h1', eventType: 'central-bank-activity',
+    eventNameKey: undefined, importance: 'high' })
+  const tier1 = event({ eventKey: 't1', eventNameKey: 'US.CPI.NSA.YOY' })
+  const result = groups([highEvent, expiry, tier1])
+
+  expect(result.map((group) => group.key)).toEqual(['expiry', 'tier-1', 'high-events'])
+  expect(result[0]!.title).toBe('期权到期 1 条')
+  // 高重要性组里只剩那一条讲话；到期行不在里面。
+  expect(result[2]!.items.map((item) => item.key)).toEqual(['h1'])
+  // 守恒：每组只数自己那批，到期那条全屏只出现一次。
+  const keys = result.flatMap((group) => group.items.map((item) => item.key))
+  expect(keys).toHaveLength(3)
   expect(new Set(keys).size).toBe(keys.length)
 })

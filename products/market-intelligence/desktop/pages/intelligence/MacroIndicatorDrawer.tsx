@@ -184,7 +184,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     (count) => text.mkDay.restGroup.replace('{count}', String(count)),
     (tier, count) => text.mkDay.tierGroup
       .replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
-    (count) => text.mkDay.highEventGroup.replace('{count}', String(count))),
+    (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
+    // 期权到期自己一组、排最上面（用户 2026-11-26）：与其它组同格式。
+    (count) => text.mkDay.expiryGroup.replace('{count}', String(count))),
   [dayEvents, selectedDay, timeZone, text])
   /**
    * 未映射观测（进不了标准表的那批）：**只在日历里显示**，经渲染专用 IPC 读（契约 §10）。

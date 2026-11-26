@@ -324,6 +324,35 @@ describe('key-indicator drawer', () => {
     eventNameKey: 'evt.options-expiry', countryCode: 'GLB'
   })
 
+  /**
+   * 期权到期是**自己一类**（用户 2026-11-26 真机原话：别把它插进「高重要性事件」里，
+   * 「下面就是期权到期列表」）。判据只有两处：到期那一行**不在** `high-events` 组里、
+   * 在 `expiry` 组里；而这一组排在最上面（一级指标之前）。
+   */
+  it('keeps the options-expiry row in its own top group, out of the high-importance one', async () => {
+    await renderDrawer({
+      now: '2026-11-27T10:00:00.000Z',
+      readCalendarMonth: async () => [
+        dayEvent('evt-fr-cpi', '法国 11 月 CPI 年率', '2026-11-27T07:45:00.000Z', { measureKeys: ['FR.CPI.NSA.YOY'] }),
+        dayEvent('evt-de-unemp', '德国 11 月失业率', '2026-11-27T08:55:00.000Z', { measureKeys: ['DE.UNEMPLOYMENT.SA.RATE'] }),
+        expiryEventRow('2026-11-27')
+      ],
+      optionsExpiry: expiry({ day: '2026-11-27', state: 'not-collected' })
+    })
+    const groups = [...document.body.querySelectorAll('[data-calendar-group]')]
+    const high = document.body.querySelector('[data-calendar-group="high-events"]')
+    // 另外两条照旧在高重要性里，说明这一组本身还在。
+    expect(high?.textContent ?? '').toContain('法国 11 月 CPI 年率')
+    expect(high?.textContent ?? '').not.toContain('期权月度到期')
+    const expiryGroup = document.body.querySelector('[data-calendar-group="expiry"]')
+    expect(expiryGroup?.textContent).toContain('期权月度到期')
+    // 组标题与其它组同格式：`期权到期 · 1 条`。
+    expect(expiryGroup?.querySelector('[data-calendar-group-title]')?.textContent
+      ?? expiryGroup?.textContent ?? '').toContain('期权到期 · 1 条')
+    // 排在最上面：它是这一列的第一组。
+    expect(groups[0]?.getAttribute('data-calendar-group')).toBe('expiry')
+  })
+
   it('draws both legs and their call/put split, and never the card total', async () => {
     await renderDrawer({
       now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],

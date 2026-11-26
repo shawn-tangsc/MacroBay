@@ -23,8 +23,12 @@ type DayExpiryEvent = Readonly<{ eventKey?: string; eventNameKey?: string; sched
  *
  * 详情那一块现在挂在它自己的事件行上，所以调用方要拿它的身份去认行——不再按「第几条」猜。
  */
+export function isOptionsExpiryEvent(event: Readonly<{ eventNameKey?: string }>): boolean {
+  return event.eventNameKey === optionsExpiryEventKey
+}
+
 export function optionsExpiryEventForDay<T extends DayExpiryEvent>(dayEvents: readonly T[]): T | undefined {
-  return dayEvents.find((candidate) => candidate.eventNameKey === optionsExpiryEventKey)
+  return dayEvents.find(isOptionsExpiryEvent)
 }
 
 export function optionsExpiryEntryForDay(

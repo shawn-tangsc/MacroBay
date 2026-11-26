@@ -2,6 +2,8 @@ import { calendarDisplayTime } from '../../features/macro/economic-calendar/econ
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
+
+import { isOptionsExpiryEvent } from './optionsExpiryForDay'
 import { matchedRelevantConcept, POLICY_PATH_EVENT_RELEVANT_SERIES_IDS } from '../../../contracts/policyPath'
 import { readEventMetricKeys } from '../../../contracts/macro/calendarEventMetricKeys'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
@@ -63,15 +65,15 @@ export function defaultDayFor(month: string, eventDays: ReadonlySet<string>, tod
  * 右列**一层**分组（用户 2026-11-19：两层嵌套看不出重点）。
  *
  * 组头就是重点：
- * 1. `一级指标`（置顶）、2. `二级指标`；
+ * 0. `期权到期`（用户 2026-11-26：自己一类、排最上面）、1. `一级指标`、2. `二级指标`；
  * 3. `其余 N 条`：三级、未分级，以及央行活动/金融事件（它们没有分级）——**默认折叠**，点开再看。
  *
  * 为什么事件也进「其余」：分级与重要性两套口径混在同一屏会变成第三套分类；
  * 用户要的是「重点一眼看到」，不是把每种类型都排一次序。事件在「接下来要看的」里按高重要性单独列。
  */
 export type DayGroup = Readonly<{
-  /** 组键（同时也是 `data-calendar-group` 的值）：`tier-1` / `tier-2` / `high-events` / `rest`。 */
-  key: 'tier-1' | 'tier-2' | 'high-events' | 'rest'
+  /** 组键（同时也是 `data-calendar-group` 的值）：`expiry` / `tier-1` / `tier-2` / `high-events` / `rest`。 */
+  key: 'expiry' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
   title: string
   items: readonly CalendarDayItem[]
   /** 「其余」默认收起：一屏先看到重点。 */
@@ -81,7 +83,8 @@ export type DayGroup = Readonly<{
 export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, timeZone: string, sequence: string,
   restTitle: (count: number) => string,
   tierTitle: (tier: DayTier, count: number) => string,
-  highEventTitle: (count: number) => string = (count) => String(count)
+  highEventTitle: (count: number) => string = (count) => String(count),
+  expiryTitle: (count: number) => string = (count) => String(count)
 ): readonly DayGroup[] {
   // 当天事件**全部列出**（用户 2026-11-14）；同刻同名多条按序号标「第 i/N 条」。
   const totals = new Map<string, number>()
@@ -108,8 +111,19 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 分档只看**指标码的分级**；事件行（央行活动、金融事件）没有码，一律进「其余」。
    * 三级与「未分级」合并成同一组：三级今天 0 个，分开一组只会多一个空标题。
    */
-  const first = sorted.filter(event => event.eventType === 'economic-indicator' && dayTierOf(event) === '1')
-  const second = sorted.filter(event => event.eventType === 'economic-indicator' && dayTierOf(event) === '2')
+  /**
+   * **期权到期是独立的一组，排在最上面**（用户 2026-11-26 真机：别把它插进「高重要性事件」里，
+   * 「下面就是期权到期列表」）。判据用的是 `optionsExpiryForDay` 里那一处（按事件码），
+   * 模型里不另判一次——改名那天两处只会漏一处。
+   *
+   * 它从其余四组里**全部排除**：同一条事件不许同时出现在两组里，
+   * 否则「高重要性 · N 条」会把一个已经单独列出的东西再数一遍。
+   */
+  const expiry = sorted.filter(isOptionsExpiryEvent)
+  const first = sorted.filter(event => !isOptionsExpiryEvent(event)
+    && event.eventType === 'economic-indicator' && dayTierOf(event) === '1')
+  const second = sorted.filter(event => !isOptionsExpiryEvent(event)
+    && event.eventType === 'economic-indicator' && dayTierOf(event) === '2')
   /**
    * **高重要性 = 所有来源标了 `high` 的行，不论类别**（用户 2026-11-19 两次纠正）。
    *
@@ -117,11 +131,13 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 全被扔进「其余」——用户看到的就是「那么多高重要性的还是收起来了」。
    * 与一二级重叠时**只出现一次**（优先级：一级 > 二级 > 高重要性 > 其余），所以这里要先排除前两组。
    */
-  const highEvents = sorted.filter(event => !first.includes(event) && !second.includes(event)
+  const highEvents = sorted.filter(event => !isOptionsExpiryEvent(event) && !first.includes(event) && !second.includes(event)
     && event.importance === 'high')
-  const rest = sorted.filter(event => !first.includes(event) && !second.includes(event)
+  const rest = sorted.filter(event => !isOptionsExpiryEvent(event) && !first.includes(event) && !second.includes(event)
     && !highEvents.includes(event))
   const groups: DayGroup[] = []
+  // 到期组排在最上面：读者先看到「今天/这天到期多少」，再看指标。
+  if (expiry.length > 0) groups.push({ key: 'expiry', title: expiryTitle(expiry.length), items: expiry.map(toItem) })
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
   if (highEvents.length > 0) {
