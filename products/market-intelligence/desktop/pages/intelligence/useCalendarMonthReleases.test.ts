@@ -23,3 +23,19 @@ it('drops a row whose coverage is missing or unknown instead of assuming 未核�
   expect(marketEventOf(row(undefined))).toEqual([])
   expect(marketEventOf(row('verified'))).toEqual([])
 })
+
+/**
+ * 来源闭集**只许有一处**（契约 `sourceFeeds`）。这里曾经手写 `'Narwhal' | '0xRouter'` 两个值，
+ * 结果组合层把到期那一族并进页之后，界面这一层又把它丢掉了——真机上 2026-11-27 一个字都没有，
+ * 而 IPC 那头查出来是有的。手写名单与契约分叉，就是这个症状。
+ */
+it('keeps an event whose source is in the contract closed set, e.g. the options venue', () => {
+  const expiry = { ...row('observed-unverified'), eventKey: '00000000-0000-4000-8000-0000000000e2',
+    title: 'BTC/ETH 期权月度到期', eventType: 'financial-event' as const, source: 'deribit-options',
+    sourceFeedId: 'deribit-options', eventNameKey: 'evt.options-expiry', scheduledAt: '2026-11-27T08:00:00.000Z' }
+  const kept = marketEventOf(expiry)
+  expect(kept).toHaveLength(1)
+  expect(kept[0]?.source).toBe('deribit-options')
+  // 闭集外照旧不收：来源认不出就不进这一层，不是「随便一个字符串都行」。
+  expect(marketEventOf({ ...expiry, source: 'some-other-venue' })).toEqual([])
+})

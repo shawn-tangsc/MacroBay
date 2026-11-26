@@ -2,7 +2,7 @@ import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './rea
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { isMarketCalendarEventSource, marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
  * 抽屉里那一个月的事件：**走宿主已有的那一次日历读**（`readCalendarMonth`，按月 + `asOf`）。
@@ -123,7 +123,10 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
   if (!eventKey || !title || !Number.isFinite(Date.parse(scheduledAt))) return []
   if (!(marketCalendarPublicPolicy.kinds as readonly unknown[]).includes(record.eventType)) return []
   if (!(marketCalendarPublicPolicy.importance as readonly unknown[]).includes(record.importance)) return []
-  if (record.source !== 'Narwhal' && record.source !== '0xRouter') return []
+  // **来源闭集只在契约里**（`isMarketCalendarEventSource`）：这里手写一份 `'Narwhal' | '0xRouter'`，
+  // 加一个来源（交易场所 `deribit-options`）就把事件挡在界面外——2026-11-27 到期那条就是这样丢的：
+  // 页里有、这里被丢。认不出的来源照旧整行不收，那是「没有真值」，不是「随便一个字符串都行」。
+  if (!isMarketCalendarEventSource(record.source)) return []
   // 覆盖口径只认这两档；不认识就别把这一行抬进来——**缺省不是「未核验」**，那会把官方行标错。
   if (!(marketCalendarPublicPolicy.coverage as readonly unknown[]).includes(record.coverage)) return []
   const value = (input: unknown): MarketCalendarEvent['consensus'] =>

@@ -296,6 +296,17 @@ export function isMarketCalendarOfficialLink(value: unknown, providerScheduledAt
   if (value.timeDisplaySource === 'provider-scheduled') return marketInstant(providerScheduledAt) && value.displayScheduledAt === providerScheduledAt
   return value.timeDisplaySource === 'date-only' && value.displayScheduledAt === null && providerScheduledAt === undefined
 }
+/**
+ * **「这条事件的来源认不认得」的唯一谓词**：feed 闭集 + 两个还没迁移完的旧源值 + `unspecified`。
+ *
+ * 读写两侧各写一份名单，分叉就会出现：渲染层原来手写 `'Narwhal' | '0xRouter'`，加了交易场所
+ * `deribit-options` 之后，页里有到期那条、界面这一层却把它丢掉了（2026-11-27 真机）。
+ * 判据只留这一处，读侧校验与渲染层的收行都问它。
+ */
+export function isMarketCalendarEventSource(value: unknown): value is MarketCalendarEvent['source'] {
+  return ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
+    .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value)
+}
 export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEvent {
   return marketExact(value, ['eventKey', 'title', 'countryCode', 'eventType', 'scheduledAt', 'consensus',
     'providerPrevious', 'providerActual', 'source', 'sourceObservedAt', 'coverage'], [
@@ -324,8 +335,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     (!Object.hasOwn(value, 'countryName') || text(value.countryName)) &&
     marketCalendarPublicPolicy.kinds.includes(value.eventType as never) &&
     (!Object.hasOwn(value, 'importance') || marketCalendarPublicPolicy.importance.includes(value.importance as never)) &&
-    marketInstant(value.scheduledAt) && marketInstant(value.sourceObservedAt) && ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
-      .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value.source) &&
+    marketInstant(value.scheduledAt) && marketInstant(value.sourceObservedAt) && isMarketCalendarEventSource(value.source) &&
     (marketCalendarPublicPolicy.coverage as readonly unknown[]).includes(value.coverage) &&
     [value.consensus, value.providerPrevious, value.providerActual].every(display) &&
     (value.eventType === 'economic-indicator' || [value.consensus, value.providerPrevious, value.providerActual].every(item => item === null)) &&

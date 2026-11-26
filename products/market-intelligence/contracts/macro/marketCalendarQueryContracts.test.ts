@@ -265,3 +265,22 @@ describe('options expiry numbers (R46 §7.2)', () => {
       eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 } }])).toBe(false)
   })
 })
+
+/**
+ * 来源闭集**只许一处**：feed 闭集 + 两个还没迁移完的旧源值 + `unspecified`。
+ * 渲染层原来手写 `'Narwhal' | '0xRouter'`，加交易场所之后到期那条被界面丢掉（2026-11-27 真机）。
+ */
+describe('event source closed set', () => {
+  it('accepts every feed id, the two legacy values and unspecified — and nothing else', async () => {
+    const c = await contracts()
+    for (const source of [...c.marketCalendarPublicPolicy.sourceFeeds, 'Narwhal', '0xRouter', 'unspecified']) {
+      expect(c.isMarketCalendarEventSource(source)).toBe(true)
+    }
+    for (const source of ['deribit', 'venue', 'BLS', '', undefined, null, 1]) {
+      expect(c.isMarketCalendarEventSource(source)).toBe(false)
+    }
+    // 行级校验与这个谓词是同一处判据：新来源进来不用改两遍。
+    expect(c.isMarketCalendarEvent({ ...event, source: 'deribit-options' })).toBe(true)
+    expect(c.isMarketCalendarEvent({ ...event, source: 'deribit' })).toBe(false)
+  })
+})
