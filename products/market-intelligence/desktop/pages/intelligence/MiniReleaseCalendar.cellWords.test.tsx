@@ -276,6 +276,17 @@ describe('the mini calendar puts one holiday word on the date row', () => {
     expect(styles).toContain('.mk-lgsq--expiry::after')
   })
 
+  it('keeps 重要到期 for the blue bar in both languages, and 期权到期 for the day group', () => {
+    // 两种方言表各判一次：图例那颗蓝条 = 「重要到期」，当日那一组 = 「期权到期」。
+    expect(macroIndicatorDrawerText['zh-CN'].minicalMarks.expiry).toBe('重要到期')
+    expect(macroIndicatorDrawerText['en-US'].minicalMarks.expiry).toBe('Major expiry')
+    // 组标题不许跟着改成「重要」：它是「那天有没有到期」，不是「到期重不重要」。
+    expect(macroIndicatorDrawerText['zh-CN'].mkDay.expiryGroup).toContain('期权到期')
+    expect(macroIndicatorDrawerText['zh-CN'].mkDay.expiryGroup).not.toContain('重要')
+    expect(macroIndicatorDrawerText['en-US'].mkDay.expiryGroup).toContain('Options expiry')
+    expect(macroIndicatorDrawerText['en-US'].mkDay.expiryGroup).not.toContain('Major')
+  })
+
   it('shows a legend for the frame and the two bars next to the existing dots', async () => {
     const view = await render()
     try {
@@ -283,9 +294,18 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       expect(swatches.map(swatch => swatch.getAttribute('data-legend-swatch'))).toEqual(['holiday', 'bar', 'expiry'])
       expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.holiday)
       expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.bar)
-      // 期权交割在格子里是上缘蓝条，图例也必须有一项；橘条文案里不许再出现它（同一件事说两次）。
+      // 到期在格子里是上缘蓝条，图例也必须有一项；橘条文案里不许再出现它（同一件事说两次）。
       expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalMarks.expiry)
       expect(text.minicalLegend.bar).not.toContain(text.minicalMarks.expiry)
+      /**
+       * 「重要到期」这个词不许退回「期权到期」（用户 2026-11-26）：月格以后只有过门槛的到期才点
+       * 蓝条，词里不带「重要」的话，某个月没过门槛的日子会被读成「这个月没有到期」。
+       */
+      expect(text.minicalMarks.expiry).toContain('重要')
+      // 而当日列表那一组的标题说的是「期权到期」（那天有没有到期），两个词必须不是同一句——
+      // 合成一句就分不出「有到期」和「到期很重要」。
+      expect(text.mkDay.expiryGroup).not.toBe(text.minicalMarks.expiry)
+      expect(text.mkDay.expiryGroup).not.toContain('重要')
     } finally { await view.done() }
   })
 
