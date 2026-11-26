@@ -9,7 +9,7 @@ import {
   type SourceProfileStore
 } from './sourceProfileStore'
 import { createDefaultSourceProfile } from './sourceRuntimeConfig'
-import { getIntelligenceSourceDefinition } from './sourceCatalog'
+import { getIntelligenceSourceDefinition, listIntelligenceSourceDefinitions } from './sourceCatalog'
 import { createIntelligencePipeline } from './intelligencePipeline'
 import { registerIntelligenceJobs } from '../jobs/registerIntelligenceJobs'
 import { intelligenceCollectJobId } from './sourceRuntimeOrchestrator'
@@ -36,7 +36,7 @@ describe('intelligence source startup recovery', () => {
       capitalConditions: { refresh: capitalRefresh },
       fundingRateHistory: { refresh: fundingRefresh }
     })
-    const service = createService({ profiles, jobRuntime, pipeline })
+    const service = createService({ profiles: withDefaultsSilenced(profiles), jobRuntime, pipeline })
 
     await service.initializeRuntime()
 
@@ -63,7 +63,7 @@ describe('intelligence source startup recovery', () => {
     }))
     const pipeline = fakePipeline({ collectSource })
     registerIntelligenceJobs(jobRuntime, { pipeline, etfFlowHistory: { refresh: etfRefresh } })
-    const service = createService({ profiles: [saved], jobRuntime, pipeline })
+    const service = createService({ profiles: withDefaultsSilenced([saved]), jobRuntime, pipeline })
 
     await service.initializeRuntime()
 
@@ -92,7 +92,7 @@ describe('intelligence source startup recovery', () => {
     }))
     const pipeline = fakePipeline({ collectSource })
     registerIntelligenceJobs(jobRuntime, { pipeline, capitalConditions: { refresh: capitalRefresh } })
-    const service = createService({ profiles, jobRuntime, pipeline })
+    const service = createService({ profiles: withDefaultsSilenced(profiles), jobRuntime, pipeline })
 
     await service.initializeRuntime()
 
@@ -115,7 +115,7 @@ describe('intelligence source startup recovery', () => {
     }))
     const pipeline = fakePipeline({ collectSource })
     registerIntelligenceJobs(jobRuntime, { pipeline })
-    const service = createService({ profiles: [saved, { ...saved }], jobRuntime, pipeline })
+    const service = createService({ profiles: withDefaultsSilenced([saved, { ...saved }]), jobRuntime, pipeline })
 
     await Promise.all([service.initializeRuntime(), service.initializeRuntime()])
     await service.initializeRuntime()
@@ -203,7 +203,7 @@ describe('intelligence source startup recovery', () => {
     }))
     const pipeline = fakePipeline({ collectSource })
     registerIntelligenceJobs(jobRuntime, { pipeline })
-    const profileStore = createSourceProfileStore(createInMemoryProfileStorage([saved]))
+    const profileStore = createSourceProfileStore(createInMemoryProfileStorage(withDefaultsSilenced([saved])))
     const validateCredential = vi.fn()
       .mockResolvedValueOnce({ ok: false, message: 'unavailable' })
       .mockResolvedValueOnce({ ok: true, message: 'verified' })
@@ -251,6 +251,20 @@ describe('intelligence source startup recovery', () => {
 function profile(sourceId: string, overrides: Partial<IntelligenceSourceProfile>): IntelligenceSourceProfile {
   const definition = getIntelligenceSourceDefinition(sourceId)!
   return { ...createDefaultSourceProfile(definition, '2026-08-19T00:00:00.000Z'), ...overrides }
+}
+
+/**
+ * 这组用例只测「启动恢复存过的 profile」，不测「默认开源自动落库」（那条在
+ * `intelligenceSourcesDefaultStartup.test.ts`）。其余源一律存成关着的，恢复就只剩下面点名的那几个。
+ */
+function withDefaultsSilenced(explicit: IntelligenceSourceProfile[]): IntelligenceSourceProfile[] {
+  const present = new Set(explicit.map((entry) => entry.sourceId))
+  return [
+    ...explicit,
+    ...listIntelligenceSourceDefinitions()
+      .filter((definition) => !present.has(definition.sourceId))
+      .map((definition) => profile(definition.sourceId, { enabled: false }))
+  ]
 }
 
 function createService(input: {
