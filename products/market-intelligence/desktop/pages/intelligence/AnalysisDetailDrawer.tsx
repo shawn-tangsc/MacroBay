@@ -31,23 +31,14 @@ type Props = Readonly<{
  * 但遮罩只盖**这一屏**，容器外（外壳导航那一圈）照旧可点：它是容器内模态，不是整窗模态，也不写
  * `aria-modal`。Esc、遮罩与关闭键走同一条 `onClose`；关掉只是收起来，选中的节点与聊天绑定照旧保留。
  *
- * **关掉后焦点回到打开它的那颗元素**：抓取**不在这里**，在布局点开这一层的那一刻（`setOpenEntry`）
- * ——这里再抓就晚了：抽屉一挂上，容器里其余兄弟已 `inert`，焦点先被浏览器收走。
- *
- * 送回的那一下也在这一层收口：触发处多半就是被 `inert` 的那个兄弟，而壳（`MiSideDrawer`）的
- * `returnFocusTo` 收尾与它自己撤 `inert` 在同一个 commit 里先后紧挨着，focus 落在还 inert 的子树
- * 上是空操作。这里等一个 microtask（撤 `inert` 已在提交里完成）再送，焦点才真的回得去。
- *
- * 不送的话焦点留在 body，键盘读者得从头再走一遍。
+ * **关掉后焦点回到打开它的那颗元素**：抓取在这一层之外——布局点开的那一刻（`setOpenEntry`）取，
+ * 因为壳不知道读者点的是哪一行/哪一颗；这里再抓就晚了（抽屉一挂上，兄弟已 `inert`，焦点被收走）。
+ * 送回由壳（`MiSideDrawer`）做：它先撤 `inert` 再回焦，顺序在壳里，这里只把元素传下去。
  */
 export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry, returnFocusTo, onOpenChange }: Props): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
   const resolveProductText = useProductTextKey()
   const openEntryId = openEntry?.id
-  useEffect(() => {
-    if (!openEntryId || !returnFocusTo) return undefined
-    return () => { queueMicrotask(() => { if (returnFocusTo.isConnected) returnFocusTo.focus() }) }
-  }, [openEntryId, returnFocusTo])
   // The drawer may be opened from the conclusion card as well as from the
   // timeline, so it primes its own detail read.
   useEffect(() => { if (openEntry) timeline.ensureDetail(openEntry) }, [openEntryId])
