@@ -81,7 +81,8 @@ describe('CapitalConditionsPanel', () => {
     // 口径说明整块都不许再出现（用户 2026-11-26：「这个就不是废话了？还不删？」）——
     // 图例已经写着「稳定币净流入」，范围那句是重复话，不是信息。
     expect(markup).not.toContain('mi-capital-conditions__flow-note')
-    expect(markup).not.toContain(text.fundsScope)
+    // 用字面量断，不依赖文案键：`fundsScope` 这把键已经交给配置线删（2026-11-26），
+    // 断言跟着键走就会在删键那笔变红，而行为本身没变。
     expect(markup).not.toContain('全部美元稳定币')
     // 透传也一并撤掉：组件入参与面板映射里都不许再读范围句。
     expect(readPanelSource()).not.toContain('flowScope')
