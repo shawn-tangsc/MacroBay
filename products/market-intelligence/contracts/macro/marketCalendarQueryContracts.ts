@@ -299,7 +299,7 @@ export function isMarketCalendarOfficialLink(value: unknown, providerScheduledAt
 /**
  * **「这条事件的来源认不认得」的唯一谓词**：feed 闭集 + 两个还没迁移完的旧源值 + `unspecified`。
  *
- * 读写两侧各写一份名单，分叉就会出现：渲染层原来手写 `'Narwhal' | '0xRouter'`，加了交易场所
+ * 读写两侧各写一份名单，分叉就会出现：渲染层原来手写「两个旧源值」的名单，加了交易场所
  * `deribit-options` 之后，页里有到期那条、界面这一层却把它丢掉了（2026-11-27 真机）。
  * 判据只留这一处，读侧校验与渲染层的收行都问它。
  */
