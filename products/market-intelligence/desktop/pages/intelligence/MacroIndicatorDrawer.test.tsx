@@ -643,9 +643,13 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * 缺标的价那一档：只出那个词——**没有合并数、没有腿、也没有外链**（点了看不到东西的入口不给）。
+   * 缺标的价那一档：**这一档**没有合并数、没有腿，只说那个词（不补 0）。
+   *
+   * 但块底的外链**不是按「这一档有数」出**，是按**那天这个币种有数**出（Chief 2026-11-26）：
+   * 这一天 BTC 有数、ETH 缺价，档位详情里就看得到 BTC 的入口——否则读者在这一层会以为
+   * 那天两个币种都没有数据，而当日那一块里 BTC 明明有数。
    */
-  it('shows only the word on a missing-price tier: no figure, no legs, no venue links', async () => {
+  it('shows only the word on a missing-price tier, and still links the currency that has a figure that day', async () => {
     await renderDrawer({
       now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
       optionsExpiry: expiry({
@@ -658,9 +662,39 @@ describe('key-indicator drawer', () => {
     const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')!
     expect(detail.querySelector('[data-expiry-tier-total]')).toBeNull()
     expect(detail.querySelector('[data-expiry-tier-legs]')).toBeNull()
-    expect(detail.querySelector('[data-expiry-venues]')).toBeNull()
     expect(detail.querySelector('[data-expiry-tier-word]')?.textContent)
       .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.notProvided)
+    const venues = detail.querySelector('[data-expiry-venues]')
+    expect(venues, '那天 BTC 有数：档位详情里要有 BTC 的入口').not.toBeNull()
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues!.querySelectorAll('[data-expiry-venue-link]')].map((link) => link.textContent))
+      .toEqual(['BTC'])
+  })
+
+  /**
+   * 判据 22 补到**档位抽屉**（Chief 2026-11-26）：同一个详情里交易所名只出现**一次**。
+   *
+   * 今天由头部标题 `{tier} · {venue}` 承担，正文与 ⓘ 说范围时**不重复**交易所名（那句只说不含
+   * 哪些平台）。月档事件那一块早有用例（`:503`），档位这一层没有——改坏了没人拦，所以补这一条。
+   */
+  it('names the venue once in the tier drawer: in its title, never again in the body', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [tierRow('day', 700_000_000)]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    // 最上面那一层就是档位详情自己（点另一条只换内容，不叠第二层）。
+    const panel = layers[layers.length - 1] as HTMLElement
+    expect(panel.querySelector('[data-expiry-tier-detail="daily"]')).not.toBeNull()
+    // 头部标题带着范围；交易所名由它说，正文不许再说一遍。
+    expect(panel.textContent ?? '').toContain('日到期 · 仅 Deribit')
+    expect((panel.textContent ?? '').split('Deribit').length - 1).toBe(1)
   })
 
   /**

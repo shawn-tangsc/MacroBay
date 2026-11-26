@@ -43,16 +43,19 @@ async function render(element: React.ReactElement): Promise<void> {
 
 describe('the expiry detail links out to the exchange', () => {
   it('prints one link per currency that has a figure that day', async () => {
-    await render(<OptionsExpiryVenueLinks label="在 Deribit 查看" currencies={['BTC', 'ETH']} />)
+    await render(<OptionsExpiryVenueLinks label="查看期权页" ariaTemplate="{currency} · 在 Deribit 查看期权页" currencies={['BTC', 'ETH']} />)
     const links = [...document.body.querySelectorAll<HTMLAnchorElement>('[data-expiry-venue-link]')]
     expect(links.map((link) => link.textContent)).toEqual(['BTC', 'ETH'])
     expect(links.map((link) => link.getAttribute('href')))
       .toEqual(['https://www.deribit.com/options/BTC', 'https://www.deribit.com/options/ETH'])
-    expect(document.body.querySelector('[data-expiry-venues-label]')?.textContent).toBe('在 Deribit 查看')
+    expect(document.body.querySelector('[data-expiry-venues-label]')?.textContent).toBe('查看期权页')
+    // 可见文字只有币种，读屏要听得出**去哪**（「链接 BTC」不说明目的地）。
+    expect(links.map((link) => link.getAttribute('aria-label')))
+      .toEqual(['BTC · 在 Deribit 查看期权页', 'ETH · 在 Deribit 查看期权页'])
   })
 
   it('opens through the window-open handler, never inside the app window', async () => {
-    await render(<OptionsExpiryVenueLinks label="在 Deribit 查看" currencies={['BTC']} />)
+    await render(<OptionsExpiryVenueLinks label="查看期权页" ariaTemplate="{currency} · 在 Deribit 查看期权页" currencies={['BTC']} />)
     const link = document.body.querySelector<HTMLAnchorElement>('[data-expiry-venue-link="BTC"]')!
     // 主窗 handler 只认「开新窗口」这个请求：没有 target=_blank 的点击会走 will-navigate，
     // 那一条没人拦，应用会被换成一个网页。
@@ -68,12 +71,12 @@ describe('the expiry detail links out to the exchange', () => {
   })
 
   it('draws nothing when the day has no figure for either currency', async () => {
-    await render(<OptionsExpiryVenueLinks label="在 Deribit 查看" currencies={[]} />)
+    await render(<OptionsExpiryVenueLinks label="查看期权页" ariaTemplate="{currency} · 在 Deribit 查看期权页" currencies={[]} />)
     expect(document.body.querySelector('[data-expiry-venues]')).toBeNull()
   })
 
   it('does not repeat a currency handed in twice', async () => {
-    await render(<OptionsExpiryVenueLinks label="在 Deribit 查看" currencies={['BTC', 'BTC']} />)
+    await render(<OptionsExpiryVenueLinks label="查看期权页" ariaTemplate="{currency} · 在 Deribit 查看期权页" currencies={['BTC', 'BTC']} />)
     expect(document.body.querySelectorAll('[data-expiry-venue-link]')).toHaveLength(1)
   })
 })

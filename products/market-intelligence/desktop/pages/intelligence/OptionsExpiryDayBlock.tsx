@@ -1,6 +1,6 @@
 import { helpTrigger } from '@platform/ui/components/popover'
 
-import type { OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
+import { dayCurrencyLinks, type OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
 import { OptionsExpiryVenueLinks } from './OptionsExpiryVenueLinks'
 
 /**
@@ -39,9 +39,10 @@ export function OptionsExpiryDayBlock({ copy }: Readonly<{ copy: OptionsExpiryDa
           <span className="mk-dayexpiry__series-label">{row.label}</span> {row.state === 'available' ? row.amount : row.word}
         </li>)}
       </ul>}
-    {/* 块底：外链只给**有数**的币种（用户 2026-11-26「详情里要有能直接打开过去的链接」）。
-        与档位详情同一行、同一位置——同一天两个地方两种排法，读者只会以为其中一个是错的。 */}
-    <OptionsExpiryVenueLinks label={copy.venueOpen}
-      currencies={(copy.legs ?? []).flatMap((leg) => leg.amount === undefined ? [] : [leg.symbol])} />
+    {/* 块底：外链只给**那天有数**的币种（用户 2026-11-26「详情里要有能直接打开过去的链接」）。
+        与档位详情同一行、同一位置、同一条判据（`dayCurrencyLinks`）——同一天两个地方两种排法，
+        读者只会以为其中一个是错的。 */}
+    <OptionsExpiryVenueLinks label={copy.venueOpen} ariaTemplate={copy.venueOpenAria}
+      currencies={dayCurrencyLinks(copy)} />
   </div>
 }

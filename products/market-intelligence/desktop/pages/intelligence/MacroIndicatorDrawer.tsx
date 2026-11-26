@@ -454,10 +454,16 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 statusNow={nowInstant}
                 selectedEventKey={undefined}
                 selectedMarketKey={detailEvent?.eventKey}
-                onSelect={(item) => selectEvent(item.source === 'market' ? item.event : undefined)}
-                onSelectTier={(item) => setDetailTier(expiryCopy === undefined ? undefined
-                  : optionsExpiryTierCopy(expiryCopy, item.tier, (key) => resolveProductTextKey(locale, key),
-                    formatExpiryInstant))}
+                // 同时只能有一层详情：开事件详情就把档位详情清掉（反之见 `onSelectTier`）。
+                onSelect={(item) => { setDetailTier(undefined); selectEvent(item.source === 'market' ? item.event : undefined) }}
+                onSelectTier={(item) => {
+                  // 两层层详情共用一只抽屉的位置：开档位详情先把事件详情清掉，否则两个
+                  // `EventDetailLayer` 能同时开着（后开的盖住前一个，点哪个都关不干净）。
+                  selectEvent(undefined)
+                  setDetailTier(expiryCopy === undefined ? undefined
+                    : optionsExpiryTierCopy(expiryCopy, item.tier, (key) => resolveProductTextKey(locale, key),
+                      formatExpiryInstant))
+                }}
               />
             </>
             : <LoadingState label={calendarText.unifiedDay.loading} minHeight={160} />}

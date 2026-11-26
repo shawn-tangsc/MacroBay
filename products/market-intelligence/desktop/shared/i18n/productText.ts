@@ -1189,6 +1189,9 @@ mi: miText['zh-CN'],
               /* 详情块底那行外链的标签（用户 2026-11-26：「详情里要有能直接打开过去的链接」）。
                  只说「看哪个页」，**不带交易所名**——块里已经有一处范围（标签/标题），不重复第二处。 */
               venueOpen: '查看期权页',
+              /* 外链的读屏名：可见文字只有「查看期权页 + 币种」，读屏要听得出**去哪**
+                 （{currency} 是 BTC / ETH）。中英各一条，别在渲染处拼字。 */
+              venueOpenAria: '{currency} · 在 Deribit 查看期权页',
               /* 档位行的读屏名：{day} 是这一天、{time} 是行里那个时刻、{tier} 是档位名。
                  可见文字只有「时刻 + 档位名」，读屏要有那一天才知道点开的是哪天的哪一档。 */
               tierRowAria: '{day} {time} {tier}'
@@ -3082,6 +3085,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               expiresAt: 'Expires {time}',
               tierDetailTitle: '{tier} · {venue}',
               venueOpen: 'View options page',
+              venueOpenAria: '{currency} · View the options page on Deribit',
               tierRowAria: '{tier} on {day} at {time}'
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',

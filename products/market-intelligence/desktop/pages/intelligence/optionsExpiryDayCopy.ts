@@ -1,5 +1,6 @@
 import type { MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
+import type { OptionsExpiryVenueCurrency } from './optionsExpiryVenueLink'
 
 /**
  * 期权到期那一行的**文案与数字**：四态各出各的词，读得到几条腿就出几条。
@@ -75,6 +76,8 @@ export type OptionsExpiryDayCopy = Readonly<{
   helpLines: readonly string[]
   /** 详情块底那行外链的标签（`venueOpen`：查看期权页）。不带交易所名。 */
   venueOpen: string
+  /** 外链的读屏名模板（`venueOpenAria`，含 `{currency}`）：可见文字不带目的地，读屏要带。 */
+  venueOpenAria: string
 }>
 
 /**
@@ -194,6 +197,7 @@ export function optionsExpiryDayCopy(
       label,
       helpLines: explain,
       venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
+      venueOpenAria: resolveKey(`${optionsExpiryCopyBase}.venueOpenAria`),
       ...seriesField,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
@@ -209,7 +213,8 @@ export function optionsExpiryDayCopy(
     legs,
     ...seriesField,
     helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== ''),
-    venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`)
+    venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
+    venueOpenAria: resolveKey(`${optionsExpiryCopyBase}.venueOpenAria`)
   }
 }
 
@@ -236,6 +241,16 @@ export type OptionsExpiryTierCopy = Readonly<{
   helpLines: readonly string[]
   /** 详情块底那行外链的标签（`venueOpen`：查看期权页）。不带交易所名。 */
   venueOpen: string
+  /** 外链的读屏名模板（`venueOpenAria`，含 `{currency}`）：可见文字不带目的地，读屏要带。 */
+  venueOpenAria: string
+  /**
+   * 块底外链给哪几个币种：**按那天这个币种有数**算，不是「这一档有数」（Chief 2026-11-26）。
+   *
+   * 两者在缺标的价的那天会分叉：这一档没有数、那天 BTC 却有数——按这一档算，读者在这一层
+   * 就看不到 BTC 的入口，而当日那一块里明明有。所以这份清单从**当天的腿**里取，
+   * 档位有没有数是另一件事（那一档照四态说词、不摆数）。
+   */
+  dayCurrencies: readonly OptionsExpiryVenueCurrency[]
 }> & (
   | Readonly<{
     state: 'available'
@@ -272,11 +287,24 @@ export function optionsExpiryTierCopy(
     at: row.at,
     helpLines: day.helpLines,
     venueOpen: resolveKey(`${optionsExpiryCopyBase}.venueOpen`),
+    venueOpenAria: resolveKey(`${optionsExpiryCopyBase}.venueOpenAria`),
+    // 外链按**那天有数**的币种出：缺标的价格的那天，这一档没数、另一币种却有数（见类型上的说明）。
+    dayCurrencies: dayCurrencyLinks(day),
     // 与契约那两支一一对应：有数就是「合并数常显 + 腿在下面」，缺价只有一个词（不补 0）。
     ...(row.state === 'available'
       ? { state: 'available' as const, amount: row.amount, legs: [row.btc, row.eth] as const }
       : { state: 'missing-underlying-price' as const, word: row.word })
   }
+}
+
+/**
+ * 那天有数的币种（给块底外链用）：只有**带金额**的那几条腿算「有数」。
+ *
+ * 缺标的价格那条腿在原位写的是那个词（`word`），它没有数——不给它一个点了看不到东西的入口。
+ * 这两天两个面（当日那一块、档位详情）用的是同一条判据，各自渲染时不再重判。
+ */
+export function dayCurrencyLinks(day: OptionsExpiryDayCopy): readonly OptionsExpiryVenueCurrency[] {
+  return (day.legs ?? []).flatMap((leg) => leg.amount === undefined ? [] : [leg.symbol])
 }
 
 /**
