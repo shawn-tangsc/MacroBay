@@ -20,7 +20,9 @@ const DAY_MS = 24 * HOUR_MS
 
 // 行量纲的唯一定义在数据层（分组表所在模块），这里只引用，不另立一份。
 import type { MacroIndicatorRowKind } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
-import { formatIndicatorCardValue } from '../../../contracts/macro/macroIndicatorCardDisplay'
+import {
+  formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
+} from '../../../contracts/macro/macroIndicatorCardDisplay'
 type IndicatorRowKind = MacroIndicatorRowKind
 
 export type IndicatorRow = Readonly<{ metricKey: MacroIndicatorCardKey; label: string; kind: IndicatorRowKind }>
@@ -381,10 +383,12 @@ export function chipText(
   const value = fact?.value
   const expected = fact?.consensus?.value
   if (value === undefined || expected === undefined) return undefined
-  const diff = value - expected
-  const flat = Math.abs(diff) <= (row.kind === 'change' ? 0.5 : 0.05)
-  const label = `${formatDiff(flat ? 0 : diff, row.kind)} · ${flat ? text.cardFace.chipFlat : diff > 0 ? text.cardFace.chipUp : text.cardFace.chipDown}`
-  return { label, tone: flat ? 'flat' : diff > 0 ? 'up' : 'down' }
+  // 方向与容差只有一处（契约层）：偏离预期的通知事实读同一个判据，不许两边各算一遍。
+  const deviation = macroIndicatorDeviation(value, expected, row.kind)
+  const diff = deviation.direction === 'inline' ? 0 : value - expected
+  const flat = deviation.direction === 'inline'
+  const label = `${formatDiff(diff, row.kind)} · ${flat ? text.cardFace.chipFlat : deviation.direction === 'above' ? text.cardFace.chipUp : text.cardFace.chipDown}`
+  return { label, tone: flat ? 'flat' : deviation.direction === 'above' ? 'up' : 'down' }
 }
 
 /** 已发布页的时间标签：**无条件渲染**，文案按阶梯往下来（分钟 → 小时 → 昨天/前天 → N 天前）。 */
@@ -456,13 +460,8 @@ function countdownTag(
  */
 const formatValue = formatIndicatorCardValue
 
-/** 预期差：百分比用 pp、人数用 K；`0` 写 `0.0pp` 且不带符号（它表示「正好」）。 */
-function formatDiff(diff: number, kind: IndicatorRowKind): string {
-  if (kind === 'change') {
-    return `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(Math.round(diff))}K`
-  }
-  return `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(diff).toFixed(1)}pp`
-}
+/** 预期差：实现只有一处（`formatIndicatorCardDeviation`）——通知里那句「偏离多少」读同一处。 */
+const formatDiff = formatIndicatorCardDeviation
 
 function stamp(instant: string, timeZone: string): string {
   return `${calendarDisplayDate(instant, timeZone).slice(5)} ${calendarDisplayTime(instant, timeZone)}`
