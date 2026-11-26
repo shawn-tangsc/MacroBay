@@ -220,9 +220,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * **跨日期保持**：读者在找同一类东西，翻到别的日子不该让他重选一遍。
    */
   const [dayTab, setDayTab] = useState<'standard' | 'unmapped'>('standard')
-  /** tab 数字 = **事件数**：到期档位行也在 items 里，但不算事件（别把「1 条到期」说成「3 条」）。 */
+  /** tab 数字 = **这一列列出来的行**（含到期档位行），与组标题同一口径；为何两边都数行数见 `dayGroups`。 */
   const standardCount = useMemo(() => dayGroupsList.reduce((total, group) => total
-    + group.items.filter((item) => item.source !== 'option-expiry').length, 0), [dayGroupsList])
+    + group.items.length, 0), [dayGroupsList])
   /** tab 文案走抽屉自己的那张表（`mkDay.*`），不在这里拼字。 */
   const drawerCopy = (key: string): string => (text.mkDay as unknown as Readonly<Record<string, string>>)[key] ?? key
   const dayTabItems = useMemo(() => [

@@ -557,11 +557,38 @@ describe('key-indicator drawer', () => {
       expect(row.querySelector('button, [role="button"], [tabindex]')).toBeNull()
       expect(row.getAttribute('role')).toBe('listitem')
     }
-    // 档位行不算事件：组标题数的是这两行，而 tab 的事件数不含它们。
+    // 组标题数的是这一组列出来的行（两条档位行）。
     expect(group?.textContent ?? '').toContain('期权到期 · 2 条')
+    // tab 与组标题同一口径：这一天 1 条事件 + 2 条档位行 = 3，不再出现「tab 说 1、列表列 2」。
+    const tabs = [...document.body.querySelectorAll('[role="tab"]')]
+    expect(tabs[0]?.textContent).toBe(macroIndicatorDrawerText['zh-CN'].mkDay.tabStandard.replace('{count}', '3'))
     // 点它不触发选择：档位行没有详情可开，点了什么都不该发生。
     await act(async () => { (rows[0] as HTMLElement).click() })
     expect(document.body.querySelector('[data-day-expiry]'), '档位行点了不该打开详情').toBeNull()
+  })
+
+  /**
+   * **只有日/周档的那一天，tab 与列表说的是同一个数**（界面设计 2026-11-26）。
+   *
+   * 11-28 那种日子：列表里列着「期权到期 · 1 条」，而 tab 原先只数事件，于是同屏写着
+   * 「标准表 (0)」——两句互相打架，读者只会以为其中一个错了。
+   */
+  it('counts the tier rows on the tab, so a day with only tier rows is not "标准表 (0)"', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      // 这一天没有观测事件，只有日档到期。
+      readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [{ period: 'day', scheduledAt: at, state: 'available', notionalUsd: 700_000_000 }]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group?.textContent ?? '').toContain('期权到期 · 1 条')
+    const tabs = [...document.body.querySelectorAll('[role="tab"]')]
+    expect(tabs[0]?.textContent).toBe(macroIndicatorDrawerText['zh-CN'].mkDay.tabStandard.replace('{count}', '1'))
   })
 
   /**

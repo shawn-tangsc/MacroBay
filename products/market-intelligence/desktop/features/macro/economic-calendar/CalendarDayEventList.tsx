@@ -38,16 +38,20 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
     eventType?: keyof EconomicCalendarText['market']['kinds']
     /** 覆盖默认的「类型 · N 条」标题（抽屉在组内再分了子组时，总数要从外面给）。 */
     title?: string
+    /**
+     * 这一组要列出来的行，**含期权到期的日/周档位行**（`source: 'option-expiry'`，只有时刻与档位名）：
+     * 它们与事件行混在同一份 `items` 里、走同一条渲染分支，但**不是事件**——不可点、没有详情、
+     * 不参与排序与选中。
+     *
+     * 计数一律是「列出来的行数」：组标题（`title`）与上方 tab 的数字都数它们。只数事件会让
+     * 只有日/周档的那天出现「标题 0 条」而同屏又列着一行（界面设计 2026-11-26）。
+     */
     items: readonly CalendarDayItem[]
     /**
      * 组内再分的小组（抽屉里只有「经济指标」这一组用：一级/二级/未分级）。
      * 有子组时这一组自己不直接放行，行都在子组里——两层标题，不是两个平行的组。
      */
     subgroups?: readonly Readonly<{ title: string; items: readonly CalendarDayItem[] }>[]
-    /**
-     * 组内补充行：**不是事件**，不参与条数、排序与选中（目前只有期权到期的各档：
-     * 那一天有几档就几行，只有时刻与档位名）。放进 `items` 会把「N 条」撑大。
-     */
   }>[]
   /** Shown only when the sources answered and the answer is zero; omitted means no sentence. */
   emptyText?: string

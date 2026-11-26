@@ -90,8 +90,13 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
   expiryTitle: (count: number) => string = (count) => String(count),
   /**
    * 期权到期的**日/周档位行**（R46 §2⑧）：只有时刻与档位名。月/季档由事件行承担，不在这里重复。
-   * 它们以 `source: 'option-expiry'` 的条目混进同一份 `items`、走同一条渲染分支；
-   * 但**不是事件**：组标题与 tab 计数按 `source` 剔掉它们。
+   * 它们以 `source: 'option-expiry'` 的条目混进同一份 `items`、走同一条渲染分支，但**不是事件**：
+   * 不可点、没有详情、不参与排序与选中。
+   *
+   * **计数口径是「这一组列出来的行」**：组标题与上方 tab 都数它们（界面设计 2026-11-26 定）。
+   * tab 原先只数事件，于是 11-28 那种只有日/周档的日子同屏两句互相打架——tab 说「标准表 (0)」，
+   * 列表里却列着「期权到期 · 1 条」，读者只会以为其中一句错了。标题反过来只数事件更坏：
+   * 那天会变成「0 条」下面挂着一行。
    */
   expiryDataRows: readonly Readonly<{ tier: string; label: string; at: string }>[] = []
 ): readonly DayGroup[] {
