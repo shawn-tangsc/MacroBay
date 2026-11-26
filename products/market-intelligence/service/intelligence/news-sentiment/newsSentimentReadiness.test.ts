@@ -8,9 +8,11 @@ describe('news sentiment source readiness', () => {
   it('counts disabled sources as off even when their state is otherwise unknown', () => {
     const readiness = summarizeNewsSentimentReadiness([
       row('sec-rss', 'disabled'), row('coindesk-rss', 'disabled'),
-      row('binance-announcements', 'disabled'), row('okx-latest-announcements', 'disabled')
+      row('binance-announcements', 'disabled'), row('okx-latest-announcements', 'disabled'),
+      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled')
     ])
-    expect(readiness).toMatchObject({ total: 4, enabledCount: 0, failedCount: 0, neverRanCount: 0 })
+    // 2026-11-26 起舆情源是六个（Fed、CFTC 从 maintenance-only 标进舆情）。
+    expect(readiness).toMatchObject({ total: 6, enabledCount: 0, failedCount: 0, neverRanCount: 0 })
     expect(readiness.failedSourceIds).toEqual([])
     expect(readiness.lastSuccessAt).toBeUndefined()
   })
@@ -18,9 +20,10 @@ describe('news sentiment source readiness', () => {
   it('separates a failed collection from one that has never run', () => {
     const readiness = summarizeNewsSentimentReadiness([
       row('sec-rss', 'pending'), row('coindesk-rss', 'failed', '2026-10-01T00:00:00.000Z'),
-      row('binance-announcements', 'fresh', '2026-10-31T20:00:00.000Z'), row('okx-latest-announcements', 'disabled')
+      row('binance-announcements', 'fresh', '2026-10-31T20:00:00.000Z'), row('okx-latest-announcements', 'disabled'),
+      row('federal-reserve-rss', 'disabled'), row('cftc-rss', 'disabled')
     ])
-    expect(readiness).toMatchObject({ total: 4, enabledCount: 3, failedCount: 1, neverRanCount: 1 })
+    expect(readiness).toMatchObject({ total: 6, enabledCount: 3, failedCount: 1, neverRanCount: 1 })
     expect(readiness.failedSourceIds).toEqual(['coindesk-rss'])
     expect(readiness.neverRanSourceIds).toEqual(['sec-rss'])
     // The newest success among the enabled sources, not the first one in registry order.
@@ -30,9 +33,10 @@ describe('news sentiment source readiness', () => {
   it('treats a source with a past success as stale rather than never-run', () => {
     const readiness = summarizeNewsSentimentReadiness([
       row('sec-rss', 'stale', '2026-10-20T00:00:00.000Z'), row('coindesk-rss', 'stale', '2026-10-21T00:00:00.000Z'),
-      row('binance-announcements', 'stale', '2026-10-22T00:00:00.000Z'), row('okx-latest-announcements', 'stale', '2026-10-23T00:00:00.000Z')
+      row('binance-announcements', 'stale', '2026-10-22T00:00:00.000Z'), row('okx-latest-announcements', 'stale', '2026-10-23T00:00:00.000Z'),
+      row('federal-reserve-rss', 'stale', '2026-10-18T00:00:00.000Z'), row('cftc-rss', 'stale', '2026-10-19T00:00:00.000Z')
     ])
-    expect(readiness).toMatchObject({ enabledCount: 4, failedCount: 0, neverRanCount: 0 })
+    expect(readiness).toMatchObject({ enabledCount: 6, failedCount: 0, neverRanCount: 0 })
     expect(readiness.lastSuccessAt).toBe('2026-10-23T00:00:00.000Z')
   })
 
@@ -42,7 +46,9 @@ describe('news sentiment source readiness', () => {
       { sourceId: 'sec-rss', productionState: 'fresh', collectionIntervalMs: 15 * 60_000 },
       { sourceId: 'coindesk-rss', productionState: 'fresh', collectionIntervalMs: 15 * 60_000 },
       { sourceId: 'binance-announcements', productionState: 'fresh', collectionIntervalMs: 30 * 60_000 },
-      { sourceId: 'okx-latest-announcements', productionState: 'disabled', collectionIntervalMs: 6 * 60 * 60_000 }
+      { sourceId: 'okx-latest-announcements', productionState: 'disabled', collectionIntervalMs: 6 * 60 * 60_000 },
+      { sourceId: 'federal-reserve-rss', productionState: 'fresh' },
+      { sourceId: 'cftc-rss', productionState: 'fresh' }
     ])
     expect(readiness.maxCollectionIntervalMs).toBe(30 * 60_000)
     expect(summarizeNewsSentimentReadiness([
@@ -50,7 +56,7 @@ describe('news sentiment source readiness', () => {
     ]).maxCollectionIntervalMs).toBeUndefined()
   })
 
-  it('ignores coverage rows for sources outside the four', () => {
+  it('ignores coverage rows for sources outside the sentiment list', () => {
     const readiness = summarizeNewsSentimentReadiness([
       row('fred-rates-liquidity', 'failed'), row('sec-rss', 'fresh', '2026-10-31T00:00:00.000Z')
     ])

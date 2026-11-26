@@ -45,12 +45,23 @@ export type NewsDocumentState = 'available' | 'too-short' | 'failed'
 
 export type NewsSentimentWindow = '1h' | '4h' | '24h' | '7d' | 'all'
 
-/** 舆情只看这四个文本源；CFTC 端点失效，P0 不启用。 */
+/**
+ * 舆情看这些文本源（2026-11-26 用户：把已注册的免费官方源标进舆情）。
+ *
+ * `federal-reserve-rss` 与 `cftc-rss` 是官方一手源，采集与分类器早就接好，只是以前被登记成
+ * maintenance-only（不进任何读者可见用途）。旧的「CFTC 端点失效，P0 不启用」已过时：
+ * 2026-11-21 实测 `cftc.gov/PressRoom/PressReleases/index.xml` 返回 200。
+ *
+ * 进这里只是**允许被评分**；具体一条进不进，还取决于分类器的 `sentimentEligible`
+ * （Fed 只有 hawkish/dovish 文本为真，CFTC/SEC 只在 full-intelligence 时为真）。
+ */
 export const NEWS_SENTIMENT_SOURCE_IDS = [
   'sec-rss',
   'coindesk-rss',
   'binance-announcements',
-  'okx-latest-announcements'
+  'okx-latest-announcements',
+  'federal-reserve-rss',
+  'cftc-rss'
 ] as const
 
 /** 正文可抓的四个源；Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）。 */
