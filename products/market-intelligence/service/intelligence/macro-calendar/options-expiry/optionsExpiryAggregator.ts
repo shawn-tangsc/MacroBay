@@ -345,7 +345,12 @@ export function aggregateOptionsExpiryDays(chains: readonly OptionsExpiryChain[]
       })
     })
   const observedAt = chains[0]?.observedAt
-  const round = observedAt === undefined ? undefined : Object.freeze({
+  /**
+   * **0 行的一轮没有分母**（R46 §3「空轮不写分母」）：这一轮一个合约都没算出来时不写 `rounds`，
+   * 读侧据此判 `uncomputable`。写成 `total = 0` 会让「占全链 ≥10%」恒真（`x * 10 >= 0`），
+   * 把每一天都判成过线——那正是「拿 0 顶」换个地方出现。
+   */
+  const round = observedAt === undefined || rows.length === 0 ? undefined : Object.freeze({
     observedAt,
     totalNotionalUsd: rows.some((row) => row.notionalUsd === null)
       ? null

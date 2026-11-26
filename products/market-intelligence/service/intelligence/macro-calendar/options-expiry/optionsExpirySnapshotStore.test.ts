@@ -94,4 +94,21 @@ describe('options expiry snapshot storage', () => {
       expect(readLatestOptionsExpirySnapshots(storage.database, ['2026-11-27'])).toHaveLength(1)
     } finally { storage.close() }
   })
+
+  it('purges an old round of a future expiry date too, not only expired dates', () => {
+    const storage = database()
+    try {
+      writeOptionsExpirySnapshots(storage.database, [
+        // 未来到期日的**旧一轮**：只按 `expiry_date` 删永远删不掉它（要等 2027-03 过去），
+        // 而读侧只要最新一轮——这就是每小时一轮、一年多累积的那条泄漏。
+        snapshot({ expiryDate: '2027-03-26', observedAt: '2026-10-01T00:00:00.000Z' }),
+        // 同一个未来到期日的最新一轮：留着。
+        snapshot({ expiryDate: '2027-03-26', observedAt: '2026-11-26T02:16:00.000Z' })
+      ], 'deribit-options')
+      expect(purgeOptionsExpirySnapshots(storage.database, '2026-11-28')).toBe(1)
+      const kept = readLatestOptionsExpirySnapshots(storage.database, ['2027-03-26'])
+      expect(kept).toHaveLength(1)
+      expect(kept[0]?.observedAt).toBe('2026-11-26T02:16:00.000Z')
+    } finally { storage.close() }
+  })
 })

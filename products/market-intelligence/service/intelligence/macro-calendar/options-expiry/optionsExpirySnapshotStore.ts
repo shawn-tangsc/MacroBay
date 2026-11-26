@@ -82,12 +82,22 @@ export function readLatestOptionsExpirySnapshots(
   return Object.freeze([...latest.values()])
 }
 
-/** 删掉过期超过 30 天的快照；返回删了几行（诊断用）。 */
+/**
+ * 删掉过期超过 30 天的快照；返回删了几行（诊断用）。
+ *
+ * **两条谓词，不是一条**（R46 §9，架构师 2026-11-26 第 7 条）：只按 `expiry_date` 删，未来到期日的行
+ * 永远不满足这个条件——每小时一轮、每轮十几行，到那一天之前一直累积，而读侧只要最新一轮。
+ * 双写期新表也有同一个谓词，两表各删各的。
+ */
 export function purgeOptionsExpirySnapshots(database: DatabaseSync, today: string): number {
   const instant = Date.parse(`${today}T00:00:00.000Z`)
   if (!Number.isFinite(instant)) return 0
-  const cutoff = new Date(instant - optionsExpirySnapshotPolicy.purgeAfterDays * DAY_MS).toISOString().slice(0, 10)
-  const result = database.prepare(`delete from ${optionsExpirySnapshotPolicy.table} where expiry_date < ?`).run(cutoff)
+  const cutoff = new Date(instant - optionsExpirySnapshotPolicy.purgeAfterDays * DAY_MS)
+  const observedCutoff = cutoff.toISOString()
+  const dayCutoff = cutoff.toISOString().slice(0, 10)
+  const result = database.prepare(
+    `delete from ${optionsExpirySnapshotPolicy.table} where observed_at < ? or expiry_date < ?`
+  ).run(observedCutoff, dayCutoff)
   return Number(result.changes ?? 0)
 }
 

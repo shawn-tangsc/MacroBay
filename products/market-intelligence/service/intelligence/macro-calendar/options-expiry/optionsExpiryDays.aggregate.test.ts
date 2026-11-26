@@ -128,4 +128,17 @@ describe('aggregateOptionsExpiryDays: one row per day × currency × period', ()
     expect(result.rows[0]!.expiryAt).toBe('2026-11-27T08:00:01.000Z')
     expect(result.dropped.samePeriodDifferentInstant).toBe(1)
   })
+
+  it('writes no round at all when the chain yields no row', () => {
+    // 缺面值 → 这一条合约进不了任何一行（`dropped.noContractSize`）。
+    const result = aggregateOptionsExpiryDays([
+      chain('BTC', [{ ...contract('BTC-27NOV26-96000-C', '2026-11-27T08:00:00.000Z', 'month'), contractSize: 0 }],
+        [quote('BTC-27NOV26-96000-C', 10, 60_000)])
+    ])
+    expect(result.rows).toHaveLength(0)
+    expect(result.dropped.noContractSize).toBe(1)
+    // 0 行的一轮**没有分母**：不写 `rounds`，交给读侧判 uncomputable。
+    // 写成 total=0 会让 `x * 10 >= 0` 恒真，把每一天都判成过线。
+    expect(result.round).toBeUndefined()
+  })
 })
