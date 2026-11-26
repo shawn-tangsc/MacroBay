@@ -102,7 +102,8 @@ import { Drawer } from '@platform/ui/components/drawer'
 **不是一一对应**：
 
 - **`inline`**（盖住自己那个容器一半的详情抽屉）：**有遮罩**。读 `var(--scrim)`，点遮罩关闭，打开期间
-  容器里其余内容 `inert`，面板带 `aria-modal="true"`。
+  容器里其余内容 `inert`。**不带 `aria-modal`**：遮罩只盖容器，容器外的外壳导航照旧可点；而且面板的
+  `role="complementary"` 本就不是这个属性的合法宿主。划界由 `inert` 表达。
 - **`overlay`**（从另一只抽屉里打开的叠层）：**没有遮罩**，也不带 `aria-modal`。这是**说定的例外**，
   不是漏做：下面那层是读者刚打开的那只抽屉，再压一次暗像换了一页。
 

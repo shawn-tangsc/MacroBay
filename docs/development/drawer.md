@@ -126,8 +126,10 @@ Market intelligence renders `MiSideDrawer`
 whose two tiers do **not** mirror the platform ones:
 
 - **`inline`** (a pane-sized detail drawer that covers half of its own container): **has a mask**.
-  It reads `var(--scrim)`, a click on the mask closes it, the rest of the container is `inert` while
-  it is open, and the panel carries `aria-modal="true"`.
+  It reads `var(--scrim)`, a click on the mask closes it, and the rest of the container is `inert`
+  while it is open. It carries **no** `aria-modal`: the mask covers the container only, so the shell
+  navigation around it stays clickable, and the panel's `role="complementary"` is not a host this
+  attribute means anything on. `inert` is what draws the line.
 - **`overlay`** (a second layer opened from inside another drawer): **no mask**, and no
   `aria-modal`. That is the agreed exception, not an omission: the layer underneath is the one the
   reader opened a moment ago, and dimming it again reads as having changed page.

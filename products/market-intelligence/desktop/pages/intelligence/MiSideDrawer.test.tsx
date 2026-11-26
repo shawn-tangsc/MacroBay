@@ -89,7 +89,8 @@ describe('shared side drawer', () => {
 /**
  * inline 档（分析详情，盖半个容器）是**模态**：遮罩在、点遮罩关、容器里其余内容 `inert`。
  * 判据分三层：遮罩真的渲染 + 点它只关一次；兄弟节点在开着时 `inert`、卸载后还原；
- * `aria-modal` 只在 inline 档出现。
+ * `aria-modal` **两档都没有**：遮罩只盖容器，容器外的外壳导航照旧可点，写它等于过度承诺；
+ * 它挂的 `role="complementary"` 也不是 `aria-modal` 的合法宿主。
  */
 describe('inline tier: the mask makes this layer modal', () => {
   function mountInContainer(input: { layer?: 'inline' | 'overlay'; onClose: () => void }) {
@@ -128,7 +129,8 @@ describe('inline tier: the mask makes this layer modal', () => {
     try {
       // `inert`：指针点不到、Tab 走不进去、读屏也读不到——只做视觉等于「看得见、Tab 还能进」。
       expect(behind.hasAttribute('inert')).toBe(true)
-      expect(mounted.host.querySelector('.mi-analysis-drawer')!.getAttribute('aria-modal')).toBe('true')
+      // 划界只靠 `inert`：面板本身**不许**带 `aria-modal`（容器外的外壳导航仍可点，写了就是假话）。
+      expect(mounted.host.querySelector('.mi-analysis-drawer')!.hasAttribute('aria-modal')).toBe(false)
     } finally {
       act(() => { mounted.root.unmount() })
       // 卸载后必须还原：留着 `inert` 就是关掉抽屉后整页变哑。

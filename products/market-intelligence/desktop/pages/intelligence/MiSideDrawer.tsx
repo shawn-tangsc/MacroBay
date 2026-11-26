@@ -25,8 +25,10 @@ const escapeStack: { close: () => void }[] = []
  * **Two tiers, one deliberate difference**（用户 2026-11-27：所有侧边抽屉都要有遮罩；同日又裁
  * 利率路径那一档保留例外）：
  * - `inline`（默认，分析详情这类「盖半个容器」的层）：**有遮罩**——读 `var(--scrim)`（与平台 modal
- *   同一个 45%）、点遮罩关闭、遮罩在时容器里其余内容 `inert`（指针 + Tab + 读屏都进不去）、
- *   `aria-modal="true"`。它是这一屏的模态层，Esc 与关闭键照旧。
+ *   同一个 45%）、点遮罩关闭、遮罩在时容器里其余内容 `inert`（指针 + Tab + 读屏都进不去）。
+ *   Esc 与关闭键照旧。**没有 `aria-modal`**（界面设计 2026-11-27）：遮罩只盖容器，容器外的外壳
+ *   导航照旧能点，写「其余内容不可用」是过度承诺；而且它挂在 `role="complementary"` 上，这个属性
+ *   只对 `dialog` / `alertdialog` 有语义，写在这里等于没写。划界由 `inert` 表达，够了。
  * - `overlay`（利率路径，叠在另一只抽屉上的第二层）：**没有遮罩**，也**不是漏做**。用户 2026-11-20
  *   的原话是「别把下面那层盖暗」——下面那层是他自己刚打开的，再压一次暗像换了页；2026-11-27 再次
  *   裁定「保留例外，不加」。所以两档不一样是**口子**，不是待办：谁要「统一」，先改这条裁定。
@@ -119,7 +121,7 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
   const scrim = layer === 'inline'
     ? <div aria-hidden="true" className="mi-analysis-drawer__scrim" data-mi-side-drawer-scrim onClick={onClose} ref={scrimRef} />
     : null
-  const panel = <aside ref={asideRef} className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`} role="complementary" aria-label={title} aria-modal={layer === 'inline' ? true : undefined} data-placement={placement}>
+  const panel = <aside ref={asideRef} className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`} role="complementary" aria-label={title} data-placement={placement}>
     <header className="mi-analysis-drawer__header">
       <div>
         <h2>{title}</h2>
