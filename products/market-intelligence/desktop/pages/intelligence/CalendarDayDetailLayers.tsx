@@ -68,7 +68,10 @@ export function CalendarDayDetailLayers({
       </CalendarInspector>
     </EventDetailLayer>}
     {tierCopy === undefined ? null : <EventDetailLayer>
-      <CalendarInspector open contentId={tierCopy.tier} when={tierCopy.at} onClose={onCloseTier}>
+      {/* 头部标题＝档位名 + 「仅 Deribit」：这一层不是一条事件，不顶「事件详情」；
+          范围只说在这里，正文与 ⓘ 里不再出现交易所名（界面设计 2026-11-26）。 */}
+      <CalendarInspector open contentId={tierCopy.tier} when={tierCopy.at} onClose={onCloseTier}
+        title={tierCopy.title}>
         <OptionsExpiryTierDetail copy={tierCopy} />
       </CalendarInspector>
     </EventDetailLayer>}

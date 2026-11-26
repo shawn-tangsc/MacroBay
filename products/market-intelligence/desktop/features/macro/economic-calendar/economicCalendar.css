@@ -258,7 +258,9 @@ div.mi-economic-calendar__event:hover { background: transparent; }
    **可点性靠 pointer + hover + focus 承担**（界面设计 2026-11-26）：静态字号与颜色不动（时刻与
    档位名仍 muted），不放大字、不加边框、不加第二套选中态。hover 与 focus-visible 都取事件行那一处
    的值——同一个可点行两种反馈，读者才不用重新学一遍。 */
-button.mi-economic-calendar__tier-row { width: 100%; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
+/* 命中区跟事件行同高（界面设计 2026-11-26 探针：`padding: 1px 0` + 17px 行只有 19px，
+   低于最小命中区，也没到 `--mi-calendar-row-height` 的 22/30）。混排时与事件行上下对齐。 */
+button.mi-economic-calendar__tier-row { width: 100%; min-height: var(--mi-calendar-row-height); border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
 button.mi-economic-calendar__tier-row:hover { background: color-mix(in srgb, var(--mi-economic-lime) 10%, var(--mi-economic-surface)); }
 button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--mi-economic-lime); outline-offset: 2px; }
 .mi-economic-calendar__source-tag.ant-tag { margin-inline-end: 0; border-color: var(--mi-economic-line); background: color-mix(in srgb, var(--mi-economic-lime) 8%, var(--mi-economic-surface)); color: var(--mi-economic-muted); font-size: 9px; line-height: 16px; }

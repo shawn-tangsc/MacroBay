@@ -62,11 +62,19 @@ const SHOWING_KEY = 'ui.panel.showing' as const
 /** 播报去抖：连点三条只播最后一条。 */
 const ANNOUNCE_DEBOUNCE_MS = 400
 
-export function CalendarInspector({ open, contentId, when, onClose, returnFocusTo, children }: {
+export function CalendarInspector({ open, contentId, when, onClose, returnFocusTo, title, children }: {
   open: boolean
   contentId?: string
   when?: string
   onClose: () => void
+  /**
+   * 头部标题的**覆盖值**（已解析好的整句）。默认是「事件详情」那条平台键。
+   *
+   * 为什么需要：期权到期某一档的抽屉里，正文不是一条事件——顶着一个「事件详情」的标题是错的。
+   * 那一层要写「周到期 · 仅 Deribit」（档位名 + 覆盖范围），这是一个**组合串**，不是一把键，
+   * 所以这里收的是成品字符串；键→文案的解析仍由调用方用自己那张表做完再交进来。
+   */
+  title?: string
   /**
    * 焦点归还：抽屉关闭时把焦点还给「被点的那一行」。**由宿主给**——那一行在本页是日历的行，
    * 在看板是卡上的行，抽屉不猜。不给就只关闭。
@@ -80,8 +88,10 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
   const [announcement, setAnnouncement] = useState('')
   const announcedId = useRef<string | null>(null)
   const showingLabel = resolvePanelText(useShellLanguage(), SHOWING_KEY)
+  // 标题只有一处出口：给了覆盖值就用它，否则仍读平台那条「事件详情」。
+  const titleText = title ?? resolveText(DETAIL_TITLE_KEY)
   const titleRef = useRef('')
-  titleRef.current = resolveText(DETAIL_TITLE_KEY)
+  titleRef.current = titleText
   useEffect(() => {
     if (!open) {
       // 重开是新的一轮：复位门闩，否则关闭再打开同一条会一声不响。
@@ -123,7 +133,10 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
         mode={CalendarDetailPanelPolicy.mode}
         onClose={onClose}
         open
-        resolveText={resolveText}
+        // 平台抽屉按**键**取标题；这里只把「标题那一个键」换成覆盖值，别的键原样放行——
+        // 不新增一条标题通道，也不让调用方去拼平台键。
+        resolveText={title === undefined ? resolveText
+          : (key) => key === DETAIL_TITLE_KEY ? title : resolveText(key)}
         side={CalendarDetailPanelPolicy.side}
         size={CalendarDetailPanelPolicy.size}
         titleKey={DETAIL_TITLE_KEY}>

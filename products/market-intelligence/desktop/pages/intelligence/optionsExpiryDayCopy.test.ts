@@ -27,6 +27,15 @@ const formatInstant = (instant: string): string => `T(${instant})`
 const copy = (entry: Record<string, unknown>) =>
   optionsExpiryDayCopy({ day: '2026-11-13', ...entry } as MarketCalendarOptionsExpiry, resolveKey, formatInstant)
 
+/**
+ * 一档：两币合并的数 + **两条腿**。契约的 `series` 是判别联合（`available` 必带两条腿、和 = 这一档的数），
+ * 夹具照契约造，别再造「只有合并数」的档——那正是被否掉的那种形状。
+ */
+const tier = (period: string, at: string, notionalUsd: number, btcUsd: number, ethUsd: number) => ({
+  period, scheduledAt: at, state: 'available' as const, notionalUsd,
+  btc: { notionalUsd: btcUsd }, eth: { notionalUsd: ethUsd }
+})
+
 describe('options expiry day copy', () => {
   it('rounds the call/put split to whole percents from the same snapshot', () => {
     const result = copy({
@@ -188,12 +197,15 @@ describe('options expiry total copy on the card', () => {
       state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
       btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
       series: [
-        { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
-        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
-        { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+        tier('day', '2026-11-13T08:00:00.000Z', 100_000_000, 80_000_000, 20_000_000),
+        tier('month', '2026-11-13T08:00:00.000Z', 6_500_000_000, 5_200_000_000, 1_300_000_000),
+        tier('week', '2026-11-13T08:00:00.000Z', 1_000_000_000, 720_000_000, 280_000_000)
       ]
     })
-    expect(result.series).toEqual([
+    expect(result.series?.map((row) => ({
+      tier: row.tier, label: row.label, at: row.at,
+      amount: row.state === 'available' ? row.amount : row.word
+    }))).toEqual([
       { tier: 'monthly', label: calendarText.optionsExpiry.cadence.monthly, at: '2026-11-13T08:00:00.000Z', amount: '$6.50B' },
       { tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly, at: '2026-11-13T08:00:00.000Z', amount: '$1.00B' },
       { tier: 'daily', label: calendarText.optionsExpiry.cadence.daily, at: '2026-11-13T08:00:00.000Z', amount: '$100M' }
@@ -212,12 +224,12 @@ describe('options expiry total copy on the card', () => {
     const at = '2026-11-13T08:00:00.000Z'
     const result = copy({
       state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
-      btc: { notionalUsd: 3_200_000_000 }, eth: { notionalUsd: 1_100_000_000 }, totalNotionalUsd: 4_300_000_000,
+      btc: { notionalUsd: 3_480_000_000 }, eth: { notionalUsd: 870_000_000 }, totalNotionalUsd: 4_350_000_000,
       series: [
-        { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
-        { period: 'quarter', scheduledAt: at, state: 'available', notionalUsd: 750_000_000 },
-        { period: 'month', scheduledAt: at, state: 'available', notionalUsd: 2_500_000_000 },
-        { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+        tier('day', at, 100_000_000, 80_000_000, 20_000_000),
+        tier('quarter', at, 750_000_000, 600_000_000, 150_000_000),
+        tier('month', at, 2_500_000_000, 2_000_000_000, 500_000_000),
+        tier('week', at, 1_000_000_000, 800_000_000, 200_000_000)
       ]
     })
     expect(result.series?.map((row) => row.tier)).toEqual(['monthly', 'quarterly', 'weekly', 'daily'])
@@ -232,12 +244,12 @@ describe('options expiry total copy on the card', () => {
     const at = '2026-11-13T08:00:00.000Z'
     const result = copy({
       state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
-      btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
+      btc: { notionalUsd: 9_280_000_000 }, eth: { notionalUsd: 2_320_000_000 }, totalNotionalUsd: 11_600_000_000,
       series: [
-        { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
-        { period: 'quarter', scheduledAt: at, state: 'available', notionalUsd: 6_500_000_000 },
-        { period: 'month', scheduledAt: at, state: 'available', notionalUsd: 4_000_000_000 },
-        { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+        tier('day', at, 100_000_000, 80_000_000, 20_000_000),
+        tier('quarter', at, 6_500_000_000, 5_200_000_000, 1_300_000_000),
+        tier('month', at, 4_000_000_000, 3_200_000_000, 800_000_000),
+        tier('week', at, 1_000_000_000, 800_000_000, 200_000_000)
       ]
     })
     expect(result.series?.map((row) => row.tier)).toEqual(['monthly', 'quarterly', 'weekly', 'daily'])
@@ -248,10 +260,10 @@ describe('options expiry total copy on the card', () => {
   it('labels a period outside the closed set as the other expiry, never printing the source code', () => {
     const result = copy({
       state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
-      btc: { notionalUsd: 6_500_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 6_600_000_000,
+      btc: { notionalUsd: 5_280_000_000 }, eth: { notionalUsd: 1_320_000_000 }, totalNotionalUsd: 6_600_000_000,
       series: [
-        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
-        { period: 'fortnight', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 }
+        tier('month', '2026-11-13T08:00:00.000Z', 6_500_000_000, 5_200_000_000, 1_300_000_000),
+        tier('fortnight', '2026-11-13T08:00:00.000Z', 100_000_000, 80_000_000, 20_000_000)
       ]
     })
     expect(result.series?.map((row) => row.label)).toEqual([
@@ -268,14 +280,16 @@ describe('options expiry total copy on the card', () => {
       state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
       btc: { notionalUsd: 6_500_000_000 },
       series: [
-        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+        tier('month', '2026-11-13T08:00:00.000Z', 6_500_000_000, 6_400_000_000, 100_000_000),
         { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }
       ]
     })
+    // 缺价那一档只有这三样 + 那个词：它一个数都不带（联合的第二支）。
     expect(result.series?.[1]).toEqual({
       tier: 'weekly',
       label: calendarText.optionsExpiry.cadence.weekly,
       at: '2026-11-13T08:00:00.000Z',
+      state: 'missing-underlying-price',
       word: calendarText.optionsExpiry.notProvided
     })
     // 合计位说同一个词：那一天没有可信的总数，不拿剩下那一档顶。
@@ -318,26 +332,6 @@ describe('options expiry tier copy', () => {
 
   it('has no tier copy for a tier this day does not have', () => {
     expect(optionsExpiryTierCopy(day, 'daily', resolveKey, formatInstant)).toBeUndefined()
-  })
-
-  /**
-   * 腿缺席有两种原因，界面不许把它们说成同一件事：这一档**真的缺标的价**（→ 未提供），
-   * 或者这一份投影**没带上按币种的腿**（旧主进程 / 旧消费端）——后者这一档的规模是有的，
-   * 就照出那个数，别把「我们没带到」说成「源没给」（用户 2026-11-26 真机上正好撞到这一种）。
-   */
-  it('shows the tier figure, not "not provided", when the row carried no split legs', () => {
-    // 直接构造**当日那块的文案**（`OptionsExpiryTierCopy` 的入参就是它）：不经过契约条目，
-    // 因为这一条钉的是「渲染侧怎么对待没有分币腿的行」，不是「契约允不允许这种形状」。
-    const unsplit: OptionsExpiryDayCopy = {
-      state: 'available', label: 'Deribit 当日合计', helpLines: [],
-      legs: [{ symbol: 'BTC', amount: '$6.00B' }, { symbol: 'ETH', amount: '$1.00B' }],
-      series: [{ tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly,
-        at: '2026-12-04T08:00:00.000Z', amount: '$1.88B' }]
-    }
-    const tier = optionsExpiryTierCopy(unsplit, 'weekly', resolveKey, formatInstant)
-    expect(tier?.legs).toEqual([])
-    expect(tier?.amount).toBe('$1.88B')
-    expect(tier?.word).toBeUndefined()
   })
 
   it('keeps the word, not a zero, when the tier has no underlying price', () => {

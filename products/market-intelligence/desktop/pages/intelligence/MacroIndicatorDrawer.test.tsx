@@ -16,6 +16,15 @@ import type { PolicyPathReading } from '../../../service/intelligence/policy-pat
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
+/**
+ * 契约里「有数」那一支：**两条腿必然都在**（架构师 2026-11-26 的判别联合）。
+ * 用例按六四拆，只为形状合法；对账不在这里验。
+ */
+const tierRow = (period: string, notionalUsd: number, scheduledAt = '2026-11-13T08:00:00.000Z') => ({
+  period, scheduledAt, state: 'available' as const, notionalUsd,
+  btc: { notionalUsd: Math.round(notionalUsd * 0.6) },
+  eth: { notionalUsd: notionalUsd - Math.round(notionalUsd * 0.6) }
+})
 /** 从一句渲染后的时刻里取「时:分」：列表行只有时分，详情还带日期与偏移，比的是同一个时:分。 */
 const clockOf = (rendered: string): string | undefined => /\b\d{2}:\d{2}\b/u.exec(rendered)?.[0]
 
@@ -510,9 +519,7 @@ describe('key-indicator drawer', () => {
         btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
         // 故意打乱：行序由档位定，不由源给的顺序定。
         series: [
-          { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
-          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
-          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+          tierRow('day', 100_000_000), tierRow('month', 6_500_000_000), tierRow('week', 1_000_000_000)
         ]
       })
     })
@@ -645,7 +652,7 @@ describe('key-indicator drawer', () => {
       optionsExpiry: expiry({
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
-        series: [{ period: 'day', scheduledAt: at, state: 'available', notionalUsd: 700_000_000 }]
+        series: [tierRow('day', 700_000_000)]
       })
     })
     const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
@@ -665,9 +672,7 @@ describe('key-indicator drawer', () => {
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
         series: [
-          { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
-          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
-          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+          tierRow('day', 100_000_000), tierRow('month', 6_500_000_000), tierRow('week', 1_000_000_000)
         ]
       })
     })
@@ -688,7 +693,7 @@ describe('key-indicator drawer', () => {
         state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 6_500_000_000 },
         series: [
-          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+          tierRow('month', 6_500_000_000),
           { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }
         ]
       })

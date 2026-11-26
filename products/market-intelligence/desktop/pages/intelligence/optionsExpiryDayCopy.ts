@@ -75,23 +75,31 @@ export type OptionsExpiryDayCopy = Readonly<{
   helpLines: readonly string[]
 }>
 
-/** 三档小表的一行：档位名 + 这一档的规模（或那个词）。 */
+/**
+ * 三档小表的一行：档位名 + 这一档的规模（或那个词）。
+ *
+ * 与契约同形，也是**判别联合**：有数那一支必然带两条腿，缺价那一支只有一个词。这样
+ * 「腿缺席时怎么兜」在类型层就不存在——读方不用再判「腿在不在」，按 `state` 两支各取各的。
+ */
 export type OptionsExpirySeriesRow = Readonly<{
   /** 档位的闭集 key：`monthly` / `weekly` / `daily` / `quarterly`，闭集外一律 `other`。源给的档位码不进这里。 */
   tier: string
   label: string
   /** 这一档的到期瞬时（ISO）：列表行要用它渲染时刻，原值不直接印给读者。 */
   at: string
-  amount?: string
-  word?: string
-  /**
-   * 这一档**按币种拆开**的腿（BTC → ETH）：点开某一档的详情时读者要看的就是它——那一档里
-   * BTC 与 ETH 各自的规模与看涨看跌，而不是两币相加的一个数（Chief 2026-11-26）。
-   * 缺标的价那一档没有腿，只有那个词。
-   */
-  btc?: OptionsExpiryLeg
-  eth?: OptionsExpiryLeg
-}>
+}> & (
+  | Readonly<{
+    state: 'available'
+    amount: string
+    /**
+     * 这一档**按币种拆开**的腿（BTC → ETH）：点开某一档的详情时读者要看的就是它——那一档里
+     * BTC 与 ETH 各自的规模与看涨看跌，而不是两币相加的一个数（Chief 2026-11-26）。
+     */
+    btc: OptionsExpiryLeg
+    eth: OptionsExpiryLeg
+  }>
+  | Readonly<{ state: 'missing-underlying-price'; word: string }>
+)
 
 /**
  * 卡片上**合计**那一位：一个数（BTC + ETH）或三个「没有数字」的词之一。
@@ -211,21 +219,21 @@ export type OptionsExpiryTierCopy = Readonly<{
   /** 档位的闭集 key（与列表行同一个）：调用方用它认行。 */
   tier: string
   label: string
+  /**
+   * 抽屉头部标题：**档位名 + 覆盖范围**（`{tier} · {venue}`）。这一层不是一条事件，不该顶着
+   * 「事件详情」；范围只说在这里，正文与 ⓘ 里不再出现交易所名（界面设计 2026-11-26）。
+   */
+  title: string
   /** 「到期时刻 {time}」：时刻由调用方按壳的格式化器渲染，原文不进散文。 */
   expiresAt: string
   /** 这一档的到期瞬时（ISO）：详情抽屉的播报与 `when` 要用原值，不拿渲染后的句子反解。 */
   at: string
-  /** 这一档的两条腿，顺序 BTC → ETH；缺标的价那一档没有腿。 */
-  legs: readonly OptionsExpiryLeg[]
   /**
-   * **这一档自己的数**：只有「契约没给按币种拆开的腿、但这一档确实有数」时才用它。
-   *
-   * 为什么不是「没有腿就写未提供」：腿缺席有两种原因——这一档真的缺标的价（那时 `word` 是
-   * 未提供），或者这一份投影没带上腿（旧主进程/旧消费端）。后者写「未提供」是把**我们没带到**说成
-   * **源没给**，正是「没有」与「拿不到」必须分开的那条。这时至少这一档的规模是有的，就照出它，
-   * 不再声称那两条腿怎么回事。
+   * 这一档的两条腿，顺序 BTC → ETH。契约是判别联合：`available` 的两条腿**必然都在**，
+   * 缺标的价那一档一条腿都没有（那时只有 `word`）——没有「只带一条腿」的合法形状，
+   * 所以这里也没有「腿缺席时怎么兜」的分支。
    */
-  amount?: string
+  legs: readonly OptionsExpiryLeg[]
   /** 这一档确实没有数时那一个词（与当日合计位同一个词）。 */
   word?: string
   helpLines: readonly string[]
@@ -240,21 +248,19 @@ export function optionsExpiryTierCopy(
   // 找不到这一档就是不画：列表里的档位行都来自同一份 `series`，找不到说明这一天换了数据。
   const row = day.series?.find((candidate) => candidate.tier === tier)
   if (row === undefined) return undefined
-  const legs = [row.btc, row.eth].filter((leg): leg is OptionsExpiryLeg => leg !== undefined)
-  // 有腿就出两条腿；没腿时**能出多少出多少**：这一档有数就出那个数，只有它确实没数时才说「未提供」。
-  const amount = legs.length > 0 ? undefined : row.amount
-  const word = legs.length > 0 || amount !== undefined
-    ? undefined
-    : row.word ?? resolveKey(`${optionsExpiryCopyBase}.notProvided`)
   return {
     tier: row.tier,
     label: row.label,
+    title: resolveKey(`${optionsExpiryCopyBase}.tierDetailTitle`)
+      .replace('{tier}', row.label)
+      .replace('{venue}', resolveKey(`${optionsExpiryCopyBase}.venueOnly`)),
     expiresAt: resolveKey(`${optionsExpiryCopyBase}.expiresAt`).replace('{time}', formatInstant(row.at)),
     at: row.at,
-    legs,
     helpLines: day.helpLines,
-    ...(amount === undefined ? {} : { amount }),
-    ...(word === undefined ? {} : { word })
+    // 与契约那两支一一对应：有数就有两条腿，缺价就只有那个词（一个数都不出，也不补 0）。
+    ...(row.state === 'available'
+      ? { legs: [row.btc, row.eth] as const }
+      : { legs: [] as const, word: row.word })
   }
 }
 
@@ -289,12 +295,13 @@ function seriesRows(
     .map((row) => {
       const { tier, label } = tierLabel(row.period, resolveKey)
       // 金额只在这一档自己 `available` 时才有：缺标的价格时整档没有数字，说词。
-      return row.state === 'available' && row.notionalUsd !== undefined
-        ? { tier, label, at: row.scheduledAt, amount: formatDashboardNotional(row.notionalUsd),
-          // 两币各自的腿跟着这一档走：点开那一档要看的正是它们（契约保证两条腿加起来等于上面那个数）。
-          ...(row.btc === undefined ? {} : { btc: legCopy('BTC', row.btc, resolveKey) }),
-          ...(row.eth === undefined ? {} : { eth: legCopy('ETH', row.eth, resolveKey) }) }
-        : { tier, label, at: row.scheduledAt, word: notProvided }
+      // 分支与契约那两支一一对应：`available` 必带两条腿（没有「只有一条腿」的合法形状）。
+      return row.state === 'available'
+        ? { tier, label, at: row.scheduledAt, state: 'available' as const,
+          amount: formatDashboardNotional(row.notionalUsd),
+          // 两币各自的腿跟着这一档走：点开那一档要看的正是它们（契约保证加起来等于上面那个数）。
+          btc: legCopy('BTC', row.btc, resolveKey), eth: legCopy('ETH', row.eth, resolveKey) }
+        : { tier, label, at: row.scheduledAt, state: 'missing-underlying-price' as const, word: notProvided }
     })
 }
 

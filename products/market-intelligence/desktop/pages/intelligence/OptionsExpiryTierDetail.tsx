@@ -21,10 +21,6 @@ export function OptionsExpiryTierDetail({ copy }: Readonly<{ copy: OptionsExpiry
       <b>{leg.symbol}</b> {leg.amount ?? leg.word}
       {leg.share === undefined ? null : <span className="mk-dayexpiry__share"> · {leg.share}</span>}
     </span>)}
-    {/* 没有按币种拆开的腿、但这一档确实有数（旧投影 / 旧消费端）：照出这一档自己的数，
-        不写「未提供」——那是把「我们没带到」说成「源没给」。 */}
-    {copy.amount === undefined ? null
-      : <span className="mk-dayexpiry__leg" data-expiry-tier-amount>{copy.amount}</span>}
     {copy.word === undefined ? null : <span className="mk-dayexpiry__word" data-expiry-tier-word>{copy.word}</span>}
     {/* 说明句只在浮层里，与当日那一块同一份（范围 / 更早没有记录 / 快照时刻 / 单所口径）。 */}
     {copy.helpLines.length === 0 ? null : helpTrigger({ lines: copy.helpLines })}

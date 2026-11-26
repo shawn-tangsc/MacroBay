@@ -40,6 +40,31 @@ export type MarketCalendarDayNote = Readonly<{
 /** 一条腿：规模 + 那一份 OI 的看涨/看跌占比（两者成对；没有 OI 时一起缺席，不写 0）。 */
 export type MarketCalendarOptionsExpiryLeg = Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
 
+/**
+ * `series` 的一条：**两币都有数**，或**整档没有数**。没有第三种。
+ *
+ * `notionalUsd` / `callShare` / `putShare` 是这一档两币合并的数（详情三档小表用），
+ * `btc` / `eth` 是这一档按币种拆开的腿（点开某一档时读者要看的）。两条腿之和 = `notionalUsd`（±1）。
+ *
+ * **没有「只有一条腿的一档」这种形状**：`available` 就必须两条腿都在——「拿一条腿当整档」正是
+ * 这条契约要挡的；缺一条就是 `missing-underlying-price`，一个数都不带。所以这里不做可选字段：
+ * 可选在 available 这一支没有合法取值，还会让读方多出一条「腿缺席时怎么办」的分支。
+ *
+ * 日级那两条腿仍是**可选**的（允许一条有数一条缺，详情按资产如实出），两层语义不同，不一起收。
+ */
+export type MarketCalendarOptionsExpirySeriesEntry =
+  | Readonly<{
+    period: string
+    scheduledAt: string
+    state: 'available'
+    notionalUsd: number
+    callShare?: number
+    putShare?: number
+    btc: MarketCalendarOptionsExpiryLeg
+    eth: MarketCalendarOptionsExpiryLeg
+  }>
+  | Readonly<{ period: string; scheduledAt: string; state: 'missing-underlying-price' }>
+
 export type MarketCalendarOptionsExpiry = Readonly<{
   day: string
   state: 'available' | 'not-collected' | 'unreadable' | 'missing-underlying-price'
@@ -50,22 +75,11 @@ export type MarketCalendarOptionsExpiry = Readonly<{
   /**
    * **每一档一个数**（PRD §2⑧）：`period` 是源给的档、`scheduledAt` 该档瞬时，`period` 在天内唯一。
    *
-   * `notionalUsd` / `callShare` / `putShare` 是**这一档两币合并**的数（详情三档小表用）；
-   * `btc` / `eth` 是这一档**按币种拆开**的数——读者点开某一档要看的就是它（一个档里 BTC 与 ETH
-   * 各自的规模与看涨看跌，不是把两币加在一起）。两者必须对得上：`notionalUsd = btc + eth`（±1）。
-   * 任一腿缺数时这一条不带任何金额（`missing-underlying-price`），绝不拿另一条腿顶。
-   * `Σ series.notionalUsd` 与 `totalNotionalUsd` 必须对得上（±1）。
+   * 对账三条：每条的两条腿之和 = 它自己的数（±1）；`Σ series.notionalUsd` 与 `totalNotionalUsd`
+   * 对得上（±1）；**逐币种**加起来也对得上当日那两条腿（±1）——读者把三档的 BTC 加起来，
+   * 必须正好是上面那个 BTC 数。
    */
-  series?: readonly Readonly<{
-    period: string
-    scheduledAt: string
-    state: 'available' | 'missing-underlying-price'
-    notionalUsd?: number
-    callShare?: number
-    putShare?: number
-    btc?: MarketCalendarOptionsExpiryLeg
-    eth?: MarketCalendarOptionsExpiryLeg
-  }>[]
+  series?: readonly MarketCalendarOptionsExpirySeriesEntry[]
   /**
    * 「重要到期」三态（R46 §7）：只在 `state === 'available'` 时出现；**缺席 ≠ `uncomputable`**
    * （缺席＝这天规模本身不可用、判据不适用）。`uncomputable` 的唯一来源是「有数、但当轮分母缺/不完整」。
@@ -139,7 +153,7 @@ function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalenda
     if (value.state !== 'available') return false
   }
   if (value.series !== undefined) {
-    if (!isOptionsExpirySeries(value.series, value.totalNotionalUsd, primitives)) return false
+    if (!isOptionsExpirySeries(value.series, value.totalNotionalUsd, value.btc, value.eth, primitives)) return false
   }
   if (value.state === 'available') {
     if (value.significance === undefined) return false
@@ -155,41 +169,50 @@ function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalenda
  * 且 `Σ notionalUsd` 与当日合计对得上（±1）——没有这条，详情三档与那个合计能各说一套。
  */
 function isOptionsExpirySeries(value: unknown, totalNotionalUsd: number | undefined,
-  primitives: MarketCalendarPageFieldPrimitives): boolean {
+  dayBtc: unknown, dayEth: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {
   if (!Array.isArray(value)) return false
   if (!value.every((entry) => isOptionsExpirySeriesEntry(entry, primitives))) return false
-  const entries = value as readonly Readonly<{ period: string; scheduledAt: string; notionalUsd?: number }>[]
+  const entries = value as readonly MarketCalendarOptionsExpirySeriesEntry[]
   if (new Set(entries.map((entry) => entry.period)).size !== entries.length) return false
   for (let index = 1; index < entries.length; index += 1) {
     if (entries[index - 1]!.scheduledAt > entries[index]!.scheduledAt) return false
   }
-  if (totalNotionalUsd === undefined) return true
-  const sum = entries.reduce((total, entry) => total + (entry.notionalUsd ?? 0), 0)
-  return Math.abs(sum - totalNotionalUsd) <= 1
+  const tiersSum = entries.reduce((total, entry) => total + (entry.state === 'available' ? entry.notionalUsd : 0), 0)
+  if (totalNotionalUsd !== undefined && Math.abs(tiersSum - totalNotionalUsd) > 1) return false
+  // **逐币种对账**：把各档的 BTC 加起来必须得到当日那个 BTC 数（ETH 同）。只在当日那条腿存在时校验
+  // ——它是唯一把「档位小表」与「当日数字块」绑在一起的判据；没有它，读者把三档加起来对不上上面那个数。
+  // 缺价那一档不带任何数（上面已经钉住），所以它对这条对账的贡献就是 0。
+  const legsMatch = (dayLeg: unknown, side: 'btc' | 'eth'): boolean =>
+    dayLeg === undefined || Math.abs(entries.reduce((total, entry) =>
+      total + (entry.state === 'available' ? entry[side].notionalUsd : 0), 0)
+      - (dayLeg as MarketCalendarOptionsExpiryLeg).notionalUsd) <= 1
+  return legsMatch(dayBtc, 'btc') && legsMatch(dayEth, 'eth')
 }
 
+/**
+ * 一条 `series`，按判别联合的两支各验各的（形状就是类型里那两支，没有第三支）：
+ * - `available`：两条腿都在、都合法、这一档的数 = 两腿之和（±1）；
+ * - `missing-underlying-price`：**只有** period / scheduledAt / state，一个数都不带。
+ */
 function isOptionsExpirySeriesEntry(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {
-  if (!primitives.exact(value, ['period', 'scheduledAt', 'state'],
-    ['notionalUsd', 'callShare', 'putShare', 'btc', 'eth'])) return false
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const entry = value as Record<string, unknown>
   if (typeof entry.period !== 'string' || entry.period.length === 0) return false
   if (!primitives.instant(String(entry.scheduledAt))) return false
-  if (entry.state !== 'available' && entry.state !== 'missing-underlying-price') return false
-  // 按币种拆开的两条腿（详情点开某一档时要看）：与日级同形、同一套校验。
-  if (entry.btc !== undefined && !isOptionsExpiryLeg(entry.btc, primitives)) return false
-  if (entry.eth !== undefined && !isOptionsExpiryLeg(entry.eth, primitives)) return false
   if (entry.state === 'missing-underlying-price') {
-    // 缺价那一档不带任何金额，也不带腿：拿一条腿的数说成这一档的数更坏。
-    return entry.notionalUsd === undefined && entry.btc === undefined && entry.eth === undefined
+    // 缺价那一档**只许**有这三个键：一个数都不带、也不带腿——
+    // 拿一条腿（或这一档合并的数）说成「有数」，正是这条契约要挡的事。
+    return primitives.exact(value, ['period', 'scheduledAt', 'state'])
   }
+  if (!primitives.exact(value, ['period', 'scheduledAt', 'state'],
+    ['notionalUsd', 'callShare', 'putShare', 'btc', 'eth'])) return false
+  if (entry.state !== 'available') return false
   if (typeof entry.notionalUsd !== 'number' || !Number.isFinite(entry.notionalUsd)) return false
-  // 一档的数 = 两条腿之和（±1）：各说一套就是同一天两个口径。
-  if (entry.btc !== undefined && entry.eth !== undefined) {
-    const btc = (entry.btc as Readonly<{ notionalUsd: number }>).notionalUsd
-    const eth = (entry.eth as Readonly<{ notionalUsd: number }>).notionalUsd
-    if (Math.abs((entry.notionalUsd as number) - (btc + eth)) > 1) return false
-  }
-  return true
+  // `available` ⇒ 两条腿都在：只验「恰好都在时的和」会放过「只带一条腿、拿它当这一档的数」。
+  if (!isOptionsExpiryLeg(entry.btc, primitives) || !isOptionsExpiryLeg(entry.eth, primitives)) return false
+  const btc = (entry.btc as MarketCalendarOptionsExpiryLeg).notionalUsd
+  const eth = (entry.eth as MarketCalendarOptionsExpiryLeg).notionalUsd
+  return Math.abs(entry.notionalUsd - (btc + eth)) <= 1
 }
 
 function isOptionsExpiryLeg(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {

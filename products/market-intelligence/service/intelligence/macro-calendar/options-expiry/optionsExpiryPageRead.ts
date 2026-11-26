@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarOptionsExpiry, MarketCalendarOptionsExpiryLeg }
+import type { MarketCalendarOptionsExpiry, MarketCalendarOptionsExpirySeriesEntry }
   from '../../../../contracts/macro/marketCalendarQueryContracts'
 import {
   readOptionsExpiryDayRows, readOptionsExpiryRoundRows, readOptionsExpiryRounds,
@@ -181,11 +181,9 @@ function projectDay(
  * （点开某一档时读者要看的就是这两条）。一档里只要有一条腿缺数，这一档就不出任何金额
  * （`missing-underlying-price`），绝不拿另一条腿顶。
  */
-function seriesOf(rows: readonly OptionsExpiryDayRowRecord[]): { series?: readonly Readonly<{
-  period: string; scheduledAt: string; state: 'available' | 'missing-underlying-price'
-  notionalUsd?: number; callShare?: number; putShare?: number
-  btc?: MarketCalendarOptionsExpiryLeg; eth?: MarketCalendarOptionsExpiryLeg
-}>[] } {
+function seriesOf(rows: readonly OptionsExpiryDayRowRecord[]): {
+  series?: readonly MarketCalendarOptionsExpirySeriesEntry[]
+} {
   const periods = [...new Set(rows.map((row) => row.settlementPeriod))]
   if (periods.length === 0) return {}
   const series = periods.map((period) => {

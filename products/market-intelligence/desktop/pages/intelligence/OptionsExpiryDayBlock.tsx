@@ -35,7 +35,7 @@ export function OptionsExpiryDayBlock({ copy }: Readonly<{ copy: OptionsExpiryDa
     {copy.series === undefined || copy.series.length === 0 ? null
       : <ul className="mk-dayexpiry__series" data-day-expiry-series>
         {copy.series.map((row, index) => <li className="mk-dayexpiry__series-row" key={`${row.tier}-${index}`} data-expiry-tier={row.tier}>
-          <span className="mk-dayexpiry__series-label">{row.label}</span> {row.amount ?? row.word}
+          <span className="mk-dayexpiry__series-label">{row.label}</span> {row.state === 'available' ? row.amount : row.word}
         </li>)}
       </ul>}
   </div>

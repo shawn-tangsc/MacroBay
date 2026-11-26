@@ -118,6 +118,38 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
     } finally { storage.close() }
   })
 
+  /**
+   * **混轮**（架构师 2026-11-26 保留 ③）：同一天抓了两次，旧轮有 BTC、新轮只剩 ETH。
+   *
+   * 按天取「它自己那一轮」＝两腿里最晚的那个 `observed_at`（这里就是新轮）。于是这一天里 BTC
+   * 已经不在：**读作「暂时读不到」，绝不把旧轮的 BTC 与新轮的 ETH 拼成一个看起来完整的数**——
+   * 拼出来的一档没有任何来源支持它，读者却会当成那一轮的真相。`series` 那一支同样只给词、不给数。
+   */
+  it('never stitches two rounds together to make a day look complete', () => {
+    const older = '2026-12-19T08:00:00.000Z'
+    const storage = createMacroCalendarSqlite(':memory:')
+    migrateMacroCalendarSchema(storage.database)
+    // 旧轮：只有 BTC 一档（它自己的合计也只是一条腿）。
+    writeOptionsExpiryRound(storage.database, [row({ observedAt: older })],
+      { observedAt: older, totalNotionalUsd: 6_000_000, state: 'available', scopeRowCount: 1 }, 'deribit-options')
+    // 新轮：只有 ETH（BTC 这一轮没抓到）。
+    writeOptionsExpiryRound(storage.database,
+      [row({ currency: 'ETH', openInterestTotal: 50, notionalUsd: 500_000 })],
+      { observedAt, totalNotionalUsd: 500_000, state: 'available', scopeRowCount: 1 }, 'deribit-options')
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('unreadable')
+      // 旧轮那个 6,000,000 不许出现在这一天里：它属于上一轮，不能拿来补这一轮缺的那条腿。
+      expect(entry?.btc).toBeUndefined()
+      expect(entry?.totalNotionalUsd).toBeUndefined()
+      expect(entry?.eth?.notionalUsd).toBe(500_000)
+      // 这一档在两币不齐时只给词：一个数都不出（拿 ETH 顶整档更坏）。
+      expect(entry?.series).toEqual([
+        { period: 'month', scheduledAt: `${DAY}T08:00:00.000Z`, state: 'missing-underlying-price' }
+      ])
+    } finally { storage.close() }
+  })
+
   it('never turns one leg into the total', () => {
     const storage = database([row()])
     try {

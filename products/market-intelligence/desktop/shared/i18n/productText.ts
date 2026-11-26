@@ -1183,6 +1183,9 @@ mi: miText['zh-CN'],
               /* 档位行点开后的那一行头：到期时刻。{time} 由壳的格式化器按 UTC 渲染（带时区标识），
                  与「规模按 {time}」同一个尺子，读者才分得清到期那一刻与快照那一刻。 */
               expiresAt: '到期时刻 {time}',
+              /* 档位详情抽屉的头部标题：**档位名 + 覆盖范围**（界面设计 2026-11-26）。这一层不是
+                 一条事件，所以不顶「事件详情」；范围在这里说一次，正文与 ⓘ 不再出现交易所名。 */
+              tierDetailTitle: '{tier} · {venue}',
               /* 档位行的读屏名：{day} 是这一天、{time} 是行里那个时刻、{tier} 是档位名。
                  可见文字只有「时刻 + 档位名」，读屏要有那一天才知道点开的是哪天的哪一档。 */
               tierRowAria: '{day} {time} {tier}'
@@ -3074,6 +3077,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               temporarilyUnreadable: 'Temporarily unreadable',
               notProvided: 'Not provided',
               expiresAt: 'Expires {time}',
+              tierDetailTitle: '{tier} · {venue}',
               tierRowAria: '{tier} on {day} at {time}'
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
