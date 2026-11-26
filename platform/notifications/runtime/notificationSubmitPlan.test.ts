@@ -15,7 +15,8 @@ const catalog = createNotificationEventCatalog({
         'platform.ready': { approvedDisruptionLevels: ['center', 'desktop', 'channel'], approvedBypassQuietHours: false },
         'platform.variant': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
         'platform.title-variant': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
-        'platform.raw': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false }
+        'platform.raw': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
+        'platform.critical': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: true }
       },
       events: [
         {
@@ -38,6 +39,17 @@ const catalog = createNotificationEventCatalog({
           requestedDisruptionLevels: ['desktop', 'channel'],
           dedupeKeyTemplate: 'ready:{date}',
           dedupeUnit: 'occurrence',
+        },
+        {
+          id: 'platform.critical',
+          titleKey: 'notification.test.title',
+          reasonKey: 'notification.test.body',
+          requiresUserAction: false,
+          category: 'reminder',
+          requestedDisruptionLevels: ['channel'],
+          dedupeKeyTemplate: 'critical:{date}',
+          dedupeUnit: 'occurrence',
+          criticalFact: true
         },
         {
           id: 'platform.raw',
@@ -367,6 +379,48 @@ describe('事件级频道开关（channelEvents）', () => {
     if (plan.kind !== 'new') return
     expect(plan.outcome.levels).not.toContain('channel')
     expect(plan.record.delivery.push).toBeUndefined()
+  })
+})
+
+describe('关键事实夜间穿透（2026-11-27 架构师定形）', () => {
+  const quiet = {
+    ...base.settings,
+    quietHours: { enabled: true, startLocalTime: '22:00', endLocalTime: '08:00' }
+  }
+  const criticalRequest = request({
+    eventTypeId: 'platform.critical',
+    dedupeVars: { builder: 'template', vars: { date: '2026-11-27' } },
+    actions: []
+  })
+
+  it('lets a critical fact reach the phone at night and records the qualification', () => {
+    const plan = planNotificationSubmit({
+      ...base,
+      settings: quiet,
+      now: '2026-11-27T23:30:00.000Z',
+      request: criticalRequest,
+      criticalFactBypassesToday: 0
+    })
+    expect(plan.kind).toBe('new')
+    if (plan.kind !== 'new') return
+    expect(plan.outcome.levels).toContain('channel')
+    expect(plan.quietHours).toEqual({ inside: true, bypassed: true, qualification: 'critical-fact' })
+  })
+
+  it('downgrades the 11th bypass to the centre record instead of dropping it', () => {
+    const plan = planNotificationSubmit({
+      ...base,
+      settings: quiet,
+      now: '2026-11-27T23:30:00.000Z',
+      request: criticalRequest,
+      criticalFactBypassesToday: 10
+    })
+    expect(plan.kind).toBe('new')
+    if (plan.kind !== 'new') return
+    // 与每日上限的区别：上限超了整条不发，穿透额度超了只降成中心。
+    expect(plan.outcome.levels).toContain('center')
+    expect(plan.outcome.levels).not.toContain('channel')
+    expect(plan.quietHours).toEqual({ inside: true, bypassed: false, suppressedReason: 'bypass-budget-exhausted' })
   })
 })
 

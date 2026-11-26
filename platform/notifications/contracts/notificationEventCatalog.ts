@@ -59,6 +59,15 @@ export type NotificationEventDeclaration = {
    */
   diagnostic?: boolean
   /**
+   * **关键事实**：真事件，发生即说，不看钟点（2026-11-27 架构师定形，Chief 拍板）。
+   *
+   * 今天只有「一级指标偏离预期」有资格拿它。与 `diagnostic` 互斥；`criticalFact === true` 必须同时
+   * `category === 'reminder'`、`requiresUserAction === false`、`dedupeUnit === 'occurrence'`——
+   * 语义就是「发生了、你不用动手、一次发生」，失败类、要人处理、持续状况不许拿它（装配期红）。
+   * 额度**不写在声明里**：按类算，见 `notificationBypassQualification.criticalFactBypassPolicy`。
+   */
+  criticalFact?: boolean
+  /**
    * 读者面向的类型标签（契约 v2.38）：**只能声明、不许推导**。
    *
    * 判据只有一条：**一次性（failure）还是一直不对劲（needs-action）**；`completed` 是"好了/做完了"，
@@ -202,10 +211,22 @@ export function createNotificationEventCatalog(input: {
       if (!approvedDisruptionLevels.includes('center') && !allowsCenterOmission(declaration)) {
         throw new Error(`notification-event-center-omission-not-allowed:${declaration.id}`)
       }
-      // 免打扰穿透只给**诊断**事件（读者亲手点的那一下）：批准里写了穿透、声明却不是诊断事件
-      // → 装配期红，点名 id。否则「谁能穿透」就退化成批准文件里的一行字，没有代码依据。
-      if (approval?.approvedBypassQuietHours === true && declaration.diagnostic !== true) {
-        throw new Error(`notification-event-bypass-not-diagnostic:${declaration.id}`)
+      // 免打扰穿透只有两种资格，且互斥：诊断（读者亲手点的那一下）与关键事实（真事件、发生即说）。
+      // 装配期挡三种写错，否则「谁能穿透」就退化成批准文件里的一行字，没有代码依据。
+      // 旧码 `notification-event-bypass-not-diagnostic` 已改名成 `…-unqualified`：它现在会说出假话
+      // （关键事实也能穿），旧码留在提交说明里方便查历史日志。
+      if (declaration.diagnostic === true && declaration.criticalFact === true) {
+        throw new Error(`notification-event-bypass-ambiguous:${declaration.id}`)
+      }
+      if (approval?.approvedBypassQuietHours === true
+        && declaration.diagnostic !== true
+        && declaration.criticalFact !== true) {
+        throw new Error(`notification-event-bypass-unqualified:${declaration.id}`)
+      }
+      // 关键事实的语义就是「发生了、不用动手、一次发生」——与「可以省略 center」同一组条件，
+      // 直接复用那一份判断，不在这里复制第二套。
+      if (declaration.criticalFact === true && !allowsCenterOmission(declaration)) {
+        throw new Error(`notification-event-critical-fact-not-a-fact:${declaration.id}`)
       }
       const entry: NotificationEventCatalogEntry = Object.freeze({
         ...declaration,

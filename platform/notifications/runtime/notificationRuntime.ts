@@ -36,6 +36,7 @@ import type { PosterChannelCapability } from './notificationPosterEvidence'
 import { pruneNotificationRecords } from '../store/notificationRetention'
 import { findActiveDuplicate } from '../runtime/notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
+import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
 import { rejectionTraceLevel } from '../contracts/notificationSubmitRejection'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
 import { pruneNotificationDailyCounters } from './notificationBreaker'
@@ -216,15 +217,20 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
 
     // 当日上限与最小间隔的**计数**：从记录里数（UTC 日），不是另一份计数器。
     const sameEventToday = countSameEventToday(state.records, request.eventTypeId, now)
-    const first = planNotificationSubmit({
+    // 穿透额度按类算（UTC 日），平台从记录数：只数确实穿掉的关键事实行，生产者不许自己数。
+    const criticalFactBypassesToday = countCriticalFactBypassesForCatalog(state.records, { now, catalog: deps.catalog })
+    // 两处计划器入参只差 `duplicate`：计数各只算一次。
+    const planInput = {
       catalog: deps.catalog,
       settings,
       desktopSupported: deps.desktopSupported?.() ?? true,
       request,
       sameEventToday,
+      criticalFactBypassesToday,
       now,
       timeZone: deps.clock.timeZone()
-    })
+    }
+    const first = planNotificationSubmit(planInput)
     if (first.kind === 'rejected') {
       // 被上限/冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
       // 读者看到「共 N 次」，排障在记录里读到 `lastSuppressedReason`；没有可折叠记录才原样拒收。
@@ -257,18 +263,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       now,
       duplicateEntry?.dedupeUnit === 'condition' ? duplicateEntry.conditionWindowMs : undefined
     )
-    const plan = duplicate
-      ? planNotificationSubmit({
-          catalog: deps.catalog,
-          settings,
-          desktopSupported: deps.desktopSupported?.() ?? true,
-          request,
-          sameEventToday,
-          now,
-          timeZone: deps.clock.timeZone(),
-          duplicate
-        })
-      : first
+    const plan = duplicate ? planNotificationSubmit({ ...planInput, duplicate }) : first
     if (plan.kind === 'rejected') return plan.outcome
 
     if (plan.kind === 'merge') {

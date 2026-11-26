@@ -87,7 +87,7 @@ describe('platform approvals', () => {
   })
 })
 
-describe('quiet-hours bypass belongs to diagnostic events alone', () => {
+describe('quiet-hours bypass belongs to diagnostic events and critical facts', () => {
   it('refuses a bypass approval on an event that is not declared diagnostic, by id', () => {
     expect(() => createNotificationEventCatalog({
       sources: [{
@@ -95,7 +95,51 @@ describe('quiet-hours bypass belongs to diagnostic events alone', () => {
         events: [declaration({ id: 'platform.synthetic-alert', requestedDisruptionLevels: [] })],
         approval: { 'platform.synthetic-alert': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: true } }
       }]
-    })).toThrow(/notification-event-bypass-not-diagnostic:platform\.synthetic-alert/)
+    })).toThrow(/notification-event-bypass-unqualified:platform\.synthetic-alert/)
+  })
+
+  it('refuses a declaration that claims both bypass qualifications', () => {
+    expect(() => createNotificationEventCatalog({
+      sources: [{
+        productId: 'platform',
+        events: [declaration({
+          id: 'platform.synthetic-alert',
+          requestedDisruptionLevels: [],
+          diagnostic: true,
+          criticalFact: true
+        })],
+        approval: { 'platform.synthetic-alert': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: true } }
+      }]
+    })).toThrow(/notification-event-bypass-ambiguous:platform\.synthetic-alert/)
+  })
+
+  it('refuses a critical fact that is not "happened, no action, once"', () => {
+    /* 语义挡板：失败类、要读者动手、持续状况不许拿这个标记。三条各红一次。 */
+    for (const broken of [
+      { category: 'failure' as const },
+      { requiresUserAction: true },
+      { dedupeUnit: 'condition' as const }
+    ]) {
+      expect(() => createNotificationEventCatalog({
+        sources: [{
+          productId: 'platform',
+          events: [declaration({ id: 'platform.synthetic-alert', requestedDisruptionLevels: [], ...broken, criticalFact: true })],
+          approval: { 'platform.synthetic-alert': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: true } }
+        }]
+      })).toThrow(/notification-event-critical-fact-not-a-fact:platform\.synthetic-alert/)
+    }
+  })
+
+  it('accepts a critical fact that satisfies all three structural rules', () => {
+    const catalog = createNotificationEventCatalog({
+      sources: [{
+        productId: 'platform',
+        events: [declaration({ id: 'platform.synthetic-alert', requestedDisruptionLevels: ['channel'], requiresUserAction: false, criticalFact: true })],
+        approval: { 'platform.synthetic-alert': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: true } }
+      }]
+    })
+    expect(catalog.get('platform.synthetic-alert')?.criticalFact).toBe(true)
+    expect(catalog.get('platform.synthetic-alert')?.approvedBypassQuietHours).toBe(true)
   })
 
   it('does not take a test submission for a diagnostic qualification: only the declaration flag counts', () => {
@@ -109,7 +153,7 @@ describe('quiet-hours bypass belongs to diagnostic events alone', () => {
         ...baseline,
         events: [declaration({ id: 'platform.notification.self-test', requestedDisruptionLevels: ['channel'] })]
       }]
-    })).toThrow(/notification-event-bypass-not-diagnostic:platform\.notification\.self-test/)
+    })).toThrow(/notification-event-bypass-unqualified:platform\.notification\.self-test/)
 
     const catalog = createNotificationEventCatalog({
       sources: [{
