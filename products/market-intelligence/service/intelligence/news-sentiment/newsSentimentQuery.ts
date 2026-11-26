@@ -142,10 +142,19 @@ export function createNewsSentimentQuery(deps: {
             return !isRoutineNewsNotice({ title: item.title, polarity: row.polarity, strength: row.strength })
           })
           .filter((row) => matchesScope(row, input.scope))
-        const availableSources = [...new Map(scopedRows.map((row) => [
-          row.sourceId,
-          getIntelligenceSourceDefinition(row.sourceId)?.displayName ?? row.sourceId
-        ])).entries()].map(([sourceId, sourceName]) => ({ sourceId, sourceName })).sort((left, right) => left.sourceName.localeCompare(right.sourceName))
+        // 来源筛选项 = 「这段窗口里出过判定行的源」∪「开着的舆情源」。两条都要读：
+        // 一个开着的源今天恰好没有条目（Fed 那种一天几篇的源很常见），读者仍要能选中它去看空态；
+        // 而配置里已经关掉、行还在的源也不能从选项里消失（否则历史条目选不出来）。
+        const sourceNames = (sourceIds: readonly string[]) => sourceIds.map((sourceId) => ({
+          sourceId,
+          sourceName: getIntelligenceSourceDefinition(sourceId)?.displayName ?? sourceId
+        }))
+        const availableSources = [
+          ...new Map([
+            ...sourceNames(readiness?.enabledSourceIds ?? []),
+            ...sourceNames(scopedRows.map((row) => row.sourceId))
+          ].map((source) => [source.sourceId, source.sourceName])).entries()
+        ].map(([sourceId, sourceName]) => ({ sourceId, sourceName })).sort((left, right) => left.sourceName.localeCompare(right.sourceName))
         const visible = scopedRows
           .filter((row) => !input.direction || input.direction === 'all' || row.polarity === input.direction)
           .filter((row) => !input.sourceId || row.sourceId === input.sourceId)

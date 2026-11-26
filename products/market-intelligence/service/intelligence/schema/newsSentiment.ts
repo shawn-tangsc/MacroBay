@@ -228,6 +228,11 @@ export type NewsSentimentSourceReadiness = Readonly<{
   neverRanCount: number
   failedSourceIds: string[]
   neverRanSourceIds: string[]
+  /**
+   * 当前开着的舆情源（含今天一条都没采到的）。抽屉的来源筛选项要能列出它们——只靠「窗口里有判定行」
+   * 的话，一天只出几篇的源（Fed、CFTC）在安静的时段会从下拉里消失，读者没法选中它看空态。
+   */
+  enabledSourceIds?: string[]
   lastSuccessAt?: string
   /**
    * 已启用源里最慢的那个采集周期（毫秒），来自 `resolveRuntimeConfig` 的 `pollingIntervalSec`，

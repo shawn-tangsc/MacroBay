@@ -51,6 +51,10 @@ describe('news sentiment source readiness', () => {
       { sourceId: 'cftc-rss', productionState: 'fresh' }
     ])
     expect(readiness.maxCollectionIntervalMs).toBe(30 * 60_000)
+    // 抽屉的来源筛选项要列出「开着的源」，所以这份摘要得带上它们（disable 的那个不在里面）。
+    expect(readiness.enabledSourceIds).toEqual([
+      'sec-rss', 'coindesk-rss', 'binance-announcements', 'federal-reserve-rss', 'cftc-rss'
+    ])
     expect(summarizeNewsSentimentReadiness([
       { sourceId: 'sec-rss', productionState: 'fresh' }
     ]).maxCollectionIntervalMs).toBeUndefined()
