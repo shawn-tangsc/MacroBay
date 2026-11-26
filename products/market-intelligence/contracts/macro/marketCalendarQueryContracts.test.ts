@@ -230,6 +230,26 @@ describe('options expiry numbers (R46 §7.2)', () => {
     expect(reject([{ ...available, state: 'maybe' }])).toBe(false)
   })
 
+  /**
+   * 服务层到处 `Object.freeze`（`calendarDayNotesToPageNotes`、`readOptionsExpiryPageEntries` 的出口）。
+   * 冻结数组的元素描述符是 `writable:false / configurable:false`——校验器拒它，就是读侧拒自己的
+   * 合法产出：整页被判非法、降成 `unavailable`，连事件一起消失（真机 2026-11-26）。
+   * 校验要判的是「是不是普通的、数据型的数组」，冻结与否与这件事无关。
+   */
+  it('accepts a page whose month-level arrays are frozen, as the service layer produces them', async () => {
+    const { c, page } = await base()
+    const dayNotes = [{ day: `${input.month}-26`, closed: { exchange: 'XNYS' as const },
+      holiday: { scope: 'USA' as const, name: 'Thanksgiving Day', key: 'thanksgiving_day' } }]
+    const optionsExpiry = [{ day: `${input.month}-27`, state: 'not-collected' as const }]
+    // 先证内容合法：同一份数据不冻结时页是合法的，所以下面为假只可能是冻结这一件事。
+    expect(c.isMarketCalendarPage({ ...page, dayNotesState: 'available', dayNotes, optionsExpiry }, input)).toBe(true)
+    const frozenPage = { ...page, dayNotesState: 'available',
+      dayNotes: Object.freeze(dayNotes.map((note) => Object.freeze(note))),
+      optionsExpiry: Object.freeze(optionsExpiry.map((entry) => Object.freeze(entry))) }
+    expect(Object.isFrozen(frozenPage.dayNotes)).toBe(true)
+    expect(c.isMarketCalendarPage(frozenPage, input)).toBe(true)
+  })
+
   it('rejects a total that is not the sum of both legs, and any number without a snapshot instant', async () => {
     const { c, page } = await base()
     const reject = (optionsExpiry: unknown) => c.isMarketCalendarPage({ ...page, optionsExpiry }, input)

@@ -349,6 +349,16 @@ function source(value: unknown): value is MarketCalendarSource {
     (!Object.hasOwn(value, 'collectorSilent') || typeof value.collectorSilent === 'boolean') &&
     (value.status === 'unavailable' ? value.sourceObservedAt === null : marketInstant(value.sourceObservedAt))
 }
+/**
+ * 「普通的、**数据型**的数组」——形状严到能挡住稀疏数组、额外属性与 getter，但**不看冻结与否**。
+ *
+ * 判 `writable` / `configurable` 是 2026-11-26 那次真机全空的根因：服务层到处 `Object.freeze`
+ * （`calendarDayNotesToPageNotes`、`readOptionsExpiryPageEntries` 的出口），冻结后元素描述符是
+ * `writable:false / configurable:false`，于是合法产出被判非法 → 整页降成 `unavailable`，连事件
+ * 一起消失。冻结表示「这份数据不许再改」，与我们关心的事（是不是数据属性、有没有额外键、长度
+ * 对不对）无关。`'value' in descriptor` 已经排除了 getter/setter；再判可写性只是把读侧自己的
+ * 冻结数据挡在外面。
+ */
 function safeArray<T>(value: unknown, item: (value: unknown) => value is T): value is readonly T[] {
   try {
     if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false
@@ -358,7 +368,7 @@ function safeArray<T>(value: unknown, item: (value: unknown) => value is T): val
     if (keys.length !== length + 1) return false
     for (let index = 0; index < length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
-      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable || !descriptor.writable || !descriptor.configurable || !item(descriptor.value)) return false
+      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable || !item(descriptor.value)) return false
     }
     const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length')
     return Boolean(lengthDescriptor && 'value' in lengthDescriptor && lengthDescriptor.value === length)

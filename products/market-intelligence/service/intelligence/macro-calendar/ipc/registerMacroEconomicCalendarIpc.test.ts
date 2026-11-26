@@ -21,8 +21,10 @@ describe('registerMacroEconomicCalendarIpc', () => {
       sourceObservedAt: input.asOf, coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
     const page = { state: 'available', ...input, events: [expiryEvent], sources: marketCalendarPublicPolicy.kinds.map(eventType =>
       ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
-    const dayNote = { day: '2026-11-26', closed: { exchange: 'XNYS' as const, dayType: 'full' } }
-    const optionsExpiry = [{ day: '2026-11-27', state: 'not-collected' as const }]
+    // 供应商按服务层的真实形态返回：数组与条目都是冻结的（`calendarDayNotesToPageNotes` /
+    // `readOptionsExpiryPageEntries` 的出口）。喂可变数组曾让这条用例全绿而真机整页为空。
+    const dayNote = Object.freeze({ day: '2026-11-26', closed: Object.freeze({ exchange: 'XNYS' as const, dayType: 'full' }) })
+    const optionsExpiry = Object.freeze([Object.freeze({ day: '2026-11-27', state: 'not-collected' as const })])
     const optionsExpiryDays: (readonly string[])[] = []
     registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
       listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
@@ -30,7 +32,7 @@ describe('registerMacroEconomicCalendarIpc', () => {
     { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
     undefined, undefined,
     {
-      dayNotes: () => ({ state: 'available' as const, notes: [dayNote] }),
+      dayNotes: () => ({ state: 'available' as const, notes: Object.freeze([dayNote]) }),
       optionsExpiry: (days) => { optionsExpiryDays.push(days); return optionsExpiry }
     })
     const query = handlers.get(marketCalendarPublicPolicy.methods.query)
