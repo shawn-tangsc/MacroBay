@@ -9961,16 +9961,29 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
     grid-template-columns: 1fr;
   }
 
+  /* 窄档只改列不改行是不够的：`.settings-layout` / `.settings-workspace` 各只有一行显式
+     `minmax(0, 1fr)`，单列之后第一个子项（菜单、供应商列表）落进那一行，第二个子项落到隐式的
+     auto 行并把高度撑到远超容器；容器又 `overflow: hidden`，1fr 只剩 0——菜单被压成 0 高，
+     读者看到的是「菜单没了」，连滚动条都没有。所以窄档两条行都要显式写出来。 */
+  .settings-layout,
+  .settings-workspace {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
   .settings-nav,
   .provider-list-pane {
     border-right: 0;
     border-bottom: 1px solid var(--border);
+    /* 两者的基础规则是 `height: 100%`（撑满左侧整列）。窄档里它们只占一条 auto 行，
+       100% 会把它们重新撑向容器高度，等于把上面那条行高修回来又推翻。 */
+    height: auto;
   }
 
   .settings-nav {
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     overflow-x: auto;
+    overflow-y: hidden;
   }
 }
 
