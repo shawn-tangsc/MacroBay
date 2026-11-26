@@ -39,7 +39,12 @@ describe('options expiry day copy', () => {
       { symbol: 'BTC', amount: '$1.20B', share: '看涨 52% · 看跌 48%' },
       { symbol: 'ETH', amount: '$300M', share: '看涨 40% · 看跌 60%' }
     ])
-    expect(result.helpLines).toEqual(['规模按 T(2026-11-12T08:00:00.000Z) 的未平仓合约数计算', calendarText.optionsExpiry.caveat])
+    expect(result.helpLines).toEqual([
+      calendarText.optionsExpiry.scopeSentence,
+      calendarText.optionsExpiry.historyNote,
+      '规模按 T(2026-11-12T08:00:00.000Z) 的未平仓合约数计算',
+      calendarText.optionsExpiry.caveat
+    ])
     // 合计是卡片的：这里连字段都不带出去。
     expect(JSON.stringify(result)).not.toContain('1_500_000_000')
   })
@@ -62,8 +67,12 @@ describe('options expiry day copy', () => {
       { symbol: 'BTC', word: '未提供' },
       { symbol: 'ETH', word: '未提供' }
     ])
-    for (const state of ['not-collected', 'unreadable', 'missing-underlying-price']) {
-      expect(copy({ state }).helpLines, state).toBeUndefined()
+    for (const state of ['not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      // 没有数时 ⓘ 里只剩那两句与状态无关的说明，不能把快照/口径当成「有个数」的证据。
+      expect(copy({ state }).helpLines, state).toEqual([
+        calendarText.optionsExpiry.scopeSentence,
+        calendarText.optionsExpiry.historyNote
+      ])
     }
   })
 
@@ -102,17 +111,20 @@ describe('options expiry day copy', () => {
     }
   })
 
-  /** 更早的到期没有规模记录（定稿表 `historyNote`）：正文单独一行，四个状态都出——与状态无关。 */
-  it('carries the history note in every state, outside the state decision', () => {
+  /** 更早的到期没有规模记录（定稿表 `historyNote`）：进 ⓘ，四个状态都出——与状态无关。 */
+  it('carries the history note in every state, inside the help lines', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      expect(copy({ state }).historyLine, state).toBe(calendarText.optionsExpiry.historyNote)
+      expect(copy({ state }).helpLines, state).toContain(calendarText.optionsExpiry.historyNote)
     }
   })
 
-  /** 详情第一句（定稿表 `scopeSentence`，PRD §2④）：四个状态都出，且是正文那一份。 */
-  it('carries the scope sentence as the detail’s first line, in every state', () => {
+  /** 范围句（定稿表 `scopeSentence`）：四个状态都出，且是 ⓘ 里的第一句（正文不再摆它）。 */
+  it('carries the scope sentence first in the help lines, in every state', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
-      expect(copy({ state }).scope, state).toBe(calendarText.optionsExpiry.scopeSentence)
+      const lines = copy({ state }).helpLines
+      expect(lines[0], state).toBe(calendarText.optionsExpiry.scopeSentence)
+      expect(copy({ state }), state).not.toHaveProperty('scope')
+      expect(copy({ state }), state).not.toHaveProperty('historyLine')
     }
   })
 })

@@ -467,51 +467,58 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * 更早的到期没有规模记录（定稿表 `historyNote`）：正文里**紧跟范围句**的单独一行。
+   * 正文只留那一行数字（用户 2026-11-26 看真机后定）：范围句与历史说明**不许**再压在数字上方，
+   * 它们进行尾那颗 ⓘ。
    *
-   * 一条钉三件事：① 这句在、且是范围句的下一行，与它同级同字号；② 只在正文出现一次——
-   * ⓘ 里没有它，`caveat` 不重复它；③ 它不承担趋势口径（不出现「趋势／较上次／分位／高位」）。
+   * 一条钉三件事：① 打开抽屉时这两句一个字都不在屏幕上；② 点开 ⓘ 后两句都在，且顺序是
+   * 范围 → 历史（第一行是主题，粗体）；③ 它们不承担趋势口径（不出现「趋势／较上次／分位／高位」）。
    */
-  it('prints the history note right under the scope sentence, once, and claims no trend', async () => {
+  it('keeps the two explainer sentences out of the visible line and inside the help', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    const scope = calendarText.optionsExpiry.scopeSentence
     const history = calendarText.optionsExpiry.historyNote
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 1_200_000_000 }, eth: { notionalUsd: 300_000_000 }, totalNotionalUsd: 1_500_000_000
       }) })
-    const scope = document.body.querySelector('[data-day-expiry-scope]')
-    const note = document.body.querySelector('[data-day-expiry-history]')
-    expect(note?.textContent).toBe(history)
-    // ① 正文顺序是「范围句 → 历史说明」。
-    expect(scope?.nextElementSibling).toBe(note)
-    // 同级同字号：它用的是范围句那条规则（同一个类），不是另抄一份字号。
-    expect(note?.classList.contains('mk-dayexpiry__scope')).toBe(true)
+    // ① 未点开时正文里没有它们，也没有旧的正文节点。
+    expect(document.body.textContent).not.toContain(scope)
+    expect(document.body.textContent).not.toContain(history)
+    expect(document.body.querySelector('[data-day-expiry-scope]')).toBeNull()
+    expect(document.body.querySelector('[data-day-expiry-history]')).toBeNull()
+    // 这一行只剩标签与两腿。
+    const row = document.body.querySelector('[data-day-expiry]')
+    expect(row?.textContent).toContain('Deribit 到期名义规模')
+    expect(row?.textContent).toContain('$1.20B')
     // ③ 不承担趋势口径。
     expect(document.body.textContent).not.toMatch(/趋势|较上次|分位|高位/u)
-    // ② 只在正文出现一次；点开 ⓘ 之后仍然只有一处（说明它不在 ⓘ、caveat 也没重复）。
-    expect(document.body.textContent?.split(history).length).toBe(2)
+    // ② 点开 ⓘ：两句都在，顺序固定（范围在前、历史在后），各只出现一次。
     const info = [...document.body.querySelectorAll<HTMLElement>('[data-day-expiry] button')]
     await act(async () => info[0]?.click())
+    const help = document.body.querySelector<HTMLElement>('[data-popover-content]')
+    const helpText = help?.textContent ?? ''
+    expect(helpText).toContain(scope)
+    expect(helpText).toContain(history)
+    expect(helpText.indexOf(scope)).toBeLessThan(helpText.indexOf(history))
+    expect(document.body.textContent?.split(scope).length).toBe(2)
     expect(document.body.textContent?.split(history).length).toBe(2)
   })
 
   /**
-   * 详情第一句（定稿表 `scopeSentence`，PRD §2④）：范围写死在这一句里，**正文档**——不是灰注，
-   * 也不塞进 ⓘ（那颗 ⓘ 里只有快照时刻与单所口径两句）。四个状态都出：读不到时更需要说清范围。
+   * 详情那一块**从标签开始**（用户 2026-11-26 定）：上面不再有两行说明句。
+   * 四个状态都这样——读不到的时候也不先说一段话，词就在标签后面。
    */
-  it('prints the scope sentence as the first line of the expiry detail, not inside the help', async () => {
+  it('starts the expiry block with the label, with no explainer paragraph above it', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     for (const entry of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state: entry }) })
-      const scope = document.body.querySelector('[data-day-expiry-scope]')
-      expect(scope?.textContent, entry).toBe(calendarText.optionsExpiry.scopeSentence)
-      // 顺序：范围句 → 历史说明 → 数字块（读者先看到范围与「更早的没有记录」，再看规模）。
-      const note = document.body.querySelector('[data-day-expiry-history]')
       const row = document.body.querySelector('[data-day-expiry]')
-      expect(scope?.nextElementSibling, entry).toBe(note)
-      expect(note?.nextElementSibling, entry).toBe(row)
+      expect(row?.firstElementChild?.hasAttribute('data-day-expiry-label'), entry).toBe(true)
+      // 正文里没有说明句：它们只在浮层里（未点开时不在 DOM 上）。
+      expect(document.body.textContent, entry).not.toContain(calendarText.optionsExpiry.scopeSentence)
+      expect(document.body.textContent, entry).not.toContain(calendarText.optionsExpiry.historyNote)
     }
   })
 
@@ -523,15 +530,15 @@ describe('key-indicator drawer', () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'not-collected' }) })
     const blocks = document.body.querySelectorAll<HTMLElement>('[data-day-expiry]')
-    // 整屏只有一份：范围句、历史说明、数字块都在这一份里，不允许第二处再说一次。
+    // 整屏只有一份：数字与它那颗 ⓘ 都在这一份里，不允许第二处再说一次。
     expect(blocks).toHaveLength(1)
     const host = blocks[0]!.closest('[role="listitem"]')
     expect(host).not.toBeNull()
     // 挂在**到期那条事件**的行上（按事件身份核，不按位置猜）。
     expect(host!.querySelector('[data-market-event]')?.getAttribute('data-market-event'))
       .toBe(expiryEventRow().eventKey)
-    expect(host!.querySelectorAll('[data-day-expiry-scope]')).toHaveLength(1)
-    expect(host!.querySelectorAll('[data-day-expiry-history]')).toHaveLength(1)
+    expect(host!.querySelectorAll('[data-day-expiry]')).toHaveLength(1)
+    expect(host!.querySelectorAll('[data-day-expiry-label]')).toHaveLength(1)
     // 当日列表上方那一级（日状态条）不再有它。
     expect(document.body.querySelector('[data-day-status]')?.querySelector('[data-day-expiry]') ?? null).toBeNull()
   })

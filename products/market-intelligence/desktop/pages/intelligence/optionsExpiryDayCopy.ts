@@ -45,16 +45,6 @@ export type OptionsExpiryDayCopy = Readonly<{
   /** 规模标签（`sizeLabel`）：数字块与三个词都挂在它后面。 */
   label: string
   /**
-   * 详情**第一句**（定稿表 `scopeSentence`）：范围写死，正文档——不是灰注、也不进 ⓘ。
-   * PRD §2④ 要求它排在数字之前：读者先知道「只算 Deribit 一家」，再看规模。
-   */
-  scope: string
-  /**
-   * 更早的到期没有规模记录（定稿表 `historyNote`）：详情正文里**单独一行**，不并进 `caveat`、
-   * 也不进 ⓘ。它与状态无关（讲的是「更早的没有」），所以在状态判断**之前**算好、四个状态都出。
-   */
-  historyLine: string
-  /**
    * 各腿的金额与占比，顺序固定 BTC → ETH。
    *
    * `available` 两条都在；`unreadable` / `missing-underlying-price` **有几条出几条**（契约允许
@@ -64,8 +54,12 @@ export type OptionsExpiryDayCopy = Readonly<{
   legs?: readonly OptionsExpiryLeg[]
   /** 非 `available` 时那三个词之一。 */
   word?: string
-  /** ⓘ：未平仓快照时刻 + 单所口径。 */
-  helpLines?: readonly string[]
+  /**
+   * ⓘ：**这一块的全部说明句**，正文只留数字（用户 2026-11-26：正文那两句是废话）。
+   * 顺序固定：范围（`scopeSentence`）→ 更早没有记录（`historyNote`）→ 快照时刻 → 单所口径。
+   * 范围与历史与状态无关，四个状态都带上；后两句只在有数时才有意义。
+   */
+  helpLines: readonly string[]
 }>
 
 /**
@@ -142,15 +136,19 @@ export function optionsExpiryDayCopy(
           : [])
   // 同一个词一行只说一次：已经压在缺的那条腿上，行尾就不再重复。
   const word = legs.some((leg) => leg.word !== undefined) ? undefined : stateWord
-  const scope = resolveKey(`${optionsExpiryCopyBase}.scopeSentence`)
-  // 与状态无关：先算好，四个分支都带上。
-  const historyLine = resolveKey(`${optionsExpiryCopyBase}.historyNote`)
+  /**
+   * 说明句全进 ⓘ（用户 2026-11-26）：正文只留「标签 + 腿 + 状态词」，读起来就是那一行数字。
+   * 范围与历史**与状态无关**（讲的是这个数怎么来、更早的为什么没有），所以先算好、四态都带。
+   */
+  const explain = [
+    resolveKey(`${optionsExpiryCopyBase}.scopeSentence`),
+    resolveKey(`${optionsExpiryCopyBase}.historyNote`)
+  ].filter((line) => line !== '')
   if (entry.state !== 'available') {
     return {
       state: entry.state,
       label,
-      scope,
-      historyLine,
+      helpLines: explain,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
     }
@@ -162,10 +160,8 @@ export function optionsExpiryDayCopy(
   return {
     state: entry.state,
     label,
-    scope,
-    historyLine,
     legs,
-    helpLines: [...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
+    helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
   }
 }
 

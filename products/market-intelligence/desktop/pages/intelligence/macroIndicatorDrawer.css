@@ -84,10 +84,9 @@
    休市日通常 0 条事件，这条仍然要画。没有颜色信号：事实本身由文字说清。 */
 .mk-daystatus { display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
 .mk-daystatus__main { min-width: 0; }
-/* 详情第一句（PRD §2④）：范围写死。正文档——不是灰注，也不进 ⓘ；读者先知道「只算一家」再看数。 */
-.mk-dayexpiry__scope { margin: 0 0 2px; font-size: var(--font-body); line-height: var(--line-body); color: var(--text); }
-/* 期权月度到期（R46）：一行说的是这一天的规模或它为什么没有数。四态都出这一行，
-   三个「没有数字」的词不许互相顶替；合计不在这里（卡片才有）。 */
+/* 期权月度到期（R46）：一行说的是这一天的规模，或它为什么没有数。四态都出这一行，
+   三个「没有数字」的词不许互相顶替；合计不在这里（卡片才有）。
+   正文只有这一行数字——范围与「更早没有记录」都在行尾那颗 ⓘ 里（用户 2026-11-26 定）。 */
 .mk-dayexpiry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-meta); color: var(--muted); }
 .mk-dayexpiry__label { color: var(--text); }
 /* 来源位（「仅 Deribit」）：比规模低一档，但必须留在这一行里——读不到时读者更需要知道只算一家。 */
