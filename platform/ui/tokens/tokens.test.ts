@@ -180,4 +180,42 @@ describe('UI token file', () => {
     expect(contrast(danger, selectedToday), `深色 ${danger} 压在「今天+选中」格 ${selectedToday} 上`)
       .toBeGreaterThanOrEqual(3)
   })
+
+  /**
+   * `--info-mark` 是**非文字信息标记**（当前唯一使用处：月格上边缘的期权交割蓝线），所以量它压着的
+   * 三种格子底色：普通格 `--surface`、hover 格（`--accent` 6% 压 surface）、「今天 + 选中」格（12%）。
+   * 门槛是图形 3:1，不是正文 4.5——它不承载任何句子。
+   *
+   * 两种主题都要量，而且方向不同（架构师 `bf28a2b3f`）：**深色往暗、浅色往浅**都会掉到 3 以下。
+   * 数字对现在的值：深 5.61 / 4.87 / 4.09，浅 4.84 / 4.48 / 4.13。
+   */
+  it('keeps the info-mark legible on the three cell fills it can sit on, in both themes', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const shellBlocks = {
+      dark: shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]')),
+      light: shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+    } as const
+    const tokenBlocks = { dark, light } as const
+
+    for (const theme of ['dark', 'light'] as const) {
+      const mark = hexOf(tokenBlocks[theme], 'info-mark')
+      const surface = hexOf(shellBlocks[theme], 'surface')
+      const accent = hexOf(shellBlocks[theme], 'accent')
+      const fills = {
+        普通格: surface,
+        'hover 格（accent 6%）': mixSrgb(accent, surface, 0.06),
+        '今天+选中格（accent 12%）': mixSrgb(accent, surface, 0.12)
+      }
+      for (const [name, fill] of Object.entries(fills)) {
+        expect(contrast(mark, fill), `${theme}：${mark} 压在${name} ${fill} 上`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  /** `--info-mark` 只许在这张表里按主题各定义一次：第二处定义就是第二个颜色来源。 */
+  it('defines --info-mark once per theme and nowhere else', () => {
+    expect(css.match(/--info-mark\s*:/g) ?? []).toHaveLength(2)
+    expect(dark).toMatch(/--info-mark:\s*#4c8dff;/)
+    expect(light).toMatch(/--info-mark:\s*#2a6fd6;/)
+  })
 })

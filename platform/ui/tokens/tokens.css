@@ -38,6 +38,16 @@
    * chips outline instead of fill.
    */
   --info: #6ea0dd;
+  /*
+   * `--info-mark`: a **non-text** informational mark (today: the options-expiry blue line on the
+   * month cell's top edge). Not `--info` — that one means direction (below expectation); this one
+   * carries no verdict, it only marks a channel. Never text, never a filled background behind text.
+   * Both values are measured against the three fills that cell can have (`--surface`, accent 6%,
+   * accent 12%): 5.61 / 4.87 / 4.09 dark, 4.84 / 4.48 / 4.13 light — all above the 3:1 graphic
+   * floor. `tokens.test.ts` holds the ratchet; dark fails when moved darker toward the fill,
+   * light when moved lighter.
+   */
+  --info-mark: #4c8dff;
 
   /*
    * Metric type scale: readings only (a single number or a very short label),
@@ -136,6 +146,8 @@
   --caution: #a2691a;
   /* `--info`: cool = direction, never quality (see the dark block for the full note). */
   --info: #3e77b8;
+  /* `--info-mark`: mark-only token, same meaning and same three-fill ratchet as the dark block. */
+  --info-mark: #2a6fd6;
 
   /*
    * Light has no room above white: #ffffff against the container #eef1f4 is 1.13, the physical
