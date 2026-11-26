@@ -9972,36 +9972,44 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  /* 菜单改成可换行的分组条：一组是一段行内内容、组标题做行内小标签、按钮不折行。
-     `grid-auto-flow: column` 的「一列一组」会占掉近 200px，且组标题把各列顶得高矮不齐。 */
+  /* 菜单做成**单行**扁平标签条：组标题与组内按钮一行排开，放不下就左右滚——不换行、不压窄。
+     两行换行条要吃掉 103px，单行只占一行按钮高（57px），省下的高度全给内容区。
+     已知代价：1080 中文屏外 2 项、英文 5 项（960 英文 6 项），要横向滚才看到；macOS 覆盖式滚动条
+     不滚就不显示。不加渐隐——与 `.workspace-tablist` 保持同一套写法，发现性靠触控板横滑与
+     Tab 聚焦自动滚入。 */
   .settings-nav {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    column-gap: 10px;
-    row-gap: 6px;
+    column-gap: 14px;
     height: auto;
     padding: 8px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
+  /* 组是一段不压缩的行内内容：`flex: none` 否则外层会把组连同标题一起挤扁。
+     组内 `gap: 4px` 让标题贴着自己的按钮；组与组之间靠 nav 的 `column-gap: 14px` 分界，
+     不加竖线、不加新颜色。 */
   .settings-nav-group,
   .settings-nav-group + .settings-nav-group {
     display: flex;
     flex: none;
     flex-wrap: nowrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     margin-top: 0;
     padding-top: 0;
     border-top: 0;
   }
 
+  /* 组标题做行内标签：和组内按钮同排，不占整行、不折行；竖列时那条 `padding: 0 11px 4px`
+     是给按钮左缘对齐用的，这里换成左右 6px。 */
   .settings-nav-group-title {
-    /* 竖列时靠 `padding: 0 11px 4px` 与按钮左缘对齐；横向条里按钮自带内边距，这里只需去掉它。 */
-    padding: 0;
+    padding: 0 6px;
+    white-space: nowrap;
   }
 
   .settings-nav-item {
