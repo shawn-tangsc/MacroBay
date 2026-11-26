@@ -1164,6 +1164,9 @@ mi: miText['zh-CN'],
             optionsExpiry: {
               title: { monthly: 'BTC/ETH 期权月度到期', quarterly: 'BTC/ETH 期权月度到期 · 季度大到期' },
               venueOnly: '仅 Deribit',
+              /* 组内行标签（**不是**事件标题）：这一档当天的规模。`period` 是开集，闭集
+                 （日 / 周 / 月 / 季）之外的档一律落到 `other`——**绝不把源给的档位码印给读者**。 */
+              cadence: { daily: '日到期', weekly: '周到期', monthly: '月到期', quarterly: '季度到期', other: '其他到期' },
               scopeSentence: '只算这一家交易所，不含 CME、Binance 等平台。',
               historyNote: '更早的到期没有规模记录：这个数从第一次有未平仓合约数的那次到期才开始有。',
               /* 「Deribit 当日合计」：一个词同时说清**范围**（只算一家）与**口径**（当日日/周/月三档
@@ -3047,6 +3050,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             optionsExpiry: {
               title: { monthly: 'BTC/ETH options expiry (monthly)', quarterly: 'BTC/ETH options expiry (monthly) · Quarterly expiry' },
               venueOnly: 'Deribit only',
+              /* In-group row labels (NOT event titles): that bucket's size for the day. `period` is an open
+                 set; anything outside daily / weekly / monthly / quarterly falls back to `other` — never
+                 print the source's bucket code. */
+              cadence: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', other: 'Other' },
               scopeSentence: 'This is one venue only, not CME, Binance and other exchanges.',
               historyNote: 'Earlier expiries have no size record: the figure goes back only to the first expiry with recorded open interest.',
               /* `Deribit day total`: one phrase states both the scope (one venue) and the basis (the sum of
