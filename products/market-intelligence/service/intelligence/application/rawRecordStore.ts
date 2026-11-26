@@ -113,6 +113,14 @@ export function createRawRecordStore(deps?: {
   /** 读回内容寻址原文并校验 hash；`missing` / `hash-mismatch` 分开报（由原语给出）。 */
   readPayload?: (input: Readonly<{ fileRef: string; expectedHash?: string }>) =>
     Readonly<{ state: 'found'; body: string }> | Readonly<{ state: 'missing' }> | Readonly<{ state: 'hash-mismatch' }>
+  /**
+   * `detectedAt` 的来源（采集时刻）。**只给用例注入**，生产走墙钟。
+   *
+   * 它不只是记账：`isBackfillItem` 拿 `detectedAt` 跟发布日期比 `BACKFILL_AGE_MS`（7 天）判回填。
+   * 用例里写死一个发布日期、又让这一端读墙钟，就是一颗日期炸弹——2026-11-19 那条读数在 11-26 那天
+   * 自己跨过 7 天，用例从绿变红，与任何人改了什么无关。
+   */
+  now?: () => string
 }): RawRecordStore {
   const snapshot = deps?.snapshot ?? createEmptyRawRecordSnapshot()
   /**
@@ -328,7 +336,7 @@ export function createRawRecordStore(deps?: {
         sourceUrl: input.sourceUrl,
         publishedAtRaw: input.publishedAtRaw,
         publishedAt: input.publishedAt,
-        detectedAt: input.detectedAt ?? new Date().toISOString(),
+        detectedAt: input.detectedAt ?? deps?.now?.() ?? new Date().toISOString(),
         payloadFormat: input.payloadFormat,
         payloadRefType,
         ...(payloadBody === undefined ? {} : { payloadBody }),
