@@ -283,20 +283,18 @@ describe('intelligence module calendar evidence composition', () => {
     await vi.waitFor(() => {
       expect(jobRuntime.listRuns({ definitionId: intelligenceCollectJobId('defillama-stablecoins') })).toHaveLength(1)
     })
-    // 按端点断言，不数总数（架构师 2026-11-27）：这条测的是「资本存量那一路被恢复并真的取数」。
-    // 裸总数会随任何一个源的默认值变化再红一次，红了也说不清是谁多打的——2026-11-26 起免钥匙的默认源
-    // 启动就采，同一个夹具里 binance 的 funding / OI 两路本来也会打 4 次。
+    // 按端点各数一次，不数总数、也不按「含 stablecoin」过滤（架构师 2026-11-27）：这条测的是
+    // 「资本存量那一路被恢复并真的取数」。裸总数会随任何一个源的默认值变化再红一次，红了也说不清是谁多打的
+    // ——2026-11-26 起免钥匙的默认源启动就采，同一个夹具里 binance 的 funding / OI 两路本来也会打 4 次。
+    // 两条端点都必须真的被请求、且各只一次：同一条被采两次是启动/排期重复注册，属真缺陷。
     const fetchedEndpoints = () => platformFetch.mock.calls.map((call) => String(call[0]))
+    const requestCount = (endpoint: string) => fetchedEndpoints().filter((called) => called === endpoint).length
     await vi.waitFor(() => {
-      expect(fetchedEndpoints()).toEqual(expect.arrayContaining([
-        'https://stablecoins.llama.fi/stablecoins',
-        'https://stablecoins.llama.fi/stablecoincharts/all'
-      ]))
+      expect({
+        stablecoins: requestCount('https://stablecoins.llama.fi/stablecoins'),
+        stablecoinHistory: requestCount('https://stablecoins.llama.fi/stablecoincharts/all')
+      }).toEqual({ stablecoins: 1, stablecoinHistory: 1 })
     })
-    // 同一条端点只许打一次：同一个源在同一轮被采两次是启动/排期重复注册，属真缺陷，
-    // 不能用「至少一次」把它盖过去。
-    const duplicated = fetchedEndpoints().filter((url, index, all) => all.indexOf(url) !== index)
-    expect(duplicated).toEqual([])
   })
 
   it('uses the bootstrap-injected platform fetch for the enabled capital collector', async () => {

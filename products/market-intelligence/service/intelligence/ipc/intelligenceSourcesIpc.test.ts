@@ -59,8 +59,9 @@ describe('defaults for a source with no profile row', () => {
     for (const sourceId of ['federal-reserve-rss', 'cftc-rss']) {
       expect((await service.getPageState({ sourceId })).detail!.profile.enabled, sourceId).toBe(true)
     }
-    // 「维护备用 → 默认关」这一档仍在，代表换成以太坊基金会博客：免钥匙 + live + 今天没有任何读者可见产出。
-    expect((await service.getPageState({ sourceId: 'ethereum-foundation-blog' })).detail!.profile.enabled).toBe(false)
+    // 「维护备用 → 默认关」这一档仍在，代表换成 Coinbase 状态页：免钥匙 + live + 今天没有任何读者可见产出。
+    // 三个数据点各守一条分支（默认开 / 缺钥匙关 / 维护备用关），删掉任一条都得有别的用例变红。
+    expect((await service.getPageState({ sourceId: 'coinbase-status' })).detail!.profile.enabled).toBe(false)
   })
 
   it('keeps an explicit off for a keyless source that defaults on', async () => {
