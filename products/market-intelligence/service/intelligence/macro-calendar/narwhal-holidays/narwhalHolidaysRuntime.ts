@@ -3,13 +3,14 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { narwhalExchangeClosuresUrl, narwhalHolidaysPolicy, narwhalHolidaysUrl } from './narwhalHolidaysPolicy'
 import { parseNarwhalExchangeClosures, parseNarwhalHolidays, type NarwhalDayNotesParse } from './narwhalHolidaysParser'
-import { readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from './calendarDayNotesStore'
+import { countCalendarDayNotesWithoutName, readCalendarDayNoteFetchStates, recordCalendarDayNoteFetch, writeCalendarDayNotes } from './calendarDayNotesStore'
 
 /**
  * 休市表的年度拉取作业（R47 技术方案 §4）：**一个源、两类数据、一年两次请求**。
  *
  * 四条口径都写在这一个文件里：
- * 1. **表新鲜时 0 请求**：`(year, scope)` 最近一次是 `ok` 就不再拉——一年 ~21 行，没有重拉的理由。
+ * 1. **表新鲜时 0 请求**：`(year, scope)` 最近一次是 `ok` **且这一年的行都带名字**才跳过——
+ *    `ok` 只说明「拉过」，不说明「拉全了」；老库的行缺名字时必须再拉一次。
  * 2. **失败不清旧年**：失败只写一条 `failed` 行，旧年的休市照常显示，只是这一年退回「读不到」。
  * 3. **不接 `/exchanges/status`**：实时接口没有可复用的历史，接进来就是两个真值（§5.3）。
  * 4. **`provisional` 照样落行**，但读侧不判（存储与判定分开，见 §2.4）。
@@ -97,7 +98,11 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
     for (const year of years) {
       const states = readCalendarDayNoteFetchStates(deps.database, year)
       for (const scope of scopes) {
-        if ((scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok') {
+        // 新鲜 = 拉过 `ok` **且**这一年的行都带名字。只看 `ok` 会漏掉「抓取发生在名字入表之前」
+        // 的老库：状态是新的、数据是缺的，于是这一年永远补不上名字（2026 的 12 行就是这样）。
+        const fresh = (scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok'
+          && countCalendarDayNotesWithoutName(deps.database, year, scope.scopeKind, scope.scopeCode) === 0
+        if (fresh) {
           skippedScopes += 1
           continue
         }

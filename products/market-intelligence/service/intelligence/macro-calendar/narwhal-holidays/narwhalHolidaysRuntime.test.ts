@@ -69,6 +69,30 @@ describe('yearly closure refresh', () => {
     } finally { run.storage.close() }
   })
 
+  /**
+   * **`ok` 不等于「拉全了」**：2026 那轮抓取在名字入表之前，12 行交易所休市 `holiday_name`
+   * 全空而行标记是 `ok`。照 `ok` 跳过，这一年就永远补不上名字——老库必须自动再拉一次。
+   */
+  it('refetches a year whose rows carry no name even though the fetch state says ok', async () => {
+    const run = harness({ now: '2026-11-25T11:05:00.000Z' })
+    try {
+      await run.runtime.run()
+      // 模拟老库：行还在、状态 ok，但名字是空的。
+      run.storage.database.prepare(
+        "update mi_calendar_day_notes set holiday_name = null where scope_kind = 'exchange' and scope_code = 'XNYS'"
+      ).run()
+      const stored = readCalendarDayNotes(run.storage.database, '2026-11').notes
+      expect(stored.filter((entry) => entry.scopeKind === 'exchange').every((entry) => entry.holidayName === undefined)).toBe(true)
+
+      const second = await run.runtime.run()
+      expect(second.requests).toBeGreaterThan(0)
+      expect(second.state).toBe('refreshed')
+      const repaired = readCalendarDayNotes(run.storage.database, '2026-11').notes
+        .find((entry) => entry.day === '2026-11-27' && entry.noteKind === 'early-close')
+      expect(repaired?.holidayName).toBe('Day after Thanksgiving')
+    } finally { run.storage.close() }
+  })
+
   it('preloads next year from December without touching a fresh current year', async () => {
     const run = harness({ now: '2026-12-02T00:00:00.000Z' })
     try {

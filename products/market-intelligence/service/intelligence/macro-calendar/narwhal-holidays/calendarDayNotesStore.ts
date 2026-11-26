@@ -104,6 +104,27 @@ export function readCalendarDayNotes(
 }
 
 /** 这一年的两个 scope 各自最近一次拉取的结果（`USA` 与 `XNYS`。缺的那一格是 `never`）。 */
+/**
+ * 这一年这个 scope 里**没有名字**的行数（`holiday_name` 为 NULL 或空白）。
+ *
+ * 「拉过一次 `ok`」不等于「拉到了名字」：2026 那轮抓取发生在名字入表之前，12 行交易所
+ * 休市 `holiday_name` 全是 NULL，而行标记仍是 `ok`。只照 `ok` 跳过，这一年就永远补不上
+ * 名字——按「有没有名字」判新鲜，才让老库自动补一次（多读 12 行，代价可以忽略）。
+ */
+export function countCalendarDayNotesWithoutName(
+  database: DatabaseSync,
+  year: number,
+  scopeKind: CalendarDayScopeKind,
+  scopeCode: string
+): number {
+  const row = database.prepare(
+    `select count(*) as n from ${notesTable}
+      where day like ? and scope_kind = ? and scope_code = ?
+        and (holiday_name is null or trim(holiday_name) = '')`
+  ).get(`${year}-%`, scopeKind, scopeCode) as Readonly<{ n: number }> | undefined
+  return row?.n ?? 0
+}
+
 export function readCalendarDayNoteFetchStates(
   database: DatabaseSync,
   year: number

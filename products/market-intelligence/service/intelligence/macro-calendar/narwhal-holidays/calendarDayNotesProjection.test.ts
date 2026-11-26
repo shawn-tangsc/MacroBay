@@ -30,6 +30,19 @@ describe('day notes → page markers', () => {
     ])
   })
 
+  /**
+   * 行序不能改变结果：半日市先到并带名字、全天休市后到且没名字时，休市那天**不许**借半日市的名字。
+   * （被顶掉的那一行是「自相矛盾里取了一条」，它的名字不属于赢家。）
+   */
+  it('never lets a dropped half day lend its name to the closure that won', () => {
+    const projected = calendarDayNotesToPageNotes([
+      note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close',
+        holidayKey: 'day_after_thanksgiving', holidayName: 'Day after Thanksgiving' }),
+      note({ day: '2026-11-27', noteKind: 'closed', dayType: 'full', holidayKey: undefined, holidayName: undefined })
+    ], '2026-11')
+    expect(projected.notes).toEqual([{ day: '2026-11-27', closed: { exchange: 'XNYS', dayType: 'full' } }])
+  })
+
   it('keeps one marker per day: a closure wins over a half day, and neither is drawn twice', () => {
     const projected = calendarDayNotesToPageNotes([
       note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close' }),

@@ -39,6 +39,9 @@ export function calendarDayNotesToPageNotes(
         if (entry.earlyClose !== undefined) dropped += 1
         entry.closed = Object.freeze({ exchange: 'XNYS' as const, ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
         delete entry.earlyClose
+        // 名字跟着**最终赢下来那一行**：被顶掉的半日市/延后开市要是先到并带了名字，
+        // 不清就会挂在休市日身上（同一件事，两种行序得出两个结果）。
+        delete entry.exchangeHoliday
       } else if (note.noteKind === 'early-close') {
         if (entry.closed !== undefined) { dropped += 1; continue }
         if (note.closeLocal === undefined) { dropped += 1; continue }
