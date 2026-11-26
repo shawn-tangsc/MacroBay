@@ -93,6 +93,29 @@ describe('yearly closure refresh', () => {
     } finally { run.storage.close() }
   })
 
+  /**
+   * 「有没有名字」不能当稳定性判据：源真要有一行没名字，这一年会每天重拉、`unchanged` 永不出现。
+   * 补过一次就记住，同一进程不再为它反复拉（跨进程最多每天一次，与作业频率一致）。
+   */
+  it('repairs missing names once per process, then stops asking again', async () => {
+    const run = harness({ now: '2026-11-25T11:05:00.000Z' })
+    try {
+      await run.runtime.run()
+      const wipe = () => run.storage.database.prepare(
+        "update mi_calendar_day_notes set holiday_name = null where scope_kind = 'exchange' and scope_code = 'XNYS'"
+      ).run()
+      wipe()
+      const repaired = await run.runtime.run()
+      expect(repaired.requests).toBeGreaterThan(0)
+      // 源仍不给名字（再清一次，模拟「这一行本来就没有」）：这次不许再拉。
+      wipe()
+      const third = await run.runtime.run()
+      expect(third.requests).toBe(0)
+      expect(third.state).toBe('unchanged')
+      expect(third.skippedScopes).toBe(2)
+    } finally { run.storage.close() }
+  })
+
   it('preloads next year from December without touching a fresh current year', async () => {
     const run = harness({ now: '2026-12-02T00:00:00.000Z' })
     try {

@@ -43,6 +43,22 @@ describe('day notes → page markers', () => {
     expect(projected.notes).toEqual([{ day: '2026-11-27', closed: { exchange: 'XNYS', dayType: 'full' } }])
   })
 
+  /**
+   * 休市赢过延后开市，和半日市那侧完全对称：两种行序都只留 `closed`、都不借名字、`dropped` 各 1。
+   * 只改一侧的话，另一种行序会把延后开市那行的名字印在休市日上（同输入两结果）。
+   */
+  it('lets a closure win over a delayed open in either row order, without borrowing its name', () => {
+    const lateOpenNamed = note({ day: '2026-11-30', noteKind: 'late-open', dayType: 'late_open', openLocal: '10:00',
+      holidayKey: 'day_after_thanksgiving', holidayName: 'Day after Thanksgiving' })
+    const closedNoName = note({ day: '2026-11-30', noteKind: 'closed', dayType: 'full',
+      holidayKey: undefined, holidayName: undefined })
+    for (const order of [[lateOpenNamed, closedNoName], [closedNoName, lateOpenNamed]]) {
+      const projected = calendarDayNotesToPageNotes(order, '2026-11')
+      expect(projected.notes).toEqual([{ day: '2026-11-30', closed: { exchange: 'XNYS', dayType: 'full' } }])
+      expect(projected.dropped).toBe(1)
+    }
+  })
+
   it('keeps one marker per day: a closure wins over a half day, and neither is drawn twice', () => {
     const projected = calendarDayNotesToPageNotes([
       note({ day: '2026-11-27', noteKind: 'early-close', closeLocal: '13:00', dayType: 'early_close' }),

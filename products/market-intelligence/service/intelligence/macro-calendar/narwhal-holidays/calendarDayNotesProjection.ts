@@ -35,10 +35,14 @@ export function calendarDayNotesToPageNotes(
     const entry = byDay.get(note.day) ?? { day: note.day }
     if (note.scopeKind === 'exchange' && note.scopeCode === 'XNYS') {
       if (note.noteKind === 'closed') {
-        // `closed` 赢过 `early-close`：一天关着就不可能是半日市。
+        // `closed` 赢过 `early-close` 与 `late-open`：一天关着就不可能是半日市、也不可能延后开市。
+        // 两个都要删、都要计数——只删一个会让这一天带着两个标记出门（投影的口径是「一天一条」），
+        // 也会让后到那行的名字挂到休市日身上。
         if (entry.earlyClose !== undefined) dropped += 1
+        if (entry.lateOpen !== undefined) dropped += 1
         entry.closed = Object.freeze({ exchange: 'XNYS' as const, ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
         delete entry.earlyClose
+        delete entry.lateOpen
         // 名字跟着**最终赢下来那一行**：被顶掉的半日市/延后开市要是先到并带了名字，
         // 不清就会挂在休市日身上（同一件事，两种行序得出两个结果）。
         delete entry.exchangeHoliday
@@ -48,6 +52,9 @@ export function calendarDayNotesToPageNotes(
         entry.earlyClose = Object.freeze({ exchange: 'XNYS' as const, closeLocal: note.closeLocal,
           ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })
       } else if (note.noteKind === 'late-open') {
+        // 与半日市同一条：休市已经赢下这一天时，延后开市这一行丢弃、计数、**名字也不挂**
+        // （名字赋值在本分支之后，所以必须在这里 continue，否则名字会借给休市日）。
+        if (entry.closed !== undefined) { dropped += 1; continue }
         entry.lateOpen = Object.freeze({ exchange: 'XNYS' as const,
           ...(note.openLocal === undefined ? {} : { openLocal: note.openLocal }),
           ...(note.dayType === undefined ? {} : { dayType: note.dayType }) })

@@ -69,6 +69,15 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }>): NarwhalHolidaysRuntime {
   const policy = narwhalHolidaysPolicy
+  /**
+   * 这个进程里已经为「缺名字」补拉过的 `(year, scope)`。
+   *
+   * 「有没有名字」不是稳定的完整性判据：源本身完全可能某一行没给名字（临时休市、特别哀悼日）。
+   * 只按行数判，这一年会每天重拉一次、`unchanged` 再也不出现——「没变化就 0 请求」那条口径
+   * 就名存实亡，日志里也分不清「老库待补」和「源本来就没有」。所以补过一次就记住，
+   * 同一进程不再反复拉；跨进程最多每天一次（每日作业本来就是这个频率）。
+   */
+  const nameRepaired = new Set<string>()
   const scopes: readonly Scope[] = Object.freeze([
     { scopeKind: 'country' as const, scopeCode: policy.country,
       url: (year: number) => narwhalHolidaysUrl(policy.country, year),
@@ -98,13 +107,23 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
     for (const year of years) {
       const states = readCalendarDayNoteFetchStates(deps.database, year)
       for (const scope of scopes) {
-        // 新鲜 = 拉过 `ok` **且**这一年的行都带名字。只看 `ok` 会漏掉「抓取发生在名字入表之前」
-        // 的老库：状态是新的、数据是缺的，于是这一年永远补不上名字（2026 的 12 行就是这样）。
-        const fresh = (scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok'
-          && countCalendarDayNotesWithoutName(deps.database, year, scope.scopeKind, scope.scopeCode) === 0
+        // 新鲜 = 拉过 `ok` **且**这一年的行都带名字（或已经为缺名字补过一次）。只看 `ok` 会漏掉
+        // 「抓取发生在名字入表之前」的老库：状态是新的、数据是缺的，于是这一年永远补不上名字
+        // （2026 的 12 行就是这样）。
+        const stateOk = (scope.scopeKind === 'country' ? states.country : states.exchange).state === 'ok'
+        const repairKey = `${year}:${scope.scopeKind}`
+        const missingNames = stateOk
+          ? countCalendarDayNotesWithoutName(deps.database, year, scope.scopeKind, scope.scopeCode)
+          : 0
+        const fresh = stateOk && (missingNames === 0 || nameRepaired.has(repairKey))
         if (fresh) {
           skippedScopes += 1
           continue
+        }
+        if (missingNames > 0) {
+          deps.log?.('info', 'macro-calendar.narwhal-holidays.names-missing-refetch', {
+            year, scope: scope.scopeKind, rows: missingNames
+          })
         }
         requests += 1
         let result: Readonly<{ status: number; body: unknown }>
@@ -135,6 +154,8 @@ export function createNarwhalHolidaysRuntime(deps: Readonly<{
         recordCalendarDayNoteFetch(deps.database, {
           year, scopeKind: scope.scopeKind, scopeCode: scope.scopeCode, state: 'ok', fetchedAt: observedAt
         })
+        // 补过就不再反复拉（源自己要是有行没名字，也别把「没变化」这个信号弄丢一年）。
+        if (missingNames > 0) nameRepaired.add(repairKey)
         // 对账（不阻断）：写进去的 + 丢弃的必须等于响应条数；不等说明解析吞了行。
         if (parsed.result.notes.length + parsed.result.dropped !== parsed.result.rows) {
           deps.log?.('warn', 'macro-calendar.narwhal-holidays.reconcile-mismatch', {
