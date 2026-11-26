@@ -88,6 +88,11 @@ function allowedNumbers(fact: MetricDeviationFactNumbers): readonly AllowedNumbe
     .filter((entry): entry is AllowedNumber => entry !== undefined)
 }
 
+/** 统一负号，只用于「原样包含」这类文本比对。 */
+function signedText(raw: string): string {
+  return raw.replace(/−/gu, '-').trim()
+}
+
 function proseSections(analysis: MetricDeviationAnalysis): readonly string[] {
   return [analysis.summary, analysis.rates, analysis.riskAssets, ...(analysis.caveats ?? [])]
 }
@@ -132,7 +137,8 @@ export function validateMetricDeviationAnalysis(
   }
 
   const analysis: MetricDeviationAnalysis = { summary, rates, riskAssets, ...(caveats === undefined ? {} : { caveats }) }
-  if (!summary.includes(fact.deviation.trim())) {
+  // 负号有两种写法（`−` 与 `-`）：比的是「同一个展示串」，不是同一个码位。
+  if (!signedText(summary).includes(signedText(fact.deviation))) {
     return { ok: false, reason: 'shape-invalid', detail: 'shape:deviation-not-in-summary' }
   }
 
