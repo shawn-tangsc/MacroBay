@@ -2053,6 +2053,37 @@
   .business-cell-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/*
+ * 窄屏第一步：**外层模块网格也要降列**（2026-11-26，pad 竖屏截图）。
+ *
+ * 原来只有「卡内」有断点（1180 降到 2 列、820 降到 1 列），外层 `.business-module-grid`
+ * 永远是 3 列基准。pad 下抽屉详情栏只有约 420：3 列基准每列 120–130，
+ * 而模块卡按 `--module-span` 占 2 列（约 270）——卡内却已经按 2 列排，
+ * 于是每张数据卡内宽约 110，源名全成「美联储官方…」「RealMarketAPI…」。
+ *
+ * 外层降到 1 列后，`--module-span` 在这里一并中性化（跟内层 `.business-cell`
+ * 在 1180 那条 `grid-column: span 1` 同一个道理）：占列只对「基准列数够」的画布有意义。
+ * 同时把数据卡改成顶部对齐——同行两张卡源项数不同（1 个 vs 2 个）时，
+ * 拉伸等高会在少的那张里留一大块空白（pad 截图里「美债 10 年期」下半截就是）。
+ */
+@media (max-width: 1180px) {
+  .business-module-grid { grid-template-columns: minmax(0, 1fr); }
+  .business-module-grid > .business-card { grid-column: span 1; }
+  .business-cell-grid { align-items: start; }
+}
+
+/*
+ * 窄屏第二步：pad 竖屏（视口 ≤1100，抽屉详情栏约 390–420）数据卡再降一列。
+ *
+ * 只降模块网格不够：卡占满 ~390 后，卡内仍是 2 列，每张数据卡约 190，
+ * 减内距与行尾开关（约 40）只剩 130 给名字，「美联储官方数据（FRED）」还是要截。
+ * 这里把数据卡与卡内源项都收到 1 列：宁可竖着多滚一段，也不让名字变省略号。
+ */
+@media (max-width: 1100px) {
+  .business-cell-grid { grid-template-columns: minmax(0, 1fr); }
+  .business-cell__items { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* 一张数据卡片里的源都关掉时整卡次要化（行本身不隐藏：读者要能再打开）。 */
 .business-cell[data-cell-thin='true'] {
   opacity: 0.72;
