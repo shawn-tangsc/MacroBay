@@ -612,6 +612,16 @@ describe('联邦名字缺席时，交易所给的名字顶上那一句', () => {
     expect(noteParagraph(marker, 'zh-CN')).toBe('美国联邦假日：Thanksgiving Day。纽约证券交易所休市（假日）。')
   })
 
+  /**
+   * 只带交易所名字的一天**撑不起一个标记**：`holidayCellWord` 以前兜底成 `holidayOpen`，
+   * 月格会把这天印成「美国联邦假日」——正是「交易所口径不许说成联邦口径」要防的那句。
+   */
+  it('gives no cell word when the note carries only an exchange name', () => {
+    const onlyName = note({ exchangeHoliday: exchangeNamed('Good Friday') })
+    expect(holidayDayMarker(onlyName)).toBeUndefined()
+    expect(holidayCellWord(onlyName)).toBeUndefined()
+  })
+
   it('leaves the main sentence, the cell word and the four grid words untouched', () => {
     const origins: Array<[string, MarketCalendarDayNote, HolidayCellWord, string]> = [
       ['4-03 Good Friday', goodFriday, 'closed', '美股休市 · 加密照常交易'],

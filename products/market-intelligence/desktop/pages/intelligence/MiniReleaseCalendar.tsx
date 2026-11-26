@@ -210,6 +210,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     }, day)
     if (slot.kind !== 'marker') return undefined
     const kind = holidayCellWord(slot.note)
+    // 判不出这四类就不铺词（`holidayCellWord` 对不认识的标记返回 `undefined`）。
+    if (kind === undefined) return undefined
     return { kind, text: cellWords[kind] }
   }
   /**

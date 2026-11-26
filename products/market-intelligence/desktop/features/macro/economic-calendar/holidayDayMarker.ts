@@ -194,13 +194,16 @@ export function holidayDayTypeKey(dayType: string | undefined): string {
  */
 export type HolidayCellWord = 'closed' | 'earlyClose' | 'lateOpen' | 'holidayOpen'
 
-export function holidayCellWord(note: MarketCalendarDayNote): HolidayCellWord {
+export function holidayCellWord(note: MarketCalendarDayNote): HolidayCellWord | undefined {
   const main = holidayDayMarker(note)?.mainKey
   if (main === key('closed')) return 'closed'
   if (main === key('earlyClose') || main === key('earlyCloseAt')) return 'earlyClose'
   if (main === key('lateOpen') || main === key('lateOpenAt')) return 'lateOpen'
-  // 走到这里是「联邦假日」那一支；`holidayDayMarker` 只有这四类主句。
-  return 'holidayOpen'
+  if (main === key('holidayOpen')) return 'holidayOpen'
+  // **不认识的标记一个词都不铺**：以前这里兜底成 `holidayOpen`，注释写「只有这四类主句」——
+  // 加 `exchangeHoliday` 之后那句不再成立，只带交易所名字的一天会被月格印成「美国联邦假日」。
+  // 宁可少一个词，也不把交易所口径说成联邦口径（当日详情那边本来就不画）。
+  return undefined
 }
 
 /** 读不到：源开着但这一年没拉到。**按天**出现（与「被读者关掉」分开）。 */

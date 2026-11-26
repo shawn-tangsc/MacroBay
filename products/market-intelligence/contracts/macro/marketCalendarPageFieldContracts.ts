@@ -250,6 +250,9 @@ function isMarketCalendarDayNote(value: unknown, primitives: MarketCalendarPageF
   if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
   const present = ['closed', 'earlyClose', 'lateOpen', 'holiday', 'exchangeHoliday'].filter((key) => Object.hasOwn(value, key))
   if (present.length === 0) return false
+  // `exchangeHoliday` 只是**注脚**：它说明「这一天为什么关」，自己撑不起一天。放它独立成条，
+  // 月格就会把这天折成「联邦假日」（`holidayCellWord` 的兜底），把交易所口径说成联邦口径。
+  if (present.every((key) => key === 'exchangeHoliday')) return false
   const exchange = primitives.dayNotes.exchange
   if (Object.hasOwn(value, 'closed')) {
     if (!primitives.exact(value.closed, ['exchange'], ['dayType']) || value.closed.exchange !== exchange) return false
@@ -272,13 +275,15 @@ function isMarketCalendarDayNote(value: unknown, primitives: MarketCalendarPageF
   if (Object.hasOwn(value, 'holiday')) {
     if (!primitives.exact(value.holiday, ['scope', 'name', 'key'])
       || value.holiday.scope !== primitives.dayNotes.country) return false
-    if (!primitives.text(value.holiday.name) || !primitives.text(value.holiday.key)) return false
+    if (!primitives.text(value.holiday.name) || value.holiday.name.trim() === ''
+      || !primitives.text(value.holiday.key)) return false
   }
   // 交易所给的假日名：与联邦那个**并列**，各自校验（缺 key、别的交易所、空名字都不合法）。
   if (Object.hasOwn(value, 'exchangeHoliday')) {
     if (!primitives.exact(value.exchangeHoliday, ['exchange', 'name', 'key'])
       || value.exchangeHoliday.exchange !== exchange) return false
-    if (!primitives.text(value.exchangeHoliday.name) || !primitives.text(value.exchangeHoliday.key)) return false
+    if (!primitives.text(value.exchangeHoliday.name) || value.exchangeHoliday.name.trim() === ''
+      || !primitives.text(value.exchangeHoliday.key)) return false
   }
   return true
 }

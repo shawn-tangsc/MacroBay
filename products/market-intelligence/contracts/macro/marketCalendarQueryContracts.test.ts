@@ -170,6 +170,12 @@ describe('day notes (R47 §5.1)', () => {
     expect(withName({ exchange: 'XNAS', name: 'Good Friday', key: 'good_friday' })).toBe(false)
     expect(withName({ exchange: 'XNYS', name: '', key: 'good_friday' })).toBe(false)
     expect(withName({ exchange: 'XNYS', name: 'Good Friday', key: 'good_friday', merged: true })).toBe(false)
+    // 空白名字同空串：契约只判长度的话，「 」会一路走到「休市（ ）」。
+    expect(withName({ exchange: 'XNYS', name: '   ', key: 'good_friday' })).toBe(false)
+    // 交易所名字只能是**注脚**：它自己撑不起一天，否则月格会把这天折成「联邦假日」。
+    expect(c.isMarketCalendarPage({ ...page, dayNotesState: 'available',
+      dayNotes: [{ day: `${input.month}-26`, exchangeHoliday: { exchange: 'XNYS', name: 'Good Friday', key: 'good_friday' } }] },
+    input)).toBe(false)
     // 没有名字就不要这个键：空串走到文案里就是「休市（）」。
     expect(c.isMarketCalendarPage({ ...page, dayNotesState: 'available',
       dayNotes: [{ day: `${input.month}-26`, closed: { exchange: 'XNYS', dayType: 'full' } }] }, input)).toBe(true)
