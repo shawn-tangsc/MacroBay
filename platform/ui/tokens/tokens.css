@@ -113,6 +113,29 @@
    */
   --surface-raised: #333b48; /* container --surface-soft #222832 → 1.31 */
 
+  /*
+   * `--scrim`: the colour of a dimming layer drawn in front of the page.
+   *
+   * It exists because a layer we draw ourselves needs the same value antd paints its own masks
+   * with. Before this there were two numbers — `rgba(0, 0, 0, 0.45)` baked into antd and
+   * `rgb(0 0 0 / 58%)` written twice inside one product — and no source for the next layer.
+   *
+   * **Colour only.** Position, inset, `z-index`, and whether a click closes the layer stay with
+   * the layer itself: the two hand-drawn layers differ on exactly that (one is pane-sized and is
+   * not clickable, one is window-sized and closes on click), so a component would have to take
+   * all of it back as props — the escape hatch this library refuses.
+   *
+   * 45% is antd's shipped mask (`colorBgMask`) and the value the user has already seen on every
+   * modal and drawer, so no surface changes because a token was introduced. `tokens.test.ts`
+   * holds the ratchet that this and `colorBgMask` are the same rgba — one value, not two.
+   *
+   * Both theme blocks state the same number on purpose: measured, a black mask dims the page by
+   * 1.04–1.05 in the dark theme at any alpha between 45% and 65%, so a separate dark value would
+   * buy a second source and no visible difference. What is visible there is the text behind the
+   * mask getting darker, and one number covers that.
+   */
+  --scrim: rgb(0 0 0 / 45%);
+
   /* Legacy aliases kept so existing rules resolve; they add no new colour. */
   --text-primary: var(--text-strong);
   --panel: var(--surface);
@@ -156,6 +179,12 @@
    * pressed in, which is the direction this token exists to avoid.
    */
   --surface-raised: #ffffff; /* container --surface-soft #eef1f4 → 1.13, shadow carries the rest */
+
+  /* `--scrim`: same number as the dark block — the mask is one value in both themes, and the dark
+   * block carries the reasons (45% is antd's shipped `colorBgMask`; the ratchet lives in
+   * `tokens.test.ts`). Light still gets its own line because a token that lives in only one block
+   * is not a token (see the header). */
+  --scrim: rgb(0 0 0 / 45%);
 
   --font-metric-sm: 24px;
   --font-metric-md: 30px;

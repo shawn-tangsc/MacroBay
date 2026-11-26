@@ -89,7 +89,9 @@ parent. antd's default is 180px.
   deliberate: a resolver may return `''` for an unknown key, and an empty name leaves a button with
   no accessible name. The title still goes through your resolver.
 - **Mask and focus lock belong to `modal`.** It dims the page, locks focus and lets antd handle Esc;
-  no boolean controls any of the three.
+  no boolean controls any of the three. The mask **colour** is not a per-drawer choice: it is the
+  shared `--scrim` token, and the theme hands antd the same rgba as `colorBgMask` — one value for
+  antd's masks and for a layer you draw yourself (`tokens.test.ts` holds that ratchet).
 - **`inline` stays out of the focus model.** Opening it **moves no focus** (the reader is working on
   the page; pulling them into the panel loses their place), it locks nothing and draws no mask, and
   while it is open Esc is listened for on the document so it closes even when focus is elsewhere.

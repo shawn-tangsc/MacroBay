@@ -218,4 +218,47 @@ describe('UI token file', () => {
     expect(dark).toMatch(/--info-mark:\s*#4c8dff;/)
     expect(light).toMatch(/--info-mark:\s*#2a6fd6;/)
   })
+
+  /**
+   * 遮罩**只有一个值**（架构师 2026-11-26 签，`644367d1c` 已把口径写进 ui-rules）。
+   *
+   * 自绘层读 `--scrim`，antd 的 Drawer/Modal 读 `colorBgMask`——两边必须是同一个 rgba。
+   * 这条棘轮就是「一个值」的判据：改任一边（哪怕只换 alpha 的写法）都会红。
+   * 45% 是 antd 出厂那一档、用户已经看过的那一档；58% 只是两处字面量，没有设计记录。
+   */
+  it('keeps --scrim and antd colorBgMask at one and the same rgba', () => {
+    const alphas = [dark, light].map((block) => /--scrim:\s*rgb\(0 0 0 \/ (\d+)%\)/.exec(block)?.[1])
+    // 两个主题块各写一次、且同值：只写一个块，另一个主题就退化成继承。
+    expect(alphas[0]).toBeDefined()
+    expect(alphas[1]).toBe(alphas[0])
+    expect(css.match(/--scrim\s*:/g) ?? []).toHaveLength(2)
+
+    const expected = Number(alphas[0]) / 100
+    for (const variant of ['dark', 'light'] as const) {
+      // 比**数**不比写法：`0.5` 与 `0.50` 是同一个遮罩，棘轮咬的是值，不是字体。
+      const mask = /rgba\(0, 0, 0, ([\d.]+)\)/.exec(WINDOW_ANTD_COLOR_TOKENS[variant].colorBgMask)?.[1]
+      expect(Number(mask), `${variant} 的 colorBgMask 与 --scrim 不是同一个值`).toBe(expected)
+    }
+  })
+
+  /**
+   * 浅色面板与「遮罩合成底」仍要分得开：面板 `--surface` 对 `--bg` 压上遮罩后的底色 ≥ 3:1
+   * （实测 3.36）。扣住这个下限，是为了「有人把 alpha 一路调低、遮罩变成看不见的薄膜」时会红。
+   *
+   * 深色**不作判据**：深色 `--bg` 本来就只有 #0b0d10，任何 alpha 的合成底对面板都只有 1.13 上下
+   * （45% 是 1.12）——那一档的分离由 `--border` 与面板外阴影承担，遮罩不负责，断言它等于钉死一个
+   * 物理上到不了的数。
+   */
+  it('keeps the light panel separable from the background the scrim dims', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const lightShell = shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+
+    const alpha = Number(/--scrim:\s*rgb\(0 0 0 \/ (\d+)%\)/.exec(light)?.[1]) / 100
+    // 遮罩是纯黑半透明：合成后每个通道乘 `1 - alpha`（sRGB 里就是这么算的，不是线性光）。
+    const dimmed = `#${(hexOf(lightShell, 'bg').slice(1).match(/.{2}/gu) ?? [])
+      .map((pair) => Math.round(parseInt(pair, 16) * (1 - alpha)).toString(16).padStart(2, '0'))
+      .join('')}`
+
+    expect(contrast(hexOf(lightShell, 'surface'), dimmed)).toBeGreaterThanOrEqual(3)
+  })
 })

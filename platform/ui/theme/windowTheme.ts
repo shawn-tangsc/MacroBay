@@ -67,6 +67,12 @@ export const WINDOW_ANTD_COLOR_TOKENS: Readonly<Record<WindowThemeVariant, Reado
   colorText: string
   colorTextSecondary: string
   /**
+   * 遮罩色（antd 的 Drawer / Modal 都拿它画自己那层）。**显式钉住，不依赖 antd 默认**：
+   * 默认值是 antd 自己的取舍，依赖升级会悄悄改掉它；而它同时是自绘层 `--scrim` 的唯一来源
+   * （`platform/ui/tokens/tokens.css`）。两处必须是同一个 rgba——`tokens.test.ts` 有棘轮。
+   */
+  colorBgMask: string
+  /**
    * antd primary/solid 变体上的文字色（= `styles.css` 的 `--accent-contrast`）。
    * 不设它时 antd 默认给白色，在 accent 荧光底上不可读；深/浅两态都必须是 on-accent 深色。
    */
@@ -78,6 +84,8 @@ export const WINDOW_ANTD_COLOR_TOKENS: Readonly<Record<WindowThemeVariant, Reado
     colorBorder: '#252a33',
     colorText: '#e7e9ee',
     colorTextSecondary: '#8d95a3',
+    /* 与 `--scrim` 逐字同值（45%，antd 出厂那一档）；两主题同值的理由见 tokens.css 那段注。 */
+    colorBgMask: 'rgba(0, 0, 0, 0.45)',
     colorTextLightSolid: '#141512'
   }),
   light: Object.freeze({
@@ -86,6 +94,8 @@ export const WINDOW_ANTD_COLOR_TOKENS: Readonly<Record<WindowThemeVariant, Reado
     colorBorder: '#dedfd8',
     colorText: '#20221f',
     colorTextSecondary: '#73766e',
+    /* 同上：与 `--scrim` 同一个 rgba，遮罩不随主题变。 */
+    colorBgMask: 'rgba(0, 0, 0, 0.45)',
     /* 浅色强调底是深绿，白字 4.93:1；近黑只有 3.79:1。与 styles.css 的 --accent-contrast 同值。 */
     colorTextLightSolid: '#ffffff'
   })
@@ -124,6 +134,7 @@ export type WindowAntdTokenValues = Readonly<{
   colorPrimary: string
   colorBgContainer: string
   colorBgElevated: string
+  colorBgMask: string
   colorBorder: string
   colorText: string
   colorTextSecondary: string
@@ -151,6 +162,7 @@ export function resolveWindowAntdTokenValues(
     colorPrimary: accent,
     colorBgContainer: colors.colorBgContainer,
     colorBgElevated: colors.colorBgElevated,
+    colorBgMask: colors.colorBgMask,
     colorBorder: colors.colorBorder,
     colorText: colors.colorText,
     colorTextSecondary: colors.colorTextSecondary,
