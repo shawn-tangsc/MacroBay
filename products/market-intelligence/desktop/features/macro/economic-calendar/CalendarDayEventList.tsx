@@ -18,7 +18,7 @@ import type { EconomicCalendarText } from './economicCalendarText'
  *
  * It is presentational: every value arrives as a prop, and the caller keeps the selection state.
  */
-export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, sourceTabs, repeatCountLabel, renderRowExtra }: Readonly<{
+export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, sourceTabs, repeatCountLabel }: Readonly<{
   label: string
   /** The page scrolls this list to the top when the selected day changes; the drawer passes nothing. */
   listRef?: React.RefObject<HTMLElement | null>
@@ -56,13 +56,6 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
   missingValueLabel?: string
   /** 「本期 N 次」的模板（含 `{count}`）；不给就不显示。 */
   repeatCountLabel?: string
-  /**
-   * 行内附加块（抽屉把「期权到期」那一块挂在**到期那条事件自己的行**上）：缺省不画。
-   *
-   * 传节点而不是数据，是为了让这一层（features）不认识页面层的到期文案类型；由调用方决定
-   * 「哪一行带什么」，这里只负责把它放进那个 `listitem` 里——同一天因此只有一行。
-   */
-  renderRowExtra?: (item: CalendarDayItem) => ReactNode
   marketSources: readonly MarketCalendarSource[]
   text: EconomicCalendarText
   statusNow: string
@@ -103,7 +96,6 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
       {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
       selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
       onSelect={onSelect} />
-    {renderRowExtra?.(item) ?? null}
   </div>
   const standardBody = <>
     <div role="list">{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>

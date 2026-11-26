@@ -288,6 +288,34 @@ describe('key-indicator drawer', () => {
     expect(detail!.textContent).toContain('10月消费者物价指数(年率)')
   })
 
+  /**
+   * 用户 2026-11-26 改口：详情抽屉外要遮罩，而且**背后的指标抽屉不许再能被点**。
+   *
+   * 判据是结构性的：详情那只抽屉的根节点排在指标抽屉之后（同为 antd 默认层级，后插入的在上），
+   * 且遮罩在它自己的根节点里——遮罩盖的是整窗，不是只盖住右半列。
+   */
+  it('covers the indicator drawer with the mask of the detail drawer', async () => {
+    const tiered = [dayEvent('e-cpi', '10月消费者物价指数(年率)', '2026-11-13T13:30:00.000Z', { measureKeys: ['US.CPI.NSA.YOY'] })]
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => tiered })
+    const row = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.mk-col-r button[data-calendar-row]'))
+      .find(candidate => (candidate.getAttribute('aria-label') ?? '').includes('消费者物价指数'))!
+    await act(async () => row.click())
+
+    const roots = [...document.body.querySelectorAll<HTMLElement>('.ant-drawer')]
+    const detailRoot = roots.find(root => root.querySelector('[data-calendar-detail-container]') !== null)
+    const indicatorRoot = roots.find(root => root !== detailRoot && root.querySelector('.mk-drawer__body') !== null)
+    expect(detailRoot, 'the detail layer is mounted').toBeDefined()
+    expect(indicatorRoot, 'the indicator drawer is mounted').toBeDefined()
+    // 后插入的在上：同一层级下 DOM 顺序就是绘制顺序，所以遮罩能盖住背后那只抽屉。
+    expect(roots.indexOf(detailRoot!)).toBeGreaterThan(roots.indexOf(indicatorRoot!))
+    // 遮罩在详情自己那只根节点里，且盖的是整窗（antd 的 `.ant-drawer` 根是 fixed inset:0）。
+    const mask = detailRoot!.querySelector('.ant-drawer-mask')
+    expect(mask).not.toBeNull()
+    expect(indicatorRoot!.querySelector('.ant-drawer-mask')).not.toBeNull()
+    // 点遮罩会关：详情那一层的遮罩可点，背后那只抽屉此刻没有可点的机会。
+    expect(detailRoot!.classList.contains('drawer--modal')).toBe(true)
+  })
+
   it('shows the error state with a retry when the month cannot be read, and no rows at all', async () => {
     let calls = 0
     const readCalendarMonth = async () => { calls += 1; return null }
@@ -363,7 +391,7 @@ describe('key-indicator drawer', () => {
         totalNotionalUsd: 1_500_000_000
       })
     })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.getAttribute('data-day-expiry')).toBe('available')
     expect(row?.textContent).toContain('Deribit 到期名义规模')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
@@ -382,7 +410,7 @@ describe('key-indicator drawer', () => {
   it('says 未接入 when the source was never connected — not the other two words', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'not-collected' }) })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.textContent).toContain('未接入')
     expect(row?.textContent).not.toContain('暂时读不到')
     expect(row?.textContent).not.toContain('未提供')
@@ -391,7 +419,7 @@ describe('key-indicator drawer', () => {
   it('says 暂时读不到 when the source is connected but this read failed', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'unreadable' }) })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.textContent).toContain('暂时读不到')
     expect(row?.textContent).not.toContain('未接入')
     expect(row?.textContent).not.toContain('未提供')
@@ -407,7 +435,7 @@ describe('key-indicator drawer', () => {
         state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
       }) })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
     expect(row?.querySelector('[data-expiry-leg="ETH"]')).toBeNull()
     expect((row?.textContent ?? '').split('暂时读不到').length).toBe(2)
@@ -424,7 +452,7 @@ describe('key-indicator drawer', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state }) })
-      const label = document.body.querySelector('[data-day-expiry-label]')
+      const label = (await openExpiryDetail())?.querySelector('[data-day-expiry-label]')
       expect(label?.textContent, state).toBe(calendarText.optionsExpiry.sizeLabel)
       expect(label?.textContent, state).toContain('Deribit')
       // 同一块里不许再有一个来源位。
@@ -435,7 +463,7 @@ describe('key-indicator drawer', () => {
   it('says 未提供 in place of the leg that has no underlying price, and only there', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.textContent).toContain('未提供')
     expect(row?.textContent).not.toContain('未接入')
     expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
@@ -483,7 +511,7 @@ describe('key-indicator drawer', () => {
       readCalendarMonth: async () => [expiryEventRow('2026-12-25')],
       optionsExpiry: [entry as never]
     })
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row, '本地 12-24 打开抽屉，数字位必须在').not.toBeNull()
     expect(row?.getAttribute('data-day-expiry')).toBe('available')
     const legs = [...(row?.querySelectorAll('[data-expiry-leg]') ?? [])].map(leg => leg.textContent ?? '')
@@ -517,7 +545,7 @@ describe('key-indicator drawer', () => {
     expect(document.body.querySelector('[data-day-expiry-scope]')).toBeNull()
     expect(document.body.querySelector('[data-day-expiry-history]')).toBeNull()
     // 这一行只剩标签与两腿。
-    const row = document.body.querySelector('[data-day-expiry]')
+    const row = await openExpiryDetail()
     expect(row?.textContent).toContain('Deribit 到期名义规模')
     expect(row?.textContent).toContain('$1.20B')
     // ③ 不承担趋势口径。
@@ -543,7 +571,7 @@ describe('key-indicator drawer', () => {
     for (const entry of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
         optionsExpiry: expiry({ state: entry }) })
-      const row = document.body.querySelector('[data-day-expiry]')
+      const row = await openExpiryDetail()
       expect(row?.firstElementChild?.hasAttribute('data-day-expiry-label'), entry).toBe(true)
       // 正文里没有说明句：它们只在浮层里（未点开时不在 DOM 上）。
       expect(document.body.textContent, entry).not.toContain(calendarText.optionsExpiry.scopeSentence)
@@ -552,37 +580,48 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * **同一天只许一行**（Chief 2026-11-26，与卡片同规则）：到期那一块挂在**这条事件自己的行**上，
-   * 不再在当日列表上方另起一块。两处并排就是同一天两行说同一件事，读者会当成两件事。
+   * **名义规模只在详情里**（用户 2026-11-26 真机：「这句话，是不是详情里的东西？干嘛给我放列表上？」）：
+   * 当日列表那一行只留时刻 + 标题，金额、占比、ⓘ 全撤；点开事件详情才看到这一块。
+   * 「同一天只许一行」因此仍然成立——列表一行，数字只在详情。
    */
-  it('hangs the expiry block on its own event row instead of a second block above the list', async () => {
+  it('keeps the notional out of the day list and shows it in the event detail', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
-      optionsExpiry: expiry({ state: 'not-collected' }) })
-    const blocks = document.body.querySelectorAll<HTMLElement>('[data-day-expiry]')
-    // 整屏只有一份：数字与它那颗 ⓘ 都在这一份里，不允许第二处再说一次。
-    expect(blocks).toHaveLength(1)
-    const host = blocks[0]!.closest('[role="listitem"]')
-    expect(host).not.toBeNull()
-    // 挂在**到期那条事件**的行上（按事件身份核，不按位置猜）。
-    expect(host!.querySelector('[data-market-event]')?.getAttribute('data-market-event'))
-      .toBe(expiryEventRow().eventKey)
-    expect(host!.querySelectorAll('[data-day-expiry]')).toHaveLength(1)
-    expect(host!.querySelectorAll('[data-day-expiry-label]')).toHaveLength(1)
-    // 当日列表上方那一级（日状态条）不再有它。
-    expect(document.body.querySelector('[data-day-status]')?.querySelector('[data-day-expiry]') ?? null).toBeNull()
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 },
+        eth: { notionalUsd: 300_000_000, callShare: 0.4, putShare: 0.6 },
+        totalNotionalUsd: 1_500_000_000
+      }) })
+    const column = document.body.querySelector('.mk-col-r') as HTMLElement
+    const listRow = [...column.querySelectorAll('[data-calendar-row]')]
+      .find(candidate => candidate.textContent?.includes('BTC/ETH 期权月度到期')) as HTMLElement | undefined
+    // 列表：事件行还在（时刻 + 标题），但标签、金额、ⓘ 一样都不许有。
+    expect(listRow).not.toBeUndefined()
+    expect(listRow!.querySelector('[data-day-expiry]')).toBeNull()
+    expect(column.querySelector('[data-day-expiry]')).toBeNull()
+    expect(column.textContent).not.toContain('Deribit 到期名义规模')
+    expect(column.textContent).not.toContain('$1.20B')
+    expect(column.textContent).not.toContain('$300M')
+    // 详情：点开这一行，标签与两腿金额才出现。
+    await act(async () => listRow!.click())
+    const block = await openExpiryDetail()
+    expect(block, '详情里必须能看到这一块').not.toBeNull()
+    expect(block!.textContent).toContain('Deribit 到期名义规模')
+    expect(block!.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(block!.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
   })
 
   it('draws nothing when the day has no expiry entry at all', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: [{ day: '2026-11-27', state: 'available' } as never] })
-    expect(document.body.querySelector('[data-day-expiry]')).toBeNull()
+    expect(await openExpiryDetail()).toBeNull()
   })
 
   it('reads the month once — the expiry row reuses that same result', async () => {
     const readCalendarMonth = vi.fn(async () => [expiryEventRow()])
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth,
       optionsExpiry: expiry({ state: 'not-collected' }) })
-    expect(document.body.querySelector('[data-day-expiry]')).not.toBeNull()
+    expect(await openExpiryDetail()).not.toBeNull()
     expect(readCalendarMonth).toHaveBeenCalledTimes(1)
   })
 
@@ -814,6 +853,13 @@ const calendarEvents: readonly MarketCalendarEvent[] = [
   dayEvent('e-cpi', '10月CPI年率', '2026-11-10T13:30:00.000Z', { measureKeys: ['US.CPI.NSA.YOY'] }),
   dayEvent('e-14', '11月消费者信心', '2026-11-14T05:00:00.000Z')
 ]
+
+/** 名义规模只在详情里（用户 2026-11-26）：点开到期那条事件行，再取那一块；没有就是 null。 */
+async function openExpiryDetail(): Promise<HTMLElement | null> {
+  const row = document.body.querySelector<HTMLElement>('button[data-market-event]')
+  if (row !== null) await act(async () => { row.click() })
+  return document.body.querySelector<HTMLElement>('[data-day-expiry]')
+}
 
 const rightColumn = () => document.body.querySelector('.mk-col-r')
 const rightColumnTitle = () => rightColumn()?.querySelector('h2')?.textContent ?? ''

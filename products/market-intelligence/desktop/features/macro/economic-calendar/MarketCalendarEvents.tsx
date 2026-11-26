@@ -31,7 +31,15 @@ export function sourceLabel(text: { market: { source: string
   return text.market.sourceByFeed?.[source] ?? text.market.source
 }
 
-export function MarketCalendarInspector({ event, source, text }: { event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText }) {
+/**
+ * `expiryBlock` 是**期权到期那一块**的插槽（用户 2026-11-26：名义规模是详情里的东西，不放当日列表）。
+ * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
+ * 同一份正文，所以不能在这里替某一页去取数。
+ */
+export function MarketCalendarInspector({ event, source, text, expiryBlock }: {
+  event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
+  expiryBlock?: React.ReactNode
+}) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
   const timeZoneLabel = formatShellTimeZoneLabel(timeZone, language)
@@ -139,6 +147,7 @@ export function MarketCalendarInspector({ event, source, text }: { event: Market
     {/* 事件说明（R36 #34）：固定文案，按指标码的族取概念键；同一指标每次打开逐字相同。
         **取不到键整段不渲染**——不留空标题、不写「暂无说明」、不拿别的族的文案顶上。
         它和后面的 AI 解读是两段东西：这里永远是我们写的，那边带生成时刻与依据范围。 */}
+    {expiryBlock ?? null}
     {explanation === undefined ? null : <section className="mi-calendar-explanation" data-calendar-explanation
       /* 静态参考，不进播报：宿主 `<aside>` 是 aria-live="polite"，不关这一层的话，
          读者每选一条事件就会被整段说明朗读一遍（≈500 字）。子层 off，宿主那行不动。 */

@@ -425,8 +425,6 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                   summary: text.mkDay.summary.replace('{related}', String(dayLayers.core.length))
                 })}
                 groups={dayGroupsList}
-                renderRowExtra={(item) => item.key === expiryEventKey && expiryCopy !== undefined
-                  ? <OptionsExpiryDayBlock copy={expiryCopy} /> : null}
                 // 休市日通常 0 条事件：那天已有一条日状态主句说明缘由，再补「当日暂无事件」就是同屏两句同义话。
                 // `unreadable` 照旧传——它说的是休市表读不到，不解释事件有没有。
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'
@@ -473,7 +471,10 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
             when={detailEvent.scheduledAt}>
             <MarketCalendarInspector event={detailEvent}
               source={releases.sources.find((source) => source.eventType === detailEvent.eventType)}
-              text={calendarText} />
+              text={calendarText}
+              // 名义规模只在**详情**里（用户 2026-11-26）：列表那一行只留时刻与标题，不再往行里塞东西。
+              {...(detailEvent.eventKey === expiryEventKey && expiryCopy !== undefined
+                ? { expiryBlock: <OptionsExpiryDayBlock copy={expiryCopy} /> } : {})} />
           </CalendarInspector>
         </EventDetailLayer>}
     </section>
