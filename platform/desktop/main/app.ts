@@ -43,6 +43,7 @@ import {
   createDefaultAssistantSeed
 } from '../../ai/assistant-platform/seeds/defaultAssistantSeed'
 import { getPlatformFetch } from '../../network/platformFetch'
+import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import { createAgentPlatformRepositories } from '../../ai/agent-platform/repositories/createAgentPlatformRepositories'
 import { createAgentSqliteStoreWithOptions } from '../../ai/agent-platform/store/agentSqliteStore'
 import { createDefaultAgentPersistentState, mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
@@ -284,6 +285,12 @@ const {
   mainWindowHost,
   taskIpcScheduleValidationOptions
 } = platformCore
+// 出网守卫：必须在任何 Node/undici 出网之前装好。本行在模块加载期执行（早于下面的
+// `app.whenReady()`），导入阶段不发起网络请求；首个出网点都在 ready 之后：更新检查
+// （主窗出现后延迟 15 秒）、代理生效、模型/端点探测、产品启动链，以及第三方 SDK 的全局
+// fetch。`platformFetch` 本身走 Electron `net.fetch`（Chromium 栈），不经过 undici；这条
+// 守卫兜的是 Node 全局 fetch/undici、并且只兜 `setTypeOfService` 这一个系统调用。
+installSocketTypeOfServiceGuard({ log: appLog.log })
 async function refreshTaskStateAfterCommit(): Promise<void> {
   const state = await agentServices.state.getState()
   agentTaskSchedulerRuntimeService.syncFromState(state)
