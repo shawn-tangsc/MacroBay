@@ -1166,7 +1166,9 @@ mi: miText['zh-CN'],
               venueOnly: '仅 Deribit',
               scopeSentence: '规模只算 Deribit 一家交易所的未平仓合约，不含 CME、Binance 等平台的期权。',
               historyNote: '更早的到期没有规模记录：这个数从第一次有未平仓合约数的那次到期才开始有。',
-              sizeLabel: 'Deribit 到期名义规模',
+              /* 「当日合计」：这个数是当日日/周/月三档之和，标签必须跟数走。
+                 **不许**再写回「月度规模 / 月度到期规模」，那会把三档合计说成一个月的量。 */
+              sizeLabel: '当日合计',
               callsPuts: '看涨 {calls}% · 看跌 {puts}%',
               snapshot: '规模按 {time} 的未平仓合约数计算',
               caveat: '单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。',
@@ -1202,6 +1204,10 @@ mi: miText['zh-CN'],
                数（`+12`）。**读屏仍报真实条数**，走 `minicalMoreAria`（「另有 {count} 条」），`9+` 不进 aria。
                与 `minicalMore` 是两把键：不复用同一个键再塞条件（条件在渲染处判）。 */
             minicalMoreCapped: '9+',
+            /* 月级到期规模：这轮没读到「全部到期日的总持仓」时，这个月的到期不标重要性。
+               同一件事只有这一个出口：**全仓只有这一把键**（产品 v8 定稿），不许另立第二把，
+               也不许在别处再写一句同义的话。 */
+            minicalExpiryScale: { unavailable: '这轮没读到全部到期日的总持仓，所以这个月的到期没有标出哪些更重要。' },
             unifiedDay: { total: '当日共 {count} 条', grouped: '已按类型分组', groupCount: '{type} · {count} 条', empty: '当日暂无事件', timePending: '待定', more: '还有 {count} 条', loading: '加载中', incomplete: '未完整加载', back: '返回当日列表', storageUnavailable: '存储受限，已有数据保留', coverage: '读取范围：{months}（UTC 月，含网格相邻月）；官方每月最多 200 条' },
             calendarPanel: { title: '日历源', configure: '在数据源中配置', loading: '正在加载日历源…', unavailable: '当前面板没有可配置的日历源。', pending: '待接入', enabled: '已启用', disabled: '未启用' },
             market: { marketReadFailure: { 'input-invalid': '这次读取的请求没有通过校验，刷新一次会重新发起。', 'read-threw': '这次读取没有完成，可以重试。', 'too-large': '这段窗口的事件太多，这次没有读完，可以重试。', 'cursor-loop': '读取没有继续向前，已停下，可以重试。' }, refreshOutcome: { succeeded: '刷新成功', failed: '刷新失败', unattempted: '本次尚未刷新' }, refreshTrigger: { manual: '手动', automatic: '自动' }, attemptFailure: { 'input-invalid': '请求无效', 'credential-not-configured': '未配置凭据', 'response-unavailable': '来源未响应', 'archive-unavailable': '证据归档不可用', 'parse-unavailable': '解析受限', 'storage-unavailable': '存储不可用', 'storage-pressure': '存储受限' }, collectedAt: '数据采集于', retainedData: '显示上次数据', automaticRefresh: '每 {interval} 分钟自动更新', officialActual: '官方公布值', officialPrevious: '官方前值', sourceAdvanced: '该来源此后已更新；以下数值与时间属于上方那条观测。', linkedTimeOfficial: '日历时间：官方', linkedTimeProvider: '日历时间：Narwhal', linkedTimePending: '日历时间：待定', missingValue: '暂无', importance: { high: '高', medium: '中', low: '低', unrated: '未分级' }, importanceUnratedDetail: '未分级（这类事件我们还没有分级）', locale: 'zh' as const, refresh: '刷新市场日历', loading: '正在读取市场事件…', pending: '正在刷新市场日历…', completed: '市场日历已更新', partial: '部分来源失败，保留已有数据', unavailable: '刷新未完成，已有数据可能过期', queryUnavailable: '市场事件读取受限', settings: '管理市场日历来源', unknownCountry: '未知国家', consensus: '市场预期', surprise: '预期差', surpriseBeat: '超预期', surpriseMiss: '低于预期', surpriseInline: '符合预期', surpriseUnavailable: '无一致预期', surpriseNotComparable: '预期差不可比', providerPrevious: '前值（Narwhal）', providerActual: '公布值（Narwhal）', comparison: '暂不可比较',
@@ -3041,7 +3047,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               venueOnly: 'Deribit only',
               scopeSentence: 'The size counts open interest at Deribit only — it does not include options at CME, Binance or other venues.',
               historyNote: 'Earlier expiries have no size record: the figure goes back only to the first expiry with recorded open interest.',
-              sizeLabel: 'Deribit expiry notional',
+              /* `Day total`: the figure is the sum of the day, week and month buckets, so the label follows
+                 the number. Never write it back as "monthly size" / "monthly expiry notional". */
+              sizeLabel: 'Day total',
               callsPuts: 'Calls {calls}% · Puts {puts}%',
               snapshot: 'Size is calculated from open interest at {time}',
               caveat: 'Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.',
@@ -3066,6 +3074,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                Screen readers keep the real count through `minicalMoreAria` — `9+` never goes into aria.
                A separate key from `minicalMore`: never one key plus a condition. */
             minicalMoreCapped: '9+',
+            /* Month-level expiry size: when the total open interest across all expiries could not be read,
+               this month's expiries are not marked for importance. One outlet only: this is the single key
+               in the repository (product sign-off v8) — never a second key, never the same sentence elsewhere. */
+            minicalExpiryScale: { unavailable: 'The total open interest across all expiries was not available this round, so this month\'s expiries are not marked for importance.' },
             unifiedDay: { total: '{count} events today', grouped: 'Grouped by type', groupCount: '{type} · {count} events', empty: 'No events today', timePending: 'TBD', more: '{count} more', loading: 'Loading', incomplete: 'Partially loaded', back: 'Back to day list', storageUnavailable: 'Storage limited; existing data retained', coverage: 'Reading {months} (UTC months, including the grid\'s neighbouring months); up to 200 official events per month' },
             calendarPanel: { title: 'Calendar sources', configure: 'Configure in data sources', loading: 'Loading calendar sources…', unavailable: 'No calendar sources are available for this panel.', pending: 'Pending', enabled: 'Enabled', disabled: 'Disabled' },
             market: { marketReadFailure: { 'input-invalid': 'This read was rejected as invalid; refreshing sends it again.', 'read-threw': 'This read did not finish; you can retry.', 'too-large': 'This window holds more events than one read can finish; you can retry.', 'cursor-loop': 'The read stopped making progress and was cut off; you can retry.' }, refreshOutcome: { succeeded: 'Refresh succeeded', failed: 'Refresh failed', unattempted: 'Not refreshed this session' }, refreshTrigger: { manual: 'Manual', automatic: 'Automatic' }, attemptFailure: { 'input-invalid': 'Invalid request', 'credential-not-configured': 'No credential configured', 'response-unavailable': 'Source did not respond', 'archive-unavailable': 'Evidence archive unavailable', 'parse-unavailable': 'Parsing limited', 'storage-unavailable': 'Storage unavailable', 'storage-pressure': 'Storage limited' }, collectedAt: 'Data collected', retainedData: 'Showing previous data', automaticRefresh: 'Updates automatically every {interval} min', officialActual: 'Official actual', officialPrevious: 'Official previous', sourceAdvanced: 'This source has updated since; the figures and time below belong to the observation above.', linkedTimeOfficial: 'Calendar time: official', linkedTimeProvider: 'Calendar time: Narwhal', linkedTimePending: 'Calendar time: pending', missingValue: 'Unavailable', importance: { high: 'High', medium: 'Medium', low: 'Low', unrated: 'Unrated' }, importanceUnratedDetail: 'Unrated (we have not rated this kind of event yet)', locale: 'en' as const, refresh: 'Refresh market calendar', loading: 'Loading market events…', pending: 'Refreshing market calendar…', completed: 'Market calendar updated', partial: 'Some sources failed; existing data retained', unavailable: 'Refresh incomplete; existing data may be stale', queryUnavailable: 'Market events unavailable', settings: 'Manage market calendar source', unknownCountry: 'Unknown', consensus: 'Market consensus', surprise: 'Surprise', surpriseBeat: 'Above expectation', surpriseMiss: 'Below expectation', surpriseInline: 'In line', surpriseUnavailable: 'No consensus', surpriseNotComparable: 'Surprise not comparable', providerPrevious: 'Previous (Narwhal)', providerActual: 'Actual (Narwhal)', comparison: 'Not comparable yet',

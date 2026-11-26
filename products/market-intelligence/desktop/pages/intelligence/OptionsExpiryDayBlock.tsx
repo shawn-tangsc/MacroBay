@@ -18,8 +18,9 @@ import type { OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
  */
 export function OptionsExpiryDayBlock({ copy }: Readonly<{ copy: OptionsExpiryDayCopy }>): React.ReactElement {
   return <div className="mk-dayexpiry" data-day-expiry={copy.state}>
-    {/* 范围由**标签**承担（界面结论 §2.1：一个落点里「Deribit」只出现一次）：
-        标签「Deribit 到期名义规模」已经同时指名指标与交易所，不再并排一个来源位。 */}
+    {/* 覆盖范围**不**由标签承担（产品 2026-11-26 定稿：标签改「当日合计」，这个数是当日日/周/月
+        三档之和、必须跟数走）。交易所由 ⓘ 的范围句说一次——界面结论 §2.1 的「一个落点里只出现
+        一次」仍然成立，只是落点从标签挪进了 ⓘ；正文里不并排来源位。 */}
     <span className="mk-dayexpiry__label" data-day-expiry-label>{copy.label}</span>
     {(copy.legs ?? []).map((leg) => <span className="mk-dayexpiry__leg" key={leg.symbol} data-expiry-leg={leg.symbol}>
       <b>{leg.symbol}</b> {leg.amount ?? leg.word}

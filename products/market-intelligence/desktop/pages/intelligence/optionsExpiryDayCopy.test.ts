@@ -34,7 +34,7 @@ describe('options expiry day copy', () => {
       eth: { notionalUsd: 300_000_000, callShare: 0.4, putShare: 0.6 },
       totalNotionalUsd: 1_500_000_000
     })
-    expect(result.label).toBe('Deribit 到期名义规模')
+    expect(result.label).toBe('当日合计')
     expect(result.legs).toEqual([
       { symbol: 'BTC', amount: '$1.20B', share: '看涨 52% · 看跌 48%' },
       { symbol: 'ETH', amount: '$300M', share: '看涨 40% · 看跌 60%' }
@@ -98,15 +98,19 @@ describe('options expiry day copy', () => {
   })
 
   /**
-   * 覆盖范围在**详情**这一侧只出现一次（Chief 2026-11-25）：由规模标签自己指名交易所
-   * （「Deribit 到期名义规模」），不再并排一个来源位——两处都写会读成
-   * 「仅 Deribit ｜ Deribit 到期名义规模」。卡片那一侧才是来源位（那里没有标签）。
+   * 覆盖范围在**详情**这一侧只出现一次（Chief 2026-11-25），但落点变了：标签「当日合计」
+   * 不再指名交易所（产品 2026-11-26 定稿：这个数是当日日/周/月三档之和，标签必须跟数走），
+   * 交易所改由 ⓘ 的范围句（`scopeSentence`）说一次。所以判据从「标签里含 Deribit」改成
+   * 「ⓘ 里恰好一次、可见标签里零次，且同一块里没有独立来源位」——两处都写会读成
+   * 「仅 Deribit ｜ 当日合计」。卡片那一侧才是来源位（那里没有标签）。
    */
-  it('states the single-venue scope once, through the label, in every state', () => {
+  it('states the single-venue scope once, inside the help lines, in every state', () => {
     for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
       const block = copy({ state })
       expect(block.label, state).toBe(calendarText.optionsExpiry.sizeLabel)
-      expect(block.label, state).toContain('Deribit')
+      expect(block.label, state).not.toContain('Deribit')
+      // 恰好一次：范围句说「只算 Deribit 一家」，别处不再重复。
+      expect(block.helpLines.join('').split('Deribit').length - 1, state).toBe(1)
       expect(block, state).not.toHaveProperty('venue')
     }
   })
