@@ -173,15 +173,21 @@ export function createOptionSkewRuntime(deps: {
       stage = 'purge'
       sink.purge(utcDayOf(snapshot.observedAt))
       /**
-       * 一轮一行：链抓到几条、聚合出几行、真写进去几行、丢弃各多少。
+       * 一轮一行：链抓到几条、聚合出几行、真写进去几行、丢弃各多少——**两张表各说各的**。
        * 「拿到但算不出」与「算出来但没写」在这一行里是两个不同的数字，不再都表现为「跑完了」。
+       * 按档那张表的 `dropped` 必须出现在这里（Chief 2026-11-26 第 3 条）：`unknownPeriods` /
+       * `noContractSize` / `samePeriodDifferentInstant` 没有出口时，「源给什么档都照算、原值只进日志」
+       * 和「每轮能看出成因」两句都是空话——分母缺数时也只剩「全都没标」这一种现象。
        */
       const shortfall = written < aggregation.snapshots.length
+      const daysShortfall = daysWritten < daysAggregation.rows.length
       log({
-        level: shortfall ? 'warn' : 'info',
+        level: shortfall || daysShortfall ? 'warn' : 'info',
         message: `Options expiry round: chains=${snapshot.chains.map((chain) => chain.currency).join('+') || 'none'}`
           + ` aggregated=${aggregation.snapshots.length} written=${written}`
-          + ` dropped=${JSON.stringify(aggregation.dropped)}.`
+          + ` dropped=${JSON.stringify(aggregation.dropped)}`
+          + `; periods=${daysAggregation.rows.length} written=${daysWritten}`
+          + ` dropped=${JSON.stringify(daysAggregation.dropped)}.`
       })
     } catch (error) {
       // 错误原文必须留下：只有「失败了」这一句，等于把原因又藏回去一遍。

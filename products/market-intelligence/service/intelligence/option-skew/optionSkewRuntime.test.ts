@@ -213,4 +213,43 @@ describe('expiry snapshots from the same round (R46 §5)', () => {
     expect(writes).toEqual([])
     expect(failures).toEqual(['connection-unavailable'])
   })
+
+  it('puts the per-period dropped counts in the round log, not only the monthly ones', async () => {
+    // 闭集外的档（`quarter`）照算、缺面值的那条丢掉：两种成因都必须在这一行里看得见。
+    const oddInstruments = [
+      { instrumentName: 'BTC-27NOV26-60000-C', expiryMs: monthMs, strike: 60_000, optionType: 'call' as const,
+        contractSize: 1, settlementPeriod: 'quarter' },
+      { instrumentName: 'BTC-27NOV26-61000-C', expiryMs: monthMs, strike: 61_000, optionType: 'call' as const,
+        contractSize: 0, settlementPeriod: 'month' }
+    ]
+    const oddQuotes = [
+      { instrumentName: 'BTC-27NOV26-60000-C', markIv: 50, bidPrice: 0.01, askPrice: 0.02, openInterest: 10, underlyingPrice: 60_000 },
+      { instrumentName: 'BTC-27NOV26-61000-C', markIv: 50, bidPrice: 0.01, askPrice: 0.02, openInterest: 10, underlyingPrice: 60_000 }
+    ]
+    const logs: string[] = []
+    const { store } = memoryStore()
+    const runtime = createOptionSkewRuntime({
+      jobRuntime: jobRuntimeStub() as never,
+      store,
+      client: clientReturning({
+        state: 'available', instruments: oddInstruments, quotes: oddQuotes,
+        chains: [{ currency: 'BTC', instruments: oddInstruments, quotes: oddQuotes }],
+        missingCurrencies: ['ETH'], observedAt
+      }),
+      isEnabled: async () => true,
+      log: (entry) => { logs.push(entry.message) },
+      expirySnapshots: {
+        write: () => 0,
+        writeDays: (rows) => rows.length,
+        writeMonths: () => 0,
+        purge: () => 0
+      }
+    })
+    await runtime.run(NOW_MS)
+    const round = logs.find((message) => message.startsWith('Options expiry round:'))
+    expect(round, '每轮都要有一行：没有这一行，成因就没有出口').toBeDefined()
+    expect(round).toContain('periods=1')
+    expect(round).toContain('"quarter":1')
+    expect(round).toContain('"noContractSize":1')
+  })
 })
