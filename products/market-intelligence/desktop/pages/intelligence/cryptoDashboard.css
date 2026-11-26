@@ -214,14 +214,15 @@
   min-width: 0;
 }
 /* 图下那一行（用户 2026-11-24：三个名字 恐惧与贪婪 ｜ 极度恐惧 ｜ BTC 期权偏斜 同处一行）：
-   与图间距 6、行高 22、11/500 的格名 + ⓘ，右半再接读数。0/1/2/3–29/满窗都只有这一行，
+   与图间距 0（紧凑化后图内留白已收到 2，行盒自身还有 5.75 的空白，所以看起来仍有一点间隔）、
+   行高 22、11/500 的格名 + ⓘ，右半再接读数。0/1/2/3–29/满窗都只有这一行，
    所以各点数形态等高（卡高 257）。
    排法（界面 2026-11-24 定的四档间距）：**整行居中**，名称↔ⓘ 6、ⓘ↔读数 8、数值↔单位 4、
    读数↔方向尾巴 8；不额外加「·」——ⓘ 已经把名称与读数隔开，再加一个只是噪声。
    只有这张卡这样排（用户对这张卡点名），别拿它去改看板其他卡的「名称贴左、值顶右」。 */
 .mi-defensive-premium__col > .mi-defensive-premium__col-foot {
   grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0;
-  min-height: 22px; margin-top: 6px;
+  min-height: 22px; margin-top: 0;
   font-size: var(--font-meta); line-height: var(--line-meta);
 }
 /* 名称 + ⓘ 是一组（6），整组与读数之间由上面的 `gap: 8` 给。 */
@@ -260,7 +261,7 @@
 /* 卡的行间是 0（头栏要与图贴），所以结论句在别的行里自己带上距：12 是原来那档行间距。
    选择器带 `>` 只为压住上面 `.mi-crypto-dashboard p { margin: 0 }` 那条（它权重更高，
    只写 `.mi-defensive-premium__verdict` 会被清成 0——探针里量到结论句紧贴图底，就是这一条）。 */
-.mi-defensive-premium > .mi-defensive-premium__verdict { margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--mi-dashboard-line); color: var(--mi-dashboard-text); font-size: var(--font-body); line-height: var(--line-body); }
+.mi-defensive-premium > .mi-defensive-premium__verdict { margin: 6px 0 0; padding-top: 8px; border-top: 1px solid var(--mi-dashboard-line); color: var(--mi-dashboard-text); font-size: var(--font-body); line-height: var(--line-body); }
 .mi-defensive-premium__source-action { justify-self: start; }
 .mi-defensive-premium__direction { margin: 0; color: var(--mi-dashboard-text); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 图：ECharts 画在 canvas 容器里，外层 figure 定高定宽；读数行与图之间的 10 是列的第三行上距。 */

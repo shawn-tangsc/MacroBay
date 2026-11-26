@@ -209,9 +209,10 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           </div>
         </>}
 
-    {/* 结论行还没内容时先把位置留出来：换态时卡底不跳。卡上没有来源行——来源身份在卡头 ⓘ
-        与两格的格名（「BTC 期权偏斜（Deribit）」）上说，定稿 219 的组成里也没有那一行。 */}
-    {loading && wholeCardState === undefined ? <p className="mi-defensive-premium__verdict" aria-hidden="true">&nbsp;</p> : null}
+    {/* 结论块只在**命中规则**时出现（用户 2026-11-24）：数据不够、没命中规则就不渲染整块——
+        连上面那条分隔线与上距一起没有，卡高 214；有结论时 247。这是本卡唯一允许的两档高度。
+        所以加载中也不再放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
+        卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
     {verdict && !wholeCardState
       ? <p className="mi-defensive-premium__verdict" data-verdict>{fillLabelParams(dataText(verdict.key), verdict.params ?? {})}</p>
       : null}
@@ -266,32 +267,18 @@ function toGaugeState(section: SentimentOptionsCardResult['fearGreed'] | undefin
 }
 
 /**
- * The conclusion is a lookup, never a sentence built here. Order: an unreadable half explains
- * itself first; then a half without a value degrades the combination; only two usable halves earn
- * a combination sentence.
+ * 结论是一张查表结果，从不在这里拼句子。**只有命中规则时才有结果**（用户 2026-11-24）：
+ * 情绪档已知、偏斜方向确实判出来（走阔 / 收窄 / 走平）——两条都成立才出一句组合判断。
+ *
+ * 情绪缺失、偏斜读不到 / 未接入 / 点数不够 / 偏旧 / 断档，一律返回 `undefined`，卡上连结论块
+ * （含分隔线）都不渲染：那些情况本来就由各半自己的图位或格内状态说明，不许再补一句缺省话。
  */
 export function verdictPath(result: SentimentOptionsCardResult): { key: string; params?: Readonly<Record<string, string>> } | undefined {
-  const bucket = result.fearGreed.state === 'available' ? result.fearGreed.bucket : undefined
-  const side = bucket === undefined ? undefined : bucket === 'extreme-fear' || bucket === 'fear' ? 'fear' : bucket === 'neutral' ? 'neutral' : 'greed'
-  const direction = result.optionSkew.state === 'available' && result.optionSkew.direction.kind !== 'unknown'
-    ? result.optionSkew.direction.kind
-    : undefined
-
-  // 恐惧贪婪这一半没有读数——读不到、或者窗口内确实没有——都只说保费方向，并指出缺的是它。
-  // 「为什么缺」由那一格的行内说，结论不重复原因（PRD §5.3）。
-  if (result.fearGreed.state !== 'available') {
-    return { key: direction ? `${TEXT_PREFIX}.verdict.fgMissing.${direction}` : `${TEXT_PREFIX}.degraded.fearGreed` }
-  }
-  if (result.optionSkew.state === 'unavailable') {
-    return { key: side ? `${TEXT_PREFIX}.verdict.${side}.skewMissing` : `${TEXT_PREFIX}.degraded.skew` }
-  }
-  if (!side) return undefined
-  if (result.optionSkew.state !== 'available') return { key: `${TEXT_PREFIX}.verdict.${side}.skewMissing` }
-  const skewDirection = result.optionSkew.direction
-  if (skewDirection.kind !== 'unknown') return { key: `${TEXT_PREFIX}.verdict.${side}.${skewDirection.kind}` }
-  // 方向未知：一句话同时说档位与偏斜状态（界面 2026-11-24 的合并句），图下不再重复同一件事。
-  // `stale` 带源日：读者要知道「停在哪天」，这个日期只在这里出现一次。
-  return skewDirection.reason === 'stale'
-    ? { key: `${TEXT_PREFIX}.verdict.${side}.skewUnknown.stale`, params: { date: result.optionSkew.latestDay } }
-    : { key: `${TEXT_PREFIX}.verdict.${side}.skewUnknown.${skewDirection.reason}` }
+  if (result.fearGreed.state !== 'available') return undefined
+  if (result.optionSkew.state !== 'available') return undefined
+  const direction = result.optionSkew.direction.kind
+  if (direction === 'unknown') return undefined
+  const bucket = result.fearGreed.bucket
+  const side = bucket === 'extreme-fear' || bucket === 'fear' ? 'fear' : bucket === 'neutral' ? 'neutral' : 'greed'
+  return { key: `${TEXT_PREFIX}.verdict.${side}.${direction}` }
 }

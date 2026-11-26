@@ -369,7 +369,7 @@ describe('crypto intelligence dashboard', () => {
     // 这一行，各点数形态才等高。旧的那条「说明行」规则必须消失，否则 3–29 态又比满窗高一行。
     const footRule = cssBlock(styles, '.mi-defensive-premium__col > .mi-defensive-premium__col-foot {')
     expect(footRule).toContain('grid-row: 2')
-    expect(footRule).toContain('margin-top: 6px')
+    expect(footRule).toContain('margin-top: 0')
     expect(footRule).toContain('min-height: 22px')
     // 整行居中（用户 2026-11-24）：三格的名字不再「名称贴左、值顶右」。四档间距见下面两条。
     expect(footRule).toContain('justify-content: center')
@@ -395,10 +395,12 @@ describe('crypto intelligence dashboard', () => {
     // 中列图下没有行：那条规则整个消失，否则中列又会多出 22 高、卡高变两档。
     expect(styles).not.toContain('.mi-defensive-premium__col-foot--gauge {')
     expect(styles).not.toContain('.mi-defensive-premium__topbar-mid {')
-    // 卡的行间收成 0 之后，结论句与图之间那 8（界面 2026-11-24 从 12 收到 8）落在它自己的外边距上。
+    // 卡的行间是 0，结论块的上距与上内距都落在它自己身上：紧凑化后是 6 / 8（界面 2026-11-24 从 8 / 10 收）。
     // `.mi-crypto-dashboard p { margin: 0 }` 权重更高，选择器不带 `>` 会被清成 0（探针里量到结论句紧贴图底 192）。
     expect(cssBlock(styles, '.mi-defensive-premium > .mi-defensive-premium__verdict {'))
-      .toContain('margin: 8px 0 0')
+      .toContain('margin: 6px 0 0')
+    expect(cssBlock(styles, '.mi-defensive-premium > .mi-defensive-premium__verdict {'))
+      .toContain('padding-top: 8px')
   })
 
   it('fails closed instead of crashing when a legacy funding client has no history query', async () => {
@@ -1521,7 +1523,8 @@ describe('the defensive premium band', () => {
     expect(skew.textContent).not.toContain(productText['zh-CN'].pages.intelligence.portal.data.temporarilyUnavailable)
     // 「未接入」不许被当成坏数据：卡面不是整块错误态，左半的读数也照旧在。
     expect(band.querySelector('.state-view')).toBeNull()
-    expect(band.querySelector('[data-verdict]')).not.toBeNull()
+    // 没命中规则就没有结论块（用户 2026-11-24）：连那条分隔线一起不渲染，右半自己的「未接入」说明承担。
+    expect(band.querySelector('[data-verdict]')).toBeNull()
     // 仪表盘是独立的第一列，不在恐惧贪婪格里。
     expect(band.querySelector('.mi-defensive-premium__col[data-half="fear-greed"] [data-sentiment-gauge]')).toBeNull()
     expect(band.querySelector('[data-sentiment-gauge]')).not.toBeNull()
@@ -1558,9 +1561,8 @@ describe('the defensive premium band', () => {
     expect(cardInfoLabel).toBe(dashboardText.defensivePremium.titleInfoLabel)
     expect(new Set([cardInfoLabel, ...halfInfoLabels]).size).toBe(3)
 
-    // 结论在图下、跨全宽，按「恐惧档 + 偏斜缺失」查表，不在组件里拼句子。
-    const verdict = band.querySelector('[data-verdict]')!
-    expect(verdict.textContent).toBe(dashboardText.defensivePremium.verdict.fear.skewMissing)
+    // 偏斜未接入 = 没命中规则 = 没有结论块；卡上不留一句缺省话。
+    expect(band.querySelector('[data-verdict]')).toBeNull()
 
     // 样式：带是整行一条；内容行三列（112 + 两个 1fr），窄处靠 minmax 收缩，不会挤成负宽。
     expect(cssBlock(styles, '.mi-crypto-dashboard__defensive-premium-row {')).not.toContain('grid-template-columns')
@@ -1707,9 +1709,10 @@ describe('the defensive premium band', () => {
       })
     }
     const band = (await renderBand(emptyFearGreed)).querySelector('.mi-crypto-dashboard__defensive-premium-row')!
-    // 确实没有 ≠ 读不到：这一态不是整卡状态面，结论只说保费方向并指出缺恐惧贪婪，不写为什么缺。
+    // 确实没有 ≠ 读不到：这一态不是整卡状态面，左半自己的空态说明承担；情绪缺失 = 没命中规则 =
+    // 不出结论块（用户 2026-11-24），所以也不再写一句「缺恐惧贪婪」。
     expect(band.querySelector('.state-view')).toBeNull()
-    expect(band.querySelector('[data-verdict]')?.textContent).toBe(dashboardText.defensivePremium.verdict.fgMissing.steeper)
+    expect(band.querySelector('[data-verdict]')).toBeNull()
     // 读数尾巴（值 · 方向 · 窗口）在偏斜那一格图下名字行的右端（用户 2026-11-24），不在卡头里。
     expect(band.querySelector('.mi-defensive-premium__col-foot[data-half-foot="skew"]')?.textContent)
       .toContain(dashboardText.defensivePremium.skew.direction.steeper)
@@ -1742,17 +1745,13 @@ describe('the defensive premium band', () => {
     expect(band.querySelector('.mi-defensive-premium__col-foot[data-half-foot="skew"] .mi-defensive-premium__headline-tail')?.textContent)
       .toContain(dashboardText.defensivePremium.skew.unit)
 
-    // 「为什么没方向」只在结论行说一次（用户 2026-11-24）：图下不再有那句，说明行只报数量。
+    // 方向判不出来 = 没命中规则 = **整块结论都不渲染**（用户 2026-11-24），连「为什么没方向」那句
+    // 也不再出现在卡上：理由本来就在数据侧，卡面只承担能读出来的东西。
     expect(band.querySelector('[data-skew-direction]')).toBeNull()
-    expect(band.querySelector('[data-verdict]')?.textContent).toBe(
-      fillLabelParams(dashboardText.defensivePremium.verdict.fear.skewUnknown[reason], { date: '2026-08-04' })
-    )
-    // 同一件事只说一遍：整张卡里「还不够 5 天 / 数据停在 / 读数不连续」各只出现一次。
-    const repeated = ['还不够 5 天', '偏斜数据停在', '偏斜读数不连续']
-      .map(phrase => [phrase, band.textContent!.split(phrase).length - 1] as const)
-      .filter(([, count]) => count > 0)
-    expect(repeated.map(([phrase]) => phrase)).toHaveLength(1)
-    expect(repeated[0]![1]).toBe(1)
+    expect(band.querySelector('[data-verdict]')).toBeNull()
+    for (const phrase of ['还不够 5 天', '偏斜数据停在', '偏斜读数不连续', '不判方向']) {
+      expect(band.textContent).not.toContain(phrase)
+    }
   })
 
   it('says the count nowhere, and the reason once in the verdict', async () => {
@@ -1766,9 +1765,9 @@ describe('the defensive premium band', () => {
       expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
       expect(band.textContent).not.toContain('还差')
       expect(band.textContent).not.toContain('开始记录')
-      expect(band.textContent!.split('还不够 5 天').length - 1).toBe(1)
-      expect(band.querySelector('[data-verdict]')?.textContent)
-        .toBe(dashboardText.defensivePremium.verdict.fear.skewUnknown.insufficient)
+      // 方向未知（读数不够）时卡上一个字的结论都没有——连「还不够 5 天」也不写。
+      expect(band.textContent).not.toContain('还不够 5 天')
+      expect(band.querySelector('[data-verdict]')).toBeNull()
     }
   })
 
@@ -1917,14 +1916,15 @@ describe('the defensive premium band', () => {
       palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK
     })
     // 上留白 34 → 12（2026-11-22 重排：量程挪进行名，图里不再有那行字）；
-    // 下留白 26 → 24，与偏斜那张一致：两张图的日期行才在同一条线上（Chief 2026-11-23 量到差 4px）。
+    // 下留白 24 → 2（界面 2026-11-24 紧凑化）：那 24 里日期只用到一部分，剩下 23 全是空，
+    // 把图下名字推得离图 30 多。两张图仍是同一个 bottom，日期行才在同一条线上。
     // 右留白 28 → 16（界面 2026-11-24）：这张图右边没有刻度，只剩末位日期居中要约 15，28 那一截是白留的。
-    expect(option.grid).toMatchObject({ left: 32, right: 16, top: 12, bottom: 24 })
+    expect(option.grid).toMatchObject({ left: 32, right: 16, top: 12, bottom: 2 })
     // 两张图的右留白**不再同一套**：偏斜那张左边要留 32 给 `10.4` 这种四字符标签、右边仍是 28。
     // 同线判据只剩「左 + 下」——日期行对齐靠 bottom，左右两边的刻度需求本来就不同。
     const skewGrid = skewChartOption({ points: skewPoints(30), palette: CHART_PALETTE_FIXTURE, fonts: CHART_FONTS_FALLBACK })
       .grid as { left: number; right: number; bottom: number }
-    expect(skewGrid).toMatchObject({ left: 32, right: 28, bottom: 24 })
+    expect(skewGrid).toMatchObject({ left: 32, right: 28, bottom: 2 })
     expect(skewGrid.bottom).toBe((option.grid as { bottom: number }).bottom)
     expect(skewGrid.left).toBe((option.grid as { left: number }).left)
     // 净绘图宽（1040 下每格 420）：左 420 − 32 − 16 = 372、右 420 − 32 − 28 = 360。
@@ -2051,15 +2051,12 @@ describe('the defensive premium band', () => {
     const knownBand = known.querySelector('.mi-defensive-premium')!
     expect(knownBand.querySelector('[data-skew-direction="steeper"]')).not.toBeNull()
     expect(knownBand.querySelector('[data-verdict]')?.textContent).toBe(dashboardText.defensivePremium.verdict.fear.steeper)
-    expect(knownBand.querySelector('[data-verdict]')?.textContent)
-      .not.toBe(dashboardText.defensivePremium.verdict.fear.skewMissing)
 
-    // 方向未知时反过来也一样：结论说没方向，读数行里不许出现方向词（图上那句「不够 5 天」不算读数）。
+    // 方向未知时反过来也一样，而且更彻底（用户 2026-11-24）：读数行里没有方向词，结论块整块不出现。
     const unknown = await renderBand(skewClient({ kind: 'unknown', reason: 'insufficient' }, 5))
     const unknownBand = unknown.querySelector('.mi-defensive-premium')!
     expect(unknownBand.querySelector('.mi-defensive-premium__col-foot .mi-defensive-premium__headline-tail [data-skew-direction]')).toBeNull()
-    expect(unknownBand.querySelector('[data-verdict]')?.textContent)
-      .toBe(dashboardText.defensivePremium.verdict.fear.skewUnknown.insufficient)
+    expect(unknownBand.querySelector('[data-verdict]')).toBeNull()
   })
 
   it('names the direction with the 5-day window, and leaves one action in the header when not connected', async () => {
