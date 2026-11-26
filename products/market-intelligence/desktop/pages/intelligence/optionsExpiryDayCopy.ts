@@ -217,7 +217,16 @@ export type OptionsExpiryTierCopy = Readonly<{
   at: string
   /** 这一档的两条腿，顺序 BTC → ETH；缺标的价那一档没有腿。 */
   legs: readonly OptionsExpiryLeg[]
-  /** 这一档没有数时那一个词（与当日合计位同一个词）。 */
+  /**
+   * **这一档自己的数**：只有「契约没给按币种拆开的腿、但这一档确实有数」时才用它。
+   *
+   * 为什么不是「没有腿就写未提供」：腿缺席有两种原因——这一档真的缺标的价（那时 `word` 是
+   * 未提供），或者这一份投影没带上腿（旧主进程/旧消费端）。后者写「未提供」是把**我们没带到**说成
+   * **源没给**，正是「没有」与「拿不到」必须分开的那条。这时至少这一档的规模是有的，就照出它，
+   * 不再声称那两条腿怎么回事。
+   */
+  amount?: string
+  /** 这一档确实没有数时那一个词（与当日合计位同一个词）。 */
   word?: string
   helpLines: readonly string[]
 }>
@@ -232,7 +241,11 @@ export function optionsExpiryTierCopy(
   const row = day.series?.find((candidate) => candidate.tier === tier)
   if (row === undefined) return undefined
   const legs = [row.btc, row.eth].filter((leg): leg is OptionsExpiryLeg => leg !== undefined)
-  const word = legs.length === 0 ? resolveKey(`${optionsExpiryCopyBase}.notProvided`) : undefined
+  // 有腿就出两条腿；没腿时**能出多少出多少**：这一档有数就出那个数，只有它确实没数时才说「未提供」。
+  const amount = legs.length > 0 ? undefined : row.amount
+  const word = legs.length > 0 || amount !== undefined
+    ? undefined
+    : row.word ?? resolveKey(`${optionsExpiryCopyBase}.notProvided`)
   return {
     tier: row.tier,
     label: row.label,
@@ -240,6 +253,7 @@ export function optionsExpiryTierCopy(
     at: row.at,
     legs,
     helpLines: day.helpLines,
+    ...(amount === undefined ? {} : { amount }),
     ...(word === undefined ? {} : { word })
   }
 }

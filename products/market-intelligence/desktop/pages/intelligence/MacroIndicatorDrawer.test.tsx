@@ -16,6 +16,8 @@ import type { PolicyPathReading } from '../../../service/intelligence/policy-pat
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
+/** 从一句渲染后的时刻里取「时:分」：列表行只有时分，详情还带日期与偏移，比的是同一个时:分。 */
+const clockOf = (rendered: string): string | undefined => /\b\d{2}:\d{2}\b/u.exec(rendered)?.[0]
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined
@@ -582,6 +584,12 @@ describe('key-indicator drawer', () => {
     expect(detail?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 40% · 看跌 60%')
     expect(detail?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$20M')
     expect(detail?.textContent ?? '').not.toContain('$7.60B')
+    // **同一个到期日一个时刻**：详情「到期时刻」里的时分与列表行逐字相同（北京都是 16:00），
+    // 不再是「列表 16:00、详情 08:00 GMT」那种自相矛盾。详情多出日期与 GMT+8 是给抽屉用的
+    // 日期语境，时分不是第二个写法。
+    const rowClock = rows[1]?.querySelector('.mi-economic-calendar__event-time')?.textContent
+    expect(rowClock).toBe('16:00')
+    expect(clockOf(detail?.querySelector('[data-expiry-tier-at]')?.textContent ?? '')).toBe(rowClock)
 
     // Esc 只关这一层，焦点回到刚才点的那一行。
     const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
@@ -592,6 +600,34 @@ describe('key-indicator drawer', () => {
     await act(async () => panel.dispatchEvent(escape))
     expect(document.body.querySelector('[data-expiry-tier-detail]'), 'Esc 要关掉档位详情').toBeNull()
     expect(document.activeElement, '焦点要回到被点的那一行').toBe(rows[1])
+  })
+
+  /**
+   * 换时区，列表行与详情**一起变**（用户 2026-11-26：同一件事不许两个时刻）。
+   * 纽约读 08:00Z 是 03:00：列表写 03:00，详情也得写 03:00，不是写死 UTC 的 08:00。
+   */
+  it('renders the tier instant in the reader time zone, same as the list row', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      timeZone: 'America/New_York',
+      readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [{ period: 'day', scheduledAt: at, state: 'available', notionalUsd: 700_000_000,
+          btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 } }]
+      })
+    })
+    const row = document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!
+    const rowClock = row.querySelector('.mi-economic-calendar__event-time')?.textContent
+    expect(rowClock).toBe('03:00')
+    await act(async () => { row.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')
+    expect(clockOf(detail?.querySelector('[data-expiry-tier-at]')?.textContent ?? '')).toBe(rowClock)
+    // 快照时刻同样按读者时区：11-12T08:00Z 在纽约是 03:00。
+    expect(detail?.textContent ?? '').toContain('03:00')
+    expect(detail?.textContent ?? '').not.toContain('08:00 GMT')
   })
 
   /**

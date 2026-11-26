@@ -5,7 +5,8 @@ import { calendarNamesFor } from '../../../service/intelligence/macro-calendar/m
 import { optionsExpirySchedulePolicy } from '../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import { productText } from '../../shared/i18n/productText'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
-import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy } from './optionsExpiryDayCopy'
+import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy,
+  type OptionsExpiryDayCopy } from './optionsExpiryDayCopy'
 
 /**
  * 期权到期那一行的取键与数字：四态各出各的词，`available` 才出两条腿。
@@ -317,6 +318,26 @@ describe('options expiry tier copy', () => {
 
   it('has no tier copy for a tier this day does not have', () => {
     expect(optionsExpiryTierCopy(day, 'daily', resolveKey, formatInstant)).toBeUndefined()
+  })
+
+  /**
+   * 腿缺席有两种原因，界面不许把它们说成同一件事：这一档**真的缺标的价**（→ 未提供），
+   * 或者这一份投影**没带上按币种的腿**（旧主进程 / 旧消费端）——后者这一档的规模是有的，
+   * 就照出那个数，别把「我们没带到」说成「源没给」（用户 2026-11-26 真机上正好撞到这一种）。
+   */
+  it('shows the tier figure, not "not provided", when the row carried no split legs', () => {
+    // 直接构造**当日那块的文案**（`OptionsExpiryTierCopy` 的入参就是它）：不经过契约条目，
+    // 因为这一条钉的是「渲染侧怎么对待没有分币腿的行」，不是「契约允不允许这种形状」。
+    const unsplit: OptionsExpiryDayCopy = {
+      state: 'available', label: 'Deribit 当日合计', helpLines: [],
+      legs: [{ symbol: 'BTC', amount: '$6.00B' }, { symbol: 'ETH', amount: '$1.00B' }],
+      series: [{ tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly,
+        at: '2026-12-04T08:00:00.000Z', amount: '$1.88B' }]
+    }
+    const tier = optionsExpiryTierCopy(unsplit, 'weekly', resolveKey, formatInstant)
+    expect(tier?.legs).toEqual([])
+    expect(tier?.amount).toBe('$1.88B')
+    expect(tier?.word).toBeUndefined()
   })
 
   it('keeps the word, not a zero, when the tier has no underlying price', () => {

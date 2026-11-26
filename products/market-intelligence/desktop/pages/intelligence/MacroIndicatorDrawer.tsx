@@ -179,9 +179,15 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    */
   /** 点开的那一档（档位详情）：`undefined`＝没点开。 */
   const [detailTier, setDetailTier] = useState<OptionsExpiryTierCopy | undefined>(undefined)
+  /**
+   * 到期相关的时刻一律按**读者的设置时区**渲染：同一个到期日，列表行说 16:00、详情就得说 16:00。
+   * 以前这里写死 UTC ——详情「08:00 GMT」、列表「16:00」，同一件事两个时刻（用户 2026-11-26）。
+   * 快照时刻同理；存储值仍是 UTC，这里只换显示。
+   */
+  const formatExpiryInstant = (instant: string): string => formatShellCompactInstant(instant, { timeZone, locale })
   // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话与各档行。
   const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
-    (key) => resolveProductTextKey(locale, key), (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }), selectedDay)
+    (key) => resolveProductTextKey(locale, key), formatExpiryInstant, selectedDay)
   const dayGroupsList = useMemo(() => dayGroups(dayEvents, selectedDay, timeZone, text.mkDay.sequence,
     // 「其余 N 条」：三级、未分级与无分级的事件都在这一组，默认折叠。
     (count) => text.mkDay.restGroup.replace('{count}', String(count)),
@@ -451,7 +457,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 onSelect={(item) => selectEvent(item.source === 'market' ? item.event : undefined)}
                 onSelectTier={(item) => setDetailTier(expiryCopy === undefined ? undefined
                   : optionsExpiryTierCopy(expiryCopy, item.tier, (key) => resolveProductTextKey(locale, key),
-                    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale })))}
+                    formatExpiryInstant))}
               />
             </>
             : <LoadingState label={calendarText.unifiedDay.loading} minHeight={160} />}

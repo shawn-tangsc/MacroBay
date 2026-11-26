@@ -15,6 +15,10 @@ const row = (overrides: Partial<OptionsExpiryPeriodRow> = {}): OptionsExpiryPeri
   notionalUsd: 6_000_000, state: 'available', contracts: 4, ...overrides
 } as OptionsExpiryPeriodRow)
 
+/** 一档的金额与两条腿（只在「有数」那一支才有）：两种契约形状都能编译，用例不必各写一份收窄。 */
+const figureOf = (item: { state: string; notionalUsd?: number }): number | undefined =>
+  item.state === 'available' ? item.notionalUsd : undefined
+
 const round = (overrides: Partial<OptionsExpiryRoundSummary> = {}): OptionsExpiryRoundSummary => Object.freeze({
   observedAt, totalNotionalUsd: 30_000_000, state: 'available', scopeRowCount: 2, ...overrides
 } as OptionsExpiryRoundSummary)
@@ -75,7 +79,7 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
       expect(entry?.state).toBe('available')
       // 每档一个数：月档是两币合并（6M + 0.5M），周/日各一档。
       // 顺序按各档的到期瞬时（契约那个序），不是档位大小：周 12-18 → 日 12-24 → 月 12-25。
-      expect(entry?.series?.map((item) => ({ p: item.period, n: item.notionalUsd }))).toEqual([
+      expect(entry?.series?.map((item) => ({ p: item.period, n: figureOf(item) }))).toEqual([
         { p: 'week', n: 3_300_000 },
         { p: 'day', n: 1_150_000 },
         { p: 'month', n: 6_500_000 }
@@ -84,7 +88,7 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
       expect(entry?.totalNotionalUsd).toBe(10_950_000)
       expect(entry?.btc?.notionalUsd).toBe(10_000_000)
       expect(entry?.eth?.notionalUsd).toBe(950_000)
-      const seriesSum = (entry?.series ?? []).reduce((total, item) => total + (item.notionalUsd ?? 0), 0)
+      const seriesSum = (entry?.series ?? []).reduce((total, item) => total + (figureOf(item) ?? 0), 0)
       expect(seriesSum).toBe(entry?.totalNotionalUsd)
     } finally { storage.close() }
   })
@@ -103,13 +107,14 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
     try {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
       const week = entry?.series?.find((item) => item.period === 'week')
-      expect(week?.notionalUsd).toBe(3_300_000)
-      expect(week?.btc?.notionalUsd).toBe(3_000_000)
-      expect(week?.eth?.notionalUsd).toBe(300_000)
+      if (week?.state !== 'available') throw new Error('expected an available week tier')
+      expect(week.notionalUsd).toBe(3_300_000)
+      expect(week.btc?.notionalUsd).toBe(3_000_000)
+      expect(week.eth?.notionalUsd).toBe(300_000)
       // 占比各自现算：BTC 20/50，ETH 12/30。
-      expect(week?.btc?.callShare).toBeCloseTo(0.4, 10)
-      expect(week?.eth?.callShare).toBeCloseTo(0.4, 10)
-      expect((week?.btc?.notionalUsd ?? 0) + (week?.eth?.notionalUsd ?? 0)).toBe(week?.notionalUsd)
+      expect(week.btc?.callShare).toBeCloseTo(0.4, 10)
+      expect(week.eth?.callShare).toBeCloseTo(0.4, 10)
+      expect((week.btc?.notionalUsd ?? 0) + (week.eth?.notionalUsd ?? 0)).toBe(week.notionalUsd)
     } finally { storage.close() }
   })
 
@@ -151,7 +156,7 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
       expect(entry?.series?.map((item) => item.period)).toEqual(['month', 'week'])
       expect(entry?.series?.[0]).toMatchObject({ state: 'available', notionalUsd: 6_500_000 })
       expect(entry?.series?.[1]).toMatchObject({ state: 'available', notionalUsd: 1_100_000 })
-      const sum = (entry?.series ?? []).reduce((total, item) => total + (item.notionalUsd ?? 0), 0)
+      const sum = (entry?.series ?? []).reduce((total, item) => total + (figureOf(item) ?? 0), 0)
       expect(Math.abs(sum - (entry?.totalNotionalUsd ?? 0))).toBeLessThanOrEqual(1)
     } finally { storage.close() }
   })
