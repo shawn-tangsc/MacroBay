@@ -72,8 +72,11 @@ export function defaultDayFor(month: string, eventDays: ReadonlySet<string>, tod
  * 用户要的是「重点一眼看到」，不是把每种类型都排一次序。事件在「接下来要看的」里按高重要性单独列。
  */
 export type DayGroup = Readonly<{
-  /** 组键（同时也是 `data-calendar-group` 的值）：`expiry` / `tier-1` / `tier-2` / `high-events` / `rest`。 */
-  key: 'expiry' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
+  /**
+   * 组键（同时也是 `data-calendar-group` 的值）：`options-expiry` / `tier-1` / `tier-2` / `high-events` / `rest`。
+   * 用 `options-expiry` 而不是 `expiry`：界面设计结论文档 §2.3 写的就是这个词，文档与代码一个字母都不许差。
+   */
+  key: 'options-expiry' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
   title: string
   items: readonly CalendarDayItem[]
   /** 「其余」默认收起：一屏先看到重点。 */
@@ -137,7 +140,7 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
     && !highEvents.includes(event))
   const groups: DayGroup[] = []
   // 到期组排在最上面：读者先看到「今天/这天到期多少」，再看指标。
-  if (expiry.length > 0) groups.push({ key: 'expiry', title: expiryTitle(expiry.length), items: expiry.map(toItem) })
+  if (expiry.length > 0) groups.push({ key: 'options-expiry', title: expiryTitle(expiry.length), items: expiry.map(toItem) })
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
   if (highEvents.length > 0) {

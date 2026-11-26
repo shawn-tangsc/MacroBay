@@ -121,7 +121,7 @@ it('lists the options-expiry row as its own first group, and in no other group',
   const tier1 = event({ eventKey: 't1', eventNameKey: 'US.CPI.NSA.YOY' })
   const result = groups([highEvent, expiry, tier1])
 
-  expect(result.map((group) => group.key)).toEqual(['expiry', 'tier-1', 'high-events'])
+  expect(result.map((group) => group.key)).toEqual(['options-expiry', 'tier-1', 'high-events'])
   expect(result[0]!.title).toBe('期权到期 1 条')
   // 高重要性组里只剩那一条讲话；到期行不在里面。
   expect(result[2]!.items.map((item) => item.key)).toEqual(['h1'])

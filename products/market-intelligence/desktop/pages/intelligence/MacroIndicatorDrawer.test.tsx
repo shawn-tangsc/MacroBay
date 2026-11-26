@@ -344,13 +344,13 @@ describe('key-indicator drawer', () => {
     // 另外两条照旧在高重要性里，说明这一组本身还在。
     expect(high?.textContent ?? '').toContain('法国 11 月 CPI 年率')
     expect(high?.textContent ?? '').not.toContain('期权月度到期')
-    const expiryGroup = document.body.querySelector('[data-calendar-group="expiry"]')
+    const expiryGroup = document.body.querySelector('[data-calendar-group="options-expiry"]')
     expect(expiryGroup?.textContent).toContain('期权月度到期')
     // 组标题与其它组同格式：`期权到期 · 1 条`。
     expect(expiryGroup?.querySelector('[data-calendar-group-title]')?.textContent
       ?? expiryGroup?.textContent ?? '').toContain('期权到期 · 1 条')
     // 排在最上面：它是这一列的第一组。
-    expect(groups[0]?.getAttribute('data-calendar-group')).toBe('expiry')
+    expect(groups[0]?.getAttribute('data-calendar-group')).toBe('options-expiry')
   })
 
   it('draws both legs and their call/put split, and never the card total', async () => {
