@@ -28,16 +28,26 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
  */
 
 /**
- * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`。
+ * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`（宽度四档之一）
+ * + `push: false`（不推开相邻抽屉）。
  *
- * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘。
- * 只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定，不在这条常量里顺手做。
+ * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘、
+ * 都不推走下面那只主抽屉。只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定。
  *
- * `side` 与 `mode` 现在是**两根轴**（架构师 `3f7b70329`）：早先 `side` 只许写在 `inline` 分支里、
- * `modal` 一律右置，`<Drawer mode="modal" side="left" />` 会被静默丢掉。拆开之后左置浮层才有遮罩。
+ * `side` 是几何轴、`mode` 是语义轴，两者正交：两种模式都能左置（`<Drawer mode="modal" side="left" />`
+ * 就是这一档的用法），所以这里没有「只在某种模式下才生效」的项。
  */
 export const CalendarDetailPanelPolicy = Object.freeze({
-  mode: 'modal' as const, side: 'left' as const, size: 'large' as const
+  mode: 'modal' as const, side: 'left' as const, size: 'large' as const,
+  /**
+   * **不推开相邻抽屉**：这一层是挂在别人的抽屉/页面上开的子层，antd 默认会把它下面那只主抽屉
+   * 推 180px（屏幕上就是左边内容被推走一截）。架构师 `3f7b70329` 交接项点名的就是这里。
+   *
+   * 收进这一档，而不是让两个调用点各写一份：喊一声「详情层」就该得到这个行为，
+   * 将来多一个入口也不会忘。外层 `MacroIndicatorDrawer` 自己的 `push={false}` 是另一件事
+   * （它自己不推开平台别的面板），别混。
+   */
+  push: false as const
 })
 
 /** One title for both entry points (this page and the dashboard's calendar card). */
@@ -52,22 +62,20 @@ const SHOWING_KEY = 'ui.panel.showing' as const
 /** 播报去抖：连点三条只播最后一条。 */
 const ANNOUNCE_DEBOUNCE_MS = 400
 
-export function CalendarInspector({ open, contentId, when, onClose, returnFocusTo, push, children }: {
+export function CalendarInspector({ open, contentId, when, onClose, returnFocusTo, children }: {
   open: boolean
   contentId?: string
   when?: string
   onClose: () => void
   /**
    * 焦点归还：抽屉关闭时把焦点还给「被点的那一行」。**由宿主给**——那一行在本页是日历的行，
-   * 在看板是卡上的行，抽屉不猜。不给就只关闭（`inline` 本来也不抢焦点）。
+   * 在看板是卡上的行，抽屉不猜。不给就只关闭。
    */
   returnFocusTo?: (contentId: string) => HTMLElement | null
-  /** 不推开相邻抽屉（antd 默认推 180px）。嵌套在别人的 React 树里时必须传 `false`。 */
-  push?: boolean | { distance?: number }
   children: ReactNode
 }): ReactElement | null {
   const resolveText = useProductTextKey()
-  // 播报：`inline` 不移动焦点，读屏就收不到「内容变了」，所以由抽屉自己播一句，只播标题与时刻。
+  // 播报：焦点移进面板时读屏未必会念「内容换了」，所以由抽屉自己播一句，只播标题与时刻。
   // 按 `contentId` 判重（标题只用来播）：同一场会议一天两行，按标题判重就会漏播。
   const [announcement, setAnnouncement] = useState('')
   const announcedId = useRef<string | null>(null)
@@ -118,7 +126,7 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
         resolveText={resolveText}
         side={CalendarDetailPanelPolicy.side}
         size={CalendarDetailPanelPolicy.size}
-        {...(push === undefined ? {} : { push })}
+        push={CalendarDetailPanelPolicy.push}
         titleKey={DETAIL_TITLE_KEY}>
         {/* 只给读屏：视觉上不占位，也不该被发现「这里多了一行」。 */}
         <span aria-live="polite" className="drawer__sr-only" role="status">{announcement}</span>

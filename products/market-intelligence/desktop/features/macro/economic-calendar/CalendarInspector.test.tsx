@@ -44,6 +44,9 @@ it('opens the platform drawer as a modal: a full-window mask, and clicking it cl
     // **位置留在左缘**（架构师 `3f7b70329` 把几何轴与语义轴拆开之后，modal 也能左置）：
     // 遮罩与左置不再互相排斥，判据是「有遮罩」+「在左」+「宽度不变」三件同时成立。
     expect(props.side).toBe('left')
+    // **不推开下面的主抽屉**（架构师 `3f7b70329` 交接项）：antd 对嵌套抽屉默认把父级推 180px，
+    // 真机上就是左边内容被推走一截。这一项收在形态常量里，两个入口都不会忘。
+    expect(props.push, '详情子层必须交 push=false').toBe(false)
     expect(props.contentPadding).toBe('flush')
     expect(props.header).toBe('titled')
     expect(props.titleKey).toBe('pages.intelligence.portal.calendar.details.title')

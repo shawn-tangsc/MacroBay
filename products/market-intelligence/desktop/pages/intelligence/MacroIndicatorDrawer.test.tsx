@@ -289,6 +289,34 @@ describe('key-indicator drawer', () => {
   })
 
   /**
+   * 一次 Esc 只关**详情这一层**，主抽屉还开着（架构师 `3f7b70329` 交接项）。
+   *
+   * 两层都是平台抽屉（`modal`），Esc 若一起关掉两层，读者点错一下就退回看板；
+   * 判据用结构性的：关之前两只 `.drawer--modal`，关之后只剩一只，且剩下的那只里还有迷你月历。
+   */
+  it('closes only the detail layer on Escape, leaving the indicator drawer open', async () => {
+    const tiered = [dayEvent('e-cpi', '10月消费者物价指数(年率)', '2026-11-13T13:30:00.000Z', { measureKeys: ['US.CPI.NSA.YOY'] })]
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => tiered })
+    const row = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.mk-col-r button[data-calendar-row]'))
+      .find(candidate => (candidate.getAttribute('aria-label') ?? '').includes('消费者物价指数'))!
+    await act(async () => row.click())
+    expect(document.body.querySelector('[data-calendar-detail-container]')).not.toBeNull()
+    expect(document.body.querySelectorAll('.drawer--modal')).toHaveLength(2)
+    // Esc 打在详情那只面板上（antd 把面板 portal 到 body；rc-drawer 读 `event.keyCode`，
+    // 不是 `key`——两个都带上，否则事件到了也不关）。
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    const panel = layers[layers.length - 1] as HTMLElement
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(escape, 'keyCode', { value: 27 })
+    Object.defineProperty(escape, 'which', { value: 27 })
+    await act(async () => panel.dispatchEvent(escape))
+    expect(document.body.querySelector('[data-calendar-detail-container]'), '详情这一层要关掉').toBeNull()
+    const remaining = document.body.querySelectorAll('.drawer--modal')
+    expect(remaining, '主抽屉不许跟着关').toHaveLength(1)
+    expect(remaining[0]!.querySelector('.mk-minical'), '剩下的是指标抽屉').not.toBeNull()
+  })
+
+  /**
    * 用户 2026-11-26 改口：详情抽屉外要遮罩，而且**背后的指标抽屉不许再能被点**。
    *
    * 判据是结构性的：详情那只抽屉的根节点排在指标抽屉之后（同为 antd 默认层级，后插入的在上），
@@ -587,6 +615,27 @@ describe('key-indicator drawer', () => {
    * 当日列表那一行只留时刻 + 标题，金额、占比、ⓘ 全撤；点开事件详情才看到这一块。
    * 「同一天只许一行」因此仍然成立——列表一行，数字只在详情。
    */
+  /**
+   * **详情打开时主抽屉不许被推开**（Chief 2026-11-26）。
+   *
+   * 机制（rc-drawer）：被推的距离取的是**被推那只抽屉自己**的 `pushDistance`——子抽屉打开时会
+   * 通知父抽屉「push」，父抽屉按**自己的** `push` 值平移。所以这条判据钉的是外层抽屉：它的
+   * `push={false}` 一旦被拿掉，详情一开主抽屉就会 `translateX(-180px)`（实测矩阵：外层默认 +
+   * 内层默认 → -180px；外层 false → 不推；内层 false + 外层默认 → 仍然 -180px）。
+   */
+  it('does not shift the indicator drawer when the event detail opens', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    const row = document.body.querySelector<HTMLElement>('button[data-market-event]')
+    await act(async () => { row?.click() })
+    await act(async () => { await Promise.resolve() })
+    // 详情确实开了。
+    expect(document.body.querySelector('[data-day-expiry]')).not.toBeNull()
+    const shifted = [...document.body.querySelectorAll<HTMLElement>('.ant-drawer-content-wrapper')]
+      .filter((wrapper) => /translate[XY]?\(/.test(wrapper.getAttribute('style') ?? ''))
+    expect(shifted).toHaveLength(0)
+  })
+
   it('keeps the notional out of the day list and shows it in the event detail', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({
@@ -1350,3 +1399,4 @@ it('renders the injected calendar block above the day list, without reading the 
   // 顺序：块在前、列表在后（同一个滚动区里）。
   expect(injected!.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
+
