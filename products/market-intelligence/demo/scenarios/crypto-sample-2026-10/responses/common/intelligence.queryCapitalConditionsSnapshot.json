@@ -326,135 +326,170 @@
       "observedAt": "2026-10-27T09:24:59.689Z",
       "verifiedAt": "2026-10-27T09:41:37.501Z",
       "currentUsd": 253033903673.40137,
-      "change1dUsd": -843904300.6185608,
-      "change1dPercent": -0.3324056983763307,
-      "change7dUsd": -2075176969.677063,
-      "change7dPercent": -0.8134469241337711,
-      "change30dUsd": -5877104441.189636,
-      "change30dPercent": -2.269932238102637,
+      "change1dUsd": -857000000.0,
+      "change1dPercent": -0.33754655546951867,
+      "change7dUsd": -2088000000.0,
+      "change7dPercent": -0.8184322748990571,
+      "change30dUsd": -5890000000.0,
+      "change30dPercent": -2.2747996289401944,
       "dailyFlows": [
         {
+          "tradingDate": "2026-09-26",
+          "netFlowUsd": 0,
+          "totalUsd": 258923903673.40137
+        },
+        {
           "tradingDate": "2026-09-27",
-          "netFlowUsd": 93593149
+          "netFlowUsd": -94434774,
+          "totalUsd": 258829468899.40137
         },
         {
           "tradingDate": "2026-09-28",
-          "netFlowUsd": 1380422238
+          "netFlowUsd": -294434783,
+          "totalUsd": 258535034116.40137
         },
         {
           "tradingDate": "2026-09-29",
-          "netFlowUsd": -209514974
+          "netFlowUsd": -134434783,
+          "totalUsd": 258400599333.40137
         },
         {
           "tradingDate": "2026-09-30",
-          "netFlowUsd": -59816622
+          "netFlowUsd": 25565217,
+          "totalUsd": 258426164550.40137
         },
         {
           "tradingDate": "2026-10-01",
-          "netFlowUsd": -491374603
+          "netFlowUsd": -234434783,
+          "totalUsd": 258191729767.40137
         },
         {
           "tradingDate": "2026-10-02",
-          "netFlowUsd": 796084831
+          "netFlowUsd": -74434783,
+          "totalUsd": 258117294984.40137
         },
         {
           "tradingDate": "2026-10-03",
-          "netFlowUsd": 371681240
+          "netFlowUsd": -214434783,
+          "totalUsd": 257902860201.40137
         },
         {
           "tradingDate": "2026-10-04",
-          "netFlowUsd": 86578310
+          "netFlowUsd": -114434783,
+          "totalUsd": 257788425418.40137
         },
         {
           "tradingDate": "2026-10-05",
-          "netFlowUsd": 234929831
+          "netFlowUsd": -254434783,
+          "totalUsd": 257533990635.40137
         },
         {
           "tradingDate": "2026-10-06",
-          "netFlowUsd": 455112279
+          "netFlowUsd": -54434783,
+          "totalUsd": 257479555852.40137
         },
         {
           "tradingDate": "2026-10-07",
-          "netFlowUsd": 136469678
+          "netFlowUsd": -274434783,
+          "totalUsd": 257205121069.40137
         },
         {
           "tradingDate": "2026-10-08",
-          "netFlowUsd": -572541398
+          "netFlowUsd": -154434783,
+          "totalUsd": 257050686286.40137
         },
         {
           "tradingDate": "2026-10-09",
-          "netFlowUsd": -736919175
+          "netFlowUsd": -34434783,
+          "totalUsd": 257016251503.40137
         },
         {
           "tradingDate": "2026-10-10",
-          "netFlowUsd": -617305353
+          "netFlowUsd": -334434783,
+          "totalUsd": 256681816720.40137
         },
         {
           "tradingDate": "2026-10-11",
-          "netFlowUsd": 94348917
+          "netFlowUsd": -84434783,
+          "totalUsd": 256597381937.40137
         },
         {
           "tradingDate": "2026-10-12",
-          "netFlowUsd": 219529578
+          "netFlowUsd": -244434783,
+          "totalUsd": 256352947154.40137
         },
         {
           "tradingDate": "2026-10-13",
-          "netFlowUsd": -186070982
+          "netFlowUsd": -144434783,
+          "totalUsd": 256208512371.40137
         },
         {
           "tradingDate": "2026-10-14",
-          "netFlowUsd": -4573351
+          "netFlowUsd": -224434783,
+          "totalUsd": 255984077588.40137
         },
         {
           "tradingDate": "2026-10-15",
-          "netFlowUsd": -585762579
+          "netFlowUsd": -64434783,
+          "totalUsd": 255919642805.40137
         },
         {
           "tradingDate": "2026-10-16",
-          "netFlowUsd": -314506762
+          "netFlowUsd": -304434783,
+          "totalUsd": 255615208022.40137
         },
         {
           "tradingDate": "2026-10-17",
-          "netFlowUsd": -333676087
+          "netFlowUsd": -104434783,
+          "totalUsd": 255510773239.40137
         },
         {
           "tradingDate": "2026-10-18",
-          "netFlowUsd": -214386336
+          "netFlowUsd": -264434783,
+          "totalUsd": 255246338456.40137
         },
         {
           "tradingDate": "2026-10-19",
-          "netFlowUsd": -31185720
+          "netFlowUsd": -124434783,
+          "totalUsd": 255121903673.40137
         },
         {
           "tradingDate": "2026-10-20",
-          "netFlowUsd": -883737752
+          "netFlowUsd": -170166665,
+          "totalUsd": 254951737008.40137
         },
         {
           "tradingDate": "2026-10-21",
-          "netFlowUsd": -199503830
+          "netFlowUsd": -320166667,
+          "totalUsd": 254631570341.40137
         },
         {
           "tradingDate": "2026-10-22",
-          "netFlowUsd": 149144116
+          "netFlowUsd": -190166667,
+          "totalUsd": 254441403674.40137
         },
         {
           "tradingDate": "2026-10-23",
-          "netFlowUsd": -438724039
+          "netFlowUsd": -120166667,
+          "totalUsd": 254321237007.40137
         },
         {
           "tradingDate": "2026-10-24",
-          "netFlowUsd": -446544321
+          "netFlowUsd": -280166667,
+          "totalUsd": 254041070340.40137
         },
         {
           "tradingDate": "2026-10-25",
-          "netFlowUsd": -203291087
+          "netFlowUsd": -150166667,
+          "totalUsd": 253890903673.40137
         },
         {
           "tradingDate": "2026-10-26",
-          "netFlowUsd": -317435607
+          "netFlowUsd": -857000000,
+          "totalUsd": 253033903673.40137
         }
       ]
     },
-        "conclusion": "partial"
+    "conclusion": "partial"
   }
 }
