@@ -15,18 +15,26 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
  * 这个文件只决定它被装进哪只抽屉——`contentPadding: 'flush'` 不引入新内距，标题沿用同一把键，
  * 宽度归平台四档（`size="large"` 640，超宽屏 `94vw` 由组件里那张表定，调用点不写宽度）。
  *
- * 为什么 `inline` 而不是 `modal`：读者打开详情是为了**对着日历读**，所以日历要留在背后、可点，
- * 点另一行就是换内容。`modal` 会加遮罩并锁焦点，与需求相反。`inline` 的三条焦点规则由平台抽屉
- * 给：打开不动焦点、Esc 挂在 document、关闭不动焦点——最后一条正是这里的责任：读者 Tab 进抽屉后
- * 按 Esc 闭合，焦点会落到 body，所以关闭时由**宿主**把焦点还给被点的那一行（`returnFocusTo`）。
- * 抽屉自己不去猜锚点：那一行在日历页和看板卡上不是同一个元素。
+ * **为什么是 `modal`**（用户 2026-11-26 改口）：原先的 `inline` 让日历留在背后、可点，理由是
+ * 「打开详情是对着日历读」。用户真机上推翻了这一条——「事件详情的抽屉外是需要 mask 的」，
+ * 背后（包括指标抽屉）不许再能被点。所以这一档改成平台抽屉的 `modal`：遮罩、点遮罩关闭、
+ * Esc、焦点锁定全部由平台抽屉给，调用点不写一份。
+ *
+ * 焦点归还仍归**宿主**（`returnFocusTo`）：抽屉打开会把焦点挪进面板，关闭后焦点不能留在已卸载的
+ * 面板上，要还给「被点的那一行」。抽屉自己不去猜锚点：那一行在日历页和看板卡上不是同一个元素。
  *
  * 覆盖层（不进流）由 `economicCalendar.css` 的 `.mi-calendar-detail-layer` 给：抽屉是绝对定位的
  * 覆盖层而不是网格子项，所以开/关不会改变七列周视图的列宽（R34）。
  */
 
-/** 一档形态，调用点不许各写一份：宽度取平台 `large`，位置在左，无遮罩。 */
-export const CalendarDetailPanelPolicy = Object.freeze({ mode: 'inline' as const, side: 'left' as const, size: 'large' as const })
+/**
+ * **一档形态，调用点不许各写一份**：宽度取平台 `large`，带遮罩（`modal`）。
+ *
+ * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩。
+ * 只想要其中一处有遮罩，就得开第二档——那是另一个决定，不在这条常量里顺手做。
+ * `side` 不在这里：它只活在 `inline` 分支里，`modal` 一律右置（平台类型已经这么规定了）。
+ */
+export const CalendarDetailPanelPolicy = Object.freeze({ mode: 'modal' as const, size: 'large' as const })
 
 /** One title for both entry points (this page and the dashboard's calendar card). */
 const DETAIL_TITLE_KEY = 'pages.intelligence.portal.calendar.details.title'
@@ -104,7 +112,6 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
         onClose={onClose}
         open
         resolveText={resolveText}
-        side={CalendarDetailPanelPolicy.side}
         size={CalendarDetailPanelPolicy.size}
         {...(push === undefined ? {} : { push })}
         titleKey={DETAIL_TITLE_KEY}>

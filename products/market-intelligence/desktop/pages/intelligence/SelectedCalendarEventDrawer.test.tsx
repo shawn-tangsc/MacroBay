@@ -80,10 +80,11 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     const host = await render(clientWith({ state: 'available', asOf, event: detail }))
 
     expect(document.body.querySelectorAll('[data-calendar-detail-container]')).toHaveLength(1)
-    // 与日历页同一只抽屉（R38）：`inline`、无遮罩，出口是平台抽屉自己那颗关闭键。
+    // 与指标抽屉里的事件详情是**同一只抽屉**（同一个 `CalendarInspector`、同一档形态）：
+    // 用户 2026-11-26 改口要遮罩，所以两条入口一起变成 `modal`——一个组件只有一档形态。
     expect(document.body.querySelector('.mi-calendar-detail')).not.toBeNull()
-    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--inline')).toBe(true)
-    expect(document.body.querySelector('.ant-drawer-mask')).toBeNull()
+    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--modal')).toBe(true)
+    expect(document.body.querySelector('.ant-drawer-mask')).not.toBeNull()
     expect(document.body.querySelector('.ant-drawer-header button[aria-label]')).not.toBeNull()
     const body = document.body.querySelector('[data-calendar-detail-container]')!
     // 同一个发布，竖线与抽屉同名：抽屉读的是分析侧那份词表（设计 145 §8 D）。

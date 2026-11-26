@@ -31,37 +31,37 @@ function detail(content = 'Derived detail') {
   return <p>{content}</p>
 }
 
-it('opens the platform drawer: wide-but-not-modal, no mask, no focus theft', async () => {
+it('opens the platform drawer as a modal: a full-window mask, and clicking it closes', async () => {
   const host = document.createElement('div'); document.body.append(host)
   const close = vi.fn()
   const root = await mount(host, <CalendarInspector contentId="US.CPI.AUGUST" onClose={close} open when="20:30 GMT+8">{detail()}</CalendarInspector>)
   try {
-    // 承载归平台：抽屉是 `inline` + `large`（640），宽度只在组件那张表里出现一次。
-    // 判据看抽屉收到的 props（换成 `large` 就是三条变化），不量像素。
+    // 用户 2026-11-26 改口：详情外面要遮罩（原先「对着日历读、背景可点」那条被推翻）。
+    // 形态仍归平台抽屉：`modal` + `large`，宽度只在组件那张表里出现一次。
     const props = captured.props.at(-1)!
     expect(props.size).toBe('large')
-    expect(props.mode).toBe('inline')
-    expect(props.side).toBe('left')
+    expect(props.mode).toBe('modal')
+    // `side` 只活在 `inline` 分支里：改成 modal 后它整个不传（传了会被静默丢掉）。
+    expect(props.side).toBeUndefined()
     expect(props.contentPadding).toBe('flush')
     expect(props.header).toBe('titled')
     expect(props.titleKey).toBe('pages.intelligence.portal.calendar.details.title')
-    const layer = host.querySelector<HTMLElement>('[data-calendar-detail-layer]')
-    expect(layer, 'the drawer sits in its own overlay layer, not in the calendar column').not.toBeNull()
-    const drawer = layer!.querySelector('.drawer--inline')
-    expect(drawer?.classList.contains('drawer--large')).toBe(true)
-    expect(drawer?.classList.contains('drawer--left')).toBe(true)
-    // 无遮罩、不锁背景：读者点日历上的另一行就是换内容，不需要先关掉什么。
-    expect(host.querySelector('.ant-drawer-mask')).toBeNull()
+    // 遮罩是这一笔的判据：面板走 portal，所以从 document 上找。
+    const mask = document.querySelector('.ant-drawer-mask')
+    expect(mask, 'the modal drawer must render a mask').not.toBeNull()
+    const root_ = document.querySelector('.drawer--modal')
+    expect(root_).not.toBeNull()
+    expect(root_?.querySelector('.ant-drawer-mask')).not.toBeNull()
     // 面板仍是那只带 token 的 `mi-calendar-detail`，正文容器一字未改。
-    const panel = layer!.querySelector('.ant-drawer-content')
-    expect(panel?.classList.contains('mi-calendar-detail')).toBe(true)
-    expect(layer!.querySelector('[data-calendar-detail-container]')?.textContent).toContain('Derived detail')
-    // 正文容器是 `flush`：抽屉自己不引入内距，20px 由容器给（与旧面板 10+10 一致）。
-    expect(layer!.querySelector('.ant-drawer-body')?.classList.contains('ant-drawer-body')).toBe(true)
+    const panel = document.querySelector('.mi-calendar-detail')
+    expect(panel).not.toBeNull()
+    expect(document.querySelector('[data-calendar-detail-container]')?.textContent).toContain('Derived detail')
+    expect(document.querySelector('.ant-drawer-body')?.classList.contains('ant-drawer-body')).toBe(true)
     // 一个可见的出口，名字来自平台抽屉的文案表。
-    const closeControl = layer!.querySelector<HTMLButtonElement>('button[aria-label]')!
+    const closeControl = document.querySelector<HTMLButtonElement>('.ant-drawer-content button[aria-label]')
     expect(closeControl).not.toBeNull()
-    await act(async () => closeControl.click())
+    // 点遮罩关闭：用户以前专门要求过，浮层的基本预期。
+    await act(async () => (mask as HTMLElement).click())
     expect(close).toHaveBeenCalledOnce()
   } finally { await act(async () => root.unmount()); host.remove() }
 })
@@ -76,7 +76,7 @@ it('keeps nothing of the detail mounted while the drawer is closed', async () =>
   } finally { await act(async () => root.unmount()); host.remove() }
 })
 
-it('closes on Escape from anywhere, and hands the focus back to the row it was opened from', async () => {
+it('closes on Escape from the panel, and hands the focus back to the row it was opened from', async () => {
   const host = document.createElement('div'); document.body.append(host)
   const row = document.createElement('button'); row.textContent = 'event row'; document.body.append(row)
   const close = vi.fn()
@@ -92,10 +92,15 @@ it('closes on Escape from anywhere, and hands the focus back to the row it was o
     await act(async () => root.render(
       <CalendarInspector contentId="US.CPI.AUGUST" onClose={close} open returnFocusTo={returnFocusTo} when="20:30 GMT+8">{detail('Event detail')}</CalendarInspector>
     ))
-    // `inline` 不抢焦点：读者在列表里连着选，打开抽屉不许把他拽走。
-    expect(document.activeElement).not.toBe(host.querySelector('button[aria-label]'))
-    // Esc 挂在 document：焦点在页面别处时也要能关。
-    await act(async () => row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+    // `modal` 会把焦点挪进面板（这正是遮罩该有的行为）。
+    expect(document.activeElement).not.toBe(row)
+    // Esc 仍能关：`modal` 的键盘处理由平台抽屉（antd）给，挂在抽屉面板上。
+    // rc-drawer 读的是 `event.keyCode`，不是 `key`——所以这里两个都带上。
+    const panel = document.querySelector('.ant-drawer-content') as HTMLElement
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(escape, 'keyCode', { value: 27 })
+    Object.defineProperty(escape, 'which', { value: 27 })
+    await act(async () => panel.dispatchEvent(escape))
     expect(close).toHaveBeenCalledOnce()
   } finally { await act(async () => root.unmount()); host.remove(); row.remove() }
 })
@@ -140,7 +145,7 @@ it('announces which row is showing, with its moment, once for a burst of picks',
   try {
     await render('US.CPI.AUGUST', '20:30 GMT+8')
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-    const first = host.querySelector('[role="status"]')?.textContent ?? ''
+    const first = document.querySelector('[role="status"]')?.textContent ?? ''
     expect(first).toContain(DETAIL_TITLE)
     expect(first).toContain('20:30 GMT+8')
     // A template that was never filled also "contains the title", so the placeholder check is the
@@ -151,7 +156,7 @@ it('announces which row is showing, with its moment, once for a burst of picks',
     await render('US.FOMC.SEPTEMBER', '21:00 GMT+8')
     await render('US.NFP.SEPTEMBER', '21:30 GMT+8')
     await act(async () => { await vi.advanceTimersByTimeAsync(500) })
-    const status = host.querySelector('[role="status"]')?.textContent ?? ''
+    const status = document.querySelector('[role="status"]')?.textContent ?? ''
     expect(status).toContain('21:30 GMT+8')
     expect(status).not.toContain('21:00 GMT+8')
   } finally { vi.useRealTimers(); await act(async () => root.unmount()); host.remove() }
