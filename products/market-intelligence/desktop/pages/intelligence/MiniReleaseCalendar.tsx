@@ -52,7 +52,11 @@ const CELL_MORE_CAP_THRESHOLD = 10
  *
  * 为什么不用字符 `★`：跨平台字形不同、能被读者复制走、读屏还会念「黑星」。
  * 为什么不自绘 path / 星纹遮罩：那等于在仓库里开第二处图标出处。
- * 实心靠 `strokeWidth={0}` + `fill="currentColor"`；颜色由 `.mk-today-star` 给 `var(--danger)`，
+ * 实心靠 `strokeWidth={0}`；**颜色一个通道**：CSS 给 `color: var(--danger)`，svg 用
+ * `fill="currentColor"`（Chief 2026-11-26 裁决）。这与 lucide 的常规用法一致，也不再让
+ * 「换个属性就能绕开门禁」成为实现的选择——`check:danger-color` 只认 `color:`，这一处按它的流程
+ * 登记在 `scripts/danger-color-baseline.json`（`.mk-today-star`）：星是今天唯一的视觉标记，拿掉它
+ * 读者就分不出今天；换颜色会与红框、橘条两套语义撞车。
  * 间距由日期行自己的 `gap` 给，星本身不加 margin（改一边不会两边都动）。
  */
 function TodayStar(): React.ReactElement {
@@ -303,11 +307,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
                 角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项
                 （`margin-left:auto`），词放不下时只截词（`min-width:0` + 省略号），谁也不许挤谁。 */}
             <span className="mk-minical__day-head">
-              <em>{cell.day}</em>
-              {/* 「今天」那颗星与图例里是同一个组件（`TodayStar`），间距走日期行自己的 `gap`
-                  （星不加 margin）。星是装饰（`aria-hidden`），「今天」这个词由后面那句视觉隐藏
-                  文本承担——今天现在只剩 `data-state` 一个视觉属性，读屏没有这个词就等于没标记。 */}
+              {/* 星在日期号**左边**（用户原话：「就在日期数字左边加一个红色五角星」）。
+                  DOM 顺序就是视觉顺序——不用 CSS `order` 翻转：读屏按 DOM 走，翻转会让两者的
+                  说话顺序和眼睛看到的相反。间距仍由这一行的 `gap` 给，星不加 margin。
+                  星是装饰（`aria-hidden`），「今天」这个词由日期号后面那句视觉隐藏文本承担。 */}
               {isToday ? <TodayStar /> : null}
+              <em>{cell.day}</em>
               {isToday ? <span className="mk-mcell__sr-only" data-cell-today>{text.minicalLegend.today}</span> : null}
               {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
               {hidden > 0 ? (isToday && word !== undefined

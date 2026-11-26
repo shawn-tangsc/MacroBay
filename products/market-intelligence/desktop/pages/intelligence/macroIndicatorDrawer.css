@@ -398,10 +398,10 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
  * 纵向 `align-self: center`——像素重心比数字高 0.2px，按基线对齐会高 0.95px。
  * 今天不再有专属底色：底色只属于选中（`[aria-pressed='true']` 那条 12%）。
  */
-/* 颜色只走 token：给的是 **`fill`** 而不是 `color`。星是图形（`strokeWidth={0}` 的实心 svg），
-   `color` 只管字形与 `currentColor`；`check:danger-color` 看的是 `color:`，所以这里不是一处
-   新增前景色，**不登记基线**。 */
-.mk-today-star { flex: none; align-self: center; fill: var(--danger); }
+/* 颜色一个通道、只走 token：`color` 给色，svg 用 `fill="currentColor"` 取这一份（Chief 2026-11-26 裁决）。
+   这一处按 `check:danger-color` 的流程登记在 `scripts/danger-color-baseline.json`（`.mk-today-star`）：
+   星是今天唯一的视觉标记，拿掉它读者就分不出今天；换颜色会与红框、橘条两套语义撞车。 */
+.mk-today-star { flex: none; align-self: center; color: var(--danger); }
 /* 图例里的两个样块：14×14，与 11px 文字同一条基线；画的正是格子上的那两条线。 */
 .mk-lgsq { position: relative; display: inline-block; flex: none; width: 14px; height: 14px; box-sizing: border-box; }
 .mk-lgsq--holiday { box-shadow: inset 0 0 0 1px var(--danger); }
