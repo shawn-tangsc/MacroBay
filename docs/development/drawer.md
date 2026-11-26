@@ -119,23 +119,8 @@ parent. antd's default is 180px.
    `aria-modal` at all for `inline`.
 4. **Footer**: a drawer with no footer shows no empty strip at the bottom.
 
-## A product's own drawer shell is not this component
+## Scope: the platform component only
 
-Market intelligence renders `MiSideDrawer`
-(`products/market-intelligence/desktop/pages/intelligence/MiSideDrawer.tsx`), a hand-drawn shell
-whose two tiers do **not** mirror the platform ones:
-
-- **`inline`** (a pane-sized detail drawer that covers half of its own container): **has a mask**.
-  It reads `var(--scrim)`, a click on the mask closes it, and the rest of the container is `inert`
-  while it is open. It carries **no** `aria-modal`: the mask covers the container only, so the shell
-  navigation around it stays clickable, and the panel's `role="complementary"` is not a host this
-  attribute means anything on. `inert` is what draws the line.
-  On close it **releases that `inert` first and only then hands focus back** to the trigger — the
-  trigger usually sits inside the subtree that was inert, and focusing into an inert subtree is a
-  no-op, which is how focus used to fall back to `body`.
-- **`overlay`** (a second layer opened from inside another drawer): **no mask**, and no
-  `aria-modal`. That is the agreed exception, not an omission: the layer underneath is the one the
-  reader opened a moment ago, and dimming it again reads as having changed page.
-
-Do not unify the two tiers without reversing that decision, and do not read the platform `inline`
-mode above as the same thing — it sits in page flow and covers nothing, which is why it has no mask.
+`inline` sits in page flow and covers nothing; `modal` covers the window. A product that needs a mask
+over **part of its own container** cannot get that shape here: it draws its own shell, and that
+shell's tiers — however they are named — are not these two modes.
