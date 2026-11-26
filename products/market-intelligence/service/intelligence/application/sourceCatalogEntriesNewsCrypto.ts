@@ -141,7 +141,10 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
     eventFamily: 'text-event',
     dynamicClassification: true,
     supportedImpactScopes: ['crypto-market', 'symbol'],
-    adapterConfig: { feedUrl: 'https://www.cftc.gov/PressRoom/PressReleases/index.xml' }
+    // `/PressRoom/PressReleases/index.xml` 不是 feed：它返回的是新闻稿列表页面（content-type 为
+    // text/html，36KB 的 Drupal 页面），RSS 解析器一个条目都读不出来——CFTC 接进来以后一直没有产出就是这个。
+    // 官方真正的新闻稿 RSS 在下面这个地址（10 条，含加密相关执法与规则公告）。
+    adapterConfig: { feedUrl: 'https://www.cftc.gov/RSS/RSSGP/rssgp.xml' }
   }),
   source({
     sourceId: 'federal-reserve-rss',

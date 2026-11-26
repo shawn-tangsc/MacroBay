@@ -61,6 +61,14 @@ describe('P0 core source catalog metadata', () => {
     expect(getIntelligenceSourceDefinition('binance-announcements')?.supportedImpactScopes).toContain('exchange')
   })
 
+  it('points the CFTC source at its real feed, not at the press-release listing page', () => {
+    // 2026-11-26 的实测：`/PressRoom/PressReleases/index.xml` 是新闻稿**列表页**（content-type
+    // text/html，36KB 的 Drupal 页面），RSS 解析器一个条目都读不出来——CFTC 接进来后一直没有产出。
+    // 官方新闻稿 RSS 在 `/RSS/RSSGP/rssgp.xml`（10 条，含加密相关执法与规则公告）。
+    expect(getIntelligenceSourceDefinition('cftc-rss')?.adapterConfig.feedUrl)
+      .toBe('https://www.cftc.gov/RSS/RSSGP/rssgp.xml')
+  })
+
   it('assigns exchange and infrastructure metadata for status sources', () => {
     expect(getIntelligenceSourceDefinition('coinbase-status')?.intelligenceLayer).toBe('exchange')
     expect(getIntelligenceSourceDefinition('coinbase-status')?.reliabilityTier).toBe('official')
