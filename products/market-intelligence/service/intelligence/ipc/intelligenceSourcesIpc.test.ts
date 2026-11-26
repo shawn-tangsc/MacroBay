@@ -51,11 +51,16 @@ describe('defaults for a source with no profile row', () => {
   it('starts keyless live sources that have an output on, and keys-required or maintenance-only ones off', async () => {
     const service = createService()
     // 用户 2026-11-12 的默认启用规则：免钥匙 + live + **有读者可见产出** 默认开。
-    // `alternative-fear-greed` 被「恐惧与贪婪」格用到 → 开；`twelve-data-market` 需要钥匙 → 关；
-    // `federal-reserve-rss` 是维护备用（今天没有任何读者可见产出）→ 关。
+    // `alternative-fear-greed` 被「恐惧与贪婪」格用到 → 开；`twelve-data-market` 需要钥匙 → 关。
     expect((await service.getPageState({ sourceId: 'alternative-fear-greed' })).detail!.profile.enabled).toBe(true)
     expect((await service.getPageState({ sourceId: 'twelve-data-market' })).detail!.profile.enabled).toBe(false)
-    expect((await service.getPageState({ sourceId: 'federal-reserve-rss' })).detail!.profile.enabled).toBe(false)
+    // 2026-11-26（`f19e4a46b`）：Fed RSS 与 CFTC 新闻稿标进舆情，从此**有读者可见产出**——舆情列表里的条目就是
+    // 那个产出。按上面同一条规则它们默认开，这不是「顺手改成开」，是那次改动的一部分，所以断言跟着事实写。
+    for (const sourceId of ['federal-reserve-rss', 'cftc-rss']) {
+      expect((await service.getPageState({ sourceId })).detail!.profile.enabled, sourceId).toBe(true)
+    }
+    // 「维护备用 → 默认关」这一档仍在，代表换成以太坊基金会博客：免钥匙 + live + 今天没有任何读者可见产出。
+    expect((await service.getPageState({ sourceId: 'ethereum-foundation-blog' })).detail!.profile.enabled).toBe(false)
   })
 
   it('keeps an explicit off for a keyless source that defaults on', async () => {
