@@ -256,7 +256,7 @@ it.each(['economic-indicator', 'financial-event', 'central-bank-activity'] as co
   const events = [typedMarket(1, eventType, 'low'), typedMarket(2, eventType, 'high', '2026-09-10T04:00:00.000Z'),
     typedMarket(3, eventType, 'high', '2026-09-10T03:00:00.000Z'), typedMarket(4, eventType, 'high', '2026-09-10T03:00:00.000Z')]
   const first = unifiedCalendarDay('2026-09-10', [], events, 'complete')
-  expect(first.groups[0].items.map(item => item.event.eventKey)).toEqual([events[2].eventKey, events[3].eventKey, events[1].eventKey, events[0].eventKey])
+  expect(first.groups[0].items.map(item => 'event' in item ? item.event.eventKey : '')).toEqual([events[2].eventKey, events[3].eventKey, events[1].eventKey, events[0].eventKey])
   expect(first.groups[0].items.map(item => item.time)).toEqual(['11:00', '11:00', '12:00', '09:00'])
   expect(unifiedCalendarDay('2026-09-10', [], [...events].reverse(), 'complete').groups).toEqual(first.groups)
 })

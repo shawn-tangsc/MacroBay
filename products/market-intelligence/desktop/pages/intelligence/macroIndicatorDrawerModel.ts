@@ -87,7 +87,13 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
   restTitle: (count: number) => string,
   tierTitle: (tier: DayTier, count: number) => string,
   highEventTitle: (count: number) => string = (count) => String(count),
-  expiryTitle: (count: number) => string = (count) => String(count)
+  expiryTitle: (count: number) => string = (count) => String(count),
+  /**
+   * 期权到期的**日/周档位行**（R46 §2⑧）：只有时刻与档位名。月/季档由事件行承担，不在这里重复。
+   * 它们以 `source: 'option-expiry'` 的条目混进同一份 `items`、走同一条渲染分支；
+   * 但**不是事件**：组标题与 tab 计数按 `source` 剔掉它们。
+   */
+  expiryDataRows: readonly Readonly<{ tier: string; label: string; at: string }>[] = []
 ): readonly DayGroup[] {
   // 当天事件**全部列出**（用户 2026-11-14）；同刻同名多条按序号标「第 i/N 条」。
   const totals = new Map<string, number>()
@@ -140,7 +146,24 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
     && !highEvents.includes(event))
   const groups: DayGroup[] = []
   // 到期组排在最上面：读者先看到「今天/这天到期多少」，再看指标。
-  if (expiry.length > 0) groups.push({ key: 'options-expiry', title: expiryTitle(expiry.length), items: expiry.map(toItem) })
+  /**
+   * 到期那一组：事件行在前、各档数据行在后。
+   * **组的存在 = 事件行 ∪ 数据行**：那天只有日/周档（没有月档事件）时，这几行照样让组在——
+   * 拿「有没有事件」当存在条件，会把「有到期」画成「没有到期」。
+   * 标题里的条数数的是**这一组列出来的行**（事件行 + 档位行）；它们不计数的地方是**当天的事件数**
+   * （tab 上的那个数字），那里按 `source` 把档位行剔掉。
+   */
+  const dataRows: CalendarDayItem[] = expiryDataRows.map((row, index) => ({
+    key: `expiry:${row.tier}:${index}`, date, time: calendarDisplayTime(row.at, timeZone),
+    source: 'option-expiry', tier: row.tier, label: row.label
+  }))
+  if (expiry.length > 0 || dataRows.length > 0) {
+    groups.push({
+      key: 'options-expiry',
+      title: expiryTitle(expiry.length + dataRows.length),
+      items: [...expiry.map(toItem), ...dataRows]
+    })
+  }
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
   if (highEvents.length > 0) {

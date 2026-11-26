@@ -44,6 +44,10 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
      * 有子组时这一组自己不直接放行，行都在子组里——两层标题，不是两个平行的组。
      */
     subgroups?: readonly Readonly<{ title: string; items: readonly CalendarDayItem[] }>[]
+    /**
+     * 组内补充行：**不是事件**，不参与条数、排序与选中（目前只有期权到期的各档：
+     * 那一天有几档就几行，只有时刻与档位名）。放进 `items` 会把「N 条」撑大。
+     */
   }>[]
   /** Shown only when the sources answered and the answer is zero; omitted means no sentence. */
   emptyText?: string
@@ -89,14 +93,25 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
     }>
   }>
 }>): React.ReactElement {
-  // One row body for both layers: a type heading over rows, or a type heading over tier subheadings.
-  const renderRow = (item: CalendarDayItem): React.ReactElement => <div role="listitem" key={item.key}>
-    <CalendarEventRow item={item} marketSources={marketSources} text={text} statusNow={statusNow}
-      {...(missingValueLabel === undefined ? {} : { missingValueLabel })}
-      {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
-      selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
-      onSelect={onSelect} />
-  </div>
+  /**
+   * 一行两态：事件行走 `CalendarEventRow`（可点、有详情）；期权到期的**日/周档位行**只打印
+   * 「时刻 + 档位名」——它不是事件、没有详情，所以**不挂 `onSelect`、没有 role/tabindex、没有 hover**。
+   * 月/季档不在这里出现：它们只走事件行，同一档不许两边各占一行（R46 §2⑧）。
+   */
+  const renderRow = (item: CalendarDayItem): React.ReactElement => item.source === 'option-expiry'
+    ? <div role="listitem" key={item.key} data-calendar-tier={item.tier}>
+      <p className="mi-economic-calendar__tier-row">
+        <span className="mi-economic-calendar__event-time">{item.time}</span>
+        <span className="mi-economic-calendar__tier-name">{item.label}</span>
+      </p>
+    </div>
+    : <div role="listitem" key={item.key}>
+      <CalendarEventRow item={item} marketSources={marketSources} text={text} statusNow={statusNow}
+        {...(missingValueLabel === undefined ? {} : { missingValueLabel })}
+        {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
+        selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
+        onSelect={onSelect} />
+    </div>
   const standardBody = <>
     <div role="list">{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>
       {group.collapsedByDefault === true && hideGroupHeadings !== true

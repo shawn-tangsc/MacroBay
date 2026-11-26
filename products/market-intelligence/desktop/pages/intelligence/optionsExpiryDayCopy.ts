@@ -80,6 +80,8 @@ export type OptionsExpirySeriesRow = Readonly<{
   /** 档位的闭集 key：`monthly` / `weekly` / `daily` / `quarterly`，闭集外一律 `other`。源给的档位码不进这里。 */
   tier: string
   label: string
+  /** 这一档的到期瞬时（ISO）：列表行要用它渲染时刻，原值不直接印给读者。 */
+  at: string
   amount?: string
   word?: string
 }>
@@ -201,21 +203,30 @@ const seriesLabelKeys = Object.freeze({
 /** 行序：月 → 季 → 周 → 日；闭集外排最后（与当日列表同一个序）。 */
 const seriesOrder: Readonly<Record<string, number>> = Object.freeze({ month: 0, quarter: 1, week: 2, day: 3 })
 
+/** 这一天的各界按**同一个序**排（月 → 季 → 周 → 日，闭集外最后）：详情小表与列表行共用它。 */
+function orderedSeries(entry: MarketCalendarOptionsExpiry): readonly NonNullable<MarketCalendarOptionsExpiry['series']>[number][] {
+  if (entry.series === undefined || entry.series.length === 0) return []
+  return [...entry.series].sort((left, right) => (seriesOrder[left.period] ?? 9) - (seriesOrder[right.period] ?? 9))
+}
+
+/** 档位: 闭集 key 与它的可见名——两处落点共用一次映射，闭集外的源值绝不印给读者。 */
+function tierLabel(period: string, resolveKey: (key: string) => string): { tier: string; label: string } {
+  const tier = (seriesLabelKeys as Readonly<Record<string, string>>)[period] ?? 'other'
+  return { tier, label: resolveKey(`${optionsExpiryCopyBase}.cadence.${tier}`) }
+}
+
 function seriesRows(
   entry: MarketCalendarOptionsExpiry,
   resolveKey: (key: string) => string
 ): readonly OptionsExpirySeriesRow[] {
-  if (entry.series === undefined || entry.series.length === 0) return []
   const notProvided = resolveKey(`${optionsExpiryCopyBase}.notProvided`)
-  return [...entry.series]
-    .sort((left, right) => (seriesOrder[left.period] ?? 9) - (seriesOrder[right.period] ?? 9))
+  return orderedSeries(entry)
     .map((row) => {
-      const tier = (seriesLabelKeys as Readonly<Record<string, string>>)[row.period] ?? 'other'
-      const label = resolveKey(`${optionsExpiryCopyBase}.cadence.${tier}`)
+      const { tier, label } = tierLabel(row.period, resolveKey)
       // 金额只在这一档自己 `available` 时才有：缺标的价格时整档没有数字，说词。
       return row.state === 'available' && row.notionalUsd !== undefined
-        ? { tier, label, amount: formatDashboardNotional(row.notionalUsd) }
-        : { tier, label, word: notProvided }
+        ? { tier, label, at: row.scheduledAt, amount: formatDashboardNotional(row.notionalUsd) }
+        : { tier, label, at: row.scheduledAt, word: notProvided }
     })
 }
 

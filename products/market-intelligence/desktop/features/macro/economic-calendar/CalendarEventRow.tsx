@@ -3,7 +3,7 @@ import { Tooltip } from '@platform/ui/components/tooltip'
 import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
-import { calendarItemType, isHighImportanceCalendarItem, type CalendarDayItem } from './economicCalendarDayModel'
+import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from './economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarEventStatus } from './calendarEventStatusModel'
 import { calendarCountryLabel } from './calendarCountryLabel'
@@ -24,12 +24,12 @@ const calendarKindGlyphs: Record<MarketCalendarEvent['eventType'], LucideIcon> =
 }
 
 export function CalendarEventRow({ item, text, statusNow, onSelect, marketSources = [], selected = false, missingValueLabel, repeatCountLabel }: {
-  item: CalendarDayItem; text: EconomicCalendarText; statusNow: string
+  item: CalendarEventItem; text: EconomicCalendarText; statusNow: string
   /**
    * `undefined` = 这一行**没有动作**：渲染成非交互的行，不画按钮、不可聚焦、没有悬停指针。
    * 用它比传一个 `() => undefined` 好——后者长得像能点，点了什么也不发生（假控件）。
    */
-  onSelect?: (item: CalendarDayItem) => void
+  onSelect?: (item: CalendarEventItem) => void
   /** Source-level state for this page. Only the market route can carry a storage-limit verdict. */
   marketSources?: readonly MarketCalendarSource[]; selected?: boolean
   /**

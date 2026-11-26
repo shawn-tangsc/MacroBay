@@ -49,8 +49,15 @@ export function optionsExpiryCopyForDay(
   dayEvents: readonly Readonly<{ eventNameKey?: string; scheduledAt: string }>[],
   optionsExpiry: readonly MarketCalendarOptionsExpiry[] | undefined,
   resolveKey: (key: string) => string,
-  formatInstant: (instant: string) => string
+  formatInstant: (instant: string) => string,
+  /**
+   * 没有月档事件行时按这一天回落到条目：那天只有日/周档时，列表里那几行照样要有。
+   * 有事件行就仍以事件自己的 UTC 日为准（西半球读者的那一格不能消失）。
+   */
+  selectedDay?: string
 ): ReturnType<typeof optionsExpiryDayCopy> | undefined {
   const entry = optionsExpiryEntryForDay(dayEvents, optionsExpiry)
+    ?? (selectedDay === undefined ? undefined : optionsExpiry?.find((candidate) => candidate.day === selectedDay))
   return entry === undefined ? undefined : optionsExpiryDayCopy(entry, resolveKey, formatInstant)
 }
+

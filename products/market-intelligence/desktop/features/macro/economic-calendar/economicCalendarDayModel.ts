@@ -11,7 +11,16 @@ export type CalendarDayCoverage = 'complete' | 'loading' | 'incomplete'
 export type CalendarDayItem = { key: string; date: string; time?: string } & (
   | { source: 'official'; event: EconomicCalendarEventView; linkedMarket?: MarketCalendarEvent }
   | { source: 'market'; event: MarketCalendarEvent }
+  /**
+   * 期权到期的**日/周档**（R46 §2⑧，Chief 2026-11-26）：不是事件、没有详情可开，行里只有时刻与档位名。
+   * 它进同一个 `items` 列表（走同一条分组与渲染分支），但**不算事件**：组标题与 tab 计数按 `source` 剔掉它，
+   * `onSelect` 也不接。月/季档仍只出现在事件行上——同一档不许两边各出现一次。
+   */
+  | { source: 'option-expiry'; tier: string; label: string }
 )
+
+/** 事件行：能画成事件行、能点开的那些条目（期权到期的档位行不在其中）。 */
+export type CalendarEventItem = Exclude<CalendarDayItem, { source: 'option-expiry' }>
 
 // Design 122 §2.1: display-only ordering; never an identity/link registry. `eventTypeOrder` is how
 // the day list groups a day under its headings, and nothing else: the cell ranks by importance and
@@ -55,6 +64,8 @@ export function calendarDisplayTime(instant: string, timeZone: string): string {
  * 记录里没有这个字段，就只是「未提供」——行不戴高标记、无障碍名不说「高」。
  */
 export function calendarItemImportance(item: CalendarDayItem): MarketCalendarEvent['importance'] {
+  // 档位行不是事件：没有档可判，也不参与「高重要性」这类计数。
+  if (item.source === 'option-expiry') return undefined
   if (item.source === 'market') return item.event.importance
   return linkedCalendarImportance(item.linkedMarket?.importance, item.event.importance)
 }
@@ -74,7 +85,9 @@ export function calendarDayForMonth(month: string, today: string): string {
   return today.startsWith(`${month}-`) ? today : `${month}-01`
 }
 
-export function calendarItemType(item: CalendarDayItem): MarketCalendarEvent['eventType'] {
+export function calendarItemType(item: CalendarDayItem): MarketCalendarEvent['eventType'] | undefined {
+  // 档位行没有事件类型：按类型分组时它不落任何一组（它只在到期那一组里、由调用方放好）。
+  if (item.source === 'option-expiry') return undefined
   return item.source === 'official' ? 'economic-indicator' : item.event.eventType
 }
 
@@ -82,7 +95,13 @@ function compareCalendarGroupItems(a: CalendarDayItem, b: CalendarDayItem): numb
   const pending = Number(!a.time) - Number(!b.time)
   const importance = Number(isHighImportanceCalendarItem(b)) - Number(isHighImportanceCalendarItem(a))
   return pending || importance || (a.time ?? '').localeCompare(b.time ?? '') ||
-    EconomicCalendarUnifiedDayPolicy.sourceOrder.indexOf(a.source) - EconomicCalendarUnifiedDayPolicy.sourceOrder.indexOf(b.source) || a.key.localeCompare(b.key)
+    sourceRank(a.source) - sourceRank(b.source) || a.key.localeCompare(b.key)
+}
+
+/** 来源序：`sourceOrder` 只列了两种事件来源；档位行排在它们之后（它不进这一层排序，兜底用）。 */
+function sourceRank(source: CalendarDayItem['source']): number {
+  const rank = (EconomicCalendarUnifiedDayPolicy.sourceOrder as readonly string[]).indexOf(source)
+  return rank < 0 ? EconomicCalendarUnifiedDayPolicy.sourceOrder.length : rank
 }
 
 /**
@@ -94,6 +113,7 @@ function compareCalendarGroupItems(a: CalendarDayItem, b: CalendarDayItem): numb
  * （`evt.fomc`），它凭那张清单同样可以露名字；其余取不到码的官方条目就是未分级，进数字。
  */
 function metricKeyOf(item: CalendarDayItem): string {
+  if (item.source === 'option-expiry') return ''
   if (item.source === 'market') return item.event.eventNameKey ?? ''
   const own = (item.event as { eventNameKey?: string }).eventNameKey
   return own ?? item.linkedMarket?.eventNameKey
@@ -105,11 +125,11 @@ export function unifiedCalendarDay(date: string, official: readonly EconomicCale
   market: readonly MarketCalendarEvent[], coverage: CalendarDayCoverage, timeZone: string, linkedMarketKeys: ReadonlySet<string> = new Set()) {
   const linkedByOfficial = new Map<string, MarketCalendarEvent>()
   for (const event of market) if (event.officialLink) linkedByOfficial.set(event.officialLink.officialEventKey, event)
-  const items: CalendarDayItem[] = [
-    ...official.map((event): CalendarDayItem => ({ source: 'official', event, linkedMarket: linkedByOfficial.get(event.eventKey), key: `official:${event.eventKey}`,
+  const items: CalendarEventItem[] = [
+    ...official.map((event): CalendarEventItem => ({ source: 'official', event, linkedMarket: linkedByOfficial.get(event.eventKey), key: `official:${event.eventKey}`,
       date: event.scheduledAt ? calendarDisplayDate(event.scheduledAt, timeZone) : event.scheduledDate,
       ...(event.scheduledAt ? { time: calendarDisplayTime(event.scheduledAt, timeZone) } : {}) })),
-    ...market.filter(event => !linkedMarketKeys.has(event.eventKey)).map((event): CalendarDayItem => ({ source: 'market', event, key: `market:${event.eventKey}`,
+    ...market.filter(event => !linkedMarketKeys.has(event.eventKey)).map((event): CalendarEventItem => ({ source: 'market', event, key: `market:${event.eventKey}`,
       date: calendarDisplayDate(event.scheduledAt, timeZone), time: calendarDisplayTime(event.scheduledAt, timeZone) }))
   ].filter(item => item.date === date)
   items.sort((a, b) => {
@@ -118,7 +138,7 @@ export function unifiedCalendarDay(date: string, official: readonly EconomicCale
     if (!a.event.scheduledAt && b.event.scheduledAt) return 1
     if (a.event.scheduledAt && !b.event.scheduledAt) return -1
     const time = (a.event.scheduledAt ?? '').localeCompare(b.event.scheduledAt ?? '')
-    return time || EconomicCalendarUnifiedDayPolicy.sourceOrder.indexOf(a.source) - EconomicCalendarUnifiedDayPolicy.sourceOrder.indexOf(b.source) || a.key.localeCompare(b.key)
+    return time || sourceRank(a.source) - sourceRank(b.source) || a.key.localeCompare(b.key)
   })
   // The day list's order — importance first, then the release time — is also the order the cell keeps
   // its rows in, because the list and the cell are one reading of one day. Which kind a row is does

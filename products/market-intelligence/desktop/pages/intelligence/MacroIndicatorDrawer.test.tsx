@@ -525,6 +525,71 @@ describe('key-indicator drawer', () => {
     expect(table?.textContent ?? '').not.toContain('看涨')
   })
 
+  /**
+   * 只有日/周档的那天（没有月档事件行）也要出组：组的存在条件是「事件行 ∪ 数据行」，
+   * 拿「有没有事件」当条件会把「有到期」画成「没有到期」。这两行只有时刻与档位名，
+   * **不可点**——没有详情可开，画成能点的样子就是「点了没反应」。
+   */
+  it('lists the day and week rows even without a monthly event row, and they are not clickable', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      readCalendarMonth: async () => [dayEvent('evt-us-cpi', '美国 11 月 CPI 年率', '2026-11-13T13:30:00.000Z',
+        { measureKeys: ['US.CPI.NSA.YOY'] })],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
+        series: [
+          { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
+          { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+        ]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group, '那天只有日/周档：组仍要出现').not.toBeNull()
+    const rows = [...(group?.querySelectorAll('[data-calendar-tier]') ?? [])]
+    // 行序沿用月 → 周 → 日，这里只留下周、日两档。
+    expect(rows.map((row) => row.getAttribute('data-calendar-tier'))).toEqual(['weekly', 'daily'])
+    expect(rows.map((row) => row.textContent)).toEqual(['16:00周到期', '16:00日到期'])
+    // 不可点：不是按钮、没有 role、没有 tabindex。
+    for (const row of rows) {
+      expect(row.tagName).toBe('DIV')
+      expect(row.querySelector('button, [role="button"], [tabindex]')).toBeNull()
+      expect(row.getAttribute('role')).toBe('listitem')
+    }
+    // 档位行不算事件：组标题数的是这两行，而 tab 的事件数不含它们。
+    expect(group?.textContent ?? '').toContain('期权到期 · 2 条')
+    // 点它不触发选择：档位行没有详情可开，点了什么都不该发生。
+    await act(async () => { (rows[0] as HTMLElement).click() })
+    expect(document.body.querySelector('[data-day-expiry]'), '档位行点了不该打开详情').toBeNull()
+  })
+
+  /**
+   * **月/季只在事件行**（Chief 2026-11-26）：同一档不许两边各出现一次。当天有月档事件时，
+   * 组里只有一条可点的事件行，日/周各一条档位行；`monthly` / `quarterly` 的档位行一条都不该有。
+   */
+  it('keeps the month and quarter tiers on the event row only, never as a second tier row', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
+        series: [
+          { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
+          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+        ]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group?.querySelectorAll('[data-calendar-tier]')).toHaveLength(2)
+    expect(group?.querySelector('[data-calendar-tier="monthly"]')).toBeNull()
+    expect(group?.querySelector('[data-calendar-tier="quarterly"]')).toBeNull()
+    // 可点的只有那条月档事件行。
+    expect(group?.querySelectorAll('button[data-market-event]')).toHaveLength(1)
+    expect(group?.textContent ?? '').toContain('期权到期 · 3 条')
+  })
+
   it('puts the same word on a tier that has no underlying price as on the total', async () => {
     const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
     await renderDrawer({

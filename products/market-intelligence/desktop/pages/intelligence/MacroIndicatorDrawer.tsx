@@ -179,15 +179,19 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * 右列两层分组（类型在外、指标组内再分分级）：判据在 `macroIndicatorDrawerModel`，
    * 这里只把文案函数交过去。**tab 的条数也从这一份算**，不另数一遍。
    */
+  // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话与各档行。
+  const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
+    (key) => resolveProductTextKey(locale, key), (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }), selectedDay)
   const dayGroupsList = useMemo(() => dayGroups(dayEvents, selectedDay, timeZone, text.mkDay.sequence,
     // 「其余 N 条」：三级、未分级与无分级的事件都在这一组，默认折叠。
     (count) => text.mkDay.restGroup.replace('{count}', String(count)),
-    (tier, count) => text.mkDay.tierGroup
-      .replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
+    (tier, count) => text.mkDay.tierGroup.replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
     (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
     // 期权到期自己一组、排最上面（用户 2026-11-26）：与其它组同格式。
-    (count) => text.mkDay.expiryGroup.replace('{count}', String(count))),
-  [dayEvents, selectedDay, timeZone, text])
+    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)),
+    // 日/周档位行：那天有几档就几行，只有时刻 + 档位名；月/季是事件行，不在这里重复。
+    (expiryCopy?.series ?? []).filter((row) => row.tier !== 'monthly' && row.tier !== 'quarterly')),
+  [dayEvents, selectedDay, timeZone, text, expiryCopy])
   /**
    * 未映射观测（进不了标准表的那批）：**只在日历里显示**，经渲染专用 IPC 读（契约 §10）。
    * 读不到时 `state: 'unavailable'`——列表据此说「读不到」，不报 0 条。
@@ -216,9 +220,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * **跨日期保持**：读者在找同一类东西，翻到别的日子不该让他重选一遍。
    */
   const [dayTab, setDayTab] = useState<'standard' | 'unmapped'>('standard')
-  /** tab 上的数字是**当天那个 tab 的条数**；两个来源各自算，不混。 */
-  const standardCount = useMemo(() => dayGroupsList.reduce((total, group) => total + group.items.length, 0),
-  [dayGroupsList])
+  /** tab 数字 = **事件数**：到期档位行也在 items 里，但不算事件（别把「1 条到期」说成「3 条」）。 */
+  const standardCount = useMemo(() => dayGroupsList.reduce((total, group) => total
+    + group.items.filter((item) => item.source !== 'option-expiry').length, 0), [dayGroupsList])
   /** tab 文案走抽屉自己的那张表（`mkDay.*`），不在这里拼字。 */
   const drawerCopy = (key: string): string => (text.mkDay as unknown as Readonly<Record<string, string>>)[key] ?? key
   const dayTabItems = useMemo(() => [
@@ -258,10 +262,6 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   // `releases` 本身就带 `dayNotes` / `dayNotesState`：原样交给判定，三态缺席时不猜。
   const dayStatus = calendarDayStatusSlot(releases, selectedDay)
   const dayStatusCopy = holidayDayStatusCopy(dayStatus, (key) => resolveProductTextKey(locale, key))
-  // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话。
-  const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
-    (key) => resolveProductTextKey(locale, key),
-    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }))
   /**
    * 这一块挂在**到期那条事件自己的行**上（同一天只许一行，与卡片同规则）。
    * 认行只认事件身份：`optionsExpiryForDay` 一处判「哪条是到期事件」，这里只比对 `eventKey`。

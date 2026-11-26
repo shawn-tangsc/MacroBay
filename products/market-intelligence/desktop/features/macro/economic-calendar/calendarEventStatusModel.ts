@@ -1,6 +1,6 @@
 import type { MarketCalendarRefreshAttempt } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarDisplayDate, type CalendarDayItem } from './economicCalendarDayModel'
+import { calendarDisplayDate, type CalendarEventItem } from './economicCalendarDayModel'
 
 /**
  * 渲染侧的状态词表。**它不是发布状态的第二份定义**：
@@ -43,7 +43,7 @@ export type CalendarEventStatus = typeof uiStates[number] | SharedDisplayStatus
  * source has not published yet: a refusal by the shared calendar ceiling is a *storage*
  * limit, not a missing release.
  */
-export function calendarEventStatus(item: CalendarDayItem, now: string, timeZone: string,
+export function calendarEventStatus(item: CalendarEventItem, now: string, timeZone: string,
   attempt?: MarketCalendarRefreshAttempt): CalendarEventStatus {
   /**
    * 生命周期**只读源给的状态**（`releaseStatus`），不按 `source === 'official'` 分支推：
@@ -88,7 +88,7 @@ export function calendarEventStatus(item: CalendarDayItem, now: string, timeZone
  * source's own answer and belongs to "not published yet". The official route never carries a
  * market attempt, so it can never reach this claim.
  */
-function storageLimited(item: CalendarDayItem, attempt: MarketCalendarRefreshAttempt | undefined): boolean {
+function storageLimited(item: CalendarEventItem, attempt: MarketCalendarRefreshAttempt | undefined): boolean {
   return item.source === 'market' && attempt?.state === 'failed' && attempt.failureCode === 'storage-pressure' &&
     item.event.sourceObservedAt < item.event.scheduledAt!
 }

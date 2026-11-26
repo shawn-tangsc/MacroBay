@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
 import { CalendarEventRow } from '../../features/macro/economic-calendar/CalendarEventRow'
-import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import type { CalendarEventItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { marketEventOf } from './useCalendarMonthReleases'
 import { dayGroups } from './macroIndicatorDrawerModel'
 
@@ -30,17 +30,18 @@ const pageEvent = (over: Readonly<Record<string, unknown>> = {}) => ({
 })
 
 /** 页事件 → `marketEventOf` → `dayGroups`（抽屉真实的那一步）→ 第一行。 */
-const firstRowOf = (event: Record<string, unknown>): CalendarDayItem => {
+const firstRowOf = (event: Record<string, unknown>): CalendarEventItem => {
   const mapped = marketEventOf(event)
   expect(mapped, 'marketEventOf 把这一行丢了，后面的国家断言就没有意义').toHaveLength(1)
   const groups = dayGroups(mapped, '2026-11-12', 'Asia/Shanghai', '{name} · {index}/{total}',
     (count) => `其余 ${count}`, (tier, count) => `${tier} ${count}`)
-  const item = groups.flatMap((group) => group.items)[0]
+  // 只要事件行：期权到期的档位行不是事件，不在这条判据里。
+  const item = groups.flatMap((group) => group.items).find((row) => row.source !== 'option-expiry')
   expect(item, '这一天没有任何一行').toBeDefined()
   return item!
 }
 
-const render = async (item: CalendarDayItem) => {
+const render = async (item: CalendarEventItem) => {
   const host = document.createElement('div')
   const root = createRoot(host)
   await act(async () => root.render(<CalendarEventRow item={item} text={calendarText} statusNow="2026-11-12T07:00:00.000Z" onSelect={() => undefined} />))

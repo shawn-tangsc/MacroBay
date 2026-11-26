@@ -193,14 +193,55 @@ describe('options expiry total copy on the card', () => {
       ]
     })
     expect(result.series).toEqual([
-      { tier: 'monthly', label: calendarText.optionsExpiry.cadence.monthly, amount: '$6.50B' },
-      { tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly, amount: '$1.00B' },
-      { tier: 'daily', label: calendarText.optionsExpiry.cadence.daily, amount: '$100M' }
+      { tier: 'monthly', label: calendarText.optionsExpiry.cadence.monthly, at: '2026-11-13T08:00:00.000Z', amount: '$6.50B' },
+      { tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly, at: '2026-11-13T08:00:00.000Z', amount: '$1.00B' },
+      { tier: 'daily', label: calendarText.optionsExpiry.cadence.daily, at: '2026-11-13T08:00:00.000Z', amount: '$100M' }
     ])
     // 合计只在上面的数字块里出现一次：这张表不许再摆一个总数让读者自己加。
     expect(JSON.stringify(result.series)).not.toContain('$7.60B')
     // 小表里没有占比（占比是两腿那一行的事）。
     expect(JSON.stringify(result.series)).not.toContain('看涨')
+  })
+
+  /**
+   * **季度这一档唯一的判据**（Chief 2026-11-26）：它夹在月与周之间；`cadence.quarterly` 被删掉、
+   * 或 `quarter` 从排序表里拿掉时，**这一条要红**——否则取值失败会把键名直接印到界面上，没人拦。
+   */
+  it('puts a quarter row between the month row and the week row, and it is the only guard for that label', () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    const result = copy({
+      state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 3_200_000_000 }, eth: { notionalUsd: 1_100_000_000 }, totalNotionalUsd: 4_300_000_000,
+      series: [
+        { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
+        { period: 'quarter', scheduledAt: at, state: 'available', notionalUsd: 750_000_000 },
+        { period: 'month', scheduledAt: at, state: 'available', notionalUsd: 2_500_000_000 },
+        { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+      ]
+    })
+    expect(result.series?.map((row) => row.tier)).toEqual(['monthly', 'quarterly', 'weekly', 'daily'])
+    const quarter = result.series?.[1]
+    // 取到的是**文案**，不是键名本身：键被删掉时这里会看到 `cadence.quarterly`。
+    expect(quarter?.label).toBe(calendarText.optionsExpiry.cadence.quarterly)
+    expect(quarter?.label).not.toContain('cadence.')
+    expect(calendarText.optionsExpiry.cadence.quarterly).toBe('季度到期')
+  })
+
+  it('orders the rows month → quarter → week → day whatever order the source gives', () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    const result = copy({
+      state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
+      series: [
+        { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
+        { period: 'quarter', scheduledAt: at, state: 'available', notionalUsd: 6_500_000_000 },
+        { period: 'month', scheduledAt: at, state: 'available', notionalUsd: 4_000_000_000 },
+        { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+      ]
+    })
+    expect(result.series?.map((row) => row.tier)).toEqual(['monthly', 'quarterly', 'weekly', 'daily'])
+    expect(result.series?.[1]?.label).toBe(calendarText.optionsExpiry.cadence.quarterly)
+    expect(result.series?.[1]?.label).toContain('季')
   })
 
   it('labels a period outside the closed set as the other expiry, never printing the source code', () => {
@@ -233,6 +274,7 @@ describe('options expiry total copy on the card', () => {
     expect(result.series?.[1]).toEqual({
       tier: 'weekly',
       label: calendarText.optionsExpiry.cadence.weekly,
+      at: '2026-11-13T08:00:00.000Z',
       word: calendarText.optionsExpiry.notProvided
     })
     // 合计位说同一个词：那一天没有可信的总数，不拿剩下那一档顶。
