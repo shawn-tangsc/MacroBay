@@ -9981,7 +9981,8 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    column-gap: 14px;
+    /* 间距取自主档（4/6/8/10/12/16）：组内 4、组间 12。 */
+    column-gap: 12px;
     height: auto;
     padding: 8px 12px;
     border-right: 0;
@@ -9991,7 +9992,7 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   }
 
   /* 组是一段不压缩的行内内容：`flex: none` 否则外层会把组连同标题一起挤扁。
-     组内 `gap: 4px` 让标题贴着自己的按钮；组与组之间靠 nav 的 `column-gap: 14px` 分界，
+     组内 `gap: 4px` 让标题贴着自己的按钮；组与组之间靠 nav 的 `column-gap: 12px` 分界，
      不加竖线、不加新颜色。 */
   .settings-nav-group,
   .settings-nav-group + .settings-nav-group {
