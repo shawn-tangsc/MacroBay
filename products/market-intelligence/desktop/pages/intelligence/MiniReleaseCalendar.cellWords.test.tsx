@@ -52,8 +52,11 @@ const render = async (options: Readonly<{
   dayNotes?: readonly MarketCalendarDayNote[]
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   events?: readonly MarketCalendarEvent[]
-  /** 当月各天的到期（四态原样；月格只取 `day`）。 */
-  optionsExpiry?: readonly Readonly<{ day: string }>[]
+  /** 当月各天的到期（四态原样）+ 重要性三态：**只有 `important` 点蓝条**。 */
+  optionsExpiry?: readonly Readonly<{
+    day: string
+    significance?: 'important' | 'not-important' | 'uncomputable'
+  }>[]
 }> = {}) => {
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
@@ -197,7 +200,8 @@ describe('the mini calendar puts one holiday word on the date row', () => {
         note('2026-11-27', { earlyClose: { exchange: 'XNYS', closeLocal: '13:00' } })
       ],
       events: [event('2026-11-12'), expiry('2026-11-27')],
-      optionsExpiry: [{ day: '2026-11-27' }]
+      // 蓝条只给过门槛的那一天（用户 2026-11-26）。
+      optionsExpiry: [{ day: '2026-11-27', significance: 'important' as const }]
     })
     try {
       // 节假日四种词都算红框：休市与半日市各一格。

@@ -389,6 +389,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
           {...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes })}
           {...(releases.optionsExpiry === undefined ? {} : { optionsExpiry: releases.optionsExpiry })}
+          expiryScaleUnknown={calendarText.minicalExpiryScale.unavailable}
           cellWords={calendarText.holiday.cell}
           moreCapped={calendarText.minicalMoreCapped}
           holidayMarkersOff={holidayMarkers.off}
@@ -397,8 +398,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           holidayMarkersUnreadableHelp={holidayMarkers.unreadableHelp}
           onSelectDay={selectDay}
           onMonthChange={changeMonth} onRefresh={releases.reload}
-          onOpenCatalog={() => setCatalogOpen(true)}
-          catalogAriaOf={(key) => catalogCopy[key] ?? key}
+          onOpenCatalog={() => setCatalogOpen(true)} catalogAriaOf={(key) => catalogCopy[key] ?? key}
           {...(onConfigure === undefined ? {} : { onConfigure })} />
       </div>
 

@@ -44,6 +44,25 @@ export type MarketCalendarOptionsExpiry = Readonly<{
   btc?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
   eth?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
   totalNotionalUsd?: number
+  /**
+   * **每一档一个数，两币合并**（PRD §2⑧ 的详情三档表）：`period` 是源给的档、`scheduledAt` 该档瞬时。
+   * 不加币种维度——单币拆分仍走 `btc` / `eth`，所以 `period` 在天内唯一。
+   * 任一站缺数时这一条不带金额；`Σ series.notionalUsd` 与 `totalNotionalUsd` 必须对得上（±1）。
+   */
+  series?: readonly Readonly<{
+    period: string
+    scheduledAt: string
+    state: 'available' | 'missing-underlying-price'
+    notionalUsd?: number
+    callShare?: number
+    putShare?: number
+  }>[]
+  /**
+   * 「重要到期」三态（R46 §7）：只在 `state === 'available'` 时出现；**缺席 ≠ `uncomputable`**
+   * （缺席＝这天规模本身不可用、判据不适用）。`uncomputable` 的唯一来源是「有数、但当轮分母缺/不完整」。
+   * 它只决定月格蓝条；当日列表不看它。
+   */
+  significance?: 'important' | 'not-important' | 'uncomputable'
 }>
 /**
  * 休市字段的校验（R47 §5.1）：**四类标记的闭集，一天一条，`day` 必须落在查询月内**。
@@ -84,7 +103,7 @@ export function isOptionsExpiryForPage(value: unknown, month: string, primitives
 }
 
 function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalendarPageFieldPrimitives): value is MarketCalendarOptionsExpiry {
-  if (!primitives.exact(value, ['day', 'state'], ['snapshotAt', 'btc', 'eth', 'totalNotionalUsd'])) return false
+  if (!primitives.exact(value, ['day', 'state'], ['snapshotAt', 'btc', 'eth', 'totalNotionalUsd', 'series', 'significance'])) return false
   if (typeof value.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value.day)) return false
   if (!primitives.optionsExpiry.states.includes(String(value.state))) return false
   if (value.snapshotAt !== undefined && !primitives.instant(value.snapshotAt)) return false
@@ -105,12 +124,49 @@ function isMarketCalendarOptionsExpiry(value: unknown, primitives: MarketCalenda
   // `available` 必须真有两条腿与合计；`not-collected` 不许带任何数（那是「还没采」）；
   // `unreadable` / `missing-underlying-price` **可以带一条已知的腿**（详情允许一条有数一条缺），
   // 但**不许带合计**：把一条腿的数说成合计，比空着更坏。
+  // **三态只许在 available 出现，且 available 必须出现**（架构师：漏写会静默落成「不重要」）。
+  if (value.significance !== undefined) {
+    if (!['important', 'not-important', 'uncomputable'].includes(String(value.significance))) return false
+    if (value.state !== 'available') return false
+  }
+  if (value.series !== undefined) {
+    if (!isOptionsExpirySeries(value.series, value.totalNotionalUsd, primitives)) return false
+  }
   if (value.state === 'available') {
+    if (value.significance === undefined) return false
     return value.btc !== undefined && value.eth !== undefined && value.totalNotionalUsd !== undefined
   }
   if (value.totalNotionalUsd !== undefined) return false
   if (value.state === 'not-collected') return value.btc === undefined && value.eth === undefined
   return true
+}
+
+/**
+ * 每档一个数（`series`）：`period` 天内唯一、按 `scheduledAt` 升序、`available` 必带金额，
+ * 且 `Σ notionalUsd` 与当日合计对得上（±1）——没有这条，详情三档与那个合计能各说一套。
+ */
+function isOptionsExpirySeries(value: unknown, totalNotionalUsd: number | undefined,
+  primitives: MarketCalendarPageFieldPrimitives): boolean {
+  if (!Array.isArray(value)) return false
+  if (!value.every((entry) => isOptionsExpirySeriesEntry(entry, primitives))) return false
+  const entries = value as readonly Readonly<{ period: string; scheduledAt: string; notionalUsd?: number }>[]
+  if (new Set(entries.map((entry) => entry.period)).size !== entries.length) return false
+  for (let index = 1; index < entries.length; index += 1) {
+    if (entries[index - 1]!.scheduledAt > entries[index]!.scheduledAt) return false
+  }
+  if (totalNotionalUsd === undefined) return true
+  const sum = entries.reduce((total, entry) => total + (entry.notionalUsd ?? 0), 0)
+  return Math.abs(sum - totalNotionalUsd) <= 1
+}
+
+function isOptionsExpirySeriesEntry(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {
+  if (!primitives.exact(value, ['period', 'scheduledAt', 'state'], ['notionalUsd', 'callShare', 'putShare'])) return false
+  const entry = value as Record<string, unknown>
+  if (typeof entry.period !== 'string' || entry.period.length === 0) return false
+  if (!primitives.instant(String(entry.scheduledAt))) return false
+  if (entry.state !== 'available' && entry.state !== 'missing-underlying-price') return false
+  if (entry.state === 'available') return typeof entry.notionalUsd === 'number' && Number.isFinite(entry.notionalUsd)
+  return entry.notionalUsd === undefined
 }
 
 function isOptionsExpiryLeg(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {

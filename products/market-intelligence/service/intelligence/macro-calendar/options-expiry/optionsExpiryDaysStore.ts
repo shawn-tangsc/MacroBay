@@ -188,3 +188,30 @@ export function readOptionsExpiryRounds(
     scopeRowCount: row.scope_row_count
   })))
 }
+
+/** 某一轮的**全部行**（不按天筛）：判据要算「当月最大」，必须看得到同一轮里该月的每一天。 */
+export function readOptionsExpiryRoundRows(
+  database: DatabaseSync,
+  observedAt: string,
+  sourceProviderId: string
+): readonly OptionsExpiryDayRowRecord[] {
+  const rows = database.prepare(
+    `select expiry_date, currency, settlement_period, expiry_at, observed_at, notional_usd,
+            open_interest_total, open_interest_calls, open_interest_puts, state, missing_cause, contract_count
+       from ${optionsExpiryDaysTable.days}
+      where observed_at = ? and source_provider_id = ?
+      order by expiry_date, currency, settlement_period`
+  ).all(observedAt, sourceProviderId) as unknown as readonly {
+    expiry_date: string; currency: string; settlement_period: string; expiry_at: string
+    observed_at: string; notional_usd: number | null; open_interest_total: number | null
+    open_interest_calls: number | null; open_interest_puts: number | null; state: string
+    missing_cause: string | null; contract_count: number
+  }[]
+  return Object.freeze(rows.map((row) => Object.freeze({
+    expiryDate: row.expiry_date, currency: row.currency, settlementPeriod: row.settlement_period,
+    expiryAt: row.expiry_at, observedAt: row.observed_at, notionalUsd: row.notional_usd,
+    openInterestTotal: row.open_interest_total, openInterestCalls: row.open_interest_calls,
+    openInterestPuts: row.open_interest_puts, state: row.state, missingCause: row.missing_cause,
+    contractCount: row.contract_count
+  })))
+}

@@ -348,6 +348,8 @@
 .mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-minical__day[data-state='nodata'] em { color: var(--muted); }
 .mk-minical__nodata { margin: 4px 0 0; font-size: var(--font-meta); color: var(--muted); }
+/* 本月「算不出重要性」那一句：标题行下面一行灰字。**整月只有这一句**，不按天重复。 */
+.mk-minical__expiry-unknown { margin: 4px 0 0; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); }
 .mk-minical__day:first-child { border-left: 1px solid var(--border); }
 .mk-minical__day em { display: block; font-size: var(--font-meta); font-style: normal; color: var(--muted); }
 .mk-minical__day[data-state='outside'] { opacity: .45; }

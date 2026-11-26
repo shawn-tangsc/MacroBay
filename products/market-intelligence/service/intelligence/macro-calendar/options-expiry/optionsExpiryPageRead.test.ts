@@ -2,44 +2,53 @@ import { describe, expect, it } from 'vitest'
 
 import { createMacroCalendarSqlite } from '../macroCalendarSqlite'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
-import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
+import { writeOptionsExpiryRound } from './optionsExpiryDaysStore'
+import type { OptionsExpiryPeriodRow, OptionsExpiryRoundSummary } from './optionsExpiryAggregator'
 import { readOptionsExpiryPageEntries } from './optionsExpiryPageRead'
-import { writeOptionsExpirySnapshots } from './optionsExpirySnapshotStore'
 
 const DAY = '2026-12-25'
 const observedAt = '2026-12-20T08:00:00.000Z'
 
-const snapshot = (overrides: Partial<OptionsExpirySnapshot> = {}): OptionsExpirySnapshot => Object.freeze({
-  expiryDate: DAY, currency: 'BTC', observedAt,
-  openInterestTotal: 100, openInterestCalls: 40, openInterestPuts: 60,
+const row = (overrides: Partial<OptionsExpiryPeriodRow> = {}): OptionsExpiryPeriodRow => Object.freeze({
+  expiryDate: DAY, currency: 'BTC', settlementPeriod: 'month', expiryAt: `${DAY}T08:00:00.000Z`,
+  observedAt, openInterestTotal: 100, openInterestCalls: 40, openInterestPuts: 60,
   notionalUsd: 6_000_000, state: 'available', contracts: 4, ...overrides
-})
+} as OptionsExpiryPeriodRow)
 
-function database(rows: readonly OptionsExpirySnapshot[]) {
+const round = (overrides: Partial<OptionsExpiryRoundSummary> = {}): OptionsExpiryRoundSummary => Object.freeze({
+  observedAt, totalNotionalUsd: 30_000_000, state: 'available', scopeRowCount: 2, ...overrides
+} as OptionsExpiryRoundSummary)
+
+function database(rows: readonly OptionsExpiryPeriodRow[], roundSummary: OptionsExpiryRoundSummary | undefined = round()) {
   const storage = createMacroCalendarSqlite(':memory:')
   migrateMacroCalendarSchema(storage.database)
-  if (rows.length > 0) writeOptionsExpirySnapshots(storage.database, rows, 'deribit-options')
+  if (rows.length > 0) {
+    writeOptionsExpiryRound(storage.database, rows,
+      roundSummary === undefined ? undefined : { ...roundSummary, scopeRowCount: roundSummary.scopeRowCount },
+      'deribit-options')
+  }
   return storage
 }
 
-describe('options expiry page entries (R46 §6)', () => {
-  it('answers "not collected" while the table has never seen a snapshot', () => {
+describe('options expiry page entries on the per-period table (R46 §2–§7)', () => {
+  it('answers "not collected" while both tables have never seen a row', () => {
     const storage = database([])
     try {
       expect(readOptionsExpiryPageEntries(storage.database, [DAY])).toEqual([{ day: DAY, state: 'not-collected' }])
     } finally { storage.close() }
   })
 
-  it('joins both legs from one round and derives the total and the call/put split', () => {
+  it('sums the day, both legs, and the day total from one round', () => {
     const storage = database([
-      snapshot(),
-      snapshot({ currency: 'ETH', openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40, notionalUsd: 500_000 })
+      row(),
+      row({ currency: 'ETH', openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40, notionalUsd: 500_000 })
     ])
     try {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
       expect(entry?.state).toBe('available')
       expect(entry?.snapshotAt).toBe(observedAt)
       expect(entry?.btc).toMatchObject({ notionalUsd: 6_000_000 })
+      // 占比由 Σcalls / Σoi_total 现算，不读存量占比。
       expect(entry?.btc?.callShare).toBeCloseTo(0.4, 10)
       expect(entry?.btc?.putShare).toBeCloseTo(0.6, 10)
       expect(entry?.eth?.callShare).toBeCloseTo(0.2, 10)
@@ -47,112 +56,120 @@ describe('options expiry page entries (R46 §6)', () => {
     } finally { storage.close() }
   })
 
-  it('never turns one leg into the total: a missing leg leaves the total absent', () => {
-    const storage = database([snapshot()])
+  it('never turns one leg into the total', () => {
+    const storage = database([row()])
     try {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
       expect(entry?.state).toBe('unreadable')
-      // 详情允许一条有数一条缺——但合计位必须是空的。
       expect(entry?.btc?.notionalUsd).toBe(6_000_000)
       expect(entry?.eth).toBeUndefined()
       expect(entry?.totalNotionalUsd).toBeUndefined()
     } finally { storage.close() }
   })
 
-  it('refuses to sum two rounds that were not read together', () => {
+  it('says "not provided" when a leg lacks the underlying price', () => {
     const storage = database([
-      snapshot(),
-      snapshot({ currency: 'ETH', observedAt: '2026-12-20T09:00:00.000Z', notionalUsd: 500_000 })
-    ])
-    try {
-      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
-      expect(entry?.state).toBe('unreadable')
-      expect(entry?.totalNotionalUsd).toBeUndefined()
-      // 本轮 = 该天两腿里最晚的 observed_at。早一轮那条腿必须丢掉：
-      // 留着它等于用 ETH 的时刻给 BTC 的旧数背书。
-      expect(entry?.snapshotAt).toBe('2026-12-20T09:00:00.000Z')
-      expect(entry?.eth?.notionalUsd).toBe(500_000)
-      expect(entry?.btc).toBeUndefined()
-    } finally { storage.close() }
-  })
-
-  it('does not carry a missing-price leg from an older round into the latest one', () => {
-    const storage = database([
-      // 08:00 那轮 BTC 缺标的价；09:00 那轮 ETH 有数。缺价是**那一轮**的事实，不许贴到这一轮上。
-      snapshot({ notionalUsd: null, state: 'missing-underlying-price' }),
-      snapshot({ currency: 'ETH', observedAt: '2026-12-20T09:00:00.000Z', notionalUsd: 500_000 })
-    ])
-    try {
-      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
-      expect(entry?.state).toBe('unreadable')
-      expect(entry?.snapshotAt).toBe('2026-12-20T09:00:00.000Z')
-      expect(entry?.eth?.notionalUsd).toBe(500_000)
-      expect(entry?.btc).toBeUndefined()
-      expect(entry?.totalNotionalUsd).toBeUndefined()
-    } finally { storage.close() }
-  })
-
-  it('does not let one leg stand in for the total when the other leg has no number', () => {
-    const storage = database([
-      // 同一轮里 BTC 那一行是「有档位、没金额」（库里的行不由我们假造，读到什么就用什么）。
-      snapshot({ notionalUsd: null }),
-      snapshot({ currency: 'ETH', notionalUsd: 500_000 })
-    ])
-    try {
-      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
-      expect(entry?.state).toBe('unreadable')
-      expect(entry?.snapshotAt).toBe(observedAt)
-      expect(entry?.totalNotionalUsd).toBeUndefined()
-      expect(entry?.btc).toBeUndefined()
-      expect(entry?.eth?.notionalUsd).toBe(500_000)
-    } finally { storage.close() }
-  })
-
-  it('says "not provided" when a leg has OI but no underlying price', () => {
-    const storage = database([
-      snapshot({ notionalUsd: null, state: 'missing-underlying-price' }),
-      snapshot({ currency: 'ETH', notionalUsd: 500_000 })
+      row(),
+      row({ currency: 'ETH', state: 'missing-underlying-price', notionalUsd: null, openInterestTotal: null,
+        openInterestCalls: null, openInterestPuts: null })
     ])
     try {
       const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
       expect(entry?.state).toBe('missing-underlying-price')
-      expect(entry?.btc).toBeUndefined()
-      expect(entry?.eth?.notionalUsd).toBe(500_000)
-      expect(entry?.totalNotionalUsd).toBeUndefined()
-    } finally { storage.close() }
-  })
-
-  /**
-   * **库里有一行 ≠ 这一轮有数**（架构师 2026-11-25 阻断 1）：采集停了两周，最后一行还在，
-   * 页面照旧 `available` 带金额，读者看到的是「现在 $1.2B」。所以源状态进这个读口：
-   * 关掉 → 未接入；最近一轮失败 → 暂时读不到；**两种情况都不许出现任何金额**。
-   */
-  it('never shows a stored snapshot as this round once the source is off', () => {
-    const storage = database([snapshot()])
-    try {
-      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY], { enabled: false })
-      expect(entry).toEqual({ day: DAY, state: 'not-collected' })
-      expect(entry?.btc).toBeUndefined()
-      expect(entry?.totalNotionalUsd).toBeUndefined()
-    } finally { storage.close() }
-  })
-
-  it('never shows a stored snapshot as this round after a failed round', () => {
-    const storage = database([snapshot()])
-    try {
-      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY],
-        { enabled: true, lastFailureCode: 'connection-unavailable' })
-      expect(entry).toEqual({ day: DAY, state: 'unreadable' })
-      expect(entry?.btc).toBeUndefined()
+      expect(entry?.btc?.notionalUsd).toBe(6_000_000)
       expect(entry?.eth).toBeUndefined()
       expect(entry?.totalNotionalUsd).toBeUndefined()
     } finally { storage.close() }
   })
 
-  it('calls a day with no snapshot "unreadable" once the source has collected before', () => {
-    const storage = database([snapshot({ expiryDate: '2026-11-27' })])
+  it('gives every period its own figure, combined across currencies, with period unique', () => {
+    const storage = database([
+      row(),
+      row({ currency: 'ETH', notionalUsd: 500_000 }),
+      row({ settlementPeriod: 'week', notionalUsd: 1_000_000 }),
+      row({ currency: 'ETH', settlementPeriod: 'week', notionalUsd: 100_000 })
+    ], round({ scopeRowCount: 4 }))
     try {
-      expect(readOptionsExpiryPageEntries(storage.database, [DAY])).toEqual([{ day: DAY, state: 'unreadable' }])
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.series?.map((item) => item.period)).toEqual(['month', 'week'])
+      expect(entry?.series?.[0]).toMatchObject({ state: 'available', notionalUsd: 6_500_000 })
+      expect(entry?.series?.[1]).toMatchObject({ state: 'available', notionalUsd: 1_100_000 })
+      const sum = (entry?.series ?? []).reduce((total, item) => total + (item.notionalUsd ?? 0), 0)
+      expect(Math.abs(sum - (entry?.totalNotionalUsd ?? 0))).toBeLessThanOrEqual(1)
+    } finally { storage.close() }
+  })
+
+  it('judges significance against the chain-wide denominator of that round', () => {
+    const storage = database([row(), row({ currency: 'ETH', notionalUsd: 500_000 })],
+      round({ totalNotionalUsd: 30_000_000, scopeRowCount: 2 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      // 6.5M / 30M = 21.7% ≥ 10%，且是当月唯一一天 → important。
+      expect(entry?.significance).toBe('important')
+    } finally { storage.close() }
+  })
+
+  it('says uncomputable when that round has no denominator, instead of "not important"', () => {
+    const storage = database([row(), row({ currency: 'ETH', notionalUsd: 500_000 })],
+      round({ totalNotionalUsd: null, state: 'missing-underlying-price', scopeRowCount: 2 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.state).toBe('available')
+      expect(entry?.significance).toBe('uncomputable')
+    } finally { storage.close() }
+  })
+
+  it('never shows a stored round as this round after a failed fetch (future expiries only)', () => {
+    const future = '2099-12-25'
+    const storage = database([
+      row({ expiryDate: future, expiryAt: `${future}T08:00:00.000Z` }),
+      row({ expiryDate: future, expiryAt: `${future}T08:00:00.000Z`, currency: 'ETH', notionalUsd: 500_000 })
+    ], round({ scopeRowCount: 2 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [future], {
+        enabled: true, lastFailureCode: 'connection-unavailable'
+      })
+      expect(entry?.state).toBe('unreadable')
+      expect(entry?.btc).toBeUndefined()
+    } finally { storage.close() }
+  })
+
+  it('keeps a past day readable after a failed fetch', () => {
+    const past = '2020-01-31'
+    const storage = database([
+      row({ expiryDate: past, expiryAt: `${past}T08:00:00.000Z` }),
+      row({ expiryDate: past, expiryAt: `${past}T08:00:00.000Z`, currency: 'ETH', notionalUsd: 500_000 })
+    ], round({ scopeRowCount: 2 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [past], {
+        enabled: true, lastFailureCode: 'connection-unavailable'
+      })
+      // 已经过去的到期日按它自己那一轮照常出数。
+      expect(entry?.state).toBe('available')
+    } finally { storage.close() }
+  })
+
+  it('treats a disabled source as "not collected", never as unreadable', () => {
+    const storage = database([row()])
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY], { enabled: false })
+      expect(entry).toEqual({ day: DAY, state: 'not-collected' })
+    } finally { storage.close() }
+  })
+
+  it('does not fall back to an older round for a leg missing in this one', () => {
+    const older = '2026-12-19T08:00:00.000Z'
+    const storage = database([
+      row({ observedAt: older, currency: 'ETH', notionalUsd: 700_000 }),
+      row({ currency: 'ETH', state: 'missing-underlying-price', notionalUsd: null, openInterestTotal: null,
+        openInterestCalls: null, openInterestPuts: null }),
+      row()
+    ], round({ scopeRowCount: 3 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      expect(entry?.eth).toBeUndefined()
+      expect(entry?.snapshotAt).toBe(observedAt)
+      expect(entry?.state).toBe('missing-underlying-price')
     } finally { storage.close() }
   })
 })

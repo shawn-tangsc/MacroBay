@@ -1,37 +1,31 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarOptionsExpiry } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { readLatestOptionsExpirySnapshots } from './optionsExpirySnapshotStore'
-import type { OptionsExpirySnapshot } from './optionsExpiryAggregator'
+import {
+  readOptionsExpiryDayRows, readOptionsExpiryRoundRows, readOptionsExpiryRounds,
+  type OptionsExpiryDayRowRecord
+} from './optionsExpiryDaysStore'
+import { significanceForRound, type ExpirySignificance } from './optionsExpirySignificance'
 
 /**
- * 把快照表读成页面上的到期条（R46 §6）：**只有到期那几天**、一天一条，与 `dayNotes` 同形。
+ * 把新表（`mi_options_expiry_days` + `mi_options_expiry_rounds`）读成页面上的到期条。
  *
- * 四态的判据全在这一个函数里，卡片与抽屉读同一份，所以两边不可能各说一套：
- * - 一条快照都没有、且这一张**从来没采到过** → `not-collected`（未接入）；
- * - 采到过，但这一天没有快照（或本轮只有一条腿） → `unreadable`（暂时读不到）；
- * - 本轮有快照但缺标的价 → `missing-underlying-price`（未提供）；
- * - 两条腿都在本轮、都有具体金额 → `available`，并给出合计。
- *
- * **本轮 = 该天两腿里最晚的 `observed_at`**，只有等于它的腿才带出：两条腿各自的时刻不同时，
- * 拿一条腿的时刻给另一条背书、或把两次采集的数拼成一个合计，都是「上一轮的数当这一轮」。
- */
-/**
- * **源的状态，不是快照的年龄**（架构师 2026-11-25 阻断 1）。
- *
- * 库里有一行只说明「以前采到过」，不说明「这一轮有数」：采集停了两周，卡片照旧 `available`
- * 带金额、还不显示快照时刻，读者读到的是「现在 $1.2B」。所以这个读口必须知道两件事：
- * - `enabled`：读者还开着这个源吗（设置页的开关，来自源档案）；
- * - `lastFailureCode`：最近一轮采集成不成功（既有 option-skew 健康读口，**不另拍快照年龄阈值**）。
- *
- * 判断顺序写死在这里：**关掉 → 未接入；最近一轮失败 → 暂时读不到；两种情况都不出任何金额**。
+ * 口径（R46 §2–§7）：
+ * - **一天一条**：一天里日/周/月各档先按币种求和成两条腿，再相加成当日合计；`series` 给「每档一个数」。
+ * - **按天取它自己那一轮**：该天该币种最大 `observed_at` 的行 + 同一 `observed_at` 的 rounds 行。
+ *   过去的日子不会因为后面几轮没有它而变成「读不到」。
+ * - **占比现算**：`Σcalls / Σoi_total`，`Σoi_total <= 0` 时不出占比（那时是 0/0，不是 0%）。
+ * - **四态**：未接入 / 暂时读不到 / 未提供 / 有数；三态判定沿用旧口径，只是数据源换了。
+ * - **重要性**：`significanceForRound` 一处判；分母是这一轮的**全链**合计，当月只界定「当月最大」。
  */
 export type OptionsExpirySourceState = Readonly<{
   /** 没建过档案默认开（与日历域既有口径一致：没有档案 ≠ 关掉了）。 */
   enabled: boolean
-  /** 最近一轮的失败码；`undefined` = 最近一轮没有失败。**任何失败码都算**，不挑是哪一种。 */
+  /** 最近一轮**抓取**失败码（由 `optionsExpirySourceState` 从 `readLastFetchFailureCode` 喂进来）。 */
   lastFailureCode?: string
 }>
+
+const SOURCE_PROVIDER_ID = 'deribit-options'
 
 export function readOptionsExpiryPageEntries(
   database: DatabaseSync,
@@ -40,75 +34,159 @@ export function readOptionsExpiryPageEntries(
 ): readonly MarketCalendarOptionsExpiry[] {
   const wanted = [...new Set(days)].filter((day) => /^\d{4}-\d{2}-\d{2}$/.test(day))
   if (wanted.length === 0) return Object.freeze([])
-  // 源被关掉：这是「未接入」，不是「暂时读不到」——读者在设置页看到的就是已关闭。
+  // 源被关掉：这是「未接入」，不是「暂时读不到」。
   if (!source.enabled) {
     return Object.freeze(wanted.map((day) => Object.freeze({ day, state: 'not-collected' as const })))
   }
-  // 最近一轮没成功：库里那一行是**上一轮**的，不许当这一轮发出去（金额一个都不出现）。
-  if (source.lastFailureCode !== undefined) {
-    return Object.freeze(wanted.map((day) => Object.freeze({ day, state: 'unreadable' as const })))
-  }
-  const snapshots = readLatestOptionsExpirySnapshots(database, wanted)
-  if (snapshots.length === 0) {
-    // 源开着、最近一轮也没失败，这些天却没有快照：
-    // 表里一行都没有 ＝ 还没采到过（未接入）；表里采过别的天 ＝ 这几天暂时没有（读不到）。
-    const everCollected = database.prepare('select 1 from mi_options_expiry_snapshots limit 1').get() !== undefined
+  const rows = readOptionsExpiryDayRows(database, wanted)
+  if (rows.length === 0) {
+    const everCollected = database.prepare('select 1 from mi_options_expiry_days limit 1').get() !== undefined
     return Object.freeze(wanted.map((day) => Object.freeze({
       day,
       state: everCollected ? 'unreadable' as const : 'not-collected' as const
     })))
   }
-  const byDay = new Map<string, Map<string, OptionsExpirySnapshot>>()
-  for (const snapshot of snapshots) {
-    const legs = byDay.get(snapshot.expiryDate) ?? new Map<string, OptionsExpirySnapshot>()
-    legs.set(snapshot.currency, snapshot)
-    byDay.set(snapshot.expiryDate, legs)
-  }
-  return Object.freeze(wanted.map((day) => projectEntry(day, byDay.get(day))))
+  const byDay = groupByDay(rows)
+  const roundCache = new Map<string, {
+    totalNotionalUsd: number | null; complete: boolean
+    significance: ReadonlyMap<string, ExpirySignificance>
+  } | undefined>()
+  return Object.freeze(wanted.map((day) => projectDay(database, day, byDay.get(day), source, roundCache)))
 }
 
-function projectEntry(
+/** 一天的读音：该天每币种只留**最新那一轮**的所有档（同一天不混轮）。 */
+function groupByDay(rows: readonly OptionsExpiryDayRowRecord[]): ReadonlyMap<string, readonly OptionsExpiryDayRowRecord[]> {
+  const latest = new Map<string, string>()
+  for (const row of rows) {
+    const key = `${row.expiryDate}|${row.currency}`
+    const seen = latest.get(key)
+    if (seen === undefined || row.observedAt > seen) latest.set(key, row.observedAt)
+  }
+  const byDay = new Map<string, OptionsExpiryDayRowRecord[]>()
+  for (const row of rows) {
+    if (latest.get(`${row.expiryDate}|${row.currency}`) !== row.observedAt) continue
+    const list = byDay.get(row.expiryDate) ?? []
+    list.push(row)
+    byDay.set(row.expiryDate, list)
+  }
+  return byDay
+}
+
+type Leg = Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
+
+/** 一个币种在**这一轮**里的合计：金额 = 各档之和；占比 = Σcalls / Σoi_total（0/0 时不出）。 */
+function legOf(rows: readonly OptionsExpiryDayRowRecord[]): Leg | undefined {
+  if (rows.length === 0) return undefined
+  // 缺一档就是「这一轮没采到」，不是「那档不存在」：整腿不出数。
+  if (rows.some((row) => row.state !== 'available' || row.notionalUsd === null)) return undefined
+  const notional = rows.reduce((sum, row) => sum + (row.notionalUsd ?? 0), 0)
+  const calls = rows.reduce((sum, row) => sum + (row.openInterestCalls ?? 0), 0)
+  const totalOi = rows.reduce((sum, row) => sum + (row.openInterestTotal ?? 0), 0)
+  if (!Number.isFinite(totalOi) || totalOi <= 0) return Object.freeze({ notionalUsd: notional })
+  return Object.freeze({
+    notionalUsd: notional,
+    callShare: calls / totalOi,
+    putShare: 1 - calls / totalOi
+  })
+}
+
+/** 这一轮的判据：只有「行数对得上 + 分母有值」才算完整，才可能判出 important。 */
+function roundVerdict(
+  database: DatabaseSync,
+  observedAt: string,
+  cache: Map<string, { totalNotionalUsd: number | null; complete: boolean; significance: ReadonlyMap<string, ExpirySignificance> } | undefined>
+) {
+  const cached = cache.get(observedAt)
+  if (cached !== undefined || cache.has(observedAt)) return cached
+  const round = readOptionsExpiryRounds(database, [observedAt], SOURCE_PROVIDER_ID)[0]
+  const roundRows = round === undefined ? [] : readOptionsExpiryRoundRows(database, observedAt, SOURCE_PROVIDER_ID)
+  const complete = round !== undefined && roundRows.length === round.scopeRowCount
+  const perDay = new Map<string, number | null>()
+  for (const row of roundRows) {
+    const current = perDay.get(row.expiryDate)
+    if (current === null) continue
+    if (row.notionalUsd === null || row.state !== 'available') { perDay.set(row.expiryDate, null); continue }
+    perDay.set(row.expiryDate, (current ?? 0) + row.notionalUsd)
+  }
+  const significance = round === undefined
+    ? new Map<string, ExpirySignificance>()
+    : significanceForRound(
+      [...perDay].map(([day, notionalUsd]) => ({ day, notionalUsd })),
+      { totalNotionalUsd: round.totalNotionalUsd, complete }
+    )
+  const verdict = { totalNotionalUsd: round?.totalNotionalUsd ?? null, complete, significance }
+  cache.set(observedAt, verdict)
+  return verdict
+}
+
+function projectDay(
+  database: DatabaseSync,
   day: string,
-  legs: ReadonlyMap<string, OptionsExpirySnapshot> | undefined
+  dayRows: readonly OptionsExpiryDayRowRecord[] | undefined,
+  source: OptionsExpirySourceState,
+  cache: Map<string, { totalNotionalUsd: number | null; complete: boolean; significance: ReadonlyMap<string, ExpirySignificance> } | undefined>
 ): MarketCalendarOptionsExpiry {
-  if (legs === undefined) return Object.freeze({ day, state: 'unreadable' as const })
-  const present = [legs.get('BTC'), legs.get('ETH')]
-    .filter((snapshot): snapshot is OptionsExpirySnapshot => snapshot !== undefined)
-  if (present.length === 0) return Object.freeze({ day, state: 'unreadable' as const })
+  if (dayRows === undefined || dayRows.length === 0) {
+    // 有行但这一天没有 → 「暂时读不到」；整表为空走的是另一条分支。
+    return Object.freeze({ day, state: 'unreadable' as const })
+  }
   // 本轮 = 该天两腿里最晚的 `observed_at`；早一轮的腿一律丢掉（不混轮、不互相背书）。
-  const snapshotAt = present
-    .reduce((latest, snapshot) => snapshot.observedAt > latest ? snapshot.observedAt : latest, present[0]!.observedAt)
-  const inRound = (currency: string) => present
-    .find((snapshot) => snapshot.currency === currency && snapshot.observedAt === snapshotAt)
-  const btcLeg = legOf(inRound('BTC'))
-  const ethLeg = legOf(inRound('ETH'))
-  // **合计只在两腿都有具体金额时才存在**：一条腿没数就不许落 `available`、更不许拿另一条腿当合计。
+  const snapshotAt = dayRows.reduce((latest, row) => row.observedAt > latest ? row.observedAt : latest, dayRows[0]!.observedAt)
+  const inRound = dayRows.filter((row) => row.observedAt === snapshotAt)
+  const btcLeg = legOf(inRound.filter((row) => row.currency === 'BTC'))
+  const ethLeg = legOf(inRound.filter((row) => row.currency === 'ETH'))
+  const series = seriesOf(inRound)
+  const verdict = roundVerdict(database, snapshotAt, cache)
+  const significance = verdict?.significance.get(day)
+  const significanceField = significance === undefined ? {} : { significance }
+  // 源这一轮抓取失败：**尚未过去的**到期日按「暂时读不到」出；已经过去的照它自己那一轮出数。
+  if (source.lastFailureCode !== undefined && inRound.some((row) => row.expiryAt > new Date().toISOString())) {
+    return Object.freeze({ day, state: 'unreadable' as const, snapshotAt, ...significanceField })
+  }
   if (btcLeg !== undefined && ethLeg !== undefined) {
     return Object.freeze({
-      day, state: 'available' as const, snapshotAt,
-      btc: btcLeg, eth: ethLeg,
-      totalNotionalUsd: btcLeg.notionalUsd + ethLeg.notionalUsd
+      day, state: 'available' as const, snapshotAt, btc: btcLeg, eth: ethLeg,
+      totalNotionalUsd: btcLeg.notionalUsd + ethLeg.notionalUsd,
+      ...series,
+      ...significanceField
     })
   }
-  // 本轮里有一条腿缺标的价 → 「未提供」；本轮只是少一条腿（或那条腿没数）→ 「暂时读不到」。
-  const state = present.some((snapshot) => snapshot.observedAt === snapshotAt && snapshot.state === 'missing-underlying-price')
-    ? 'missing-underlying-price' as const
-    : 'unreadable' as const
+  const missingPrice = inRound.some((row) => row.state !== 'available')
   return Object.freeze({
-    day, state, snapshotAt,
+    day, state: missingPrice ? 'missing-underlying-price' as const : 'unreadable' as const,
+    snapshotAt,
     ...(btcLeg === undefined ? {} : { btc: btcLeg }),
-    ...(ethLeg === undefined ? {} : { eth: ethLeg })
+    ...(ethLeg === undefined ? {} : { eth: ethLeg }),
+    ...series,
+    ...significanceField
   })
 }
 
-/** 一条腿：名义规模必有；看涨/看跌占比只在有 OI 时出现（两条一起出现，和必须为 1）。 */
-function legOf(snapshot: OptionsExpirySnapshot | undefined): { notionalUsd: number; callShare?: number; putShare?: number } | undefined {
-  if (snapshot === undefined || snapshot.notionalUsd === null) return undefined
-  const total = snapshot.openInterestTotal
-  if (!Number.isFinite(total) || total <= 0) return Object.freeze({ notionalUsd: snapshot.notionalUsd })
-  return Object.freeze({
-    notionalUsd: snapshot.notionalUsd,
-    callShare: snapshot.openInterestCalls / total,
-    putShare: snapshot.openInterestPuts / total
+/**
+ * `series`：**每档一个数，两币合并**（不加币种维度；单币拆分仍走 `btc` / `eth`）。
+ * 一档里只要有一条腿缺数，这一档就不出金额（`missing-underlying-price`），绝不拿另一条腿顶。
+ */
+function seriesOf(rows: readonly OptionsExpiryDayRowRecord[]): { series?: readonly Readonly<{
+  period: string; scheduledAt: string; state: 'available' | 'missing-underlying-price'
+  notionalUsd?: number; callShare?: number; putShare?: number
+}>[] } {
+  const periods = [...new Set(rows.map((row) => row.settlementPeriod))]
+  if (periods.length === 0) return {}
+  const series = periods.map((period) => {
+    const ofPeriod = rows.filter((row) => row.settlementPeriod === period)
+    const currencies = new Set(ofPeriod.map((row) => row.currency))
+    const complete = currencies.has('BTC') && currencies.has('ETH')
+      && ofPeriod.every((row) => row.state === 'available' && row.notionalUsd !== null)
+    const scheduledAt = ofPeriod.reduce((earliest, row) => row.expiryAt < earliest ? row.expiryAt : earliest, ofPeriod[0]!.expiryAt)
+    if (!complete) return Object.freeze({ period, scheduledAt, state: 'missing-underlying-price' as const })
+    const notional = ofPeriod.reduce((sum, row) => sum + (row.notionalUsd ?? 0), 0)
+    const calls = ofPeriod.reduce((sum, row) => sum + (row.openInterestCalls ?? 0), 0)
+    const totalOi = ofPeriod.reduce((sum, row) => sum + (row.openInterestTotal ?? 0), 0)
+    return Object.freeze({
+      period, scheduledAt, state: 'available' as const, notionalUsd: notional,
+      ...(Number.isFinite(totalOi) && totalOi > 0
+        ? { callShare: calls / totalOi, putShare: 1 - calls / totalOi } : {})
+    })
   })
+  return { series: Object.freeze(series.sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))) }
 }

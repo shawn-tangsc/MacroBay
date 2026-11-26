@@ -192,7 +192,7 @@ describe('options expiry numbers (R46 §7.2)', () => {
     return { c, page }
   }
   const available = {
-    day: `${input.month}-27`, state: 'available', snapshotAt: input.asOf,
+    day: `${input.month}-27`, state: 'available', significance: 'not-important', snapshotAt: input.asOf,
     btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 },
     eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 },
     totalNotionalUsd: 6_500_000

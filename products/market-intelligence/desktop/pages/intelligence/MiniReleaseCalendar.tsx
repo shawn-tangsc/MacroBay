@@ -73,7 +73,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -151,7 +151,21 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 103px 放不下一个有意义的金额，数字留在卡片与详情）。判据只认 `day`——组件里不许再拿
    * `eventNameKey` 判一次，改名那天会静默漏。
    */
-  optionsExpiry?: readonly Readonly<{ day: string }>[]
+  optionsExpiry?: readonly Readonly<{
+    day: string
+    /**
+     * 「重要到期」三态（R46 §7）。**只有 `important` 点蓝条**；`not-important` 与 `uncomputable`
+     * 都不点。缺席＝这天规模本身不可用（判据不适用），同样不点。
+     */
+    significance?: 'important' | 'not-important' | 'uncomputable'
+  }>[]
+  /**
+   * 本月「算不出重要性」那一句（`minicalExpiryScale.unavailable`，产品定稿）。
+   *
+   * **只在整月一条蓝条都没有时出**（架构师 2026-11-26）：按天取轮之后，同月可以同时有
+   * 「已过去那天有蓝条」和「未来那天算不出」，那时再说「没有标出」就自相矛盾。
+   */
+  expiryScaleUnknown?: string
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   // 整月那句话归哪一句：判据在 `dayStatusSlot` 一处，这里只照它画（不自己比状态字符串）。
@@ -198,8 +212,25 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     const kind = holidayCellWord(slot.note)
     return { kind, text: cellWords[kind] }
   }
-  /** 到期日集合：月格只问「这天有没有到期」，不看事件行（那是两处判）。 */
-  const expiryDays = useMemo(() => new Set((optionsExpiry ?? []).map((entry) => entry.day)), [optionsExpiry])
+  /**
+   * 蓝条只给**过门槛**的到期日（用户 2026-11-26）：`significance === 'important'`。
+   * `not-important` / `uncomputable` / 缺席一律不点——门槛不过就不许在月格上留痕迹。
+   */
+  const expiryDays = useMemo(
+    () => new Set((optionsExpiry ?? []).filter((entry) => entry.significance === 'important').map((entry) => entry.day)),
+    [optionsExpiry]
+  )
+  /** 这一天**有没有**到期（不看门槛）：读屏那句「期权交割」跟的是事实，不是蓝条。 */
+  const anyExpiryDays = useMemo(() => new Set((optionsExpiry ?? []).map((entry) => entry.day)), [optionsExpiry])
+  /**
+   * 本月「算不出重要性」那一句的条件：**整月一条蓝条都没有**、且本月至少有一天是算不出。
+   * 判据只在这里算一次，渲染处不再比状态字符串。
+   */
+  const monthExpiryUnjudged = useMemo(() => {
+    const inMonth = (optionsExpiry ?? []).filter((entry) => entry.day.startsWith(`${month}-`))
+    return inMonth.some((entry) => entry.significance === 'uncomputable')
+      && !inMonth.some((entry) => entry.significance === 'important')
+  }, [optionsExpiry, month])
   /**
    * **一格一个通道**（界面设计 2026-11-26 定稿）：节假日红框、一级指标发布或期权交割橘条，
    * 靠位置分开、不靠优先级，所以两者可以同格并存。判据全在这一处：
@@ -210,7 +241,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * - 期权交割＝当月页已有的 `optionsExpiry[].day`。
    */
   const cellMarksOf = (day: string, items: readonly Item[]): Readonly<{
-    holiday: boolean; tierOne: boolean; expiry: boolean
+    holiday: boolean; tierOne: boolean; expiry: boolean; anyExpiry: boolean
   }> => {
     const holiday = calendarDayStatusSlot({
       ...(dayNotes === undefined ? {} : { dayNotes }),
@@ -219,7 +250,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     return {
       holiday,
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
-      expiry: expiryDays.has(day)
+      // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
+      expiry: expiryDays.has(day),
+      anyExpiry: anyExpiryDays.has(day)
     }
   }
   const [year, monthNumber] = month.split('-')
@@ -254,6 +287,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
       </span> : viewLevel === 'unavailable' ? <span className="mk-minical__markers-off" data-minical-unreadable="true">
         {holidayMarkersUnreadable}{helpTrigger({ text: holidayMarkersUnreadableHelp })}
       </span> : null}
+      {monthExpiryUnjudged && expiryScaleUnknown !== undefined
+        ? <p className="mk-minical__expiry-unknown" data-minical-expiry-unknown>{expiryScaleUnknown}</p>
+        : null}
       <span className="mk-minical__tools">
         <button className="mk-iconbtn" type="button" aria-label={text.minicalTools.prev}
           onClick={() => step(-1)}><ChevronLeft aria-hidden="true" size={14} /></button>
@@ -301,7 +337,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
            */
           const markText = [
             ...(marks.tierOne ? [text.minicalMarks.tierOne] : []),
-            ...(marks.expiry ? [text.minicalMarks.expiry] : [])
+            ...(marks.anyExpiry ? [text.minicalMarks.expiry] : [])
           ].join(' ')
           return <button className="mk-minical__day" type="button" key={`${rowIndex}-${cell.dateKey}`}
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
