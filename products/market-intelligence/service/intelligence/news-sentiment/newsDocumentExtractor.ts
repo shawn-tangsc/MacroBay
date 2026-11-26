@@ -10,19 +10,24 @@ export type ExtractedNewsBody = {
 
 type ContainerRule =
   | { kind: 'div-class'; token: string }
+  | { kind: 'div-id'; id: string }
   | { kind: 'tag'; tag: string }
 
 /**
- * 每源的主内容容器。选择器来自 2026-10-24 的真实页面（设计 154 §6.1）：
+ * 每源的主内容容器。选择器来自真实页面（设计 154 §6.1）：
  * - SEC: `field--name-body`（`.gov` 横幅与页脚都在容器外）
  * - CoinDesk: `document-body`（导航与 byline 在容器外）
  * - OKX: `<article>`
- * 选择器失效时回退「全页 p/li 过滤」，并靠抽取版本记录口径。
+ * - Fed: `#article`（2026-11-25 的新闻稿页：`<div id="article">` 之外还有 "Stay Connected" 那排社交链接、
+ *   "Recent Postings" 侧栏；不用容器会把整段站点壳子当成正文）
+ * 选择器失效时回退「全页 p/li 过滤」，并靠抽取版本记录口径。CFTC 的新闻稿页没有稳定容器，
+ * 走的就是回退路径（实测首段即 "WASHINGTON — …"，可读）。
  */
 const CONTAINERS: Readonly<Record<string, ContainerRule>> = {
   'sec-rss': { kind: 'div-class', token: 'field--name-body' },
   'coindesk-rss': { kind: 'div-class', token: 'document-body' },
-  'okx-latest-announcements': { kind: 'tag', tag: 'article' }
+  'okx-latest-announcements': { kind: 'tag', tag: 'article' },
+  'federal-reserve-rss': { kind: 'div-id', id: 'article' }
 }
 
 const CHROME_RE =
@@ -46,7 +51,26 @@ export function extractNewsBody(input: { sourceId: string; html: string; maxChar
 function selectContainer(html: string, rule: ContainerRule | undefined): string | undefined {
   if (!rule) return undefined
   if (rule.kind === 'tag') return extractTag(html, rule.tag)
+  if (rule.kind === 'div-id') return extractDivsById(html, rule.id)
   return extractDivsByClass(html, rule.token)
+}
+
+/** Same balanced-block scan as the class rule, matched on `id` instead. */
+function extractDivsById(html: string, id: string): string | undefined {
+  const openerRe = new RegExp(`<div[^>]*\\bid="${escapeRegExp(id)}"[^>]*>`, 'gi')
+  const opener = openerRe.exec(html)
+  if (!opener) return undefined
+  const start = opener.index + opener[0].length
+  let depth = 1
+  const tagRe = /<\/?div\b[^>]*>/gi
+  tagRe.lastIndex = start
+  let match: RegExpExecArray | null
+  let end = html.length
+  while ((match = tagRe.exec(html))) {
+    depth += match[0].startsWith('</') ? -1 : 1
+    if (depth === 0) { end = match.index; break }
+  }
+  return html.slice(start, end)
 }
 
 /**

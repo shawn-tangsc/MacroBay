@@ -32,13 +32,35 @@ describe('extractNewsBody', () => {
     expect(result.text).not.toContain('Latest Crypto News')
   })
 
-  it('reads an OKX article container', () => {
+  it('reads the OKX article container', () => {
     const html = `<article>
       <p>Maintain competitive UAH/USDT prices, provide reliable liquidity, and earn weekly rewards on OKX P2P.</p>
       <p>From 26th October to 23rd November 2026, eligible UAH P2P merchants can compete for a share of 2,000 USDT.</p>
     </article>`
     const result = extractNewsBody({ sourceId: 'okx-latest-announcements', html })
     expect(result.text).toContain('2,000 USDT')
+  })
+
+  it('reads the Fed article container and drops the cards printed around it', () => {
+    // 2026-11-25 的真实页结构：正文在 `<div id="article">`，外面是 "Stay Connected" 那排社交链接与
+    // "Recent Postings" 侧栏。只用回退路径抽的话这些壳子会排在正文前面。
+    const html = `
+      <div class="row"><div class="stay-connected">
+        <p>Stay Connected Federal Reserve Facebook Page</p>
+        <p>Stay Connected Federal Reserve Flickr Page</p>
+      </div></div>
+      <div class="row"><div id="article">
+        <p class="article__time">November 25, 2026</p>
+        <h3 class="title">Agencies announce dollar thresholds for applicability of truth in lending</h3>
+        <div class="col-md-8"><p>The Federal Reserve Board and the Consumer Financial Protection Bureau today announced the dollar thresholds used to determine whether certain consumer credit and lease transactions are exempt from Regulation Z.</p>
+        <p>The agencies adjust the thresholds annually based on the annual percentage change in the Consumer Price Index.</p></div>
+      </div>
+      <div class="recent-postings"><p>Recent Postings</p></div></div>`
+    const result = extractNewsBody({ sourceId: 'federal-reserve-rss', html })
+    expect(result.state).toBe('available')
+    expect(result.text).toContain('dollar thresholds used to determine')
+    expect(result.text).not.toContain('Stay Connected')
+    expect(result.text).not.toContain('Recent Postings')
   })
 
   it('falls back to paragraphs and drops site chrome when no container exists', () => {

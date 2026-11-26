@@ -64,8 +64,19 @@ export const NEWS_SENTIMENT_SOURCE_IDS = [
   'cftc-rss'
 ] as const
 
-/** 正文可抓的四个源；Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）。 */
-export const NEWS_SENTIMENT_BODY_SOURCE_IDS = ['sec-rss', 'coindesk-rss', 'binance-announcements', 'okx-latest-announcements'] as const
+/**
+ * 正文可抓的源：全部六个舆情源。Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）；
+ * Fed 与 CFTC 的新闻稿页是普通 HTML（2026-11-26 实测分别 1728 / 1076 字符可读正文），
+ * 抓不到正文时判定退回「标题 + 摘要」，界面照实说「仅依据标题与摘要判断」。
+ */
+export const NEWS_SENTIMENT_BODY_SOURCE_IDS = [
+  'sec-rss',
+  'coindesk-rss',
+  'binance-announcements',
+  'okx-latest-announcements',
+  'federal-reserve-rss',
+  'cftc-rss'
+] as const
 
 /** OKX 只对这三类公告打分（采集与时间线不变）。 */
 export const OKX_SENTIMENT_ANN_TYPES = [
