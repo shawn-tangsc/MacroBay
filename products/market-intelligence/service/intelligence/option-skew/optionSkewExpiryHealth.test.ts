@@ -8,6 +8,7 @@ import type { OptionsExpirySnapshot, OptionsExpirySourceMonth } from '../macro-c
 import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
 import type { DeribitOptionInstrument, DeribitOptionQuote } from './optionSkewPolicy'
 import { writeOptionsExpirySnapshots, purgeOptionsExpirySnapshots, readLatestOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { writeOptionsExpiryRound } from '../macro-calendar/options-expiry/optionsExpiryDaysStore'
 import { readOptionsExpiryMonthSchedule, writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
@@ -50,10 +51,27 @@ const snapshot = (overrides: Partial<OptionsExpirySnapshot> = {}): OptionsExpiry
 function databaseWithTwoLegs() {
   const storage = createMacroCalendarSqlite(':memory:')
   migrateMacroCalendarSchema(storage.database)
+  // 旧表照写（回滚桥仍在），但**读口在本笔之后只读新表**（R46 §9）：两腿要落到 days/rounds，
+  // 否则「链抓到了、偏斜算不出来」这一轮会读成 `not-collected`——那是「源没接」的错话。
   writeOptionsExpirySnapshots(storage.database, [
     snapshot(),
     snapshot({ currency: 'ETH', openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40, notionalUsd: 500_000 })
   ], 'deribit-options')
+  const periodRows = [
+    {
+      expiryDate: DAY, currency: 'BTC' as const, settlementPeriod: 'month', expiryAt: `${DAY}T08:00:00.000Z`,
+      observedAt, notionalUsd: 6_000_000, openInterestTotal: 100, openInterestCalls: 40, openInterestPuts: 60,
+      state: 'available' as const, contracts: 4
+    },
+    {
+      expiryDate: DAY, currency: 'ETH' as const, settlementPeriod: 'month', expiryAt: `${DAY}T08:00:00.000Z`,
+      observedAt, notionalUsd: 500_000, openInterestTotal: 50, openInterestCalls: 10, openInterestPuts: 40,
+      state: 'available' as const, contracts: 4
+    }
+  ]
+  writeOptionsExpiryRound(storage.database, periodRows, {
+    observedAt, totalNotionalUsd: 6_500_000, state: 'available', scopeRowCount: periodRows.length
+  }, 'deribit-options')
   return storage
 }
 
