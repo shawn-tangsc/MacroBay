@@ -17,9 +17,8 @@ type ChartText = FlowAccessibleText & {
   fundsScope: string
   btc: string
   eth: string
-  /** 口径说明两行：范围句与截至句（模板，`{date}` 由 `CapitalFlowProvenance` 填）。 */
+  /** 范围句：这一系列是什么（结算口径那句已被用户否掉，见 `CapitalFlowProvenance`）。 */
   flowScope: string
-  flowAsOfTemplate: string
 }
 
 type HoveredFlow = { row: FlowChartRow; x: number; y: number; tooltipLeft: number; tooltipTop: number }

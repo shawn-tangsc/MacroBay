@@ -21,7 +21,7 @@ const rows: FlowChartRow[] = [{ tradingDate: '2026-10-26', funds: -883_700_000, 
 const text = {
   etfFlow: '市场资金流', chartWindow: '最近 7 个交易日 · 单位：百万美元',
   fundsColumn: '稳定币净流入', fundsScope: '全部美元稳定币', btc: 'BTC ETF', eth: 'ETH ETF',
-  flowScope: '全部美元稳定币', flowAsOfTemplate: '按完整 UTC 日结算 · 最后一根柱 {date}',
+  flowScope: '全部美元稳定币',
   flowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' },
   a11yAmountYi: '{value} 亿美元', a11yAmountWan: '{value} 万', a11yNoFlow: '没有净流入',
   a11yLabel: '{direction} {amount}', a11yCell: '{amount}，{scope}'

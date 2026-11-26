@@ -12,9 +12,8 @@ type DailyTableText = FlowAccessibleText & {
   dailyCaption: string
   dailyUnits: string
   dateColumn: string
-  /** 与图上同一份口径说明：范围句与截至句（模板，`{date}` 由 `CapitalFlowProvenance` 填）。 */
+  /** 与图上同一份范围句（结算口径那句已被用户否掉，见 `CapitalFlowProvenance`）。 */
   flowScope: string
-  flowAsOfTemplate: string
 }
 
 /**

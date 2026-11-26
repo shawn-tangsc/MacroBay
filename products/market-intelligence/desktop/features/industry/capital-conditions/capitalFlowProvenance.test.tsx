@@ -11,13 +11,13 @@ import { CapitalFlowDailyTable } from './CapitalFlowDailyTable'
 import type { FlowChartRow } from './capitalFlowRows'
 
 /**
- * 资金流卡的两行口径说明：**范围句 + 截至句**，图上与表里各一处、共用一个类。
+ * 资金流卡的那一行范围说明：**范围句**，图上与表里各一处、共用一个类。
  *
  * 为什么值得单独钉：
  * - 这两句是「必须看见」那档，不是浮层里的补充；图上放在 `chart-ticks` 之后，表里放在
  *   `daily-head` 与 `daily-scroll` 之间——位置错了读者就把它读成表头或脚注；
- * - 截至句必须报**末点**（`rows.at(-1)`），报渲染时刻会在缺数/跨日时对不上；
- * - 一行数据都没有时两行都不画（没有末点就没有日期可报）；
+ * - 结算口径那句（「按完整 UTC 日结算 · 最后一根柱 …」）已被用户 2026-11-26 否掉，用例反向钉住它不再出现；
+ * - 一行数据都没有时整行都不画；
  * - 图上与表里**只许有一个类、一处样式**——这张卡因为「两处各写一条」漂移过一次。
  */
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), 'utf8')
@@ -28,7 +28,6 @@ const panelSource = read('products/market-intelligence/desktop/features/industry
 
 const NOTE_CLASS = 'mi-capital-conditions__flow-note'
 const SCOPE = '全部美元稳定币'
-const AS_OF_TEMPLATE = '按完整 UTC 日结算 · 最后一根柱 {date}'
 
 const accessible = {
   flowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' },
@@ -44,26 +43,27 @@ const rows: FlowChartRow[] = [
 const chartText = {
   etfFlow: '市场资金流', chartWindow: '最近 7 天 · 单位：百万美元',
   fundsColumn: '稳定币净流入', fundsScope: SCOPE, btc: 'BTC ETF', eth: 'ETH ETF',
-  flowScope: SCOPE, flowAsOfTemplate: AS_OF_TEMPLATE,
+  flowScope: SCOPE,
   ...accessible
 }
 
 const tableText = {
   dailyFundsShort: '稳定币', fundsScope: SCOPE, btc: 'BTC ETF', eth: 'ETH ETF', etfScope: '美国现货 ETF',
   dailyCaption: '每日资金流', dailyUnits: '单位：百万美元 · UTC', dateColumn: '日期',
-  flowScope: SCOPE, flowAsOfTemplate: AS_OF_TEMPLATE,
+  flowScope: SCOPE,
   ...accessible
 }
 
 describe('资金流图与日表的口径说明', () => {
-  it('renders two lines on the chart: the scope sentence, then the as-of of the last bar', () => {
+  it('renders only the scope sentence on the chart: the settlement line is removed', () => {
     const markup = renderToStaticMarkup(createElement(CapitalFlowChart, { rows, text: chartText }))
     expect(markup).toContain(`class="${NOTE_CLASS}"`)
     expect(markup).toContain(SCOPE)
-    // 末点是 11-24：截至句报的是那一根柱的日期，不是渲染时刻。
-    expect(markup).toContain('按完整 UTC 日结算 · 最后一根柱 11-24')
+    // 用户 2026-11-26：「谁让你给我加戏的？删了删了」——结算口径那行是内部说法，读者不需要。
+    expect(markup).not.toContain('按完整 UTC 日结算')
+    expect(markup).not.toContain('最后一根柱')
     const note = new RegExp(`<p class="${NOTE_CLASS}">(.*?)</p>`).exec(markup)?.[1] ?? ''
-    expect((note.match(/<span>/g) ?? [])).toHaveLength(2)
+    expect((note.match(/<span>/g) ?? [])).toHaveLength(1)
   })
 
   it('puts the chart note after the tick line, inside the chart itself', () => {
@@ -90,7 +90,7 @@ describe('资金流图与日表的口径说明', () => {
   it('uses the same block in the daily table, between the head and the scrolling rows', () => {
     const markup = renderToStaticMarkup(createElement(CapitalFlowDailyTable, { rows, text: tableText }))
     expect(markup).toContain(`class="${NOTE_CLASS}"`)
-    expect(markup).toContain('最后一根柱 11-24')
+    expect(markup).not.toContain('最后一根柱')
     const head = markup.indexOf('mi-capital-conditions__daily-head')
     const note = markup.indexOf(NOTE_CLASS)
     const scroll = markup.indexOf('mi-capital-conditions__daily-scroll')
@@ -112,7 +112,7 @@ describe('资金流图与日表的口径说明', () => {
     expect(rule).not.toContain('--muted')
     expect(rule).toContain('font-weight: 400')
     expect(rule).toContain('margin: 4px 0 0')
-    // 两行：两个 span 各占一行，否则两句会挤在同一行。
+    // 只有一个 span 了（结算句已删），这条规则留着不为排版，只为将来加行时仍各占一行。
     expect(css).toContain('.mi-capital-conditions__flow-note > span { display: block; }')
   })
 
@@ -128,8 +128,8 @@ describe('资金流图与日表的口径说明', () => {
     // 旧话：ⓘ 里的「主句」与「不可相互核对」。范围句改为图下/表内可见，这两条不再渲染。
     expect(panelSource).not.toContain('notComparable')
     expect(panelSource).not.toContain("key('chartScopeNoteMain')")
-    // 新两句从产品文案表来（`fundsScope` / `fundsAsOfUtc`），组件侧字段名是 flow*。
+    // 范围句从产品文案表的 `fundsScope` 来；结算口径那句（`fundsAsOfUtc`）已删，不再透传。
     expect(panelSource).toContain('text.fundsScope')
-    expect(panelSource).toContain('text.fundsAsOfUtc')
+    expect(panelSource).not.toContain('text.fundsAsOfUtc')
   })
 })
