@@ -533,14 +533,18 @@ describe('market analysis conclusion surfaces', () => {
     expect(holder.current.state.loading).toBe(false)
   })
 
-  it('opens a non-modal drawer with the selected node detail and no backdrop', async () => {
+  it('opens the inline detail layer with its own scrim and the selected node conclusion in full', async () => {
     const { container } = await mountSurface([entry()], timeline =>
       createElement(AnalysisDetailDrawer, { text: detailText, workspaceText, timeline, openEntry: entry() as never, onOpenChange: vi.fn() }))
 
     const drawer = container.querySelector('.mi-analysis-drawer')
     expect(drawer?.getAttribute('role')).toBe('complementary')
+    // 容器内模态：不写 `aria-modal`（外壳导航那一圈仍可点），也不是平台那只 `dialog` 抽屉。
+    expect(drawer?.hasAttribute('aria-modal')).toBe(false)
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.querySelector('.ant-drawer-mask, .ant-modal-mask, [data-backdrop]')).toBeNull()
+    // 它**自己**的遮罩。别改回查 `.ant-drawer-mask` / `.ant-modal-mask` / `[data-backdrop]`：这层不是
+    // 平台抽屉画的，那几个选择器在这里恒为空——查它们只会得到一条永远绿的假守卫（这条用例以前就是）。
+    expect(container.querySelector('[data-mi-side-drawer-scrim]')).not.toBeNull()
     const conclusion = container.querySelector('.mi-analysis-conclusion__body')
     // The body is split into labelled blocks, so the text is compared with collapsed
     // whitespace; the published conclusion itself must still be present in full.
