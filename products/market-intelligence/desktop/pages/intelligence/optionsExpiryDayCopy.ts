@@ -58,11 +58,30 @@ export type OptionsExpiryDayCopy = Readonly<{
   /** 非 `available` 时那三个词之一。 */
   word?: string
   /**
+   * **详情那张三档小表**（PRD §2⑧，Chief 2026-11-26 定稿）：一行 = 当天有数据的一档，只有档位名
+   * 与这一档的规模；不加表头、不算百分比、不摆合计（合计仍在上面那个数字块里）。
+   *
+   * - 行序固定 月 → 季 → 周 → 日（同刻时与当日列表一个序）；`period` 是开集，闭集外一律落到
+   *   `cadence.other`，**绝不把源给的档位码印给读者**。
+   * - 当天没有的档**不出这一行**（不是补一行空）。
+   * - 某一档缺标的价格：这一行照四态说词，合计位说同一个词——不许冒出少算后的数字。
+   */
+  series?: readonly OptionsExpirySeriesRow[]
+  /**
    * ⓘ：**这一块的全部说明句**，正文只留数字（用户 2026-11-26：正文那两句是废话）。
    * 顺序固定：范围（`scopeSentence`）→ 更早没有记录（`historyNote`）→ 快照时刻 → 单所口径。
    * 范围与历史与状态无关，四个状态都带上；后两句只在有数时才有意义。
    */
   helpLines: readonly string[]
+}>
+
+/** 三档小表的一行：档位名 + 这一档的规模（或那个词）。 */
+export type OptionsExpirySeriesRow = Readonly<{
+  /** 档位的闭集 key：`monthly` / `weekly` / `daily` / `quarterly`，闭集外一律 `other`。源给的档位码不进这里。 */
+  tier: string
+  label: string
+  amount?: string
+  word?: string
 }>
 
 /**
@@ -147,11 +166,14 @@ export function optionsExpiryDayCopy(
     resolveKey(`${optionsExpiryCopyBase}.scopeSentence`),
     resolveKey(`${optionsExpiryCopyBase}.historyNote`)
   ].filter((line) => line !== '')
+  const series = seriesRows(entry, resolveKey)
+  const seriesField = series.length === 0 ? {} : { series }
   if (entry.state !== 'available') {
     return {
       state: entry.state,
       label,
       helpLines: explain,
+      ...seriesField,
       ...(word === undefined ? {} : { word }),
       ...(legs.length === 0 ? {} : { legs })
     }
@@ -164,8 +186,37 @@ export function optionsExpiryDayCopy(
     state: entry.state,
     label,
     legs,
+    ...seriesField,
     helpLines: [...explain, ...(snapshot === undefined ? [] : [snapshot]), caveat].filter((line) => line !== '')
   }
+}
+
+/**
+ * 档位名的闭集：`day`/`week`/`month`/`quarter` 各自有键，**闭集外的一律 `other`**。
+ * 源给的档位码只用来判序与做 `key`，不进任何一句可见文案。
+ */
+const seriesLabelKeys = Object.freeze({
+  day: 'daily', week: 'weekly', month: 'monthly', quarter: 'quarterly'
+} as const)
+/** 行序：月 → 季 → 周 → 日；闭集外排最后（与当日列表同一个序）。 */
+const seriesOrder: Readonly<Record<string, number>> = Object.freeze({ month: 0, quarter: 1, week: 2, day: 3 })
+
+function seriesRows(
+  entry: MarketCalendarOptionsExpiry,
+  resolveKey: (key: string) => string
+): readonly OptionsExpirySeriesRow[] {
+  if (entry.series === undefined || entry.series.length === 0) return []
+  const notProvided = resolveKey(`${optionsExpiryCopyBase}.notProvided`)
+  return [...entry.series]
+    .sort((left, right) => (seriesOrder[left.period] ?? 9) - (seriesOrder[right.period] ?? 9))
+    .map((row) => {
+      const tier = (seriesLabelKeys as Readonly<Record<string, string>>)[row.period] ?? 'other'
+      const label = resolveKey(`${optionsExpiryCopyBase}.cadence.${tier}`)
+      // 金额只在这一档自己 `available` 时才有：缺标的价格时整档没有数字，说词。
+      return row.state === 'available' && row.notionalUsd !== undefined
+        ? { tier, label, amount: formatDashboardNotional(row.notionalUsd) }
+        : { tier, label, word: notProvided }
+    })
 }
 
 function legCopy(

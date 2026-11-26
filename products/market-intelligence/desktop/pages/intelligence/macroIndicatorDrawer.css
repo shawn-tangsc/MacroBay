@@ -92,6 +92,11 @@
 /* 来源位（「仅 Deribit」）：比规模低一档，但必须留在这一行里——读不到时读者更需要知道只算一家。 */
 .mk-dayexpiry__leg b { font-weight: 600; color: var(--text-strong); }
 .mk-dayexpiry__word { color: var(--text); }
+/* 三档小表：在数字块下面另起一段，一行一档（档位名在左、这一档的规模在右），不设表头、不排百分比。
+   宽度占满整块是为了换行——它是同一块里的第二行，不是并排的第二列。 */
+.mk-dayexpiry__series { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.mk-dayexpiry__series-row { display: flex; justify-content: space-between; gap: 12px; }
+.mk-dayexpiry__series-label { color: var(--muted); }
 /* 次要层收成一行，就地展开：容器内的一个按钮，不跳页、不弹窗。 */
 .mk-col-r__more {
   display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;

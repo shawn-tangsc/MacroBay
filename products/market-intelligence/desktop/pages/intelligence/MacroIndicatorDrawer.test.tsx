@@ -495,6 +495,58 @@ describe('key-indicator drawer', () => {
     }
   })
 
+  /**
+   * 三档小表（PRD §2⑧，Chief 2026-11-26 定稿）：在数字块**下面**、一行一档、行序 月 → 周 → 日，
+   * 只有档位名与这一档的规模——不加表头、不算百分比、不摆合计。合计仍是上面那一个数。
+   */
+  it('draws one row per expiry tier under the number block, month → week → day, and never a second total', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
+        // 故意打乱：行序由档位定，不由源给的顺序定。
+        series: [
+          { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
+          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+        ]
+      })
+    })
+    const block = await openExpiryDetail()
+    const rows = [...(block?.querySelectorAll('[data-expiry-tier]') ?? [])]
+    expect(rows.map((row) => row.getAttribute('data-expiry-tier'))).toEqual(['monthly', 'weekly', 'daily'])
+    expect(rows.map((row) => row.textContent)).toEqual(['月到期 $6.50B', '周到期 $1.00B', '日到期 $100M'])
+    // 合计只在数字块里出现一次：小表不许再摆一个数。
+    expect(block?.querySelector('[data-day-expiry-label]')?.textContent).toBe(calendarText.optionsExpiry.sizeLabel)
+    const table = block?.querySelector('[data-day-expiry-series]')
+    expect(table?.textContent ?? '').not.toContain('$7.60B')
+    expect(table?.textContent ?? '').not.toContain('看涨')
+  })
+
+  it('puts the same word on a tier that has no underlying price as on the total', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_500_000_000 },
+        series: [
+          { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }
+        ]
+      })
+    })
+    const block = await openExpiryDetail()
+    const week = block?.querySelector('[data-expiry-tier="weekly"]')
+    expect(week?.textContent).toBe(`周到期 ${calendarText.optionsExpiry.notProvided}`)
+    // 缺价那一档没有数字；合计位也在这个词上，不冒出少算后的数。
+    expect(week?.textContent ?? '').not.toMatch(/\$/)
+    expect(block?.textContent ?? '').not.toContain('$0')
+    expect((block?.textContent ?? '').split(calendarText.optionsExpiry.notProvided).length - 1).toBeGreaterThanOrEqual(2)
+  })
+
   it('says 未提供 in place of the leg that has no underlying price, and only there', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })

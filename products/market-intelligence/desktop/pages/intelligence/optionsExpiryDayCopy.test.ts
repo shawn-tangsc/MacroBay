@@ -177,6 +177,68 @@ describe('options expiry total copy on the card', () => {
       expect(total({ state }).value, state).not.toMatch(/\$/)
     }
   })
+
+  /**
+   * 详情那张三档小表（PRD §2⑧，Chief 2026-11-26 定稿）：一行一档、行序 月 → 周 → 日、
+   * 只有档位名与这一档的规模；不加表头、不算百分比、**不摆合计**（合计在上面那个数字块里）。
+   */
+  it('draws the per-period rows in month → week → day order, with no header and no second total', () => {
+    const result = copy({
+      state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
+      series: [
+        { period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 },
+        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+        { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 1_000_000_000 }
+      ]
+    })
+    expect(result.series).toEqual([
+      { tier: 'monthly', label: calendarText.optionsExpiry.cadence.monthly, amount: '$6.50B' },
+      { tier: 'weekly', label: calendarText.optionsExpiry.cadence.weekly, amount: '$1.00B' },
+      { tier: 'daily', label: calendarText.optionsExpiry.cadence.daily, amount: '$100M' }
+    ])
+    // 合计只在上面的数字块里出现一次：这张表不许再摆一个总数让读者自己加。
+    expect(JSON.stringify(result.series)).not.toContain('$7.60B')
+    // 小表里没有占比（占比是两腿那一行的事）。
+    expect(JSON.stringify(result.series)).not.toContain('看涨')
+  })
+
+  it('labels a period outside the closed set as the other expiry, never printing the source code', () => {
+    const result = copy({
+      state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 6_500_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 6_600_000_000,
+      series: [
+        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+        { period: 'fortnight', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 100_000_000 }
+      ]
+    })
+    expect(result.series?.map((row) => row.label)).toEqual([
+      calendarText.optionsExpiry.cadence.monthly,
+      calendarText.optionsExpiry.cadence.other
+    ])
+    // 源给的档位码只用来判序与做 key，一个字都不给读者看。
+    expect(result.series?.map((row) => row.tier)).toEqual(['monthly', 'other'])
+    expect(JSON.stringify(result)).not.toContain('fortnight')
+  })
+
+  it('says the same word on a tier that has no underlying price, never a smaller number', () => {
+    const result = copy({
+      state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 6_500_000_000 },
+      series: [
+        { period: 'month', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'available', notionalUsd: 6_500_000_000 },
+        { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }
+      ]
+    })
+    expect(result.series?.[1]).toEqual({
+      tier: 'weekly',
+      label: calendarText.optionsExpiry.cadence.weekly,
+      word: calendarText.optionsExpiry.notProvided
+    })
+    // 合计位说同一个词：那一天没有可信的总数，不拿剩下那一档顶。
+    expect(result.word ?? result.legs?.find((leg) => leg.word !== undefined)?.word)
+      .toBe(calendarText.optionsExpiry.notProvided)
+  })
 })
 
 /**

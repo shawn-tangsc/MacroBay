@@ -30,5 +30,13 @@ export function OptionsExpiryDayBlock({ copy }: Readonly<{ copy: OptionsExpiryDa
     {copy.word === undefined ? null : <span className="mk-dayexpiry__word" data-day-expiry-word>{copy.word}</span>}
     {/* 说明句只在浮层里：范围、更早没有记录、快照时刻、单所口径。四态都有（后两句只有有数时才有）。 */}
     {copy.helpLines.length === 0 ? null : helpTrigger({ lines: copy.helpLines })}
+    {/* 三档小表在数字块**下面**（Chief 2026-11-26 定稿）：一行一档、只有档位名与这一档的规模，
+        不加表头、不算百分比、不摆合计——合计就是上面那一个数，读者不用自己加。当天没有的档不出行。 */}
+    {copy.series === undefined || copy.series.length === 0 ? null
+      : <ul className="mk-dayexpiry__series" data-day-expiry-series>
+        {copy.series.map((row, index) => <li className="mk-dayexpiry__series-row" key={`${row.tier}-${index}`} data-expiry-tier={row.tier}>
+          <span className="mk-dayexpiry__series-label">{row.label}</span> {row.amount ?? row.word}
+        </li>)}
+      </ul>}
   </div>
 }
