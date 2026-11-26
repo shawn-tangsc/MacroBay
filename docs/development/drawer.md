@@ -20,7 +20,7 @@ sentence: see [Closing a container that holds unsaved input](unsaved-changes.md)
 | `DRAWER_SIZES` | The closed set: `['narrow', 'large', 'wide', 'full']`. |
 | `DrawerSize` | `'narrow' \| 'large' \| 'wide' \| 'full'`. |
 | `DrawerMode` | `'modal' \| 'inline'`. |
-| `DrawerSide` | `'left' \| 'right'` — only meaningful for `mode="inline"`. |
+| `DrawerSide` | `'left' \| 'right'` — the geometry axis; **both modes** accept it (default `right`). |
 | `DRAWER_CLOSE_KEY` | `ui.drawer.close`: the platform screen-reader name of the close control. |
 
 ```tsx
@@ -37,8 +37,8 @@ Source: `platform/ui/components/drawer/`. Visual spec:
 | `open` | `boolean` | yes | Whether the drawer is on screen. |
 | `onClose` | `() => void` | yes | Mask click, Esc (modal only) and the close control. |
 | `size` | `DrawerSize` | yes | `narrow` 420, `large` 640, `wide` 860, `full` 1280. No default: every call answers it. |
-| `mode` | `'modal' \| 'inline'` | no, default `modal` | `modal` has a mask, locks focus and closes on Esc; `inline` sits in the page flow. |
-| `side` | `'left' \| 'right'` | no, default `right` | Only for `mode="inline"`. Modal drawers are always right. |
+| `mode` | `'modal' \| 'inline'` | **yes** | `modal` has a mask, locks focus and closes on Esc; `inline` sits in the page flow. Required: a default would silently drop the other axes that hang off it. |
+| `side` | `'left' \| 'right'` | no, default `right` | Which edge the drawer sits on. **Both modes**: it changes geometry only — mask, focus, Esc and the container stay with `mode`. |
 | `header` | `'titled' \| 'none'` | no, default `titled` | A titled header, or no header at all. |
 | `titleKey` | `string` | with `header="titled"` | Header text, **as a key**. |
 | `titleParams` | `Readonly<Record<string, string>>` | no | Values for `{name}` placeholders in the title. **Already formatted** strings only (`3`, `10–2`). |

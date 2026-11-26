@@ -18,7 +18,7 @@
 | `DRAWER_SIZES` | 闭集：`['narrow', 'large', 'wide', 'full']`。 |
 | `DrawerSize` | `'narrow' \| 'large' \| 'wide' \| 'full'`。 |
 | `DrawerMode` | `'modal' \| 'inline'`。 |
-| `DrawerSide` | `'left' \| 'right'`，只对 `mode="inline"` 有意义。 |
+| `DrawerSide` | `'left' \| 'right'`：几何轴，**两种模式**都能用（默认 `right`）。 |
 | `DRAWER_CLOSE_KEY` | `ui.drawer.close`：关闭键的平台读屏名。 |
 
 ```tsx
@@ -35,8 +35,8 @@ import { Drawer } from '@platform/ui/components/drawer'
 | `open` | `boolean` | 是 | 是否显示。 |
 | `onClose` | `() => void` | 是 | 遮罩点击、Esc（仅 modal）与关闭键共用。 |
 | `size` | `DrawerSize` | 是 | `narrow` 420、`large` 640、`wide` 860、`full` 1280。不给默认值：每次调用回答一次。 |
-| `mode` | `'modal' \| 'inline'` | 否，默认 `modal` | `modal` 有遮罩、锁焦点、Esc 关；`inline` 在页面流内。 |
-| `side` | `'left' \| 'right'` | 否，默认 `right` | 只对 `mode="inline"` 有意义；浮层一律右置。 |
+| `mode` | `'modal' \| 'inline'` | **是** | `modal` 有遮罩、锁焦点、Esc 关；`inline` 在页面流内。必填：给默认值会让挂在它上面的另一根轴被静默丢掉。 |
+| `side` | `'left' \| 'right'` | 否，默认 `right` | 抽屉贴哪一边。**两种模式都能用**：它只改几何，遮罩、焦点、Esc 与容器仍归 `mode`。 |
 | `header` | `'titled' \| 'none'` | 否，默认 `titled` | 有标题栏，或整块不要。 |
 | `titleKey` | `string` | `header="titled"` 时 | 标题，**收键**。 |
 | `titleParams` | `Readonly<Record<string, string>>` | 否 | 填标题模板 `{name}` 的值，**只收已经格式化好的字符串**（`3`、`10–2`）。 |
