@@ -37,4 +37,19 @@ describe('叠层抽屉的样式前提', () => {
   it('叠层抽屉从窗口拖拽区里减掉，否则标题栏的关闭键点不动', () => {
     expect(bodyOf('.mi-analysis-drawer--overlay')).toContain('-webkit-app-region: no-drag')
   })
+
+  /**
+   * inline 档（用户 2026-11-27：所有侧边抽屉都要有遮罩）的两条样式前提。
+   *
+   * 同样是 ratchet：vitest 不处理 CSS，真正「遮罩在、浓度对」要界面对着看。这里钉住的是
+   * **数字只有一处**（层根持有）与**颜色只来自平台 token**——这两条一破，后面每个调用点就会
+   * 各写一个 z 和一个浓度。
+   */
+  it('inline 档遮罩的层序从层根减一，浓度只来自平台 --scrim', () => {
+    expect(bodyOf('.mi-analysis-drawer')).toContain('z-index: var(--mi-side-drawer-layer)')
+    expect(bodyOf('.mi-analysis-drawer__scrim')).toContain('z-index: calc(var(--mi-side-drawer-layer) - 1)')
+    expect(bodyOf('.mi-analysis-drawer__scrim')).toContain('background: var(--scrim)')
+    // 层根那个数字只声明一次：写第二处就又能各自漂移。
+    expect((css.match(/--mi-side-drawer-layer:/gu) ?? []).length).toBe(1)
+  })
 })

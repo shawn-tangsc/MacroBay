@@ -118,3 +118,19 @@ parent. antd's default is 180px.
    does not trap focus. In the DOM the panel carries `aria-modal="true"` for `modal` and no
    `aria-modal` at all for `inline`.
 4. **Footer**: a drawer with no footer shows no empty strip at the bottom.
+
+## A product's own drawer shell is not this component
+
+Market intelligence renders `MiSideDrawer`
+(`products/market-intelligence/desktop/pages/intelligence/MiSideDrawer.tsx`), a hand-drawn shell
+whose two tiers do **not** mirror the platform ones:
+
+- **`inline`** (a pane-sized detail drawer that covers half of its own container): **has a mask**.
+  It reads `var(--scrim)`, a click on the mask closes it, the rest of the container is `inert` while
+  it is open, and the panel carries `aria-modal="true"`.
+- **`overlay`** (a second layer opened from inside another drawer): **no mask**, and no
+  `aria-modal`. That is the agreed exception, not an omission: the layer underneath is the one the
+  reader opened a moment ago, and dimming it again reads as having changed page.
+
+Do not unify the two tiers without reversing that decision, and do not read the platform `inline`
+mode above as the same thing — it sits in page flow and covers nothing, which is why it has no mask.

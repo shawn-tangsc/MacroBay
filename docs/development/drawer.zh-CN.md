@@ -94,3 +94,17 @@ import { Drawer } from '@platform/ui/components/drawer'
 2. **关闭**：右上角关闭键 Tab 可达，念出来是「关闭抽屉」/`Close drawer`，不是键名、也不是空。
 3. **模式**：`modal` 会压暗页面、锁焦点、Esc 可关；`inline` 没有遮罩、**打开不动焦点**、焦点在页面别处按 Esc 也能关、关掉后焦点还在原处。面板 DOM 上的 `aria-modal` 也是分档的：`inline` **没有这个属性**，`modal` 为 `"true"`。
 4. **页脚**：不传页脚的抽屉底部没有空条。
+
+## 产品自绘的抽屉壳不是这个组件
+
+情报模块用的是 `MiSideDrawer`
+（`products/market-intelligence/desktop/pages/intelligence/MiSideDrawer.tsx`），一个自绘壳；它的两档与平台这两档
+**不是一一对应**：
+
+- **`inline`**（盖住自己那个容器一半的详情抽屉）：**有遮罩**。读 `var(--scrim)`，点遮罩关闭，打开期间
+  容器里其余内容 `inert`，面板带 `aria-modal="true"`。
+- **`overlay`**（从另一只抽屉里打开的叠层）：**没有遮罩**，也不带 `aria-modal`。这是**说定的例外**，
+  不是漏做：下面那层是读者刚打开的那只抽屉，再压一次暗像换了一页。
+
+不要在没有推翻这条裁定的前提下「统一」两档；也不要把上面的平台 `inline` 当成同一件事——它参与页面
+布局、不盖任何东西，所以没有遮罩。

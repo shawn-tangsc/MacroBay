@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 
 import { X } from 'lucide-react'
 
@@ -21,6 +21,15 @@ const escapeStack: { close: () => void }[] = []
  * affordances (button and Escape). A drawer built as its own `position: fixed` panel drifts from the
  * others and, worse, its header can land under the window's drag band where clicks never reach the
  * close button.
+ *
+ * **Two tiers, one deliberate difference**（用户 2026-11-27：所有侧边抽屉都要有遮罩；同日又裁
+ * 利率路径那一档保留例外）：
+ * - `inline`（默认，分析详情这类「盖半个容器」的层）：**有遮罩**——读 `var(--scrim)`（与平台 modal
+ *   同一个 45%）、点遮罩关闭、遮罩在时容器里其余内容 `inert`（指针 + Tab + 读屏都进不去）、
+ *   `aria-modal="true"`。它是这一屏的模态层，Esc 与关闭键照旧。
+ * - `overlay`（利率路径，叠在另一只抽屉上的第二层）：**没有遮罩**，也**不是漏做**。用户 2026-11-20
+ *   的原话是「别把下面那层盖暗」——下面那层是他自己刚打开的，再压一次暗像换了页；2026-11-27 再次
+ *   裁定「保留例外，不加」。所以两档不一样是**口子**，不是待办：谁要「统一」，先改这条裁定。
  */
 export function MiSideDrawer({ title, meta, actions, footer, placement = 'left', closeLabel, onClose, returnFocusTo, layer = 'inline', children }: Readonly<{
   title: string
@@ -71,12 +80,46 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
     return () => { if (returnFocusTo.isConnected) returnFocusTo.focus() }
   }, [returnFocusTo])
 
+  /**
+   * `inline` 档的遮罩在 = 这一层模态：容器里除「遮罩 + 面板」外的兄弟节点在它开着时 `inert`。
+   * 从壳里做而不是要求调用点自己做——多一个调用点就多漏一次（`MarketAnalysisDashboardLayout:387`
+   * 就只覆盖了整幅档）。`overlay` 档不动：它是叠在另一层上的第二层，见组件注释里的裁定。
+   */
+  const asideRef = useRef<HTMLElement | null>(null)
+  const scrimRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (layer !== 'inline') return undefined
+    const panel = asideRef.current
+    const scrim = scrimRef.current
+    const parent = panel?.parentElement
+    if (!panel || !scrim || !parent) return undefined
+    const muted: { node: Element; previous: string | null }[] = []
+    for (const child of Array.from(parent.children)) {
+      if (child === panel || child === scrim) continue
+      muted.push({ node: child, previous: child.getAttribute('inert') })
+      child.setAttribute('inert', '')
+    }
+    return () => {
+      for (const { node, previous } of muted) {
+        if (previous === null) node.removeAttribute('inert')
+        else node.setAttribute('inert', previous)
+      }
+    }
+  }, [layer])
+
   const closeName = useDrawerText()
   // `IconButton` asks its resolver with `(key: string)`, while the drawer's own table owns exactly one
   // key. Every key therefore resolves to that sentence: an unknown key must never blank the button's
   // only name — the same rule the drawer text table states for its own callers.
   const resolveText = useCallback((_key: string) => closeName(), [closeName])
-  const panel = <aside className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`} role="complementary" aria-label={title} data-placement={placement}>
+  /**
+   * 遮罩只负责变暗与关闭：`aria-hidden`、不可聚焦、不含文字（UI 规则 7）。
+   * 点击它等于关闭——与 Esc、关闭键同一条 `onClose`。
+   */
+  const scrim = layer === 'inline'
+    ? <div aria-hidden="true" className="mi-analysis-drawer__scrim" data-mi-side-drawer-scrim onClick={onClose} ref={scrimRef} />
+    : null
+  const panel = <aside ref={asideRef} className={`mi-analysis-drawer${layer === 'overlay' ? ' mi-analysis-drawer--overlay' : ''}`} role="complementary" aria-label={title} aria-modal={layer === 'inline' ? true : undefined} data-placement={placement}>
     <header className="mi-analysis-drawer__header">
       <div>
         <h2>{title}</h2>
@@ -93,5 +136,6 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
     {footer ? <footer className="mi-analysis-drawer__footer">{footer}</footer> : null}
   </aside>
   // portal 追加在 body 末尾：DOM 顺序就是「后打开的在上面」，Tab 也按这个顺序走，不会倒过来。
-  return layer === 'overlay' ? createPortal(panel, document.body) : panel
+  // inline 档返回「遮罩 + 面板」两个兄弟：遮罩必须和面板同属一个定位上下文，才会盖住同一个容器。
+  return layer === 'overlay' ? createPortal(panel, document.body) : <>{scrim}{panel}</>
 }

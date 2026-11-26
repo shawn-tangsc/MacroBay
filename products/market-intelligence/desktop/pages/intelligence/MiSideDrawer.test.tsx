@@ -85,3 +85,69 @@ describe('shared side drawer', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 })
+
+/**
+ * inline 档（分析详情，盖半个容器）是**模态**：遮罩在、点遮罩关、容器里其余内容 `inert`。
+ * 判据分三层：遮罩真的渲染 + 点它只关一次；兄弟节点在开着时 `inert`、卸载后还原；
+ * `aria-modal` 只在 inline 档出现。
+ */
+describe('inline tier: the mask makes this layer modal', () => {
+  function mountInContainer(input: { layer?: 'inline' | 'overlay'; onClose: () => void }) {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => root.render(createElement('div', { className: 'container' },
+      createElement('p', { id: 'behind', className: 'behind' }, '看板 / 时间轴'),
+      createElement(MiSideDrawer, {
+        title: '分析详情', closeLabel: '关闭', onClose: input.onClose,
+        ...(input.layer === undefined ? {} : { layer: input.layer }),
+        children: createElement('p', null, '内容')
+      }))))
+    return { host, root }
+  }
+
+  it('renders a mask that closes the drawer exactly once', () => {
+    const onClose = vi.fn()
+    const mounted = mountInContainer({ onClose })
+    try {
+      const scrim = mounted.host.querySelector('[data-mi-side-drawer-scrim]')
+      expect(scrim).not.toBeNull()
+      expect(scrim!.getAttribute('aria-hidden')).toBe('true')
+      act(() => { (scrim as HTMLElement).click() })
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      act(() => { mounted.root.unmount() })
+      mounted.host.remove()
+    }
+  })
+
+  it('makes the rest of the container unreachable while the mask is on, and gives it back on close', () => {
+    const mounted = mountInContainer({ onClose: vi.fn() })
+    // 先拿住节点本身：卸载会把 React 树一起摘掉，断言要落在同一个元素上（还原与否看属性）。
+    const behind = mounted.host.querySelector('#behind')!
+    try {
+      // `inert`：指针点不到、Tab 走不进去、读屏也读不到——只做视觉等于「看得见、Tab 还能进」。
+      expect(behind.hasAttribute('inert')).toBe(true)
+      expect(mounted.host.querySelector('.mi-analysis-drawer')!.getAttribute('aria-modal')).toBe('true')
+    } finally {
+      act(() => { mounted.root.unmount() })
+      // 卸载后必须还原：留着 `inert` 就是关掉抽屉后整页变哑。
+      expect(behind.hasAttribute('inert')).toBe(false)
+      mounted.host.remove()
+    }
+  })
+
+  it('leaves the overlay tier without a mask — the agreed exception, not an omission', () => {
+    // 利率路径那一档叠在另一只抽屉上，用户 2026-11-27 裁定「保留例外，不加」。这条负断言是
+    // 防止以后有人「顺手统一」两档：真加了遮罩，这里先红。
+    const mounted = mountInContainer({ layer: 'overlay', onClose: vi.fn() })
+    try {
+      // overlay 档 portal 到 body，面板不在 host 里——查 body，别查 host（否则这条空转成假绿）。
+      expect(document.body.querySelector('[data-mi-side-drawer-scrim]')).toBeNull()
+      expect(document.body.querySelector('.mi-analysis-drawer')!.getAttribute('aria-modal')).toBeNull()
+    } finally {
+      act(() => { mounted.root.unmount() })
+      mounted.host.remove()
+    }
+  })
+})
