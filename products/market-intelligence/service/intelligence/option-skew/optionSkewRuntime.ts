@@ -112,7 +112,15 @@ export function createOptionSkewRuntime(deps: {
 
   function recordExpiries(snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>): void {
     const sink = deps.expirySnapshots
-    if (sink === undefined) return
+    /**
+     * 装配没给库就不写——但**要说一句**。这句是「没请求」与「写了没落库」的分界：
+     * 少一句，两种完全不同的毛病在日志里长得一模一样（R46 写侧 2026-11-26 的教训）。
+     */
+    if (sink === undefined) {
+      log({ level: 'warn', message: 'Options expiry snapshots skipped: no database wired.' })
+      return
+    }
+    let stage: 'aggregate' | 'write' | 'purge' = 'aggregate'
     try {
       const chains = snapshot.chains.map((chain) => ({
         currency: chain.currency,
@@ -132,17 +140,25 @@ export function createOptionSkewRuntime(deps: {
         }))
       }))
       const aggregation = aggregateOptionsExpiries(chains)
+      stage = 'write'
       const written = sink.write(aggregation.snapshots)
+      stage = 'purge'
       sink.purge(utcDayOf(snapshot.observedAt))
-      const dropped = aggregation.dropped
-      const droppedTotal = dropped.notMonthly + dropped.outsideExpiryWindow + dropped.noContractSize
-        + dropped.noQuote + dropped.noUnderlyingPrice + dropped.unreadableExpiry
-      if (droppedTotal > 0) {
-        log({ level: 'warn', message: `Options expiry rows dropped: ${JSON.stringify(dropped)}.` })
-      }
-      if (written > 0) log({ level: 'info', message: `Options expiry snapshots written: ${written}.` })
-    } catch {
-      log({ level: 'warn', message: 'Options expiry snapshot write failed.' })
+      /**
+       * 一轮一行：链抓到几条、聚合出几行、真写进去几行、丢弃各多少。
+       * 「拿到但算不出」与「算出来但没写」在这一行里是两个不同的数字，不再都表现为「跑完了」。
+       */
+      const shortfall = written < aggregation.snapshots.length
+      log({
+        level: shortfall ? 'warn' : 'info',
+        message: `Options expiry round: chains=${snapshot.chains.map((chain) => chain.currency).join('+') || 'none'}`
+          + ` aggregated=${aggregation.snapshots.length} written=${written}`
+          + ` dropped=${JSON.stringify(aggregation.dropped)}.`
+      })
+    } catch (error) {
+      // 错误原文必须留下：只有「失败了」这一句，等于把原因又藏回去一遍。
+      const reason = error instanceof Error ? error.message : String(error)
+      log({ level: 'warn', message: `Options expiry snapshot ${stage} failed: ${reason.slice(0, 200)}` })
     }
   }
 

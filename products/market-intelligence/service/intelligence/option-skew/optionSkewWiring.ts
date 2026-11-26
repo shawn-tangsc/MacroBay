@@ -34,6 +34,12 @@ export function wireOptionSkew(deps: {
   dataDir: string
   /** 日历库：到期规模快照写它（R46 §5）。不传就不写（演示装配可以只要偏斜）。 */
   database?: DatabaseSync
+  /**
+   * 产品日志。**「这一轮采到没采到、聚合出几行、写进去几行」只有接上它才看得见**：
+   * 不接，运行时的每一句都进 `() => undefined`，采集就成了「跑完了、什么也没说」——
+   * R46 写侧 2026-11-26 快照表 0 行、日志里一条都对不上，就是栽在这一句上。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   isEnabled: () => Promise<boolean>
   onReady: (parts: Readonly<{
     readSnapshot: () => OptionSkewStoreRead
@@ -59,6 +65,9 @@ export function wireOptionSkew(deps: {
     store,
     client: createDeribitOptionsClient({ fetch: (url, init) => deps.platformFetch(url, init) }),
     isEnabled: deps.isEnabled,
+    ...(deps.log === undefined ? {} : {
+      log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
+    }),
     ...(deps.database === undefined ? {} : {
       expirySnapshots: {
         write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),

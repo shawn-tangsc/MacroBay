@@ -279,6 +279,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     jobRuntime: deps.jobRuntime,
     platformFetch,
     dataDir: getIntelligenceProductDataDir(), database: macroCalendarBackend.storage.database,
+    // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
+    ...(deps.log === undefined ? {} : { log: deps.log }),
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
     onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })

@@ -5,7 +5,9 @@ import { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite
 import { migrateMacroCalendarSchema } from '../macro-calendar/macroCalendarSchema'
 import { readOptionsExpiryPageEntries } from '../macro-calendar/options-expiry/optionsExpiryPageRead'
 import type { OptionsExpirySnapshot } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
-import { writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import type { DeribitOptionInstrument, DeribitOptionQuote } from './optionSkewPolicy'
+import { writeOptionsExpirySnapshots, purgeOptionsExpirySnapshots, readLatestOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
 import { buildOptionSkewChainFixture } from './optionSkewChainFixture'
 import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewPointStore } from './optionSkewPointStore'
@@ -133,5 +135,118 @@ describe('到期规模的「这一轮采没采到」只认链抓没抓到', () =
       throw new Error(`链抓到了却还留着抓取失败码：${store.readState().lastFetchFailureCode}`)
     }
     expect(store.readState().lastFetchFailureCode).toBeUndefined()
+  })
+})
+
+/**
+ * **一轮采集跑完，表里该有一行**（R46 写侧 2026-11-26 的数据缺口：真机 12 轮 `completed`、表 0 行）。
+ *
+ * 这条断的是**整条写入链**：运行时 → 真 store → 真表（内存库 + 真迁移），不是假 sink。
+ * 写入口被摘掉、或聚合被改成「只记日志不落库」时这里立刻红；它绿的时候，日志里那行
+ * `aggregated=1 written=1` 就是可对照的现场——「算出来但没写」与「根本没算出来」由此分开。
+ */
+const MONTHLY_EXPIRY_MS = Date.parse(`${DAY}T08:00:00.000Z`)
+
+function monthlyChain(): Readonly<{ instruments: DeribitOptionInstrument[]; quotes: DeribitOptionQuote[] }> {
+  const contracts = [
+    { instrumentName: `BTC-${DAY}-60000-C`, expiryMs: MONTHLY_EXPIRY_MS, strike: 60_000, optionType: 'call' as const, contractSize: 1, settlementPeriod: 'month' },
+    { instrumentName: `BTC-${DAY}-60000-P`, expiryMs: MONTHLY_EXPIRY_MS, strike: 60_000, optionType: 'put' as const, contractSize: 1, settlementPeriod: 'month' }
+  ]
+  const quotes = contracts.map((contract) => ({
+    instrumentName: contract.instrumentName, markIv: 50, bidPrice: 0.01, askPrice: 100,
+    openInterest: 10, underlyingPrice: 60_000
+  }))
+  return { instruments: contracts, quotes }
+}
+
+function runtimeWith(input: {
+  store: OptionSkewPointStore
+  snapshot: DeribitChainSnapshot
+  logs: string[]
+  expirySnapshots?: Readonly<{ write: (rows: readonly OptionsExpirySnapshot[]) => number; purge: (today: string) => number }>
+}) {
+  return createOptionSkewRuntime({
+    jobRuntime: { registerHandler: vi.fn(), setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
+    store: input.store,
+    client: {
+      fetchChain: async () => input.snapshot,
+      probe: async () => ({ state: 'available' })
+    } as DeribitOptionsClient,
+    isEnabled: async () => true,
+    now: () => new Date(NOW_MS).toISOString(),
+    log: (entry) => input.logs.push(`${entry.level}: ${entry.message}`),
+    ...(input.expirySnapshots === undefined ? {} : { expirySnapshots: input.expirySnapshots })
+  })
+}
+
+describe('到期规模：一轮采集跑完，表里该有一行', () => {
+  it('lands the monthly row through the real store, and says how many rows it wrote', async () => {
+    const store = realStore()
+    await store.load()
+    const storage = createMacroCalendarSqlite(':memory:')
+    migrateMacroCalendarSchema(storage.database)
+    const logs: string[] = []
+    try {
+      const runtime = runtimeWith({
+        store,
+        // 偏斜那一侧用可插值的链（算得出 25Δ）；到期那一侧是真实月度合约——同一轮，两条链互不连累。
+        snapshot: {
+          state: 'available', ...buildOptionSkewChainFixture(),
+          chains: [{ currency: 'BTC' as const, ...monthlyChain() }],
+          missingCurrencies: ['ETH'] as const,
+          observedAt
+        },
+        logs,
+        expirySnapshots: {
+          write: (rows) => writeOptionsExpirySnapshots(storage.database, rows, optionsExpirySnapshotPolicy.sourceId),
+          purge: (today) => purgeOptionsExpirySnapshots(storage.database, today)
+        }
+      })
+
+      expect(await runtime.run(NOW_MS)).toEqual({ state: 'recorded', day: '2026-11-25', riskReversal: expect.any(Number) })
+
+      const [row] = readLatestOptionsExpirySnapshots(storage.database, [DAY])
+      expect(row).toMatchObject({
+        expiryDate: DAY, currency: 'BTC', state: 'available',
+        openInterestTotal: 20, openInterestCalls: 10, openInterestPuts: 10, notionalUsd: 1_200_000
+      })
+      // 同一轮的日志必须自己说清「聚合几行、写进去几行」——不然「没写」只能靠猜。
+      expect(logs.some((line) => line.includes('aggregated=1 written=1'))).toBe(true)
+    } finally { storage.close() }
+  })
+
+  it('names the failed stage and the reason when the write throws, and keeps the skew round', async () => {
+    const store = realStore()
+    await store.load()
+    const logs: string[] = []
+    const fixture = buildOptionSkewChainFixture()
+    const runtime = runtimeWith({
+      store,
+      // 偏斜用可插值的那条链（算得出 25Δ），到期用真实月度合约：两条链共用一轮，互不连累。
+      snapshot: {
+        state: 'available', ...fixture,
+        chains: [{ currency: 'BTC' as const, ...monthlyChain() }],
+        missingCurrencies: ['ETH'] as const,
+        observedAt
+      },
+      logs,
+      expirySnapshots: {
+        write: () => { throw new Error('database is locked') },
+        purge: () => 0
+      }
+    })
+
+    expect(await runtime.run(NOW_MS)).toMatchObject({ state: 'recorded' })
+    expect(logs.some((line) => line.includes('Options expiry snapshot write failed: database is locked'))).toBe(true)
+  })
+
+  it('says it skipped when the assembly wired no database, instead of staying silent', async () => {
+    const store = realStore()
+    await store.load()
+    const logs: string[] = []
+    const runtime = runtimeWith({ store, snapshot: { state: 'available', ...monthlyChain(), chains: [], missingCurrencies: [], observedAt }, logs })
+
+    await runtime.run(NOW_MS)
+    expect(logs.some((line) => line.includes('no database wired'))).toBe(true)
   })
 })
