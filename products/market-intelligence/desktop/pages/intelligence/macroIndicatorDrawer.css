@@ -13,9 +13,12 @@
  * 这里**不再依赖 `:has()`**：实测那台机器上 `:has()` 版本没有生效，而 `!important` 只要命中
  * 就一定赢。选择器只用根元素自己带的 `drawer--modal`（平台 Drawer 写在 rootClassName 里），
  * 命中条件是确定的。代价：模态抽屉的遮罩淡入变成瞬间出现，可见性不再依赖动画。
+ *
+ * 遮罩色走 `--scrim`（平台唯一那一份）：这里直接覆盖平台 Drawer 的遮罩，写死一个颜色就等于
+ * 又开了一个遮罩色来源——今天碰巧也是 45%，token 一改它就不跟了。
  */
 .ant-drawer.drawer--modal > .ant-drawer-mask {
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--scrim);
   /* antd 的遮罩初始 `opacity: 0`（进入动画的第一帧）；动画不跑就一直是 0。这里只钉终态。 */
   opacity: 1 !important;
   transition: none;
