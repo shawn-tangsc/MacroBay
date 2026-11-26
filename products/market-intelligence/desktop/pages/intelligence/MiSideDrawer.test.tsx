@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement } from 'react'
+import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -55,14 +55,15 @@ describe('stacked side drawers', () => {
     }
   })
 
-  it('returns focus to the trigger element when it unmounts', () => {
+  it('returns focus to the trigger element when it unmounts', async () => {
     const trigger = document.createElement('button')
     document.body.append(trigger)
     const drawer = mountDrawer(vi.fn(), { returnFocusTo: trigger })
     try {
       expect(document.activeElement).not.toBe(trigger)
     } finally {
-      act(() => { drawer.root.unmount() })
+      // inline 档先撤 `inert` 再回焦，回焦放在微任务里（让那次 DOM 变更先落地）——等一拍。
+      await act(async () => { drawer.root.unmount() })
       expect(document.activeElement).toBe(trigger)
       drawer.host.remove()
       trigger.remove()
@@ -150,6 +151,59 @@ describe('inline tier: the mask makes this layer modal', () => {
     } finally {
       act(() => { mounted.root.unmount() })
       mounted.host.remove()
+    }
+  })
+})
+
+/**
+ * **关闭顺序**（Chief 2026-11-27）：先撤 `inert`，再把焦点还给触发元素。
+ *
+ * 触发元素就在被 `inert` 的那棵子树里，focus 落在还 `inert` 的子树上是**空操作**——真机上表现
+ * 就是「关掉抽屉，焦点掉回 body，键盘读者从头走」。简报线 2026-11-27 的真机实验正是这一条：
+ * 光把 `returnFocusTo` 传进来仍旧回不去，把它延后一个微任务才生效——延后改变的是**顺序**。
+ *
+ * happy-dom 不实现 `inert` 的可聚焦性，所以这里按浏览器语义代理 `focus`：落在 `[inert]` 子树里的
+ * 一次 focus 直接吞掉。于是「先回焦再撤 inert」会留下 `activeElement === body`，这条就红。
+ */
+describe('inline tier: focus comes back only after the inert subtree is released', () => {
+  it('focuses the trigger inside the subtree that was inert, once it is released', async () => {
+    const original = HTMLElement.prototype.focus
+    const swallowed: string[] = []
+    HTMLElement.prototype.focus = function (this: HTMLElement) {
+      if (this.closest('[inert]')) { swallowed.push(this.id || this.tagName); return }
+      return original.call(this)
+    }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const Tree = () => {
+      const [target, setTarget] = useState<HTMLButtonElement | null>(null)
+      const [open, setOpen] = useState(true)
+      return createElement('div', { className: 'container' },
+        createElement('button', { id: 'analysis-trigger', ref: setTarget }, '打开详情'),
+        open && target
+          ? createElement(MiSideDrawer, {
+            title: '分析详情', closeLabel: '关闭', onClose: () => setOpen(false), returnFocusTo: target,
+            children: createElement('p', null, '内容')
+          })
+          : null)
+    }
+    try {
+      await act(async () => root.render(createElement(Tree)))
+      const trigger = host.querySelector<HTMLButtonElement>('#analysis-trigger')!
+      // 触发器真的在被 inert 的那棵子树里——不是「恰好没被盖住」的假场景。
+      expect(trigger.hasAttribute('inert')).toBe(true)
+
+      await act(async () => { host.querySelector<HTMLElement>('[data-mi-side-drawer-scrim]')!.click() })
+
+      expect(trigger.hasAttribute('inert')).toBe(false)
+      expect(document.activeElement).toBe(trigger)
+      // 一次都不许在还 inert 的时候试：真机上那一下会被吞掉。
+      expect(swallowed).toEqual([])
+    } finally {
+      HTMLElement.prototype.focus = original
+      await act(async () => root.unmount())
+      host.remove()
     }
   })
 })

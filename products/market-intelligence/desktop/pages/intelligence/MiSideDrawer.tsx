@@ -76,36 +76,50 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
     }
   }, [onClose])
 
-  // 焦点回位：关闭后回到触发它的那颗按钮，别落回 body 让键盘读者从头走。
-  useEffect(() => {
-    if (!returnFocusTo) return undefined
-    return () => { if (returnFocusTo.isConnected) returnFocusTo.focus() }
-  }, [returnFocusTo])
+  // 焦点回位与 `inert` 的撤销**必须在同一次 clean 里按顺序做**——分成两个 effect 时，React 按声明
+  // 顺序执行清理，谁先声明谁先跑，改一次顺序就悄悄坏一次（见下面那个 effect 的注释）。
+  const returnFocusRef = useRef<HTMLElement | null>(returnFocusTo ?? null)
+  useEffect(() => { returnFocusRef.current = returnFocusTo ?? null }, [returnFocusTo])
 
   /**
    * `inline` 档的遮罩在 = 这一层模态：容器里除「遮罩 + 面板」外的兄弟节点在它开着时 `inert`。
    * 从壳里做而不是要求调用点自己做——多一个调用点就多漏一次（`MarketAnalysisDashboardLayout:387`
    * 就只覆盖了整幅档）。`overlay` 档不动：它是叠在另一层上的第二层，见组件注释里的裁定。
+   *
+   * **关闭顺序（Chief 2026-11-27）**：先撤 `inert`，再把焦点还给触发元素——而且**在同一次 clean 里**。
+   * 触发元素通常就在被 `inert` 的那棵子树里，focus 落在还 `inert` 的子树上是**空操作**，读者关掉
+   * 抽屉后焦点会掉回 body（键盘读者从头走）。简报线 2026-11-27 的真机实验就是这一条：光把
+   * `returnFocusTo` 传进来仍然回不去，把它延后一个微任务才生效——延后改变的是顺序，不是值。
+   * 撤完属性再放进微任务里回焦：让这次 DOM 变更先落地，别在同一个 commit 里赌浏览器的时序。
    */
   const asideRef = useRef<HTMLElement | null>(null)
   const scrimRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    if (layer !== 'inline') return undefined
-    const panel = asideRef.current
-    const scrim = scrimRef.current
-    const parent = panel?.parentElement
-    if (!panel || !scrim || !parent) return undefined
+    // 两档共用这一支：`inert` 只有 inline 有，回焦两档都要（政策抽屉也传 `returnFocusTo`）。
     const muted: { node: Element; previous: string | null }[] = []
-    for (const child of Array.from(parent.children)) {
-      if (child === panel || child === scrim) continue
-      muted.push({ node: child, previous: child.getAttribute('inert') })
-      child.setAttribute('inert', '')
+    if (layer === 'inline') {
+      const panel = asideRef.current
+      const scrim = scrimRef.current
+      const parent = panel?.parentElement
+      if (panel && scrim && parent) {
+        for (const child of Array.from(parent.children)) {
+          if (child === panel || child === scrim) continue
+          muted.push({ node: child, previous: child.getAttribute('inert') })
+          child.setAttribute('inert', '')
+        }
+      }
     }
     return () => {
       for (const { node, previous } of muted) {
         if (previous === null) node.removeAttribute('inert')
         else node.setAttribute('inert', previous)
       }
+      // 撤完 `inert` 再回焦，见上面那段：两件事的顺序就是这条链能不能成立的全部。
+      // `overlay` 档没有 `inert`，维持原来「关掉即回焦」的时序，不额外拖一个微任务。
+      const target = returnFocusRef.current
+      if (!target) return
+      if (layer === 'inline') queueMicrotask(() => { if (target.isConnected) target.focus() })
+      else if (target.isConnected) target.focus()
     }
   }, [layer])
 

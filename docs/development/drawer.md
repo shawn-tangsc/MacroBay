@@ -130,6 +130,9 @@ whose two tiers do **not** mirror the platform ones:
   while it is open. It carries **no** `aria-modal`: the mask covers the container only, so the shell
   navigation around it stays clickable, and the panel's `role="complementary"` is not a host this
   attribute means anything on. `inert` is what draws the line.
+  On close it **releases that `inert` first and only then hands focus back** to the trigger — the
+  trigger usually sits inside the subtree that was inert, and focusing into an inert subtree is a
+  no-op, which is how focus used to fall back to `body`.
 - **`overlay`** (a second layer opened from inside another drawer): **no mask**, and no
   `aria-modal`. That is the agreed exception, not an omission: the layer underneath is the one the
   reader opened a moment ago, and dimming it again reads as having changed page.
