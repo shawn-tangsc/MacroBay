@@ -344,7 +344,6 @@
 .mk-minical__day:first-child { border-left: 1px solid var(--border); }
 .mk-minical__day em { display: block; font-size: var(--font-meta); font-style: normal; color: var(--muted); }
 .mk-minical__day[data-state='outside'] { opacity: .45; }
-.mk-minical__day[data-state='today'] { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .mk-minical__day[data-state='today'] em { color: var(--text-strong); font-weight: 600; }
 
 /* 格子是原生按钮（一整格＝一个日期，格内还要列事件行，平台组件表达不了）：抹掉 UA 的边框、
@@ -377,11 +376,25 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
   content: ''; position: absolute; left: 1px; right: 1px; bottom: 1px; height: 2px;
   background: var(--caution); pointer-events: none;
 }
-/* 描边与橘条读屏听不到：每格一句视觉隐藏文本，跟着日期号与事件名一起进可访问名。 */
-.mk-mcell__mark {
+/* 描边与橘条读屏听不到：每格补一句视觉隐藏文本。这条规则同时管三处——那两句标记、
+   「今天」那个词、以及今天被藏起来的条数，都只是给读屏的，画面上一个字都不多。 */
+.mk-mcell__sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+/*
+ * 「今天」那颗星（裁定 2026-11-26）：10×10 的 lucide `Star` 实心——图标出处只许一处，
+ * 不用字符 `★`、不自绘 path、不用星纹遮罩。颜色只走 `--danger`（深色已由 `8bc46f442`
+ * 提到 `#e04a4f`，这里不写色值）。
+ * 间距由日期行自己的 `gap: 4px` 给，星**不加 margin**（改一边不会两边都动）；
+ * 纵向 `align-self: center`——像素重心比数字高 0.2px，按基线对齐会高 0.95px。
+ * 今天不再有专属底色：底色只属于选中（`[aria-pressed='true']` 那条 12%）。
+ */
+/* 颜色只走 `--danger`（深色已由 `8bc46f442` 提到 `#e04a4f`，按非文字标记 3:1 量）。
+   `color: var(--danger)` 是新增的一处前景色，按 `check:danger-color` 的流程在同笔的
+   `scripts/danger-color-baseline.json` 里登记了一行，并写明理由：星是「今天」唯一的视觉标记，
+   拿掉它读者就分不出今天；改用别的颜色会与红框、橘条两套语义撞车。 */
+.mk-today-star { flex: none; align-self: center; color: var(--danger); }
 /* 图例里的两个样块：14×14，与 11px 文字同一条基线；画的正是格子上的那两条线。 */
 .mk-lgsq { position: relative; display: inline-block; flex: none; width: 14px; height: 14px; box-sizing: border-box; }
 .mk-lgsq--holiday { box-shadow: inset 0 0 0 1px var(--danger); }
@@ -393,7 +406,6 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 .mk-mdot:first-child { margin-left: 0; }
 .mk-mdot--done { background: var(--muted-strong); }
 .mk-mdot--todo { background: var(--caution); }
-.mk-mdot--today { width: 6px; height: 6px; background: transparent; border: 1px solid var(--accent); box-sizing: border-box; }
 
 /* The day panel: sticky heading, one block per type, one row per event. */
 

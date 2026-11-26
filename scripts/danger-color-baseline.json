@@ -45,6 +45,7 @@
   "products/market-intelligence/desktop/pages/intelligence/intelligence.css :: .mi-analysis-error__icon": 1,
   "products/market-intelligence/desktop/pages/intelligence/intelligence.css :: .mi-analysis-timeline__entry .mi-analysis-timeline__failure": 1,
   "products/market-intelligence/desktop/pages/intelligence/intelligence.css :: .mi-calendar-card__row-surprise[data-calendar-surprise='miss']": 1,
+  "products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css :: .mk-today-star": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__mask-body p[role=\"alert\"]": 1,
   "products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css :: .mi-analysis-timeline__settings-error": 1,
   "products/market-intelligence/desktop/settings/intelligence-sources/intelligence-sources.css :: .intelligence-source-avatar[data-readiness='planned']": 1,

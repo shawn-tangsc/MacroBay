@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { ChevronLeft, ChevronRight, ListTree, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ListTree, RefreshCw, Star } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 
 import { LoadingState } from '@platform/ui/components/loading'
@@ -46,6 +46,19 @@ const CELL_HEADER_HEIGHT = 22
  * 照印真实数。低于阈值（`+2`…`+9`）一律印真实数。
  */
 const CELL_MORE_CAP_THRESHOLD = 10
+
+/**
+ * 「今天」那颗星：**图标出处只许一处**（仓库的图标规矩），所以格子里与图例里是同一个组件。
+ *
+ * 为什么不用字符 `★`：跨平台字形不同、能被读者复制走、读屏还会念「黑星」。
+ * 为什么不自绘 path / 星纹遮罩：那等于在仓库里开第二处图标出处。
+ * 实心靠 `strokeWidth={0}` + `fill="currentColor"`；颜色由 `.mk-today-star` 给 `var(--danger)`，
+ * 间距由日期行自己的 `gap` 给，星本身不加 margin（改一边不会两边都动）。
+ */
+function TodayStar(): React.ReactElement {
+  return <Star className="mk-today-star" data-today-star="true" aria-hidden="true"
+    size={10} strokeWidth={0} fill="currentColor" />
+}
 
 /**
  * 一个格子能放几条：用网格自身高度除以周数得到单格高度，再扣掉日期号那一行。
@@ -214,7 +227,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
       <span className="mk-minical__lg">
         <i className="mk-mdot mk-mdot--done" />{text.minicalLegend.done}
         <i className="mk-mdot mk-mdot--todo" />{text.minicalLegend.todo}
-        <i className="mk-mdot mk-mdot--today" />{text.minicalLegend.today}
+        {/* 「今天」与格子里是同一颗星（同一个组件），不是第二套画法。 */}
+        <TodayStar />{text.minicalLegend.today}
         {/* 红框与橘条不是字，不加图例读者只能猜它们什么意思。样块 14×14，与 11px 文字同一基线。 */}
         <i className="mk-lgsq mk-lgsq--holiday" data-legend-swatch="holiday" aria-hidden="true" />
         {text.minicalLegend.holiday}
@@ -290,18 +304,29 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
                 （`margin-left:auto`），词放不下时只截词（`min-width:0` + 省略号），谁也不许挤谁。 */}
             <span className="mk-minical__day-head">
               <em>{cell.day}</em>
+              {/* 「今天」那颗星与图例里是同一个组件（`TodayStar`），间距走日期行自己的 `gap`
+                  （星不加 margin）。星是装饰（`aria-hidden`），「今天」这个词由后面那句视觉隐藏
+                  文本承担——今天现在只剩 `data-state` 一个视觉属性，读屏没有这个词就等于没标记。 */}
+              {isToday ? <TodayStar /> : null}
+              {isToday ? <span className="mk-mcell__sr-only" data-cell-today>{text.minicalLegend.today}</span> : null}
               {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
-              {hidden > 0 ? <span className="mk-mcell__more" role="img"
-                aria-label={text.minicalMoreAria.replace('{count}', String(hidden))}>
-                {/* 可见与读屏分开：降级**只改这行字**，`aria-label` 永远报真实条数（`9+` 不进 aria）。
-                    降级条件是「那天有短词 + 未显示 ≥10」：没有短词的日子整格 103px，照印真实数；
-                    有短词时短词本身不许为角标让位（不缩写、不截断、不换行）。 */}
-                {word !== undefined && hidden >= CELL_MORE_CAP_THRESHOLD && moreCapped !== undefined
-                  ? moreCapped
-                  : text.minicalMore.replace('{count}', String(hidden))}
-              </span> : null}
+              {hidden > 0 ? (isToday && word !== undefined
+                // 今天**且有短词**：星 + 日期号 + 词已经占满一格，可见的 `+N` 不画（四样同排必压词）。
+                // 条数照旧报给读屏：同一句 `minicalMoreAria`，只是不出现在画面里。
+                ? <span className="mk-mcell__sr-only" data-cell-more-aria>
+                  {text.minicalMoreAria.replace('{count}', String(hidden))}
+                </span>
+                : <span className="mk-mcell__more" role="img"
+                  aria-label={text.minicalMoreAria.replace('{count}', String(hidden))}>
+                  {/* 可见与读屏分开：降级**只改这行字**，`aria-label` 永远报真实条数（`9+` 不进 aria）。
+                      降级条件是「那天有短词 + 未显示 ≥10」：没有短词的日子整格 103px，照印真实数；
+                      有短词时短词本身不许为角标让位（不缩写、不截断、不换行）。 */}
+                  {word !== undefined && hidden >= CELL_MORE_CAP_THRESHOLD && moreCapped !== undefined
+                    ? moreCapped
+                    : text.minicalMore.replace('{count}', String(hidden))}
+                </span>) : null}
             </span>
-            {markText === '' ? null : <span className="mk-mcell__mark" data-cell-marks>{markText}</span>}
+            {markText === '' ? null : <span className="mk-mcell__sr-only" data-cell-marks>{markText}</span>}
             {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>
               <i className={`mk-mdot mk-mdot--${item.state}`} />
               {/* 国家在名字前、次级色紧挨名字；只有国名会被截，事件名不截。 */}
