@@ -56,9 +56,10 @@ export function calendarDayNotesToPageNotes(
       } else if (note.noteKind === 'early-close') {
         if (entry.closed !== undefined) { dropped += 1; continue }
         if (note.closeLocal === undefined) { dropped += 1; continue }
-        // 半日市赢过延后开市（更早收盘是更强的约束）。这里连 `lateOpen` 一起清，才算**真不靠行序**：
-        // 现在靠 `note_kind` 字典序让 `late-open` 总在后面到，可注释承诺的是「与顺序无关」，
-        // 那就得对称——以后谁改了取数顺序，也不会一天带两个标记。
+        // 半日市赢过延后开市，依据是**显示层早就这么判**（`holidayDayMarker` 的顺序是
+        // closed → earlyClose → lateOpen），投影只是跟上它，不另立一条理由。
+        // 这里连 `lateOpen` 一起清，才算**真不靠行序**：今天靠 `note_kind` 字典序让 `late-open`
+        // 总在后面到，可注释承诺的是「与顺序无关」，那就得对称。
         if (entry.lateOpen !== undefined) dropped += 1
         delete entry.lateOpen
         entry.earlyClose = Object.freeze({ exchange: 'XNYS' as const, closeLocal: note.closeLocal,

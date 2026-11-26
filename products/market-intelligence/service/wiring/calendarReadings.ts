@@ -257,7 +257,11 @@ export function wireCalendarReadings(input: Readonly<{
     .catch(() => undefined)
   input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => {
     void refreshDayNotesSourceEnabled()
+    // 与启动同构：升级时源是关着的话，启动那次补名不会发生；读者之后把它打开时补一次，
+    // 否则老库那 12 行要等到下次重启才补（日常 tick 只认 `ok`）。这是用户主动、一次性。
     void narwhalHolidaysJob.syncSchedule()
+      .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
+      .catch(() => undefined)
   })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,

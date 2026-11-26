@@ -105,27 +105,29 @@ export function readCalendarDayNotes(
 
 /** 这一年的两个 scope 各自最近一次拉取的结果（`USA` 与 `XNYS`。缺的那一格是 `never`）。 */
 /**
- * 这一年这个 scope 里**没有名字**的行数（`holiday_name` 为 NULL 或空白）。
+ * 这一年**交易所**那一路上**没有名字**的行数（`holiday_name` 为 NULL 或空白）。
+ *
+ * 签名只收交易所：联邦假日那一路的名字是解析器硬要求（`textOf(row.name)`，缺了整批拒收），
+ * 恒为 0；这里要是收一个通用的 `scopeKind`，谁拿它去数联邦那一路就会静默得到 0，看不出自己数错了。
  *
  * 只数 `confirmed`：`provisional` 的行页面投影根本不画（`calendarDayNotesProjection` 直接丢），
  * 让一条读者看不见的临时行触发整年重拉是白花请求。
  *
  * 「拉过一次 `ok`」不等于「拉到了名字」：2026 那轮抓取发生在名字入表之前，12 行交易所
  * 休市 `holiday_name` 全是 NULL，而行标记仍是 `ok`。只照 `ok` 跳过，这一年就永远补不上
- * 名字——按「有没有名字」判新鲜，才让老库自动补一次（多读 12 行，代价可以忽略）。
+ * 名字——按「有没有名字」判新鲜，才让老库在启动时自动补一次（多读 12 行，代价可以忽略）。
  */
 export function countCalendarDayNotesWithoutName(
   database: DatabaseSync,
   year: number,
-  scopeKind: CalendarDayScopeKind,
   scopeCode: string
 ): number {
   const row = database.prepare(
     `select count(*) as n from ${notesTable}
-      where day like ? and scope_kind = ? and scope_code = ?
+      where day like ? and scope_kind = 'exchange' and scope_code = ?
         and (holiday_name is null or trim(holiday_name) = '')
         and status = 'confirmed'`
-  ).get(`${year}-%`, scopeKind, scopeCode) as Readonly<{ n: number }> | undefined
+  ).get(`${year}-%`, scopeCode) as Readonly<{ n: number }> | undefined
   return row?.n ?? 0
 }
 
