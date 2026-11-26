@@ -12,7 +12,10 @@
   --text-strong: #ffffff;
   --muted: #8d95a3;
   --muted-strong: #b8c0cc;
-  --danger: #d9393e;
+  /* 深色危险色：只当前景/图形色。非文字标记（月格那颗红点）压在 `--surface` 与「今天+选中」格
+     （`--accent` 12% 压 `--surface`）上都要过图形门槛 3:1 → `#e04a4f`（4.50 / 3.28）。
+     棘轮在 `platform/ui/tokens/tokens.test.ts`；不做带字的实底（白字压上去 3.99，见 ui-rules）。 */
+  --danger: #e04a4f;
   --accent: #d8ff62;
   --accent-contrast: #141512;
   /* PLAT-81：自定义控件（图标按钮 / 「测试」按钮 / 端点标签）的统一高度。

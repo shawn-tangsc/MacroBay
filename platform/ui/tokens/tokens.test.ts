@@ -24,6 +24,15 @@ const contrast = (a: string, b: string): number => {
   return (high + 0.05) / (low + 0.05)
 }
 
+/** `color-mix(in srgb, a weight, b)`：sRGB 里按权重插值——浏览器就是这么算的，不是线性光。 */
+function mixSrgb(accent: string, base: string, weight: number): string {
+  const channel = (hex: string, index: number): number => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16)
+  const mixed = [0, 1, 2].map((index) =>
+    Math.round(channel(accent, index) * weight + channel(base, index) * (1 - weight))
+  )
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
+}
+
 const hexOf = (block: string, name: string): string => {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)
   if (match?.[1] === undefined) throw new Error(`missing --${name}`)
@@ -149,5 +158,26 @@ describe('UI token file', () => {
       expect(contrast(expectText, surface), `${variant}：${expectText} 压在 ${surface} 上`)
         .toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  /**
+   * 深色 `--danger` 当**非文字危险标记**（月格里那颗红点）用时，量的是它实际压着的两种格子底色，
+   * 门槛是图形 3:1——不是正文的 4.5（正文那条归 `check:danger-color` 的基线，两件事不互相顶替）。
+   *
+   * 两种底色都是默认态：普通格的 `--surface`，和「今天 + 选中」那一格的
+   * `color-mix(in srgb, var(--accent) 12%, var(--surface))`（`styles.css` 里就这一条算式，这里照它算）。
+   * 旧值 `#d9393e` 在这两格上是 3.94 / **2.87**：普通格过、默认选中那格不过——所以把它改回去，这条必红。
+   * 口径见 `docs/ui-rules.md`（2026-11-26）：够不到就改 token 或改底色，不许按格调色、不许登记例外。
+   */
+  it('keeps the dark danger mark legible on the two cell fills it is drawn on', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const shellDark = shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]'))
+    const danger = hexOf(shellDark, 'danger')
+    const surface = hexOf(shellDark, 'surface')
+    const selectedToday = mixSrgb(hexOf(shellDark, 'accent'), surface, 0.12)
+
+    expect(contrast(danger, surface), `深色 ${danger} 压在普通格 ${surface} 上`).toBeGreaterThanOrEqual(3)
+    expect(contrast(danger, selectedToday), `深色 ${danger} 压在「今天+选中」格 ${selectedToday} 上`)
+      .toBeGreaterThanOrEqual(3)
   })
 })
