@@ -29,10 +29,10 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 
 /**
  * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`（宽度四档之一）
- * + `push: false`（不推开相邻抽屉）。
+ * + `push: false`（这一层自己不去推它的子层）。
  *
- * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘、
- * 都不推走下面那只主抽屉。只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定。
+ * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘。
+ * 只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定。
  *
  * `side` 是几何轴、`mode` 是语义轴，两者正交：两种模式都能左置（`<Drawer mode="modal" side="left" />`
  * 就是这一档的用法），所以这里没有「只在某种模式下才生效」的项。
@@ -40,12 +40,18 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 export const CalendarDetailPanelPolicy = Object.freeze({
   mode: 'modal' as const, side: 'left' as const, size: 'large' as const,
   /**
-   * **不推开相邻抽屉**：这一层是挂在别人的抽屉/页面上开的子层，antd 默认会把它下面那只主抽屉
-   * 推 180px（屏幕上就是左边内容被推走一截）。架构师 `3f7b70329` 交接项点名的就是这里。
+   * **`push: false` 是契约对齐，不是「主抽屉被推」那件事的解。**（2026-11-26 实测，rc-drawer 7.3）
    *
-   * 收进这一档，而不是让两个调用点各写一份：喊一声「详情层」就该得到这个行为，
-   * 将来多一个入口也不会忘。外层 `MacroIndicatorDrawer` 自己的 `push={false}` 是另一件事
-   * （它自己不推开平台别的面板），别混。
+   * 机制：子抽屉打开时只**通知**父级「push」，平移距离取的是**被推那一只（父抽屉）自己的**
+   * `pushDistance`。实测矩阵——外层默认 + 内层默认 → 外层 `translateX(-180px)`；
+   * **外层 `push={false}` → 不推**；**内层 `push={false}` + 外层默认 → 仍然 `-180px`**。
+   *
+   * 所以：主抽屉的位移归**它自己**的 `push`（`MacroIndicatorDrawer` 那处已经传了 `false`，
+   * 守卫在 `MacroIndicatorDrawer.test.tsx` 的「does not shift the indicator drawer」）；
+   * 这一条只保证**本层再嵌套子层时**不去推它们。写成「详情层必须交 `push=false` 才能防止主抽屉
+   * 被推」是错的，下一个人会据此删掉外层那条而让错位复发。
+   *
+   * 收进这一档而不是让调用点各写一份：喊一声「详情层」就该得到这个行为，将来多一个入口也不会忘。
    */
   push: false as const
 })
