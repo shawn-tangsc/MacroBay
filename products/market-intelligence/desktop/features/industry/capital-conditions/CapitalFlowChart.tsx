@@ -5,7 +5,6 @@ import { flowAccessibleName, type FlowAccessibleText } from './capitalFlowAccess
 import { formatFlowUsd } from './capitalFlowFormat'
 import { pickFlowLabelIndexes, placeFlowLabels, type FlowLabelAnchor, type FlowLabelBox } from './capitalFlowLabels'
 import { FLOW_SERIES, shortFlowDate, type FlowChartRow } from './capitalFlowRows'
-import { CapitalFlowProvenance } from './capitalFlowProvenance'
 import { placeFlowTooltip } from './capitalFlowTooltip'
 
 import './capitalFlowChart.css'
@@ -14,11 +13,8 @@ type ChartText = FlowAccessibleText & {
   etfFlow: string
   chartWindow: string
   fundsColumn: string
-  fundsScope: string
   btc: string
   eth: string
-  /** 范围句：这一系列是什么（结算口径那句已被用户否掉，见 `CapitalFlowProvenance`）。 */
-  flowScope: string
 }
 
 type HoveredFlow = { row: FlowChartRow; x: number; y: number; tooltipLeft: number; tooltipTop: number }
@@ -127,7 +123,7 @@ export function CapitalFlowChart({ rows, text }: Readonly<{ rows: readonly FlowC
           return <span className="mi-capital-conditions__chart-label" data-flow-label={index} data-flow-direction={direction} key={`label-${index}`}
             ref={(node) => { labelRefs.current[index] = node }}
             style={{ left: box?.left ?? 0, top: box?.top ?? 0, visibility: box ? 'visible' : 'hidden' }}
-            role="img" aria-label={flowAccessibleName(text, value, direction, text.fundsScope)}>
+            role="img" aria-label={flowAccessibleName(text, value, direction)}>
             {formatFlowUsd(value)}
           </span>
         })}
@@ -142,8 +138,7 @@ export function CapitalFlowChart({ rows, text }: Readonly<{ rows: readonly FlowC
     <div className="mi-capital-conditions__chart-ticks" aria-hidden="true">
       {tickIndexes.map((index) => <span key={rows[index]?.tradingDate}>{shortFlowDate(rows[index]?.tradingDate ?? '')}</span>)}
     </div>
-    {/* 口径说明贴着图走：图例在卡片与弹窗两处各渲染一次，放图例就会两处各写一遍。 */}
-    <CapitalFlowProvenance text={text} rows={rows} />
+    {/* 用户 2026-11-26 把图下那两行口径说明整块删掉了：图例已写「稳定币净流入」，范围句是重复话。 */}
   </>
 }
 

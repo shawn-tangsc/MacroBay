@@ -36,6 +36,10 @@ const dashboardStyles = readFileSync(
   'utf8'
 )
 
+/** 面板源码：用来钉「透传那一层已经撤掉」，光看渲染结果看不出入参还在不在。 */
+const readPanelSource = (): string =>
+  readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/capital-conditions/CapitalConditionsPanel.tsx'), 'utf8')
+
 let root: Root | undefined
 
 
@@ -74,9 +78,14 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).not.toContain('mi-capital-conditions__asset-scope')
     // 行名自己的文字里不许再出现括号——中英两种括号都算（不依赖那个即将被删的文案键）。
     expect(/<span class="mi-capital-conditions__asset-name">([^<]*)<\/span>/.exec(markup)?.[1]).not.toMatch(/[（(]/)
-    // 但范围不许跟着消失：图与表共用的那行口径说明照旧在屏幕上。
-    expect(markup).toContain('class="mi-capital-conditions__flow-note"')
-    expect(markup).toContain(`<span>${text.fundsScope}</span>`)
+    // 口径说明整块都不许再出现（用户 2026-11-26：「这个就不是废话了？还不删？」）——
+    // 图例已经写着「稳定币净流入」，范围那句是重复话，不是信息。
+    expect(markup).not.toContain('mi-capital-conditions__flow-note')
+    expect(markup).not.toContain(text.fundsScope)
+    expect(markup).not.toContain('全部美元稳定币')
+    // 透传也一并撤掉：组件入参与面板映射里都不许再读范围句。
+    expect(readPanelSource()).not.toContain('flowScope')
+    expect(readPanelSource()).not.toContain('fundsScope')
     expect(markup).toContain('$254.9B')
     for (const value of ['+$42M', '+0.17%', '+$82.4M', '+0.03%', '-$500M', '-0.21%']) expect(markup).toContain(value)
     expect(markup).toContain('class="mi-capital-conditions__etf-table"')
@@ -871,3 +880,15 @@ function etfTableBody(markup: string): string {
 function format(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key) => String(values[key] ?? ''))
 }
+
+describe('退役文案', () => {
+  /**
+   * 这两条原先是 `capitalFlowProvenance.test.tsx` 的职责；那个组件已随「图下/表内两行口径说明」
+   * 整块删除（用户 2026-11-26 两次要求），判据搬到这里：面板源码里不许再把它们挂出来。
+   */
+  it('不再渲染旧主句与「不可相互核对」', () => {
+    const source = readPanelSource()
+    expect(source).not.toContain('notComparable')
+    expect(source).not.toContain("key('chartScopeNoteMain')")
+  })
+})

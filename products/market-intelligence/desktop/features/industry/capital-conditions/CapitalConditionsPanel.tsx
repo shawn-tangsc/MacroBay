@@ -60,11 +60,9 @@ type Text = {
   infoAria: string
   chartScopeNoteEtf: string
   columnScopeNote: string
-  /** 图上那两行口径说明的截至句模板（`{date}` 由 `CapitalFlowProvenance` 填）。 */
   dailyUnits: string
   dailyFundsShort: string
   fundsColumn: string
-  fundsScope: string
   btc: string
   eth: string
   etfScope: string
@@ -83,7 +81,6 @@ type Text = {
   flowNoDays: string
   a11yNoFlow: string
   a11yLabel: string
-  a11yCell: string
   flowDirections: Record<'inflow' | 'outflow' | 'zero', string>
   shortFlowDirections: Record<'inflow' | 'outflow' | 'zero', string>
   refresh: string
@@ -295,14 +292,11 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
   const [dialogOpen, setDialogOpen] = useState(false)
   const resolveText = useProductTextKey()
   const inlineText = (key: string): string => resolveText(key)
-  // 图上与表里那一行范围说明共用一份文案：组件侧字段名是 `flowScope`，这里从产品文案表的
-  // `fundsScope` 映射一次，两个挂载点（图、表）都拿同一个对象。
-  const flowText = { ...text, flowScope: text.fundsScope }
   if (skeleton) {
     return <section className="mi-capital-conditions__etf-flow" data-etf-flow="skeleton">
       <header><div className="mi-capital-conditions__etf-flow-title"><h3>{text.etfFlow}</h3></div></header>
       <CapitalFlowLegend text={text} />
-      <CapitalFlowChart rows={[]} text={flowText} />
+      <CapitalFlowChart rows={[]} text={text} />
     </section>
   }
   // "The sources did not answer" stays an error with a retry; "they answered with too few days"
@@ -353,8 +347,8 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
         aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>{text.expandDaily}</button>
     </header>
     <CapitalFlowLegend text={text} />
-    <CapitalFlowChart rows={rows} text={flowText} />
-    <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={flowText} resolveText={resolveText} />
+    <CapitalFlowChart rows={rows} text={text} />
+    <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={text} resolveText={resolveText} />
   </section>
 }
 
