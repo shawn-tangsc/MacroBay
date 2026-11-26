@@ -237,11 +237,12 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-open')).toBe('true')
     expect(drawer(container).getAttribute('data-tier')).toBe('side')
-    // 并排档也是模态（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）：有遮罩、看板 inert、
-    // 抽屉自己报 `aria-modal`。看板仍「看得见」，只是点不进去、Tab 也进不去。
+    // 并排档也有遮罩（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）：看板 inert，点不进去、Tab 也进不去。
     expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
     expect(panes(container).hasAttribute('inert')).toBe(true)
-    expect(drawer(container).getAttribute('aria-modal')).toBe('true')
+    // 但**不写 `aria-modal`**：左侧图标栏没 inert、还点得动，写它就等于承诺「外面全不可达」。
+    // 并排档的边界由 `inert` 划——被遮罩盖住的那一层不可达（界面设计 2026-11-27）。
+    expect(drawer(container).hasAttribute('aria-modal')).toBe(false)
     const css = readCss()
     // 至少半屏（固定 340 太窄）；窄于 420 就全宽。仍是覆盖，不是挤压。
     expect(css).toContain('--mi-analysis-drawer-width: 420px')
@@ -260,6 +261,8 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 整幅档是模态：有遮罩、看板不可聚焦、圆钮撤掉（它 z 比遮罩高，压上去就是第二层入口）。
     expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
     expect(panes(container).hasAttribute('inert')).toBe(true)
+    // 整幅档盖住整幅、图标栏也 inert：这一档才报 `aria-modal`。
+    expect(drawer(container).getAttribute('aria-modal')).toBe('true')
     expect(container.querySelector('[data-agent-floating-button]')).toBeNull()
     expect(readCss()).toContain(".mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }")
   })
@@ -432,7 +435,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
   it('关着时抽屉不报 aria-modal、也没有遮罩', async () => {
     const container = await mountNarrow(908)
     expect(drawer(container).getAttribute('data-open')).toBe('false')
-    expect(drawer(container).getAttribute('aria-modal')).toBe('false')
+    expect(drawer(container).hasAttribute('aria-modal')).toBe(false)
     expect(container.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
   })
 

@@ -63,8 +63,9 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
     {open
       ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim onClick={onClose} />
       : null}
-    {/* `aria-modal`＝开着：两档背后都 `inert`（并排档也扩了，用户 2026-11-27），外面进不去读屏。 */}
-    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={open}
+    {/* `aria-modal` 只写整幅档：并排档的左侧图标栏没 `inert`、还点得动，写它就等于承诺「外面全不可达」。
+        并排档靠 `inert` 划界——被遮罩盖住的那一层不可达，就是它全部的边界（界面设计 2026-11-27）。 */}
+    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full' ? 'true' : undefined}
       className="mi-agent-drawer" data-edge={edge}
       data-open={open}
       data-drag={dragging || settling ? 'true' : undefined}
