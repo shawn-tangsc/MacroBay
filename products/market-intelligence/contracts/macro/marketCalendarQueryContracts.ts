@@ -203,7 +203,8 @@ export type MarketCalendarSource = Readonly<{ eventType: MarketCalendarEvent['ev
   lastBatchAt?: string
   /** 连续错过 N 个自己的采集周期（判据在 `marketCalendarFeedLiveness`）。从未成功过的源不判。 */
   collectorSilent?: boolean }>
-export type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
+export type { MarketCalendarDayNote, MarketCalendarOptionsExpiry, MarketCalendarOptionsExpiryLeg }
+  from './marketCalendarPageFieldContracts'
 import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
 import { isDayNotesStateForPage, isOptionsExpiryForPage, type MarketCalendarPageFieldPrimitives } from './marketCalendarPageFieldContracts'
 export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; locale: 'zh' | 'en'; asOf: string;

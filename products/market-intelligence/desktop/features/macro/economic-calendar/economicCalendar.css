@@ -252,6 +252,11 @@ div.mi-economic-calendar__event:hover { background: transparent; }
    看起来像排版坏了（界面设计 2026-11-26）。抽屉右列用同一条规则，不另写一份。 */
 .mi-economic-calendar__tier-row { display: grid; grid-template-columns: var(--mi-calendar-time-width) var(--mi-calendar-country-width) minmax(0, 1fr); align-items: baseline; gap: 0 6px; min-width: 0; padding: 1px 0; }
 .mi-economic-calendar__tier-name { grid-column: 3; min-width: 0; overflow: hidden; color: var(--mi-economic-muted); font-size: var(--mi-calendar-title-size); text-overflow: ellipsis; white-space: nowrap; }
+/* 档位行**可点**（用户 2026-11-26：「也不给我点」）：它点开的是这一档自己的数字。
+   平台 reset 只清 font/border，按钮自带的 UA 背景、内距、居中与指针仍会露出来，所以逐项回到
+   与文字行一致（与 `.mi-economic-calendar__event` 同一套做法）；focus 环与事件行同色同宽。 */
+button.mi-economic-calendar__tier-row { width: 100%; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-align: left; }
+button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--mi-economic-lime); outline-offset: 2px; }
 .mi-economic-calendar__source-tag.ant-tag { margin-inline-end: 0; border-color: var(--mi-economic-line); background: color-mix(in srgb, var(--mi-economic-lime) 8%, var(--mi-economic-surface)); color: var(--mi-economic-muted); font-size: 9px; line-height: 16px; }
 .mi-economic-calendar__more { color: var(--mi-economic-muted); font-size: 10px; padding-left: 2px; }
 .mi-economic-calendar__empty-state { display: flex; align-items: center; justify-content: space-between; gap: var(--mi-economic-gap); padding: 14px; border-top: 1px solid var(--mi-economic-line); background: var(--mi-economic-surface-strong); }

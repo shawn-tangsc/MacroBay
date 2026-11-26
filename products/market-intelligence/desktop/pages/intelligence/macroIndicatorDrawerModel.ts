@@ -160,7 +160,7 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    */
   const dataRows: CalendarDayItem[] = expiryDataRows.map((row, index) => ({
     key: `expiry:${row.tier}:${index}`, date, time: calendarDisplayTime(row.at, timeZone),
-    source: 'option-expiry', tier: row.tier, label: row.label
+    source: 'option-expiry', tier: row.tier, label: row.label, at: row.at
   }))
   if (expiry.length > 0 || dataRows.length > 0) {
     groups.push({

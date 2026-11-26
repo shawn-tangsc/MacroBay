@@ -37,17 +37,24 @@ export type MarketCalendarDayNote = Readonly<{
  *   没有 OI 时两者一起缺席，不写 0。
  * - `snapshotAt` 是那一份快照的时刻（UTC）；没有快照就没有它——不让读者把旧数当新的。
  */
+/** 一条腿：规模 + 那一份 OI 的看涨/看跌占比（两者成对；没有 OI 时一起缺席，不写 0）。 */
+export type MarketCalendarOptionsExpiryLeg = Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
+
 export type MarketCalendarOptionsExpiry = Readonly<{
   day: string
   state: 'available' | 'not-collected' | 'unreadable' | 'missing-underlying-price'
   snapshotAt?: string
-  btc?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
-  eth?: Readonly<{ notionalUsd: number; callShare?: number; putShare?: number }>
+  btc?: MarketCalendarOptionsExpiryLeg
+  eth?: MarketCalendarOptionsExpiryLeg
   totalNotionalUsd?: number
   /**
-   * **每一档一个数，两币合并**（PRD §2⑧ 的详情三档表）：`period` 是源给的档、`scheduledAt` 该档瞬时。
-   * 不加币种维度——单币拆分仍走 `btc` / `eth`，所以 `period` 在天内唯一。
-   * 任一站缺数时这一条不带金额；`Σ series.notionalUsd` 与 `totalNotionalUsd` 必须对得上（±1）。
+   * **每一档一个数**（PRD §2⑧）：`period` 是源给的档、`scheduledAt` 该档瞬时，`period` 在天内唯一。
+   *
+   * `notionalUsd` / `callShare` / `putShare` 是**这一档两币合并**的数（详情三档小表用）；
+   * `btc` / `eth` 是这一档**按币种拆开**的数——读者点开某一档要看的就是它（一个档里 BTC 与 ETH
+   * 各自的规模与看涨看跌，不是把两币加在一起）。两者必须对得上：`notionalUsd = btc + eth`（±1）。
+   * 任一腿缺数时这一条不带任何金额（`missing-underlying-price`），绝不拿另一条腿顶。
+   * `Σ series.notionalUsd` 与 `totalNotionalUsd` 必须对得上（±1）。
    */
   series?: readonly Readonly<{
     period: string
@@ -56,6 +63,8 @@ export type MarketCalendarOptionsExpiry = Readonly<{
     notionalUsd?: number
     callShare?: number
     putShare?: number
+    btc?: MarketCalendarOptionsExpiryLeg
+    eth?: MarketCalendarOptionsExpiryLeg
   }>[]
   /**
    * 「重要到期」三态（R46 §7）：只在 `state === 'available'` 时出现；**缺席 ≠ `uncomputable`**
@@ -160,13 +169,27 @@ function isOptionsExpirySeries(value: unknown, totalNotionalUsd: number | undefi
 }
 
 function isOptionsExpirySeriesEntry(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {
-  if (!primitives.exact(value, ['period', 'scheduledAt', 'state'], ['notionalUsd', 'callShare', 'putShare'])) return false
+  if (!primitives.exact(value, ['period', 'scheduledAt', 'state'],
+    ['notionalUsd', 'callShare', 'putShare', 'btc', 'eth'])) return false
   const entry = value as Record<string, unknown>
   if (typeof entry.period !== 'string' || entry.period.length === 0) return false
   if (!primitives.instant(String(entry.scheduledAt))) return false
   if (entry.state !== 'available' && entry.state !== 'missing-underlying-price') return false
-  if (entry.state === 'available') return typeof entry.notionalUsd === 'number' && Number.isFinite(entry.notionalUsd)
-  return entry.notionalUsd === undefined
+  // 按币种拆开的两条腿（详情点开某一档时要看）：与日级同形、同一套校验。
+  if (entry.btc !== undefined && !isOptionsExpiryLeg(entry.btc, primitives)) return false
+  if (entry.eth !== undefined && !isOptionsExpiryLeg(entry.eth, primitives)) return false
+  if (entry.state === 'missing-underlying-price') {
+    // 缺价那一档不带任何金额，也不带腿：拿一条腿的数说成这一档的数更坏。
+    return entry.notionalUsd === undefined && entry.btc === undefined && entry.eth === undefined
+  }
+  if (typeof entry.notionalUsd !== 'number' || !Number.isFinite(entry.notionalUsd)) return false
+  // 一档的数 = 两条腿之和（±1）：各说一套就是同一天两个口径。
+  if (entry.btc !== undefined && entry.eth !== undefined) {
+    const btc = (entry.btc as Readonly<{ notionalUsd: number }>).notionalUsd
+    const eth = (entry.eth as Readonly<{ notionalUsd: number }>).notionalUsd
+    if (Math.abs((entry.notionalUsd as number) - (btc + eth)) > 1) return false
+  }
+  return true
 }
 
 function isOptionsExpiryLeg(value: unknown, primitives: MarketCalendarPageFieldPrimitives): boolean {

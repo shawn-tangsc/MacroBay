@@ -5,7 +5,7 @@ import { calendarNamesFor } from '../../../service/intelligence/macro-calendar/m
 import { optionsExpirySchedulePolicy } from '../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import { productText } from '../../shared/i18n/productText'
 import { formatDashboardNotional } from './dashboardOpenInterestModel'
-import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTotalCopy } from './optionsExpiryDayCopy'
+import { optionsExpiryDayCopy, optionsExpiryEventKey, optionsExpiryTierCopy, optionsExpiryTotalCopy } from './optionsExpiryDayCopy'
 
 /**
  * 期权到期那一行的取键与数字：四态各出各的词，`available` 才出两条腿。
@@ -280,6 +280,54 @@ describe('options expiry total copy on the card', () => {
     // 合计位说同一个词：那一天没有可信的总数，不拿剩下那一档顶。
     expect(result.word ?? result.legs?.find((leg) => leg.word !== undefined)?.word)
       .toBe(calendarText.optionsExpiry.notProvided)
+  })
+})
+
+/**
+ * 点开某一档（Chief 2026-11-26：用户「也不给我点」）：详情只讲**这一档**——档位名、到期时刻，
+ * 以及这一档里 BTC 与 ETH **各自**的规模与看涨看跌；说明句沿用当日那一块那一份，不另写一套口径。
+ */
+describe('options expiry tier copy', () => {
+  const day = copy({
+    state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+    btc: { notionalUsd: 6_000_000_000, callShare: 0.5, putShare: 0.5 },
+    eth: { notionalUsd: 1_000_000_000, callShare: 0.5, putShare: 0.5 },
+    totalNotionalUsd: 7_000_000_000,
+    series: [{
+      period: 'week', scheduledAt: '2026-12-04T08:00:00.000Z', state: 'available', notionalUsd: 2_000_000_000,
+      btc: { notionalUsd: 1_600_000_000, callShare: 0.45, putShare: 0.55 },
+      eth: { notionalUsd: 400_000_000, callShare: 0.5, putShare: 0.5 }
+    }]
+  })
+
+  it('narrows to the clicked tier: its name, its instant, its own two legs', () => {
+    const tier = optionsExpiryTierCopy(day, 'weekly', resolveKey, formatInstant)
+    expect(tier?.label).toBe(calendarText.optionsExpiry.cadence.weekly)
+    expect(tier?.at).toBe('2026-12-04T08:00:00.000Z')
+    // 时刻走调用方给的格式化器，不拿原文拼散文。
+    expect(tier?.expiresAt).toBe(calendarText.optionsExpiry.expiresAt.replace('{time}', 'T(2026-12-04T08:00:00.000Z)'))
+    // 这一档按币种拆开：不是把两币加在一起的那一个数。
+    expect(tier?.legs).toEqual([
+      { symbol: 'BTC', amount: '$1.60B', share: '看涨 45% · 看跌 55%' },
+      { symbol: 'ETH', amount: '$400M', share: '看涨 50% · 看跌 50%' }
+    ])
+    // 说明句与当日那一块同一份（范围 / 更早没有记录 / 快照 / 单所口径）。
+    expect(tier?.helpLines).toEqual(day.helpLines)
+  })
+
+  it('has no tier copy for a tier this day does not have', () => {
+    expect(optionsExpiryTierCopy(day, 'daily', resolveKey, formatInstant)).toBeUndefined()
+  })
+
+  it('keeps the word, not a zero, when the tier has no underlying price', () => {
+    const missing = copy({
+      state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+      btc: { notionalUsd: 6_000_000_000 },
+      series: [{ period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }]
+    })
+    const tier = optionsExpiryTierCopy(missing, 'daily', resolveKey, formatInstant)
+    expect(tier?.legs).toEqual([])
+    expect(tier?.word).toBe(calendarText.optionsExpiry.notProvided)
   })
 })
 

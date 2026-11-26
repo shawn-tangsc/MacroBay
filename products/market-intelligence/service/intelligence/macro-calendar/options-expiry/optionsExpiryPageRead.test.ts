@@ -89,6 +89,30 @@ describe('options expiry page entries on the per-period table (R46 §2–§7)', 
     } finally { storage.close() }
   })
 
+  /**
+   * **每一档也按币种拆开**（Chief 2026-11-26：读者点开某一档要看的是那一档里 BTC、ETH 各自的数
+   * 与看涨看跌，不是把两币加在一起）。两条腿之和必须等于这一档合并的数，否则同一档两个口径。
+   */
+  it('splits each period into its BTC and ETH legs, and the legs add up to the period figure', () => {
+    const storage = database([
+      row({ settlementPeriod: 'week', expiryAt: '2026-12-18T08:00:00.000Z', notionalUsd: 3_000_000,
+        openInterestTotal: 50, openInterestCalls: 20, openInterestPuts: 30 }),
+      row({ currency: 'ETH', settlementPeriod: 'week', expiryAt: '2026-12-18T08:00:00.000Z',
+        notionalUsd: 300_000, openInterestTotal: 30, openInterestCalls: 12, openInterestPuts: 18 })
+    ], round({ totalNotionalUsd: 3_300_000, scopeRowCount: 2 }))
+    try {
+      const [entry] = readOptionsExpiryPageEntries(storage.database, [DAY])
+      const week = entry?.series?.find((item) => item.period === 'week')
+      expect(week?.notionalUsd).toBe(3_300_000)
+      expect(week?.btc?.notionalUsd).toBe(3_000_000)
+      expect(week?.eth?.notionalUsd).toBe(300_000)
+      // 占比各自现算：BTC 20/50，ETH 12/30。
+      expect(week?.btc?.callShare).toBeCloseTo(0.4, 10)
+      expect(week?.eth?.callShare).toBeCloseTo(0.4, 10)
+      expect((week?.btc?.notionalUsd ?? 0) + (week?.eth?.notionalUsd ?? 0)).toBe(week?.notionalUsd)
+    } finally { storage.close() }
+  })
+
   it('never turns one leg into the total', () => {
     const storage = database([row()])
     try {

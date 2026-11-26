@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import type { MarketCalendarOptionsExpiry } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarOptionsExpiry, MarketCalendarOptionsExpiryLeg }
+  from '../../../../contracts/macro/marketCalendarQueryContracts'
 import {
   readOptionsExpiryDayRows, readOptionsExpiryRoundRows, readOptionsExpiryRounds,
   type OptionsExpiryDayRowRecord
@@ -90,6 +91,19 @@ function legOf(rows: readonly OptionsExpiryDayRowRecord[]): Leg | undefined {
   })
 }
 
+/** 一档里某个币种的腿：规模 + 那一份 OI 的占比（`Σoi_total <= 0` 时不出占比，不是 0%）。 */
+function legOfCurrency(rows: readonly OptionsExpiryDayRowRecord[], currency: string) {
+  const ofCurrency = rows.filter((row) => row.currency === currency)
+  const notionalUsd = ofCurrency.reduce((sum, row) => sum + (row.notionalUsd ?? 0), 0)
+  const calls = ofCurrency.reduce((sum, row) => sum + (row.openInterestCalls ?? 0), 0)
+  const totalOi = ofCurrency.reduce((sum, row) => sum + (row.openInterestTotal ?? 0), 0)
+  return Object.freeze({
+    notionalUsd,
+    ...(Number.isFinite(totalOi) && totalOi > 0
+      ? { callShare: calls / totalOi, putShare: 1 - calls / totalOi } : {})
+  })
+}
+
 /** 这一轮的判据：只有「行数对得上 + 分母有值」才算完整，才可能判出 important。 */
 function roundVerdict(
   database: DatabaseSync,
@@ -163,12 +177,14 @@ function projectDay(
 }
 
 /**
- * `series`：**每档一个数，两币合并**（不加币种维度；单币拆分仍走 `btc` / `eth`）。
- * 一档里只要有一条腿缺数，这一档就不出金额（`missing-underlying-price`），绝不拿另一条腿顶。
+ * `series`：**每档一个数**——两币合并的那个数（详情三档小表）加 BTC / ETH 各自拆开的腿
+ * （点开某一档时读者要看的就是这两条）。一档里只要有一条腿缺数，这一档就不出任何金额
+ * （`missing-underlying-price`），绝不拿另一条腿顶。
  */
 function seriesOf(rows: readonly OptionsExpiryDayRowRecord[]): { series?: readonly Readonly<{
   period: string; scheduledAt: string; state: 'available' | 'missing-underlying-price'
   notionalUsd?: number; callShare?: number; putShare?: number
+  btc?: MarketCalendarOptionsExpiryLeg; eth?: MarketCalendarOptionsExpiryLeg
 }>[] } {
   const periods = [...new Set(rows.map((row) => row.settlementPeriod))]
   if (periods.length === 0) return {}
@@ -185,7 +201,11 @@ function seriesOf(rows: readonly OptionsExpiryDayRowRecord[]): { series?: readon
     return Object.freeze({
       period, scheduledAt, state: 'available' as const, notionalUsd: notional,
       ...(Number.isFinite(totalOi) && totalOi > 0
-        ? { callShare: calls / totalOi, putShare: 1 - calls / totalOi } : {})
+        ? { callShare: calls / totalOi, putShare: 1 - calls / totalOi } : {}),
+      // **这一档按币种拆开**（详情点开某一档要看 BTC / ETH 各自的数与占比，不是两币相加）。
+      // 分摊口径与日级同形，占比同样是 Σcalls / Σoi_total 现算。
+      btc: legOfCurrency(ofPeriod, 'BTC'),
+      eth: legOfCurrency(ofPeriod, 'ETH')
     })
   })
   return { series: Object.freeze(series.sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))) }

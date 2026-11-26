@@ -84,6 +84,13 @@ export type OptionsExpirySeriesRow = Readonly<{
   at: string
   amount?: string
   word?: string
+  /**
+   * 这一档**按币种拆开**的腿（BTC → ETH）：点开某一档的详情时读者要看的就是它——那一档里
+   * BTC 与 ETH 各自的规模与看涨看跌，而不是两币相加的一个数（Chief 2026-11-26）。
+   * 缺标的价那一档没有腿，只有那个词。
+   */
+  btc?: OptionsExpiryLeg
+  eth?: OptionsExpiryLeg
 }>
 
 /**
@@ -194,6 +201,50 @@ export function optionsExpiryDayCopy(
 }
 
 /**
+ * 某一档的详情（Chief 2026-11-26：读者「也不给我点」——档位行要能点开看数字）。
+ *
+ * 一次只讲**这一档**：档位名、到期时刻、这一档里 BTC 与 ETH 各自的规模与看涨看跌，
+ * 说明句沿用当日那一块的 `helpLines`（范围 / 更早没有记录 / 快照时刻 / 单所口径）——
+ * 不给档位另写一套口径，否则同一天两个地方两套说法。
+ */
+export type OptionsExpiryTierCopy = Readonly<{
+  /** 档位的闭集 key（与列表行同一个）：调用方用它认行。 */
+  tier: string
+  label: string
+  /** 「到期时刻 {time}」：时刻由调用方按壳的格式化器渲染，原文不进散文。 */
+  expiresAt: string
+  /** 这一档的到期瞬时（ISO）：详情抽屉的播报与 `when` 要用原值，不拿渲染后的句子反解。 */
+  at: string
+  /** 这一档的两条腿，顺序 BTC → ETH；缺标的价那一档没有腿。 */
+  legs: readonly OptionsExpiryLeg[]
+  /** 这一档没有数时那一个词（与当日合计位同一个词）。 */
+  word?: string
+  helpLines: readonly string[]
+}>
+
+export function optionsExpiryTierCopy(
+  day: OptionsExpiryDayCopy,
+  tier: string,
+  resolveKey: (key: string) => string,
+  formatInstant: (instant: string) => string
+): OptionsExpiryTierCopy | undefined {
+  // 找不到这一档就是不画：列表里的档位行都来自同一份 `series`，找不到说明这一天换了数据。
+  const row = day.series?.find((candidate) => candidate.tier === tier)
+  if (row === undefined) return undefined
+  const legs = [row.btc, row.eth].filter((leg): leg is OptionsExpiryLeg => leg !== undefined)
+  const word = legs.length === 0 ? resolveKey(`${optionsExpiryCopyBase}.notProvided`) : undefined
+  return {
+    tier: row.tier,
+    label: row.label,
+    expiresAt: resolveKey(`${optionsExpiryCopyBase}.expiresAt`).replace('{time}', formatInstant(row.at)),
+    at: row.at,
+    legs,
+    helpLines: day.helpLines,
+    ...(word === undefined ? {} : { word })
+  }
+}
+
+/**
  * 档位名的闭集：`day`/`week`/`month`/`quarter` 各自有键，**闭集外的一律 `other`**。
  * 源给的档位码只用来判序与做 `key`，不进任何一句可见文案。
  */
@@ -225,7 +276,10 @@ function seriesRows(
       const { tier, label } = tierLabel(row.period, resolveKey)
       // 金额只在这一档自己 `available` 时才有：缺标的价格时整档没有数字，说词。
       return row.state === 'available' && row.notionalUsd !== undefined
-        ? { tier, label, at: row.scheduledAt, amount: formatDashboardNotional(row.notionalUsd) }
+        ? { tier, label, at: row.scheduledAt, amount: formatDashboardNotional(row.notionalUsd),
+          // 两币各自的腿跟着这一档走：点开那一档要看的正是它们（契约保证两条腿加起来等于上面那个数）。
+          ...(row.btc === undefined ? {} : { btc: legCopy('BTC', row.btc, resolveKey) }),
+          ...(row.eth === undefined ? {} : { eth: legCopy('ETH', row.eth, resolveKey) }) }
         : { tier, label, at: row.scheduledAt, word: notProvided }
     })
 }

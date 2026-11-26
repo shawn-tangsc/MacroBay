@@ -1179,7 +1179,13 @@ mi: miText['zh-CN'],
               caveat: '单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。',
               notConnected: '未接入',
               temporarilyUnreadable: '暂时读不到',
-              notProvided: '未提供'
+              notProvided: '未提供',
+              /* 档位行点开后的那一行头：到期时刻。{time} 由壳的格式化器按 UTC 渲染（带时区标识），
+                 与「规模按 {time}」同一个尺子，读者才分得清到期那一刻与快照那一刻。 */
+              expiresAt: '到期时刻 {time}',
+              /* 档位行的读屏名：{day} 是这一天、{time} 是行里那个时刻、{tier} 是档位名。
+                 可见文字只有「时刻 + 档位名」，读屏要有那一天才知道点开的是哪天的哪一档。 */
+              tierRowAria: '{day} {time} {tier}'
             },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
@@ -3066,7 +3072,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               caveat: 'Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.',
               notConnected: 'Not connected',
               temporarilyUnreadable: 'Temporarily unreadable',
-              notProvided: 'Not provided'
+              notProvided: 'Not provided',
+              expiresAt: 'Expires {time}',
+              tierRowAria: '{tier} on {day} at {time}'
             },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
             officialUnavailableShort: 'The BLS official schedule cannot be fetched',

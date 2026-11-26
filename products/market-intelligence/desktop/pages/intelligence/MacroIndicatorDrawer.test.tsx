@@ -527,10 +527,12 @@ describe('key-indicator drawer', () => {
 
   /**
    * 只有日/周档的那天（没有月档事件行）也要出组：组的存在条件是「事件行 ∪ 数据行」，
-   * 拿「有没有事件」当条件会把「有到期」画成「没有到期」。这两行只有时刻与档位名，
-   * **不可点**——没有详情可开，画成能点的样子就是「点了没反应」。
+   * 拿「有没有事件」当条件会把「有到期」画成「没有到期」。
+   *
+   * 这两行**可点**（用户 2026-11-26：「也不给我点」）：点开是**这一档自己的**号码，
+   * 不是整天合计。档位行仍不是事件——不进选中态、不进时间轴。
    */
-  it('lists the day and week rows even without a monthly event row, and they are not clickable', async () => {
+  it('lists the day and week rows even without a monthly event row, and one opens its own numbers', async () => {
     const at = '2026-11-13T08:00:00.000Z'
     await renderDrawer({
       now: '2026-11-13T10:00:00.000Z',
@@ -539,32 +541,57 @@ describe('key-indicator drawer', () => {
       optionsExpiry: expiry({
         state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
         btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
+        // 每档按币种拆开：点开某档时读者要看的就是这两条腿。
         series: [
-          { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000 },
-          { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000 }
+          { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000,
+            btc: { notionalUsd: 80_000_000, callShare: 0.4, putShare: 0.6 },
+            eth: { notionalUsd: 20_000_000, callShare: 0.25, putShare: 0.75 } },
+          { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000,
+            btc: { notionalUsd: 900_000_000 }, eth: { notionalUsd: 100_000_000 } }
         ]
       })
     })
     const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
     expect(group, '那天只有日/周档：组仍要出现').not.toBeNull()
-    const rows = [...(group?.querySelectorAll('[data-calendar-tier]') ?? [])]
+    const rows = [...(group?.querySelectorAll<HTMLElement>('[data-calendar-tier]') ?? [])]
     // 行序沿用月 → 周 → 日，这里只留下周、日两档。
     expect(rows.map((row) => row.getAttribute('data-calendar-tier'))).toEqual(['weekly', 'daily'])
     expect(rows.map((row) => row.textContent)).toEqual(['16:00周到期', '16:00日到期'])
-    // 不可点：不是按钮、没有 role、没有 tabindex。
+    // 可点、键盘可达：真 `<button>`，读屏名带上那一天（可见文字只有时刻与档位名）。
     for (const row of rows) {
-      expect(row.tagName).toBe('DIV')
-      expect(row.querySelector('button, [role="button"], [tabindex]')).toBeNull()
-      expect(row.getAttribute('role')).toBe('listitem')
+      expect(row.tagName).toBe('BUTTON')
+      expect(row.getAttribute('type')).toBe('button')
+      // Tab 能到（原生按钮在 Tab 序列里）：Enter / Space 激活是浏览器给 `<button>` 的行为，
+      // jsdom 不会合成它，所以这里钉「它是真按钮、在 Tab 序列里」，键位本身归真机验收。
+      expect(row.tabIndex).toBe(0)
     }
+    expect(rows[1]?.getAttribute('aria-label')).toBe('2026-11-13 16:00 日到期')
     // 组标题数的是这一组列出来的行（两条档位行）。
     expect(group?.textContent ?? '').toContain('期权到期 · 2 条')
     // tab 与组标题同一口径：这一天 1 条事件 + 2 条档位行 = 3，不再出现「tab 说 1、列表列 2」。
     const tabs = [...document.body.querySelectorAll('[role="tab"]')]
     expect(tabs[0]?.textContent).toBe(macroIndicatorDrawerText['zh-CN'].mkDay.tabStandard.replace('{count}', '3'))
-    // 点它不触发选择：档位行没有详情可开，点了什么都不该发生。
-    await act(async () => { (rows[0] as HTMLElement).click() })
-    expect(document.body.querySelector('[data-day-expiry]'), '档位行点了不该打开详情').toBeNull()
+
+    // 点开「日到期」：详情里是这一档的数（BTC 与 ETH 各自的规模与看涨看跌），不是整天合计。
+    await act(async () => { rows[1]!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')
+    expect(detail, '档位行点开要有详情').not.toBeNull()
+    expect(detail?.textContent ?? '').toContain('日到期')
+    expect(detail?.textContent ?? '').toContain('到期时刻')
+    expect(detail?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$80M')
+    expect(detail?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 40% · 看跌 60%')
+    expect(detail?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$20M')
+    expect(detail?.textContent ?? '').not.toContain('$7.60B')
+
+    // Esc 只关这一层，焦点回到刚才点的那一行。
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    const panel = layers[layers.length - 1] as HTMLElement
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(escape, 'keyCode', { value: 27 })
+    Object.defineProperty(escape, 'which', { value: 27 })
+    await act(async () => panel.dispatchEvent(escape))
+    expect(document.body.querySelector('[data-expiry-tier-detail]'), 'Esc 要关掉档位详情').toBeNull()
+    expect(document.activeElement, '焦点要回到被点的那一行').toBe(rows[1])
   })
 
   /**

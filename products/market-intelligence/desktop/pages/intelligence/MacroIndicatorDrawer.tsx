@@ -9,13 +9,10 @@ import { ExpectationChart, type ExpectationPoint } from './ExpectationChart'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
 import { MappingRulesPanel } from './MappingRulesPanel'
 import { mappingRulesTextFrom } from './mappingRulesCopy'
-import { EventDetailLayer } from './EventDetailLayer'
 import type { MappingRulesText } from './MappingRulesDialog'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { CalendarDayEventList } from '../../features/macro/economic-calendar/CalendarDayEventList'
-import { CalendarInspector } from '../../features/macro/economic-calendar/CalendarInspector'
-import { MarketCalendarInspector } from '../../features/macro/economic-calendar/MarketCalendarEvents'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import type { CalendarDayItem } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { productText } from '../../shared/i18n/productText'
@@ -38,8 +35,9 @@ import { Drawer } from '@platform/ui/components/drawer'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
-import { optionsExpiryCopyForDay, optionsExpiryEventForDay } from './optionsExpiryForDay'
-import { OptionsExpiryDayBlock } from './OptionsExpiryDayBlock'
+import { optionsExpiryCopyForDay } from './optionsExpiryForDay'
+import { optionsExpiryTierCopy, type OptionsExpiryTierCopy } from './optionsExpiryDayCopy'
+import { CalendarDayDetailLayers } from './CalendarDayDetailLayers'
 import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
@@ -179,6 +177,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
    * 右列两层分组（类型在外、指标组内再分分级）：判据在 `macroIndicatorDrawerModel`，
    * 这里只把文案函数交过去。**tab 的条数也从这一份算**，不另数一遍。
    */
+  /** 点开的那一档（档位详情）：`undefined`＝没点开。 */
+  const [detailTier, setDetailTier] = useState<OptionsExpiryTierCopy | undefined>(undefined)
   // 判据在 `optionsExpiryForDay` 一处（日键取事件自己的 UTC 日），这里只拿那一行的话与各档行。
   const expiryCopy = optionsExpiryCopyForDay(dayEvents, releases.optionsExpiry,
     (key) => resolveProductTextKey(locale, key), (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }), selectedDay)
@@ -262,11 +262,6 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   // `releases` 本身就带 `dayNotes` / `dayNotesState`：原样交给判定，三态缺席时不猜。
   const dayStatus = calendarDayStatusSlot(releases, selectedDay)
   const dayStatusCopy = holidayDayStatusCopy(dayStatus, (key) => resolveProductTextKey(locale, key))
-  /**
-   * 这一块挂在**到期那条事件自己的行**上（同一天只许一行，与卡片同规则）。
-   * 认行只认事件身份：`optionsExpiryForDay` 一处判「哪条是到期事件」，这里只比对 `eventKey`。
-   */
-  const expiryEventKey = optionsExpiryEventForDay(dayEvents)?.eventKey
   /**
    * 三张卡的分组来自数据层的唯一出处（`MACRO_INDICATOR_GROUPS`）：这里只把键译成文案，
    * 不另写一份分组——设置页也从同一张表派生，两处不会各长各的。
@@ -454,29 +449,19 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 selectedEventKey={undefined}
                 selectedMarketKey={detailEvent?.eventKey}
                 onSelect={(item) => selectEvent(item.source === 'market' ? item.event : undefined)}
+                onSelectTier={(item) => setDetailTier(expiryCopy === undefined ? undefined
+                  : optionsExpiryTierCopy(expiryCopy, item.tier, (key) => resolveProductTextKey(locale, key),
+                    (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale })))}
               />
             </>
             : <LoadingState label={calendarText.unifiedDay.loading} minHeight={160} />}
       </div>
-      {/* 事件详情：与经济日历页同一个抽屉组件（`CalendarInspector`：`modal` 带遮罩、左缘、按 Esc/× 关），
-          正文也复用同一份 `MarketCalendarInspector`。点另一条就换内容，同一个抽屉不叠第二层。 */}
-      {/* 事件详情要从**整个应用的左缘**滑出，所以挂到 `document.body`：
-          指标抽屉自身带 transform 动画，`position: fixed` 的子孙会锚到它身上（第一版就弹在抽屉里）。
-          挂到 body 之后它没有 transform 祖先，`inset: 0` 就是整窗，抽屉从窗口左边进来、满高。 */}
-      {detailEvent === undefined ? null : <EventDetailLayer>
-          <CalendarInspector
-            contentId={detailEvent.eventKey}
-            onClose={() => selectEvent(undefined)}
-            open
-            when={detailEvent.scheduledAt}>
-            <MarketCalendarInspector event={detailEvent}
-              source={releases.sources.find((source) => source.eventType === detailEvent.eventType)}
-              text={calendarText}
-              // 名义规模只在**详情**里（用户 2026-11-26）：列表那一行只留时刻与标题，不再往行里塞东西。
-              {...(detailEvent.eventKey === expiryEventKey && expiryCopy !== undefined
-                ? { expiryBlock: <OptionsExpiryDayBlock copy={expiryCopy} /> } : {})} />
-          </CalendarInspector>
-        </EventDetailLayer>}
+      {/* 事件详情 / 到期某一档的详情：同一只抽屉、同一层，机制在 `CalendarDayDetailLayers`。 */}
+      <CalendarDayDetailLayers event={detailEvent} expiryCopy={expiryCopy} tierCopy={detailTier}
+        sources={releases.sources} text={calendarText}
+        onCloseEvent={() => selectEvent(undefined)} onCloseTier={() => setDetailTier(undefined)}
+        returnFocusToTier={(tier) => dayListRef.current
+          ?.querySelector<HTMLElement>(`[data-calendar-tier="${tier}"]`) ?? null} />
     </section>
     <MappingRulesPanel open={catalogOpen} onClose={() => setCatalogOpen(false)} text={mappingCopyText} />
   </Drawer>

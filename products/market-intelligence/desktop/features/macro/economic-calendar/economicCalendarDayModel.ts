@@ -12,11 +12,12 @@ export type CalendarDayItem = { key: string; date: string; time?: string } & (
   | { source: 'official'; event: EconomicCalendarEventView; linkedMarket?: MarketCalendarEvent }
   | { source: 'market'; event: MarketCalendarEvent }
   /**
-   * 期权到期的**日/周档**（R46 §2⑧，Chief 2026-11-26）：不是事件、没有详情可开，行里只有时刻与档位名。
-   * 它进同一个 `items` 列表（走同一条分组与渲染分支），但**不算事件**：组标题与 tab 计数按 `source` 剔掉它，
-   * `onSelect` 也不接。月/季档仍只出现在事件行上——同一档不许两边各出现一次。
+   * 期权到期的**日/周档**（R46 §2⑧，Chief 2026-11-26）：行里可见文字只有时刻与档位名。
+   * 它进同一个 `items` 列表（走同一条分组与渲染分支），**不算事件**：不进选中态、不进时间轴；
+   * 但**可以点开**看这一档的数字（用户 2026-11-26：「也不给我点」）——详情只讲这一档，
+   * `at` 是这一档的到期瞬时，详情层的播报与关闭都要它。月/季档仍只出现在事件行上。
    */
-  | { source: 'option-expiry'; tier: string; label: string }
+  | { source: 'option-expiry'; tier: string; label: string; at: string }
 )
 
 /** 事件行：能画成事件行、能点开的那些条目（期权到期的档位行不在其中）。 */
