@@ -28,32 +28,26 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
  */
 
 /**
- * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`（宽度四档之一）
- * + `push: false`（这一层自己不去推它的子层）。
+ * **一档形态，调用点不许各写一份**：`modal`（带遮罩）+ `left`（留在左缘）+ `large`（宽度四档之一）。
  *
  * 这一档同时决定日历页与指标抽屉里的事件详情（两条入口共用本组件）：两处都有遮罩、都在左缘。
  * 只想要其中一处换边或缺遮罩，就得开第二档——那是另一个决定。
  *
  * `side` 是几何轴、`mode` 是语义轴，两者正交：两种模式都能左置（`<Drawer mode="modal" side="left" />`
  * 就是这一档的用法），所以这里没有「只在某种模式下才生效」的项。
+ *
+ * **这一档不设 `push`，机制是这样**（2026-11-26 实测，rc-drawer 7.3）：被推的距离取的是**被推那一只
+ * （父抽屉）自己的** `pushDistance`——子抽屉打开只是通知父级「要 push」，平移多少由父级自己的 `push`
+ * 决定。实测矩阵：外层默认 + 内层默认 → 外层 `translateX(-180px)`；**外层 `push={false}` → 不推**；
+ * **内层 `push={false}` + 外层默认 → 仍然 `-180px`**。所以主抽屉的位移归**它自己**的 `push`
+ * （`MacroIndicatorDrawer` 那处已传 `false`，唯一守卫是 `MacroIndicatorDrawer.test.tsx` 的
+ * 「does not shift the indicator drawer」）；本层设不设 `push` 都不改变主抽屉。
+ *
+ * 这条是**契约对齐**，不是「主抽屉被推」那件事的解；反过来写更危险——写成「详情层必须交
+ * `push=false` 才能防止主抽屉被推」，下一个人就会据此删掉外层那条，让错位复发。
  */
 export const CalendarDetailPanelPolicy = Object.freeze({
-  mode: 'modal' as const, side: 'left' as const, size: 'large' as const,
-  /**
-   * **`push: false` 是契约对齐，不是「主抽屉被推」那件事的解。**（2026-11-26 实测，rc-drawer 7.3）
-   *
-   * 机制：子抽屉打开时只**通知**父级「push」，平移距离取的是**被推那一只（父抽屉）自己的**
-   * `pushDistance`。实测矩阵——外层默认 + 内层默认 → 外层 `translateX(-180px)`；
-   * **外层 `push={false}` → 不推**；**内层 `push={false}` + 外层默认 → 仍然 `-180px`**。
-   *
-   * 所以：主抽屉的位移归**它自己**的 `push`（`MacroIndicatorDrawer` 那处已经传了 `false`，
-   * 守卫在 `MacroIndicatorDrawer.test.tsx` 的「does not shift the indicator drawer」）；
-   * 这一条只保证**本层再嵌套子层时**不去推它们。写成「详情层必须交 `push=false` 才能防止主抽屉
-   * 被推」是错的，下一个人会据此删掉外层那条而让错位复发。
-   *
-   * 收进这一档而不是让调用点各写一份：喊一声「详情层」就该得到这个行为，将来多一个入口也不会忘。
-   */
-  push: false as const
+  mode: 'modal' as const, side: 'left' as const, size: 'large' as const
 })
 
 /** One title for both entry points (this page and the dashboard's calendar card). */
@@ -132,7 +126,6 @@ export function CalendarInspector({ open, contentId, when, onClose, returnFocusT
         resolveText={resolveText}
         side={CalendarDetailPanelPolicy.side}
         size={CalendarDetailPanelPolicy.size}
-        push={CalendarDetailPanelPolicy.push}
         titleKey={DETAIL_TITLE_KEY}>
         {/* 只给读屏：视觉上不占位，也不该被发现「这里多了一行」。 */}
         <span aria-live="polite" className="drawer__sr-only" role="status">{announcement}</span>

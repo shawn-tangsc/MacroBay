@@ -44,12 +44,6 @@ it('opens the platform drawer as a modal: a full-window mask, and clicking it cl
     // **位置留在左缘**（架构师 `3f7b70329` 把几何轴与语义轴拆开之后，modal 也能左置）：
     // 遮罩与左置不再互相排斥，判据是「有遮罩」+「在左」+「宽度不变」三件同时成立。
     expect(props.side).toBe('left')
-    // **这一层自己不去推它的子层**（契约对齐）。它**不是**「主抽屉被推」那件事的解：
-    // rc-drawer 的平移距离取的是**被推那一只（父抽屉）自己的** pushDistance——实测矩阵：外层默认 +
-    // 内层默认 → 外层 -180px；外层 false → 不推；**内层 false + 外层默认 → 仍然 -180px**。
-    // 主抽屉那条守卫在 `MacroIndicatorDrawer.test.tsx`（does not shift the indicator drawer）。
-    // 别把这条的理由写成「详情层必须交 push=false 才能防止主抽屉被推」——那是反的，会让人删掉外层。
-    expect(props.push, '详情层只负责不推自己的子层').toBe(false)
     expect(props.contentPadding).toBe('flush')
     expect(props.header).toBe('titled')
     expect(props.titleKey).toBe('pages.intelligence.portal.calendar.details.title')
