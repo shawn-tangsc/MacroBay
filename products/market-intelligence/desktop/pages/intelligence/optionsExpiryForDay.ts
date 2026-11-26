@@ -15,11 +15,23 @@ import { optionsExpiryDayCopy, optionsExpiryEventKey } from './optionsExpiryDayC
  * 四态由调用方各自成词（`optionsExpiryDayCopy`），这里**不判状态**：读不到的那天也照样有事件行，
  * 只是没有数字。
  */
+/** 认这条事件所需的最小形状：事件身份 + 事件码 + 时刻（`MarketCalendarEvent` 天然满足）。 */
+type DayExpiryEvent = Readonly<{ eventKey?: string; eventNameKey?: string; scheduledAt: string }>
+
+/**
+ * 这一天里**那条到期事件**（判据只有「事件码」一处，别的模块一律问这里）。
+ *
+ * 详情那一块现在挂在它自己的事件行上，所以调用方要拿它的身份去认行——不再按「第几条」猜。
+ */
+export function optionsExpiryEventForDay<T extends DayExpiryEvent>(dayEvents: readonly T[]): T | undefined {
+  return dayEvents.find((candidate) => candidate.eventNameKey === optionsExpiryEventKey)
+}
+
 export function optionsExpiryEntryForDay(
-  dayEvents: readonly Readonly<{ eventNameKey?: string; scheduledAt: string }>[],
+  dayEvents: readonly DayExpiryEvent[],
   optionsExpiry: readonly MarketCalendarOptionsExpiry[] | undefined
 ): MarketCalendarOptionsExpiry | undefined {
-  const event = dayEvents.find((candidate) => candidate.eventNameKey === optionsExpiryEventKey)
+  const event = optionsExpiryEventForDay(dayEvents)
   if (event === undefined) return undefined
   const day = event.scheduledAt.slice(0, 10)
   return optionsExpiry?.find((entry) => entry.day === day)

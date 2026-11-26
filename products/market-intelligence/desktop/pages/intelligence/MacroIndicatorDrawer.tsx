@@ -38,7 +38,8 @@ import { Drawer } from '@platform/ui/components/drawer'
 import { createPortal } from 'react-dom'
 import { holidayMarkersCopy, macroIndicatorDrawerText, type MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { holidayDayStatusCopy } from './holidayDayStatusCopy'
-import { optionsExpiryCopyForDay } from './optionsExpiryForDay'
+import { optionsExpiryCopyForDay, optionsExpiryEventForDay } from './optionsExpiryForDay'
+import { OptionsExpiryDayBlock } from './OptionsExpiryDayBlock'
 import { DayStatusRows } from './DayStatusRows'
 import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
@@ -260,6 +261,11 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     (key) => resolveProductTextKey(locale, key),
     (instant) => formatShellCompactInstant(instant, { timeZone: 'UTC', locale }))
   /**
+   * 这一块挂在**到期那条事件自己的行**上（同一天只许一行，与卡片同规则）。
+   * 认行只认事件身份：`optionsExpiryForDay` 一处判「哪条是到期事件」，这里只比对 `eventKey`。
+   */
+  const expiryEventKey = optionsExpiryEventForDay(dayEvents)?.eventKey
+  /**
    * 三张卡的分组来自数据层的唯一出处（`MACRO_INDICATOR_GROUPS`）：这里只把键译成文案，
    * 不另写一份分组——设置页也从同一张表派生，两处不会各长各的。
    */
@@ -406,10 +412,9 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
               {/* 自动挑到别的日子时要说清是哪一天、为什么——否则读者以为标题里的日期是「今天」。 */}
               {!dayWasPicked && selectedDay !== today
                 ? <p className="mk-col-r__note" data-day-not-today>{text.mkDay.notToday}</p> : null}
-              {/* 两条「这一天是什么日子 / 期权到期多大」：纯展示，展示与拼句都在各自的模块里。 */}
-              <DayStatusRows
-                {...(dayStatusCopy === undefined ? {} : { status: dayStatusCopy })}
-                {...(expiryCopy === undefined ? {} : { expiry: expiryCopy })} />
+              {/* 「这一天是什么日子」：纯展示，展示与拼句都在各自的模块里。
+                  期权到期那一块不在这里——它挂在下面列表里自己那条事件行上。 */}
+              <DayStatusRows {...(dayStatusCopy === undefined ? {} : { status: dayStatusCopy })} />
               <CalendarDayEventList
                 label={calendarText.dayEvents.listLabel}
                 title={calendarText.dayEvents.title.replace('{date}', selectedDay)}
@@ -418,6 +423,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                   summary: text.mkDay.summary.replace('{related}', String(dayLayers.core.length))
                 })}
                 groups={dayGroupsList}
+                renderRowExtra={(item) => item.key === expiryEventKey && expiryCopy !== undefined
+                  ? <OptionsExpiryDayBlock copy={expiryCopy} /> : null}
                 // 休市日通常 0 条事件：那天已有一条日状态主句说明缘由，再补「当日暂无事件」就是同屏两句同义话。
                 // `unreadable` 照旧传——它说的是休市表读不到，不解释事件有没有。
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'

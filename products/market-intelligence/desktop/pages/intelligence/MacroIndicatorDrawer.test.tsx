@@ -515,6 +515,27 @@ describe('key-indicator drawer', () => {
     }
   })
 
+  /**
+   * **同一天只许一行**（Chief 2026-11-26，与卡片同规则）：到期那一块挂在**这条事件自己的行**上，
+   * 不再在当日列表上方另起一块。两处并排就是同一天两行说同一件事，读者会当成两件事。
+   */
+  it('hangs the expiry block on its own event row instead of a second block above the list', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    const blocks = document.body.querySelectorAll<HTMLElement>('[data-day-expiry]')
+    // 整屏只有一份：范围句、历史说明、数字块都在这一份里，不允许第二处再说一次。
+    expect(blocks).toHaveLength(1)
+    const host = blocks[0]!.closest('[role="listitem"]')
+    expect(host).not.toBeNull()
+    // 挂在**到期那条事件**的行上（按事件身份核，不按位置猜）。
+    expect(host!.querySelector('[data-market-event]')?.getAttribute('data-market-event'))
+      .toBe(expiryEventRow().eventKey)
+    expect(host!.querySelectorAll('[data-day-expiry-scope]')).toHaveLength(1)
+    expect(host!.querySelectorAll('[data-day-expiry-history]')).toHaveLength(1)
+    // 当日列表上方那一级（日状态条）不再有它。
+    expect(document.body.querySelector('[data-day-status]')?.querySelector('[data-day-expiry]') ?? null).toBeNull()
+  })
+
   it('draws nothing when the day has no expiry entry at all', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
       optionsExpiry: [{ day: '2026-11-27', state: 'available' } as never] })
