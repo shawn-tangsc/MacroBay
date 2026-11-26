@@ -5,6 +5,12 @@ import type { createMacroCalendarSqlite } from './macroCalendarSqlite'
  *
  * 顺序本身就是契约：每条 `execute` 末尾的 `insert or ignore into mi_macro_calendar_migrations`
  * 是该版本的「已执行」标记，改顺序会让老库重放错版本。所以这里只搬文件，不改内容。
+ *
+ * **已发布的迁移块不许原地改。** 运行器每次启动都从头重放，但每块 DDL 都是
+ * `create ... if not exists` + `insert or ignore`：老库上表已经存在，**建表整段会被跳过**，
+ * 只有版本标记被忽略——于是「库里是旧形状、版本号却已经是这一版」，读写两侧一起炸，而且不报迁移错。
+ * 改形状只有一个办法：**新开一个版本号**，在同一版本里按旧列存在与否原地重建（v26 就是这么救的：
+ * 2026-11-26 用户的库里 v25 是 `call_share/put_share`，代码要的是 `open_interest_calls/puts`）。
  */
 export function migrateMacroCalendarSchema(database: ReturnType<typeof createMacroCalendarSqlite>['database'], migrationExecutor?: (sql: string) => void): void {
   const execute = migrationExecutor ?? ((sql: string) => database.exec(sql))
@@ -111,6 +117,49 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      */
     execute("create table if not exists mi_options_expiry_month_schedule (month text primary key, expiry_date text not null, scheduled_at text not null, observed_at text not null, source_provider_id text not null); insert or ignore into mi_macro_calendar_migrations(version) values (24)")
     execute("create table if not exists mi_options_expiry_days (expiry_date text not null, currency text not null check(currency in ('BTC','ETH')), settlement_period text not null, expiry_at text not null, observed_at text not null, source_provider_id text not null, notional_usd real, open_interest_total real, open_interest_calls real, open_interest_puts real, state text not null check(state in ('available','missing-underlying-price')), missing_cause text check(missing_cause in ('noQuote','noUnderlyingPrice')), contract_count integer not null, check ((state = 'available' and notional_usd is not null and open_interest_total is not null and open_interest_calls is not null and open_interest_puts is not null) or (state = 'missing-underlying-price' and notional_usd is null and open_interest_total is null and open_interest_calls is null and open_interest_puts is null)), primary key (expiry_date, currency, settlement_period, observed_at, source_provider_id)); create index if not exists idx_mi_options_expiry_days_round on mi_options_expiry_days(observed_at, source_provider_id); create index if not exists idx_mi_options_expiry_days_day on mi_options_expiry_days(expiry_date, observed_at desc); create table if not exists mi_options_expiry_rounds (observed_at text not null, source_provider_id text not null, total_notional_usd real, state text not null check(state in ('available','missing-underlying-price')), scope_row_count integer not null, primary key (observed_at, source_provider_id)); insert or ignore into mi_macro_calendar_migrations(version) values (25)")
+    /**
+     * **v26：按档到期表原地重建**（2026-11-26 P0）。
+     *
+     * v25 那一版曾经把 `call_share` / `put_share` 落成列（后来改成存 OI 三分量：占比由读侧现算）。
+     * 用户在那一版上跑过一次，库里的 `mi_options_expiry_days` 就是旧形状、版本号却已签到 25；
+     * v25 的 `create table if not exists` 在老库上整段被跳过，于是写口每轮报
+     * `table ... has no column named open_interest_calls`、读口 `no such column`，月页整页读不出。
+     *
+     * 这一版**不改 25**（改了在老库上永远不生效），只在旧列真的存在时原地重建：
+     * 建新表 → 搬行（calls/puts 由 `total × share` 四舍五入还原）→ 删旧表 → 改名 → 重建两个索引。
+     * 整块在迁移事务里，中途失败整库回滚；新库没有这两列，直接跳过。
+     *
+     * **旧行不满足新 CHECK 时按缺数处理**：`state='available'` 但任一数字为空的行，
+     * 搬过来会违反「available 必须四个数都在」——这种行降成 `missing-underlying-price` 并清空数字，
+     * 不编 0（0 是一个数，不是「没有」）。
+     */
+    const daysColumns = new Set((database.prepare('pragma table_info(mi_options_expiry_days)')
+      .all() as { name: string }[]).map((column) => column.name))
+    if (daysColumns.has('call_share') || daysColumns.has('put_share')) {
+      execute('drop table if exists mi_options_expiry_days__v26')
+      execute("create table mi_options_expiry_days__v26 (expiry_date text not null, currency text not null check(currency in ('BTC','ETH')), settlement_period text not null, expiry_at text not null, observed_at text not null, source_provider_id text not null, notional_usd real, open_interest_total real, open_interest_calls real, open_interest_puts real, state text not null check(state in ('available','missing-underlying-price')), missing_cause text check(missing_cause in ('noQuote','noUnderlyingPrice')), contract_count integer not null, check ((state = 'available' and notional_usd is not null and open_interest_total is not null and open_interest_calls is not null and open_interest_puts is not null) or (state = 'missing-underlying-price' and notional_usd is null and open_interest_total is null and open_interest_calls is null and open_interest_puts is null)), primary key (expiry_date, currency, settlement_period, observed_at, source_provider_id))")
+      execute(`insert into mi_options_expiry_days__v26
+        (expiry_date, currency, settlement_period, expiry_at, observed_at, source_provider_id,
+         notional_usd, open_interest_total, open_interest_calls, open_interest_puts, state, missing_cause, contract_count)
+        select expiry_date, currency, settlement_period, expiry_at, observed_at, source_provider_id,
+          case when usable then notional_usd else null end,
+          case when usable then open_interest_total else null end,
+          case when usable then round(open_interest_total * call_share) else null end,
+          case when usable then round(open_interest_total * put_share) else null end,
+          case when usable then 'available' else 'missing-underlying-price' end,
+          case when usable and missing_cause in ('noQuote','noUnderlyingPrice') then missing_cause else null end,
+          contract_count
+        from (
+          select *, (state = 'available' and notional_usd is not null and open_interest_total is not null
+            and call_share is not null and put_share is not null) as usable
+          from mi_options_expiry_days
+        )`)
+      execute('drop table mi_options_expiry_days')
+      execute('alter table mi_options_expiry_days__v26 rename to mi_options_expiry_days')
+      execute('create index if not exists idx_mi_options_expiry_days_round on mi_options_expiry_days(observed_at, source_provider_id)')
+      execute('create index if not exists idx_mi_options_expiry_days_day on mi_options_expiry_days(expiry_date, observed_at desc)')
+    }
+    execute('insert or ignore into mi_macro_calendar_migrations(version) values (26)')
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }
