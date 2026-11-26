@@ -87,7 +87,13 @@ export function registerMacroEconomicCalendarIpc(
      * 并进聚合后的那一遍才只有一份，出口逐页并会每页各来一条（读侧按 eventKey 去重，重复即整页非法）。
      */
     ...(monthLevel?.venueEvents === undefined ? {} : {
-      venue: Object.freeze({ events: monthLevel.venueEvents, optionsExpiry: monthLevel.optionsExpiry })
+      venue: Object.freeze({
+        events: monthLevel.venueEvents,
+        // 「问哪几天」与标准月页同一个函数（事件日 ∪ 表里这个月有行的天）：日/周档不写事件表，
+        // 只按事件行问就永远问不到它们。
+        daysForMonth: monthLevel.optionsExpiryDays,
+        optionsExpiry: monthLevel.optionsExpiry
+      })
     }),
     link: (official, marketEvent, evidence) => {
       if (!evidence || typeof evidence !== 'object') return undefined

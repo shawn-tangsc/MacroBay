@@ -160,6 +160,32 @@ export function readOptionsExpiryDayRows(
     })))
 }
 
+/**
+ * 这个月在表里**有行的那些到期日**（`YYYY-MM-DD`，去重、升序）。
+ *
+ * 为什么需要它：`mi_calendar_events` 里的到期事件只写月/季档（每月一条），日/周档只作数据行。
+ * 读侧原先只从事件行推「问哪几天」，于是 11-26 / 12-04 这些**有数、没有事件行**的日子从来没被问过
+ * ——数据在表里，界面看不到（2026-11-26 用户看到的真机现象）。
+ *
+ * 只按 `expiry_date` 的月份前缀取（它是主键首列，走索引，不扫整表）。表还没建/读不出来时返回空：
+ * 那是「这张表给不出天」，不是「这个月没有到期」——调用方还要并上事件行那边的天。
+ */
+export function readOptionsExpiryDaysInMonth(database: DatabaseSync, month: string): readonly string[] {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return Object.freeze([])
+  const year = Number(month.slice(0, 4))
+  const monthNumber = Number(month.slice(5, 7))
+  // 区间上界是下个月 1 号（`expiry_date` 是 `YYYY-MM-DD`，字典序即时间序），不用 `like '%'` 拼串。
+  const next = monthNumber === 12 ? `${year + 1}-01` : `${year}-${String(monthNumber + 1).padStart(2, '0')}`
+  try {
+    const rows = database.prepare(
+      `select distinct expiry_date from ${optionsExpiryDaysTable.days}
+        where expiry_date >= ? and expiry_date < ?
+        order by expiry_date`
+    ).all(`${month}-01`, `${next}-01`) as unknown as readonly { expiry_date: string }[]
+    return Object.freeze(rows.map((row) => row.expiry_date))
+  } catch { return Object.freeze([]) }
+}
+
 export type OptionsExpiryRoundRecord = Readonly<{
   observedAt: string
   totalNotionalUsd: number | null

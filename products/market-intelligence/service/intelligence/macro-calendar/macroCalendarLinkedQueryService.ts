@@ -4,7 +4,6 @@ import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/ec
 import { isMarketCalendarEvent, isMarketCalendarPage, isMarketCalendarQuery, marketCalendarPublicPolicy,
   type MarketCalendarDayNote, type MarketCalendarEvent, type MarketCalendarOfficialLink, type MarketCalendarOptionsExpiry,
   type MarketCalendarPage, type MarketCalendarQuery, type MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { optionsExpiryDaysOf } from './macroCalendarMonthLevelProviders'
 
 // Design 122: three bounded batches, ephemeral pagination; no archive/history reads.
 export const MacroCalendarLinkedQueryPolicy = Object.freeze({ maximumEvents: 3000, maximumPages: 3000,
@@ -39,6 +38,12 @@ export function createMacroCalendarLinkedQueryService(deps: {
    */
   venue?: Readonly<{
     events: (scope: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>) => readonly MarketCalendarEvent[]
+    /**
+     * **该问哪几天的规模**（判据在 `optionsExpiryDaysForMonth` 一处）：到期事件日 ∪ 到期表里这个月
+     * 有行的日子。日/周档不写事件表，只按事件行问就永远问不到它们（数据在表里、界面看不到）。
+     * 必填不给默认：漏了它就是静默少问几天，而不是报错。
+     */
+    daysForMonth: (month: string, events: readonly MarketCalendarEvent[]) => readonly string[]
     /** 规模四态**原样**取回（判据只在 `readOptionsExpiryPageEntries` 一处，这里不判）。 */
     optionsExpiry: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
   }>
@@ -138,8 +143,8 @@ export function createMacroCalendarLinkedQueryService(deps: {
               const { officialLink: _ignored, ...independent } = event
               events.push(independent)
             }
-            // **先并事件、再问规模**：到期日就来自这些行。第一页没带这一族时，月级字段原先只能是空。
-            const expiryDays = optionsExpiryDaysOf(events)
+            // **先并事件、再问规模**：到期日来自事件行 ∪ 到期表里这个月有行的天（日/周档没有事件行）。
+            const expiryDays = deps.venue.daysForMonth(month, events)
             if (monthLevel.optionsExpiry === undefined && expiryDays.length > 0) {
               const read = deps.venue.optionsExpiry(expiryDays)
               if (read.length > 0) monthLevel = { ...monthLevel, optionsExpiry: read }

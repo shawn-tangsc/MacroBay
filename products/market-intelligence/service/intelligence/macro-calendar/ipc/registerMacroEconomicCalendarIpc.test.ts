@@ -33,6 +33,8 @@ describe('registerMacroEconomicCalendarIpc', () => {
     undefined, undefined,
     {
       dayNotes: () => ({ state: 'available' as const, notes: Object.freeze([dayNote]) }),
+      // 「问哪几天」由供应商给（判据 `optionsExpiryDaysForMonth`：事件日 ∪ 到期表里这个月有行的天）。
+      optionsExpiryDays: () => Object.freeze(['2026-11-27']),
       optionsExpiry: (days) => { optionsExpiryDays.push(days); return optionsExpiry }
     })
     const query = handlers.get(marketCalendarPublicPolicy.methods.query)
@@ -40,7 +42,7 @@ describe('registerMacroEconomicCalendarIpc', () => {
     expect(result.dayNotesState).toBe('available')
     expect(result.dayNotes).toEqual([dayNote])
     expect(result.optionsExpiry).toEqual(optionsExpiry)
-    // 到期日只从**到期事件**取，不是整页每一天。
+    // 问的是供应商给的那几天，不是整页每一天。
     expect(optionsExpiryDays).toEqual([['2026-11-27']])
   })
 
@@ -75,6 +77,7 @@ describe('registerMacroEconomicCalendarIpc', () => {
     { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
     undefined, undefined,
     { dayNotes: () => ({ state: 'available' as const, notes: [] }),
+      optionsExpiryDays: () => Object.freeze(['2026-11-27']),
       optionsExpiry: (days) => { daysAsked.push(days); return optionsExpiry },
       venueEvents: () => [expiryEvent] })
     const query = handlers.get(marketCalendarPublicPolicy.methods.query)
@@ -95,12 +98,13 @@ describe('registerMacroEconomicCalendarIpc', () => {
       optionsExpiry: [{ day: '2026-11-27', state: 'not-collected' as const }],
       sources: marketCalendarPublicPolicy.kinds.map(eventType => ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
     const dayNotes = vi.fn(() => ({ state: 'disabled' as const, notes: [] }))
+    const optionsExpiryDays = vi.fn(() => ['2026-11-20'])
     const optionsExpiry = vi.fn(() => [{ day: '2026-11-20', state: 'not-collected' as const }])
     registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
       listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
     } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
     { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
-    undefined, undefined, { dayNotes, optionsExpiry })
+    undefined, undefined, { dayNotes, optionsExpiryDays, optionsExpiry })
     const query = handlers.get(marketCalendarPublicPolicy.methods.query)
     const result = await query!(input) as Record<string, unknown>
     // 源页带了的以源页为准：一个字段只有一处出处，补值不许把它覆盖掉。
@@ -108,6 +112,7 @@ describe('registerMacroEconomicCalendarIpc', () => {
     expect(result.dayNotes).toEqual([ownNote])
     expect(result.optionsExpiry).toEqual([{ day: '2026-11-27', state: 'not-collected' }])
     expect(dayNotes).not.toHaveBeenCalled()
+    expect(optionsExpiryDays).not.toHaveBeenCalled()
     expect(optionsExpiry).not.toHaveBeenCalled()
   })
 

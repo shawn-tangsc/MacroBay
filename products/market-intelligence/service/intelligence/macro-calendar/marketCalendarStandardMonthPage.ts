@@ -7,7 +7,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
 import { calendarFeedRegistry } from './calendarFeedRegistry'
-import { optionsExpiryDaysOf, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
+import { optionsExpiryDaysForMonth, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
 
 /**
@@ -107,8 +107,9 @@ export function createStandardMonthPageReader(deps: Readonly<{
           contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
         }
         const dayNotes = deps.dayNotes?.(input.month)
-        // 「哪些天有到期」的判据只有一处（`optionsExpiryDaysOf`）：与组合层并事件时用的是同一个。
-        const expiryDays = optionsExpiryDaysOf(inMonth)
+        // 「哪些天有到期」的判据只有一处（`optionsExpiryDaysForMonth`）：事件行 ∪ 到期表里这个月有行的天。
+        // 只看事件行的话，日/周档（不写事件表）永远问不到——数据在表里，界面上没有。
+        const expiryDays = optionsExpiryDaysForMonth(deps.database, input.month, inMonth)
         const optionsExpiry = expiryDays.length === 0 ? undefined : deps.optionsExpiry?.(expiryDays)
         return {
           state: 'available', month: input.month, locale: input.locale, asOf: input.asOf,

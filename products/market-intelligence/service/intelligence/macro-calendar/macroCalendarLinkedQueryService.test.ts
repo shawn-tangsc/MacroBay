@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createMacroCalendarLinkedQueryService } from './macroCalendarLinkedQueryService'
+import { optionsExpiryDaysOf } from './macroCalendarMonthLevelProviders'
 import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
 
@@ -133,7 +134,10 @@ describe('linked calendar query composition', () => {
       official: { queryMonth: () => ({ state: 'available', asOf: query.asOf, events: [official] }) },
       market: { queryMonth: input => input.cursor ? page([marketEvent(2)]) : page([marketEvent(1)], cursor) },
       link: derivedLink,
-      venue: { events: () => { venueReads += 1; return [venueEvent, venueEvent] }, optionsExpiry: days => { asked.push(days); return [entry] } }
+      venue: { events: () => { venueReads += 1; return [venueEvent, venueEvent] },
+        // 判据在 `optionsExpiryDaysForMonth`（有单测）；这里钉住「问的是并完之后那几天」。
+        daysForMonth: (_month, merged) => optionsExpiryDaysOf(merged),
+        optionsExpiry: days => { asked.push(days); return [entry] } }
     })
     const result = await service.queryMonth(query)
     if (result.state !== 'available') throw new Error('expected available')
@@ -144,6 +148,33 @@ describe('linked calendar query composition', () => {
     // 规模问的是**并完之后**的到期日，不是观测页原来那些天。
     expect(asked).toEqual([['2026-09-25']])
     expect(result.optionsExpiry).toEqual([entry])
+  })
+
+  /**
+   * **只有日/周档的那一天也要问**（2026-11-26 真机）：日/周到期不写事件表，只按事件行推日子就永远
+   * 问不到它们——数据在 `mi_options_expiry_days` 里，页面上没有。天由 `daysForMonth` 给（判据在
+   * `optionsExpiryDaysForMonth` 一处），这里钉住组合层真的按它问、并且问一次。
+   */
+  it('asks for the days the expiry table knows even when no event row exists for them', async () => {
+    const monthEvent: MarketCalendarEvent = { eventKey: '00000000-0000-4000-8000-0000000000e5',
+      title: 'BTC/ETH 期权月度到期', countryCode: 'GLB', eventType: 'financial-event', importance: 'high',
+      scheduledAt: '2026-09-25T08:00:00.000Z', consensus: null, providerPrevious: null, providerActual: null,
+      source: 'deribit-options', sourceFeedId: 'deribit-options', sourceObservedAt: query.asOf,
+      coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const asked: (readonly string[])[] = []
+    const service = createMacroCalendarLinkedQueryService({
+      official: { queryMonth: () => ({ state: 'available', asOf: query.asOf, events: [official] }) },
+      market: { queryMonth: () => page([]) },
+      venue: { events: () => [monthEvent],
+        // 表里这个月有 09-18（只有 day 档、没有事件行）和 09-25（有事件行）：并集不重复。
+        daysForMonth: () => ['2026-09-18', '2026-09-25'],
+        // 条目形状由契约校验（有数就要带 `snapshotAt`）；这条用例只关心**问了哪几天**。
+        optionsExpiry: days => { asked.push(days); return days.map(day => ({ day, state: 'not-collected' as const })) } }
+    })
+    const result = await service.queryMonth(query)
+    if (result.state !== 'available') throw new Error('expected available')
+    expect(asked).toEqual([['2026-09-18', '2026-09-25']])
+    expect(result.optionsExpiry?.map(entry => entry.day)).toEqual(['2026-09-18', '2026-09-25'])
   })
 
   it('drops a venue event that is not valid for this page, instead of killing the whole read', async () => {
@@ -158,7 +189,7 @@ describe('linked calendar query composition', () => {
       // 三条都不该进来：别的月、晚于这次快照、以及不是事件形状的东西。
       venue: { events: () => [{ ...valid, scheduledAt: '2026-10-30T08:00:00.000Z' },
         { ...valid, eventKey: '00000000-0000-4000-8000-0000000000e4', sourceObservedAt: '2026-09-20T00:00:00.000Z' },
-        { notAnEvent: true } as unknown as MarketCalendarEvent], optionsExpiry: () => [] }
+        { notAnEvent: true } as unknown as MarketCalendarEvent], daysForMonth: () => [], optionsExpiry: () => [] }
     })
     const result = await service.queryMonth(query)
     expect(result).toMatchObject({ state: 'available', events: [marketEvent(1)] })

@@ -6,6 +6,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { calendarDayNotesToPageNotes } from './narwhal-holidays/calendarDayNotesProjection'
 import { calendarDayNotesAvailability, readCalendarDayNotes } from './narwhal-holidays/calendarDayNotesStore'
 import { readOptionsExpiryPageEntries, type OptionsExpirySourceState } from './options-expiry/optionsExpiryPageRead'
+import { readOptionsExpiryDaysInMonth } from './options-expiry/optionsExpiryDaysStore'
 import { optionsExpirySchedulePolicy } from './options-expiry/optionsExpirySchedule'
 
 /**
@@ -27,6 +28,11 @@ export type CalendarDayNotesState = typeof marketCalendarPublicPolicy.dayNotesSt
 export type CalendarMonthLevelProviders = Readonly<{
   dayNotes: (month: string) => Readonly<{ state: CalendarDayNotesState; notes: readonly MarketCalendarDayNote[] }>
   optionsExpiry: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
+  /**
+   * **该问哪几天的到期规模**（判据在 `optionsExpiryDaysForMonth` 一处）：这个月的到期事件日 ∪
+   * 到期表里这个月有行的日子。渲染口与标准月读取同一份——只留事件行那边，日/周档就永远问不到。
+   */
+  optionsExpiryDays: (month: string, events: readonly MarketCalendarEvent[]) => readonly string[]
   /**
    * **渲染口那条路上「观测里没有、标准表里有」的事件族**（今天只有期权到期）：整月、不分页。
    *
@@ -76,6 +82,7 @@ export function createCalendarMonthLevelProviders(input: Readonly<{
       return { state: 'available', notes: projected.notes }
     },
     // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
+    optionsExpiryDays: (month, events) => optionsExpiryDaysForMonth(input.database, month, events),
     optionsExpiry: (days) => {
       const failureCode = input.readOptionsExpiryFailureCode?.()
       return readOptionsExpiryPageEntries(input.database, days, optionsExpirySourceState({
@@ -105,6 +112,26 @@ export function optionsExpiryDaysOf(events: readonly MarketCalendarEvent[]): rea
 }
 
 /**
+ * **该问哪几天的到期规模**：这一天有到期事件 ∪ 这一天在到期表里有行。判据只有这一处。
+ *
+ * 为什么不能只看事件行：事件行只写月/季档（`mi_calendar_events` 里每月一条），日/周档只作数据行、
+ * 不写事件表。原先是 `optionsExpiryDaysOf(events)`，于是 11-26 day、12-04 week 这些**有数、没有事件行**
+ * 的日子从来没被问过——数据在表里，界面上看不到（2026-11-26）。
+ *
+ * 三个问法（标准月页、渲染口补字段、组合层并完事件后）都必须走这一处：各写一份，改口径那天只有
+ * 一处生效，另一处静默少问几天。
+ */
+export function optionsExpiryDaysForMonth(
+  database: DatabaseSync,
+  month: string,
+  events: readonly MarketCalendarEvent[]
+): readonly string[] {
+  const fromEvents = optionsExpiryDaysOf(events).filter((day) => day.startsWith(`${month}-`))
+  // 重叠的天只问一次：并集去重后排序，否则同一天会在页面上出两条同名条目。
+  return Object.freeze([...new Set([...fromEvents, ...readOptionsExpiryDaysInMonth(database, month)])].sort())
+}
+
+/**
  * 给一页补上月级字段（IPC 出口用）：**源页带了的以源页为准**，没有的才补，
  * 补完再交给 `isMarketCalendarPage` 校验——别在校验之后改形状。
  *
@@ -127,7 +154,8 @@ export function withMonthLevelFields(
   const dayNotes = page.dayNotes ?? (dayNotesState === 'available' && read?.state === 'available' ? read.notes : undefined)
   let optionsExpiry: readonly MarketCalendarOptionsExpiry[] | undefined
   if (page.optionsExpiry === undefined) {
-    const read = providers.optionsExpiry(optionsExpiryDaysOf(page.events as readonly MarketCalendarEvent[]))
+    // 天从**两条路并**：事件行（月/季档，每月一条）+ 表里这个月有行的日子（日/周档没有事件行）。
+    const read = providers.optionsExpiry(providers.optionsExpiryDays(page.month, page.events as readonly MarketCalendarEvent[]))
     // 空数组不带上：标准月读也是「没有到期日就不带这个键」（缺席 ≠ 没有到期，但这里两个都一样空）。
     if (read.length > 0) optionsExpiry = read
   }
