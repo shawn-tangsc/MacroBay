@@ -13,6 +13,11 @@ import type { CalendarDayNote } from './calendarDayNotesModel'
  * 4. **两个假日名并列、不合并**：联邦的进 `holiday`，交易所给的进 `exchangeHoliday`。同一天两个都在
  *    （11-26 / 07-03 / 12-25）就都留着——哪一句上屏由渲染处按「联邦优先」判一次（Chief 2026-11-26）；
  *    在这里先丢掉一个，读者就无从知道这一天还有另一种叫法。
+ * 5. **三种交易所标记的优先级是 `closed` > `earlyClose` > `lateOpen`**，三对都要成立：`closed` 出现时
+ *    删掉另外两个并各计一次 `dropped`；`earlyClose` 出现时删掉 `lateOpen` 并计数；`lateOpen` 只在
+ *    两者都不在时落下。**名字跟着最终赢的那一支走**（每一支里调 `attachName`，不在 if 链尾统一挂，
+ *    否则后到的行会覆盖名字）。依据是**显示层早就这么判**（`holidayDayMarker` 的顺序就是
+ *    closed → earlyClose → lateOpen），投影只是跟上它，不另立「谁更强」的理由。
  */
 export function calendarDayNotesToPageNotes(
   notes: readonly CalendarDayNote[],
