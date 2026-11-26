@@ -380,6 +380,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           state={releases.state} refreshing={releases.refreshing}
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
           {...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes })}
+          {...(releases.optionsExpiry === undefined ? {} : { optionsExpiry: releases.optionsExpiry })}
           cellWords={calendarText.holiday.cell}
           moreCapped={calendarText.minicalMoreCapped}
           holidayMarkersOff={holidayMarkers.off}

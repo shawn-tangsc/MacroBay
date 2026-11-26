@@ -52,6 +52,8 @@ const render = async (options: Readonly<{
   dayNotes?: readonly MarketCalendarDayNote[]
   dayNotesState?: 'available' | 'unavailable' | 'disabled'
   events?: readonly MarketCalendarEvent[]
+  /** 当月各天的到期（四态原样；月格只取 `day`）。 */
+  optionsExpiry?: readonly Readonly<{ day: string }>[]
 }> = {}) => {
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
@@ -61,6 +63,7 @@ const render = async (options: Readonly<{
     cellWords={cellWords}
     {...(options.dayNotesState === undefined ? {} : { dayNotesState: options.dayNotesState })}
     {...(options.dayNotes === undefined ? {} : { dayNotes: options.dayNotes })}
+    {...(options.optionsExpiry === undefined ? {} : { optionsExpiry: options.optionsExpiry })}
     holidayMarkersOff={calendar.holiday.markersOff} holidayMarkersOffHelp={calendar.holiday.markersOffNote}
     holidayMarkersUnreadable={calendar.holiday.unreadable}
     holidayMarkersUnreadableHelp={calendar.holiday.note.unreadable}
@@ -177,41 +180,107 @@ describe('the mini calendar puts one holiday word on the date row', () => {
   })
 
   /**
-   * 压底只给「交易所全天不开」那一种（界面结论 §2.1 / 判据 13）：压底的意思是「这天不可用」，
-   * 而半日市、延后开市、假日都照常开市——压底会把它们读成休市；灰度下靠「有字 + 灰底」
-   * 两条线索同时表达，不只靠颜色。
-   *
-   * 两件事一起钉：
-   * 1. 规则集合：整个样式表里只有 `[data-cell-word='closed']` 这一条底色规则，颜色走 token；
-   * 2. **叠加、不是覆盖**：用 `background-image` + `linear-gradient`，不动 `background-color`——
-   *    否则「今天」的浅色底与「选中」的强调底会被灰底整块盖掉（Chief 2026-11-26 定的口径）。
-   *    写成 `background:` 简写（会重置 background-color）即红。
+   * **月格三类标记**（界面设计 2026-11-26 定稿）：一格一个通道，靠**位置**分开、不靠优先级，
+   * 所以同格可以并存。真机同形三条都在这里：
+   * - 11-26（今天 + 休市）→ 红框；
+   * - 11-27（半日市 + 到期）→ 红框 + 橘条同格；
+   * - 11-12（CPI，一级指标）→ 只有橘条、没有红框。
    */
-  it('sinks only the exchange-closed cell, layered over today and selection with a token colour', () => {
+  const cellAt = (host: HTMLElement, day: string): Element =>
+    [...host.querySelectorAll('button.mk-minical__day')].find(cell => cell.querySelector('em')?.textContent === day)!
+
+  it('frames holiday cells and bars tier-1 / expiry cells, keeping the two channels apart', async () => {
+    const view = await render({
+      dayNotesState: 'available',
+      dayNotes: [
+        note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } }),
+        note('2026-11-27', { earlyClose: { exchange: 'XNYS', closeLocal: '13:00' } })
+      ],
+      events: [event('2026-11-12'), expiry('2026-11-27')],
+      optionsExpiry: [{ day: '2026-11-27' }]
+    })
+    try {
+      // 节假日四种词都算红框：休市与半日市各一格。
+      expect(cellAt(view.host, '26').getAttribute('data-holiday-marker')).toBe('true')
+      expect(cellAt(view.host, '27').getAttribute('data-holiday-marker')).toBe('true')
+      // 11-27 半日市 + 到期：两条通道同时成立（不靠优先级让位）。
+      expect(cellAt(view.host, '27').getAttribute('data-cell-bar')).toBe('true')
+      // 11-12 一级指标：只有橘条，没有红框。
+      expect(cellAt(view.host, '12').getAttribute('data-holiday-marker')).toBeNull()
+      expect(cellAt(view.host, '12').getAttribute('data-cell-bar')).toBe('true')
+      // 普通日两个都没有；「今天 + 休市」那格不会凭空多出一条橘条。
+      expect(cellAt(view.host, '13').getAttribute('data-holiday-marker')).toBeNull()
+      expect(cellAt(view.host, '13').getAttribute('data-cell-bar')).toBeNull()
+      expect(cellAt(view.host, '26').getAttribute('data-cell-bar')).toBeNull()
+    } finally { await view.done() }
+  })
+
+  /**
+   * 描边与橘条读屏听不到：每格补一句视觉隐藏文本，**但不许盖 `aria-label`**——那会把日期号与
+   * 事件名从可访问名里抹掉，这一格就只剩一句「期权交割」。
+   */
+  it('announces the marks in hidden text instead of replacing the cell’s accessible name', async () => {
+    const view = await render({
+      events: [event('2026-11-12'), expiry('2026-11-27')],
+      optionsExpiry: [{ day: '2026-11-27' }]
+    })
+    try {
+      expect(cellAt(view.host, '12').textContent).toContain(text.minicalMarks.tierOne)
+      expect(cellAt(view.host, '27').textContent).toContain(text.minicalMarks.expiry)
+      // 隐藏文本与可见内容一起在可访问名里：没有 aria-label 覆盖。
+      for (const day of ['12', '27']) expect(cellAt(view.host, day).getAttribute('aria-label')).toBeNull()
+      expect(cellAt(view.host, '13').querySelector('[data-cell-marks]')).toBeNull()
+      expect(cellAt(view.host, '13').getAttribute('data-cell-bar')).toBeNull()
+      // 两个条件同一天都成立时两句都读（不合并成一句，也不只读一条）。
+      const both = await render({
+        dayNotesState: 'available',
+        dayNotes: [note('2026-11-27', { earlyClose: { exchange: 'XNYS', closeLocal: '13:00' } })],
+        events: [event('2026-11-27', '核心 CPI 年率'), expiry('2026-11-27')],
+        optionsExpiry: [{ day: '2026-11-27' }]
+      })
+      try {
+        expect(cellAt(both.host, '27').textContent).toContain(text.minicalMarks.tierOne)
+        expect(cellAt(both.host, '27').textContent).toContain(text.minicalMarks.expiry)
+      } finally { await both.done() }
+    } finally { await view.done() }
+  })
+
+  /**
+   * CSS 侧的三个通道（与 DOM 判据分开断，免得「DOM 属性在、样式不在」这种半截）：
+   * 1. 红框＝`box-shadow: inset 0 0 0 1px var(--danger)`，**不是**底色——旧的灰罩整条删掉：
+   *    它和红框是同一件事的两种说法，实测还会把「今天」的 accent 底吃掉；
+   * 2. 橘条＝下缘 2px `var(--caution)`，画在红框内侧（left/right/bottom 各让 1px）；
+   * 3. 颜色只走 token，不写字面量。
+   */
+  it('draws the frame and the bar with tokens, and no longer sinks the cell with a grey veil', () => {
     const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
-    const sunk = [...styles.matchAll(/\.mk-minical__day\[data-cell-word='([a-zA-Z]+)'\]\s*\{([^}]*)\}/g)]
-      .map(match => ({ word: match[1]!, body: match[2]! }))
-    expect(sunk.map(rule => rule.word)).toEqual(['closed'])
-    const body = sunk[0]!.body
-    // 叠加层：只写背景图，不写简写（简写会把「今天 / 选中」的底色一起重置掉）。
-    expect(body).toContain('background-image:')
-    expect(body).toContain('linear-gradient(')
-    expect(body).not.toMatch(/background:/)
-    expect(body).not.toContain('background-color')
-    expect(body).toMatch(/var\(--/)
-    expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
-    expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
-    /**
-     * **两个停靠点必须是同一个颜色**：压底要的是「一层均匀的灰」，`linear-gradient(x, x)` 画的
-     * 才是这一层；两停靠点不同就成了从上到下的渐变（压底变阴影），读者会读成两种意思。
-     * 只断言「有 linear-gradient」拦不住这件事——这里把两个停靠点切出来逐字比。
-     */
-    const gradient = body.replace(/\s+/g, ' ').match(/background-image: linear-gradient\((.*)\);/)
-    expect(gradient, '背景图必须是一条 linear-gradient').not.toBeNull()
-    const stops = gradient![1]!.split(/,\s*(?=color-mix\()/)
-    expect(stops).toHaveLength(2)
-    expect(stops[1]).toBe(stops[0])
-    expect(stops[0]).toMatch(/^color-mix\(in srgb, var\(--[a-z-]+\) [\d.]+%, transparent\)$/)
+    // 灰罩那条已经不存在（它会把今天的底色盖掉）。
+    expect([...styles.matchAll(/\[data-cell-word='[a-zA-Z]+'\]\s*\{[^}]*background/g)]).toHaveLength(0)
+    const frame = styles.slice(styles.indexOf("[data-holiday-marker='true']"))
+    const frameBody = frame.slice(frame.indexOf('{') + 1, frame.indexOf('}'))
+    expect(frameBody).toContain('box-shadow: inset 0 0 0 1px var(--danger)')
+    const bar = styles.slice(styles.indexOf("[data-cell-bar='true']::after"))
+    const barBody = bar.slice(bar.indexOf('{') + 1, bar.indexOf('}'))
+    for (const declaration of ['left: 1px', 'right: 1px', 'bottom: 1px', 'height: 2px', 'background: var(--caution)']) {
+      expect(barBody, `橘条：${declaration}`).toContain(declaration)
+    }
+    for (const body of [frameBody, barBody]) {
+      expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
+      expect(body).not.toMatch(/\b(rgb|rgba|hsl)\(/)
+    }
+    // 图例两个样块：画的正是格子上那两条线，不是另造一套记号。
+    expect(styles).toContain('.mk-lgsq--holiday { box-shadow: inset 0 0 0 1px var(--danger); }')
+    expect(styles).toContain('.mk-lgsq--bar::after')
+  })
+
+  it('shows a legend for the frame and the bar next to the existing dots', async () => {
+    const view = await render()
+    try {
+      const swatches = [...view.host.querySelectorAll('[data-legend-swatch]')]
+      expect(swatches.map(swatch => swatch.getAttribute('data-legend-swatch'))).toEqual(['holiday', 'bar'])
+      expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.holiday)
+      expect(view.host.querySelector('.mk-minical__lg')?.textContent).toContain(text.minicalLegend.bar)
+    } finally { await view.done() }
   })
 
   /**

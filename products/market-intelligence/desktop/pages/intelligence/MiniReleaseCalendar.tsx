@@ -8,6 +8,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
+import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
@@ -55,7 +56,7 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -126,6 +127,14 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    */
   holidayMarkersUnreadable: string
   holidayMarkersUnreadableHelp: string
+  /**
+   * 当月各天的期权到期（四态原样，`day` 就是到期那一刻的 UTC 日）。
+   *
+   * 月格只拿它判**那天有没有到期**（下缘橘条 + 读屏那句），金额不进月格（界面设计 2026-11-26：
+   * 103px 放不下一个有意义的金额，数字留在卡片与详情）。判据只认 `day`——组件里不许再拿
+   * `eventNameKey` 判一次，改名那天会静默漏。
+   */
+  optionsExpiry?: readonly Readonly<{ day: string }>[]
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   // 整月那句话归哪一句：判据在 `dayStatusSlot` 一处，这里只照它画（不自己比状态字符串）。
@@ -172,6 +181,30 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     const kind = holidayCellWord(slot.note)
     return { kind, text: cellWords[kind] }
   }
+  /** 到期日集合：月格只问「这天有没有到期」，不看事件行（那是两处判）。 */
+  const expiryDays = useMemo(() => new Set((optionsExpiry ?? []).map((entry) => entry.day)), [optionsExpiry])
+  /**
+   * **一格一个通道**（界面设计 2026-11-26 定稿）：节假日红框、一级指标发布或期权交割橘条，
+   * 靠位置分开、不靠优先级，所以两者可以同格并存。判据全在这一处：
+   * - 节假日＝`calendarDayStatusSlot(...).kind === 'marker'`（休市 / 半日市 / 延后开市 / 联邦假日
+   *   四种词都算，词本身说明是哪一种）；
+   * - 一级指标＝`tierOfMetricKey(...) === 1`，**不是** `importance === 'high'`（那个说的是某一次发布，
+   *   同一指标不同期会 high/medium，会变成有的月橘有的月不橘）；决议类没有 tier，不点橘条；
+   * - 期权交割＝当月页已有的 `optionsExpiry[].day`。
+   */
+  const cellMarksOf = (day: string, items: readonly Item[]): Readonly<{
+    holiday: boolean; tierOne: boolean; expiry: boolean
+  }> => {
+    const holiday = calendarDayStatusSlot({
+      ...(dayNotes === undefined ? {} : { dayNotes }),
+      ...(dayNotesState === undefined ? {} : { dayNotesState })
+    }, day).kind === 'marker'
+    return {
+      holiday,
+      tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
+      expiry: expiryDays.has(day)
+    }
+  }
   const [year, monthNumber] = month.split('-')
   const step = (delta: number) => onMonthChange(shiftMonth(month, delta))
 
@@ -182,6 +215,11 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
         <i className="mk-mdot mk-mdot--done" />{text.minicalLegend.done}
         <i className="mk-mdot mk-mdot--todo" />{text.minicalLegend.todo}
         <i className="mk-mdot mk-mdot--today" />{text.minicalLegend.today}
+        {/* 红框与橘条不是字，不加图例读者只能猜它们什么意思。样块 14×14，与 11px 文字同一基线。 */}
+        <i className="mk-lgsq mk-lgsq--holiday" data-legend-swatch="holiday" aria-hidden="true" />
+        {text.minicalLegend.holiday}
+        <i className="mk-lgsq mk-lgsq--bar" data-legend-swatch="bar" aria-hidden="true" />
+        {text.minicalLegend.bar}
       </span>
       {/* 视图级一句，两句话互斥、同槽、不并排：
           - 源被读者关掉 → 「休市标记已关闭」（是你自己关的）；
@@ -231,8 +269,21 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
           const hidden = tiered.hiddenTotal + unmappedCount
           const word = cellWordOf(cell.dateKey)
+          const marks = cellMarksOf(cell.dateKey, cell.items)
+          // 橘条＝一级指标 **或** 期权交割；一天只有一条，两个条件撞同一天也不叠两条。
+          const bar = marks.tierOne || marks.expiry
+          /**
+           * 描边和橘条**读屏听不到**，所以每格补一句视觉隐藏文本。**不盖 `aria-label`**：
+           * 那会把日期号与事件名从可访问名里抹掉，这一格就只剩一句「期权交割」。
+           */
+          const markText = [
+            ...(marks.tierOne ? [text.minicalMarks.tierOne] : []),
+            ...(marks.expiry ? [text.minicalMarks.expiry] : [])
+          ].join(' ')
           return <button className="mk-minical__day" type="button" key={`${rowIndex}-${cell.dateKey}`}
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
+            {...(marks.holiday ? { 'data-holiday-marker': 'true' } : {})}
+            {...(bar ? { 'data-cell-bar': 'true' } : {})}
             onClick={() => onSelectDay(cell.dateKey)}>
             {/* 日期行是一行 flex：日期号、那天的短词、右上角 `+N` 三样依次排开。
                 角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项
@@ -250,6 +301,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
                   : text.minicalMore.replace('{count}', String(hidden))}
               </span> : null}
             </span>
+            {markText === '' ? null : <span className="mk-mcell__mark" data-cell-marks>{markText}</span>}
             {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>
               <i className={`mk-mdot mk-mdot--${item.state}`} />
               {/* 国家在名字前、次级色紧挨名字；只有国名会被截，事件名不截。 */}

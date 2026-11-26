@@ -139,7 +139,11 @@ export const macroIndicatorDrawerText = {
     sourceFred: 'FRED',
     minicalMonth: '{year} 年 {month} 月',
     minicalTitle: '发布日历',
-    minicalLegend: { done: '已发布', todo: '待发布', today: '今天' },
+    // 图例多两格（界面设计 2026-11-26 定稿）：红框＝节假日、下缘橘条＝一级指标发布或期权交割。
+    // 没有图例读者只能猜这两种框线什么意思。
+    minicalLegend: { done: '已发布', todo: '待发布', today: '今天', holiday: '节假日', bar: '一级指标 / 期权交割' },
+    // 描边与橘条读屏听不到：每格补一句视觉隐藏文本，跟着日期的可访问名一起读。
+    minicalMarks: { tierOne: '一级指标发布', expiry: '期权交割' },
     minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
     minicalNoData: '暂无日程数据',
     // 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。
@@ -361,7 +365,8 @@ export const macroIndicatorDrawerText = {
     sourceFred: 'FRED',
     minicalMonth: '{month}/{year}',
     minicalTitle: 'release calendar',
-    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today' },
+    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today', holiday: 'Holiday', bar: 'Tier 1 / expiry' },
+    minicalMarks: { tierOne: 'Tier 1 release', expiry: 'Options expiry' },
     minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
     minicalNoData: 'No calendar data yet',
     minicalMore: '+{count}',
