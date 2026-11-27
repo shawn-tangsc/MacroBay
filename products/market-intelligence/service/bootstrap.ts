@@ -306,7 +306,6 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   )
   const marketCalendar = composeStoredManualCalendar({ storage: macroCalendarBackend.storage,
     archive: intelligenceModule.macroCalendarEvidenceArchive, evidenceReady: intelligenceModule.macroCalendarEvidenceReady,
-    // 读者自己填的「市场预期 / 公布值」：市场观测投影那一处生效，与写入共用同一份同步视图。
     valueOverrides: macroCalendarBackend.valueOverrides,
     requestGovernanceQueue: intelligenceModule.requestGovernanceQueue,
     readEnabledFeeds: readEnabledCalendarFeeds,

@@ -26,6 +26,7 @@ import type {
 } from './queryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { assessMarketCalendarSurprise } from '../../../contracts/macro/marketCalendarSurprise'
+import { calendarFactMetricNames } from '../../../contracts/macro/calendarReaderEnteredFacts'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {
@@ -377,28 +378,21 @@ export function projectMacroCalendar(
     add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
     if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
     if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
-    // 来源即指标名（技术方案 v2 §5）：读者的数**替代**原指标，值只出现一次，不并列。
-    const readerActual = event.valueSources?.actual === 'manual'
-    const readerConsensus = event.valueSources?.consensus === 'manual'
-    if (event.actual) add(readerActual ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredActual : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.actual, event.actual.displayValue, event.actual.unit ?? null)
+    // 来源即指标名（v2 §5）：读者的数换名字，不并列（判据在 `calendarFactMetricNames` 一处）。
+    const names = calendarFactMetricNames(event.valueSources)
+    if (event.actual) add(names.actual, event.actual.displayValue, event.actual.unit ?? null)
     if (event.previous) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.previous, event.previous.displayValue, event.previous.unit ?? null)
-    if (event.consensus) add(readerConsensus ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredConsensus : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
+    if (event.consensus) add(names.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
     const surprise = assessMarketCalendarSurprise(event.actual, event.consensus)
     if (surprise.presentation) {
-      add(readerActual || readerConsensus ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredSurprise : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.surprise, surprise.presentation.value, surprise.presentation.unit)
+      add(names.surprise, surprise.presentation.value, surprise.presentation.unit)
     } else if (event.actual && event.consensus) {
       // Both sides exist but no displayable difference can be computed (unit form or a zero
       // denominator). A scheduled event with an expectation is not this case: it has no actual yet.
       caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.providerSurpriseNotComparable)
     }
     if (event.consensusState === 'unavailable') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable)
-    /**
-     * 读者自己填的数进来时挂一条 caveat：它既不是官方发布，也不是市场共识。优先级已在查询服务里
-     * 判完（`valueSources` 是那份视图的结论），这里只读它，不重新判。
-     */
-    if (event.valueSources?.actual === 'manual' || event.valueSources?.consensus === 'manual') {
-      caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue)
-    }
+    if (names.readerEntered) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue)
     for (const eventCaveat of event.caveats) caveats.add(eventCaveat)
   }
   if (factCount === 0) {

@@ -60,10 +60,7 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   /** Both values exist but no displayable difference can be computed (unit form or zero denominator). */
   providerSurpriseNotComparable: 'provider-surprise-not-comparable',
   macroCalendarQueryNotWired: 'macro-calendar-query-not-wired',
-  /**
-   * 这条日历事实里的数值是**读者自己录入**的：不是官方发布，也不是市场共识。事实照常进包（读者填它
-   * 就是为了让预期差成立），但引用时必须说明来源，且不得拿它描述「市场预期」。
-   */
+  /** 这个上下文里有读者自填的数值（汇总一句；逐条来源由 `reader-entered-*` 指标名承担）。 */
   readerEnteredValue: 'reader-entered-value',
   /**
    * The Nasdaq 100 row's preferred instrument is a cash index: it prints only inside the US cash
@@ -137,11 +134,7 @@ export const MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS = Object.freeze({
   // (`pp` or `relative-percent`), so a conclusion can cite the surprise instead of subtracting
   // two display strings it cannot compare.
   surprise: 'surprise',
-  /**
-   * 来源即指标名（技术方案 v2 §5）：值来自读者自己录入时，**替代** `actual` / `consensus` / `surprise`
-   * 三个名字，而不是并列再加一条（值只出现一次）。模型据此逐条判得出「这个数是谁给的」——
-   * 只挂一条上下文级 caveat 做不到这一点，那会让它分不清哪一条是读者填的。
-   */
+  /** 来源即指标名（v2 §5）：读者的数**替代** `actual` / `consensus` / `surprise`，值只出现一次。 */
   readerEnteredActual: 'reader-entered-actual',
   readerEnteredConsensus: 'reader-entered-consensus',
   readerEnteredSurprise: 'reader-entered-surprise'
