@@ -1,0 +1,209 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+/**
+ * 日历发布的「待跑表」（口径见 `docs-private/iterations/0.4.6-日历发布分析口径-20261127.md` §3.6）。
+ *
+ * 五列，不是四列：`status` 是闭集，**跳过理由不能混进状态**（那就成了自由文本），另起 `skip_reason`。
+ * 四列本体是身份与时刻：`release_key`（`event_key|period_key|first_scheduled_date`）、`phase`、
+ * `due_at`、`status`；唯一约束 `unique(release_key, phase)`，写入 `insert or ignore`——
+ * `due_at` 由发布时刻算出来，update 它等于改历史，所以不做 upsert。
+ *
+ * 两行**在发布时一起写**（initial 与 review）：首份失败或被跳过时，读者该看到「那份没跑」，
+ * 而不是「没有那份」。复盘真跑的前提仍是首份跑过，这条由扫描方在入队前判。
+ *
+ * 这个模块只碰这张表：判窗是纯函数，扫描方（`@platform/jobs` 的一分钟 interval）只调它。
+ */
+
+export const marketCalendarAnalysisPhases = ['initial', 'review'] as const
+export type MarketCalendarAnalysisPhase = typeof marketCalendarAnalysisPhases[number]
+
+export const marketCalendarAnalysisDueStatuses = ['pending', 'queued', 'done', 'skipped'] as const
+export type MarketCalendarAnalysisDueStatus = typeof marketCalendarAnalysisDueStatuses[number]
+
+/** 跳过理由闭集：只有「窗口过了」与「源关了」两种，其余一律不许写进来。 */
+export const marketCalendarAnalysisSkipReasons = ['window-expired', 'source-disabled'] as const
+export type MarketCalendarAnalysisSkipReason = typeof marketCalendarAnalysisSkipReasons[number]
+
+export const marketCalendarAnalysisDuePolicy = Object.freeze({
+  /** 首份：发布后多久开跑（+15 分钟）。 */
+  initialDelayFromReleaseMs: 15 * 60 * 1_000,
+  /** 复盘：发布后 60 分钟那份（**从发布算**，不是从首份算——口径 §4「+60 分钟及更后由复盘补」）。 */
+  reviewDelayFromReleaseMs: 60 * 60 * 1_000,
+  /** 过了这个窗口就不补：晚三小时的「事件反应」会变成事后回顾，容易写反。 */
+  windowMs: 2 * 60 * 60 * 1_000
+})
+
+const table = 'mi_market_calendar_analysis_due'
+
+export type MarketCalendarAnalysisDueRow = Readonly<{
+  releaseKey: string
+  phase: MarketCalendarAnalysisPhase
+  dueAt: string
+  status: MarketCalendarAnalysisDueStatus
+  skipReason?: MarketCalendarAnalysisSkipReason
+}>
+
+const createTableSql = `CREATE TABLE IF NOT EXISTS ${table} (
+  release_key TEXT NOT NULL,
+  phase TEXT NOT NULL,
+  due_at TEXT NOT NULL,
+  status TEXT NOT NULL,
+  skip_reason TEXT,
+  PRIMARY KEY (release_key, phase)
+)`
+
+/** 身份键的唯一实现：三段缺一不写（拼一个不完整的身份，等于把两场发布合成一场）。 */
+export function marketCalendarAnalysisReleaseKey(input: Readonly<{
+  eventKey: string
+  periodKey: string
+  firstScheduledDate: string
+}>): string {
+  const parts = [input.eventKey, input.periodKey, input.firstScheduledDate].map((part) => part.trim())
+  if (parts.some((part) => part === '')) throw new Error('market-calendar-analysis-release-key:empty-part')
+  return parts.join('|')
+}
+
+export type DueDecision =
+  | Readonly<{ action: 'wait' }>
+  | Readonly<{ action: 'enqueue' }>
+  | Readonly<{ action: 'skip'; reason: MarketCalendarAnalysisSkipReason }>
+
+/**
+ * 到点没有、过窗没有。**两端同一侧比较**：一边 `<` 一边 `<=` 会在两次扫描之间留下
+ * 「既没跑也没记」的空档，所以到点用 `>=`、过窗也用 `>=`（整点算过窗）。
+ */
+export function decideDueAction(input: Readonly<{
+  status: MarketCalendarAnalysisDueStatus
+  dueAt: string
+  now: string
+  sourceEnabled?: boolean
+}>): DueDecision {
+  if (input.status === 'done' || input.status === 'skipped') return { action: 'wait' }
+  if (input.sourceEnabled === false) return { action: 'skip', reason: 'source-disabled' }
+  const nowMs = Date.parse(input.now)
+  const dueMs = Date.parse(input.dueAt)
+  if (Number.isNaN(nowMs) || Number.isNaN(dueMs)) return { action: 'wait' }
+  if (nowMs >= dueMs + marketCalendarAnalysisDuePolicy.windowMs) return { action: 'skip', reason: 'window-expired' }
+  if (nowMs >= dueMs) return { action: 'enqueue' }
+  return { action: 'wait' }
+}
+
+/**
+ * 复盘能不能开：**先跑过首份才有「跟谁比」**。
+ *
+ * 首份被跳过（源关了 / 过窗）或还没跑完时，复盘不许入队——但也不许凭空消失：等到它自己的窗口
+ * 也过完，就按同一套闭集理由记 `skipped`，读者看到的是「那份没跑」。
+ * 这里不新造第三个理由：`window-expired` 说的就是「到该跑的时候，该在的东西不在」。
+ */
+export function decideReviewAction(input: Readonly<{
+  reviewStatus: MarketCalendarAnalysisDueStatus
+  reviewDueAt: string
+  initialStatus: MarketCalendarAnalysisDueStatus
+  now: string
+  sourceEnabled?: boolean
+}>): DueDecision {
+  const base = decideDueAction({
+    status: input.reviewStatus,
+    dueAt: input.reviewDueAt,
+    now: input.now,
+    ...(input.sourceEnabled === undefined ? {} : { sourceEnabled: input.sourceEnabled })
+  })
+  if (base.action === 'skip') return base
+  if (input.initialStatus === 'done') return base
+  if (input.initialStatus === 'skipped') return { action: 'skip', reason: 'window-expired' }
+  // 首份还在排队里：复盘等它。等过了自己的窗口还等不到，就记 skipped（上面那个 base 已经处理边界）。
+  return { action: 'wait' }
+}
+
+export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
+  let prepared = false
+  const ensure = () => {
+    if (prepared) return
+    database.exec(createTableSql)
+    prepared = true
+  }
+
+  return {
+    /**
+     * 发布时写两行（initial 与 review）。`insert or ignore`：同一场发布重复采集只算一次，
+     * 已存在的行一个字都不改——`due_at` 是历史。
+     */
+    insertRelease(input: Readonly<{
+      releaseKey: string
+      /** 发布时刻（ISO）。两行都由它算出来。 */
+      releasedAt: string
+    }>): readonly MarketCalendarAnalysisDueRow[] {
+      ensure()
+      const releaseMs = Date.parse(input.releasedAt)
+      if (Number.isNaN(releaseMs)) throw new Error('market-calendar-analysis-due:invalid-release-time')
+      const statement = database.prepare(
+        `INSERT OR IGNORE INTO ${table} (release_key, phase, due_at, status) VALUES (?, ?, ?, 'pending')`
+      )
+      const rows: MarketCalendarAnalysisDueRow[] = []
+      for (const phase of marketCalendarAnalysisPhases) {
+        const delay = phase === 'initial'
+          ? marketCalendarAnalysisDuePolicy.initialDelayFromReleaseMs
+          : marketCalendarAnalysisDuePolicy.reviewDelayFromReleaseMs
+        const dueAt = new Date(releaseMs + delay).toISOString()
+        statement.run(input.releaseKey, phase, dueAt)
+        rows.push({ releaseKey: input.releaseKey, phase, dueAt, status: 'pending' })
+      }
+      return rows
+    },
+
+    /** 这一场这一阶段的那一行（读不到就是没写过，不拿别的阶段顶）。 */
+    read(releaseKey: string, phase: MarketCalendarAnalysisPhase): MarketCalendarAnalysisDueRow | undefined {
+      ensure()
+      const row = database.prepare(
+        `SELECT release_key, phase, due_at, status, skip_reason FROM ${table} WHERE release_key = ? AND phase = ?`
+      ).get(releaseKey, phase) as Record<string, unknown> | undefined
+      return row === undefined ? undefined : toRecord(row)
+    },
+
+    /** 一分钟扫描：只捞「还没跑」的行，按到点时刻升序（先到先跑）。 */
+    listOpen(limit = 50): readonly MarketCalendarAnalysisDueRow[] {
+      ensure()
+      const rows = database.prepare(
+        `SELECT release_key, phase, due_at, status, skip_reason FROM ${table}
+         WHERE status IN ('pending', 'queued') ORDER BY due_at ASC LIMIT ?`
+      ).all(limit) as unknown as Array<Record<string, unknown>>
+      return rows.map(toRecord)
+    },
+
+    markQueued(releaseKey: string, phase: MarketCalendarAnalysisPhase): void {
+      ensure()
+      database.prepare(
+        `UPDATE ${table} SET status = 'queued' WHERE release_key = ? AND phase = ? AND status = 'pending'`
+      ).run(releaseKey, phase)
+    },
+
+    markDone(releaseKey: string, phase: MarketCalendarAnalysisPhase): void {
+      ensure()
+      database.prepare(`UPDATE ${table} SET status = 'done' WHERE release_key = ? AND phase = ?`).run(releaseKey, phase)
+    },
+
+    /** 跳过只认闭集理由；写入时把 `skip_reason` 与 `status` 一起改，不留「skipped 但没理由」的行。 */
+    markSkipped(releaseKey: string, phase: MarketCalendarAnalysisPhase, reason: MarketCalendarAnalysisSkipReason): void {
+      ensure()
+      database.prepare(
+        `UPDATE ${table} SET status = 'skipped', skip_reason = ? WHERE release_key = ? AND phase = ?`
+      ).run(reason, releaseKey, phase)
+    }
+  }
+}
+
+export type MarketCalendarAnalysisDueTable = ReturnType<typeof createMarketCalendarAnalysisDueTable>
+
+function toRecord(row: Record<string, unknown>): MarketCalendarAnalysisDueRow {
+  const status = String(row.status) as MarketCalendarAnalysisDueStatus
+  const skipReason = row.skip_reason === null || row.skip_reason === undefined
+    ? undefined
+    : String(row.skip_reason) as MarketCalendarAnalysisSkipReason
+  return {
+    releaseKey: String(row.release_key),
+    phase: String(row.phase) as MarketCalendarAnalysisPhase,
+    dueAt: String(row.due_at),
+    status,
+    ...(skipReason === undefined ? {} : { skipReason })
+  }
+}
