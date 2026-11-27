@@ -520,7 +520,8 @@ describe('两个自绘层：后开在上', () => {
   const agentAside = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer]')!
   const agentScrim = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer-scrim]')
   const detailPanel = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-drawer')
-  const detailSlot = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout__panes')?.getAttribute('data-detail-layer')
+  const detailSlot = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout')?.getAttribute('data-detail-layer')
+  const readCss = () => readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
   // 窄档里详情只有一条入口：抽屉里那张结论卡（时间线列表挂在时间线抽屉里）。点卡身＝开详情。
   const settle = async (until: () => boolean) => {
     for (let tick = 0; tick < 12 && !until(); tick += 1) { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
@@ -554,6 +555,48 @@ describe('两个自绘层：后开在上', () => {
     expect(agentAside(container).getAttribute('data-open')).toBe('true')
     expect(agentAside(container).getAttribute('data-layer')).toBe('above')
     expect(detailSlot(container)).toBe('below')
+  })
+
+  it('详情不在 inert 子树里：抽屉开着时它仍可点（它挂在布局根上，不进 `__panes`）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    // 抽屉开着时 `__panes` 整层 inert（遮罩压着它）。
+    expect(container.querySelector('.mi-analysis-dashboard-layout__panes')!.hasAttribute('inert')).toBe(true)
+    await openDetailFromCard(container)
+    const panel = detailPanel(container)!
+    expect(panel).not.toBeNull()
+    // 详情自己不能在 inert 子树里，否则 z 再高也点不动——这正是 2026-11-27 真机的那一条。
+    expect(panel.closest('[inert]')).toBeNull()
+    // 而且它确实是布局根的直接孩子（不是从看板里挂出来的）。
+    expect(panel.parentElement?.classList.contains('mi-analysis-dashboard-layout')).toBe(true)
+  })
+
+  it('槽位挂在布局根上，而且命中的就是样式表里那个祖先类', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    await openDetailFromCard(container)
+    const host = container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout')!
+    // 样式表里的选择器是 `.mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer`：
+    // 属性挂在根上才命中；挂在 `__panes` 上时那条规则整条不生效（上一版就是这样，槽位等于没写）。
+    expect(host.getAttribute('data-detail-layer')).toBe('above')
+    expect(host.querySelector('.mi-analysis-drawer')).not.toBeNull()
+    const css = readCss()
+    expect(css).toContain(".mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer")
+    expect(css).not.toContain(".mi-analysis-dashboard-layout__panes[data-detail-layer")
+    expect(css).not.toContain(".mi-analysis-dashboard-layout__dashboard[data-detail-layer")
+  })
+
+  it('反向：抽屉在上时，一次 Esc 只关抽屉（详情让位），第二下才关详情', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await openDetailFromCard(container)
+    expect(detailPanel(container)).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    expect(agentAside(container).getAttribute('data-open')).toBe('true')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(agentAside(container).getAttribute('data-open')).toBe('false')
+    expect(detailPanel(container)).not.toBeNull()
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(detailPanel(container)).toBeNull()
   })
 
   it('Esc 只关最上面那层：先关详情，第二下才关抽屉', async () => {
