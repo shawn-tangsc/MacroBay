@@ -209,7 +209,10 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
           if (value.timeline.eventGroupId !== run.eventGroupId || value.timeline.analysisRunId !== run.id || value.timeline.summaryRef !== value.summary.id) throw new Error('analysis-timeline-reference-invalid')
           insertTimeline(database, value.timeline)
         }
-        if (value.recordGroupPointer !== false) {
+        // 组指针（首屏读它）只由**首次分析**推进：复盘与修正的摘要写进库里、
+        // 时间轴单独一行，但**不许成为 current**——否则读者打开看到的是「跟首份比变了什么」，
+        // 而事件结论被悄悄换掉了（2026-11-27 定，见 0.4.6 日历发布分析口径 §3.5）。
+        if (value.recordGroupPointer !== false && run.analysisPhase === 'initial') {
           const current = database.prepare('select current_summary_id from mi_analysis_event_groups where id = ?').get(run.eventGroupId) as Row | undefined
           const currentSummaryId = typeof current?.current_summary_id === 'string' ? current.current_summary_id : null
           const currentSummary = currentSummaryId ? database.prepare('select version,created_at from mi_analysis_summaries where id = ?').get(currentSummaryId) as Row | undefined : undefined

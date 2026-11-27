@@ -233,6 +233,39 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
+  it('keeps the first-screen pointer on the initial run when a review run publishes', () => {
+    /* 复盘是「跟首份比变了什么」，不是事件结论：它的摘要照样入库、时间轴单独一行，
+       但**不许成为 current**——首屏读的是 `current_summary_id`（2026-11-27 定）。 */
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
+    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
+    expect(repository.claimRun('mi-ar-0001', later)).toBe(true)
+    repository.commitSuccessfulAnalysis({
+      runId: 'mi-ar-0001', summary: summary('mi-as-0001', 'mi-ar-0001', 'mi-eg-0001', 1), predictions: []
+    })
+    expect(repository.getEventGroup('mi-eg-0001')?.currentSummaryId).toBe('mi-as-0001')
+
+    const reviewAt = '2026-09-25T09:30:00.000Z'
+    repository.enqueueRun({
+      ...run('mi-ar-0002', 'mi-eg-0001', 'mi-es-A1', 'key-2'),
+      analysisPhase: 'review', queuedAt: reviewAt
+    })
+    expect(repository.claimRun('mi-ar-0002', reviewAt)).toBe(true)
+    // 版本更高、时刻更晚——按旧规则会顶掉首屏，这正是要挡的。
+    repository.commitSuccessfulAnalysis({
+      runId: 'mi-ar-0002',
+      summary: { ...summary('mi-as-0002', 'mi-ar-0002', 'mi-eg-0001', 2), createdAt: reviewAt },
+      predictions: []
+    })
+
+    expect(repository.getEventGroup('mi-eg-0001')?.currentSummaryId).toBe('mi-as-0001')
+    // 复盘那份没被丢掉：摘要与运行都在库里，时间轴能拿到。
+    expect(repository.getSummary('mi-as-0002')?.version).toBe(2)
+    expect(repository.getRun('mi-ar-0002')?.status).toBe('succeeded')
+    repository.close()
+  })
+
   it('rolls back all success side effects for an invalid prediction and preserves the pointer', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     repository.appendEventGroup(group())
