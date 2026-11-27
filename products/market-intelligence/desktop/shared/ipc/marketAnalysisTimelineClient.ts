@@ -103,6 +103,11 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * 缺席只意味着这屏不显示「因为什么触发」，不能连累整张详情。
      */
     triggerKey?: string
+    /**
+     * 复盘/修正那一屏的「首份完成时刻」（服务端算好）。
+     * 缺席＝服务端还没带这一列或首份没跑成，此时只写「本次为复盘」，不编时间。
+     */
+    initialRunCompletedAt?: string
     /** Structured "what changed" for this run's snapshot; null when unavailable. */
     change: MarketAnalysisChangeView | null
   }>

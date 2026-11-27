@@ -66,6 +66,23 @@ describe('the trigger origin line', () => {
     expect(trigger.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('tells a review apart from the first run instead of repeating the trigger', () => {
+    /* 复盘与首份是同一次触发（`triggerKey` 一样），照旧印触发来源就会两屏一模一样；
+       用户看不出自己在看第二份。复盘那行写「本次为复盘 · 首份 …」，时间由服务端算好带来。 */
+    const base = detail({})
+    render({ ...base, run: { ...base.run, analysisPhase: 'review', initialRunCompletedAt: '2026-10-04T01:30:00.000Z' } })
+    const line = host.querySelector('.mi-analysis-conclusion__trigger')!
+    expect(line.textContent).toContain('本次为复盘')
+    expect(line.textContent).toContain('首份')
+    expect(line.textContent).not.toContain('触发来源')
+  })
+
+  it('does not invent a first-run time when the service did not send one', () => {
+    const base = detail({})
+    render({ ...base, run: { ...base.run, analysisPhase: 'review' } })
+    expect(host.querySelector('.mi-analysis-conclusion__trigger')!.textContent).toBe('本次为复盘')
+  })
+
   it('is a line of text, not a control: no button, no link, no expander', () => {
     render(detail({}))
     const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!

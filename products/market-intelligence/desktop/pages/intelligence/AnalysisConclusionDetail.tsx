@@ -63,6 +63,8 @@ export type AnalysisDetailText = Readonly<{
     unknown: string
     category: Readonly<Record<TriggerOriginCategory, string>>
     detail: Readonly<Record<TriggerOriginDetail, string>>
+    /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
+    review: Readonly<{ label: string; firstPrefix: string }>
   }>
   /** Localized labels for the controlled direction vocabulary. */
   conclusionDirection: Readonly<{ label: string } & Record<AnalysisConclusionDirection, string>>
@@ -124,6 +126,19 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
    * 旧记录没有这个字段：不标注、不猜、不写「语言未知」——那就是噪声。语言一致时也不标注。
    */
   const triggerOrigin = triggerOriginOf(detail.run.triggerKey)
+  /**
+   * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
+   *
+   * 复盘与首份是同一次触发（`triggerKey` 一样），照旧印触发来源就会两屏一模一样，读者看不出
+   * 自己在看第二份。首份时刻由服务端算好带来；没带就只写「本次为复盘」，不编时间。
+   */
+  const phaseLine = detail.run.analysisPhase === 'review'
+    ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
+    : triggerOrigin === undefined
+      ? undefined
+      : triggerOrigin.category === 'unknown'
+        ? text.triggerOrigin.unknown
+        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}`
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,
@@ -166,11 +181,7 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
       </header>
       {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
           不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
-      {triggerOrigin === undefined ? null : <p className="mi-analysis-conclusion__trigger">
-        {triggerOrigin.category === 'unknown'
-          ? text.triggerOrigin.unknown
-          : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}`}
-      </p>}
+      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}
