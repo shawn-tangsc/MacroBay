@@ -6,6 +6,7 @@ import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
 import { marketCalendarCountryNames } from './marketCalendarDisplayNameTables'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings'
+import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -142,5 +143,18 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
 /** 一批行 → 事件数组：**一行都不丢**（名字缺失时退回码本身，见上面的回退链）。 */
 export function standardRowsToMarketEvents(rows: readonly StandardMonthRow[], context: StandardEventContext):
   readonly MarketCalendarEvent[] {
-  return rows.map((row) => standardRowToMarketEvent(row, context))
+  /**
+   * **登记为「没有官方腿」的码不进日历**（用户 2026-11-27 判窗口）。
+   *
+   * 同一次发布被拆成两条码：季调码有官方值（BEA 就发季调），未季调那条码没有任何来源、**永远补不上**。
+   * 一条永远补不上的行占着日历（尤其占一级指标的位置）不是在如实报告，是把「我们没有这条来源」
+   * 画成了「这条指标没有值」——读者拿它跟卡片上的 3.3% 比，只会以为数据丢了。
+   *
+   * 判据只读登记表（`metricDeclaredWithoutOfficialLeg`），这里不列码：撤掉登记，这一行立刻回到日历。
+   * **不是静默消失**：码仍在这次发布的分组里（详情「覆盖指标」逐条列出），登记表里也写明了为什么没有、
+   * 怎么解——读者从发布详情仍能查到它，只是不再让它冒充一条可以看的日程。
+   */
+  return rows
+    .filter((row) => !(row.identityKind === 'code' && metricDeclaredWithoutOfficialLeg(row.metricKey)))
+    .map((row) => standardRowToMarketEvent(row, context))
 }

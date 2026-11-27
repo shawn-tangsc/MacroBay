@@ -189,3 +189,15 @@ export function metricsDeclaredWithoutOfficialLeg(): readonly string[] {
     .filter((exception) => exception.kind === 'no-official-leg')
     .map((exception) => exception.metricKey)
 }
+
+/**
+ * 这一格是不是**登记在案的「永远补不上」**（`no-official-leg`）。
+ *
+ * 判据只有登记表这一处，消费方（日历筛行）不另抄一份码表：撤掉一条登记，那一行立刻回到日历里，
+ * 这正是那条判据要能成立的形状（Chief 2026-11-27：撤掉登记用例必须红）。
+ */
+const declaredWithoutOfficialLeg: ReadonlySet<string> = new Set(metricsDeclaredWithoutOfficialLeg())
+
+export function metricDeclaredWithoutOfficialLeg(metricKey: string): boolean {
+  return declaredWithoutOfficialLeg.has(metricKey)
+}

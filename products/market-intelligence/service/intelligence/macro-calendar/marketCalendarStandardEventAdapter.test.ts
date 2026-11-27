@@ -41,6 +41,47 @@ const context = {
   }
 }
 
+/**
+ * **登记为「没有官方腿」的码不进日历**（用户 2026-11-27 判窗口）。
+ *
+ * 11-25 那天同一场 BEA 发布在库里是两条码：季调那条有值（3.3 / 3.8 / 0.3），未季调那条（登记在
+ * `coreIndicatorOfficialLegExceptions`）没有任何来源、永远补不上，却一直占着日历一级指标的位置。
+ * 读者把它跟卡片上的 3.3% 一比，只会以为数据丢了。
+ *
+ * 判据必须来自登记表：**撤掉那条登记，这个用例就得红**（那一行会重新变成一条日程）。
+ * 反过来也不许静默消失——码仍留在这次发布的分组里（详情「覆盖指标」），登记表里写着为什么、怎么解。
+ */
+describe('没有官方来源的码不占日历位置', () => {
+  const pceRows = (database: DatabaseSync): void => {
+    for (const [metricKey, values] of [
+      ['US.CORE_PCE.SA.YOY', '{"actual":"3.3%"}'],
+      ['US.CORE_PCE.NSA.YOY', '{}']
+    ] as const) {
+      upsertCalendarStandardRow(database, {
+        ...base, metricKey, periodKey: '2026-10', scheduledDate: '2026-11-25',
+        scheduledAt: '2026-11-25T13:30:00.000Z', valuesJson: values,
+        valueState: values === '{}' ? 'missing' : 'present'
+      })
+    }
+  }
+
+  it('drops the registered no-source code from the day while keeping its valued sibling', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    pceRows(database)
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-11' }), context)
+    expect(events.map((event) => event.eventNameKey)).toEqual(['US.CORE_PCE.SA.YOY'])
+  })
+
+  /** 同一个适配器也服务事件码与源内身份行：这两类不受登记表影响（登记表里只有指标码）。 */
+  it('leaves event rows and source-identity rows alone', () => {
+    const database = seed()
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-11' }), context)
+    expect(events.map((event) => event.eventNameKey)).toContain('evt.central-bank-speech')
+    expect(events.some((event) => event.eventNameKey === undefined)).toBe(true)
+  })
+})
+
 describe('0xRouter 三路：来源认得出、国家名算得出（2026-11-16）', () => {
   it('经济指标行 → 它那一路的 feed id，不再落 `unspecified`；国家名两种写法都认', () => {
     const database = new DatabaseSync(':memory:')
