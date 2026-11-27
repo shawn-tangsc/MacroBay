@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
-import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues } from './marketCalendarHistoricalValueFill'
+import { fillHistoricalReleaseValues, reconcileReleaseSeriesValues, repairNumericAdmission } from './marketCalendarHistoricalValueFill'
 
 const now = '2026-11-25T14:10:00.000Z'
 
@@ -35,6 +35,11 @@ const rowOf = (database: DatabaseSync, metricKey: string, periodKey = '2026-09')
     { status: string; values_json: string; observed_at: string }
   return { ...row, values: JSON.parse(row.values_json) as Record<string, string> }
 }
+
+/** 数值列：跨期比较只能读它——展示串两种写法（`3.3%` 与 `3.14243`）不能直接相减。 */
+const numericOf = (database: DatabaseSync, metricKey: string, periodKey = '2026-09') =>
+  JSON.parse(String((database.prepare(`select numeric_json from mi_calendar_events where metric_key = ? and period_key = ?`)
+    .get(metricKey, periodKey) as { numeric_json: string | null }).numeric_json)) as Record<string, unknown> | null
 
 describe('发布落地后的序列对齐（用户 2026-11-25 报卡片数据不对）', () => {
   it('revised official value overwrites the stored one and leaves an audit row', async () => {
@@ -101,6 +106,24 @@ describe('发布落地后的序列对齐（用户 2026-11-25 报卡片数据不�
     })
     // 9 月的年率按修订后的数覆盖。
     expect(rowOf(database, 'US.PCE.SA.YOY').values.actual).toBe('3.66925')
+  })
+
+  /**
+   * 回刷写的是**展示串**，数值列一直是空的：于是同一序列最新一期是 `3.3%`（BEA 官方行）、
+   * 被回刷的前几期是裸数 `3.14243`，而 `numeric_json` 只有前者可用——跨期比较取不到数
+   * （宏观事件分析师 2026-11-27 在库里量到的形态）。修的是写入端，展示串一个字节都不改。
+   */
+  it('回刷补进来的值同时写数值列：展示串保持源写法，比较读 numeric_json 能取到数', async () => {
+    const database = setup()
+    await reconcileReleaseSeriesValues(database, {
+      metricKeys: ['US.PCE.SA.YOY'],
+      nowMs: Date.parse(now),
+      readSeries: async () => new Map([['2026-09', '3.66925']])
+    })
+    expect(rowOf(database, 'US.PCE.SA.YOY').values.actual).toBe('3.66925')
+    expect(numericOf(database, 'US.PCE.SA.YOY')).toMatchObject({
+      state: 'available', unit: 'percent', values: { actual: 3.66925 }
+    })
   })
 
   it('is idempotent: the second pass reports unchanged and writes nothing', async () => {
@@ -172,5 +195,83 @@ describe('补值与回刷走同一个写入端（架构师 2026-11-25）', () =>
     expect(values.actual).toBe('3.66925')
     // 整块替换会把这格抹掉；走唯一写入端（json_patch 语义）必须留着。
     expect(values.previous).toBe('3.5')
+  })
+
+  /**
+   * 补值只写 `values_json` 时，数值列停在写入方留下的 `missing`：行上明明有 0.29252，
+   * 任何「与预期/与前值比」都会判成不可比（宏观事件分析师 2026-11-27 在库里量到的形态）。
+   */
+  it('补值补进来的 actual 同时写数值列：行上不再「有值但没准入」', async () => {
+    const database = setup()
+    upsertCalendarStandardRow(database, {
+      ...published('US.CORE_PCE.SA.YOY', '2026-09', '2026-10-29', ''),
+      status: 'backfilling', valuesJson: '{}',
+      numericJson: JSON.stringify({ v: 1, state: 'missing', parserVersion: 'calendar-numeric-v1' })
+    })
+    await fillHistoricalReleaseValues(database, {
+      today: '2026-11-25', nowMs: Date.parse(now),
+      readLatest: async (_metricKey, periodKey) => periodKey.startsWith('2026-09') ? { period: '2026-09', value: '3.66925' } : undefined
+    })
+    expect(rowOf(database, 'US.CORE_PCE.SA.YOY').values.actual).toBe('3.66925')
+    expect(numericOf(database, 'US.CORE_PCE.SA.YOY')).toMatchObject({
+      state: 'available', unit: 'percent', values: { actual: 3.66925 }
+    })
+  })
+})
+
+/**
+ * **数值列补齐**：写入端补上数值列之后，已经写进去的行不会再被写一次（回刷只在值变了时写），
+ * 于是「行上有值、数值列停在 missing/unparsed」的旧行会一直留着——0.29252 就是这一形态，
+ * 任何与预期/与前值的比较都会判成不可比。这一趟只补数值这一格。
+ */
+describe('数值列补齐（旧行只有展示串）', () => {
+  const onlyRow = (database: DatabaseSync, metricKey = 'US.CORE_PCE.SA.YOY') =>
+    database.prepare(`select values_json, numeric_json, observed_at, source_provider_id from mi_calendar_events
+      where metric_key = ?`).get(metricKey) as
+      { values_json: string; numeric_json: string | null; observed_at: string; source_provider_id: string }
+
+  const seed = (actual: string | undefined, numericJson?: string): DatabaseSync => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      ...published('US.CORE_PCE.SA.YOY', '2026-10', '2026-11-25', actual ?? ''),
+      status: actual === undefined ? 'backfilling' as const : 'published' as const,
+      valuesJson: actual === undefined ? '{}' : JSON.stringify({ actual }),
+      ...(numericJson === undefined ? {} : { numericJson })
+    })
+    return database
+  }
+
+  it('有展示串、数值列停在 missing 的行补成 available，值与时刻一个字节都不动', () => {
+    const database = seed('0.29252', JSON.stringify({ v: 1, state: 'missing', parserVersion: 'calendar-numeric-v1' }))
+    const before = onlyRow(database)
+    expect(repairNumericAdmission(database)).toEqual({ repaired: 1, skipped: 0 })
+    const after = onlyRow(database)
+    expect(JSON.parse(String(after.numeric_json))).toMatchObject({
+      state: 'available', unit: 'percent', values: { actual: 0.29252, }, decimals: { actual: 5 }
+    })
+    // 只补数值这一格：值、观测时刻、来源都不许跟着变。
+    expect(after.values_json).toBe(before.values_json)
+    expect(after.observed_at).toBe(before.observed_at)
+    expect(after.source_provider_id).toBe(before.source_provider_id)
+    // 幂等：第二趟没有可补的行。
+    expect(repairNumericAdmission(database)).toEqual({ repaired: 0, skipped: 0 })
+  })
+
+  it('展示串是占位（--）→ 不算修好，保持原来的 unparsed', () => {
+    const database = seed('--', JSON.stringify({ v: 1, state: 'unparsed', parserVersion: 'calendar-numeric-v1' }))
+    expect(repairNumericAdmission(database)).toEqual({ repaired: 0, skipped: 1 })
+    expect(onlyRow(database).numeric_json).not.toContain('available')
+  })
+
+  it('只有 previous/consensus 的行不碰：没有 actual 就没有可比之物', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      ...published('US.CORE_PCE.SA.YOY', '2026-10', '2026-11-25', ''),
+      status: 'backfilling', valuesJson: JSON.stringify({ previous: '3.1', consensus: '3.2' }),
+      numericJson: JSON.stringify({ v: 1, state: 'missing', parserVersion: 'calendar-numeric-v1' })
+    })
+    expect(repairNumericAdmission(database)).toEqual({ repaired: 0, skipped: 0 })
   })
 })

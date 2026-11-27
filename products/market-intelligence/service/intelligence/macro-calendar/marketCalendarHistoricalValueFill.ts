@@ -4,6 +4,8 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 import { calendarStandardTablePolicy, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 import { fredSeriesFor } from './fredIndicatorYoY'
 import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
+import { calendarNumericJsonFromSourceValues } from './marketCalendarNumericParse'
+import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
 import { officialExpansionMetricKeys, officialMetricKeyOfEvent } from './marketCalendarOfficialExpansionPolicy'
 import { normalizeOfficialPeriodKey } from './marketCalendarOfficialSourceRows'
 
@@ -141,6 +143,22 @@ function writeOfficialSeriesValue(database: DatabaseSync, target: Readonly<{
     incoming: { actual: value }, existingValues, fields: ['actual'],
     ...(value === undefined ? {} : { status: 'published' as const })
   })
+  /**
+   * **数值列与展示串同一笔写**（宏观事件分析师 2026-11-27 报的形态）。
+   *
+   * 这一端以前只写 `values_json`：补值补进来的 `0.29252` 有值，数值列却停在写入方留下的
+   * `missing`，于是「与预期/与前值比」一律判不可比。展示串一个字节不改——跨期比较读数值列。
+   *
+   * 只在**这一笔真的写了值**时算：被 `keep:absent-in-source` / `keep:zero-does-not-overwrite`
+   * 挡下的那一笔没有改值，数值列就该保持原样，否则会把没写进去的数报成可用。
+   */
+  const writtenValue = plan.decisions.actual === 'write' ? plan.values.actual : undefined
+  const numeric = (() => {
+    if (writtenValue === undefined) return undefined
+    const hint = calendarNumericUnitHintForMetricKey(target.metricKey)
+    return calendarNumericJsonFromSourceValues({ actual: { displayValue: writtenValue } },
+      hint === undefined ? undefined : { unit: hint })
+  })()
   upsertCalendarStandardRow(database, {
     countryCode: target.countryCode, metricKey: target.metricKey, periodKey: target.periodKey,
     scheduledDate: String(row.scheduled_date), firstScheduledDate: target.firstScheduledDate,
@@ -153,6 +171,7 @@ function writeOfficialSeriesValue(database: DatabaseSync, target: Readonly<{
     ...(row.importance === null ? {} : { importance: row.importance as 'high' | 'medium' | 'low' }),
     valueState: plan.valueState,
     valuesJson: JSON.stringify(plan.values),
+    ...(numeric === undefined ? {} : { numericJson: numeric.json }),
     sourceProviderId: String(row.source_provider_id), sourceEventId: String(row.source_event_id),
     parserVersion: String(row.parser_version), observedAt, firstSeenAt: String(row.first_seen_at)
   })
@@ -331,6 +350,54 @@ export async function reconcileReleaseSeriesValues(database: DatabaseSync, input
 }
 
 /** 启动入口：带迁移标记，只跑一次；失败不留半标记（与回放同一套语义）。 */
+export type NumericAdmissionRepairReport = Readonly<{ repaired: number; skipped: number }>
+
+/**
+ * **数值列补齐**：行上有展示串、数值列却停在 `missing` / `unparsed` / NULL。
+ *
+ * 为什么要单独一趟：写入端补上数值列之后，**已经写进去的行不会再被写一次**（回刷只在值变了时写），
+ * 所以「有值但不可比」的旧行会一直留着——0.29252 就是这一形态（宏观事件分析师 2026-11-27 量到）。
+ *
+ * 三条边界：
+ * 1. **只动 `numeric_json` 这一格**：`values_json` 一个字节不改，`observed_at` / 来源也不动
+ *    （这不是一次数据变更，只是把已有展示串记成数）；也因此不走 `upsertCalendarStandardRow`，
+ *    那条路会重写值、推进观测时刻。
+ * 2. **解不出就保持原状**：`--` 这类占位继续是 `unparsed`，计数上报，绝不写 0。
+ * 3. **幂等**：已经 `available` 的行不在候选里，第二趟 `repaired: 0`。
+ */
+export function repairNumericAdmission(database: DatabaseSync): NumericAdmissionRepairReport {
+  const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, values_json
+    from ${calendarStandardTablePolicy.eventsTable}
+    where row_kind = 'release'
+      and (numeric_json is null or (json_valid(numeric_json) and json_extract(numeric_json, '$.state') <> 'available'))
+      and json_valid(values_json)
+      and json_extract(values_json, '$.actual') is not null
+      and trim(cast(json_extract(values_json, '$.actual') as text)) <> ''`).all() as unknown as ReadonlyArray<{
+    country_code: string; metric_key: string; period_key: string; first_scheduled_date: string; values_json: string
+  }>
+  if (rows.length === 0) return { repaired: 0, skipped: 0 }
+  const update = database.prepare(`update ${calendarStandardTablePolicy.eventsTable} set numeric_json = ?
+    where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?`)
+  let repaired = 0
+  let skipped = 0
+  for (const row of rows) {
+    const display = (() => {
+      try {
+        const value = (JSON.parse(row.values_json) as { actual?: unknown }).actual
+        return typeof value === 'string' ? value : undefined
+      } catch { return undefined }
+    })()
+    if (display === undefined) { skipped += 1; continue }
+    const hint = calendarNumericUnitHintForMetricKey(row.metric_key)
+    const built = calendarNumericJsonFromSourceValues({ actual: { displayValue: display } },
+      hint === undefined ? undefined : { unit: hint })
+    if (built.state !== 'available') { skipped += 1; continue }
+    update.run(built.json, row.country_code, row.metric_key, row.period_key, row.first_scheduled_date)
+    repaired += 1
+  }
+  return { repaired, skipped }
+}
+
 export function ensureHistoricalValuesFilled(database: DatabaseSync, input: Readonly<{
   today: string
   nowMs: number
@@ -347,6 +414,12 @@ export function ensureHistoricalValuesFilled(database: DatabaseSync, input: Read
       // **判据是当前缺口**：还有「已过排期、没发布/没取消、`values_json` 里没有 actual」的行才跑。
       // 为 0 就直接返回——不扫描、不读官方序列。每期发布过期后都会落成 `missing` 终态，
       // 所以这个形状每天新来，标记挡着就永远补不上（团队规范「Backfills: Gap Or Marker」）。
+      // **数值列补齐在缺口判断之前**：那是另一笔欠账（行上有值、数值列没准入），
+      // 没有待补值的行时它照样该跑，否则旧行永远补不上（2026-11-27 宏观事件分析师报的形态）。
+      const numeric = repairNumericAdmission(database)
+      if (numeric.repaired > 0 || numeric.skipped > 0) {
+        console.warn(`[macro-calendar] 数值列补齐：补上 ${numeric.repaired} 行、保持原样 ${numeric.skipped} 行`)
+      }
       if (openReleaseRowsAwaitingValue(database, input.today).length === 0) return false
       const report = await fillHistoricalReleaseValues(database, input)
       console.warn(`[macro-calendar] 历史补值：扫描 ${report.scanned} 行、补上 ${report.filled} 行、跳过 ${JSON.stringify(report.skipped)}`)

@@ -85,6 +85,33 @@ export function officialLifecycleToReleaseStatus(state: MacroCalendarRevision['l
   return state === 'released' ? 'published' : state === 'scheduled' ? 'scheduled' : state === 'cancelled' ? 'cancelled' : 'unknown'
 }
 
+/** 一个码属于哪一族发布：`US.CORE_PCE.SA.YOY` → `US.CORE_PCE`。 */
+const releaseFamilyOfMetricKey = (metricKey: string): string => metricKey.split('.').slice(0, 2).join('.')
+
+/**
+ * **兄弟行写自己那一族的源内发布键**，不继承主行的。
+ *
+ * 一个事件键只属于一条序列：`US.PCE.2026-10` 是整体 PCE 的发布，核心 PCE 是另一条
+ * （BEA 分开发布，键是 `US.CORE_PCE.2026-10`）。展开时沿用主行键，修订表里就会出现
+ * 「核心那一行挂着整体的键」，按 `source_event_id` 追账会串到另一条序列
+ * （宏观事件分析师 2026-11-27 在 `mi_calendar_value_revisions` 上量到）。
+ *
+ * 规则只有一条：前缀取该码所属那一族的官方发布映射，尾巴照抄主行键——**不发明格式**。
+ * 拼不出同族前缀（例如 GDP 的 nowcast 码）就沿用主行键：宁可共用，不编一个不存在的发布。
+ */
+function siblingSourceEventId(metricKey: string, parentEventKey: string): string {
+  const family = releaseFamilyOfMetricKey(metricKey)
+  const mapping = macroCalendarReleaseValueMappings.find((candidate) => releaseFamilyOfMetricKey(candidate.metricKey) === family)
+  if (mapping === undefined) return parentEventKey
+  // 最长前缀优先：`US.GDP` 与将来可能出现的 `US.GDP_X` 不能靠数组顺序碰运气。
+  const parentMapping = [...macroCalendarReleaseValueMappings]
+    .sort((left, right) => right.eventKeyPrefix.length - left.eventKeyPrefix.length)
+    .find((candidate) => parentEventKey.startsWith(`${candidate.eventKeyPrefix}.`))
+  if (parentMapping === undefined) return parentEventKey
+  const tail = parentEventKey.slice(parentMapping.eventKeyPrefix.length + 1)
+  return tail === '' ? parentEventKey : `${mapping.eventKeyPrefix}.${tail}`
+}
+
 /** 一次官方月查询的结果 → 标准表的行（一家源一批，身份各算各的）。 */
 export function officialRevisionsToSourceRows(revisions: readonly MacroCalendarRevision[]) {
   const rows = revisions.flatMap((revision) => {
@@ -126,6 +153,8 @@ export function officialRevisionsToSourceRows(revisions: readonly MacroCalendarR
       .map((code) => {
         const hint = calendarNumericUnitHintForMetricKey(code)
         return { ...row, metricKey: code, periodKey: period, scheduledAt: row.scheduledAt,
+          // 兄弟行用自己的发布键，不继承主行的（见 `siblingSourceEventId`）。
+          sourceEventId: siblingSourceEventId(code, revision.eventKey),
           previous: undefined, consensus: undefined, actual: undefined,
           // 兄弟行没有值：数值列落 `missing`（源没给），不许复制主行的数与单位。
           numericJson: calendarNumericJsonFromSourceValues({}, hint === undefined ? undefined : { unit: hint }).json,
