@@ -182,8 +182,10 @@ export function PlannedStatusRow({ id, text }: { id: MacroDriverId; text: Text }
  */
 
 export function AssetStatusRow({ id, snapshot, text }: { id: CrossAssetId; snapshot?: CrossAssetSnapshot; text: Text }): React.ReactElement {
+  const resolveText = useProductTextKey()
   return <tr data-status-row={id} data-connected="true">
-    <th scope="row"><RowName name={text.assets[id]} hint={<RowHint id={id} name={text.assets[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
+    <th scope="row"><RowName name={text.assets[id]} source={rowNameSource(id, text.assets[id], resolveText)}
+      hint={<RowHint id={id} name={text.assets[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
     <td data-asset-price={id}>{priceOf(snapshot, id)}</td>
     <WindowCells id={id} metrics={assetMetrics(snapshot, id)} text={text} />
   </tr>
