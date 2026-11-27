@@ -83,9 +83,14 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
     /**
      * 重读同一条事件时**不把正文换成等待态**：已有内容就留着，新值到了再换（stale-while-revalidate）。
      * 否则每存一次值，正文整块卸载一次——画面闪一下，键盘读者的焦点也会跟着掉回文档开头。
-     * 还没有内容（第一次打开）或换了一条事件时才显示等待。
+     * 还没有内容（第一次打开）或**换了一条事件**时才显示等待：后者靠调用点按事件重挂也能做到，
+     * 但这条判据放在组件自己身上——不然哪天多了个调用点、或有人把 `key` 去掉，就会标题换成新事件、
+     * 正文还停在上一条，而那一行的铅笔写的还是上一条事件的身份（那不是闪一下，是写错对象）。
      */
-    setDetail(current => current.state === 'available' || current.state === 'provider' ? current : { state: 'loading' })
+    setDetail(current => {
+      if (current.state !== 'available' && current.state !== 'provider') return { state: 'loading' }
+      return current.event.eventKey === selection.eventKey ? current : { state: 'loading' }
+    })
     const unavailable = (failureCode: keyof EconomicCalendarText['failures']): void => {
       if (active) setDetail({ state: 'unavailable', failureCode })
     }
