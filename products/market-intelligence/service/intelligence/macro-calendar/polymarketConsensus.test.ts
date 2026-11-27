@@ -31,7 +31,11 @@ describe('readPolymarketConsensus', () => {
       metricKey: 'US.CORE_PCE.SA.YOY', period: '2026-10', releaseAt, asOf: beforeRelease,
       fetchText: fetchText([detailPayload])
     })
-    expect(reading).toEqual({ state: 'ok', value: 3.2, marketVolume: 33213.499325, asOf: beforeRelease, provenance: 'market-implied' })
+    expect(reading).toEqual({
+      state: 'ok', value: 3.2, marketVolume: 33213.499325, asOf: beforeRelease, provenance: 'market-implied',
+      // 地址是这一场的站内页：slug 已经在 `?slug=` 那一步精确核对过，不是按名字拼的。
+      marketUrl: 'https://polymarket.com/event/core-pce-yoy-october-2026'
+    })
   })
 
   /** 非农的档位是绝对人数（`100k to 125k`），卡片口径是千：换算只做一次，读出 87.5 而不是 87500。 */
@@ -55,6 +59,25 @@ describe('readPolymarketConsensus', () => {
       fetchText: fetchText([emptyPayload])
     })
     expect(reading).toEqual({ state: 'unavailable', reason: 'no-market' })
+  })
+
+  /**
+   * 判红三：模板算出了 slug，但查回来的是**另一场**（期间不同）——这一期就没盘。
+   *
+   * 这是「不许按名字拼地址」的直接判红：只要 slug 没有精确相等，读数里连 `marketUrl` 这个键
+   * 都不许出现，否则卡上会出现一个打开别人那一期的死链。
+   */
+  it('reports no market when the slug comes back as a different event, and carries no address', async () => {
+    const otherPeriod = JSON.stringify([{
+      slug: 'core-pce-yoy-november-2026', volume: 33213.499325,
+      markets: [{ groupItemTitle: '3.2%', outcomePrices: '["0.595", "0.405"]' }]
+    }])
+    const reading = await readPolymarketConsensus({
+      metricKey: 'US.CORE_PCE.SA.YOY', period: '2026-10', releaseAt, asOf: beforeRelease,
+      fetchText: fetchText([otherPeriod])
+    })
+    expect(reading).toEqual({ state: 'unavailable', reason: 'no-market' })
+    expect(reading).not.toHaveProperty('marketUrl')
   })
 
   /** 判红二：发布之后不取盘（那时价格是结果，不是预期）。 */

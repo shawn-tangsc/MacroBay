@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { parseSourceNumber, createMacroIndicatorReadService } from './macroIndicatorReadService'
+import { readPolymarketConsensus } from './polymarketConsensus'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 import { createMarketCalendarEventRepository } from './0xrouter-calendar/marketCalendarEventRepository'
 import { createMacroCalendarSqlite } from './macroCalendarSqlite'
@@ -169,7 +170,10 @@ describe('macroIndicatorReadService', () => {
         nextReleaseFor: (metricKey) => metricKey === 'US.NONFARM.SA.CHANGE'
           ? { period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z' }
           : undefined,
-        readMarketConsensus: async () => ({ state: 'ok', value: 112.5, marketVolume: 5285, asOf: '2026-11-13T20:40:00.000Z' })
+        readMarketConsensus: async () => ({
+          state: 'ok', value: 112.5, marketVolume: 5285, asOf: '2026-11-13T20:40:00.000Z',
+          marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+        })
       }).read({ asOf })
 
       const payrolls = (await factsOf(read))['US.NONFARM.SA.CHANGE']!
@@ -179,8 +183,62 @@ describe('macroIndicatorReadService', () => {
       expect(payrolls.consensus).toBeUndefined()
       expect(payrolls.next).toEqual({
         period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z',
-        expected: { value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z', marketVolume: 5285 }
+        expected: {
+          value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z', marketVolume: 5285,
+          marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+        }
       })
+    })
+  })
+
+  /**
+   * **地址只从核对过的那一场来**（Chief 2026-11-27 两条条件）：非农 11 月的 slug 由模板算出，
+   * `?slug=` 查回来事件的 slug 必须与它**完全相等**才算这一期开盘。相等时地址随读数一路带到
+   * 卡片事实的 `next.expected.marketUrl`——读者看到的每个盘口数字都点得开这一场。
+   */
+  it('carries the verified venue page from the market read to the card fact', async () => {
+    await withRepository(async ({ repository }) => {
+      repository.upsertReleaseRow(payrollRelease)
+      const payload = JSON.stringify([{
+        slug: 'how-many-jobs-added-in-november-2026', volume: 5285,
+        markets: [
+          { groupItemTitle: '75k to 100k', outcomePrices: '["0.5", "0.5"]' },
+          { groupItemTitle: '100k to 125k', outcomePrices: '["0.5", "0.5"]' }
+        ]
+      }])
+      const read = createMacroIndicatorReadService(repository, {
+        nextReleaseFor: () => ({ period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z' }),
+        readMarketConsensus: (input) => readPolymarketConsensus({ ...input, fetchText: async () => payload })
+      }).read({ asOf })
+
+      expect((await factsOf(read))['US.NONFARM.SA.CHANGE']!.next).toMatchObject({
+        expected: { marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026' }
+      })
+    })
+  })
+
+  /**
+   * **模板算出 slug、核对没通过 → 那一格不带 `marketUrl`**。
+   *
+   * 返回的是带年份的另一场（`…-2025`），slug 与模板算出的那个不相等：这一期就没盘。
+   * 这一格既不许有预期值，也不许出现任何地址——按模板拼一个打开的是我们没核对过的页面。
+   */
+  it('drops the venue page entirely when the returned event is not the one the template asked for', async () => {
+    await withRepository(async ({ repository }) => {
+      repository.upsertReleaseRow(payrollRelease)
+      const otherPeriod = JSON.stringify([{
+        slug: 'how-many-jobs-added-in-november-2025', volume: 5285,
+        markets: [{ groupItemTitle: '100k to 125k', outcomePrices: '["0.5", "0.5"]' }]
+      }])
+      const read = createMacroIndicatorReadService(repository, {
+        nextReleaseFor: () => ({ period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z' }),
+        readMarketConsensus: (input) => readPolymarketConsensus({ ...input, fetchText: async () => otherPeriod })
+      }).read({ asOf })
+
+      const next = (await factsOf(read))['US.NONFARM.SA.CHANGE']!.next!
+      expect(next).toMatchObject({ expectedState: 'no-market' })
+      expect(next.expected).toBeUndefined()
+      expect(JSON.stringify(next)).not.toContain('polymarket.com')
     })
   })
 
@@ -312,7 +370,10 @@ describe('macroIndicatorReadService', () => {
       repository.upsertReleaseRow(payrollRelease)
       const read = createMacroIndicatorReadService(repository, {
         nextReleaseFor: () => undefined,
-        readMarketConsensus: async () => ({ state: 'ok', value: 112.5, marketVolume: 5285, asOf: '2026-11-13T20:40:00.000Z' })
+        readMarketConsensus: async () => ({
+          state: 'ok', value: 112.5, marketVolume: 5285, asOf: '2026-11-13T20:40:00.000Z',
+          marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+        })
       }).read({ asOf })
       expect((await factsOf(read))['US.NONFARM.SA.CHANGE']!.next).toBeUndefined()
     })

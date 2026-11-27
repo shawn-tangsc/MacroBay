@@ -127,6 +127,14 @@ export type MacroIndicatorCardFact = Readonly<{
       asOf: string
       /** 只有盘口那一档有成交量；数据商没有这个数，就不带这个字段。 */
       marketVolume?: number
+      /**
+       * 这一期盘口的站内页，**只从采集到的读数里带出来**。
+       *
+       * 有值必带（盘口那一档的读数本身就意味着那一场被源核对过）；数据商那一档没有这一位。
+       * 卡上据此把这个数字做成可点：没有地址就是纯数字，**不许按名字拼一个**——
+       * 拼出来的地址会打开一个我们没核对过的页面，比不可点更糟。
+       */
+      marketUrl?: string
     }>
     /** 完全没值时的原因：`no-market` 是确实没盘也没数据商值；`unreadable` 是读失败。 */
     expectedState?: 'no-market' | 'unreadable'

@@ -13,10 +13,9 @@ export type PolicyPathMarketLinkStore = Readonly<{
 }>
 
 import type { createMacroCalendarSqlite } from '../macro-calendar/macroCalendarSqlite'
+import { polymarketEventUrl } from '../polymarketEventUrl'
 
 type Database = ReturnType<typeof createMacroCalendarSqlite>['database']
-
-const venueBase = 'https://polymarket.com/event/'
 
 export function createPolicyPathMarketLinkStore(database: Database): PolicyPathMarketLinkStore {
   const upsert = database.prepare(
@@ -31,7 +30,7 @@ export function createPolicyPathMarketLinkStore(database: Database): PolicyPathM
     read(meetingDate) {
       const row = select.get(meetingDate) as { meeting_date?: unknown; slug?: unknown; detected_at?: unknown } | undefined
       if (!row || typeof row.slug !== 'string' || typeof row.detected_at !== 'string') return undefined
-      return { meetingDate: meetingDate, slug: row.slug, url: `${venueBase}${row.slug}`, detectedAt: row.detected_at }
+      return { meetingDate: meetingDate, slug: row.slug, url: polymarketEventUrl(row.slug), detectedAt: row.detected_at }
     }
   })
 }

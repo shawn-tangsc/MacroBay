@@ -45,7 +45,17 @@ export const macroIndicatorAsOfPolicy = {
  * 三个都可选：**没注入就当这一档不存在**，不退回猜测。装配处必须显式传，不能靠默认值。
  */
 export type MacroMarketConsensusReading =
-  | Readonly<{ state: 'ok'; value: number; marketVolume: number; asOf: string }>
+  | Readonly<{
+    state: 'ok'
+    value: number
+    marketVolume: number
+    asOf: string
+    /**
+     * 这一期盘口的站内页。**必填**：盘口读数成立的前提就是那一场被源核对过，地址是它的副产品；
+     * 没有核对过的场次根本读不出数（`no-market`），所以这一格不存在「数有、地址没有」。
+     */
+    marketUrl: string
+  }>
   | Readonly<{ state: 'unavailable'; reason: 'no-market' | 'no-buckets' | 'no-volume' | 'after-release' | 'read-failed' }>
 
 /** 标准表的一行逐期读数：期次 + 值原文 + 那期的发布时刻 + 出处（期次闸按「期次 → 值」用它）。 */
@@ -219,7 +229,9 @@ async function withNextRelease(
         ...schedule.next,
         expected: Object.freeze({
           value: reading.value, provenance: 'market-implied' as const,
-          asOf: reading.asOf, marketVolume: reading.marketVolume
+          asOf: reading.asOf, marketVolume: reading.marketVolume,
+          // 地址只从读数里来：`marketUrl` 是核对过的那一场，这里不改写、不补拼。
+          marketUrl: reading.marketUrl
         })
       }
     }

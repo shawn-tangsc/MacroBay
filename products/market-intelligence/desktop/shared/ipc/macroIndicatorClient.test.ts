@@ -95,6 +95,47 @@ describe('macroIndicatorClient.sanitize', () => {
     })
   })
 
+
+  /** 只喂一条 `next`：地址的三种处理都在 `readExpected` 这一个入口上判。 */
+  function readNextOf(expected: Record<string, unknown>): Record<string, unknown> {
+    const withNext = {
+      ...payload,
+      facts: payload.facts.map((fact) => fact.metricKey === 'US.NONFARM.SA.CHANGE'
+        ? { ...fact, next: { period: '2026-11', releaseAt: '2026-12-04T13:30:00.000Z', expected } }
+        : fact)
+    }
+    return (sanitize(withNext) as { facts: readonly Record<string, unknown>[] }).facts
+      .find((fact) => fact.metricKey === 'US.NONFARM.SA.CHANGE')!
+  }
+  /**
+   * 盘口那一格的地址：读者看到的数字点得开这一场。**只从读数里带出来**，渲染层不拼也不猜。
+   */
+  it('keeps the venue address that came with a market expectation', () => {
+    const url = 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+    const payrolls = readNextOf({
+      value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z', marketVolume: 5285, marketUrl: url
+    })
+    expect((payrolls.next as { expected?: unknown }).expected).toMatchObject({ marketUrl: url })
+  })
+
+  /** 不是 `https://` 的地址一律当没有：宁可数字不可点，也不让界面上出现一个不安全的链接。 */
+  it('drops a venue address that is not an https page', () => {
+    const payrolls = readNextOf({
+      value: 112.5, provenance: 'market-implied', asOf: '2026-11-13T20:40:00.000Z', marketVolume: 5285,
+      marketUrl: 'http://polymarket.com/event/how-many-jobs-added-in-november-2026'
+    })
+    expect((payrolls.next as { expected?: unknown }).expected).not.toHaveProperty('marketUrl')
+  })
+
+  /** 数据商问卷那一档没有盘，就算载荷里带了地址也不许可点——那个页面不是这个数的出处。 */
+  it('never attaches a venue address to a survey expectation', () => {
+    const payrolls = readNextOf({
+      value: 88, provenance: 'source-survey', asOf: '2026-11-13T20:40:00.000Z',
+      marketUrl: 'https://polymarket.com/event/how-many-jobs-added-in-november-2026'
+    })
+    expect((payrolls.next as { expected?: unknown }).expected).not.toHaveProperty('marketUrl')
+  })
+
   /** 判红：预期有值却不带来源 → 这一格按「没有值」处理，不补一个来源上去。 */
   it('throws away an expectation whose provenance it cannot read', () => {
     const sourceless = {

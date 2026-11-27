@@ -1,4 +1,5 @@
 import { metricConceptByMetricKey } from '../../../contracts/metricKeyConcept'
+import { polymarketEventUrl } from '../polymarketEventUrl'
 import { checkConsensusCandidate, weightedMedianFromBuckets, type ConsensusBucket } from './marketConsensusFromBuckets'
 
 /**
@@ -37,8 +38,13 @@ export const polymarketConsensusPolicy = Object.freeze({
   } as const)
 } as const)
 
+/**
+ * `ok` 的那一支**必然**带 `marketUrl`：能读出数就说明 `?slug=` 那一步已经精确核对上了这一场，
+ * 地址就是那一场的站内页。核对没通过时根本不产生 `ok`（见 `eventExists`），所以这里不存在
+ * 「数有、地址没有」的中间态——读者看到的每个盘口数字都点得开。
+ */
 export type PolymarketConsensusReading =
-  | Readonly<{ state: 'ok'; value: number; marketVolume: number; asOf: string; provenance: 'market-implied' }>
+  | Readonly<{ state: 'ok'; value: number; marketVolume: number; asOf: string; provenance: 'market-implied'; marketUrl: string }>
   | Readonly<{ state: 'unavailable'; reason: 'no-market' | 'no-buckets' | 'no-volume' | 'after-release' | 'read-failed' }>
 
 export type PolymarketFetchText = (url: string) => Promise<string>
@@ -108,7 +114,11 @@ export async function readPolymarketConsensus(input: Readonly<{
     // 盘**找到了**、只是成交量读不到：这是「读不到」，不是「没有这个盘」。
     return { state: 'unavailable', reason: gate.missing.includes('marketVolume') ? 'no-volume' : 'after-release' }
   }
-  return { state: 'ok', value, marketVolume: marketVolume!, asOf: input.asOf, provenance: 'market-implied' }
+  return {
+    state: 'ok', value, marketVolume: marketVolume!, asOf: input.asOf, provenance: 'market-implied',
+    // 走到这里 slug 已经被 `eventExists` 核对过，地址就是那一场；不在别处再拼一次。
+    marketUrl: polymarketEventUrl(slug)
+  }
 }
 
 /** `?slug=` 查回来可能是数组或单个对象；空数组就是这一期没开盘。 */
