@@ -1,10 +1,10 @@
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
 import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'
-import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 
 /**
@@ -16,6 +16,8 @@ import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../an
  */
 export type ModuleSignalHost = {
   queryOpenInterestHistory: (input: Readonly<{ asOf: string; window: OpenInterestWindow }>) => Promise<OpenInterestHistoryResult>
+  /** The funding card's own settlement-point read: the sign-flip leg judges the points the card draws. */
+  queryFundingRateHistory: (input: Readonly<{ asOf: string }>) => Promise<FundingRateHistoryResult>
   /** The panel's own snapshot read: the ETF leg judges the rows the card already draws. */
   queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
   queryModuleSignals: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]>
@@ -62,6 +64,8 @@ export function attachModuleSignals(host: ModuleSignalHost & {
   // read of its own: the ETF leg reads the snapshot the capital-conditions card already draws.
   const producers: ModuleSignalProducer[] = [
     createOpenInterestSignalQuery({ readHistory: input => host.queryOpenInterestHistory(input) }),
+    // 费率的符号反转与持仓的强平是两条规则、两个模块；读的都是各自卡片已经画出来的那份数据。
+    createFundingSignFlipSignalQuery({ readHistory: input => host.queryFundingRateHistory(input) }),
     createEtfOutflowSignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
     // The calendar's own trigger key stays the only one that spends a call; this leg exists so the
     // chip and the analysis name the same release the same way.

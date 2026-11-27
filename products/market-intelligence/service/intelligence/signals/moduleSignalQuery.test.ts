@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { isModuleSignal } from '../../../contracts/moduleSignal'
-import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createOpenInterestSignalQuery, withRuleWindow } from './moduleSignalQuery'
+import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, withRuleWindow } from './moduleSignalQuery'
 
 const asOf = '2026-10-31T14:45:00.000Z'
 
@@ -34,6 +34,44 @@ describe('module signal query', () => {
       })
     }).query({ asOf }).then(entries => entries.map(entry => entry.signal))
     expect(signals).toEqual([])
+  })
+})
+
+describe('funding sign flip signal query', () => {
+  const settlements = (btc: readonly [number, number], eth: readonly [number, number]) => ({
+    state: 'available' as const,
+    asOf,
+    btc: [
+      { observedAt: '2026-10-30T16:00:00.000Z', ratePercent: btc[0] },
+      { observedAt: '2026-10-31T00:00:00.000Z', ratePercent: btc[1] }
+    ],
+    eth: [
+      { observedAt: '2026-10-30T16:00:00.000Z', ratePercent: eth[0] },
+      { observedAt: '2026-10-31T00:00:00.000Z', ratePercent: eth[1] }
+    ]
+  })
+
+  it('reads the same settlement points the funding card draws, two settlements wide', async () => {
+    const readHistory = vi.fn(async () => settlements([0.012, -0.021], [0.004, 0.008]))
+    const entries = await createFundingSignFlipSignalQuery({ readHistory }).query({ asOf })
+    expect(readHistory).toHaveBeenCalledWith({ asOf })
+    expect(entries).toHaveLength(1)
+    // 窗口是两个结算点：规则比较的就是相邻两点，给多了会让牌子说一个规则没读的窗口。
+    expect(entries[0]!.window).toEqual({
+      unit: 'buckets',
+      amount: 2,
+      bucketMs: 8 * 60 * 60 * 1_000,
+      upperBoundMs: 16 * 60 * 60 * 1_000
+    })
+    expect(entries[0]!.signal).toMatchObject({ moduleId: 'funding-rate', ruleId: 'funding-sign-flip', asset: 'btc', severity: 'medium' })
+    expect(isModuleSignal(entries[0]!.signal)).toBe(true)
+  })
+
+  it('turns a thrown read into failed-read signals, never into silence', async () => {
+    const readHistory = vi.fn(async () => { throw new Error('store down') })
+    const signals = await createFundingSignFlipSignalQuery({ readHistory }).query({ asOf }).then(entries => entries.map(entry => entry.signal))
+    expect(signals).toHaveLength(2)
+    expect(signals.every(signal => signal.readiness === 'unavailable')).toBe(true)
   })
 })
 

@@ -71,7 +71,12 @@ export const analysisModuleGates = Object.freeze({
    * 市场状态：闸门规则还停在 `01-market-state.md` 的待拍板表里（急动、突破、量能只作加分），
    * 今天显式 pass-through。等那张表定稿，这一行就是要去替换的地方。
    */
-  'market-state': passThrough
+  'market-state': passThrough,
+  /**
+   * 费率符号反转：闸门就是规则自己的两条门槛（符号变 + 反转后绝对值），已经在规则里判完；
+   * 这里显式 pass-through，不靠「查不到就放行」。等它需要独立闸门时，这一行就是替换点。
+   */
+  'funding-rate': passThrough
 } satisfies Record<ModuleSignalModuleId, ModuleGate>)
 
 /**

@@ -34,7 +34,7 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
@@ -62,7 +62,14 @@ const moduleBoardsByModule = Object.freeze({
    * (Nasdaq, dollar, gold) stay market-wide, so the signal keeps `asset: null` and names the leg in
    * its rule id and values instead of extending the asset closed set for one module.
    */
-  'market-state': 'cross-asset'
+  'market-state': 'cross-asset',
+  /**
+   * 费率符号反转是持仓卡的另一半，归同一个 funding 板。
+   *
+   * 不复用 `open-interest` 挂规则：那个 id 会让触发键 `signal.open-interest.funding-sign-flip`
+   * 变成一句谎话（说持仓规则管费率），账本分组 `signal|<moduleId>|<UTC日>` 也会把两件事记成一件。
+   */
+  'funding-rate': 'funding'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({
@@ -87,7 +94,7 @@ export const moduleSignalPolicy = Object.freeze({
    * The calendar is market-wide and keeps `null`; a per-asset rule that cannot name its asset has
    * not produced a signal, it has produced a question.
    */
-  singleAssetModules: Object.freeze(['open-interest', 'etf-flows'] as const),
+  singleAssetModules: Object.freeze(['open-interest', 'etf-flows', 'funding-rate'] as const),
   severities: Object.freeze(['high', 'medium', 'low'] as const),
   readiness: Object.freeze(['available', 'unavailable'] as const),
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,

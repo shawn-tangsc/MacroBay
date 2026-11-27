@@ -183,3 +183,27 @@ describe('the analysis trigger key a signal asks for', () => {
     expect(signalTriggerKey('etf-flows', '')).toBeUndefined()
   })
 })
+
+describe('the funding-rate module', () => {
+  const eightHours = { kind: 'intraday' as const, bucketMs: 8 * 60 * 60_000 }
+  const flip = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => signal({
+    moduleId: 'funding-rate',
+    ruleId: 'funding-sign-flip',
+    cadence: eightHours,
+    values: { ratePct: -0.021, previousRatePct: 0.012 },
+    ...overrides
+  })
+
+  it('is declared once: a single-asset rule on the funding board', () => {
+    expect(moduleSignalPolicy.modules).toContain('funding-rate')
+    expect(moduleSignalPolicy.moduleBoards['funding-rate' as never]).toBe('funding')
+    expect(moduleSignalPolicy.singleAssetModules).toContain('funding-rate')
+    // 结算点只属于一个资产；asset 为空不是「未知」，是这条规则不该产出。
+    expect(isModuleSignal(flip({ asset: null }))).toBe(false)
+  })
+
+  it('accepts the shape the rule publishes, with no coverage numbers', () => {
+    // 一个结算点没有分母：它既不是多日求和，也不该带 coveredDays / requiredDays。
+    expect(isModuleSignal(flip())).toBe(true)
+  })
+})
