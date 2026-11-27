@@ -4,6 +4,8 @@ import type { AgentStoreSeed } from '@platform/ai/agent-platform/store/agentStor
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
+import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+
 const CREATED_AT = '2026-01-01T00:00:00.000Z'
 const AGENT_ID = 'crypto-market-analyst'
 
@@ -57,7 +59,8 @@ export function createCryptoMarketAnalystAgentSeed(
     type: 'claude-code',
     name: copy.name,
     description: copy.description,
-    instructions: copy.instructions,
+    // 一句指向 skill + 一段共用写规则（唯一一份，三个分析助手同一份，见 `analystSharedWriting`）。
+    instructions: `${copy.instructions}\n\n${renderAnalystSharedWritingBlock()}`,
     model: model.id,
     modelName: model.name,
     mcps: [],

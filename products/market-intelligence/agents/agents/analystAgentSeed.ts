@@ -4,6 +4,8 @@ import type { AgentStoreSeed } from '@platform/ai/agent-platform/store/agentStor
 import type { SafeModelProvider } from '@platform/ai/providers/modelProviderTypes'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
+import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+
 /**
  * 内置分析助手的种子构造器（唯一一份）。
  *
@@ -70,7 +72,9 @@ export function buildAnalystAgentSeed(
     type: 'claude-code',
     name: copy.name,
     description: copy.description,
-    instructions: copy.instructions,
+    // 一句指向 skill + 一段共用写规则（唯一一份，来自 `contracts/analystSharedWriting`）。
+    // 长文本住 skill 里；共用写法住代码里——两处都不复制。
+    instructions: `${copy.instructions}\n\n${renderAnalystSharedWritingBlock()}`,
     model: model.id,
     modelName: model.name,
     mcps: [],

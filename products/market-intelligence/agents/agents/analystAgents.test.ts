@@ -52,12 +52,16 @@ describe('内置分析助手', () => {
     for (const entry of seeds) {
       const instructions = entry.create([], { language: 'zh-CN' }).agents![0]!.instructions ?? ''
       // 一句话：指过去就行。长文里的这些词一个都不许出现在 instructions 里。
-      for (const marker of ['五段', '判断前提', '因果链', '数据缺口', '情景与后续关注', '禁令', '正例', '反例']) {
+      for (const marker of ['五段', '禁令', '正例', '反例']) {
         expect(instructions, `${entry.id} instructions contains ${marker}`).not.toContain(marker)
       }
-      // 一句指向 skill：短到不会成为第二份规则。
-      expect(instructions.length).toBeLessThan(120)
+      // 六块标题只在共用写规则里出现一次（那是它该在的地方）；出现两次就是模块又抄了一份。
+      for (const block of ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注']) {
+        expect(instructions.split(block)).toHaveLength(2)
+      }
+      // 一句指向 skill + 那段共用的写规则（唯一一份，见 `analystSharedWriting`）。
       expect(instructions).toContain(entry.dir)
+      expect(instructions).toContain('共用写规则')
     }
   })
 
