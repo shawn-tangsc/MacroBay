@@ -112,3 +112,9 @@
 .mi-ust [data-tenor="30y"] { --ust-color: var(--mi-dashboard-chart-btc); }
 
 .mi-ust .state-view { min-height: 240px; }
+
+/* 行名是链接：**常驻下划线、常驻正文色**（界面设计 2026-11-27）。表里绿色已经在说「涨」，名字若
+   染强调色会被读成方向；外链图标也不加——名字就是名字。 */
+.mi-ust__row-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; white-space: nowrap; }
+.mi-ust__row-link:hover { color: var(--text-strong); text-decoration-color: var(--accent); }
+.mi-ust__row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }

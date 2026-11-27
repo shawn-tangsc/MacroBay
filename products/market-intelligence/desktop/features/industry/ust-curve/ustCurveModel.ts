@@ -17,6 +17,13 @@ import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
  *    两条价差（bp、另一根轴）与实际利率（另一个市场）都不进五条线。
  */
 export type UstTenorId = '3m' | '2y' | '5y' | '10y' | '30y'
+/**
+ * 表里九行各自的 id：五个期限、两条价差、实际利率与通胀补偿。
+ *
+ * 它是**一张表的行号**，也是行名外链那张表的键（`ustRowLinks`，`Record<UstRowId, …>`）。所以以后
+ * 加第十行时，忘了给它配链接会直接编译失败，而不是那一行的名字悄悄变成点不动的纯文字。
+ */
+export type UstRowId = UstTenorId | '10y2y' | '10y3m' | 'real' | 'breakeven'
 export type UstChangeWindow = 'd1' | 'w1' | 'm1' | 'y1'
 export type UstCurveRange = '1w' | '1m' | '3m' | '1y'
 export type UstCurveMode = 'level' | 'normalized'
@@ -52,9 +59,9 @@ export const ustCurveRanges: readonly Readonly<{ id: UstCurveRange; points: numb
   { id: '1y', points: 253, labelKey: 'pages.intelligence.portal.dashboard.ustCurve.periods.1y' }
 ])
 
-export const ustSpreadRows: readonly Readonly<{ id: string; key: string; labelKey: string; long: UstTenorId; short: UstTenorId }>[] = Object.freeze([
-  { id: '10y-2y', key: 'us10y-minus-us2y', labelKey: 'rows.10y2y', long: '10y', short: '2y' },
-  { id: '10y-3m', key: 'us10y-minus-us3m', labelKey: 'rows.10y3m', long: '10y', short: '3m' }
+export const ustSpreadRows: readonly Readonly<{ id: UstRowId; key: string; labelKey: string; long: UstTenorId; short: UstTenorId }>[] = Object.freeze([
+  { id: '10y2y', key: 'us10y-minus-us2y', labelKey: 'rows.10y2y', long: '10y', short: '2y' },
+  { id: '10y3m', key: 'us10y-minus-us3m', labelKey: 'rows.10y3m', long: '10y', short: '3m' }
 ])
 
 export type UstWindowPoint = Readonly<{ period: string; value: number }>
@@ -79,7 +86,7 @@ export type UstRowAvailability =
   | Readonly<{ state: 'gap'; gap: UstRowGap }>
 
 export type UstRow = Readonly<{
-  id: string
+  id: UstRowId
   kind: 'tenor' | 'spread' | 'decomposition'
   /** 这一行前面要一条实线（价差段 / 分解段的开头）。 */
   block: boolean

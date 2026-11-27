@@ -47,10 +47,10 @@ describe('ust curve model: rows', () => {
     const rows = buildUstRows({ snapshot: snapshot() })
 
     expect(rows.map((row) => row.id)).toEqual([
-      '3m', '2y', '5y', '10y', '30y', '10y-2y', '10y-3m', 'real', 'breakeven'
+      '3m', '2y', '5y', '10y', '30y', '10y2y', '10y3m', 'real', 'breakeven'
     ])
     // 价差段与分解段各起一条实线；其余行不画。
-    expect(rows.filter((row) => row.block).map((row) => row.id)).toEqual(['10y-2y', 'real'])
+    expect(rows.filter((row) => row.block).map((row) => row.id)).toEqual(['10y2y', 'real'])
   })
 
   it('says 未接入 only when the series is not admitted, and 暂时读不到 when it is admitted but absent', () => {
@@ -103,7 +103,7 @@ describe('ust curve model: rows', () => {
         }]
       })
     })
-    const spread = withSpread.find((row) => row.id === '10y-2y')!.availability
+    const spread = withSpread.find((row) => row.id === '10y2y')!.availability
     expect(spread.state).toBe('values')
     if (spread.state !== 'values') throw new Error('expected values')
     expect(spread.latest).toEqual({ kind: 'basis-points', value: 42 })
@@ -111,7 +111,7 @@ describe('ust curve model: rows', () => {
     // 缺 3M 那条腿 → 10Y−3M 留空，原因指向那条腿。
     const missingLeg = buildUstRows({
       snapshot: snapshot({ readings: [reading(series.us10y, { window: points }), reading(series.us2y, { window: twoYear })] })
-    }).find((row) => row.id === '10y-3m')!.availability
+    }).find((row) => row.id === '10y3m')!.availability
     expect(missingLeg).toEqual({ state: 'gap', gap: { kind: 'leg-missing', legKey: 'rows.3m' } })
 
     // 两条腿都在，但最后观测日不同 → 日期不一致。
@@ -122,7 +122,7 @@ describe('ust curve model: rows', () => {
           reading(series.us2y, { window: window(3, () => 4.6, '2026-02-02') })
         ]
       })
-    }).find((row) => row.id === '10y-2y')!.availability
+    }).find((row) => row.id === '10y2y')!.availability
     expect(differ).toEqual({ state: 'gap', gap: { kind: 'dates-differ' } })
   })
 })

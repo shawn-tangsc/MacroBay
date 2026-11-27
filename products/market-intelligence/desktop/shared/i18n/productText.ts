@@ -465,6 +465,11 @@ mi: miText['zh-CN'],
                 '3m': '3M', '2y': '2Y', '5y': '5Y', '10y': '10Y', '30y': '30Y',
                 '10y2y': '10Y−2Y', '10y3m': '10Y−3M', real: '10Y 实际利率', breakeven: '10Y 通胀补偿'
               },
+              /* 行名点一下在系统浏览器打开行情页。`{tenor}` 是可见行名，`{venue}` 是链接表里那条的站点名
+                 （站点名不在这张文案里拼）。 */
+              rowLinkAria: '{tenor} · 在 {venue} 查看行情',
+              /* 站点两种语言都写原名：中文界面里 CNBC / FRED 就是这两个名字，翻成中文反而认不出。 */
+              venue: { cnbc: 'CNBC', fred: 'FRED' },
               notConnected: '未接入',
               unreadableOne: '暂时读不到',
               dash: '—',
@@ -2417,6 +2422,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 '3m': '3M', '2y': '2Y', '5y': '5Y', '10y': '10Y', '30y': '30Y',
                 '10y2y': '10Y−2Y', '10y3m': '10Y−3M', real: '10Y real yield', breakeven: '10Y breakeven'
               },
+              /* The row name opens a quote page in the system browser. `{tenor}` is the visible row name,
+                 `{venue}` is the site name carried by the link table. */
+              rowLinkAria: '{tenor} · View quotes on {venue}',
+              /* Site names read the same in both locales. */
+              venue: { cnbc: 'CNBC', fred: 'FRED' },
               notConnected: 'not connected',
               unreadableOne: 'temporarily unreadable',
               dash: '—',

@@ -80,6 +80,23 @@ describe('国债收益率卡的样式边界', () => {
     expect(Number(width![1])).toBe(UST_TOOLTIP_WIDTH)
   })
 
+  it('keeps the row link in body colour under a standing underline, never in the direction colour', () => {
+    const line = (prefix: string) => css.split('\n').find((entry) => entry.startsWith(prefix))
+    const base = line('.mi-ust__row-link {')
+    expect(base, '.mi-ust__row-link 必须有一条自己的规则').toBeTruthy()
+    // 常驻下划线、常驻正文色（界面设计 2026-11-27）：表里绿色已经在说「涨」，名字若染强调色会被读成方向。
+    expect(base).toContain('color: var(--text);')
+    expect(base).toContain('text-decoration: underline;')
+    expect(base).toContain('text-decoration-color: var(--muted);')
+    expect(base).toContain('white-space: nowrap;')
+    expect(base).not.toContain('--accent')
+    // 强调色只出现在悬停，且只改线的颜色，不改字色方向。
+    expect(line('.mi-ust__row-link:hover {')).toContain('text-decoration-color: var(--accent);')
+    // 不加外链图标：没有第二个伪元素入口。
+    expect(css).not.toContain('.mi-ust__row-link::after')
+    expect(css).not.toContain('.mi-ust__row-link::before')
+  })
+
   it('keeps every length inside the spacing scale and leaves no dead selector', () => {
     // 2px 不在 4/6/8/10/12/16 档里；行高 1.5 已经把两行分开了，4px 是档内最小值。
     expect(css).toMatch(/\.mi-ust__tooltip span \{[^}]*padding-block: 4px;/)

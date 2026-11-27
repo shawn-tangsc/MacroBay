@@ -7,6 +7,8 @@ import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macr
 import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveCard } from './UstYieldCurveCard'
+import { ustRowLinks, type UstRowLink } from './ustRowLinks'
+import type { UstRowId } from './ustCurveModel'
 
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
@@ -384,3 +386,106 @@ describe('国债收益率卡', () => {
     unmount()
   })
 })
+
+/**
+ * 行名外链（用户 2026-11-27「行情优先」，界面设计与架构师已定形）。
+ *
+ * 九行**全部**可点，包括「未接入」「暂时读不到」那两行：点开是去外面看行情，与本地这次读没读到无关，
+ * 所以那两行不加 `aria-disabled`、不变色、不挂「不可用」样式。锚点只包名字文字，不外扩到整格整行。
+ */
+describe('国债收益率卡的行名外链', () => {
+  const names = ['3M', '2Y', '5Y', '10Y', '30Y', '10Y−2Y', '10Y−3M', '10Y 实际利率', '10Y 通胀补偿'] as const
+  const ids: readonly UstRowId[] = ['3m', '2y', '5y', '10y', '30y', '10y2y', '10y3m', 'real', 'breakeven']
+  const rowFor = (host: HTMLElement, name: string) =>
+    cells(host, 'tbody tr').find((row) => text(row.querySelector('th')) === name)!
+  const anchorFor = (host: HTMLElement, name: string) => rowFor(host, name).querySelector<HTMLAnchorElement>('th a')
+
+  it('links all nine row names to their own quote page, with the name as the visible text', () => {
+    const { host, unmount } = mount()
+    const rows = cells(host, 'tbody tr')
+    expect(rows).toHaveLength(9)
+    rows.forEach((row, index) => {
+      const id = ids[index]!
+      const anchors = cells(row, 'th a')
+      // 每行恰好一个锚点：行名旁边再多一个入口就是同一件事两个去处。
+      expect(anchors, id).toHaveLength(1)
+      const anchor = anchors[0] as HTMLAnchorElement
+      expect(anchor.getAttribute('href'), id).toBe(ustRowLinks[id].url)
+      // 浏览器解析后再比一次（`href` 会被规范化）。
+      expect(anchor.href, id).toBe(new URL(ustRowLinks[id].url).href)
+      // 可见文字就是行名本身：不加图标、不加箭头、不加后缀。
+      expect(text(anchor), id).toBe(names[index])
+      expect(anchor.children, id).toHaveLength(0)
+      // 锚点只包名字：`<th>` 里除了它没有别的东西。
+      expect(row.querySelector('th')!.children, id).toHaveLength(1)
+      expect(anchor.getAttribute('target'), id).toBe('_blank')
+      expect(anchor.getAttribute('rel'), id).toBe('noreferrer')
+    })
+    unmount()
+  })
+
+  it('names the series it opens and the venue in the accessible name', () => {
+    const { host, unmount } = mount()
+    const venues = { '3m': 'venue.cnbc', '10y2y': 'venue.fred' } as const
+    for (const [id, venueKey] of Object.entries(venues)) {
+      const name = names[ids.indexOf(id as UstRowId)]!
+      expect(anchorFor(host, name)?.getAttribute('aria-label'), id)
+        .toBe(t('rowLinkAria').replace('{tenor}', name).replace('{venue}', t(venueKey)))
+    }
+    // 站点名两种语言都写原名，中文界面的读屏名里也必须是 CNBC / FRED。
+    expect(t('venue.fred')).toBe('FRED')
+    expect(t('venue.cnbc')).toBe('CNBC')
+    unmount()
+  })
+
+  it('asks for a new window and never navigates the app in place', () => {
+    // happy-dom 里没有 `window.open`，所以现场装一个可观察的替身，再用同一个口子断言「没被调用」。
+    const open = vi.fn(() => null)
+    Object.defineProperty(window, 'open', { configurable: true, writable: true, value: open })
+    const before = document.URL
+    const { host, unmount } = mount()
+    try {
+      const anchor = anchorFor(host, '10Y')!
+      // 主窗 handler 一律 deny 并把这次 `_blank` 请求交给宿主 openExternal；这里既不能 window.open，
+      // 也不能把应用本身导航走。
+      act(() => { anchor.click() })
+      expect(open).not.toHaveBeenCalled()
+      expect(document.URL).toBe(before)
+    } finally {
+      unmount()
+      Reflect.deleteProperty(window, 'open')
+    }
+  })
+
+  it('keeps the link on rows that have no reading: 未接入 and 暂时读不到 are about this machine', () => {
+    const { host, unmount } = mount({
+      snapshot: fullSnapshot({ readings: [reading(series.us10y)] }),
+      admittedSeriesIds: [series.us10y, series.us2y]
+    })
+    const table = text(host.querySelector('tbody'))
+    expect(table).toContain(t('notConnected'))
+    expect(table).toContain(t('unreadableOne'))
+    for (const name of ['3M', '2Y']) {
+      const anchor = anchorFor(host, name)
+      expect(anchor, name).not.toBeNull()
+      expect(anchor!.getAttribute('href')).toBe(ustRowLinks[name === '3M' ? '3m' : '2y'].url)
+      // 不加「不可用」的语义与样式：名字不变色、也不标 aria-disabled。
+      expect(anchor!.hasAttribute('aria-disabled'), name).toBe(false)
+      expect(anchor!.className, name).toBe('mi-ust__row-link')
+    }
+    unmount()
+  })
+
+  it('falls back to plain text when the table has no entry for a row', () => {
+    const partial: Record<string, UstRowLink> = { ...ustRowLinks }
+    delete partial['10y']
+    const { host, unmount } = mount({ rowLinks: partial as never })
+    // 不猜 URL、不退回搜索页：名字退成纯文字。
+    expect(anchorFor(host, '10Y')).toBeNull()
+    expect(text(rowFor(host, '10Y').querySelector('th'))).toBe('10Y')
+    // 其余八行照旧。
+    expect(cells(host, 'tbody th a')).toHaveLength(8)
+    unmount()
+  })
+})
+
