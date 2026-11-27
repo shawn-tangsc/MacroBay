@@ -518,7 +518,8 @@
   white-space: nowrap;
 }
 /* 详情：三档方向做成三张并排卡（用户 2026-11-27）。结论仍是主角，卡片只描边 + 浅底，
-   选中态只加边框强调；方向词复用列表那套彩色标签，置信度是灰色小字跟在它后面。 */
+   选中态只加边框强调；方向词复用列表那套彩色标签，置信度跟在它后面。时间窗与置信度都用正文色：
+   用户 2026-11-27 连着两次说「不要用灰色」——卡片已经不抢镜头，不必再靠压暗这两处降级。 */
 .mi-analysis-direction-cards { display: grid; gap: 6px; margin: 8px 0 0; }
 .mi-analysis-direction-cards__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .mi-analysis-direction-cards__card {
@@ -528,20 +529,23 @@
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--surface-soft);
+  background: var(--surface);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
+/* 选中态用正文强调色，厚度读到 2px。厚度不写 `border-width: 2px`：换宽会把卡片内容挤动一像素，
+   点哪张哪张跳一下；用一圈内阴影把边线补到 2px，尺寸一点不变。 */
 .mi-analysis-direction-cards__card[data-selected='true'] {
-  border-color: var(--muted-strong);
+  border-color: var(--text-strong);
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--text-strong);
 }
 .mi-analysis-direction-cards__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .mi-analysis-direction-cards__horizon {
   overflow: hidden;
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--font-meta);
   line-height: var(--line-meta);
   text-overflow: ellipsis;
@@ -549,7 +553,7 @@
 }
 .mi-analysis-direction-cards__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; }
 .mi-analysis-direction-cards__confidence {
-  color: var(--muted);
+  color: var(--text);
   font-size: var(--font-meta);
   line-height: var(--line-meta);
 }
