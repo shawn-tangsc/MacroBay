@@ -103,6 +103,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
    * 缺省时新闻条目拿不到判定，严重度停在 medium——不冒充重要，也不触发分析。
    */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  /**
+   * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
+   *
+   * 生产者那一笔落地之前没有它——缺省时新闻模块闸把每一条都判成「还没启用」并各记一行
+   * `skipped`，**可见、可查**，而不是悄悄花掉事件线的额度。独立于推送开关注（两件独立决定）。
+   */
+  newsAnalysisBaseline?: Readonly<{ read: () => string | undefined; init: (now: string) => string }>
   dataDir: string
   now?: () => string
   /**
@@ -173,7 +180,30 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // P3：当日额度被拒时告诉读者一次；按 UTC 日的键由平台声明展开，同一天重复被拒不会多一条。
     notifyQuotaExhausted: async ({ used, limit, occurredAt, scope }) => {
       await notifyAnalysisQuota(input.submitNotification, { used, limit, occurredAt, scope })
-    }
+    },
+    /**
+     * 模块闸的两份输入，只有舆情那一档会读（见 `analysisModuleGates`）。
+     *
+     * 组里挂着的那条新闻的最新判定：组是由归并键建的，`eventRefs` 里就是这一簇的条目 id。
+     * 读不到就给 `undefined`——新闻闸会把它判成「装配错了」并炸，那是**对的**：默认摆到
+     * 「不够强」会静默地少分析一条强新闻。
+     */
+    newsSentimentForGroup: (eventGroupId, at) => {
+      if (input.latestNewsSentiment === undefined) return undefined
+      const itemId = repository.listEventGroups().find(candidate => candidate.id === eventGroupId)?.eventRefs[0]
+      if (itemId === undefined) return undefined
+      const record = input.latestNewsSentiment(itemId, at)
+      if (record === undefined) return undefined
+      return {
+        engine: record.engine,
+        strength: record.strength,
+        publishedAt: record.publishedAt,
+        ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey })
+      }
+    },
+    // 冷启动基线：没装配（生产者那一笔还没落）就没有基线，新闻闸把每一条判成「还没启用」
+    // 并各记一行 skipped——可见、可查，而不是悄悄花掉事件线额度。
+    ...(input.newsAnalysisBaseline === undefined ? {} : { newsAnalysisEnabledAt: () => input.newsAnalysisBaseline?.read() })
   })
   let crossAssetQuery = input.crossAssetQuery
   let disposed = false

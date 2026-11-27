@@ -2,6 +2,8 @@ import { normalizeMacroRouteMonths, type MacroRoute } from '../public-query/macr
 import { analysisBudgetPolicy, decideBudget, type DailyQuota } from './analysisBudgetPolicy'
 import { countAnalysisRuns, lastAutoRunAt, type AnalysisRunCounts } from './analysisRunCounter'
 import { analysisSignificancePolicy, evaluateSignificance, type SignificanceDecision } from './analysisSignificancePolicy'
+import { moduleGateFor } from './analysisModuleGates'
+import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 import { analysisRunLineOf, isGateEligible } from './analysisTriggerSourcePolicy'
 import { projectPreviousBaseline, type PreviousSignificanceBaseline } from './previousSignificanceBaseline'
 import type { SignificanceBaseline, SignificanceSignal } from './significanceChangeMatcher'
@@ -124,6 +126,16 @@ export type SignificanceGateDependencies = Readonly<{
     /** 哪个闸门拒的：按线（带线名）还是全局兜底（不带线名）。 */
     scope: Readonly<{ kind: 'line'; line: 'event' | 'calendar' }> | Readonly<{ kind: 'global' }>
   }>) => Promise<void>
+  /**
+   * 模块闸的两份输入，按组读（只有登记了闸门的模块会用到，见 `analysisModuleGates`）。
+   *
+   * 缺省表示没装配：新闻那一档会把每一条都判成「还没启用」并记一行 skipped——**可见、可查**，
+   * 而不是悄悄花掉事件线的额度。这也是它们可选、而不是必须的原因：可选时漏装配会留下记录，
+   * 必填时漏装配是启动就炸，而这条线今天还没有生产者。
+   */
+  newsSentimentForGroup?: (eventGroupId: string, asOf: string) => NewsSentimentTriggerInput | undefined
+  /** 自动分析启用时刻（冷启动闸的基准）。 */
+  newsAnalysisEnabledAt?: () => string | undefined
 }>
 
 export type SignificanceGateInput = Readonly<{
@@ -206,6 +218,26 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
       // already decided that the change was worth a look. It reaches the budget with the same
       // counts every other line uses, and a refusal rewrites its attempt row instead of adding one.
       if (line === 'event') {
+        // 先过模块闸，再判预算：不花额度的拒绝，不该先查额度——否则「今天额度用完了」会盖住
+        // 「强度不够」，两种原因混成同一个码。分派只查表，按模块 id 取，不写 if。
+        const moduleGate = moduleGateFor(input.triggerKey)
+        // 键形对、模块却没登记：fail-closed。入口那条断言之外不该有第二条放行路径。
+        if (moduleGate === undefined) throw new Error('analysis-trigger-key-unregistered')
+        const newsSentiment = dependencies.newsSentimentForGroup?.(input.eventGroupId, input.asOf)
+        const moduleVerdict = moduleGate({
+          triggerKey: input.triggerKey,
+          asOf: input.asOf,
+          eventGroupId: input.eventGroupId,
+          ...(newsSentiment === undefined ? {} : { newsSentiment }),
+          ...(dependencies.newsAnalysisEnabledAt === undefined ? {} : { newsEnabledAt: dependencies.newsAnalysisEnabledAt() })
+        })
+        if (moduleVerdict.decision === 'skipped') {
+          // 同一行、同一个写入方：这个尝试早就写好了「允许」，现在把它翻成拒绝并写上原因码。
+          if (input.attemptLedgerId !== undefined) dependencies.updateDecision(input.attemptLedgerId, 'skipped', moduleVerdict.reasonCode)
+          // 额度是「调了模型」的记账：被模块闸挡下时模型一次都没调，所以 `dailyQuota` 是 null。
+          // 界面拿到 null 显示「本次未计入额度」，**不许画成 0/0**——那看起来像配额用完或配置坏了。
+          return { decision: 'skipped', reasonCode: moduleVerdict.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null }
+        }
         const now = dependencies.now()
         const budget = decideBudget({
           triggerKey: input.triggerKey, now,

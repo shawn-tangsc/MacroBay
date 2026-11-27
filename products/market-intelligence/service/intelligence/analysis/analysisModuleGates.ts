@@ -1,0 +1,79 @@
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import { decideNewsSentimentTrigger, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
+
+/**
+ * 模块闸：每个模块「该不该跑」的判断，按触发键分派（用户 2026-11-27 定）。
+ *
+ * **为什么是一张表而不是一串 if**：`if (triggerKey === 'signal.news-sentiment...')` 是第二份
+ * 模块目录——以后加一个模块，那段 if 一定漏，而漏掉的表现是「这个模块的信号悄悄花了事件线的
+ * 额度」，看起来和「市场很安静」一模一样。
+ *
+ * 表的键就是契约里的 `ModuleSignalModuleId`，`satisfies` 让**缺一档编译不过**。今天只有舆情
+ * 有闸门，另外三个模块（持仓、ETF、日历）显式写 `passThrough`——**不许靠「查不到就放行」**：
+ * 显式写出来，等于在表里注明「这个模块还没有闸门」，将来补的时候看得见；隐式默认则是今天没人
+ * 知道它没闸门，以后加了模块也会悄悄绕过去。
+ *
+ * 闸门只回答「该不该跑」，不回答「能不能跑」——额度、间隔、时段那些仍然在
+ * `analysisSignificanceGate` 里判，顺序是**先模块闸、再预算**：不花额度的拒绝，不该先查额度，
+ * 否则「今天额度用完了」会盖住「强度不够」。
+ */
+
+export type ModuleGateInput = Readonly<{
+  triggerKey: string
+  asOf: string
+  eventGroupId: string
+  /**
+   * 这条组指向的新闻的最新判定。只有登记了新闻闸门的模块会看它；其它模块的闸门不读。
+   *
+   * 由装配方按组查（`latestNewsSentiment`），因为它住在舆情库里，而闸门不碰库。
+   */
+  newsSentiment?: NewsSentimentTriggerInput
+  /** 自动分析启用时刻（冷启动闸的基准）；`undefined` 表示还没初始化，一律不跑。 */
+  newsEnabledAt?: string
+}>
+
+export type ModuleGateDecision =
+  | Readonly<{ decision: 'queued' }>
+  | Readonly<{ decision: 'skipped'; reasonCode: string }>
+
+export type ModuleGate = (input: ModuleGateInput) => ModuleGateDecision
+
+/** 还没有闸门的模块走这里：行为与今天一致（交给预算与意义闸去判）。 */
+const passThrough: ModuleGate = () => ({ decision: 'queued' })
+
+export const analysisModuleGates = Object.freeze({
+  'open-interest': passThrough,
+  'etf-flows': passThrough,
+  'macro-calendar': passThrough,
+  /**
+   * 重点舆情：四条判据全在 `newsSentimentTriggerPolicy` 里（模型判定、中档以上、有归并键、
+   * 发布 24 小时内），再加冷启动闸。这里**只 import 判定函数**，规则和数字一行都不复制——
+   * 复制一份就是「同一件事两处描述」，改一边不改另一边不会报错。
+   */
+  'news-sentiment': (input: ModuleGateInput): ModuleGateDecision => {
+    // 走到这里却没有判定记录，说明装配错了（只有新闻生产者会投出这个键，它必然带着记录）。
+    // 宁可炸，也不许把一个装配错误判成「不够强」——那会静默地少分析一条强新闻。
+    if (input.newsSentiment === undefined) throw new Error('analysis-news-sentiment-unavailable')
+    const verdict = decideNewsSentimentTrigger({
+      record: input.newsSentiment,
+      asOf: input.asOf,
+      enabledAt: input.newsEnabledAt
+    })
+    return verdict.decision === 'queued' ? { decision: 'queued' } : { decision: 'skipped', reasonCode: verdict.reasonCode }
+  }
+} satisfies Record<ModuleSignalModuleId, ModuleGate>)
+
+/**
+ * 按触发键取模块闸。**取不到就是取不到**：调用方必须 fail-closed（入口那条
+ * `analysis-trigger-key-unregistered`），不许「默认放行」。
+ *
+ * 只认模块信号键形 `signal.<moduleId>.<ruleId>`——其它触发键（日历、手动、盘口开盘）没有
+ * 模块闸，它们各有自己的判定层。
+ */
+export function moduleGateFor(triggerKey: string): ModuleGate | undefined {
+  if (!isSignalTriggerKey(triggerKey)) return undefined
+  // 键形已由 `isSignalTriggerKey` 窄过：两段 kebab，第二段就是模块 id。
+  const moduleId = triggerKey.split('.')[1] as ModuleSignalModuleId
+  return analysisModuleGates[moduleId]
+}
