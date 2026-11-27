@@ -60,6 +60,9 @@ describe('the chart event lines', () => {
     expect(result.lines.map(line => line.label)).toEqual(['消费者物价指数', 'BTC/ETH 期权月度到期'])
     // 到期那一刻之前是虚线、之后是实线：面板按时刻把它标成 released，与发布线同一套读法。
     expect(result.lines[1]!.published).toBe(false)
+    // 两类线各带自己的类别（用户 2026-11-27 要按类分色）：到期是 `expiry`，数据发布不带这个字段。
+    expect(result.lines[1]!.kind).toBe('expiry')
+    expect(result.lines[0]!.kind).toBeUndefined()
   })
 
   it('draws one line per event even when both providers report it, preferring the official source', () => {

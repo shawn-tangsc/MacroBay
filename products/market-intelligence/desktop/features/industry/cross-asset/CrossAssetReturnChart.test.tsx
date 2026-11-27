@@ -36,10 +36,14 @@ async function mount(props: Partial<Parameters<typeof CrossAssetReturnChart>[0]>
   return { host, plot, key, unmount: async () => { await act(async () => root.unmount()); host.remove() } }
 }
 
-const lineAt = (atMs: number, label: string): CrossAssetEventLine => ({
+const lineAt = (atMs: number, label: string, kind?: 'expiry'): CrossAssetEventLine => ({
   atMs,
-  events: [{ eventKey: label, title: label, countryCode: 'US', eventType: 'economic-indicator', lifecycleState: 'released', source: 'official' }],
-  published: true, label, sources: 1, identityUnconfirmed: false
+  events: [{
+    eventKey: label, title: label, countryCode: kind === 'expiry' ? 'GLB' : 'US',
+    eventType: kind === 'expiry' ? 'financial-event' : 'economic-indicator', lifecycleState: 'released', source: 'official'
+  }],
+  published: true, label, sources: 1, identityUnconfirmed: false,
+  ...(kind === undefined ? {} : { kind })
 })
 
 /** happy-dom 的 WheelEvent 构造器不吃 deltaX / ctrlKey，只能补上去（产品代码读的就是这两个字段）。 */
@@ -261,6 +265,19 @@ describe('cross-asset return chart', () => {
       expect(lines.map(line => line.dataset.side)).toEqual(['right', 'left'])
       // 名字在 DOM 里且不再等 hover：两块的文字都在。
       expect(lines.map(line => line.textContent)).toEqual([narrowLabel, narrowLabel])
+    } finally { await chart.unmount() }
+  })
+
+  it('tells the two kinds of line apart by their colour hook: a release is red, an expiry is blue', async () => {
+    // 用户 2026-11-27：「期权到期日，用蓝色竖线，一级指标用红色竖线」。组件只给判据（data-kind），
+    // 颜色住在 CSS 的 `--mi-cross-asset-event-color` 上；两类都在，才轮得到样式那条用例。
+    const chart = await mount({ events: [
+      lineAt(Date.parse(points[4]!.at), '核心消费者物价指数'),
+      lineAt(Date.parse(points[16]!.at), 'BTC/ETH 期权月度到期', 'expiry')
+    ] })
+    try {
+      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
+      expect(lines.map(line => line.dataset.kind)).toEqual(['release', 'expiry'])
     } finally { await chart.unmount() }
   })
 

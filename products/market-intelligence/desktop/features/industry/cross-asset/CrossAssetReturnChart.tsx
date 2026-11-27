@@ -456,6 +456,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
               className="mi-cross-asset__event-line"
               data-event-line={line.atMs}
               data-event-label={line.label}
+              data-kind={line.kind === 'expiry' ? 'expiry' : 'release'}
               data-side={side}
               data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
               data-published={line.published ? 'true' : 'false'}

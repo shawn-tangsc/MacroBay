@@ -74,6 +74,13 @@ export type CrossAssetEventLine = Readonly<{
   /** How many provider reports this line stands for, so a merged event can say it came from both. */
   sources: number
   /**
+   * 这条线是哪一类（用户 2026-11-27 要按类分色）：`expiry` = 期权到期，缺省 = 数据发布。
+   *
+   * 只带两类是刻意的：图的竖线本来就只画「美国高重要数据发布」与「期权到期」两种，多造一个
+   * 只有一条实例的枚举，读者也分不出第三种。
+   */
+  kind?: 'expiry'
+  /**
    * 这一分钟里 provider 的发布**没能**与官方那条建立身份（映射缺失或歧义），两条因此都保留。
    *
    * 是读者可见的痕迹，不是内部标志：两个名字同时出现在一条线上时，读者要能看到"没确认是同一件事"，
@@ -151,7 +158,12 @@ export function crossAssetEventLines(input: Readonly<{
       cluster.entries.some(({ event }) => event.source === 'official') &&
       cluster.entries.some(({ event }) => event.source === 'market' && !isRegisteredReleaseKey(event.titleKey))
     const label = events.length === 1 ? events[0]!.title : `${events.map(item => item.title).join('、')}（${events.length}）`
-    return Object.freeze({ atMs: cluster.atMs, events: Object.freeze(events), published, label, sources, identityUnconfirmed })
+    // 同一分钟里既有到期又有发布时按发布算：那一分钟的形状是发布解释的，到期只是同刻的规则事件。
+    const expiry = cluster.entries.every(({ event }) => event.kind === 'expiry')
+    return Object.freeze({
+      atMs: cluster.atMs, events: Object.freeze(events), published, label, sources, identityUnconfirmed,
+      ...(expiry ? { kind: 'expiry' as const } : {})
+    })
   })
 
   if (candidates.length <= crossAssetEventLinePolicy.maximumLines) {

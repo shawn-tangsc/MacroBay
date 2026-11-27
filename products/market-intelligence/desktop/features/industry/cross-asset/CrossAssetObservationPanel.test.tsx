@@ -549,6 +549,12 @@ describe('cross-asset observation workspace', () => {
     expect(css).toContain('.mi-cross-asset__event-line[data-side="left"] .mi-cross-asset__event-line-label { right: 14px; }')
     expect(css).toContain('.mi-cross-asset__event-line[data-side="right"] .mi-cross-asset__event-line-label { left: 14px; }')
     expect(EVENT_LABEL_FONT_PX).toBe(11)
+    // 竖线的颜色分两类（用户 2026-11-27）：一级指标红、期权到期蓝。两档都只落在这条线的 `> i` 上，
+    // 名字那块药丸保持中性——字色染红会被读成「这条发布出事」，而它讲的只是类别。
+    expect(css).toContain('.mi-cross-asset__event-line[data-kind="release"] { --mi-cross-asset-event-color: var(--danger); }')
+    expect(css).toContain('.mi-cross-asset__event-line[data-kind="expiry"] { --mi-cross-asset-event-color: var(--info-mark); }')
+    expect(css).toMatch(/\.mi-cross-asset__event-line > i \{[^}]*var\(--mi-cross-asset-event-color\)/)
+    expect(css).toMatch(/\.mi-cross-asset__event-line-label \{[^}]*color: var\(--mi-cross-asset-text\)/)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)

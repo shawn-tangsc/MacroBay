@@ -146,9 +146,18 @@
    轨道本身不接指针（它盖着整块绘图区，接了就抢走悬停与拖动），只有那几条 12px 宽的竖线接。 */
 .mi-cross-asset__event-track { position: absolute; top: 0; bottom: 0; pointer-events: none; }
 .mi-cross-asset__event-line { position: absolute; top: 0; bottom: 0; width: 12px; margin-left: -6px; border: 0; padding: 0; background: none; cursor: pointer; pointer-events: auto; }
-.mi-cross-asset__event-line > i { position: absolute; top: 0; bottom: 0; left: 6px; border-left: 1px dashed color-mix(in srgb, var(--mi-cross-asset-muted) 70%, transparent); }
-.mi-cross-asset__event-line[data-published="true"] > i { border-left-style: solid; border-left-color: color-mix(in srgb, var(--mi-cross-asset-text) 55%, transparent); }
-.mi-cross-asset__event-line:focus-visible > i, .mi-cross-asset__event-line:hover > i { border-left-color: var(--mi-cross-asset-text); }
+/*
+ * 线的颜色说「哪一类事件」（用户 2026-11-27 定）：一级指标（美国高重要数据发布）红、期权到期蓝。
+ * 只有这条竖线上色，名字那块药丸保持中性——字色染红会被读成「这条发布出事」，而它讲的只是类别。
+ *
+ * 蓝用 `--info-mark`：平台里它本来就是「非文字的说明性标记」这一档（到期那条蓝线的既有出处）。
+ * 红借 `--danger` 的色值，但语义不是「出错」；平台若以后给事件标记单开一个色，这里换一行即可。
+ */
+.mi-cross-asset__event-line[data-kind="release"] { --mi-cross-asset-event-color: var(--danger); }
+.mi-cross-asset__event-line[data-kind="expiry"] { --mi-cross-asset-event-color: var(--info-mark); }
+.mi-cross-asset__event-line > i { position: absolute; top: 0; bottom: 0; left: 6px; border-left: 1px dashed color-mix(in srgb, var(--mi-cross-asset-event-color) 70%, transparent); }
+.mi-cross-asset__event-line[data-published="true"] > i { border-left-style: solid; border-left-color: var(--mi-cross-asset-event-color); }
+.mi-cross-asset__event-line:focus-visible > i, .mi-cross-asset__event-line:hover > i { border-left-color: var(--mi-cross-asset-event-color); border-left-width: 2px; }
 /* 名字常驻在这条线的顶部（用户 2026-11-27：不要 hover 才出来）。挂哪一侧由组件按「线左边还剩多少」
    决定（`data-side`）：默认贴在线左侧、右端让开一个空档；左边放不下整块名字就翻到右侧。
    字号 11px 与组件里那份宽度估算（`EVENT_LABEL_FONT_PX`）是同一个数，有用例对账。 */
