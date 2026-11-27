@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Button } from 'antd'
 import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
@@ -131,13 +131,51 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   const start = times[0] ?? 0
   const closedEnd = times.at(-1) ?? start
   const end = Math.max(closedEnd, ...policy.assets.map(asset => forming?.[asset] ? Date.parse(forming[asset]!.at) : closedEnd))
-  const values = visible.flatMap(id => [...pointsOf(id).map(point => point.returnPercent), formingOf(id)?.returnPercent]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  /**
+   * 读者的视窗：滚轮放大、拖动平移之后看到的那一段。`undefined` 就是全窗（数据本身的起点到终点）。
+   *
+   * 这是**视图状态**，不改快照、不重查库、也不写进设置——双击（或按 `0`）回到全窗。缩放只动横轴，
+   * 竖轴按窗口里的点重新算min/max，否则放大以后线的形状全是旧的、读者看到的涨跌是假的。
+   */
+  const [view, setView] = useState<Readonly<{ from: number; to: number }>>()
+  const [dragging, setDragging] = useState(false)
+  // 可变：`captured` 在第一次真的移动时置位（那一刻才抓指针，见下面的 `onPointerMove`）。
+  const dragRef = useRef<{ clientX: number; from: number; to: number; pointerId: number; captured: boolean } | null>(null)
+  const fullSpan = Math.max(1, end - start)
+  /** 最少留四个采样间隔：再窄下去线就是一根竖线，读者也认不出它对应哪一段。 */
+  const sampleStep = times.length > 1 ? (times[times.length - 1]! - times[0]!) / (times.length - 1) : 0
+  const minSpan = Math.max(1000, sampleStep * 4)
+  const zoomable = fullSpan > minSpan
+  const domainFrom = view?.from ?? start
+  const domainTo = view?.to ?? end
+  const domainSpan = Math.max(1, domainTo - domainFrom)
+  /** 视窗两端夹回数据范围，并保证不窄于 `minSpan`：任何一条输入路径都不许把读者带出图外。 */
+  const clampWindow = (from: number, to: number): Readonly<{ from: number; to: number }> => {
+    const span = Math.min(fullSpan, Math.max(minSpan, to - from))
+    const nextFrom = Math.min(Math.max(from, start), Math.max(start, end - span))
+    return { from: nextFrom, to: nextFrom + span }
+  }
+  const inWindow = (at: number): boolean => at >= domainFrom && at <= domainTo
+  // 尾巴可能是 `null`（这一腿没有未闭合的实时点），`!== undefined` 挡不住它——先取出再判真假。
+  const formingInWindow = (id: LineId): number | null | undefined => {
+    const tail = formingOf(id)
+    return tail && inWindow(Date.parse(tail.at)) ? tail.returnPercent : undefined
+  }
+  const values = visible.flatMap(id => [
+    ...pointsOf(id).filter(point => inWindow(Date.parse(point.at))).map(point => point.returnPercent),
+    formingInWindow(id)
+  ]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
   const min = Math.min(0, ...values); const max = Math.max(0, ...values)
-  const x = (at: number) => end === start ? policy.width / 2 : (at - start) / (end - start) * policy.width
+  const x = (at: number) => end === start ? policy.width / 2 : (at - domainFrom) / domainSpan * policy.width
   const y = (value: number) => max === min ? policy.height / 2 : policy.height - (value - min) / (max - min) * policy.height
   const tickWidth = policy.width / policy.tickSlots
+  /** 刻度只取**窗口里**的第一个、中间一个、最后一个：放大以后还按全窗取，刻度会跑到图外面去。 */
+  const windowIndices = times.map((time, index) => ({ time, index })).filter(({ time }) => inWindow(time)).map(({ index }) => index)
+  const tickIndices = windowIndices.length === 0
+    ? []
+    : [...new Set([windowIndices[0]!, windowIndices[Math.floor((windowIndices.length - 1) / 2)]!, windowIndices[windowIndices.length - 1]!])]
   const tickLabels: { index: number; anchor: number; left: number }[] = []
-  for (const index of [...new Set([0, Math.floor((times.length - 1) / 2), times.length - 1])]) {
+  for (const index of tickIndices) {
     if (index < 0 || !times.length) continue
     const anchor = x(times[index])
     const left = Math.max(0, Math.min(anchor - tickWidth / 2, policy.width - tickWidth))
@@ -148,7 +186,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     const tail = formingOf(id); const last = pointsOf(id).at(-1)
     return tail && last && last.returnPercent !== null ? [{ asset: id, ...tail }] : []
   })
-  const inspectionTimes = [...new Set([...times, ...tails.map(tail => Date.parse(tail.at))])].sort((a,b) => a-b)
+  const inspectionTimes = [...new Set([...times.filter(inWindow), ...tails.map(tail => Date.parse(tail.at)).filter(inWindow)])].sort((a,b) => a-b)
   const inspectedAt = hover ? inspectionTimes[hover.index] : undefined
   const inspectedClosedIndex = inspectedAt === undefined ? -1 : times.indexOf(inspectedAt)
   const inspectedForming = inspectedAt !== undefined && tails.some(tail => Date.parse(tail.at) === inspectedAt)
@@ -181,6 +219,33 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     setHover({ index, tooltipLeft: offsetLeft + Math.max(policy.inset, Math.min(preferred, box.width - width - policy.inset)),
       tooltipTop: Math.max(policy.inset, Math.min(offsetTop + mouseY + policy.offset, bounds.height - height - policy.inset)) })
   }
+  useEffect(() => {
+    const plot = plotRef.current
+    if (!plot || !zoomable) return
+    /**
+     * 滚轮在图上归图：不拦就变成「页面跟着滚走」。React 的 `onWheel` 是 passive 的，`preventDefault`
+     * 在它里面无效，所以这里挂原生监听并显式 `passive: false`。
+     *
+     * 缩放锚点取**光标下的那个时刻**：光标落在哪儿，哪儿就不动，其余部分按比例收放。
+     */
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY === 0) return
+      const box = plot.getBoundingClientRect()
+      if (box.width <= 0) return
+      event.preventDefault()
+      const current = view ?? { from: start, to: end }
+      const currentSpan = Math.max(1, current.to - current.from)
+      const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
+      const anchor = current.from + ratio * currentSpan
+      const nextSpan = Math.min(fullSpan, Math.max(minSpan, currentSpan * (event.deltaY > 0 ? 1.15 : 1 / 1.15)))
+      if (Math.abs(nextSpan - currentSpan) < 1) return
+      setHover(undefined)
+      setView(nextSpan >= fullSpan - 1 ? undefined : clampWindow(anchor - ratio * nextSpan, anchor - ratio * nextSpan + nextSpan))
+    }
+    plot.addEventListener('wheel', onWheel, { passive: false })
+    return () => plot.removeEventListener('wheel', onWheel)
+  }, [view, start, end, fullSpan, minSpan, zoomable])
+
   return <div className="mi-cross-asset__chart">
     <div className="mi-cross-asset__legend">{listed.map(id => (
       // 本段没有可比数据的那一条不是控件：这条线本来就没有画出来，点它没有任何可见结果，留着就是假控件
@@ -197,8 +262,46 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       <div className="mi-cross-asset__chart-frame">
         <div className="mi-cross-asset__y-axis">{(max === min ? [0] : [max, 0, min].filter((value, index, all) => all.indexOf(value) === index)).map(value => <span key={value} style={{ top: `${y(value) / policy.height * 100}%` }}>{percent(value)}</span>)}</div>
         <div ref={plotRef} data-cross-asset-plot className="mi-cross-asset__plot" role="group" aria-label={text.chart} tabIndex={0}
-          onMouseLeave={() => setHover(undefined)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHover(undefined) }}
+          data-dragging={dragging ? 'true' : 'false'}
+          data-zoom={view === undefined ? 'false' : 'true'}
+          onDoubleClick={() => { setHover(undefined); setView(undefined) }}
+          onPointerDown={event => {
+            // 拖动平移：左键、且当前确实可缩放（数据短于一屏时没有可平移的余量）。
+            // **不在这里抓指针**：图上还有可点的日历竖线，pointerdown 就抓走指针会把随后的 click 也
+            // 抢到绘图区，事件竖线就点不开了。等真的移动超过阈值再抓。
+            if (!zoomable || event.button !== 0) return
+            const box = event.currentTarget.getBoundingClientRect()
+            if (box.width <= 0) return
+            dragRef.current = { clientX: event.clientX, from: domainFrom, to: domainTo, pointerId: event.pointerId, captured: false }
+          }}
+          onPointerMove={event => {
+            const drag = dragRef.current
+            if (!drag) return
+            const box = event.currentTarget.getBoundingClientRect()
+            if (box.width <= 0) return
+            // 3px 以内算点击，不算拖动：日历竖线能被正常点开。
+            if (!drag.captured && Math.abs(event.clientX - drag.clientX) <= 3) return
+            if (!drag.captured) {
+              drag.captured = true
+              setDragging(true)
+              event.currentTarget.setPointerCapture?.(drag.pointerId)
+            }
+            const shift = (drag.clientX - event.clientX) / box.width * (drag.to - drag.from)
+            setView(clampWindow(drag.from + shift, drag.to + shift))
+          }}
+          onPointerUp={event => {
+            const drag = dragRef.current
+            if (!drag) return
+            dragRef.current = null
+            setDragging(false)
+            if (drag.captured) event.currentTarget.releasePointerCapture?.(drag.pointerId)
+          }}
+          onPointerCancel={() => { dragRef.current = null; setDragging(false) }}
+          onMouseLeave={() => { setHover(undefined); dragRef.current = null; setDragging(false) }}
+          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHover(undefined) }}
           onMouseMove={event => {
+            // 拖动中不弹浮层：这时候读者在挪视窗，不是在校读某一列。
+            if (dragRef.current) return
             const box = event.currentTarget.getBoundingClientRect()
             const localX = event.clientX - box.left
             if (localX < 0 || localX > box.width) { setHover(undefined); return }
@@ -208,6 +311,31 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             inspect(index, event.clientY - box.top)
           }}
           onKeyDown={event => {
+            // 键盘是这套缩放唯一的非鼠标入口，所以每条手势都要有对应键。
+            if (event.key === '+' || event.key === '=' || event.key === '-') {
+              if (!zoomable) return
+              event.preventDefault()
+              const current = domainTo - domainFrom
+              const nextSpan = Math.min(fullSpan, Math.max(minSpan, current * (event.key === '-' ? 1.15 : 1 / 1.15)))
+              const center = (domainFrom + domainTo) / 2
+              setHover(undefined)
+              setView(nextSpan >= fullSpan - 1 ? undefined : clampWindow(center - nextSpan / 2, center + nextSpan / 2))
+              return
+            }
+            if (event.key === '0') {
+              event.preventDefault()
+              setHover(undefined)
+              setView(undefined)
+              return
+            }
+            if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.shiftKey) {
+              if (!zoomable) return
+              event.preventDefault()
+              const shift = (event.key === 'ArrowLeft' ? -1 : 1) * (domainTo - domainFrom) * 0.2
+              setHover(undefined)
+              setView(clampWindow(domainFrom + shift, domainTo + shift))
+              return
+            }
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
             event.preventDefault()
             inspect(event.key === 'End' ? inspectionTimes.length - 1 : event.key === 'Home' ? 0 : Math.max(0, Math.min(inspectionTimes.length - 1, (hover?.index ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1))), 0)
@@ -232,7 +360,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             竖线并露出标签），换成平台按钮会把一个 12px 宽、绝对定位的图形层包成一枚按钮，图形就散了。
             保留并登记，别硬改。
           */}
-          {(events ?? []).map(line => <button
+          {(events ?? []).filter(line => inWindow(line.atMs)).map(line => <button
             aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
             className="mi-cross-asset__event-line"
             data-event-line={line.atMs}

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { CrossAssetReturnChart } from './CrossAssetReturnChart'
@@ -238,5 +238,174 @@ describe('cross-asset return chart', () => {
       expect(ticks.at(-1)?.style.left).toBe(count === 1 ? '0%' : '50%')
       expect(ticks.at(-1)?.textContent).toContain(count === 1 ? '12:00' : '12:05')
     } finally { await act(async () => root.unmount()); host.remove() }
+  })
+})
+
+/**
+ * 缩放与平移（用户 2026-11-27）：「两指放大就能放大 chart 图标区间来看得更清楚」，并且**同起点收益率
+ * 的口径不变**——放大只裁可见范围，曲线读的仍是「距整段窗口起点涨了多少」。
+ *
+ * 钉四件事：① 滚轮 / 捏合（不带修饰键的 wheel 与浏览器合成的 ctrl+wheel）都以光标为锚放大，且拦下
+ * 页面滚动；② 放大不改数值：同一个时刻在放大前后报的百分比相同；③ 边界：最宽回到整段、最窄留四个
+ * 采样间隔；④ 键盘与非鼠标入口：`+` / `-` / `0` 与双击复位，Shift+左右平移。
+ */
+describe('cross-asset return chart: zoom and pan', () => {
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    at: new Date(Date.parse('2026-09-14T12:00:00.000Z') + index * 5 * 60_000).toISOString(),
+    returnPercent: Math.round(Math.sin(index / 3) * 100) / 100
+  }))
+  const curves = { index: many, btc: many, eth: many }
+  const path = (host: HTMLElement) => host.querySelector('[data-asset-line="index"]')?.getAttribute('d')
+  const tooltip = (host: HTMLElement) => host.querySelector('[role="tooltip"]')?.textContent ?? ''
+
+  async function mountChart(extra: Partial<Parameters<typeof CrossAssetReturnChart>[0]> = {}) {
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, { text, curves, ...extra })))
+    const plot = host.querySelector<HTMLElement>('[data-cross-asset-plot]')!
+    // happy-dom 里量不到布局：给一个真实尺寸，比例才不是 0。
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 200 } as DOMRect)
+    return {
+      host, plot,
+      wheel: async (init: WheelEventInit) => {
+        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
+        // happy-dom 的 `WheelEvent` 构造器不吃 `clientX`/`clientY`（读出来是 undefined），
+        // 而缩放锚点正是按它算的——显式写上，才量得到「以指针为锚」。
+        Object.defineProperty(event, 'clientX', { value: init.clientX ?? 200 })
+        Object.defineProperty(event, 'clientY', { value: init.clientY ?? 100 })
+        await act(async () => plot.dispatchEvent(event))
+        return event
+      },
+      move: async (clientX: number) => act(async () => plot.dispatchEvent(new MouseEvent('mousemove', { clientX, clientY: 100, bubbles: true }))),
+      key: async (key: string, shiftKey = false) => act(async () => plot.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true }))),
+      unmount: async () => { await act(async () => root.unmount()); host.remove() }
+    }
+  }
+
+  it('zooms in on a plain wheel and on a pinch, anchored at the pointer, and stops the page from scrolling', async () => {
+    const chart = await mountChart()
+    try {
+      const before = path(chart.host)
+      const plain = await chart.wheel({ deltaY: -120 })
+      // 不拦就会变成「页面跟着滚走」——React 的 onWheel 是 passive 的，所以这里必须走原生监听。
+      expect(plain.defaultPrevented).toBe(true)
+      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      expect(path(chart.host)).not.toBe(before)
+
+      // 浏览器把触控板两指捏合送成 ctrl+wheel：同一条路，只是步长细。
+      const pinch = await chart.wheel({ deltaY: -6, ctrlKey: true })
+      expect(pinch.defaultPrevented).toBe(true)
+      expect(path(chart.host)).not.toBe(before)
+    } finally { await chart.unmount() }
+  })
+
+  it('keeps the from-window-start reading: the same instant reports the same percent before and after zoom', async () => {
+    const chart = await mountChart()
+    try {
+      // 锚点选正中间：放大后这个时刻仍在指针下面，可以直接比。
+      await chart.move(200)
+      const before = tooltip(chart.host)
+      expect(before).not.toBe('')
+      await chart.wheel({ deltaY: -120 })
+      await chart.move(200)
+      const after = tooltip(chart.host)
+      expect(after).toBe(before)
+      // 竖轴跟着可见区间重算：曲线的形状变了（否则放大等于没放大）。
+      expect(chart.host.querySelector('.mi-cross-asset__y-axis')?.textContent).not.toBe('')
+    } finally { await chart.unmount() }
+  })
+
+  it('never zooms past the whole window or below four samples, and comes back to the full range', async () => {
+    const chart = await mountChart()
+    try {
+      const full = path(chart.host)
+      // 全窗时往外滚：不动。
+      await chart.wheel({ deltaY: 120 })
+      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+      for (let step = 0; step < 30; step += 1) await chart.wheel({ deltaY: -120 })
+      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      // 最窄留四个采样间隔：25 个点仍要有可见的跨度，不是一根竖线。
+      const ticks = [...chart.host.querySelectorAll('.mi-cross-asset__ticks time')]
+      expect(ticks.length).toBeGreaterThan(0)
+      expect(new Set(ticks.map(tick => tick.textContent)).size).toBeGreaterThan(1)
+      // 滚回去：回到整段，曲线与最初逐字相同。
+      for (let step = 0; step < 60; step += 1) await chart.wheel({ deltaY: 120 })
+      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+      expect(path(chart.host)).toBe(full)
+    } finally { await chart.unmount() }
+  })
+
+  it('resets on double click, and gives keyboard users the same three gestures', async () => {
+    const chart = await mountChart()
+    try {
+      await chart.wheel({ deltaY: -120 })
+      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      await act(async () => chart.plot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
+      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+
+      await chart.key('+')
+      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
+      const zoomed = path(chart.host)
+      // Shift+方向键平移：视窗挪动，曲线跟着变。
+      await chart.key('ArrowRight', true)
+      expect(path(chart.host)).not.toBe(zoomed)
+      await chart.key('0')
+      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+    } finally { await chart.unmount() }
+  })
+
+  it('pans by dragging, and only after the pointer really moves', async () => {
+    const chart = await mountChart()
+    const pointer = (type: string, clientX: number) => {
+      const event = new MouseEvent(type, { clientX, clientY: 100, bubbles: true, cancelable: true })
+      // happy-dom 的 MouseEvent 也不吃 clientX；拖动是靠它算位移的。
+      Object.defineProperty(event, 'clientX', { value: clientX })
+      Object.defineProperty(event, 'pointerId', { value: 1 })
+      return event
+    }
+    try {
+      await chart.wheel({ deltaY: -120 })
+      const before = path(chart.host)
+      // 3px 以内算点击：不进入拖动，日历竖线才点得开。
+      await act(async () => chart.plot.dispatchEvent(pointer('pointerdown', 200)))
+      await act(async () => chart.plot.dispatchEvent(pointer('pointermove', 198)))
+      expect(chart.plot.getAttribute('data-dragging')).toBe('false')
+      expect(path(chart.host)).toBe(before)
+      // 真挪了 60px：视窗跟着走，曲线跟着换。
+      await act(async () => chart.plot.dispatchEvent(pointer('pointermove', 140)))
+      expect(chart.plot.getAttribute('data-dragging')).toBe('true')
+      expect(path(chart.host)).not.toBe(before)
+      await act(async () => chart.plot.dispatchEvent(pointer('pointerup', 140)))
+      expect(chart.plot.getAttribute('data-dragging')).toBe('false')
+    } finally { await chart.unmount() }
+  })
+
+  it('keeps the calendar event lines clickable: a press without movement is not a drag', async () => {
+    const onSelectEvent = vi.fn()
+    const events = [{ atMs: Date.parse(many[5]!.at), events: [], label: '发布', published: true, sources: 1, identityUnconfirmed: false }]
+    const chart = await mountChart({ events, onSelectEvent })
+    try {
+      const button = chart.host.querySelector<HTMLElement>('[data-event-line]')!
+      await act(async () => button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true })))
+      await act(async () => button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, cancelable: true })))
+      await act(async () => button.click())
+      expect(onSelectEvent).toHaveBeenCalledTimes(1)
+      expect(chart.plot.getAttribute('data-dragging')).toBe('false')
+    } finally { await chart.unmount() }
+  })
+
+  it('drops the calendar event lines that fall outside the zoomed window', async () => {
+    const events = [
+      { atMs: Date.parse(many[0]!.at), events: [], label: '开盘', published: true, sources: 1, identityUnconfirmed: false },
+      { atMs: Date.parse(many.at(-1)!.at), events: [], label: '收盘', published: true, sources: 1, identityUnconfirmed: false }
+    ]
+    const chart = await mountChart({ events })
+    try {
+      expect(chart.host.querySelectorAll('[data-event-line]')).toHaveLength(2)
+      // 以右缘为锚放大：最左边那条事件落到视窗外，竖线不再画。
+      await chart.wheel({ deltaY: -120, clientX: 399 })
+      const remaining = [...chart.host.querySelectorAll('[data-event-line]')].map(line => line.getAttribute('data-event-line'))
+      expect(remaining).not.toContain(String(events[0]!.atMs))
+    } finally { await chart.unmount() }
   })
 })
