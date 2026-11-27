@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+
+import { triggerOriginOf } from './analysisTriggerOrigin'
+
+/**
+ * 「这次分析是因为什么触发的」只有一处判定（用户 2026-11-27）。
+ *
+ * 这一组钉的是**判定的顺序与边界**，不是文案：
+ * ① 先触发方式（定时盘口、读者自己那一路、日历刷新）；
+ * ② 再信号模块（`signal.<moduleId>.<ruleId>` 按模块判，不看规则名）；
+ * ③ 认不出的写 `unknown`——绝不把触发器名当来源猜。
+ */
+describe('triggerOriginOf', () => {
+  it('reads the three session opens from the key and names which open it served', () => {
+    expect(triggerOriginOf('schedule.asia.open')).toEqual({ category: 'scheduledOpen', detail: 'slot-asia' })
+    expect(triggerOriginOf('schedule.europe.open')).toEqual({ category: 'scheduledOpen', detail: 'slot-europe' })
+    expect(triggerOriginOf('schedule.us.open')).toEqual({ category: 'scheduledOpen', detail: 'slot-us' })
+  })
+
+  it('puts every reader-initiated key under one category and keeps how it was started', () => {
+    expect(triggerOriginOf('manual.refresh')).toEqual({ category: 'readerRerun', detail: 'manual-refresh' })
+    expect(triggerOriginOf('manual.initial')).toEqual({ category: 'readerRerun', detail: 'manual-initial' })
+    expect(triggerOriginOf('news.manual')).toEqual({ category: 'readerRerun', detail: 'manual-news' })
+  })
+
+  it('treats a calendar refresh as a data landing, not as the reader asking', () => {
+    expect(triggerOriginOf('calendar.refresh')).toEqual({ category: 'macroRelease' })
+  })
+
+  it('classifies a module signal by the module, never by the rule name', () => {
+    // 规则名是模块自己的词：同一模块下换一条规则，分类不许跟着变。
+    expect(triggerOriginOf('signal.etf-flows.outflow-3d')).toEqual({ category: 'funds' })
+    expect(triggerOriginOf('signal.etf-flows.another-rule')).toEqual({ category: 'funds' })
+    expect(triggerOriginOf('signal.open-interest.price-drop')).toEqual({ category: 'perpetualPosition' })
+    expect(triggerOriginOf('signal.macro-calendar.surprise-high')).toEqual({ category: 'macroRelease' })
+  })
+
+  it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {
+    expect(triggerOriginOf('signal.not-a-module.some-rule')).toEqual({ category: 'unknown' })
+    // 老键族：这些是触发器的名字，不是来源（`macro.actual.first-confirmed` 当年其实是
+    // 恐惧与贪婪或新闻条目引起的）。认不出就认不出，不许拿名字当来源。
+    expect(triggerOriginOf('macro.actual.first-confirmed')).toEqual({ category: 'unknown' })
+    expect(triggerOriginOf('market-reaction.15m')).toEqual({ category: 'unknown' })
+    expect(triggerOriginOf('signal.malformed')).toEqual({ category: 'unknown' })
+    expect(triggerOriginOf('')).toEqual({ category: 'unknown' })
+  })
+
+  it('says nothing at all when the record carries no trigger key', () => {
+    // 「这条记录没带」与「带了我认不出」是两件事：前者不显示这一行，后者写「来源未知」。
+    expect(triggerOriginOf(undefined)).toBeUndefined()
+  })
+})

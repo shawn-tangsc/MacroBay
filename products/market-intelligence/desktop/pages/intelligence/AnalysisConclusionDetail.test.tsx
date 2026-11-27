@@ -19,9 +19,9 @@ const zh = productText['zh-CN'].pages.intelligence.portal
 const text = { ...zh.analysisTimeline, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
 const asOf = '2026-10-04T00:00:00.000Z'
 
-function detail(summary: Record<string, unknown>): MarketAnalysisTimelineDetail {
+function detail(summary: Record<string, unknown>, triggerKey: string | null = 'schedule.asia.open'): MarketAnalysisTimelineDetail {
   return {
-    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null },
+    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }) },
     summary: {
       id: 'mi-as-1', version: 1, evidenceCount: 1, dataCaveats: [], createdAt: asOf,
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [], nextCatalysts: [],
@@ -52,6 +52,47 @@ afterEach(() => {
 function render(input: MarketAnalysisTimelineDetail, onRegenerate?: () => void): void {
   act(() => root.render(<AnalysisConclusionDetail detail={input} text={text} {...(onRegenerate ? { onRegenerate } : {})} />))
 }
+
+describe('the trigger origin line', () => {
+  it('says what triggered this run, between the title row and the conclusion sentence', () => {
+    // 用户 2026-11-27：结论最上面要能看出「因为什么触发的」。位置是标题行下面、结论句上面。
+    render(detail({}))
+    const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
+    expect(trigger).not.toBeNull()
+    expect(trigger.textContent).toBe('触发来源：定时盘口 · 亚洲盘开盘')
+    const head = host.querySelector('header.mi-analysis-conclusion__head')!
+    const body = host.querySelector('.mi-analysis-conclusion__body')!
+    expect(head.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(trigger.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('is a line of text, not a control: no button, no link, no expander', () => {
+    render(detail({}))
+    const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
+    // 一行小字：本身是段落，里面没有可点的东西，也没有 aria-expanded / role 这类控件特征。
+    expect(trigger.tagName).toBe('P')
+    expect(trigger.querySelector('button, a, summary')).toBeNull()
+    expect(trigger.getAttribute('role')).toBeNull()
+    expect(trigger.hasAttribute('aria-expanded')).toBe(false)
+    // 它不在任何可折叠块里：折叠块只有下面那六个，触发来源不属于它们。
+    expect(trigger.closest('[data-analysis-group]')).toBeNull()
+  })
+
+  it('writes 来源未知 when the key cannot be translated, and never shows the raw key', () => {
+    render(detail({}, 'macro.actual.first-confirmed'))
+    const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
+    expect(trigger.textContent).toBe('来源未知')
+    // 触发器名是内部词：认不出时宁可只写「来源未知」，也不把键原文端给读者。
+    expect(host.textContent).not.toContain('macro.actual.first-confirmed')
+  })
+
+  it('shows no line at all for a record that carries no trigger key', () => {
+    render(detail({}, null))
+    expect(host.querySelector('.mi-analysis-conclusion__trigger')).toBeNull()
+    // 缺字段不等于「来源未知」：这一行整行不出现，别处也不补一句。
+    expect(host.textContent).not.toContain('来源未知')
+  })
+})
 
 describe('the conclusion language note', () => {
   it('keeps the note in the icon and puts that icon inside the header, before the title', () => {

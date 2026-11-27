@@ -134,7 +134,9 @@ export function sanitizeDetail(entry: MarketAnalysisTimelineEntry, run: unknown,
 
 function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | undefined {
   const fields = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
-  if (!isExactRecordWithOptionals(value, fields, ['change'])) return undefined
+  // `triggerKey` 与 `change` 一样是可选：跑这条路径的主进程可能比渲染层老（还没带这一列），
+  // 少一个字段只意味着「这屏不显示触发来源」，不许把整张详情判成「读不到」。
+  if (!isExactRecordWithOptionals(value, fields, ['change', 'triggerKey'])) return undefined
   // `change` is optional: the renderer can be newer than the service that answers
   // the IPC, and an absent optional field must not fail the whole detail.
   const change = sanitizeChangeView(value.change)
@@ -142,7 +144,8 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
     !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'].includes(value.status as string) ||
     change === false ||
     !isCanonicalTime(value.asOf) || !isCanonicalTime(value.dataCutoff) || typeof value.evidenceCount !== 'number' || !Number.isSafeInteger(value.evidenceCount) || value.evidenceCount < 0) return undefined
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null }
+  // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {

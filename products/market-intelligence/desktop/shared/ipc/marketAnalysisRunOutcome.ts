@@ -56,7 +56,9 @@ export async function loadMarketAnalysisRunOutcome(runId: string): Promise<Marke
 
 function sanitizeRunOutcome(value: unknown): MarketAnalysisRunOutcomeLoad {
   const required = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
-  if (!isRecordWithOptionals(value, required, ['change'])) return { state: 'unreadable' }
+  // `triggerKey` 是同一个 IPC 上多出来的一列（详情要用它显示触发来源）：这一路不读它，
+  // 但键集校验必须认得，否则一条正常的运行结果会因为「多了一个键」被判成读不到。
+  if (!isRecordWithOptionals(value, required, ['change', 'triggerKey'])) return { state: 'unreadable' }
   const candidate = value
   if (!isText(candidate.id) || !MARKET_ANALYSIS_RUN_STATUSES.includes(candidate.status as MarketAnalysisRunStatus) ||
     (candidate.failureCode !== null && !isText(candidate.failureCode)) || !isCanonicalTime(candidate.queuedAt) ||

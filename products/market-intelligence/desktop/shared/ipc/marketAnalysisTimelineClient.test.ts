@@ -471,3 +471,54 @@ describe('a summary that carries the optional divergences key', () => {
     expect(result.state === 'available' ? (result.detail.summary as Record<string, unknown>).divergences : 'missing').toBeUndefined()
   })
 })
+
+/**
+ * 「因为什么触发」这一行要的那一列（用户 2026-11-27）。
+ *
+ * 它跟着运行记录一起读出来，**但是可选的**：跑这条 IPC 的主进程可能比渲染层老，少这一列只
+ * 意味着这屏不显示触发来源，不许把整张详情判成「读不到」。
+ */
+describe('the detail payload carries what triggered the run', () => {
+  const entry = {
+    id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis' as const, status: 'published' as const,
+    groupType: null, groupSubject: null, triggerStatus: null, occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成',
+    safeExcerpt: '偏空。', direction: 'bearish' as const, version: 1
+  }
+  const summary = {
+    id: 'mi-as-1', schemaVersion: 3, analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1', version: 1,
+    conclusion: { direction: 'bearish', summary: '偏空。', change: 'ETF 净流出。', causalChain: '资金流出 → 承压。', conditions: ['持续流出。'], macro: null, evidenceStrength: null, dataGaps: [] },
+    knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [], scenarios: [], directions: [],
+    nextCatalysts: [], dataCaveats: [], evidenceRefs: ['mi-ev-1'], createdAt: asOf
+  }
+  const runWith = (extra: Record<string, unknown>) => ({
+    id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
+    queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 1, ...extra
+  })
+  const detailFrom = async (run: Record<string, unknown>) => {
+    const invoke = vi.fn(async (_productId: string, method: string) => {
+      if (method === 'marketAnalysis.getAnalysisRun') return run
+      if (method === 'marketAnalysis.getSummary') return summary
+      return []
+    })
+    vi.stubGlobal('window', { platform: { products: { invoke } } })
+    return marketAnalysisTimelineClient.getDetail(entry)
+  }
+
+  it('carries the run record trigger key through to the detail', async () => {
+    const result = await detailFrom(runWith({ triggerKey: 'schedule.asia.open' }))
+    expect(result.state).toBe('available')
+    expect(result.state === 'available' ? result.detail.run.triggerKey : undefined).toBe('schedule.asia.open')
+  })
+
+  it('stays readable when the answering main process predates the field', async () => {
+    const result = await detailFrom(runWith({}))
+    expect(result.state).toBe('available')
+    expect(result.state === 'available' ? result.detail.run.triggerKey : 'missing').toBeUndefined()
+  })
+
+  it('drops a trigger key that is not text instead of blanking the whole detail', async () => {
+    const result = await detailFrom(runWith({ triggerKey: 7 }))
+    expect(result.state).toBe('available')
+    expect(result.state === 'available' ? result.detail.run.triggerKey : 'missing').toBeUndefined()
+  })
+})

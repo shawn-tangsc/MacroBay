@@ -309,6 +309,9 @@
 /* 整行不许换行：ⓘ 与方向徽标固定不缩，标题让出空间后自己省略（用户 2026-11-20）。 */
 .mi-analysis-conclusion__head > span { flex: none; }
 .mi-analysis-conclusion__head .mi-analysis-timeline__section-label { margin: 0; flex: 1 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 「因为什么触发」：标题行下面的元信息小字。它和页脚的「数据截止」同一档——
+   读者需要时一眼能看到，不需要时不会顶掉结论那句话。 */
+.mi-analysis-conclusion__trigger { margin: 0 0 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 .mi-analysis-conclusion__body { display: grid; gap: 10px; }
 .mi-analysis-conclusion__text { margin: 0; color: var(--text-strong); font-size: 13px; line-height: 1.75; }
 /* One row per horizon: the operation directions, above the prose they summarise. */

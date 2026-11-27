@@ -14,6 +14,7 @@ import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPrese
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
+import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from './analysisTriggerOrigin'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
@@ -52,6 +53,17 @@ export type AnalysisDetailText = Readonly<{
   dataCutoffLabel: string
   /** 页脚第二行：这屏给的是判断，不是操作建议（用户 2026-11-27）。 */
   notInvestmentAdvice: string
+  /**
+   * 「因为什么触发」那一行的文案。分类与「具体那一条」的判定在 `analysisTriggerOrigin`
+   * 一个纯函数里，这里只做查表（用户 2026-11-27：映射只写一处，界面里不写 if）。
+   */
+  triggerOrigin: Readonly<{
+    label: string
+    separator: string
+    unknown: string
+    category: Readonly<Record<TriggerOriginCategory, string>>
+    detail: Readonly<Record<TriggerOriginDetail, string>>
+  }>
   /** Localized labels for the controlled direction vocabulary. */
   conclusionDirection: Readonly<{ label: string } & Record<AnalysisConclusionDirection, string>>
   /** The operation-direction block: one row per horizon, absent on summaries published before it. */
@@ -111,6 +123,7 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
    *
    * 旧记录没有这个字段：不标注、不猜、不写「语言未知」——那就是噪声。语言一致时也不标注。
    */
+  const triggerOrigin = triggerOriginOf(detail.run.triggerKey)
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,
@@ -151,6 +164,13 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
             再用 `margin-left: auto` 对齐。结构归属按用户的话为准：它属于标题行，不属于正文。 */}
         {onRegenerate === undefined ? null : <Button className="text-action" onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
       </header>
+      {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
+          不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
+      {triggerOrigin === undefined ? null : <p className="mi-analysis-conclusion__trigger">
+        {triggerOrigin.category === 'unknown'
+          ? text.triggerOrigin.unknown
+          : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}`}
+      </p>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}

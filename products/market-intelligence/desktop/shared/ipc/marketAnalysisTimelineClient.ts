@@ -98,6 +98,11 @@ export type MarketAnalysisTimelineDetail = Readonly<{
     asOf: string
     dataCutoff: string
     evidenceCount: number
+    /**
+     * 这次运行的触发键（`mi_analysis_runs.trigger_key`）。可选：老记录与老主进程都没有它，
+     * 缺席只意味着这屏不显示「因为什么触发」，不能连累整张详情。
+     */
+    triggerKey?: string
     /** Structured "what changed" for this run's snapshot; null when unavailable. */
     change: MarketAnalysisChangeView | null
   }>
