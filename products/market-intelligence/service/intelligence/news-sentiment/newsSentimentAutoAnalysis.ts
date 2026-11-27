@@ -39,6 +39,13 @@ export type NewsSentimentTriggerLedgerRow = Readonly<{
 }>
 
 /** 运行行只读状态：`queued` / `running` / `succeeded` / 其它终态。 */
+/**
+ * 这条新闻自己的运行行（通过账本行的 `analysisRunId` 取，**不是**整组的运行）。
+ *
+ * 组是按「模块 + UTC 日」合批的（`signal|<moduleId>|<UTC 日>`），一个组里有很多件事；把整组的
+ * 运行喂进来，任何一件跑成过都会让所有新闻看起来「已经跑过」。所以读口必须按账本行链接的那条
+ * 运行取，不按组取。
+ */
 export type NewsSentimentAnalysisRunRow = Readonly<{ status: string }>
 
 /**
@@ -67,6 +74,9 @@ export function resolveNewsSentimentAutoAnalysis(
   if (input.storyKey === undefined || input.storyKey.trim().length === 0) return undefined
   if (input.runs.some((run) => run.status === 'succeeded')) return { state: 'published' }
   if (input.runs.some((run) => run.status === 'queued' || run.status === 'running')) return { state: 'pending' }
+  // 跑过、但没成（失败/作废/被取代）：这既不是「未触发」，也不是「还在跑」。失败原因在时间轴与
+  // 详情里有它自己的出处，这里一个字都不说——把一次失败说成「没触发」是把责任指错。
+  if (input.runs.length > 0) return undefined
   const latest = input.ledger
     .filter((row) => row.triggerKey === newsSentimentTriggerKey)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]

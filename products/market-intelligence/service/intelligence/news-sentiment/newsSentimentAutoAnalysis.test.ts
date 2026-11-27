@@ -53,6 +53,21 @@ describe('resolveNewsSentimentAutoAnalysis', () => {
       .toBeUndefined()
   })
 
+  it('says nothing for a story that ran and did not succeed', () => {
+    // 跑过但失败了：说「未触发」会把责任指错，说「在跑」会永远转圈；失败另有出处。
+    expect(resolveNewsSentimentAutoAnalysis({
+      storyKey,
+      ledger: [{ triggerKey, decision: 'queued', reasonCode: null, createdAt: '2026-11-27T12:00:00.000Z' }],
+      runs: [{ status: 'failed' }]
+    })).toBeUndefined()
+    // 即使更早还有一条被拒的历史行，跑过一次没成也不再拿旧原因给人看。
+    expect(resolveNewsSentimentAutoAnalysis({
+      storyKey,
+      ledger: [skipped('sentiment-below-strength', '2026-11-27T10:00:00.000Z')],
+      runs: [{ status: 'invalid-output' }]
+    })).toBeUndefined()
+  })
+
   it('a queued decision without a run yet is still pending', () => {
     expect(resolveNewsSentimentAutoAnalysis({
       storyKey,
