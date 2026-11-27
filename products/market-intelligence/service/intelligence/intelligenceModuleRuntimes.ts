@@ -18,6 +18,7 @@ import {
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
 } from './jobs/intelligenceJobIds'
 import { rebuildNewsSentimentStorage } from './news-sentiment/newsSentimentStoreRecovery'
+import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'
@@ -215,6 +216,8 @@ export function createIntelligenceRuntimes(input: {
     networkReadiness: modelNetworkReadiness,
     dataDir
   })
+  /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
+  setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
   const sourcesService = createIntelligenceSourcesService({
     profileStore,
     pipeline,
