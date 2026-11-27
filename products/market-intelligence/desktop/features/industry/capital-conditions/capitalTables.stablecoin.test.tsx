@@ -66,6 +66,36 @@ describe('the stablecoin table shows the settled series', () => {
     expect(markup).not.toMatch(/aria-label="[^"]*截至/)
   })
 
+  /**
+   * 用户 2026-11-27：「这里稳定币的名字，BTC 和 ETF 的列表名字，都要支持点击，点击后打开原始的网站」。
+   *
+   * 三条行名各指一个来源页：稳定币 → DefiLlama 的稳定币页，BTC / ETH → Farside 各自的 ETF 页。
+   * 外链怎么走沿用期权页那条：`target="_blank"` 让点击成为一次「开新窗口」请求，主窗
+   * `setWindowOpenHandler` 一律 deny 并把 http(s) 交给宿主 `openExternal`；`rel="noreferrer"`
+   * 不带来源信息出去。读屏名要说出**去哪**——「链接 BTC ETF」不说明目的地。
+   */
+  it('links each row name to its source page', () => {
+    const state = stateWith([1, 7, 30])
+    const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {
+      language: 'zh-CN',
+      children: createElement('div', {}, createElement(StablecoinTable, { state, text: zhText }), createElement(EtfTable, { reading: state.etfReading, text: zhText }))
+    }))
+
+    for (const [name, href] of [
+      [zhText.stablecoin, 'https://defillama.com/stablecoins'],
+      [zhText.btc, 'https://farside.co.uk/btc/'],
+      [zhText.eth, 'https://farside.co.uk/eth/']
+    ] as const) {
+      const link = new RegExp(`<a [^>]*href="${href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`).exec(markup)?.[0]
+      expect(link, `${name} 的行名必须是链接`).toBeDefined()
+      expect(link).toContain('target="_blank"')
+      expect(link).toContain('rel="noreferrer"')
+      // 读屏名说出目的地（模板由文案层给），可见文字仍是行名本身。
+      expect(link).toContain('aria-label=')
+      expect(link).toContain(name)
+    }
+  })
+
   it('uses the same day as the ETF rows and never says 今天 / 此刻 (criterion 7)', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {

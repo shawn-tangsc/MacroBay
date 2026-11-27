@@ -313,6 +313,11 @@
 /* The scope reads as a footnote under the asset name: one size down, muted, and never broken
    across the brackets — each line stays whole so the numbers keep their column. */
 .mi-capital-conditions__asset-name { display: block; white-space: nowrap; }
+/* 行名可点：整行名字（连同一颗色点）就是那条来源页的链接（用户 2026-11-27）。颜色跟着行的正文色走，
+   不给它上链接蓝——这是表格里的行名，不是正文里的引用；可点靠 hover/focus 的下划线表达。 */
+.mi-capital-conditions__asset-link { color: inherit; text-decoration: none; }
+.mi-capital-conditions__asset-link:hover { text-decoration: underline; }
+.mi-capital-conditions__asset-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
 .mi-capital-conditions__asset-scope { display: block; color: var(--mi-dashboard-muted); font-size: 10px; font-weight: 400; white-space: nowrap; }
 .mi-capital-conditions__stable-table thead th,
 .mi-capital-conditions__stable-table tbody th,

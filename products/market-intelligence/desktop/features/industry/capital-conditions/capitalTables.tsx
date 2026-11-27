@@ -1,6 +1,7 @@
 import { Button } from 'antd'
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
+import { capitalRowSourceUrl } from './capitalRowSource'
 import { etfFlowPolicy } from '../../../../contracts/etfFlows'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { DASH_CELLS, DashEtfRow, SkeletonEtfRow, type UnavailableNotice } from './capitalUnavailable'
@@ -42,6 +43,8 @@ export type CapitalTableText = Readonly<{
   etfMissingValueMissing: string
   etfComparisonUnaligned: string
   etfComparisonLagging: string
+  /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
+  rowSourceLinkAria: string
 }>
 
 /**
@@ -129,7 +132,13 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
         <th scope="row">
           {/* 行名只说「稳定币」：范围不在名字后面重复（用户 2026-11-26）。图下/表内那行口径说明
               也按同一条要求整块删掉了，范围只由列头与这一格的行名承担。 */}
-          <span className="mi-capital-conditions__asset-name">{text.stablecoin}</span>
+          <span className="mi-capital-conditions__asset-name">
+            <a className="mi-capital-conditions__asset-link" href={capitalRowSourceUrl('stablecoin')}
+              target="_blank" rel="noreferrer" data-row-source="stablecoin"
+              aria-label={format(text.rowSourceLinkAria, { name: text.stablecoin })}>
+              {text.stablecoin}
+            </a>
+          </span>
           {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
         </th>
@@ -254,6 +263,21 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
   </>
 }
 
+/**
+ * 行名的外链（用户 2026-11-27）：三条行名各指一个来源页，点击由主窗 `setWindowOpenHandler` 交给宿主
+ * `openExternal`——不在这里 `window.open`、也不在本窗口里跳转。
+ *
+ * 读屏名要说出目的地（「链接 BTC ETF」不说明去哪），可见文字仍是行名本身、不加图标也不加后缀：
+ * 用户刚因为这排字加戏发过火，这里只加「能点」，不加新的可见内容。
+ */
+function rowNameLink(source: 'btc' | 'eth', label: string, text: CapitalTableText): React.ReactElement {
+  return <a className="mi-capital-conditions__asset-link" href={capitalRowSourceUrl(source)}
+    target="_blank" rel="noreferrer" data-row-source={source}
+    aria-label={format(text.rowSourceLinkAria, { name: label })}>
+    <i className="mi-capital-conditions__asset-dot" data-series={source} aria-hidden="true" />{label}
+  </a>
+}
+
 function EtfRow({ asset, label, missing, text }: {
   asset?: DashboardEtfFlowAsset
   label: string
@@ -265,7 +289,7 @@ function EtfRow({ asset, label, missing, text }: {
   // 这一支没值：说「未知」并给原因，**不补 0、不拿另一支顶**。
   if (asset === undefined) {
     return <tr data-etf-missing={missing ?? 'asset-missing'}>
-      <th scope="row"><i className="mi-capital-conditions__asset-dot" data-series={label === text.eth ? 'eth' : 'btc'} aria-hidden="true" />{label}</th>
+      <th scope="row">{rowNameLink(label === text.eth ? 'eth' : 'btc', label, text)}</th>
       <td className="mi-capital-conditions__etf-unknown" colSpan={1 + etfFlowPolicy.cumulativeWindows.length + 1}>
         {text.etfUnknown} · {missingReasonText(missing, text)}
       </td>
@@ -294,7 +318,7 @@ function EtfRow({ asset, label, missing, text }: {
     : undefined
   return <tr>
     <th scope="row">
-      <i className="mi-capital-conditions__asset-dot" data-series={asset.asset.toLowerCase()} aria-hidden="true" />{label}
+      {rowNameLink(asset.asset === 'ETH' ? 'eth' : 'btc', label, text)}
       {asOf === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{asOf}</span>}
     </th>
     <td data-flow-direction={flowDirection(asset.latestNetFlowUsd)}>{asset.latestNetFlowUsd}</td>

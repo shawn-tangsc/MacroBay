@@ -28,6 +28,18 @@ const ScopedCapitalConditionsPanel = (props: Omit<Parameters<typeof CapitalCondi
     })
   })
 
+/**
+ * 用户 2026-11-27 起，三行行名各挂一条**读者可见、刻意加的**来源页链接；泄漏守卫要挡的是别的东西
+ * （内部地址、raw 载荷、proxy 一类）。所以先减掉这三条已知外链，再断言剩下的 markup 里没有它们。
+ */
+const SOURCE_LINKS = [
+  'https://defillama.com/stablecoins',
+  'https://farside.co.uk/btc/',
+  'https://farside.co.uk/eth/'
+] as const
+const withoutSourceLinks = (markup: string): string =>
+  SOURCE_LINKS.reduce((rest, url) => rest.split(url).join(''), markup)
+
 /** The platform state icon is inline SVG; its namespace is the one URL a clean panel may carry. */
 const withoutSvgNamespace = (markup: string): string => markup.replaceAll('xmlns="http://www.w3.org/2000/svg"', '')
 
@@ -73,11 +85,12 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
     expect(markup).toContain(`<th scope="col">${text.totalSupply}</th>`)
     for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}<span`)
-    expect(markup).toContain(`<span class="mi-capital-conditions__asset-name">${text.stablecoin}</span>`)
+    // 行名现在是那条来源页的链接（用户 2026-11-27），可见文字仍是「稳定币」。
+    expect(markup).toMatch(new RegExp(`<span class="mi-capital-conditions__asset-name">\\s*<a class="mi-capital-conditions__asset-link" href="https://defillama\\.com/stablecoins"[^>]*>${text.stablecoin}</a>`))
     // 行名后面不再挂范围括号（用户 2026-11-26：名字本身就说明范围）。
     expect(markup).not.toContain('mi-capital-conditions__asset-scope')
     // 行名自己的文字里不许再出现括号——中英两种括号都算（不依赖那个即将被删的文案键）。
-    expect(/<span class="mi-capital-conditions__asset-name">([^<]*)<\/span>/.exec(markup)?.[1]).not.toMatch(/[（(]/)
+    expect(/<span class="mi-capital-conditions__asset-name">\s*<a [^>]*>([^<]*)<\/a>/.exec(markup)?.[1]).not.toMatch(/[（(]/)
     // 口径说明整块都不许再出现（用户 2026-11-26：「这个就不是废话了？还不删？」）——
     // 图例已经写着「稳定币净流入」，范围那句是重复话，不是信息。
     expect(markup).not.toContain('mi-capital-conditions__flow-note')
@@ -340,7 +353,7 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain(text.empty)
     // No word from the internal vocabulary can come back through that sentence.
     expect(markup.toLowerCase()).not.toContain('snapshot')
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy|error/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy|error/i)
   })
 
   it('tells a failed read apart from an empty one, without tearing the tables down', () => {
@@ -357,7 +370,7 @@ describe('CapitalConditionsPanel', () => {
     expect(empty).toContain('state-view--empty')
     expect(empty).not.toContain('data-status-row=')
     expect(markup).not.toContain('mi-source-card')
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy/i)
   })
 
   it('shows \u201cinsufficient data\u201d as a statement, not a control, and draws no number', () => {
@@ -656,7 +669,7 @@ describe('CapitalConditionsPanel', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' } }))
     expect(markup).toContain(text.loading)
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy|error/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy|error/i)
   })
 
   it('gives the failed card a reachable retry instead of a dead end', async () => {

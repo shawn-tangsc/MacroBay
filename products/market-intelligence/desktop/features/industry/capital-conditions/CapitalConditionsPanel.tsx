@@ -52,6 +52,8 @@ type Text = {
   streakColumn: string
   streakDays: string
   streakDaySingle: string
+  /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出点开去哪。 */
+  rowSourceLinkAria: string
   observedAt: string
   etfFlow: string
   chartWindow: string
