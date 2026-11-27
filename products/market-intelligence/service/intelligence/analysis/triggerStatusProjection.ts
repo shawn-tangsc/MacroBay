@@ -80,9 +80,7 @@ export const triggerStatusPolicy = Object.freeze({
     // all, which is exactly the "why did this not get analysed" question this list answers.
     signalHighTriggered: 'signal-high-triggered',
     signalMediumTriggered: 'signal-medium-triggered',
-    signalCooldownActive: 'signal-cooldown-active',
     signalLowMarkerOnly: 'signal-low-marker-only',
-    signalCalendarOwned: 'signal-calendar-owned',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
     // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
     // 时间轴就会在「这条该不该分析」上留一片空白。

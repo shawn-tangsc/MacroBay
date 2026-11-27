@@ -15,7 +15,7 @@ const stopped: Record<string, string> = {
   'run-unrecognized': '状态读不出来',
   'run-expired': '这次分析跑过，但已经超过保存期，看不到结果'
 }
-const skippedReasons: Record<string, string> = { 'signal-cooldown-active': '同一规则刚分析过，这次不重复' }
+const skippedReasons: Record<string, string> = { 'hour-budget-exhausted': '本小时分析次数已达上限' }
 const failedReasons: Record<string, string> = { 'analysis-provider-error': '模型服务出错了' }
 
 const lookup: SignalAnalysisCopyLookup = (query: SignalAnalysisCopyPart) => {
@@ -37,16 +37,16 @@ describe('the analysis-progress sentence', () => {
     expect(signalAnalysisSentence(view('not-triggered'), lookup)).toBeUndefined()
     expect(signalAnalysisSentence(view('queued'), lookup)).toBeUndefined()
     expect(signalAnalysisSentence(view('published'), lookup)).toBe('分析已出')
-    expect(signalAnalysisSentence(view('skipped', 'signal-cooldown-active'), lookup)).toBe('这次没有分析：同一规则刚分析过，这次不重复')
+    expect(signalAnalysisSentence(view('skipped', 'hour-budget-exhausted'), lookup)).toBe('这次没有分析：本小时分析次数已达上限')
     expect(signalAnalysisSentence(view('failed', 'analysis-provider-error'), lookup)).toBe('分析了但没成：模型服务出错了')
     expect(signalAnalysisSentence(view('stopped', 'run-cancelled'), lookup)).toBe('这次运行被取消了')
     expect(signalAnalysisSentence(view('stopped', 'run-superseded'), lookup)).toBe('这次已被更新的一次取代，不用等')
   })
 
   it('blames the reader’s own switch, not the system, when auto-analysis is off', () => {
-    const off = { analysisOffByReader: true, analysisState: 'skipped', analysisReason: 'signal-cooldown-active' } as never
+    const off = { analysisOffByReader: true, analysisState: 'skipped', analysisReason: 'hour-budget-exhausted' } as never
     expect(signalAnalysisSentence(off, lookup)).toBe('你关闭了自动分析，这条信号不会自动分析')
-    // 关掉之后即使还有运行状态，也不该说成「这次没分析（因为冷却）」——责任指错了。
+    // 关掉之后即使还有运行状态，也不该说成「这次没分析（因为额度）」——责任指错了。
     const offQueued = { analysisOffByReader: true, analysisState: 'queued' } as never
     expect(signalAnalysisSentence(offQueued, lookup)).toBe('你关闭了自动分析，这条信号不会自动分析')
   })
@@ -57,7 +57,7 @@ describe('the analysis-progress sentence', () => {
 
   it('keeps the two code tables apart instead of merging them', () => {
     // 失败的码喂给账本表、账本码喂给失败表：两边都查不到，都落兜底，不许串表。
-    expect(signalAnalysisSentence(view('failed', 'signal-cooldown-active'), lookup)).toBe('分析了但没成：原因没记录')
+    expect(signalAnalysisSentence(view('failed', 'hour-budget-exhausted'), lookup)).toBe('分析了但没成：原因没记录')
     expect(signalAnalysisSentence(view('skipped', 'analysis-provider-error'), lookup)).toBe('这次没有分析：原因没记录')
   })
 
