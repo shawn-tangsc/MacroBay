@@ -7,6 +7,7 @@ import type { MacroCalendarInterpretationService } from '../macroCalendarEventIn
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
 import { createMacroEconomicCalendarQueryService, type MacroCalendarReleaseTimeOverrides } from '../macroEconomicCalendarQueryService'
 import type { MacroCalendarReleaseTimeOverrideCache, MacroCalendarReleaseTimeOverrideStore } from '../macroCalendarReleaseTimeOverrideStore'
+import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import type { ManualBlsIcsImportService } from '../bls-ics-manual/blsManualIcsImportService'
 import type { BlsEmploymentMvpRefreshService } from '../bls-employment-refresh/blsEmploymentMvpRefreshService'
@@ -54,6 +55,9 @@ export function registerMacroEconomicCalendarIpc(
     /** The reader's own release times: the durable store, and the synchronous view queries read. */
     releaseTimeOverrides?: MacroCalendarReleaseTimeOverrideCache
     releaseTimeOverrideStore?: MacroCalendarReleaseTimeOverrideStore
+    /** The reader's own consensus / actual numbers, wired the same way. */
+    valueOverrides?: MacroCalendarValueOverrides
+    valueOverrideStore?: MacroCalendarValueOverrideStore
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -75,11 +79,16 @@ export function registerMacroEconomicCalendarIpc(
   monthLevel?: CalendarMonthLevelProviders
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
+  const valueOverrides = connection?.valueOverrides
   // Seed the synchronous view before the first query; until it lands, a row falls back to its
   // published time or its convention, which is the correct answer for "not yet known to be edited".
+  // The reader's numbers seed the same way: before they are known, the source's value is the answer.
   void releaseTimeOverrides?.refresh()
+  void valueOverrides?.refresh()
   const service = createMacroEconomicCalendarQueryService({
-    repository, ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides })
+    repository,
+    ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides }),
+    ...(valueOverrides === undefined ? {} : { valueOverrides })
   })
   const linkedMarket = market ? createMacroCalendarLinkedQueryService({ official: service, market,
     /**
@@ -273,6 +282,8 @@ export function registerMacroEconomicCalendarIpc(
   }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime, async (payload) => actions.setReleaseTime(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearReleaseTime, async (payload) => actions.clearReleaseTime(payload))
+  register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue, async (payload) => actions.setManualValue(payload))
+  register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue, async (payload) => actions.clearManualValue(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs, async (payload) => actions.previewManualIcs(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs, async (payload) => actions.importManualIcs(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease, async (payload) => actions.refreshBlsEmployment(payload))

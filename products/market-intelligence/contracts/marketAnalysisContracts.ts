@@ -61,6 +61,11 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   providerSurpriseNotComparable: 'provider-surprise-not-comparable',
   macroCalendarQueryNotWired: 'macro-calendar-query-not-wired',
   /**
+   * 这条日历事实里的数值是**读者自己录入**的：不是官方发布，也不是市场共识。事实照常进包（读者填它
+   * 就是为了让预期差成立），但引用时必须说明来源，且不得拿它描述「市场预期」。
+   */
+  readerEnteredValue: 'reader-entered-value',
+  /**
    * The Nasdaq 100 row's preferred instrument is a cash index: it prints only inside the US cash
    * session, so it cannot explain a move that happened while its market was shut.
    */

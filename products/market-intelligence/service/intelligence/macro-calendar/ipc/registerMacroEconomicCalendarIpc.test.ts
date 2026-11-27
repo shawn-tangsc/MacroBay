@@ -278,12 +278,16 @@ describe('registerMacroEconomicCalendarIpc', () => {
     } as never, importService as never)
 
     // 17 read methods (freshness + 未映射月读 + 事件清单 + 映射规则 + 码表 + 事件页读口
-    // + 各来源记录 + 数值修订审计) plus the two release-time writes the reader's editor uses.
-    expect([...handlers]).toHaveLength(21)
+    // + 各来源记录 + 数值修订审计) plus the two release-time writes the reader's editor uses,
+    // plus the two writes for the reader's own consensus/actual values.
+    expect([...handlers]).toHaveLength(23)
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth)?.({ month: '2026-08' })).resolves.toEqual({ state: 'unavailable', failureCode: 'query-input-invalid' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail)?.({ eventKey: 'US.FOMC.2026-12-09', asOf: '2026-08-04T00:00:00.000Z' })).resolves.toEqual({ state: 'unavailable', failureCode: 'event-not-found' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
+    // 没有装配覆盖存储时这两条写入一律 `rejected`，不假装存上了。
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue)?.({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue)?.({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09' })).resolves.toEqual({ state: 'rejected' })
   })
 
   it('registers fixed provider settings IPC methods and redacts malformed runtime service output', async () => {
@@ -297,9 +301,9 @@ describe('registerMacroEconomicCalendarIpc', () => {
       getProviderHealth: () => ({ state: 'available', providers: [] })
     } as never)
 
-    // 26 = 21 + 事件清单读口 + 映射规则读口 + 码表读口 + 事件页读口 + 各来源记录读口
+    // 28 = 23 + 事件清单读口 + 映射规则读口 + 码表读口 + 事件页读口 + 各来源记录读口
     // + 数值修订审计读口（均为渲染专用只读路由）
-    expect([...handlers]).toHaveLength(26)
+    expect([...handlers]).toHaveLength(28)
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderPageState)?.({})).resolves.toEqual({ state: 'unavailable', failureCode: 'provider-settings-unavailable' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.saveProviderProfile)?.({ providerId: 'macro-calendar-fed', enabled: true, sourceUrl: 'https://secret.example.test' })).resolves.toEqual({ state: 'failed', failureCode: 'provider-settings-unavailable' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.runProviderNow)?.({ providerId: 'macro-calendar-fed' })).resolves.toEqual({ state: 'failed', failureCode: 'provider-settings-unavailable' })

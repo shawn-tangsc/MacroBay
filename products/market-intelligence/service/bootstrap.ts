@@ -533,7 +533,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore
+    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
+    valueOverrides: macroCalendarBackend.valueOverrides, valueOverrideStore: macroCalendarBackend.valueOverrideStore
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
     { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
@@ -585,7 +586,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     connection: {
       testProviderConnection: macroCalendarBackend.testProviderConnection,
       releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides,
-      releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore
+      releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
+      valueOverrides: macroCalendarBackend.valueOverrides,
+      valueOverrideStore: macroCalendarBackend.valueOverrideStore
     },
     blsEmploymentRefresh: blsEmploymentMvpRefresh,
     blsEmploymentSchedule: blsScheduleAndLatestValues,

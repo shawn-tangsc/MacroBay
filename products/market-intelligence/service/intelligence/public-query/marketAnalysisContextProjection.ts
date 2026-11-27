@@ -389,6 +389,13 @@ export function projectMacroCalendar(
       caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.providerSurpriseNotComparable)
     }
     if (event.consensusState === 'unavailable') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable)
+    /**
+     * 读者自己填的数进来时挂一条 caveat：它既不是官方发布，也不是市场共识。优先级已在查询服务里
+     * 判完（`valueSources` 是那份视图的结论），这里只读它，不重新判。
+     */
+    if (event.valueSources?.actual === 'manual' || event.valueSources?.consensus === 'manual') {
+      caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue)
+    }
     for (const eventCaveat of event.caveats) caveats.add(eventCaveat)
   }
   if (factCount === 0) {

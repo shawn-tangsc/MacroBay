@@ -11,6 +11,7 @@ import { createMacroCalendarHttpClient } from './macroCalendarHttpClient'
 import { createMacroCalendarProviderHealthJsonStorage, createMacroCalendarProviderHealthStore } from './macroCalendarProviderHealthStore'
 import { createMacroCalendarProviderProfileJsonStorage, createMacroCalendarProviderProfileStore, type MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import { createMacroCalendarReleaseTimeOverrideCache, createMacroCalendarReleaseTimeOverrideJsonStorage, createMacroCalendarReleaseTimeOverrideStore } from './macroCalendarReleaseTimeOverrideStore'
+import { createMacroCalendarValueOverrideCache, createMacroCalendarValueOverrideJsonStorage, createMacroCalendarValueOverrideStore } from './macroCalendarValueOverrideStore'
 import { createMacroCalendarRepository } from './macroCalendarRepository'
 import { inspectCalendarValueRevisions } from './marketCalendarValueRevisionAudit'
 import { auditStandardWriteRecords, calendarStandardWriterVisibility, createCalendarStandardWriteLayer,
@@ -83,6 +84,10 @@ export function createMacroCalendarScheduleBackend(input: {
   const releaseTimeOverrideStore = createMacroCalendarReleaseTimeOverrideStore(
     createMacroCalendarReleaseTimeOverrideJsonStorage(join(input.dataDir, 'macro-calendar-release-time-overrides.json')))
   const releaseTimeOverrides = createMacroCalendarReleaseTimeOverrideCache(releaseTimeOverrideStore)
+  // 读者自己填的「市场预期 / 公布值」另起一个文件，与发布时间同一个机制：它不是任何来源发布的事实。
+  const valueOverrideStore = createMacroCalendarValueOverrideStore(
+    createMacroCalendarValueOverrideJsonStorage(join(input.dataDir, 'macro-calendar-value-overrides.json')))
+  const valueOverrides = createMacroCalendarValueOverrideCache(valueOverrideStore)
   const evidenceArchive = input.evidenceArchive ?? createMacroCalendarEvidenceArchive({
     rawRecords: input.rawRecords,
     archiveDirectory: join(input.dataDir, 'macro-calendar-evidence')
@@ -166,7 +171,7 @@ export function createMacroCalendarScheduleBackend(input: {
       return safeConnection(() => testProvider(providerId))
     }
     let disposed = false
-    return { profiles, healthStore, writeLayer, repository, storage, rawRecords: input.rawRecords, health, manualBlsIcs, fedFomcRefresh, beaOfficialReleaseRefresh, blsEmploymentSchedule, releaseTimeOverrideStore, releaseTimeOverrides, testProviderConnection, dispose: () => { if (disposed) return; disposed = true; storage.close() } }
+    return { profiles, healthStore, writeLayer, repository, storage, rawRecords: input.rawRecords, health, manualBlsIcs, fedFomcRefresh, beaOfficialReleaseRefresh, blsEmploymentSchedule, releaseTimeOverrideStore, releaseTimeOverrides, valueOverrideStore, valueOverrides, testProviderConnection, dispose: () => { if (disposed) return; disposed = true; storage.close() } }
   } catch (error) {
     storage.close()
     throw error

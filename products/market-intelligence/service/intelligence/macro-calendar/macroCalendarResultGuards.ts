@@ -1,5 +1,6 @@
 import {
   macroCalendarProviderSettingsPolicy,
+  type ClearMacroEconomicCalendarManualValueInput,
   type ClearMacroEconomicCalendarReleaseTimeInput,
   type DashboardSourceConnectionResult,
   type MacroCalendarProviderActionResult,
@@ -12,6 +13,7 @@ import {
   type RefreshBlsEmploymentReleaseResult,
   type RefreshFedFomcDecisionResult,
   type SaveMacroCalendarProviderInput,
+  type SetMacroEconomicCalendarManualValueInput,
   type SetMacroEconomicCalendarReleaseTimeInput,
   type SyncBlsScheduleAndValuesResult
 } from '../../../contracts/macro/economicCalendarQueryContracts'
@@ -292,9 +294,34 @@ export function isReleaseTimeInput(value: unknown): value is SetMacroEconomicCal
     Object.getOwnPropertySymbols(record).length === 0 &&
     typeof record.eventKey === 'string' && typeof record.scheduledAt === 'string' && typeof record.scheduledDate === 'string'
 }
-export function isClearReleaseTimeInput(value: unknown): value is ClearMacroEconomicCalendarReleaseTimeInput {
+/** 「只带一个 eventKey」的输入：清两类覆盖共用这一个形状检查。 */
+function isEventKeyOnlyInput(value: unknown): value is { eventKey: string } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   return Object.getOwnPropertyNames(record).length === 1 && Object.hasOwn(record, 'eventKey') &&
     Object.getOwnPropertySymbols(record).length === 0 && typeof record.eventKey === 'string'
+}
+
+export function isClearReleaseTimeInput(value: unknown): value is ClearMacroEconomicCalendarReleaseTimeInput {
+  return isEventKeyOnlyInput(value)
+}
+
+export function isClearManualValueInput(value: unknown): value is ClearMacroEconomicCalendarManualValueInput {
+  return isEventKeyOnlyInput(value)
+}
+
+/**
+ * 人工填值的提交：`eventKey` 必有，`consensus` / `actual` 可有可无（缺省就是「这一侧没有覆盖」）。
+ * 只校验形状，不在这里判数值——数值的合法性只有一个地方管（store 的 `set`），
+ * 编辑器的更严格形状是界面那侧的事。
+ */
+export function isSetManualValueInput(value: unknown): value is SetMacroEconomicCalendarManualValueInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const fields = Object.getOwnPropertyNames(record)
+  if (Object.getOwnPropertySymbols(record).length > 0) return false
+  if (!fields.includes('eventKey') || fields.some((field) => !['eventKey', 'consensus', 'actual'].includes(field))) return false
+  if (typeof record.eventKey !== 'string') return false
+  return (record.consensus === undefined || typeof record.consensus === 'string') &&
+    (record.actual === undefined || typeof record.actual === 'string')
 }

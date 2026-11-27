@@ -76,6 +76,10 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
       '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
       '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
     ] : []),
+    // 读者自己填的数：只在真的带这条 caveat 时出现，免得模型对没有的情况解释一遍。
+    ...((snapshot.caveats ?? []).includes(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue) ? [
+      '输入里带「读者自己录入的数值」这条数据限制时，那条日历事实里的实际值／市场预期是**读者自己填的**，既不是官方发布，也不是市场共识：引用它必须写明是读者录入的，不得把它说成官方数据或「市场预期」，也不得据此宣称预期差来自市场。其余事实照常引用。'
+    ] : []),
     // 重点舆情是本次新增的输入：只在真的有这类事实时才出现，免得模型围绕一个空段落编造。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'news-sentiment') ? [
       '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 marketReactionFactRefs 里的 factRef。'
