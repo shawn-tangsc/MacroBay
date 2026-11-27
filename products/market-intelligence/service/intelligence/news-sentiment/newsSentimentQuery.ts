@@ -18,7 +18,7 @@ import type { NewsSentimentStore } from './newsSentimentStore'
 import type { NewsBodyTranslationRecord } from '../schema/newsSentiment'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
-import type { NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 
 type TranslationReader = {
   resolveDisplayTexts: (input: {
@@ -132,10 +132,7 @@ export function createNewsSentimentQuery(deps: {
    * 不给就整块不出现——今天还没有生产者投候选时它本来就没有记录，界面也不该编一个原因。
    * 读失败同样不出现：少一行解释，胜过把「不知道」印成「未触发」。
    */
-  readAutoAnalysis?: (input: Readonly<{
-    storyKeys: readonly string[]
-    asOf: string
-  }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>>
+  readAutoAnalysis?: NewsSentimentAutoAnalysisRead
   now: () => string
 }) {
   return {
@@ -478,7 +475,7 @@ async function readJudgingState(
  * 读口缺省、没有键、读失败，三种都返回空表——卡片少一行解释，不让整次读取倒在这里。
  */
 async function readAutoAnalysisStates(
-  read: ((input: Readonly<{ storyKeys: readonly string[]; asOf: string }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>>) | undefined,
+  read: NewsSentimentAutoAnalysisRead | undefined,
   rows: readonly NewsSentimentRecord[],
   asOf: string
 ): Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {

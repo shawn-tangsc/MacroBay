@@ -52,6 +52,14 @@ export type NewsSentimentAutoAnalysisInput = Readonly<{
   runs: readonly NewsSentimentAnalysisRunRow[]
 }>
 
+/**
+ * 读口形状：按归并键一次读回「这件事的自动分析到哪一步」。装配方实现它（它要碰组表与账本），
+ * 本文件只提供判读规则，不碰库。
+ */
+export type NewsSentimentAutoAnalysisRead = (
+  input: Readonly<{ storyKeys: readonly string[]; asOf: string }>
+) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>>
+
 export function resolveNewsSentimentAutoAnalysis(
   input: NewsSentimentAutoAnalysisInput
 ): NewsSentimentAutoAnalysisView | undefined {

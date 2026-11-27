@@ -31,10 +31,12 @@ export function createIntelligenceNewsSentiment(input: {
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   profileStore: Parameters<typeof createNewsSentimentServices>[1]['profileStore']
   hooks: IntelligenceModulePlatformHooks
+  /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
+  readAutoAnalysis?: Parameters<typeof createNewsSentimentServices>[1]['readAutoAnalysis']
 }) {
   const {
     dataDir, pipeline, translationService, translationStorage, structuredModelInvocation,
-    getAppLanguage, profileStore, hooks
+    getAppLanguage, profileStore, hooks, readAutoAnalysis
   } = input
   let newsSentimentStore: ReturnType<typeof createNewsSentimentSqliteStore> | undefined
   const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
@@ -57,6 +59,7 @@ export function createIntelligenceNewsSentiment(input: {
       getAppLanguage,
       profileStore,
       hooks,
+      ...(readAutoAnalysis === undefined ? {} : { readAutoAnalysis }),
       dataDir
     })
   const newsSentimentPieces = newsSentimentStore ? assembleNewsSentiment(newsSentimentStore) : undefined
