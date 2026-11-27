@@ -407,6 +407,12 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         onManageSource={onManageSource}
         onOpenDrawer={() => setIndicatorDrawerOpen(true)}
         resolveKey={resolveProductKey} />
+      {/* 国债收益率紧跟利率路径（用户 2026-11-27）：两张卡是一条链，中间不隔跨市场观察；
+          市场状态在下面那一整块里，挪到国债之后。 */}
+      <UstYieldCurveSection view={macroRatesView} settled={readsReady} enabled={anyReadable(['quotes', 'ust10y'])}
+        resolveText={resolveProductKey}
+        refresh={() => setRatesRefreshToken((token) => token + 1)}
+        onEnable={() => onManageSource({ business: 'dashboard', moduleKey: 'quotes', cellId: dashboardCellId('quotes', 'ust10y') })} />
       {crossAssetClient ? <CrossAssetObservationPanel
         client={crossAssetClient}
         rowStates={rowStates}
@@ -429,10 +435,6 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           onEnableData: () => onManageSource({ business: 'dashboard', moduleKey: 'quotes', cellId: dashboardCellId('quotes', firstDisabledQuotesCell) })
         })}
         text={crossAssetText} /> : null}
-      <UstYieldCurveSection view={macroRatesView} settled={readsReady} enabled={anyReadable(['quotes', 'ust10y'])}
-        resolveText={resolveProductKey}
-        refresh={() => setRatesRefreshToken((token) => token + 1)}
-        onEnable={() => onManageSource({ business: 'dashboard', moduleKey: 'quotes', cellId: dashboardCellId('quotes', 'ust10y') })} />
       {/* 没配置源的模块**不藏**（用户 2026-11-11）：格级关掉时这一格仍在，显示「来源没有启用」+ 去启用；
           读数没读出来显示读不到 + 再试一次；只有真的读完才画读数。 */}
       {readsReady ? (() => {
@@ -460,7 +462,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
           onRefresh={sentimentOptions.reload} onViewSource={() => onManageSource()}
           {...(fearGreedCellOff === undefined ? {} : { cellOff: fearGreedCellOff })} />
       </div>
-      {/* 阅读顺序：同一起点收益率 → 恐惧与防跌溢价 → 资金面 → 杠杆。情绪不再并进资金面那一带：
+      {/* 阅读顺序：国债收益率 → 同一起点收益率 → 恐惧与防跌溢价 → 资金面 → 杠杆。情绪不再并进资金面那一带：
           它已经是上面那张整行卡的一半，和资金面是两件事。资金面自己占满整行，不留左列。 */}
       <div className="mi-crypto-dashboard__capital-positioning-row">
         {/* 资金面卡逐格标「没配置 / 没启用」（`ef952ba`），宿主只把两格的状态传进去，

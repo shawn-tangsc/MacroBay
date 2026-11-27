@@ -58,10 +58,9 @@ describe('国债收益率卡的样式边界', () => {
   })
 
   it('draws no second line above the card, but keeps its own 16px of space', () => {
-    // 面板自己在 `.mi-cross-asset` 上有 `border-block` + `margin-block: 16`，卡再画一条线就是两条线
-    // 相距 16px；所以这里只有间距、没有线。但间距必须有：`crossAssetClient` 为空时上面那张面板不渲染
-    // （冷启动首帧 `readsReady=false`，或读者把 index/btc/eth 三格全关），那时这张卡就是第一块，
-    // 没有 margin 会直接贴上去。面板在场时两条 margin 折叠，仍是 16px。
+    // 2026-11-22 那次：面板自己在 `.mi-cross-asset` 上有 `border-block` + `margin-block: 16`，卡再画一条线
+    // 就是两条线相距 16px，所以这里只有间距、没有线。2026-11-27 用户把卡挪到利率路径下面、跨市场观察上面：
+    // 上面那一排没有下边框，间距仍是这一条 `margin-top`；下面的面板自带 16px，不需要这张卡补。
     const root = block('.mi-ust')
     expect(root).toContain('margin-top: 16px;')
     // 判据必须是「根块里没有 border / padding 这一类属性」，不能只钉 `border-top`：把线写成
