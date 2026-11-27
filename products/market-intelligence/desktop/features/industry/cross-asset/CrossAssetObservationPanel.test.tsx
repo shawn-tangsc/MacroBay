@@ -469,7 +469,7 @@ describe('cross-asset observation workspace', () => {
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
-  it('owns three responsive layouts and visible tooltip bounds without changing dashboard overflow', () => {
+  it('owns three responsive layouts, a full-width plot and one dashboard overflow rule', () => {
     const css = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css', 'utf8')
     expect(css).toContain('container-type: inline-size')
     expect(css).toContain('@container mi-cross-asset (min-width: 1200px)')
@@ -483,7 +483,15 @@ describe('cross-asset observation workspace', () => {
     // 跨市场观察 is temporarily unrendered, so its track token and rules are gone with it.
     expect(css).not.toContain('--mi-cross-asset-observations-width')
     expect(css).not.toMatch(/\.mi-cross-asset__observations\s*\{/)
-    expect(css).toContain('max-width: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset))')
+    // 图框是**单列**：绘图区一个人占满整格（2026-11-27）。上一版沿用自绘版的「轴宽 62px + 1fr」两列，
+    // 图交给 ECharts 之后格子里只剩一个孩子，网格把它摆进第一列：绘图区 62px 宽，而 ECharts 的
+    // grid(left 46 + right 16) 正好吃成 0——用户真机看到「只有左边一排百分比，一条线都没有」。
+    expect(css).toMatch(/\.mi-cross-asset__chart-frame \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
+    expect(css).not.toContain('--mi-cross-asset-axis-width')
+    // 自绘版的手写浮层与竖轴/刻度/零线类随 ECharts 一起删干净了（浮层翻边现在归 `tooltip.confine`），
+    // 死 CSS 不许留着当判据。
+    expect(css).not.toMatch(/\.mi-cross-asset__tooltip/)
+    expect(css).not.toMatch(/\.mi-cross-asset__(y-axis|ticks|crosshair|zero)\b/)
     expect(css).not.toContain('overflow: hidden')
     // 五条线的颜色归调色板（`--mi-dashboard-chart-*`，`cryptoDashboard.css` 是唯一 owner），面板只命名；
     // 两两分得清那条规则由 `crossAssetChartPalette.test.ts` 按数值断言。
@@ -529,6 +537,9 @@ describe('cross-asset observation workspace', () => {
     // 把地板整个盖过去（界面设计 2026-11-23 探到的那处）。
     // 绘图区现在是 ECharts（SVG renderer）：容器绝对铺满，svg 由库自己定宽高——它的内在比例不再能盖过地板。
     expect(css).toMatch(/\.mi-cross-asset__plot-canvas \{[^}]*position: absolute;[^}]*inset: 0/)
+    // svg 的宽高交给库去量：铺成 100% 会把「量错尺寸」画成「差不多对」——上一版写死 200 高，
+    // 图框地板是 116/150，库按 200 排版、svg 又被拉回 100%，刻度就是这么被压扁的。
+    expect(css).not.toMatch(/\.mi-cross-asset__plot-canvas svg/)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)
@@ -536,7 +547,6 @@ describe('cross-asset observation workspace', () => {
     // 那一栏必须自己成定位祖先并且继续吃余量，否则 `max-height: 100%` 又落回绘图区。
     expect(css).toMatch(/\.mi-cross-asset__chart-area \{[^}]*position: relative/)
     expect(css).toMatch(/\.mi-cross-asset__chart-area \{[^}]*flex: 1/)
-    expect(css).toContain('max-height: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset))')
   })
 
   it('withholds the reading lines without deleting the copy they are written from', async () => {

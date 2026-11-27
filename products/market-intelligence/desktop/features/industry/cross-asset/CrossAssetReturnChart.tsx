@@ -9,7 +9,7 @@ import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
+import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
 import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
 
 /**
@@ -75,12 +75,11 @@ export function linesWithoutComparableData(input: Readonly<{
   })
 }
 
-export const crossAssetChartPolicy = Object.freeze({
-  /** 图框高度（px）：与 CSS 的 `min-height` 是同一个数，有用例对账。 */
-  height: 200,
-  /** 视窗最少留几格（含首尾）。 */
-  minZoomSpan: CROSS_ASSET_MIN_ZOOM_SPAN
-})
+/**
+ * 量不到容器尺寸时（离屏首帧、用例环境，`clientWidth` 为 0）先按这个尺寸画一份，布局一出现就换成真值。
+ * 它**不是**图框高度：高度由 CSS 的地板与行高决定，这里只是给「量不出来」那一刻一个能画的画布。
+ */
+const OFFLINE_CHART_SIZE = { width: 640, height: 116 } as const
 
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
@@ -152,10 +151,23 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   useEffect(() => {
     const element = hostRef.current
     if (element === null || visible.length === 0 || grid.length < 2) return undefined
-    const height = crossAssetChartPolicy.height
-    const width = element.clientWidth || 640
-    const created = echarts.init(element, undefined, { renderer: 'svg', width, height })
+    /**
+     * 宽高**只从容器量**，不再用一个写死的数。上一版写死 200 高：图框地板是 150/116，库按 200 排版、
+     * `svg` 又被 CSS 拉成 100% 高，等于把刻度压扁；宽度取 `|| 640` 则会在量到 0 时画出一份错的尺寸。
+     * 容器当下没布局（宽高 0，离屏首帧与用例环境）就返回 `undefined`，由调用方兜底。
+     */
+    const measure = (): { width: number; height: number } | undefined => {
+      const width = element.clientWidth
+      const height = element.clientHeight
+      return width > 0 && height > 0 ? { width, height } : undefined
+    }
+    // 初始化就把量到的尺寸交给它：先按 0×0 建实例、再 resize，库会先报一句「量不到宽高」。
+    const created = echarts.init(element, undefined, { renderer: 'svg', ...(measure() ?? OFFLINE_CHART_SIZE) })
     chartRef.current = created
+    const resizeToElement = (): void => {
+      const size = measure()
+      if (size !== undefined) created.resize(size)
+    }
     const palette = readCrossAssetChartPalette(element)
     const fonts = readCrossAssetChartFonts(element)
     const series = visible.map(id => {
@@ -174,8 +186,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     })
     created.setOption(crossAssetChartOption({
       labels, instants, series, zoom: zoomRef.current,
-      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming },
-      width, height
+      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming }
     }), true)
     // 读者捏合 / 拖动时 ECharts 自己改视窗；这里把状态接回来（事件竖线、`data-zoom` 要跟着动）。
     created.on('datazoom', () => {
@@ -185,19 +196,18 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       zoomRef.current = next
       setZoom(next)
     })
-    // 首次布局可能晚于这次 effect：下一帧量一次真实宽度再画一次（量不到就按兜底宽）。
-    const frame = typeof requestAnimationFrame === 'undefined' ? undefined : requestAnimationFrame(() => {
-      const next = element.clientWidth
-      if (next <= 0) return
-      created.resize({ width: next, height })
-      created.setOption(crossAssetChartOption({
-        labels, instants, series, zoom: zoomRef.current,
-        theme: { palette: readCrossAssetChartPalette(element), fonts: readCrossAssetChartFonts(element) },
-        copy: { noData: text.noData, forming: text.forming }, width: next, height
-      }), true)
-    })
+    /**
+     * 容器尺寸变了（窗口缩放、抽屉推开、首次布局晚于这次 effect）就重量一次再画：ECharts 不会自己
+     * 跟着 DOM 走。`ResizeObserver` 缺席时（用例环境）退回一次 `requestAnimationFrame`。
+     */
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { resizeToElement() })
+    observer?.observe(element)
+    const frame = observer !== undefined || typeof requestAnimationFrame === 'undefined'
+      ? undefined
+      : requestAnimationFrame(() => { resizeToElement() })
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame)
+      observer?.disconnect()
       created.dispose()
       chartRef.current = null
     }
@@ -227,6 +237,18 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     const left = ((atMs - first) / (last - first) * 100 - zoom.start) / (zoom.end - zoom.start) * 100
     return left < 0 || left > 100 ? undefined : left
   }
+  /**
+   * 事件竖线要落在 ECharts 的**数据区**里，不是整块绘图区：库在左右各留了内边距（`CROSS_ASSET_CHART_GRID`），
+   * 拿整宽百分比去摆会跟曲线错开（探针 2026-11-27 量到左端差 46px、右端差 16px）。
+   *
+   * 做法是一条**定位轨道**：轨道自己左缩 46、右缩 16，竖线在里面按百分比摆。这样两端内边距只在一处
+   * （`CROSS_ASSET_CHART_GRID`）声明，竖线跟曲线共用同一套坐标，缩放时一起动；也不用 `calc()` 的乘除——
+   * 那条写法在 CSS 引擎里支持不一（happy-dom 直接解析成空串）。
+   */
+  const drawnEvents = (events ?? []).flatMap(line => {
+    const left = eventPercent(line.atMs)
+    return left === undefined ? [] : [{ line, left }]
+  })
   /** 键盘读数：把浮层移到这一格，并让读屏念出来（ECharts 的浮层本身不读屏）。 */
   const inspect = (index: number): void => {
     if (grid.length === 0) return
@@ -280,13 +302,13 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
           {/*
             绘图区交给 ECharts：折线、竖轴刻度、浮层翻边、捏合缩放与拖动平移都是它现成的那一套——
             上一版自己算浮层位置与刻度，真机上「浮层比图还大、刻度压在曲线上」，用户 2026-11-27 报的
-            就是那个。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、点了打开事件详情），按视窗百分比
-            摆在上面，与曲线用同一套百分比坐标，缩放时一起动。
+            就是那个。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、点了打开事件详情），摆在一条缩到
+            数据区的轨道里（见 `drawnEvents` 上面那段），所以它跟曲线同一套坐标，缩放时一起动。
           */}
           <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
-          {(events ?? []).flatMap(line => {
-            const left = eventPercent(line.atMs)
-            return left === undefined ? [] : [<button
+          {drawnEvents.length === 0 ? null : <div className="mi-cross-asset__event-track"
+            style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }}>
+            {drawnEvents.map(({ line, left }) => <button
               aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
               className="mi-cross-asset__event-line"
               data-event-line={line.atMs}
@@ -296,8 +318,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
               onClick={() => onSelectEvent?.(line)}
               style={{ left: `${left}%` }}
               type="button"
-            ><i aria-hidden="true" /><span className="mi-cross-asset__event-line-label">{line.label}</span></button>]
-          })}
+            ><i aria-hidden="true" /><span className="mi-cross-asset__event-line-label">{line.label}</span></button>)}
+          </div>}
           {eventsCollapsed && eventsCollapsed > 0
             ? <p className="mi-cross-asset__event-line-note">{text.eventsCollapsed.replace('{count}', String(eventsCollapsed))}</p>
             : null}

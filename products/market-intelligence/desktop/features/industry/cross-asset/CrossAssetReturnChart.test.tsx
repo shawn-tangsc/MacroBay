@@ -3,7 +3,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, crossAssetChartPolicy } from './CrossAssetReturnChart'
+import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy } from './CrossAssetReturnChart'
+import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from './crossAssetReturnChartOptions'
+import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
 /** 展示时区由窗口级 provider 提供；测试固定 UTC，断言才与宿主时区无关。 */
@@ -138,11 +140,49 @@ describe('cross-asset return chart', () => {
     } finally { await chart.unmount() }
   })
 
-  it('keeps the chart policy in one place: height and the minimum zoom span', () => {
-    // 图框高度与 CSS 的 `min-height` 是同一个数；最窄视窗至少三格（含首尾）。
-    expect(crossAssetChartPolicy.height).toBe(200)
-    expect(crossAssetChartPolicy.minZoomSpan).toBe(2)
+  it('maps a hidden row to the line of the same name, and to nothing else', () => {
+    // 行 id 与线 id 同名那条映射只有一处：多关一条、少关一条都会红。
     expect(chartLinesHiddenBy(['dxy'])).toEqual(['dxy'])
     expect(chartLinesHiddenBy(['us10y', 'realRate'])).toEqual([])
+  })
+
+  it('places an event line in the plot data area, not on the raw box width', async () => {
+    // 2026-11-27 真机：图上一条曲线都看不见（绘图区被网格挤成 62px）。修好宽度之后还有一处错位——
+    // ECharts 的绘图区左右各留内边距，事件竖线按整宽百分比摆会跟曲线错开（探针量到左端 46px）。
+    // 这条用例断的是**那条竖线落在哪**：窗口第一格贴数据区左缘、最后一格贴右缘。
+    const lineAt = (atMs: number, label: string): CrossAssetEventLine => ({
+      atMs,
+      events: [{ eventKey: label, title: label, countryCode: 'US', eventType: 'economic-indicator', lifecycleState: 'released', source: 'official' }],
+      published: true, label, sources: 1, identityUnconfirmed: false
+    })
+    const events = [lineAt(Date.parse(points[0]!.at), '第一格'), lineAt(Date.parse(points[points.length - 1]!.at), '最后一格')]
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, {
+        text, curves: { index: points, btc: points, eth: points }, events
+      })))
+      const lines = [...host.querySelectorAll<HTMLElement>('[data-event-line]')]
+      expect(lines).toHaveLength(2)
+      // 轨道缩掉绘图区两端的刻度内边距：竖线的 0% / 100% 因此正好落在数据区的左缘 / 右缘，
+      // 与曲线同一套坐标。轨道不许接指针（它盖着整块绘图区）。
+      const track = host.querySelector<HTMLElement>('.mi-cross-asset__event-track')
+      expect(track).not.toBeNull()
+      expect(track?.style.left).toBe(`${CROSS_ASSET_CHART_GRID.left}px`)
+      expect(track?.style.right).toBe(`${CROSS_ASSET_CHART_GRID.right}px`)
+      expect(lines[0]?.style.left).toBe('0%')
+      expect(lines[1]?.style.left).toBe('100%')
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('draws the axes with the grid the option exports, so the plot area has one definition', () => {
+    // 事件竖线的 `calc` 与 ECharts 的 `grid` 用的是同一组内边距；两边各写一份就会错开。
+    const option = crossAssetChartOption({
+      labels: ['a', 'b'], instants: ['a', 'b'], zoom: { start: 0, end: 100 },
+      series: [{ id: 'btc', name: 'BTC', color: '#fff', values: [0, 1] }],
+      theme: { palette: { text: '', muted: '', grid: '', surface: '', lines: { index: '', btc: '', eth: '', dxy: '', gold: '' } }, fonts: { body: 12, meta: 11 } },
+      copy: { noData: '无数据', forming: '实时未闭合' }
+    })
+    expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
   })
 })

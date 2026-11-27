@@ -48,8 +48,6 @@ export type CrossAssetChartInput = Readonly<{
   zoom: Readonly<{ start: number; end: number }>
   theme: Readonly<{ palette: CrossAssetChartPalette; fonts: CrossAssetChartFonts }>
   copy: CrossAssetChartCopy
-  width: number
-  height: number
 }>
 
 /** 收益率的口径只有一处：两位小数、带符号，接近 0 时写 `<0.01%` 而不是 `0.00%`。 */
@@ -62,7 +60,13 @@ export function formatReturnPercent(value: number): string {
 /** 视窗最少留三个格：再窄下去线就是一根竖线，读者也认不出它对应哪一段。 */
 export const CROSS_ASSET_MIN_ZOOM_SPAN = 2
 
-const GRID = { left: 46, right: 16, top: 10, bottom: 22 } as const
+/**
+ * 绘图区的内边距（px）。**这是唯一出处**：选项里的 `grid` 用它，事件竖线按它把百分比换算成数据区里的
+ * 位置（`CrossAssetReturnChart` 的 `calc`）——两边各写一份，线就会跟曲线错开（2026-11-27 探针量到 15px）。
+ *
+ * `containLabel` 是关的，所以左 46 就是数据区的左缘，不会因为刻度文字宽度变化而漂移。
+ */
+export const CROSS_ASSET_CHART_GRID = { left: 46, right: 16, top: 10, bottom: 22 } as const
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"]/gu, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[character] ?? character)
@@ -76,7 +80,7 @@ export function crossAssetChartOption(input: CrossAssetChartInput): CrossAssetCh
     // 每来一份快照就整块重画：动画会让「哪条线在动」变成噪音。
     animation: false,
     // 宽度由容器给（`echarts.init`），这里只声明「按容器自适应」。
-    grid: { ...GRID, containLabel: false },
+    grid: { ...CROSS_ASSET_CHART_GRID, containLabel: false },
     xAxis: {
       type: 'category',
       data: [...labels],

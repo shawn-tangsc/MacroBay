@@ -25,7 +25,7 @@ function option(overrides: Partial<CrossAssetChartInput> = {}) {
       { id: 'btc', name: 'BTC', color: '#2', values: [0, null, -0.5, 1.25], formingIndex: 3 }
     ],
     zoom: { start: 0, end: 100 },
-    theme, copy, width: 640, height: 200,
+    theme, copy,
     ...overrides
   })
 }
