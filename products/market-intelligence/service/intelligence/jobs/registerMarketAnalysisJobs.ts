@@ -7,6 +7,7 @@ import {
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 
 export const marketAnalysisJobPolicy = Object.freeze({
   productId: 'market-intelligence',
@@ -137,6 +138,13 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     audience: 'user' as const,
     trigger: { kind: 'interval', intervalMs: marketAnalysisJobPolicy.stalledSweepIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
+  /**
+   * 日历发布分析的到点扫描：一分钟一拍，只查待跑小表。
+   *
+   * 跟另外四个一样由开关排期——分析关掉时它也不能走，否则「关闭」只是让 handler 早退，
+   * 时钟还在跑，读者以为停了其实没停。
+   */
+  const calendarReleaseAnalysisDefinition = calendarReleaseAnalysisScanDefinition() as never
   const recoveryDefinition = {
     id: RECOVER_MARKET_ANALYSIS_RUNS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
     handlerId: RECOVER_MARKET_ANALYSIS_RUNS_JOB, title: 'Recover market analysis runs',
@@ -163,6 +171,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
         jobRuntime.removeSchedule(ANALYSIS_SESSION_SLOTS_JOB)
         jobRuntime.removeSchedule(RECOVER_MARKET_ANALYSIS_RUNS_JOB)
         jobRuntime.removeSchedule(SWEEP_STALLED_ANALYSIS_RUNS_JOB)
+        jobRuntime.removeSchedule(calendarReleaseAnalysisScanDefinition().id as string)
       }
       armed = false
       return
@@ -178,6 +187,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     void jobRuntime.enqueueDefinition({ ...sessionSlotDefinition, id: `${ANALYSIS_SESSION_SLOTS_JOB}:startup`, trigger: { kind: 'manual' } }).catch(() => undefined)
     jobRuntime.setSchedule(recoveryDefinition)
     jobRuntime.setSchedule(stalledSweepDefinition)
+    jobRuntime.setSchedule(calendarReleaseAnalysisDefinition)
     if (options.startRecovery !== false) {
       void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。

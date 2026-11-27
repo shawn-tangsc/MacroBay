@@ -1,0 +1,65 @@
+import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import type { SignalAnalysisOutcome, SignalAnalysisService } from '../jobs/requestSignalAnalysis'
+import { withRuleWindow } from '../signals/moduleSignalQuery'
+import type { CalendarReleaseAnalysisEnqueue, CalendarReleaseAnalysisEnqueueOutcome } from './marketCalendarReleaseAnalysisScanJob'
+
+/**
+ * 待跑表 → 分析入队的适配（口径 §3.6 的最后一段）。
+ *
+ * 表里只有身份与时刻，信号形状要在这里补齐；补的是**同一场发布的同一次运行**，不是新的一件事：
+ *
+ * - `ruleId` 按阶段分（`release-initial` / `release-review`）：首份与复盘是同一场发布的两份分析，
+ *   混成一个规则名会让账本分不清这次花的钱买的是哪一份。
+ * - 去重键用**合同里那一个** `buildSignalDedupeKey`，不在这里手拼：时刻桶由 cadence 决定，
+ *   散在调用点就会两次上报算出两个键，同一件事被分析两遍。
+ * - `observedAt` 取 `dueAt`（到点时刻），不取「现在」：信号描述的是这件事什么时候该发生。
+ * - 严重度取 `high`：能进待跑表就说明触发判据已经过了（一级 / FOMC / 偏离过线），进表即「该跑」，
+ *   这里再编一档更低的严重度，只会让同一次发布在账本里显得比实际轻。
+ */
+const BUCKET_MS = 15 * 60 * 1_000
+
+const RULE_ID_BY_PHASE = Object.freeze({ initial: 'release-initial', review: 'release-review' } as const)
+
+/** 与待跑表的 `due_at` 偏移同一份数字：写在这里只是为了让账本那行自解释。 */
+const DUE_OFFSET_MINUTES = Object.freeze({ initial: 15, review: 60 } as const)
+
+export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
+  requestAnalysis: SignalAnalysisService
+}>): CalendarReleaseAnalysisEnqueue {
+  return async (input) => {
+    const ruleId = RULE_ID_BY_PHASE[input.phase]
+    const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: BUCKET_MS })
+    const dedupeKey = buildSignalDedupeKey({
+      moduleId: 'macro-calendar',
+      ruleId,
+      // 一场发布不属于某个币：`asset: null` 是合法值，条目路径才有资产。
+      asset: null,
+      observedAt: input.dueAt,
+      cadence
+    })
+    // 拼不出键说明时刻形状不对：抛出去让这一行留在 `pending` 由下一拍重试，绝不静默丢掉。
+    if (dedupeKey === undefined) throw new Error('calendar-release-analysis:invalid-due-time')
+    const signal: ModuleSignal = {
+      version: moduleSignalPolicy.version,
+      moduleId: 'macro-calendar',
+      ruleId,
+      asset: null,
+      severity: 'high',
+      observedAt: input.dueAt,
+      cadence,
+      values: { dueOffsetMinutes: DUE_OFFSET_MINUTES[input.phase] },
+      dedupeKey,
+      readiness: 'available',
+      triggerOwner: 'module-signal'
+    }
+    // 窗口固定一拍：牌子说的是「这一场发布」，不跟卡片页签走。
+    return toEnqueueOutcome(await deps.requestAnalysis({ signals: withRuleWindow([signal], 1), groupType: 'macro' }))
+  }
+}
+
+function toEnqueueOutcome(outcome: SignalAnalysisOutcome): CalendarReleaseAnalysisEnqueueOutcome {
+  if (outcome.state === 'disabled') return 'disabled'
+  if (outcome.state === 'duplicate') return 'duplicate'
+  if (outcome.state === 'in-flight') return 'in-flight'
+  return 'queued'
+}

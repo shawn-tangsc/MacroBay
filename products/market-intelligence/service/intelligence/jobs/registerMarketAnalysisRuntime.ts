@@ -28,6 +28,10 @@ import { notifyAnalysisQuota } from '../analysis/analysisQuotaNotifier'
 import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
+import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
+import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
+import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
@@ -135,7 +139,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ),
     now
   })
-  const repository = createMarketAnalysisRepository({ filePath: `${input.dataDir}/market-analysis.sqlite` })
+  // 一个库一条连接：待跑表（日历发布分析）与账本同库，各开一条会在并发写时互撞。
+  const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
+  const repository = createMarketAnalysisRepository({ storage: analysisSqlite })
   // 缺 settingsService 不是常态：三道门会一起消失，接线模块会留下 MI_ANALYSIS_MODEL_WIRING_MISSING。
   const modelWiring = createAnalysisModelWiring(input.settingsService, repository.recordRunModel)
   const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
@@ -378,6 +384,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     idFactory: () => randomUUID(),
     isEnabled
   })
+  /**
+   * 日历发布分析的到点扫描（口径 §3.6）：一小时里每一分钟查一次待跑小表，
+   * 到点入队、过窗记 skipped。表开在账本同一个库文件（`market-analysis.sqlite`）上，写入方在
+   * 日历线那侧，表结构只在 `marketCalendarAnalysisDueTable` 里一份——两边各拼一套列名就会读空。
+   */
+  registerCalendarReleaseAnalysisScanHandler(input.jobRuntime, {
+    table: createMarketCalendarAnalysisDueTable(analysisSqlite.database),
+    enqueue: createCalendarReleaseAnalysisEnqueue({ requestAnalysis: requestSignalAnalysis }),
+    now
+  })
   // The tick is the only entry that asks for a signal analysis; the push paths were removed with it.
   const runSignalScan = createSignalScanRunner({
     now,
@@ -419,7 +435,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       if (disposed) return
       disposed = true
       crossAssetQuery = undefined
-      repository.close()
+      // 连接归这里所有（`repository` 用 `storage` 形态构造，它的 `close()` 是空操作）。
+      analysisSqlite.close()
     }
   }
 
