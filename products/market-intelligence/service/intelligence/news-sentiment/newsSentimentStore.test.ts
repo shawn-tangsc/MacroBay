@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { NewsDocumentRecord, NewsSentimentRecord } from '../schema/newsSentiment'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './newsSentimentStore'
+import { decideNewsSentimentTrigger } from '../analysis/newsSentimentTriggerPolicy'
 
 const BASE: NewsDocumentRecord = {
   itemId: 'item-a',
@@ -89,6 +90,32 @@ describe('newsSentimentStore', () => {
     expect(store.getLatestSentimentByStoryKey('story:2026-10-24:nothing', '2026-10-24T12:30:00.000Z'))
       .toBeUndefined()
     expect(store.getLatestSentimentByStoryKey('   ', '2026-10-24T12:30:00.000Z')).toBeUndefined()
+  })
+
+  it('judges the newest published report in a story, not the earliest one', () => {
+    // 真实事故（2026-11-27 重启后唯一一行账本）：同一归并键下四篇报道，最早的 04:45 在基线前，
+    // 最晚的 11:45 在基线后且强度到档，本该触发，却被判成「发布早于启用」——判定取了簇里最早那条。
+    // 这里把「先发布、后评分」这一种也钉住：按评分时间取最新会正好取到最早发布的那条。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyKey = 'story:2026-11-27:item-rss:guid:old'
+    store.upsertSentiment(sentiment({
+      itemId: 'item-old', storyKey, strength: 4,
+      publishedAt: '2026-11-27T04:45:47.000Z', scoredAt: '2026-11-27T11:50:00.000Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    store.upsertSentiment(sentiment({
+      itemId: 'item-new', storyKey, strength: 3,
+      publishedAt: '2026-11-27T11:45:47.000Z', scoredAt: '2026-11-27T11:46:00.000Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+
+    const latest = store.getLatestSentimentByStoryKey(storyKey, '2026-11-27T12:11:13.000Z')
+    expect(latest?.itemId).toBe('item-new')
+    expect(decideNewsSentimentTrigger({
+      record: latest!,
+      asOf: '2026-11-27T12:11:13.000Z',
+      enabledAt: '2026-11-27T11:41:11.000Z'
+    }).decision).toBe('queued')
   })
 
   it('is idempotent for the same engine version of an item', () => {

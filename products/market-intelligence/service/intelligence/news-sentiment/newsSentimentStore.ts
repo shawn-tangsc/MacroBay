@@ -232,6 +232,11 @@ export function createNewsSentimentSqliteStore(filePath: string) {
      * `idx_news_sentiment_story(story_key, published_at)`，一条就是一次查找。
      *
      * 空白键返回 `undefined`，不返回「全部里最新的一条」：没有归并键的条目本来就不会成为候选。
+     *
+     * **排序按「发布时刻最新」，不按评分时刻**（2026-11-27 真实事故）：同一件事里，凌晨那条
+     * 可能因为补采而评得比中午那条更晚；按 `scored_at` 取「最新」，取到的反而是最早发布的旧闻，
+     * 于是「发布晚于基线」的强新闻被旧闻拖住判成「还没启用」。发布时刻才是这件事的新旧，
+     * 评分时刻只是我们什么时候看过它。`scored_at` 只作同一发布时刻的第二排序键。
      */
     getLatestSentimentByStoryKey(storyKey: string, asOf: string): NewsSentimentRecord | undefined {
       const key = storyKey.trim()
@@ -240,7 +245,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         .prepare(`
           select * from news_sentiment
           where story_key = ? and scored_at <= ?
-          order by scored_at desc limit 1
+          order by published_at desc, scored_at desc limit 1
         `)
         .get(key, asOf) as Record<string, unknown> | undefined
       return row ? toSentiment(row) : undefined
