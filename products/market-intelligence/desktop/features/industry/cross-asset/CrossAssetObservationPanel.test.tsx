@@ -174,12 +174,15 @@ describe('cross-asset observation workspace', () => {
   /**
    * 用户 2026-11-27：「这里美元黄金的名字给我支持点击，点击后跳到最权威官方的官方 url 界面上」。
    *
-   * 钉四件：① 两行行名是链接，地址**只**来自 `crossAssetRowSources`（表里渲染、用例断言读同一处，
-   * 组件源码里不许出现第二份 URL 字面量）；② 外链走法 `target="_blank"` + `rel="noreferrer"`
-   * （主窗 deny 之后交宿主 openExternal，不在本窗跳转）；③ 可见文字仍是行名本身——不加图标、
-   * 不加箭头、不加后缀；④ 读屏名说出**去哪**（含站点名），而纳指 / BTC / ETH 不是链接。
+   * 钉四件：① 三行行名（美元 / 黄金 / 纳指）是链接，地址**只**来自 `crossAssetRowSources`（表里
+   * 渲染、用例断言读同一处，组件源码里不许出现第二份 URL 字面量）；② 外链走法 `target="_blank"`
+   * + `rel="noreferrer"`（主窗 deny 之后交宿主 openExternal，不在本窗跳转）；③ 可见文字仍是行名
+   * 本身——不加图标、不加箭头、不加后缀；④ 读屏名说出**去哪**（含站点名），而 BTC / ETH 不是链接。
+   *
+   * 纳指那行的读屏名用**指数本尊**的名字（纳斯达克 100），不照读代理标签「QQQ」：这一行退到代理
+   * 时代理只是替身，链接永远指向指数本尊的官方页，照读「QQQ」就是说错了去哪。
    */
-  it('links the dollar and gold row names to their source pages, and nothing else', async () => {
+  it('links the dollar, gold and index row names to their source pages, and nothing else', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
     const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
@@ -192,22 +195,29 @@ describe('cross-asset observation workspace', () => {
     try {
       await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
         { client: client as never, macroSnapshot: macro as never, text })))
-      for (const id of ['dxy', 'gold'] as const) {
+      const linked = [
+        // [行, 屏幕上那个名字（也就是读屏名里的名字）]
+        ['dxy', text.assetLabels.dxy],
+        ['gold', text.assetLabels.gold],
+        ['index', text.indexNames.real]
+      ] as const
+      for (const [id, name] of linked) {
+        const source = crossAssetRowSources[id]
         const anchor = host.querySelector(`[data-status-row="${id}"] .mi-cross-asset__row-name a`)
         expect(anchor, id).not.toBeNull()
         // 地址只有一处出处：来源表。
-        expect(anchor?.getAttribute('href')).toBe(crossAssetRowSources[id].url)
+        expect(anchor?.getAttribute('href')).toBe(source.url)
         expect(anchor?.getAttribute('target')).toBe('_blank')
         expect(anchor?.getAttribute('rel')).toBe('noreferrer')
         // 可见文字就是行名，不挂装饰。
-        expect(anchor?.textContent).toBe(text.assetLabels[id])
+        expect(anchor?.textContent, id).toBe(id === 'index' ? text.indexNames.proxy : name)
         expect(anchor?.querySelector('*')).toBeNull()
         // 读屏名说出**去哪**。
-        expect(anchor?.getAttribute('aria-label'))
-          .toBe(text.rowSourceLinkAria.replace('{site}', crossAssetRowSources[id].site).replace('{name}', text.assetLabels[id]))
+        expect(anchor?.getAttribute('aria-label'), id)
+          .toBe(text.rowSourceLinkAria.replace('{site}', source.site).replace('{name}', name))
       }
-      // 只点了这两行：纳指与两个币种不是链接。
-      for (const id of ['index', 'btc', 'eth']) {
+      // 两个币种不是链接：它们没有「本尊官方页」这回事。
+      for (const id of ['btc', 'eth']) {
         expect(host.querySelector(`[data-status-row="${id}"] .mi-cross-asset__row-name a`), id).toBeNull()
       }
       // 组件里没有第二份 URL 字面量：换页面只改来源表一处。

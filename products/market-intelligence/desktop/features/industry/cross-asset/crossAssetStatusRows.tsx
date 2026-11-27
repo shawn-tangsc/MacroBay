@@ -5,7 +5,7 @@ import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../.
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
-import { crossAssetRowSources } from './crossAssetRowSource'
+import { crossAssetRowSources, type CrossAssetRowSourceId } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
 import { LoadingState } from '@platform/ui/components/loading'
@@ -74,12 +74,12 @@ export function RowName({ name, hint, source }: {
 
 
 /**
- * 美元 / 黄金的行名指向各自的来源页（`crossAssetRowSources` 一处给地址与站点名）。
+ * 行名指向各自的来源页（`crossAssetRowSources` 一处给地址与站点名）。
  *
  * 三种行状态（读到了 / 还在读 / 未接入）都走同一个函数：同一个名字在一种状态下能点、另一种点不了，
  * 就是用户反复说过的那句「同一件事两个判断，屏幕上就是一块有一块没有」。
  */
-function rowNameSource(id: MacroDriverId, name: string, resolveText: (key: string) => string): Readonly<{ href: string; aria: string }> {
+function rowNameSource(id: CrossAssetRowSourceId, name: string, resolveText: (key: string) => string): Readonly<{ href: string; aria: string }> {
   const source = crossAssetRowSources[id]
   return {
     href: source.url,
@@ -202,13 +202,17 @@ export function IndexStatusRow({ snapshot, text, formatTime }: {
 }): React.ReactElement {
   const source = snapshot?.indexSource ?? 'unavailable'
   const resolveText = useProductTextKey()
+  // 链接永远指向指数本尊，所以读屏名用指数名：显示「QQQ」时代理只是替身，点过去看到的是纳斯达克
+  // 100 本尊，读屏若照读「QQQ」就说错了去哪。
+  const indexSource = rowNameSource('index', text.indexNames.real, resolveText)
   // Neither leg has a reading: the row states the gap in one cell, exactly like a macro row whose
   // series is not connected yet. It prints no figure and no window, because there is nothing to
   // compute either from — 未接入 is the honest answer, and it is not a number.
   if (source === 'unavailable') {
     return <tr data-status-row="index" data-connected="false" data-index-source="unavailable" data-market-state="unavailable"
       data-index-name={indexRowName(snapshot, text)}>
-      <th scope="row"><RowName name={indexRowName(snapshot, text)} hint={<RowHint id="index" name={indexRowName(snapshot, text)} lines={[text.statusReads.index]} />} /></th>
+      <th scope="row"><RowName name={indexRowName(snapshot, text)} source={indexSource}
+        hint={<RowHint id="index" name={indexRowName(snapshot, text)} lines={[text.statusReads.index]} />} /></th>
       <td colSpan={crossAssetWindows.length + 1} className="mi-cross-asset__not-connected"><span>{text.notConnected}</span><small>{text.notConnectedHint}</small></td>
     </tr>
   }
@@ -223,7 +227,8 @@ export function IndexStatusRow({ snapshot, text, formatTime }: {
   return <tr data-status-row="index" data-connected="true" data-index-source={source} data-market-state={marketState}
     data-index-name={indexRowName(snapshot, text)}>
     <th scope="row">
-      <RowName name={indexRowName(snapshot, text)} hint={<RowHint id="index" name={indexRowName(snapshot, text)} lines={[text.statusReads.index]} />} />
+      <RowName name={indexRowName(snapshot, text)} source={indexSource}
+        hint={<RowHint id="index" name={indexRowName(snapshot, text)} lines={[text.statusReads.index]} />} />
       {proxy ? <em className="mi-cross-asset__synthetic" data-index-proxy="true" data-caveat="tokenized-index-proxy"
         aria-label={text.proxyCaveat}>{text.proxyTag}</em> : null}
       {marketState === 'closed' ? <em className="mi-cross-asset__synthetic" data-market-state-tag="closed"

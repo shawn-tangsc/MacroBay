@@ -11,13 +11,16 @@
  *   清算代码），实时报价要登录 WebICE 才看得到，点进去一个数字都没有。
  * - **黄金 XAU**：LBMA 是 LBMA Gold Price 的发布方，但它的免费页只讲这个基准价由谁管理、怎么拍卖，
  *   价格表在 portal.lbma.org.uk，要登录才看得到；XAU 这一行是现货，所以走现货报价页。
+ * - **纳斯达克 100**：这一行可能显示指数本尊，也可能退到 QQQ 代理（`indexSource === 'proxy'`）；
+ *   链接永远指向指数本尊的官方页——纳斯达克自己挂的 NDX 页面，不点 QQQ 的 ETF 页，那是另一只标的。
  *
  * `site` 只用于读屏名（「在 {site} 查看…」）：站点名是事实数据，不塞进文案模板里拼。站点不是发布方
  * 时，读屏名也不许说「官方」（用户 2026-11-27 定）。
  */
 export const crossAssetRowSources = Object.freeze({
   dxy: Object.freeze({ url: 'https://www.tradingview.com/symbols/TVC-DXY/', site: 'TradingView' }),
-  gold: Object.freeze({ url: 'https://www.tradingview.com/symbols/XAUUSD/', site: 'TradingView' })
+  gold: Object.freeze({ url: 'https://www.tradingview.com/symbols/XAUUSD/', site: 'TradingView' }),
+  index: Object.freeze({ url: 'https://www.nasdaq.com/market-activity/index/ndx', site: 'Nasdaq' })
 } as const)
 
 export type CrossAssetRowSourceId = keyof typeof crossAssetRowSources
