@@ -77,9 +77,13 @@ describe('the conclusion language note', () => {
     const note = text.conclusionLanguageNote.replace('{language}', '英语')
     expect(header.textContent).not.toContain(note)
     expect(host.querySelector('.mi-analysis-conclusion__language')).toBeNull()
-    // 「重新生成」仍是这一屏自己的动作，没有被卷进 header。
+    // 「重新生成」在这一屏自己的标题行里，并且是这一行的最后一格（用户 2026-11-27：挪到右上角）。
     const regenerate = [...host.querySelectorAll('button')].find(button => button.textContent === text.regenerateConclusion)!
-    expect(header.contains(regenerate)).toBe(false)
+    expect(header.contains(regenerate)).toBe(true)
+    expect(header.lastElementChild?.contains(regenerate)).toBe(true)
+    expect(title.compareDocumentPosition(regenerate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 标题行只多这一格：挪进来之后没有在 header 外面再留一份。
+    expect([...host.querySelectorAll('button')].filter(button => button.textContent === text.regenerateConclusion)).toHaveLength(1)
     act(() => { regenerate.click() })
     expect(onRegenerate).toHaveBeenCalledTimes(1)
   })
@@ -147,11 +151,16 @@ describe('the detail opens with only the conclusion expanded', () => {
     expect(host.querySelector('[data-analysis-group="data-gaps"]')).toBeNull()
   })
 
-  it('shows the data cutoff as one footer line, not as a collapsible block', () => {
+  it('shows the data cutoff as one footer line, and the advice disclaimer as the second', () => {
     render(rich())
     const footer = host.querySelector('footer.mi-analysis-timeline__data-cutoff')!
     expect(footer).not.toBeNull()
-    expect(footer.textContent).toContain('数据截止')
+    // 页脚恰好两行：数据截止 + 「不构成操作建议」，都是小字，都不进折叠块。
+    expect(footer.children).toHaveLength(2)
+    expect(footer.children[0].textContent).toContain('数据截止')
+    expect(footer.children[1].textContent).toBe('不构成操作建议')
+    // 常驻那一份只在页脚出现一次：正文与折叠块里都不许再说一遍。
+    expect([...host.querySelectorAll('*')].filter(node => node.textContent === '不构成操作建议')).toHaveLength(1)
     const groups = [...host.querySelectorAll('[data-analysis-group]')].map(node => node.getAttribute('data-analysis-group'))
     expect(groups).not.toContain('data-cutoff')
   })

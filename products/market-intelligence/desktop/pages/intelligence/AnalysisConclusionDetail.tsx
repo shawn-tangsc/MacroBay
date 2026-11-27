@@ -50,6 +50,8 @@ export type AnalysisDetailText = Readonly<{
   sectionCount: string
   /** 页脚那一行的「数据截止」。 */
   dataCutoffLabel: string
+  /** 页脚第二行：这屏给的是判断，不是操作建议（用户 2026-11-27）。 */
+  notInvestmentAdvice: string
   /** Localized labels for the controlled direction vocabulary. */
   conclusionDirection: Readonly<{ label: string } & Record<AnalysisConclusionDirection, string>>
   /** The operation-direction block: one row per horizon, absent on summaries published before it. */
@@ -144,10 +146,11 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
             variant="plain" />}
         />}
         <p className="mi-analysis-timeline__section-label" title={text.conclusion}>{text.conclusion}</p>
+        {/* 「重新生成」是这一屏自己的动作，落在标题行末尾（用户 2026-11-27：放到右上角）。标题行
+            现在还没有两端对齐的样式，挪进来先靠标题那格 `flex: 1 1 auto` 把它推到行尾；CSS 回来后
+            再用 `margin-left: auto` 对齐。结构归属按用户的话为准：它属于标题行，不属于正文。 */}
+        {onRegenerate === undefined ? null : <Button className="text-action" onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
       </header>
-      {/* 「重新生成」原来误嵌在上面的语言说明条件里：没有语言说明时它根本不渲染——市场分析组
-          因此会白丢一个入口。它是这一屏自己的动作，与语言说明无关，移出来。 */}
-      {onRegenerate === undefined ? null : <Button className="text-action" onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}
@@ -191,7 +194,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>
     <footer className="mi-analysis-timeline__data-cutoff">
-      {text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time>
+      <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>
+      {/* 判断 ≠ 操作建议：这行常驻页脚，不进折叠块（用户 2026-11-27：和数据截止并列小字）。 */}
+      <div>{text.notInvestmentAdvice}</div>
     </footer>
     <details className="mi-analysis-timeline__audit"><summary>{text.auditInfo}</summary><dl><div><dt>{text.eventGroup}</dt><dd>{detail.run.eventGroupId}</dd></div><div><dt>{text.analysisRun}</dt><dd>{detail.run.id}</dd></div><div><dt>{text.summaryVersion}</dt><dd>{detail.summary.version}</dd></div><div><dt>{text.evidenceCount}</dt><dd>{detail.run.evidenceCount}</dd></div><div><dt>{text.asOf}</dt><dd>{formatTime(detail.run.asOf, 'second')}</dd></div><div><dt>{text.dataCutoff}</dt><dd>{formatTime(detail.run.dataCutoff, 'second')}</dd></div></dl></details>
   </div>
