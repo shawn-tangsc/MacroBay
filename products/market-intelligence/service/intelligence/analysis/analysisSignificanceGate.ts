@@ -133,7 +133,7 @@ export type SignificanceGateDependencies = Readonly<{
    * 而不是悄悄花掉事件线的额度。这也是它们可选、而不是必须的原因：可选时漏装配会留下记录，
    * 必填时漏装配是启动就炸，而这条线今天还没有生产者。
    */
-  newsSentimentForGroup?: (eventGroupId: string, asOf: string) => NewsSentimentTriggerInput | undefined
+  newsSentimentForAttempt?: (attemptLedgerId: string, asOf: string) => NewsSentimentTriggerInput | undefined
   /** 自动分析启用时刻（冷启动闸的基准）。 */
   newsAnalysisEnabledAt?: () => string | undefined
 }>
@@ -223,7 +223,11 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         const moduleGate = moduleGateFor(input.triggerKey)
         // 键形对、模块却没登记：fail-closed。入口那条断言之外不该有第二条放行路径。
         if (moduleGate === undefined) throw new Error('analysis-trigger-key-unregistered')
-        const newsSentiment = dependencies.newsSentimentForGroup?.(input.eventGroupId, input.asOf)
+        // 取的是**这一次尝试**那条新闻的判定：账本行的 `changeHash` 就是归并键。
+        // 按组取是错的——一个信号组里有很多件事，拿整组去读会把别件的判定安到这条新闻头上。
+        const newsSentiment = input.attemptLedgerId === undefined
+          ? undefined
+          : dependencies.newsSentimentForAttempt?.(input.attemptLedgerId, input.asOf)
         const moduleVerdict = moduleGate({
           triggerKey: input.triggerKey,
           asOf: input.asOf,

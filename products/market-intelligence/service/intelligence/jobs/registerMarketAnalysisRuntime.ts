@@ -103,6 +103,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
    * 缺省时新闻条目拿不到判定，严重度停在 medium——不冒充重要，也不触发分析。
    */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
+  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
   /**
    * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
    *
@@ -188,11 +190,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
      * 读不到就给 `undefined`——新闻闸会把它判成「装配错了」并炸，那是**对的**：默认摆到
      * 「不够强」会静默地少分析一条强新闻。
      */
-    newsSentimentForGroup: (eventGroupId, at) => {
-      if (input.latestNewsSentiment === undefined) return undefined
-      const itemId = repository.listEventGroups().find(candidate => candidate.id === eventGroupId)?.eventRefs[0]
-      if (itemId === undefined) return undefined
-      const record = input.latestNewsSentiment(itemId, at)
+    newsSentimentForAttempt: (attemptLedgerId, at) => {
+      // 链：尝试行 id → 账本行 → `changeHash`（= 归并键）→ 这条新闻的最新判定。
+      // 不按组取：信号组按「模块 + UTC 日」合批，一个组里有很多件事。
+      if (input.latestNewsSentimentByStoryKey === undefined) return undefined
+      const row = repository.getTriggerLedgerRow(attemptLedgerId)
+      if (row === undefined) return undefined
+      const record = input.latestNewsSentimentByStoryKey(row.changeHash, at)
       if (record === undefined) return undefined
       return {
         engine: record.engine,

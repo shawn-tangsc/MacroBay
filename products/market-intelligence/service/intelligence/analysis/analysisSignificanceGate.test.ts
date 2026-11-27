@@ -378,7 +378,7 @@ describe('module gate', () => {
     }))
     const { instance, updateDecision, recordDecision } = gate({
       countRuns,
-      newsSentimentForGroup: () => ({ ...newsRecord, strength: 2 }),
+      newsSentimentForAttempt: () => ({ ...newsRecord, strength: 2 }),
       newsAnalysisEnabledAt: () => enabledAt
     })
     const outcome = await instance.evaluate({
@@ -416,7 +416,7 @@ describe('module gate', () => {
     }))
     const { instance } = gate({
       countRuns,
-      newsSentimentForGroup: () => newsRecord,
+      newsSentimentForAttempt: () => newsRecord,
       newsAnalysisEnabledAt: () => enabledAt
     })
     const outcome = await instance.evaluate({

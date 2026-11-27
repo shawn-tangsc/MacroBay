@@ -412,6 +412,17 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
       const row = sqlite.database.prepare('select reason_code from mi_analysis_trigger_ledger where analysis_run_id=? order by created_at desc, id desc limit 1').get(runId) as Row | undefined
       return row && typeof row.reason_code === 'string' ? row.reason_code : undefined
     },
+    /**
+     * 按行 id 取一行账本。
+     *
+     * 闸门手里只有 `attemptLedgerId`（信号线先写行、后入队，id 随载荷带过去），要拿到
+     * `changeHash`（= 归并键）才能读出这条新闻的最新判定。按 id 查是主键，一次索引查找。
+     */
+    getTriggerLedgerRow(id: string) {
+      const row = sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json from mi_analysis_trigger_ledger where id = ?').get(id) as Row | undefined
+      if (!row) return undefined
+      return { id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at), evidenceJson: row.evidence_json as string | null }
+    },
     listTriggerLedger(eventGroupId: string) {
       // Evidence stays serialized here on purpose: the caller has the decision, and the contract's
       // `parseSignalEvidence` is the one place that turns it into a shape. Parsing in this projection

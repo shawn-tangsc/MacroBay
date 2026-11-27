@@ -457,6 +457,24 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
     repository.close()
   })
 
+  it('reads one attempt row by id, which is how the gate reaches its change hash', () => {
+    // 闸门手里只有 `attemptLedgerId`：按主键取回这一行，才拿得到 `changeHash`（= 归并键），
+    // 再去读这条新闻的最新判定。缺这一行，闸门一跑就抛。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendTriggerLedger(ledgerRow('mi-ledger-1', 'story:2026-11-27:item-rss:guid:614afcd7'))
+    expect(repository.getTriggerLedgerRow('mi-ledger-1')).toMatchObject({
+      id: 'mi-ledger-1',
+      triggerKey: 'macro.actual.first-confirmed',
+      changeHash: 'story:2026-11-27:item-rss:guid:614afcd7',
+      decision: 'queued',
+      reasonCode: 'severity-confirmed'
+    })
+    // 没有这一行就是没有：不许凭空造一条，也不许拿别的行顶替。
+    expect(repository.getTriggerLedgerRow('mi-ledger-missing')).toBeUndefined()
+    repository.close()
+  })
+
   it('rewrites only the row named by id, leaving a same-key attempt alone', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     repository.appendEventGroup(group())
