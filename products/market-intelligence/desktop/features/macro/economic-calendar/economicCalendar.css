@@ -230,6 +230,9 @@ div.mi-economic-calendar__event:hover { background: transparent; }
 .mi-economic-calendar__event-title { color: var(--mi-calendar-event-status-color); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mi-calendar-title-size); }
 .mi-economic-calendar__event[data-event-status='cancelled'] .mi-economic-calendar__event-title { text-decoration: line-through; }
 .mi-economic-calendar__event[data-importance='high'] .mi-economic-calendar__event-title { font-weight: 600; }
+/* 「市场 · 未验证」（界面设计 2026-11-27）：标题末尾、名字之后，小字次级色、与名字间隔 4；
+   不加图标、不加括号、不可点。它说的是一条数据事实（这个数没经过官方口径核对），不是施工状态。 */
+.mi-economic-calendar__event-unverified { margin-left: 4px; font-size: var(--font-meta); font-style: normal; color: var(--text-secondary); }
 /* A high-importance row leads its name with a dot, in the month cell and in the day list alike. The
    title's colour already answers "what is this value doing", so importance gets a mark of its own
    rather than borrowing the status palette; the dot is empty and the accessible name says the word. */

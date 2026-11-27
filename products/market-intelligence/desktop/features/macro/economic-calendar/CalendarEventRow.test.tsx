@@ -327,3 +327,41 @@ it('writes the category in words at the row tail, and a dash when the source gav
     host.remove()
   }
 })
+
+/**
+ * **「市场 · 未验证」只标没有经过官方口径核对的行**（界面设计 2026-11-27 定形态，Chief 批）。
+ *
+ * 判据是数据自带的 `coverage`——市场观测行在没有对应标准行时落这一档，有标准行的行由投影升成
+ * `available`。行上只放一处（标题末尾），且必须进读屏名：读屏用户看不见那行小字，
+ * 「这个数没核过」是他判断能不能用的信息。
+ */
+it('marks an unverified market row on the row and in its accessible name, and leaves a verified one clean', async () => {
+  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const withCoverage = (coverage: 'available' | 'observed-unverified'): CalendarEventItem => ({
+    key: 'k', source: 'market', date: '2026-11-25', time: '21:30',
+    event: {
+      eventKey: 'e', title: '续请失业金人数', countryCode: 'US', importance: 'medium', eventType: 'economic-indicator',
+      scheduledAt: '2026-11-25T13:30:00.000Z', sourceObservedAt: '2026-11-25T13:30:00.000Z',
+      coverage, consensus: null, providerPrevious: null, providerActual: null, source: 'Narwhal'
+    }
+  } as CalendarEventItem)
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  document.body.append(host)
+  try {
+    // ① 没有标准行（观测行原样）：行还在，带标记。
+    await act(async () => { root.render(<CalendarEventRow item={withCoverage('observed-unverified')} text={text} statusNow="2026-11-25T15:00:00.000Z" onSelect={() => {}} />) })
+    const mark = host.querySelector('[data-source-unverified]')
+    expect(mark?.textContent).toBe('市场 · 未验证')
+    // ② 读屏名念得出来——图上那行小字读屏用户看不见。
+    expect(host.querySelector('button')?.getAttribute('aria-label') ?? '').toContain('市场 · 未验证')
+    // ③ 有标准行（投影后 coverage=available）：同一个组件不给标记，也不给所有行加噪声。
+    await act(async () => { root.render(<CalendarEventRow item={withCoverage('available')} text={text} statusNow="2026-11-25T15:00:00.000Z" onSelect={() => {}} />) })
+    expect(host.querySelector('[data-source-unverified]')).toBeNull()
+    expect(host.querySelector('button')?.getAttribute('aria-label') ?? '').not.toContain('市场 · 未验证')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+}, MOUNT_TIMEOUT_MS)
