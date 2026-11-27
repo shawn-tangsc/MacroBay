@@ -34,7 +34,7 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
@@ -56,7 +56,13 @@ const moduleBoardsByModule = Object.freeze({
    * ran out of budget" and "the curve rule ran out of budget" the same sentence — two unrelated
    * spenders reported as one, with no field left to tell them apart.
    */
-  'ust-rates': 'macro'
+  'ust-rates': 'macro',
+  /**
+   * Market state reads the cross-asset panel and judges the whole market, not one coin; its legs
+   * (Nasdaq, dollar, gold) stay market-wide, so the signal keeps `asset: null` and names the leg in
+   * its rule id and values instead of extending the asset closed set for one module.
+   */
+  'market-state': 'cross-asset'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({

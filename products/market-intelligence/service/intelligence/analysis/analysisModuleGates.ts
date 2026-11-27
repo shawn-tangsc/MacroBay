@@ -66,7 +66,12 @@ export const analysisModuleGates = Object.freeze({
    * 国债收益率：今天没有自己的闸门——曲线那套规则还停在 `02-ust-rates.md` 的待拍板表里。
    * 显式写 pass-through，不靠「查不到就放行」：等规则定稿时，这一行就是要去替换的地方。
    */
-  'ust-rates': passThrough
+  'ust-rates': passThrough,
+  /**
+   * 市场状态：闸门规则还停在 `01-market-state.md` 的待拍板表里（急动、突破、量能只作加分），
+   * 今天显式 pass-through。等那张表定稿，这一行就是要去替换的地方。
+   */
+  'market-state': passThrough
 } satisfies Record<ModuleSignalModuleId, ModuleGate>)
 
 /**
