@@ -179,7 +179,7 @@ describe('cross-asset observation workspace', () => {
    * （主窗 deny 之后交宿主 openExternal，不在本窗跳转）；③ 可见文字仍是行名本身——不加图标、
    * 不加箭头、不加后缀；④ 读屏名说出**去哪**（含站点名），而纳指 / BTC / ETH 不是链接。
    */
-  it('links the dollar and gold row names to their official pages, and nothing else', async () => {
+  it('links the dollar and gold row names to their source pages, and nothing else', async () => {
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
     const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset

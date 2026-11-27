@@ -592,9 +592,10 @@ mi: miText['zh-CN'],
               },
               /* 行名旁那颗 ⓘ 的可访问名：这一行的说明句只在它的浮层里。 */
               rowHint: '{name}：这一行的说明',
-              /* 行名是官方页面的链接时（美元 → ICE、黄金 → LBMA）的读屏名：可见文字只有行名，
-                 读屏要听得出**去哪**。`{site}` 来自行来源表，不在这张文案里拼站点名。 */
-              rowSourceLinkAria: '在 {site} 打开{name}的官方页面',
+              /* 行名是页面链接时（美元 → TradingView、黄金 → LBMA）的读屏名：可见文字只有行名，
+                 读屏要听得出**去哪**。`{site}` 来自行来源表，不在这张文案里拼站点名；站点未必是
+                 官方发布方，所以这里只说「查看」，不写「官方」。 */
+              rowSourceLinkAria: '在 {site} 查看{name}',
               btcIndex: 'BTC − 纳斯达克 100 · 1h', ethBtc: 'ETH − BTC · 1h', pp: 'pp', unit: 'USDT', samples: '样本', coverage: '历史覆盖',
               states: { disabled: '未启用', connecting: '连接中', live: '实时', stale: '延迟', limited: '资源受限', unavailable: '不可用', missing: '无数据' },
               liveStateLabels: { disabled: '未启用', connecting: '连接中', live: '实时', stale: '延迟', unavailable: '实时不可用' },
@@ -2530,7 +2531,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 }
               },
               rowHint: '{name}: about this row',
-              rowSourceLinkAria: 'Open {name} on the official {site} page',
+              rowSourceLinkAria: 'View {name} on {site}',
               btcIndex: 'BTC − Nasdaq 100 · 1h', ethBtc: 'ETH − BTC · 1h', pp: 'pp', unit: 'USDT', samples: 'Samples', coverage: 'History coverage',
               states: { disabled: 'Disabled', connecting: 'Connecting', live: 'Live', stale: 'Delayed', limited: 'Resource limited', unavailable: 'Unavailable', missing: 'No data' },
               liveStateLabels: { disabled: 'Disabled', connecting: 'Connecting', live: 'Live', stale: 'Delayed', unavailable: 'Live unavailable' },
