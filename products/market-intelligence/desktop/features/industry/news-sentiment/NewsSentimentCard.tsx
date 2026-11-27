@@ -18,6 +18,7 @@ import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { isNewsSentimentOutOfDate } from './newsSentimentFreshness'
 import { NewsSentimentAvailabilityVeil, type NewsSentimentAvailability } from './NewsSentimentAvailability'
 import { NewsSentimentStrength } from './NewsSentimentStrength'
+import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
 
 /** 空卡片的原因 → 三态。`quiet` / `stale` 是「确实没有数据」，不盖遮罩。 */
 function veilState(state: import('./newsSentimentEmptyState').NewsSentimentEmptyState): NewsSentimentAvailability | undefined {
@@ -240,23 +241,34 @@ export function NewsSentimentCard(props: {
               }
             }}
           >
-            {visibleDrivers.map((item) => (
-              // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
-              // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
-              // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
-              <button
-                aria-label={text.openItem.replace('{title}', item.displayTitle ?? item.title)}
-                key={item.itemId}
-                onClick={() => props.onSelectItem(item)}
-                type="button"
-              >
-                <span className="mi-news-sentiment__driver-line">
-                  <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
-                  <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
-                </span>
-                <small className="mi-news-sentiment__driver-meta">{item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} /></small>
-              </button>
-            ))}
+            {visibleDrivers.map((item) => {
+              /**
+               * 「这条为什么没自动分析」写在元信息那一行里（用户 2026-11-27 定：被拒的新闻时间轴上
+               * 没有那一行，解释只能落在卡片上）。只有 `not-triggered` 出句子；已排上或跑过的
+               * 不解释「为什么没跑」——它们本来就在跑或跑过了。
+               */
+              const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
+              return (
+                // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
+                // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
+                // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
+                <button
+                  aria-label={text.openItem.replace('{title}', item.displayTitle ?? item.title)}
+                  key={item.itemId}
+                  onClick={() => props.onSelectItem(item)}
+                  type="button"
+                >
+                  <span className="mi-news-sentiment__driver-line">
+                    <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
+                    <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
+                  </span>
+                  <small className="mi-news-sentiment__driver-meta">
+                    {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
+                    {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis> · {autoSentence}</span>}
+                  </small>
+                </button>
+              )
+            })}
           </div>
           {/* Not a fault indicator: when the newest judgment is older than three collection cycles of
               the slowest source, the rows are still true but they are old, and the reader should know

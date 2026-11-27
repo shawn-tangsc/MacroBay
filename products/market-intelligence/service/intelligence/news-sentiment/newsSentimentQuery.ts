@@ -18,6 +18,7 @@ import type { NewsSentimentStore } from './newsSentimentStore'
 import type { NewsBodyTranslationRecord } from '../schema/newsSentiment'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
+import type { NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 
 type TranslationReader = {
   resolveDisplayTexts: (input: {
@@ -48,6 +49,13 @@ export type NewsSentimentItemView = {
   promptVersion?: string
   caveats: string[]
   bodyTranslationState?: 'translated' | 'failed' | 'missing'
+  /**
+   * 这条新闻的**自动分析**到哪一步、没跑是因为哪一条（用户 2026-11-27 定）。被模块闸拒的新闻
+   * 没有运行记录，时间轴上没有它那一行，所以解释落在卡片上；`not-triggered` 才带原因码。
+   *
+   * 没有记录时整个字段缺省——「不知道它为什么没跑」不许印成「未触发」。
+   */
+  autoAnalysis?: NewsSentimentAutoAnalysisView
 }
 
 export type NewsSentimentView = {
@@ -118,6 +126,16 @@ export function createNewsSentimentQuery(deps: {
   readSourceReadiness?: (asOf: string) => Promise<NewsSentimentSourceReadiness>
   /** 模型现在能不能判：只给空态那句「为什么空」用。读不到就不说原因，不猜。 */
   readJudgingState?: () => Promise<'ready' | 'model-off' | 'model-unavailable'>
+  /**
+   * 自动分析状态读口（可选）：按归并键取这一件事的账本与运行记录，回答「没跑是因为哪一条」。
+   *
+   * 不给就整块不出现——今天还没有生产者投候选时它本来就没有记录，界面也不该编一个原因。
+   * 读失败同样不出现：少一行解释，胜过把「不知道」印成「未触发」。
+   */
+  readAutoAnalysis?: (input: Readonly<{
+    storyKeys: readonly string[]
+    asOf: string
+  }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>>
   now: () => string
 }) {
   return {
@@ -190,11 +208,14 @@ export function createNewsSentimentQuery(deps: {
         }
         const itemIds = visible.map((row) => row.itemId)
         const translations = await readTranslations(deps.translation, itemIds)
+        const autoAnalysis = await readAutoAnalysisStates(deps.readAutoAnalysis, visible, asOf)
         const items = visible.map((row) => {
           const body = deps.bodyTranslation?.get(row.itemId, displayLocale)
+          const auto = row.storyKey === undefined ? undefined : autoAnalysis.get(row.storyKey)
           return {
             ...toItemView(row, itemsById.get(row.itemId), translations[row.itemId]),
             ...(body?.titleText ? { displayTitle: body.titleText, titleLocale: displayLocale } : {}),
+            ...(auto === undefined ? {} : { autoAnalysis: auto }),
             bodyTranslationState: (body?.state === 'translated' || body?.state === 'failed' ? body.state : 'missing') as NewsSentimentItemView['bodyTranslationState']
           }
         })
@@ -447,5 +468,30 @@ async function readJudgingState(
     return await read()
   } catch {
     return undefined
+  }
+}
+
+/**
+ * 一次读回返回行里出现过的那些归并键的自动分析状态。
+ *
+ * 按**归并键**去重再读：同一件事的多条报道共用一个键，逐条读会把同一份账本查五六次。
+ * 读口缺省、没有键、读失败，三种都返回空表——卡片少一行解释，不让整次读取倒在这里。
+ */
+async function readAutoAnalysisStates(
+  read: ((input: Readonly<{ storyKeys: readonly string[]; asOf: string }>) => Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>>) | undefined,
+  rows: readonly NewsSentimentRecord[],
+  asOf: string
+): Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {
+  if (read === undefined) return new Map()
+  const storyKeys = [...new Set(
+    rows
+      .map((row) => row.storyKey)
+      .filter((key): key is string => key !== undefined && key.trim().length > 0)
+  )]
+  if (storyKeys.length === 0) return new Map()
+  try {
+    return await read({ storyKeys, asOf })
+  } catch {
+    return new Map()
   }
 }

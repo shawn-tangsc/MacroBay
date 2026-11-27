@@ -263,6 +263,21 @@ mi: miText['zh-CN'],
             // 与「数据已过期 · 最后更新 {time}」同一个字段（latestKnownItemAt）、同一个格式化器，
             // 两处永远指向同一时刻。
             updatedAt: '更新于 {time}',
+            // 舆情卡上「这条为什么没自动分析」那一行（用户 2026-11-27 定：被拒的新闻时间轴上没有
+            // 那一行，解释只能落在卡片上）。原因码是模块闸自己的 `sentiment-*`，码不上屏。
+            autoAnalysis: {
+              label: '未触发',
+              separator: '：',
+              reasonUnknown: '原因没记录',
+              reasons: {
+                'sentiment-rules-engine': '判定来自规则兜底，强度不可比',
+                'sentiment-below-strength': '重要性不到中档',
+                'sentiment-no-story-key': '挑不出实体，无法归并',
+                'sentiment-stale': '发布已超过 24 小时',
+                'sentiment-before-enabled': '早于自动分析启用的时刻',
+                'sentiment-invalid-time': '时间读不出来，不判断'
+              }
+            },
             settings: '舆情设置',
             drawer: {
               title: '舆情',
@@ -2232,6 +2247,21 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             // Accessible name only (aria-label) for the two whole-row actions; it never appears on screen.
             openItem: 'Open this story: {title}',
             updatedAt: 'Updated {time}',
+            // Same block as the Chinese table: a rejected story has no timeline row, so the reason
+            // lives on the card. Reason codes never reach the screen.
+            autoAnalysis: {
+              label: 'Not triggered',
+              separator: ': ',
+              reasonUnknown: 'reason not recorded',
+              reasons: {
+                'sentiment-rules-engine': 'judged by rules, so its strength is not comparable',
+                'sentiment-below-strength': 'below the medium tier',
+                'sentiment-no-story-key': 'no named entities, so it cannot be merged',
+                'sentiment-stale': 'published more than 24 hours ago',
+                'sentiment-before-enabled': 'published before auto analysis was enabled',
+                'sentiment-invalid-time': 'time could not be read, so it is not judged'
+              }
+            },
             settings: 'Sentiment settings',
 
             drawer: {
