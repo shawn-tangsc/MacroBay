@@ -138,10 +138,10 @@ describe('cross-asset Nasdaq 100 row, as rendered', () => {
     const page = await render({ nowMs: overnightMs, feed: 'ready', bySymbol: bothLegs(overnightMs), hideStatusRows: ['index'] })
     try {
       expect(page.host.querySelector('[data-status-row="index"]')).toBeNull()
-      expect(page.host.querySelector('[data-asset-line="index"]')).toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset=\"index\"]')).toBeNull()
       expect([...page.host.querySelectorAll('.mi-cross-asset__legend button')].map(button => button.textContent))
         .toEqual(['BTC', 'ETH'])
-      expect(page.host.querySelector('[data-asset-line="btc"]')).not.toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset=\"btc\"]')).not.toBeNull()
     } finally {
       await page.unmount()
     }
@@ -280,9 +280,9 @@ describe('cross-asset chart with only some lines usable', () => {
     try {
       // 一条可用（BTC）→ 图在，坐标正常；不可用的线不画。
       expect(page.host.querySelector('[data-cross-asset-region="chart"]')).not.toBeNull()
-      expect(page.host.querySelector('[data-asset-line="btc"]')).not.toBeNull()
-      expect(page.host.querySelector('[data-asset-line="index"]')).toBeNull()
-      expect(page.host.querySelector('[data-asset-line="eth"]')).toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset=\"btc\"]')).not.toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset=\"index\"]')).toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset=\"eth\"]')).toBeNull()
     } finally { await page.unmount() }
   })
 
@@ -293,7 +293,7 @@ describe('cross-asset chart with only some lines usable', () => {
     })
     try {
       expect(page.host.querySelector('[data-cross-asset-region="chart"]')).toBeNull()
-      expect(page.host.querySelector('[data-asset-line]')).toBeNull()
+      expect(page.host.querySelector('.mi-cross-asset__legend [data-asset]')).toBeNull()
       expect(page.host.querySelector('[data-state="disabled"]')).not.toBeNull()
       expect(page.host.textContent).toContain('数据未被启用')
     } finally { await page.unmount() }

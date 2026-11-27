@@ -93,11 +93,11 @@
 /* 行名旁那颗 ⓘ 的浮层：一句一段（说明句 / 新鲜度句），不留额外边距。 */
 .mi-cross-asset__row-hint p { margin: 0; }
 .mi-cross-asset__row-hint p + p { margin-top: 4px; }
-.mi-cross-asset [data-asset="index"], .mi-cross-asset [data-asset-line="index"], .mi-cross-asset [data-forming-line="index"] { --asset-color: var(--mi-cross-asset-index); }
-.mi-cross-asset [data-asset="btc"], .mi-cross-asset [data-asset-line="btc"], .mi-cross-asset [data-forming-line="btc"] { --asset-color: var(--mi-cross-asset-btc); }
-.mi-cross-asset [data-asset="eth"], .mi-cross-asset [data-asset-line="eth"], .mi-cross-asset [data-forming-line="eth"] { --asset-color: var(--mi-cross-asset-eth); }
-.mi-cross-asset [data-asset="dxy"], .mi-cross-asset [data-asset-line="dxy"], .mi-cross-asset [data-forming-line="dxy"] { --asset-color: var(--mi-cross-asset-dxy); }
-.mi-cross-asset [data-asset="gold"], .mi-cross-asset [data-asset-line="gold"], .mi-cross-asset [data-forming-line="gold"] { --asset-color: var(--mi-cross-asset-gold); }
+.mi-cross-asset [data-asset="index"] { --asset-color: var(--mi-cross-asset-index); }
+.mi-cross-asset [data-asset="btc"] { --asset-color: var(--mi-cross-asset-btc); }
+.mi-cross-asset [data-asset="eth"] { --asset-color: var(--mi-cross-asset-eth); }
+.mi-cross-asset [data-asset="dxy"] { --asset-color: var(--mi-cross-asset-dxy); }
+.mi-cross-asset [data-asset="gold"] { --asset-color: var(--mi-cross-asset-gold); }
 .mi-cross-asset__legend i, .mi-cross-asset__tooltip i { display: inline-block; width: 16px; border-top: 2px solid var(--asset-color); }
 .mi-cross-asset__legend i { border-top-style: solid; }
 /*
@@ -122,9 +122,13 @@
    放在流里会把图框的地板算成「宽 × 0.2 + 内边距」，地板写多少都盖不过它（界面设计 2026-11-23 探到）。
    所以绘图区定位、svg 绝对铺满：高度只由上层的行高与地板决定。 */
 .mi-cross-asset__plot { position: relative; height: 100%; min-width: 0; }
-.mi-cross-asset__plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.mi-cross-asset__plot path { fill: none; stroke: var(--asset-color); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.mi-cross-asset__plot [data-forming-line] circle { fill: var(--asset-color); stroke: var(--mi-cross-asset-surface); stroke-width: 1; vector-effect: non-scaling-stroke; }
+/* 绘图区是 ECharts（SVG renderer）：它自己给 svg 定宽高、自己上色，这一层只负责铺满格子。
+   上一版手写的 `path { stroke: var(--asset-color) }` 会把 ECharts 的线色整条盖掉，已删。 */
+.mi-cross-asset__plot-canvas { position: absolute; inset: 0; }
+.mi-cross-asset__plot-canvas svg { width: 100%; height: 100%; }
+/* 键盘读完那一格的值：ECharts 的浮层不读屏，这行只说给读屏。 */
+/* 视觉隐藏但读屏可读：靠 `clip-path` 裁掉——这条卡上有守卫，不许出现 overflow 那条声明。 */
+.mi-cross-asset__sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; clip-path: inset(50%); white-space: nowrap; border: 0; }
 /*
  * A calendar event on the plot: a hairline the reader can hover and focus.
  *
@@ -144,7 +148,6 @@
 .mi-cross-asset__y-axis { position: relative; color: var(--mi-cross-asset-muted); font-size: 10px; }
 .mi-cross-asset__y-axis span { position: absolute; right: 0; transform: translateY(-50%); }
 .mi-cross-asset__ticks { position: relative; min-height: 3em; margin-left: calc(var(--mi-cross-asset-axis-width) + var(--mi-cross-asset-gap-small)); color: var(--mi-cross-asset-muted); font-size: 10px; }
-.mi-cross-asset__ticks time { position: absolute; box-sizing: border-box; width: calc(100% / var(--mi-cross-asset-tick-count)); overflow-wrap: anywhere; }
 .mi-cross-asset__crosshair { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--mi-cross-asset-muted); pointer-events: none; }
 /* `100%` 是 `.mi-cross-asset__chart-area`（图框 + 刻度）的高度，不是绘图区：见上面那条注释。 */
 .mi-cross-asset__tooltip { position: absolute; box-sizing: border-box; width: var(--mi-cross-asset-tooltip-width); max-width: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset)); max-height: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset)); overflow: auto; padding: 9px; border: 1px solid var(--mi-cross-asset-line); background: var(--mi-cross-asset-surface); z-index: 2; font-size: 11px; pointer-events: none; }

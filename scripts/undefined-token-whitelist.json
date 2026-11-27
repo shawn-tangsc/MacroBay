@@ -44,11 +44,6 @@
     "file": "products/market-intelligence/desktop/features/industry/capital-conditions/CapitalFlowChart.tsx",
     "reason": "每根资金流柱子自己的量值百分比，一次渲染一个值，静态 CSS 不可能有定义。"
   },
-  "--mi-cross-asset-tick-count": {
-    "injectedBy": "CrossAssetReturnChart.tsx:166",
-    "file": "products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReturnChart.tsx",
-    "reason": "刻度数来自 policy.tickSlots，与图表宽度策略同源；写死会让刻度落在错误位置。"
-  },
   "--mi-conclusion-direction": {
     "injectedBy": "AnalysisConclusionDetail.tsx:87（另 LatestAnalysisConclusionCard.tsx:98、AnalysisDirectionsBlock.tsx:46）",
     "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisConclusionDetail.tsx",

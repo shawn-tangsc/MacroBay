@@ -114,7 +114,7 @@ describe('cross-asset event lines', () => {
     try {
       // The calendar failing costs the lines and nothing else: the block must never become 行情暂不可用.
       expect(rendered.host.querySelectorAll('[data-event-line]')).toHaveLength(0)
-      expect(rendered.host.querySelectorAll('[data-asset-line]')).toHaveLength(3)
+      expect(rendered.host.querySelectorAll('.mi-cross-asset__legend [data-asset]')).toHaveLength(3)
       expect(rendered.host.textContent).not.toContain(crossAssetText.unavailable)
       expect(rendered.host.querySelector('[data-cross-asset-region="chart"]')).not.toBeNull()
     } finally { await rendered.unmount() }

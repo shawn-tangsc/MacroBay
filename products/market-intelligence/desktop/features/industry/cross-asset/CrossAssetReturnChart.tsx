@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from 'antd'
+import * as echarts from 'echarts/core'
+import { LineChart } from 'echarts/charts'
+import { DataZoomComponent, GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { SVGRenderer } from 'echarts/renderers'
 import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
+import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
 
 /**
  * 图上能画的线。行 id 与线 id 在这五条上同名，是刻意的：一格关掉，那一行与那条线一起消失。
@@ -17,6 +23,21 @@ export const crossAssetChartLines = ['index', 'btc', 'eth', 'dxy', 'gold'] as co
 
 export type CrossAssetChartLineId = (typeof crossAssetChartLines)[number]
 
+/** 两段线各自的口径：币种三腿在主快照里，美元/黄金两条参照在宏观快照里。 */
+const CRYPTO_LINES = ['index', 'btc', 'eth'] as const satisfies readonly CrossAssetId[]
+const MACRO_LINES = ['dxy', 'gold'] as const satisfies readonly CrossAssetMacroProxyId[]
+
+/**
+ * 注册集合**钉死在这里**：这张图只用折线、网格、浮层、标线与缩放，加 SVG 渲染器，不整包引 ECharts。
+ * 用例按这个数组逐个比对（多注册一个、少注册一个、换成 `import *` 都会红）。
+ *
+ * 为什么用 SVG 渲染器：这个 workspace 跑在 Electron 里，也要在 happy-dom 的用例里渲染，SVG 两种环境
+ * 都不需要 canvas。
+ */
+export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, DataZoomComponent, SVGRenderer] as const
+
+echarts.use([...CHART_MODULES])
+
 /** 按「哪些行被关掉」给出去掉哪些线；行 id 与线 id 同名，映射只此一处。 */
 export function chartLinesHiddenBy(hiddenRows: readonly string[]): readonly CrossAssetChartLineId[] {
   return crossAssetChartLines.filter((line) => hiddenRows.includes(line))
@@ -28,7 +49,7 @@ const isCryptoLine = (line: LineId): line is CrossAssetId => line === 'index' ||
 function pointsOfLine(
   curves: CrossAssetSnapshot['curves'], macroCurves: CrossAssetSnapshot['macroCurves'], line: LineId
 ): readonly { at: string; returnPercent: number | null }[] {
-  return isCryptoLine(line) ? curves[line] ?? [] : macroCurves?.[line] ?? []
+  return isCryptoLine(line) ? curves[line as CrossAssetId] ?? [] : macroCurves?.[line as CrossAssetMacroProxyId] ?? []
 }
 
 /**
@@ -54,15 +75,13 @@ export function linesWithoutComparableData(input: Readonly<{
   })
 }
 
-export const crossAssetChartPolicy = Object.freeze({ width: 1000, height: 200, inset: 8, tooltipWidth: 210, tooltipHeight: 128, offset: 12,
-  tickSlots: 3,
-  assets: ['index', 'btc', 'eth'] as const,
-  /**
-   * The macro lines drawn beside them. They are always drawn last and always below the crypto rows in
-   * the legend, because they are the *reference*: the reader looks at the dollar line to explain the
-   * three rows beside it, never the other way round.
-   */
-  macroProxies: ['dxy', 'gold'] as const })
+export const crossAssetChartPolicy = Object.freeze({
+  /** 图框高度（px）：与 CSS 的 `min-height` 是同一个数，有用例对账。 */
+  height: 200,
+  /** 视窗最少留几格（含首尾）。 */
+  minZoomSpan: CROSS_ASSET_MIN_ZOOM_SPAN
+})
+
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
@@ -74,7 +93,10 @@ type Text = {
   /** 同一分钟里官方与 provider 都在、却没能确认是同一条发布时，线上要说明这件事（设计 145 §8 B）。 */
   eventLineIdentityUnconfirmed: string
 }
-const percent = (value: number) => `${value < 0 ? '−' : value > 0 ? '+' : ''}${Math.abs(value) > 0 && Math.abs(value) < .01 ? '<0.01' : Math.abs(value).toFixed(2)}%`
+
+/** 视窗：百分比（0–100）。ECharts 的 `dataZoom` 与「从哪一格画到哪一格」都用这套坐标。 */
+type Zoom = Readonly<{ start: number; end: number }>
+const FULL_ZOOM: Zoom = { start: 0, end: 100 }
 
 export function CrossAssetReturnChart({ curves, macroCurves, forming, events, eventsCollapsed, onSelectEvent, text, hiddenLines }: {
   curves: CrossAssetSnapshot['curves']; macroCurves?: CrossAssetSnapshot['macroCurves']
@@ -92,163 +114,136 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
 }): React.ReactElement {
   const formatTime = useShellTimeFormat()
   const timeZone = useShellTimeZone()
-  /** 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——五个刻度各印一遍 `GMT+8` 会互相压字。 */
+  /** 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——几个刻度各印一遍 `GMT+8` 会互相压字。 */
   const formatTick = (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant)
-  const policy = crossAssetChartPolicy
-  /**
-   * A line is listed once it has points, and hidden only when the reader hides it.
-   *
-   * The chart's first render happens before the snapshot arrives, so a `visible` list seeded from what
-   * exists at mount would never include the macro lines that arrive with it. A hidden set has the
-   * opposite default: everything that has data is drawn, and the legend is what takes it away.
-   */
   const [hidden, setHidden] = useState<readonly LineId[]>([])
-  const [hover, setHover] = useState<{ index: number; tooltipLeft: number; tooltipTop: number }>()
-  const plotRef = useRef<HTMLDivElement>(null)
-  /**
-   * 浮层的定位与高度都以**图那一栏**（图框 + 刻度）为准，不是以绘图区为准。
-   *
-   * 绘图区只有 104–171 高（行高 44 之后），而五条线的浮层要 140 出头：按绘图区算
-   * `max-height` 会把五行裁 3、四行 25、三行 27 像素并长出一条滚动条（用户 2026-11-23 真机）。
-   * 挂在这一栏上，三、四行时浮层可以压到刻度那一行上，仍不越过图例。
-   */
-  const chartAreaRef = useRef<HTMLDivElement>(null)
-  const tooltipRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState<Zoom>(FULL_ZOOM)
+  /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */
+  const [inspected, setInspected] = useState<number | null>(null)
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const chartRef = useRef<echarts.ECharts | null>(null)
+  /** 缩放状态的最新值：ECharts 的 `datazoom` 回调闭包拿不到 React state 的新值。 */
+  const zoomRef = useRef<Zoom>(FULL_ZOOM)
+
   /** Macro lines are drawn only when the wire carried them, and only when they have a curve at all. */
-  const listed: readonly LineId[] = [...policy.assets, ...policy.macroProxies.filter(proxy => (macroCurves?.[proxy]?.length ?? 0) > 0)]
+  const listed: readonly LineId[] = [...CRYPTO_LINES, ...MACRO_LINES.filter(proxy => (macroCurves?.[proxy]?.length ?? 0) > 0)]
     .filter(id => hiddenLines?.includes(id as CrossAssetChartLineId) !== true)
   const visible = listed.filter(id => !hidden.includes(id))
-  /** 本窗内没有可比数据的线：图例名字后面说一句，图标题的 ⓘ 说原因——同一个判据（见 `linesWithoutComparableData`）。 */
   const withoutComparableData = linesWithoutComparableData({
     curves, ...(macroCurves === undefined ? {} : { macroCurves }), ...(forming === undefined ? {} : { forming })
   })
-  const pointsOf = (id: LineId): readonly { at: string; returnPercent: number | null }[] =>
-    pointsOfLine(curves, macroCurves, id)
-  /** The macro legs have no live tail: their provider publishes a close, it does not stream one. */
-  const formingOf = (id: LineId) => id in curves ? forming?.[id as CrossAssetId] : undefined
   const labelOf = (id: LineId): string => id in curves ? text.assets[id as CrossAssetId] : text.macroAssets[id as CrossAssetMacroProxyId]
-  const times = curves.index.map(point => Date.parse(point.at))
-  const start = times[0] ?? 0
-  const closedEnd = times.at(-1) ?? start
-  const end = Math.max(closedEnd, ...policy.assets.map(asset => forming?.[asset] ? Date.parse(forming[asset]!.at) : closedEnd))
+
   /**
-   * 读者的视窗：滚轮放大、拖动平移之后看到的那一段。`undefined` 就是全窗（数据本身的起点到终点）。
-   *
-   * 这是**视图状态**，不改快照、不重查库、也不写进设置——双击（或按 `0`）回到全窗。缩放只动横轴，
-   * 竖轴按窗口里的点重新算min/max，否则放大以后线的形状全是旧的、读者看到的涨跌是假的。
+   * 横轴：收盘那几格的时刻 ∪ 未闭合那一刻。**同一个时刻只出现一次**，五条线（含虚线尾）逐格对齐，
+   * 任何一条缺这一格就是断线。
    */
-  const [view, setView] = useState<Readonly<{ from: number; to: number }>>()
-  const [dragging, setDragging] = useState(false)
-  // 可变：`captured` 在第一次真的移动时置位（那一刻才抓指针，见下面的 `onPointerMove`）。
-  const dragRef = useRef<{ clientX: number; from: number; to: number; pointerId: number; captured: boolean } | null>(null)
-  const fullSpan = Math.max(1, end - start)
-  /** 最少留四个采样间隔：再窄下去线就是一根竖线，读者也认不出它对应哪一段。 */
-  const sampleStep = times.length > 1 ? (times[times.length - 1]! - times[0]!) / (times.length - 1) : 0
-  const minSpan = Math.max(1000, sampleStep * 4)
-  const zoomable = fullSpan > minSpan
-  const domainFrom = view?.from ?? start
-  const domainTo = view?.to ?? end
-  const domainSpan = Math.max(1, domainTo - domainFrom)
-  /** 视窗两端夹回数据范围，并保证不窄于 `minSpan`：任何一条输入路径都不许把读者带出图外。 */
-  const clampWindow = (from: number, to: number): Readonly<{ from: number; to: number }> => {
-    const span = Math.min(fullSpan, Math.max(minSpan, to - from))
-    const nextFrom = Math.min(Math.max(from, start), Math.max(start, end - span))
-    return { from: nextFrom, to: nextFrom + span }
-  }
-  const inWindow = (at: number): boolean => at >= domainFrom && at <= domainTo
-  // 尾巴可能是 `null`（这一腿没有未闭合的实时点），`!== undefined` 挡不住它——先取出再判真假。
-  const formingInWindow = (id: LineId): number | null | undefined => {
-    const tail = formingOf(id)
-    return tail && inWindow(Date.parse(tail.at)) ? tail.returnPercent : undefined
-  }
-  const values = visible.flatMap(id => [
-    ...pointsOf(id).filter(point => inWindow(Date.parse(point.at))).map(point => point.returnPercent),
-    formingInWindow(id)
-  ]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
-  const min = Math.min(0, ...values); const max = Math.max(0, ...values)
-  const x = (at: number) => end === start ? policy.width / 2 : (at - domainFrom) / domainSpan * policy.width
-  const y = (value: number) => max === min ? policy.height / 2 : policy.height - (value - min) / (max - min) * policy.height
-  const tickWidth = policy.width / policy.tickSlots
-  /** 刻度只取**窗口里**的第一个、中间一个、最后一个：放大以后还按全窗取，刻度会跑到图外面去。 */
-  const windowIndices = times.map((time, index) => ({ time, index })).filter(({ time }) => inWindow(time)).map(({ index }) => index)
-  const tickIndices = windowIndices.length === 0
-    ? []
-    : [...new Set([windowIndices[0]!, windowIndices[Math.floor((windowIndices.length - 1) / 2)]!, windowIndices[windowIndices.length - 1]!])]
-  const tickLabels: { index: number; anchor: number; left: number }[] = []
-  for (const index of tickIndices) {
-    if (index < 0 || !times.length) continue
-    const anchor = x(times[index])
-    const left = Math.max(0, Math.min(anchor - tickWidth / 2, policy.width - tickWidth))
-    const previous = tickLabels.at(-1)
-    if (!previous || left >= previous.left + tickWidth) tickLabels.push({ index, anchor, left })
-  }
-  const tails = visible.flatMap(id => {
-    const tail = formingOf(id); const last = pointsOf(id).at(-1)
-    return tail && last && last.returnPercent !== null ? [{ asset: id, ...tail }] : []
-  })
-  const inspectionTimes = [...new Set([...times.filter(inWindow), ...tails.map(tail => Date.parse(tail.at)).filter(inWindow)])].sort((a,b) => a-b)
-  const inspectedAt = hover ? inspectionTimes[hover.index] : undefined
-  const inspectedClosedIndex = inspectedAt === undefined ? -1 : times.indexOf(inspectedAt)
-  const inspectedForming = inspectedAt !== undefined && tails.some(tail => Date.parse(tail.at) === inspectedAt)
-  function path(id: LineId) {
-    let previous = false
-    return pointsOf(id).map(point => {
-      if (point.returnPercent === null) { previous = false; return '' }
-      const command = `${previous ? 'L' : 'M'}${x(Date.parse(point.at))},${y(point.returnPercent)}`
-      previous = true
-      return command
-    }).join(' ')
-  }
-  function inspect(index: number, mouseY: number) {
-    const box = plotRef.current?.getBoundingClientRect()
-    if (!box || !inspectionTimes.length) return
-    /**
-     * 高度按**那一栏**算，横向仍按绘图区算：栏比绘图区多出纵轴与间距，横向放进去浮层会压到
-     * 轴标签上。取不到栏（单测里没铺版）时退回绘图区，行为与原来一致。
-     */
-    const area = chartAreaRef.current?.getBoundingClientRect()
-    const measured = area !== undefined && area.height > 0
-    const bounds = measured ? area : box
-    const offsetLeft = measured ? box.left - area.left : 0
-    const offsetTop = measured ? box.top - area.top : 0
-    const tooltip = tooltipRef.current?.getBoundingClientRect()
-    const width = Math.min(tooltip?.width || policy.tooltipWidth, Math.max(0, box.width - 2 * policy.inset))
-    const height = Math.min(tooltip?.height || policy.tooltipHeight, Math.max(0, bounds.height - 2 * policy.inset))
-    const anchorX = x(inspectionTimes[index]) / policy.width * box.width
-    const preferred = anchorX + policy.offset + width <= box.width - policy.inset ? anchorX + policy.offset : anchorX - policy.offset - width
-    setHover({ index, tooltipLeft: offsetLeft + Math.max(policy.inset, Math.min(preferred, box.width - width - policy.inset)),
-      tooltipTop: Math.max(policy.inset, Math.min(offsetTop + mouseY + policy.offset, bounds.height - height - policy.inset)) })
-  }
+  const grid = useMemo(() => [...new Set([
+    ...curves.index.map(point => Date.parse(point.at)),
+    ...CRYPTO_LINES.flatMap(line => {
+      const tail = forming?.[line]
+      return tail ? [Date.parse(tail.at)] : []
+    })
+  ])].sort((left, right) => left - right), [curves.index, forming])
+
+  const labels = useMemo(() => grid.map(at => formatTick(new Date(at).toISOString())), [grid, formatTick])
+  const instants = useMemo(() => grid.map(at => formatTime(new Date(at).toISOString(), 'second')), [grid, formatTime])
+
   useEffect(() => {
-    const plot = plotRef.current
-    if (!plot || !zoomable) return
-    /**
-     * **只认捏合**：浏览器把触控板的两指捏合送成带 `ctrlKey` 的 `wheel`；两指平移、鼠标滚轮都不带它，
-     * 那是「滚页面」，图上不许拦——拦了就是页面滚不动、图反而乱缩（用户 2026-11-27 真机报的就是这个）。
-     *
-     * 缩放锚点取**光标下的那个时刻**：光标落在哪儿，哪儿就不动，其余部分按比例收放。单次事件的步长夹在
-     * ±30 以内：捏合一次会连发几十个事件，不夹的话一捏就冲到最窄。
-     *
-     * 挂原生监听并显式 `passive: false`：React 的 `onWheel` 是 passive 的，`preventDefault` 在它里面无效。
-     */
-    const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || event.deltaY === 0) return
-      const box = plot.getBoundingClientRect()
-      if (box.width <= 0) return
-      event.preventDefault()
-      const current = view ?? { from: start, to: end }
-      const currentSpan = Math.max(1, current.to - current.from)
-      const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
-      const anchor = current.from + ratio * currentSpan
-      const step = Math.exp(Math.max(-30, Math.min(30, event.deltaY)) * .01)
-      const nextSpan = Math.min(fullSpan, Math.max(minSpan, currentSpan * step))
-      if (Math.abs(nextSpan - currentSpan) < 1) return
-      setHover(undefined)
-      setView(nextSpan >= fullSpan - 1 ? undefined : clampWindow(anchor - ratio * nextSpan, anchor - ratio * nextSpan + nextSpan))
+    const element = hostRef.current
+    if (element === null || visible.length === 0 || grid.length < 2) return undefined
+    const height = crossAssetChartPolicy.height
+    const width = element.clientWidth || 640
+    const created = echarts.init(element, undefined, { renderer: 'svg', width, height })
+    chartRef.current = created
+    const palette = readCrossAssetChartPalette(element)
+    const fonts = readCrossAssetChartFonts(element)
+    const series = visible.map(id => {
+      const points = new Map(pointsOfLine(curves, macroCurves, id).map(point => [Date.parse(point.at), point.returnPercent]))
+      const tail = isCryptoLine(id) ? forming?.[id as CrossAssetId] : undefined
+      const tailAt = tail === undefined || tail === null ? undefined : Date.parse(tail.at)
+      const values = grid.map(at => (tailAt !== undefined && at === tailAt ? tail!.returnPercent : points.get(at) ?? null))
+      const formingIndex = tailAt === undefined ? undefined : grid.indexOf(tailAt)
+      return {
+        id,
+        name: labelOf(id),
+        color: palette.lines[id as keyof typeof palette.lines],
+        values,
+        ...(formingIndex === undefined || formingIndex < 1 ? {} : { formingIndex })
+      }
+    })
+    created.setOption(crossAssetChartOption({
+      labels, instants, series, zoom: zoomRef.current,
+      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming },
+      width, height
+    }), true)
+    // 读者捏合 / 拖动时 ECharts 自己改视窗；这里把状态接回来（事件竖线、`data-zoom` 要跟着动）。
+    created.on('datazoom', () => {
+      const [current] = created.getOption().dataZoom as unknown as { start: number; end: number }[]
+      if (current === undefined) return
+      const next = { start: current.start, end: current.end }
+      zoomRef.current = next
+      setZoom(next)
+    })
+    // 首次布局可能晚于这次 effect：下一帧量一次真实宽度再画一次（量不到就按兜底宽）。
+    const frame = typeof requestAnimationFrame === 'undefined' ? undefined : requestAnimationFrame(() => {
+      const next = element.clientWidth
+      if (next <= 0) return
+      created.resize({ width: next, height })
+      created.setOption(crossAssetChartOption({
+        labels, instants, series, zoom: zoomRef.current,
+        theme: { palette: readCrossAssetChartPalette(element), fonts: readCrossAssetChartFonts(element) },
+        copy: { noData: text.noData, forming: text.forming }, width: next, height
+      }), true)
+    })
+    return () => {
+      if (frame !== undefined) cancelAnimationFrame(frame)
+      created.dispose()
+      chartRef.current = null
     }
-    plot.addEventListener('wheel', onWheel, { passive: false })
-    return () => plot.removeEventListener('wheel', onWheel)
-  }, [view, start, end, fullSpan, minSpan, zoomable])
+    // 五条线的数据、图例开关与文案都在 `series` / `labels` / `instants` 里；换一份就整块重画。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curves, macroCurves, forming, hidden, text.noData, text.forming, grid, labels, instants, visible.map(id => id).join('|')])
+
+  const applyZoom = (next: Zoom): void => {
+    zoomRef.current = next
+    setZoom(next)
+    chartRef.current?.dispatchAction({ type: 'dataZoom', start: next.start, end: next.end })
+  }
+  /** 键盘缩放：以视窗中心为锚，最少留三格（与 ECharts 的 `minValueSpan` 同一个口径）。 */
+  const zoomBy = (factor: number): void => {
+    const current = zoomRef.current
+    const minSpan = grid.length < 2 ? 50 : 100 / (grid.length - 1) * CROSS_ASSET_MIN_ZOOM_SPAN
+    const span = Math.min(100, Math.max(minSpan, (current.end - current.start) * factor))
+    const center = (current.start + current.end) / 2
+    const start = Math.min(Math.max(0, center - span / 2), 100 - span)
+    applyZoom({ start, end: start + span })
+  }
+  /** 事件竖线按视窗摆位：视窗外的整条不画（画出来会挤在图边）。 */
+  const eventPercent = (atMs: number): number | undefined => {
+    const first = grid[0]
+    const last = grid[grid.length - 1]
+    if (first === undefined || last === undefined || last === first) return undefined
+    const left = ((atMs - first) / (last - first) * 100 - zoom.start) / (zoom.end - zoom.start) * 100
+    return left < 0 || left > 100 ? undefined : left
+  }
+  /** 键盘读数：把浮层移到这一格，并让读屏念出来（ECharts 的浮层本身不读屏）。 */
+  const inspect = (index: number): void => {
+    if (grid.length === 0) return
+    const next = Math.min(grid.length - 1, Math.max(0, index))
+    setInspected(next)
+    chartRef.current?.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: next })
+  }
+  const inspectedText = inspected === null ? '' : [
+    instants[inspected] ?? '',
+    ...visible.map(id => {
+      const points = new Map(pointsOfLine(curves, macroCurves, id).map(point => [Date.parse(point.at), point.returnPercent]))
+      const tail = isCryptoLine(id) ? forming?.[id as CrossAssetId] : undefined
+      const at = grid[inspected]
+      const value = at !== undefined && tail && Date.parse(tail.at) === at ? tail.returnPercent : (at === undefined ? null : points.get(at) ?? null)
+      return `${labelOf(id)} ${value === null || value === undefined ? text.noData : formatReturnPercent(value)}`
+    })
+  ].join('；')
 
   return <div className="mi-cross-asset__chart">
     <div className="mi-cross-asset__legend">{listed.map(id => (
@@ -262,140 +257,54 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
         : <Button key={id} type="text" size="small" data-asset={id} aria-pressed={visible.includes(id)} disabled={visible.length === 1 && visible.includes(id)}
             onClick={() => setHidden(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])}><i />{labelOf(id)}</Button>
     ))}</div>
-    <div ref={chartAreaRef} className="mi-cross-asset__chart-area">
+    <div className="mi-cross-asset__chart-area">
       <div className="mi-cross-asset__chart-frame">
-        <div className="mi-cross-asset__y-axis">{(max === min ? [0] : [max, 0, min].filter((value, index, all) => all.indexOf(value) === index)).map(value => <span key={value} style={{ top: `${y(value) / policy.height * 100}%` }}>{percent(value)}</span>)}</div>
-        <div ref={plotRef} data-cross-asset-plot className="mi-cross-asset__plot" role="group" aria-label={text.chart} tabIndex={0}
-          data-dragging={dragging ? 'true' : 'false'}
-          data-zoom={view === undefined ? 'false' : 'true'}
-          onDoubleClick={() => { setHover(undefined); setView(undefined) }}
-          onPointerDown={event => {
-            // 拖动平移：左键、且当前确实可缩放（数据短于一屏时没有可平移的余量）。
-            // **不在这里抓指针**：图上还有可点的日历竖线，pointerdown 就抓走指针会把随后的 click 也
-            // 抢到绘图区，事件竖线就点不开了。等真的移动超过阈值再抓。
-            if (!zoomable || event.button !== 0) return
-            const box = event.currentTarget.getBoundingClientRect()
-            if (box.width <= 0) return
-            dragRef.current = { clientX: event.clientX, from: domainFrom, to: domainTo, pointerId: event.pointerId, captured: false }
-          }}
-          onPointerMove={event => {
-            const drag = dragRef.current
-            if (!drag) return
-            const box = event.currentTarget.getBoundingClientRect()
-            if (box.width <= 0) return
-            // 3px 以内算点击，不算拖动：日历竖线能被正常点开。
-            if (!drag.captured && Math.abs(event.clientX - drag.clientX) <= 3) return
-            if (!drag.captured) {
-              drag.captured = true
-              setDragging(true)
-              event.currentTarget.setPointerCapture?.(drag.pointerId)
-            }
-            const shift = (drag.clientX - event.clientX) / box.width * (drag.to - drag.from)
-            setView(clampWindow(drag.from + shift, drag.to + shift))
-          }}
-          onPointerUp={event => {
-            const drag = dragRef.current
-            if (!drag) return
-            dragRef.current = null
-            setDragging(false)
-            if (drag.captured) event.currentTarget.releasePointerCapture?.(drag.pointerId)
-          }}
-          onPointerCancel={() => { dragRef.current = null; setDragging(false) }}
-          onMouseLeave={() => { setHover(undefined); dragRef.current = null; setDragging(false) }}
-          onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setHover(undefined) }}
-          onMouseMove={event => {
-            // 拖动中不弹浮层：这时候读者在挪视窗，不是在校读某一列。
-            if (dragRef.current) return
-            const box = event.currentTarget.getBoundingClientRect()
-            const localX = event.clientX - box.left
-            if (localX < 0 || localX > box.width) { setHover(undefined); return }
-            const at = start + Math.max(0, Math.min(1, localX / box.width)) * (end - start)
-            let index = 0
-            inspectionTimes.forEach((time, candidate) => { if (Math.abs(time - at) < Math.abs(inspectionTimes[index] - at)) index = candidate })
-            inspect(index, event.clientY - box.top)
-          }}
+        <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0}
+          data-zoom={zoom.start > 0 || zoom.end < 100 ? 'true' : 'false'}
+          onDoubleClick={() => applyZoom(FULL_ZOOM)}
           onKeyDown={event => {
-            // 键盘是这套缩放唯一的非鼠标入口，所以每条手势都要有对应键。
-            if (event.key === '+' || event.key === '=' || event.key === '-') {
-              if (!zoomable) return
+            if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomBy(1 / 1.15); return }
+            if (event.key === '-') { event.preventDefault(); zoomBy(1.15); return }
+            if (event.key === '0') { event.preventDefault(); applyZoom(FULL_ZOOM); return }
+            if (event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
               event.preventDefault()
-              const current = domainTo - domainFrom
-              const nextSpan = Math.min(fullSpan, Math.max(minSpan, current * (event.key === '-' ? 1.15 : 1 / 1.15)))
-              const center = (domainFrom + domainTo) / 2
-              setHover(undefined)
-              setView(nextSpan >= fullSpan - 1 ? undefined : clampWindow(center - nextSpan / 2, center + nextSpan / 2))
+              const span = zoomRef.current.end - zoomRef.current.start
+              const shift = (event.key === 'ArrowLeft' ? -1 : 1) * span * .2
+              const start = Math.min(Math.max(0, zoomRef.current.start + shift), 100 - span)
+              applyZoom({ start, end: start + span })
               return
             }
-            if (event.key === '0') {
-              event.preventDefault()
-              setHover(undefined)
-              setView(undefined)
-              return
-            }
-            if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && event.shiftKey) {
-              if (!zoomable) return
-              event.preventDefault()
-              const shift = (event.key === 'ArrowLeft' ? -1 : 1) * (domainTo - domainFrom) * 0.2
-              setHover(undefined)
-              setView(clampWindow(domainFrom + shift, domainTo + shift))
-              return
-            }
-            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-            event.preventDefault()
-            inspect(event.key === 'End' ? inspectionTimes.length - 1 : event.key === 'Home' ? 0 : Math.max(0, Math.min(inspectionTimes.length - 1, (hover?.index ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1))), 0)
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); inspect((inspected ?? 0) + (event.key === 'ArrowLeft' ? -1 : 1)); return }
+            if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); inspect(event.key === 'Home' ? 0 : grid.length - 1) }
           }}>
-          <svg aria-hidden="true" viewBox={`0 0 ${policy.width} ${policy.height}`} preserveAspectRatio="none">
-            <line className="mi-cross-asset__zero" x1="0" x2={policy.width} y1={y(0)} y2={y(0)} />
-            {visible.map(id => <path key={id} data-asset-line={id} d={path(id)} />)}
-            {visible.map(id => {
-              const tail = formingOf(id); const last = pointsOf(id).at(-1)
-              return tail && last?.returnPercent !== null && last ? <g key={id} data-forming-line={id} aria-label={text.forming}><title>{text.forming}</title><path d={`M${x(Date.parse(last.at))},${y(last.returnPercent)} L${x(Date.parse(tail.at))},${y(tail.returnPercent)}`} /><circle cx={x(Date.parse(tail.at))} cy={y(tail.returnPercent)} r="3" /></g> : null
-            })}
-          </svg>
           {/*
-            The calendar's own events, drawn over the curves: a line answers "when", the shape beside it
-            answers "how much", and a reader looking at a step at 14:05 needs both to say what happened.
-            Solid once something in that minute was published, dashed while it is all still ahead — only
-            the first kind explains a move that has already happened. HTML rather than SVG so they are
-            focusable and announce themselves the way every other control here does.
-
-            例外（用户 2026-11-09 定）：这条竖线是**图上的可视标记**，不是控件。它的可点区域本来就是一块
-            透明、可聚焦、有名字的元素（`aria-label` 写明时刻与事件名，`:hover` / `:focus-visible` 各加深
-            竖线并露出标签），换成平台按钮会把一个 12px 宽、绝对定位的图形层包成一枚按钮，图形就散了。
-            保留并登记，别硬改。
+            绘图区交给 ECharts：折线、竖轴刻度、浮层翻边、捏合缩放与拖动平移都是它现成的那一套——
+            上一版自己算浮层位置与刻度，真机上「浮层比图还大、刻度压在曲线上」，用户 2026-11-27 报的
+            就是那个。事件竖线仍是**我们的按钮**（可聚焦、带读屏名、点了打开事件详情），按视窗百分比
+            摆在上面，与曲线用同一套百分比坐标，缩放时一起动。
           */}
-          {(events ?? []).filter(line => inWindow(line.atMs)).map(line => <button
-            aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
-            className="mi-cross-asset__event-line"
-            data-event-line={line.atMs}
-            data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
-            data-published={line.published ? 'true' : 'false'}
-            key={line.atMs}
-            onClick={() => onSelectEvent?.(line)}
-            style={{ left: `${x(line.atMs) / policy.width * 100}%` }}
-            type="button"
-          ><i aria-hidden="true" /><span className="mi-cross-asset__event-line-label">{line.label}</span></button>)}
+          <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
+          {(events ?? []).flatMap(line => {
+            const left = eventPercent(line.atMs)
+            return left === undefined ? [] : [<button
+              aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
+              className="mi-cross-asset__event-line"
+              data-event-line={line.atMs}
+              data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
+              data-published={line.published ? 'true' : 'false'}
+              key={line.atMs}
+              onClick={() => onSelectEvent?.(line)}
+              style={{ left: `${left}%` }}
+              type="button"
+            ><i aria-hidden="true" /><span className="mi-cross-asset__event-line-label">{line.label}</span></button>]
+          })}
           {eventsCollapsed && eventsCollapsed > 0
             ? <p className="mi-cross-asset__event-line-note">{text.eventsCollapsed.replace('{count}', String(eventsCollapsed))}</p>
             : null}
-          {hover && inspectedAt !== undefined
-            ? <i data-crosshair className="mi-cross-asset__crosshair" style={{ left: `${x(inspectedAt) / policy.width * 100}%` }} />
-            : null}
         </div>
       </div>
-      <div className="mi-cross-asset__ticks" style={{ '--mi-cross-asset-tick-count': policy.tickSlots } as CSSProperties}>{tickLabels.map(({ index, anchor, left }) => <time key={index} style={{ left: `${anchor / policy.width * 100}%`, transform: `translateX(${(left - anchor) / tickWidth * 100}%)`, textAlign: left === 0 ? 'left' : left + tickWidth === policy.width ? 'right' : 'center' }}>{formatTick(curves.index[index].at)}</time>)}</div>
-      {/* 浮层挂在这一栏上，**不挂绘图区**：`max-height: 100%` 分辨率的是这里的栏高。 */}
-      {hover && inspectedAt !== undefined
-        ? <div ref={tooltipRef} role="tooltip" className="mi-cross-asset__tooltip" style={{ left: hover.tooltipLeft, top: hover.tooltipTop }}>
-            <time>{formatTime(new Date(inspectedAt).toISOString(), 'second')}</time>
-            {inspectedForming ? <small>{text.forming}</small> : null}
-            {visible.map(id => {
-              const tail = tails.find(tail => tail.asset === id && Date.parse(tail.at) === inspectedAt)
-              const value = tail?.returnPercent ?? pointsOf(id)[inspectedClosedIndex]?.returnPercent
-              return <span key={id} data-asset={id}><i />{labelOf(id)}<b>{value == null ? text.noData : percent(value)}</b></span>
-            })}
-          </div>
-        : null}
+      {/* 键盘读数：ECharts 的浮层不读屏，这里把同一格的值念出来。 */}
+      <p className="mi-cross-asset__sr-only" aria-live="polite" data-cross-asset-readable>{inspectedText}</p>
     </div>
   </div>
 }

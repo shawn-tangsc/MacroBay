@@ -527,7 +527,8 @@ describe('cross-asset observation workspace', () => {
     expect(css).not.toMatch(/\.mi-cross-asset__quote > small/)
     // 图框地板要能生效：svg 必须脱离文档流，否则它拿 viewBox 的 1000×200 内在比例（宽 × 0.2）
     // 把地板整个盖过去（界面设计 2026-11-23 探到的那处）。
-    expect(css).toMatch(/\.mi-cross-asset__plot svg \{[^}]*position: absolute;[^}]*inset: 0/)
+    // 绘图区现在是 ECharts（SVG renderer）：容器绝对铺满，svg 由库自己定宽高——它的内在比例不再能盖过地板。
+    expect(css).toMatch(/\.mi-cross-asset__plot-canvas \{[^}]*position: absolute;[^}]*inset: 0/)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)
