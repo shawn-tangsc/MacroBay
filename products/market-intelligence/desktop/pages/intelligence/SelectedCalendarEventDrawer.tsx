@@ -80,7 +80,12 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
   }, [])
   useEffect(() => {
     let active = true
-    setDetail({ state: 'loading' })
+    /**
+     * 重读同一条事件时**不把正文换成等待态**：已有内容就留着，新值到了再换（stale-while-revalidate）。
+     * 否则每存一次值，正文整块卸载一次——画面闪一下，键盘读者的焦点也会跟着掉回文档开头。
+     * 还没有内容（第一次打开）或换了一条事件时才显示等待。
+     */
+    setDetail(current => current.state === 'available' || current.state === 'provider' ? current : { state: 'loading' })
     const unavailable = (failureCode: keyof EconomicCalendarText['failures']): void => {
       if (active) setDetail({ state: 'unavailable', failureCode })
     }
