@@ -224,6 +224,28 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       return row ? toSentiment(row) : undefined
     },
 
+    /**
+     * 按**归并键**取一条新闻的最新判定（2026-11-27，模块闸与卡片共用）。
+     *
+     * 为什么不能拿窗口读去过滤：闸门每判一条就要读一次，`listLatestSentiment` 一次最多 500 行、
+     * 还会被截断——用截断的结果判「这条不够强」就是把读不到写成事实。这里走
+     * `idx_news_sentiment_story(story_key, published_at)`，一条就是一次查找。
+     *
+     * 空白键返回 `undefined`，不返回「全部里最新的一条」：没有归并键的条目本来就不会成为候选。
+     */
+    getLatestSentimentByStoryKey(storyKey: string, asOf: string): NewsSentimentRecord | undefined {
+      const key = storyKey.trim()
+      if (key.length === 0) return undefined
+      const row = db
+        .prepare(`
+          select * from news_sentiment
+          where story_key = ? and scored_at <= ?
+          order by scored_at desc limit 1
+        `)
+        .get(key, asOf) as Record<string, unknown> | undefined
+      return row ? toSentiment(row) : undefined
+    },
+
     listLatestSentiment(input: { from: string; to: string; limit?: number }): NewsSentimentRecord[] {
       const limit = Math.max(1, Math.min(input.limit ?? 500, 500))
       const rows = db

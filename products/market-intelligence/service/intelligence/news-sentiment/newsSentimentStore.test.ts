@@ -71,6 +71,26 @@ describe('newsSentimentStore', () => {
     expect(rows.map((row) => row.itemId).sort()).toEqual(['item-a', 'item-b'])
   })
 
+  it('reads the latest judgment by merge key, never falling back to another story', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyA = 'story:2026-10-24:item-a'
+    store.upsertSentiment(sentiment({ storyKey: storyA, strength: 3, engine: 'model', ruleId: undefined, modelRef: 'p:m' }))
+    store.upsertSentiment(sentiment({
+      itemId: 'item-a2', storyKey: storyA, publishedAt: '2026-10-24T12:20:00.000Z',
+      scoredAt: '2026-10-24T12:21:00.000Z', strength: 5, engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    store.upsertSentiment(sentiment({ itemId: 'item-z', storyKey: 'story:2026-10-24:item-z', strength: 1 }))
+
+    expect(store.getLatestSentimentByStoryKey(storyA, '2026-10-24T12:30:00.000Z'))
+      .toMatchObject({ itemId: 'item-a2', strength: 5 })
+    // 时间窗与别的归并键都不许漏进来：闸门只判这一件事。
+    expect(store.getLatestSentimentByStoryKey(storyA, '2026-10-24T12:10:00.000Z'))
+      .toMatchObject({ itemId: 'item-a', strength: 3 })
+    expect(store.getLatestSentimentByStoryKey('story:2026-10-24:nothing', '2026-10-24T12:30:00.000Z'))
+      .toBeUndefined()
+    expect(store.getLatestSentimentByStoryKey('   ', '2026-10-24T12:30:00.000Z')).toBeUndefined()
+  })
+
   it('is idempotent for the same engine version of an item', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     expect(store.upsertSentiment(sentiment({}))).toBe('inserted')
