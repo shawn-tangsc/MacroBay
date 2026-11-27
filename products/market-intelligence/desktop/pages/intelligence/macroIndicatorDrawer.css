@@ -333,21 +333,25 @@
  * 这块是 flex 列里的 `flex: 1 1 auto`，六行用 `minmax(<一格的地板>, 1fr)` 均分：高度确定时六行
  * 等高等，窗口变高每格跟着变高。原来写死 63.8px——窗口再高也只有这么高，底下留一块底色。
  *
- * **一格至少放得下 3 条事件名**（用户 2026-11-26：一格只有 1 条、下半屏还空着）：
- * 表头 22 + 3 × 行高 16.5（`--font-meta` 11 × `--line-meta` 1.5）+ 格子内距与边线 13 = 84.5，
- * 一格取 88（留 3.5px 余量），六行 **528** —— 这就是这块的 `min-height`。
+ * **一格的地板**（用户 2026-11-27 增补：节日名折两行）：名字块固定两行（33）+ 表头 22
+ * + 2 条事件 33 + 内距与边线 13 ≈ 101，一格取 **99**、六行 **594**。**528 是旧地板**，仍然管
+ * 4/5 周的月份（528/5 = 105.6 一格，够用，不必跟着抬）。
+ *
+ * **这两个数只写在 TS 一处**（`MiniReleaseCalendar.tsx` 的 `minicalGridMinHeight`，渲染时按
+ * `max(528, 周数 × 99)` 给 inline `min-height`），CSS 里不再写 528 / 99——同一个地板两个地方
+ * 各写一遍，改一处另一处就会悄悄把格子压回 88。
  *
  * **地板必须撑在网格元素自己的高度上，不能只写进行里的 `minmax`**：渲染侧是按
  * `grid.clientHeight / 周数` 反推行数的（`visibleRowsFor`），而 `minmax` 只撑内容、撑不起元素的
  * clientHeight——行被撑高了、量到的还是被压扁的盒子，于是算出来仍是 1 条、也只画 1 条。
- * 撑住元素高度之后：量到 528 → 3 条；窗口更矮时这一块自己滚（`.mk-minical` 本来就是
- * `overflow: auto`），不许把第 2/3 行裁掉。
+ * 撑住元素高度之后：六周量到 594 → 4 条；窗口更矮时这一块自己滚（`.mk-minical` 本来就是
+ * `overflow: auto`），不许把下面的行裁掉。
  *
  * 判据：`macroIndicatorDrawerMinicalScroll.test.ts`「gives every cell room for at least three rows」
  * 用同一个函数（`visibleRowsFor`）回推，地板与它不会各说一套；`CELL_ROW_HEIGHT` 向上估成 17，
  * (88 − 22) / 17 = 3.88 只报 3 条，不会多报到第 4 条再被裁掉。
  */
-.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; min-height: 528px; }
+.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; }
 .mk-minical__day { position: relative; overflow: hidden; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 6px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mk-mcell__row { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: var(--font-meta); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-mcell__row .mk-mdot { margin-left: 0; }
@@ -365,12 +369,16 @@
    真放不下时宁可让它挤出来被看见（那是形态要重量的信号），也不印半截词。 */
 .mk-mcell__word { min-width: 0; white-space: nowrap;
   font-size: var(--font-meta); color: var(--muted-strong); }
-/* 休市日的**名字**（用户 2026-11-27 定，界面设计定稿）：日期行下面独立一行，与事件行同一个
-   meta 档，颜色取 `--text-strong`（它是这一天的主语，比短词更值得先看见）。
-   长名字截断——`min-width: 0` + `overflow: hidden` + 省略号；截断**只影响视觉**，可访问名拿到的
-   仍是源值全串。不加底、不加框、不加图标：红框只是格子的边，名字是字。 */
-.mk-mcell__holiday { min-width: 0; font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 500;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-strong); }
+/* 休市日的**名字**（用户 2026-11-27 定，界面设计增补形态）：日期行下面独立一块，**固定两行高**
+   （`--font-meta × --line-meta × 2` = 33px）——短名字只占第一行、第二行留白，所以同一行上的
+   格子与相邻格子的日期行永远对齐，不必在渲染里猜「这个名字会不会折行」。
+   长名字折到第二行、再长就两行截断（`-webkit-line-clamp: 2`，省略号由 clamp 自带，不再写
+   `text-overflow`）；完整串仍在 DOM 里，可访问名与当日 ⓘ 拿到的都是全串。
+   颜色取 `--text-strong`（它是这一天的主语，比短词更值得先看见）；不加底、不加框、不加图标。 */
+.mk-mcell__holiday { min-width: 0; min-height: calc(var(--font-meta) * var(--line-meta) * 2);
+  font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 500; color: var(--text-strong);
+  white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* 格子的角标：日期行的末尾一项，**不占行高**——格子高度与事件行数都不因它变。 */
 .mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-minical__day[data-state='nodata'] em { color: var(--muted); }

@@ -16,7 +16,7 @@ import { holidayCellName, holidayCellWord, type HolidayCellWord } from '../../fe
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 
 /**
- * 抽屉里的迷你发布日历：一格一个日期，格内按名字列发布（最多三条，第 4 条起「N 条重要」）。
+ * 抽屉里的迷你发布日历：一格一个日期，格内按名字列发布（条数按格子高度算，放不下的进右上角「+N」）。
  *
  * 版式照 `2026-11-13-K11-b.html` 的 `CALMONTHS`（格内 `[短名, 状态]`、圆点、`mcell__more`），
  * 但**数据全部来自 props**：本月读到的发布、选中日、今天都由调用方给，这里不画任何示例日程。
@@ -71,6 +71,23 @@ function TodayStar(): React.ReactElement {
 export function visibleRowsFor(gridHeight: number, weekCount: number): number {
   if (!Number.isFinite(gridHeight) || gridHeight <= 0 || weekCount <= 0) return CELL_ITEM_LIMIT
   return Math.max(1, Math.floor((gridHeight / weekCount - CELL_HEADER_HEIGHT) / CELL_ROW_HEIGHT))
+}
+
+/**
+ * 网格的**地板**（用户 2026-11-27 定）：`max(528, 周数 × 99)`。
+ *
+ * 为什么要按周数算：名字块固定两行（33）+ 日期行 22 + 2 条事件 33 + 内距与边线 13 ≈ 101，
+ * 所以六周的月份一格至少 99；而 4/5 周的月份按 528/周数 本来就有一格 132 / 105.6，够用，
+ * 不该跟着抬（抬高它们等于把整块撑出可视区、白多一条滚动）。
+ *
+ * **两个数只写在这里**：CSS 不再写 528 / 99，渲染时按这个函数给网格 inline `min-height`。
+ * 同一个地板两处各写一遍，改一处另一处就会把格子悄悄压回放不下的高度。
+ */
+export const minicalGridBaseHeight = 528
+export const minicalCellMinRowHeight = 99
+export function minicalGridMinHeight(weekCount: number): number {
+  if (!Number.isFinite(weekCount) || weekCount <= 0) return minicalGridBaseHeight
+  return Math.max(minicalGridBaseHeight, weekCount * minicalCellMinRowHeight)
 }
 
 export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown }: Readonly<{
@@ -318,7 +335,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     </div>
     {refreshing ? <div className="mk-minical__busy"><LoadingState layout="inline" size="sm" label={text.minicalTools.refreshing} /></div> : <>
       <div className="mk-minical__wk">{text.weekday.map(day => <span key={day}>{day}</span>)}</div>
-      <div className="mk-minical__grid" ref={gridRef}>
+      <div className="mk-minical__grid" ref={gridRef}
+        style={{ minHeight: minicalGridMinHeight(weeks.length) }}>
         {weeks.map((week, rowIndex) => week.map(cell => {
           const isToday = cell.dateKey === today
           const unmappedCount = unmappedCountByDay?.get(cell.dateKey) ?? 0
@@ -334,12 +352,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           // 这一格的节日信息**一次取完**：短词、名字、红框判据同一份（不再各判一次）。
           const holiday = cellHolidayOf(cell.dateKey)
           /**
-           * **名字占这一格的一行**（用户 2026-11-27 定）：`visibleRowsFor` 算的是没有名字时的行数，
-           * 名字单独一行就从**这一格**扣一行——不预留整月，也不做「事件少时才出名字」：
-           * 同一天的名字忽隐忽现，比少显示一条事件更让人看不懂。
-           * 被扣掉的那条进 `hidden`，角标与读屏那条计数本来就数它，不另写一套。
+           * **名字块占这一格的固定两行**（用户 2026-11-27 增补：长名字折两行放全名）：
+           * `visibleRowsFor` 算的是没有名字时的行数，名字块占两行就从**这一格**扣两行——
+           * 不预留整月，也不做「事件少时才出名字」：同一天的名字忽隐忽现，比少显示两条事件更让人看不懂。
+           * 被扣掉的那两条进 `hidden`，角标与读屏那条计数本来就数它，不另写一套。
            */
-          const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 1)
+          const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
           const tiered = filterVisibleByTier(cell.items.map(item => ({ metricKey: item.metricKey, item })),
             { maximumVisible: rowsInCell })
           const shown = tiered.visible

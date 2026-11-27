@@ -328,8 +328,10 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       Array.from({ length: count }, (_, index) => event(day, `事件${index}`))
     const view = await render({
       dayNotesState: 'available',
-      // 26 号有休市词；27 号没有词。两天都是 13 条事件 → 各显示 3 条、各未显示 10 条。
-      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })],
+      // 26 号有休市词与名字（名字块占两行，只放 1 条、未显示 12 条）；27 号没有词，
+      // 照放 3 条、未显示 10 条——正好一比一，证明预算只从有名字的那一格扣。
+      dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' },
+        holiday: { scope: 'USA', name: 'Thanksgiving Day', key: 'thanksgiving_day' } })],
       events: [...many('2026-11-26', 13), ...many('2026-11-27', 13)]
     })
     try {
@@ -339,9 +341,9 @@ describe('the mini calendar puts one holiday word on the date row', () => {
       const withoutWord = cellOf('27')
       // ① 有词 + 两位数 → `9+`
       expect(withWord.querySelector('.mk-mcell__more')?.textContent).toBe(calendar.minicalMoreCapped)
-      // ② 读屏报真实条数（10 条未显示），`9+` 不进 aria
+      // ② 读屏报真实条数（12 条未显示），`9+` 不进 aria
       const aria = withWord.querySelector('.mk-mcell__more')?.getAttribute('aria-label') ?? ''
-      expect(aria).toBe(text.minicalMoreAria.replace('{count}', '10'))
+      expect(aria).toBe(text.minicalMoreAria.replace('{count}', '12'))
       expect(aria).not.toContain(calendar.minicalMoreCapped)
       // ③ 短词没为角标让位：还是完整那个词（没缩写、没截断成半句）
       expect(withWord.querySelector('[data-cell-word]')?.textContent).toBe(cellWords.closed)
@@ -353,6 +355,7 @@ describe('the mini calendar puts one holiday word on the date row', () => {
 
   /** 阈值边界：未显示 9 条时仍是真实数 `+9`——降级只在两位数才发生。 */
   it('keeps the real count below the threshold, even on a day with a word', async () => {
+    // 这一天**只有短词、没有名字**（源没给名字）：名块不存在就不扣行，仍是 3 条可见、9 条未显示。
     const view = await render({
       dayNotesState: 'available',
       dayNotes: [note('2026-11-26', { closed: { exchange: 'XNYS', dayType: 'full' } })],
@@ -409,7 +412,7 @@ describe('the mini calendar puts one holiday word on the date row', () => {
  * 2. 4-03 / 12-24 这类只有交易所口径有名字的日子也出（联邦表里没有 4-03）；
  * 3. 名字缺席 → 整行不渲染（不空行、不占位、不写「未知」）；
  * 4. 邻月格（`data-state="outside"`）照旧不出名字；
- * 5. 名字占掉**这一格**一行：有名字的格子比没名字的少显示一条，`+N` 与读屏条数把少掉的那条算进去；
+ * 5. 名字块固定两行、占掉**这一格**两行：有名字的格子比没名字的少显示两条，`+N` 与读屏条数把少掉的两条算进去；
  * 6. 可访问名里名字只出现一次，且是完整全串（截断只影响视觉）。
  */
 describe('月格顶部那一行：休市日的节日名', () => {
@@ -486,7 +489,7 @@ describe('月格顶部那一行：休市日的节日名', () => {
     } finally { await view.done() }
   })
 
-  it('spends one event row out of that cell, and the +N count follows', async () => {
+  it('spends two event rows out of that cell for the name block, and the +N count follows', async () => {
     const many = (day: string): readonly MarketCalendarEvent[] =>
       Array.from({ length: 4 }, (_, index) => event(day, `事件${index}`))
     const view = await render({ dayNotesState: 'available',
@@ -496,15 +499,15 @@ describe('月格顶部那一行：休市日的节日名', () => {
     try {
       const named = cellOf(view.host, '26')
       const unnamed = cellOf(view.host, '27')
-      // 兜底 3 行：有名字的格子只放 2 行，没名字的照放 3 行。
-      expect(named.querySelectorAll('.mk-mcell__row')).toHaveLength(2)
+      // 名字块固定两行：有名字的格子只放 1 行，没名字的照放 3 行（整月不许统一减二）。
+      expect(named.querySelectorAll('.mk-mcell__row')).toHaveLength(1)
       expect(unnamed.querySelectorAll('.mk-mcell__row')).toHaveLength(3)
-      // 角标把被扣掉的那条算进去：2 / 1。
-      expect(named.querySelector('.mk-mcell__more')?.textContent).toBe('+2')
+      // 角标把被扣掉的两条算进去：3 / 1。
+      expect(named.querySelector('.mk-mcell__more')?.textContent).toBe('+3')
       expect(unnamed.querySelector('.mk-mcell__more')?.textContent).toBe('+1')
       // 读屏报的条数同一份，不许另写一套。
       expect(named.querySelector('[role="img"]')?.getAttribute('aria-label'))
-        .toBe(text.minicalMoreAria.replace('{count}', '2'))
+        .toBe(text.minicalMoreAria.replace('{count}', '3'))
       expect(unnamed.querySelector('[role="img"]')?.getAttribute('aria-label'))
         .toBe(text.minicalMoreAria.replace('{count}', '1'))
     } finally { await view.done() }

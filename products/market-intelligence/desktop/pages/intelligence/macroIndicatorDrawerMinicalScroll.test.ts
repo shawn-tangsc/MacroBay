@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
-import { visibleRowsFor } from './MiniReleaseCalendar'
+import { minicalGridMinHeight, visibleRowsFor } from './MiniReleaseCalendar'
 
 /**
  * 迷你发布日历必须**自己滚**，不许把溢出漏到抽屉正文上。
@@ -63,25 +63,36 @@ describe('the mini release calendar scrolls itself, never the drawer', () => {
   })
 
   /**
-   * **每格至少放得下 3 条事件名**（用户 2026-11-26 提：抽屉中间那块月历一格只放得下 1 条，
-   * 下半屏还有大片空白）。
+   * **每格的地板够放「名字块两行 + 2 条事件」**（用户 2026-11-27 增补：节日名折两行放全名）。
+   *
+   * 名字块固定两行（33）+ 日期行 22 + 2 条事件 33 + 内距与边线 13 ≈ 101，所以六周的月份一格
+   * 至少 **99**、六行 **594**；4/5 周的月份一格本来就有 132 / 105.6，**不跟着抬**（抬了就是把
+   * 整块撑出可视区、白多一条滚动）。
    *
    * 判据落在**网格元素自己的 `min-height`** 上，而不是再写一个行数常量：渲染侧是按
    * `grid.clientHeight / 周数` 反推行数的，`minmax` 只撑内容、撑不起 `clientHeight`——
-   * 行被撑高、量到的还是压扁的盒子，照样只画 1 条。所以地板要撑在元素高度上：
-   * 窗口再矮也不会缩到放不下 3 条，矮窗口由这一块自己滚（它本来就是 `overflow: auto`）。
+   * 行被撑高、量到的还是压扁的盒子，照样只画 1 条。窗口再矮也不会缩到放不下，矮窗口由这一块
+   * 自己滚（它本来就是 `overflow: auto`）。
    *
-   * 地板怎么算：表头 22 + 3 × 行高 16.5（`--font-meta` 11 × `--line-meta` 1.5）+ 格子内距与边线 13
-   * = 84.5，一格取 88（留 3.5px 余量）、六行 528。下面用**测量的那个函数**回推，保证地板与
-   * `visibleRowsFor` 不会各说一套：按 17 的估高，(88 − 22) / 17 = 3.88 仍只报 3 条，
-   * 不会多报到第 4 条再被裁掉。
+   * 下面用**测量的那个函数**回推，保证地板与 `visibleRowsFor` 不会各说一套：按 17 的估高，
+   * (99 − 22) / 17 = 4.53 报 4 条，名字占两行后仍放得下 2 条，不会报到再多一条再被裁掉。
    */
-  it('gives every cell room for at least three rows', () => {
+  it('gives a six week month room for the two-line name block and two rows', () => {
+    // 六周：地板 594，反推 4 条（名字再扣两行 → 2 条）。
+    expect(minicalGridMinHeight(6)).toBe(594)
+    expect(visibleRowsFor(minicalGridMinHeight(6), 6)).toBe(4)
+    // 5 周与 4 周的地板**不动**（旧值 528）：证明没把它们一起抬。
+    expect(minicalGridMinHeight(5)).toBe(528)
+    expect(minicalGridMinHeight(4)).toBe(528)
+    expect(visibleRowsFor(minicalGridMinHeight(5), 5)).toBeGreaterThanOrEqual(3)
+    expect(visibleRowsFor(minicalGridMinHeight(4), 4)).toBeGreaterThanOrEqual(3)
+  })
+
+  /** 地板只有一个出处：CSS 里不许再写 528 / 99（两处各写一遍，改一处另一处就把它压回去）。 */
+  it('keeps the floor out of the stylesheet, so it has one source', () => {
     const grid = rulesOf('.mk-minical__grid')
-    const floor = /min-height:\s*(\d+(?:\.\d+)?)px/u.exec(grid)?.[1]
-    expect(floor, '网格的最小高度').toBeDefined()
-    // 直接喂这个高度：渲染侧量到的就是它（六行均分），反推出来必须 ≥ 3 条。
-    expect(visibleRowsFor(Number(floor), 6)).toBeGreaterThanOrEqual(3)
+    expect(grid, '网格的 min-height 由 TS 按周数给 inline').not.toContain('min-height')
+    expect(grid).not.toContain('528')
   })
 
   it('leaves the column unclipped, so the readout panel can still paint outside it', () => {
