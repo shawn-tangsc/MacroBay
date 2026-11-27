@@ -9,8 +9,11 @@ import type { FundingRateHistoryPoint } from './intelligenceQueryContracts'
  *   账本会把它们挡下，但 `skipped` 计数与「本次主信号」会被历史拖偏——读者看到的原因与当下无关。
  * - **桶宽是规则自己的常量**（`settlementMs`），不按数据点的间隔推导。缺一个点时间隔变 16 小时，
  *   按间隔推桶就会把两次结算折进一个桶，同一件事被分析两次。
- * - **两点必须相邻且在 UTC 8 小时网格上**。交易所改结算周期、数据缺口、时区错位，都会让点落在
- *   网格之外；那时判不出「这算不算相邻两次结算」，就不出信号，由调用方记具名 marker。
+ * - **两点必须相邻且落在同一条 UTC 8 小时网格上**，判据只有一个：距最近的边界不超过
+ *   `settlementToleranceMs`（60 秒）。交易所改结算周期、数据缺口、时区错位，都会让点落在网格之外；
+ *   那时判不出「这算不算相邻两次结算」，就不出信号，由调用方记具名 marker `funding-off-grid`。
+ * - **身份是吸附后的边界时刻**，不是报送的毫秒。同一结算点两次上报差几毫秒，若各用各的时刻就是
+ *   两个去重键、同一件事被分析两遍。
  * - **门槛两个都在这里**：`floorPct` 是「翻转后够不够大」的地板，`strongPct` 是「够不够严重」的
  *   强档。句子、用例都从这里取数，别处再写一个百分比就是第二个家。
  *
@@ -19,6 +22,18 @@ import type { FundingRateHistoryPoint } from './intelligenceQueryContracts'
 export const fundingSignFlipPolicy = Object.freeze({
   /** 一个结算区间：8 小时。桶宽的唯一来源。 */
   settlementMs: 8 * 60 * 60 * 1_000,
+  /**
+   * 结算时刻距最近网格边界的最大距离。
+   *
+   * 交易所报送的结算时刻带毫秒抖动（也能晚上几十秒），把它判成「必须整毫秒对齐」等于让这条规则
+   * 在生产数据上基本不成立——实测 129 对里有 90 对被那条判据判坏。判的是「是不是同一个结算点」，
+   * 所以只留这一条判据，通过后身份取吸附后的边界时刻。
+   *
+   * **不按分钟取整**：按分钟取整会把 08:30 也放进来，等于允许晚半小时结算。
+   * 也远小于一个结算区间，所以 4 小时结算点落在边界外、16 小时结算点由 `pairToleranceMs` 挡，
+   * 两者都借不到这条容差（`settlementMs` 不动）。
+   */
+  settlementToleranceMs: 60 * 1_000,
   /**
    * 相邻两点的容差。
    *
@@ -55,17 +70,28 @@ export type FundingSignFlipVerdict =
   | Readonly<{ kind: 'quiet'; reason: 'not-a-flip' | 'below-floor' }>
   | Readonly<{
       kind: 'unjudgeable'
-      reason: 'insufficient-points' | 'invalid-point' | 'off-grid' | 'pair-gap'
+      reason: 'insufficient-points' | 'invalid-point' | 'funding-off-grid' | 'pair-gap'
     }>
 
-/** 这个时刻是不是一个 UTC 8 小时结算点（00 / 08 / 16 点，分秒为 0）。 */
-export function isFundingSettlementInstant(observedAt: string): boolean {
-  if (typeof observedAt !== 'string') return false
-  const ms = Date.parse(observedAt)
-  // 只认 canonical UTC 毫秒时刻：同一个瞬间用一种写法，否则「在网格上」会随写法的宽容度变化。
-  if (!Number.isFinite(ms) || new Date(ms).toISOString() !== observedAt) return false
+/**
+ * 这个时刻该记成哪个 UTC 8 小时结算边界，或 `undefined`。
+ *
+ * 判定只有一条：距最近的边界不超过 `settlementToleranceMs`。返回的是**边界时刻**而不是原样时刻——
+ * 调用方拿它当身份（`observedAt`、去重键、账本内容哈希），同一结算点两次上报毫秒不同才会有同一个名字。
+ * 历史行不回写，只有这里读出来的身份被吸附。
+ */
+export function snapToFundingSettlementInstant(observedAt: string): string | undefined {
+  const ms = readInstant(observedAt)
+  if (ms === undefined) return undefined
   // 网格是历元起算的 8 小时整倍数；epoch 本身落在 00:00 UTC，所以 00/08/16 点都对得上。
-  return ms % fundingSignFlipPolicy.settlementMs === 0
+  const boundaryMs = Math.round(ms / fundingSignFlipPolicy.settlementMs) * fundingSignFlipPolicy.settlementMs
+  if (Math.abs(ms - boundaryMs) > fundingSignFlipPolicy.settlementToleranceMs) return undefined
+  return new Date(boundaryMs).toISOString()
+}
+
+/** 这个时刻算不算落在 UTC 8 小时网格上（00 / 08 / 16 点，容差内）。 */
+export function isFundingSettlementInstant(observedAt: string): boolean {
+  return snapToFundingSettlementInstant(observedAt) !== undefined
 }
 
 /**
@@ -84,10 +110,17 @@ export function resolveFundingSignFlip(points: readonly FundingRateHistoryPoint[
   }
   // 升序是数组自身的不变式；两点相等或倒序说明读出来的序列坏了，不能拿它判「上一次结算」。
   if (latestMs <= previousMs) return { kind: 'unjudgeable', reason: 'invalid-point' }
-  if (!isFundingSettlementInstant(latest.observedAt) || !isFundingSettlementInstant(previous.observedAt)) {
-    return { kind: 'unjudgeable', reason: 'off-grid' }
+  const latestSettlement = snapToFundingSettlementInstant(latest.observedAt)
+  const previousSettlement = snapToFundingSettlementInstant(previous.observedAt)
+  // 判得了的是「两次相邻结算」：任一点离边界超过容差，就说不清它属于哪个结算点，不出信号。
+  if (latestSettlement === undefined || previousSettlement === undefined) {
+    return { kind: 'unjudgeable', reason: 'funding-off-grid' }
   }
-  if (Math.abs(latestMs - previousMs - fundingSignFlipPolicy.settlementMs) > fundingSignFlipPolicy.pairToleranceMs) {
+  const latestSettlementMs = Date.parse(latestSettlement)
+  const previousSettlementMs = Date.parse(previousSettlement)
+  // 同一结算点被报了两次：吸附后相等，撑不出「上一次结算」。
+  if (latestSettlementMs <= previousSettlementMs) return { kind: 'unjudgeable', reason: 'invalid-point' }
+  if (Math.abs(latestSettlementMs - previousSettlementMs - fundingSignFlipPolicy.settlementMs) > fundingSignFlipPolicy.pairToleranceMs) {
     return { kind: 'unjudgeable', reason: 'pair-gap' }
   }
   const flipped = (previous.ratePercent > 0 && latest.ratePercent < 0) ||
@@ -97,7 +130,8 @@ export function resolveFundingSignFlip(points: readonly FundingRateHistoryPoint[
   if (Math.abs(latest.ratePercent) < fundingSignFlipPolicy.floorPct) return { kind: 'quiet', reason: 'below-floor' }
   return {
     kind: 'flip',
-    observedAt: latest.observedAt,
+    // 身份是吸附后的边界时刻：去重键与账本内容哈希都从这里来，不能用报送的毫秒。
+    observedAt: latestSettlement,
     ratePct: latest.ratePercent,
     previousRatePct: previous.ratePercent,
     severity: Math.abs(latest.ratePercent) >= fundingSignFlipPolicy.strongPct ? 'high' : 'medium'

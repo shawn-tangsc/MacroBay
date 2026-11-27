@@ -34,6 +34,22 @@ describe('funding sign flip signals', () => {
     expect(signal.cadence).toEqual({ kind: 'intraday', bucketMs: fundingSignFlipRule.bucketMs })
   })
 
+  it('gives one settlement one dedupe key even when two reports jitter by milliseconds', () => {
+    // 容差判据引入的新风险：同一结算点两次上报毫秒不同，若不吸附就会算出两个去重键，
+    // 同一件事被分析两遍——账本唯一键也挡不住，因为 changeHash 就是去重键。
+    const signalsAt = (latestAt: string) => fundingSignFlipSignalsFromHistory(reading(
+      [point('2026-11-27T00:00:00.000Z', 0.012), point(latestAt, -0.021)],
+      [point('2026-11-27T00:00:00.000Z', 0.004), point('2026-11-27T08:00:00.000Z', 0.008)]
+    ), asOf)
+    const first = signalsAt('2026-11-27T08:00:00.003Z')
+    const second = signalsAt('2026-11-27T08:00:00.917Z')
+    expect(first).toHaveLength(1)
+    expect(second).toHaveLength(1)
+    expect(first[0]!.observedAt).toBe('2026-11-27T08:00:00.000Z')
+    expect(first[0]!.dedupeKey).toBe('funding-rate:funding-sign-flip:btc:2026-11-27T08:00:00.000Z')
+    expect(first[0]!.dedupeKey).toBe(second[0]!.dedupeKey)
+  })
+
   it('judges each asset on its own settlements', () => {
     const signals = fundingSignFlipSignalsFromHistory(reading(
       [point('2026-11-26T16:00:00.000Z', 0.012), point('2026-11-27T00:00:00.000Z', -0.021)],
@@ -63,6 +79,21 @@ describe('funding sign flip signals', () => {
       marker: 'MI_FUNDING_SIGN_FLIP_UNJUDGED',
       asset: 'btc',
       reason: 'pair-gap'
+    })
+  })
+
+  it('records funding-off-grid when a settlement is more than a minute off the boundary', () => {
+    const logged: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+    const signals = fundingSignFlipSignalsFromHistory(reading(
+      [point('2026-11-27T00:00:00.000Z', 0.02), point('2026-11-27T08:30:00.000Z', -0.02)],
+      [point('2026-11-27T00:00:00.000Z', 0.004), point('2026-11-27T08:00:00.000Z', 0.008)]
+    ), asOf)
+    expect(signals).toHaveLength(0)
+    expect(logged.map(line => JSON.parse(line))).toContainEqual({
+      marker: 'MI_FUNDING_SIGN_FLIP_UNJUDGED',
+      asset: 'btc',
+      reason: 'funding-off-grid'
     })
   })
 

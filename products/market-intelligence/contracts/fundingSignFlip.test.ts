@@ -11,15 +11,49 @@ describe('funding sign flip rule', () => {
     expect(fundingSignFlipPolicy.floorPct).toBe(0.01)
     expect(fundingSignFlipPolicy.strongPct).toBe(0.03)
     expect(fundingSignFlipPolicy.settlementMs).toBe(8 * 60 * 60 * 1_000)
+    // 判据是容差，不是整毫秒对齐：网格判据只有一个数，60 秒。
+    expect(fundingSignFlipPolicy.settlementToleranceMs).toBe(60 * 1_000)
+    // 配对容差与判据无关，保持 30 分钟。
+    expect(fundingSignFlipPolicy.pairToleranceMs).toBe(30 * 60 * 1_000)
   })
 
-  it('places only UTC 00 / 08 / 16 on the settlement grid', () => {
+  it('places a settlement within 60 seconds of a UTC boundary on the grid', () => {
     expect(isFundingSettlementInstant('2026-11-27T00:00:00.000Z')).toBe(true)
     expect(isFundingSettlementInstant('2026-11-27T08:00:00.000Z')).toBe(true)
     expect(isFundingSettlementInstant('2026-11-27T16:00:00.000Z')).toBe(true)
-    expect(isFundingSettlementInstant('2026-11-27T08:00:30.000Z')).toBe(false)
+    // 交易所报送带毫秒抖动、也会晚上几十秒：它们仍是同一个结算点。
+    expect(isFundingSettlementInstant('2026-11-27T08:00:00.001Z')).toBe(true)
+    expect(isFundingSettlementInstant('2026-11-27T08:00:45.000Z')).toBe(true)
+    expect(isFundingSettlementInstant('2026-11-27T07:59:15.000Z')).toBe(true)
+    // 超过 60 秒就不是这个结算点了；08:30 也不能被「按分钟取整」蒙混进来。
+    expect(isFundingSettlementInstant('2026-11-27T08:01:05.000Z')).toBe(false)
+    expect(isFundingSettlementInstant('2026-11-27T08:30:00.000Z')).toBe(false)
     expect(isFundingSettlementInstant('2026-11-27T07:00:00.000Z')).toBe(false)
     expect(isFundingSettlementInstant('2026-11-27 08:00:00.000Z')).toBe(false)
+  })
+
+  it('names a jittered settlement by its boundary, not by the reported millisecond', () => {
+    const verdict = resolveFundingSignFlip([
+      settlement('2026-11-26T16:00:00.000Z', 0.012),
+      settlement('2026-11-27T00:00:00.001Z', -0.021)
+    ])
+    // 身份取吸附后的边界时刻：同一结算点两次上报毫秒不同，也只会有一个名字。
+    expect(verdict).toEqual({
+      kind: 'flip',
+      observedAt: '2026-11-27T00:00:00.000Z',
+      ratePct: -0.021,
+      previousRatePct: 0.012,
+      severity: 'medium'
+    })
+  })
+
+  it('accepts a settlement 45 seconds late and refuses one 65 seconds late', () => {
+    const at = (latestAt: string) => resolveFundingSignFlip([
+      settlement('2026-11-27T00:00:00.000Z', 0.02),
+      settlement(latestAt, -0.02)
+    ])
+    expect(at('2026-11-27T08:00:45.000Z').kind).toBe('flip')
+    expect(at('2026-11-27T08:01:05.000Z')).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
   })
 
   it('calls a sign change a flip when the new value clears the floor', () => {
@@ -88,11 +122,29 @@ describe('funding sign flip rule', () => {
     ])).toEqual({ kind: 'unjudgeable', reason: 'pair-gap' })
   })
 
-  it('refuses a point that is not on the settlement grid', () => {
+  it('refuses a point further than 60 seconds from any settlement boundary', () => {
     expect(resolveFundingSignFlip([
       settlement('2026-11-26T16:00:00.000Z', 0.02),
       settlement('2026-11-27T00:15:00.000Z', -0.02)
-    ])).toEqual({ kind: 'unjudgeable', reason: 'off-grid' })
+    ])).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
+    // 30 分钟的偏差：按分钟取整会把它放进来，容差不会。
+    expect(resolveFundingSignFlip([
+      settlement('2026-11-27T00:00:00.000Z', 0.02),
+      settlement('2026-11-27T08:30:00.000Z', -0.02)
+    ])).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
+  })
+
+  it('does not let a 4-hour or 16-hour settlement borrow the tolerance', () => {
+    // 4 小时结算点落在边界外 4 小时：超过容差，判不了。
+    expect(resolveFundingSignFlip([
+      settlement('2026-11-27T00:00:00.000Z', 0.02),
+      settlement('2026-11-27T04:00:00.000Z', -0.02)
+    ])).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
+    // 16 小时结算点与 8 小时边界重合，靠配对容差挡：隔了 16 小时就不是相邻两次结算。
+    expect(resolveFundingSignFlip([
+      settlement('2026-11-26T16:00:00.000Z', 0.02),
+      settlement('2026-11-27T08:00:00.000Z', -0.02)
+    ])).toEqual({ kind: 'unjudgeable', reason: 'pair-gap' })
   })
 
   it('answers insufficient-points when there is only one settlement', () => {
