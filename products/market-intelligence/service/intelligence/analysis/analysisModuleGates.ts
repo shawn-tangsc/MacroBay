@@ -61,7 +61,12 @@ export const analysisModuleGates = Object.freeze({
       enabledAt: input.newsEnabledAt
     })
     return verdict.decision === 'queued' ? { decision: 'queued' } : { decision: 'skipped', reasonCode: verdict.reasonCode }
-  }
+  },
+  /**
+   * 国债收益率：今天没有自己的闸门——曲线那套规则还停在 `02-ust-rates.md` 的待拍板表里。
+   * 显式写 pass-through，不靠「查不到就放行」：等规则定稿时，这一行就是要去替换的地方。
+   */
+  'ust-rates': passThrough
 } satisfies Record<ModuleSignalModuleId, ModuleGate>)
 
 /**

@@ -34,7 +34,7 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
@@ -47,7 +47,16 @@ const moduleBoardsByModule = Object.freeze({
    * path already uses for news, and reusing it keeps one board name per kind of event instead of
    * a second vocabulary for "this one also came from a headline".
    */
-  'news-sentiment': 'sentiment'
+  'news-sentiment': 'sentiment',
+  /**
+   * Treasury rates publish into the macro event group, under their own module id.
+   *
+   * Borrowing `macro-calendar` was the alternative and is refused: the id is what the trigger key,
+   * the reason codes and the module gate are looked up by, so a borrowed id makes "the calendar
+   * ran out of budget" and "the curve rule ran out of budget" the same sentence — two unrelated
+   * spenders reported as one, with no field left to tell them apart.
+   */
+  'ust-rates': 'macro'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({
