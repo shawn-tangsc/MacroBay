@@ -16,6 +16,16 @@ export type PositioningPanelText = Readonly<{
   staleSuffix: string
   missingValue: string
   notional: string
+  /**
+   * 外链读屏名里那条事实：资金费率。**不带「· 8h」**——那个后缀说的是这次读数的窗口，
+   * 而链接指向的是费率页面本身（不能借 `rateLabel`）。
+   */
+  fundingFact: string
+  /**
+   * 数值外链的读屏名模板（用户 2026-11-27）：`{asset} · {fact} {value} · 在 {venue} 查看`。
+   * `{value}` 必须是可见的那个数（label-in-name），`{venue}` 取下面 `venue` 里那一条，不写字面站名。
+   */
+  entryAria: string
   rateLabel: string
   oiShort: string
   rateShort: string
@@ -46,6 +56,8 @@ export type PositioningPanelText = Readonly<{
   /** 缺的原因各一句；两句不许混成一句，读者据此决定要不要再等。 */
   fundingMissingReasons: Readonly<Record<DashboardFundingRateHistoryMissingReason, string>>
   assets: Readonly<Record<'btc' | 'eth', string>>
+  /** 外链去哪家：两种语言都写站点原名（读屏名里念的也是它）。 */
+  venue: Readonly<{ binance: string }>
   paymentDirections: Readonly<Record<'long-pays-short' | 'short-pays-long' | 'neutral', string>>
   change1h: string
   change24h: string

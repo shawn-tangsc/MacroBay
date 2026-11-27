@@ -10,7 +10,6 @@ import { Modal } from '@platform/ui/components/modal'
 import { Popover } from '@platform/ui/components/popover'
 import { Tooltip } from '@platform/ui/components/tooltip'
 import { STATE_VIEW_ACTION_KEYS, useStateViewText } from '@platform/ui/components/state'
-import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-pill'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
 import type { OpenInterestWindow } from '../../../../contracts/openInterestHistory'
@@ -18,21 +17,18 @@ import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { openIntelligenceSourcesSettings } from '../../../shared/navigation/productShellNavigation'
-import type { PositioningState } from '../../../../contracts/openInterestPositioning'
 import type { DashboardFundingRateHistoryPoint, DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import {
-  dashboardPositioningPresentationPolicy,
   formatDashboardChange,
-  formatDashboardNotional,
   positioningStateFor,
-  type DashboardPositioningPoint,
   type DashboardPositioningViewState,
   type DashboardSignalChip
 } from '../../../pages/intelligence/dashboardOpenInterestModel'
 
 import { SignalDetail } from '../shared'
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
-import { PositioningChartBody, PositioningChartSkeleton, formatRate } from './PositioningChart'
+import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
+import { Asset } from './positioningAsset'
 import type { PositioningPanelText } from './positioningText'
 import {
   projectPositioningCardState,
@@ -45,25 +41,6 @@ import { positioningNoteKeys, resolvePositioningNote } from './positioningNotes'
 import { SourceStateLine, type SourceStateLineView } from './positioningSourceState'
 
 import './PositioningPanel.css'
-
-/**
- * The six state labels, one literal key each.
- *
- * Literal for the same reason as the help bullets: a template string hides the key from the guard,
- * and the guard is the only thing that can tell a live key from a typo.
- */
-export const positioningStateLabelKeys: Readonly<Record<PositioningState, string>> = Object.freeze({
-  deleveraging: 'pages.intelligence.portal.dashboard.positioning.states.deleveraging',
-  'short-crowded': 'pages.intelligence.portal.dashboard.positioning.states.short-crowded',
-  'long-crowded': 'pages.intelligence.portal.dashboard.positioning.states.long-crowded',
-  refilling: 'pages.intelligence.portal.dashboard.positioning.states.refilling',
-  neutral: 'pages.intelligence.portal.dashboard.positioning.states.neutral',
-  mixed: 'pages.intelligence.portal.dashboard.positioning.states.mixed'
-})
-
-type Rate = Readonly<{ observedAt: string; ratePercent: number; paymentDirection: 'long-pays-short' | 'short-pays-long' | 'neutral' }>
-
-
 
 export type PositioningPanelProps = Readonly<{
   funding: DashboardFundingRateHistoryState
@@ -377,17 +354,6 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
   )
 }
 
-/**
- * The six states are a reading, not a verdict on severity: a market that is deleveraging or
- * crowded needs a look, refilling is ordinary, and "neutral" or "mixed" is simply information.
- * Tones are the closed set; the word stays on the row either way.
- */
-function statePillTone(state: PositioningState): StatusPillTone {
-  if (state === 'refilling') return 'ok'
-  if (state === 'neutral' || state === 'mixed') return 'info'
-  return 'warn'
-}
-
 function WindowTabs({ window, onWindowChange, text }: Readonly<{ window: OpenInterestWindow; onWindowChange: (window: OpenInterestWindow) => void; text: PositioningPanelText }>): React.ReactElement {
   // One Tab reaches the group; the arrow keys move focus and Enter/Space picks. Both options and
   // the group's own name are keys, so the sentences never live in this file.
@@ -403,77 +369,6 @@ function WindowTabs({ window, onWindowChange, text }: Readonly<{ window: OpenInt
         ariaLabelKey="pages.intelligence.portal.dashboard.positioning.windowGroup"
         resolveText={resolveText}
         onChange={value => onWindowChange(value as OpenInterestWindow)} />
-    </div>
-  )
-}
-
-/**
- * One asset as a small reading card: who it is and what state it is in, what the rate costs,
- * how big the position is, and how it moved over the two windows the analysis uses.
- *
- * The colour at the left edge is the asset's line colour in the chart, which is what ties a
- * column of numbers to a curve three hundred pixels to its right. The state sits beside the
- * name rather than under the numbers: it answers "what am I looking at" before the reader has
- * read a single figure.
- */
-function Asset({ asset, text, rate, rateAgo, change, notional, state }: Readonly<{
-  asset: 'btc' | 'eth'
-  text: PositioningPanelText
-  rate?: Rate
-  rateAgo?: Rate
-  change?: Readonly<{ h1Pct?: number; h24Pct?: number }>
-  notional?: DashboardPositioningPoint
-  state: PositioningState | undefined
-  /** 这一格不可用时**不画**：不做一串破折号，那个位置由卡片上那行状态说明接手。 */
-  hideRate?: boolean
-  hideNotional?: boolean
-}>): React.ReactElement {
-  const resolveProductKey = useProductTextKey()
-  // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
-  const resolveNote = resolvePositioningNote(useShellLanguage())
-  return (
-    <div className="mi-positioning-panel__asset" data-asset={asset} data-funding-latest={asset}>
-      <div className="mi-positioning-panel__asset-head">
-        <span className="mi-positioning-panel__name">{text.assets[asset]}</span>
-        {state ? (
-          // One line: the numbers the conclusion was drawn from, so it can be checked rather than
-          // trusted. A single sentence stays on the tooltip; the paragraph lives in the help above.
-          <Tooltip
-            labelKey="pages.intelligence.portal.dashboard.positioning.stateWhy"
-            labelParams={{
-              change: formatDashboardChange(change?.h24Pct),
-              now: rate ? formatRate(rate.ratePercent) : text.missingValue,
-              ago: rateAgo ? formatRate(rateAgo.ratePercent) : text.missingValue
-            }}
-            resolveText={resolveProductKey}>
-            <span className="mi-positioning-panel__state" data-state={state} tabIndex={0}>
-              <StatusPill tone={statePillTone(state)} labelKey={positioningStateLabelKeys[state]} resolveText={resolveProductKey} />
-            </span>
-          </Tooltip>
-        ) : null}
-      </div>
-      <div className="mi-positioning-panel__quote">
-        {rate
-          ? <>
-              <span className="mi-positioning-panel__rate" data-direction={rate.paymentDirection}>{formatRate(rate.ratePercent)}</span>
-              <span className="mi-positioning-panel__pay">{text.paymentDirections[rate.paymentDirection]}</span>
-            </>
-          : <span className="mi-positioning-panel__rate">{text.missingValue}</span>}
-      </div>
-      <div className="mi-positioning-panel__row" data-layout="level">
-        <span className="mi-positioning-panel__label">{text.notional}</span>
-        <b className="mi-positioning-panel__value">{notional ? formatDashboardNotional(notional.notionalUsd) : text.missingValue}</b>
-      </div>
-      <div className="mi-positioning-panel__row" data-layout="pair">
-        <span className="mi-positioning-panel__pair">
-          <i className="mi-positioning-panel__label">{text.change1h}</i>
-          <b className="mi-positioning-panel__value">{formatDashboardChange(change?.h1Pct)}</b>
-        </span>
-        <span className="mi-positioning-panel__pair">
-          <i className="mi-positioning-panel__label">{text.change24h}</i>
-          <b className="mi-positioning-panel__value">{formatDashboardChange(change?.h24Pct)}</b>
-        </span>
-      </div>
     </div>
   )
 }
