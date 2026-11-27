@@ -97,3 +97,120 @@ describe('the conclusion language note', () => {
     expect(host.querySelector('header.mi-analysis-conclusion__head button[aria-label]')).toBeNull()
   })
 })
+
+/**
+ * 用户 2026-11-27：详情里**只有结论本身不折叠**，其余全部默认收起。
+ *
+ * 这一组钉的是「打开详情那一刻的默认态」，不是能不能展开——展开由平台 `CollapsibleGroup`
+ * 自己的用例负责。覆盖四件事：默认全收起、头行有名称与条数、空块不出现、数据截止在页脚不进折叠块。
+ */
+describe('the detail opens with only the conclusion expanded', () => {
+  const rich = () => detail({
+    knownFacts: [{ factId: 'f1', statement: 'ETF 净流出。', evidenceRefIds: ['e1'] }],
+    transmissionHypotheses: [{ statement: '资金流出 → 承压。', evidenceRefIds: ['e1'] }],
+    supportingEvidence: [{ statement: '实际利率高位。', evidenceRefId: 'e1' }],
+    nextCatalysts: [{ statement: '关注下次会议。', evidenceRefIds: ['e1'] }],
+    conclusion: {
+      direction: 'bearish', summary: '偏空。', change: 'ETF 净流出。', causalChain: '资金流出 → 承压。',
+      conditions: ['持续流出。'], macro: null, evidenceStrength: null, dataGaps: []
+    }
+  })
+
+  const headers = () => [...host.querySelectorAll<HTMLElement>('[data-analysis-group] .ant-collapse-header')]
+
+  it('keeps every block collapsed, and shows only the verdict in the conclusion', () => {
+    render(rich())
+
+    expect(headers()).toHaveLength(5)
+    for (const header of headers()) expect(header.getAttribute('aria-expanded')).toBe('false')
+    // 结论正文里只剩那句判断：因果链、判断前提、本次变化都已经搬进折叠块。
+    const body = host.querySelector('.mi-analysis-conclusion__body')!
+    expect(body.textContent).toContain('偏空。')
+    expect(body.textContent).not.toContain('资金流出 → 承压。')
+    expect(body.textContent).not.toContain('持续流出。')
+  })
+
+  it('names each block and its count on the header row', () => {
+    render(rich())
+
+    const titles = headers().map(header => header.querySelector('.collapsible-group__title')?.textContent)
+    expect(titles).toEqual(['判断前提', '因果链', '证据与推导', '本次变化', '情景与后续关注'])
+    const metas = headers().map(header => header.querySelector('.collapsible-group__meta')?.textContent)
+    // 条目型块带条数；叙述型块（因果链、本次变化）不带——标题上不出现「· N 条」。
+    // 证据与推导 = 1 已确认 + 1 传导 + 1 支撑 + 0 行情 + 0 反证；情景与后续关注 = 1 条后续关注。
+    expect(metas).toEqual(['1 条', undefined, '3 条', undefined, '1 条'])
+  })
+
+  it('hides a block with nothing in it instead of showing an empty one', () => {
+    render(rich())
+    // 这份记录没有数据缺口，也没有数据限制：整块不出现。
+    expect(host.querySelector('[data-analysis-group="data-gaps"]')).toBeNull()
+  })
+
+  it('shows the data cutoff as one footer line, not as a collapsible block', () => {
+    render(rich())
+    const footer = host.querySelector('footer.mi-analysis-timeline__data-cutoff')!
+    expect(footer).not.toBeNull()
+    expect(footer.textContent).toContain('数据截止')
+    const groups = [...host.querySelectorAll('[data-analysis-group]')].map(node => node.getAttribute('data-analysis-group'))
+    expect(groups).not.toContain('data-cutoff')
+  })
+
+  it('keeps the six claim kinds inside the evidence block, each under its own heading', () => {
+    // 六类主张合并进「证据与推导」，块内仍各占一个小节。证据强弱原来是正文里的一块，
+    // 没有别处可去，也落在这一块里（它是同一件事的另一种说法），所以这里是七个小节。
+    render(detail({
+      knownFacts: [{ factId: 'f1', statement: 'ETF 净流出。', evidenceRefIds: ['e1'] }],
+      transmissionHypotheses: [{ statement: '资金流出 → 承压。', evidenceRefIds: ['e1'] }],
+      marketReaction: [{ statement: 'BTC 走弱。', factIds: ['f1'], evidenceRefIds: ['e1'] }],
+      supportingEvidence: [{ statement: '实际利率高位。', evidenceRefId: 'e1' }],
+      counterEvidence: [{ statement: '现货仍抗跌。', evidenceRefId: 'e1' }],
+      conclusion: {
+        direction: 'bearish', summary: '偏空。', change: '', causalChain: '',
+        conditions: [], macro: '政策定价偏高。', evidenceStrength: '空头侧证据更强。', dataGaps: []
+      }
+    }))
+    const evidence = host.querySelector('[data-analysis-group="evidence"]')!
+    const headings = [...evidence.querySelectorAll('h3')].map(node => node.textContent)
+    expect(headings).toEqual(['已确认事实', '传导判断', '市场反应', '支撑证据', '反向证据', '宏观侧', '证据强弱'])
+  })
+
+  it('opens by keyboard from the header row, like the platform group', async () => {
+    render(rich())
+    const header = headers()[0]!
+    expect(header.getAttribute('role')).toBe('button')
+    expect(header.getAttribute('tabindex')).toBe('0')
+    await act(async () => { header.click() })
+    expect(header.getAttribute('aria-expanded')).toBe('true')
+  })
+})
+
+describe('every collapsed block opens to its own content', () => {
+  it('expands each block on click and shows what that block holds', async () => {
+    render(detail({
+      knownFacts: [{ factId: 'f1', statement: 'ETF 净流出。', evidenceRefIds: ['e1'] }],
+      nextCatalysts: [{ statement: '关注下次会议。', evidenceRefIds: ['e1'] }],
+      conclusion: {
+        direction: 'bearish', summary: '偏空。', change: 'ETF 净流出。', causalChain: '资金流出 → 承压。',
+        conditions: ['持续流出。'], macro: null, evidenceStrength: null, dataGaps: ['成交量不可用。']
+      }
+    }))
+    const expected: Record<string, string> = {
+      premises: '持续流出。',
+      'causal-chain': '资金流出 → 承压。',
+      evidence: 'ETF 净流出。',
+      'data-gaps': '成交量不可用。',
+      change: 'ETF 净流出。',
+      scenarios: '关注下次会议。'
+    }
+    for (const [id, content] of Object.entries(expected)) {
+      const group = host.querySelector<HTMLElement>(`[data-analysis-group="${id}"]`)!
+      expect(group, id).not.toBeNull()
+      const header = group.querySelector<HTMLElement>('.ant-collapse-header')!
+      expect(header.getAttribute('aria-expanded')).toBe('false')
+      await act(async () => { header.click() })
+      expect(header.getAttribute('aria-expanded')).toBe('true')
+      expect(group.textContent, id).toContain(content)
+    }
+  })
+})

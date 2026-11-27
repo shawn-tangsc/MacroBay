@@ -151,15 +151,16 @@ describe('analysis conclusion direction markers', () => {
       predictions: []
     })
     const marked = await mountSurface([entry()], () => createElement(AnalysisConclusionDetail, { detail: detailFor('方向：偏多：ETF 连续流入，资金面转强。') as never, text: detailText }))
-    const chip = marked.container.querySelector('.mi-analysis-conclusion__direction')
+    // 2026-11-27：徽标从标题行的大药丸改成结论句子旁的小注记，位置在正文段里。
+    const chip = marked.container.querySelector('.mi-analysis-conclusion__direction-inline')
     expect(chip?.textContent).toBe('偏多')
-    expect(marked.container.querySelector('.mi-analysis-conclusion__body')?.textContent).toBe('ETF 连续流入，资金面转强。')
+    expect(marked.container.querySelector('.mi-analysis-conclusion__body')?.textContent).toContain('ETF 连续流入，资金面转强。')
     const section = marked.container.querySelector('.mi-analysis-timeline__conclusion') as HTMLElement
     expect(section.getAttribute('data-direction')).toBe('bullish')
     expect(section.style.getPropertyValue('--mi-conclusion-direction')).toBe('var(--mi-conclusion-positive)')
 
     const unmarked = await mountSurface([entry()], () => createElement(AnalysisConclusionDetail, { detail: detailFor(summary().eventAssessment) as never, text: detailText }))
-    expect(unmarked.container.querySelector('.mi-analysis-conclusion__direction')).toBeNull()
+    expect(unmarked.container.querySelector('.mi-analysis-conclusion__direction-inline')).toBeNull()
     expect(unmarked.container.querySelector('.mi-analysis-timeline__conclusion')?.getAttribute('data-direction')).toBe('none')
   })
 })
@@ -583,9 +584,17 @@ describe('market analysis conclusion surfaces', () => {
     { summaryValue: legacySummary })
     const detail = drawer.container.querySelector('.mi-analysis-conclusion__body')
     expect(detail?.textContent).not.toMatch(/current-usd|change-1d-usd|cross-asset|consensus|257,970,817,433/)
-    // The labelled parts still split, so nothing was shortened into a preview.
-    expect(drawer.container.querySelector('.mi-analysis-conclusion__block[data-block="change"]')).not.toBeNull()
-    expect(drawer.container.querySelector('.mi-analysis-conclusion__block[data-block="data-gap"]')).not.toBeNull()
+    // 带标签的部分没有缩短成预览，只是从正文搬进了折叠块：本次变化在「本次变化」块里、
+    // 数据缺口在「数据缺口」块里，两处都仍然按可读名与量纲显示（2026-11-27 折叠改造）。
+    const changeGroup = drawer.container.querySelector('[data-analysis-group="change"]')
+    expect(changeGroup).not.toBeNull()
+    expect(changeGroup?.textContent).toContain('稳定币当前值由2579.71 亿降至2579.39 亿')
+    expect(changeGroup?.textContent).not.toMatch(/current-usd|257,970,817,433/)
+    const gapsGroup = drawer.container.querySelector('[data-analysis-group="data-gaps"]')
+    expect(gapsGroup).not.toBeNull()
+    expect(gapsGroup?.textContent).not.toMatch(/cross-asset|consensus/)
+    // 结论正文里只剩那句判断：带标签的块不再出现在正文里。
+    expect(detail?.textContent).not.toContain('缺少 跨资产 价格反应')
   })
 
   it('shows a published analysis in the reader time zone instead of raw UTC', async () => {
