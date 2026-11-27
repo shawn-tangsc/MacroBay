@@ -10,6 +10,7 @@ import type { OptionSkewCardSection, SentimentOptionsCardResult } from '../../..
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
+import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
 import { SentimentGauge } from './SentimentGauge'
 import { ChartPlaceholder, FearGreedChart, SkewChart } from './DefensivePremiumCharts'
 import type { SourceCellOff } from '../shared/sourceCellOff'
@@ -35,6 +36,8 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   cellOff?: SourceCellOff
 }>): React.ReactElement {
   const dataText = useProductTextKey()
+  /** 偏斜格名点开的地址（Deribit 的 BTC 期权页）；来源定义表给不出基址时是 undefined，退回纯文字。 */
+  const skewSourceUrl = deribitOptionsUrl('BTC')
   const result = state.state === 'available' ? state.result : undefined
   const fearGreed = result?.fearGreed
   const skew = result?.optionSkew
@@ -180,7 +183,19 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                 名字、ⓘ、分隔号、值依次排，读数不再顶到行末；名字不折行不截断，挤的时候折的是读数那串。 */}
             <div className="mi-defensive-premium__col-foot" data-half-foot="skew">
               <div className="mi-defensive-premium__col-foot-head">
-                <h3 id={SKEW_HEADING_ID}>{text.skew.name}</h3>
+                <h3 id={SKEW_HEADING_ID}>
+                  {/* 用户 2026-11-27：格名可点，点了直接去 Deribit 的比特币期权页。地址由
+                      `deribitOptionsUrl` 给（基址取来源定义表），这里不写第二份 URL；它答不出基址时
+                      退回纯文字——不画一条点了没用的链接。外链靠 `target="_blank"` 走主窗的
+                      deny + 宿主 `openExternal`，不在本窗口跳转。 */}
+                  {skewSourceUrl === undefined
+                    ? text.skew.name
+                    : <a className="mi-defensive-premium__title-link" href={skewSourceUrl}
+                      target="_blank" rel="noreferrer" data-skew-source-link
+                      aria-label={fillLabelParams(text.skew.openSourceAria, { name: text.skew.name })}>
+                      {text.skew.name}
+                    </a>}
+                </h3>
                 <Popover resolveText={dataText} lines={[
                   { labelKey: `${TEXT_PREFIX}.skew.info.definition` },
                   { labelKey: `${TEXT_PREFIX}.skew.info.relative` },

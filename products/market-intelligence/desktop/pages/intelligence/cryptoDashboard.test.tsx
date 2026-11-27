@@ -1626,6 +1626,13 @@ describe('the defensive premium band', () => {
     expect(skewHead.querySelector('[data-skew-value]')?.textContent).toBe('1.8')
     expect(skewHead.textContent).toContain(dashboardText.defensivePremium.skew.unit)
     expect(skewHead.querySelector('h3')?.textContent).toBe(dashboardText.defensivePremium.skew.name)
+    // 用户 2026-11-27：格名可点，点了直接去 Deribit 的 BTC 期权页。地址由 `deribitOptionsUrl` 给
+    // （基址取来源定义表），这里断读者真的会落到哪儿；外链走主窗 deny + 宿主 openExternal 那条路。
+    const skewTitleLink = skewHead.querySelector('h3 a')!
+    expect(skewTitleLink.getAttribute('href')).toBe('https://www.deribit.com/options/BTC')
+    expect(skewTitleLink.getAttribute('target')).toBe('_blank')
+    expect(skewTitleLink.getAttribute('rel')).toBe('noreferrer')
+    expect(skewTitleLink.getAttribute('aria-label')).toContain(dashboardText.defensivePremium.skew.name)
     // 头栏只剩四样（用户 2026-11-24）：卡名 + ⓘ + 窗口 + 一颗动作；两个格名不在头栏上。
     const topbar = card.querySelector('.mi-defensive-premium__topbar')!
     expect(topbar.querySelector('h2')?.textContent).toBe(dashboardText.defensivePremium.title)

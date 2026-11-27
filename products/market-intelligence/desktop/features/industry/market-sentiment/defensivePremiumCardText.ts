@@ -23,6 +23,8 @@ export type DefensivePremiumCardText = {
     /** 偏斜自己的空态句：复用恐惧贪婪那句会变成「暂无已采集的恐惧与贪婪指数」。 */
     empty: string
     infoLabel: string
+    /** 格名外链的读屏名模板（`{name}` 是格名本身）：读屏要听得出点开去哪。 */
+    openSourceAria: string
     info: { definition: string; relative: string; since: string }
     asOf: string
     unit: string
@@ -56,6 +58,8 @@ type Source = {
       notConnected: string
       empty: string
       infoLabel: string
+      /** 格名外链的读屏名模板（`{name}` 是格名本身）。 */
+      openSourceAria: string
       asOf: string
       unit: string
       axis: string
