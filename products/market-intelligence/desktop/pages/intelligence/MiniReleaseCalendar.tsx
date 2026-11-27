@@ -77,8 +77,8 @@ export function visibleRowsFor(gridHeight: number, weekCount: number): number {
  * 网格的**地板**（用户 2026-11-27 定）：`max(528, 周数 × 99)`。
  *
  * 为什么要按周数算：名字块固定两行（33）+ 日期行 22 + 2 条事件 33 + 内距与边线 13 ≈ 101，
- * 所以六周的月份一格至少 99；而 4/5 周的月份按 528/周数 本来就有一格 132 / 105.6，够用，
- * 不该跟着抬（抬高它们等于把整块撑出可视区、白多一条滚动）。
+ * 所以一格至少 99、六周一整块 594；少于 6 周时 528 本来就够（528/5 = 105.6 一格），不该跟着抬。
+ * **今天的月格恒为 6 周**（`buildWeeks` 固定 42 格），所以「少于 6 周」那两档只是这个函数的契约。
  *
  * **两个数只写在这里**：CSS 不再写 528 / 99，渲染时按这个函数给网格 inline `min-height`。
  * 同一个地板两处各写一遍，改一处另一处就会把格子悄悄压回放不下的高度。
@@ -352,10 +352,11 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           // 这一格的节日信息**一次取完**：短词、名字、红框判据同一份（不再各判一次）。
           const holiday = cellHolidayOf(cell.dateKey)
           /**
-           * **名字块占这一格的固定两行**（用户 2026-11-27 增补：长名字折两行放全名）：
-           * `visibleRowsFor` 算的是没有名字时的行数，名字块占两行就从**这一格**扣两行——
-           * 不预留整月，也不做「事件少时才出名字」：同一天的名字忽隐忽现，比少显示两条事件更让人看不懂。
-           * 被扣掉的那两条进 `hidden`，角标与读屏那条计数本来就数它，不另写一套。
+           * **名字块占这一格的固定两行**（用户 2026-11-27 增补）：`visibleRowsFor` 算的是没有名字时的
+           * 行数，名字块占两行就从**这一格**扣两行——扣得逐像素对得上：块 33 + 1px 间距 = 34 =
+           * 2 × `CELL_ROW_HEIGHT`(17)，同一周第一条事件行的起点因此齐平（有名字 57.5、没名字 23.5）；
+           * `1e31ac54d` 说「日期行永远对齐」是错理由（日期行是第一个子节点，块高怎么变它都不动）。
+           * 不预留整月、不做「事件少时才出名字」；扣掉的进 `hidden`，角标与 `minicalMoreAria` 数它。
            */
           const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
           const tiered = filterVisibleByTier(cell.items.map(item => ({ metricKey: item.metricKey, item })),
