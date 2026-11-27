@@ -64,11 +64,12 @@
    `.mi-analysis-dashboard-layout`，变量取不到时整条 width 失效——固定定位 + `inset: 0 auto 0 0`
    下 width:auto 会撑到内容宽，抽屉看起来就是「铺满」（用户 2026-11-21 反馈过大）。
 
-   **分层根只有一处数字**：`--mi-side-drawer-layer`（声明在下面那条与遮罩共用的规则里）持有
-   这一层的 z，面板用它、遮罩用 `calc(根 − 1)` 做兄弟。不新增平台层级 token——这一层活在容器的
-   局部层叠上下文里，与 `--layer-*` 那套窗口级序列无关。 */
-.mi-analysis-drawer, .mi-analysis-drawer__scrim { --mi-side-drawer-layer: 3; }
-.mi-analysis-drawer { --mi-drawer-width: 520px; position: absolute; inset: 0 auto 0 0; z-index: var(--mi-side-drawer-layer); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(var(--mi-drawer-width), 100%); border-right: 1px solid var(--border); background: var(--surface); box-shadow: 12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); animation: mi-analysis-drawer-in 180ms ease-out; }
+   **层序不在这里**：它和一屏里另外两层共用 `--mi-layer-base`（见 `.mi-analysis-dashboard-layout`
+   那段），槽位由祖先的 `data-detail-layer` 给。上一版这里写死 `3`，注释还说「活在容器的局部层叠
+   上下文里」——那句话不成立：`.mi-analysis-dashboard-layout__panes` / `__dashboard` 都只是
+   `position: relative` 且 z-index auto，没有形成层叠上下文，所以 3 与抽屉遮罩的 996 是直接比大小，
+   详情就被压暗、点不动（2026-11-27 真机）。 */
+.mi-analysis-drawer { --mi-drawer-width: 520px; position: absolute; inset: 0 auto 0 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2 + 1); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(var(--mi-drawer-width), 100%); border-right: 1px solid var(--border); background: var(--surface); box-shadow: 12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); animation: mi-analysis-drawer-in 180ms ease-out; }
 
 /* 叠在平台 modal 之上（政策抽屉盖在关键指标抽屉上）：挂 body + `--layer-modal-top`。
    **不加遮罩、不设焦点陷阱**——下面那层仍可点、仍可见（用户 2026-11-20；2026-11-27 再次裁定
@@ -98,7 +99,7 @@
    颜色取平台的 `--scrim`（与 antd `colorBgMask` 同一个 45%）——调用点与这里都不许再写死
    `rgb(0 0 0 / X%)`（用户 2026-11-27：同一屏不许两种浓度）。
    **overlay 档没有它**，那是用户裁定的例外，不是漏做：见 `MiSideDrawer.tsx` 的组件注释。 */
-.mi-analysis-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-side-drawer-layer) - 1); background: var(--scrim); }
+.mi-analysis-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2); background: var(--scrim); }
 .mi-analysis-drawer--overlay .mi-analysis-drawer__body { overscroll-behavior: contain; }
 .mi-agent-drawer[data-placement="right"] { inset: 0 0 0 auto; width: min(1280px, 94vw); border-right: 0; border-left: 1px solid var(--border); box-shadow: -12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); }
 .mi-analysis-drawer__controls { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -179,18 +180,25 @@
  * **翻边只改一处**：靠哪一边由 `MARKET_ANALYSIS_DRAWER.edge` 决定，下面左右两套规则都以
  * `data-edge` 为键；340 的宽度与 900 的并排阈值同理，不在样式里散落。
  *
- * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。两个面与它们的遮罩都压在 1000 之下，
- * 数字只在**层根**写一次（`--mi-agent-layer-z`，布局根这一层的数，不进 `:root` 那张跨组件表）：
- * 抽屉＝那层、聊天框＝那层 − 1、遮罩＝那层 − 2。兄弟层只能 `calc()` 出来，不许各写一个裸数。
+ * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。这一屏自绘的层全压在 1000 之下，
+ * 顺序**只在这里定**（用户 2026-11-27：分析详情必须压在「AI 分析与舆情」那层之上，且规则只有
+ * 一条——**后开在上**）：一个基座，每层占两格（遮罩、面板各一格），谁后开谁去上面那个槽。
+ * 槽位由 `data-layer`（抽屉）/ `data-detail-layer`（详情，挂在看板那层上）给，规则里不再出现
+ * 第二个数字；新加一层挑一个槽，不必猜自己该写几。
  */
-.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; --mi-agent-layer-z: 998; }
+.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; --mi-layer-base: 994; }
 /* 左抽屉与把手的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
    **只在窄档加**：宽档一个定位上下文都不多，逐像素不变。 */
 .mi-analysis-dashboard-layout[data-compact] { position: relative; }
 /* 并排档：抽屉**覆盖**在右缘那半屏上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
    要的是覆盖式抽屉，不是让位分栏）。两档都盖遮罩（用户 2026-11-27）——并排档露出来的左半
    就是遮罩，点它关闭。拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
-.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: var(--mi-agent-layer-z); background: var(--surface); }
+/* 槽位：默认下面那个槽；后开的那个拿 `above`。只看一个属性，不再各写一个数。 */
+.mi-agent-drawer, .mi-agent-drawer__scrim, .mi-agent-drawer__grip { --mi-layer-slot: 0; }
+.mi-agent-drawer[data-layer='above'], .mi-agent-drawer__scrim[data-layer='above'], .mi-agent-drawer__grip[data-layer='above'] { --mi-layer-slot: 1; }
+.mi-analysis-dashboard-layout__dashboard[data-detail-layer='above'] .mi-analysis-drawer,
+.mi-analysis-dashboard-layout__dashboard[data-detail-layer='above'] .mi-analysis-drawer__scrim { --mi-layer-slot: 1; }
+.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); background: var(--surface); }
 .mi-agent-drawer[data-edge='left'] { left: 0; right: auto; border-right: 1px solid var(--border); box-shadow: 12px 0 32px rgb(0 0 0 / 28%); }
 .mi-agent-drawer[data-edge='right'] { right: 0; left: auto; border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 28%); }
 /* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
@@ -216,13 +224,13 @@
 /* 抽屉的遮罩：两档都有（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半
    可点＝关闭；整幅档抽屉 `width:100%` 且 z 更高，压在自己这块遮罩上，点了也点不到——
    那条关闭路不存在，不是没接。颜色只有一个来源 `--scrim`。 */
-.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-agent-layer-z) - 2); background: var(--scrim); }
+.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2); background: var(--scrim); }
 /*
  * 边缘把手：视觉 4px、命中 22×128，竖直居中，落在页的 12px 边距里。
  * z 在遮罩之上、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口；抽屉开着的遮罩下也点不到它。
  * 抽屉关着时**位置与形状不变**（Tab 得到、Enter 打开）；开着时它是 `inert`，键盘也进不去。
  */
-.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: calc(var(--mi-agent-layer-z) - 1); }
+.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); }
 .mi-agent-drawer__grip[data-edge='left'] { left: 0; }
 .mi-agent-drawer__grip[data-edge='right'] { right: 0; }
 .mi-agent-drawer__grip i { width: 4px; height: 128px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -236,11 +244,11 @@
  * 高度 **40dvh 起、70dvh 封顶，中间随内容长**：输入框贴视口底，所以长高不会让它上下跳；
  * 用 `dvh` 而不是 `vh`——软键盘弹起时框跟着缩，输入框不会被键盘吃掉（pad 上必须）。
  *
- * 层次：数字只在层根（`--mi-agent-layer-z`）：聊天框＝那层 − 1、遮罩＝那层 − 2，都低于圆钮 1100；
+ * 层次：聊天框是窗口级模态，永远排在两个容器内槽位之上（基座 + 4 / + 5），都低于 antd 1000；
  * 框开着时圆钮不渲染。遮罩颜色只有 `--scrim` 一个来源。
  */
-.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: calc(var(--mi-agent-layer-z) - 2); background: var(--scrim); }
-.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: calc(var(--mi-agent-layer-z) - 1); border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
+.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: calc(var(--mi-layer-base, 994) + 4); background: var(--scrim); }
+.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + 5); border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
 .mi-agent-sheet[data-open="false"] { display: none; }
 .mi-agent-sheet__handle { display: grid; place-items: center; height: 20px; flex: none; }
 .mi-agent-sheet__handle i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
@@ -256,7 +264,7 @@
  * 距底 12、水平居中、带阴影贴着内容浮。z 990：与两个面一样**压在 antd 1000 之下**，
  * 否则从图标栏打开设置抽屉会被它盖住。宽档那颗可拖圆钮与浮窗面板一行不改。
  */
-.mi-agent-capsule { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; padding: 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgb(0 0 0 / 32%); z-index: 990; }
+.mi-agent-capsule { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; padding: 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgb(0 0 0 / 32%); z-index: calc(var(--mi-layer-base, 994) - 4); }
 .mi-agent-capsule .icon-button { width: 24px; height: 24px; position: relative; }
 /*
  * 命中区 = 40×40，**整块都能点**：24 的钮外面用 `::after` 撑到 40（与起拖条排除的矩形同一个数）。
@@ -485,3 +493,69 @@
 }
 /* 鼠标点完不留圈：系统高亮色只在键盘导航时出现，且永远用 accent，不用 UA 默认色。 */
 .mi-analysis-conclusion-card__body--action:focus:not(:focus-visible) { outline: none; }
+
+/* 详情里的折叠组（用户 2026-11-27：除结论外全部收起）。头行样式归平台 `CollapsibleGroup`，
+   这里只负责块与块之间的间距——用间距主档 8，不与组件内部自己的内距叠加。 */
+.mi-analysis-detail-group { display: block; }
+.mi-analysis-detail-group + .mi-analysis-detail-group { margin-top: 8px; }
+/* 数据截止：页脚一行小字，不做折叠块；与上面最后一组留同一档间距。 */
+.mi-analysis-timeline__data-cutoff {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 详情：方向徽标是结论那句话旁边的小注记，不是标题行里的大药丸（用户 2026-11-27）。 */
+.mi-analysis-conclusion__direction-inline {
+  margin-right: 4px;
+  color: var(--muted-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* 详情：三档方向做成三张并排卡（用户 2026-11-27）。结论仍是主角，卡片只描边 + 浅底，
+   选中态只加边框强调；方向词复用列表那套彩色标签，置信度是灰色小字跟在它后面。 */
+.mi-analysis-direction-cards { display: grid; gap: 6px; margin: 8px 0 0; }
+.mi-analysis-direction-cards__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mi-analysis-direction-cards__card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mi-analysis-direction-cards__card[data-selected='true'] {
+  border-color: var(--muted-strong);
+  background: var(--surface);
+}
+.mi-analysis-direction-cards__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-analysis-direction-cards__horizon {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mi-analysis-direction-cards__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; }
+.mi-analysis-direction-cards__confidence {
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+/* 理由区：一整段正文，不套卡片框——它属于结论这个主角，不是第四张卡。 */
+.mi-analysis-direction-cards__reason {
+  color: var(--text-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  overflow-wrap: anywhere;
+}

@@ -325,13 +325,13 @@ it('sizes the chat sheet 40–70dvh (dvh, so the keyboard shrinks it) under the 
   expect(sheet.match(/\d+d?vh/g)).toEqual(['40dvh', '70dvh'])
   expect(sheet).toContain('bottom: 0')
   expect(sheet).toContain('border-radius: 12px 12px 0 0')
-  // 遮罩与聊天框都压在 antd 的 1000 之下：否则从图标栏打开设置抽屉会被它们盖住。
-  // 数字只在层根写一次，两个兄弟 `calc()` 出来（层根 − 1 / 层根 − 2），不各写一个裸数。
-  const layerRoot = Number(/--mi-agent-layer-z:\s*(\d+)/u.exec(css)?.[1])
+  // 都压在 antd 的 1000 之下：否则从图标栏打开设置抽屉会被它们盖住。聊天框是窗口级模态，
+  // 永远排在两个容器内槽位（基座 + 0…+ 3）之上；数字只在层根写一次，这里只 `calc()`。
+  const layerRoot = Number(/--mi-layer-base:\s*(\d+)/u.exec(css)?.[1])
   expect(layerRoot).toBeGreaterThan(0)
   expect(layerRoot).toBeLessThan(1000)
   const scrim = css.slice(css.indexOf('.mi-agent-sheet__scrim {'), css.indexOf('\n}', css.indexOf('.mi-agent-sheet__scrim {')) + 2)
   expect(scrim).toContain('inset: 0')
-  expect(scrim).toContain('z-index: calc(var(--mi-agent-layer-z) - 2)')
-  expect(sheet).toContain('z-index: calc(var(--mi-agent-layer-z) - 1)')
+  expect(scrim).toContain('z-index: calc(var(--mi-layer-base, 994) + 4)')
+  expect(sheet).toContain('z-index: calc(var(--mi-layer-base, 994) + 5)')
 })

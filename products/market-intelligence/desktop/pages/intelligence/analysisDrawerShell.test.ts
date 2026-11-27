@@ -42,14 +42,14 @@ describe('叠层抽屉的样式前提', () => {
    * inline 档（用户 2026-11-27：所有侧边抽屉都要有遮罩）的两条样式前提。
    *
    * 同样是 ratchet：vitest 不处理 CSS，真正「遮罩在、浓度对」要界面对着看。这里钉住的是
-   * **数字只有一处**（层根持有）与**颜色只来自平台 token**——这两条一破，后面每个调用点就会
-   * 各写一个 z 和一个浓度。
+   * **数字只有一处**（一屏的基座 `--mi-layer-base`，槽位从它算）与**颜色只来自平台 token**——
+   * 这两条一破，后面每个调用点就会各写一个 z 和一个浓度。
    */
-  it('inline 档遮罩的层序从层根减一，浓度只来自平台 --scrim', () => {
-    expect(bodyOf('.mi-analysis-drawer')).toContain('z-index: var(--mi-side-drawer-layer)')
-    expect(bodyOf('.mi-analysis-drawer__scrim')).toContain('z-index: calc(var(--mi-side-drawer-layer) - 1)')
+  it('inline 档的层序取自一屏的槽位，浓度只来自平台 --scrim', () => {
+    expect(bodyOf('.mi-analysis-drawer')).toContain('z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2 + 1)')
+    expect(bodyOf('.mi-analysis-drawer__scrim')).toContain('z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2)')
     expect(bodyOf('.mi-analysis-drawer__scrim')).toContain('background: var(--scrim)')
-    // 层根那个数字只声明一次：写第二处就又能各自漂移。
-    expect((css.match(/--mi-side-drawer-layer:/gu) ?? []).length).toBe(1)
+    // 层根那个数字全文件只声明一次：写第二处就又能各自漂移。
+    expect((css.match(/--mi-layer-base:/gu) ?? []).length).toBe(1)
   })
 })

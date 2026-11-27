@@ -43,10 +43,22 @@ const dashboardProps = {
   onOpenCalendar: () => {}
 }
 
-function stubPlatform(newsItems: readonly unknown[] = []): void {
+const detailSummary = {
+  id: 'mi-as-1', schemaVersion: 1, analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1', version: 1,
+  eventAssessment: '宏观数据已发布，资本流向与价格反应需要结合后续证据判断。', knownFacts: [],
+  transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
+  scenarios: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [], createdAt: asOf
+}
+
+function stubPlatform(newsItems: readonly unknown[] = [], timelineItems: readonly unknown[] = [], detailReadable = false): void {
   const invoke = vi.fn(async (_product: string, method: string) => {
-    if (method === 'marketAnalysis.getSettings') return { enabled: false, providerId: '', modelId: '', updatedAt: asOf }
-    if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, nextCursor: null, items: [] }
+    if (method === 'marketAnalysis.getSummary') return detailReadable ? detailSummary : []
+    if (detailReadable && method === 'marketAnalysis.getAnalysisRun') return {
+      id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
+      queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 1, change: null
+    }
+    if (method === 'marketAnalysis.getSettings') return { enabled: detailReadable, providerId: detailReadable ? 'provider-1' : '', modelId: detailReadable ? 'model-1' : '', updatedAt: asOf }
+    if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, nextCursor: null, items: timelineItems }
     if (method === 'marketAnalysis.getLatestAttempt') return null
     if (method === 'intelligence.getNewsSentiment') {
       return { state: newsItems.length > 0 ? 'available' : 'empty', asOf, generatedAt: asOf, window: '24h', items: newsItems, caveats: [] }
@@ -60,8 +72,8 @@ function stubPlatform(newsItems: readonly unknown[] = []): void {
   })
 }
 
-async function mount(): Promise<HTMLElement> {
-  stubPlatform()
+async function mount(timelineItems: readonly unknown[] = [], detailReadable = false): Promise<HTMLElement> {
+  stubPlatform([], timelineItems, detailReadable)
   const container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -93,9 +105,9 @@ function stubWidth(width: number): void {
   })
 }
 
-async function mountNarrow(width = 908): Promise<HTMLElement> {
+async function mountNarrow(width = 908, timelineItems: readonly unknown[] = [], detailReadable = false): Promise<HTMLElement> {
   stubWidth(width)
-  return mount()
+  return mount(timelineItems, detailReadable)
 }
 
 describe('pad 竖屏的会话入口', () => {
@@ -149,8 +161,8 @@ it('窄档底部是一颗居中胶囊，不是右下圆形钮', async () => {
   expect(rule).toContain('left: 50%')
   expect(rule).toContain('padding: 8px')
   expect(rule).toContain('border-radius: 999px')
-  // 与两个面一样压在 antd 1000 之下，否则从图标栏打开设置抽屉会被它盖住。
-  expect(rule).toContain('z-index: 990')
+  // 与两个面一样压在 antd 1000 之下（由一屏的层根算出），否则设置抽屉会被它盖住。
+  expect(rule).toContain('z-index: calc(var(--mi-layer-base, 994) - 4)')
   // 底部留白是**滚动内容末尾的透明占位**，不是容器 padding：padding 会跟着滚动容器的背景
   // 一起画，和卡片画布色不同时就是一条横贯色带（用户 2026-11-24 的截图）。
   // 占位挂在**看板自己的滚动区**上：挂在布局层会把那层顶出溢出，多出第二条滚动条
@@ -425,7 +437,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // happy-dom 不算几何，所以这里钉结构：两者都在、抽屉整幅、遮罩更低。
     const css = readCss()
     expect(css).toContain(".mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }")
-    expect(css).toMatch(/\.mi-agent-drawer__scrim \{[^}]*z-index: calc\(var\(--mi-agent-layer-z\) - 2\)/u)
+    expect(css).toMatch(/\.mi-agent-drawer__scrim \{[^}]*z-index: calc\(var\(--mi-layer-base, 994\) \+ var\(--mi-layer-slot\) \* 2\)/u)
     const container = await mountNarrow(748)
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-tier')).toBe('full')
@@ -491,6 +503,84 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(drawer(container).getAttribute('data-edge')).toBe('right')
     expect(grip(container).getAttribute('data-edge')).toBe('right')
   })
+})
+
+/**
+ * 两个自绘层谁在上（用户 2026-11-27 真机）：**后开在上**，只有这一条规则。
+ *
+ * 症状：先开「AI 分析与舆情」抽屉，再点时间线节点开「分析详情」——详情被抽屉的遮罩压暗、点不动。
+ * 根因不是哪一个数写错，是详情的 z（3）与抽屉遮罩（996）在**同一个层叠上下文**里直接比大小：
+ * `__panes` / `__dashboard` 都只是 `position: relative`、z-index auto，没有形成层叠上下文。
+ */
+describe('两个自绘层：后开在上', () => {
+  const timelineEntry = {
+    id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
+    occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '结论正文。', version: 1
+  }
+  const agentAside = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer]')!
+  const agentScrim = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-analysis-drawer-scrim]')
+  const detailPanel = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-drawer')
+  const detailSlot = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout__panes')?.getAttribute('data-detail-layer')
+  // 窄档里详情只有一条入口：抽屉里那张结论卡（时间线列表挂在时间线抽屉里）。点卡身＝开详情。
+  const settle = async (until: () => boolean) => {
+    for (let tick = 0; tick < 12 && !until(); tick += 1) { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
+  }
+  const openDetailFromCard = async (container: HTMLElement) => {
+    const bodyOf = () => container.querySelector<HTMLElement>('.mi-analysis-conclusion-card [role="button"]')
+    await settle(() => bodyOf() !== null)
+    const body = bodyOf()
+    expect(body, '结论卡的可点正文没出现（卡还没读到）').not.toBeNull()
+    await act(async () => body!.click())
+    await settle(() => detailPanel(container) !== null)
+  }
+
+  it('先开抽屉、再开详情：详情在上，抽屉那层让到下面', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    expect(agentAside(container).getAttribute('data-open')).toBe('true')
+    await openDetailFromCard(container)
+    expect(detailPanel(container)).not.toBeNull()
+    // 后开的详情拿上面那个槽，先开的抽屉让到下面——两处都只报槽位，数字在样式表一处算。
+    expect(agentAside(container).getAttribute('data-layer')).toBe('below')
+    expect(agentScrim(container)?.getAttribute('data-layer')).toBe('below')
+    expect(detailSlot(container)).toBe('above')
+  })
+
+  it('先开详情、再开抽屉：抽屉在上（同一条规则，反过来也照做）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await openDetailFromCard(container)
+    expect(detailPanel(container)).not.toBeNull()
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    expect(agentAside(container).getAttribute('data-open')).toBe('true')
+    expect(agentAside(container).getAttribute('data-layer')).toBe('above')
+    expect(detailSlot(container)).toBe('below')
+  })
+
+  it('Esc 只关最上面那层：先关详情，第二下才关抽屉', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    await openDetailFromCard(container)
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(detailPanel(container)).toBeNull()
+    expect(agentAside(container).getAttribute('data-open')).toBe('true')
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+    expect(agentAside(container).getAttribute('data-open')).toBe('false')
+  })
+})
+
+/**
+ * 层序守卫：`marketAnalysisWorkspace.css` 里的层数字只在层根那几行。
+ */
+it('层序只在一处定义：z-index 全部由层根算出，基座只声明一次', async () => {
+  const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
+  const values = [...css.matchAll(/z-index:\s*([^;]+);/gu)].map(match => match[1].trim())
+  expect(values.length).toBeGreaterThan(3)
+  // 每个 z 都得是 var(...) 或 calc(var(...))：再写一个裸数，这条就红。
+  expect(values.filter(value => !value.startsWith('var(') && !value.startsWith('calc(var('))).toEqual([])
+  // 基座只声明一次；两层都留在 antd 1000 之下。
+  const bases = [...css.matchAll(/--mi-layer-base:\s*(\d+)/gu)].map(match => Number(match[1]))
+  expect(bases).toHaveLength(1)
+  expect(bases[0]! + 3).toBeLessThan(1000)
 })
 
 /**

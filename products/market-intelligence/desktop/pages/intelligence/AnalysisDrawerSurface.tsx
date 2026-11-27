@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { drawerSlidePercent } from './analysisDrawerDrag'
 import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
+import type { SideLayerSlot } from './sideLayerOrder'
 
 /**
  * 窄档右缘那张抽屉（最新 AI 结论 + 重点舆情）：**只负责画**。
@@ -22,7 +23,7 @@ import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
  * - **聊天框开着时把手整块不渲染**：它 z 比聊天框遮罩高、又竖直居中，聊天框没铺满时会在上沿
  *   露半截，成为第二个入口（2026-11-24 复核 A）。比降 z 干净。
  */
-export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragging, edge, gripRef, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
+export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
   /** 底部聊天框开着：它是另一个面，把手这时不该在树上。 */
   chatSheetOpen: boolean
   /** 抽屉正文（两张卡由调用方构造）。 */
@@ -33,6 +34,8 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
   /** 靠哪一边：只认 `MARKET_ANALYSIS_DRAWER.edge` 一处。 */
   edge: 'left' | 'right'
   gripRef: Ref<HTMLButtonElement>
+  /** 这一层在这屏里的槽位：后开的那层拿 `above`（槽位与数字都在样式表一处，见 `sideLayerOrder.ts`）。 */
+  layerSlot: SideLayerSlot
   newsHostRef: (node: HTMLDivElement | null) => void
   /** 跟手位移（px），0 = 合上。 */
   offset: number
@@ -54,6 +57,7 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
         聊天框开着时**整块不渲染**（见上面的第三条约束）：它露在聊天框上沿之上，是第二个入口。 */}
     {chatSheetOpen ? null : <button aria-label={text.openAnalysisDrawer} className="mi-agent-drawer__grip"
       data-edge={edge}
+      data-layer={layerSlot}
       inert={open || chatSheetOpen}
       onClick={onOpen}
       ref={gripRef}
@@ -61,12 +65,12 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
     {/* 遮罩两档都有，`aria-hidden`：它只是「点外面关掉」的靶子，读屏没有可念的东西。
         并排档点得到（左半露着）；整幅档点不到（抽屉 100% 压在上面），关闭仍是 X 与 Esc。 */}
     {open
-      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim onClick={onClose} />
+      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim data-layer={layerSlot} onClick={onClose} />
       : null}
     {/* `aria-modal` 只写整幅档：并排档的左侧图标栏没 `inert`、还点得动，写它就等于承诺「外面全不可达」。
         并排档靠 `inert` 划界——被遮罩盖住的那一层不可达，就是它全部的边界（界面设计 2026-11-27）。 */}
     <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full' ? 'true' : undefined}
-      className="mi-agent-drawer" data-edge={edge}
+      className="mi-agent-drawer" data-edge={edge} data-layer={layerSlot}
       data-open={open}
       data-drag={dragging || settling ? 'true' : undefined}
       data-settling={settling ? 'true' : undefined}
