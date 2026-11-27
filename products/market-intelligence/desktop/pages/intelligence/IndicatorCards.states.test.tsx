@@ -355,3 +355,55 @@ describe('预期差标记', () => {
     expect(chip).toEqual({ label: `+0.1pp · ${text.cardFace.chipUp}`, tone: 'up' })
   })
 })
+
+/**
+ * 预期数字可点（用户 2026-11-27）：点开进这一格的盘口。
+ *
+ * 地址只从读数来（`next.expected.marketUrl`，源核对通过才有）。三条判据：
+ * 有地址 → 数字本身是链接、href 就是那一条；没有地址 → 页面上一个 `a` 都不许有（别留假控件、
+ * 更不许按名字拼地址）；链接只包数字，整行/整卡不是链接。
+ */
+describe('a clickable expectation opens its own market', () => {
+  const at = '2026-11-10T13:30:00.000Z'
+  const releaseAt = '2026-12-10T13:30:00.000Z'
+  const facts = (marketUrl?: string): readonly MacroIndicatorCardFact[] => [
+    { metricKey: 'US.CPI.NSA.YOY', state: 'provided', period: '2026-10', releasedAt: at, value: 3.8, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute',
+        expected: { value: 3.2, asOf: at, provenance: 'market-implied',
+          ...(marketUrl === undefined ? {} : { marketUrl }) } } },
+    { metricKey: 'US.CPI.SA.MOM', state: 'provided', period: '2026-10', releasedAt: at, value: 0.3, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute', expectedState: 'no-market' } }
+  ]
+
+  it('links exactly the expected number to the venue page in the reading', async () => {
+    const url = 'https://polymarket.com/event/us-cpi-2026-11'
+    await renderCards({ facts: facts(url) })
+    const cell = document.body.querySelector<HTMLAnchorElement>('[data-card="upcoming"] dd a.mk-vrow__link')
+    expect(cell, '有地址就要可点').not.toBeNull()
+    expect(cell!.getAttribute('href')).toBe(url)
+    // 外链走法：开新窗口请求交给宿主 openExternal。
+    expect(cell!.getAttribute('target')).toBe('_blank')
+    expect(cell!.getAttribute('rel')).toBe('noreferrer')
+    // 链接只包数字：这一格可点，整行不是链接。
+    expect(cell!.textContent).toBe('约 3.2%')
+    expect(cell!.closest('a')).toBe(cell)
+    expect(cell!.parentElement?.tagName).toBe('DD')
+    // 读屏要听得出是哪一格、值是多少。
+    expect(cell!.getAttribute('aria-label')).toBe('年率 的盘口（约 3.2%），在浏览器中打开')
+  })
+
+  it('renders no link at all when the reading carries no venue address', async () => {
+    await renderCards({ facts: facts() })
+    expect(document.body.querySelectorAll('a')).toHaveLength(0)
+    // 数字照常显示，只是不可点。
+    expect(document.body.textContent).toContain('约 3.2%')
+  })
+
+  it('leaves the row that has no market alone', async () => {
+    await renderCards({ facts: facts('https://polymarket.com/event/us-cpi-2026-11') })
+    const rows = [...document.body.querySelectorAll('[data-card="upcoming"] .mk-vrow')]
+    const withoutMarket = rows.find((row) => (row.textContent ?? '').includes('暂无预期'))!
+    expect(withoutMarket.querySelector('a')).toBeNull()
+    expect(document.body.querySelectorAll('a')).toHaveLength(1)
+  })
+})

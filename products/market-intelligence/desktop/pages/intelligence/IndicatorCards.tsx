@@ -2,27 +2,27 @@ import { useEffect, useState } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingState } from '@platform/ui/components/loading'
-import { Popover, helpTrigger } from '@platform/ui/components/popover'
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { helpTrigger } from '@platform/ui/components/popover'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import type { MacroIndicatorCardFact, MacroIndicatorCardKey } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
-import { calendarDisplayDate, calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 // 「刚发布」的窗口只有一处定义（时钟环过去区那 3 天）：卡片这里读同一个常量，不另写一个 3。
 import { clockCardGeometry, clockDayGap } from './clockPlaqueLayout'
 import { cellNoteFor, type CellNoteState } from './indicatorCellNotes'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import type { MacroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { releaseCountdownFor } from './releaseCountdown'
+import {
+  CardWhy, chipText, countdownTag, formatValue, publishedTag, sourceLine, sourceLabelOf,
+  stamp, stateLine, updatedTag
+} from './indicatorCardCopy'
 
-const MINUTE_MS = 60 * 1000
-const HOUR_MS = 60 * MINUTE_MS
-const DAY_MS = 24 * HOUR_MS
+// 预期差那一格原从本文件导出（用例在用）：实现搬进 `indicatorCardCopy`，出口留在这里不改调用点。
+export { chipText } from './indicatorCardCopy'
 
 // 行量纲的唯一定义在数据层（分组表所在模块），这里只引用，不另立一份。
 import type { MacroIndicatorRowKind } from '../../../service/intelligence/macro-calendar/macroIndicatorCardGroups'
-import {
-  formatIndicatorCardDeviation, formatIndicatorCardValue, macroIndicatorDeviation
-} from '../../../contracts/macro/macroIndicatorCardDisplay'
 type IndicatorRowKind = MacroIndicatorRowKind
 
 export type IndicatorRow = Readonly<{ metricKey: MacroIndicatorCardKey; label: string; kind: IndicatorRowKind }>
@@ -325,7 +325,7 @@ function NextCard(input: CardInput): React.ReactElement {
                 <div className="mk-vrow" key={entry.row.metricKey}>
                   <dt>{entry.row.label}</dt>
                   <dd {...(entry.fact?.next?.expected === undefined ? { 'data-na': 'true' } : {})}>
-                    {expectedValueText(entry.fact, entry.row, text)}
+                    {expectedValueCell(entry.fact, entry.row, text)}
                   </dd>
                   <span className="mk-chipwrap" />
                 </div>
@@ -340,155 +340,30 @@ function NextCard(input: CardInput): React.ReactElement {
   )
 }
 
-/** 右卡一整行的文字：有预期写值（盘口那档带「约」），读不到写「暂时读不到」，确实没盘才写「暂无预期」。 */
-function expectedValueText(fact: MacroIndicatorCardFact | undefined, row: IndicatorRow, text: MacroIndicatorDrawerText): string {
+/**
+ * 右卡一整行的内容：有预期写值（盘口那档带「约」），读不到写「暂时读不到」，确实没盘才写「暂无预期」。
+ *
+ * **有核对过的盘口地址时，数字本身就是链接**（用户 2026-11-27）：点开进这一格的盘口。
+ * 形态与国债那九行统一——不加下划线、不加箭头、不另上链接色；可点的反馈只有「悬停变亮」
+ * 与键盘焦点环，都在 CSS 里。地址只从读数来（`next.expected.marketUrl`，源核对通过才有）：
+ * 没有这一位就是纯数字，**绝不按名字拼一个**，也不留「点了没反应」的假控件。
+ */
+function expectedValueCell(fact: MacroIndicatorCardFact | undefined, row: IndicatorRow,
+  text: MacroIndicatorDrawerText): React.ReactNode {
   const expected = fact?.next?.expected
   // 「读失败 / 盘在但成交量读不出」不属于「这一期没有盘」：两者画成同一句，读者分不出该不该等。
   if (expected === undefined && fact?.next?.expectedState === 'unreadable') return text.cardStates.readFailed
   if (expected === undefined) return text.cardFace.expectedMissing
-  return expected.provenance === 'market-implied'
+  const value = expected.provenance === 'market-implied'
     ? text.cardFace.approx.replace('{value}', formatValue(expected.value, row.kind))
     : formatValue(expected.value, row.kind)
+  const url = expected.marketUrl
+  if (url === undefined || url === '') return value
+  return <a className="mk-vrow__link" href={url} target="_blank" rel="noreferrer"
+    aria-label={text.cardFace.marketLinkAria.replace('{name}', row.label).replace('{value}', value)}>{value}</a>
 }
 
 /**
  * 右卡底部那一行：有盘写成交量与观测（并注明是发布前取的），有值没盘写状态与观测，
  * 都没有就写「暂无预期」——三种情形读者要能分开。
  */
-function stateLine(input: Readonly<{
-  rows: readonly Readonly<{ fact: MacroIndicatorCardFact | undefined }>[]
-  text: MacroIndicatorDrawerText
-  timeZone: string
-  market: boolean
-  volume: number | undefined
-  observedAt: string | undefined
-}>): string {
-  const { rows, text, timeZone, market, volume, observedAt } = input
-  if (volume !== undefined) {
-    return `${text.cardFace.volume.replace('{value}', `$${Math.round(volume).toLocaleString('en-US')}`)} · ${text.cardFace.observed.replace('{time}', `${calendarDisplayTime(observedAt ?? '', timeZone)} ${text.cardFace.beforeRelease}`)}`
-  }
-  if (observedAt !== undefined) {
-    return `${text.cardFace.expectedState.replace('{state}', market ? text.cardFace.stateMarket : text.cardFace.stateProvider)} · ${text.cardFace.observed.replace('{time}', calendarDisplayTime(observedAt, timeZone))}`
-  }
-  const noSchedule = rows.every((entry) => entry.fact?.next === undefined)
-  return text.cardFace.expectedState.replace('{state}', noSchedule ? text.cardFace.stateNoSchedule : text.cardFace.expectedMissing)
-}
-
-/** 预期差那一格：方向只有三种，`0.0pp` 是「正好」不是「没有」。 */
-export function chipText(
-  fact: MacroIndicatorCardFact | undefined,
-  row: IndicatorRow,
-  text: MacroIndicatorDrawerText
-): Readonly<{ label: string; tone: 'up' | 'down' | 'flat' }> | undefined {
-  const value = fact?.value
-  const expected = fact?.consensus?.value
-  if (value === undefined || expected === undefined) return undefined
-  // 方向与容差只有一处（契约层）：偏离预期的通知事实读同一个判据，不许两边各算一遍。
-  const deviation = macroIndicatorDeviation(value, expected, row.kind)
-  const diff = deviation.direction === 'inline' ? 0 : value - expected
-  const flat = deviation.direction === 'inline'
-  const label = `${formatDiff(diff, row.kind)} · ${flat ? text.cardFace.chipFlat : deviation.direction === 'above' ? text.cardFace.chipUp : text.cardFace.chipDown}`
-  return { label, tone: flat ? 'flat' : deviation.direction === 'above' ? 'up' : 'down' }
-}
-
-/** 已发布页的时间标签：**无条件渲染**，文案按阶梯往下来（分钟 → 小时 → 昨天/前天 → N 天前）。 */
-function publishedTag(fact: MacroIndicatorCardFact | undefined, text: MacroIndicatorDrawerText, now: string): string | undefined {
-  const releasedAt = fact?.releasedAt
-  if (releasedAt === undefined) return undefined
-  const elapsed = Date.parse(now) - Date.parse(releasedAt)
-  if (!Number.isFinite(elapsed) || elapsed < 0) return undefined
-  // 取整方向与倒计时相反：已过的时间向下取整，<1 分钟统一写 1 分钟（不出现「0 分钟」）。
-  if (elapsed < HOUR_MS) return text.published.minutes.replace('{minutes}', String(Math.max(1, Math.floor(elapsed / MINUTE_MS))))
-  if (elapsed < DAY_MS) return text.published.hours.replace('{hours}', String(Math.floor(elapsed / HOUR_MS)))
-  const days = Math.floor(elapsed / DAY_MS)
-  if (days === 1) return text.published.yesterday
-  if (days === 2) return text.published.beforeYesterday
-  return text.published.daysAgo.replace('{days}', String(days))
-}
-
-/**
- * 只有官方序列的**观测日**时：写「更新于 MM-DD」，**不许写「发布」**。
- *
- * 这正是这条标签存在的理由：混用会让读者以为那天有一场发布，而日历上根本没有——
- * 发布日回答「事情什么时候发生」，观测日只回答「我们什么时候看到这个数」。
- * 两者都有时发布日优先（`publishedTag` 先返回，这里不参与）。
- */
-function updatedTag(
-  fact: MacroIndicatorCardFact | undefined,
-  text: MacroIndicatorDrawerText,
-  timeZone: string
-): string | undefined {
-  if (fact?.releasedAt !== undefined) return undefined
-  const observedAt = fact?.seriesObservedAt
-  if (observedAt === undefined) return undefined
-  const date = calendarDisplayDate(observedAt, timeZone)
-  return date.length === 0 ? undefined : text.cardFace.updatedAt.replace('{date}', date.slice(5))
-}
-
-/** 距发布那个 tag：形态由 `releaseCountdownFor` 定，文案按键装配。 */
-function countdownTag(
-  next: NonNullable<MacroIndicatorCardFact['next']>,
-  text: MacroIndicatorDrawerText,
-  now: string,
-  timeZone: string
-): Readonly<{ label: string; tier: 'far' | 'near' | 'imminent' }> | undefined {
-  const countdown = releaseCountdownFor({
-    now,
-    nowDate: calendarDisplayDate(now, timeZone),
-    releaseAt: next.releaseAt,
-    releaseDate: calendarDisplayDate(next.releaseAt, timeZone),
-    ...(next.timePrecision === undefined ? {} : { timePrecision: next.timePrecision })
-  })
-  if (countdown.kind === 'past') return undefined
-  if (countdown.kind === 'days') {
-    // 7 天以外也是强调色（只是不加粗）：它提醒「还有多少天」，不该看起来像次要信息。
-    return countdown.days === 0
-      ? { label: text.countdown.today, tier: 'imminent' }
-      : { label: text.countdown.days.replace('{days}', String(countdown.days)), tier: countdown.days <= 7 ? 'near' : 'far' }
-  }
-  if (countdown.kind === 'countdown') {
-    return { label: text.countdown.hoursMinutes.replace('{hours}', String(countdown.hours)).replace('{minutes}', String(countdown.minutes)), tier: 'imminent' }
-  }
-  return { label: text.countdown.minutes.replace('{minutes}', String(countdown.minutes)), tier: 'imminent' }
-}
-
-/**
- * 值：人数类带号（+165K），年率与失业率不带正号，月率与时薪带正负号。
- *
- * 实现在契约层（`formatIndicatorCardValue`）：服务侧「借备源预期」的比对必须与这里同一个
- * 四舍五入，否则 .x5 边界上两边会分叉（用户 2026-11 拍板）。
- */
-const formatValue = formatIndicatorCardValue
-
-/** 预期差：实现只有一处（`formatIndicatorCardDeviation`）——通知里那句「偏离多少」读同一处。 */
-const formatDiff = formatIndicatorCardDeviation
-
-function stamp(instant: string, timeZone: string): string {
-  return `${calendarDisplayDate(instant, timeZone).slice(5)} ${calendarDisplayTime(instant, timeZone)}`
-}
-
-function sourceLine(
-  fact: MacroIndicatorCardFact | undefined,
-  text: MacroIndicatorDrawerText,
-  calendarText: EconomicCalendarText,
-  timeZone: string
-): string {
-  const source = sourceLabelOf(fact, calendarText, text)
-  if (fact?.releasedAt === undefined) return source
-  return text.cardFace.sourceLine.replace('{source}', source).replace('{time}', stamp(fact.releasedAt, timeZone))
-}
-
-function sourceLabelOf(fact: MacroIndicatorCardFact | undefined, calendarText: EconomicCalendarText, text: MacroIndicatorDrawerText): string {
-  if (fact?.source === 'fred') return text.sourceFred
-  if (fact?.source === 'narwhal') return calendarText.market.source
-  return ''
-}
-
-/** 卡头的 ⓘ：解释「为什么没有这个数」。卡面正文不放解释性句子。 */
-function CardWhy({ resolveKey }: Readonly<{ resolveKey: (key: string) => string }>): React.ReactElement {
-  return <Popover
-    labelKey="mk.cardWhy"
-    resolveText={resolveKey}
-    trigger={(triggerProps) => <IconButton {...triggerProps} ariaLabelKey="mk.cardWhyAria"
-      icon={Info} size="sm" variant="plain" resolveText={resolveKey} />} />
-}

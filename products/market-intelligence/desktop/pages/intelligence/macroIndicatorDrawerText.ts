@@ -106,6 +106,8 @@ export const macroIndicatorDrawerText = {
       updatedAt: '更新于 {date}',
       beforeRelease: '（发布前）',
       expectedAllMissing: '本期暂无预期（盘未开）',
+    /* 预期数字可点时的读屏名（可见文字就是那个数字，链接不需要额外标记）。 */
+    marketLinkAria: '{name} 的盘口（{value}），在浏览器中打开',
       /* 还没读完 ≠ 没盘：这一档只在读数还在路上时用，读完就换成值或「暂无预期」。 */
       loading: '预期读取中',
       stateMarket: '有盘',
@@ -341,6 +343,7 @@ export const macroIndicatorDrawerText = {
       updatedAt: 'Updated {date}',
       beforeRelease: '(before release)',
       expectedAllMissing: 'No expectation for this period (market not open)',
+      marketLinkAria: '{name} market ({value}), opens in your browser',
       /* Not yet read ≠ no market: only while the read is in flight. */
       loading: 'Reading expectations',
       stateMarket: 'Market open',
