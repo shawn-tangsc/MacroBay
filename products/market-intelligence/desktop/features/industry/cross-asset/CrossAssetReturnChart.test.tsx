@@ -268,9 +268,12 @@ describe('cross-asset return chart: zoom and pan', () => {
     return {
       host, plot,
       wheel: async (init: WheelEventInit) => {
-        const event = new WheelEvent('wheel', { bubbles: true, cancelable: true, ...init })
+        // 默认按**捏合**送（浏览器把触控板两指捏合送成 `ctrlKey` 的 wheel）；要验「页面自己滚」时
+        // 显式传 `ctrlKey: false`。
+        const event = new WheelEvent('wheel', { ctrlKey: true, bubbles: true, cancelable: true, ...init })
         // happy-dom 的 `WheelEvent` 构造器不吃 `clientX`/`clientY`（读出来是 undefined），
         // 而缩放锚点正是按它算的——显式写上，才量得到「以指针为锚」。
+        Object.defineProperty(event, 'ctrlKey', { value: init.ctrlKey ?? true })
         Object.defineProperty(event, 'clientX', { value: init.clientX ?? 200 })
         Object.defineProperty(event, 'clientY', { value: init.clientY ?? 100 })
         await act(async () => plot.dispatchEvent(event))
@@ -282,19 +285,21 @@ describe('cross-asset return chart: zoom and pan', () => {
     }
   }
 
-  it('zooms in on a plain wheel and on a pinch, anchored at the pointer, and stops the page from scrolling', async () => {
+  it('zooms on a pinch only, and lets a plain two-finger scroll fall through to the page', async () => {
     const chart = await mountChart()
     try {
       const before = path(chart.host)
-      const plain = await chart.wheel({ deltaY: -120 })
-      // 不拦就会变成「页面跟着滚走」——React 的 onWheel 是 passive 的，所以这里必须走原生监听。
-      expect(plain.defaultPrevented).toBe(true)
-      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
-      expect(path(chart.host)).not.toBe(before)
+      // 两指平移 / 鼠标滚轮：这是「滚页面」，图上一点都不许动，也不许拦。用户 2026-11-27 真机报的
+      // 就是这一条——拦下来以后页面滚不动、图反而乱缩。
+      const plain = await chart.wheel({ deltaY: -6, ctrlKey: false })
+      expect(plain.defaultPrevented).toBe(false)
+      expect(chart.plot.getAttribute('data-zoom')).toBe('false')
+      expect(path(chart.host)).toBe(before)
 
-      // 浏览器把触控板两指捏合送成 ctrl+wheel：同一条路，只是步长细。
+      // 捏合：浏览器把它送成带 ctrlKey 的 wheel（读者不用按任何修饰键）。拦下并放大，锚点在指针。
       const pinch = await chart.wheel({ deltaY: -6, ctrlKey: true })
       expect(pinch.defaultPrevented).toBe(true)
+      expect(chart.plot.getAttribute('data-zoom')).toBe('true')
       expect(path(chart.host)).not.toBe(before)
     } finally { await chart.unmount() }
   })
@@ -306,7 +311,7 @@ describe('cross-asset return chart: zoom and pan', () => {
       await chart.move(200)
       const before = tooltip(chart.host)
       expect(before).not.toBe('')
-      await chart.wheel({ deltaY: -120 })
+      await chart.wheel({ deltaY: -6, ctrlKey: true })
       await chart.move(200)
       const after = tooltip(chart.host)
       expect(after).toBe(before)
@@ -320,16 +325,16 @@ describe('cross-asset return chart: zoom and pan', () => {
     try {
       const full = path(chart.host)
       // 全窗时往外滚：不动。
-      await chart.wheel({ deltaY: 120 })
+      await chart.wheel({ deltaY: 6, ctrlKey: true })
       expect(chart.plot.getAttribute('data-zoom')).toBe('false')
-      for (let step = 0; step < 30; step += 1) await chart.wheel({ deltaY: -120 })
+      for (let step = 0; step < 30; step += 1) await chart.wheel({ deltaY: -6, ctrlKey: true })
       expect(chart.plot.getAttribute('data-zoom')).toBe('true')
       // 最窄留四个采样间隔：25 个点仍要有可见的跨度，不是一根竖线。
       const ticks = [...chart.host.querySelectorAll('.mi-cross-asset__ticks time')]
       expect(ticks.length).toBeGreaterThan(0)
       expect(new Set(ticks.map(tick => tick.textContent)).size).toBeGreaterThan(1)
       // 滚回去：回到整段，曲线与最初逐字相同。
-      for (let step = 0; step < 60; step += 1) await chart.wheel({ deltaY: 120 })
+      for (let step = 0; step < 60; step += 1) await chart.wheel({ deltaY: 6, ctrlKey: true })
       expect(chart.plot.getAttribute('data-zoom')).toBe('false')
       expect(path(chart.host)).toBe(full)
     } finally { await chart.unmount() }
@@ -338,7 +343,7 @@ describe('cross-asset return chart: zoom and pan', () => {
   it('resets on double click, and gives keyboard users the same three gestures', async () => {
     const chart = await mountChart()
     try {
-      await chart.wheel({ deltaY: -120 })
+      await chart.wheel({ deltaY: -6, ctrlKey: true })
       expect(chart.plot.getAttribute('data-zoom')).toBe('true')
       await act(async () => chart.plot.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })))
       expect(chart.plot.getAttribute('data-zoom')).toBe('false')
@@ -364,7 +369,7 @@ describe('cross-asset return chart: zoom and pan', () => {
       return event
     }
     try {
-      await chart.wheel({ deltaY: -120 })
+      await chart.wheel({ deltaY: -6, ctrlKey: true })
       const before = path(chart.host)
       // 3px 以内算点击：不进入拖动，日历竖线才点得开。
       await act(async () => chart.plot.dispatchEvent(pointer('pointerdown', 200)))
@@ -403,7 +408,7 @@ describe('cross-asset return chart: zoom and pan', () => {
     try {
       expect(chart.host.querySelectorAll('[data-event-line]')).toHaveLength(2)
       // 以右缘为锚放大：最左边那条事件落到视窗外，竖线不再画。
-      await chart.wheel({ deltaY: -120, clientX: 399 })
+      await chart.wheel({ deltaY: -6, ctrlKey: true, clientX: 399 })
       const remaining = [...chart.host.querySelectorAll('[data-event-line]')].map(line => line.getAttribute('data-event-line'))
       expect(remaining).not.toContain(String(events[0]!.atMs))
     } finally { await chart.unmount() }

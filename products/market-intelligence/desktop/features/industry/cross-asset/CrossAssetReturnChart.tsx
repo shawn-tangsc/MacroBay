@@ -223,13 +223,16 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     const plot = plotRef.current
     if (!plot || !zoomable) return
     /**
-     * 滚轮在图上归图：不拦就变成「页面跟着滚走」。React 的 `onWheel` 是 passive 的，`preventDefault`
-     * 在它里面无效，所以这里挂原生监听并显式 `passive: false`。
+     * **只认捏合**：浏览器把触控板的两指捏合送成带 `ctrlKey` 的 `wheel`；两指平移、鼠标滚轮都不带它，
+     * 那是「滚页面」，图上不许拦——拦了就是页面滚不动、图反而乱缩（用户 2026-11-27 真机报的就是这个）。
      *
-     * 缩放锚点取**光标下的那个时刻**：光标落在哪儿，哪儿就不动，其余部分按比例收放。
+     * 缩放锚点取**光标下的那个时刻**：光标落在哪儿，哪儿就不动，其余部分按比例收放。单次事件的步长夹在
+     * ±30 以内：捏合一次会连发几十个事件，不夹的话一捏就冲到最窄。
+     *
+     * 挂原生监听并显式 `passive: false`：React 的 `onWheel` 是 passive 的，`preventDefault` 在它里面无效。
      */
     const onWheel = (event: WheelEvent) => {
-      if (event.deltaY === 0) return
+      if (!event.ctrlKey || event.deltaY === 0) return
       const box = plot.getBoundingClientRect()
       if (box.width <= 0) return
       event.preventDefault()
@@ -237,7 +240,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       const currentSpan = Math.max(1, current.to - current.from)
       const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
       const anchor = current.from + ratio * currentSpan
-      const nextSpan = Math.min(fullSpan, Math.max(minSpan, currentSpan * (event.deltaY > 0 ? 1.15 : 1 / 1.15)))
+      const step = Math.exp(Math.max(-30, Math.min(30, event.deltaY)) * .01)
+      const nextSpan = Math.min(fullSpan, Math.max(minSpan, currentSpan * step))
       if (Math.abs(nextSpan - currentSpan) < 1) return
       setHover(undefined)
       setView(nextSpan >= fullSpan - 1 ? undefined : clampWindow(anchor - ratio * nextSpan, anchor - ratio * nextSpan + nextSpan))
