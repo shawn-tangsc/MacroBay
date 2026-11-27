@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -127,8 +127,17 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
 }): React.ReactElement {
   const formatTime = useShellTimeFormat()
   const timeZone = useShellTimeZone()
-  /** 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——几个刻度各印一遍 `GMT+8` 会互相压字。 */
-  const formatTick = (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant)
+  /**
+   * 轴刻度用紧凑口径：同日 `HH:mm`、跨日 `MM-DD HH:mm`，不带时区——几个刻度各印一遍 `GMT+8` 会互相压字。
+   *
+   * **必须 `useCallback`**：它进 `labels` 的 memo，而 `labels` 是重建图表的依赖之一。每次渲染换个身份
+   * 就等于每次渲染都 `dispose` 再 `init` 一遍 ECharts——拖动在第一帧就被掐断、横滑一格重建一次
+   * （用户 2026-11-27 真机：「放大后左右滑动不能移动窗口」）。
+   */
+  const formatTick = useCallback(
+    (instant: string): string => formatShellClock(instant, { timeZone }) ?? formatTime(instant),
+    [formatTime, timeZone]
+  )
   const [hidden, setHidden] = useState<readonly LineId[]>([])
   const [zoom, setZoom] = useState<Zoom>(FULL_ZOOM)
   /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */

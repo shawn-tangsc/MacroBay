@@ -194,6 +194,24 @@ describe('cross-asset return chart', () => {
     expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
   })
 
+  it('keeps one chart instance across zoom and inspection, so a gesture is never rebuilt mid-way', async () => {
+    // 2026-11-27 真机：「放大后左右滑动不能移动窗口」。根因不在手势，而在**每渲染一次就重建图表**：
+    // 轴刻度的格式化函数每次渲染换个身份 → `labels` 的 memo 每次失效 → 画图那个 effect 每次重跑，
+    // `dispose` + `init` 一遍。拖动属于 ECharts 的实例状态，第一帧重建就等于把手指底下的拖动掐断。
+    const chart = await mount({ events: [lineAt(Date.parse(points[18]!.at), '靠后那条')] })
+    try {
+      const before = chart.host.querySelector('[data-cross-asset-plot] svg')
+      expect(before).not.toBeNull()
+      // 缩放、键盘读数都是纯状态变化：图上那一个 svg 节点必须还是同一个。
+      await chart.key('+')
+      expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
+      await chart.key('ArrowRight')
+      expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
+      await chart.key('0')
+      expect(chart.host.querySelector('[data-cross-asset-plot] svg')).toBe(before)
+    } finally { await chart.unmount() }
+  })
+
   it('pans the window on a two-finger horizontal swipe, with the direction a scroll container has', () => {
     // 位移按「占绘图区宽度的比例 × 当前视窗宽度」折算：800px 宽、视窗 20–60 时横滑 80px = 4 个百分点。
     expect(panWindowByWheel({ start: 20, end: 60 }, 80, 800)).toEqual({ start: 24, end: 64 })
