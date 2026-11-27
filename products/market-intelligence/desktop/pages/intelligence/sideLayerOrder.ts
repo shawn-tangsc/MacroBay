@@ -14,26 +14,27 @@ import { useCallback, useRef } from 'react'
 export type SideLayerSlot = 'above' | 'below'
 
 /**
- * 抽屉自己那两套手势（右缘拖、两指横滑）什么时候**不接**：上面还压着一层时。
+ * 抽屉自己那两套手势（右缘拖、两指横滑）什么时候**让路**。
  *
- * 用户 2026-11-27 真机报的是「点详情正文，下面那层侧栏被关掉」。真因不在点击，在**手势**：
- * 详情开着、抽屉关着时，在详情上按一下往左拖（选字、拖链接带一点位移）或两指横滑一下，抽屉被
- * 拉出来；而它是**后开**的，槽位按「后开在上」翻到 `above`，新挂上来那块遮罩就压在详情上——
- * 下一次点详情正文，命中的是那块遮罩，它的 `onClick` 把抽屉关了。
+ * **这里问的是两个不同的问题，别合成一个布尔**——今天这类 bug 的共同点就是把它俩混成一个：
  *
- * 所以门设在手势这一侧：这一下本来就不归抽屉管（它不是最上面那层）。层序那条规则不动，
- * 抽屉照旧是「后开在上」，只是不许靠一次误触把自己变成「后开」。
+ * 1. **自绘层之间谁在上**：只有一条规则「后开在上」，所以只能读槽位——`agentSlot === 'below'`
+ *    就是「有自绘层压着我」，让路。**不能写成「详情开着没有」**：那判的是「有没有别层」而不是
+ *    「谁在我上面」，反序（抽屉在上）时也会把手势关掉。今天反序在真机上不可达（把手在 `inert`
+ *    子树里），所以不炸；哪天把手那层的 `inert` 一动，就成了「抽屉在上却拖不动」。
+ *    `aboveLayerOpen` 还得单独带上：槽位记的是**先后**，那层关掉之后计数仍停在上槽。
+ * 2. **窗口级模态**（时间线 / 设置 / 图表事件详情 / 底部聊天框）：它们**不在槽位体系里**——z 走
+ *    平台那一套、遮罩归平台，所以这一半只能按「开着没有」算。列成布尔是对的，别去套槽位。
  */
 export function sideLayersCoverDrawer(input: Readonly<{
-  /** 底部聊天框：两个面互斥，横滑与起拖都不接（原口径）。 */
-  chatSheet: boolean
-  /** 分析详情开着：它挂在布局根上，是这一屏里唯一能压在抽屉之上的自绘层。 */
-  detail: boolean
-  timeline: boolean
-  settings: boolean
-  eventDetail: boolean
+  /** 抽屉自己的槽位：`below` ＝ 有自绘层后开、压在它上面。 */
+  agentSlot: SideLayerSlot
+  /** 压在上面那个自绘层真的开着没有（今天只有分析详情能压上来）。 */
+  aboveLayerOpen: boolean
+  /** 窗口级模态开着没有（不在槽位体系里）：时间线 / 设置 / 事件详情 / 聊天框。 */
+  windowModalOpen: boolean
 }>): boolean {
-  return input.chatSheet || input.detail || input.timeline || input.settings || input.eventDetail
+  return input.windowModalOpen || (input.aboveLayerOpen && input.agentSlot === 'below')
 }
 
 export type SideLayerOrder = Readonly<{

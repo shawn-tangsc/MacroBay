@@ -209,8 +209,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     grip.current?.focus()
     setReturnGripFocus(false)
   }, [analysisDrawerOpen, returnGripFocus])
-  // 上面还压着一层时，抽屉那两套手势（右缘拖、两指横滑）不接：判据与来历在 `sideLayerOrder.ts`。
-  const drawerCovered = sideLayersCoverDrawer({ chatSheet: chatSheetOpen, detail: openEntryId !== undefined, timeline: timelineOpen, settings: analysisSettingsOpen, eventDetail: eventDetail !== undefined })
+  // 抽屉那两套手势（右缘拖、两指横滑）：自绘层按**槽位**让路，窗口级模态单列一处——不是同一个问题，见 `sideLayerOrder.ts`。
+  const windowModalOpen = chatSheetOpen || timelineOpen || analysisSettingsOpen || eventDetail !== undefined
+  const drawerCovered = sideLayersCoverDrawer({ agentSlot: layerOrder.agentSlot, aboveLayerOpen: openEntryId !== undefined, windowModalOpen })
   /** 抽屉宽：与样式里那条 `width` 同源（908 → 454，吸附线 151.33）；右缘 0–24px 起拖、左移 ≥ 4px 跟手
    *  （判据在 `analysisDrawerDrag.ts`），胶囊 `position: fixed`，命中矩形按视口算。 */
   const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })

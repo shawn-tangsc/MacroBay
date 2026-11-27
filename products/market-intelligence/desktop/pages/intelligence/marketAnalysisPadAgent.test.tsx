@@ -702,6 +702,27 @@ describe('两个自绘层：后开在上', () => {
     expect(detailSlot(container)).toBe('above')
   })
 
+  /**
+   * 反序（抽屉后开、在上）：横滑**能收、也能再开**——让路只对「压在上面」的那层，不对「有别的层开着」。
+   *
+   * 拖动那一路这里**不写「能收」**：`useAnalysisDrawerDrag` 在 `open === true` 时直接不接新拖动
+   * （设计决定，收起走横滑或 X），给它编一条收起的期望就永远红。
+   *
+   * 边界：反序这条路径**真机不可达**（详情开着时把手在那棵 `inert` 子树里），本例是防御钉——
+   * 它钉的是「判据按槽位来」，不是「这条路用户走得到」。
+   */
+  it('反序（抽屉在上）：横滑能收、也能再开（让路只看槽位，不看「有没有别层开着」）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await openDetailFromCard(container)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    expect(agentAside(container).getAttribute('data-layer')).toBe('above')
+    await wheel(-60, 0)
+    expect(agentAside(container).getAttribute('data-open'), '抽屉在上，横滑却收不掉它').toBe('false')
+    expect(detailPanel(container), '收抽屉把下面那层详情也收了').not.toBeNull()
+    await wheel(60, 0)
+    expect(agentAside(container).getAttribute('data-open'), '抽屉在上，横滑却开不出来').toBe('true')
+  })
+
   it('详情关掉之后，两套手势照旧能开抽屉（门只对「上面还压着一层」关）', async () => {
     const container = await mountNarrow(908, [timelineEntry], true)
     await detailOnly(container)
