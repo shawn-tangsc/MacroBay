@@ -62,19 +62,7 @@ export const triggerStatusPolicy = Object.freeze({
     calendarUnavailable: 'calendar-unavailable',
     /** 只由 provider 发布的"意外"驱动的那次分析（设计 145 §8 A）。 */
     providerSurpriseConfirmed: 'provider-surprise-confirmed',
-    semanticNoOp: 'semantic-no-op',
     intervalActive: 'interval-active',
-    /**
-     * The item path's own merge: another indicator of the same release was already analysed, so
-     * this item did not get a run of its own. Without it the reader saw a row that was skipped for
-     * "significant change" and could not tell it apart from a row nobody judged.
-     */
-    sameReleaseCoalesced: 'same-release-coalesced',
-    /**
-     * The release's attempts are all spent and none succeeded: there is no analysis to point at.
-     * The opposite of the code above, and the reason they must never be merged into one.
-     */
-    sameReleaseAbandoned: 'same-release-abandoned',
     hourBudgetExhausted: 'hour-budget-exhausted',
     dayBudgetExhausted: 'day-budget-exhausted',
     globalDayBudgetExhausted: 'global-day-budget-exhausted',
@@ -87,14 +75,6 @@ export const triggerStatusPolicy = Object.freeze({
     invalidSignificanceInput: 'invalid-significance-input',
     /** Not a ledger decision: the reader asked, and that is its own explanation. */
     manualRequest: 'manual-request',
-    // The item path's own reasons. Without them a published item analysis — and every restart
-    // compensation, which is what a reader actually asks about when a row shows no explanation —
-    // was silently unattributed.
-    severityConfirmed: 'severity-confirmed',
-    mediumScoreConfirmed: 'medium-score-confirmed',
-    marketReactionConfirmed: 'market-reaction-confirmed',
-    restartInitialCompensated: 'restart-initial-compensated',
-    restartReviewCompensated: 'restart-review-compensated',
     // The module signal path's own reasons. Registered here because a code the panel cannot
     // translate is dropped on the way out — the timeline would then show a run with no reason at
     // all, which is exactly the "why did this not get analysed" question this list answers.
@@ -106,10 +86,7 @@ export const triggerStatusPolicy = Object.freeze({
     signalFreezeUnavailable: 'signal-freeze-unavailable'
   }),
   /** Reasons that describe a moment rather than a condition the gate keeps re-observing. */
-  oneOffReasonCodes: Object.freeze([
-    'manual-request', 'severity-confirmed', 'medium-score-confirmed', 'market-reaction-confirmed',
-    'restart-initial-compensated', 'restart-review-compensated'
-  ] as readonly string[]),
+  oneOffReasonCodes: Object.freeze(['manual-request'] as readonly string[]),
   /**
    * Keys this plan introduced, judged by the significance gate, plus the one historical key the
    * schedule replaced: `startup.refresh` was the 6-hour catch-up's key, and rows recorded under it
@@ -120,8 +97,6 @@ export const triggerStatusPolicy = Object.freeze({
    * unexplained" true for every other key.
    */
   explainableTriggerKeys: Object.freeze([...analysisTriggerSourcePolicy.gateEligibleTriggerKeys, 'startup.refresh']),
-  /** The item path's keys: judged by `analysisTriggerPolicy`, reported from its own ledger row. */
-  itemTriggerKeys: analysisTriggerSourcePolicy.itemTriggerKeys,
   manualTriggerKeys: ['manual.refresh', 'manual.initial'] as readonly string[]
 })
 
@@ -140,10 +115,9 @@ export function projectTriggerStatus(
   if (triggerStatusPolicy.manualTriggerKeys.includes(run.triggerKey)) {
     return withSlotOpen({ triggerKey: run.triggerKey, reasonCode: triggerStatusPolicy.explainableReasonCodes.manualRequest, decidedAt: run.queuedAt }, run, timeZone)
   }
-  // Gate keys and item keys are both explainable, each from its own ledger rows: the gate writes
-  // them for the data-driven sources, `analysisTriggerPolicy` and the restart compensation write
-  // them for the item path.
-  if (!isExplainableTriggerKey(run.triggerKey) && !triggerStatusPolicy.itemTriggerKeys.includes(run.triggerKey)) return null
+  // Only registered keys are explainable, each from its own ledger rows: the gate writes them for
+  // the data-driven sources, the restart compensation writes its own for a re-dispatched run.
+  if (!isExplainableTriggerKey(run.triggerKey)) return null
   const decidedBy = run.completedAt ?? run.queuedAt
   const explainable = (rows ?? []).filter(row =>
     row.triggerKey === run.triggerKey &&
@@ -152,7 +126,7 @@ export function projectTriggerStatus(
     row.createdAt <= decidedBy)
   if (explainable.length === 0) return null
   // A decision that names this run outranks a same-key decision that merely precedes it in time:
-  // that is what tells a restart compensation apart from an item that crossed the threshold.
+  // that is what tells a restart compensation apart from a decision that happened to land first.
   const forThisRun = explainable.filter(row => row.analysisRunId === run.id)
   const candidates = forThisRun.length > 0 ? forThisRun : explainable.filter(row => !row.analysisRunId)
   if (candidates.length === 0) return null

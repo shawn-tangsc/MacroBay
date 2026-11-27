@@ -4,7 +4,6 @@ import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notifica
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
-import { GROUP_MARKET_ANALYSIS_CHANGE_JOB } from './service/intelligence/jobs/marketAnalysisJobIds'
 import {
   notificationEventBodyKey,
   notificationEventReasonKey,
@@ -254,17 +253,7 @@ export const marketIntelligenceProductManifest = {
    * 本产品**消费**的话题（`MI-11-R22` A1）。运行时从这里读，不再手写第二份数组——
    * 声明与实现因此不可能漂移。话题本身必须出现在本 manifest 的 `eventTopics` 里（生成期守卫）。
    */
-  eventConsumers: [
-    {
-      id: 'market-intelligence.market-analysis-trigger',
-      topics: [
-        INTELLIGENCE_EVENT_TOPICS.itemCreated,
-        INTELLIGENCE_EVENT_TOPICS.impactCreated,
-        INTELLIGENCE_EVENT_TOPICS.sentimentUpdated
-      ],
-      handlerId: GROUP_MARKET_ANALYSIS_CHANGE_JOB
-    }
-  ],
+  eventConsumers: [],
   /**
    * 通知事件声明（契约 §3）。**只声明「这条事件存不存在、能不能发、怎么去重」**，
    * 不声明怎么触发（触发点在运行时，节奏由产品另定）；批准档位在平台批准表里，这里只写申请。

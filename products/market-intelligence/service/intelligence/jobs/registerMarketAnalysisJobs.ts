@@ -1,12 +1,12 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import {
   ANALYSIS_SESSION_SLOTS_JOB,
-  FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, GROUP_MARKET_ANALYSIS_CHANGE_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
+  FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB,
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
-import { analysisTriggerPolicy } from '../analysis/analysisTriggerPolicy'
-import { analysisTriggerSourcePolicy, isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
+import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 
 export const marketAnalysisJobPolicy = Object.freeze({
   productId: 'market-intelligence',
@@ -22,13 +22,14 @@ export const marketAnalysisJobPolicy = Object.freeze({
    * 收尸的节拍。运行作业自己的预算是 10 分钟，模型调用 240 秒一次；5 分钟一次清点既能在
    * 读者放弃之前把陈尸判掉，也不会让作业表被它占满。
    */
-  stalledSweepIntervalMs: 5 * 60_000
+  stalledSweepIntervalMs: 5 * 60_000,
+  /** 预测结算的节拍：5 分钟一次清点到期的预测。 */
+  verificationIntervalMs: 5 * 60 * 1_000
 })
 
 type StageResult = Readonly<Record<string, unknown>>
 type Stage = (payload: unknown, context: JobContext) => Promise<StageResult | void>
 type Dependencies = Readonly<{
-  groupChange: Stage
   freezeSnapshot: Stage
   runAnalysis: Stage
   verifyPredictions: Stage
@@ -49,32 +50,22 @@ type Dependencies = Readonly<{
 const canonicalUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
 export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
-  jobRuntime.registerHandler(GROUP_MARKET_ANALYSIS_CHANGE_JOB, async (payload, context) => {
-    assertPayload(payload, ['changeId', 'eventRef'])
-    const result = await deps.groupChange(payload, context)
-    if (!result || result.shouldFreeze !== true) return
-    // The attempt's ledger row id travels with the freeze work: the gate rewrites that row when it
-    // refuses the attempt, so a refused attempt stops counting as a spent model call.
-    const attemptLedgerId = typeof result.attemptLedgerId === 'string' ? result.attemptLedgerId : undefined
-    // 主触发条目跟着冻结工作走：它要在冻结时按条目身份补进快照（R37 §1），而冻结作业只收到这袋字段。
-    const triggeredItemId = typeof result.triggeredItemId === 'string' ? result.triggeredItemId : undefined
-    await enqueue(jobRuntime, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, {
-      analysisKind: 'market',
-      eventGroupId: result.eventGroupId, triggerKey: result.triggerKey, analysisPhase: result.analysisPhase, asOf: result.asOf,
-      ...(attemptLedgerId ? { attemptLedgerId } : {}), ...(triggeredItemId ? { triggeredItemId } : {})
-    }, `freeze:${String(result.eventGroupId)}`)
-  })
   jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async (payload, context) => {
     assertPayload(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf'], ['attemptLedgerId', 'triggeredItemId', 'analysisKind'])
+    // 冻结入口只认登记过的触发来源：日历、盘口定时、读者手动（含按条解读），以及**这一笔还没删的**模块信号。
+    // 这不是开关，是 fail-closed 的闸门：以后接回一个触发（比如条目键）却忘了在这里登记，
+    // 跑到冻结这一步就红，而不是悄悄产出一条没人能解释的运行。等模块信号那一笔删完，
+    // `isSignalTriggerKey` 这一行也要一起删。
+    assertRegisteredTriggerKey(payload.triggerKey as string)
     // The trigger line owns the attempt row; without its id a later refusal cannot be recorded
     // against that attempt, so the work is refused rather than run and counted unmarked. Enforced
     // at the payload boundary so no caller can enqueue this work without the id it needs.
     // `assertPayload` proved both fields are strings when present.
     const attemptTriggerKey = payload.triggerKey as string
-    // Item keys and module signals both write their attempt row before the freeze; without its id a
-    // refusal cannot be recorded against that attempt, so the work is refused instead of running and
-    // counting unmarked. Calendar keys have no attempt row and keep their own decision path.
-    const ownsAttemptRow = (analysisTriggerSourcePolicy.itemTriggerKeys as readonly string[]).includes(attemptTriggerKey) || isSignalTriggerKey(attemptTriggerKey)
+    // Module signals write their attempt row before the freeze; without its id a refusal cannot be
+    // recorded against that attempt, so the work is refused instead of running and counting unmarked.
+    // Calendar, session-slot and manual keys have no attempt row and keep their own decision path.
+    const ownsAttemptRow = isSignalTriggerKey(attemptTriggerKey)
     if (ownsAttemptRow && typeof payload.attemptLedgerId !== 'string') {
       throw new Error('analysis-missing-attempt-ledger-row')
     }
@@ -132,7 +123,7 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     id: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
     handlerId: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, title: 'Verify market analysis predictions',
     audience: 'user' as const,
-    trigger: { kind: 'interval', intervalMs: analysisTriggerPolicy.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
+    trigger: { kind: 'interval', intervalMs: marketAnalysisJobPolicy.verificationIntervalMs, anchor: 'lastComplete' }, payload: {}
   } as const
   const sessionSlotDefinition = {
     id: ANALYSIS_SESSION_SLOTS_JOB, owner: 'product', productId: marketAnalysisJobPolicy.productId,
@@ -226,10 +217,21 @@ function assertPayload(value: unknown, requiredStrings: readonly string[], optio
   if (Object.keys(payload).some(key => !allowed.includes(key)) || wrongShape) throw new Error('analysis-invalid-job-payload')
 }
 
+/** 冻结入口认的触发来源。新增一类必须同时改这里，否则跑到冻结就红。 */
+function assertRegisteredTriggerKey(triggerKey: string): void {
+  if (triggerKey === 'calendar.refresh') return
+  if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') return
+  // 舆情保留的那一半：读者按条解读，它只产 2–3 句话的解读，不是自动分析。
+  if (triggerKey === 'news.manual') return
+  if (isScheduledSlotTriggerKey(triggerKey)) return
+  // 模块信号这一笔还在：它自己写尝试行、自己入队。删信号那一笔把这一行也删掉。
+  if (isSignalTriggerKey(triggerKey)) return
+  throw new Error('analysis-trigger-key-unregistered')
+}
+
 function redactMarketAnalysisPayload(handlerId: string, value: unknown): unknown {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const payload = value as Record<string, unknown>
-  if (handlerId === GROUP_MARKET_ANALYSIS_CHANGE_JOB) return pickStrings(payload, ['changeId', 'eventRef'])
   if (handlerId === FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB) return pickStrings(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf', 'attemptLedgerId'])
   if (handlerId === RUN_MARKET_ANALYSIS_JOB) return pickStrings(payload, ['analysisRunId', 'significanceSignals'])
   if (handlerId === VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB) return pickStrings(payload, ['asOf'])

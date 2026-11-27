@@ -64,7 +64,7 @@ it('records a skip for a same-value refresh and builds no context', async () => 
 })
 
 it('lets the item and manual keys through untouched, recording nothing', async () => {
-  for (const triggerKey of ['macro.actual.first-confirmed', 'market-reaction.15m', 'manual.refresh', 'unknown.key']) {
+  for (const triggerKey of ['signal.open-interest.oi-liquidation-proxy', 'signal.etf-flows.three-day-outflow', 'manual.refresh', 'unknown.key']) {
     const { instance, recordDecision, queryMacroRoute } = gate()
     const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey, asOf, previousSnapshot: snapshot('3.1%') })
     expect(outcome).toMatchObject({ decision: 'queued', reasonCode: null, route: null })
@@ -179,7 +179,7 @@ it('tells the reader when the day quota refused the run, and carries the pair th
     notifyQuotaExhausted
   })
   const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'macro.actual.first-confirmed', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-8'
+    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-8'
   })
   expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
   expect(notifyQuotaExhausted).toHaveBeenCalledTimes(1)
@@ -194,7 +194,7 @@ it('tells the notice it was the global ceiling, not this line, that refused', as
     notifyQuotaExhausted
   })
   const outcome = await instance.evaluate({
-    eventGroupId: 'mi-eg-1', triggerKey: 'macro.actual.first-confirmed', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-9'
+    eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-ledger-9'
   })
   expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'global-day-budget-exhausted', dailyQuota: { used: 60, limit: 60 } })
   expect(notifyQuotaExhausted).toHaveBeenCalledWith({ used: 60, limit: 60, occurredAt: asOf, scope: { kind: 'global' } })
@@ -216,7 +216,7 @@ it('stays silent for an hourly refusal: the day is not used up', async () => {
     countRuns: () => ({ hourRuns: 12, dayRuns: 12, eventRunsToday: 12, eventRunsThisHour: 12, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
     notifyQuotaExhausted
   })
-  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'macro.actual.first-confirmed', asOf, previousSnapshot: snapshot('3.1%') })
+  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: snapshot('3.1%') })
   expect(outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
   expect(notifyQuotaExhausted).not.toHaveBeenCalled()
 })

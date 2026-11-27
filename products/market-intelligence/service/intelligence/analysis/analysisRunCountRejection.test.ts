@@ -53,12 +53,12 @@ describe('analysis run counting over refused attempts', () => {
     const { repository, advance, attempt, rows, counts } = harness()
     advance(at)
     for (let index = 1; index <= 12; index += 1) {
-      const { outcome } = await attempt('macro.actual.first-confirmed', `a${index}`)
+      const { outcome } = await attempt('signal.open-interest.oi-liquidation-proxy', `a${index}`)
       expect(outcome).toMatchObject({ decision: 'queued' })
     }
     expect(counts()).toMatchObject({ eventRunsToday: 12, eventRunsThisHour: 12, dayRuns: 12 })
 
-    const refused = await attempt('macro.actual.first-confirmed', 'a13')
+    const refused = await attempt('signal.open-interest.oi-liquidation-proxy', 'a13')
     expect(refused.outcome).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
     // The refusal rewrote the attempt's own row; a second row would have charged thirteen.
     expect(counts()).toMatchObject({ eventRunsToday: 12, dayRuns: 12 })
@@ -76,7 +76,7 @@ describe('analysis run counting over refused attempts', () => {
     for (const hour of hours) {
       advance(hour)
       for (let slot = 0; slot < 12; slot += 1) {
-        const { outcome } = await attempt('macro.actual.first-confirmed', `h${index++}`)
+        const { outcome } = await attempt('signal.open-interest.oi-liquidation-proxy', `h${index++}`)
         expect(outcome).toMatchObject({ decision: 'queued' })
       }
       expect(counts(hour).eventRunsToday % 12).toBe(0)
@@ -84,7 +84,7 @@ describe('analysis run counting over refused attempts', () => {
     expect(counts(hours.at(-1)!).eventRunsToday).toBe(48)
 
     advance('2026-10-09T12:05:00.000Z')
-    const refused = await attempt('macro.actual.first-confirmed', 'day-cap')
+    const refused = await attempt('signal.open-interest.oi-liquidation-proxy', 'day-cap')
     expect(refused.outcome).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
     expect(counts().eventRunsToday).toBe(48)
     repository.close()
@@ -95,7 +95,7 @@ describe('analysis run counting over refused attempts', () => {
     let index = 0
     for (const hour of ['2026-10-09T08:05:00.000Z', '2026-10-09T09:05:00.000Z', '2026-10-09T10:05:00.000Z', '2026-10-09T11:05:00.000Z']) {
       advance(hour)
-      for (let slot = 0; slot < 12; slot += 1) await attempt('macro.actual.first-confirmed', `e${index++}`)
+      for (let slot = 0; slot < 12; slot += 1) await attempt('signal.open-interest.oi-liquidation-proxy', `e${index++}`)
     }
     // A full event day: the calendar line has still spent nothing, which is the whole point.
     expect(counts()).toMatchObject({ eventRunsToday: 48, calendarRunsToday: 0 })

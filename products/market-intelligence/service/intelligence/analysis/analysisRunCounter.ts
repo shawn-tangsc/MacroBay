@@ -5,11 +5,11 @@ import { analysisRunLineOf, analysisTriggerSourcePolicy } from './analysisTrigge
  * Counts the automatic runs the budget is spent on.
  *
  * Counted from trigger-ledger decisions rather than from runs, because a decision row is what
- * "we spent a model call for this" means and its `created_at` is immutable. Restart
- * compensation is excluded: `recover()` re-enqueues runs for work that was already budgeted,
- * and letting those consume the quota would let a restart eat the session slots' reserve.
- * The exclusion keys off the reason-code prefix, which survives the ledger's upsert because
- * every `recover()` decision is `restart-*`.
+ * "we spent a model call for this" means and its `created_at` is immutable. `restart-*`
+ * compensation rows are excluded: `recover()` used to re-enqueue runs for work that was already
+ * budgeted, and letting those consume the quota would let a restart eat the session slots'
+ * reserve. That producer is gone (2026-11-27, the item-triggered entry was deleted), so the
+ * exclusion now only keeps **historical** rows from being charged a second time.
  *
  * A row that says `queued` therefore means "this attempt was finally allowed": the trigger line
  * writes its row before the significance gate sees it, and a refusal later flips that same row to
@@ -25,7 +25,7 @@ export type AnalysisRunCounts = Readonly<{
   /** Every delivery in the window, the session slots included. */
   hourRuns: number
   dayRuns: number
-  /** The item line: two registered trigger keys, day and trailing hour. */
+  /** The event line: module-signal keys, day and trailing hour. */
   eventRunsToday: number
   eventRunsThisHour: number
   /** The calendar line: every other data-driven key, day and trailing hour. */

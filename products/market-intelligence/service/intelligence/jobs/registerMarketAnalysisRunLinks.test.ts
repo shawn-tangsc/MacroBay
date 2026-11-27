@@ -59,13 +59,13 @@ describe('market analysis run links', () => {
       }
       runtime.repository.appendEventGroup(group)
       const ledgerId = runtime.repository.appendTriggerLedger({
-        id: 'mi-ledger-links', eventGroupId: group.id, triggerKey: 'macro.actual.first-confirmed', changeHash: 'change-hash',
+        id: 'mi-ledger-links', eventGroupId: group.id, triggerKey: 'manual.initial', changeHash: 'change-hash',
         decision: 'queued', reasonCode: 'severity-confirmed', snapshotHash: null, analysisRunId: null, createdAt: asOf
       })
       expect(ledgerId).toBe('mi-ledger-links')
 
       await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({
-        eventGroupId: group.id, triggerKey: 'macro.actual.first-confirmed', analysisPhase: 'initial', asOf, attemptLedgerId: ledgerId
+        eventGroupId: group.id, triggerKey: 'manual.initial', analysisPhase: 'initial', asOf, attemptLedgerId: ledgerId
       }, { jobRunId: 'job-freeze', signal: new AbortController().signal, log: vi.fn(async () => undefined), progress: vi.fn(async () => undefined) })
 
       const [run] = runtime.repository.listRuns()

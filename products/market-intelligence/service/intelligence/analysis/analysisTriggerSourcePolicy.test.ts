@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
-  isGateTimestamp, isSignalTriggerKey, phaseForNewTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
+  isSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
 } from './analysisTriggerSourcePolicy'
 
 it('maps every caller to the trigger key that says who asked', () => {
@@ -15,9 +15,6 @@ it('maps every caller to the trigger key that says who asked', () => {
   expect(() => resolveTriggerKey('session-slot', 'refresh')).toThrowError('analysis-invalid-request')
   expect(resolveTriggerKey('manual', 'refresh')).toBe('manual.refresh')
   expect(resolveTriggerKey('manual', 'initial')).toBe('manual.initial')
-  // The item line's keys stay owned by analysisTriggerPolicy.decide.
-  expect(resolveTriggerKey('item-change', 'refresh')).toBe('market-reaction.15m')
-  expect(resolveTriggerKey('item-change', 'initial')).toBe('macro.actual.first-confirmed')
 })
 
 it('declares a source for every trigger key it can produce', () => {
@@ -30,7 +27,7 @@ it('declares a source for every trigger key it can produce', () => {
       expect(key).toContain('.')
     }
   }
-  expect(analysisTriggerSources).toHaveLength(4)
+  expect(analysisTriggerSources).toHaveLength(3)
   // Every slot key has a source that produces it, and no source produces a key twice.
   expect(analysisTriggerSourcePolicy.gateEligibleTriggerKeys).toContain('schedule.asia.open')
   expect(analysisTriggerSourcePolicy.gateEligibleTriggerKeys).toContain('schedule.europe.open')
@@ -40,7 +37,7 @@ it('declares a source for every trigger key it can produce', () => {
 it('exempts only the manual triggers, and fails closed for anything unknown', () => {
   expect(isGateExempt('manual.refresh')).toBe(true)
   expect(isGateExempt('manual.initial')).toBe(true)
-  for (const key of ['calendar.refresh', 'schedule.asia.open', 'schedule.us.open', 'macro.actual.first-confirmed', 'market-reaction.15m', 'something.else']) {
+  for (const key of ['calendar.refresh', 'schedule.asia.open', 'schedule.us.open', 'something.else']) {
     expect(isGateExempt(key)).toBe(false)
   }
 })
@@ -51,7 +48,7 @@ it('judges the calendar trigger and every session slot, and passes everything el
   // The 6-hour startup catch-up this key served is gone: the slot tick owns that job now, and it
   // asks about the opens instead of "the newest conclusion is old".
   expect(isGateEligible('startup.refresh')).toBe(false)
-  // The item path was already judged by analysisTriggerPolicy; manual is exempt.
+  // Manual is exempt; the item-triggered entry is gone, so its two keys are no longer registered.
   for (const key of ['macro.actual.first-confirmed', 'market-reaction.15m', 'manual.refresh', 'manual.initial', 'unknown.key']) {
     expect(isGateEligible(key)).toBe(false)
   }
@@ -76,27 +73,12 @@ it('spends the event line for a signal and leaves the calendar line alone', () =
   // the calendar's nine a day, and nothing in the panel would say why the calendar stopped.
   for (const key of ['signal.open-interest.oi-liquidation-proxy', 'signal.etf-flows.three-day-outflow']) {
     expect(analysisRunLineOf(key)).toBe('event')
-    expect(phaseForNewTriggerKey(key)).toBe('correction')
   }
   expect(analysisRunLineOf('calendar.refresh')).toBe('calendar')
   expect(analysisRunLineOf('schedule.asia.open')).toBe('scheduled')
-  expect(analysisRunLineOf('macro.actual.first-confirmed')).toBe('event')
-  // An unregistered key keeps the strict default.
+  // The item line's keys no longer exist: an unregistered key keeps the strict default.
+  expect(analysisRunLineOf('macro.actual.first-confirmed')).toBe('calendar')
   expect(analysisRunLineOf('future.unknown.key')).toBe('calendar')
-})
-
-it('gives the new keys a phase that cannot disturb the item path', () => {
-  for (const key of analysisTriggerSourcePolicy.gateEligibleTriggerKeys) expect(phaseForNewTriggerKey(key)).toBe('correction')
-  // Existing keys keep today's mapping, so manual/restart rows still feed the item cooldown.
-  for (const key of ['manual.refresh', 'manual.initial', 'macro.actual.first-confirmed', 'market-reaction.15m']) {
-    expect(phaseForNewTriggerKey(key)).toBe('initial')
-  }
-})
-
-it('accepts only canonical instants as a gate timestamp', () => {
-  expect(isGateTimestamp(null)).toBe(true)
-  expect(isGateTimestamp('2026-10-09T00:00:00.000Z')).toBe(true)
-  for (const value of ['', '2026-10-09', '2026-10-09T00:00:00Z', 'not-a-time']) expect(isGateTimestamp(value)).toBe(false)
 })
 
 it('keeps the policy free of anonymous values', () => {

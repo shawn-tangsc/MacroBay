@@ -193,7 +193,6 @@ export function createIntelligenceRuntimes(input: {
     jobRuntime,
     // 开盘时刻按设置的读者时区换算（唯一提供者）。
     timeZone: timeZone,
-    eventBusRuntime: hooks?.eventBusRuntime,
     pipeline,
     publicQueryService,
     structuredModelInvocation,

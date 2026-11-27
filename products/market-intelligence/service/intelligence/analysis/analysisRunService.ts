@@ -130,8 +130,6 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
         }
       }
       const activeRuns = groupRuns.filter(run => !retiredNewsRuns.has(run.id) && (run.status === 'queued' || run.status === 'running') && run.snapshotId === latest.id && run.snapshotHash === latest.snapshotHash)
-      const hasSuccessfulInitial = groupRuns.some(run => run.analysisPhase === 'initial' && run.status === 'succeeded')
-      const initialPending = activeRuns.some(run => run.analysisPhase === 'initial')
       const initialAge = Date.parse(deps.now()) - Date.parse(latest.createdAt)
       const withinRestartWindow = Number.isFinite(initialAge) && initialAge <= analysisRunPolicy.restartInitialWindowMs
       // A run pointing at the active snapshot must be either claimed by a job or expired.
@@ -148,22 +146,6 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
         if (!deps.repository.updateRunStatus({ id: run.id, status: 'stale', failureCode: 'restart-expired', failureDetailCode: 'restart-expired', completedAt: deps.now() })) continue
         recordDecision({ eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: run.snapshotHash, decision: 'skipped', reasonCode: 'restart-expired', snapshotHash: latest.snapshotHash, analysisRunId: run.id })
         stale.push(run.id)
-      }
-      // 新闻组不补市场运行：它的组只为按条解读存在（R39）。
-      if (!newsTriggeredGroup && !hasSuccessfulInitial && !initialPending && withinRestartWindow) {
-        const result = enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: latest.id, snapshotHash: latest.snapshotHash, analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', model })
-        if (result.created) {
-          recordDecision({ eventGroupId: group.id, triggerKey: result.run.triggerKey, changeHash: latest.snapshotHash, decision: 'queued', reasonCode: 'restart-initial-compensated', snapshotHash: latest.snapshotHash, analysisRunId: result.run.id })
-          dispatch.push({ analysisRunId: result.run.id, eventGroupId: group.id })
-        }
-      }
-      const reviewPending = activeRuns.some(run => run.analysisPhase === 'review')
-      if (!newsTriggeredGroup && group.reviewCount < 2 && !reviewPending && Number.isFinite(Date.parse(group.reviewDeadlineAt)) && Date.parse(deps.now()) <= Date.parse(group.reviewDeadlineAt) && hasSuccessfulInitial) {
-        const result = enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: latest.id, snapshotHash: latest.snapshotHash, analysisPhase: 'review', triggerKey: 'market-reaction.15m', model })
-        if (result.created) {
-          recordDecision({ eventGroupId: group.id, triggerKey: result.run.triggerKey, changeHash: latest.snapshotHash, decision: 'queued', reasonCode: 'restart-review-compensated', snapshotHash: latest.snapshotHash, analysisRunId: result.run.id })
-          dispatch.push({ analysisRunId: result.run.id, eventGroupId: group.id })
-        }
       }
     }
     return { failed, stale, dispatch }

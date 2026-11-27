@@ -1,14 +1,13 @@
-import { isMarketAnalysisCanonicalUtc, type AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
+import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
 
 /**
  * Which caller asked for this analysis, and what that means for the significance gate.
  *
- * The freeze job is a shared path: item-driven work (already judged by
- * `analysisTriggerPolicy`), manual refreshes (a human asked) and the automatic sources all
- * arrive there. Before this policy the payload carried a single `manual.refresh` key
- * regardless of caller, so "the reader asked for it" and "the refresher noticed something"
- * were indistinguishable at the only place where the decision can be made.
+ * The freeze job is a shared path: manual refreshes (a human asked), the session opens and the
+ * calendar all arrive there. Before this policy the payload carried a single `manual.refresh` key
+ * regardless of caller, so "the reader asked for it" and "the refresher noticed something" were
+ * indistinguishable at the only place where the decision can be made.
  *
  * Trigger keys ride the existing `triggerKey` payload field (already whitelisted for the
  * freeze job) instead of adding a field: `assertPayload` rejects unknown keys outright.
@@ -33,19 +32,23 @@ export const analysisTriggerSourcePolicy = Object.freeze({
    */
   /** `signal.<moduleId>.<ruleId>`, both kebab tokens: exactly two segments, no third. */
   signalTriggerKeyPattern: /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/,
-  gateExemptTriggerKeys: ['manual.refresh', 'manual.initial', 'news.manual'] as readonly string[],
-  itemTriggerKeys: ['macro.actual.first-confirmed', 'market-reaction.15m'] as readonly string[],
-  correctionPhase: 'correction' as AnalysisPhase,
-  defaultPhase: 'initial' as AnalysisPhase
+  gateExemptTriggerKeys: ['manual.refresh', 'manual.initial', 'news.manual'] as readonly string[]
 })
 
-export type AnalysisTriggerSource = 'calendar-refresh' | 'item-change' | 'session-slot' | 'manual'
+/**
+ * Phase for a trigger key the gate judges. Gate-eligible keys (the calendar and the opens) are
+ * corrections to an existing read; everything else is the first pass.
+ */
+export function phaseForNewTriggerKey(triggerKey: string): AnalysisPhase {
+  return isGateEligible(triggerKey) ? 'correction' : 'initial'
+}
 
-export const analysisTriggerSources: readonly AnalysisTriggerSource[] = ['calendar-refresh', 'item-change', 'session-slot', 'manual']
+export type AnalysisTriggerSource = 'calendar-refresh' | 'session-slot' | 'manual'
+
+export const analysisTriggerSources: readonly AnalysisTriggerSource[] = ['calendar-refresh', 'session-slot', 'manual']
 
 /**
- * Maps a caller to its trigger key. `item-change` keeps the keys that
- * `analysisTriggerPolicy.decide` already produces, so this policy does not own them.
+ * Maps a caller to its trigger key.
  *
  * `session-slot` needs the slot it is serving: one key per open, so the ledger, the budget's
  * reserved line and the reader's "why did this run" all name the open instead of a generic clock.
@@ -56,8 +59,7 @@ export function resolveTriggerKey(source: AnalysisTriggerSource, mode: 'initial'
     if (!slot) throw new Error('analysis-invalid-request')
     return triggerKeyForSlot(slot)
   }
-  if (source === 'manual') return mode === 'refresh' ? 'manual.refresh' : 'manual.initial'
-  return mode === 'refresh' ? 'market-reaction.15m' : 'macro.actual.first-confirmed'
+  return mode === 'refresh' ? 'manual.refresh' : 'manual.initial'
 }
 
 /** A human asked for this run: no significance, interval or budget limit applies. */
@@ -87,20 +89,13 @@ export function isSignalTriggerKey(triggerKey: string): boolean {
 }
 
 /**
- * Phase for the trigger keys this plan introduces. Existing keys keep today's mapping, so
- * `manual.*` rows continue to feed the item path's phase cooldown exactly as before.
- */
-export function phaseForNewTriggerKey(triggerKey: string): AnalysisPhase {
-  return isGateEligible(triggerKey) ? analysisTriggerSourcePolicy.correctionPhase : analysisTriggerSourcePolicy.defaultPhase
-}
-
 /**
  * Which budget line a delivery belongs to. One function, so the day and the hour and the quota
  * cannot disagree about the same attempt:
  *
  * - `scheduled` — the three session opens, which carry their own daily reserve.
- * - `event` — the item line's two keys, registered in `itemTriggerKeys`, plus every module signal
- *   (`signal.*`), which shares that allowance rather than the calendar's.
+ * - `event` — every module signal (`signal.*`), which shares that allowance rather than the
+ *   calendar's.
  * - `calendar` — everything else, including any future key. The default is the stricter line:
  *   a new source must be registered explicitly to get the event line's larger allowance.
  */
@@ -111,10 +106,6 @@ export function analysisRunLineOf(triggerKey: string): AnalysisRunLine {
   if (triggerKey === 'news.manual') return 'news'
   if (isScheduledSlotTriggerKey(triggerKey)) return 'scheduled'
   if (isSignalTriggerKey(triggerKey)) return 'event'
-  return (analysisTriggerSourcePolicy.itemTriggerKeys as readonly string[]).includes(triggerKey) ? 'event' : 'calendar'
+  return 'calendar'
 }
 
-/** Kept next to the policy so a caller cannot smuggle a malformed `asOf` past the gate. */
-export function isGateTimestamp(value: string | null): boolean {
-  return value === null || (isMarketAnalysisCanonicalUtc(value) && Number.isFinite(Date.parse(value)))
-}

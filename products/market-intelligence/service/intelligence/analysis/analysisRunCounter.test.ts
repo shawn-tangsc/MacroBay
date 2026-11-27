@@ -58,7 +58,7 @@ it('ignores skips, other days, and restart compensation', () => {
       row({ decision: 'skipped', reasonCode: 'interval-active' }),
       row({ createdAt: '2026-10-08T12:00:00.000Z' }),
       row({ reasonCode: 'restart-initial-compensated' }),
-      row({ reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }),
+      row({ reasonCode: 'restart-review-compensated', triggerKey: 'signal.etf-flows.three-day-outflow' }),
       row({ createdAt: '2026-10-09T13:00:00.000Z' })
     ]
   }), now)
@@ -96,9 +96,9 @@ it('counts a delivered signal and a delivered item change on the event line', ()
   const counts = countAnalysisRuns(repository({
     a: [
       row({ triggerKey: 'signal.open-interest.rule-1', reasonCode: 'signal-high-triggered' }),
-      row({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'severity-confirmed' })
+      row({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', reasonCode: 'severity-confirmed' })
     ],
-    b: [row({ id: 'mi-ledger-row-2', triggerKey: 'market-reaction.15m', reasonCode: 'market-reaction-confirmed' })]
+    b: [row({ id: 'mi-ledger-row-2', triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'market-reaction-confirmed' })]
   }), now)
   expect(counts.eventRunsToday).toBe(3)
   expect(counts.eventRunsThisHour).toBe(3)

@@ -27,7 +27,7 @@ import { getIntelligenceModule, resetIntelligenceModuleForTests, type Intelligen
 import type { CapitalConditionsPlatformFetch } from './capital-conditions/capitalConditionsHttpClient'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
-import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, GROUP_MARKET_ANALYSIS_CHANGE_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
+import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
 import { access } from 'node:fs/promises'
 
 /** The module now requires its platform hooks on the first call; the mocked net.fetch stands in. */
@@ -68,7 +68,6 @@ describe('intelligence module calendar evidence composition', () => {
     expect(jobRuntime.listSchedules().map(definition => definition.id)).toEqual(expect.arrayContaining([
       RECOVER_MARKET_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
     ]))
-    expect(jobRuntime.listRuns({ handlerId: GROUP_MARKET_ANALYSIS_CHANGE_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: RUN_MARKET_ANALYSIS_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB })).toHaveLength(1)

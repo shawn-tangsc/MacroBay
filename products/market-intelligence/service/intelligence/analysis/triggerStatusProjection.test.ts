@@ -72,25 +72,26 @@ it('never borrows another key\u2019s decision, and never one made after the run 
   expect(projectTriggerStatus([row({ createdAt: '2026-10-09T13:00:00.000Z', reasonCode: 'interval-active' })], run(), TIME_ZONE)).toBeNull()
 })
 
-it('explains an item-path run from its own decision', () => {
+it('says nothing for a retired item-path run, even when its decision row is still in the ledger', () => {
+  // 2026-11-27：条目触发整条删掉，它的两个键不再可解释。历史行还躺在账本里，但时间轴
+  // 不再给这类运行配一句「为什么」——那会让人以为这条路还在跑。
   const itemRun = run({ triggerKey: 'macro.actual.first-confirmed', queuedAt: '2026-10-13T15:14:03.000Z', completedAt: '2026-10-13T15:14:48.000Z' })
   expect(projectTriggerStatus([row({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'severity-confirmed', decision: 'queued', createdAt: '2026-10-13T15:14:03.000Z' })], itemRun, TIME_ZONE))
-    .toEqual({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'severity-confirmed', decidedAt: '2026-10-13T15:14:03.000Z' })
+    .toBeNull()
   const reviewRun = run({ triggerKey: 'market-reaction.15m', queuedAt: '2026-10-13T15:14:03.000Z', completedAt: '2026-10-13T15:14:48.000Z' })
   expect(projectTriggerStatus([row({ triggerKey: 'market-reaction.15m', reasonCode: 'market-reaction-confirmed', decision: 'queued', createdAt: '2026-10-13T15:14:03.000Z' })], reviewRun, TIME_ZONE))
-    .toMatchObject({ reasonCode: 'market-reaction-confirmed' })
+    .toBeNull()
 })
 
-it('prefers the decision that names this run, which is how a restart compensation is told apart from an item', () => {
-  // The published row a reader could not explain: an initial run the recovery pass compensated,
-  // sitting next to an older item decision for the same trigger key.
-  const itemRun = run({ id: 'mi-ar-67947ded', triggerKey: 'macro.actual.first-confirmed', queuedAt: '2026-10-13T15:14:03.000Z', completedAt: '2026-10-13T15:14:48.000Z' })
+it('prefers the decision that names this run over one that merely precedes it in time', () => {
+  // Same key, two decisions: only the one carrying this run's id caused it.
+  const calendarRun = run({ id: 'mi-ar-67947ded', triggerKey: 'calendar.refresh', queuedAt: '2026-10-13T15:14:03.000Z', completedAt: '2026-10-13T15:14:48.000Z' })
   const ledger = [
-    row({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'severity-confirmed', decision: 'queued', createdAt: '2026-10-09T15:15:38.000Z', analysisRunId: null }),
-    row({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'restart-initial-compensated', decision: 'queued', createdAt: '2026-10-13T15:14:03.000Z', analysisRunId: 'mi-ar-67947ded' })
+    row({ triggerKey: 'calendar.refresh', reasonCode: 'calendar-unavailable', decision: 'skipped', createdAt: '2026-10-09T15:15:38.000Z', analysisRunId: null }),
+    row({ triggerKey: 'calendar.refresh', reasonCode: 'significance-confirmed', decision: 'queued', createdAt: '2026-10-13T15:14:03.000Z', analysisRunId: 'mi-ar-67947ded' })
   ]
-  expect(projectTriggerStatus(ledger, itemRun, TIME_ZONE))
-    .toEqual({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'restart-initial-compensated', decidedAt: '2026-10-13T15:14:03.000Z' })
+  expect(projectTriggerStatus(ledger, calendarRun, TIME_ZONE))
+    .toEqual({ triggerKey: 'calendar.refresh', reasonCode: 'significance-confirmed', decidedAt: '2026-10-13T15:14:03.000Z' })
 })
 
 it('explains a module signal run from its own ledger row, by prefix', () => {
@@ -117,8 +118,8 @@ it('registers every reason a signal decision can carry, so the timeline can tran
   expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain('signal-budget-exhausted')
 })
 
-it('says nothing for an item run whose decision was never recorded', () => {
-  expect(projectTriggerStatus([row()], run({ triggerKey: 'macro.actual.first-confirmed' }), TIME_ZONE)).toBeNull()
+it('says nothing for a run whose trigger key is not registered', () => {
+  expect(projectTriggerStatus([row({ triggerKey: 'future.unknown.key' })], run({ triggerKey: 'future.unknown.key' }), TIME_ZONE)).toBeNull()
 })
 
 it('ignores codes the panel cannot translate rather than showing a raw token', () => {

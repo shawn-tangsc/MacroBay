@@ -30,6 +30,8 @@ export function createAnalysisChangeResolver(deps: Readonly<{
     .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
     .at(-2)
   const domain = resolveDomain(labels.dataDomain, item.sourceId)
+  // 认不出域就不决定：不建组、不排运行，也不猜成别的域——那正是 #125 的静默丢弃。
+  if (domain === undefined) return
   const verdict = isNewsSeveritySource(item.sourceId) ? readLatestNewsSentiment(deps.latestNewsSentiment, item.itemId, deps.now()) : undefined
   // 新闻还没判定时这里不决定、也不写账本行——理由见 `decideItemTriggerSeverity`。
   const decision = decideItemTriggerSeverity(item, verdict)

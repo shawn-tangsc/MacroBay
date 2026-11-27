@@ -12,7 +12,7 @@ const roomy: Omit<AnalysisBudgetInput, 'triggerKey'> = {
   scheduledRunsToday: 0
 }
 const calendar = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'calendar.refresh', ...roomy, ...overrides })
-const event = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'macro.actual.first-confirmed', ...roomy, ...overrides })
+const event = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', ...roomy, ...overrides })
 const slot = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'schedule.asia.open', ...roomy, ...overrides })
 const signal = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', ...roomy, ...overrides })
 

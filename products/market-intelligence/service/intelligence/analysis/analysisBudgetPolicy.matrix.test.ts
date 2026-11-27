@@ -17,7 +17,7 @@ import { analysisRunLineOf } from './analysisTriggerSourcePolicy'
  */
 
 const NOW = '2026-11-01T12:00:00.000Z'
-const EVENT_KEY = 'macro.actual.first-confirmed'
+const EVENT_KEY = 'signal.open-interest.oi-liquidation-proxy'
 const CALENDAR_KEY = 'calendar.refresh'
 const SLOT_KEY = 'schedule.asia.open'
 
