@@ -18,7 +18,15 @@ import { isRegisteredReleaseKey } from '../../../../contracts/macro/macroCalenda
  * A line is **solid once anything in its minute has been published** and **dashed while all of it is
  * still ahead**: the reader has to be able to tell "that dip was the CPI print" from "the CPI print is
  * in two hours", because only one of them explains a move that already happened.
+ *
+ * **期权到期也画**（用户 2026-11-27：「刚刚经历了期权到期，属于重要指标，应该在图上能看到」）。它不算
+ * 某个国家的数据发布——规则生成、每月最后一个周五 08:00 UTC 结算、`GLB`、`financial-event`、而且日历
+ * 不给它重要性等级——所以它不靠 `importance` 进来，靠 `kind: 'expiry'`。形状与发布线相同（同一条中性
+ * 竖线），名字由悬停给出；区别只在「什么时候算已发生」：它到点就发生，不等任何发布状态。
  */
+
+/** 期权到期的规范事件键（`evt.options-expiry`）：规则生成的月度到期。 */
+export const optionsExpiryEventNameKey = 'evt.options-expiry'
 export const crossAssetEventLinePolicy = Object.freeze({
   importance: 'high' as const,
   /** The plot carries this many lines at most, newest releases first; the rest are counted, not drawn. */
@@ -32,11 +40,14 @@ export type CrossAssetEventLineSource = Readonly<{
   /** Already resolved to the reader's language: this module never sees the calendar's own vocabulary. */
   title: string
   countryCode: string | null
-  importance: 'high' | 'medium' | 'low'
+  /** 期权到期没有重要性等级（日历那一列是空的），所以这里多一个 `unrated`，不假造一个档。 */
+  importance: 'high' | 'medium' | 'low' | 'unrated'
   eventType: 'economic-indicator' | 'financial-event' | 'central-bank-activity'
   lifecycleState: 'scheduled' | 'released' | 'cancelled'
   /** When to draw it: the release instant once published, the scheduled one while it is still ahead. */
   atMs: number
+  /** 期权到期是规则生成的，不靠重要性进来（见文件头那段）。 */
+  kind?: 'expiry'
   source: 'official' | 'market'
 }>
 
@@ -100,7 +111,8 @@ export function crossAssetEventLines(input: Readonly<{
   toMs: number
 }>): CrossAssetEventLinesResult {
   const inWindow = input.events.filter(event =>
-    event.importance === crossAssetEventLinePolicy.importance && event.atMs >= input.fromMs && event.atMs <= input.toMs)
+    (event.importance === crossAssetEventLinePolicy.importance || event.kind === 'expiry') &&
+    event.atMs >= input.fromMs && event.atMs <= input.toMs)
 
   // Dedupe first, inside each minute: the official report of an event and the aggregate report of the
   // same event are one line, and the official one is the one named — the source a reader can check.

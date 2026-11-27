@@ -510,6 +510,9 @@ mi: miText['zh-CN'],
               // 官方与 provider 同分钟、未能确认是同一条发布时的线上说明（设计 145 §8 B 的留痕）。
               eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留',
               eventsCollapsed: '已折叠 {count} 条事件',
+              // 期权到期的竖线名（用户 2026-11-27：到期也算重要事件，图上要看得到）。与 R46 那张到期卡的
+              // 月档标题同一个名字，用例对账——两处措辞分叉就是同一件事两个名字。
+              optionsExpiryLine: 'BTC/ETH 期权月度到期',
               readingMarket: 'BTC↔ETH 高相关 = 同涨同跌；真正有信息量的是它们与 QQQ/美元的相关性——那才说明驱动来自哪里。',
               readingEvent: '同一时刻横向对比 —— 美元涨、黄金跌、BTC 跟跌 = 贴现率驱动；黄金涨、BTC 跌 = BTC 在当风险资产交易。',
               // The row is named after the instrument that actually answers it, so a price and its name
@@ -2465,6 +2468,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               eventLine: 'Event',
               eventLineIdentityUnconfirmed: 'An official calendar release falls in the same minute; not confirmed to be the same event, so both names are kept',
               eventsCollapsed: '{count} events folded',
+              optionsExpiryLine: 'BTC/ETH options expiry (monthly)',
               readingMarket: 'BTC↔ETH move together; what carries information is how they move against QQQ and the dollar — that is what says where the driver comes from.',
               readingEvent: 'Read sideways at one instant: dollar up with gold down and BTC following = a discount-rate move; gold up with BTC down = BTC trading as the risk asset.',
               // The row is named after the instrument that actually answers it, so a price and its name

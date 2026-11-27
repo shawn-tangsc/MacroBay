@@ -89,6 +89,47 @@ describe('cross-asset event lines', () => {
     } finally { await rendered.unmount() }
   })
 
+  it('draws the monthly options expiry, named by the calendar vocabulary, solid once the moment has passed', async () => {
+    // 用户 2026-11-27：「刚刚经历了期权到期，属于重要指标，应该在图上能看到」。官方路线给的是概念键
+    // （`evt.options-expiry`）与一个空的重要性格；名字由面板补进竖线的词表，虚实按**时刻**判——
+    // 到期时刻已经过去（窗口结束 12:00，到期 08:00），所以是实线，不是「还没到」。
+    const rendered = await render({ calendar: page([calendarEvent({
+      eventKey: 'GLB.OPTIONS_EXPIRY.2026-10-01', titleKey: 'evt.options-expiry', countryCode: 'GLB',
+      importance: undefined, eventType: 'financial-event', lifecycleState: 'scheduled',
+      scheduledAt: '2026-10-01T08:00:00.000Z'
+    })]) })
+    try {
+      const line = rendered.host.querySelector<HTMLElement>('[data-event-line]')
+      expect(line).not.toBeNull()
+      expect(line?.dataset.published).toBe('true')
+      expect(line?.textContent).toBe(crossAssetText.optionsExpiryLine)
+      expect(line?.getAttribute('aria-label')).toContain(crossAssetText.optionsExpiryLine)
+    } finally { await rendered.unmount() }
+  })
+
+  it('draws the options expiry the market route reports, before its moment, dashed', async () => {
+    // 市场路线（读者那张日历上写「市场 · 未验证」的那一条）：标题由来源给，时刻还没到时是虚线。
+    const rendered = await render({
+      calendar: page([]),
+      // 只补这个模块读得到的字段：整页的其余必需字段（来源审计四元组等）与这条断言无关，按既有写法 cast。
+      readCalendarMonth: (async () => ({
+        events: [{
+          eventKey: 'evt.options-expiry:2026-10-01', title: '期权月度到期', countryCode: 'GLB',
+          eventType: 'financial-event', importance: undefined, eventNameKey: 'evt.options-expiry',
+          lifecycleState: 'scheduled', scheduledAt: '2026-10-01T08:00:00.000Z', source: 'market'
+        }],
+        sources: []
+      })) as never
+      // 读数截至 06:00：到期那一刻（08:00）还没到，所以这条线是虚线。
+    }, [{ ...snapshot, asOf: '2026-10-01T06:00:00.000Z' }])
+    try {
+      const line = rendered.host.querySelector<HTMLElement>('[data-event-line]')
+      expect(line).not.toBeNull()
+      expect(line?.dataset.published).toBe('false')
+      expect(line?.textContent).toBe('期权月度到期')
+    } finally { await rendered.unmount() }
+  })
+
   it('hands the picked line to the page together with the month it was read from', async () => {
     // Filed under September, released after midnight: a month derived from the instant would say
     // 2026-10 and the Agent's facts — read by month — would find nothing.

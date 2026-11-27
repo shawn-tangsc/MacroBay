@@ -1,5 +1,5 @@
 import type { MarketCalendarMonthRead } from '../../../pages/intelligence/readMarketCalendarMonth'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from 'antd'
 import { Info, RefreshCw } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
@@ -37,7 +37,7 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
-import type { CrossAssetEventLine } from './crossAssetEventLines'
+import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
 import type { MacroMarketViewState } from './useMacroMarketSnapshot'
 import type { MacroRatesViewState } from './useMacroRatesSnapshot'
@@ -126,7 +126,15 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
    * The hook owns the fetch, the month bookkeeping and the failure path; this component only draws
    * what it returns and hands a picked line back up.
    */
-  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles: text.eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
+  /**
+   * 竖线取名用的词表：日历那份 + **期权到期那一条**（日历不给它名字，`titleKey` 就是概念键）。
+   * 必须 `useMemo`：hook 的读取依赖它，每次渲染新建一张表就是每次渲染都重读两个月日历。
+   */
+  const eventTitles = useMemo(() => ({
+    ...text.eventTitles,
+    [optionsExpiryEventNameKey]: text.optionsExpiryLine
+  }), [text.eventTitles, text.optionsExpiryLine])
+  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
   /**
    * The same event read from two months would be one line either way; the first event names the line's
    * month, because a minute cannot belong to two. With no page listening the callback is absent and
