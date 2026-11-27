@@ -599,6 +599,48 @@ describe('两个自绘层：后开在上', () => {
     expect(detailPanel(container)).toBeNull()
   })
 
+  /**
+   * 三条点击路：正文不是关闭靶子，两个遮罩各关各的（用户 2026-11-27「点详情正文把侧栏关掉」）。
+   *
+   * 这一组的价值不在「现在绿」：它钉住的是「点哪儿关哪一层」这条判据，谁以后给正文或祖先挂一个
+   * 关闭手势，这三条里必有一条红。真机复现另有探针，见提交说明。
+   */
+  it('点详情正文：一层都不关（正文里点一下不是「点在层外」）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    await openDetailFromCard(container)
+    const body = detailPanel(container)!.querySelector<HTMLElement>('.mi-analysis-drawer__body')!
+    expect(body, '详情正文没渲染出来，这条就测不到').not.toBeNull()
+    // 真机一次点击是 pointerdown → mouseup → click 三发，别只发最后一发。
+    await act(async () => { body.dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true })) })
+    await act(async () => { body.dispatchEvent(new window.MouseEvent('mouseup', { bubbles: true })) })
+    await act(async () => { body.dispatchEvent(new window.MouseEvent('click', { bubbles: true })) })
+    expect(detailPanel(container), '点正文把详情自己关了').not.toBeNull()
+    expect(agentAside(container).getAttribute('data-open'), '点正文把侧栏关了').toBe('true')
+  })
+
+  it('点详情遮罩：只关详情，侧栏留着', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    await openDetailFromCard(container)
+    const scrim = container.querySelector<HTMLElement>('[data-mi-side-drawer-scrim]')
+    expect(scrim, '详情开着就该有它自己的遮罩').not.toBeNull()
+    await act(async () => scrim!.click())
+    expect(detailPanel(container), '点了详情遮罩却没关详情').toBeNull()
+    expect(agentAside(container).getAttribute('data-open'), '点详情遮罩连带把侧栏关了').toBe('true')
+  })
+
+  it('点侧栏遮罩：只关侧栏，详情留着（反序时侧栏在上，露出来的就是它的遮罩）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await openDetailFromCard(container)
+    // 反序：详情开着时再开抽屉 → 抽屉在上，它的遮罩盖住详情，点得到。
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    expect(agentAside(container).getAttribute('data-layer')).toBe('above')
+    await act(async () => agentScrim(container)!.click())
+    expect(agentAside(container).getAttribute('data-open'), '点了侧栏遮罩却没关侧栏').toBe('false')
+    expect(detailPanel(container), '点侧栏遮罩连带把详情关了').not.toBeNull()
+  })
+
   it('Esc 只关最上面那层：先关详情，第二下才关抽屉', async () => {
     const container = await mountNarrow(908, [timelineEntry], true)
     await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
@@ -608,6 +650,65 @@ describe('两个自绘层：后开在上', () => {
     expect(agentAside(container).getAttribute('data-open')).toBe('true')
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     expect(agentAside(container).getAttribute('data-open')).toBe('false')
+  })
+
+  /**
+   * 抽屉自己那两套手势（右缘拖、两指横滑）**只在抽屉是最上面那层时**接。
+   *
+   * 真机（用户 2026-11-27）：「详情开着、抽屉关着」时在详情上按一下往左拖（选字、拖链接带一点位移），
+   * 或者两指横滑一下，抽屉被拉出来——而它是**后开**的，槽位翻到 `above`，新挂上来那块遮罩压在详情上；
+   * 下一次点详情正文命中的就是那块遮罩，抽屉被关掉。用户看到的是「点详情正文，下面那层关了」，
+   * 真因是这一下本来就不归抽屉管：上面还压着一层，抽屉的手势不准越过它。
+   */
+  const stageStub = (width: number, height = 1440): void => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({})
+    } as DOMRect)
+  }
+  const pointer = (type: string, clientX: number, clientY: number) =>
+    Object.assign(new Event(type, { bubbles: true, cancelable: true }), { clientX, clientY, pointerId: 1, button: 0 })
+  const wheel = async (deltaX: number, deltaY: number) => {
+    await act(async () => {
+      window.dispatchEvent(Object.assign(new Event('wheel', { bubbles: true, cancelable: true }), { deltaX, deltaY }))
+    })
+  }
+  /** 真机那个状态：抽屉开着 → 从结论卡开详情 → 关掉抽屉，只剩详情。 */
+  const detailOnly = async (container: HTMLElement) => {
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
+    await openDetailFromCard(container)
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-analysis-drawer] .icon-button')!.click())
+    expect(detailPanel(container), '详情没了，这条就测不到').not.toBeNull()
+    expect(agentAside(container).getAttribute('data-open')).toBe('false')
+  }
+
+  it('详情开着、抽屉关着：右缘按下往左拖，不能把抽屉从详情底下拉出来', async () => {
+    stageStub(908)
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await detailOnly(container)
+    const root = container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout')!
+    await act(async () => { root.dispatchEvent(pointer('pointerdown', 900, 300)) })  // 908 − 900 = 8：右缘起拖条
+    await act(async () => { window.dispatchEvent(pointer('pointermove', 600, 300)) })
+    await act(async () => { window.dispatchEvent(pointer('pointerup', 0, 0)) })
+    expect(agentAside(container).getAttribute('data-open'), '在详情上拖一下就把抽屉拉出来了').toBe('false')
+    // 拉出来还会把槽位翻上去，那块遮罩就会压在详情上——这正是用户看到的那一幕。
+    expect(detailSlot(container)).toBe('above')
+  })
+
+  it('详情开着、抽屉关着：两指横滑不能把抽屉拉出来', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await detailOnly(container)
+    await wheel(60, 0)
+    expect(agentAside(container).getAttribute('data-open'), '在详情上横滑一下就把抽屉拉出来了').toBe('false')
+    expect(detailSlot(container)).toBe('above')
+  })
+
+  it('详情关掉之后，两套手势照旧能开抽屉（门只对「上面还压着一层」关）', async () => {
+    const container = await mountNarrow(908, [timelineEntry], true)
+    await detailOnly(container)
+    await act(async () => container.querySelector<HTMLElement>('[data-mi-side-drawer-scrim]')!.click())
+    expect(detailPanel(container)).toBeNull()
+    await wheel(60, 0)
+    expect(agentAside(container).getAttribute('data-open'), '详情关了，横滑也开不了抽屉').toBe('true')
   })
 })
 

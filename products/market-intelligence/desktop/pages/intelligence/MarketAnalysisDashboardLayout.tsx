@@ -20,7 +20,7 @@ import { ANALYSIS_DRAWER_DRAG, drawerWidthFor } from './analysisDrawerDrag'
 import { useAnalysisDrawerDrag } from './useAnalysisDrawerDrag'
 import { useAnalysisDrawerWheel } from './useAnalysisDrawerWheel'
 import { AnalysisDrawerSurface } from './AnalysisDrawerSurface'
-import { useSideLayerOrder } from './sideLayerOrder'
+import { sideLayersCoverDrawer, useSideLayerOrder } from './sideLayerOrder'
 import { detailTriggerNow } from './analysisDetailTrigger'
 import type { CrossAssetEventLine } from '../../features/industry/cross-asset/crossAssetEventLines'
 import { chartEventSelection, openEventDetailThenRecord, type SelectedCalendarEvent } from './selectedCalendarEvent'
@@ -165,16 +165,15 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const [analysisDrawerOpen, setAnalysisDrawerOpen] = useState(false)
   /** 看板自己那一层有没有模态抽屉开着（它开它自己知道，布局不猜 DOM）。 */
   const [dashboardModalOpen, setDashboardModalOpen] = useState(false)
+  /** 图表事件详情：页面自己画的那一层（不在这里画，但它是压在抽屉之上的一层，手势要让路）。 */
+  const [eventDetail, setEventDetail] = useState<SelectedCalendarEvent>()
   // 舆情块由 workspace 构造（它拥有选中舆情那份状态），portal 进抽屉里的挂点——不是复制一份。
   const [newsHost, setNewsHost] = useState<HTMLDivElement | null>(null)
   const grip = useRef<HTMLButtonElement>(null)
   const drawerClose = useRef<HTMLButtonElement>(null)
   const layerOrder = useSideLayerOrder()  // 两个自绘层谁在上：只有一条规则——后开在上（`sideLayerOrder.ts`）
   const [returnGripFocus, setReturnGripFocus] = useState(false)
-  const closeAnalysisDrawer = useCallback(() => {
-    setAnalysisDrawerOpen(false)
-    setReturnGripFocus(true)
-  }, [])
+  const closeAnalysisDrawer = useCallback(() => { setAnalysisDrawerOpen(false); setReturnGripFocus(true) }, [])
   // 开也走一处：除了开合，还要记一次「后开」（拖动、两指横滑、把手点开都从这里过）。
   const openDrawer = useCallback((open: boolean) => { if (open) layerOrder.agentOpened(); setAnalysisDrawerOpen(open) }, [layerOrder.agentOpened])
   // 抽屉上面还压着别的层（时间线 / 详情 / 设置 / 看图）时 Esc 归它：一层只关一层；用 ref 是因为那几层在这只 effect 之后才声明。
@@ -210,6 +209,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     grip.current?.focus()
     setReturnGripFocus(false)
   }, [analysisDrawerOpen, returnGripFocus])
+  // 上面还压着一层时，抽屉那两套手势（右缘拖、两指横滑）不接：判据与来历在 `sideLayerOrder.ts`。
+  const drawerCovered = sideLayersCoverDrawer({ chatSheet: chatSheetOpen, detail: openEntryId !== undefined, timeline: timelineOpen, settings: analysisSettingsOpen, eventDetail: eventDetail !== undefined })
   /** 抽屉宽：与样式里那条 `width` 同源（908 → 454，吸附线 151.33）；右缘 0–24px 起拖、左移 ≥ 4px 跟手
    *  （判据在 `analysisDrawerDrag.ts`），胶囊 `position: fixed`，命中矩形按视口算。 */
   const drawerWidth = drawerWidthFor({ tier: drawerTier, stageWidth: layoutNode?.getBoundingClientRect().width ?? 0 })
@@ -220,8 +221,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     // 整幅档是页宽（748 → 250）。与样式里那条 `width` 同源。
     width: drawerWidth,
     open: analysisDrawerOpen,
-    // 两个面互斥：聊天框开着时右缘拖也不动（先关它再拖，别抢）。
-    blocked: chatSheetOpen,
+    // 另有一层压在上面（聊天框 / 详情 / 时间线 / 设置 / 事件详情）时右缘拖也不动：那一下不归抽屉。
+    blocked: drawerCovered,
     stage: () => layoutNode?.getBoundingClientRect(),
     // 窄档底部胶囊（外径 40、距底 12、水平居中）：起拖条要刨掉它那块。
     // 两个数只在 `ANALYSIS_DRAWER_DRAG` 写一份，CSS 那条 `inset: -8px` 与它同源（用例守着）。
@@ -239,7 +240,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   useAnalysisDrawerWheel({
     enabled: compact,
     open: analysisDrawerOpen,
-    blocked: chatSheetOpen,
+    blocked: drawerCovered,
     dragging: drawerDragging,
     root: () => layoutNode ?? undefined,
     onOpenChange: openDrawer
@@ -250,8 +251,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   // One selection at a time, shared by the timeline entries and the calendar card, so the floating
   // agent is never apart from what the reader is looking at.
   const [selectedContext, setSelectedContext] = useState<{ key: string; label: string; eventKey: string; month: string }>()
-  /** The chart line the reader opened, whose detail the page draws. Independent of the record below. */
-  const [eventDetail, setEventDetail] = useState<SelectedCalendarEvent>()
   const sampleNow = useSampleNow()
   const [cardAsOf] = useState(() => sampleNow().toISOString())
   const cardData = useCalendarCardData({ asOf: cardAsOf, locale: locale === 'en-US' ? 'en' : 'zh', ...(readCalendarReaction ? { readReaction: readCalendarReaction } : {}) })
@@ -467,9 +466,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
       returnFocusTo={detailTrigger.current} onOpenChange={setOpenEntry}
       escYields={layerOrder.detailSlot === 'below' && analysisDrawerOpen}
     />
-    {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框
-        （在 `__agent-control` 里）＝对话 + 输入 + 一条「选中事件」。互斥，开一个关另一个。
-        靠哪一边只认 `MARKET_ANALYSIS_DRAWER.edge`：样式按 `data-edge` 挂左/右两套。 */}
+    {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框（在
+        `__agent-control` 里）＝对话 + 输入 + 一条「选中事件」。互斥；靠哪一边只认 `MARKET_ANALYSIS_DRAWER.edge`。 */}
     {compact
       ? <AnalysisDrawerSurface
         chatSheetOpen={chatSheetOpen}
