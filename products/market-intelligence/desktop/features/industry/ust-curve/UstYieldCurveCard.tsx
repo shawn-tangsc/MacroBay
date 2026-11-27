@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactElement } from 'react'
-import { ArrowUpRight, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 
 import { Segmented } from '@platform/ui/components/segmented'
 import { StateView } from '@platform/ui/components/state'
@@ -223,9 +223,7 @@ function UstRowName({ row, name, copy, links }: Readonly<{
     // openExternal；这里不 window.open、也不在本窗口跳转（会把应用本身导航走）。`noreferrer` 已隐含 noopener。
     target="_blank"
     rel="noreferrer"
-    aria-label={copy('rowLinkAria').replace('{tenor}', name).replace('{venue}', copy(link.venueLabelKey))}>{name}
-    {/* 可点信号：名字后面一颗常驻小箭头。它不读屏（名字已经在），也不带自己的颜色——随链接变色。 */}
-    <ArrowUpRight size={12} aria-hidden /></a>
+    aria-label={copy('rowLinkAria').replace('{tenor}', name).replace('{venue}', copy(link.venueLabelKey))}>{name}</a>
 }
 
 function ChangeCell({ bp, copy }: Readonly<{ bp: number | null; copy: (key: string) => string }>): ReactElement {

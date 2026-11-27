@@ -80,7 +80,7 @@ describe('国债收益率卡的样式边界', () => {
     expect(Number(width![1])).toBe(UST_TOOLTIP_WIDTH)
   })
 
-  it('signals clickability with a standing arrow, never an underline, and keeps the accent colour out of it', () => {
+  it('signals clickability with hover brightness only: no underline, no arrow, accent on the focus ring alone', () => {
     const line = (prefix: string) => css.split('\n').find((entry) => entry.startsWith(prefix))
     const base = line('.mi-ust__row-link {')
     const hover = line('.mi-ust__row-link:hover {')
@@ -102,11 +102,10 @@ describe('国债收益率卡的样式边界', () => {
     // --accent 只允许出现在焦点环这一条：键盘用户只有这一个信号。
     expect(focus).toContain('outline: 2px solid var(--accent);')
     expect(focus).not.toContain('color:')
-    // 可点信号是那颗常驻小箭头：它自己不带颜色，随链接变色；4px 在档内。
-    const arrow = line('.mi-ust__row-link svg {')
-    expect(arrow, '箭头必须有一条只给间距的规则').toBeTruthy()
-    expect(arrow).toContain('margin-left: 4px;')
-    expect(arrow).not.toContain('color:')
+    // 不加任何常驻标记（用户 2026-11-27）：没有箭头就没有 arrow 规则，也不许有装饰性伪元素。
+    expect(line('.mi-ust__row-link svg {'), '箭头已删，这条规则也不该在').toBeUndefined()
+    expect(css).not.toContain('.mi-ust__row-link::after')
+    expect(css).not.toContain('.mi-ust__row-link::before')
     // `<a href>` 天生 pointer；自己写一条 cursor 反而像自绘控件。
     expect(css).not.toMatch(/cursor\s*:/u)
   })
