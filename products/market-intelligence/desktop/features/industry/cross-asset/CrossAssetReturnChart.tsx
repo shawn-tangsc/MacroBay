@@ -81,6 +81,20 @@ export function linesWithoutComparableData(input: Readonly<{
  */
 const OFFLINE_CHART_SIZE = { width: 640, height: 116 } as const
 
+/**
+ * 触控板两指横滑 → 视窗平移多少。**纯函数**，好用例钉方向与夹边。
+ *
+ * 口径与浏览器的滚动容器一致：`deltaX` 正数（自然滚动下两指往左）看到更晚的数据，`start` 变大；
+ * 一次滑动的位移按「占绘图区宽度的比例 × 当前视窗宽度」折算，所以缩得越紧、同样一滑走得越少。
+ * 视窗已经是整段（`span >= 100`）时没有可移的，原样返回——那时读者的手势应该是捏合放大。
+ */
+export function panWindowByWheel(zoom: Zoom, deltaX: number, width: number): Zoom {
+  const span = zoom.end - zoom.start
+  if (span >= 100 || width <= 0 || !Number.isFinite(deltaX)) return zoom
+  const start = Math.min(Math.max(0, zoom.start + deltaX / width * span), 100 - span)
+  return { start, end: start + span }
+}
+
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
@@ -120,6 +134,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */
   const [inspected, setInspected] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
+  /** 手势挂在**绘图区**这一层：`svg` 是 ECharts 的，事件照样冒泡到这里。 */
+  const plotRef = useRef<HTMLDivElement | null>(null)
   const chartRef = useRef<echarts.ECharts | null>(null)
   /** 缩放状态的最新值：ECharts 的 `datazoom` 回调闭包拿不到 React state 的新值。 */
   const zoomRef = useRef<Zoom>(FULL_ZOOM)
@@ -220,6 +236,33 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     setZoom(next)
     chartRef.current?.dispatchAction({ type: 'dataZoom', start: next.start, end: next.end })
   }
+  /**
+   * 触控板上「左右滑动移窗口」：两指横滑（wheel 只带 deltaX）。
+   *
+   * 为什么自己接而不用 ECharts 的 `moveOnMouseWheel`：那条一开，**竖向**滚轮也会平移图，
+   * 页面就滚不动了（用户 2026-11-27 报过「整页滑不动、图反而乱缩」）。这里按轴区分：
+   * 竖向留给页面、捏合（`ctrlKey`）留给 ECharts、只有横向被这条吃掉。
+   * 监听器必须 `passive: false`（React 的合成 wheel 是被动的，调不动 `preventDefault`）。
+   */
+  useEffect(() => {
+    const element = plotRef.current
+    if (element === null) return undefined
+    const onWheel = (event: WheelEvent): void => {
+      // 捏合缩放由 ECharts 的 `dataZoom` 负责（键盘与它共用同一份视窗状态）。
+      if (event.ctrlKey) return
+      // 竖向（或斜着但以竖向为主）是滚页面：一个字节都不碰。
+      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return
+      // 横向手势归这张图：先吃掉，别让宿主把它当成「侧滑返回」。整段时没有可移的，但也不放行。
+      event.preventDefault()
+      const next = panWindowByWheel(zoomRef.current, event.deltaX, element.clientWidth)
+      if (next !== zoomRef.current) applyZoom(next)
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+    // `applyZoom` 只碰 ref 与 setState，第一帧那份就够了；重建监听器反而会漏事件。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   /** 键盘缩放：以视窗中心为锚，最少留三格（与 ECharts 的 `minValueSpan` 同一个口径）。 */
   const zoomBy = (factor: number): void => {
     const current = zoomRef.current
@@ -281,7 +324,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     ))}</div>
     <div className="mi-cross-asset__chart-area">
       <div className="mi-cross-asset__chart-frame">
-        <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0}
+        <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0} ref={plotRef}
           data-zoom={zoom.start > 0 || zoom.end < 100 ? 'true' : 'false'}
           onDoubleClick={() => applyZoom(FULL_ZOOM)}
           onKeyDown={event => {

@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy } from './CrossAssetReturnChart'
+import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel } from './CrossAssetReturnChart'
 import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from './crossAssetReturnChartOptions'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -31,6 +31,19 @@ async function mount(props: Partial<Parameters<typeof CrossAssetReturnChart>[0]>
   const plot = host.querySelector<HTMLElement>('[data-cross-asset-plot]')!
   const key = async (key: string, shiftKey = false) => act(async () => plot.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true })))
   return { host, plot, key, unmount: async () => { await act(async () => root.unmount()); host.remove() } }
+}
+
+const lineAt = (atMs: number, label: string): CrossAssetEventLine => ({
+  atMs,
+  events: [{ eventKey: label, title: label, countryCode: 'US', eventType: 'economic-indicator', lifecycleState: 'released', source: 'official' }],
+  published: true, label, sources: 1, identityUnconfirmed: false
+})
+
+/** happy-dom 的 WheelEvent 构造器不吃 deltaX / ctrlKey，只能补上去（产品代码读的就是这两个字段）。 */
+const wheelEvent = (init: Readonly<{ deltaX?: number; deltaY?: number; ctrlKey?: boolean }>): WheelEvent => {
+  const event = new WheelEvent('wheel', { bubbles: true, cancelable: true })
+  for (const [key, value] of Object.entries(init)) Object.defineProperty(event, key, { value })
+  return event
 }
 
 const legendIds = (host: HTMLElement): (string | null)[] =>
@@ -150,11 +163,6 @@ describe('cross-asset return chart', () => {
     // 2026-11-27 真机：图上一条曲线都看不见（绘图区被网格挤成 62px）。修好宽度之后还有一处错位——
     // ECharts 的绘图区左右各留内边距，事件竖线按整宽百分比摆会跟曲线错开（探针量到左端 46px）。
     // 这条用例断的是**那条竖线落在哪**：窗口第一格贴数据区左缘、最后一格贴右缘。
-    const lineAt = (atMs: number, label: string): CrossAssetEventLine => ({
-      atMs,
-      events: [{ eventKey: label, title: label, countryCode: 'US', eventType: 'economic-indicator', lifecycleState: 'released', source: 'official' }],
-      published: true, label, sources: 1, identityUnconfirmed: false
-    })
     const events = [lineAt(Date.parse(points[0]!.at), '第一格'), lineAt(Date.parse(points[points.length - 1]!.at), '最后一格')]
     const host = document.createElement('div'); document.body.append(host)
     const root = createRoot(host)
@@ -184,5 +192,51 @@ describe('cross-asset return chart', () => {
       copy: { noData: '无数据', forming: '实时未闭合' }
     })
     expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
+  })
+
+  it('pans the window on a two-finger horizontal swipe, with the direction a scroll container has', () => {
+    // 位移按「占绘图区宽度的比例 × 当前视窗宽度」折算：800px 宽、视窗 20–60 时横滑 80px = 4 个百分点。
+    expect(panWindowByWheel({ start: 20, end: 60 }, 80, 800)).toEqual({ start: 24, end: 64 })
+    // 走反方向同理，并且两端夹住：视窗不许跑到 0 之前或 100 之后。
+    expect(panWindowByWheel({ start: 20, end: 60 }, -80, 800)).toEqual({ start: 16, end: 56 })
+    expect(panWindowByWheel({ start: 0, end: 40 }, -80, 800)).toEqual({ start: 0, end: 40 })
+    expect(panWindowByWheel({ start: 60, end: 100 }, 80, 800)).toEqual({ start: 60, end: 100 })
+    // 整段都看得见时没有可移的：那时读者的手势该是捏合放大，不是平移。
+    expect(panWindowByWheel({ start: 0, end: 100 }, 80, 800)).toEqual({ start: 0, end: 100 })
+    // 量不到宽度（离屏）时不做除零的傻事。
+    expect(panWindowByWheel({ start: 20, end: 60 }, 80, 0)).toEqual({ start: 20, end: 60 })
+  })
+
+  it('takes the horizontal swipe for the chart and leaves the vertical one to the page', async () => {
+    // 2026-11-27 用户报「不能左右滑动来移动窗口」：两指横滑以前没有出口（ECharts 的 moveOnMouseWheel
+    // 一开就会连竖向滚轮一起吃掉，页面就滚不动了）。这条断的是**轴之分**：横向被这张图吃掉、竖向与捏合放行。
+    // 挑靠后那一格：缩放是以视窗中心为锚的，正中那一点**不动**（它的百分比恒为 50），量不出平移。
+    const chart = await mount({ events: [lineAt(Date.parse(points[18]!.at), '靠后那条')] })
+    try {
+      // 量不到宽度的环境里平移会被跳过，这里给它一个真实宽度。
+      Object.defineProperty(chart.plot, 'clientWidth', { configurable: true, value: 800 })
+      expect(chart.plot.clientWidth).toBe(800)
+      const vertical = wheelEvent({ deltaX: 0, deltaY: -40 })
+      chart.plot.dispatchEvent(vertical)
+      expect(vertical.defaultPrevented, '竖向是滚页面').toBe(false)
+      const pinch = wheelEvent({ deltaX: 0, deltaY: -40, ctrlKey: true })
+      chart.plot.dispatchEvent(pinch)
+      expect(pinch.defaultPrevented, '捏合归 ECharts').toBe(false)
+      // 整段时横滑没有可移的，但仍然归这张图，不让宿主把它当侧滑返回。
+      const fullRange = wheelEvent({ deltaX: 80, deltaY: 0 })
+      chart.plot.dispatchEvent(fullRange)
+      expect(fullRange.defaultPrevented).toBe(true)
+      // 放大一段之后横滑真的挪窗：事件竖线（按视窗百分比摆）跟着往右走。
+      await chart.key('+')
+      const before = Number.parseFloat(chart.host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      // 放大之后它确实离开了正中（否则下面的比较什么也证明不了）。
+      expect(before).toBeGreaterThan(60)
+      const swipe = wheelEvent({ deltaX: 80, deltaY: 0 })
+      // 派发事件要把 React 的更新冲掉（`act` 之外派发，DOM 还停在上一帧）。
+      await act(async () => { chart.plot.dispatchEvent(swipe) })
+      expect(swipe.defaultPrevented).toBe(true)
+      const after = Number.parseFloat(chart.host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      expect(after).toBeLessThan(before)
+    } finally { await chart.unmount() }
   })
 })
