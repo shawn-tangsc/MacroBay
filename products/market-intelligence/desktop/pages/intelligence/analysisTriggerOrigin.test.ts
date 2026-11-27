@@ -35,6 +35,9 @@ describe('triggerOriginOf', () => {
     expect(triggerOriginOf('signal.macro-calendar.surprise-high')).toEqual({ category: 'macroRelease' })
     // 舆情：自动触发重新接上后，强新闻这一类必须认得出来（用户 2026-11-27）。
     expect(triggerOriginOf('signal.news-sentiment.strong-story')).toEqual({ category: 'keySentiment' })
+    // 市场状态与国债收益率（2026-11-27 登记模块 id）：不补，事件跑起来抽屉顶上会写「来源未知」。
+    expect(triggerOriginOf('signal.market-state.impulse')).toEqual({ category: 'marketStatus' })
+    expect(triggerOriginOf('signal.ust-rates.curve-shift')).toEqual({ category: 'treasuryYield' })
   })
 
   it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {
