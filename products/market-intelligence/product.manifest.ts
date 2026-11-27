@@ -14,12 +14,27 @@ import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/n
 import { capitalFlowNotificationEvents } from './contracts/capitalFlowNotificationEvents'
 import { notificationEvent } from './contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
-import { moduleSignalPolicy } from './contracts/moduleSignal'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceSkills } from './contracts/agentSkills'
 import { marketIntelligenceAgents } from './contracts/productAgents'
 
+/**
+ * How long the same rule's notifications stay one record: two hours.
+ *
+ * Two things this number is **not**: it is not an analysis cooldown (no analysis-path reader ever
+ * looked at it — a rule may well run again fifteen minutes later, forced by its bucket and the
+ * ledger key), and it is not a quota (the event line's 48 a day / 12 an hour is).
+ *
+ * Two hours is the outer bound of one liquidation cascade in a single direction: past it, the same
+ * rule speaking again is a new event that deserves a new notification instead of a second count on
+ * the old one. A strict severity upgrade is delivered again inside the window regardless — the
+ * platform owns that exception, so a merge never swallows "it got worse".
+ *
+ * Declared here because this is where it is spent (`conditionWindowMs` below). It used to live in
+ * `moduleSignalPolicy` as `intradayCooldownMs`, where it read like a gate the analysis path honoured.
+ */
+const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',
@@ -284,9 +299,10 @@ export const marketIntelligenceProductManifest = {
       // 信息类只走应用内与手机：桌面按「失败 / 需修正 / 系统状态」三类收口，不再申请桌面档。
       requestedDisruptionLevels: ['channel'],
       dedupeKeyBuilder: 'moduleSignal',
-      // 键里不带时间（契约 v2.43 §7.4）；窗口数只有一处来源：规则自己的冷却。
+      // 键里不带时间（契约 v2.43 §7.4）；窗口数只有一处来源：文件顶部那个具名常量（通知合并窗，
+      // 不是分析冷却）。
       dedupeUnit: 'condition',
-      conditionWindowMs: moduleSignalPolicy.intradayCooldownMs,
+      conditionWindowMs: moduleSignalNotificationMergeWindowMs,
       requestedBypassQuietHours: false
     }),
     notificationEvent('market-intelligence.sentiment.alert', {

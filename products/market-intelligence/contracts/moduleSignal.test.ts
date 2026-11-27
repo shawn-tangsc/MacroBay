@@ -6,7 +6,6 @@ import {
   isCoverageComplete,
   isModuleSignal,
   moduleSignalPolicy,
-  signalCooldown,
   signalTriggerKey,
   signalWindow,
   type ModuleSignal,
@@ -124,19 +123,6 @@ describe('signal window', () => {
     expect(signalWindow(intraday, -1)).toBeUndefined()
     expect(signalWindow(intraday, Number.NaN)).toBeUndefined()
     expect(signalWindow({ kind: 'intraday', bucketMs: 0 }, 4)).toBeUndefined()
-  })
-})
-
-describe('signal cooldown', () => {
-  it('cools an intraday rule for two hours', () => {
-    expect(signalCooldown(intraday)).toEqual({ kind: 'duration', ms: moduleSignalPolicy.intradayCooldownMs })
-  })
-
-  it('cools a daily rule by trading day, which cannot be expressed as zero hours', () => {
-    const cooldown = signalCooldown(daily)
-    expect(cooldown).toEqual({ kind: 'trading-days', days: 1 })
-    // Zero means "no cooling"; "once a trading day" is a different promise.
-    expect(cooldown).not.toEqual({ kind: 'duration', ms: 0 })
   })
 })
 

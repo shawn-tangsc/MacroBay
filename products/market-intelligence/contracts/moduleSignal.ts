@@ -15,10 +15,15 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * - A signal is **derived data, never stored**. Every field can be recomputed from stored bars,
  *   flows and calendar rows; a table here would be a second truth that has to be backfilled every
  *   time a threshold moves.
- * - `cadence` is **one discriminant, not three numbers**. The dedupe bucket, the rule window and
- *   the cooldown are three readings of the same fact: how often this rule may speak. Split into
- *   `windowMs` + `cooldownMs` the two can contradict each other, and a daily rule ends up written
- *   as `3 × 86_400_000`, which silently counts a weekend as three trading days.
+ * - `cadence` is **one discriminant, not three numbers**. The dedupe bucket and the rule window are
+ *   two readings of the same fact: how often this rule may speak. Split into `windowMs` + `bucketMs`
+ *   the two can contradict each other, and a daily rule ends up written as `3 × 86_400_000`, which
+ *   silently counts a weekend as three trading days.
+ *
+ * There is deliberately **no cooldown here**. What bounds a rule from speaking again is the bucket
+ * (one reading per bucket), the ledger's unique key (one run per event) and the event-line budget.
+ * The two-hour figure that used to sit in this policy was never read by the analysis path; it is the
+ * notification merge window, declared next to its only consumer.
  */
 
 /**
@@ -70,13 +75,6 @@ export const moduleSignalPolicy = Object.freeze({
   singleAssetModules: Object.freeze(['open-interest', 'etf-flows'] as const),
   severities: Object.freeze(['high', 'medium', 'low'] as const),
   readiness: Object.freeze(['available', 'unavailable'] as const),
-  /**
-   * One event cut into several fifteen-minute buckets: the first bucket speaks, the rest only
-   * move the reading. Two hours is longer than any liquidation cascade lasts in one direction.
-   */
-  intradayCooldownMs: 2 * 60 * 60 * 1_000,
-  /** A daily rule speaks once a trading day; a deeper reading the same day is an upgrade instead. */
-  tradingDayCooldownDays: 1,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
   ruleIdPattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   maximumRuleIdLength: 64,
@@ -146,10 +144,6 @@ export type SignalWindow =
   | Readonly<{ unit: 'buckets'; amount: number; bucketMs: number; upperBoundMs: number }>
   | Readonly<{ unit: 'trading-days'; amount: number; upperBoundMs: null }>
 
-export type SignalCooldown =
-  | Readonly<{ kind: 'duration'; ms: number }>
-  | Readonly<{ kind: 'trading-days'; days: number }>
-
 /**
  * The window of a rule, computed once for everyone.
  *
@@ -164,18 +158,6 @@ export function signalWindow(cadence: SignalCadence, amount: number): SignalWind
     return Object.freeze({ unit: 'buckets' as const, amount, bucketMs: cadence.bucketMs, upperBoundMs: amount * cadence.bucketMs })
   }
   return Object.freeze({ unit: 'trading-days' as const, amount, upperBoundMs: null })
-}
-
-/**
- * How long this rule stays quiet after it speaks.
- *
- * A daily rule gets a trading-day cooldown rather than an hour count, and it is never expressed as
- * `0`: zero means "no cooling", which is a different promise from "once a day".
- */
-export function signalCooldown(cadence: SignalCadence): SignalCooldown {
-  return cadence.kind === 'intraday'
-    ? Object.freeze({ kind: 'duration' as const, ms: moduleSignalPolicy.intradayCooldownMs })
-    : Object.freeze({ kind: 'trading-days' as const, days: moduleSignalPolicy.tradingDayCooldownDays })
 }
 
 /**

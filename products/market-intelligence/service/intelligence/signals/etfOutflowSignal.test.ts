@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { isModuleSignal, signalCooldown, signalWindow } from '../../../contracts/moduleSignal'
+import { isModuleSignal, signalWindow } from '../../../contracts/moduleSignal'
 import { etfFlowPolicy } from '../../../contracts/etfFlows'
 import { buildEtfOutflowSignal, etfOutflowSignalPolicy, settledEtfFlowRows } from './etfOutflowSignal'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
@@ -97,10 +97,9 @@ describe('ETF outflow signal', () => {
     expect(signalFor([threshold, threshold, threshold], 'eth')!.dedupeKey).toContain(':eth:')
   })
 
-  it('declares a trading-day cadence, which is what makes its window and cooldown a day', () => {
+  it('declares a trading-day cadence, which is what makes its window a trading day', () => {
     const signal = signalFor([threshold, threshold, threshold])!
     expect(signal.cadence).toEqual({ kind: 'trading-day' })
-    expect(signalCooldown(signal.cadence)).toEqual({ kind: 'trading-days', days: 1 })
     expect(signalWindow(signal.cadence, etfFlowPolicy.signalWindowDays)).toMatchObject({ unit: 'trading-days', amount: 3 })
   })
 
