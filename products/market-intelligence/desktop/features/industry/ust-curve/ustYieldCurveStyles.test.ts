@@ -89,8 +89,12 @@ describe('国债收益率卡的样式边界', () => {
     expect(hover, ':hover 必须有一条自己的规则').toBeTruthy()
     expect(focus, ':focus-visible 必须有一条自己的规则').toBeTruthy()
 
-    // 用户 2026-11-27 否掉下划线：基规则与 :hover **任何状态**都不许出现 text-decoration（连 none 也不写）。
-    for (const [state, rule] of [['基规则', base], [':hover', hover], [':focus-visible', focus]] as const) {
+    // 浏览器 UA 样式表给 `a:any-link` 自带 `text-decoration: underline`，全仓没有元素级的 `a` 重置，
+    // 所以基规则**必须显式写 none**：删掉它下划线就回来（探针 2026-11-27 实测 underline → none）。
+    // 这条断言由「不许出现 text-decoration」翻过来——旧的文本棘轮把缺陷固定住了，谁想修谁红。
+    expect(base, '浏览器默认 a 自带下划线，基规则必须显式关掉').toContain('text-decoration: none')
+    // 另外两个状态不许再把线加回来。
+    for (const [state, rule] of [[':hover', hover], [':focus-visible', focus]] as const) {
       expect(rule, state).not.toContain('text-decoration')
     }
     // 常驻正文色（表里绿色已经在说「涨」，名字染强调色会被读成方向）；色相只在 hover 变，且只到 --text-strong。

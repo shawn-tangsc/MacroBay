@@ -116,7 +116,9 @@
 /* 行名是链接：**不加任何常驻标记**（用户 2026-11-27 定：名字只当名字，不挂下划线、不挂箭头、不加后缀）。
    可点的反馈只有两处——鼠标悬停时名字变亮到 `--text-strong`，键盘走到时给 2px 强调色焦点环。
    名字常驻正文色：表里绿色已经在说「涨」，名字染强调色会被读成方向。
-   这一条不许出现 `text-decoration`（连 `none` 都不写）、不许写 `cursor`：`<a href>` 天生就是 pointer。 */
-.mi-ust__row-link { color: var(--text); white-space: nowrap; }
+   **下划线必须显式写 `none` 关掉**：浏览器 UA 样式表给 `a:any-link` 加了 `text-decoration: underline`，
+   全仓没有元素级的 `a { text-decoration: none }` 重置，所以不写它就等于把下划线留着（探针
+   2026-11-27 实测计算值 `text-decoration-line: underline`）。也不写 `cursor`：`<a href>` 天生 pointer。 */
+.mi-ust__row-link { color: var(--text); text-decoration: none; white-space: nowrap; }
 .mi-ust__row-link:hover { color: var(--text-strong); }
 .mi-ust__row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
