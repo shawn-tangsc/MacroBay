@@ -23,7 +23,7 @@ export const crossAssetTextKeys = Object.freeze({
   staleAsOf: 'pages.intelligence.portal.dashboard.crossAsset.staleAsOf',
   /** 行名旁那颗 ⓘ：这一行的说明句只在浮层里，正文不留。 */
   rowHint: 'pages.intelligence.portal.dashboard.crossAsset.rowHint',
-  /** 行名是页面链接时的读屏名（美元 → TradingView、黄金 → LBMA）：说出**去哪**。 */
+  /** 行名是页面链接时的读屏名（美元 → DXY 页、黄金 → XAUUSD 页）：说出**去哪**。 */
   rowSourceLinkAria: 'pages.intelligence.portal.dashboard.crossAsset.rowSourceLinkAria',
   /** 供应商永久不提供这个品种：整行遮住，只留这一句状态。 */
   sourceRefused: 'pages.intelligence.portal.dashboard.crossAsset.sourceRefused',
