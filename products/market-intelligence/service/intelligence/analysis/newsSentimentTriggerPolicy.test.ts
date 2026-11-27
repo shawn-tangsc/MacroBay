@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+
+import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import {
+  decideNewsSentimentTrigger,
+  newsSentimentDedupeKey,
+  newsSentimentTriggerKey,
+  type NewsSentimentTriggerInput
+} from './newsSentimentTriggerPolicy'
+
+/**
+ * 重点舆情自动触发的四道闸 + 冷启动闸（用户 2026-11-27）。
+ *
+ * 每条用例对应一个**会真的发生**的处境，不是分支覆盖率：规则兜底、强度不够、挑不出实体、
+ * 旧闻、打开那一刻的积压。这些判错任何一条，代价都是「花一次模型调用产出一份没人能复核的
+ * 结论」或者「一条该跑的新闻没跑」。
+ */
+const asOf = '2026-11-27T08:00:00.000Z'
+const enabledAt = '2026-11-27T00:00:00.000Z'
+
+const strong: NewsSentimentTriggerInput = {
+  engine: 'model',
+  strength: 3,
+  storyKey: 'story:jpmorgan-dbs-payment-trial',
+  publishedAt: '2026-11-27T07:30:00.000Z'
+}
+
+const decide = (record: Partial<NewsSentimentTriggerInput>, enabled = enabledAt) =>
+  decideNewsSentimentTrigger({ record: { ...strong, ...record }, asOf, enabledAt: enabled })
+
+describe('decideNewsSentimentTrigger', () => {
+  it('runs for a model-judged, mid-or-stronger, keyed, fresh story', () => {
+    expect(decide({})).toEqual({
+      decision: 'queued',
+      triggerKey: 'signal.news-sentiment.strong-story',
+      storyKey: 'story:jpmorgan-dbs-payment-trial',
+      reasonCode: 'sentiment-story-strong'
+    })
+    // 触发键必须是冻结入口认的那一族：模块信号键形 `signal.<moduleId>.<ruleId>`。
+    // 这一条是跨文件判据——键形改了，这里先红，而不是等到运行时抛 `analysis-trigger-key-unregistered`。
+    expect(isSignalTriggerKey(newsSentimentTriggerKey)).toBe(true)
+  })
+
+  it('does not run on the rules fallback: a keyword hit is not a judgement', () => {
+    expect(decide({ engine: 'rules' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
+  })
+
+  it('treats 3 as the floor and 2 as noise', () => {
+    expect(decide({ strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
+    expect(decide({ strength: 5, storyKey: 'story:x' }).decision).toBe('queued')
+  })
+
+  it('refuses a story it cannot merge: no story key means no "judged once"', () => {
+    expect(decide({ storyKey: undefined })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
+    expect(decide({ storyKey: '' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
+  })
+
+  it('stops at 24 hours: an old story re-scored is not news any more', () => {
+    // 冷启动基准放到窗口之前，这一组只看时新闸。
+    const longEnabled = '2026-11-25T00:00:00.000Z'
+    // 恰好 24 小时算新：边界不该由实现细节决定一条新闻的命运。
+    expect(decide({ publishedAt: '2026-11-26T08:00:00.000Z' }, longEnabled).decision).toBe('queued')
+    expect(decide({ publishedAt: '2026-11-26T07:59:59.999Z' }, longEnabled)).toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
+  })
+
+  it('never runs an item published before automatic analysis was switched on', () => {
+    // 冷启动闸：打开那一刻窗口里积压的旧闻，一条都不许跑。
+    expect(decide({ publishedAt: '2026-11-26T23:59:59.999Z' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+    // 没有启用时刻就当没启用：宁可一条都不跑。
+    expect(decideNewsSentimentTrigger({ record: strong, asOf, enabledAt: undefined }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+    expect(decide({}, '昨天')).toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+  })
+
+  it('refuses a time it cannot read instead of guessing one', () => {
+    expect(decide({ publishedAt: '2026-11-27 07:30' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-invalid-time' })
+  })
+
+  it('checks the caller before the story: a rules-engine row is reported as such even when stale', () => {
+    // 顺序是口径的一部分：原因要说「模型没判」，而不是「旧了」——后者会让人去查采集。
+    expect(decide({ engine: 'rules', publishedAt: '2026-11-20T00:00:00.000Z' }).reasonCode).toBe('sentiment-rules-engine')
+  })
+})
+
+describe('newsSentimentDedupeKey', () => {
+  it('dedupes on the story, not on the item: re-scoring one story must not run it twice', () => {
+    expect(newsSentimentDedupeKey(strong)).toBe('story:jpmorgan-dbs-payment-trial')
+    // 同一条新闻重新评分换了 itemId，归并键不变——去重键也不许变。
+    expect(newsSentimentDedupeKey({ ...strong, publishedAt: '2026-11-27T07:31:00.000Z' })).toBe('story:jpmorgan-dbs-payment-trial')
+    expect(newsSentimentDedupeKey({ ...strong, storyKey: undefined })).toBeUndefined()
+  })
+})
