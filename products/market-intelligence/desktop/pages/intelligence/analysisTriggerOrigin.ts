@@ -48,14 +48,17 @@ const SIGNAL_KEY = /^signal\.([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(?:-[a-z0-9]+)
 /**
  * 模块 id → 分类。
  *
- * 只列真的产出过信号的模块：今天在册的是 `etf-flows`、`open-interest`、`macro-calendar`；
- * 其余五档暂时进不来信号，它们只能由将来的模块自己注册——**没有注册的模块 id 一律 `unknown`**，
- * 这里不预留「猜一个」的位置。
+ * 只列真的产出过信号的模块：今天在册的是 `etf-flows`、`open-interest`、`macro-calendar`、
+ * `news-sentiment`；其余档暂时进不来信号，它们只能由将来的模块自己注册——**没有注册的模块 id
+ * 一律 `unknown`**，这里不预留「猜一个」的位置。
  */
 const MODULE_CATEGORY: Readonly<Record<string, TriggerOriginCategory>> = Object.freeze({
   'etf-flows': 'funds',
   'open-interest': 'perpetualPosition',
-  'macro-calendar': 'macroRelease'
+  'macro-calendar': 'macroRelease',
+  // 重点舆情（2026-11-27 重新接上自动触发）：一条新闻被判到中档以上、且有归并键，就跑一次分析。
+  // 它必须在这里有一档，否则事件跑起来了、抽屉顶上那一行还写「来源未知」，读者会以为没接上。
+  'news-sentiment': 'keySentiment'
 })
 
 const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.freeze({

@@ -33,6 +33,8 @@ describe('triggerOriginOf', () => {
     expect(triggerOriginOf('signal.etf-flows.another-rule')).toEqual({ category: 'funds' })
     expect(triggerOriginOf('signal.open-interest.price-drop')).toEqual({ category: 'perpetualPosition' })
     expect(triggerOriginOf('signal.macro-calendar.surprise-high')).toEqual({ category: 'macroRelease' })
+    // 舆情：自动触发重新接上后，强新闻这一类必须认得出来（用户 2026-11-27）。
+    expect(triggerOriginOf('signal.news-sentiment.strong-story')).toEqual({ category: 'keySentiment' })
   })
 
   it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {

@@ -4,6 +4,7 @@ import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import {
   decideNewsSentimentTrigger,
   newsSentimentDedupeKey,
+  newsSentimentEligible,
   newsSentimentTriggerKey,
   type NewsSentimentTriggerInput
 } from './newsSentimentTriggerPolicy'
@@ -21,7 +22,7 @@ const enabledAt = '2026-11-27T00:00:00.000Z'
 const strong: NewsSentimentTriggerInput = {
   engine: 'model',
   strength: 3,
-  storyKey: 'story:jpmorgan-dbs-payment-trial',
+  storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   publishedAt: '2026-11-27T07:30:00.000Z'
 }
 
@@ -33,7 +34,7 @@ describe('decideNewsSentimentTrigger', () => {
     expect(decide({})).toEqual({
       decision: 'queued',
       triggerKey: 'signal.news-sentiment.strong-story',
-      storyKey: 'story:jpmorgan-dbs-payment-trial',
+      storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
       reasonCode: 'sentiment-story-strong'
     })
     // 触发键必须是冻结入口认的那一族：模块信号键形 `signal.<moduleId>.<ruleId>`。
@@ -47,7 +48,7 @@ describe('decideNewsSentimentTrigger', () => {
 
   it('treats 3 as the floor and 2 as noise', () => {
     expect(decide({ strength: 2 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
-    expect(decide({ strength: 5, storyKey: 'story:x' }).decision).toBe('queued')
+    expect(decide({ strength: 5, storyKey: 'story:2026-11-27:item-rss:guid:aa11' }).decision).toBe('queued')
   })
 
   it('refuses a story it cannot merge: no story key means no "judged once"', () => {
@@ -82,11 +83,29 @@ describe('decideNewsSentimentTrigger', () => {
   })
 })
 
+describe('newsSentimentEligible', () => {
+  it('agrees with the shared helper at every strength, so there is only one boundary', () => {
+    // 触发侧按「谁没过」分档给原因码，契约侧只需要一个布尔。两者必须逐档等价——
+    // 谁在这里悄悄改了边界（比如把 3 改成 4），这一组立刻红，而不是等两处分叉后没人发现。
+    for (const strength of [0, 1, 2, 3, 4, 5, 6]) {
+      const record: NewsSentimentTriggerInput = { ...strong, strength }
+      expect(decideNewsSentimentTrigger({ record, asOf, enabledAt }).decision === 'queued').toBe(newsSentimentEligible(record))
+    }
+    // 另外两件也一起比：规则兜底、没有归并键。
+    expect(newsSentimentEligible({ ...strong, engine: 'rules' })).toBe(false)
+    expect(newsSentimentEligible({ ...strong, storyKey: undefined })).toBe(false)
+    expect(newsSentimentEligible({ ...strong, storyKey: '   ' })).toBe(false)
+    // 空白键两边都算「没有键」：判据与契约对同一件事给同一个答案。
+    expect(decide({ storyKey: '   ' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
+    expect(newsSentimentDedupeKey({ ...strong, storyKey: '   ' })).toBeUndefined()
+  })
+})
+
 describe('newsSentimentDedupeKey', () => {
   it('dedupes on the story, not on the item: re-scoring one story must not run it twice', () => {
-    expect(newsSentimentDedupeKey(strong)).toBe('story:jpmorgan-dbs-payment-trial')
+    expect(newsSentimentDedupeKey(strong)).toBe('story:2026-11-27:item-rss:guid:614afcd7')
     // 同一条新闻重新评分换了 itemId，归并键不变——去重键也不许变。
-    expect(newsSentimentDedupeKey({ ...strong, publishedAt: '2026-11-27T07:31:00.000Z' })).toBe('story:jpmorgan-dbs-payment-trial')
+    expect(newsSentimentDedupeKey({ ...strong, publishedAt: '2026-11-27T07:31:00.000Z' })).toBe('story:2026-11-27:item-rss:guid:614afcd7')
     expect(newsSentimentDedupeKey({ ...strong, storyKey: undefined })).toBeUndefined()
   })
 })

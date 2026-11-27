@@ -83,7 +83,16 @@ export const triggerStatusPolicy = Object.freeze({
     signalCooldownActive: 'signal-cooldown-active',
     signalLowMarkerOnly: 'signal-low-marker-only',
     signalCalendarOwned: 'signal-calendar-owned',
-    signalFreezeUnavailable: 'signal-freeze-unavailable'
+    signalFreezeUnavailable: 'signal-freeze-unavailable',
+    // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
+    // 时间轴就会在「这条该不该分析」上留一片空白。
+    sentimentStoryStrong: 'sentiment-story-strong',
+    sentimentRulesEngine: 'sentiment-rules-engine',
+    sentimentBelowStrength: 'sentiment-below-strength',
+    sentimentNoStoryKey: 'sentiment-no-story-key',
+    sentimentStale: 'sentiment-stale',
+    sentimentBeforeEnabled: 'sentiment-before-enabled',
+    sentimentInvalidTime: 'sentiment-invalid-time'
   }),
   /** Reasons that describe a moment rather than a condition the gate keeps re-observing. */
   oneOffReasonCodes: Object.freeze(['manual-request'] as readonly string[]),

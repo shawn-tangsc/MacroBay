@@ -1,3 +1,4 @@
+import { isAlertWorthy, meetsTierThreshold, tierOf, type NewsSentimentTierThreshold } from '../../../contracts/newsSentimentTiers'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
@@ -25,8 +26,12 @@ export const newsSentimentTriggerPolicy = Object.freeze({
   /** 模块 id 与规则 id 合成触发键：`signal.<moduleId>.<ruleId>`（模块信号的键形）。 */
   moduleId: 'news-sentiment',
   ruleId: 'strong-story',
-  /** 1–5 档里第 3 档起算「中档以上」。 */
-  minimumStrength: 3,
+  /**
+   * 「中档以上」的门槛。**只写档位名，不写数字**：强度 1–5 到三档的映射住在
+   * `contracts/newsSentimentTiers.ts`（`tierOf`），界面、推送、这里共用一份。在这里写
+   * `strength >= 3` 就是第二份边界——将来改档位时两处分叉，而且不会有任何地方报错。
+   */
+  minimumTier: 'medium' as NewsSentimentTierThreshold,
   /** 时新闸：发布 24 小时内。 */
   freshnessWindowMs: 24 * 60 * 60 * 1000
 })
@@ -73,10 +78,14 @@ export function decideNewsSentimentTrigger(input: Readonly<{
 }>): NewsSentimentTriggerDecision {
   const { record, asOf, enabledAt } = input
   if (record.engine !== 'model') return { decision: 'skipped', reasonCode: 'sentiment-rules-engine' }
-  if (!Number.isFinite(record.strength) || record.strength < newsSentimentTriggerPolicy.minimumStrength) {
+  // 档位比较只走契约：`tierOf` 对非有限值给 low，所以这里不需要（也不许）另加 `strength == null`
+  // 之类的分支——那正是「第二份边界」长出来的地方。
+  if (!meetsTierThreshold(tierOf(record.strength), newsSentimentTriggerPolicy.minimumTier)) {
     return { decision: 'skipped', reasonCode: 'sentiment-below-strength' }
   }
-  if (record.storyKey === undefined || record.storyKey.length === 0) {
+  // 只有空白也算没有键：写侧守卫拒绝 `story:` 开头但内容空白的键，这里与 `isAlertWorthy`
+  // 用同一个判据（`trim()`），否则两处对「有没有键」会给出不同答案。
+  if (record.storyKey === undefined || record.storyKey.trim().length === 0) {
     return { decision: 'skipped', reasonCode: 'sentiment-no-story-key' }
   }
   if (!CANONICAL_UTC_MILLIS.test(record.publishedAt) || !CANONICAL_UTC_MILLIS.test(asOf)) {
@@ -103,6 +112,25 @@ export function decideNewsSentimentTrigger(input: Readonly<{
  * 用归并键本身，**不用条目 id**：一条新闻被重新评分会得到新的 `itemId` 时间戳，而它讲的是
  * 同一件事——用条目 id 去重，同一件事会被判第二遍、第三遍。
  */
+/**
+ * 三件套（模型判定 + 档位达标 + 有归并键）在契约里已经有一份 `isAlertWorthy`。
+ *
+ * 这里按「谁没过」分档回来给原因码，但**判断本身必须与它等价**：等价的判据由用例扫描
+ * 1–5 档逐档比对（`decide(...).decision === 'queued'` ⇔ `isAlertWorthy(...)`）。将来谁在
+ * 这里改边界、却没改契约，那组用例先红。
+ *
+ * 保留这个再实现一次的理由只有一个：读者要看到具体是哪一条没过（规则兜底 / 不够强 / 挑不出实体），
+ * 而 `isAlertWorthy` 只回答「值不值得推」。
+ */
+export function newsSentimentEligible(record: NewsSentimentTriggerInput): boolean {
+  return isAlertWorthy({
+    engine: record.engine,
+    strength: record.strength,
+    ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey }),
+    threshold: newsSentimentTriggerPolicy.minimumTier
+  })
+}
+
 export function newsSentimentDedupeKey(record: NewsSentimentTriggerInput): string | undefined {
-  return record.storyKey === undefined || record.storyKey.length === 0 ? undefined : record.storyKey
+  return record.storyKey === undefined || record.storyKey.trim().length === 0 ? undefined : record.storyKey
 }
