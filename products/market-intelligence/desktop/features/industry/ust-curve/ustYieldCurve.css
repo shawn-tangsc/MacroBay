@@ -97,12 +97,6 @@
 .mi-ust__tooltip span i { display: inline-block; width: 12px; border-top: 2px solid var(--ust-color); }
 .mi-ust__tooltip b { margin-left: auto; font-variant-numeric: tabular-nums; }
 
-.mi-ust__foot {
-  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 0;
-  color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta);
-}
-.mi-ust__foot i { font-style: normal; opacity: .6; }
-
 /* 五条线只**命名**面板调色板里的颜色（owner = cryptoDashboard.css 的 `--mi-dashboard-chart-*`），
    本卡不新增色值；浅色档由调色板的 remap 负责。 */
 .mi-ust [data-tenor="3m"] { --ust-color: var(--mi-dashboard-chart-gold); }

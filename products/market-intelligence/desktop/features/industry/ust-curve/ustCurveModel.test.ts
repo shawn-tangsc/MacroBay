@@ -187,7 +187,7 @@ describe('ust curve model: windows and footer dates', () => {
     const normalized = buildUstCurve({ rows, range: '3m', mode: 'normalized' })
     const base = window(40, () => 4, '2026-06-01')[0]!.period
 
-    // 基准日＝所有画出来的线都有值的最早一天；页脚只有一格，写别的日期就是在说谎。
+    // 基准日＝所有画出来的线都有值的最早一天；拿某一条线的首日当共同起点，图上位置就是说谎。
     expect(normalized.baseline).toEqual({ kind: 'common', period: base })
     // 五条线都从这天起画：横轴不再包含 10Y 还没有数据的那些日子。
     expect(normalized.days[0]).toBe(base)
@@ -217,7 +217,7 @@ describe('ust curve model: windows and footer dates', () => {
 
   it('reports one observation date only when every drawn series agrees, otherwise the sorted range', () => {
     const rows = buildUstRows({ snapshot: fiveTenors })
-    // 通胀补偿慢一天：页脚写区间，那一行自己带「截至」。
+    // 通胀补偿慢一天：两个观测日都在，模型照实交出来（卡面不再印，判断本身仍归这里）。
     expect(ustObservationDates(rows)).toEqual([window(3, () => 2.4).at(-1)!.period, window(300, () => 4.3).at(-1)!.period].sort())
     expect(rows.find((row) => row.id === 'breakeven')?.availability.state).toBe('values')
   })
@@ -241,7 +241,7 @@ describe('ust curve model: windows and footer dates', () => {
       })
     })
     expect(ustTablePeriod(rows)).toBe('2026-11-19')
-    // 两个观测日都真实存在，页脚照旧写区间。
+    // 两个观测日都真实存在，模型照实交出来。
     expect(ustObservationDates(rows)).toEqual(['2026-11-19', '2026-11-20'])
   })
 

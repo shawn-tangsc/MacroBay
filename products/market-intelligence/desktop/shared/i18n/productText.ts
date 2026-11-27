@@ -483,21 +483,13 @@ mi: miText['zh-CN'],
               periodAria: '曲线窗口',
               refresh: '刷新',
               loading: '正在读取国债日频收益率…',
-              footLag: 'FRED 日收盘，可能滞后 1–2 个交易日',
-              footSource: '来源 FRED',
               ariaLevel: '国债收益率日频折线图：横轴交易日，纵轴收益率百分比',
               ariaNormalized: '国债收益率起点归一日频折线图：横轴交易日，纵轴相对窗口起点的基点变化',
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
                 basisPoints: '{value}bp',
-                separator: ' · ',
-                asOf: '截至 {date}',
-                footObserved: '观测日 {date}',
-                footRange: '观测日 {from} 至 {to}',
-                footZone: '时区 {zone}',
-                footBase: '曲线归一自 {date}',
-                footBasePerLine: '各线自首个观测日归一'
+                asOf: '截至 {date}'
               }
             },
             crossAsset: {
@@ -2440,21 +2432,13 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               periodAria: 'Curve window',
               refresh: 'Refresh',
               loading: 'Reading daily Treasury yields…',
-              footLag: 'FRED daily close, may lag 1–2 trading days',
-              footSource: 'Source FRED',
               ariaLevel: 'Daily Treasury yield chart: trading days along the horizontal axis, yield percent along the vertical axis',
               ariaNormalized: 'Daily Treasury yield chart normalized from the window start: trading days along the horizontal axis, basis-point change along the vertical axis',
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
                 basisPoints: '{value}bp',
-                separator: ' · ',
-                asOf: 'as of {date}',
-                footObserved: 'Observed {date}',
-                footRange: 'Observed {from} to {to}',
-                footZone: 'Time zone {zone}',
-                footBase: 'Curve normalized from {date}',
-                footBasePerLine: 'Each line normalized from its own first observation'
+                asOf: 'as of {date}'
               }
             },
             crossAsset: {

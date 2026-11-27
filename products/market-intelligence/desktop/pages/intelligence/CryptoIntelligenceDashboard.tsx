@@ -430,7 +430,7 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         })}
         text={crossAssetText} /> : null}
       <UstYieldCurveSection view={macroRatesView} settled={readsReady} enabled={anyReadable(['quotes', 'ust10y'])}
-        resolveText={resolveProductKey} timeZone={timeZone} locale={locale}
+        resolveText={resolveProductKey}
         refresh={() => setRatesRefreshToken((token) => token + 1)}
         onEnable={() => onManageSource({ business: 'dashboard', moduleKey: 'quotes', cellId: dashboardCellId('quotes', 'ust10y') })} />
       {/* 没配置源的模块**不藏**（用户 2026-11-11）：格级关掉时这一格仍在，显示「来源没有启用」+ 去启用；

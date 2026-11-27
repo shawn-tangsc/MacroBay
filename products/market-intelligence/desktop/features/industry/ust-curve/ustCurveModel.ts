@@ -197,8 +197,9 @@ export function changeSet(window: readonly UstWindowPoint[], previous: number | 
 export type UstCurveSeries = Readonly<{ id: UstTenorId; labelKey: string; values: readonly (number | null)[] }>
 
 /**
- * 归一模式的基准。**页脚只有一格**，所以基准要么是「所有画出来的线都有值的最早一天」（共同基准），
- * 要么老实说「各线自首个观测日」——只报某一条线的首日，页脚写的就是假话（界面设计 2026-11-22 不签字的第 6 条）。
+ * 归一模式的基准：要么是「所有画出来的线都有值的最早一天」（共同基准），要么各线自首个观测日。
+ * 只拿某一条线的首日当共同基准，图上的相对位置就是假话（界面设计 2026-11-22 不签字的第 6 条）。
+ * 基准日**不再印在卡面上**（用户 2026-11-27 删掉页脚），但它仍然决定归一曲线的起点，所以照算。
  */
 export type UstCurveBaseline = Readonly<{ kind: 'common'; period: string }> | Readonly<{ kind: 'per-line' }>
 
@@ -243,7 +244,7 @@ export function buildUstCurve(input: Readonly<{ rows: readonly UstRow[]; range: 
     })
   }
 
-  // 共同基准：所有画出来的线都有值的最早一天。拿不出来才退到各线自首点（那时页脚换一句话）。
+  // 共同基准：所有画出来的线都有值的最早一天。拿不出来才退到各线自首点。
   const commonIndex = allDays.findIndex((_, index) => aligned.every((entry) => entry.levels[index] !== null && entry.levels[index] !== undefined))
   const days = commonIndex >= 0 ? allDays.slice(commonIndex) : allDays
   const series = aligned.map((entry) => {
@@ -265,7 +266,9 @@ function roundBp(value: number): number {
   return Math.round(value * 10) / 10
 }
 
-/** 页脚的观测日：只有画出来的那七条序列（五个期限 + 两条分解）都同一天才写一个日期。 */
+/**
+ * 画出来的那几行出现了哪些观测日（升序、去重）。卡面不再印它（用户 2026-11-27 删掉页脚），
+ * 保留是因为「某行观测日与全表基准不同」这套判断仍在这里，别在界面上另写一份。 */
 export function ustObservationDates(rows: readonly UstRow[]): readonly string[] {
   const dates = new Set<string>()
   for (const row of rows) {

@@ -8,14 +8,13 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewText'
-import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { UstCurveChart } from './UstCurveChart'
 import {
   buildUstCurve, buildUstRows, ustChangeWindows, ustCurveRanges, ustHasAnyReading, ustHasCurveLines,
-  ustObservationDates, ustTenors,
-  type UstChangeWindow, type UstCurveBaseline, type UstCurveMode, type UstCurveRange, type UstRow, type UstRowId
+  ustTenors,
+  type UstChangeWindow, type UstCurveMode, type UstCurveRange, type UstRow, type UstRowId
 } from './ustCurveModel'
 import { ustRowLinks, type UstRowLink } from './ustRowLinks'
 import './ustYieldCurve.css'
@@ -37,9 +36,6 @@ export type UstYieldCurveCardProps = Readonly<{
   /** FRED 利率源被读者关掉：整卡说「没启用」，不是「读不到」。 */
   sourceDisabled?: boolean
   resolveText: (key: string) => string
-  /** 读者时区（页脚「时区」那一项）；短名交给平台的格式器，卡片不自己拼 `GMT+8`。 */
-  timeZone: string
-  locale?: string
   /** 契约承认的序列；默认取公开契约那一份。用例用它钉「未接入」与「暂时读不到」的区别。 */
   admittedSeriesIds?: readonly string[]
   /** 重读同一份快照。`error` 与 `disabled` 两个整块状态都要求动作，所以这里是必填而不是可选。 */
@@ -51,7 +47,7 @@ export type UstYieldCurveCardProps = Readonly<{
 }>
 
 export function UstYieldCurveCard({
-  snapshot, state, sourceDisabled = false, resolveText, timeZone, locale = 'zh-CN', admittedSeriesIds, onRefresh, onEnableSource,
+  snapshot, state, sourceDisabled = false, resolveText, admittedSeriesIds, onRefresh, onEnableSource,
   rowLinks = ustRowLinks
 }: UstYieldCurveCardProps): ReactElement {
   const [range, setRange] = useState<UstCurveRange>('3m')
@@ -150,8 +146,7 @@ export function UstYieldCurveCard({
             fullDay: (period) => period,
             tenor: (id) => copy(`rows.${id}`)
           }} />}
-    </div>,
-    <UstFooter key="foot" rows={rows} mode={mode} curve={curve} copy={copy} zone={formatShellTimeZoneLabel(timeZone, locale)} />
+    </div>
   ])
 }
 
@@ -241,31 +236,6 @@ function GapCells({ gap, copy }: Readonly<{ gap: Readonly<{ kind: 'leg-missing';
   return <>{[0, 1, 2, 3, 4].map((index) => (
     <td key={`gap-${index}`} data-unavailable="true" aria-label={reason} title={reason}>{copy('dash')}</td>
   ))}</>
-}
-
-function UstFooter({ rows, mode, curve, copy, zone }: Readonly<{
-  rows: readonly UstRow[]
-  mode: UstCurveMode
-  curve: Readonly<{ baseline?: UstCurveBaseline }>
-  copy: (key: string) => string
-  zone: string
-}>): ReactElement {
-  const dates = ustObservationDates(rows)
-  const observed = dates.length > 1
-    ? copy('templates.footRange').replace('{from}', dates[0] ?? '').replace('{to}', (dates.at(-1) ?? '').slice(5))
-    : copy('templates.footObserved').replace('{date}', dates[0] ?? '')
-  const parts = [observed, copy('footLag'), copy('footSource'), copy('templates.footZone').replace('{zone}', zone)]
-  if (mode === 'normalized' && curve.baseline !== undefined) {
-    // 页脚只有一格：共同基准就写那一天；拿不出共同日才说「各线自首个观测日」。
-    parts.push(curve.baseline.kind === 'common'
-      ? copy('templates.footBase').replace('{date}', curve.baseline.period)
-      : copy('templates.footBasePerLine'))
-  }
-  return <p className="mi-ust__foot">
-    {parts.map((part, index) => <span key={`${part}-${index}`}>
-      {index === 0 ? null : <i>{copy('templates.separator')}</i>}{part}
-    </span>)}
-  </p>
 }
 
 /** 收益率：两位小数 + `%`，模板在文案表里。 */

@@ -13,16 +13,6 @@ import type { UstRowId } from './ustCurveModel'
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
 const t = (key: string): string => copy(`pages.intelligence.portal.dashboard.ustCurve.${key}`)
-/**
- * 取一句**已经在表里**的文案。未知键解析成空串，直接 `toContain(t(...))` 会退化成
- * `toContain('')`——永远绿。所以先钉「这句存在」，再比内容。
- */
-const sentence = (key: string): string => {
-  const value = t(key)
-  expect(value, `${key} 必须在文案表里`).not.toBe('')
-  return value
-}
-
 function window(count: number, valueAt: (index: number) => number, start = '2026-01-02') {
   const days: string[] = []
   const cursor = new Date(`${start}T00:00:00.000Z`)
@@ -68,7 +58,7 @@ function mount(overrides: Partial<Parameters<typeof UstYieldCurveCard>[0]> = {})
   document.body.appendChild(host)
   const root = createRoot(host)
   const element = (next: Partial<Parameters<typeof UstYieldCurveCard>[0]>) => createElement(UstYieldCurveCard, {
-    snapshot: fullSnapshot(), state: 'ready' as const, resolveText: copy, timeZone: 'Asia/Shanghai',
+    snapshot: fullSnapshot(), state: 'ready' as const, resolveText: copy,
     onRefresh: () => undefined, onEnableSource: () => undefined, ...next
   })
   act(() => root.render(element(overrides)))
@@ -141,7 +131,7 @@ describe('国债收益率卡', () => {
     unmount()
   })
 
-  it('keeps the as-of out of every row: the footer is the only place that states the days', () => {
+  it('keeps the as-of out of every row, including the one series that prints a day later', () => {
     // 真实库 2026-11-22 的样子（`macro_market_points` 逐条查过）：16 条收益率都在 11-19，
     // 三条通胀预期（T5YIE / T10YIE / T5YIFR）在 11-20——它们本来就晚一天发布。
     // 行内那行「截至 …」已经删掉（用户 2026-11-24：它把别的内容挤掉；新鲜度在卡片底部那行说就够了）。
@@ -165,21 +155,20 @@ describe('国债收益率卡', () => {
     const stem = t('templates.asOf').slice(0, t('templates.asOf').indexOf('{date}'))
     expect(stem).not.toBe('')
     expect(text(host.querySelector('tbody'))).not.toContain(stem)
-    // 页脚照旧写区间：两个观测日都真实存在。
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(
-      t('templates.footRange').replace('{from}', '2026-11-19').replace('{to}', '11-20'))
     unmount()
   })
 
-  it('writes the observation range in the footer only, never beside a row name', () => {
-    const slow = reading(series.breakeven10y, window(3, () => 2.4, '2026-02-02'))
-    const base = fullSnapshot() as AvailableView
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({ readings: base.readings.filter((entry) => entry.seriesId !== series.breakeven10y).concat([slow]) })
-    })
-    // 慢一天的那一行也不写「截至 …」；底部那行照旧给出区间。
-    expect(text(host.querySelector('tbody'))).not.toContain(t('templates.asOf').replace('{date}', slow.period.slice(5)))
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(t('templates.footRange').replace('{from}', '').slice(0, 3))
+  it('draws no footer strip under the card, and leaves no empty placeholder in its place', () => {
+    // 用户 2026-11-27 定「整行删掉」：观测日 / 滞后 / 来源 / 时区 / 归一基准日那一整条都不再画，
+    // 而且不能拿一个空 `<p>` 或空行替它占位。卡面确实因此不再说数据截至哪天、也不说滞后——这是
+    // 用户接受的代价，不是漏做。
+    const { host, unmount } = mount()
+    expect(host.querySelector('.mi-ust__foot')).toBeNull()
+    expect(host.querySelectorAll('.mi-ust p')).toHaveLength(0)
+    // 卡的数据区只有两块：左边的表、右边的图。第三块（页脚）不能以任何形式回来。
+    const body = host.querySelector('.mi-ust__body')!
+    expect([...body.children].map((node) => node.className))
+      .toEqual(['mi-ust__table-col', 'mi-ust__chart-col'])
     unmount()
   })
 
@@ -246,7 +235,7 @@ describe('国债收益率卡', () => {
     unmount()
   })
 
-  it('opens on the from-start reading: the switch sits on it, the axis is bp, and the baseline is named', () => {
+  it('opens on the from-start reading: the switch sits on it and the axis is bp', () => {
     const { host, unmount } = mount()
     // 选中态由切换器自己给（`aria-pressed`），不是靠样式猜的。
     const normalized = cells(host, '.segmented__item').find((item) => text(item) === t('mode.normalized'))!
@@ -259,10 +248,6 @@ describe('国债收益率卡', () => {
     expect(yTicks.length).toBeGreaterThan(0)
     for (const tick of yTicks) expect(tick).toContain('bp')
 
-    // 页脚那行基线说明在（`UstFooter` 的 normalized 分支）：五条线共有起点时写那一天。
-    const base = sentence('templates.footBase')
-    expect(base).toContain('{date}')
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(base.slice(0, base.indexOf('{date}')))
     unmount()
   })
 
@@ -300,37 +285,6 @@ describe('国债收益率卡', () => {
       if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
       if (height) Object.defineProperty(HTMLElement.prototype, 'clientHeight', height)
     }
-  })
-
-  it('names the common baseline in the footer, never one line\'s earlier first day', () => {
-    // 10Y 只有 6 月以来的数据，其余四条从 1 月就有、窗口尾端同在 6 月：归一基准只能是 6 月那一天。
-    const late = reading(series.us10y, window(40, (index) => 4 + index / 100, '2026-06-01'))
-    const long = (seriesId: string) => reading(seriesId, window(120, () => 4.4))
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({
-        readings: [long(series.us3m), long(series.us2y), long(series.us5y), long(series.us30y), late,
-          reading(series.real10y), reading(series.breakeven10y)]
-      })
-    })
-    // 默认就是起点归一，不用先点一次切换器。
-    const foot = text(host.querySelector('.mi-ust__foot'))
-    const base = sentence('templates.footBase')
-    expect(foot).toContain(base.replace('{date}', late.window[0]!.period))
-    // 只有一句基准：页脚报两条线就是让读者自己猜哪一个才是曲线的起点。
-    const stem = base.slice(0, base.indexOf('{date}'))
-    expect(foot.split(stem)).toHaveLength(2)
-    unmount()
-  })
-
-  it('says each line is normalized from its own first observation only when no day is shared', () => {
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({
-        readings: [reading(series.us3m), reading(series.us10y, window(30, () => 4, '2026-05-01'))]
-      })
-    })
-    const foot = text(host.querySelector('.mi-ust__foot'))
-    expect(foot).toContain(sentence('templates.footBasePerLine'))
-    unmount()
   })
 
   it('switches the curve window without touching a single table cell', () => {
