@@ -136,7 +136,15 @@ export const MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS = Object.freeze({
   // Derived: actual − market expectation. The unit of this fact is the presentation unit
   // (`pp` or `relative-percent`), so a conclusion can cite the surprise instead of subtracting
   // two display strings it cannot compare.
-  surprise: 'surprise'
+  surprise: 'surprise',
+  /**
+   * 来源即指标名（技术方案 v2 §5）：值来自读者自己录入时，**替代** `actual` / `consensus` / `surprise`
+   * 三个名字，而不是并列再加一条（值只出现一次）。模型据此逐条判得出「这个数是谁给的」——
+   * 只挂一条上下文级 caveat 做不到这一点，那会让它分不清哪一条是读者填的。
+   */
+  readerEnteredActual: 'reader-entered-actual',
+  readerEnteredConsensus: 'reader-entered-consensus',
+  readerEnteredSurprise: 'reader-entered-surprise'
 } as const)
 
 export const MARKET_ANALYSIS_ID_PREFIXES = Object.freeze({

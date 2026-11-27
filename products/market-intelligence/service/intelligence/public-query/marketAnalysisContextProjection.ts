@@ -377,12 +377,15 @@ export function projectMacroCalendar(
     add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
     if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
     if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
-    if (event.actual) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.actual, event.actual.displayValue, event.actual.unit ?? null)
+    // 来源即指标名（技术方案 v2 §5）：读者的数**替代**原指标，值只出现一次，不并列。
+    const readerActual = event.valueSources?.actual === 'manual'
+    const readerConsensus = event.valueSources?.consensus === 'manual'
+    if (event.actual) add(readerActual ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredActual : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.actual, event.actual.displayValue, event.actual.unit ?? null)
     if (event.previous) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.previous, event.previous.displayValue, event.previous.unit ?? null)
-    if (event.consensus) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
+    if (event.consensus) add(readerConsensus ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredConsensus : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
     const surprise = assessMarketCalendarSurprise(event.actual, event.consensus)
     if (surprise.presentation) {
-      add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.surprise, surprise.presentation.value, surprise.presentation.unit)
+      add(readerActual || readerConsensus ? MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredSurprise : MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.surprise, surprise.presentation.value, surprise.presentation.unit)
     } else if (event.actual && event.consensus) {
       // Both sides exist but no displayable difference can be computed (unit form or a zero
       // denominator). A scheduled event with an expectation is not this case: it has no actual yet.

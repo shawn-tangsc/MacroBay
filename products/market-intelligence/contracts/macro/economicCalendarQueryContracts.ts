@@ -58,12 +58,17 @@ export type MacroEconomicCalendarReleaseTimeResult =
   | { state: 'cleared' }
   | { state: 'rejected' }
 /**
- * 读者自己填的「市场预期 / 公布值」。两侧都可缺省：**缺省或空串 = 这一侧没有覆盖**（即清除这一侧），
- * 两侧都空 = 整条覆盖消失。文本原样保存（只 trim），不解析单位、不猜量级——比较交给
- * `assessMarketCalendarSurprise` 那一处。
+ * 读者自己填的「市场预期 / 公布值」。
+ *
+ * 身份用**值身份三位组**（国家｜指标码｜期次），服务端拼成 `valueKey` 落库——**分隔符不上线**。
+ * 不用页面那个每批轮换的 `eventKey`，也不用带 provider / locale 的 `observationKey`：
+ * 换源或切界面语言之后，读者填的数必须还找得到。
+ *
+ * 两侧都可缺省：**缺省或空串 = 这一侧没有覆盖**（即清除这一侧），两侧都空 = 整条覆盖消失。
+ * 文本原样保存（只 trim），不解析单位、不猜量级——比较交给 `resolveCalendarManualValues` 一处。
  */
-export type SetMacroEconomicCalendarManualValueInput = { eventKey: string; consensus?: string; actual?: string }
-export type ClearMacroEconomicCalendarManualValueInput = { eventKey: string }
+export type SetMacroEconomicCalendarManualValueInput = { countryCode: string; metricKey: string; periodKey: string; consensus?: string; actual?: string }
+export type ClearMacroEconomicCalendarManualValueInput = { countryCode: string; metricKey: string; periodKey: string }
 /** 与发布时间覆盖同形：只报结果，不回传值（值由下一次读取给出）。 */
 export type MacroEconomicCalendarManualValueResult = { state: 'saved' | 'cleared' | 'rejected' }
 export type ManualBlsIcsInput = { body: string; truncated: boolean }
@@ -182,7 +187,7 @@ export const fedFomcOfficialValueProjectionPolicy = Object.freeze({ revisedCavea
 export const macroEconomicCalendarPublicEventFields = [
   'eventKey', 'releaseGroupKey', 'eventFamily', 'titleKey', 'countryCode', 'importance',
   'periodKey', 'lifecycleState', 'coverage', 'scheduledDate', 'scheduledAt', 'releaseTimeSource', 'conventionScheduledAt', 'officialReleaseDate', 'publishedAt',
-  'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus', 'consensusState', 'surprise', 'valueSources', 'providerIds', 'caveats'
+  'detectedAt', 'createdAt', 'actualDetectedAt', 'actual', 'previous', 'consensus', 'consensusState', 'surprise', 'providerIds', 'caveats'
 ] as const
 
 export type MacroEconomicCalendarEventView = {
@@ -240,16 +245,8 @@ export type MacroEconomicCalendarEventView = {
   consensusState: 'available' | 'unavailable'
   /** Present only when both actual and consensus exist. */
   surprise: 'beat' | 'miss' | 'inline' | 'consensus-unavailable'
-  /**
-   * 生效值的来源。缺省 = 全部来自源；`manual` = 读者自己录入（人工优先，且只有 `toPublicEvent`
-   * 一处判优先级）。**这里不另存一份人工数**：`actual` / `consensus` 放的就是生效值，两份数就是两个口径。
-   */
-  valueSources?: Readonly<{
-    actual?: 'source' | 'manual'
-    consensus?: 'source' | 'manual'
-    /** 读者最后一次改这条覆盖的时刻（canonical UTC），只在有覆盖时出现。 */
-    updatedAt?: string
-  }>
+
+
   providerIds: readonly string[]
   caveats: readonly string[]
 }

@@ -85,10 +85,9 @@ export function registerMacroEconomicCalendarIpc(
   // The reader's numbers seed the same way: before they are known, the source's value is the answer.
   void releaseTimeOverrides?.refresh()
   void valueOverrides?.refresh()
+  // 读者自己填的数**不进官方视图**（那是官方发布值），只在市场观测投影里生效。
   const service = createMacroEconomicCalendarQueryService({
-    repository,
-    ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides }),
-    ...(valueOverrides === undefined ? {} : { valueOverrides })
+    repository, ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides })
   })
   const linkedMarket = market ? createMacroCalendarLinkedQueryService({ official: service, market,
     /**

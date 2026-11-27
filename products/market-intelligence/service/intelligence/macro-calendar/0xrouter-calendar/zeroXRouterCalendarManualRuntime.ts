@@ -14,6 +14,7 @@ import { macroCalendarEvidenceArchivePolicy, type MacroCalendarEvidenceArchive }
 import type { MacroCalendarSqlite } from '../macroCalendarSqlite'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
 import { readStandardProjectionFrom } from './marketCalendarStandardProjection'
+import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 import { createMarketCalendarRefreshAttemptStore, latestAttemptFor, readWorstEnabledCollection } from './marketCalendarRefreshAttemptStore'
 import { notifyMacroEventLandings, selectLandedReleases, type LandedReleaseFilter, type MacroEventLandedSubmit } from '../../signals/macroEventLandedNotifier'
 import { notifyCalendarRefreshFailed, readerCalendarDay, MARKET_CALENDAR_REFRESH_SOURCE_LABEL } from './marketCalendarRefreshNotifier'
@@ -322,6 +323,8 @@ export function createStoredManualCalendar(deps: {
   readLandedFilter?: () => LandedReleaseFilter
   /** Clock of the composed calendar; production passes nothing and gets the wall clock. */
   now?: () => Date
+  /** 读者自己填的「市场预期 / 公布值」：市场观测投影那一处生效。 */
+  valueOverrides?: MacroCalendarValueOverrides
 }) {
   const { database, filePath } = deps.storage
   const runtime = createZeroXRouterCalendarManualRuntime({ ...deps, database, evidence: createMacroCalendarEvidenceStore(deps.archive),
@@ -341,6 +344,7 @@ export function createStoredManualCalendar(deps: {
   const query = createMarketCalendarPublicQueryService({
     repository: runtime.repository,
     readRefreshAttempt: runtime.readRefreshAttempt,
+    ...(deps.valueOverrides === undefined ? {} : { valueOverrides: deps.valueOverrides }),
     // 市场观测行有标准行时用标准行的值与状态（Chief 2026-11-27 第一步）。同一个库文件，
     // 这一处读标准表，不另开连接、不缓存「这次用了哪边」。
     readStandardProjection: (input) => readStandardProjectionFrom(database, input)

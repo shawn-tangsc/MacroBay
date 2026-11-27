@@ -2,9 +2,7 @@ import type { MacroCalendarRevision } from './macroCalendarContracts'
 import type { MacroCalendarRepository } from './macroCalendarRepository'
 import type { MacroEconomicCalendarEventView } from '../../../contracts/macro/economicCalendarQueryContracts'
 import { formatBlsCalendarValue } from './bls-employment-refresh/blsCalendarDisplayValue'
-import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
 import { macroCalendarConsensusFallback } from './macroCalendarPolicy'
-import type { MacroCalendarValueOverrides } from './macroCalendarValueOverrideStore'
 import { resolveDisplayedReleaseTime } from './macroCalendarConventionTime'
 import { projectReaderVisibleEvents } from './macroCalendarReaderProjection'
 
@@ -71,12 +69,6 @@ export type MacroCalendarReleaseTimeOverrides = Readonly<{
 }>
 
 const noReleaseTimeOverrides: MacroCalendarReleaseTimeOverrides = Object.freeze({ get: () => undefined })
-const noValueOverrides: MacroCalendarValueOverrides = Object.freeze({
-  get: () => undefined,
-  refresh: async () => true,
-  apply: () => undefined,
-  remove: () => undefined
-})
 
 export function createMacroEconomicCalendarQueryService(deps: {
   repository: Pick<MacroCalendarRepository, 'listEffectiveMonthAsOf' | 'getEffectiveEventAsOf'> & {
@@ -87,13 +79,10 @@ export function createMacroEconomicCalendarQueryService(deps: {
     getEventTimesAsOf?: MacroCalendarRepository['getEventTimesAsOf']
   }
   releaseTimeOverrides?: MacroCalendarReleaseTimeOverrides
-  /** 读者自己填的「市场预期 / 公布值」，与发布时间同样从内存里的同步视图读。 */
-  valueOverrides?: MacroCalendarValueOverrides
 }): MacroEconomicCalendarQueryService {
   const overrides = deps.releaseTimeOverrides ?? noReleaseTimeOverrides
-  const values = deps.valueOverrides ?? noValueOverrides
   const toEvent = (revision: MacroCalendarRevision, asOf: string): MacroEconomicCalendarEventView =>
-    toPublicEvent(revision, asOf, overrides, values)
+    toPublicEvent(revision, asOf, overrides)
   return {
     queryMonth(input) {
       if (!isMonthInput(input)) return monthUnavailable('query-input-invalid')
@@ -320,23 +309,9 @@ function isFedFomcDecisionRelease(revision: MacroCalendarRevision): boolean {
     revision.lifecycleState === 'released' && revision.actual !== undefined && revision.publishedAt !== undefined
 }
 
-function toPublicEvent(revision: MacroCalendarRevision, asOf: string, overrides: MacroCalendarReleaseTimeOverrides,
-  valueOverrides: MacroCalendarValueOverrides): MacroEconomicCalendarEventView {
+function toPublicEvent(revision: MacroCalendarRevision, asOf: string, overrides: MacroCalendarReleaseTimeOverrides): MacroEconomicCalendarEventView {
   const officialReleaseDate = officialReleaseDateFor(revision, asOf)
   const edited = overrides.get(revision.eventKey)
-  /**
-   * 读者自己填的数值，**只在这里生效**（界面与分析都读这一份视图，不许各自再判一次优先级）。
-   * `updatedAt > asOf` 的覆盖对这次查询不生效：历史日的分析看不到今天才补的记录。
-   */
-  const stored = valueOverrides.get(revision.eventKey)
-  const readerValue = stored === undefined || stored.updatedAt > asOf ? undefined : stored
-  const actual = readerValue?.actual ?? revision.actual
-  // 官方三源没有 consensus（既有事实）；读者填的预期是这一条视图上唯一可能的预期值。
-  const consensus = readerValue?.consensus ?? null
-  // 预期差仍只由那一份判定算出：人工值参与，但算法没有第二套。
-  const surprise = readerValue === undefined
-    ? macroCalendarConsensusFallback.surprise
-    : toCalendarSurpriseView(assessMarketCalendarSurprise(actual ?? null, consensus))
   // The convention is anchored to the **published** date: moving a row to another day must not move
   // the expectation that belongs to the schedule the source actually announced.
   const releaseTime = resolveDisplayedReleaseTime({
@@ -359,18 +334,8 @@ function toPublicEvent(revision: MacroCalendarRevision, asOf: string, overrides:
     releaseTimeSource: releaseTime.provenance,
     ...(releaseTime.conventionAt === undefined ? {} : { conventionScheduledAt: releaseTime.conventionAt }),
     ...(officialReleaseDate ? { officialReleaseDate } : {}), publishedAt: revision.publishedAt,
-    detectedAt: revision.detectedAt, actual, previous: revision.previous,
-    consensus,
-    consensusState: consensus === null ? macroCalendarConsensusFallback.consensusState : 'available',
-    surprise,
-    // 来源与生效值是同一条事实：这里说的是「这个数是谁给的」，不另存一份人工数。
-    ...(readerValue === undefined ? {} : {
-      valueSources: {
-        actual: readerValue.actual === undefined ? 'source' as const : 'manual' as const,
-        consensus: readerValue.consensus === undefined ? 'source' as const : 'manual' as const,
-        updatedAt: readerValue.updatedAt
-      }
-    }),
+    detectedAt: revision.detectedAt, actual: revision.actual, previous: revision.previous,
+    ...macroCalendarConsensusFallback,
     providerIds: [revision.providerId], caveats: [...revision.caveats]
   }
 }

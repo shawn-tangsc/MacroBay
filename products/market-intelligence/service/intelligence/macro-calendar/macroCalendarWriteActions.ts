@@ -20,6 +20,7 @@ import type {
   MacroCalendarReleaseTimeOverrideStore
 } from './macroCalendarReleaseTimeOverrideStore'
 import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from './macroCalendarValueOverrideStore'
+import { calendarValueKey } from './macroCalendarManualValues'
 import {
   dashboardConnectionUnavailable,
   isClearManualValueInput,
@@ -119,11 +120,19 @@ export function createMacroCalendarWriteActions(
       const store = deps.connection?.valueOverrideStore
       const cache = deps.connection?.valueOverrides
       if (!store || !isSetManualValueInput(payload)) return { state: 'rejected' }
+      // 身份三段由服务端拼成键：分隔符不上线，拼法只有 `calendarValueKey` 一处。
+      const valueKey = calendarValueKey(payload)
+      if (valueKey === undefined) return { state: 'rejected' }
       try {
-        const result = await store.set({ ...payload, updatedAt: new Date().toISOString() })
+        const result = await store.set({
+          valueKey,
+          ...(payload.consensus === undefined ? {} : { consensus: payload.consensus }),
+          ...(payload.actual === undefined ? {} : { actual: payload.actual }),
+          updatedAt: new Date().toISOString()
+        })
         if (result.state === 'rejected') return { state: 'rejected' }
         if (result.state === 'cleared') {
-          cache?.remove(payload.eventKey)
+          cache?.remove(valueKey)
           return { state: 'cleared' }
         }
         // The synchronous calendar view reads the cache, not the store: a write that skipped
@@ -137,10 +146,12 @@ export function createMacroCalendarWriteActions(
     async clearManualValue(payload) {
       const store = deps.connection?.valueOverrideStore
       if (!store || !isClearManualValueInput(payload)) return { state: 'rejected' }
+      const valueKey = calendarValueKey(payload)
+      if (valueKey === undefined) return { state: 'rejected' }
       try {
-        const cleared = await store.clear(payload.eventKey)
+        const cleared = await store.clear(valueKey)
         // Clearing an event nobody edited is not an error: the row keeps showing what it showed.
-        if (cleared) deps.connection?.valueOverrides?.remove(payload.eventKey)
+        if (cleared) deps.connection?.valueOverrides?.remove(valueKey)
         return { state: 'cleared' }
       } catch {
         return { state: 'rejected' }

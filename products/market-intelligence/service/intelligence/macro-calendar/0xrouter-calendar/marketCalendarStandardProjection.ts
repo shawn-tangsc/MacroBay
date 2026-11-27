@@ -17,6 +17,8 @@ import type { DatabaseSync } from 'node:sqlite'
 
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { narwhalCanonicalIdentityKey, toAlpha2Country } from '../marketCalendarMetricIdentity'
+import { calendarValueKey, resolveCalendarManualValues } from '../macroCalendarManualValues'
+import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
 /** 标准行投影出去的那几格：值与它自己的观测时刻（时间跟取到值的那一行走，不拿观测行的时刻配标准行的数）。 */
 export type StandardProjection = Readonly<{
@@ -58,20 +60,48 @@ export function projectStandardValues(input: Readonly<{
   event: MarketCalendarEvent
   identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }> | undefined
   lookup: StandardProjectionLookup | undefined
+  /**
+   * 读者自己填的「市场预期 / 公布值」与这次查询的瞬间。**这是市场面唯一的生效点**（官方视图不套用：
+   * 那是官方发布值）。身份键用三段组，换源、换描述符、切语言、重排期都不会失联。
+   */
+  valueOverrides?: MacroCalendarValueOverrides
+  asOf?: string
 }>): MarketCalendarEvent {
   const { event, identity, lookup } = input
+  const readerValues = input.valueOverrides === undefined || identity === undefined || input.asOf === undefined
+    ? undefined
+    : input.valueOverrides.get(calendarValueKey(identity) ?? '')
+  return withStandardValues(event, identity, lookup, readerValues, input.asOf)
+}
+
+function withStandardValues(
+  event: MarketCalendarEvent,
+  identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }> | undefined,
+  lookup: StandardProjectionLookup | undefined,
+  readerValues: Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt: string }> | undefined,
+  asOf: string | undefined
+): MarketCalendarEvent {
   if (identity === undefined || lookup === undefined) return event
   // 身份三位、标准表两位：这一步不归一，整批行都会被判成「没有标准行」。
   const standard = lookup({ ...identity, countryCode: toAlpha2Country(identity.countryCode) })
   if (standard === undefined) return event
+  /**
+   * 读者填的数在这里生效：**值与来源同一条事实**（`valueSources` 说的是这两个数是谁给的），
+   * 优先级与预期差只由 `resolveCalendarManualValues` 判——渲染层与别处都不再判一次。
+   */
+  const resolved = resolveCalendarManualValues({
+    actual: standard.providerActual, consensus: standard.consensus, asOf: asOf ?? '',
+    ...(readerValues === undefined ? {} : { override: readerValues })
+  })
   return {
     ...event,
-    consensus: standard.consensus,
+    consensus: resolved.consensus,
     providerPrevious: standard.providerPrevious,
-    providerActual: standard.providerActual,
+    providerActual: resolved.actual ?? standard.providerActual,
     sourceObservedAt: standard.sourceObservedAt,
     // 这一条的值经过官方口径核对：不再是「市场 · 未验证」。
-    coverage: 'available'
+    coverage: 'available',
+    ...(resolved.valueSources === undefined ? {} : { valueSources: resolved.valueSources })
   }
 }
 

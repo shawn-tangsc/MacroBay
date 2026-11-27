@@ -308,6 +308,17 @@ export function isMarketCalendarEventSource(value: unknown): value is MarketCale
   return ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
     .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value)
 }
+/** 生效值来源：只许这两种取值，`updatedAt` 可选（没有覆盖时整块不出现）。 */
+function isMarketCalendarValueSources(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const sides = ['source', 'manual']
+  return Object.getOwnPropertyNames(record).every((field) => field === 'actual' || field === 'consensus' || field === 'updatedAt') &&
+    (record.actual === undefined || sides.includes(String(record.actual))) &&
+    (record.consensus === undefined || sides.includes(String(record.consensus))) &&
+    (record.updatedAt === undefined || marketInstant(record.updatedAt))
+}
+
 export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEvent {
   return marketExact(value, ['eventKey', 'title', 'countryCode', 'eventType', 'scheduledAt', 'consensus',
     'providerPrevious', 'providerActual', 'source', 'sourceObservedAt', 'coverage'], [
@@ -318,7 +329,10 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
       // 切到标准表后适配器**每行都写**这四个（时间精度、生命周期、行类型、来源真值）。
       // 白名单里没有它们时，`marketExact` 判 false → 整页非法 → 读者看到「读不到」，
       // 而行级断言全绿（那一层不跑页面校验）。
-      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId']) &&
+      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId',
+    // 读者自己填的数只带来一个来源字段；不带它的时候页面形状与今天逐字一致。
+    'valueSources']) &&
+    (!Object.hasOwn(value, 'valueSources') || isMarketCalendarValueSources((value as { valueSources?: unknown }).valueSources)) &&
     (!Object.hasOwn(value, 'timePrecision') || value.timePrecision === 'minute' || value.timePrecision === 'date') &&
     (!Object.hasOwn(value, 'releaseStatus') || (marketCalendarPublicPolicy.releaseStatuses as readonly string[]).includes(String(value.releaseStatus))) &&
     (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') &&

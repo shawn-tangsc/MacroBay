@@ -43,6 +43,11 @@ export type MacroCalendarProviderObservation =
     eventNameKey?: string
     /** `estimate` 是估算（GDP 即时预测那类），分析侧按身份取最新时靠它分辨。 */
     rowKind?: 'release' | 'estimate'
+    /**
+     * 生效值的来源。投影据此把指标名换成 `reader-entered-*`（技术方案 v2 §5）：来源必须逐条可判，
+     * 只挂一条上下文级 caveat 会让模型分不清是哪一条。
+     */
+    valueSources?: Readonly<{ actual?: 'source' | 'manual'; consensus?: 'source' | 'manual'; updatedAt?: string }>
   }>
 
 export type MacroCalendarProviderObservationSet = Readonly<{
@@ -187,6 +192,7 @@ export function normalizeMarketCalendarEvent(event: MarketCalendarEvent): MacroC
     consensus,
     consensusState: consensus ? 'available' : 'unavailable',
     surprise,
+    ...(event.valueSources === undefined ? {} : { valueSources: event.valueSources }),
     providerIds: [providerIdByEventType[event.eventType]],
     caveats
   }

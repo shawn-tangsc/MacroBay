@@ -205,43 +205,49 @@ describe('macro calendar refresh actions', () => {
 })
 
 describe('macro calendar manual value actions', () => {
+  const identity = { countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09' }
+  const valueKey = 'US|CORE_CPI|2026-M09'
+
   function valueConnection(seed: readonly import('./macroCalendarValueOverrideStore').MacroCalendarValueOverride[] = []) {
     let rows = [...seed]
     const store = {
       list: async () => [...rows],
-      get: async (eventKey: string) => rows.find((row) => row.eventKey === eventKey),
-      set: async (input: { eventKey: string; consensus?: string; actual?: string; updatedAt: string }) => {
-        const override = { eventKey: input.eventKey, ...(input.consensus === undefined ? {} : { consensus: { displayValue: input.consensus } }), ...(input.actual === undefined ? {} : { actual: { displayValue: input.actual } }), updatedAt: input.updatedAt }
-        rows = [...rows.filter((row) => row.eventKey !== input.eventKey), override]
+      get: async (key: string) => rows.find((row) => row.valueKey === key),
+      set: async (input: { valueKey: string; consensus?: string; actual?: string; updatedAt: string }) => {
+        const override = { valueKey: input.valueKey, ...(input.consensus === undefined ? {} : { consensus: { displayValue: input.consensus } }), ...(input.actual === undefined ? {} : { actual: { displayValue: input.actual } }), updatedAt: input.updatedAt }
+        rows = [...rows.filter((row) => row.valueKey !== input.valueKey), override]
         return { state: 'saved' as const, override }
       },
-      clear: async (eventKey: string) => {
+      clear: async (key: string) => {
         const before = rows.length
-        rows = rows.filter((row) => row.eventKey !== eventKey)
+        rows = rows.filter((row) => row.valueKey !== key)
         return rows.length !== before
       }
     }
     return { store, apply: vi.fn(), remove: vi.fn(), rows: () => rows }
   }
 
-  it('tells the synchronous view about a value it just stored, so the next query sees it', async () => {
+  it('composes the value key on the server and tells the synchronous view about what it stored', async () => {
     const connection = valueConnection()
     const write = actions({ manualBlsIcs, connection: { valueOverrideStore: connection.store as never, valueOverrides: { get: () => undefined, refresh: async () => true, apply: connection.apply, remove: connection.remove } } })
 
-    await expect(write.setManualValue({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '3.5', consensus: '3.4' })).resolves.toEqual({ state: 'saved' })
-    expect(connection.rows()).toHaveLength(1)
+    await expect(write.setManualValue({ ...identity, actual: '3.5', consensus: '3.4' })).resolves.toEqual({ state: 'saved' })
+    // 落库的是三段组，分隔符不上线，键里没有 provider / locale / 排期日。
+    expect(connection.rows().map(row => row.valueKey)).toEqual([valueKey])
     expect(connection.apply).toHaveBeenCalledOnce()
   })
 
-  it('rejects a payload the contract does not allow instead of storing something else', async () => {
+  it('rejects a payload without a complete identity instead of guessing a key', async () => {
     const connection = valueConnection()
     const write = actions({ manualBlsIcs, connection: { valueOverrideStore: connection.store as never, valueOverrides: { get: () => undefined, refresh: async () => true, apply: connection.apply, remove: connection.remove } } })
 
     for (const bad of [
-      { eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '3.5', extra: 'x' },
-      { eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: 3.5 },
-      { actual: '3.5' },
-      { eventKey: 'US.CORE_CPI.RELEASE.2026-M09', consensus: null }
+      { countryCode: 'US', metricKey: 'CORE_CPI', actual: '3.5' },
+      { countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: '3.5', extra: 'x' },
+      { countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: 3.5 },
+      { countryCode: 'US', metricKey: 'CORE|CPI', periodKey: '2026-M09', actual: '3.5' },
+      { countryCode: '', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: '3.5' },
+      { countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', consensus: null }
     ]) {
       await expect(write.setManualValue(bad), JSON.stringify(bad)).resolves.toEqual({ state: 'rejected' })
     }
@@ -253,21 +259,29 @@ describe('macro calendar manual value actions', () => {
     const refusing = { set: async () => ({ state: 'rejected' as const }), list: async () => [], get: async () => undefined, clear: async () => false }
     const write = actions({ manualBlsIcs, connection: { valueOverrideStore: refusing as never, valueOverrides: { get: () => undefined, refresh: async () => true, apply: vi.fn(), remove: vi.fn() } } })
 
-    await expect(write.setManualValue({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '$3.5' })).resolves.toEqual({ state: 'rejected' })
+    await expect(write.setManualValue({ ...identity, actual: '$3.5' })).resolves.toEqual({ state: 'rejected' })
   })
 
   it('writes nothing at all when the calendar was assembled without this store', async () => {
     const write = actions({ manualBlsIcs })
-    await expect(write.setManualValue({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
-    await expect(write.clearManualValue({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09' })).resolves.toEqual({ state: 'rejected' })
+    await expect(write.setManualValue({ ...identity, actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
+    await expect(write.clearManualValue(identity)).resolves.toEqual({ state: 'rejected' })
   })
 
   it('treats clearing an event nobody edited as cleared, and forgets a value it did hold', async () => {
-    const connection = valueConnection([{ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: { displayValue: '3.5' }, updatedAt: '2026-11-28T04:10:00.000Z' }])
+    const connection = valueConnection([{ valueKey, actual: { displayValue: '3.5' }, updatedAt: '2026-11-28T04:10:00.000Z' }])
     const write = actions({ manualBlsIcs, connection: { valueOverrideStore: connection.store as never, valueOverrides: { get: () => undefined, refresh: async () => true, apply: connection.apply, remove: connection.remove } } })
 
-    await expect(write.clearManualValue({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09' })).resolves.toEqual({ state: 'cleared' })
-    expect(connection.remove).toHaveBeenCalledWith('US.CORE_CPI.RELEASE.2026-M09')
-    await expect(write.clearManualValue({ eventKey: 'US.CPI.RELEASE.2026-M09' })).resolves.toEqual({ state: 'cleared' })
+    await expect(write.clearManualValue(identity)).resolves.toEqual({ state: 'cleared' })
+    expect(connection.remove).toHaveBeenCalledWith(valueKey)
+    await expect(write.clearManualValue({ ...identity, periodKey: '2026-M10' })).resolves.toEqual({ state: 'cleared' })
+  })
+
+  it('accepts a clear only when it names all three segments', async () => {
+    const connection = valueConnection([{ valueKey, actual: { displayValue: '3.5' }, updatedAt: '2026-11-28T04:10:00.000Z' }])
+    const write = actions({ manualBlsIcs, connection: { valueOverrideStore: connection.store as never, valueOverrides: { get: () => undefined, refresh: async () => true, apply: connection.apply, remove: connection.remove } } })
+
+    await expect(write.clearManualValue({ countryCode: 'US', metricKey: 'CORE_CPI' })).resolves.toEqual({ state: 'rejected' })
+    expect(connection.rows()).toHaveLength(1)
   })
 })

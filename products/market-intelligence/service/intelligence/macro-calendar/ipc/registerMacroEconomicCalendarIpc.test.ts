@@ -286,8 +286,8 @@ describe('registerMacroEconomicCalendarIpc', () => {
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
     // 没有装配覆盖存储时这两条写入一律 `rejected`，不假装存上了。
-    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue)?.({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09', actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
-    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue)?.({ eventKey: 'US.CORE_CPI.RELEASE.2026-M09' })).resolves.toEqual({ state: 'rejected' })
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue)?.({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue)?.({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09' })).resolves.toEqual({ state: 'rejected' })
   })
 
   it('registers fixed provider settings IPC methods and redacts malformed runtime service output', async () => {

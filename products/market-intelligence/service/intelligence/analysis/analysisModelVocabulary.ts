@@ -19,6 +19,13 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     macro: '宏观', capital: '资金面', sentiment: '情绪', funding: '资金费率', 'cross-asset': '跨资产'
   }),
   metric: Object.freeze({
+    /**
+     * 来源即指标名（技术方案 v2 §5）：值来自读者录入时**替代** `actual` / `consensus` / `surprise`，
+     * 名字本身就说明来源，模型不必去上下文里找那句汇总。
+     */
+    [MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredActual]: '公布值（读者自己录入）',
+    [MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredConsensus]: '市场预期（读者自己录入）',
+    [MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.readerEnteredSurprise]: '预期差（读者自己录入的数值算出）',
     'current-usd': '当前值',
     'change-1d-usd': '1 日变化',
     'change-7d-usd': '7 日变化',
