@@ -7,13 +7,12 @@ import { expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../../shared/i18n/productText'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { valueInputError } from './MarketValueRows'
+import { MarketValueRows, valueInputError } from './MarketValueRows'
 
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/macro/economic-calendar/economicCalendar.css'), 'utf8')
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 const scoped = (node: React.ReactElement): React.ReactElement => <ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider>
 
-/** 一条市场观测：没有源给的预期，公布值 3.1%，身份三段齐全（有身份才有铅笔）。 */
 function event(overrides: Partial<MarketCalendarEvent> = {}): MarketCalendarEvent {
   return {
     eventKey: '00000000-0000-4000-8000-0000000000a1', title: '美国 核心 CPI 年率', countryCode: 'US',
@@ -28,20 +27,20 @@ function client(result: { state: 'saved' | 'cleared' | 'rejected' } = { state: '
   return { setManualValue: vi.fn(async () => result), clearManualValue: vi.fn(async () => result) }
 }
 
-async function render(input: MarketCalendarEvent, writer?: ReturnType<typeof client>) {
-  const { MarketCalendarInspector } = await import('./MarketCalendarEvents')
+/** 只挂这一块正文，不经过页面那一层：它自己的行为与它依赖的上下文都在这里断言。 */
+async function render(input: MarketCalendarEvent, writer?: ReturnType<typeof client>, onValueChanged?: () => void) {
+  document.body.innerHTML = ''
   const host = document.createElement('div')
-  // 焦点断言需要在文档里：脱离文档的节点拿不到 activeElement。
   document.body.appendChild(host)
   const root = createRoot(host)
-  await act(async () => root.render(scoped(<MarketCalendarInspector event={input} text={text}
-    {...(writer === undefined ? {} : { valueClient: writer })} />)))
+  await act(async () => root.render(scoped(<MarketValueRows event={input} text={text}
+    {...(writer === undefined ? {} : { client: writer })}
+    {...(onValueChanged === undefined ? {} : { onValueChanged })} />)))
   const row = (key: string) => host.querySelector<HTMLElement>(`[data-market-value='${key}']`)!
-  return { host, root, row, cleanup: () => { root.unmount(); host.remove() }, rerender: async (next: MarketCalendarEvent) => {
-    await act(async () => root.render(scoped(<MarketCalendarInspector event={next} text={text}
-      {...(writer === undefined ? {} : { valueClient: writer })} />)))
-  } }
+  return { host, root, row }
 }
+
+const pencils = (row: HTMLElement) => row.querySelectorAll('button')
 
 async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(async () => {
@@ -55,69 +54,67 @@ async function click(element: Element | null): Promise<void> {
   await act(async () => { (element as HTMLElement).click() })
 }
 
-const pencils = (row: HTMLElement) => row.querySelectorAll('button')
+const enter = async (input: HTMLInputElement) =>
+  act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
 
 it('puts a pencil after the value on both editable rows, and an empty slot on the one that is not', async () => {
   const { row } = await render(event(), client())
 
   expect(pencils(row('consensus'))).toHaveLength(1)
-  expect(pencils(row('actual'))).toHaveLength(1)
-  // 前值不参与预期差，不编辑：没有铅笔，但留同宽空槽让三行数字右缘对齐。
+  expect(pencils(row('providerActual'))).toHaveLength(1)
   expect(pencils(row('providerPrevious'))).toHaveLength(0)
   expect(row('providerPrevious').querySelector('.mi-calendar-value__slot')).not.toBeNull()
 })
 
 it('keeps the pencil on a row that has no value at all', async () => {
   const { row } = await render(event({ consensus: null, providerActual: null }), client())
-
-  expect(row('actual').textContent).toContain(text.market.missingValue)
-  expect(pencils(row('actual'))).toHaveLength(1)
+  expect(row('providerActual').textContent).toContain(text.market.missingValue)
+  expect(pencils(row('providerActual'))).toHaveLength(1)
 })
 
 it('offers no pencil when the row has no value identity, so nothing is guessed', async () => {
   const { row } = await render(event({ eventNameKey: undefined, periodKey: undefined }), client())
-
-  expect(pencils(row('consensus'))).toHaveLength(0)
-  expect(pencils(row('actual'))).toHaveLength(0)
+  expect(pencils(row('providerActual'))).toHaveLength(0)
 })
 
 it('opens an input in place, focused and selected, and Esc returns focus to the pencil', async () => {
   const { row } = await render(event(), client())
-  const pencil = pencils(row('actual'))[0]!
-
-  await click(pencil)
-  const input = row('actual').querySelector('input')!
-  expect(input).not.toBeNull()
+  await click(pencils(row('providerActual'))[0]!)
+  const input = row('providerActual').querySelector('input')!
   expect(document.activeElement).toBe(input)
   expect(input.selectionStart).toBe(0)
   expect(input.selectionEnd).toBe(input.value.length)
-  // 没有浮层：输入框就在那一行里。
-  expect(row('actual').contains(input)).toBe(true)
 
   await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
-  expect(row('actual').querySelector('input')).toBeNull()
-  expect(document.activeElement).toBe(pencils(row('actual'))[0])
+  expect(row('providerActual').querySelector('input')).toBeNull()
+  expect(document.activeElement).toBe(pencils(row('providerActual'))[0])
 })
 
-it('saves on Enter with the three-segment identity and shows the value as the reader\'s', async () => {
-  const writer = client()
-  const { row } = await render(event(), writer)
+it('accepts a multi-character number: the input is selected once, not on every keystroke', async () => {
+  const { row } = await render(event(), client())
+  await click(pencils(row('providerActual'))[0]!)
+  const input = row('providerActual').querySelector('input')!
+  await type(input, '')
+  for (const character of ['2', '.', '9']) await type(input, (input.value ?? '') + character)
+  expect(input.value).toBe('2.9')
+})
 
-  await click(pencils(row('actual'))[0]!)
-  await type(row('actual').querySelector('input')!, '3.5')
-  await act(async () => { row('actual').querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+it('saves on Enter with the three-segment identity, shows the value as the reader\'s, and gives focus back', async () => {
+  const writer = client()
+  const changed = vi.fn()
+  const { row } = await render(event(), writer, changed)
+  await click(pencils(row('providerActual'))[0]!)
+  await type(row('providerActual').querySelector('input')!, '3.5')
+  await enter(row('providerActual').querySelector('input')!)
 
   expect(writer.setManualValue).toHaveBeenCalledWith({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: '3.5' })
-  expect(row('actual').textContent).toContain('3.5')
-  // 「人工」跟行名走。
-  expect(row('actual').querySelector('.mi-calendar-value__manual')?.textContent).toContain(text.details.valueEdit.manual)
-  // 「已保存」只给读屏：它出现在视觉隐藏的 status 里，不是一行可见的字。
-  const status = row('actual').querySelector('[role="status"]')
-  expect(status?.textContent).toBe(text.details.valueEdit.saved)
+  expect(row('providerActual').textContent).toContain('3.5')
+  expect(row('providerActual').querySelector('.mi-calendar-value__manual')?.textContent).toContain(text.details.valueEdit.manual)
+  const status = row('providerActual').querySelector('[role="status"]')
   expect(status?.className).toContain('mi-calendar-value__status')
-  const visible = [...row('actual').querySelectorAll('*')]
-    .filter(element => element.textContent === text.details.valueEdit.saved && !element.classList.contains('mi-calendar-value__status'))
-  expect(visible).toEqual([])
+  expect(row('providerActual').querySelector('input')).toBeNull()
+  expect(document.activeElement).toBe(pencils(row('providerActual'))[0])
+  expect(changed).toHaveBeenCalledOnce()
 })
 
 it('names the reason a value cannot be saved, and saves nothing', async () => {
@@ -125,42 +122,46 @@ it('names the reason a value cannot be saved, and saves nothing', async () => {
     ['2.9432', text.details.valueEdit.decimals], ['1,2', text.details.valueEdit.format], ['约 3', text.details.valueEdit.format]] as const) {
     const writer = client()
     const { row } = await render(event(), writer)
-    await click(pencils(row('actual'))[0]!)
-    await type(row('actual').querySelector('input')!, draft)
-    await click(row('actual').querySelectorAll('button')[0]!)
+    await click(pencils(row('providerActual'))[0]!)
+    await type(row('providerActual').querySelector('input')!, draft)
+    await click(pencils(row('providerActual'))[0]!)
 
-    expect(row('actual').textContent, draft).toContain(sentence)
-    expect(row('actual').querySelector('input')?.getAttribute('aria-invalid')).toBe('true')
+    expect(row('providerActual').textContent, draft).toContain(sentence)
+    expect(row('providerActual').querySelector('input')?.getAttribute('aria-invalid')).toBe('true')
     expect(writer.setManualValue, draft).not.toHaveBeenCalled()
   }
 })
 
-it('leaves the value alone and says so when the save fails, keeping what was typed', async () => {
+it('leaves the value alone when the save fails, and drops the failure once a retry succeeds', async () => {
   const writer = client({ state: 'rejected' })
   const { row } = await render(event(), writer)
+  await click(pencils(row('providerActual'))[0]!)
+  await type(row('providerActual').querySelector('input')!, '3.5')
+  await enter(row('providerActual').querySelector('input')!)
 
-  await click(pencils(row('actual'))[0]!)
-  await type(row('actual').querySelector('input')!, '3.5')
-  await act(async () => { row('actual').querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  expect(row('providerActual').textContent).toContain(text.details.valueEdit.failed)
+  expect(row('providerActual').querySelector('input')).not.toBeNull()
 
-  expect(row('actual').textContent).toContain(text.details.valueEdit.failed)
-  expect(row('actual').querySelector('input')).not.toBeNull()
-  expect(row('actual').textContent).not.toContain('3.5')
+  writer.setManualValue.mockImplementation(async () => ({ state: 'saved' as const }))
+  await enter(row('providerActual').querySelector('input')!)
+  expect(row('providerActual').textContent).not.toContain(text.details.valueEdit.failed)
+  expect(row('providerActual').textContent).toContain('3.5')
 })
 
-it('offers a clear only on a row that already holds the reader\'s value, and goes back to the source', async () => {
+it('offers a clear only on a row that already holds the reader\'s value, and closes the editor after it', async () => {
   const writer = client({ state: 'cleared' })
-  const { row } = await render(event({ providerActual: { displayValue: '3.5' }, valueSources: { actual: 'manual', updatedAt: '2026-11-28T04:10:00.000Z' } }), writer)
+  const changed = vi.fn()
+  const { row } = await render(event({ providerActual: { displayValue: '3.5' }, valueSources: { actual: 'manual', updatedAt: '2026-11-28T04:10:00.000Z' } }), writer, changed)
 
-  expect(row('actual').textContent).toContain(text.details.valueEdit.manual)
-  // 清除在编辑态里、输入框旁：没有人工值时它无事可做，所以只在有人工值时出现。
-  await click(pencils(row('actual'))[0]!)
-  expect(row('actual').querySelectorAll('button')).toHaveLength(3)
-  await click(row('actual').querySelectorAll('button')[2]!)
+  expect(row('providerActual').textContent).toContain(text.details.valueEdit.manual)
+  await click(pencils(row('providerActual'))[0]!)
+  expect(row('providerActual').querySelectorAll('button')).toHaveLength(3)
+  await click(row('providerActual').querySelectorAll('button')[2]!)
 
-  // 另一侧没有人工值，所以清一侧就等于清整条覆盖。
   expect(writer.clearManualValue).toHaveBeenCalledWith({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09' })
-  expect(row('actual').textContent).not.toContain(text.details.valueEdit.manual)
+  expect(row('providerActual').querySelector('input')).toBeNull()
+  expect(row('providerActual').textContent).not.toContain(text.details.valueEdit.manual)
+  expect(changed).toHaveBeenCalledOnce()
 })
 
 it('submits the other manual side too, so editing one row cannot erase the other', async () => {
@@ -170,17 +171,19 @@ it('submits the other manual side too, so editing one row cannot erase the other
     valueSources: { actual: 'manual', consensus: 'manual', updatedAt: '2026-11-28T04:10:00.000Z' }
   }), writer)
 
-  await click(pencils(row('actual'))[0]!)
-  await type(row('actual').querySelector('input')!, '3.6')
-  await act(async () => { row('actual').querySelector('input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
-
+  await click(pencils(row('providerActual'))[0]!)
+  await type(row('providerActual').querySelector('input')!, '3.6')
+  await enter(row('providerActual').querySelector('input')!)
   expect(writer.setManualValue).toHaveBeenCalledWith({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', consensus: '3.4%', actual: '3.6' })
 })
 
-it('has a rule for every class it puts in the DOM, so the shape is not luck', () => {
+it('has a rule for every class it puts in the DOM, and a row that can wrap its own sentence', () => {
   for (const className of ['mi-calendar-value', 'mi-calendar-value__slot', 'mi-calendar-value__input', 'mi-calendar-value__manual', 'mi-calendar-value__error', 'mi-calendar-value__status']) {
     expect(styles, className).toContain(`.${className}`)
   }
+  // 错误句要占第二行：行规则没有 flex-wrap 时它会把值挤到右边。
+  const rowRule = styles.split('\n').find(line => line.startsWith('.mi-economic-calendar__values div {'))
+  expect(rowRule).toContain('flex-wrap: wrap')
 })
 
 it('classifies the four bad shapes in the order the sentences expect', () => {

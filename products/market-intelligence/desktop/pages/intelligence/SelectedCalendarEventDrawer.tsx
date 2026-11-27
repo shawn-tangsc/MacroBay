@@ -161,7 +161,10 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
       {detail.source === undefined || detail.source.sourceObservedAt !== detail.event.sourceObservedAt
         ? <p className="mi-economic-calendar__comparison-rule" data-source-advanced>{text.market.sourceAdvanced}</p>
         : null}
-      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} valueClient={client} />
+      {/* 存完就按新的瞬间重读：覆盖生效后这条事件的生效值与来源标记都变了，而且别处打开同一条
+          也要看到同一个数（只改本地状态的话，关掉再打开会回到旧值）。 */}
+      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} valueClient={client}
+        onValueChanged={() => { setAsOf(now().toISOString()); setReload(value => value + 1) }} />
     </> : null}
     {detail.state === 'unavailable' && detail.failureCode === 'event-not-found'
       // The event is gone from the calendar, not unreadable: asking again cannot find it, so the

@@ -37,11 +37,13 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient, onValueChanged }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
   /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
   valueClient?: MarketValueWriteClient
+  /** 值改过了：上层重读这条事件（清除后的源值只有重读才知道，别处显示同一事实的也要跟着变）。 */
+  onValueChanged?: () => void
 }) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
@@ -190,6 +192,7 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock, valu
         读者改完值之后不能还停在旧值上——所以由这一层把渲染交给它，公式仍在契约那一处。 */}
     {event.eventType === 'economic-indicator' ? <MarketValueRows event={event} text={text}
       {...(valueClient === undefined ? {} : { client: valueClient })}
+      {...(onValueChanged === undefined ? {} : { onValueChanged })}
       renderSurprise={(shown) => {
         const shownSurprise = assessMarketCalendarSurprise(
           shown.actual === undefined ? null : { displayValue: shown.actual },

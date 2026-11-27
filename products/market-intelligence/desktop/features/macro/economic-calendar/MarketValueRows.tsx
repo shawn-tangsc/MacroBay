@@ -1,6 +1,6 @@
 import { Input } from 'antd'
 import { Check, Pencil, RotateCcw, X } from 'lucide-react'
-import { useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
 import type { MacroEconomicCalendarManualValueResult } from '../../../../contracts/macro/economicCalendarQueryContracts'
@@ -46,7 +46,7 @@ const identityOf = (event: MarketCalendarEvent): Readonly<{ countryCode: string;
   return { countryCode, metricKey: eventNameKey, periodKey }
 }
 
-export function MarketValueRows({ event, text, client, renderSurprise }: {
+export function MarketValueRows({ event, text, client, renderSurprise, onValueChanged }: {
   event: MarketCalendarEvent
   text: EconomicCalendarText
   client?: MarketValueWriteClient
@@ -55,6 +55,11 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
    * 两个数，否则读者改完值之后预期差还停在旧值上。
    */
   renderSurprise?: (values: Readonly<{ actual?: string; consensus?: string }>) => ReactNode
+  /**
+   * 值改过了（保存或清除都算）。上层据此重读这条事件：清除后的**源值我们这边并不知道**
+   * （页面给的就是生效值），而且别处显示同一条事实的地方也要跟着变。
+   */
+  onValueChanged?: () => void
 }): ReactElement {
   const resolveKey = useProductTextKey()
   const identity = identityOf(event)
@@ -86,6 +91,13 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
   const [failed, setFailed] = useState(false)
   const [saved, setSaved] = useState(false)
   const pencilRef = useRef<Record<Field, HTMLButtonElement | null>>({ consensus: null, actual: null })
+  /** 收起编辑后要把焦点还给铅笔：那一刻铅笔还没重新挂上，所以留到下一次渲染之后再做。 */
+  const [refocus, setRefocus] = useState<Field | undefined>(undefined)
+  useEffect(() => {
+    if (refocus === undefined) return
+    pencilRef.current[refocus]?.focus()
+    setRefocus(undefined)
+  }, [refocus])
 
 
   const editable = identity !== undefined && client !== undefined
@@ -101,10 +113,12 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
     setEditing(undefined)
     setError(undefined)
     setFailed(false)
-    // 焦点回到那颗铅笔，不是回到行首：读者是从那里进来的。
-    pencilRef.current[field]?.focus()
+    // 焦点回到那颗铅笔，不是回到行首：读者是从那里进来的（渲染之后再还，见 `refocus`）。
+    setRefocus(field)
   }
   const submit = async (field: Field): Promise<void> => {
+    // 上一次的失败句先撤掉：成功了还挂着「保存失败」就是自相矛盾。
+    setFailed(false)
     const invalid = valueInputError(draft)
     setError(invalid)
     if (invalid !== undefined || identity === undefined || client === undefined) return
@@ -122,7 +136,8 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
       if (result.state === 'rejected') { setFailed(true); return }
       setValues(current => ({ ...current, [field]: { displayValue: next, manual: true } }))
       setSaved(true)
-      setEditing(undefined)
+      close(field)
+      onValueChanged?.()
     } catch {
       // 读不到结果不是「存上了」：留在原地让读者重试，值一个字不改。
       setFailed(true)
@@ -140,8 +155,12 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
         ? await client.setManualValue({ ...identity, [other]: values[other].displayValue ?? '' })
         : await client.clearManualValue(identity)
       if (result.state === 'rejected') { setFailed(true); return }
-      setValues(current => ({ ...current, [field]: { ...(source.current[field] === undefined ? {} : { displayValue: source.current[field] }), manual: false } }))
+      // 清除后的源值我们这边不知道（页面给的就是生效值）：先把这一行标成非人工、收起编辑，
+      // 真正的源值由上层重读后带回来。
+      setValues(current => ({ ...current, [field]: { manual: false } }))
       setSaved(true)
+      close(field)
+      onValueChanged?.()
     } catch {
       setFailed(true)
     } finally {
@@ -152,7 +171,8 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
   const row = (field: Field, label: string): ReactElement => {
     const value = values[field]
     const isEditing = editing === field
-    return <div key={field} data-market-value={field} data-manual={value.manual ? 'true' : undefined}>
+    // 属性名沿用这一块原来的三个键（`providerActual` 等）：外部的选择器与用例按它们找这一行。
+    return <div key={field} data-market-value={field === 'actual' ? 'providerActual' : field} data-manual={value.manual ? 'true' : undefined}>
       <span>{label}{value.manual ? <span className="mi-calendar-value__manual"> · {text.details.valueEdit.manual}</span> : null}</span>
       {isEditing
         ? <span className="mi-calendar-value">
@@ -167,12 +187,10 @@ export function MarketValueRows({ event, text, client, renderSurprise }: {
                 else if (input.key === 'Escape' && !saving) { input.preventDefault(); close(field) }
               }}
               readOnly={saving}
-              // 打开就聚焦并全选：读者点铅笔是为了换一个数，不是为了在末尾接着打。
-              ref={instance => {
-                if (instance === null) return
-                instance.focus()
-                instance.select()
-              }}
+              // 打开就聚焦并全选，**只在获得焦点那一次**：把 select 放进 ref 回调会在每次渲染
+              // （每敲一个字）都重挂一次、把刚输入的内容整段选掉——那会让 `2.9` 存成 `9`。
+              autoFocus
+              onFocus={input => input.currentTarget.select()}
               size="small"
               value={draft}
             />

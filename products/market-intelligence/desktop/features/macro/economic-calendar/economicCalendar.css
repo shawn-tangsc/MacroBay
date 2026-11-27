@@ -311,7 +311,7 @@ button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--m
 .mi-economic-calendar dt, .mi-calendar-detail dt { color: var(--mi-economic-muted); font-size: 11px; }
 .mi-economic-calendar dd, .mi-calendar-detail dd { color: var(--mi-economic-text); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 .mi-economic-calendar__values { display: grid; border-top: 1px solid var(--mi-economic-line); border-bottom: 1px solid var(--mi-economic-line); }
-.mi-economic-calendar__values div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--mi-economic-line); }
+.mi-economic-calendar__values div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--mi-economic-line); }
 .mi-economic-calendar__values div:last-child { border-bottom: 0; }
 .mi-economic-calendar__values span { color: var(--mi-economic-muted); font-size: 11px; }
 .mi-economic-calendar__values strong { color: var(--mi-economic-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; text-align: right; }
