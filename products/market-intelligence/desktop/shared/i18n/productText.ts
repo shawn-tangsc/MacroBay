@@ -488,8 +488,7 @@ mi: miText['zh-CN'],
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
-                basisPoints: '{value}bp',
-                asOf: '截至 {date}'
+                basisPoints: '{value}bp'
               }
             },
             crossAsset: {
@@ -2437,8 +2436,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
-                basisPoints: '{value}bp',
-                asOf: 'as of {date}'
+                basisPoints: '{value}bp'
               }
             },
             crossAsset: {

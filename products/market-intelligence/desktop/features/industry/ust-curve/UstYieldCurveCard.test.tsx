@@ -150,11 +150,8 @@ describe('国债收益率卡', () => {
         ]
       })
     })
-    // 行内不再有任何 as-of：既没有那个元素，也没有那句话。
+    // 行内不再有任何 as-of：那一格元素根本不存在（结构断言，不借任何文案键当锚）。
     expect(cells(host, '.mi-ust__row-as-of')).toHaveLength(0)
-    const stem = t('templates.asOf').slice(0, t('templates.asOf').indexOf('{date}'))
-    expect(stem).not.toBe('')
-    expect(text(host.querySelector('tbody'))).not.toContain(stem)
     unmount()
   })
 
