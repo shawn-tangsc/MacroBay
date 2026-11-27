@@ -161,7 +161,7 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
       {detail.source === undefined || detail.source.sourceObservedAt !== detail.event.sourceObservedAt
         ? <p className="mi-economic-calendar__comparison-rule" data-source-advanced>{text.market.sourceAdvanced}</p>
         : null}
-      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} />
+      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} valueClient={client} />
     </> : null}
     {detail.state === 'unavailable' && detail.failureCode === 'event-not-found'
       // The event is gone from the calendar, not unreadable: asking again cannot find it, so the

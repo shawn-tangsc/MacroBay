@@ -326,6 +326,18 @@ button.mi-economic-calendar__tier-row:focus-visible { outline: 2px solid var(--m
 .mi-economic-calendar__values [data-market-value='surprise'][data-surprise='beat'] strong { border-color: color-mix(in srgb, var(--mi-economic-lime) 54%, transparent); background: color-mix(in srgb, var(--mi-economic-lime) 15%, transparent); color: var(--mi-economic-lime); }
 .mi-economic-calendar__values [data-market-value='surprise'][data-surprise='miss'] strong { border-color: color-mix(in srgb, var(--danger) 54%, transparent); background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger); }
 .mi-economic-calendar__values [data-market-value='surprise'][data-surprise='inline'] strong { color: var(--mi-economic-text); }
+/* 值那一行的右槽（界面设计 2026-11-28）：值 + 铅笔（或 22px 空槽）在右侧一组，行名与值仍然两端对齐。
+   **空槽是为了三行数字右缘在同一条竖线上**：只有两行能编辑，第三行不留位置就会比它们靠右一格。 */
+.mi-economic-calendar__values .mi-calendar-value { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.mi-economic-calendar__values .mi-calendar-value > strong { margin-left: auto; }
+.mi-economic-calendar__values .mi-calendar-value__slot { display: inline-block; flex: none; width: 22px; height: 22px; }
+/* 编辑中：输入框右对齐、等宽，数字不横向跳；行高只这一行变。 */
+.mi-economic-calendar__values .mi-calendar-value__input { width: 120px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+/* 「人工」跟着行名走（11px、次级色）：它说的是这一行的属性，不是数字的一部分，也不进 Tab 序。 */
+.mi-economic-calendar__values .mi-calendar-value__manual { color: var(--mi-economic-muted); font-size: 11px; }
+/* 行内第二行：错误句与「已保存」（后者只给读屏）。 */
+.mi-economic-calendar__values .mi-calendar-value__error { flex-basis: 100%; color: var(--danger); font-size: 11px; }
+.mi-economic-calendar__values .mi-calendar-value__status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mi-economic-calendar__comparison-rule { padding-left: 12px; border-left: 3px solid var(--mi-economic-lime); color: var(--mi-economic-muted); font-size: 11px; line-height: 1.55; }
 /* 置灰的刷新键与它的原因同一行：键在前、句子贴着它，窄栏里自然换行，不留一段孤立解释。 */
 .mi-economic-calendar__refresh-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

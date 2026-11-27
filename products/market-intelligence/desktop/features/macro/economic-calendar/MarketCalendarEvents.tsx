@@ -14,6 +14,7 @@ import { calendarEventExplanation } from './calendarEventExplanation'
 import { calendarCountryLabel } from './calendarCountryLabel'
 import { calendarDisplayDate, calendarDisplayTime } from './economicCalendarDayModel'
 import { MarketCalendarSourceStatus } from './MarketCalendarSourceStatus'
+import { MarketValueRows, type MarketValueWriteClient } from './MarketValueRows'
 import { EventSourceWritesBlocks, fieldConflicts } from './EventSourceWritesBlocks'
 import { EventValueRevisions } from './EventValueRevisions'
 import { useEventSourceWrites } from './useEventSourceWrites'
@@ -36,9 +37,11 @@ export function sourceLabel(text: { market: { source: string
  * 这一层不认识它的数据与文案类型——由调用方把整块节点交进来；事件详情是经济日历页与看板共用的
  * 同一份正文，所以不能在这里替某一页去取数。
  */
-export function MarketCalendarInspector({ event, source, text, expiryBlock }: {
+export function MarketCalendarInspector({ event, source, text, expiryBlock, valueClient }: {
   event: MarketCalendarEvent; source?: MarketCalendarSource; text: EconomicCalendarText
   expiryBlock?: React.ReactNode
+  /** 人工填值的写入口。不传＝这一面不提供编辑（没有身份或没接线的面不该出现假控件）。 */
+  valueClient?: MarketValueWriteClient
 }) {
   const timeZone = useShellTimeZone()
   const language = useShellLanguage()
@@ -183,18 +186,22 @@ export function MarketCalendarInspector({ event, source, text, expiryBlock }: {
         <div data-content-revisions><EventValueRevisions event={event} text={text} /></div>
       </dl>
     </section>
-    {event.eventType === 'economic-indicator' ? <div className="mi-economic-calendar__values">
-      {(['consensus', 'providerActual', 'providerPrevious'] as const).map(key => <div key={key} data-market-value={key}>
-        <span>{text.market[key]}</span><strong>{event[key]?.displayValue ?? text.market.missingValue}</strong>
-      </div>)}
-      {/* 预期差读契约同一函数：三种语态与看板卡片逐字一致，缺少预期时不出现任何数字。 */}
-      {event.providerActual ? <div data-market-value="surprise" data-surprise={toCalendarSurpriseView(surprise)}
-        data-multi-consensus={consensusNotUnique ? 'true' : undefined}>
-        <span>{text.market.surprise}</span><strong>{consensusNotUnique
-          ? text.details.sourceWritesUncomparable
-          : surpriseText(surprise, text, language)}</strong>
-      </div> : null}
-    </div> : null}
+    {/* 三行值 + 其中两行的人工录入。预期差那一行仍在这里渲染：它读的必须是这一行现在显示的两个数，
+        读者改完值之后不能还停在旧值上——所以由这一层把渲染交给它，公式仍在契约那一处。 */}
+    {event.eventType === 'economic-indicator' ? <MarketValueRows event={event} text={text}
+      {...(valueClient === undefined ? {} : { client: valueClient })}
+      renderSurprise={(shown) => {
+        const shownSurprise = assessMarketCalendarSurprise(
+          shown.actual === undefined ? null : { displayValue: shown.actual },
+          shown.consensus === undefined ? null : { displayValue: shown.consensus }
+        )
+        return shown.actual === undefined ? null : <div data-market-value="surprise" data-surprise={toCalendarSurpriseView(shownSurprise)}
+          data-multi-consensus={consensusNotUnique ? 'true' : undefined}>
+          <span>{text.market.surprise}</span><strong>{consensusNotUnique
+            ? text.details.sourceWritesUncomparable
+            : surpriseText(shownSurprise, text, language)}</strong>
+        </div>
+      }} /> : null}
     {event.officialLink ? <div data-linked-official-values>
       <div data-linked-value="officialActual"><span>{text.market.officialActual}</span><strong>{event.officialLink.officialActual?.displayValue ?? text.market.missingValue}</strong></div>
       <div data-linked-value="officialPrevious"><span>{text.market.officialPrevious}</span><strong>{event.officialLink.officialPrevious?.displayValue ?? text.market.missingValue}</strong></div>
