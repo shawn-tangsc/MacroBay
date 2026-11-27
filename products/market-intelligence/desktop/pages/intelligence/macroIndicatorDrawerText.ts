@@ -15,6 +15,8 @@ export const macroIndicatorDrawerText = {
     title: '关键指标 · 预期变化',
     open: '打开关键指标 · 预期变化',
     rateTitle: '利率数学期望',
+    /* 标题右侧那颗小箭头的读屏名（可见文字只有图标）。 */
+    marketLinkAria: '在 Polymarket 打开这一期的盘口',
     rateUnit: 'bp',
     rateNote: '纵轴＝加权期望（bp）· 零以上＝预期加息 / 零以下＝预期降息',
     rateUnreadable: '暂时读不到',
@@ -269,6 +271,7 @@ export const macroIndicatorDrawerText = {
     title: 'Key indicators · expectations',
     open: 'Open key indicators · expectations',
     rateTitle: 'Rate expectation',
+    marketLinkAria: 'Open this market on Polymarket',
     rateUnit: 'bp',
     rateNote: 'Vertical axis = weighted expectation (bp) · above zero = a hike is priced, below = a cut',
     rateUnreadable: 'Not readable right now',

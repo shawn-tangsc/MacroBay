@@ -6,6 +6,7 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { helpTrigger } from '@platform/ui/components/popover'
 
 import { ExpectationChart, type ExpectationPoint } from './ExpectationChart'
+import { ExpectationMarketLink } from './ExpectationMarketLink'
 import { MiniReleaseCalendar } from './MiniReleaseCalendar'
 import { MappingRulesPanel } from './MappingRulesPanel'
 import { mappingRulesTextFrom } from './mappingRulesCopy'
@@ -336,6 +337,8 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
               说明句不挂在正文里——正文只留数字，读法收进这颗 ⓘ 的浮层。 */}
           <div className="mk-sec__title">
             <h2 className="mk-sec__t">{text.rateTitle}</h2>
+            {/* 与看板那张同一颗箭头：地址为空就不渲染，不拼 URL（用户 2026-11-27）。 */}
+            <ExpectationMarketLink href={policyReading?.probability?.marketUrl} label={text.marketLinkAria} />
             {/* 说明句本体只在 ⓘ 里（正文说明句门禁）：正文那行只剩标题与读数。 */}
             {helpTrigger({ text: text.rateNote })}
           </div>

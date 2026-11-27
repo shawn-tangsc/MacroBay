@@ -1564,6 +1564,32 @@ describe('expectation curve inside the drawer', () => {
     })
   }
 
+  /**
+   * 标题右侧那颗小箭头（用户 2026-11-27）：地址来自读数里的 `probability.marketUrl`，
+   * 有才渲染、href 就是那一条；没有就一个链接都不留（不许拼 URL、也不许整卡可点）。
+   */
+  it('puts the market link next to the title only when the reading carries the address', async () => {
+    const url = 'https://polymarket.com/event/fed-decision-in-december?tid=42'
+    await render({ ...withSeries, probability: { ...withSeries.probability!, marketUrl: url } })
+    const link = document.body.querySelector<HTMLAnchorElement>('[data-market-link]')
+    expect(link, '有地址就要有箭头').not.toBeNull()
+    expect(link!.getAttribute('href')).toBe(url)
+    expect(link!.getAttribute('target')).toBe('_blank')
+    // 它在标题那一行（不是整卡、也不是图上的某个位置）。
+    const title = document.body.querySelector('.mk-sec__title')!
+    expect(title.querySelector('[data-market-link]')).not.toBeNull()
+    expect(document.body.querySelectorAll('a[data-market-link]')).toHaveLength(1)
+
+    await act(async () => root?.unmount())
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={withSeries} /></ShellLanguageProvider>)
+    })
+    expect(document.body.querySelector('[data-market-link]'), '没有地址就不许有箭头').toBeNull()
+  })
+
   it('draws the stored series: 25×hike25 + 50×hike50+ − 25×cut25 − 50×cut50+', async () => {
     await render(withSeries)
     // 末点：25×0.8 + 50×0.05 − 25×0.04 − 50×0.01 = 21.0bp，一位小数。
