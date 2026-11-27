@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useState } from 'react'
+import { act, createElement, useEffect, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -204,6 +204,78 @@ describe('inline tier: focus comes back only after the inert subtree is released
       HTMLElement.prototype.focus = original
       await act(async () => root.unmount())
       host.remove()
+    }
+  })
+})
+
+/**
+ * **Esc 让位**（Chief 2026-11-27）：屏幕上的上下按「后开在上」，Esc 队位却按**挂载先后**排。
+ * 先开详情、后开抽屉时抽屉在上面，可被压在下面的详情先挂载、还占着队位——更糟的是上面那层一开
+ * 就会让下层重渲染，`onClose` 换了身份、effect 重新登记，下层因此被顶回队尾。结果一次 Esc 关掉
+ * 的是**下面**那层，读者以为关错了东西。
+ *
+ * `escYields` 就是给这种「被压在下面」的一层用的：它不登记队位、也不挂监听，按键落到上面那层。
+ * 上面那层由调用点自己算（`detailSlot === 'below' && 抽屉开着`），这里用一个自绘层代理——
+ * 它在自己那层挂 Esc，形态与 `MarketAnalysisDashboardLayout` 里那只抽屉一致。
+ */
+describe('a lower layer that is visually underneath yields Escape', () => {
+  /** 上面那层：自绘面板，自己挂 Esc（不进 `MiSideDrawer` 的队位）。 */
+  function Above({ onClose }: { onClose: () => void }) {
+    useEffect(() => {
+      const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
+      window.addEventListener('keydown', onKey)
+      return () => window.removeEventListener('keydown', onKey)
+    }, [onClose])
+    return createElement('div', { 'data-layer': 'above' })
+  }
+
+  function mountStack() {
+    const closed = { detail: 0, above: 0 }
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    function Stack() {
+      const [aboveOpen, setAboveOpen] = useState(false)
+      const [detailOpen, setDetailOpen] = useState(true)
+      return createElement('div', { className: 'container' },
+        detailOpen
+          ? createElement(MiSideDrawer, {
+            title: '分析详情', closeLabel: '关闭',
+            // 调用点的判据就是这一条：详情在下面、上面那层开着时让出 Esc。
+            escYields: aboveOpen,
+            onClose: () => { closed.detail += 1; setDetailOpen(false) },
+            children: createElement('p', null, '详情')
+          })
+          : null,
+        // 开上面那层走一次点击，与调用点一致：这一步会让下层重渲染（`onClose` 是新身份）。
+        createElement('button', { id: 'open-above', onClick: () => setAboveOpen(true) }, '打开抽屉'),
+        aboveOpen
+          ? createElement(Above, { onClose: () => { closed.above += 1; setAboveOpen(false) } })
+          : null)
+    }
+    return { host, root, closed, Stack }
+  }
+
+  it('closes the layer above first, and takes Escape only after it is gone', async () => {
+    const mounted = mountStack()
+    try {
+      await act(async () => mounted.root.render(createElement(mounted.Stack)))
+      // 先开详情（已开着），再开后开的那层——它才是屏幕上的最上面一层。
+      await act(async () => { mounted.host.querySelector<HTMLButtonElement>('#open-above')!.click() })
+      expect(mounted.host.querySelector('[data-layer="above"]')).not.toBeNull()
+
+      // 第一次 Esc：只关上面那层。详情若还占着队位，这里关掉的就是下面那层，读者以为关错了东西。
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+      expect(mounted.closed.detail).toBe(0)
+      expect(mounted.closed.above).toBe(1)
+      expect(mounted.host.querySelector('.mi-analysis-drawer')).not.toBeNull()
+
+      // 上面那层没了，详情重新接住 Esc：第二下才轮到它。
+      await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
+      expect(mounted.closed.detail).toBe(1)
+    } finally {
+      await act(async () => mounted.root.unmount())
+      mounted.host.remove()
     }
   })
 })

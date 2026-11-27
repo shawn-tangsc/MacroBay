@@ -33,7 +33,7 @@ const escapeStack: { close: () => void }[] = []
  *   的原话是「别把下面那层盖暗」——下面那层是他自己刚打开的，再压一次暗像换了页；2026-11-27 再次
  *   裁定「保留例外，不加」。所以两档不一样是**口子**，不是待办：谁要「统一」，先改这条裁定。
  */
-export function MiSideDrawer({ title, meta, actions, footer, placement = 'left', closeLabel, onClose, returnFocusTo, layer = 'inline', children }: Readonly<{
+export function MiSideDrawer({ title, meta, actions, footer, placement = 'left', closeLabel, onClose, returnFocusTo, escYields = false, layer = 'inline', children }: Readonly<{
   title: string
   /** Header controls between the title and the close button (a link out, a mode switch). */
   actions?: React.ReactNode
@@ -52,6 +52,14 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
   /** 关闭后焦点回到哪里（触发这颗抽屉的按钮）；不传就维持原行为。 */
   returnFocusTo?: HTMLElement | null
   /**
+   * 让出 Esc（默认 false）：为真时这一层**不进 Esc 队位、也不挂监听**，按键落到压在它上面的那层。
+   *
+   * 给「屏幕上在下、挂载却在前」的那一层用——同一屏两层按「后开在上」排视觉，队位却按挂载先后排；
+   * 上层一开就会让下层重渲染（`onClose` 是新身份）并重新登记，下层因此被顶回队尾，一次 Esc 反而
+   * 关掉下面那层。谁在上由调用点算（`detailSlot === 'below' && 上层开着`），壳不猜 DOM。
+   */
+  escYields?: boolean
+  /**
    * `overlay` = 挂到 body、用 `--layer-modal-top` 叠在平台 modal 之上，**不加遮罩、不设焦点陷阱**
    * （用户 2026-11-20：下面那层是自己刚打开的，盖暗它像换了页）。默认 `inline` 保持原行为。
    * 只有确实要「叠在另一层上」的调用点才开，别当默认。
@@ -60,6 +68,7 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
   children: React.ReactNode
 }>): React.ReactElement {
   useEffect(() => {
+    if (escYields) return
     const entry = { close: onClose }
     escapeStack.push(entry)
     const onKeyDown = (event: KeyboardEvent) => {
@@ -74,7 +83,7 @@ export function MiSideDrawer({ title, meta, actions, footer, placement = 'left',
       const index = escapeStack.indexOf(entry)
       if (index >= 0) escapeStack.splice(index, 1)
     }
-  }, [onClose])
+  }, [escYields, onClose])
 
   // 焦点回位与 `inert` 的撤销**必须在同一次 clean 里按顺序做**——分成两个 effect 时，React 按声明
   // 顺序执行清理，谁先声明谁先跑，改一次顺序就悄悄坏一次（见下面那个 effect 的注释）。
