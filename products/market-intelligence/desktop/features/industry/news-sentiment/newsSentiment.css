@@ -90,9 +90,12 @@
 }
 .mi-news-sentiment__updated { margin: 0; padding: 6px 12px 9px; font-size: 9.5px; color: var(--muted, #93a196); }
 
+/* 窄档只让位元信息：隐藏规则收窄到 `driver-meta-facts` 这一层，不再吃整条 `small`。
+   原因：卡片 340–360 宽时（Agent 右栏 clamp(340px, 26cqw, 440px) 正好落进来），
+   「未触发：原因」是这条新闻为什么没分析的唯一出口，被一起隐藏就等于没有解释。 */
 @container mi-news-sentiment (max-width: 360px) {
   .mi-news-sentiment__breakdown { display: none; }
-  .mi-news-sentiment__drivers small { display: none; }
+  .mi-news-sentiment__driver-meta-facts { display: none; }
 }
 
 /* Drawer */

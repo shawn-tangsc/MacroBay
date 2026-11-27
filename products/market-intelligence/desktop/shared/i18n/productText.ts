@@ -260,6 +260,9 @@ mi: miText['zh-CN'],
             neutralFilter: { label: '中性', all: '带中性', exclude: '不带中性' },
             // 仅用于「整行即动作」那两处的可访问名（`aria-label`），不显示在界面上。
             openItem: '打开这条舆情：{title}',
+            // 整行是一个按钮，`aria-label` 会覆盖行内文字：这句「为什么没自动分析」要进可访问名，
+            // 否则对读屏读者它等于不存在（界面设计 2026-11-27 签字要求）。
+            openItemWithAnalysis: '打开这条舆情：{title}（{analysis}）',
             // 与「数据已过期 · 最后更新 {time}」同一个字段（latestKnownItemAt）、同一个格式化器，
             // 两处永远指向同一时刻。
             updatedAt: '更新于 {time}',
@@ -270,7 +273,7 @@ mi: miText['zh-CN'],
               separator: '：',
               reasonUnknown: '原因没记录',
               reasons: {
-                'sentiment-rules-engine': '判定来自规则兜底，强度不可比',
+                'sentiment-rules-engine': '这条是规则判的，强度不可比',
                 'sentiment-below-strength': '重要性不到中档',
                 'sentiment-no-story-key': '挑不出实体，无法归并',
                 'sentiment-stale': '发布已超过 24 小时',
@@ -2246,6 +2249,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             neutralFilter: { label: 'Neutral', all: 'With neutral', exclude: 'Without neutral' },
             // Accessible name only (aria-label) for the two whole-row actions; it never appears on screen.
             openItem: 'Open this story: {title}',
+            openItemWithAnalysis: 'Open this story: {title} ({analysis})',
             updatedAt: 'Updated {time}',
             // Same block as the Chinese table: a rejected story has no timeline row, so the reason
             // lives on the card. Reason codes never reach the screen.

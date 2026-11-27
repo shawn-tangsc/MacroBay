@@ -248,12 +248,19 @@ export function NewsSentimentCard(props: {
                * 不解释「为什么没跑」——它们本来就在跑或跑过了。
                */
               const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
+              // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
+              // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
+              const openLabel = autoSentence === undefined
+                ? text.openItem.replace('{title}', item.displayTitle ?? item.title)
+                : text.openItemWithAnalysis
+                  .replace('{title}', item.displayTitle ?? item.title)
+                  .replace('{analysis}', autoSentence)
               return (
                 // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
                 // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
                 // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
                 <button
-                  aria-label={text.openItem.replace('{title}', item.displayTitle ?? item.title)}
+                  aria-label={openLabel}
                   key={item.itemId}
                   onClick={() => props.onSelectItem(item)}
                   type="button"
@@ -263,8 +270,12 @@ export function NewsSentimentCard(props: {
                     <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
                   </span>
                   <small className="mi-news-sentiment__driver-meta">
-                    {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
-                    {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis> · {autoSentence}</span>}
+                    {/* 窄档隐藏只吃这一层（界面设计 2026-11-27）：≤360 时来源/时间/强度让位，
+                        但「未触发：原因」必须留着——被拒的新闻在时间轴上本来就没有那一行。 */}
+                    <span className="mi-news-sentiment__driver-meta-facts">
+                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
+                    </span>
+                    {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis>{autoSentence}</span>}
                   </small>
                 </button>
               )
