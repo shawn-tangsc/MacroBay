@@ -92,6 +92,30 @@ describe('notification dedupe key builders', () => {
     for (const key of invalid) expect(key).toBeUndefined()
   })
 
+  it('maps the funding-rate product id to its own FR segment', () => {
+    // 费率线自己一条腿：段名是 FR，不是借用别的模块的段（借用就是两条腿共用一个身份）。
+    expect(notificationDedupeBuilders.moduleSignal({
+      moduleId: 'funding-rate',
+      ruleId: 'fr-sign-flip',
+      asset: 'BTC',
+      cadence: 'intraday'
+    })).toBe('module-signal:FR:fr-sign-flip:BTC')
+    // 大写枚举与产品 id 走同一张归一表。
+    expect(notificationDedupeBuilders.moduleSignal({
+      moduleId: 'FR',
+      ruleId: 'fr-sign-flip',
+      asset: 'BTC',
+      cadence: 'intraday'
+    })).toBe('module-signal:FR:fr-sign-flip:BTC')
+    // 没登记的模块仍然构造不出键——加了 FR 不等于开了「谁都能拼一段」。
+    expect(notificationDedupeBuilders.moduleSignal({
+      moduleId: 'ust-rates',
+      ruleId: 'ust-spike',
+      asset: null,
+      cadence: 'intraday'
+    })).toBeUndefined()
+  })
+
   it('builds one source-issue key per source', () => {
     expect(notificationDedupeBuilders.sourceIssue({ sourceId: 'cn-holiday' })).toBe('source-issue:cn-holiday')
     expect(notificationDedupeBuilders.sourceIssue({ sourceId: ' cn-holiday ' })).toBe('source-issue:cn-holiday')

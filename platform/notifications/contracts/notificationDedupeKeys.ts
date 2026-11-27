@@ -15,17 +15,18 @@
 export type ModuleSignalAsset = 'BTC' | 'ETH' | 'market'
 
 /** 模块枚举：封闭集合；产品自己的 id 由下面的归一表映射，映射只许一处、必须穷举。 */
-export type ModuleId = 'OI' | 'ETF'
+export type ModuleId = 'OI' | 'ETF' | 'FR'
 
 export type NotificationDedupeBuilderId = 'moduleSignal' | 'sourceIssue'
 
 /** 产品内部 id → 模块枚举。**唯一一处映射**；散在调用点就是两套拼法，迟早漏改一条。 */
 const MODULE_ID_BY_PRODUCT_ID: Readonly<Record<string, ModuleId>> = Object.freeze({
   'open-interest': 'OI',
-  'etf-flows': 'ETF'
+  'etf-flows': 'ETF',
+  'funding-rate': 'FR'
 })
 
-const MODULE_ID_ALIASES: Readonly<Record<string, ModuleId>> = Object.freeze({ oi: 'OI', etf: 'ETF' })
+const MODULE_ID_ALIASES: Readonly<Record<string, ModuleId>> = Object.freeze({ oi: 'OI', etf: 'ETF', fr: 'FR' })
 
 const ASSET_ALIASES: Readonly<Record<string, ModuleSignalAsset>> = Object.freeze({
   btc: 'BTC',
