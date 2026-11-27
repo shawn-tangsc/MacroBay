@@ -11,6 +11,8 @@ import { marketCalendarCountryNames } from '../marketCalendarDisplayNameTables'
 import { eventPairVerdict } from '../marketCalendarEventPairing'
 import { narwhalCanonicalIdentityKey, toAlpha3Country, zeroXRouterCanonicalIdentity,
   type MarketCalendarCanonicalIdentity } from '../marketCalendarMetricIdentity'
+import { observationIdentityOf, projectStandardValues, type StandardProjectionLookup }
+  from './marketCalendarStandardProjection'
 
 // Ephemeral main-only page positions, not durable identity or a cache of event history.
 export const marketCalendarPublicPagingPolicy = Object.freeze({ maximumContexts: 128, contextLifetimeMs: 10 * 60 * 1000,
@@ -156,6 +158,14 @@ export function createMarketCalendarPublicQueryService(deps: {
   repository: Pick<ReturnType<typeof createMarketCalendarEventRepository>, 'listCollections' | 'listObservationStates'>
   now?: () => number
   readRefreshAttempt?: (scope: MarketCalendarScope, kind: MarketCalendarSource['eventType']) => MarketCalendarRefreshAttempt | undefined
+  /**
+   * 标准表里同一身份（国家 + 码 + 期次）那一行（Chief 2026-11-27 第一步）。
+   *
+   * 有就**用它的值与状态**、并把 `coverage` 升成 `available`；没有就照旧用观测行、留在
+   * `observed-unverified`（界面据此标「市场 · 未验证」）。可选：不传＝这条读到的是纯观测，
+   * 三步走里的第二步接上之前不会静默改变任何一条的显示。
+   */
+  readStandardProjection?: StandardProjectionLookup
 }) {
   const contexts = new Map<string, Position>()
   const identityKey = randomBytes(32)
@@ -202,8 +212,17 @@ export function createMarketCalendarPublicQueryService(deps: {
       sourceObservedAt: String(row.last_observed_at), coverage: 'observed-unverified',
       ...(eventNameKey === undefined ? {} : { eventNameKey }),
       ...(measureKeys === undefined ? {} : { measureKeys }) }
-    if (!isMarketCalendarEvent(result)) throw new Error('projection-unavailable')
-    return result
+    /**
+     * 有标准行就用标准行：值只从那一行取，观测行自己的数不用（不混拼字段）。
+     * 每次读都重新判，不缓存「这次用了哪边」——缓存会让切换那一刻的行停在旧判断上。
+     */
+    const projected = projectStandardValues({
+      event: result as MarketCalendarEvent,
+      identity: observationIdentityOf(row.candidate_key),
+      lookup: deps.readStandardProjection
+    })
+    if (!isMarketCalendarEvent(projected)) throw new Error('projection-unavailable')
+    return projected
   }
   return Object.freeze({
     queryMonth(input: unknown, observe?: MarketCalendarEvidenceObserver): MarketCalendarPage {

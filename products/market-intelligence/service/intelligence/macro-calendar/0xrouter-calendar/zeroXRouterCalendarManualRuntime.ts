@@ -13,6 +13,7 @@ import { createMacroCalendarEvidenceStore } from '../macroCalendarEvidenceStore'
 import { macroCalendarEvidenceArchivePolicy, type MacroCalendarEvidenceArchive } from '../macroCalendarEvidenceArchive'
 import type { MacroCalendarSqlite } from '../macroCalendarSqlite'
 import { createMarketCalendarPublicQueryService } from './marketCalendarPublicQueryService'
+import { readStandardProjectionFrom } from './marketCalendarStandardProjection'
 import { createMarketCalendarRefreshAttemptStore, latestAttemptFor, readWorstEnabledCollection } from './marketCalendarRefreshAttemptStore'
 import { notifyMacroEventLandings, selectLandedReleases, type LandedReleaseFilter, type MacroEventLandedSubmit } from '../../signals/macroEventLandedNotifier'
 import { notifyCalendarRefreshFailed, readerCalendarDay, MARKET_CALENDAR_REFRESH_SOURCE_LABEL } from './marketCalendarRefreshNotifier'
@@ -337,7 +338,13 @@ export function createStoredManualCalendar(deps: {
         archiveAvailable: deps.evidenceReady && archive.committedBytes + archive.reservedBytes <= macroCalendarEvidenceArchivePolicy.maximumArchiveBytes }
     }
   })
-  const query = createMarketCalendarPublicQueryService({ repository: runtime.repository, readRefreshAttempt: runtime.readRefreshAttempt })
+  const query = createMarketCalendarPublicQueryService({
+    repository: runtime.repository,
+    readRefreshAttempt: runtime.readRefreshAttempt,
+    // 市场观测行有标准行时用标准行的值与状态（Chief 2026-11-27 第一步）。同一个库文件，
+    // 这一处读标准表，不另开连接、不缓存「这次用了哪边」。
+    readStandardProjection: (input) => readStandardProjectionFrom(database, input)
+  })
   // One memory for the lifetime of this calendar: a release already spoken about in this process is
   // not spoken about again, even though the platform's key would merge it anyway.
   const announced = new Map<string, number>()
