@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
+import { EVENT_LABEL_FONT_PX } from './CrossAssetReturnChart'
 import { crossAssetRowSources } from './crossAssetRowSource'
 import { productText } from '../../../shared/i18n/productText'
 import { parseCrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
@@ -540,6 +541,14 @@ describe('cross-asset observation workspace', () => {
     // svg 的宽高交给库去量：铺成 100% 会把「量错尺寸」画成「差不多对」——上一版写死 200 高，
     // 图框地板是 116/150，库按 200 排版、svg 又被拉回 100%，刻度就是这么被压扁的。
     expect(css).not.toMatch(/\.mi-cross-asset__plot-canvas svg/)
+    // 竖线名字**常驻**在这条线的顶部（用户 2026-11-27：不要 hover 才出来）。规则里不许再有 `display: none`，
+    // 也不许靠 hover 才显示；挂左 / 挂右各一条规则，字号与组件里的宽度估算同一个数（翻边靠它算）。
+    expect(css).toMatch(/\.mi-cross-asset__event-line-label \{[^}]*font-size: 11px/)
+    expect(css).not.toMatch(/\.mi-cross-asset__event-line-label \{[^}]*display: none/)
+    expect(css).not.toMatch(/event-line:hover \.mi-cross-asset__event-line-label[^}]*\{[^}]*display:/)
+    expect(css).toContain('.mi-cross-asset__event-line[data-side="left"] .mi-cross-asset__event-line-label { right: 14px; }')
+    expect(css).toContain('.mi-cross-asset__event-line[data-side="right"] .mi-cross-asset__event-line-label { left: 14px; }')
+    expect(EVENT_LABEL_FONT_PX).toBe(11)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)

@@ -137,8 +137,9 @@
  *
  * Solid once something in its minute was published, dashed while it is all still ahead — the whole point
  * is telling "that dip was the print" from "the print is in two hours". The clickable box is wider than
- * the line so it can be hit and focused; the label appears on hover/focus only, because twenty-four
- * permanent labels would be a wall of text over the curves.
+ * the line so it can be hit and focused. The label is **always** shown at the top of its line (user
+ * 2026-11-27: hover-only hid it); the wall-of-text risk is bounded because only high-importance events
+ * and the options expiry get a line at all, and the reducer caps how many fit in one window.
  */
 /* 事件竖线的**定位轨道**：左右各缩掉 ECharts 给绘图区留的内边距（数值在 `CROSS_ASSET_CHART_GRID`，
    由组件按 inline style 写进来），线在里面按视窗百分比摆——线跟曲线因此共用同一套坐标。
@@ -148,8 +149,12 @@
 .mi-cross-asset__event-line > i { position: absolute; top: 0; bottom: 0; left: 6px; border-left: 1px dashed color-mix(in srgb, var(--mi-cross-asset-muted) 70%, transparent); }
 .mi-cross-asset__event-line[data-published="true"] > i { border-left-style: solid; border-left-color: color-mix(in srgb, var(--mi-cross-asset-text) 55%, transparent); }
 .mi-cross-asset__event-line:focus-visible > i, .mi-cross-asset__event-line:hover > i { border-left-color: var(--mi-cross-asset-text); }
-.mi-cross-asset__event-line-label { display: none; position: absolute; top: 4px; left: 8px; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mi-cross-asset-line); background: var(--mi-cross-asset-surface); color: var(--mi-cross-asset-text); font-size: 11px; }
-.mi-cross-asset__event-line:hover .mi-cross-asset__event-line-label, .mi-cross-asset__event-line:focus-visible .mi-cross-asset__event-line-label { display: block; }
+/* 名字常驻在这条线的顶部（用户 2026-11-27：不要 hover 才出来）。挂哪一侧由组件按「线左边还剩多少」
+   决定（`data-side`）：默认贴在线左侧、右端让开一个空档；左边放不下整块名字就翻到右侧。
+   字号 11px 与组件里那份宽度估算（`EVENT_LABEL_FONT_PX`）是同一个数，有用例对账。 */
+.mi-cross-asset__event-line-label { position: absolute; top: 4px; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mi-cross-asset-line); background: var(--mi-cross-asset-surface); color: var(--mi-cross-asset-text); font-size: 11px; }
+.mi-cross-asset__event-line[data-side="left"] .mi-cross-asset__event-line-label { right: 14px; }
+.mi-cross-asset__event-line[data-side="right"] .mi-cross-asset__event-line-label { left: 14px; }
 .mi-cross-asset__event-line-note { margin: 2px 0 0; color: var(--mi-cross-asset-muted); font-size: 11px; }
 /* 自绘版留下的四个类（零线、竖轴刻度、十字线、手写浮层）随 ECharts 一起删干净：
    ECharts 自己画零线（markLine）、竖轴刻度、axisPointer 与浮层，`grep` 全仓已无消费者。 */

@@ -95,6 +95,36 @@ export function panWindowByWheel(zoom: Zoom, deltaX: number, width: number): Zoo
   return { start, end: start + span }
 }
 
+/**
+ * 竖线名字那块「药丸」的横向开销（px）：左右内边距 2×6 + 边框 2×1。
+ * 字号与 CSS 那条 `font-size: 11px` 是同一个数，有用例对账——两边分叉，翻边就会算错一格。
+ */
+export const EVENT_LABEL_FONT_PX = 11
+const EVENT_LABEL_CHROME_PX = 14
+/** 线与名字之间留的空档（px）。 */
+const EVENT_LABEL_GAP_PX = 8
+
+/**
+ * 名字那块大概多宽（px）。**估算**，不量 DOM：同一句话在 11px 档下，中日韩字按整字宽算、其余按 0.62
+ * 折算，够判断「左边放不放得下」——差几个像素只会让空档略宽或略窄，不会把字挤出绘图区。
+ */
+export function eventLabelWidth(label: string): number {
+  let width = 0
+  for (const character of label) width += /[\u2E80-\uFFFF]/u.test(character) ? EVENT_LABEL_FONT_PX : EVENT_LABEL_FONT_PX * .62
+  return Math.ceil(width) + EVENT_LABEL_CHROME_PX
+}
+
+/**
+ * 名字挂在线哪一侧（用户 2026-11-27：常驻在线的顶部，左边放不下就翻到右边）。
+ *
+ * 坐标是**数据区**的百分比（与竖线同一套）：`trackWidth` 是数据区宽，先算出线左边还剩多少像素，
+ * 够放下整块名字（含空档）就挂左侧、否则翻到右侧。整段视窗时线不会落在最左端以外，所以两侧总有一边放得下。
+ */
+export function eventLabelSide(input: Readonly<{ leftPercent: number; trackWidth: number; label: string }>): 'left' | 'right' {
+  const room = input.leftPercent / 100 * input.trackWidth
+  return room >= eventLabelWidth(input.label) + EVENT_LABEL_GAP_PX ? 'left' : 'right'
+}
+
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
@@ -145,6 +175,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   const hostRef = useRef<HTMLDivElement | null>(null)
   /** 手势挂在**绘图区**这一层：`svg` 是 ECharts 的，事件照样冒泡到这里。 */
   const plotRef = useRef<HTMLDivElement | null>(null)
+  /** 绘图区实宽：竖线名字挂左还是右要靠它算「左边还剩多少」。量不到时用离屏兜底宽。 */
+  const [plotWidth, setPlotWidth] = useState(0)
   const chartRef = useRef<echarts.ECharts | null>(null)
   /** 缩放状态的最新值：ECharts 的 `datazoom` 回调闭包拿不到 React state 的新值。 */
   const zoomRef = useRef<Zoom>(FULL_ZOOM)
@@ -189,9 +221,13 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     // 初始化就把量到的尺寸交给它：先按 0×0 建实例、再 resize，库会先报一句「量不到宽高」。
     const created = echarts.init(element, undefined, { renderer: 'svg', ...(measure() ?? OFFLINE_CHART_SIZE) })
     chartRef.current = created
+    // 名字挂哪一侧要按实宽算；同一个数不会引起重渲染，也不在画图依赖里（不会重建实例）。
+    setPlotWidth(measure()?.width ?? OFFLINE_CHART_SIZE.width)
     const resizeToElement = (): void => {
       const size = measure()
-      if (size !== undefined) created.resize(size)
+      if (size === undefined) return
+      created.resize(size)
+      setPlotWidth(size.width)
     }
     const palette = readCrossAssetChartPalette(element)
     const fonts = readCrossAssetChartFonts(element)
@@ -297,9 +333,11 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
    * （`CROSS_ASSET_CHART_GRID`）声明，竖线跟曲线共用同一套坐标，缩放时一起动；也不用 `calc()` 的乘除——
    * 那条写法在 CSS 引擎里支持不一（happy-dom 直接解析成空串）。
    */
+  /** 数据区宽（扣掉 ECharts 左右的内边距）——竖线的百分比与名字的翻边都按这一块算。 */
+  const trackWidth = Math.max(0, (plotWidth || OFFLINE_CHART_SIZE.width) - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
   const drawnEvents = (events ?? []).flatMap(line => {
     const left = eventPercent(line.atMs)
-    return left === undefined ? [] : [{ line, left }]
+    return left === undefined ? [] : [{ line, left, side: eventLabelSide({ leftPercent: left, trackWidth, label: line.label }) }]
   })
   /** 键盘读数：把浮层移到这一格，并让读屏念出来（ECharts 的浮层本身不读屏）。 */
   const inspect = (index: number): void => {
@@ -367,10 +405,11 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
           <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
           {drawnEvents.length === 0 ? null : <div className="mi-cross-asset__event-track"
             style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }}>
-            {drawnEvents.map(({ line, left }) => <button
+            {drawnEvents.map(({ line, left, side }) => <button
               aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
               className="mi-cross-asset__event-line"
               data-event-line={line.atMs}
+              data-side={side}
               data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
               data-published={line.published ? 'true' : 'false'}
               key={line.atMs}

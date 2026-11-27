@@ -3,7 +3,9 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel } from './CrossAssetReturnChart'
+import {
+  CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel, eventLabelWidth, eventLabelSide, EVENT_LABEL_FONT_PX
+} from './CrossAssetReturnChart'
 import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from './crossAssetReturnChartOptions'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -192,6 +194,32 @@ describe('cross-asset return chart', () => {
       copy: { noData: '无数据', forming: '实时未闭合' }
     })
     expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
+  })
+
+  it('puts the line name on the left when it fits and flips it to the right when it does not', async () => {
+    // 用户 2026-11-27：名字要常驻在线的顶部，左边放不下就翻到右边。翻边按「线左边还剩多少像素」判。
+    const narrowLabel = '期权到期'
+    // 中文按整字宽、ASCII 按 0.62 折算，再加药丸的内边距与边框：宽度是估算，不是量 DOM。
+    expect(eventLabelWidth(narrowLabel)).toBe(narrowLabel.length * EVENT_LABEL_FONT_PX + 14)
+    expect(eventLabelWidth('CPI')).toBeLessThan(eventLabelWidth(narrowLabel))
+    // 数据区 578 宽：线在 0% 时左边一点空都没有 → 右侧；线在中间时放得下 → 左侧。
+    expect(eventLabelSide({ leftPercent: 0, trackWidth: 578, label: narrowLabel })).toBe('right')
+    expect(eventLabelSide({ leftPercent: 50, trackWidth: 578, label: narrowLabel })).toBe('left')
+    // 同一位置，名字越长越早翻边：位置只够一半时，短名字还在左边、长名字已经翻到右边。
+    const longLabel = '美联储议息会议决议与新闻发布会全文'
+    expect(eventLabelSide({ leftPercent: 12, trackWidth: 578, label: narrowLabel })).toBe('left')
+    expect(eventLabelSide({ leftPercent: 12, trackWidth: 578, label: longLabel })).toBe('right')
+    // 线上真的带上了这个判据：0% 那条翻右、中间那条在左。
+    const chart = await mount({ events: [
+      lineAt(Date.parse(points[0]!.at), narrowLabel),
+      lineAt(Date.parse(points[12]!.at), narrowLabel)
+    ] })
+    try {
+      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
+      expect(lines.map(line => line.dataset.side)).toEqual(['right', 'left'])
+      // 名字在 DOM 里且不再等 hover：两块的文字都在。
+      expect(lines.map(line => line.textContent)).toEqual([narrowLabel, narrowLabel])
+    } finally { await chart.unmount() }
   })
 
   it('takes a drag that starts on the plot, so the surrounding drawer swipe cannot grab the same gesture', async () => {
