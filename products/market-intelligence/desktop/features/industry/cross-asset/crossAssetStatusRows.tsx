@@ -5,6 +5,7 @@ import type { CrossAssetId, CrossAssetMetric, CrossAssetSnapshot } from '../../.
 import type { MacroMarketSnapshotReading } from '../../../../contracts/macro/macroMarketSnapshotContracts'
 import type { productText } from '../../../shared/i18n/productText'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
+import { crossAssetRowSources } from './crossAssetRowSource'
 import { crossAssetSignedValue } from './crossAssetFormat'
 import { crossAssetTextKeys } from './crossAssetTextKeys'
 import { LoadingState } from '@platform/ui/components/loading'
@@ -48,9 +49,42 @@ export function RowHint({ id, name, lines }: { id: string; name: string; lines: 
  * 原来 span 是 `display: block`，图标作为行内元素被挤到第二行（用户 2026-11-18：「icon 为啥要换行？
  * 放到标题前面或者后面去呀」）。名字短的是「名字 ⓘ」，长名字（纳斯达克 100）也只把这一组所在的行
  * 撑住，标签（代理/休市/实时）留在这个容器外面，窄列时它们自己换行，但图标永远贴着名字。
+ *
+ * `source` 有值时行名本身是那条官方页面的链接（用户 2026-11-27：美元/黄金的名字要能点）：
+ * **可见文字一个都不加**（没有图标、没有 ↗），可点只靠 hover/focus 的下划线表达；
+ * 读屏名由 `aria` 说出**去哪**——可见文字只有行名，读屏不该只听到「链接 美元 DXY」。
  */
-export function RowName({ name, hint }: { name: string; hint?: React.ReactNode }): React.ReactElement {
-  return <span className="mi-cross-asset__row-name">{hint}{name}</span>
+export function RowName({ name, hint, source }: {
+  name: string
+  hint?: React.ReactNode
+  source?: Readonly<{ href: string; aria: string }>
+}): React.ReactElement {
+  return <span className="mi-cross-asset__row-name">{hint}
+    {source === undefined ? name : <a
+      className="mi-cross-asset__row-source"
+      href={source.href}
+      // 外链走法沿用资金面那三行：`_blank` 让点击成为一次「开新窗口」请求，主窗 handler 一律 deny
+      // 并交给宿主 openExternal；这里不 window.open、也不在本窗口跳转（会把应用导航走）。
+      target="_blank"
+      rel="noreferrer"
+      aria-label={source.aria}
+      data-row-source>{name}</a>}
+  </span>
+}
+
+
+/**
+ * 美元 / 黄金的行名指向各自的**官方页面**（`crossAssetRowSources` 一处给地址与站点名）。
+ *
+ * 三种行状态（读到了 / 还在读 / 未接入）都走同一个函数：同一个名字在一种状态下能点、另一种点不了，
+ * 就是用户反复说过的那句「同一件事两个判断，屏幕上就是一块有一块没有」。
+ */
+function rowNameSource(id: MacroDriverId, name: string, resolveText: (key: string) => string): Readonly<{ href: string; aria: string }> {
+  const source = crossAssetRowSources[id]
+  return {
+    href: source.url,
+    aria: fillLabelParams(resolveText(crossAssetTextKeys.rowSourceLinkAria), { name, site: source.site })
+  }
 }
 
 export function indexRowName(snapshot: CrossAssetSnapshot | undefined, text: Text): string {
@@ -119,16 +153,20 @@ export function WindowCells({ id, metrics, text }: { id: string; metrics?: RowMe
  * 等待区一律走平台 `LoadingState`（这条线不许自绘 spinner 或写一个 `loading…` 段落）。
  */
 export function LoadingStatusRow({ id, text }: { id: MacroDriverId; text: Text }): React.ReactElement {
+  const resolveText = useProductTextKey()
   return <tr data-status-row={id} data-connected="false" data-status-loading="true">
-    <th scope="row"><RowName name={text.assetLabels[id]} hint={<RowHint id={id} name={text.assetLabels[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
+    <th scope="row"><RowName name={text.assetLabels[id]} source={rowNameSource(id, text.assetLabels[id], resolveText)}
+      hint={<RowHint id={id} name={text.assetLabels[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
     <td colSpan={crossAssetWindows.length + 1} className="mi-cross-asset__not-connected"><LoadingState layout="inline" size="sm" label={text.loading} /></td>
   </tr>
 }
 
 /** No figure and no value cell at all: the row states the gap instead of filling it. */
 export function PlannedStatusRow({ id, text }: { id: MacroDriverId; text: Text }): React.ReactElement {
+  const resolveText = useProductTextKey()
   return <tr data-status-row={id} data-connected="false">
-    <th scope="row"><RowName name={text.assetLabels[id]} hint={<RowHint id={id} name={text.assetLabels[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
+    <th scope="row"><RowName name={text.assetLabels[id]} source={rowNameSource(id, text.assetLabels[id], resolveText)}
+      hint={<RowHint id={id} name={text.assetLabels[id]} lines={text.statusReads[id] ? [text.statusReads[id]] : []} />} /></th>
     <td colSpan={crossAssetWindows.length + 1} className="mi-cross-asset__not-connected"><span>{text.notConnected}</span><small>{text.notConnectedHint}</small></td>
   </tr>
 }
@@ -226,7 +264,8 @@ export function MacroStatusRow({ id, reading, text, formatTime, asOfMs }: {
   return <tr data-status-row={id} data-connected="true">
     <th scope="row">
       {/* 名字 + ⓘ 是一组、不换行；标签（合成/实时）跟在后面，窄列时它们各自换行，图标不离开名字。 */}
-      <RowName name={text.assetLabels[id]} hint={<RowHint id={id} name={text.assetLabels[id]}
+      <RowName name={text.assetLabels[id]} source={rowNameSource(id, text.assetLabels[id], resolveText)}
+        hint={<RowHint id={id} name={text.assetLabels[id]}
         lines={[
           ...(text.statusReads[id] ? [text.statusReads[id]] : []),
           ...(age === undefined ? [] : [age]),

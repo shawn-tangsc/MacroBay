@@ -23,6 +23,8 @@ export const crossAssetTextKeys = Object.freeze({
   staleAsOf: 'pages.intelligence.portal.dashboard.crossAsset.staleAsOf',
   /** 行名旁那颗 ⓘ：这一行的说明句只在浮层里，正文不留。 */
   rowHint: 'pages.intelligence.portal.dashboard.crossAsset.rowHint',
+  /** 行名是官方页面链接时的读屏名（美元 → ICE、黄金 → LBMA）：说出**去哪**。 */
+  rowSourceLinkAria: 'pages.intelligence.portal.dashboard.crossAsset.rowSourceLinkAria',
   /** 供应商永久不提供这个品种：整行遮住，只留这一句状态。 */
   sourceRefused: 'pages.intelligence.portal.dashboard.crossAsset.sourceRefused',
   /** 标题右上的勾：不显示这类行（勾上＝隐藏）。 */

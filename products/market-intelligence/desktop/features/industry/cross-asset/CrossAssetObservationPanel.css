@@ -201,6 +201,11 @@
 .mi-cross-asset__status-table tbody th .mi-cross-asset__row-name { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; white-space: nowrap; max-width: 100%; }
 /* 弹层触发器的直接子项是 Popover 的锚点 span（里面才是 button），所以 `flex: none` 下到直接子项。 */
 .mi-cross-asset__status-table tbody th .mi-cross-asset__row-name > * { flex: none; }
+/* 行名是官方页面的链接（用户 2026-11-27：美元/黄金的名字要能点）：颜色跟行正文、不常驻下划线，
+   可见文字一个都不加——可点只靠 hover / focus 的那一下下划线表达（与资金面那三行同一条）。 */
+.mi-cross-asset__status-table tbody th .mi-cross-asset__row-source { color: inherit; text-decoration: none; }
+.mi-cross-asset__status-table tbody th .mi-cross-asset__row-source:hover,
+.mi-cross-asset__status-table tbody th .mi-cross-asset__row-source:focus-visible { text-decoration: underline; }
 .mi-cross-asset__status-table tbody th small { color: var(--muted); font-size: 9.5px; font-weight: 400; }
 .mi-cross-asset__status-table tbody td { text-align: right; white-space: nowrap; font-size: 9.5px; }
 /* One hairline between numeric columns, header included: four windows of signed percentages need a

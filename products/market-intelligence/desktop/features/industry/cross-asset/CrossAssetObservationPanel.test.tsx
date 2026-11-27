@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
+import { crossAssetRowSources } from './crossAssetRowSource'
 import { productText } from '../../../shared/i18n/productText'
 import { parseCrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import { createCrossAssetSnapshotQuery } from '../../../../service/intelligence/cross-asset/crossAssetSnapshotQuery'
@@ -167,6 +168,51 @@ describe('cross-asset observation workspace', () => {
       expect(host.querySelector('[data-status-row="gold"] [data-synthetic]')).toBeNull()
       const headers = [...host.querySelectorAll('.mi-cross-asset__status-table thead th')].map(th => th.textContent)
       expect(headers).toEqual([text.statusColumns.asset, text.statusColumns.latest, '15m', '1h', '24h', '7d'])
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  /**
+   * 用户 2026-11-27：「这里美元黄金的名字给我支持点击，点击后跳到最权威官方的官方 url 界面上」。
+   *
+   * 钉四件：① 两行行名是链接，地址**只**来自 `crossAssetRowSources`（表里渲染、用例断言读同一处，
+   * 组件源码里不许出现第二份 URL 字面量）；② 外链走法 `target="_blank"` + `rel="noreferrer"`
+   * （主窗 deny 之后交宿主 openExternal，不在本窗跳转）；③ 可见文字仍是行名本身——不加图标、
+   * 不加箭头、不加后缀；④ 读屏名说出**去哪**（含站点名），而纳指 / BTC / ETH 不是链接。
+   */
+  it('links the dollar and gold row names to their official pages, and nothing else', async () => {
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const asOf = '2026-09-14T12:00:00.000Z'
+    const macro = { state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
+      { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: { '15m': 0.12, '1h': 0.34, '24h': 0.78, '7d': 0.56 }, synthetic: true },
+      { seriesId: 'xau-usd', level: 3412.55, atMs: Date.parse(asOf), returns: { '15m': 0.05, '1h': 0.15, '24h': -0.4 } }
+    ], caveats: ['synthetic-dollar-index', 'provider-time-series'] }
+    const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroSnapshot: macro as never, text })))
+      for (const id of ['dxy', 'gold'] as const) {
+        const anchor = host.querySelector(`[data-status-row="${id}"] .mi-cross-asset__row-name a`)
+        expect(anchor, id).not.toBeNull()
+        // 地址只有一处出处：来源表。
+        expect(anchor?.getAttribute('href')).toBe(crossAssetRowSources[id].url)
+        expect(anchor?.getAttribute('target')).toBe('_blank')
+        expect(anchor?.getAttribute('rel')).toBe('noreferrer')
+        // 可见文字就是行名，不挂装饰。
+        expect(anchor?.textContent).toBe(text.assetLabels[id])
+        expect(anchor?.querySelector('*')).toBeNull()
+        // 读屏名说出**去哪**。
+        expect(anchor?.getAttribute('aria-label'))
+          .toBe(text.rowSourceLinkAria.replace('{site}', crossAssetRowSources[id].site).replace('{name}', text.assetLabels[id]))
+      }
+      // 只点了这两行：纳指与两个币种不是链接。
+      for (const id of ['index', 'btc', 'eth']) {
+        expect(host.querySelector(`[data-status-row="${id}"] .mi-cross-asset__row-name a`), id).toBeNull()
+      }
+      // 组件里没有第二份 URL 字面量：换页面只改来源表一处。
+      const rows = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/crossAssetStatusRows.tsx', 'utf8')
+      expect(rows).not.toMatch(/https?:\/\//)
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
