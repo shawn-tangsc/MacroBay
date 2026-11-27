@@ -113,8 +113,10 @@
 
 .mi-ust .state-view { min-height: 240px; }
 
-/* 行名是链接：**常驻下划线、常驻正文色**（界面设计 2026-11-27）。表里绿色已经在说「涨」，名字若
-   染强调色会被读成方向；外链图标也不加——名字就是名字。 */
-.mi-ust__row-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; white-space: nowrap; }
-.mi-ust__row-link:hover { color: var(--text-strong); text-decoration-color: var(--accent); }
+/* 行名是链接：可点信号是名字后面那颗**常驻小箭头**，不是下划线（用户 2026-11-27 否掉下划线，界面设计
+   出修订）。名字常驻正文色——表里绿色已经在说「涨」，名字若染强调色会被读成方向；强调色只留给焦点环。
+   这一条不许出现 `text-decoration`（连 `none` 都不写）、不许写 `cursor`：`<a href>` 天生就是 pointer。 */
+.mi-ust__row-link { color: var(--text); white-space: nowrap; }
+.mi-ust__row-link svg { margin-left: 4px; }
+.mi-ust__row-link:hover { color: var(--text-strong); }
 .mi-ust__row-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }

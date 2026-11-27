@@ -415,7 +415,9 @@ describe('国债收益率卡的行名外链', () => {
       expect(anchor.href, id).toBe(new URL(ustRowLinks[id].url).href)
       // 可见文字就是行名本身：不加图标、不加箭头、不加后缀。
       expect(text(anchor), id).toBe(names[index])
-      expect(anchor.children, id).toHaveLength(0)
+      // 名字后面那颗常驻小箭头是唯一的元素子节点，本身不带文字（可见文字仍是行名）。
+      expect(anchor.children, id).toHaveLength(1)
+      expect(anchor.firstElementChild?.tagName.toLowerCase(), id).toBe('svg')
       // 锚点只包名字：`<th>` 里除了它没有别的东西。
       expect(row.querySelector('th')!.children, id).toHaveLength(1)
       expect(anchor.getAttribute('target'), id).toBe('_blank')
@@ -435,6 +437,27 @@ describe('国债收益率卡的行名外链', () => {
     // 站点名两种语言都写原名，中文界面的读屏名里也必须是 CNBC / FRED。
     expect(t('venue.fred')).toBe('FRED')
     expect(t('venue.cnbc')).toBe('CNBC')
+    unmount()
+  })
+
+  it('marks every row link with one 12px arrow that is hidden from the screen reader and carries no colour', () => {
+    const { host, unmount } = mount()
+    const anchors = cells(host, 'tbody th a')
+    expect(anchors).toHaveLength(9)
+    for (const anchor of anchors) {
+      const arrows = [...anchor.querySelectorAll('svg')]
+      // 恰一颗：可点信号只有一个，不是一排图标。
+      expect(arrows, anchor.textContent ?? '').toHaveLength(1)
+      const arrow = arrows[0]!
+      expect(arrow.getAttribute('width')).toBe('12')
+      expect(arrow.getAttribute('height')).toBe('12')
+      // 读屏名来自锚点自己的 `aria-label`，图标不读：既隐起来，也不带自己的可访问名。
+      expect(arrow.getAttribute('aria-hidden')).toBe('true')
+      expect(arrow.hasAttribute('aria-label')).toBe(false)
+      // 不带自己的颜色：既没有 `color` 属性，也没有内联颜色，随链接的 `color` 一起变。
+      expect(arrow.hasAttribute('color')).toBe(false)
+      expect(arrow.getAttribute('style')).toBeNull()
+    }
     unmount()
   })
 

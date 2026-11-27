@@ -80,21 +80,35 @@ describe('国债收益率卡的样式边界', () => {
     expect(Number(width![1])).toBe(UST_TOOLTIP_WIDTH)
   })
 
-  it('keeps the row link in body colour under a standing underline, never in the direction colour', () => {
+  it('signals clickability with a standing arrow, never an underline, and keeps the accent colour out of it', () => {
     const line = (prefix: string) => css.split('\n').find((entry) => entry.startsWith(prefix))
     const base = line('.mi-ust__row-link {')
+    const hover = line('.mi-ust__row-link:hover {')
+    const focus = line('.mi-ust__row-link:focus-visible {')
     expect(base, '.mi-ust__row-link 必须有一条自己的规则').toBeTruthy()
-    // 常驻下划线、常驻正文色（界面设计 2026-11-27）：表里绿色已经在说「涨」，名字若染强调色会被读成方向。
+    expect(hover, ':hover 必须有一条自己的规则').toBeTruthy()
+    expect(focus, ':focus-visible 必须有一条自己的规则').toBeTruthy()
+
+    // 用户 2026-11-27 否掉下划线：基规则与 :hover **任何状态**都不许出现 text-decoration（连 none 也不写）。
+    for (const [state, rule] of [['基规则', base], [':hover', hover], [':focus-visible', focus]] as const) {
+      expect(rule, state).not.toContain('text-decoration')
+    }
+    // 常驻正文色（表里绿色已经在说「涨」，名字染强调色会被读成方向）；色相只在 hover 变，且只到 --text-strong。
     expect(base).toContain('color: var(--text);')
-    expect(base).toContain('text-decoration: underline;')
-    expect(base).toContain('text-decoration-color: var(--muted);')
     expect(base).toContain('white-space: nowrap;')
     expect(base).not.toContain('--accent')
-    // 强调色只出现在悬停，且只改线的颜色，不改字色方向。
-    expect(line('.mi-ust__row-link:hover {')).toContain('text-decoration-color: var(--accent);')
-    // 不加外链图标：没有第二个伪元素入口。
-    expect(css).not.toContain('.mi-ust__row-link::after')
-    expect(css).not.toContain('.mi-ust__row-link::before')
+    expect(hover).toContain('color: var(--text-strong);')
+    expect(hover).not.toContain('--accent')
+    // --accent 只允许出现在焦点环这一条：键盘用户只有这一个信号。
+    expect(focus).toContain('outline: 2px solid var(--accent);')
+    expect(focus).not.toContain('color:')
+    // 可点信号是那颗常驻小箭头：它自己不带颜色，随链接变色；4px 在档内。
+    const arrow = line('.mi-ust__row-link svg {')
+    expect(arrow, '箭头必须有一条只给间距的规则').toBeTruthy()
+    expect(arrow).toContain('margin-left: 4px;')
+    expect(arrow).not.toContain('color:')
+    // `<a href>` 天生 pointer；自己写一条 cursor 反而像自绘控件。
+    expect(css).not.toMatch(/cursor\s*:/u)
   })
 
   it('keeps every length inside the spacing scale and leaves no dead selector', () => {
