@@ -16,6 +16,7 @@ import { createIntelligenceStores } from './intelligenceModuleStores'
 import { createIntelligenceMarketData } from './intelligenceModuleMarketData'
 import { createIntelligenceNewsSentiment } from './intelligenceModuleNewsSentiment'
 import { createIntelligenceRuntimes } from './intelligenceModuleRuntimes'
+import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
 
 /**
  * M5 抽出来的这一段自己的用例（2026-11-15 拆分 `intelligenceModule.ts`）。
@@ -113,5 +114,70 @@ describe('intelligenceModule 运行时段', () => {
     // 「把四件服务接回出口」的可见事实：重建后查询仍然可用。
     expect(newsSentiment.newsSentimentExposure.query).toBeTruthy()
     expect(typeof newsSentiment.newsSentimentExposure.query!.query).toBe('function')
+  })
+
+  /**
+   * 舆情这条腿接进启动链了吗（2026-11-27）：
+   *
+   * 三处漏接都不会报错，只会「什么都不发生」——生产者没挂进信号列表、模块闸拿不到按归并键的判定、
+   * 冷启动基线没建。所以判据不是「函数都在」，而是**一条真的强新闻能被读成一条 news-sentiment 信号**：
+   * 基线在前、记录在后，信号列表里就该出现它，且去重键是归并键。
+   */
+  it('强新闻会被读成一条 news-sentiment 信号（生产者 + 基线 + 闸都接上了）', async () => {
+    const dir = tempDir()
+    const seeded = createNewsAnalysisBaselineStore(join(dir, newsAnalysisBaselinePolicy.fileName))
+    seeded.init('2026-11-20T00:00:00.000Z')
+    seeded.close()
+
+    const { runtimes, newsSentiment } = assemble(dir)
+    newsSentiment.newsSentimentExposure.store!.upsertSentiment({
+      itemId: 'item-strong',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-11-20T10:00:00.000Z',
+      scoredAt: '2026-11-20T10:01:00.000Z',
+      polarity: 'bullish',
+      strength: 5,
+      confidence: 80,
+      symbols: ['BTC'],
+      reasonCode: 'news.listing.v1',
+      evidenceQuote: 'quote',
+      caveats: [],
+      engine: 'model',
+      storyKey: 'story:2026-11-20:exchange-listing'
+    })
+
+    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' })
+    const newsLeg = entries.filter((entry) => entry.signal.moduleId === 'news-sentiment')
+    expect(newsLeg).toHaveLength(1)
+    expect(newsLeg[0]!.signal.dedupeKey).toBe('story:2026-11-20:exchange-listing')
+    // 严重度读档位，不读分数。
+    expect(newsLeg[0]!.signal.severity).toBe('high')
+  })
+
+  it('基线之前发布的新闻不出信号（冷启动闸真的在挡）', async () => {
+    const dir = tempDir()
+    const seeded = createNewsAnalysisBaselineStore(join(dir, newsAnalysisBaselinePolicy.fileName))
+    seeded.init('2026-11-20T09:00:00.000Z')
+    seeded.close()
+
+    const { runtimes, newsSentiment } = assemble(dir)
+    newsSentiment.newsSentimentExposure.store!.upsertSentiment({
+      itemId: 'item-old',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-11-20T08:00:00.000Z',
+      scoredAt: '2026-11-20T08:01:00.000Z',
+      polarity: 'bullish',
+      strength: 5,
+      confidence: 80,
+      symbols: ['BTC'],
+      reasonCode: 'news.listing.v1',
+      evidenceQuote: 'quote',
+      caveats: [],
+      engine: 'model',
+      storyKey: 'story:2026-11-20:before-baseline'
+    })
+
+    const entries = await runtimes.publicQueryService.queryModuleSignals({ asOf: '2026-11-20T10:15:00.000Z' })
+    expect(entries.filter((entry) => entry.signal.moduleId === 'news-sentiment')).toHaveLength(0)
   })
 })
