@@ -60,6 +60,8 @@ export const NEWS_SENTIMENT_SOURCE_IDS = [
   'sec-rss',
   'coindesk-rss',
   'binance-announcements',
+  // 币安广场新闻流（Binance News）：2026-11-28 用户拍板接进舆情，逐条判定。
+  'binance-square-news',
   'okx-latest-announcements',
   'federal-reserve-rss',
   'cftc-rss'
@@ -74,6 +76,8 @@ export const NEWS_SENTIMENT_BODY_SOURCE_IDS = [
   'sec-rss',
   'coindesk-rss',
   'binance-announcements',
+  // 广场正文走 detail 口（bodyTextOnly）；短讯常 150~200 字，够不到门槛就退回标题+摘要并标「正文有限」。
+  'binance-square-news',
   'okx-latest-announcements',
   'federal-reserve-rss',
   'cftc-rss'

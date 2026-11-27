@@ -5,6 +5,11 @@ import {
 } from '../schema/newsSentiment'
 import { extractNewsBody } from './newsDocumentExtractor'
 import { binanceAnnouncementCodeFromUrl, binanceAnnouncementDetailUrl, extractBinanceAnnouncementBody } from './binanceAnnouncementBody'
+import {
+  binanceSquareContentDetailUrl,
+  binanceSquarePostIdFromUrl,
+  extractBinanceSquareNewsBody
+} from '../adapters/binanceSquareNewsParser'
 import type { NewsSentimentStore } from './newsSentimentStore'
 
 export type NewsArticleFetcher = (url: string) => Promise<{ status: number; bodyText: string }>
@@ -69,7 +74,13 @@ export function createNewsSentimentEnrichmentService(deps: {
         processed += 1
         const url = item.url?.trim()
         const binanceCode = item.sourceId === 'binance-announcements' && url ? binanceAnnouncementCodeFromUrl(url) : undefined
-        const fetchUrl = item.sourceId === 'binance-announcements' ? (binanceCode ? binanceAnnouncementDetailUrl(binanceCode) : undefined) : url
+        // 广场帖子：网页 `/square/post/<id>` 走正文口取 `bodyTextOnly`，不去解析那个对爬虫返回挑战页的网页。
+        const squarePostId = item.sourceId === 'binance-square-news' && url ? binanceSquarePostIdFromUrl(url) : undefined
+        const fetchUrl = item.sourceId === 'binance-announcements'
+          ? (binanceCode ? binanceAnnouncementDetailUrl(binanceCode) : undefined)
+          : item.sourceId === 'binance-square-news'
+            ? (squarePostId ? binanceSquareContentDetailUrl(squarePostId) : undefined)
+            : url
         if (!url) {
           deps.store.upsertDocument(failedDocument(item, '', 'missing-url', deps.now()))
           failed += 1
@@ -117,9 +128,9 @@ export function createNewsSentimentEnrichmentService(deps: {
 }
 
 function extract(sourceId: string, bodyText: string): ReturnType<typeof extractNewsBody> {
-  return sourceId === 'binance-announcements'
-    ? extractBinanceAnnouncementBody({ json: bodyText })
-    : extractNewsBody({ sourceId, html: bodyText })
+  if (sourceId === 'binance-announcements') return extractBinanceAnnouncementBody({ json: bodyText })
+  if (sourceId === 'binance-square-news') return extractBinanceSquareNewsBody({ json: bodyText })
+  return extractNewsBody({ sourceId, html: bodyText })
 }
 
 function sleep(ms: number): Promise<void> {
