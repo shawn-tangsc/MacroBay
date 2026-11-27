@@ -333,8 +333,15 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     ))}</div>
     <div className="mi-cross-asset__chart-area">
       <div className="mi-cross-asset__chart-frame">
+        {/*
+          一次手势只归一个东西：从图上按下去的拖动是**平移视窗**，不许再被外面那层「拖抽屉」接走——
+          窄档里那一层挂在整页的 `pointerdown` 上，横向拖过阈值就把 AI 结论抽屉拉开（用户 2026-11-27：
+          「这个拖动的事件和旁边抽屉拖动的事件重复了」）。停在这里的是 React 的冒泡，ECharts 自己那层
+          原生监听在更里面，平移照旧。
+        */}
         <div className="mi-cross-asset__plot" data-cross-asset-plot role="group" aria-label={text.chart} tabIndex={0} ref={plotRef}
           data-zoom={zoom.start > 0 || zoom.end < 100 ? 'true' : 'false'}
+          onPointerDown={event => event.stopPropagation()}
           onDoubleClick={() => applyZoom(FULL_ZOOM)}
           onKeyDown={event => {
             if (event.key === '+' || event.key === '=') { event.preventDefault(); zoomBy(1 / 1.15); return }

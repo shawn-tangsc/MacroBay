@@ -194,6 +194,30 @@ describe('cross-asset return chart', () => {
     expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
   })
 
+  it('takes a drag that starts on the plot, so the surrounding drawer swipe cannot grab the same gesture', async () => {
+    // 2026-11-27 真机（窄档）：「这个拖动的事件和旁边抽屉拖动的事件重复了」——页面那层把整页的
+    // pointerdown 当成「拖抽屉」的起点，横向拖过阈值就把 AI 结论抽屉拉开，同一次拖动于是被两个东西接走。
+    // 图必须自己把手势收住：按在图上的 pointerdown 不再冒泡到外面那层。
+    const outer = vi.fn()
+    const host = document.createElement('div')
+    const container = document.createElement('div')
+    document.body.append(container)
+    container.append(host)
+    const root = createRoot(container)
+    try {
+      await act(async () => root.render(createElement('div', { onPointerDown: outer },
+        createElement(ScopedCrossAssetReturnChart, { text, curves: { index: points, btc: points, eth: points } }))))
+      const plot = container.querySelector<HTMLElement>('[data-cross-asset-plot]')!
+      const plotDown = new MouseEvent('pointerdown', { bubbles: true, cancelable: true })
+      await act(async () => { plot.dispatchEvent(plotDown) })
+      expect(outer).not.toHaveBeenCalled()
+      // 同样的按下落在图外面，外面那层照旧收得到：证明收住的是「图上的这一下」，不是把整页都堵死。
+      const outside = container.querySelector<HTMLElement>('.mi-cross-asset__legend')!
+      await act(async () => { outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, cancelable: true })) })
+      expect(outer).toHaveBeenCalledTimes(1)
+    } finally { await act(async () => root.unmount()); container.remove() }
+  })
+
   it('keeps one chart instance across zoom and inspection, so a gesture is never rebuilt mid-way', async () => {
     // 2026-11-27 真机：「放大后左右滑动不能移动窗口」。根因不在手势，而在**每渲染一次就重建图表**：
     // 轴刻度的格式化函数每次渲染换个身份 → `labels` 的 memo 每次失效 → 画图那个 effect 每次重跑，
