@@ -21,6 +21,8 @@ type Props = Readonly<{
   openEntry?: MarketAnalysisTimelineEntry
   /** 打开这一层的那颗元素：关掉后焦点回到它（由布局在点开的那一刻抓住）。 */
   returnFocusTo?: HTMLElement | null
+  /** 上面还压着一层（抽屉后开）：Esc 让给它，一层只关一层。谁在上由布局按槽位算好传进来。 */
+  escYields?: boolean
   onOpenChange: (entry: MarketAnalysisTimelineEntry | undefined) => void
 }>
 
@@ -34,8 +36,12 @@ type Props = Readonly<{
  * **关掉后焦点回到打开它的那颗元素**：抓取在这一层之外——布局点开的那一刻（`setOpenEntry`）取，
  * 因为壳不知道读者点的是哪一行/哪一颗；这里再抓就晚了（抽屉一挂上，兄弟已 `inert`，焦点被收走）。
  * 送回由壳（`MiSideDrawer`）做：它先撤 `inert` 再回焦，顺序在壳里，这里只把元素传下去。
+ *
+ * **这一层挂在布局根上**（`__panes` 的兄弟，不是看板里的子节点）：抽屉一开 `__panes` 整层 `inert`，
+ * 放在里面的层 z 再高也**点不动**——2026-11-27 真机就是这条。遮罩因此盖满整个布局根，槽位由公共根上
+ * 的 `data-detail-layer` 给（样式表那一处），这里不再自己算层级。
  */
-export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry, returnFocusTo, onOpenChange }: Props): React.ReactElement | null {
+export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry, returnFocusTo, escYields = false, onOpenChange }: Props): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
   const resolveProductText = useProductTextKey()
   const openEntryId = openEntry?.id
@@ -48,6 +54,7 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
   const pending = timeline.detailState[openEntry.id]
   return <MiSideDrawer title={text.detail} closeLabel={workspaceText.closeDetail} onClose={() => onOpenChange(undefined)}
     returnFocusTo={returnFocusTo}
+    escYields={escYields}
     meta={<><time>{formatTime(openEntry.occurredAt, 'second')}</time><StatusPill labelKey={ANALYSIS_STATUS_KEY[openEntry.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[openEntry.status]} /></>}>
     {!detail && pending !== 'unavailable' ? <LoadingState label={text.loading} minHeight={200} /> : null}
     {/* 读不到不是「没有这条分析」：走统一状态面，句子仍是本产品那句（只覆盖原因格），

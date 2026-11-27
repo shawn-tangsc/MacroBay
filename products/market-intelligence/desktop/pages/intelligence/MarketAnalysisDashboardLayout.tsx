@@ -169,8 +169,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const [newsHost, setNewsHost] = useState<HTMLDivElement | null>(null)
   const grip = useRef<HTMLButtonElement>(null)
   const drawerClose = useRef<HTMLButtonElement>(null)
-  /** 这一屏两个自绘层谁在上：只有一条规则——后开在上（见 `sideLayerOrder.ts`）。 */
-  const layerOrder = useSideLayerOrder()
+  const layerOrder = useSideLayerOrder()  // 两个自绘层谁在上：只有一条规则——后开在上（`sideLayerOrder.ts`）
   const [returnGripFocus, setReturnGripFocus] = useState(false)
   const closeAnalysisDrawer = useCallback(() => {
     setAnalysisDrawerOpen(false)
@@ -279,7 +278,9 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   const detailTrigger = useRef<HTMLElement | null>(null)
   const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => { if (entry) { detailTrigger.current = detailTriggerNow(); layerOrder.detailOpened() } setOpenEntryId(entry?.id) }
   // 后打开的在上面：任一层开着，Esc 就归它，不再顺手把下面的抽屉也关了。
-  layerAbove.current = timelineOpen || analysisSettingsOpen || openEntry !== undefined || eventDetail !== undefined
+  // 详情只在它真的在上面时才算「上面那层」：抽屉后开时它让到了下槽，Esc 就归抽屉（否则谁都关不掉）。
+  layerAbove.current = timelineOpen || analysisSettingsOpen || eventDetail !== undefined
+    || (openEntry !== undefined && layerOrder.detailSlot === 'above')
   // The dashboard renders this ref as a named mount point directly under the
   // macro release strip; the card is portalled into it so the dashboard stays
   // free of timeline state while the card reads as part of the dashboard.
@@ -372,6 +373,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   return <div
     className="mi-analysis-dashboard-layout"
     data-compact={compact || undefined}
+    data-detail-layer={layerOrder.detailSlot}
     onPointerDown={drawerDrag.onPointerDown}
     ref={setLayoutNode}
     /* 拖动期间：禁止选中文字、`touch-action: pan-y`（纵向仍可滚，横向归抽屉），
@@ -381,8 +383,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     <div className="mi-analysis-dashboard-layout__panes"
       data-drawer={compact && analysisDrawerOpen ? drawerTier : undefined}
       data-edge={MARKET_ANALYSIS_DRAWER.edge}
-      data-detail-layer={layerOrder.detailSlot}
-      inert={compact && (chatSheetOpen || analysisDrawerOpen)}>
+      inert={compact && (chatSheetOpen || (analysisDrawerOpen && layerOrder.agentSlot === 'above'))}>
       <div className="mi-analysis-dashboard-layout__dashboard">
         {conclusionHost && !compact ? createPortal(conclusionCardNode, conclusionHost) : null}
         {/* The dashboard owns its layout; it renders the mount point and this
@@ -413,14 +414,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           openEntry={openEntry}
           text={text.analysisTimeline}
           timeline={timeline}
-        />
-        <AnalysisDetailDrawer
-          text={detailText}
-          workspaceText={workspaceText}
-          timeline={timeline}
-          openEntry={openEntry}
-          returnFocusTo={detailTrigger.current}
-          onOpenChange={setOpenEntry}
         />
         {/* The reader's event detail, drawn by the page over this same pane: left and unmasked, so
             the chart it came from stays visible underneath. */}
@@ -466,6 +459,14 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         timelineText={timelineText}
       />
     </div>
+    {/* 分析详情：挂在**布局根**上，和 `__panes` 做兄弟——不能放进看板里。
+        抽屉一开，`__panes` 整层 `inert`；放进里面的层 z 再高也点不动（2026-11-27 真机）。
+        槽位随层走：`data-detail-layer` 挂在这个公共根上，样式表按它给槽。 */}
+    <AnalysisDetailDrawer
+      text={detailText} workspaceText={workspaceText} timeline={timeline} openEntry={openEntry}
+      returnFocusTo={detailTrigger.current} onOpenChange={setOpenEntry}
+      escYields={layerOrder.detailSlot === 'below' && analysisDrawerOpen}
+    />
     {/* 窄档的两个面（用户 2026-11-24 拍板 v3）：右抽屉＝最新 AI 结论 + 重点舆情；底部聊天框
         （在 `__agent-control` 里）＝对话 + 输入 + 一条「选中事件」。互斥，开一个关另一个。
         靠哪一边只认 `MARKET_ANALYSIS_DRAWER.edge`：样式按 `data-edge` 挂左/右两套。 */}
