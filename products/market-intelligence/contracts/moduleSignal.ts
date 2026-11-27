@@ -3,9 +3,10 @@ import type { EventGroupType } from './marketAnalysisContracts'
 /**
  * The one shape a module rule speaks when it has something to say.
  *
- * Three rule families already compute something a reader would act on — a leveraged position
- * unwinding, flows leaving the funds, a release that surprised the market — and each of them
- * describes "how urgent" in its own words. This contract is the single vocabulary they share, so
+ * The rule families registered in `moduleIds` already compute something a reader would act on —
+ * a leveraged position unwinding, flows leaving the funds, a release that surprised the market,
+ * a news item strong enough to move risk appetite — and each of them describes "how urgent" in
+ * its own words. This contract is the single vocabulary they share, so
  * the chip, the analysis snapshot and the trigger budget cannot each interpret the same event
  * differently.
  *
@@ -28,14 +29,20 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
 const moduleBoardsByModule = Object.freeze({
   'open-interest': 'funding',
   'etf-flows': 'capital',
-  'macro-calendar': 'macro'
+  'macro-calendar': 'macro',
+  /**
+   * A strong news item publishes into the sentiment event group: that is the group type the item
+   * path already uses for news, and reusing it keeps one board name per kind of event instead of
+   * a second vocabulary for "this one also came from a headline".
+   */
+  'news-sentiment': 'sentiment'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({
