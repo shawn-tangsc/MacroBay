@@ -139,6 +139,8 @@ describe('0xrouter 三路日历调度接线', () => {
       // 用例里观测行按 narwhal 的形状造（回填那侧已覆盖两种来源的解码）。
       observationProviderId: 'narwhal',
       log: (_level, event, fields) => { logs.push({ event, fields }) },
+      // 待跑表按发布日收窄范围：注入时钟让「今天」等于这条观测的发布日。
+      now: () => new Date('2026-10-15T13:00:00.000Z'),
       startImmediately: false
     })
     await schedule.initialize()
@@ -146,6 +148,16 @@ describe('0xrouter 三路日历调度接线', () => {
 
     await handler()
     expect(standardRowCount(database)).toBe(1)
+    // 发布落地 → 待跑表两行（CPI 年率是一级指标，发布即触发；+15 与 +60 分钟）。
+    const due = database.prepare(
+      'select release_key, phase, due_at, status from mi_market_calendar_analysis_due order by due_at').all() as
+      Array<{ release_key: string; phase: string; due_at: string; status: string }>
+    expect(due.map((entry) => entry.phase)).toEqual(['initial', 'review'])
+    expect(due[0]!.due_at).toBe('2026-10-15T12:45:00.000Z')
+    expect(due[1]!.due_at).toBe('2026-10-15T13:30:00.000Z')
+    expect(due.every((entry) => entry.status === 'pending')).toBe(true)
+    expect(due[0]!.release_key.startsWith('event-cpi-2026-10|2026-10|')).toBe(true)
+    expect(logs.map((entry) => entry.event)).toContain('macro-calendar.release-analysis-due')
     expect(logs.at(-1)?.event).toBe('macro-calendar.zero-xrouter-standard-rows')
     expect(logs.at(-1)?.fields?.releases).toBe(1)
 

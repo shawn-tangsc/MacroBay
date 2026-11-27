@@ -8,6 +8,7 @@ import {
   landedReleaseScope, reconcileReleaseSeriesValues,
   type ReleaseValueReconcileReport
 } from '../intelligence/macro-calendar/marketCalendarHistoricalValueFill'
+import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
 
 /**
  * **官方一场发布落地之后的一次性同步**（架构师 2026-11-25）：不在采集 handler 里做，也不挂启动。
@@ -93,11 +94,23 @@ export function createLandedReleaseSyncJob(deps: Readonly<{
       landedPeriod: scope.period,
       onError: (message) => log('warn', 'macro-calendar.landed-release-sync.series-failed', { message })
     })
+    // 第四步：**发布落地那一刻写待跑行**（写入口这一半；扫描与入队在另一线）。
+    // 分析要等发布后 15 分钟才有定价，所以这一步只是落表；漏了它这场就等于「没触发」。
+    let analysisDue: ReturnType<typeof scheduleLandedReleaseAnalysis> | undefined
+    try {
+      analysisDue = scheduleLandedReleaseAnalysis(database, { today: now.toISOString().slice(0, 10) })
+    } catch (error) {
+      log('warn', 'macro-calendar.release-analysis-due-failed', { message: (error as Error)?.message ?? 'unknown' })
+    }
     log('info', 'macro-calendar.landed-release-sync', {
       period: scope.period, metricKeys: scope.metricKeys.length,
       written: synced.written, failed: synced.failed,
       scanned: reconciled.scanned, filled: reconciled.filled,
-      refreshed: reconciled.refreshed, unchanged: reconciled.unchanged
+      refreshed: reconciled.refreshed, unchanged: reconciled.unchanged,
+      ...(analysisDue === undefined ? {} : {
+        analysisScheduled: analysisDue.scheduled, analysisAlreadyScheduled: analysisDue.alreadyScheduled,
+        analysisNotTriggered: analysisDue.notTriggered
+      })
     })
     return {
       state: 'synced', period: scope.period, metricKeys: scope.metricKeys,

@@ -1,0 +1,257 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '../../../contracts/macro/marketCalendarSurprise'
+import {
+  createMarketCalendarAnalysisDueTable, marketCalendarAnalysisReleaseKey,
+  type MarketCalendarAnalysisDueRow
+} from './marketCalendarAnalysisDueTable'
+import {
+  marketCalendarReleaseGroupByMetricKey, marketCalendarReleaseGroupPrimary, tierOfMetricKey
+} from './marketCalendarReleaseGroups'
+import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+
+/**
+ * 日历发布分析的**写入口**（口径 §3.6；扫描与入队在另一线，见 `marketCalendarAnalysisDueTable`）。
+ *
+ * 为什么写在这里、而不是「发布时直接调分析」：发布那一刻只有读数、没有市场反应，开跑必须推到
+ * 发布后 15 分钟；而平台没有「到点跑一次」的触发器（只有手动/启动/间隔/cron/事件），所以只能
+ * 发布时把两行落进待跑表，由一分钟扫描到点入队。重启不丢、时间轴当场就有这行。
+ *
+ * 三条边界：
+ * 1. **两行一起写**（initial + review），`due_at` 由发布时刻算出来；`insert or ignore`，
+ *    重复采集不改历史。
+ * 2. **同场多码合并成一次发布**：身份取发布组，不取码——否则 CPI 一场会出四条、三张卡一个月出十几条。
+ *    `release_key = 发布事件键 | 期次 | 首发布日`，三段缺一不写（见 `marketCalendarAnalysisReleaseKey`）。
+ * 3. **触发范围按已定口径**：一级 12 个码与 FOMC 发布即触发（不看偏离）；其余看偏离——
+ *    百分比按 pp、裸数按相对偏离，判据复用 `exceedsSurpriseTrigger`，不在这里另立阈值。
+ */
+
+export const releaseAnalysisTriggerPolicy = Object.freeze({
+  version: 'marketCalendarReleaseAnalysisTriggerPolicy.v1',
+  /**
+   * FOMC 是事件键，不在指标码表里（`US.FOMC.YYYY-MM-DD` 这类）。它没有指标码可判，
+   * 所以只能按事件键认；认不错的地方在于 `FOMC` 必须是独立的一段，不能是别的词的一部分。
+   */
+  fomcEventKeyPattern: /(^|\.)FOMC(\.|$)/i,
+  reasonCodes: Object.freeze({
+    tierOne: 'tier-one-release',
+    fomc: 'fomc-release',
+    surprise: 'surprise-above-threshold',
+    belowThreshold: 'below-threshold',
+    noComparableValues: 'no-comparable-values'
+  })
+})
+
+export type ReleaseAnalysisTriggerDecision = Readonly<{ schedule: boolean; reasonCode: string }>
+
+/** 这一场发布该不该跑：一级与 FOMC 发布即触发，其余要偏离过线。 */
+export function decideReleaseAnalysisTrigger(input: Readonly<{
+  eventKey: string
+  metricKeys: readonly string[]
+  actual?: string
+  consensus?: string
+}>): ReleaseAnalysisTriggerDecision {
+  if (input.metricKeys.some((metricKey) => tierOfMetricKey(metricKey) === 1)) {
+    return { schedule: true, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.tierOne }
+  }
+  if (releaseAnalysisTriggerPolicy.fomcEventKeyPattern.test(input.eventKey)) {
+    return { schedule: true, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.fomc }
+  }
+  if (input.actual === undefined || input.consensus === undefined) {
+    return { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.noComparableValues }
+  }
+  const assessment = assessMarketCalendarSurprise(
+    { displayValue: input.actual }, { displayValue: input.consensus })
+  return exceedsSurpriseTrigger(assessment)
+    ? { schedule: true, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.surprise }
+    : { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.belowThreshold }
+}
+
+export type LandedRelease = Readonly<{
+  /** 发布事件键（同一场发布的多个码共用一条）。 */
+  eventKey: string
+  periodKey: string
+  firstScheduledDate: string
+  /** 发布时刻（UTC ISO）：两行的 `due_at` 都由它算出来。 */
+  releasedAt: string
+  /** 同一场发布里的全部指标码；事件类发布（FOMC）为空数组。 */
+  metricKeys: readonly string[]
+  actual?: string
+  consensus?: string
+}>
+
+export type ReleaseAnalysisScheduleOutcome = Readonly<{
+  state: 'scheduled' | 'not-triggered'
+  releaseKey: string
+  reasonCode: string
+  rows: readonly MarketCalendarAnalysisDueRow[]
+}>
+
+/** 单场发布落表：身份不全抛错（不拼一个不完整的身份），判定不过就不写。 */
+export function scheduleReleaseAnalysisOnLanding(database: DatabaseSync, input: Readonly<{
+  release: LandedRelease
+}>): ReleaseAnalysisScheduleOutcome {
+  const { release } = input
+  const releaseKey = marketCalendarAnalysisReleaseKey({
+    eventKey: release.eventKey, periodKey: release.periodKey, firstScheduledDate: release.firstScheduledDate
+  })
+  const decision = decideReleaseAnalysisTrigger({
+    eventKey: release.eventKey, metricKeys: release.metricKeys,
+    ...(release.actual === undefined ? {} : { actual: release.actual }),
+    ...(release.consensus === undefined ? {} : { consensus: release.consensus })
+  })
+  if (!decision.schedule) {
+    return { state: 'not-triggered', releaseKey, reasonCode: decision.reasonCode, rows: [] }
+  }
+  const table = createMarketCalendarAnalysisDueTable(database)
+  const rows = table.insertRelease({ releaseKey, releasedAt: release.releasedAt })
+  return { state: 'scheduled', releaseKey, reasonCode: decision.reasonCode, rows }
+}
+
+export type LandedReleaseScheduleReport = Readonly<{
+  /** 候选发布数（按发布组合并之后）。 */
+  scanned: number
+  /** 这一趟真的写进去的发布数。 */
+  scheduled: number
+  /** 之前已经写过、这一趟被 `insert or ignore` 挡住的发布数。 */
+  alreadyScheduled: number
+  /** 判定不过（不是一级、也不是 FOMC、偏离没到线）。 */
+  notTriggered: number
+  /** 身份不全的发布数：不猜、不写，计数上报。 */
+  incomplete: number
+}>
+
+type StandardReleaseRow = Readonly<{
+  metric_key: string
+  period_key: string
+  first_scheduled_date: string
+  scheduled_date: string
+  scheduled_at: string | null
+  time_precision: string
+  source_event_id: string | null
+  data_observed_at: string | null
+  observed_at: string
+  values_json: string
+}>
+
+/**
+ * **刷新落地之后**：把「这个发布日刚落地的那几场发布」写进待跑表。
+ *
+ * 范围按发布日收窄（默认只看 `today`），不扫全表：2021→2027 的官方历史有几千行，
+ * 全表扫等于把每一天都当成今天，长出一批永远不该存在的待跑行。
+ *
+ * **「落地」的判据是有实际值、且没被取消**，不是 `status = 'published'`：市场源写进来的行
+ * 常常是 `status = 'unknown'` 却已经带 actual（真库实测：0xrouter 那一批全是 unknown），
+ * 按状态筛会把刚发布的整批漏掉——那正是「静默没跑」的另一种形态。
+ *
+ * 一场发布 = 一个发布组 + 一个期次 + 一个首发布日；行上的码各不相同，身份必须取组。
+ * 事件键取**主测度那一行**的源内发布键（发布组已经有主测度，见 `marketCalendarReleaseGroupPrimary`）：
+ * 同组不同码的 `source_event_id` 本来就不同（核心 PCE 与整体 PCE 是两条发布），
+ * 拿「第一行」当身份会让结果取决于读出来的顺序。
+ */
+export function scheduleLandedReleaseAnalysis(database: DatabaseSync, input: Readonly<{
+  /** 只扫这个发布日（含）之后的发布；不给就不写（调用方必须明说范围）。 */
+  sinceDate?: string
+  /** 当前日期（UTC `YYYY-MM-DD`），只用来推 `sinceDate`。 */
+  today?: string
+  /** 单场发布落表的口子；用例注入用，生产不传。 */
+  schedule?: (release: LandedRelease) => ReleaseAnalysisScheduleOutcome
+}>): LandedReleaseScheduleReport {
+  const today = input.today ?? new Date().toISOString().slice(0, 10)
+  const sinceDate = input.sinceDate ?? today
+  const rows = database.prepare(`select metric_key, period_key, first_scheduled_date, scheduled_date,
+      scheduled_at, time_precision, source_event_id, data_observed_at, observed_at, values_json
+    from ${calendarStandardTablePolicy.eventsTable}
+    where row_kind = 'release' and status <> 'cancelled' and scheduled_date >= ?
+      and json_valid(values_json)
+      and json_extract(values_json, '$.actual') is not null
+      and trim(cast(json_extract(values_json, '$.actual') as text)) <> ''
+    order by scheduled_date, metric_key`).all(sinceDate) as unknown as readonly StandardReleaseRow[]
+  const groups = new Map<string, StandardReleaseRow[]>()
+  for (const row of rows) {
+    const group = marketCalendarReleaseGroupByMetricKey[row.metric_key] ?? row.metric_key
+    const key = `${group}|${row.period_key}|${row.first_scheduled_date}`
+    const bucket = groups.get(key)
+    if (bucket === undefined) groups.set(key, [row])
+    else bucket.push(row)
+  }
+  const schedule = input.schedule ?? ((release: LandedRelease) =>
+    scheduleReleaseAnalysisOnLanding(database, { release }))
+  let scheduled = 0
+  let alreadyScheduled = 0
+  let notTriggered = 0
+  let incomplete = 0
+  for (const bucket of groups.values()) {
+    const release = toLandedRelease(bucket)
+    if (release === undefined) { incomplete += 1; continue }
+    const table = createMarketCalendarAnalysisDueTable(database)
+    let existed = false
+    let outcome: ReleaseAnalysisScheduleOutcome
+    try {
+      // 身份拼得出来才算写过没有：拼不出来（缺期次等）就是身份不明，计数后跳过——
+      // 一个残缺的 key 不该把整批发布带走，也不该悄悄变成「没触发」。
+      const releaseKey = marketCalendarAnalysisReleaseKey({
+        eventKey: release.eventKey, periodKey: release.periodKey, firstScheduledDate: release.firstScheduledDate
+      })
+      existed = table.read(releaseKey, 'initial') !== undefined
+      outcome = schedule(release)
+    } catch {
+      incomplete += 1
+      continue
+    }
+    if (outcome.state === 'not-triggered') notTriggered += 1
+    else if (existed) alreadyScheduled += 1
+    else scheduled += 1
+  }
+  return { scanned: groups.size, scheduled, alreadyScheduled, notTriggered, incomplete }
+}
+
+/** 一组行 → 一场发布；身份或时刻读不出来就返回 `undefined`（调用方计数，不猜）。 */
+function toLandedRelease(bucket: readonly StandardReleaseRow[]): LandedRelease | undefined {
+  const first = bucket[0]
+  if (first === undefined) return undefined
+  const group = marketCalendarReleaseGroupByMetricKey[first.metric_key] ?? first.metric_key
+  const primaryKey = marketCalendarReleaseGroupPrimary[group] ?? first.metric_key
+  const primary = bucket.find((row) => row.metric_key === primaryKey) ?? first
+  const eventKey = (primary.source_event_id ?? '').trim()
+  if (eventKey === '') return undefined
+  const releasedAt = releaseInstantOf(primary)
+  if (releasedAt === undefined) return undefined
+  const values = safeValues(primary.values_json)
+  return {
+    eventKey,
+    periodKey: primary.period_key,
+    firstScheduledDate: primary.first_scheduled_date,
+    releasedAt,
+    metricKeys: bucket.map((row) => row.metric_key),
+    ...(values.actual === undefined ? {} : { actual: values.actual }),
+    ...(values.consensus === undefined ? {} : { consensus: values.consensus })
+  }
+}
+
+/**
+ * 发布时刻：有分钟精度就用源给的时刻，否则退「数据自身的观测时刻」。
+ *
+ * 不拿写入时刻顶替：一次补采会把整月的历史读回来，用写入时刻算出来的 `due_at` 是假的。
+ */
+function releaseInstantOf(row: StandardReleaseRow): string | undefined {
+  if (row.time_precision === 'minute' && row.scheduled_at !== null) {
+    return Number.isFinite(Date.parse(row.scheduled_at)) ? row.scheduled_at : undefined
+  }
+  const observed = row.data_observed_at ?? row.observed_at
+  return Number.isFinite(Date.parse(observed)) ? observed : undefined
+}
+
+function safeValues(valuesJson: string): Readonly<{ actual?: string; consensus?: string }> {
+  try {
+    const parsed = JSON.parse(valuesJson) as Record<string, unknown>
+    const read = (field: string): string | undefined => {
+      const value = parsed[field]
+      return typeof value === 'string' && value.trim() !== '' ? value : undefined
+    }
+    return {
+      ...(read('actual') === undefined ? {} : { actual: read('actual')! }),
+      ...(read('consensus') === undefined ? {} : { consensus: read('consensus')! })
+    }
+  } catch { return {} }
+}

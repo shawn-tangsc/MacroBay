@@ -12,6 +12,7 @@ import {
   backfillStandardRowsFromObservations,
   type StandardBackfillProviderId
 } from '../intelligence/macro-calendar/marketCalendarStandardBackfill'
+import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
 
 /**
  * 0xrouter 三路日历的**调度接线**（2026-11-16）。
@@ -50,6 +51,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   observationProviderId?: StandardBackfillProviderId
   /** 写入层：成功/失败都记一笔（用户 2026-11-19）。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'recordAttempt'>
+  /** 时钟；只用来推「今天」（待跑表按发布日收窄范围）。用例注入，生产不传。 */
+  now?: () => Date
 }>): ZeroXRouterCalendarSchedule {
   const scheduler = createZeroXRouterCalendarScheduler({
     jobRuntime: input.jobRuntime,
@@ -64,6 +67,7 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
         { providerId: input.observationProviderId ?? '0xrouter',
           ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
           log: (level, event, fields) => { input.log?.(level, event, fields) } })
+      scheduleReleaseAnalysisDues()
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
         skippedExisting: report.skippedExisting, unmappedMissingCountry: report.unmappedMissingCountry,
@@ -74,6 +78,24 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
       })
     }
   })
+  /**
+   * 发布落地之后把「这个发布日刚落地的那几场发布」写进待跑表（写入口这一半；扫描在另一线）。
+   *
+   * 只能挂在这里：分析要在发布后 15 分钟才开跑，所以发布那一刻要做的事只是**落下待跑行**。
+   * 失败不拖累日历 tick：转标准行已经成功了，这一行漏掉等于「这场没触发」，所以留日志、不抛。
+   */
+  function scheduleReleaseAnalysisDues(): void {
+    try {
+      const report = scheduleLandedReleaseAnalysis(input.database,
+        { today: (input.now?.() ?? new Date()).toISOString().slice(0, 10) })
+      if (report.scanned > 0) input.log?.('info', 'macro-calendar.release-analysis-due', { ...report })
+    } catch (error) {
+      input.log?.('warn', 'macro-calendar.release-analysis-due-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
   const schedule: ZeroXRouterCalendarSchedule = Object.freeze({
     async initialize(): Promise<void> {
       try {

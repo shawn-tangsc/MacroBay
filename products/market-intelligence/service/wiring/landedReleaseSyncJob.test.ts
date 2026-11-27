@@ -170,6 +170,13 @@ describe('createLandedReleaseSyncJob', () => {
       expect(valueOf(database, 'US.PCE.SA.YOY', '2026-09')?.values.actual).toBe('3.66925')
       expect(report.reconciled?.refreshed).toBeGreaterThanOrEqual(1)
       expect(report.reconciled?.filled).toBeGreaterThanOrEqual(2)
+      // 发布落地那一刻写待跑行：一级指标（核心 PCE）发布即触发，两行、相差 45 分钟。
+      const due = database.prepare(
+        'select release_key, phase, due_at from mi_market_calendar_analysis_due order by due_at').all() as
+        Array<{ release_key: string; phase: string; due_at: string }>
+      expect(due.map((entry) => entry.phase)).toEqual(['initial', 'review'])
+      expect(due[0]!.due_at).toBe('2026-11-25T13:45:00.000Z')
+      expect(due[1]!.due_at).toBe('2026-11-25T14:30:00.000Z')
     } finally { storage.close() }
   })
 
