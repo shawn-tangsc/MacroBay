@@ -1,0 +1,89 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { isModuleSignal } from '../../../contracts/moduleSignal'
+import { createNewsSentimentSignalQuery } from './newsSentimentSignals'
+
+/**
+ * 舆情这条腿：把「强到值得分析」的新闻说成模块信号（用户 2026-11-27 定）。
+ *
+ * 钉的是四件事：只有过闸的新闻才变成信号、去重键是归并键而不是条目 id、严重度读档位、
+ * 以及「读不到」不许变成「市场很安静」（抛出去，由挂载点记成不可用）。
+ */
+const asOf = '2026-11-27T08:00:00.000Z'
+const baseline = '2026-11-27T00:00:00.000Z'
+
+const record = (overrides: Record<string, unknown> = {}) => ({
+  itemId: 'item-rss:guid:614afcd7',
+  sourceId: 'coindesk-rss',
+  publishedAt: '2026-11-27T07:30:00.000Z',
+  scoredAt: '2026-11-27T07:31:00.000Z',
+  engine: 'model' as const,
+  strength: 3,
+  storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
+  ...overrides
+})
+
+const query = (records: readonly unknown[], enabledAt: string | undefined = baseline) =>
+  createNewsSentimentSignalQuery({
+    readRecent: () => records as never,
+    readBaseline: () => enabledAt
+  })
+
+describe('createNewsSentimentSignalQuery', () => {
+  it('turns a strong, keyed, fresh story into one signal-shaped entry', async () => {
+    const entries = await query([record()]).query({ asOf })
+    expect(entries).toHaveLength(1)
+    const signal = entries[0]!.signal
+    // 形状必须过契约校验：一条过不了校验的信号会在挂载点被静默丢掉。
+    expect(isModuleSignal(signal)).toBe(true)
+    expect(signal).toMatchObject({
+      moduleId: 'news-sentiment',
+      ruleId: 'strong-story',
+      asset: null,
+      severity: 'medium',
+      observedAt: '2026-11-27T07:30:00.000Z',
+      // 去重键是归并键，不是条目 id：同一条新闻重新评分换了 itemId，讲的是同一件事。
+      dedupeKey: 'story:2026-11-27:item-rss:guid:614afcd7',
+      readiness: 'available'
+    })
+    // 24 小时窗口按 15 分钟桶算：96 桶，不写第二份数字。
+    expect(entries[0]!.window).toMatchObject({ unit: 'buckets', amount: 96, bucketMs: 15 * 60 * 1_000 })
+  })
+
+  it('reads the severity from the tier, not from the raw score', async () => {
+    expect((await query([record({ strength: 4 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
+    expect((await query([record({ strength: 5 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
+    expect((await query([record({ strength: 3 })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
+  })
+
+  it('emits nothing for the four refusals, and nothing for a story without a key', async () => {
+    expect(await query([record({ strength: 2 })]).query({ asOf })).toHaveLength(0)
+    expect(await query([record({ engine: 'rules' })]).query({ asOf })).toHaveLength(0)
+    expect(await query([record({ storyKey: undefined })]).query({ asOf })).toHaveLength(0)
+    // 冷启动：没有基线就一条都不跑（`undefined` 必须是一次真的「没有值」，不是走默认参数）。
+    const noBaseline = createNewsSentimentSignalQuery({ readRecent: () => [record()] as never, readBaseline: () => undefined })
+    expect(await noBaseline.query({ asOf })).toHaveLength(0)
+  })
+
+  it('reports a capped read instead of pretending it read everything', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const many = Array.from({ length: 500 }, (_unused, index) => record({
+      itemId: `item-${index}`,
+      publishedAt: '2026-11-27T07:30:00.000Z',
+      storyKey: `story:2026-11-27:item-${index}`
+    }))
+    const entries = await query(many).query({ asOf })
+    // 按已读到的照常判，但「没读全」必须说出来。
+    expect(entries.length).toBeGreaterThan(0)
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('lets a dead read throw, so it cannot look like a quiet market', async () => {
+    const failing = createNewsSentimentSignalQuery({
+      readRecent: () => { throw new Error('news-sentiment-unavailable') },
+      readBaseline: () => baseline
+    })
+    await expect(failing.query({ asOf })).rejects.toThrow('news-sentiment-unavailable')
+  })
+})
