@@ -125,6 +125,23 @@ export function eventLabelSide(input: Readonly<{ leftPercent: number; trackWidth
   return room >= eventLabelWidth(input.label) + EVENT_LABEL_GAP_PX ? 'left' : 'right'
 }
 
+/**
+ * 某一时刻在**某个视窗**里的横向百分比（0–100）；视窗外返回 `undefined`（那条线不画）。
+ *
+ * 坐标口径：`firstMs..lastMs` 是横轴的首尾两格，`zoom` 是视窗百分比。**这是唯一一处**——组件渲染时
+ * 用它算初值，ECharts 每画完一帧也用它把线挪到最新视窗（见画图那个 effect 里的 `syncEventLines`），
+ * 两处各写一份就会「曲线动了、线没动」。
+ */
+export function linePercentInWindow(input: Readonly<{
+  atMs: number; firstMs: number; lastMs: number; zoom: Zoom
+}>): number | undefined {
+  const { atMs, firstMs, lastMs, zoom } = input
+  const span = zoom.end - zoom.start
+  if (lastMs <= firstMs || span <= 0) return undefined
+  const percent = ((atMs - firstMs) / (lastMs - firstMs) * 100 - zoom.start) / span * 100
+  return percent < 0 || percent > 100 ? undefined : percent
+}
+
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
@@ -175,6 +192,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   const hostRef = useRef<HTMLDivElement | null>(null)
   /** 手势挂在**绘图区**这一层：`svg` 是 ECharts 的，事件照样冒泡到这里。 */
   const plotRef = useRef<HTMLDivElement | null>(null)
+  /** 竖线那条轨道：`rendered` 里按库的当下视窗重摆每一条（见 `syncEventLines`）。 */
+  const trackRef = useRef<HTMLDivElement | null>(null)
   /** 绘图区实宽：竖线名字挂左还是右要靠它算「左边还剩多少」。量不到时用离屏兜底宽。 */
   const [plotWidth, setPlotWidth] = useState(0)
   const chartRef = useRef<echarts.ECharts | null>(null)
@@ -249,6 +268,29 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       labels, instants, series, zoom: zoomRef.current,
       theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming }
     }), true)
+    /**
+     * **每画完一帧就把竖线摆一次**（用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」）。
+     *
+     * 竖线是 HTML 按钮，位置原先是 React 按 `datazoom` 回调给的状态摆的：那条路要等一次 setState + 一次
+     * 渲染，落在库的渲染循环之外——库为了跟手会把它自己那一帧按 `animation` 追过去，两边的窗口于是差一帧，
+     * 看起来就是曲线在动、线钉着。挂在 `zr` 的 `rendered` 上，读的是**库当下的视窗**，线于是跟曲线同一帧。
+     */
+    const syncEventLines = (): void => {
+      const track = trackRef.current
+      if (track === null) return
+      const viewport = (created.getOption().dataZoom as unknown as Zoom[] | undefined)?.[0]
+      if (viewport === undefined) return
+      const first = grid[0]
+      const last = grid[grid.length - 1]
+      if (first === undefined || last === undefined) return
+      const wide = Math.max(0, element.clientWidth - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
+      for (const node of track.querySelectorAll<HTMLElement>('[data-event-line]')) {
+        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventLine), firstMs: first, lastMs: last, zoom: viewport })
+        if (percent === undefined) continue
+        node.style.left = `${percent}%`
+        node.dataset.side = eventLabelSide({ leftPercent: percent, trackWidth: wide, label: node.dataset.eventLabel ?? '' })
+      }
+    }
     // 读者捏合 / 拖动时 ECharts 自己改视窗；这里把状态接回来（事件竖线、`data-zoom` 要跟着动）。
     created.on('datazoom', () => {
       const [current] = created.getOption().dataZoom as unknown as { start: number; end: number }[]
@@ -256,11 +298,15 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       const next = { start: current.start, end: current.end }
       zoomRef.current = next
       setZoom(next)
+      // 库改视窗就是在这一帧改的：线当场跟上，不等 React 那次渲染（用户 2026-11-27 报的差一帧）。
+      syncEventLines()
     })
     /**
      * 容器尺寸变了（窗口缩放、抽屉推开、首次布局晚于这次 effect）就重量一次再画：ECharts 不会自己
      * 跟着 DOM 走。`ResizeObserver` 缺席时（用例环境）退回一次 `requestAnimationFrame`。
      */
+    const zr = created.getZr()
+    zr.on('rendered', syncEventLines)
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => { resizeToElement() })
     observer?.observe(element)
     const frame = observer !== undefined || typeof requestAnimationFrame === 'undefined'
@@ -269,6 +315,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     return () => {
       if (frame !== undefined) cancelAnimationFrame(frame)
       observer?.disconnect()
+      zr.off('rendered', syncEventLines)
       created.dispose()
       chartRef.current = null
     }
@@ -321,9 +368,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   const eventPercent = (atMs: number): number | undefined => {
     const first = grid[0]
     const last = grid[grid.length - 1]
-    if (first === undefined || last === undefined || last === first) return undefined
-    const left = ((atMs - first) / (last - first) * 100 - zoom.start) / (zoom.end - zoom.start) * 100
-    return left < 0 || left > 100 ? undefined : left
+    if (first === undefined || last === undefined) return undefined
+    return linePercentInWindow({ atMs, firstMs: first, lastMs: last, zoom })
   }
   /**
    * 事件竖线要落在 ECharts 的**数据区**里，不是整块绘图区：库在左右各留了内边距（`CROSS_ASSET_CHART_GRID`），
@@ -403,12 +449,13 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             数据区的轨道里（见 `drawnEvents` 上面那段），所以它跟曲线同一套坐标，缩放时一起动。
           */}
           <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
-          {drawnEvents.length === 0 ? null : <div className="mi-cross-asset__event-track"
+          {drawnEvents.length === 0 ? null : <div ref={trackRef} className="mi-cross-asset__event-track"
             style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }}>
             {drawnEvents.map(({ line, left, side }) => <button
               aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
               className="mi-cross-asset__event-line"
               data-event-line={line.atMs}
+              data-event-label={line.label}
               data-side={side}
               data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
               data-published={line.published ? 'true' : 'false'}

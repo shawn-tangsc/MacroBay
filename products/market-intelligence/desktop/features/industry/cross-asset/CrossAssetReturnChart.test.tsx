@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
+import * as echarts from 'echarts/core'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -194,6 +195,47 @@ describe('cross-asset return chart', () => {
       copy: { noData: '无数据', forming: '实时未闭合' }
     })
     expect(option.grid).toMatchObject({ ...CROSS_ASSET_CHART_GRID, containLabel: false })
+  })
+
+  it('moves the event line when the live window advances one bar, with the curves', async () => {
+    // 2026-11-27 用户真机（补的线索）：「socket 小范围动的时候」——实时流一前进，窗口挪一格，曲线跟着走了，
+    // 事件竖线却钉在原地。竖线的百分比必须按**新窗口**重算：同一件事在窗口里往后挪一格，它的 left% 就该变小。
+    const shifted = Array.from({ length: 25 }, (_, index) => ({
+      at: new Date(Date.parse(points[0]!.at) + (index + 1) * 5 * 60_000).toISOString(),
+      returnPercent: points[index % points.length]!.returnPercent
+    }))
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const event = lineAt(Date.parse(points[12]!.at), '中间那条')
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, {
+        text, curves: { index: points, btc: points, eth: points }, events: [event]
+      })))
+      const readLeft = (): number => Number.parseFloat(host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      // 25 个采样、事件在第 12 格：整段视窗里正好一半。
+      expect(readLeft()).toBeCloseTo(50, 5)
+      // 窗口前进一格（丢掉第 0 格、末尾补一格）：同一件事变成第 11 格 / 24 段。
+      await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, {
+        text, curves: { index: shifted, btc: shifted, eth: shifted }, events: [event]
+      })))
+      expect(readLeft()).toBeCloseTo(11 / 24 * 100, 5)
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  it('moves the line on the frame the chart draws, without waiting for a React render', async () => {
+    // 用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」。竖线原先是 React 按
+    // `datazoom` 回调的状态摆的——那要等一次 setState + 一次渲染，落在库的渲染循环之外，库为了跟手会把
+    // 自己那一帧追过去，于是两边差一帧。现在库每画完一帧就按**它当下的视窗**把线摆一次。
+    // 这条用例故意不套 `act`：React 的 state 还没刷，DOM 却必须已经是新窗口的位置——只有「每帧同步」做得到。
+    const chart = await mount({ events: [lineAt(Date.parse(points[20]!.at), '靠后那条')] })
+    try {
+      const line = chart.host.querySelector<HTMLElement>('[data-event-line]')!
+      expect(Number.parseFloat(line.style.left)).toBeCloseTo(20 / 24 * 100, 4)
+      const instance = echarts.getInstanceByDom(chart.host.querySelector('.mi-cross-asset__plot-canvas')!)!
+      instance.dispatchAction({ type: 'dataZoom', start: 70, end: 90 })
+      // 同一件事落在 70–90 的新视窗里：(83.33 − 70) / 20 = 66.67%。
+      expect(Number.parseFloat(line.style.left)).toBeCloseTo((20 / 24 * 100 - 70) / 20 * 100, 4)
+    } finally { await chart.unmount() }
   })
 
   it('puts the line name on the left when it fits and flips it to the right when it does not', async () => {
