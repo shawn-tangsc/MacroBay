@@ -48,13 +48,18 @@ const SIGNAL_KEY = /^signal\.([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(?:-[a-z0-9]+)
 /**
  * 模块 id → 分类。
  *
- * 只列真的产出过信号、且分类已经定过的模块：`etf-flows`、`open-interest`、`macro-calendar`、
- * `news-sentiment`、`market-state`、`ust-rates`。闭集里还有 `funding-rate`，**它的分类还没定**
- * （十一档里没有独立一档），所以刻意不在这里——没有注册的模块 id 一律 `unknown`，
- * 这里不预留「猜一个」的位置：猜出来的分类会让读者以为这条结论来自某个它其实没看的东西。
+ * 只列真的产出过信号、且分类已经定过的模块：`etf-flows`、`capital`、`open-interest`、
+ * `macro-calendar`、`news-sentiment`、`market-state`、`ust-rates`。闭集里还有 `funding-rate`，
+ * **它的分类还没定**（十一档里没有独立一档），所以刻意不在这里——没有注册的模块 id 一律
+ * `unknown`，这里不预留「猜一个」的位置：猜出来的分类会让读者以为这条结论来自某个它其实没看的东西。
+ *
+ * 这张表**不是 `satisfies`**，加模块漏了这一处不会编译报错，表现是抽屉顶上写「来源未知」——
+ * 事件明明跑起来了，读者却以为没接上。所以新增模块 id 时它和闸门表一样是必改项。
  */
 const MODULE_CATEGORY: Readonly<Record<string, TriggerOriginCategory>> = Object.freeze({
   'etf-flows': 'funds',
+  // 资金面（2026-11-28 登记 `signal.capital.*`）：稳定币总量与净流的变化归「资金面」。
+  'capital': 'funds',
   'open-interest': 'perpetualPosition',
   'macro-calendar': 'macroRelease',
   // 重点舆情（2026-11-27 重新接上自动触发）：一条新闻被判到中档以上、且有归并键，就跑一次分析。

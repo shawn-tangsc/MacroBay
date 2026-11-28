@@ -123,6 +123,25 @@ it('carries a trading-day window as its own shape, not as a day count in millise
   expect(parsed.signals[0]!.values).toEqual({ netFlowUsd: -4.98e8, coveredDays: 3, requiredDays: 3 })
 })
 
+it('carries a calendar-day window with its exact upper bound, and refuses a wrong one', () => {
+  // 稳定币是日历日序列（周末也计）：七个日历日的长度是确定的，所以这一档窗口带毫秒上界——
+  // 读回来必须还是同一个窗口，否则账本里那条「为什么没分析」的读数会缺一块。
+  const capital = signal({
+    moduleId: 'capital', ruleId: 'stablecoin-flow', asset: null, cadence: { kind: 'calendar-day' },
+    values: { change7dUsd: -1.2e9, coveredDays: 7, requiredDays: 7 }
+  })
+  const window = signalWindow(capital.cadence, 7)!
+  expect(window).toEqual({ unit: 'calendar-days', amount: 7, upperBoundMs: 7 * 86_400_000 })
+  const evidence = queuedSignalEvidence([{ signal: capital, window }])
+  const parsed = parseSignalEvidence('queued', signalEvidenceJson('queued', evidence)) as QueuedSignalEvidence
+  expect(parsed.signals[0]!.window).toEqual(window)
+  // 和 `buckets` 那一支同样严：上界与份数对不上就是「几乎一份读数」，写都不许写。
+  expect(() => signalEvidenceJson('queued', {
+    signalCount: 1,
+    signals: [{ ...evidence.signals[0]!, window: { unit: 'calendar-days', amount: 7, upperBoundMs: 86_400_000 } }]
+  } as never)).toThrowError('signal-evidence-shape-mismatch')
+})
+
 it('refuses a reading it could not read back, instead of storing half a shape', () => {
   const skipped = skippedSignalEvidence(withWindow(signal()))
   const { values: _values, ...withoutValues } = skipped

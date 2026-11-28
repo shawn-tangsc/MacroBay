@@ -38,6 +38,9 @@ describe('triggerOriginOf', () => {
     // 市场状态与国债收益率（2026-11-27 登记模块 id）：不补，事件跑起来抽屉顶上会写「来源未知」。
     expect(triggerOriginOf('signal.market-state.impulse')).toEqual({ category: 'marketStatus' })
     expect(triggerOriginOf('signal.ust-rates.curve-shift')).toEqual({ category: 'treasuryYield' })
+    // 资金面（2026-11-28 登记 `signal.capital.*`）：稳定币的变化归「资金面」，与 ETF 同一分类、
+    // 不同模块 id——分类相同不代表可以借 id，账本分组按 id 走。
+    expect(triggerOriginOf('signal.capital.stablecoin-flow')).toEqual({ category: 'funds' })
   })
 
   it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {

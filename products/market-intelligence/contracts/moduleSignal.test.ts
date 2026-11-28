@@ -15,6 +15,7 @@ import {
 const at = '2026-10-31T14:30:00.000Z'
 const intraday: SignalCadence = { kind: 'intraday', bucketMs: 15 * 60_000 }
 const daily: SignalCadence = { kind: 'trading-day' }
+const calendarDay: SignalCadence = { kind: 'calendar-day' }
 
 const signal = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => ({
   version: moduleSignalPolicy.version,
@@ -35,7 +36,12 @@ describe('module signal contract', () => {
   it('accepts a signal a rule would publish', () => {
     expect(isModuleSignal(signal())).toBe(true)
     expect(isModuleSignal(signal({ asset: null, moduleId: 'macro-calendar', cadence: daily, ruleId: 'macro-surprise' }))).toBe(true)
-    expect(isModuleSignal(signal({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', cadence: daily, values: { netFlowUsd: -4.8e8, coveredDays: 3, requiredDays: 3 } }))).toBe(true)
+    expect(isModuleSignal(signal({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', cadence: daily, values: { netFlowUsd: -4.8e8, coveredDays: 3, requiredDays: 3 } }))).toBe(true)
+    // 稳定币：全场（asset 为空）、日历日档、跨日求和要带覆盖数。
+    expect(isModuleSignal(signal({
+      moduleId: 'capital', ruleId: 'stablecoin-flow', asset: null, cadence: calendarDay,
+      values: { change7dUsd: -1.2e9, coveredDays: 7, requiredDays: 7 }
+    }))).toBe(true)
   })
 
   it('refuses a shape the reader could not interpret', () => {
@@ -52,6 +58,8 @@ describe('module signal contract', () => {
       // Longer than a day is a daily rule wearing an intraday shape.
       signal({ cadence: { kind: 'intraday', bucketMs: 25 * 60 * 60_000 } }),
       signal({ cadence: { kind: 'trading-day', bucketMs: 60_000 } as never }),
+      // 日历日档同样只带一个字段：日就是一天，没有第二个数字可说。
+      signal({ cadence: { kind: 'calendar-day', bucketMs: 60_000 } as never }),
       signal({ readiness: 'partial' as never }),
       signal({ triggerOwner: '' }),
       signal({ dedupeKey: '' })
@@ -62,12 +70,12 @@ describe('module signal contract', () => {
   it('refuses a per-asset rule that cannot name its asset', () => {
     // `null` is unreachable for a single-asset rule: it is not "the whole market", it is a question.
     expect(isModuleSignal(signal({ asset: null }))).toBe(false)
-    expect(isModuleSignal(signal({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', asset: null, cadence: daily }))).toBe(false)
+    expect(isModuleSignal(signal({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: null, cadence: daily }))).toBe(false)
   })
 
   it('refuses a windowed rule that does not say how much it covered', () => {
     // The failure this prevents: a two-day window passing for a three-day one with every test green.
-    const windowed = signal({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', cadence: daily, values: { netFlowUsd: -4.8e8 } })
+    const windowed = signal({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', cadence: daily, values: { netFlowUsd: -4.8e8 } })
     expect(isModuleSignal(windowed)).toBe(false)
     expect(isModuleSignal({ ...windowed, values: { netFlowUsd: -4.8e8, coveredDays: 2 } })).toBe(false)
     expect(isModuleSignal({ ...windowed, values: { netFlowUsd: -4.8e8, coveredDays: 2, requiredDays: 0 } })).toBe(false)
@@ -124,6 +132,12 @@ describe('signal window', () => {
     expect(signalWindow(intraday, Number.NaN)).toBeUndefined()
     expect(signalWindow({ kind: 'intraday', bucketMs: 0 }, 4)).toBeUndefined()
   })
+
+  it('gives a calendar-day window an exact upper bound, because a day is a day', () => {
+    // 与 trading-days 的分界：七个交易日跨不了固定的毫秒数，七个日历日可以。
+    expect(signalWindow(calendarDay, 7)).toEqual({ unit: 'calendar-days', amount: 7, upperBoundMs: 7 * 86_400_000 })
+    expect(signalWindow(calendarDay, 1)).toEqual({ unit: 'calendar-days', amount: 1, upperBoundMs: 86_400_000 })
+  })
 })
 
 describe('dedupe bucket', () => {
@@ -138,10 +152,10 @@ describe('dedupe bucket', () => {
   it('keys a daily signal on the trading day it describes, not the day it arrived', () => {
     // An ETF row that lands on Saturday still belongs to Friday's session.
     const key = buildSignalDedupeKey({
-      moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', asset: 'btc',
+      moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: 'btc',
       observedAt: '2026-10-30T21:00:00.000Z', cadence: daily
     })
-    expect(key).toBe('etf-flows:etf-outflow-3d:btc:2026-10-30')
+    expect(key).toBe('etf-flows:etf-flow-anomaly:btc:2026-10-30')
   })
 
   it('names a market-wide rule without inventing an asset', () => {
@@ -172,7 +186,7 @@ describe('coverage', () => {
 describe('the analysis trigger key a signal asks for', () => {
   // 一条规则一个键：资产不进键，否则同一条规则会在预算里长成两个身份。
   it('builds one key per rule, with no asset in it', () => {
-    expect(signalTriggerKey('etf-flows', 'etf-outflow-3d')).toBe('signal.etf-flows.etf-outflow-3d')
+    expect(signalTriggerKey('etf-flows', 'etf-flow-anomaly')).toBe('signal.etf-flows.etf-flow-anomaly')
     expect(signalTriggerKey('open-interest', 'oi-liquidation-proxy')).toBe('signal.open-interest.oi-liquidation-proxy')
   })
 
@@ -205,5 +219,43 @@ describe('the funding-rate module', () => {
   it('accepts the shape the rule publishes, with no coverage numbers', () => {
     // 一个结算点没有分母：它既不是多日求和，也不该带 coveredDays / requiredDays。
     expect(isModuleSignal(flip())).toBe(true)
+  })
+})
+
+describe('the capital module', () => {
+  const stablecoin = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => signal({
+    moduleId: 'capital',
+    ruleId: 'stablecoin-flow',
+    asset: null,
+    cadence: calendarDay,
+    values: { change1dUsd: -6.4e8, change1dPercent: -0.0042, coveredDays: 1, requiredDays: 1 },
+    ...overrides
+  })
+
+  it('is declared once: market-wide, on the capital board, and windowed', () => {
+    expect(moduleSignalPolicy.modules).toContain('capital')
+    expect(moduleSignalPolicy.moduleBoards['capital' as never]).toBe('capital')
+    // 跨日求和：不带 coveredDays / requiredDays 就构造不过契约（与 etf-flows 同款）。
+    expect(moduleSignalPolicy.summingModules).toContain('capital')
+    // 全场规则：asset 为空是「整个市场」，不是「不知道是哪个币」，所以不进 singleAssetModules。
+    expect(moduleSignalPolicy.singleAssetModules).not.toContain('capital')
+    expect(isModuleSignal(stablecoin())).toBe(true)
+  })
+
+  it('refuses a windowed capital signal that omits its coverage numbers', () => {
+    expect(isModuleSignal(stablecoin({ values: { change1dUsd: -6.4e8 } }))).toBe(false)
+    // 形状合规 ≠ 窗口够：覆盖不足由 `isCoverageComplete` 判，不靠契约拒绝。
+    const short = stablecoin({ values: { change7dUsd: -1e9, coveredDays: 3, requiredDays: 7 } })
+    expect(isModuleSignal(short)).toBe(true)
+    expect(isCoverageComplete(short.values)).toBe(false)
+  })
+
+  it('keys a calendar-day signal on the date of the data, exactly like a trading-day one', () => {
+    // 深夜落库的数据仍然属于它自己那一天：桶按数据日取，不按到达时刻，也不换一种键形。
+    const key = buildSignalDedupeKey({
+      moduleId: 'capital', ruleId: 'stablecoin-flow', asset: null,
+      observedAt: '2026-11-26T23:58:00.000Z', cadence: calendarDay
+    })
+    expect(key).toBe('capital:stablecoin-flow:market:2026-11-26')
   })
 })

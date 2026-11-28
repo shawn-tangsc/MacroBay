@@ -1,4 +1,4 @@
-import { isCanonicalSignalTime, moduleSignalPolicy, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
+import { isCanonicalSignalTime, moduleSignalPolicy, signalCalendarDayMs, type ModuleSignal, type SignalSeverity, type SignalWindow } from './moduleSignal'
 import { SignalLedgerError, signalLedgerErrorCodes } from './signalLedgerErrors'
 
 /**
@@ -156,6 +156,13 @@ export function isSignalWindow(value: unknown): value is SignalWindow {
   if (value.unit === 'trading-days') {
     return hasExactKeys(value, ['unit', 'amount', 'upperBoundMs']) &&
       Number.isSafeInteger(value.amount) && (value.amount as number) > 0 && value.upperBoundMs === null
+  }
+  // 日历日窗口带毫秒上界，且必须**正好**等于天数 × 一天：一个和它的份数对不上的上界，
+  // 与 `buckets` 那一支里同样的错误一样，是「几乎一份读数」，存下去面板就会在数字的位置留白。
+  if (value.unit === 'calendar-days') {
+    return hasExactKeys(value, ['unit', 'amount', 'upperBoundMs']) &&
+      Number.isSafeInteger(value.amount) && (value.amount as number) > 0 &&
+      Number.isFinite(value.upperBoundMs) && value.upperBoundMs === (value.amount as number) * signalCalendarDayMs
   }
   return false
 }

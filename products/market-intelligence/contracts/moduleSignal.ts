@@ -34,13 +34,21 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate', 'capital'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
 const moduleBoardsByModule = Object.freeze({
   'open-interest': 'funding',
   'etf-flows': 'capital',
+  /**
+   * 资金面（稳定币总量与净流）与 ETF 同属 `capital` 板：两者回答的都是「钱在往哪走」。
+   *
+   * 但模块 id 必须各自独立，不复用 `etf-flows`：触发键 `signal.capital.<规则>`、
+   * 账本分组 `signal|<moduleId>|<UTC日>` 与模块闸都按 id 取值，借来的 id 会让
+   * 「稳定币总量掉了」和「ETF 在流出」在账本与预算里记成同一个人。
+   */
+  'capital': 'capital',
   'macro-calendar': 'macro',
   /**
    * A strong news item publishes into the sentiment event group: that is the group type the item
@@ -116,7 +124,7 @@ export const moduleSignalPolicy = Object.freeze({
    * A summing rule that forgets `coveredDays` / `requiredDays` would let a two-day window pass for a
    * three-day one, so the contract refuses to construct the signal at all.
    */
-  summingModules: ['etf-flows'] as const,
+  summingModules: ['etf-flows', 'capital'] as const,
   /** A window requirement of zero days is a window nobody means. */
   minimumRequiredDays: 1
 })
@@ -128,11 +136,19 @@ export type SignalReadiness = (typeof moduleSignalPolicy.readiness)[number]
  * How often a rule is observed, and therefore what its window, bucket and cooldown are measured in.
  *
  * `intraday` carries its own bucket because fifteen minutes and one hour are both intraday rules
- * with different dedupe buckets; `trading-day` carries nothing because a trading day is a day.
+ * with different dedupe buckets; the two day kinds carry nothing because a day is a day.
+ *
+ * **Why two day kinds.** A trading day and a calendar day are both "one reading per date", but they
+ * are not the same span: a three-trading-day window can reach back four calendar days across a
+ * weekend, and seven across a holiday week. Market data that only exists on sessions (ETF flows)
+ * trades on trading days; a series published every day, weekends included (stablecoin supply),
+ * counts calendar days. Naming the second one `trading-day` made the document and the code disagree
+ * about what "7 日" means, so the distinction lives here instead of in a comment.
  */
 export type SignalCadence =
   | Readonly<{ kind: 'intraday'; bucketMs: number }>
   | Readonly<{ kind: 'trading-day' }>
+  | Readonly<{ kind: 'calendar-day' }>
 
 export type ModuleSignal = Readonly<{
   /** Contract version, so a stored trigger key from an older shape is not read as this one. */
@@ -155,29 +171,45 @@ export type ModuleSignal = Readonly<{
 }>
 
 /**
+ * One day, in milliseconds, for calendar-day windows.
+ *
+ * Equal in value to `maximumBucketMs` but **not the same concept**: that one is the upper bound on
+ * a dedupe bucket, this one is the length of a day. Sharing the constant would let a future change
+ * to one silently change the other.
+ */
+export const signalCalendarDayMs = 24 * 60 * 60 * 1_000
+
+/**
  * A rule's window, in its own cadence's unit.
  *
  * `upperBoundMs` is `null` for trading-day windows on purpose: a window of three trading days can
  * reach back four calendar days across a weekend and seven across a holiday week, so any single
  * millisecond figure would be a number the code then trusts. A caller that needs a read span pages
  * by trading date; a caller that needs "is this stale" compares the row's own date.
+ *
+ * A calendar-day window is the opposite case and keeps a real `upperBoundMs`: a day is always a day,
+ * so `amount × signalCalendarDayMs` is exact and a caller may use it.
  */
 export type SignalWindow =
   | Readonly<{ unit: 'buckets'; amount: number; bucketMs: number; upperBoundMs: number }>
   | Readonly<{ unit: 'trading-days'; amount: number; upperBoundMs: null }>
+  | Readonly<{ unit: 'calendar-days'; amount: number; upperBoundMs: number }>
 
 /**
  * The window of a rule, computed once for everyone.
  *
- * `amount` is expressed in the cadence's own unit — buckets for an intraday rule, trading days for
- * a daily one — so no caller ever multiplies by a day and no caller has to remember that a weekend
- * is not two trading days.
+ * `amount` is expressed in the cadence's own unit — buckets for an intraday rule, days for either
+ * day kind — so no caller ever multiplies by a day and no caller has to remember that a weekend is
+ * not two trading days.
  */
 export function signalWindow(cadence: SignalCadence, amount: number): SignalWindow | undefined {
   if (!Number.isFinite(amount) || amount <= 0) return undefined
   if (cadence.kind === 'intraday') {
     if (!isBucketMs(cadence.bucketMs)) return undefined
     return Object.freeze({ unit: 'buckets' as const, amount, bucketMs: cadence.bucketMs, upperBoundMs: amount * cadence.bucketMs })
+  }
+  if (cadence.kind === 'calendar-day') {
+    return Object.freeze({ unit: 'calendar-days' as const, amount, upperBoundMs: amount * signalCalendarDayMs })
   }
   return Object.freeze({ unit: 'trading-days' as const, amount, upperBoundMs: null })
 }
@@ -189,6 +221,12 @@ export function signalWindow(cadence: SignalCadence, amount: number): SignalWind
  * event ends up deduplicated on a different instant in two places. Trading-day rules key on the
  * trading date the signal describes, which for a late-arriving flow is the day of the data, not the
  * day it arrived.
+ *
+ * Calendar-day rules key on the same shape — the UTC date of the data — and that is deliberate, not
+ * a copy: both day kinds mean "one reading per date the data describes". The two cadences differ in
+ * their **window** (a trading day is not a fixed span, a calendar day is), never in their bucket;
+ * giving calendar-day a different bucket shape would split one day's reading across two keys for no
+ * reason the reader could name.
  */
 export function buildSignalDedupeKey(input: Readonly<{
   moduleId: ModuleSignalModuleId
@@ -287,7 +325,8 @@ export function isModuleSignal(value: unknown): value is ModuleSignal {
 
 function isCadence(value: unknown): value is SignalCadence {
   if (!isPlainRecord(value)) return false
-  if (value.kind === 'trading-day') return Object.keys(value).length === 1
+  // 两种按日档都只带一个字段：日就是一天，没有第二个数字可说。
+  if (value.kind === 'trading-day' || value.kind === 'calendar-day') return Object.keys(value).length === 1
   if (value.kind !== 'intraday') return false
   return Object.keys(value).length === 2 && isBucketMs(value.bucketMs)
 }
@@ -316,8 +355,10 @@ function isCoverageWellFormed(
   const required = values.requiredDays
   if (!Number.isInteger(covered) || covered < 0) return false
   if (!Number.isInteger(required) || required < moduleSignalPolicy.minimumRequiredDays) return false
-  // Day coverage on a bucket smaller than a day is a second window for the same reading.
-  return cadence.kind === 'trading-day'
+  // Day coverage on a bucket smaller than a day is a second window for the same reading. Both day
+  // kinds are fine — a calendar day is still a day; only an intraday bucket is too small for a
+  // day-denominated figure.
+  return cadence.kind !== 'intraday'
 }
 
 function isValues(value: unknown): value is Readonly<Record<string, number>> {

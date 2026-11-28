@@ -45,6 +45,15 @@ const passThrough: ModuleGate = () => ({ decision: 'queued' })
 export const analysisModuleGates = Object.freeze({
   'open-interest': passThrough,
   'etf-flows': passThrough,
+  /**
+   * 资金面（稳定币总量与净流）：同样是显式 pass-through，理由与 `etf-flows` 一致——
+   * 规则自己只在过线时才产出中档信号，闸门不把阈值再判一遍。阈值与判据只在规则自己的
+   * policy 里（一处），闸门在这里抄一份数字就是第二份真值，改一边不改另一边不会报错。
+   *
+   * 不过闸的理由码也**不在这里**：这套规则不产生「档位不够」的信号，也就没有这一档码
+   * （用户 2026-11-28 定：不成立＝不产生信号），拒绝只可能来自额度线。
+   */
+  'capital': passThrough,
   'macro-calendar': passThrough,
   /**
    * 重点舆情：四条判据全在 `newsSentimentTriggerPolicy` 里（模型判定、中档以上、有归并键、

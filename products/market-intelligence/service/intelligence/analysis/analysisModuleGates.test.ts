@@ -24,9 +24,9 @@ const base: ModuleGateInput = {
 describe('analysisModuleGates', () => {
   it('registers one gate per module id, and every module without a gate says so explicitly', () => {
     // 键集与契约的 `ModuleSignalModuleId` 一致：加模块不登记闸门，`satisfies` 先红。
-    expect(Object.keys(analysisModuleGates).sort()).toEqual(['etf-flows', 'funding-rate', 'macro-calendar', 'market-state', 'news-sentiment', 'open-interest', 'ust-rates'])
+    expect(Object.keys(analysisModuleGates).sort()).toEqual(['capital', 'etf-flows', 'funding-rate', 'macro-calendar', 'market-state', 'news-sentiment', 'open-interest', 'ust-rates'])
     // 显式 pass-through：不依赖「查不到就放行」，将来补闸门的人看得见这几处。
-    for (const moduleId of ['etf-flows', 'open-interest', 'macro-calendar', 'ust-rates', 'market-state', 'funding-rate'] as const) {
+    for (const moduleId of ['etf-flows', 'open-interest', 'macro-calendar', 'ust-rates', 'market-state', 'funding-rate', 'capital'] as const) {
       expect(analysisModuleGates[moduleId](base)).toEqual({ decision: 'queued' })
     }
   })
@@ -52,7 +52,7 @@ describe('analysisModuleGates', () => {
 
   it('routes by module id and answers nothing for keys that are not module signals', () => {
     expect(moduleGateFor('signal.news-sentiment.strong-story')).toBe(analysisModuleGates['news-sentiment'])
-    expect(moduleGateFor('signal.etf-flows.etf-outflow-3d')).toBe(analysisModuleGates['etf-flows'])
+    expect(moduleGateFor('signal.etf-flows.etf-flow-anomaly')).toBe(analysisModuleGates['etf-flows'])
     // 日历、手动、盘口开盘各有自己的判定层，不归模块闸。
     expect(moduleGateFor('calendar.refresh')).toBeUndefined()
     expect(moduleGateFor('manual.refresh')).toBeUndefined()
