@@ -2,7 +2,7 @@ import type { NotificationDeliveryState } from '@platform/notifications/contract
 import type { DailyBriefingStore } from './dailyBriefingService'
 import type { RedeliverReasonCode } from '@platform/notifications/runtime/notificationRedeliver'
 import { getPosterPublish } from '@platform/ai/agent-platform/channels/channelPosterPublishRegistry'
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
 import { notifyDailyBriefing } from './dailyBriefingNotifier'
 import type { BriefingDiagnosticLog } from './dailyBriefReadinessGate'
@@ -31,8 +31,13 @@ export type BriefingPublishOutcome =
   }>
 
 export type BriefingPublishDeps = Readonly<{
-  /** 这一版本体（只读）：不存在就不该发布；存在时它的 `document.lede.text` 要一起带上。 */
-  readEdition: (input: Readonly<{ date: string; locale: DailyBriefingLocale; periodId: string }>) => Promise<Readonly<{ document: { lede: { text: string } } }> | undefined>
+  /**
+   * 这一版本体（只读）：不存在就不该发布；存在时它的 `document.lede.text` 要一起带上。
+   * 页头那句「今天开不开市」也取自这一份（`document.session`），不另读一次库。
+   */
+  readEdition: (input: Readonly<{ date: string; locale: DailyBriefingLocale; periodId: string }>) => Promise<Readonly<{
+    document: { lede: { text: string }; session?: DailyBriefingDocument['session'] }
+  }> | undefined>
   /** 通知提交端口；未装配时无法先写记录。 */
   submit: DailyBriefingNoticeSubmit | undefined
   /** 平台「把这条已有记录再推一次手机」的入口；未装配时按钮落 runtime-unavailable。 */
@@ -91,7 +96,9 @@ export async function publishBriefingToPhone(
   const receipt = await notifyDailyBriefing(deps.submit, {
     kind: 'ready', date: input.date, periodId: input.periodId, editionId, locale: input.locale, deliver: false,
     // 手动那条也带导读：从这一版的 document 取，和自动路径共用同一个拼句函数。
-    lede: edition.document.lede.text
+    // 页头那句开市状态同出一源（`document.session`）：普通日子没有这个字段，正文就不多一段。
+    lede: edition.document.lede.text,
+    ...(edition.document.session === undefined ? {} : { session: edition.document.session })
   }, deps.now(), deps.log)
   // 推的是**回执里那条记录**，不是自己拼出来的键：没有回执就没有可推的东西，不许假装推了。
   if (receipt === null || receipt.kind === 'rejected' || receipt.kind === 'delegated' || receipt.kind === 'collapsed') {
