@@ -77,7 +77,7 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
       {/* 固定三列，按三行切分（用户 2026-11-28）：利率三格与「纳指·美元·黄金」同一形态。
           每行缺的格子补空节点，不拉伸——「三格两读数」必须可数，不能靠别处猜。 */}
       {chunk(readings, 3).map((line, index) => <div className="mi-brief-poster__figure-line" key={`figure-line-${index}`}>
-        {line.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}
+        {line.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} hideChangeWindow />)}
         {Array.from({ length: 3 - line.length }, (_, empty) => <div key={`empty-${empty}`} data-reading-empty="true" aria-hidden="true" />)}
       </div>)}
     </div> : null}
@@ -185,12 +185,18 @@ function cellCopy(row: BriefingMarketRow | BriefingPulseRow, text: DailyBriefing
 }
 
 
-function Figure({ row, text, locale, buckets, arrows }: Readonly<{
+function Figure({ row, text, locale, buckets, arrows, hideChangeWindow = false }: Readonly<{
   row: BriefingMarketRow | BriefingPulseRow
   text: DailyBriefingText
   locale: 'zh-CN' | 'en-US'
   buckets: fearGreedBucketWords
   arrows: changeArrowWords
+  /**
+   * 行内不再印变化窗口（界面设计 2026-11-28）：「行情与情绪」这一段的窗口由段标题的 ⓘ 说一次，
+   * 每格再印一遍是同一件事说四次——而且正是 10Y 名称被省略号吃掉三个字的原因。
+   * 复制文本没有 ⓘ，那边仍逐格印，所以这个开关只在海报的这一段打开。
+   */
+  hideChangeWindow?: boolean
 }>): React.ReactElement {
   const amplitude = 'amplitude' in row ? row.amplitude : undefined
   const cell = cellCopy(row, text, locale, buckets, arrows)
@@ -216,7 +222,9 @@ function Figure({ row, text, locale, buckets, arrows }: Readonly<{
     {cell.primary === '' ? null : <b data-tone={cell.primaryTone}>{cell.primary}</b>}
     {cell.band ? <small className="mi-brief-poster__figure-band" data-tone={cell.band.tone}>{cell.band.text}</small> : null}
     {cell.change ? <small className="mi-brief-poster__figure-change">
-      {cell.change.window ? <span className="mi-brief-poster__figure-window">{cell.change.window}</span> : null}
+      {cell.change.window && !hideChangeWindow
+        ? <span className="mi-brief-poster__figure-window">{cell.change.window}</span>
+        : null}
       <b data-tone={cell.change.tone}>{`${cell.change.arrow ?? ''}${cell.change.text}`}</b>
     </small> : null}
     {cell.note ? <small>{cell.note}</small> : null}

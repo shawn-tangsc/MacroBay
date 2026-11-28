@@ -72,9 +72,12 @@ function documentWithData(overrides: Readonly<{ distribution?: boolean }> = {}):
         { ...row('index', 'index', 0.82, { percent: 1.1, high: 21_300, low: 21_070, anchor: 21_100 }, { close: 689.73, change: 0.82, indexSource: 'proxy' }), change: null },
         row('dxy', 'dxy', 0.43), row('gold', 'gold', -0.54),
         // 利率三格（schema 18）：10Y 那一格带期限利差小字，实际 10Y 与通胀补偿成对出现。
-        { ...row('us10y', 'us10y', 4.12), spreadTo2yBp: 121 },
-        row('us10y-real', 'us10yReal', 2.62),
-        { ...row('breakeven', 'breakeven', 1.5), value: { number: 1.5, format: 'pp' as const } }
+        // 利率三格是**交易日口径**（生产形态）：变化相对上一交易日收盘——这一段里这句话
+        // 只说一次，在段标题的 ⓘ 里，所以每格不该再印一遍（这条夹具按生产形态写，
+        // 用 24h 的夹具会让「不印窗口词」这件事假绿）。
+        { ...row('us10y', 'us10y', 4.12), spreadTo2yBp: 121, window: 'trading-day' as const, change: { value: 4, unit: 'bp' as const, window: 'trading-day' as const } },
+        { ...row('us10y-real', 'us10yReal', 2.62), window: 'trading-day' as const, change: { value: 2, unit: 'bp' as const, window: 'trading-day' as const } },
+        { ...row('breakeven', 'breakeven', 1.5), value: { number: 1.5, format: 'pp' as const }, window: 'trading-day' as const, change: { value: -2, unit: 'bp' as const, window: 'trading-day' as const } }
       ],
       funds: [row('stablecoin', 'stablecoin', 2530), row('etf-btc', 'etfBtc', 110_300_000), row('etf-eth', 'etfEth', -88_600_000)],
       sentiment: { fearGreed: row('fear-greed', 'fearGreed', 26) as never },
@@ -1118,6 +1121,23 @@ describe('the exported SVG carries its own paint', () => {
     expect(spark.getAttribute('width')).toBe('60')
     expect(spark.getAttribute('height')).toBe('26')
     expect(spark.getAttribute('style') ?? '').toContain('#8a5a35')
+  })
+})
+
+describe('行情与情绪段：变化窗口只说一次，在 ⓘ 里', () => {
+  it('每格不再印「较上一交易日收盘」，10Y 名称因此不再被省略号吃掉', async () => {
+    const dom = await render()
+    const block = dom.querySelector('[data-briefing-market-row]')!
+    const text = block.textContent ?? ''
+    // 同一段里这件事以前说四次（10Y / 实际 10Y / 通胀补偿 / 美元 / 黄金各一遍），
+    // 而且正是 10Y 名称被截成「美债 10Y 名义…」的原因。
+    expect(text).not.toContain('较上一交易日收盘')
+    expect((text.match(/较上一交易日收盘/g) ?? [])).toHaveLength(0)
+    // 窗口词没有丢：它在段标题的 ⓘ 里（点开才出现，不铺卡面）。
+    const trigger = dom.querySelector('[data-markets-note="true"]') as HTMLElement
+    trigger.click()
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent ?? '').toContain('变化均相对上一交易日收盘')
   })
 })
 

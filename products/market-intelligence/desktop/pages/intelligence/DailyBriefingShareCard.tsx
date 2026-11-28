@@ -132,7 +132,10 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
         const parts = briefingSessionParts(doc.session, text.session)
         return <>
           {parts.before}
-          {parts.name === undefined ? null : <> <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{parts.name}</small></>}
+          {/* 名字与它的括号一起降档（界面设计 2026-11-28）：中文周末状态只有两个字，
+              不带括号时靠一个空格断句读不通（「今日美股休市 周末」）。带括号之后海报与
+              复制文本/推送逐字相同——这一处以前是两种写法，理由是「版式区分」，现在作废。 */}
+          {parts.name === undefined ? null : <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{text.session.namePart.replace('{name}', parts.name)}</small>}
           {parts.after === '' ? null : ` · ${parts.after}`}
         </>
       })()}</span>

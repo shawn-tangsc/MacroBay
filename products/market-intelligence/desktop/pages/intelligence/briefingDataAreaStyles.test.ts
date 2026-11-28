@@ -310,3 +310,17 @@ describe('the dial colour has one value on both sides', () => {
     expect(Number(declaration(track, 'opacity'))).toBe(policyGaugeTrackPaint.opacity)
   })
 })
+
+describe('段标题与行尾 ⓘ', () => {
+  it('外壳把图标放到行尾，并且不把行高撑起来', () => {
+    // 界面设计 2026-11-28 拒签时是靠 grep 发现这条规则根本不存在的：没有它，图标紧贴标题、
+    // 22 的 inline 盒把这一行从 14 撑到约 22，块节奏就断了。守一条，别再靠人 grep。
+    const head = rule('.mi-brief-poster__block-head')
+    expect(declaration(head, 'display')).toBe('flex')
+    expect(declaration(head, 'align-items')).toBe('center')
+    // 间距主档 6（4/6/8/10/12/16）
+    expect(declaration(head, 'gap')).toBe('6px')
+    expect(declaration(rule('.mi-brief-poster__block-head > .mi-brief-poster__block-title'), 'margin-right')).toBe('auto')
+    expect(declaration(rule('.mi-brief-poster__block-head [data-markets-note]'), 'margin-block')).toBe('-4px')
+  })
+})

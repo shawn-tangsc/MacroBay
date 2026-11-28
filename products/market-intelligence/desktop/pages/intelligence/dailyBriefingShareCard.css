@@ -353,6 +353,11 @@
 .mi-brief-poster__funds-block, .mi-brief-poster__market-block { display: flex; flex-direction: column; gap: 2px; }
 /* A block heading differs from the body by hue and tracking, not by size: 10px/700 with .1em tracking in
    the card's own brown. At body size and body colour it read as ordinary text. */
+/* 段标题 + 行尾 ⓘ（界面设计 2026-11-28）：标题把剩余宽度吃掉、图标贴行尾；
+   图标的 22 热区不许把这一行撑高（负 4 边距抵掉行盒多出来的高度），块节奏与「资金」那一组一致。 */
+.mi-brief-poster__block-head { display: flex; align-items: center; gap: 6px; }
+.mi-brief-poster__block-head > .mi-brief-poster__block-title { margin-right: auto; }
+.mi-brief-poster__block-head [data-markets-note] { margin-block: -4px; }
 .mi-brief-poster__block-title { font-size: var(--poster-fs-10); font-weight: 700; letter-spacing: .1em; line-height: 1.4; color: #8a5a35; margin: 0 0 2px; }
 /* The line belongs to the row, never to a cell: a border per cell breaks at every column gap and at a
    missing cell, which is what made the separators stop halfway. One line per row, full content width,

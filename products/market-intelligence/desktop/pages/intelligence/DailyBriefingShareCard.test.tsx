@@ -7,6 +7,7 @@ import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { citationSource, DailyBriefingShareCard, SOURCE_LABELS } from './DailyBriefingShareCard'
+import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
 import { briefingChangeArrows, briefingFearGreedBuckets, briefingPaymentDirections, briefingPolicyGaugeWords } from './dailyBriefingPaymentDirections'
 
 const text = productText['en-US'].pages.intelligence.portal.dashboard.dailyBriefing
@@ -925,7 +926,7 @@ describe('今天开不开市（页头那一句）', () => {
     // 名字单独成槽、是 `<small>`：与主句同号同重会让读者读成两个同等重要的词（界面设计 2026-11-28）。
     const name = line?.querySelector('[data-briefing-session-name]')!
     expect(name.tagName).toBe('SMALL')
-    expect(name.textContent).toBe('Thanksgiving Day')
+    expect(name.textContent).toBe(' (Thanksgiving Day)')
     expect(line?.textContent).toContain('US markets closed today')
     expect(line?.textContent).toContain('crypto trades as usual')
   })
@@ -950,9 +951,19 @@ describe('今天开不开市（页头那一句）', () => {
     const dom = await render(withSession({ dayType: 'closed', weekend: true, readingsDate: '2026-11-27' }))
     const line = dom.querySelector('[data-briefing-session="closed"]')!
     // 周末不是节日：名字槽里放的是「周末」这个词，不是编出来的节日名。
-    expect(line.querySelector('[data-briefing-session-name]')?.textContent).toBe('weekend')
+    expect(line.querySelector('[data-briefing-session-name]')?.textContent).toBe(' (weekend)')
     expect(line.textContent).toContain('US close is from 11-27')
     expect(line.textContent).toContain('crypto trades as usual')
+  })
+
+  it('海报那一句与复制文本逐字相同——括号与名字一起降档', async () => {
+    const session = { dayType: 'closed' as const, weekend: true as const, readingsDate: '2026-11-27' }
+    // 中文那份最容易被读错（「周末」只有两个字），所以逐字比中文这一版。
+    const dom = await renderWith(withSession(session), zhText, 'zh-CN')
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    // 海报上名字是次档样式槽，但**带括号**：中文周末只有两个字，靠空格断句读不通。
+    expect(line.textContent).toBe(briefingSessionLine(session, zhText.session))
+    expect(line.textContent).toBe('今日美股休市（周末） · 加密照常交易 · 美股取 11-27 收盘')
   })
 
   it('位置在报头之下、正文之前，且普通日子没有这一句', async () => {
