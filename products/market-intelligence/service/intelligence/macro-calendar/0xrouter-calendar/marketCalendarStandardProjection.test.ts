@@ -16,12 +16,16 @@ const observed = (overrides: Partial<MarketCalendarEvent> = {}): MarketCalendarE
 const candidateKey = JSON.stringify(['narwhal', 'macro-calendar-narwhal-economic-data', 'zh',
   [Buffer.from('USA|US.JOBLESS_CLAIMS_CONTINUING.SA.COUNT|2026-11-21').toString('base64url'), 1]])
 
+// 标准行的两态：市场那几路双写进来的（narwhal/0xrouter）与官方 feed 写的（bls/bea/fed）。
+// 「有标准行」不等于「经过官方核验」——后者才是 `coverage: 'available'` 的依据。
 const standardRow = Object.freeze({
   providerActual: { displayValue: '1697' },
   providerPrevious: { displayValue: '1763' },
   consensus: null,
-  sourceObservedAt: '2026-11-25T16:16:20.121Z'
+  sourceObservedAt: '2026-11-25T16:16:20.121Z',
+  sourceProviderId: 'narwhal'
 })
+const officialStandardRow = Object.freeze({ ...standardRow, sourceProviderId: 'macro-calendar-bls' })
 
 describe('市场观测行有标准行时用标准行的值', () => {
   it('reads the identity written by the writer, not the title', () => {
@@ -32,8 +36,8 @@ describe('市场观测行有标准行时用标准行的值', () => {
     expect(observationIdentityOf(undefined)).toBeUndefined()
   })
 
-  /** 判红一：标准行有值 → 值与时刻都换成标准行的，且不再是「市场 · 未验证」。 */
-  it('takes the standard row value and its own observation time', () => {
+  /** 判红一：标准行有值 → 值与时刻都换成标准行的；**但市场自己双写的行不许升「已核验」**。 */
+  it('takes the standard row value and its own observation time, and keeps the market row unverified', () => {
     const projected = projectStandardValues({
       event: observed(),
       identity: observationIdentityOf(candidateKey),
@@ -42,6 +46,18 @@ describe('市场观测行有标准行时用标准行的值', () => {
     })
     expect(projected.providerActual).toEqual({ displayValue: '1697' })
     expect(projected.sourceObservedAt).toBe('2026-11-25T16:16:20.121Z')
+    // 这一行标准值是 narwhal 自己写的：它只是把观测抄了一遍，不是官方核验。
+    expect(projected.coverage).toBe('observed-unverified')
+  })
+
+  /** 判红二（界面设计 2026-11-28）：只有官方 feed 写的标准行才升「已核验」，标记随之消失。 */
+  it('marks the row verified only when the standard row was written by an official feed', () => {
+    const projected = projectStandardValues({
+      event: observed(),
+      identity: observationIdentityOf(candidateKey),
+      lookup: () => officialStandardRow
+    })
+    expect(projected.providerActual).toEqual({ displayValue: '1697' })
     expect(projected.coverage).toBe('available')
   })
 

@@ -18,6 +18,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { narwhalCanonicalIdentityKey, toAlpha2Country } from '../marketCalendarMetricIdentity'
 import { calendarValueKey, resolveCalendarManualValues } from '../macroCalendarManualValues'
+import { officialFeedIdOf } from '../marketCalendarSourceFeedIds'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
 /** 标准行投影出去的那几格：值与它自己的观测时刻（时间跟取到值的那一行走，不拿观测行的时刻配标准行的数）。 */
@@ -26,6 +27,12 @@ export type StandardProjection = Readonly<{
   providerPrevious: MarketCalendarEvent['providerPrevious']
   consensus: MarketCalendarEvent['consensus']
   sourceObservedAt: string
+  /**
+   * 这一行标准值是**谁写的**。标准表不只装官方行：市场上那几路采集也会把自己的观测双写进去
+   * （`wiring/calendarStandardRowsNarwhal.ts`）。所以「有标准行」不等于「经过官方核验」——
+   * `coverage` 只在这一列认得出官方 feed 时才升 `available`。
+   */
+  sourceProviderId: string
 }>
 
 /** 按「国家（两位）+ 码 + 期次」查标准行；查不到返回 `undefined`（不是抛错：没有是常态）。 */
@@ -100,8 +107,12 @@ function withStandardValues(
     providerPrevious: standard.providerPrevious,
     providerActual: resolved.actual ?? standard.providerActual,
     sourceObservedAt: standard.sourceObservedAt,
-    // 这一条的值经过官方口径核对：不再是「市场 · 未验证」。
-    coverage: 'available',
+    /**
+     * **只有官方 feed 写的标准行才算核验过**。市场那几路也会双写标准行（Narwhal / 0xrouter），
+     * 那种行只是我们自己把观测抄了一遍，说它「已核验」等于替官方背书。判据复用
+     * `officialFeedIdOf`（同一处闭集），认不出就保留观测行原来的 `coverage`。
+     */
+    coverage: officialFeedIdOf(standard.sourceProviderId) === undefined ? event.coverage : 'available',
     ...(resolved.valueSources === undefined ? {} : { valueSources: resolved.valueSources })
   }
 }
@@ -114,12 +125,12 @@ export function readStandardProjectionFrom(
   database: DatabaseSync,
   input: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
 ): StandardProjection | undefined {
-  let row: { values_json?: unknown; observed_at?: unknown } | undefined
+  let row: { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
   try {
-    row = database.prepare(`select values_json, observed_at from mi_calendar_events
+    row = database.prepare(`select values_json, observed_at, source_provider_id from mi_calendar_events
       where country_code = ? and metric_key = ? and period_key = ?
       order by scheduled_date desc limit 1`).get(input.countryCode, input.metricKey, input.periodKey) as
-      { values_json?: unknown; observed_at?: unknown } | undefined
+      { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
   } catch {
     // 表还没建（只读旧库、或这一步还没上）＝没有标准行，退回观测行；不是错误。
     return undefined
@@ -135,6 +146,8 @@ export function readStandardProjectionFrom(
     providerActual: shown('actual'),
     providerPrevious: shown('previous'),
     consensus: shown('consensus'),
-    sourceObservedAt: row.observed_at
+    sourceObservedAt: row.observed_at,
+    // 空字符串／缺列都当「认不出是谁写的」：不冒充官方。
+    sourceProviderId: typeof row.source_provider_id === 'string' ? row.source_provider_id : ''
   }
 }

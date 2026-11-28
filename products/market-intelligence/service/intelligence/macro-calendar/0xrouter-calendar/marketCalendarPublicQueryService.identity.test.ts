@@ -17,7 +17,7 @@ const scope = { providerId: '0xrouter', descriptorId: 'macro-calendar-0xrouter-e
 const asOf = '2026-11-27T09:00:00.000Z'
 const query = { month: '2026-11', locale: 'zh', asOf }
 
-async function setup(options: Readonly<{ withLedger: boolean; standardValues?: Record<string, string>
+async function setup(options: Readonly<{ withLedger: boolean; standardValues?: Record<string, string>; standardProviderId?: string
   valueOverrides?: { get: (key: string) => unknown; refresh: () => Promise<boolean>; apply: () => void; remove: (key: string) => void } }>) {
   const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
   const database = new DatabaseSync(':memory:')
@@ -56,7 +56,8 @@ async function setup(options: Readonly<{ withLedger: boolean; standardValues?: R
         if (row?.values_json === undefined || row.observed_at === undefined) return undefined
         const values = JSON.parse(row.values_json) as Record<string, unknown>
         const shown = (key: string) => typeof values[key] === 'string' && values[key] !== '' ? { displayValue: values[key] as string } : null
-        return { providerActual: shown('actual'), providerPrevious: shown('previous'), consensus: shown('consensus'), sourceObservedAt: row.observed_at }
+        return { providerActual: shown('actual'), providerPrevious: shown('previous'), consensus: shown('consensus'),
+          sourceObservedAt: row.observed_at, sourceProviderId: options.standardProviderId ?? 'narwhal' }
       } catch { return undefined }
     },
     readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),
@@ -76,7 +77,8 @@ it('gives a 0xrouter row its identity through the ledger, and the standard value
   expect(event.periodKey).toBe('2026-11')
   // 标准行有值 → 值从标准行来，coverage 升成 available（这是可见变化，架构师 §4.1）。
   expect(event.consensus?.displayValue).toBe('-0.4%')
-  expect(event.coverage).toBe('available')
+  // 这条标准行是市场那路双写进来的（narwhal），所以「市场 · 未验证」必须还在。
+  expect(event.coverage).toBe('observed-unverified')
 })
 
 it('leaves the row without identity when the ledger has no row for it (fail-closed)', async () => {
