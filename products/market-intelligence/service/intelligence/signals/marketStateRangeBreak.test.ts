@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { isModuleSignal } from '../../../contracts/moduleSignal'
 import {
+  createRangeBreakSignalsQuery,
   rangeBreakBufferPercent,
   rangeBreakCalendarOf,
   rangeBreakLegs,
@@ -152,6 +153,45 @@ describe('evaluateRangeBreak', () => {
     expect(result.decision).toBe('quiet')
     expect(result.excessPercent).toBeLessThan(0)
     expect([result.rangeLow, result.rangeHigh]).toEqual([100, 110])
+  })
+})
+
+describe('createRangeBreakSignalsQuery', () => {
+  const quietLegs: Partial<Record<RangeBreakLeg, RangeBreakLegInput>> = {
+    index: leg(), btc: leg(), eth: leg(), dxy: leg(), gold: leg()
+  }
+
+  it('hands the tick it is asked about to the rule and returns the batch with one rule window', async () => {
+    const seen: string[] = []
+    const query = createRangeBreakSignalsQuery({
+      readTick: async ({ asOf }) => {
+        seen.push(asOf)
+        return {
+          tickBucketStart: TICK,
+          previousTickBucketStart: PREVIOUS,
+          indexSource: 'proxy',
+          legs: { ...quietLegs, btc: leg({ close: 111 }) }
+        }
+      }
+    })
+    const entries = await query.query({ asOf: TICK })
+    expect(seen).toEqual([TICK])
+    expect(entries.map(entry => entry.signal.ruleId)).toEqual(['range-break-btc'])
+    expect(entries[0]!.window).toMatchObject({ unit: 'buckets', amount: 1 })
+  })
+
+  it('reports a failed read as five unreadable legs, not as a quiet market', async () => {
+    const query = createRangeBreakSignalsQuery({
+      readTick: async () => {
+        throw new Error('cross-asset-snapshot-unavailable')
+      }
+    })
+    const entries = await query.query({ asOf: TICK })
+    expect(entries).toHaveLength(5)
+    for (const entry of entries) {
+      expect(entry.signal.readiness).toBe('unavailable')
+      expect(isModuleSignal(entry.signal)).toBe(true)
+    }
   })
 })
 

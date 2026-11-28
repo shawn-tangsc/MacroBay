@@ -2,6 +2,7 @@ import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSi
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
 import { sharpMoveLegs, sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
  * §3 第 2 行「区间突破」：价格现在站在过去三个完整日的区间之外了吗。
@@ -260,4 +261,61 @@ export function rangeBreakSignals(reading: RangeBreakTickReading): readonly Modu
     if (isModuleSignal(signal)) signals.push(signal)
   }
   return Object.freeze(signals)
+}
+
+/**
+ * 读这一拍整个失败：五条腿都记读不到。
+ *
+ * 与「市场很安静」是两件事——空列表在牌子上就是「什么都没发生」。
+ */
+export function rangeBreakUnavailableSignals(asOf: string): readonly ModuleSignal[] {
+  const observedAt = sharpMoveTickBucketStart(asOf)
+  if (observedAt === undefined) return Object.freeze([])
+  const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: analysisSchedulePolicy.tickIntervalMs })
+  const signals: ModuleSignal[] = []
+  for (const leg of rangeBreakLegs) {
+    const dedupeKey = buildSignalDedupeKey({
+      moduleId: 'market-state',
+      ruleId: rangeBreakRuleIds[leg],
+      asset: null,
+      observedAt,
+      cadence
+    })
+    if (dedupeKey === undefined) continue
+    const signal: ModuleSignal = {
+      version: moduleSignalPolicy.version,
+      moduleId: 'market-state',
+      ruleId: rangeBreakRuleIds[leg],
+      asset: null,
+      severity: 'medium',
+      observedAt,
+      cadence,
+      values: Object.freeze({}),
+      dedupeKey,
+      readiness: 'unavailable',
+      triggerOwner: 'module-signal'
+    }
+    if (isModuleSignal(signal)) signals.push(signal)
+  }
+  return Object.freeze(signals)
+}
+
+/**
+ * 给挂载点用的那条腿，形状与急动那条一样：给一拍时刻，返回这一拍的信号批次。
+ *
+ * 挂载与理由码都不在这一片：先让它成为一个装得上、问得动的读口。
+ */
+export function createRangeBreakSignalsQuery(deps: Readonly<{
+  readTick: (input: Readonly<{ asOf: string }>) => Promise<RangeBreakTickReading>
+}>): ModuleSignalQuery {
+  return {
+    async query(input) {
+      try {
+        return withRuleWindow(rangeBreakSignals(await deps.readTick({ asOf: input.asOf })), 1)
+      } catch {
+        // 读抛错不是安静：五条腿都记读不到，读者至少知道去查数据。
+        return withRuleWindow(rangeBreakUnavailableSignals(input.asOf), 1)
+      }
+    }
+  }
 }
