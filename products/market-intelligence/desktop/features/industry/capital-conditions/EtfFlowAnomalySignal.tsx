@@ -17,7 +17,7 @@ import './capitalSignalDialog.css'
 /**
  * 这条读数的文案：牌子、悬停解释、卡内展开的读数。
  *
- * 只用模块自己的白话词。规则名写成「ETF 净流出」，不出现 `etf-outflow-3d` 这类内部标识——
+ * 只用模块自己的白话词。规则名写成「ETF 资金流异常」，不出现 `etf-flow-anomaly` 这类内部标识——
  * 牌子的内容与详情都是给读者看的，不是给我们对账的。
  */
 export type EtfSignalText = {
@@ -63,7 +63,7 @@ type VisibleChip = Extract<DashboardEtfSignalChip, { state: 'alert' | 'insuffici
  *
  * **数据不齐是陈述，不是控件**：背后没有可解释的读数，也就不开弹层（不是画一颗点了没用的按钮）。
  */
-export function EtfOutflowChip({ chip, text, onToggle, triggerRef, onRetry }: Readonly<{
+export function EtfFlowAnomalyChip({ chip, text, onToggle, triggerRef, onRetry }: Readonly<{
   chip: VisibleChip
   text: EtfSignalText
   onToggle: () => void
@@ -102,7 +102,7 @@ export function EtfOutflowChip({ chip, text, onToggle, triggerRef, onRetry }: Re
     </>
   }
 
-  const label = fillLabelParams(text.signalChip, { amount: chip.amountUsd })
+  const label = fillLabelParams(text.signalChip, { amount: chip.amountUsd, multiple: chip.multiple })
   // 可见文字在前：label-in-name 成立，读屏念的和眼睛看到的是同一句读数，后面才说点开会怎样。
   const openLabel = fillLabelParams(text.signalChipOpen, { chip: label })
 
@@ -135,7 +135,7 @@ export function EtfOutflowChip({ chip, text, onToggle, triggerRef, onRetry }: Re
  * 三组照规范：这次分析（只在这句存在时出现）／读数／时间与来源，最底一句落款与读数之间有一条
  * 分隔线，免得读者把落款当成第五条读数。缺值整行不出现，不写「—」，也不编时间。
  */
-export function EtfSignalDetailDialog({ open, onClose, chip, verifiedAt, text, analysis }: Readonly<{
+export function EtfFlowAnomalySignalDetailDialog({ open, onClose, chip, verifiedAt, text, analysis }: Readonly<{
   open: boolean
   onClose: () => void
   chip: DashboardEtfSignalChip

@@ -79,7 +79,7 @@ describe('the three failure notices', () => {
     const outcomes = analysisRunOutcomesOf([
       { id: 'r1', triggerKey: 'signal.open-interest.oi-liquidation-proxy', status: 'failed', failureCode: 'analysis-provider-error', queuedAt: at(10) },
       { id: 'r2', triggerKey: 'calendar.refresh', status: 'succeeded', failureCode: null, queuedAt: at(1) },
-      { id: 'r3', triggerKey: 'signal.etf-flows.etf-outflow-3d', status: 'cancelled', failureCode: null, queuedAt: at(5) }
+      { id: 'r3', triggerKey: 'signal.etf-flows.etf-flow-anomaly', status: 'cancelled', failureCode: null, queuedAt: at(5) }
     ])
     expect(outcomes.map(run => [run.id, run.line])).toEqual([['r2', 'calendar'], ['r3', 'event'], ['r1', 'event']])
   })

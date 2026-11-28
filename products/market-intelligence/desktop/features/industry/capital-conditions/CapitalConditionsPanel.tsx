@@ -27,7 +27,7 @@ import {
   type DashboardEtfMissingReason,
   type DashboardEtfReading
 } from './capitalConditionsModel'
-import { EtfOutflowChip, EtfSignalDetailDialog, type EtfSignalText } from './EtfOutflowSignal'
+import { EtfFlowAnomalyChip, EtfFlowAnomalySignalDetailDialog, type EtfSignalText } from './EtfFlowAnomalySignal'
 import { SkeletonEtfRow, unavailableNotice } from './capitalUnavailable'
 import type { StatusRowNotice } from './capitalTables'
 import { CellSourceWord, EtfTable, StablecoinTable, format, type CapitalTableText } from './capitalTables'
@@ -237,7 +237,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
               when the rule had something to say; a quiet card renders no element at all.
               ETF 那一格没启用时牌子也不画：它是那一格的读数产物，格子关着还报规则就是在说旧话。 */}
           {state.etfSignal && state.etfSignal.state !== 'hidden' && !cellAvailability?.etf
-            ? <EtfOutflowChip chip={state.etfSignal} text={text} onRetry={onRefresh}
+            ? <EtfFlowAnomalyChip chip={state.etfSignal} text={text} onRetry={onRefresh}
                 onToggle={() => setDetailOpen(true)} triggerRef={chipTrigger} />
             : null}
           <small className="mi-capital-conditions__observed-at">{`${text.observedAt} ${formatTime(state.observedAt)}`}</small>
@@ -249,7 +249,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
         </div>
         {/* state-ternary: reviewed — 这一处只决定「要不要把采集时刻传给详情弹窗」，不决定任何内容画不画；
             unreadable 时本来就没有可信的采集时刻，传 undefined 只是不给那个时间戳。 */}
-        <EtfSignalDetailDialog
+        <EtfFlowAnomalySignalDetailDialog
           verifiedAt={state.etfReading.state === 'unreadable' ? undefined : state.etfReading.verifiedAt}
           analysis={analysisSentence}
           chip={state.etfSignal ?? { state: 'hidden' }}

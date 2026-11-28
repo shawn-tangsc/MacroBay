@@ -103,6 +103,27 @@ export function nextUsEquityTradingDay(day: string, closures?: UsEquityTradingDa
 }
 
 /**
+ * 这一串日期是不是**连续的交易日**：每一天都开市，且相邻两天之间没有漏掉本该开市的日子。
+ *
+ * 判据在日历这一层，不在规则里：窗口「按行数取」会跨过中间缺的一天，凑满三行还标「三天」——
+ * 那是拿两个不相邻的读数冒充一个窗口。周末与节假日不是缺口（它们本来就没有会话），
+ * 只有「本该开市却没有行」才算。空列表不算连续：没有东西可以称连续。
+ */
+export function areConsecutiveUsEquityTradingDays(
+  days: readonly string[],
+  closures?: UsEquityTradingDayClosures
+): boolean {
+  if (days.length === 0) return false
+  for (const day of days) {
+    if (!isUsEquityTradingDay(day, closures)) return false
+  }
+  for (let index = 1; index < days.length; index += 1) {
+    if (previousUsEquityTradingDay(days[index]!, closures) !== days[index - 1]) return false
+  }
+  return true
+}
+
+/**
  * 一个月的每一天（`YYYY-MM` → `YYYY-MM-DD` 列表）。月末按日历算，不写死 30/31。
  */
 export function monthDays(month: string): readonly string[] {

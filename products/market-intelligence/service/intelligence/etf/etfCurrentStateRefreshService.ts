@@ -1,7 +1,7 @@
 import type { FactSourceResolution } from '../../../contracts/factSources'
 import type { EtfCurrentStateStore } from '../store/etfCurrentStateStore'
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import { buildEtfOutflowSignal } from '../signals/etfOutflowSignal'
+import { buildEtfFlowAnomalySignal } from '../signals/etfFlowAnomalySignal'
 import { reportSettledEtfRevisions } from './etfSettledRevision'
 import { buildEtfCurrentStateWindow, etfCurrentStateWindowPolicy, etfWindowRevision, etfWindowSource, etfWindowSourceIdFor, type EtfAsset, type EtfCurrentStateWindow, type EtfDailyFlow, type EtfFlowSourceId } from './etfCurrentStateWindow'
 import type { EtfFlowHistoryRow } from './etfFlowHistoryParser'
@@ -146,7 +146,7 @@ export function createEtfCurrentStateRefreshService(deps: {
 /**
  * 两个资产各自的信号，读的是刚写进 store 的同一份窗口。
  *
- * 只有完整窗口才会被 `buildEtfOutflowSignal` 判成 `available`；不足三日的信息是
+ * 只有完整窗口才会被 `buildEtfFlowAnomalySignal` 判成 `available`；不足三日的信息是
  * `unavailable`（还没轮到它说话），消费者会把它挡掉，这里不另判一次——规则只说一次。
  */
 function judgeSignals(
@@ -155,7 +155,7 @@ function judgeSignals(
   asOf: string
 ): readonly ModuleSignal[] {
   return (['btc', 'eth'] as const).flatMap((asset) => {
-    const signal = buildEtfOutflowSignal({ asset, rows: window[asset], asOf })
+    const signal = buildEtfFlowAnomalySignal({ asset, rows: window[asset], asOf })
     return signal ? [signal] : []
   })
 }

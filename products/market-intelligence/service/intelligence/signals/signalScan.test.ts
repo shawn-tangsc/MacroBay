@@ -31,7 +31,7 @@ describe('signal scan planning', () => {
   it('keeps modules apart, each with its own board', () => {
     const plan = planSignalScan([
       entry(),
-      entry({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', cadence: { kind: 'trading-day' } }, { unit: 'trading-days', amount: 3, upperBoundMs: null }),
+      entry({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', cadence: { kind: 'trading-day' } }, { unit: 'trading-days', amount: 3, upperBoundMs: null }),
       entry({ moduleId: 'macro-calendar', ruleId: 'calendar-surprise', cadence: { kind: 'trading-day' }, triggerOwner: 'calendar.refresh' })
     ])
     expect(plan.batches.map(batch => [batch.moduleId, batch.groupType])).toEqual([['open-interest', 'funding'], ['etf-flows', 'capital']])

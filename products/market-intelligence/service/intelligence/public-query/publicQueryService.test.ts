@@ -712,11 +712,11 @@ describe('module signals', () => {
       perpetualPositioningStore: { read: async () => ({ state: 'unavailable' as const }) } as never
     })
     const later = {
-      version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-outflow-3d', asset: 'btc' as const,
+      version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-flow-anomaly', asset: 'btc' as const,
       severity: 'high' as const, observedAt: '2026-07-08T10:00:00.000Z',
       cadence: { kind: 'trading-day' as const },
       values: { netFlowUsd: -4.8e8, coveredDays: 3, requiredDays: 3 },
-      dedupeKey: 'etf-flows:etf-outflow-3d:btc:2026-07-08',
+      dedupeKey: 'etf-flows:etf-flow-anomaly:btc:2026-07-08',
       readiness: 'available' as const, triggerOwner: 'module-signal'
     }
     const laterWindow = { unit: 'trading-days' as const, amount: 3, upperBoundMs: null }

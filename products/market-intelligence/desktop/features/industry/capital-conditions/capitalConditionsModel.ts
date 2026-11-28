@@ -1,4 +1,4 @@
-import { computeEtfCumulativeFlow, etfFlowPolicy, etfOutflowOutletPolicy, isEtfOutflowOutletOpen, type EtfOutflowOutletSwitch } from '../../../../contracts/etfFlows'
+import { computeEtfCumulativeFlow, etfFlowPolicy, etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '../../../../contracts/etfFlows'
 import type { ModuleSignal, SignalSeverity } from '../../../../contracts/moduleSignal'
 import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '../../../../contracts/moduleSignalRead'
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
@@ -14,6 +14,7 @@ import {
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
 import {
   dashboardCapitalConditionsPresentationPolicy,
+  formatMultiple,
   formatPercent,
   formatUsd,
   isDisplayNumber,
@@ -44,10 +45,15 @@ export type DashboardEtfSignalChip =
   | Readonly<{
       state: 'alert'
       asset: 'btc' | 'eth'
-      /** The three-day outflow, as an unsigned amount: the chip's own word already says which way. */
+      /**
+       * 三日累计，**带符号**：净流出为负、净流入为正（2026-11-28 起规则判双向）。
+       * 方向由符号表达，牌子不再写「净流出」那种写死方向的词。
+       */
       amountUsd: string
-      /** The same sum signed, for the detail: `-$488.7M`, never a second total. */
+      /** 同一个数的带符号写法，给详情用：`-$488.7M`，绝不另算第二遍。 */
       cumulativeUsd: string
+      /** 触发这次异常的那个倍数（三日与单日谁大取谁，与档位同一处判定），已格式化。 */
+      multiple: string
       coveredDays: number
       requiredDays: number
       /** The trading day the flows belong to, not the instant this was read. */
@@ -452,11 +458,11 @@ function numbersOutsideDisplayPolicy(value: unknown): boolean {
   return numeric.every((key) => typeof core[key] === 'number') && numeric.some((key) => !isDisplayNumber(core[key]))
 }
 
-export function projectEtfOutflowChip(
+export function projectEtfFlowAnomalyChip(
   read: ModuleSignalRead | undefined,
-  switchState: EtfOutflowOutletSwitch = etfOutflowOutletPolicy
+  switchState: EtfFlowSignalOutletSwitch = etfFlowSignalOutletPolicy
 ): DashboardEtfSignalChip {
-  if (!isEtfOutflowOutletOpen(switchState, 'panel')) return { state: 'hidden' }
+  if (!isEtfFlowSignalOutletOpen(switchState, 'panel')) return { state: 'hidden' }
   // No read yet is "not yet"; a failed read is its own state — the reader retries one and waits for
   // the other.
   if (read === undefined) return { state: 'hidden' }
@@ -468,14 +474,19 @@ export function projectEtfOutflowChip(
   const loudest = mine.reduce((best, signal) => signalSeverityRank[signal.severity] > signalSeverityRank[best.severity] ? signal : best)
   if (loudest.readiness !== 'available' || loudest.asset === null) return { state: 'insufficient' }
   const netFlowUsd = loudest.values.cumulativeNetFlowUsd
+  const multiple = loudest.values.multiple
+  const singleDayMultiple = loudest.values.singleDayMultiple
   const coveredDays = loudest.values.coveredDays
   const requiredDays = loudest.values.requiredDays
-  // An outflow is negative; a zero or positive reading is not this rule's event, and a window
-  // without its denominator cannot be read. Either way: no number on the chip.
-  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd) || netFlowUsd >= 0) return { state: 'insufficient' }
+  // 零既不是流出也不是流入；没有方向就没有这条规则说的异常。窗口的分母不齐也不读。
+  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd) || netFlowUsd === 0) return { state: 'insufficient' }
+  if (typeof multiple !== 'number' || !Number.isFinite(multiple)) return { state: 'insufficient' }
   if (!Number.isInteger(coveredDays) || !Number.isInteger(requiredDays) || coveredDays < 1 || requiredDays < 1 || coveredDays > requiredDays) return { state: 'insufficient' }
-  const amountUsd = formatUsd(-netFlowUsd, false)
-  const cumulativeUsd = formatUsd(netFlowUsd, true)
-  if (!amountUsd || !cumulativeUsd) return { state: 'insufficient' }
-  return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, coveredDays, requiredDays, observedAt: loudest.observedAt }
+  // 触发这次异常的那个倍数：三日与单日谁大取谁——与档位的判定同一处，牌子不另算一个「更重要」的数。
+  const triggerMultiple = Math.max(Math.abs(multiple), Number.isFinite(singleDayMultiple) ? Math.abs(singleDayMultiple) : 0)
+  const amountUsd = formatUsd(netFlowUsd, true)
+  const cumulativeUsd = amountUsd
+  const multipleText = formatMultiple(triggerMultiple)
+  if (!amountUsd || !cumulativeUsd || !multipleText) return { state: 'insufficient' }
+  return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, multiple: multipleText, coveredDays, requiredDays, observedAt: loudest.observedAt }
 }

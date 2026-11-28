@@ -58,7 +58,7 @@ import {
   type DailyBriefingSettingsService
 } from './daily-briefing/dailyBriefingSettingsService'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from './schema/newsSentiment'
-import { etfOutflowSignalHandoff } from './signals/etfOutflowSignalHandoff'
+import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { intelligenceHttpRequest } from './adapters/intelligenceHttpClient'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from './jobs/intelligenceJobIds'
 import { enqueueIntelligencePipelineJobs } from './jobs/enqueueIntelligencePipelineJobs'

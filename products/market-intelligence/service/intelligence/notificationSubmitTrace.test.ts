@@ -5,8 +5,8 @@ import { createNotificationEventCatalog } from '@platform/notifications/contract
 import { createNotificationRuntime, type NotificationStorage } from '@platform/notifications/runtime/notificationRuntime'
 
 import { notifyAnalysisQuota } from './analysis/analysisQuotaNotifier'
-import { buildEtfOutflowSignal } from './signals/etfOutflowSignal'
-import { notifyEtfOutflowSignals } from './signals/etfOutflowNotifier'
+import { buildEtfFlowAnomalySignal } from './signals/etfFlowAnomalySignal'
+import { notifyEtfFlowAnomalySignals } from './signals/etfFlowAnomalyNotifier'
 import { notifyManualAnalysisFailure } from './analysis/analysisManualFailureNotifier'
 import { notifySourceIssueForSource } from './application/sourceIssueNotifier'
 import { notifyDailyBriefing } from './daily-briefing/dailyBriefingNotifier'
@@ -67,14 +67,23 @@ const OPEN_OUTLETS = { panel: true, notification: true } as const
 
 /** 一条真信号（走产品自己的信号构造器），这样提交通道也走产品自己的入口。 */
 function outflowSignal(asset: 'btc' | 'eth') {
-  const asOf = '2026-09-01T12:00:00.000Z'
-  const rows = [10, -40_000_000, -50_000_000, -60_000_000].map((netFlowUsd, index) => ({
-    tradingDate: `2026-08-${String(25 + index).padStart(2, '0')}`,
-    netFlowUsd,
-    observedAt: `2026-08-${String(25 + index).padStart(2, '0')}T00:00:00.000Z`
+  const days: string[] = []
+  let instant = Date.parse('2026-08-03T00:00:00.000Z')
+  while (days.length < 23) {
+    const day = new Date(instant).toISOString().slice(0, 10)
+    const weekday = new Date(instant).getUTCDay()
+    if (weekday !== 0 && weekday !== 6 && day !== '2026-09-07') days.push(day)
+    instant += 86_400_000
+  }
+  // 前 20 天是基线（+5,000 万/天），后三天大额流出：三日 2 亿 = 基线 4 倍。
+  const flows = [...days.slice(0, 20).map(() => 50_000_000), -50_000_000, -50_000_000, -100_000_000]
+  const rows = days.map((tradingDate, index) => ({
+    tradingDate,
+    netFlowUsd: flows[index]!,
+    observedAt: `${tradingDate}T00:00:00.000Z`
   }))
-  const signal = buildEtfOutflowSignal({ asset, rows, asOf })
-  if (signal === undefined) throw new Error('expected an available outflow signal')
+  const signal = buildEtfFlowAnomalySignal({ asset, rows, asOf: '2026-09-04T06:00:00.000Z' })
+  if (signal === undefined) throw new Error('expected an available anomaly signal')
   return signal
 }
 
@@ -111,7 +120,7 @@ describe('S37④ the swallow sites return as before and every submission leaves 
   it('ETF outflow: two signals are two submissions and two lines, and the refresh still finishes', async () => {
     const { runtime, entries } = brokenRuntime()
     await expect(
-      notifyEtfOutflowSignals((request) => runtime.submit(request), [outflowSignal('btc'), outflowSignal('eth')], OPEN_OUTLETS)
+      notifyEtfFlowAnomalySignals((request) => runtime.submit(request), [outflowSignal('btc'), outflowSignal('eth')], OPEN_OUTLETS)
     ).resolves.toBeUndefined()
     // 条数等于提交次数：两条信号 → 两条，不多一条（双记）也不少一条（漏记）。
     expect(entries.map((entry) => entry.code)).toEqual(['submit-failed', 'submit-failed'])

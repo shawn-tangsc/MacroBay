@@ -396,7 +396,7 @@ describe('module gate', () => {
   it('lets a module without a gate reach the budget exactly as before', async () => {
     const { instance } = gate()
     const outcome = await instance.evaluate({
-      eventGroupId: 'mi-eg-1', triggerKey: 'signal.etf-flows.etf-outflow-3d', asOf, previousSnapshot: undefined
+      eventGroupId: 'mi-eg-1', triggerKey: 'signal.etf-flows.etf-flow-anomaly', asOf, previousSnapshot: undefined
     })
     expect(outcome.decision).toBe('queued')
   })

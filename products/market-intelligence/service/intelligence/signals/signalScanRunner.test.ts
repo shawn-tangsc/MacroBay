@@ -32,7 +32,7 @@ describe('signal scan runner', () => {
     const { run, requestAnalysis, log } = harness([
       entry(),
       entry({ asset: 'eth', severity: 'medium' }),
-      entry({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', cadence: { kind: 'trading-day' } })
+      entry({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', cadence: { kind: 'trading-day' } })
     ])
 
     await run()
@@ -71,7 +71,7 @@ describe('signal scan runner', () => {
       now: () => '2026-11-06T10:30:00.000Z',
       querySignals: async () => [
         entry(),
-        entry({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', cadence: { kind: 'trading-day' } })
+        entry({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', cadence: { kind: 'trading-day' } })
       ],
       requestAnalysis,
       log

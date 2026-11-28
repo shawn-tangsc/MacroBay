@@ -134,7 +134,7 @@ describe('module signal chip', () => {
   })
 
   it('ignores another module: that chip belongs to that module’s card', () => {
-    expect(projectModuleSignalChip(read([signal({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d' })]))).toEqual({ state: 'hidden' })
+    expect(projectModuleSignalChip(read([signal({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly' })]))).toEqual({ state: 'hidden' })
   })
 
   it('carries no severity into the view: the reader must not compare two modules by it', () => {

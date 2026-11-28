@@ -12,22 +12,38 @@
  *
  * The window lengths are a parameter rather than a constant because three readings ask for three
  * different ones — the panel draws five and twenty days, the analysis snapshot publishes the same
- * two as facts, and the outflow rule looks at three — and every one of them must be the same
+ * two as facts, and the anomaly rule judges three — and every one of them must be the same
  * arithmetic. A second copy of this loop is how a weekend ends up counted once per caller.
  */
 export const etfFlowPolicy = Object.freeze({
   /** The windows the panel draws and the analysis snapshot publishes as cumulative facts. */
   cumulativeWindows: Object.freeze([5, 20] as const),
-  /** The window the outflow rule judges: three consecutive trading days. */
-  signalWindowDays: 3,
-  /**
-   * How much net outflow over {@link signalWindowDays} is worth telling the reader about.
-   *
-   * Negative because outflow is a negative net flow. The rule that reads it lives beside the
-   * signal it raises; the number lives here, with the arithmetic that produces the sum.
-   */
-  signalOutflowUsd: -100_000_000,
   tradingDatePattern: /^\d{4}-\d{2}-\d{2}$/
+} as const)
+
+/**
+ * 这条规则的判据：一段窗口相对**自身的常态**有多极端。
+ *
+ * 为什么不是绝对的美元阈值（2026-11-28 定）：绝对值在两种行情下含义完全不同——同一条 −1 亿
+ * 的线，在单边流出期几乎每天成立（库内 22 个交易日里 BTC 有 19 个三日窗口过线），在平稳期却
+ * 几个月不出现一次。过线率 95% 的判据描述的是状态，不是异常。
+ *
+ * 三个数字放在合同里、不放在规则文件里，理由与求和一致：判据只此一份，卡片、通知、分析读到的
+ * 「几倍算异常」必须是同一个数。
+ */
+export const etfFlowAnomalyPolicy = Object.freeze({
+  /** 判据窗口：3 个连续交易日。 */
+  windowDays: 3,
+  /** 基线：窗口之前 20 个交易日的「单日净流绝对值」中位数。 */
+  baselineDays: 20,
+  /** 三日累计（或单日）达到基线的这个倍数 → medium。 */
+  mediumMultiple: 2.5,
+  /** 达到基线的这个倍数 → high。 */
+  highMultiple: 4,
+  /** 单日净流达到基线的这个倍数 → 不等三日凑齐，直接触发。 */
+  accelerationMultiple: 2,
+  /** 基线至少要有这么多天，否则倍数不可比（缺一天就把「常态」估低了）。 */
+  minimumBaselineDays: 20
 } as const)
 
 /**
@@ -37,20 +53,20 @@ export const etfFlowPolicy = Object.freeze({
  * 出口：牌子还没上、通知先到，读者打开看板找不到它，第一反应是通知坏了——通知的可信度只有
  * 一次。所以牌子的开关是总闸，任何新出口（日报、推送）都读这里，不许各自再开一个。
  */
-export const etfOutflowOutletPolicy = Object.freeze({
+export const etfFlowSignalOutletPolicy = Object.freeze({
   /** 资金面卡片标题旁的牌子。总闸：它关着，其他出口一律关。 */
   panel: true,
   /** 通知中心。与牌子同开同关：牌子在，通知才发。 */
   notification: true
 } as const)
 
-export type EtfOutflowOutlet = keyof typeof etfOutflowOutletPolicy
+export type EtfFlowSignalOutlet = keyof typeof etfFlowSignalOutletPolicy
 
-/** 开关的取值表。生产读 {@link etfOutflowOutletPolicy}，用例传自己的表来钉住每种组合。 */
-export type EtfOutflowOutletSwitch = Readonly<Record<EtfOutflowOutlet, boolean>>
+/** 开关的取值表。生产读 {@link etfFlowSignalOutletPolicy}，用例传自己的表来钉住每种组合。 */
+export type EtfFlowSignalOutletSwitch = Readonly<Record<EtfFlowSignalOutlet, boolean>>
 
 /** 出口是否开着：总闸（牌子）关着时，单个出口写了 `true` 也不算开。 */
-export function isEtfOutflowOutletOpen(switchState: EtfOutflowOutletSwitch, outlet: EtfOutflowOutlet): boolean {
+export function isEtfFlowSignalOutletOpen(switchState: EtfFlowSignalOutletSwitch, outlet: EtfFlowSignalOutlet): boolean {
   return switchState.panel && switchState[outlet]
 }
 

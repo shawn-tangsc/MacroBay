@@ -12,10 +12,10 @@ import { notificationCopy } from '@platform/i18n/notificationCopy'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
-import { etfFlowPolicy } from '../../../contracts/etfFlows'
-import { buildEtfOutflowSignalRequest } from './etfOutflowNotifier'
+import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
+import { buildEtfFlowAnomalySignalRequest } from './etfFlowAnomalyNotifier'
 import { buildOpenInterestSignalRequest } from './openInterestSignalNotifier'
-import { buildEtfOutflowSignal } from './etfOutflowSignal'
+import { buildEtfFlowAnomalySignal } from './etfFlowAnomalySignal'
 
 /**
  * 信号通知的**句子层**（契约 v2.56）：话由源头说，中英各一份成品，平台只挑一份转发。
@@ -41,9 +41,9 @@ const signalEntry = catalog.get('market-intelligence.signal.triggered')!
 
 /** 旧记录（键 + 参数）怎么读；新记录不传这些字段，只用来做「逐字相同」的对照。 */
 function legacySentence(paramsAt: {
-  titleParams: NonNullable<ReturnType<typeof buildEtfOutflowSignalRequest>>['titleParams']
+  titleParams: NonNullable<ReturnType<typeof buildEtfFlowAnomalySignalRequest>>['titleParams']
   bodyVariant: string
-  bodyParams: NonNullable<ReturnType<typeof buildEtfOutflowSignalRequest>>['bodyParams']
+  bodyParams: NonNullable<ReturnType<typeof buildEtfFlowAnomalySignalRequest>>['bodyParams']
 }, language: 'zh-CN' | 'en-US'): { title: string | null; body: string | null } {
   const bodyKey = signalEntry.bodyKeyByVariant?.[paramsAt.bodyVariant]
   return {
@@ -73,6 +73,27 @@ function signal(overrides: Partial<ModuleSignal> = {}): ModuleSignal {
     triggerOwner: 'module-signal',
     ...overrides
   }
+}
+
+
+/** 一条成立的资金流信号：20 天基线（+5,000 万/天）+ 三天窗口，由调用方决定档位。 */
+function etfFlowAnomaly(kind: 'medium' | 'high' = 'high') {
+  const days: string[] = []
+  let instant = Date.parse('2026-08-03T00:00:00.000Z')
+  while (days.length < 23) {
+    const day = new Date(instant).toISOString().slice(0, 10)
+    const weekday = new Date(instant).getUTCDay()
+    if (weekday !== 0 && weekday !== 6) days.push(day)
+    instant += 86_400_000
+  }
+  const window = kind === 'high' ? [-250_000_000, -250_000_000, -250_000_000] : [-50_000_000, -50_000_000, -25_000_000]
+  const flows = [...days.slice(0, 20).map(() => 50_000_000), ...window]
+  const rows = days.map((tradingDate, index) => ({ tradingDate, netFlowUsd: flows[index]!, observedAt: `${tradingDate}T00:00:00.000Z` }))
+  const signal = buildEtfFlowAnomalySignal({ asset: 'btc', rows, asOf: '2026-09-04T06:00:00.000Z' })
+  if (signal === undefined || signal.readiness !== 'available') throw new Error('expected an available anomaly signal')
+  const request = buildEtfFlowAnomalySignalRequest(signal)
+  if (request === undefined) throw new Error('expected a notification request')
+  return { signal, request }
 }
 
 describe('signal notification sentences', () => {
@@ -147,18 +168,15 @@ describe('signal notification sentences', () => {
   })
 
   it('switches the aggravated title and reads the threshold multiple from the signal’s own values', () => {
-    const rows = [10, -200_000_000, -200_000_000, -200_000_000].map((netFlowUsd, index) => ({
-      tradingDate: `2026-08-${String(25 + index).padStart(2, '0')}`,
-      netFlowUsd,
-      observedAt: `2026-08-${String(25 + index).padStart(2, '0')}T00:00:00.000Z`
-    }))
-    const etfSignal = buildEtfOutflowSignal({ asset: 'btc', rows, asOf: '2026-09-01T12:00:00.000Z' })!
+    const { signal: etfSignal, request } = etfFlowAnomaly('high')
     expect(etfSignal.severity).toBe('high')
-    const request = buildEtfOutflowSignalRequest(etfSignal)
-    expect(request?.rendered?.['zh-CN']!.title).toBe('BTC ETF 净流出加剧')
-    expect(request?.rendered?.['zh-CN']!.body).toBe('净流出 6 亿美元，是阈值的 6 倍（截至 08-28 交易日）')
-    expect(request?.rendered?.['en-US']!.body).toBe('$600M net outflow, 6× the threshold (as of the 08-28 trading day)')
-    expect(Math.abs(etfSignal.values.thresholdUsd)).toBe(Math.abs(etfFlowPolicy.signalOutflowUsd))
+    expect(request.rendered?.['zh-CN']!.title).toBe('BTC ETF 净流出加剧')
+    expect(request.rendered?.['zh-CN']!.body).toBe('净流出 7.5 亿美元，是阈值的 6 倍（截至 09-02 交易日）')
+    expect(request.rendered?.['en-US']!.body).toBe('$750M net outflow, 6× the threshold (as of the 09-02 trading day)')
+    // 门槛由基线算出来（基线 × 2.5），不是另一个写死的数。
+    expect(etfSignal.values.thresholdUsd).toBe(125_000_000)
+    expect(etfSignal.values.baselineUsd).toBe(50_000_000)
+    expect(etfFlowAnomalyPolicy.mediumMultiple).toBe(2.5)
   })
 
   it('takes the threshold from the rule constant rather than from the sentence', () => {
@@ -175,17 +193,7 @@ describe('signal notification sentences', () => {
     const requests = [
       buildOpenInterestSignalRequest(signal({ severity: 'high' })),
       buildOpenInterestSignalRequest(signal()),
-      buildEtfOutflowSignalRequest(
-        buildEtfOutflowSignal({
-          asset: 'eth',
-          rows: [10, -40_000_000, -50_000_000, -60_000_000].map((netFlowUsd, index) => ({
-            tradingDate: `2026-08-${String(25 + index).padStart(2, '0')}`,
-            netFlowUsd,
-            observedAt: `2026-08-${String(25 + index).padStart(2, '0')}T00:00:00.000Z`
-          })),
-          asOf: '2026-09-01T12:00:00.000Z'
-        })!
-      )
+      etfFlowAnomaly('medium').request
     ]
     for (const request of requests) {
       for (const language of ['zh-CN', 'en-US'] as const) {
@@ -196,7 +204,7 @@ describe('signal notification sentences', () => {
         ]
         for (const part of parts) {
           expect(part).not.toMatch(/\{\w+\??\}/u)
-          expect(part).not.toMatch(/oi-liquidation-proxy|open-interest|etf-outflow-3d|market-intelligence/u)
+          expect(part).not.toMatch(/oi-liquidation-proxy|open-interest|etf-flow-anomaly|market-intelligence/u)
           // 判定只有一处：源头自己先过平台那条判据，别在这里写第二张词表。
           expect(findActionDirective(part)).toBeNull()
         }
@@ -211,17 +219,7 @@ describe('signal notification sentences', () => {
     ;(port as { resolveDetailed: typeof original }).resolveDetailed = spy
     try {
       buildOpenInterestSignalRequest(signal({ severity: 'high' }))
-      buildEtfOutflowSignalRequest(
-        buildEtfOutflowSignal({
-          asset: 'btc',
-          rows: [10, -40_000_000, -50_000_000, -60_000_000].map((netFlowUsd, index) => ({
-            tradingDate: `2026-08-${String(25 + index).padStart(2, '0')}`,
-            netFlowUsd,
-            observedAt: `2026-08-${String(25 + index).padStart(2, '0')}T00:00:00.000Z`
-          })),
-          asOf: '2026-09-01T12:00:00.000Z'
-        })!
-      )
+      etfFlowAnomaly('high').request
     } finally {
       ;(port as { resolveDetailed: typeof original }).resolveDetailed = original
     }

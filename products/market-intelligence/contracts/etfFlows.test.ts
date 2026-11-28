@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { computeEtfCumulativeFlow, etfFlowPolicy, isEtfOutflowOutletOpen, latestCompleteWindow } from './etfFlows'
+import { computeEtfCumulativeFlow, etfFlowAnomalyPolicy, etfFlowPolicy, isEtfFlowSignalOutletOpen, latestCompleteWindow } from './etfFlows'
 
 /** The two windows the panel and the analysis snapshot read. */
 const WINDOWS = etfFlowPolicy.cumulativeWindows
-/** The one window the outflow rule judges. */
-const SIGNAL = [etfFlowPolicy.signalWindowDays]
+/** The one window the anomaly rule judges. */
+const SIGNAL = [etfFlowAnomalyPolicy.windowDays]
 
 describe('ETF cumulative flow', () => {
   it('sums the latest N trading rows for a complete 20-day window', () => {
@@ -143,14 +143,14 @@ describe('one switch for every outlet', () => {
   // 这次空档的根子：通知先上、牌子后上，读者收到一条打开看板找不到的通知。开关收成一张表，
   // 牌子是总闸；任何出口都不许在它关着时自己开。
   it('closes every outlet while the panel switch is closed', () => {
-    expect(isEtfOutflowOutletOpen({ panel: false, notification: true }, 'notification')).toBe(false)
-    expect(isEtfOutflowOutletOpen({ panel: false, notification: false }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: false, notification: true }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: false, notification: false }, 'notification')).toBe(false)
   })
 
   it('opens an outlet only when both the panel and that outlet are open', () => {
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: true }, 'notification')).toBe(true)
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: true }, 'panel')).toBe(true)
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: false }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: true }, 'notification')).toBe(true)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: true }, 'panel')).toBe(true)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: false }, 'notification')).toBe(false)
   })
 })
 

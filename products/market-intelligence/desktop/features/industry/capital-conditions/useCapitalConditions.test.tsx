@@ -222,10 +222,13 @@ async function flush(): Promise<void> { await act(async () => { await Promise.re
 
 describe('useCapitalConditions · ETF signal chip', () => {
   const signal = {
-    version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-outflow-3d', asset: 'btc' as const,
+    version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-flow-anomaly', asset: 'btc' as const,
     severity: 'medium' as const, observedAt: '2026-08-28T00:00:00.000Z', cadence: { kind: 'trading-day' as const },
-    values: { cumulativeNetFlowUsd: -150_000_000, coveredDays: 3, requiredDays: 3 },
-    dedupeKey: 'etf-flows:etf-outflow-3d:btc:2026-08-28', readiness: 'available' as const, triggerOwner: 'module-signal'
+    values: {
+      cumulativeNetFlowUsd: -150_000_000, baselineUsd: 50_000_000, multiple: -3, thresholdUsd: 125_000_000,
+      singleDayNetFlowUsd: -50_000_000, singleDayMultiple: -1, windowDays: 3, coveredDays: 3, requiredDays: 3
+    },
+    dedupeKey: 'etf-flows:etf-flow-anomaly:btc:2026-08-28', readiness: 'available' as const, triggerOwner: 'module-signal'
   }
 
   it('asks the module signal read for the same instant as the snapshot, and draws its chip', async () => {

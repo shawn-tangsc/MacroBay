@@ -1,5 +1,5 @@
 import type { EtfCurrentStateWindow } from './etfCurrentStateWindow'
-import { settledEtfFlowRows, type EtfFlowRows } from '../signals/etfOutflowSignal'
+import { settledEtfFlowRows, type EtfFlowRows } from '../signals/etfFlowAnomalySignal'
 
 /**
  * 「已经按定稿判过的那一天，值又变了」——记一条，不静默。

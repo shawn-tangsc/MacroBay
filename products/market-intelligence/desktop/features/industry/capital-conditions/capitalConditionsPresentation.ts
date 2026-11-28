@@ -40,6 +40,18 @@ export function formatUsd(value: number | undefined, signed: boolean): string | 
   return `${signed && normalized > 0 ? '+' : normalized < 0 ? '-' : ''}$${number}${unit?.suffix ?? ''}`
 }
 
+/**
+ * 倍数（`4.3×`）：规则说「相对自身常态的几倍」，读的人不该看到 4.3333333。
+ *
+ * 符号 `×` 不是文案：它跟 `%` 一样是数字的单位，不进文案表。
+ */
+export function formatMultiple(value: number | undefined): string | undefined {
+  if (!isDisplayNumber(value)) return undefined
+  const normalized = Math.abs(Object.is(value, -0) ? 0 : value)
+  const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 1, useGrouping: false }).format(normalized)
+  return `${number}×`
+}
+
 export function formatPercent(value: number | undefined): string | undefined {
   if (!isDisplayNumber(value)) return undefined
   const normalized = Object.is(value, -0) ? 0 : value

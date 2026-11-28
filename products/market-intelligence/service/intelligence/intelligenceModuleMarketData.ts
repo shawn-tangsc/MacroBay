@@ -23,7 +23,7 @@ import { createBinanceOpenInterestClient } from './open-interest/binanceOpenInte
 import { createOpenInterestRefreshService } from './open-interest/openInterestRefreshService'
 import { createSignalledOpenInterestRefresh } from './signals/openInterestSignalNotifier'
 import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'
-import { etfOutflowSignalHandoff } from './signals/etfOutflowSignalHandoff'
+import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { notifyEtfCapitalFlowUpdates } from './signals/capitalFlowUpdateNotifier'
 import { notifyStablecoinCapitalUpdate } from './capital-conditions/stablecoinCapitalUpdateNotifier'
 import { createMacroMarketRuntime } from './macro-market/macroMarketRuntime'
@@ -266,8 +266,8 @@ export function createIntelligenceMarketData(input: {
     },
     store: etfCurrentStateStore,
     now: () => new Date().toISOString(),
-    // 交接点只交读数；开关、去重参数与事件 id 都在通知层（见 `etfOutflowSignalHandoff`）。
-    ...etfOutflowSignalHandoff(submitNotification),
+    // 交接点只交读数；开关、去重参数与事件 id 都在通知层（见 `etfFlowAnomalyHandoff`）。
+    ...etfFlowAnomalyHandoff(submitNotification),
     /**
      * R42：数字真的变了才提醒（新交易日 / 已定稿值被修订）。判据在刷新服务里，
      * 这里只负责把变化送进通知层——主备源切换那种「updated 但数没变」不会走到这里。

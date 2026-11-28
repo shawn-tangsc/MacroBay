@@ -5,8 +5,8 @@ import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
 import { firstSeenReleaseWindowMs } from '../analysis/significanceChangeMatcher'
 import { calendarSurpriseSignals, calendarUnavailableSignals } from './calendarSurpriseSignals'
-import { buildEtfOutflowSignal, etfOutflowUnavailableSignals } from './etfOutflowSignal'
-import { etfFlowPolicy } from '../../../contracts/etfFlows'
+import { buildEtfFlowAnomalySignal, etfFlowAnomalyUnavailableSignals } from './etfFlowAnomalySignal'
+import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
 import { openInterestSignalsFromHistory } from './openInterestSignals'
 import { fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 
@@ -90,7 +90,7 @@ export function createFundingSignFlipSignalQuery(deps: Readonly<{
  * A failed read is `unavailable`, never an empty list: "we could not look" and "nothing happened"
  * are different facts, and the chip has to be able to say the first one.
  */
-export function createEtfOutflowSignalQuery(deps: Readonly<{
+export function createEtfFlowAnomalySignalQuery(deps: Readonly<{
   readSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
 }>): ModuleSignalQuery {
   return {
@@ -98,15 +98,15 @@ export function createEtfOutflowSignalQuery(deps: Readonly<{
       try {
         const snapshot = await deps.readSnapshot({ asOf: input.asOf })
         if (snapshot.state !== 'available' || snapshot.etf.state !== 'available') {
-          return withRuleWindow(etfOutflowUnavailableSignals(input.asOf), etfFlowPolicy.signalWindowDays)
+          return withRuleWindow(etfFlowAnomalyUnavailableSignals(input.asOf), etfFlowAnomalyPolicy.windowDays)
         }
         const etf = snapshot.etf
         return withRuleWindow((['btc', 'eth'] as const).flatMap(asset => {
-          const signal = buildEtfOutflowSignal({ asset, rows: etf[asset].rows, asOf: input.asOf })
+          const signal = buildEtfFlowAnomalySignal({ asset, rows: etf[asset].rows, asOf: input.asOf })
           return signal ? [signal] : []
-        }), etfFlowPolicy.signalWindowDays)
+        }), etfFlowAnomalyPolicy.windowDays)
       } catch {
-        return withRuleWindow(etfOutflowUnavailableSignals(input.asOf), etfFlowPolicy.signalWindowDays)
+        return withRuleWindow(etfFlowAnomalyUnavailableSignals(input.asOf), etfFlowAnomalyPolicy.windowDays)
       }
     }
   }

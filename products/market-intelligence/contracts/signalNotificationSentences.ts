@@ -16,6 +16,9 @@
 export type SignalNotificationVariant =
   | 'etfOutflow'
   | 'etfOutflowAggravated'
+  /** 同一条 ETF 规则判双向（2026-11-28）：流入是另一个方向，不是同一句话换个符号。 */
+  | 'etfInflow'
+  | 'etfInflowAggravated'
   /** 旧记录用过的两个变体：只服务已落库的通知，新记录用下面按方向分的四个。 */
   | 'oiDrop'
   | 'oiDropAggravated'
@@ -43,6 +46,8 @@ export const signalNotificationSentences: Readonly<
     headline: Object.freeze({
       etfOutflow: 'ETF 连续净流出',
       etfOutflowAggravated: 'ETF 净流出加剧',
+      etfInflow: 'ETF 连续净流入',
+      etfInflowAggravated: 'ETF 净流入加剧',
       oiDrop: '持仓骤降',
       oiDropAggravated: '持仓骤降加剧',
       // 方向必须进标题：只说「持仓骤降」读者分不清谁被清，两个方向的动作是相反的。
@@ -54,6 +59,8 @@ export const signalNotificationSentences: Readonly<
     body: Object.freeze({
       etfOutflow: '净流出 {amount}，超过 {threshold}的阈值（截至 {asOf} 交易日）',
       etfOutflowAggravated: '净流出 {amount}，是阈值的 {multiple}（截至 {asOf} 交易日）',
+      etfInflow: '净流入 {amount}，超过 {threshold}的阈值（截至 {asOf} 交易日）',
+      etfInflowAggravated: '净流入 {amount}，是阈值的 {multiple}（截至 {asOf} 交易日）',
       oiDrop: '15 分钟跌 {dropPct}（阈值 {thresholdPct}），成交放大 {multiple}，规模约 {notional}',
       oiDropAggravated: '15 分钟跌 {dropPct}（强阈值 {strongPct}），成交放大 {multiple}，规模约 {notional}',
       oiLong: '多头被强制平仓：15 分钟跌 {dropPct}（阈值 {thresholdPct}），成交放大 {multiple}，规模约 {notional}',
@@ -68,6 +75,8 @@ export const signalNotificationSentences: Readonly<
     headline: Object.freeze({
       etfOutflow: 'ETF outflows',
       etfOutflowAggravated: 'ETF outflows deepened',
+      etfInflow: 'ETF inflows',
+      etfInflowAggravated: 'ETF inflows deepened',
       oiDrop: 'open interest dropped',
       oiDropAggravated: 'open interest fell further',
       oiLong: 'long liquidations',
@@ -78,6 +87,8 @@ export const signalNotificationSentences: Readonly<
     body: Object.freeze({
       etfOutflow: '{amount} net outflow, past the {threshold} threshold (as of the {asOf} trading day)',
       etfOutflowAggravated: '{amount} net outflow, {multiple} the threshold (as of the {asOf} trading day)',
+      etfInflow: '{amount} net inflow, past the {threshold} threshold (as of the {asOf} trading day)',
+      etfInflowAggravated: '{amount} net inflow, {multiple} the threshold (as of the {asOf} trading day)',
       oiDrop: 'Down {dropPct} in 15 min (threshold {thresholdPct}), volume {multiple}, about {notional}',
       oiDropAggravated: 'Down {dropPct} in 15 min (strong threshold {strongPct}), volume {multiple}, about {notional}',
       oiLong: 'Longs forced out: down {dropPct} in 15 min (threshold {thresholdPct}), volume {multiple}, about {notional}',

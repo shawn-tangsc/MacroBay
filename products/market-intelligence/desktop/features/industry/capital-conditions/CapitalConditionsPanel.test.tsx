@@ -483,7 +483,8 @@ describe('CapitalConditionsPanel', () => {
     // 「这次分析」这一组只在这句存在时出现，所以夹具要给它一句。
     etfSignalAnalysis: { analysisOffByReader: false, analysisState: 'queued' as const },
     etfSignal: {
-      state: 'alert' as const, asset: 'btc' as const, amountUsd: '$488.7M', cumulativeUsd: '-$488.7M',
+      state: 'alert' as const, asset: 'btc' as const, amountUsd: '-$488.7M', cumulativeUsd: '-$488.7M',
+      multiple: '3.9×',
       coveredDays: 3, requiredDays: 3, observedAt: '2026-10-30T00:00:00.000Z'
     }
   })
@@ -520,7 +521,7 @@ describe('CapitalConditionsPanel', () => {
     // 不是就地展开的控件：不写 aria-expanded；读屏名 = 可见读数 + 点开会做什么。
     expect(chip.getAttribute('aria-expanded')).toBeNull()
     expect(chip.getAttribute('aria-label')).toBe(
-      text.signalChipOpen.replace('{chip}', text.signalChip.replace('{amount}', '$488.7M')))
+      text.signalChipOpen.replace('{chip}', text.signalChip.replace('{amount}', '-$488.7M').replace('{multiple}', '3.9×')))
     // 常驻的「点开有东西」：一枚 6px 的 ›。
     expect(chip.querySelector('.mi-capital-conditions__signal-chevron')).not.toBeNull()
 
@@ -539,7 +540,7 @@ describe('CapitalConditionsPanel', () => {
     expect(content).toContain('2026-10-30')
     // 说明性文字不再铺在正文里；读数、流水与时间照旧一行不动。
     expect(content).not.toContain(text.signalDetailNote)
-    expect(content).not.toContain('etf-outflow-3d')
+    expect(content).not.toContain('etf-flow-anomaly')
   })
 
   // 说明收进一颗 ⓘ：正文命中 0，打开后逐句都在（与背离卡同一形态）。

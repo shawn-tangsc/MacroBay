@@ -40,26 +40,32 @@ function compose(
   })
 }
 
-export type EtfOutflowSentenceInput = Readonly<{
+export type EtfFlowAnomalySentenceInput = Readonly<{
   /** 读者认得的符号：`BTC` / `ETH`。 */
   asset: string
-  /** 三日累计净流（可为负；符号由「净流出」这个词表达，格式化只出绝对值）。 */
+  /** 符号已经翻成词：同一条规则判双向，流出与流入是两句话（2026-11-28）。 */
+  direction: 'inflow' | 'outflow'
+  /** 三日累计净流的**绝对值**：方向由「净流入 / 净流出」这个词承担，格式化只出绝对值。 */
   flowUsd: number
-  /** 规则常量本身，不是另算一遍的数。 */
+  /** 倍数门槛换算出的金额（基线 × 2.5），不是另算一遍的数。 */
   thresholdUsd: number
   /** 三日累计判到的那一天（`YYYY-MM-DD`）：读者要知道「截至哪天收盘」。 */
   asOfDate: string
   aggravated: boolean
 }>
 
-export function renderEtfOutflowSentence(
-  input: EtfOutflowSentenceInput
+export function renderEtfFlowAnomalySentence(
+  input: EtfFlowAnomalySentenceInput
 ): NotificationContentByLanguage | undefined {
   if (!Number.isFinite(input.flowUsd) || !Number.isFinite(input.thresholdUsd)) return undefined
+  // 零既不是流入也不是流出，负的绝对值说明调用方把符号带错了：两种都拼不出真话。
+  if (input.flowUsd <= 0 || input.thresholdUsd <= 0) return undefined
   // 「截至哪天」是这条提醒的一半事实：缺了它，读者分不清半天数与定稿数。日期坏掉就不发。
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.asOfDate)) return undefined
   const asOf = input.asOfDate.slice(5)
-  const variant: SignalNotificationVariant = input.aggravated ? 'etfOutflowAggravated' : 'etfOutflow'
+  const variant: SignalNotificationVariant = input.direction === 'inflow'
+    ? (input.aggravated ? 'etfInflowAggravated' : 'etfInflow')
+    : (input.aggravated ? 'etfOutflowAggravated' : 'etfOutflow')
   return compose({ asset: input.asset, variant }, (language): Record<string, string | null> => {
     const amount = formatNotificationNumber({ number: input.flowUsd, kind: 'usd' }, language)
     if (!input.aggravated) {

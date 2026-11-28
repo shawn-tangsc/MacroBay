@@ -1,5 +1,5 @@
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
-import { notifyEtfOutflowSignals, type SignalNoticeSubmit } from './etfOutflowNotifier'
+import { notifyEtfFlowAnomalySignals, type SignalNoticeSubmit } from './etfFlowAnomalyNotifier'
 
 /**
  * 刷新服务的交接点：这一轮判出的信号，从这里交给通知。
@@ -10,13 +10,13 @@ import { notifyEtfOutflowSignals, type SignalNoticeSubmit } from './etfOutflowNo
  *
  * 通知留在刷新路径的前提（缺一就一起迁到扫描）：通知只发「数据到了」、不携带分析结论。
  */
-export function etfOutflowSignalHandoff(
+export function etfFlowAnomalyHandoff(
   submit: SignalNoticeSubmit | undefined
 ): Readonly<{ handOffSignals: (signals: readonly ModuleSignal[]) => Promise<void> }> {
   return {
     async handOffSignals(signals) {
       // The analysis is not handed off here on purpose; see the comment above.
-      await notifyEtfOutflowSignals(submit, signals)
+      await notifyEtfFlowAnomalySignals(submit, signals)
     }
   }
 }

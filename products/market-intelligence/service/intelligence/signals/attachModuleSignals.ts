@@ -4,7 +4,7 @@ import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
 import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'
-import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 
 /**
@@ -66,7 +66,7 @@ export function attachModuleSignals(host: ModuleSignalHost & {
     createOpenInterestSignalQuery({ readHistory: input => host.queryOpenInterestHistory(input) }),
     // 费率的符号反转与持仓的强平是两条规则、两个模块；读的都是各自卡片已经画出来的那份数据。
     createFundingSignFlipSignalQuery({ readHistory: input => host.queryFundingRateHistory(input) }),
-    createEtfOutflowSignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
+    createEtfFlowAnomalySignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
     // The calendar's own trigger key stays the only one that spends a call; this leg exists so the
     // chip and the analysis name the same release the same way.
     createCalendarSignalQuery({

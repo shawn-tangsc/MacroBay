@@ -6,7 +6,7 @@ import { createElement } from 'react'
 import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
-import { EtfOutflowChip, type EtfSignalText } from './EtfOutflowSignal'
+import { EtfFlowAnomalyChip, type EtfSignalText } from './EtfFlowAnomalySignal'
 
 /**
  * 读取失败在牌子上的样子：一句话 + 「能重试才给按钮」。
@@ -15,10 +15,10 @@ import { EtfOutflowChip, type EtfSignalText } from './EtfOutflowSignal'
  * 夹具还有别的历史偏移，混在一起会把这条判据淹掉。
  */
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions as unknown as EtfSignalText
-function render(chip: Parameters<typeof EtfOutflowChip>[0]['chip']): string {
+function render(chip: Parameters<typeof EtfFlowAnomalyChip>[0]['chip']): string {
   return renderToStaticMarkup(createElement(ShellLanguageProvider, {
     language: 'zh-CN',
-    children: createElement(EtfOutflowChip, { chip, text, onRetry: () => undefined, onToggle: () => undefined })
+    children: createElement(EtfFlowAnomalyChip, { chip, text, onRetry: () => undefined, onToggle: () => undefined })
   }))
 }
 
