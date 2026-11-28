@@ -18,6 +18,16 @@ describe('parseStablecoinCapitalSnapshot', () => {
     expect(parseStablecoinCapitalSnapshot(absurd)).toEqual({ state: 'available' })
   })
 
+  it('counts only USD-pegged assets: a euro stablecoin has no peggedUSD and must not blank the total', () => {
+    // 真实响应里混着 peggedEUR / peggedJPY 等非美元稳定币，它们的 `circulating.peggedUSD` 本来就不存在。
+    // 「全有才算」只对**美元锚**那批成立——否则整条会被一个欧元币卡成「拿不到」（真机上就是这么翻的车）。
+    const payload = validPayload()
+    ;(payload.peggedAssets as unknown[]).push({
+      id: '5', symbol: 'EURC', pegType: 'peggedEUR', pegMechanism: 'fiat-backed', circulating: { peggedEUR: 9_999 }
+    })
+    expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'available', liveTotalUsd: 315 })
+  })
+
   it('sums today’s live supply over every pegged asset, and refuses half a sum', () => {
     // 用户 2026-11-28：「只要数据能拿到，就显示」。任何一个资产报不出数就整条不显示——
     // 拿部分和冒充总数，就是又造一个和官网对不上的数。

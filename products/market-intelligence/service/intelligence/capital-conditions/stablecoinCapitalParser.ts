@@ -113,20 +113,26 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
 }
 
 /**
- * 盘中总供给：全部美元稳定币（`peggedUSD`）的 `circulating` 之和。
+ * 盘中总供给：**美元锚**稳定币（`pegType === 'peggedUSD'`）的 `circulating.peggedUSD` 之和。
  *
- * 全有才算：任何一个资产没有合规的正数就返回 undefined——「拿不到」不许变成「少算了一部分的总数」。
+ * 两件不许混的事：
+ * 1. **只算美元锚**。清单里还有 peggedEUR / peggedJPY 这类，它们的 `circulating.peggedUSD` 本来就不存在；
+ *    把它们算进「全有才算」，整条会被一个欧元币卡成「拿不到」（真机上第一次就是这么空的）。
+ * 2. **美元锚那批全有才算**。任何一个没有合规的数就返回 undefined——「拿不到」不许变成「少算了一部分的总数」。
  */
 function sumLiveUsd(assets: readonly Record<string, unknown>[]): number | undefined {
   let total = 0
+  let counted = 0
   for (const asset of assets) {
+    if (readValue(asset, 'pegType') !== coreStablecoinIdentityPolicy.usdPegType) continue
     const circulating = safeRecord(readValue(asset, 'circulating'))
     const usd = circulating === undefined ? undefined : readValue(circulating, coreStablecoinIdentityFields.usdField)
     if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0) return undefined
     total += usd
+    counted += 1
     if (!Number.isFinite(total) || total > Number.MAX_SAFE_INTEGER) return undefined
   }
-  return total > 0 ? total : undefined
+  return counted > 0 && total > 0 ? total : undefined
 }
 
 function readAssets(payload: unknown): readonly Record<string, unknown>[] | undefined {
