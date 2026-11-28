@@ -85,3 +85,61 @@ describe('reverse dependencies make the breakage visible', () => {
     ).toEqual(['./a/Changed.ts', './b/Caller.tsx', './types/globals.d.ts'])
   })
 })
+
+/**
+ * 程序里不许有编译器读不懂的文件。
+ *
+ * 2026-11-28 撞到：给钩子加体积检查那一笔里有 `scripts/check-file-size.mjs`，`CODE_FILE` 认它
+ * （`.mjs` 是代码），`programFiles` 就把它写进了 `files`；`allowJs: false` 下 tsc 对它的回答是
+ * `TS6504`，而钩子的归属规则会把这条算在**本笔文件**上——任何带 `.mjs` 的提交都被一条假错挡住。
+ *
+ * 先红后绿：这条用例在 `programFiles` 过滤之前是红的（`.mjs` 进了程序，tsc 报 TS6504）。
+ */
+function jsProject(files: readonly string[]): string {
+  const dir = mkdtempSync(join(tmpdir(), 'pre-commit-js-'))
+  temporary.push(dir)
+  writeFileSync(join(dir, 'helper.mjs'), 'export const value = 1\n')
+  writeFileSync(join(dir, 'ok.mts'), 'export const other: number = 1\n')
+  writeFileSync(
+    join(dir, 'tsconfig.json'),
+    JSON.stringify({
+      compilerOptions: {
+        target: 'ES2022',
+        module: 'ESNext',
+        moduleResolution: 'Bundler',
+        strict: true,
+        noEmit: true,
+        skipLibCheck: true,
+        types: []
+      },
+      files
+    })
+  )
+  return dir
+}
+
+describe('the program never carries a file the compiler refuses to read', () => {
+  it('tsc answers TS6504 for a .mjs input, which is why the hook must not put one in `files`', () => {
+    const check = typecheck(jsProject(['./helper.mjs']))
+
+    expect(check.status).not.toBe(0)
+    expect(check.output).toContain('TS6504')
+  })
+
+  it('drops .mjs / .cjs from the program and keeps .mts / .ts / .tsx', () => {
+    expect(
+      programFiles({
+        staged: ['scripts/check-file-size.mjs', 'scripts/pre-commit.mts', 'a/Changed.ts'],
+        callers: ['b/Caller.tsx', 'b/helper.cjs'],
+        ambient: ['types/globals.d.ts']
+      })
+    ).toEqual(['./scripts/pre-commit.mts', './a/Changed.ts', './b/Caller.tsx', './types/globals.d.ts'])
+  })
+
+  it('still types the .mts input that shares the commit with a .mjs', () => {
+    const check = typecheck(jsProject(programFiles({ staged: ['ok.mts', 'helper.mjs'], callers: [], ambient: [] })))
+
+    expect(check.status).toBe(0)
+    expect(check.output).not.toContain('error TS')
+  })
+})
