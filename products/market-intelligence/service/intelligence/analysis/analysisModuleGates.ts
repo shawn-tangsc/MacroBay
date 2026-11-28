@@ -88,9 +88,12 @@ export const analysisModuleGates = Object.freeze({
    */
   'funding-rate': passThrough,
   /**
-   * 恐惧与贪婪（指数与偏斜）：阈值全在 `fearGreedTriggerPolicy` 里，规则只在过线时才产出中档信号，
-   * 闸门不再把 5 / 15 / 20% 判第二遍。理由码也不在这里：这套规则不产生「档位不够」的信号，
-   * 拒绝只可能来自额度线（模块日 2 由 `analysisBudgetPolicy.moduleQuotas` 判）。
+   * 恐惧与贪婪：阈值全在 `fearGreedTriggerPolicy` 里，生产者调的就是同一个判定函数，闸门不再判第二遍。
+   *
+   * **r48 的三个不过闸码还没落**（`sentiment-change-below-threshold` / `sentiment-boundary-jitter` /
+   * `invalid-sentiment-input`）：它们要求闸门「重读当天读数再判一次」，而重读的输入要由 runtime 按组
+   * 现取（今天只有舆情那一档有这种输入）。那处是共享 runtime，归简报线；这里保持显式 pass-through，
+   * 等输入接线后原样替换成真正的闸门。
    */
   'fear-greed': passThrough
 } satisfies Record<ModuleSignalModuleId, ModuleGate>)

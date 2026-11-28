@@ -39,9 +39,14 @@ export const fearGreedSignalPolicy = Object.freeze({
    * 用 `trading-day` 会让「前一日」在周末被读成上一个交易日，跨三天却报一天。
    */
   cadence: Object.freeze({ kind: 'calendar-day' }) satisfies SignalCadence,
+  /**
+   * 只有一条规则：指数的变化。
+   *
+   * **偏斜不是门**（用户 2026-11-28 拍定，见 `03-fear-greed.md` §3/§6 与 r48 AC-14）：它读数再极端
+   * 也不触发一次分析，只作 contextual 事实进冻结快照。所以这里没有偏斜规则，信号也不读偏斜。
+   */
   rules: Object.freeze([
-    Object.freeze({ ruleId: 'fear-greed-index-move' as FearGreedTriggerRuleId, requiredDays: 1, windowDays: 1 }),
-    Object.freeze({ ruleId: 'fear-greed-skew-move' as FearGreedTriggerRuleId, requiredDays: 1, windowDays: 1 })
+    Object.freeze({ ruleId: 'fear-greed-index-move' as FearGreedTriggerRuleId, requiredDays: 1, windowDays: 1 })
   ]) satisfies readonly FearGreedRule[]
 })
 
@@ -59,16 +64,8 @@ export type FearGreedIndexDay = Readonly<{
   previous?: Readonly<{ score: number; bucket: FearGreedSnapshotBucket }>
 }>
 
-export type FearGreedSkewDay = Readonly<{
-  day: string
-  observedAt: string
-  riskReversal: number
-  previous?: Readonly<{ riskReversal: number }>
-}>
-
 export type FearGreedSignalReadings = Readonly<{
   index?: FearGreedIndexDay
-  skew?: FearGreedSkewDay
 }>
 
 /** 一条「这一路判不了」的信号：只写覆盖数，不写读数。 */
@@ -90,8 +87,7 @@ function buildUnavailable(rule: FearGreedRule, observedAt: string, coveredDays: 
  */
 export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefined, asOf: string): readonly ModuleSignal[] {
   const indexInstant = instantOf(readings?.index?.day) ?? canonicalOrUndefined(asOf)
-  const skewInstant = instantOf(readings?.skew?.day) ?? canonicalOrUndefined(asOf)
-  if (indexInstant === undefined || skewInstant === undefined) return Object.freeze([])
+  if (indexInstant === undefined) return Object.freeze([])
 
   const hits = decideFearGreedTriggers({
     ...(readings?.index?.previous === undefined ? {} : {
@@ -101,19 +97,13 @@ export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefi
         previousScore: readings.index.previous.score,
         previousBucket: readings.index.previous.bucket
       }
-    }),
-    ...(readings?.skew?.previous === undefined ? {} : {
-      skew: {
-        riskReversal: readings.skew.riskReversal,
-        previousRiskReversal: readings.skew.previous.riskReversal
-      }
     })
   })
 
   const signals: ModuleSignal[] = []
   for (const rule of fearGreedSignalPolicy.rules) {
-    const instant = rule.ruleId === 'fear-greed-index-move' ? indexInstant : skewInstant
-    const leg = rule.ruleId === 'fear-greed-index-move' ? readings?.index : readings?.skew
+    const instant = indexInstant
+    const leg = readings?.index
     const hit = hits.find((candidate) => candidate.ruleId === rule.ruleId)
     if (hit !== undefined) {
       const signal = buildSignal({ rule, observedAt: instant, severity: fearGreedTriggerPolicy.severity, readiness: 'available', values: hit.values })
@@ -141,7 +131,7 @@ export function fearGreedUnavailableSignals(asOf: string): readonly ModuleSignal
  * 「卡片说 29、信号说 27」这种没人能解释的差。
  */
 export function fearGreedReadingsFromCard(result: SentimentOptionsCardResult): FearGreedSignalReadings {
-  const readings: { index?: FearGreedIndexDay; skew?: FearGreedSkewDay } = {}
+  const readings: { index?: FearGreedIndexDay } = {}
   const greed = result.fearGreed
   if (greed.state === 'available' && greed.points.length > 0) {
     const [latest, previous] = greed.points
@@ -152,18 +142,6 @@ export function fearGreedReadingsFromCard(result: SentimentOptionsCardResult): F
         score: latest.score,
         bucket: latest.bucket,
         ...(previous ? { previous: { score: previous.score, bucket: previous.bucket } } : {})
-      }
-    }
-  }
-  const skew = result.optionSkew
-  if (skew.state === 'available' && skew.points.length > 0) {
-    const [latest, previous] = skew.points
-    if (latest) {
-      readings.skew = {
-        day: latest.day,
-        observedAt: latest.observedAt,
-        riskReversal: latest.riskReversal,
-        ...(previous ? { previous: { riskReversal: previous.riskReversal } } : {})
       }
     }
   }

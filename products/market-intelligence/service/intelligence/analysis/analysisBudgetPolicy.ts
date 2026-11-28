@@ -26,12 +26,10 @@ import { analysisRunLineOf, isGateExempt, signalModuleOf } from './analysisTrigg
 const moduleDailyQuotas: Readonly<Record<string, Readonly<{ daily: number }>>> = Object.freeze({
   'market-state': Object.freeze({ daily: 12 }),
   /**
-   * 恐惧贪婪：一天 2 次 = 指数 1 + 偏斜 1（用户 2026-11-28 定）。
-   *
-   * 两条规则各有自己的日桶，同一天可能各叫一次；上限按「这个模块一天最多跑两次」写，
-   * 不加「按规则分额度」这种新维度——两条规则本来就各自最多一天一次。
+   * 恐惧贪婪：一天 1 次——「每日 1 次」与「24 小时」是同一个账本桶的两面，不是两条规则
+   * （用户 2026-11-28 定，见 `03-fear-greed.md` §3）。偏斜不是门，不占第二次。
    */
-  'fear-greed': Object.freeze({ daily: 2 })
+  'fear-greed': Object.freeze({ daily: 1 })
 })
 
 export const analysisBudgetPolicy = Object.freeze({

@@ -21,7 +21,7 @@ import type { FearGreedSnapshotBucket } from '../../../contracts/intelligenceQue
  * 一改这里就必须同步改文档，用例 `fearGreedTriggerPolicy.test.ts` 把这一组数钉死。
  */
 
-export type FearGreedTriggerRuleId = 'fear-greed-index-move' | 'fear-greed-skew-move'
+export type FearGreedTriggerRuleId = 'fear-greed-index-move'
 
 /**
  * 指数两天的读数。**档位由调用方给**（来源是同一个 `resolveFearGreedSnapshotBucket`），
@@ -34,12 +34,6 @@ export type FearGreedIndexReading = Readonly<{
   previousBucket: FearGreedSnapshotBucket
 }>
 
-/** 偏斜两天的读数（25Δ / 30 天风险逆转，单位：波动点，可正可负）。 */
-export type FearGreedSkewReading = Readonly<{
-  riskReversal: number
-  previousRiskReversal: number
-}>
-
 /**
  * 命中记录。**不是信号**，只是「哪条规则、被哪把尺触发、当时读数是多少」——
  * 组装 `ModuleSignal` 是下一步的事，账本要的是这里的读数列。
@@ -50,7 +44,7 @@ export type FearGreedTriggerHit = Readonly<{
    * 被哪把尺触发。**进账本，不进读者可见文案**：
    * 「跨档 + 点数」「纯点数兜底」「点数」「相对百分比」是四个不同的事实，事后复核才分得清。
    */
-  matchedBy: 'bucket-and-points' | 'points-floor' | 'points' | 'percent'
+  matchedBy: 'bucket-and-points' | 'points-floor'
   /**
    * 判定那一刻的读数与当时的阈值，**全部从本 policy 现取**。
    *
@@ -74,15 +68,11 @@ export const fearGreedTriggerPolicy = Object.freeze({
     /** 不看档的绝对底线：一档之内也动得太猛的时候，档位帮不上忙。 */
     absoluteFloorPoints: 15
   }),
-  skew: Object.freeze({
-    points: 5,
-    percent: 20,
-    /**
-     * 百分比那支的分母下限（波动点）。风险逆转可以穿过 0，前一日读数接近 0 时
-     * 「涨 200%」可能只是 0.5 点，不判相对——这类日子只由点数那支说话。
-     */
-    minimumPercentDenominatorPoints: 1
-  })
+  /**
+   * 偏斜**不进这里**：它不是门（用户 2026-11-28 拍定，r48 AC-14），读数再极端也不叫醒分析。
+   * 它只作 contextual 事实进冻结快照（`sentimentFactProjection.ts`）。翻案三条见 `03-fear-greed.md` §3。
+   */
+  skewIsNotAGate: true as const
 })
 
 /** 指数的判定。返回命中记录，或 `undefined`（没到线，安静）。 */
@@ -107,45 +97,15 @@ export function decideFearGreedIndexTrigger(reading: FearGreedIndexReading): Fea
   })
 }
 
-/** 偏斜的判定。点数与相对各是一把尺，任一成立即命中。 */
-export function decideFearGreedSkewTrigger(reading: FearGreedSkewReading): FearGreedTriggerHit | undefined {
-  const move = reading.riskReversal - reading.previousRiskReversal
-  if (!Number.isFinite(move)) return undefined
-  const magnitude = Math.abs(move)
-  const denominator = Math.abs(reading.previousRiskReversal)
-  const denominatorUsable = Number.isFinite(denominator) && denominator >= fearGreedTriggerPolicy.skew.minimumPercentDenominatorPoints
-  const pointsArm = magnitude >= fearGreedTriggerPolicy.skew.points
-  const movePercent = denominatorUsable ? Math.round((move / denominator) * 100 * 100) / 100 : undefined
-  const percentArm = movePercent !== undefined && Math.abs(movePercent) >= fearGreedTriggerPolicy.skew.percent
-  if (!pointsArm && !percentArm) return undefined
-  return Object.freeze({
-    ruleId: 'fear-greed-skew-move' as const,
-    matchedBy: pointsArm ? 'points' as const : 'percent' as const,
-    values: Object.freeze({
-      observedMovePoints: move,
-      thresholdPoints: fearGreedTriggerPolicy.skew.points,
-      // 百分比成对写：分母不够时那两格都不写，否则读侧会拿一个没有阈值的读数去比。
-      ...(movePercent === undefined ? {} : {
-        observedMovePercent: movePercent,
-        thresholdPercent: fearGreedTriggerPolicy.skew.percent
-      })
-    })
-  })
-}
-
-/** 两条腿各判各的：一条安静不许盖住另一条。 */
+/**
+ * 唯一一条规则的入口：指数。
+ *
+ * 返回 0 或 1 条命中——偏斜不在这里（见 policy 里的 `skewIsNotAGate`）。
+ */
 export function decideFearGreedTriggers(input: Readonly<{
   index?: FearGreedIndexReading
-  skew?: FearGreedSkewReading
 }>): readonly FearGreedTriggerHit[] {
-  const hits: FearGreedTriggerHit[] = []
-  if (input.index !== undefined) {
-    const hit = decideFearGreedIndexTrigger(input.index)
-    if (hit !== undefined) hits.push(hit)
-  }
-  if (input.skew !== undefined) {
-    const hit = decideFearGreedSkewTrigger(input.skew)
-    if (hit !== undefined) hits.push(hit)
-  }
-  return Object.freeze(hits)
+  if (input.index === undefined) return Object.freeze([])
+  const hit = decideFearGreedIndexTrigger(input.index)
+  return hit === undefined ? Object.freeze([]) : Object.freeze([hit])
 }
