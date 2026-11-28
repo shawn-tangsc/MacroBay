@@ -57,6 +57,14 @@ type Text = {
   rowSourceLinkAria: string
   /** 「今日盘中」那一行（`{value}` 是盘中总供给）。 */
   liveTotal: string
+  /** 盘中那一行带对比（`{change}` 是相对最后一个已结算日的变化）。 */
+  liveTotalChange: string
+  /** 「盘中 · 未定稿」：图的提示与图例用。 */
+  liveMark: string
+  /** 图例第四项，只在这个窗口里真有盘中柱时出现。 */
+  liveSeries: string
+  /** 刻度上的短词（`11-28 盘中`）。 */
+  liveShort: string
   observedAt: string
   etfFlow: string
   chartWindow: string
@@ -351,7 +359,7 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
       <button type="button" className="mi-capital-conditions__daily-button"
         aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>{text.expandDaily}</button>
     </header>
-    <CapitalFlowLegend text={text} />
+    <CapitalFlowLegend text={rows.some((row) => row.live) ? text : { ...text, liveSeries: undefined }} />
     <CapitalFlowChart rows={rows} text={text} />
     <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={text} resolveText={resolveText} />
   </section>

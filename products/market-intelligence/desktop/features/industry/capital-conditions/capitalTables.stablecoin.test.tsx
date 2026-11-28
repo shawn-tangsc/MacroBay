@@ -58,7 +58,9 @@ describe('the stablecoin table shows the settled series', () => {
   it('names the row 稳定币 alone and still prints the as-of day (criterion 6)', () => {
     const markup = stableTable(stateWith([1, 7, 30]))
     // 行名只说「稳定币」：范围不在名字后面重复（用户 2026-11-26——「稳定币」本身就说明范围）。
-    expect(markup).not.toContain('（')
+    // 只看**行名**那一段：盘中那一行按界面设计 2026-11-28 的形态写成「盘中 $X（11-25）」，括号属于它。
+    const rowName = /<span class="mi-capital-conditions__asset-name">([\s\S]*?)<\/span>/.exec(markup)?.[1] ?? ''
+    expect(rowName).not.toContain('（')
     expect(markup).not.toContain('mi-capital-conditions__asset-scope')
     // 截至：与图末柱同一天的日期，写在行名下。
     expect(markup).toContain('截至 11-24')
@@ -81,16 +83,36 @@ describe('the stablecoin table shows the settled series', () => {
   it('prints the live supply under the row name, with its own day', () => {
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
     expect(markup).toContain('data-live-supply')
-    // 日期写在前面（用户 2026-11-28：「这里应该有当天的日期」）；11-25 是夹具的采集日。
-    expect(markup).toContain('11-25 盘中 $282.9B')
+    // 形态（界面设计 2026-11-28 签字）：金额在前、日期在括号里；11-25 是夹具的采集日。
+    expect(markup).toContain('盘中 $282.9B（11-25）')
     // 已结算的总供给那一格只放定稿数，不被盘中数掺进去。
     expect(markup).toContain('$243.1B')
     const supplyCell = /<td class="mi-capital-conditions__stable-supply">([\s\S]*?)<\/td>/.exec(markup)?.[1] ?? ''
     expect(supplyCell).not.toContain('282.9')
   })
 
+  it('names the base of the intraday comparison instead of leaving it to be guessed', () => {
+    // 1D 格写的是 11-24 的净流，读者一定会拿盘中那句去比——所以基数必须写成「昨日结算」。
+    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B', liveChangePercent: '+0.3%' })
+    expect(markup).toContain('盘中 $282.9B（11-25）· 较昨日结算 +0.3%')
+  })
+
+  it('omits the comparison entirely when the settled base is unavailable', () => {
+    // 拿不到昨日结算值就整段省略：不写 0、不写「—」。
+    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
+    expect(markup).not.toContain('较昨日结算')
+  })
+
   it('draws no live line when the source could not give one', () => {
     expect(stableTable(stateWith([1, 7, 30]))).not.toContain('data-live-supply')
+  })
+
+  it('puts the amount and its percentage on two lines, without brackets', () => {
+    // 同一格两行（界面设计 2026-11-28）：金额一行、百分比一行小字；括号去掉，符号与颜色已表达方向。
+    const markup = stableTable(stateWith([1, 7, 30]))
+    expect(markup).toContain('<span class="mi-capital-conditions__flow-main">+$511.4M</span>')
+    expect(markup).toContain('<span class="mi-capital-conditions__pct">+0.21%</span>')
+    expect(markup).not.toContain('(+0.21%)')
   })
 
   it('links each row name to its source page', () => {

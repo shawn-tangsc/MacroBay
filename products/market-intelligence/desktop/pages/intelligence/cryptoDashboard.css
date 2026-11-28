@@ -309,12 +309,6 @@
 .mi-capital-conditions__refresh { justify-self: start; }
 .mi-capital-conditions__refresh-error { color: var(--mi-dashboard-negative); font-size: 12px; }
 .mi-capital-conditions__etf-col-supply { width: 20%; }
-/* The stablecoin row is named by scope now ("稳定币（USDT + USDC）"), which does not fit the
-   fixed 26% column: `nowrap` pushed it over the numbers. Let this one table size its columns from
-   content — the name wraps inside its own column, the number cells stay `nowrap` and keep their
-   width. The ETF table below keeps the fixed layout: its row names are two words. */
-.mi-capital-conditions__stable-table { table-layout: auto; }
-.mi-capital-conditions__stable-table tbody th { white-space: normal; line-height: 1.25; }
 /* The scope reads as a footnote under the asset name: one size down, muted, and never broken
    across the brackets — each line stays whole so the numbers keep their column. */
 .mi-capital-conditions__asset-name { display: block; white-space: nowrap; }
@@ -324,11 +318,11 @@
 .mi-capital-conditions__asset-link:hover { text-decoration: underline; }
 .mi-capital-conditions__asset-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
 .mi-capital-conditions__asset-scope { display: block; color: var(--mi-dashboard-muted); font-size: 10px; font-weight: 400; white-space: nowrap; }
-.mi-capital-conditions__stable-table thead th,
-.mi-capital-conditions__stable-table tbody th,
-.mi-capital-conditions__stable-table tbody td { padding-top: 7px; padding-bottom: 6px; }
 .mi-capital-conditions__stable-supply { color: var(--mi-dashboard-text); font-size: 13px; font-weight: 600; }
-.mi-capital-conditions__pct { margin-left: 4px; font-size: 9px; font-weight: 400; }
+.mi-capital-conditions__flow-main { display: block; white-space: nowrap; }
+/* 一格两行（界面设计 2026-11-28）：金额在上、百分比在下，同一档小字与次要色。
+   字号沿用既有 9px（本文件与基线里本来就有这一条），不新造档位。 */
+.mi-capital-conditions__pct { display: block; color: var(--mi-dashboard-muted); font-size: 9px; font-weight: 400; }
 /* The dialog carries its own root class, not the card's: adding `.mi-capital-conditions` there
    would drag the card's grid layout in with it. Both scopes get the same direction colours. */
 :is(.mi-capital-conditions, .mi-capital-conditions__dialog) [data-flow-direction='inflow'] { color: var(--mi-dashboard-positive); }
@@ -341,6 +335,15 @@
 .mi-capital-conditions__etf-table tbody th { padding: 8px 0 6px; color: var(--mi-dashboard-text); font-size: 12px; font-weight: 600; text-align: left; white-space: nowrap; }
 .mi-capital-conditions__etf-table tbody td { padding: 8px 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; text-align: right; white-space: nowrap; }
 .mi-capital-conditions__etf-table tbody td.mi-capital-conditions__streak { font-family: inherit; font-size: 10px; }
+
+/* 稳定币表的覆盖**必须写在 `.etf-table` 之后**（界面设计 2026-11-28 定位）：两张表共用
+ * `mi-capital-conditions__etf-table` 这个类，同特异度按源码顺序定胜负，写在前面就会输给
+ * `table-layout: fixed`，三列被压成 18%，`nowrap` 的金额直接溢出压到隔壁格。 */
+.mi-capital-conditions__stable-table { table-layout: auto; }
+.mi-capital-conditions__stable-table tbody th { white-space: normal; line-height: 1.25; }
+.mi-capital-conditions__stable-table thead th,
+.mi-capital-conditions__stable-table tbody th,
+.mi-capital-conditions__stable-table tbody td { padding-top: 7px; padding-bottom: 6px; }
 .mi-capital-conditions__asset-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; }
 .mi-capital-conditions__asset-dot[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__asset-dot[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
@@ -385,6 +388,9 @@
 .mi-capital-conditions__chart-legend i[data-series='funds'] { background: var(--mi-dashboard-etf-funds); }
 .mi-capital-conditions__chart-legend i[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__chart-legend i[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
+/* 图例的第四项是**状态**不是序列：左边一条 1px 分隔线隔开，色块与图上同款空心。 */
+.mi-capital-conditions__chart-legend span[data-flow-legend='live'] { border-left: 1px solid var(--mi-dashboard-line); padding-left: 12px; }
+.mi-capital-conditions__chart-legend i[data-flow-live='true'] { background: transparent; border: 1px solid var(--mi-dashboard-etf-funds); box-sizing: border-box; }
 /* 与钟表卡同一条规矩：图里的提示框是 `position:absolute; z-index:3`，
    卡若不自建层叠上下文，它会跟就地渲染的抽屉（同为 3）比先后，可能压到抽屉上。
    `isolation: isolate` 只收口层级，不改尺寸颜色。 */
@@ -406,6 +412,15 @@
 .mi-capital-conditions__chart-day i[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__chart-day i[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
 .mi-capital-conditions__chart-day i[data-flow='outflow'] { opacity: .52; }
+/* 盘中那一根：**空心**（界面设计 2026-11-28）——填充透明、1px 描边取序列色、不走出流的 0.52。
+   边框算进 7px 宽度里（border-box），内孔还有 5px；min-height 抬到 4px，小值时空心也看得出。 */
+.mi-capital-conditions__chart-day i[data-flow-live='true'] {
+  background: transparent;
+  border: 1px solid var(--mi-dashboard-etf-funds);
+  box-sizing: border-box;
+  min-height: 4px;
+  opacity: 1;
+}
 .mi-capital-conditions__chart-crosshair { position: absolute; z-index: 2; background: color-mix(in srgb, var(--mi-dashboard-text) 48%, transparent); pointer-events: none; }
 .mi-capital-conditions__chart-crosshair[data-flow-crosshair='vertical'] { inset: 0 auto 0; width: 1px; }
 .mi-capital-conditions__chart-crosshair[data-flow-crosshair='horizontal'] { right: 0; left: 0; height: 1px; }

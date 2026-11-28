@@ -174,6 +174,13 @@ export type DashboardCapitalConditionsState =
        * 数时缺席——缺席就是「暂时拿不到」，不补 0，也不拿已结算的另三个数去凑。
        */
       liveTotalUsd?: string
+      /**
+       * 盘中总供给相对**最后一个已结算日**的变化（已格式化，带符号）。
+       *
+       * 读者要的是「现在比昨天贵了多少」：盘中数单独摆一行，没有对比就只剩一个孤零零的数。
+       * 只用于显示——盘中数**不参与**「数据是否变化」的判断（否则每 10 分钟弹一次通知）。
+       */
+      liveChangePercent?: string
       /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
       stablecoinSeries?: DashboardStablecoinSeries
       /** 老字段：窗口不足时缺席；卡片已改读 `stablecoinSeries`。 */
@@ -209,14 +216,19 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     // 窗口不足时那几项缺席：缺席就是「暂时读不到」，不填 0，也不因此判整卡不可用。
     if (!currentUsd) return { state: 'unavailable', reason: 'value-unformattable' }
     const liveTotalUsd = core.liveTotalUsd === undefined ? undefined : formatUsd(core.liveTotalUsd, false)
+    // 分母是最后一个**已结算**日的总供给（`currentUsd`）；分母为 0 或非显示值时不出这一句。
+    const liveChangePercent = core.liveTotalUsd === undefined || !(core.currentUsd > 0)
+      ? undefined
+      : formatPercent(((core.liveTotalUsd - core.currentUsd) / core.currentUsd) * 100)
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
-    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf)
+    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.liveTotalUsd)
     const stablecoinSeries = projectStablecoinSeries({ ...core, ...(dailyFlows ? { dailyFlows } : {}) })
     return {
       state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
       currentUsd,
       ...(liveTotalUsd === undefined ? {} : { liveTotalUsd }),
+      ...(liveChangePercent === undefined ? {} : { liveChangePercent }),
       ...(change1dUsd === undefined ? {} : { change1dUsd }),
       ...(change1dPercent === undefined ? {} : { change1dPercent }),
       ...(change7dUsd === undefined ? {} : { change7dUsd }),
@@ -294,7 +306,12 @@ function projectStablecoinSeries(core: {
   return { totalUsd, asOfDay, windows }
 }
 
-function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined, etf: DashboardEtfReading, asOf: string): DashboardFlowHistory | 'unavailable' {
+function projectFlowHistory(
+  stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined,
+  etf: DashboardEtfReading,
+  asOf: string,
+  liveTotalUsd?: number
+): DashboardFlowHistory | 'unavailable' {
   if (!stablecoinHistory) return 'unavailable'
   // 只有「快照根本读不到」才算取不到；缺一支只是那几天没有那一条线，横轴照常走，报 `not-yet`
   // 而不是 `unavailable`——那是「这几天的读数不够」，不是「读不到」。
@@ -309,11 +326,24 @@ function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[
   // 用户 2026-11-16：「如果当天无数据就不显示，仅当天，但是前一天前无论有没有数据都要展示」。
   // 所以窗口结束日 = 今天（今天真有数）或昨天（今天没数就不画今天这一格）；**窗口长度固定**，
   // 结束日往前退一天，历史那几天一格不少——缺数的那天是缺口，不是被删掉、也不是 0。
-  const hasToday = funds.has(today) || btc.has(today) || eth.has(today)
+  /**
+   * 今日盘中那根柱：盘中总供给 − 最后一个已结算日的总供给。
+   *
+   * 它只在今天**还没有**已结算行时出现（有就以已结算的为准，不画两根同一天的柱子）；
+   * 分母读不到（没有序列）就不画——宁缺一根，不给一个算不出来的数。
+   */
+  const settledLast = stablecoinHistory.at(-1)
+  const liveFlowUsd = liveTotalUsd !== undefined && settledLast !== undefined && settledLast.tradingDate < today &&
+    isDisplayNumber(liveTotalUsd) && isDisplayNumber(settledLast.totalUsd) && settledLast.totalUsd > 0
+    ? liveTotalUsd - settledLast.totalUsd
+    : undefined
+  const hasToday = funds.has(today) || btc.has(today) || eth.has(today) || liveFlowUsd !== undefined
   const windowEnd = hasToday ? today : previousFlowDate(today)
   const rows = recentFlowDates(windowEnd, dashboardCapitalConditionsPresentationPolicy.flowChart.defaultVisibleRows).map((tradingDate) => ({
     tradingDate,
     ...(funds.has(tradingDate) ? { funds: funds.get(tradingDate) as number } : {}),
+    // 盘中：只有稳定币一条，且明确标成未定稿（样式与图例据此区分）。
+    ...(tradingDate === today && liveFlowUsd !== undefined && !funds.has(today) ? { funds: liveFlowUsd, live: true as const } : {}),
     ...(btc.has(tradingDate) ? { btc: btc.get(tradingDate) as number } : {}),
     ...(eth.has(tradingDate) ? { eth: eth.get(tradingDate) as number } : {})
   }))

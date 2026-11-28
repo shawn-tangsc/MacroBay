@@ -219,6 +219,82 @@ describe('dashboard capital conditions model', () => {
     expect(result.flowHistory).toEqual({ state: 'not-yet', availableDays: 0 })
   })
 
+  /**
+   * 用户 2026-11-28：「要么直接显示实时数字和对比昨天的涨跌幅，要么就在图表上显示当天的」。
+   *
+   * 两句都落在这一笔：行内那格带「较昨日结算」的百分比；图上今天这一格画一根**盘中柱**
+   * （`live: true`，样式由图上换、不是第四条序列）。两者都必须只在今天**没有已结算读数**时出现。
+   */
+  it('compares the intraday total with the last settled day and says so by number', () => {
+    const result = projectDashboardCapitalConditionsSnapshot({
+      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd: 100_000_000_000, liveTotalUsd: 100_300_000_000,
+        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
+        dailyFlows: stablecoinRows()
+      }
+    }, asOf)
+    if (result.state !== 'available') throw new Error('expected safe state')
+    // 分母是最后一个已结算日的总供给：+$300M / $100B = +0.30%。
+    expect(result.liveChangePercent).toBe('+0.30%')
+  })
+
+  it('keeps the intraday comparison absent when there is no settled base to compare against', () => {
+    const result = projectDashboardCapitalConditionsSnapshot({
+      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd: 0, liveTotalUsd: 100_300_000_000,
+        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
+        dailyFlows: stablecoinRows()
+      }
+    }, asOf)
+    if (result.state !== 'available') throw new Error('expected safe state')
+    // 分母为 0：不出这一句（不写 0%、不写「—」）。
+    expect(result).not.toHaveProperty('liveChangePercent')
+  })
+
+  it('draws today as an intraday bar, marked as not final', () => {
+    const rows = stablecoinRows()
+    const last = rows.at(-1)!
+    const result = projectDashboardCapitalConditionsSnapshot({
+      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd: last.totalUsd, liveTotalUsd: last.totalUsd + 500_000_000,
+        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
+        dailyFlows: rows
+      }
+    }, asOf)
+    if (result.state !== 'available') throw new Error('expected an available state')
+    const history = result.flowHistory
+    if (history?.state !== 'available') throw new Error('expected a readable flow history')
+    const today = history.rows.at(-1)!
+    expect(today).toEqual({ tradingDate: '2026-08-18', funds: 500_000_000, live: true })
+    // 窗口照旧 7 格，只是结束日从昨天变成今天——不是多插一格。
+    expect(history.rows).toHaveLength(7)
+    // 已结算的那几天**不许**被标成盘中。
+    expect(history.rows.slice(0, -1).every((row) => row.live === undefined)).toBe(true)
+  })
+
+  it('falls back to the settled day when the intraday total is missing', () => {
+    const result = projectDashboardCapitalConditionsSnapshot({
+      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 254_900_000_000,
+        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
+        dailyFlows: stablecoinRows()
+      }
+    }, asOf)
+    if (result.state !== 'available') throw new Error('expected an available state')
+    const history = result.flowHistory
+    if (history?.state !== 'available') throw new Error('expected a readable flow history')
+    // 没有盘中数就不画今天：窗口仍结束在昨天，与用户 2026-11-16 那条口径一致。
+    expect(history.rows.at(-1)!.tradingDate).toBe('2026-08-17')
+    expect(history.rows.some((row) => row.live)).toBe(false)
+  })
+
   it('keeps the flow unknown when the stablecoin daily history is missing altogether', () => {
     const result = projectDashboardCapitalConditionsSnapshot({
       state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),

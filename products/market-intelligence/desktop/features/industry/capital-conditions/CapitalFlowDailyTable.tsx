@@ -9,6 +9,10 @@ type DailyTableText = FlowAccessibleText & {
   dailyCaption: string
   dailyUnits: string
   dateColumn: string
+  /** 「盘中·未定稿」：今天那行不是结算值。 */
+  liveMark: string
+  /** 日期后面的短词（`11-28 盘中`）。 */
+  liveShort: string
 }
 
 /**
@@ -44,7 +48,11 @@ export function CapitalFlowDailyTable({ rows, text }: Readonly<{
         <tbody>
           {rows.map((row) => (
             <tr key={row.tradingDate}>
-              <th scope="row" data-trading-date={row.tradingDate}>{shortFlowDate(row.tradingDate)}</th>
+              <th scope="row" data-trading-date={row.tradingDate} data-flow-live={row.live ? 'true' : undefined}>
+                {shortFlowDate(row.tradingDate)}
+                {/* 图上有的，读屏那份也要有：日期写「11-28 盘中」，纯文字，不套药丸。 */}
+                {row.live ? <span className="mi-capital-conditions__daily-live-mark" aria-label={text.liveMark}> {text.liveShort}</span> : null}
+              </th>
               <DailyCell value={row.funds} text={text} />
               <DailyCell value={row.btc} text={text} />
               <DailyCell value={row.eth} text={text} />

@@ -48,8 +48,10 @@ export type CapitalTableText = Readonly<{
   etfComparisonLagging: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
   rowSourceLinkAria: string
-  /** 盘中那一行（`{day}` 是哪天、`{value}` 是在途总供给）：日期写在前面，读者要知道这是今天的数。 */
+  /** 盘中那一行（`{day}` 是哪天、`{value}` 是在途总供给）：日期写在括号里，读者要知道这是今天的数。 */
   liveTotal: string
+  /** 盘中那一行带对比（`{change}` 是相对最后一个已结算日的变化，已带符号）。 */
+  liveTotalChange: string
 }>
 
 /**
@@ -95,7 +97,10 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
     return window === undefined
       ? <td data-window-insufficient="true">{insufficient}</td>
       : <td data-flow-direction={flowDirection(window.flow)}>
-        {window.flow}<span className="mi-capital-conditions__pct">({window.percent})</span>
+        {/* 主数字与「较前值」分两行（用户 2026-11-28：四格挤在一起）：一行只放一个数，
+            窄容器里也不会把金额、括号和百分比压成一团。 */}
+        <span className="mi-capital-conditions__flow-main">{window.flow}</span>
+        <span className="mi-capital-conditions__pct">{window.percent}</span>
       </td>
   }
   // 状态行只有一处：这一格没启用（**没有动作**，动作在标题行）> 整卡读不到（带动作）。
@@ -154,7 +159,13 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
           {/* 盘中那一格总供给：写清是**哪一天**的在途数（用户 2026-11-28：「这里应该有当天的日期」），
               也不再挤进「总供给」那一格（那一格放的是已结算的数）。 */}
-          {liveTotalUsd === undefined || liveDay === undefined ? null : <span className="mi-capital-conditions__live-supply" data-live-supply>{format(text.liveTotal, { day: liveDay.slice(5), value: liveTotalUsd })}</span>}
+          {liveTotalUsd === undefined || liveDay === undefined
+            ? null
+            : <span className="mi-capital-conditions__live-supply" data-live-supply>
+              {state?.liveChangePercent === undefined
+                ? format(text.liveTotal, { day: liveDay.slice(5), value: liveTotalUsd })
+                : format(text.liveTotalChange, { day: liveDay.slice(5), value: liveTotalUsd, change: state.liveChangePercent })}
+            </span>}
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。
