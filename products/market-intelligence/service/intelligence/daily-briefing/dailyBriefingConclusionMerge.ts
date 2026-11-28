@@ -14,6 +14,24 @@ import { briefingConclusionBasis } from './dailyBriefingConclusionValidation'
  *
  * 返回 `undefined` 表示这一期没有要替换的结论，调用点保持原样。
  */
+/**
+ * 「方向变没变」的**唯一判据**（2026-11-28 用户报的「由偏空转为偏空」）：
+ *
+ * - 两侧都有方向、且不相等 → 变了；
+ * - 相等 → 没变；
+ * - 任一侧没有方向（上一版没结论）→ **不算变**：说「由 X 转为 Y」时 X 无从谈起，
+ *   界面会退化成「由偏空转为偏空」这种同义反复。
+ *
+ * 模型自己写的那句「方向由…转为…」（`synthesis.regimeChange`）不参与这个判断，也不许印出来。
+ */
+export function directionChangeOf(
+  previousDirection: string | undefined,
+  direction: string | undefined
+): Readonly<{ directionChanged: boolean }> {
+  if (previousDirection === undefined || direction === undefined) return Object.freeze({ directionChanged: false })
+  return Object.freeze({ directionChanged: previousDirection !== direction })
+}
+
 export function mergeEditorialConclusion(input: Readonly<{
   conclusion?: BriefingConclusion
   synthesis?: BriefingConclusionSynthesis

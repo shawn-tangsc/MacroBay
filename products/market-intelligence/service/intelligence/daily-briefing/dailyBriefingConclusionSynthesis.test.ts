@@ -4,6 +4,7 @@ import type { BriefingConclusionSynthesis, BriefingPriorConclusion, DailyBriefin
 import { applyDailyBriefingEditorial, validateDailyBriefingEditorial } from './dailyBriefingValidation'
 import { briefingConclusionBasis, validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
 import { briefingEditionRowIds } from './dailyBriefingEditionSet'
+import { directionChangeOf } from './dailyBriefingConclusionMerge'
 import { validateEditorialForPeriod } from './dailyBriefingPeriodFactsValidation'
 import { repairPromptFor } from './dailyBriefingPrompt'
 
@@ -133,6 +134,63 @@ describe('daily briefing conclusion synthesis', () => {
     const validation = validateEditorialForPeriod(document(), editorial(synthesis()), 'zh-CN', [], [bearishPrior()], factDirection('bearish', shorter))
     expect(validation).toMatchObject({ ok: false, failureCode: 'row-set-mismatch' })
     if (!validation.ok) expect(validation.detail).toBeUndefined()
+  })
+
+  it('drops the model\'s own "direction changed" sentence when the structured comparison says it did not', () => {
+    /* 2026-11-28 那版：头部「由偏空转为偏空」、结论「方向由区间转为偏空」——同一件事两处各说一遍。
+       方向变化只准由 `comparison` 说；模型写的那句在没变时一律不收。 */
+    const unchanged: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-10-29', directionChanged: false, previousDirection: 'bearish' }
+    }
+    const validation = validateDailyBriefingEditorial(
+      editorial(synthesis({ regimeChange: '方向由区间转为偏空' })), unchanged, 'zh-CN', [], [bearishPrior()]
+    )
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(unchanged, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    // 空标记 → 界面不显示「判断有变」，也不可能印出「由偏空转为偏空」。
+    expect(applied.conclusion?.synthesisDetail?.regimeChange).toBe('')
+  })
+
+  it('never prints the model\'s own direction-change wording, even when the direction did change', () => {
+    const changed: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-10-29', directionChanged: true, previousDirection: 'range' }
+    }
+    const validation = validateDailyBriefingEditorial(
+      editorial(synthesis({ regimeChange: 'ETF 流出加速，方向由震荡转为偏空' })), changed, 'zh-CN', [], [bearishPrior()]
+    )
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(changed, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    /* 变了也不收它的措辞：页头已经有「由 X 转为 Y」，同一件事只由结构化那一处说。 */
+    expect(applied.conclusion?.synthesisDetail?.regimeChange).toBe('')
+    expect(applied.comparison?.directionChanged).toBe(true)
+  })
+
+  it('A→A 不许出现：合成之后按最终方向重算，构建期那张 comparison 说了不算', () => {
+    // 2026-11-28 的真实现象：构建期 comparison 拿分析那份方向比（range → bearish，说「变了」），
+    // 编辑随后把方向换成合成给的 bearish，于是页头印出「由偏空转为偏空」。
+    const stale: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-11-29', directionChanged: true, previousDirection: 'bearish' }
+    }
+    const validation = validateDailyBriefingEditorial(editorial(synthesis()), stale, 'zh-CN', [], [bearishPrior()])
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(stale, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    // 上一版偏空、这一版也是偏空 → 没变。
+    expect(applied.conclusion?.direction).toBe('bearish')
+    expect(applied.comparison?.directionChanged).toBe(false)
+    expect(applied.comparison?.previousDirection).toBe('bearish')
+  })
+
+  it('方向真的变了才说变；任一侧没有方向也不算变', () => {
+    expect(directionChangeOf('bearish', 'bearish').directionChanged).toBe(false)
+    expect(directionChangeOf('range', 'bearish').directionChanged).toBe(true)
+    expect(directionChangeOf(undefined, 'bearish').directionChanged).toBe(false)
+    expect(directionChangeOf('bearish', undefined).directionChanged).toBe(false)
   })
 
   it('keeps the single fact-layer conclusion as a marked fallback when there are no priors', () => {

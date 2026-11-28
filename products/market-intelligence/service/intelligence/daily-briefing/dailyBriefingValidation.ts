@@ -25,7 +25,7 @@ import {
 } from './dailyBriefingDataSelection'
 import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
 import { validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
-import { mergeEditorialConclusion } from './dailyBriefingConclusionMerge'
+import { settleEditorialMerged } from './dailyBriefingDirectionSettlement'
 import { failAll, type DailyBriefingValidationFailureEntry, type DailyBriefingValidationFailureResult } from './dailyBriefingValidationFailures'
 import { editorialProse } from './dailyBriefingValidationProse'
 import { validatedNextFocus } from './dailyBriefingNextFocusValidation'
@@ -345,14 +345,14 @@ export function applyDailyBriefingEditorial(
       ? Object.freeze({ ...document.next.focus, why: editorial.nextFocus.why, watch: editorial.nextFocus.watch })
       : document.next.focus
     : document.next.focus
-  const mergedConclusion = mergeEditorialConclusion({
-    ...(document.conclusion ? { conclusion: document.conclusion } : {}),
+  const settled = settleEditorialMerged({
+    document, priorConclusions,
     ...(editorial.conclusionSynthesis ? { synthesis: editorial.conclusionSynthesis } : {}),
-    ...(editorial.conclusionTranslation ? { translation: editorial.conclusionTranslation } : {}),
-    priorConclusions
+    ...(editorial.conclusionTranslation ? { translation: editorial.conclusionTranslation } : {})
   })
   return Object.freeze({
     ...document,
+    ...(settled.comparison === undefined ? {} : { comparison: settled.comparison }),
     ...(editorial.nextFocus ? { next: Object.freeze({ ...document.next, items: Object.freeze(nextItems), ...(focus ? { focus } : {}) }) } : {}),
     lede: Object.freeze({
       source: 'agent' as const,
@@ -384,7 +384,7 @@ export function applyDailyBriefingEditorial(
         ...(editorial.invalidationNote ? { invalidationNote: editorial.invalidationNote } : {})
       })
     } : {}),
-    ...(mergedConclusion ? { conclusion: mergedConclusion } : {}),
+    ...(settled.conclusion ? { conclusion: settled.conclusion } : {}),
     citations: Object.freeze(citations),
     provenance: Object.freeze({
       ...document.provenance,
