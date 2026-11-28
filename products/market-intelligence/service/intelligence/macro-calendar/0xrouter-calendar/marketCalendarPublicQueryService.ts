@@ -246,8 +246,7 @@ export function createMarketCalendarPublicQueryService(deps: {
       event: result as MarketCalendarEvent,
       identity,
       lookup: deps.readStandardProjection,
-      ...(deps.valueOverrides === undefined ? {} : { valueOverrides: deps.valueOverrides }),
-      asOf
+      ...(deps.valueOverrides === undefined ? {} : { manual: { overrides: deps.valueOverrides, asOf } })
     })
     if (!isMarketCalendarEvent(projected)) throw new Error('projection-unavailable')
     return projected

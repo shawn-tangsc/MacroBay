@@ -61,17 +61,18 @@ export function projectStandardValues(input: Readonly<{
   identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }> | undefined
   lookup: StandardProjectionLookup | undefined
   /**
-   * 读者自己填的「市场预期 / 公布值」与这次查询的瞬间。**这是市场面唯一的生效点**（官方视图不套用：
-   * 那是官方发布值）。身份键用三段组，换源、换描述符、切语言、重排期都不会失联。
+   * 读者自己填的「市场预期 / 公布值」+ 这次查询的瞬间：**两个一起给、或者都不给**。
+   *
+   * 拆成两个可选参数时，「传了覆盖却忘了给时刻」会静默跳过覆盖——铅笔存了值、界面不显示，
+   * 而且没有任何报错。合成一个对象之后，那个错误在编译期就过不去。
    */
-  valueOverrides?: MacroCalendarValueOverrides
-  asOf?: string
+  manual?: Readonly<{ overrides: MacroCalendarValueOverrides; asOf: string }>
 }>): MarketCalendarEvent {
-  const { event, identity, lookup } = input
-  const readerValues = input.valueOverrides === undefined || identity === undefined || input.asOf === undefined
+  const { event, identity, lookup, manual } = input
+  const readerValues = manual === undefined || identity === undefined
     ? undefined
-    : input.valueOverrides.get(calendarValueKey(identity) ?? '')
-  return withStandardValues(event, identity, lookup, readerValues, input.asOf)
+    : manual.overrides.get(calendarValueKey(identity) ?? '')
+  return withStandardValues(event, identity, lookup, readerValues, manual?.asOf)
 }
 
 function withStandardValues(

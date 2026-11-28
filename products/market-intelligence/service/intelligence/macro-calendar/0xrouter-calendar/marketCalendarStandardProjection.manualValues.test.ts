@@ -42,7 +42,7 @@ function overridesOf(rows: readonly { key: string; actual?: string; consensus?: 
 describe('the reader\'s own values on the market projection', () => {
   it('wins over the standard row and says which side is the reader\'s', () => {
     const projected = projectStandardValues({
-      event: event(), identity, lookup: () => standard(true), valueOverrides: overridesOf([{ key: 'US|CORE_CPI|2026-M09', actual: '3.5%', consensus: '3.4%' }]), asOf
+      event: event(), identity, lookup: () => standard(true), manual: { overrides: overridesOf([{ key: 'US|CORE_CPI|2026-M09', actual: '3.5%', consensus: '3.4%' }]), asOf }
     })
 
     expect(projected.providerActual).toEqual({ displayValue: '3.5%' })
@@ -55,23 +55,23 @@ describe('the reader\'s own values on the market projection', () => {
   it('finds the same note after the feed, the descriptor or the interface language changed', () => {
     // 同一期次、换了源与语言：三段组没变，所以覆盖照样命中（这正是 v1 会失败的那条）。
     const overrides = overridesOf([{ key: 'US|CORE_CPI|2026-M09', actual: '3.5%' }])
-    const narwhal = projectStandardValues({ event: event(), identity, lookup: () => standard(true), valueOverrides: overrides, asOf })
+    const narwhal = projectStandardValues({ event: event(), identity, lookup: () => standard(true), manual: { overrides, asOf } })
     const zeroXRouter = projectStandardValues({
       event: event({ source: '0xRouter', observationKey: JSON.stringify(['0xrouter', 'x', 'en', '["US|CORE_CPI|2026-M09",7]']) }),
-      identity, lookup: () => standard(true), valueOverrides: overrides, asOf
+      identity, lookup: () => standard(true), manual: { overrides, asOf }
     })
 
     expect(narwhal.valueSources?.actual).toBe('manual')
     expect(zeroXRouter.valueSources?.actual).toBe('manual')
     // 语言只影响页面的 locale（不在事件上），这里用标题差异代表另一种语言，身份不变。
-    const english = projectStandardValues({ event: event({ title: 'US Core CPI YoY' }), identity, lookup: () => standard(true), valueOverrides: overrides, asOf })
+    const english = projectStandardValues({ event: event({ title: 'US Core CPI YoY' }), identity, lookup: () => standard(true), manual: { overrides, asOf } })
     expect(english.valueSources?.actual).toBe('manual')
   })
 
   it('ignores a note stored under the observation key, so two keys cannot both live', () => {
     const projected = projectStandardValues({
       event: event(), identity, lookup: () => standard(true),
-      valueOverrides: overridesOf([{ key: event().observationKey!, actual: '3.5%' }]), asOf
+      manual: { overrides: overridesOf([{ key: event().observationKey!, actual: '3.5%' }]), asOf }
     })
 
     expect(projected.providerActual).toEqual({ displayValue: '3.1%' })
@@ -81,7 +81,7 @@ describe('the reader\'s own values on the market projection', () => {
   it('ignores a note written after the instant being read', () => {
     const projected = projectStandardValues({
       event: event(), identity, lookup: () => standard(true),
-      valueOverrides: overridesOf([{ key: 'US|CORE_CPI|2026-M09', actual: '3.5%' }]), asOf: '2026-11-28T03:00:00.000Z'
+      manual: { overrides: overridesOf([{ key: 'US|CORE_CPI|2026-M09', actual: '3.5%' }]), asOf: '2026-11-28T03:00:00.000Z' }
     })
 
     expect(projected.providerActual).toEqual({ displayValue: '3.1%' })
@@ -96,7 +96,7 @@ describe('the reader\'s own values on the market projection', () => {
   })
 
   it('keeps the page row byte-identical when nobody entered anything', () => {
-    const projected = projectStandardValues({ event: event(), identity, lookup: () => standard(true), valueOverrides: overridesOf([]), asOf })
+    const projected = projectStandardValues({ event: event(), identity, lookup: () => standard(true), manual: { overrides: overridesOf([]), asOf } })
 
     expect(projected).not.toHaveProperty('valueSources')
     expect(projected.providerActual).toEqual({ displayValue: '3.1%' })
