@@ -14,7 +14,7 @@ afterEach(() => databases.splice(0).forEach(db => db.close()))
 const identity = { countryCode: 'FR', metricKey: 'FR.CONSUMER_PRICE.NONE.MOM', periodKey: '2026-11' }
 
 /** 建一份标准表夹具；`column: 'missing'` 用老结构（没有 `source_provider_id` 这一列）。 */
-function database(options: Readonly<{ providerId?: string | number | null; column?: 'missing' | 'present' }> = {}): DatabaseSync {
+function database(options: Readonly<{ providers?: readonly string[]; badProviders?: string; column?: 'missing' | 'present' }> = {}): DatabaseSync {
   const db = new DatabaseSync(':memory:')
   databases.push(db)
   if (options.column === 'missing') {
@@ -25,9 +25,13 @@ function database(options: Readonly<{ providerId?: string | number | null; colum
     return db
   }
   db.exec(`create table mi_calendar_events (country_code text not null, metric_key text not null, period_key text not null,
-    scheduled_date text not null, values_json text not null, observed_at text not null, source_provider_id not null)`)
-  db.prepare('insert into mi_calendar_events values (?,?,?,?,?,?,?)')
-      .run('FR', identity.metricKey, identity.periodKey, '2026-11-27', JSON.stringify({ consensus: '-0.4%', previous: '0.4%', actual: '0.1%' }), '2026-11-27T08:10:00.000Z', options.providerId ?? null)
+    scheduled_date text not null, values_json text not null, observed_at text not null,
+    source_provider_id text not null, value_source_providers text not null)`)
+  const providers = options.providers ?? []
+  db.prepare('insert into mi_calendar_events values (?,?,?,?,?,?,?,?)')
+    .run('FR', identity.metricKey, identity.periodKey, '2026-11-27',
+      JSON.stringify({ consensus: '-0.4%', previous: '0.4%', actual: '0.1%' }), '2026-11-27T08:10:00.000Z',
+      providers[0] ?? 'unknown', options.badProviders ?? JSON.stringify(providers))
   return db
 }
 
@@ -41,31 +45,32 @@ function project(db: DatabaseSync) {
   return projectStandardValues({ event: observed(), identity, lookup: (input) => readStandardProjectionFrom(db, input) })
 }
 
-it('reads an official feed id from a real row and marks the row verified', () => {
-  const projected = project(database({ providerId: 'macro-calendar-bls' }))
+it('reads an official provider set from a real row and marks the row verified', () => {
+  const projected = project(database({ providers: ['macro-calendar-bls'] }))
   expect(projected.providerActual).toEqual({ displayValue: '0.1%' })
   expect(projected.sourceObservedAt).toBe('2026-11-27T08:10:00.000Z')
   expect(projected.coverage).toBe('available')
 })
 
-it('reads a market-written row from a real row and keeps the verification marker', () => {
-  for (const providerId of ['narwhal', '0xrouter']) {
-    const projected = project(database({ providerId }))
-    expect(projected.providerActual, providerId).toEqual({ displayValue: '0.1%' })
-    expect(projected.coverage, providerId).toBe('observed-unverified')
+it('keeps the marker when a market source is anywhere in the provider set', () => {
+  for (const providers of [['narwhal'], ['0xrouter'], ['macro-calendar-bls', 'narwhal']]) {
+    const projected = project(database({ providers }))
+    expect(projected.providerActual, providers.join(',')).toEqual({ displayValue: '0.1%' })
+    expect(projected.coverage, providers.join(',')).toBe('observed-unverified')
   }
 })
 
-it('treats an empty provider id as "we cannot tell who wrote it", not as official', () => {
-  const projected = project(database({ providerId: '' }))
+it('keeps the observation coverage when the provider set is empty', () => {
+  const projected = project(database({ providers: [] }))
   expect(projected.providerActual).toEqual({ displayValue: '0.1%' })
   expect(projected.coverage).toBe('observed-unverified')
 })
 
-it('treats a non-string provider id the same way, instead of throwing', () => {
-  const projected = project(database({ providerId: 42 }))
-  expect(projected.providerActual).toEqual({ displayValue: '0.1%' })
-  expect(projected.coverage).toBe('observed-unverified')
+it('throws when the provider set column holds something that is not a JSON array of ids', () => {
+  expect(() => readStandardProjectionFrom(database({ providers: ['narwhal'], badProviders: 'narwhal' }), identity))
+    .toThrow(StandardProjectionReadError)
+  expect(() => readStandardProjectionFrom(database({ providers: ['narwhal'], badProviders: '{"a":1}' }), identity))
+    .toThrow(StandardProjectionReadError)
 })
 
 /**

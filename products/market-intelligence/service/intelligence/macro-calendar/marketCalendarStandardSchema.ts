@@ -221,7 +221,11 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
       set value_source_providers = json_array(source_provider_id)
       where (value_source_providers is null or value_source_providers = '[]') and source_provider_id is not null`)
   }
-  database.exec('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
+  // 版本号只在真的有那张台账表时戳（`macroCalendarSchema` 建的）；这一段也会被只建标准表的
+  // 夹具直接调用，那时**跳过**——加列本身幂等，与这个文件里其它「加列型」迁移一致。
+  if (database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_migrations'").get() !== undefined) {
+    database.exec('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
+  }
   // 存量回填一次：老行的 value_state 是空的，空着会让视图把它们当「没值」折掉。
   database.exec(`update ${eventsTable}
     set value_state = case when values_json = '{}' then 'missing' else 'present' end
