@@ -418,12 +418,76 @@ describe('daily briefing document', () => {
     expect(document.news.macroCandidates).toHaveLength(6)
     // 不再截断：AI 判定有用的全部显示（用户 2026-11-06），没有"另 N 条未列出"这回事。
     expect(document.news.macro).toHaveLength(6)
-    // 确定性兜底（最大意外值）仍排第一，其余按候选顺序。
+    // 排序口径（架构师 2026-11-28）：整栏按 `scheduledAt` 降序，时刻列单调不增。
+    // 这里 EVENT_5 排第一是因为它时刻最晚，不再是因为它惊讶值最大——那正是这条要改的东西。
+    const times = document.news.macro.map((item) => item.scheduledAt)
+    expect(times).toEqual([...times].sort((left, right) => right.localeCompare(left)))
     expect(document.news.macro[0]?.eventKey).toBe('US.EVENT_5')
+    // 兜底那条即使惊讶值最大，也不再被提到最前面（它本来就在候选里）。
+    expect(document.news.macro.map((item) => item.eventKey)).toContain('US.EVENT_5')
   })
 
   // 用户 2026-11-06：「所有央行活动和金融事件，暂时都不要显示在 24h 宏观事件里面」。
   // 按**类别**判，不按"有没有值"判——以后补上数值也不许自己冒出来；经济数据照常显示。
+  it('这一栏按时间轴排：混排时刻单调不增，期权到期也按自己的时刻落位', () => {
+    const events = [
+      // 08:00 的到期、09:30 与 12:00 的两条发布：三种行都进这一栏，顺序只由时刻决定。
+      {
+        eventKey: 'evt.options-expiry', title: 'BTC/ETH 期权月度到期', metricKey: 'evt.options-expiry',
+        category: 'financial-event' as const, countryCode: 'GLB', importance: 'high' as const,
+        lifecycleState: 'scheduled' as const, scheduledAt: '2026-10-29T08:00:00.000Z',
+        surprise: { direction: 'consensus-unavailable' as const }
+      },
+      {
+        eventKey: 'US.A', title: 'A', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T09:30:00.000Z',
+        actual: '1.0%', previous: '0.9%', consensus: '1.0%',
+        surprise: { direction: 'inline' as const, value: 0, unit: 'pp' as const }
+      },
+      {
+        eventKey: 'US.B', title: 'B', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T12:00:00.000Z',
+        actual: '2.0%', previous: '1.0%', consensus: '1.2%',
+        surprise: { direction: 'beat' as const, value: 0.8, unit: 'pp' as const }
+      }
+    ]
+    const document = buildDailyBriefingDocument({
+      packet: packet({ calendar: { state: 'available', events } }),
+      date: '2026-10-30'
+    })
+    const times = document.news.macro.map((item) => item.scheduledAt)
+    expect(times).toEqual(['2026-10-29T12:00:00.000Z', '2026-10-29T09:30:00.000Z', '2026-10-29T08:00:00.000Z'])
+    // 惊讶值最大的 B 排第一是因为它时刻最晚；换成惊讶排序它仍第一，但 A 与到期行的先后会乱。
+    expect(times.every((value, index) => index === 0 || times[index - 1]! >= value)).toBe(true)
+    expect(document.news.macro.map((item) => item.eventKey)).toContain('evt.options-expiry')
+  })
+
+  it('兜底那条「必须在列」与「排第几」是两件事：时刻最早也照样在列，只是排最后', () => {
+    const events = [
+      {
+        eventKey: 'US.BIG', title: 'big surprise', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T02:00:00.000Z',
+        actual: '9.0%', previous: '1.0%', consensus: '1.0%',
+        surprise: { direction: 'beat' as const, value: 8, unit: 'pp' as const }
+      },
+      {
+        eventKey: 'US.SMALL', title: 'small', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T12:00:00.000Z',
+        actual: '1.0%', previous: '1.0%', consensus: '1.0%',
+        surprise: { direction: 'inline' as const, value: 0, unit: 'pp' as const }
+      }
+    ]
+    const document = buildDailyBriefingDocument({
+      packet: packet({ calendar: { state: 'available', events } }),
+      date: '2026-10-30'
+    })
+    const ids = document.news.macro.map((item) => item.eventKey)
+    // 入选：兜底那条（惊讶最大）必须在列。
+    expect(ids).toContain('US.BIG')
+    // 顺序：它时刻最早，所以排最后——不再因为「兜底」被提到最前。
+    expect(ids).toEqual(['US.SMALL', 'US.BIG'])
+  })
+
   it('keeps central-bank and financial events out of the 24h macro block, and economic data in', () => {
     const base = (eventKey: string, category: 'economic-indicator' | 'financial-event' | 'central-bank-activity') => ({
       eventKey, title: eventKey, scheduledAt: '2026-10-29T12:30:00.000Z', importance: 'high' as const,
