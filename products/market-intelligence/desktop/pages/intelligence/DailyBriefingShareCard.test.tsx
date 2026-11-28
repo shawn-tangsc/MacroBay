@@ -556,17 +556,19 @@ describe('daily brief share card in English', () => {
     expect(summary.match(/Stablecoin contraction pulls bids away\./g)).toHaveLength(1)
   })
 
-  it('marks a changed call with a chip and hides the no-change sentinel', async () => {
-    const changed = await render(withForecast())
-    const chip = changed.querySelector('[data-regime-change="true"]')
-    expect(chip?.textContent).toBe(text.conclusion.regimeChanged)
-    // What changed is on the poster now. It used to be a `title` plus an `aria-label`: the pointer
-    // got the sentence, sighted keyboard readers got a chip, and the exported image carried neither.
-    expect(chip?.getAttribute('title')).toBeNull()
-    expect(chip?.nextElementSibling?.textContent).toBe(`${text.labelSeparator}方向由持平转为偏空`)
+  it('模型写的「方向变了」一律不印：那一句只由结构化 comparison 说', async () => {
+    // 2026-11-28 那版：页头印「由偏空转为偏空」、结论又印「方向由区间转为偏空」——同一件事
+    // 两处说法，起点还不一样。现在模型那句中 `synthesis.regimeChange` 不进版面，
+    // 方向变化只在页头那行由 `comparison` 说。
+    const changed = await render(withForecast({ regimeChange: '方向由持平转为偏空' }))
+    expect(changed.querySelector('[data-regime-change="true"]')).toBeNull()
+    expect(changed.textContent ?? '').not.toContain('方向由持平转为偏空')
+    // 摘要本身还在（只删那一句，不删结论）。
+    expect(changed.querySelector('.mi-brief-poster__summary')?.textContent ?? '')
+      .toContain('Stablecoin contraction pulls bids away.')
 
     const unchanged = await render(withForecast({ regimeChange: '无重要变化' }))
-    expect(unchanged.querySelector('[data-regime-change="true"]')).toBeNull()
+    expect(unchanged.textContent ?? '').not.toContain('无重要变化')
   })
 
   it('states whether the earlier read held as one line', async () => {

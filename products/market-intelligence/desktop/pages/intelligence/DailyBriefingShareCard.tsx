@@ -73,7 +73,6 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
   // catalysts and the overturn threshold; they are rendered under the conclusion, not repeated here.
   const synthesis = conclusion?.synthesisDetail
   const standing = conclusion && synthesis ? basisStanding(synthesis, text) : undefined
-  const regimeMarker = synthesis ? regimeChangeMarker(synthesis.regimeChange) : undefined
   const hasBasis = Boolean(conclusion && (conclusion.conditions.length > 0 || conclusion.counterEvidence.length > 0 || standing))
   const keyIds = ['btc', 'eth', 'stablecoin', 'etf-btc'] as const
   const keyRows = keyIds.flatMap((id) => {
@@ -190,7 +189,9 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
 
     {conclusion ? <section className="mi-brief-poster__conclusion">
       <h2>{text.sections.conclusion}</h2>
-        <p className="mi-brief-poster__summary"><span className="mi-brief-poster__direction" data-direction={conclusion.direction}>{localizedDirectionTerm(conclusion.direction, locale)}</span>{regimeMarker ? <><span className="mi-brief-poster__regime" data-regime-change="true">{text.conclusion.regimeChanged}</span><span>{text.labelSeparator}{regimeMarker.title}</span></> : null}{conclusion.summary}</p>
+        {/* 「方向变没变」只由结构化 comparison 说（页头那行），**模型写的 `regimeChange` 不印**：
+            它是同一件事的第二处说法，2026-11-28 那版就印成了「由偏空转为偏空」。 */}
+        <p className="mi-brief-poster__summary"><span className="mi-brief-poster__direction" data-direction={conclusion.direction}>{localizedDirectionTerm(conclusion.direction, locale)}</span>{conclusion.summary}</p>
         {conclusion.translation ? <p className="mi-brief-poster__translation">{text.translated} · {conclusion.translation}</p> : null}
         {synthesis ? <div className="mi-brief-poster__forward">
           <p className="mi-brief-poster__outlook"><span className="mi-brief-poster__forward-label">{text.conclusion.outlook}</span>{synthesis.outlook}</p>
@@ -304,14 +305,16 @@ function releaseStamp(
 function comparisonText(doc: DailyBriefingDocument, text: DailyBriefingText, locale: 'zh-CN' | 'en-US'): string {
   const comparison = doc.comparison
   if (!comparison) return ''
-  const parts = [comparison.directionChanged
-    ? text.comparison.directionChanged.replace('{from}', localizedDirectionTerm(comparison.previousDirection ?? doc.conclusion?.direction ?? 'undecided', locale)).replace('{to}', localizedDirectionTerm(doc.conclusion?.direction ?? 'undecided', locale))
-    : text.comparison.sameDirection]
-  if (comparison.fundingBtcDelta !== undefined) parts.push(text.comparison.funding.replace('{value}', `${comparison.fundingBtcDelta >= 0 ? '+' : ''}${comparison.fundingBtcDelta.toFixed(4)}pp`))
-  if (comparison.stablecoinDelta !== undefined) parts.push(text.comparison.stablecoin.replace('{value}', formatBriefingValue({ number: comparison.stablecoinDelta, format: 'flow-usd' }, '—', locale)))
-  if (comparison.etfBtcDelta !== undefined) parts.push(text.comparison.etf.replace('{value}', formatBriefingValue({ number: comparison.etfBtcDelta, format: 'flow-usd' }, '—', locale)))
-  if (comparison.newMacroEvents) parts.push(text.comparison.newMacro.replace('{count}', String(comparison.newMacroEvents)))
-  return `${text.comparison.label} · ${parts.join(' · ')}`
+  /* 这一行只说**方向**（用户 2026-11-28 定）：费率、稳定币、ETF 三个数删掉——流量做差没有信息量，
+     稳定币那两套算法还会打架；这些数的现值正文表里已经有了。没变写「维持 偏空」，
+     变了才写「由 X 转为 Y」，不许出现「由 A 转为 A」。 */
+  const direction = localizedDirectionTerm(doc.conclusion?.direction ?? 'undecided', locale)
+  const directionPart = comparison.directionChanged
+    ? text.comparison.directionChanged
+        .replace('{from}', localizedDirectionTerm(comparison.previousDirection ?? doc.conclusion?.direction ?? 'undecided', locale))
+        .replace('{to}', direction)
+    : text.comparison.sameDirection.replace('{direction}', direction)
+  return `${text.comparison.label} · ${directionPart}`
 }
 
 function macroCountry(item: DailyBriefingDocument['news']['macro'][number], text: DailyBriefingText): string {
@@ -417,17 +420,6 @@ function macroTime(value: string, formatTime: (value: string, precision: 'minute
 function clockWithZone(value: string, formatTime: (value: string, precision: 'minute') => string): string {
   const [date, time, ...zone] = formatTime(value, 'minute').split(' ')
   return `${date}\n${[time, ...zone].filter(Boolean).join(' ')}`
-}
-
-/**
- * The call-changing marker. The model writes the no-change sentinel when nothing moved, and a chip
- * that always says "view changed" is worse than no chip, so the sentinel renders nothing.
- */
-function regimeChangeMarker(value: string): Readonly<{ title: string }> | undefined {
-  const text = value.trim()
-  if (text.length === 0) return undefined
-  if (/^(?:无重要变化|无变化|没有变化|no\s+(?:material\s+|important\s+)?change)/i.test(text)) return undefined
-  return { title: text }
 }
 
 /**
