@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
-import { EtfTable, StablecoinTable, type AvailableState } from './capitalTables'
+import { EtfTable, StablecoinTable, liveSummaryText, type AvailableState } from './capitalTables'
 
 /**
  * 稳定币表与 ETF 表在**屏幕上**怎么说（用户 2026-11-25 的口径，判据 4/6/7）：
@@ -80,31 +80,30 @@ describe('the stablecoin table shows the settled series', () => {
    * 用户 2026-11-28：「只要数据能拿到，就显示」。盘中总供给单独一行、明写「未结算」——
    * 它不是那三个已结算格的一部分，也不参与「7 根柱 = 7D」。
    */
-  it('prints the live supply under the row name, with its own day', () => {
+  it('keeps the intraday reading behind an info icon, out of the row', () => {
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
-    expect(markup).toContain('data-live-supply')
-    // 形态（界面设计 2026-11-28 签字）：金额在前、日期在括号里；11-25 是夹具的采集日。
-    expect(markup).toContain('盘中 $282.9B（11-25）')
+    // 用户 2026-11-28：「描述性的，给我收到 icon hover 里面去」——可见处只剩平台那颗 ⓘ。
+    expect(markup).toMatch(/<button[^>]*aria-label="[^"]*"/)
+    // 可见文字里不再有那句（图标本身没有文字）。
+    expect(markup.replace(/<[^>]*>/g, '')).not.toContain('盘中')
     // 已结算的总供给那一格只放定稿数，不被盘中数掺进去。
     expect(markup).toContain('$243.1B')
     const supplyCell = /<td class="mi-capital-conditions__stable-supply">([\s\S]*?)<\/td>/.exec(markup)?.[1] ?? ''
     expect(supplyCell).not.toContain('282.9')
   })
 
-  it('names the base of the intraday comparison instead of leaving it to be guessed', () => {
-    // 1D 格写的是 11-24 的净流，读者一定会拿盘中那句去比——所以基数必须写成「昨日结算」。
-    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B', liveChangePercent: '+0.3%' })
-    expect(markup).toContain('盘中 $282.9B（11-25）· 较昨日结算 +0.3%')
-  })
-
-  it('omits the comparison entirely when the settled base is unavailable', () => {
+  it('writes the sentence that goes into the icon, with the base named', () => {
+    // 浮层内容不进静态 markup，所以这一句直接钉函数：金额、日期、基数三样都在。
+    expect(liveSummaryText(zhText, '$282.9B', '+0.3%', '2026-11-25')).toBe('盘中 $282.9B（11-25）· 较昨日结算 +0.3%')
     // 拿不到昨日结算值就整段省略：不写 0、不写「—」。
-    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
-    expect(markup).not.toContain('较昨日结算')
+    expect(liveSummaryText(zhText, '$282.9B', undefined, '2026-11-25')).toBe('盘中 $282.9B（11-25）')
+    // 拿不到盘中数就整句没有（也就没有 ⓘ）。
+    expect(liveSummaryText(zhText, undefined, '+0.3%', '2026-11-25')).toBeUndefined()
   })
 
-  it('draws no live line when the source could not give one', () => {
-    expect(stableTable(stateWith([1, 7, 30]))).not.toContain('data-live-supply')
+  it('draws no info icon when the source could not give the intraday number', () => {
+    const markup = stableTable(stateWith([1, 7, 30]))
+    expect(markup).not.toContain('盘中')
   })
 
   it('puts the amount and its percentage on two lines, without brackets', () => {

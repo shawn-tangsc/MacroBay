@@ -1,4 +1,6 @@
 import { Button } from 'antd'
+
+import { helpTrigger } from '@platform/ui/components/popover'
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
 import { capitalRowSourceUrl } from './capitalRowSource'
@@ -9,6 +11,24 @@ import type { DashboardCapitalConditionsState, DashboardEtfFlowAsset, DashboardE
 import type { SourceCellOff } from '../shared/sourceCellOff'
 
 type DashboardCapitalCellOff = SourceCellOff
+
+/**
+ * 盘中读数那**一句话**（用户 2026-11-28：「描述性的，给我收到 icon hover 里面去」）。
+ *
+ * 抽成纯函数是为了能直接钉住它：浮层内容不进静态 markup，用渲染结果断不了这句；
+ * 而它是这张表里唯一一处「数在浮层里」的文字，措辞与基数（昨日结算）都必须被守住。
+ */
+export function liveSummaryText(
+  text: Pick<CapitalTableText, 'liveTotal' | 'liveTotalChange'>,
+  liveTotalUsd: string | undefined,
+  liveChangePercent: string | undefined,
+  liveDay: string | undefined
+): string | undefined {
+  if (liveTotalUsd === undefined || liveDay === undefined) return undefined
+  return liveChangePercent === undefined
+    ? format(text.liveTotal, { day: liveDay.slice(5), value: liveTotalUsd })
+    : format(text.liveTotalChange, { day: liveDay.slice(5), value: liveTotalUsd, change: liveChangePercent })
+}
 
 /**
  * 资金面卡的两张表（稳定币 / ETF），以及它们在三种缺失下的画法。
@@ -48,9 +68,9 @@ export type CapitalTableText = Readonly<{
   etfComparisonLagging: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
   rowSourceLinkAria: string
-  /** 盘中那一行（`{day}` 是哪天、`{value}` 是在途总供给）：日期写在括号里，读者要知道这是今天的数。 */
+  /** 盘中读数（`{day}` 是哪天、`{value}` 是在途总供给）：只进 ⓘ 的悬停与读屏名，不占行内地方。 */
   liveTotal: string
-  /** 盘中那一行带对比（`{change}` 是相对最后一个已结算日的变化，已带符号）。 */
+  /** 盘中读数带对比（`{change}` 是相对最后一个已结算日的变化，已带符号）。 */
   liveTotalChange: string
 }>
 
@@ -89,6 +109,8 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
   const liveTotalUsd = state?.liveTotalUsd
   /** 盘中数属于哪一天：采集时刻的 UTC 日（读者看到的「今天」就是它）。 */
   const liveDay = state?.observedAt.slice(0, 10)
+  /** ⓘ 里那一句：拿不到盘中数就没有这个图标。 */
+  const liveSummary = liveSummaryText(text, liveTotalUsd, state?.liveChangePercent, liveDay)
   const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
   const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
   const column = (days: 1 | 7 | 30): React.ReactElement => {
@@ -157,15 +179,10 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
           </span>
           {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
-          {/* 盘中那一格总供给：写清是**哪一天**的在途数（用户 2026-11-28：「这里应该有当天的日期」），
-              也不再挤进「总供给」那一格（那一格放的是已结算的数）。 */}
-          {liveTotalUsd === undefined || liveDay === undefined
-            ? null
-            : <span className="mi-capital-conditions__live-supply" data-live-supply>
-              {state?.liveChangePercent === undefined
-                ? format(text.liveTotal, { day: liveDay.slice(5), value: liveTotalUsd })
-                : format(text.liveTotalChange, { day: liveDay.slice(5), value: liveTotalUsd, change: state.liveChangePercent })}
-            </span>}
+          {/* 盘中读数：**描述性的那句收进 ⓘ 的悬停里**（用户 2026-11-28：「给我收到 icon hover 里面去」）。
+              行名这一列只留「稳定币 / 截至 11-27」，不再堆第三行；数本身仍然在：悬停看得到、
+              读屏名里也念得出来（键盘用户不必悬停）。 */}
+          {liveSummary === undefined ? null : helpTrigger({ text: liveSummary })}
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。
