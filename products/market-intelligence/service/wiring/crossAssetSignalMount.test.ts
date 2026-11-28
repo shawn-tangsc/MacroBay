@@ -60,16 +60,26 @@ it('mounts the market-state sharp-move producer, and the mounted leg answers', a
 
     expect(wire.crossAssetStore).toBeDefined()
     // 就是这一条：装配点漏了它，整个市场状态永远不产信号，而任何地方都不会报错。
-    expect(addModuleSignalProducer).toHaveBeenCalledTimes(1)
+    expect(addModuleSignalProducer).toHaveBeenCalledTimes(2)
     expect(setCrossAssetQuery).toHaveBeenCalled()
-    expect(producers).toHaveLength(1)
+    expect(producers).toHaveLength(2)
 
-    // 空库：五条腿都读不到，于是五条 `unavailable` —— 证明挂上去的是真读取口，不是空壳。
-    const signals = await producers[0]!.query({ asOf: '2026-11-28T03:15:00.000Z' })
-    expect(signals.map(signal => signal.signal.ruleId)).toEqual([
+    const asOf = '2026-11-28T03:15:00.000Z'
+    // 急动：空库 → 五条腿都读不到，于是五条 `unavailable` —— 证明挂上去的是真读取口，不是空壳。
+    const sharpMove = await producers[0]!.query({ asOf })
+    expect(sharpMove.map(signal => signal.signal.ruleId)).toEqual([
       'sharp-move-nasdaq', 'sharp-move-btc', 'sharp-move-eth', 'sharp-move-dxy', 'sharp-move-gold'
     ])
-    expect(signals.every(signal => signal.signal.readiness === 'unavailable')).toBe(true)
+    expect(sharpMove.every(signal => signal.signal.readiness === 'unavailable')).toBe(true)
+
+    // 区间突破：空库 → 三个完整日一个都凑不齐 → 五条 `unavailable`。
+    // 判据是「判不了」，不是「没破位」：后者会一个字都不产，这正是这条用例要分清的两种零。
+    const rangeBreak = await producers[1]!.query({ asOf })
+    expect(rangeBreak.map(signal => signal.signal.ruleId)).toEqual([
+      'range-break-nasdaq', 'range-break-btc', 'range-break-eth', 'range-break-dxy', 'range-break-gold'
+    ])
+    expect(rangeBreak.every(signal => signal.signal.readiness === 'unavailable')).toBe(true)
+    expect(rangeBreak.length).toBeGreaterThan(0)
   } finally {
     rmSync(dataDir, { recursive: true, force: true })
   }

@@ -16,6 +16,7 @@ import { registerCrossAssetIpc } from '../intelligence/cross-asset/registerCross
 import { installBriefMarketBackfill } from '../intelligence/daily-briefing/dailyBriefMarketBackfill'
 import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
+import { attachMarketStateRangeBreakSignals } from '../intelligence/signals/attachMarketStateRangeBreak'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
 import { notifySourceRefusal } from '../intelligence/macro-market/sourceRefusalNotifier'
 
@@ -137,6 +138,12 @@ export function wireCrossAsset(input: Readonly<{
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateSignals({
       readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
       readMacroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+    }))
+    // 区间突破：同一份 5 分钟存量与同一个 indexSource，但读法是「三个完整日的盘中高低」，
+    // 日界/交易日/当日桶不进区间都在它自己的读取口里定。
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateRangeBreakSignals({
+      readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
       readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
     }))
   }

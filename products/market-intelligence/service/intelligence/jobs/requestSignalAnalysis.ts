@@ -57,17 +57,19 @@ export type SignalAnalysisOutcome =
 export type SignalAnalysisService = (request: SignalAnalysisRequest) => Promise<SignalAnalysisOutcome>
 
 /**
- * 按模块的「允许」码：只登记读者该看到另一句话的模块。
+ * 按规则换「允许」码：只登记读者该看到另一句话的规则。
  *
- * 市场急动与「某条规则触发」是两种不同的读者动作（前者看盘面，后者看某个指标），所以它有自己的
- * 句子。没有条目的模块沿用按严重度的那两个码，OI / ETF / 舆情一字不动。
+ * 键是「模块 + ruleId 前缀」，不是模块：同一个模块里不同规则的读者动作不同（急动看盘面、区间突破
+ * 看位置），用模块做键就必然把两句话压成一个码。没有条目的规则沿用按严重度的那两个码，
+ * OI / ETF / 舆情一字不动。
  *
- * **这张表就是写入点**：`queuedReasonCodeOf` 是唯一读它的地方，用例按表逐条跑一遍——登记了却
+ * **这张表就是写入点**：`queuedReasonCodeOf` 是唯一读它的地方，用例按表逐条跑真写入——登记了却
  * 写不出来，当场红。空码这条坑已经踩过两次。
  */
-const moduleQueuedReasonCodes: Readonly<Record<string, string>> = Object.freeze({
-  'market-state': 'market-state-sharp-move'
-})
+const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix: string; code: string }>[] = Object.freeze([
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' })
+])
 
 export const signalAnalysisPolicy = Object.freeze({
   version: 'marketAnalysisSignalEntry.v1',
@@ -77,13 +79,14 @@ export const signalAnalysisPolicy = Object.freeze({
   freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCode,
   /** 账本行先写的「允许」原因码，按严重度二选一（没登记模块码的模块走这一条）。 */
   queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' }),
-  moduleQueuedReasonCodes
+  queuedRuleReasonCodes
 })
 
-/** 这次运行在账本上写哪个「允许」码：模块码优先，没有就是按严重度那个。 */
-export function queuedReasonCodeOf(signal: Readonly<Pick<ModuleSignal, 'moduleId' | 'severity'>>): string {
-  const byModule = moduleQueuedReasonCodes[signal.moduleId]
-  if (byModule !== undefined) return byModule
+/** 这次运行在账本上写哪个「允许」码：规则码优先，没有就是按严重度那个。 */
+export function queuedReasonCodeOf(signal: Readonly<Pick<ModuleSignal, 'moduleId' | 'ruleId' | 'severity'>>): string {
+  const byRule = queuedRuleReasonCodes.find(entry =>
+    entry.moduleId === signal.moduleId && signal.ruleId.startsWith(entry.ruleIdPrefix))
+  if (byRule !== undefined) return byRule.code
   // 低档按设计不叫分析（只打牌子）：到这里就没有一个诚实的「允许」码可写，宁可不写。
   if (signal.severity === 'low') throw new Error('analysis-invalid-request')
   return signalAnalysisPolicy.queuedReasonCodes[signal.severity]

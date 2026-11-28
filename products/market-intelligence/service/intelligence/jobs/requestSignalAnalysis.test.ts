@@ -422,18 +422,19 @@ it('spends the event line, and lets the gate refuse it there when that line is f
  * 空码这条坑踩过两次（`signal-cooldown-active` / `signal-calendar-owned` 都登记了、没有生产者），
  * 所以这次把「码表」和「写入点」做成同一个入口：表是唯一读它的地方，用例按表逐条跑真写入。
  */
-it('writes every module code its table names, and registers none it cannot write', async () => {
-  const entries = Object.entries(signalAnalysisPolicy.moduleQueuedReasonCodes)
+it('writes every rule code its table names, and registers none it cannot write', async () => {
+  const entries = signalAnalysisPolicy.queuedRuleReasonCodes
   expect(entries.length).toBeGreaterThan(0)
-  for (const [moduleId, code] of entries) {
+  for (const { moduleId, ruleIdPrefix, code } of entries) {
     const { service, ledger } = entry()
+    const ruleId = `${ruleIdPrefix}-btc`
     const outcome = await service(request({
       moduleId: moduleId as never,
-      ruleId: 'sharp-move-btc',
+      ruleId,
       asset: null,
       severity: 'medium',
       values: { returnPercent: 1.2, thresholdPercent: 0.75, excessPercent: 0.45 },
-      dedupeKey: `${moduleId}:sharp-move-btc:market:2026-11-03T06:30:00.000Z`
+      dedupeKey: `market-state:${ruleId}:market:2026-11-03T06:30:00.000Z`
     }))
     expect(outcome.state).toBe('queued')
     // 表里改了、写入没跟着改 → 这行红：这正是「登记了、写不出」。
@@ -448,4 +449,23 @@ it('leaves a module without its own code on the severity pair', async () => {
   const { service, ledger } = entry()
   await service(request({ severity: 'high' }))
   expect(ledger[0]?.reasonCode).toBe('signal-high-triggered')
+})
+
+it('gives each market-state rule its own sentence, instead of one code for the module', async () => {
+  // 同一模块的两条规则读者动作不同（急动看盘面、区间突破看位置），所以码按规则分，不按模块分。
+  // 这条同时是「码必须有生产者」的证明：两个码各跑一次真写入，写不出来就是红。
+  for (const [ruleId, code] of [
+    ['sharp-move-btc', 'market-state-sharp-move'],
+    ['range-break-btc', 'market-state-range-break']
+  ] as const) {
+    const { service, ledger } = entry()
+    const outcome = await service(request({
+      moduleId: 'market-state', ruleId, asset: null, severity: 'medium',
+      values: { returnPercent: 1.2 },
+      dedupeKey: `market-state:${ruleId}:market:2026-11-03T06:30:00.000Z`
+    }))
+    expect(outcome.state).toBe('queued')
+    expect(ledger[0]?.reasonCode).toBe(code)
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
+  }
 })
