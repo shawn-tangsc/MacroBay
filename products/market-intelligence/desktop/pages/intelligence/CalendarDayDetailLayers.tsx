@@ -37,9 +37,14 @@ export function CalendarDayDetailLayers({
   onCloseTier: () => void
   returnFocusToTier: (tier: string) => HTMLElement | null
   /**
-   * 人工填值的写入口。**两个入口必须是同一份能力**（用户 2026-11-28：两处都开，同一事件在任何
-   * 入口改完都要一致）：不传时用产品客户端的单例，与日历页那面走同一条 IPC —— 判据、错误句、
-   * `· 人工` 标记都由 `MarketValueRows` 一处实现，这里不复制形态。
+   * 人工填值的写入口。
+   *
+   * **不传 ≠ 这一面只读**：不传就用产品客户端的单例（`macroEconomicCalendarClient`），与日历页那面
+   * 走同一条 IPC，所以这一面**照样有铅笔、照样能存**——「两个入口同一份能力」是用户 2026-11-28 定的
+   * （同一事件在任何入口改完都要一致），判据、错误句、`· 人工` 标记都由 `MarketValueRows` 一处实现。
+   *
+   * 要**关掉**这一面的写入口，改这里不行：得改代码（去掉下面那处单例回退），不是「不传就行」。
+   * 写入口可替换只为用例注入假的 client；生产调用点不传是有意的。
    */
   valueClient?: MarketValueWriteClient
   /** 值改过了。宿主若能把这一条重新读一遍，就接上它；不接时这一层只更新自己显示的这份。 */
