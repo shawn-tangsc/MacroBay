@@ -74,6 +74,8 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.calendar-event-interpretation',
   'market-intelligence.calendar-event-reminder',
   'market-intelligence.calendar-integrity-audit',
+  // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
+  'market-intelligence.calendarReleaseAnalysis',
   'market-intelligence.collect-cross-asset-index',
   'market-intelligence.collect-macro-market',
   'market-intelligence.collect-policy-path',
@@ -82,7 +84,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.dailyBriefing',
   'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
-  'market-intelligence.groupMarketAnalysisChange',
   'market-intelligence.normalizeRawRecords',
   'market-intelligence.parquetExport',
   'market-intelligence.purge',

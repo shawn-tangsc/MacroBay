@@ -158,6 +158,9 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.syncRuns.aggregates': excluded('internal-view'),
   'intelligence.macro.economicCalendar.setReleaseTime': exposed('operate_macro_calendar'),
   'intelligence.macro.economicCalendar.clearReleaseTime': exposed('operate_macro_calendar'),
+  // 人工录入（2026-11-28）：读者自己填的市场预期/公布值，与发布日期那两笔同属「操作日历」这一档。
+  'intelligence.macro.economicCalendar.setManualValue': exposed('operate_macro_calendar'),
+  'intelligence.macro.economicCalendar.clearManualValue': exposed('operate_macro_calendar'),
   'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease': exposed('operate_macro_calendar'),
   'intelligence.macro.economicCalendar.refreshFedFomcDecision': exposed('operate_macro_calendar'),
   'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule': exposed('operate_macro_calendar'),

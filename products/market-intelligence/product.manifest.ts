@@ -136,6 +136,9 @@ export const marketIntelligenceProductManifest = {
     // baseline, in the order main registers it.
     { method: 'intelligence.macro.economicCalendar.setReleaseTime' },
     { method: 'intelligence.macro.economicCalendar.clearReleaseTime' },
+    // 人工录入（用户 2026-11-28）：读者自己填的市场预期与公布值，写入与清除各一条。
+    { method: 'intelligence.macro.economicCalendar.setManualValue' },
+    { method: 'intelligence.macro.economicCalendar.clearManualValue' },
     { method: 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease' },
     { method: 'intelligence.macro.economicCalendar.refreshFedFomcDecision' },
     { method: 'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule' },

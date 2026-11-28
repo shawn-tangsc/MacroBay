@@ -382,6 +382,9 @@ describe('market-intelligence product bootstrap', () => {
       // The reader's own release time: the editor's two writes, registered and declared together.
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearReleaseTime,
+      // 人工录入：读者填的市场预期/公布值（2026-11-28）。注册顺序与 manifest 同源。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease,
@@ -406,6 +409,8 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestEventInterpretation,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearReleaseTime,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue,
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshFedFomcDecision,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.syncBlsEmploymentSchedule,
