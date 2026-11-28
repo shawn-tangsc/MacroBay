@@ -182,3 +182,28 @@ describe('judging only settled trading days', () => {
     expect(signal.values.baselineUsd).toBeUndefined()
   })
 })
+
+describe('freshness upper bound', () => {
+  // 最新已定稿交易日 = 2026-10-02；asOf 与它的自然日差决定还能不能判。
+  const rows = rowsFor([-BASELINE_USD, -BASELINE_USD, -BASELINE_USD]).rows
+
+  it('still judges a source whose newest settled day is exactly six days old', () => {
+    const signal = buildEtfFlowAnomalySignal({ asset: 'btc', rows, asOf: '2026-10-08T06:00:00.000Z' })!
+    expect(signal.readiness).toBe('available')
+    expect(signal.severity).toBe('medium')
+  })
+
+  it('answers unavailable, with no amounts, once the newest settled day is seven days old', () => {
+    const signal = buildEtfFlowAnomalySignal({ asset: 'btc', rows, asOf: '2026-10-09T06:00:00.000Z' })!
+    expect(signal.readiness).toBe('unavailable')
+    expect(signal.values.coveredDays).toBe(0)
+    expect(signal.values.cumulativeNetFlowUsd).toBeUndefined()
+    expect(signal.values.multiple).toBeUndefined()
+  })
+
+  it('keeps the stale bucket on the newest settled day, so a dead source does not re-alert daily', () => {
+    const first = buildEtfFlowAnomalySignal({ asset: 'btc', rows, asOf: '2026-10-09T06:00:00.000Z' })!
+    const later = buildEtfFlowAnomalySignal({ asset: 'btc', rows, asOf: '2026-10-20T06:00:00.000Z' })!
+    expect(later.dedupeKey).toBe(first.dedupeKey)
+  })
+})

@@ -51,6 +51,20 @@ export const etfFlowSettlePolicy = Object.freeze({
   settleMs: 30 * 60 * 60 * 1_000
 })
 
+/**
+ * 最新已定稿交易日离 `asOf` 最多还能有多久，超过就不判。
+ *
+ * 静置管的是「这一天够不够旧」，这里管的是「这套数还够不够新」：源断更一个月时，最后那几天
+ * 永远静置满了，倍数照样算得出来，于是牌子会拿着一个月前的窗口报「异常」。30 小时静置 + 长周末
+ * 最坏约五天，六天既不误报、又能挡住僵尸源。这是**上界，不是门槛**——不放宽，也不拿它当「多久
+ * 算旧」的口径去调阈值。
+ */
+export const etfFlowFreshnessPolicy = Object.freeze({
+  maximumStaleDays: 6
+})
+
+const DAY_MS = 24 * 60 * 60 * 1_000
+
 /** 只留静置满 {@link etfFlowSettlePolicy.settleMs} 的交易日；乱序或坏日期一律不判。 */
 export function settledEtfFlowRows(rows: EtfFlowRows, asOf: string): EtfFlowRows {
   const asOfMs = Date.parse(asOf)
@@ -94,6 +108,15 @@ export function buildEtfFlowAnomalySignal(input: EtfFlowAnomalySignalInput): Mod
   })
   if (!dedupeKey) return undefined
   const context = { observedAt, dedupeKey, signature: { asset: input.asset, rows: [], asOf: input.asOf } }
+
+  // 源不再更新时，最后那几天永远是「静置满」的：倍数照样算得出来，但那是一个月前的窗口。
+  // 判读不到，而不是把旧窗口当成今天的读数——「拿不到」不许画成「没事」。
+  // 「六天」是自然日之差，按 UTC 日期算：交易日 00:00Z 到当天的 06:00Z 仍是同一天差 6，
+  // 不因为多了六小时就变成七天。毫秒差会把边界算错一次。
+  const stalenessDays = utcDateDifference(observedAt, input.asOf)
+  if (stalenessDays !== undefined && stalenessDays > etfFlowFreshnessPolicy.maximumStaleDays) {
+    return unavailable(0, context)
+  }
 
   // A duplicate trading date is ambiguous (which revision wins?); fail closed rather than merging.
   // 覆盖写 0：有了重复行，任何「连续几行」的说法都不成立。
@@ -248,6 +271,14 @@ function unavailable(coveredDays: number, context: Readonly<{
     readiness: 'unavailable',
     input: context.signature
   })
+}
+
+/** 两个时刻相差几个 UTC 自然日（按日历日，不按毫秒）；读不出来时 `undefined`。 */
+function utcDateDifference(from: string, to: string): number | undefined {
+  const fromMs = Date.parse(from)
+  const toMs = Date.parse(to)
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return undefined
+  return Math.floor(toMs / DAY_MS) - Math.floor(fromMs / DAY_MS)
 }
 
 /** `-0` 不是合法读数（契约拒收），求和、除法都会产出它，所以统一在这里归一。 */
