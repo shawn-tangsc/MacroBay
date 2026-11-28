@@ -106,14 +106,21 @@ function roundPercent(value: number): number {
   return Math.round(value * PERCENT_SCALE) / PERCENT_SCALE
 }
 
+/** 缓冲按读者的一拍算：60 分钟 ÷ 15 分钟 = 4 拍。 */
+const HOUR_MINUTES = 60
+const RANGE_BREAK_WINDOW_MINUTES = 15
+
 /**
  * 一个典型波动的缓冲，按百分比。
  *
- * 档里的式子就是 `flatPercent / √12`；带子从 `crossAssetObservationPolicy.flatPercent` 派生，
- * 这里不另写常量。写成函数而不是表，是因为表会和带子那份分叉。
+ * 缩放**只许走契约的「√窗口小时」**（`flatPercent` 是 1 小时带子），不许在这里凭手感挑一档：
+ * 15 分钟 = 1 小时 / 4 拍 → × √(1/4) = ÷ 2。判定单位是闭合 5 分钟 K，只说明我们拿哪根收盘去比，
+ * 不代表缓冲要取 5 分钟那一档——缓冲管的是「越过边界还得多走一步」，那一步按读者的一拍算。
  */
 export function rangeBreakBufferPercent(leg: SharpMoveLeg): number {
-  return roundPercent(crossAssetObservationPolicy.flatPercent[leg] / Math.sqrt(12))
+  return roundPercent(
+    crossAssetObservationPolicy.flatPercent[leg] * Math.sqrt(RANGE_BREAK_WINDOW_MINUTES / HOUR_MINUTES)
+  )
 }
 
 function windowReason(input: RangeBreakTickReading): RangeBreakReason | undefined {

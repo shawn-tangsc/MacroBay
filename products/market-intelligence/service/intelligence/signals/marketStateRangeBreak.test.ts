@@ -53,13 +53,13 @@ function legOf(results: ReturnType<typeof evaluate>, target: RangeBreakLeg) {
 
 describe('rangeBreakBufferPercent', () => {
   it('is one typical move of the judgement bar, derived from the band owner', () => {
-    // 档里的式子 `flatPercent / √12`，不再另写一个 5 分钟常量：
-    // 纳指 .10 / √12、BTC .30、ETH .40、美元 .06、黄金 .16。
-    expect(rangeBreakBufferPercent('index')).toBe(0.0289)
-    expect(rangeBreakBufferPercent('btc')).toBe(0.0866)
-    expect(rangeBreakBufferPercent('eth')).toBe(0.1155)
-    expect(rangeBreakBufferPercent('dxy')).toBe(0.0173)
-    expect(rangeBreakBufferPercent('gold')).toBe(0.0462)
+    // 缓冲按读者的一拍（15 分钟）算：1 小时带子 ÷ √4 = ÷ 2。
+    // 纳指 .10 / 2、BTC .30 / 2、ETH .40 / 2、美元 .06 / 2、黄金 .16 / 2。
+    expect(rangeBreakBufferPercent('index')).toBe(0.05)
+    expect(rangeBreakBufferPercent('btc')).toBe(0.15)
+    expect(rangeBreakBufferPercent('eth')).toBe(0.2)
+    expect(rangeBreakBufferPercent('dxy')).toBe(0.03)
+    expect(rangeBreakBufferPercent('gold')).toBe(0.08)
   })
 })
 
@@ -79,25 +79,25 @@ describe('rangeBreakCalendarOf', () => {
 
 describe('evaluateRangeBreak', () => {
   it('passes a close that stands clear of the three completed days high', () => {
-    // BTC 的缓冲是 0.0866%：110 × (1 + 0.0866%) ≈ 110.0953。
+    // BTC 的缓冲是 0.15%：110 × (1 + 0.15%) = 110.165。
     const result = legOf(evaluate({ btc: leg({ close: 111 }) }), 'btc')
     expect(result.decision).toBe('passed')
     expect(result.boundary).toBe('upper')
     expect(result.rangeHigh).toBe(110)
     expect(result.rangeLow).toBe(100)
-    expect(result.excessPercent).toBeCloseTo(0.8225, 3)
+    expect(result.excessPercent).toBeCloseTo(0.7591, 3)
   })
 
   it('passes exactly one buffer beyond the boundary and refuses a hair less', () => {
     // 边界：正好 1 个典型波动要过，差一点不过。
-    const onLine = legOf(evaluate({ btc: leg({ close: 110 * (1 + 0.0866 / 100) }) }), 'btc')
+    const onLine = legOf(evaluate({ btc: leg({ close: 110 * (1 + 0.15 / 100) }) }), 'btc')
     expect(onLine.decision).toBe('passed')
-    const short = legOf(evaluate({ btc: leg({ close: 110 * (1 + 0.0865 / 100) }) }), 'btc')
+    const short = legOf(evaluate({ btc: leg({ close: 110 * (1 + 0.1499 / 100) }) }), 'btc')
     expect(short.decision).toBe('quiet')
   })
 
   it('judges a break below the low by the same buffer', () => {
-    const onLine = legOf(evaluate({ gold: leg({ close: 100 * (1 - 0.0462 / 100) }) }), 'gold')
+    const onLine = legOf(evaluate({ gold: leg({ close: 100 * (1 - 0.08 / 100) }) }), 'gold')
     expect(onLine.decision).toBe('passed')
     expect(onLine.boundary).toBe('lower')
     const inside = legOf(evaluate({ gold: leg({ close: 99.99 }) }), 'gold')
