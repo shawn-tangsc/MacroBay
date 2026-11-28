@@ -51,7 +51,7 @@ it('keeps the signal reasons free of scheduling vocabulary and severity tiers', 
   const zh = reasons('zh-CN')
   const en = reasons('en-US')
   const signalCodes = ['signal-high-triggered', 'signal-medium-triggered',
-    'signal-low-marker-only', 'signal-freeze-unavailable']
+    'signal-freeze-unavailable']
   // Severity never reaches the interface: the two codes differ so the ledger can be reconciled, the
   // sentence must not — writing "高频档" back into the copy puts the tier on the reader's screen.
   expect(zh['signal-high-triggered']).toBe(zh['signal-medium-triggered'])

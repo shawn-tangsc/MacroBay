@@ -85,7 +85,6 @@ export const triggerStatusPolicy = Object.freeze({
     // all, which is exactly the "why did this not get analysed" question this list answers.
     signalHighTriggered: 'signal-high-triggered',
     signalMediumTriggered: 'signal-medium-triggered',
-    signalLowMarkerOnly: 'signal-low-marker-only',
     /** 市场急动过闸：与通用那两个同义（规则触发），只是读者的动作落在盘面而不是某个指标上。 */
     marketStateSharpMove: 'market-state-sharp-move',
     signalFreezeUnavailable: 'signal-freeze-unavailable',

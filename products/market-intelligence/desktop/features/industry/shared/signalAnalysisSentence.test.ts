@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { signalAnalysisSentence, type SignalAnalysisCopyLookup, type SignalAnalysisCopyPart } from './signalAnalysisSentence'
-import { signalAnalysisStatePolicy } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import { projectSignalAnalysisState, signalAnalysisStatePolicy } from '../../../../service/intelligence/analysis/signalAnalysisState'
 import { triggerStatusPolicy } from '../../../../service/intelligence/analysis/triggerStatusProjection'
 
 const states: Record<string, string> = {
@@ -118,4 +118,19 @@ it('keeps the unreadable sentence on the board, and out of the ledger code list'
   expect((zh.boardReasons as Record<string, string>)[code]).toBeTruthy()
   expect((en.boardReasons as Record<string, string>)[code]).toBeTruthy()
   expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain(code)
+})
+
+it('keeps the low mark on the board, and both board constants out of the ledger code list', () => {
+  // 低档按设计不写账本，所以它只在牌子上说话——搬的是「登记在哪张表」，生产者还是那一个源码常量。
+  const low = projectSignalAnalysisState({ severity: 'low', row: undefined, run: undefined })
+  expect(low).toMatchObject({ analysisState: 'skipped', analysisReason: signalAnalysisStatePolicy.lowSeverityReason })
+
+  const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.signalAnalysis
+  const en = productText['en-US'].pages.intelligence.portal.dashboard.signalAnalysis
+  for (const code of [signalAnalysisStatePolicy.lowSeverityReason, signalAnalysisStatePolicy.readinessUnavailableReason]) {
+    expect((zh.boardReasons as Record<string, string>)[code]).toBeTruthy()
+    expect((en.boardReasons as Record<string, string>)[code]).toBeTruthy()
+    // 两个家不许都留着：还在账本码闭集里，下一个人就会以为它有生产者（我们为「空码」清过两次）。
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain(code)
+  }
 })

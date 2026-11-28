@@ -111,7 +111,7 @@ it('explains a module signal run from its own ledger row, by prefix', () => {
 
 it('registers every reason a signal decision can carry, so the timeline can translate it', () => {
   for (const code of ['signal-high-triggered', 'signal-medium-triggered',
-    'signal-low-marker-only', 'signal-freeze-unavailable']) {
+    'signal-freeze-unavailable']) {
     expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
   }
   // Budget refusals are the existing codes: a second synonym for the same limit is a second truth.
