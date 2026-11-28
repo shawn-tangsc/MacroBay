@@ -48,7 +48,15 @@ export const capitalStablecoinSignalPolicy = Object.freeze({
   rules: Object.freeze([
     Object.freeze({ ruleId: 'stablecoin-daily-jump' as StablecoinTriggerRuleId, requiredDays: 1, windowDays: 1 }),
     Object.freeze({ ruleId: 'stablecoin-flow-7d' as StablecoinTriggerRuleId, requiredDays: 7, windowDays: 7 }),
-    Object.freeze({ ruleId: 'stablecoin-direction-flip' as StablecoinTriggerRuleId, requiredDays: 5, windowDays: 5 })
+    /**
+     * 翻转要判**两个** 5 日窗口（今天与前一日），每个窗口各要 6 根柱（5 个日差 + 起点那天），
+     * 两天重叠一根，所以合计 **7 根柱 = 6 个可用日差**——比 `windowDays` 多一天。
+     *
+     * 6 根柱那一档是「判不了」，不是「没翻转」：只够算今天的 5 日窗口，算不出前一天的，
+     * 于是必须报 `unavailable 5/6`。早先写成 5 时，6 根柱会被当成「窗口齐全但没触发」，
+     * 一条信号都不产出——读者与日志看到的都是「什么都没发生」，那是「拿不到」被画成了「没有」。
+     */
+    Object.freeze({ ruleId: 'stablecoin-direction-flip' as StablecoinTriggerRuleId, requiredDays: 6, windowDays: 5 })
   ]) satisfies readonly CapitalStablecoinRule[]
 })
 
@@ -129,13 +137,18 @@ export function createCapitalStablecoinSignalQuery(deps: Readonly<{
 }>): ModuleSignalProducer {
   return {
     async query(input): Promise<readonly SignalWithWindow[]> {
-      let signals: readonly ModuleSignal[]
+      // `try` 只包**读**这一步：读炸了是「读不到」，该出三条 `unavailable`；
+      // 组装炸了是我们的程序错误，让它抛出去、由上层的按腿兜底记日志——
+      // 把编程错误伪装成「这一路读不到」，等于以后再也查不出它。
+      let result: CapitalConditionsSnapshotResult | undefined
       try {
-        signals = buildCapitalStablecoinSignals(await deps.readSnapshot({ asOf: input.asOf }), input.asOf)
+        result = await deps.readSnapshot({ asOf: input.asOf })
       } catch {
-        // 读到一半炸了也是「读不到」，不是「今天没事」。
-        signals = capitalStablecoinUnavailableSignals(input.asOf)
+        result = undefined
       }
+      const signals = result === undefined
+        ? capitalStablecoinUnavailableSignals(input.asOf)
+        : buildCapitalStablecoinSignals(result, input.asOf)
       return signals.flatMap((signal) => {
         const days = capitalRuleWindowDays(signal.ruleId)
         return days === undefined ? [] : withRuleWindow([signal], days)

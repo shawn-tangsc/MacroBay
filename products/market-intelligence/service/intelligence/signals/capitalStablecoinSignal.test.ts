@@ -87,7 +87,8 @@ describe('三条规则各叫各的', () => {
     expect(signals.map((signal) => [signal.values.coveredDays, signal.values.requiredDays])).toEqual([
       [1, 1],
       [7, 7],
-      [5, 5]
+      // 翻转判两个 5 日窗口，各要 6 根柱、重叠一天 → 6 个可用日差。
+      [6, 6]
     ])
     // 三格的金额是各自窗口的净流：−30 亿、−60 亿、−80 亿；方向都是流出。
     expect(signals.map((signal) => signal.values.netFlowUsd)).toEqual([-3 * G, -6 * G, -8 * G])
@@ -123,7 +124,7 @@ describe('只有该响的那条响', () => {
   it('单日与 7 日都安静、只有 5 日翻转成立：只产出一条翻转信号', () => {
     const signals = buildCapitalStablecoinSignals(snapshotFrom(FLIP_ONLY), AS_OF)
     expect(signals.map((signal) => signal.ruleId)).toEqual(['stablecoin-direction-flip'])
-    expect(signals[0]!.values).toMatchObject({ netFlowUsd: -10 * G, direction: -1, coveredDays: 5, requiredDays: 5 })
+    expect(signals[0]!.values).toMatchObject({ netFlowUsd: -10 * G, direction: -1, coveredDays: 6, requiredDays: 6 })
   })
 
   it('平静的一天：窗口齐、一条都不触发，返回空数组（安静不是信号）', () => {
@@ -133,21 +134,44 @@ describe('只有该响的那条响', () => {
 })
 
 describe('窗口不够就说不够', () => {
-  it('5 根柱只够 1 日那格：7 日与翻转给 unavailable，且不带任何读数', () => {
+  it('5 根柱只够 1 日那格：7 日 4/7、翻转 4/6，都不带任何读数', () => {
     const short = [301 * G, 300.8 * G, 300.6 * G, 300.4 * G, 300.2 * G]
     const signals = buildCapitalStablecoinSignals(snapshotFrom(short), AS_OF)
-    expect(signals.map((signal) => signal.ruleId)).toEqual([
-      'stablecoin-flow-7d',
-      'stablecoin-direction-flip'
+    expect(signals.map((signal) => [signal.ruleId, signal.values.coveredDays, signal.values.requiredDays])).toEqual([
+      ['stablecoin-flow-7d', 4, 7],
+      ['stablecoin-direction-flip', 4, 6]
     ])
     for (const signal of signals) {
       expect(signal.readiness).toBe('unavailable')
       expect(signal.severity).toBe('low')
-      expect(signal.values).toEqual({ coveredDays: 4, requiredDays: signal.values.requiredDays })
       expect(signal.values.netFlowUsd).toBeUndefined()
       expect(signal.values.percent).toBeUndefined()
       expect(isModuleSignal(signal)).toBe(true)
     }
+  })
+
+  /**
+   * 六根柱是翻转那条最容易写错的一档：今天的 5 日窗口算得出来（要 6 根），
+   * 但前一天的 5 日窗口算不出来，所以**判不了**。写成「窗口齐全、没翻转」就等于
+   * 把「拿不到」画成「没有」——这一条就是为了让那一档不再是空白。
+   */
+  it('6 根柱：翻转判不了，给 unavailable 5/6，不许当成「没翻转」', () => {
+    // 最后一天只动了 −2 亿（0.07%），单日那条不响，正好只看翻转这一档。
+    const six = [290 * G, 305 * G, 303 * G, 302 * G, 299.8 * G, 299.6 * G]
+    const signals = buildCapitalStablecoinSignals(snapshotFrom(six), AS_OF)
+    expect(signals.map((signal) => signal.ruleId)).toEqual(['stablecoin-flow-7d', 'stablecoin-direction-flip'])
+    const flip = signals.find((signal) => signal.ruleId === 'stablecoin-direction-flip')!
+    expect(flip.readiness).toBe('unavailable')
+    expect(flip.values).toEqual({ coveredDays: 5, requiredDays: 6 })
+  })
+
+  it('7 根柱：两个 5 日窗口都在，翻转给出 available 6/6', () => {
+    const seven = [290 * G, 305 * G, 303 * G, 302 * G, 300 * G, 297.5 * G, 297 * G]
+    const signals = buildCapitalStablecoinSignals(snapshotFrom(seven), AS_OF)
+    expect(signals.map((signal) => signal.ruleId)).toEqual(['stablecoin-flow-7d', 'stablecoin-direction-flip'])
+    const flip = signals.find((signal) => signal.ruleId === 'stablecoin-direction-flip')!
+    expect(flip.readiness).toBe('available')
+    expect(flip.values).toMatchObject({ coveredDays: 6, requiredDays: 6, direction: -1 })
   })
 
   it('读不到：三条各一条 unavailable，覆盖写 0，observedAt 退回查询时刻', () => {
@@ -174,6 +198,20 @@ describe('生产者：读卡片那份快照，窗口按规则打包', () => {
       'stablecoin-flow-7d',
       'stablecoin-direction-flip'
     ])
+  })
+
+  it('组装时抛了：不许伪装成「读不到」，错误继续往上抛', async () => {
+    // 读成功、但快照本身是个坏对象（这里让取字段时抛）。这类是程序错误，
+    // 记成「这一路读不到」会让真正的 bug 以后再也查不出来。
+    const hostile = {
+      state: 'available',
+      asOf: AS_OF,
+      etf: { state: 'unavailable' },
+      conclusion: 'partial',
+      get coreStablecoins(): never { throw new Error('build bug') }
+    } as unknown as CapitalConditionsSnapshotResult
+    const producer = createCapitalStablecoinSignalQuery({ readSnapshot: async () => hostile })
+    await expect(producer.query({ asOf: AS_OF })).rejects.toThrow('build bug')
   })
 
   it('读的时候抛了：不吞成「今天没事」，三条 unavailable 照出', async () => {
