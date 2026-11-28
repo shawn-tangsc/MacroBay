@@ -20,7 +20,7 @@ export const dailyBriefingText = {
     perpetualContract: '永续合约', indexProxy: '（QQQ 永续代理）',
     // 持仓块那个 $ 金额的名字：与卡片名同一事实、同一种说法（A0.11）。
     leverageOpenInterest: '未平仓合约名义额',
-    sections: { news: '过去 24 小时要闻', macro: '过去 24 小时宏观事件', data: '过去 24 小时数据', conclusion: '结论', basis: '依据', next: '接下来 7 日关注', limits: '数据缺口与限制', leverage: '持仓与费率', policyPath: '利率路径',  policyRange: '政策区间', rangeUnavailable: '区间未收录',
+    sections: { news: '过去 24 小时要闻', macro: '过去 24 小时事件', data: '过去 24 小时数据', conclusion: '结论', basis: '依据', next: '接下来 7 日关注', limits: '数据缺口与限制', leverage: '持仓与费率', policyPath: '利率路径',  policyRange: '政策区间', rangeUnavailable: '区间未收录',
       // The card says what the dial is, not which section it belongs to: the section is already titled.
       policyProbability: '利率概率',
       // Two headings with meaning: "资金" covers flows and the stablecoin stock, so it is not "流向";
@@ -59,8 +59,24 @@ export const dailyBriefingText = {
     // The window's travel. A small word beside the number, never coloured: amplitude is volatility,
     // not direction, and the level/value colour rule has no entry for it.
     amplitude: '振幅 {value}',
+    // 10Y 那一格名称后面的小字：价差来自利率契约自己的序列，这里只负责把数摆到名称边。
+    rowSpreadTo2y: '较 2Y {value}bp',
+    /**
+     * 今天开不开市（用户 2026-11-28）：页头一句话，不进数据区。三种日型各自一句；
+     * 名字是源给的英文原名、不翻译，所以名字只做占位符，绝不进一张节日名表（新节日会立刻缺名）。
+     */
+    session: {
+      closed: '今日美股休市',
+      closedNamed: '今日美股休市（{name}）',
+      cryptoOpen: '加密照常交易',
+      earlyClose: '今日美股半日市 · 提前收盘',
+      earlyCloseNamed: '今日美股半日市 · 提前收盘（{name}）',
+      earlyCloseAt: '美东时间 {time} 收盘',
+      lateOpen: '今日美股延后开市',
+      lateOpenNamed: '今日美股延后开市（{name}）'
+    },
     rowCurrent: '当前 {value}',
-    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '美债 10Y 实际收益率' },
+    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '美债 10Y 实际收益率', breakeven: '美债 10Y 通胀补偿' },
     empty: { news: '今天没有方向明确的舆情', next: '未来 7 天没有高影响事件', conclusion: '还没有已发布结论' },
     newsEmptyCodes: { 'no-directional-news': '今天没有方向明确的舆情', 'news-unavailable': '舆情暂不可用', 'news-source-disabled': '舆情来源未启用' },
     /** 「读不到」那句的前缀：正文与限制清单共用，原因句在后。 */
@@ -487,7 +503,7 @@ export const dailyBriefingText = {
     noValue: '—',
     perpetualContract: 'Perpetual', indexProxy: ' (QQQ perpetual proxy)',
     leverageOpenInterest: 'Open interest notional',
-    sections: { news: 'Past 24 hours', macro: 'Macro in the past 24 hours', data: 'Past 24 hours in numbers', conclusion: 'Conclusion', basis: 'Evidence', next: 'Next 7 days', limits: 'Data gaps & limits', leverage: 'Positioning & funding', policyPath: 'Rate path',  policyRange: 'Target range', rangeUnavailable: 'Range unavailable',
+    sections: { news: 'Past 24 hours', macro: 'Events in the past 24 hours', data: 'Past 24 hours in numbers', conclusion: 'Conclusion', basis: 'Evidence', next: 'Next 7 days', limits: 'Data gaps & limits', leverage: 'Positioning & funding', policyPath: 'Rate path',  policyRange: 'Target range', rangeUnavailable: 'Range unavailable',
       policyProbability: 'Rate probability',
       markets: 'Markets & sentiment' },
     newsFocus: 'Focus', newsOriginal: 'Original',
@@ -517,8 +533,19 @@ export const dailyBriefingText = {
     units: { points: 'pts' },
     rowTotal: 'Total {value}',
     amplitude: 'Amplitude {value}',
+    rowSpreadTo2y: 'vs 2Y {value}bp',
+    session: {
+      closed: 'US markets closed today',
+      closedNamed: 'US markets closed today ({name})',
+      cryptoOpen: 'crypto trades as usual',
+      earlyClose: 'US markets close early today',
+      earlyCloseNamed: 'US markets close early today ({name})',
+      earlyCloseAt: 'close {time} ET',
+      lateOpen: 'US markets open late today',
+      lateOpenNamed: 'US markets open late today ({name})'
+    },
     rowCurrent: 'Current {value}',
-    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: 'US 10Y real yield' },
+    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: 'US 10Y real yield', breakeven: 'US 10Y breakeven' },
     empty: { news: 'No directional news today', next: 'No high-impact event in the next 7 days', conclusion: 'No published conclusion yet' },
     newsEmptyCodes: { 'no-directional-news': 'No directional news today', 'news-unavailable': 'News sentiment is unavailable', 'news-source-disabled': 'News sources are disabled' },
     /** Prefix for "could not read it"; the reason sentence follows. Shared by body and limits. */

@@ -23,6 +23,7 @@ export function formatBriefingValueDisplay(
     case 'usd': return formatReadableUsdAmount(value.number, locale, false)
     case 'flow-usd': return formatReadableUsdAmount(value.number, locale, true)
     case 'yield': return `${value.number.toFixed(2)}%`
+    case 'pp': return `${value.number.toFixed(2)}pp`
     case 'score': return String(Math.round(value.number))
     case 'level': return value.number.toFixed(2)
   }

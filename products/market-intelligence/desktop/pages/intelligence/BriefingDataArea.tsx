@@ -49,14 +49,12 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
     </div> : null}
     {readings.length > 0 ? <div className="mi-brief-poster__market-block" data-briefing-market-row="true">
       <span className="mi-brief-poster__block-title">{text.sections.markets}</span>
-      {/* Three columns by two lines; five cells leave the sixth empty rather than reflowing. */}
-      <div className="mi-brief-poster__figure-line">{readings.slice(0, 3).map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>
-      {/* The table has six cells; today's five leave the sixth blank rather than stretching the row. The
-          blank is a node, not an absence: "six cells, five readings" has to be countable. */}
-      {readings.length > 3 ? <div className="mi-brief-poster__figure-line">
-        {readings.slice(3).map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}
-        {Array.from({ length: Math.max(0, 3 - (readings.length - 3)) }, (_, index) => <div key={`empty-${index}`} data-reading-empty="true" aria-hidden="true" />)}
-      </div> : null}
+      {/* 固定三列，按三行切分（用户 2026-11-28）：利率三格与「纳指·美元·黄金」同一形态。
+          每行缺的格子补空节点，不拉伸——「三格两读数」必须可数，不能靠别处猜。 */}
+      {chunk(readings, 3).map((line, index) => <div className="mi-brief-poster__figure-line" key={`figure-line-${index}`}>
+        {line.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}
+        {Array.from({ length: 3 - line.length }, (_, empty) => <div key={`empty-${empty}`} data-reading-empty="true" aria-hidden="true" />)}
+      </div>)}
     </div> : null}
     {leverage && leverage.visibility !== 'hidden' ? <div className="mi-brief-poster__leverage" data-briefing-leverage-block="true">
       <span className="mi-brief-poster__leverage-title">{text.sections.leverage}</span>
@@ -173,6 +171,11 @@ function Figure({ row, text, locale, buckets, arrows }: Readonly<{
   const cell = cellCopy(row, text, locale, buckets, arrows)
   return <span className="mi-brief-poster__figure" data-reading={READING_IDS[row.id] ?? row.id} data-lead={cell.change ? 'change' : 'value'} {...(amplitude ? { 'data-briefing-amplitude': READING_IDS[row.id] ?? row.id } : {})}>
     <span className="mi-brief-poster__figure-label">{rowLabel(text, row.labelKey)}{fallbackLabel(row, text)}
+      {/* 10Y 那一格名称后面的小字（用户 2026-11-28）：期限利差进这一格，不单占一行、不加第二行——
+          加了第二行整行高度就会从 20 变成 38，与上面「纳指·美元·黄金」那一行不再是同一形态。 */}
+      {'spreadTo2yBp' in row && row.spreadTo2yBp !== undefined
+        ? <span className="mi-brief-poster__figure-spread" data-briefing-spread="true">{spreadCopy(row.spreadTo2yBp, text.rowSpreadTo2y)}</span>
+        : null}
       {/* The index row sometimes reads a perpetual proxy: the level is not the index's own that day, and a
           reader who is not told will use a QQQ level as if it were the Nasdaq's. */}
       {'indexSource' in row && row.indexSource === 'proxy'
@@ -191,6 +194,22 @@ function Figure({ row, text, locale, buckets, arrows }: Readonly<{
     {cell.note ? <small>{cell.note}</small> : null}
     {amplitude ? <small className="mi-brief-poster__amplitude">{amplitudeCopy(amplitude, text)}</small> : null}
   </span>
+}
+
+/** 三列一行：数据行册按固定三列切，行数只由读数个数决定，不由「今天哪一行有数」决定。 */
+function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  const lines: T[][] = []
+  for (let index = 0; index < items.length; index += size) lines.push(items.slice(index, index + size))
+  return lines
+}
+
+/**
+ * 利差小字：整数 bp、带符号。负号用 U+2212——同一屏里两种横线是契约里明令挡掉的。
+ * 值是构建器从利率契约的价差序列直接搬来的，这里只排版、不再减一次。
+ */
+function spreadCopy(bp: number, template: string): string {
+  const sign = bp > 0 ? '+' : bp < 0 ? '\u2212' : ''
+  return template.replace('{value}', `${sign}${Math.abs(bp)}`)
 }
 
 const READING_IDS: Readonly<Record<string, string>> = Object.freeze({

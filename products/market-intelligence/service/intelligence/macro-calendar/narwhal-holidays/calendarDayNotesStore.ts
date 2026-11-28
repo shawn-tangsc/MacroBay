@@ -215,17 +215,44 @@ export function loadUsEquityTradingDayClosures(
     if (calendarDayNotesAvailability(database, year, options).basis !== 'source') return undefined
   }
   const days = database.prepare(
-    `select day, note_kind, close_local from ${notesTable}
-      where scope_kind = 'exchange' and scope_code = ? and note_kind in ('closed','early-close')
-        and status = 'confirmed' and substr(day, 1, 4) in (${wanted.map(() => '?').join(', ')})`
-  ).all('XNYS', ...wanted.map(String)) as unknown as readonly { day: string; note_kind: string; close_local: string | null }[]
+    `select day, note_kind, scope_kind, close_local, holiday_name from ${notesTable}
+      where status = 'confirmed' and substr(day, 1, 4) in (${wanted.map(() => '?').join(', ')})
+        and ((scope_kind = 'exchange' and scope_code = ? and note_kind in ('closed','early-close','late-open'))
+          or (scope_kind = 'country' and scope_code = ? and note_kind = 'holiday'))`
+  ).all(...wanted.map(String), 'XNYS', 'USA') as unknown as readonly {
+    day: string; note_kind: string; scope_kind: string; close_local: string | null; holiday_name: string | null
+  }[]
   const closed = new Set<string>()
   const earlyClose = new Map<string, string>()
+  const lateOpen = new Set<string>()
+  // 两个口径的名字各收一份，最后按「联邦名优先、交易所名兜底」合成一次——名字规则只在这一处判，
+  // 呈现侧不许再各判一次（那正是同一天两种叫法的来源）。
+  const federalNames = new Map<string, string>()
+  const exchangeNames = new Map<string, string>()
   for (const row of days) {
+    if (row.note_kind === 'holiday') {
+      if (row.scope_kind === 'country' && row.holiday_name !== null) federalNames.set(row.day, row.holiday_name)
+      continue
+    }
+    if (row.scope_kind !== 'exchange') continue
+    if (row.holiday_name !== null && row.holiday_name.trim().length > 0) exchangeNames.set(row.day, row.holiday_name)
     if (row.note_kind === 'closed') closed.add(row.day)
-    else if (row.close_local !== null) earlyClose.set(row.day, row.close_local)
+    else if (row.note_kind === 'early-close') {
+      if (row.close_local !== null) earlyClose.set(row.day, row.close_local)
+    } else if (row.note_kind === 'late-open') lateOpen.add(row.day)
   }
-  return Object.freeze({ closed, earlyClose })
+  const names = new Map<string, string>()
+  // 只为「这一天确实是交易场所的特殊日」命名：联邦假日里交易场所照常开市的那几天（哥伦布日那类）
+  // 不是休市日，给它们带名字会让「名字」和「休市」各说一件事。
+  for (const day of new Set([...closed, ...earlyClose.keys(), ...lateOpen])) {
+    const name = federalNames.get(day) ?? exchangeNames.get(day)
+    if (name !== undefined) names.set(day, name)
+  }
+  return Object.freeze({
+    closed, earlyClose,
+    ...(names.size === 0 ? {} : { names }),
+    ...(lateOpen.size === 0 ? {} : { lateOpen })
+  })
 }
 
 type NoteRow = Readonly<{

@@ -28,6 +28,12 @@
    and in the ink colour so it reads at the poster's print size without a second palette. */
 .mi-brief-poster__stale { display: inline-block; margin-left: 7px; padding: 1px 7px; border: 1px dashed currentColor; border-radius: 3px; font-size: 12px; font-style: normal; font-weight: 600; letter-spacing: .04em; line-height: 1.4; opacity: .72; vertical-align: 1px; }
 
+/* 今天开不开市（用户 2026-11-28 第 2 档）：报头粗线之下独立一行，17px / 700 加一枚日历图标，
+   下面一条发丝线与「较上一期」隔开。不上色块、不用强调色——它靠字号、字重与位置被看见。 */
+.mi-brief-poster__session { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 12px;
+  border-bottom: 1px solid #c9bda3; color: #1b1d18; font-size: 17px; font-weight: 700; line-height: 1.4; }
+.mi-brief-poster__session-icon { flex: none; color: #6b695f; }
+
 .mi-brief-poster__lede { margin: 24px 0 26px; padding: 4px 0 4px 20px; border-left: 4px solid #c2410c; color: #26271f; font-size: 22px; line-height: 1.62; font-weight: 500; }
 
 .mi-brief-poster__columns { display: grid; grid-template-columns: 1.08fr 1fr; gap: 46px; }
@@ -336,6 +342,8 @@
 /* The name gives way, the number never does: a truncated label still says which row it is, a clipped
    number is simply wrong. The value also never wraps — a wrapped cell breaks the grid's line height. */
 .mi-brief-poster__figure-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b695f; }
+/* 10Y 那一格名称后的期限利差：9.5px 次墨，与名称同一行——它是一条派生说明，不是第四个读数。 */
+.mi-brief-poster__figure-spread { margin-left: 5px; color: #8a877b; font-size: 9.5px; font-weight: 500; letter-spacing: 0; }
 .mi-brief-poster__figure b { flex: 0 0 auto; margin-left: auto; font-variant-numeric: tabular-nums; }
 .mi-brief-poster__figure small { color: #6b695f; }
 /* The tone rides on the change, never on the cell: a tinted level reads as a move. */

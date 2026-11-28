@@ -22,7 +22,7 @@ const today = '2026-11-04'
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
 
 function row(
-  id: 'btc' | 'eth' | 'index' | 'dxy' | 'gold' | 'us10y' | 'us10y-real' | 'stablecoin' | 'fear-greed' | 'etf-btc' | 'etf-eth',
+  id: 'btc' | 'eth' | 'index' | 'dxy' | 'gold' | 'us10y' | 'us10y-real' | 'breakeven' | 'stablecoin' | 'fear-greed' | 'etf-btc' | 'etf-eth',
   label: string,
   value: number,
   amplitude?: { percent: number; high: number; low: number; anchor: number },
@@ -69,7 +69,11 @@ function documentWithData(overrides: Readonly<{ distribution?: boolean }> = {}):
         // `close` 689.73 read through the perpetual proxy. Numbers are the edition's own, not invented —
         // a fixture that drifts from what the service writes is how a green suite hid this empty cell.
         { ...row('index', 'index', 0.82, { percent: 1.1, high: 21_300, low: 21_070, anchor: 21_100 }, { close: 689.73, change: 0.82, indexSource: 'proxy' }), change: null },
-        row('dxy', 'dxy', 0.43), row('gold', 'gold', -0.54), row('us10y', 'us10y', 4.12), row('us10y-real', 'us10yReal', 2.62)
+        row('dxy', 'dxy', 0.43), row('gold', 'gold', -0.54),
+        // 利率三格（schema 18）：10Y 那一格带期限利差小字，实际 10Y 与通胀补偿成对出现。
+        { ...row('us10y', 'us10y', 4.12), spreadTo2yBp: 121 },
+        row('us10y-real', 'us10yReal', 2.62),
+        { ...row('breakeven', 'breakeven', 1.5), value: { number: 1.5, format: 'pp' as const } }
       ],
       funds: [row('stablecoin', 'stablecoin', 2530), row('etf-btc', 'etfBtc', 110_300_000), row('etf-eth', 'etfEth', -88_600_000)],
       sentiment: { fearGreed: row('fear-greed', 'fearGreed', 26) as never },
@@ -128,13 +132,14 @@ describe('the data region', () => {
     const market = [...dom.querySelectorAll('[data-briefing-market-row] [data-reading]')].map((node) => node.getAttribute('data-reading'))
     // Order is fixed and not by movement: the three money cells, then the five market ones.
     expect(funds).toEqual(['etf-btc', 'etf-eth', 'stablecoin'])
-    expect(market).toEqual(['nasdaq', 'dxy', 'gold', 'ust10y', 'fear-greed'])
-    // The market table has six cells; the sixth is a blank node, countable and never stretched.
-    expect(dom.querySelectorAll('[data-briefing-market-row] .mi-brief-poster__figure-line > *')).toHaveLength(6)
-    expect(dom.querySelectorAll('[data-briefing-market-row] [data-reading-empty]')).toHaveLength(1)
-    expect([...funds, ...market]).toHaveLength(8)
-    // The real yield stays in the document (gaps and the numeric whitelist count it) and never on a line.
-    expect(dom.querySelector('[data-reading="us10y-real"]')).toBeNull()
+    // 利率三格（用户 2026-11-28）：10Y、实际 10Y、通胀补偿同一行，形态与「纳指·美元·黄金」一致。
+    expect(market).toEqual(['nasdaq', 'dxy', 'gold', 'ust10y', 'us10y-real', 'breakeven', 'fear-greed'])
+    // 七个读数占三行固定三列：第三行只剩恐惧贪婪一格，其余两个是空节点——可数、不拉伸。
+    expect(dom.querySelectorAll('[data-briefing-market-row] .mi-brief-poster__figure-line > *')).toHaveLength(9)
+    expect(dom.querySelectorAll('[data-briefing-market-row] [data-reading-empty]')).toHaveLength(2)
+    expect([...funds, ...market]).toHaveLength(10)
+    // 利差印在 10Y 那一格名称后面，不占第二行。
+    expect(dom.querySelector('[data-reading="ust10y"] [data-briefing-spread="true"]')?.textContent).toBe('较 2Y +121bp')
   })
 
   it('keeps the gauge a single svg with no text or rect inside', async () => {
@@ -153,12 +158,14 @@ describe('the data region', () => {
   })
 })
 
-describe('the partition keeps the excluded row in the document', () => {
-  it('excludes the real yield from the line, not from the edition', async () => {
+describe('正文行册等于分析事实集', () => {
+  it('把实际 10Y 与通胀补偿放进那一行，而不是只留在文档里', async () => {
     const doc = documentWithData()
     expect(doc.data.market.some((entry) => entry.id === 'us10y-real')).toBe(true)
     const groups = briefingDataGroups(doc)
-    expect(groups.readings.some((entry) => entry.id === 'us10y-real')).toBe(false)
+    // 文档里有就必须在版面上有一格：分析事实集有 2Y/实际 10Y/通胀补偿，正文不许少讲。
+    expect(groups.readings.some((entry) => entry.id === 'us10y-real')).toBe(true)
+    expect(groups.readings.some((entry) => entry.id === 'breakeven')).toBe(true)
   })
 })
 

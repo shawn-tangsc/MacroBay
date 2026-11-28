@@ -13,6 +13,7 @@ export function formatBriefingValue(
     case 'usd': return compactUsd(value.number, locale)
     case 'flow-usd': return compactUsd(value.number, locale, true)
     case 'yield': return `${value.number.toFixed(2)}%`
+    case 'pp': return `${value.number.toFixed(2)}pp`
     case 'level': return levelText(value.number, locale)
   }
 }

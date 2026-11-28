@@ -912,3 +912,39 @@ describe('the two restored blocks read exactly as before', () => {
     expect(section?.textContent ?? '').not.toContain('暂无')
   })
 })
+
+describe('今天开不开市（页头那一句）', () => {
+  const withSession = (session: NonNullable<DailyBriefingDocument['session']>): DailyBriefingDocument =>
+    ({ ...briefing(), session } as DailyBriefingDocument)
+
+  it('休市那句带假日名，并说明加密照常交易', async () => {
+    const dom = await render(withSession({ dayType: 'closed', name: 'Thanksgiving Day' }))
+    const line = dom.querySelector('[data-briefing-session="closed"]')
+    expect(line?.textContent).toBe('US markets closed today (Thanksgiving Day) · crypto trades as usual')
+  })
+
+  it('没有假日名时不印空括号', async () => {
+    const dom = await render(withSession({ dayType: 'closed' }))
+    expect(dom.querySelector('[data-briefing-session="closed"]')?.textContent)
+      .toBe('US markets closed today · crypto trades as usual')
+  })
+
+  it('半日市带交易所当地收盘时刻，延后开市不带编出来的时刻', async () => {
+    const early = await render(withSession({ dayType: 'early-close', closeLocal: '13:00' }))
+    expect(early.querySelector('[data-briefing-session="early-close"]')?.textContent)
+      .toBe('US markets close early today · close 13:00 ET')
+    const late = await render(withSession({ dayType: 'late-open' }))
+    expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US markets open late today')
+  })
+
+  it('位置在报头之下、正文之前，且普通日子没有这一句', async () => {
+    const dom = await render(withSession({ dayType: 'closed', name: 'Thanksgiving Day' }))
+    const head = dom.querySelector('.mi-brief-poster__head')!
+    const line = dom.querySelector('[data-briefing-session]')!
+    const lede = dom.querySelector('.mi-brief-poster__lede')!
+    // 报头 → 这一句 → 正文：读者一打开就先知道今天开不开市。
+    expect(head.compareDocumentPosition(line) & 4).toBeTruthy()
+    expect(line.compareDocumentPosition(lede) & 4).toBeTruthy()
+    expect((await render(briefing())).querySelector('[data-briefing-session]')).toBeNull()
+  })
+})

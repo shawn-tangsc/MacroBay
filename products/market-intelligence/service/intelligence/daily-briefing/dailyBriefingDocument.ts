@@ -56,6 +56,7 @@ export function buildDailyBriefingDocument(input: Readonly<{
   previous?: DailyBriefingDocument
 }>): DailyBriefingDocument {
   const { packet, date } = input
+  const session = buildSession(packet, date)
   const readings = buildBriefingReadingRows(packet, previousFearGreedBaseline(packet, input.previous))
   const news = selectNews(packet)
   const macroCandidates = selectMacroCandidates(packet, new Set(packet.macroWebValueKeys ?? []))
@@ -116,6 +117,7 @@ export function buildDailyBriefingDocument(input: Readonly<{
       timeZone: packet.timeZone
     }),
     status: buildStatus(packet, readings),
+    ...(session === undefined ? {} : { session }),
     lede: Object.freeze({
       source: 'template' as const,
       text: '',
@@ -510,6 +512,33 @@ function newsSummary(packet: DailyBriefingFactPacket): BriefingNewsSummary {
     counts: Object.freeze(counts),
     itemCount: packet.news.items.length
   })
+}
+
+/**
+ * 今天的交易场所状态（schema 18）。
+ *
+ * 判据只认源给的闭市表：**表不可用就不出现**——规则算得出「今天大概率开市」，算不出「今天为什么
+ * 休市」，也编不出假日名；拿规则推出来的东西冒充事实正是这一版要避免的。
+ *
+ * 键用**这一版的日期**（读者时区的今天）：早晨生成时，读者今天要看的那一场美股就是日期相同的那一场；
+ * 闭市表自己的键是交易所当地日历日，两者在常见时区下同名。名字取闭市表那次读的产物，
+ * 简报**不再按年读一遍 `dayNotes`**（同一天两种叫法的来源）。
+ */
+function buildSession(packet: DailyBriefingFactPacket, date: string): DailyBriefingDocument['session'] {
+  const closures = packet.tradingDayClosures
+  if (!closures) return undefined
+  const name = closures.names?.get(date)
+  if (closures.closed.has(date)) {
+    return Object.freeze({ dayType: 'closed' as const, ...(name === undefined ? {} : { name }) })
+  }
+  const closeLocal = closures.earlyClose.get(date)
+  if (closeLocal !== undefined) {
+    return Object.freeze({ dayType: 'early-close' as const, closeLocal, ...(name === undefined ? {} : { name }) })
+  }
+  if (closures.lateOpen?.has(date)) {
+    return Object.freeze({ dayType: 'late-open' as const, ...(name === undefined ? {} : { name }) })
+  }
+  return undefined
 }
 
 function buildStatus(

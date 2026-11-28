@@ -223,6 +223,19 @@ export type DailyBriefingDocument = Readonly<{
     factCount?: number
     generatedAt: string
   }>
+  /**
+   * 今天的交易场所状态（schema 18，用户 2026-11-28）：休市 / 半日市 / 延后开市，**只有这三种日子才有**。
+   *
+   * 「今天开不开市」不是一条读数，是今天是什么性质的一天——所以它不进数据区，写在页头。
+   * `dayType` 决定句式；`name` 是源给的假日名（原样、不翻译，联邦名优先）；`closeLocal` 是交易所
+   * 当地的收盘时刻（`HH:MM`，半日市才有）。这个时刻带「美东时间」明标签印出来，**不经读者时区
+   * 转换**：半日市 13:00 收盘是交易所时区的事实，按读者时区换算会被读错。
+   */
+  session?: Readonly<{
+    dayType: 'closed' | 'early-close' | 'late-open'
+    name?: string
+    closeLocal?: string
+  }>
   news: Readonly<{
     items: readonly BriefingNewsItem[]
     macro: readonly BriefingMacroItem[]

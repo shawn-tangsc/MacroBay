@@ -7,8 +7,8 @@
 
 export type DailyBriefingLocale = 'zh-CN' | 'en-US'
 export type DailyBriefLedePattern = 'event-shock' | 'surprise-gap' | 'tension' | 'structure' | 'setup' | 'outlier' | 'falsification'
-export type DailyBriefingDocumentSchemaVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17
-export type DailyBriefingPolicyVersion = 'daily-briefing.v1' | 'daily-briefing.v2' | 'daily-briefing.v3' | 'daily-briefing.v4' | 'daily-briefing.v5' | 'daily-briefing.v6' | 'daily-briefing.v7' | 'daily-briefing.v8' | 'daily-briefing.v9' | 'daily-briefing.v10' | 'daily-briefing.v11' | 'daily-briefing.v12' | 'daily-briefing.v13' | 'daily-briefing.v14' | 'daily-briefing.v15' | 'daily-briefing.v16' | 'daily-briefing.v17' | 'daily-briefing.v18' | 'daily-briefing.v19' | 'daily-briefing.v20' | 'daily-briefing.v21' | 'daily-briefing.v22' | 'daily-briefing.v23' | 'daily-briefing.v24' | 'daily-briefing.v25'
+export type DailyBriefingDocumentSchemaVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18
+export type DailyBriefingPolicyVersion = 'daily-briefing.v1' | 'daily-briefing.v2' | 'daily-briefing.v3' | 'daily-briefing.v4' | 'daily-briefing.v5' | 'daily-briefing.v6' | 'daily-briefing.v7' | 'daily-briefing.v8' | 'daily-briefing.v9' | 'daily-briefing.v10' | 'daily-briefing.v11' | 'daily-briefing.v12' | 'daily-briefing.v13' | 'daily-briefing.v14' | 'daily-briefing.v15' | 'daily-briefing.v16' | 'daily-briefing.v17' | 'daily-briefing.v18' | 'daily-briefing.v19' | 'daily-briefing.v20' | 'daily-briefing.v21' | 'daily-briefing.v22' | 'daily-briefing.v23' | 'daily-briefing.v24' | 'daily-briefing.v25' | 'daily-briefing.v26'
 
 /** The four readings, and whether each source could answer at generation time. */
 export type DailyBriefingReadingId = 'fear-greed' | 'funding' | 'capital' | 'calendar'
@@ -99,7 +99,11 @@ export const briefingCadencePolicy = Object.freeze({
   tradingDayMaxMissingSessions: 2
 })
 
-export type BriefingValueFormat = 'score' | 'percent' | 'usd' | 'flow-usd' | 'yield' | 'level'
+/**
+ * `pp` 是「百分点」，与收益率是两种单位：通胀补偿是分解项（10Y = 实际 + 通胀补偿），印成
+ * `2.13%` 会让读者以为它也是一个利率。三个单位各印各的，不在渲染层换。
+ */
+export type BriefingValueFormat = 'score' | 'percent' | 'usd' | 'flow-usd' | 'yield' | 'pp' | 'level'
 /** `points` is a fear-and-greed index move, which is a score change rather than a percentage. */
 export type BriefingChangeUnit = 'pp' | 'percent' | 'bp' | 'usd' | 'points'
 /**
@@ -175,7 +179,7 @@ export type BriefingAmplitude = Readonly<{ percent: number; high: number; low: n
 export type BriefingAmplitudeReason = 'partial-bars' | 'no-anchor'
 
 export type BriefingMarketRow = Readonly<{
-  id: 'btc' | 'eth' | 'index' | 'dxy' | 'gold' | 'us10y' | 'us10y-real'
+  id: 'btc' | 'eth' | 'index' | 'dxy' | 'gold' | 'us10y' | 'us10y-real' | 'breakeven'
   labelKey: string
   importance: FactImportance
   /** Deterministic verdict; absent on editions built before v19. */
@@ -194,6 +198,14 @@ export type BriefingMarketRow = Readonly<{
   cadence?: BriefingRowCadence
   /** The instant of the value `change` was measured against; absent when only the window is known. */
   baselineAt?: string
+  /**
+   * 10Y 减 2Y 的期限利差，整数 bp（用户 2026-11-28）：**这一天两条腿都有收盘时才有**。
+   *
+   * 只挂在 `us10y` 那一行上，印在名称后面做小字。数值直接取利率契约自己的价差序列
+   * （`macroRatesSnapshotPublicPolicy.spreads`），文档侧不许自己再减一次——版面上并排的数
+   * 必须自洽可互减，自己口算出来的数会和读者一减就对不上。
+   */
+  spreadTo2yBp?: number
   observedAt: string | null
   reason?: 'not-collected' | 'query-failed' | 'stale-fallback' | 'coverage-incomplete'
   /**
@@ -256,6 +268,14 @@ export type BriefingPulseRow = Readonly<{
   cadence?: BriefingRowCadence
   /** The instant of the value `change` was measured against; absent when only the window is known. */
   baselineAt?: string
+  /**
+   * 10Y 减 2Y 的期限利差，整数 bp（用户 2026-11-28）：**这一天两条腿都有收盘时才有**。
+   *
+   * 只挂在 `us10y` 那一行上，印在名称后面做小字。数值直接取利率契约自己的价差序列
+   * （`macroRatesSnapshotPublicPolicy.spreads`），文档侧不许自己再减一次——版面上并排的数
+   * 必须自洽可互减，自己口算出来的数会和读者一减就对不上。
+   */
+  spreadTo2yBp?: number
   observedAt: string | null
   reason?: 'not-collected' | 'query-failed' | 'capital-gate' | 'etf-unavailable'
 }>

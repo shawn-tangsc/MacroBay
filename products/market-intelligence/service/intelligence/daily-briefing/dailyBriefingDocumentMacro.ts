@@ -1,4 +1,5 @@
 import type { BriefingMacroItem } from '../../../contracts/dailyBriefing'
+import { optionsExpirySchedulePolicy } from '../macro-calendar/options-expiry/optionsExpirySchedule'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { localDate } from './dailyBriefingWindow'
 import { briefingEventInWindow } from './dailyBriefingCalendarWindow'
@@ -57,10 +58,18 @@ export function briefingMacroCategoryVisible(category: DailyBriefingCalendarEven
 export const briefingHiddenMacroTitlePattern =
   /讲话|新闻发布会|记者会|会议纪要|利率决议|\b(?:speech|remarks|press conference|minutes|rate decision)\b/i
 
-/** 类别 + 名字一起判：一条事件该不该出现在 24h 宏观栏。 */
+/**
+ * 类别 + 名字一起判：一条事件该不该出现在「过去 24 小时事件」栏。
+ *
+ * **期权到期这一族按族放行，不整类放开 `financial-event`**（用户 2026-11-28）：到期是「某时刻
+ * 发生的事」，属时间轴上的事件；而金融事件里其余那些公告正是这一栏不收的。判据用事件码本身
+ * （标准表的 `metric_key`），码只在 `optionsExpirySchedulePolicy` 写一次——按标题词表认人会让
+ * 改名那天静默退回隐藏，日报不报错、只是又没有它。
+ */
 export function briefingMacroEventVisible(
-  event: Pick<DailyBriefingCalendarEvent, 'category' | 'title' | 'titleKey'>
+  event: Pick<DailyBriefingCalendarEvent, 'category' | 'title' | 'titleKey' | 'metricKey'>
 ): boolean {
+  if (event.metricKey === optionsExpirySchedulePolicy.eventKey) return true
   if (!briefingMacroCategoryVisible(event.category)) return false
   return !briefingHiddenMacroTitlePattern.test(event.title) && !briefingHiddenMacroTitlePattern.test(event.titleKey ?? '')
 }
