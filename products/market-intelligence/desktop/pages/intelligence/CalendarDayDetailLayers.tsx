@@ -4,6 +4,8 @@ import type { MarketCalendarEvent, MarketCalendarSource } from '../../../contrac
 import { CalendarInspector } from '../../features/macro/economic-calendar/CalendarInspector'
 import type { EconomicCalendarText } from '../../features/macro/economic-calendar/economicCalendarText'
 import { MarketCalendarInspector } from '../../features/macro/economic-calendar/MarketCalendarEvents'
+import type { MarketValueWriteClient } from '../../features/macro/economic-calendar/MarketValueRows'
+import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { EventDetailLayer } from './EventDetailLayer'
 import { OptionsExpiryDayBlock } from './OptionsExpiryDayBlock'
 import { OptionsExpiryTierDetail } from './OptionsExpiryTierDetail'
@@ -22,7 +24,7 @@ import { optionsExpiryEventKey, type OptionsExpiryDayCopy, type OptionsExpiryTie
  * - **焦点归还**：关闭后焦点回到被点的那一行。档位行由宿主按 `tier` 找回——抽屉不猜锚点。
  */
 export function CalendarDayDetailLayers({
-  event, expiryCopy, tierCopy, sources, text, onCloseEvent, onCloseTier, returnFocusToTier
+  event, expiryCopy, tierCopy, sources, text, onCloseEvent, onCloseTier, returnFocusToTier, valueClient, onValueChanged
 }: Readonly<{
   event?: MarketCalendarEvent | undefined
   /** 当天那一块的文案（事件详情里的规模块）；缺席就不画那一块。 */
@@ -34,6 +36,14 @@ export function CalendarDayDetailLayers({
   onCloseEvent: () => void
   onCloseTier: () => void
   returnFocusToTier: (tier: string) => HTMLElement | null
+  /**
+   * 人工填值的写入口。**两个入口必须是同一份能力**（用户 2026-11-28：两处都开，同一事件在任何
+   * 入口改完都要一致）：不传时用产品客户端的单例，与日历页那面走同一条 IPC —— 判据、错误句、
+   * `· 人工` 标记都由 `MarketValueRows` 一处实现，这里不复制形态。
+   */
+  valueClient?: MarketValueWriteClient
+  /** 值改过了。宿主若能把这一条重新读一遍，就接上它；不接时这一层只更新自己显示的这份。 */
+  onValueChanged?: () => void
 }>): React.ReactElement {
   /**
    * 焦点归还**由这一层做**，不交给抽屉自己的关闭回调：点开的这一档一旦清空，整个抽屉（含它那条
@@ -61,6 +71,8 @@ export function CalendarDayDetailLayers({
         <MarketCalendarInspector event={event}
           source={sources.find((source) => source.eventType === event.eventType)}
           text={text}
+          valueClient={valueClient ?? macroEconomicCalendarClient}
+          {...(onValueChanged === undefined ? {} : { onValueChanged })}
           // 名义规模只在**详情**里（用户 2026-11-26）；认这一行用**事件自己的事件码**，不是 id：
           // 同一天只有一条到期事件，`eventNameKey` 就是它。
           {...(event.eventNameKey === optionsExpiryEventKey && expiryCopy !== undefined
