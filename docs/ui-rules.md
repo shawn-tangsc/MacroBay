@@ -65,6 +65,20 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 - **Equivalent replacement only**: swap 12 / 11 / 11.5 for the references, visually unchanged. Raising 10 / 10.5 / 9.5 to 11 is a **visible change** — separate commit, with a before/after comparison.
 - **Never substitute 10 / 10.5 / 9.5.**
 
+### 导出图（海报）字号阶梯（自有分支，不与应用档互相引用）
+
+日报海报是一张**固定 1080 宽的导出件**，不是界面：它不跟主题、不跟应用字号档，字号值等于版面，
+所以它有自己的阶梯，声明在 `dailyBriefingShareCard.css` 的 `.mi-brief-poster` 作用域里
+（`--poster-fs-8 / -8-5 / -9 / -9-5 / -10 / -10-5 / -11 / -11-5 / -12 / -13 / -14 / -15 / -17 /
+-20 / -22 / -26 / -50`，共 17 档，按像素值命名）。
+
+- **不进 `platform/ui/tokens/tokens.css`**：那张纸全是字面色值、不跟主题，进全局会在两套主题各写
+  一遍，还会让应用字号表里长出 17 / 9.5 / 50 这些导出专用值。
+- **17px 是用户选定的焦点行（第 2 档）**，属于导出图档，不是应用界面档；它与 9.5（窗口词）、
+  12（小字）等一并在 `docs-private/05-desktop/daily-briefing-design/07-style-values.md` 登记。
+- **改值等于改版面**：动任何一个值都要界面设计重签，并同笔更新登记表。
+- 色值仍按纸面字面值、不变量化（与本文第 4 节的应用色 token 是两条线）。
+
 ## 3. Spacing
 
 | Rule | Value |

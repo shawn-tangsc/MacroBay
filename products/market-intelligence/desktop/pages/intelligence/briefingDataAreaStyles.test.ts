@@ -37,7 +37,7 @@ describe('the macro section says why it is empty', () => {
     // A line confined to the 112px date column reads as a missing date, not as an empty section.
     expect(declaration(empty, 'grid-column')).toBe('1 / -1')
     expect(declaration(empty, 'color')).toBe('#625f55')
-    expect(declaration(empty, 'font-size')).toBe('12px')
+    expect(fontSize(empty)).toBe('12px')
     expect(declaration(empty, 'line-height')).toBe('1.5')
     // The row owns the spacing: carrying it here too would double the gap.
     expect(declaration(empty, 'padding')).toBeUndefined()
@@ -61,6 +61,20 @@ function rule(selector: string): string {
   return match[1]!
 }
 
+/**
+ * 字号：规则里引用的是导出图自己的阶梯（`var(--poster-fs-N)`），这里把它解析回像素再比。
+ *
+ * 令牌化（2026-11-28）只换写法、不换值，所以定值表照旧按像素写；解析不出来就原样返回，
+ * 让断言把真实字符串打出来——两级都不许变成「差不多就行」。
+ */
+function fontSize(body: string): string | undefined {
+  const raw = declaration(body, 'font-size')
+  const token = raw?.match(/^var\(--(poster-fs-[\d-]+)\)$/)
+  if (!token) return raw
+  const declared = new RegExp(`--${token[1]}\\s*:\\s*([^;]+);`).exec(css)
+  return declared?.[1]?.trim() ?? raw
+}
+
 function declaration(body: string, property: string): string | undefined {
   const match = new RegExp(`(?:^|;)\\s*${property}\\s*:\\s*([^;]+)`, 'm').exec(body)
   return match?.[1]?.trim()
@@ -69,12 +83,12 @@ function declaration(body: string, property: string): string | undefined {
 describe('the cell change is a number, sized to be read as one', () => {
   it('sizes the change, its window and the level to the sheet', () => {
     // The change is the figure the reader came for: one step up from the level, and bolder.
-    expect(declaration(rule('.mi-brief-poster__figure-change b'), 'font-size')).toBe('12px')
+    expect(fontSize(rule('.mi-brief-poster__figure-change b'))).toBe('12px')
     expect(declaration(rule('.mi-brief-poster__figure-change b'), 'font-weight')).toBe('600')
     // The window is the qualifier, so it is the smallest thing in the cell.
-    expect(declaration(rule('.mi-brief-poster__figure-window'), 'font-size')).toBe('9.5px')
+    expect(fontSize(rule('.mi-brief-poster__figure-window'))).toBe('9.5px')
     // The level keeps its size and stays untinted.
-    expect(declaration(rule('.mi-brief-poster__figure'), 'font-size')).toBe('11px')
+    expect(fontSize(rule('.mi-brief-poster__figure'))).toBe('11px')
   })
 
   it('tints the change and nothing else in the cell', () => {
@@ -88,9 +102,9 @@ describe('the cell change is a number, sized to be read as one', () => {
 describe('the positioning card leads with the amount, and the ring keeps its number inside', () => {
   it('sizes the amount as the trunk and the change beside it', () => {
     // 26/750 in body colour: the change carries the colour, so the amount must not be tinted.
-    expect(declaration(rule('.mi-brief-poster__leverage-amount'), 'font-size')).toBe('26px')
+    expect(fontSize(rule('.mi-brief-poster__leverage-amount'))).toBe('26px')
     expect(declaration(rule('.mi-brief-poster__leverage-amount'), 'font-weight')).toBe('750')
-    expect(declaration(rule('.mi-brief-poster__leverage-change'), 'font-size')).toBe('14px')
+    expect(fontSize(rule('.mi-brief-poster__leverage-change'))).toBe('14px')
     expect(declaration(rule('.mi-brief-poster__leverage-change'), 'font-weight')).toBe('600')
     expect(declaration(rule(".mi-brief-poster__leverage-card[data-tone='up'] .mi-brief-poster__leverage-change"), 'color')).toBe('#1f5b32')
     expect(declaration(rule(".mi-brief-poster__leverage-card[data-tone='down'] .mi-brief-poster__leverage-change"), 'color')).toBe('#8f2a1d')
@@ -102,7 +116,7 @@ describe('the positioning card leads with the amount, and the ring keeps its num
     // 15px at top 27 is the one pair that satisfies both bounds: the widest bore row AND the chord line
     // at y=44. At 16px the number's bottom edge lands at 46 and hangs outside the arc.
     expect(declaration(rule('.mi-brief-poster__policy-probability'), 'top')).toBe('27px')
-    expect(declaration(rule('.mi-brief-poster__policy-probability'), 'font-size')).toBe('15px')
+    expect(fontSize(rule('.mi-brief-poster__policy-probability'))).toBe('15px')
     expect(declaration(rule('.mi-brief-poster__policy-probability'), 'line-height')).toBe('1')
   })
 
@@ -116,12 +130,12 @@ describe('the positioning card leads with the amount, and the ring keeps its num
 describe('the block headings and the row lines', () => {
   it('keeps the heading a heading, in three words that say what the block holds', () => {
     // A heading differs from the body by hue and tracking, not by size.
-    expect(declaration(rule('.mi-brief-poster__block-title'), 'font-size')).toBe('10px')
+    expect(fontSize(rule('.mi-brief-poster__block-title'))).toBe('10px')
     expect(declaration(rule('.mi-brief-poster__block-title'), 'font-weight')).toBe('700')
     expect(declaration(rule('.mi-brief-poster__block-title'), 'letter-spacing')).toBe('.1em')
     expect(declaration(rule('.mi-brief-poster__block-title'), 'color')).toBe('#8a5a35')
     // The positioning block's heading follows the same rule — two headings, one style.
-    expect(declaration(rule('.mi-brief-poster__leverage-title'), 'font-size')).toBe('10px')
+    expect(fontSize(rule('.mi-brief-poster__leverage-title'))).toBe('10px')
     expect(declaration(rule('.mi-brief-poster__leverage-title'), 'letter-spacing')).toBe('.1em')
     expect(declaration(rule('.mi-brief-poster__leverage-title'), 'color')).toBe('#8a5a35')
   })
@@ -138,7 +152,7 @@ describe('the block headings and the row lines', () => {
 
 describe('the amplitude label lives on the plot, not in the drawing', () => {
   it('sizes it as the smallest label and pins it to the corner the area does not use', () => {
-    expect(declaration(rule('.mi-brief-poster__amplitude'), 'font-size')).toBe('9.5px')
+    expect(fontSize(rule('.mi-brief-poster__amplitude'))).toBe('9.5px')
     expect(declaration(rule('.mi-brief-poster__amplitude'), 'color')).toBe('#6b695f')
     // HTML over the plot: an `svg` <text> would break the card's zero-text rule.
     expect(declaration(rule('.mi-brief-poster__price-plot > .mi-brief-poster__amplitude'), 'position')).toBe('absolute')
@@ -183,11 +197,11 @@ describe('blocks are separated by space, not by a line', () => {
 describe('the price card leads with the level, and the move is the only tinted thing', () => {
   it('sizes the level, the move, the label and the proxy mark to the sheet', () => {
     // 26px is the size that fits the 178px text column; 30px needed 187 and pushed the label over.
-    expect(declaration(rule('.mi-brief-poster__price-value'), 'font-size')).toBe('26px')
+    expect(fontSize(rule('.mi-brief-poster__price-value'))).toBe('26px')
     expect(declaration(rule('.mi-brief-poster__price-value'), 'font-weight')).toBe('750')
     // The level never takes the card's tone: that colour belongs to the move beside it.
     expect(declaration(rule('.mi-brief-poster__price-value'), 'color')).toBe('#1b1d18')
-    expect(declaration(rule('.mi-brief-poster__price-change'), 'font-size')).toBe('14px')
+    expect(fontSize(rule('.mi-brief-poster__price-change'))).toBe('14px')
     expect(declaration(rule('.mi-brief-poster__price-change'), 'font-weight')).toBe('600')
     expect(declaration(rule(".mi-brief-poster__price-change[data-tone='up']"), 'color')).toBe('#1f5b32')
     expect(declaration(rule(".mi-brief-poster__price-change[data-tone='down']"), 'color')).toBe('#8f2a1d')
@@ -195,7 +209,7 @@ describe('the price card leads with the level, and the move is the only tinted t
     // same warm ink — so the three cards read as one row of labelled readings rather than two different
     // conventions. It is out of the flow, so the figure must not move with it: hence the lead column's
     // compensating padding below.
-    expect(declaration(rule('.mi-brief-poster__price-label'), 'font-size')).toBe('11px')
+    expect(fontSize(rule('.mi-brief-poster__price-label'))).toBe('11px')
     expect(declaration(rule('.mi-brief-poster__price-label'), 'color')).toBe('#8a5a12')
     expect(declaration(rule('.mi-brief-poster__price-label'), 'position')).toBe('absolute')
     expect(declaration(rule('.mi-brief-poster__price-label'), 'top')).toBe('10px')
@@ -204,14 +218,14 @@ describe('the price card leads with the level, and the move is the only tinted t
     // The figure rises 9px with the label gone, and that is the accepted result — padding it back
     // would reserve empty space to preserve a position the reader never memorised.
     expect(declaration(rule('.mi-brief-poster__price-lead'), 'padding-bottom')).toBeUndefined()
-    expect(declaration(rule('.mi-brief-poster__price-proxy'), 'font-size')).toBe('11px')
+    expect(fontSize(rule('.mi-brief-poster__price-proxy'))).toBe('11px')
     expect(declaration(rule('.mi-brief-poster__price-proxy'), 'font-weight')).toBe('400')
     expect(declaration(rule('.mi-brief-poster__price-proxy'), 'color')).toBe('#6b695f')
     // No stored close: the dash and its reason, in the card's muted ink.
     // The dash keeps the level's ink (it stands in the level's place); only the reason is a small grey
     // comment. Writing the dash grey as well made it read as an annotation rather than a value.
     expect(declaration(rule('.mi-brief-poster__price-missing'), 'color')).toBe('#6b695f')
-    expect(declaration(rule('.mi-brief-poster__price-missing'), 'font-size')).toBe('9.5px')
+    expect(fontSize(rule('.mi-brief-poster__price-missing'))).toBe('9.5px')
   })
 })
 
@@ -230,7 +244,7 @@ describe('the dial colours follow the lead, not the segment name', () => {
     expect(declaration(rule('.mi-brief-poster__policy-swatch.mi-brief-poster__gauge-hold'), 'background')).toBe('#3f6d8f')
     expect(declaration(rule('.mi-brief-poster__policy-swatch.mi-brief-poster__gauge-other'), 'background')).toBe('#8c8474')
     // The target range moved into the reading column, small and grey, on the meeting's own line.
-    expect(declaration(rule('.mi-brief-poster__policy-range-line'), 'font-size')).toBe('9.5px')
+    expect(fontSize(rule('.mi-brief-poster__policy-range-line'))).toBe('9.5px')
     expect(declaration(rule('.mi-brief-poster__policy-range-line'), 'color')).toBe('#6b695f')
   })
 })
