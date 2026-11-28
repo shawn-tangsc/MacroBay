@@ -20,11 +20,24 @@ export const coreStablecoinIdentityFields = Object.freeze({ usdField: 'peggedUSD
 /** 一天：净流（供给差）**和**那天收盘时的总供给。总供给是表里「总供给」与百分比分母的唯一出处。 */
 export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number; totalUsd: number }>
 
-/** 快照的数值部分由 `snapshotFromStablecoinSeries` 派生（窗口不足的字段缺席），这里加上序列本身。 */
-export type StablecoinCapitalSnapshot = Readonly<StablecoinSeriesSnapshot & { dailyFlows?: readonly StablecoinDailyFlow[] }>
+/**
+ * 快照的数值部分由 `snapshotFromStablecoinSeries` 派生（窗口不足的字段缺席），这里加上序列本身，
+ * 以及**盘中**总供给（`liveTotalUsd`：只给「今日盘中」那一行显示，不参与结算与变更判断）。
+ */
+export type StablecoinCapitalSnapshot = Readonly<StablecoinSeriesSnapshot & {
+  dailyFlows?: readonly StablecoinDailyFlow[]
+  liveTotalUsd?: number
+}>
 
 export type StablecoinCapitalParseResult =
-  | Readonly<{ state: 'available' }>
+  /**
+   * `liveTotalUsd` 是**盘中**总供给（源端每个资产的 `circulating.peggedUSD` 求和），只供「今日盘中」
+   * 那一行显示（用户 2026-11-28：「只要数据能拿到，就显示」）。它**不参与**「数据是否变化」的判断，
+   * 也不进「7 根柱 = 7D」那条不变式——那两个数只认已结算的逐日序列。
+   *
+   * 任何一个资产报不出合规的数就**整条不给**：拿部分和冒充总数，等于又造一个和官网对不上的数。
+   */
+  | Readonly<{ state: 'available'; liveTotalUsd?: number }>
   | Readonly<{ state: 'unavailable'; failureCode: typeof coreStablecoinIdentityPolicy.unavailableFailureCode }>
 
 export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapitalParseResult {
@@ -35,8 +48,10 @@ export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapi
       const matches = assets.filter((asset) => readAssetId(asset) === identity.assetId)
       return matches.length === 1 && matchesIdentity(matches[0], identity)
     })
-    // 身份不对（少一只、重复、换锚、换符号）就是另一个源，判这一版不可用；数字不在这里读。
-    return core.every(Boolean) ? Object.freeze({ state: 'available' as const }) : unavailable()
+    // 身份不对（少一只、重复、换锚、换符号）就是另一个源，判这一版不可用。
+    if (!core.every(Boolean)) return unavailable()
+    const liveTotalUsd = sumLiveUsd(assets)
+    return Object.freeze({ state: 'available' as const, ...(liveTotalUsd === undefined ? {} : { liveTotalUsd }) })
   } catch {
     return unavailable()
   }
@@ -95,6 +110,23 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
   } catch {
     return undefined
   }
+}
+
+/**
+ * 盘中总供给：全部美元稳定币（`peggedUSD`）的 `circulating` 之和。
+ *
+ * 全有才算：任何一个资产没有合规的正数就返回 undefined——「拿不到」不许变成「少算了一部分的总数」。
+ */
+function sumLiveUsd(assets: readonly Record<string, unknown>[]): number | undefined {
+  let total = 0
+  for (const asset of assets) {
+    const circulating = safeRecord(readValue(asset, 'circulating'))
+    const usd = circulating === undefined ? undefined : readValue(circulating, coreStablecoinIdentityFields.usdField)
+    if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0) return undefined
+    total += usd
+    if (!Number.isFinite(total) || total > Number.MAX_SAFE_INTEGER) return undefined
+  }
+  return total > 0 ? total : undefined
 }
 
 function readAssets(payload: unknown): readonly Record<string, unknown>[] | undefined {

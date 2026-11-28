@@ -295,6 +295,24 @@ describe('registerIntelligencePublicQueryIpc', () => {
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
   })
 
+  /**
+   * 盘中总供给要能过 IPC：这条路由的形状守卫按「键的个数 + 白名单」判，加一个合法键却忘了放行，
+   * 整条资金面查询会变成不可用（跨资产线踩过同一个坑）。
+   */
+  it('passes today’s live total through IPC, and rejects a non-positive one', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    const core = { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }
+    const expected = { state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }, coreStablecoins: { ...core, liveTotalUsd: 315 }, conclusion: 'partial' as const }
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
+
+    // 0 不是「没有」，是坏数据：整条判不可用，不许把 0 当盘中总供给放出去。
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({ ...expected, coreStablecoins: { ...core, liveTotalUsd: 0 } } as never)
+    const rejected = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })
+    expect(rejected).toMatchObject({ state: 'unavailable' })
+  })
+
   it.each([
     ['a safe versioned ETF result', safeEtfResult()],
     ['an ETF result with an extra provider field', { ...safeEtfResult(), providerPayload: 'secret' }],

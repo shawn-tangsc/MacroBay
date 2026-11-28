@@ -248,6 +248,7 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
         change30dPercent: value.coreStablecoins.change30dPercent as number,
         // 行里带当日总供给：三格与总供给都由这条序列算（用户 2026-11-25 的口径）。读侧还有
         // `isValidCapitalConditionsDailyFlows` 复核一次，所以这里的断言只是把已知形状交出去。
+        ...(value.coreStablecoins.liveTotalUsd === undefined ? {} : { liveTotalUsd: value.coreStablecoins.liveTotalUsd as number }),
         ...(value.coreStablecoins.dailyFlows ? { dailyFlows: value.coreStablecoins.dailyFlows as readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[] } : {})
       }, conclusion: 'partial'
     }
@@ -274,9 +275,14 @@ function isStablecoinCoreRecord(value: unknown, asOf: string): value is Record<s
   if (!value || typeof value !== 'object') return false
   const fields = Object.getOwnPropertyNames(value)
   const required = ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
-  if (!(fields.length === required.length || fields.length === required.length + 1) || !isExactDataRecord(value, fields) || !required.every((field) => fields.includes(field))) return false
+  /** 可选键：逐日序列，与**今日盘中**总供给（2026-11-28 起，读者要看今天）。 */
+  const optional = ['dailyFlows', 'liveTotalUsd']
+  if (fields.length < required.length || fields.length > required.length + optional.length) return false
+  if (!isExactDataRecord(value, fields) || !required.every((field) => fields.includes(field))) return false
   if (fields.includes('dailyFlows') && !isValidCapitalConditionsDailyFlows(value.dailyFlows, asOf)) return false
-  return fields.every((field) => required.includes(field) || field === 'dailyFlows')
+  // 盘中总供给给了就必须是个能显示的正数；给不出就用「缺席」表示拿不到，不许填 0。
+  if (fields.includes('liveTotalUsd') && (typeof value.liveTotalUsd !== 'number' || !Number.isFinite(value.liveTotalUsd) || value.liveTotalUsd <= 0)) return false
+  return fields.every((field) => required.includes(field) || optional.includes(field))
 }
 
 const DAY_LABEL_PATTERN = /^\d{4}-\d{2}-\d{2}$/

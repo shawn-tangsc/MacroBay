@@ -3,17 +3,30 @@ import { describe, expect, it } from 'vitest'
 import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory } from './stablecoinCapitalParser'
 
 describe('parseStablecoinCapitalSnapshot', () => {
-  it('verifies the core identity and reads no numbers (the series is the only source of them)', () => {
-    // 用户 2026-11-25/26：总供给与三格全部由逐日序列派生。这一层只认「这是 USDT / USDC 且没换锚」，
-    // 源端的 circulating / circulatingPrev* 一个都不读——所以这里没有数字，改那些字段也影响不到任何面。
-    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available' })
+  it('verifies the core identity; the settled numbers still come only from the series', () => {
+    // 用户 2026-11-25/26：已结算的总供给与三格全部由逐日序列派生，这一层不参与。
+    // 2026-11-28 起多读一样东西：盘中总供给（`circulating.peggedUSD` 求和），供「今日盘中」那一行用。
+    // 源端的 prev* 锚点仍然一个都不读——改它们不影响任何面。
+    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available', liveTotalUsd: 315 })
     const absurd = validPayload()
     const first = absurd.peggedAssets[0] as Record<string, unknown>
     first.circulating = { peggedUSD: -1 }
     first.circulatingPrevDay = { peggedUSD: 1e15 }
     first.circulatingPrevWeek = { peggedUSD: 1e15 }
     first.circulatingPrevMonth = { peggedUSD: 1e15 }
+    // 盘中总供给读不出合规的数就不给（不是 0、也不是「部分和」）：`-1` 这类值让整条缺席。
     expect(parseStablecoinCapitalSnapshot(absurd)).toEqual({ state: 'available' })
+  })
+
+  it('sums today’s live supply over every pegged asset, and refuses half a sum', () => {
+    // 用户 2026-11-28：「只要数据能拿到，就显示」。任何一个资产报不出数就整条不显示——
+    // 拿部分和冒充总数，就是又造一个和官网对不上的数。
+    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available', liveTotalUsd: 315 })
+    const partial = validPayload()
+    ;(partial.peggedAssets as unknown[]).push({
+      id: '4', symbol: 'BROKEN', pegType: 'peggedUSD', pegMechanism: 'fiat-backed', circulating: {}
+    })
+    expect(parseStablecoinCapitalSnapshot(partial)).toEqual({ state: 'available' })
   })
 
   it.each([

@@ -48,6 +48,8 @@ export type CapitalTableText = Readonly<{
   etfComparisonLagging: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
   rowSourceLinkAria: string
+  /** 「今日盘中」那一行（`{value}` 是盘中总供给）：明确写「未结算」，别让读者拿它当定稿数。 */
+  liveTotal: string
 }>
 
 /**
@@ -81,6 +83,8 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
    * 序列不够长的窗口显示「数据不足」——不拿少的几天凑，也不退回源端的日/周/月锚点。
    */
   const series = state?.stablecoinSeries
+  /** 盘中总供给（已格式化）；源端拿不到就没有，那一行整条不画。 */
+  const liveTotalUsd = state?.liveTotalUsd
   const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
   const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
   const column = (days: 1 | 7 | 30): React.ReactElement => {
@@ -152,7 +156,12 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
               {column(1)}
               {column(7)}
               {column(30)}
-              <td className="mi-capital-conditions__stable-supply">{series === undefined ? null : series.totalUsd}</td>
+              <td className="mi-capital-conditions__stable-supply">
+                {series === undefined ? null : series.totalUsd}
+                {/* 用户 2026-11-28：「只要数据能拿到，就显示」——盘中总供给单独一行，标「未结算」。
+                    它和上面那格不是同一口径（上面是已结算的完整日），所以不许并进同一个数里。 */}
+                {liveTotalUsd === undefined ? null : <span className="mi-capital-conditions__live-supply" data-live-supply>{format(text.liveTotal, { value: liveTotalUsd })}</span>}
+              </td>
             </>}
       </tr>
     </tbody>

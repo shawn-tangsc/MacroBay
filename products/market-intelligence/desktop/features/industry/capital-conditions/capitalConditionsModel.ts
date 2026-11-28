@@ -170,6 +170,11 @@ export type DashboardCapitalConditionsState =
       flowHistory?: DashboardFlowHistory
       observedAt: string
       currentUsd: string
+      /**
+       * **今日盘中**总供给（用户 2026-11-28：「只要数据能拿到，就显示」）。已格式化；源端给不出合规的
+       * 数时缺席——缺席就是「暂时拿不到」，不补 0，也不拿已结算的另三个数去凑。
+       */
+      liveTotalUsd?: string
       /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
       stablecoinSeries?: DashboardStablecoinSeries
       /** 老字段：窗口不足时缺席；卡片已改读 `stablecoinSeries`。 */
@@ -204,6 +209,7 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     const change30dPercent = formatPercent(core.change30dPercent)
     // 窗口不足时那几项缺席：缺席就是「暂时读不到」，不填 0，也不因此判整卡不可用。
     if (!currentUsd) return { state: 'unavailable', reason: 'value-unformattable' }
+    const liveTotalUsd = core.liveTotalUsd === undefined ? undefined : formatUsd(core.liveTotalUsd, false)
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
     const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf)
@@ -229,6 +235,7 @@ function isAvailable(value: unknown, asOf: string): value is {
     observedAt: string
     verifiedAt: string
     currentUsd: number
+    liveTotalUsd?: number
     change1dUsd?: number
     change1dPercent?: number
     change7dUsd?: number
@@ -244,9 +251,11 @@ function isAvailable(value: unknown, asOf: string): value is {
   if (value.state !== 'available' || value.asOf !== asOf || value.conclusion !== 'partial' && value.conclusion !== 'unavailable') return false
   const core = value.coreStablecoins
   // 底子三项必到；六个窗口字段各自可缺席（缺席 = 窗口天数不够）；键集只认这十项。
-  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'liveTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
   if (!isRecordWithAllowedKeys(core, allowedCoreKeys) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
   if (!isDisplayNumber(core.currentUsd)) return false
+  // 盘中总供给：缺席可以（拿不到），给了就必须是个能显示的正数。
+  if (core.liveTotalUsd !== undefined && (!isDisplayNumber(core.liveTotalUsd) || core.liveTotalUsd <= 0)) return false
   const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
   return windowKeys.every((key) => core[key] === undefined || isDisplayNumber(core[key]))
 }
@@ -480,7 +489,7 @@ export function etfChipAnalysisOf(read: ModuleSignalAnalysisRead | ModuleSignalR
 function numbersOutsideDisplayPolicy(value: unknown): boolean {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   const core = value.coreStablecoins
-  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'liveTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
   if (!isRecordWithAllowedKeys(core, allowedCoreKeys)) return false
   const numeric = ['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
   return numeric.every((key) => typeof core[key] === 'number') && numeric.some((key) => !isDisplayNumber(core[key]))

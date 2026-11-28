@@ -280,6 +280,24 @@ describe('capital conditions current state store', () => {
     expect(JSON.stringify(persisted)).not.toContain('usdt-usdc-now')
   })
 
+  /**
+   * 盘中总供给每 10 分钟都在动。它**不算**「数据变了」——否则稳定币那条更新通知会每十分钟弹一次，
+   * 历史也会被每一次盘中抖动塞满。变更判据只认已结算的那几个数。
+   */
+  it('does not treat a live-total-only move as a change', async () => {
+    const storage = createInMemoryCapitalConditionsStateStorage()
+    const store = createCapitalConditionsCurrentStateStore({ storage })
+    await expect(store.recordSuccess({ snapshot: { ...snapshot, liveTotalUsd: 100 }, verifiedAt: '2026-11-28T05:00:00.000Z' }))
+      .resolves.toEqual({ state: 'updated' })
+    await expect(store.recordSuccess({ snapshot: { ...snapshot, liveTotalUsd: 250 }, verifiedAt: '2026-11-28T05:10:00.000Z' }))
+      .resolves.toEqual({ state: 'unchanged' })
+    // 判据看计数器：没有发生「替换」（= 不会发通知），这一轮记的是「没写」。
+    // 历史仍然每轮留一个点（那是给截止查询用的时间序列，和「数据变没变」是两件事）。
+    expect(await store.readHealth()).toMatchObject({ snapshotReplaceCount: 1, snapshotNoWriteCount: 1 })
+    // 最新那份快照仍然带着最新的盘中数（读者看得到今天）。
+    expect(await store.read()).toMatchObject({ snapshot: { liveTotalUsd: 250 } })
+  })
+
   it('records no basis switch on a fresh install: there is no old basis to compare against', async () => {
     const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
     const store = createCapitalConditionsCurrentStateStore({

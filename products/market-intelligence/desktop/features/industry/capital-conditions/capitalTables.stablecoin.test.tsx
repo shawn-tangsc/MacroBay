@@ -74,6 +74,22 @@ describe('the stablecoin table shows the settled series', () => {
    * `setWindowOpenHandler` 一律 deny 并把 http(s) 交给宿主 `openExternal`；`rel="noreferrer"`
    * 不带来源信息出去。读屏名要说出**去哪**——「链接 BTC ETF」不说明目的地。
    */
+  /**
+   * 用户 2026-11-28：「只要数据能拿到，就显示」。盘中总供给单独一行、明写「未结算」——
+   * 它不是那三个已结算格的一部分，也不参与「7 根柱 = 7D」。
+   */
+  it('prints today’s live supply as its own unsettled line', () => {
+    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
+    expect(markup).toContain('data-live-supply')
+    expect(markup).toContain('今日盘中 $282.9B · 未结算')
+    // 已结算的总供给照旧在，两个数并排但不相加、不互相覆盖。
+    expect(markup).toContain('$243.1B')
+  })
+
+  it('draws no live line when the source could not give one', () => {
+    expect(stableTable(stateWith([1, 7, 30]))).not.toContain('data-live-supply')
+  })
+
   it('links each row name to its source page', () => {
     const state = stateWith([1, 7, 30])
     const markup = renderToStaticMarkup(createElement(ShellLanguageProvider, {

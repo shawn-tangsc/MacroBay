@@ -69,6 +69,8 @@ async function requestAndParse(deps: {
     }
     const parsed = parseStablecoinCapitalSnapshot(response.payload)
     if (parsed.state !== 'available') return undefined
+    // 盘中总供给随这一路 payload 一起带出来（同一个响应，不多一次请求）；拿不到就缺席。
+    const live = parsed.liveTotalUsd === undefined ? {} : { liveTotalUsd: parsed.liveTotalUsd }
     // 没有逐日序列就构造不出这一版读数：宁可这一轮不可用，也不拿源端的 circulating / prev* 顶。
     if (!deps.http.requestStablecoinHistoryPayload) return undefined
     const history = await deps.http.requestStablecoinHistoryPayload()
@@ -78,7 +80,7 @@ async function requestAndParse(deps: {
     // 总供给与三格**全部**由这条序列派生（用户 2026-11-25/26）：源端的 circulating 与三个 prev 字段一个都不用。
     const derived = snapshotFromStablecoinSeries(dailyFlows)
     if (!derived) return undefined
-    return Object.freeze({ state: 'available' as const, snapshot: Object.freeze({ ...derived, dailyFlows }) })
+    return Object.freeze({ state: 'available' as const, snapshot: Object.freeze({ ...derived, ...live, dailyFlows }) })
   } catch {
     return undefined
   }
