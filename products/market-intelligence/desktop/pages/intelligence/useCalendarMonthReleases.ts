@@ -71,7 +71,10 @@ export function useCalendarMonthReleases(input: Readonly<{
   const [tick, setTick] = useState(0)
   /**
    * 重读用的**新快照时刻**（存完人工值后才会有）：`asOf` 是既有那次读的时刻，拿它重发只会再拿回
-   * 同一份生效值。
+   * 同一份生效值。它**只与宿主那份取较新**，不覆盖：宿主哪天换成每次渲染往前走的时钟，这里要是
+   * 把它钉住，工具栏刷新拿回的就是存值那一刻的旧快照（界面设计 2026-11-28 签字时留的隐患）。
+   * 为什么不「读完清掉」：清了 effect 会拿**更旧**的 `input.asOf` 再读一次，界面先退回旧快照再被
+   * 下一次重读顶回来——两次来回，读者看得见。
    */
   const [refreshAsOf, setRefreshAsOf] = useState<string | undefined>(undefined)
   /**
@@ -83,7 +86,7 @@ export function useCalendarMonthReleases(input: Readonly<{
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
   const { enabled, month, locale } = input
-  const asOf = refreshAsOf ?? input.asOf
+  const asOf = newerInstant(refreshAsOf, input.asOf)
   const reload = useCallback(() => { setRefreshing(true); setTick(value => value + 1) }, [])
   const refresh = useCallback(() => { setRefreshAsOf(new Date().toISOString()) }, [])
 
@@ -129,6 +132,17 @@ export function useCalendarMonthReleases(input: Readonly<{
   }, [enabled, month, asOf, locale, tick])
 
   return { state, events, sources, readMonth, dayNotesState, dayNotes, optionsExpiry, refreshing, reload, refresh }
+}
+
+/**
+ * 两个快照时刻里**较新**的那一个（`YYYY-MM-DDTHH:mm:ss.sssZ` 都是 UTC，按毫秒比）。
+ *
+ * 缺一个就用另一个；两个都解析不出来时保留 `left`——它是重读自己记下的那一刻，不会比既有读更旧。
+ */
+function newerInstant(left: string | undefined, right: string | undefined): string | undefined {
+  if (left === undefined) return right
+  if (right === undefined) return left
+  return Date.parse(right) > Date.parse(left) ? right : left
 }
 
 /**
