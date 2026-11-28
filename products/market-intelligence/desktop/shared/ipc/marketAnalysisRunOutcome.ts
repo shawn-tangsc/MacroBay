@@ -56,9 +56,10 @@ export async function loadMarketAnalysisRunOutcome(runId: string): Promise<Marke
 
 function sanitizeRunOutcome(value: unknown): MarketAnalysisRunOutcomeLoad {
   const required = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
-  // `triggerKey` 是同一个 IPC 上多出来的一列（详情要用它显示触发来源）：这一路不读它，
-  // 但键集校验必须认得，否则一条正常的运行结果会因为「多了一个键」被判成读不到。
-  if (!isRecordWithOptionals(value, required, ['change', 'triggerKey'])) return { state: 'unreadable' }
+  // 同一个 IPC 上多出来的几列（详情要用：触发来源、触发依据、数据来源、复盘的首份时刻）：
+  // 这一路不读它们，但**键集校验必须认得**——否则一条正常的运行结果会因为「多了一个键」被判成
+  // 「读不到」，界面表现为一直转圈或读取失败（2026-11-28 那次就是这个形状）。
+  if (!isRecordWithOptionals(value, required, ['change', 'triggerKey', 'triggerEvidence', 'dataSources', 'initialRunCompletedAt'])) return { state: 'unreadable' }
   const candidate = value
   if (!isText(candidate.id) || !MARKET_ANALYSIS_RUN_STATUSES.includes(candidate.status as MarketAnalysisRunStatus) ||
     (candidate.failureCode !== null && !isText(candidate.failureCode)) || !isCanonicalTime(candidate.queuedAt) ||

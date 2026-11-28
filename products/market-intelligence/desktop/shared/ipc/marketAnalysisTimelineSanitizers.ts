@@ -136,7 +136,12 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   const fields = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
   // `triggerKey` 与 `change` 一样是可选：跑这条路径的主进程可能比渲染层老（还没带这一列），
   // 少一个字段只意味着「这屏不显示触发来源」，不许把整张详情判成「读不到」。
-  if (!isExactRecordWithOptionals(value, fields, ['change', 'triggerKey', 'initialRunCompletedAt'])) return undefined
+  // **新增可选键必须同笔登记到这里**：这个函数是精确键集，多一个没登记的键就让整条记录判成
+  // 不可读——2026-11-28 的「分析详情与最新结论同时读取失败」就是这么来的（triggerEvidence 与
+  // dataSources 上了线、清单没跟着改），而不是网络或版本问题。
+  if (!isExactRecordWithOptionals(value, fields, [
+    'change', 'triggerKey', 'initialRunCompletedAt', 'triggerEvidence', 'dataSources'
+  ])) return undefined
   // `change` is optional: the renderer can be newer than the service that answers
   // the IPC, and an absent optional field must not fail the whole detail.
   const change = sanitizeChangeView(value.change)

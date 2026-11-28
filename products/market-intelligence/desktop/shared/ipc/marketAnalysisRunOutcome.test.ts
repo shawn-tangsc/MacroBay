@@ -23,6 +23,24 @@ describe('loadMarketAnalysisRunOutcome', () => {
     expect(invoke).toHaveBeenCalledWith('market-intelligence', 'marketAnalysis.getAnalysisRun', { id: 'mi-ar-1' })
   })
 
+  it('still reads a run that carries the newer detail columns', async () => {
+    // 同一个 IPC 陆续多了几列：触发依据、数据来源、复盘的首份时刻。这一路不读它们，
+    // 但键集校验必须认得——否则一条正常的运行结果会因为「多了一个键」被判成读不到。
+    vi.stubGlobal('window', {
+      platform: {
+        products: {
+          invoke: vi.fn(async () => ({
+            ...run,
+            triggerEvidence: { ruleId: 'move', values: { observedPct: -0.92 } },
+            dataSources: [{ sourceId: 'binance-spot', label: 'Binance 现货' }],
+            initialRunCompletedAt: at
+          }))
+        }
+      }
+    })
+    await expect(loadMarketAnalysisRunOutcome('mi-ar-1')).resolves.toMatchObject({ state: 'available' })
+  })
+
   it('separates "no record" from "could not read"', async () => {
     vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => { throw new Error('analysis-run-not-found') }) } } })
     await expect(loadMarketAnalysisRunOutcome('mi-ar-x')).resolves.toEqual({ state: 'no-record' })

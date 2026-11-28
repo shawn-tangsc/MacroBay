@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+
+import { sanitizeDetail } from './marketAnalysisTimelineSanitizers'
+import type { MarketAnalysisTimelineEntry } from './marketAnalysisTimelineViews'
+
+/**
+ * 详情白名单的**精确键集**：多一个没登记的键，整条记录会被判成不可读。
+ *
+ * 2026-11-28 的事故就是这个形状：详情新增了 `triggerEvidence`（触发依据）与 `dataSources`
+ * （数据来源），而 `sanitizeRun` 的可选键清单没跟着登记。主进程返回得完全正确，渲染层却把整条
+ * 详情判成「读取失败」，界面上「分析详情」与「最新 AI 结论」两个面板同时报错——看起来像网络问题，
+ * 实际是一次漏登记。
+ *
+ * 所以这里的判据不是「能读到」，而是三件事同时成立：
+ * 1. 带了新键仍然是 `available`（漏登记的现场）；
+ * 2. 新键的值真的被读出来（不是被当成噪音丢掉）；
+ * 3. 带一个**真的**不认识的键仍然判不可读——修法不是「允许任意多余键」。
+ */
+const at = '2026-11-28T10:02:45.000Z'
+
+const entry = {
+  analysisRunId: 'mi-ar-1',
+  eventGroupId: 'mi-eg-1',
+  summaryRef: 'mi-as-1'
+} as unknown as MarketAnalysisTimelineEntry
+
+const run = {
+  id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded',
+  failureCode: null, queuedAt: at, startedAt: at, completedAt: at, asOf: at, dataCutoff: at, evidenceCount: 3
+}
+
+const summary = {
+  id: 'mi-as-1', schemaVersion: 1, analysisRunId: 'mi-ar-1', eventGroupId: 'mi-eg-1', version: 1,
+  knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
+  scenarios: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [], createdAt: at,
+  eventAssessment: '偏空。'
+}
+
+describe('详情白名单认得新增的可选键', () => {
+  it('keeps a run that carries the trigger basis and the data sources', () => {
+    const detail = sanitizeDetail(entry, {
+      ...run,
+      triggerEvidence: { ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.75 } },
+      dataSources: [{ sourceId: 'binance-spot', label: 'Binance 现货' }]
+    }, summary, [])
+
+    expect(detail).toBeDefined()
+    expect(detail!.detail.run.triggerEvidence).toEqual({ ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.75 } })
+    expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货' }])
+  })
+
+  it('still refuses a field nobody declared', () => {
+    // 反向：修法不是「允许任意多余键」。真·陌生的键仍要判不可读，否则白名单就形同虚设。
+    expect(sanitizeDetail(entry, { ...run, notAField: 1 }, summary, [])).toBeUndefined()
+  })
+
+  it('refuses a wrongly shaped trigger basis instead of failing the whole detail', () => {
+    // 形状不对就当它没带（这一屏不显示判据），但不连累整条详情。
+    const detail = sanitizeDetail(entry, { ...run, triggerEvidence: { ruleId: 42, values: 'nope' } }, summary, [])
+    expect(detail).toBeDefined()
+    expect(detail!.detail.run.triggerEvidence).toBeUndefined()
+  })
+})
