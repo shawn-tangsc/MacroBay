@@ -44,12 +44,14 @@ export function planSignalScan(entries: readonly SignalWithWindow[]): SignalScan
     // "not in the table" branch to fall into. A module that does not compile here is a module that
     // was never given a board — which is the only way to be sure none is dropped silently.
     const groupType = moduleSignalPolicy.moduleBoards[signal.moduleId]
-    if (signal.severity === 'low') {
-      skipped.low += 1
-      continue
-    }
+    // 顺序：**先问读得到读不到，再问档位高低**。`low + unavailable` 是「没读完」，不是「不够格」；
+    // 反过来判会把它记成后者，而两者对读者的意思完全不同：一个是我们还不知道，一个是没什么大事。
     if (signal.readiness !== 'available') {
       skipped.unreadable += 1
+      continue
+    }
+    if (signal.severity === 'low') {
+      skipped.low += 1
       continue
     }
     if (signal.triggerOwner !== 'module-signal') {

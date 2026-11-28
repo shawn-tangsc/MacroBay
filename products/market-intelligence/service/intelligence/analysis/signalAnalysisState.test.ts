@@ -102,3 +102,46 @@ describe('signal analysis state', () => {
       .toEqual(['analysisOffByReader', 'analysisState'])
   })
 })
+
+/**
+ * 读不到不是「没有」。`unavailable` 的信号今天落在 `not-triggered`，读者看到「还没触发」会等一件
+ * 永远不会来的事——而事实是这次读数没拿到。
+ */
+describe('a signal whose reading could not be obtained', () => {
+  const unavailable = signalAnalysisStatePolicy.readinessUnavailableReason
+
+  it('says the reading is unavailable instead of “not triggered yet”', () => {
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined, readiness: 'unavailable' }))
+      .toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+    // 低档 + 读不到也是「读不到」：不够格与拿不到是两件事，给读者的动作也不同。
+    expect(projectSignalAnalysisState({ severity: 'low', row: undefined, run: undefined, readiness: 'unavailable' }))
+      .toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+  })
+
+  it('keeps a readable signal that did not reach the threshold at not-triggered', () => {
+    // 反向守卫：有信号、读得到、没到线，就是「还没轮到」；把它画成读不到是另一种假话。
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined, readiness: 'available' }))
+      .toMatchObject({ analysisState: 'not-triggered' })
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined }))
+      .toMatchObject({ analysisState: 'not-triggered' })
+  })
+
+  it('gives every leg of a screenful the same sentence, from one constant', () => {
+    // OI 与市场状态五条腿共用同一个词：不许按模块各造一句。
+    const states = projectSignalAnalysisStates({
+      signals: [
+        { changeHash: 'oi-btc', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-index', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-btc', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-eth', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-dxy', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-gold', severity: 'medium', readiness: 'unavailable' }
+      ],
+      rows: [],
+      runs: {}
+    })
+    for (const key of Object.keys(states)) {
+      expect(states[key]).toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+    }
+  })
+})

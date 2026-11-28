@@ -55,3 +55,16 @@ describe('signal scan planning', () => {
     expect(Object.keys(boards).sort()).toEqual([...moduleSignalPolicy.modules].sort())
   })
 })
+
+it('counts "low but unread" as unreadable: not being able to read is not a low reading', () => {
+  // ETF 未满窗是 `low + unavailable`。先判低档会把它记成「不够格」，可读者该知道的是「没读完」：
+  // 一个是「没什么大事」，一个是「我们还不知道」。判定顺序 readiness 在前，就是为了这一条。
+  const plan = planSignalScan([
+    entry({ severity: 'low', readiness: 'unavailable', asset: 'eth' }),
+    entry({ severity: 'low', readiness: 'available' })
+  ])
+  expect(plan.skipped).toEqual({ low: 1, unreadable: 1, ownedElsewhere: 0 })
+  expect(plan.batches).toHaveLength(0)
+  // 读得到的那条低档不进批次，但仍记低档：两件事各自一个计数。
+  expect(plan.eligible).toBe(0)
+})

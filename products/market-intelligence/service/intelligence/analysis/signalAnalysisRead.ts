@@ -44,7 +44,7 @@ export function assembleSignalAnalysisRead(input: Readonly<{
     state: 'available',
     signals: input.signals,
     analysis: projectSignalAnalysisStates({
-      signals: input.signals.map(entry => ({ changeHash: entry.signal.dedupeKey, severity: entry.signal.severity })),
+      signals: input.signals.map(entry => ({ changeHash: entry.signal.dedupeKey, severity: entry.signal.severity, readiness: entry.signal.readiness })),
       rows,
       runs,
       ...(input.analysisOffByReader === undefined ? {} : { analysisOffByReader: input.analysisOffByReader })

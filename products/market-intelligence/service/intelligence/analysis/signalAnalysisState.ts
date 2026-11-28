@@ -50,7 +50,15 @@ export type SignalAnalysisRunState = Readonly<{
 export const signalAnalysisStatePolicy = Object.freeze({
   version: 'signalAnalysisState.v1',
   /** The low mark never writes a row, so its reason is a constant rather than a stored code. */
-  lowSeverityReason: 'signal-low-marker-only' as const
+  lowSeverityReason: 'signal-low-marker-only' as const,
+  /**
+   * 读数拿不到时牌子上的那一句。**全模块一个词**，不按模块各造一个：读者要的是「拿不到」，
+   * 不是「哪个模块的拿不到」。
+   *
+   * 它不是账本码：`unavailable` 的信号在扫描阶段就被滤掉（`signalScan`），永远不会写行。
+   * 所以它不进时间轴闭集、也不进 IPC 白名单；文案在 `signalAnalysis.boardReasons` 那张牌子的表里。
+   */
+  readinessUnavailableReason: 'signal-readiness-unavailable' as const
 })
 
 export function projectSignalAnalysisState(input: Readonly<{
@@ -59,6 +67,11 @@ export function projectSignalAnalysisState(input: Readonly<{
   row: SignalTriggerLedgerState | undefined
   /** The run the row points at, when it points at one. */
   run: SignalAnalysisRunState | undefined
+  /**
+   * 这条信号的读数状态。`unavailable` = 这一拍没读到 → 牌子上必须说「拿不到」，不能说「还没触发」。
+   * 缺省按 `available` 处理：老调用点没有这一维时，行为与加它之前一致。
+   */
+  readiness?: 'available' | 'unavailable'
   analysisOffByReader?: boolean
 }>): SignalAnalysisStateView {
   // The setting rides along and is never guessed from the ledger: a read that found no row must not
@@ -66,6 +79,11 @@ export function projectSignalAnalysisState(input: Readonly<{
   // because a value the renderer hides is cheaper than a sentinel it has to interpret.
   const analysisOffByReader = input.analysisOffByReader ?? false
   const { row, run } = input
+  // 拿不到读数排在最前：它连账本行都不该有，而「没有行」下面的两支会把它说成「还没触发」或
+  // 「这条不够格」——两种都是把「拿不到」说成「没有」，读者会等一件永远不会来的事。
+  if (input.readiness === 'unavailable') {
+    return { analysisOffByReader, analysisState: 'skipped', analysisReason: signalAnalysisStatePolicy.readinessUnavailableReason }
+  }
   if (!row) {
     // No row is two different facts, and the ordering matters: a low mark is a property of the rule,
     // not a decision that was recorded, so it is judged before "nothing happened yet".
@@ -114,7 +132,7 @@ export function projectSignalAnalysisStates(input: Readonly<{
    * missing entry (`?? 'high'`) turned a caller's mistake into "not triggered" on the chip — the
    * reader then waits for an analysis that was never going to come.
    */
-  signals: readonly Readonly<{ changeHash: string; severity: SignalSeverity }>[]
+  signals: readonly Readonly<{ changeHash: string; severity: SignalSeverity; readiness?: 'available' | 'unavailable' }>[]
   /** Latest ledger row per hash, from the one batch query. */
   rows: readonly SignalTriggerLedgerState[]
   /** The run each row points at, when it points at one. */
@@ -128,12 +146,13 @@ export function projectSignalAnalysisStates(input: Readonly<{
     for (const key of row.memberKeys ?? []) if (!byHash.has(key)) byHash.set(key, row)
   }
   const states: Record<string, SignalAnalysisStateView> = {}
-  for (const { changeHash, severity } of input.signals) {
+  for (const { changeHash, severity, readiness } of input.signals) {
     const row = byHash.get(changeHash)
     states[changeHash] = projectSignalAnalysisState({
       severity,
       row,
       run: row?.analysisRunId ? input.runs[row.analysisRunId] : undefined,
+      ...(readiness === undefined ? {} : { readiness }),
       ...(input.analysisOffByReader === undefined ? {} : { analysisOffByReader: input.analysisOffByReader })
     })
   }

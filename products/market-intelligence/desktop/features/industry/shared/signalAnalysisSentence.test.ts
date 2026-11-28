@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { signalAnalysisSentence, type SignalAnalysisCopyLookup, type SignalAnalysisCopyPart } from './signalAnalysisSentence'
+import { signalAnalysisStatePolicy } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import { triggerStatusPolicy } from '../../../../service/intelligence/analysis/triggerStatusProjection'
 
 const states: Record<string, string> = {
   published: '分析已出',
@@ -105,4 +107,15 @@ describe('the path the cards actually read', () => {
       }
     }
   })
+})
+
+it('keeps the unreadable sentence on the board, and out of the ledger code list', () => {
+  // 两件事一起钉：① 牌子上必须有一句人话（不然读者看到「原因没记录」）；
+  // ② 它不许进账本码闭集——没有任何一行会带它，登记进去就是第三枚空码。
+  const code = signalAnalysisStatePolicy.readinessUnavailableReason
+  const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.signalAnalysis
+  const en = productText['en-US'].pages.intelligence.portal.dashboard.signalAnalysis
+  expect((zh.boardReasons as Record<string, string>)[code]).toBeTruthy()
+  expect((en.boardReasons as Record<string, string>)[code]).toBeTruthy()
+  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain(code)
 })

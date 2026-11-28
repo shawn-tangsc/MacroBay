@@ -355,6 +355,10 @@ mi: miText['zh-CN'],
                 'run-unrecognized': '这次运行的状态读不出来',
                 'run-expired': '这次分析跑过，但已经超过保存期，看不到结果'
               },
+              /** 牌子常量（不写账本的那些）自己的表：它们不在时间轴闭集里，账本原因表里也没有它们。 */
+              boardReasons: {
+                'signal-readiness-unavailable': '这一拍没读到数据，所以还判不了'
+              },
               reasonUnknown: '原因没记录',
               separator: '：'
             },
@@ -2359,6 +2363,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'run-superseded': 'A newer run replaced this one; nothing to wait for',
                 'run-unrecognized': 'The state of this run could not be read',
                 'run-expired': 'This analysis ran, but it is past the retention period, so the result cannot be seen'
+              },
+              /** Board constants live here, not in the ledger reason table: no row ever carries them. */
+              boardReasons: {
+                'signal-readiness-unavailable': 'Data could not be read for this tick, so nothing could be judged'
               },
               reasonUnknown: 'Reason not recorded',
               separator: ': '
