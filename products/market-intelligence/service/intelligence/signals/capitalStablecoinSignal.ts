@@ -189,6 +189,7 @@ function fiveDayCumulative(rows: readonly StablecoinSeriesRow[]): StablecoinFive
 }
 
 function availableValues(rule: CapitalStablecoinRule, hit: StablecoinTriggerHit): Readonly<Record<string, number>> {
+  const thresholds = thresholdsFor(rule.ruleId, hit.direction)
   return Object.freeze({
     // 命中就意味着窗口在（读数是从这条序列派生的），覆盖按分母写满。
     coveredDays: rule.requiredDays,
@@ -197,8 +198,46 @@ function availableValues(rule: CapitalStablecoinRule, hit: StablecoinTriggerHit)
     // 方向只有两个取值，用 ±1 记：账本与复核要看「往哪边」，而契约的 values 只收数字。
     direction: hit.direction === 'inflow' ? 1 : -1,
     ...(hit.readings.netFlowUsd === undefined ? {} : { netFlowUsd: hit.readings.netFlowUsd }),
-    ...(hit.readings.percent === undefined ? {} : { percent: hit.readings.percent })
+    ...(hit.readings.percent === undefined ? {} : { percent: hit.readings.percent }),
+    // 判定那一刻用的是哪把尺、当时的读数是多少。阈值会变，事后要能念「−1.8% 超过 −1.5%」，
+    // 就得把它写在这一行里；读侧现取 policy 会把今天的答案印在昨天的行上。
+    // 键名自带单位与方向（`Pct` 是百分点、`Usd` 是美元，符号表示流出为负），
+    // 因为 values 是一张扁平数字表，`-1` 不带后缀时读者分不清是哪一种。
+    // **成对写**：没有对应的读数就不写那把尺——半对（有阈值没实测）会被念成「比 0」，
+    // 而翻转那条本来就不设美元门槛（文档 §3.2 R4），`observedUsd` 落单同样没有意义。
+    ...(thresholds?.pct !== undefined && hit.readings.percent !== undefined
+      ? { thresholdPct: thresholds.pct, observedPct: hit.readings.percent }
+      : {}),
+    ...(thresholds?.usd !== undefined && hit.readings.netFlowUsd !== undefined
+      ? { thresholdUsd: thresholds.usd, observedUsd: hit.readings.netFlowUsd }
+      : {})
   })
+}
+
+/**
+ * 这条规则、这个方向，当时用的是哪把尺。**只读 policy**——在调用处写字面量就是第二份阈值。
+ *
+ * 翻转那条只返回到百分点：它的判据是「符号翻转 **且** 幅度 ≥ 1%」，**不设绝对兜底**
+ * （文档 §3.2 R4）。所以这里不给 `usd`：写一个 0 或一个数，都会被念成「有一个美元门槛」。
+ */
+function thresholdsFor(
+  ruleId: StablecoinTriggerRuleId,
+  direction: StablecoinTriggerHit['direction']
+): Readonly<{ pct: number; usd?: number }> | undefined {
+  const { dailyJump, flow7d, directionFlip } = stablecoinTriggerPolicy
+  const outflow = direction === 'outflow'
+  if (ruleId === 'stablecoin-daily-jump') {
+    return { pct: outflow ? dailyJump.outflowPercent : dailyJump.inflowPercent, usd: outflow ? dailyJump.outflowUsd : dailyJump.inflowUsd }
+  }
+  if (ruleId === 'stablecoin-flow-7d') {
+    return { pct: outflow ? flow7d.outflowPercent : flow7d.inflowPercent, usd: outflow ? flow7d.outflowUsd : flow7d.inflowUsd }
+  }
+  if (ruleId === 'stablecoin-direction-flip') {
+    // 幅度是正数；按方向取符号，才能与 `observedPct` 直接比大小（−2.6 ≤ −1）。
+    const magnitude = directionFlip.minimumMagnitudePercent
+    return { pct: outflow ? -magnitude : magnitude }
+  }
+  return undefined
 }
 
 function buildSignal(input: Readonly<{

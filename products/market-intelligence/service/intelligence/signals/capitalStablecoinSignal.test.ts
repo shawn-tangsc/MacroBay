@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import { isModuleSignal } from '../../../contracts/moduleSignal'
 import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { stablecoinTriggerPolicy } from '../analysis/stablecoinTriggerPolicy'
 import {
   buildCapitalStablecoinSignals,
   capitalRuleWindowDays,
@@ -181,6 +182,56 @@ describe('窗口不够就说不够', () => {
     expect(signals.every((signal) => signal.readiness === 'unavailable')).toBe(true)
     expect(signals[0]!.observedAt).toBe(AS_OF)
     expect(signals[0]!.dedupeKey).toBe('capital:stablecoin-daily-jump:market:2026-11-20')
+  })
+})
+
+
+/**
+ * 判定那一刻用的是哪把尺、读数是多少，必须落在 `values` 里：阈值会变，事后要能念
+ * 「−1.8% 超过 −1.5%」。用例从 policy 取期望值比对，**不写死数字**——写死就成了第二份真值。
+ */
+describe('触发证据带上阈值与实测值', () => {
+  it('三个窗口的阈值与实测值都与 policy 逐字相等', () => {
+    const signals = buildCapitalStablecoinSignals(snapshotFrom(ALL_THREE), AS_OF)
+    const byRule = new Map(signals.map((signal) => [signal.ruleId, signal.values]))
+    const policy = stablecoinTriggerPolicy
+
+    const daily = byRule.get('stablecoin-daily-jump')!
+    expect(daily.thresholdPct).toBe(policy.dailyJump.outflowPercent)
+    expect(daily.thresholdUsd).toBe(policy.dailyJump.outflowUsd)
+    expect(daily.observedPct).toBe(daily.percent)
+    expect(daily.observedUsd).toBe(daily.netFlowUsd)
+
+    const weekly = byRule.get('stablecoin-flow-7d')!
+    expect(weekly.thresholdPct).toBe(policy.flow7d.outflowPercent)
+    expect(weekly.thresholdUsd).toBe(policy.flow7d.outflowUsd)
+    expect(weekly.observedPct).toBe(weekly.percent)
+
+    const flip = byRule.get('stablecoin-direction-flip')!
+    // 翻转只比幅度：阈值按方向取符号，金额那组不写（不设绝对兜底，写了就是假门槛）。
+    expect(flip.thresholdPct).toBe(-policy.directionFlip.minimumMagnitudePercent)
+    expect(flip.thresholdUsd).toBeUndefined()
+    expect(flip.observedUsd).toBeUndefined()
+    expect(flip.observedPct).toBe(flip.percent)
+  })
+
+  it('方向决定符号：上行两组都是正数、用的是上行那一档', () => {
+    const rising = [...Array.from({ length: 12 }, () => 300 * G), 299 * G, 300 * G]
+    const signals = buildCapitalStablecoinSignals(snapshotFrom(rising), AS_OF)
+    const daily = signals.find((signal) => signal.ruleId === 'stablecoin-daily-jump')!
+    expect(daily.values.direction).toBe(1)
+    expect(daily.values.thresholdPct).toBe(stablecoinTriggerPolicy.dailyJump.inflowPercent)
+    expect(daily.values.thresholdUsd).toBe(stablecoinTriggerPolicy.dailyJump.inflowUsd)
+    expect(daily.values.observedPct!).toBeGreaterThan(0)
+    expect(daily.values.observedUsd!).toBeGreaterThan(0)
+
+    const falling = buildCapitalStablecoinSignals(snapshotFrom(ALL_THREE), AS_OF)
+    for (const signal of falling) {
+      expect(signal.values.observedPct!).toBeLessThan(0)
+      expect(signal.values.thresholdPct!).toBeLessThan(0)
+      // 实测值必须真的过线：这条会红，如果阈值被写成绝对值或抄错方向。
+      expect(signal.values.observedPct!).toBeLessThanOrEqual(signal.values.thresholdPct!)
+    }
   })
 })
 
