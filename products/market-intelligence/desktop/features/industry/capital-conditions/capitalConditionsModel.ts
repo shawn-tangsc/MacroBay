@@ -342,16 +342,24 @@ function projectFlowHistory(
     isDisplayNumber(liveTotalUsd) && settledBase !== undefined && settledBase > 0
     ? liveTotalUsd - settledBase
     : undefined
-  const hasToday = funds.has(today) || btc.has(today) || eth.has(today) || liveFlowUsd !== undefined
-  const windowEnd = hasToday ? today : previousFlowDate(today)
-  const rows = recentFlowDates(windowEnd, dashboardCapitalConditionsPresentationPolicy.flowChart.defaultVisibleRows).map((tradingDate) => ({
+  /**
+   * 盘中那一格**不占**已结算的 7 个名额（2026-11-28 修：原来今天挤进来、把 11-21 顶掉，
+   * 于是「7 根柱相加 = 7D」当场不成立——7D 是 11-21…11-27 的和，图上却成了 11-22…11-27 + 盘中）。
+   *
+   * 现在：已结算 7 格照旧（末端是最后一个已结算日，和 7D/30D 同一套窗口），今天那根**另起一格**
+   * 画在最右边，标成盘中、不进求和。轴仍然推进到今天（用户 2026-11-16 那条不变）。
+   */
+  const liveOnly = liveFlowUsd !== undefined && !funds.has(today) && !btc.has(today) && !eth.has(today)
+  const hasToday = funds.has(today) || btc.has(today) || eth.has(today)
+  const settledWindowEnd = liveOnly ? previousFlowDate(today) : hasToday ? today : previousFlowDate(today)
+  const rows: FlowChartRow[] = recentFlowDates(settledWindowEnd, dashboardCapitalConditionsPresentationPolicy.flowChart.defaultVisibleRows).map((tradingDate) => ({
     tradingDate,
     ...(funds.has(tradingDate) ? { funds: funds.get(tradingDate) as number } : {}),
-    // 盘中：只有稳定币一条，且明确标成未定稿（样式与图例据此区分）。
-    ...(tradingDate === today && liveFlowUsd !== undefined && !funds.has(today) ? { funds: liveFlowUsd, live: true as const } : {}),
     ...(btc.has(tradingDate) ? { btc: btc.get(tradingDate) as number } : {}),
     ...(eth.has(tradingDate) ? { eth: eth.get(tradingDate) as number } : {})
   }))
+  // 盘中：只有稳定币一条，明确标成未定稿（样式与图例据此区分），并且**只有它自己**这一天。
+  if (liveOnly) rows.push({ tradingDate: today, funds: liveFlowUsd as number, live: true })
   // 只有**真有数**的日子才算覆盖：空格子照旧占着横轴，但不冒充「那天有读数」。
   const withData = rows.filter((row) => row.funds !== undefined || row.btc !== undefined || row.eth !== undefined)
   if (withData.length < capitalConditionsDailyFlowPolicy.minimumChartRows) return { state: 'not-yet', availableDays: withData.length }

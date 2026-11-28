@@ -306,10 +306,16 @@ describe('dashboard capital conditions model', () => {
     if (history?.state !== 'available') throw new Error('expected a readable flow history')
     const today = history.rows.at(-1)!
     expect(today).toEqual({ tradingDate: '2026-08-18', funds: 500_000_000, live: true })
-    // 窗口照旧 7 格，只是结束日从昨天变成今天——不是多插一格。
-    expect(history.rows).toHaveLength(7)
-    // 已结算的那几天**不许**被标成盘中。
-    expect(history.rows.slice(0, -1).every((row) => row.live === undefined)).toBe(true)
+    // **7 根已结算柱 + 1 根盘中柱**（2026-11-28 修）：盘中那一格不占名额，否则会顶掉窗口头一天，
+    // 「7 根柱相加 = 7D」当场不成立（真机上就是这么对不上的：7D −$1.5B，图上合计 +$339.5M）。
+    expect(history.rows).toHaveLength(8)
+    // 已结算的那几天**不许**被标成盘中，且它们正好是 7D 那七个交易日。
+    const settled = history.rows.slice(0, -1)
+    expect(settled.every((row) => row.live === undefined)).toBe(true)
+    expect(settled.map((row) => row.tradingDate)).toEqual(rows.slice(-7).map((row) => row.tradingDate))
+    // 这条是用户认的那个不变式：7 根柱相加 = 7D（同一份夹具里 7D 就是那七天的和）。
+    const sevenDayFlow = rows.slice(-7).reduce((sum, row) => sum + row.netFlowUsd, 0)
+    expect(settled.reduce((sum, row) => sum + (row.funds ?? 0), 0)).toBe(sevenDayFlow)
   })
 
   it('falls back to the settled day when the intraday total is missing', () => {
