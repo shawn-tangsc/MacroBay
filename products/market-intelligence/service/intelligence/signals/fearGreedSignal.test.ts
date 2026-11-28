@@ -55,7 +55,7 @@ it('builds the index signal from the reading, with the day it describes as the i
   expect(isModuleSignal(index)).toBe(true)
   expect(index).toMatchObject({
     moduleId: 'fear-greed', ruleId: 'fear-greed-index-move', asset: null,
-    cadence: { kind: 'calendar-day' }, severity: 'medium', readiness: 'available',
+    cadence: { kind: 'calendar-day' }, severity: 'high', readiness: 'available',
     observedAt: dayInstant(DAY),
     dedupeKey: `fear-greed:fear-greed-index-move:market:${DAY}`
   })

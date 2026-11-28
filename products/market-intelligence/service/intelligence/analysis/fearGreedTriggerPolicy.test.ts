@@ -15,8 +15,8 @@ import {
 it('pins the approved thresholds once, so a second copy cannot drift', () => {
   expect(fearGreedTriggerPolicy.index).toEqual({ bucketMovePoints: 5, absoluteFloorPoints: 15 })
   expect(fearGreedTriggerPolicy.skew).toEqual({ points: 5, percent: 20, minimumPercentDenominatorPoints: 1 })
-  // 档位宽度固定中档：不设第二档严重度，加档要改去重键与正文口径。
-  expect(fearGreedTriggerPolicy.severity).toBe('medium')
+  // 信号只在过线时才存在，所以恒 high（03 文档 §3 已拍）；不设中间档，`low` 只给「判不了」。
+  expect(fearGreedTriggerPolicy.severity).toBe('high')
 })
 
 const index = (score: number, bucket: FearGreedSnapshotBucket, previousScore: number, previousBucket: FearGreedSnapshotBucket) =>

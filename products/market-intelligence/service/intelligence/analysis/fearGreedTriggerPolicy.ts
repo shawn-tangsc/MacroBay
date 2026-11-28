@@ -63,9 +63,11 @@ export type FearGreedTriggerHit = Readonly<{
 export const fearGreedTriggerPolicy = Object.freeze({
   version: 'marketIntelligenceFearGreedTriggerPolicy.v1',
   /**
-   * 严重度固定中档：加高档要有第二条证据，还要改去重键与正文口径。与资金面同款决定。
+   * 严重度固定高档（03-fear-greed.md §3 已拍）：**信号只在过线时才存在**，所以这个档不是
+   * 「这件事有多严重」，而是「它已经过了本模块唯一的那道线」。写 medium 会在账本里留下一个
+   * 本模块从未判过的中间档位。
    */
-  severity: 'medium' as const,
+  severity: 'high' as const,
   index: Object.freeze({
     /** 跨档时还要走够这么多点，否则「换了一档」只是边界抖动。 */
     bucketMovePoints: 5,
