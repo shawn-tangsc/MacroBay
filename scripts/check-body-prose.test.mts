@@ -97,6 +97,24 @@ describe('keys bound only to floating entries', () => {
   })
 
   /**
+   * `Hint` / `Note` 后缀**只管收窄扫描范围，不是判据**（2026-11-28 定，写死在 HINT_TOKEN 上方）。
+   *
+   * 同一个句子、同一个水口、同一处使用点，只把名字从 `liveHint` 换成 `liveDescription`，
+   * 它立刻回到「正文命中」。这是**有意的从严误报**，不是待修的 bug：放宽的唯一入口是
+   * 「所有使用点都在水口」，而不是往后缀里再添一个词。
+   *
+   * 反向红证（跑过，不是设想）：把 HINT_TOKEN 的名字限制去掉（任意键都算说明句键），
+   * 这条当场红——所以它真的钉着「名字在起过滤作用」这件事，而不是一条怎么写都绿的用例。
+   */
+  it('reports the same sentence when only the key name lacks the Hint/Note suffix', () => {
+    const source = [
+      "const liveDescription = resolveText('pages.x.crossAsset.liveDescription')",
+      'return <Popover lines={[liveDescription]} />'
+    ].join('\n')
+    expect(exemptText(source)).toEqual([])
+  })
+
+  /**
    * `helpTrigger(` 是这条豁免的**真实动机**（`BriefingManualRunDialog.tsx` 的 `cutoffHelp` 就是
    * 「模板串 + `copy.nowHint` 拼一句、交给 question 形按钮」）。漏了这条，动机那条路径只剩手跑证据。
    */

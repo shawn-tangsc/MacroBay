@@ -234,7 +234,17 @@ export function declaratorsOnLine(line: string): ReadonlyArray<Readonly<{ name: 
   return out
 }
 
-/** 说明句的键写法：成员访问（`copy.liveHint`）与键字符串（`'…liveHint'`），含它在行内的区间。 */
+/**
+ * 说明句的键写法：成员访问（`copy.liveHint`）与键字符串（`'…liveHint'`），含它在行内的区间。
+ *
+ * **`Hint` / `Note` 这两个后缀不是判据，只是把扫描范围收窄**——真正管住的是下面
+ * `exemptHintKeySpans` 里那条「这个变量的所有使用点都在浮层水口里」。写在这里是为了挡下一次：
+ * 有人撞见误报（同一句话，只因为键名没带后缀就被算成正文）时，第一反应是往这个正则里再加
+ * 后缀（`Desc|Tip|Msg|…`），那一步就把「按使用点判」换成了「按词表判」——词表永远追不上命名，
+ * 而名字和位置不一致时（`const bodyHint = copy.bodyHint` 摆进正文）它还会连正文一起放过。
+ * 要放宽只能按**使用点**放宽，不许加名字；`reports the same sentence when only the key name…`
+ * 那条用例就是拿「不按名字」跑红的。
+ */
 const HINT_TOKEN = /\.([A-Za-z_$][\w$]*(?:Hint|Note))\b|(['"`])([\w.$-]*(?:Hint|Note))\2/gu
 
 /**
