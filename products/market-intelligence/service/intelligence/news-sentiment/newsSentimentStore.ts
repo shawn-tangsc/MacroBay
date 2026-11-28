@@ -7,11 +7,10 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import type {
   NewsBodyTranslationRecord,
   NewsDocumentRecord,
-  NewsSentimentEntity,
-  NewsSentimentRecord,
-  NewsSentimentSymbol
+  NewsSentimentRecord
 } from '../schema/newsSentiment'
 import { NEWS_SENTIMENT_LIMITS, isNewsPolarity, isNewsSymbol } from '../schema/newsSentiment'
+import { toBodyTranslation, toDocument, toSentiment } from './newsSentimentRowMapping'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -384,81 +383,6 @@ function upgradeLegacyShape(db: DatabaseSync): void {
 function addColumnIfMissing(db: DatabaseSync, table: string, column: string, declaration: string): void {
   if (hasColumn(db, table, column)) return
   db.exec(`alter table ${table} add column ${column} ${declaration}`)
-}
-
-function toDocument(row: Record<string, unknown>): NewsDocumentRecord {
-  return {
-    itemId: String(row.item_id),
-    sourceId: String(row.source_id),
-    url: String(row.url),
-    fetchedAt: String(row.fetched_at),
-    ...(row.title_text == null ? {} : { titleText: String(row.title_text) }),
-    ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
-    bodyChars: Number(row.body_chars),
-    state: String(row.state) as NewsDocumentRecord['state'],
-    ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) })
-  }
-}
-
-function toBodyTranslation(row: Record<string, unknown>): NewsBodyTranslationRecord {
-  return {
-    itemId: String(row.item_id),
-    bodyHash: String(row.body_hash),
-    targetLocale: String(row.target_locale),
-    state: String(row.state) as NewsBodyTranslationRecord['state'],
-    ...(row.title_text == null ? {} : { titleText: String(row.title_text) }),
-    ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
-    ...(row.provider_id == null ? {} : { providerId: String(row.provider_id) }),
-    ...(row.model_id == null ? {} : { modelId: String(row.model_id) }),
-    ...(row.error_code == null ? {} : { errorCode: String(row.error_code) }),
-    translatedAt: String(row.translated_at)
-  }
-}
-
-function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
-  return {
-    itemId: String(row.item_id),
-    sourceId: String(row.source_id),
-    publishedAt: String(row.published_at),
-    scoredAt: String(row.scored_at),
-    polarity: String(row.polarity) as NewsSentimentRecord['polarity'],
-    strength: Number(row.strength),
-    confidence: Number(row.confidence),
-    symbols: parseJsonArray(row.symbols_json) as NewsSentimentSymbol[],
-    reasonCode: String(row.reason_code),
-    ...(row.evidence_quote == null ? {} : { evidenceQuote: String(row.evidence_quote) }),
-    engine: String(row.engine) as NewsSentimentRecord['engine'],
-    ...(row.model_ref == null ? {} : { modelRef: String(row.model_ref) }),
-    ...(row.prompt_version == null ? {} : { promptVersion: String(row.prompt_version) }),
-    ...(row.rule_id == null ? {} : { ruleId: String(row.rule_id) }),
-    caveats: parseJsonArray(row.caveats_json) as string[],
-    ...(row.entities_json == null ? {} : { entities: parseEntities(row.entities_json) }),
-    ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
-    ...(row.why_text == null ? {} : { why: String(row.why_text) })
-  }
-}
-
-/** 存进去的是规范化后的实体集；读回来的形状不认识就退回空集，绝不让坏数据变成归并依据。 */
-function parseEntities(value: unknown): NewsSentimentEntity[] {
-  const parsed = parseJsonArray(value)
-  const entities: NewsSentimentEntity[] = []
-  for (const entry of parsed) {
-    if (!entry || typeof entry !== 'object') continue
-    const record = entry as Record<string, unknown>
-    if (typeof record.name !== 'string' || typeof record.kind !== 'string') continue
-    if (!['person', 'org', 'bill', 'asset', 'event'].includes(record.kind)) continue
-    entities.push({ name: record.name, kind: record.kind as NewsSentimentEntity['kind'] })
-  }
-  return entities
-}
-
-function parseJsonArray(value: unknown): unknown[] {
-  try {
-    const parsed = JSON.parse(String(value))
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
 }
 
 function assertDocument(document: NewsDocumentRecord): void {
