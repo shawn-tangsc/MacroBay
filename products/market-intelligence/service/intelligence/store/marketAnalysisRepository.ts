@@ -19,8 +19,7 @@ import {
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { createAnalysisIoStore, migrateAnalysisIo } from './marketAnalysisIoStore'
-import { createAnalysisRetryStore } from './marketAnalysisRetry'
+import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
 import {
   retainMarketAnalysis, writeAnalysisMetaNote,
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
@@ -30,7 +29,6 @@ import { listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
-import { createAnalysisRecordReader } from './analysisRecordReader'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
   fromEventGroup, fromLedger, fromRun, fromSnapshot, fromTimeline, requireSummaryAnalysisKind,
@@ -75,25 +73,19 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
   const owned = !input.storage
   const sqlite = input.storage ?? createMarketAnalysisSqlite(input.filePath!)
   try {
-    return createRepository(sqlite, owned)
+    // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
+    // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
+    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION)
+    return createRepository(sqlite, owned, stores)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
   }
 }
 
-function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
+function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: MarketAnalysisRepositoryStores) {
+  const { analysisIo, records, retry } = stores
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
-  migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION)
-  // One row per model call, in the analysis database but with its own table and its own cleanup:
-  // a conclusion and the prompt that produced it age on different clocks, and a failed pass on one
-  // must not be recorded as a failure of the other.
-  const analysisIo = createAnalysisIoStore(sqlite.database)
-  // The one transport retry a run may take, counted from the run rows themselves: the columns are
-  // the record, so a crash between claim and call still spends the day's chance.
-  const retry = createAnalysisRetryStore(sqlite.database)
-  // R39：全仓唯一的类别过滤入口。读侧在这里按 `analysis_kind` 分线，其它地方不许再写类别谓词。
-  const records = createAnalysisRecordReader(sqlite.database)
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
