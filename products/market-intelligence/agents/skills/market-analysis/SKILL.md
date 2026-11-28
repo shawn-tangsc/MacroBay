@@ -4,6 +4,12 @@
 
 基于带 `asOf` 和 `dataCutoff` 的安全事实，区分已确认事实、传导假设、条件和不确定性。
 
+## 按来源选导读（profiles）
+
+同一份骨架按**触发来源**换一节导读：`profiles/` 目录一份来源一个文件，映射表只在
+`profiles/README.md` 与代码里的 `contracts/analysisProfiles.ts`（两者由 `analysisRuleAlignment.test.ts` 比对）。
+本文件不复写任何一份 profile 的内容。
+
 ## 约束
 
 <!-- shared-analysis-rules:start -->
