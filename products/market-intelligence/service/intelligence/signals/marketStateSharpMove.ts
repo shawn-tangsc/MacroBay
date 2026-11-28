@@ -174,10 +174,11 @@ export function evaluateSharpMove(input: SharpMoveInput): readonly SharpMoveLegR
 }
 
 function judgeLeg(leg: SharpMoveLeg, input: SharpMoveInput): SharpMoveLegResult {
+  // 纳指走真实指数时不判：先判这一条，再判有没有读数。真实纳指十五分钟才取一次，这一拍本来
+  // 就可能没有那根 K；先判「有没有读数」会把它报成「读不到」，那是在说数据源的事说错了。
+  if (leg === 'index' && input.indexSource === 'real') return unreadable(leg, 'index-real')
   const reading = input.legs[leg]
   if (reading === undefined) return unreadable(leg, 'missing-close')
-  // 纳指走真实指数时不判：那不是「没数据」，是「这条腿今天答不到 5 分钟这个粒度」。
-  if (leg === 'index' && input.indexSource === 'real') return unreadable(leg, 'index-real')
   if (leg === 'index' && input.indexSource === 'unavailable') return unreadable(leg, 'missing-close')
   if (reading.previousClose === null) return unreadable(leg, 'missing-previous-close')
   if (!Number.isFinite(reading.close) || !Number.isFinite(reading.previousClose)) return unreadable(leg, 'invalid-close')
