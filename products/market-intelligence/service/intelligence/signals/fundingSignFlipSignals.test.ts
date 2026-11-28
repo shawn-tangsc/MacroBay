@@ -97,6 +97,22 @@ describe('funding sign flip signals', () => {
     })
   })
 
+  it('records funding-off-grid when a settlement is 90 seconds past the boundary', () => {
+    // 一分钟内算同一结算点；差 90 秒就不算，且必须留下具名 marker 而不是安静。
+    const logged: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })
+    const signals = fundingSignFlipSignalsFromHistory(reading(
+      [point('2026-11-27T00:00:00.000Z', 0.02), point('2026-11-27T08:01:30.000Z', -0.02)],
+      [point('2026-11-27T00:00:00.000Z', 0.004), point('2026-11-27T08:00:00.000Z', 0.008)]
+    ), asOf)
+    expect(signals).toHaveLength(0)
+    expect(logged.map(line => JSON.parse(line))).toContainEqual({
+      marker: 'MI_FUNDING_SIGN_FLIP_UNJUDGED',
+      asset: 'btc',
+      reason: 'funding-off-grid'
+    })
+  })
+
   it('does not log a marker for a quiet pair: no flip is not a data problem', () => {
     const logged: string[] = []
     vi.spyOn(console, 'log').mockImplementation((line: unknown) => { logged.push(String(line)) })

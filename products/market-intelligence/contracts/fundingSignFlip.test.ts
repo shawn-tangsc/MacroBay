@@ -6,15 +6,15 @@ import { fundingSignFlipPolicy, isFundingSettlementInstant, resolveFundingSignFl
 const settlement = (iso: string, ratePercent: number) => ({ observedAt: iso, ratePercent })
 
 describe('funding sign flip rule', () => {
-  it('reads the agreed B thresholds from one policy object', () => {
-    // 用户 2026-11-27 选的 B 档：反转后 |值| ≥ 0.01%/8h 才成立，≥ 0.03%/8h 记 high。
-    expect(fundingSignFlipPolicy.floorPct).toBe(0.01)
+  it('reads the agreed thresholds from one policy object', () => {
+    // 用户 2026-11-28 定：地板取实测定档的 0.004%/8h，high 仍是 0.03%/8h（不动）。
+    expect(fundingSignFlipPolicy.floorPct).toBe(0.004)
     expect(fundingSignFlipPolicy.strongPct).toBe(0.03)
     expect(fundingSignFlipPolicy.settlementMs).toBe(8 * 60 * 60 * 1_000)
     // 判据是容差，不是整毫秒对齐：网格判据只有一个数，60 秒。
     expect(fundingSignFlipPolicy.settlementToleranceMs).toBe(60 * 1_000)
-    // 配对容差与判据无关，保持 30 分钟。
-    expect(fundingSignFlipPolicy.pairToleranceMs).toBe(30 * 60 * 1_000)
+    // 相邻两点的容差同样一分钟：隔了 16 小时的点不能借它冒充相邻。
+    expect(fundingSignFlipPolicy.pairToleranceMs).toBe(60 * 1_000)
   })
 
   it('places a settlement within 60 seconds of a UTC boundary on the grid', () => {
@@ -91,13 +91,13 @@ describe('funding sign flip rule', () => {
     expect(severityOf(0.0299)).toBe('medium')
   })
 
-  it('holds the floor at exactly 0.01% and stays quiet below it', () => {
+  it('holds the floor at exactly 0.004% and stays quiet below it', () => {
     const at = (ratePct: number) => resolveFundingSignFlip([
       settlement('2026-11-26T16:00:00.000Z', 0.02),
       settlement('2026-11-27T00:00:00.000Z', ratePct)
     ])
-    expect(at(-0.01).kind).toBe('flip')
-    expect(at(-0.0099)).toEqual({ kind: 'quiet', reason: 'below-floor' })
+    expect(at(-0.004).kind).toBe('flip')
+    expect(at(-0.0039)).toEqual({ kind: 'quiet', reason: 'below-floor' })
   })
 
   it('does not call a same-sign pair a flip', () => {
@@ -120,6 +120,16 @@ describe('funding sign flip rule', () => {
       settlement('2026-11-26T08:00:00.000Z', 0.02),
       settlement('2026-11-27T00:00:00.000Z', -0.02)
     ])).toEqual({ kind: 'unjudgeable', reason: 'pair-gap' })
+  })
+
+  it('refuses a settlement 90 seconds off the boundary in either direction', () => {
+    // 同一分钟内算同一结算点；差 90 秒就不是它了，不能靠「差不多」判。
+    const at = (latestAt: string) => resolveFundingSignFlip([
+      settlement('2026-11-27T00:00:00.000Z', 0.02),
+      settlement(latestAt, -0.02)
+    ])
+    expect(at('2026-11-27T08:01:30.000Z')).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
+    expect(at('2026-11-27T07:58:30.000Z')).toEqual({ kind: 'unjudgeable', reason: 'funding-off-grid' })
   })
 
   it('refuses a point further than 60 seconds from any settlement boundary', () => {
