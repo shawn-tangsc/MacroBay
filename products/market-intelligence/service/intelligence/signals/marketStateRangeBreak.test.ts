@@ -156,6 +156,49 @@ describe('evaluateRangeBreak', () => {
   })
 })
 
+describe('evidence values carry the threshold in force and a signed reading', () => {
+  const quietLegs: Partial<Record<RangeBreakLeg, RangeBreakLegInput>> = {
+    index: leg(), btc: leg(), eth: leg(), dxy: leg(), gold: leg()
+  }
+
+  function reading(legs: Partial<Record<RangeBreakLeg, RangeBreakLegInput>>): RangeBreakTickReading {
+    return { tickBucketStart: TICK, previousTickBucketStart: PREVIOUS, indexSource: 'proxy', legs }
+  }
+
+  it('records the buffer that was in force and signed readings for both directions', () => {
+    const up = rangeBreakSignals(reading({ ...quietLegs, btc: leg({ close: 111 }) }))[0]!
+    // 上破：读数取正号，阈值就是判定当时生效的缓冲（BTC 是 flatPercent / √4 = 0.15）。
+    expect(up.values.observedPercent).toBeCloseTo(0.9091, 3)
+    expect(up.values.thresholdPercent).toBe(0.15)
+
+    const down = rangeBreakSignals(reading({ ...quietLegs, gold: leg({ close: 99.92 }) }))[0]!
+    // 下破：同一个数取负号——分析详情念「读数 −0.08%，超过 0.08% 阈值」。
+    expect(down.values.observedPercent).toBeCloseTo(-0.0801, 3)
+    expect(down.values.thresholdPercent).toBe(0.08)
+  })
+
+  it('writes the threshold the judgement actually used, not a re-derivation from today constant', () => {
+    // 判定结果与今天的常量故意不同：生产者只能搬运判定时那个数。
+    // 若有人把「阈值」改成在读侧（或用常量）现算，这条会红。
+    const judged = [{
+      leg: 'btc' as const,
+      decision: 'passed' as const,
+      boundary: 'upper' as const,
+      rangeHigh: 110,
+      rangeLow: 100,
+      excessPercent: 0.5,
+      observedPercent: 1.25,
+      bufferPercent: 0.75
+    }]
+    const signals = rangeBreakSignals(reading({ ...quietLegs, btc: leg({ close: 111 }) }), () => judged)
+    expect(signals).toHaveLength(1)
+    expect(signals[0]!.values.thresholdPercent).toBe(0.75)
+    expect(signals[0]!.values.observedPercent).toBe(1.25)
+    // 今天的常量不是 0.75：写进去的确实来自判定结果。
+    expect(rangeBreakBufferPercent('btc')).not.toBe(0.75)
+  })
+})
+
 describe('createRangeBreakSignalsQuery', () => {
   const quietLegs: Partial<Record<RangeBreakLeg, RangeBreakLegInput>> = {
     index: leg(), btc: leg(), eth: leg(), dxy: leg(), gold: leg()

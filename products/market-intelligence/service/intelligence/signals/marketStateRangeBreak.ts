@@ -82,8 +82,10 @@ export type RangeBreakLegResult = Readonly<{
   /** 这一拍判出来的区间（只用完整日）。 */
   rangeHigh?: number
   rangeLow?: number
-  /** 越过边界多少个百分点（>= 0 表示越界，< 0 表示还在区间内）。 */
+  /** 越过边界多少个百分点（>= 0 表示越界，< 0 表示还在区间内）。绝对值，两侧同一个符号。 */
   excessPercent?: number
+  /** 这一拍的**带符号**读数：正 = 上破、负 = 下破。分析详情念的是这一个数。 */
+  observedPercent?: number
   /** 生效的缓冲：一个典型波动。 */
   bufferPercent?: number
   reason?: RangeBreakReason
@@ -199,6 +201,8 @@ function judgeLeg(leg: SharpMoveLeg, input: RangeBreakTickReading): RangeBreakLe
     rangeHigh: range.high,
     rangeLow: range.low,
     excessPercent,
+    // 带符号：上破取正、下破取负。判定时算一次，写进证据的就是这一个数。
+    observedPercent: boundary === 'upper' ? upPercent : -downPercent,
     bufferPercent
   })
 }
@@ -219,10 +223,17 @@ export function evaluateRangeBreak(input: RangeBreakTickReading): readonly Range
  * 这一拍的信号：过了产 `available`，判不了产 `unavailable`，安静不产，窗口不连续一条都不产
  * （判不了不等于没数据）。理由码不在这里建——码与生产者同笔落，这一片只到形状。
  */
-export function rangeBreakSignals(reading: RangeBreakTickReading): readonly ModuleSignal[] {
+export function rangeBreakSignals(
+  reading: RangeBreakTickReading,
+  /**
+   * 判定函数。默认就是本文件那一个；参数化只有一个用途——用例要能让「判定时的阈值」与今天的常量不同，
+   * 从而证明写进证据的是**判定当时那个数**，不是读侧拿今天的常量再算一遍。
+   */
+  judge: (input: RangeBreakTickReading) => readonly RangeBreakLegResult[] = evaluateRangeBreak
+): readonly ModuleSignal[] {
   const observedAt = sharpMoveTickBucketStart(reading.tickBucketStart)
   if (observedAt === undefined) return Object.freeze([])
-  const results = evaluateRangeBreak({ ...reading, tickBucketStart: observedAt })
+  const results = judge({ ...reading, tickBucketStart: observedAt })
   const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: analysisSchedulePolicy.tickIntervalMs })
   const signals: ModuleSignal[] = []
   for (const result of results) {
@@ -251,6 +262,10 @@ export function rangeBreakSignals(reading: RangeBreakTickReading): readonly Modu
           close: reading.legs[result.leg]!.close!,
           rangeHigh: result.rangeHigh!,
           rangeLow: result.rangeLow!,
+          // 阈值与读数都属于「当时的事实」：分析详情要念「读数 −0.92%，超过当时生效的 0.75% 阈值」，
+          // 阈值若留给读侧拿今天的常量算，就是拿今天的尺子量昨天的读数。
+          thresholdPercent: result.bufferPercent!,
+          observedPercent: result.observedPercent!,
           excessPercent: result.excessPercent!
         })
         : Object.freeze({}),
