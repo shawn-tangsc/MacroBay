@@ -17,7 +17,7 @@ import type {
   MarketAnalysisTimelineEntry,
   MarketAnalysisTimelinePage,
   MarketAnalysisTriggerStatus
-} from './marketAnalysisTimelineClient'
+} from './marketAnalysisTimelineViews'
 
 /**
  * 一页的上限不是「页面大小」：首页还会补进最多 20 条还没发布的运行，两者相加才是传输上限。
