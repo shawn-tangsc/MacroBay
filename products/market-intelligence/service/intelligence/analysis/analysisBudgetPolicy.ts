@@ -24,7 +24,14 @@ import { analysisRunLineOf, isGateExempt, signalModuleOf } from './analysisTrigg
  * 这个说法从此指的就是这里——数字只有这一份，别处只读。
  */
 const moduleDailyQuotas: Readonly<Record<string, Readonly<{ daily: number }>>> = Object.freeze({
-  'market-state': Object.freeze({ daily: 12 })
+  'market-state': Object.freeze({ daily: 12 }),
+  /**
+   * 恐惧贪婪：一天 2 次 = 指数 1 + 偏斜 1（用户 2026-11-28 定）。
+   *
+   * 两条规则各有自己的日桶，同一天可能各叫一次；上限按「这个模块一天最多跑两次」写，
+   * 不加「按规则分额度」这种新维度——两条规则本来就各自最多一天一次。
+   */
+  'fear-greed': Object.freeze({ daily: 2 })
 })
 
 export const analysisBudgetPolicy = Object.freeze({

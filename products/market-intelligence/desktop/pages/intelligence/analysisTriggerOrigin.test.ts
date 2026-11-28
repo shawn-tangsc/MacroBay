@@ -43,6 +43,9 @@ describe('triggerOriginOf', () => {
     // 资金面（2026-11-28 登记 `signal.capital.*`）：稳定币的变化归「资金面」，与 ETF 同一分类、
     // 不同模块 id——分类相同不代表可以借 id，账本分组按 id 走。
     expect(triggerOriginOf('signal.capital.stablecoin-flow')).toEqual({ category: 'funds' })
+    // 恐惧贪婪（2026-11-28 登记模块 id）：指数与偏斜两条规则同属「恐惧贪婪」一档，不按规则名分。
+    expect(triggerOriginOf('signal.fear-greed.index-move')).toEqual({ category: 'fearGreed' })
+    expect(triggerOriginOf('signal.fear-greed.skew-move')).toEqual({ category: 'fearGreed' })
   })
 
   it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {

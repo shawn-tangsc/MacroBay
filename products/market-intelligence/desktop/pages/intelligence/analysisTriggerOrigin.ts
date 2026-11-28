@@ -73,7 +73,10 @@ const MODULE_CATEGORY: Readonly<Record<string, TriggerOriginCategory>> = Object.
   // 费率符号反转（2026-11-28 登记 `signal.funding-rate.*`）：Chief 定它归「永续持仓」——同一张卡、
   // 同一个模块主题，费率翻转是这条线的第二条规则；不为它单开一档，多开一档就多一个要解释的词。
   // 值复用上面 `open-interest` 那条，不另起常量。
-  'funding-rate': 'perpetualPosition'
+  'funding-rate': 'perpetualPosition',
+  // 恐惧贪婪（2026-11-28 登记 `signal.fear-greed.*`）：指数与期权偏斜两条规则都归「恐惧贪婪」一档。
+  // 分类按模块 id 给，不按规则名给——同一模块下换一条规则，分类不许跟着变。
+  'fear-greed': 'fearGreed'
 })
 
 const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.freeze({

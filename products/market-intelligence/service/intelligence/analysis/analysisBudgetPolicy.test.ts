@@ -157,6 +157,26 @@ it('answers the line’s code when the line is out too, and the module’s only 
     .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
 })
 
+/**
+ * 恐惧贪婪的模块日额度（用户 2026-11-28：每日 2 = 指数 1 + 偏斜 1）。
+ *
+ * 与市场状态同一档形状：线还有余量时被模块码拒，额度用完的第二天不再花模型的调用。
+ */
+const fearGreed = (overrides: Partial<AnalysisBudgetInput> = {}) =>
+  decideBudget({ triggerKey: 'signal.fear-greed.index-move', ...roomy, ...overrides })
+
+it('caps fear-greed at two runs a day inside the event line', () => {
+  expect(analysisBudgetPolicy.moduleQuotas['fear-greed']).toEqual({ daily: 2 })
+  expect(fearGreed({ eventRunsToday: 1, eventRunsTodayByModule: { 'fear-greed': 1 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+  // 到 2 就用完；第 3 次是模块码，不是线码——线还有 46 次余量，说「今天用完」是假话。
+  expect(fearGreed({ eventRunsToday: 2, eventRunsTodayByModule: { 'fear-greed': 2 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  // 别的模块花的钱不算到它头上。
+  expect(fearGreed({ eventRunsToday: 2, eventRunsTodayByModule: { 'market-state': 2 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+})
+
 it('leaves a module without a declared quota exactly as it is today', () => {
   // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 国债跑满 20 次仍然是线在管。
   for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'ust-rates']) {

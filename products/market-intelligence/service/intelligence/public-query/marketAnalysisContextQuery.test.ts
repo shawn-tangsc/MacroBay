@@ -27,6 +27,8 @@ import {
   resolveMacroActual
 } from './marketAnalysisContextQuery'
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
+import { computeSnapshotChange } from '../analysis/snapshotChange'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import {
   marketCalendarPublicPolicy,
@@ -537,6 +539,34 @@ describe('market analysis data-access matrix', () => {
     expect(result.facts.map(fact => fact.domain)).toEqual(expect.arrayContaining(['capital', 'sentiment', 'funding']))
     expect(result.facts.every(fact => fact.asOf === AS_OF)).toBe(true)
     expect(JSON.stringify(result)).not.toMatch(/https?:\/\/|\/Users\/|api[_-]?key|token|raw|provider error/i)
+  })
+
+  it('gives the fear-greed fact a resolvable query evidence ref, so a fear-greed-triggered run is not judged truncated', async () => {
+    // 恐惧贪婪的模块信号（2026-11-28 登记）：触发之后这一跑要能指着「它自己那条事实」回答。
+    // `fact()` 里 `evidenceRefId: null` 只是占位；`attachQueryEvidence` 会补 `query:<sourceId>:...`。
+    // 这里两条断言缺一不可：①补上了、且能落到本快照的证据引用里；②因此焦点不是「被截断」。
+    // 只写②的话，以后有人把补引用挪到预算裁剪之后，这条也照样绿。
+    const result = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService())
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    const fearGreed = result.facts.find(fact => fact.metric === 'fear-greed-index')
+    expect(fearGreed).toBeDefined()
+    expect(fearGreed?.evidenceRefId).toMatch(/^query:/)
+    expect(result.evidenceRefs.some(ref => ref.evidenceRefId === fearGreed?.evidenceRefId)).toBe(true)
+
+    // 变更记录里只放这一条事实：模拟「这一跑是恐惧贪婪变了才跑的」。
+    const previous = {
+      snapshotHash: 'previous-snapshot',
+      facts: result.facts.filter(fact => fact.metric !== 'fear-greed-index'),
+      missingDomains: result.missingDomains,
+      caveats: result.caveats,
+      evidenceRefs: result.evidenceRefs
+    }
+    const withChange = { ...result, change: computeSnapshotChange({ current: result, previous }) }
+    const focus = resolveTriggerFocus(withChange)
+    expect(focus.mode).not.toBe('not-applicable:truncated')
+    expect(focus.mode).toBe('strict')
+    expect(focus.triggers.map(trigger => trigger.factId)).toContain(fearGreed?.factId)
   })
 
   it('projects the month\'s calendar events into macro facts with the page identity and source', async () => {

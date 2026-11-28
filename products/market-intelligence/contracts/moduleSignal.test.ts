@@ -222,6 +222,30 @@ describe('the funding-rate module', () => {
   })
 })
 
+describe('the fear-greed module', () => {
+  const greedDay = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => signal({
+    moduleId: 'fear-greed',
+    ruleId: 'fear-greed-index-move',
+    asset: null,
+    cadence: calendarDay,
+    values: { observedMove: -15, crossedBucket: 1, thresholdPoints: 5, absoluteFloorPoints: 15 },
+    ...overrides
+  })
+
+  it('is declared once: market-wide, on the sentiment board, and not windowed', () => {
+    expect(moduleSignalPolicy.modules).toContain('fear-greed')
+    // 恐惧贪婪与舆情同板不同 id：借 `news-sentiment` 的 id 会把新闻的闸门与理由码一起混进来。
+    expect(moduleSignalPolicy.moduleBoards['fear-greed' as never]).toBe('sentiment')
+    // 它比的是相邻两天的读数，不是多日求和：不带 coveredDays / requiredDays 也构造得过。
+    expect(moduleSignalPolicy.summingModules).not.toContain('fear-greed')
+    expect(moduleSignalPolicy.singleAssetModules).not.toContain('fear-greed')
+    expect(isModuleSignal(greedDay())).toBe(true)
+    // 布尔是契约禁止的 values 形状（`isValues` 只收有限数字）：跨档与否一律 1/0。
+    // 这里故意绕过类型去验运行时校验——它守的正是「读进来的行也许没有类型」。
+    expect(isModuleSignal(greedDay({ values: { crossedBucket: true } as unknown as Record<string, number> }))).toBe(false)
+  })
+})
+
 describe('the capital module', () => {
   const stablecoin = (overrides: Partial<ModuleSignal> = {}): ModuleSignal => signal({
     moduleId: 'capital',

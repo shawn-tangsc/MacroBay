@@ -34,7 +34,7 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate', 'capital'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate', 'capital', 'fear-greed'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
@@ -77,7 +77,15 @@ const moduleBoardsByModule = Object.freeze({
    * 不复用 `open-interest` 挂规则：那个 id 会让触发键 `signal.open-interest.funding-sign-flip`
    * 变成一句谎话（说持仓规则管费率），账本分组 `signal|<moduleId>|<UTC日>` 也会把两件事记成一件。
    */
-  'funding-rate': 'funding'
+  'funding-rate': 'funding',
+  /**
+   * 恐惧与贪婪（指数与期权偏斜）归 sentiment 板：它回答的是「市场现在怕不怕」。
+   *
+   * 与 `news-sentiment` 同板但各自独立 id：借 news 的 id 会把新闻那套闸门、理由码与
+   * `story:<日>:<条目>` 的桶键一起混进来，而这条规则与一条新闻没有任何关系。
+   * 全场读数（指数是全球加密情绪、偏斜是 BTC 单所期权），所以 `asset` 保持 `null`。
+   */
+  'fear-greed': 'sentiment'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({
