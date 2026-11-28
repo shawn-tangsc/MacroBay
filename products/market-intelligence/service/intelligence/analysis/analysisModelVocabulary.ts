@@ -42,6 +42,9 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'divergence-flows-price': '背离·现货流出而价格未跌',
     'divergence-narrative-price': '背离·看空消息未计价',
     'fear-greed-index': '恐惧与贪婪指数',
+    // 期权偏斜（2026-11-28 进快照）：最新读数与五桶变化，两条腿与指数口径不同、不许相加。
+    'option-skew-risk-reversal-points': 'BTC 期权偏斜（25Δ／30 天，波动点）',
+    'option-skew-change-5d-points': 'BTC 期权偏斜 5 日变化（波动点）',
     'price-return-15m': '15 分钟价格收益',
     'price-return-2h': '2 小时价格收益',
     'price-return-24h': '24 小时价格收益',
@@ -153,6 +156,7 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathSepUnavailable]: 'SEP 中位数不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathRangeUnavailable]: '政策目标区间不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathSourceUrlInvalid]: '政策路径来源链接无效',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable]: '期权偏斜读数不可用',
     'odds-are-market-pricing': '预测市场盘口，不是官方预期',
     'projections-from-latest-sep-meeting': 'SEP 属最近一次发布会议'
   }),
@@ -168,7 +172,8 @@ export const analysisVocabularyRequiredIds = Object.freeze({
   metric: Object.freeze([
     ...Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS),
     'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
-    'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index', 'price-return-15m', 'price-return-2h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
+    'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index',
+    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'price-return-15m', 'price-return-2h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
     // 重点舆情：每条新闻作为一条事实进入快照，模型必须认得它的名字。
     'news-sentiment', 'event-excerpt',
     // The 市场状态 block's dollar/gold row and FRED's daily rate block, which the analysis reads as

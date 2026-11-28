@@ -21,7 +21,6 @@ import {
 import type {
   AgentSafeEvidenceRef,
   CapitalConditionsSnapshotResult,
-  FearGreedSnapshotResult,
   FundingRateHistoryResult,
 } from './queryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
@@ -141,24 +140,6 @@ export function projectCapital(result: CapitalConditionsSnapshotResult | undefin
   // slowest leg, so the card and the model look the same sentence up in the same place.
   const divergenceFactCount = pushDivergenceFacts('capital', divergence, asOf, facts, ['liquidity-leverage', 'flows-price'])
   observations.capital = observation('available', 'fresh', rows.length + etfFactCount + divergenceFactCount, 0, caveat ? [caveat] : [])
-}
-
-export function projectSentiment(result: FearGreedSnapshotResult | undefined, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], caveats: Set<string>, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>): void {
-  if (!result || result.state === 'unavailable') {
-    observations.sentiment = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable])
-    return
-  }
-  if (result.state === 'empty') {
-    observations.sentiment = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
-    return
-  }
-  if ('score' in result && typeof result.score === 'number') {
-    facts.push(fact('sentiment', 'market', 'fear-greed-index', result.score, 'score', 'alternative-fear-greed', result.observedAt, asOf, 'comparable'))
-    observations.sentiment = observation('available', 'fresh', 1 + pushDivergenceFacts('sentiment', divergence, asOf, facts, ['narrative-price']), 0, [])
-    return
-  }
-  observations.sentiment = observation('missing', 'missing', 0, 0, ['sentiment-not-computed-as-of'])
-  caveats.add('sentiment-not-computed-as-of')
 }
 
 export function projectFunding(result: FundingRateHistoryResult | undefined, positioning: OpenInterestHistoryResult | undefined, asOf: string, facts: AgentFact[], caveats: Set<string>, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>): void {
@@ -482,7 +463,7 @@ const divergenceAnchorSource: Readonly<Record<string, string>> = {
  * point opposite ways. `identityFromEventOnly` keeps a re-run of the same day from reading as a
  * new fact each time.
  */
-function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], pairs: readonly string[]): number {
+export function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], pairs: readonly string[]): number {
   if (!divergence || divergence.state !== 'available') return 0
   // An unusual reading is handed to the written analysis: the card publishes the rule answer, and
   // the page's AI summary is the only place a model explains it.

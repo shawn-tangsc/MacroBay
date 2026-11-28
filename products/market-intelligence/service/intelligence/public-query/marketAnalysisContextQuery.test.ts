@@ -177,10 +177,11 @@ describe('market analysis data-access matrix', () => {
     expect(result.domains).toHaveLength(5)
     expect(result.domains).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        domain: 'sentiment', sourceIds: ['alternative-fear-greed'],
+        // 情绪域两条腿：指数（alternative-fear-greed）与 BTC 期权偏斜（deribit-options）。
+        domain: 'sentiment', sourceIds: ['alternative-fear-greed', 'deribit-options'],
         admission: 'connected-but-not-agent-tool',
-        publicQueryMethods: ['publicQueryService.queryFearGreedSnapshot'],
-        ipcMethods: ['intelligence.queryFearGreedSnapshot'],
+        publicQueryMethods: ['publicQueryService.queryFearGreedSnapshot', 'publicQueryService.querySentimentOptionsCard'],
+        ipcMethods: ['intelligence.queryFearGreedSnapshot', 'intelligence.querySentimentOptionsCard'],
         agentToolAvailable: false, autoTriggerAllowed: false,
         queryState: 'missing', freshness: 'missing', asOf: AS_OF, factCount: 0, evidenceCount: 0
       }),
@@ -248,7 +249,9 @@ describe('market analysis data-access matrix', () => {
       expect.objectContaining({ sourceId: 'macro-calendar-bls-ics-manual', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: 'macro-calendar-bea-schedule', admission: 'production-ready', agentToolAvailable: false, autoTriggerAllowed: true }),
       expect.objectContaining({ sourceId: 'macro-calendar-bea-release-rss', admission: 'production-ready', agentToolAvailable: false, autoTriggerAllowed: true }),
-      expect.objectContaining({ sourceId: 'alternative-fear-greed', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
+      expect.objectContaining({ sourceId: 'alternative-fear-greed', admission: 'connected-but-not-agent-tool', agentToolAvailable: false, domains: ['sentiment'] }),
+      // 期权偏斜：同一个域的第二条腿，读的是卡片那条接口，仍不由 agent 直接调用。
+      expect.objectContaining({ sourceId: 'deribit-options', admission: 'connected-but-not-agent-tool', agentToolAvailable: false, domains: ['sentiment'] }),
       expect.objectContaining({ sourceId: 'binance-futures-positioning', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: 'defillama-stablecoins', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: '0xrouter', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
@@ -567,6 +570,45 @@ describe('market analysis data-access matrix', () => {
     expect(focus.mode).not.toBe('not-applicable:truncated')
     expect(focus.mode).toBe('strict')
     expect(focus.triggers.map(trigger => trigger.factId)).toContain(fearGreed?.factId)
+  })
+
+  it('reads the option-skew leg into the sentiment domain, and names the gap when that leg fails', async () => {
+    // 情绪域的第二条腿（2026-11-28 分析纳入 include）：接线了就必须读，读到了就进事实、
+    // 带可解析的 query 证据引用；读不到就写缺口，不许因为指数还在就当两条都读到了。
+    const skewCard = {
+      asOf: AS_OF, windowDays: 30 as const, timeZone: 'UTC',
+      fearGreed: { state: 'empty' as const },
+      optionSkew: {
+        state: 'available' as const,
+        latest: { riskReversal: 105, observedAt: AS_OF, tenorDays: 30 as const, putIv25: 60, callIv25: 55, expiries: ['2026-12-25', '2026-12-26'] as const },
+        direction: { kind: 'flat' as const }, observedAt: AS_OF, latestDay: '2026-09-25', daysAgo: 0, stale: false,
+        seriesStart: '2026-08-01',
+        points: [
+          { day: '2026-09-25', observedAt: AS_OF, riskReversal: 105 },
+          { day: '2026-09-24', observedAt: '2026-09-24T00:00:00.000Z', riskReversal: 100 }
+        ]
+      }
+    }
+
+    const wired = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService({
+      querySentimentOptionsCard: async () => skewCard
+    }))
+    expect(wired.state).toBe('available')
+    if (wired.state !== 'available') return
+    const skewFact = wired.facts.find(fact => fact.metric === 'option-skew-risk-reversal-points')
+    expect(skewFact).toMatchObject({ domain: 'sentiment', value: 105, unit: 'points', sourceId: 'deribit-options' })
+    expect(skewFact?.evidenceRefId).toMatch(/^query:/)
+    expect(wired.evidenceRefs.some(ref => ref.evidenceRefId === skewFact?.evidenceRefId)).toBe(true)
+    // 只有两个日桶：五桶变化算不出来，就不发那条事实（不拿两天冒充五天）。
+    expect(wired.facts.some(fact => fact.metric === 'option-skew-change-5d-points')).toBe(false)
+
+    const failed = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService({
+      querySentimentOptionsCard: async () => ({ ...skewCard, optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' } })
+    }))
+    expect(failed.state).toBe('available')
+    if (failed.state !== 'available') return
+    expect(failed.facts.some(fact => fact.metric.startsWith('option-skew-'))).toBe(false)
+    expect(failed.caveats).toContain(MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable)
   })
 
   it('projects the month\'s calendar events into macro facts with the page identity and source', async () => {
