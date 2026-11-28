@@ -596,6 +596,23 @@ describe('daily briefing document', () => {
     expect(document.data.market.find((row) => row.id === 'breakeven')?.spreadTo2yBp).toBeUndefined()
   })
 
+  it('周末不印「今天休市」：每天都休，不构成新信息（刻意，不是漏判）', () => {
+    // 2026-11-28 是周六。闭市表只装交易所确认的休市日/早收日/延后开市日，周末不在里面；
+    // 所以这一天即使表里有别的日子（11-27 周五感恩节），页头也不出那一句。
+    // 这条是**刻意**的：周末每天都不开市，写出来只会把这句话稀释成噪音。
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        tradingDayClosures: {
+          closed: new Set(['2026-11-27']),
+          earlyClose: new Map(),
+          names: new Map([['2026-11-27', 'Thanksgiving Day']])
+        }
+      }),
+      date: '2026-11-28'
+    })
+    expect(document.session).toBeUndefined()
+  })
+
   it('今天开不开市进页头：三种日型各一句，没表就不出现', () => {
     const closed = buildDailyBriefingDocument({
       packet: packet({

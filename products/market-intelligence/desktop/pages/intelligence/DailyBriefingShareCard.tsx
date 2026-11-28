@@ -6,6 +6,7 @@ import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBrief
 import type { DailyBriefingText } from './dailyBriefingText'
 import { localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { briefingDataGroups } from '../../../contracts/dailyBriefingDataGroups'
+import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
 import { withWindowHours } from './dailyBriefingWindowText'
 import { shortenEventTitle } from './dailyBriefingEventTitle'
 import { fallbackLabel, keyMeta, policyOutcomeLabel, rowLabel, toneFor } from './briefingPosterRowCopy'
@@ -122,7 +123,7 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
         明标签印出，**不经读者时区换算**——那是交易所时区的事实，换算过就会被读成别的钟点。 */}
     {doc.session ? <p className="mi-brief-poster__session" data-briefing-session={doc.session.dayType}>
       <Calendar className="mi-brief-poster__session-icon" size={16} aria-hidden="true" />
-      <span>{sessionLine(doc.session, text)}</span>
+      <span>{briefingSessionLine(doc.session, text.session)}</span>
     </p> : null}
     {/* 没有 AI 解读的那一期：屏幕、导出图、复制文本三处说同一句（r17）。海报就是导出的那张图，
         所以这句话写在这里，导出自动带上。 */}
@@ -252,26 +253,6 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
       <span>MI · DAILY BRIEF · {formatTime(doc.provenance.readAt, 'minute')}</span>
     </footer>
   </article>
-}
-
-/**
- * 页头那一句「今天开不开市」。
- *
- * 休市那句永远带「加密照常交易」——休市只是美股，加密 24/7；少这半句，读者会把整张简报读成
- * 「今天没有行情」。半日市那句带上交易所当地的收盘时刻，延后开市没有时刻就不编一个。
- */
-function sessionLine(session: NonNullable<DailyBriefingDocument['session']>, text: DailyBriefingText): string {
-  const name = session.name
-  if (session.dayType === 'closed') {
-    const closed = name === undefined ? text.session.closed : text.session.closedNamed.replace('{name}', name)
-    return `${closed} · ${text.session.cryptoOpen}`
-  }
-  if (session.dayType === 'early-close') {
-    const base = name === undefined ? text.session.earlyClose : text.session.earlyCloseNamed.replace('{name}', name)
-    const at = session.closeLocal === undefined ? '' : ` · ${text.session.earlyCloseAt.replace('{time}', session.closeLocal)}`
-    return `${base}${at}`
-  }
-  return name === undefined ? text.session.lateOpen : text.session.lateOpenNamed.replace('{name}', name)
 }
 
 function nextTitle(item: DailyBriefingDocument['next']['items'][number], eventTitles: Record<string, string> | undefined, locale: 'zh-CN' | 'en-US'): string {

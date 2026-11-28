@@ -523,6 +523,11 @@ function newsSummary(packet: DailyBriefingFactPacket): BriefingNewsSummary {
  * 键用**这一版的日期**（读者时区的今天）：早晨生成时，读者今天要看的那一场美股就是日期相同的那一场；
  * 闭市表自己的键是交易所当地日历日，两者在常见时区下同名。名字取闭市表那次读的产物，
  * 简报**不再按年读一遍 `dayNotes`**（同一天两种叫法的来源）。
+ *
+ * **周末刻意不印**（用户 2026-11-28 定）：交易所每个周六日都休，写出来不是新信息，只会把
+ * 「今天开不开市」这句话稀释成每天都有的噪音。闭市表也只装交易所确认的休市日/早收日/延后开市日，
+ * 周末根本不在里面——所以这里**不需要额外判星期几**，缺行就是「今天没有特殊安排」。
+ * 别把这条当缺陷「修」掉：要印周末，先改这条注释与那条用例（`周末不印`）。
  */
 function buildSession(packet: DailyBriefingFactPacket, date: string): DailyBriefingDocument['session'] {
   const closures = packet.tradingDayClosures
