@@ -8,6 +8,7 @@ import { marketCalendarCountryNames } from './marketCalendarDisplayNameTables'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings'
 import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
+import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -97,7 +98,14 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
    */
   const title = context.resolveTitle(row, context.locale)
     ?? (context.locale === 'en' ? (row.sourceLabelEn ?? row.metricKey) : (row.sourceLabel ?? row.metricKey))
-  const value = (key: string) => (row.values[key] === undefined ? null : { displayValue: row.values[key]! })
+  /**
+   * 展示串按**该指标登记的单位**归一（Chief 2026-11-28）：同一行里一个源写 `61.9`、另一个写
+   * `61.9%` 时，「预期差不可比」的真因就在这里；归一后两格写法一致，比较判据本身一个字不动。
+   * 读不到登记就原样返回——宁可显示「不可比」，也不按值猜着补一个 `%`。
+   */
+  const value = (key: string) => (row.values[key] === undefined
+    ? null
+    : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values[key]!) })
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。

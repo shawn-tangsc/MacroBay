@@ -133,7 +133,9 @@ describe('标准行 → 日历事件（queryMonth 形状不变）', () => {
     expect(event.eventType).toBe('economic-indicator')
     expect(event.timePrecision).toBe('minute')
     expect(event.releaseStatus).toBe('published')
-    expect(event.providerActual).toEqual({ displayValue: '3.7' })
+    // CPI 年率的登记单位是百分数：库里存的裸 `3.7` 在展示串这一步补成 `3.7%`
+    // （同一行两种写法会让「预期差不可比」，Chief 2026-11-28）。
+    expect(event.providerActual).toEqual({ displayValue: '3.7%' })
     expect(event.rowKind).toBe('release')
     // 真实来源 feed id：官方行不能因为 `source` 只有两档就被标成旧源。
     expect(event.sourceFeedId).toBe('macro-calendar-bls')
