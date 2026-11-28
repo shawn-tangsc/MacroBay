@@ -214,6 +214,47 @@ for (const modules of ['node_modules', join('apps', 'desktop-shell', 'node_modul
 const timedOut = (result: ReturnType<typeof spawnSync>): boolean =>
   result.error !== undefined && result.error !== null && (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT'
 
+// ── 1.5 文件体积：只验本笔涉及的文件 ────────────────────────────────────────────────────
+//
+// 2026-11-28 补。同一条路径第三次发生：钩子不跑 `check:file-size`，超基线的文件照常落库，等别人
+// 跑全量或关账时才发现（`newsSentimentStore.ts` 502、`CryptoIntelligenceDashboard.tsx` 490→492、
+// `capitalConditionsModel.ts` 531）——那时已经进了 HEAD，只能回头补救。
+//
+// 三条边界，缺一条都会让这条检查变成新的绕过理由：
+//  - **只验本笔路径**：树里别人的超基线文件看不见（钩子替全仓背锅就会被整条跳过）；
+//  - **规则不在这里**：跑的是门禁脚本本身（`FILE_SIZE_PATHS` 模式），同一份阈值、同一份基线，
+//    不复制数字——两处各写一份，早晚一边红一边绿；
+//  - **基线读提交树里那份**：同一提交里更新基线是文档允许的做法（让评审看见），钩子不该判成违规。
+const SIZE_BUDGET_MS = 2_000
+const sizeStart = performance.now()
+const sizeCheck = spawnSync(process.execPath, [join(root, 'scripts', 'check-file-size.mjs')], {
+  cwd: treeRoot,
+  encoding: 'utf8',
+  timeout: SIZE_BUDGET_MS,
+  // 显式指到树里那份：从环境继承会把开发者 shell 里的 `FILE_SIZE_BASELINE` 带进来。
+  env: {
+    ...process.env,
+    FILE_SIZE_PATHS: staged.join('\n'),
+    FILE_SIZE_BASELINE: join(treeRoot, 'scripts', 'file-size-baseline.json')
+  }
+})
+const sizeMs = Math.round(performance.now() - sizeStart)
+if (timedOut(sizeCheck)) {
+  say(`体积检查超过 ${SIZE_BUDGET_MS / 1000}s，本次跳过（未拦截）。`)
+} else if (sizeCheck.status === 1) {
+  console.error('[pre-commit] ✗ 文件体积门禁未通过（只验本笔涉及的文件）：')
+  console.error(`${sizeCheck.stderr ?? ''}`.trimEnd())
+  console.error('[pre-commit] 做法：先抽离再补功能；确实必须增长，就在同一提交里更新 scripts/file-size-baseline.json。')
+  console.error('[pre-commit] 紧急回滚可跳过：SKIP_PRE_COMMIT=1 git commit …')
+  dropTree()
+  process.exit(1)
+} else if (sizeCheck.status !== 0) {
+  // 跑不起来 ≠ 违规：与生成器、tsc 超时同一姿态——明说「这次没检查」，不静默通过。
+  say(`体积检查没能跑起来（${String(sizeCheck.status ?? sizeCheck.error?.message ?? 'spawn')}），本次没有检查；请自己跑 pnpm check:file-size。`)
+} else {
+  say(`${(sizeCheck.stdout ?? '').trim()}（${sizeMs}ms）`)
+}
+
 /**
  * 生成物必须在**这棵树里**先生成一遍，再查类型。
  *
