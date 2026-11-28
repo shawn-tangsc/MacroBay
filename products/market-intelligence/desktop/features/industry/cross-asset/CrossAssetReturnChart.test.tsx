@@ -4,9 +4,8 @@ import * as echarts from 'echarts/core'
 import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel, eventLabelWidth, eventLabelSide, EVENT_LABEL_FONT_PX
-} from './CrossAssetReturnChart'
+import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel } from './CrossAssetReturnChart'
+import { eventLabelWidth, eventLabelSide, placeEventLabels, EVENT_LABEL_FONT_PX } from './crossAssetEventLabelLayout'
 import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from './crossAssetReturnChartOptions'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -278,6 +277,36 @@ describe('cross-asset return chart', () => {
     try {
       const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
       expect(lines.map(line => line.dataset.kind)).toEqual(['release', 'expiry'])
+    } finally { await chart.unmount() }
+  })
+
+  it('never puts two always-on labels on the same line of text, so they cannot cover each other', async () => {
+    // 用户 2026-11-27 真机：「两个信息板互相覆盖了」——名字常驻之后，挨得近的两件事会压在一起。
+    const label = '期权月度到期'
+    // 横向有交叠就叠到下一行；离得远的照旧回到第一行。
+    const rows = placeEventLabels([
+      { leftPercent: 60, trackWidth: 578, label },
+      { leftPercent: 62, trackWidth: 578, label },
+      { leftPercent: 20, trackWidth: 578, label }
+    ])
+    expect(rows.map(placement => placement.row)).toEqual([0, 1, 0])
+    // 两次挨得够开时同一行放得下两块。
+    expect(placeEventLabels([
+      { leftPercent: 20, trackWidth: 578, label },
+      { leftPercent: 80, trackWidth: 578, label }
+    ]).map(placement => placement.row)).toEqual([0, 0])
+    // 线上的 DOM 真的按这个排：相邻两格的两块名字一上一下。
+    const chart = await mount({ events: [
+      lineAt(Date.parse(points[4]!.at), label),
+      lineAt(Date.parse(points[16]!.at), label),
+      lineAt(Date.parse(points[17]!.at), label)
+    ] })
+    try {
+      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
+      expect(lines.map(line => line.dataset.row)).toEqual(['0', '0', '1'])
+      // 行不同 => 两块药丸的 top 不同（inline style，和 data-row 同一个判据）。
+      const tops = lines.map(line => (line.querySelector<HTMLElement>('.mi-cross-asset__event-line-label')!.style.top))
+      expect(new Set(tops).size).toBe(2)
     } finally { await chart.unmount() }
   })
 

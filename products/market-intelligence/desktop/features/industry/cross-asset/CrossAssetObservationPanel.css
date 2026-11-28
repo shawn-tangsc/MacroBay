@@ -161,7 +161,7 @@
 /* 名字常驻在这条线的顶部（用户 2026-11-27：不要 hover 才出来）。挂哪一侧由组件按「线左边还剩多少」
    决定（`data-side`）：默认贴在线左侧、右端让开一个空档；左边放不下整块名字就翻到右侧。
    字号 11px 与组件里那份宽度估算（`EVENT_LABEL_FONT_PX`）是同一个数，有用例对账。 */
-.mi-cross-asset__event-line-label { position: absolute; top: 4px; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mi-cross-asset-line); background: var(--mi-cross-asset-surface); color: var(--mi-cross-asset-text); font-size: 11px; }
+.mi-cross-asset__event-line-label { position: absolute; top: 4px; white-space: nowrap; padding: 2px 6px; border: 1px solid var(--mi-cross-asset-line); background: var(--mi-cross-asset-surface); color: var(--mi-cross-asset-text); font-size: 11px; line-height: var(--line-meta); }
 .mi-cross-asset__event-line[data-side="left"] .mi-cross-asset__event-line-label { right: 14px; }
 .mi-cross-asset__event-line[data-side="right"] .mi-cross-asset__event-line-label { left: 14px; }
 .mi-cross-asset__event-line-note { margin: 2px 0 0; color: var(--mi-cross-asset-muted); font-size: 11px; }
