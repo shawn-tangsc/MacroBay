@@ -176,13 +176,13 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
               aria-label={format(text.rowSourceLinkAria, { name: text.stablecoin })}>
               {text.stablecoin}
             </a>
+            {/* ⓘ 贴在这行名字后面（用户 2026-11-28：「icon 放到稳定币这个名字边上去啊」），
+                不再另起一行占掉行名的第三行。 */}
+            {liveSummary === undefined ? null : <span className="mi-capital-conditions__asset-info">{helpTrigger({ text: liveSummary })}</span>}
           </span>
           {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
-          {/* 盘中读数：**描述性的那句收进 ⓘ 的悬停里**（用户 2026-11-28：「给我收到 icon hover 里面去」）。
-              行名这一列只留「稳定币 / 截至 11-27」，不再堆第三行；数本身仍然在：悬停看得到、
-              读屏名里也念得出来（键盘用户不必悬停）。 */}
-          {liveSummary === undefined ? null : helpTrigger({ text: liveSummary })}
+
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。

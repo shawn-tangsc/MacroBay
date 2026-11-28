@@ -84,6 +84,9 @@ describe('the stablecoin table shows the settled series', () => {
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
     // 用户 2026-11-28：「描述性的，给我收到 icon hover 里面去」——可见处只剩平台那颗 ⓘ。
     expect(markup).toMatch(/<button[^>]*aria-label="[^"]*"/)
+    // 而且它**贴在行名右边**（用户 2026-11-28：「icon 放到稳定币这个名字边上去啊」）：
+    // 出现在「截至」那一行之前，就说明它跟名字同一行、没有另起一行。
+    expect(markup.split('etf-row-as-of')[0]).toMatch(/asset-name[\s\S]*<button/)
     // 可见文字里不再有那句（图标本身没有文字）。
     expect(markup.replace(/<[^>]*>/g, '')).not.toContain('盘中')
     // 已结算的总供给那一格只放定稿数，不被盘中数掺进去。
