@@ -255,6 +255,40 @@ describe('dashboard capital conditions model', () => {
     expect(result).not.toHaveProperty('liveChangePercent')
   })
 
+  /**
+   * 「昨日结算」只能有一个数（界面设计 2026-11-28 卡口，Chief 派 A 方案）。
+   *
+   * 行内百分比的分母与图上「今日」那根的基准必须是**同一个数**：`core.currentUsd`。
+   * 这里的 DTO 故意让 `currentUsd` 与 `dailyFlows` 末日总供给不等——上游派生保证它们相等，
+   * 但卡片不许在两者不等时自己挑一个：同一张卡上同一件事出现两个数，就是「对不上」。
+   */
+  it('uses one settled base for both the row percentage and the intraday bar', () => {
+    const rows = stablecoinRows()
+    const last = rows.at(-1)!
+    const currentUsd = 100_000_000_000
+    const liveTotalUsd = currentUsd + 300_000_000
+    // 反证用的那个「另一个数」：序列末日总供给，与 currentUsd 不等。
+    expect(last.totalUsd).not.toBe(currentUsd)
+    const result = projectDashboardCapitalConditionsSnapshot({
+      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd, liveTotalUsd,
+        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
+        dailyFlows: rows
+      }
+    }, asOf)
+    if (result.state !== 'available') throw new Error('expected an available state')
+    const history = result.flowHistory
+    if (history?.state !== 'available') throw new Error('expected a readable flow history')
+    const today = history.rows.at(-1)!
+    // 行内：+300M ÷ 100B = +0.30%。
+    expect(result.liveChangePercent).toBe('+0.30%')
+    // 图上的今日柱必须用**同一个**分母：+300M；不是 liveTotal − 序列末日总供给。
+    expect(today).toEqual({ tradingDate: '2026-08-18', funds: 300_000_000, live: true })
+    expect(today.funds).not.toBe(liveTotalUsd - last.totalUsd)
+  })
+
   it('draws today as an intraday bar, marked as not final', () => {
     const rows = stablecoinRows()
     const last = rows.at(-1)!

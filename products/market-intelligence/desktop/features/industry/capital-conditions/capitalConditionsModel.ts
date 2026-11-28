@@ -222,7 +222,8 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
       : formatPercent(((core.liveTotalUsd - core.currentUsd) / core.currentUsd) * 100)
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
-    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.liveTotalUsd)
+    // 「昨日结算」只有一个数：行内百分比与图上那根今日柱都读 `currentUsd`（界面设计 2026-11-28 卡口）。
+    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.liveTotalUsd, core.currentUsd)
     const stablecoinSeries = projectStablecoinSeries({ ...core, ...(dailyFlows ? { dailyFlows } : {}) })
     return {
       state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
@@ -310,7 +311,9 @@ function projectFlowHistory(
   stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined,
   etf: DashboardEtfReading,
   asOf: string,
-  liveTotalUsd?: number
+  liveTotalUsd?: number,
+  /** 已结算总供给（`core.currentUsd`）：今日盘中净流的**唯一**基准，与行内百分比同一个分母。 */
+  settledTotalUsd?: number
 ): DashboardFlowHistory | 'unavailable' {
   if (!stablecoinHistory) return 'unavailable'
   // 只有「快照根本读不到」才算取不到；缺一支只是那几天没有那一条线，横轴照常走，报 `not-yet`
@@ -327,15 +330,17 @@ function projectFlowHistory(
   // 所以窗口结束日 = 今天（今天真有数）或昨天（今天没数就不画今天这一格）；**窗口长度固定**，
   // 结束日往前退一天，历史那几天一格不少——缺数的那天是缺口，不是被删掉、也不是 0。
   /**
-   * 今日盘中那根柱：盘中总供给 − 最后一个已结算日的总供给。
+   * 今日盘中那根柱：盘中总供给 − **已结算总供给**（`settledTotalUsd`，即 `core.currentUsd`）。
    *
-   * 它只在今天**还没有**已结算行时出现（有就以已结算的为准，不画两根同一天的柱子）；
-   * 分母读不到（没有序列）就不画——宁缺一根，不给一个算不出来的数。
+   * 基准必须与行内那句「较昨日结算」同一个数：两处各取一个来源，今天恰好相等时看不出来，
+   * 上游一旦不等，同一张卡就会同时出现两个「昨日结算」（界面设计 2026-11-28 卡口）。
+   * 序列只用来判**今天开没开**（昨天是否早于今天）；数值不从这里取，除非调用方没给基准。
    */
   const settledLast = stablecoinHistory.at(-1)
+  const settledBase = isDisplayNumber(settledTotalUsd) ? settledTotalUsd : undefined
   const liveFlowUsd = liveTotalUsd !== undefined && settledLast !== undefined && settledLast.tradingDate < today &&
-    isDisplayNumber(liveTotalUsd) && isDisplayNumber(settledLast.totalUsd) && settledLast.totalUsd > 0
-    ? liveTotalUsd - settledLast.totalUsd
+    isDisplayNumber(liveTotalUsd) && settledBase !== undefined && settledBase > 0
+    ? liveTotalUsd - settledBase
     : undefined
   const hasToday = funds.has(today) || btc.has(today) || eth.has(today) || liveFlowUsd !== undefined
   const windowEnd = hasToday ? today : previousFlowDate(today)
