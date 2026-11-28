@@ -71,6 +71,24 @@ describe('signal analysis state', () => {
     expect(states['h-none']).toMatchObject({ analysisState: 'not-triggered' })
   })
 
+  it('gives every leg of one batch the same state through the row’s member keys', () => {
+    // 一次运行只写一行账本（主信号那一条）。同批其余腿靠行上记录的成员键找到它；没有这一步，
+    // 牌子上就是「一条 published、两条 not-triggered」，而三条腿明明一起跑了。
+    const states = projectSignalAnalysisStates({
+      signals: [
+        { changeHash: 'leg-main', severity: 'high' },
+        { changeHash: 'leg-second', severity: 'medium' },
+        { changeHash: 'leg-third', severity: 'medium' }
+      ],
+      rows: [{
+        changeHash: 'leg-main', memberKeys: ['leg-main', 'leg-second', 'leg-third'],
+        decision: 'queued', reasonCode: 'signal-high-triggered', analysisRunId: 'run-1'
+      }],
+      runs: { 'run-1': { status: 'succeeded', failureCode: null } }
+    })
+    for (const key of ['leg-main', 'leg-second', 'leg-third']) expect(states[key]).toMatchObject({ analysisState: 'published' })
+  })
+
   it('answers the reader’s own switch without reading it out of the ledger', () => {
     // 账本整段清空时，读者关掉的那一项仍然必须是「关掉了」，不能因为查不到行就变假。
     expect(projectSignalAnalysisState({ severity: 'high', row: undefined, run: undefined, analysisOffByReader: true }))

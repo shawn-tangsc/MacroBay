@@ -7,6 +7,7 @@ import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macr
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
 import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
+import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 
 /**
  * The two readers behind `queryModuleSignals`, kept out of the public-query file.
@@ -34,7 +35,7 @@ export type ModuleSignalHost = {
  * 整个屏幕**恒定两次查询**：账本一次、运行一次，不按行查。
  */
 export type SignalAnalysisReader = Readonly<{
-  rows: (changeHashes: readonly string[]) => readonly { changeHash: string; decision: 'queued' | 'skipped' | 'recorded'; reasonCode: string; analysisRunId: string | null }[]
+  rows: (changeHashes: readonly string[]) => readonly SignalTriggerLedgerState[]
   runs: (runIds: readonly string[]) => Readonly<Record<string, { status: string; failureCode: string | null }>>
   analysisOffByReader: () => boolean | Promise<boolean>
 }>

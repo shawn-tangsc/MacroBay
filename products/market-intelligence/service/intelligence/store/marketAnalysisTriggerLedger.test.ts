@@ -166,8 +166,9 @@ it('restates a refused batch as its most severe signal, so the reason keeps its 
   expect(row).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
   const reading = parseSignalEvidence('skipped', row!.evidenceJson)
   expect(reading).toMatchObject({ severity: 'high', values: { dropPct: -2.7, volumeMultiple: 3.8 } })
-  // "Four keys, no more": the batch shape must not survive under the refused decision.
-  expect(Object.keys(reading!).sort()).toEqual(['observedAt', 'severity', 'values', 'window'])
+  // 四个读数键 + 批内成员键：批的形状不能留在被拒的决定下，但「这一拍是哪几条腿」必须留，
+  // 否则没被挑中的腿在牌子上会显示「还没触发」。
+  expect(Object.keys(reading!).sort()).toEqual(['dedupeKeys', 'observedAt', 'severity', 'values', 'window'])
   expect(parseSignalEvidence('queued', row!.evidenceJson)).toBeNull()
 })
 

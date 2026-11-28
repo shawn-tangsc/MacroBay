@@ -340,9 +340,9 @@ it('stores the readings behind the run, so the bar and the detail are not blank'
 
   const evidence = ledger[0]?.evidence as { signalCount?: number; signals?: readonly Record<string, unknown>[] } | undefined
   expect(evidence?.signalCount).toBe(1)
-  // Exactly the seven entry keys: the refused-signal four plus what identifies it within a batch.
+  // 七个必填键，加这条腿自己的去重键：牌子按它找到承载这次运行的那一行账本。
   expect(Object.keys(evidence?.signals?.[0] ?? {}).sort())
-    .toEqual(['asset', 'moduleId', 'observedAt', 'ruleId', 'severity', 'values', 'window'])
+    .toEqual(['asset', 'dedupeKey', 'moduleId', 'observedAt', 'ruleId', 'severity', 'values', 'window'])
   expect(evidence?.signals?.[0]).toMatchObject({
     severity: 'medium', moduleId: 'open-interest', ruleId: 'oi-liquidation-proxy', asset: 'btc',
     values: { change24hPct: -1.9, volumeMultiple: 3.4 }

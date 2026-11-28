@@ -15,6 +15,13 @@ import { SignalLedgerError, signalLedgerErrorCodes } from './signalLedgerErrors'
  * no reason at all, so each shape is validated as an exact key set ("no more, no fewer") and the
  * parser is told the decision rather than guessing it.
  *
+ * **Two keys are appendable, and absent means "written before they existed".** A batch records each
+ * leg's own dedupe key (`dedupeKey`), and a batch that was refused records them once for the whole
+ * row (`dedupeKeys`), because a chip looks its state up by its own leg's key. Rows live 15 days, so
+ * the parser must read rows written before that: absence is "this row did not record its members",
+ * never "this row had none". Treating the append as required would turn every older row into
+ * unparseable evidence — the quiet loss of "why was this not analysed" this column exists to stop.
+ *
  * A `recorded` row is usage, not a signal: it stores no evidence, and `signalEvidenceJson` refuses
  * to write one.
  */
@@ -27,6 +34,16 @@ export const moduleSignalEvidencePolicy = Object.freeze({
   queuedKeys: Object.freeze(['signalCount', 'signals'] as const),
   /** Exactly these seven: the skipped four plus what identifies the signal within a batch. */
   entryKeys: Object.freeze(['severity', 'observedAt', 'window', 'values', 'moduleId', 'ruleId', 'asset'] as const),
+  /**
+   * 追加键：一行要说清「这一拍是哪几条腿」时才有，老行没有。
+   *
+   * 缺席的意思是「这行没记录成员」，**不是**「这一行没有腿」——两者合并成一种值，15 天保留期里
+   * 的老行就会被读成「谁的腿都不是」，牌子上是一片「还没触发」。
+   */
+  optionalEntryKey: 'dedupeKey' as const,
+  optionalSkippedKey: 'dedupeKeys' as const,
+  /** 一批最多记这么多成员键：与读数的条数上限同一个量级，防的是一行被写成一本账。 */
+  maximumMemberKeys: 24,
   decisions: Object.freeze({ skipped: 'skipped', queued: 'queued', recorded: 'recorded' } as const),
   /**
    * Batch order, most severe first. The same order the prompt truncates in, so the entry the panel
@@ -35,17 +52,30 @@ export const moduleSignalEvidencePolicy = Object.freeze({
   severityOrder: Object.freeze({ high: 0, medium: 1, low: 2 } as const)
 })
 
-export type SkippedSignalEvidence = Readonly<{
+/** The four readings every evidence shape carries, whatever the decision. */
+type SignalReadingEvidence = Readonly<{
   severity: SignalSeverity
   observedAt: string
   window: SignalWindow
   values: Readonly<Record<string, number>>
 }>
 
-export type QueuedSignalEvidenceEntry = SkippedSignalEvidence & Readonly<{
+export type SkippedSignalEvidence = Readonly<SignalReadingEvidence & {
+  /**
+   * 被拒的那一次运行代表哪几条信号（各腿自己的去重键）。
+   *
+   * 只在「整批被拒」时才有：一次额度拒绝落在一条腿上，另外几条腿的牌子否则会显示「还没触发」，
+   * 而事实是它们一起被同一次拒绝挡住了。单条信号的拒绝没有这一项。
+   */
+  dedupeKeys?: readonly string[]
+}>
+
+export type QueuedSignalEvidenceEntry = Readonly<SignalReadingEvidence & {
   moduleId: ModuleSignal['moduleId']
   ruleId: string
   asset: ModuleSignal['asset']
+  /** 这条腿自己的去重键：牌子按它找到承载这次运行的那一行。老行没有它。 */
+  dedupeKey?: string
 }>
 
 export type QueuedSignalEvidence = Readonly<{
@@ -77,7 +107,15 @@ export function skippedSignalEvidence(input: SignalWithWindow): SkippedSignalEvi
  */
 export function queuedSignalEvidence(inputs: readonly SignalWithWindow[]): QueuedSignalEvidence {
   const entries = [...inputs]
-    .map(input => Object.freeze({ ...reading(input), moduleId: input.signal.moduleId, ruleId: input.signal.ruleId, asset: input.signal.asset }))
+    .map(input => Object.freeze({
+      ...reading(input),
+      moduleId: input.signal.moduleId,
+      ruleId: input.signal.ruleId,
+      asset: input.signal.asset,
+      // 写的时候现成就有，不从读侧重算：重算把 identity 的推导搬到第二个调用点，桶一旦和生产者
+      // 不完全一致就静默错配（架构师 2026-11-28 的次选写法，明确不用）。
+      dedupeKey: input.signal.dedupeKey
+    }))
     .sort((left, right) =>
       moduleSignalEvidencePolicy.severityOrder[left.severity] - moduleSignalEvidencePolicy.severityOrder[right.severity] ||
       left.observedAt.localeCompare(right.observedAt))
@@ -98,7 +136,26 @@ export function mostSevereSkippedEvidence(queued: QueuedSignalEvidence): Skipped
     moduleSignalEvidencePolicy.severityOrder[left.severity] - moduleSignalEvidencePolicy.severityOrder[right.severity] ||
     left.observedAt.localeCompare(right.observedAt))
   if (!first) throw new SignalLedgerError(signalLedgerErrorCodes.shapeMismatch)
-  return Object.freeze({ severity: first.severity, observedAt: first.observedAt, window: first.window, values: first.values })
+  // 被拒的是**一次运行**：它代表的那几条腿一个都不能丢，否则只有主信号那条腿有状态。
+  const dedupeKeys = [...new Set(queued.signals.flatMap(entry => typeof entry.dedupeKey === 'string' && entry.dedupeKey.length > 0 ? [entry.dedupeKey] : []))]
+  return Object.freeze({
+    severity: first.severity, observedAt: first.observedAt, window: first.window, values: first.values,
+    // 老行（成员键是后来才记的）没有可带的键，就不写这一项——缺席是「没记录」，不是「没有腿」。
+    ...(dedupeKeys.length > 0 ? { dedupeKeys: Object.freeze(dedupeKeys) } : {})
+  })
+}
+
+/**
+ * 这一行账本代表哪些信号（各腿自己的去重键），用于让牌子按自己那条腿找到这一行。
+ *
+ * 老行返回空数组：调用方据此只按主键读，行为与加这项之前一致，不回填、不猜。
+ */
+export function signalEvidenceMemberKeys(evidence: SignalEvidence | null | undefined): readonly string[] {
+  if (evidence === null || evidence === undefined) return []
+  if ('signalCount' in evidence) {
+    return [...new Set(evidence.signals.flatMap(entry => typeof entry.dedupeKey === 'string' && entry.dedupeKey.length > 0 ? [entry.dedupeKey] : []))]
+  }
+  return [...new Set(evidence.dedupeKeys ?? [])]
 }
 
 /**
@@ -178,21 +235,52 @@ function reading(input: SignalWithWindow): SkippedSignalEvidence {
 }
 
 function isSkippedShape(value: unknown): value is SkippedSignalEvidence {
-  return isPlainRecord(value) &&
-    hasExactKeys(value, moduleSignalEvidencePolicy.skippedKeys) &&
-    isReading(value)
+  if (!isPlainRecord(value) || !isReading(value)) return false
+  const hasMembers = hasOptionalKey(value, moduleSignalEvidencePolicy.optionalSkippedKey)
+  if (!hasExactKeysWithOptional(value, moduleSignalEvidencePolicy.skippedKeys, moduleSignalEvidencePolicy.optionalSkippedKey)) return false
+  return !hasMembers || isMemberKeyList(value[moduleSignalEvidencePolicy.optionalSkippedKey])
 }
 
 function isQueuedShape(value: unknown): value is QueuedSignalEvidence {
   if (!isPlainRecord(value) || !hasExactKeys(value, moduleSignalEvidencePolicy.queuedKeys)) return false
   if (!Number.isSafeInteger(value.signalCount) || (value.signalCount as number) < 1) return false
   if (!Array.isArray(value.signals) || value.signals.length !== value.signalCount) return false
-  return value.signals.every(entry => isPlainRecord(entry) &&
-    hasExactKeys(entry, moduleSignalEvidencePolicy.entryKeys) &&
-    isReading(entry) &&
+  if (value.signals.length > moduleSignalEvidencePolicy.maximumMemberKeys) return false
+  return value.signals.every(entry => isPlainRecord(entry) && isEntryShape(entry))
+}
+
+/** One entry of a batch: the seven identifying keys, plus its own key when the writer recorded it. */
+function isEntryShape(entry: Readonly<Record<string, unknown>>): boolean {
+  const hasKey = hasOptionalKey(entry, moduleSignalEvidencePolicy.optionalEntryKey)
+  if (!hasExactKeysWithOptional(entry, moduleSignalEvidencePolicy.entryKeys, moduleSignalEvidencePolicy.optionalEntryKey)) return false
+  return isReading(entry) &&
     moduleSignalPolicy.modules.includes(entry.moduleId as never) &&
     typeof entry.ruleId === 'string' && entry.ruleId.length <= moduleSignalPolicy.maximumRuleIdLength && moduleSignalPolicy.ruleIdPattern.test(entry.ruleId) &&
-    (entry.asset === null || entry.asset === 'btc' || entry.asset === 'eth'))
+    (entry.asset === null || entry.asset === 'btc' || entry.asset === 'eth') &&
+    (!hasKey || isDedupeKey(entry[moduleSignalEvidencePolicy.optionalEntryKey]))
+}
+
+function hasOptionalKey(value: Readonly<Record<string, unknown>>, key: string): boolean {
+  return Object.hasOwn(value, key)
+}
+
+/** 必填键一个不能少、不能多；追加键要么没有，要么正好加这一个。 */
+function hasExactKeysWithOptional(value: Readonly<Record<string, unknown>>, required: readonly string[], optional: string): boolean {
+  const actual = Object.keys(value)
+  const withOptional = Object.hasOwn(value, optional)
+  if (actual.length !== required.length + (withOptional ? 1 : 0)) return false
+  return required.every(key => Object.hasOwn(value, key))
+}
+
+function isDedupeKey(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= moduleSignalPolicy.maximumDedupeKeyLength
+}
+
+function isMemberKeyList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) &&
+    value.length > 0 && value.length <= moduleSignalEvidencePolicy.maximumMemberKeys &&
+    value.every(isDedupeKey) &&
+    new Set(value).size === value.length
 }
 
 function isReading(value: Readonly<Record<string, unknown>>): boolean {

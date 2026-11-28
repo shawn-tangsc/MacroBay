@@ -34,6 +34,11 @@ export type SignalTriggerLedgerState = Readonly<{
   reasonCode: string
   /** Null until the run exists; a queued row without one has not produced anything yet. */
   analysisRunId: string | null
+  /**
+   * 这一行代表的其他腿（各腿自己的去重键）。一次运行只写一行，主信号之外的腿靠它找到这一行。
+   * 老行没有这一项：那时只按主键读，行为与加这项之前一致。
+   */
+  memberKeys?: readonly string[]
 }>
 
 export type SignalAnalysisRunState = Readonly<{
@@ -117,6 +122,11 @@ export function projectSignalAnalysisStates(input: Readonly<{
   analysisOffByReader?: boolean
 }>): Readonly<Record<string, SignalAnalysisStateView>> {
   const byHash = new Map(input.rows.map(row => [row.changeHash, row]))
+  // 一次运行只写一行（主信号那一条），同批其余腿按行上记录的成员键找到同一行。行按新到旧给，
+  // 所以同一条腿被两行认领时取新的那次——「不回退」这条对成员键同样成立。
+  for (const row of input.rows) {
+    for (const key of row.memberKeys ?? []) if (!byHash.has(key)) byHash.set(key, row)
+  }
   const states: Record<string, SignalAnalysisStateView> = {}
   for (const { changeHash, severity } of input.signals) {
     const row = byHash.get(changeHash)
