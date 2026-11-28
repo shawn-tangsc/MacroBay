@@ -145,8 +145,10 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
    * 记录里没有证据时整段写「这次没记录触发依据」——老记录、定时盘口、读者重跑都落在这一支；
    * 阈值只在记录里带了才追加，绝不在展示时读今天的常量。
    */
-  const readingText = (reading: TriggerBasisReading): string =>
-    `${reading.label} ${reading.value.toLocaleString(locale, { maximumFractionDigits: 4 })}${reading.percent ? '%' : ''}`
+  /** 纯数值：模板自己带语境（「超过 … 阈值」），占位里再带一次标签就念两遍。 */
+  const numberText = (reading: TriggerBasisReading): string =>
+    `${reading.value.toLocaleString(locale, { maximumFractionDigits: 4 })}${reading.percent ? '%' : ''}`
+  const readingText = (reading: TriggerBasisReading): string => `${reading.label} ${numberText(reading)}`
   const basis = detail.run.triggerEvidence === undefined ? undefined : triggerBasisOf({
     evidence: detail.run.triggerEvidence,
     ruleName: (ruleId) => text.triggerOrigin.rule[ruleId],
@@ -158,7 +160,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
     : [
       basis.rule,
       ...basis.readings.map(readingText),
-      ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', readingText(basis.threshold))])
+      // 占位只传纯数字：模板是「超过 {threshold} 阈值」，标签由模板给。
+      ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', numberText(basis.threshold))])
     ].join('，')
   const phaseLine = detail.run.analysisPhase === 'review'
     ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`

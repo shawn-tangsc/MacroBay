@@ -74,10 +74,14 @@ describe('the trigger origin line', () => {
   it('writes the rule and the recorded readings, never a number computed at display time', () => {
     // 用户 2026-11-27：判据要带读数，且数字来自记录（阈值 0.9 是记录里的，不是今天的常量）。
     render(detail({}, 'signal.market-state.move', { ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.9 } }))
-    const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
-    expect(trigger.textContent).toContain('15 分钟急动')
-    expect(trigger.textContent).toContain('-0.92%')
-    expect(trigger.textContent).toContain('0.9%')
+    const line = host.querySelector('.mi-analysis-conclusion__trigger')!.textContent ?? ''
+    expect(line).toContain('15 分钟急动')
+    expect(line).toContain('-0.92%')
+    // 「阈值」只念一次：模板带语境，占位只传纯数字。
+    expect(line.split('阈值').length - 1).toBe(1)
+    // 去多余零：0.90% 是同一个数，但念出来像另一种精度。
+    expect(line).toContain('0.9%')
+    expect(line).not.toContain('0.90%')
   })
 
   it('says the basis was not recorded when the run carries no evidence', () => {
