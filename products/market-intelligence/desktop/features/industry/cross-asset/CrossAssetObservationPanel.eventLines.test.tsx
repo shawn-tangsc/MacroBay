@@ -84,8 +84,9 @@ describe('cross-asset event lines', () => {
       expect(lines[0]?.getAttribute('aria-label')).toContain('消费者物价指数（CPI）')
       // A key with no name yet is shown as the key rather than invented: the label is never a lie.
       const css = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css'), 'utf8')
-      expect(css).toMatch(/\.mi-cross-asset__event-line > i \{[^}]*border-left: 1px dashed/)
-      expect(css).toMatch(/\.mi-cross-asset__event-line\[data-published="true"\] > i \{[^}]*border-left-style: solid/)
+      // 曲线区里的竖线只是标记（名字住在图上方那条带子里），虚实仍按发布状态分开。
+      expect(css).toMatch(/\.mi-cross-asset__event-line \{[^}]*border-left: 1px dashed/)
+      expect(css).toMatch(/\.mi-cross-asset__event-line\[data-published="true"\] \{[^}]*border-left-style: solid/)
     } finally { await rendered.unmount() }
   })
 

@@ -10,7 +10,7 @@ import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
-import { placeEventLabels, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
+import { placeEventLabels, eventLabelBandHeight, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
 import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
 
 /**
@@ -161,6 +161,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   /** 键盘读数停在第几格（ECharts 的浮层由指针驱动，键盘得自己记位置）。 */
   const [inspected, setInspected] = useState<number | null>(null)
   const hostRef = useRef<HTMLDivElement | null>(null)
+  /** 名字带的容器：每帧同步时要改它的高度与每一块的横坐标。 */
+  const bandRef = useRef<HTMLDivElement | null>(null)
   /** 手势挂在**绘图区**这一层：`svg` 是 ECharts 的，事件照样冒泡到这里。 */
   const plotRef = useRef<HTMLDivElement | null>(null)
   /** 竖线那条轨道：`rendered` 里按库的当下视窗重摆每一条（见 `syncEventLines`）。 */
@@ -255,21 +257,25 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
       const last = grid[grid.length - 1]
       if (first === undefined || last === undefined) return
       const wide = Math.max(0, element.clientWidth - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
+      const layout = { leftInset: CROSS_ASSET_CHART_GRID.left, trackWidth: wide } as const
       // 一次算完所有线的百分比再统一排布：行是**互相**让出来的，逐条各算各的必然压在一起。
-      const nodes = [...track.querySelectorAll<HTMLElement>('[data-event-line]')]
+      const nodes = [...track.querySelectorAll<HTMLElement>('[data-event-marker]')]
       const entries = nodes.flatMap((node) => {
-        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventLine), firstMs: first, lastMs: last, zoom: viewport })
-        return percent === undefined ? [] : [{ node, percent, leftPercent: percent, trackWidth: wide, label: node.dataset.eventLabel ?? '' }]
+        const percent = linePercentInWindow({ atMs: Number(node.dataset.eventMarker), firstMs: first, lastMs: last, zoom: viewport })
+        return percent === undefined ? [] : [{ node, percent, label: node.dataset.eventLabel ?? '' }]
       })
-      const placements = placeEventLabels(entries)
+      const placements = placeEventLabels(entries.map(entry => ({ leftPercent: entry.percent, label: entry.label })), layout)
+      const band = bandRef.current
+      if (band !== null) band.style.height = `${eventLabelBandHeight(placements)}px`
       entries.forEach((entry, position) => {
         const placement = placements[position]
         if (placement === undefined) return
         entry.node.style.left = `${entry.percent}%`
-        entry.node.dataset.side = placement.side
-        entry.node.dataset.row = String(placement.row)
-        const label = entry.node.querySelector<HTMLElement>('.mi-cross-asset__event-line-label')
-        if (label !== null) label.style.top = `${4 + placement.row * EVENT_LABEL_ROW_PX}px`
+        const chip = band?.querySelector<HTMLElement>(`[data-event-line="${entry.node.dataset.eventMarker ?? ''}"]`)
+        if (chip === undefined || chip === null) return
+        chip.style.left = `${placement.centerPx}px`
+        chip.dataset.row = String(placement.row)
+        chip.style.top = `${placement.row * EVENT_LABEL_ROW_PX}px`
       })
     }
     // 读者捏合 / 拖动时 ECharts 自己改视窗；这里把状态接回来（事件竖线、`data-zoom` 要跟着动）。
@@ -360,13 +366,14 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
    * （`CROSS_ASSET_CHART_GRID`）声明，竖线跟曲线共用同一套坐标，缩放时一起动；也不用 `calc()` 的乘除——
    * 那条写法在 CSS 引擎里支持不一（happy-dom 直接解析成空串）。
    */
-  /** 数据区宽（扣掉 ECharts 左右的内边距）——竖线的百分比与名字的翻边都按这一块算。 */
+  /** 数据区宽（扣掉 ECharts 左右的内边距）——竖线百分比与名字在图上的横坐标都按这一块算。 */
   const trackWidth = Math.max(0, (plotWidth || OFFLINE_CHART_SIZE.width) - CROSS_ASSET_CHART_GRID.left - CROSS_ASSET_CHART_GRID.right)
   const drawnEvents = (events ?? []).flatMap(line => {
     const left = eventPercent(line.atMs)
     return left === undefined ? [] : [{ line, left }]
   })
-  const eventPlacements = placeEventLabels(drawnEvents.map(entry => ({ leftPercent: entry.left, trackWidth, label: entry.line.label })))
+  const eventLayout = { leftInset: CROSS_ASSET_CHART_GRID.left, trackWidth } as const
+  const eventPlacements = placeEventLabels(drawnEvents.map(entry => ({ leftPercent: entry.left, label: entry.line.label })), eventLayout)
   /** 键盘读数：把浮层移到这一格，并让读屏念出来（ECharts 的浮层本身不读屏）。 */
   const inspect = (index: number): void => {
     if (grid.length === 0) return
@@ -398,6 +405,33 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             onClick={() => setHidden(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])}><i />{labelOf(id)}</Button>
     ))}</div>
     <div className="mi-cross-asset__chart-area">
+      {/*
+        事件名字住在**绘图区上方这条带子**里（用户 2026-11-28 定）：名字画在曲线上就会盖住走势。
+        带子按用到的行数长高，一点曲线都不挡；每块名字居中在自己那条竖线正上方，第一格/最后一格往里让，
+        相邻两块有交叠就上下叠一行（`placeEventLabels`）。名字是**控件**（可聚焦、点了打开事件详情），
+        曲线区里的那条竖线只是标记，不再单独接指针——一件事一个入口。
+      */}
+      {drawnEvents.length === 0 ? null : <div ref={bandRef} className="mi-cross-asset__event-labels"
+        data-cross-asset-event-labels
+        style={{ height: `${eventLabelBandHeight(eventPlacements)}px` }}>
+        {drawnEvents.map(({ line }, index) => {
+          const placement = eventPlacements[index]
+          return <button
+            aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
+            className="mi-cross-asset__event-label"
+            data-event-line={line.atMs}
+            data-event-label={line.label}
+            data-kind={line.kind === 'expiry' ? 'expiry' : 'release'}
+            data-row={placement?.row ?? 0}
+            data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
+            data-published={line.published ? 'true' : 'false'}
+            key={line.atMs}
+            onClick={() => onSelectEvent?.(line)}
+            style={{ left: `${placement?.centerPx ?? 0}px`, top: `${(placement?.row ?? 0) * EVENT_LABEL_ROW_PX}px` }}
+            type="button"
+          >{line.label}</button>
+        })}
+      </div>}
       <div className="mi-cross-asset__chart-frame">
         {/*
           一次手势只归一个东西：从图上按下去的拖动是**平移视窗**，不许再被外面那层「拖抽屉」接走——
@@ -431,24 +465,18 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             数据区的轨道里（见 `drawnEvents` 上面那段），所以它跟曲线同一套坐标，缩放时一起动。
           */}
           <div ref={hostRef} className="mi-cross-asset__plot-canvas" aria-hidden="true" />
+          {/* 竖线只是标记：位置与曲线同一套坐标，每画完一帧由 `syncEventLines` 摆一次。名字在上面那条带子里。 */}
           {drawnEvents.length === 0 ? null : <div ref={trackRef} className="mi-cross-asset__event-track"
-            style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }}>
-            {drawnEvents.map(({ line, left }, index) => <button
-              aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
+            style={{ left: `${CROSS_ASSET_CHART_GRID.left}px`, right: `${CROSS_ASSET_CHART_GRID.right}px` }} aria-hidden="true">
+            {drawnEvents.map(({ line, left }) => <i
               className="mi-cross-asset__event-line"
-              data-event-line={line.atMs}
+              data-event-marker={line.atMs}
               data-event-label={line.label}
               data-kind={line.kind === 'expiry' ? 'expiry' : 'release'}
-              data-side={eventPlacements[index]?.side ?? 'right'}
-              data-row={eventPlacements[index]?.row ?? 0}
-              data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
               data-published={line.published ? 'true' : 'false'}
               key={line.atMs}
-              onClick={() => onSelectEvent?.(line)}
               style={{ left: `${left}%` }}
-              type="button"
-            ><i aria-hidden="true" /><span className="mi-cross-asset__event-line-label"
-                style={{ top: `${4 + (eventPlacements[index]?.row ?? 0) * EVENT_LABEL_ROW_PX}px` }}>{line.label}</span></button>)}
+            />)}
           </div>}
           {eventsCollapsed && eventsCollapsed > 0
             ? <p className="mi-cross-asset__event-line-note">{text.eventsCollapsed.replace('{count}', String(eventsCollapsed))}</p>

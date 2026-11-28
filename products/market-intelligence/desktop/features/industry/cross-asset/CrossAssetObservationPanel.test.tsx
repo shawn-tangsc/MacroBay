@@ -541,20 +541,19 @@ describe('cross-asset observation workspace', () => {
     // svg 的宽高交给库去量：铺成 100% 会把「量错尺寸」画成「差不多对」——上一版写死 200 高，
     // 图框地板是 116/150，库按 200 排版、svg 又被拉回 100%，刻度就是这么被压扁的。
     expect(css).not.toMatch(/\.mi-cross-asset__plot-canvas svg/)
-    // 竖线名字**常驻**在这条线的顶部（用户 2026-11-27：不要 hover 才出来）。规则里不许再有 `display: none`，
-    // 也不许靠 hover 才显示；挂左 / 挂右各一条规则，字号与组件里的宽度估算同一个数（翻边靠它算）。
-    expect(css).toMatch(/\.mi-cross-asset__event-line-label \{[^}]*font-size: 11px/)
-    expect(css).not.toMatch(/\.mi-cross-asset__event-line-label \{[^}]*display: none/)
-    expect(css).not.toMatch(/event-line:hover \.mi-cross-asset__event-line-label[^}]*\{[^}]*display:/)
-    expect(css).toContain('.mi-cross-asset__event-line[data-side="left"] .mi-cross-asset__event-line-label { right: 14px; }')
-    expect(css).toContain('.mi-cross-asset__event-line[data-side="right"] .mi-cross-asset__event-line-label { left: 14px; }')
+    // 名字住在**图上方那条带子**里（用户 2026-11-28：名字画在曲线上会盖住走势），常驻、不等 hover：
+    // 带子与药丸各一条规则，字号与组件里的宽度估算同一个数；曲线区里只剩竖线标记。
+    expect(css).toMatch(/\.mi-cross-asset__event-labels \{[^}]*position: relative/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label \{[^}]*font-size: 11px/)
+    expect(css).not.toMatch(/\.mi-cross-asset__event-label \{[^}]*display: none/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label \{[^}]*color: var\(--mi-cross-asset-text\)/)
     expect(EVENT_LABEL_FONT_PX).toBe(11)
-    // 竖线的颜色分两类（用户 2026-11-27）：一级指标红、期权到期蓝。两档都只落在这条线的 `> i` 上，
-    // 名字那块药丸保持中性——字色染红会被读成「这条发布出事」，而它讲的只是类别。
+    // 颜色分两类（用户 2026-11-27）：一级指标红、期权到期蓝。竖线自己一个色号，药丸的边框跟着类别走，
+    // 字色仍是中性——字染红会被读成「这条发布出事」，而它讲的只是类别。
     expect(css).toContain('.mi-cross-asset__event-line[data-kind="release"] { --mi-cross-asset-event-color: var(--danger); }')
     expect(css).toContain('.mi-cross-asset__event-line[data-kind="expiry"] { --mi-cross-asset-event-color: var(--info-mark); }')
-    expect(css).toMatch(/\.mi-cross-asset__event-line > i \{[^}]*var\(--mi-cross-asset-event-color\)/)
-    expect(css).toMatch(/\.mi-cross-asset__event-line-label \{[^}]*color: var\(--mi-cross-asset-text\)/)
+    expect(css).toMatch(/\.mi-cross-asset__event-line \{[^}]*var\(--mi-cross-asset-event-color\)/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label\[data-kind="expiry"\] \{[^}]*border-color: var\(--info-mark\)/)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)

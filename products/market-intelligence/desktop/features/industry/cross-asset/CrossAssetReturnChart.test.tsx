@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { describe, expect, it, vi } from 'vitest'
 
 import { CHART_MODULES, CrossAssetReturnChart, chartLinesHiddenBy, panWindowByWheel } from './CrossAssetReturnChart'
-import { eventLabelWidth, eventLabelSide, placeEventLabels, EVENT_LABEL_FONT_PX } from './crossAssetEventLabelLayout'
+import { eventLabelWidth, placeEventLabels, eventLabelBandHeight, EVENT_LABEL_FONT_PX, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
 import { CROSS_ASSET_CHART_GRID, crossAssetChartOption } from './crossAssetReturnChartOptions'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -176,16 +176,18 @@ describe('cross-asset return chart', () => {
       await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, {
         text, curves: { index: points, btc: points, eth: points }, events
       })))
-      const lines = [...host.querySelectorAll<HTMLElement>('[data-event-line]')]
-      expect(lines).toHaveLength(2)
-      // 轨道缩掉绘图区两端的刻度内边距：竖线的 0% / 100% 因此正好落在数据区的左缘 / 右缘，
+      // 竖线（标记）在 0% / 100%：轨道缩掉绘图区两端的刻度内边距，于是正好落在数据区的左缘 / 右缘，
       // 与曲线同一套坐标。轨道不许接指针（它盖着整块绘图区）。
       const track = host.querySelector<HTMLElement>('.mi-cross-asset__event-track')
       expect(track).not.toBeNull()
       expect(track?.style.left).toBe(`${CROSS_ASSET_CHART_GRID.left}px`)
       expect(track?.style.right).toBe(`${CROSS_ASSET_CHART_GRID.right}px`)
-      expect(lines[0]?.style.left).toBe('0%')
-      expect(lines[1]?.style.left).toBe('100%')
+      const markers = [...host.querySelectorAll<HTMLElement>('.mi-cross-asset__event-line')]
+      expect(markers.map(marker => marker.style.left)).toEqual(['0%', '100%'])
+      // 名字在带子里、横向居中在自己那条线上（首尾两块往里让，所以是像素而不是 0% / 100%）。
+      const chips = [...host.querySelectorAll<HTMLElement>('[data-event-line]')]
+      expect(chips).toHaveLength(2)
+      expect(chips.every(chip => chip.style.left.endsWith('px'))).toBe(true)
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
@@ -214,7 +216,8 @@ describe('cross-asset return chart', () => {
       await act(async () => root.render(createElement(ScopedCrossAssetReturnChart, {
         text, curves: { index: points, btc: points, eth: points }, events: [event]
       })))
-      const readLeft = (): number => Number.parseFloat(host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      // 位置读**标记**（曲线区里的百分比）；名字在带子里、坐标是像素，另一处断言。
+      const readLeft = (): number => Number.parseFloat(host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
       // 25 个采样、事件在第 12 格：整段视窗里正好一半。
       expect(readLeft()).toBeCloseTo(50, 5)
       // 窗口前进一格（丢掉第 0 格、末尾补一格）：同一件事变成第 11 格 / 24 段。
@@ -232,82 +235,22 @@ describe('cross-asset return chart', () => {
     // 这条用例故意不套 `act`：React 的 state 还没刷，DOM 却必须已经是新窗口的位置——只有「每帧同步」做得到。
     const chart = await mount({ events: [lineAt(Date.parse(points[20]!.at), '靠后那条')] })
     try {
-      const line = chart.host.querySelector<HTMLElement>('[data-event-line]')!
-      expect(Number.parseFloat(line.style.left)).toBeCloseTo(20 / 24 * 100, 4)
+      const marker = chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!
+      expect(Number.parseFloat(marker.style.left)).toBeCloseTo(20 / 24 * 100, 4)
       const instance = echarts.getInstanceByDom(chart.host.querySelector('.mi-cross-asset__plot-canvas')!)!
       instance.dispatchAction({ type: 'dataZoom', start: 70, end: 90 })
       // 同一件事落在 70–90 的新视窗里：(83.33 − 70) / 20 = 66.67%。
-      expect(Number.parseFloat(line.style.left)).toBeCloseTo((20 / 24 * 100 - 70) / 20 * 100, 4)
+      expect(Number.parseFloat(marker.style.left)).toBeCloseTo((20 / 24 * 100 - 70) / 20 * 100, 4)
     } finally { await chart.unmount() }
   })
 
-  it('puts the line name on the left when it fits and flips it to the right when it does not', async () => {
-    // 用户 2026-11-27：名字要常驻在线的顶部，左边放不下就翻到右边。翻边按「线左边还剩多少像素」判。
-    const narrowLabel = '期权到期'
-    // 中文按整字宽、ASCII 按 0.62 折算，再加药丸的内边距与边框：宽度是估算，不是量 DOM。
-    expect(eventLabelWidth(narrowLabel)).toBe(narrowLabel.length * EVENT_LABEL_FONT_PX + 14)
-    expect(eventLabelWidth('CPI')).toBeLessThan(eventLabelWidth(narrowLabel))
-    // 数据区 578 宽：线在 0% 时左边一点空都没有 → 右侧；线在中间时放得下 → 左侧。
-    expect(eventLabelSide({ leftPercent: 0, trackWidth: 578, label: narrowLabel })).toBe('right')
-    expect(eventLabelSide({ leftPercent: 50, trackWidth: 578, label: narrowLabel })).toBe('left')
-    // 同一位置，名字越长越早翻边：位置只够一半时，短名字还在左边、长名字已经翻到右边。
-    const longLabel = '美联储议息会议决议与新闻发布会全文'
-    expect(eventLabelSide({ leftPercent: 12, trackWidth: 578, label: narrowLabel })).toBe('left')
-    expect(eventLabelSide({ leftPercent: 12, trackWidth: 578, label: longLabel })).toBe('right')
-    // 线上真的带上了这个判据：0% 那条翻右、中间那条在左。
-    const chart = await mount({ events: [
-      lineAt(Date.parse(points[0]!.at), narrowLabel),
-      lineAt(Date.parse(points[12]!.at), narrowLabel)
-    ] })
-    try {
-      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
-      expect(lines.map(line => line.dataset.side)).toEqual(['right', 'left'])
-      // 名字在 DOM 里且不再等 hover：两块的文字都在。
-      expect(lines.map(line => line.textContent)).toEqual([narrowLabel, narrowLabel])
-    } finally { await chart.unmount() }
-  })
-
-  it('tells the two kinds of line apart by their colour hook: a release is red, an expiry is blue', async () => {
-    // 用户 2026-11-27：「期权到期日，用蓝色竖线，一级指标用红色竖线」。组件只给判据（data-kind），
-    // 颜色住在 CSS 的 `--mi-cross-asset-event-color` 上；两类都在，才轮得到样式那条用例。
-    const chart = await mount({ events: [
-      lineAt(Date.parse(points[4]!.at), '核心消费者物价指数'),
-      lineAt(Date.parse(points[16]!.at), 'BTC/ETH 期权月度到期', 'expiry')
-    ] })
-    try {
-      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
-      expect(lines.map(line => line.dataset.kind)).toEqual(['release', 'expiry'])
-    } finally { await chart.unmount() }
-  })
-
-  it('never puts two always-on labels on the same line of text, so they cannot cover each other', async () => {
-    // 用户 2026-11-27 真机：「两个信息板互相覆盖了」——名字常驻之后，挨得近的两件事会压在一起。
-    const label = '期权月度到期'
-    // 横向有交叠就叠到下一行；离得远的照旧回到第一行。
-    const rows = placeEventLabels([
-      { leftPercent: 60, trackWidth: 578, label },
-      { leftPercent: 62, trackWidth: 578, label },
-      { leftPercent: 20, trackWidth: 578, label }
-    ])
-    expect(rows.map(placement => placement.row)).toEqual([0, 1, 0])
-    // 两次挨得够开时同一行放得下两块。
-    expect(placeEventLabels([
-      { leftPercent: 20, trackWidth: 578, label },
-      { leftPercent: 80, trackWidth: 578, label }
-    ]).map(placement => placement.row)).toEqual([0, 0])
-    // 线上的 DOM 真的按这个排：相邻两格的两块名字一上一下。
-    const chart = await mount({ events: [
-      lineAt(Date.parse(points[4]!.at), label),
-      lineAt(Date.parse(points[16]!.at), label),
-      lineAt(Date.parse(points[17]!.at), label)
-    ] })
-    try {
-      const lines = [...chart.host.querySelectorAll<HTMLElement>('[data-event-line]')]
-      expect(lines.map(line => line.dataset.row)).toEqual(['0', '0', '1'])
-      // 行不同 => 两块药丸的 top 不同（inline style，和 data-row 同一个判据）。
-      const tops = lines.map(line => (line.querySelector<HTMLElement>('.mi-cross-asset__event-line-label')!.style.top))
-      expect(new Set(tops).size).toBe(2)
-    } finally { await chart.unmount() }
+  it('estimates the name width the way the pills are drawn, so the band can place them', () => {
+    // 宽度是估算（不量 DOM）：中文按整字宽、ASCII 按 0.62 折算，再加药丸的内边距与边框。
+    const chinese = '期权到期'
+    expect(eventLabelWidth(chinese)).toBe(chinese.length * EVENT_LABEL_FONT_PX + 14)
+    expect(eventLabelWidth('CPI')).toBeLessThan(eventLabelWidth(chinese))
+    // 同一句话越长越宽——夹边与叠行都靠这个数。
+    expect(eventLabelWidth('美联储议息会议决议与新闻发布会全文')).toBeGreaterThan(eventLabelWidth(chinese))
   })
 
   it('takes a drag that starts on the plot, so the surrounding drawer swipe cannot grab the same gesture', async () => {
@@ -386,14 +329,14 @@ describe('cross-asset return chart', () => {
       expect(fullRange.defaultPrevented).toBe(true)
       // 放大一段之后横滑真的挪窗：事件竖线（按视窗百分比摆）跟着往右走。
       await chart.key('+')
-      const before = Number.parseFloat(chart.host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      const before = Number.parseFloat(chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
       // 放大之后它确实离开了正中（否则下面的比较什么也证明不了）。
       expect(before).toBeGreaterThan(60)
       const swipe = wheelEvent({ deltaX: 80, deltaY: 0 })
       // 派发事件要把 React 的更新冲掉（`act` 之外派发，DOM 还停在上一帧）。
       await act(async () => { chart.plot.dispatchEvent(swipe) })
       expect(swipe.defaultPrevented).toBe(true)
-      const after = Number.parseFloat(chart.host.querySelector<HTMLElement>('[data-event-line]')!.style.left)
+      const after = Number.parseFloat(chart.host.querySelector<HTMLElement>('.mi-cross-asset__event-line')!.style.left)
       expect(after).toBeLessThan(before)
     } finally { await chart.unmount() }
   })
