@@ -389,8 +389,6 @@
 .mi-capital-conditions__chart-legend i[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__chart-legend i[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
 /* 图例的第四项是**状态**不是序列：左边一条 1px 分隔线隔开，色块与图上同款空心。 */
-.mi-capital-conditions__chart-legend span[data-flow-legend='live'] { border-left: 1px solid var(--mi-dashboard-line); padding-left: 12px; }
-.mi-capital-conditions__chart-legend i[data-flow-live='true'] { background: transparent; border: 1px solid var(--mi-dashboard-etf-funds); box-sizing: border-box; }
 /* 与钟表卡同一条规矩：图里的提示框是 `position:absolute; z-index:3`，
    卡若不自建层叠上下文，它会跟就地渲染的抽屉（同为 3）比先后，可能压到抽屉上。
    `isolation: isolate` 只收口层级，不改尺寸颜色。 */
@@ -412,15 +410,9 @@
 .mi-capital-conditions__chart-day i[data-series='btc'] { background: var(--mi-dashboard-etf-btc); }
 .mi-capital-conditions__chart-day i[data-series='eth'] { background: var(--mi-dashboard-etf-eth); }
 .mi-capital-conditions__chart-day i[data-flow='outflow'] { opacity: .52; }
-/* 盘中那一根：**空心**（界面设计 2026-11-28）——填充透明、1px 描边取序列色、不走出流的 0.52。
-   边框算进 7px 宽度里（border-box），内孔还有 5px；min-height 抬到 4px，小值时空心也看得出。 */
-.mi-capital-conditions__chart-day i[data-flow-live='true'] {
-  background: transparent;
-  border: 1px solid var(--mi-dashboard-etf-funds);
-  box-sizing: border-box;
-  min-height: 4px;
-  opacity: 1;
-}
+/* 盘中那一根**跟其他柱子一样实心**（用户 2026-11-28：「这个空心的好蠢啊，就用和其他的一样的柱子吧」）：
+   它就是稳定币净流入的那条序列，颜色、透明度（出流 0.52）全部沿用，不再单独描边。区分靠横轴
+   那一格写「11-28 盘中」和悬停读到的「未定稿」，不靠柱子长相。 */
 .mi-capital-conditions__chart-crosshair { position: absolute; z-index: 2; background: color-mix(in srgb, var(--mi-dashboard-text) 48%, transparent); pointer-events: none; }
 .mi-capital-conditions__chart-crosshair[data-flow-crosshair='vertical'] { inset: 0 auto 0; width: 1px; }
 .mi-capital-conditions__chart-crosshair[data-flow-crosshair='horizontal'] { right: 0; left: 0; height: 1px; }

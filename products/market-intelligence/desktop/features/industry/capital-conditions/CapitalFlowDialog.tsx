@@ -25,7 +25,7 @@ export function CapitalFlowDialog({ open, onClose, rows, text, resolveText }: Re
   const titleKey = 'pages.intelligence.portal.dashboard.capitalConditions.dailyDialogTitle'
   return <Modal open={open} onClose={onClose} width="expanded" titleKey={titleKey} resolveText={resolveText}>
     <div className="mi-sample-surface mi-capital-conditions__dialog">
-      <CapitalFlowLegend text={rows.some((row) => row.live) ? text : { ...text, liveSeries: undefined }} />
+      <CapitalFlowLegend text={text} />
       <CapitalFlowChart rows={rows} text={text} />
       <CapitalFlowDailyTable rows={rows} text={text} />
     </div>

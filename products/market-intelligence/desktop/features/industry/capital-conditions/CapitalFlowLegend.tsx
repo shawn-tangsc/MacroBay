@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 
-export type FlowLegendText = { fundsColumn: string; btc: string; eth: string; liveSeries?: string }
+export type FlowLegendText = { fundsColumn: string; btc: string; eth: string }
 
 /**
  * The three series names, once.
@@ -15,6 +15,5 @@ export function CapitalFlowLegend({ text }: Readonly<{ text: FlowLegendText }>):
     <span><i data-series="btc" />{text.btc}</span>
     <span><i data-series="eth" />{text.eth}</span>
     {/* 盘中那一根与定稿柱不同性质，图例必须自己说出来，读者才不会把它当成又一个结算日。 */}
-    {text.liveSeries === undefined ? null : <span data-flow-legend="live"><i data-series="funds" data-flow-live="true" />{text.liveSeries}</span>}
   </div>
 }

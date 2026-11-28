@@ -8,9 +8,10 @@ import { CapitalFlowLegend } from './CapitalFlowLegend'
 import type { FlowChartRow } from './capitalFlowRows'
 
 /**
- * 盘中那一根在两处副本里都要说得清（界面设计 2026-11-28 签字）：
+ * 盘中那一根在两处副本里都要说得清：
  *
- * - 图例里它**不是第四条序列**：分隔线隔开、同款空心方块，文字说状态（「盘中 · 未定稿」）；
+ * - 图上它就**跟其他柱子一样实心**（用户 2026-11-28：「这个空心的好蠢啊，就用和其他的一样的柱子吧」），
+ *   区分只靠横轴那一格写「11-28 盘中」与悬停的「未定稿」——所以图例**不再有第四条**；
  * - 逐日表是无障碍那份：图上有的今天那行也要有，日期写「11-28 盘中」，纯文字不套药丸。
  */
 const legendText = { fundsColumn: '稳定币净流入', btc: 'BTC ETF', eth: 'ETH ETF' }
@@ -27,14 +28,11 @@ const rows: readonly FlowChartRow[] = [
   { tradingDate: '2026-11-28', funds: 900_000_000, live: true }
 ]
 
-it('shows the intraday legend entry only when the window really has a live bar', () => {
-  const withLive = renderToStaticMarkup(createElement(CapitalFlowLegend, { text: { ...legendText, liveSeries: '盘中 · 未定稿' } }))
-  expect(withLive).toContain('data-flow-legend="live"')
-  expect(withLive).toContain('data-flow-live="true"')
-  expect(withLive).toContain('盘中 · 未定稿')
-
-  const withoutLive = renderToStaticMarkup(createElement(CapitalFlowLegend, { text: legendText }))
-  expect(withoutLive).not.toContain('data-flow-legend="live"')
+it('keeps the legend to the three series: the intraday bar looks like the others', () => {
+  // 空心柱没了，图例里那条「盘中 · 未定稿」也就没有解释对象了——留着会让读者以为还有第四种柱子。
+  const markup = renderToStaticMarkup(createElement(CapitalFlowLegend, { text: legendText }))
+  expect(markup).not.toContain('data-flow-legend="live"')
+  expect(markup).not.toContain('盘中')
 })
 
 it('marks the intraday row in the daily table as plain text, not a status pill', () => {

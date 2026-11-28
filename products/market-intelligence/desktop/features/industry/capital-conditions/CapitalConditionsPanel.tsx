@@ -62,7 +62,6 @@ type Text = {
   /** 「盘中 · 未定稿」：图的提示与图例用。 */
   liveMark: string
   /** 图例第四项，只在这个窗口里真有盘中柱时出现。 */
-  liveSeries: string
   /** 刻度上的短词（`11-28 盘中`）。 */
   liveShort: string
   observedAt: string
@@ -359,7 +358,7 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
       <button type="button" className="mi-capital-conditions__daily-button"
         aria-haspopup="dialog" onClick={() => setDialogOpen(true)}>{text.expandDaily}</button>
     </header>
-    <CapitalFlowLegend text={rows.some((row) => row.live) ? text : { ...text, liveSeries: undefined }} />
+    <CapitalFlowLegend text={text} />
     <CapitalFlowChart rows={rows} text={text} />
     <CapitalFlowDialog open={dialogOpen} onClose={() => setDialogOpen(false)} rows={rows} text={text} resolveText={resolveText} />
   </section>
