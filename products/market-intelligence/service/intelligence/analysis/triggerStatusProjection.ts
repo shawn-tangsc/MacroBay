@@ -94,6 +94,12 @@ export const triggerStatusPolicy = Object.freeze({
     /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
     marketStateNoMatch: 'market-state-no-match',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
+    /** 数据类：三日窗口中间断了一个交易日，规则没判——读者要等数据补齐或去看源。 */
+    signalWindowNotConsecutive: 'signal-window-not-consecutive',
+    /** 数据类：常态基线还不足 20 个交易日，倍数不可比。 */
+    signalBaselineInsufficient: 'signal-baseline-insufficient',
+    /** 判了但没到门槛：只在账本与详情，不上牌子（每天挂一个牌子等于没有牌子）。 */
+    signalBelowBaseline: 'signal-below-baseline',
     // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
     // 时间轴就会在「这条该不该分析」上留一片空白。
     sentimentStoryStrong: 'sentiment-story-strong',

@@ -22,7 +22,14 @@ import './capitalSignalDialog.css'
  */
 export type EtfSignalText = {
   signalChip: string
+  /** 总述句：三条细分原因之外的兜底（也用于与旧主进程版本不一致时）。 */
   signalInsufficientReason: string
+  /** 「还差几天」：三日窗口中间断了一天。 */
+  signalInsufficientWindowGap: string
+  /** 「基线不够」：常态还没攒满 20 个交易日。 */
+  signalInsufficientBaseline: string
+  /** 「源没更新」：最新定稿交易日已经六天以上没动。 */
+  signalInsufficientNotFresh: string
   signalTooltip: string
   signalRuleName: string
   signalRuleWindow: string
@@ -51,6 +58,21 @@ export type EtfSignalText = {
 export const ETF_SIGNAL_DETAIL_ID = 'mi-capital-conditions-signal-detail'
 
 type VisibleChip = Extract<DashboardEtfSignalChip, { state: 'alert' | 'insufficient' | 'unreadable' }>
+
+/**
+ * 「数据不齐」展开里那一句：按规则给的来路挑一句。
+ *
+ * 三条来路对应三种动作：断了一天要等或去看源，基线不够只能等，源没更新要去查来源。
+ * 一个泛泛的「数据不齐」等于让读者自己去猜，所以牌子上一个词、展开里必须说清是哪一种。
+ * 兜底留给未知值：渲染层可能比主进程新，拿到不认识的 reason 时也不能安静地什么都不说。
+ */
+function insufficientReasonKey(reason: string): string {
+  const base = 'pages.intelligence.portal.dashboard.capitalConditions'
+  if (reason === 'window-not-consecutive') return `${base}.signalInsufficientWindowGap`
+  if (reason === 'baseline-insufficient') return `${base}.signalInsufficientBaseline`
+  if (reason === 'not-fresh') return `${base}.signalInsufficientNotFresh`
+  return `${base}.signalInsufficientReason`
+}
 
 /**
  * 资金面卡片标题旁的牌子，同时也是「口径与来源」的入口。
@@ -88,7 +110,7 @@ export function EtfFlowAnomalyChip({ chip, text, onToggle, triggerRef, onRetry }
         resolveText={resolveText}
         tone="warn" />
       <Popover
-        lines={[{ labelKey: 'pages.intelligence.portal.dashboard.capitalConditions.signalInsufficientReason' }]}
+        lines={[{ labelKey: insufficientReasonKey(chip.reason) }]}
         resolveText={resolveText}
         trigger={triggerProps => (
           <IconButton

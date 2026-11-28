@@ -1,3 +1,5 @@
+import { areConsecutiveUsEquityTradingDays } from '../service/intelligence/macro-calendar/tradingDayCalendar'
+
 /**
  * ETF net flow summed over a window of trading rows.
  *
@@ -7,8 +9,16 @@
  * fails closed to `undefined` instead of silently merging. Windows are counted in **rows**, never
  * calendar days: a Friday-to-Monday weekend gap still counts as two trading days.
  *
- * A short window is never padded, extrapolated, or back-filled. `coveredDays` is the number of rows
- * actually summed, and `complete` is true only when that equals `windowDays`.
+ * A short window is never padded, extrapolated, or back-filled. `coveredDays` is the number of
+ * **consecutive trading days** actually summed — counted back from the newest row, so a missing
+ * session in the middle makes it smaller than the row count — and `complete` is true only when that
+ * equals `windowDays`.
+ *
+ * The continuity rule is the NYSE calendar's (`areConsecutiveUsEquityTradingDays`), the same one the
+ * anomaly rule judges its three days with: a weekend or a market holiday is not a gap, a session the
+ * source skipped is. A window that spans a gap is not a shorter window wearing the same name — the
+ * caller must show it as short rather than print its sum.
+
  *
  * The window lengths are a parameter rather than a constant because three readings ask for three
  * different ones — the panel draws five and twenty days, the analysis snapshot publishes the same
@@ -97,11 +107,12 @@ export function computeEtfCumulativeFlow(rows: unknown, windowDays: readonly num
       const covered = normalized.slice(-window)
       const total = covered.reduce((sum, row) => sum + row.netFlowUsd, 0)
       if (!Number.isFinite(total)) return undefined
+      const coveredDays = consecutiveTradingTail(covered.map(row => row.tradingDate))
       windows.push(Object.freeze({
         windowDays: window,
-        coveredDays: covered.length,
+        coveredDays,
         netFlowUsd: Object.is(total, -0) ? 0 : total,
-        complete: covered.length === window
+        complete: coveredDays === window
       }))
     }
     return Object.freeze(windows)
@@ -119,6 +130,20 @@ export function computeEtfCumulativeFlow(rows: unknown, windowDays: readonly num
  */
 export function latestCompleteWindow(windows: readonly EtfCumulativeFlowWindow[] | undefined, windowDays: number): EtfCumulativeFlowWindow | undefined {
   return windows?.find(window => window.windowDays === windowDays && window.complete)
+}
+
+/**
+ * How many consecutive trading days the tail of `days` covers.
+ *
+ * Counted from the newest day backwards: `[10-01, 10-02, 10-05]` (10-03/04 were a weekend) is 3,
+ * `[10-01, 10-02, 10-14]` is 1 because 10-05..10-13 should have traded. A row stamped on a date the
+ * calendar says was closed is not counted at all — it cannot anchor a window.
+ */
+function consecutiveTradingTail(days: readonly string[]): number {
+  for (let length = days.length; length >= 2; length -= 1) {
+    if (areConsecutiveUsEquityTradingDays(days.slice(-length))) return length
+  }
+  return days.length > 0 && areConsecutiveUsEquityTradingDays(days.slice(-1)) ? 1 : 0
 }
 
 function isWindowList(value: unknown): value is readonly number[] {

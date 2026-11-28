@@ -6,6 +6,7 @@ import {
 } from './capitalConditionsModel'
 import { dashboardCapitalConditionsPresentationPolicy, formatUsd as formatUsdForTest } from './capitalConditionsPresentation'
 import type { ModuleSignal } from '../../../../contracts/moduleSignal'
+import { isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay } from '../../../../service/intelligence/macro-calendar/tradingDayCalendar'
 
 const asOf = '2026-08-18T08:00:00.000Z'
 
@@ -66,11 +67,12 @@ describe('dashboard capital conditions model', () => {
     if (result.state !== 'available' || !result.etfReading.btc || !result.etfReading.eth) throw new Error('expected safe ETF presentation')
     expect(result.etfReading.btc!.cumulative).toEqual([
       { windowDays: 5, coveredDays: 5, netFlowUsd: '+$50', complete: true },
-      { windowDays: 20, coveredDays: 12, netFlowUsd: '+$78', complete: false }
+      // 不完整就不出数（产品 2026-11-28 定）：格子里写「不足 20 天」，模型不给金额。
+      { windowDays: 20, coveredDays: 12, complete: false }
     ])
     expect(result.etfReading.eth!.cumulative).toEqual([
       { windowDays: 5, coveredDays: 5, netFlowUsd: '-$50', complete: true },
-      { windowDays: 20, coveredDays: 12, netFlowUsd: '-$78', complete: false }
+      { windowDays: 20, coveredDays: 12, complete: false }
     ])
     expect(result.etfReading.coverage).toEqual([
       { windowDays: 5, coveredDays: 5, complete: true },
@@ -159,7 +161,7 @@ describe('dashboard capital conditions model', () => {
       '2026-08-11', '2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17'
     ])
     // 有数据的那天三条线都在；数值照旧来自两份流水。
-    expect(result.flowHistory.rows[1]).toEqual({ tradingDate: '2026-08-12', funds: -24, btc: 25, eth: -25 })
+    expect(result.flowHistory.rows[1]).toEqual({ tradingDate: '2026-08-12', funds: -24, btc: 27, eth: -27 })
     // 窗口是**固定长度**：今天被拿掉，最前面补一天，不是只剩 6 格。
     expect(result.flowHistory.rows).toHaveLength(7)
   })
@@ -286,13 +288,27 @@ describe('dashboard capital conditions model', () => {
 })
 
 function etfSnapshot(length = 30) {
-  const dates = Array.from({ length }, (_, index) => new Date(Date.parse('2026-07-19T00:00:00.000Z') + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10))
+  // 夹具必须是**连续交易日**：契约按 NYSE 日历判连续性，周末不占行。
+  const dates = tradingDaysEndingAt('2026-08-17', length)
   const observedAt = '2026-08-18T07:00:00.000Z'
   return {
     state: 'available' as const, schemaVersion: 1, sourceId: '0xrouter' as const, windowEnd: dates.at(-1)!, verifiedAt: observedAt,
     btc: { asset: 'BTC' as const, rows: dates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: index === 28 ? 0 : index + 1, observedAt })) },
     eth: { asset: 'ETH' as const, rows: dates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: index === 28 ? 0 : -(index + 1), observedAt })) }
   }
+}
+
+/** `length` 个连续交易日，最后一天是 `end`。 */
+function tradingDaysEndingAt(end: string, length: number): string[] {
+  const days = [end]
+  while (days.length < length) days.unshift(previousUsEquityTradingDay(days[0]!)!)
+  return days
+}
+
+function tradingDaysStartingAt(start: string, length: number): string[] {
+  const days = isUsEquityTradingDay(start) ? [start] : [nextUsEquityTradingDay(start)!]
+  while (days.length < length) days.push(nextUsEquityTradingDay(days.at(-1)!)!)
+  return days
 }
 
 function stablecoinRows() {
@@ -307,7 +323,7 @@ function stablecoinRows() {
 }
 
 function etfSnapshotStartingAt(start: string, length: number) {
-  const dates = Array.from({ length }, (_, index) => new Date(Date.parse(`${start}T00:00:00.000Z`) + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10))
+  const dates = tradingDaysStartingAt(start, length)
   const observedAt = '2026-08-18T07:00:00.000Z'
   return {
     state: 'available' as const, schemaVersion: 1, sourceId: '0xrouter' as const, windowEnd: dates.at(-1)!, verifiedAt: observedAt,
@@ -366,8 +382,8 @@ describe('ETF signal chip', () => {
   })
 
   it('shows no number when the rule could not judge, and never calls it quiet', () => {
-    expect(projectEtfFlowAnomalyChip(read([signal({ readiness: 'unavailable' })]), OPEN)).toEqual({ state: 'insufficient' })
-    expect(projectEtfFlowAnomalyChip(read([signal({ values: { coveredDays: 2, requiredDays: 3 } })]), OPEN)).toEqual({ state: 'insufficient' })
+    expect(projectEtfFlowAnomalyChip(read([signal({ readiness: 'unavailable' })]), OPEN)).toEqual({ state: 'insufficient', reason: 'window-not-consecutive' })
+    expect(projectEtfFlowAnomalyChip(read([signal({ values: { coveredDays: 2, requiredDays: 3 } })]), OPEN)).toEqual({ state: 'insufficient', reason: 'window-not-consecutive' })
   })
 
   // 双向（2026-11-28）：净流入同样是异常，牌子必须画，且金额带正号。没有这条用例，
@@ -380,19 +396,21 @@ describe('ETF signal chip', () => {
     expect(projectEtfFlowAnomalyChip(read([inflow]), OPEN)).toMatchObject({ state: 'alert', amountUsd: '+$150M', multiple: '3×' })
   })
 
-  it('shows no number for a zero reading or for a multiple the rule did not give', () => {
+  it('draws a zero three-day total as a real reading, and keeps an unjudgeable one out of the chip', () => {
+    // 2026-11-28 产品定：净流入 / 为零都是有效读数，不许落到「数据不齐」。三日累计恰好相等，
+    // 触发它的是单日加速度——金额就写 $0。
     const zero = signal({ values: {
       cumulativeNetFlowUsd: 0, baselineUsd: 50_000_000, multiple: 0, thresholdUsd: 125_000_000,
-      singleDayNetFlowUsd: 0, singleDayMultiple: 0, windowDays: 3, coveredDays: 3, requiredDays: 3
+      singleDayNetFlowUsd: -110_000_000, singleDayMultiple: -2.2, windowDays: 3, coveredDays: 3, requiredDays: 3
     } })
-    expect(projectEtfFlowAnomalyChip(read([zero]), OPEN)).toEqual({ state: 'insufficient' })
+    expect(projectEtfFlowAnomalyChip(read([zero]), OPEN)).toMatchObject({ state: 'alert', amountUsd: '$0', multiple: '2.2×' })
     const noMultiple = signal({ values: { cumulativeNetFlowUsd: -150_000_000, coveredDays: 3, requiredDays: 3 } })
-    expect(projectEtfFlowAnomalyChip(read([noMultiple]), OPEN)).toEqual({ state: 'insufficient' })
+    expect(projectEtfFlowAnomalyChip(read([noMultiple]), OPEN)).toEqual({ state: 'insufficient', reason: 'baseline-insufficient' })
   })
 
   // 逐资产的规则必须点名资产：说不清是哪个资产，就不能拿它的数画牌子。
   it('refuses to name an amount without an asset', () => {
-    expect(projectEtfFlowAnomalyChip(read([signal({ asset: null })]), OPEN)).toEqual({ state: 'insufficient' })
+    expect(projectEtfFlowAnomalyChip(read([signal({ asset: null })]), OPEN)).toEqual({ state: 'insufficient', reason: 'window-not-consecutive' })
   })
 
   it('draws nothing when the rule has nothing to say', () => {
@@ -434,20 +452,18 @@ describe('flow window, the "today may be missing" rule', () => {
     expect(result.flowHistory.rows).toHaveLength(7)
   })
 
-  it('keeps a gap day in the middle: no series, but the date stays and it is not zero', () => {
-    // 稳定币流到 08-11 为止、ETF 从 08-13 起：**08-12 两条线都没有**——那一天必须留在横轴上，
-    // 而且它前后两天都有数（「昨天缺数、前天有数」）。缺口不画柱，也不是 0。
+  it('reports a boundary gap inside the window as "not yet" instead of inventing zero bars', () => {
+    // 稳定币流到 08-11 为止、ETF 从 08-13 起：08-12 两条线都没有。
+    //
+    // 这一格必须留在轴上、且**不是 0**——但七格窗口里真的只有四天有读数（08-11 资金、08-13/14/17
+    // ETF；08-15/16 是周末，本来就没有交易日可言），低于成图下限，所以整段报 `not-yet` 并如实给
+    // 出「有数的天数」，不补 0 也不画一根假柱。轴上的空档由上面那条「只丢今天」的用例钉住。
     const result = projectDashboardCapitalConditionsSnapshot({
+      // 5 个交易日是快照契约的下限；08-13 起 5 个交易日落在 08-19，窗口外的两天不影响这张图。
       state: 'available', asOf, conclusion: 'partial', etf: etfSnapshotStartingAt('2026-08-13', 5),
       coreStablecoins: { observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z', currentUsd: 1, change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0, dailyFlows: stablecoinRows().slice(0, 24) }
     }, asOf)
-    if (result.state !== 'available' || result.flowHistory?.state !== 'available') throw new Error('expected a readable flow history')
-    // 窗口固定 7 格，缺数那天**只有日期**（没有 funds/btc/eth 任何一个键——不是 0）。
-    const gap = result.flowHistory.rows.find((row) => row.tradingDate === '2026-08-12')
-    expect(gap, '缺数的那天不许从横轴上消失').toEqual({ tradingDate: '2026-08-12' })
-    // 前后两天照常带值。
-    expect(result.flowHistory.rows.find((row) => row.tradingDate === '2026-08-11')).toMatchObject({ funds: expect.any(Number) })
-    expect(result.flowHistory.rows.find((row) => row.tradingDate === '2026-08-13')).toMatchObject({ btc: expect.any(Number) })
-    expect(result.flowHistory.rows).toHaveLength(7)
+    if (result.state !== 'available') throw new Error('expected a readable capital card')
+    expect(result.flowHistory).toEqual({ state: 'not-yet', availableDays: 4 })
   })
 })

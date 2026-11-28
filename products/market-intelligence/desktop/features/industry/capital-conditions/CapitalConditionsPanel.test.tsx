@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { resolveStateViewText } from '@platform/ui/components/state/stateViewText'
 import { CapitalConditionsPanel } from './CapitalConditionsPanel'
+import type { DashboardEtfCumulativeWindow } from './capitalConditionsModel'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
@@ -139,16 +140,20 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain('mi-capital-conditions__streak')
   })
 
-  it.each(['zh-CN', 'en-US'] as const)('puts the real %s 20-day coverage in the column header', (locale) => {
+  it.each(['zh-CN', 'en-US'] as const)('writes the %s shortfall inside the incomplete cell, not in the column header', (locale) => {
     const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: degradedState() }))
     const twentyHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 20 })}.*?</th>`))?.[0] ?? ''
     const fiveHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 5 })}.*?</th>`))?.[0] ?? ''
+    const body = etfTableBody(markup)
 
-    expect(twentyHeader).toContain(format(text.coverage, { days: 12 }))
-    expect(fiveHeader).not.toContain(format(text.coverage, { days: 12 }))
-    expect(markup).not.toContain('20 日窗口仅覆盖')
-    expect(markup).toContain('12')
+    // 列名保持干净：窗口天数只写一次，不再挂「仅 X 天」。
+    expect(twentyHeader).not.toContain(format(text.cumulativeShortfall, { days: 20 }))
+    expect(fiveHeader).not.toContain(format(text.cumulativeShortfall, { days: 20 }))
+    // 金额位不出数：20 天那格写「不足 20 天」，5 天那格照出数。
+    expect(body).toContain(format(text.cumulativeShortfall, { days: 20 }))
+    expect(body).not.toContain('+$78')
+    expect(body).toContain('+$50')
   })
 
   it.each(['zh-CN', 'en-US'] as const)('shows the %s ETF table as unavailable without inventing numbers', (locale) => {
@@ -376,7 +381,7 @@ describe('CapitalConditionsPanel', () => {
   it('shows \u201cinsufficient data\u201d as a statement, not a control, and draws no number', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, {
-      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const } }
+      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } }
     }))
 
     // 「数据不齐」是陈述不是控件：背后没有可展开的读数，做成按钮只会让人点个空。
@@ -395,12 +400,36 @@ describe('CapitalConditionsPanel', () => {
 
   // 说明图标统一：IconButton(sm+plain) + Popover；读屏名 = 它解释的东西 + 「说明」；
   // 浮层文字挂在触发件的 aria-describedby 上；Tooltip 不再用于这种独立说明图标。
+  it.each([
+    ['window-not-consecutive', 'signalInsufficientWindowGap'],
+    ['baseline-insufficient', 'signalInsufficientBaseline'],
+    ['not-fresh', 'signalInsufficientNotFresh']
+  ] as const)('explains an insufficient chip with the sentence for %s', async (reason, key) => {
+    // 三条来路的动作不同（等数据补齐 / 等基线 / 去查来源），所以每一条都要有自己那句；
+    // 全落到一句总述上，读者就只能自己猜是哪一种。
+    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, {
+      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason } }
+    })))
+
+    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__header-band button.icon-button')!
+    await act(async () => { info.focus() })
+    await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
+    const described = document.getElementById(info.getAttribute('aria-describedby')!)
+    expect(described).not.toBeNull()
+    expect(described!.textContent).toContain(text[key])
+    expect(described!.textContent).not.toContain(text.signalInsufficientReason)
+  })
+
   it('explains the insufficient chip through one info button, not a tooltip', async () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const } } })))
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } } })))
 
     const header = container.querySelector('.mi-capital-conditions__header-band')!
     const info = header.querySelector<HTMLButtonElement>('button.icon-button')!
@@ -415,7 +444,7 @@ describe('CapitalConditionsPanel', () => {
     await act(async () => { info.focus() })
     // 等「展开」这个事实出现，不等一个固定毫秒：浮层是在 focus 之后异步挂上的。
     await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
-    expect(document.body.textContent).toContain(text.signalInsufficientReason)
+    expect(document.body.textContent).toContain(text.signalInsufficientWindowGap)
     // 说明关系是真的：触发件指到的那个 id 必须**查得到节点**、且节点里就是那段说明。
     // 只断言「属性存在」会恒真（antd 触发层自己会挂一个指向 `test-id` 的值），所以查三层：
     // 属性 → 节点 → 节点文本。触发器用的是真实 `IconButton`（props 收窄，不转发就静默丢掉）。
@@ -423,7 +452,7 @@ describe('CapitalConditionsPanel', () => {
     expect(describedBy).toBeTruthy()
     const described = document.getElementById(describedBy!)
     expect(described).not.toBeNull()
-    expect(described!.textContent).toContain(text.signalInsufficientReason)
+    expect(described!.textContent).toContain(text.signalInsufficientWindowGap)
     await act(async () => {
       info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
@@ -616,7 +645,7 @@ describe('CapitalConditionsPanel', () => {
 
   // 判据四：没有信号就没有可解释的读数 —— 牌子不渲染，也就没有弹层入口。
   it('offers no dialog when there is nothing to explain', async () => {
-    for (const etfSignal of [{ state: 'insufficient' as const }, { state: 'hidden' as const }]) {
+    for (const etfSignal of [{ state: 'insufficient' as const, reason: 'window-not-consecutive' as const }, { state: 'hidden' as const }]) {
       const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
       const container = document.createElement('div')
       document.body.append(container)
@@ -859,13 +888,14 @@ function streakState() {
 function degradedState() {
   const state = fullState()
   state.etfReading.coverage = [{ windowDays: 5, coveredDays: 5, complete: true }, { windowDays: 20, coveredDays: 12, complete: false }]
+  // 不完整的窗口没有金额：格子里写「不足 20 天」（产品 2026-11-28 定）。
   state.etfReading.btc.cumulative = [
     { windowDays: 5, coveredDays: 5, netFlowUsd: '+$50', complete: true },
-    { windowDays: 20, coveredDays: 12, netFlowUsd: '+$78', complete: false }
+    { windowDays: 20, coveredDays: 12, complete: false }
   ]
   state.etfReading.eth.cumulative = [
     { windowDays: 5, coveredDays: 5, netFlowUsd: '-$50', complete: true },
-    { windowDays: 20, coveredDays: 12, netFlowUsd: '-$78', complete: false }
+    { windowDays: 20, coveredDays: 12, complete: false }
   ]
   return state
 }
@@ -880,7 +910,7 @@ const unreadableReading = () => ({
   coverage: []
 })
 
-function cumulativeWindows(amount: string) {
+function cumulativeWindows(amount: string): readonly DashboardEtfCumulativeWindow[] {
   return [
     { windowDays: 5, coveredDays: 5, netFlowUsd: amount, complete: true },
     { windowDays: 20, coveredDays: 20, netFlowUsd: amount, complete: true }

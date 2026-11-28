@@ -48,7 +48,8 @@ type Text = {
   change30d: string
   latest: string
   windowDays: string
-  coverage: string
+  cumulativeShortfall: string
+  cumulativeShortfallDetail: string
   streakColumn: string
   streakDays: string
   streakDaySingle: string

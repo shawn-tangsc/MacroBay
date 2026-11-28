@@ -24,7 +24,8 @@ import {
 import { STABLECOIN_WINDOWS } from './capitalStablecoinSeries'
 
 type DashboardEtfFlowRow = { tradingDate: string; netFlowUsd: number; direction: 'inflow' | 'outflow' | 'zero'; magnitudePercent: number }
-export type DashboardEtfCumulativeWindow = { windowDays: number; coveredDays: number; netFlowUsd: string; complete: boolean }
+/** 累计窗口。`netFlowUsd` 只在窗口完整时存在：不完整时格子里写「不足 N 天」，不给数。 */
+export type DashboardEtfCumulativeWindow = { windowDays: number; coveredDays: number; netFlowUsd?: string; complete: boolean }
 export type DashboardEtfFlowAsset = { asset: 'BTC' | 'ETH'; latestNetFlowUsd: string; observedAt: string; cumulative: readonly DashboardEtfCumulativeWindow[]; rows: readonly DashboardEtfFlowRow[] }
 /** BTC/ETH rows are date-aligned by contract, so the table header can state one coverage per window. */
 export type DashboardEtfCumulativeCoverage = { windowDays: number; coveredDays: number; complete: boolean }
@@ -38,9 +39,15 @@ export type DashboardEtfCumulativeCoverage = { windowDays: number; coveredDays: 
  * `unreadable` is the fourth: the read itself did not happen, which the reader can retry and a quiet
  * market cannot.
  */
+/**
+ * 「数据不齐」的三条来路。牌子上只出一个词，细分原因进展开——读的人要知道是「还差几天」、
+ * 「中间断了一天」还是「源没更新」，因为这三件事的动作不同。
+ */
+export type DashboardEtfInsufficientReason = 'window-not-consecutive' | 'baseline-insufficient' | 'not-fresh'
+
 export type DashboardEtfSignalChip =
   | Readonly<{ state: 'hidden' }>
-  | Readonly<{ state: 'insufficient' }>
+  | Readonly<{ state: 'insufficient'; reason: DashboardEtfInsufficientReason }>
   | Readonly<{ state: 'unreadable'; failureCode: ModuleSignalReadFailureCode }>
   | Readonly<{
       state: 'alert'
@@ -413,15 +420,36 @@ function projectEtfCumulativeWindows(value: EtfPublicAssetSnapshot): readonly Da
   if (!windows) return undefined
   const projected: DashboardEtfCumulativeWindow[] = []
   for (const window of windows) {
-    if (!Number.isInteger(window.windowDays) || !Number.isInteger(window.coveredDays) || window.coveredDays < 1 || window.coveredDays > window.windowDays) return undefined
+    if (!Number.isInteger(window.windowDays) || !Number.isInteger(window.coveredDays) || window.coveredDays < 0 || window.coveredDays > window.windowDays) return undefined
+    // 不完整就不出数：跨缺口的求和是一个数穿了「N 日」的名字，宁可写「不足 N 天」。
+    if (!window.complete) {
+      projected.push({ windowDays: window.windowDays, coveredDays: window.coveredDays, complete: false })
+      continue
+    }
     const netFlowUsd = formatUsd(window.netFlowUsd, true)
     if (!netFlowUsd) return undefined
-    projected.push({ windowDays: window.windowDays, coveredDays: window.coveredDays, netFlowUsd, complete: window.complete })
+    projected.push({ windowDays: window.windowDays, coveredDays: window.coveredDays, netFlowUsd, complete: true })
   }
   return projected
 }
 
 const signalSeverityRank: Readonly<Record<SignalSeverity, number>> = Object.freeze({ high: 3, medium: 2, low: 1 })
+
+/**
+ * 「数据不齐」是哪一种：读规则自己给的覆盖数与基线，不另算一遍规则。
+ *
+ * - 一天可用都没有（`coveredDays` 为 0 / 缺项）→ 源没更新或还没到：`not-fresh`；
+ * - 覆盖天数少于需要的 → 中间断了或还没攒够：`window-not-consecutive`；
+ * - 三天齐了、基线没给 → `baseline-insufficient`。
+ */
+function insufficientReasonFor(signal: ModuleSignal): DashboardEtfInsufficientReason {
+  const coveredDays = signal.values.coveredDays
+  const requiredDays = signal.values.requiredDays
+  if (!Number.isInteger(coveredDays) || coveredDays < 1) return 'not-fresh'
+  if (!Number.isInteger(requiredDays) || coveredDays < requiredDays) return 'window-not-consecutive'
+  if (typeof signal.values.baselineUsd !== 'number') return 'baseline-insufficient'
+  return 'window-not-consecutive'
+}
 
 /**
  * Picks the one chip this card may draw, from the module's own rule.
@@ -472,21 +500,22 @@ export function projectEtfFlowAnomalyChip(
   // One chip per card: the loudest speaks, the rest stay in its detail. Two chips side by side
   // invite a comparison the product says is meaningless.
   const loudest = mine.reduce((best, signal) => signalSeverityRank[signal.severity] > signalSeverityRank[best.severity] ? signal : best)
-  if (loudest.readiness !== 'available' || loudest.asset === null) return { state: 'insufficient' }
+  if (loudest.readiness !== 'available' || loudest.asset === null) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
   const netFlowUsd = loudest.values.cumulativeNetFlowUsd
   const multiple = loudest.values.multiple
   const singleDayMultiple = loudest.values.singleDayMultiple
   const coveredDays = loudest.values.coveredDays
   const requiredDays = loudest.values.requiredDays
-  // 零既不是流出也不是流入；没有方向就没有这条规则说的异常。窗口的分母不齐也不读。
-  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd) || netFlowUsd === 0) return { state: 'insufficient' }
-  if (typeof multiple !== 'number' || !Number.isFinite(multiple)) return { state: 'insufficient' }
-  if (!Number.isInteger(coveredDays) || !Number.isInteger(requiredDays) || coveredDays < 1 || requiredDays < 1 || coveredDays > requiredDays) return { state: 'insufficient' }
+  // 净流入、持平都是**有效读数**（2026-11-28 产品定）：只有窗口不成立、读数缺项才算「数据不齐」。
+  // 三日累计恰好为 0 也照画，金额就是 $0——那不是「判不了」，是判出来恰好相等。
+  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd)) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  if (typeof multiple !== 'number' || !Number.isFinite(multiple)) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  if (!Number.isInteger(coveredDays) || !Number.isInteger(requiredDays) || coveredDays < 1 || requiredDays < 1 || coveredDays > requiredDays) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
   // 触发这次异常的那个倍数：三日与单日谁大取谁——与档位的判定同一处，牌子不另算一个「更重要」的数。
   const triggerMultiple = Math.max(Math.abs(multiple), Number.isFinite(singleDayMultiple) ? Math.abs(singleDayMultiple) : 0)
   const amountUsd = formatUsd(netFlowUsd, true)
   const cumulativeUsd = amountUsd
   const multipleText = formatMultiple(triggerMultiple)
-  if (!amountUsd || !cumulativeUsd || !multipleText) return { state: 'insufficient' }
+  if (!amountUsd || !cumulativeUsd || !multipleText) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
   return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, multiple: multipleText, coveredDays, requiredDays, observedAt: loudest.observedAt }
 }

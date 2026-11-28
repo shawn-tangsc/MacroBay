@@ -32,7 +32,10 @@ export type CapitalTableText = Readonly<{
   eth: string
   latest: string
   windowDays: string
-  coverage: string
+  /** 窗口不完整时格子里那句「不足 N 天」。 */
+  cumulativeShortfall: string
+  /** 同一格的说明：累到哪一天、读到几天、为什么不给数（`{days}` / `{covered}`）。 */
+  cumulativeShortfallDetail: string
   streakColumn: string
   streakDays: string
   streakDaySingle: string
@@ -187,7 +190,6 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
   cellOff?: DashboardCapitalCellOff
 }): React.ReactElement {
   const unreadable = reading === undefined || reading.state === 'unreadable'
-  const coverage = unreadable ? undefined : reading.coverage
   const span = 2 + etfFlowPolicy.cumulativeWindows.length
   // hook 必须在组件顶层无条件调用：`unreadable` 那一支只是用到它的结果，不在分支里调。
   const dataText = useProductTextKey() as (key: string) => string
@@ -201,15 +203,8 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
     <thead><tr>
       <th scope="col">{text.asset}</th>
       <th scope="col">{text.latest}</th>
-      {etfFlowPolicy.cumulativeWindows.map((days) => {
-        const windowCoverage = coverage?.find((candidate) => candidate.windowDays === days)
-        return <th scope="col" key={days}>
-          {format(text.windowDays, { days })}
-          {windowCoverage && !windowCoverage.complete
-            ? <> <span className="mi-capital-conditions__coverage">{format(text.coverage, { days: windowCoverage.coveredDays })}</span></>
-            : null}
-        </th>
-      })}
+      {/* 列名保持干净：不完整写在格子里（「不足 N 天」），不在列头加后缀。 */}
+      {etfFlowPolicy.cumulativeWindows.map((days) => <th scope="col" key={days}>{format(text.windowDays, { days })}</th>)}
       <th scope="col">{text.streakColumn}</th>
     </tr></thead>
     <tbody>
@@ -322,7 +317,17 @@ function EtfRow({ asset, label, missing, text }: {
       {asOf === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{asOf}</span>}
     </th>
     <td data-flow-direction={flowDirection(asset.latestNetFlowUsd)}>{asset.latestNetFlowUsd}</td>
-    {asset.cumulative.map((window) => <td key={window.windowDays} data-flow-direction={flowDirection(window.netFlowUsd)}>{window.netFlowUsd}</td>)}
+    {asset.cumulative.map((window) => window.complete && window.netFlowUsd !== undefined
+      // 完整才出数：跨缺口的求和不是一个可以读的数字。
+      ? <td key={window.windowDays} data-flow-direction={flowDirection(window.netFlowUsd)}>{window.netFlowUsd}</td>
+      : <td
+          className="mi-capital-conditions__etf-short"
+          data-etf-window="incomplete"
+          key={window.windowDays}
+          // 说清读到几天、为什么不给数：一格一句，按格算，不是按卡算。
+          title={format(text.cumulativeShortfallDetail, { days: window.windowDays, covered: window.coveredDays })}>
+          <span className="mi-capital-conditions__coverage">{format(text.cumulativeShortfall, { days: window.windowDays })}</span>
+        </td>)}
     <td className="mi-capital-conditions__streak" data-flow-direction={latest?.direction}>
       {streakFlow === undefined ? null : <span className="mi-capital-conditions__streak-line">{streakFlow}</span>}
       {streakDays === undefined ? null : <span className="mi-capital-conditions__streak-line">{streakDays}</span>}
