@@ -56,17 +56,33 @@ function sqliteCodeOf(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
+/**
+ * 值来源集合列：JSON 数组。坏形状按空处理会被当成「旧行」而保留原 coverage——那是一种静默降级，
+ * 所以这里**上抛**（与 values_json 同一档：结构坏了就是读不了）。
+ */
+function readProviderSet(raw: unknown): readonly string[] {
+  if (raw === null || raw === undefined) return []
+  if (typeof raw !== 'string') throw new StandardProjectionReadError('shape', { countryCode: '', metricKey: '', periodKey: '' })
+  let parsed: unknown
+  try { parsed = JSON.parse(raw) } catch (error) { throw new StandardProjectionReadError('json', { countryCode: '', metricKey: '', periodKey: '' }, { cause: error }) }
+  if (!Array.isArray(parsed) || parsed.some((entry) => typeof entry !== 'string')) {
+    throw new StandardProjectionReadError('shape', { countryCode: '', metricKey: '', periodKey: '' })
+  }
+  return Object.freeze(parsed as string[])
+}
+
 export type StandardProjection = Readonly<{
   providerActual: MarketCalendarEvent['providerActual']
   providerPrevious: MarketCalendarEvent['providerPrevious']
   consensus: MarketCalendarEvent['consensus']
   sourceObservedAt: string
   /**
-   * 这一行标准值是**谁写的**。标准表不只装官方行：市场上那几路采集也会把自己的观测双写进去
-   * （`wiring/calendarStandardRowsNarwhal.ts`）。所以「有标准行」不等于「经过官方核验」——
-   * `coverage` 只在这一列认得出官方 feed 时才升 `available`。
+   * 这一行的值**被哪些来源写过值**（append-only 并集，迁移 27）。
+   *
+   * `source_provider_id` 是 last-write-wins，回答不了「这些数是谁给的」：官方后写一次，
+   * 前面市场写的值并没有消失，但单值只剩下官方。标记按集合判，所以这里保留整个集合。
    */
-  sourceProviderId: string
+  valueSourceProviders: readonly string[]
 }>
 
 /** 按「国家（两位）+ 码 + 期次」查标准行；查不到返回 `undefined`（不是抛错：没有是常态）。 */
@@ -142,11 +158,15 @@ function withStandardValues(
     providerActual: resolved.actual ?? standard.providerActual,
     sourceObservedAt: standard.sourceObservedAt,
     /**
-     * **只有官方 feed 写的标准行才算核验过**。市场那几路也会双写标准行（Narwhal / 0xrouter），
-     * 那种行只是我们自己把观测抄了一遍，说它「已核验」等于替官方背书。判据复用
-     * `officialFeedIdOf`（同一处闭集），认不出就保留观测行原来的 `coverage`。
+     * **标记按「写过值的来源集合」判，而且粘性**：集合里出现任一非官方源 → 未验证；
+     * 集合非空且全是官方源 → 已核验；集合为空（旧行还没回填）→ 保留观测行原来的 `coverage`。
+     *
+     * 为什么不能只读单值：值是 `json_patch` 合并写进去的，官方后写一次就把 `source_provider_id`
+     * 盖成官方，可之前市场写的那几个数还在这一行里——标记于是随采集顺序翻转。
      */
-    coverage: officialFeedIdOf(standard.sourceProviderId) === undefined ? event.coverage : 'available',
+    coverage: standard.valueSourceProviders.length === 0
+      ? event.coverage
+      : standard.valueSourceProviders.every((providerId) => officialFeedIdOf(providerId) !== undefined) ? 'available' : 'observed-unverified',
     ...(resolved.valueSources === undefined ? {} : { valueSources: resolved.valueSources })
   }
 }
@@ -160,12 +180,12 @@ export function readStandardProjectionFrom(
   input: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
 ): StandardProjection | undefined {
   const identity: StandardProjectionIdentity = { countryCode: input.countryCode, metricKey: input.metricKey, periodKey: input.periodKey }
-  let row: { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
+  let row: { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown } | undefined
   try {
-    row = database.prepare(`select values_json, observed_at, source_provider_id from mi_calendar_events
+    row = database.prepare(`select values_json, observed_at, value_source_providers from mi_calendar_events
       where country_code = ? and metric_key = ? and period_key = ?
       order by scheduled_date desc limit 1`).get(input.countryCode, input.metricKey, input.periodKey) as
-      { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
+      { values_json?: unknown; observed_at?: unknown; value_source_providers?: unknown } | undefined
   } catch (error) {
     // 只有「表还没建」是合法的「没有标准行」（旧库还没迁移）。其余一切——缺列、其它 prepare 抛错——
     // 都是**读不了**，必须上抛：吞掉它就是拿观测值冒充标准值。
@@ -189,6 +209,6 @@ export function readStandardProjectionFrom(
     consensus: shown('consensus'),
     sourceObservedAt: row.observed_at,
     // 空字符串／缺列都当「认不出是谁写的」：不冒充官方。
-    sourceProviderId: typeof row.source_provider_id === 'string' ? row.source_provider_id : ''
+    valueSourceProviders: readProviderSet(row.value_source_providers)
   }
 }

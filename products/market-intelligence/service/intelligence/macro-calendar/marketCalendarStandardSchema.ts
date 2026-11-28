@@ -49,6 +49,11 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
       -- 可空；旧行 NULL = 数值未记录，不是 0。展示仍读 values_json，计算只读这一列。
       numeric_json text,
       source_provider_id text not null,
+      -- 这一行的值被哪些来源写过值（迁移 27，JSON 数组、append-only 并集）：
+      -- source_provider_id 是 last-write-wins（值本来就是 json_patch 合并写进去的），
+      -- 「最后写者」不等于「这些数是谁给的」。标记（「市场 · 未验证」）必须按**集合**判，
+      -- 而且方向是粘性的：只要有一个市场源写过值，就永不回到「已核验」。
+      value_source_providers text not null default '[]',
       source_event_id text not null,
       -- **源内发布 id**（架构师 2026-11-21 批 (b)）：判别「同一发布改了排期」与「同期的第二次真实发布」
       -- 的唯一依据。可空：旧行为 NULL。
@@ -197,6 +202,26 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
     database.exec(`alter table ${eventsTable} add column data_observed_at text`)
     database.exec(`update ${eventsTable} set data_observed_at = observed_at where data_observed_at is null`)
   }
+  /**
+   * **迁移 27：值来源集合**（架构师 2026-11-28）。
+   *
+   * 标记原来读 `source_provider_id`，那是 last-write-wins：同一条发布被官方与市场双写命中同一行时，
+   * 「市场 · 未验证」会随采集顺序出现/消失。新增一列 append-only 并集，写入端每次把当次来源并进去，
+   * 标记按集合判（任一非官方 → 未验证，粘性）。
+   *
+   * **回填口径（我判的）**：旧行没有集合，只能用现有的 `source_provider_id` 初始化成单元素数组。
+   * 这不是「历史上真的只有一个来源写过」，而是**唯一还能拿到的证据**：按别的口径（例如一律标未验证）
+   * 会把真正只被官方写过的那批行也降级，那是用一个新的错误去纠一个旧的错误。
+   * 已知局限写进提交说明：曾经被官方与市场都写过值、最后写者是官方的老行，回填后可能仍显示「已核验」，
+   * 直到下一次写入把它补全。
+   */
+  if (!columns.some((column) => column.name === 'value_source_providers')) {
+    database.exec(`alter table ${eventsTable} add column value_source_providers text not null default '[]'`)
+    database.exec(`update ${eventsTable}
+      set value_source_providers = json_array(source_provider_id)
+      where (value_source_providers is null or value_source_providers = '[]') and source_provider_id is not null`)
+  }
+  database.exec('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
   // 存量回填一次：老行的 value_state 是空的，空着会让视图把它们当「没值」折掉。
   database.exec(`update ${eventsTable}
     set value_state = case when values_json = '{}' then 'missing' else 'present' end

@@ -23,9 +23,9 @@ const standardRow = Object.freeze({
   providerPrevious: { displayValue: '1763' },
   consensus: null,
   sourceObservedAt: '2026-11-25T16:16:20.121Z',
-  sourceProviderId: 'narwhal'
+  valueSourceProviders: ['narwhal']
 })
-const officialStandardRow = Object.freeze({ ...standardRow, sourceProviderId: 'macro-calendar-bls' })
+const officialStandardRow = Object.freeze({ ...standardRow, valueSourceProviders: ['macro-calendar-bls'] })
 
 describe('市场观测行有标准行时用标准行的值', () => {
   it('reads the identity written by the writer, not the title', () => {

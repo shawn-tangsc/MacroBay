@@ -286,8 +286,8 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
     (country_code, metric_key, period_key, scheduled_date, first_scheduled_date, scheduled_at, time_precision, row_kind,
      status, identity_kind, source_label, source_label_en, series_id, importance, value_state, values_json, source_provider_id, source_event_id, parser_version, observed_at, first_seen_at,
      first_published_actual, first_published_previous, data_observed_at, event_type, source_release_id, numeric_json,
-     importance_grade)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     importance_grade, value_source_providers)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json_array(?))
     on conflict(country_code, metric_key, period_key, first_scheduled_date) do update set
       scheduled_date = excluded.scheduled_date,
       -- 时刻取精度是 minute 的那一方：官方只有日期（scheduled_at 为空），若它后写就把市场那条
@@ -348,6 +348,13 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       -- 行为不变（source_provider_id 仍是 upsert 的 last-write-wins）。这两个 ? 是开关，不是值。
       source_provider_id = case when ? = 1 then source_provider_id else excluded.source_provider_id end,
       source_event_id = case when ? = 1 then source_event_id else excluded.source_event_id end,
+      -- 值来源集合：append-only 并集（迁移 27）。标记按它判，所以这里只加不减——
+      -- 「最后写者是谁」不能回答「这些数是谁给的」：官方后写一次，前面市场写的值并没有消失。
+      -- instr 做去重（provider id 里不含引号），不在集合里才追加。
+      value_source_providers = case
+        when instr(coalesce(value_source_providers, '[]'), '"' || excluded.source_provider_id || '"') > 0
+          then coalesce(value_source_providers, '[]')
+        else json_insert(coalesce(value_source_providers, '[]'), '$[#]', excluded.source_provider_id) end,
       parser_version = excluded.parser_version,
       observed_at = excluded.observed_at`)
     .run(countryCode, metricKey, periodKey, row.scheduledDate,
@@ -372,6 +379,8 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       row.sourceReleaseId ?? null,
       numericJson,
       importanceGrade,
+      // VALUES 里的 `json_array(?)` 在文本顺序上**先于** ON CONFLICT 里那两个开关，所以来源先给。
+      row.sourceProviderId,
       row.preserveProvenance === true ? 1 : 0,
       row.preserveProvenance === true ? 1 : 0)
   // 真正写进去的身份（可能是认回的那一行，不是这一笔带来的 id）：调用方记台账要用它，

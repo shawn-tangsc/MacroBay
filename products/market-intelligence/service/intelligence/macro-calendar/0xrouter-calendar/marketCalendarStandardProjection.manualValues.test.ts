@@ -27,8 +27,8 @@ function event(overrides: Partial<MarketCalendarEvent> = {}): MarketCalendarEven
 
 const identity = { countryCode: 'USA', metricKey: 'CORE_CPI', periodKey: '2026-M09' }
 const standard = (manual: boolean) => (manual
-  ? { providerActual: { displayValue: '3.1%' }, providerPrevious: { displayValue: '3.0%' }, consensus: null, sourceObservedAt: asOf, sourceProviderId: 'narwhal' }
-  : { providerActual: { displayValue: '3.1%' }, providerPrevious: { displayValue: '3.0%' }, consensus: null, sourceObservedAt: asOf, sourceProviderId: 'narwhal' })
+  ? { providerActual: { displayValue: '3.1%' }, providerPrevious: { displayValue: '3.0%' }, consensus: null, sourceObservedAt: asOf, valueSourceProviders: ['narwhal'] }
+  : { providerActual: { displayValue: '3.1%' }, providerPrevious: { displayValue: '3.0%' }, consensus: null, sourceObservedAt: asOf, valueSourceProviders: ['narwhal'] })
 
 function overridesOf(rows: readonly { key: string; actual?: string; consensus?: string }[]) {
   const view = new Map(rows.map(row => [row.key, {

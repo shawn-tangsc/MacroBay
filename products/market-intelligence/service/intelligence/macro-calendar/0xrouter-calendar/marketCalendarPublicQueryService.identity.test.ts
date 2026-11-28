@@ -57,7 +57,7 @@ async function setup(options: Readonly<{ withLedger: boolean; standardValues?: R
         const values = JSON.parse(row.values_json) as Record<string, unknown>
         const shown = (key: string) => typeof values[key] === 'string' && values[key] !== '' ? { displayValue: values[key] as string } : null
         return { providerActual: shown('actual'), providerPrevious: shown('previous'), consensus: shown('consensus'),
-          sourceObservedAt: row.observed_at, sourceProviderId: options.standardProviderId ?? 'narwhal' }
+          sourceObservedAt: row.observed_at, valueSourceProviders: [options.standardProviderId ?? 'narwhal'] }
       } catch { return undefined }
     },
     readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),
