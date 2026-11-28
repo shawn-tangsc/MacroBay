@@ -48,7 +48,7 @@ export type CapitalTableText = Readonly<{
   etfComparisonLagging: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
   rowSourceLinkAria: string
-  /** 「今日盘中」那一行（`{value}` 是盘中总供给）：明确写「未结算」，别让读者拿它当定稿数。 */
+  /** 盘中那一行（`{day}` 是哪天、`{value}` 是在途总供给）：日期写在前面，读者要知道这是今天的数。 */
   liveTotal: string
 }>
 
@@ -85,6 +85,8 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
   const series = state?.stablecoinSeries
   /** 盘中总供给（已格式化）；源端拿不到就没有，那一行整条不画。 */
   const liveTotalUsd = state?.liveTotalUsd
+  /** 盘中数属于哪一天：采集时刻的 UTC 日（读者看到的「今天」就是它）。 */
+  const liveDay = state?.observedAt.slice(0, 10)
   const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
   const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
   const column = (days: 1 | 7 | 30): React.ReactElement => {
@@ -92,18 +94,20 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
     if (state === undefined) return <td />
     return window === undefined
       ? <td data-window-insufficient="true">{insufficient}</td>
-      : <td data-flow-direction={flowDirection(window.flow)}>{window.flow}</td>
+      : <td data-flow-direction={flowDirection(window.flow)}>
+        {window.flow}<span className="mi-capital-conditions__pct">({window.percent})</span>
+      </td>
   }
   // 状态行只有一处：这一格没启用（**没有动作**，动作在标题行）> 整卡读不到（带动作）。
   const statusRow: Readonly<{ kind: 'cell-off' | 'unavailable'; tone: 'disabled' | 'unreadable'; sentence: string; action?: Readonly<{ label: string; run: () => void }> }> | undefined =
     cellOff === undefined
       ? notice === undefined ? undefined : { kind: 'unavailable', tone: 'unreadable', sentence: notice.sentence, action: notice.action }
       : { kind: 'cell-off', tone: 'disabled', sentence: format(dataText('pages.intelligence.portal.data.sourcesNotEnabledWithSource'), { source: cellOff.sourceLabel }) }
-  // state-ternary: reviewed — 只决定要不要给百分号小格子挂方向属性；五列表头两种状态下都在。
-  const head = (label: string, days: 1 | 7 | 30): React.ReactElement => {
-    const window = windowOf(days)
-    return <th scope="col">{label}<span className="mi-capital-conditions__pct" {...(window === undefined ? {} : { 'data-flow-direction': flowDirection(window.flow) })}>{window === undefined ? '' : `(${window.percent})`}</span></th>
-  }
+  /**
+   * 表头只写窗口名（1D / 7D / 30D）。百分比是**那一格的数**，不是列名的一部分——
+   * 挂在表头上读者会以为「1D」这一列自带 −0.10%（用户 2026-11-28：「表头都要换，应该要更合理一点」）。
+   */
+  const head = (label: string): React.ReactElement => <th scope="col">{label}</th>
   return <table className="mi-capital-conditions__etf-table mi-capital-conditions__stable-table">
     <colgroup>
       <col className="mi-capital-conditions__etf-col-asset" />
@@ -112,9 +116,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
     </colgroup>
     <thead><tr>
       <th scope="col">{text.asset}</th>
-      {head(text.change1d, 1)}
-      {head(text.change7d, 7)}
-      {head(text.change30d, 30)}
+      {head(text.change1d)}
+      {head(text.change7d)}
+      {head(text.change30d)}
       <th scope="col">{text.totalSupply}</th>
     </tr></thead>
     <tbody>
@@ -148,6 +152,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
           </span>
           {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
           {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
+          {/* 盘中那一格总供给：写清是**哪一天**的在途数（用户 2026-11-28：「这里应该有当天的日期」），
+              也不再挤进「总供给」那一格（那一格放的是已结算的数）。 */}
+          {liveTotalUsd === undefined || liveDay === undefined ? null : <span className="mi-capital-conditions__live-supply" data-live-supply>{format(text.liveTotal, { day: liveDay.slice(5), value: liveTotalUsd })}</span>}
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。
@@ -156,12 +163,7 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
               {column(1)}
               {column(7)}
               {column(30)}
-              <td className="mi-capital-conditions__stable-supply">
-                {series === undefined ? null : series.totalUsd}
-                {/* 用户 2026-11-28：「只要数据能拿到，就显示」——盘中总供给单独一行，标「未结算」。
-                    它和上面那格不是同一口径（上面是已结算的完整日），所以不许并进同一个数里。 */}
-                {liveTotalUsd === undefined ? null : <span className="mi-capital-conditions__live-supply" data-live-supply>{format(text.liveTotal, { value: liveTotalUsd })}</span>}
-              </td>
+              <td className="mi-capital-conditions__stable-supply">{series === undefined ? null : series.totalUsd}</td>
             </>}
       </tr>
     </tbody>

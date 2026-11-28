@@ -328,8 +328,6 @@
 .mi-capital-conditions__stable-table tbody th,
 .mi-capital-conditions__stable-table tbody td { padding-top: 7px; padding-bottom: 6px; }
 .mi-capital-conditions__stable-supply { color: var(--mi-dashboard-text); font-size: 13px; font-weight: 600; }
-/* 盘中总供给：已结算那个数下面的一小行，弱色、比正文小一号——它是补充读数，不是定稿数。 */
-.mi-capital-conditions__live-supply { display: block; margin-top: 2px; color: var(--mi-dashboard-muted); font-size: var(--font-meta); font-weight: 400; white-space: nowrap; }
 .mi-capital-conditions__pct { margin-left: 4px; font-size: 9px; font-weight: 400; }
 /* The dialog carries its own root class, not the card's: adding `.mi-capital-conditions` there
    would drag the card's grid layout in with it. Both scopes get the same direction colours. */

@@ -78,12 +78,15 @@ describe('the stablecoin table shows the settled series', () => {
    * 用户 2026-11-28：「只要数据能拿到，就显示」。盘中总供给单独一行、明写「未结算」——
    * 它不是那三个已结算格的一部分，也不参与「7 根柱 = 7D」。
    */
-  it('prints today’s live supply as its own unsettled line', () => {
+  it('prints the live supply under the row name, with its own day', () => {
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
     expect(markup).toContain('data-live-supply')
-    expect(markup).toContain('今日盘中 $282.9B · 未结算')
-    // 已结算的总供给照旧在，两个数并排但不相加、不互相覆盖。
+    // 日期写在前面（用户 2026-11-28：「这里应该有当天的日期」）；11-25 是夹具的采集日。
+    expect(markup).toContain('11-25 盘中 $282.9B')
+    // 已结算的总供给那一格只放定稿数，不被盘中数掺进去。
     expect(markup).toContain('$243.1B')
+    const supplyCell = /<td class="mi-capital-conditions__stable-supply">([\s\S]*?)<\/td>/.exec(markup)?.[1] ?? ''
+    expect(supplyCell).not.toContain('282.9')
   })
 
   it('draws no live line when the source could not give one', () => {

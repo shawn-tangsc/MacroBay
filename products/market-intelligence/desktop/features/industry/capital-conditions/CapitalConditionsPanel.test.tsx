@@ -85,7 +85,10 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
     expect(markup).toContain(`<th scope="col">${text.totalSupply}</th>`)
-    for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}<span`)
+    // 表头只写窗口名；百分比跟着那一格的数（用户 2026-11-28：「表头都要换，应该要更合理一点」）。
+    for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}</th>`)
+    expect(markup).toContain('mi-capital-conditions__pct')
+    expect(markup).not.toMatch(/<th scope="col">[^<]*<span class="mi-capital-conditions__pct"/)
     // 行名现在是那条来源页的链接（用户 2026-11-27），可见文字仍是「稳定币」。
     expect(markup).toMatch(new RegExp(`<span class="mi-capital-conditions__asset-name">\\s*<a class="mi-capital-conditions__asset-link" href="https://defillama\\.com/stablecoins"[^>]*>${text.stablecoin}</a>`))
     // 行名后面不再挂范围括号（用户 2026-11-26：名字本身就说明范围）。
