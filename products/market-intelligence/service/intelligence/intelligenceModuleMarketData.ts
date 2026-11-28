@@ -22,7 +22,9 @@ import { createPerpetualPositioningSqliteStore } from './store/perpetualPosition
 import { createBinanceOpenInterestClient } from './open-interest/binanceOpenInterestClient'
 import { createOpenInterestRefreshService } from './open-interest/openInterestRefreshService'
 import { createSignalledOpenInterestRefresh } from './signals/openInterestSignalNotifier'
+import { createSignalledFundingSignFlipRefresh } from './signals/fundingSignFlipNotifier'
 import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'
+import { queryFundingRateHistoryAsync } from './public-query/fundingRateHistoryQuery'
 import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { notifyEtfCapitalFlowUpdates } from './signals/capitalFlowUpdateNotifier'
 import { notifyStablecoinCapitalUpdate } from './capital-conditions/stablecoinCapitalUpdateNotifier'
@@ -113,6 +115,14 @@ export function createIntelligenceMarketData(input: {
   const openInterestWithSignals = createSignalledOpenInterestRefresh({ refresh: openInterestRefresh.refresh,
     readHistory: input => queryOpenInterestHistoryAsync({ ...input, store: perpetualPositioningStore }),
     ...(submitNotification === undefined ? {} : { submit: submitNotification }) })
+  // 费率那半同样「采集完再出站」：同一个来源、同一条刷新路径，不新造节奏、不加定时器。
+  // 只多一个读者时区入参——结算时刻要按读者本地时间显示在通知正文里。
+  const fundingRateHistoryWithSignals = createSignalledFundingSignFlipRefresh({
+    refresh: fundingRateHistoryRefresh.refresh,
+    readHistory: input => queryFundingRateHistoryAsync({ ...input, store: fundingRateHistoryStore }),
+    timeZone,
+    ...(submitNotification === undefined ? {} : { submit: submitNotification })
+  })
   const cryptoEtfFlowClient = createCryptoEtfFlowClient({ platformFetch })
   // The macro-market series (dollar, gold, offshore yuan, stablecoin peg) come from a credentialed
   // REST provider, read through the same profile/credential pair every other source uses. The real
@@ -330,7 +340,7 @@ export function createIntelligenceMarketData(input: {
     requestGovernanceQueue,
     fundingRateHistoryStore,
     perpetualPositioningStore,
-    fundingRateHistoryRefresh,
+    fundingRateHistoryRefresh: fundingRateHistoryWithSignals,
     openInterestWithSignals,
     macroMarket,
     macroMarketLive,

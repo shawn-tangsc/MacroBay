@@ -66,6 +66,13 @@ export type FundingSignFlipVerdict =
       ratePct: number
       /** 反转前的费率（带符号，百分数）。 */
       previousRatePct: number
+      /**
+       * 翻转方向：`1` 转正、`-1` 转负。
+       *
+       * 方向是**规则的判定结果**，不是通知里现算的符号：一条规则同时说两个方向，句子靠它选变体。
+       * 它必须与 `ratePct` 的符号一致，两者不一致就是规则自己错了，调用方会拒绝拼句子。
+       */
+      turnedSign: 1 | -1
       severity: FundingSignFlipSeverity
     }>
   | Readonly<{ kind: 'quiet'; reason: 'not-a-flip' | 'below-floor' }>
@@ -135,6 +142,7 @@ export function resolveFundingSignFlip(points: readonly FundingRateHistoryPoint[
     observedAt: latestSettlement,
     ratePct: latest.ratePercent,
     previousRatePct: previous.ratePercent,
+    turnedSign: latest.ratePercent > 0 ? 1 : -1,
     severity: Math.abs(latest.ratePercent) >= fundingSignFlipPolicy.strongPct ? 'high' : 'medium'
   }
 }

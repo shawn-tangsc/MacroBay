@@ -26,6 +26,13 @@ export type SignalNotificationVariant =
   | 'oiLongAggravated'
   | 'oiShort'
   | 'oiShortAggravated'
+  /**
+   * 费率符号反转（2026-11-28）：一条规则判两个方向，句子各说各的。
+   *
+   * 正负号在模板里是字面量、数字由格式化器只出量——符号只有一个主人，不会印成 `−−0.000422%`。
+   */
+  | 'fundingTurnedPositive'
+  | 'fundingTurnedNegative'
 
 export type SignalNotificationLanguageSheet = Readonly<{
   /** 标题模板：`{asset}` + `{headline}`。 */
@@ -54,7 +61,9 @@ export const signalNotificationSentences: Readonly<
       oiLong: '多头爆仓',
       oiLongAggravated: '多头爆仓加剧',
       oiShort: '空头爆仓',
-      oiShortAggravated: '空头爆仓加剧'
+      oiShortAggravated: '空头爆仓加剧',
+      fundingTurnedPositive: '资金费率转正',
+      fundingTurnedNegative: '资金费率转负'
     }),
     body: Object.freeze({
       etfOutflow: '净流出 {amount}，超过 {threshold}的阈值（截至 {asOf} 交易日）',
@@ -66,7 +75,9 @@ export const signalNotificationSentences: Readonly<
       oiLong: '多头被强制平仓：15 分钟跌 {dropPct}（阈值 {thresholdPct}），成交放大 {multiple}，规模约 {notional}',
       oiLongAggravated: '多头被强制平仓：15 分钟跌 {dropPct}（强阈值 {strongPct}），成交放大 {multiple}，规模约 {notional}',
       oiShort: '空头被强制平仓：15 分钟涨 {pricePct}（阈值 {thresholdPct}），成交放大 {multiple}，规模约 {notional}',
-      oiShortAggravated: '空头被强制平仓：15 分钟涨 {pricePct}（强阈值 {strongPct}），成交放大 {multiple}，规模约 {notional}'
+      oiShortAggravated: '空头被强制平仓：15 分钟涨 {pricePct}（强阈值 {strongPct}），成交放大 {multiple}，规模约 {notional}',
+      fundingTurnedPositive: '前值 −{previousRate} → 现值 +{rate}（{settledAt} 结算）；费率由负转正，多头开始向空头付费',
+      fundingTurnedNegative: '前值 +{previousRate} → 现值 −{rate}（{settledAt} 结算）；费率由正转负，空头开始向多头付费'
     }),
     reason: '规则命中，且读数达到这条规则的阈值。'
   }),
@@ -82,7 +93,9 @@ export const signalNotificationSentences: Readonly<
       oiLong: 'long liquidations',
       oiLongAggravated: 'long liquidations deepened',
       oiShort: 'short liquidations',
-      oiShortAggravated: 'short liquidations deepened'
+      oiShortAggravated: 'short liquidations deepened',
+      fundingTurnedPositive: 'funding turned positive',
+      fundingTurnedNegative: 'funding turned negative'
     }),
     body: Object.freeze({
       etfOutflow: '{amount} net outflow, past the {threshold} threshold (as of the {asOf} trading day)',
@@ -94,7 +107,9 @@ export const signalNotificationSentences: Readonly<
       oiLong: 'Longs forced out: down {dropPct} in 15 min (threshold {thresholdPct}), volume {multiple}, about {notional}',
       oiLongAggravated: 'Longs forced out: down {dropPct} in 15 min (strong threshold {strongPct}), volume {multiple}, about {notional}',
       oiShort: 'Shorts forced out: up {pricePct} in 15 min (threshold {thresholdPct}), volume {multiple}, about {notional}',
-      oiShortAggravated: 'Shorts forced out: up {pricePct} in 15 min (strong threshold {strongPct}), volume {multiple}, about {notional}'
+      oiShortAggravated: 'Shorts forced out: up {pricePct} in 15 min (strong threshold {strongPct}), volume {multiple}, about {notional}',
+      fundingTurnedPositive: '−{previousRate} → +{rate} at the {settledAt} settlement; funding turned positive, so longs now pay shorts',
+      fundingTurnedNegative: '+{previousRate} → −{rate} at the {settledAt} settlement; funding turned negative, so shorts now pay longs'
     }),
     reason: 'A rule matched and the reading reached its threshold.'
   })

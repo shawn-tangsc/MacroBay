@@ -24,7 +24,7 @@ describe('funding sign flip signals', () => {
     expect(signal.ruleId).toBe('funding-sign-flip')
     expect(signal.asset).toBe('btc')
     expect(signal.severity).toBe('medium')
-    expect(signal.values).toEqual({ ratePct: -0.021, previousRatePct: 0.012 })
+    expect(signal.values).toEqual({ ratePct: -0.021, previousRatePct: 0.012, turnedSign: -1 })
     expect(signal.readiness).toBe('available')
     expect(signal.triggerOwner).toBe('module-signal')
     // 规则产出的形状必须过共享契约：moduleId 没登记时，牌子会画不出来而用例先红。

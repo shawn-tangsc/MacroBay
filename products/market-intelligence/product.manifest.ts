@@ -34,7 +34,7 @@ import { marketIntelligenceAgents } from './contracts/productAgents'
  * Declared here because this is where it is spent (`conditionWindowMs` below). It used to live in
  * `moduleSignalPolicy` as `intradayCooldownMs`, where it read like a gate the analysis path honoured.
  */
-const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
+export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',

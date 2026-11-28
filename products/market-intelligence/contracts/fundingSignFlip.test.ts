@@ -43,6 +43,7 @@ describe('funding sign flip rule', () => {
       observedAt: '2026-11-27T00:00:00.000Z',
       ratePct: -0.021,
       previousRatePct: 0.012,
+      turnedSign: -1,
       severity: 'medium'
     })
   })
@@ -66,6 +67,7 @@ describe('funding sign flip rule', () => {
       observedAt: '2026-11-27T00:00:00.000Z',
       ratePct: -0.021,
       previousRatePct: 0.012,
+      turnedSign: -1,
       severity: 'medium'
     })
   })

@@ -48,7 +48,7 @@ export function fundingSignFlipSignalsFromHistory(
       asset,
       observedAt: verdict.observedAt,
       severity: verdict.severity,
-      values: { ratePct: verdict.ratePct, previousRatePct: verdict.previousRatePct },
+      values: { ratePct: verdict.ratePct, previousRatePct: verdict.previousRatePct, turnedSign: verdict.turnedSign },
       ready: true
     })
     // 结算点读不出来就拼不出去重键，那也算不出「这是哪一次结算」——不产出，不猜。
