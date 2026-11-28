@@ -917,22 +917,29 @@ describe('今天开不开市（页头那一句）', () => {
   const withSession = (session: NonNullable<DailyBriefingDocument['session']>): DailyBriefingDocument =>
     ({ ...briefing(), session } as DailyBriefingDocument)
 
-  it('休市那句带假日名，并说明加密照常交易', async () => {
+  it('休市那句带假日名（名字是次一档小字），并说明加密照常交易', async () => {
     const dom = await render(withSession({ dayType: 'closed', name: 'Thanksgiving Day' }))
     const line = dom.querySelector('[data-briefing-session="closed"]')
-    expect(line?.textContent).toBe('US markets closed today (Thanksgiving Day) · crypto trades as usual')
+    // 名字单独成槽、是 `<small>`：与主句同号同重会让读者读成两个同等重要的词（界面设计 2026-11-28）。
+    const name = line?.querySelector('[data-briefing-session-name]')!
+    expect(name.tagName).toBe('SMALL')
+    expect(name.textContent).toBe('Thanksgiving Day')
+    expect(line?.textContent).toContain('US markets closed today')
+    expect(line?.textContent).toContain('crypto trades as usual')
   })
 
-  it('没有假日名时不印空括号', async () => {
+  it('没有假日名时不印空括号也没有名字槽', async () => {
     const dom = await render(withSession({ dayType: 'closed' }))
-    expect(dom.querySelector('[data-briefing-session="closed"]')?.textContent)
-      .toBe('US markets closed today · crypto trades as usual')
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    expect(line.querySelector('[data-briefing-session-name]')).toBeNull()
+    expect(line.textContent).toBe('US markets closed today · crypto trades as usual')
   })
 
   it('半日市带交易所当地收盘时刻，延后开市不带编出来的时刻', async () => {
     const early = await render(withSession({ dayType: 'early-close', closeLocal: '13:00' }))
-    expect(early.querySelector('[data-briefing-session="early-close"]')?.textContent)
-      .toBe('US markets close early today · close 13:00 ET')
+    const earlyLine = early.querySelector('[data-briefing-session="early-close"]')!
+    expect(earlyLine.textContent).toContain('US markets close early today')
+    expect(earlyLine.textContent).toContain('close 13:00 ET')
     const late = await render(withSession({ dayType: 'late-open' }))
     expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US markets open late today')
   })

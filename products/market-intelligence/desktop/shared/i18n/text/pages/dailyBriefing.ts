@@ -67,16 +67,16 @@ export const dailyBriefingText = {
      */
     session: {
       closed: '今日美股休市',
-      closedNamed: '今日美股休市（{name}）',
       cryptoOpen: '加密照常交易',
       earlyClose: '今日美股半日市 · 提前收盘',
-      earlyCloseNamed: '今日美股半日市 · 提前收盘（{name}）',
       earlyCloseAt: '美东时间 {time} 收盘',
-      lateOpen: '今日美股延后开市',
-      lateOpenNamed: '今日美股延后开市（{name}）'
+      // 与日历页同一个词（`calendar.holiday.lateOpen` 写「美股开市延后」），不另造一种说法。
+      lateOpen: '今日美股开市延后',
+      /** 名字的包装：三种日型共用一条，名字由源给、原样不译。 */
+      namePart: '（{name}）'
     },
     rowCurrent: '当前 {value}',
-    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '美债 10Y 实际收益率', breakeven: '美债 10Y 通胀补偿' },
+    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '实际 10Y', breakeven: '通胀补偿' },
     empty: { news: '今天没有方向明确的舆情', next: '未来 7 天没有高影响事件', conclusion: '还没有已发布结论' },
     newsEmptyCodes: { 'no-directional-news': '今天没有方向明确的舆情', 'news-unavailable': '舆情暂不可用', 'news-source-disabled': '舆情来源未启用' },
     /** 「读不到」那句的前缀：正文与限制清单共用，原因句在后。 */
@@ -536,16 +536,14 @@ export const dailyBriefingText = {
     rowSpreadTo2y: 'vs 2Y {value}bp',
     session: {
       closed: 'US markets closed today',
-      closedNamed: 'US markets closed today ({name})',
       cryptoOpen: 'crypto trades as usual',
       earlyClose: 'US markets close early today',
-      earlyCloseNamed: 'US markets close early today ({name})',
       earlyCloseAt: 'close {time} ET',
       lateOpen: 'US markets open late today',
-      lateOpenNamed: 'US markets open late today ({name})'
+      namePart: ' ({name})'
     },
     rowCurrent: 'Current {value}',
-    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: 'US 10Y real yield', breakeven: 'US 10Y breakeven' },
+    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: '10Y real yield', breakeven: 'Breakeven' },
     empty: { news: 'No directional news today', next: 'No high-impact event in the next 7 days', conclusion: 'No published conclusion yet' },
     newsEmptyCodes: { 'no-directional-news': 'No directional news today', 'news-unavailable': 'News sentiment is unavailable', 'news-source-disabled': 'News sources are disabled' },
     /** Prefix for "could not read it"; the reason sentence follows. Shared by body and limits. */

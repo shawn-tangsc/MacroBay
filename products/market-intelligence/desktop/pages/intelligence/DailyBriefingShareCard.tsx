@@ -6,7 +6,7 @@ import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBrief
 import type { DailyBriefingText } from './dailyBriefingText'
 import { localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { briefingDataGroups } from '../../../contracts/dailyBriefingDataGroups'
-import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
+import { briefingSessionParts } from '../../../contracts/dailyBriefingSession'
 import { withWindowHours } from './dailyBriefingWindowText'
 import { shortenEventTitle } from './dailyBriefingEventTitle'
 import { fallbackLabel, keyMeta, policyOutcomeLabel, rowLabel, toneFor } from './briefingPosterRowCopy'
@@ -123,7 +123,20 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
         明标签印出，**不经读者时区换算**——那是交易所时区的事实，换算过就会被读成别的钟点。 */}
     {doc.session ? <p className="mi-brief-poster__session" data-briefing-session={doc.session.dayType}>
       <Calendar className="mi-brief-poster__session-icon" size={16} aria-hidden="true" />
-      <span>{briefingSessionLine(doc.session, text.session)}</span>
+      {/* 名字单独成槽、次一档小字（界面设计 2026-11-28）：和主句同号同重，读者会把「休市」和
+          「Thanksgiving Day」读成两个同等重要的词。三段由 `briefingSessionParts` 给，文字出口
+          拼成一行，这里只按样式分开渲染——**判断只有一处**。 */}
+      <span>
+        {briefingSessionParts(doc.session, text.session).head}
+        {(() => {
+          const name = briefingSessionParts(doc.session, text.session).name
+          return name === undefined ? null : <> <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{name}</small></>
+        })()}
+        {(() => {
+          const tail = briefingSessionParts(doc.session, text.session).tail
+          return tail === undefined ? null : ` · ${tail}`
+        })()}
+      </span>
     </p> : null}
     {/* 没有 AI 解读的那一期：屏幕、导出图、复制文本三处说同一句（r17）。海报就是导出的那张图，
         所以这句话写在这里，导出自动带上。 */}

@@ -170,16 +170,19 @@ function Figure({ row, text, locale, buckets, arrows }: Readonly<{
   const amplitude = 'amplitude' in row ? row.amplitude : undefined
   const cell = cellCopy(row, text, locale, buckets, arrows)
   return <span className="mi-brief-poster__figure" data-reading={READING_IDS[row.id] ?? row.id} data-lead={cell.change ? 'change' : 'value'} {...(amplitude ? { 'data-briefing-amplitude': READING_IDS[row.id] ?? row.id } : {})}>
-    <span className="mi-brief-poster__figure-label">{rowLabel(text, row.labelKey)}{fallbackLabel(row, text)}
+    <span className="mi-brief-poster__figure-label">
+      <span className="mi-brief-poster__figure-name">{rowLabel(text, row.labelKey)}{fallbackLabel(row, text)}
+        {/* The index row sometimes reads a perpetual proxy: the level is not the index's own that day, and a
+            reader who is not told will use a QQQ level as if it were the Nasdaq's. */}
+        {'indexSource' in row && row.indexSource === 'proxy'
+          ? <span className="mi-brief-poster__price-proxy" data-briefing-price-proxy="true">{text.indexProxy}</span>
+          : null}
+      </span>
       {/* 10Y 那一格名称后面的小字（用户 2026-11-28）：期限利差进这一格，不单占一行、不加第二行——
-          加了第二行整行高度就会从 20 变成 38，与上面「纳指·美元·黄金」那一行不再是同一形态。 */}
+          加了第二行整行高度就会从 20 变成 38，与上面「纳指·美元·黄金」那一行不再是同一形态。
+          它是名称的**兄弟**、并且不参与收缩：挤的时候先让名称出省略号，读者要读的 121bp 不被吃掉。 */}
       {'spreadTo2yBp' in row && row.spreadTo2yBp !== undefined
         ? <span className="mi-brief-poster__figure-spread" data-briefing-spread="true">{spreadCopy(row.spreadTo2yBp, text.rowSpreadTo2y)}</span>
-        : null}
-      {/* The index row sometimes reads a perpetual proxy: the level is not the index's own that day, and a
-          reader who is not told will use a QQQ level as if it were the Nasdaq's. */}
-      {'indexSource' in row && row.indexSource === 'proxy'
-        ? <span className="mi-brief-poster__price-proxy" data-briefing-price-proxy="true">{text.indexProxy}</span>
         : null}
     </span>
     {/* A level is never tinted; a signed change is — the net flow is the latter, and it carries its tone

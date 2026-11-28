@@ -33,6 +33,9 @@
 .mi-brief-poster__session { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 12px;
   border-bottom: 1px solid #c9bda3; color: #1b1d18; font-size: 17px; font-weight: 700; line-height: 1.4; }
 .mi-brief-poster__session-icon { flex: none; color: #6b695f; }
+/* 假日名：次一档、不加粗（贴「较上一期」那类推文的重量）——名字是源给的外部数据，
+   不是与「休市」并列的第二个判断。 */
+.mi-brief-poster__session-name { font-size: 12px; font-weight: 500; letter-spacing: 0; }
 
 .mi-brief-poster__lede { margin: 24px 0 26px; padding: 4px 0 4px 20px; border-left: 4px solid #c2410c; color: #26271f; font-size: 22px; line-height: 1.62; font-weight: 500; }
 
@@ -340,10 +343,14 @@
 .mi-brief-poster__market-block > .mi-brief-poster__figure-line:last-of-type { border-bottom: 0; }
 .mi-brief-poster__figure { display: flex; align-items: baseline; gap: 6px; min-height: 20px; padding: 2px 0; white-space: nowrap; font-size: 11px; overflow: hidden; }
 /* The name gives way, the number never does: a truncated label still says which row it is, a clipped
-   number is simply wrong. The value also never wraps — a wrapped cell breaks the grid's line height. */
-.mi-brief-poster__figure-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b695f; }
-/* 10Y 那一格名称后的期限利差：9.5px 次墨，与名称同一行——它是一条派生说明，不是第四个读数。 */
-.mi-brief-poster__figure-spread { margin-left: 5px; color: #8a877b; font-size: 9.5px; font-weight: 500; letter-spacing: 0; }
+   number is simply wrong. The value also never wraps — a wrapped cell breaks the grid's line height.
+   名称与利差同在这一个盒子里：**让位的是名称**（`figure-name` 可省略），利差与数字都不让位
+   （界面设计 2026-11-28：先被省略号吃掉的不能是读者要读的数）。两者间距走主档 4，不单独写 margin。 */
+.mi-brief-poster__figure-label { display: flex; align-items: baseline; gap: 4px; flex: 1 1 auto; min-width: 0; overflow: hidden; color: #6b695f; }
+.mi-brief-poster__figure-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 10Y 那一格名称后的期限利差：9.5px 次墨，与名称同一行——它是一条派生说明，不是第四个读数。
+   颜色与窗口词同档（`#6b695f`）：121bp 是要读的数，不能压在 3.15:1 的对比度上。 */
+.mi-brief-poster__figure-spread { flex: 0 0 auto; color: #6b695f; font-size: 9.5px; font-weight: 500; letter-spacing: 0; }
 .mi-brief-poster__figure b { flex: 0 0 auto; margin-left: auto; font-variant-numeric: tabular-nums; }
 .mi-brief-poster__figure small { color: #6b695f; }
 /* The tone rides on the change, never on the cell: a tinted level reads as a move. */
