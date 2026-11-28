@@ -89,6 +89,10 @@ export const triggerStatusPolicy = Object.freeze({
     marketStateSharpMove: 'market-state-sharp-move',
     /** 区间突破过闸：读者要去看位置（三日内高低沿），不是看某条指标的读数。 */
     marketStateRangeBreak: 'market-state-range-break',
+    /** 判读换成另一个剧本：读者要去看的是「哪个剧本开始像了」。 */
+    marketStateReadingFlip: 'market-state-reading-flip',
+    /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
+    marketStateNoMatch: 'market-state-no-match',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
     // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
     // 时间轴就会在「这条该不该分析」上留一片空白。

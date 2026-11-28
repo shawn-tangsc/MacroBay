@@ -71,3 +71,33 @@ export function listLatestSignalLedgerStates(
   }
   return latest
 }
+/**
+ * 这条腿「上一个**已落地**判读」的唯一来源：账本最近一条 `queued` 的判读行里的 `scenarioIndex`。
+ *
+ * **不许存进程内存**：重启后同一个判读会被当成「变了」再报一次——一条假通知，而且很难复现。
+ * 账本本来就是「哪些判读已经落地」的持久记录：`decision = 'queued'` 才算落地（被额度拒的那次
+ * 没落地，下一拍应当还和上一条已落地的比），所以它就是唯一来源，不需要第二张状态表。
+ *
+ * 代价和成员键那两条分支一样是 JSON 扫描；一条腿一天最多几十行，量级可接受。
+ */
+export function latestQueuedReadingScenarioIndex(
+  sqlite: MarketAnalysisSqlite,
+  triggerKeys: readonly string[]
+): number | undefined {
+  const keys = [...new Set(triggerKeys.filter(key => typeof key === 'string' && key.length > 0))]
+  if (keys.length === 0) return undefined
+  const placeholders = keys.map(() => '?').join(',')
+  const rows = sqlite.database.prepare(`
+    select evidence_json from mi_analysis_trigger_ledger
+    where decision = 'queued' and trigger_key in (${placeholders})
+    order by created_at desc, id desc limit 40`).all(...keys) as Row[]
+  for (const row of rows) {
+    const evidence = parseSignalEvidence('queued', row.evidence_json as string | null)
+    if (evidence === null || !('signalCount' in evidence)) continue
+    for (const entry of evidence.signals) {
+      const value = entry.values.scenarioIndex
+      if (typeof value === 'number' && Number.isSafeInteger(value)) return value
+    }
+  }
+  return undefined
+}

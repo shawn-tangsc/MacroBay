@@ -68,7 +68,9 @@ export type SignalAnalysisService = (request: SignalAnalysisRequest) => Promise<
  */
 const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix: string; code: string }>[] = Object.freeze([
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
-  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' })
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-flip', code: 'market-state-reading-flip' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-no-match', code: 'market-state-no-match' })
 ])
 
 export const signalAnalysisPolicy = Object.freeze({

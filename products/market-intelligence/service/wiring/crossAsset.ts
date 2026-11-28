@@ -17,6 +17,9 @@ import { installBriefMarketBackfill } from '../intelligence/daily-briefing/daily
 import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
 import { attachMarketStateRangeBreakSignals } from '../intelligence/signals/attachMarketStateRangeBreak'
+import { attachMarketStateReadingChangeSignals } from '../intelligence/signals/attachMarketStateReadingChange'
+import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
+import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
 import { notifySourceRefusal } from '../intelligence/macro-market/sourceRefusalNotifier'
 
@@ -31,6 +34,12 @@ import type { IntelligenceModule } from '../intelligence/intelligenceModule'
  * 注册与装配顺序逐字不动、`register` 必须是采样模式包装过的那一个。
  * 判据：`bootstrap.test.ts` 里「跨资产数据库打开失败时其余路由仍在」那条失败分支 + `seal` 87 条。
  */
+/** 判读变化两条规则的触发键：账本里按它们找「上一个已落地判读」。 */
+const readingChangeTriggerKeys = Object.freeze([
+  `signal.market-state.${readingChangeRuleIds.flip}`,
+  `signal.market-state.${readingChangeRuleIds.noMatch}`
+])
+
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings'>
@@ -145,6 +154,20 @@ export function wireCrossAsset(input: Readonly<{
     input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateRangeBreakSignals({
       readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
       readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+    }))
+    /*
+     * 判读变化：读的是面板快照里现成的那份判读，比的是账本里最近一次**已落地**的判读。
+     * 不从进程内存取——重启后同一个判读会被当成「变了」再报一次，那是假通知且难复现。
+     */
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateReadingChangeSignals({
+      readReading: ({ asOf }) => crossAssetQuery.query({ range: crossAssetReadingPolicy.window, asOf }).reading,
+      readPreviousLanded: () => {
+        const index = input.intelligenceModule.marketAnalysisRuntime.repository
+          .latestQueuedReadingScenarioIndex(readingChangeTriggerKeys)
+        if (index === undefined) return null
+        // `-1` = 那次落地是 `no-match`：仍然是一次落地，只是不是某个剧本。
+        return { scenario: index < 0 ? null : readingScenarioIds[index] ?? null }
+      }
     }))
   }
 

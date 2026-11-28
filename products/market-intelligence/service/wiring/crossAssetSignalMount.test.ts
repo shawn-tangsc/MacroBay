@@ -44,7 +44,11 @@ function fakeWireInput() {
         sourceCredentials: { getByRef: async () => undefined },
         macroMarket: { store: { series: () => [] } },
         publicQueryService: { addModuleSignalProducer, setCrossAssetQuery },
-        marketAnalysisRuntime: { setCrossAssetQuery: vi.fn() },
+        marketAnalysisRuntime: {
+          setCrossAssetQuery: vi.fn(),
+          // 「上一个已落地判读」取自账本；空库就是从未落地过。
+          repository: { latestQueuedReadingScenarioIndex: () => undefined }
+        },
         newsSentiment: { store: undefined },
         rawRecordStore: {}
       } as never
@@ -60,9 +64,9 @@ it('mounts the market-state sharp-move producer, and the mounted leg answers', a
 
     expect(wire.crossAssetStore).toBeDefined()
     // 就是这一条：装配点漏了它，整个市场状态永远不产信号，而任何地方都不会报错。
-    expect(addModuleSignalProducer).toHaveBeenCalledTimes(2)
+    expect(addModuleSignalProducer).toHaveBeenCalledTimes(3)
     expect(setCrossAssetQuery).toHaveBeenCalled()
-    expect(producers).toHaveLength(2)
+    expect(producers).toHaveLength(3)
 
     const asOf = '2026-11-28T03:15:00.000Z'
     // 急动：空库 → 五条腿都读不到，于是五条 `unavailable` —— 证明挂上去的是真读取口，不是空壳。
@@ -80,6 +84,11 @@ it('mounts the market-state sharp-move producer, and the mounted leg answers', a
     ])
     expect(rangeBreak.every(signal => signal.signal.readiness === 'unavailable')).toBe(true)
     expect(rangeBreak.length).toBeGreaterThan(0)
+
+    // 判读变化：空库的判读是 `undetermined`（读不到）——按口径「读不到不判」，**一条都不产**。
+    // 这与上面两条腿不同，不是装配漏了：只有读取真的抛错时才产两条 `unavailable`（判据自己定的）。
+    const readingChange = await producers[2]!.query({ asOf })
+    expect(readingChange).toHaveLength(0)
   } finally {
     rmSync(dataDir, { recursive: true, force: true })
   }

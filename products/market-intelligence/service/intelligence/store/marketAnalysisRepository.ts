@@ -25,7 +25,7 @@ import {
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
 } from './marketAnalysisRetention'
 import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun } from './marketAnalysisRunLinks'
-import { listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
+import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
@@ -392,6 +392,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     // The two write-backs live in `marketAnalysisRunLinks`: each is one statement, and this file's
     // business is the run row, not the two other rows that must point at it.
     listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes),
+    latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys),
     getRunsByIds: (ids: readonly string[]) => runsByIds(sqlite.database, ids),
     linkTriggerLedgerRun(value: Readonly<{ id: string; analysisRunId: string; snapshotHash: string }>) {
       return attachTriggerLedgerRun(sqlite, value)
