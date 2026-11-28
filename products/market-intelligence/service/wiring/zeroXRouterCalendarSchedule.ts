@@ -38,6 +38,13 @@ export type ZeroXRouterCalendarSchedule = Readonly<{
 export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule' | 'enqueueDefinition'>
   database: DatabaseSync
+  /**
+   * 分析库的连接（`market-analysis.sqlite`）：发布分析的待跑表住那里。
+   *
+   * 与扫描方必须是同一个句柄——日历库与分析库不是同一个文件，拿错一个会各建一张空表，
+   * 写进去的行扫描方永远读不到，而且谁都不报错。
+   */
+  analysisDatabase: DatabaseSync
   /** 三路的批量采集入口（`marketCalendar.refreshAutomatic`）。 */
   refreshAutomatic: ZeroXRouterCalendarAutomaticRefresh['refreshAutomatic']
   /** 0xrouter 的就绪判定（开关 + 凭据），与采集链共用同一个读数口。 */
@@ -86,8 +93,11 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
    */
   function scheduleReleaseAnalysisDues(): void {
     try {
-      const report = scheduleLandedReleaseAnalysis(input.database,
-        { today: (input.now?.() ?? new Date()).toISOString().slice(0, 10) })
+      // 两个句柄各管一件事：发布读数从日历库读，待跑行写进分析库（扫描方读的就是后者）。
+      const report = scheduleLandedReleaseAnalysis(input.database, {
+        analysisDatabase: input.analysisDatabase,
+        today: (input.now?.() ?? new Date()).toISOString().slice(0, 10)
+      })
       if (report.scanned > 0) input.log?.('info', 'macro-calendar.release-analysis-due', { ...report })
     } catch (error) {
       input.log?.('warn', 'macro-calendar.release-analysis-due-failed', {

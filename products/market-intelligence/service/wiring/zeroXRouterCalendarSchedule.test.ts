@@ -72,7 +72,7 @@ describe('0xrouter 三路日历调度接线', () => {
     let enabledFeeds: string[] = [feeds.economicData, feeds.financialEvents]
     const refreshAutomatic = vi.fn(async () => ({ state: 'succeeded', items: [] }))
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'),
+      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'), analysisDatabase: new DatabaseSync(':memory:'),
       refreshAutomatic, readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds: () => enabledFeeds, startImmediately: false
     })
@@ -109,7 +109,7 @@ describe('0xrouter 三路日历调度接线', () => {
       listProfiles: async () => Object.values(feeds).map((sourceId) => ({ sourceId, enabled: true }))
     })
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'),
+      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'), analysisDatabase: new DatabaseSync(':memory:'),
       refreshAutomatic: async () => ({ state: 'succeeded', items: [] }),
       readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds, startImmediately: false
@@ -132,8 +132,9 @@ describe('0xrouter 三路日历调度接线', () => {
       : { state: 'unavailable' as const, failureCode: 'storage-unavailable', items: [{ state: 'unavailable' }] }
 
     const logs: { event: string; fields?: Record<string, unknown> }[] = []
+    const analysisDatabase = new DatabaseSync(':memory:')
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database, refreshAutomatic,
+      jobRuntime: jobs.runtime, database, analysisDatabase, refreshAutomatic,
       readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds: () => [feeds.economicData],
       // 用例里观测行按 narwhal 的形状造（回填那侧已覆盖两种来源的解码）。
@@ -149,7 +150,8 @@ describe('0xrouter 三路日历调度接线', () => {
     await handler()
     expect(standardRowCount(database)).toBe(1)
     // 发布落地 → 待跑表两行（CPI 年率是一级指标，发布即触发；+15 与 +60 分钟）。
-    const due = database.prepare(
+    // 待跑表在**分析库**里，日历库里没有这张表（两边各建一张空表就是原来那个 bug）。
+    const due = analysisDatabase.prepare(
       'select release_key, phase, due_at, status from mi_market_calendar_analysis_due order by due_at').all() as
       Array<{ release_key: string; phase: string; due_at: string; status: string }>
     expect(due.map((entry) => entry.phase)).toEqual(['initial', 'review'])

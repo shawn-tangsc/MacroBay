@@ -323,7 +323,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...intelligenceModule.calendarManualDependencies })
   // 写入层端口（用户 2026-11-19）：配置线按懒读方式取，回填/迁移落完立刻生效。
   intelligenceModule.bindCalendarStandardWriteLayer(() => macroCalendarBackend.writeLayer)
-  const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
+  const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
   // Freshness rides on the same binding: the age is computed once, in the calendar runtime.
@@ -383,6 +383,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // `after` 是模块启动完成信号，`readLatest` 是惰性闭包（FRED fetcher 建在后面）。
   const releasesLanded = startCalendarStandardRows({
     database: macroCalendarBackend.storage.database,
+    analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, // 待跑表住分析库，同一个句柄才读得到
     jobRuntime: deps.jobRuntime,
     profiles: calendarProfiles,
     listEffectiveMonthAsOf: macroCalendarBackend.repository.listEffectiveMonthAsOf,

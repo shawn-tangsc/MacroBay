@@ -87,8 +87,13 @@ export type ReleaseAnalysisScheduleOutcome = Readonly<{
   rows: readonly MarketCalendarAnalysisDueRow[]
 }>
 
-/** 单场发布落表：身份不全抛错（不拼一个不完整的身份），判定不过就不写。 */
-export function scheduleReleaseAnalysisOnLanding(database: DatabaseSync, input: Readonly<{
+/**
+ * 单场发布落表：身份不全抛错（不拼一个不完整的身份），判定不过就不写。
+ *
+ * `database` 是**分析库**（待跑表住那里）；发布读数不经过它——那是调用方从日历库读好之后传进来的
+ * `release`。两个库不是同一个文件，混用会各建一张空表：写进去的行扫描方永远读不到。
+ */
+export function scheduleReleaseAnalysisOnLanding(analysisDatabase: DatabaseSync, input: Readonly<{
   release: LandedRelease
 }>): ReleaseAnalysisScheduleOutcome {
   const { release } = input
@@ -103,7 +108,7 @@ export function scheduleReleaseAnalysisOnLanding(database: DatabaseSync, input: 
   if (!decision.schedule) {
     return { state: 'not-triggered', releaseKey, reasonCode: decision.reasonCode, rows: [] }
   }
-  const table = createMarketCalendarAnalysisDueTable(database)
+  const table = createMarketCalendarAnalysisDueTable(analysisDatabase)
   const rows = table.insertRelease({ releaseKey, releasedAt: release.releasedAt })
   return { state: 'scheduled', releaseKey, reasonCode: decision.reasonCode, rows }
 }
@@ -149,7 +154,14 @@ type StandardReleaseRow = Readonly<{
  * 同组不同码的 `source_event_id` 本来就不同（核心 PCE 与整体 PCE 是两条发布），
  * 拿「第一行」当身份会让结果取决于读出来的顺序。
  */
-export function scheduleLandedReleaseAnalysis(database: DatabaseSync, input: Readonly<{
+export function scheduleLandedReleaseAnalysis(calendarDatabase: DatabaseSync, input: Readonly<{
+  /**
+   * **分析库**的连接：待跑表住那里（扫描方也读那里）。
+   *
+   * 必须与 `calendarDatabase` 分开传：这一个函数既读日历标准表、又写待跑表，而两张表在两个库里。
+   * 省略时退回 `calendarDatabase`（老用例与离线脚本不受影响），生产必须传。
+   */
+  analysisDatabase?: DatabaseSync
   /** 只扫这个发布日（含）之后的发布；不给就不写（调用方必须明说范围）。 */
   sinceDate?: string
   /** 当前日期（UTC `YYYY-MM-DD`），只用来推 `sinceDate`。 */
@@ -159,7 +171,8 @@ export function scheduleLandedReleaseAnalysis(database: DatabaseSync, input: Rea
 }>): LandedReleaseScheduleReport {
   const today = input.today ?? new Date().toISOString().slice(0, 10)
   const sinceDate = input.sinceDate ?? today
-  const rows = database.prepare(`select metric_key, period_key, first_scheduled_date, scheduled_date,
+  const analysisDatabase = input.analysisDatabase ?? calendarDatabase
+  const rows = calendarDatabase.prepare(`select metric_key, period_key, first_scheduled_date, scheduled_date,
       scheduled_at, time_precision, source_event_id, data_observed_at, observed_at, values_json
     from ${calendarStandardTablePolicy.eventsTable}
     where row_kind = 'release' and status <> 'cancelled' and scheduled_date >= ?
@@ -176,7 +189,7 @@ export function scheduleLandedReleaseAnalysis(database: DatabaseSync, input: Rea
     else bucket.push(row)
   }
   const schedule = input.schedule ?? ((release: LandedRelease) =>
-    scheduleReleaseAnalysisOnLanding(database, { release }))
+    scheduleReleaseAnalysisOnLanding(analysisDatabase, { release }))
   let scheduled = 0
   let alreadyScheduled = 0
   let notTriggered = 0
@@ -184,7 +197,7 @@ export function scheduleLandedReleaseAnalysis(database: DatabaseSync, input: Rea
   for (const bucket of groups.values()) {
     const release = toLandedRelease(bucket)
     if (release === undefined) { incomplete += 1; continue }
-    const table = createMarketCalendarAnalysisDueTable(database)
+    const table = createMarketCalendarAnalysisDueTable(analysisDatabase)
     let existed = false
     let outcome: ReleaseAnalysisScheduleOutcome
     try {

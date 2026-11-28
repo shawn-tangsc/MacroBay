@@ -1,4 +1,9 @@
+import { DatabaseSync } from 'node:sqlite'
+
 import { describe, expect, it, vi } from 'vitest'
+
+import { createMarketCalendarAnalysisDueTable } from '../intelligence/macro-calendar/marketCalendarAnalysisDueTable'
+import { scanMarketCalendarReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScanJob'
 
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../intelligence/macro-calendar/marketCalendarStandardTable'
 import { createMacroCalendarRepository } from '../intelligence/macro-calendar/macroCalendarRepository'
@@ -69,6 +74,8 @@ const valueOf = (database: ReturnType<typeof createMacroCalendarSqlite>['databas
 function job(repository: ReturnType<typeof createMacroCalendarRepository>, database: ReturnType<typeof createMacroCalendarSqlite>['database'], overrides: Readonly<{
   enabled?: boolean
   readSeries?: (metricKey: string) => Promise<ReadonlyMap<string, string>>
+  /** 分析库：待跑表住那里。缺省用日历库只为老用例省一行，新断言必须传一条**不同**的连接。 */
+  analysisDatabase?: ReturnType<typeof createMacroCalendarSqlite>['database']
 }> = {}) {
   const enqueued: unknown[] = []
   const instance = createLandedReleaseSyncJob({
@@ -77,6 +84,7 @@ function job(repository: ReturnType<typeof createMacroCalendarRepository>, datab
       enqueueDefinition: async (definition: unknown) => { enqueued.push(definition); return { id: 'run-1' } as never }
     } as never,
     database: () => database,
+    analysisDatabase: () => overrides.analysisDatabase ?? database,
     listEffectiveMonthAsOf: repository.listEffectiveMonthAsOf,
     readSeries: overrides.readSeries ?? (async (metricKey) => new Map(Object.entries(series[metricKey] ?? {}))),
     readEnabled: async () => overrides.enabled ?? true,
@@ -178,6 +186,43 @@ describe('createLandedReleaseSyncJob', () => {
       expect(due[0]!.due_at).toBe('2026-11-25T13:45:00.000Z')
       expect(due[1]!.due_at).toBe('2026-11-25T14:30:00.000Z')
     } finally { storage.close() }
+  })
+
+  /**
+   * 写入口与扫描方必须是同一个库（Chief 2026-11-27 派的那条）。
+   *
+   * 原来写入口接日历库、扫描方接分析库：两边各建一张同名空表，写进去的行永远扫不到，
+   * 而且谁都不报错。这条用**一条独立注入的分析库**跑完整条链：job 写进去 → 扫描方读出来 → 到点入队。
+   */
+  it('写入口写进分析库的待跑行，扫描方读得到并到点入队', async () => {
+    const { storage, repository, database } = setup()
+    const analysisDatabase = new DatabaseSync(':memory:')
+    try {
+      await job(repository, database, { analysisDatabase }).instance.runOnce()
+
+      // 日历库里不该有这张表：有就说明还在往错的库写。
+      const calendarTables = database.prepare(
+        "select count(*) n from sqlite_master where type = 'table' and name = 'mi_market_calendar_analysis_due'"
+      ).get() as { n: number }
+      expect(calendarTables.n).toBe(0)
+
+      // 扫描方拿同一个句柄读：两行都在（+15 首份、+60 复盘）。
+      const table = createMarketCalendarAnalysisDueTable(analysisDatabase)
+      expect(table.listOpen().map((row) => row.phase)).toEqual(['initial', 'review'])
+
+      // 到点（首份 13:45Z 之后）扫描：首份入队，复盘还在等首份。
+      const enqueue = vi.fn(async (_input: { releaseKey: string; phase: string }) => 'queued' as const)
+      const summary = await scanMarketCalendarReleaseAnalysis({
+        table, enqueue, now: () => '2026-11-25T13:46:00.000Z'
+      })
+      expect(summary.enqueued).toBe(1)
+      expect(enqueue.mock.calls[0]![0].phase).toBe('initial')
+      expect(enqueue.mock.calls[0]![0].releaseKey).toContain('US.CORE_PCE')
+      expect(table.read(enqueue.mock.calls[0]![0].releaseKey, 'initial')?.status).toBe('queued')
+    } finally {
+      analysisDatabase.close()
+      storage.close()
+    }
   })
 
   it('is idempotent: the second run changes no stored value', async () => {

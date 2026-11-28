@@ -110,6 +110,8 @@ export function createNarwhalStandardRowsWriter(
  */
 export function startCalendarStandardRows(input: Readonly<{
   database: DatabaseSync
+  /** 分析库连接：发布分析的待跑表住那里，写入口只接收注入（见 `landedReleaseSyncJob`）。 */
+  analysisDatabase: DatabaseSync
   listEffectiveMonthAsOf: Parameters<typeof syncOfficialStandardRowsAtStartup>[0]['listEffectiveMonthAsOf']
   after: Promise<unknown>
   readFredObservationForPeriod: typeof readFredObservationForPeriod
@@ -143,6 +145,7 @@ export function startCalendarStandardRows(input: Readonly<{
   const landedSync = createLandedReleaseSyncJob({
     jobRuntime: input.jobRuntime,
     database: () => input.database,
+    analysisDatabase: () => input.analysisDatabase,
     listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
     readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
     readEnabled: async () => (await input.profiles.list())

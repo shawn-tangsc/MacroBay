@@ -46,6 +46,11 @@ export type LandedReleaseSyncReport = Readonly<{
 export function createLandedReleaseSyncJob(deps: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'enqueueDefinition'>
   database: () => DatabaseSync
+  /**
+   * 分析库（`market-analysis.sqlite`）的连接：发布分析的待跑表住那里，不在这条线自己的日历库里。
+   * 与扫描方同一个句柄，否则两边各建一张空表、写进去的行永远扫不到。
+   */
+  analysisDatabase: () => DatabaseSync
   listEffectiveMonthAsOf: Parameters<typeof syncOfficialStandardRows>[1]['listEffectiveMonthAsOf']
   /** 一次发布里每个码只读一次序列（FRED，最近十几期）。 */
   readSeries: (metricKey: string) => Promise<ReadonlyMap<string, string>>
@@ -98,7 +103,11 @@ export function createLandedReleaseSyncJob(deps: Readonly<{
     // 分析要等发布后 15 分钟才有定价，所以这一步只是落表；漏了它这场就等于「没触发」。
     let analysisDue: ReturnType<typeof scheduleLandedReleaseAnalysis> | undefined
     try {
-      analysisDue = scheduleLandedReleaseAnalysis(database, { today: now.toISOString().slice(0, 10) })
+      // 两个句柄各管一件事：发布读数从日历库读，待跑行写进分析库（扫描方读的就是后者）。
+      analysisDue = scheduleLandedReleaseAnalysis(database, {
+        analysisDatabase: deps.analysisDatabase(),
+        today: now.toISOString().slice(0, 10)
+      })
     } catch (error) {
       log('warn', 'macro-calendar.release-analysis-due-failed', { message: (error as Error)?.message ?? 'unknown' })
     }

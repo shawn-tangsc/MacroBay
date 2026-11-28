@@ -61,6 +61,14 @@ export { buildMarketAnalysisVerificationObservations } from '../analysis/verific
 
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
+  /**
+   * 分析库的这条连接（`market-analysis.sqlite`）。
+   *
+   * 交出去是为了**只有一条连接**：日历发布分析的待跑表就住这个库里，写入口（日历线）与扫描方
+   * （本文件）必须用同一个句柄。各开一条会各建一张同名空表——写进去的行永远扫不到，而两边都
+   * 不报错。所以写入口只接收注入，不自己开库。
+   */
+  database: import('node:sqlite').DatabaseSync
   startRecovery: () => Promise<void>
   getSettings: () => Promise<MarketAnalysisSettings>
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
@@ -404,6 +412,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
   return {
     repository,
+    database: analysisSqlite.database,
     startRecovery,
     // 「发送到频道」：与自动推送同一个构造器、同一个提交入口，只换去重分量与收窄。
     sendConclusion: createAnalysisConclusionManualSend({
