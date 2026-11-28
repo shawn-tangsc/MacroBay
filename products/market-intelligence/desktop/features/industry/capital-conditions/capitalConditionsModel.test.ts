@@ -37,6 +37,29 @@ describe('dashboard capital conditions model', () => {
     expect(serialized.match(/source-[a-z-]+/g) ?? []).toEqual(['source-unreadable', 'source-unreadable', 'source-unreadable'])
   })
 
+  /**
+   * 盘中总供给要能过模型这道门（第三份键白名单）。漏了它，整条 DTO 会被判「形状不符」，
+   * 卡上就是「暂时读不到」、两张表全空——2026-11-28 真机上就是这么坏的。
+   */
+  it('keeps today’s live total and formats it for the card', () => {
+    const base = {
+      state: 'available' as const, asOf, etf: { state: 'unavailable' as const },
+      coreStablecoins: {
+        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
+        currentUsd: 281_867_851_495, change1dUsd: -283_934_424, change1dPercent: -0.1,
+        change7dUsd: -1_496_510_465, change7dPercent: -0.53, change30dUsd: -17_559_043_297, change30dPercent: -5.86
+      },
+      conclusion: 'partial' as const
+    }
+    const withLive = projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, liveTotalUsd: 282_905_137_397 } }, asOf)
+    expect(withLive).toMatchObject({ state: 'available', liveTotalUsd: '$282.9B' })
+
+    // 拿不到就是缺席（不补 0）；0 与负数判整条形状不符，不许当成「今天的总数」显示出去。
+    expect(projectDashboardCapitalConditionsSnapshot(base, asOf)).not.toHaveProperty('liveTotalUsd')
+    expect(projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, liveTotalUsd: 0 } }, asOf))
+      .toMatchObject({ state: 'unavailable' })
+  })
+
   it('projects complete five- and twenty-day cumulative sums from the same validated rows', () => {
     const result = projectDashboardCapitalConditionsSnapshot({
       state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),

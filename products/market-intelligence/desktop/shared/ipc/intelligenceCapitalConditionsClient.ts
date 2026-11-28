@@ -37,12 +37,16 @@ function sanitize(value: unknown, input: CapitalConditionsSnapshotQueryInput): C
   if (!isAvailableRecord(value) || value.state !== 'available' || value.asOf !== input.asOf) return unavailable()
   const core = value.coreStablecoins
   // 窗口字段各自可缺席（窗口天数不够 → 界面显示「暂时读不到」）；键集只认这十项。
-  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  // 第十一颗是「今日盘中」总供给（2026-11-28）。这一层、主进程那层、模型那层是三份独立的键白名单，
+  // 漏一份整条结果就被判不可用——卡上「暂时读不到」、两张表全空。
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'liveTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
   const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
   if (!isAllowedRecord(core, allowedCoreKeys) ||
     !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt ||
     !isDisplayCoreNumber(core.currentUsd) ||
     !windowKeys.every((key) => core[key] === undefined || isDisplayCoreNumber(core[key])) ||
+    // 盘中总供给：缺席可以（拿不到），给了就必须是正数；0 在这个量级上只可能是坏数据。
+    (core.liveTotalUsd !== undefined && (!isDisplayCoreNumber(core.liveTotalUsd) || core.liveTotalUsd <= 0)) ||
     (core.dailyFlows !== undefined && !isValidCapitalConditionsDailyFlows(core.dailyFlows, input.asOf))) return unavailable()
   const etf = value.etf
   const safeEtf = isVisibleEtfPublicSnapshot(etf, input.asOf) ? toEtfPublicSnapshot(etf) : undefined
@@ -53,6 +57,7 @@ function sanitize(value: unknown, input: CapitalConditionsSnapshotQueryInput): C
     coreStablecoins: Object.freeze({
       observedAt: core.observedAt as string, verifiedAt: core.verifiedAt as string,
       currentUsd: core.currentUsd as number,
+      ...(core.liveTotalUsd === undefined ? {} : { liveTotalUsd: core.liveTotalUsd as number }),
       ...(core.change1dUsd === undefined ? {} : { change1dUsd: core.change1dUsd as number }),
       ...(core.change1dPercent === undefined ? {} : { change1dPercent: core.change1dPercent as number }),
       ...(core.change7dUsd === undefined ? {} : { change7dUsd: core.change7dUsd as number }),

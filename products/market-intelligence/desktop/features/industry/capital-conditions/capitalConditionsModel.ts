@@ -217,6 +217,7 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     return {
       state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
       currentUsd,
+      ...(liveTotalUsd === undefined ? {} : { liveTotalUsd }),
       ...(change1dUsd === undefined ? {} : { change1dUsd }),
       ...(change1dPercent === undefined ? {} : { change1dPercent }),
       ...(change7dUsd === undefined ? {} : { change7dUsd }),
