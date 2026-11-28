@@ -153,7 +153,11 @@ mi: miText['zh-CN'],
                 'policy-sep-median-current-year': 'SEP 本年中位', 'policy-sep-median-path': 'SEP 中位路径',
                 'policy-last-decision-vote': '上次决议票型',
                 'event-name': '事件', 'lifecycle-state': '生命周期', 'scheduled-date': '计划日期', 'scheduled-at': '计划时间',
-                'official-release-date': '官方发布日期', actual: '实际值', previous: '前值', consensus: '市场预期', surprise: '预期差（实际−预期）', 'event-excerpt': '事件摘要', 'news-sentiment': '新闻舆情'
+                'official-release-date': '官方发布日期', actual: '实际值', previous: '前值', consensus: '市场预期', surprise: '预期差（实际−预期）',
+                // 读者自己录入的数（词表与 analysisModelVocabulary 逐字一致，改一处就要改两处）：
+                'reader-entered-actual': '公布值（读者自己录入）',
+                'reader-entered-consensus': '市场预期（读者自己录入）',
+                'reader-entered-surprise': '预期差（读者自己录入的数值算出）', 'event-excerpt': '事件摘要', 'news-sentiment': '新闻舆情'
               },
               subject: {
                 stablecoins: '稳定币', BTC: 'BTC', ETH: 'ETH', market: '市场', all: '全部', 'btc-vs-eth': 'BTC 相对 ETH',
@@ -178,6 +182,7 @@ mi: miText['zh-CN'],
                 'news-sentiment-unavailable': '新闻舆情不可用',
                 'macro-calendar-unavailable': '经济日历不可用', 'macro-calendar-empty': '经济日历为空',
                 'macro-calendar-consensus-unavailable': '缺少市场预期值', 'macro-calendar-query-not-wired': '经济日历未接线',
+                'reader-entered-value': '读者自己录入的数值',
                 'tier1-absent-in-month': '本月没有一级指标发布',
                 'observed-unverified': '来源身份未验证', 'provider-title-is-display-name': '事件名取自提供方标题',
                 'provider-surprise-not-comparable': '预期差不可计算', 'provider-observation-identity-missing': '日历观测缺少稳定身份',
@@ -2165,7 +2170,11 @@ mi: miText['en-US'],
                 'policy-sep-median-current-year': 'SEP current-year median', 'policy-sep-median-path': 'SEP median path',
                 'policy-last-decision-vote': 'Last decision vote',
                 'event-name': 'Event', 'lifecycle-state': 'Lifecycle', 'scheduled-date': 'Scheduled date', 'scheduled-at': 'Scheduled time',
-                'official-release-date': 'Official release date', actual: 'Actual', previous: 'Previous', consensus: 'Expectation', surprise: 'Surprise (actual − expectation)', 'event-excerpt': 'Event excerpt', 'news-sentiment': 'News sentiment'
+                'official-release-date': 'Official release date', actual: 'Actual', previous: 'Previous', consensus: 'Expectation', surprise: 'Surprise (actual − expectation)',
+                // Figures the reader entered by hand (same keys as the zh table):
+                'reader-entered-actual': 'Actual (reader-entered)',
+                'reader-entered-consensus': 'Expectation (reader-entered)',
+                'reader-entered-surprise': 'Surprise (from reader-entered figures)', 'event-excerpt': 'Event excerpt', 'news-sentiment': 'News sentiment'
               },
               subject: {
                 stablecoins: 'Stablecoins', BTC: 'BTC', ETH: 'ETH', market: 'Market', all: 'All', 'btc-vs-eth': 'BTC vs ETH',
@@ -2190,6 +2199,7 @@ mi: miText['en-US'],
                 'news-sentiment-unavailable': 'News sentiment unavailable',
                 'macro-calendar-unavailable': 'Economic calendar unavailable', 'macro-calendar-empty': 'Economic calendar empty',
                 'macro-calendar-consensus-unavailable': 'Market consensus missing', 'macro-calendar-query-not-wired': 'Economic calendar not wired',
+                'reader-entered-value': 'Figure the reader entered',
                 'tier1-absent-in-month': 'No tier-one release this month',
                 'observed-unverified': 'Source identity unverified', 'provider-title-is-display-name': 'Event name is the provider title',
                 'provider-surprise-not-comparable': 'Surprise not computable', 'provider-observation-identity-missing': 'Calendar observation has no stable identity',
