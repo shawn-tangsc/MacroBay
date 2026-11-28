@@ -29,6 +29,19 @@ it('drops a row whose coverage is missing or unknown instead of assuming 未核�
  * 结果组合层把到期那一族并进页之后，界面这一层又把它丢掉了——真机上 2026-11-27 一个字都没有，
  * 而 IPC 那头查出来是有的。手写名单与契约分叉，就是这个症状。
  */
+/**
+ * 读者自己填的数要在这一层**跟着事件走**：少了 `periodKey` 这一行就没有身份（「国家｜指标码｜期次」
+ * 三段不全），连铅笔都不画；少了 `valueSources`，行尾那个「· 人工」永远不出现——读者存完值回来一看
+ * 还是源里的数，像是没存上（2026-11-28 指标抽屉那一面）。
+ */
+it('carries the value identity and the manual-source marker through to the renderer', () => {
+  const [event] = marketEventOf({ ...row('available'), periodKey: '2026-M10', valueSources: { actual: 'manual' as const } })
+  expect(event?.periodKey).toBe('2026-M10')
+  expect(event?.valueSources?.actual).toBe('manual')
+  // 没有覆盖时整块不出现：缺省不是「源给的」，也不是「人工」。
+  expect(marketEventOf(row('available'))[0]).not.toHaveProperty('valueSources')
+})
+
 it('keeps an event whose source is in the contract closed set, e.g. the options venue', () => {
   const expiry = { ...row('observed-unverified'), eventKey: '00000000-0000-4000-8000-0000000000e2',
     title: 'BTC/ETH 期权月度到期', eventType: 'financial-event' as const, source: 'deribit-options',

@@ -2,7 +2,7 @@ import type { MarketCalendarDayNotesState, MarketCalendarMonthRead } from './rea
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarSource } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { isMarketCalendarEventSource, marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { isMarketCalendarEventSource, isMarketCalendarValueSources, marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
  * 抽屉里那一个月的事件：**走宿主已有的那一次日历读**（`readCalendarMonth`，按月 + `asOf`）。
@@ -35,6 +35,14 @@ export type CalendarMonthReleases = Readonly<{
   /** 只有**手动刷新**才置位：换月也在读，但那时不该把整格换成转圈。 */
   refreshing: boolean
   reload: () => void
+  /**
+   * 按**当前时刻**（新的快照）重读这个月，读者存完人工值之后用。
+   *
+   * 为什么不复用 `reload`：那是「手动刷新」，会置 `refreshing` 让工具栏转圈；存完值的重读是
+   * 后台补齐，读者刚才那颗铅笔还在等着回焦，不该再插一个转圈。为什么必须换时刻：拿旧快照重发，
+   * 服务端算出来的还是存之前的生效值。
+   */
+  refresh: () => void
 }>
 
 export function useCalendarMonthReleases(input: Readonly<{
@@ -61,11 +69,23 @@ export function useCalendarMonthReleases(input: Readonly<{
   const [optionsExpiry, setOptionsExpiry] = useState<readonly MarketCalendarOptionsExpiry[] | undefined>(undefined)
   const [refreshing, setRefreshing] = useState(false)
   const [tick, setTick] = useState(0)
+  /**
+   * 重读用的**新快照时刻**（存完人工值后才会有）：`asOf` 是既有那次读的时刻，拿它重发只会再拿回
+   * 同一份生效值。
+   */
+  const [refreshAsOf, setRefreshAsOf] = useState<string | undefined>(undefined)
+  /**
+   * 这个月**已经有内容**（成功读过一次）。重读开始时靠它决定要不要把正文换成等待态：
+   * 同一个月就留着，新值到了再换（stale-while-revalidate）；换月或第一次读才显示等待。
+   */
+  const contentMonth = useRef<string | undefined>(undefined)
   // 读入口放进 ref：宿主每次渲染都可能传新函数，进依赖会让同一份快照被反复读。
   const reader = useRef(input.readCalendarMonth)
   reader.current = input.readCalendarMonth
-  const { enabled, month, asOf, locale } = input
+  const { enabled, month, locale } = input
+  const asOf = refreshAsOf ?? input.asOf
   const reload = useCallback(() => { setRefreshing(true); setTick(value => value + 1) }, [])
+  const refresh = useCallback(() => { setRefreshAsOf(new Date().toISOString()) }, [])
 
   useEffect(() => {
     const read = reader.current
@@ -74,6 +94,7 @@ export function useCalendarMonthReleases(input: Readonly<{
       setEvents([])
       setSources([])
       setReadMonth(undefined)
+      contentMonth.current = undefined
       setDayNotesState(undefined)
       setDayNotes(undefined)
       setOptionsExpiry(undefined)
@@ -81,13 +102,18 @@ export function useCalendarMonthReleases(input: Readonly<{
       return undefined
     }
     let current = true
-    setState('loading')
+    /**
+     * 已有内容（同一个月）就**留着**，新值到了再换。重读时把正文换成等待态会卸载整块：画面闪一下，
+     * 键盘读者刚回车落回铅笔的焦点也跟着掉回文档开头——等于根本没回焦（日历页 `1cc63cd12` 同一语义）。
+     */
+    setState((state) => (state === 'ready' && contentMonth.current === month ? state : 'loading'))
     void read(month, asOf)
       .then((page) => {
         if (!current) return
         // 只有这一页真的回来了才记住它属于哪个月：先记下、再交结果，调用方拿到的永远自洽。
         setReadMonth(month)
-        if (page === null) { setState('unavailable'); setEvents([]); setSources([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined); return }
+        contentMonth.current = month
+        if (page === null) { contentMonth.current = undefined; setState('unavailable'); setEvents([]); setSources([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined); return }
         setState('ready')
         setEvents(page.events.flatMap(marketEventOf))
         // 三态跟事件同一次读回来：它说明的是「日历还标不标休市」，不是「这个月有没有休市」。
@@ -97,12 +123,12 @@ export function useCalendarMonthReleases(input: Readonly<{
         // 来源状态与事件同一次读回来：抽屉靠它把「这条源已停止出数」写出来。
         setSources(page.sources)
       })
-      .catch(() => { if (current) { setReadMonth(month); setState('unavailable'); setEvents([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined) } })
+      .catch(() => { if (current) { setReadMonth(month); contentMonth.current = undefined; setState('unavailable'); setEvents([]); setDayNotesState(undefined); setDayNotes(undefined); setOptionsExpiry(undefined) } })
       .finally(() => { if (current) setRefreshing(false) })
     return () => { current = false }
   }, [enabled, month, asOf, locale, tick])
 
-  return { state, events, sources, readMonth, dayNotesState, dayNotes, optionsExpiry, refreshing, reload }
+  return { state, events, sources, readMonth, dayNotesState, dayNotes, optionsExpiry, refreshing, reload, refresh }
 }
 
 /**
@@ -155,6 +181,11 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
     /* `coverage` **透传**宿主读回来的那一份，不再在这里另推一遍：
        同一份数据两处各贴一个标签，迟早出现「同一条事件两个状态」。
        服务端适配器已经是官方行 `available`、数据商行 `observed-unverified`，这里照抄。 */
-    coverage: record.coverage as MarketCalendarEvent['coverage']
+    coverage: record.coverage as MarketCalendarEvent['coverage'],
+    /* 值身份第三段（`periodKey`）与「这个数是谁给的」都要跟着走：少了前者这一行没有身份，连铅笔都
+       不画；少了后者行尾的「· 人工」永远不出现——读者存完值回来一看还是源里的数（2026-11-28）。
+       形状只由契约那一处判（`isMarketCalendarValueSources`），这里不写第二份闭集。 */
+    ...(typeof record.periodKey === 'string' ? { periodKey: record.periodKey } : {}),
+    ...(isMarketCalendarValueSources(record.valueSources) ? { valueSources: record.valueSources } : {})
   }]
 }

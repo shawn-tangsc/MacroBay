@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
+import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import type { MarketCalendarEvent, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
@@ -127,5 +128,82 @@ describe('a tier with no figure still links the currencies that do have one', ()
     expect(links.map((link) => link.textContent)).toEqual(['BTC'])
     expect(links[0]?.getAttribute('aria-label')).toContain('BTC')
     expect(links[0]?.getAttribute('aria-label')).toContain('Deribit')
+  })
+})
+
+/**
+ * **存完人工值，再打开同一条详情，显示的是刚存的数**（Chief 2026-11-28 第 ④ 条的另一面）。
+ *
+ * 这一面的月读由抽屉持有：存完值不重读，`dayEvents` 还是存之前那一份，读者关掉再打开会看到自己
+ * 刚写的数消失、行尾的「· 人工」也没有——像是没存上。重读要**按新的快照时刻**发（旧时刻拿回的是
+ * 旧的生效值），而且**期间不许把正文换成等待态**：右列整块卸载会闪一下，键盘读者的焦点也跟着从
+ * 那颗铅笔上掉回文档开头（与日历页 `1cc63cd12` 同一语义）。
+ */
+const cpiEvent = (actual: string, manual: boolean): MarketCalendarEvent => ({
+  eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI 年率', countryCode: 'US',
+  eventType: 'economic-indicator', importance: 'high', eventNameKey: 'CORE_CPI', periodKey: '2026-M11',
+  scheduledAt: '2026-11-13T12:30:00.000Z', consensus: null,
+  providerPrevious: { displayValue: '2.8' }, providerActual: { displayValue: actual },
+  source: 'Narwhal', sourceObservedAt: '2026-11-13T12:31:00.000Z', coverage: 'observed-unverified',
+  ...(manual ? { valueSources: { actual: 'manual' as const } } : {})
+} as MarketCalendarEvent)
+
+describe('a saved manual value is what the detail shows when it opens again', () => {
+  it('re-reads the month at a new instant after saving, then reopens on the saved value with 人工', async () => {
+    const reads: string[] = []
+    let releaseSecond: ((value: { events: readonly MarketCalendarEvent[]; sources: readonly never[] }) => void) | undefined
+    const write = vi.spyOn(macroEconomicCalendarClient, 'setManualValue').mockResolvedValue({ state: 'saved' } as never)
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    try {
+      await act(async () => {
+        root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
+          <MacroIndicatorDrawer locale="zh-CN" now="2026-11-13T10:00:00.000Z"
+            onClose={() => undefined} onRetryPolicy={() => undefined} policyText={policyText}
+            readCalendarMonth={async (_month, asOf) => {
+              reads.push(asOf)
+              // 第一次给源里的数；存过之后那一次**挂着不返回**：重读期间正是要断言「正文还在、焦点还在」。
+              if (reads.length === 1) return { events: [cpiEvent('2.5', false)], sources: [] }
+              return new Promise((resolve) => { releaseSecond = resolve })
+            }} />
+        </ShellTimeZoneProvider></ShellLanguageProvider>)
+      })
+      const view = document.body
+      const row = () => view.querySelector<HTMLElement>('[data-market-value="providerActual"]')!
+
+      await act(async () => { view.querySelector<HTMLElement>('button[data-market-event]')!.click() })
+      await act(async () => { row().querySelector('button')!.click() })
+      const input = row().querySelector('input')!
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+        setter.call(input, '2.9')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+
+      // 写成功 → 按新时刻重读（不是拿原快照再发一次）。
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(reads.length).toBeGreaterThanOrEqual(2)
+      expect(reads[1]).not.toBe(reads[0])
+      // 重读期间：右列不许换成等待态（行还在），焦点回到刚才那颗铅笔。
+      expect(view.querySelector('button[data-market-event]'), '重读期间右列不许换成等待态').not.toBeNull()
+      expect(document.activeElement).toBe(row().querySelector('button'))
+
+      // 服务端那份回来了：关掉详情再打开同一条，显示的是刚存的数与「人工」。
+      await act(async () => { releaseSecond?.({ events: [cpiEvent('2.9', true)], sources: [] }) })
+      const detailClose = [...document.querySelectorAll<HTMLElement>('button[aria-label="关闭抽屉"]')]
+        .find((button) => button.closest('.ant-drawer')?.querySelector('[data-calendar-detail-container]') !== null)
+      await act(async () => { detailClose!.click() })
+      expect(view.querySelector('[data-calendar-detail-container]')).toBeNull()
+      await act(async () => { view.querySelector<HTMLElement>('button[data-market-event]')!.click() })
+
+      const reopened = view.querySelector<HTMLElement>('[data-market-value="providerActual"]')!
+      expect(reopened.textContent).toContain('2.9')
+      expect(reopened.getAttribute('data-manual')).toBe('true')
+      expect(reopened.textContent).toContain(productText['zh-CN'].pages.intelligence.portal.calendar.details.valueEdit.manual)
+    } finally {
+      write.mockRestore()
+    }
   })
 })

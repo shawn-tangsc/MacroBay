@@ -31,6 +31,8 @@ export type CalendarDrawerPosition = Readonly<{
   changeMonth: (month: string) => void
   selectDay: (day: string) => void
   selectEvent: (event: MarketCalendarEvent | undefined) => void
+  /** 按当前时刻重读这个月（读者存完人工值之后用）：不置 `refreshing`，也不换等待态。 */
+  refreshMonth: () => void
   /** 关抽屉时清干净：详情是挂到 `document.body` 的整窗浮层，不跟着抽屉卸载。 */
   clear: () => void
 }>
@@ -103,6 +105,17 @@ export function useCalendarDrawerPosition(input: Readonly<{
     setPickedDay({ month: pendingEventKey.month, day: calendarDisplayDate(target.scheduledAt, timeZone) })
   }, [pendingEventKey, releases.state, releases.readMonth, releases.events, timeZone])
 
+  /**
+   * 重读回来一条**已经开着**的详情要换成新的那一条（Chief 2026-11-28 第 ④ 条）：`detailEvent` 是
+   * 打开那一刻存下的对象，月页重读之后它还是旧的——读者存完人工值回来，行上还是存之前的数。
+   * 只按 `eventKey` 换（身份不变）；这份月页里找不到它就保持原样：悄悄清掉等于替他关了抽屉。
+   */
+  useEffect(() => {
+    if (detailEvent === undefined || releases.state !== 'ready') return
+    const fresh = releases.events.find((event) => event.eventKey === detailEvent.eventKey)
+    if (fresh !== undefined && fresh !== detailEvent) setDetailEvent(fresh)
+  }, [detailEvent, releases.state, releases.events])
+
   return {
     month,
     releases,
@@ -113,6 +126,7 @@ export function useCalendarDrawerPosition(input: Readonly<{
     changeMonth: (next) => { setMonth(next); setPickedDay(undefined) },
     selectDay: (day) => setPickedDay({ month, day }),
     selectEvent: setDetailEvent,
+    refreshMonth: releases.refresh,
     clear: () => { setDetailEvent(undefined); setPendingEventKey(undefined) }
   }
 }

@@ -164,7 +164,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
   const nowInstant = now ?? fallbackNow
   const today = calendarDisplayDate(nowInstant, timeZone)
   // 月份、右列那一天、左缘的详情：都在 `useCalendarDrawerPosition` 里（含入口带定位与关抽屉清场）。
-  const { month, releases, selectedDay, dayWasPicked, dayEvents, detailEvent, changeMonth, selectDay, selectEvent, clear: clearPosition }
+  const { month, releases, selectedDay, dayWasPicked, dayEvents, detailEvent, changeMonth, selectDay, selectEvent, refreshMonth, clear: clearPosition }
     = useCalendarDrawerPosition({
       open,
       ...(openTarget === undefined ? {} : { openTarget }),
@@ -473,7 +473,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
       </div>
       {/* 事件详情 / 到期某一档的详情：同一只抽屉、同一层，机制在 `CalendarDayDetailLayers`。 */}
       <CalendarDayDetailLayers event={detailEvent} expiryCopy={expiryCopy} tierCopy={detailTier}
-        sources={releases.sources} text={calendarText}
+        sources={releases.sources} text={calendarText} onValueChanged={refreshMonth}
         onCloseEvent={() => selectEvent(undefined)} onCloseTier={() => setDetailTier(undefined)}
         returnFocusToTier={(tier) => dayListRef.current
           ?.querySelector<HTMLElement>(`[data-calendar-tier="${tier}"]`) ?? null} />

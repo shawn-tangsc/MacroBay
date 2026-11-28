@@ -308,8 +308,14 @@ export function isMarketCalendarEventSource(value: unknown): value is MarketCale
   return ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
     .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value)
 }
-/** 生效值来源：只许这两种取值，`updatedAt` 可选（没有覆盖时整块不出现）。 */
-function isMarketCalendarValueSources(value: unknown): boolean {
+/**
+ * 生效值来源：只许这两种取值，`updatedAt` 可选（没有覆盖时整块不出现）。
+ *
+ * 导出只为一件事：渲染层把整页事件重拼成自己的对象时（`marketEventOf`），这一块也要**透传**
+ * ——不导出就会在那一层再写一份闭集，两处定义迟早分叉（2026-11-28 指标抽屉少传这个字段，
+ * 读者存完值的行尾「· 人工」永远不出现）。
+ */
+export function isMarketCalendarValueSources(value: unknown): value is NonNullable<MarketCalendarEvent['valueSources']> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   const sides = ['source', 'manual']
