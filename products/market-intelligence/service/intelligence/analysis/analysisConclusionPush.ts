@@ -59,11 +59,22 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'signal-high-triggered',
     'signal-medium-triggered',
     /**
-     * 市场急动：与上面两个同样是「达门槛」，只是句子不同。漏掉它，这条线的分析永远不进结论推送，
-     * 而账本上看起来一切正常——`analysisConclusionPush` 按码判，不按触发键判。
+     * 市场状态的四条规则：与上面两个同样是「达门槛」，只是句子不同。漏掉任何一个，那条规则的
+     * 分析照跑、账本正常、时间轴也对，**但永远不进结论推送，而且不报错**——这个判定按码判，
+     * 不按触发键判（这个坑埋过两次，所以下面那张「不推」表与用例一起守着）。
      */
-    'market-state-sharp-move'
-  ] as readonly string[]
+    'market-state-sharp-move',
+    'market-state-range-break',
+    'market-state-reading-flip',
+    'market-state-no-match'
+  ] as readonly string[],
+  /**
+   * 明确**不进**结论推送的模块规则码，每条都要写理由。
+   *
+   * 存在的意义是让「决定不推」与「忘了决定」长得不一样：`queuedRuleReasonCodes` 里的码必须出现在
+   * 这里或上面的 `thresholdReasonCodes` 里，否则用例红。
+   */
+  excludedReasonCodes: [] as readonly Readonly<{ code: string; reason: string }>[]
 })
 
 /**

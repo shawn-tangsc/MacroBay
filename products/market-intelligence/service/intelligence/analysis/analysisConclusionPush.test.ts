@@ -6,6 +6,7 @@ import {
   buildAnalysisConclusionBody,
   cutAtSentenceEnd
 } from './analysisConclusionPush'
+import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
 /**
  * N12 判定层的三条判据（`02` 通知表）：**同向不推手机**、**配额上限**、**去重键不随 runId 变**。
@@ -143,5 +144,31 @@ describe('an unreadable signal widens nothing', () => {
       sentToday: { byBucket: 0, module: 0 }
     })
     expect(decision).toMatchObject({ phone: false, centerOnly: true })
+  })
+})
+
+/**
+ * 防复发守卫：模块规则码**每一个都要被决定过**「推 / 不推」。
+ *
+ * 同一个坑埋过两次——补 `market-state-sharp-move` 那次注释写得很清楚，可后面三条规则落地时没人
+ * 回头看这里，于是分析照跑、账本正常、推送里永远没有，而且不报错。所以这条用例不列码，它**枚举
+ * 规则码表**：新加一条模块规则码却没决定推不推，这里就红。
+ */
+describe('every module trigger code has a push decision', () => {
+  it('leaves nothing undecided', () => {
+    const decided = new Set([
+      ...analysisConclusionPushPolicy.thresholdReasonCodes,
+      ...analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)
+    ])
+    const undecided = signalAnalysisPolicy.queuedRuleReasonCodes
+      .map(entry => entry.code)
+      .filter(code => !decided.has(code))
+    expect(undecided).toEqual([])
+  })
+
+  it('makes every "do not push" entry say why, in its own words', () => {
+    for (const entry of analysisConclusionPushPolicy.excludedReasonCodes) {
+      expect(entry.reason.trim().length, `${entry.code} needs a reason`).toBeGreaterThan(8)
+    }
   })
 })

@@ -77,8 +77,9 @@ export const analysisModuleGates = Object.freeze({
    */
   'ust-rates': passThrough,
   /**
-   * 市场状态：闸门规则还停在 `01-market-state.md` 的待拍板表里（急动、突破、量能只作加分），
-   * 今天显式 pass-through。等那张表定稿，这一行就是要去替换的地方。
+   * 市场状态：**没有模块闸，也不该有**——它的一天 12 次落在预算层
+   * （`analysisBudgetPolicy.moduleQuotas['market-state'].daily`，由 `decideBudget` 的模块日那一档拒），
+   * 闸门只回答「该不该跑」。所以这一行保持 pass-through 是定论，不是「等拍板」。
    */
   'market-state': passThrough,
   /**
