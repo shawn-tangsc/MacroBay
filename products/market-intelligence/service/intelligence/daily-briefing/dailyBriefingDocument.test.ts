@@ -677,6 +677,33 @@ describe('daily briefing document', () => {
     expect(document.session).toBeUndefined()
   })
 
+  it('10Y 没有可读值时，那一格不挂孤立的利差（「较」会没有主语）', () => {
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        market: {
+          ...packet().market,
+          macroRates: {
+            state: 'available',
+            // 10Y 那一行在，但它的值不可用（`actual` 不是有限数 → `ratesRow` 判 unavailable），
+            // 而价差序列有值：旧写法会给这一格印出孤立的「较 2Y +121bp」。
+            readings: [
+              { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: Number.NaN, period: '2026-10-29' }
+            ],
+            spreads: [
+              { key: 'us10y-minus-us2y', actual: 121.4, previous: 118, period: '2026-10-29', window: [] }
+            ]
+          } as unknown as MacroRatesSnapshotView
+        }
+      }),
+      date: '2026-10-30'
+    })
+    const row = document.data.market.find((entry) => entry.id === 'us10y')!
+    expect(row.state).toBe('unavailable')
+    expect(row.value).toBeNull()
+    // 名字还在（缺口行照常显示），利差不出现——没有那个 4.92%，「较 2Y」就没有主语。
+    expect(row).not.toHaveProperty('spreadTo2yBp')
+  })
+
   it('今天开不开市进页头：三种日型各一句，没表就不出现', () => {
     const closed = buildDailyBriefingDocument({
       packet: packet({

@@ -539,7 +539,7 @@ export const dailyBriefingText = {
       cryptoOpen: 'crypto trades as usual',
       earlyClose: 'US markets close early today',
       earlyCloseAt: 'close {time} ET',
-      lateOpen: 'US markets open late today',
+      lateOpen: 'US market opens late today',
       namePart: ' ({name})'
     },
     rowCurrent: 'Current {value}',

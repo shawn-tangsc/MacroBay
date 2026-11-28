@@ -941,7 +941,7 @@ describe('今天开不开市（页头那一句）', () => {
     expect(earlyLine.textContent).toContain('US markets close early today')
     expect(earlyLine.textContent).toContain('close 13:00 ET')
     const late = await render(withSession({ dayType: 'late-open' }))
-    expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US markets open late today')
+    expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US market opens late today')
   })
 
   it('位置在报头之下、正文之前，且普通日子没有这一句', async () => {

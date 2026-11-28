@@ -261,12 +261,9 @@ function buildMarketRows(
     crossRow('index', 'dailyBriefing.row.index', cross, packet.asOf, { must: false, code: 'index-move' }, drawing('index')),
     macroRow('dxy', dxy?.synthetic ? 'dailyBriefing.row.dxySynthetic' : 'dailyBriefing.row.dxy', dxy, packet.asOf, 'fx-move', closures),
     macroRow('gold', 'dailyBriefing.row.gold', gold, packet.asOf, 'gold-move', closures),
-    ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move', closures,
-      // 价差只在这一天两条腿都有收盘时挂上去：`spread.period` 是它自己那条序列的观测日，
-      // 与 10Y 那一格不是同一天就宁可不印（并排的数必须能互减）。
-      termSpread !== undefined && tenYear !== undefined && termSpread.period === tenYear.period
-        ? normalize(Math.round(termSpread.actual))
-        : undefined),
+    withTenYearSpread(
+      ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move', closures),
+      tenYear, termSpread),
     ...(decompositionPaired
       ? [
           ratesRow('us10y-real', 'dailyBriefing.row.us10yReal', realTenYear, packet.asOf, 'yield-move', closures),
@@ -274,6 +271,26 @@ function buildMarketRows(
         ]
       : [])
   ]
+}
+
+/**
+ * 给 10Y 那一格挂上期限利差——**只有那一格真的印出一个数时才挂**。
+ *
+ * 「较 2Y +121bp」里那个「较」的主语是 10Y 那一格的值。值不可读（`unavailable`，含源缺席）时
+ * 还挂着利差，读者会读到一个凭空的比例：没有 4.92%，只有「较 2Y +121bp」。所以判据是
+ * 「这一行有可读值且不是陈旧值」——陈旧值的观测日和利差不是同一天，并排会被读者当成同一刻。
+ *
+ * 另外两条：价差必须与 10Y **同一观测日**（并排的数要能互减）；数值直接取利率契约的价差序列，
+ * 不在这里减两个数。
+ */
+function withTenYearSpread(
+  row: BriefingMarketRow,
+  tenYear: { period: string } | undefined,
+  termSpread: { actual: number; period: string } | undefined
+): BriefingMarketRow {
+  if (row.state !== 'available' || row.value === null) return row
+  if (termSpread === undefined || tenYear === undefined || termSpread.period !== tenYear.period) return row
+  return Object.freeze({ ...row, spreadTo2yBp: normalize(Math.round(termSpread.actual)) })
 }
 
 function crossRow(
@@ -409,9 +426,7 @@ function ratesRow(
   reading: { actual: number; previous?: number; period: string } | undefined,
   asOf: string,
   code: BriefingMateriality['reasonCode'],
-  closures: UsEquityTradingDayClosures | undefined,
-  /** 只有 `us10y` 会带：契约给的 10Y−2Y，整数 bp。 */
-  spreadTo2yBp?: number
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingMarketRow {
   if (!reading || !Number.isFinite(reading.actual)) {
     return gapRow(id, labelKey, 'query-failed', 'unavailable', null, 'trading-day', null)
@@ -440,7 +455,6 @@ function ratesRow(
     window: 'trading-day' as const,
     cadence: 'trading-day' as const,
     ...(priorSession ? { baselineAt: `${priorSession}T00:00:00.000Z` } : {}),
-    ...(spreadTo2yBp === undefined ? {} : { spreadTo2yBp }),
     observedAt
   })
 }
