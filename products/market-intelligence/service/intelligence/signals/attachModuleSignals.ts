@@ -5,6 +5,7 @@ import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
 import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'
 import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
 
 /**
@@ -61,12 +62,17 @@ export function attachModuleSignals(host: ModuleSignalHost & {
     })
   }
   // The legs that can answer a signal today, each an addition to this list rather than a second
-  // read of its own: the ETF leg reads the snapshot the capital-conditions card already draws.
+  // read of its own: the ETF and stablecoin legs read the snapshot the capital-conditions card
+  // already draws.
   const producers: ModuleSignalProducer[] = [
     createOpenInterestSignalQuery({ readHistory: input => host.queryOpenInterestHistory(input) }),
     // 费率的符号反转与持仓的强平是两条规则、两个模块；读的都是各自卡片已经画出来的那份数据。
     createFundingSignFlipSignalQuery({ readHistory: input => host.queryFundingRateHistory(input) }),
     createEtfFlowAnomalySignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
+    // 资金面（稳定币总量与净流）：与 ETF 那条读**同一份**资金面快照，判的是每天都有的日历日序列。
+    // 它不上卡片（今天的口径）：信号只走「信号 → 扫描 → 分析」，牌子仍是 ETF 那条的事；
+    // 读取口也复用同一个，所以卡片、提醒与这里不可能各画一个数。
+    createCapitalStablecoinSignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
     // The calendar's own trigger key stays the only one that spends a call; this leg exists so the
     // chip and the analysis name the same release the same way.
     createCalendarSignalQuery({
