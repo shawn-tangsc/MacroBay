@@ -35,16 +35,42 @@ export type StablecoinSeriesSummary = Readonly<{
   windows: readonly StablecoinWindowAmount[]
 }>
 
+/**
+ * 任意天数窗口的净流：**净流与百分比只有这一处实现**。
+ *
+ * 根数是 **N + 1**：N 日窗口要「窗口起点那一天」+ N 根柱，少一根就是缺席（不是 0，也不是 NaN）。
+ * 分母固定为**窗口起点那天的供给**，天数一视同仁——5 日与 30 日没有第二套算法。
+ *
+ * 为什么单独导出：有些规则要读的天数**不在卡片上**（资金面的方向翻转要 5 日累计）。
+ * 让它们调这里，比给 `STABLECOIN_WINDOWS` 加一档安全——加档会让卡片按天数取字段的那处
+ * 静默落进 30 日分支，凭空多出一格假读数。
+ */
+export function netFlowForWindow(
+  rows: readonly StablecoinSeriesRow[],
+  days: number
+): Readonly<{ days: number; netFlowUsd: number; percent: number; startTotalUsd: number }> | undefined {
+  if (!Number.isInteger(days) || days < 1) return undefined
+  const last = rows[rows.length - 1]
+  const start = rows[rows.length - 1 - days]
+  if (rows.length < days + 1 || !last || !start || !(start.totalUsd > 0)) return undefined
+  const netFlowUsd = last.totalUsd - start.totalUsd
+  return Object.freeze({
+    days,
+    netFlowUsd,
+    percent: netFlowUsd / start.totalUsd * 100,
+    startTotalUsd: start.totalUsd
+  })
+}
+
 export function summarizeStablecoinSeries(rows: readonly StablecoinSeriesRow[]): StablecoinSeriesSummary {
   const last = rows[rows.length - 1]
   if (!last) return { windows: [] }
   const windows: StablecoinWindowAmount[] = []
   for (const days of STABLECOIN_WINDOWS) {
-    // 窗口要 days 根柱 + 起点那一天：少一天就不算。
-    const start = rows[rows.length - 1 - days]
-    if (rows.length < days + 1 || !start || !(start.totalUsd > 0)) continue
-    const netFlowUsd = last.totalUsd - start.totalUsd
-    windows.push({ days, netFlowUsd, percent: netFlowUsd / start.totalUsd * 100 })
+    // 窗口要 days 根柱 + 起点那一天：少一天就不算（判据在 `netFlowForWindow` 里，只有一份）。
+    const flow = netFlowForWindow(rows, days)
+    if (flow === undefined) continue
+    windows.push({ days, netFlowUsd: flow.netFlowUsd, percent: flow.percent })
   }
   return { currentUsd: last.totalUsd, lastTradingDate: last.tradingDate, windows }
 }

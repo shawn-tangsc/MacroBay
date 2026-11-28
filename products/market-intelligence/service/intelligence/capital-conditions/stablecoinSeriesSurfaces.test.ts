@@ -123,6 +123,7 @@ describe('stablecoin readings on every surface', () => {
     const hits = execSync('grep -rl "summarizeStablecoinSeries" --include=*.ts --include=*.tsx products/ platform/ apps/', { encoding: 'utf8' })
       .trim().split('\n').filter(Boolean).map((path) => path.replace(/^\.\//, '').split('//').join('/'))
     expect(hits.sort()).toEqual([
+      'products/market-intelligence/contracts/stablecoinDailySeries.test.ts',
       'products/market-intelligence/contracts/stablecoinDailySeries.ts',
       'products/market-intelligence/desktop/features/industry/capital-conditions/capitalStablecoinSeries.test.ts',
       'products/market-intelligence/desktop/features/industry/capital-conditions/capitalStablecoinSeries.ts',
