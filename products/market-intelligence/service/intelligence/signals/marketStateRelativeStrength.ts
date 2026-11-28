@@ -29,6 +29,13 @@ export type RelativeStrengthCrossover = Readonly<{
   currentAhead: SharpMoveLeg
   /** 为什么会报这一条：第一名换人，还是 BTC↔ETH 那一对单独算。 */
   reason: 'leader-change' | 'btc-eth'
+  /**
+   * 这两条腿**这一拍**的 24 小时收益，原样带出（Chief 2026-11-28 定）。
+   *
+   * 通知正文要能直接说「ETH 超过 BTC」，带上这两个数就不必在读侧重算一份——重算就是第二份真值，
+   * 归一口径或窗口一改，两处必然对不上。
+   */
+  returns: Readonly<Partial<Record<SharpMoveLeg, number>>>
   /** 通知去重键：`对@拍桶`。同一拍同一对只有一条。 */
   dedupeKey: string
 }>
@@ -112,6 +119,10 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
       previousAhead: previousLeader,
       currentAhead: currentLeader,
       reason: 'leader-change' as const,
+      returns: Object.freeze({
+        [previousLeader]: tick.currentReturns[previousLeader]!,
+        [currentLeader]: tick.currentReturns[currentLeader]!
+      }),
       dedupeKey: key
     }))
   }
@@ -128,7 +139,9 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
       // 若这一翻同时也是第一名换人，上面那条已经记下了这个事实：不重复报。
       if (!byPair.has(key)) {
         byPair.set(key, Object.freeze({
-          a, b, previousAhead, currentAhead, reason: 'btc-eth' as const, dedupeKey: key
+          a, b, previousAhead, currentAhead, reason: 'btc-eth' as const,
+          returns: Object.freeze({ btc: tick.currentReturns.btc!, eth: tick.currentReturns.eth! }),
+          dedupeKey: key
         }))
       }
     }

@@ -155,6 +155,60 @@ export function readMarketStateTick(
 }
 
 /**
+ * 把两个读取函数接到真库与宏观序列上，得到一个**可以直接被挂载的**读一拍函数。
+ *
+ * 三个依赖都是外面已有的东西，这里不新建数据源：
+ *
+ * - `readStore`：跨资产存量（`crossAssetStore.queryAt`），窗口用 `asOfMs` 做知识时刻，所以
+ *   历史回看不会读到当时的未来。
+ * - `readMacroSeries`：宏观序列（`macroMarket.store.series`），美元与黄金两条腿的唯一来源。
+ * - `readIndexSource`：这一拍纳指走哪条腿，从面板快照里读出来（`indexSource`），不在这里重算。
+ *
+ * 两个读取函数都只认**正好落在那一刻**的读数：窗口读回来之后按时刻对齐，对不上就是缺口。
+ * 借用相邻那根会把「二十分钟动了」说成「十五分钟动了」，而读者看到的会是一个正常数字。
+ */
+export type MarketStateTickReaderDeps = Readonly<{
+  readStore: (input: Readonly<{ symbol: string; fromMs: number; toMs: number; asOfMs: number }>) => readonly ClosedBar[]
+  readMacroSeries: (seriesId: string, fromMs: number, toMs: number) => readonly Readonly<{ atMs: number; value: number }>[]
+  readIndexSource: (input: Readonly<{ asOf: string }>) => Promise<SharpMoveIndexSource> | SharpMoveIndexSource
+}>
+
+export function createMarketStateTickReader(
+  deps: MarketStateTickReaderDeps
+): (input: Readonly<{ asOf: string }>) => Promise<MarketStateTickReading> {
+  return async ({ asOf }) => {
+    const indexSource = await deps.readIndexSource({ asOf })
+    const asOfMs = Date.parse(asOf)
+    if (!Number.isFinite(asOfMs)) {
+      // 时刻读不出来就没有一个能去重、能放置的拍：交给规则按「窗口不连续」处置，不在这里猜。
+      const unplaceable = readMarketStateTick(
+        { asOf, tickBucketStart: asOf, previousTickBucketStart: null, indexSource },
+        { readClosedBar: () => undefined, readMacroValue: () => undefined }
+      )
+      return toMarketStateTickReading(unplaceable)
+    }
+    // 拍桶：扫描的 tick 起点。抖动不进键、也不进比较。
+    const tickBucketMs = Math.floor(asOfMs / analysisSchedulePolicy.tickIntervalMs) * analysisSchedulePolicy.tickIntervalMs
+    const closes = readMarketStateTick({
+      asOf,
+      tickBucketStart: new Date(tickBucketMs).toISOString(),
+      previousTickBucketStart: new Date(tickBucketMs - analysisSchedulePolicy.tickIntervalMs).toISOString(),
+      indexSource
+    }, {
+      // 窗口正好落在「收盘于 atMs 的那根 K」自己的 open..end 上；取回来再按结束时刻对齐。
+      readClosedBar: ({ symbol, atMs }) => deps.readStore({
+        symbol, fromMs: atMs - crossAssetPolicy.intervalMs, toMs: atMs, asOfMs
+      }).find(bar => bar.barEndMs === atMs),
+      // 宏观读数同理：只认正好在那一刻的那个点，不沿用上一个。
+      readMacroValue: ({ seriesId, atMs }) => deps.readMacroSeries(
+        seriesId, atMs - crossAssetPolicy.intervalMs, atMs
+      ).find(point => point.atMs === atMs)?.value
+    })
+    return toMarketStateTickReading(closes)
+  }
+}
+
+/**
  * 读取口的结果 → 规则层的输入。
  *
  * 本拍读到了、上一拍没读到：交给规则当 `previousClose: null`（它会说「上一拍这根缺」）；

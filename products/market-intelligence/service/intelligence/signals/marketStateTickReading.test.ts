@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
 import {
+  createMarketStateTickReader,
   readMarketStateTick,
   toMarketStateTickReading,
   type MarketStateTickReadDeps
@@ -242,6 +243,117 @@ describe('readMarketStateTick', () => {
     expect(empty.legs.index).toEqual({ current: { state: 'failed' }, previous: { state: 'failed' } })
     // 整拍都不是「读到了」：规则层给的是「窗口不连续」。
     expect(judged(empty).every(result => result.decision === 'window-discontinuous')).toBe(true)
+  })
+})
+
+describe('createMarketStateTickReader', () => {
+  const TICK_ASOF = '2026-11-28T01:15:00.183Z'
+  const TICK_BUCKET = '2026-11-28T01:15:00.000Z'
+  const PREVIOUS_BUCKET = '2026-11-28T01:00:00.000Z'
+
+  type StoreBar = Readonly<{ barOpenMs: number; barEndMs: number; close: string }>
+
+  function reader(options: Readonly<{
+    bars?: readonly (StoreBar & { symbol: string })[]
+    macro?: Readonly<Record<string, number>>
+    indexSource?: 'real' | 'proxy' | 'unavailable'
+    throwFor?: string
+    calls?: { store: { symbol: string; fromMs: number; toMs: number; asOfMs: number }[]; macro: { seriesId: string; fromMs: number; toMs: number }[] }
+  }> = {}) {
+    const bars = options.bars ?? []
+    return createMarketStateTickReader({
+      readStore: (input) => {
+        options.calls?.store.push(input)
+        if (options.throwFor === input.symbol) throw new Error('cross-asset-store-unavailable')
+        return bars
+          .filter(bar => bar.symbol === input.symbol && bar.barEndMs >= input.fromMs && bar.barEndMs <= input.toMs)
+          .map(bar => ({
+            symbol: bar.symbol as ClosedBar['symbol'],
+            barOpenMs: bar.barOpenMs,
+            barEndMs: bar.barEndMs,
+            open: bar.close, high: bar.close, low: bar.close, close: bar.close, volume: '1'
+          }))
+      },
+      readMacroSeries: (seriesId, fromMs, toMs) => {
+        options.calls?.macro.push({ seriesId, fromMs, toMs })
+        const value = options.macro?.[`${seriesId}@${new Date(toMs).toISOString()}`]
+        return value === undefined ? [] : [{ atMs: toMs, value }]
+      },
+      readIndexSource: async () => options.indexSource ?? 'proxy'
+    })
+  }
+
+  const barEnding = (symbol: string, endIso: string, close: string): StoreBar & { symbol: string } => ({
+    symbol, barOpenMs: Date.parse(endIso) - 300_000, barEndMs: Date.parse(endIso), close
+  })
+
+  it('anchors the tick on the tick bucket and asks the store for exactly the bar closing there', async () => {
+    const calls = { store: [] as { symbol: string; fromMs: number; toMs: number; asOfMs: number }[], macro: [] as { seriesId: string; fromMs: number; toMs: number }[] }
+    const readTick = reader({
+      // 本拍与上一拍各一根，其余腿故意不给：只验窗口与对齐。
+      bars: [
+        barEnding('BTCUSDT', TICK_BUCKET, '101.5'),
+        barEnding('BTCUSDT', PREVIOUS_BUCKET, '100')
+      ],
+      calls
+    })
+    const reading = await readTick({ asOf: TICK_ASOF })
+    expect(reading.tickBucketStart).toBe(TICK_BUCKET)
+    expect(reading.previousTickBucketStart).toBe(PREVIOUS_BUCKET)
+    // 读的是「收盘在这个拍桶的那一刻」的那根，窗口正好落在它自己的 open..end 上。
+    expect(calls.store).toContainEqual({
+      symbol: 'BTCUSDT', fromMs: Date.parse(TICK_BUCKET) - 300_000, toMs: Date.parse(TICK_BUCKET), asOfMs: Date.parse(TICK_ASOF)
+    })
+    expect(reading.legs.btc).toEqual({ close: 101.5, previousClose: 100 })
+  })
+
+  it('does not borrow a bar that merely brackets the instant', async () => {
+    // 只有「开盘在拍桶那一刻、收盘在下一拍」的那根，和「早一拍收盘」的那根：
+    // 拿前一根顶上来就是把 20 分钟的变动说成 15 分钟。
+    const readTick = reader({
+      bars: [
+        { symbol: 'BTCUSDT', barOpenMs: Date.parse(TICK_BUCKET), barEndMs: Date.parse(TICK_BUCKET) + 300_000, close: '102' },
+        barEnding('BTCUSDT', '2026-11-28T01:10:00.000Z', '101.4'),
+        barEnding('BTCUSDT', PREVIOUS_BUCKET, '100')
+      ]
+    })
+    const reading = await readTick({ asOf: TICK_ASOF })
+    expect(reading.legs.btc).toBeUndefined()
+  })
+
+  it('passes the index source from the snapshot through to the reading', async () => {
+    const readTick = reader({ indexSource: 'real' })
+    const reading = await readTick({ asOf: TICK_ASOF })
+    expect(reading.indexSource).toBe('real')
+    expect(reading.legs.index).toBeUndefined()
+  })
+
+  it('takes the dollar from the licensed series first and only then from the basket', async () => {
+    const both = await reader({
+      macro: { [`dxy-real@${TICK_BUCKET}`]: 100, [`dxy-real@${PREVIOUS_BUCKET}`]: 100, [`dxy-synthetic@${TICK_BUCKET}`]: 200 }
+    })({ asOf: TICK_ASOF })
+    expect(both.legs.dxy).toEqual({ close: 100, previousClose: 100 })
+
+    const fallback = await reader({ macro: { [`dxy-synthetic@${TICK_BUCKET}`]: 200, [`dxy-synthetic@${PREVIOUS_BUCKET}`]: 200 } })({ asOf: TICK_ASOF })
+    expect(fallback.legs.dxy).toEqual({ close: 200, previousClose: 200 })
+  })
+
+  it('keeps a throwing store local to the one leg it was reading', async () => {
+    const readTick = reader({
+      bars: [barEnding('BTCUSDT', TICK_BUCKET, '101.5'), barEnding('BTCUSDT', PREVIOUS_BUCKET, '100')],
+      throwFor: 'ETHUSDT'
+    })
+    const reading = await readTick({ asOf: TICK_ASOF })
+    expect(reading.legs.btc).toEqual({ close: 101.5, previousClose: 100 })
+    // 读失败的那条腿不出现（规则说读不到），其余腿不受牵连。
+    expect(reading.legs.eth).toBeUndefined()
+  })
+
+  it('returns a reading with nothing in it when this tick has no data at all', async () => {
+    const reading = await reader({})({ asOf: TICK_ASOF })
+    expect(reading.legs).toEqual({})
+    // 空读数不是「没动」：生产者会把它说成读不到，而不是安静。
+    expect(sharpMoveSignals(reading)).toHaveLength(5)
   })
 })
 

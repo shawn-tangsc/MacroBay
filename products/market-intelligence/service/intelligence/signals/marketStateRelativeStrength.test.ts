@@ -49,6 +49,15 @@ describe('relativeStrengthCrossovers', () => {
     expect(crossovers[0]!.dedupeKey).toBe('btc-gold@2026-11-28T01:15:00.000Z')
   })
 
+  it('carries both legs own 24h returns, so the notification never recomputes them', () => {
+    const [crossover] = relativeStrengthCrossovers(tick(
+      { btc: 1.5, gold: 0.9 },
+      { btc: 0.9, gold: 1.5 }
+    ))
+    // 正文说「BTC 超过黄金」时，两个数就是判据用的那两个，不是读侧另算一遍。
+    expect(crossover!.returns).toEqual({ btc: 1.5, gold: 0.9 })
+  })
+
   it('reports the swap back as another crossover, with a key of its own tick', () => {
     const there = relativeStrengthCrossovers(tick({ btc: 1.5, gold: 0.9 }, { btc: 0.9, gold: 1.5 }))
     const back = relativeStrengthCrossovers(tick(
