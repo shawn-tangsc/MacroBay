@@ -58,6 +58,52 @@ export const analysisProfilesByCategory = Object.freeze({
 export type AnalysisProfileCategory = keyof typeof analysisProfilesByCategory
 
 /**
+ * 路由键＝**模块 id**（Chief 2026-11-28 定），不用分类档。
+ *
+ * 分类档是给读者看的标签：一个标签可以含两条腿（「资金面」档里既有稳定币也有 ETF 净流），
+ * 拿标签做路由，一遇到「一个标签两套导读」就得往表里塞第二套键。模块 id 本来就是闭集、
+ * 只会增不会混，`capital` 与 `etf-flows` 天然分开。
+ *
+ * 这张表的键集合必须**等于**模块 id 闭集：少一个那条线没有导读，多一个就是死键——
+ * 两个方向都由 `analysisProfiles.test.ts` 钉住。
+ */
+export const analysisProfilesByModuleId = Object.freeze({
+  'market-state': { id: '01-market-state@1', file: '01-market-state.md', object: 'coin' as const },
+  'ust-rates': { id: '02-ust-rates-policy-path@1', file: '02-ust-rates-policy-path.md', object: 'event' as const },
+  'fear-greed': { id: '03-fear-greed@1', file: '03-fear-greed.md', object: 'coin' as const },
+  capital: { id: '04-capital@1', file: '04-capital.md', object: 'coin' as const },
+  'etf-flows': { id: '05-etf-flows@1', file: '05-etf-flows.md', object: 'coin' as const },
+  'open-interest': { id: '06-positioning@1', file: '06-positioning.md', object: 'coin' as const },
+  'funding-rate': { id: '06-positioning@1', file: '06-positioning.md', object: 'coin' as const },
+  'news-sentiment': { id: '07-news-sentiment@1', file: '07-news-sentiment.md', object: 'narrative' as const },
+  'macro-calendar': { id: '08-macro-calendar@1', file: '08-macro-calendar.md', object: 'event' as const }
+})
+
+/** 非模块触发（定时盘口、读者重跑）按分类档取导读；它们没有模块 id。 */
+export const analysisProfilesByNonModuleCategory = Object.freeze({
+  scheduledOpen: analysisProfilesByCategory.scheduledOpen,
+  readerRerun: analysisProfilesByCategory.readerRerun
+})
+
+/**
+ * 本次运行的导读档：先认模块 id，再认非模块触发方式，都不认就是「没有导读」。
+ *
+ * 返回 `undefined` 时按骨架给最小结论——**不许**退回某一份具体 profile：那会把这条结论说成
+ * 另一条线跑的（来源未知的最坏形态不是没导读，是导读指错了线）。
+ */
+export function analysisProfileForRun(input: Readonly<{ moduleId?: string; category?: string }>): AnalysisProfile | undefined {
+  if (input.moduleId !== undefined) {
+    const byModule = (analysisProfilesByModuleId as Readonly<Record<string, AnalysisProfile | undefined>>)[input.moduleId]
+    if (byModule !== undefined) return byModule
+  }
+  if (input.category !== undefined) {
+    const byCategory = (analysisProfilesByNonModuleCategory as Readonly<Record<string, AnalysisProfile | undefined>>)[input.category]
+    if (byCategory !== undefined) return byCategory
+  }
+  return undefined
+}
+
+/**
  * 分类档 → profile。认不出的分类返回 `undefined`：调用方按骨架给最小结论，
  * **不许**退回某一份具体 profile——那会把这条结论说成另一条线跑的。
  */

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { analysisProfilesByCategory, analysisProfileOf, listAnalysisProfiles } from '../../../contracts/analysisProfiles'
+import {
+  analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles
+} from '../../../contracts/analysisProfiles'
+import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
 
 /**
@@ -51,5 +54,33 @@ describe('trigger category → analysis profile', () => {
       if (category === 'unknown') continue
       expect(categoriesWithProfile, key).toContain(category)
     }
+  })
+})
+
+/**
+ * 路由键是**模块 id**（Chief 2026-11-28 定）：分类档只给「触发来源」那一行显示。
+ *
+ * 这条守卫钉两个方向：模块 id 闭集里有一个没登记 → 那条线永远拿不到导读（而界面上标签照旧显示，
+ * 没人会发现）；表里多出一个闭集里没有的键 → 那是一份谁也走不到的死档。
+ */
+describe('module id → analysis profile', () => {
+  it('covers the module id closed set exactly, both directions', () => {
+    const fromPolicy = moduleSignalPolicy.modules
+    expect(fromPolicy.length).toBeGreaterThan(0)
+    expect(Object.keys(analysisProfilesByModuleId).sort()).toEqual([...fromPolicy].sort())
+  })
+
+  it('routes two legs of the same reader label to two different profiles', () => {
+    // 「资金面」这个标签下两条腿：稳定币与 ETF 净流。按模块 id 分得开，按分类档分不开。
+    expect(analysisProfileForRun({ moduleId: 'capital' })!.file).toBe('04-capital.md')
+    expect(analysisProfileForRun({ moduleId: 'etf-flows' })!.file).toBe('05-etf-flows.md')
+  })
+
+  it('falls back to nothing for an unknown module, and never to some other line profile', () => {
+    expect(analysisProfileForRun({ moduleId: 'not-a-module' })).toBeUndefined()
+    expect(analysisProfileForRun({})).toBeUndefined()
+    // 非模块触发仍按触发方式取档。
+    expect(analysisProfileForRun({ category: 'scheduledOpen' })!.file).toBe('09-session-open.md')
+    expect(analysisProfileForRun({ category: 'unknown' })).toBeUndefined()
   })
 })
