@@ -60,7 +60,7 @@ function sqliteCodeOf(error: unknown): string | undefined {
  * 值来源集合列：JSON 数组。坏形状按空处理会被当成「旧行」而保留原 coverage——那是一种静默降级，
  * 所以这里**上抛**（与 values_json 同一档：结构坏了就是读不了）。
  */
-function readProviderSet(raw: unknown): readonly string[] {
+export function readValueSourceProviders(raw: unknown): readonly string[] {
   if (raw === null || raw === undefined) return []
   if (typeof raw !== 'string') throw new StandardProjectionReadError('shape', { countryCode: '', metricKey: '', periodKey: '' })
   let parsed: unknown
@@ -86,6 +86,21 @@ export type StandardProjection = Readonly<{
 }>
 
 /** 按「国家（两位）+ 码 + 期次」查标准行；查不到返回 `undefined`（不是抛错：没有是常态）。 */
+/**
+ * **「市场 · 未验证」的判据，只有这一处**（界面设计 2026-11-28：同一份事实有两条读取路径——
+ * 市场观测投影与日历页当日列表——两处各写一次，就是标记随采集顺序翻转的成因）。
+ *
+ * 规则：集合为空（旧行还没回填）→ 用调用方给的 `fallback`；集合非空且全是官方源 → `available`；
+ * 否则 `observed-unverified`。**粘性**：集合只增不减，所以市场源写过值就永不回到「已核验」。
+ */
+export function coverageForValueSources(
+  providers: readonly string[],
+  fallback: 'available' | 'observed-unverified'
+): 'available' | 'observed-unverified' {
+  if (providers.length === 0) return fallback
+  return providers.every((providerId) => officialFeedIdOf(providerId) !== undefined) ? 'available' : 'observed-unverified'
+}
+
 export type StandardProjectionLookup = (input: Readonly<{
   countryCode: string
   metricKey: string
@@ -164,9 +179,7 @@ function withStandardValues(
      * 为什么不能只读单值：值是 `json_patch` 合并写进去的，官方后写一次就把 `source_provider_id`
      * 盖成官方，可之前市场写的那几个数还在这一行里——标记于是随采集顺序翻转。
      */
-    coverage: standard.valueSourceProviders.length === 0
-      ? event.coverage
-      : standard.valueSourceProviders.every((providerId) => officialFeedIdOf(providerId) !== undefined) ? 'available' : 'observed-unverified',
+    coverage: coverageForValueSources(standard.valueSourceProviders, event.coverage),
     ...(resolved.valueSources === undefined ? {} : { valueSources: resolved.valueSources })
   }
 }
@@ -209,6 +222,6 @@ export function readStandardProjectionFrom(
     consensus: shown('consensus'),
     sourceObservedAt: row.observed_at,
     // 空字符串／缺列都当「认不出是谁写的」：不冒充官方。
-    valueSourceProviders: readProviderSet(row.value_source_providers)
+    valueSourceProviders: readValueSourceProviders(row.value_source_providers)
   }
 }

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { StandardMonthRow } from './marketCalendarStandardMonthRead'
 import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
+import { coverageForValueSources } from './0xrouter-calendar/marketCalendarStandardProjection'
 import { marketCalendarCountryNames } from './marketCalendarDisplayNameTables'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings'
@@ -127,8 +128,13 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     ...(sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) }) === undefined
       ? {} : { sourceFeedId: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })! }),
     sourceObservedAt: row.observedAt,
-    // **官方行不贴「未核验」**：它本身就是核验过的来源。判据只有一处——feed id 是不是官方那三条。
-    coverage: officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' as const : 'available' as const,
+    /**
+     * **与市场观测投影同一个判据**（`coverageForValueSources`）：集合非空就按集合判；集合为空
+     * （旧行还没回填）才退回这一行的单值——单值是 last-write-wins，只作为没有集合时的兜底，
+     * 不在这里再写一遍「任一非官方 → 未验证」的规则。
+     */
+    coverage: coverageForValueSources(row.valueSourceProviders,
+      officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' : 'available'),
     timePrecision: row.timePrecision, releaseStatus: row.status, rowKind: row.rowKind,
     // **指标层级**（用户 2026-11-17）：只有规范码行才有层级；普通指标没有这一段，详情整行不显示。
     // 名字与词表序由层级表给，这里只负责搬过去——渲染层不拼、不数点号。

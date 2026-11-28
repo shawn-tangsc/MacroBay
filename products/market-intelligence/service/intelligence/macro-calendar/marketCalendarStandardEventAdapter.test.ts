@@ -179,6 +179,8 @@ describe('coverage 按来源分流（官方 available / 数据商 observed-unver
     scheduledDate: '2026-11-10', scheduledAt: '2026-11-10T13:30:00.000Z', timePrecision: 'minute' as const,
     rowKind: 'release' as const, status: 'published' as const, identityKind: 'code' as const,
     sourceProviderId, sourceEventId: 'e-1', observedAt: '2026-11-10T13:31:00.000Z',
+    // 这一组用例钉的是「单值兜底」：空集合时按 `sourceProviderId` 判（与回填前的老行同形）。
+    valueSourceProviders: [] as readonly string[],
     values: {} as Record<string, string>
   })
   const context = { locale: 'zh' as const, resolveTitle: () => 'CPI 年率' }

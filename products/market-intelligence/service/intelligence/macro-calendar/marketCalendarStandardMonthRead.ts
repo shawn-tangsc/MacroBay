@@ -4,6 +4,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 
 import { calendarStandardTablePolicy, type CalendarIdentityKind, type CalendarReleaseStatus }
   from './marketCalendarStandardTable'
+import { readValueSourceProviders } from './0xrouter-calendar/marketCalendarStandardProjection'
 
 /**
  * **读取侧的唯一入口**：一个月的日历行，从标准表读。
@@ -53,6 +54,11 @@ export type StandardMonthRow = Readonly<{
    */
   seriesId?: string
   sourceProviderId: string
+  /**
+   * 这一行的值被**哪些来源写过值**（append-only 并集）。标记按集合判，与市场观测投影同一处实现
+   * （`coverageForValueSources`）——两条路径各写一次，就是标记随采集顺序翻转的成因。
+   */
+  valueSourceProviders: readonly string[]
   sourceEventId: string
   observedAt: string
   /** 值：键是 `actual` / `previous` / `consensus`；空对象＝没有值。 */
@@ -86,7 +92,7 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     : calendarStandardTablePolicy.releasesView
   const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date,
     scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label, source_label_en, series_id, importance_grade, event_type, release_count, release_dates_json,
-    source_provider_id, source_event_id, observed_at, values_json
+    source_provider_id, source_event_id, observed_at, values_json, value_source_providers
     from ${source}
     where scheduled_date >= ? and scheduled_date < ?
     order by scheduled_date, scheduled_at, metric_key
@@ -114,6 +120,8 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     ...(row.series_id === null || row.series_id === undefined || String(row.series_id).trim() === ''
       ? {} : { seriesId: String(row.series_id) }),
     sourceProviderId: String(row.source_provider_id), sourceEventId: String(row.source_event_id),
+    // 坏 JSON 与 `values_json` 同档：上抛，不静默降级成「没有集合」。
+    valueSourceProviders: readValueSourceProviders(row.value_source_providers),
     observedAt: String(row.observed_at),
     values: JSON.parse(String(row.values_json)) as Record<string, string>,
     // 我们判的档；**没有就不出这个字段**（未分级 ≠ 低，也不拿源给的档顶）。
