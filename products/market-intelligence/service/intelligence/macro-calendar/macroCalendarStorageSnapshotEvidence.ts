@@ -36,11 +36,12 @@ export const calendarSnapshotEvidencePolicy = Object.freeze({
   // 25 = R46 的按档到期表（`mi_options_expiry_days` + `mi_options_expiry_rounds`）、
   // 26 = 同一张表的原地重建（旧形状 `call_share/put_share` → `open_interest_calls/puts`，2026-11-26 P0）。
   // 27 = 标准表加一列 `value_source_providers`（值来源集合，标记粘性的判据；架构师 2026-11-28）。
+  // 28 = 该列的订正补跑（带 consensus 的行追加 'unattributed'，幂等；界面设计 2026-11-28）。
   //
   // **新增建表迁移必须同步这一行**（2026-11-26 实际事故）：24 落了却没登记，`schema-invalid` 让
   // 这条路径的 30 条用例整片红；症状看着像「别人的红」，其实只要 `migrateMacroCalendarSchema`
   // 多跑一条 DDL 就会这样。改 schema 的人顺手改这里。
-  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27], hashPattern: /^[a-f0-9]{64}$/,
+  migrationVersions: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 22, 23, 24, 25, 26, 27, 28], hashPattern: /^[a-f0-9]{64}$/,
   canonicalMarketProvider: '0xrouter', archiveMarketProvider: 'macro-calendar-0xrouter'
 })
 export type SnapshotFailureCode = 'schema-invalid' | 'evidence-invalid' | 'evidence-unresolved' | 'capacity' | 'path-invalid' | 'bundle-invalid' | 'incomplete' | 'io-failure'

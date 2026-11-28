@@ -169,6 +169,11 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
      * 新库第一次打开就有这一行，不需要等一次写入。
      */
     execute('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
+    /**
+     * **v28：值来源集合的订正补跑**（带 consensus 的行追加 `'unattributed'`）。
+     * 数据订正本体在 `marketCalendarStandardSchema`（它才知道列在不在），版本号仍戳在这里。
+     */
+    execute('insert or ignore into mi_macro_calendar_migrations(version) values (28)')
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }

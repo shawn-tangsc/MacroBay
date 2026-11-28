@@ -234,6 +234,28 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
         else json_array(source_provider_id) end
       where (value_source_providers is null or value_source_providers = '[]') and source_provider_id is not null`)
   }
+  /**
+   * **迁移 28：把订正补到「已经跑过 v27」的库上**（界面设计 2026-11-28 查出的真缺陷）。
+   *
+   * v27 的回填整段包在「列不存在」里。`c5681ce30` 先落过一次单值回填，于是凡是在那之后打开过库的
+   * 环境，列已经存在 → 整段跳过 → 带 consensus 的老行仍是单元素，两面继续显示「已核验」
+   * （只是两面错得一致）。两笔相隔 8 分钟，中途只要起过应用就会中这一档。
+   *
+   * 所以这步**不按列有无判**，而按证据判、并且是幂等数据订正：
+   * `values_json` 有非空 consensus（官方三源不产 consensus → 必有市场源写过值）
+   * 且集合长度为 1（还没补过）→ 追加 `'unattributed'`。append-only，与写侧同一套并集语义，
+   * 重复跑不增生（补过之后长度是 2，不再命中）。
+   */
+  if (columns.some((column) => column.name === 'value_source_providers')) {
+    database.exec(`update ${eventsTable}
+      set value_source_providers = json_insert(value_source_providers, '$[#]', 'unattributed')
+      where json_valid(values_json)
+        and json_extract(values_json, '$.consensus') is not null
+        and trim(cast(json_extract(values_json, '$.consensus') as text)) <> ''
+        and json_valid(value_source_providers)
+        and json_array_length(value_source_providers) = 1
+        and instr(value_source_providers, '"unattributed"') = 0`)
+  }
   // 存量回填一次：老行的 value_state 是空的，空着会让视图把它们当「没值」折掉。
   database.exec(`update ${eventsTable}
     set value_state = case when values_json = '{}' then 'missing' else 'present' end

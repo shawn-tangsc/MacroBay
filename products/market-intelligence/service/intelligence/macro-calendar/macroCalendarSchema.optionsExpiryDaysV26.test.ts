@@ -75,8 +75,8 @@ describe('migration 26: rebuild the per-period expiry table in place', () => {
         .map((row) => row.name)
       expect(indexes).toEqual(expect.arrayContaining(['idx_mi_options_expiry_days_round', 'idx_mi_options_expiry_days_day']))
       // 版本号签到 26，且这一版只跑一次。
-      // v27（标准表的值来源集合列）之后，最高版本是 27——这条断言只钉「本文件的迁移确实落到了账本」。
-      expect(storage.database.prepare('select max(version) v from mi_macro_calendar_migrations').get()).toEqual({ v: 27 })
+      // v27（值来源集合列）、v28（该列的订正补跑）之后，最高版本是 28——这条断言只钉「本文件的迁移确实落到了账本」。
+      expect(storage.database.prepare('select max(version) v from mi_macro_calendar_migrations').get()).toEqual({ v: 28 })
     } finally { storage.close() }
   })
 
