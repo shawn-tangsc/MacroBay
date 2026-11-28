@@ -35,12 +35,27 @@ export const marketCalendarAnalysisDuePolicy = Object.freeze({
 
 const table = 'mi_market_calendar_analysis_due'
 
+/**
+ * **判定时用的门槛**（Chief 2026-11-28）：只放数字，枚举不进这里。
+ *
+ * 为什么必须随行走：显示「超过 0.2pp」时读不到判定那一刻的常量——代码里的门槛明天可能改成
+ * 0.3，昨天那行就会被今天的门槛解释（prints today's answer under yesterday's row）。
+ * 两个口径各一对数：百分比按百分点（pp），裸数按相对比例（fraction，与 policy 里那个 0.05 同一口径）。
+ */
+export const marketCalendarAnalysisTriggerBasisKeys = [
+  'thresholdPp', 'observedPp', 'thresholdRelativeFraction', 'observedRelativeFraction'
+] as const
+export type MarketCalendarAnalysisTriggerBasis =
+  Partial<Readonly<Record<typeof marketCalendarAnalysisTriggerBasisKeys[number], number>>>
+
 export type MarketCalendarAnalysisDueRow = Readonly<{
   releaseKey: string
   phase: MarketCalendarAnalysisPhase
   dueAt: string
   status: MarketCalendarAnalysisDueStatus
   skipReason?: MarketCalendarAnalysisSkipReason
+  /** 判定那一刻用的门槛与读数；没有门槛可比（一级发布、FOMC）时缺席。 */
+  triggerBasis?: MarketCalendarAnalysisTriggerBasis
 }>
 
 const createTableSql = `CREATE TABLE IF NOT EXISTS ${table} (
@@ -49,6 +64,7 @@ const createTableSql = `CREATE TABLE IF NOT EXISTS ${table} (
   due_at TEXT NOT NULL,
   status TEXT NOT NULL,
   skip_reason TEXT,
+  trigger_basis_json TEXT,
   PRIMARY KEY (release_key, phase)
 )`
 
@@ -120,6 +136,12 @@ export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
   const ensure = () => {
     if (prepared) return
     database.exec(createTableSql)
+    // 老库（本列上线前的五列版本）补一列：可空、幂等，不动任何已有行。
+    const columns = database.prepare(`select name from pragma_table_info('${table}')`).all() as unknown as
+      ReadonlyArray<{ name: string }>
+    if (!columns.some((column) => column.name === 'trigger_basis_json')) {
+      database.exec(`alter table ${table} add column trigger_basis_json text`)
+    }
     prepared = true
   }
 
@@ -132,12 +154,16 @@ export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
       releaseKey: string
       /** 发布时刻（ISO）。两行都由它算出来。 */
       releasedAt: string
+      /** 判定时用的门槛与读数；只放数字，塞别的进来抛错。 */
+      triggerBasis?: MarketCalendarAnalysisTriggerBasis
     }>): readonly MarketCalendarAnalysisDueRow[] {
       ensure()
       const releaseMs = Date.parse(input.releasedAt)
       if (Number.isNaN(releaseMs)) throw new Error('market-calendar-analysis-due:invalid-release-time')
+      const triggerBasisJson = encodeTriggerBasis(input.triggerBasis)
       const statement = database.prepare(
-        `INSERT OR IGNORE INTO ${table} (release_key, phase, due_at, status) VALUES (?, ?, ?, 'pending')`
+        `INSERT OR IGNORE INTO ${table} (release_key, phase, due_at, status, trigger_basis_json)
+         VALUES (?, ?, ?, 'pending', ?)`
       )
       const rows: MarketCalendarAnalysisDueRow[] = []
       for (const phase of marketCalendarAnalysisPhases) {
@@ -145,8 +171,11 @@ export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
           ? marketCalendarAnalysisDuePolicy.initialDelayFromReleaseMs
           : marketCalendarAnalysisDuePolicy.reviewDelayFromReleaseMs
         const dueAt = new Date(releaseMs + delay).toISOString()
-        statement.run(input.releaseKey, phase, dueAt)
-        rows.push({ releaseKey: input.releaseKey, phase, dueAt, status: 'pending' })
+        statement.run(input.releaseKey, phase, dueAt, triggerBasisJson)
+        rows.push({
+          releaseKey: input.releaseKey, phase, dueAt, status: 'pending',
+          ...(input.triggerBasis === undefined ? {} : { triggerBasis: input.triggerBasis })
+        })
       }
       return rows
     },
@@ -155,7 +184,8 @@ export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
     read(releaseKey: string, phase: MarketCalendarAnalysisPhase): MarketCalendarAnalysisDueRow | undefined {
       ensure()
       const row = database.prepare(
-        `SELECT release_key, phase, due_at, status, skip_reason FROM ${table} WHERE release_key = ? AND phase = ?`
+        `SELECT release_key, phase, due_at, status, skip_reason, trigger_basis_json FROM ${table}
+         WHERE release_key = ? AND phase = ?`
       ).get(releaseKey, phase) as Record<string, unknown> | undefined
       return row === undefined ? undefined : toRecord(row)
     },
@@ -164,7 +194,7 @@ export function createMarketCalendarAnalysisDueTable(database: DatabaseSync) {
     listOpen(limit = 50): readonly MarketCalendarAnalysisDueRow[] {
       ensure()
       const rows = database.prepare(
-        `SELECT release_key, phase, due_at, status, skip_reason FROM ${table}
+        `SELECT release_key, phase, due_at, status, skip_reason, trigger_basis_json FROM ${table}
          WHERE status IN ('pending', 'queued') ORDER BY due_at ASC LIMIT ?`
       ).all(limit) as unknown as Array<Record<string, unknown>>
       return rows.map(toRecord)
@@ -199,11 +229,40 @@ function toRecord(row: Record<string, unknown>): MarketCalendarAnalysisDueRow {
   const skipReason = row.skip_reason === null || row.skip_reason === undefined
     ? undefined
     : String(row.skip_reason) as MarketCalendarAnalysisSkipReason
+  const triggerBasis = decodeTriggerBasis(row.trigger_basis_json)
   return {
     releaseKey: String(row.release_key),
     phase: String(row.phase) as MarketCalendarAnalysisPhase,
     dueAt: String(row.due_at),
     status,
-    ...(skipReason === undefined ? {} : { skipReason })
+    ...(skipReason === undefined ? {} : { skipReason }),
+    ...(triggerBasis === undefined ? {} : { triggerBasis })
   }
+}
+
+/** 只接受闭集里的、有限数字；一个字符串进来就是「写了枚举」，当场抛错而不是悄悄丢掉。 */
+function encodeTriggerBasis(basis: MarketCalendarAnalysisTriggerBasis | undefined): string | null {
+  if (basis === undefined) return null
+  const entries: Array<[string, number]> = []
+  for (const [key, value] of Object.entries(basis)) {
+    if (!marketCalendarAnalysisTriggerBasisKeys.includes(key as never)) {
+      throw new Error(`market-calendar-analysis-trigger-basis:unknown-key:${key}`)
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error(`market-calendar-analysis-trigger-basis:not-a-number:${key}`)
+    }
+    entries.push([key, value])
+  }
+  return entries.length === 0 ? null : JSON.stringify(Object.fromEntries(entries))
+}
+
+function decodeTriggerBasis(value: unknown): MarketCalendarAnalysisTriggerBasis | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>
+    const entries = Object.entries(parsed).filter((entry): entry is [string, number] =>
+      marketCalendarAnalysisTriggerBasisKeys.includes(entry[0] as never)
+      && typeof entry[1] === 'number' && Number.isFinite(entry[1]))
+    return entries.length === 0 ? undefined : Object.fromEntries(entries)
+  } catch { return undefined }
 }

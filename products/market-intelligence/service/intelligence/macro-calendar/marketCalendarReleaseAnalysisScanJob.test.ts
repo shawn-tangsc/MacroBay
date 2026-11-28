@@ -74,6 +74,18 @@ describe('日历发布分析的到点扫描', () => {
     expect(summary.waiting).toBeGreaterThanOrEqual(1)
   })
 
+  it('行上的触发门槛数字跟着车走到入队那一跳', async () => {
+    const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
+    table.insertRelease({
+      releaseKey, releasedAt: '2026-11-27T13:00:00.000Z',
+      triggerBasis: { thresholdPp: 0.2, observedPp: 2.1 }
+    })
+    const initial = table.read(releaseKey, 'initial')!
+    const enqueue = vi.fn(async () => 'queued' as const)
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ triggerBasis: { thresholdPp: 0.2, observedPp: 2.1 } }))
+  })
+
   it('表空时不入队也不报错', async () => {
     const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
     const enqueue = vi.fn(async () => 'queued' as const)

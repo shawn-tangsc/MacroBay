@@ -162,6 +162,38 @@ describe('发布落地时写待跑表', () => {
     expect(dueRows(database)).toHaveLength(0)
   })
 
+  /**
+   * 判定那一刻用的门槛，必须随行走（Chief 2026-11-28）：显示时读不到代码里今天的常量，
+   * 否则昨天的行会被今天的门槛解释。一级发布没有门槛可比，就不带这组数。
+   */
+  it('偏离过线的那一场把门槛与读数一起记进待跑行', () => {
+    const database = setup([row({ metricKey: 'US.ISM_MANUFACTURING.SA.LEVEL', actual: '46.0', consensus: '50.0' })])
+    scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' })
+    const stored = database.prepare(
+      "select json_extract(trigger_basis_json, '$.thresholdRelativeFraction') t, json_extract(trigger_basis_json, '$.observedRelativeFraction') o from mi_market_calendar_analysis_due limit 1"
+    ).get() as { t: number; o: number }
+    expect(stored.t).toBeCloseTo(0.05, 6)
+    expect(stored.o).toBeCloseTo(0.08, 6)
+  })
+
+  it('百分比口径的偏离记的是 pp 那一对', () => {
+    const database = setup([row({ metricKey: 'US.UNEMPLOYMENT_U6.SA.RATE', actual: '4.5%', consensus: '4.2%' })])
+    scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' })
+    const stored = database.prepare(
+      "select json_extract(trigger_basis_json, '$.thresholdPp') t, json_extract(trigger_basis_json, '$.observedPp') o from mi_market_calendar_analysis_due limit 1"
+    ).get() as { t: number; o: number }
+    expect(stored.t).toBeCloseTo(0.2, 6)
+    expect(stored.o).toBeCloseTo(Math.abs(4.5 - 4.2), 6)
+  })
+
+  it('一级发布即触发没有门槛可比：不编一组数出来', () => {
+    const database = setup([row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', consensus: '3.9' })])
+    scheduleLandedReleaseAnalysis(database, { today: '2026-11-25' })
+    const stored = database.prepare('select trigger_basis_json from mi_market_calendar_analysis_due limit 1').get() as
+      { trigger_basis_json: string | null }
+    expect(stored.trigger_basis_json).toBeNull()
+  })
+
   it('只扫给定日期之后的发布：更早的发布不再补写（那是历史，不该长出新行）', () => {
     const database = setup([
       row({ metricKey: 'US.CORE_PCE.SA.YOY', actual: '3.3', scheduledDate: '2026-11-20',

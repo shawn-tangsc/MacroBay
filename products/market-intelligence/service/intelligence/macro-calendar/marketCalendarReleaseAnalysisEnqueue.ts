@@ -47,7 +47,11 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
       severity: 'high',
       observedAt: input.dueAt,
       cadence,
-      values: { dueOffsetMinutes: DUE_OFFSET_MINUTES[input.phase] },
+      values: {
+        dueOffsetMinutes: DUE_OFFSET_MINUTES[input.phase],
+        // 判定时的门槛（数字）原样带下去：显示「超过 0.2pp」时不许去读今天的常量。
+        ...(input.triggerBasis ?? {})
+      },
       dedupeKey,
       readiness: 'available',
       triggerOwner: 'module-signal'

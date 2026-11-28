@@ -74,6 +74,40 @@ describe('marketCalendarAnalysisDueTable', () => {
       .toEqual({ action: 'skip', reason: 'window-expired' })
   })
 
+  /**
+   * 判定时用的门槛随行走（Chief 2026-11-28）：显示时读不到代码里今天的常量，
+   * 所以「超过 0.2pp」这半句只能来自判定那一刻记下的数。
+   */
+  it('keeps the trigger basis numbers with the row, and never stores an enum in them', () => {
+    const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
+    table.insertRelease({
+      releaseKey: 'US.CPI|2026-10|2026-11-27', releasedAt: '2026-11-27T13:00:00.000Z',
+      triggerBasis: { thresholdPp: 0.2, observedPp: 2.1 }
+    })
+    expect(table.read('US.CPI|2026-10|2026-11-27', 'initial')?.triggerBasis).toEqual({ thresholdPp: 0.2, observedPp: 2.1 })
+    expect(table.listOpen().every((row) => row.triggerBasis?.thresholdPp === 0.2)).toBe(true)
+    // 枚举不进数字组：塞一个字符串进来就抛错，不许静默变成「没有门槛」。
+    expect(() => table.insertRelease({
+      releaseKey: 'US.CPI|2026-10|2026-11-28', releasedAt: '2026-11-28T13:00:00.000Z',
+      triggerBasis: { tier: 'one' } as never
+    })).toThrow(/trigger-basis/)
+  })
+
+  it('adds the trigger basis column to a table created before it existed', () => {
+    const database = new DatabaseSync(':memory:')
+    // 老库形态：五列，没有 trigger_basis_json。
+    database.exec(`CREATE TABLE mi_market_calendar_analysis_due (
+      release_key TEXT NOT NULL, phase TEXT NOT NULL, due_at TEXT NOT NULL, status TEXT NOT NULL,
+      skip_reason TEXT, PRIMARY KEY (release_key, phase))`)
+    database.prepare("INSERT INTO mi_market_calendar_analysis_due VALUES (?, 'initial', ?, 'pending', NULL)")
+      .run('old|2026-10|2026-11-01', '2026-11-01T13:15:00.000Z')
+    const table = createMarketCalendarAnalysisDueTable(database)
+    expect(table.read('old|2026-10|2026-11-01', 'initial')?.triggerBasis).toBeUndefined()
+    table.insertRelease({ releaseKey: 'new|2026-11|2026-11-27', releasedAt: '2026-11-27T13:00:00.000Z',
+      triggerBasis: { thresholdPp: 0.2, observedPp: 0.4 } })
+    expect(table.read('new|2026-11|2026-11-27', 'initial')?.triggerBasis).toEqual({ thresholdPp: 0.2, observedPp: 0.4 })
+  })
+
   it('keeps the status and the skip reason in two columns', () => {
     const due = table()
     due.insertRelease({ releaseKey: key, releasedAt })

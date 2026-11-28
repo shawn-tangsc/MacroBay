@@ -37,6 +37,16 @@ describe('日历发布分析入队适配', () => {
     expect(request.signals[0]!.signal.dedupeKey).toContain('release-initial')
   })
 
+  it('判定时记的门槛进 values：数字进、枚举不进', async () => {
+    const { enqueue, requestAnalysis } = adapter()
+    await enqueue({
+      releaseKey: 'US.CPI|2026-10|2026-11-27', phase: 'initial', dueAt,
+      triggerBasis: { thresholdPp: 0.2, observedPp: 2.1 }
+    })
+    expect(requestAnalysis.mock.calls[0]![0].signals[0]!.signal.values)
+      .toEqual({ dueOffsetMinutes: 15, thresholdPp: 0.2, observedPp: 2.1 })
+  })
+
   it('同一场发布同一阶段，两次入队得到同一个去重键', async () => {
     const { enqueue, requestAnalysis } = adapter()
     await enqueue({ releaseKey: 'US.CPI|2026-10|2026-11-27', phase: 'review', dueAt })

@@ -1,9 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 
-import { assessMarketCalendarSurprise, exceedsSurpriseTrigger } from '../../../contracts/macro/marketCalendarSurprise'
+import {
+  assessMarketCalendarSurprise, exceedsSurpriseTrigger, marketCalendarSurprisePolicy
+} from '../../../contracts/macro/marketCalendarSurprise'
 import {
   createMarketCalendarAnalysisDueTable, marketCalendarAnalysisReleaseKey,
-  type MarketCalendarAnalysisDueRow
+  type MarketCalendarAnalysisDueRow, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
 import {
   marketCalendarReleaseGroupByMetricKey, marketCalendarReleaseGroupPrimary, tierOfMetricKey
@@ -42,7 +44,15 @@ export const releaseAnalysisTriggerPolicy = Object.freeze({
   })
 })
 
-export type ReleaseAnalysisTriggerDecision = Readonly<{ schedule: boolean; reasonCode: string }>
+export type ReleaseAnalysisTriggerDecision = Readonly<{
+  schedule: boolean
+  reasonCode: string
+  /**
+   * 判定那一刻用的门槛与读数**原样带走**（Chief 2026-11-28）：只放数字，口径由键名表达。
+   * 一级发布与 FOMC 没有门槛可比，就不带——不编一组数出来假装过了线。
+   */
+  triggerBasis?: MarketCalendarAnalysisTriggerBasis
+}>
 
 /** 这一场发布该不该跑：一级与 FOMC 发布即触发，其余要偏离过线。 */
 export function decideReleaseAnalysisTrigger(input: Readonly<{
@@ -62,9 +72,36 @@ export function decideReleaseAnalysisTrigger(input: Readonly<{
   }
   const assessment = assessMarketCalendarSurprise(
     { displayValue: input.actual }, { displayValue: input.consensus })
-  return exceedsSurpriseTrigger(assessment)
-    ? { schedule: true, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.surprise }
-    : { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.belowThreshold }
+  if (!exceedsSurpriseTrigger(assessment)) {
+    return { schedule: false, reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.belowThreshold }
+  }
+  return {
+    schedule: true,
+    reasonCode: releaseAnalysisTriggerPolicy.reasonCodes.surprise,
+    ...(triggerBasisOf(assessment) === undefined ? {} : { triggerBasis: triggerBasisOf(assessment)! })
+  }
+}
+
+/**
+ * 这一次用的是哪一对数：百分比口径记 pp，裸数口径记相对比例（与 policy 里那个 0.05 同一口径）。
+ * 记的是**判定时的常量**，不是显示时再读一遍代码。
+ */
+function triggerBasisOf(
+  assessment: ReturnType<typeof assessMarketCalendarSurprise>
+): MarketCalendarAnalysisTriggerBasis | undefined {
+  if (assessment.presentation?.unit === 'pp') {
+    return {
+      thresholdPp: marketCalendarSurprisePolicy.trigger.percentPoints,
+      observedPp: Math.abs(assessment.absoluteDifference ?? 0)
+    }
+  }
+  if (assessment.presentation?.unit === 'relative-percent' && assessment.relativeDifferencePercent !== null) {
+    return {
+      thresholdRelativeFraction: marketCalendarSurprisePolicy.trigger.relativeFraction,
+      observedRelativeFraction: Math.abs(assessment.relativeDifferencePercent) / 100
+    }
+  }
+  return undefined
 }
 
 export type LandedRelease = Readonly<{
@@ -109,7 +146,10 @@ export function scheduleReleaseAnalysisOnLanding(analysisDatabase: DatabaseSync,
     return { state: 'not-triggered', releaseKey, reasonCode: decision.reasonCode, rows: [] }
   }
   const table = createMarketCalendarAnalysisDueTable(analysisDatabase)
-  const rows = table.insertRelease({ releaseKey, releasedAt: release.releasedAt })
+  const rows = table.insertRelease({
+    releaseKey, releasedAt: release.releasedAt,
+    ...(decision.triggerBasis === undefined ? {} : { triggerBasis: decision.triggerBasis })
+  })
   return { state: 'scheduled', releaseKey, reasonCode: decision.reasonCode, rows }
 }
 

@@ -3,7 +3,7 @@ import type { JobRuntime } from '@platform/jobs'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from '../jobs/intelligenceJobIds'
 import {
   decideDueAction, decideReviewAction,
-  type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase
+  type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
 
 /**
@@ -32,6 +32,8 @@ export type CalendarReleaseAnalysisEnqueue = (input: Readonly<{
   releaseKey: string
   phase: MarketCalendarAnalysisPhase
   dueAt: string
+  /** 判定那一刻记下的门槛与读数：入队时原样带进账本的 values，不在这里重算。 */
+  triggerBasis?: MarketCalendarAnalysisTriggerBasis
 }>) => Promise<CalendarReleaseAnalysisEnqueueOutcome>
 
 export type CalendarReleaseAnalysisScanSummary = Readonly<{
@@ -91,7 +93,10 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
     }
 
     // 入队失败直接往上抛：这一行还是 `pending`，下一分钟重试；吞掉就是「没跑也没记」。
-    const outcome = await deps.enqueue({ releaseKey: row.releaseKey, phase: row.phase, dueAt: row.dueAt })
+    const outcome = await deps.enqueue({
+      releaseKey: row.releaseKey, phase: row.phase, dueAt: row.dueAt,
+      ...(row.triggerBasis === undefined ? {} : { triggerBasis: row.triggerBasis })
+    })
     if (outcome === 'disabled') {
       deps.table.markSkipped(row.releaseKey, row.phase, 'source-disabled')
       skipped += 1
