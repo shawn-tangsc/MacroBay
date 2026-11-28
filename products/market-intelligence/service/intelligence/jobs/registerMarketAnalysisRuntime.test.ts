@@ -120,7 +120,8 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       enqueueDefinition,
       listRuns: () => [],
       waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     const runtime = registerMarketAnalysisRuntime({
       jobRuntime,
@@ -192,7 +193,8 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
     const jobRuntime = {
       registerHandler, enqueueDefinition,
       listRuns: () => [], waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     // 09:00 local with nothing ever analysed: the 08:00 Asian open is the newest one that passed, and
     // the run that follows must be attributed to that open rather than to a generic clock.
@@ -232,7 +234,8 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       enqueueDefinition,
       listRuns: () => liveJobs,
       waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     const runtime = registerMarketAnalysisRuntime({
       jobRuntime,
@@ -376,6 +379,7 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
       registerHandler: vi.fn(), enqueueDefinition,
       listRuns: () => [], waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
       enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })),
       setSchedule: (definition: { id: string }) => scheduled.push(definition.id),
       removeSchedule: (definitionId: string) => removed.push(definitionId)
     } as never

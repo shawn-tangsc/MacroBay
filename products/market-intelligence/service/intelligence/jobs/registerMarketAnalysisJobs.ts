@@ -8,6 +8,7 @@ import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 
 export const marketAnalysisJobPolicy = Object.freeze({
   productId: 'market-intelligence',
@@ -188,6 +189,9 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     jobRuntime.setSchedule(recoveryDefinition)
     jobRuntime.setSchedule(stalledSweepDefinition)
     jobRuntime.setSchedule(calendarReleaseAnalysisDefinition)
+    // 一分钟 interval 的第一拍要等满一个周期；而重启后「到点时应用没开」那几笔必须立刻记账，
+    // 所以启动时先按已登记的那条定义手动跑一次（不注册第二个定义，避免出现两条同名作业）。
+    void jobRuntime.enqueueManual(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB).catch(() => undefined)
     if (options.startRecovery !== false) {
       void jobRuntime.enqueueStartup(RECOVER_MARKET_ANALYSIS_RUNS_JOB).catch(() => undefined)
       // 第一轮清点不必等一个完整周期：上一次进程可能就是这样死掉的。

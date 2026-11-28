@@ -63,6 +63,24 @@ describe('日历发布分析的到点扫描', () => {
     expect(second.waiting).toBeGreaterThanOrEqual(1)
   })
 
+  it('交出去之后进程被杀：过了窗口把那一行记成 skipped，不让它永远停在排队里', async () => {
+    /* 只标 `queued` 不记结局的话，这一行会永远等下去——读者看到的是「一直准备中」，
+       而不是「那份没跑」。所以过了窗口要从 queued 改成 skipped。 */
+    const { table, enqueue, initial } = setup()
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+
+    const expired = new Date(Date.parse(initial.dueAt) + 3 * 60 * 60_000).toISOString()
+    const afterKill = await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => expired })
+
+    expect(afterKill.skipped).toBeGreaterThanOrEqual(1)
+    const row = table.read(releaseKey, 'initial')
+    expect(row?.status).toBe('skipped')
+    expect(row?.skipReason).toBe('window-expired')
+    // 同一条不再第二遍入队：整轮只交出去过一次。
+    expect(enqueue).toHaveBeenCalledTimes(1)
+  })
+
   it('复盘等首份：首份还没跑完就不入队', async () => {
     const { table, enqueue, review } = setup()
     const summary = await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => review.dueAt })

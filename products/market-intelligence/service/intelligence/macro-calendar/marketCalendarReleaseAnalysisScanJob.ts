@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from '../jobs/intelligenceJobIds'
 import {
-  decideDueAction, decideReviewAction,
+  decideDueAction, decideReviewAction, marketCalendarAnalysisDuePolicy,
   type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
 
@@ -58,6 +58,18 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
   for (const row of deps.table.listOpen()) {
     // 已经交出去的只等结果：一分钟一扫，绝不能把同一件事扫成两次调用。
     if (row.status === 'queued') {
+      // 但「交出去之后进程被杀」要记账：过了窗口还停在 `queued`，就是那一次没跑成。
+      // 不这么记，这一行会永远等下去，读者看到的是「一直准备中」，而不是「那份没跑」。
+      const queuedDueMs = Date.parse(row.dueAt)
+      if (!Number.isNaN(queuedDueMs) && Date.parse(now) >= queuedDueMs + marketCalendarAnalysisDuePolicy.windowMs) {
+        deps.table.markSkipped(row.releaseKey, row.phase, 'window-expired')
+        skipped += 1
+        await deps.log?.({
+          level: 'warn',
+          message: `calendar release analysis never finished: ${row.releaseKey}/${row.phase} (window-expired after queued)`
+        })
+        continue
+      }
       waiting += 1
       continue
     }
@@ -114,7 +126,7 @@ export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
   return { enqueued, skipped, waiting }
 }
 
-export function calendarReleaseAnalysisScanDefinition(): Readonly<Record<string, unknown>> {
+export function calendarReleaseAnalysisScanDefinition() {
   return {
     // 定义 id 与 handlerId 一致（与另外四个分析作业同一个约定）：排期与运行记录按同一个名字聚合。
     id: INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB,

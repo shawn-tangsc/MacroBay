@@ -15,6 +15,7 @@ describe('registerMarketAnalysisJobs', () => {
       registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler),
       enqueueDefinition: vi.fn(async (definition: { id: string; handlerId: string; payload: Record<string, unknown>; redact?: (value: Record<string, unknown>) => unknown }) => ({ id: definition.id })),
       enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })),
       setSchedule: (definition: { id: string }) => schedules.push(definition.id),
       removeSchedule: (definitionId: string) => removed.push(definitionId)
     } as unknown as JobRuntime
@@ -62,10 +63,13 @@ describe('registerMarketAnalysisJobs', () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async (definition) => ({ id: definition.id }))
     const enqueueStartup = vi.fn(async (definitionId: string) => ({ id: definitionId }))
+    const enqueueManual = vi.fn(async (definitionId: string) => ({ id: definitionId }))
     const schedules: Array<{ id: string; trigger: unknown; payload?: unknown }> = []
-    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup, setSchedule: (definition: { id: string; trigger: unknown; payload?: unknown }) => schedules.push(definition) } as unknown as JobRuntime
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup, enqueueManual, setSchedule: (definition: { id: string; trigger: unknown; payload?: unknown }) => schedules.push(definition) } as unknown as JobRuntime
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', analysisRunId: 'mi-ar-1', triggerKey: 'manual.initial', analysisPhase: 'initial' as const, asOf: '2026-09-27T00:00:00.000Z' }))
     registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) }).applySchedules(true)
+    // 一分钟扫描的第一拍要等满一个周期；重启后「到点时应用没开」那几笔必须立刻记账。
+    expect(enqueueManual).toHaveBeenCalledWith(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB)
     expect([...handlers.keys()]).toEqual(expect.arrayContaining([FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB]))
     expect(schedules).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, trigger: { kind: 'interval', intervalMs: 300_000, anchor: 'lastComplete' } }),
@@ -92,7 +96,7 @@ describe('registerMarketAnalysisJobs', () => {
   it('dispatches a recovered run job, because a compensated row is not a running analysis', async () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId: string; payload: Record<string, unknown>; redact?: (value: Record<string, unknown>) => unknown }) => ({ id: definition.id }))
-    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
     const recoverRuns = vi.fn(async () => ({
       dispatch: [
         { analysisRunId: 'mi-ar-orphan', eventGroupId: 'mi-eg-1' },
@@ -116,7 +120,7 @@ describe('registerMarketAnalysisJobs', () => {
   it('stores the job run id on the analysis run it will execute, on both dispatch paths', async () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId: string; payload: Record<string, unknown>; redact?: (value: Record<string, unknown>) => unknown }) => ({ id: definition.id }))
-    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
     const linkAnalysisRunToJob = vi.fn()
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1' }))
     const recoverRuns = vi.fn(async () => ({ dispatch: [{ analysisRunId: 'mi-ar-orphan', eventGroupId: 'mi-eg-1' }] }))
@@ -137,7 +141,7 @@ describe('registerMarketAnalysisJobs', () => {
   it('carries the gate trigger reasons on the run payload, and still rejects unknown keys', async () => {
     const handlers = new Map<string, JobHandler>()
     const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId: string; payload: Record<string, unknown>; redact?: (value: Record<string, unknown>) => unknown }) => ({ id: definition.id }))
-    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
+    const runtime = { registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler), enqueueDefinition, enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })), enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })), setSchedule: vi.fn() } as unknown as JobRuntime
     const freeze = vi.fn(async () => ({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', significanceSignals: '[{"kind":"actual-changed","eventKey":"US.CPI.RELEASE.2026-M09"}]' }))
     const runAnalysis = vi.fn()
     registerMarketAnalysisJobs(runtime, { freezeSnapshot: freeze, runAnalysis, verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
