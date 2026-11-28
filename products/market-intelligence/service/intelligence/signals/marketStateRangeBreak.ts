@@ -1,0 +1,228 @@
+import { buildSignalDedupeKey, isModuleSignal, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
+import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
+import { sharpMoveLegs, sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+
+/**
+ * §3 第 2 行「区间突破」：价格现在站在过去三个完整日的区间之外了吗。
+ *
+ * 它和「急动」是两件不同的事：急动看十五分钟里动了多少，区间突破看**现在站在什么位置**。
+ * 判据纯函数 + 信号产出都在这里，只到形状：不建码、不写账本、不接挂载。
+ *
+ * 五条口径，别处不许再写一份：
+ *
+ * 1. **区间取盘中高低**，不取收盘：破位是「碰到的那个瞬间」，只收回盘会漏掉戳出去又收回来这一天。
+ * 2. **当日不算**。把今天的高低算进区间，上限就跟着价格一起涨——今天创新高，上限也创新高，
+ *    永远差一点点，这条规则就永远不触发。
+ * 3. **日历分腿**：BTC/ETH 按自然日（UTC 日界，24/7）；纳指、美元、黄金按交易日——它们周末没有价格，
+ *    按自然日算会让周五的区间到周一过期。交易日一律走 `macro-calendar/tradingDayCalendar.ts`
+ *    那一套（与日报同源），这里不另写一套休市表。
+ * 4. **阈值只有绝对一条**：收盘越过边界、且越界幅度 ≥ 一个典型波动（档里的式子 `flatPercent / √12`，
+ *    从带子的唯一 owner 派生，不新造第二个常量）。不设相对阈值——区间宽度本身就是标尺。
+ * 5. **比不了就不判**：完整日不足三个、这一拍没有收盘、上一拍缺失或漏拍，都不是「没破位」。
+ */
+
+/** 区间取几个完整日。档里定的是三个。 */
+export const rangeBreakWindowDays = 3
+
+/** 一条腿的一个日桶。`complete` 为 `false` 的是今天（还在走的那一天），判定不许用它。 */
+export type RangeBreakDay = Readonly<{
+  /** UTC 日历日 `YYYY-MM-DD`（交易日同样用这个键，休市表只决定哪些日子算数）。 */
+  day: string
+  /** 这一天出现过的最高价。 */
+  high: number
+  /** 这一天出现过的最低价。 */
+  low: number
+  complete: boolean
+}>
+
+export type RangeBreakLegInput = Readonly<{
+  /** 这一拍闭合 5 分钟 K 的收盘；没有就是 `null`（不是 0）。 */
+  close: number | null
+  /** 按日升序的日桶；其中 `complete: true` 的才是区间来源。 */
+  days: readonly RangeBreakDay[]
+}>
+
+export type RangeBreakTickReading = Readonly<{
+  tickBucketStart: string
+  previousTickBucketStart: string | null
+  indexSource: SharpMoveIndexSource
+  legs: Readonly<Partial<Record<SharpMoveLeg, RangeBreakLegInput>>>
+}>
+
+export type RangeBreakDecision = 'passed' | 'quiet' | 'unreadable' | 'window-discontinuous'
+
+export type RangeBreakReason =
+  | 'no-previous-tick'
+  | 'tick-gap'
+  | 'index-real'
+  | 'missing-close'
+  | 'invalid-close'
+  /** 完整日不足三个：等数据，不是「没破位」。 */
+  | 'window-insufficient'
+
+export type RangeBreakBoundary = 'upper' | 'lower'
+
+export type RangeBreakLegResult = Readonly<{
+  leg: SharpMoveLeg
+  decision: RangeBreakDecision
+  boundary?: RangeBreakBoundary
+  /** 这一拍判出来的区间（只用完整日）。 */
+  rangeHigh?: number
+  rangeLow?: number
+  /** 越过边界多少个百分点（>= 0 表示越界，< 0 表示还在区间内）。 */
+  excessPercent?: number
+  /** 生效的缓冲：一个典型波动。 */
+  bufferPercent?: number
+  reason?: RangeBreakReason
+}>
+
+export const rangeBreakLegs = sharpMoveLegs
+export type RangeBreakLeg = SharpMoveLeg
+
+export const rangeBreakRuleIds = Object.freeze({
+  index: 'range-break-nasdaq',
+  btc: 'range-break-btc',
+  eth: 'range-break-eth',
+  dxy: 'range-break-dxy',
+  gold: 'range-break-gold'
+} as const satisfies Readonly<Record<SharpMoveLeg, string>>)
+
+/**
+ * 每条腿按哪种日历分日。
+ *
+ * 一条腿判「三天」用的是**它自己真有过价格的那些天**：BTC/ETH 周末照样交易，按交易日算等于
+ * 扔掉两天的真实波动、把区间收窄成更容易假破位的窄带；纳指、美元、黄金周末没有价格，
+ * 按自然日算会让周五的区间在周一过期（那三天的区间其实是四五天前的东西）。
+ */
+export function rangeBreakCalendarOf(leg: SharpMoveLeg): 'natural-day' | 'trading-day' {
+  return leg === 'btc' || leg === 'eth' ? 'natural-day' : 'trading-day'
+}
+
+const PERCENT_DECIMALS = 4
+const PERCENT_SCALE = 10 ** PERCENT_DECIMALS
+
+function roundPercent(value: number): number {
+  return Math.round(value * PERCENT_SCALE) / PERCENT_SCALE
+}
+
+/**
+ * 一个典型波动的缓冲，按百分比。
+ *
+ * 档里的式子就是 `flatPercent / √12`；带子从 `crossAssetObservationPolicy.flatPercent` 派生，
+ * 这里不另写常量。写成函数而不是表，是因为表会和带子那份分叉。
+ */
+export function rangeBreakBufferPercent(leg: SharpMoveLeg): number {
+  return roundPercent(crossAssetObservationPolicy.flatPercent[leg] / Math.sqrt(12))
+}
+
+function windowReason(input: RangeBreakTickReading): RangeBreakReason | undefined {
+  if (input.previousTickBucketStart === null) return 'no-previous-tick'
+  const current = sharpMoveTickBucketStart(input.tickBucketStart)
+  const previous = sharpMoveTickBucketStart(input.previousTickBucketStart)
+  if (current === undefined || previous === undefined) return 'no-previous-tick'
+  return Date.parse(current) - Date.parse(previous) === analysisSchedulePolicy.tickIntervalMs ? undefined : 'tick-gap'
+}
+
+function unreadable(leg: SharpMoveLeg, reason: RangeBreakReason): RangeBreakLegResult {
+  return Object.freeze({ leg, decision: 'unreadable' as const, reason })
+}
+
+/** 只用完整日，取最后三个；不足三个就返回 `undefined`（不拿两天凑三天）。 */
+function completedRange(days: readonly RangeBreakDay[]): Readonly<{ high: number; low: number }> | undefined {
+  const completed = days.filter(day => day.complete)
+  if (completed.length < rangeBreakWindowDays) return undefined
+  const window = completed.slice(-rangeBreakWindowDays)
+  if (window.some(day => !Number.isFinite(day.high) || !Number.isFinite(day.low))) return undefined
+  return Object.freeze({
+    high: Math.max(...window.map(day => day.high)),
+    low: Math.min(...window.map(day => day.low))
+  })
+}
+
+function judgeLeg(leg: SharpMoveLeg, input: RangeBreakTickReading): RangeBreakLegResult {
+  // 纳指走真实指数时不判：它是十五分钟才取一次，5 分钟网格有缺口，日高低会缺边。
+  if (leg === 'index' && input.indexSource === 'real') return unreadable(leg, 'index-real')
+  if (leg === 'index' && input.indexSource === 'unavailable') return unreadable(leg, 'missing-close')
+  const reading = input.legs[leg]
+  if (reading === undefined || reading.close === null) return unreadable(leg, 'missing-close')
+  if (!Number.isFinite(reading.close) || reading.close <= 0) return unreadable(leg, 'invalid-close')
+  const range = completedRange(reading.days)
+  if (range === undefined) return unreadable(leg, 'window-insufficient')
+  const bufferPercent = rangeBreakBufferPercent(leg)
+  const upPercent = roundPercent((reading.close / range.high - 1) * 100)
+  const downPercent = roundPercent((range.low / reading.close - 1) * 100)
+  const upExcess = roundPercent(upPercent - bufferPercent)
+  const downExcess = roundPercent(downPercent - bufferPercent)
+  const boundary: RangeBreakBoundary = upExcess >= downExcess ? 'upper' : 'lower'
+  const excessPercent = Math.max(upExcess, downExcess)
+  return Object.freeze({
+    leg,
+    decision: excessPercent >= 0 ? 'passed' as const : 'quiet' as const,
+    boundary,
+    rangeHigh: range.high,
+    rangeLow: range.low,
+    excessPercent,
+    bufferPercent
+  })
+}
+
+export function evaluateRangeBreak(input: RangeBreakTickReading): readonly RangeBreakLegResult[] {
+  const window = windowReason(input)
+  if (window !== undefined) {
+    return Object.freeze(rangeBreakLegs.map(leg => Object.freeze({
+      leg,
+      decision: 'window-discontinuous' as const,
+      reason: window
+    })))
+  }
+  return Object.freeze(rangeBreakLegs.map(leg => judgeLeg(leg, input)))
+}
+
+/**
+ * 这一拍的信号：过了产 `available`，判不了产 `unavailable`，安静不产，窗口不连续一条都不产
+ * （判不了不等于没数据）。理由码不在这里建——码与生产者同笔落，这一片只到形状。
+ */
+export function rangeBreakSignals(reading: RangeBreakTickReading): readonly ModuleSignal[] {
+  const observedAt = sharpMoveTickBucketStart(reading.tickBucketStart)
+  if (observedAt === undefined) return Object.freeze([])
+  const results = evaluateRangeBreak({ ...reading, tickBucketStart: observedAt })
+  const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: analysisSchedulePolicy.tickIntervalMs })
+  const signals: ModuleSignal[] = []
+  for (const result of results) {
+    if (result.decision === 'quiet' || result.decision === 'window-discontinuous') continue
+    const passed = result.decision === 'passed'
+    const ruleId = rangeBreakRuleIds[result.leg]
+    const dedupeKey = buildSignalDedupeKey({
+      moduleId: 'market-state',
+      ruleId,
+      asset: null,
+      observedAt,
+      cadence
+    })
+    if (dedupeKey === undefined) continue
+    const signal: ModuleSignal = {
+      version: moduleSignalPolicy.version,
+      moduleId: 'market-state',
+      ruleId,
+      asset: null,
+      // 与急动同一条理由：升到 high 的倍数还没定，先全 medium，不在这里加暗线。
+      severity: 'medium',
+      observedAt,
+      cadence,
+      values: passed
+        ? Object.freeze({
+          close: reading.legs[result.leg]!.close!,
+          rangeHigh: result.rangeHigh!,
+          rangeLow: result.rangeLow!,
+          excessPercent: result.excessPercent!
+        })
+        : Object.freeze({}),
+      dedupeKey,
+      readiness: passed ? 'available' : 'unavailable',
+      triggerOwner: 'module-signal'
+    }
+    if (isModuleSignal(signal)) signals.push(signal)
+  }
+  return Object.freeze(signals)
+}
