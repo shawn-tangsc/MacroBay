@@ -11,7 +11,8 @@ import { marketCalendarCountryNames } from '../marketCalendarDisplayNameTables'
 import { eventPairVerdict } from '../marketCalendarEventPairing'
 import { narwhalCanonicalIdentityKey, toAlpha3Country, zeroXRouterCanonicalIdentity,
   type MarketCalendarCanonicalIdentity } from '../marketCalendarMetricIdentity'
-import { observationIdentityOf, projectStandardValues, type StandardProjectionLookup } from './marketCalendarStandardProjection'
+import { projectStandardValues, type StandardProjectionLookup } from './marketCalendarStandardProjection'
+import { readCalendarValueIdentities, resolveCalendarValueIdentity, type CalendarValueIdentity, type ValueIdentityLookup } from './marketCalendarValueIdentities'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
 // Ephemeral main-only page positions, not durable identity or a cache of event history.
@@ -171,6 +172,11 @@ export function createMarketCalendarPublicQueryService(deps: {
    * 键是值身份三段组。可选：不传＝这一路读到的是纯源事实。
    */
   valueOverrides?: MacroCalendarValueOverrides
+  /**
+   * 值身份的批量读口（台账 `mi_calendar_event_source_ids`）：**一页一次**，`event()` 里 0 次 SQL。
+   * 不传＝这一路只认行自带身份（narwhal），其余行没有铅笔——与接线前逐字一致。
+   */
+  readValueIdentities?: ValueIdentityLookup
 }) {
   const contexts = new Map<string, Position>()
   const identityKey = randomBytes(32)
@@ -184,16 +190,27 @@ export function createMarketCalendarPublicQueryService(deps: {
     return { eventIdentity: String(row.market_fact_key), hasActual: row.provider_actual_json !== null,
       visibleAt: String(row.last_observed_at), stableKey: String(row.observation_id) }
   }
-  function event(row: MarketRow, asOf: string): MarketCalendarEvent {
+  function event(row: MarketRow, asOf: string, identityByKey: ReadonlyMap<string, readonly CalendarValueIdentity[]>): MarketCalendarEvent {
     const hash = createHmac('sha256', identityKey).update(String(row.observation_id)).digest('hex').slice(0, 32)
     const value = (raw: unknown) => raw === null ? null : JSON.parse(String(raw))
     // 身份只搬运、不重算：写入端把它定死在 `candidate_key` 里，这里读出来原样带出去。
     const storedIdentity = String(row.provider_id) === marketCalendarProviderId
       ? narwhalCanonicalIdentityKey(String(row.candidate_key)) : undefined
     const identityParts = storedIdentity === undefined ? undefined : storedIdentity.split('|')
-    const metricKey = identityParts?.[1]
+    /**
+     * 值身份：行自带的（narwhal）优先、原样通过；没有时用**这一页一次批量读回来的台账**。
+     * fail-closed 四条（查不到 / 国家冲突 / 三段不全 / 同一源事件多身份）都在
+     * `resolveCalendarValueIdentity` 里，这里不再判一次——同一个身份既拼 `valueKey`，又喂标准值。
+     */
+    const identity = resolveCalendarValueIdentity({
+      ownIdentity: identityParts === undefined ? undefined
+        : { countryCode: identityParts[0] ?? '', metricKey: identityParts[1] ?? '', periodKey: identityParts[2] ?? '' },
+      ledgerIdentities: identityByKey.get(`${String(row.provider_id)}#${String(row.source_event_id)}`),
+      observationCountryCode: row.country_code === null ? null : String(row.country_code)
+    })
+    const metricKey = identity?.metricKey
     // 期次也原样搬出去：读者自己填的数按「国家｜码｜期次」存，界面要用这三段拼身份。
-    const periodKey = identityParts?.[2]
+    const periodKey = identity?.periodKey
     const eventNameKey = metricKey !== undefined && !eventKinds.includes(metricKey) ? metricKey : undefined
     const measureKeys = row.measure_keys_json === null || row.measure_keys_json === undefined
       ? undefined : JSON.parse(String(row.measure_keys_json)) as readonly string[]
@@ -227,7 +244,7 @@ export function createMarketCalendarPublicQueryService(deps: {
      */
     const projected = projectStandardValues({
       event: result as MarketCalendarEvent,
-      identity: observationIdentityOf(row.candidate_key),
+      identity,
       lookup: deps.readStandardProjection,
       ...(deps.valueOverrides === undefined ? {} : { valueOverrides: deps.valueOverrides }),
       asOf
@@ -315,6 +332,12 @@ export function createMarketCalendarPublicQueryService(deps: {
           const page = deps.repository.listObservationStates({ providerId: selected.providerId, descriptorId: selected.descriptorId,
             month, locale, asOf, limit: policy.maximumEvents, ...(position.storageCursor ? { cursor: position.storageCursor } : {}) })
           if (page.state !== 'succeeded') return unavailable()
+          /**
+           * **一页一次**读台账：`event()` 里不再有任何 SQL。逐行查就是 N+1（一页几百行），
+           * 而且在两处各查一次等于两个身份来源，迟早不一致。
+           */
+          const identityByKey = deps.readValueIdentities === undefined ? new Map<string, readonly CalendarValueIdentity[]>()
+            : deps.readValueIdentities(page.rows.map((row) => ({ providerId: String(row.provider_id), sourceEventId: String(row.source_event_id) })))
           let full = false
           for (const row of page.rows) {
             if (!rowsShowsThisRow(position, row)) continue
@@ -328,7 +351,7 @@ export function createMarketCalendarPublicQueryService(deps: {
               // 多行本身是设计：观测表 append-only，每次采集一行，当前状态读按批次取。只有
               // **同一批次内**同一身份出现两行才是异常（那正是唯一索引要防的），所以这里只计数，
               // 由本次请求末尾聚合成一行；逐身份打日志等于每次读取都在报「一切正常」。
-              const projected = event(row, asOf)
+              const projected = event(row, asOf, identityByKey)
               if (!projected.scheduledAt.startsWith(month + '-')) continue
               // 续读会重新扫到同一行：同一 observation 不是重复，只有同一批次里**另一行**才是。
               if (String(row.collection_id) === seated.collectionId &&
@@ -339,7 +362,7 @@ export function createMarketCalendarPublicQueryService(deps: {
               }
               continue
             }
-            const projected = event(row, asOf)
+            const projected = event(row, asOf, identityByKey)
             if (!projected.scheduledAt.startsWith(month + '-')) continue
             if (events.length >= policy.maximumEvents ||
               Buffer.byteLength(JSON.stringify({ ...envelope, events: [...events, projected], nextCursor: randomUUID() })) > policy.pageBytes) {
