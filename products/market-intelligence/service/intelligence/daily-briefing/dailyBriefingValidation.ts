@@ -24,11 +24,11 @@ import {
   withEditorialReasons
 } from './dailyBriefingDataSelection'
 import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
+import { comparisonAfterMerge, mergeEditorialConclusion } from './dailyBriefingConclusionMerge'
 import { validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
-import { settleEditorialMerged } from './dailyBriefingDirectionSettlement'
 import { failAll, type DailyBriefingValidationFailureEntry, type DailyBriefingValidationFailureResult } from './dailyBriefingValidationFailures'
 import { editorialProse } from './dailyBriefingValidationProse'
-import { validatedNextFocus } from './dailyBriefingNextFocusValidation'
+import { applyEditorialNextFocus, validatedNextFocus } from './dailyBriefingNextFocusValidation'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'
 
 export type DailyBriefingEditorialOutput = Readonly<{
@@ -335,25 +335,19 @@ export function applyDailyBriefingEditorial(
       news: selected.data.sentiment.news
     })
   })
-  const nextItems = editorial.nextFocus
-    ? document.next.items.map((item) => item.eventKey === editorial.nextFocus!.eventKey
-      ? Object.freeze({ ...item, why: editorial.nextFocus!.why, watch: editorial.nextFocus!.watch })
-      : item)
-    : document.next.items
-  const focus = editorial.nextFocus
-    ? document.next.focus && document.next.focus.eventKey === editorial.nextFocus.eventKey
-      ? Object.freeze({ ...document.next.focus, why: editorial.nextFocus.why, watch: editorial.nextFocus.watch })
-      : document.next.focus
-    : document.next.focus
-  const settled = settleEditorialMerged({
-    document, priorConclusions,
+  const next = applyEditorialNextFocus(document.next, editorial.nextFocus)
+  const mergedConclusion = mergeEditorialConclusion({
+    ...(document.conclusion ? { conclusion: document.conclusion } : {}),
     ...(editorial.conclusionSynthesis ? { synthesis: editorial.conclusionSynthesis } : {}),
-    ...(editorial.conclusionTranslation ? { translation: editorial.conclusionTranslation } : {})
+    ...(editorial.conclusionTranslation ? { translation: editorial.conclusionTranslation } : {}),
+    priorConclusions
   })
+  // 方向变化按合成之后的方向重算；判据与拼法都在合并模块一处（`comparisonAfterMerge`）。
+  const comparison = comparisonAfterMerge(document.comparison, mergedConclusion?.direction ?? document.conclusion?.direction)
   return Object.freeze({
     ...document,
-    ...(settled.comparison === undefined ? {} : { comparison: settled.comparison }),
-    ...(editorial.nextFocus ? { next: Object.freeze({ ...document.next, items: Object.freeze(nextItems), ...(focus ? { focus } : {}) }) } : {}),
+    ...(comparison === undefined ? {} : { comparison }),
+    ...(next === undefined ? {} : { next }),
     lede: Object.freeze({
       source: 'agent' as const,
       text: editorial.lede,
@@ -384,7 +378,7 @@ export function applyDailyBriefingEditorial(
         ...(editorial.invalidationNote ? { invalidationNote: editorial.invalidationNote } : {})
       })
     } : {}),
-    ...(settled.conclusion ? { conclusion: settled.conclusion } : {}),
+    ...(mergedConclusion === undefined ? {} : { conclusion: mergedConclusion }),
     citations: Object.freeze(citations),
     provenance: Object.freeze({
       ...document.provenance,

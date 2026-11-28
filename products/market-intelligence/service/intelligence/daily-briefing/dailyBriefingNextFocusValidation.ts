@@ -33,3 +33,25 @@ export function validatedNextFocus(raw: unknown, document: DailyBriefingDocument
     watch: Object.freeze(watch.map((entry) => Object.freeze(entry)))
   })
 }
+
+/**
+ * 编辑选定的下一步重点落地：只给被选中的那一条补 `why` / `watch`，其余原样。
+ *
+ * 与校验同住一个模块，因为它读的也是同一份 `next.focus` 身份；放在大文件里会让「哪一条被选中」
+ * 有两个读法。`undefined` 表示这次编辑没选，调用点保持原样。
+ */
+export function applyEditorialNextFocus(
+  next: DailyBriefingDocument['next'],
+  focus: Readonly<{ eventKey: string; why?: string; watch?: readonly Readonly<{ condition: string; implication: string }>[] }> | undefined
+): DailyBriefingDocument['next'] | undefined {
+  if (focus === undefined) return undefined
+  const patch = <T extends Readonly<{ eventKey: string; why?: string; watch?: readonly Readonly<{ condition: string; implication: string }>[] }>>(item: T): T =>
+    item.eventKey === focus.eventKey
+      ? Object.freeze({ ...item, why: focus.why, watch: focus.watch })
+      : item
+  return Object.freeze({
+    ...next,
+    items: Object.freeze(next.items.map(patch)),
+    ...(next.focus ? { focus: patch(next.focus) } : {})
+  })
+}
