@@ -57,7 +57,12 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'provider-surprise-confirmed',
     'market-reaction-confirmed',
     'signal-high-triggered',
-    'signal-medium-triggered'
+    'signal-medium-triggered',
+    /**
+     * 市场急动：与上面两个同样是「达门槛」，只是句子不同。漏掉它，这条线的分析永远不进结论推送，
+     * 而账本上看起来一切正常——`analysisConclusionPush` 按码判，不按触发键判。
+     */
+    'market-state-sharp-move'
   ] as readonly string[]
 })
 

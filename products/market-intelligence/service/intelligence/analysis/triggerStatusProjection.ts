@@ -86,6 +86,8 @@ export const triggerStatusPolicy = Object.freeze({
     signalHighTriggered: 'signal-high-triggered',
     signalMediumTriggered: 'signal-medium-triggered',
     signalLowMarkerOnly: 'signal-low-marker-only',
+    /** 市场急动过闸：与通用那两个同义（规则触发），只是读者的动作落在盘面而不是某个指标上。 */
+    marketStateSharpMove: 'market-state-sharp-move',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
     // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
     // 时间轴就会在「这条该不该分析」上留一片空白。

@@ -5,8 +5,9 @@ import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
+import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
-import { createSignalAnalysisRequest, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
+import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 
 const asOf = '2026-11-03T06:30:00.000Z'
@@ -412,4 +413,39 @@ it('spends the event line, and lets the gate refuse it there when that line is f
   expect(await gate.evaluate({ eventGroupId: ledger[0]!.eventGroupId, triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: null, attemptLedgerId }))
     .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
   expect(ledger.find(row => row.id === attemptLedgerId)).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
+})
+
+/**
+ * 防空码守卫（表驱动）：`moduleQueuedReasonCodes` 里的每个码都必须真的写得出来，并且已在时间轴的
+ * 闭集里。登记了却没有任何写入路径的码，到这里就是红的。
+ *
+ * 空码这条坑踩过两次（`signal-cooldown-active` / `signal-calendar-owned` 都登记了、没有生产者），
+ * 所以这次把「码表」和「写入点」做成同一个入口：表是唯一读它的地方，用例按表逐条跑真写入。
+ */
+it('writes every module code its table names, and registers none it cannot write', async () => {
+  const entries = Object.entries(signalAnalysisPolicy.moduleQueuedReasonCodes)
+  expect(entries.length).toBeGreaterThan(0)
+  for (const [moduleId, code] of entries) {
+    const { service, ledger } = entry()
+    const outcome = await service(request({
+      moduleId: moduleId as never,
+      ruleId: 'sharp-move-btc',
+      asset: null,
+      severity: 'medium',
+      values: { returnPercent: 1.2, thresholdPercent: 0.75, excessPercent: 0.45 },
+      dedupeKey: `${moduleId}:sharp-move-btc:market:2026-11-03T06:30:00.000Z`
+    }))
+    expect(outcome.state).toBe('queued')
+    // 表里改了、写入没跟着改 → 这行红：这正是「登记了、写不出」。
+    expect(ledger[0]?.reasonCode).toBe(code)
+    // 写进去却翻不出来的码，牌子和时间轴会静默丢掉这次运行。
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
+  }
+})
+
+it('leaves a module without its own code on the severity pair', async () => {
+  // 反向守卫：这张表是「按模块覆盖」，不是把所有模块都赶去一个码。
+  const { service, ledger } = entry()
+  await service(request({ severity: 'high' }))
+  expect(ledger[0]?.reasonCode).toBe('signal-high-triggered')
 })

@@ -56,15 +56,38 @@ export type SignalAnalysisOutcome =
 
 export type SignalAnalysisService = (request: SignalAnalysisRequest) => Promise<SignalAnalysisOutcome>
 
+/**
+ * 按模块的「允许」码：只登记读者该看到另一句话的模块。
+ *
+ * 市场急动与「某条规则触发」是两种不同的读者动作（前者看盘面，后者看某个指标），所以它有自己的
+ * 句子。没有条目的模块沿用按严重度的那两个码，OI / ETF / 舆情一字不动。
+ *
+ * **这张表就是写入点**：`queuedReasonCodeOf` 是唯一读它的地方，用例按表逐条跑一遍——登记了却
+ * 写不出来，当场红。空码这条坑已经踩过两次。
+ */
+const moduleQueuedReasonCodes: Readonly<Record<string, string>> = Object.freeze({
+  'market-state': 'market-state-sharp-move'
+})
+
 export const signalAnalysisPolicy = Object.freeze({
   version: 'marketAnalysisSignalEntry.v1',
   /** 与条目组同一个复盘窗口：信号组只当锚，不参与条目路径的关闭/继任。 */
   mergeKeyPrefix: 'signal' as const,
   /** 入队失败写进那一行的原因码——与仓库的「可重试」判定同一份常量，不另抄一遍。 */
   freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCode,
-  /** 账本行先写的「允许」原因码，按严重度二选一。 */
-  queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' })
+  /** 账本行先写的「允许」原因码，按严重度二选一（没登记模块码的模块走这一条）。 */
+  queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' }),
+  moduleQueuedReasonCodes
 })
+
+/** 这次运行在账本上写哪个「允许」码：模块码优先，没有就是按严重度那个。 */
+export function queuedReasonCodeOf(signal: Readonly<Pick<ModuleSignal, 'moduleId' | 'severity'>>): string {
+  const byModule = moduleQueuedReasonCodes[signal.moduleId]
+  if (byModule !== undefined) return byModule
+  // 低档按设计不叫分析（只打牌子）：到这里就没有一个诚实的「允许」码可写，宁可不写。
+  if (signal.severity === 'low') throw new Error('analysis-invalid-request')
+  return signalAnalysisPolicy.queuedReasonCodes[signal.severity]
+}
 
 export function createSignalAnalysisRequest(deps: Readonly<{
   repository: MarketAnalysisRepository
@@ -93,7 +116,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     if (activeFreeze.length > 0 || inFlightRun) return { state: 'in-flight', groupId: group.id }
     // 一次动作同时判「新建还是已存在」：唯一键是判据，先查再写会在两步之间留下并发窗口。
     const evidence = queuedSignalEvidence(request.signals)
-    const reasonCode = signalAnalysisPolicy.queuedReasonCodes[primary.signal.severity as 'medium' | 'high']
+    const reasonCode = queuedReasonCodeOf(primary.signal)
     const claimed = deps.repository.appendSignalTrigger({
       id: `mi-ledger-${deps.idFactory()}`,
       eventGroupId: group.id,

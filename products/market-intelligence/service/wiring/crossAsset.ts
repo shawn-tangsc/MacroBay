@@ -5,6 +5,7 @@ import { createPlatformWebSocketFactory } from '@platform/network/platformWebSoc
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { createBinanceCrossAssetClient } from '../intelligence/cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '../intelligence/cross-asset/binanceCrossAssetClient'
 import { createBinanceCrossAssetStream } from '../intelligence/cross-asset/binanceCrossAssetStream'
 import { createCrossAssetIndexRuntime } from '../intelligence/cross-asset/crossAssetIndexRuntime'
 import { createCrossAssetRuntime } from '../intelligence/cross-asset/crossAssetRuntime'
@@ -15,6 +16,7 @@ import { registerCrossAssetIpc } from '../intelligence/cross-asset/registerCross
 import { installBriefMarketBackfill } from '../intelligence/daily-briefing/dailyBriefMarketBackfill'
 import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
+import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
 import { notifySourceRefusal } from '../intelligence/macro-market/sourceRefusalNotifier'
 
 import type { ProductBootstrapDependencies } from '../bootstrap'
@@ -121,6 +123,22 @@ export function wireCrossAsset(input: Readonly<{
   if (crossAssetQuery) {
     input.intelligenceModule.publicQueryService.setCrossAssetQuery({ query: input => crossAssetQuery.query(input) })
     input.intelligenceModule.marketAnalysisRuntime.setCrossAssetQuery(input => crossAssetQuery.query(input))
+  }
+  /*
+   * 市场状态（急动）：这块数据的**第三个读者**，走的是模块信号那条路，不进分析上下文。
+   *
+   * 三个入口都取现成的：存量的 5 分钟 K（`queryAt`）、宏观序列（美元/黄金，与快照同一份）、
+   * 以及「这一刻纳指走哪条腿」——后者照抄面板快照的结论，不在这里重算一遍选择逻辑。
+   * 拍桶、K 对齐、缺口与漏拍的判定都在市场状态自己的读取口与规则里，这里一个字不复制。
+   *
+   * 库或快照查询没装起来就不挂：那条腿读不到，扫描记 `unreadable`，不会被画成「市场很安静」。
+   */
+  if (crossAssetStore && crossAssetQuery) {
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateSignals({
+      readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
+      readMacroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+    }))
   }
 
   return Object.freeze({
