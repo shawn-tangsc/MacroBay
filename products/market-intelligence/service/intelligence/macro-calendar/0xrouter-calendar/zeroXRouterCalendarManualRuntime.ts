@@ -326,6 +326,8 @@ export function createStoredManualCalendar(deps: {
   now?: () => Date
   /** 读者自己填的「市场预期 / 公布值」：市场观测投影那一处生效。 */
   valueOverrides?: MacroCalendarValueOverrides
+  /** 结构化日志出口：值身份/标准值读失败时按稳定码记一条（`(level, event, fields)`）。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }) {
   const { database, filePath } = deps.storage
   const runtime = createZeroXRouterCalendarManualRuntime({ ...deps, database, evidence: createMacroCalendarEvidenceStore(deps.archive),
@@ -350,7 +352,8 @@ export function createStoredManualCalendar(deps: {
     // 这一处读标准表，不另开连接、不缓存「这次用了哪边」。
     readStandardProjection: (input) => readStandardProjectionFrom(database, input),
     // 值身份：一页一次批量读台账（`event()` 里 0 次 SQL）。同一个 identity 既拼 valueKey、又喂标准值。
-    readValueIdentities: (keys) => readCalendarValueIdentities(database, keys)
+    readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),
+    ...(deps.log === undefined ? {} : { log: deps.log })
   })
   // One memory for the lifetime of this calendar: a release already spoken about in this process is
   // not spoken about again, even though the platform's key would merge it anyway.

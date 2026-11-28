@@ -306,7 +306,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   )
   const marketCalendar = composeStoredManualCalendar({ storage: macroCalendarBackend.storage,
     archive: intelligenceModule.macroCalendarEvidenceArchive, evidenceReady: intelligenceModule.macroCalendarEvidenceReady,
-    valueOverrides: macroCalendarBackend.valueOverrides,
+    valueOverrides: macroCalendarBackend.valueOverrides, ...(deps.log === undefined ? {} : { log: deps.log }),
     requestGovernanceQueue: intelligenceModule.requestGovernanceQueue,
     readEnabledFeeds: readEnabledCalendarFeeds,
     // 「立刻跑一次日历采集」＝排一次 tick 作业，**拿到句柄才算触发**（失败不吞，返回 failed）。

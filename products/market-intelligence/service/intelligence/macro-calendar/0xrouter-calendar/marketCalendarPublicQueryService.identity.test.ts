@@ -62,7 +62,7 @@ async function setup(options: Readonly<{ withLedger: boolean; standardValues?: R
     },
     readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),
     ...(options.valueOverrides === undefined ? {} : { valueOverrides: options.valueOverrides as never }) })
-  return { service, database }
+  return { service, database, repository }
 }
 
 it('gives a 0xrouter row its identity through the ledger, and the standard values follow it', async () => {
@@ -118,4 +118,30 @@ it('keeps the reader\'s override when the ledger row is missing, and applies it 
   const third = service.queryMonth(query)
   if (third.state !== 'available') throw new Error('expected available')
   expect(third.events[0]?.providerActual?.displayValue).toBe('0.9%')
+})
+
+it('says the whole month is unavailable when the standard table cannot be read, and logs a stable code without values', async () => {
+  // 缺列（结构坏）：**不是**「这一行没有标准值」。整页说读不到，绝不拿观测值顶上。
+  const { database, repository } = await setup({ withLedger: true })
+  database.exec(`create table mi_calendar_events (country_code text not null, metric_key text not null, period_key text not null,
+    scheduled_date text not null, values_json text not null, observed_at text not null)`)
+  database.prepare('insert into mi_calendar_events values (?,?,?,?,?,?)')
+    .run('FR', 'FR.CONSUMER_PRICE.NONE.MOM', '2026-11', '2026-11-27', JSON.stringify({ consensus: '-0.4%', actual: '0.1%' }), '2026-11-27T08:10:00.000Z')
+
+  const logs: Array<{ level: string; event: string; fields?: Record<string, unknown> }> = []
+  const { createMarketCalendarPublicQueryService } = await import('./marketCalendarPublicQueryService')
+  const { readStandardProjectionFrom } = await import('./marketCalendarStandardProjection')
+  const service = createMarketCalendarPublicQueryService({
+    repository: repository as never,
+    readValueIdentities: (keys) => readCalendarValueIdentities(database, keys),
+    readStandardProjection: (input) => readStandardProjectionFrom(database, input),
+    log: (level, event, fields) => logs.push({ level, event, ...(fields === undefined ? {} : { fields }) })
+  })
+
+  expect(service.queryMonth(query)).toMatchObject({ state: 'unavailable' })
+  expect(logs).toHaveLength(1)
+  expect(logs[0]).toMatchObject({ level: 'error', event: 'macro-calendar.standard-projection-read-failed' })
+  expect(logs[0]!.fields).toMatchObject({ stage: 'prepare', countryCode: 'FR', metricKey: 'FR.CONSUMER_PRICE.NONE.MOM', periodKey: '2026-11' })
+  // 不带任何值（值可能还没核验）。
+  expect(JSON.stringify(logs[0]!.fields)).not.toMatch(/-0\.4|0\.1/)
 })

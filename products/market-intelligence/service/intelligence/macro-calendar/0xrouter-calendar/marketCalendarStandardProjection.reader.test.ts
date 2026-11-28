@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, expect, it } from 'vitest'
 
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
-import { projectStandardValues, readStandardProjectionFrom } from './marketCalendarStandardProjection'
+import { projectStandardValues, readStandardProjectionFrom, StandardProjectionReadError } from './marketCalendarStandardProjection'
 
 /**
  * `readStandardProjectionFrom` 是标准值的**唯一读口**（界面设计 2026-11-28 复核时点出的缺口）：
@@ -69,19 +69,20 @@ it('treats a non-string provider id the same way, instead of throwing', () => {
 })
 
 /**
- * **这一条钉的是今天的行为，不是我们希望的行为**（架构师 2026-11-28 要知道缺列该「炸」还是该「当没有」）：
- * 老结构没有 `source_provider_id` 这一列时，`prepare` 抛错被 `readStandardProjectionFrom` 的 catch 吞成
- * 「没有标准行」——于是**有标准值的那一行会悄悄退回观测值**，界面上看不出任何异常。
+ * **缺列 = 读不了，不是「没有标准行」**（架构师 2026-11-28 裁的）。
+ *
+ * 旧行为是把 `prepare` 抛出的「no such column」吞成 `undefined`，于是标准表里明明有值的那一行
+ * 会悄悄退回观测值——界面上看不出异常。现在只有「表还没建」才算没有标准行，其余一律上抛。
  */
-it('pins today\'s behaviour when the column does not exist: the row quietly falls back to the observation', () => {
+it('throws instead of quietly falling back when the standard table lacks the column', () => {
   const db = database({ column: 'missing' })
-  // 读口本身：返回 undefined（当成「没有标准行」），不抛。
-  expect(readStandardProjectionFrom(db, identity)).toBeUndefined()
-  const projected = project(db)
-  // 值退回观测行 —— 标准表里明明有 -0.4 / 0.4 / 0.1，读者看到的却是观测行的 9.9。
-  expect(projected.providerActual).toEqual({ displayValue: '9.9' })
-  expect(projected.consensus).toBeNull()
-  expect(projected.coverage).toBe('observed-unverified')
+  let thrown: unknown
+  try { readStandardProjectionFrom(db, identity) } catch (error) { thrown = error }
+  expect(thrown).toBeInstanceOf(StandardProjectionReadError)
+  expect((thrown as StandardProjectionReadError).stage).toBe('prepare')
+  expect((thrown as StandardProjectionReadError).identity).toEqual(identity)
+  // 投影层不许把它吞掉：错误要穿过去，交给页面那一层说「这个月读不到」。
+  expect(() => project(db)).toThrow(StandardProjectionReadError)
 })
 
 it('answers nothing for a library with no standard table at all, instead of throwing', () => {

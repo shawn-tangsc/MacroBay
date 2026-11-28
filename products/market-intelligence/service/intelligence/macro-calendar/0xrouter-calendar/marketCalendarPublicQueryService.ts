@@ -11,7 +11,7 @@ import { marketCalendarCountryNames } from '../marketCalendarDisplayNameTables'
 import { eventPairVerdict } from '../marketCalendarEventPairing'
 import { narwhalCanonicalIdentityKey, toAlpha3Country, zeroXRouterCanonicalIdentity,
   type MarketCalendarCanonicalIdentity } from '../marketCalendarMetricIdentity'
-import { projectStandardValues, type StandardProjectionLookup } from './marketCalendarStandardProjection'
+import { projectStandardValues, StandardProjectionReadError, type StandardProjectionLookup } from './marketCalendarStandardProjection'
 import { readCalendarValueIdentities, resolveCalendarValueIdentity, type CalendarValueIdentity, type ValueIdentityLookup } from './marketCalendarValueIdentities'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
@@ -177,6 +177,8 @@ export function createMarketCalendarPublicQueryService(deps: {
    * 不传＝这一路只认行自带身份（narwhal），其余行没有铅笔——与接线前逐字一致。
    */
   readValueIdentities?: ValueIdentityLookup
+  /** 稳定错误码的日志出口（读标准值失败时用）。不传＝不记，行为不变。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }) {
   const contexts = new Map<string, Position>()
   const identityKey = randomBytes(32)
@@ -401,7 +403,20 @@ export function createMarketCalendarPublicQueryService(deps: {
         }
         const result = { ...envelope, ...(position.index < position.pairs.length ? { nextCursor: remember(position) } : {}) }
         return isMarketCalendarPage(result, input) ? result : unavailable()
-      } catch { return unavailable() }
+      } catch (error) {
+        /**
+         * 标准值**读不了**（列不存在、字段类型不符、坏 JSON）是整页级事实：这个月整体说「读不到」，
+         * 不显示任何行，也不拿观测值顶上。日志带稳定码与定位字段，**不带任何值**（值可能还没核验）。
+         */
+        if (error instanceof StandardProjectionReadError) {
+          deps.log?.('error', 'macro-calendar.standard-projection-read-failed', {
+            stage: error.stage,
+            ...(error.sqliteCode === undefined ? {} : { sqliteCode: error.sqliteCode }),
+            countryCode: error.identity.countryCode, metricKey: error.identity.metricKey, periodKey: error.identity.periodKey
+          })
+        }
+        return unavailable()
+      }
     },
     dispose() { contexts.clear() }
   })

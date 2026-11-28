@@ -22,6 +22,40 @@ import { officialFeedIdOf } from '../marketCalendarSourceFeedIds'
 import type { MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 
 /** 标准行投影出去的那几格：值与它自己的观测时刻（时间跟取到值的那一行走，不拿观测行的时刻配标准行的数）。 */
+/** 值身份（三段组）：报错时带上是哪一行，但不带任何值——值可能还没核验，不进日志。 */
+export type StandardProjectionIdentity = Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
+
+/**
+ * 读标准值**失败**（结构坏、坏 JSON、字段类型不符）。**不许吞成「没有标准行」**（架构师 2026-11-28）：
+ * 「没有这一行」是旧库/新发布期的正常状态，而「读不了」是整页级事实——吞了它，界面会拿观测值
+ * 冒充标准值，且没有任何地方看得出异常。
+ *
+ * `stage` 说明坏在哪一步：`prepare`（查询本身抛错，如缺列）、`shape`（字段类型不符）、`json`（`values_json` 解析失败）。
+ */
+export class StandardProjectionReadError extends Error {
+  readonly stage: 'prepare' | 'shape' | 'json'
+  readonly sqliteCode: string | undefined
+  readonly identity: StandardProjectionIdentity
+  constructor(stage: 'prepare' | 'shape' | 'json', identity: StandardProjectionIdentity, options: Readonly<{ sqliteCode?: string; cause?: unknown }> = {}) {
+    super(`standard-projection-read-failed:${stage}`, options.cause === undefined ? undefined : { cause: options.cause })
+    this.name = 'StandardProjectionReadError'
+    this.stage = stage
+    this.sqliteCode = options.sqliteCode
+    this.identity = identity
+  }
+}
+
+/** 旧库还没跑迁移＝这张表不存在，属于**支持的状态**：当成「没有标准行」，不是错误。 */
+function isMissingTable(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : ''
+  return /no such table/i.test(message)
+}
+
+function sqliteCodeOf(error: unknown): string | undefined {
+  const code = (error as { code?: unknown } | null)?.code
+  return typeof code === 'string' ? code : undefined
+}
+
 export type StandardProjection = Readonly<{
   providerActual: MarketCalendarEvent['providerActual']
   providerPrevious: MarketCalendarEvent['providerPrevious']
@@ -125,20 +159,27 @@ export function readStandardProjectionFrom(
   database: DatabaseSync,
   input: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>
 ): StandardProjection | undefined {
+  const identity: StandardProjectionIdentity = { countryCode: input.countryCode, metricKey: input.metricKey, periodKey: input.periodKey }
   let row: { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
   try {
     row = database.prepare(`select values_json, observed_at, source_provider_id from mi_calendar_events
       where country_code = ? and metric_key = ? and period_key = ?
       order by scheduled_date desc limit 1`).get(input.countryCode, input.metricKey, input.periodKey) as
       { values_json?: unknown; observed_at?: unknown; source_provider_id?: unknown } | undefined
-  } catch {
-    // 表还没建（只读旧库、或这一步还没上）＝没有标准行，退回观测行；不是错误。
-    return undefined
+  } catch (error) {
+    // 只有「表还没建」是合法的「没有标准行」（旧库还没迁移）。其余一切——缺列、其它 prepare 抛错——
+    // 都是**读不了**，必须上抛：吞掉它就是拿观测值冒充标准值。
+    if (isMissingTable(error)) return undefined
+    const sqliteCode = sqliteCodeOf(error)
+    throw new StandardProjectionReadError('prepare', identity, { ...(sqliteCode === undefined ? {} : { sqliteCode }), cause: error })
   }
-  if (row === undefined || typeof row.values_json !== 'string' || typeof row.observed_at !== 'string') return undefined
+  if (row === undefined) return undefined
+  // 有行但字段类型不符＝结构坏了，不是「这一行没值」。
+  if (typeof row.values_json !== 'string' || typeof row.observed_at !== 'string') throw new StandardProjectionReadError('shape', identity)
   let parsed: unknown
-  try { parsed = JSON.parse(row.values_json) } catch { return undefined }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined
+  try { parsed = JSON.parse(row.values_json) } catch (error) { throw new StandardProjectionReadError('json', identity, { cause: error }) }
+  // `{}` 是合法的「有行、没值」；非对象（数组/字符串/数字）是坏数据。
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new StandardProjectionReadError('json', identity)
   const values = parsed as Record<string, unknown>
   const shown = (key: string): { displayValue: string } | null =>
     typeof values[key] === 'string' && values[key] !== '' ? { displayValue: values[key] as string } : null
