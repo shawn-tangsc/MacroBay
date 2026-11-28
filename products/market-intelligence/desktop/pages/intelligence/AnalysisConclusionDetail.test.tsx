@@ -19,9 +19,13 @@ const zh = productText['zh-CN'].pages.intelligence.portal
 const text = { ...zh.analysisTimeline, ...zh.analysisWorkspace, readableLocale: 'zh-CN' as const }
 const asOf = '2026-10-04T00:00:00.000Z'
 
-function detail(summary: Record<string, unknown>, triggerKey: string | null = 'schedule.asia.open'): MarketAnalysisTimelineDetail {
+function detail(
+  summary: Record<string, unknown>,
+  triggerKey: string | null = 'schedule.asia.open',
+  triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>
+): MarketAnalysisTimelineDetail {
   return {
-    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }) },
+    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }) },
     summary: {
       id: 'mi-as-1', version: 1, evidenceCount: 1, dataCaveats: [], createdAt: asOf,
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [], nextCatalysts: [],
@@ -59,11 +63,34 @@ describe('the trigger origin line', () => {
     render(detail({}))
     const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
     expect(trigger).not.toBeNull()
-    expect(trigger.textContent).toBe('触发来源：定时盘口 · 亚洲盘开盘')
+    // 定时盘口没有触发证据：第三段如实写「这次没记录触发依据」，不编一条判据。
+    expect(trigger.textContent).toBe('触发来源：定时盘口 · 亚洲盘开盘 · 这次没记录触发依据')
     const head = host.querySelector('header.mi-analysis-conclusion__head')!
     const body = host.querySelector('.mi-analysis-conclusion__body')!
     expect(head.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(trigger.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('writes the rule and the recorded readings, never a number computed at display time', () => {
+    // 用户 2026-11-27：判据要带读数，且数字来自记录（阈值 0.9 是记录里的，不是今天的常量）。
+    render(detail({}, 'signal.market-state.move', { ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.9 } }))
+    const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
+    expect(trigger.textContent).toContain('15 分钟急动')
+    expect(trigger.textContent).toContain('-0.92%')
+    expect(trigger.textContent).toContain('0.9%')
+  })
+
+  it('says the basis was not recorded when the run carries no evidence', () => {
+    render(detail({}, 'manual.refresh'))
+    expect(host.querySelector('.mi-analysis-conclusion__trigger')!.textContent).toContain('这次没记录触发依据')
+  })
+
+  it('never leaves the rule segment empty or leaks the raw rule id', () => {
+    render(detail({}, 'signal.unknown-module.unknown-rule', { ruleId: 'unknown-rule', values: { mystery: 7 } }))
+    const line = host.querySelector('.mi-analysis-conclusion__trigger')!.textContent ?? ''
+    expect(line).toContain('规则未记录')
+    expect(line).not.toContain('unknown-rule')
+    expect(line).not.toContain('mystery')
   })
 
   it('tells a review apart from the first run instead of repeating the trigger', () => {
@@ -98,7 +125,7 @@ describe('the trigger origin line', () => {
   it('writes 来源未知 when the key cannot be translated, and never shows the raw key', () => {
     render(detail({}, 'macro.actual.first-confirmed'))
     const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
-    expect(trigger.textContent).toBe('来源未知')
+    expect(trigger.textContent).toBe('来源未知 · 这次没记录触发依据')
     // 触发器名是内部词：认不出时宁可只写「来源未知」，也不把键原文端给读者。
     expect(host.textContent).not.toContain('macro.actual.first-confirmed')
   })

@@ -97,6 +97,13 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * 缺席＝服务端还没带这一列或首份没跑成，此时只写「本次为复盘」，不编时间。
      */
     initialRunCompletedAt?: string
+    /**
+     * 这次运行的触发依据：账本证据里的规则 id 与判定当时的读数。
+     *
+     * 缺席＝老记录、定时盘口、读者重跑这些本来就没有证据的运行——界面写「这次没记录触发依据」，
+     * 不按今天的常量补算（阈值会变，重算就是把昨天那行用今天的线描述）。
+     */
+    triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>
     /** Structured "what changed" for this run's snapshot; null when unavailable. */
     change: MarketAnalysisChangeView | null
   }>

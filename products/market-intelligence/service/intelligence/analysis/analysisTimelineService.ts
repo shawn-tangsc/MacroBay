@@ -1,6 +1,7 @@
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
+import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
@@ -22,7 +23,7 @@ type Repository = Readonly<{
   getSummary: (id: string) => AnalysisSummary | undefined
   getSummaryForRun: (analysisRunId: string) => AnalysisSummary | undefined
   listPredictions: (summaryId: string) => readonly Prediction[]
-  listTriggerLedger?: (eventGroupId: string) => readonly TriggerStatusRow[]
+  listTriggerLedger?: (eventGroupId: string) => readonly (TriggerStatusRow & { evidenceJson?: string | null })[]
   /**
    * 只有已发布运行会写时间轴行；排队/运行中/失败的运行靠它补进来。
    *
@@ -152,7 +153,39 @@ export function createAnalysisTimelineService(deps: Readonly<{
           ?.filter(candidate => candidate.analysisPhase === 'initial' && candidate.completedAt !== null)
           .map(candidate => candidate.completedAt as string)
           .sort()[0]
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    const triggerEvidence = readTriggerEvidence(run.id, run.eventGroupId)
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+  }
+
+  /**
+   * 这次运行的触发依据：**从记录里读**，不在这里按今天的常量重算。
+   *
+   * 账本行的证据是判定那一刻写下的（规则 id + 当时读数）。老记录、定时盘口、读者重跑没有这份
+   * 证据——返回 `undefined`，界面据此写「这次没记录触发依据」，绝不补一个看起来合理的数字。
+   */
+  function readTriggerEvidence(runId: string, eventGroupId: string) {
+    const readLedger = deps.repository.listTriggerLedger
+    if (readLedger === undefined) return undefined
+    let rows: readonly (TriggerStatusRow & { evidenceJson?: string | null })[]
+    try {
+      rows = readLedger(eventGroupId)
+    } catch {
+      // 读不到账本不是「没有依据」也不是「没触发」：让这一行不出现，别编。
+      return undefined
+    }
+    for (const row of [...rows].reverse()) {
+      if (row.analysisRunId !== runId) continue
+      const evidence = parseSignalEvidence(row.decision, row.evidenceJson ?? null)
+      if (evidence === null) continue
+      // 一批信号里第一条就是被判成主因的那条（严重度最高），与提示词的截断顺序一致。
+      if ('signals' in evidence) {
+        const entry = evidence.signals[0]
+        if (entry === undefined) continue
+        return { ruleId: entry.ruleId, values: { ...entry.values } }
+      }
+      return { values: { ...evidence.values } }
+    }
+    return undefined
   }
 
   function getSummary(id: string): AnalysisSummary {

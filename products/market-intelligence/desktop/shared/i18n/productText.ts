@@ -120,7 +120,23 @@ mi: miText['zh-CN'],
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
               category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
-              , review: { label: '本次为复盘', firstPrefix: '首份' }
+              , review: { label: '本次为复盘', firstPrefix: '首份' },
+              /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
+              ruleUnnamed: '规则未记录',
+              basisMissing: '这次没记录触发依据',
+              thresholdOver: '超过 {threshold} 阈值',
+              rule: {
+                'etf-flow-anomaly': 'ETF 净流异常', 'funding-sign-flip': '费率符号反转', 'macro-surprise': '日历发布偏离',
+                'oi-liquidation-proxy': '持仓骤降（强平嫌疑）', 'oi-short-liquidation-proxy': '空头强平嫌疑',
+                'stablecoin-daily-jump': '稳定币单日跳变', 'stablecoin-direction-flip': '稳定币流向翻转',
+                'stablecoin-flow-7d': '稳定币 7 日净流', 'strong-story': '强新闻', 'release-initial': '发布首份解读',
+                'release-review': '发布复盘', 'move': '15 分钟急动', 'breakout': '区间突破', 'flip': '判读翻面'
+              },
+              value: {
+                observedPct: '15 分钟变化', thresholdPct: '阈值', observedRelativeFraction: '相对偏离', thresholdRelativeFraction: '阈值',
+                ratePct: '本次费率', previousRatePct: '上次费率', strongDropPct: '持仓跌幅', priceChangePct: '价格变化',
+                strength: '情绪强度', dueOffsetMinutes: '发布后分钟'
+              }
             }, changeFacts: '发生变化的字段', changeStructural: '结构性变化', changeDomainAdded: '新增缺失域', changeDomainRemoved: '恢复缺失域', changeCaveatAdded: '新增数据限制', changeCaveatRemoved: '解除数据限制', changeEvidenceAdded: '新增证据', changeEvidenceRemoved: '移除证据', changeObservationsAdded: '新增观测', changeObservationsRemoved: '退出窗口',
             changeSummary: '本次数据变化', noChange: '本次无新变化（与上一次读取一致）。', latestConclusion: '最新 AI 结论', latestConclusionHint: '点击下方时间轴节点可在左侧查看该节点的完整结论，不影响当前绑定。', latestConclusionEmpty: '暂无已发布的 AI 结论。可在下方时间轴生成首次分析。', latestConclusionAttemptFailed: '最近一次解析失败', latestConclusionLoading: '正在读取最新 AI 结论…', latestConclusionUnavailable: '最新结论详情暂不可用，请稍后重试。', openDetail: '查看完整结论',
             conclusionDirection: { label: '方向', bullish: '偏多', bearish: '偏空', range: '震荡', undecided: '暂不判断', mixed: '信号冲突' },
@@ -2149,7 +2165,22 @@ mi: miText['en-US'],
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
-              , review: { label: 'This is a review', firstPrefix: 'first analysis' }
+              , review: { label: 'This is a review', firstPrefix: 'first analysis' },
+              ruleUnnamed: 'Rule not recorded',
+              basisMissing: 'No trigger basis was recorded for this run',
+              thresholdOver: 'over the {threshold} threshold',
+              rule: {
+                'etf-flow-anomaly': 'ETF flow anomaly', 'funding-sign-flip': 'Funding rate sign flip', 'macro-surprise': 'Calendar release surprise',
+                'oi-liquidation-proxy': 'Open interest slide (liquidation proxy)', 'oi-short-liquidation-proxy': 'Short liquidation proxy',
+                'stablecoin-daily-jump': 'Stablecoin one-day jump', 'stablecoin-direction-flip': 'Stablecoin flow reversal',
+                'stablecoin-flow-7d': 'Stablecoin 7-day net flow', 'strong-story': 'Strong news story', 'release-initial': 'Release first read',
+                'release-review': 'Release review', 'move': '15-minute move', 'breakout': 'Range breakout', 'flip': 'Reading flip'
+              },
+              value: {
+                observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
+                ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
+                strength: 'sentiment strength', dueOffsetMinutes: 'minutes after release'
+              }
             }, changeFacts: 'Fields that changed', changeStructural: 'Structural changes', changeDomainAdded: 'Missing domains added', changeDomainRemoved: 'Missing domains resolved', changeCaveatAdded: 'Data caveats added', changeCaveatRemoved: 'Data caveats cleared', changeEvidenceAdded: 'Evidence added', changeEvidenceRemoved: 'Evidence removed', changeObservationsAdded: 'Observations added', changeObservationsRemoved: 'Left the window',
             changeSummary: 'What changed', noChange: 'No new change since the previous read.', latestConclusion: 'Latest AI conclusion', latestConclusionHint: 'Select a timeline entry below to read that entry in full on the left; the current binding is unchanged.', latestConclusionEmpty: 'No published AI conclusion yet. Start the first analysis from the timeline below.', latestConclusionAttemptFailed: 'The latest analysis attempt failed', latestConclusionLoading: 'Reading the latest AI conclusion…', latestConclusionUnavailable: 'The latest conclusion is unavailable. Try again later.', openDetail: 'Read in full',
             conclusionDirection: { label: 'Direction', bullish: 'Bullish', bearish: 'Bearish', range: 'Range-bound', undecided: 'No call yet', mixed: 'Conflicting signals' },

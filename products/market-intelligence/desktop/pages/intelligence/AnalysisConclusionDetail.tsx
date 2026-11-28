@@ -15,6 +15,7 @@ import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from './analysisTriggerOrigin'
+import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
@@ -61,6 +62,12 @@ export type AnalysisDetailText = Readonly<{
     label: string
     separator: string
     unknown: string
+    /** 规则名与读数名的查表（key 是内部 id，不上屏）。 */
+    ruleUnnamed: string
+    basisMissing: string
+    thresholdOver: string
+    rule: Readonly<Record<string, string>>
+    value: Readonly<Record<string, string>>
     category: Readonly<Record<TriggerOriginCategory, string>>
     detail: Readonly<Record<TriggerOriginDetail, string>>
     /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
@@ -132,13 +139,35 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
    * 复盘与首份是同一次触发（`triggerKey` 一样），照旧印触发来源就会两屏一模一样，读者看不出
    * 自己在看第二份。首份时刻由服务端算好带来；没带就只写「本次为复盘」，不编时间。
    */
+  /**
+   * 判据一句话：只念记录里真实存在的数字（`triggerBasisOf` 负责挑，这里只排版）。
+   *
+   * 记录里没有证据时整段写「这次没记录触发依据」——老记录、定时盘口、读者重跑都落在这一支；
+   * 阈值只在记录里带了才追加，绝不在展示时读今天的常量。
+   */
+  const readingText = (reading: TriggerBasisReading): string =>
+    `${reading.label} ${reading.value.toLocaleString(locale, { maximumFractionDigits: 4 })}${reading.percent ? '%' : ''}`
+  const basis = detail.run.triggerEvidence === undefined ? undefined : triggerBasisOf({
+    evidence: detail.run.triggerEvidence,
+    ruleName: (ruleId) => text.triggerOrigin.rule[ruleId],
+    valueName: (key) => text.triggerOrigin.value[key],
+    ruleUnnamed: text.triggerOrigin.ruleUnnamed
+  })
+  const basisText = basis === undefined
+    ? text.triggerOrigin.basisMissing
+    : [
+      basis.rule,
+      ...basis.readings.map(readingText),
+      ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', readingText(basis.threshold))])
+    ].join('，')
   const phaseLine = detail.run.analysisPhase === 'review'
     ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
     : triggerOrigin === undefined
       ? undefined
       : triggerOrigin.category === 'unknown'
-        ? text.triggerOrigin.unknown
-        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}`
+        // 分类认不出时也不能把依据吞掉：读者至少要看得出是哪个规则、什么读数。
+        ? `${text.triggerOrigin.unknown}${text.triggerOrigin.separator}${basisText}`
+        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,

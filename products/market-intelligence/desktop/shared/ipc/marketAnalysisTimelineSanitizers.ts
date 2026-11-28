@@ -145,7 +145,8 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
     change === false ||
     !isCanonicalTime(value.asOf) || !isCanonicalTime(value.dataCutoff) || typeof value.evidenceCount !== 'number' || !Number.isSafeInteger(value.evidenceCount) || value.evidenceCount < 0) return undefined
   // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
+  const triggerEvidence = sanitizeTriggerEvidence(value.triggerEvidence)
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {
@@ -230,6 +231,24 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
  * terms are passed through as text rather than filtered here — the panel colours a term it knows and
  * shows the rest plainly, and the validator upstream already restricts them to the five.
  */
+/**
+ * 触发依据过白名单：只留字符串规则 id 与数字读数。形状不对就整段丢掉（界面退回「没记录」）——
+ * 半份依据比没有依据更坏：读者会以为看见的就是当时判定用的全部数字。
+ */
+function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const record = value as { ruleId?: unknown; values?: unknown }
+  const values: Record<string, number> = {}
+  if (typeof record.values === 'object' && record.values !== null) {
+    for (const [key, entry] of Object.entries(record.values as Record<string, unknown>)) {
+      if (typeof entry === 'number' && Number.isFinite(entry)) values[key] = entry
+    }
+  }
+  const ruleId = typeof record.ruleId === 'string' && record.ruleId.length > 0 ? record.ruleId : undefined
+  if (ruleId === undefined && Object.keys(values).length === 0) return undefined
+  return { ...(ruleId === undefined ? {} : { ruleId }), values }
+}
+
 function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineDetail['summary']['directions']> | undefined | false {
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value)) return false
