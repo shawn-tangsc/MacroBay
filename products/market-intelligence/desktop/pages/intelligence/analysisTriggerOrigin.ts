@@ -49,9 +49,9 @@ const SIGNAL_KEY = /^signal\.([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(?:-[a-z0-9]+)
  * 模块 id → 分类。
  *
  * 只列真的产出过信号、且分类已经定过的模块：`etf-flows`、`capital`、`open-interest`、
- * `macro-calendar`、`news-sentiment`、`market-state`、`ust-rates`。闭集里还有 `funding-rate`，
- * **它的分类还没定**（十一档里没有独立一档），所以刻意不在这里——没有注册的模块 id 一律
- * `unknown`，这里不预留「猜一个」的位置：猜出来的分类会让读者以为这条结论来自某个它其实没看的东西。
+ * `funding-rate`、`macro-calendar`、`news-sentiment`、`market-state`、`ust-rates`。
+ * 没有注册的模块 id 一律 `unknown`，这里不预留「猜一个」的位置：猜出来的分类会让读者以为
+ * 这条结论来自某个它其实没看的东西。
  *
  * 这张表**不是 `satisfies`**，加模块漏了这一处不会编译报错，表现是抽屉顶上写「来源未知」——
  * 事件明明跑起来了，读者却以为没接上。所以新增模块 id 时它和闸门表一样是必改项。
@@ -69,7 +69,11 @@ const MODULE_CATEGORY: Readonly<Record<string, TriggerOriginCategory>> = Object.
   // 行情状态本身，读者看的是「市场状态变了」。
   'market-state': 'marketStatus',
   // 国债收益率的模块信号（2026-11-27 登记 `signal.ust-rates.*`）：曲线与收益率的变化归「美债利率」。
-  'ust-rates': 'treasuryYield'
+  'ust-rates': 'treasuryYield',
+  // 费率符号反转（2026-11-28 登记 `signal.funding-rate.*`）：Chief 定它归「永续持仓」——同一张卡、
+  // 同一个模块主题，费率翻转是这条线的第二条规则；不为它单开一档，多开一档就多一个要解释的词。
+  // 值复用上面 `open-interest` 那条，不另起常量。
+  'funding-rate': 'perpetualPosition'
 })
 
 const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.freeze({

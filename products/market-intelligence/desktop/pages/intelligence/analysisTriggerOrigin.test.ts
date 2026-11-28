@@ -32,6 +32,8 @@ describe('triggerOriginOf', () => {
     expect(triggerOriginOf('signal.etf-flows.outflow-3d')).toEqual({ category: 'funds' })
     expect(triggerOriginOf('signal.etf-flows.another-rule')).toEqual({ category: 'funds' })
     expect(triggerOriginOf('signal.open-interest.price-drop')).toEqual({ category: 'perpetualPosition' })
+    // 费率符号反转是这条线的第二条规则，与持仓同一个分类；不补它就会写「来源未知」。
+    expect(triggerOriginOf('signal.funding-rate.sign-flip')).toEqual({ category: 'perpetualPosition' })
     expect(triggerOriginOf('signal.macro-calendar.surprise-high')).toEqual({ category: 'macroRelease' })
     // 舆情：自动触发重新接上后，强新闻这一类必须认得出来（用户 2026-11-27）。
     expect(triggerOriginOf('signal.news-sentiment.strong-story')).toEqual({ category: 'keySentiment' })
