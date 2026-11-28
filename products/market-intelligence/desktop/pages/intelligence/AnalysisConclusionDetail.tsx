@@ -68,6 +68,8 @@ export type AnalysisDetailText = Readonly<{
     thresholdOver: string
     rule: Readonly<Record<string, string>>
     value: Readonly<Record<string, string>>
+    /** 「数据来源：」——与触发来源分两行：一个答「为什么跑」，一个答「用什么算的」。 */
+    dataSourcesLabel: string
     category: Readonly<Record<TriggerOriginCategory, string>>
     detail: Readonly<Record<TriggerOriginDetail, string>>
     /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
@@ -163,6 +165,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
       // 占位只传纯数字：模板是「超过 {threshold} 阈值」，标签由模板给。
       ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', numberText(basis.threshold))])
     ].join('，')
+  const dataSourceLine = detail.run.dataSources === undefined || detail.run.dataSources.length === 0
+    ? undefined
+    : `${text.triggerOrigin.dataSourcesLabel}${detail.run.dataSources.map((source) => source.label).join(text.triggerOrigin.separator)}`
   const phaseLine = detail.run.analysisPhase === 'review'
     ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
     : triggerOrigin === undefined
@@ -214,6 +219,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
       {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
           不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
       {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}
+      {/* 数据来源单独一行：源名取自冻结快照，模型不写、界面不编；没有源就整行不渲染。 */}
+      {dataSourceLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="data-sources">{dataSourceLine}</p>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}

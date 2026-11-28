@@ -104,6 +104,14 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * 不按今天的常量补算（阈值会变，重算就是把昨天那行用今天的线描述）。
      */
     triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>
+    /**
+     * 本次分析实际用到的数据源（按 sourceId 去重，名字取自冻结快照）。
+     *
+     * 缺席＝这一屏没有可列的数据源——整行不渲染，不画一个空的「数据来源：」。
+     * 某一路这次读不到，它本来就不在快照的证据里，因此不进这份列表；它该出现在结论的缺口里
+     * （哪一路、什么原因），由写入摘要的那一侧负责，不在这里补。
+     */
+    dataSources?: readonly Readonly<{ sourceId: string; label: string }>[]
     /** Structured "what changed" for this run's snapshot; null when unavailable. */
     change: MarketAnalysisChangeView | null
   }>

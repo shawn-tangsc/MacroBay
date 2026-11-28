@@ -154,7 +154,8 @@ export function createAnalysisTimelineService(deps: Readonly<{
           .map(candidate => candidate.completedAt as string)
           .sort()[0]
     const triggerEvidence = readTriggerEvidence(run.id, run.eventGroupId)
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    const dataSources = readDataSources(snapshot)
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**
@@ -186,6 +187,22 @@ export function createAnalysisTimelineService(deps: Readonly<{
       return { values: { ...evidence.values } }
     }
     return undefined
+  }
+
+  /**
+   * 这一屏「用了哪些数据源」：**从冻结快照里真实存在的证据引用取**，按 sourceId 去重。
+   *
+   * 源名由快照自带（`sourceLabel`），界面与模型都不许自己写一个源名。一条证据都没有时返回空数组，
+   * 界面据此整行不渲染——画一个空的「数据来源：」比不画更糟：读者会以为这一次没有数据。
+   */
+  function readDataSources(snapshot: ComparableSnapshot) {
+    const seen = new Map<string, string>()
+    for (const ref of snapshot.evidenceRefs) {
+      const sourceId = String((ref as { sourceId?: unknown }).sourceId ?? '')
+      if (sourceId.length === 0 || seen.has(sourceId)) continue
+      seen.set(sourceId, String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId))
+    }
+    return [...seen].map(([sourceId, label]) => ({ sourceId, label })).sort((left, right) => left.sourceId.localeCompare(right.sourceId))
   }
 
   function getSummary(id: string): AnalysisSummary {

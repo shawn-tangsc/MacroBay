@@ -22,10 +22,11 @@ const asOf = '2026-10-04T00:00:00.000Z'
 function detail(
   summary: Record<string, unknown>,
   triggerKey: string | null = 'schedule.asia.open',
-  triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>
+  triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>,
+  dataSources?: readonly Readonly<{ sourceId: string; label: string }>[]
 ): MarketAnalysisTimelineDetail {
   return {
-    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }) },
+    run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }) },
     summary: {
       id: 'mi-as-1', version: 1, evidenceCount: 1, dataCaveats: [], createdAt: asOf,
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [], nextCatalysts: [],
@@ -56,6 +57,43 @@ afterEach(() => {
 function render(input: MarketAnalysisTimelineDetail, onRegenerate?: () => void): void {
   act(() => root.render(<AnalysisConclusionDetail detail={input} text={text} {...(onRegenerate ? { onRegenerate } : {})} />))
 }
+
+describe('the data source line', () => {
+  it('lists every source the snapshot actually used, once each', () => {
+    // 三个来源就列三个（去重发生在快照投影那一侧：同一源被引两次不会变成两行）。
+    render(detail({}, 'schedule.asia.open', undefined, [
+      { sourceId: 'binance-spot', label: 'Binance 现货' },
+      { sourceId: 'defillama', label: 'DefiLlama' },
+      { sourceId: 'coindesk-rss', label: 'CoinDesk' }
+    ]))
+    const line = host.querySelector('[data-role="data-sources"]')!.textContent ?? ''
+    expect(line.startsWith('数据来源：')).toBe(true)
+    expect(line).toContain('Binance 现货')
+    expect(line).toContain('DefiLlama')
+    expect(line).toContain('CoinDesk')
+    expect(line.split(' · ').length - 1).toBe(2)
+  })
+
+  it('leaves a source that could not be read out of the list, and keeps it in the gaps', () => {
+    // 读不到的那一路本来就不在快照证据里 ⇒ 不进列表；它是缺口里的一句话，不在这一行凑数。
+    render(detail({
+      conclusion: {
+        direction: 'bearish', summary: '偏空。', change: '资金流出。', causalChain: '流出 → 承压。',
+        conditions: [], macro: null, evidenceStrength: null,
+        dataGaps: ['Deribit 期权偏斜这次读不到：接口返回空。']
+      }
+    }, 'schedule.asia.open', undefined, [{ sourceId: 'binance-spot', label: 'Binance 现货' }]))
+    const line = host.querySelector('[data-role="data-sources"]')!.textContent ?? ''
+    expect(line).toContain('Binance 现货')
+    expect(line).not.toContain('Deribit')
+    expect(host.textContent).toContain('Deribit 期权偏斜这次读不到')
+  })
+
+  it('renders no line at all when the snapshot carried no source', () => {
+    render(detail({}, 'schedule.asia.open'))
+    expect(host.querySelector('[data-role="data-sources"]')).toBeNull()
+  })
+})
 
 describe('the trigger origin line', () => {
   it('says what triggered this run, between the title row and the conclusion sentence', () => {

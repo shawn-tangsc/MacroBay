@@ -122,7 +122,7 @@ mi: miText['zh-CN'],
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
-              ruleUnnamed: '规则未记录',
+              ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：',
               basisMissing: '这次没记录触发依据',
               thresholdOver: '超过 {threshold} 阈值',
               rule: {
@@ -2166,7 +2166,7 @@ mi: miText['en-US'],
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
-              ruleUnnamed: 'Rule not recorded',
+              ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ',
               basisMissing: 'No trigger basis was recorded for this run',
               thresholdOver: 'over the {threshold} threshold',
               rule: {

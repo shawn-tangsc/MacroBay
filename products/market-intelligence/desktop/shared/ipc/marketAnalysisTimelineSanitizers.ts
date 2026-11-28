@@ -146,7 +146,8 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
     !isCanonicalTime(value.asOf) || !isCanonicalTime(value.dataCutoff) || typeof value.evidenceCount !== 'number' || !Number.isSafeInteger(value.evidenceCount) || value.evidenceCount < 0) return undefined
   // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。
   const triggerEvidence = sanitizeTriggerEvidence(value.triggerEvidence)
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
+  const dataSources = sanitizeDataSources(value.dataSources)
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {
@@ -235,6 +236,21 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
  * 触发依据过白名单：只留字符串规则 id 与数字读数。形状不对就整段丢掉（界面退回「没记录」）——
  * 半份依据比没有依据更坏：读者会以为看见的就是当时判定用的全部数字。
  */
+/** 数据来源行：只留「非空 id + 非空名字」的项；一项都不剩就整段丢掉（界面即整行不渲染）。 */
+function sanitizeDataSources(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['dataSources']> | undefined {
+  if (!Array.isArray(value)) return undefined
+  const seen = new Map<string, string>()
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const record = entry as { sourceId?: unknown; label?: unknown }
+    const sourceId = typeof record.sourceId === 'string' ? record.sourceId.trim() : ''
+    const label = typeof record.label === 'string' ? record.label.trim() : ''
+    if (sourceId.length === 0 || label.length === 0 || seen.has(sourceId)) continue
+    seen.set(sourceId, label)
+  }
+  return seen.size === 0 ? undefined : [...seen].map(([sourceId, label]) => ({ sourceId, label }))
+}
+
 function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const record = value as { ruleId?: unknown; values?: unknown }
