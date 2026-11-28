@@ -1,5 +1,6 @@
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
+import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
 
 /**
  * §3 第 1 行「急动」的判据：这一拍里，某条腿的 15 分钟收益有没有越过它自己的线。
@@ -54,10 +55,19 @@ export type SharpMoveLegInput = Readonly<{
 }>
 
 export type SharpMoveInput = Readonly<{
-  /** 这一拍那根闭合 5 分钟 K 的时刻（规范 UTC）。 */
-  now: string
-  /** 上一拍那根的时刻；`null` = 这一拍没有可比的前一拍。 */
-  previousNow: string | null
+  /**
+   * 这一拍那根闭合 5 分钟 K 的**桶起点**（规范 UTC）。要的是「拍」，不是 job 触发的那一刻：
+   * 十五分钟一拍正好是三个 5 分钟桶，比的是桶起点之间的差。
+   */
+  tickBucketStart: string
+  /**
+   * 上一拍那根 K 的桶起点；`null` = 这一拍没有可比的前一拍。
+   *
+   * 即使调用方把带毫秒抖动的触发时刻传进来也不会误判：两个时刻都先落到 5 分钟桶起点再比
+   * （见 `windowReason`）。抖动不许决定一条规则判不判——否则 job 每次晚几百毫秒，规则就天天
+   * 记「窗口不连续」，而且是静默失效。
+   */
+  previousTickBucketStart: string | null
   indexSource: SharpMoveIndexSource
   legs: Readonly<Partial<Record<SharpMoveLeg, SharpMoveLegInput>>>
 }>
@@ -114,16 +124,36 @@ export function sharpMoveThresholdPercent(leg: SharpMoveLeg): Readonly<{
 }
 
 /**
+ * 一个时刻落到它所在 5 分钟桶的起点（规范 UTC）；读不出来就是 `undefined`（不猜）。
+ *
+ * 导出是给生产者用的：信号上的 `observedAt` 与去重键必须是**同一拍**，两处各自落桶迟早会分叉。
+ */
+export function sharpMoveTickBucketStart(instant: string): string | undefined {
+  const ms = Date.parse(instant)
+  if (!Number.isFinite(ms)) return undefined
+  return new Date(Math.floor(ms / crossAssetPolicy.intervalMs) * crossAssetPolicy.intervalMs).toISOString()
+}
+
+function bucketStartMs(instant: string): number | undefined {
+  const floored = sharpMoveTickBucketStart(instant)
+  return floored === undefined ? undefined : Date.parse(floored)
+}
+
+/**
  * 这一拍能不能判：先问有没有上一拍，再问两拍之间是不是正好一拍。
  *
  * 顺序不是随意的——没有上一拍时算间隔毫无意义。间隔用的是扫描自己的 tick
  * （`analysisSchedulePolicy.tickIntervalMs`），不是这里另写一个 15 分钟。
+ *
+ * **比的是数据拍，不是墙钟**：两个时刻各自落到 5 分钟桶起点再比。job 触发晚了几百毫秒时，
+ * 「一格」仍然是 15 分钟；照触发时刻直接相减会得到 899.7 秒，规则会天天记「窗口不连续」而
+ * 静默失效。抖动超过一个 5 分钟桶时，那已经不是同一拍，照旧记 `tick-gap`。
  */
 function windowReason(input: SharpMoveInput): SharpMoveReason | undefined {
-  if (input.previousNow === null) return 'no-previous-tick'
-  const nowMs = Date.parse(input.now)
-  const previousMs = Date.parse(input.previousNow)
-  if (!Number.isFinite(nowMs) || !Number.isFinite(previousMs)) return 'no-previous-tick'
+  if (input.previousTickBucketStart === null) return 'no-previous-tick'
+  const nowMs = bucketStartMs(input.tickBucketStart)
+  const previousMs = bucketStartMs(input.previousTickBucketStart)
+  if (nowMs === undefined || previousMs === undefined) return 'no-previous-tick'
   return nowMs - previousMs === analysisSchedulePolicy.tickIntervalMs ? undefined : 'tick-gap'
 }
 

@@ -26,11 +26,11 @@ function closes(returnPercent: number, anchor = 100): SharpMoveLegInput {
 
 function evaluate(
   legs: Partial<Record<SharpMoveLeg, SharpMoveLegInput>>,
-  options: Readonly<{ previousNow?: string | null; indexSource?: SharpMoveIndexSource }> = {}
+  options: Readonly<{ previousTickBucketStart?: string | null; indexSource?: SharpMoveIndexSource }> = {}
 ): readonly SharpMoveLegResult[] {
   return evaluateSharpMove({
-    now: NOW,
-    previousNow: options.previousNow === undefined ? PREVIOUS : options.previousNow,
+    tickBucketStart: NOW,
+    previousTickBucketStart: options.previousTickBucketStart === undefined ? PREVIOUS : options.previousTickBucketStart,
     indexSource: options.indexSource ?? 'proxy',
     legs
   })
@@ -101,8 +101,21 @@ describe('evaluateSharpMove', () => {
     expect(dollar.excessPercent).toBe(0)
   })
 
+  it('judges normally when the job fired late, because it compares tick buckets and not the wall clock', () => {
+    // job 触发时刻带几百毫秒抖动：两个时刻都是 5 分钟桶的起点附近，落到桶起点后仍是正好一拍。
+    // 若有人改回「拿触发时刻直接相减」，这条会变红（899.771 秒 ≠ 900 秒）——规则就静默失效了。
+    const results = evaluateSharpMove({
+      tickBucketStart: '2026-11-28T01:15:00.183Z',
+      previousTickBucketStart: '2026-11-28T01:00:00.412Z',
+      indexSource: 'proxy',
+      legs: { btc: closes(1.5) }
+    })
+    expect(legOf(results, 'btc').decision).toBe('passed')
+    expect(legOf(results, 'btc').returnPercent).toBe(1.5)
+  })
+
   it('reports a missing previous tick as a discontinuous window, never as a quiet market', () => {
-    const results = evaluate({ btc: closes(1.5), dxy: closes(0.01) }, { previousNow: null })
+    const results = evaluate({ btc: closes(1.5), dxy: closes(0.01) }, { previousTickBucketStart: null })
     expect(results.map(result => result.leg)).toEqual(['index', 'btc', 'eth', 'dxy', 'gold'])
     for (const result of results) {
       expect(result.decision).toBe('window-discontinuous')
@@ -115,7 +128,7 @@ describe('evaluateSharpMove', () => {
 
   it('reports a skipped tick as a discontinuous window instead of judging a longer move', () => {
     // 漏一拍：两拍之间成了 30 分钟。照 30 分钟判，等于把两拍的波动记成一拍的，还会让它永久漏判。
-    const results = evaluate({ btc: closes(1.5) }, { previousNow: '2026-11-28T00:45:00.000Z' })
+    const results = evaluate({ btc: closes(1.5) }, { previousTickBucketStart: '2026-11-28T00:45:00.000Z' })
     for (const result of results) {
       expect(result.decision).toBe('window-discontinuous')
       expect(result.reason).toBe('tick-gap')
