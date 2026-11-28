@@ -29,10 +29,10 @@ export const rangeBreakWindowDays = 3
 export type RangeBreakDay = Readonly<{
   /** UTC 日历日 `YYYY-MM-DD`（交易日同样用这个键，休市表只决定哪些日子算数）。 */
   day: string
-  /** 这一天出现过的最高价。 */
-  high: number
-  /** 这一天出现过的最低价。 */
-  low: number
+  /** 这一天出现过的最高价；`null` = 这一天一根 K 都没有（缺口，不是 0）。 */
+  high: number | null
+  /** 这一天出现过的最低价；同上。 */
+  low: number | null
   complete: boolean
 }>
 
@@ -41,6 +41,11 @@ export type RangeBreakLegInput = Readonly<{
   close: number | null
   /** 按日升序的日桶；其中 `complete: true` 的才是区间来源。 */
   days: readonly RangeBreakDay[]
+  /**
+   * 这条腿这一拍根本给不出区间的原因。与「没破位」是两件事，所以单独带出来：
+   * `read-failed` 去查数据；`no-intraday-high-low` 是这条腿的源没有盘中高低（宏观序列只有单点读数）。
+   */
+  unavailable?: 'read-failed' | 'no-intraday-high-low'
 }>
 
 export type RangeBreakTickReading = Readonly<{
@@ -58,8 +63,14 @@ export type RangeBreakReason =
   | 'index-real'
   | 'missing-close'
   | 'invalid-close'
-  /** 完整日不足三个：等数据，不是「没破位」。 */
+  /** 完整日不足三个（还没攒够）：等数据，不是「没破位」。 */
   | 'window-insufficient'
+  /** 三个完整日里有某一天一根 K 都没有：缺口，不许拿更早的一天补。 */
+  | 'window-gap'
+  /** 这条腿的源没有盘中高低（宏观序列只有单点读数）：拿读数当高低就是编一个区间。 */
+  | 'no-intraday-high-low'
+  /** 这一拍这一腿的读取失败。 */
+  | 'read-failed'
 
 export type RangeBreakBoundary = 'upper' | 'lower'
 
@@ -135,15 +146,27 @@ function unreadable(leg: SharpMoveLeg, reason: RangeBreakReason): RangeBreakLegR
   return Object.freeze({ leg, decision: 'unreadable' as const, reason })
 }
 
-/** 只用完整日，取最后三个；不足三个就返回 `undefined`（不拿两天凑三天）。 */
-function completedRange(days: readonly RangeBreakDay[]): Readonly<{ high: number; low: number }> | undefined {
+/**
+ * 只用完整日，取最后三个。
+ *
+ * 两种「凑不齐」是两件事：一天都没有（还没攒够，`undefined`）与**某一天是缺口**（`gap`）——
+ * 后者不许拿更早的一天补，那读出来的是「过去四天里的三天」，区间变宽、破位被吞掉且没有痕迹。
+ */
+function completedRange(days: readonly RangeBreakDay[]):
+  | Readonly<{ state: 'range'; high: number; low: number }>
+  | Readonly<{ state: 'insufficient' }>
+  | Readonly<{ state: 'gap' }> {
   const completed = days.filter(day => day.complete)
-  if (completed.length < rangeBreakWindowDays) return undefined
+  if (completed.length < rangeBreakWindowDays) return Object.freeze({ state: 'insufficient' as const })
   const window = completed.slice(-rangeBreakWindowDays)
-  if (window.some(day => !Number.isFinite(day.high) || !Number.isFinite(day.low))) return undefined
+  if (window.some(day => day.high === null || day.low === null ||
+    !Number.isFinite(day.high) || !Number.isFinite(day.low))) {
+    return Object.freeze({ state: 'gap' as const })
+  }
   return Object.freeze({
-    high: Math.max(...window.map(day => day.high)),
-    low: Math.min(...window.map(day => day.low))
+    state: 'range' as const,
+    high: Math.max(...window.map(day => day.high as number)),
+    low: Math.min(...window.map(day => day.low as number))
   })
 }
 
@@ -152,10 +175,15 @@ function judgeLeg(leg: SharpMoveLeg, input: RangeBreakTickReading): RangeBreakLe
   if (leg === 'index' && input.indexSource === 'real') return unreadable(leg, 'index-real')
   if (leg === 'index' && input.indexSource === 'unavailable') return unreadable(leg, 'missing-close')
   const reading = input.legs[leg]
+  // 这条腿给不出区间的原因先判：它比「收盘缺了」更具体，读者该做的事也不同。
+  if (reading?.unavailable === 'read-failed') return unreadable(leg, 'read-failed')
+  if (reading?.unavailable === 'no-intraday-high-low') return unreadable(leg, 'no-intraday-high-low')
   if (reading === undefined || reading.close === null) return unreadable(leg, 'missing-close')
   if (!Number.isFinite(reading.close) || reading.close <= 0) return unreadable(leg, 'invalid-close')
-  const range = completedRange(reading.days)
-  if (range === undefined) return unreadable(leg, 'window-insufficient')
+  const assessed = completedRange(reading.days)
+  if (assessed.state === 'insufficient') return unreadable(leg, 'window-insufficient')
+  if (assessed.state === 'gap') return unreadable(leg, 'window-gap')
+  const range = assessed
   const bufferPercent = rangeBreakBufferPercent(leg)
   const upPercent = roundPercent((reading.close / range.high - 1) * 100)
   const downPercent = roundPercent((range.low / reading.close - 1) * 100)
