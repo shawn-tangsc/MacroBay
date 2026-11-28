@@ -354,7 +354,10 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       value_source_providers = case
         when instr(coalesce(value_source_providers, '[]'), '"' || excluded.source_provider_id || '"') > 0
           then coalesce(value_source_providers, '[]')
-        else json_insert(coalesce(value_source_providers, '[]'), '$[#]', excluded.source_provider_id) end,
+        when json_valid(value_source_providers)
+          then json_insert(value_source_providers, '$[#]', excluded.source_provider_id)
+        -- 列里不是合法 JSON（不该发生，但坏了不许把整笔写弄炸）：重建一个只含本次来源的集合。
+        else json_array(excluded.source_provider_id) end,
       parser_version = excluded.parser_version,
       observed_at = excluded.observed_at`)
     .run(countryCode, metricKey, periodKey, row.scheduledDate,

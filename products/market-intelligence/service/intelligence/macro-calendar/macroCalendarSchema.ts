@@ -160,6 +160,15 @@ export function migrateMacroCalendarSchema(database: ReturnType<typeof createMac
       execute('create index if not exists idx_mi_options_expiry_days_day on mi_options_expiry_days(expiry_date, observed_at desc)')
     }
     execute('insert or ignore into mi_macro_calendar_migrations(version) values (26)')
+    /**
+     * **v27：值来源集合**（架构师 2026-11-28）——加列与回填在 `marketCalendarStandardSchema`
+     * （那里的建表语句也带这一列），**版本号戳在这里**：迁移账本归这个文件，而标准表那一段也会被
+     * 「只建标准表」的夹具直接调用，在那里戳会撞上不存在的台账表。
+     *
+     * 顺序是安全的：`marketCalendarRepository` 先跑本文件的迁移（建账本、戳 27），标准表随后建；
+     * 新库第一次打开就有这一行，不需要等一次写入。
+     */
+    execute('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
     execute('commit')
   } catch (error) {
     try { execute('rollback') } catch { /* Preserve the migration failure. */ }

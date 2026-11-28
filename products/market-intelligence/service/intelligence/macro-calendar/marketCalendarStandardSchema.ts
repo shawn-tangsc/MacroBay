@@ -217,14 +217,22 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
    */
   if (!columns.some((column) => column.name === 'value_source_providers')) {
     database.exec(`alter table ${eventsTable} add column value_source_providers text not null default '[]'`)
+    /**
+     * 回填带 **consensus 旁证**（架构师 2026-11-28 R1）：官方三源不产 consensus，所以
+     * `values_json` 里有非空 consensus 的行**必然**被市场源写过值（值是 json_patch 合并的，
+     * 市场那几个数还在里面）。这类行回填成 `[source_provider_id, 'unattributed']`，判据自然判未验证。
+     *
+     * 为什么必须在这一版做：回填后集合都是单元素，「这一行是回填出来的」就永久丢了——以后
+     * 纠正性迁移分不出「回填的官方单值」和「真只被官方写过的行」。而旁证是硬证据，不是猜测。
+     */
     database.exec(`update ${eventsTable}
-      set value_source_providers = json_array(source_provider_id)
+      set value_source_providers = case
+        when json_valid(values_json)
+          and json_extract(values_json, '$.consensus') is not null
+          and trim(cast(json_extract(values_json, '$.consensus') as text)) <> ''
+          then json_array(source_provider_id, 'unattributed')
+        else json_array(source_provider_id) end
       where (value_source_providers is null or value_source_providers = '[]') and source_provider_id is not null`)
-  }
-  // 版本号只在真的有那张台账表时戳（`macroCalendarSchema` 建的）；这一段也会被只建标准表的
-  // 夹具直接调用，那时**跳过**——加列本身幂等，与这个文件里其它「加列型」迁移一致。
-  if (database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_migrations'").get() !== undefined) {
-    database.exec('insert or ignore into mi_macro_calendar_migrations(version) values (27)')
   }
   // 存量回填一次：老行的 value_state 是空的，空着会让视图把它们当「没值」折掉。
   database.exec(`update ${eventsTable}
