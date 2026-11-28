@@ -253,6 +253,19 @@ function iso(instant: number): string {
 
 type EasternParts = Readonly<{ date: string; hour: number; minute: number }>
 
+/**
+ * 某个瞬时落在**交易所当地**的哪一天（`YYYY-MM-DD`）。
+ *
+ * 页头那句「今天开不开市」必须用它判，不能用读者时区的今天：北京周六早上可能还是美东周五，
+ * 按读者时区判会把周五判成周六，读者读到一句当天不成立的话。解析不出来就返回 undefined，
+ * 调用方据此不印（宁可不印，不许编一个日子）。
+ */
+export function usEquityCalendarDay(instant: string): string | undefined {
+  const at = Date.parse(instant)
+  if (!Number.isFinite(at)) return undefined
+  return easternParts(new Date(at))?.date
+}
+
 function easternParts(instant: Date): EasternParts | undefined {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {

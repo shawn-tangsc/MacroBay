@@ -660,21 +660,55 @@ describe('daily briefing document', () => {
     expect(document.data.market.find((row) => row.id === 'breakeven')?.spreadTo2yBp).toBeUndefined()
   })
 
-  it('周末不印「今天休市」：每天都休，不构成新信息（刻意，不是漏判）', () => {
-    // 2026-11-28 是周六。闭市表只装交易所确认的休市日/早收日/延后开市日，周末不在里面；
-    // 所以这一天即使表里有别的日子（11-27 周五感恩节），页头也不出那一句。
-    // 这条是**刻意**的：周末每天都不开市，写出来只会把这句话稀释成噪音。
+  it('非交易日必印：周末也要让读者知道美股读数是哪天的收盘', () => {
+    // 用户 2026-11-28 改了口径（旧的「周末不印」作废）：他周六打开看到纳指 −0.08%，
+    // 会当成今天的盘，其实那是 11-27 半日市的收盘。所以周末也印，并带上读数日期。
+    // asOf = 2026-11-28T07:30Z = 美东 11-28 02:30（周六）→ 「今天」是交易所当地的周六。
     const document = buildDailyBriefingDocument({
       packet: packet({
+        asOf: '2026-11-28T07:30:00.000Z',
         tradingDayClosures: {
-          closed: new Set(['2026-11-27']),
-          earlyClose: new Map(),
-          names: new Map([['2026-11-27', 'Thanksgiving Day']])
+          closed: new Set(['2026-11-26']),
+          earlyClose: new Map([['2026-11-27', '13:00']]),
+          names: new Map([['2026-11-26', 'Thanksgiving Day']])
         }
       }),
       date: '2026-11-28'
     })
-    expect(document.session).toBeUndefined()
+    // 周末用「周末」这个词（数据里只有 `weekend: true`，不编节日名、不留空括号）。
+    expect(document.session).toMatchObject({ dayType: 'closed', weekend: true })
+    expect(document.session?.name).toBeUndefined()
+    // 半句：美股读数是哪一天的收盘——上一场已完成的交易时段（11-27 半日市）。
+    expect(document.session?.readingsDate).toBe('2026-11-27')
+  })
+
+  it('「今天」按交易所当地日历日判，不按读者时区', () => {
+    // 北京 11-28 08:30（00:30Z）在美东还是 11-27 19:30（周五，半日市）；
+    // 读者时区的今天已经是周六。按读者时区判会印「休市」，按交易所日历日判才是周五的半日市。
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: '2026-11-28T00:30:00.000Z',
+        tradingDayClosures: { closed: new Set(['2026-11-26']), earlyClose: new Map([['2026-11-27', '13:00']]) }
+      }),
+      date: '2026-11-28'
+    })
+    expect(document.session).toMatchObject({ dayType: 'early-close', closeLocal: '13:00' })
+    expect(document.session?.weekend).toBeUndefined()
+    expect(document.session?.readingsDate).toBeUndefined()
+  })
+
+  it('交易所确认的休市日：名字用源给的原名，不是「周末」', () => {
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: '2026-11-26T14:00:00.000Z',
+        tradingDayClosures: {
+          closed: new Set(['2026-11-26']), earlyClose: new Map(), names: new Map([['2026-11-26', 'Thanksgiving Day']])
+        }
+      }),
+      date: '2026-11-26'
+    })
+    expect(document.session).toMatchObject({ dayType: 'closed', name: 'Thanksgiving Day' })
+    expect(document.session?.weekend).toBeUndefined()
   })
 
   it('10Y 没有可读值时，那一格不挂孤立的利差（「较」会没有主语）', () => {
@@ -705,8 +739,11 @@ describe('daily briefing document', () => {
   })
 
   it('今天开不开市进页头：三种日型各一句，没表就不出现', () => {
+    // 「今天」按交易所当地日历日判：asOf 取美东当天 10:00，闭市表那一格才对得上。
+    const etNoon = '2026-10-30T14:00:00.000Z'
     const closed = buildDailyBriefingDocument({
       packet: packet({
+        asOf: etNoon,
         tradingDayClosures: {
           closed: new Set(['2026-10-30']),
           earlyClose: new Map(),
@@ -719,6 +756,7 @@ describe('daily briefing document', () => {
 
     const early = buildDailyBriefingDocument({
       packet: packet({
+        asOf: etNoon,
         tradingDayClosures: { closed: new Set(), earlyClose: new Map([['2026-10-30', '13:00']]) }
       }),
       date: '2026-10-30'
@@ -726,7 +764,7 @@ describe('daily briefing document', () => {
     expect(early.session).toMatchObject({ dayType: 'early-close', closeLocal: '13:00' })
 
     const late = buildDailyBriefingDocument({
-      packet: packet({ tradingDayClosures: { closed: new Set(), earlyClose: new Map(), lateOpen: new Set(['2026-10-30']) } }),
+      packet: packet({ asOf: etNoon, tradingDayClosures: { closed: new Set(), earlyClose: new Map(), lateOpen: new Set(['2026-10-30']) } }),
       date: '2026-10-30'
     })
     expect(late.session).toMatchObject({ dayType: 'late-open' })
@@ -748,7 +786,7 @@ describe('daily briefing document', () => {
 
     // 14 起宏观事件带自己的 `lifecycleState`，15 起新闻源静默/失败进文档（`02` v2.167），
     // 16 起宏观/接下来两栏可带「官方没公布发布时刻」的日期与标记。
-    expect(document.schemaVersion).toBe(18)
+    expect(document.schemaVersion).toBe(19)
     // The id is a name, not the clock: this version's single fixed period.
     expect(document.edition.periodId).toBe('default')
     // The nominal cutoff, not the (later) actual generation moment; ISO milliseconds like generatedAt.

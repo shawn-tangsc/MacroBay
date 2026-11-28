@@ -7,6 +7,7 @@ import { briefingDataGroups } from '../../../contracts/dailyBriefingDataGroups'
 import { formatBriefingValue } from '../../../contracts/dailyBriefingFormat'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { productText } from '../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { BriefingDataArea } from './BriefingDataArea'
 import { policyGaugePaint, policyGaugePaints, policyGaugeTone } from './policyGaugePaint'
 import { briefingChangeArrows, briefingFearGreedBuckets, briefingPaymentDirections, briefingPolicyGaugeWords } from './dailyBriefingPaymentDirections'
@@ -112,7 +113,8 @@ async function render(overrides: Readonly<{ distribution?: boolean }> = {}): Pro
   await act(async () => root!.render(createElement(BriefingDataArea, {
     groups, text, locale: 'zh-CN', formatTime: () => '07:00',
     paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-    changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+    changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
   })))
   return host
 }
@@ -148,7 +150,8 @@ describe('the data region', () => {
     expect(card.querySelectorAll('svg')).toHaveLength(1)
     expect(card.querySelectorAll('svg text')).toHaveLength(0)
     expect(card.querySelectorAll('svg rect')).toHaveLength(0)
-    expect(dom.querySelector('[data-briefing-market-row] svg')).toBeNull()
+    // 只判格子：块标题行尾的 ⓘ 是图标，不是图（它不进格子）
+    expect(dom.querySelector('[data-briefing-market-row] .mi-brief-poster__figure svg')).toBeNull()
     // The probability is HTML over the dial, printed once, outside the svg — and the ring holds the
     // number alone: "3.4% · 加息 25bp" is wider than the dial and wraps across it.
     const matches = (card.textContent ?? '').split('77.5%').length - 1
@@ -207,8 +210,9 @@ describe('the drawings the data arrived for', () => {
 
   it('keeps both lines free of charts', async () => {
     const dom = await render()
-    expect(dom.querySelectorAll('[data-briefing-funds-row] svg')).toHaveLength(0)
-    expect(dom.querySelectorAll('[data-briefing-market-row] svg')).toHaveLength(0)
+    // 格子是读数，不是图：ⓘ 图标在块标题上，不进格子，所以这条按格子判。
+    expect(dom.querySelectorAll('[data-briefing-funds-row] .mi-brief-poster__figure svg')).toHaveLength(0)
+    expect(dom.querySelectorAll('[data-briefing-market-row] .mi-brief-poster__figure svg')).toHaveLength(0)
   })
 
   it('draws the stored curve, and nothing where there is none', async () => {
@@ -223,7 +227,8 @@ describe('the drawings the data arrived for', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(withCurves), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const areas = host.querySelectorAll('[data-briefing-price-area="btc"]')
     expect(areas).toHaveLength(1)
@@ -245,7 +250,8 @@ describe('the drawings the data arrived for', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(withSeries), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     // One card has a series, so one spark exists: `= 1` is the state the criterion calls red, and
     // this fixture is the half-data case that must still draw the one it has.
@@ -282,7 +288,8 @@ describe('the positioning card points at its change', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(falling), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const btc = host.querySelector('[data-briefing-leverage-card="btc"]')!
     expect(btc.getAttribute('data-tone')).toBe('down')
@@ -322,7 +329,8 @@ describe('the window amplitude', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(withheld), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     // The number is gone, the card is not: the percentage and its time still say what the row is.
     expect([...host.querySelectorAll('[data-briefing-amplitude]')].map((node) => node.getAttribute('data-briefing-amplitude')))
@@ -463,7 +471,8 @@ describe('the rate card says one thing per line', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(shifted), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     // The move is its own line; the meeting, the countdown and the target range share the line below it.
     expect(host.querySelector('.mi-brief-poster__policy-change')!.textContent).toBe('+5.6pp')
@@ -499,11 +508,17 @@ describe('the row lines', () => {
         // Every cell is a child of a row, never of the block itself.
         expect(row.querySelectorAll('.mi-brief-poster__figure').length).toBeGreaterThan(0)
       }
-      // Nothing but the title and the rows: a cell placed directly on the block would sit outside any
-      // line, and the line would stop before it.
+      // Nothing but the heading (title, plus 行情段行尾那颗 ⓘ 的外壳) and the rows: a cell placed
+      // directly on the block would sit outside any line, and the line would stop before it.
       const strays = [...dom.querySelector(block)!.children]
-        .filter((node) => !node.classList.contains('mi-brief-poster__figure-line') && !node.classList.contains('mi-brief-poster__block-title'))
+        .filter((node) => !node.classList.contains('mi-brief-poster__figure-line') &&
+          !node.classList.contains('mi-brief-poster__block-title') &&
+          !node.classList.contains('mi-brief-poster__block-head'))
       expect(strays).toEqual([])
+      // 标题本身仍是一段纯文本（ⓘ 是它的兄弟，不嵌进去）。
+      for (const title of dom.querySelectorAll(`${block} > .mi-brief-poster__block-head > .mi-brief-poster__block-title, ${block} > .mi-brief-poster__block-title`)) {
+        expect(title.children).toHaveLength(0)
+      }
     }
   })
 
@@ -554,7 +569,8 @@ describe('an old number says so where it is read', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(stale), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
 
     const cell = host.querySelector('[data-reading="gold"]')!
@@ -581,7 +597,8 @@ describe("a cell does not repeat the block's window", () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const cell = host.querySelector('[data-reading="stablecoin"]')!
     // The block is "过去 24 小时数据": a day is its own window, so a `1d` inside a cell says nothing.
@@ -612,7 +629,8 @@ describe('the fear-and-greed cell colours the judgement, never the score', () =>
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     return host.querySelector('[data-reading="fear-greed"]')!
   }
@@ -648,7 +666,8 @@ describe('a level the document does not carry is a dash with a reason, never a m
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     return host
   }
@@ -725,7 +744,8 @@ describe('the dial has four colours and at most three arcs', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     return host
   }
@@ -823,7 +843,8 @@ describe('two kinds of missing, two rules', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     return host
   }
@@ -870,7 +891,8 @@ describe('a hold edition draws two arcs, not three', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const gauge = host.querySelector('[data-briefing-policy-gauge]')!
     expect([...gauge.querySelectorAll('[data-outcome]')].map((node) => node.getAttribute('data-outcome')))
@@ -891,7 +913,8 @@ describe('the index cell reads its stored close', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     return host
   }
@@ -938,7 +961,8 @@ describe('the index row reads the production shape, not a convenient one', () =>
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const cell = host.querySelector('[data-reading="nasdaq"]')!
     expect(cell.querySelector('b')?.textContent)
@@ -1002,7 +1026,8 @@ describe('a price card keeps the move when change is null', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const card = host.querySelector('[data-briefing-price-card="btc"]')!
     expect(card.querySelector('[data-briefing-price-value="btc"]')?.textContent)
@@ -1033,7 +1058,8 @@ describe('no wording about missing data reaches the page', () => {
       await act(async () => root!.render(createElement(BriefingDataArea, {
         groups: briefingDataGroups(doc), text: copy, locale, formatTime: () => '07:00',
         paymentDirectionsCompact: briefingPaymentDirections(locale), policyWords: briefingPolicyGaugeWords(locale),
-        changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale)
+        changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale),
+        resolveProductText: (key: string) => resolveProductTextKey(locale, key)
       })))
       expect(host.textContent ?? '', locale).not.toMatch(BANNED)
       await act(async () => root?.unmount())
@@ -1085,7 +1111,8 @@ describe('the exported SVG carries its own paint', () => {
     await act(async () => root!.render(createElement(BriefingDataArea, {
       groups: briefingDataGroups(doc), text, locale: 'zh-CN', formatTime: () => '07:00',
       paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'),
-      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+    resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     })))
     const spark = host.querySelector('[data-briefing-oi-spark]')!
     expect(spark.getAttribute('width')).toBe('60')
@@ -1093,3 +1120,19 @@ describe('the exported SVG carries its own paint', () => {
     expect(spark.getAttribute('style') ?? '').toContain('#8a5a35')
   })
 })
+
+describe('行情与情绪段标题行尾的 ⓘ', () => {
+  it('写清变化相对哪个收盘，以及三个数为什么相加不等于 10Y', async () => {
+    const dom = await render()
+    const trigger = dom.querySelector('[data-markets-note="true"]')
+    expect(trigger).not.toBeNull()
+    // 说明只在 ⓘ 里，不铺在卡面：卡面上的字里没有这两句。
+    expect(dom.textContent ?? '').not.toContain('不等于 10Y')
+    ;(trigger as HTMLElement).click()
+    await act(async () => { await Promise.resolve() })
+    expect(document.body.textContent ?? '').toContain('不等于 10Y')
+    expect(document.body.textContent ?? '').toContain('变化均相对上一交易日收盘')
+  })
+})
+
+describe('行情与情绪段标题行尾的 ⓘ（追加）')

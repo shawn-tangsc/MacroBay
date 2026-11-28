@@ -16,6 +16,7 @@ import { dailyBriefingPolicy } from '../../../contracts/dailyBriefing'
 import { indicatorNameOf } from '../../../contracts/indicatorNames'
 import type { DirectionAdvice } from '../../../contracts/marketAnalysisContracts'
 import { buildBriefingReadingRows, type FearGreedBaseline } from './dailyBriefingMarketRows'
+import { buildSession } from './dailyBriefingDocumentSession'
 import { buildLeverageBlock, buildPolicyPathBlock } from './dailyBriefingDataBlocks'
 import { proseLanguageBreach } from './dailyBriefingProseLanguage'
 import { macroEmptyCode, macroEmptyHours, newsEmptyCode, nextEmptyCode } from './dailyBriefingEmptyCodes'
@@ -512,38 +513,6 @@ function newsSummary(packet: DailyBriefingFactPacket): BriefingNewsSummary {
     counts: Object.freeze(counts),
     itemCount: packet.news.items.length
   })
-}
-
-/**
- * 今天的交易场所状态（schema 18）。
- *
- * 判据只认源给的闭市表：**表不可用就不出现**——规则算得出「今天大概率开市」，算不出「今天为什么
- * 休市」，也编不出假日名；拿规则推出来的东西冒充事实正是这一版要避免的。
- *
- * 键用**这一版的日期**（读者时区的今天）：早晨生成时，读者今天要看的那一场美股就是日期相同的那一场；
- * 闭市表自己的键是交易所当地日历日，两者在常见时区下同名。名字取闭市表那次读的产物，
- * 简报**不再按年读一遍 `dayNotes`**（同一天两种叫法的来源）。
- *
- * **周末刻意不印**（用户 2026-11-28 定）：交易所每个周六日都休，写出来不是新信息，只会把
- * 「今天开不开市」这句话稀释成每天都有的噪音。闭市表也只装交易所确认的休市日/早收日/延后开市日，
- * 周末根本不在里面——所以这里**不需要额外判星期几**，缺行就是「今天没有特殊安排」。
- * 别把这条当缺陷「修」掉：要印周末，先改这条注释与那条用例（`周末不印`）。
- */
-function buildSession(packet: DailyBriefingFactPacket, date: string): DailyBriefingDocument['session'] {
-  const closures = packet.tradingDayClosures
-  if (!closures) return undefined
-  const name = closures.names?.get(date)
-  if (closures.closed.has(date)) {
-    return Object.freeze({ dayType: 'closed' as const, ...(name === undefined ? {} : { name }) })
-  }
-  const closeLocal = closures.earlyClose.get(date)
-  if (closeLocal !== undefined) {
-    return Object.freeze({ dayType: 'early-close' as const, closeLocal, ...(name === undefined ? {} : { name }) })
-  }
-  if (closures.lateOpen?.has(date)) {
-    return Object.freeze({ dayType: 'late-open' as const, ...(name === undefined ? {} : { name }) })
-  }
-  return undefined
 }
 
 function buildStatus(

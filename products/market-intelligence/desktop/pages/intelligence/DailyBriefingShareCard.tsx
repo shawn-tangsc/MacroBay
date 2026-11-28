@@ -21,7 +21,7 @@ import { paymentDirectionFor, type changeArrowWords as ChangeArrows, type fearGr
  * so the type is larger, the hierarchy is editorial, and the background is paper rather than the
  * product's dark working surface.
  */
-export function DailyBriefingShareCard({ document: doc, text: baseText, locale, eventTitles, readOnly = false, completenessNote, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, formatTime, timeZone }: Readonly<{
+export function DailyBriefingShareCard({ document: doc, text: baseText, locale, eventTitles, readOnly = false, completenessNote, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, formatTime, timeZone, resolveProductText }: Readonly<{
   document: DailyBriefingDocument
   /** Already produced by the one place that decides completeness; the card only renders it. */
   completenessNote?: string
@@ -40,6 +40,8 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
   formatTime: (value: string, precision?: 'minute' | 'second') => string
   /** 读者时区：空态那句要印「截至 08:00（GMT+8）」，时刻与时区必须来自同一处。 */
   timeZone?: string
+  /** ⓘ 的文案解析器：海报里的说明浮层与页面其它 ⓘ 走同一个解析入口，不在这里另拼一句话。 */
+  resolveProductText: (key: string) => string
 }>): React.ReactElement {
   const text = withWindowHours(baseText, doc.edition.windowHours ?? 24)
   // The same rows the copied text prints, unmodified: one function, two exports, no second opinion.
@@ -126,17 +128,14 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
       {/* 名字单独成槽、次一档小字（界面设计 2026-11-28）：和主句同号同重，读者会把「休市」和
           「Thanksgiving Day」读成两个同等重要的词。三段由 `briefingSessionParts` 给，文字出口
           拼成一行，这里只按样式分开渲染——**判断只有一处**。 */}
-      <span>
-        {briefingSessionParts(doc.session, text.session).head}
-        {(() => {
-          const name = briefingSessionParts(doc.session, text.session).name
-          return name === undefined ? null : <> <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{name}</small></>
-        })()}
-        {(() => {
-          const tail = briefingSessionParts(doc.session, text.session).tail
-          return tail === undefined ? null : ` · ${tail}`
-        })()}
-      </span>
+      <span>{(() => {
+        const parts = briefingSessionParts(doc.session, text.session)
+        return <>
+          {parts.before}
+          {parts.name === undefined ? null : <> <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{parts.name}</small></>}
+          {parts.after === '' ? null : ` · ${parts.after}`}
+        </>
+      })()}</span>
     </p> : null}
     {/* 没有 AI 解读的那一期：屏幕、导出图、复制文本三处说同一句（r17）。海报就是导出的那张图，
         所以这句话写在这里，导出自动带上。 */}
@@ -181,7 +180,7 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
       <h2>{text.sections.data}</h2>
       {/* 必须显示的读数超过阈值：全部照印，另外说一句"今天信息较多"——不许为了版面删行。 */}
       {must.length > dailyBriefingPolicy.denseDayMustRows ? <p className="mi-brief-poster__dense-day">{text.denseDay}</p> : null}
-      <BriefingDataArea groups={groups} text={text} locale={locale} formatTime={formatTime} paymentDirectionsCompact={paymentDirectionsCompact} policyWords={policyWords} changeArrows={changeArrows} fearGreedBuckets={fearGreedBuckets} />
+      <BriefingDataArea groups={groups} text={text} locale={locale} formatTime={formatTime} paymentDirectionsCompact={paymentDirectionsCompact} policyWords={policyWords} changeArrows={changeArrows} fearGreedBuckets={fearGreedBuckets} resolveProductText={resolveProductText} />
     </section> : null}
 
     {newsTotal > 0 ? <p className="mi-brief-poster__news-summary">{text.visuals.news} · {text.newsCount.replace('{count}', String(newsTotal))}{text.labelSeparator}{text.polarity.bearish} {newsCounts?.bearish ?? 0} · {text.polarity.bullish} {newsCounts?.bullish ?? 0} · {text.polarity.mixed} {newsCounts?.mixed ?? 0} · {text.polarity.neutral} {newsCounts?.neutral ?? 0}</p> : null}

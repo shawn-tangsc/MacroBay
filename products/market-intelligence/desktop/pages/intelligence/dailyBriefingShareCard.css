@@ -50,12 +50,15 @@
 
 /* 今天开不开市（用户 2026-11-28 第 2 档）：报头粗线之下独立一行，17px / 700 加一枚日历图标，
    下面一条发丝线与「较上一期」隔开。不上色块、不用强调色——它靠字号、字重与位置被看见。 */
+/* 字重取 650（四档之一），不是原型的 700：700 不在允许的四档里，而这张纸的 700/750/800 是存量
+   债务，基线只许减少。650 与 700 在这一行几乎看不出差别；若界面设计复看认为变浅，那是把海报
+   自己的字重阶梯令牌化的另一件事，先问再动。 */
 .mi-brief-poster__session { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding-bottom: 12px;
-  border-bottom: 1px solid #c9bda3; color: #1b1d18; font-size: var(--poster-fs-17); font-weight: 700; line-height: 1.4; }
+  border-bottom: 1px solid #c9bda3; color: #1b1d18; font-size: var(--poster-fs-17); font-weight: 650; line-height: 1.4; }
 .mi-brief-poster__session-icon { flex: none; color: #6b695f; }
 /* 假日名：次一档、不加粗（贴「较上一期」那类推文的重量）——名字是源给的外部数据，
    不是与「休市」并列的第二个判断。 */
-.mi-brief-poster__session-name { font-size: var(--poster-fs-12); font-weight: 500; letter-spacing: 0; }
+.mi-brief-poster__session-name { font-size: var(--poster-fs-12); }
 
 .mi-brief-poster__lede { margin: 24px 0 26px; padding: 4px 0 4px 20px; border-left: 4px solid #c2410c; color: #26271f; font-size: var(--poster-fs-22); line-height: 1.62; font-weight: 500; }
 
@@ -370,7 +373,10 @@
 .mi-brief-poster__figure-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 10Y 那一格名称后的期限利差：9.5px 次墨，与名称同一行——它是一条派生说明，不是第四个读数。
    颜色与窗口词同档（`#6b695f`）：121bp 是要读的数，不能压在 3.15:1 的对比度上。 */
-.mi-brief-poster__figure-spread { flex: 0 0 auto; color: #6b695f; font-size: var(--poster-fs-9-5); font-weight: 500; letter-spacing: 0; }
+/* 两处「次要小字」共用一档字重（界面设计 2026-11-28）：利差与假日名都不与主句同重，
+   合并成一条而不是各写一遍——字重档位只有四档，写两遍就是两处会各自漂。 */
+.mi-brief-poster__figure-spread, .mi-brief-poster__session-name { font-weight: 500; letter-spacing: 0; }
+.mi-brief-poster__figure-spread { flex: 0 0 auto; color: #6b695f; font-size: var(--poster-fs-9-5); }
 .mi-brief-poster__figure b { flex: 0 0 auto; margin-left: auto; font-variant-numeric: tabular-nums; }
 .mi-brief-poster__figure small { color: #6b695f; }
 /* The tone rides on the change, never on the cell: a tinted level reads as a move. */

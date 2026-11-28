@@ -26,6 +26,8 @@ export const dailyBriefingText = {
       // Two headings with meaning: "资金" covers flows and the stablecoin stock, so it is not "流向";
       // and the other line is prices and sentiment together, which is what the five cells are.
       markets: '行情与情绪' },
+    /** 「行情与情绪」段标题行尾那颗 ⓘ：两件读者自己会算、算完会对不上而发问的事。 */
+    marketsNote: '变化均相对上一交易日收盘。实际 10Y 与通胀补偿取自不同观测日，两者相加不等于 10Y。',
     newsFocus: '重点', newsOriginal: '原文',
     newsCount: '{count} 条',
     labelSeparator: '：',
@@ -73,7 +75,11 @@ export const dailyBriefingText = {
       // 与日历页同一个词（`calendar.holiday.lateOpen` 写「美股开市延后」），不另造一种说法。
       lateOpen: '今日美股开市延后',
       /** 名字的包装：三种日型共用一条，名字由源给、原样不译。 */
-      namePart: '（{name}）'
+      namePart: '（{name}）',
+      /** 周末不是节日：这个词由文案表给，数据里只留 `weekend: true`。 */
+      weekendWord: '周末',
+      /** 非交易日的半句：读者看到的「纳指 −0.08%」到底是哪一天的收盘。 */
+      readingsDate: '美股取 {date} 收盘'
     },
     rowCurrent: '当前 {value}',
     rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '实际 10Y', breakeven: '通胀补偿' },
@@ -506,6 +512,7 @@ export const dailyBriefingText = {
     sections: { news: 'Past 24 hours', macro: 'Events in the past 24 hours', data: 'Past 24 hours in numbers', conclusion: 'Conclusion', basis: 'Evidence', next: 'Next 7 days', limits: 'Data gaps & limits', leverage: 'Positioning & funding', policyPath: 'Rate path',  policyRange: 'Target range', rangeUnavailable: 'Range unavailable',
       policyProbability: 'Rate probability',
       markets: 'Markets & sentiment' },
+    marketsNote: 'Changes are measured against the previous session close. The real 10Y and the breakeven come from different observation days, so adding them does not give the 10Y.',
     newsFocus: 'Focus', newsOriginal: 'Original',
     newsCount: '{count} items',
     labelSeparator: ': ',
@@ -540,7 +547,9 @@ export const dailyBriefingText = {
       earlyClose: 'US markets close early today',
       earlyCloseAt: 'close {time} ET',
       lateOpen: 'US market opens late today',
-      namePart: ' ({name})'
+      namePart: ' ({name})',
+      weekendWord: 'weekend',
+      readingsDate: 'US close is from {date}'
     },
     rowCurrent: 'Current {value}',
     rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: '10Y real yield', breakeven: 'Breakeven' },

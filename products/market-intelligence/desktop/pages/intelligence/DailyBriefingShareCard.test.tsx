@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { citationSource, DailyBriefingShareCard, SOURCE_LABELS } from './DailyBriefingShareCard'
 import { briefingChangeArrows, briefingFearGreedBuckets, briefingPaymentDirections, briefingPolicyGaugeWords } from './dailyBriefingPaymentDirections'
@@ -96,7 +97,8 @@ const renderWith = async (
     timeZone: 'UTC',
     // The card never owns these words; the page hands them in, so the test hands them in too.
     paymentDirectionsCompact: briefingPaymentDirections(locale),
-    policyWords: briefingPolicyGaugeWords(locale), changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale)
+    policyWords: briefingPolicyGaugeWords(locale), changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale),
+    resolveProductText: (key: string) => resolveProductTextKey(locale, key)
   })))
   return host
 }
@@ -942,6 +944,15 @@ describe('今天开不开市（页头那一句）', () => {
     expect(earlyLine.textContent).toContain('close 13:00 ET')
     const late = await render(withSession({ dayType: 'late-open' }))
     expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US market opens late today')
+  })
+
+  it('非交易日：用「周末」这个词，并说清美股读数是哪天的收盘', async () => {
+    const dom = await render(withSession({ dayType: 'closed', weekend: true, readingsDate: '2026-11-27' }))
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    // 周末不是节日：名字槽里放的是「周末」这个词，不是编出来的节日名。
+    expect(line.querySelector('[data-briefing-session-name]')?.textContent).toBe('weekend')
+    expect(line.textContent).toContain('US close is from 11-27')
+    expect(line.textContent).toContain('crypto trades as usual')
   })
 
   it('位置在报头之下、正文之前，且普通日子没有这一句', async () => {

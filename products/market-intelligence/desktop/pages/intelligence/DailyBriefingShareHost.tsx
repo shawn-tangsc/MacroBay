@@ -34,6 +34,8 @@ export type DailyBriefingShareHostProps = Readonly<{
   formatTime: (value: string, precision?: 'minute' | 'second') => string
   /** 读者时区：图上的时刻与时区必须来自同一处。 */
   timeZone: string
+  /** ⓘ 的文案解析器：与页面同一个入口，宿主不拼句子。 */
+  resolveProductText: (key: string) => string
   /** 导出器要的那块 DOM：调用方自己拿着 ref，位置不变（仍在卡片外面这一层）。 */
   ref?: Ref<HTMLDivElement>
 }>
@@ -45,6 +47,7 @@ export function DailyBriefingShareHost({
   eventTitles,
   formatTime,
   timeZone,
+  resolveProductText,
   ref
 }: DailyBriefingShareHostProps): React.ReactElement {
   const locale = poster.locale
@@ -63,6 +66,7 @@ export function DailyBriefingShareHost({
       {...(eventTitles === undefined ? {} : { eventTitles })}
       formatTime={formatTime}
       timeZone={timeZone}
+      resolveProductText={resolveProductText}
     /></div>
   </div>
 }

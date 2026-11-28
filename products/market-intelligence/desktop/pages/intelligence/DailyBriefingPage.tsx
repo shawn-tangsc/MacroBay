@@ -455,6 +455,7 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
       {...(eventTitles === undefined ? {} : { eventTitles })}
       formatTime={formatTime}
       timeZone={timeZone}
+      resolveProductText={resolveProductText}
     /> : null}
   </main>
 }

@@ -4,6 +4,7 @@ import { formatShellInstant, type ShellTimePrecision } from '@platform/ui/time/s
 
 import type { DailyBriefingDocument, DailyBriefingEditionSummary, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import { productText } from '../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { dailyBriefingClient, type DailyBriefingClient } from '../../shared/ipc/dailyBriefingClient'
 import { DailyBriefingShareCard } from './DailyBriefingShareCard'
 import {
@@ -142,6 +143,7 @@ export default function BriefingPosterWindow({ params, client = dailyBriefingCli
         {...(poster.completenessNote === undefined ? {} : { completenessNote: poster.completenessNote })}
         formatTime={formatTime}
         timeZone={timeZone}
+        resolveProductText={(key) => resolveProductTextKey(fontLocale, key)}
       />
     </div>
   )

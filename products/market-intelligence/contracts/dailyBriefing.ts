@@ -234,7 +234,20 @@ export type DailyBriefingDocument = Readonly<{
   session?: Readonly<{
     dayType: 'closed' | 'early-close' | 'late-open'
     name?: string
+    /**
+     * 周末（用户 2026-11-28）：交易所每个周六日都不开市，但**这不是「没有信息」**——读者周六
+     * 打开看到的是上一场收盘。所以非交易日也印这句，周末的原因用文案表里的「周末」这个词，
+     * 不编节日名、不留空括号。`name` 只装源给的假日名，两者不许互相顶替。
+     */
+    weekend?: true
     closeLocal?: string
+    /**
+     * 美股读数取的是哪一天的收盘（交易所当地日历日）。
+     *
+     * 非交易日的关键半句：读者看到「纳指 −0.08%」时会当成今天的盘，其实那是上一场（周末是
+     * 周五、假期是节前最后一个交易日）的收盘。空着就不印这半句。
+     */
+    readingsDate?: string
   }>
   news: Readonly<{
     items: readonly BriefingNewsItem[]

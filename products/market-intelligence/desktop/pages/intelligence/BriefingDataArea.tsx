@@ -1,3 +1,8 @@
+import { CircleHelp } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
+
 import { formatBriefingValue } from '../../../contracts/dailyBriefingFormat'
 import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBriefingMarkdown'
 import { formatBriefingChange } from '../../../contracts/dailyBriefingFormat'
@@ -20,9 +25,11 @@ import { policyGaugePaint, policyGaugeTrackPaint } from './policyGaugePaint'
  * arithmetic and the price geometry live in pure functions next door, because the assertions count
  * vertices and compare two renders — numbers, not pixels.
  */
-export function BriefingDataArea({ groups, text, locale, formatTime, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets }: Readonly<{
+export function BriefingDataArea({ groups, text, locale, formatTime, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, resolveProductText }: Readonly<{
   groups: BriefingDataGroups
   text: DailyBriefingText
+  /** ⓘ 的文案解析器：与页面其它 ⓘ 走同一个解析入口。 */
+  resolveProductText: (key: string) => string
   locale: 'zh-CN' | 'en-US'
   formatTime: (value: string, precision?: 'minute' | 'second') => string
   paymentDirectionsCompact: paymentDirectionWords
@@ -48,7 +55,25 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
       <div className="mi-brief-poster__figure-line">{groups.funds.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>
     </div> : null}
     {readings.length > 0 ? <div className="mi-brief-poster__market-block" data-briefing-market-row="true">
+      <span className="mi-brief-poster__block-head">
       <span className="mi-brief-poster__block-title">{text.sections.markets}</span>
+        {/* 段标题行尾的 ⓘ（用户 2026-11-28）：两件读者自己会算、算完会对不上而来问的事——
+            变化相对哪个收盘、以及为什么三个数相加不等于 10Y。说明只进 ⓘ，不铺在卡面。
+            它是标题的兄弟，不嵌进标题里：标题要保持一段纯文本（定值与行线判据都按它算）。 */}
+        <Popover
+          labelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsNote"
+          resolveText={resolveProductText}
+          trigger={(triggerProps) => <IconButton
+            {...triggerProps}
+            ariaLabelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsNote"
+            dataAttributes={{ 'data-markets-note': 'true' }}
+            icon={CircleHelp}
+            resolveText={resolveProductText}
+            size="sm"
+            variant="plain"
+          />}
+        />
+      </span>
       {/* 固定三列，按三行切分（用户 2026-11-28）：利率三格与「纳指·美元·黄金」同一形态。
           每行缺的格子补空节点，不拉伸——「三格两读数」必须可数，不能靠别处猜。 */}
       {chunk(readings, 3).map((line, index) => <div className="mi-brief-poster__figure-line" key={`figure-line-${index}`}>
