@@ -123,3 +123,45 @@ it('offers no pencil when the row has no value identity, in this surface too', a
 
   expect(row('providerActual').querySelectorAll('button')).toHaveLength(0)
 })
+
+it('tells the host to re-read after a save, and renders the refreshed event it gets back', async () => {
+  const store = sharedOverrides()
+  const changed = vi.fn()
+  const event = marketEvent()
+  const view = await mount(<CalendarDayDetailLayers event={event} sources={[]} text={text}
+    onCloseEvent={vi.fn()} onCloseTier={vi.fn()} returnFocusToTier={() => null}
+    valueClient={store.client as never} onValueChanged={changed} />)
+
+  await act(async () => { (row('providerActual').querySelector('button') as HTMLButtonElement).click() })
+  const input = row('providerActual').querySelector('input')!
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, '3.5')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  expect(changed).toHaveBeenCalledOnce()
+
+  // 宿主按新时刻重读回来（这一层只负责把它画对）：同一实例换成刷新后的那一条。
+  await act(async () => view.root.render(scoped(<CalendarDayDetailLayers event={store.readThrough(event)} sources={[]} text={text}
+    onCloseEvent={vi.fn()} onCloseTier={vi.fn()} returnFocusToTier={() => null}
+    valueClient={store.client as never} onValueChanged={changed} />)))
+  expect(row('providerActual').textContent).toContain('3.5')
+  expect(row('providerActual').textContent).toContain(text.details.valueEdit.manual)
+})
+
+it('drops the manual value when the refreshed event comes back without one', async () => {
+  const store = sharedOverrides()
+  const event = marketEvent({ providerActual: { displayValue: '3.5' }, valueSources: { actual: 'manual', updatedAt: '2026-11-28T04:10:00.000Z' } })
+  const view = await mount(<CalendarDayDetailLayers event={event} sources={[]} text={text}
+    onCloseEvent={vi.fn()} onCloseTier={vi.fn()} returnFocusToTier={() => null}
+    valueClient={store.client as never} />)
+  expect(row('providerActual').textContent).toContain(text.details.valueEdit.manual)
+
+  // 清除人工值之后服务端回的是源值：这一层必须跟着落地，不能停在旧的人工值上。
+  await act(async () => view.root.render(scoped(<CalendarDayDetailLayers event={marketEvent()} sources={[]} text={text}
+    onCloseEvent={vi.fn()} onCloseTier={vi.fn()} returnFocusToTier={() => null}
+    valueClient={store.client as never} />)))
+  expect(row('providerActual').textContent).toContain('3.1%')
+  expect(row('providerActual').textContent).not.toContain(text.details.valueEdit.manual)
+})
