@@ -120,3 +120,37 @@ export function listAnalysisProfiles(): readonly AnalysisProfile[] {
   }
   return [...seen.values()].sort((left, right) => left.id.localeCompare(right.id))
 }
+
+/**
+ * 按这次的触发键解析出导读：给运行的调用点用，**返回 `undefined` 是正常路径**。
+ *
+ * 键形与闸门那侧同一个约定：
+ * - `signal.<moduleId>.<ruleId>` → 模块 id 段（路由用模块 id，不用分类档）；
+ * - `schedule.<slot>.open` → 定时盘口；`manual.*`、`news.manual` → 读者重跑；
+ * - 其余一律认不出：按共用骨架跑，不退回任何具体线。
+ *
+ * 只有「路由给了档、编译期常量里却没有这份正文」才抛——那是装配错，宁可红一次。
+ */
+export function resolveAnalysisProfileForTrigger(
+  triggerKey: string | undefined,
+  texts: Readonly<Record<string, string>>
+): Readonly<{ id: string; text: string }> | undefined {
+  if (triggerKey === undefined) return undefined
+  const key = triggerKey.trim()
+  if (key.length === 0) return undefined
+  const signal = /^signal\.([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(?:-[a-z0-9]+)*$/u.exec(key)
+  const category = signal !== null
+    ? undefined
+    : /^schedule\.[a-z]+\.open$/u.test(key)
+      ? 'scheduledOpen'
+      : key.startsWith('manual.') || key === 'news.manual'
+        ? 'readerRerun'
+        : undefined
+  const profile = signal !== null
+    ? (analysisProfilesByModuleId as Readonly<Record<string, AnalysisProfile | undefined>>)[signal[1]!]
+    : analysisProfileForRun(category === undefined ? {} : { category })
+  if (profile === undefined) return undefined
+  const text = texts[profile.file]
+  if (text === undefined || text.trim().length === 0) throw new Error('analysis-profile-text-missing')
+  return { id: profile.id, text }
+}

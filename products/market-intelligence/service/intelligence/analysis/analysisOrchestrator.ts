@@ -9,6 +9,8 @@ import {
   type Prediction,
   type TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
+import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import { resolveTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
@@ -243,9 +245,13 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 全仓唯一的选择点：按 run 行上的类别取线，不按触发键猜。`run.analysisKind` 从库里读，
     // 恢复、重放、别的入口都绕不过去。
     const line = lineFor(runRecord.analysisKind)
+    // 导读按这次的触发键解析：模块信号取模块 id 段，定时盘口与读者重跑取触发方式；
+    // 认不出就按共用骨架跑（不传），装配错（给了档却没有正文）在这里抛，不静默降级。
+    const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts)
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
-      ...(proseLanguage === undefined ? {} : { proseLanguage })
+      ...(proseLanguage === undefined ? {} : { proseLanguage }),
+      ...(profile === undefined ? {} : { profile })
     }
     let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
     let invocation: InvocationResult | undefined

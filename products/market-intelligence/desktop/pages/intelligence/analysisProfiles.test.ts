@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles
+  analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles,
+  resolveAnalysisProfileForTrigger
 } from '../../../contracts/analysisProfiles'
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
@@ -82,5 +83,40 @@ describe('module id → analysis profile', () => {
     // 非模块触发仍按触发方式取档。
     expect(analysisProfileForRun({ category: 'scheduledOpen' })!.file).toBe('09-session-open.md')
     expect(analysisProfileForRun({ category: 'unknown' })).toBeUndefined()
+  })
+})
+
+/**
+ * 运行时解析：调用点只问这一个函数，不自己判键形。
+ *
+ * 这里钉两件事：认不出来源是**正常路径**（返回 undefined，按骨架跑，不抛）；
+ * 只有装配错——路由给了档、编译期常量里却没有这份正文——才抛。
+ */
+describe('resolve the profile for one run', () => {
+  const texts = { '01-market-state.md': '市场状态正文', '08-macro-calendar.md': '日历正文', '09-session-open.md': '盘口正文', '10-manual-rerun.md': '重跑正文' }
+
+  it('takes the module id segment for a module signal', () => {
+    expect(resolveAnalysisProfileForTrigger('signal.market-state.move', texts)).toEqual({ id: '01-market-state@1', text: '市场状态正文' })
+    // ETF 净流与稳定币在读者眼里同在「资金面」标签下，但导读按模块 id 分开——
+    // 这里正文缺失，正好证明它走的是 05 而不是 04：装配错就抛，不会串到别一节。
+    expect(() => resolveAnalysisProfileForTrigger('signal.etf-flows.etf-flow-anomaly', texts)).toThrow('analysis-profile-text-missing')
+  })
+
+  it('takes the trigger form for the two non-module triggers', () => {
+    expect(resolveAnalysisProfileForTrigger('schedule.us.open', texts)?.id).toBe('09-session-open@1')
+    expect(resolveAnalysisProfileForTrigger('manual.refresh', texts)?.id).toBe('10-manual-rerun@1')
+    expect(resolveAnalysisProfileForTrigger('news.manual', texts)?.id).toBe('10-manual-rerun@1')
+  })
+
+  it('returns nothing for an origin it cannot name (normal path, never a fallback)', () => {
+    expect(resolveAnalysisProfileForTrigger(undefined, texts)).toBeUndefined()
+    expect(resolveAnalysisProfileForTrigger('', texts)).toBeUndefined()
+    expect(resolveAnalysisProfileForTrigger('macro.actual.first-confirmed', texts)).toBeUndefined()
+    expect(resolveAnalysisProfileForTrigger('signal.not-a-module.rule', texts)).toBeUndefined()
+  })
+
+  it('throws when the route named a profile whose text is missing', () => {
+    // 装配错：宁可红一次，不静默降级成没有导读的结论。
+    expect(() => resolveAnalysisProfileForTrigger('signal.market-state.move', {})).toThrow('analysis-profile-text-missing')
   })
 })

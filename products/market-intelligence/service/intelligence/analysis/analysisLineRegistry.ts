@@ -58,6 +58,13 @@ export type AnalysisLinePersistDeps = Readonly<{
 export type AnalysisLineContext = Readonly<{
   timeZone: string
   proseLanguage?: 'zh-CN' | 'en-US'
+  /**
+   * 本次运行的导读（按触发来源选中的那一节）。
+   *
+   * 缺席是正常路径：来源认不出时按共用骨架跑。装配错（给了档却拿不到正文）在解析处就抛，
+   * 不会以「空字符串」的样子流到这里。
+   */
+  profile?: Readonly<{ id: string; text: string }>
 }>
 
 /** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */

@@ -21,7 +21,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
   outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
 
   buildMessages(snapshot, significanceSignals, session, context) {
-    return buildAnalysisMessages(snapshot, significanceSignals, session, context.proseLanguage)
+    return buildAnalysisMessages(snapshot, significanceSignals, session, context.proseLanguage,
+      context.profile === undefined ? {} : { profile: context.profile })
   },
 
   validate(raw, evidence, focus) {
