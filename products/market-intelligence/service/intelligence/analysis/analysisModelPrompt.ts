@@ -41,6 +41,13 @@ export type AnalysisPromptExtras = Readonly<{
   changeRule?: string
   /** 用户消息里的 trigger 段；句柄由这里统一映射。 */
   trigger?: AnalysisPromptTrigger
+  /**
+   * 本次运行的导读（按触发来源选中的那一节）。
+   *
+   * 路由认不出来源时**不传**——按共用骨架跑，那是正常路径；只有「给了档、正文却是空的」
+   * 才抛错：那是装配错了，宁可红一次，也不静默降级成一篇没有导读的结论。
+   */
+  profile?: Readonly<{ id: string; text: string }>
 }>
 
 export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSignals: readonly SignificanceSignal[] = [],
@@ -58,6 +65,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     // The rules both this prompt and the product's skill must state, from one declaration:
     // `analysisSharedRules`. A rule that is true of only one path does not belong there.
     renderSharedRulesBlock(),
+    ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample()),
     `每个字符串不超过 ${marketAnalysisValidationPolicy.maximumFieldCharacters} 字符；每个数组不超过 ${marketAnalysisValidationPolicy.maximumCollectionItems} 项。`,
@@ -213,4 +221,17 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
 function changeSummary(snapshot: EvidenceSnapshot, language: AppLanguage): string {
   if (!snapshot.change) return 'unavailable'
   return describeSnapshotChange(snapshot.change, analysisModelVocabulary, language)
+}
+
+/**
+ * 本次导读那一段。**只放这一节**：别的来源的 profile 一个字都不许混进来。
+ *
+ * fail-closed 的边界在这里收窄过：路由返回 undefined（来源未知）根本不调用它；能走到这里的
+ * 只有「路由给了档」。正文为空＝编译期常量缺了这一份，属于装配错误——抛，不退回骨架。
+ */
+function renderProfileSection(profile: Readonly<{ id: string; text: string }>): string {
+  const id = profile.id.trim()
+  const text = profile.text.trim()
+  if (id.length === 0 || text.length === 0) throw new Error('analysis-profile-text-missing')
+  return `本次导读（${id}）：以下这一节是本次触发来源自己的写法，与其它来源的导读无关，不要混用。\n${text}`
 }
