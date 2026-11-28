@@ -1,4 +1,5 @@
 import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
+import { moduleSignalPolicy, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
 
 /**
@@ -89,6 +90,19 @@ export function isSignalTriggerKey(triggerKey: string): boolean {
 }
 
 /**
+/**
+ * 触发键里的模块 id；键形不对、或模块不在闭集里，都返回 `undefined`。
+ *
+ * **只此一处做这件事。** 模块闸按它分派，计数器按它把事件线分到「模块」这一维（模块日上限要用）；
+ * 两处各写一次 `split('.')[1]`，键形一变就会静默分错组，而分错组的表现是「额度忽然不生效」，
+ * 看起来和「市场很安静」一样。
+ */
+export function signalModuleOf(triggerKey: string): ModuleSignalModuleId | undefined {
+  if (!isSignalTriggerKey(triggerKey)) return undefined
+  const candidate = triggerKey.split('.')[1]
+  return moduleSignalPolicy.modules.find(moduleId => moduleId === candidate)
+}
+
 /**
  * Which budget line a delivery belongs to. One function, so the day and the hour and the quota
  * cannot disagree about the same attempt:

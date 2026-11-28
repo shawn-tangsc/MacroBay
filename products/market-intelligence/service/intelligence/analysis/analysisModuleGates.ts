@@ -1,5 +1,5 @@
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
-import { isSignalTriggerKey } from './analysisTriggerSourcePolicy'
+import { signalModuleOf } from './analysisTriggerSourcePolicy'
 import { decideNewsSentimentTrigger, type NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**
@@ -96,8 +96,7 @@ export const analysisModuleGates = Object.freeze({
  * 模块闸，它们各有自己的判定层。
  */
 export function moduleGateFor(triggerKey: string): ModuleGate | undefined {
-  if (!isSignalTriggerKey(triggerKey)) return undefined
-  // 键形已由 `isSignalTriggerKey` 窄过：两段 kebab，第二段就是模块 id。
-  const moduleId = triggerKey.split('.')[1] as ModuleSignalModuleId
-  return analysisModuleGates[moduleId]
+  // 模块 id 只从 `signalModuleOf` 取：计数器分组模块额度用的也是它，两处各 split 一次就会分错。
+  const moduleId = signalModuleOf(triggerKey)
+  return moduleId === undefined ? undefined : analysisModuleGates[moduleId]
 }

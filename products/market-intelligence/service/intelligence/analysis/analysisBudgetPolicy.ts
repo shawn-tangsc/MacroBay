@@ -1,6 +1,6 @@
 import { isMarketAnalysisCanonicalUtc } from '../../../contracts/marketAnalysisContracts'
 import { isScheduledSlotTriggerKey } from './analysisSchedulePolicy'
-import { analysisRunLineOf, isGateExempt } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, isGateExempt, signalModuleOf } from './analysisTriggerSourcePolicy'
 
 /**
  * The analysis budget: how often automatic analysis may spend a model call.
@@ -17,8 +17,18 @@ import { analysisRunLineOf, isGateExempt } from './analysisTriggerSourcePolicy'
  * allowed.
  */
 
+/**
+ * 模块自己的日上限（架构师 2026-11-28 裁 D：12 次不进模块闸，进预算层）。
+ *
+ * **只登记声明过的模块**：没有条目就是没有模块额度，事件线与别处一字不动。「模块闸里的子额度」
+ * 这个说法从此指的就是这里——数字只有这一份，别处只读。
+ */
+const moduleDailyQuotas: Readonly<Record<string, Readonly<{ daily: number }>>> = Object.freeze({
+  'market-state': Object.freeze({ daily: 12 })
+})
+
 export const analysisBudgetPolicy = Object.freeze({
-  version: 'marketAnalysisBudgetPolicy.v3',
+  version: 'marketAnalysisBudgetPolicy.v4',
   /**
    * Coalescing window. Declared per line in `lineQuotas`: the calendar line obeys it, the item line
    * does not — the item path already carries its own 30-minute phase cooldown in
@@ -58,6 +68,12 @@ export const analysisBudgetPolicy = Object.freeze({
     calendar: Object.freeze({ daily: 9, hourly: 3, coalesce: true })
   }),
   /**
+   * 事件线**之内**、按模块计的日上限。只登记声明过的模块；没有条目就是没有模块额度。
+   *
+   * 与 `lineQuotas.event` 是两个上限：线是 48、模块是 12，两个同时满时说「线用完」是真话。
+   */
+  moduleQuotas: moduleDailyQuotas,
+  /**
    * 记账单位与最坏情况（用户 2026-11-14 拍板：「一行 = 一次运行，失败也计」）。
    *
    * 配额的一行是**一次运行**，不是一次模型调用：运行失败、被重试都不退额度，否则重试就变成
@@ -84,6 +100,11 @@ export const analysisBudgetPolicy = Object.freeze({
      * 通知正文不能说成「这条线用完了」，否则读者一算就不平。
      */
     dailyGlobal: 'global-day-budget-exhausted',
+    /**
+     * 模块日上限（12 次）单独一个码：它拒绝时读者那条线可能还有余量，说成「这条线用完了」会让
+     * 读者以为别的模块也停了；反过来，线满时也不许说成「这个模块到顶」。
+     */
+    moduleDaily: 'module-day-budget-exhausted',
     scheduleReserve: 'schedule-reserve-exhausted',
     interval: 'interval-active'
   })
@@ -118,6 +139,13 @@ export type AnalysisBudgetInput = Readonly<{
   dayRuns: number
   eventRunsToday: number
   eventRunsThisHour: number
+  /**
+   * 事件线当天已花、按模块分组（`analysisRunCounter.eventRunsTodayByModule`）。
+   *
+   * 必填而不是可选：漏传等于「这个模块今天一次都没跑」，额度会静默失效；必填让每个调用点都得
+   * 说明自己给了什么。
+   */
+  eventRunsTodayByModule: Readonly<Record<string, number>>
   calendarRunsToday: number
   calendarRunsThisHour: number
   /** Deliveries inside the reserved session-slot line (`schedule.*`). */
@@ -134,9 +162,12 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
     input.calendarRunsToday, input.calendarRunsThisHour, input.scheduledRunsToday
   ]
   const validInstant = (value: string | null) => value === null || (isMarketAnalysisCanonicalUtc(value) && Number.isFinite(Date.parse(value)))
+  // 模块那一维的计数读不出来时同样不许放行：把它当成 0 等于把模块额度悄悄取消。
+  const moduleCounts = input.eventRunsTodayByModule === undefined ? null : Object.values(input.eventRunsTodayByModule)
   // Fail closed: a caller that cannot state its counts gets no permission to spend.
   if (!isMarketAnalysisCanonicalUtc(input.now) || !Number.isFinite(Date.parse(input.now)) ||
-    !validInstant(input.lastAutoRunAt) || counts.some(count => !Number.isSafeInteger(count) || count < 0)) {
+    !validInstant(input.lastAutoRunAt) || counts.some(count => !Number.isSafeInteger(count) || count < 0) ||
+    moduleCounts === null || moduleCounts.some(count => !Number.isSafeInteger(count) || count < 0)) {
     return skip(analysisBudgetPolicy.reasonCodes.invalidInput)
   }
   // A human asked for this run: no significance, interval or budget limit applies.
@@ -159,6 +190,14 @@ export function decideBudget(input: AnalysisBudgetInput): BudgetDecision {
   if (runsThisHour >= quota.hourly) return skip(analysisBudgetPolicy.reasonCodes.hourly)
   if (quota.coalesce && input.lastAutoRunAt !== null && Date.parse(input.now) - Date.parse(input.lastAutoRunAt) < analysisBudgetPolicy.minimumIntervalMs) {
     return skip(analysisBudgetPolicy.reasonCodes.interval)
+  }
+  // 模块日上限：顺序在**线日、线时、合并窗之后**——两个上限同时成立时说「线用完」是真话，
+  // 说「这个模块用完」会让读者以为别的模块还能跑。没有登记配额的模块在这里原样通过。
+  // 拒绝**不带** `dailyQuota`：那个数会喂给按线写正文的额度通知，拿模块的 12 去发就是一句话两义。
+  const moduleId = signalModuleOf(input.triggerKey)
+  const moduleQuota = moduleId === undefined ? undefined : analysisBudgetPolicy.moduleQuotas[moduleId]
+  if (moduleId !== undefined && moduleQuota !== undefined && (input.eventRunsTodayByModule[moduleId] ?? 0) >= moduleQuota.daily) {
+    return skip(analysisBudgetPolicy.reasonCodes.moduleDaily)
   }
   // Global gates last: a data-driven line inside its own quota is still refused once the whole day
   // or hour is spent. `dayRuns`/`hourRuns` count every delivered run including the reserved slots,

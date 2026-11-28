@@ -74,6 +74,8 @@ function input(point: Point, triggerKey: string): AnalysisBudgetInput {
     dayRuns: point.eventToday + point.calendarToday + point.scheduledToday,
     eventRunsToday: point.eventToday,
     eventRunsThisHour: point.eventHour,
+    // 矩阵扫的是线与全局这几档；模块日上限只对登记过的模块生效，这里没有模块可归。
+    eventRunsTodayByModule: {},
     calendarRunsToday: point.calendarToday,
     calendarRunsThisHour: point.calendarHour,
     scheduledRunsToday: point.scheduledToday

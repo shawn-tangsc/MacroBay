@@ -1,5 +1,5 @@
 import { analysisBudgetPolicy } from './analysisBudgetPolicy'
-import { analysisRunLineOf, analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+import { analysisRunLineOf, analysisTriggerSourcePolicy, signalModuleOf } from './analysisTriggerSourcePolicy'
 
 /**
  * Counts the automatic runs the budget is spent on.
@@ -28,6 +28,13 @@ export type AnalysisRunCounts = Readonly<{
   /** The event line: module-signal keys, day and trailing hour. */
   eventRunsToday: number
   eventRunsThisHour: number
+  /**
+   * 事件线当天已花，按模块分组（模块日上限 `analysisBudgetPolicy.moduleQuotas` 读它）。
+   *
+   * 与 `eventRunsToday` 是**同一次 filter 再分一次组**：两条账因此不可能对不上。各算一遍迟早会
+   * 出现「线说 12、模块说 13」——那时谁也说不清哪条是错的。
+   */
+  eventRunsTodayByModule: Readonly<Record<string, number>>
   /** The calendar line: every other data-driven key, day and trailing hour. */
   calendarRunsToday: number
   calendarRunsThisHour: number
@@ -66,6 +73,17 @@ function countLine(rows: readonly RunCounterLedgerRow[], line: ReturnType<typeof
   return rows.filter(row => analysisRunLineOf(row.triggerKey) === line).length
 }
 
+/** 事件线行按模块分组。键取自 `signalModuleOf`，与模块闸同一份推导。 */
+function countByModule(rows: readonly RunCounterLedgerRow[]): Readonly<Record<string, number>> {
+  const byModule: Record<string, number> = {}
+  for (const row of rows) {
+    const moduleId = signalModuleOf(row.triggerKey)
+    if (moduleId === undefined) continue
+    byModule[moduleId] = (byModule[moduleId] ?? 0) + 1
+  }
+  return byModule
+}
+
 /**
  * @param excludedRowId the attempt currently being judged. The trigger line writes that row before
  * the gate sees it, so counting it here would charge this attempt twice: once as "already spent" in
@@ -78,11 +96,14 @@ export function countAnalysisRuns(repository: RunCounterRepository, now: string,
     .filter(row => row.createdAt.slice(0, 10) === day)
     .filter(row => excludedRowId === undefined || row.id !== excludedRowId)
   const hourRows = rows.filter(row => nowMs - Date.parse(row.createdAt) < 60 * 60 * 1_000)
+  // 事件线当天的行只筛一次，总数与按模块分组都从它来：一次 filter、两个读法。
+  const eventRows = rows.filter(row => analysisRunLineOf(row.triggerKey) === 'event')
   return {
     hourRuns: hourRows.length,
     dayRuns: rows.length,
-    eventRunsToday: countLine(rows, 'event'),
+    eventRunsToday: eventRows.length,
     eventRunsThisHour: countLine(hourRows, 'event'),
+    eventRunsTodayByModule: countByModule(eventRows),
     calendarRunsToday: countLine(rows, 'calendar'),
     calendarRunsThisHour: countLine(hourRows, 'calendar'),
     scheduledRunsToday: countLine(rows, 'scheduled')

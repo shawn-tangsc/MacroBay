@@ -65,6 +65,11 @@ export const triggerStatusPolicy = Object.freeze({
     intervalActive: 'interval-active',
     hourBudgetExhausted: 'hour-budget-exhausted',
     dayBudgetExhausted: 'day-budget-exhausted',
+    /**
+     * 模块日上限（12 次）。与线日、全局各一个码：三个上限拒绝时读者要看到三种不同的补救方向，
+     * 混成一个码就会有「以为整条线停了、其实只是这个模块到顶」。
+     */
+    moduleDayBudgetExhausted: 'module-day-budget-exhausted',
     globalDayBudgetExhausted: 'global-day-budget-exhausted',
     scheduleReserveExhausted: 'schedule-reserve-exhausted',
     // One per open: the panel explains a run by its reason code, so these are what make the three
