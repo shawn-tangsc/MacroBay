@@ -36,7 +36,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: '低于预期',
         watchImplication: '对利率、美元与 BTC/ETH 意味着什么',
         flow: '-6.43 亿美元',
-        priorSession: '上一交易日（11-27）',
+        priorSession: '11-27 那个交易日',
         reversal: '盘中一度转多，但 ETF 流出 -6.43 亿美元，判断回到偏空'
       }
     : {
@@ -50,7 +50,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: 'lower than expected',
         watchImplication: 'what follows for rates, dollar and BTC/ETH',
         flow: '-$643.2M',
-        priorSession: 'prior session (11-27)',
+        priorSession: 'the 11-27 session',
         reversal: 'it briefly turned bid, but the ETF outflow of -$643.2M took the bounce back to bearish'
       }
   /**

@@ -118,7 +118,9 @@ export function missingTradingDayDate(
   for (const fact of facts) {
     const cited = [...fact.numbers].some((number) => tokens.has(number))
     if (!cited || text.includes(fact.token)) continue
-    return `${field}: ${fact.factId} is the ${fact.day} session's reading; name ${fact.token} in this field (上一交易日（${fact.token}） / prior session (${fact.token}))`
+    // 只给「哪一天」，不给「上一交易日」这种**关系**：ETF 是 T+1，工作日那期它常常是两场之前
+    // （11-27 那期存的是 11-25），叫「上一交易日」会指错。
+    return `${field}: ${fact.factId} is the ${fact.day} session's reading; name ${fact.token} in this field (for example "${fact.token} 那个交易日" / "the ${fact.token} session")`
   }
   return undefined
 }
