@@ -100,7 +100,7 @@ export const triggerStatusPolicy = Object.freeze({
     signalBaselineInsufficient: 'signal-baseline-insufficient',
     /** 判了但没到门槛：只在账本与详情，不上牌子（每天挂一个牌子等于没有牌子）。 */
     signalBelowBaseline: 'signal-below-baseline',
-    // 舆情（2026-11-27 重新接上自动触发）。七个码一起登记：一个能跑、一个说不清为什么没跑，
+    // 舆情（2026-11-27 重新接上自动触发）。八个码一起登记：一个能跑、一个说不清为什么没跑，
     // 时间轴就会在「这条该不该分析」上留一片空白。
     sentimentStoryStrong: 'sentiment-story-strong',
     sentimentRulesEngine: 'sentiment-rules-engine',
@@ -108,7 +108,13 @@ export const triggerStatusPolicy = Object.freeze({
     sentimentNoStoryKey: 'sentiment-no-story-key',
     sentimentStale: 'sentiment-stale',
     sentimentBeforeEnabled: 'sentiment-before-enabled',
-    sentimentInvalidTime: 'sentiment-invalid-time'
+    sentimentInvalidTime: 'sentiment-invalid-time',
+    /**
+     * 装配正常、账本行在，但库里没有这条新闻的判定时，模块闸记这一行并跳过
+     * （2026-11-30，`b49e5ee18`）。它必须在这里：账本写的是它，投影读的也是它，少一处
+     * 客户端就会把这条可见的拒绝静默丢掉。
+     */
+    sentimentNoJudgment: 'sentiment-no-judgment'
   }),
   /** Reasons that describe a moment rather than a condition the gate keeps re-observing. */
   oneOffReasonCodes: Object.freeze(['manual-request'] as readonly string[]),
