@@ -64,8 +64,9 @@ describe('交易日窗口的读数属于哪一天', () => {
   })
 
   it('ETF 再迟一场时不配说「上一交易日」：只给日期，关系词由 lastSession 挡住', () => {
-    // 日历表没读到的那一期（库里 11-27 期 session 为 null）：只能退回截止那一刻的交易所日历日，
+    // 没有 session 字段的那一期（旧 schema，或闭市表没读到）：只能退回截止那一刻的交易所日历日，
     // 11-25 不等于它，于是 lastSession=false —— 结论是「只写日期」，不会把两场前说成上一场。
+    // 库里的 11-26/11-27/11-28 三期 session 为空是**旧 schema 17/18**，不是当天读表失败。
     const document = doc([etfRow('2026-11-25T00:00:00.000Z')], '2026-11-27T00:30:00.000Z', null)
     expect(lastCompletedSessionDay(document)).toBe('2026-11-26')
     expect(tradingDayDateHints(document)).toEqual({ 'data:etf-btc': { token: '11-25', lastSession: false } })
