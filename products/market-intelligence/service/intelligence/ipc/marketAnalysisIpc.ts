@@ -20,6 +20,8 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   calendar: MacroCalendarEventContextQuerySources = {},
   sessions: AnalysisSessionDependencies & {
     requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+    /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
+    requestGroupCorrection?: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */
     readNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationReadResult>
     /** 写：按这条新闻发起一次解读（R37 §1.1）。 */
@@ -84,8 +86,14 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
       // 仍走这一个入口——不是新 IPC，也不在旧记录上覆盖。
       if (typeof eventGroupId !== 'string' || !eventGroupId || retryRunId !== undefined || mode !== undefined) throw new Error('analysis-invalid-request')
       const group = repository.getEventGroup(eventGroupId)
-      const itemId = group?.eventRefs[0]
-      if (!itemId) throw new Error('analysis-not-eligible')
+      if (!group) throw new Error('analysis-event-group-not-found')
+      const itemId = group.eventRefs[0]
+      // 组里没有条目也允许重跑：模块信号与定时盘口建的组 `eventRefs` 本来就是空的（信号不是条目，
+      // 当初特意没塞假 itemId）。这一类正是「点了必然被拒」的那类——按组冻结新快照才是它要的动作。
+      if (itemId === undefined) {
+        if (!sessions.requestGroupCorrection) throw new Error('analysis-initial-request-unavailable')
+        return sessions.requestGroupCorrection(eventGroupId)
+      }
       return sessions.requestInitialAnalysis(itemId, undefined, 'refresh', 'manual')
     }
     return sessions.requestInitialAnalysis(undefined, retryRunId, (mode ?? 'initial') as 'initial' | 'refresh', 'manual')
@@ -147,19 +155,21 @@ function asFollowUpInput(payload: unknown): { eventGroupId: string; analysisRunI
 }
 
 /**
- * 按条「AI 解读」的两条命令接到哪个运行时方法上（R37）。
+ * 手动入口的三条命令接到哪个运行时方法上：按条「AI 解读」两条（R37），加上按组重跑一条。
  *
- * 与 IPC 注册放在一处：注册的会话契约变了，这里跟着变；装配文件只交一次。两条一起给，免得接了
- * 一条忘了另一条。
+ * 与 IPC 注册放在一处：注册的会话契约变了，这里跟着变；装配文件只交一次。三条一起给，免得接了
+ * 一条忘了另一条——按条解读跑得通、按组重跑却忘了接，就是读者点了没反应。
  */
-type NewsInterpretationSessions = Readonly<{
+type AnalysisManualSessions = Readonly<{
   readNewsInterpretation: (itemId: string) => Promise<NewsInterpretationReadResult>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
+  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
 }>
 
-export function newsInterpretationWiring(runtime: NewsInterpretationSessions): NewsInterpretationSessions {
+export function analysisManualEntryWiring(runtime: AnalysisManualSessions): AnalysisManualSessions {
   return {
     readNewsInterpretation: itemId => runtime.readNewsInterpretation(itemId),
-    requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId)
+    requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId),
+    requestGroupCorrection: eventGroupId => runtime.requestGroupCorrection(eventGroupId)
   }
 }

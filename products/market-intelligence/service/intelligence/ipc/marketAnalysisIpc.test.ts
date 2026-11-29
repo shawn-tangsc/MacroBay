@@ -31,7 +31,8 @@ function harness() {
       latestAttempt: vi.fn(() => ({ id: 'mi-ar-failed', eventGroupId: 'mi-eg-1', status: 'invalid-output', failureCode: 'analysis-invalid-output-schema', queuedAt: '2026-09-28T00:00:00.000Z', snapshotId: 'mi-es-1', privateBody: 'never-display' })),
       listRuns: vi.fn(() => [{ id: 'mi-ar-failed', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'invalid-output', failureCode: 'analysis-invalid-output-schema', queuedAt: '2026-09-28T00:00:00.000Z', snapshotId: 'mi-es-1', startedAt: null, privateBody: 'never-display' }])
     },
-    getEventGroup: vi.fn((id: string) => id === 'mi-eg-1' ? { id, currentSummaryId: 'mi-as-1', eventRefs: ['item-1'] } : undefined),
+    getEventGroup: vi.fn((id: string) => id === 'mi-eg-1' ? { id, currentSummaryId: 'mi-as-1', eventRefs: ['item-1'] }
+      : id === 'mi-eg-signal' ? { id, currentSummaryId: null, eventRefs: [] } : undefined),
     getRun: vi.fn(() => ({
       id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial' as const, status: 'succeeded' as const,
       failureCode: null, queuedAt: '2026-09-28T00:00:00.000Z', startedAt: '2026-09-28T00:00:01.000Z', completedAt: '2026-09-28T00:00:02.000Z'
@@ -114,12 +115,31 @@ describe('marketAnalysisIpc', () => {
     await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1' }))
       .resolves.toEqual({ itemId: 'item-1', queued: true })
     expect(sessions.requestInitialAnalysis).toHaveBeenCalledWith('item-1', undefined, 'refresh', 'manual')
-    // 组不存在：拒绝，不去猜一个 item。
+    // 组不存在：具名拒绝，不去猜一个 item。
     await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-missing' }))
-      .rejects.toThrow('analysis-not-eligible')
+      .rejects.toThrow('analysis-event-group-not-found')
     // 和别的目标混着传：整条请求非法。
     await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-1', mode: 'refresh' }))
       .rejects.toThrow('analysis-invalid-request')
+  })
+
+  it('按组重跑：组里没有条目（模块信号、定时盘口建的组）走按组入口，不在门口被拒', async () => {
+    // 2026-11-29 的真缺陷：`eventRefs` 为空 → 入口取不到 itemId → 抛 `analysis-not-eligible`，
+    // 而模块信号与定时盘口建的组天生就是这一类，于是那颗按钮点了必然失败。
+    const { handlers, sessions, repository } = harness()
+    const groupCorrection = vi.fn(async (eventGroupId: string) => ({ eventGroupId, queued: true as const }))
+    registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
+      repository as never, {}, { ...sessions, requestGroupCorrection: groupCorrection })
+    await expect(handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
+      .resolves.toEqual({ eventGroupId: 'mi-eg-signal', queued: true })
+    expect(groupCorrection).toHaveBeenCalledWith('mi-eg-signal')
+    // 有条目时仍走原路：按组入口不是替代品，只是这一类组的出口。
+    expect(sessions.requestInitialAnalysis).not.toHaveBeenCalled()
+    // 装配漏了这条入口：拒绝要具名，不能让读者点了没反应。
+    const bare = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
+    registerMarketAnalysisIpc((_productId, method, handler) => { bare.set(method, handler) }, repository as never, {}, sessions)
+    await expect(bare.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)?.({ eventGroupId: 'mi-eg-signal' }))
+      .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
   it('supports timeline pagination through the product IPC boundary', async () => {

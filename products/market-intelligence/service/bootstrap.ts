@@ -40,7 +40,7 @@ import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from './wi
 import { wireMacroIndicatorReadings } from './wiring/macroIndicatorReadings'
 import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
-import { newsInterpretationWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
+import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import { registerDailyBriefingIpc } from './intelligence/ipc/registerDailyBriefingIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import type { AnalysisSessionDependencies } from './intelligence/analysis/analysisFollowUpSession'
@@ -489,7 +489,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 时间线的「哪个开盘」也按设置的读者时区换算。
     timeZone: () => currentReaderTimeZone(),
     requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis,
-    ...newsInterpretationWiring(intelligenceModule.marketAnalysisRuntime),
+    ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings
   })

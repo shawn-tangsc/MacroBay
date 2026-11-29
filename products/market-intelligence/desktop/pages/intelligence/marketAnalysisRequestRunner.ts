@@ -15,11 +15,26 @@ import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnaly
 export type PollOutcome = 'published' | 'failed' | 'pending' | 'unreadable'
 export type PollResult = Readonly<{ outcome: PollOutcome }>
 
+/**
+ * 「重新生成这一条」的结果。**必须交回调用方**：抽屉点下去要能立刻进加载态、结束说清成了没有，
+ * 只有控制台知道的那种反馈等于没做（用户 2026-11-29 点的就是这里）。
+ */
+export type AnalysisRegenerateResult =
+  | Readonly<{ state: 'published' }>
+  /** 服务端拒绝：`reason` 与时间轴那几档同一套，句子由调用方取同一份文案。 */
+  | Readonly<{ state: 'refused'; reason: AnalysisRequestState }>
+  /** 运行跑完却没有发布。 */
+  | Readonly<{ state: 'failed' }>
+  /** 还在跑，本次不再等（不是失败）。 */
+  | Readonly<{ state: 'pending' }>
+  /** 列表自己读不到，判不出结果。 */
+  | Readonly<{ state: 'unreadable' }>
+
 export type AnalysisRequestRunner = Readonly<{
   requestInitialAnalysis: () => Promise<void>
   requestRefreshAnalysis: () => Promise<void>
   requestItemAnalysis: (itemId: string) => Promise<NewsInterpretationRequestView>
-  regenerateConclusion: (eventGroupId: string) => Promise<void>
+  regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
 
 /**
@@ -112,7 +127,7 @@ export function createAnalysisRequestRunner(deps: Readonly<{
    * A refusal (`already-available`, `not-ready`, an IPC error) is reported as `request`; a run
    * that finished without publishing is reported as `run`, so the surface can say which happened.
    */
-  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string): Promise<PollResult | 'refused'> => {
+  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string): Promise<AnalysisRegenerateResult> => {
     deps.setRequestState('loading')
     deps.setRequestFailure(undefined)
     let result: Awaited<ReturnType<MarketAnalysisTimelineClient['requestInitialAnalysis']>>
@@ -124,15 +139,16 @@ export function createAnalysisRequestRunner(deps: Readonly<{
       const already = isAlreadyAvailableError(error)
       deps.setRequestState(already ? 'already-available' : 'failed')
       if (!already) deps.setRequestFailure('request')
-      return 'refused'
+      return { state: 'refused', reason: already ? 'already-available' : 'failed' }
     }
     if (result.state !== 'queued') {
       const next = stateForRefusal(result.reason)
       deps.setRequestState(next)
       if (next === 'failed') deps.setRequestFailure('request')
-      return 'refused'
+      return { state: 'refused', reason: next }
     }
-    return pollForCompletion(baselineEntryId)
+    const polled = await pollForCompletion(baselineEntryId)
+    return polled.outcome === 'published' ? { state: 'published' } : { state: polled.outcome }
   }
 
   /**
@@ -169,8 +185,8 @@ export function createAnalysisRequestRunner(deps: Readonly<{
    * 旧结论的语言与当前界面不同时，读者点的「重新生成」：同一事件组再跑一次，产生**新记录**。
    * 旧记录原样留着（结论可追溯）——这里从不覆盖已发布的东西。
    */
-  const regenerateConclusion = async (eventGroupId: string): Promise<void> => {
-    await enqueueRefresh(deps.latestEntryId(), eventGroupId)
+  const regenerateConclusion = async (eventGroupId: string): Promise<AnalysisRegenerateResult> => {
+    return await enqueueRefresh(deps.latestEntryId(), eventGroupId)
   }
   return { requestInitialAnalysis, requestRefreshAnalysis, requestItemAnalysis, regenerateConclusion }
 }

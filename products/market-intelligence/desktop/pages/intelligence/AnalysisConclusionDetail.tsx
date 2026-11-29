@@ -118,11 +118,23 @@ export type AnalysisDetailText = Readonly<{
  * published conclusion, not a preview, so nothing here may shorten it.
  * Audit identifiers stay inside a collapsed details element.
  */
-export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonly<{
+/**
+ * 「重新生成」点下去之后的一句结果：成功、被拒的具名原因、或仍在跑。
+ *
+ * `tone: 'error'` 只给读者**要去做点什么**的那几档（没有模型、证据建不出来）；「已经有最新分析」
+ * 与「服务正在启动」是事实，不是错误，别用报警的样子喊。
+ */
+export type AnalysisRegenerateNotice = Readonly<{ tone: 'info' | 'error'; message: string }>
+
+export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerating = false, regenerateNotice }: Readonly<{
   detail: MarketAnalysisTimelineDetail
   text: AnalysisDetailText
   /** 「重新生成」：同一事件组再跑一次（由宿主接到既有入口上）。 */
   onRegenerate?: () => void
+  /** 这一次重跑还在路上：按钮自己转圈并停用，读者看得见点什么了。 */
+  regenerating?: boolean
+  /** 上一次点击的结果（成功／具名拒绝／仍在跑）；`undefined` 表示还没点过。 */
+  regenerateNotice?: AnalysisRegenerateNotice
 }>): React.ReactElement {
   const formatTime = useShellTimeFormat()
   const resolveProductText = useProductTextKey()
@@ -214,8 +226,13 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
         {/* 「重新生成」是这一屏自己的动作，落在标题行末尾（用户 2026-11-27：放到右上角）。标题行
             现在还没有两端对齐的样式，挪进来先靠标题那格 `flex: 1 1 auto` 把它推到行尾；CSS 回来后
             再用 `margin-left: auto` 对齐。结构归属按用户的话为准：它属于标题行，不属于正文。 */}
-        {onRegenerate === undefined ? null : <Button className="text-action" onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
+        {onRegenerate === undefined ? null : <Button className="text-action" disabled={regenerating} loading={regenerating}
+          onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
       </header>
+      {/* 点了之后的结果就贴在这下面：控制在标题行，回答也在标题行下面，读者不用去别处找。
+          句子来自时间轴那一组（同一原因同一句话），这一屏只新增「正在重跑」「已出新的一条」两句。 */}
+      {regenerateNotice === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="regenerate-notice"
+        role={regenerateNotice.tone === 'error' ? 'alert' : 'status'}>{regenerateNotice.message}</p>}
       {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
           不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
       {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}

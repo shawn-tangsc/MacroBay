@@ -4,7 +4,7 @@ import { analysisTimelineRefreshPolicy, type AnalysisTimelineRefreshPolicy } fro
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
-import { createAnalysisRequestRunner } from './marketAnalysisRequestRunner'
+import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
 
 // Kept importable from here: callers and tests already name this module.
 export { isAlreadyAvailableError } from './marketAnalysisTimelineRead'
@@ -106,7 +106,7 @@ export type UseMarketAnalysisTimelineResult = Readonly<{
    * 「重新生成这一条」：同一事件组再分析一次，产生新记录（旧记录不动）。走既有入口，
    * 只是把目标从「最近一条」换成读者正在看的那一组。
    */
-  regenerateConclusion: (eventGroupId: string) => Promise<void>
+  regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
 
 /**

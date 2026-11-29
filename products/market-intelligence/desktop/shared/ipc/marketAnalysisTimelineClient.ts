@@ -79,8 +79,15 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       if (!window.platform?.products?.invoke) return { state: 'unavailable', reason: 'failed' }
       const payload = eventGroupId ? { eventGroupId } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode } : {}
       const result = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, payload)
-      if (!isExactRecord(result, ['itemId', 'queued']) || typeof result.itemId !== 'string' || result.queued !== true) return { state: 'unavailable', reason: 'failed' }
-      return { state: 'queued', itemId: result.itemId }
+      // 入队的对象有两种：一条条目，或一整组（模块信号与定时盘口建的组没有条目）。两种都认，
+      // 但不接受别的形状——第三个键、空串都不算，免得把「服务端改了契约」当成成功。
+      if (isExactRecord(result, ['itemId', 'queued']) && isText(result.itemId) && result.queued === true) {
+        return { state: 'queued', itemId: result.itemId }
+      }
+      if (isExactRecord(result, ['eventGroupId', 'queued']) && isText(result.eventGroupId) && result.queued === true) {
+        return { state: 'queued', eventGroupId: result.eventGroupId }
+      }
+      return { state: 'unavailable', reason: 'failed' }
     } catch (error) {
       // 归因与原始错误的留痕都在 `describeRequestRefusal`：它会把名字/消息写进 app.log。
       return { state: 'unavailable', reason: describeRequestRefusal(error, window.location?.pathname ?? '') }

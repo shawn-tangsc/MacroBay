@@ -54,7 +54,7 @@ import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
-import { createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
+import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 
 export { buildMarketAnalysisVerificationObservations } from '../analysis/verificationObservations'
@@ -73,6 +73,8 @@ export type MarketAnalysisRuntime = Readonly<{
   getSettings: () => Promise<MarketAnalysisSettings>
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
   requestInitialAnalysis: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+  /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
+  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
   requestSignalAnalysis: SignalAnalysisService
   /** 抽屉里那枚「发送到频道」：按运行 id 取结论，走与自动推送同一条提交路。 */
@@ -383,6 +385,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       }
     })
 
+  /**
+   * 读者点「重新生成」的按组入口：模块信号与定时盘口建的组 `eventRefs` 为空，条目入口必然挑不到条目，
+   * 所以「用现在的数据再出一份」只能按组走。与条目入口共用同一张失败码表与同一道开关/模型门。
+   */
+  const requestGroupCorrection = createGroupCorrectionRequest({ repository, jobRuntime: input.jobRuntime, now, isEnabled,
+      ...(modelWiring ? modelWiring.request : { hasModel: async () => false }) })
+
   // 最后一跳的接收端：规则线把一条信号交给它，它建组、写账本行、入 freeze。额度在闸门里判，
   // 这里只保证入口认得 `signal.*`（事件线）并把尝试行的 id 带进载荷。
   const requestSignalAnalysis = createSignalAnalysisRequest({
@@ -435,6 +444,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readNewsInterpretation: newsInterpretation.readNewsInterpretation,
     requestNewsInterpretation: newsInterpretation.requestNewsInterpretation,
     requestInitialAnalysis,
+    requestGroupCorrection,
     requestSignalAnalysis,
     setRunSessionPort: runSession.setPort,
     setCrossAssetQuery(query) {

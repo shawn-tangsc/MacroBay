@@ -1,19 +1,37 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { LoadingState } from '@platform/ui/components/loading'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { AnalysisConclusionDetail, type AnalysisDetailText } from './AnalysisConclusionDetail'
+import { AnalysisConclusionDetail, type AnalysisDetailText, type AnalysisRegenerateNotice } from './AnalysisConclusionDetail'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { MiSideDrawer } from './MiSideDrawer'
+import type { AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
 export type AnalysisDetailDrawerText = Readonly<{ closeDetail: string; detailUnavailable: string }>
 
+/**
+ * 「重新生成」的结果句。
+ *
+ * 拒绝的那几档**不另造说法**：同一个原因在时间轴与抽屉里说同一句话（取同两个键），只有这一屏才
+ * 需要的两句（正在重跑、已出新的一条）是新的。
+ */
+export type AnalysisRegenerateText = Readonly<{
+  regenerateConclusionRunning: string
+  regenerateConclusionPublished: string
+  analysisRefreshAlreadyAvailable: string
+  analysisRefreshFailed: string
+  analysisStillRunning: string
+  analysisServiceNotReady: string
+  analysisProviderNotReady: string
+  analysisInsufficientEvidence: string
+}>
+
 type Props = Readonly<{
-  text: AnalysisDetailText
+  text: AnalysisDetailText & AnalysisRegenerateText
   /** Workspace-level copy, kept separate so timeline keys cannot shadow chat keys. */
   workspaceText: AnalysisDetailDrawerText
   timeline: UseMarketAnalysisTimelineResult
@@ -25,6 +43,30 @@ type Props = Readonly<{
   escYields?: boolean
   onOpenChange: (entry: MarketAnalysisTimelineEntry | undefined) => void
 }>
+
+/**
+ * 一次重跑请求的结果 → 读者看到的那一句话。
+ *
+ * 每一档都有句子，且分得出「要你去改点什么」和「只是还没轮到」：成功、拒绝、仍在跑不许说成同一句。
+ * `undefined`（没点过）与 `running`（刚点下）都在这里，调用方不必再拼文案。
+ */
+export function regenerateNoticeOf(result: AnalysisRegenerateResult | 'running' | undefined,
+  text: AnalysisRegenerateText): AnalysisRegenerateNotice | undefined {
+  if (result === undefined) return undefined
+  if (result === 'running') return { tone: 'info', message: text.regenerateConclusionRunning }
+  if (result.state === 'published') return { tone: 'info', message: text.regenerateConclusionPublished }
+  if (result.state === 'pending') return { tone: 'info', message: text.analysisStillRunning }
+  if (result.state === 'failed' || result.state === 'unreadable') return { tone: 'error', message: text.analysisRefreshFailed }
+  switch (result.reason) {
+    case 'already-available': return { tone: 'info', message: text.analysisRefreshAlreadyAvailable }
+    case 'not-ready': return { tone: 'info', message: text.analysisServiceNotReady }
+    case 'provider-not-ready': return { tone: 'error', message: text.analysisProviderNotReady }
+    case 'insufficient-evidence': return { tone: 'error', message: text.analysisInsufficientEvidence }
+    // `unavailable` 是「当前没有符合条件的内容」：对重跑来说这也是「没跑成」，照失败说，
+    // 但不假装是网络问题——句子只说这一句，原因码在运行日志里。
+    default: return { tone: 'error', message: text.analysisRefreshFailed }
+  }
+}
 
 /**
  * 节点详情抽屉：盖住容器半个宽度的 inline 层，**带遮罩**（用户 2026-11-27：所有侧边抽屉都要有遮罩）。
@@ -40,6 +82,9 @@ type Props = Readonly<{
  * **这一层挂在布局根上**（`__panes` 的兄弟，不是看板里的子节点）：抽屉一开 `__panes` 整层 `inert`，
  * 放在里面的层 z 再高也**点不动**——2026-11-27 真机就是这条。遮罩因此盖满整个布局根，槽位由公共根上
  * 的 `data-detail-layer` 给（样式表那一处），这里不再自己算层级。
+ *
+ * **「重新生成」要有反馈**（用户 2026-11-29）：点下去立刻进加载态，结束给出「已出新的一条」或具名
+ * 原因。从前是 `void regenerate(...)` 把结果扔掉，于是点击与服务端的拒绝都只有控制台知道。
  */
 export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry, returnFocusTo, escYields = false, onOpenChange }: Props): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
@@ -48,10 +93,24 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
   // The drawer may be opened from the conclusion card as well as from the
   // timeline, so it primes its own detail read.
   useEffect(() => { if (openEntry) timeline.ensureDetail(openEntry) }, [openEntryId])
+  const [regenerateState, setRegenerateState] = useState<AnalysisRegenerateResult | 'running' | undefined>()
+  // 换一条记录就清掉上一次的结果：留着就是「这一条刚才失败了」的假话。
+  useEffect(() => { setRegenerateState(undefined) }, [openEntryId])
 
   if (!openEntry) return null
   const detail = timeline.details[openEntry.id]
   const pending = timeline.detailState[openEntry.id]
+  const regenerating = regenerateState === 'running'
+  const regenerateNotice = regenerateNoticeOf(regenerateState, text)
+  const regenerate = (): void => {
+    if (regenerating) return
+    setRegenerateState('running')
+    void timeline.regenerateConclusion(openEntry.eventGroupId).then(
+      result => setRegenerateState(result),
+      // 请求本身抛了（还没走到服务端的回答）：也要落在屏幕上，不能让按钮一直转。
+      () => setRegenerateState({ state: 'failed' })
+    )
+  }
   return <MiSideDrawer title={text.detail} closeLabel={workspaceText.closeDetail} onClose={() => onOpenChange(undefined)}
     returnFocusTo={returnFocusTo}
     escYields={escYields}
@@ -72,7 +131,9 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
     {detail ? <AnalysisConclusionDetail
       detail={detail}
       // 手动重跑永远走市场线（2026-11-20 去掉了按组类别藏按钮）：这一屏点下去产出的就是市场分析。
-      onRegenerate={() => { void timeline.regenerateConclusion(openEntry.eventGroupId) }}
+      onRegenerate={regenerate}
+      regenerating={regenerating}
+      {...(regenerateNotice === undefined ? {} : { regenerateNotice })}
       text={text} /> : null}
   </MiSideDrawer>
 }

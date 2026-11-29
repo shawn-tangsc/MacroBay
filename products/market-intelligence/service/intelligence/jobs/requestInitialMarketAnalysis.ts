@@ -114,6 +114,49 @@ const ENQUEUE_FAILURE_CODES = [
   'analysis-missing-evidence'
 ] as const
 
+/**
+ * 读者点「重新生成」时的**按组**入口。
+ *
+ * 为什么必须是单独一条：`requestInitialMarketAnalysis` 的落点是条目——它在所有合格条目里挑一条，
+ * 挑不到就抛 `analysis-not-eligible`。而模块信号与定时盘口建的组 `eventRefs` 本来就是空的（信号
+ * 不是条目，当初特意没有塞假 itemId），所以「用现在的数据再出一份」这类组永远到不了分析：读者
+ * 每点一次都只会收到一句拒绝，界面上看起来就是「按钮没用」。
+ *
+ * 语义与手动纠正一致（`analysisPhase: 'correction'`）：产出**新**记录、旧摘要原样保留、组指针指向
+ * 新记录。不建假条目、不借用别的组、不在旧记录上覆盖。
+ *
+ * 两级闸与条目入口相同：能力关闭、没有可用模型都在入队之前问，问完才排冻结——关掉的功能不该留下
+ * 任何一行。真跑不了就抛具名码（与 `enqueueFailureCode` 同一张表），不吞。
+ */
+export function createGroupCorrectionRequest(deps: Readonly<{
+  repository: MarketAnalysisRepository
+  jobRuntime: JobRuntime
+  now: () => string
+  /** 能力开关。缺席（headless / 测试装配）表示不设这道门。 */
+  isEnabled?: () => Promise<boolean>
+  /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
+  hasModel: () => Promise<boolean>
+}>): (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }> {
+  const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
+  return async (eventGroupId) => {
+    if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
+    if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
+    if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
+    // 单飞：同一组已有在跑的冻结或运行，就是读者这次点击要等的那一次。报 queued 比再排一条诚实
+    // ——读者点的是「重出一份」，而那份正在路上。
+    const activeFreeze = deps.jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
+      statuses: ['queued', 'running'], payload: { eventGroupId }, limit: 1 })
+    const inFlight = activeFreeze.length > 0 || deps.repository.listRuns()
+      .some(run => run.eventGroupId === eventGroupId && initialMarketAnalysisRequestPolicy.inFlightStatuses.includes(run.status))
+    if (inFlight) return { eventGroupId, queued: true }
+    const outcome = await enqueue({
+      analysisKind: 'market', eventGroupId, triggerKey: 'manual.refresh', analysisPhase: 'correction', asOf: deps.now()
+    })
+    if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
+    throw new Error(enqueueFailureCode(outcome.errorCode))
+  }
+}
+
 function enqueueFailureCode(errorCode: string): string {
   const known = ENQUEUE_FAILURE_CODES.find(code => errorCode.includes(code))
   if (known) return known

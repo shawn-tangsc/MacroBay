@@ -776,3 +776,94 @@ describe('re-run entry points no longer depend on the group category', () => {
     expect(button?.textContent).toBe(detailText.regenerateConclusion)
   })
 })
+
+/**
+ * 「重新生成」点下去必须有反馈（用户 2026-11-29：按钮点了没用）。
+ *
+ * 这里走真链路：真 hook、真请求状态机、真 IPC 客户端校验，只有主进程那一头是桩。所以它同时钉住
+ * 三件事——**按组重跑的返回值能被客户端认下**、请求过程有加载态、结束时有一句具体的话。
+ */
+describe('「重新生成」：点了要看得见（用户 2026-11-29）', () => {
+  const regenerateButton = (container: HTMLElement): HTMLButtonElement | undefined =>
+    Array.from(container.querySelectorAll('button'))
+      .find(button => button.textContent === detailText.regenerateConclusion) as HTMLButtonElement | undefined
+
+  /** 抽屉 + 真 hook：只有 `marketAnalysis.requestInitialAnalysis` 那一步换成给定行为。 */
+  async function mountRegenerate(request: () => Promise<unknown>): Promise<HTMLElement> {
+    let queuedOnce = false
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.listTimeline') {
+        // 重跑成功之后列表最上面换成新的一条：轮询靠「第一条变了」判已发布。
+        const newest = queuedOnce ? entry({ id: 'mi-tl-2', analysisRunId: 'mi-ar-2', summaryRef: 'mi-as-2' }) : entry()
+        return { schemaVersion: 1, items: [newest], nextCursor: null }
+      }
+      if (method === 'marketAnalysis.getLatestAttempt') {
+        return { id: 'mi-ar-1', status: 'succeeded', failureCode: null, queuedAt: asOf, evidenceCount: 2 }
+      }
+      if (method === 'marketAnalysis.getAnalysisRun') {
+        return { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
+          queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 2, change: null }
+      }
+      if (method === 'marketAnalysis.getSummary') return summary()
+      if (method === 'marketAnalysis.requestInitialAnalysis') {
+        const result = await request()
+        queuedOnce = true
+        return result
+      }
+      return []
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    function Host(): React.ReactElement {
+      const timeline = useMarketAnalysisTimeline({ text: timelineText })
+      const latest = selectLatestPublishedEntry(timeline.state.entries)
+      useEffect(() => { if (latest) timeline.ensureDetail(latest) }, [latest?.id])
+      return <ShellTimeZoneProvider timeZone="UTC">
+        <AnalysisDetailDrawer text={detailText} workspaceText={workspaceText} timeline={timeline}
+          openEntry={entry() as never} onOpenChange={vi.fn()} />
+      </ShellTimeZoneProvider>
+    }
+    await act(async () => root?.render(createElement(Host)))
+    await act(async () => {})
+    return container
+  }
+
+  /** 等到屏幕上出现某句为止（真链路的几跳异步，不用固定 sleep 猜）。 */
+  async function waitFor(check: () => boolean): Promise<void> {
+    for (let tick = 0; tick < 20 && !check(); tick += 1) await act(async () => { await Promise.resolve() })
+  }
+
+  it('点下去立刻是加载态，跑完说「已生成新的一条」', async () => {
+    let release!: (value: unknown) => void
+    const blocked = new Promise(resolve => { release = resolve })
+    const container = await mountRegenerate(() => blocked)
+    const button = regenerateButton(container)
+    expect(button).toBeDefined()
+    await act(async () => { button!.click() })
+    // 加载态：按钮停用 + 屏幕上有一句「正在重新生成…」——不是只有控制台知道。
+    expect(regenerateButton(container)?.hasAttribute('disabled')).toBe(true)
+    expect(container.textContent).toContain(detailText.regenerateConclusionRunning)
+    await act(async () => { release({ eventGroupId: 'mi-eg-signal', queued: true }) })
+    await waitFor(() => container.textContent?.includes(detailText.regenerateConclusionPublished) === true)
+    expect(container.textContent).toContain(detailText.regenerateConclusionPublished)
+    // 结束之后按钮恢复可用：还能再点一次。
+    expect(regenerateButton(container)?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('被拒时给出具名原因，这一档要读者去改设置，所以是报警面', async () => {
+    const container = await mountRegenerate(async () => { throw new Error('analysis-provider-not-ready') })
+    await act(async () => { regenerateButton(container)!.click() })
+    await waitFor(() => container.textContent?.includes(detailText.analysisProviderNotReady) === true)
+    expect(container.textContent).toContain(detailText.analysisProviderNotReady)
+    expect(container.querySelector('[data-role="regenerate-notice"]')?.getAttribute('role')).toBe('alert')
+  })
+
+  it('请求本身抛了也要落在屏幕上，不能让按钮一直转', async () => {
+    const container = await mountRegenerate(async () => { throw new Error('ipc-channel-closed') })
+    await act(async () => { regenerateButton(container)!.click() })
+    await waitFor(() => regenerateButton(container)?.hasAttribute('disabled') === false)
+    expect(container.textContent).toContain(detailText.analysisRefreshFailed)
+  })
+})
