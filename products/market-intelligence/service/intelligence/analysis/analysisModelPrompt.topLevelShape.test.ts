@@ -28,6 +28,15 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(systemPrompt()).toContain(TOP_LEVEL_SIBLING_RULE)
   })
 
+  it('says how a person writes, while keeping the provenance rule beside it', () => {
+    const prompt = systemPrompt()
+    for (const phrase of ['句子长短不齐', '综上所述', '抽象词', '指名道姓的不确定', '自指']) {
+      expect(prompt, phrase).toContain(phrase)
+    }
+    // 两句必须同时在场：只写「写给人看」就是放宽事实要求，只写「必须有出处」就又回去照抄数字。
+    expect(prompt).toContain('每个数都必须有出处')
+  })
+
   it('states how a human writes numbers, and that provenance is still required', () => {
     // 用户 2026-11-29「活人不会把数字写那么细」：正文最多一位小数、金额两位有效数字，
     // 但出处底线仍在——这两个半句必须同时出现，只写一半就是「放宽」或「抄表」。
