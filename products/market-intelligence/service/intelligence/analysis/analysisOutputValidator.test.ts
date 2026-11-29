@@ -244,6 +244,40 @@ describe('analysisOutputValidator', () => {
     })
   })
 
+  it('accepts a one-decimal rounding of a snapshot value, and still rejects anything further off', () => {
+    // 用户 2026-11-29：正文写 0.2% 是人的写法；写 0.1% / 0.5% 就是编造。
+    const passing = (snapshotValue: number, written: string) => {
+      const snapshot = frozenSnapshot()
+      // 概率那条必须在（正文引用了 71%），另加一条待写的利率变化事实。
+      snapshot.facts = [...snapshot.facts, policyProbabilityFact(), {
+        ...policyProbabilityFact(),
+        factId: `mi-fact-yield-change-${snapshotValue}`,
+        metric: 'us-10y-yield-change-1d',
+        value: snapshotValue
+      } as never]
+      const output = validOutput()
+      output.conclusion.macro = `政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；利率变化 ${written}。`
+      return validateAnalysisModelOutput(JSON.stringify(output), snapshot).ok
+    }
+    expect(passing(0.17, '0.2%')).toBe(true)
+    expect(passing(0.04, '0%')).toBe(true)
+    expect(passing(0.17, '0.1%')).toBe(false)
+    expect(passing(0.17, '0.5%')).toBe(false)
+    expect(passing(0.04, '0.1%')).toBe(false)
+    // 概率那条同一套：76.65 写 76 / 77 / 76.7 都合规，写 75 仍是编造。
+    const probability = (written: string) => {
+      const snapshot = frozenSnapshot()
+      snapshot.facts = [...snapshot.facts, policyProbabilityFact(76.65)]
+      const output = validOutput()
+      output.conclusion.macro = `政策与市场定价：市场定价 ${written}，截至 2026-10-30 15:00 UTC。`
+      return validateAnalysisModelOutput(JSON.stringify(output), snapshot).ok
+    }
+    expect(probability('76%')).toBe(true)
+    expect(probability('77%')).toBe(true)
+    expect(probability('76.7%')).toBe(true)
+    expect(probability('75%')).toBe(false)
+  })
+
   it('lands an untraced number in the conclusion on one code and in a scenario on the other', () => {
     // 两条不许再混成同一个判定：一条管 conclusion 散文，一条管其余段落。
     const conclusionOnly = frozenSnapshot()

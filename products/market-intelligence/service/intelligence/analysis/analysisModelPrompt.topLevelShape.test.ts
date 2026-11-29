@@ -28,9 +28,12 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(systemPrompt()).toContain(TOP_LEVEL_SIBLING_RULE)
   })
 
-  it('states that every percentage must come from the input verbatim', () => {
-    // 校验器逐个数查出处，这条要求必须在提示词里；不写就是「要求没讲、却按最严的尺子拒」。
-    expect(systemPrompt()).toContain('逐字来自输入')
+  it('states how a human writes numbers, and that provenance is still required', () => {
+    // 用户 2026-11-29「活人不会把数字写那么细」：正文最多一位小数、金额两位有效数字，
+    // 但出处底线仍在——这两个半句必须同时出现，只写一半就是「放宽」或「抄表」。
+    const prompt = systemPrompt()
+    expect(prompt).toContain('最多一位小数')
+    expect(prompt).toContain('每个数都必须有出处')
   })
 
   it('restates it in every repair message, even when the defect is not the top-level shape', () => {

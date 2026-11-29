@@ -156,11 +156,7 @@ function snapshotNumbers(snapshot: ProbabilityEvidence): readonly number[] {
  * 小数写成相邻整数（76.65 → 76/77）是**写法**不是编数，所以与概率那条同一口径；75 仍不算。
  */
 function tracedToSnapshot(value: number, allowed: readonly number[]): boolean {
-  return allowed.some(candidate =>
-    Math.abs(candidate - value) < 0.05 ||
-    Math.abs(Math.round(candidate) - value) < 0.05 ||
-    (Number.isInteger(value) && !Number.isInteger(candidate) &&
-      (value === Math.floor(candidate) || value === Math.ceil(candidate))))
+  return tracedToOneOf(value, allowed)
 }
 
 /**
@@ -171,11 +167,28 @@ function tracedToSnapshot(value: number, allowed: readonly number[]): boolean {
  * 一旦改成容差，编出来的数就会顺着容差溜进来。
  */
 function tracedToProbability(value: number, probabilities: readonly number[]): boolean {
-  return probabilities.some(candidate =>
+  // 与普通百分数**同一套**判据：一个写法的判定别写两份，否则迟早一份放宽、一份没放。
+  return tracedToOneOf(value, probabilities)
+}
+
+/**
+ * 正文写出来的这个数，能不能算「有出处」。
+ *
+ * 三档写法都合规，**没有第四档**（用户 2026-11-29：「活人不会把数字写那么细」）：
+ * 1. 等值（保留一位以内的小数）；
+ * 2. 取整到整百分点（76.65 写 76 / 77）；
+ * 3. **四舍五入到一位小数**（0.17 写 0.2、0.04 写 0）——这一档是这次新增的：只认整百分点时，
+ *    0.17 只能照抄三位小数或写成 0%，模型因此满篇抄表。
+ *
+ * 但只要差过一位小数就不认：0.17 写 0.1 或 0.5 仍是编造。底线没动——**没出处的数一律拒**。
+ */
+function tracedToOneOf(value: number, allowed: readonly number[]): boolean {
+  return allowed.some(candidate =>
     Math.abs(candidate - value) < 0.05 ||
     Math.abs(Math.round(candidate) - value) < 0.05 ||
     (Number.isInteger(value) && !Number.isInteger(candidate) &&
-      (value === Math.floor(candidate) || value === Math.ceil(candidate))))
+      (value === Math.floor(candidate) || value === Math.ceil(candidate))) ||
+    Math.abs(Math.round(candidate * 10) / 10 - value) < 0.001)
 }
 
 /** `observedAt` is UTC; accept the ISO form, `YYYY-MM-DD HH:mm`, or `MM-DD HH:mm`. */
