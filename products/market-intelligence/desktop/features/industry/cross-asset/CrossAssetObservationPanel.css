@@ -86,6 +86,19 @@
  */
 .mi-cross-asset__legend-no-data { display: inline-flex; align-items: center; gap: 6px; color: var(--mi-cross-asset-text); font: inherit; }
 .mi-cross-asset__legend-no-data small { color: var(--mi-cross-asset-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
+/*
+ * 相对强弱穿越：图例末尾那一项**不是控件**（它是图上的一枚菱形，不是一个开关），所以没有指针、
+ * 没有按下态、不能聚焦。前面一条 1px 分隔线把它与五条线分开；菱形本身空心、2px 描边、与正文同色
+ * （界面设计 2026-11-29 签的 A 版：外接 9px 的空心菱形，不许实心、不许圆环）。
+ */
+.mi-cross-asset__legend-crossing { display: inline-flex; align-items: center; gap: 6px; color: var(--mi-cross-asset-text); font: inherit; }
+.mi-cross-asset__legend-crossing i.mi-cross-asset__legend-crossing-sep { width: 0; height: 12px; margin-right: 6px; border: 0; border-left: 1px solid var(--mi-cross-asset-grid); }
+.mi-cross-asset__legend-crossing i.mi-cross-asset__legend-crossing-sep::before {
+  content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; vertical-align: middle;
+  transform: rotate(45deg); border: 2px solid var(--mi-cross-asset-text);
+}
+/* 图下那句「最近一次：…」：只在真有记录时出现，与行内小字同档。 */
+.mi-cross-asset__crossing-latest { margin: 6px 0 0; color: var(--mi-cross-asset-muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 /* 行名旁那颗 ⓘ 的浮层：一句一段（说明句 / 新鲜度句），不留额外边距。 */
 .mi-cross-asset__row-hint p { margin: 0; }
 .mi-cross-asset__row-hint p + p { margin-top: 4px; }

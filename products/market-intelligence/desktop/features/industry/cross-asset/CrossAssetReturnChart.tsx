@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from 'antd'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
-import { DataZoomComponent, GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
+import { DataZoomComponent, GridComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import { crossAssetContractPolicy } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
@@ -12,7 +12,10 @@ import { formatShellClock } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { crossAssetChartOption, formatReturnPercent, CROSS_ASSET_CHART_GRID, CROSS_ASSET_MIN_ZOOM_SPAN } from './crossAssetReturnChartOptions'
 import { placeEventLabels, eventLabelBandHeight, EVENT_LABEL_ROW_PX } from './crossAssetEventLabelLayout'
+import { CrossAssetEventLabelBand } from './CrossAssetEventLabelBand'
 import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAssetChartTheme'
+import { crossingMarksOf, latestCrossingSentence as latestCrossingSentenceOf } from './crossAssetChartCrossings'
+import { linePercentInWindow, type Zoom } from './crossAssetChartWindow'
 
 /**
  * 图上能画的线。行 id 与线 id 在这五条上同名，是刻意的：一格关掉，那一行与那条线一起消失。
@@ -37,7 +40,7 @@ const MACRO_LINES = ['dxy', 'gold'] as const satisfies readonly CrossAssetMacroP
  * 为什么用 SVG 渲染器：这个 workspace 跑在 Electron 里，也要在 happy-dom 的用例里渲染，SVG 两种环境
  * 都不需要 canvas。
  */
-export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, DataZoomComponent, SVGRenderer] as const
+export const CHART_MODULES = [LineChart, GridComponent, TooltipComponent, MarkLineComponent, MarkPointComponent, DataZoomComponent, SVGRenderer] as const
 
 echarts.use([...CHART_MODULES])
 
@@ -98,23 +101,6 @@ export function panWindowByWheel(zoom: Zoom, deltaX: number, width: number): Zoo
   return { start, end: start + span }
 }
 
-/**
- * 某一时刻在**某个视窗**里的横向百分比（0–100）；视窗外返回 `undefined`（那条线不画）。
- *
- * 坐标口径：`firstMs..lastMs` 是横轴的首尾两格，`zoom` 是视窗百分比。**这是唯一一处**——组件渲染时
- * 用它算初值，ECharts 每画完一帧也用它把线挪到最新视窗（见画图那个 effect 里的 `syncEventLines`），
- * 两处各写一份就会「曲线动了、线没动」。
- */
-export function linePercentInWindow(input: Readonly<{
-  atMs: number; firstMs: number; lastMs: number; zoom: Zoom
-}>): number | undefined {
-  const { atMs, firstMs, lastMs, zoom } = input
-  const span = zoom.end - zoom.start
-  if (lastMs <= firstMs || span <= 0) return undefined
-  const percent = ((atMs - firstMs) / (lastMs - firstMs) * 100 - zoom.start) / span * 100
-  return percent < 0 || percent > 100 ? undefined : percent
-}
-
 type LineId = CrossAssetId | CrossAssetMacroProxyId
 type Text = {
   chart: string; assets: Record<CrossAssetId, string>; macroAssets: Record<CrossAssetMacroProxyId, string>
@@ -123,15 +109,16 @@ type Text = {
   lineNoComparableData: string
   /** What a line's tooltip and its accessible name read: the time, then what happened. */
   eventLine: string; eventsCollapsed: string
+  /** 相对强弱换人：图例末尾那一项、图下那句、以及「A 超过 B」的句式。 */
+  crossingLegend: string; crossingLatest: string; crossingName: string
   /** 同一分钟里官方与 provider 都在、却没能确认是同一条发布时，线上要说明这件事（设计 145 §8 B）。 */
   eventLineIdentityUnconfirmed: string
 }
 
 /** 视窗：百分比（0–100）。ECharts 的 `dataZoom` 与「从哪一格画到哪一格」都用这套坐标。 */
-type Zoom = Readonly<{ start: number; end: number }>
 const FULL_ZOOM: Zoom = { start: 0, end: 100 }
 
-export function CrossAssetReturnChart({ curves, macroCurves, forming, events, eventsCollapsed, onSelectEvent, text, hiddenLines }: {
+export function CrossAssetReturnChart({ curves, macroCurves, forming, events, eventsCollapsed, crossings, onSelectEvent, text, hiddenLines }: {
   curves: CrossAssetSnapshot['curves']; macroCurves?: CrossAssetSnapshot['macroCurves']
   /**
    * 读者在设置里关掉的格：这些线连同图例一起不画（不是画 0、不是灰掉）。
@@ -139,6 +126,11 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
    */
   hiddenLines?: readonly CrossAssetChartLineId[]
   forming?: CrossAssetSnapshot['forming']; text: Text
+  /**
+   * 这一窗的相对强弱换人（快照已经按「每对最近一次」收敛）。标记的 y 这里算：用**正在画的序列**在那一格
+   * 的两个值取交点，任一条没有值就不画——绝不挪高度、不补点。
+   */
+  crossings?: CrossAssetSnapshot['relativeStrengthCrossings']
   /** The window's high-importance calendar events, already reduced to one line per minute. */
   events?: readonly CrossAssetEventLine[]
   /** How many lines the cap left out, so the reader is told the plot is not the whole calendar. */
@@ -197,7 +189,23 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   ])].sort((left, right) => left - right), [curves.index, forming])
 
   const labels = useMemo(() => grid.map(at => formatTick(new Date(at).toISOString())), [grid, formatTick])
+
   const instants = useMemo(() => grid.map(at => formatTime(new Date(at).toISOString(), 'second')), [grid, formatTime])
+
+  /** 换人里那两条腿的名字：与图例、与旁边的行同名（一格一个仪器名）。 */
+  const crossingNameOf = useCallback((id: CrossAssetChartLineId): string =>
+    id === 'dxy' || id === 'gold' ? text.macroAssets[id] : text.assets[id], [text])
+
+  const crossingMarks = useMemo(() => crossingMarksOf({
+    crossings, curves, macroCurves, grid, labels
+  }), [crossings, curves, macroCurves, grid, labels])
+
+  const latestCrossingSentence = useMemo(() => latestCrossingSentenceOf({
+    crossings,
+    copy: { crossingLatest: text.crossingLatest, crossingName: text.crossingName },
+    nameOf: crossingNameOf,
+    clockOf: instant => formatTime(instant, 'minute')
+  }), [crossings, text, crossingNameOf, formatTime])
 
   useEffect(() => {
     const element = hostRef.current
@@ -241,7 +249,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
     })
     created.setOption(crossAssetChartOption({
       labels, instants, series, zoom: zoomRef.current,
-      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming }
+      theme: { palette, fonts }, copy: { noData: text.noData, forming: text.forming },
+      crossings: crossingMarks
     }), true)
     /**
      * **每画完一帧就把竖线摆一次**（用户 2026-11-27：「socket 小范围动的时候，曲线跟着走了、事件竖线没跟着走」）。
@@ -405,7 +414,11 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
           </span>
         : <Button key={id} type="text" size="small" data-asset={id} aria-pressed={visible.includes(id)} disabled={visible.length === 1 && visible.includes(id)}
             onClick={() => setHidden(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])}><i />{labelOf(id)}</Button>
-    ))}</div>
+    ))}
+    {/* 换人不是一条线：它是图上一枚菱形。所以这一项不是控件（没有按下态、点它没有可见结果）。 */}
+    {crossingMarks.length === 0 ? null : <span className="mi-cross-asset__legend-crossing" data-cross-asset-crossing>
+      <i className="mi-cross-asset__legend-crossing-sep" />{text.crossingLegend}
+    </span>}</div>
     <div className="mi-cross-asset__chart-area">
       {/*
         事件名字住在**绘图区上方这条带子**里（用户 2026-11-28 定）：名字画在曲线上就会盖住走势。
@@ -413,27 +426,8 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
         相邻两块有交叠就上下叠一行（`placeEventLabels`）。名字是**控件**（可聚焦、点了打开事件详情），
         曲线区里的那条竖线只是标记，不再单独接指针——一件事一个入口。
       */}
-      {drawnEvents.length === 0 ? null : <div ref={bandRef} className="mi-cross-asset__event-labels"
-        data-cross-asset-event-labels
-        style={{ height: `${eventLabelBandHeight(eventPlacements)}px` }}>
-        {drawnEvents.map(({ line }, index) => {
-          const placement = eventPlacements[index]
-          return <button
-            aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
-            className="mi-cross-asset__event-label"
-            data-event-line={line.atMs}
-            data-event-label={line.label}
-            data-kind={line.kind === 'expiry' ? 'expiry' : 'release'}
-            data-row={placement?.row ?? 0}
-            data-identity={line.identityUnconfirmed ? 'unconfirmed' : 'confirmed'}
-            data-published={line.published ? 'true' : 'false'}
-            key={line.atMs}
-            onClick={() => onSelectEvent?.(line)}
-            style={{ left: `${placement?.centerPx ?? 0}px`, top: `${(placement?.row ?? 0) * EVENT_LABEL_ROW_PX}px` }}
-            type="button"
-          >{line.label}</button>
-        })}
-      </div>}
+      <CrossAssetEventLabelBand bandRef={bandRef} drawnEvents={drawnEvents} placements={eventPlacements}
+        text={text} formatTime={formatTime} {...(onSelectEvent === undefined ? {} : { onSelectEvent })} />
       <div className="mi-cross-asset__chart-frame">
         {/*
           一次手势只归一个东西：从图上按下去的拖动是**平移视窗**，不许再被外面那层「拖抽屉」接走——
@@ -485,6 +479,7 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
             : null}
         </div>
       </div>
+      {latestCrossingSentence === undefined ? null : <p className="mi-cross-asset__crossing-latest" data-cross-asset-crossing-latest>{latestCrossingSentence}</p>}
       {/* 键盘读数：ECharts 的浮层不读屏，这里把同一格的值念出来。 */}
       <p className="mi-cross-asset__sr-only" aria-live="polite" data-cross-asset-readable>{inspectedText}</p>
     </div>

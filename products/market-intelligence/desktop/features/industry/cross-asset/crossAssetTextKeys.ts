@@ -17,6 +17,10 @@ export const crossAssetTextKeys = Object.freeze({
   hintAnalysis: 'pages.intelligence.portal.dashboard.crossAsset.hintAnalysis',
   hintCoverage: 'pages.intelligence.portal.dashboard.crossAsset.hintCoverage',
   hintCorrelations: 'pages.intelligence.portal.dashboard.crossAsset.hintCorrelations',
+  /** 相对强弱换人：图例末尾那一项、图下那句、以及「A 超过 B」的句式（ⓘ 的换人列表也用同一句）。 */
+  crossingLegend: 'pages.intelligence.portal.dashboard.crossAsset.crossingLegend',
+  crossingLatest: 'pages.intelligence.portal.dashboard.crossAsset.crossingLatest',
+  crossingName: 'pages.intelligence.portal.dashboard.crossAsset.crossingName',
   /** 本段没有可比数据的线：原因句，图标题 ⓘ 的最后一行。 */
   noComparableDataReason: 'pages.intelligence.portal.dashboard.crossAsset.lineNoComparableDataReason',
   /** 读数比阈值旧时挂在行名旁的那句（与 LiveBadge 同槽）。 */

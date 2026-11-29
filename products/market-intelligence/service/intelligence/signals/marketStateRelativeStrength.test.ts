@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  latestCrossingsPerKind,
   relativeStrengthCrossovers,
   type RelativeStrengthTick
 } from './marketStateRelativeStrength'
@@ -141,5 +142,86 @@ describe('relativeStrengthCrossovers', () => {
     ))
     expect(crossovers).toHaveLength(1)
     expect(crossovers[0]!.dedupeKey).toBe('btc-gold@2026-11-28T01:15:00.000Z')
+  })
+})
+
+describe('stepMs and observedAt', () => {
+  it('judges a five-minute step when the caller asks for the curve grid', () => {
+    // 图上按曲线自己的 5 分钟网格逐格比：同一个判据，不复制第二份。
+    const crossovers = relativeStrengthCrossovers({
+      tickBucketStart: '2026-11-28T01:05:00.000Z',
+      previousTickBucketStart: '2026-11-28T01:00:00.000Z',
+      stepMs: 5 * 60 * 1000,
+      currentReturns: { btc: 1.5, gold: 0.9 },
+      previousReturns: { btc: 0.9, gold: 1.5 }
+    })
+    expect(crossovers).toHaveLength(1)
+    // 记录带拍桶起点：图上的 x 坐标就用它，读侧不重算。
+    expect(crossovers[0]!.observedAt).toBe('2026-11-28T01:05:00.000Z')
+  })
+
+  it('keeps the fifteen-minute step as the default and refuses a five-minute gap there', () => {
+    expect(relativeStrengthCrossovers({
+      tickBucketStart: '2026-11-28T01:05:00.000Z',
+      previousTickBucketStart: '2026-11-28T01:00:00.000Z',
+      currentReturns: { btc: 1.5, gold: 0.9 },
+      previousReturns: { btc: 0.9, gold: 1.5 }
+    })).toHaveLength(0)
+  })
+})
+
+describe('latestCrossingsPerKind', () => {
+  /** 在某一拍造一条「第一名换人」：黄金从领先变成 BTC 领先。 */
+  function leaderChangeAt(tick: string) {
+    const [crossover] = relativeStrengthCrossovers({
+      tickBucketStart: tick,
+      previousTickBucketStart: new Date(Date.parse(tick) - 15 * 60 * 1000).toISOString(),
+      currentReturns: { btc: 1.5, gold: 0.9 },
+      previousReturns: { btc: 0.9, gold: 1.5 }
+    })
+    return crossover!
+  }
+
+  /** 在某一拍造一条「BTC↔ETH 换人」：第一名始终是纳指，只有币内这一对换了先后。 */
+  function btcEthAt(tick: string) {
+    const [crossover] = relativeStrengthCrossovers({
+      tickBucketStart: tick,
+      previousTickBucketStart: new Date(Date.parse(tick) - 15 * 60 * 1000).toISOString(),
+      currentReturns: { index: 2, btc: 1.0, eth: 0.5 },
+      previousReturns: { index: 2, btc: 0.5, eth: 1.0 }
+    })
+    return crossover!
+  }
+
+  it('keeps only the latest crossing of one kind when the window holds several', () => {
+    // 24 小时窗口里同一种换人会翻好几次：全画就是一片叠点，读不出是哪一拍。
+    const crossings = latestCrossingsPerKind([
+      leaderChangeAt('2026-11-28T01:00:00.000Z'),
+      leaderChangeAt('2026-11-28T01:30:00.000Z'),
+      leaderChangeAt('2026-11-28T01:15:00.000Z')
+    ])
+    expect(crossings).toHaveLength(1)
+    expect(crossings[0]!.observedAt).toBe('2026-11-28T01:30:00.000Z')
+  })
+
+  it('keeps one of each kind, newest first', () => {
+    const crossings = latestCrossingsPerKind([
+      btcEthAt('2026-11-28T01:00:00.000Z'),
+      leaderChangeAt('2026-11-28T01:15:00.000Z')
+    ])
+    expect(crossings.map(crossing => crossing.reason)).toEqual(['leader-change', 'btc-eth'])
+    expect(crossings.map(crossing => crossing.observedAt)).toEqual([
+      '2026-11-28T01:15:00.000Z',
+      '2026-11-28T01:00:00.000Z'
+    ])
+  })
+
+  it('collapses the same tick and pair reported twice', () => {
+    const crossing = leaderChangeAt('2026-11-28T01:15:00.000Z')
+    expect(latestCrossingsPerKind([crossing, crossing])).toHaveLength(1)
+  })
+
+  it('says nothing when the window has no crossing', () => {
+    expect(latestCrossingsPerKind([])).toEqual([])
   })
 })

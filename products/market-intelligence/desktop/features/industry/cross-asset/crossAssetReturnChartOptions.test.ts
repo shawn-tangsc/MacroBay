@@ -110,3 +110,32 @@ describe('同起点收益率图的选项', () => {
     expect(zoom.end).toBe(100)
   })
 })
+
+describe('相对强弱穿越的标记', () => {
+  const crossing = { label: '12:10', y: 0.4 }
+
+  it('draws a hollow diamond on the first visible line, never a filled one', () => {
+    const built = option({ crossings: [crossing] } as never)
+    const series = seriesOf(built)
+    const mark = (series[0] as { markPoint?: unknown }).markPoint as {
+      silent?: boolean; symbol?: string; symbolSize?: number; label?: { show?: boolean }
+      itemStyle?: { color?: string; borderColor?: string; borderWidth?: number }
+      data?: readonly { name?: string; coord?: readonly (string | number)[] }[]
+    }
+    expect(mark).toBeDefined()
+    expect(mark.silent).toBe(true)
+    expect(mark.symbol).toBe('diamond')
+    expect(mark.symbolSize).toBe(9)
+    expect(mark.label?.show).toBe(false)
+    // 空心：没有填充，只有描边；颜色来自 palette 的正文色。
+    expect(mark.itemStyle).toMatchObject({ color: 'transparent', borderColor: theme.palette.text, borderWidth: 2 })
+    expect(mark.data).toEqual([{ name: '12:10', coord: ['12:10', 0.4] }])
+    // 只挂在第一条线上：每条线各挂一枚就是五个菱形。
+    expect((series[1] as { markPoint?: unknown }).markPoint).toBeUndefined()
+  })
+
+  it('adds no markPoint when the window has no crossing', () => {
+    const series = seriesOf(option())
+    expect((series[0] as { markPoint?: unknown }).markPoint).toBeUndefined()
+  })
+})

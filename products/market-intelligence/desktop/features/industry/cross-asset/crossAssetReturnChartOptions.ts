@@ -1,6 +1,6 @@
 import type { ComposeOption } from 'echarts/core'
 import type { LineSeriesOption } from 'echarts/charts'
-import type { DataZoomComponentOption, GridComponentOption, MarkLineComponentOption, TooltipComponentOption } from 'echarts/components'
+import type { DataZoomComponentOption, GridComponentOption, MarkLineComponentOption, MarkPointComponentOption, TooltipComponentOption } from 'echarts/components'
 
 import type { CrossAssetChartFonts, CrossAssetChartPalette } from './crossAssetChartTheme'
 
@@ -16,7 +16,8 @@ import type { CrossAssetChartFonts, CrossAssetChartPalette } from './crossAssetC
 
 /** 只组合这张图用到的系列与组件：按需注册，不整包引 ECharts。 */
 export type CrossAssetChartOption = ComposeOption<
-  LineSeriesOption | GridComponentOption | TooltipComponentOption | MarkLineComponentOption | DataZoomComponentOption
+  LineSeriesOption | GridComponentOption | TooltipComponentOption | MarkLineComponentOption
+  | MarkPointComponentOption | DataZoomComponentOption
 >
 
 export type CrossAssetChartPoint = number | null
@@ -30,6 +31,14 @@ export type CrossAssetChartSeriesInput = Readonly<{
   /** 仍在形成的那一点落在横轴的哪一格：从上一格画到它，虚线 + 圆点。 */
   formingIndex?: number
 }>
+
+/**
+ * 图上要标的一枚「相对强弱换人」：落在横轴哪一格、y 取哪。
+ *
+ * `y` 由调用方从**正在画的那两条序列**算出来（交点附近的值），选项这边只负责画——把两条腿的收益
+ * 塞进记录再让选项自己算，等于允许标记浮在曲线之外（契约的校验注释里写着这一条）。
+ */
+export type CrossAssetChartCrossing = Readonly<{ label: string; y: number }>
 
 export type CrossAssetChartCopy = Readonly<{
   /** 浮层里某条线那一格没有值。 */
@@ -48,6 +57,8 @@ export type CrossAssetChartInput = Readonly<{
   zoom: Readonly<{ start: number; end: number }>
   theme: Readonly<{ palette: CrossAssetChartPalette; fonts: CrossAssetChartFonts }>
   copy: CrossAssetChartCopy
+  /** 这一窗要标的换人（每对至多一枚，已由快照收敛）。空数组与缺席同义：不画、不留占位。 */
+  crossings?: readonly CrossAssetChartCrossing[]
 }>
 
 /** 收益率的口径只有一处：两位小数、带符号，接近 0 时写 `<0.01%` 而不是 `0.00%`。 */
@@ -73,7 +84,7 @@ function escapeHtml(text: string): string {
 }
 
 export function crossAssetChartOption(input: CrossAssetChartInput): CrossAssetChartOption {
-  const { labels, instants, series, zoom, theme, copy } = input
+  const { labels, instants, series, zoom, theme, copy, crossings = [] } = input
   const { palette, fonts } = theme
 
   return {
@@ -158,6 +169,22 @@ export function crossAssetChartOption(input: CrossAssetChartInput): CrossAssetCh
         // 零线：同起点收益率的分界，五条线的公共参照。
         markLine: entry === series[0]
           ? { silent: true, symbol: 'none', label: { show: false }, lineStyle: { color: palette.grid, width: 1, type: 'solid' }, data: [{ yAxis: 0 }] }
+          : undefined,
+        /**
+         * 相对强弱换人：**空心菱形**（界面设计 2026-11-29 签的 A 版）。只挂在第一条线上——每条线各挂
+         * 一枚就是五个菱形。`silent: true` + 不开 label：它不是控件，也不该抢曲线的浮层。
+         */
+        markPoint: entry === series[0] && crossings.length > 0
+          ? {
+            silent: true,
+            symbol: 'diamond' as const,
+            symbolSize: 9,
+            label: { show: false },
+            // 空心：没有填充，只有描边。
+            itemStyle: { color: 'transparent', borderColor: palette.text, borderWidth: 2 },
+            // 标记点的契约要求每项带 `name`（浮层里用它），这里给的就是那一格的刻度文案。
+            data: crossings.map(crossing => ({ name: crossing.label, coord: [crossing.label, crossing.y] }))
+          }
           : undefined
       }
       if (entry.formingIndex === undefined || entry.formingIndex < 1) return [line]

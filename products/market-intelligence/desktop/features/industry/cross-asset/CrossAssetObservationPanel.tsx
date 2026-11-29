@@ -207,11 +207,28 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
       count: String(planRefusedLines.length - 1)
     }
   }
-  const historyPopoverLines: readonly HintLine[] = refusalHint !== undefined
-    ? [...historyPopover.lines, refusalHint]
-    : noComparableChartLines.length === 0
-      ? historyPopover.lines
-      : [...historyPopover.lines, { labelKey: crossAssetTextKeys.noComparableDataReason }]
+  /**
+   * 换人列表：与图下那句**同一个来源**（快照里那两三枚记录），不另算一遍。名字用旁边行与图例同名。
+   */
+  const crossingNameOf = (id: CrossAssetChartLineId): string =>
+    id === 'dxy' || id === 'gold'
+      ? text.assetLabels[id]
+      : id === 'index'
+        ? indexRowName(snapshot, text)
+        : text.assets[id]
+  const crossingHintLines: readonly HintLine[] = (snapshot?.relativeStrengthCrossings ?? []).map(crossing => ({
+    labelKey: crossAssetTextKeys.crossingName,
+    params: { current: crossingNameOf(crossing.currentAhead), previous: crossingNameOf(crossing.previousAhead) }
+  }))
+  const historyPopoverLines: readonly HintLine[] = [
+    ...historyPopover.lines,
+    ...crossingHintLines,
+    ...(refusalHint !== undefined
+      ? [refusalHint]
+      : noComparableChartLines.length === 0
+        ? []
+        : [{ labelKey: crossAssetTextKeys.noComparableDataReason }])
+  ]
   // 这张表只剩盘中读数（四个窗口）；日频那两行已经在「国债收益率 · 日频」卡里（用户 2026-11-22 定），
   // 同一屏不留两种说法。
   const renderStatusRow = (row: (typeof statusRows)[number]): React.ReactElement => {
@@ -354,6 +371,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         {snapshot && view.stale ? <p data-cross-asset-stale>{text.staleRead}</p> : null}
         {(() => {
           return snapshot ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
+          crossings={snapshot.relativeStrengthCrossings}
           hiddenLines={chartLinesHiddenBy([
             ...(hideStatusRows ?? []), ...Object.keys(rowStates ?? {}), ...planRefusedLines.map(entry => entry.line)
           ])}

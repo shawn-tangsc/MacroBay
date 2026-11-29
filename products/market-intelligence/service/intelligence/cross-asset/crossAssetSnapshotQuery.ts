@@ -1,6 +1,7 @@
 import {
   crossAssetContractPolicy, crossAssetCurveStrideMs, crossAssetMethods, parseCrossAssetInput,
-  type CrossAssetId, type CrossAssetMacroProxyId, type CrossAssetQueryInput, type CrossAssetRange
+  type CrossAssetId, type CrossAssetMacroProxyId, type CrossAssetQueryInput, type CrossAssetRange,
+  type CrossAssetRelativeStrengthCrossing
 } from '../../../contracts/crossAssetObservationContracts'
 import { analyzeCrossAssetHistory, crossAssetAnalyticsPolicy } from './crossAssetAnalytics'
 import { crossAssetMacroCurvePolicy, crossAssetMacroCurves, type CrossAssetMacroCandidate } from './crossAssetMacroCurves'
@@ -12,6 +13,11 @@ import {
   crossAssetIndexHasLiveQuote, crossAssetIndexSymbol, selectCrossAssetIndexSource,
   type CrossAssetIndexFeedState, type CrossAssetIndexSource
 } from './crossAssetIndexSource'
+import {
+  latestCrossingsPerKind, relativeStrengthCrossovers,
+  type RelativeStrengthCrossover
+} from '../signals/marketStateRelativeStrength'
+import { sharpMoveLegs, type SharpMoveLeg } from '../signals/marketStateSharpMove'
 
 type LiveQuote = { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number } | { state: 'missing' }
 type Live = { state: 'disabled' | 'connecting' | 'live' | 'stale' | 'limited' | 'unavailable'; quotes: Record<CrossAssetId, LiveQuote>; priceDecimals?: Partial<Record<CrossAssetId, number>> }
@@ -32,6 +38,8 @@ type Snapshot = {
   indexSource: CrossAssetIndexSource
   sourceState?: Live['state']; quotes?: Live['quotes']
   marketState?: Record<CrossAssetId, CrossAssetMarketState>
+  /** 相对强弱换人（设计 01 §3 第 5 行）：只在 24 小时窗口产出，每对至多一枚。 */
+  relativeStrengthCrossings?: readonly CrossAssetRelativeStrengthCrossing[]
   lastClosed?: Record<CrossAssetId, { at: string; close: string } | null>
   forming?: Record<CrossAssetId, { at: string; returnPercent: number } | null>
 }
@@ -296,7 +304,72 @@ export function createCrossAssetSnapshotQuery(deps: {
           notices: indexSource === 'proxy' ? ['index-proxy'] : []
         })
       }
+      /**
+       * 相对强弱换人：**只在 24 小时窗口产出**。
+       *
+       * 1H/7D 没有同一条归一基线，带上它们的「换人」就是拿别的窗口的数冒充这一窗的事实。逐格按曲线
+       * 自己的 5 分钟网格比（判据那一个 `stepMs` 参数，不复制第二份判法），每对只留最近一次——96 格
+       * 全画会在 700px 的图上叠成一片，并且盖住曲线。
+       */
+      if (input.range === '24h') {
+        const crossings = relativeStrengthCrossingsOf(safeCopy)
+        if (crossings.length > 0) safeCopy.relativeStrengthCrossings = crossings
+      }
       return safeCopy
     }
   }
+}
+
+/**
+ * 从这一份快照的曲线与宏曲线里逐格判交叉，按「每对最近一次」收敛成要上图的记录。
+ *
+ * 只在两条腿**同一格都有读数**时比：缺一条就不参与排序（不拿前值借位），比不了就不报。记录里**不带**
+ * 两条腿的收益——标记的 y 要用渲染层正在画的那组序列算交点，带一份就等于允许标记浮在曲线之外。
+ */
+function relativeStrengthCrossingsOf(snapshot: Snapshot): readonly CrossAssetRelativeStrengthCrossing[] {
+  // 行 id 是 `index`，不是它的符号名（`crossAssetPolicy.assets.index` 给的是 `USTEC`）：拿后者查会是空的。
+  const grid = (snapshot.curves[crossAssetPolicy.index.row] ?? []).map(point => point.at)
+  if (grid.length < 2) return Object.freeze([])
+  const points = new Map<string, Map<string, number | null>>()
+  const remember = (leg: string, series: readonly { at: string; returnPercent: number | null }[] | undefined): void => {
+    if (series === undefined) return
+    points.set(leg, new Map(series.map(point => [point.at, point.returnPercent])))
+  }
+  for (const asset of Object.keys(crossAssetPolicy.assets) as CrossAssetId[]) remember(asset, snapshot.curves[asset])
+  // 美元与黄金来自另一张表（宏曲线），与三条加密腿同一张网格。
+  remember('dxy', snapshot.macroCurves?.dxy)
+  remember('gold', snapshot.macroCurves?.gold)
+
+  const collected: RelativeStrengthCrossover[] = []
+  for (let index = 1; index < grid.length; index += 1) {
+    const at = grid[index]!
+    const previousAt = grid[index - 1]!
+    const currentReturns: Partial<Record<SharpMoveLeg, number>> = {}
+    const previousReturns: Partial<Record<SharpMoveLeg, number>> = {}
+    for (const leg of sharpMoveLegs) {
+      const series = points.get(leg)
+      const current = series?.get(at)
+      const previous = series?.get(previousAt)
+      if (typeof current !== 'number' || typeof previous !== 'number') continue
+      currentReturns[leg] = current
+      previousReturns[leg] = previous
+    }
+    if (Object.keys(currentReturns).length < 2) continue
+    collected.push(...relativeStrengthCrossovers({
+      tickBucketStart: at,
+      previousTickBucketStart: previousAt,
+      stepMs: crossAssetPolicy.intervalMs,
+      currentReturns,
+      previousReturns
+    }))
+  }
+  return Object.freeze(latestCrossingsPerKind(collected).map(crossing => Object.freeze({
+    a: crossing.a,
+    b: crossing.b,
+    reason: crossing.reason,
+    previousAhead: crossing.previousAhead,
+    currentAhead: crossing.currentAhead,
+    observedAt: crossing.observedAt,
+    dedupeKey: crossing.dedupeKey
+  })))
 }

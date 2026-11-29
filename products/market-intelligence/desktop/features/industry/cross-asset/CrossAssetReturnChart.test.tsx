@@ -23,6 +23,7 @@ const text = {
   chart: '收益率', assets: { index: '纳斯达克 100', btc: 'BTC', eth: 'ETH' },
   macroAssets: { dxy: '美元 DXY', gold: '黄金 XAU' }, noData: '无数据', forming: '实时未闭合', lineNoComparableData: '本段无数据',
   eventLine: '事件', eventsCollapsed: '已折叠 {count} 条',
+  crossingLegend: '相对强弱穿越', crossingLatest: '最近一次：{crossing} · {clock}', crossingName: '{current} 超过 {previous}',
   eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留'
 } satisfies Parameters<typeof CrossAssetReturnChart>[0]['text']
 
@@ -61,11 +62,38 @@ const legendIds = (host: HTMLElement): (string | null)[] =>
  * 单独一套用例（`crossAssetReturnChartOptions.test.ts`）断它；
  * ② 组件这一层只断**我们自己画的那部分**：图例按钮、事件竖线、折叠说明、读屏读数、缩放状态。
  */
+describe('相对强弱穿越的图例与图下那句', () => {
+  const at = points[10]!.at
+  const crossing = {
+    a: 'btc', b: 'gold', reason: 'leader-change', previousAhead: 'gold', currentAhead: 'btc',
+    observedAt: at, dedupeKey: `btc-gold@${at}`
+  } as const
+
+  it('shows the legend item and the latest sentence when the window has a crossing', async () => {
+    const { host, unmount } = await mount({ crossings: [crossing], macroCurves: { dxy: points, gold: points } })
+    try {
+      expect(host.textContent).toContain('相对强弱穿越')
+      expect(host.textContent).toContain('最近一次')
+      expect(host.textContent).toContain('BTC 超过 黄金 XAU')
+    } finally { await unmount() }
+  })
+
+  it('shows neither when there is no crossing, and leaves no placeholder', async () => {
+    const { host, unmount } = await mount({})
+    try {
+      expect(host.textContent).not.toContain('相对强弱穿越')
+      expect(host.textContent).not.toContain('最近一次')
+      expect(host.querySelector('[data-cross-asset-crossing]')).toBeNull()
+    } finally { await unmount() }
+  })
+})
+
 describe('cross-asset return chart', () => {
   it('registers exactly the modules it uses, no more', () => {
     // 多注册一个、少注册一个、换成 `import *` 都会红：按需注册才不会把整包 ECharts 拖进来。
-    expect(CHART_MODULES).toHaveLength(6)
-    expect(new Set(CHART_MODULES).size).toBe(6)
+    // 七件：折线、网格、浮层、竖线、**菱形标记**（相对强弱换人）、缩放、SVG 渲染器。
+    expect(CHART_MODULES).toHaveLength(7)
+    expect(new Set(CHART_MODULES).size).toBe(7)
   })
 
   it('renders one plot and one legend button per listed line, and hides a line from the legend', async () => {

@@ -36,6 +36,8 @@ export type RelativeStrengthCrossover = Readonly<{
    * 归一口径或窗口一改，两处必然对不上。
    */
   returns: Readonly<Partial<Record<SharpMoveLeg, number>>>
+  /** 这一对在哪一拍翻转（拍桶起点，规范 UTC）：图上的 x 坐标就用它，读侧不重算。 */
+  observedAt: string
   /** 通知去重键：`对@拍桶`。同一拍同一对只有一条。 */
   dedupeKey: string
 }>
@@ -43,6 +45,11 @@ export type RelativeStrengthCrossover = Readonly<{
 export type RelativeStrengthTick = Readonly<{
   tickBucketStart: string
   previousTickBucketStart: string | null
+  /**
+   * 两拍相隔多久才算「相邻两拍」。默认是扫描的 tick（15 分钟）；图上按曲线自己的 5 分钟网格逐格比时
+   * 传 5 分钟。**同一个判据，不复制第二份**——窗口宽度是调用方的事，判法只有一套。
+   */
+  stepMs?: number
   /** 这一拍的 24 小时同起点归一收益，按腿；缺的腿不出现。 */
   currentReturns: Readonly<Partial<Record<SharpMoveLeg, number>>>
   /** 上一拍的同一批读数。 */
@@ -99,7 +106,7 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
   const bucketStart = sharpMoveTickBucketStart(tick.tickBucketStart)
   const previousBucketStart = sharpMoveTickBucketStart(tick.previousTickBucketStart)
   if (bucketStart === undefined || previousBucketStart === undefined) return Object.freeze([])
-  if (Date.parse(bucketStart) - Date.parse(previousBucketStart) !== analysisSchedulePolicy.tickIntervalMs) {
+  if (Date.parse(bucketStart) - Date.parse(previousBucketStart) !== (tick.stepMs ?? analysisSchedulePolicy.tickIntervalMs)) {
     return Object.freeze([])
   }
   const now = ranking(tick)
@@ -123,6 +130,7 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
         [previousLeader]: tick.currentReturns[previousLeader]!,
         [currentLeader]: tick.currentReturns[currentLeader]!
       }),
+      observedAt: bucketStart,
       dedupeKey: key
     }))
   }
@@ -141,6 +149,7 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
         byPair.set(key, Object.freeze({
           a, b, previousAhead, currentAhead, reason: 'btc-eth' as const,
           returns: Object.freeze({ btc: tick.currentReturns.btc!, eth: tick.currentReturns.eth! }),
+          observedAt: bucketStart,
           dedupeKey: key
         }))
       }
@@ -148,4 +157,27 @@ export function relativeStrengthCrossovers(tick: RelativeStrengthTick): readonly
   }
 
   return Object.freeze([...byPair.values()].sort((left, right) => left.dedupeKey < right.dedupeKey ? -1 : 1))
+}
+
+/**
+ * 窗口里画哪几条交叉：**每对只留最近一次**。
+ *
+ * 24 小时窗口约 96 格、图宽约 700px 时每格约 7px——全画会叠成一片，既读不出是哪一拍，也会盖住曲线。
+ * 所以按 `reason`（对）各留最新一条：`leader-change` 至多一枚、`btc-eth` 至多一枚；同一拍同一对重复
+ * 出现时收敛成一条。
+ *
+ * 输出按时间从新到旧：图例与图下那句「最近一次：…」都取第一条，两处不再各自挑一遍。
+ */
+export function latestCrossingsPerKind(
+  crossings: readonly RelativeStrengthCrossover[]
+): readonly RelativeStrengthCrossover[] {
+  const latest = new Map<RelativeStrengthCrossover['reason'], RelativeStrengthCrossover>()
+  for (const crossing of crossings) {
+    const current = latest.get(crossing.reason)
+    if (current === undefined || Date.parse(crossing.observedAt) > Date.parse(current.observedAt)) {
+      latest.set(crossing.reason, crossing)
+    }
+  }
+  return Object.freeze([...latest.values()].sort((left, right) =>
+    Date.parse(right.observedAt) - Date.parse(left.observedAt)))
 }
