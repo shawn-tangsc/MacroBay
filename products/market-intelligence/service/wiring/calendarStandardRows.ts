@@ -28,6 +28,7 @@ import { auditCalendarIntegrity, calendarIntegrityGaps } from '../intelligence/m
 import { normalizeCalendarStandardRows } from '../intelligence/macro-calendar/marketCalendarStartupNormalization'
 import { backfillCalendarImportanceGrades } from '../intelligence/macro-calendar/marketCalendarImportanceGradeBackfill'
 import { optionsExpiryScheduleDifferenceLine, writeOptionsExpirySchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
+import { writeMarketStructureSchedule } from '../intelligence/macro-calendar/marketStructureWrite'
 import { readOptionsExpiryMonthSchedule } from '../intelligence/macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 import type { OptionsExpirySourceMonth } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
 import type { CalendarStandardWriteLayer } from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -390,6 +391,24 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
     }
   } catch (error) {
     report(`[macro-calendar] 期权到期日程写入失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
+  }
+  /**
+   * **国际市场规则日程**（用户 2026-11 定，架构师裁形状）：四巫日、指数季度调整与年度重排、
+   * 年度重构、中季调整、半日市——日期由规则算、不依赖采集。
+   *
+   * 与期权到期**同一处调度、同一种写法**（启动那次一次性写未来 14 个月，同一身份 upsert 不新增行）；
+   * 不另起 timer。半日市那天来源已有标记（`early-close`/`closed`）就不写规则行——显示只出一次、来源优先。
+   * 失败只记一行、下次启动重试：这条缺了不会让整页空，但会让读者把结构日当成普通交易日。
+   */
+  try {
+    const structure = writeMarketStructureSchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString() })
+    report(`[macro-calendar] 规则日程：写 ${structure.written} 条（覆盖 ${structure.ranges.length} 个区间、`
+      + `${structure.overridden.length} 条来自覆盖行）`
+      + (structure.skippedBySourceMarker.length === 0
+        ? ''
+        : `；${structure.skippedBySourceMarker.length} 条因来源当天已有标记未写（${structure.skippedBySourceMarker.map((entry) => entry.day).join('、')}）`))
+  } catch (error) {
+    report(`[macro-calendar] 规则日程写入失败（已忽略，下次启动重试）：${(error as Error)?.message ?? 'unknown'}`)
   }
   try {
     const grades = backfillCalendarImportanceGrades(input.database)
