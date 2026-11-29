@@ -188,6 +188,28 @@ describe('交易日事实必须交代是哪一天', () => {
   })
 })
 
+describe('六块必须写完，正文不设字数上限（用户 2026-11-30 定）', () => {
+  it('长结论不再被拒：截断比写长更糟', () => {
+    // 同一句话引同一批 FACTS 数字，拼到 600 字以上——以前被「summary 至多 600 字」打回。
+    const longSummary = `${synthesis().summary} ${'ETF 流出 -6.43 亿美元，因为资金面转紧导致卖压持续；'.repeat(25)}`
+    expect(longSummary.length).toBeGreaterThan(600)
+    const validation = validateConclusionSynthesis(synthesis({ summary: longSummary }), document(), [bearishPrior()])
+    expect(validation.ok).toBe(true)
+  })
+
+  it.each([
+    ['summary', { summary: '' }],
+    ['outlook', { outlook: '' }],
+    ['conditions', { conditions: [] as string[] }],
+    ['counterEvidence', { counterEvidence: [] as string[] }],
+    ['watch', { watch: [] as string[] }],
+    ['whatWouldChange', { whatWouldChange: '' }]
+  ] as const)('六块齐全才算完成：缺 %s → 拒收', (_block, patch) => {
+    const validation = validateConclusionSynthesis(synthesis(patch as Partial<BriefingConclusionSynthesis>), document(), [bearishPrior()])
+    expect(validation.ok).toBe(false)
+  })
+})
+
 describe('daily briefing conclusion synthesis', () => {
   const factDirection = (direction: 'bullish' | 'bearish' | 'undecided', rowIds = briefingEditionRowIds(document())) => ({ direction, rowIds })
 

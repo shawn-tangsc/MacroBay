@@ -18,19 +18,17 @@ export function describeValue(value: unknown): string {
   return typeof value
 }
 
-export function textFieldDefect(field: string, value: unknown, maximum: number): string {
+export function textFieldDefect(field: string, value: unknown): string {
   if (typeof value !== 'string') return `${field}: must be text (got ${describeValue(value)})`
-  const length = value.trim().length
-  if (length === 0) return `${field}: must not be empty`
-  return `${field}: at most ${maximum} characters (got ${length})`
+  return `${field}: must not be empty`
 }
 
-export function listFieldDefect(field: string, value: unknown, maximumItems: number, maximumLength: number): string {
+export function listFieldDefect(field: string, value: unknown, maximumItems: number): string {
   if (!Array.isArray(value)) return `${field}: must be a list of at most ${maximumItems} items (got ${describeValue(value)})`
   if (value.length === 0) return `${field}: at least one item is required`
   if (value.length > maximumItems) return `${field}: at most ${maximumItems} items (got ${value.length})`
-  const overlong = value.findIndex((entry) => typeof entry !== 'string' || entry.trim().length === 0 || entry.trim().length > maximumLength)
-  return `${field}[${overlong}]: each item must be text of at most ${maximumLength} characters`
+  const blank = value.findIndex((entry) => typeof entry !== 'string' || entry.trim().length === 0)
+  return `${field}[${blank}]: each item must be non-empty text`
 }
 
 const maximumEvidenceRefs = 8

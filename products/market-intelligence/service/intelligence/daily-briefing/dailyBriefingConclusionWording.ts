@@ -5,15 +5,15 @@
  * Kept apart from the validation flow so the rules can be read — and argued about — on their own.
  */
 
-export const maximumSummaryLength = 600
-export const maximumFieldLength = 300
-export const maximumListItemLength = 240
+/**
+ * 六块里的正文**不设字数上限**（用户 2026-11-30：截断比写长更糟）。这里只剩结构上限：
+ * 条数、证据条数，以及方向芯片那一句的 48 字（它是 chip，不是正文）。
+ */
 export const maximumEvidenceRefs = 8
 export const maximumConditions = 3
 export const maximumCounterEvidence = 3
 export const maximumWatchItems = 4
 export const maximumListItems = 4
-export const maximumRationaleLength = 200
 /** A marker, not a paragraph: the reader sees it as a chip beside the direction tag. */
 export const maximumRegimeMarkerLength = 48
 
