@@ -43,6 +43,8 @@ export type TradingDayFact = Readonly<{
   token: string
   /** 这条事实的值的正文写法（归一后的数字 token），用来判断「正文引用了它没有」。 */
   numbers: ReadonlySet<string>
+  /** 是不是**最近一场**已完成的交易时段：只有它才配说「上一交易日」。 */
+  lastSession: boolean
 }>
 
 /** 一条读数属于哪个交易日：日期戳取日期本身，带时刻的取交易所当地日。 */
@@ -63,6 +65,20 @@ export function briefingSessionDay(document: DailyBriefingDocument): string | un
 }
 
 /**
+ * 最近一场已完成的交易时段（`YYYY-MM-DD`）：「上一交易日」这四个字只配它。
+ *
+ * 取文档自己的 `session.readingsDate`——那是建档时用闭市表算出来的上一场（`buildSession`），
+ * 校验与提示词这一层拿不到闭市表，只能信它。没有那个字段时退回截止那一刻的交易所日历日：
+ * 这只在「截止落在交易日收盘之后」时成立，而那时两者本来就相等；表不可用的休市日会因此偏严，
+ * 结果是**只写日期、不写「上一交易日」**，不会把关系说错。
+ */
+export function lastCompletedSessionDay(document: DailyBriefingDocument): string | undefined {
+  const readings = document.session?.readingsDate
+  if (readings !== undefined && calendarDatePattern.test(readings)) return readings
+  return usEquityCalendarDay(document.edition.windowEnd)
+}
+
+/**
  * 需要交代日期的交易日事实：有值、日期可判、且**不是本期那天**。
  *
  * `stale` 行也算：它照样有值、照样会被正文引用，而且比 `available` 更需要说清是哪一天。
@@ -71,6 +87,7 @@ export function briefingSessionDay(document: DailyBriefingDocument): string | un
 export function staleTradingDayFacts(document: DailyBriefingDocument): readonly TradingDayFact[] {
   const sessionDay = briefingSessionDay(document)
   if (sessionDay === undefined) return []
+  const lastSession = lastCompletedSessionDay(document)
   const locale = document.edition.locale
   const facts: TradingDayFact[] = []
   for (const row of [...document.data.market, ...document.data.funds]) {
@@ -89,16 +106,26 @@ export function staleTradingDayFacts(document: DailyBriefingDocument): readonly 
       }
     }
     if (numbers.size === 0) continue
-    facts.push(Object.freeze({ factId: `data:${row.id}`, day, token: sessionReadingsDate(day), numbers }))
+    facts.push(Object.freeze({
+      factId: `data:${row.id}`, day, token: sessionReadingsDate(day), numbers, lastSession: day === lastSession
+    }))
   }
   return Object.freeze(facts)
 }
 
-/** 写作提示词用：哪几条事实要先交代日期（`data:<id>` → `MM-DD`）。 */
-export function tradingDaySessionDates(document: DailyBriefingDocument): Readonly<Record<string, string>> {
-  const dates: Record<string, string> = {}
-  for (const fact of staleTradingDayFacts(document)) dates[fact.factId] = fact.token
-  return Object.freeze(dates)
+/**
+ * 写作提示词用：哪几条事实要先交代日期，以及能不能说「上一交易日」。
+ *
+ * 不能的时候只给日期（`11-25 收盘`）：那是 ETF 再迟一场的情形，说「上一交易日」会指错。
+ */
+export type TradingDayDateHint = Readonly<{ token: string; lastSession: boolean }>
+
+export function tradingDayDateHints(document: DailyBriefingDocument): Readonly<Record<string, TradingDayDateHint>> {
+  const hints: Record<string, TradingDayDateHint> = {}
+  for (const fact of staleTradingDayFacts(document)) {
+    hints[fact.factId] = Object.freeze({ token: fact.token, lastSession: fact.lastSession })
+  }
+  return Object.freeze(hints)
 }
 
 /**
@@ -118,9 +145,9 @@ export function missingTradingDayDate(
   for (const fact of facts) {
     const cited = [...fact.numbers].some((number) => tokens.has(number))
     if (!cited || text.includes(fact.token)) continue
-    // 只给「哪一天」，不给「上一交易日」这种**关系**：ETF 是 T+1，工作日那期它常常是两场之前
-    // （11-27 那期存的是 11-25），叫「上一交易日」会指错。
-    return `${field}: ${fact.factId} is the ${fact.day} session's reading; name ${fact.token} in this field (for example "${fact.token} 那个交易日" / "the ${fact.token} session")`
+    // 修复提示只说「写哪一天」，「上一交易日」这个关系词由提示词按 `lastSession` 决定：
+    // 说不说得上关系，取决于它是不是最近一场，不是这条判据管的事。
+    return `${field}: ${fact.factId} is the ${fact.day} session's reading; name ${fact.token} in this field`
   }
   return undefined
 }
