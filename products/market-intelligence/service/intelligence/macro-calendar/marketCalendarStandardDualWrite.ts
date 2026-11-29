@@ -6,6 +6,7 @@ import { nameForMetricKey } from './marketCalendarCodeNames'
 
 /** 事件型身份的第二段：不是指标码，`evt.*` 映射还没接。 */
 const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-event']
+import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { calendarStandardTablePolicy, findCalendarStandardRowBySource, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
@@ -45,6 +46,8 @@ export type DualWriteCounts = Readonly<{
    * 只作上报用——**不改来源健康状态**（写入失败不是来源失败）。
    */
   firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected'
+  /** 第一条失败的**错误原文**（截断 200 字符、压成一行）：只有码没有原文时，五天里没人看得出是 UNIQUE。 */
+  firstErrorMessage?: string
 }>
 
 /**
@@ -92,6 +95,7 @@ export function dualWriteMeasureRows(
   let mergedSameDay = 0
   let legacyUnjudged = 0
   let firstErrorCode: 'standard-write-failed' | 'value-shape-rejected' | undefined
+  let firstErrorMessage: string | undefined
   // 「真的把行上的发布 id 改掉了」的次数：**每轮汇总一行**，不逐行打（启动日志一分钟 1190 条就是逐行打出来的）。
   const sourceIdOverwrites: SourceIdOverwritePayload[] = []
   for (const incoming of input.rows) {
@@ -178,10 +182,25 @@ export function dualWriteMeasureRows(
       })
       const writable = plan.values
       // **原地转正**：原来用源内 id 撑着的那一行，现在有标准码了 → 改这一行的码，不新增行。
+      //
+      // 但**只在能证明这一改不会撞身份时**才做（真库 11-24 起每天 222 次写库失败的根因）：
+      // - 目标身份已经有行（不管哪种身份）→ 那一行就是这场发布的正身，交给下面的 upsert 合并；
+      // - 同一个源内 id 撑着好几行（历史残留的重复）→ 盲 UPDATE 会把这几个一起推到同一身份。
+      // 两种都**不转正、也不抛**；只剩源身份的那几条**不就地删**（要删是独立一笔，带审计与对账）。
       if (existing !== undefined && existing.identityKind === 'source' && row.identityKind !== 'source'
         && existing.metricKey !== row.metricKey) {
-        promoteCalendarStandardRowToCode(database, { sourceProviderId: input.providerId,
-          sourceEventId: row.sourceEventId, metricKey: row.metricKey })
+        const promotion = database.prepare(`select
+            (select count(*) from ${calendarStandardTablePolicy.eventsTable}
+              where source_provider_id = ? and source_event_id = ? and identity_kind = 'source') as source_rows,
+            (select count(*) from ${calendarStandardTablePolicy.eventsTable}
+              where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?) as identity_rows`)
+          // 国家码按**库里存的那个**比：老行还有 `USA` 写法，用归一后的 `US` 会漏（副本实测就漏 1 行）。
+          .get(input.providerId, row.sourceEventId, existing.countryCode, row.metricKey,
+            row.periodKey, existing.firstScheduledDate) as { source_rows: number; identity_rows: number }
+        if (promotion.source_rows === 1 && promotion.identity_rows === 0) {
+          promoteCalendarStandardRowToCode(database, { sourceProviderId: input.providerId,
+            sourceEventId: row.sourceEventId, metricKey: row.metricKey })
+        }
       }
       const placed = upsertCalendarStandardRow(database, {
         countryCode: row.countryCode, metricKey: row.metricKey, periodKey: row.periodKey,
@@ -243,6 +262,7 @@ export function dualWriteMeasureRows(
       // 第一个失败码就是上报的那个：行不合格与库写不进去要分开（架构师 2026-11-19）。
       if (firstErrorCode === undefined) {
         firstErrorCode = error instanceof CalendarValueShapeError ? 'value-shape-rejected' : 'standard-write-failed'
+        firstErrorMessage = describeCalendarWriteError(error)
       }
       options?.onError?.((error as Error)?.message ?? 'unknown')
     }
@@ -253,7 +273,8 @@ export function dualWriteMeasureRows(
     console.warn(`[macro-calendar] 旧行无判别器 ${legacyUnjudged} 笔：同身份不同排期但 source_release_id 为 NULL，按老行为新建行`)
   }
   return { written, unmapped: reasons, failed, mergedSameDay, legacyUnjudged,
-    ...(firstErrorCode === undefined ? {} : { firstErrorCode }) }
+    ...(firstErrorCode === undefined ? {} : { firstErrorCode }),
+    ...(firstErrorMessage === undefined ? {} : { firstErrorMessage }) }
 }
 
 /** 观测行的最小形状（draft 与已落库行都能满足）。 */
@@ -356,3 +377,4 @@ function legacyUnjudgedBy(
     .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.scheduledDate)
   return legacy !== undefined
 }
+

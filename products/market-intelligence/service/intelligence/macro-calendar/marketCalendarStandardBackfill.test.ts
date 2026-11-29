@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { narwhalSourceEventIdForIdentity, zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { backfillStandardRowsFromObservations } from './marketCalendarStandardBackfill'
+import { backfillStandardRowsFromObservations, reportWriteFailure } from './marketCalendarStandardBackfill'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 
@@ -539,4 +539,26 @@ describe('事件行按事件当天写期次（#85）', () => {
     backfillStandardRowsFromObservations(database, { providerId: '0xrouter', observedAt: '2026-11-23T21:32:48.000Z' })
     expect(periods(database)).toEqual([{ metric_key: '["45126",78987]', period_key: 'unknown:["45126",78987]' }])
   })
+
+describe('写库失败的报错原文（诊断）', () => {
+  it('日志里带第一条错误原文，超过 200 字符截断，换行压成一行', () => {
+    const logged: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const recorded: unknown[] = []
+    const long = 'UNIQUE constraint failed: mi_calendar_events.country_code, mi_calendar_events.metric_key\n'
+      + 'x'.repeat(400)
+    reportWriteFailure(
+      { recordAttempt: (input: unknown) => { recorded.push(input) } } as never,
+      (_level, event, fields) => { logged.push({ event, fields }) },
+      '0xrouter',
+      { failed: 103, firstErrorCode: 'standard-write-failed', firstErrorMessage: long },
+      '2026-11-29T02:09:00.000Z'
+    )
+    expect(logged).toHaveLength(1)
+    expect(logged[0]!.event).toBe('macro-calendar.standard.write-failed')
+    const message = String(logged[0]!.fields?.firstErrorMessage ?? '')
+    expect(message).toContain('UNIQUE constraint failed')
+    expect(message.length).toBeLessThanOrEqual(200)
+    expect(message).not.toContain('\n')
+  })
+})
 })

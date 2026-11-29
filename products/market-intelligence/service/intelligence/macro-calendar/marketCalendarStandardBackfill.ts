@@ -10,6 +10,7 @@ import { derivePublishWindows } from './marketCalendarPublishWindow'
 import { calendarNumericJsonFromSourceValues } from './marketCalendarNumericParse'
 import { calendarNumericUnitHintForMetricKey } from './marketCalendarNumericUnits'
 import { periodFromSourceTitle } from './marketCalendarSourcePeriodFromTitle'
+import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import type { CalendarStandardWriteLayer, CalendarStandardWriterId } from './calendarStandardWriteLayer'
 import type { MacroCalendarProviderId } from './macroCalendarContracts'
@@ -123,7 +124,8 @@ export function reportWriteFailure(
   writeLayer: Pick<CalendarStandardWriteLayer, 'recordAttempt'> | undefined,
   log: ((level: 'warn', event: string, fields?: Record<string, unknown>) => void) | undefined,
   providerId: string,
-  counts: Readonly<{ failed: number; firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected' }>,
+  counts: Readonly<{ failed: number; firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected'
+    firstErrorMessage?: string }>,
   at: string
 ): boolean {
   /**
@@ -139,7 +141,9 @@ export function reportWriteFailure(
       : { state: 'succeeded' } })
   if (failed) {
     log?.('warn', 'macro-calendar.standard.write-failed',
-      { providerId, failedRows: counts.failed, firstErrorCode: counts.firstErrorCode, recorded: writeLayer !== undefined })
+      { providerId, failedRows: counts.failed, firstErrorCode: counts.firstErrorCode,
+        ...(counts.firstErrorMessage === undefined ? {} : { firstErrorMessage: describeCalendarWriteError(counts.firstErrorMessage) }),
+        recorded: writeLayer !== undefined })
   }
   return failed
 }
