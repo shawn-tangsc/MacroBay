@@ -13,6 +13,7 @@ import {
 import { briefingDataFactIds } from './dailyBriefingDataSelection'
 import { describeValue, evidenceReferenceDefect, knownEvidenceIds, listFieldDefect, textFieldDefect } from './briefingRefusalReasons'
 import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
+import { missingTradingDayDate, staleTradingDayFacts } from './dailyBriefingTradingDayFacts'
 
 export type ConclusionSynthesisFailure =
   | 'invalid-conclusion-synthesis'
@@ -29,6 +30,8 @@ export type ConclusionSynthesisFailure =
   | 'invalid-number-format'
   | 'unknown-number'
   | 'asset-equality-claim'
+  /** 引用了交易日窗口的事实，却没说那是哪一个交易日（用户 2026-11-29 真机）。 */
+  | 'missing-trading-day-date'
 
 export type ConclusionSynthesisValidation =
   | Readonly<{ ok: true; value: BriefingConclusionSynthesis }>
@@ -145,6 +148,27 @@ export function validateConclusionSynthesis(
   if (numberFormat) return fail('invalid-number-format', numberFormat)
   const unknownNumber = unknownNumberIn(prose, document)
   if (unknownNumber) return fail('unknown-number', unknownNumber)
+  // 交易日窗口的事实（ETF 净流这一类）属于**哪一个交易日**，是这句数字的一部分：11-29 那一期把
+  // 11-27 的 ETF 净流出在结论、观察点、依据三处都写成当下的数。判据是结构——这段正文引用了那条
+  // 事实的数字，就必须在同一段里写出它属于的那一天；写哪几个字归模型，这里只认那一天出现没有。
+  const staleTradingDay = staleTradingDayFacts(document)
+  const missingSessionDate = [
+    { field: 'summary', text: summary },
+    { field: 'outlook', text: outlook },
+    { field: 'regimeChange', text: regimeChange },
+    { field: 'coreTension', text: coreTension },
+    { field: 'whatWouldChange', text: whatWouldChange },
+    ...conditions.map((text) => ({ field: 'conditions', text })),
+    ...counterEvidence.map((text) => ({ field: 'counterEvidence', text })),
+    ...watch.map((text) => ({ field: 'watch', text })),
+    ...confirmed.map((text) => ({ field: 'confirmed', text })),
+    ...refuted.map((text) => ({ field: 'refuted', text }))
+  ].flatMap((entry) => {
+    // 每个字段各自判：只把结论改对、观察点里还是那个数，等于没改。
+    const defect = missingTradingDayDate(entry.field, entry.text, staleTradingDay)
+    return defect === undefined ? [] : [defect]
+  })
+  if (missingSessionDate.length > 0) return fail('missing-trading-day-date', missingSessionDate.join('; '))
   const equality = assetEqualityClaim(prose, document)
   if (equality) return fail('asset-equality-claim', equality)
   // The direction is already rendered as a tag before the summary; opening with it repeats chrome.

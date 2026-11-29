@@ -73,6 +73,8 @@ export type DailyBriefingValidationFailure =
   | 'duplicate-statement'
   | 'invalid-number-format'
   | 'asset-equality-claim'
+  /** 交易日窗口的事实被引用时没说那是哪一个交易日（用户 2026-11-29 真机）。 */
+  | 'missing-trading-day-date'
   /** 读者能看到的文字与本期语言不一致（按渲染结果扫，`04` §3.4.2）。 */
   | 'invalid-output-language'
 

@@ -82,6 +82,16 @@ export function buildNumericFactWhitelist(document: DailyBriefingDocument): Read
 }
 
 /**
+ * 正文里的数字 token（已归一：去分组逗号、去末尾零）。
+ *
+ * 别的判据（例如「交易日事实要交代日期」）要判断「这段正文引用了哪条事实」时，用这一份——
+ * 数字怎么切、怎么归一只在这里定义一次，不要在第二个文件里再写一条正则。
+ */
+export function normalizedNumericTokens(text: string): readonly string[] {
+  return (text.match(numericTokenPattern) ?? []).map(normalize)
+}
+
+/**
  * Returns the first number in `prose` that is not a legal spelling of a fact, or `undefined` when
  * every number came from the frozen document.
  */
