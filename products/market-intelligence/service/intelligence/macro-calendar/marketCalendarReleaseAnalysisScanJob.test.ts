@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createMarketCalendarAnalysisDueTable } from './marketCalendarAnalysisDueTable'
 import { scanMarketCalendarReleaseAnalysis } from './marketCalendarReleaseAnalysisScanJob'
+import { calendarReleaseAnalysisDedupeKey } from './calendarReleaseAnalysisIdentity'
 
 /**
  * 到点扫描：一分钟一拍，只查待跑小表。
@@ -102,6 +103,60 @@ describe('日历发布分析的到点扫描', () => {
     const enqueue = vi.fn(async () => 'queued' as const)
     await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt })
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ triggerBasis: { thresholdPp: 0.2, observedPp: 2.1 } }))
+  })
+
+  /**
+   * **完成判定**（Chief 2026-11-29）：`queued` 不再只是「等」——运行成没成要回问账本。
+   * 从前 `markDone` 全仓没有调用点：跑成功的首份永远停在 queued，两小时后被记成
+   * window-expired，复盘也永远等不到「done」，于是 +60 那一份永远不入队。
+   */
+  it('运行成功 → 记 done；到 +61 分钟复盘能入队', async () => {
+    const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
+    table.insertRelease({ releaseKey, releasedAt: '2026-11-27T13:00:00.000Z' })
+    const initial = table.read(releaseKey, 'initial')!
+    const enqueue = vi.fn(async () => 'queued' as const)
+    const outcomes: string[] = ['succeeded']
+    const readRunOutcome = vi.fn(() => outcomes.shift() as 'succeeded' | 'failed' | 'pending' | undefined ?? 'pending')
+    // 第一拍：到点入队（queued）。第二拍：回问账本，跑成 → done。
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt, readRunOutcome })
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt, readRunOutcome })
+    expect(table.read(releaseKey, 'initial')?.status).toBe('done')
+
+    // 复盘（发布 +60 分钟）此刻到点：首份已 done，所以它必须能入队。
+    const reviewAt = '2026-11-27T14:01:00.000Z'
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => reviewAt, readRunOutcome })
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ phase: 'review' }))
+    expect(table.read(releaseKey, 'review')?.status).toBe('queued')
+  })
+
+  it('运行失败 → 不记 done，复盘也不入队（没有首份就没有「跟谁比」）', async () => {
+    const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
+    table.insertRelease({ releaseKey, releasedAt: '2026-11-27T13:00:00.000Z' })
+    const initial = table.read(releaseKey, 'initial')!
+    const enqueue = vi.fn(async () => 'queued' as const)
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => initial.dueAt,
+      readRunOutcome: () => 'failed' })
+    expect(table.read(releaseKey, 'initial')?.status).toBe('queued')
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue, now: () => '2026-11-27T14:01:00.000Z',
+      readRunOutcome: () => 'failed' })
+    expect(enqueue).not.toHaveBeenCalledWith(expect.objectContaining({ phase: 'review' }))
+    expect(table.read(releaseKey, 'review')?.status).toBe('pending')
+  })
+
+  it('回问用的键与入队那一跳是同一个（写入口与读入口共用一份算法）', async () => {
+    const table = createMarketCalendarAnalysisDueTable(new DatabaseSync(':memory:'))
+    table.insertRelease({ releaseKey, releasedAt: '2026-11-27T13:00:00.000Z' })
+    const initial = table.read(releaseKey, 'initial')!
+    const seen: Array<{ triggerKey: string; dedupeKey: string }> = []
+    // 第一拍入队；第二拍才会回问（回问只在 queued 那一支发生）。
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue: vi.fn(async () => 'queued' as const),
+      now: () => initial.dueAt })
+    await scanMarketCalendarReleaseAnalysis({ table, enqueue: vi.fn(async () => 'queued' as const),
+      now: () => initial.dueAt,
+      readRunOutcome: (input) => { seen.push({ triggerKey: input.triggerKey, dedupeKey: input.dedupeKey }); return 'pending' } })
+    expect(seen[0]!.triggerKey).toBe('signal.macro-calendar.release-initial')
+    expect(seen[0]!.dedupeKey).toBe(calendarReleaseAnalysisDedupeKey({ phase: 'initial', dueAt: initial.dueAt }))
   })
 
   it('表空时不入队也不报错', async () => {

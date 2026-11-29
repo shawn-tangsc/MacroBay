@@ -29,6 +29,7 @@ import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
 import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
 import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
+import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
 import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
@@ -409,7 +410,21 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   registerCalendarReleaseAnalysisScanHandler(input.jobRuntime, {
     table: createMarketCalendarAnalysisDueTable(analysisSqlite.database),
     enqueue: createCalendarReleaseAnalysisEnqueue({ requestAnalysis: requestSignalAnalysis }),
-    now
+    now,
+    /**
+     * **回问「跑成没成」**（Chief 2026-11-29）：按入队同一个去重键查账本最近一行，再取那次运行的终态。
+     *
+     * 没有这一支，`queued` 就是「永远等」：跑成功的首份两小时后被记成 window-expired，复盘永远不入队。
+     * 查不到（还在排队、或账本已按保留期清掉）一律 `pending`——不许把「没有答案」当成成功。
+     */
+    readRunOutcome: ({ dedupeKey }) => {
+      const [state] = listLatestSignalLedgerStates(analysisSqlite, [dedupeKey])
+      if (state === undefined || state.analysisRunId === null) return 'pending' as const
+      const run = repository.getRun(state.analysisRunId)
+      if (run === undefined) return 'pending' as const
+      if (run.status === 'succeeded') return 'succeeded' as const
+      return run.status === 'queued' || run.status === 'running' ? 'pending' as const : 'failed' as const
+    }
   })
   // The tick is the only entry that asks for a signal analysis; the push paths were removed with it.
   const runSignalScan = createSignalScanRunner({

@@ -1,4 +1,4 @@
-import { buildSignalDedupeKey, moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, type ModuleSignal } from '../../../contracts/moduleSignal'
 import type { SignalAnalysisOutcome, SignalAnalysisService } from '../jobs/requestSignalAnalysis'
 import { withRuleWindow } from '../signals/moduleSignalQuery'
 import type { CalendarReleaseAnalysisEnqueue, CalendarReleaseAnalysisEnqueueOutcome } from './marketCalendarReleaseAnalysisScanJob'
@@ -16,27 +16,19 @@ import type { CalendarReleaseAnalysisEnqueue, CalendarReleaseAnalysisEnqueueOutc
  * - 严重度取 `high`：能进待跑表就说明触发判据已经过了（一级 / FOMC / 偏离过线），进表即「该跑」，
  *   这里再编一档更低的严重度，只会让同一次发布在账本里显得比实际轻。
  */
-const BUCKET_MS = 15 * 60 * 1_000
-
-const RULE_ID_BY_PHASE = Object.freeze({ initial: 'release-initial', review: 'release-review' } as const)
-
-/** 与待跑表的 `due_at` 偏移同一份数字：写在这里只是为了让账本那行自解释。 */
-const DUE_OFFSET_MINUTES = Object.freeze({ initial: 15, review: 60 } as const)
+import {
+  calendarReleaseAnalysisDedupeKey, calendarReleaseAnalysisDueOffsetMinutesByPhase,
+  calendarReleaseAnalysisRuleIdByPhase
+} from './calendarReleaseAnalysisIdentity'
 
 export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
   requestAnalysis: SignalAnalysisService
 }>): CalendarReleaseAnalysisEnqueue {
   return async (input) => {
-    const ruleId = RULE_ID_BY_PHASE[input.phase]
-    const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: BUCKET_MS })
-    const dedupeKey = buildSignalDedupeKey({
-      moduleId: 'macro-calendar',
-      ruleId,
-      // 一场发布不属于某个币：`asset: null` 是合法值，条目路径才有资产。
-      asset: null,
-      observedAt: input.dueAt,
-      cadence
-    })
+    const ruleId = calendarReleaseAnalysisRuleIdByPhase[input.phase]
+    const cadence = Object.freeze({ kind: 'intraday' as const, bucketMs: 15 * 60 * 1_000 })
+    // 键的算法只有一份（`calendarReleaseAnalysisIdentity`）：扫描侧按同一个键回问运行结果。
+    const dedupeKey = calendarReleaseAnalysisDedupeKey({ phase: input.phase, dueAt: input.dueAt })
     // 拼不出键说明时刻形状不对：抛出去让这一行留在 `pending` 由下一拍重试，绝不静默丢掉。
     if (dedupeKey === undefined) throw new Error('calendar-release-analysis:invalid-due-time')
     const signal: ModuleSignal = {
@@ -48,7 +40,7 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
       observedAt: input.dueAt,
       cadence,
       values: {
-        dueOffsetMinutes: DUE_OFFSET_MINUTES[input.phase],
+        dueOffsetMinutes: calendarReleaseAnalysisDueOffsetMinutesByPhase[input.phase],
         // 判定时的门槛（数字）原样带下去：显示「超过 0.2pp」时不许去读今天的常量。
         ...(input.triggerBasis ?? {})
       },

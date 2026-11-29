@@ -5,6 +5,9 @@ import {
   decideDueAction, decideReviewAction, marketCalendarAnalysisDuePolicy,
   type MarketCalendarAnalysisDueTable, type MarketCalendarAnalysisPhase, type MarketCalendarAnalysisTriggerBasis
 } from './marketCalendarAnalysisDueTable'
+import {
+  calendarReleaseAnalysisDedupeKey, calendarReleaseAnalysisTriggerKeyByPhase
+} from './calendarReleaseAnalysisIdentity'
 
 /**
  * 日历发布分析的**扫描方**（口径 §3.6；写入口在日历线那侧，见 `marketCalendarReleaseAnalysisScheduling`）。
@@ -42,22 +45,62 @@ export type CalendarReleaseAnalysisScanSummary = Readonly<{
   waiting: number
 }>
 
+/**
+ * **回问一次运行的结局**：按与入队同一个去重键查账本/运行行。
+ *
+ * 三态而不是两态：`pending` 与「查不到」同义（还在排队、或账本已经按保留期清掉），
+ * 都不许当成 done——**没跑成**与**还没有答案**在这里不能合并。
+ */
+export type CalendarReleaseAnalysisRunOutcome = 'succeeded' | 'failed' | 'pending'
+
 export async function scanMarketCalendarReleaseAnalysis(deps: Readonly<{
-  table: Pick<MarketCalendarAnalysisDueTable, 'listOpen' | 'read' | 'markQueued' | 'markSkipped'>
+  table: Pick<MarketCalendarAnalysisDueTable, 'listOpen' | 'read' | 'markQueued' | 'markDone' | 'markSkipped'>
   enqueue: CalendarReleaseAnalysisEnqueue
   now: () => string
   /** 源/开关关掉时不许跑；省略表示「没有开关可问」，照常跑。 */
   isSourceEnabled?: (releaseKey: string) => boolean | Promise<boolean>
+  /**
+   * 这一份运行成没成（按入队同一个去重键回问）。不给就按 `pending`：从前 `queued` 只是
+   * 「等」，`markDone` 全仓没有调用点，跑成功的首份两小时后被记成 window-expired，复盘永远不入队。
+   */
+  readRunOutcome?: (input: Readonly<{
+    releaseKey: string
+    phase: MarketCalendarAnalysisPhase
+    dueAt: string
+    dedupeKey: string
+    triggerKey: string
+  }>) => CalendarReleaseAnalysisRunOutcome
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string }>) => void | Promise<void>
 }>): Promise<CalendarReleaseAnalysisScanSummary> {
   const now = deps.now()
   let enqueued = 0
   let skipped = 0
   let waiting = 0
+  const outcomeOf = (row: Readonly<{ releaseKey: string, phase: MarketCalendarAnalysisPhase, dueAt: string }>) => {
+    if (deps.readRunOutcome === undefined) return 'pending' as const
+    const dedupeKey = calendarReleaseAnalysisDedupeKey({ phase: row.phase, dueAt: row.dueAt })
+    // 键拼不出来说明到点时刻形状不对：不给答案，按 pending 等（不猜成成功/失败）。
+    if (dedupeKey === undefined) return 'pending' as const
+    try {
+      return deps.readRunOutcome({ releaseKey: row.releaseKey, phase: row.phase, dueAt: row.dueAt,
+        dedupeKey, triggerKey: calendarReleaseAnalysisTriggerKeyByPhase[row.phase] })
+    } catch { return 'pending' as const }
+  }
 
   for (const row of deps.table.listOpen()) {
     // 已经交出去的只等结果：一分钟一扫，绝不能把同一件事扫成两次调用。
     if (row.status === 'queued') {
+      /**
+       * **先问「成没成」**（Chief 2026-11-29）：从前这里只等，`markDone` 全仓没有调用点——
+       * 跑成功的首份永远停在 queued，两小时后被记成 window-expired，复盘也永远等不到 done。
+       * 判据是账本里同一去重键那次运行的终态；失败/作废一律不算 done，继续等窗口过期。
+       */
+      if (outcomeOf(row) === 'succeeded') {
+        deps.table.markDone(row.releaseKey, row.phase)
+        await deps.log?.({ level: 'info',
+          message: `calendar release analysis finished: ${row.releaseKey}/${row.phase}` })
+        continue
+      }
       // 但「交出去之后进程被杀」要记账：过了窗口还停在 `queued`，就是那一次没跑成。
       // 不这么记，这一行会永远等下去，读者看到的是「一直准备中」，而不是「那份没跑」。
       const queuedDueMs = Date.parse(row.dueAt)
@@ -148,10 +191,18 @@ export function calendarReleaseAnalysisScanDefinition() {
 export function registerCalendarReleaseAnalysisScanHandler(
   jobRuntime: Pick<JobRuntime, 'registerHandler'>,
   deps: Readonly<{
-    table: Pick<MarketCalendarAnalysisDueTable, 'listOpen' | 'read' | 'markQueued' | 'markSkipped'>
+    table: Pick<MarketCalendarAnalysisDueTable, 'listOpen' | 'read' | 'markQueued' | 'markDone' | 'markSkipped'>
     enqueue: CalendarReleaseAnalysisEnqueue
     now: () => string
     isSourceEnabled?: (releaseKey: string) => boolean | Promise<boolean>
+    /** 回问这次运行成没成（按入队同一个去重键）；不给就按 `pending`。 */
+    readRunOutcome?: (input: Readonly<{
+      releaseKey: string
+      phase: MarketCalendarAnalysisPhase
+      dueAt: string
+      dedupeKey: string
+      triggerKey: string
+    }>) => CalendarReleaseAnalysisRunOutcome
   }>
 ): void {
   jobRuntime.registerHandler(INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB, async (_payload, context) => {
