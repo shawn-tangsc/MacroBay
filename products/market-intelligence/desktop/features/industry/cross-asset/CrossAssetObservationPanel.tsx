@@ -37,6 +37,7 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
+import { crossingHintRows } from './crossAssetChartCrossings'
 import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
 import type { MacroMarketViewState } from './useMacroMarketSnapshot'
@@ -216,9 +217,19 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
       : id === 'index'
         ? indexRowName(snapshot, text)
         : text.assets[id]
-  const crossingHintLines: readonly HintLine[] = (snapshot?.relativeStrengthCrossings ?? []).map(crossing => ({
+  /**
+   * 换人列表：与图下那句**同一个来源**（快照里那两三枚记录），不另算一遍。名字用旁边行与图例同名。
+   *
+   * 每行都带观测时刻，精度与图下那句相同（分钟）——菱形不可聚焦、没有悬停，键盘与读屏想定位
+   * 「哪一拍换的人」只有这个数（界面设计 2026-11-30）。
+   */
+  const crossingHintLines: readonly HintLine[] = crossingHintRows(snapshot?.relativeStrengthCrossings).map(row => ({
     labelKey: crossAssetTextKeys.crossingName,
-    params: { current: crossingNameOf(crossing.currentAhead), previous: crossingNameOf(crossing.previousAhead) }
+    params: {
+      current: crossingNameOf(row.currentAhead),
+      previous: crossingNameOf(row.previousAhead),
+      clock: formatTime(row.observedAt, 'minute')
+    }
   }))
   const historyPopoverLines: readonly HintLine[] = [
     ...historyPopover.lines,

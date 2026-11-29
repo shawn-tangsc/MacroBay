@@ -28,15 +28,26 @@ export function crossingMarksOf(input: Readonly<{
   crossings: CrossAssetSnapshot['relativeStrengthCrossings']
   curves: CrossAssetSnapshot['curves']
   macroCurves?: CrossAssetSnapshot['macroCurves']
+  /** 这一刻画着的线。菱形挂在第一条可见线上，所以一对里任一腿被关掉就不画（见下）。 */
+  visible: readonly CrossAssetChartLineId[]
   grid: readonly number[]
   labels: readonly string[]
 }>): readonly CrossAssetChartCrossing[] {
-  const { crossings, curves, macroCurves, grid, labels } = input
+  const { crossings, curves, macroCurves, visible, grid, labels } = input
   if (crossings === undefined || crossings.length === 0) return []
   const indexOf = new Map(grid.map((at, index) => [at, index]))
+  /**
+   * 那一对的两条腿都还画着，才轮到这枚菱形。
+   *
+   * 菱形只挂在**第一条可见线**上（一枚 = 一次换人，不是五枚），所以关掉一条腿时它会被画到另一条
+   * 腿上——「BTC↔ETH 换了人」就变成贴在 BTC 线上的一句「BTC 自己发生了什么」。图例里关掉一条线，
+   * 那条线与它的读数一起消失，菱形跟着消失才是同一句话。
+   */
+  const shown = new Set(visible)
   const seriesOf = (id: CrossAssetChartLineId): Curve | undefined =>
     id === 'dxy' || id === 'gold' ? macroCurves?.[id] : curves[id]
   return crossings.flatMap(crossing => {
+    if (!shown.has(crossing.a) || !shown.has(crossing.b)) return []
     const atMs = Date.parse(crossing.observedAt)
     const index = indexOf.get(atMs)
     if (index === undefined) return []
@@ -47,7 +58,12 @@ export function crossingMarksOf(input: Readonly<{
   })
 }
 
-/** 图下那句「最近一次：A 超过 B · 时刻」。与图例同一份记录（第一条就是最新那条）。 */
+/**
+ * 图下那句「最近一次：A 超过 B · 时刻」。与图例同一份记录（第一条就是最新那条）。
+ *
+ * 时刻填进**那一行本身**（`crossingName` 带 `{clock}`），外面只套「最近一次：」——ⓘ 里逐行列的是
+ * 同一句话，两处于是不会各写一半。时刻精度由调用方的 `clockOf` 决定（两处都是分钟）。
+ */
 export function latestCrossingSentence(input: Readonly<{
   crossings: CrossAssetSnapshot['relativeStrengthCrossings']
   copy: Readonly<{ crossingLatest: string; crossingName: string }>
@@ -59,7 +75,30 @@ export function latestCrossingSentence(input: Readonly<{
   const crossing = input.copy.crossingName
     .replace('{current}', input.nameOf(first.currentAhead))
     .replace('{previous}', input.nameOf(first.previousAhead))
-  return input.copy.crossingLatest
-    .replace('{crossing}', crossing)
     .replace('{clock}', input.clockOf(first.observedAt))
+  return input.copy.crossingLatest.replace('{crossing}', crossing)
+}
+
+/**
+ * ⓘ 里那几行换人。
+ *
+ * 与图下那句读的是**同一份记录**，但「同源」不是结构保证、是一条会被钉住的行为：这里做两件事——
+ * 把每条记录的「谁超过谁」按方向交出去（`currentAhead` 是现在领先的那条、`previousAhead` 是原来领先的），
+ * 并把**观测时刻**一起带上。
+ *
+ * 时刻不是装饰：菱形不可聚焦、不挂悬停（界面设计 2026-11-30），键盘与读屏能定位「哪一拍换的人」
+ * 只有这一个数；不带它，这几行就只能读成三段说明后面的又一句说明。
+ */
+export function crossingHintRows(
+  crossings: CrossAssetSnapshot['relativeStrengthCrossings']
+): readonly Readonly<{
+  currentAhead: CrossAssetChartLineId
+  previousAhead: CrossAssetChartLineId
+  observedAt: string
+}>[] {
+  return Object.freeze((crossings ?? []).map(crossing => Object.freeze({
+    currentAhead: crossing.currentAhead,
+    previousAhead: crossing.previousAhead,
+    observedAt: crossing.observedAt
+  })))
 }

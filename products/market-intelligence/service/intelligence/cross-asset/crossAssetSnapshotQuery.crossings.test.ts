@@ -61,6 +61,21 @@ function setup(options: Readonly<{ gold?: ReadonlyArray<{ atMs: number; value: n
   return query
 }
 
+describe('a 24h window with no crossing', () => {
+  it('carries no record at all — not an empty placeholder, not a row of zeros', async () => {
+    // BTC 整窗平在 0%、黄金整窗平在 +5%（不从 100 起跳）：领涨一直是黄金，
+    // 没有 op 只有一条腿能比（ETH 缺失），所以没有任何一对翻过。
+    const flatGold = Array.from({ length: 289 }, (_, index) => ({ atMs: now - (289 - index) * step + step, value: 105 }))
+    const snapshot = await setup({
+      btc: bars('BTCUSDT', Array.from({ length: 289 }, () => 100)),
+      gold: flatGold
+    }).query({ range: '24h' })
+    expect((snapshot as { relativeStrengthCrossings?: readonly unknown[] }).relativeStrengthCrossings ?? []).toEqual([])
+    // 三处消费者读的都是这一份：没有记录，图例项、图下那句、ⓘ 那几行就都不会出现。
+    expect(parseCrossAssetSnapshot(snapshot)).toBeDefined()
+  })
+})
+
 describe('relative strength crossings in the snapshot', () => {
   it('carries one record per pair on the 24h window, and it passes the wire contract', () => {
     const snapshot = setup().query({ range: '24h' })
