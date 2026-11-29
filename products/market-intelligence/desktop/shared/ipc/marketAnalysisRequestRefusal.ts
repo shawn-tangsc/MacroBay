@@ -27,5 +27,8 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
   console.warn('[mi-analysis-request-refused]', JSON.stringify({
     reason: 'unmapped', name: error instanceof Error ? error.name : 'unknown', message, path
   }))
-  return message === 'analysis-not-eligible' ? 'not-eligible' : 'failed'
+  // 用的必须是 includes：渲染层拿到的是包了一层前缀的串
+  // （`Error invoking remote method 'platform:product-ipc-invoke': Error: analysis-not-eligible`），
+  // 严格等号永远不成立，于是「当前没有符合条件的情报」被说成「请求未成功」（2026-11-29 用户看到的那条红条）。
+  return message.includes('analysis-not-eligible') ? 'not-eligible' : 'failed'
 }

@@ -202,3 +202,37 @@ describe('marketAnalysisIpc', () => {
     expect(() => handlers.get(MARKET_ANALYSIS_IPC_METHODS.startFollowUp)?.({ eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', extra: true })).toThrow('analysis-invalid-request')
   })
 })
+
+describe('顶层「立即分析」在没有合格情报时退回按组重跑', () => {
+  const harnessWith = (sessions: Record<string, unknown>) => {
+    const handlers = new Map<string, (payload: unknown) => unknown | Promise<unknown>>()
+    const repository = {
+      listTimeline: () => ({ items: [{ id: 'mi-tl-1', eventGroupId: 'mi-eg-newest' }], nextCursor: null }),
+      getEventGroup: () => undefined, getTimelineEntry: () => undefined, getRun: () => undefined,
+      getSummaryForRun: () => undefined, getSummary: () => undefined, listPredictions: () => [],
+      listFailedRuns: () => ({ items: [], nextCursor: null }), records: { latestAttempt: () => undefined },
+      getSnapshot: () => undefined
+    }
+    registerMarketAnalysisIpc((_p, method, handler) => { handlers.set(method, handler) }, repository as never, {}, sessions as never)
+    return handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+  }
+
+  it('周末没有新情报：不报错，按最近一次已发布结论那一组重跑', async () => {
+    // 2026-11-29 用户点「立即分析」看到「重新分析请求未成功」的真因：条目入口在周末必然挑不到合格条目。
+    const groupCorrection = vi.fn(async (eventGroupId: string) => ({ eventGroupId, queued: true as const }))
+    const handler = harnessWith({
+      requestInitialAnalysis: async () => { throw new Error('analysis-not-eligible') },
+      requestGroupCorrection: groupCorrection
+    })
+    await expect(handler({ mode: 'refresh' })).resolves.toEqual({ eventGroupId: 'mi-eg-newest', queued: true })
+    expect(groupCorrection).toHaveBeenCalledWith('mi-eg-newest')
+  })
+
+  it('别的拒绝原因照旧往上抛，不许被这条兜底吃掉', async () => {
+    const handler = harnessWith({
+      requestInitialAnalysis: async () => { throw new Error('analysis-provider-not-ready') },
+      requestGroupCorrection: vi.fn()
+    })
+    await expect(handler({ mode: 'refresh' })).rejects.toThrow('analysis-provider-not-ready')
+  })
+})

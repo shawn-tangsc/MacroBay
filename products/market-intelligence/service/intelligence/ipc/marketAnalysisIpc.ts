@@ -96,7 +96,18 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
       }
       return sessions.requestInitialAnalysis(itemId, undefined, 'refresh', 'manual')
     }
-    return sessions.requestInitialAnalysis(undefined, retryRunId, (mode ?? 'initial') as 'initial' | 'refresh', 'manual')
+    if (mode !== 'refresh') return sessions.requestInitialAnalysis(undefined, retryRunId, 'initial', 'manual')
+    // 顶层「立即分析」：读者要的是「按现在的数据再出一份」，与有没有新情报无关。
+    // 原来这条走条目入口，周末没有合格情报就抛 `analysis-not-eligible`，按钮永远失败；
+    // 现在退回「最近一次已发布结论那一组」，按组冻结新快照（新记录、旧记录保留）。
+    try {
+      return await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual')
+    } catch (error) {
+      if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
+      const newest = repository.listTimeline({ limit: 1 }).items[0]
+      if (!newest || !sessions.requestGroupCorrection) throw error
+      return sessions.requestGroupCorrection(newest.eventGroupId)
+    }
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.readNewsInterpretation, async (payload) => {
     // 每条命令自己的载荷校验：不认识的形状一律边界错误，不做兼容读取器。
