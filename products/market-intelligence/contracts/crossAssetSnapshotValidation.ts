@@ -112,3 +112,41 @@ export function lastClosedMap(value: unknown, analysisEnd: string): boolean {
       Date.parse(at) <= Date.parse(analysisEnd)
   })
 }
+
+/**
+ * 相对强弱换人（设计 01 §3 第 5 行）的形状：每对至多一条、腿在闭集内、按固定腿序、时刻落在拍桶上。
+ *
+ * 三条不在形状里、但同样要拦的：① `observedAt` 是**吸附后的拍桶起点**，不是原始观测时刻——图上 x
+ * 坐标与去重键都读它，原始时刻带毫秒会让同一拍算出两个键；② `observedAt` 不许晚于 `asOf`，未来拍
+ * 说明产生侧把窗口配错了；③ `dedupeKey` 按 `a-b@observedAt` **派生**，不信外部传入的值——两个字段
+ * 各写一遍，改一处忘另一处就会让同一件事被标两遍。
+ *
+ * 记录里刻意**不带**两条腿的收益：标记的 y 坐标要用渲染层正在画的那组序列算交点，记录里再带一份
+ * 就等于允许标记浮在曲线之外；通知要数字时读服务侧的 `RelativeStrengthCrossover.returns`。
+ */
+export function relativeStrengthCrossings(value: unknown, asOf: number): boolean {
+  const policy = crossAssetContractPolicy
+  const lines = policy.chartLines as readonly string[]
+  if (!Array.isArray(value) || value.length > 2) return false
+  const reasons = new Set<string>()
+  const keys = new Set<string>()
+  for (const crossing of value) {
+    if (!record(crossing) ||
+      !exact(crossing, ['a', 'b', 'reason', 'previousAhead', 'currentAhead', 'observedAt', 'dedupeKey'])) return false
+    const { a, b, reason, previousAhead, currentAhead, observedAt, dedupeKey } = crossing
+    if (typeof a !== 'string' || typeof b !== 'string' || !lines.includes(a) || !lines.includes(b)) return false
+    // 固定腿序：`a` 永远在 `b` 前面。读侧据此把句子说成「b 超过 a」，不许从两者反推谁领先。
+    if (lines.indexOf(a) >= lines.indexOf(b)) return false
+    if (reason !== 'leader-change' && reason !== 'btc-eth') return false
+    if (reasons.has(reason)) return false
+    reasons.add(reason)
+    if (typeof previousAhead !== 'string' || typeof currentAhead !== 'string' ||
+      previousAhead === currentAhead || ![previousAhead, currentAhead].every(leg => leg === a || leg === b)) return false
+    if (!utc(observedAt) || Date.parse(observedAt) % policy.crossingTickMs !== 0) return false
+    if (Date.parse(observedAt) > asOf) return false
+    const expected = `${a}-${b}@${observedAt}`
+    if (dedupeKey !== expected || keys.has(expected)) return false
+    keys.add(expected)
+  }
+  return true
+}

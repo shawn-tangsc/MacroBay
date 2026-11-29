@@ -4,6 +4,7 @@ import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { DataZoomComponent, GridComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
+import { crossAssetContractPolicy } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetId, CrossAssetMacroProxyId, CrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import type { CrossAssetEventLine } from './crossAssetEventLines'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
@@ -20,7 +21,8 @@ import { readCrossAssetChartFonts, readCrossAssetChartPalette } from './crossAss
  * 只有两个格都关掉时这一行才进 `hideStatusRows`，也才把这条线交给 `hiddenLines`——主源关、
  * 备用源还开着时线照旧画，因为它读的仍是一份开着的格。
  */
-export const crossAssetChartLines = ['index', 'btc', 'eth', 'dxy', 'gold'] as const
+/** 五条图线的闭集**只有契约一份**：service 的 `sharpMoveLegs` 与这里都从 `crossAssetContractPolicy.chartLines` 派生。 */
+export const crossAssetChartLines = crossAssetContractPolicy.chartLines
 
 export type CrossAssetChartLineId = (typeof crossAssetChartLines)[number]
 

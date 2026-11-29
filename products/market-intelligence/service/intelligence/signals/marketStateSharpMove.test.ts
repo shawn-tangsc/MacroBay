@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
+import { crossAssetContractPolicy } from '../../../contracts/crossAssetObservationContracts'
+import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import {
   evaluateSharpMove,
+  sharpMoveLegs,
   sharpMoveThresholdPercent,
   type SharpMoveIndexSource,
   type SharpMoveLeg,
@@ -185,5 +188,18 @@ describe('evaluateSharpMove', () => {
     // 同样的 0.9%：黄金过线（相对线 0.8%），BTC 不过线（相对线 1.5%）——判据是腿自己的带子。
     expect(legOf(results, 'gold').binding).toBe('relative')
     expect(legOf(results, 'btc').thresholdPercent).toBe(1.5)
+  })
+})
+
+describe('the leg closed set is the contract chart lines', () => {
+  it('is one list, not a second spelling', () => {
+    // 图上多一条腿、规则少一条腿时不会有任何地方报错——所以两边必须是同一份。
+    expect(sharpMoveLegs).toBe(crossAssetContractPolicy.chartLines)
+    expect([...sharpMoveLegs]).toEqual(['index', 'btc', 'eth', 'dxy', 'gold'])
+  })
+
+  it('shares the scan tick with the wire contract', () => {
+    // 15 分钟拍桶：契约校验线上时刻、扫描决定拍桶，两处分叉时同一拍会算出两个去重键。
+    expect(crossAssetContractPolicy.crossingTickMs).toBe(analysisSchedulePolicy.tickIntervalMs)
   })
 })

@@ -242,3 +242,62 @@ describe('the row’s last closed bar (both modes)', () => {
     expect(parseCrossAssetSnapshot(withoutMap)).toBeUndefined()
   })
 })
+
+describe('the relative-strength crossing on the wire (design 01 §3 row 5)', () => {
+  /** 11:45 是 15 分钟拍桶的起点，且早于快照的 `asOf`（12:00）。 */
+  const crossing = (overrides: Record<string, unknown> = {}) => ({
+    a: 'btc',
+    b: 'gold',
+    reason: 'leader-change',
+    previousAhead: 'gold',
+    currentAhead: 'btc',
+    observedAt: '2026-09-14T11:45:00.000Z',
+    dedupeKey: 'btc-gold@2026-09-14T11:45:00.000Z',
+    ...overrides
+  })
+  const withCrossings = (crossings: unknown) => ({ ...snapshot(), relativeStrengthCrossings: crossings })
+
+  it('accepts the field, and keeps accepting a snapshot from a main process that has none', () => {
+    // 可选的理由与 `reading` 同：老主进程不发送段，渲染层只是不画标记。
+    expect(parseCrossAssetSnapshot(snapshot())).toBeDefined()
+    expect(parseCrossAssetSnapshot(withCrossings([crossing()]))).toEqual(withCrossings([crossing()]))
+    // 两种一对各至多一枚。
+    expect(parseCrossAssetSnapshot(withCrossings([
+      crossing(),
+      crossing({
+        a: 'btc', b: 'eth', reason: 'btc-eth',
+        previousAhead: 'eth', currentAhead: 'btc',
+        observedAt: '2026-09-14T11:30:00.000Z',
+        dedupeKey: 'btc-eth@2026-09-14T11:30:00.000Z'
+      })
+    ]))).toBeDefined()
+  })
+
+  it('refuses more than two crossings, or two of one kind', () => {
+    expect(parseCrossAssetSnapshot(withCrossings([crossing(), crossing(), crossing()]))).toBeUndefined()
+    expect(parseCrossAssetSnapshot(withCrossings([crossing(), crossing({ observedAt: '2026-09-14T11:30:00.000Z', dedupeKey: 'btc-gold@2026-09-14T11:30:00.000Z' })]))).toBeUndefined()
+  })
+
+  it('refuses a leg outside the closed set, and a pair not in fixed order', () => {
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ a: 'dow' })]))).toBeUndefined()
+    // `a` 必须按固定腿序在前：反了就无法从字段反推谁领先。
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ a: 'gold', b: 'btc', dedupeKey: 'gold-btc@2026-09-14T11:45:00.000Z' })]))).toBeUndefined()
+  })
+
+  it('refuses an ahead that is not one of the two legs, or did not change', () => {
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ currentAhead: 'eth' })]))).toBeUndefined()
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ previousAhead: 'btc' })]))).toBeUndefined()
+  })
+
+  it('refuses a crossing that is not on the 15-minute tick bucket, or lies in the future', () => {
+    // 12:05 不是拍桶起点：图上 x 与去重键都读它。
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T12:05:00.000Z', dedupeKey: 'btc-gold@2026-09-14T12:05:00.000Z' })]))).toBeUndefined()
+    // 未来拍：产生侧把窗口配错了。
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T12:15:00.000Z', dedupeKey: 'btc-gold@2026-09-14T12:15:00.000Z' })]))).toBeUndefined()
+  })
+
+  it('derives the dedupe key instead of trusting the sender', () => {
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ dedupeKey: 'btc-gold@2026-09-14T11:30:00.000Z' })]))).toBeUndefined()
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ extra: 1 })]))).toBeUndefined()
+  })
+})

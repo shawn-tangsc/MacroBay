@@ -1,3 +1,4 @@
+import { crossAssetContractPolicy } from '../../../contracts/crossAssetObservationContracts'
 import { analysisSchedulePolicy } from '../analysis/analysisSchedulePolicy'
 import { crossAssetObservationPolicy } from '../cross-asset/crossAssetAnalytics'
 import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
@@ -19,7 +20,11 @@ import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
  *    因为读者该做的事完全不同（等下一拍 / 查数据 / 什么都不用做）。
  */
 
-export const sharpMoveLegs = Object.freeze(['index', 'btc', 'eth', 'dxy', 'gold'] as const)
+/**
+ * 五条腿的闭集**只有契约一份**：渲染层的图线与这里都从 `crossAssetContractPolicy.chartLines` 派生
+ * （观潮项目总架构师 2026-11-29 签）。各写一份时，图上多一条腿、规则少一条腿不会有任何地方报错。
+ */
+export const sharpMoveLegs = crossAssetContractPolicy.chartLines
 export type SharpMoveLeg = typeof sharpMoveLegs[number]
 
 export const sharpMovePolicy = Object.freeze({
