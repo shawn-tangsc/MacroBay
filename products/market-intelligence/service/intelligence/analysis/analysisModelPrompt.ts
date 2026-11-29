@@ -70,6 +70,12 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample()),
     TOP_LEVEL_SIBLING_RULE,
+    /**
+     * 正文里每个百分数都必须逐字来自输入（2026-11-28 那批 `policy-probability-not-in-snapshot` 的根因）：
+     * 校验器逐个数查出处，而提示词从来没讲过这条——模型写「净流出 1.8 亿（占比 −2.3%）」这种
+     * 自己算出来的比例，就整份被拒。这里说的是要求，不是句式：需要表达比例时引用事实原值。
+     */
+    '正文里出现的每个百分数都必须**逐字来自输入**（事实的 value、或变更摘要里印出来的数）：不要自己把两个数相除算比例，也不要四舍五入成输入里没有的数。需要表达比例时，引用事实里的那个百分数原值。',
     `每个字符串不超过 ${marketAnalysisValidationPolicy.maximumFieldCharacters} 字符；每个数组不超过 ${marketAnalysisValidationPolicy.maximumCollectionItems} 项。`,
     '没有证据支持的列表必须为 []；每条事实必须使用它自己的 evidenceRefId，禁止用其他事件的证据支持当前行情。',
     '引用必须逐字一致：knownFacts 的每条 evidenceRefIds 只能写该事实自己那一个 evidenceRef 句柄，不得追加第二项；marketReaction 的每条 evidenceRefIds 必须恰好是被引用 factIds 各自事实的 evidenceRef 句柄集合。校验器要求两边完全相等，多写一个也会被整份拒绝。',

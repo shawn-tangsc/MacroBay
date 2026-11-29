@@ -28,6 +28,11 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(systemPrompt()).toContain(TOP_LEVEL_SIBLING_RULE)
   })
 
+  it('states that every percentage must come from the input verbatim', () => {
+    // 校验器逐个数查出处，这条要求必须在提示词里；不写就是「要求没讲、却按最严的尺子拒」。
+    expect(systemPrompt()).toContain('逐字来自输入')
+  })
+
   it('restates it in every repair message, even when the defect is not the top-level shape', () => {
     const messages = repairMessage({ errorCode: 'analysis-invalid-output-schema', rule: 'shape:conclusion:extra' })
     const content = messages.at(-1)!.content
