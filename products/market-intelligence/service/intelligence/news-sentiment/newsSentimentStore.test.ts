@@ -118,6 +118,29 @@ describe('newsSentimentStore', () => {
     }).decision).toBe('queued')
   })
 
+  it('reads a story whose judgment was written after its publication', () => {
+    // 2026-11-29 事故：闸门拿的是这条信号的**发布时刻**（payload 的 `asOf`），而判定总在发布之后
+    // 几分钟才写下来。旧谓词 `scored_at <= asOf` 于是把每一条都筛掉，冻结作业两次以
+    // `analysis-news-sentiment-unavailable` 失败，账本那两行却已经算过一次额度。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyKey = 'story:2026-11-29:item-binance-square-news:393302583828535'
+    store.upsertSentiment(sentiment({
+      itemId: 'item-x', storyKey, strength: 4,
+      publishedAt: '2026-11-29T00:32:18.000Z', scoredAt: '2026-11-29T00:40:28.931Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+
+    // 同一个发布时刻：判定晚 8 分钟，仍必须读到。
+    expect(store.getLatestSentimentByStoryKey(storyKey, '2026-11-29T00:32:18.000Z')?.strength).toBe(4)
+    // 而发布晚于 asOf 的那条不许漏进来：那一篇在闸门判定的时点还不存在。
+    store.upsertSentiment(sentiment({
+      itemId: 'item-y', storyKey, strength: 2,
+      publishedAt: '2026-11-29T07:15:47.000Z', scoredAt: '2026-11-29T07:17:23.837Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    expect(store.getLatestSentimentByStoryKey(storyKey, '2026-11-29T00:32:18.000Z')?.itemId).toBe('item-x')
+  })
+
   it('is idempotent for the same engine version of an item', () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     expect(store.upsertSentiment(sentiment({}))).toBe('inserted')

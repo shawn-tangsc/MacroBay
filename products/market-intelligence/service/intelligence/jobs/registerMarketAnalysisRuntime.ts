@@ -204,8 +204,13 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
      * 模块闸的两份输入，只有舆情那一档会读（见 `analysisModuleGates`）。
      *
      * 组里挂着的那条新闻的最新判定：组是由归并键建的，`eventRefs` 里就是这一簇的条目 id。
-     * 读不到就给 `undefined`——新闻闸会把它判成「装配错了」并炸，那是**对的**：默认摆到
-     * 「不够强」会静默地少分析一条强新闻。
+     *
+     * 返回三种值，**不许合并**：
+     * - 记录：查到了；
+     * - `'missing'`：装配正常、账本行在，但库里没有这条判定——闸门记一行可见的
+     *   `sentiment-no-judgment` 并跳过，不让冻结作业失败（2026-11-29 两次白扣额度的事故）；
+     * - `undefined`：装配错（没注入读取器、没有账本行）——闸门炸，那是**对的**：默认摆到
+     *   「不够强」会静默地少分析一条强新闻。
      */
     newsSentimentForAttempt: (attemptLedgerId, at) => {
       // 链：尝试行 id → 账本行 → `changeHash`（= 归并键）→ 这条新闻的最新判定。
@@ -214,7 +219,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       const row = repository.getTriggerLedgerRow(attemptLedgerId)
       if (row === undefined) return undefined
       const record = input.latestNewsSentimentByStoryKey(row.changeHash, at)
-      if (record === undefined) return undefined
+      if (record === undefined) return 'missing'
       return {
         engine: record.engine,
         strength: record.strength,

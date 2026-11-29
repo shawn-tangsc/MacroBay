@@ -27,8 +27,16 @@ export type ModuleGateInput = Readonly<{
    * 这条组指向的新闻的最新判定。只有登记了新闻闸门的模块会看它；其它模块的闸门不读。
    *
    * 由装配方按组查（`latestNewsSentiment`），因为它住在舆情库里，而闸门不碰库。
+   *
+   * 三种状态必须分开，合并成两种就会把「读不到」说成别的东西：
+   * - 记录：查到了，照策略判；
+   * - `'missing'`：装配正常、账本行在，但库里没有这条新闻的判定 → 记一行可见的跳过
+   *   （`sentiment-no-judgment`）。2026-11-29 两条 queued 都炸在冻结那一步，账本已花额度、
+   *   读者却看不到任何记录；
+   * - `undefined`：装配错（没注入读取器、没有账本行）→ 闸门炸，那是**对的**：把它摆成
+   *   「不够强」会静默地少分析一条强新闻。
    */
-  newsSentiment?: NewsSentimentTriggerInput
+  newsSentiment?: NewsSentimentTriggerInput | 'missing'
   /** 自动分析启用时刻（冷启动闸的基准）；`undefined` 表示还没初始化，一律不跑。 */
   newsEnabledAt?: string
 }>
@@ -61,6 +69,12 @@ export const analysisModuleGates = Object.freeze({
    * 复制一份就是「同一件事两处描述」，改一边不改另一边不会报错。
    */
   'news-sentiment': (input: ModuleGateInput): ModuleGateDecision => {
+    // 装配正常、账本行在，只是库里查不到这条判定：记一行可见的跳过，不让冻结作业失败。
+    // 拒绝时 `analysisSignificanceGate` 会把这次尝试那一行翻成 skipped 并写上这个码，
+    // 时间轴与卡片都读得到，额度也不再被白扣。
+    if (input.newsSentiment === 'missing') {
+      return { decision: 'skipped', reasonCode: 'sentiment-no-judgment' }
+    }
     // 走到这里却没有判定记录，说明装配错了（只有新闻生产者会投出这个键，它必然带着记录）。
     // 宁可炸，也不许把一个装配错误判成「不够强」——那会静默地少分析一条强新闻。
     if (input.newsSentiment === undefined) throw new Error('analysis-news-sentiment-unavailable')

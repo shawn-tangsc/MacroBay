@@ -236,6 +236,11 @@ export function createNewsSentimentSqliteStore(filePath: string) {
      * 可能因为补采而评得比中午那条更晚；按 `scored_at` 取「最新」，取到的反而是最早发布的旧闻，
      * 于是「发布晚于基线」的强新闻被旧闻拖住判成「还没启用」。发布时刻才是这件事的新旧，
      * 评分时刻只是我们什么时候看过它。`scored_at` 只作同一发布时刻的第二排序键。
+     *
+     * **上界也必须用 `published_at`，不能用 `scored_at`**（2026-11-29 事故）：闸门传进来的 `asOf`
+     * 是这条信号的**发布时刻**（`requestSignalAnalysis` 写进 payload），而判定总在发布之后几分钟
+     * 才写下来。用 `scored_at <= asOf` 当天把每一条都筛成了空，冻结作业两次以
+     * `analysis-news-sentiment-unavailable` 失败，账本那两行却已经算过一次额度。
      */
     getLatestSentimentByStoryKey(storyKey: string, asOf: string): NewsSentimentRecord | undefined {
       const key = storyKey.trim()
@@ -243,7 +248,7 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       const row = db
         .prepare(`
           select * from news_sentiment
-          where story_key = ? and scored_at <= ?
+          where story_key = ? and published_at <= ?
           order by published_at desc, scored_at desc limit 1
         `)
         .get(key, asOf) as Record<string, unknown> | undefined

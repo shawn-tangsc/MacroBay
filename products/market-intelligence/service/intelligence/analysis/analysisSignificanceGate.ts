@@ -133,7 +133,7 @@ export type SignificanceGateDependencies = Readonly<{
    * 而不是悄悄花掉事件线的额度。这也是它们可选、而不是必须的原因：可选时漏装配会留下记录，
    * 必填时漏装配是启动就炸，而这条线今天还没有生产者。
    */
-  newsSentimentForAttempt?: (attemptLedgerId: string, asOf: string) => NewsSentimentTriggerInput | undefined
+  newsSentimentForAttempt?: (attemptLedgerId: string, asOf: string) => NewsSentimentTriggerInput | 'missing' | undefined
   /** 自动分析启用时刻（冷启动闸的基准）。 */
   newsAnalysisEnabledAt?: () => string | undefined
 }>

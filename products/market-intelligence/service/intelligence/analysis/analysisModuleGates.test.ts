@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from './analysisModuleGates'
+import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
 
 /**
  * 模块闸表（用户 2026-11-27 定）。
@@ -8,16 +9,18 @@ import { analysisModuleGates, moduleGateFor, type ModuleGateInput } from './anal
  * 这一组钉两件事：**表是穷尽的**（四个模块各一档，缺一档编译不过，这份用例守的是运行时的
  * 那一份），以及**没有闸门的模块是显式 pass-through**，不是「查不到就放行」。
  */
+const newsRecord: NewsSentimentTriggerInput = {
+  engine: 'model',
+  strength: 3,
+  storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
+  publishedAt: '2026-11-27T07:30:00.000Z'
+}
+
 const base: ModuleGateInput = {
   triggerKey: 'signal.news-sentiment.strong-story',
   asOf: '2026-11-27T08:00:00.000Z',
   eventGroupId: 'mi-eg-1',
-  newsSentiment: {
-    engine: 'model',
-    strength: 3,
-    storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
-    publishedAt: '2026-11-27T07:30:00.000Z'
-  },
+  newsSentiment: newsRecord,
   newsEnabledAt: '2026-11-27T00:00:00.000Z'
 }
 
@@ -34,11 +37,11 @@ describe('analysisModuleGates', () => {
   it('delegates the news gate to the trigger policy instead of copying its numbers', () => {
     expect(analysisModuleGates['news-sentiment'](base)).toEqual({ decision: 'queued' })
     // 每一条拒绝都带着策略自己的码，模块闸不另造泛码。
-    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...base.newsSentiment!, engine: 'rules' } }))
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, engine: 'rules' } }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-rules-engine' })
-    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...base.newsSentiment!, strength: 2 } }))
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, strength: 2 } }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
-    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...base.newsSentiment!, storyKey: undefined } }))
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: { ...newsRecord, storyKey: undefined } }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
     expect(analysisModuleGates['news-sentiment']({ ...base, newsEnabledAt: undefined }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
@@ -48,6 +51,10 @@ describe('analysisModuleGates', () => {
     // 走到新闻闸却没有判定记录＝装配错了。判成「不够强」会静默地少分析一条强新闻。
     expect(() => analysisModuleGates['news-sentiment']({ ...base, newsSentiment: undefined }))
       .toThrow('analysis-news-sentiment-unavailable')
+    // 装配正常、账本行在，只是库里查不到这条判定 → 记一行可见的跳过，而不是让冻结作业失败。
+    // 2026-11-29：两条 queued 都炸在冻结那一步，账本已花额度，读者却看不到任何记录。
+    expect(analysisModuleGates['news-sentiment']({ ...base, newsSentiment: 'missing' }))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-judgment' })
   })
 
   it('routes by module id and answers nothing for keys that are not module signals', () => {
