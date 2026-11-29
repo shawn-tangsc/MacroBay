@@ -30,6 +30,7 @@ import { failAll, type DailyBriefingValidationFailureEntry, type DailyBriefingVa
 import { editorialProse } from './dailyBriefingValidationProse'
 import { applyEditorialNextFocus, validatedNextFocus } from './dailyBriefingNextFocusValidation'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'
+import { missingTradingDayDate, staleTradingDayFacts } from './dailyBriefingTradingDayFacts'
 
 export type DailyBriefingEditorialOutput = Readonly<{
   lede: string
@@ -273,6 +274,9 @@ export function validateDailyBriefingEditorial(
   const numericProse = prose.replace(/\b\d{1,2}:\d{2}\b/g, ' ')
   const unknown = findUnknownNumber(numericProse, buildNumericFactWhitelist(document))
   if (unknown) issues.push({ code: 'unknown-number', detail: unknown })
+  // 导语是这一期被读得最多的一句，同一条判据也要管：引用交易日事实就说清是哪一天（Chief 2026-11-30 定）。
+  const ledeSessionDate = missingTradingDayDate('lede', raw.lede, staleTradingDayFacts(document))
+  if (ledeSessionDate) issues.push({ code: 'missing-trading-day-date', detail: ledeSessionDate })
   // Every defect found above travels together: the first is the verdict, the rest are what the
   // repair round has to fix in one pass.
   if (issues.length > 0) return failAll(issues)
