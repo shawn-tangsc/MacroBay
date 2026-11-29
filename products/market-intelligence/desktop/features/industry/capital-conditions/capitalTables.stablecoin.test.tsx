@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
-import { EtfTable, StablecoinTable, liveSummaryText, type AvailableState } from './capitalTables'
+import { EtfTable, StablecoinTable, type AvailableState } from './capitalTables'
 
 /**
  * 稳定币表与 ETF 表在**屏幕上**怎么说（用户 2026-11-25 的口径，判据 4/6/7）：
@@ -80,33 +80,25 @@ describe('the stablecoin table shows the settled series', () => {
    * 用户 2026-11-28：「只要数据能拿到，就显示」。盘中总供给单独一行、明写「未结算」——
    * 它不是那三个已结算格的一部分，也不参与「7 根柱 = 7D」。
    */
-  it('keeps the intraday reading behind an info icon, out of the row', () => {
+  it('gives the intraday total its own row, so it can be compared without hovering', () => {
+    // 用户 2026-11-29：流入了 1314.4M、总供给却是少的那一天，就是因为今天的绝对数没露出来。
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
-    // 用户 2026-11-28：「描述性的，给我收到 icon hover 里面去」——可见处只剩平台那颗 ⓘ。
-    expect(markup).toMatch(/<button[^>]*aria-label="[^"]*"/)
-    // 而且它**贴在行名右边**（用户 2026-11-28：「icon 放到稳定币这个名字边上去啊」）：
-    // 出现在「截至」那一行之前，就说明它跟名字同一行、没有另起一行。
-    expect(markup.split('etf-row-as-of')[0]).toMatch(/asset-name[\s\S]*<button/)
-    // 可见文字里不再有那句（图标本身没有文字）。
-    expect(markup.replace(/<[^>]*>/g, '')).not.toContain('盘中')
-    // 已结算的总供给那一格只放定稿数，不被盘中数掺进去。
-    expect(markup).toContain('$243.1B')
+    const row = /<tr data-live-row="true">([\s\S]*?)<\/tr>/.exec(markup)?.[1] ?? ''
+    // 行名带日期（11-25 是夹具的采集日）。
+    expect(row).toContain('11-25 盘中')
+    // 中间三列合并留空：不画三个「—」（那是「源未启用＝确实没有」的意思，这里是不适用）。
+    expect(row).toContain('colSpan="3"')
+    expect(row).not.toContain('data-window-insufficient')
+    // 值进总供给列，与上面已结算那一格同档。
+    expect(row).toMatch(/class="mi-capital-conditions__stable-supply" data-live-supply="true">\$282\.9B/)
+    // 已结算那一格不被盘中数掺进去；也不再另挂 ⓘ（数已经露出来了）。
     const supplyCell = /<td class="mi-capital-conditions__stable-supply">([\s\S]*?)<\/td>/.exec(markup)?.[1] ?? ''
     expect(supplyCell).not.toContain('282.9')
+    expect(markup).not.toContain('<button')
   })
 
-  it('writes the sentence that goes into the icon, with the base named', () => {
-    // 浮层内容不进静态 markup，所以这一句直接钉函数：金额、日期、基数三样都在。
-    expect(liveSummaryText(zhText, '$282.9B', '+0.3%', '2026-11-25')).toBe('盘中 $282.9B（11-25）· 较昨日结算 +0.3%')
-    // 拿不到昨日结算值就整段省略：不写 0、不写「—」。
-    expect(liveSummaryText(zhText, '$282.9B', undefined, '2026-11-25')).toBe('盘中 $282.9B（11-25）')
-    // 拿不到盘中数就整句没有（也就没有 ⓘ）。
-    expect(liveSummaryText(zhText, undefined, '+0.3%', '2026-11-25')).toBeUndefined()
-  })
-
-  it('draws no info icon when the source could not give the intraday number', () => {
-    const markup = stableTable(stateWith([1, 7, 30]))
-    expect(markup).not.toContain('盘中')
+  it('draws no intraday row when the source could not give the number', () => {
+    expect(stableTable(stateWith([1, 7, 30]))).not.toContain('data-live-row')
   })
 
   it('puts the amount and its percentage on two lines, without brackets', () => {

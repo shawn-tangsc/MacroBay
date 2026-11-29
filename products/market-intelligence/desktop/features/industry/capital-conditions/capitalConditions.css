@@ -37,7 +37,3 @@
   display: block;
   white-space: nowrap;
 }
-
-/* ⓘ 贴在行名右侧（用户 2026-11-28：「icon 放到稳定币这个名字边上去啊」）：
- * 与名字同一行、基线对齐，间距 4（主档）；图标自身尺寸由平台 IconButton 的 sm 档给。 */
-.mi-capital-conditions__asset-info { display: inline-flex; align-items: center; margin-left: 4px; vertical-align: -4px; }

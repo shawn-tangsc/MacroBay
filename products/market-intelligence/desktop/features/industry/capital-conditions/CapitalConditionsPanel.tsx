@@ -55,10 +55,8 @@ type Text = {
   streakDaySingle: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出点开去哪。 */
   rowSourceLinkAria: string
-  /** 「今日盘中」那一行（`{value}` 是盘中总供给）。 */
-  liveTotal: string
-  /** 盘中那一行带对比（`{change}` 是相对最后一个已结算日的变化）。 */
-  liveTotalChange: string
+  /** 盘中那一行的行名模板（`{day}` 是哪天）。 */
+  liveRowName: string
   /** 「盘中 · 未定稿」：图的提示与图例用。 */
   liveMark: string
   /** 图例第四项，只在这个窗口里真有盘中柱时出现。 */
