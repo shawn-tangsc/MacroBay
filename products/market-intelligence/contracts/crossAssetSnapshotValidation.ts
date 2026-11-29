@@ -121,6 +121,11 @@ export function lastClosedMap(value: unknown, analysisEnd: string): boolean {
  * 说明产生侧把窗口配错了；③ `dedupeKey` 按 `a-b@observedAt` **派生**，不信外部传入的值——两个字段
  * 各写一遍，改一处忘另一处就会让同一件事被标两遍。
  *
+ * **「拍桶」指扫描那一次的 5 分钟桶起点**（与曲线同一张绝对网格），不是绝对 15 分钟桶：扫描每 15
+ * 分钟一拍、锚在 `lastComplete`，落桶天然会落在 `:05`、`:10` 这种时刻。两次 tick 相隔 15 分钟由
+ * 规则自己的 tick 间隔判，不由桶判——拿 900 000 取整会把合法拍桶判成非法，也会给同一件事在通知与
+ * 账本里造出第二个时刻（观潮项目总架构师 2026-11-29 裁）。
+ *
  * 记录里刻意**不带**两条腿的收益：标记的 y 坐标要用渲染层正在画的那组序列算交点，记录里再带一份
  * 就等于允许标记浮在曲线之外；通知要数字时读服务侧的 `RelativeStrengthCrossover.returns`。
  */
@@ -142,7 +147,7 @@ export function relativeStrengthCrossings(value: unknown, asOf: number): boolean
     reasons.add(reason)
     if (typeof previousAhead !== 'string' || typeof currentAhead !== 'string' ||
       previousAhead === currentAhead || ![previousAhead, currentAhead].every(leg => leg === a || leg === b)) return false
-    if (!utc(observedAt) || Date.parse(observedAt) % policy.crossingTickMs !== 0) return false
+    if (!utc(observedAt) || Date.parse(observedAt) % policy.intervalMs !== 0) return false
     if (Date.parse(observedAt) > asOf) return false
     const expected = `${a}-${b}@${observedAt}`
     if (dedupeKey !== expected || keys.has(expected)) return false

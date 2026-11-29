@@ -289,9 +289,11 @@ describe('the relative-strength crossing on the wire (design 01 §3 row 5)', () 
     expect(parseCrossAssetSnapshot(withCrossings([crossing({ previousAhead: 'btc' })]))).toBeUndefined()
   })
 
-  it('refuses a crossing that is not on the 15-minute tick bucket, or lies in the future', () => {
-    // 12:05 不是拍桶起点：图上 x 与去重键都读它。
-    expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T12:05:00.000Z', dedupeKey: 'btc-gold@2026-09-14T12:05:00.000Z' })]))).toBeUndefined()
+  it('refuses a crossing that is off the 5-minute grid, or lies in the future', () => {
+    // 11:47 不在 5 分钟网格上：图上 x 与去重键都读它。
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T11:47:00.000Z', dedupeKey: 'btc-gold@2026-09-14T11:47:00.000Z' })]))).toBeUndefined()
+    // 11:05 是扫描的合法拍桶（扫描锚在 lastComplete，落桶本来就会落在 :05/:10），不许判非法。
+    expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T11:05:00.000Z', dedupeKey: 'btc-gold@2026-09-14T11:05:00.000Z' })]))).toBeDefined()
     // 未来拍：产生侧把窗口配错了。
     expect(parseCrossAssetSnapshot(withCrossings([crossing({ observedAt: '2026-09-14T12:15:00.000Z', dedupeKey: 'btc-gold@2026-09-14T12:15:00.000Z' })]))).toBeUndefined()
   })

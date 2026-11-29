@@ -100,12 +100,6 @@ export const crossAssetContractPolicy = Object.freeze({
    * （观潮项目总架构师 2026-11-29 签）。
    */
   chartLines: Object.freeze(['index', 'btc', 'eth', 'dxy', 'gold'] as const),
-  /**
-   * 相对强弱换人的拍桶（15 分钟）。**这个数归扫描**（`analysisSchedulePolicy.tickIntervalMs`），
-   * 契约只负责校验线上传来的时刻落在拍桶上；契约不许 import service，所以这里写一份，
-   * 并由用例钉住两个数相等——两处一旦分叉，同一拍会被算出两个去重键。
-   */
-  crossingTickMs: 15 * 60_000,
   maximumRefuted: 3,
   emptyMethods: Object.freeze([crossAssetMethods.acquire, crossAssetMethods.getSourceConfiguration, crossAssetMethods.testInterface, crossAssetMethods.cancelInterfaceTest]),
   leaseMethods: Object.freeze([crossAssetMethods.renew, crossAssetMethods.release, crossAssetMethods.refresh])
@@ -151,7 +145,10 @@ export type CrossAssetRelativeStrengthCrossing = Readonly<{
   reason: 'leader-change' | 'btc-eth'
   previousAhead: CrossAssetChartLineId
   currentAhead: CrossAssetChartLineId
-  /** 拍桶起点（规范 UTC、15 分钟对齐）：图上的 x 坐标，与 15 分钟格共用同一坐标轴。 */
+  /**
+   * 拍桶起点（规范 UTC，**5 分钟网格对齐**）：图上的 x 坐标。两拍相隔 15 分钟由规则自己的 tick
+   * 间隔判，不由桶判——扫描锚在 `lastComplete`，落桶会落在 `:05`、`:10` 这种时刻。
+   */
   observedAt: string
   /** 去重键，按 `a-b@observedAt` 派生；同一拍同一对只有一条。 */
   dedupeKey: string

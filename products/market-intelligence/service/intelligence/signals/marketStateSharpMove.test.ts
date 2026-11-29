@@ -198,8 +198,10 @@ describe('the leg closed set is the contract chart lines', () => {
     expect([...sharpMoveLegs]).toEqual(['index', 'btc', 'eth', 'dxy', 'gold'])
   })
 
-  it('shares the scan tick with the wire contract', () => {
-    // 15 分钟拍桶：契约校验线上时刻、扫描决定拍桶，两处分叉时同一拍会算出两个去重键。
-    expect(crossAssetContractPolicy.crossingTickMs).toBe(analysisSchedulePolicy.tickIntervalMs)
+  it('keeps the wire on the curve grid, and the 15-minute spacing in the rule', () => {
+    // 拍桶 = 扫描那一次的 5 分钟桶起点（与曲线同一张绝对网格）；15 分钟是规则自己判的两拍间隔。
+    // 拿 900 000 去校验线上时刻，会把扫描合法落在 :05/:10 的拍桶判成非法。
+    expect(crossAssetContractPolicy.intervalMs).toBe(300_000)
+    expect(analysisSchedulePolicy.tickIntervalMs).toBe(crossAssetContractPolicy.intervalMs * 3)
   })
 })
