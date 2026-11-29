@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { standardRowToMarketEvent, standardRowsToMarketEvents } from './marketCalendarStandardEventAdapter'
+import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 import { resolveStandardRowTitle } from '../../wiring/calendarReadings'
 import { eventTypeNameByCode, nameByMetricKey } from './marketCalendarCodeNames'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
@@ -301,5 +302,28 @@ describe('标题回退链的第三档：登记过的源内身份（0.4.5 #14）'
     expect(resolveStandardRowTitle({ metricKey: '["45210",79716]', seriesId: '45210' }, 'en')).toBeUndefined()
     // 没有稳定 id：即便身份第一段碰巧是登记过的号，也不查（第一段不是身份）。
     expect(resolveStandardRowTitle({ metricKey: '["9553",79090]' }, 'zh')).toBeUndefined()
+  })
+})
+
+/**
+ * 官方议息行是**源内身份**（`identity_kind='source'`），码是 `US.FOMC.<日期>`：它以前不带
+ * `eventNameKey`，月格拿到的 `metricKey` 是空串，于是「这天有议息」永远露不了名。
+ * 搬运只负责把码带上，判据仍在 `isDecisionEventMetricKey` 那一处。
+ */
+describe('决议类事件在格子里露得出名字', () => {
+  it('carries the code on a source-identity FOMC row so the cell can name it', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      ...base, metricKey: 'US.FOMC.2026-12-09', identityKind: 'source', periodKey: '2026-12-09',
+      scheduledDate: '2026-12-09', scheduledAt: undefined, timePrecision: 'date', eventType: 'central-bank-activity',
+      valuesJson: '{}', valueState: 'missing'
+    })
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-12' }), context)
+    const fomc = events.find((event) => event.eventNameKey === 'US.FOMC.2026-12-09')
+    expect(fomc).toBeDefined()
+    expect(isDecisionEventMetricKey(fomc!.eventNameKey!)).toBe(true)
+    // 没有发出时刻：按那一天算，不编时间。
+    expect(fomc!.scheduledAt).toBe('2026-12-09T00:00:00.000Z')
   })
 })

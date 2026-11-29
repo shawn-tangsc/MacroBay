@@ -9,6 +9,7 @@ import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings'
 import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
 import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
+import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -118,7 +119,10 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 完整国名（给读屏/悬停）：没有国家时不带这个键。
     ...(countryNameFullOf(row.countryCode, context.locale) === undefined
       ? {} : { countryNameFull: countryNameFullOf(row.countryCode, context.locale)! }),
-    ...(row.identityKind === 'code' ? { eventNameKey: row.metricKey } : {}),
+    // 决议类事件按**同一个判据**（`isDecisionEventMetricKey`）也把码带上：官方 FOMC 行是源内身份，
+    // 但它的码形就是决议事件，月格露名要靠这个键（判据仍只有那一处，这里只负责搬运）。
+    ...(row.identityKind === 'code' || isDecisionEventMetricKey(row.metricKey)
+      ? { eventNameKey: row.metricKey } : {}),
     // 审计表查询用的身份（用户 2026-11-20）：**从写入时定下的身份搬出来**，不重算；没有就不带。
     // 只有**指标码**才有审计身份；讲话/事件行（`evt.*`）没有「哪一期」这回事，不带这两个键。
     ...(row.identityKind === 'code' && !row.metricKey.startsWith('evt.')

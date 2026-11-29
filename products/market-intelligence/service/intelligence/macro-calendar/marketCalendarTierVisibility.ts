@@ -40,8 +40,18 @@ export const calendarDecisionEventMetricKeys: readonly string[] = Object.freeze(
   'evt.monetary-policy-statement'
 ])
 
+/**
+ * **决议类事件的全部判据就在这一处**（用户 2026-11 定）：清单三个事件码 + 官方 FOMC 那一族的码形。
+ *
+ * 官方 Fed 的议息行落库时是**源内身份**（`identity_kind='source'`），`metric_key` 存的是
+ * `US.FOMC.2026-12-09` 这种「事件码 + 日期」，不是 `evt.fomc`。它以前匹配不上清单，于是月格里
+ * 永远露不了名——读者看不到「这天有议息」。把码形判据加在同一个函数里，格子露名与事件归类
+ * 共用这一处，不许在别处再写一遍（两套判断迟早一处改一处漏）。
+ */
+const fomcDatedMetricKeyPattern = /^US\.FOMC\.\d{4}-\d{2}-\d{2}$/
+
 export function isDecisionEventMetricKey(metricKey: string): boolean {
-  return calendarDecisionEventMetricKeys.includes(metricKey)
+  return calendarDecisionEventMetricKeys.includes(metricKey) || fomcDatedMetricKeyPattern.test(metricKey)
 }
 
 /**
