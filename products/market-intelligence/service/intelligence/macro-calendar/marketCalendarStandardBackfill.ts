@@ -168,6 +168,14 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   /** 写入层（用户 2026-11-19）：成功与失败都记一笔，与采集健康正交。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'recordAttempt'>
   log?: (level: 'warn', event: string, fields?: Record<string, unknown>) => void
+  /**
+   * **水位线**（Chief 2026-11-29）：只处理观测时刻严格晚于它的那些观测。
+   *
+   * 为什么必须有：采集回调每 5 秒触发一次，而回填是从观测表重新规划整张标准表——
+   * 没有这条，每一轮都把近 3900 行原样重写一遍（真库 790 轮、每轮 written ≈3890，
+   * 启动首帧被拖到 3.9 分钟）。给了它并且没有新观测时，`written` 就是 0。
+   */
+  sinceLastSeenAt?: string
 }>): StandardBackfillReport {
   const providerId = input?.providerId ?? narwhalSourcePolicy.providerId
   const profile = backfillSourceProfiles[providerId]
@@ -188,7 +196,9 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
     measure_keys_json, last_seen_at
     from mi_macro_calendar_market_event_observations
     where provider_id = ?
-    order by source_event_id, coalesce(last_seen_at, '') asc`).all(providerId) as unknown as ObservationRow[]
+      ${input?.sinceLastSeenAt === undefined ? '' : 'and coalesce(last_seen_at, \'\') > ?'}
+    order by source_event_id, coalesce(last_seen_at, '') asc`).all(
+    ...(input?.sinceLastSeenAt === undefined ? [providerId] : [providerId, input.sinceLastSeenAt])) as unknown as ObservationRow[]
   const latest = new Map<string, ObservationRow>()
   for (const row of rows) latest.set(String(row.source_event_id), row)
   // 发布窗口从该来源的历史发布日现算（不手写）：只旧源那张表有可用的 indicator_id。
@@ -440,4 +450,20 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
     skipped, skippedExisting, unmappedMissingCountry, written,
     periodRuleConflicts, periodRuleConflictIdentities: [...periodRuleConflictIdentities],
     numericUnparsed }
+}
+
+/**
+ * 这家源在观测表里的**最新观测时刻**（`max(last_seen_at)`）；一条观测都没有就是 `undefined`。
+ *
+ * 水位线只回答「有没有新东西被看到」，不回答「值有没有变」——后者由回填自己的逐字段合并判。
+ * 读不到（表不存在）与「没有观测」都返回 `undefined`：调用方据此退回全量跑一次，不猜。
+ */
+export function readObservationWatermark(database: DatabaseSync, providerId: string): string | undefined {
+  try {
+    const exists = database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_market_event_observations'").get()
+    if (exists === undefined) return undefined
+    const row = database.prepare(`select max(last_seen_at) as seen from mi_macro_calendar_market_event_observations
+      where provider_id = ?`).get(providerId) as { seen?: string | null } | undefined
+    return row?.seen === null || row?.seen === undefined || row.seen === '' ? undefined : row.seen
+  } catch { return undefined }
 }

@@ -93,8 +93,14 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
     if (existing?.state === 'ready' && existing.text !== undefined) {
       return { state: 'ready', text: existing.text, generatedAt: existing.generatedAt, snapshotHash: existing.snapshotHash, evidenceScope: existing.evidenceScope, cached: true }
     }
-    // 自动路径不重试失败：重试属于读者的动作（或下一次数据变化）。
-    if (existing?.state === 'failed' && existing.failureCode !== undefined && input.trigger === 'auto') {
+    /**
+     * 自动路径**一天最多重试一次**（Chief 2026-11-29）：从前这里一律不重试，一次供应商抖动
+     * 就把那两场发布（`US.PCE.2026-10` / `US.CORE_PCE.2026-10`）的解读永久钉成 failed，
+     * 读者再也拿不到。判据是失败行 `generated_at` 的 UTC 日：同一天不再花调用，
+     * 过了这一天才试一次；仍失败就把 generated_at 推到今天（`fail()` 就是这么做），当天不再试。
+     */
+    if (existing?.state === 'failed' && existing.failureCode !== undefined && input.trigger === 'auto'
+      && !retryOnLaterUtcDay(existing.generatedAt, deps.now())) {
       return { state: 'failed', failureCode: existing.failureCode }
     }
     const frozen = input.buildEnvelope()
@@ -135,6 +141,16 @@ export function createCalendarInterpretationGenerator(deps: CalendarInterpretati
   }
 
   return { generate }
+}
+
+/**
+ * 自动路径的失败重试窗口：失败行不是**今天**（UTC）写的就允许再试一次。
+ * 时间戳读不出来时返回 `true`：坏掉的时间戳不该把一条解读永久钉死。
+ */
+function retryOnLaterUtcDay(failedAt: string, now: string): boolean {
+  const day = failedAt.slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(day)) return true
+  return day !== now.slice(0, 10)
 }
 
 /** 平台错误码 → 我们对读者说的三类失败。闭集映射，表外一律 `provider-error`。 */

@@ -169,4 +169,39 @@ describe('0xrouter 三路日历调度接线', () => {
     expect(logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')).toHaveLength(1)
     schedule.dispose()
   })
+
+describe('没有新观测时不重写整张标准表（Chief 2026-11-29）', () => {
+  it('连续三次 refresh 只在第一次转；观测更新后才再转一次', async () => {
+    const jobs = fakeJobRuntime()
+    const database = openDatabase()
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const schedule = wireZeroXRouterCalendarSchedule({
+      jobRuntime: jobs.runtime, database, analysisDatabase: database,
+      refreshAutomatic: async () => ({ state: 'succeeded', items: [{ state: 'succeeded', storedRows: 1 }] }) as never,
+      readReadiness: async () => ({ enabled: true, hasCredential: true }),
+      readEnabledFeeds: () => [feeds.economicData],
+      observationProviderId: 'narwhal',
+      log: (_level, event, fields) => { logs.push({ event, fields }) },
+      startImmediately: false
+    })
+    await schedule.initialize()
+    const handler = [...jobs.handlers.entries()].find(([id]) => id.includes('economic-data'))![1]
+
+    await handler()
+    await handler()
+    await handler()
+    const rewrites = logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')
+    const skips = logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows-skipped')
+    // 第一次全量转一次，后两次水位线没变 → 不转。
+    expect(rewrites).toHaveLength(1)
+    expect(skips).toHaveLength(2)
+
+    // 新观测（更新的 last_seen_at + 新值）→ 再转一次，而且只写这一条。
+    database.prepare("update mi_macro_calendar_market_event_observations set last_seen_at = '2026-11-15T00:00:00.000Z', provider_actual_json = ?").run(JSON.stringify({ displayValue: '3.9' }))
+    await handler()
+    expect(logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')).toHaveLength(2)
+    expect(logs.at(-1)?.fields?.written).toBe(1)
+    schedule.dispose()
+  })
+})
 })

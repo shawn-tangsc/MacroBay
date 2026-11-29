@@ -9,7 +9,7 @@ import {
   type ZeroXRouterCalendarAutomaticRefresh
 } from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
 import {
-  backfillStandardRowsFromObservations,
+  backfillStandardRowsFromObservations, readObservationWatermark,
   type StandardBackfillProviderId
 } from '../intelligence/macro-calendar/marketCalendarStandardBackfill'
 import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
@@ -61,6 +61,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   /** 时钟；只用来推「今天」（待跑表按发布日收窄范围）。用例注入，生产不传。 */
   now?: () => Date
 }>): ZeroXRouterCalendarSchedule {
+  /** 上一次**成功**转完时观测表的水位线（进程内；重启后的第一次全量跑一次，用来补停机期间的变化）。 */
+  let lastBackfillWatermark: string | undefined
   const scheduler = createZeroXRouterCalendarScheduler({
     jobRuntime: input.jobRuntime,
     readReadiness: input.readReadiness,
@@ -69,11 +71,28 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
     onRefreshCompleted: (items) => {
       // 全都不成功就不转：没写进观测表的一批，转了也只会把旧行原样再写一遍。
       if (!items.some((item) => item.state === 'succeeded')) return
-      // 只转「这一次采集真的落了行」的那一条，其余按批函数自己的幂等重扫。
+      const providerId = input.observationProviderId ?? '0xrouter'
+      /**
+       * **水位线**（Chief 2026-11-29）：采集每 5 秒回调一次，而回填是从观测表重新规划整表。
+       * 没有这条，每一轮都把近 3900 行原样重写（真库 790 轮 × ≈3890 行，首帧被拖到 3.9 分钟）。
+       *
+       * 判据是这家源在观测表里的 `max(last_seen_at)`：与上次成功转完时相同 → 没有新观测，
+       * 整轮跳过（**不是**「没有数据」，日志里写清是「没有新的」）。第一次（进程内没有水位线）
+       * 照旧全量跑一次；失败不推进水位线，下一轮会重试同一批。
+       */
+      const watermark = readObservationWatermark(input.database, providerId)
+      if (watermark !== undefined && watermark === lastBackfillWatermark) {
+        input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows-skipped',
+          { providerId, watermark, reason: 'no-new-observations' })
+        scheduleReleaseAnalysisDues()
+        return
+      }
       const report = backfillStandardRowsFromObservations(input.database,
-        { providerId: input.observationProviderId ?? '0xrouter',
+        { providerId,
+          ...(lastBackfillWatermark === undefined ? {} : { sinceLastSeenAt: lastBackfillWatermark }),
           ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
           log: (level, event, fields) => { input.log?.(level, event, fields) } })
+      if (watermark !== undefined) lastBackfillWatermark = watermark
       scheduleReleaseAnalysisDues()
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
