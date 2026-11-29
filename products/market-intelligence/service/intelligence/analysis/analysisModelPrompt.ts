@@ -109,6 +109,8 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     `每个字符串不超过 ${marketAnalysisValidationPolicy.maximumFieldCharacters} 字符；每个数组不超过 ${marketAnalysisValidationPolicy.maximumCollectionItems} 项。`,
     '没有证据支持的列表必须为 []；每条事实必须使用它自己的 evidenceRefId，禁止用其他事件的证据支持当前行情。',
     '引用必须逐字一致：knownFacts 的每条 evidenceRefIds 只能写该事实自己那一个 evidenceRef 句柄，不得追加第二项；marketReaction 的每条 evidenceRefIds 必须恰好是被引用 factIds 各自事实的 evidenceRef 句柄集合。校验器要求两边完全相等，多写一个也会被整份拒绝。',
+    '**键名只许用契约里的名字。** 输入里那条叫 `factRef`，是输入的叫法；输出里这个键必须叫 `factId`'
+    + '（`knownFacts[].factId`、`marketReaction[].factIds` 同理），写成 `factRef` 会被形状校验整份拒绝。',
     '输入里每条事实的 factRef 与 evidenceRef、以及 evidenceRefs 段里的 evidenceRef，都是服务端可解析的短句柄。输出里的 factId / evidenceRefIds 只能填这些句柄原文（例如 f12、e7），不得改写、拼接或自行编造；服务端会把它们还原成内部标识。填入其它字符串会导致整份输出被拒绝。不要输出真实内部标识，它们很长且容易写错。',
     'marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs（可比且新鲜的行情事实句柄）；输入没有该字段、或它是空数组时，marketReaction 必须为 []，不得改用其它 factRef 充当行情。',
     'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',

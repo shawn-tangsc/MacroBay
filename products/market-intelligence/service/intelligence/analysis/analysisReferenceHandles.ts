@@ -68,7 +68,16 @@ export function resolveAnalysisReferences<T>(output: T, map: AnalysisReferenceMa
     ...(Array.isArray(record.knownFacts) ? {
       knownFacts: rewriteClaims(record.knownFacts, claim => ({
         ...claim,
-        ...(typeof claim.factId === 'string' ? { factId: resolveFact(claim.factId) } : {}),
+        /**
+         * `factRef` 是**输入**里的叫法，输出契约要求键名叫 `factId`。模型偶尔照着输入写成
+         * `factRef`，于是整份输出在形状校验处被拒（2026-11-30：一次运行三次调用里两次这么写）。
+         * 两边的值在同一套句柄空间里，所以这里把同义键认得下，值仍要能解析到真实 id。
+         * 形状校验随后看到的仍是 `factId`，不放过任何编造的句柄。
+         */
+        ...(typeof claim.factId === 'string' ? { factId: resolveFact(claim.factId) }
+          : typeof (claim as Record<string, unknown>).factRef === 'string'
+            ? { factId: resolveFact((claim as Record<string, unknown>).factRef as string) }
+            : {}),
         ...(Array.isArray(claim.evidenceRefIds) ? { evidenceRefIds: claim.evidenceRefIds.map(entry => typeof entry === 'string' ? resolveEvidence(entry) : entry) } : {})
       }))
     } : {}),
