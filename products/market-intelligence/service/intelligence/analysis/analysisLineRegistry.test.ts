@@ -194,3 +194,59 @@ it('lets the market line write predictions, the timeline, the group pointer and 
     repository.close()
   }
 })
+
+/**
+ * 同一个组连续两次修正，版本号不许撞。
+ *
+ * 2026-11-29 用户点「重新生成」失败的真因：修正写的摘要**不推进组指针**（首屏只由首次分析推进），
+ * 而市场线原来按「指针那一版的 +1」算版本。于是有过一次修正的组，下一次修正算出的版本号正好是
+ * 上一份修正用过的号，撞 `unique(event_group_id, version)`，整份作废成 `analysis-storage-failed`——
+ * 界面上只说「最近一次解析失败」，点几次都一样。
+ */
+it('gives two corrections in a row distinct versions instead of colliding on the version index', async () => {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  /**
+   * 三次运行各用一份**不同时刻**的快照：幂等键含快照哈希，同一份快照的第二次修正会被判成同一次
+   * 运行（那是另一条正确行为），这里要验的是版本号，所以让三次各不相同。
+   */
+  const snapshotAt = (iso: string): EvidenceSnapshot => ({
+    ...snapshot(), id: `mi-es-${iso.slice(11, 19)}`, asOf: iso, dataCutoff: iso,
+    snapshotHash: buildAnalysisSnapshotHash({ profileId: 'crypto-market-analysis-v1', asOf: iso, dataCutoff: iso,
+      facts, missingDomains: [], caveats: [], evidenceRefs })
+  })
+  const claim = (id: string, at: string, phase: 'initial' | 'correction'): AnalysisRun => {
+    const snap = snapshotAt(at)
+    repository.appendSnapshot(snap)
+    const service = createAnalysisRunService({ repository, now: () => at, idFactory: () => id })
+    const run = service.enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: snap.id,
+      snapshotHash: snap.snapshotHash, analysisPhase: phase, triggerKey: 'manual.refresh' }).run
+    expect(repository.claimRun(run.id, at)).toBe(true)
+    return run
+  }
+  try {
+    repository.appendEventGroup(group)
+    const first = claim('mi-ar-first', '2026-09-25T08:30:00.000Z', 'initial')
+    await marketAnalysisLine.persist(first, output, { repository, snapshot: snapshotAt('2026-09-25T08:30:00.000Z'),
+      now: later, idFactory: () => 'mi-as-first' })
+    const firstSummary = repository.getSummaryForRun(first.id)!
+    expect(firstSummary.version).toBe(1)
+    // 首次分析推进组指针；之后的修正不推进它。
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+
+    const second = claim('mi-ar-second', '2026-09-25T08:40:00.000Z', 'correction')
+    await marketAnalysisLine.persist(second, output, { repository, snapshot: snapshotAt('2026-09-25T08:40:00.000Z'),
+      now: later, idFactory: () => 'mi-as-second' })
+    expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
+    // 修正不改指针：这正是旧算法算错版本号的前提。
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+
+    // 第二次修正：旧算法在这里算出版本 2（已被占用）→ UNIQUE 冲突；新算法必须给出 3。
+    const third = claim('mi-ar-third', '2026-09-25T08:50:00.000Z', 'correction')
+    await marketAnalysisLine.persist(third, output, { repository, snapshot: snapshotAt('2026-09-25T08:50:00.000Z'),
+      now: later, idFactory: () => 'mi-as-third' })
+    expect(repository.getSummaryForRun(third.id)?.version).toBe(3)
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+  } finally {
+    repository.close()
+  }
+})

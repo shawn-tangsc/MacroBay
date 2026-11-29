@@ -36,7 +36,19 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     const validated = output as ValidatedAnalysisModelOutput
     const group = deps.repository.getEventGroup?.(run.eventGroupId)
     if (!group) throw new Error('analysis-event-group-not-found')
-    const currentVersion = group.currentSummaryId ? deps.repository.getSummary?.(group.currentSummaryId)?.version ?? 0 : 0
+    /**
+     * 版本号取**这一组已有的最大版本 + 1**，不取「当前摘要指针那一版的 + 1」。
+     *
+     * 2026-11-29 的事故：修正（correction）写的摘要不推进组指针（`0c4b30fca` 那条「首屏只由首次
+     * 分析推进」），于是一个组只要有过一次修正，指针还停在首份，下一次修正算出的版本号正好等于
+     * 上一份修正用过的号 → 撞 `unique(event_group_id, version)` → `analysis-storage-failed`，
+     * 读者点「重新生成」永远失败，而且原因在编排器那一层被吞掉了。
+     *
+     * 版本号是「这一组第几份记录」，不是「首屏那一份的第几版」——新闻线一直按最大版本取，这里
+     * 跟上，同一个问题不写两套。
+     */
+    const currentVersion = deps.repository.latestSummaryVersion?.(run.eventGroupId)
+      ?? (group.currentSummaryId ? deps.repository.getSummary?.(group.currentSummaryId)?.version ?? 0 : 0)
     const summary = buildAnalysisSummary(run, validated, currentVersion + 1, deps.now, deps.idFactory, deps.proseLanguage)
     const predictions = buildPredictionRecords(summary, validated, deps.now, deps.idFactory)
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)

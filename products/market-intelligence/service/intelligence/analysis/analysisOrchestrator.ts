@@ -391,7 +391,14 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         ...(deps.readTriggerSignal === undefined ? {} : { readTriggerSignal: deps.readTriggerSignal })
       })
-    } catch {
+    } catch (error) {
+      // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都
+      // 不知道是唯一键、外键还是别的（2026-11-29：一个版本号撞唯一键，查了两轮才定位）。
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_STORAGE_FAILED',
+        analysisRunId: runRecord.id,
+        message: error instanceof Error ? error.message : String(error)
+      }))
       return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
     }
     if (retried) deps.repository.retry?.record(runRecord.id, 'succeeded')

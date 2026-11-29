@@ -34,7 +34,12 @@ export type AnalysisLinePersistDeps = Readonly<{
     }>) => void
     /** 新闻线算版本用：组指针只记市场摘要，新闻记录按行取最大版本。 */
     latestSummaryVersion?: (eventGroupId: string) => number
-    /** 市场线写版本要用组的当前摘要指针（新闻线不挂指针，不读它）。 */
+    /**
+     * 两条线都用它算下一个版本号：`max(version) + 1`。
+     *
+     * 市场线原来按「组指针那一版的 +1」算，而修正不推进指针——有修正的组第二次修正会算出重复版本，
+     * 撞唯一键直接整份失败（2026-11-29 用户点「重新生成」就撞的这条）。
+     */
     getEventGroup?: (id: string) => Readonly<{ currentSummaryId: string | null }> | undefined
     getSummary?: (id: string) => Readonly<{ version: number }> | undefined
     triggerReasonOf?: (runId: string) => string | undefined
