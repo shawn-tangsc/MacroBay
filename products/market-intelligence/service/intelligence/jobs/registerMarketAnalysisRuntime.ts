@@ -13,9 +13,9 @@ import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { countAnalysisRuns, lastAutoRunAt } from '../analysis/analysisRunCounter'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis/analysisSignificanceGate'
-import { createAnalysisSlotTick, hasSlotAnchor } from '../analysis/analysisSlotTick'
+import { createAnalysisSlotTick } from '../analysis/analysisSlotTick'
 import type { SessionSlotInstant } from '../analysis/analysisSlotCoverage'
-import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
+import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
 import { createAnalysisModelWiring } from '../analysis/analysisModelWiring'
@@ -258,11 +258,18 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     isDelivered: slotChecks.isDelivered,
     isAbandoned: slotChecks.isAbandoned,
     attemptsToday: slotChecks.attemptsToday,
-    // The schedule only needs something to analyse; see `hasSlotAnchor` for why the analysis
-    // anchor's eligibility rule must not gate it.
-    hasEligibleAnchor: () => hasSlotAnchor(input.pipeline.listItems()),
     // Goes through the ordinary request path, so the gate's budget, interval and ledger apply.
-    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', instant.slot).then(() => undefined),
+    // 盘口到点就跑，**不以「先挑到一条合格情报」为前提**（用户 2026-11-29 定）。
+    // 挑不到情报时退回「最近一次已发布结论那一组」按当前数据重出一份，触发键仍是这一场的
+    // `schedule.<slot>.open`——触发来源、导读、账本都照它认。
+    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', instant.slot)
+      .then(() => undefined)
+      .catch(async (error: unknown) => {
+        if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
+        const newest = repository.listTimeline({ limit: 1 }).items[0]
+        if (!newest) throw error
+        await requestGroupCorrection(newest.eventGroupId, resolveTriggerKey('session-slot', 'refresh', instant.slot))
+      }),
     log: (message, metadata) => jobLog?.({ level: 'info', message, metadata }) ?? Promise.resolve()
   })
   const analysisJobs = registerMarketAnalysisJobs(input.jobRuntime, {

@@ -57,7 +57,6 @@ export type SlotTickDependencies = Readonly<{
   isAbandoned?: (instant: SessionSlotInstant) => boolean
   /** How many attempts this open has already had today, read from the runs those attempts wrote. */
   attemptsToday?: (instant: SessionSlotInstant) => number
-  hasEligibleAnchor: () => boolean
   /** Goes through the ordinary request path, so the gate's budget, interval and ledger apply. */
   requestSlotAnalysis: (instant: SessionSlotInstant) => Promise<void>
   log: (message: string, metadata?: Readonly<Record<string, unknown>>) => Promise<void> | void
@@ -74,10 +73,9 @@ export function createAnalysisSlotTick(dependencies: SlotTickDependencies) {
         isAbandoned: dependencies.isAbandoned
       })
       if (due.length === 0) return { outcome: 'not-due', requested: [], deferred: [], exhausted: [] }
-      if (!dependencies.hasEligibleAnchor()) {
-        await dependencies.log('Market analysis session slot skipped: no eligible intelligence anchor.', { now, due: due.map(instant => instant.slot) })
-        return { outcome: 'no-anchor', requested: [], deferred: due.map(instant => instant.slot), exhausted: [] }
-      }
+      // 盘口到点就跑，**不以「先挑到一条合格情报」为前提**（用户 2026-11-29 定）：
+      // 从前这道闸让三次开盘在周末全部空转，读者看到的是「一整天没有新分析」。
+      // 没有情报时由请求侧退回「最近一次已发布结论那一组」，与有没有新闻无关。
       const requested: AnalysisSessionSlot[] = []
       const deferred: AnalysisSessionSlot[] = []
       const exhausted: AnalysisSessionSlot[] = []

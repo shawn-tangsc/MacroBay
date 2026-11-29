@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 
 import { analysisSchedulePolicy } from './analysisSchedulePolicy'
-import { analysisSlotTickPolicy, createAnalysisSlotTick, hasSlotAnchor } from './analysisSlotTick'
+import { analysisSlotTickPolicy, createAnalysisSlotTick } from './analysisSlotTick'
 import type { SessionSlotInstant } from './analysisSlotCoverage'
 
 /** Local wall clock, so the assertions hold in whatever timezone the suite runs in. */
@@ -15,7 +15,6 @@ const tick = (overrides: Record<string, unknown> = {}) => {
     // 与 suite 的 TZ（Asia/Shanghai）一致：开盘墙上小时按读者时区换算。
     timeZone: () => 'Asia/Shanghai',
     isDelivered: () => false,
-    hasEligibleAnchor: () => true,
     requestSlotAnalysis,
     log,
     ...overrides
@@ -49,7 +48,7 @@ it('serves the US open when the app opens just after it, not the European one it
   const requestSlotAnalysis = vi.fn(async (_instant: SessionSlotInstant) => undefined)
   const instance = createAnalysisSlotTick({
     now: () => local(14, 1).toISOString(), timeZone: () => 'Asia/Shanghai',
-    isDelivered: () => false, hasEligibleAnchor: () => true,
+    isDelivered: () => false,
     requestSlotAnalysis, log: vi.fn(async () => undefined)
   } as never)
   const result = await instance.run()
@@ -75,21 +74,14 @@ it('retries an open whose request was refused instead of counting it as served',
   expect(result.outcome).toBe('not-due')
 })
 
-it('reports a missing anchor instead of pretending it ran', async () => {
-  const { instance, requestSlotAnalysis, log } = tick({ hasEligibleAnchor: () => false })
+it('asks for the open even when there is no eligible intelligence to anchor it', async () => {
+  // 用户 2026-11-29 定：盘口到点就跑，不以「先挑到一条合格情报」为前提——从前这道闸让三次开盘
+  // 在周末全部空转，读者看到的是「一整天没有新分析」。没有情报时由请求侧退回最近一组。
+  const { instance, requestSlotAnalysis } = tick()
   const result = await instance.run()
-  expect(result.outcome).toBe('no-anchor')
-  // No group exists, so the ledger cannot record this: the log is the only trace.
-  expect(requestSlotAnalysis).not.toHaveBeenCalled()
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('no eligible intelligence anchor'), expect.objectContaining({ due: ['asia'] }))
-})
-
-it('treats any item as an anchor, because the schedule is not the anchor eligibility rule', () => {
-  // The defect this guards: gating the floor on `full-intelligence` + sentiment-eligible news made
-  // it unsatisfiable for a macro-only pipeline, and the ledger showed it never ran.
-  expect(hasSlotAnchor([])).toBe(false)
-  expect(hasSlotAnchor([{ sourceTrust: 'low', processingLabelsJson: null }])).toBe(true)
-  expect(hasSlotAnchor([{ publishedAt: null }])).toBe(true)
+  expect(result.outcome).toBe('requested')
+  expect(result.requested).toEqual(['asia'])
+  expect(requestSlotAnalysis).toHaveBeenCalledTimes(1)
 })
 
 it('stops retrying an open once the day has spent its two attempts, and says why', async () => {
