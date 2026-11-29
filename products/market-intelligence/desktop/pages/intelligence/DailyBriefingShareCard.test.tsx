@@ -556,6 +556,31 @@ describe('daily brief share card in English', () => {
     expect(summary.match(/Stablecoin contraction pulls bids away\./g)).toHaveLength(1)
   })
 
+  it('the comparison line carries the direction only — the three numbers are gone', async () => {
+    /* 用户 2026-11-28 定：费率、稳定币、ETF 三个数从这一行删掉（流量做差没有信息量，现值正文表里有）；
+       没变写「维持 偏空」，变了才写「由 X 转为 Y」。 */
+    const base = briefing()
+    const unchanged = await render({
+      ...base,
+      comparison: {
+        previousDate: '2026-11-27', directionChanged: false, previousDirection: 'bearish',
+        fundingBtcDelta: 0.002045, stablecoinDelta: -359725574, etfBtcDelta: 63900000
+      }
+    } as never)
+    // 夹具是英文版面，所以断言英文那两句文案（中文那份在同一张文案表的 zh 段）。
+    const unchangedLine = unchanged.querySelector('.mi-brief-poster__comparison')?.textContent ?? ''
+    expect(unchangedLine).toContain('holding')
+    expect(unchangedLine).not.toContain('BTC funding')
+    expect(unchangedLine).not.toContain('Stablecoins')
+    expect(unchangedLine).not.toContain('359')
+
+    const changed = await render({
+      ...base,
+      comparison: { previousDate: '2026-11-27', directionChanged: true, previousDirection: 'range' }
+    } as never)
+    expect(changed.querySelector('.mi-brief-poster__comparison')?.textContent ?? '').toContain('Direction turned from')
+  })
+
   it('模型写的「方向变了」一律不印：那一句只由结构化 comparison 说', async () => {
     // 2026-11-28 那版：页头印「由偏空转为偏空」、结论又印「方向由区间转为偏空」——同一件事
     // 两处说法，起点还不一样。现在模型那句中 `synthesis.regimeChange` 不进版面，
