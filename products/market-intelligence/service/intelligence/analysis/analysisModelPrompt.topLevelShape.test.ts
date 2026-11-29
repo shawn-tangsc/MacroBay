@@ -37,6 +37,15 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(prompt).toContain('每个数都必须有出处')
   })
 
+  it('names the five sentence shapes that must never appear, instead of asking for human feel', () => {
+    // 用户点名原话：「不是跌得狠，是没人接。」——软要求拦不住铸句，所以逐类点名。
+    const prompt = systemPrompt()
+    for (const shape of ['对仗定义句', '金句压轴', '镜像对称', '三段同构排比', '总结腔']) {
+      expect(prompt, shape).toContain(shape)
+    }
+    expect(prompt).toContain('不要铸句')
+  })
+
   it('states how a human writes numbers, and that provenance is still required', () => {
     // 用户 2026-11-29「活人不会把数字写那么细」：正文最多一位小数、金额两位有效数字，
     // 但出处底线仍在——这两个半句必须同时出现，只写一半就是「放宽」或「抄表」。
