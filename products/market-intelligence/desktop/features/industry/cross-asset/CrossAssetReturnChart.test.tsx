@@ -23,7 +23,7 @@ const text = {
   chart: '收益率', assets: { index: '纳斯达克 100', btc: 'BTC', eth: 'ETH' },
   macroAssets: { dxy: '美元 DXY', gold: '黄金 XAU' }, noData: '无数据', forming: '实时未闭合', lineNoComparableData: '本段无数据',
   eventLine: '事件', eventsCollapsed: '已折叠 {count} 条',
-  crossingLegend: '相对强弱穿越', crossingLatest: '最近一次：{crossing} · {clock}', crossingName: '{current} 超过 {previous}',
+  crossingLegend: '相对强弱换人', crossingLatest: '最近一次：{crossing}', crossingName: '{current} 超过 {previous} · {clock}',
   eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留'
 } satisfies Parameters<typeof CrossAssetReturnChart>[0]['text']
 
@@ -62,7 +62,7 @@ const legendIds = (host: HTMLElement): (string | null)[] =>
  * 单独一套用例（`crossAssetReturnChartOptions.test.ts`）断它；
  * ② 组件这一层只断**我们自己画的那部分**：图例按钮、事件竖线、折叠说明、读屏读数、缩放状态。
  */
-describe('相对强弱穿越的图例与图下那句', () => {
+describe('相对强弱换人的图例与图下那句', () => {
   const at = points[10]!.at
   const crossing = {
     a: 'btc', b: 'gold', reason: 'leader-change', previousAhead: 'gold', currentAhead: 'btc',
@@ -72,18 +72,33 @@ describe('相对强弱穿越的图例与图下那句', () => {
   it('shows the legend item and the latest sentence when the window has a crossing', async () => {
     const { host, unmount } = await mount({ crossings: [crossing], macroCurves: { dxy: points, gold: points } })
     try {
-      expect(host.textContent).toContain('相对强弱穿越')
+      expect(host.textContent).toContain('相对强弱换人')
       expect(host.textContent).toContain('最近一次')
       expect(host.textContent).toContain('BTC 超过 黄金 XAU')
+      // 时刻跟着那一行走（`{clock}` 在行文案里），图下这句也是分钟精度。
+      expect(host.textContent).toMatch(/BTC 超过 黄金 XAU · .*\d{2}:\d{2}/u)
     } finally { await unmount() }
   })
 
   it('shows neither when there is no crossing, and leaves no placeholder', async () => {
     const { host, unmount } = await mount({})
     try {
-      expect(host.textContent).not.toContain('相对强弱穿越')
+      expect(host.textContent).not.toContain('相对强弱换人')
       expect(host.textContent).not.toContain('最近一次')
       expect(host.querySelector('[data-cross-asset-crossing]')).toBeNull()
+    } finally { await unmount() }
+  })
+
+  it('drops the diamond for a pair with a hidden leg — it would read as the other line', async () => {
+    const { host, unmount } = await mount({ crossings: [crossing], macroCurves: { dxy: points, gold: points } })
+    try {
+      expect(host.querySelector('[data-cross-asset-crossing]')).not.toBeNull()
+      // 图例里关掉黄金：BTC↔黄金 那一对里有一条腿不画了，菱形只挂在 BTC 上就会被读成「BTC 自己出了事」。
+      await act(async () => host.querySelector<HTMLElement>('[data-asset="gold"]')!.click())
+      expect(host.querySelector('[data-cross-asset-crossing]')).toBeNull()
+      // 恢复：同一枚菱形回到图上。
+      await act(async () => host.querySelector<HTMLElement>('[data-asset="gold"]')!.click())
+      expect(host.querySelector('[data-cross-asset-crossing]')).not.toBeNull()
     } finally { await unmount() }
   })
 })

@@ -111,7 +111,7 @@ describe('同起点收益率图的选项', () => {
   })
 })
 
-describe('相对强弱穿越的标记', () => {
+describe('相对强弱换人的标记', () => {
   const crossing = { label: '12:10', y: 0.4 }
 
   it('draws a hollow diamond on the first visible line, never a filled one', () => {

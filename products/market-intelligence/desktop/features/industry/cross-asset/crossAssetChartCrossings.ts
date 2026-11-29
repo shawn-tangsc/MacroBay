@@ -59,6 +59,24 @@ export function crossingMarksOf(input: Readonly<{
 }
 
 /**
+ * ⓘ 那一行的**参数**：两个名字 + 这一条记录自己的时刻。
+ *
+ * 时刻由调用方给的 `clockOf` 填（与图下那句同一个格式器、同一精度）——这里不拼日期、不猜格式。
+ * 传的是**每条记录自己的** `observedAt`：拿第一条的时刻填满所有行，越往下越错。
+ */
+export function crossingHintParams(input: Readonly<{
+  crossings: CrossAssetSnapshot['relativeStrengthCrossings']
+  nameOf: (id: CrossAssetChartLineId) => string
+  clockOf: (instant: string) => string
+}>): readonly Readonly<{ current: string; previous: string; clock: string }>[] {
+  return crossingHintRows(input.crossings).map(row => Object.freeze({
+    current: input.nameOf(row.currentAhead),
+    previous: input.nameOf(row.previousAhead),
+    clock: input.clockOf(row.observedAt)
+  }))
+}
+
+/**
  * 图下那句「最近一次：A 超过 B · 时刻」。与图例同一份记录（第一条就是最新那条）。
  *
  * 时刻填进**那一行本身**（`crossingName` 带 `{clock}`），外面只套「最近一次：」——ⓘ 里逐行列的是

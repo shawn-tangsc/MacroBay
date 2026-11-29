@@ -37,7 +37,7 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
-import { crossingHintRows } from './crossAssetChartCrossings'
+import { crossingHintParams } from './crossAssetChartCrossings'
 import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
 import type { MacroMarketViewState } from './useMacroMarketSnapshot'
@@ -223,14 +223,11 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
    * 每行都带观测时刻，精度与图下那句相同（分钟）——菱形不可聚焦、没有悬停，键盘与读屏想定位
    * 「哪一拍换的人」只有这个数（界面设计 2026-11-30）。
    */
-  const crossingHintLines: readonly HintLine[] = crossingHintRows(snapshot?.relativeStrengthCrossings).map(row => ({
-    labelKey: crossAssetTextKeys.crossingName,
-    params: {
-      current: crossingNameOf(row.currentAhead),
-      previous: crossingNameOf(row.previousAhead),
-      clock: formatTime(row.observedAt, 'minute')
-    }
-  }))
+  const crossingHintLines: readonly HintLine[] = crossingHintParams({
+    crossings: snapshot?.relativeStrengthCrossings,
+    nameOf: crossingNameOf,
+    clockOf: instant => formatTime(instant, 'minute')
+  }).map(params => ({ labelKey: crossAssetTextKeys.crossingName, params }))
   const historyPopoverLines: readonly HintLine[] = [
     ...historyPopover.lines,
     ...crossingHintLines,

@@ -196,9 +196,13 @@ export function CrossAssetReturnChart({ curves, macroCurves, forming, events, ev
   const crossingNameOf = useCallback((id: CrossAssetChartLineId): string =>
     id === 'dxy' || id === 'gold' ? text.macroAssets[id] : text.assets[id], [text])
 
+  /**
+   * 菱形跟着**看得见的腿**走：一对里任一腿被图例关掉，这枚就不画（`visible` 是同一份名单，
+   * 所以「关掉 ETH，BTC↔ETH 那枚仍贴在 BTC 线上」不会发生）。
+   */
   const crossingMarks = useMemo(() => crossingMarksOf({
-    crossings, curves, macroCurves, grid, labels
-  }), [crossings, curves, macroCurves, grid, labels])
+    crossings, curves, macroCurves, visible, grid, labels
+  }), [crossings, curves, macroCurves, grid, labels, visible.join('|')])
 
   const latestCrossingSentence = useMemo(() => latestCrossingSentenceOf({
     crossings,
