@@ -80,6 +80,15 @@ describe('the stablecoin table shows the settled series', () => {
    * 用户 2026-11-28：「只要数据能拿到，就显示」。盘中总供给单独一行、明写「未结算」——
    * 它不是那三个已结算格的一部分，也不参与「7 根柱 = 7D」。
    */
+  it('puts the source note of the total supply behind an info icon in the header', () => {
+    // 用户 2026-11-29：「对，用一个 icon」。表头那颗 ⓘ 里是「这份总量与官网首页那个总数不是同一份汇总」。
+    const markup = stableTable(stateWith([1, 7, 30]))
+    const header = new RegExp(`<th scope="col">${zhText.totalSupply}([\\s\\S]*?)</th>`).exec(markup)?.[1] ?? ''
+    expect(header).toContain('<button')
+    // 正文里不许出现那句说明。
+    expect(markup.replace(/<[^>]*>/g, '')).not.toContain('公开 API')
+  })
+
   it('gives the intraday total its own row, so it can be compared without hovering', () => {
     // 用户 2026-11-29：流入了 1314.4M、总供给却是少的那一天，就是因为今天的绝对数没露出来。
     const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
@@ -94,7 +103,7 @@ describe('the stablecoin table shows the settled series', () => {
     // 已结算那一格不被盘中数掺进去；也不再另挂 ⓘ（数已经露出来了）。
     const supplyCell = /<td class="mi-capital-conditions__stable-supply">([\s\S]*?)<\/td>/.exec(markup)?.[1] ?? ''
     expect(supplyCell).not.toContain('282.9')
-    expect(markup).not.toContain('<button')
+    expect(row).not.toContain('<button')
   })
 
   it('draws no intraday row when the source could not give the number', () => {

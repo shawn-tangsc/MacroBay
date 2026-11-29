@@ -43,6 +43,13 @@ const withoutSourceLinks = (markup: string): string =>
 
 /** The platform state icon is inline SVG; its namespace is the one URL a clean panel may carry. */
 const withoutSvgNamespace = (markup: string): string => markup.replaceAll('xmlns="http://www.w3.org/2000/svg"', '')
+/**
+ * 「动作」= 带文字的按钮。表头那颗来源 ⓘ（用户 2026-11-29 要的）没有文字，是说明不是动作，
+ * 所以这些「全卡只有一处动作」的判据按文字过滤，而不是按 `button` 个数。
+ */
+const actionButtons = (root: ParentNode): HTMLButtonElement[] =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].filter((button) => (button.textContent ?? '').trim() !== '')
+
 
 const dashboardStyles = readFileSync(
   resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
@@ -84,7 +91,7 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain('2026-08-18 07:00 GMT')
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
-    expect(markup).toContain(`<th scope="col">${text.totalSupply}</th>`)
+    expect(markup).toMatch(new RegExp(`<th scope="col">${text.totalSupply}`))
     // 表头只写窗口名；百分比跟着那一格的数（用户 2026-11-28：「表头都要换，应该要更合理一点」）。
     for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}</th>`)
     expect(markup).toContain('mi-capital-conditions__pct')
@@ -729,9 +736,9 @@ describe('CapitalConditionsPanel', () => {
     const state = { ...fullState(), etfReading: unreadableReading() }
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state, onRefresh })))
     // 卡内两块各说各的（行内状态词），**动作只有一处**：标题行右侧那颗。
-    const actions = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    // 判的是**动作**只有一处：ⓘ 是说明，不算动作（用户 2026-11-29 要的来源 icon）。
+    const actions = actionButtons(container).filter((button) => button.closest('.mi-capital-conditions__header-band') !== null)
     expect(actions).toHaveLength(1)
-    expect(actions[0]!.closest('.mi-capital-conditions__header-band')).not.toBeNull()
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
@@ -746,9 +753,9 @@ describe('CapitalConditionsPanel', () => {
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'unavailable', reason: 'query-failed' }, onRefresh })))
     // 状态行里恰一颗动作，文字取产品那句「再试一次」（用户 2026-11-11 定的三句之一）；
     // 同一张卡里不许再出现第二颗做同一件事的按钮。
-    const actions = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    const actions = actionButtons(container)
+      .filter((button) => button.textContent === productText[locale].pages.intelligence.portal.data.retry)
     expect(actions).toHaveLength(1)
-    expect(actions[0]?.textContent).toBe(productText[locale].pages.intelligence.portal.data.retry)
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledOnce()
     expect(container.textContent).not.toContain(text.refreshFailed)
@@ -783,13 +790,16 @@ describe('CapitalConditionsPanel', () => {
     expect(notice?.textContent).toContain(text.refreshFailed)
     // 提示条只报事：同一个 `onRefresh` 在状态面里已经有一颗，这里不许再挂一颗做同一件事的按钮。
     expect(notice?.querySelector('button')).toBeNull()
-    expect([...container.querySelectorAll<HTMLButtonElement>('button')]).toHaveLength(1)
+    // 不许有第二颗**做同一件事**的按钮；表头那颗 ⓘ 是说明，不在这个判据里。
+    const actions = actionButtons(container)
+    expect(actions).toHaveLength(1)
+    expect(actions[0]!.textContent).toBe(productText['en-US'].pages.intelligence.portal.data.retry)
 
     // 加载态**不给动作**（界面设计 2026-11-12）：读者在等的时候按刷新只会叠加并发请求；
     // 失败会自己落进终态（hook 的两跳退避之后），那时才由结构里那颗刷新承担重试。
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' }, onRefresh: () => undefined, refreshing: true })))
     expect(container.querySelector('.mi-capital-conditions__refresh')).toBeNull()
-    expect(container.querySelectorAll('button')).toHaveLength(0)
+    expect(actionButtons(container)).toHaveLength(0)
   })
 
   it('the empty state shows no action at all, and never a self-drawn refresh', async () => {

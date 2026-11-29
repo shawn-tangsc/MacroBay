@@ -25,6 +25,12 @@ import type { DashboardCapitalConditionsState } from './capitalConditionsModel'
  * 「源从未配置过」判不出来（源是 `dashboardSourceModules.ts` 的固定条目，读者不能删源，
  * `decideCellRead` 把「没配」并进 `not-enabled`），所以第一支的判据是「两格都未启用」。
  */
+
+/** 带文字的按钮才是动作；表头那颗来源 ⓘ 没有文字，是说明（用户 2026-11-29 要的）。 */
+const actionButtonCount = (markup: string): number =>
+  [...markup.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)]
+    .filter((match) => (match[1] ?? '').replace(/<[^>]*>/g, '').trim() !== '').length
+
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.capitalConditions
 const dataText = productText['zh-CN'].pages.intelligence.portal.data
 
@@ -90,7 +96,7 @@ describe('the capital card, branch one: no usable source at all', () => {
     expect(bothOff).not.toContain('mi-capital-conditions__stable-table')
     expect(bothOff).toContain(dataText.sourcesNotEnabled)
     // 卡内可聚焦元素恰 1 个：遮罩里那颗「启用数据」。
-    expect((bothOff.match(/<button\b/g) ?? [])).toHaveLength(1)
+    expect(actionButtonCount(bothOff)).toBe(1)
     expect(bothOff).toContain('启用数据')
     // 标题行不给动作：同一个动作只有一处入口。
     expect(bothOff).not.toContain('mi-capital-conditions__title-action')
@@ -132,7 +138,7 @@ describe('the capital card, branch two: part missing or unreadable', () => {
     expect(row).toContain('0xRouter 聚合行情')
     // 状态行不带按钮：这张卡的补数据动作只在标题行那一颗。
     expect(row).not.toContain('<button')
-    expect((etfSourceOff.match(/<button\b/g) ?? [])).toHaveLength(1)
+    expect(actionButtonCount(etfSourceOff)).toBe(1)
 
     const stablecoinCellOff = render(withNumbers, { stablecoin: stablecoinOff })
     const stableRow = /<tr[^>]*data-status-row="cell-off"[^>]*>([\s\S]*?)<\/tr>/.exec(stablecoinCellOff)?.[1] ?? ''
@@ -142,6 +148,7 @@ describe('the capital card, branch two: part missing or unreadable', () => {
   it('puts the card\'s only action in the title row', () => {
     const onlyEtfOff = render(withNumbers, { etf: etfOff })
     const buttons = [...onlyEtfOff.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)]
+      .filter((match) => (match[1] ?? '').replace(/<[^>]*>/g, '').trim() !== '')
     expect(buttons).toHaveLength(1)
     expect(onlyEtfOff).toContain('mi-capital-conditions__title-action')
     expect(onlyEtfOff).toContain('启用数据')

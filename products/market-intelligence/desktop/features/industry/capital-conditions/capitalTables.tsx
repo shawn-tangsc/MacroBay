@@ -1,5 +1,7 @@
 import { Button } from 'antd'
 
+import { helpTrigger } from '@platform/ui/components/popover'
+
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
 import { capitalRowSourceUrl } from './capitalRowSource'
@@ -45,6 +47,8 @@ export type CapitalTableText = Readonly<{
   /** 同一格的说明：累到哪一天、读到几天、为什么不给数（`{days}` / `{covered}`）。 */
   cumulativeShortfallDetail: string
   streakColumn: string
+  /** 「总供给」这一列的来源说明（只进表头 ⓘ）。 */
+  totalSupplySourceNote: string
   streakDays: string
   streakDaySingle: string
   shortFlowDirections: Record<'inflow' | 'outflow' | 'zero', string>
@@ -130,7 +134,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
       {head(text.change1d)}
       {head(text.change7d)}
       {head(text.change30d)}
-      <th scope="col">{text.totalSupply}</th>
+      {/* 「总供给」是绝对值：公开 API 的汇总与官网首页那个总数不是同一份（差几个十亿美元）。
+          这句话只进 ⓘ——用户 2026-11-29：「对，用一个 icon」。 */}
+      <th scope="col">{text.totalSupply}{helpTrigger({ text: text.totalSupplySourceNote })}</th>
     </tr></thead>
     <tbody>
       {/* 状态行：表头下面的第一行、跨全部数据列。行名与表头一个字不改。

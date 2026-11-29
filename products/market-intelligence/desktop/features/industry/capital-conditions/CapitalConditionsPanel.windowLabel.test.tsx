@@ -78,7 +78,8 @@ describe('the flow window label', () => {
     expect(markup(available, 'en-US')).not.toContain(en.chartWindowHelp)
     // 窗口那句旁边有 ⓘ：平台 `helpTrigger` 给的是平台那句读屏名（「查看说明」），
     // 图上口径那颗仍用它自己的产品键（`infoAria`）——两个入口，两种名字，各自说各自的事。
-    expect([...zhMarkup.matchAll(/aria-label="查看说明"/g)]).toHaveLength(1)
+    // 现在有两颗平台 ⓘ：图上「窗口那句」一颗、表头「总供给」来源一颗（用户 2026-11-29 要的）。
+    expect([...zhMarkup.matchAll(/aria-label="查看说明"/g)]).toHaveLength(2)
     expect(zhMarkup).toContain(`aria-label="${zh.infoAria}"`)
   })
 

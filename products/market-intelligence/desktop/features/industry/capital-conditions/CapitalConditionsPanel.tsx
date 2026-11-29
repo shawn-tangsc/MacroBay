@@ -51,6 +51,8 @@ type Text = {
   cumulativeShortfall: string
   cumulativeShortfallDetail: string
   streakColumn: string
+  /** 「总供给」这一列的来源说明（只进表头 ⓘ）。 */
+  totalSupplySourceNote: string
   streakDays: string
   streakDaySingle: string
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出点开去哪。 */

@@ -53,7 +53,10 @@ describe('a capital-conditions card that could not read', () => {
     expect(markup).toContain(dataText.temporarilyUnavailable)
     expect(markup).toContain(dataText.retry)
     expect(markup).toContain('mi-capital-conditions__stable-table')
-    expect((markup.match(/<button\b/g) ?? [])).toHaveLength(1)
+    // 动作只有一颗（再试一次）；表头那颗来源 ⓘ 是说明，不算动作（用户 2026-11-29 要的）。
+    expect((markup.match(/<button\b/g) ?? [])).toHaveLength(2)
+    expect([...markup.matchAll(/aria-label="查看说明"/g)]).toHaveLength(1)
+    expect([...markup.matchAll(new RegExp(dataText.retry, 'g'))]).toHaveLength(1)
     // 读失败不是版本问题，别把重开应用的话塞给他。
     expect(markup).not.toContain(text.contractMismatch)
   })
