@@ -221,7 +221,10 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         ? text.assets[row.id]
         : text.assetLabels[row.id]
       const StateIcon = state === 'unreadable' ? TriangleAlert : CircleSlash
-      return <tr aria-disabled="true" data-source-state={state} data-status-row={row.id}>
+      // `key` 必须在这里：这一支是 `visibleRows.map(renderStatusRow)` 直接返回的行元素，其余几支
+      // 都把 key 写在行组件上，唯独这一支漏了——React 只在控制台喊一次「unique key」，
+      // 屏幕上看不出来，所以它从 11-29 起一直躺在启动日志里。
+      return <tr key={row.id} aria-disabled="true" data-source-state={state} data-status-row={row.id}>
         <th scope="row"><span>{name}</span></th>
         <td className="mi-cross-asset__state-cell" colSpan={1 + crossAssetWindows.length}>
           <span className="mi-source-state" data-state={state}>
