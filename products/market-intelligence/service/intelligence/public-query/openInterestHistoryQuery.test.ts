@@ -85,8 +85,9 @@ describe('open interest query', () => {
     expect(daily.liquidationHints).toBeUndefined()
   })
 
-  it('counts every hit in the window, not just the eight it draws', async () => {
-    // 5 桶 × 2 资产 = 10 次命中；DTO 只带最近 8 条，但必须把总数说出来，否则读者会把截断当全部。
+  it('carries every hit in the window instead of the newest eight', async () => {
+    // 5 桶 × 2 资产 = 10 次命中。用户 2026-11-29：「这个区间里面，有多少显示多少」——
+    // 十条全带上，不许再有「只留最近八条」那道显示上限。
     const collapsing = (count: number): PositioningStoredBar[] => rows(count, (index, bar) => {
       const age = count - 1 - index
       if (age >= 5) return bar
@@ -100,9 +101,29 @@ describe('open interest query', () => {
     })
     const result = await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: store(collapsing(120)) })
     if (result.state !== 'available') throw new Error('expected available')
-    expect(result.liquidationHints).toHaveLength(8)
+    expect(result.liquidationHints).toHaveLength(10)
     expect(result.liquidationHintsTotal).toBe(10)
+    // 一条没丢，就不许报「截断」。
+    expect(result.liquidationHintsTruncated).toBeUndefined()
+  })
+
+  it('drops the oldest only when the payload cannot hold them all, and reports every one of them', async () => {
+    // 7 天窗口、96 根以后的每根都满足三条：命中数远超 32 KiB 的载荷预算。能带多少带多少，
+    // 差额只能靠总数报出来——不许悄悄少，也不许因为装不下就把整张图变成「读不到」。
+    // 每 3 小时一处骤降：一周 56 处 × 2 资产 = 112 条，远超 32 KiB 能带走的量。
+    const dense = rows(672 + 96, (index, bar) => index >= 96 && index % 12 === 0
+      ? { ...bar, notionalUsd: 7_840_000_000, volumeBase: 3_000, closePrice: 75_840 }
+      : bar)
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: store(dense) })
+    if (result.state !== 'available') throw new Error('expected available')
+    const carried = result.liquidationHints ?? []
+    // 比原来那道 8 条上限多得多：预算是唯一的天花板。
+    expect(carried.length).toBeGreaterThan(8)
+    expect(result.liquidationHintsTotal).toBeGreaterThan(carried.length)
     expect(result.liquidationHintsTruncated).toBe(true)
+    // 带走的是最新的那批：最后一条就是窗口里最新的一次命中（3 小时前那一处骤降）。
+    expect(carried.at(-1)!.observedAt).toBe(new Date(asOfMs - 12 * 900_000).toISOString())
+    expect(carried[0]!.observedAt < carried.at(-1)!.observedAt).toBe(true)
   })
 
   it('reports marks unavailable when the volume leg is missing, without blanking the series', async () => {

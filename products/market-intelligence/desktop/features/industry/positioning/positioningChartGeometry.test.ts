@@ -34,6 +34,16 @@ describe('the drawing geometry', () => {
     expect(narrow.zero - narrow.upperTop).toBeLessThan(wide.zero - wide.upperTop)
   })
 
+  it('grows the marker band a row at a time so a crowded segment keeps every chip', () => {
+    // 用户 2026-11-29：「这个区间里面，有多少显示多少」。牌带不再固定两排：多一排就让出 13px，
+    // 让出来的是车道，不是把牌压到曲线上（第一条车道的顶永远在牌带下面 12px）。
+    const two = positioningChartGeometry(698, 300, 2)
+    const four = positioningChartGeometry(698, 300, 4)
+    expect(four.markerRow - four.markerTop).toBe(4 * 13)
+    expect(four.upperTop).toBe(four.markerRow + 12)
+    expect(four.zero - four.upperTop).toBeLessThan(two.zero - two.upperTop)
+  })
+
   it('never collapses on a box smaller than its own furniture', () => {
     const tiny = positioningChartGeometry(80, 60)
     expect(tiny.right).toBeGreaterThan(tiny.left)

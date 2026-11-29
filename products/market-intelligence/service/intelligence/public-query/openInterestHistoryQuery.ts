@@ -12,7 +12,7 @@ import {
   type OpenInterestPoint,
   type OpenInterestWindow
 } from '../../../contracts/openInterestHistory'
-import { detectLiquidationHints, liquidationHintPolicy, type PositioningBar } from '../../../contracts/openInterestPositioning'
+import { detectLiquidationHints, liquidationHintPolicy, type LiquidationHint, type PositioningBar } from '../../../contracts/openInterestPositioning'
 import type { PerpetualPositioningStore, PositioningStoredBar } from '../store/perpetualPositioningStore'
 
 /** Read from the one bucket source; a second literal here would drift silently. */
@@ -59,7 +59,6 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
     ]
     const hintsState = hints.some(entry => entry.state === 'unavailable') ? 'unavailable' as const : 'available' as const
     const usableHints = hints.flatMap(entry => entry.hints).sort((left, right) => left.observedAt.localeCompare(right.observedAt))
-    const truncated = hints.some(entry => entry.truncated)
 
     // 折叠点按小时盖戳，最后那个点的时刻可能比它承载的读数早 45 分钟；「是否滞后」要判真实读数，
     // 所以把窗口内**折叠前**的最新一条一起带出去（两个资产取更晚的那条）。
@@ -67,21 +66,44 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       .filter((value): value is string => value !== undefined)
       .sort()
       .at(-1)
-    const output: OpenInterestHistoryResult = {
-      state: 'available',
+    const base = {
+      state: 'available' as const,
       asOf: input.asOf,
       window,
       btc: btc.points,
       eth: eth.points,
       ...(newestReadingAt ? { newestReadingAt } : {}),
       ...(change ? { change } : {}),
-      ...(usableHints.length > 0 ? { liquidationHints: Object.freeze(usableHints.slice(-openInterestHistoryPolicy.maximumLiquidationHints)) } : {}),
-      // 计数是「判定产出的全部命中」，不是「画出来的那几个」：截断时卡上要靠它说还差多少。
-      ...(usableHints.length > 0 ? { liquidationHintsTotal: usableHints.length } : {}),
-      ...(truncated || usableHints.length > openInterestHistoryPolicy.maximumLiquidationHints ? { liquidationHintsTruncated: true } : {}),
       liquidationHintsState: hintsState
     }
-    return isWithinUtf8JsonBudget(output, openInterestHistoryPolicy.maximumDtoBytes) ? output : openInterestUnavailable()
+    /**
+     * 窗口里**有多少带多少**（用户 2026-11-29：「这个区间里面，有多少显示多少」）。
+     *
+     * 唯一的天花板是 `maximumDtoBytes`：装不下时从**最旧的**开始丢，差额靠 `liquidationHintsTotal`
+     * 说出来，绝不因为装不下就把整张图变成「读不到」。计数是「判定产出的全部命中」，不是「带走的
+     * 那几个」——卡上那句「图上还有 N 次」就靠它。
+     */
+    const outputOf = (carried: readonly LiquidationHint[]): OpenInterestHistoryResult => ({
+      ...base,
+      ...(usableHints.length > 0 ? { liquidationHintsTotal: usableHints.length } : {}),
+      ...(carried.length > 0 ? { liquidationHints: Object.freeze(carried) } : {}),
+      ...(carried.length < usableHints.length ? { liquidationHintsTruncated: true } : {})
+    })
+    // `slice(-0)` 是 `slice(0)`（整份数组），所以这里按长度减，不按负下标取。
+    const newest = (count: number): readonly LiquidationHint[] => count <= 0 ? [] : usableHints.slice(usableHints.length - count)
+    const fits = (count: number): boolean =>
+      isWithinUtf8JsonBudget(outputOf(newest(count)), openInterestHistoryPolicy.maximumDtoBytes)
+    // 连一条都装不下时才是真的读不到：曲线本身就要占掉大半预算。
+    if (!fits(0)) return openInterestUnavailable()
+    // 二分找「装得下的最大后缀」：命中有多少条由窗口决定，不能按一个写死的条数砍。
+    let carried = 0
+    let upper = usableHints.length
+    while (carried < upper) {
+      const middle = Math.ceil((carried + upper) / 2)
+      if (fits(middle)) carried = middle
+      else upper = middle - 1
+    }
+    return outputOf(newest(carried))
   } catch {
     return openInterestUnavailable()
   }
@@ -162,7 +184,6 @@ function detect(rows: readonly PositioningStoredBar[], asset: 'btc' | 'eth', asO
   const from = asOfMs - (window === '7d' ? openInterestHistoryPolicy.windows['7d'].spanMs : openInterestHistoryPolicy.windows['24h'].spanMs)
   return {
     state: result.state,
-    truncated: result.truncated,
     hints: result.hints.filter(hint => Date.parse(hint.observedAt) >= from)
   }
 }

@@ -586,6 +586,25 @@ describe('the truncated-hit count', () => {
     expect(markup.split('data-hidden-hits').length - 1).toBe(0)
     expect(markup).not.toContain('没有标出')
   })
+
+  it('draws every mark in the window: nine marks are nine on the chips, with nothing left over', () => {
+    // 用户 2026-11-29：「这个区间里面，有多少显示多少」。以前多出 8 条的那几条只能进那句话，
+    // 现在它们各自属于某枚牌（同资产同向、牌放不下时才并成 ×N），总数必须对得上。
+    const nine = Array.from({ length: 9 }, (_, index) => ({
+      asset: 'btc' as const,
+      direction: 'long' as const,
+      observedAt: at(30 + index * 18),
+      notionalUsd: 8.9e9,
+      dropPct: -1.9,
+      volumeMultiple: 3
+    }))
+    const markup = render({ positioning: { ...availablePositioning, hints: nine, hiddenHits: 0 } })
+    const doc = new DOMParser().parseFromString(markup, 'text/html')
+    const drawn = [...doc.querySelectorAll('[data-hint]')]
+      .reduce((total, group) => total + Number(group.getAttribute('data-hint-count')), 0)
+    expect(drawn).toBe(9)
+    expect(markup).not.toContain('没有标出')
+  })
 })
 
 describe('the one ⓘ on the reading dialog', () => {
@@ -733,8 +752,9 @@ describe('the mark chips', () => {
     }
   })
 
-  it('drops the chip and its line together when both rows are taken, and counts every undrawn hit', () => {
-    // 四类同段：两排各放一枚，剩下两类连牌带线一起不画——不存在只画线的命中。
+  it('gives every class its own row instead of dropping what two rows could not hold', () => {
+    // 四类同段：四枚牌各占一排、各自留自己那条线。用户 2026-11-29：「这个区间里面，有多少显示多少」——
+    // 不再有「两排满了就连牌带线一起丢」这条路，那句「图上还有 N 次」也就不会出现。
     const markup = renderMarks([
       mark({ asset: 'btc', direction: 'long', observedAt: at(120), pricePct: -2.2 }),
       mark({ asset: 'btc', direction: 'short', observedAt: at(120), pricePct: 2.4 }),
@@ -742,14 +762,17 @@ describe('the mark chips', () => {
       mark({ asset: 'eth', direction: 'short', observedAt: at(120), pricePct: 1.9 })
     ])
     const placed = chipsOf(markup)
-    expect(placed).toHaveLength(2)
-    expect(placed.every(chip => chip.lineX.length === 1)).toBe(true)
-    // 只有一个计数：DTO 没截断（0）+ 排不下（2）；面板那句必须就是它。
-    expect(markup).toContain(text.liquidationHiddenHits.replace('{count}', '2'))
-    expect(markup.split('data-hidden-hits').length - 1).toBe(1)
-    for (const chip of placed) expect(chip.top + chip.height).toBeLessThanOrEqual(29)
-    // N = 总命中（4）− 已画命中（2）：牌与线一起丢，计数只有一个出口。
-    expect(placed.reduce((total, chip) => total + chip.lineX.length, 0)).toBe(2)
+    expect(placed).toHaveLength(4)
+    // 一枚牌一条线、一个点：牌与线一一对应，既没有只画线的命中，也没有不画线的牌。
+    for (const chip of placed) {
+      expect(chip.lineX).toHaveLength(1)
+      expect(chip.circles).toBe(1)
+    }
+    // 四排各差一枚牌高；最下面一排的牌底仍是牌带底（`markerTop` 3），四排牌带高 4 × 13。
+    expect(new Set(placed.map(chip => chip.top)).size).toBe(4)
+    expect(Math.max(...placed.map(chip => chip.top + chip.height))).toBe(3 + 4 * 13)
+    // 一枚都没丢，就没有那句报数。
+    expect(markup).not.toContain('data-hidden-hits')
   })
 
   it('sends every later chip to the upper row once it is in use', () => {

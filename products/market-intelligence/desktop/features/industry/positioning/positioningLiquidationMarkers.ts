@@ -26,24 +26,42 @@ export type PositioningChartGeometry = Readonly<{
 /** 还没量到容器时的坐标系（静态渲染与首帧）：与真图同一个比例，量到就换真像素。 */
 export const POSITIONING_CHART_FALLBACK = Object.freeze({ width: 1000, height: 300 })
 
-/** 一枚牌：13 高、圆角 4、同一排内间隔 6px；牌带两排，先出现的贴下半排，溢出的往上排。 */
+/**
+ * 一枚牌：13 高、圆角 4、同一排内间隔 6px。
+ *
+ * 牌带有几排**由数据决定**（用户 2026-11-29「这个区间里面，有多少显示多少」）：先出现的贴最下一排，
+ * 这一排挤了就往上一排，直到放得下为止。多出来的排从车道里让——牌永远不许压到曲线上。
+ */
 export const MARKER_CHIP = Object.freeze({
   height: 13,
   radius: 4,
   gap: 6,
-  /** 牌带里的两排：第 1 排在下（底贴 `markerRow`），第 2 排在上（顶贴 `markerTop`）。 */
-  rowTops: [16, 3] as const,
   /** 文字基线相对牌顶的偏移（字号走 `--mi-chart-label-size`）。 */
   baseline: 12
 })
 
-export function positioningChartGeometry(width: number, height: number): PositioningChartGeometry {
+/** 牌带最少两排：只有一枚牌时图也不跳（空态骨架同高）。 */
+export const MINIMUM_MARKER_ROWS = 2
+
+/**
+ * 牌带最多能长到几排：车道至少留 60px，剩下的才归牌带。
+ *
+ * 这是几何的下限，不是显示上限——真到这一步（同一小段里几十枚牌互相压）已经不是靠加排能救的，
+ * 那时按老规矩连牌带线一起不画，并如实报数。
+ */
+export function maximumMarkerRows(height: number): number {
+  const safe = Math.max(120, Math.round(height))
+  return Math.max(MINIMUM_MARKER_ROWS, Math.floor((safe - (3 + 12 + 60 + 26)) / MARKER_CHIP.height))
+}
+
+export function positioningChartGeometry(width: number, height: number, markerRows: number = MINIMUM_MARKER_ROWS): PositioningChartGeometry {
   const safeWidth = Math.max(120, Math.round(width))
   const safeHeight = Math.max(120, Math.round(height))
   const left = 32
   const right = Math.max(left + 40, safeWidth - 8)
   const markerTop = 3
-  const markerRow = markerTop + MARKER_CHIP.height * 2
+  const rows = Math.max(1, Math.round(markerRows))
+  const markerRow = markerTop + MARKER_CHIP.height * rows
   const upperTop = markerRow + 12
   const tickBand = 26
   const lanes = Math.max(48, safeHeight - upperTop - tickBand)
@@ -75,8 +93,9 @@ export type LiquidationChip = Readonly<{
   text: string
   left: number
   width: number
-  /** 牌带里的第几排：0 先用的下半排，1 溢出的上半排。 */
-  row: 0 | 1
+  /** 牌带里的第几排：0 是最下面那一排，往上递增。 */
+  row: number
+  /** 由总排数定：最下面一排的底永远贴 `markerRow`。 */
   top: number
   height: number
   /** 浮层与可访问名：单个命中再加一句量。 */
@@ -85,8 +104,10 @@ export type LiquidationChip = Readonly<{
 
 export type LiquidationMarkLayout = Readonly<{
   chips: readonly LiquidationChip[]
+  /** 实际用到的排数（至少 2）：牌带高度 = 这个数 × 13。 */
+  rows: number
   /**
-   * 这一窗里排不下、连牌带线一起没画的命中数。面板把它**加到** DTO 的截断数上，
+   * 牌带长到容器允许的上限还排不下、连牌带线一起没画的命中数。面板把它**加到** DTO 的截断数上，
    * 两句出口合成一个数字（「图上还有 N 次」不许有两套数）。
    */
   hidden: number
@@ -160,13 +181,17 @@ function clampLeft(centre: number, width: number, geometry: PositioningChartGeom
  * - **成簇只发生在同一市场同一方向**：牌放不下时并进下一枚，写 `×N`——那是「同一市场的同类事件
  *   发生了 N 次」；跨资产、跨方向都不并，一枚牌只说一个市场一个方向；
  * - 牌心 = 这枚牌自己那几条竖线的中点（N=1 就是那根线），**不做横向挪位**，只有贴边内收；
- * - 两排：先出现的贴下半排（`rowTops[0]`），本排放不下就往上一排，**一旦用了上一排，后面都进上一排**；
- * - 两排都放不下 → 这枚牌连它那些竖线一起不画，计入 `hidden`（与 DTO 的截断数在面板里相加）。
+ * - 排数随数据长：先出现的贴最下面一排，本排放不下就往上一排，**一旦用了上一排，后面都进上一排**
+ *   （多出来的排从车道里让，牌不压曲线；用户 2026-11-29「有多少显示多少」）；
+ * - 长到容器允许的上限还排不下 → 这枚牌连它那些竖线一起不画，计入 `hidden`（与 DTO 的裁掉数
+ *   在面板里相加）。
  */
 export function layoutLiquidationMarks(
   positioning: Extract<DashboardPositioningViewState, { state: 'available' }>,
   text: PositioningPanelText,
-  geometry: PositioningChartGeometry
+  geometry: PositioningChartGeometry,
+  /** 牌带最多几排（见 `maximumMarkerRows`）；不传 = 不封顶。 */
+  maximumRows: number = Number.POSITIVE_INFINITY
 ): LiquidationMarkLayout {
   const marks = liquidationMarks(positioning, geometry)
 
@@ -195,25 +220,28 @@ export function layoutLiquidationMarks(
     }
   }
 
-  // 二、按牌心从左到右排两排。
+  // 二、按牌心从左到右排版：本排挤了就往上，**一旦往上就不再回去**（否则会出现「上面那张比下面
+  // 那张还晚」的锯齿）。排数不封顶，放到 `maximumRows` 为止。
   drafts.sort((first, second) => first.centre - second.centre)
-  const rowEnds: (number | undefined)[] = [undefined, undefined]
-  let overflowed = false
-  const chips: LiquidationChip[] = []
+  const rowEnds: number[] = []
+  let row = 0
   let hidden = 0
+  const placed: { draft: typeof drafts[number]; left: number; row: number }[] = []
   for (const draft of drafts) {
     const left = clampLeft(draft.centre, draft.width, geometry)
-    const rows = overflowed ? ([1] as const) : ([0, 1] as const)
-    const row = rows.find(candidate => rowEnds[candidate] === undefined || left >= rowEnds[candidate]! + MARKER_CHIP.gap)
-    if (row === undefined) {
+    while (row < rowEnds.length && left < rowEnds[row]! + MARKER_CHIP.gap) row += 1
+    if (row >= maximumRows) {
       // 牌与线是一体的：丢牌就一起丢线，数量交给面板那句统一记账。
       hidden += draft.members.length
       continue
     }
     rowEnds[row] = left + draft.width
-    if (row === 1) overflowed = true
+    placed.push({ draft, left, row })
+  }
+  const rows = Math.max(MINIMUM_MARKER_ROWS, rowEnds.length)
+  const chips: LiquidationChip[] = placed.map(({ draft, left, row: chipRow }) => {
     const single = draft.members.length === 1 ? draft.members[0]! : undefined
-    chips.push({
+    return {
       key: draft.members.map(mark => mark.key).join('+'),
       marks: draft.members,
       asset: draft.asset,
@@ -221,12 +249,13 @@ export function layoutLiquidationMarks(
       text: draft.text,
       left,
       width: draft.width,
-      row,
-      top: MARKER_CHIP.rowTops[row]!,
+      row: chipRow,
+      // 最下面那排的底永远贴 `markerRow`：多出来的排是从上面长的，牌不会压到曲线上。
+      top: geometry.markerTop + (rows - 1 - chipRow) * MARKER_CHIP.height,
       height: MARKER_CHIP.height,
       // 浮层与牌同一句话，单个再加一句量；成簇时量各不相同，不编一个数出来。
       summary: single === undefined ? draft.text : `${draft.text} · ${single.volumeMultiple.toFixed(1)}×`
-    })
-  }
-  return { chips, hidden }
+    }
+  })
+  return { chips, rows, hidden }
 }

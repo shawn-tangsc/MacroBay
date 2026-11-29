@@ -79,7 +79,11 @@ export const openInterestHistoryPolicy = Object.freeze({
    */
   maximumDtoBytes: 32 * 1024,
   changeWindowsMs: Object.freeze({ h1: 3_600_000, h24: 86_400_000 }),
-  maximumLiquidationHints: 8,
+  /**
+   * **结构上限，不是显示上限**：只用来拒绝明显坏掉的超大数组（7 天窗口最多 672 根桶 × 2 方向
+   * × 2 资产 = 2688 条）。窗口里真正的天花板是 `maximumDtoBytes`，裁多少由查询按载荷算。
+   */
+  maximumLiquidationHints: 4_096,
   endpoint: 'https://fapi.binance.com/futures/data/openInterestHist',
   klinesEndpoint: 'https://fapi.binance.com/fapi/v1/klines',
   /** `openInterestHist` rejects limit > 500, so a cold start is always two requests. */
@@ -133,8 +137,11 @@ export type OpenInterestHistoryResult =
       change?: Readonly<Record<'btc' | 'eth', OpenInterestChange>>
       liquidationHints?: readonly OpenInterestLiquidationHint[]
       /**
-       * 窗口内命中总数（**截断前**）。`liquidationHints` 只带最近 8 条，卡上要靠这个数说
-       * 「还有 N 次未标出」——只给一个布尔，读者会把截断当成全部。
+       * 窗口内命中总数（**裁掉之前**）。
+       *
+       * 窗口里有多少条，`liquidationHints` 就带多少条（用户 2026-11-29）；只有在 32 KiB 的载荷
+       * 装不下时才从最旧的开始丢，差额靠这个数说「还有 N 次未标出」——只给一个布尔，读者会把
+       * 截断当成全部。
        */
       liquidationHintsTotal?: number
       liquidationHintsTruncated?: boolean
