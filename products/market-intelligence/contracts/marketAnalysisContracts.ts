@@ -56,6 +56,8 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   newsSentimentUnavailable: 'news-sentiment-unavailable',
   /** 期权偏斜这一路读不到（指数还在时也要写进缺口：两条腿不许互相顶替）。 */
   optionSkewUnavailable: 'option-skew-unavailable',
+  /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
+  optionSkewCoverageShort: 'option-skew-coverage-short',
   macroCalendarUnavailable: 'macro-calendar-unavailable',
   macroCalendarEmpty: 'macro-calendar-empty',
   macroCalendarConsensusUnavailable: 'macro-calendar-consensus-unavailable',

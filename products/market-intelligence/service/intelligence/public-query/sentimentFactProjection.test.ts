@@ -40,7 +40,7 @@ function project(input: Readonly<{ index?: FearGreedSnapshotResult; optionSkew?:
 it('projects both legs of the sentiment domain, each as its own fact', () => {
   const { facts, caveats, observations } = project({ index: greed(), optionSkew: skew() })
   expect(facts.map(fact => fact.metric)).toEqual([
-    'fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-change-5d-points'
+    'fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-coverage-days', 'option-skew-change-5d-points'
   ])
   const latest = facts.find(fact => fact.metric === 'option-skew-risk-reversal-points')
   expect(latest).toMatchObject({
@@ -51,8 +51,40 @@ it('projects both legs of the sentiment domain, each as its own fact', () => {
   })
   // 五桶端点差：105 − 97 = 8 个波动点。
   expect(facts.find(fact => fact.metric === 'option-skew-change-5d-points')?.value).toBe(8)
-  expect(caveats.size).toBe(0)
-  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 3 })
+  // 夹具只有 5 个非空日桶：覆盖率缺口是**这条用例的预期**，不是噪声。
+  expect([...caveats]).toEqual([MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort])
+  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 4 })
+})
+
+/**
+ * 覆盖率是**一条独立事实**（r48 AC-09/AC-15；Chief 2026-11-28 定：不给 `AgentFact` 加字段）：
+ * 它告诉模型「这条偏斜读数背后有多少天」，结论里说「6 天」还是「30 天」只能照这条数念。
+ */
+it('carries the skew coverage as its own fact, and names the short history', () => {
+  const { facts, caveats } = project({ index: greed(), optionSkew: skew() })
+  // 夹具 5 个非空日桶：覆盖率就是 5，不是「从 11-23 到 11-27 的 5 天跨度」凑出来的别的数。
+  const coverage = facts.find(fact => fact.metric === 'option-skew-coverage-days')
+  expect(coverage).toMatchObject({ domain: 'sentiment', subject: 'market', value: 5, unit: null, sourceId: 'deribit-options' })
+  // 覆盖率事实与读数同源同时刻：它描述的是「这一条读数背后」，不是另一次采集。
+  expect(coverage?.observedAt).toBe(dayInstant(DAY))
+  // 不足 30 天：必须自己带缺口，否则模型会把 5 天当「历史水位」来说。
+  expect(caveats.has(MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort)).toBe(true)
+})
+
+it('says nothing about coverage when the leg uses the full window, and nothing at all without a leg', () => {
+  const full = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(Date.parse(`${DAY}T00:00:00.000Z`) - index * 86_400_000).toISOString().slice(0, 10)
+    return { day, observedAt: dayInstant(day), riskReversal: 100 + index }
+  })
+  const complete = project({ index: greed(), optionSkew: skew({ points: full }) })
+  expect(complete.facts.find(fact => fact.metric === 'option-skew-coverage-days')?.value).toBe(30)
+  expect(complete.caveats.has(MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort)).toBe(false)
+
+  // 没有偏斜数据：这条事实**不出现**——不许写 0 冒充「已覆盖 0 天」。
+  for (const optionSkew of [undefined, { state: 'empty' as const }, { state: 'not-connected' as const }]) {
+    const missing = project({ index: greed(), optionSkew })
+    expect(missing.facts.some(fact => fact.metric === 'option-skew-coverage-days')).toBe(false)
+  }
 })
 
 it('omits the change fact when fewer than five day buckets exist, and never invents one', () => {
@@ -61,7 +93,8 @@ it('omits the change fact when fewer than five day buckets exist, and never inve
     { day: '2026-11-26', observedAt: dayInstant('2026-11-26'), riskReversal: 102 }
   ] })
   const { facts } = project({ index: greed(), optionSkew: short })
-  expect(facts.map(fact => fact.metric)).toEqual(['fear-greed-index', 'option-skew-risk-reversal-points'])
+  // 覆盖率照旧出（它回答「有几天」，两天也是两天）；只有「五日变化」这条不许拿两天冒充五天。
+  expect(facts.map(fact => fact.metric)).toEqual(['fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-coverage-days'])
 })
 
 it('names an unreadable skew leg as a gap instead of dropping it silently', () => {
@@ -91,9 +124,9 @@ it('keeps a stale skew reading as a fact and says it is stale', () => {
 
 it('keeps the domain usable when the index is unreadable but skew answers', () => {
   const { facts, observations } = project({ index: { state: 'unavailable', failureCode: 'fear-greed-query-unavailable' }, optionSkew: skew() })
-  expect(facts.map(fact => fact.metric)).toEqual(['option-skew-risk-reversal-points', 'option-skew-change-5d-points'])
+  expect(facts.map(fact => fact.metric)).toEqual(['option-skew-risk-reversal-points', 'option-skew-coverage-days', 'option-skew-change-5d-points'])
   // 只按指数那一条腿判域状态，就会把唯一拿得到的读数报成「不可用」。
-  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 2 })
+  expect(observations.sentiment).toMatchObject({ queryState: 'available', factCount: 3 })
 })
 
 it('reports the domain unavailable only when nothing could be read at all', () => {

@@ -37,7 +37,16 @@ export const sentimentSkewFactPolicy = Object.freeze({
   changeWindowPoints: 5,
   /** 固定身份后缀：每天读数变了要记成 changed，不是「旧的没了、新的来了」。 */
   identityLatest: 'latest',
-  identityChange: 'change-window'
+  identityChange: 'change-window',
+  /**
+   * 覆盖率事实的窗口：30 天（r48 §7「30 天窗口」）。
+   *
+   * `coverageDays` 数的是**这个窗口里有多少个非空日桶**，到 30 就是「窗口已满」——
+   * 它回答的是「够不够支撑历史水位的说法」，不是「这条序列从哪天开始」。上限封在 30，
+   * 免得一条两百天的序列报出「覆盖 200 天」这种与判据无关的数。
+   */
+  coverageWindowDays: 30,
+  identityCoverage: 'coverage'
 })
 
 export function projectSentiment(
@@ -112,6 +121,13 @@ function projectOptionSkew(
   let count = 1
   const window = leg.points.slice(0, sentimentSkewFactPolicy.changeWindowPoints)
   const oldest = window[window.length - 1]
+  // 覆盖率：窗口内有几个非空日桶（r48 AC-09/AC-15：结论里的天数必须与它相等）。
+  const coverageDays = Math.min(leg.points.length, sentimentSkewFactPolicy.coverageWindowDays)
+  facts.push(fact('sentiment', 'market', 'option-skew-coverage-days', coverageDays, null,
+    sentimentSkewFactPolicy.sourceId, latest.observedAt, asOf, 'comparable', sentimentSkewFactPolicy.identityCoverage,
+    { identityFromEventOnly: true }))
+  count += 1
+  if (coverageDays < sentimentSkewFactPolicy.coverageWindowDays) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort)
   if (window.length === sentimentSkewFactPolicy.changeWindowPoints && oldest !== undefined) {
     // 两位小数：波动点的读数本身就到小数位，多出来的位数只是浮点噪声。
     const change = Math.round((latest.riskReversal - oldest.riskReversal) * 100) / 100
