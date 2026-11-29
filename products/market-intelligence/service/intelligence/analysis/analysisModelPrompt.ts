@@ -71,7 +71,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     JSON.stringify(analysisPromptSchemaExample()),
     TOP_LEVEL_SIBLING_RULE,
     /**
-     * 正文里每个百分数都必须逐字来自输入（2026-11-28 那批 `policy-probability-not-in-snapshot` 的根因）：
+     * 正文里每个百分数都必须逐字来自输入（2026-11-28 那批「结论里的百分数在快照里找不到出处」的根因）：
      * 校验器逐个数查出处，而提示词从来没讲过这条——模型写「净流出 1.8 亿（占比 −2.3%）」这种
      * 自己算出来的比例，就整份被拒。这里说的是要求，不是句式：需要表达比例时引用事实原值。
      */

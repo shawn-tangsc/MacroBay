@@ -240,7 +240,27 @@ describe('analysisOutputValidator', () => {
 
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
+    })
+  })
+
+  it('lands an untraced number in the conclusion on one code and in a scenario on the other', () => {
+    // 两条不许再混成同一个判定：一条管 conclusion 散文，一条管其余段落。
+    const conclusionOnly = frozenSnapshot()
+    conclusionOnly.facts = [...conclusionOnly.facts, policyProbabilityFact()]
+    const inConclusion = validOutput()
+    inConclusion.conclusion.macro = '政策与市场定价：市场定价 71%，还有一处 43% 没有出处，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(inConclusion), conclusionOnly)).toMatchObject({
+      ok: false, detail: 'conclusion-percentage-not-in-snapshot'
+    })
+
+    const scenarioOnly = frozenSnapshot()
+    scenarioOnly.facts = [...scenarioOnly.facts, policyProbabilityFact()]
+    const inScenario = validOutput()
+    inScenario.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
+    inScenario.scenarios[0]!.baseCase = '若资金费率回到 0.43%，则……'
+    expect(validateAnalysisModelOutput(JSON.stringify(inScenario), scenarioOnly)).toMatchObject({
+      ok: false, detail: 'prose-number-not-in-snapshot'
     })
   })
 
@@ -258,7 +278,7 @@ describe('analysisOutputValidator', () => {
     fabricated.conclusion.macro = '政策与市场定价：市场定价 70%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -278,7 +298,7 @@ describe('analysisOutputValidator', () => {
     dropped.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 2.75%。'
     expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -295,7 +315,7 @@ describe('analysisOutputValidator', () => {
     fabricated.conclusion.macro = '政策与市场定价：市场定价 75%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -322,7 +342,7 @@ describe('analysisOutputValidator', () => {
     adjacent.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；持仓 24 小时变化 -0.34%。'
     expect(validateAnalysisModelOutput(JSON.stringify(adjacent), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
 
     // 两个集合里都没有的百分数，照样拒。
@@ -330,7 +350,7 @@ describe('analysisOutputValidator', () => {
     invented.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；ETF 净流出 12.34%。'
     expect(validateAnalysisModelOutput(JSON.stringify(invented), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -348,7 +368,7 @@ describe('analysisOutputValidator', () => {
       bad.conclusion.macro = `政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；变化 ${invented}。`
       expect(validateAnalysisModelOutput(JSON.stringify(bad), snapshot), invented).toEqual({
         ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-        rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+        rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
       })
     }
   })
@@ -361,7 +381,7 @@ describe('analysisOutputValidator', () => {
     output.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；持仓 24 小时变化 -0.84%。'
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
