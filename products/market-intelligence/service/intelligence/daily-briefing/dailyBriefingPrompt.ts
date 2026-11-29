@@ -7,6 +7,7 @@ import {
   formatPercentDisplay
 } from './dailyBriefingFactDisplay'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'
+import { briefYieldTerms } from './dailyBriefingConclusionWording'
 import { tradingDayDateHints } from './dailyBriefingTradingDayFacts'
 
 /**
@@ -232,6 +233,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         '- Price targets, buy/sell advice and invented probabilities are rejected: no 目标价/目标位/上看/下看/止损/止盈, no price target/target price/stop loss/take profit, no 建议买入/卖出/加仓/减仓, no "70% 概率". Directional predictions and conditionals ("若 ... 则 ..." / "if ... then ...") are required instead.',
         `- Numbers: quote the FACTS \`display\` field exactly. Percentages keep two decimals; Chinese USD uses 亿/万美元; English USD uses $B/$M; never write a raw 9-digit amount, a percentage with more than two decimals, or mix billion/million with 亿. Example: ETF net flow ${example.flow}; BTC 24h -0.83%.`,
         `- Trading-day readings: a data fact whose \`sessionDate\` is not null is that session's reading, never this issue's day. Wherever you quote its number, name the same date in the same field. Use ${example.priorSession} only when \`previousSession\` is true; when it is false name the date alone (11-25 收盘 / the 11-25 close) and never 上一交易日 or yesterday. On a weekend or a market holiday it is never 今日/当日/today. A fact whose \`sessionDate\` is null is this issue's own reading; do not add a date to it.`,
+        `- The curve is read off two tenors only: ${briefYieldTerms.join(' / ')}. Never name 3M, 5Y or 30Y: the path shift and the 10Y−2Y spread need exactly these two, and a tenor in the middle makes "which segment moved this time" unanswerable.`,
         `- Never state a streak you counted yourself, anywhere in the prose: "连续第八个交易日", "连跌三天", "eighth straight session", "consecutive 3 days". No FACTS field carries that count, and a spelled-out count sits outside the numeric whitelist, so it reads as verified when nothing verifies it. Name the session and the amounts instead — for example ${example.priorSession}, ${example.flow}. A streak may come back only when the data layer carries it as a field.`,
         `- If today’s facts changed the read, write the market action that changed it: "${example.reversal}". Name the move and the flow or number that reversed it. Never write "the view flipped during the window", "most calls", or a clock time.`,
         '- confirmed/refuted describe market outcomes, not an analyst scorecard: each entry names the earlier read and the fact plus number that confirmed or contradicted it. They are rendered as one short "basis held / basis was overturned" line, so keep each entry to a clause, not a paragraph, and leave them empty when the earlier read is not worth mentioning; never pad them with a chronology of views. coreTension is the live contradiction a trader must price now, not a summary of the lede. whatWouldChange is the single clearest observable threshold with a display number, and it must not repeat a counterEvidence entry.',

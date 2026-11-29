@@ -10,6 +10,14 @@
  * 条数、证据条数，以及方向芯片那一句的 48 字（它是 chip，不是正文）。
  */
 export const maximumEvidenceRefs = 8
+
+/**
+ * 日报正文只读这两条期限（用户 2026-11-30 定，闭集）。
+ *
+ * 理由：路径换档与 10Y−2Y 价差都要这两条；5Y 夹在中间会让「这次换档是哪一段在动」说不清。
+ * 3M、5Y、30Y 出现在正文里就是错——所以这是一个**闭集**，多一条即红（见用例）。
+ */
+export const briefYieldTerms = Object.freeze(['2Y', '10Y'] as const)
 export const maximumConditions = 3
 export const maximumCounterEvidence = 3
 export const maximumWatchItems = 4

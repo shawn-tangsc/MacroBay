@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { BriefingPriorConclusion, DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
 import { buildDailyBriefingPrompt, buildDailyBriefingSelectionPrompt } from './dailyBriefingPrompt'
+import { briefYieldTerms } from './dailyBriefingConclusionWording'
 
 const document = (): DailyBriefingDocument => ({
   schemaVersion: 1,
@@ -363,3 +364,9 @@ function promptText(locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
     .map((message) => message.content)
     .join('\n')
 }
+
+describe('期限闭集：只有 2Y 与 10Y（用户 2026-11-30）', () => {
+  it('多一条即红：闭集就是这两条，5Y 这类夹在中间的期限不许进来', () => {
+    expect([...briefYieldTerms]).toEqual(['2Y', '10Y'])
+  })
+})
