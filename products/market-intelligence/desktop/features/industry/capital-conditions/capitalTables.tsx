@@ -61,7 +61,7 @@ export type CapitalTableText = Readonly<{
   /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
   rowSourceLinkAria: string
   /** 盘中那一行的行名：`{day}` 是哪天（例如「11-29 盘中」）。 */
-  liveRowName: string
+  todayRowName: string
 }>
 
 /**
@@ -96,9 +96,9 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
    */
   const series = state?.stablecoinSeries
   /** 盘中总供给（已格式化）；源端拿不到就没有，那一行整条不画。 */
-  const liveTotalUsd = state?.liveTotalUsd
+  const todayTotalUsd = state?.todayTotalUsd
   /** 盘中数属于哪一天：采集时刻的 UTC 日（读者看到的「今天」就是它）。 */
-  const liveDay = state?.observedAt.slice(0, 10)
+  const todayDay = state?.observedAt.slice(0, 10)
   const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
   const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
   const column = (days: 1 | 7 | 30): React.ReactElement => {
@@ -184,12 +184,12 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
       {/* 盘中那一行（用户 2026-11-29：「流入了 1314.4M」对不上总供给，就是因为今天的绝对数没露出来）：
           行名带日期，中间三列**合并留空**（那三格是「不适用」，不是「没有」——本表的 `—` 已经有
           「源未启用＝确实没有」的意思，不借它），值进总供给列，与上面那格上下对齐、直接可比。 */}
-      {liveTotalUsd === undefined || liveDay === undefined
+      {todayTotalUsd === undefined || todayDay === undefined
         ? null
         : <tr data-live-row>
-          <th scope="row">{format(text.liveRowName, { day: liveDay.slice(5) })}</th>
+          <th scope="row">{format(text.todayRowName, { day: todayDay.slice(5) })}</th>
           <td colSpan={3} className="mi-capital-conditions__live-gap" aria-hidden="true" />
-          <td className="mi-capital-conditions__stable-supply" data-live-supply>{liveTotalUsd}</td>
+          <td className="mi-capital-conditions__stable-supply" data-live-supply>{todayTotalUsd}</td>
         </tr>}
     </tbody>
   </table>

@@ -287,15 +287,15 @@ describe('capital conditions current state store', () => {
   it('does not treat a live-total-only move as a change', async () => {
     const storage = createInMemoryCapitalConditionsStateStorage()
     const store = createCapitalConditionsCurrentStateStore({ storage })
-    await expect(store.recordSuccess({ snapshot: { ...snapshot, liveTotalUsd: 100 }, verifiedAt: '2026-11-28T05:00:00.000Z' }))
+    await expect(store.recordSuccess({ snapshot: { ...snapshot, todayTotalUsd: 100 }, verifiedAt: '2026-11-28T05:00:00.000Z' }))
       .resolves.toEqual({ state: 'updated' })
-    await expect(store.recordSuccess({ snapshot: { ...snapshot, liveTotalUsd: 250 }, verifiedAt: '2026-11-28T05:10:00.000Z' }))
+    await expect(store.recordSuccess({ snapshot: { ...snapshot, todayTotalUsd: 250 }, verifiedAt: '2026-11-28T05:10:00.000Z' }))
       .resolves.toEqual({ state: 'unchanged' })
     // 判据看计数器：没有发生「替换」（= 不会发通知），这一轮记的是「没写」。
     // 历史仍然每轮留一个点（那是给截止查询用的时间序列，和「数据变没变」是两件事）。
     expect(await store.readHealth()).toMatchObject({ snapshotReplaceCount: 1, snapshotNoWriteCount: 1 })
     // 最新那份快照仍然带着最新的盘中数（读者看得到今天）。
-    expect(await store.read()).toMatchObject({ snapshot: { liveTotalUsd: 250 } })
+    expect(await store.read()).toMatchObject({ snapshot: { todayTotalUsd: 250 } })
   })
 
   it('records no basis switch on a fresh install: there is no old basis to compare against', async () => {

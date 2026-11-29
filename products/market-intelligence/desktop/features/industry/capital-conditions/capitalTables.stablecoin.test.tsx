@@ -91,7 +91,7 @@ describe('the stablecoin table shows the settled series', () => {
 
   it('gives the intraday total its own row, so it can be compared without hovering', () => {
     // 用户 2026-11-29：流入了 1314.4M、总供给却是少的那一天，就是因为今天的绝对数没露出来。
-    const markup = stableTable({ ...stateWith([1, 7, 30]), liveTotalUsd: '$282.9B' })
+    const markup = stableTable({ ...stateWith([1, 7, 30]), todayTotalUsd: '$282.9B' })
     const row = /<tr data-live-row="true">([\s\S]*?)<\/tr>/.exec(markup)?.[1] ?? ''
     // 行名带日期（11-25 是夹具的采集日）。
     expect(row).toContain('11-25 盘中')

@@ -60,7 +60,7 @@ export function createCapitalConditionsSnapshotQueryService(deps: {
             verifiedAt: snapshot.verifiedAt,
             currentUsd: snapshot.coreCurrentUsd,
             // 盘中总供给（读者要看「今天」）。它不参与结算口径与变更判断，拿不到就缺席。
-            ...(snapshot.liveTotalUsd === undefined ? {} : { liveTotalUsd: snapshot.liveTotalUsd }),
+            ...(snapshot.todayTotalUsd === undefined ? {} : { todayTotalUsd: snapshot.todayTotalUsd }),
             // 窗口不足就**缺席**：缺席在界面上的意思是「暂时读不到」，不是 0。
             ...(snapshot.change1dUsd === undefined ? {} : { change1dUsd: snapshot.change1dUsd }),
             ...(snapshot.change1dPercent === undefined ? {} : { change1dPercent: snapshot.change1dPercent }),

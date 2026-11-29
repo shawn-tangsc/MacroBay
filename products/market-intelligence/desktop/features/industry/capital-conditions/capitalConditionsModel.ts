@@ -173,14 +173,7 @@ export type DashboardCapitalConditionsState =
        * **今日盘中**总供给（用户 2026-11-28：「只要数据能拿到，就显示」）。已格式化；源端给不出合规的
        * 数时缺席——缺席就是「暂时拿不到」，不补 0，也不拿已结算的另三个数去凑。
        */
-      liveTotalUsd?: string
-      /**
-       * 盘中总供给相对**最后一个已结算日**的变化（已格式化，带符号）。
-       *
-       * 读者要的是「现在比昨天贵了多少」：盘中数单独摆一行，没有对比就只剩一个孤零零的数。
-       * 只用于显示——盘中数**不参与**「数据是否变化」的判断（否则每 10 分钟弹一次通知）。
-       */
-      liveChangePercent?: string
+      todayTotalUsd?: string
       /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
       stablecoinSeries?: DashboardStablecoinSeries
       /** 老字段：窗口不足时缺席；卡片已改读 `stablecoinSeries`。 */
@@ -215,21 +208,16 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     const change30dPercent = formatPercent(core.change30dPercent)
     // 窗口不足时那几项缺席：缺席就是「暂时读不到」，不填 0，也不因此判整卡不可用。
     if (!currentUsd) return { state: 'unavailable', reason: 'value-unformattable' }
-    const liveTotalUsd = core.liveTotalUsd === undefined ? undefined : formatUsd(core.liveTotalUsd, false)
-    // 分母是最后一个**已结算**日的总供给（`currentUsd`）；分母为 0 或非显示值时不出这一句。
-    const liveChangePercent = core.liveTotalUsd === undefined || !(core.currentUsd > 0)
-      ? undefined
-      : formatPercent(((core.liveTotalUsd - core.currentUsd) / core.currentUsd) * 100)
+    const todayTotalUsd = core.todayTotalUsd === undefined ? undefined : formatUsd(core.todayTotalUsd, false)
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
     // 「昨日结算」只有一个数：行内百分比与图上那根今日柱都读 `currentUsd`（界面设计 2026-11-28 卡口）。
-    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.liveTotalUsd, core.currentUsd)
+    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.todayTotalUsd, core.currentUsd)
     const stablecoinSeries = projectStablecoinSeries({ ...core, ...(dailyFlows ? { dailyFlows } : {}) })
     return {
       state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
       currentUsd,
-      ...(liveTotalUsd === undefined ? {} : { liveTotalUsd }),
-      ...(liveChangePercent === undefined ? {} : { liveChangePercent }),
+      ...(todayTotalUsd === undefined ? {} : { todayTotalUsd }),
       ...(change1dUsd === undefined ? {} : { change1dUsd }),
       ...(change1dPercent === undefined ? {} : { change1dPercent }),
       ...(change7dUsd === undefined ? {} : { change7dUsd }),
@@ -248,7 +236,7 @@ function isAvailable(value: unknown, asOf: string): value is {
     observedAt: string
     verifiedAt: string
     currentUsd: number
-    liveTotalUsd?: number
+    todayTotalUsd?: number
     change1dUsd?: number
     change1dPercent?: number
     change7dUsd?: number
@@ -264,11 +252,11 @@ function isAvailable(value: unknown, asOf: string): value is {
   if (value.state !== 'available' || value.asOf !== asOf || value.conclusion !== 'partial' && value.conclusion !== 'unavailable') return false
   const core = value.coreStablecoins
   // 底子三项必到；六个窗口字段各自可缺席（缺席 = 窗口天数不够）；键集只认这十项。
-  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'liveTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'todayTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
   if (!isRecordWithAllowedKeys(core, allowedCoreKeys) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
   if (!isDisplayNumber(core.currentUsd)) return false
   // 盘中总供给：缺席可以（拿不到），给了就必须是个能显示的正数。
-  if (core.liveTotalUsd !== undefined && (!isDisplayNumber(core.liveTotalUsd) || core.liveTotalUsd <= 0)) return false
+  if (core.todayTotalUsd !== undefined && (!isDisplayNumber(core.todayTotalUsd) || core.todayTotalUsd <= 0)) return false
   const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
   return windowKeys.every((key) => core[key] === undefined || isDisplayNumber(core[key]))
 }
@@ -311,7 +299,7 @@ function projectFlowHistory(
   stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined,
   etf: DashboardEtfReading,
   asOf: string,
-  liveTotalUsd?: number,
+  todayTotalUsd?: number,
   /** 已结算总供给（`core.currentUsd`）：今日盘中净流的**唯一**基准，与行内百分比同一个分母。 */
   settledTotalUsd?: number
 ): DashboardFlowHistory | 'unavailable' {
@@ -338,9 +326,9 @@ function projectFlowHistory(
    */
   const settledLast = stablecoinHistory.at(-1)
   const settledBase = isDisplayNumber(settledTotalUsd) ? settledTotalUsd : undefined
-  const liveFlowUsd = liveTotalUsd !== undefined && settledLast !== undefined && settledLast.tradingDate < today &&
-    isDisplayNumber(liveTotalUsd) && settledBase !== undefined && settledBase > 0
-    ? liveTotalUsd - settledBase
+  const liveFlowUsd = todayTotalUsd !== undefined && settledLast !== undefined && settledLast.tradingDate < today &&
+    isDisplayNumber(todayTotalUsd) && settledBase !== undefined && settledBase > 0
+    ? todayTotalUsd - settledBase
     : undefined
   /**
    * 盘中那一格**不占**已结算的 7 个名额（2026-11-28 修：原来今天挤进来、把 11-21 顶掉，
@@ -413,7 +401,7 @@ export function etfChipAnalysisOf(read: ModuleSignalAnalysisRead | ModuleSignalR
 function numbersOutsideDisplayPolicy(value: unknown): boolean {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   const core = value.coreStablecoins
-  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'liveTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'todayTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
   if (!isRecordWithAllowedKeys(core, allowedCoreKeys)) return false
   const numeric = ['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
   return numeric.every((key) => typeof core[key] === 'number') && numeric.some((key) => !isDisplayNumber(core[key]))

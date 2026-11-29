@@ -22,22 +22,15 @@ export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: nu
 
 /**
  * 快照的数值部分由 `snapshotFromStablecoinSeries` 派生（窗口不足的字段缺席），这里加上序列本身，
- * 以及**盘中**总供给（`liveTotalUsd`：只给「今日盘中」那一行显示，不参与结算与变更判断）。
+ * 以及**序列里今天那一格**的总供给（`todayTotalUsd`，只给「今天」那一行显示；不参与结算与变更判断）。
  */
 export type StablecoinCapitalSnapshot = Readonly<StablecoinSeriesSnapshot & {
   dailyFlows?: readonly StablecoinDailyFlow[]
-  liveTotalUsd?: number
+  todayTotalUsd?: number
 }>
 
 export type StablecoinCapitalParseResult =
-  /**
-   * `liveTotalUsd` 是**盘中**总供给（源端每个资产的 `circulating.peggedUSD` 求和），只供「今日盘中」
-   * 那一行显示（用户 2026-11-28：「只要数据能拿到，就显示」）。它**不参与**「数据是否变化」的判断，
-   * 也不进「7 根柱 = 7D」那条不变式——那两个数只认已结算的逐日序列。
-   *
-   * 任何一个资产报不出合规的数就**整条不给**：拿部分和冒充总数，等于又造一个和官网对不上的数。
-   */
-  | Readonly<{ state: 'available'; liveTotalUsd?: number }>
+  | Readonly<{ state: 'available' }>
   | Readonly<{ state: 'unavailable'; failureCode: typeof coreStablecoinIdentityPolicy.unavailableFailureCode }>
 
 export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapitalParseResult {
@@ -50,10 +43,39 @@ export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapi
     })
     // 身份不对（少一只、重复、换锚、换符号）就是另一个源，判这一版不可用。
     if (!core.every(Boolean)) return unavailable()
-    const liveTotalUsd = sumLiveUsd(assets)
-    return Object.freeze({ state: 'available' as const, ...(liveTotalUsd === undefined ? {} : { liveTotalUsd }) })
+    return Object.freeze({ state: 'available' as const })
   } catch {
     return unavailable()
+  }
+}
+
+/**
+ * 逐日序列里**今天那一格**的总供给（用户 2026-11-29 定，方案 2）。
+ *
+ * 为什么不在别处另算：这张卡的三格、总供给、图上每根柱都来自这一条序列；「今天」也必须取同一条，
+ * 否则两个口径一减就会凭空多出十几亿（2026-11-29 真机上出现过的错：资产列表合计 − 序列 = 假流入）。
+ *
+ * 序列里**没有今天这一格**（源方当天还没发布）时返回 `undefined`——那一行整行不画，
+ * 不拿估算、不拿别的口径顶。今天这一格存在但数值不合规同样返回 `undefined`。
+ */
+export function parseStablecoinTodayTotal(payload: unknown, now: string): number | undefined {
+  try {
+    if (!isCanonicalUtcMillis(now) || !Array.isArray(payload)) return undefined
+    const currentDay = now.slice(0, 10)
+    for (const value of payload) {
+      const record = safeRecord(value)
+      const date = record && readValue(record, 'date')
+      const totals = record && safeRecord(readValue(record, 'totalCirculatingUSD'))
+      const total = totals && readValue(totals, coreStablecoinIdentityFields.usdField)
+      if (typeof date !== 'string' || !/^\d+$/.test(date)) continue
+      const instant = Number(date) * 1_000
+      if (!Number.isSafeInteger(instant / 1_000)) continue
+      if (new Date(instant).toISOString().slice(0, 10) !== currentDay) continue
+      return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : undefined
+    }
+    return undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -112,28 +134,6 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
   }
 }
 
-/**
- * 盘中总供给：**美元锚**稳定币（`pegType === 'peggedUSD'`）的 `circulating.peggedUSD` 之和。
- *
- * 两件不许混的事：
- * 1. **只算美元锚**。清单里还有 peggedEUR / peggedJPY 这类，它们的 `circulating.peggedUSD` 本来就不存在；
- *    把它们算进「全有才算」，整条会被一个欧元币卡成「拿不到」（真机上第一次就是这么空的）。
- * 2. **美元锚那批全有才算**。任何一个没有合规的数就返回 undefined——「拿不到」不许变成「少算了一部分的总数」。
- */
-function sumLiveUsd(assets: readonly Record<string, unknown>[]): number | undefined {
-  let total = 0
-  let counted = 0
-  for (const asset of assets) {
-    if (readValue(asset, 'pegType') !== coreStablecoinIdentityPolicy.usdPegType) continue
-    const circulating = safeRecord(readValue(asset, 'circulating'))
-    const usd = circulating === undefined ? undefined : readValue(circulating, coreStablecoinIdentityFields.usdField)
-    if (typeof usd !== 'number' || !Number.isFinite(usd) || usd < 0) return undefined
-    total += usd
-    counted += 1
-    if (!Number.isFinite(total) || total > Number.MAX_SAFE_INTEGER) return undefined
-  }
-  return counted > 0 && total > 0 ? total : undefined
-}
 
 function readAssets(payload: unknown): readonly Record<string, unknown>[] | undefined {
   const body = safeRecord(payload)

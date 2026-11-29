@@ -303,12 +303,12 @@ describe('registerIntelligencePublicQueryIpc', () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
     const core = { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }
-    const expected = { state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }, coreStablecoins: { ...core, liveTotalUsd: 315 }, conclusion: 'partial' as const }
+    const expected = { state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }, coreStablecoins: { ...core, todayTotalUsd: 315 }, conclusion: 'partial' as const }
     mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
 
     // 0 不是「没有」，是坏数据：整条判不可用，不许把 0 当盘中总供给放出去。
-    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({ ...expected, coreStablecoins: { ...core, liveTotalUsd: 0 } } as never)
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({ ...expected, coreStablecoins: { ...core, todayTotalUsd: 0 } } as never)
     const rejected = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })
     expect(rejected).toMatchObject({ state: 'unavailable' })
   })

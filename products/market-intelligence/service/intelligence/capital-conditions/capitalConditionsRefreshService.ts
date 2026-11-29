@@ -1,5 +1,5 @@
 import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
-import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, type StablecoinCapitalSnapshot } from './stablecoinCapitalParser'
+import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, parseStablecoinTodayTotal, type StablecoinCapitalSnapshot } from './stablecoinCapitalParser'
 import type { CapitalConditionsCurrentStateStore } from './stablecoinCapitalCurrentStateStore'
 
 export type CapitalConditionsRefreshResult = Readonly<{ state: 'updated' | 'unchanged' | 'unavailable' }>
@@ -69,18 +69,21 @@ async function requestAndParse(deps: {
     }
     const parsed = parseStablecoinCapitalSnapshot(response.payload)
     if (parsed.state !== 'available') return undefined
-    // 盘中总供给随这一路 payload 一起带出来（同一个响应，不多一次请求）；拿不到就缺席。
-    const live = parsed.liveTotalUsd === undefined ? {} : { liveTotalUsd: parsed.liveTotalUsd }
     // 没有逐日序列就构造不出这一版读数：宁可这一轮不可用，也不拿源端的 circulating / prev* 顶。
     if (!deps.http.requestStablecoinHistoryPayload) return undefined
     const history = await deps.http.requestStablecoinHistoryPayload()
     if (history.state === 'unavailable') return Object.freeze({ state: 'transport-unavailable' as const, bodyTooLarge: history.reason === 'response-body-too-large' })
     const dailyFlows = parseStablecoinDailyHistory(history.payload, now)
+    // 「今天」那一格来自**同一条序列**（用户 2026-11-29 方案 2）：源方当天没发布就没有，不另算。
+    const todayTotalUsd = parseStablecoinTodayTotal(history.payload, now)
     if (!dailyFlows) return undefined
     // 总供给与三格**全部**由这条序列派生（用户 2026-11-25/26）：源端的 circulating 与三个 prev 字段一个都不用。
     const derived = snapshotFromStablecoinSeries(dailyFlows)
     if (!derived) return undefined
-    return Object.freeze({ state: 'available' as const, snapshot: Object.freeze({ ...derived, ...live, dailyFlows }) })
+    return Object.freeze({
+      state: 'available' as const,
+      snapshot: Object.freeze({ ...derived, ...(todayTotalUsd === undefined ? {} : { todayTotalUsd }), dailyFlows })
+    })
   } catch {
     return undefined
   }

@@ -1,43 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory } from './stablecoinCapitalParser'
+import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, parseStablecoinTodayTotal } from './stablecoinCapitalParser'
 
 describe('parseStablecoinCapitalSnapshot', () => {
   it('verifies the core identity; the settled numbers still come only from the series', () => {
-    // 用户 2026-11-25/26：已结算的总供给与三格全部由逐日序列派生，这一层不参与。
-    // 2026-11-28 起多读一样东西：盘中总供给（`circulating.peggedUSD` 求和），供「今日盘中」那一行用。
-    // 源端的 prev* 锚点仍然一个都不读——改它们不影响任何面。
-    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available', liveTotalUsd: 315 })
+    // 用户 2026-11-25/26：总供给与三格全部由逐日序列派生，这一层只认身份、不读任何数字
+    // （用户 2026-11-29 又明确：「今天那一格」也取自同一条序列，所以这里更不该读数字）。
+    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available' })
     const absurd = validPayload()
     const first = absurd.peggedAssets[0] as Record<string, unknown>
     first.circulating = { peggedUSD: -1 }
     first.circulatingPrevDay = { peggedUSD: 1e15 }
     first.circulatingPrevWeek = { peggedUSD: 1e15 }
     first.circulatingPrevMonth = { peggedUSD: 1e15 }
-    // 盘中总供给读不出合规的数就不给（不是 0、也不是「部分和」）：`-1` 这类值让整条缺席。
     expect(parseStablecoinCapitalSnapshot(absurd)).toEqual({ state: 'available' })
   })
 
-  it('counts only USD-pegged assets: a euro stablecoin has no peggedUSD and must not blank the total', () => {
-    // 真实响应里混着 peggedEUR / peggedJPY 等非美元稳定币，它们的 `circulating.peggedUSD` 本来就不存在。
-    // 「全有才算」只对**美元锚**那批成立——否则整条会被一个欧元币卡成「拿不到」（真机上就是这么翻的车）。
-    const payload = validPayload()
-    ;(payload.peggedAssets as unknown[]).push({
-      id: '5', symbol: 'EURC', pegType: 'peggedEUR', pegMechanism: 'fiat-backed', circulating: { peggedEUR: 9_999 }
-    })
-    expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'available', liveTotalUsd: 315 })
-  })
 
-  it('sums today’s live supply over every pegged asset, and refuses half a sum', () => {
-    // 用户 2026-11-28：「只要数据能拿到，就显示」。任何一个资产报不出数就整条不显示——
-    // 拿部分和冒充总数，就是又造一个和官网对不上的数。
-    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available', liveTotalUsd: 315 })
-    const partial = validPayload()
-    ;(partial.peggedAssets as unknown[]).push({
-      id: '4', symbol: 'BROKEN', pegType: 'peggedUSD', pegMechanism: 'fiat-backed', circulating: {}
-    })
-    expect(parseStablecoinCapitalSnapshot(partial)).toEqual({ state: 'available' })
-  })
 
   it.each([
     ['missing core entry', { peggedAssets: [usdt()] }],
@@ -74,6 +53,23 @@ describe('parseStablecoinCapitalSnapshot', () => {
     expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-30', netFlowUsd: 1, totalUsd: 131 })
     expect(result?.some((row) => row.netFlowUsd === 0)).toBe(false)
     expect(JSON.stringify(result)).not.toMatch(/totalCirculating|peggedUSD|source/i)
+  })
+
+  /**
+   * 「今天那一格」只能取自**同一条序列**（用户 2026-11-29，方案 2）。没有就返回 undefined，
+   * 界面整行不画——不拿别的口径的合计顶上（那正是 11-29 真机上凭空多出十几亿的来源）。
+   */
+  it('reads today’s total from the same series, and gives nothing when the day is not published', () => {
+    const now = '2026-11-29T05:00:00.000Z'
+    const today = [{ date: String(Date.parse('2026-11-29T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: 282_000_000_000 } }]
+    expect(parseStablecoinTodayTotal(today, now)).toBe(282_000_000_000)
+    // 序列里没有今天这一格（源方当天还没发布）：undefined，不是 0。
+    const yesterdayOnly = [{ date: String(Date.parse('2026-11-28T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: 281_000_000_000 } }]
+    expect(parseStablecoinTodayTotal(yesterdayOnly, now)).toBeUndefined()
+    // 今天这一格数值不合规：同样 undefined，不拿它顶上。
+    const broken = [{ date: String(Date.parse('2026-11-29T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: -1 } }]
+    expect(parseStablecoinTodayTotal(broken, now)).toBeUndefined()
+    expect(parseStablecoinTodayTotal('not-an-array', now)).toBeUndefined()
   })
 
   it('projects official daily history rows with additional source-only fields', () => {

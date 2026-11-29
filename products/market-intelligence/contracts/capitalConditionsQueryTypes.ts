@@ -56,7 +56,7 @@ export type CapitalConditionsSnapshotResult =
          * 只给「今日盘中」那一行显示；不参与 `change*` 的派生，也不参与「数据是否变化」的判断。
          * 缺席 = 拿不到（某个资产报不出数），不是 0。
          */
-        liveTotalUsd?: number
+        todayTotalUsd?: number
         change1dUsd?: number
         change1dPercent?: number
         change7dUsd?: number

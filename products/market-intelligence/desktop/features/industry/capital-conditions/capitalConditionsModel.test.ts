@@ -51,12 +51,12 @@ describe('dashboard capital conditions model', () => {
       },
       conclusion: 'partial' as const
     }
-    const withLive = projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, liveTotalUsd: 282_905_137_397 } }, asOf)
-    expect(withLive).toMatchObject({ state: 'available', liveTotalUsd: '$282.9B' })
+    const withLive = projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, todayTotalUsd: 282_905_137_397 } }, asOf)
+    expect(withLive).toMatchObject({ state: 'available', todayTotalUsd: '$282.9B' })
 
     // 拿不到就是缺席（不补 0）；0 与负数判整条形状不符，不许当成「今天的总数」显示出去。
-    expect(projectDashboardCapitalConditionsSnapshot(base, asOf)).not.toHaveProperty('liveTotalUsd')
-    expect(projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, liveTotalUsd: 0 } }, asOf))
+    expect(projectDashboardCapitalConditionsSnapshot(base, asOf)).not.toHaveProperty('todayTotalUsd')
+    expect(projectDashboardCapitalConditionsSnapshot({ ...base, coreStablecoins: { ...base.coreStablecoins, todayTotalUsd: 0 } }, asOf))
       .toMatchObject({ state: 'unavailable' })
   })
 
@@ -225,35 +225,7 @@ describe('dashboard capital conditions model', () => {
    * 两句都落在这一笔：行内那格带「较昨日结算」的百分比；图上今天这一格画一根**盘中柱**
    * （`live: true`，样式由图上换、不是第四条序列）。两者都必须只在今天**没有已结算读数**时出现。
    */
-  it('compares the intraday total with the last settled day and says so by number', () => {
-    const result = projectDashboardCapitalConditionsSnapshot({
-      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
-      coreStablecoins: {
-        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
-        currentUsd: 100_000_000_000, liveTotalUsd: 100_300_000_000,
-        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
-        dailyFlows: stablecoinRows()
-      }
-    }, asOf)
-    if (result.state !== 'available') throw new Error('expected safe state')
-    // 分母是最后一个已结算日的总供给：+$300M / $100B = +0.30%。
-    expect(result.liveChangePercent).toBe('+0.30%')
-  })
 
-  it('keeps the intraday comparison absent when there is no settled base to compare against', () => {
-    const result = projectDashboardCapitalConditionsSnapshot({
-      state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
-      coreStablecoins: {
-        observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
-        currentUsd: 0, liveTotalUsd: 100_300_000_000,
-        change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
-        dailyFlows: stablecoinRows()
-      }
-    }, asOf)
-    if (result.state !== 'available') throw new Error('expected safe state')
-    // 分母为 0：不出这一句（不写 0%、不写「—」）。
-    expect(result).not.toHaveProperty('liveChangePercent')
-  })
 
   /**
    * 「昨日结算」只能有一个数（界面设计 2026-11-28 卡口，Chief 派 A 方案）。
@@ -266,14 +238,14 @@ describe('dashboard capital conditions model', () => {
     const rows = stablecoinRows()
     const last = rows.at(-1)!
     const currentUsd = 100_000_000_000
-    const liveTotalUsd = currentUsd + 300_000_000
+    const todayTotalUsd = currentUsd + 300_000_000
     // 反证用的那个「另一个数」：序列末日总供给，与 currentUsd 不等。
     expect(last.totalUsd).not.toBe(currentUsd)
     const result = projectDashboardCapitalConditionsSnapshot({
       state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
       coreStablecoins: {
         observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
-        currentUsd, liveTotalUsd,
+        currentUsd, todayTotalUsd,
         change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
         dailyFlows: rows
       }
@@ -282,11 +254,9 @@ describe('dashboard capital conditions model', () => {
     const history = result.flowHistory
     if (history?.state !== 'available') throw new Error('expected a readable flow history')
     const today = history.rows.at(-1)!
-    // 行内：+300M ÷ 100B = +0.30%。
-    expect(result.liveChangePercent).toBe('+0.30%')
-    // 图上的今日柱必须用**同一个**分母：+300M；不是 liveTotal − 序列末日总供给。
+    // 图上的今日柱必须用**同一个**分母：+300M；不是 todayTotal − 序列末日总供给。
     expect(today).toEqual({ tradingDate: '2026-08-18', funds: 300_000_000, live: true })
-    expect(today.funds).not.toBe(liveTotalUsd - last.totalUsd)
+    expect(today.funds).not.toBe(todayTotalUsd - last.totalUsd)
   })
 
   it('draws today as an intraday bar, marked as not final', () => {
@@ -296,7 +266,7 @@ describe('dashboard capital conditions model', () => {
       state: 'available', asOf, conclusion: 'partial', etf: etfSnapshot(),
       coreStablecoins: {
         observedAt: '2026-08-18T07:00:00.000Z', verifiedAt: '2026-08-18T07:30:00.000Z',
-        currentUsd: last.totalUsd, liveTotalUsd: last.totalUsd + 500_000_000,
+        currentUsd: last.totalUsd, todayTotalUsd: last.totalUsd + 500_000_000,
         change1dUsd: 0, change1dPercent: 0, change7dUsd: 0, change7dPercent: 0, change30dUsd: 0, change30dPercent: 0,
         dailyFlows: rows
       }

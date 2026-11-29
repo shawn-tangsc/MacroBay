@@ -35,14 +35,14 @@ describe('intelligenceCapitalConditionsClient', () => {
    * 模型也认了，只要这里没跟着放，整条结果会被判成不可用——卡上就是「暂时读不到」、两张表全空。
    */
   it('keeps today’s live total instead of dropping the whole result', async () => {
-    const payload = { ...result, coreStablecoins: { ...result.coreStablecoins, liveTotalUsd: 315 } }
+    const payload = { ...result, coreStablecoins: { ...result.coreStablecoins, todayTotalUsd: 315 } }
     const invoke = vi.fn(async () => payload)
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual(payload)
 
     // 0 / 负数不是「没有」，是坏数据：整条不可用，不把 0 当盘中总供给放进去。
-    const zero = { ...result, coreStablecoins: { ...result.coreStablecoins, liveTotalUsd: 0 } }
+    const zero = { ...result, coreStablecoins: { ...result.coreStablecoins, todayTotalUsd: 0 } }
     vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => zero) } } })
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual({
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
