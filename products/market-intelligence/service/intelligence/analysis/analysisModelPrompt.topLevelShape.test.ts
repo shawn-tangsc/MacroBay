@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+
+import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { buildAnalysisMessages } from './analysisModelPrompt'
+import { repairMessage, TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+
+/**
+ * 顶层分区与 `conclusion` 平级（2026-11-28 那次整份失败的根因）。
+ *
+ * 模型把十个分区塞进 `conclusion` 内部，顶层只剩两个键 → 整份被拒；修复轮一次说对了、下一次又
+ * 塞回去，一次运行三次调用全作废。示例本来就是平级的、形状句也点了顶层键，缺的是一句**明说
+ * 「不许放进 conclusion」**。所以这里的判据是「这句话在系统提示词里」+「每一次修复消息都重申」，
+ * 而不是「示例看起来像平级」。
+ */
+const asOf = '2026-11-28T19:03:32.000Z'
+
+function systemPrompt(): string {
+  const snapshot = {
+    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'h1',
+    profileId: 'market-analysis-v1', facts: [], missingDomains: [], caveats: [], evidenceRefs: [],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  } as unknown as EvidenceSnapshot
+  return buildAnalysisMessages(snapshot).find(message => message.role === 'system')!.content
+}
+
+describe('顶层分区与 conclusion 平级', () => {
+  it('states the rule in the system prompt', () => {
+    expect(systemPrompt()).toContain(TOP_LEVEL_SIBLING_RULE)
+  })
+
+  it('restates it in every repair message, even when the defect is not the top-level shape', () => {
+    const messages = repairMessage({ errorCode: 'analysis-invalid-output-schema', rule: 'shape:conclusion:extra' })
+    const content = messages.at(-1)!.content
+    expect(content).toContain(TOP_LEVEL_SIBLING_RULE)
+    // 顺带钉住顺序：形状句在前，缺陷句在后——先让它看结构，再看具体哪条错了。
+    expect(content.indexOf(TOP_LEVEL_SIBLING_RULE)).toBeLessThan(content.indexOf('上一次'))
+  })
+
+  it('restates it for a top-level defect too', () => {
+    const messages = repairMessage({ errorCode: 'analysis-invalid-output-schema', rule: 'shape:top-level:missing-knownFacts' })
+    expect(messages.at(-1)!.content).toContain(TOP_LEVEL_SIBLING_RULE)
+  })
+})

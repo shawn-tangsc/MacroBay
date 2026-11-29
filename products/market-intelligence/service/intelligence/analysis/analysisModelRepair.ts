@@ -86,11 +86,22 @@ function rejectedAnswer(output: unknown): StructuredModelMessage | undefined {
   }
 }
 
+/**
+ * 顶层分区与 `conclusion` 是**平级**的——这条必须每一次都说，包括修复轮。
+ *
+ * 事故（2026-11-28 19:03 那次运行）：模型把十个分区塞进了 `conclusion` 内部，顶层只剩
+ * `conclusion` 与 `divergences`，整份被拒；修复轮一次说对了（第二次平级）、第三次又塞回去，
+ * 于是一次运行三次调用全部作废。示例是平级的、形状句也点了顶层键，但**没有一句明说「不许放进
+ * conclusion」**——模型自己补了一个看起来更整齐的结构。
+ */
+export const TOP_LEVEL_SIBLING_RULE = '顶层分区 knownFacts、transmissionHypotheses、marketReaction、supportingEvidence、counterEvidence、scenarios、directions、nextCatalysts、dataCaveats、evidenceRefs（以及可选的 divergences）与 conclusion **平级**：一个都不许放进 conclusion 对象内部，conclusion 只能有它自己那 8 个键。'
+
 export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string }>, previous?: unknown): StructuredModelMessage[] {
   const answer = previous === undefined ? undefined : rejectedAnswer(previous)
   return [
     ...(answer ? [answer] : []),
-    { role: 'user', content: `${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。` }
+    // 每次修复都先重申顶层形状（不只在「上一次是形状错」时才说）：这条被漏掉一次，整份输出就作废一次。
+    { role: 'user', content: `${TOP_LEVEL_SIBLING_RULE}${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。` }
   ]
 }
 

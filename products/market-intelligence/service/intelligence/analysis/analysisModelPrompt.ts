@@ -6,6 +6,7 @@ import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysis
 import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from './analysisReferenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
+import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
@@ -68,6 +69,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample()),
+    TOP_LEVEL_SIBLING_RULE,
     `每个字符串不超过 ${marketAnalysisValidationPolicy.maximumFieldCharacters} 字符；每个数组不超过 ${marketAnalysisValidationPolicy.maximumCollectionItems} 项。`,
     '没有证据支持的列表必须为 []；每条事实必须使用它自己的 evidenceRefId，禁止用其他事件的证据支持当前行情。',
     '引用必须逐字一致：knownFacts 的每条 evidenceRefIds 只能写该事实自己那一个 evidenceRef 句柄，不得追加第二项；marketReaction 的每条 evidenceRefIds 必须恰好是被引用 factIds 各自事实的 evidenceRef 句柄集合。校验器要求两边完全相等，多写一个也会被整份拒绝。',
