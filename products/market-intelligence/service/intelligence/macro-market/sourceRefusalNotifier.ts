@@ -4,6 +4,7 @@ import type {
 } from '@platform/notifications/contracts/notificationSubmitContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { sourceNoticeActions } from '../application/sourceIssueNotifier'
 import { realMarketApiPolicy, type RealMarketApiFailureCode } from './realMarketApiPolicy'
 
 /**
@@ -44,7 +45,11 @@ export function buildSourceRefusalRequest(notice: SourceRefusalNotice, occurredA
     bodyParams: { sourceName: SOURCE_REFUSAL_SOURCE_NAME, symbols: notice.symbols.join('、') },
     // 键由平台展开，与声明里的 `sourceIssue` 逐个同名；这里只给参数，不手拼键。
     dedupeVars: { builder: 'sourceIssue', sourceId: notice.sourceId },
-    actions: [],
+    // 声明里这条事件是 `requiresUserAction`，**没有动作会被平台整条拒**（`missing-action`）：
+    // 从前这里写 `actions: []`，于是这条「供应商不再提供这个品种」的通知一次都没送达过，只每 5 分钟
+    // 在日志里留一条错误。读者要做的是去数据源设置里换源或续费——与来源陈旧那条同一个动作，
+    // 所以共用 `sourceNoticeActions`，不在这里另写一份。
+    actions: sourceNoticeActions(notice.sourceId),
     occurredAt
   }
 }
