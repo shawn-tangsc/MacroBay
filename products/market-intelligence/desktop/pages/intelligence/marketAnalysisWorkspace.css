@@ -567,3 +567,29 @@
   line-height: var(--line-meta);
   overflow-wrap: anywhere;
 }
+
+/*
+ * 时间轴徽记的十二个颜色 token（用户 2026-11-30 定：生肖头像 + 彩色描边，不新增颜色语义）。
+ *
+ * 九枚模块各自一枚，名字按模块 id 取——与徽记映射表（`analysisPosterBadges.ts`）同一套键，
+ * 组件里只写 token 名、零色值。另三枚（定时盘口 / 读者重跑 / 来源未知）直接复用全局 token，
+ * 不在这里另造。
+ *
+ * 只用现成的调色板命名（`--mi-dashboard-chart-*` 是颜色的唯一 owner），这里不出现任何 `#`：
+ * 徽记只染描边与图形，不刷文字、不刷底色。深浅两套靠调色板自身的主题值跟着变，所以这里
+ * 不需要第二份定义——`analysisPosterBadgeTokens.test.ts` 守住「十二个 token 都能解析到值」。
+ */
+.mi-analysis-timeline {
+  --mi-badge-market-state: var(--mi-dashboard-chart-btc);
+  --mi-badge-news-sentiment: var(--mi-dashboard-chart-eth);
+  --mi-badge-macro-calendar: var(--mi-dashboard-chart-qqq);
+  --mi-badge-etf-flows: var(--mi-dashboard-chart-dxy);
+  --mi-badge-open-interest: var(--mi-dashboard-chart-gold);
+  --mi-badge-capital: var(--mi-dashboard-lime);
+  --mi-badge-funding-rate: var(--mi-cross-asset-accent);
+  --mi-badge-fear-greed: var(--info-mark);
+  --mi-badge-ust-rates: var(--accent);
+  /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
+  --mi-badge-box: 22px;
+  --mi-badge-glyph: 15px;
+}
