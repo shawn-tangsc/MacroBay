@@ -11,6 +11,7 @@ import type {
 import { briefingCadencePolicy } from '../../../contracts/dailyBriefing'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import { buildMarketPulseRows } from '../../../contracts/marketPulse'
+import { percentileSeries, withPercentile } from './dailyBriefingRowPercentiles'
 import {
   baselineVisibility,
   briefingDataMaterialityPolicy,
@@ -85,9 +86,13 @@ export function buildBriefingReadingRows(
   const closures = packet.tradingDayClosures
   const mapped = pulses.map((row) => toPulseRow(row, packet.readings.capital, packet.asOf, previousFearGreed, closures))
   const fearGreed = mapped.find((row) => row.id === 'fear-greed') ?? null
+  // 近 20 个采样日的分位（用户 2026-11-30，形态 B）：序列由各读口给（资金费率/OI 是 `includeDailyCloses`
+  // 那次读带来的 UTC 日收盘，利率是本来就是每个交易日一根收盘的窗口）；分位只调 `dayClosePercentile`
+  // 那一个实现，简报侧不做「日聚合」——聚合在源读口，这里只挑最近 20 个采样日。
+  const series = percentileSeries(packet)
   return Object.freeze({
-    market: Object.freeze(buildMarketRows(packet, closures)),
-    funds: Object.freeze(mapped.filter((row) => row.id !== 'fear-greed')),
+    market: Object.freeze(buildMarketRows(packet, closures).map((row) => withPercentile(row, series))),
+    funds: Object.freeze(mapped.filter((row) => row.id !== 'fear-greed').map((row) => withPercentile(row, series))),
     fearGreed
   })
 }

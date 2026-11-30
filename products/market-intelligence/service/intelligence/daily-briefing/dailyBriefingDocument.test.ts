@@ -786,7 +786,8 @@ describe('daily briefing document', () => {
 
     // 14 起宏观事件带自己的 `lifecycleState`，15 起新闻源静默/失败进文档（`02` v2.167），
     // 16 起宏观/接下来两栏可带「官方没公布发布时刻」的日期与标记。
-    expect(document.schemaVersion).toBe(19)
+    // 20 起读数行可带「近 20 个采样日的分位」与极值标记（用户 2026-11-30）；字段缺席＝这一期没有分位。
+    expect(document.schemaVersion).toBe(20)
     // The id is a name, not the clock: this version's single fixed period.
     expect(document.edition.periodId).toBe('default')
     // The nominal cutoff, not the (later) actual generation moment; ISO milliseconds like generatedAt.
@@ -1817,5 +1818,55 @@ describe('the level behind the percentage', () => {
     // No closed bar at the cutoff is an absence, never a zero level.
     const noBar = buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' })
     expect(noBar.data.market.find((row) => row.id === 'btc')).not.toHaveProperty('close')
+  })
+})
+
+describe('近 20 个采样日的分位与极值标记（用户 2026-11-30）', () => {
+  /** 2026-10-01 起第 index 天——都早于本期截止，序列形状与读口一致（旧到新、缺的天不在里面）。 */
+  const day = (index: number): string => new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10)
+  const series = (values: readonly number[]) => ({
+    unit: 'utc-day' as const,
+    samples: values.length,
+    points: values.map((close, index) => ({ day: day(index), close }))
+  })
+  const withFundingCloses = (values: readonly number[]) => ({
+    ...packet(),
+    readings: { ...packet().readings, funding: { ...funding, dailyCloses: { btc: series(values), eth: series(values) } } }
+  })
+  const fundingRow = (document: ReturnType<typeof buildDailyBriefingDocument>) =>
+    document.data.funds.find((row) => row.id === 'funding-btc')!
+
+  it('最新一笔排在最高：95 分位 → 有 unit/samples/value/from/to，并带高位标记', () => {
+    const document = buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 20 }, (_, index) => index + 1)), date: '2026-10-30' })
+    const row = fundingRow(document)
+    expect(row.percentile).toEqual({ unit: 'utc-day', samples: 20, value: 95, from: day(0), to: day(19) })
+    expect(row.extreme).toBe('high')
+  })
+
+  it('最新一笔排在最低：5 分位 → 低位标记', () => {
+    // 最新一笔是 1，样本里只有 0 严格低于它 → 1/20 = 5%（低位）。
+    const values = [0, ...Array.from({ length: 18 }, (_, index) => index + 2), 1]
+    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    expect(row.percentile?.value).toBe(5)
+    expect(row.extreme).toBe('low')
+  })
+
+  it('排在正中间：有分位、没有标记（不极值时版面上什么都不出现）', () => {
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    values[19] = 10.5
+    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    expect(row.percentile).toBeDefined()
+    expect(row.extreme).toBeUndefined()
+  })
+
+  it('只有 19 个采样日：文档里**没有** percentile / extreme 字段（不是空值、不是 0）', () => {
+    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 19 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect('percentile' in row).toBe(false)
+    expect('extreme' in row).toBe(false)
+  })
+
+  it('断档 3 天、只剩 17 个有收盘的日：仍然没有分位（不拿前值补齐）', () => {
+    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 17 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect('percentile' in row).toBe(false)
   })
 })

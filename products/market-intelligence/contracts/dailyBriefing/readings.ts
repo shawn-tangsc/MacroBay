@@ -7,7 +7,7 @@
 
 export type DailyBriefingLocale = 'zh-CN' | 'en-US'
 export type DailyBriefLedePattern = 'event-shock' | 'surprise-gap' | 'tension' | 'structure' | 'setup' | 'outlier' | 'falsification'
-export type DailyBriefingDocumentSchemaVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19
+export type DailyBriefingDocumentSchemaVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20
 export type DailyBriefingPolicyVersion = 'daily-briefing.v1' | 'daily-briefing.v2' | 'daily-briefing.v3' | 'daily-briefing.v4' | 'daily-briefing.v5' | 'daily-briefing.v6' | 'daily-briefing.v7' | 'daily-briefing.v8' | 'daily-briefing.v9' | 'daily-briefing.v10' | 'daily-briefing.v11' | 'daily-briefing.v12' | 'daily-briefing.v13' | 'daily-briefing.v14' | 'daily-briefing.v15' | 'daily-briefing.v16' | 'daily-briefing.v17' | 'daily-briefing.v18' | 'daily-briefing.v19' | 'daily-briefing.v20' | 'daily-briefing.v21' | 'daily-briefing.v22' | 'daily-briefing.v23' | 'daily-briefing.v24' | 'daily-briefing.v25' | 'daily-briefing.v26' | 'daily-briefing.v27'
 
 /** The four readings, and whether each source could answer at generation time. */
@@ -121,6 +121,26 @@ export type BriefingWindow = 'latest' | '24h' | '1d' | '7d' | '30d' | 'daily' | 
  * inferred from the level: when the edition has no earlier observation the row says
  * `changeReason: 'no-baseline'` instead of reporting a zero move.
  */
+/**
+ * 近 20 个采样日的分位排名（用户 2026-11-30）：样本单位跟着这一行自己的观测日走。
+ *
+ * 只有 `samples >= 20` 时这个字段才存在；样本不够或没有序列时**字段缺席**——不是空对象、不是 0，
+ * 也不是空串。缺字段时版面上什么都不出现（界面上「有分位但没到极值」与「这行不参与分位」长得一样，
+ * 这是刻意的：把「序列停了」写成「还没采够」是我们一直在防的那件事）。
+ */
+export type BriefingRowPercentile = Readonly<{
+  /** 24/7 资产按 UTC 日取样，利率与 ETF 按交易日取样——单位由读口带进来，文档不推断。 */
+  unit: 'utc-day' | 'trading-day'
+  samples: number
+  /** 0–100 的整数：最新一笔严格低于的样本占比。 */
+  value: number
+  from: string
+  to: string
+}>
+
+/** 极值标记：只在 ≥95（`high`）或 ≤5（`low`）时出现；其余行没有这个字段。 */
+export type BriefingRowExtreme = 'high' | 'low'
+
 export type BriefingRowChange = Readonly<{
   value: number
   unit: BriefingChangeUnit
@@ -198,6 +218,10 @@ export type BriefingMarketRow = Readonly<{
   cadence?: BriefingRowCadence
   /** The instant of the value `change` was measured against; absent when only the window is known. */
   baselineAt?: string
+  /** 近 20 个采样日的分位（用户 2026-11-30）：样本不够或没有序列时没有这个字段。 */
+  percentile?: BriefingRowPercentile
+  /** 极值标记：≥95 高位、≤5 低位；不极值时没有这个字段。 */
+  extreme?: BriefingRowExtreme
   /**
    * 10Y 减 2Y 的期限利差，整数 bp（用户 2026-11-28）：**这一天两条腿都有收盘时才有**。
    *
@@ -268,6 +292,10 @@ export type BriefingPulseRow = Readonly<{
   cadence?: BriefingRowCadence
   /** The instant of the value `change` was measured against; absent when only the window is known. */
   baselineAt?: string
+  /** 近 20 个采样日的分位（用户 2026-11-30）：样本不够或没有序列时没有这个字段。 */
+  percentile?: BriefingRowPercentile
+  /** 极值标记：≥95 高位、≤5 低位；不极值时没有这个字段。 */
+  extreme?: BriefingRowExtreme
   /**
    * 10Y 减 2Y 的期限利差，整数 bp（用户 2026-11-28）：**这一天两条腿都有收盘时才有**。
    *

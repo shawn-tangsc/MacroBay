@@ -278,6 +278,9 @@
 /* Some editions read the index through a perpetual proxy. The mark sits on the label, in the label's own
    size and colour and without bold: it qualifies the name, it is not a second name. */
 .mi-brief-poster__price-proxy { font-size: var(--poster-fs-11); font-weight: 400; color: #6b695f; }
+/* 极值标记（用户 2026-11-30 选 B）：贴在这一格右缘；`margin-left: auto` 让它待在值/变化的右边，
+   不插在两者中间。字重与颜色都沿用次档语言，不新增颜色（绿是涨跌、橙在日历那边是一级指标）。 */
+.mi-brief-poster__figure-extreme { margin-left: auto; flex: 0 0 auto; font-size: var(--poster-fs-11); font-weight: 500; color: #6b695f; }
 /* The proxy mark travels with the label, so it keeps the label's ink and weight and sits beside it in
    the same corner. */
 /* The number and its amplitude on one baseline row: one reading, not two lines. */

@@ -63,7 +63,10 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
         <Popover
           /* 一句话也走 `lines`：门禁认的是 ⓘ 的入口（`lines=` / `content=` / `helpTrigger`），
              `labelKey=` 这条旧入口它不认——同一颗 ⓘ，换一个它看得见的写法，别让它当正文报红。 */
-          lines={[{ labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsNote' }]}
+          lines={[
+            { labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsNote' },
+            { labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote' }
+          ]}
           resolveText={resolveProductText}
           trigger={(triggerProps) => <IconButton
             {...triggerProps}
@@ -231,6 +234,13 @@ function Figure({ row, text, locale, buckets, arrows, hideChangeWindow = false }
     </small> : null}
     {cell.note ? <small>{cell.note}</small> : null}
     {amplitude ? <small className="mi-brief-poster__amplitude">{amplitudeCopy(amplitude, text)}</small> : null}
+    {/* 极值标记（用户 2026-11-30 选 B，界面设计 2026-11-30 原型）：贴在这一格右缘，不插在值与变化中间。
+        只有 ≥95 / ≤5 才有这个字段；样本不够或没有序列时字段缺席，这里什么都不出现。 */}
+    {row.extreme ? (
+      <span className="mi-brief-poster__figure-extreme" data-briefing-extreme={row.extreme}>
+        {row.extreme === 'high' ? text.rowPercentileHigh : text.rowPercentileLow}
+      </span>
+    ) : null}
   </span>
 }
 

@@ -28,6 +28,7 @@ export const dailyBriefingText = {
       markets: '行情与情绪' },
     /** 「行情与情绪」段标题行尾那颗 ⓘ：两件读者自己会算、算完会对不上而发问的事。 */
     marketsNote: '变化均相对上一交易日收盘。实际 10Y 与通胀补偿取自不同观测日，两者相加不等于 10Y。',
+    marketsPercentileNote: '高位/低位按这一行自己序列的近 20 个采样日分位：≥95% 记高位、≤5% 记低位，不足 20 个不出标记。利率与指数按交易日取样，加密与资金费率按 UTC 日取样。',
     newsFocus: '重点', newsOriginal: '原文',
     newsCount: '{count} 条',
     labelSeparator: '：',
@@ -63,6 +64,8 @@ export const dailyBriefingText = {
     amplitude: '振幅 {value}',
     // 10Y 那一格名称后面的小字：价差来自利率契约自己的序列，这里只负责把数摆到名称边。
     rowSpreadTo2y: '较 2Y {value}bp',
+    rowPercentileHigh: '高位',
+    rowPercentileLow: '低位',
     /**
      * 今天开不开市（用户 2026-11-28）：页头一句话，不进数据区。三种日型各自一句；
      * 名字是源给的英文原名、不翻译，所以名字只做占位符，绝不进一张节日名表（新节日会立刻缺名）。
@@ -514,6 +517,7 @@ export const dailyBriefingText = {
       policyProbability: 'Rate probability',
       markets: 'Markets & sentiment' },
     marketsNote: 'Changes are measured against the previous session close. The real 10Y and the breakeven come from different observation days, so adding them does not give the 10Y.',
+    marketsPercentileNote: 'High and low are the percentile of this row’s own series over its latest 20 sampling days: 95% or above marks high, 5% or below marks low, and fewer than 20 sampling days shows no marker. Rates and the index sample by trading day; crypto and funding sample by UTC day.',
     newsFocus: 'Focus', newsOriginal: 'Original',
     newsCount: '{count} items',
     labelSeparator: ': ',
@@ -542,6 +546,8 @@ export const dailyBriefingText = {
     rowTotal: 'Total {value}',
     amplitude: 'Amplitude {value}',
     rowSpreadTo2y: 'vs 2Y {value}bp',
+    rowPercentileHigh: 'High',
+    rowPercentileLow: 'Low',
     session: {
       closed: 'US markets closed today',
       cryptoOpen: 'crypto trades as usual',
