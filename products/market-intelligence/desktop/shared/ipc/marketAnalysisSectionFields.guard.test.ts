@@ -151,6 +151,18 @@ describe('section key tables are shared by the writer and the renderer', () => {
     })
   })
 
+  it('rejects a fact-claim record that carries a key neither side allows', () => {
+    const stored = storedSummary()
+    const tampered = { ...stored, knownFacts: [{ ...stored.knownFacts[0]!, metric: 'actual' }] }
+    expect(sanitizeSummary(tampered)).toBeUndefined()
+    const output = { ...modelOutput(), knownFacts: tampered.knownFacts }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:knownFacts'
+    })
+    // 正常那条仍然要放行：拒绝的是自造字段，不是这一段本身。
+    expect(sanitizeSummary(stored)).toBeDefined()
+  })
+
   it('accepts a catalyst without the optional key on both sides', () => {
     const stored = storedSummary()
     expect(sanitizeSummary({ ...stored, nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'] }] })).toBeDefined()

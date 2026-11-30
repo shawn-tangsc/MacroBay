@@ -185,7 +185,12 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
   if (conclusion === false) return undefined
   const eventAssessment = typeof value.eventAssessment === 'string' ? value.eventAssessment : undefined
   if (!conclusion && !eventAssessment) return undefined
-  const knownFacts = sanitizeStatementClaims(value.knownFacts, ['factId', 'statement', 'evidenceRefIds'])
+  // 每段的键表读 `marketAnalysisSectionFields`（与写入侧同一份），不再各抄一行。
+  const knownFacts = sanitizeStatementClaims(
+    value.knownFacts,
+    marketAnalysisSectionFields.knownFacts.required,
+    marketAnalysisSectionFields.knownFacts.optional
+  )
   const transmissionHypotheses = sanitizeStatementClaims(value.transmissionHypotheses, ['statement', 'evidenceRefIds'])
   const marketReaction = sanitizeStatementClaims(value.marketReaction, ['statement', 'factIds', 'evidenceRefIds'])
   const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])

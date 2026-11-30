@@ -341,7 +341,10 @@ function hasExactKeys(value: unknown, keys: readonly string[], optional: readonl
 }
 
 function isFactClaims(value: unknown): value is FactClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['factId', 'statement', 'evidenceRefIds']) &&
+  // 键表与渲染侧同一份（`marketAnalysisSectionFields`）：这边多认一个键而读取端没跟上，
+  // 整份摘要就变「读取失败」。
+  const fields = marketAnalysisSectionFields.knownFacts
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     isBoundedText(item.factId) && isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
 }
 
