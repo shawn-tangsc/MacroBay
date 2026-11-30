@@ -76,9 +76,12 @@ export function createStandardMonthPageReader(deps: Readonly<{
   /**
    * **整月事件，不分页**：一次标准表读 + 一次适配。月页与「到期那一族」共用这一份，
    * 不各写一遍读法与适配参数（两处各写一份，将来改了名称解析就会只有一边生效）。
+   *
+   * `asOf` 必须一路带到 SQL：出口契约要求 `sourceObservedAt <= asOf`，读侧只按月切行的话，
+   * 请求时刻之后才被观测到的行会混进页里、整页判非法（2026-11-30 真机回落就是这么来的）。
    */
-  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en' }>): readonly MarketCalendarEvent[] => {
-    const rows = readStandardCalendarMonth(deps.database, { month: input.month, limit: 5_000 })
+  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>): readonly MarketCalendarEvent[] => {
+    const rows = readStandardCalendarMonth(deps.database, { month: input.month, asOf: input.asOf, limit: 5_000 })
     return standardRowsToMarketEvents(rows, {
       locale: input.locale, resolveTitle: deps.resolveTitle,
       ...(deps.sourceOf === undefined ? {} : {

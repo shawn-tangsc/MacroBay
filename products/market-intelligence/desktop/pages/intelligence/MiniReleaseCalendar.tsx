@@ -385,8 +385,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
             {...(holiday.marker ? { 'data-holiday-marker': 'true' } : {})}
             {...(bar ? { 'data-cell-bar': 'true' } : {})}
-            {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})} {...(marks.structure ? { 'data-cell-structure': 'true' } : {})}
+            {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})}
             onClick={() => onSelectDay(cell.dateKey)}>
+            {/* 结构日左缘：**独立一个元素**，不跟红框抢 `box-shadow`（详见 CSS 那条注释）。 */}{marks.structure ? <i className="mk-mcell__structure-edge" aria-hidden="true" /> : null}
             {/* 日期行是一行 flex：日期号、那天的短词、右上角 `+N` 三样依次排开。
                 角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项
                 （`margin-left:auto`），词放不下时只截词（`min-width:0` + 省略号），谁也不许挤谁。 */}

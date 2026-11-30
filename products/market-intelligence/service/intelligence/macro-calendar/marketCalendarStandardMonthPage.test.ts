@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
+import { isMarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow }
   from './marketCalendarStandardTable'
@@ -243,5 +244,42 @@ describe('期权到期这一族：整月读齐，不看分页（2026-11-27 真�
     expect(reading.queryOptionsExpiryEvents({ month: '2026-12', locale: 'zh', asOf })).toEqual([])
     // 形状不合法的入参不读库：给它空数组，不是「这个月没有到期」的结论。
     expect(reading.queryOptionsExpiryEvents({ month: '2026-13', locale: 'zh', asOf })).toEqual([])
+  })
+})
+
+/**
+ * **晚于请求快照才被观测到的行不许进页**（2026-11-30 真机）。
+ *
+ * 出口契约写着 `sourceObservedAt <= query.asOf`（`asOfVisibility`），而月页原来只按月切行：
+ * 采集器每分钟都写，于是「请求那一秒之后才被观测到」的行混进页里，`isMarketCalendarPage`
+ * 判整页非法 → 回落旧源 → 月格没有结构日左缘、卡片「暂时读不到」。
+ * 真库复现：同一个 asOf 早于最新写入时，11 月有 81 行晚于 asOf。
+ */
+describe('出口契约：晚于 asOf 才被观测到的行不许进页', () => {
+  const row = (metricKey: string, sourceEventId: string, observedAt: string) => ({ ...base, metricKey, sourceEventId,
+    observedAt, firstSeenAt: observedAt })
+
+  it('请求快照早于最后一次写入 → 那一行被排掉，整页仍合法', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, row('US.BEFORE.SA.MOM', 'r-before', '2026-11-14T06:00:00.000Z'))
+    upsertCalendarStandardRow(database, row('US.AFTER.SA.MOM', 'r-after', '2026-11-14T09:00:00.000Z'))
+    const query = { month: '2026-11', locale: 'zh' as const, asOf: '2026-11-14T08:00:00.000Z' }
+    const page = reader(database).queryMonth(query)
+    expect(page.state).toBe('available')
+    // 整页过出口校验：这一条以前不满足，整月因此被判非法、回落旧源。
+    expect(isMarketCalendarPage(page, query)).toBe(true)
+    expect(page.state === 'available' ? page.events.map((event) => event.title) : []).toHaveLength(1)
+  })
+
+  it('观测时刻正好等于快照的行仍然进页（边界不能过紧）', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, row('US.EXACT.SA.MOM', 'r-exact', '2026-11-14T08:00:00.000Z'))
+    const query = { month: '2026-11', locale: 'zh' as const, asOf: '2026-11-14T08:00:00.000Z' }
+    const page = reader(database).queryMonth(query)
+    expect(page.state).toBe('available')
+    expect(page.state === 'available' ? page.events : []).toHaveLength(1)
+    expect(isMarketCalendarPage(page, query)).toBe(true)
   })
 })
