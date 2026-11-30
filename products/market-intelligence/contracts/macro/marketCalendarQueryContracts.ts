@@ -332,8 +332,8 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     'importance', 'officialLink', 'countryName', 'countryNameFull', 'observationKey', 'eventNameKey', 'seriesId',
     'measureKeys',
     'periodKey', 'firstScheduledDate',
-    // 同一条发布发过多次时的次数：适配器只在 >1 时下发，详情那行显示「×N」。
     'releaseCount', 'releaseDates',
+    'hierarchy', // 指标层级；漏它 → 带层级的事件非法 → 整页被判读不到（2026-11-30）
       // 切到标准表后适配器**每行都写**这四个（时间精度、生命周期、行类型、来源真值）。
       // 白名单里没有它们时，`marketExact` 判 false → 整页非法 → 读者看到「读不到」，
       // 而行级断言全绿（那一层不跑页面校验）。
@@ -350,6 +350,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     (!Object.hasOwn(value, 'sourceFeedId') ||
       (marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds.includes(String(value.sourceFeedId)) ||
       value.sourceFeedId === marketCalendarPublicPolicy.unspecifiedSource) &&
+    (!Object.hasOwn(value, 'hierarchy') || (typeof value.hierarchy === 'object' && value.hierarchy !== null && !Array.isArray(value.hierarchy))) &&
     (!Object.hasOwn(value, 'releaseCount') || (typeof value.releaseCount === 'number'
       && Number.isSafeInteger(value.releaseCount) && value.releaseCount > 1)) &&
     (!Object.hasOwn(value, 'releaseDates') || (Array.isArray(value.releaseDates) && value.releaseDates.length > 0 &&
