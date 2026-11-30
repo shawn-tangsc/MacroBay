@@ -112,6 +112,14 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * （哪一路、什么原因），由写入摘要的那一侧负责，不在这里补。
      */
     dataSources?: readonly Readonly<{ sourceId: string; label: string }>[]
+    /**
+     * 这次运行为什么失败，到**规则/段落**那一层（`shape:knownFacts`、`fact-evidence-mismatch`、
+     * `http-429` 这类写入侧的事实码）。
+     *
+     * 可选：老主进程还没带这一列，缺席只意味着「这次没有记录具体原因」，细节屏仍要能打开。
+     * 界面不直接印这个码，由 `analysisFailureReasons` 读成可解释的句子。
+     */
+    failureDetailCode?: string
     /** Structured "what changed" for this run's snapshot; null when unavailable. */
     change: MarketAnalysisChangeView | null
   }>
@@ -151,6 +159,21 @@ export type MarketAnalysisTimelineDetail = Readonly<{
   }>[]
 }>
 
+/**
+ * 失败行的详情：只有运行那一半（失败从来没有摘要）。
+ *
+ * 与 `MarketAnalysisTimelineDetail` 是两个成员而不是把 `summary` 改成可空：摘要那条路上有十几处
+ * 读 `summary.id/version` 的地方（卡片、详情、发送回执），可空会把它们全部变成「可能为空」的
+ * 噪音判断，而真正需要处理的只有失败这一档。界面按 `summary === null` 分叉。
+ */
+export type MarketAnalysisFailedRunDetail = Readonly<{
+  run: MarketAnalysisTimelineDetail['run']
+  summary: null
+  predictions: readonly never[]
+}>
+
+export type MarketAnalysisRunDetail = MarketAnalysisTimelineDetail | MarketAnalysisFailedRunDetail
+
 /** The switches the panel owns: whether the capability runs, and the model it may call. */
 export type MarketAnalysisSettingsView = Readonly<{
   enabled: boolean
@@ -180,5 +203,9 @@ export type MarketAnalysisTimelineClient = Readonly<{
    */
   requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string) => Promise<{ state: 'queued'; itemId: string } | { state: 'queued'; eventGroupId: string } | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'failed' | 'already-available' }>
   getLatestAttempt: () => Promise<MarketAnalysisAttempt | null>
-  getDetail: (entry: MarketAnalysisTimelineEntry) => Promise<{ state: 'available'; detail: MarketAnalysisTimelineDetail } | { state: 'unavailable' }>
+  /**
+   * 节点详情。成功/已发布的行有摘要；失败行只有运行那一半（`summary: null`）——
+   * 它照样要读得出来，否则失败行永远没有「为什么」的入口。
+   */
+  getDetail: (entry: MarketAnalysisTimelineEntry) => Promise<{ state: 'available'; detail: MarketAnalysisRunDetail } | { state: 'unavailable' }>
 }>

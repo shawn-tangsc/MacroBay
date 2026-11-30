@@ -1,10 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { marketAnalysisTimelineClient, type MarketAnalysisTimelineDetail } from './marketAnalysisTimelineClient'
+import { marketAnalysisTimelineClient, type MarketAnalysisRunDetail, type MarketAnalysisTimelineDetail } from './marketAnalysisTimelineClient'
 
 const asOf = '2026-09-28T00:00:00.000Z'
 
 afterEach(() => vi.unstubAllGlobals())
+
+/**
+ * 这些用例断言的都是**成功**详情（有摘要那一档）。失败行只有运行那一半，摘要为 `null`——
+ * 它在 `AnalysisFailurePanel` 那条线上断言，不在这里混着写。
+ */
+function publishedSummary(result: Awaited<ReturnType<typeof marketAnalysisTimelineClient.getDetail>>): MarketAnalysisTimelineDetail['summary'] {
+  if (result.state !== 'available' || result.detail.summary === null) throw new Error('expected a published detail')
+  return result.detail.summary
+}
 
 describe('marketAnalysisTimelineClient', () => {
   it('passes only a bounded renderer-safe timeline DTO to the workspace', async () => {
@@ -78,8 +87,8 @@ describe('marketAnalysisTimelineClient', () => {
 
     const result = await marketAnalysisTimelineClient.getDetail(entry)
     expect(result.state).toBe('available')
-    expect(result.state === 'available' ? result.detail.summary.conclusion?.direction : undefined).toBe('bearish')
-    expect(result.state === 'available' ? result.detail.summary.eventAssessment : undefined).toBeUndefined()
+    expect(publishedSummary(result).conclusion?.direction).toBe('bearish')
+    expect(publishedSummary(result).eventAssessment).toBeUndefined()
   })
 
   it('keeps a schema-3 conclusion readable when it carries the per-news newsImpact field', async () => {
@@ -112,7 +121,7 @@ describe('marketAnalysisTimelineClient', () => {
 
     const result = await marketAnalysisTimelineClient.getDetail(entry)
     expect(result.state).toBe('available')
-    expect(result.state === 'available' ? result.detail.summary.conclusion?.direction : undefined).toBe('bearish')
+    expect(publishedSummary(result).conclusion?.direction).toBe('bearish')
   })
 
   /**
@@ -135,7 +144,7 @@ describe('marketAnalysisTimelineClient', () => {
       id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
       queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 1
     }
-    const detailFor = async (summary: Record<string, unknown>): Promise<MarketAnalysisTimelineDetail | undefined> => {
+    const detailFor = async (summary: Record<string, unknown>): Promise<MarketAnalysisRunDetail | undefined> => {
       const invoke = vi.fn(async (_productId: string, method: string) => {
         if (method === 'marketAnalysis.getAnalysisRun') return run
         if (method === 'marketAnalysis.getSummary') return summary
@@ -148,18 +157,18 @@ describe('marketAnalysisTimelineClient', () => {
 
     // v2：语言读得出来。
     const v2 = await detailFor({ ...base, schemaVersion: 2, proseLanguage: 'en-US' })
-    expect(v2?.summary.proseLanguage).toBe('en-US')
+    expect(v2?.summary?.proseLanguage).toBe('en-US')
     // v1：没有字段 → 不标注（undefined），详情照常可用。
     const v1 = await detailFor({ ...base, schemaVersion: 1 })
     expect(v1).toBeDefined()
-    expect(v1?.summary.proseLanguage).toBeUndefined()
+    expect(v1?.summary?.proseLanguage).toBeUndefined()
     // v3（失效条件结构化的那一版）：读取端同样要认，不能因为升版把旧版本之外的一律拒掉。
     const v3 = await detailFor({ ...base, schemaVersion: 3, proseLanguage: 'zh-CN' })
     expect(v3).toBeDefined()
     // 脏值：不认，但也别把整条详情判成读不到。
     const dirty = await detailFor({ ...base, schemaVersion: 2, proseLanguage: 'fr-FR' })
     expect(dirty).toBeDefined()
-    expect(dirty?.summary.proseLanguage).toBeUndefined()
+    expect(dirty?.summary?.proseLanguage).toBeUndefined()
   })
 
   it('fails closed when the product IPC is unavailable or extends the safe contract', async () => {
@@ -286,7 +295,7 @@ describe('marketAnalysisTimelineClient', () => {
 
     const result = await marketAnalysisTimelineClient.getDetail(entry)
     expect(result.state).toBe('available')
-    expect(result.state === 'available' ? result.detail.summary.knownFacts : []).toHaveLength(50)
+    expect(publishedSummary(result).knownFacts).toHaveLength(50)
   })
 
   it('keeps a summary that cites more evidence rows than a timeline page holds', async () => {
@@ -322,11 +331,11 @@ describe('marketAnalysisTimelineClient', () => {
     const result = await marketAnalysisTimelineClient.getDetail(entry)
     expect(result.state).toBe('available')
     if (result.state !== 'available') return
-    expect(result.detail.summary.conclusion?.summary).toBe('资金面收缩压制风险资产。')
-    expect(result.detail.summary.conclusion?.conditions).toHaveLength(54)
-    expect(result.detail.summary.dataCaveats).toHaveLength(54)
+    expect(publishedSummary(result).conclusion?.summary).toBe('资金面收缩压制风险资产。')
+    expect(publishedSummary(result).conclusion?.conditions).toHaveLength(54)
+    expect(publishedSummary(result).dataCaveats).toHaveLength(54)
     // Counted, not truncated: the audit number must be what the run actually cited.
-    expect(result.detail.summary.evidenceCount).toBe(62)
+    expect(publishedSummary(result).evidenceCount).toBe(62)
   })
 
   it('carries the operation directions through the wire, one row per horizon', async () => {
@@ -358,7 +367,7 @@ describe('marketAnalysisTimelineClient', () => {
     expect(result.state).toBe('available')
     // The whole detail used to be dropped when a key it did not know appeared; the sanitiser must
     // both accept the field and actually return it (scenarios was accepted and then thrown away).
-    expect(result.state === 'available' ? result.detail.summary.directions : undefined).toEqual([
+    expect(publishedSummary(result).directions).toEqual([
       { horizon: 'short', direction: '偏多', rationale: '资金流转正。', confidence: 'medium' },
       { horizon: 'medium', direction: '震荡', rationale: '缺少方向性资金。', confidence: 'low' },
       { horizon: 'long', direction: '暂不判断', rationale: '长期证据不足。', confidence: 'low' }
@@ -389,7 +398,7 @@ describe('marketAnalysisTimelineClient', () => {
     vi.stubGlobal('window', { platform: { products: { invoke: invokeFor(summary()) } } })
     const legacy = await marketAnalysisTimelineClient.getDetail(entry)
     expect(legacy.state).toBe('available')
-    expect(legacy.state === 'available' ? legacy.detail.summary.directions : undefined).toBeUndefined()
+    expect(legacy.state === 'available' ? publishedSummary(legacy).directions : undefined).toBeUndefined()
 
     // A row missing its reason is malformed, and the panel must not print half of it.
     vi.stubGlobal('window', { platform: { products: { invoke: invokeFor(summary([{ horizon: 'short', direction: '偏多', confidence: 'medium', evidenceRefIds: [] }])) } } })
@@ -420,7 +429,7 @@ describe('marketAnalysisTimelineClient', () => {
 
     const result = await marketAnalysisTimelineClient.getDetail(entry)
     expect(result.state).toBe('available')
-    expect(result.state === 'available' ? result.detail.summary.eventAssessment : undefined).toBe('市场情绪偏谨慎')
+    expect(publishedSummary(result).eventAssessment).toBe('市场情绪偏谨慎')
   })
 })
 
@@ -461,14 +470,14 @@ describe('a summary that carries the optional divergences key', () => {
   it('stays readable when the key is an empty array (this exact payload broke the card)', async () => {
     const result = await readDetail({ ...baseSummary, divergences: [] })
     expect(result.state).toBe('available')
-    expect(result.state === 'available' ? result.detail.summary.eventAssessment : undefined).toBe('市场情绪偏谨慎')
+    expect(publishedSummary(result).eventAssessment).toBe('市场情绪偏谨慎')
   })
 
   it('stays readable when the key has entries, and does not render them as a second account', async () => {
     const result = await readDetail({ ...baseSummary, divergences: [{ pairId: 'narrative-price', stance: 'diverging' }] })
     expect(result.state).toBe('available')
     // 进结果、不进详情渲染：读取端认得它，但不把第二套说法带到界面上。
-    expect(result.state === 'available' ? (result.detail.summary as Record<string, unknown>).divergences : 'missing').toBeUndefined()
+    expect(result.state === 'available' ? (publishedSummary(result) as Record<string, unknown>).divergences : 'missing').toBeUndefined()
   })
 })
 

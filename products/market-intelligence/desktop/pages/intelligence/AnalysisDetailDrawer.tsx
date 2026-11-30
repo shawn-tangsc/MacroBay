@@ -6,6 +6,10 @@ import { StatusPill } from '@platform/ui/components/status-pill'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { AnalysisConclusionDetail, type AnalysisDetailText, type AnalysisRegenerateNotice } from './AnalysisConclusionDetail'
+import { readAnalysisRunRawOutput, readAnalysisRunSession } from '../../shared/ipc/marketAnalysisFailureClient'
+import { AnalysisFailurePanel } from './AnalysisFailurePanel'
+import { AnalysisRunSessionEntry } from './AnalysisRunSessionEntry'
+import { openBriefingSessionWithShell } from './openBriefingSession'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { MiSideDrawer } from './MiSideDrawer'
 import type { AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
@@ -128,12 +132,25 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
       size="md"
       state="error"
     /> : null}
-    {detail ? <AnalysisConclusionDetail
+    {/* 成功行也给「打开会话」（用户 2026-11-30）：读者要回看这次问了什么、答了什么，入口不该只在失败行上。 */}
+    {detail && detail.summary ? <AnalysisRunSessionEntry
+      loadSession={() => readAnalysisRunSession(detail.run.id)}
+      onOpenSession={(sessionId) => { void openBriefingSessionWithShell(sessionId) }}
+      runId={detail.run.id}
+      text={text.failure.sessionEntry} /> : null}
+    {detail && detail.summary ? <AnalysisConclusionDetail
       detail={detail}
       // 手动重跑永远走市场线（2026-11-20 去掉了按组类别藏按钮）：这一屏点下去产出的就是市场分析。
       onRegenerate={regenerate}
       regenerating={regenerating}
       {...(regenerateNotice === undefined ? {} : { regenerateNotice })}
       text={text} /> : null}
+    {/* 失败行没有摘要：换成失败视图——具名原因、打开会话、模型原始输出（默认收起）。 */}
+    {detail && !detail.summary ? <AnalysisFailurePanel
+      loadRawOutput={() => readAnalysisRunRawOutput(detail.run.id)}
+      loadSession={() => readAnalysisRunSession(detail.run.id)}
+      onOpenSession={(sessionId) => { void openBriefingSessionWithShell(sessionId) }}
+      run={detail.run}
+      text={text.failure} /> : null}
   </MiSideDrawer>
 }

@@ -251,6 +251,24 @@ mi: miText['zh-CN'],
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
             failureReasons: { 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '分析输出与冻结证据不一致，已拒绝发布。看这条运行的会话能知道是哪个引用对不上。', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
             /**
+             * 失败详情（用户 2026-11-30）：具名原因、打开会话、模型原始输出。
+             * 原因按 `failure_detail_code` 分档说；「没记录」与「没原因」是两句话。
+             */
+            failure: {
+              title: '这次为什么失败',
+              sections: { conclusion: '结论', knownFacts: '事实引用', transmissionHypotheses: '传导假设', marketReaction: '行情反应', supportingEvidence: '支持证据', counterEvidence: '反向证据', scenarios: '情景', directions: '操作方向', nextCatalysts: '后续催化剂', dataCaveats: '数据限制', evidenceRefs: '证据清单', divergences: '背离立场' },
+              shapeSection: '模型把「{section}」这一块的字段写错了。这一块要求这些键：{keys}。',
+              shapeSectionNoKeys: '模型把「{section}」这一块写错了。',
+              shapeTopLevel: '模型输出的顶层字段不对：{details}。',
+              missing: '缺 {keys}',
+              extra: '多了 {keys}',
+              code: '失败原因：{code}',
+              notRecorded: '这次没有记录失败原因（旧版本运行）',
+              details: { 'http-429': '模型服务限流（429），这次没跑完。', 'http-4xx': '模型服务拒绝了这次请求（4xx）。', 'http-5xx': '模型服务返回了服务端错误（5xx）。', 'connect-failed': '连不上模型服务（连接被拒绝或中断）。', 'gateway-timeout': '模型调用超时，预算用完还没返回。', 'upstream-aborted': '这次调用被上游按预算切断了（约 55 秒以上）。', 'network-not-ready': '启动时网络还没就绪，这次请求没发出去。', 'model-not-selected': '这次没解析出要用的模型，请求没发出去。', 'provider-other': '模型服务返回错误，原因无法再细分。', 'runtime-stopped': '应用在这次分析中途退出，运行被中断。', 'run-stalled': '这次运行卡住超时，被判定为失败。', 'restart-expired': '重启后这次分析已过期，没有再补跑。', 'news-trigger-retired': '触发它的那条新闻已被取代，这次分析作废。' },
+              sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
+              rawOutput: { title: '模型原始输出', loading: '正在读取…', empty: '这次没有留下模型输出', absent: '这次调用没有留下输出', corrupt: '这段输出读不出来（归档损坏）', withheld: '这段输出被扣下了（可能含凭据）', truncated: '只显示前 {count} 个字符', redacted: '原文里有凭据，已替换成 [REDACTED]', call: '第 {n} 次调用', unreadable: '这次运行的输出读不到', retry: '重试' }
+            },
+            /**
              * 牌子上的「分析到哪一步」。状态只有六句，`skipped` / `failed` / `stopped` 各自再带原因：
              * 前两个的原因来自两张不同的码表（账本的 signal-* / 运行的 analysis-*），第三个是中性
              * 停下的三句。码本身不上屏，查不到才落「原因没记录」。
@@ -2309,6 +2327,24 @@ mi: miText['en-US'],
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
             failureReasons: { 'analysis-invalid-output-schema': 'Model output did not match the required format. Retry.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
+            /**
+             * Failure detail (user, 2026-11-30): the named reason, the run's session, and the raw model answer.
+             * The reason is tiered by `failure_detail_code`; "not recorded" and "no reason" are different sentences.
+             */
+            failure: {
+              title: 'Why this run failed',
+              sections: { conclusion: 'conclusion', knownFacts: 'fact citations', transmissionHypotheses: 'transmission hypotheses', marketReaction: 'market reaction', supportingEvidence: 'supporting evidence', counterEvidence: 'counter evidence', scenarios: 'scenarios', directions: 'directions', nextCatalysts: 'next catalysts', dataCaveats: 'data caveats', evidenceRefs: 'evidence list', divergences: 'divergence stance' },
+              shapeSection: 'The model wrote the "{section}" block with the wrong fields. That block requires these keys: {keys}.',
+              shapeSectionNoKeys: 'The model wrote the "{section}" block incorrectly.',
+              shapeTopLevel: 'The top-level fields of the model output were wrong: {details}.',
+              missing: 'missing {keys}',
+              extra: 'unexpected {keys}',
+              code: 'Failure reason: {code}',
+              notRecorded: 'This run did not record a failure reason (older version).',
+              details: { 'http-429': 'The model service rate-limited the call (429), so this run did not finish.', 'http-4xx': 'The model service refused this request (4xx).', 'http-5xx': 'The model service returned a server error (5xx).', 'connect-failed': 'Could not reach the model service (the connection was refused or dropped).', 'gateway-timeout': 'The model call timed out; its budget ran out before an answer.', 'upstream-aborted': 'The upstream cut this call at its budget (about 55 seconds or more).', 'network-not-ready': 'The network was not ready at startup, so this request was never sent.', 'model-not-selected': 'No model could be resolved for this call, so the request was never sent.', 'provider-other': 'The model service returned an error that cannot be told apart further.', 'runtime-stopped': 'The app exited in the middle of this analysis, so the run was interrupted.', 'run-stalled': 'This run stalled past its timeout and was marked failed.', 'restart-expired': 'This analysis expired across the restart and was not caught up.', 'news-trigger-retired': 'The news item that triggered it was superseded, so this analysis was retired.' },
+              sessionEntry: { open: 'Open this session', aria: 'Open the session for this analysis', notOpened: 'This session did not open', loading: 'Checking the session…' },
+              rawOutput: { title: 'Raw model output', loading: 'Reading…', empty: 'This run left no model output', absent: 'This call left no output', corrupt: 'This output cannot be read (the archive is damaged)', withheld: 'This output was withheld (it may contain credentials)', truncated: 'Showing the first {count} characters', redacted: 'The text contained credentials; they were replaced with [REDACTED]', call: 'Call {n}', unreadable: 'This run\'s output could not be read', retry: 'Retry' }
+            },
             triggerStatus: { label: 'Latest decision', since: 'since', slotOpen: 'open ', slotDelayed: 'caught up late', reasons: { 'calendar-unavailable': 'The calendar could not be read; running this analysis without calendar facts', 'significance-confirmed': 'Data changed significantly; analysis started', 'significance-below-threshold': 'No significant change; not analysed', 'provider-surprise-confirmed': 'A provider calendar release landed far from the market expectation (not an official value); analysis started', 'interval-active': 'Less than 30 minutes since the last analysis; coalesced', 'hour-budget-exhausted': 'Hourly analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'day-budget-exhausted': 'Daily analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'module-day-budget-exhausted': 'This module has used up today’s automatic analyses', 'global-day-budget-exhausted': 'Overall daily analysis limit reached (one run counts as one line, failures included)', 'schedule-reserve-exhausted': 'Session-slot allowance used up for today', 'session-slot-asia': 'Asian open analysis (08:00)', 'session-slot-europe': 'European open analysis (16:00)', 'session-slot-us': 'US open analysis (24:00)', 'invalid-significance-input': 'Decision input was invalid; not analysed', 'manual-request': 'You triggered it from the panel', 'signal-high-triggered': 'A rule fired; analysis started', 'signal-medium-triggered': 'A rule fired; analysis started', 'market-state-sharp-move': 'A sharp market move; analysis started', 'market-state-range-break': 'Price broke out of its three-day range; analysis started', 'market-state-reading-flip': 'The lines now add up to a different combination; analysis started', 'market-state-no-match': 'The lines do not add up to any recognized combination; analysis started', 'signal-freeze-unavailable': 'The analysis could not be queued; it did not run', 'signal-window-not-consecutive': 'The last three trading days are not consecutive, so this was not analysed.', 'signal-baseline-insufficient': 'Fewer than 20 trading days of baseline, so this was not analysed.', 'signal-below-baseline': 'Judged: the three-day total is under 2.5× normal.', 'sentiment-story-strong': 'This story reached the medium tier or above; analysis started', 'sentiment-rules-engine': 'Judged by the keyword fallback; no automatic analysis', 'sentiment-below-strength': 'Importance below the medium tier; no automatic analysis', 'sentiment-no-story-key': 'No entities were found, so it cannot be merged with a story; not analysed on its own', 'sentiment-stale': 'Published more than 24 hours ago; no longer triggers', 'sentiment-before-enabled': 'Published before automatic analysis was switched on; not caught up', 'sentiment-invalid-time': 'The publication time could not be read; not analysed', 'sentiment-no-judgment': 'The judgment for this story could not be read; not analysed' } },
 loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             // The list spans event groups: on one screen each row says which event it belongs to,

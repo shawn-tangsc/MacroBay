@@ -13,6 +13,7 @@ import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../..
 import type {
   MarketAnalysisChangeView,
   MarketAnalysisSettingsView,
+  MarketAnalysisRunDetail,
   MarketAnalysisTimelineDetail,
   MarketAnalysisTimelineEntry,
   MarketAnalysisTimelinePage,
@@ -124,11 +125,19 @@ function titleIsReadable(status: string, title: unknown): boolean {
   return isText(title)
 }
 
-export function sanitizeDetail(entry: MarketAnalysisTimelineEntry, run: unknown, summary: unknown, predictions: unknown): { state: 'available'; detail: MarketAnalysisTimelineDetail } | undefined {
+export function sanitizeDetail(entry: MarketAnalysisTimelineEntry, run: unknown, summary: unknown, predictions: unknown): { state: 'available'; detail: MarketAnalysisRunDetail } | undefined {
   const safeRun = sanitizeRun(run)
+  if (!safeRun || safeRun.id !== entry.analysisRunId || safeRun.eventGroupId !== entry.eventGroupId) return undefined
+  // 失败行没有摘要（`summaryRef` 为空）：详情只剩运行这一半。这一档要认得出来，
+  // 否则失败行永远打不开——读者看到失败，却没有任何入口问「为什么」。
+  if (entry.summaryRef === null || entry.summaryRef === undefined) {
+    const safePredictions = sanitizePredictions(predictions ?? [])
+    if (!safePredictions) return undefined
+    return { state: 'available', detail: { run: safeRun, summary: null, predictions: [] } }
+  }
   const safeSummary = sanitizeSummary(summary)
   const safePredictions = sanitizePredictions(predictions)
-  if (!safeRun || !safeSummary || !safePredictions || safeRun.id !== entry.analysisRunId || safeRun.eventGroupId !== entry.eventGroupId || safeSummary.id !== entry.summaryRef) return undefined
+  if (!safeSummary || !safePredictions || safeSummary.id !== entry.summaryRef) return undefined
   return { state: 'available', detail: { run: safeRun, summary: safeSummary, predictions: safePredictions } }
 }
 
@@ -140,7 +149,7 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   // 不可读——2026-11-28 的「分析详情与最新结论同时读取失败」就是这么来的（triggerEvidence 与
   // dataSources 上了线、清单没跟着改），而不是网络或版本问题。
   if (!isExactRecordWithOptionals(value, fields, [
-    'change', 'triggerKey', 'initialRunCompletedAt', 'triggerEvidence', 'dataSources'
+    'change', 'triggerKey', 'initialRunCompletedAt', 'triggerEvidence', 'dataSources', 'failureDetailCode'
   ])) return undefined
   // `change` is optional: the renderer can be newer than the service that answers
   // the IPC, and an absent optional field must not fail the whole detail.
@@ -152,7 +161,10 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。
   const triggerEvidence = sanitizeTriggerEvidence(value.triggerEvidence)
   const dataSources = sanitizeDataSources(value.dataSources)
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
+  // `failureDetailCode` 同理：不是文本就当它没带（这一屏说「没有记录」），不连累整条详情。
+  const failureDetailCode = typeof value.failureDetailCode === 'string' && value.failureDetailCode.length > 0
+    ? value.failureDetailCode : undefined
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(failureDetailCode === undefined ? {} : { failureDetailCode }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {

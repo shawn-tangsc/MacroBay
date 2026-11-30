@@ -104,7 +104,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly Pick<Prediction, 'id' | 'summaryId' | 'asset' | 'horizonStart' | 'horizonEnd' | 'baseCase' | 'conditions' | 'invalidation' | 'nextCatalyst' | 'status' | 'verificationDueAt' | 'createdAt'>[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -155,7 +155,9 @@ export function createAnalysisTimelineService(deps: Readonly<{
           .sort()[0]
     const triggerEvidence = readTriggerEvidence(run.id, run.eventGroupId)
     const dataSources = readDataSources(snapshot)
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
+    // 这一列是写入时的事实记录，这里只透传，不重判。
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**

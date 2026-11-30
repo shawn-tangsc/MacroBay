@@ -209,7 +209,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const rowKey = entry.runKey ?? entry.analysisRunId ?? entry.id
   // `running` / `failed` 没有摘要、没有 `summaryRef`，点开只会是空白：渲染成**不可点**的行，
   // 不出 chevron、不触发选中。宁可它只是「能看见」，也不要「点得进去却是空」。
-  const selectable = entry.status !== 'running' && entry.status !== 'failed'
+  // 失败行也点得开（用户 2026-11-30）：失败详情有了具名原因、会话与原始输出，
+  // 点进去才算「能问为什么」。`running` 仍然不可点——它还没有任何记录可看。
+  const selectable = entry.status !== 'running'
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
   const failureDetail = entry.status === 'failed' && entry.failureCode ? text.failureReasons[entry.failureCode] : undefined
   const selected = state.selected?.id === entry.id
@@ -248,7 +250,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // it is registered as a clickable row in the exception list. Selection is announced with
   // `aria-current`, never by background colour alone, and the chevron shows the row is openable.
   return selectable
-    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} onClick={() => onSelect ? onSelect(entry) : void timeline.select(entry)} type="button" aria-current={selected ? 'true' : undefined}>{content}</button>
+    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={() => onSelect ? onSelect(entry) : void timeline.select(entry)} type="button" aria-current={selected ? 'true' : undefined}>{content}</button>
     : <div className="mi-analysis-timeline__entry mi-analysis-timeline__entry--static" key={rowKey} data-entry-status={entry.status}>{content}</div>
   }
 

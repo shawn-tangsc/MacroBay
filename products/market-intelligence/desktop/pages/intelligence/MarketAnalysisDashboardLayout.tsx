@@ -9,6 +9,7 @@ import { MarketAnalysisAgentWorkspace } from './MarketAnalysisAgentWorkspace'
 import { MarketCalendarCard } from './MarketCalendarCard'
 import { useCalendarCardData, type CalendarCardReactionReader } from './useCalendarCardData'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
+import { findOpenTimelineEntry } from './analysisTimelineEntryLookup'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
@@ -273,7 +274,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   // The structured change list follows the reader's locale; the conclusion prose is named from
   // its own Chinese vocabulary (see `analysisConclusionVocabulary.ts`).
   const detailText = { ...timelineText, ...workspaceText, ...(locale ? { readableLocale: locale } : {}) }
-  const openEntry = openEntryId ? timeline.state.entries.find(entry => entry.id === openEntryId) : undefined
+  const openEntry = findOpenTimelineEntry(timeline.state.entries, timeline.failedRuns.entries, openEntryId)
   // 打开详情的那颗元素：关掉后焦点回它（只能在点开这一刻取，判据在 `detailTriggerNow`；两个入口都从这里过）。
   const detailTrigger = useRef<HTMLElement | null>(null)
   const setOpenEntry = (entry: MarketAnalysisTimelineEntry | undefined) => { if (entry) { detailTrigger.current = detailTriggerNow(); layerOrder.detailOpened() } setOpenEntryId(entry?.id) }

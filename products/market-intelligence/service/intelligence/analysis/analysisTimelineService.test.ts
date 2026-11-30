@@ -112,6 +112,26 @@ describe('analysisTimelineService', () => {
     expect(change?.facts).toEqual([expect.objectContaining({ domain: 'macro', metric: 'actual', kind: 'changed', previousValue: '3.2', value: '3.4' })])
   })
 
+  it('carries the failure detail code to the renderer so the drawer can name the reason', () => {
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        getRun: vi.fn(() => ({
+          id: 'mi-ar-fail', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'invalid-output',
+          failureCode: 'analysis-invalid-output-schema', failureDetailCode: 'shape:knownFacts',
+          queuedAt: '2026-11-30T00:00:00.000Z', startedAt: null, completedAt: '2026-11-30T00:01:00.000Z', snapshotId: 'mi-es-1'
+        })),
+        getSnapshot: vi.fn(() => ({ id: 'mi-es-1', eventGroupId: 'mi-eg-1', asOf: '2026-11-30T00:00:00.000Z', dataCutoff: '2026-11-30T00:00:00.000Z', snapshotHash: 'h', facts: [], missingDomains: [], caveats: [], evidenceRefs: [] }))
+      } as never
+    })
+
+    // 用户 2026-11-30：失败原因要能到界面。投影丢这一列，抽屉就只剩罐头句。
+    expect(service.getAnalysisRun('mi-ar-fail')).toMatchObject({
+      failureCode: 'analysis-invalid-output-schema',
+      failureDetailCode: 'shape:knownFacts'
+    })
+  })
+
   it('creates one follow-up session only after validating the same event group and run', async () => {
     const createSession = vi.fn(async (input: { existingSessionId?: string }) => {
       if (input.existingSessionId && input.existingSessionId !== 'session-1') throw new Error('analysis-follow-up-unavailable')

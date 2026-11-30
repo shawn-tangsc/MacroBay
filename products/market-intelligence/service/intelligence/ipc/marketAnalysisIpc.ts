@@ -8,6 +8,8 @@ import { macroCalendarEventContextFromReads } from '../public-query/macroCalenda
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisFollowUpSession, type AnalysisSessionDependencies } from '../analysis/analysisFollowUpSession'
+import { analysisRunSessionPolicy } from '../analysis/analysisRunSession'
+import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 
 const PRODUCT_ID = 'market-intelligence'
@@ -19,6 +21,8 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   /** The two calendar month queries, so a selected event's context can be read on demand. */
   calendar: MacroCalendarEventContextQuerySources = {},
   sessions: AnalysisSessionDependencies & {
+    /** 按 (agentId, runId) 窄查这条运行的会话（与建会话同一个幂等键）；只读。 */
+    findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<{ id: string } | null>
     requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
     /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
     requestGroupCorrection?: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
@@ -42,6 +46,16 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry, (payload) => service.getTimelineEntry(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, (payload) => service.getAnalysisRun(requiredId(payload, 'id')))
+  // 失败详情两条只读读口（用户 2026-11-30）：读者要回答「为什么失败」，除具名原因外还要能打开那次会话、
+  // 看模型回了什么。两条都只读、都按 runId；没有留存不是错误，回空视图而不是抛错。
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunIo, (payload) =>
+    readAnalysisRunRawOutput(repository.analysisIo?.readByRunId(requiredId(payload, 'id')) ?? []))
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunSession, async (payload) => {
+    const runId = requiredId(payload, 'id')
+    if (!sessions.findAgentSessionByAutomationRef) return { sessionId: null }
+    const found = await sessions.findAgentSessionByAutomationRef(analysisRunSessionPolicy.agentId, runId)
+    return { sessionId: found?.id ?? null }
+  })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, (payload) => service.getSummary(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listPredictions, (payload) => service.listPredictions(requiredId(payload, 'summaryId')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding, (payload) => {

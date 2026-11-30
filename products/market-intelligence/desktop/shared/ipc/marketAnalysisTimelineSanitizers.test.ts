@@ -61,3 +61,46 @@ describe('详情白名单认得新增的可选键', () => {
     expect(detail!.detail.run.triggerEvidence).toBeUndefined()
   })
 })
+
+/**
+ * 失败详情（用户 2026-11-30）：`failure_detail_code` 必须到得了界面。
+ *
+ * 这条链上漏一处就整条详情读不出来（上面的 2026-11-28 事故），所以判据同样是三件事：
+ * 带新键仍 `available`、值真的读出来、失败行没有摘要也能读。
+ */
+describe('失败详情把具名原因带出来', () => {
+  const failedEntry = {
+    analysisRunId: 'mi-ar-2',
+    eventGroupId: 'mi-eg-1',
+    summaryRef: null,
+    status: 'failed'
+  } as unknown as MarketAnalysisTimelineEntry
+
+  const failedRun = {
+    ...run,
+    id: 'mi-ar-2',
+    status: 'failed',
+    failureCode: 'analysis-invalid-output-schema',
+    failureDetailCode: 'shape:knownFacts'
+  }
+
+  it('keeps the failure detail code on the run', () => {
+    const detail = sanitizeDetail(failedEntry, failedRun, undefined, [])
+    expect(detail).toBeDefined()
+    expect(detail!.detail.run.failureDetailCode).toBe('shape:knownFacts')
+  })
+
+  it('reads a failed run that never had a summary', () => {
+    const detail = sanitizeDetail(failedEntry, failedRun, undefined, [])
+    expect(detail).toBeDefined()
+    // 没有摘要就是没有：界面按这一档换成「失败详情」，不是把整条判成读不到。
+    expect(detail!.detail.summary).toBeNull()
+    expect(detail!.detail.predictions).toEqual([])
+  })
+
+  it('drops a non-text detail instead of failing the whole detail', () => {
+    const detail = sanitizeDetail(failedEntry, { ...failedRun, failureDetailCode: 42 }, undefined, [])
+    expect(detail).toBeDefined()
+    expect(detail!.detail.run.failureDetailCode).toBeUndefined()
+  })
+})

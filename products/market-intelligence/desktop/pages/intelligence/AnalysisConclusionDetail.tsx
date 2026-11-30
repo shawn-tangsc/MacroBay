@@ -19,8 +19,11 @@ import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 export type AnalysisDetailText = Readonly<{
+  /** 失败详情那一屏的文案（具名原因 / 原始输出）；`AnalysisFailurePanel` 按它渲染。 */
+  failure: AnalysisFailurePanelText
   /** Panel heading used by the node detail drawer. */
   detail: string
   /** Shared loading copy for the detail surfaces. */
@@ -127,7 +130,7 @@ export type AnalysisDetailText = Readonly<{
 export type AnalysisRegenerateNotice = Readonly<{ tone: 'info' | 'error'; message: string }>
 
 export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerating = false, regenerateNotice }: Readonly<{
-  detail: MarketAnalysisTimelineDetail
+  detail: MarketAnalysisTimelineDetail & { summary: NonNullable<MarketAnalysisTimelineDetail['summary']> }
   text: AnalysisDetailText
   /** 「重新生成」：同一事件组再跑一次（由宿主接到既有入口上）。 */
   onRegenerate?: () => void

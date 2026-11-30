@@ -20,6 +20,8 @@ export { explainableTriggerReasonCodes } from './marketAnalysisTimelineSanitizer
 export type {
   MarketAnalysisAttempt,
   MarketAnalysisChangeView,
+  MarketAnalysisFailedRunDetail,
+  MarketAnalysisRunDetail,
   MarketAnalysisSettingsPatch,
   MarketAnalysisSettingsSaveResult,
   MarketAnalysisSettingsView,
@@ -94,7 +96,18 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
     }
   },
   async getDetail(entry) {
-    if (!entry.analysisRunId || !entry.summaryRef) return unavailable()
+    if (!entry.analysisRunId) return unavailable()
+    // 失败行从来没有摘要（`summaryRef` 为空）：这时只读运行那一半，界面据此换成失败视图。
+    // 把它们挡在这里，读者就只剩一行「解析失败」——没有任何入口问「为什么」。
+    if (!entry.summaryRef) {
+      try {
+        if (!window.platform?.products?.invoke) return unavailable()
+        const run = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, { id: entry.analysisRunId })
+        return sanitizeDetail(entry, run, undefined, []) ?? unavailable()
+      } catch {
+        return unavailable()
+      }
+    }
     try {
       if (!window.platform?.products?.invoke) return unavailable()
       const [run, summary, predictions] = await Promise.all([
