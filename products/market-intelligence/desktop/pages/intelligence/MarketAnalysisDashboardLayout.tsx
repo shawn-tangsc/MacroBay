@@ -346,7 +346,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
     onOpenFullList={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-    text={text.analysisDrawer.open}
+    text={text.analysisDrawer.fullList}
     timeline={timeline}
     timelineText={timelineText}
   />

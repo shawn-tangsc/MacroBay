@@ -386,7 +386,13 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => grip(container).click())
     // 时间轴（用户 2026-11-30：单条结论卡换成时间轴）；段头那颗按钮进完整列表，是这一层唯一的入口。
     expect(drawer(container).querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
-    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head button')).not.toBeNull()
+    const entryButton = drawer(container).querySelector('.mi-analysis-drawer__section-head button')
+    expect(entryButton).not.toBeNull()
+    // 段头不再有那行重复标题（用户 2026-11-30「不要上面的分析这个标题了呀」），
+    // 按钮文案也不能和抽屉标题撞车。
+    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head h3')).toBeNull()
+    expect(entryButton!.textContent).toBe('完整列表')
+    expect(drawer(container).textContent).not.toContain('分析时间轴')
     // 单条结论卡已经不在抽屉里了。
     expect(drawer(container).querySelector('.mi-analysis-conclusion-card')).toBeNull()
     // 重点舆情：同一个节点从 agent 栏搬过来（不是复制一份）。

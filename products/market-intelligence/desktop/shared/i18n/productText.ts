@@ -377,7 +377,7 @@ mi: miText['zh-CN'],
               failed: '保存失败'
             }
           },
-          analysisDrawer: { title: '分析时间轴', open: '分析时间轴', close: '关闭' },
+          analysisDrawer: { title: '分析时间轴', open: '分析时间轴', fullList: '完整列表', close: '关闭' },
           dashboard: {
             signalAnalysis: {
               label: '分析到哪一步',
@@ -2443,7 +2443,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               failed: 'Could not save'
             }
           },
-          analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', close: 'Close' },
+          analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', fullList: 'Full list', close: 'Close' },
           dashboard: {
                         signalAnalysis: {
               label: 'Analysis progress',

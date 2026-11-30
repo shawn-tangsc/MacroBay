@@ -15,7 +15,7 @@ import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimelin
  * 体积门禁就是被这一处顶红的）。这里只负责这一块，开合与选中仍归布局。
  */
 export function AnalysisDrawerTimeline({ text, timelineText, timeline, onOpenDetail, onOpenFullList, onOpenSettings }: Readonly<{
-  /** 「完整列表」那颗按钮的字（与宽档卡片头同一个键）。 */
+  /** 「完整列表」那颗按钮的字（`analysisDrawer.fullList`：与抽屉标题不撞车）。 */
   text: string
   timelineText: MarketAnalysisTimelineText
   timeline: UseMarketAnalysisTimelineResult
@@ -24,8 +24,9 @@ export function AnalysisDrawerTimeline({ text, timelineText, timeline, onOpenDet
   onOpenSettings: () => void
 }>): React.ReactElement {
   return <section className="mi-analysis-drawer__timeline">
+    {/* 段头只在右端留「完整列表」按钮：左边那行标题与抽屉标题撞车（用户 2026-11-30
+        「不要上面的分析这个标题了呀」），进完整列表的入口仍只有这一颗。 */}
     <header className="mi-analysis-drawer__section-head">
-      <h3>{timelineText.timeline}</h3>
       <Button onClick={onOpenFullList} size="small" type="text">{text}</Button>
     </header>
     <MarketAnalysisTimeline

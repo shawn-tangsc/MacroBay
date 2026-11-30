@@ -20,6 +20,9 @@ import { ANALYSIS_SEND_CHANNELS_LABEL_KEY, analysisConclusionSendText, resolveAn
 import { useAnalysisConclusionSend } from './useAnalysisConclusionSend'
 import { sendActionOffered, useAnalysisConclusionSendReadiness } from './useAnalysisConclusionSendReadiness'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
+import { Info } from 'lucide-react'
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
 export type AnalysisDetailDrawerText = Readonly<{ closeDetail: string; detailUnavailable: string }>
@@ -121,6 +124,9 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
     // 时刻按读者时区格式化（平台那一份），不拿本机时间凑。
     formatNow: () => formatTime(new Date().toISOString(), 'minute')
   })
+  // 发送的说明句（只表示通道受理，不等于已送达）跟着按钮一起挪过来：删了就是少一句话。
+  const SEND_INFO_KEY = 'pages.intelligence.portal.analysisTimeline.sendInfo'
+  const SEND_INFO_LABEL_KEY = 'pages.intelligence.portal.analysisTimeline.sendInfoLabel'
   const [regenerateState, setRegenerateState] = useState<AnalysisRegenerateResult | 'running' | undefined>()
   // 换一条记录就清掉上一次的结果：留着就是「这一条刚才失败了」的假话。
   useEffect(() => { setRegenerateState(undefined) }, [openEntryId])
@@ -139,11 +145,25 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
       () => setRegenerateState({ state: 'failed' })
     )
   }
-  return <MiSideDrawer actions={canSend ? <AnalysisConclusionSendButton
-      onSelect={() => void send()}
-      sending={sendPhase.kind === 'sending'}
-      text={sendText}
-    /> : undefined}
+  return <MiSideDrawer actions={canSend ? <>
+      {/* 说明句走 `content`（ⓘ 那一档），不进正文：它只解释「受理 ≠ 已送达」。 */}
+      <Popover
+        content={sendText.infoHint}
+        trigger={(triggerProps) => <IconButton
+          {...triggerProps}
+          ariaLabelKey={SEND_INFO_LABEL_KEY}
+          icon={Info}
+          resolveText={resolveProductText}
+          size="sm"
+          variant="plain"
+        />}
+      />
+      <AnalysisConclusionSendButton
+        onSelect={() => void send()}
+        sending={sendPhase.kind === 'sending'}
+        text={sendText}
+      />
+    </> : undefined}
     title={text.detail} closeLabel={workspaceText.closeDetail} onClose={() => onOpenChange(undefined)}
     returnFocusTo={returnFocusTo}
     escYields={escYields}
