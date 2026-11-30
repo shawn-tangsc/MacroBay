@@ -249,7 +249,7 @@ export const dailyBriefingText = {
       drawerClose: '关闭明细',
       groupLabels: {
         'row-disabled': '来源未启用', 'row-unavailable': '数据不可用', 'row-stale': '数据陈旧', 'row-no-value': '没有可用数值',
-        'etf-no-history': '无可用历史', 'capital-gate': '随资金面数据不可用',
+        'etf-no-history': '无可用历史', 'capital-gate': '随资金面数据不可用', 'row-no-percentile': '不参与分位',
         'no-baseline': '变化基线缺失', 'no-baseline-last-release': '变化基线缺失', 'insufficient-window': '比较窗口不足',
         'news-disabled': '新闻来源未启用', 'news-unavailable': '新闻舆情不可用',
         'news-source-silent': '新闻源很久没有新条目', 'news-source-failed': '新闻源采集失败',
@@ -282,7 +282,8 @@ export const dailyBriefingText = {
         disabled: '{row}：来源未启用，未显示数据',
         noValue: '{row}：没有可用数值',
         etfNoHistory: '{row}：{time} 前无可用历史，最近交易日数据尚未返回', etfNoHistoryNoTime: '{row}：最近交易日数据尚未返回',
-        capitalGate: '{row}：随稳定币/资金面数据不可用'
+        capitalGate: '{row}：随稳定币/资金面数据不可用',
+        noPercentile: '{row}：这一行取的是合成序列（不是正式美元指数），因此不参与近 20 日分位，没有高低位'
       },
       interval: { minutes: '{count} 分钟', hours: '{count} 小时', days: '{count} 天' },
       macro: { consensusMissing: '{event}：预期值未收录', actualMissing: '{event}：实际值未收录', previousMissing: '{event}：前值未收录', valueConflict: '同一事件两个来源数值冲突：这一格不显示数值' },
@@ -306,6 +307,7 @@ export const dailyBriefingText = {
         etfAfterOpen: '{time} 前 ETF 还没有可用数据。ETF 净流入按 T+1 发布，上一个交易日的数在次日上午才有。', etfAfterOpenNoTime: 'ETF 还没有可用数据；净流入按 T+1 发布，上一个交易日的数在次日上午才有。', etfSourceDisabled: 'ETF 净流入的来源没有启用。',
         waitNextRelease: '等下一次发布或上一交易日数据后再比较；本期不显示变化。',
         widenWindow: '把统计窗口调到 24 小时以上，或等下一期。',
+        noPercentile: '这一行有值和变化，只是不参与分位；正式序列恢复后会自动重新参与。',
         fillConsensus: '在宏观日历来源里补齐预期值；缺失时结论不计算预期差。',
         checkCalendar: '在「配置情报源」里启用宏观日历，或等日历采集恢复。',
         calendarWriteFailed: '检查本地存储空间与写入错误；来源本身是正常的，不必检查网络与凭据。',
@@ -691,7 +693,7 @@ export const dailyBriefingText = {
       drawerClose: 'Close details',
       groupLabels: {
         'row-disabled': 'Source disabled', 'row-unavailable': 'Data unavailable', 'row-stale': 'Stale data', 'row-no-value': 'No usable value',
-        'etf-no-history': 'No usable history', 'capital-gate': 'Blocked by the capital snapshot',
+        'etf-no-history': 'No usable history', 'capital-gate': 'Blocked by the capital snapshot', 'row-no-percentile': 'No percentile',
         'no-baseline': 'Change baseline missing', 'no-baseline-last-release': 'Change baseline missing', 'insufficient-window': 'Comparison window too short',
         'news-disabled': 'News sources disabled', 'news-unavailable': 'News sentiment unavailable',
         'news-source-silent': 'A news source has gone quiet', 'news-source-failed': 'A news source keeps failing',
@@ -722,7 +724,8 @@ export const dailyBriefingText = {
         disabled: '{row}: source is disabled, so no value is shown',
         noValue: '{row}: no usable value',
         etfNoHistory: '{row}: no usable history before {time}; the latest trading day has not arrived', etfNoHistoryNoTime: '{row}: the latest trading day has not arrived',
-        capitalGate: '{row}: unavailable with the stablecoin/capital snapshot'
+        capitalGate: '{row}: unavailable with the stablecoin/capital snapshot',
+        noPercentile: '{row}: this row uses a synthetic series (not the official dollar index), so it takes no part in the 20-day percentile and never shows a high or low marker'
       },
       interval: { minutes: '{count} min', hours: '{count} hours', days: '{count} days' },
       macro: { consensusMissing: '{event}: expectation not collected', actualMissing: '{event}: actual not collected', previousMissing: '{event}: previous not collected', valueConflict: 'Two sources disagree on this event, so its value is not shown' },
@@ -745,6 +748,7 @@ export const dailyBriefingText = {
         etfAfterOpen: 'ETF has no usable data before {time}. Net flows are published T+1: the previous session\'s figure arrives the next morning.', etfAfterOpenNoTime: 'ETF has no usable data; net flows are published T+1: the previous session\'s figure arrives the next morning.', etfSourceDisabled: 'The ETF net-flow source is not enabled.',
         waitNextRelease: 'Compare after the next release or trading day; this edition shows no change.',
         widenWindow: 'Set the statistics window to 24 hours or more, or wait for the next edition.',
+        noPercentile: 'The level and its change are real; only the percentile is skipped. It takes part again once the official series is back.',
         fillConsensus: 'Fill in the expected value in the macro calendar source; without it the conclusion cannot compute a surprise.',
         checkCalendar: 'Enable the macro calendar under intelligence sources, or wait for calendar collection to recover.',
         calendarWriteFailed: 'Check local storage space and write errors; the source itself is fine, so network and credentials are not the problem.',

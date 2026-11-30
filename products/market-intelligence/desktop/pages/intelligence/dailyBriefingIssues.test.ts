@@ -588,3 +588,23 @@ describe('a news source that went quiet or kept failing (v2.167)', () => {
     expect(issues.some((issue) => issue.template === 'news-source-silent' || issue.template === 'news-source-failed')).toBe(false)
   })
 })
+
+describe('美元行取的是合成序列：缺口栏说清「为什么不参与分位」', () => {
+  const withDxy = (labelKey: string) => document({ data: { ...document().data, market: [market({ id: 'dxy', labelKey })] } })
+
+  it('合成序列时记一条：不是正式美元指数 → 不参与近 20 日分位 → 没有高低位', () => {
+    const issues = briefingIssues({ document: withDxy('dailyBriefing.row.dxySynthetic'), text: zhText, formatTime })
+    const issue = issues.find((entry) => entry.id === 'data:dxy:no-percentile')
+    expect(issue).toMatchObject({ template: 'row-no-percentile', severity: 'info', category: 'data' })
+    // 三件事都要说清：合成序列、不参与分位、没有高低位。
+    expect(issue?.title).toContain('合成序列')
+    expect(issue?.title).toContain('不参与近 20 日分位')
+    expect(issue?.title).toContain('没有高低位')
+    expect(issue?.advice).toContain('正式序列恢复后')
+  })
+
+  it('正式序列回来（不再是合成）→ 这条缺口必须消失，不是常驻模板', () => {
+    const issues = briefingIssues({ document: withDxy('dailyBriefing.row.dxy'), text: zhText, formatTime })
+    expect(issues.find((entry) => entry.id === 'data:dxy:no-percentile')).toBeUndefined()
+  })
+})

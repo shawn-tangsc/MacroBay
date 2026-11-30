@@ -10,6 +10,7 @@ import { formattedClock, unavailableRowCopy } from './dailyBriefingUnavailableRo
 import { briefingMacroEmptyCopy } from './briefingMacroEmptyCopy'
 import { coreMetricLabel, eventTitle, fillTemplate, rowLabel, rowSource } from './dailyBriefingIssueLabels'
 import { collectMacroIssues } from './briefingIssueMacro'
+import { collectRows, intervalText } from './briefingIssueRows'
 
 /**
  * What limited this edition, derived from the document that was actually generated.
@@ -29,6 +30,7 @@ export type BriefingIssueCategory = 'data' | 'baseline' | 'backfill' | 'ai' | 'e
  */
 export type BriefingIssueTemplate =
   | 'row-disabled' | 'row-unavailable' | 'row-stale' | 'row-no-value' | 'etf-no-history' | 'capital-gate'
+  | 'row-no-percentile'
   | 'no-baseline' | 'no-baseline-last-release' | 'insufficient-window'
   | 'news-disabled' | 'news-unavailable' | 'news-source-silent' | 'news-source-failed'
   | 'calendar-disabled' | 'calendar-unavailable'
@@ -42,6 +44,7 @@ export type BriefingIssueTemplate =
 export const briefingIssueTemplateCodes: Readonly<Record<BriefingIssueTemplate, string>> = {
   'row-disabled': 'source-disabled', 'row-unavailable': 'unavailable', 'row-stale': 'stale',
   'row-no-value': 'no-value', 'etf-no-history': 'etf-unavailable', 'capital-gate': 'capital-gate',
+  'row-no-percentile': 'no-percentile',
   'no-baseline': 'no-baseline', 'no-baseline-last-release': 'no-baseline', 'insufficient-window': 'insufficient-window',
   'news-disabled': 'source-disabled', 'news-unavailable': 'unavailable',
   // 静默与连续失败**两个模板、两个码**：句子不许共用，分组也不许合并。
@@ -179,82 +182,6 @@ function compare(left: BriefingIssue, right: BriefingIssue): number {
 }
 
 type AddIssue = (issue: Omit<BriefingIssue, 'at' | 'code'> & Readonly<{ at?: string }>) => void
-
-function collectRows(input: BriefingIssueInput, add: AddIssue): void {
-  const { document, text } = input
-  const rows: readonly (BriefingMarketRow | BriefingPulseRow)[] = [
-    ...document.data.market,
-    ...document.data.funds,
-    ...(document.data.sentiment.fearGreed ? [document.data.sentiment.fearGreed] : [])
-  ]
-  for (const row of rows) {
-    const label = rowLabel(text, row.labelKey)
-    const source = rowSource(row.id, text)
-    const at = row.observedAt ?? document.edition.generatedAt
-    if (row.state === 'source-disabled') {
-      add({
-        id: `data:${row.id}:disabled`, severity: 'warning', category: 'data', template: 'row-disabled', source, at,
-        title: fillTemplate(text.limits.row.disabled, { row: label }), advice: text.limits.advice.enableSource
-      })
-      continue
-    }
-    if (row.state === 'unavailable') {
-      const copy = unavailableRowCopy({
-        text, label, rowId: row.id, ...(row.reason ? { reason: row.reason } : {}),
-        cutoff: formattedClock(input.formatTime(input.document.edition.windowEnd, 'minute'))
-      })
-      add({
-        id: `data:${row.id}:unavailable`, severity: 'warning', category: 'data', source, at,
-        template: copy.template, title: copy.title, advice: copy.advice
-      })
-      continue
-    }
-    if (row.state === 'stale') {
-      add({
-        id: `data:${row.id}:stale`, severity: 'warning', category: 'data', template: 'row-stale', source, at,
-        title: fillTemplate(text.limits.row.stale, { row: label, time: input.formatTime(at, 'minute') }),
-        advice: text.limits.advice.checkSource
-      })
-    } else if (row.value === null) {
-      add({
-        id: `data:${row.id}:no-value`, severity: 'warning', category: 'data', template: 'row-no-value', source, at,
-        title: fillTemplate(text.limits.row.noValue, { row: label }), advice: text.limits.advice.waitCollection
-      })
-    }
-    if (row.changeReason) collectChangeReason(input, add, row, label, source)
-  }
-}
-
-/** A change that exists in principle but cannot be shown is explained, never left blank. */
-function collectChangeReason(
-  input: BriefingIssueInput,
-  add: AddIssue,
-  row: BriefingMarketRow | BriefingPulseRow,
-  label: string,
-  source: string
-): void {
-  const { document, text } = input
-  const at = row.observedAt ?? document.edition.generatedAt
-  const insufficient = row.changeReason === 'insufficient-window'
-  let template: BriefingIssueTemplate = insufficient ? 'insufficient-window' : 'no-baseline'
-  let title = fillTemplate(insufficient ? text.limits.row.insufficientWindow : text.limits.row.noBaseline, { row: label })
-  if (!insufficient && row.id === 'fear-greed' && row.observedAt) {
-    const elapsed = Date.parse(document.edition.windowEnd) - Date.parse(row.observedAt)
-    if (Number.isFinite(elapsed) && elapsed > 0) {
-      template = 'no-baseline-last-release'
-      title = fillTemplate(text.limits.row.noBaselineLastRelease, {
-        row: label,
-        time: input.formatTime(row.observedAt, 'minute'),
-        interval: intervalText(elapsed, text)
-      })
-    }
-  }
-  add({
-    id: `baseline:${row.id}:${insufficient ? 'insufficient-window' : 'no-baseline'}`,
-    severity: 'warning', category: 'baseline', template, source, at, title,
-    advice: insufficient ? text.limits.advice.widenWindow : text.limits.advice.waitNextRelease
-  })
-}
 
 function collectNewsAndCalendar(input: BriefingIssueInput, add: AddIssue): void {
   const { document, text } = input
@@ -464,13 +391,6 @@ function collectTiming(input: BriefingIssueInput, add: AddIssue): void {
   })
 }
 
-function intervalText(elapsedMs: number, text: DailyBriefingText): string {
-  const minutes = Math.max(1, Math.round(elapsedMs / 60_000))
-  if (minutes < 60) return fillTemplate(text.limits.interval.minutes, { count: String(minutes) })
-  const hours = Math.round(minutes / 60)
-  if (hours < 48) return fillTemplate(text.limits.interval.hours, { count: String(hours) })
-  return fillTemplate(text.limits.interval.days, { count: String(Math.round(hours / 24)) })
-}
 
 function clip(value: string): string {
   const trimmed = value.trim()
