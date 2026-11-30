@@ -517,7 +517,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
 
   async function freezeSnapshot(payload: unknown): Promise<Record<string, unknown> | void> {
-    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId }
+    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string }
     // R39：带「新闻触发指针」的冻结作业只允许来自手动按条解读（它显式带 `analysisKind:'news'`）。
     // 旧队列里由自动评分排下的这类作业没有类别，到这里直接止步，不产出市场运行。
     if (value.triggeredItemId !== undefined && value.analysisKind !== 'news') return { eventGroupId: value.eventGroupId }
@@ -568,6 +568,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       analysisKind: value.analysisKind ?? 'market',
       // 只有信号触发的载荷带模块段；盘口、手动、日历、条目这四条路径不给，运行行写 null。
       moduleId: value.moduleId ?? null,
+      // 只有日历发布路径带事件键（`releaseKey` 的第一段）；其余触发写 null。
+      triggerEventKey: value.triggeredEventKey ?? null,
       eventGroupId: value.eventGroupId, snapshotId: snapshot.id, snapshotHash: snapshot.snapshotHash,
       analysisPhase: value.analysisPhase, triggerKey: value.triggerKey, model,
       // Decided here, with the snapshot in hand: no change record / cut facts / degraded subject are

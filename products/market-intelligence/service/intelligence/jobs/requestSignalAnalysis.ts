@@ -37,6 +37,11 @@ export type SignalAnalysisRequest = Readonly<{
   signals: readonly SignalWithWindow[]
   /** 牌子所属的板子；复用既有 `EventGroupType`，不新增枚举（OI→funding、ETF→capital）。 */
   groupType: EventGroupType
+  /**
+   * 这一批信号分析的那一场发布（`eventKey`）。只有日历发布路径给；
+   * 它随冻结载荷落进运行行，校验宏观档据此要那三条发布读数。
+   */
+  eventKey?: string
 }>
 
 export type SignalAnalysisOutcome =
@@ -161,6 +166,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
           analysisKind: 'market',
           // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
           moduleId: primary.signal.moduleId,
+          ...(request.eventKey === undefined ? {} : { triggeredEventKey: request.eventKey }),
           eventGroupId: group.id,
           triggerKey,
           analysisPhase: 'correction',

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createMarketCalendarAnalysisDueTable,
   decideDueAction,
+  eventKeyOfReleaseKey,
   decideReviewAction,
   marketCalendarAnalysisDuePolicy,
   marketCalendarAnalysisReleaseKey
@@ -127,5 +128,20 @@ describe('marketCalendarAnalysisDueTable', () => {
     expect(due.listOpen().map((row) => `${row.releaseKey}:${row.phase}`)).toEqual([
       `${key}:review`, `${later}:initial`, `${later}:review`
     ])
+  })
+})
+
+describe('eventKeyOfReleaseKey', () => {
+  it('reads back exactly the event key the identity builder put in', () => {
+    // 往返相等：构造与解析必须同一份格式知识，任何一边改格式，这里先红。
+    const releaseKey = marketCalendarAnalysisReleaseKey({ eventKey: 'US.CPI.RELEASE.2026-M08', periodKey: '2026-M08', firstScheduledDate: '2026-08-01' })
+    expect(eventKeyOfReleaseKey(releaseKey)).toBe('US.CPI.RELEASE.2026-M08')
+    expect(eventKeyOfReleaseKey(marketCalendarAnalysisReleaseKey({ eventKey: 'usd', periodKey: '2026-M10', firstScheduledDate: '2026-10-01' }))).toBe('usd')
+  })
+
+  it('answers undefined for a key without the three parts', () => {
+    expect(eventKeyOfReleaseKey('')).toBeUndefined()
+    expect(eventKeyOfReleaseKey('|2026-M10|2026-10-01')).toBeUndefined()
+    expect(eventKeyOfReleaseKey('no-separators')).toBeUndefined()
   })
 })

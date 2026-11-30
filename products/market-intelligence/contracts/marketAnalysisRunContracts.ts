@@ -49,6 +49,12 @@ export type AnalysisRun = Readonly<{
    * 写入时每次都要给（值或 `null`），读侧只在列不存在时读成缺席。
    */
   moduleId?: ModuleSignalModuleId | null
+  /**
+   * 这次运行分析的那一场发布（`eventKey`，如 `US.CPI`）。三态与 `moduleId` 同一套：
+   * 缺席＝上一版写下的行（确实不知道）、`null`＝新行但没有发布身份、有值＝日历发布触发。
+   * 写入时每次都要给（值或 `null`）；只有日历发布路径会带值，别的触发一律 `null`。
+   */
+  triggerEventKey?: string | null
   eventGroupId: string
   snapshotId: string
   snapshotHash: string

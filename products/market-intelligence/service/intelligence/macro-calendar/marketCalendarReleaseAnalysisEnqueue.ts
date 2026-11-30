@@ -20,6 +20,7 @@ import {
   calendarReleaseAnalysisDedupeKey, calendarReleaseAnalysisDueOffsetMinutesByPhase,
   calendarReleaseAnalysisRuleIdByPhase
 } from './calendarReleaseAnalysisIdentity'
+import { eventKeyOfReleaseKey } from './marketCalendarAnalysisDueTable'
 
 export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
   requestAnalysis: SignalAnalysisService
@@ -49,7 +50,11 @@ export function createCalendarReleaseAnalysisEnqueue(deps: Readonly<{
       triggerOwner: 'module-signal'
     }
     // 窗口固定一拍：牌子说的是「这一场发布」，不跟卡片页签走。
-    return toEnqueueOutcome(await deps.requestAnalysis({ signals: withRuleWindow([signal], 1), groupType: 'macro' }))
+    // 事件键随请求走：运行行靠它记住「分析的是哪一场」，校验据此要那三条读数。
+    const eventKey = eventKeyOfReleaseKey(input.releaseKey)
+    return toEnqueueOutcome(await deps.requestAnalysis({
+      signals: withRuleWindow([signal], 1), groupType: 'macro', ...(eventKey === undefined ? {} : { eventKey })
+    }))
   }
 }
 

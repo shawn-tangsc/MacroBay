@@ -79,6 +79,19 @@ export function marketCalendarAnalysisReleaseKey(input: Readonly<{
   return parts.join('|')
 }
 
+/**
+ * 从身份键里取回事件键：`<eventKey>|<periodKey>|<firstScheduledDate>` 的第一段。
+ *
+ * 与 `marketCalendarAnalysisReleaseKey` 同一份格式知识、同一文件；往返相等由用例钉住
+ * （事件键不会带 `|`，三段拼接因此可逆）。运行行要靠它知道自己分析的是哪一场发布。
+ */
+export function eventKeyOfReleaseKey(releaseKey: string): string | undefined {
+  const separator = releaseKey.indexOf('|')
+  if (separator <= 0) return undefined
+  const eventKey = releaseKey.slice(0, separator).trim()
+  return eventKey.length === 0 ? undefined : eventKey
+}
+
 export type DueDecision =
   | Readonly<{ action: 'wait' }>
   | Readonly<{ action: 'enqueue' }>

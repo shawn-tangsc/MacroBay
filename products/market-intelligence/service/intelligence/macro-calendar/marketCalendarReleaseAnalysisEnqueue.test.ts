@@ -37,6 +37,13 @@ describe('日历发布分析入队适配', () => {
     expect(request.signals[0]!.signal.dedupeKey).toContain('release-initial')
   })
 
+  it('把这场发布的事件键带进请求（运行行靠它知道自己分析的是哪一场）', async () => {
+    const { enqueue, requestAnalysis } = adapter()
+    await enqueue({ releaseKey: 'US.CPI|2026-10|2026-11-27', phase: 'initial', dueAt })
+    // releaseKey 的第一段就是事件键：格式知识只在 `marketCalendarAnalysisReleaseKey` 一处，由往返用例钉住。
+    expect(requestAnalysis.mock.calls[0]![0].eventKey).toBe('US.CPI')
+  })
+
   it('判定时记的门槛进 values：数字进、枚举不进', async () => {
     const { enqueue, requestAnalysis } = adapter()
     await enqueue({

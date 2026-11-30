@@ -50,6 +50,8 @@ export type AnalysisRunEnqueueInput = Readonly<{
    * 省略等价于 `null`：入队是唯一的运行创建口，冻结载荷没有模块段就是没有归属。
    */
   moduleId?: ModuleSignalModuleId | null
+  /** 日历发布触发时是那场发布的 `eventKey`；其余触发显式给 `null`（省略即 `null`）。 */
+  triggerEventKey?: string | null
   eventGroupId: string
   snapshotId: string
   snapshotHash: string
@@ -87,6 +89,7 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
       id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind,
       // 每次入队都写这一项：值或 `null`，不留给读侧去猜「没写」和「没有」。
       moduleId: input.moduleId ?? null,
+      triggerEventKey: input.triggerEventKey ?? null,
       eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
       snapshotHash: input.snapshotHash, analysisPhase: input.analysisPhase, triggerKey: input.triggerKey,
       idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: 1, retryOfRunId: null,
