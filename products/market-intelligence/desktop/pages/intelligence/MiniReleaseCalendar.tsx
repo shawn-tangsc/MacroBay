@@ -7,7 +7,6 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { useMonthCellDiagnostics } from './useMonthCellDiagnostics'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -91,7 +90,7 @@ export function minicalGridMinHeight(weekCount: number): number {
   return Math.max(minicalGridBaseHeight, weekCount * minicalCellMinRowHeight)
 }
 
-export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown, readMonth }: Readonly<{
+export function MiniReleaseCalendar({ text, month, today, selectedDay, events, timeZone, now, state, refreshing, onSelectDay, onMonthChange, onRefresh, onConfigure, onOpenCatalog, catalogAriaOf, unmappedCountByDay, dayNotes, dayNotesState, cellWords, moreCapped, holidayMarkersOff, holidayMarkersOffHelp, holidayMarkersUnreadable, holidayMarkersUnreadableHelp, optionsExpiry, expiryScaleUnknown }: Readonly<{
   text: MacroIndicatorDrawerText
   /** 当前显示的月份 `YYYY-MM`。 */
   month: string
@@ -184,8 +183,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * 「已过去那天有蓝条」和「未来那天算不出」，那时再说「没有标出」就自相矛盾。
    */
   expiryScaleUnknown?: string
-  /** 这份 `events` 读的是哪一个月：换月那一帧还握着上个月那份，诊断据此只打当月的。 */
-  readMonth?: string
 }>): React.ReactElement {
   const currentMonth = today.slice(0, 7)
   // 整月那句话归哪一句：判据在 `dayStatusSlot` 一处，这里只照它画（不自己比状态字符串）。
@@ -214,7 +211,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     observer.observe(grid)
     return () => observer.disconnect()
   }, [weeks.length])
-  useMonthCellDiagnostics(month, readMonth, events.length, weeks)
   const noReleases = state === 'ready' && events.length === 0
   /**
    * 这一天在月格里的**全部**节日信息：红框要不要、日期行那个短词、顶部那一行名字。
