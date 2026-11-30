@@ -189,7 +189,10 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
   const marketReaction = sanitizeStatementClaims(value.marketReaction, ['statement', 'factIds', 'evidenceRefIds'])
   const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])
   const counterEvidence = sanitizeStatementClaims(value.counterEvidence, ['statement', 'evidenceRefId'])
-  const nextCatalysts = sanitizeStatementClaims(value.nextCatalysts, ['statement', 'evidenceRefIds'])
+  // 催化剂允许带**可选** `calendarEventKey`：写入侧契约（`analysisOutputValidator.isCatalyst`）在
+  // 「这条催化剂指向日历上某一场」时会写它。渲染侧不显示它，但必须认得——曾用精确键集，一个真实
+  // 摘要就因为多这一个键被判死，整张「最新 AI 结论」变成「读取失败」（2026-11-30 真库复现）。
+  const nextCatalysts = sanitizeStatementClaims(value.nextCatalysts, ['statement', 'evidenceRefIds'], ['calendarEventKey'])
   const directions = sanitizeDirections((value as { directions?: unknown }).directions)
   if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts || directions === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。
@@ -307,10 +310,11 @@ function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineD
  * the reader saw "详情暂不可用" for the newest, richest analysis in the store. Over-long lists are
  * truncated; only a malformed item fails.
  */
-function sanitizeStatementClaims(value: unknown, fields: readonly string[]): readonly Readonly<{ statement: string }>[] | undefined {
+function sanitizeStatementClaims(value: unknown, fields: readonly string[], optional: readonly string[] = []): readonly Readonly<{ statement: string }>[] | undefined {
   if (!Array.isArray(value)) return undefined
   const claims = value.map(item => {
-    if (!isExactRecord(item, fields) || !isText(item.statement)) return undefined
+    if (!isExactRecordWithOptionals(item, fields, optional) || !isText(item.statement)) return undefined
+    // 可选字段只用来「认得」，不往视图里带：这一屏不渲染它们，多带一份只是多一处会漂的形状。
     return { statement: item.statement }
   })
   return claims.some(item => !item) ? undefined : (claims as readonly Readonly<{ statement: string }>[]).slice(0, MAX_RENDERED_ROWS)

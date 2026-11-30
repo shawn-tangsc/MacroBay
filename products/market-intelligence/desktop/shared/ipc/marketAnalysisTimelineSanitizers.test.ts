@@ -49,6 +49,18 @@ describe('详情白名单认得新增的可选键', () => {
     expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货' }])
   })
 
+  it('keeps a summary whose catalyst names the calendar event it points at', () => {
+    // 写入侧契约允许 `nextCatalysts[].calendarEventKey`（模型指向日历上某一场时写）；
+    // 渲染侧对这一段曾是精确键集，多这一个键就把整份摘要判死 → 卡片整片「读取失败」。
+    // 真库那条 15:17 的摘要就是这么坏的（catalyst 带了 calendarEventKey）。
+    const detail = sanitizeDetail(entry, run, {
+      ...summary,
+      nextCatalysts: [{ statement: '关注下一次 CPI 发布。', evidenceRefIds: ['mi-ev-market-move'], calendarEventKey: 'US.CPI.RELEASE.2026-M08' }]
+    }, [])
+    expect(detail).toBeDefined()
+    expect(detail!.detail.summary?.nextCatalysts).toEqual([{ statement: '关注下一次 CPI 发布。' }])
+  })
+
   it('still refuses a field nobody declared', () => {
     // 反向：修法不是「允许任意多余键」。真·陌生的键仍要判不可读，否则白名单就形同虚设。
     expect(sanitizeDetail(entry, { ...run, notAField: 1 }, summary, [])).toBeUndefined()
