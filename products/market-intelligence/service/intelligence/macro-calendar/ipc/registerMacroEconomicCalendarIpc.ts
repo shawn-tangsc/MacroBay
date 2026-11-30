@@ -5,6 +5,7 @@ import {
 } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
+import type { MarketCalendarPage } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroEconomicCalendarQueryService, type MacroCalendarReleaseTimeOverrides } from '../macroEconomicCalendarQueryService'
 import type { MacroCalendarReleaseTimeOverrideCache, MacroCalendarReleaseTimeOverrideStore } from '../macroCalendarReleaseTimeOverrideStore'
 import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
@@ -76,7 +77,14 @@ export function registerMacroEconomicCalendarIpc(
    * （`wiring/calendarReadings.ts` 建一次，两边都从这里取）：渲染口这条路的页是按观测重建的，
    * 本身没有这两个字段——不补，月格就没有休市短词、也没有到期规模（真机 2026-11-26）。
    */
-  monthLevel?: CalendarMonthLevelProviders
+  monthLevel?: CalendarMonthLevelProviders,
+  /**
+   * **月格的数据源**（Chief 2026-11-30 定）：发布日历那屏读的必须是**标准表月读**，与日列表同一份。
+   * 以前这里走的是观测那条（market / linkedMarket），于是标准表里的规则日程（四巫日、季度调整）
+   * 在月格一条都看不到，FOMC 那行的码也拼不出来。注入它就是切源：形状仍是 `MarketCalendarEvent`，
+   * 渲染层一个字不用改；不注入＝保持旧行为（留给测试与回滚）。
+   */
+  standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   const valueOverrides = connection?.valueOverrides
@@ -137,6 +145,12 @@ export function registerMacroEconomicCalendarIpc(
   })
   register(productId, marketCalendarPublicPolicy.methods.query, async payload => {
     try {
+      if (standardMonth !== undefined) {
+        // 标准表那条：与日列表同一份数据，出口仍是 `MarketCalendarEvent`。
+        const standard = await standardMonth.queryMonth(payload)
+        const withMonth = monthLevel === undefined ? standard : withMonthLevelFields(standard, monthLevel)
+        if (isMarketCalendarQuery(payload) && isMarketCalendarPage(withMonth, payload)) return withMonth
+      }
       if (isMarketCalendarQuery(payload) && market) {
         const value = await (linkedMarket?.queryMonth(payload) ?? market.queryMonth(payload))
         // 补完再校验：`isMarketCalendarPage` 是出口的唯一判据，**不许在校验之后改形状**。
