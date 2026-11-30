@@ -6,13 +6,26 @@ import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validate
 
 describe('analysisOutputValidator', () => {
   it.each([
+    // 准入只问「是不是价格读数 + 新鲜度」（2026-11-30 拆开两问）：这几类不是价格读数，照旧拒。
     { metric: 'event-excerpt', comparability: 'comparable' as const, freshness: 'fresh' as const },
-    { metric: 'price-return', comparability: 'not-comparable' as const, freshness: 'fresh' as const },
-    { metric: 'price-return', comparability: 'comparable' as const, freshness: 'stale' as const }
-  ])('rejects unsupported current market reactions even with matching references: %s', fact => {
+    { metric: 'funding-rate-percent', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    { metric: 'open-interest-change-24h-pct', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    { metric: 'fear-greed-index', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    // 价格读数但已经不新鲜：那不是这次的价格反应。
+    { metric: 'price-return-24h', comparability: 'comparable' as const, freshness: 'stale' as const }
+  ])('rejects a reaction that is not a fresh price reading: %s', fact => {
     const snapshot = frozenSnapshot()
     snapshot.facts = [{ ...snapshot.facts[0]!, ...fact }]
     expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshot)).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'ineligible-market-reaction' })
+  })
+
+  it('accepts a reaction that cites a price reading whose window coverage is incomplete', () => {
+    // 16:13 那次被拒的现场：三条价格事实 `not-comparable`（窗口点数不够），于是一条都用不了、
+    // 引用它们的输出被整份拒。跨资产有 41–42% 的时刻不完整，这条门槛长期把最核心的价格事实关在门外。
+    // 现在准入不看可比性——读数仍可引用，覆盖率不足改由提示词要求「引用时必须说明缺口」。
+    const snapshot = frozenSnapshot()
+    snapshot.facts = [{ ...snapshot.facts[0]!, metric: 'price-return-24h', comparability: 'not-comparable', freshness: 'fresh' }]
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshot)).toMatchObject({ ok: true })
   })
 
   it('allows a historical event assessment without claiming a current market reaction', () => {

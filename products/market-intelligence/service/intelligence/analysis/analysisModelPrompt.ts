@@ -2,7 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID, type AgentFact, type EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { readableAnalysisFactValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
-import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
+import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFactCoverageIncomplete } from './analysisConstants'
 import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from './analysisReferenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
@@ -56,8 +56,6 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
   const language = proseLanguage ?? 'zh-CN'
   const directionKeys = marketAnalysisValidationPolicy.analysisDirectionKeys
   const references = buildAnalysisReferenceMap({ facts: snapshot.facts ?? [], evidenceRefs: snapshot.evidenceRefs ?? [] })
-  const eligibleReactionRefs = (snapshot.facts ?? []).filter(isMarketReactionFact)
-    .map(fact => references.factHandleById.get(fact.factId) ?? fact.factId)
   const policyFacts = (snapshot.facts ?? []).filter(fact => fact.sourceId === MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID)
   const policyUnavailable = (snapshot.caveats ?? []).includes(MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathUnavailable)
   return [{ role: 'system', content: [
@@ -137,6 +135,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     + '资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，'
     + '一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝'
     + '（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
+    '**覆盖率不足的价格事实可以引用，但必须说明**：一条事实若另带 `marketReactionCoverageIncomplete: true`，它那个窗口的数据有缺口、读数可能失真；引用它的那一段必须同时讲清这一点（缺的是哪一段、这个读数因此要打多少折扣），不许只贴一个数字算是交代。这是要求，不是某种句式。',
     'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情，也不得因为某条价格读数「看起来很关键」而破例——标为 false 的事实进这一块会被整份拒收。',
     'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
     // 持仓与费率是一对：只在真的有持仓事实时才出现，免得模型对没有数据的杠杆状态发表意见。
@@ -218,9 +217,8 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
       evidenceRef: references.evidenceHandleById.get(ref.evidenceRefId) ?? ref.evidenceRefId,
       sourceLabel: ref.sourceLabel, occurredAt: ref.occurredAt, publishedAt: ref.publishedAt
     })),
-    // Named explicitly so a reaction can never be built by guessing which readable label means
-    // "comparable and fresh"; the validator reads the same predicate.
-    marketReactionFactRefs: eligibleReactionRefs,
+    // 这里不再有「可进价格反应」的句柄清单：准入的答案写在每条事实自己的 `marketReactionEligible`
+    // 标记上（同一判据逐条算）。两份呈现迟早会漂，而且模型拿句柄去对清单正是 16:13 挑错的原因。
     // The trigger, named with the handles the model actually receives. The rule used to describe it
     // as `triggered-news:<itemId>` — an identifier that never appears in the payload (facts carry
     // `f##` aliases), so the one fact the answer had to be about was the one it could not find.
@@ -289,6 +287,11 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
        * 事实自己走，它不用再比清单——渲染期标注，快照与哈希一行不动。
        */
       marketReactionEligible: isMarketReactionFact(fact),
+      /**
+       * 可引用、但**窗口覆盖率不足**：引用它时必须一并说明「这个窗口的数据有缺口、读数可能失真」。
+       * 准入只看「是不是价格读数 + 新鲜度」，可比性降级成这条限定（2026-11-30 拆开两问）。
+       */
+      ...(isMarketReactionFact(fact) && marketReactionFactCoverageIncomplete(fact) ? { marketReactionCoverageIncomplete: true } : {}),
       evidenceRef: fact.evidenceRefId ? map.evidenceHandleById.get(fact.evidenceRefId) ?? fact.evidenceRefId : null,
       ...(calendarEventKey === null ? {} : { calendarEventKey })
     }

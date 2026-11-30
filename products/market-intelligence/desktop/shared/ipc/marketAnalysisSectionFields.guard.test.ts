@@ -38,6 +38,11 @@ function snapshot(eventGroupId: string): EvidenceSnapshot {
       confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'ev-A'
     },
     {
+      factId: 'fact-P', domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return-24h', value: 1.2, unit: 'percent',
+      sourceId: 'source-fed', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
+      confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'ev-P'
+    },
+    {
       factId: 'fact-calendar', domain: 'macro' as const, subject: 'US.CPI', metric: 'calendar-release', value: '3.2',
       unit: 'percent', sourceId: 'source-fed', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
       confidence: 1, comparability: 'comparable' as const, evidenceRefId: calendarEvidenceRefId
@@ -48,6 +53,11 @@ function snapshot(eventGroupId: string): EvidenceSnapshot {
       evidenceRefId: 'ev-A', sourceId: 'source-fed', sourceLabel: '官方', itemId: 'item-rss:guid:news-1',
       occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf,
       excerptHash: createHash('sha256').update('ev-A').digest('hex')
+    },
+    {
+      evidenceRefId: 'ev-P', sourceId: 'source-fed', sourceLabel: '官方', itemId: 'item-rss:guid:news-1',
+      occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf,
+      excerptHash: createHash('sha256').update('ev-P').digest('hex')
     },
     {
       evidenceRefId: calendarEvidenceRefId, sourceId: 'source-fed', sourceLabel: '官方', itemId: 'item-rss:guid:news-1',
@@ -96,8 +106,8 @@ function modelOutput() {
         invalidation: { kind: 'fact' as const, factId: 'fact-A', relation: 'above' as const, statement: 'CPI 读数升过 3.6。' }, status: 'pending' as const
       }
     ],
-    // 价格反应：`fact-A` 的 metric/comparability/freshness 都落在市场反应允许的范围内。
-    marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-A'], evidenceRefIds: ['ev-A'] }],
+    // 价格反应只收价格读数（`price-return-*` + 新鲜）：这里引用的是那条 24 小时价格收益。
+    marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-P'], evidenceRefIds: ['ev-P'] }],
     supportingEvidence: [{ statement: '资金面平稳支撑区间判断。', evidenceRefId: 'ev-A' }],
     counterEvidence: [{ statement: '成交额没有放大，区间可能被打破。', evidenceRefId: 'ev-A' }],
     directions: (['short', 'medium', 'long'] as const).map((horizon) => ({
@@ -176,7 +186,7 @@ describe('section key tables are shared by the writer and the renderer', () => {
 
   it('rejects a market-reaction record that carries a key neither side allows', () => {
     const stored = storedSummary()
-    const tampered = { ...stored, marketReaction: [{ ...stored.marketReaction[0]!, factId: 'fact-A' }] }
+    const tampered = { ...stored, marketReaction: [{ ...stored.marketReaction[0]!, factId: 'fact-P' }] }
     expect(sanitizeSummary(tampered)).toBeUndefined()
     const output = { ...modelOutput(), marketReaction: tampered.marketReaction }
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({

@@ -1200,7 +1200,9 @@ function validOutput() {
     },
     knownFacts: [{ factId: 'fact-1', statement: 'CPI 实际值为 3.2%。', evidenceRefIds: ['evidence-1'] }],
     transmissionHypotheses: [{ statement: '风险偏好可能受到影响。', evidenceRefIds: ['evidence-1'] }],
-    marketReaction: [{ statement: 'BTC 短期反应待确认。', factIds: ['fact-1'], evidenceRefIds: ['evidence-1'] }],
+    // 价格反应只收价格读数：CPI 那条是宏观事实，写成 marketReaction 会被 `ineligible-market-reaction`
+    // 整份拒（旧的「可比即准入」判据曾放过它）。这一份夹具不写价格反应，就是 []。
+    marketReaction: [],
     supportingEvidence: [{ statement: '官方发布可核验。', evidenceRefId: 'evidence-1' }],
     counterEvidence: [],
     scenarios: [{ asset: 'BTC', horizon: '0-15m', baseCase: '维持观察', conditions: ['价格数据保持可比'], invalidation: { kind: 'fact', factId: 'fact-1', relation: 'below', statement: '出现相反事实' }, status: 'pending' }],

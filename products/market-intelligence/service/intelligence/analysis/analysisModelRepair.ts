@@ -56,7 +56,7 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   'unknown-reference': 'factId 与 evidenceRefIds 只能写输入里给出的 f# / e# 原文句柄，不得改写、拼接或编造。',
   'unknown-calendar-event': 'nextCatalysts 里的 calendarEventKey 必须逐字照抄输入 facts 里那条日历事实的 calendarEventKey（例如 US.CPI.RELEASE.2026-M08）。对不上会被整份拒绝；这条催化剂不指向日历上某一场时，直接把 calendarEventKey 这个键删掉，不要自己编一个。',
   'fact-evidence-mismatch': '每条 knownFact 只能引用它自己的那一个 evidenceRef；marketReaction 的 evidenceRefIds 必须恰好覆盖它 factIds 对应的证据集合，多一个也会被拒绝。',
-  'ineligible-market-reaction': 'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实（标记就写在每条事实里）；一条都没有时写 []，不要改用看起来像价格的其它事实。',
+  'ineligible-market-reaction': 'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实（标记就写在每条事实里）；带 `marketReactionCoverageIncomplete: true` 的可以引用，但同一段要说明数据缺口；一条都没有时写 []，不要改用看起来像价格的其它事实。',
   'sentiment-not-weighed': '输入里有「新闻舆情」事实，但结论没有引用任何一条。请在 knownFacts 或 supportingEvidence 中至少引用一条舆情事实，并说明它与当前判断的关系。',
   'policy-probability-citation': '结论里的政策概率取整到整百分点写（输入 X% 时写「约 round(X)%」或直接写取整后的整数），并在同一段写出该概率的截至时刻（例如「市场定价 X%，截至 YYYY-MM-DD HH:mm UTC」，X 用输入里那条事实的值，不要照抄示例数字）；更精确的值留在记录里，不在正文重复。「概率/定价」附近的百分数只能取自输入里的概率事实，不得换档或编造；正文里的数值必须带符号（写「-2.92%」，不要写「下跌 2.92%」），数字只写完整小数或四舍五入到整数、不许截断；输入没有 24 小时变化时写「24 小时变化尚未可得」，不得自己算。',
   // The answer must return to the change that triggered the run, not to a better-writable topic.
