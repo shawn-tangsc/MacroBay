@@ -112,6 +112,10 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     '**键名只许用契约里的名字。** 输入里那条叫 `factRef`，是输入的叫法；输出里这个键必须叫 `factId`'
     + '（`knownFacts[].factId`、`marketReaction[].factIds` 同理），写成 `factRef` 会被形状校验整份拒绝。',
     '输入里每条事实的 factRef 与 evidenceRef、以及 evidenceRefs 段里的 evidenceRef，都是服务端可解析的短句柄。输出里的 factId / evidenceRefIds 只能填这些句柄原文（例如 f12、e7），不得改写、拼接或自行编造；服务端会把它们还原成内部标识。填入其它字符串会导致整份输出被拒绝。不要输出真实内部标识，它们很长且容易写错。',
+    '**marketReaction 只写「价格怎么反应」**：只有列在 marketReactionFactRefs 里的句柄能进这一块。'
+    + '资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，'
+    + '一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝'
+    + '（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
     'marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs（可比且新鲜的行情事实句柄）；输入没有该字段、或它是空数组时，marketReaction 必须为 []，不得改用其它 factRef 充当行情。',
     'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
     // 持仓与费率是一对：只在真的有持仓事实时才出现，免得模型对没有数据的杠杆状态发表意见。
