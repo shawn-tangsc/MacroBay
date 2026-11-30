@@ -59,6 +59,18 @@ describe('loadMarketAnalysisRunOutcome', () => {
     })
   })
 
+  it('still reads a run that carries the module and the failure detail the detail screen needs', async () => {
+    // 14498dcf1 给详情加了 `moduleId`，这一路没登记 → 正常运行被判成「读不到」，整张卡读取失败。
+    // 2026-11-28 同形状发生过一次，这是第三次；键表收敛到一处，由守卫钉住。
+    vi.stubGlobal('window', {
+      platform: { products: { invoke: vi.fn(async () => ({ ...run, moduleId: 'market-state', failureDetailCode: 'shape:knownFacts' })) } }
+    })
+    await expect(loadMarketAnalysisRunOutcome('mi-ar-1')).resolves.toEqual({
+      state: 'available',
+      run: { id: 'mi-ar-1', status: 'invalid-output', failureCode: 'analysis-missing-evidence', queuedAt: at, startedAt: at, completedAt: at }
+    })
+  })
+
   it('refuses a payload it cannot trust instead of rendering half a card', async () => {
     vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => ({ ...run, status: 'weird' })) } } })
     await expect(loadMarketAnalysisRunOutcome('mi-ar-1')).resolves.toEqual({ state: 'unreadable' })

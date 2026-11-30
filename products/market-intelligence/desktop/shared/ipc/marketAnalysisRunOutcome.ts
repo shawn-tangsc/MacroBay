@@ -1,4 +1,5 @@
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
+import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 
 const PRODUCT_ID = 'market-intelligence'
 const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
@@ -55,11 +56,9 @@ export async function loadMarketAnalysisRunOutcome(runId: string): Promise<Marke
 }
 
 function sanitizeRunOutcome(value: unknown): MarketAnalysisRunOutcomeLoad {
-  const required = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
-  // 同一个 IPC 上多出来的几列（详情要用：触发来源、触发依据、数据来源、复盘的首份时刻）：
-  // 这一路不读它们，但**键集校验必须认得**——否则一条正常的运行结果会因为「多了一个键」被判成
-  // 「读不到」，界面表现为一直转圈或读取失败（2026-11-28 那次就是这个形状）。
-  if (!isRecordWithOptionals(value, required, ['change', 'triggerKey', 'triggerEvidence', 'dataSources', 'initialRunCompletedAt'])) return { state: 'unreadable' }
+  // 键表只有一份（`marketAnalysisRunViewFields`）：这一路不读可选的几列，但**键集校验必须认得**——
+  // 否则一条正常的运行结果会因为「多了一个键」被判成「读不到」，界面表现为一直转圈或读取失败。
+  if (!isRecordWithOptionals(value, marketAnalysisRunViewFields.required, marketAnalysisRunViewFields.optional)) return { state: 'unreadable' }
   const candidate = value
   if (!isText(candidate.id) || !MARKET_ANALYSIS_RUN_STATUSES.includes(candidate.status as MarketAnalysisRunStatus) ||
     (candidate.failureCode !== null && !isText(candidate.failureCode)) || !isCanonicalTime(candidate.queuedAt) ||
