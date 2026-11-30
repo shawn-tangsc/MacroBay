@@ -142,10 +142,10 @@ const packet = (overrides: Partial<DailyBriefingFactPacket> = {}): DailyBriefing
         // 分解的另一半：实际 10Y 与它成对（5.00 − 1.80 = 3.20）。
         { seriesId: 'T10YIE', metricKey: 'US_10Y_BREAKEVEN_INFLATION', actual: 3.2, previous: 3.22, period: '2026-10-29' }
       ],
-      // 期限利差是**契约自己的序列**：这里故意给一个与「DGS10 减去任何一格」都不相等的数，
-      // 谁在简报里自己减一次，用例立刻红。
+      // 期限利差是**契约自己的序列**，单位是百分点（0.01bp 精度）：1.214pp 就是 121bp。
+      // 夹具以前写成 121.4，等于把 bp 当成了契约单位——线上 0.24pp 因此被印成「0bp」。
       spreads: [
-        { key: 'us10y-minus-us2y', actual: 121.4, previous: 118, period: '2026-10-29', window: [] }
+        { key: 'us10y-minus-us2y', actual: 1.214, previous: 1.18, period: '2026-10-29', window: [] }
       ]
     } as unknown as MacroRatesSnapshotView
   },
@@ -654,7 +654,7 @@ describe('daily briefing document', () => {
 
   it('期限利差直接取利率契约的价差序列，不在简报里自己减', () => {
     const document = buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' })
-    // 夹具里 spread.actual = 121.4 → 整数 bp 121；而 5.00 减去版面上任何一格都不等于 1.21。
+    // 夹具里 spread.actual = 1.214pp → 整数 bp 121；而 5.00 减去版面上任何一格都不等于 1.21。
     expect(document.data.market.find((row) => row.id === 'us10y')?.spreadTo2yBp).toBe(121)
     expect(document.data.market.find((row) => row.id === 'us10y-real')?.spreadTo2yBp).toBeUndefined()
     expect(document.data.market.find((row) => row.id === 'breakeven')?.spreadTo2yBp).toBeUndefined()
@@ -724,7 +724,7 @@ describe('daily briefing document', () => {
               { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: Number.NaN, period: '2026-10-29' }
             ],
             spreads: [
-              { key: 'us10y-minus-us2y', actual: 121.4, previous: 118, period: '2026-10-29', window: [] }
+              { key: 'us10y-minus-us2y', actual: 1.214, previous: 1.18, period: '2026-10-29', window: [] }
             ]
           } as unknown as MacroRatesSnapshotView
         }

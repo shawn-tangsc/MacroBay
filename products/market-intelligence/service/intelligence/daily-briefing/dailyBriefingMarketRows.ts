@@ -290,7 +290,9 @@ function withTenYearSpread(
 ): BriefingMarketRow {
   if (row.state !== 'available' || row.value === null) return row
   if (termSpread === undefined || tenYear === undefined || termSpread.period !== tenYear.period) return row
-  return Object.freeze({ ...row, spreadTo2yBp: normalize(Math.round(termSpread.actual)) })
+  // 契约的价差是**百分点**（0.24 就是 24bp，精度 0.01bp），这一格印的是 bp：×100 再取整。
+  // 以前直接 `Math.round(actual)`，0.24 变成 0——11-28 起每一期都印「较 2Y 0bp」。
+  return Object.freeze({ ...row, spreadTo2yBp: normalize(Math.round(termSpread.actual * 100)) })
 }
 
 function crossRow(
