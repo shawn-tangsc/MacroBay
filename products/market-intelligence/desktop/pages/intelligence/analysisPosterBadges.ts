@@ -1,4 +1,5 @@
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
 
 /**
  * 时间轴的徽记：**一条来源一枚生肖**（用户 2026-11-30 定，对应关系即契约，加模块才动）。
@@ -69,4 +70,39 @@ export function analysisPosterBadgeFor(input: Readonly<{ moduleId?: string; cate
     if (byCategory !== undefined) return byCategory
   }
   return analysisPosterNonModuleBadges.unknown
+}
+/**
+ * 分类 → 模块 id 的**唯一一对一**那几档。
+ *
+ * 只收能一一对应的：`funds`（资金面 / 市场资金流）与 `perpetualPosition`（持仓 / 费率）各有
+ * 两个模块，只凭分类分不出，它们只能靠信号键里的模块 id；宁可回「来源未知」也不猜一个。
+ * `ratePath` 今天不产运行，等它升格为独立模块再补。
+ */
+const CATEGORY_MODULE: Readonly<Partial<Record<TriggerOriginCategory, string>>> = Object.freeze({
+  marketStatus: 'market-state',
+  keySentiment: 'news-sentiment',
+  treasuryYield: 'ust-rates',
+  fearGreed: 'fear-greed',
+  macroRelease: 'macro-calendar'
+})
+
+/** 一次运行该用哪枚徽记，连同它的分类名（分类名决定「昵称」那一列写什么）。 */
+export type AnalysisPosterBadgeForRun = Readonly<{
+  badge: AnalysisPosterBadge
+  category: TriggerOriginCategory
+}>
+
+/**
+ * 时间轴 / 结论卡 / 详情**唯一**的取徽记入口：先由 `triggerOriginOf` 判出这次运行为什么跑，
+ * 再按模块 id（信号键）或非模块触发方式取生肖。
+ *
+ * `triggerKey` 缺席时返回 `undefined`：**「这条记录没带」不是「认不出」**——没带就不贴徽记，
+ * 不拿「来源未知」的牛去顶替，否则读者会以为判过了、判不出。
+ */
+export function analysisPosterBadgeForRun(triggerKey: string | undefined): AnalysisPosterBadgeForRun | undefined {
+  if (triggerKey === undefined) return undefined
+  const origin = triggerOriginOf(triggerKey)
+  if (origin === undefined) return undefined
+  const moduleId = origin.moduleId ?? CATEGORY_MODULE[origin.category]
+  return { badge: analysisPosterBadgeFor({ ...(moduleId === undefined ? {} : { moduleId }), category: origin.category }), category: origin.category }
 }

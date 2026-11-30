@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+
 import {
-  analysisPosterBadgeFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
+  analysisPosterBadgeFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys,
+  analysisPosterBadgeForRun
 } from './analysisPosterBadges'
 
 /**
@@ -48,5 +50,40 @@ describe('analysis poster badges', () => {
     expect(analysisPosterBadgeFor({ category: 'scheduledOpen' }).emoji).toBe('🐴')
     expect(analysisPosterBadgeFor({ moduleId: 'not-a-module' }).emoji).toBe('🐮')
     expect(analysisPosterBadgeFor({}).emoji).toBe('🐮')
+  })
+
+  /**
+   * 取徽记的唯一入口：时间轴、结论卡、详情三处都调它。
+   * 这里钉的是「十一档分类分不出的两对，靠模块 id 分开」——只按分类会给错动物。
+   */
+  describe('analysisPosterBadgeForRun', () => {
+    it('tells apart the two pairs the eleven categories merge', () => {
+      // 资金面 / 市场资金流：分类都是「资金面」，动物必须不同。
+      expect(analysisPosterBadgeForRun('signal.capital.base')?.badge.emoji).toBe('🐐')
+      expect(analysisPosterBadgeForRun('signal.etf-flows.three-day-outflow')?.badge.emoji).toBe('🐰')
+      // 持仓 / 费率：分类都是「永续持仓」，动物必须不同。
+      expect(analysisPosterBadgeForRun('signal.open-interest.liquidation')?.badge.emoji).toBe('🐶')
+      expect(analysisPosterBadgeForRun('signal.funding-rate.sign-flip')?.badge.emoji).toBe('🐍')
+    })
+
+    it('classifies the non-module triggers by their key shape', () => {
+      const scheduled = analysisPosterBadgeForRun('schedule.asia.open')
+      expect(scheduled?.badge.emoji).toBe('🐴')
+      expect(scheduled?.badge.shape).toBe('square')
+      expect(analysisPosterBadgeForRun('manual.refresh')?.badge.emoji).toBe('🐔')
+      expect(analysisPosterBadgeForRun('manual.refresh')?.badge.shape).toBe('square')
+    })
+
+    it('maps the one-to-one category back to its module (calendar.refresh → 龙)', () => {
+      expect(analysisPosterBadgeForRun('calendar.refresh')?.badge.emoji).toBe('🐉')
+    })
+
+    it('does not guess for a key family it cannot place, and does not use the ox for a missing key', () => {
+      // 条目路径的键（历史 255 条就是这样）：判不出模块就是「来源未知」，不猜。
+      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.category).toBe('unknown')
+      // 记录里压根没带触发键：不是「认不出」，不贴徽记。
+      expect(analysisPosterBadgeForRun(undefined)).toBeUndefined()
+    })
   })
 })

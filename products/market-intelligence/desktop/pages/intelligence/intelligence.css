@@ -83,7 +83,7 @@
 .mi-analysis-timeline__header > div:last-child { gap: 8px; }
 .mi-analysis-timeline__refresh, .mi-analysis-timeline__back { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; }
 .mi-analysis-timeline__refresh:hover, .mi-analysis-timeline__back:hover { color: var(--accent); }
-.mi-analysis-timeline__workspace { display: grid; grid-template-columns: minmax(280px, 34%) minmax(0, 1fr); min-height: calc(100vh - 154px); border-bottom: 1px solid var(--border); }
+.mi-analysis-timeline__workspace { display: grid; /* 列表列宽 520（用户 2026-11-30：要一屏 4 条、正文不许砍）；窄于此按 320 收缩。 */ grid-template-columns: minmax(320px, 520px) minmax(0, 1fr); min-height: calc(100vh - 154px); border-bottom: 1px solid var(--border); }
 .mi-analysis-timeline__list { min-width: 0; border-right: 1px solid var(--border); padding: 16px 16px 16px 0; }
 .mi-analysis-timeline__detail { min-width: 0; padding: 16px 0 16px 22px; }
 .mi-analysis-timeline__list h2, .mi-analysis-timeline__detail h2 { margin-bottom: 12px; color: var(--text-strong); font-size: 13px; }

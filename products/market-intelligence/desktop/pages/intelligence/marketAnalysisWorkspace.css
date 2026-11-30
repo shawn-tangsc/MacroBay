@@ -593,3 +593,43 @@
   --mi-badge-box: 22px;
   --mi-badge-glyph: 15px;
 }
+
+/* ── 时间轴一行：徽记列 + 正文列（界面设计 2026-11-30 出稿，用户点头） ────────────
+   整行仍是一个 button；徽记是它的第一格，正文（昵称 · 时刻 · 状态牌 → 结论 → 最近一次判定）
+   是第二格。状态牌是 head 的**直接子元素**：它不进任何截断容器，`data-truncate` 只标在昵称上。 */
+.mi-analysis-timeline__entry {
+  grid-template-columns: var(--mi-badge-box, 22px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+  /* 右内距留给 chevron：原来只留 12，药丸右缘会被压 2px。 */
+  padding-right: 26px;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge {
+  display: grid; place-items: center; flex: none;
+  width: var(--mi-badge-box, 22px); height: var(--mi-badge-box, 22px);
+  border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
+  border-radius: 999px;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="square"] { border-radius: 4px; }
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="dashed"] { border-style: dashed; }
+/* 没有 triggerKey 的记录：位置照占，图上不画——列表不会因为缺徽记而参差。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="none"] { visibility: hidden; }
+.mi-analysis-timeline__badge-glyph { font-size: var(--mi-badge-glyph, 15px); line-height: 1; }
+/* `.entry > span` 那条横排规则会命中正文列，这里把它改回竖列。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__body {
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px;
+  min-width: 0; color: var(--text); font-size: var(--font-body);
+}
+.mi-analysis-timeline__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* 昵称是唯一可截断的一段；时刻不缩、状态牌不缩。 */
+.mi-analysis-timeline__who {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-strong); font-size: var(--font-body); font-weight: 650;
+}
+/* 时刻比 meta 小一档（10px），写成 calc 是为了不新增 px 字面量（字号棘轮）。 */
+.mi-analysis-timeline__time { flex: none; color: var(--muted); font-size: calc(var(--font-meta) - 1px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mi-analysis-timeline__head > .status-pill { margin-left: auto; flex: none; }
+/* 方向词回到结论句首：inline，正文围着它排（省掉方向牌独占的一行）。 */
+.mi-analysis-timeline__entry .mi-analysis-timeline__headline { display: block; margin-top: 0; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__conclusion-line { display: inline; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__direction { margin-right: 6px; vertical-align: 1px; }

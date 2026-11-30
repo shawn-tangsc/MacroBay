@@ -37,6 +37,13 @@ export type TriggerOriginDetail =
 
 export type TriggerOrigin = Readonly<{
   category: TriggerOriginCategory
+  /**
+   * `signal.<moduleId>.<rule>` 时带出的模块 id。
+   *
+   * 有了它，徽记才能按**模块**取：十一档分类里 `capital` 与 `etf-flows` 都是「资金面」、
+   * `open-interest` 与 `funding-rate` 都是「永续持仓」，只靠分类分不出十二枚生肖（用户 2026-11-30 定）。
+   */
+  moduleId?: string
   detail?: TriggerOriginDetail
 }>
 
@@ -102,8 +109,10 @@ export function triggerOriginOf(triggerKey: string | undefined): TriggerOrigin |
   // ② 信号模块：分类由模块 id 给，不再看规则名——规则名是模块自己的词。
   const signal = SIGNAL_KEY.exec(triggerKey)
   if (signal) {
-    const category = MODULE_CATEGORY[signal[1]!]
-    return { category: category ?? 'unknown' }
+    const moduleId = signal[1]!
+    const category = MODULE_CATEGORY[moduleId]
+    // 分类认不出时仍带出模块 id：徽记按模块取，不因为分类表漏登记就退成「来源未知」。
+    return { category: category ?? 'unknown', moduleId }
   }
 
   // ③ 触发条目来源：今天没有别的键族能可靠判出所来，认不出就是认不出。

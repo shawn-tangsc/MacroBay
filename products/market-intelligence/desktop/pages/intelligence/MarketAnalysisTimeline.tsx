@@ -17,6 +17,7 @@ import { conclusionSummaryText, conclusionWithoutDirection, readConclusionDirect
 import { analysisConclusionDirectionPolicy, localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
+import { analysisPosterBadgeForRun } from './analysisPosterBadges'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
@@ -215,8 +216,27 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
   const failureDetail = entry.status === 'failed' && entry.failureCode ? text.failureReasons[entry.failureCode] : undefined
   const selected = state.selected?.id === entry.id
+  // 徽记：一次运行一枚生肖（用户 2026-11-30 定）。`triggerKey` 缺席＝这条记录没带，
+  // 不贴徽记也不顶「来源未知」——两者是不同的事实。
+  const runBadge = analysisPosterBadgeForRun(entry.triggerStatus?.triggerKey)
+  const badgeName = runBadge === undefined
+    ? undefined
+    : resolveProductText(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.${runBadge.category}`)
   const content = <>
-      <span><time>{formatTime(entry.occurredAt, 'second')}</time><StatusPill labelKey={ANALYSIS_STATUS_KEY[entry.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[entry.status]} /></span>
+      {runBadge === undefined
+        ? <span className="mi-analysis-timeline__badge" data-shape="none" aria-hidden="true" />
+        : <span className="mi-analysis-timeline__badge" data-shape={runBadge.badge.shape} aria-hidden="true"
+            style={{ '--mi-badge-color': `var(${runBadge.badge.colorToken})` } as React.CSSProperties}>
+          <span className="mi-analysis-timeline__badge-glyph">{runBadge.badge.emoji}</span>
+        </span>}
+      <span className="mi-analysis-timeline__body">
+      {/* 头行：来源名（当昵称）· 时刻 · 状态牌。状态牌是 head 的**直接子元素**，
+          既不进 `data-truncate` 的容器，也不与截断共用一行——它必须永远完整。 */}
+      <span className="mi-analysis-timeline__head" data-analysis-head="true">
+        {badgeName === undefined ? null : <span className="mi-analysis-timeline__who" data-truncate="true">{badgeName}</span>}
+        <time className="mi-analysis-timeline__time">{formatTime(entry.occurredAt, 'second')}</time>
+        <StatusPill labelKey={ANALYSIS_STATUS_KEY[entry.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[entry.status]} />
+      </span>
       {/* Which event this row is about. Two conclusions published seconds apart are two
           different events; without the name they read as one conclusion posted twice. */}
       {sentimentLabel ? <small className="mi-analysis-timeline__group-type" data-group-type={entry.groupType}>{sentimentLabel}</small> : null}
@@ -225,13 +245,14 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       {failureDetail ? <small className="mi-analysis-timeline__failure">{failureDetail}</small> : null}
       {/* The tag and the conclusion share one line, so they live in one flex item: a row is a
           column flex container, and siblings there would stack whatever their display is. */}
+      {/* 方向词与结论同一行（用户 2026-11-30）：牌子 inline 在句首，正文围着它排，
+          省掉方向牌独占的一行。 */}
       {direction || entry.safeExcerpt ? <span className="mi-analysis-timeline__headline">
         {direction ? <span className="mi-analysis-timeline__direction" data-direction={direction}>
           {localizedDirectionTerm(direction, language)}
         </span> : null}
         {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
       </span> : null}
-      {selectable ? <ChevronRight className="mi-analysis-timeline__chevron" size={14} aria-hidden="true" /> : null}
       {entry.triggerStatus ? <small className="mi-analysis-timeline__trigger-status" data-trigger-status={entry.triggerStatus.reasonCode}>
         {/* "since" fits a condition the gate keeps re-observing; a reader's own click is a
             one-off moment, so it reads as a time instead. The token list is the service
@@ -245,6 +266,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           : ''}
         （{formatTime(entry.triggerStatus.decidedAt, 'second')}{oneOffTriggerReasons.has(entry.triggerStatus.reasonCode) ? '' : ` ${text.triggerStatus.since}`}）
       </small> : null}
+      </span>
+      {selectable ? <ChevronRight className="mi-analysis-timeline__chevron" size={14} aria-hidden="true" /> : null}
   </>
   // A row, not a button: the whole line is one action (select and open this conclusion), and
   // it is registered as a clickable row in the exception list. Selection is announced with
