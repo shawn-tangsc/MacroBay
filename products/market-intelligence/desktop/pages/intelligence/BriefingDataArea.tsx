@@ -49,25 +49,11 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
       {policy && policy.visibility !== 'hidden' ? <PolicyCard policy={policy} text={text} locale={locale} formatTime={formatTime} words={policyWords} windowEnd={groups.windowEnd} editionDate={groups.editionDate} /> : null}
     </div>
     {groups.funds.length > 0 ? <div className="mi-brief-poster__funds-block" data-briefing-funds-row="true">
-      {/* 「资金」组也要有一处说清极值签的规则：这一组现在装 ETF 与稳定币，ETF 有 30 个交易日序列，
-          日收盘读口接上后这一组就会出签。规则不是状态，所以常驻——不随某天有没有极值忽隐忽现
-          （忽隐忽现会让读者以为"今天有特殊规则"）。只放分位这一条：这一组本来就不印窗口词。 */}
-      <span className="mi-brief-poster__block-head">
-        <span className="mi-brief-poster__block-title">{text.groups.funds}</span>
-        <Popover
-          lines={[{ labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote' }]}
-          resolveText={resolveProductText}
-          trigger={(triggerProps) => <IconButton
-            {...triggerProps}
-            ariaLabelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote"
-            dataAttributes={{ 'data-funds-note': 'true' }}
-            icon={CircleHelp}
-            resolveText={resolveProductText}
-            size="sm"
-            variant="plain"
-          />}
-        />
-      </span>
+      {/* 「资金」组暂不挂那颗 ⓘ（Chief 2026-11-30）：这一组现在是 ETF×2 + 稳定币，三者都还没有
+          日收盘读口，不会出极值签——给一个永远不会出现的标记配解释就是读者看不见的废话。
+          **ETF 接上日收盘读口的那一笔，同一个提交里给这组标题加回同一颗 ⓘ**（只放分位口径
+          那一条），那时它解释的是真会出现的签。 */}
+      <span className="mi-brief-poster__block-title">{text.groups.funds}</span>
       {/* Three fixed columns: a missing row leaves its cell empty instead of stretching the other two,
           so a value stays under the same heading on every edition. */}
       <div className="mi-brief-poster__figure-line">{groups.funds.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>

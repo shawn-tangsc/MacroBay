@@ -1822,31 +1822,38 @@ describe('the level behind the percentage', () => {
 })
 
 describe('近 20 个采样日的分位与极值标记（用户 2026-11-30）', () => {
-  /** 2026-10-01 起第 index 天——都早于本期截止，序列形状与读口一致（旧到新、缺的天不在里面）。 */
+  /** 2026-10-01 起第 index 天——都早于本期截止；利率窗口本来就是每个交易日一根收盘。 */
   const day = (index: number): string => new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10)
-  const series = (values: readonly number[]) => ({
-    unit: 'utc-day' as const,
-    samples: values.length,
-    points: values.map((close, index) => ({ day: day(index), close }))
-  })
-  const withFundingCloses = (values: readonly number[]) => ({
-    ...packet(),
-    readings: { ...packet().readings, funding: { ...funding, dailyCloses: { btc: series(values), eth: series(values) } } }
-  })
-  const fundingRow = (document: ReturnType<typeof buildDailyBriefingDocument>) =>
-    document.data.funds.find((row) => row.id === 'funding-btc')!
+  /** 把 10Y 那一格的窗口换成给定的收盘序列（旧到新，最后一个是最新）。 */
+  const withRateWindow = (values: readonly number[]) => {
+    const base = packet()
+    const rates = base.market.macroRates as unknown as { readings: Array<Record<string, unknown>> }
+    return {
+      ...base,
+      market: {
+        ...base.market,
+        macroRates: {
+          ...rates,
+          readings: rates.readings.map((reading) => (reading.metricKey === 'US_10Y_YIELD'
+            ? { ...reading, window: values.map((value, index) => ({ period: day(index), value })) }
+            : reading))
+        }
+      }
+    } as unknown as ReturnType<typeof packet>
+  }
+  const rateRow = (document: ReturnType<typeof buildDailyBriefingDocument>) =>
+    document.data.market.find((row) => row.id === 'us10y')!
 
   it('最新一笔排在最高：95 分位 → 有 unit/samples/value/from/to，并带高位标记', () => {
-    const document = buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 20 }, (_, index) => index + 1)), date: '2026-10-30' })
-    const row = fundingRow(document)
-    expect(row.percentile).toEqual({ unit: 'utc-day', samples: 20, value: 95, from: day(0), to: day(19) })
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 20 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect(row.percentile).toEqual({ unit: 'trading-day', samples: 20, value: 95, from: day(0), to: day(19) })
     expect(row.extreme).toBe('high')
   })
 
   it('最新一笔排在最低：5 分位 → 低位标记', () => {
     // 最新一笔是 1，样本里只有 0 严格低于它 → 1/20 = 5%（低位）。
     const values = [0, ...Array.from({ length: 18 }, (_, index) => index + 2), 1]
-    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
     expect(row.percentile?.value).toBe(5)
     expect(row.extreme).toBe('low')
   })
@@ -1854,34 +1861,53 @@ describe('近 20 个采样日的分位与极值标记（用户 2026-11-30）', (
   it('排在正中间：有分位、没有标记（不极值时版面上什么都不出现）', () => {
     const values = Array.from({ length: 20 }, (_, index) => index + 1)
     values[19] = 10.5
-    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
     expect(row.percentile).toBeDefined()
     expect(row.extreme).toBeUndefined()
   })
 
   it('只有 19 个采样日：文档里**没有** percentile / extreme 字段（不是空值、不是 0）', () => {
-    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 19 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 19 }, (_, index) => index + 1)), date: '2026-10-30' }))
     expect('percentile' in row).toBe(false)
     expect('extreme' in row).toBe(false)
   })
 
+  it('断档 3 天、只剩 17 个有收盘的日：仍然没有分位（不拿前值补齐）', () => {
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 17 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect('percentile' in row).toBe(false)
+  })
+
   it('极值那天这一行升 must（规则），非极值那天原分级不动', () => {
-    const baseline = fundingRow(buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' }))
+    const baseline = rateRow(buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' }))
     const values = Array.from({ length: 20 }, (_, index) => index + 1)
-    const high = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    const high = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
     expect(high.extreme).toBe('high')
     expect(high.importance).toMatchObject({ tier: 'must', source: 'rule', reasonCode: 'extreme' })
 
     const middle = values.slice()
     middle[19] = 10.5
-    const plain = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(middle), date: '2026-10-30' }))
+    const plain = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(middle), date: '2026-10-30' }))
     expect(plain.extreme).toBeUndefined()
     // 没有极值就没有升档：分级与没有日收盘序列时逐字一致。
     expect(plain.importance).toEqual(baseline.importance)
   })
 
-  it('断档 3 天、只剩 17 个有收盘的日：仍然没有分位（不拿前值补齐）', () => {
-    const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 17 }, (_, index) => index + 1)), date: '2026-10-30' }))
+  it('资金费率不参与分位：即使读口带回了 UTC 日收盘，文档里也没有 percentile（那块不渲染标记）', () => {
+    // 「持仓与费率」不画标记；算了分位、升了 must，正文就会提一个版面上找不到的签。
+    const base = packet()
+    const funding = base.readings.funding
+    if (funding.state !== 'available') throw new Error('fixture must be available')
+    const series = (values: readonly number[]) => ({
+      unit: 'utc-day' as const, samples: values.length,
+      points: values.map((close, index) => ({ day: day(index), close }))
+    })
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    const document = buildDailyBriefingDocument({
+      packet: { ...base, readings: { ...base.readings, funding: { ...funding, dailyCloses: { btc: series(values), eth: series(values) } } } },
+      date: '2026-10-30'
+    })
+    const row = document.data.funds.find((entry) => entry.id === 'funding-btc')!
     expect('percentile' in row).toBe(false)
+    expect('extreme' in row).toBe(false)
   })
 })

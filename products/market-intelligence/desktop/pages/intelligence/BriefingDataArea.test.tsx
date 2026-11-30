@@ -1141,21 +1141,6 @@ describe('行情与情绪段：变化窗口只说一次，在 ⓘ 里', () => {
   })
 })
 
-describe('「资金」组标题行尾的 ⓘ：只有分位口径一条', () => {
-  it('常驻（规则不是状态），点开读到分位规则，且不带窗口口径那一条', async () => {
-    const dom = await render()
-    const funds = dom.querySelector('[data-briefing-funds-row]')!
-    const trigger = funds.querySelector('[data-funds-note="true"]')
-    expect(trigger).not.toBeNull()
-    // 这一组本来就不印窗口词，所以那颗 ⓘ 只有分位这一条：点开后不许出现「变化均相对上一交易日收盘」。
-    expect(funds.textContent ?? '').not.toContain('近 20 个采样日')
-    ;(trigger as HTMLElement).click()
-    await act(async () => { await Promise.resolve() })
-    expect(document.body.textContent ?? '').toContain('近 20 个采样日')
-    expect(document.body.textContent ?? '').not.toContain('变化均相对上一交易日收盘')
-  })
-})
-
 describe('行情与情绪段标题行尾的 ⓘ', () => {
   it('写清变化相对哪个收盘，以及三个数为什么相加不等于 10Y', async () => {
     const dom = await render()

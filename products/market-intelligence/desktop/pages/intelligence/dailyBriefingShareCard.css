@@ -364,8 +364,6 @@
 .mi-brief-poster__block-head { display: flex; align-items: center; gap: 6px; }
 .mi-brief-poster__block-head > .mi-brief-poster__block-title { margin-right: auto; }
 .mi-brief-poster__block-head [data-markets-note] { margin-block: -4px; }
-/* 同一颗图标、同一个外壳、同一个 -4px：让「资金」组标题行与「行情与情绪」等高，热区不变。 */
-.mi-brief-poster__block-head [data-funds-note] { margin-block: -4px; }
 .mi-brief-poster__block-title { font-size: var(--poster-fs-10); font-weight: 700; letter-spacing: .1em; line-height: 1.4; color: #8a5a35; margin: 0 0 2px; }
 /* The line belongs to the row, never to a cell: a border per cell breaks at every column gap and at a
    missing cell, which is what made the separators stop halfway. One line per row, full content width,

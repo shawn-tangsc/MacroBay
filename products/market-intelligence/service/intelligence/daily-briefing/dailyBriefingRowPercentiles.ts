@@ -23,11 +23,9 @@ import {
  */
 export function percentileSeries(packet: DailyBriefingFactPacket): Readonly<Record<string, DayCloseSeriesInput>> {
   const series: Record<string, DayCloseSeriesInput> = {}
-  const funding = packet.readings.funding
-  if (funding.state === 'available' && funding.dailyCloses !== undefined) {
-    series['data:funding-btc'] = funding.dailyCloses.btc
-    series['data:funding-eth'] = funding.dailyCloses.eth
-  }
+  // **资金费率不挂分位**（Chief 2026-11-30）：它显示在「持仓与费率」那块，那块不渲染标记；
+  // 算了分位、文档里有 `extreme`，正文就会被要求提一个版面上根本没有的签——比没有这条事实更糟。
+  // 「持仓与费率」要不要出标记是版面决定（候选 #138），等它有了标记渲染，再给 funding-btc/eth 喂。
   const rates = packet.market.macroRates
   if (rates !== undefined && (rates.state === 'available' || rates.state === 'empty')) {
     for (const [rowId, metricKey] of [

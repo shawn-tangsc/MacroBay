@@ -152,9 +152,7 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
         readConclusion(deps, input.asOf, timeline),
         readNews(deps, input.asOf, windowStart, input.windowEnd),
         safe(() => deps.publicQuery.queryFearGreedSnapshot({ asOf: input.asOf }), unavailableFearGreed()),
-        // 分位要用资金费率的 UTC 日收盘（用户 2026-11-30）：只在这条简报路径打开，
-        // 卡片与其它调用方仍默认 false（那是热路径，`d7e43453e`）。
-        safe(() => deps.publicQuery.queryFundingRateHistory({ asOf: input.asOf, includeDailyCloses: true }), unavailableFunding()),
+        safe(() => deps.publicQuery.queryFundingRateHistory({ asOf: input.asOf }), unavailableFunding()),
         safe(() => deps.publicQuery.queryCapitalConditionsSnapshot({ asOf: input.asOf, allowStale: true }), unavailableCapital()),
         // 跨资产是**窗口读**：窗口的末端是这一版的统计截止 `windowEnd`，不是读数那一刻 `asOf`。
         // 拿运行时刻当窗口末端，版本截止（截止 + 迟到宽限）就落在未来，查询端口按契约拒绝
@@ -162,7 +160,7 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
         readBriefingMarketSnapshotWithMarker(deps.publicQuery, input.windowEnd),
         buildMacroMarketAsOf(deps, input.asOf),
         ratesAsOf(safeSync(() => deps.publicQuery.queryMacroRatesSnapshot(), undefined), input.asOf),
-        safe(() => deps.publicQuery.queryOpenInterestHistory({ asOf: input.asOf, window: '24h', includeDailyCloses: true }), undefined)
+        safe(() => deps.publicQuery.queryOpenInterestHistory({ asOf: input.asOf, window: '24h' }), undefined)
       ])
       return Object.freeze({
         asOf: input.asOf,
