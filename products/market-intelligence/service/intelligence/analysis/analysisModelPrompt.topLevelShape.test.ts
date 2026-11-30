@@ -37,6 +37,13 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(prompt).toContain('每个数都必须有出处')
   })
 
+  it('states that weighing sentiment means citing that fact handle', () => {
+    // 判据要的是「引用到具体那条」，不是「提过舆情」这一段综述。提示词必须把形状说死。
+    const prompt = systemPrompt()
+    expect(prompt).toContain('权衡的形状是引用')
+    expect(prompt).toContain('factRef／evidenceRef')
+  })
+
   it('asks the body not to open with a direction word', () => {
     // 方向牌在句首，正文再写「偏空。」就成了「偏空 偏空。」——修在提示词，不在渲染层裁字。
     expect(systemPrompt()).toContain('不要以方向词开头')

@@ -77,6 +77,14 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     JSON.stringify(analysisPromptSchemaExample()),
     TOP_LEVEL_SIBLING_RULE,
     /**
+     * 2026-11-30 16:26 那次 `sentiment-not-weighed`：输出里出现六次「舆情」，却没有一条引用到具体
+     * 事实的句柄，于是被判「没有权衡」。判据没错——错在提示词没说清「权衡」的形状是**引用**。
+     * 放进常驻规则：它是「怎么引用」的要求，与本拍有没有舆情事实无关。
+     */
+    '**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 '
+      + 'factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，'
+      + '不算权衡，整份输出会被拒绝。',
+    /**
      * 正文不要以方向词开头（用户 2026-11-30 定）。
      *
      * 界面上方向牌已经摆在结论句前面；正文再以「偏空。」开头，读者看到的就是「偏空 偏空。」。
@@ -148,6 +156,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     // 重点舆情是本次新增的输入：只在真的有这类事实时才出现，免得模型围绕一个空段落编造。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'news-sentiment') ? [
       '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 marketReactionFactRefs 里的 factRef。'
+
     ] : []),
     // 利率路径：只在事实存在时出现；这是 contextual 输入，不是结论必须引用的事实。
     ...(policyFacts.length > 0 ? [
