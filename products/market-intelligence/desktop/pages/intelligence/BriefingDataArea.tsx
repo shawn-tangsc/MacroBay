@@ -49,7 +49,25 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
       {policy && policy.visibility !== 'hidden' ? <PolicyCard policy={policy} text={text} locale={locale} formatTime={formatTime} words={policyWords} windowEnd={groups.windowEnd} editionDate={groups.editionDate} /> : null}
     </div>
     {groups.funds.length > 0 ? <div className="mi-brief-poster__funds-block" data-briefing-funds-row="true">
-      <span className="mi-brief-poster__block-title">{text.groups.funds}</span>
+      {/* 「资金」组也要有一处说清极值签的规则：这一组现在装 ETF 与稳定币，ETF 有 30 个交易日序列，
+          日收盘读口接上后这一组就会出签。规则不是状态，所以常驻——不随某天有没有极值忽隐忽现
+          （忽隐忽现会让读者以为"今天有特殊规则"）。只放分位这一条：这一组本来就不印窗口词。 */}
+      <span className="mi-brief-poster__block-head">
+        <span className="mi-brief-poster__block-title">{text.groups.funds}</span>
+        <Popover
+          lines={[{ labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote' }]}
+          resolveText={resolveProductText}
+          trigger={(triggerProps) => <IconButton
+            {...triggerProps}
+            ariaLabelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote"
+            dataAttributes={{ 'data-funds-note': 'true' }}
+            icon={CircleHelp}
+            resolveText={resolveProductText}
+            size="sm"
+            variant="plain"
+          />}
+        />
+      </span>
       {/* Three fixed columns: a missing row leaves its cell empty instead of stretching the other two,
           so a value stays under the same heading on every edition. */}
       <div className="mi-brief-poster__figure-line">{groups.funds.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>
