@@ -371,17 +371,37 @@ describe('market analysis data-access matrix', () => {
     expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
       'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'
     ])
+    // 五个技能是**故意**的（用户 2026-11-27 定：两个分析助手做成内置智能体，各自一份 skill，
+    // 五段话术与七步推理住在 skill 里、instructions 只留一句指过去）。断言写成**集合内容**而不是
+    // 条数：以后悄悄加一个或删一个都要在这里改一次，改的时候必须说得出它属于哪个助手。
     expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
-      'market-analysis-skill-v1', 'daily-brief-editor-skill-v1', 'intelligence-ops-skill-v1'
+      'market-analysis-skill-v1',
+      'daily-brief-editor-skill-v1',
+      'macro-event-analysis-skill-v1',
+      'news-sentiment-analysis-skill-v1',
+      'intelligence-ops-skill-v1'
     ])
-    // Two seeded agents: the analyst that answers questions, and the brief editor that only curates
-    // a draft. The editor intentionally has no tools or workflows of its own.
+    // 四个内置智能体：问答用的市场解读员、两个单一职责的分析助手（宏观事件 / 舆情），
+    // 以及只做筛选的简报编辑。后两个是 2026-11-27 用户定的，各自只挂自己那份 skill；
+    // 编辑故意没有工具与工作流。断言按 id → 工具 / 技能 / 工作流逐项对，不只数个数。
     expect(marketIntelligenceProductManifest.agents).toEqual([
       expect.objectContaining({
         id: 'crypto-market-analyst',
         toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
         skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
         workflowIds: ['market-analysis-auto-run-v1']
+      }),
+      expect.objectContaining({
+        id: 'macro-event-analyst',
+        toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+        skillIds: ['macro-event-analysis-skill-v1'],
+        workflowIds: []
+      }),
+      expect.objectContaining({
+        id: 'news-sentiment-analyst',
+        toolIds: ['get_market_analysis_context', 'explain_figure'],
+        skillIds: ['news-sentiment-analysis-skill-v1'],
+        workflowIds: []
       }),
       expect.objectContaining({
         id: 'daily-brief-editor',
