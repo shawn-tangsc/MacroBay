@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sanitizeDetail } from './marketAnalysisTimelineSanitizers'
+import { sanitizeDetail, sanitizePage } from './marketAnalysisTimelineSanitizers'
 import type { MarketAnalysisTimelineEntry } from './marketAnalysisTimelineViews'
 
 /**
@@ -102,5 +102,57 @@ describe('失败详情把具名原因带出来', () => {
     const detail = sanitizeDetail(failedEntry, { ...failedRun, failureDetailCode: 42 }, undefined, [])
     expect(detail).toBeDefined()
     expect(detail!.detail.run.failureDetailCode).toBeUndefined()
+  })
+})
+/**
+ * 徽记来源（R44）：时间轴行与详情运行都带 `moduleId`，三态必须原样过白名单。
+ *
+ * 这里是精确键集，**新键漏登记＝整页读不出来**（2026-11-28 的现场）。所以判据三件事：
+ * 带新键仍 `available`、值真的读出来（含 `null`）、脏值当「没带」而不是把整页判死。
+ */
+describe('徽记来源栏过白名单', () => {
+  const row = {
+    id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis',
+    status: 'published', occurredAt: at, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成',
+    safeExcerpt: null, version: 1, triggerStatus: null
+  }
+
+  it('keeps the module three-state and the run own trigger key on a row', () => {
+    const page = sanitizePage({
+      schemaVersion: 1,
+      items: [
+        { ...row, id: 'mi-tl-a', moduleId: 'capital', triggerKey: 'signal.capital.base' },
+        { ...row, id: 'mi-tl-b', moduleId: null, triggerKey: 'manual.refresh' },
+        { ...row, id: 'mi-tl-c' }
+      ],
+      nextCursor: null
+    })
+    expect(page).toBeDefined()
+    const [value, blank, absent] = page!.page.items
+    expect(value?.moduleId).toBe('capital')
+    expect(value?.triggerKey).toBe('signal.capital.base')
+    // null 是「新行没有模块归属」，原样留着；缺席是「没带」，字段不出现。
+    expect(blank?.moduleId).toBeNull()
+    expect(Object.prototype.hasOwnProperty.call(blank, 'moduleId')).toBe(true)
+    expect(Object.prototype.hasOwnProperty.call(absent, 'moduleId')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(absent, 'triggerKey')).toBe(false)
+  })
+
+  it('drops a wrongly shaped module instead of judging the whole page unreadable', () => {
+    const page = sanitizePage({ schemaVersion: 1, items: [{ ...row, moduleId: 42, triggerKey: 7 }], nextCursor: null })
+    expect(page).toBeDefined()
+    expect(page!.page.items[0]).toBeDefined()
+    expect(Object.prototype.hasOwnProperty.call(page!.page.items[0], 'moduleId')).toBe(false)
+    expect(Object.prototype.hasOwnProperty.call(page!.page.items[0], 'triggerKey')).toBe(false)
+  })
+
+  it('reads the module off the run behind a detail', () => {
+    const detail = sanitizeDetail(entry, { ...run, moduleId: 'open-interest' }, summary, [])
+    expect(detail).toBeDefined()
+    expect(detail!.detail.run.moduleId).toBe('open-interest')
+    const blank = sanitizeDetail(entry, { ...run, moduleId: null }, summary, [])
+    expect(blank!.detail.run.moduleId).toBeNull()
+    const absent = sanitizeDetail(entry, run, summary, [])
+    expect(Object.prototype.hasOwnProperty.call(absent!.detail.run, 'moduleId')).toBe(false)
   })
 })

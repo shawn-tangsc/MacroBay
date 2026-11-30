@@ -1,4 +1,5 @@
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
@@ -85,6 +86,13 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   /** Why the newest automatic decision for this group happened, or why it did not. */
   triggerStatus: TriggerStatus | null
   /**
+   * 徽记来源：那次运行自己的 `module_id`，三态原样透传（缺席／`null`／有值）。
+   * 渲染层只读它，不从触发键里解析模块。
+   */
+  moduleId?: ModuleSignalModuleId | null
+  /** 那次运行自己的触发键；只在模块缺席时用来判 `schedule.*` / `manual.*`。 */
+  triggerKey?: string
+  /**
    * Which kind of event this row belongs to (`macro`, `sentiment`, `funding`, ...).
    *
    * A page spans several event groups, and two rows published seconds apart are two different
@@ -104,7 +112,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly Pick<Prediction, 'id' | 'summaryId' | 'asset' | 'horizonStart' | 'horizonEnd' | 'baseCase' | 'conditions' | 'invalidation' | 'nextCatalyst' | 'status' | 'verificationDueAt' | 'createdAt'>[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -121,7 +129,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       groups.set(eventGroupId, resolved)
       return resolved
     }
-    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId)))
+    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry)))
     // 翻页不注入：正在跑的运行永远属于最新那一屏，往历史页里塞反而会让游标对不上。
     if (input.cursor) return { schemaVersion: 1, items, nextCursor: page.nextCursor }
     const represented = new Set(items.flatMap(item => item.analysisRunId ? [item.analysisRunId] : []))
@@ -136,7 +144,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   function getTimelineEntry(id: string): RendererTimelineEntry {
     const entry = deps.repository.getTimelineEntry?.(id)
     if (!entry) throw new Error('analysis-timeline-entry-not-found')
-    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId))
+    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry))
   }
 
   function getAnalysisRun(id: string) {
@@ -157,7 +165,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
     const dataSources = readDataSources(snapshot)
     // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
     // 这一列是写入时的事实记录，这里只透传，不重判。
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(run.moduleId === undefined ? {} : { moduleId: run.moduleId }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**
@@ -276,6 +284,9 @@ function unpublishedRunEntries(
         direction: null,
         version: 1,
         triggerStatus: null,
+        // 排队/失败的行同样按那次运行自己的模块取徽记；三态照样透传（缺席不写、null 写 null）。
+        ...(run.moduleId === undefined ? {} : { moduleId: run.moduleId }),
+        triggerKey: run.triggerKey,
         groupType: group.groupType,
         // 组没有主体名时退回触发那条新闻的标题：读者要知道这是哪条新闻在解析。
         groupSubject: group.groupSubject ?? triggerSubjectLabel(deps, run)
@@ -354,7 +365,7 @@ export function subjectFromMergeKey(mergeKey: string | null | undefined): string
   return subject.length > 80 ? `${subject.slice(0, 79)}…` : subject
 }
 
-function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: string; conclusion?: { summary: string; direction: string } }, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }): RendererTimelineEntry {
+function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: string; conclusion?: { summary: string; direction: string } }, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
   const { schemaVersion: _schemaVersion, ...safe } = entry
   // Structured summaries publish their verdict as `summary`; legacy rows keep the stored excerpt.
   // Entry-level rather than page-level: `listTimeline` may span several event groups.
@@ -366,8 +377,25 @@ function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: str
     safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
+    // 徽记来源只认运行行自己的两个字段：不在这里解析触发键，也不给缺席的行补一个 null。
+    ...(run?.moduleId === undefined ? {} : { moduleId: run.moduleId }),
+    ...(run?.triggerKey === undefined ? {} : { triggerKey: run.triggerKey }),
     groupType: group.groupType,
     groupSubject: group.groupSubject
+  }
+}
+
+/**
+ * 这一行自己的运行；没有运行或读不到时返回 `undefined`（徽记随之读成缺席）。
+ *
+ * 读不到是「这次不贴徽记」，不是错误：时间轴其余部分（正文、状态、时间）照常渲染。
+ */
+function runOf(deps: { repository: Repository }, entry: TimelineEntry): AnalysisRun | undefined {
+  if (!entry.analysisRunId) return undefined
+  try {
+    return deps.repository.getRun(entry.analysisRunId)
+  } catch {
+    return undefined
   }
 }
 

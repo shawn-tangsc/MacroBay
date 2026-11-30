@@ -83,16 +83,28 @@ describe('timeline poster row', () => {
     expect(host.querySelector('.mi-analysis-timeline__who')?.getAttribute('data-truncate')).toBe('true')
   })
 
-  it('picks the animal by module, not by the eleven-category bucket', async () => {
+  it('picks the animal by the run module, not by the eleven-category bucket', async () => {
+    // 模块由运行行带出来（`moduleId`）；触发键只用来判盘口/重跑两种非模块触发。
     const host = await mount([
-      entry({ id: 'capital', triggerStatus: { triggerKey: 'signal.capital.base', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:30:48.000+08:00' } }),
-      entry({ id: 'etf', triggerStatus: { triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:31:48.000+08:00' } })
+      entry({ id: 'capital', moduleId: 'capital', triggerKey: 'signal.capital.base', triggerStatus: { triggerKey: 'signal.capital.base', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:30:48.000+08:00' } }),
+      entry({ id: 'etf', moduleId: 'etf-flows', triggerKey: 'signal.etf-flows.three-day-outflow', triggerStatus: { triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:31:48.000+08:00' } })
     ])
     const glyphs = [...host.querySelectorAll('.mi-analysis-timeline__badge-glyph')].map((node) => node.textContent)
     // 两行同属「资金面」分类，但必须是两只不同的动物（羊 / 兔）。
     expect(glyphs).toEqual(['🐐', '🐰'])
     // 圆形＝模块触发。
     expect(host.querySelectorAll('.mi-analysis-timeline__badge[data-shape="circle"]').length).toBe(2)
+  })
+
+  it('marks a null-module run by its own key family and leaves the historical item keys as the ox', async () => {
+    // 两行都只有触发键、没有模块归属：读者重跑＝方框鸡；历史条目键＝虚线牛，不替它借一个模块。
+    const host = await mount([
+      entry({ id: 'manual', moduleId: null, triggerKey: 'manual.refresh', occurredAt: '2026-11-30T13:34:50.000+08:00' }),
+      entry({ id: 'legacy', moduleId: null, triggerKey: 'macro.actual.first-confirmed', occurredAt: '2026-11-30T13:33:50.000+08:00' })
+    ])
+    const badges = [...host.querySelectorAll('.mi-analysis-timeline__badge')]
+    expect(badges.map(node => node.getAttribute('data-shape'))).toEqual(['square', 'dashed'])
+    expect(badges.map(node => node.textContent)).toEqual(['🐔', '🐮'])
   })
 
   it('does not dress a missing trigger key as "unknown source"', async () => {

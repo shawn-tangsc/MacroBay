@@ -74,21 +74,6 @@ export function analysisPosterBadgeFor(input: Readonly<{ moduleId?: string; cate
   }
   return analysisPosterNonModuleBadges.unknown
 }
-/**
- * 分类 → 模块 id 的**唯一一对一**那几档。
- *
- * 只收能一一对应的：`funds`（资金面 / 市场资金流）与 `perpetualPosition`（持仓 / 费率）各有
- * 两个模块，只凭分类分不出，它们只能靠信号键里的模块 id；宁可回「来源未知」也不猜一个。
- * `ratePath` 今天不产运行，等它升格为独立模块再补。
- */
-const CATEGORY_MODULE: Readonly<Partial<Record<TriggerOriginCategory, string>>> = Object.freeze({
-  marketStatus: 'market-state',
-  keySentiment: 'news-sentiment',
-  treasuryYield: 'ust-rates',
-  fearGreed: 'fear-greed',
-  macroRelease: 'macro-calendar'
-})
-
 /** 一次运行该用哪枚徽记，连同它的分类名（分类名决定「昵称」那一列写什么）。 */
 export type AnalysisPosterBadgeForRun = Readonly<{
   badge: AnalysisPosterBadge
@@ -96,16 +81,30 @@ export type AnalysisPosterBadgeForRun = Readonly<{
 }>
 
 /**
- * 时间轴 / 结论卡 / 详情**唯一**的取徽记入口：先由 `triggerOriginOf` 判出这次运行为什么跑，
- * 再按模块 id（信号键）或非模块触发方式取生肖。
+ * 时间轴 / 结论卡 / 详情**唯一**的取徽记入口。
  *
- * `triggerKey` 缺席时返回 `undefined`：**「这条记录没带」不是「认不出」**——没带就不贴徽记，
- * 不拿「来源未知」的牛去顶替，否则读者会以为判过了、判不出。
+ * 输入是**运行行自己的两个事实**（服务端投影带出来），不是从触发键里解析出来的模块：
+ *
+ * - `moduleId` 有值 → 那枚模块生肖；
+ * - `moduleId === null` → 新行但没有模块归属：只按**精确键族**判 `schedule.*` / `manual.*`，
+ *   判不出就是「来源未知」的牛（日历刷新这类没有模块归属的运行也在这里，不替它借一个模块）；
+ * - `moduleId` 缺席 → 上一版写下的行，确实不知道，牛。
+ *
+ * 只有 `triggerKey` 能判出非模块触发的那两档；`signal.*` 里的模块段**不再**被读取——那是渲染层
+ * 解析触发键，R44 起由运行行负责。
+ *
+ * 一个事实都没有（既没带模块也没带触发键）时返回 `undefined`：**「这条记录没带」不是「认不出」**，
+ * 没带就不贴徽记，不拿牛去顶替，否则读者会以为判过了、判不出。
  */
-export function analysisPosterBadgeForRun(triggerKey: string | undefined): AnalysisPosterBadgeForRun | undefined {
-  if (triggerKey === undefined) return undefined
-  const origin = triggerOriginOf(triggerKey)
-  if (origin === undefined) return undefined
-  const moduleId = origin.moduleId ?? CATEGORY_MODULE[origin.category]
-  return { badge: analysisPosterBadgeFor({ ...(moduleId === undefined ? {} : { moduleId }), category: origin.category }), category: origin.category }
+export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | null; triggerKey?: string }>): AnalysisPosterBadgeForRun | undefined {
+  const { moduleId, triggerKey } = input
+  if (moduleId === undefined && triggerKey === undefined) return undefined
+  const category = triggerOriginOf(triggerKey)?.category ?? 'unknown'
+  const badge = typeof moduleId === 'string' && moduleId.length > 0
+    ? analysisPosterBadgeFor({ moduleId })
+    : moduleId === null && (category === 'scheduledOpen' || category === 'readerRerun')
+      // 没有模块归属时只认这两档非模块触发；键族识别在 `triggerOriginOf` 一处，不在这里再解析一遍。
+      ? analysisPosterBadgeFor({ category })
+      : analysisPosterNonModuleBadges.unknown
+  return { badge, category }
 }

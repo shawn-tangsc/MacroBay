@@ -89,18 +89,25 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
   // payload from an older main process (or a mixed build), where a mandatory key turned the
   // whole panel into "detail unavailable" instead of simply showing no decision yet.
   //
-  // `runKey` / `failureCode` and the two run states (`running` / `failed`) are the same kind of
-  // addition: an older main process never sends them, and a renderer that demanded them would
-  // turn a whole page into "unavailable" instead of one row without a key.
-  if (!isExactRecordWithOptionals(value, ['id', 'eventGroupId', 'analysisRunId', 'kind', 'status', 'occurredAt', 'summaryRef', 'safeTitle', 'safeExcerpt', 'version'], ['triggerStatus', 'direction', 'groupType', 'groupSubject', 'runKey', 'failureCode']) ||
+  // `runKey` / `failureCode`, the two run states (`running` / `failed`) and the module/trigger
+  // pair are the same kind of addition: an older main process never sends them, and a renderer
+  // that demanded them would turn a whole page into "unavailable" instead of one row without a key.
+  //
+  // **A new optional key must be registered here in the same change**: this is an exact key set,
+  // and one unregistered key turns every row in the page unreadable (2026-11-28).
+  if (!isExactRecordWithOptionals(value, ['id', 'eventGroupId', 'analysisRunId', 'kind', 'status', 'occurredAt', 'summaryRef', 'safeTitle', 'safeExcerpt', 'version'], ['triggerStatus', 'direction', 'groupType', 'groupSubject', 'runKey', 'failureCode', 'moduleId', 'triggerKey']) ||
     !isText(value.id) || !isText(value.eventGroupId) || (value.analysisRunId !== null && !isText(value.analysisRunId)) ||
     !['event', 'analysis', 'review', 'prediction-update', 'system'].includes(value.kind as string) ||
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
   const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown }
+  // 三态键单独拆出来：脏值当「没带」（不连累整页），`null` 必须原样留住——它不是缺席。
+  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown>
+  const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
+  const triggerKey = isText(rawTriggerKey) ? rawTriggerKey : undefined
   return {
-    ...(value as MarketAnalysisTimelineEntry),
+    ...(base as MarketAnalysisTimelineEntry),
     direction: sanitizeDirectionKey((value as { direction?: unknown }).direction) ?? null,
     triggerStatus: sanitizeTriggerStatus((value as { triggerStatus?: unknown }).triggerStatus),
     // Both are optional against an older main process, and a non-text value is dropped rather than
@@ -111,7 +118,9 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     // `failureCode` 同理——没发就不出现，发了但不是文本按「没有」处理。宁可少一个键，
     // 也不把一个来路不明的串印到读者面前；老载荷的形状也因此逐字节不变。
     ...(isText(optional.runKey) ? { runKey: optional.runKey } : {}),
-    ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null })
+    ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null }),
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(triggerKey === undefined ? {} : { triggerKey })
   }
 }
 
@@ -149,7 +158,7 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   // 不可读——2026-11-28 的「分析详情与最新结论同时读取失败」就是这么来的（triggerEvidence 与
   // dataSources 上了线、清单没跟着改），而不是网络或版本问题。
   if (!isExactRecordWithOptionals(value, fields, [
-    'change', 'triggerKey', 'initialRunCompletedAt', 'triggerEvidence', 'dataSources', 'failureDetailCode'
+    'change', 'triggerKey', 'moduleId', 'initialRunCompletedAt', 'triggerEvidence', 'dataSources', 'failureDetailCode'
   ])) return undefined
   // `change` is optional: the renderer can be newer than the service that answers
   // the IPC, and an absent optional field must not fail the whole detail.
@@ -164,7 +173,11 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
   // `failureDetailCode` 同理：不是文本就当它没带（这一屏说「没有记录」），不连累整条详情。
   const failureDetailCode = typeof value.failureDetailCode === 'string' && value.failureDetailCode.length > 0
     ? value.failureDetailCode : undefined
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(failureDetailCode === undefined ? {} : { failureDetailCode }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}) }
+  // 徽记来源：与时间轴行同一份三态。脏值当「没带」，`null` 原样留住。
+  const moduleId = value.moduleId === null
+    ? null
+    : typeof value.moduleId === 'string' && value.moduleId.length > 0 ? value.moduleId as NonNullable<MarketAnalysisTimelineDetail['run']['moduleId']> : undefined
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(failureDetailCode === undefined ? {} : { failureDetailCode }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}), ...(moduleId === undefined ? {} : { moduleId }) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {

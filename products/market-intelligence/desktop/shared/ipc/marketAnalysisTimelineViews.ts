@@ -6,6 +6,7 @@
  * `marketAnalysisTimelineClient` 仍把这些名字原样转出，调用点一处不用改。
  */
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
 
 /** Structured "what changed" for a run, safe for the renderer. */
@@ -57,6 +58,19 @@ export type MarketAnalysisTimelineEntry = Readonly<{
   version: number
   /** Why the newest automatic decision happened, or why it did not; tokens only. */
   triggerStatus: MarketAnalysisTriggerStatus | null
+  /**
+   * 这次运行属于哪个模块（徽记的唯一来源）。三态原样透传：
+   * 有值＝模块信号触发；`null`＝新行但没有模块归属；缺席＝上一版写下的行，确实不知道。
+   * 渲染层只读它，**不许**再从 `triggerKey` 里解析模块。
+   */
+  moduleId?: ModuleSignalModuleId | null
+  /**
+   * 这次运行**自己的**触发键（`mi_analysis_runs.trigger_key`）。
+   *
+   * 只在模块缺席（null）时用来判 `schedule.*` / `manual.*` 两种非模块触发；它不是模块来源，
+   * 不带模块信息。旧主进程没有这个字段。
+   */
+  triggerKey?: string
   /** Which kind of event this row belongs to; null against an older main process. */
   groupType: string | null
   /** The group's own subject, so two rows published seconds apart are told apart. */
@@ -92,6 +106,8 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * 缺席只意味着这屏不显示「因为什么触发」，不能连累整张详情。
      */
     triggerKey?: string
+    /** 与时间轴行同一份三态（徽记取数的唯一来源）；旧主进程不带。 */
+    moduleId?: ModuleSignalModuleId | null
     /**
      * 复盘/修正那一屏的「首份完成时刻」（服务端算好）。
      * 缺席＝服务端还没带这一列或首份没跑成，此时只写「本次为复盘」，不编时间。

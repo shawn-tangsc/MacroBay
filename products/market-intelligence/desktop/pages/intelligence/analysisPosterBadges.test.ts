@@ -54,46 +54,58 @@ describe('analysis poster badges', () => {
 
   /**
    * 取徽记的唯一入口：时间轴、结论卡、详情三处都调它。
-   * 这里钉的是「十一档分类分不出的两对，靠模块 id 分开」——只按分类会给错动物。
+   *
+   * R44 起模块归属由**运行行**带出来（`moduleId`），不再从触发键里解析模块——键只用来判
+   * `schedule.*` / `manual.*` 两种非模块触发。三态各有一支：
+   * 有值→对应生肖；`null`→按精确键族判盘口/重跑，判不出就牛；缺席→旧行，牛。
    */
   describe('analysisPosterBadgeForRun', () => {
-    it('tells apart the two pairs the eleven categories merge', () => {
+    it('takes the module from the run, so the two merged pairs stay apart', () => {
       // 资金面 / 市场资金流：分类都是「资金面」，动物必须不同。
-      expect(analysisPosterBadgeForRun('signal.capital.base')?.badge.emoji).toBe('🐐')
-      expect(analysisPosterBadgeForRun('signal.etf-flows.three-day-outflow')?.badge.emoji).toBe('🐰')
+      expect(analysisPosterBadgeForRun({ moduleId: 'capital' })?.badge.emoji).toBe('🐐')
+      expect(analysisPosterBadgeForRun({ moduleId: 'etf-flows' })?.badge.emoji).toBe('🐰')
       // 持仓 / 费率：分类都是「永续持仓」，动物必须不同。
-      expect(analysisPosterBadgeForRun('signal.open-interest.liquidation')?.badge.emoji).toBe('🐶')
-      expect(analysisPosterBadgeForRun('signal.funding-rate.sign-flip')?.badge.emoji).toBe('🐍')
+      expect(analysisPosterBadgeForRun({ moduleId: 'open-interest' })?.badge.emoji).toBe('🐶')
+      expect(analysisPosterBadgeForRun({ moduleId: 'funding-rate' })?.badge.emoji).toBe('🐍')
     })
 
-    it('classifies the non-module triggers by their key shape', () => {
-      const scheduled = analysisPosterBadgeForRun('schedule.asia.open')
+    it('gives every module in the closed set a badge — and never the ox', () => {
+      for (const moduleId of moduleSignalPolicy.modules) {
+        const badge = analysisPosterBadgeForRun({ moduleId })?.badge
+        expect(badge?.emoji, moduleId).not.toBe('🐮')
+        expect(badge?.shape, moduleId).toBe('circle')
+      }
+    })
+
+    it('reads the two non-module families from the exact key when the run has no module', () => {
+      const scheduled = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'schedule.asia.open' })
       expect(scheduled?.badge.emoji).toBe('🐴')
       expect(scheduled?.badge.shape).toBe('square')
-      expect(analysisPosterBadgeForRun('manual.refresh')?.badge.emoji).toBe('🐔')
-      expect(analysisPosterBadgeForRun('manual.refresh')?.badge.shape).toBe('square')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('🐔')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.initial' })?.badge.shape).toBe('square')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'news.manual' })?.badge.emoji).toBe('🐔')
     })
 
-    it('maps the one-to-one category back to its module (calendar.refresh → 龙)', () => {
-      expect(analysisPosterBadgeForRun('calendar.refresh')?.badge.emoji).toBe('🐉')
+    it('does not lend a module to a null-module run whose key it cannot place', () => {
+      // 日历刷新：分类是「宏观发布」，但这一行没有模块归属——徽记不替它借一个模块。
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'calendar.refresh' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'unmapped.family.key' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ moduleId: null })?.badge.emoji).toBe('🐮')
     })
 
-    it('places the historical item keys by the explicit prefix table', () => {
-      // 今天 255/309 行就是这类键：不归它们，整屏会顶牛。
-      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.badge.emoji).toBe('🐉')
-      expect(analysisPosterBadgeForRun('calendar.publish.confirmed')?.badge.emoji).toBe('🐉')
-      expect(analysisPosterBadgeForRun('market-reaction.15m')?.badge.emoji).toBe('🐭')
-      // 表外仍落来源未知，不按包含关系猜。
-      expect(analysisPosterBadgeForRun('unrecognized.key')?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun('unrecognized.key')?.category).toBe('unknown')
+    it('never reads the module out of the trigger key', () => {
+      // 历史条目键（`macro.*` / `calendar.*` / `market-reaction.*`）当年不是这些模块发出的：
+      // 按前缀归龙是按猜测画来源。今天它们一律是「来源未知」的牛。
+      expect(analysisPosterBadgeForRun({ triggerKey: 'macro.actual.first-confirmed' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'calendar.publish.confirmed' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'market-reaction.15m' })?.badge.emoji).toBe('🐮')
+      // 即使键长得像信号，也没人授权渲染层从键里取模块：模块只有运行行能给。
+      expect(analysisPosterBadgeForRun({ triggerKey: 'signal.capital.base' })?.badge.emoji).toBe('🐮')
     })
 
-    it('does not guess for a key family it cannot place, and does not use the ox for a missing key', () => {
-      // 表外键：判不出模块就是「来源未知」，不猜。
-      expect(analysisPosterBadgeForRun('unmapped.family.key')?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun('unmapped.family.key')?.category).toBe('unknown')
-      // 记录里压根没带触发键：不是「认不出」，不贴徽记。
-      expect(analysisPosterBadgeForRun(undefined)).toBeUndefined()
+    it('does not dress a missing record as "unknown source"', () => {
+      // 记录里压根没带触发键、也没带模块：不是「认不出」，不贴徽记。
+      expect(analysisPosterBadgeForRun({})).toBeUndefined()
     })
   })
 })

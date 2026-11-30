@@ -219,9 +219,10 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
   const failureDetail = entry.status === 'failed' && entry.failureCode ? text.failureReasons[entry.failureCode] : undefined
   const selected = state.selected?.id === entry.id
-  // 徽记：一次运行一枚生肖（用户 2026-11-30 定）。`triggerKey` 缺席＝这条记录没带，
-  // 不贴徽记也不顶「来源未知」——两者是不同的事实。
-  const runBadge = analysisPosterBadgeForRun(entry.triggerStatus?.triggerKey)
+  // 徽记：一次运行一枚生肖（用户 2026-11-30 定）。模块只从运行行带出来的 `moduleId` 取，
+  // 渲染层不解析触发键；`triggerKey` 只在「没有模块归属」时用来判盘口/重跑两种非模块触发。
+  // 两个都没带＝这条记录没带，不贴徽记也不顶「来源未知」——两者是不同的事实。
+  const runBadge = analysisPosterBadgeForRun({ moduleId: entry.moduleId, triggerKey: entry.triggerKey ?? entry.triggerStatus?.triggerKey })
   const badgeName = runBadge === undefined
     ? undefined
     : resolveProductText(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.${runBadge.category}`)
