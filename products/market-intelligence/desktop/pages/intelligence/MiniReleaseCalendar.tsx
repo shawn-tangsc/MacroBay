@@ -7,6 +7,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -273,10 +274,12 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
    * - 期权交割＝当月页已有的 `optionsExpiry[].day`。
    */
   const cellMarksOf = (day: string, items: readonly Item[]): Readonly<{
-    tierOne: boolean; expiry: boolean; anyExpiry: boolean
+    tierOne: boolean; expiry: boolean; anyExpiry: boolean; structure: boolean
   }> => {
     return {
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
+      // 规则日程角标：不进名字位、也不并进「当天 N 条」（那个数只数数据发布）。判据是事件码。
+      structure: items.some((item) => marketStructureEventKeys.includes(item.metricKey)),
       // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
       expiry: expiryDays.has(day),
       anyExpiry: anyExpiryDays.has(day)
@@ -394,6 +397,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
               {isToday ? <TodayStar /> : null}
               <em>{cell.day}</em>
               {isToday ? <span className="mk-mcell__sr-only" data-cell-today>{text.minicalLegend.today}</span> : null}
+              {marks.structure ? <span aria-hidden="true" className="mk-mcell__structure" data-cell-structure="true" /> : null}
               {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
               {hidden > 0 ? (isToday && word !== undefined
                 // 今天**且有短词**：星 + 日期号 + 词已经占满一格，可见的 `+N` 不画（四样同排必压词）。

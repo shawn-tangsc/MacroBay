@@ -595,3 +595,7 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 .mi-catalog__footer-label { font-size: var(--font-meta); color: var(--muted); }
 .mi-catalog__section { margin: 8px 0 4px; font-size: var(--font-section); color: var(--text-strong); }
 .mi-catalog__note { margin: 4px 0 8px; font-size: var(--font-meta); color: var(--muted); }
+
+/* 规则日程角标（Chief 2026-11-30）：四巫日/指数调整这类由规则算出的市场结构日，自己一个字形。
+   它不进 `+N`（那个数只数数据发布），也不占名字位。 */
+.mk-mcell__structure { width: 4px; height: 4px; margin-left: 2px; border-radius: 1px; background: var(--text-secondary); flex: none; }
