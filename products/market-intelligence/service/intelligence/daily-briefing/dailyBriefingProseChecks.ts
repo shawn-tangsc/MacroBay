@@ -67,9 +67,20 @@ export function checkEditorialProse(input: EditorialProseInput): Readonly<{
  * 扫到哪些句子，三处不会各扫各的。
  */
 function readerProseFields(input: EditorialProseInput): readonly Readonly<{ field: string; text: string }>[] {
-  return [
-    { field: 'lede', text: input.lede }
-  ]
+  const fields: Array<{ field: string; text: string }> = [{ field: 'lede', text: input.lede }]
+  // 这四处（Chief 2026-11-30 批）以前不扫：段首说了日期、段尾再引用另一场的数字，读者照样不知道。
+  if (typeof input.dataNote === 'string') fields.push({ field: 'dataNote', text: input.dataNote })
+  if (typeof input.invalidationNote === 'string') fields.push({ field: 'invalidationNote', text: input.invalidationNote })
+  input.items.forEach((item, index) => fields.push({ field: `items[${index}].why`, text: item.why }))
+  if (input.nextFocus !== undefined) {
+    // 一句一句点名：`nextFocus.watch[0].implication` 比「nextFocus 里某处」更能让修复轮定位。
+    fields.push({ field: 'nextFocus.why', text: input.nextFocus.why })
+    input.nextFocus.watch.forEach((entry, index) => {
+      fields.push({ field: `nextFocus.watch[${index}].condition`, text: entry.condition })
+      fields.push({ field: `nextFocus.watch[${index}].implication`, text: entry.implication })
+    })
+  }
+  return fields
 }
 
 /** 被隐去的候选标题：正文里出现它，等于把没选上的条目又写了一遍。 */

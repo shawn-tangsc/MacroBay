@@ -569,3 +569,55 @@ describe('导语也要交代交易日事实是哪一天', () => {
     expect(validated.ok).toBe(true)
   })
 })
+
+describe('四处正文位置各自判交易日日期（Chief 2026-11-30 批）', () => {
+  const weekend = (): DailyBriefingDocument => etfLedeDocument('2026-11-29T00:30:00.000Z', {
+    dayType: 'closed', weekend: true, readingsDate: '2026-11-27'
+  })
+  const undated = '比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'
+  const dated = '上一交易日（11-27）比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'
+  const reject = (output: unknown) => {
+    const validated = validateDailyBriefingEditorial(output, weekend(), 'zh-CN')
+    expect(validated).toMatchObject({ ok: false, failureCode: 'missing-trading-day-date' })
+    return validated.ok ? [] : (validated.failures ?? []).map((entry) => entry.detail ?? '')
+  }
+
+  it('dataNote：引用 11-27 的数字不带日期 → 拒收，detail 点名 dataNote；带上 → 通过', () => {
+    expect(reject({ ...validOutput, dataNote: undated }).join(' ')).toContain('dataNote')
+    expect(validateDailyBriefingEditorial({ ...validOutput, dataNote: dated }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('invalidationNote：同样点名；带上 → 通过', () => {
+    expect(reject({ ...validOutput, invalidationNote: undated }).join(' ')).toContain('invalidationNote')
+    expect(validateDailyBriefingEditorial({ ...validOutput, invalidationNote: dated }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('items[].why：点名到第几条（不是笼统一句 why）', () => {
+    const items = validOutput.items.map((item, index) => (index === 1 ? { ...item, why: undated } : item))
+    expect(reject({ ...validOutput, items }).join(' ')).toContain('items[1].why')
+    const datedItems = validOutput.items.map((item, index) => (index === 1 ? { ...item, why: dated } : item))
+    expect(validateDailyBriefingEditorial({ ...validOutput, items: datedItems }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('nextFocus：why 与 watch 的每句话各自点名', () => {
+    const base = validOutput.nextFocus
+    expect(reject({ ...validOutput, nextFocus: { ...base, why: undated } }).join(' ')).toContain('nextFocus.why')
+    const watch = base.watch.map((entry, index) => (index === 0 ? { ...entry, implication: undated } : entry))
+    expect(reject({ ...validOutput, nextFocus: { ...base, watch } }).join(' ')).toContain('nextFocus.watch[0].implication')
+  })
+
+  it('四处一起引用、只有一处带日期 → 另外三处照样拒收（段首说过不等于段尾说了）', () => {
+    const items = validOutput.items.map((item, index) => (index === 0 ? { ...item, why: undated } : item))
+    const details = reject({
+      ...validOutput,
+      dataNote: dated,
+      invalidationNote: undated,
+      items,
+      nextFocus: { ...validOutput.nextFocus, why: undated }
+    }).join(' ')
+    expect(details).toContain('invalidationNote')
+    expect(details).toContain('items[0].why')
+    expect(details).toContain('nextFocus.why')
+    expect(details).not.toContain('dataNote:')
+  })
+})
