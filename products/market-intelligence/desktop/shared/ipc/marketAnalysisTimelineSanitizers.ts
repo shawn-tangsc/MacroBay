@@ -202,8 +202,16 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     marketAnalysisSectionFields.marketReaction.required,
     marketAnalysisSectionFields.marketReaction.optional
   )
-  const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])
-  const counterEvidence = sanitizeStatementClaims(value.counterEvidence, ['statement', 'evidenceRefId'])
+  const supportingEvidence = sanitizeStatementClaims(
+    value.supportingEvidence,
+    marketAnalysisSectionFields.supportingEvidence.required,
+    marketAnalysisSectionFields.supportingEvidence.optional
+  )
+  const counterEvidence = sanitizeStatementClaims(
+    value.counterEvidence,
+    marketAnalysisSectionFields.counterEvidence.required,
+    marketAnalysisSectionFields.counterEvidence.optional
+  )
   // 催化剂允许带**可选** `calendarEventKey`：写入侧在「这条催化剂指向日历上某一场」时会写它。
   // 键表读 `marketAnalysisSectionFields`——与写入侧同一份，谁也不再抄第二份。渲染侧不显示这个键，
   // 但必须认得：曾用精确键集，一个真实摘要就因为多这一个键被判死，整张「最新 AI 结论」变成

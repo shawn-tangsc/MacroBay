@@ -28,6 +28,10 @@ import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import {
+  hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
+  isFactClaims, isHypotheses, isNonEmptyStringCollection, isReactionClaims
+} from './analysisOutputClaimShapes'
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
@@ -140,8 +144,8 @@ const outputSections: readonly (readonly [string, (value: unknown) => boolean])[
   ['knownFacts', isFactClaims],
   ['transmissionHypotheses', isHypotheses],
   ['marketReaction', isReactionClaims],
-  ['supportingEvidence', isEvidenceClaims],
-  ['counterEvidence', isEvidenceClaims],
+  ['supportingEvidence', isEvidenceClaims(marketAnalysisSectionFields.supportingEvidence)],
+  ['counterEvidence', isEvidenceClaims(marketAnalysisSectionFields.counterEvidence)],
   ['scenarios', isScenarios],
   ['directions', isDirections],
   ['nextCatalysts', isCatalysts],
@@ -331,41 +335,6 @@ function invalidSchema(rule?: AnalysisValidationRule | AnalysisShapeDefect): Ana
   return { ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, ...(rule ? { rule } : {}) }
 }
 
-function hasExactKeys(value: unknown, keys: readonly string[], optional: readonly string[] = []): value is Record<string, unknown> {
-  if (!isPlainRecord(value)) return false
-  const present = Object.keys(value)
-  // 必填键一个不能少、可选键一个不能多：多出的键就是模型自造的字段，落库后没人读得懂。
-  if (present.length < keys.length || present.length > keys.length + optional.length) return false
-  if (!keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) return false
-  return present.every((key) => keys.includes(key) || optional.includes(key))
-}
-
-function isFactClaims(value: unknown): value is FactClaim[] {
-  // 键表与渲染侧同一份（`marketAnalysisSectionFields`）：这边多认一个键而读取端没跟上，
-  // 整份摘要就变「读取失败」。
-  const fields = marketAnalysisSectionFields.knownFacts
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.factId) && isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isHypotheses(value: unknown): value is Hypothesis[] {
-  const fields = marketAnalysisSectionFields.transmissionHypotheses
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isReactionClaims(value: unknown): value is ReactionClaim[] {
-  // 键表与渲染侧同一份；这边多认一个键、读取端没跟上，整份摘要就变「读取失败」。
-  const fields = marketAnalysisSectionFields.marketReaction
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.factIds) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isEvidenceClaims(value: unknown): value is EvidenceClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'evidenceRefId']) &&
-    isBoundedText(item.statement) && isBoundedText(item.evidenceRefId))
-}
-
 function isScenarios(value: unknown): value is Scenario[] {
   return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['asset', 'horizon', 'baseCase', 'conditions', 'invalidation', 'status']) &&
     (item.asset === 'BTC' || item.asset === 'ETH') &&
@@ -474,23 +443,4 @@ function isScenarioHorizon(value: unknown): value is AnalysisScenarioHorizon {
   return typeof value === 'string' && (marketAnalysisValidationPolicy.scenarioHorizons as readonly string[]).includes(value)
 }
 
-function isBoundedCollection(value: unknown): value is unknown[] {
-  return Array.isArray(value) && value.length <= marketAnalysisValidationPolicy.maximumCollectionItems
-}
-
-function isStringCollection(value: unknown): value is string[] {
-  return isBoundedCollection(value) && value.every(isBoundedText)
-}
-
-function isNonEmptyStringCollection(value: unknown): value is string[] {
-  return isStringCollection(value) && value.length > 0
-}
-
-function isBoundedTextCollection(value: unknown): value is string[] {
-  return isStringCollection(value)
-}
-
-function isBoundedText(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= marketAnalysisValidationPolicy.maximumFieldCharacters
-}
 

@@ -87,8 +87,8 @@ function modelOutput() {
     transmissionHypotheses: [{ statement: '资金面平稳先传导到区间。', evidenceRefIds: ['ev-A'] }],
     // 价格反应：`fact-A` 的 metric/comparability/freshness 都落在市场反应允许的范围内。
     marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-A'], evidenceRefIds: ['ev-A'] }],
-    supportingEvidence: [],
-    counterEvidence: [],
+    supportingEvidence: [{ statement: '资金面平稳支撑区间判断。', evidenceRefId: 'ev-A' }],
+    counterEvidence: [{ statement: '成交额没有放大，区间可能被打破。', evidenceRefId: 'ev-A' }],
     scenarios: [],
     directions: (['short', 'medium', 'long'] as const).map((horizon) => ({
       horizon, direction: 'range', rationale: '资金面没有给出方向。', confidence: 'low' as const, evidenceRefIds: ['ev-A']
@@ -198,6 +198,20 @@ describe('section key tables are shared by the writer and the renderer', () => {
       ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:transmissionHypotheses'
     })
     expect(sanitizeSummary(stored)).toBeDefined()
+  })
+
+  it('rejects evidence records that carry a key neither side allows', () => {
+    // 两段共用同一个判据（`isEvidenceClaims(fields)`），所以两段各验一次：只改一段就会漏另一段。
+    for (const [section, rule] of [['supportingEvidence', 'shape:supportingEvidence'], ['counterEvidence', 'shape:counterEvidence']] as const) {
+      const stored = storedSummary()
+      const items = stored[section].map((item) => ({ ...item, evidenceRefIds: ['ev-A'] }))
+      expect(sanitizeSummary({ ...stored, [section]: items })).toBeUndefined()
+      const output = { ...modelOutput(), [section]: items }
+      expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+        ok: false, errorCode: 'analysis-invalid-output-schema', rule
+      })
+      expect(sanitizeSummary(stored)).toBeDefined()
+    }
   })
 
   it('accepts a catalyst without the optional key on both sides', () => {
