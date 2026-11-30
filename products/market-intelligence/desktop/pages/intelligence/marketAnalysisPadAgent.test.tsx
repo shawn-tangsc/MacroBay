@@ -133,6 +133,33 @@ describe('宽档右栏（用户 2026-12-01）', () => {
     // 重点舆情仍在下面。
     expect(rail!.querySelector('.mi-news-sentiment')).not.toBeNull()
   })
+
+  // 用户 2026-12-01 真机「这里的不能滚动」：结构对、滚动链断在**两步 portal 的中间层**上。
+  // 看板先把结论挂点送进栏头、布局再把时间轴送进挂点，挂点没有尺寸语义 → 时间轴拿 auto 高度、
+  // 3 千多像素的内容把栏撑开，栏头 `overflow: hidden` 一裁，滚动条永远不出现。
+  it('栏头到时间轴中间只有看板挂点这一层，且样式把高度一路让下去', async () => {
+    stubWidth(1680)
+    const container = await mount([{
+      id: 'mi-tl-chain', eventGroupId: 'mi-eg-chain', analysisRunId: 'mi-ar-chain', kind: 'analysis',
+      status: 'published', occurredAt: asOf, summaryRef: 'mi-as-chain', safeTitle: '市场分析已生成',
+      safeExcerpt: '结论正文。', version: 1
+    }])
+    const slot = container.querySelector('[data-dashboard-policy-slot]')
+    expect(slot, '右栏顶部挂点不见了').not.toBeNull()
+    const timeline = slot!.querySelector('.mi-analysis-drawer__timeline')
+    expect(timeline, '栏头里没有时间轴').not.toBeNull()
+    // 链只有一条：栏头 > 看板挂点（中间层）> 时间轴。多包一层，栏头那条 flex 链就断在它那里。
+    expect(timeline!.parentElement?.hasAttribute('data-dashboard-conclusion-slot')).toBe(true)
+    expect(timeline!.parentElement?.parentElement).toBe(slot)
+    // 中间层在样式里必须把高度让下去。这条是棘轮：行为证据是探针量到的「能滚到底」，见提交说明。
+    const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
+    const rule = css.match(/\.mi-analysis-agent-workspace > \[data-dashboard-policy-slot\] > \[data-dashboard-conclusion-slot\] \{([^}]*)\}/)
+    expect(rule, '栏头到看板挂点的高度链规则不见了').not.toBeNull()
+    expect(rule![1]).toMatch(/display:\s*flex/)
+    expect(rule![1]).toMatch(/flex-direction:\s*column/)
+    expect(rule![1]).toMatch(/min-height:\s*0/)
+    expect(rule![1]).toMatch(/flex:\s*1 1 0/)
+  })
 })
 
 describe('pad 竖屏的会话入口', () => {

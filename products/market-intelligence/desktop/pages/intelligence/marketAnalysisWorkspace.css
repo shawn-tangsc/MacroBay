@@ -501,7 +501,20 @@
  * 舆情在 `__panes` 里同样是 `flex: 1`。窗口变矮时两块都还能滚，谁也不把谁挤没。
  */
 .mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; }
-.mi-analysis-agent-workspace > [data-dashboard-policy-slot] > .mi-analysis-drawer__timeline { flex: 1 1 0; min-height: 0; }
+/*
+ * 栏头到时间轴之间还有**一格**：看板（`CryptoIntelligenceDashboard`）先把结论挂点送进栏头，
+ * 布局再把时间轴送进挂点——两步 portal 各写一处、都不复制节点。挂点自己没有任何尺寸语义时，
+ * 这条高度链就断在它这里：时间轴拿 `auto` 高度、
+ * 3200px 高的内容把栏撑开，外层栏头又 `overflow: hidden`，于是**内容被裁掉、滚动条永远不出现**
+ * （用户 2026-12-01 真机「这里的不能滚动」就是这个形状）。挂点必须把高度一路让下去。
+ *
+ * 这一层不许省成 `> .mi-analysis-drawer__timeline`：时间轴不是栏头的直接子代，那样写是死规则
+ * （原来的那行就是，2026-12-01 一并删掉）。`flex: 1 1 0` 同时定宽——栏头是 flex 行，不带它会按
+ * 内容收缩到 fit-content，右栏不再是整栏宽。
+ */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] > [data-dashboard-conclusion-slot] {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden;
+}
 /* 宽档这一块自带三颗动作，和窄档抽屉标题行同一行高（不给它新字号/新高度）。 */
 .mi-analysis-agent-workspace .mi-analysis-drawer__section-head { padding: 0 0 6px; border-bottom: 1px solid var(--border); justify-content: flex-end; }
 
