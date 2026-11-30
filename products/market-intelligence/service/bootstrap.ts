@@ -538,7 +538,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
     valueOverrides: macroCalendarBackend.valueOverrides, valueOverrideStore: macroCalendarBackend.valueOverrideStore
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
-    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders)
+    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
   // Gold's 最新 cell additionally reads the live tick, which is reported beside the stored level and
   // is read by no window: the returns in this snapshot are computed from stored points alone.

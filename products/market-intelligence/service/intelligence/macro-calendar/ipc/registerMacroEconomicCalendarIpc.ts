@@ -84,7 +84,9 @@ export function registerMacroEconomicCalendarIpc(
    * 在月格一条都看不到，FOMC 那行的码也拼不出来。注入它就是切源：形状仍是 `MarketCalendarEvent`，
    * 渲染层一个字不用改；不注入＝保持旧行为（留给测试与回滚）。
    */
-  standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>
+  standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>,
+  /** 主进程日志：标准月读回落时记一条（只记结构，不记任何事件内容与值）。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   const valueOverrides = connection?.valueOverrides
@@ -147,13 +149,29 @@ export function registerMacroEconomicCalendarIpc(
     try {
       if (standardMonth !== undefined) {
         /**
-         * 标准表那条：与日列表同一份数据，出口仍是 `MarketCalendarEvent`。
-         * **不再叠 `withMonthLevelFields`**：标准月读本身就带月级字段（`wiring/calendarReadings.ts`
-         * 建它时已经注入 dayNotes / optionsExpiry），再补一遍会把形状改成出口认不出的样子，
-         * 于是整页被判非法、静默落到下面那条观测路再返回 unavailable——真机「暂时读不到」就是这么来的。
+         * **标准读优先、失败自动回落旧源**（Chief 2026-11-30）：真机那次「暂时读不到」的原因至今
+         * 没被复现出来，于是不再赌——标准页只要没拿到合法结果就回落到观测那条，读着旧数据也好过
+         * 整页空着；原因是 `unavailable` / `invalid-page` / `threw` 三档，记一条日志给主进程。
+         * 只记结构：`month`、`reason`、`failureCode`、`standardState`，**不记任何事件内容与值**。
          */
-        const standard = await standardMonth.queryMonth(payload)
-        if (isMarketCalendarQuery(payload) && isMarketCalendarPage(standard, payload)) return standard
+        let reason: 'unavailable' | 'invalid-page' | 'threw' = 'unavailable'
+        let failureCode: string | undefined
+        let standardState: string | undefined
+        try {
+          const standard = await standardMonth.queryMonth(payload)
+          standardState = (standard as { state?: string }).state
+          if (!isMarketCalendarQuery(payload) || !isMarketCalendarPage(standard, payload)) {
+            reason = 'invalid-page'
+            failureCode = (standard as { failureCode?: string }).failureCode
+          } else return standard
+        } catch {
+          reason = 'threw'
+        }
+        log?.('warn', 'macro-calendar.month-read-fallback', {
+          month: (payload as { month?: unknown }).month, reason,
+          ...(failureCode === undefined ? {} : { failureCode }),
+          ...(standardState === undefined ? {} : { standardState })
+        })
       }
       if (isMarketCalendarQuery(payload) && market) {
         const value = await (linkedMarket?.queryMonth(payload) ?? market.queryMonth(payload))
