@@ -60,6 +60,13 @@ export async function readMarketCalendarMonth(
   client: Pick<MarketCalendarClient, 'queryMonth'>,
   query: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>
 ): Promise<MarketCalendarMonthRead | null> {
+  /**
+   * **语言码两侧必须同一写法**（Chief 2026-11-30 实证）：出口校验里 `value.locale === query.locale`
+   * 是硬比较，而这条链上游传下来的是界面语言 `'zh-CN' | 'en-US'`，月页里写的却是 `'zh' | 'en'`——
+   * 一比就整页判非法，读者看到「暂时读不到」。归一只在这一处做，别再各层随手写。
+   */
+  const rawLocale: string = query.locale
+  const locale: 'zh' | 'en' = rawLocale === 'en-US' || rawLocale === 'en' ? 'en' : 'zh'
   const events: MarketCalendarEvent[] = []
   let sources: readonly MarketCalendarSource[] = []
   let dayNotesState: MarketCalendarDayNotesState | undefined
@@ -68,7 +75,7 @@ export async function readMarketCalendarMonth(
   let cursor: string | undefined
   let pages = 0
   do {
-    const page: MarketCalendarPage = await client.queryMonth(cursor === undefined ? query : { ...query, cursor })
+    const page: MarketCalendarPage = await client.queryMonth(cursor === undefined ? { ...query, locale } : { ...query, locale, cursor })
     if (page.state !== 'available') return null
     if (events.length + page.events.length > marketCalendarReadPolicy.maximumEvents) return null
     events.push(...page.events)
