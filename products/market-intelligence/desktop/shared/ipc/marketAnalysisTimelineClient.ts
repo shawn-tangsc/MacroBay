@@ -1,14 +1,8 @@
 import { describeRequestRefusal } from './marketAnalysisRequestRefusal'
 import { marketAnalysisLatestAttemptFields } from './marketAnalysisLatestAttemptFields'
 import { MARKET_ANALYSIS_IPC_METHODS } from '../../../contracts/marketAnalysisIpcContracts'
-import {
-  isCanonicalTime,
-  isExactRecord,
-  isText,
-  sanitizeDetail,
-  sanitizePage,
-  sanitizeSettings
-} from './marketAnalysisTimelineSanitizers'
+import { sanitizeDetail, sanitizePage, sanitizeSettings } from './marketAnalysisTimelineSanitizers'
+import { isCanonicalTime, isExactRecord, isText } from './marketAnalysisSanitizerPrimitives'
 import { listUnavailable, readFailureReason, unavailable } from './marketAnalysisTimelineReadFailure'
 import type { MarketAnalysisAttempt, MarketAnalysisTimelineClient } from './marketAnalysisTimelineViews'
 

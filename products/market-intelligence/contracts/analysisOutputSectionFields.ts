@@ -14,7 +14,7 @@
  * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
  * 会把渲染层的依赖拖进主进程，不做。
  */
-import type { Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from './marketAnalysisContracts'
+import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from './marketAnalysisContracts'
 
 /** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
 type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string
@@ -59,4 +59,31 @@ export const marketAnalysisSectionFields = Object.freeze({
   /** 支撑证据 / 反向证据：一句话 + 一条证据引用（两段共用同一个判据，键表也各有一份）。 */
   supportingEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
   counterEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {})
+})
+
+/**
+ * 结论这一段要分两组看，因为这里的不对称是**有意的**，不该藏在一个「可选键」参数里：
+ *
+ * - `writtenKeys`：新输出必须写、写入侧判据只认这些。类型上的必填键就是这一组。
+ * - `readOnlyHistoricalKeys`：旧摘要里还在、渲染端必须认得，但**新输出带它就是自造字段**。
+ *   `newsImpact` 是 R37 给触发型分析加的（schema 3），R39 C 从市场线契约里移除，类型上留成
+ *   optional 并注明「只读历史」；所以它落在这一组，而不是消失——删掉它，旧摘要就整份读不出。
+ *
+ * 两组都由契约类型算出来：类型上加必填字段进 `writtenKeys`，新增/保留的可选字段进
+ * `readOnlyHistoricalKeys`，两边都不会漏。
+ */
+const conclusionSection = sectionFields<AnalysisConclusion>({
+  direction: true,
+  summary: true,
+  change: true,
+  causalChain: true,
+  conditions: true,
+  macro: true,
+  evidenceStrength: true,
+  dataGaps: true
+}, { newsImpact: true })
+
+export const marketAnalysisConclusionFields = Object.freeze({
+  writtenKeys: conclusionSection.required,
+  readOnlyHistoricalKeys: conclusionSection.optional
 })

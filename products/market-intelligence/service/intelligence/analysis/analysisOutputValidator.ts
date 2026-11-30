@@ -27,7 +27,7 @@ import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValid
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
-import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import {
   hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
   isFactClaims, isHypotheses, isNonEmptyStringCollection, isReactionClaims
@@ -159,8 +159,10 @@ const outputSections: readonly (readonly [string, (value: unknown) => boolean])[
  */
 function isConclusion(value: unknown): value is AnalysisConclusion {
   if (!isPlainRecord(value)) return false
-  // R39 C：`newsImpact` 从**新市场输出契约**里移除（类型上只读历史），模型多写就是自造字段。
-  if (!hasExactKeys(value, ['direction', 'summary', 'change', 'causalChain', 'conditions', 'macro', 'evidenceStrength', 'dataGaps'])) return false
+  // 写入侧只认「现在必须写的那些键」（`marketAnalysisConclusionFields.writtenKeys`）。
+  // `newsImpact` 是**只读历史键**（R37 加、R39 C 从市场线移除）：旧摘要渲染端照旧认，但模型在
+  // 新输出里写它就是自造字段，这一组里没有它，所以这里必须拒。
+  if (!hasExactKeys(value, marketAnalysisConclusionFields.writtenKeys)) return false
   return isDirectionKey(value.direction)
     && isBoundedText(value.summary)
     && isBoundedText(value.change)

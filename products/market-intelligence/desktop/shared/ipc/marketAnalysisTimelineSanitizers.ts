@@ -11,6 +11,11 @@ import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../c
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
+import {
+  isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,
+  MAX_TEXT_LENGTH, readReferenceList, readStringList
+} from './marketAnalysisSanitizerPrimitives'
 import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
@@ -43,8 +48,6 @@ const MAX_RENDERED_ROWS = 50
 const MAX_MODEL_LIST_ITEMS = MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionItems
 /** Bound on the change list a run detail may carry, mirroring the frozen record. */
 const MAX_CHANGE_FACTS = 200
-const MAX_TEXT_LENGTH = 2_000
-const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
 export function sanitizeSettings(value: unknown): MarketAnalysisSettingsView | undefined {
   if (!isExactRecord(value, ['enabled', 'providerId', 'modelId', 'updatedAt'])) return undefined
@@ -246,10 +249,14 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
 
 function sanitizeConclusion(value: unknown): AnalysisConclusion | undefined | false {
   if (value === undefined || value === null) return undefined
-  // `newsImpact` 是 R37 加给按条解读的字段（schema 3）：详情抽屉不渲染它，但它存在时
-  // 不能把整份结论判成不可读——多一个可选字段就让时间轴详情打不开，是今天线上那次
-  // 「读取失败」的直接原因。
-  if (!isExactRecordWithOptionals(value, ['direction', 'summary', 'change', 'causalChain', 'conditions', 'macro', 'evidenceStrength', 'dataGaps'], ['newsImpact'])) return false
+  // 结论的键分两组（`marketAnalysisConclusionFields`）：`writtenKeys` 是新输出必须写的；
+  // `readOnlyHistoricalKeys` 是旧摘要里还在、这里必须认得、但新输出不许写的（`newsImpact`，
+  // R37 加、R39 C 从市场线契约移除）。渲染侧认两组并集——少认一个历史键，旧摘要就整份不可读。
+  if (!isExactRecordWithOptionals(
+    value,
+    marketAnalysisConclusionFields.writtenKeys,
+    marketAnalysisConclusionFields.readOnlyHistoricalKeys
+  )) return false
   const direction = sanitizeDirectionKey(value.direction)
   if (!direction || !isText(value.summary) || !isText(value.change) || !isText(value.causalChain) ||
     !(value.macro === null || isText(value.macro)) || !(value.evidenceStrength === null || isText(value.evidenceStrength))) return false
@@ -428,70 +435,3 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
   }
 }
 
-function isNullableScalar(value: unknown): boolean {
-  return value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
-}
-
-function isTextArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(isText)
-}
-
-function isExactRecordWithOptionals(value: unknown, fields: readonly string[], optional: readonly string[]): value is Record<string, unknown> {
-  try {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-    const names = Object.getOwnPropertyNames(value)
-    return names.every(name => fields.includes(name) || optional.includes(name)) &&
-      fields.every((field) => {
-        const descriptor = Object.getOwnPropertyDescriptor(value, field)
-        return descriptor?.enumerable === true && 'value' in descriptor
-      })
-  } catch {
-    return false
-  }
-}
-
-export function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, unknown> {
-  try {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-    const names = Object.getOwnPropertyNames(value)
-    return names.length === fields.length && fields.every((field) => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor?.enumerable === true && 'value' in descriptor
-    })
-  } catch {
-    return false
-  }
-}
-
-/**
- * Reads a list the renderer displays, truncating it to `limit` instead of rejecting a long one.
- *
- * Length is a rendering bound, never a validity rule. `isStringList` used to reject anything past
- * fifty items, so a summary that cited sixty-two evidence rows — the newest and richest analysis in
- * the store — turned its whole detail into 「最新结论详情暂不可用」, and the card healed by itself only
- * when a later, smaller run became the newest node. Only a malformed item fails now.
- */
-function readStringList(value: unknown, limit: number): readonly string[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const items = value.slice(0, limit)
-  return items.every(isText) ? items as readonly string[] : undefined
-}
-
-/**
- * Reads a stored list of references (evidence and fact identifiers).
- *
- * These are counted rather than drawn, so they never reach a screen and are not truncated: the
- * audit "证据数量" has to be the number the run actually cited instead of a page-sized cap.
- */
-function readReferenceList(value: unknown): readonly string[] | undefined {
-  return Array.isArray(value) && value.every(isText) ? value as readonly string[] : undefined
-}
-
-export function isText(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT_LENGTH
-}
-
-export function isCanonicalTime(value: unknown): value is string {
-  if (!isText(value) || !CANONICAL_UTC_MILLIS.test(value)) return false
-  try { return new Date(value).toISOString() === value } catch { return false }
-}

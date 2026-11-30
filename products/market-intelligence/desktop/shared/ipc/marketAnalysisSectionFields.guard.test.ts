@@ -214,6 +214,27 @@ describe('section key tables are shared by the writer and the renderer', () => {
     }
   })
 
+  it('reads an old summary whose conclusion still carries the read-only newsImpact key', () => {
+    // 旧摘要（schema 3，R37 那批）里 `newsImpact` 还在：渲染端必须认得，少认一个键就整份读不出。
+    const stored = storedSummary()
+    const historical = {
+      ...stored,
+      conclusion: { ...stored.conclusion!, newsImpact: { verdict: 'evaluated', checks: [] } }
+    }
+    expect(sanitizeSummary(historical)).toBeDefined()
+  })
+
+  it('still refuses a new output that writes the read-only newsImpact key', () => {
+    // 认得 ≠ 允许写：写入侧只认 `writtenKeys`，模型在新输出里带 `newsImpact` 就是自造字段。
+    const output = {
+      ...modelOutput(),
+      conclusion: { ...modelOutput().conclusion, newsImpact: { verdict: 'evaluated', checks: [] } }
+    }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:conclusion'
+    })
+  })
+
   it('accepts a catalyst without the optional key on both sides', () => {
     const stored = storedSummary()
     expect(sanitizeSummary({ ...stored, nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'] }] })).toBeDefined()
