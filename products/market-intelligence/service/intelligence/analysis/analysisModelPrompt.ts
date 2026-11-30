@@ -179,9 +179,11 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     'conclusion.conditions 每条写一个成立条件；conclusion.dataGaps 每条写一个数据缺口并说明它如何影响置信度。macro 与 evidenceStrength 没有内容时写 null。当已有证据指向相反方向时，必须在 evidenceStrength 里明确哪一侧证据更强、为什么，不得用「信号冲突」或「置信度有限」笼统收尾。',
     'directions 必须为三个周期各给一条，一条一个周期：'
     + marketAnalysisValidationPolicy.directionHorizons.map(horizon => `${horizon}=${marketAnalysisValidationPolicy.directionWindows[horizon]}`).join('、')
-    + '。周期不得缺失、重复或多出；direction 只能从这五个 key 里选：' + directionKeys.join('、')
+    + '。周期不得缺失、重复或多出；direction 只能从这三个 key 里选：'
+    + marketAnalysisValidationPolicy.directionAdviceKeys.join('、')
+    + '（三周期是操作方向，「暂不判断」与「信号冲突」只属于 conclusion.direction；三条里至少一条要在 evidenceRefIds 里引用证据，单条可以为空）'
     + '；confidence 只能是 ' + marketAnalysisValidationPolicy.directionConfidences.join('、') + '；'
-    + 'rationale 必须是一句基于本次证据的理由（不是复述结论、不是条件句），并给出支撑它的 evidenceRef；'
+    + 'rationale 必须是一句基于本次证据的理由（不是复述结论、不是条件句）；写了 evidenceRef 就要对得上这条理由；'
     + '不同周期可以给出不同方向，若相同必须说明为什么不同周期看到的是同一个方向；理由里不得出现字段名或内部标识。',
     '数据缺口只用于限定判断置信度，不得用缺失字段代替机制说明：缺少某个域或某个字段时，仍必须基于已有证据写出可解释的机制，并说明该缺口会如何改变结论。',
     // The user-facing defect: asked to quote the fields, the model copied the machine

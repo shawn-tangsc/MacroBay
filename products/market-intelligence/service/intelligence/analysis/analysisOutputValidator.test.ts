@@ -549,7 +549,7 @@ function validOutput() {
     directions: [
     { horizon: 'short', direction: 'bullish', rationale: '短期资金流转正。', confidence: 'medium', evidenceRefIds: ['mi-ev-market-move'] },
     { horizon: 'medium', direction: 'range', rationale: '中期缺少方向性资金。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] },
-    { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] }
+    { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] }
     ],
     nextCatalysts: [{ statement: '关注下一次官方发布。', evidenceRefIds: ['mi-ev-market-move'] }],
     dataCaveats: ['相关性不代表因果关系。'],
@@ -696,14 +696,40 @@ it('refuses a direction outside the five terms, a confidence it cannot colour, o
   for (const mutate of [
     (output: ReturnType<typeof validOutput>) => { output.directions[0]!.direction = '看多' },
     (output: ReturnType<typeof validOutput>) => { (output.directions[0] as { confidence: string }).confidence = 'certain' },
-    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.rationale = '' },
-    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.evidenceRefIds = [] }
+    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.rationale = '' }
   ]) {
     const output = validOutput()
     mutate(output)
     expect(validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot()))
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema })
   }
+})
+
+it('refuses a direction block where none of the three horizons cites evidence', () => {
+  // 一段可以没有引用（那个周期确实证据薄），三段都没有就是「这三条建议没有任何依据」。
+  const none = validOutput()
+  none.directions = none.directions.map(entry => ({ ...entry, evidenceRefIds: [] }))
+  expect(validateAnalysisModelOutput(JSON.stringify(none), frozenSnapshot()))
+    .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence, rule: 'analysis-directions-without-evidence' })
+
+  // 反向：只要有一段引用了证据就放行——规则不是「每段都必须有」。
+  const partial = validOutput()
+  partial.directions = partial.directions.map((entry, index) => index === 1 ? { ...entry, evidenceRefIds: [] } : entry)
+  expect(validateAnalysisModelOutput(JSON.stringify(partial), frozenSnapshot())).toMatchObject({ ok: true })
+})
+
+it('refuses an operation direction outside the three actionable terms', () => {
+  // `undecided` / `mixed` 是「这次没判断」：放进三周期建议里等于把读者要的操作方向留白。
+  for (const term of ['undecided', 'mixed']) {
+    const output = validOutput()
+    output.directions[0]!.direction = term
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot()))
+      .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, rule: 'analysis-direction-not-allowed' })
+  }
+  // 总判断仍可以「暂不判断」：这一条只管三周期的操作方向，不动 conclusion.direction 的五档。
+  const overall = validOutput()
+  ;(overall.conclusion as { direction: string }).direction = 'undecided'
+  expect(validateAnalysisModelOutput(JSON.stringify(overall), frozenSnapshot())).toMatchObject({ ok: true })
 })
 
 it('refuses a conclusion with no summary, and a translated direction term', () => {

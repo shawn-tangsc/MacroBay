@@ -27,7 +27,7 @@ const output = (summary: string) => JSON.stringify({
   directions: [
     { horizon: 'short', direction: 'bullish', rationale: '短期资金流转正。', confidence: 'medium', evidenceRefIds: ['ev-1'] },
     { horizon: 'medium', direction: 'range', rationale: '中期缺少方向性资金。', confidence: 'low', evidenceRefIds: ['ev-1'] },
-    { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['ev-1'] }
+    { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['ev-1'] }
   ],
   nextCatalysts: [],
   dataCaveats: [],

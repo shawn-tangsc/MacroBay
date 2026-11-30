@@ -586,7 +586,7 @@ describe('analysisOrchestrator', () => {
       directions: [
         { horizon: 'short', direction: 'range', rationale: '短期无方向。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] },
         { horizon: 'medium', direction: 'range', rationale: '中期无方向。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] },
-        { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] }
+        { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] }
       ],
       nextCatalysts: [], dataCaveats: [], evidenceRefs: ['mi-ev-unknown']
     }
@@ -1008,7 +1008,7 @@ function validOutput() {
     directions: [
       { horizon: 'short', direction: 'bullish', rationale: '短期资金流转正。', confidence: 'medium', evidenceRefIds: ['evidence-1'] },
       { horizon: 'medium', direction: 'range', rationale: '中期缺少方向性资金。', confidence: 'low', evidenceRefIds: ['evidence-1'] },
-      { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['evidence-1'] }
+      { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['evidence-1'] }
     ],
     nextCatalysts: [{ statement: '关注下一次官方数据。', evidenceRefIds: ['evidence-1'] }],
     dataCaveats: [],

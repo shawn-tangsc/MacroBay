@@ -24,6 +24,14 @@ export const marketAnalysisValidationPolicy = Object.freeze({
    * 语言无关的方向 key。模型输出、结构化结论和存储都用它；中文术语只用于读旧结论。
    */
   analysisDirectionKeys: ['bullish', 'bearish', 'range', 'undecided', 'mixed'] as const,
+  /**
+   * 三周期**操作方向**只许这三档（R44）。
+   *
+   * `undecided`（暂不判断）与 `mixed`（信号冲突）是「这次没给出方向」，作为总判断合法，作为
+   * 「下一日 / 下一周 / 下一月怎么做」就是留白——读者要的是操作方向，空白不是建议。
+   * 与 `analysisDirectionKeys` 分开：总判断仍是五档。
+   */
+  directionAdviceKeys: ['bullish', 'bearish', 'range'] as const,
   directionConfidences: ['low', 'medium', 'high'] as const,
   modelPredictionStatus: 'pending' as const
 })

@@ -16,6 +16,8 @@ import {
   type SnapshotTrigger
 } from '../../../contracts/marketAnalysisContracts'
 import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
+import { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
+export { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
 import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redactUnsafeOutput, utf8Length, type AnalysisOutputRedaction } from './analysisOutputRedaction'
 export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
@@ -63,69 +65,6 @@ export type ValidatedAnalysisModelOutput = Readonly<{
   divergences?: readonly AnalysisDivergenceStance[]
 }>
 
-/** A value that matched a prohibited pattern, named so the failure is diagnosable. */
-/**
- * Which rule rejected an output.
- *
- * All three used to report the same `analysis-missing-evidence`, so a rejection could not be told
- * apart from a genuinely missing source: the reader was told to check intelligence sources when
- * the model had, say, attached a second evidence id to a fact claim. The rule is recorded as the
- * run's failure detail and printed as a diagnostic marker, and the prompt now states each rule
- * the model can actually break.
- */
-export const analysisValidationRules = Object.freeze({
-  unknownReference: 'unknown-reference',
-  factEvidenceMismatch: 'fact-evidence-mismatch',
-  ineligibleMarketReaction: 'ineligible-market-reaction',
-  /** The three operation horizons are not all present, or one of them repeats. */
-  directionHorizonsIncomplete: 'direction-horizons-incomplete',
-  /** An operation direction cites evidence this snapshot does not hold. */
-  directionEvidenceMismatch: 'direction-evidence-mismatch',
-  /**
-   * The snapshot carries key sentiment, but the conclusion cites none of it.
-   *
-   * The list is appended on purpose: a conclusion that ignores it cannot be said to have weighed
-   * it. Requiring one citation keeps the requirement checkable instead of prompt-only.
-   */
-  sentimentNotWeighed: 'sentiment-not-weighed',
-  /**
-   * A policy probability in the conclusion must be traceable: the same value in the frozen snapshot,
-   * cited with that fact's own as-of at minute precision. A percentage near "概率/定价" that no
-   * policy fact carries is a fabricated number, not a rounding difference.
-   */
-  policyProbabilityCitation: 'policy-probability-citation',
-  /**
-   * 任意散文段落里的一个百分数在冻结快照里找不到出处（情景、传导假设、催化剂、方向理由都算）。
-   * 判据是数，不读句子：不因措辞拒，也不因「看起来像估算」放行。
-   */
-  proseNumberCitation: 'prose-number-citation',
-  /**
-   * The conclusion never returned to the change that triggered the run: it cites something else and
-   * talks about the background. Coarse code stays `analysis-missing-evidence`, which is already in
-   * the repairable set, so the model gets its one rewrite; the detail names this rule.
-   */
-  triggerFocus: 'missing-trigger-focus',
-  /**
-   * 失效条件引用了一个快照里不存在的 id 或时刻（例如「跌破支撑」这种没有事实出处的价位）。
-   * 判据是数据：factId 在快照事实里、at 在快照的时刻里；不读那句话怎么写。
-   */
-  invalidationReference: 'invalidation-not-in-snapshot',
-  /**
-   * 分析的背离结论与快照里已有的事实相反（`02` 系统设计 §校验规则）。
-   *
-   * 与 `direction-evidence-mismatch` **不合并**：那条管"引用了不存在的证据"，修法是把引用补成
-   * 存在的那个；这条管"结论与已有证据相反"，修法是改判断。合成一个码，模型会去补一个根本不存在的引用。
-   */
-  divergenceContradiction: 'divergence-contradiction',
-  /**
-   * 催化剂指向日历上某一场，但写的 `calendarEventKey` 与快照里日历事实的 `eventKey` 对不上
-   * （用户 2026-11-24）。判据是数据：键在快照日历事实的 eventKey 集合里就算对，不读那句话怎么写。
-   * **不降级成「没写键也照发」**——写了错的键和不写是两件事，前者是把读者指到一场不存在的事件上。
-   */
-  calendarEventKey: 'unknown-calendar-event'
-})
-
-export type AnalysisValidationRule = typeof analysisValidationRules[keyof typeof analysisValidationRules]
 
 /**
  * A shape rejection names the part of the contract the model missed.
@@ -269,6 +208,14 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // about the month is not the answer the reader asked for, and the rule names itself so a
   // rejection is diagnosable.
   if (!hasCompleteDirectionHorizons(output.directions)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
+  // 操作方向必须是可执行的三档：给了「暂不判断」等于没给方向。
+  if (!output.directions.every(entry => (marketAnalysisValidationPolicy.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
+    return invalidSchema(analysisValidationRules.directionNotAllowed)
+  }
+  // 三条建议至少要有一条引用证据；单条可以空，全空不许发布。
+  if (!output.directions.some(entry => entry.evidenceRefIds.length > 0)) {
+    return missingEvidence(analysisValidationRules.directionsWithoutEvidence)
+  }
   // The directions are checked first and by name: "the month's direction cites evidence this
   // snapshot does not hold" is a different defect from "some claim cites an unknown reference", and
   // the shared code alone could not tell them apart.
@@ -434,7 +381,8 @@ function isDirections(value: unknown): value is DirectionAdvice[] {
     isDirectionKey(item.direction) &&
     isBoundedText(item.rationale) &&
     typeof item.confidence === 'string' && (marketAnalysisValidationPolicy.directionConfidences as readonly string[]).includes(item.confidence) &&
-    isNonEmptyStringCollection(item.evidenceRefIds))
+    // 单段可以为空：「这个周期证据薄」是事实；三段全空由 `analysis-directions-without-evidence` 判。
+    isBoundedTextCollection(item.evidenceRefIds))
 }
 
 function hasCompleteDirectionHorizons(directions: readonly DirectionAdvice[]): boolean {
