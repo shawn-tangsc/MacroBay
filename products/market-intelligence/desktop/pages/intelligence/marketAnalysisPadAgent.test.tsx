@@ -110,6 +110,31 @@ async function mountNarrow(width = 908, timelineItems: readonly unknown[] = [], 
   return mount(timelineItems, detailReadable)
 }
 
+describe('宽档右栏（用户 2026-12-01）', () => {
+  it('右栏顶部是 AI 时间轴，不再是「最新 AI 结论」单卡', async () => {
+    stubWidth(1680)
+    const container = await mount([{
+      id: 'mi-tl-wide', eventGroupId: 'mi-eg-wide', analysisRunId: 'mi-ar-wide', kind: 'analysis',
+      status: 'published', occurredAt: asOf, summaryRef: 'mi-as-wide', safeTitle: '市场分析已生成',
+      safeExcerpt: '结论正文。', version: 1
+    }])
+    const rail = container.querySelector('.mi-analysis-agent-workspace')
+    expect(rail, '宽档右栏没渲染').not.toBeNull()
+    // 栏头挂点里就是时间轴。
+    const slot = rail!.querySelector('[data-dashboard-policy-slot]')
+    expect(slot, '右栏顶部挂点不见了').not.toBeNull()
+    expect(slot!.querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
+    // 单条结论卡不在宽档常驻。
+    expect(rail!.querySelector('.mi-analysis-conclusion-card')).toBeNull()
+    // 三颗动作在块自己头上（宽档没有抽屉标题行可挂）：立即分析 / 失败明细 / 设置。
+    const actions = [...slot!.querySelectorAll('.mi-analysis-drawer__section-head button')]
+    expect(actions.map((button) => button.textContent?.trim() || button.getAttribute('aria-label')))
+      .toEqual(['立即分析', '失败明细', '设置'])
+    // 重点舆情仍在下面。
+    expect(rail!.querySelector('.mi-news-sentiment')).not.toBeNull()
+  })
+})
+
 describe('pad 竖屏的会话入口', () => {
   it('没有「市场看板 / 数字货币解读」切换行，看板换不走', async () => {
     const container = await mount()

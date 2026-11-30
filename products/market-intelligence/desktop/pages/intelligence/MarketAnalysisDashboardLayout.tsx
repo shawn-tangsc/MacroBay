@@ -325,10 +325,18 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     text={text}
   />
 
-  /** 窄档抽屉上半屏：内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。 */
+  /**
+   * 内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。
+   *
+   * **两个容器共用同一份节点**：窄档放进左抽屉，宽档放进右栏顶部（`conclusionHost` → 栏头挂点）。
+   * 宽档把三颗动作画在块自己头上——那里没有抽屉标题行可挂；窄档的动作在抽屉标题行里。
+   */
   const embeddedTimelineNode = <AnalysisDrawerTimeline
     onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
+    onOpenFailures={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
+    showHeaderActions={!compact}
+    text={{ refreshAnalysis: text.analysisTimeline.refreshAnalysis, failureList: text.analysisDrawer.failureList, settings: text.analysisTimeline.settings }}
     timeline={timeline}
     timelineText={timelineText}
   />
@@ -365,7 +373,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
       data-edge={MARKET_ANALYSIS_DRAWER.edge}
       inert={compact && (chatSheetOpen || (analysisDrawerOpen && layerOrder.agentSlot === 'above'))}>
       <div className="mi-analysis-dashboard-layout__dashboard">
-        {conclusionHost && !compact ? createPortal(conclusionCardNode, conclusionHost) : null}
+        {/* 宽档右栏顶部（用户 2026-12-01）：直接是 AI 时间轴，不再是「最新 AI 结论」单卡。 */}
+        {conclusionHost && !compact ? createPortal(embeddedTimelineNode, conclusionHost) : null}
         {/* The dashboard owns its layout; it renders the mount point and this
             layout only supplies the ref, so `children` gets the injected prop. The calendar's
             event-title vocabulary and the chart's click travel the same way: the page reads the

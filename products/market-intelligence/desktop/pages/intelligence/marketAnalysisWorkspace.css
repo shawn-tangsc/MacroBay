@@ -496,6 +496,16 @@
 .mi-analysis-agent-workspace__panes { display: grid; grid-template-rows: minmax(0, 1fr); gap: var(--mi-agent-gap); flex: 1; min-height: 0; }
 
 /*
+ * 宽档右栏（用户 2026-12-01）：栏头是**内嵌的 AI 时间轴**，下面仍是重点舆情，两块各占一半、
+ * 各自向下滚。栏头这一格给 `flex: 1 1 0` 与 `min-height: 0`，时间轴块在里面自己滚；
+ * 舆情在 `__panes` 里同样是 `flex: 1`。窗口变矮时两块都还能滚，谁也不把谁挤没。
+ */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; }
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] > .mi-analysis-drawer__timeline { flex: 1 1 0; min-height: 0; }
+/* 宽档这一块自带三颗动作，和窄档抽屉标题行同一行高（不给它新字号/新高度）。 */
+.mi-analysis-agent-workspace .mi-analysis-drawer__section-head { padding: 0 0 6px; border-bottom: 1px solid var(--border); justify-content: flex-end; }
+
+/*
  * 结论正文可点（界面设计 2026-11-11 签字）：整块淡底、指针，不加边框/阴影/缩放；
  * 焦点画在整块外框（2px accent、offset 2、圆角 6）。头部不在可点区内。
  */
