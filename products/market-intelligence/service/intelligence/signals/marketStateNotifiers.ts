@@ -1,0 +1,195 @@
+import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+
+import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import type { MarketStateLegChange, MarketStateLegRecoveryJudgment } from './marketStateLegRecovery'
+import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
+import type { SharpMoveLeg } from './marketStateSharpMove'
+
+/**
+ * 市场状态两条通知的生产者：**接在已有判据的产出口**，不新造第二条判定路径。
+ *
+ * - 腿状态来自 `judgeMarketStateLegRecovery` 的 `changes`（`45d7bc9a4`）——这里只把一条变化说成一条
+ *   通知，阈值、读不到、恢复的判定一行都不重算。
+ * - 换人来自 `relativeStrengthCrossovers` 的记录（`38c2d909d`）——同理，只搬运。
+ *
+ * 两条占位的取法（产品经理 2026-11-30 的签署条件）：
+ *
+ * - `{variant}`：腿状态取 `legGap` / `legFailed` / `legRecovered`（缺的两种原因读者要做的事不同，
+ *   所以是三条变体）；换人取 `leaderChange` / `btcEth`。
+ * - `{sinceBucket}`：**这一状态开始的那一拍**，不是当前拍。状态只在一拍上翻转（`changes` 只在翻转时
+ *   出现），所以翻转拍就是这一状态的起点；之后同一状态持续不再产变化，键也就不会往前走——
+ *   这正是「同一状态只推一次」的来由，压测靠用例而不靠调用方自觉。
+ *
+ * 资产一律写成符号（数据不翻译）：BTC / ETH / NDX（纳指那条腿）/ DXY（美元）/ XAU（黄金）。
+ */
+
+/** 稳定 handler id：换名字会让平台把它当成另一个生产者。 */
+export const MARKET_STATE_NOTIFICATION_PRODUCER_ID = 'market-intelligence.market-state'
+
+const legSymbols: Readonly<Record<SharpMoveLeg, string>> = Object.freeze({
+  index: 'NDX', btc: 'BTC', eth: 'ETH', dxy: 'DXY', gold: 'XAU'
+})
+
+export function marketStateLegSymbol(leg: SharpMoveLeg): string {
+  return legSymbols[leg]
+}
+
+export type LegStatusVariant = 'legGap' | 'legFailed' | 'legRecovered'
+
+export type LegStatusNotification = Readonly<{
+  leg: SharpMoveLeg
+  variant: LegStatusVariant
+  /** 这一状态开始的那一拍（规范 UTC）：键与正文都用它，不用当前拍。 */
+  sinceBucket: string
+}>
+
+/** 一条变化 → 一条通知；`changes` 只在翻转时出现，所以这里不会把持续状态重复说一遍。 */
+export function legStatusNotifications(
+  judgment: Pick<MarketStateLegRecoveryJudgment, 'changes'>
+): readonly LegStatusNotification[] {
+  return Object.freeze(judgment.changes.map((change: MarketStateLegChange) => Object.freeze({
+    leg: change.leg,
+    variant: change.kind === 'recovered' ? 'legRecovered' as const : change.reason === 'failed' ? 'legFailed' as const : 'legGap' as const,
+    // 状态开始的拍：翻转就在这一拍上发生，之后持续不再产变化。
+    sinceBucket: change.observedAt
+  })))
+}
+
+export function buildLegStatusRequest(notification: LegStatusNotification): NotificationSubmitRequest {
+  return {
+    eventTypeId: EVENT_IDS.marketStateLegStatus,
+    producerId: MARKET_STATE_NOTIFICATION_PRODUCER_ID,
+    dedupeVars: {
+      builder: 'template',
+      vars: {
+        leg: marketStateLegSymbol(notification.leg),
+        variant: notification.variant,
+        sinceBucket: notification.sinceBucket
+      }
+    },
+    bodyVariant: notification.variant,
+    titleParams: {},
+    bodyParams: { leg: marketStateLegSymbol(notification.leg) },
+    actions: [],
+    // 数据描述的那个时刻，不是我们发现的时刻：晚一拍才发现的缺口，仍属于它自己开始的那一拍。
+    occurredAt: notification.sinceBucket
+  }
+}
+
+export type RotationVariant = 'leaderChange' | 'btcEth'
+
+export type RotationNotification = Readonly<{
+  a: SharpMoveLeg
+  b: SharpMoveLeg
+  variant: RotationVariant
+  /** 交叉发生在哪一拍（拍桶起点）：图上的 x 与去重键都读它。 */
+  bucket: string
+  current: SharpMoveLeg
+  previous: SharpMoveLeg
+  returns: Readonly<Partial<Record<SharpMoveLeg, number>>>
+}>
+
+/**
+ * 一次交叉 → 一条通知。
+ *
+ * `returns` 原样来自判据（`RelativeStrengthCrossover.returns`）：正文里那两个数就是判据用的那两个，
+ * 读侧不重算一遍——重算就是第二份真值，归一口径一改两处必然对不上。
+ */
+export function rotationNotifications(
+  crossings: readonly RelativeStrengthCrossover[]
+): readonly RotationNotification[] {
+  return Object.freeze(crossings.map(crossing => Object.freeze({
+    a: crossing.a,
+    b: crossing.b,
+    variant: crossing.reason === 'btc-eth' ? 'btcEth' as const : 'leaderChange' as const,
+    bucket: crossing.observedAt,
+    current: crossing.currentAhead,
+    previous: crossing.previousAhead,
+    returns: crossing.returns
+  })))
+}
+
+function percentText(value: number | undefined): string | undefined {
+  return value === undefined || !Number.isFinite(value) ? undefined : value.toFixed(2)
+}
+
+export function buildRotationRequest(notification: RotationNotification): NotificationSubmitRequest | undefined {
+  const current = marketStateLegSymbol(notification.current)
+  const previous = marketStateLegSymbol(notification.previous)
+  const currentReturn = percentText(notification.returns[notification.current])
+  const previousReturn = percentText(notification.returns[notification.previous])
+  // 两个数都是判据给的；少一个就不发——正文写不出「谁超过谁、各涨多少」，就不该硬编一句。
+  if (currentReturn === undefined || previousReturn === undefined) return undefined
+  return {
+    eventTypeId: EVENT_IDS.marketStateRelativeStrength,
+    producerId: MARKET_STATE_NOTIFICATION_PRODUCER_ID,
+    dedupeVars: {
+      builder: 'template',
+      vars: { a: marketStateLegSymbol(notification.a), b: marketStateLegSymbol(notification.b), bucket: notification.bucket }
+    },
+    bodyVariant: notification.variant,
+    titleParams: {},
+    bodyParams: { current, previous, currentReturn, previousReturn },
+    actions: [],
+    occurredAt: notification.bucket
+  }
+}
+
+/**
+ * 提交；一条通知发不出去不许把已经判出来的状态吞掉——**但留下痕迹**（空 catch 与「本来就没有」
+ * 同形，这条红被藏过）。
+ */
+async function submitAll(
+  submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
+  requests: readonly NotificationSubmitRequest[],
+  seen: Map<string, number> | undefined,
+  memoryMs: number,
+  trace: ((line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void) | undefined
+): Promise<number> {
+  if (!submit || requests.length === 0) return 0
+  let sent = 0
+  let failed = 0
+  let lastError: string | undefined
+  for (const request of requests) {
+    const key = JSON.stringify(request.dedupeVars)
+    if (seen?.has(key) === true) continue
+    try {
+      await submit(request)
+      sent += 1
+      seen?.set(key, Date.now() + memoryMs)
+    } catch (error) {
+      failed += 1
+      lastError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+    }
+  }
+  if (failed > 0) {
+    const line = { kind: 'submit-failed' as const, count: failed, ...(lastError === undefined ? {} : { detail: lastError }) }
+    if (trace) trace(line)
+    else console.warn(`[market-state] ${failed} 条通知没有提交成功${lastError ? `：${lastError}` : ''}`)
+  }
+  return sent
+}
+
+/** 本进程里已经说过的（键相同就不再重复提交）；跨进程由平台去重键兜住。 */
+const submittedMemoryMs = 2 * 24 * 60 * 60 * 1_000
+
+export async function notifyMarketStateLegStatuses(
+  submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
+  notifications: readonly LegStatusNotification[],
+  seen?: Map<string, number>,
+  trace?: (line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void
+): Promise<number> {
+  return submitAll(submit, notifications.map(buildLegStatusRequest), seen, submittedMemoryMs, trace)
+}
+
+export async function notifyRelativeStrengthRotations(
+  submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
+  notifications: readonly RotationNotification[],
+  seen?: Map<string, number>,
+  trace?: (line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void
+): Promise<number> {
+  const requests = notifications
+    .map(buildRotationRequest)
+    .filter((request): request is NotificationSubmitRequest => request !== undefined)
+  return submitAll(submit, requests, seen, submittedMemoryMs, trace)
+}
