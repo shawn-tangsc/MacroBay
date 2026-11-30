@@ -14,6 +14,8 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
+import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
+import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCard'
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { useSampleNow } from './SampleModeProvider'
@@ -339,32 +341,27 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           onRefresh={cardData.reload}
         />
 
-  /**
-   * 「最新 AI 结论」那张卡：**同一个节点**。
-   *
-   * 宽档 portal 进 agent 栏顶部（`policySlot`）；窄档搬进左抽屉（v3 的「AI 分析」那一块，
-   * 带着「查看完整结论」进时间线）。两处只有一处渲染——搬位置，不是复制一份。
-   */
-  const conclusionCardNode = <LatestAnalysisConclusionCard
-          text={detailText}
-          // 读不到时用 productText 里既有那口径句（与抽屉同一句），不另写一版。
-          workspaceText={{
-            ...workspaceText,
-            conclusionUnreadable: resolveWorkspaceText('pages.intelligence.portal.data.drawerUnavailable'),
-            // 重试按钮的字与失败码的人话都复用时间轴那一份：两处各写一句，改一处就会分叉。
-            retryAnalysis: timelineText.retryAnalysis,
-            failureReasons: timelineText.failureReasons
-          }}
-          timeline={timeline}
-          onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
-          onOpenTimeline={() => setTimelineOpen(true)}
-          /* 与时间轴同一形状：宿主给了入口就用宿主的（`index.tsx` 传的是打开配置抽屉「AI 分析」屏），
-             只有单挂组件、没有宿主时才退回本地弹窗。 */
-          onOpenAnalysisSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-          openTimelineLabel={text.analysisDrawer.open}
-          enableAnalysisLabel={text.analysisTimeline.enableAnalysis}
-          analysisOffHint={text.analysisTimeline.analysisOffHint}
-        />
+  /** 窄档抽屉上半屏：内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。 */
+  const embeddedTimelineNode = <AnalysisDrawerTimeline
+    onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
+    onOpenFullList={() => setTimelineOpen(true)}
+    onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
+    text={text.analysisDrawer.open}
+    timeline={timeline}
+    timelineText={timelineText}
+  />
+
+  /** 「最新 AI 结论」那张卡：块在 `AnalysisDashboardConclusionCard`，这里只接线。 */
+  const conclusionCardNode = <AnalysisDashboardConclusionCard
+    detailText={detailText}
+    onOpenAnalysisSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
+    onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
+    onOpenTimeline={() => setTimelineOpen(true)}
+    resolveWorkspaceText={resolveWorkspaceText}
+    timeline={timeline}
+    timelineText={timelineText}
+    workspaceText={workspaceText}
+  />
 
   // 另有模态层开着时圆钮不渲染：它的 z（1100）比那些层（1000/1150/1200）高，压上去就是第二层入口。
   // 并排档仍渲染（用户 2026-11-24：跟右半的抽屉不重叠，点它 = 问一句），只是被遮罩压着、宿主 inert；
@@ -491,7 +488,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         }}
         tier={drawerTier}
         width={drawerWidth}>
-        {conclusionCardNode}
+        {embeddedTimelineNode}
       </AnalysisDrawerSurface>
       : null}
     {/* 会话入口的落点：整页常驻，窄档也在；抽屉开着时整块 `inert`——胶囊在遮罩之下，看得见点不到。 */}

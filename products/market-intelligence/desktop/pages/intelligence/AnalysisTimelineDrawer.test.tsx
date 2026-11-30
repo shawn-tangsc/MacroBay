@@ -90,22 +90,13 @@ const renderDrawer = async (readiness: unknown): Promise<HTMLDivElement> => {
 // 抽屉 portal 到 body：查 body，不查挂载点。
 const sendButton = (): Element | null => document.body.querySelector('.mi-analysis-send__button')
 
-describe('whether the send action is offered', () => {
-  it('renders nothing when no channel is ready', async () => {
-    await renderDrawer({ state: 'unavailable' })
-    expect(sendButton()).toBeNull()
-    // ⓘ 是给这个动作解释用的，按钮不在就一起收起来。
-    expect(document.body.querySelector('.mi-analysis-timeline-drawer')).not.toBeNull()
-  })
-
-  it('offers the action when at least one channel is ready — several is a legal setup', async () => {
+describe('send-to-channel 已经挪走', () => {
+  it('no longer offers the send action — it lives in the detail drawer now', async () => {
+    // 用户 2026-11-30：发送入口跟着**那一条**走，只有详情抽屉一个。
+    // 这条用例就是「同一个面不许有两个发送按钮」的判据：谁把按钮加回来，它红。
     await renderDrawer({ state: 'ready' })
-    expect(sendButton()).not.toBeNull()
-  })
-
-  it('does not offer an action it could not check', async () => {
-    await renderDrawer({ state: 'nonsense' })
     expect(sendButton()).toBeNull()
+    expect(document.body.querySelector('.mi-analysis-timeline-drawer')).not.toBeNull()
   })
 })
 

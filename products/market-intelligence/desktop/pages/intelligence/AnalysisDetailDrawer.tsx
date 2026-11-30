@@ -13,6 +13,13 @@ import { openBriefingSessionWithShell } from './openBriefingSession'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { MiSideDrawer } from './MiSideDrawer'
 import type { AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
+import { SEND_ACTION_READY } from '../../shared/ipc/analysisConclusionSendClient'
+import { AnalysisConclusionSendButton } from './AnalysisConclusionSendButton'
+import { AnalysisConclusionSendStatus } from './AnalysisConclusionSendStatus'
+import { ANALYSIS_SEND_CHANNELS_LABEL_KEY, analysisConclusionSendText, resolveAnalysisSendText } from './analysisConclusionSendText'
+import { useAnalysisConclusionSend } from './useAnalysisConclusionSend'
+import { sendActionOffered, useAnalysisConclusionSendReadiness } from './useAnalysisConclusionSendReadiness'
+import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
 export type AnalysisDetailDrawerText = Readonly<{ closeDetail: string; detailUnavailable: string }>
@@ -97,6 +104,23 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
   // The drawer may be opened from the conclusion card as well as from the
   // timeline, so it primes its own detail read.
   useEffect(() => { if (openEntry) timeline.ensureDetail(openEntry) }, [openEntryId])
+  const language = useShellLanguage()
+  const sendText = analysisConclusionSendText(language)
+  /**
+   * 「发送到频道」跟着**这一条**走（用户 2026-11-30：从时间轴那片挪进详情抽屉）。
+   *
+   * 目标就是当前打开的这条记录自己的运行；0 条通道不摆按钮、回执类型没就绪也不摆（藏在
+   * `SEND_ACTION_READY` 后面），抽屉照常可用——空的发送入口比没有更糟。
+   */
+  const sendTargetRunId = openEntry?.analysisRunId ?? undefined
+  const sendReadiness = useAnalysisConclusionSendReadiness({ open: sendTargetRunId !== undefined })
+  const canSend = SEND_ACTION_READY && sendTargetRunId !== undefined && sendActionOffered(sendReadiness)
+  const { phase: sendPhase, send } = useAnalysisConclusionSend({
+    text: sendText,
+    analysisRunId: sendTargetRunId,
+    // 时刻按读者时区格式化（平台那一份），不拿本机时间凑。
+    formatNow: () => formatTime(new Date().toISOString(), 'minute')
+  })
   const [regenerateState, setRegenerateState] = useState<AnalysisRegenerateResult | 'running' | undefined>()
   // 换一条记录就清掉上一次的结果：留着就是「这一条刚才失败了」的假话。
   useEffect(() => { setRegenerateState(undefined) }, [openEntryId])
@@ -115,10 +139,20 @@ export function AnalysisDetailDrawer({ text, workspaceText, timeline, openEntry,
       () => setRegenerateState({ state: 'failed' })
     )
   }
-  return <MiSideDrawer title={text.detail} closeLabel={workspaceText.closeDetail} onClose={() => onOpenChange(undefined)}
+  return <MiSideDrawer actions={canSend ? <AnalysisConclusionSendButton
+      onSelect={() => void send()}
+      sending={sendPhase.kind === 'sending'}
+      text={sendText}
+    /> : undefined}
+    title={text.detail} closeLabel={workspaceText.closeDetail} onClose={() => onOpenChange(undefined)}
     returnFocusTo={returnFocusTo}
     escYields={escYields}
     meta={<><time>{formatTime(openEntry.occurredAt, 'second')}</time><StatusPill labelKey={ANALYSIS_STATUS_KEY[openEntry.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[openEntry.status]} /></>}>
+    {/* 发送结果只在标题下方这一行说：不弹 toast，也不拿按钮的状态冒充回执。 */}
+    {sendPhase.kind === 'result' ? <AnalysisConclusionSendStatus
+      ariaLabelKey={ANALYSIS_SEND_CHANNELS_LABEL_KEY}
+      resolveText={(key) => resolveAnalysisSendText(sendText, key)}
+      status={sendPhase.status} /> : null}
     {!detail && pending !== 'unavailable' ? <LoadingState label={text.loading} minHeight={200} /> : null}
     {/* 读不到不是「没有这条分析」：走统一状态面，句子仍是本产品那句（只覆盖原因格），
         动作是真重读这一个节点——自动重试停了之后，读者还留着一个出路。 */}

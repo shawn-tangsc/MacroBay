@@ -91,6 +91,13 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
 type Props = Readonly<{
   text: MarketAnalysisTimelineText
   timeline: UseMarketAnalysisTimelineResult
+  /**
+   * 内嵌变体（用户 2026-11-30）：只画「成功」那一列的行与日期条，不画页头、页签与「更多」。
+   *
+   * 主抽屉里要的是一段可滚的时间轴；完整历史（含「失败」页签、设置、立即分析）仍在
+   * `AnalysisTimelineDrawer` 里。两处**同一份数据、同一个 hook**，只是容器不同——不是第二个数据源。
+   */
+  embedded?: boolean
   onBack?: () => void
   onSelect?: (entry: MarketAnalysisTimelineEntry) => void
   /**
@@ -108,7 +115,7 @@ type Props = Readonly<{
  * rendered in two places. Data and selection state come from the shared
  * workspace hook.
  */
-export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenSettings }: Props): React.ReactElement {
+export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenSettings, embedded = false }: Props): React.ReactElement {
   const { state, attempt, requestState } = timeline
   // `loading` is only the short request leg; the run itself stays `queued` while it works, so the
   // button's own icon must spin for both states instead of freezing next to a disabled label.
@@ -300,7 +307,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
 
   return (
     <section className="mi-analysis-timeline" aria-label={text.title} data-analysis-enabled={analysisEnabled === undefined ? 'unknown' : String(analysisEnabled)}>
-      <header className="mi-analysis-timeline__header" aria-hidden={masked || undefined}>
+      {!embedded && <header className="mi-analysis-timeline__header" aria-hidden={masked || undefined}>
         <div><p>{text.workspaceLabel}</p><h1>{text.title}</h1></div>
         <div>
           <Button className="mi-analysis-timeline__settings" onClick={() => (onOpenSettings === undefined ? setSettingsOpen(true) : onOpenSettings())} icon={<Settings2 aria-hidden="true" size={14} />}>{text.settings}</Button>
@@ -317,13 +324,13 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
               icon={analysisInFlight ? <LoadingSpinner size="sm" /> : <RefreshCw aria-hidden="true" size={14} />}>{text.refreshAnalysis}</Button>
           </div> : null}
         </div>
-      </header>
+      </header>}
       <div className="mi-analysis-timeline__workspace-wrap">
       <div className="mi-analysis-timeline__workspace" aria-hidden={masked || undefined}>
         {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）。可访问名交给 Tabs 那组
             页签，标题字样因此不再出现在 DOM 里。 */}
         {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）；可访问名留在 aside 上。 */}
-        <aside className="mi-analysis-timeline__list" aria-label={text.timeline}>
+        <aside className="mi-analysis-timeline__list" aria-label={text.timeline} data-embedded={embedded ? 'true' : undefined}>
           {state.loading ? <LoadingState label={text.loading} minHeight={160} /> : null}
           {/* 读失败要能重试：一句「暂不可用」既没出口也不说明「不是没有」，读者只能猜。
               句子复用产品既有那句「这项数据暂时读不到，不是你没有」（与结论卡、抽屉同一口径）。 */}
@@ -384,7 +391,10 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           </> : null}
           {/* 两个页签：成功＝有正文的行，失败＝没有正文的行。两块面板都真渲染（Tabs 全部挂载、
               非活动的加 hidden），行渲染共用 `renderEntry`，分页与「加载更多」两边都在。 */}
-          {state.entries.length > 0 ? <Tabs
+          {embedded ? (successEntries.length === 0
+            ? <StateView reasonCode="not-yet" size="md" state="empty" />
+            : withDaySeparators(successEntries.slice(0, shownSuccess.visible)))
+          : state.entries.length > 0 ? <Tabs
             items={[
               { value: 'success', labelKey: 'pages.intelligence.portal.analysisTimeline.tabSuccess' },
               { value: 'failed', labelKey: 'pages.intelligence.portal.analysisTimeline.tabFailed' }

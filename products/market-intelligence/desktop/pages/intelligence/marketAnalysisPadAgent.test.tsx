@@ -381,12 +381,14 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(document.activeElement).toBe(drawer(container).querySelector('.icon-button'))
   })
 
-  it('抽屉里是「最新 AI 结论 + 重点舆情」，聊天框里是对话 + 一条「选中事件」', async () => {
+  it('抽屉里是「AI 时间轴 + 重点舆情」，聊天框里是对话 + 一条「选中事件」', async () => {
     const container = await mountNarrow(908)
     await act(async () => grip(container).click())
-    // AI 结论：卡带着「查看完整结论」进时间线的入口。
-    const card = drawer(container).querySelector('.mi-analysis-conclusion-card')
-    expect(card).not.toBeNull()
+    // 时间轴（用户 2026-11-30：单条结论卡换成时间轴）；段头那颗按钮进完整列表，是这一层唯一的入口。
+    expect(drawer(container).querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
+    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head button')).not.toBeNull()
+    // 单条结论卡已经不在抽屉里了。
+    expect(drawer(container).querySelector('.mi-analysis-conclusion-card')).toBeNull()
     // 重点舆情：同一个节点从 agent 栏搬过来（不是复制一份）。
     expect(drawer(container).querySelector('.mi-news-sentiment')).not.toBeNull()
     expect(container.querySelectorAll('.mi-news-sentiment')).toHaveLength(1)
@@ -522,15 +524,16 @@ describe('两个自绘层：后开在上', () => {
   const detailPanel = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-drawer')
   const detailSlot = (container: HTMLElement) => container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout')?.getAttribute('data-detail-layer')
   const readCss = () => readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
-  // 窄档里详情只有一条入口：抽屉里那张结论卡（时间线列表挂在时间线抽屉里）。点卡身＝开详情。
+  // 窄档里抽屉正文已经换成内嵌时间轴（用户 2026-11-30）：点一行＝开详情。
+  // 完整列表仍在时间轴抽屉里，但那一层不再摆发送按钮。
   const settle = async (until: () => boolean) => {
     for (let tick = 0; tick < 12 && !until(); tick += 1) { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }) }
   }
   const openDetailFromCard = async (container: HTMLElement) => {
-    const bodyOf = () => container.querySelector<HTMLElement>('.mi-analysis-conclusion-card [role="button"]')
+    const bodyOf = () => container.querySelector<HTMLElement>('.mi-analysis-timeline__entry[data-entry-status]')
     await settle(() => bodyOf() !== null)
     const body = bodyOf()
-    expect(body, '结论卡的可点正文没出现（卡还没读到）').not.toBeNull()
+    expect(body, '内嵌时间轴的可点行没出现（列表还没读到）').not.toBeNull()
     await act(async () => body!.click())
     await settle(() => detailPanel(container) !== null)
   }
