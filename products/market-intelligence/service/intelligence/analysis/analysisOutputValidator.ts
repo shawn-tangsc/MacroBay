@@ -24,6 +24,7 @@ export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
 import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
+import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 
@@ -91,6 +92,8 @@ export type AnalysisValidationTrigger = Readonly<{
   triggerKey: string
   /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本取；`absent` 也带具名原因）。 */
   newsAnchor?: AnalysisNewsAnchor
+  /** 宏观发布档：这次运行分析的是哪一场发布（运行行的 `trigger_event_key`，三态原样）。 */
+  triggerEventKey?: string | null
 }>
 
 /** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
@@ -281,6 +284,11 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   if (!scenarioInvalidationsReferToSnapshot(output.scenarios, snapshot)) {
     return missingEvidence(analysisValidationRules.invalidationReference)
   }
+  // 宏观发布档：语义（引用那场发布）+ 覆盖（三条读数进输出），同一个码（R44）。
+  const macroVerdict = macroReleaseTriggerFactsVerdict(output, snapshot.facts, trigger)
+  if (macroVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.macroReleaseMissingField, macroVerdict.detail)
+  }
   // 舆情档：输出必须引用触发那条新闻的事实（R44）。锚点由编排器从账本取出，判据只读引用。
   const newsVerdict = newsSentimentTriggerFactVerdict(output, snapshot.facts, trigger)
   if (newsVerdict.kind === 'missing') {
@@ -292,6 +300,7 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
     return missingEvidence(analysisValidationRules.marketStateWithoutTriggerLeg, `trigger-leg:${legVerdict.leg}`)
   }
   const notApplicable = [
+    ...(macroVerdict.kind === 'not-applicable' ? [macroVerdict.note] : []),
     ...(newsVerdict.kind === 'not-applicable' ? [newsVerdict.note] : []),
     ...(legVerdict.kind === 'not-applicable' ? [legVerdict.note] : [])
   ]

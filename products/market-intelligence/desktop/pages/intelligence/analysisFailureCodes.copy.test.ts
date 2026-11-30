@@ -19,6 +19,7 @@ const codes = [
   'analysis-direction-not-allowed',
   'analysis-market-state-without-trigger-leg',
   'analysis-sentiment-without-news-fact',
+  'analysis-macro-release-missing-field',
   'trigger-ledger-unreadable'
 ] as const
 

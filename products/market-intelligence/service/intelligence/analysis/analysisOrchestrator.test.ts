@@ -1009,6 +1009,64 @@ function fixtureSnapshot() {
   } as unknown as import('../../../contracts/marketAnalysisContracts').EvidenceSnapshot
 }
 
+describe('macro release trigger facts (R44)', () => {
+  const eventKey = 'US.CPI'
+  const ref = `macro-calendar:official:${eventKey}`
+  const reading = (metric: string, factId: string) => ({
+    factId, domain: 'macro' as const, subject: eventKey, metric, value: '3.2', unit: 'percent',
+    sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
+    confidence: 1, comparability: 'comparable' as const, evidenceRefId: ref
+  })
+  const actualId = 'mi-fact-macro-actual'
+  const consensusId = 'mi-fact-macro-consensus'
+  const previousId = 'mi-fact-macro-previous'
+  const snapshot = {
+    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+    profileId: 'crypto-market-analysis-v1',
+    facts: [reading('actual', actualId), reading('consensus', consensusId), reading('previous', previousId)],
+    missingDomains: [], caveats: [], evidenceRefs: [{ evidenceRefId: ref }],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  }
+  const run = () => ({ ...fixtureRunShape(), moduleId: 'macro-calendar', triggerKey: 'signal.macro-calendar.release-initial', triggerEventKey: eventKey })
+  function coveredOutput() {
+    const output = validOutput()
+    // 整份输出的引用都指向这场发布的证据引用（快照里只有它）。
+    output.knownFacts = [{ factId: actualId, statement: '实际值。', evidenceRefIds: [ref] }, { factId: consensusId, statement: '预期。', evidenceRefIds: [ref] }, { factId: previousId, statement: '前值。', evidenceRefIds: [ref] }]
+    output.transmissionHypotheses = [{ statement: '发布后利率回落。', evidenceRefIds: [ref] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '官方发布可核验。', evidenceRefId: ref }]
+    output.counterEvidence = []
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: [ref] }))
+    output.nextCatalysts = [{ statement: '关注下一次发布。', evidenceRefIds: [ref] }]
+    output.scenarios = [{ ...output.scenarios[0]!, invalidation: { kind: 'fact', factId: actualId, relation: 'below', statement: '出现相反事实。' } }]
+    output.evidenceRefs = [ref]
+    return output
+  }
+  function orchestratorFor(updateRunStatus: ReturnType<typeof vi.fn>, output: ReturnType<typeof validOutput>) {
+    return createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => run(), getSnapshot: () => snapshot }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+  }
+
+  it('publishes a release that cites the release and carries all three readings', async () => {
+    expect(await orchestratorFor(vi.fn(), coveredOutput()).run({ analysisRunId: 'mi-ar-1' })).toMatchObject({ status: 'succeeded' })
+  })
+
+  it('rejects a release whose expectation never reaches the output, and names it', async () => {
+    // 发布身份从运行行带进校验器：这里只删预期那条 factId，判据必须点名 consensus。
+    const output = coveredOutput()
+    output.knownFacts = output.knownFacts.filter(claim => claim.factId !== consensusId)
+    const updateRunStatus = vi.fn()
+    const result = await orchestratorFor(updateRunStatus, output).run({ analysisRunId: 'mi-ar-1' })
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'missing:consensus'
+    }))
+  })
+})
+
 describe('news sentiment trigger anchor (R44)', () => {
   const anchorItem = 'item-rss:guid:news-1'
   const otherStory = 'item-rss:guid:news-2'

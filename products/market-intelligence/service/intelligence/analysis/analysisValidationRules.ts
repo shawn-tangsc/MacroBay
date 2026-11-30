@@ -30,6 +30,13 @@ export const analysisValidationRules = Object.freeze({
   /** An operation direction cites evidence this snapshot does not hold. */
   directionEvidenceMismatch: 'direction-evidence-mismatch',
   /**
+   * 宏观发布档：输出没有引用那场发布，或三条读数没进输出（R44）。
+   *
+   * 语义（论证区引用那场发布的证据引用）与覆盖（实际/预期/前值三条事实的 factId 出现在
+   * knownFacts 或 marketReaction.factIds）共用一个码；detail 点名缺哪条或哪场发布。
+   */
+  macroReleaseMissingField: 'analysis-macro-release-missing-field',
+  /**
    * 舆情档：输出没有引用触发那条新闻的事实（R44）。
    *
    * 只引行情读数不算——那条新闻才是这次运行的理由。锚点由编排器从账本读出后传进来。

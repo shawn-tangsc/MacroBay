@@ -78,7 +78,7 @@ export type AnalysisLineContext = Readonly<{
    * 校验按它分档（市场状态档要拿规则名取腿）。只读运行行，**不反查账本**：账本行是另一次
    * 尝试的判定，拿它判这次运行会把两件事混成一件。
    */
-  trigger?: Readonly<{ moduleId?: ModuleSignalModuleId | null; triggerKey: string }>
+  trigger?: Readonly<{ moduleId?: ModuleSignalModuleId | null; triggerKey: string; triggerEventKey?: string | null }>
   /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本读出来；读不到不走这里）。 */
   newsAnchor?: AnalysisNewsAnchor
 }>
