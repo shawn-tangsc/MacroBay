@@ -21,6 +21,14 @@ import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOr
  * 牛给「来源未知」是有意的：牛在行情里就是「牛市」，放在会出方向的模块上会写成「🐮 + 偏空」。
  */
 
+/**
+ * 日历刷新的触发键：**精确匹配**，不是前缀。
+ *
+ * 它确实由日历刷新引起，但那条路径的运行行没有模块归属（`module_id` 为 null），所以徽记在这里
+ * 按这一个键补回 macro-calendar 那枚；`calendar.publish.confirmed` 这类历史条目键不在其中。
+ */
+const CALENDAR_REFRESH_TRIGGER_KEY = 'calendar.refresh'
+
 export type AnalysisPosterBadgeShape = 'circle' | 'square' | 'dashed'
 
 export type AnalysisPosterBadge = Readonly<{
@@ -102,7 +110,11 @@ export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | 
   const category = triggerOriginOf(triggerKey)?.category ?? 'unknown'
   const badge = typeof moduleId === 'string' && moduleId.length > 0
     ? analysisPosterBadgeFor({ moduleId })
-    : moduleId === null && (category === 'scheduledOpen' || category === 'readerRerun')
+    // 日历刷新是**这一个键**（不是 `calendar.*` 前缀，那是删掉的猜测）：它确实由日历刷新引起，
+    // 但那条路径的运行行没有模块归属，所以在这里按精确键补回 🐉——旁边那列本来就是「宏观发布」。
+    : moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY
+      ? analysisPosterModuleBadges['macro-calendar']
+      : moduleId === null && (category === 'scheduledOpen' || category === 'readerRerun')
       // 没有模块归属时只认这两档非模块触发；键族识别在 `triggerOriginOf` 一处，不在这里再解析一遍。
       ? analysisPosterBadgeFor({ category })
       : analysisPosterNonModuleBadges.unknown

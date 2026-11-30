@@ -86,11 +86,25 @@ describe('analysis poster badges', () => {
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'news.manual' })?.badge.emoji).toBe('🐔')
     })
 
+    it('gives the one calendar-refresh key its own badge — the exact key, not a prefix', () => {
+      // 日历刷新：运行行没有模块归属，但它确实由日历刷新引起，所以按**这一个键**补回 🐉，
+      // 与旁边那列「宏观发布」自洽。前缀 `calendar.*` 不在其中（见下一条）。
+      const refresh = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'calendar.refresh' })
+      expect(refresh?.badge.emoji).toBe('🐉')
+      expect(refresh?.badge.shape).toBe('circle')
+      expect(refresh?.category).toBe('macroRelease')
+    })
+
     it('does not lend a module to a null-module run whose key it cannot place', () => {
-      // 日历刷新：分类是「宏观发布」，但这一行没有模块归属——徽记不替它借一个模块。
-      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'calendar.refresh' })?.badge.emoji).toBe('🐮')
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'unmapped.family.key' })?.badge.emoji).toBe('🐮')
       expect(analysisPosterBadgeForRun({ moduleId: null })?.badge.emoji).toBe('🐮')
+    })
+
+    it('keeps a historical signal run on the ox even though its key names a module', () => {
+      // 那批运行行当年没记模块；从键里反推就是把删掉的猜测装回去。分类照旧认得出来，徽记不猜。
+      const historical = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'signal.market-state.sharp-move' })
+      expect(historical?.badge.emoji).toBe('🐮')
+      expect(historical?.category).toBe('marketStatus')
     })
 
     it('never reads the module out of the trigger key', () => {
