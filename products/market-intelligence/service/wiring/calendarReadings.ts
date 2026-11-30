@@ -6,6 +6,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications'
 import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendarQueryContracts'
 import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
+import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
@@ -72,7 +73,16 @@ export function resolveStandardRowTitle(
     identity?: (seriesId: string | undefined) => Readonly<{ zh: string; en: string }> | undefined
   }> = { metric: nameByMetricKey, event: eventTypeNameByCode, identity: registeredSourceIdentityName }
 ): string | undefined {
-  const metric = tables.metric[row.metricKey]
+  /**
+   * **决议类事件的码形**（`US.FOMC.<日期>`）用 `evt.fomc` 那个名字：官方 Fed 的议息行落库时是
+   * 源内身份，码里带日期，名表里没有「码 + 日期」这一条——不回落到这里，格子里会显示一串码，
+   * 读者看不到「这天有议息」。判据只有一处（`isDecisionEventMetricKey`），这里只做取名。
+   */
+  const decisionCode = isDecisionEventMetricKey(row.metricKey)
+    && tables.metric[row.metricKey] === undefined && tables.event[row.metricKey] === undefined
+    ? 'evt.fomc' : undefined
+  const decisionName = decisionCode === undefined ? undefined : (tables.metric[decisionCode] ?? tables.event[decisionCode])
+  const metric = decisionCode === undefined ? tables.metric[row.metricKey] : decisionName
   if (metric !== undefined) return locale === 'en' ? metric.enShort : metric.zhShort
   const event = tables.event[row.metricKey]
   if (event !== undefined) return locale === 'en' ? event.enShort : event.zhShort

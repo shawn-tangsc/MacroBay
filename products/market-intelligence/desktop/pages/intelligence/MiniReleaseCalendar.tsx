@@ -443,7 +443,7 @@ type Item = Readonly<{ name: string; at: string; state: 'done' | 'todo'; metricK
 type Cell = Readonly<{ dateKey: string; day: number; current: boolean; items: readonly Item[] }>
 
 /** 事件按**读者时区**的日期分组，同一天内按时刻升序。 */
-function groupByDay(events: readonly MarketCalendarEvent[], timeZone: string, now: string): ReadonlyMap<string, readonly Item[]> {
+export function groupByDay(events: readonly MarketCalendarEvent[], timeZone: string, now: string): ReadonlyMap<string, readonly Item[]> {
   const nowMs = Date.parse(now)
   const byDay = new Map<string, Item[]>()
   for (const event of events) {
@@ -469,7 +469,7 @@ function groupByDay(events: readonly MarketCalendarEvent[], timeZone: string, no
 }
 
 /** Six Monday-first weeks centred on the month. */
-function buildWeeks(month: string, byDay: ReadonlyMap<string, readonly Item[]>): readonly (readonly Cell[])[] {
+export function buildWeeks(month: string, byDay: ReadonlyMap<string, readonly Item[]>): readonly (readonly Cell[])[] {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number]
   const first = new Date(Date.UTC(year, monthNumber - 1, 1))
   const startOffset = (first.getUTCDay() + 6) % 7
