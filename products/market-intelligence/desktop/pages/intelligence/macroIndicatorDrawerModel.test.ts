@@ -130,3 +130,35 @@ it('lists the options-expiry row as its own first group, and in no other group',
   expect(keys).toHaveLength(3)
   expect(new Set(keys).size).toBe(keys.length)
 })
+
+/**
+ * **规则日程自己一组**（Chief 2026-11-30，架构师形状）：四巫日/指数调整由规则算出、没有分级，
+ * 以前会混进「其余 N 条」被折起来，读者看不到「今天是四巫日」。判据是事件码，不按标题猜；
+ * 半日市与期权到期各有自己的通道，不在这里重复收。
+ */
+describe('规则日程在当日列表里单独一组', () => {
+  const event = (metricKey: string, title: string, at = '2026-12-18T21:00:00.000Z') => ({
+    eventKey: metricKey, eventNameKey: metricKey, title, eventType: 'financial-event' as const,
+    scheduledAt: at, countryCode: 'GLB', source: 'macro-structure-rule' as const,
+    sourceObservedAt: at, coverage: 'available' as const, consensus: null, providerPrevious: null, providerActual: null
+  })
+  const groupsOf = (events: readonly never[]) => dayGroups(events, '2026-12-18', 'Asia/Shanghai', '第{index}/{total}条',
+    (n) => `其余 ${n} 条`, (tier, n) => `${tier}级 ${n} 条`, (n) => `高重要性 ${n} 条`, (n) => `期权到期 ${n} 条`,
+    (n) => `市场结构日 ${n} 条`)
+
+  it('puts quad witching and index rebalance in their own group, not in the collapsed rest', () => {
+    const groups = groupsOf([event('evt.quad-witching', '四巫日'),
+      event('evt.index-rebalance-quarterly', '指数季度调整'),
+      { ...event('US.CPI.NSA.YOY', 'CPI 年率'), eventType: 'economic-indicator' as const, countryCode: 'US' }] as never[])
+    const structure = groups.find((group) => group.key === 'market-structure')
+    expect(structure?.title).toBe('市场结构日 2 条')
+    expect(structure?.items).toHaveLength(2)
+    // 不许同时出现在「其余」里：同一条事件两处都列，读者会以为当天有两件事。
+    const rest = groups.find((group) => group.key === 'rest')
+    const keyOf = (item: unknown): string | undefined =>
+      (item as { event?: { eventNameKey?: string } }).event?.eventNameKey
+    expect((rest?.items ?? []).some((item) => keyOf(item) === 'evt.quad-witching')).toBe(false)
+    // 指标那一行仍归它自己的层，没被这组吞掉。
+    expect(groups.find((group) => group.key === 'tier-1')?.items).toHaveLength(1)
+  })
+})

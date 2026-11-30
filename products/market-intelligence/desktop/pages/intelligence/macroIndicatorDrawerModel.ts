@@ -76,7 +76,7 @@ export type DayGroup = Readonly<{
    * 组键（同时也是 `data-calendar-group` 的值）：`options-expiry` / `tier-1` / `tier-2` / `high-events` / `rest`。
    * 用 `options-expiry` 而不是 `expiry`：界面设计结论文档 §2.3 写的就是这个词，文档与代码一个字母都不许差。
    */
-  key: 'options-expiry' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
+  key: 'options-expiry' | 'market-structure' | 'tier-1' | 'tier-2' | 'high-events' | 'rest'
   title: string
   items: readonly CalendarDayItem[]
   /** 「其余」默认收起：一屏先看到重点。 */
@@ -88,6 +88,8 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
   tierTitle: (tier: DayTier, count: number) => string,
   highEventTitle: (count: number) => string = (count) => String(count),
   expiryTitle: (count: number) => string = (count) => String(count),
+  /** 规则日程那一组（四巫日、指数调整）：与期权到期同形态，自己一组，不进指标主列。 */
+  structureTitle: (count: number) => string = (count) => String(count),
   /**
    * 期权到期的**日/周档位行**（R46 §2⑧）：只有时刻与档位名。月/季档由事件行承担，不在这里重复。
    * 它们以 `source: 'option-expiry'` 的条目混进同一份 `items`、走同一条渲染分支，但**不是事件**：
@@ -134,9 +136,16 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 否则「高重要性 · N 条」会把一个已经单独列出的东西再数一遍。
    */
   const expiry = sorted.filter(isOptionsExpiryEvent)
-  const first = sorted.filter(event => !isOptionsExpiryEvent(event)
+  /**
+   * **规则日程自己一组**（Chief 2026-11-30，架构师形状）：四巫日、指数季度调整这类由规则算出来的
+   * 日期，与「指标发布」「央行活动」不是一件事——它们没有分级、也不该混进「其余」被折起来。
+   * 判据是**事件码**（`evt.quad-witching` 等），与写库那一侧同一份映射（`marketStructureEventKey`），
+   * 不按标题猜；半日市与期权到期各有自己的通道，不在这里重复收。
+   */
+  const structure = sorted.filter(isMarketStructureEvent)
+  const first = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
     && event.eventType === 'economic-indicator' && dayTierOf(event) === '1')
-  const second = sorted.filter(event => !isOptionsExpiryEvent(event)
+  const second = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
     && event.eventType === 'economic-indicator' && dayTierOf(event) === '2')
   /**
    * **高重要性 = 所有来源标了 `high` 的行，不论类别**（用户 2026-11-19 两次纠正）。
@@ -145,9 +154,11 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
    * 全被扔进「其余」——用户看到的就是「那么多高重要性的还是收起来了」。
    * 与一二级重叠时**只出现一次**（优先级：一级 > 二级 > 高重要性 > 其余），所以这里要先排除前两组。
    */
-  const highEvents = sorted.filter(event => !isOptionsExpiryEvent(event) && !first.includes(event) && !second.includes(event)
+  const highEvents = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
+    && !first.includes(event) && !second.includes(event)
     && event.importance === 'high')
-  const rest = sorted.filter(event => !isOptionsExpiryEvent(event) && !first.includes(event) && !second.includes(event)
+  const rest = sorted.filter(event => !isOptionsExpiryEvent(event) && !isMarketStructureEvent(event)
+    && !first.includes(event) && !second.includes(event)
     && !highEvents.includes(event))
   const groups: DayGroup[] = []
   // 到期组排在最上面：读者先看到「今天/这天到期多少」，再看指标。
@@ -168,6 +179,9 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
       title: expiryTitle(expiry.length + dataRows.length),
       items: [...expiry.map(toItem), ...dataRows]
     })
+  }
+  if (structure.length > 0) {
+    groups.push({ key: 'market-structure', title: structureTitle(structure.length), items: structure.map(toItem) })
   }
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
@@ -217,3 +231,23 @@ export function splitDayLayers(events: readonly MarketCalendarEvent[]): DayLayer
   return { core: core.slice(0, 8), other }
 }
 
+
+
+/**
+ * 规则日程的事件码集合（写库侧 `marketStructureWrite` 的映射是唯一出处）。
+ *
+ * 为什么在这里也写一份集合而不是 import：那份映射按**规则 id** 建，渲染层手里只有事件码；
+ * 两边共用同一批码，用例断言两处集合相等，谁加一条漏另一处就会红。
+ */
+export const marketStructureEventKeys: readonly string[] = Object.freeze([
+  'evt.quad-witching',
+  'evt.index-rebalance-quarterly',
+  'evt.index-rebalance-annual',
+  'evt.index-reconstitution-annual',
+  'evt.index-rebalance-mid-quarter'
+])
+
+export function isMarketStructureEvent(event: MarketCalendarEvent): boolean {
+  const key = event.eventNameKey
+  return key !== undefined && marketStructureEventKeys.includes(key)
+}

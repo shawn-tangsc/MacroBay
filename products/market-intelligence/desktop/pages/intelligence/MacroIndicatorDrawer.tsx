@@ -195,7 +195,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
     (tier, count) => text.mkDay.tierGroup.replace('{tier}', text.mkDay.tiers[tier]).replace('{count}', String(count)),
     (count) => text.mkDay.highEventGroup.replace('{count}', String(count)),
     // 期权到期自己一组、排最上面（用户 2026-11-26）：与其它组同格式。
-    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)),
+    (count) => text.mkDay.expiryGroup.replace('{count}', String(count)), (count) => text.mkDay.structureGroup.replace('{count}', String(count)),
     // 日/周档位行：那天有几档就几行，只有时刻 + 档位名；月/季是事件行，不在这里重复。
     (expiryCopy?.series ?? []).filter((row) => row.tier !== 'monthly' && row.tier !== 'quarterly')),
   [dayEvents, selectedDay, timeZone, text, expiryCopy])

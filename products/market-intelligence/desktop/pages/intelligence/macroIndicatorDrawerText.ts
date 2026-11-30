@@ -177,6 +177,7 @@ export const macroIndicatorDrawerText = {
       restGroup: '其余 {count} 条',
       highEventGroup: '高重要性事件 · {count} 条',
       expiryGroup: '期权到期 · {count} 条',
+      structureGroup: '市场结构日 · {count}',
       tierGroup: '{tier} · {count} 条',
       tiers: { '1': '一级指标', '2': '二级指标', '3': '三级指标', other: '未分级' },
       /* 两个 tab（界面设计 2026-11-16）：条数进标签，**0 也显示 `(0)`**——tab 条是框架，
@@ -397,6 +398,7 @@ export const macroIndicatorDrawerText = {
       restGroup: '{count} more',
       highEventGroup: 'High-importance events · {count}',
       expiryGroup: 'Options expiry · {count}',
+      structureGroup: 'Market structure · {count}',
       tierGroup: '{tier} · {count} events',
       tiers: { '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3', other: 'Untiered' },
       tabStandard: 'Standard ({count})',
