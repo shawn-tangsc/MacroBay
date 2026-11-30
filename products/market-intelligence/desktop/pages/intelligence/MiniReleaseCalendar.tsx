@@ -8,6 +8,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
+import { cellCountParts } from './minicalCellCount'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -362,12 +363,11 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
            * 不预留整月、不做「事件少时才出名字」；扣掉的进 `hidden`，角标与 `minicalMoreAria` 数它。
            */
           const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
-          // 规则日程不进当天条数（只出角标）
-          const countable = cell.items.filter(i => !marketStructureEventKeys.includes(i.metricKey))
-          const tiered = filterVisibleByTier(countable.map(i => ({ metricKey: i.metricKey, item: i })), { maximumVisible: rowsInCell })
+          // 规则日程不进名字位、也不进「当天 N 条」（只出角标）：判据在 cellCountParts 一处
+          const tiered = cellCountParts(cell.items, rowsInCell)
           const shown = tiered.visible
           // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
-          const hidden = tiered.hiddenTotal + unmappedCount
+          const hidden = tiered.hidden + unmappedCount
           const word = holiday.word
           const marks = cellMarksOf(cell.dateKey, cell.items)
           // **两个含义两条通道**（用户 2026-11-26 定）：橘条只表示一级指标发布，期权交割改画上缘蓝条。
