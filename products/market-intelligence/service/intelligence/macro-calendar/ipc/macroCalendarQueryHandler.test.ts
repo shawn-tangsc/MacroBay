@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { isMarketCalendarPage, marketCalendarPublicPolicy }
   from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createStandardMonthPageReader } from '../marketCalendarStandardMonthPage'
+import { createCalendarMonthLevelProviders } from '../macroCalendarMonthLevelProviders'
 import { resolveStandardRowTitle } from '../../../wiring/calendarReadings'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
 
@@ -37,7 +38,14 @@ const captureQueryHandler = (withMonthLevel: boolean) => {
     {} as never, {} as never, undefined, undefined, undefined, undefined, undefined, undefined,
     undefined, undefined,
     // 真机这一层是**有** month-level 供应商的：正是它的二次补字段把标准页改坏过。
-    withMonthLevel ? { dayNotes: () => ({ state: 'disabled', notes: [] }) } as never : undefined,
+    // **真实那份**：dayNotes + optionsExpiry + venueEvents 齐全（真机就是这么装配的）。
+    withMonthLevel
+      ? createCalendarMonthLevelProviders({
+        database: database!,
+        isDayNotesSourceEnabled: () => true,
+        isOptionsExpirySourceEnabled: () => true
+      })
+      : undefined,
     { queryMonth: (payload: unknown) => reader.queryMonth(payload as never) }
   )
   return handler!
