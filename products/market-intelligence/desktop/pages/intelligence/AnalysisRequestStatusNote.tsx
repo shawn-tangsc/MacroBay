@@ -21,14 +21,18 @@ export type AnalysisRequestStatusNoteText = Readonly<{
   analysisPreparing: string
   /** 冻结链的内部校验没过：重试不会自己好。 */
   analysisInternalFailure: string
+  /** 这次刷新没读出来、旧条目还在：读者看到的是上一次的读数，必须说出来。 */
+  analysisRefreshStale: string
 }>
 
 export function AnalysisRequestStatusNote(input: Readonly<{
   requestState: AnalysisRequestState
   hasEntries: boolean
+  /** 列表里有条目、但这一次刷新没读出来：此时屏幕上的是上一次的读数。 */
+  listStale: boolean
   text: AnalysisRequestStatusNoteText
 }>): React.ReactElement | null {
-  const { requestState, hasEntries, text } = input
+  const { listStale, requestState, hasEntries, text } = input
   const para = (role: 'status' | 'alert', sentence: string): React.ReactElement =>
     <p role={role} className="mi-analysis-timeline__state">{sentence}</p>
   switch (requestState) {
@@ -47,6 +51,8 @@ export function AnalysisRequestStatusNote(input: Readonly<{
     case 'internal-failure':
       return para('alert', text.analysisInternalFailure)
     default:
-      return null
+      // 没有别的句子要说时才轮到这一行：横幅与上面那些状态句都更具体，两条叠在一起，
+      // 读者要读两遍才知道自己到底在不在等（用户 2026-12-01：一屏只许一处提示）。
+      return listStale ? para('status', text.analysisRefreshStale) : null
   }
 }

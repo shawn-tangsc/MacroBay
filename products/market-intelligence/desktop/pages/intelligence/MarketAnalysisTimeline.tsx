@@ -56,6 +56,8 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   analysisInternalFailure: string
   /** The bounded wait ended while the run was still queued/running. */
   analysisStillRunning: string
+  /** 这次刷新没读出来、旧条目还在：说清屏幕上是上一次的读数。 */
+  analysisRefreshStale: string
   analysisServiceNotReady: string
   /** 请求被拒是因为没有可用的模型：一次冻结都没排，读者要去看模型设置。 */
   analysisProviderNotReady: string
@@ -148,6 +150,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // made, the request that could not start, and the persisted attempt behind an empty list.
   const refreshError = useDismissibleError(requestState === 'failed' && state.entries.length > 0)
   const initialError = useDismissibleError(requestState === 'failed' && state.entries.length === 0)
+  // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）。
+  // 整块错误面只在真的一条都没有时出现；有内容时那件事由横幅或「上一次的读数」那行说。
+  const listUnreadable = state.failed && state.entries.length === 0
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
   // While a run is in flight the action is unavailable, so its label stays the request it was:
@@ -347,8 +352,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         <aside className="mi-analysis-timeline__list" aria-label={text.timeline} data-embedded={embedded ? 'true' : undefined}>
           {state.loading ? <LoadingState label={text.loading} minHeight={160} /> : null}
           {/* 读失败要能重试：一句「暂不可用」既没出口也不说明「不是没有」，读者只能猜。
-              句子复用产品既有那句「这项数据暂时读不到，不是你没有」（与结论卡、抽屉同一口径）。 */}
-          {state.failed ? <StateView
+              句子复用产品既有那句「这项数据暂时读不到，不是你没有」；**只在一条都没有时**才占整块
+              （有内容还挂着这块，就是同一屏两处报错、两个重试——用户 2026-12-01 真机）。 */}
+          {listUnreadable && !failuresOnly ? <StateView
             action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => void timeline.load() }}
             productReason={{
               key: 'mi.analysisTimeline.listUnreadable',
@@ -361,8 +367,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             state="error"
           /> : null}
           {state.lastRead && text.readTrace ? <p className="mi-analysis-timeline__state" data-timeline-read={state.lastRead}>{text.readTrace}：{state.lastRead}</p> : null}
-          {/* 一行状态说明：哪些档出句子、哪些档只在已有记录时出，全在 `AnalysisRequestStatusNote` 那张表里。 */}
-          <AnalysisRequestStatusNote hasEntries={state.entries.length > 0} requestState={requestState} text={text} />
+          {/* 一行状态说明：哪些档出句子、哪些档只在已有记录时出，全在 AnalysisRequestStatusNote 那张表里。 */}
+          <AnalysisRequestStatusNote hasEntries={state.entries.length > 0} listStale={state.failed === true && state.entries.length > 0 && requestState !== 'failed'} requestState={requestState} text={text} />
           {refreshError.visible ? <AnalysisRequestErrorBanner
             // A run that finished without publishing is not a request that failed: the click was
             // accepted, the analysis was rejected. Saying "the request did not go through" for

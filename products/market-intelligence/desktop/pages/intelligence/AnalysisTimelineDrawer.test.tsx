@@ -168,6 +168,19 @@ describe('失败明细抽屉', () => {
     expect(document.body.textContent).toContain(text.loadMore)
   })
 
+  it('keeps one error surface when both reads fail — not two blocks with two retries', async () => {
+    // 同一屏同一时刻只许一处错误面 + 一个可行动入口（用户 2026-12-01）。失败明细里成功列表
+    // 与失败列表是两次读：两次都读不到时，只有失败列表这一块报错、带着它的重试。
+    const both = {
+      ...timelineWithSuccessAndFailure(),
+      state: { ...timelineWithSuccessAndFailure().state, entries: [], failed: true },
+      failedRuns: { loading: false, entries: [], failed: true }
+    } as unknown as UseMarketAnalysisTimelineResult
+    await renderDrawerWith({ state: 'ready' }, both)
+    expect(document.body.querySelectorAll('.state-view[data-state="error"]')).toHaveLength(1)
+    expect(document.body.querySelectorAll('.state-view__action')).toHaveLength(1)
+  })
+
   it('shows the error state with a retry and still no load-more', async () => {
     const unreadable = {
       ...timelineWithSuccessAndFailure(),
