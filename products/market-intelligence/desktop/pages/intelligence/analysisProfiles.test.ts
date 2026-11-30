@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import {
   analysisProfilesByCategory, analysisProfilesByModuleId, analysisProfileForRun, analysisProfileOf, listAnalysisProfiles,
   resolveAnalysisProfileForTrigger
@@ -118,5 +119,38 @@ describe('resolve the profile for one run', () => {
   it('throws when the route named a profile whose text is missing', () => {
     // 装配错：宁可红一次，不静默降级成没有导读的结论。
     expect(() => resolveAnalysisProfileForTrigger('signal.market-state.move', {})).toThrow('analysis-profile-text-missing')
+  })
+})
+
+/**
+ * 十份导读的开场必须是「我发现」的口气（用户 2026-11-30 真机：正文还是读数开头）。
+ *
+ * 根因在按来源的那十份导读本身——它们写着「先说读数、再说结论」，比通用规则更具体、更靠近任务，
+ * 模型照它写。所以这里断的是**每份都换了**，不是只改一份。
+ */
+describe('every profile opens with what was just found', () => {
+  const profileTexts = Object.values(analysisProfileTexts) as readonly string[]
+
+  it('has one entry per profile file', () => {
+    expect(profileTexts.length).toBe(10)
+  })
+
+  it('states the three-layer opening in every profile, and keeps the data-source line', () => {
+    for (const text of profileTexts) {
+      expect(text).toContain('第一句说我刚发现了什么')
+      expect(text).toContain('这对读者意味着什么')
+      expect(text).toContain('说到交易上')
+      // 不许按数据清单的顺序说
+      expect(text).toContain('按发现的顺序说')
+      // 数据来源那段必须留下（源名仍由代码给）
+      expect(text).toContain('数据来源怎么念')
+    }
+  })
+
+  it('removes the old ordering instruction everywhere', () => {
+    for (const text of profileTexts) {
+      expect(text).not.toContain('先说这是哪个盘口')
+      expect(text).not.toContain('再说结论')
+    }
   })
 })
