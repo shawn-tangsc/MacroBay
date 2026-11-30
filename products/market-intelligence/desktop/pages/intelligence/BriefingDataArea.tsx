@@ -237,7 +237,7 @@ function Figure({ row, text, locale, buckets, arrows, hideChangeWindow = false }
     {/* 极值标记（用户 2026-11-30 选 B，界面设计 2026-11-30 原型）：贴在这一格右缘，不插在值与变化中间。
         只有 ≥95 / ≤5 才有这个字段；样本不够或没有序列时字段缺席，这里什么都不出现。 */}
     {row.extreme ? (
-      <span className="mi-brief-poster__figure-extreme" data-briefing-extreme={row.extreme}>
+      <span className="mi-brief-poster__figure-extreme mi-brief-poster__next-pill" data-briefing-extreme={row.extreme}>
         {row.extreme === 'high' ? text.rowPercentileHigh : text.rowPercentileLow}
       </span>
     ) : null}

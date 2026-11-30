@@ -28,7 +28,7 @@ export const dailyBriefingText = {
       markets: '行情与情绪' },
     /** 「行情与情绪」段标题行尾那颗 ⓘ：两件读者自己会算、算完会对不上而发问的事。 */
     marketsNote: '变化均相对上一交易日收盘。实际 10Y 与通胀补偿取自不同观测日，两者相加不等于 10Y。',
-    marketsPercentileNote: '高位/低位按这一行自己序列的近 20 个采样日分位：≥95% 记高位、≤5% 记低位，不足 20 个不出标记。利率与指数按交易日取样，加密与资金费率按 UTC 日取样。',
+    marketsPercentileNote: '高位/低位按这一行自己序列的近 20 个采样日分位：≥95% 记高位、≤5% 记低位，不足 20 个不出标记。利率、指数、美元与黄金按交易日取样，加密与资金费率按 UTC 日取样。',
     newsFocus: '重点', newsOriginal: '原文',
     newsCount: '{count} 条',
     labelSeparator: '：',
@@ -519,7 +519,7 @@ export const dailyBriefingText = {
       policyProbability: 'Rate probability',
       markets: 'Markets & sentiment' },
     marketsNote: 'Changes are measured against the previous session close. The real 10Y and the breakeven come from different observation days, so adding them does not give the 10Y.',
-    marketsPercentileNote: 'High and low are the percentile of this row’s own series over its latest 20 sampling days: 95% or above marks high, 5% or below marks low, and fewer than 20 sampling days shows no marker. Rates and the index sample by trading day; crypto and funding sample by UTC day.',
+    marketsPercentileNote: 'High and low are the percentile of this row’s own series over its latest 20 sampling days: 95% or above marks high, 5% or below marks low, and fewer than 20 sampling days shows no marker. Rates, the index, the dollar and gold sample by trading day; crypto and funding sample by UTC day.',
     newsFocus: 'Focus', newsOriginal: 'Original',
     newsCount: '{count} items',
     labelSeparator: ': ',
