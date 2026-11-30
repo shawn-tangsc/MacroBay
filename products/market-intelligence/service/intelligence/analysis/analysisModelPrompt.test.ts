@@ -91,6 +91,33 @@ describe('analysis model prompt conclusion contract', () => {
     expect(messages.at(-1)!.content).not.toContain('mi-fact-capital-stablecoins-change-1d-usd-index')
   })
 
+  it('marks every fact with whether marketReaction may cite it, using the validator’s own test', () => {
+    // 16:13 那次欧洲盘被拒的现场：模型挑了 BTC/ETH/QQQ 的 24 小时价格收益，而那三条恰恰是
+    // `not-comparable`（覆盖率不全），于是 `isMarketReactionFact` 判 false、整份拒。
+    // 规则只说「只能取自 marketReactionFactRefs」，模型拿句柄去比对并挑错——现在标记跟着事实走。
+    const base = {
+      domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return-24h',
+      value: 1.03, unit: 'percent', sourceId: '0xrouter', sourceLabel: '0xrouter', observedAt: asOf, asOf,
+      confidence: 1, evidenceRefId: 'ev-1'
+    }
+    const messages = buildAnalysisMessages(snapshot({
+      facts: [
+        { ...base, factId: 'mi-fact-comparable', comparability: 'comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-not-comparable', comparability: 'not-comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-stale', comparability: 'comparable', freshness: 'stale' }
+      ]
+    }))
+    const user = JSON.parse(messages.at(-1)!.content) as { facts: readonly Record<string, unknown>[]; marketReactionFactRefs: readonly string[] }
+
+    // 标记就是 `isMarketReactionFact` 的逐条答案：可比且新鲜 → true；用不了的价格事实明确标 false。
+    expect(user.facts.map(fact => fact.marketReactionEligible)).toEqual([true, false, false])
+    // 和那一份句柄清单必须一致（同一判据的两种呈现，不许两处算不一样）。
+    expect(user.marketReactionFactRefs).toEqual([user.facts[0]!.factRef])
+    const system = systemPrompt()
+    expect(system).toContain('marketReactionEligible')
+    expect(system).toContain('只有标为 `true` 的事实能进这一块')
+  })
+
   it('hands over the fact ids a market reaction may cite, and not the ones the validator refuses', () => {
     const base = {
       factId: 'mi-fact-eligible', domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return',
@@ -109,7 +136,7 @@ describe('analysis model prompt conclusion contract', () => {
     // A reaction built on either of the other two is refused as `ineligible-market-reaction`,
     // so the prompt names the eligible set instead of leaving it to be inferred.
     expect(user.marketReactionFactRefs).toEqual(['f1'])
-    expect(systemPrompt()).toContain('marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs')
+    expect(systemPrompt()).toContain('marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实')
     expect(systemPrompt()).toContain('不得追加第二项')
     expect(systemPrompt()).toContain('只能填这些句柄原文')
   })
@@ -175,7 +202,7 @@ describe('analysis prose language', () => {
     const withNews = systemPrompt(snapshot({ facts: [news] }))
     expect(withNews).toContain('新闻舆情')
     expect(withNews).toContain('不能当作行情证据')
-    expect(withNews).toContain('marketReaction 仍然只能引用 marketReactionFactRefs')
+    expect(withNews).toContain('marketReaction 仍然只能引用 `marketReactionEligible: true` 的 factRef')
 
     // The rule names a section that is not there in every other run; adding it unconditionally
     // would invite the model to reason about an empty block.

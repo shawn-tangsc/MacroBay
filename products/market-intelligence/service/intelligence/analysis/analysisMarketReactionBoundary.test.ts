@@ -36,7 +36,11 @@ describe('marketReaction 的边界写在提示词里', () => {
     expect(prompt).toContain('supportingEvidence')
   })
 
-  it('keeps the rule that the handle must come from marketReactionFactRefs', () => {
-    expect(systemPrompt()).toContain('marketReactionFactRefs')
+  it('points the model at each fact’s own eligibility marker instead of a handle list', () => {
+    // 规则从「去清单里比对句柄」改成「看这条事实自己的标记」：16:13 那次模型正是拿句柄比对
+    // 之后挑错了三条（不可比的价格事实）。标记由 `isMarketReactionFact` 逐条算，与校验器同一判据。
+    const prompt = systemPrompt()
+    expect(prompt).toContain('marketReactionEligible')
+    expect(prompt).toContain('只有标为 `true` 的事实能进这一块')
   })
 })

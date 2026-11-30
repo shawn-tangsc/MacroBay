@@ -133,11 +133,11 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     '**键名只许用契约里的名字。** 输入里那条叫 `factRef`，是输入的叫法；输出里这个键必须叫 `factId`'
     + '（`knownFacts[].factId`、`marketReaction[].factIds` 同理），写成 `factRef` 会被形状校验整份拒绝。',
     '输入里每条事实的 factRef 与 evidenceRef、以及 evidenceRefs 段里的 evidenceRef，都是服务端可解析的短句柄。输出里的 factId / evidenceRefIds 只能填这些句柄原文（例如 f12、e7），不得改写、拼接或自行编造；服务端会把它们还原成内部标识。填入其它字符串会导致整份输出被拒绝。不要输出真实内部标识，它们很长且容易写错。',
-    '**marketReaction 只写「价格怎么反应」**：只有列在 marketReactionFactRefs 里的句柄能进这一块。'
+    '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。'
     + '资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，'
     + '一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝'
     + '（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
-    'marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs（可比且新鲜的行情事实句柄）；输入没有该字段、或它是空数组时，marketReaction 必须为 []，不得改用其它 factRef 充当行情。',
+    'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情，也不得因为某条价格读数「看起来很关键」而破例——标为 false 的事实进这一块会被整份拒收。',
     'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
     // 持仓与费率是一对：只在真的有持仓事实时才出现，免得模型对没有数据的杠杆状态发表意见。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'positioning-state') ? [
@@ -155,7 +155,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     ] : []),
     // 重点舆情是本次新增的输入：只在真的有这类事实时才出现，免得模型围绕一个空段落编造。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'news-sentiment') ? [
-      '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 marketReactionFactRefs 里的 factRef。'
+      '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 `marketReactionEligible: true` 的 factRef。'
 
     ] : []),
     // 利率路径：只在事实存在时出现；这是 contextual 输入，不是结论必须引用的事实。
@@ -280,6 +280,15 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
       freshness: fact.freshness,
       confidence: fact.confidence,
       comparability: readableAnalysisName(analysisModelVocabulary, 'comparability', fact.comparability),
+      /**
+       * 这条事实能不能进 `marketReaction`，逐条标出来，判据就是校验器用的那一个
+       * （`isMarketReactionFact`），不另写一套。
+       *
+       * 以前规则只说「只能取自 marketReactionFactRefs」，模型得拿句柄去那份清单里比对；它挑的
+       * 恰恰是被排除的三条价格事实（不可比），整份被 `ineligible-market-reaction` 拒掉。标记跟着
+       * 事实自己走，它不用再比清单——渲染期标注，快照与哈希一行不动。
+       */
+      marketReactionEligible: isMarketReactionFact(fact),
       evidenceRef: fact.evidenceRefId ? map.evidenceHandleById.get(fact.evidenceRefId) ?? fact.evidenceRefId : null,
       ...(calendarEventKey === null ? {} : { calendarEventKey })
     }
