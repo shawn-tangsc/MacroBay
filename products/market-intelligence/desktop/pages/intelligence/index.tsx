@@ -270,6 +270,10 @@ function IntelligencePageBody(): React.ReactElement {
           /* 舆情卡右边的入口卡 → 抽屉「内容处理」屏（菜单 7 项不变，同一条 openConfigDrawer 路）。 */
           onOpenProcessingSettings={() => openConfigDrawer({ menu: 'processing' })}
           openIndicatorDrawerRequest={calendarDrawerRequest}
+          /* 时钟卡上面的「近 30 天仓位变化期」走这一份月读：**必须在这里交给它**，
+             少这一行，卡里那条读口就是 undefined，环上的小方点与 ⓘ 清单永远为空
+             （2026-11-30 真机就是这样：库里有 12-18 的结构日，环上一个点都没有）。 */
+          readCalendarMonth={readMarketMonth}
           text={text.dashboard}
         />
         </MarketAnalysisDashboardLayout>
