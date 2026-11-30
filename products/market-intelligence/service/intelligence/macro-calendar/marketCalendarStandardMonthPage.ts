@@ -45,6 +45,9 @@ const isQuery = (value: unknown): value is { month: string; locale: 'zh' | 'en';
     && (input.cursor === undefined || typeof input.cursor === 'string')
 }
 
+/** 已报过「没有来源 feed id」的月份（每进程一次）。 */
+const reportedMissingFeedIdMonths = new Set<string>()
+
 export function createStandardMonthPageReader(deps: Readonly<{
   database: DatabaseSync
   /** 名称解析由装配处给（指标码与事件码在两张名表里）。 */
@@ -94,7 +97,9 @@ export function createStandardMonthPageReader(deps: Readonly<{
         // **可选字段要能量出来**：`sourceFeedId` 缺了不等于「没有来源」，而是「这条写入路径没带上」。
         // 长期不为 0 就说明有路径漏了；不为 0 也不改行为（页面照出），只报数。
         const missingFeedId = inMonth.filter((event) => event.sourceFeedId === undefined).length
-        if (missingFeedId > 0) {
+        // 每进程每月只记一次：月读是分页+频繁重读，以前每页每读都打，一秒几十行把终端淹了。
+        if (missingFeedId > 0 && !reportedMissingFeedIdMonths.has(input.month)) {
+          reportedMissingFeedIdMonths.add(input.month)
           if (deps.onMissingSourceFeedId !== undefined) deps.onMissingSourceFeedId(missingFeedId, input.month)
           else console.warn(`[macro-calendar] ${input.month} 有 ${missingFeedId} 行没有来源 feed id（写入路径未带上真值）`)
         }
