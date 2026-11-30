@@ -99,6 +99,38 @@ describe('analysisTimelineService', () => {
     expect(byRun.get('mi-ar-old')?.triggerKey).toBe('macro.actual.first-confirmed')
   })
 
+  it('fills in the module of rows written before the column existed, from an exact signal key', () => {
+    // 只补显示、不写库：老行的 module_id 是 null（列落地前写的），但 `signal.<模块>.*` 的
+    // 第二段就是闭集里的模块 id——这不是猜，是精确规则。
+    const at = '2026-11-30T05:00:00.000Z'
+    const row = (id: string) => ({ id: `mi-tl-${id}`, schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: `mi-ar-${id}`, kind: 'analysis', status: 'published', occurredAt: at, summaryRef: `mi-as-${id}`, safeTitle: '市场分析已生成', safeExcerpt: null, version: 1 })
+    const runs: Record<string, unknown> = {
+      'mi-ar-old': { id: 'mi-ar-old', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'signal.market-state.range-break-nasdaq' },
+      'mi-ar-alien': { id: 'mi-ar-alien', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'signal.legacy-thing.x' },
+      'mi-ar-record': { id: 'mi-ar-record', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: 'capital', triggerKey: 'signal.market-state.range-break-nasdaq' },
+      'mi-ar-calendar': { id: 'mi-ar-calendar', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'calendar.refresh' },
+      'mi-ar-schedule': { id: 'mi-ar-schedule', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'schedule.europe.open' }
+    }
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: ['old', 'alien', 'record', 'calendar', 'schedule'].map(row), nextCursor: null })),
+        getSummary: vi.fn(() => undefined),
+        getRun: vi.fn((id: string) => runs[id])
+      } as never
+    })
+
+    const byRun = new Map(service.listTimeline({ limit: 50 }).items.map(item => [item.analysisRunId, item.moduleId]))
+    expect(byRun.get('mi-ar-old')).toBe('market-state')
+    // 闭集外的段不取：那是另一个名字，不是模块。
+    expect(byRun.get('mi-ar-alien')).toBeNull()
+    // 记录与键不一致：以记录为准（防分叉），不拿键去覆盖记录。
+    expect(byRun.get('mi-ar-record')).toBe('capital')
+    // 精确键族/定时盘口不走这条回填：它们本来就该由渲染层的 null 分支取方框徽记。
+    expect(byRun.get('mi-ar-calendar')).toBeNull()
+    expect(byRun.get('mi-ar-schedule')).toBeNull()
+  })
+
   it('carries the module on unpublished rows too, so a running or failed row keeps its badge', () => {
     const at = '2026-11-30T05:00:00.000Z'
     const service = createAnalysisTimelineService({

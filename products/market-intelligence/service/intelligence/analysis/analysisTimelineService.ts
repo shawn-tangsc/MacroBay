@@ -1,5 +1,5 @@
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
-import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
@@ -165,7 +165,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
     const dataSources = readDataSources(snapshot)
     // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
     // 这一列是写入时的事实记录，这里只透传，不重判。
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(run.moduleId === undefined ? {} : { moduleId: run.moduleId }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**
@@ -285,7 +285,7 @@ function unpublishedRunEntries(
         version: 1,
         triggerStatus: null,
         // 排队/失败的行同样按那次运行自己的模块取徽记；三态照样透传（缺席不写、null 写 null）。
-        ...(run.moduleId === undefined ? {} : { moduleId: run.moduleId }),
+        ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }),
         triggerKey: run.triggerKey,
         groupType: group.groupType,
         // 组没有主体名时退回触发那条新闻的标题：读者要知道这是哪条新闻在解析。
@@ -367,6 +367,7 @@ export function subjectFromMergeKey(mergeKey: string | null | undefined): string
 
 function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: string; conclusion?: { summary: string; direction: string } }, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
   const { schemaVersion: _schemaVersion, ...safe } = entry
+  const moduleId = displayModuleIdOf(run)
   // Structured summaries publish their verdict as `summary`; legacy rows keep the stored excerpt.
   // Entry-level rather than page-level: `listTimeline` may span several event groups.
   return {
@@ -377,12 +378,31 @@ function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: str
     safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
-    // 徽记来源只认运行行自己的两个字段：不在这里解析触发键，也不给缺席的行补一个 null。
-    ...(run?.moduleId === undefined ? {} : { moduleId: run.moduleId }),
+    // 徽记来源：有记录值一律以记录为准；只有**列落地之前**写下的行（null/缺席）才从
+    // `signal.<模块>.*` 的精确键补出模块——第二段是九模块闭集里的 id，不是前缀猜测。
+    // 新行仍然以记录为准，闭集复用 `moduleSignalPolicy.modules`（经 `signalModuleIdOfTriggerKey`），
+    // 不另抄一份名单；闭集外、非 `signal.*`、无键时保持原样（null/缺席）。
+    ...(moduleId === undefined ? {} : { moduleId }),
     ...(run?.triggerKey === undefined ? {} : { triggerKey: run.triggerKey }),
     groupType: group.groupType,
     groupSubject: group.groupSubject
   }
+}
+
+/**
+ * 徽记来源的显示值：**只补显示，不写库、不回填**。
+ *
+ * 三种情况：记录里有值 → 原样（即使与键不一致，也以记录为准）；记录是 null/缺席 → 仅当触发键是
+ * `signal.<模块>.*` 且那一段属于九模块闭集时取那一段（列落地之前写下的老行靠这一步才有徽记）；
+ * 其余（`calendar.refresh`、`schedule.*`、`manual.*`、认不出的键）保持 null/缺席，由渲染层的
+ * 非模块触发分支处理，认不出就是牛。
+ */
+function displayModuleIdOf(run: AnalysisRun | undefined): ModuleSignalModuleId | null | undefined {
+  if (run === undefined) return undefined
+  if (run.moduleId !== undefined && run.moduleId !== null) return run.moduleId
+  // 窄测试替身（以及老载荷）可能没有 triggerKey：没有键就无从补，保持原样。
+  const keyed = typeof run.triggerKey === 'string' ? signalModuleIdOfTriggerKey(run.triggerKey) : undefined
+  return keyed === undefined ? run.moduleId : keyed
 }
 
 /**
