@@ -278,7 +278,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   }> => {
     return {
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
-      // 规则日程角标：不进名字位、也不并进「当天 N 条」（那个数只数数据发布）。判据是事件码。
       structure: items.some((item) => marketStructureEventKeys.includes(item.metricKey)),
       // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
       expiry: expiryDays.has(day),
@@ -363,8 +362,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
            * 不预留整月、不做「事件少时才出名字」；扣掉的进 `hidden`，角标与 `minicalMoreAria` 数它。
            */
           const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
-          const tiered = filterVisibleByTier(cell.items.map(item => ({ metricKey: item.metricKey, item })),
-            { maximumVisible: rowsInCell })
+          // 规则日程不进当天条数（只出角标）
+          const countable = cell.items.filter(i => !marketStructureEventKeys.includes(i.metricKey))
+          const tiered = filterVisibleByTier(countable.map(i => ({ metricKey: i.metricKey, item: i })), { maximumVisible: rowsInCell })
           const shown = tiered.visible
           // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
           const hidden = tiered.hiddenTotal + unmappedCount
