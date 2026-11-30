@@ -14,7 +14,7 @@
  * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
  * 会把渲染层的依赖拖进主进程，不做。
  */
-import type { Catalyst, FactClaim, ReactionClaim } from './marketAnalysisContracts'
+import type { Catalyst, DirectionAdvice, FactClaim, ReactionClaim } from './marketAnalysisContracts'
 
 /** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
 type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string
@@ -51,5 +51,7 @@ export const marketAnalysisSectionFields = Object.freeze({
   /** 事实登记：一条快照事实 + 它依据的证据引用。 */
   knownFacts: sectionFields<FactClaim>({ factId: true, statement: true, evidenceRefIds: true }, {}),
   /** 市场反应：价格反应一句话 + 它引用的事实与证据。 */
-  marketReaction: sectionFields<ReactionClaim>({ statement: true, factIds: true, evidenceRefIds: true }, {})
+  marketReaction: sectionFields<ReactionClaim>({ statement: true, factIds: true, evidenceRefIds: true }, {}),
+  /** 操作方向：一段一个周期，理由 + 置信 + 依据证据。 */
+  directions: sectionFields<DirectionAdvice>({ horizon: true, direction: true, rationale: true, confidence: true, evidenceRefIds: true }, {})
 })

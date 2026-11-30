@@ -175,6 +175,20 @@ describe('section key tables are shared by the writer and the renderer', () => {
     expect(sanitizeSummary(stored)).toBeDefined()
   })
 
+  it('rejects a direction record that carries a key neither side allows', () => {
+    const stored = storedSummary()
+    const tampered = {
+      ...stored,
+      directions: stored.directions.map((entry, index) => index === 0 ? { ...entry, horizonLabel: '短期' } : entry)
+    }
+    expect(sanitizeSummary(tampered)).toBeUndefined()
+    const output = { ...modelOutput(), directions: tampered.directions }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:directions'
+    })
+    expect(sanitizeSummary(stored)).toBeDefined()
+  })
+
   it('accepts a catalyst without the optional key on both sides', () => {
     const stored = storedSummary()
     expect(sanitizeSummary({ ...stored, nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'] }] })).toBeDefined()

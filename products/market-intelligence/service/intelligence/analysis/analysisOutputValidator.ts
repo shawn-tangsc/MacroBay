@@ -421,7 +421,8 @@ function isCanonicalInstant(value: unknown): value is string {
  * its own failure detail instead of a generic schema rejection.
  */
 function isDirections(value: unknown): value is DirectionAdvice[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['horizon', 'direction', 'rationale', 'confidence', 'evidenceRefIds']) &&
+  const fields = marketAnalysisSectionFields.directions
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     isDirectionHorizon(item.horizon) &&
     isDirectionKey(item.direction) &&
     isBoundedText(item.rationale) &&

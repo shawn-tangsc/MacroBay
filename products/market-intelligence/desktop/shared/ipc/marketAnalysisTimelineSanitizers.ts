@@ -304,10 +304,12 @@ function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTime
 function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineDetail['summary']['directions']> | undefined | false {
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value)) return false
+  const fields = marketAnalysisSectionFields.directions
   const directions = value.map(entry => {
     // `evidenceRefIds` is part of the stored shape even though the block does not print it: an
     // exact-key check that omitted it would reject every real payload and blank the whole detail.
-    if (!isExactRecord(entry, ['horizon', 'direction', 'rationale', 'confidence', 'evidenceRefIds']) ||
+    // 键表与写入侧同一份（`marketAnalysisSectionFields`），不在这里抄第二份。
+    if (!isExactRecordWithOptionals(entry, fields.required, fields.optional) ||
       !isText(entry.horizon) || !isText(entry.direction) || !isText(entry.rationale) || !isText(entry.confidence) ||
       !readReferenceList(entry.evidenceRefIds)) return undefined
     return { horizon: entry.horizon, direction: entry.direction, rationale: entry.rationale, confidence: entry.confidence }
