@@ -7,10 +7,20 @@
 
 export type DailyBriefingLocale = 'zh-CN' | 'en-US'
 export type DailyBriefLedePattern = 'event-shock' | 'surprise-gap' | 'tension' | 'structure' | 'setup' | 'outlier' | 'falsification'
-export type DailyBriefingDocumentSchemaVersion = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20
-export type DailyBriefingPolicyVersion = 'daily-briefing.v1' | 'daily-briefing.v2' | 'daily-briefing.v3' | 'daily-briefing.v4' | 'daily-briefing.v5' | 'daily-briefing.v6' | 'daily-briefing.v7' | 'daily-briefing.v8' | 'daily-briefing.v9' | 'daily-briefing.v10' | 'daily-briefing.v11' | 'daily-briefing.v12' | 'daily-briefing.v13' | 'daily-briefing.v14' | 'daily-briefing.v15' | 'daily-briefing.v16' | 'daily-briefing.v17' | 'daily-briefing.v18' | 'daily-briefing.v19' | 'daily-briefing.v20' | 'daily-briefing.v21' | 'daily-briefing.v22' | 'daily-briefing.v23' | 'daily-briefing.v24' | 'daily-briefing.v25' | 'daily-briefing.v26' | 'daily-briefing.v27' | 'daily-briefing.v28'
+/**
+ * 支持的文档 schema 与 policy 版本：**闭集只在这里定义一次**，类型也从它派生。
+ *
+ * 客户端守卫（`desktop/shared/ipc/dailyBriefingDocument.ts`）按这份集合判断「这份文档能不能读」。
+ * 以前守卫里是一串硬编码的 `!==`（19 个并列），schema 20 落库后它没跟着扩，整份文档被拒、
+ * 界面显示「读取失败」（用户 2026-11-30 真机）。升版本时改 `policies.ts` 的当前值 + 在这里加一项；
+ * 「当前值必须在集合里」有用例钉住（`dailyBriefingDocument.test.ts`）。
+ */
+export const dailyBriefingDocumentSchemas = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const)
+export const dailyBriefingPolicyVersions = Object.freeze(['daily-briefing.v1', 'daily-briefing.v2', 'daily-briefing.v3', 'daily-briefing.v4', 'daily-briefing.v5', 'daily-briefing.v6', 'daily-briefing.v7', 'daily-briefing.v8', 'daily-briefing.v9', 'daily-briefing.v10', 'daily-briefing.v11', 'daily-briefing.v12', 'daily-briefing.v13', 'daily-briefing.v14', 'daily-briefing.v15', 'daily-briefing.v16', 'daily-briefing.v17', 'daily-briefing.v18', 'daily-briefing.v19', 'daily-briefing.v20', 'daily-briefing.v21', 'daily-briefing.v22', 'daily-briefing.v23', 'daily-briefing.v24', 'daily-briefing.v25', 'daily-briefing.v26', 'daily-briefing.v27', 'daily-briefing.v28'] as const)
 
-/** The four readings, and whether each source could answer at generation time. */
+export type DailyBriefingDocumentSchemaVersion = (typeof dailyBriefingDocumentSchemas)[number]
+export type DailyBriefingPolicyVersion = (typeof dailyBriefingPolicyVersions)[number]
+
 export type DailyBriefingReadingId = 'fear-greed' | 'funding' | 'capital' | 'calendar'
 export type DailyBriefingReadingState = 'available' | 'stale' | 'unavailable' | 'source-disabled'
 

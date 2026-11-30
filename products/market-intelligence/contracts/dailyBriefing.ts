@@ -24,7 +24,7 @@ export {
 } from './dailyBriefing/policies'
 
 // The reading vocabulary lives in its own module; re-exported so callers keep one import path.
-import { briefingCadencePolicy, briefingNextRelevanceRoles } from './dailyBriefing/readings'
+import { briefingCadencePolicy, briefingNextRelevanceRoles, dailyBriefingDocumentSchemas, dailyBriefingPolicyVersions } from './dailyBriefing/readings'
 import type {
   DailyBriefingLocale,
   DailyBriefLedePattern,
@@ -61,7 +61,7 @@ import type {
   BriefingNextItem,
 } from './dailyBriefing/readings'
 
-export { briefingCadencePolicy, briefingNextRelevanceRoles }
+export { briefingCadencePolicy, briefingNextRelevanceRoles, dailyBriefingDocumentSchemas, dailyBriefingPolicyVersions }
 export { editionNewsTitle, editionNewsTitleIsOriginal } from './dailyBriefing/readings'
 export type {
   DailyBriefingLocale,

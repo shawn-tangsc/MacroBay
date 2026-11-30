@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
+import { dailyBriefingDocumentSchemas, dailyBriefingPolicy, dailyBriefingPolicyVersions, type DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { isDocument } from './dailyBriefingDocument'
 
 /**
@@ -109,12 +109,20 @@ describe('daily briefing document guard at schema 13', () => {
     // 文档落库后必须被自己读回来：守卫只拒绝「比现在更新」的版本。
     // 16 起宏观/「接下来」两栏可带「官方没公布发布时刻」的日期与标记；17 起结论可带「推翻条件」。
     // 18 起页头可带「今天开不开市」那一句（`session`），行册多出通胀补偿与三格利率。
-    const current = { ...document(), schemaVersion: 19 as const, policyVersion: 'daily-briefing.v27' as const }
+    // 20 起读数行可带近 20 个采样日的分位与极值标记。
+    const currentSchema = dailyBriefingDocumentSchemas.at(-1)!
+    const currentPolicy = dailyBriefingPolicyVersions.at(-1)!
+    const current = { ...document(), schemaVersion: currentSchema, policyVersion: currentPolicy }
     expect(isDocument(current)).toBe(true)
     // 读上一版写的行：没有「推翻条件」的 16 版、没有 `session` 的 17 版照旧可读，不因升版把历史文档判成损坏。
-    expect(isDocument({ ...current, schemaVersion: 16 as unknown as 19 })).toBe(true)
-    expect(isDocument({ ...current, schemaVersion: 17 as unknown as 19 })).toBe(true)
-    expect(isDocument({ ...current, schemaVersion: 20 as unknown as 19 })).toBe(false)
+    expect(isDocument({ ...current, schemaVersion: 16 as unknown as typeof currentSchema })).toBe(true)
+    expect(isDocument({ ...current, schemaVersion: 17 as unknown as typeof currentSchema })).toBe(true)
+    expect(isDocument({ ...current, schemaVersion: 21 as unknown as typeof currentSchema })).toBe(false)
+  })
+
+  it('policies.ts 的当前版本必须落在闭集里（升了版本却没加集合，这条红）', () => {
+    expect(dailyBriefingDocumentSchemas).toContain(dailyBriefingPolicy.schemaVersion)
+    expect(dailyBriefingPolicyVersions).toContain(dailyBriefingPolicy.policyVersion)
   })
 
   it('carries the news-source list a schema-15 edition froze, and refuses an unknown state', () => {
