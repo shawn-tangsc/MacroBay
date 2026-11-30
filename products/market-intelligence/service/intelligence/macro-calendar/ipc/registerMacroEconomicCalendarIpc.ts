@@ -157,6 +157,10 @@ export function registerMacroEconomicCalendarIpc(
         let reason: 'unavailable' | 'invalid-page' | 'threw' = 'unavailable'
         let failureCode: string | undefined
         let standardState: string | undefined
+        let mismatch: 'month' | 'locale' | 'asOf' | 'shape' | undefined
+        let payloadMonth: string | undefined
+        let payloadLocale: string | undefined
+        let pageLocale: string | undefined
         try {
           const standard = await standardMonth.queryMonth(payload)
           standardState = (standard as { state?: string }).state
@@ -171,6 +175,19 @@ export function registerMacroEconomicCalendarIpc(
           } else if (!isMarketCalendarQuery(payload) || !isMarketCalendarPage(standard, payload)) {
             reason = 'invalid-page'
             failureCode = (standard as { failureCode?: string }).failureCode
+            /**
+             * **页与请求哪一个字段不匹配**（只记结构，不记内容）：`月页 available 却整页判非法`
+             * 已经排除了读不到与抛错，剩下就是这一组硬比较或形状。记下 name 与两边的写法，
+             * 下一次日志直接指到那一条，不用再让用户重启猜。
+             */
+            const page = standard as { month?: unknown; locale?: unknown; asOf?: unknown }
+            const request = payload as { month?: unknown; locale?: unknown; asOf?: unknown }
+            mismatch = page.month !== request.month ? 'month'
+              : page.locale !== request.locale ? 'locale'
+                : page.asOf !== request.asOf ? 'asOf' : 'shape'
+            payloadMonth = typeof request.month === 'string' ? request.month : undefined
+            payloadLocale = typeof request.locale === 'string' ? request.locale : undefined
+            pageLocale = typeof page.locale === 'string' ? page.locale : undefined
           } else return standard
         } catch {
           reason = 'threw'
@@ -178,7 +195,11 @@ export function registerMacroEconomicCalendarIpc(
         log?.('warn', 'macro-calendar.month-read-fallback', {
           month: (payload as { month?: unknown }).month, reason,
           ...(failureCode === undefined ? {} : { failureCode }),
-          ...(standardState === undefined ? {} : { standardState })
+          ...(standardState === undefined ? {} : { standardState }),
+          ...(mismatch === undefined ? {} : { mismatch }),
+          ...(payloadMonth === undefined ? {} : { payloadMonth }),
+          ...(payloadLocale === undefined ? {} : { payloadLocale }),
+          ...(pageLocale === undefined ? {} : { pageLocale })
         })
       }
       if (isMarketCalendarQuery(payload) && market) {
