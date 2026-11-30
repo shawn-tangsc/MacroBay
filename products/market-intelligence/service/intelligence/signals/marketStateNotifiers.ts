@@ -170,6 +170,49 @@ async function submitAll(
   return sent
 }
 
+export type MarketStateNotificationInput = Readonly<{
+  /** 这一拍判据产出的腿状态变化（`judgeMarketStateLegRecovery().changes`）。 */
+  legChanges: readonly MarketStateLegChange[]
+  /** 这一拍的相对强弱交叉（`relativeStrengthCrossovers` 的记录）。 */
+  crossings: readonly RelativeStrengthCrossover[]
+  submit?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
+  seen?: Map<string, number>
+  trace?: (line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void
+}>
+
+export type MarketStateNotificationOutcome = Readonly<{ legStatuses: number; rotations: number }>
+
+/**
+ * **产出口那一次 submit**：判据算完之后调用一次，两条通知都从这里出去。
+ *
+ * 为什么需要这一层：`legStatusNotifications` / `rotationNotifications` 收的是一条**已经算好的记录**，
+ * 它们不是 `ModuleSignalProducer`（那个口只吃 `query({asOf}) → SignalWithWindow[]`），所以塞不进
+ * `attachModuleSignals` 的生产列表——那里类型就不对，也不会有任何东西调它们。缺的从来不是生产者，
+ * 是**没人调用生产者**。
+ *
+ * 这里只做三件事：把判据的产出搬给构造器、交给提交口、把两条的条数报回去。**不判任何阈值**：
+ * 腿状态与换人的判据各只有一份，都在各自的规则文件里。
+ *
+ * 幂等靠两层：进程内的 `seen`（同一批喂两遍只提交一次）与平台去重键（跨进程、跨重启）。
+ */
+export async function submitMarketStateNotifications(
+  input: MarketStateNotificationInput
+): Promise<MarketStateNotificationOutcome> {
+  const legStatuses = await notifyMarketStateLegStatuses(
+    input.submit,
+    legStatusNotifications({ changes: input.legChanges }),
+    input.seen,
+    input.trace
+  )
+  const rotations = await notifyRelativeStrengthRotations(
+    input.submit,
+    rotationNotifications(input.crossings),
+    input.seen,
+    input.trace
+  )
+  return { legStatuses, rotations }
+}
+
 /** 本进程里已经说过的（键相同就不再重复提交）；跨进程由平台去重键兜住。 */
 const submittedMemoryMs = 2 * 24 * 60 * 60 * 1_000
 

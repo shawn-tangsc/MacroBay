@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
+
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import type { MarketStateLegChange } from './marketStateLegRecovery'
 import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
@@ -8,7 +10,8 @@ import {
   buildRotationRequest,
   legStatusNotifications,
   notifyMarketStateLegStatuses,
-  rotationNotifications
+  rotationNotifications,
+  submitMarketStateNotifications
 } from './marketStateNotifiers'
 
 /**
@@ -84,7 +87,7 @@ describe('leg status notifications', () => {
   })
 
   it('does not submit the same state twice even if the caller repeats it', async () => {
-    const submit = vi.fn(async () => ({ outcome: 'planned' } as never))
+    const submit = submitMock()
     const seen = new Map<string, number>()
     const notifications = legStatusNotifications({ changes: [change()] })
     await notifyMarketStateLegStatuses(submit, notifications, seen)
@@ -118,5 +121,45 @@ describe('relative-strength rotation notifications', () => {
     // 判据没给全两个收益：正文里那两个数就没有出处，不发。
     const [notification] = rotationNotifications([crossover({ returns: { btc: 1.5 } })])
     expect(buildRotationRequest(notification!)).toBeUndefined()
+  })
+})
+
+/** 提交口的类型就是契约那个类型：用 `vi.fn` 的泛型钉住，别让用例自己编一个形状。 */
+const submitMock = () => vi.fn<(request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>>(
+  async () => ({ kind: 'accepted', recordId: 'notification-1', levels: ['center'], suppressedLevels: [] })
+)
+
+describe('submitMarketStateNotifications (产出口那一次 submit)', () => {
+  it('submits every leg change and every rotation from one call', async () => {
+    const submit = submitMock()
+    const outcome = await submitMarketStateNotifications({
+      submit,
+      legChanges: [change({ leg: 'btc', kind: 'lost', reason: 'gap' })],
+      crossings: [crossover()]
+    })
+    expect(outcome).toEqual({ legStatuses: 1, rotations: 1 })
+    // 去重变量是联合类型：只有模板那一支带 `vars`，这里按它取。
+    const keys = submit.mock.calls.map(call => {
+      const vars = call[0].dedupeVars
+      return JSON.stringify('vars' in vars ? vars.vars : {})
+    })
+    expect(keys).toContain(JSON.stringify({ leg: 'BTC', variant: 'legGap', sinceBucket: BUCKET }))
+    expect(keys).toContain(JSON.stringify({ a: 'BTC', b: 'XAU', bucket: BUCKET }))
+  })
+
+  it('submits the same batch only once when it is fed twice', async () => {
+    const submit = submitMock()
+    const seen = new Map<string, number>()
+    const batch = { submit, seen, legChanges: [change()], crossings: [crossover()] }
+    await submitMarketStateNotifications(batch)
+    await submitMarketStateNotifications(batch)
+    expect(submit).toHaveBeenCalledTimes(2)
+  })
+
+  it('says nothing when the judgment produced nothing', async () => {
+    const submit = submitMock()
+    await expect(submitMarketStateNotifications({ submit, legChanges: [], crossings: [] }))
+      .resolves.toEqual({ legStatuses: 0, rotations: 0 })
+    expect(submit).not.toHaveBeenCalled()
   })
 })
