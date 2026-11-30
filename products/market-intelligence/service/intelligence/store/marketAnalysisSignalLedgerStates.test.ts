@@ -62,7 +62,7 @@ describe('the run id write-back', () => {
     repository.appendSnapshot(stored)
     repository.enqueueRun({
       id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: group.id, snapshotId: stored.id, snapshotHash: stored.snapshotHash,
-      analysisPhase: 'correction', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: 'idem-1',
+      moduleId: 'open-interest', analysisPhase: 'correction', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: 'idem-1',
       status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: 'p', modelId: 'm',
       policyVersion: 'policy', promptVersion: 'prompt', skillVersion: 'skill', outputSchemaVersion: 1,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,
@@ -79,7 +79,7 @@ describe('the run id write-back', () => {
     repository.appendSnapshot(stored)
     const enqueue = (id: string, queuedAt: string) => repository.enqueueRun({
       id, schemaVersion: 1, analysisKind: 'market', eventGroupId: group.id, snapshotId: stored.id, snapshotHash: stored.snapshotHash,
-      analysisPhase: 'correction', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: `idem-${id}`,
+      moduleId: 'open-interest', analysisPhase: 'correction', triggerKey: 'signal.open-interest.oi-liquidation-proxy', idempotencyKey: `idem-${id}`,
       status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: 'p', modelId: 'm',
       policyVersion: 'policy', promptVersion: 'prompt', skillVersion: 'skill', outputSchemaVersion: 1,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,
@@ -169,7 +169,7 @@ describe('one batch, several legs: the board reads the run that carried them', (
     repository.appendSnapshot(stored)
     repository.enqueueRun({
       id: 'mi-ar-batch', schemaVersion: 1, analysisKind: 'market', eventGroupId: batchGroup.id, snapshotId: stored.id, snapshotHash: stored.snapshotHash,
-      analysisPhase: 'correction', triggerKey: 'signal.market-state.sharp-move-nasdaq', idempotencyKey: 'idem-batch',
+      moduleId: 'market-state', analysisPhase: 'correction', triggerKey: 'signal.market-state.sharp-move-nasdaq', idempotencyKey: 'idem-batch',
       status: 'queued', attempt: 1, retryOfRunId: null, modelProviderId: 'p', modelId: 'm',
       policyVersion: 'policy', promptVersion: 'prompt', skillVersion: 'skill', outputSchemaVersion: 1,
       jobRunId: null, traceId: null, failureCode: null, failureDetailCode: null, validationMode: null,

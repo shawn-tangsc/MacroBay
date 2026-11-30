@@ -47,6 +47,7 @@ import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
 import { isMarketAnalysisEnabled, isMarketAnalysisModelSet, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '../application/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
 import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
@@ -516,7 +517,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
 
   async function freezeSnapshot(payload: unknown): Promise<Record<string, unknown> | void> {
-    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind }
+    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId }
     // R39：带「新闻触发指针」的冻结作业只允许来自手动按条解读（它显式带 `analysisKind:'news'`）。
     // 旧队列里由自动评分排下的这类作业没有类别，到这里直接止步，不产出市场运行。
     if (value.triggeredItemId !== undefined && value.analysisKind !== 'news') return { eventGroupId: value.eventGroupId }
@@ -565,6 +566,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       // 冻结载荷是跨重启的：R39 之前排上的那次不带类别，而那时所有冻结都归市场线。
       // 现在每个入队点都显式给类别；这里的回退只兜升级瞬间还在队列里的旧载荷。
       analysisKind: value.analysisKind ?? 'market',
+      // 只有信号触发的载荷带模块段；盘口、手动、日历、条目这四条路径不给，运行行写 null。
+      moduleId: value.moduleId ?? null,
       eventGroupId: value.eventGroupId, snapshotId: snapshot.id, snapshotHash: snapshot.snapshotHash,
       analysisPhase: value.analysisPhase, triggerKey: value.triggerKey, model,
       // Decided here, with the snapshot in hand: no change record / cut facts / degraded subject are

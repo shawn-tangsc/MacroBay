@@ -12,6 +12,9 @@ import {
   mostSevereSkippedEvidence, parseSignalEvidence, signalEvidenceJson
 } from '../../../contracts/moduleSignalEvidence'
 import {
+  ANALYSIS_MODULE_ID_MISMATCH_ERROR, signalModuleIdOfTriggerKey, type ModuleSignalModuleId
+} from '../../../contracts/moduleSignal'
+import {
   ANALYSIS_KIND_INVALID_ERROR, ANALYSIS_KIND_MISSING_ERROR, analysisKindOf, isAnalysisKind, type AnalysisKind
 } from '../../../contracts/analysisKinds'
 import { buildAnalysisSnapshotHash, snapshotHashInput } from '../analysis/analysisHash'
@@ -67,6 +70,11 @@ export function validateRun(value: AnalysisRun): void {
   // 缺失与非法分开报：前者是「没传」，后者是「传错了」。
   if (value.analysisKind === undefined || value.analysisKind === null) throw new Error(ANALYSIS_KIND_MISSING_ERROR)
   if (!isAnalysisKind(value.analysisKind)) throw new Error(ANALYSIS_KIND_INVALID_ERROR)
+  // 防分叉（R44）：键里写着 `signal.<模块>.<规则>`，行上却写着另一个模块（或一个都没有）——
+  // 同一件事的两份归属互相矛盾，徽记只能按错的那一份画。写入当场拒绝，不做「以键为准」的修补：
+  // 那会把一次拼错变成一条看不出错的行。
+  const keyedModule = signalModuleIdOfTriggerKey(value.triggerKey)
+  if (keyedModule !== undefined && value.moduleId !== keyedModule) throw new Error(ANALYSIS_MODULE_ID_MISMATCH_ERROR)
 }
 
 /**
@@ -108,7 +116,12 @@ export function fromEventGroup(row: StoredRow): EventGroup { return { id: String
 export function fromSnapshot(row: StoredRow): EvidenceSnapshot { return { id: String(row.id), schemaVersion: Number(row.schema_version) as 1 | 2 | 3, eventGroupId: String(row.event_group_id), asOf: String(row.as_of), dataCutoff: String(row.data_cutoff), snapshotHash: String(row.snapshot_hash), profileId: 'crypto-market-analysis-v1', facts: JSON.parse(String(row.facts_json)), missingDomains: JSON.parse(String(row.missing_domains_json)), caveats: JSON.parse(String(row.caveats_json)), evidenceRefs: JSON.parse(String(row.evidence_refs_json)), sourceHealth: JSON.parse(String(row.source_health_json)), createdAt: String(row.created_at), policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1', ...(row.trigger_json ? { trigger: JSON.parse(String(row.trigger_json)) as SnapshotTrigger } : {}) } }
 export function fromRun(row: StoredRow): AnalysisRun {
   // 读侧唯一的 `null → market` 兜底：旧行、旧归档、回退后旧版写入的行都在这里归口。
-  return { id: String(row.id), schemaVersion: Number(row.schema_version) as 1, analysisKind: analysisKindOf(row), eventGroupId: String(row.event_group_id), snapshotId: String(row.snapshot_id), snapshotHash: String(row.snapshot_hash), analysisPhase: row.analysis_phase as AnalysisRun['analysisPhase'], triggerKey: String(row.trigger_key), idempotencyKey: String(row.idempotency_key), status: row.status as AnalysisRun['status'], attempt: Number(row.attempt), retryOfRunId: row.retry_of_run_id as string | null, modelProviderId: row.model_provider_id as string | null, modelId: row.model_id as string | null, policyVersion: String(row.policy_version), promptVersion: String(row.prompt_version), skillVersion: String(row.skill_version), outputSchemaVersion: Number(row.output_schema_version) as 1 | 2, jobRunId: row.job_run_id as string | null, traceId: row.trace_id as string | null, failureCode: row.failure_code as string | null, failureDetailCode: row.failure_detail_code as string | null, validationMode: (row.validation_mode as AnalysisRun['validationMode']) ?? null, ...(row.notification_episode_run_id ? { notificationEpisodeRunId: row.notification_episode_run_id as string } : {}), ...(row.retry_used_at ? { retryUsedAt: String(row.retry_used_at) } : {}), ...(row.retry_result ? { retryResult: row.retry_result as AnalysisRun['retryResult'] } : {}), queuedAt: String(row.queued_at), startedAt: row.started_at as string | null, completedAt: row.completed_at as string | null }
+  // `moduleId` 的三态也在这里成形：列不存在＝absent（字段不出现，旧行确实不知道）；列在而值是
+  // null＝新行没有模块归属。两者不能互换，回填会把「不知道」伪装成「确认没有」。
+  const moduleId = Object.prototype.hasOwnProperty.call(row, 'module_id')
+    ? { moduleId: row.module_id as ModuleSignalModuleId | null }
+    : {}
+  return { id: String(row.id), schemaVersion: Number(row.schema_version) as 1, analysisKind: analysisKindOf(row), ...moduleId, eventGroupId: String(row.event_group_id), snapshotId: String(row.snapshot_id), snapshotHash: String(row.snapshot_hash), analysisPhase: row.analysis_phase as AnalysisRun['analysisPhase'], triggerKey: String(row.trigger_key), idempotencyKey: String(row.idempotency_key), status: row.status as AnalysisRun['status'], attempt: Number(row.attempt), retryOfRunId: row.retry_of_run_id as string | null, modelProviderId: row.model_provider_id as string | null, modelId: row.model_id as string | null, policyVersion: String(row.policy_version), promptVersion: String(row.prompt_version), skillVersion: String(row.skill_version), outputSchemaVersion: Number(row.output_schema_version) as 1 | 2, jobRunId: row.job_run_id as string | null, traceId: row.trace_id as string | null, failureCode: row.failure_code as string | null, failureDetailCode: row.failure_detail_code as string | null, validationMode: (row.validation_mode as AnalysisRun['validationMode']) ?? null, ...(row.notification_episode_run_id ? { notificationEpisodeRunId: row.notification_episode_run_id as string } : {}), ...(row.retry_used_at ? { retryUsedAt: String(row.retry_used_at) } : {}), ...(row.retry_result ? { retryResult: row.retry_result as AnalysisRun['retryResult'] } : {}), queuedAt: String(row.queued_at), startedAt: row.started_at as string | null, completedAt: row.completed_at as string | null }
 }
 export function fromTimeline(row: StoredRow): TimelineEntry { return { id: String(row.id), schemaVersion: Number(row.schema_version) as 1, eventGroupId: String(row.event_group_id), analysisRunId: row.analysis_run_id as string | null, kind: row.kind as TimelineEntry['kind'], status: row.status as TimelineEntry['status'], occurredAt: String(row.occurred_at), summaryRef: row.summary_ref as string | null, safeTitle: String(row.safe_title), safeExcerpt: row.safe_excerpt as string | null, direction: (row.direction as TimelineEntry['direction']) ?? null, version: Number(row.version) } }
 export function fromLedger(row: StoredRow): PredictionLedgerEntry { return { predictionId: String(row.prediction_id), schemaVersion: 1, asset: row.asset as PredictionLedgerEntry['asset'], horizonStart: String(row.horizon_start), horizonEnd: String(row.horizon_end), predicate: row.predicate === null ? null : String(row.predicate), conditionCount: Number(row.condition_count), status: row.status as AnalysisPredictionStatus, reasonCode: String(row.reason_code), ruleVersion: row.rule_version as PredictionLedgerEntry['ruleVersion'], evidenceRefs: JSON.parse(String(row.evidence_refs_json)) as string[], evidenceRefCount: Number(row.evidence_ref_count), predictionCreatedAt: String(row.prediction_created_at), evaluatedAt: String(row.evaluated_at) } }

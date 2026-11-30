@@ -270,6 +270,27 @@ export function signalTriggerKey(moduleId: ModuleSignalModuleId, ruleId: string)
 }
 
 /**
+ * 键里的模块段，反向读同一份闭集。
+ *
+ * 只认 `signal.<ModuleSignalModuleId>.*`：第二段不在九模块闭集里时回答 `undefined`——那不是一个
+ * 模块触发键，读的人不该据此断言什么。`signalTriggerKey` 是唯一的写入方，这里是唯一把它读回来的
+ * 地方，两边共用 `moduleSignalPolicy.modules`，没有第二份模块名单。
+ */
+export function signalModuleIdOfTriggerKey(triggerKey: string): ModuleSignalModuleId | undefined {
+  const [family, moduleId] = triggerKey.split('.')
+  if (family !== 'signal' || moduleId === undefined) return undefined
+  return moduleSignalPolicy.modules.includes(moduleId as ModuleSignalModuleId) ? moduleId as ModuleSignalModuleId : undefined
+}
+
+/**
+ * 运行行上的模块与触发键里的模块段分叉时的内部错误串。
+ *
+ * 不进读者可见的错误码表：这不是一次可以重试的失败，而是「同一件事写了两份互相矛盾的归属」。
+ * 写侧当场拒绝，让那一次写入失败、留下可查的堆栈，比让徽记按错误的那一份画出来好。
+ */
+export const ANALYSIS_MODULE_ID_MISMATCH_ERROR = 'analysis-module-id-mismatch'
+
+/**
  * Whether a window's data is complete.
  *
  * The one place the "two numbers instead of a boolean" decision lives: a caller passes the signal's

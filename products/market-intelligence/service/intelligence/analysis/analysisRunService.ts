@@ -1,5 +1,6 @@
 import type { AnalysisRun, AnalysisPhase, EventGroup, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { buildAnalysisIdempotencyKey } from './analysisHash'
 import { lineFor } from './analysisLineRegistry'
 import { ANALYSIS_RUN_INTERRUPTED, isStalledAnalysisRun } from './analysisRunStaleness'
@@ -44,6 +45,11 @@ export type AnalysisRunModelRef = Readonly<{ providerId: string; modelId: string
 export type AnalysisRunEnqueueInput = Readonly<{
   /** 这条运行属于哪条解析线。由调用方指定——`news` 只从按条解读入口进来。 */
   analysisKind: AnalysisKind
+  /**
+   * 模块信号触发时是那一批信号的模块；其余触发（盘口、手动、日历、条目）显式给 `null`。
+   * 省略等价于 `null`：入队是唯一的运行创建口，冻结载荷没有模块段就是没有归属。
+   */
+  moduleId?: ModuleSignalModuleId | null
   eventGroupId: string
   snapshotId: string
   snapshotHash: string
@@ -78,7 +84,10 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
     // 提示词/技能/输出契约的版本是线的事实：运行行必须写「哪条线的第几版」，不能写全局常量。
     const line = lineFor(input.analysisKind)
     const run: AnalysisRun = {
-      id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind, eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
+      id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind,
+      // 每次入队都写这一项：值或 `null`，不留给读侧去猜「没写」和「没有」。
+      moduleId: input.moduleId ?? null,
+      eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
       snapshotHash: input.snapshotHash, analysisPhase: input.analysisPhase, triggerKey: input.triggerKey,
       idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: 1, retryOfRunId: null,
       modelProviderId: input.model?.providerId ?? null, modelId: input.model?.modelId ?? null, policyVersion: analysisRunPolicy.version,

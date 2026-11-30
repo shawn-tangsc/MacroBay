@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisRun, EvidenceSnapshot, EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { signalModuleIdOfTriggerKey } from '../../../contracts/moduleSignal'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
 
@@ -35,6 +36,7 @@ function snapshot(id: string, eventGroupId: string): EvidenceSnapshot {
 function run(id: string, eventGroupId: string, snapshotId: string, triggerKey = 'signal.open-interest.oi-liquidation-proxy'): AnalysisRun {
   return {
     id, schemaVersion: 1, analysisKind: 'market', eventGroupId, snapshotId, snapshotHash: snapshot('mi-es-retry', eventGroupId).snapshotHash,
+    moduleId: signalModuleIdOfTriggerKey(triggerKey) ?? null,
     analysisPhase: 'initial', triggerKey, idempotencyKey: `key-${id}`, status: 'queued', attempt: 1,
     retryOfRunId: null, modelProviderId: 'provider', modelId: 'model', policyVersion: 'policy.v1',
     promptVersion: 'prompt.v1', skillVersion: 'skill.v1', outputSchemaVersion: 1, jobRunId: null, traceId: null,

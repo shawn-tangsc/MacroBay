@@ -21,6 +21,15 @@ export type {
   EvidenceSnapshot,
 } from './marketAnalysisEvidenceContracts'
 
+/** Re-exported so the original path keeps working; the run shape lives in its own file. */
+export type {
+  AnalysisPhase,
+  AnalysisRetryResult,
+  AnalysisRun,
+  AnalysisRunStatus,
+  AnalysisValidationMode,
+} from './marketAnalysisRunContracts'
+
 export const MARKET_ANALYSIS_CONTRACT_POLICY = Object.freeze({
   /**
    * 3：快照可以带触发指针 `trigger`（R37）。旧版本照旧有效——字段可选，读取端接受 1–3；
@@ -288,8 +297,6 @@ export type MarketAnalysisContextResult =
 export type AnalysisDomain = 'macro' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
 export type EventGroupStatus = 'open' | 'monitoring' | 'closed' | 'superseded'
 export type EventGroupType = 'macro' | 'market-reaction' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
-export type AnalysisPhase = 'initial' | 'review' | 'correction'
-export type AnalysisRunStatus = 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded'
 export type AnalysisFreshness = 'fresh' | 'stale' | 'missing' | 'unavailable' | 'closed'
 export type AnalysisComparability = 'comparable' | 'proxy' | 'not-comparable'
 export type AnalysisScenarioHorizon = '0-15m' | '15m-2h' | '2h-24h' | '1d-3d'
@@ -340,69 +347,6 @@ export type EventGroup = Readonly<{
 }>
 
 
-/**
- * Which criterion the trigger-focus rule used on this run (`missing-trigger-focus`).
- *
- * A pass rate that mixes these is not comparable: the degraded form only checks the citation, and
- * a run where the rule never executed has no verdict at all. Passing runs still carry the mode,
- * because the denominator needs to know which standard they were held to.
- */
-export type AnalysisValidationMode =
-  | 'strict'
-  | 'reference-only'
-  | 'not-applicable:no-change'
-  | 'not-applicable:truncated'
-  | 'not-applicable:empty-set'
-
-/**
- * How a claimed transport retry ended. `cancelled` is a real outcome, not a missing one: the claim
- * already spent the day's chance, and leaving the result empty would make the quota look free.
- */
-export type AnalysisRetryResult = 'succeeded' | 'failed' | 'cancelled'
-
-export type AnalysisRun = Readonly<{
-  id: string
-  schemaVersion: 1
-  /**
-   * 这条运行属于哪条解析线（R39）。写入必填；旧行由存储层读成 `market`，
-   * 新写入缺这一项会被 `validateRun` 拒绝——默认值只给历史数据兜底。
-   */
-  analysisKind: AnalysisKind
-  eventGroupId: string
-  snapshotId: string
-  snapshotHash: string
-  analysisPhase: AnalysisPhase
-  triggerKey: string
-  idempotencyKey: string
-  status: AnalysisRunStatus
-  attempt: number
-  retryOfRunId: string | null
-  modelProviderId: string | null
-  modelId: string | null
-  policyVersion: string
-  promptVersion: string
-  skillVersion: string
-  outputSchemaVersion: 1 | 2 | 3
-  jobRunId: string | null
-  traceId: string | null
-  failureCode: string | null
-  failureDetailCode: string | null
-  /** Set at freeze time, before the model runs; null for runs written before this column existed. */
-  validationMode: AnalysisValidationMode | null
-  /** The run that opened the failure episode this run belongs to; null while it has not failed. */
-  notificationEpisodeRunId?: string | null
-  /**
-   * When this run's one transport retry was **claimed**, in UTC — written before the second call so a
-   * crash in between still spends the day's one chance. Absent for runs that never retried, including
-   * every run written before the column existed.
-   */
-  retryUsedAt?: string | null
-  /** How the retry ended; filled after it finishes. Absent while unclaimed or still in flight. */
-  retryResult?: AnalysisRetryResult | null
-  queuedAt: string
-  startedAt: string | null
-  completedAt: string | null
-}>
 
 /**
  * The conclusion of one analysis, as data rather than as prose carrying machine markers.

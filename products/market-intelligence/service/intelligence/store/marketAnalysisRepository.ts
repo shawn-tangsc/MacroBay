@@ -39,7 +39,7 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 3
+const MARKET_ANALYSIS_SCHEMA_VERSION = 4
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
@@ -133,9 +133,11 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       if (existing) return { created: false, run: fromRun(existing) }
       const snapshot = sqlite.database.prepare('select event_group_id, snapshot_hash from mi_analysis_snapshots where id=?').get(value.snapshotId) as Row | undefined
       if (!exists(sqlite, 'mi_analysis_event_groups', value.eventGroupId) || !snapshot || snapshot.event_group_id !== value.eventGroupId || snapshot.snapshot_hash !== value.snapshotHash) throw new Error('analysis-reference-not-found')
-      sqlite.database.prepare(`insert into mi_analysis_runs (id,schema_version,analysis_kind,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,retry_of_run_id,model_provider_id,model_id,policy_version,prompt_version,skill_version,output_schema_version,job_run_id,trace_id,failure_code,failure_detail_code,validation_mode,queued_at,started_at,completed_at)
-        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
-      return { created: true, run: value }
+      sqlite.database.prepare(`insert into mi_analysis_runs (id,schema_version,analysis_kind,module_id,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,retry_of_run_id,model_provider_id,model_id,policy_version,prompt_version,skill_version,output_schema_version,job_run_id,trace_id,failure_code,failure_detail_code,validation_mode,queued_at,started_at,completed_at)
+        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.moduleId ?? null, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
+      // 返回的就是落库的那一行：写侧把缺席归一成 null，回给调用方的对象不能还是缺席——
+      // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
+      return { created: true, run: { ...value, moduleId: value.moduleId ?? null } }
     },
     getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun(row) : undefined },
     listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map(fromRun) },

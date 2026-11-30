@@ -159,6 +159,8 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         // `analysisPhase: 'correction'`：信号是对已有判断的修正，不是首篇。
         payload: {
           analysisKind: 'market',
+          // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
+          moduleId: primary.signal.moduleId,
           eventGroupId: group.id,
           triggerKey,
           analysisPhase: 'correction',
