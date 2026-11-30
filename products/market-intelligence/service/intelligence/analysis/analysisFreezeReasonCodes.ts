@@ -1,0 +1,27 @@
+/**
+ * 账本行「为什么没跑成」的那两个原因码。
+ *
+ * 单独一份的理由是体积门禁：仓库文件已经顶到 500 行，而这两个常量是**契约**而不是存储实现——
+ * 入队方写、冻结作业写、sweep 写、界面读，谁都不该为了拿一个字符串去依赖仓库模块。
+ *
+ * 两者必须分开，不许合并成一句「没跑成」：
+ * - `signal-freeze-unavailable`：**没排上队**。一次模型调用都没花，所以这一桶允许重试一次。
+ * - `signal-freeze-job-failed`：**排上了、作业执行失败**。2026-11-30 那次冻结作业一进门就被
+ *   载荷白名单拒掉，账本行却永远停在 `queued`——界面既没有结论也没有失败，谁也不知道它没在跑。
+ *   这一桶不该再自动重跑。
+ */
+
+/**
+ * The one attempt a signal may retry.
+ *
+ * Enqueue failure is the only refusal that never spent a model call, so it is the only row a retry
+ * may re-open. The pair lives here because the receiver reads it instead of keeping a second copy
+ * of the string.
+ */
+export const signalTriggerRetryPolicy = Object.freeze({
+  decision: 'skipped' as const,
+  reasonCode: 'signal-freeze-unavailable' as const
+})
+
+/** 冻结**作业**死了（不是入队失败）时账本行翻成 skipped 用的原因码。 */
+export const signalFreezeJobFailedReasonCode = 'signal-freeze-job-failed' as const

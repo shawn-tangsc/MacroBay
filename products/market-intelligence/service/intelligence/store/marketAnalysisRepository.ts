@@ -44,17 +44,10 @@ const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
 
-/**
- * The one attempt a signal may retry.
- *
- * Enqueue failure is the only refusal that never spent a model call, so it is the only row a retry
- * may re-open. The pair lives here because the repository enforces it; the receiver reads it instead
- * of keeping a second copy of the string.
- */
-export const signalTriggerRetryPolicy = Object.freeze({
-  decision: 'skipped' as const,
-  reasonCode: 'signal-freeze-unavailable' as const
-})
+// 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
+// 这里保留同名再导出，调用方一个都不用改。
+import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+export { signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'products/market-intelligence/service/intelligence/store',

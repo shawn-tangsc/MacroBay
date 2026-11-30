@@ -306,9 +306,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         jobLog = undefined
       }
     },
-    freezeSnapshot: async (payload) => {
+    freezeSnapshot: async (payload, context) => {
       if (!await isEnabled()) return
-      return freezeSnapshot(payload)
+      return freezeSnapshot(payload, context)
     },
     runAnalysis: async (payload, context) => runAnalysis(payload, context),
     // The job run id only exists once the enqueue answers, so this is the write-back point rather
@@ -339,8 +339,17 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       })
     },
     // `isEnabled` 定义在这个对象之后：这里只传取值函数，调用时才读它。
+    // 冻结作业失败时立即把这批信号的账本行从 queued 翻走：作业默认只跑一次，这一次失败就是终态。
+    abandonSignalAttempt: ({ attemptLedgerId, reasonCode }) => {
+      repository.updateTriggerLedgerDecision(attemptLedgerId, 'skipped', reasonCode)
+    },
     ...createAnalysisRunHousekeeping({
       isEnabled: () => isEnabled(), runs, jobRuntime: input.jobRuntime,
+      // 「已排队」的行不许无声挂着：作业终态失败而账本还是 queued 的，由同一条钟收拾（见 sweep）。
+      ledger: {
+        get: (id) => repository.getTriggerLedgerRow(id),
+        skip: (id, reasonCode) => repository.updateTriggerLedgerDecision(id, 'skipped', reasonCode)
+      },
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
       ...(modelWiring ? modelWiring.housekeeping : {})
     })
@@ -516,7 +525,17 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   }
 
 
-  async function freezeSnapshot(payload: unknown): Promise<Record<string, unknown> | void> {
+  /**
+   * 冻结：先过意义闸门，再建上下文/快照，最后入队一次运行。
+   *
+   * 三段各写一条阶段日志（进作业的 `logs_json`）：主进程 console 不落文件，没有它就无法回答
+   * 「这次冻结卡在哪一步」——2026-12-01 那次跑了三分半、日志却只有 `[]`，正是因为一条都没有。
+   */
+  async function freezeSnapshot(payload: unknown, jobContext?: Readonly<{ log: (entry: { level: 'info' | 'warn' | 'error'; message: string; metadata?: Record<string, unknown> }) => Promise<void> }>): Promise<Record<string, unknown> | void> {
+    const stage = async (name: string, extra?: Record<string, unknown>): Promise<void> => {
+      if (!jobContext) return
+      await jobContext.log({ level: 'info', message: 'Market analysis freeze stage', metadata: { stage: name, ...extra } })
+    }
     const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string }
     // R39：带「新闻触发指针」的冻结作业只允许来自手动按条解读（它显式带 `analysisKind:'news'`）。
     // 旧队列里由自动评分排下的这类作业没有类别，到这里直接止步，不产出市场运行。
@@ -531,6 +550,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     if (gate.route && (gate.route.official.state === 'unavailable' || gate.route.provider.state === 'unavailable')) {
       console.log(formatCalendarReadDiagnostic(gate.route))
     }
+    await stage('gate', { decision: gate.decision, triggeredEvents: gate.triggeredEventKeys.size })
     if (gate.decision === 'skipped') return { eventGroupId: value.eventGroupId }
     // 日历发布的通知**不在这里**：它跟着采集走（`macroEventLandedNotifier`）。挂在分析闸门上，
     // 读者就会在「日历已刷新、分析没跑/被跳过」时什么也收不到——一件事发生了，不该由另一个开关
@@ -558,6 +578,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ...(previousSnapshot ? { previous: previousSnapshot } : {})
     })
     repository.appendSnapshot(snapshot)
+    await stage('snapshot', { hasTrigger: prepared.trigger !== undefined })
     // The run remembers the model it was queued for. Reading the setting here (not inside the
     // orchestrator) keeps "what was chosen" and "what was called" the same fact.
     const settings = await settingsService.getSettings()
@@ -582,6 +603,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     if (value.attemptLedgerId) {
       repository.linkTriggerLedgerRun({ id: value.attemptLedgerId, analysisRunId: result.run.id, snapshotHash: snapshot.snapshotHash })
     }
+    await stage('run-enqueued', { analysisRunId: result.run.id })
     return {
       eventGroupId: value.eventGroupId, analysisRunId: result.run.id,
       // Carried to the run job so the prompt can say what triggered this analysis.

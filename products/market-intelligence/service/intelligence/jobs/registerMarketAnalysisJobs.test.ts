@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { JobHandler, JobRuntime } from '@platform/jobs'
+import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
 import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 import { ANALYSIS_SESSION_SLOTS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB } from './marketAnalysisJobIds'
 import { marketAnalysisJobPolicy, registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
@@ -43,6 +43,82 @@ describe('registerMarketAnalysisJobs', () => {
     // attempts × per-attempt budget, not one attempt. Owned in two files, asserted here.
     expect(marketAnalysisJobPolicy.runTimeoutMs)
       .toBeGreaterThan(marketAnalysisInvocationPolicy.maxModelAttempts * marketAnalysisInvocationPolicy.modelTimeoutMs)
+  })
+
+  it('flips the attempt row when the freeze job dies instead of leaving it queued', async () => {
+    // 2026-11-30：冻结作业一进门被自己的载荷校验拒掉，账本行却停在 queued——界面没结论、没失败，
+    // 谁也不知道它没在跑。作业默认只跑一次，所以这一次失败就是终态，当场回写。
+    const handlers = new Map<string, JobHandler>()
+    const abandonSignalAttempt = vi.fn()
+    const freezeSnapshot = vi.fn(async () => { throw new Error('analysis-invalid-job-payload') })
+    registerMarketAnalysisJobs({
+      registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler),
+      enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      setSchedule: vi.fn(),
+      removeSchedule: vi.fn()
+    } as unknown as JobRuntime, {
+      freezeSnapshot, abandonSignalAttempt, runAnalysis: vi.fn(), verifyPredictions: vi.fn(),
+      recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined)
+    })
+    const context = { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(), progress: vi.fn() }
+    await expect(handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({
+      analysisKind: 'market', moduleId: 'market-state', eventGroupId: 'mi-eg-1',
+      triggerKey: 'signal.market-state.sharp-move', analysisPhase: 'correction', asOf: '2026-11-30T15:14:33.000Z',
+      attemptLedgerId: 'mi-ledger-1'
+    }, context)).rejects.toThrow('analysis-invalid-job-payload')
+    expect(abandonSignalAttempt).toHaveBeenCalledWith({
+      attemptLedgerId: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed', detail: 'analysis-invalid-job-payload'
+    })
+  })
+
+  it('fails a freeze that outlives its in-process deadline, and leaves both the job and the ledger a trace', async () => {
+    // 2026-12-01：一次冻结跑了三分半，只有进程重启才把它判死；在这之前作业表里挂着一条 `running`，
+    // 读者只看得到「正在准备」。同一进程内的上限一到就必须终判，并写清卡在哪一步。
+    vi.useFakeTimers()
+    try {
+      const handlers = new Map<string, JobHandler>()
+      const abandonSignalAttempt = vi.fn()
+      // 永不 settle：模拟「卡在某个查询/锁上」的冻结。
+      const freezeSnapshot = vi.fn(() => new Promise<never>(() => {}))
+      registerMarketAnalysisJobs({
+        registerHandler: (id: string, handler: JobHandler) => handlers.set(id, handler),
+        enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
+        enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+        enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+        setSchedule: vi.fn(),
+        removeSchedule: vi.fn()
+      } as unknown as JobRuntime, {
+        freezeSnapshot: freezeSnapshot as unknown as (payload: unknown, context: JobContext) => Promise<void>,
+        abandonSignalAttempt, runAnalysis: vi.fn(), verifyPredictions: vi.fn(),
+        recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined)
+      })
+      const log = vi.fn(async () => undefined)
+      const pending = handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!({
+        analysisKind: 'market', moduleId: 'market-state', eventGroupId: 'mi-eg-1',
+        triggerKey: 'signal.market-state.sharp-move', analysisPhase: 'correction', asOf: '2026-11-30T15:14:33.000Z',
+        attemptLedgerId: 'mi-ledger-1'
+      }, { jobRunId: 'job-1', signal: new AbortController().signal, log, progress: vi.fn() })
+      await vi.advanceTimersByTimeAsync(marketAnalysisJobPolicy.freezeTimeoutMs + 1)
+      await expect(pending).rejects.toThrow(marketAnalysisJobPolicy.freezeTimeoutReasonCode)
+      // 账本行跟着收尾：这次「排上了、没跑成」，不许继续显示「已排队」。
+      expect(abandonSignalAttempt).toHaveBeenCalledWith({
+        attemptLedgerId: 'mi-ledger-1',
+        reasonCode: 'signal-freeze-job-failed',
+        detail: marketAnalysisJobPolicy.freezeTimeoutReasonCode
+      })
+      // 阶段日志：起点一条、失败一条，失败那条能回答「卡在哪一步」。
+      const entries = (log.mock.calls as unknown as Array<[{ message: string; metadata?: Record<string, unknown> }]>)
+        .map(call => call[0])
+      expect(entries.some(entry => entry.message === 'Freezing market analysis snapshot')).toBe(true)
+      const failure = entries.find(entry => entry.message === 'Market analysis freeze failed')
+      expect(failure?.metadata).toMatchObject({
+        stage: 'freeze', reason: marketAnalysisJobPolicy.freezeTimeoutReasonCode
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('freezes the verification watermark at execution, not registration', async () => {

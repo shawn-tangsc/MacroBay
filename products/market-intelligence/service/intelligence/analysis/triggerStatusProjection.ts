@@ -94,6 +94,8 @@ export const triggerStatusPolicy = Object.freeze({
     /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
     marketStateNoMatch: 'market-state-no-match',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
+    /** 排上了、冻结作业却失败：读者要看到的是「这次没跑成」，不是「已排队」。 */
+    signalFreezeJobFailed: 'signal-freeze-job-failed',
     /** 数据类：三日窗口中间断了一个交易日，规则没判——读者要等数据补齐或去看源。 */
     signalWindowNotConsecutive: 'signal-window-not-consecutive',
     /** 数据类：常态基线还不足 20 个交易日，倍数不可比。 */

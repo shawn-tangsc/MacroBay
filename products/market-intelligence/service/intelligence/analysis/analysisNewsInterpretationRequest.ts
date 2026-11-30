@@ -97,6 +97,8 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
     })
     if (outcome.state === 'enqueued') return { state: 'queued', itemId, ...(outcome.runId ? { runId: outcome.runId } : {}) }
     if (outcome.state === 'in-flight') return { state: 'in-flight', itemId, ...(outcome.runId ? { runId: outcome.runId } : {}) }
+    // 冻结还在跑：对按条解读同样是「在飞」——它没失败，只是没在观察窗里结束。
+    if (outcome.state === 'preparing') return { state: 'in-flight', itemId, ...(outcome.runId ? { runId: outcome.runId } : {}) }
     return failureFor(itemId, outcome.errorCode)
   }
 

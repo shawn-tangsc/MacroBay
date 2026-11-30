@@ -5,6 +5,7 @@ import {
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
+import { signalFreezeJobFailedReasonCode } from '../store/marketAnalysisRepository'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
@@ -19,6 +20,16 @@ export const marketAnalysisJobPolicy = Object.freeze({
   // contract rejection, and the job keeps a further 120s for reading the snapshot and
   // committing the summary. `registerMarketAnalysisJobs.test.ts` fails if the two ever invert.
   runTimeoutMs: 600_000,
+  /**
+   * 冻结作业的**同进程**上限。
+   *
+   * 冻结正常 2–4 秒；2026-12-01 有一次跑了三分半，最后是被进程重启收尸的——孤儿作业靠重启太晚，
+   * 读者在这段时间里只看得到「正在准备」。上限一到就判终态并留痕，别让作业表里挂着一条永远
+   * `running` 的行。取 2 分钟：比观测到的正常值高一个数量级，又短到读者还愿意等。
+   */
+  freezeTimeoutMs: 120_000,
+  /** 同进程超上限判死的具名原因（与「入队失败」「作业自身失败」都不同一件事）。 */
+  freezeTimeoutReasonCode: 'analysis-freeze-timed-out',
   runRetryPolicy: { maxAttempts: 3, backoff: 'exponential' as const, baseDelayMs: 5_000, maxDelayMs: 60_000 },
   /**
    * 收尸的节拍。运行作业自己的预算是 10 分钟，模型调用 240 秒一次；5 分钟一次清点既能在
@@ -38,6 +49,12 @@ type Dependencies = Readonly<{
   recoverRuns: Stage
   /** 把卡住的运行判成失败：重启对账只在启动时跑一次，这类要在运行中周期性收。 */
   sweepStalledRuns: Stage
+  /**
+   * 冻结作业失败时把这批信号的账本行从 `queued` 翻走。
+   *
+   * 没有它，作业死了账本还说「已排队」——界面没结论、没失败、没有任何一处说它没在跑。
+   */
+  abandonSignalAttempt?: (input: Readonly<{ attemptLedgerId: string; reasonCode: string; detail: string }>) => void
   runSessionSlots: (context: JobContext) => Promise<void>
   /**
    * Stores the job run id on the analysis run it executes.
@@ -77,7 +94,45 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
     if (ownsAttemptRow && typeof payload.attemptLedgerId !== 'string') {
       throw new Error('analysis-missing-attempt-ledger-row')
     }
-    const result = await deps.freezeSnapshot(payload, context)
+    let result: StageResult | void
+    // 阶段日志：冻结失败时读者只看到一句「没成」，日志里必须能回答「卡在哪一步」。
+    // 主进程的 console 不落文件（`app.log` 只有渲染层），所以走 `context.log` 进 `logs_json`。
+    const startedAt = Date.now()
+    await context.log({
+      level: 'info',
+      message: 'Freezing market analysis snapshot',
+      metadata: { stage: 'freeze', triggerKey: payload.triggerKey, analysisPhase: payload.analysisPhase }
+    })
+    try {
+      result = await withFreezeDeadline(
+        deps.freezeSnapshot(payload, context),
+        marketAnalysisJobPolicy.freezeTimeoutMs,
+        marketAnalysisJobPolicy.freezeTimeoutReasonCode
+      )
+    } catch (error) {
+      await context.log({
+        level: 'warn',
+        message: 'Market analysis freeze failed',
+        metadata: {
+          stage: 'freeze',
+          // 超上限时错误只有具名码；作业自身失败时是上游码或校验信息。
+          reason: error instanceof Error ? error.message : String(error),
+          elapsedMs: Date.now() - startedAt,
+          triggerKey: typeof payload.triggerKey === 'string' ? payload.triggerKey : null
+        }
+      })
+      // 账本行先写的「已排队」，作业在这里死了就不能继续挂着：翻成 skipped 并留具名原因。
+      // 冻结作业默认只跑一次（`DEFAULT_RETRY_POLICY.maxAttempts = 1`），所以这一次失败就是终态；
+      // 超时/进程消失这类连 catch 都到不了的，由周期 sweep 兜底。
+      if (ownsAttemptRow && typeof payload.attemptLedgerId === 'string') {
+        deps.abandonSignalAttempt?.({
+          attemptLedgerId: payload.attemptLedgerId,
+          reasonCode: signalFreezeJobFailedReasonCode,
+          detail: error instanceof Error ? error.message : 'analysis-freeze-job-failed'
+        })
+      }
+      throw error
+    }
     if (!result || typeof result.analysisRunId !== 'string') return
     if (typeof result.eventGroupId !== 'string') throw new Error('analysis-invalid-job-result')
     // Why this run happened travels with the run itself: the run job only receives
@@ -228,6 +283,29 @@ async function enqueue(jobRuntime: JobRuntime, handlerId: string, payload: Recor
  * reasons: recovery-created runs have none). The key set stays closed either way, so an
  * unknown key is still rejected rather than silently carried around.
  */
+/**
+ * 给冻结这一步一个**同进程**上限：到点就用具名原因失败，作业表里不再挂着永远 `running` 的行。
+ *
+ * 注意它做不到的事：`Promise.race` 不会取消正在进行的那份工作（`freezeSnapshot` 没吃 AbortSignal），
+ * 超时之后它可能仍在后台跑完并写库。这里只保证**作业行与账本行**按时收尾——读者看到的是
+ * 「这次没跑成」，而不是永远「正在准备」。
+ */
+async function withFreezeDeadline<T>(work: Promise<T>, timeoutMs: number, reasonCode: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error(reasonCode)), timeoutMs)
+        // 别让这个计时器单独拉住进程退出。
+        if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
+      })
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 function assertPayload(value: unknown, requiredStrings: readonly string[], optionalStrings: readonly string[] = []): asserts value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('analysis-invalid-job-payload')
   const payload = value as Record<string, unknown>
