@@ -1,0 +1,44 @@
+/*
+ * 十二枚徽记色 + 徽记尺寸：**唯一一处显式定义**（用户 2026-11-30 定，先例是 `cryptoDashboard.css` 的调色板）。
+ *
+ * 为什么不再沿用「指向图表调色板」：那套五色是为折线设计的，十二枚要复用就会出现
+ * `capital` 与 `funding-rate` 同 lime、`fear-greed` 与定时盘口同 `--info-mark`、
+ * `ust-rates` 与 lime 同族——同一屏里两个来源一个颜色，读者分不出是谁在说。
+ *
+ * 四对「形状相近、必须靠色相分开」的间隔：脉冲↔波浪 蓝/绿、柱状↔柱廊 琥珀/紫、
+ * 百分号↔仪表 品红/黄绿、时钟↔日历时钟 蓝/玫红。深浅两套都各自过非文字 3:1。
+ * `analysisPosterBadgeTokens.test.ts` 守「两套都有值」与「十二个值两两不相同」。
+ */
+.mi-analysis-timeline,
+.mi-analysis-conclusion-card,
+.mi-analysis-drawer {
+  --mi-badge-market-state: #38BDF8;
+  --mi-badge-news-sentiment: #A78BFA;
+  --mi-badge-macro-calendar: #FB7185;
+  --mi-badge-etf-flows: #FBBF24;
+  --mi-badge-open-interest: #818CF8;
+  --mi-badge-capital: #4ADE80;
+  --mi-badge-funding-rate: #E879F9;
+  --mi-badge-fear-greed: #A3E635;
+  --mi-badge-ust-rates: #C084FC;
+  --mi-badge-session: #4C8DFF;
+  --mi-badge-manual: #D8FF62;
+  --mi-badge-unknown: #8D95A3;
+  /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
+  --mi-badge-box: 22px;
+  --mi-badge-glyph: 15px;
+}
+:root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .mi-analysis-drawer) {
+  --mi-badge-market-state: #0369A1;
+  --mi-badge-news-sentiment: #6D28D9;
+  --mi-badge-macro-calendar: #BE123C;
+  --mi-badge-etf-flows: #B45309;
+  --mi-badge-open-interest: #4338CA;
+  --mi-badge-capital: #15803D;
+  --mi-badge-funding-rate: #A21CAF;
+  --mi-badge-fear-greed: #4D7C0F;
+  --mi-badge-ust-rates: #7E22CE;
+  --mi-badge-session: #2A6FD6;
+  --mi-badge-manual: #2F7D6A;
+  --mi-badge-unknown: #646C78;
+}

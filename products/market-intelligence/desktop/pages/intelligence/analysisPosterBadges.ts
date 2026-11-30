@@ -1,4 +1,7 @@
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+
+// 徽记色的唯一一处定义：这张表的 colorToken 全部落在这个文件里，组件里零色值。
+import './analysisPosterBadges.css'
 import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
 
 /**
@@ -46,10 +49,10 @@ export const analysisPosterModuleBadges = Object.freeze({
 
 export const analysisPosterNonModuleBadges = Object.freeze({
   // 盘口与读者重跑是「人/时钟」叫的，不是模块自己判出来的：方框区分。
-  scheduledOpen: { shape: 'square', emoji: '🐴', colorToken: '--info-mark' },
-  readerRerun: { shape: 'square', emoji: '🐔', colorToken: '--accent' },
+  scheduledOpen: { shape: 'square', emoji: '🐴', colorToken: '--mi-badge-session' },
+  readerRerun: { shape: 'square', emoji: '🐔', colorToken: '--mi-badge-manual' },
   // 判不出来源：虚线圈 + 牛（牛不能挨着会出方向的结论）。
-  unknown: { shape: 'dashed', emoji: '🐮', colorToken: '--muted' }
+  unknown: { shape: 'dashed', emoji: '🐮', colorToken: '--mi-badge-unknown' }
 } as const satisfies Record<AnalysisPosterNonModuleKey, AnalysisPosterBadge>)
 
 export type AnalysisPosterBadgeKey = keyof typeof analysisPosterModuleBadges | AnalysisPosterNonModuleKey
