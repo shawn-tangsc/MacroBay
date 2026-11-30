@@ -20,6 +20,14 @@ export type EnqueueAnalysisRunOutcome =
   | Readonly<{ state: 'enqueued'; runId?: string }>
   /** 同一组已有排队/运行中的冻结：没再排第二条，也没失败。 */
   | Readonly<{ state: 'in-flight'; runId?: string }>
+  /**
+   * 冻结作业已经排上、但**在观察窗里还没结束**：它不是失败，作业可能只是慢。
+   *
+   * 2026-12-01：读者点「立即分析」，冻结跑了三分半（最后是被进程重启判死的），45 秒观察窗先到，
+   * 旧代码在这里返回 `failed`，界面就说「重新分析请求未成功」——读者只能再点一次，而作业还活着。
+   * 「还在跑」必须是一档自己的结果，界面才能说「正在准备，不用再点」。
+   */
+  | Readonly<{ state: 'preparing'; runId?: string }>
   /** 冻结没跑成：`errorCode` 是作业的 `lastError`（上游码，由端点按闭集映射）。 */
   | Readonly<{ state: 'failed'; errorCode: string }>
 
@@ -69,8 +77,11 @@ export function createAnalysisRunEnqueuer(deps: Readonly<{
       })
       // Observe the freeze boundary so pre-run query/storage errors cannot masquerade as queued work.
       const terminal = await deps.jobRuntime.waitForRunTerminal(job.id, { timeoutMs: analysisRunEnqueuePolicy.freezeObservationTimeoutMs })
-      if (terminal.state !== 'terminal' || terminal.run.status !== 'completed') {
-        return { state: 'failed', errorCode: terminal.state === 'terminal' ? (terminal.run.lastError ?? 'analysis-initial-request-failed') : 'analysis-initial-request-failed' }
+      // 观察窗到点、作业还没终结（或运行时就已停机）：这是「还在跑」，不是「跑失败了」。
+      if (terminal.state !== 'terminal') return { state: 'preparing', runId: job.id }
+      if (terminal.run.status !== 'completed') {
+        // 作业真的终结在别的状态：把它的 `lastError` 原样交出去，由端点按闭集归一。
+        return { state: 'failed', errorCode: terminal.run.lastError ?? 'analysis-initial-request-failed' }
       }
       const runId = typeof terminal.run.result === 'object' && terminal.run.result !== null
         ? (terminal.run.result as { analysisRunId?: unknown }).analysisRunId

@@ -230,7 +230,11 @@ export type MarketAnalysisTimelineClient = Readonly<{
    * `itemId` 与 `eventGroupId` 二选一：前者是「这一条入队了」，后者是「这一组整体重跑入队了」
    * （模块信号与定时盘口建的组没有条目，按组冻结——两者都不许抹成空字符串糊过去）。
    */
-  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string) => Promise<{ state: 'queued'; itemId: string } | { state: 'queued'; eventGroupId: string } | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'failed' | 'already-available' }>
+  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string) => Promise<
+    | { state: 'queued'; itemId: string; preparing?: true }
+    | { state: 'queued'; eventGroupId: string; preparing?: true }
+    | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' }
+  >
   getLatestAttempt: () => Promise<MarketAnalysisAttempt | null>
   /**
    * 节点详情。成功/已发布的行有摘要；失败行只有运行那一半（`summary: null`）——

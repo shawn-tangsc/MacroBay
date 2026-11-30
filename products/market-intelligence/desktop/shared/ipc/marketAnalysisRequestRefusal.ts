@@ -6,7 +6,13 @@
  * `analysis-missing-evidence:news-trigger-evidence-missing`。
  */
 export type AnalysisRequestRefusal =
-  | 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'already-available' | 'failed'
+  | 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'already-available'
+  /**
+   * 内部校验没过（冻结载荷、快照形状、运行记录、模块归属）：重试通常没用，但读者要知道
+   * 「这不是网络或模型的问题」。原「表外码一律 `failed`」会让界面只剩「请稍后重试」。
+   */
+  | 'internal-failure'
+  | 'failed'
 
 export function describeRequestRefusal(error: unknown, path: string): AnalysisRequestRefusal {
   const message = error instanceof Error ? error.message : String(error)
@@ -23,6 +29,12 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
     console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'missing-evidence', message, path }))
     return 'insufficient-evidence'
   }
+  // 冻结链上的内部校验码：请求的形状没过检查，读者的动作不是「再点一次」。
+  if (message.includes('analysis-invalid-job-payload') || message.includes('analysis-module-id-mismatch') ||
+    message.includes('analysis-snapshot-invalid') || message.includes('analysis-run-invalid')) {
+    console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'internal', message, path }))
+    return 'internal-failure'
+  }
   // 表外的码也留原始 name/message：不把「为什么」丢在这一层。
   console.warn('[mi-analysis-request-refused]', JSON.stringify({
     reason: 'unmapped', name: error instanceof Error ? error.name : 'unknown', message, path
@@ -30,5 +42,11 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
   // 用的必须是 includes：渲染层拿到的是包了一层前缀的串
   // （`Error invoking remote method 'platform:product-ipc-invoke': Error: analysis-not-eligible`），
   // 严格等号永远不成立，于是「当前没有符合条件的情报」被说成「请求未成功」（2026-11-29 用户看到的那条红条）。
-  return message.includes('analysis-not-eligible') ? 'not-eligible' : 'failed'
+  if (message.includes('analysis-not-eligible')) return 'not-eligible'
+  /**
+   * 认不出的码仍落 `failed`（「请稍后重试」对传输、IPC、重启瞬间这类暂时性故障是对的）。
+   * 但原始串一定要留在上面那行日志里：界面兜底句只管说「没成功」，而「哪一步没过」由日志回答。
+   * 冻结链的四条内部校验码走上面那一档，不再落到这里。
+   */
+  return 'failed'
 }

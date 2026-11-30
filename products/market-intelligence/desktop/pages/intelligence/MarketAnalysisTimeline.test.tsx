@@ -1462,4 +1462,25 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
     expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
   })
 
+  it('says the data is still being prepared instead of reporting a failed request', async () => {
+    // 2026-12-01 用户点「立即分析」：冻结作业还在跑（3 分半后被重启判死），界面却报「重新分析请求未成功」。
+    // 读者看到的应该是「在跑」，而且按钮不该再让他点一次。
+    const timeline = {
+      state: { entries: [], loading: false, error: null }, select: vi.fn(), reload: vi.fn(),
+      requestState: 'preparing',
+      failedRuns: { loading: false, entries: [] }, ensureFailedRuns: vi.fn(), loadMoreFailedRuns: vi.fn()
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(MarketAnalysisTimeline, { text, timeline: timeline as never } as never)))
+    await flushReads()
+
+    expect(document.body.textContent).toContain(text.analysisPreparing)
+    expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
+    expect(document.body.textContent).not.toContain(text.initialAnalysisFailed)
+    const action = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === text.requestInitialAnalysis)
+    expect(action?.disabled).toBe(true)
+  })
+
 })

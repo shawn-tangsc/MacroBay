@@ -41,12 +41,14 @@ export type AnalysisRequestRunner = Readonly<{
  * 一个拒绝原因 → 界面状态。分开列，不做（原因 ∪ 状态）的隐式映射：
  * 「服务还没起来」与「还没有可用的模型」对读者是两件事，句子不一样。
  */
-function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'failed' | 'already-available'): AnalysisRequestState {
+function stateForRefusal(reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available'): AnalysisRequestState {
   if (reason === 'not-eligible') return 'unavailable'
   if (reason === 'not-ready') return 'not-ready'
   if (reason === 'provider-not-ready') return 'provider-not-ready'
   if (reason === 'insufficient-evidence') return 'insufficient-evidence'
   if (reason === 'already-available') return 'already-available'
+  // 内部校验没过：不许落成「请稍后重试」——那句话让读者反复点一个不会好的按钮。
+  if (reason === 'internal-failure') return 'internal-failure'
   return 'failed'
 }
 
@@ -61,8 +63,8 @@ export function createAnalysisRequestRunner(deps: Readonly<{
   client: Pick<MarketAnalysisTimelineClient, 'requestInitialAnalysis'>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestView>
 }>): AnalysisRequestRunner {
-  const pollForCompletion = async (baselineEntryId: string | undefined, pollAttempt = 0): Promise<PollResult> => {
-    deps.setRequestState('queued')
+  const pollForCompletion = async (baselineEntryId: string | undefined, pollAttempt = 0, firstState: 'queued' | 'preparing' = 'queued'): Promise<PollResult> => {
+    deps.setRequestState(pollAttempt === 0 ? firstState : 'queued')
     const loaded = await deps.load(undefined, true)
     if (!loaded) {
       // The read itself failed. Leaving the request `queued` kept the action disabled forever with
@@ -118,7 +120,8 @@ export function createAnalysisRequestRunner(deps: Readonly<{
       if (next === 'failed') deps.setRequestFailure('request')
       return
     }
-    await pollForCompletion(undefined)
+    // 冻结还在跑：第一拍说「正在准备」，后面照常轮询——不许说失败，按钮也不该再让他点。
+    await pollForCompletion(undefined, 0, result.preparing === true ? 'preparing' : 'queued')
   }
 
   /**
@@ -147,7 +150,7 @@ export function createAnalysisRequestRunner(deps: Readonly<{
       if (next === 'failed') deps.setRequestFailure('request')
       return { state: 'refused', reason: next }
     }
-    const polled = await pollForCompletion(baselineEntryId)
+    const polled = await pollForCompletion(baselineEntryId, 0, result.preparing === true ? 'preparing' : 'queued')
     return polled.outcome === 'published' ? { state: 'published' } : { state: polled.outcome }
   }
 

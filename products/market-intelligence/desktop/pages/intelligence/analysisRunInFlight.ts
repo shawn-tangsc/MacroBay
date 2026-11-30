@@ -9,5 +9,6 @@ import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimelin
  */
 export function analysisRunInFlight(timeline: Pick<UseMarketAnalysisTimelineResult, 'state' | 'requestState'>): boolean {
   const runInFlight = timeline.state.entries.some((entry) => entry.status === 'running')
-  return timeline.requestState === 'loading' || timeline.requestState === 'queued' || runInFlight
+  // `preparing` 也是「已经在跑」：冻结排上了、还没结束，按钮不该再让人点一次。
+  return timeline.requestState === 'loading' || timeline.requestState === 'queued' || timeline.requestState === 'preparing' || runInFlight
 }

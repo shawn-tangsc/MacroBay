@@ -79,11 +79,16 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       const result = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, payload)
       // 入队的对象有两种：一条条目，或一整组（模块信号与定时盘口建的组没有条目）。两种都认，
       // 但不接受别的形状——第三个键、空串都不算，免得把「服务端改了契约」当成成功。
-      if (isExactRecord(result, ['itemId', 'queued']) && isText(result.itemId) && result.queued === true) {
-        return { state: 'queued', itemId: result.itemId }
+      // 第三个键只认 `preparing: true`：冻结排上了但还没结束。它与「已入队」分开，界面才说得出口
+      // 「正在准备，不用再点」。别的第三个键仍是「认不出的回答」，不许当成功。
+      const preparing = result !== null && typeof result === 'object' && !Array.isArray(result) &&
+        (result as { preparing?: unknown }).preparing === true
+      const extra = preparing ? ['preparing'] : []
+      if (isExactRecord(result, ['itemId', 'queued', ...extra]) && isText(result.itemId) && result.queued === true) {
+        return { state: 'queued', itemId: result.itemId, ...(preparing ? { preparing: true as const } : {}) }
       }
-      if (isExactRecord(result, ['eventGroupId', 'queued']) && isText(result.eventGroupId) && result.queued === true) {
-        return { state: 'queued', eventGroupId: result.eventGroupId }
+      if (isExactRecord(result, ['eventGroupId', 'queued', ...extra]) && isText(result.eventGroupId) && result.queued === true) {
+        return { state: 'queued', eventGroupId: result.eventGroupId, ...(preparing ? { preparing: true as const } : {}) }
       }
       return { state: 'unavailable', reason: 'failed' }
     } catch (error) {

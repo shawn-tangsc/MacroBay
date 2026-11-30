@@ -234,12 +234,30 @@ describe('marketAnalysisTimelineClient', () => {
       ['analysis-provider-not-ready', 'provider-not-ready'],
       // 证据引不出来（原始记录已不在保留期）：重试不会自己好。
       ['analysis-missing-evidence:news-trigger-evidence-missing', 'insufficient-evidence'],
+      // 内部校验没过（冻结载荷/快照/运行形状）：重试通常没用，但也不能再说「请稍后重试」。
+      ['analysis-invalid-job-payload', 'internal-failure'],
+      ['analysis-snapshot-invalid', 'internal-failure'],
+      // 冻结链之外、认不出的码仍按「可能暂时性」处理；原始串进日志，不在这里编原因。
+      ['analysis-frozen-snapshot-expired', 'failed'],
       ['something-else-entirely', 'failed']
     ]
     for (const [error, reason] of cases) {
       vi.stubGlobal('window', { platform: { products: { invoke: invokeFor(error) } } })
       await expect(marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh')).resolves.toEqual({ state: 'unavailable', reason })
     }
+  })
+
+  it('carries "the freeze is still running" as preparing, not as a failed request', async () => {
+    // 主进程回答 `preparing:true` 表示冻结作业还在跑、只是没在观察窗里结束。它与「提交成功」
+    // 不是同一条消息：界面要说「正在准备，不用再点」，而不是「请求未成功」。
+    const invoke = vi.fn(async () => ({ itemId: 'item-1', queued: true, preparing: true }))
+    vi.stubGlobal('window', { platform: { products: { invoke } } })
+    await expect(marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh'))
+      .resolves.toEqual({ state: 'queued', itemId: 'item-1', preparing: true })
+    // 第三个键只认这一个值：别的形状仍是「认不出的回答」，不许当成功。
+    invoke.mockResolvedValue({ itemId: 'item-1', queued: true, preparing: 'no' } as never)
+    await expect(marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh'))
+      .resolves.toEqual({ state: 'unavailable', reason: 'failed' })
   })
 
   it('carries which open a slot run served, and drops a malformed one instead of the entry', async () => {

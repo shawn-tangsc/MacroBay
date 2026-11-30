@@ -25,6 +25,7 @@ import { analysisPosterBadgeForRun } from './analysisPosterBadges'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
+import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 
 
@@ -49,6 +50,10 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   initialAnalysisQueued: string
   initialAnalysisUnavailable: string
   analysisRefreshFailed: string
+  /** 冻结排上了但还没结束：这是「在跑」，不是失败。 */
+  analysisPreparing: string
+  /** 冻结链的内部校验没过：重试不会自己好，句子要说清这一点。 */
+  analysisInternalFailure: string
   /** The bounded wait ended while the run was still queued/running. */
   analysisStillRunning: string
   analysisServiceNotReady: string
@@ -356,12 +361,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             state="error"
           /> : null}
           {state.lastRead && text.readTrace ? <p className="mi-analysis-timeline__state" data-timeline-read={state.lastRead}>{text.readTrace}：{state.lastRead}</p> : null}
-          {state.entries.length > 0 && requestState === 'already-available' ? <p role="status" className="mi-analysis-timeline__state">{text.analysisRefreshAlreadyAvailable}</p> : null}
-          {state.entries.length > 0 && requestState === 'not-ready' ? <p role="status" className="mi-analysis-timeline__state">{text.analysisServiceNotReady}</p> : null}
-          {/* 没有模型时一屏可能一条记录都没有：这句不能挂在「已有记录」的条件上，否则读者点了没反应。 */}
-          {requestState === 'provider-not-ready' ? <p role="status" className="mi-analysis-timeline__state">{text.analysisProviderNotReady}</p> : null}
-          {requestState === 'insufficient-evidence' ? <p role="status" className="mi-analysis-timeline__state">{text.analysisInsufficientEvidence}</p> : null}
-          {state.entries.length > 0 && requestState === 'still-running' ? <p role="status" className="mi-analysis-timeline__state">{text.analysisStillRunning}</p> : null}
+          {/* 一行状态说明：哪些档出句子、哪些档只在已有记录时出，全在 `AnalysisRequestStatusNote` 那张表里。 */}
+          <AnalysisRequestStatusNote hasEntries={state.entries.length > 0} requestState={requestState} text={text} />
           {refreshError.visible ? <AnalysisRequestErrorBanner
             // A run that finished without publishing is not a request that failed: the click was
             // accepted, the analysis was rejected. Saying "the request did not go through" for
@@ -389,7 +390,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
                 拿不到任何组；同时 `getLatestAttempt` 在主进程只返回**市场线**的运行
                 （`marketAnalysisIpc.ts`，`analysisKind: 'market'`），消息面的运行永远不会成为这里的
                 「重新分析」。所以它不构成「点了没反应」的入口。 */}
-            <Button loading={requestState === 'loading'} disabled={requestState === 'loading' || requestState === 'queued'} onClick={() => void timeline.requestInitialAnalysis()}>{actionLabel}</Button>
+            <Button loading={requestState === 'loading'} disabled={requestState === 'loading' || requestState === 'queued' || requestState === 'preparing'} onClick={() => void timeline.requestInitialAnalysis()}>{actionLabel}</Button>
             {requestState === 'queued' ? <p role="status" className="mi-analysis-timeline__state">{text.initialAnalysisQueued}</p> : null}
             {requestState === 'unavailable' ? <p role="alert" className="mi-analysis-timeline__state">{text.initialAnalysisUnavailable}</p> : null}
             {initialError.visible ? <AnalysisRequestErrorBanner
