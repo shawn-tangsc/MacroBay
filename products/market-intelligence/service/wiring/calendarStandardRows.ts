@@ -401,7 +401,7 @@ export function syncOfficialStandardRowsAtStartup(input: Readonly<{
    * 失败只记一行、下次启动重试：这条缺了不会让整页空，但会让读者把结构日当成普通交易日。
    */
   try {
-    const structure = writeMarketStructureSchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString() })
+    const structure = writeMarketStructureSchedule(input.database, { now: (input.now ?? (() => new Date()))().toISOString(), lookbackDays: 60 })
     report(`[macro-calendar] 规则日程：写 ${structure.written} 条（覆盖 ${structure.ranges.length} 个区间、`
       + `${structure.overridden.length} 条来自覆盖行）`
       + (structure.skippedBySourceMarker.length === 0

@@ -100,10 +100,20 @@ export function writeMarketStructureSchedule(
     overrides?: readonly MarketStructureOverride[]
     /** 休市表：半日市那天是不是交易日要按它判（源给的休市）。 */
     closures?: UsEquityTradingDayClosures
+    /** 往前看几天补历史（默认 60；只补缺、不改已有）。 */
+    lookbackDays?: number
   }>
 ): MarketStructureWriteResult {
+  /**
+   * **回看窗口**（Chief 2026-11-30）：规则一直在加（黑五就是后补的），只从「今天」往后写，
+   * 窗口内已经过去的那几天就永远是空的——11-27 少了结构日行、月格只剩半日市红框。
+   * 从今天往前看 `lookbackDays` 天开始算，写库仍是幂等（`insert or ignore` 走同一入口），
+   * 已存在的行不会变，缺的那几天才会补上。
+   */
+  const afterDay = new Date(Date.parse(`${input.now.slice(0, 10)}T00:00:00.000Z`) - (input.lookbackDays ?? 0) * 86_400_000)
+    .toISOString().slice(0, 10)
   const schedule = marketStructureSchedule({
-    afterDay: input.now.slice(0, 10),
+    afterDay,
     ...(input.months === undefined ? {} : { months: input.months }),
     ...(input.overrides === undefined ? {} : { overrides: input.overrides }),
     ...(input.closures === undefined ? {} : { closures: input.closures })
