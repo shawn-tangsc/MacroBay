@@ -9977,7 +9977,10 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
      已知代价：1080 中文屏外 2 项、英文 5 项（960 英文 6 项），要横向滚才看到；macOS 覆盖式滚动条
      不滚就不显示。不加渐隐——与 `.workspace-tablist` 保持同一套写法，发现性靠触控板横滑与
      Tab 聚焦自动滚入。 */
-  .settings-nav {
+  /* 选择器必须带 `.settings-layout`：`.settings-nav` 也被配置抽屉复用（抽屉里那 208px 菜单列），
+     不带前缀会把抽屉菜单在 1080 以下也压成横向条——2026-12-01 真机就是这样塌的（左侧空一条、
+     七屏标签被截断、内容被推到右边）。抽屉自己那套竖排样式在 `configDrawer.css` 里。 */
+  .settings-layout .settings-nav {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
@@ -9994,8 +9997,8 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   /* 组是一段不压缩的行内内容：`flex: none` 否则外层会把组连同标题一起挤扁。
      组内 `gap: 4px` 让标题贴着自己的按钮；组与组之间靠 nav 的 `column-gap: 12px` 分界，
      不加竖线、不加新颜色。 */
-  .settings-nav-group,
-  .settings-nav-group + .settings-nav-group {
+  .settings-layout .settings-nav-group,
+  .settings-layout .settings-nav-group + .settings-nav-group {
     display: flex;
     flex: none;
     flex-wrap: nowrap;
@@ -10008,12 +10011,12 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 
   /* 组标题做行内标签：和组内按钮同排，不占整行、不折行；竖列时那条 `padding: 0 11px 4px`
      是给按钮左缘对齐用的，这里换成左右 6px。 */
-  .settings-nav-group-title {
+  .settings-layout .settings-nav-group-title {
     padding: 0 6px;
     white-space: nowrap;
   }
 
-  .settings-nav-item {
+  .settings-layout .settings-nav-item {
     /* 基础规则是 `width: 100%`（左侧竖列时铺满列宽）。横向条里那会让每一项吃满整组宽、
        互相压住到只剩几项能点，所以改回按内容宽。 */
     width: auto;
