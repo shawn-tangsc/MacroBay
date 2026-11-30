@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { macroIndicatorBackupExpectationSources, backupExpectationIndicatorIdOf } from './macroIndicatorBackupExpectationSources'
 import { applyBackupExpectation, type MacroIndicatorBackupExpectation, type MacroIndicatorCardFact } from './macroIndicatorCardFacts'
 import { formatIndicatorCardValue } from '../../../contracts/macro/macroIndicatorCardDisplay'
 
@@ -32,6 +33,25 @@ const backup = (over: Partial<MacroIndicatorBackupExpectation> = {}): MacroIndic
   actual: 3.3,
   consensus: 3.2,
   ...over
+})
+
+
+/**
+ * **声明表的精确集合**（`metricRenameDrill.test.ts` 守卫 D 要求的第 2 种正当形式）。
+ *
+ * 这张表按卡片码声明「可以借哪一行的预期」，所以它被登记为数据表；登记的前提是「多一条就看得见」：
+ * 这份断言钉住登记的**正好是这四个码、四个 id**——加一格卡片、换一个备源，都必须改到这里。
+ * 名字（`sourceLabel`）不参与匹配，因此不在断言里。
+ */
+it('declares exactly the four PCE cells and their four source ids', () => {
+  expect(macroIndicatorBackupExpectationSources.map((source) => source.metricKey)).toEqual([
+    'US.PCE.SA.YOY', 'US.PCE.SA.MOM', 'US.CORE_PCE.SA.YOY', 'US.CORE_PCE.SA.MOM'
+  ])
+  expect(macroIndicatorBackupExpectationSources.map((source) => source.indicatorId)).toEqual([
+    '9310', '9311', '9312', '9313'
+  ])
+  // 没登记的码没有备源：查表函数对任何码都给同一个答案（不猜、不回落到别的行）。
+  expect(backupExpectationIndicatorIdOf('US.NONFARM.SA.CHANGE')).toBeUndefined()
 })
 
 describe('applyBackupExpectation', () => {

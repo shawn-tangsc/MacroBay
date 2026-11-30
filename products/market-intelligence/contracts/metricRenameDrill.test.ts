@@ -74,7 +74,19 @@ const DATA_TABLES = new Set<string>([
   'service/intelligence/macro-calendar/marketCalendarStandardBackfill.ts',
   'service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts',
   // feed 事实表：某条 feed 不发布哪些码（只做否定声明，不做映射）
-  'service/intelligence/macro-calendar/calendarFeedRegistry.ts'
+  'service/intelligence/macro-calendar/calendarFeedRegistry.ts',
+  /**
+   * **卡片可以借哪一行的「问卷预期」（2026-11-30 登记）**：一个 `metricKey → 备源 indicatorId` 的声明表，
+   * 与 `coreIndicatorValueSources.ts` 同一类——「这一格从哪一行取数」，不是「这个 id 属于哪个测度」
+   * （文件头写清了：借的是预期，不认它是季调，出标记前先比实际值）。
+   *
+   * 它不按码做条件逻辑：判据在 `macroIndicatorCardFacts.applyBackupExpectation`，取行与记账在
+   * `macroIndicatorBackupExpectation.ts`——两者都不含码字面量。这里只有声明与一个按码查表的函数。
+   *
+   * 走**第 2 种正当形式**：`macroIndicatorBackupExpectation.test.ts` 新增一条精确断言
+   * 「登记的正好是这四个码、四个 id」，多一条就红（同一笔）。
+   */
+  'service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts'
 ])
 
 /**
