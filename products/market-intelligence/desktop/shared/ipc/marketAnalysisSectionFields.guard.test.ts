@@ -84,7 +84,7 @@ function modelOutput() {
       conditions: [], macro: null, evidenceStrength: null, dataGaps: []
     },
     knownFacts: [{ factId: 'fact-A', statement: 'CPI 实际值为 3.2。', evidenceRefIds: ['ev-A'] }],
-    transmissionHypotheses: [],
+    transmissionHypotheses: [{ statement: '资金面平稳先传导到区间。', evidenceRefIds: ['ev-A'] }],
     // 价格反应：`fact-A` 的 metric/comparability/freshness 都落在市场反应允许的范围内。
     marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-A'], evidenceRefIds: ['ev-A'] }],
     supportingEvidence: [],
@@ -185,6 +185,17 @@ describe('section key tables are shared by the writer and the renderer', () => {
     const output = { ...modelOutput(), directions: tampered.directions }
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
       ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:directions'
+    })
+    expect(sanitizeSummary(stored)).toBeDefined()
+  })
+
+  it('rejects a transmission-hypothesis record that carries a key neither side allows', () => {
+    const stored = storedSummary()
+    const tampered = { ...stored, transmissionHypotheses: [{ ...stored.transmissionHypotheses[0]!, metric: 'actual' }] }
+    expect(sanitizeSummary(tampered)).toBeUndefined()
+    const output = { ...modelOutput(), transmissionHypotheses: tampered.transmissionHypotheses }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:transmissionHypotheses'
     })
     expect(sanitizeSummary(stored)).toBeDefined()
   })

@@ -349,7 +349,8 @@ function isFactClaims(value: unknown): value is FactClaim[] {
 }
 
 function isHypotheses(value: unknown): value is Hypothesis[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'evidenceRefIds']) &&
+  const fields = marketAnalysisSectionFields.transmissionHypotheses
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
 }
 

@@ -192,7 +192,11 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     marketAnalysisSectionFields.knownFacts.required,
     marketAnalysisSectionFields.knownFacts.optional
   )
-  const transmissionHypotheses = sanitizeStatementClaims(value.transmissionHypotheses, ['statement', 'evidenceRefIds'])
+  const transmissionHypotheses = sanitizeStatementClaims(
+    value.transmissionHypotheses,
+    marketAnalysisSectionFields.transmissionHypotheses.required,
+    marketAnalysisSectionFields.transmissionHypotheses.optional
+  )
   const marketReaction = sanitizeStatementClaims(
     value.marketReaction,
     marketAnalysisSectionFields.marketReaction.required,
