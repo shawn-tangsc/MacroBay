@@ -65,6 +65,36 @@ export function marketStructureEventKey(ruleId: MarketStructureRuleId): string {
   return EVENT_KEY_BY_RULE[ruleId]
 }
 
+/**
+ * **结构日事件码，顺序即优先级**（Chief 2026-12-01）：同一天有几条结构日时，格子里把它们连成一行、
+ * 当日列表那一组也按这个顺序排；读者最关心的是四巫日，所以它在最前。
+ *
+ * 这一份同时是「哪些码算结构日」的集合。放在写入侧，是因为规则 id → 事件码的映射本来就只在这里；
+ * 渲染层两处（月格、当日列表）都读这一份，不许各写一张表——各写一张，排名迟早一处一个说法。
+ */
+export const marketStructureNamePriority: readonly string[] = Object.freeze([
+  'evt.quad-witching',
+  'evt.index-rebalance-quarterly',
+  'evt.index-rebalance-annual',
+  'evt.index-reconstitution-annual',
+  'evt.index-rebalance-mid-quarter',
+  'evt.black-friday'
+])
+
+/** 哪些事件码算「结构日」（不含顺序含义的读法；集合就是上面那份表）。 */
+export const marketStructureEventKeys: readonly string[] = marketStructureNamePriority
+
+/** 这一行的排序位次：越小越靠前，不认识的码排最后。 */
+export function marketStructurePriorityOf(eventNameKey: string | undefined): number {
+  const index = eventNameKey === undefined ? -1 : marketStructureNamePriority.indexOf(eventNameKey)
+  return index < 0 ? marketStructureNamePriority.length : index
+}
+
+/** 一条事件是不是结构日：**判据只有这一个**，月格、当日列表、时钟环都问它。 */
+export function isMarketStructureEvent(event: Readonly<{ eventNameKey?: string }>): boolean {
+  return event.eventNameKey !== undefined && marketStructureEventKeys.includes(event.eventNameKey)
+}
+
 export type MarketStructureWriteResult = Readonly<{
   /** 实际写进标准表的条数（不含被来源标记挡下的）。 */
   written: number

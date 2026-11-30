@@ -1,48 +1,79 @@
 import { isDecisionEventMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
-import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
+import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndicatorDrawerModel'
 
 /**
- * **月格一格算几条、露哪几条**（Chief 2026-11-30 / 2026-12-01）。
+ * **月格一格算几条、露哪几条**（用户 2026-12-01 定稿，Chief 转达）。
  *
- * 名字位收谁（用户 2026-12-01 原话「在格子上像一级指标那样给我显示上去呀，这上面2级指标不要再显示了」）：
- * **一级指标 + 决议类事件 + 结构日**。二级、三级、未分级、未映射一律不进名字位，只进「当天 N 条」。
+ * 名字位的**优先级从高到低**：一级指标（含决议类事件）→ 节日 → 结构日 → 二级指标。
+ * 按这个顺序**依次填格子**，填满为止（行数上限由格高给），其余进「当天 N 条」。
  *
- * 排列：
- * - 一级指标（与决议类）**优先占行**；
- * - 结构日占**剩下的行**，同一天**最多 1 行**（12-18 那三条只写「四巫日」，其余进当日列表那一组）；
- * - 结构日的名字**不计入「当天 N 条」**（规则日程不是发布），那天只有规则日程时数字是 `0`，
- *   格子上不许出现 `+3`；
+ * 几条不能动的口径：
+ * - 「节日」是格子顶部那块日期级名字块（固定两行、排在事件名字之前），由组件按原结构画，
+ *   不在这张填充表里重复占位——它本来就在最上面；
+ * - 结构日**同一天合并成一行**：几条用「 · 」连起来、按固定优先级排（四巫日 → 季度调整 →
+ *   年度重排 → …），它算**一个**候选，占一行；
+ * - 结构日名字**不计入「当天 N 条」**（规则日程不是发布）：那天只有规则日程时数字是 0，不出 `+3`；
  * - 结构日名字是否允许由 30 天窗决定（`hasStructureMark` 同一个判据），所以入参是
- *   `structureNameAllowed`，这里不自己再算一遍日期。
+ *   `structureNameAllowed`，这里不自己再算一遍日期；
+ * - 三级、未分级、未映射**永不进名字位**，只进数字。
  *
- * 抽成一处的原因：组件与用例必须断言同一条判据，不许两处各写一遍。
+ * 判据抽成一处的原因：组件与用例必须断言同一条填充规则，不许两处各写一遍。
  */
+export type CellSlot<T> =
+  | Readonly<{ kind: 'event'; item: T }>
+  /** 同一天的结构日合并成一行（已按优先级排好）。 */
+  | Readonly<{ kind: 'structure'; items: readonly T[] }>
+
 export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
   items: readonly T[],
   maximumVisible: number,
   structureNameAllowed: boolean
-): Readonly<{ visible: readonly T[]; structure: T | undefined; hidden: number }> {
-  const structure = items.filter((item) => marketStructureEventKeys.includes(item.metricKey))
-  const countable = items.filter((item) => !marketStructureEventKeys.includes(item.metricKey))
-  const named = countable.filter((item) => nameSlotAccepts(item.metricKey))
+): Readonly<{ slots: readonly CellSlot<T>[]; visible: readonly T[]; structure: readonly T[]; hidden: number }> {
   const maximum = Math.max(0, maximumVisible)
-  const shown = named.slice(0, maximum)
+  const structure = byPriority(items.filter((item) => marketStructureEventKeys.includes(item.metricKey)))
+  const countable = items.filter((item) => !marketStructureEventKeys.includes(item.metricKey))
+  const tierOne = countable.filter((item) => tierOfMetricKey(item.metricKey) === 1 || isDecisionEventMetricKey(item.metricKey))
+  const tierTwo = countable.filter((item) => tierOfMetricKey(item.metricKey) === 2)
+
+  const slots: CellSlot<T>[] = []
+  const shown: T[] = []
+  // ① 一级指标（含决议类）：一级占满行时，结构日与二级都只进数字——不许反过来盖住数据。
+  for (const item of tierOne) {
+    if (shown.length >= maximum) break
+    slots.push({ kind: 'event', item })
+    shown.push(item)
+  }
+  // ② 结构日：一个候选占一行，几条名字连起来；30 天窗外连名字都不出（只剩左缘）。
+  const structureShown = structureNameAllowed && structure.length > 0 && shown.length < maximum ? structure : []
+  if (structureShown.length > 0) slots.push({ kind: 'structure', items: structureShown })
+  // ③ 二级指标：回到名字位，但排在最后，填到不行为止。
+  for (const item of tierTwo) {
+    if (shown.length + (structureShown.length > 0 ? 1 : 0) >= maximum) break
+    slots.push({ kind: 'event', item })
+    shown.push(item)
+  }
   return {
+    slots,
     visible: shown,
-    // 一级把行占满时结构日只留左缘：反过来让结构日先占行，就是「盖住一级指标」。
-    structure: structureNameAllowed && shown.length < maximum ? structure[0] : undefined,
+    structure: structureShown,
     /**
-     * 数字 = **当天总条数（不含规则日程）− 已显示条数**。二级指标不再露名，但它们仍然要算进这个数，
-     * 所以这里数的是 `countable`（含二级/三级/未分级），不是 `named`。
+     * 数字 = **当天总条数（不含规则日程）− 已显示条数**。三级与未分级的行永远不露名，
+     * 但它们仍是「当天有几条」的组成，所以这里数的是 `countable`，不是「露名候选」。
      */
     hidden: countable.length - shown.length
   }
 }
 
-/** 名字位只认：一级指标、决议类事件（议息这类没有分级但读者要靠它知道「今天有没有」）。 */
-function nameSlotAccepts(metricKey: string): boolean {
-  return tierOfMetricKey(metricKey) === 1 || isDecisionEventMetricKey(metricKey)
+/**
+ * **同一天的多条结构日按固定优先级排好**（Chief 2026-12-01）：12-18 那三条都是 00:00Z，
+ * 顺序由写入与码序决定，不按重要性——直接连着写会得到「纳指年度重排 · 指数季度调整 · 四巫日」。
+ * 顺序表在 `marketStructureNamePriority` 一处，这里只按它排；表里没有的码排到最后（不会发生，
+ * 但比「随手取第一条」可解释）。
+ */
+function byPriority<T extends Readonly<{ metricKey: string }>>(items: readonly T[]): readonly T[] {
+  return [...items].sort((left, right) =>
+    marketStructurePriorityOf(left.metricKey) - marketStructurePriorityOf(right.metricKey))
 }
 
 /**

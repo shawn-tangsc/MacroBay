@@ -164,7 +164,7 @@ describe('日期型事件按自己的日历日归格', () => {
  * 三条：结构日露名且不带状态点/国家、结构日不进 +N、一级占满行时结构日让位。
  */
 describe('格子名字位：一级指标与结构日', () => {
-  it('12-18：写「四巫日」，没有 +N，也不带状态点与国别（它不是发布）', async () => {
+  it('12-18：三条连成「四巫日 · 指数季度调整 · 纳指年度重排」一行，没有 +N，也不带状态点与国别', async () => {
     const view = await render({
       events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
         dateOnly('2026-12-18', 'evt.index-rebalance-quarterly', '指数季度调整'),
@@ -174,7 +174,8 @@ describe('格子名字位：一级指标与结构日', () => {
     try {
       const cell = view.cellOf('18')
       const row = cell.querySelector('[data-cell-structure-name]')
-      expect(row?.textContent).toBe('四巫日')
+      // 同一天的结构日**全部**显示、按固定优先级排（用户 2026-12-01「结构化日，都显示上去呀」）。
+      expect(row?.textContent?.trim()).toBe('四巫日 · 指数季度调整 · 纳指年度重排')
       // 规则日程不计入「当天 N 条」：那天只有三条规则日程，数字必须是 0（不画角标）。
       expect(cell.querySelector('.mk-mcell__more')).toBeNull()
       // 不加状态点、不加国别：与发布行靠这两点区分，否则读者以为那天有一条数据。
@@ -202,14 +203,16 @@ describe('格子名字位：一级指标与结构日', () => {
     } finally { await view.done() }
   })
 
-  it('二级指标不再进名字位：四条二级只剩 +4', async () => {
-    const tier2 = (title: string) => ({ ...ordinary('2026-12-15'), eventNameKey: 'US.RETAIL_SALES.SA.MOM', title }) as MarketCalendarEvent
-    const view = await render({ events: [tier2('零售销售 1'), tier2('零售销售 2'), tier2('零售销售 3'), tier2('零售销售 4')],
+  it('二级指标回到名字位，但排在结构日后面', async () => {
+    const tier2 = (title: string) => ({ ...ordinary('2026-12-18'), eventNameKey: 'US.RETAIL_SALES.SA.MOM', title }) as MarketCalendarEvent
+    const view = await render({ events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'), tier2('零售销售')],
       today: '2026-12-01', month: '2026-12' })
     try {
-      const cell = view.cellOf('15')
-      expect(cell.querySelector('.mk-mcell__row')).toBeNull()
-      expect(cell.querySelector('.mk-mcell__more')?.textContent).toContain('+4')
+      const rows = [...view.cellOf('18').querySelectorAll('.mk-mcell__row')]
+      const structureRow = rows.findIndex((row) => row.hasAttribute('data-cell-structure-name'))
+      const tierTwoRow = rows.findIndex((row) => row.textContent?.includes('零售销售') === true)
+      expect(structureRow).toBeGreaterThanOrEqual(0)
+      expect(tierTwoRow).toBeGreaterThan(structureRow)
     } finally { await view.done() }
   })
 })

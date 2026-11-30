@@ -365,3 +365,28 @@ it('marks an unverified market row on the row and in its accessible name, and le
     host.remove()
   }
 }, MOUNT_TIMEOUT_MS)
+
+/**
+ * **规则日程不是「市场 · 未验证」**（Chief 2026-12-01 真机截图）：四巫日、指数季度调整由我们按规则算出，
+ * 不是市场观测行；挂上「市场 · 未验证」等于把自家规则冒充成没核对的数据商行。
+ */
+it('never labels a rule-schedule row as an unverified market observation', async () => {
+  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const rule = { key: 'market:evt.quad-witching', source: 'market', date: '2026-12-18',
+    event: { eventKey: 'evt.quad-witching', eventNameKey: 'evt.quad-witching', title: '四巫日',
+      eventType: 'financial-event', source: 'macro-structure-rule', sourceFeedId: 'macro-structure-rule',
+      coverage: 'observed-unverified', timePrecision: 'date' } } as CalendarEventItem
+  const observed = { key: 'market:oil', source: 'market', date: '2026-12-18',
+    event: { eventKey: 'oil', title: '原油钻机数', eventType: 'economic-indicator', source: '0xRouter',
+      coverage: 'observed-unverified' } } as CalendarEventItem
+  const host = document.createElement('div'); const root = createRoot(host)
+  try {
+    await act(async () => root.render(<CalendarEventRow item={rule} text={text} statusNow="2026-12-18T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain('四巫日')
+    expect(host.textContent).not.toContain(text.market.owner)
+    // 正常的市场观测行照旧带这个标记：这条判据只对规则日程豁免，不许顺手把别人也豁免了。
+    await act(async () => root.render(<CalendarEventRow item={observed} text={text} statusNow="2026-12-18T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain(text.market.owner)
+  } finally { await act(async () => root.unmount()) }
+}, MOUNT_TIMEOUT_MS)

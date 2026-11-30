@@ -189,3 +189,40 @@ describe('区间条只在区间内的日期出现', () => {
     expect(marketStructureRangesOnDay('2026-12-20')).toEqual(marketStructureRangesOnDay('2026-12-20'))
   })
 })
+
+/**
+ * **规则日程在当日列表里的两个毛病**（Chief 2026-12-01 真机截图）：
+ * 每条前面印着「08:00」——那是 `00:00Z` 被换算成北京时间的结果，日期型事件本来没有时刻；
+ * 而且顺序是反的（纳指年度重排 → 季度调整 → 四巫日），应按固定优先级。
+ */
+describe('规则日程在当日列表里的时刻与顺序', () => {
+  const rule = (metricKey: string, title: string, overrides: Record<string, unknown> = {}) => ({
+    eventKey: metricKey, eventNameKey: metricKey, title, eventType: 'financial-event' as const,
+    scheduledAt: '2026-12-18T00:00:00.000Z', timePrecision: 'date' as const,
+    countryCode: 'GLB', source: 'macro-structure-rule' as const,
+    sourceObservedAt: '2026-12-18T00:00:00.000Z', coverage: 'observed-unverified' as const,
+    consensus: null, providerPrevious: null, providerActual: null, ...overrides
+  })
+  const groupsOf = (events: readonly never[]) => dayGroups(events, '2026-12-18', 'Asia/Shanghai', '第{index}/{total}条',
+    (n) => `其余 ${n} 条`, (tier, n) => `${tier}级 ${n} 条`, (n) => `高重要性 ${n} 条`, (n) => `期权到期 ${n} 条`,
+    (n) => `市场结构日 ${n} 条`)
+
+  it('日期型结构日不印时刻（08:00 是我们把 00:00Z 换算出来的，不是源给的）', () => {
+    const groups = groupsOf([rule('evt.quad-witching', '四巫日')] as never[])
+    const item = groups.find((group) => group.key === 'market-structure')?.items[0]
+    expect((item as { time?: string } | undefined)?.time).toBeUndefined()
+    // 有时刻的行照旧带时刻：豁免只给日期型。
+    const timed = groupsOf([rule('evt.quad-witching', '四巫日', { timePrecision: 'minute',
+      scheduledAt: '2026-12-18T13:30:00.000Z' })] as never[])
+    expect((timed.find((group) => group.key === 'market-structure')?.items[0] as { time?: string }).time)
+      .toBe('21:30')
+  })
+
+  it('三条结构日按四巫日 → 季度调整 → 年度重排排，不看输入顺序', () => {
+    const groups = groupsOf([rule('evt.index-rebalance-annual', '纳指年度重排'),
+      rule('evt.index-rebalance-quarterly', '指数季度调整'), rule('evt.quad-witching', '四巫日')] as never[])
+    const items = groups.find((group) => group.key === 'market-structure')?.items ?? []
+    expect(items.map((item) => (item as { event?: { title?: string } }).event?.title))
+      .toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
+  })
+})

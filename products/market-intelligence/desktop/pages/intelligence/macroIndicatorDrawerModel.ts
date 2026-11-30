@@ -115,7 +115,10 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
     const index = (seen.get(identity) ?? 0) + 1
     seen.set(identity, index)
     return {
-      key: event.eventKey, date, time: calendarDisplayTime(event.scheduledAt, timeZone), source: 'market',
+      key: event.eventKey, date,
+      // **日期型事件没有时刻**（Chief 2026-12-01）：00:00Z 换算成北京时间是 08:00，那是我们编的时刻。
+      ...(event.timePrecision === 'date' ? {} : { time: calendarDisplayTime(event.scheduledAt, timeZone) }),
+      source: 'market',
       event: total > 1
         ? { ...event, title: sequence.replace('{name}', event.title).replace('{index}', String(index)).replace('{total}', String(total)) }
         : event
@@ -182,7 +185,10 @@ export function dayGroups(allDay: readonly MarketCalendarEvent[], date: string, 
     })
   }
   if (structure.length > 0) {
-    groups.push({ key: 'market-structure', title: structureTitle(structure.length), items: structure.map(toItem) })
+    // 同一天几条结构日按固定优先级排（四巫日 → 季度调整 → 年度重排…），不按时刻、不按写入顺序。
+    const ordered = [...structure].sort((left, right) =>
+      marketStructurePriorityOf(left.eventNameKey) - marketStructurePriorityOf(right.eventNameKey))
+    groups.push({ key: 'market-structure', title: structureTitle(structure.length), items: ordered.map(toItem) })
   }
   if (first.length > 0) groups.push({ key: 'tier-1', title: tierTitle('1', first.length), items: first.map(toItem) })
   if (second.length > 0) groups.push({ key: 'tier-2', title: tierTitle('2', second.length), items: second.map(toItem) })
@@ -235,25 +241,18 @@ export function splitDayLayers(events: readonly MarketCalendarEvent[]): DayLayer
 
 
 /**
- * 规则日程的事件码集合（写库侧 `marketStructureWrite` 的映射是唯一出处）。
- *
- * 为什么在这里也写一份集合而不是 import：那份映射按**规则 id** 建，渲染层手里只有事件码；
- * 两边共用同一批码，用例断言两处集合相等，谁加一条漏另一处就会红。
+ * 规则日程的事件码与优先级**只定义在写入侧**（`marketStructureWrite`）：规则 id → 事件码的映射本来
+ * 就在那里，渲染层两处（月格、当日列表）都读那一份。这里只做转出，调用方路径不变。
  */
-export const marketStructureEventKeys: readonly string[] = Object.freeze([
-  'evt.quad-witching',
-  'evt.index-rebalance-quarterly',
-  'evt.index-rebalance-annual',
-  'evt.index-reconstitution-annual',
-  'evt.index-rebalance-mid-quarter',
-  // 黑色星期五（用户 2026-11）：既是半日市、又是仓位变化日，结构日那一层也要认它。
-  'evt.black-friday'
-])
+export {
+  marketStructureEventKeys,
+  marketStructureNamePriority,
+  marketStructurePriorityOf,
+  isMarketStructureEvent
+} from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 
-export function isMarketStructureEvent(event: MarketCalendarEvent): boolean {
-  const key = event.eventNameKey
-  return key !== undefined && marketStructureEventKeys.includes(key)
-}
+// 本文件自己也要用（分组与排序）：转出的同时在本模块里绑定一份。
+import { isMarketStructureEvent, marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 
 
 /**

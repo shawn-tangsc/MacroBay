@@ -367,7 +367,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           const marks = cellMarksOf(cell.dateKey, cell.items)
           // 名字位收一级指标与结构日，结构日占剩余行、30 天窗与左缘同一个判据：判据在 cellCountParts 一处
           const tiered = cellCountParts(cell.items, rowsInCell, marks.structure)
-          const shown = tiered.visible
           // 未映射的名字不进格子（格子里只放有分级与结构日的名字），但**条数要算**。
           const hidden = tiered.hidden + unmappedCount
           const word = holiday.word
@@ -424,7 +423,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
             {holiday.name === undefined ? null
               : <span className="mk-mcell__holiday" data-mcell-holiday>{holiday.name}</span>}
             {markText === '' ? null : <span className="mk-mcell__sr-only" data-cell-marks>{markText}</span>}
-            <MinicalEventRows items={shown} structure={tiered.structure} />
+            <MinicalEventRows slots={tiered.slots} />
           </button>
         }))}
       </div>

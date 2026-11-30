@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cellCountParts, hasStructureMark } from './minicalCellCount'
+import { marketStructureEventKeys, marketStructureNamePriority } from './macroIndicatorDrawerModel'
 
 /**
  * **规则日程不进「当天 N 条」的防线**（Chief 2026-11-30）：12-18 那天只有三条规则日程、零条发布，
@@ -25,47 +26,69 @@ describe('月格计数：规则日程只出角标', () => {
 })
 
 /**
- * **名字位收谁**（用户 2026-12-01「在格子上像一级指标那样给我显示上去呀，这上面2级指标不要再显示了」，
- * 界面设计定规则）：一级指标 + 结构日；二级及以下只进「当天 N 条」。
+ * **名字位收谁、按什么顺序填**（用户 2026-12-01 定稿，Chief 转达）：
+ * 一级指标（含决议类）→ 节日（格子顶部那块，原结构不动）→ 结构日 → 二级指标；
+ * 按这个顺序依次填，填满为止，其余进「当天 N 条」；三级与未分级永不进名字位。
  */
-describe('名字位：一级指标与结构日，二级只进数字', () => {
-  it('12-03 那种：1 条一级露名、3 条二级进 +3，且结构日不算进去', () => {
-    const day = [item('US.CORE_CPI.NSA.YOY'), item('US.RETAIL_SALES.SA.MOM'),
-      item('US.PPI.SA.MOM'), item('US.TRADE_BALANCE.NONE.DIFF')]
-    const { visible, hidden, structure } = cellCountParts(day, 2, false)
-    expect(visible.map((entry) => entry.metricKey)).toEqual(['US.CORE_CPI.NSA.YOY'])
-    expect(hidden).toBe(3)
-    expect(structure).toBeUndefined()
-  })
+const keysOf = (slots: readonly { kind: string; item?: { metricKey: string }; items?: readonly { metricKey: string }[] }[]) =>
+  slots.map((slot) => slot.kind === 'structure'
+    ? ['structure', ...(slot.items ?? []).map((item) => item.metricKey)]
+    : (slot.item?.metricKey ?? ''))
 
-  it('12-18 那种：只有三条规则日程时露「四巫日」、不出现 +N', () => {
-    const day = [item('evt.quad-witching'), item('evt.index-rebalance-quarterly'), item('evt.index-rebalance-annual')]
-    const { visible, hidden, structure } = cellCountParts(day, 2, true)
-    expect(visible).toEqual([])
-    expect(structure?.metricKey).toBe('evt.quad-witching')
-    expect(hidden).toBe(0)
-  })
-
-  it('一级把行占满时结构日让位：只留左缘，不抢名字位', () => {
-    const day = [item('US.CORE_CPI.NSA.YOY'), item('US.CPI.NSA.YOY'), item('US.NONFARM.SA.CHANGE'),
-      item('evt.quad-witching')]
-    const { visible, structure, hidden } = cellCountParts(day, 2, true)
-    expect(visible).toHaveLength(2)
-    expect(visible.every((entry) => !entry.metricKey.startsWith('evt.'))).toBe(true)
-    expect(structure).toBeUndefined()
-    // 一级那条超出上限的进数字；结构日不进。
+describe('名字位填充：一级 → 结构日 → 二级', () => {
+  it('① 一级 + 结构日 + 二级、只够两行：显示一级与结构日，二级进 +N', () => {
+    const day = [item('US.CORE_CPI.NSA.YOY'), item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
+    const { slots, hidden } = cellCountParts(day, 2, true)
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', ['structure', 'evt.quad-witching']])
     expect(hidden).toBe(1)
   })
 
-  it('30 天窗外结构日连名字都不出（与左缘同一个判据）', () => {
-    const day = [item('evt.quad-witching')]
-    expect(cellCountParts(day, 2, true).structure?.metricKey).toBe('evt.quad-witching')
-    expect(cellCountParts(day, 2, false).structure).toBeUndefined()
+  it('② 只有二级与结构日：结构日在前、二级在后', () => {
+    const day = [item('US.RETAIL_SALES.SA.MOM'), item('evt.quad-witching')]
+    const { slots } = cellCountParts(day, 2, true)
+    expect(keysOf(slots)).toEqual([['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+  })
+
+  it('③ 12-18：三条结构日连成一行、按优先级排、不出现 +N', () => {
+    const day = [item('evt.index-rebalance-annual'), item('evt.quad-witching'), item('evt.index-rebalance-quarterly')]
+    const { slots, hidden } = cellCountParts(day, 2, true)
+    expect(keysOf(slots)).toEqual([['structure', 'evt.quad-witching', 'evt.index-rebalance-quarterly',
+      'evt.index-rebalance-annual']])
+    expect(hidden).toBe(0)
+  })
+
+  it('④ 行数够时二级指标也露名（不再一律被踢出）', () => {
+    const day = [item('US.CORE_CPI.NSA.YOY'), item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
+    const { slots, hidden } = cellCountParts(day, 3, true)
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', ['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+    expect(hidden).toBe(0)
+  })
+
+  it('一级把行占满时结构日与二级都让位：只留左缘，数字如实', () => {
+    const day = [item('US.CORE_CPI.NSA.YOY'), item('US.CPI.NSA.YOY'), item('US.NONFARM.SA.CHANGE'),
+      item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
+    const { slots, hidden } = cellCountParts(day, 2, true)
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', 'US.CPI.NSA.YOY'])
+    // 当天 4 条发布（3 条一级 + 1 条二级）显示 2 条 → 数字 2；结构日不进数字。
+    expect(hidden).toBe(2)
+  })
+
+  it('三级与未分级永不进名字位，只进数字', () => {
+    const day = [item('evt.oil-rig-count'), item('US.UNKNOWN.SA.LEVEL')]
+    const { slots, hidden } = cellCountParts(day, 4, false)
+    expect(slots).toEqual([])
+    expect(hidden).toBe(2)
+  })
+
+  it('30 天窗外结构日连名字都不出（与左缘同一个判据），二级照旧', () => {
+    const day = [item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
+    expect(keysOf(cellCountParts(day, 2, true).slots)).toEqual([['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+    expect(keysOf(cellCountParts(day, 2, false).slots)).toEqual(['US.RETAIL_SALES.SA.MOM'])
   })
 
   it('决议类事件仍占名字位：议息这类没有分级，但读者要靠它知道那天有没有会', () => {
     const day = [item('US.FOMC.2026-12-09')]
-    expect(cellCountParts(day, 2, false).visible.map((entry) => entry.metricKey)).toEqual(['US.FOMC.2026-12-09'])
+    expect(keysOf(cellCountParts(day, 2, false).slots)).toEqual(['US.FOMC.2026-12-09'])
   })
 })
 
@@ -85,5 +108,38 @@ describe('黑色星期五：左缘与半日市红框互不顶替', () => {
     // 第 31 天起不画，第 30 天仍画。
     expect(hasStructureMark([blackFriday], '2026-11-27', '2026-12-27')).toBe(true)
     expect(hasStructureMark([blackFriday], '2026-11-27', '2026-12-28')).toBe(false)
+  })
+})
+
+/**
+ * **同一天的结构日全部显示、按固定优先级排序**（Chief 2026-12-01 真机：先写成「纳指年度重排」）。
+ * 优先级表 `marketStructureNamePriority` 一处定义，这里逐级降级验它真在起作用。
+ */
+describe('结构日名字：全部显示、按固定优先级排序', () => {
+  const quad = item('evt.quad-witching')
+  const quarterly = item('evt.index-rebalance-quarterly')
+  const annual = item('evt.index-rebalance-annual')
+
+  const structureNames = (day: readonly { metricKey: string }[]): readonly string[] =>
+    cellCountParts(day, 2, true).structure.map((entry) => entry.metricKey)
+
+  it('12-18 三条同时在（且按乱序喂进来）：按四巫日 → 季度调整 → 年度重排', () => {
+    expect(structureNames([annual, quarterly, quad]))
+      .toEqual(['evt.quad-witching', 'evt.index-rebalance-quarterly', 'evt.index-rebalance-annual'])
+  })
+
+  it('去掉四巫日 → 剩下两条，顺序不乱', () => {
+    expect(structureNames([annual, quarterly]))
+      .toEqual(['evt.index-rebalance-quarterly', 'evt.index-rebalance-annual'])
+  })
+
+  it('黑色星期五单独那天写它自己', () => {
+    expect(structureNames([item('evt.black-friday')])).toEqual(['evt.black-friday'])
+  })
+
+  it('优先级表与事件码集合装的是同一批码（加一条只加一处，漏另一处会红）', () => {
+    expect([...marketStructureNamePriority].sort()).toEqual([...marketStructureEventKeys].sort())
+    // 集合也不许有重复码：重复会让「一条码一个优先级」失效。
+    expect(new Set(marketStructureNamePriority).size).toBe(marketStructureNamePriority.length)
   })
 })
