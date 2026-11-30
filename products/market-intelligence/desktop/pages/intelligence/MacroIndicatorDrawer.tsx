@@ -393,7 +393,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           {...(releases.dayNotesState === undefined ? {} : { dayNotesState: releases.dayNotesState })}
           {...(releases.dayNotes === undefined ? {} : { dayNotes: releases.dayNotes })}
           {...(releases.optionsExpiry === undefined ? {} : { optionsExpiry: releases.optionsExpiry })}
-          expiryScaleUnknown={calendarText.minicalExpiryScale.unavailable}
+          readMonth={releases.readMonth} expiryScaleUnknown={calendarText.minicalExpiryScale.unavailable}
           cellWords={calendarText.holiday.cell}
           moreCapped={calendarText.minicalMoreCapped}
           holidayMarkersOff={holidayMarkers.off}

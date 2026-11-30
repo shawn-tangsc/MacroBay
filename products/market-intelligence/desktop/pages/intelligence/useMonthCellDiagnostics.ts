@@ -12,11 +12,13 @@ type Cell = Readonly<{ dateKey: string; items: readonly Readonly<{ metricKey: st
  *
  * 只在非打包环境（本机 dev 地址）打，且同一个月只打一次，避免每次重绘都刷屏。
  */
-export function useMonthCellDiagnostics(month: string, eventCount: number, weeks: readonly (readonly Cell[])[]): void {
+export function useMonthCellDiagnostics(month: string, readMonth: string | undefined, eventCount: number, weeks: readonly (readonly Cell[])[]): void {
   const loggedKey = useRef<string | undefined>(undefined)
   useEffect(() => {
     const host = typeof window === 'undefined' ? '' : window.location.hostname
     if (host !== 'localhost' && host !== '127.0.0.1') return
+    // 只在「手上这份数据确实属于这个月」时打：换月那一帧还握着上个月那份。
+    if (readMonth !== month) return
     const key = `${month}|${eventCount}`
     if (loggedKey.current === key) return
     loggedKey.current = key
@@ -30,7 +32,7 @@ export function useMonthCellDiagnostics(month: string, eventCount: number, weeks
      * 走这条既有通道即可落到与应用其余日志同一个文件、同一套写法，不必为一条诊断新开 IPC。
      */
     console.warn('[calendar-month]', JSON.stringify({ month, events: eventCount, '12-09': describe('2026-12-09'), '12-18': describe('2026-12-18') }))
-  }, [month, eventCount, weeks])
+  }, [month, readMonth, eventCount, weeks])
 }
 
 export type { MarketCalendarEvent }

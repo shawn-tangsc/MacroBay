@@ -110,6 +110,13 @@ export function useCalendarMonthReleases(input: Readonly<{
      * 键盘读者刚回车落回铅笔的焦点也跟着掉回文档开头——等于根本没回焦（日历页 `1cc63cd12` 同一语义）。
      */
     setState((state) => (state === 'ready' && contentMonth.current === month ? state : 'loading'))
+    /**
+     * **换月先把上一块的正文放掉**（用户 2026-11-30 日志实证：同一个月连打两次、1067 → 287，
+     * 1067 正是 11 月整月条数）。同一个月重读要留正文（否则闪一下、焦点掉回文档开头），
+     * 换月不同：留着等于让 12 月的格子在数据回来前先画 11 月那批。只清事件与「这页属于哪个月」，
+     * 不动来源状态与休市标记——那两块说的是「源还健康吗」，与月份无关。
+     */
+    if (contentMonth.current !== month) { setEvents([]); setReadMonth(undefined) }
     void read(month, asOf)
       .then((page) => {
         if (!current) return
