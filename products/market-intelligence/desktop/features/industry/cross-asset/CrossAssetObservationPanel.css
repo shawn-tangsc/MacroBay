@@ -94,7 +94,7 @@
 .mi-cross-asset__legend-crossing { display: inline-flex; align-items: center; gap: 6px; color: var(--mi-cross-asset-text); font: inherit; }
 /* `width: 0` 的盒子给 `::before` 画菱形时**不占位**：菱形外接约 10px，右边那个字会压上去
    （界面设计 2026-11-30 量到右尖与首字重叠约 1.4px）。盒子占住 10px 就清开了，菱形本身不动。 */
-.mi-cross-asset__legend-crossing i.mi-cross-asset__legend-crossing-sep { width: 10px; height: 12px; margin-right: 6px; border: 0; border-left: 1px solid var(--mi-cross-asset-grid); }
+.mi-cross-asset__legend-crossing i.mi-cross-asset__legend-crossing-sep { width: 10px; height: 12px; margin-right: 6px; border: 0; border-left: 1px solid var(--mi-cross-asset-line); }
 .mi-cross-asset__legend-crossing i.mi-cross-asset__legend-crossing-sep::before {
   content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 6px; vertical-align: middle;
   transform: rotate(45deg); border: 2px solid var(--mi-cross-asset-text);
