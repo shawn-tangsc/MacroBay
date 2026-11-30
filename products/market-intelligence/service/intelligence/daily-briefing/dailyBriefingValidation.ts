@@ -23,14 +23,12 @@ import {
   selectBriefingDataFacts,
   withEditorialReasons
 } from './dailyBriefingDataSelection'
-import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
 import { comparisonAfterMerge, mergeEditorialConclusion } from './dailyBriefingConclusionMerge'
 import { validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
 import { failAll, type DailyBriefingValidationFailureEntry, type DailyBriefingValidationFailureResult } from './dailyBriefingValidationFailures'
-import { editorialProse } from './dailyBriefingValidationProse'
+import { checkEditorialProse } from './dailyBriefingProseChecks'
 import { applyEditorialNextFocus, validatedNextFocus } from './dailyBriefingNextFocusValidation'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'
-import { missingTradingDayDate, staleTradingDayFacts } from './dailyBriefingTradingDayFacts'
 
 export type DailyBriefingEditorialOutput = Readonly<{
   lede: string
@@ -257,26 +255,13 @@ export function validateDailyBriefingEditorial(
   if (conclusionTranslation !== undefined && (!document.conclusion || !needsTranslation(document.conclusion.summary, locale))) return fail('invalid-translation')
 
   const nextFocus = validatedNextFocus(raw.nextFocus, document)
-  const prose = editorialProse({
-    lede: raw.lede, items, importance, nextFocus, dataNote, invalidationNote, conclusionTranslation, conclusionSynthesis
+  // 正文的三条判据（禁词、数字出处、交易日日期）住在同一个模块里，扫同一批位置：
+  // 加一个正文位置就加一处，不会出现「这条覆盖了、那条漏了」。
+  const proseCheck = checkEditorialProse({
+    document, lede: raw.lede, items, hidden, importance, nextFocus, dataNote, invalidationNote, conclusionTranslation, conclusionSynthesis
   })
-  const hiddenTitles = [
-    ...document.news.items.filter((item) => hidden.some((entry) => entry.factId === `news:${item.itemId}`)).map((item) => item.translatedTitle ?? item.title),
-    ...document.news.macro.filter((item) => hidden.some((entry) => entry.factId === `macro:${item.eventKey}`)).map((item) => item.title)
-  ].filter((title) => title.trim().length >= 8)
-  const proseLower = prose.toLowerCase()
-  if (hiddenTitles.some((title) => proseLower.includes(title.trim().toLowerCase()))) return failShape('prose')
-  const forbidden = forbiddenContent(prose)
-  if (forbidden) issues.push({ code: 'forbidden-content', detail: forbidden })
-  // Times are facts from calendar timestamps but are written as HH:mm, not as a bare number; do
-  // not let a legitimate "20:30" fail the numeric whitelist. Counts of the shown candidate set are
-  // also safe and are not stored as string tokens in the document.
-  const numericProse = prose.replace(/\b\d{1,2}:\d{2}\b/g, ' ')
-  const unknown = findUnknownNumber(numericProse, buildNumericFactWhitelist(document))
-  if (unknown) issues.push({ code: 'unknown-number', detail: unknown })
-  // 导语是这一期被读得最多的一句，同一条判据也要管：引用交易日事实就说清是哪一天（Chief 2026-11-30 定）。
-  const ledeSessionDate = missingTradingDayDate('lede', raw.lede, staleTradingDayFacts(document))
-  if (ledeSessionDate) issues.push({ code: 'missing-trading-day-date', detail: ledeSessionDate })
+  if (proseCheck.hiddenTitleInProse) return failShape('prose')
+  issues.push(...proseCheck.defects)
   // Every defect found above travels together: the first is the verdict, the rest are what the
   // repair round has to fix in one pass.
   if (issues.length > 0) return failAll(issues)
@@ -469,10 +454,6 @@ function optionalText(value: unknown, maximum: number): string | undefined | fal
 function needsTranslation(summary: string, locale: 'zh-CN' | 'en-US'): boolean {
   const hasCjk = /[\u3400-\u9fff]/.test(summary)
   return locale === 'zh-CN' ? !hasCjk : hasCjk
-}
-
-function forbiddenContent(text: string): string | undefined {
-  return /https?:\/\/\S*|www\.\S*|```|<script|建议\s*(?:买入|卖出|做多|做空)|目标价|必涨|必跌|price target|buy now|sell now|go long|go short/i.exec(text)?.[0]
 }
 
 function isExact(value: unknown, required: readonly string[], optional: readonly string[] = []): value is Record<string, unknown> {
