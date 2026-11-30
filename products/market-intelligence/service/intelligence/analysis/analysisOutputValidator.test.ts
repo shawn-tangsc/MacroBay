@@ -696,26 +696,15 @@ it('refuses a direction outside the five terms, a confidence it cannot colour, o
   for (const mutate of [
     (output: ReturnType<typeof validOutput>) => { output.directions[0]!.direction = '看多' },
     (output: ReturnType<typeof validOutput>) => { (output.directions[0] as { confidence: string }).confidence = 'certain' },
-    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.rationale = '' }
+    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.rationale = '' },
+    // 每一段都必须有引用：旧 shape 就比「至少一段非空」更强，单段空照旧拒（R44 收口）。
+    (output: ReturnType<typeof validOutput>) => { output.directions[0]!.evidenceRefIds = [] }
   ]) {
     const output = validOutput()
     mutate(output)
     expect(validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot()))
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema })
   }
-})
-
-it('refuses a direction block where none of the three horizons cites evidence', () => {
-  // 一段可以没有引用（那个周期确实证据薄），三段都没有就是「这三条建议没有任何依据」。
-  const none = validOutput()
-  none.directions = none.directions.map(entry => ({ ...entry, evidenceRefIds: [] }))
-  expect(validateAnalysisModelOutput(JSON.stringify(none), frozenSnapshot()))
-    .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence, rule: 'analysis-directions-without-evidence' })
-
-  // 反向：只要有一段引用了证据就放行——规则不是「每段都必须有」。
-  const partial = validOutput()
-  partial.directions = partial.directions.map((entry, index) => index === 1 ? { ...entry, evidenceRefIds: [] } : entry)
-  expect(validateAnalysisModelOutput(JSON.stringify(partial), frozenSnapshot())).toMatchObject({ ok: true })
 })
 
 it('refuses an operation direction outside the three actionable terms', () => {

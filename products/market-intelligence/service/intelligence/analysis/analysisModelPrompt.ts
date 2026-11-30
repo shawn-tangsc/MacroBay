@@ -181,7 +181,7 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     + marketAnalysisValidationPolicy.directionHorizons.map(horizon => `${horizon}=${marketAnalysisValidationPolicy.directionWindows[horizon]}`).join('、')
     + '。周期不得缺失、重复或多出；direction 只能从这三个 key 里选：'
     + marketAnalysisValidationPolicy.directionAdviceKeys.join('、')
-    + '（三周期是操作方向，「暂不判断」与「信号冲突」只属于 conclusion.direction；三条里至少一条要在 evidenceRefIds 里引用证据，单条可以为空）'
+    + '（三周期是操作方向，「暂不判断」与「信号冲突」只属于 conclusion.direction；每条都要在 evidenceRefIds 里引用证据）'
     + '；confidence 只能是 ' + marketAnalysisValidationPolicy.directionConfidences.join('、') + '；'
     + 'rationale 必须是一句基于本次证据的理由（不是复述结论、不是条件句）；写了 evidenceRef 就要对得上这条理由；'
     + '不同周期可以给出不同方向，若相同必须说明为什么不同周期看到的是同一个方向；理由里不得出现字段名或内部标识。',

@@ -49,7 +49,6 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   'shape:evidenceRefs': 'evidenceRefs 必须是非空的字符串数组，只能写本次实际引用的证据句柄。',
   'direction-horizons-incomplete': 'directions 必须恰好 short、medium、long 各一条，不得缺失、重复或多出。',
   'analysis-direction-not-allowed': 'directions 里的 direction 只能是 bullish、bearish 或 range：三个周期是给读者的操作方向，「暂不判断」与「信号冲突」不能写进这里。证据不足的周期也必须在三者中选一个最接近的，并把不确定写进 rationale 与 confidence。',
-  'analysis-directions-without-evidence': '三条 directions 里至少要有一条引用证据（evidenceRefIds 非空）。某个周期证据薄可以留空数组，但不能三条全空——那等于三条建议都没有依据。',
   'direction-evidence-mismatch': 'directions 的 evidenceRefIds 只能引用输入证据里的原文句柄（例如 e7），不得改写或编造。',
   'unknown-reference': 'factId 与 evidenceRefIds 只能写输入里给出的 f# / e# 原文句柄，不得改写、拼接或编造。',
   'unknown-calendar-event': 'nextCatalysts 里的 calendarEventKey 必须逐字照抄输入 facts 里那条日历事实的 calendarEventKey（例如 US.CPI.RELEASE.2026-M08）。对不上会被整份拒绝；这条催化剂不指向日历上某一场时，直接把 calendarEventKey 这个键删掉，不要自己编一个。',

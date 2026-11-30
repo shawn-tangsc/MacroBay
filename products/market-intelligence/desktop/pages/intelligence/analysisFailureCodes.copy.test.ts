@@ -4,7 +4,7 @@ import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReaso
 import { productText } from '../../shared/i18n/productText'
 
 /**
- * 两条新的校验码（R44）在**渲染侧**的登记守卫。
+ * 校验码（R44）在**渲染侧**的登记守卫。
  *
  * 服务端把码写进 `failure_detail_code` 只是一半：读者看到的是失败面板按这个码取的句子。
  * 少一处的样子不是报错，而是界面退回「失败原因：<内部码>」——读者拿到一个看不懂的 token，
@@ -15,7 +15,7 @@ import { productText } from '../../shared/i18n/productText'
  * 2. 中英文两套文案里都有这个键；
  * 3. 那句话不是退回码本身。
  */
-const codes = ['analysis-directions-without-evidence', 'analysis-direction-not-allowed'] as const
+const codes = ['analysis-direction-not-allowed'] as const
 
 describe('failure detail codes have a sentence in both languages', () => {
   for (const language of ['zh-CN', 'en-US'] as const) {

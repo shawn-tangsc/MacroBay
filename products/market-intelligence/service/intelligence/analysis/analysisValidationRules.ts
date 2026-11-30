@@ -30,12 +30,6 @@ export const analysisValidationRules = Object.freeze({
   /** An operation direction cites evidence this snapshot does not hold. */
   directionEvidenceMismatch: 'direction-evidence-mismatch',
   /**
-   * 三周期操作方向一个引用都没有：这三条建议没有任何依据（R44）。
-   *
-   * 单条可以空（那个周期确实证据薄），三段全空不是「证据不足」，是「没做功课」，不许发布。
-   */
-  directionsWithoutEvidence: 'analysis-directions-without-evidence',
-  /**
    * 操作方向越档：只有 `bullish` / `bearish` / `range` 是可执行的方向（R44）。
    *
    * `undecided` / `mixed` 是总判断的合法取值，放进三周期建议里等于把读者要的操作方向留白。

@@ -212,10 +212,6 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   if (!output.directions.every(entry => (marketAnalysisValidationPolicy.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
     return invalidSchema(analysisValidationRules.directionNotAllowed)
   }
-  // 三条建议至少要有一条引用证据；单条可以空，全空不许发布。
-  if (!output.directions.some(entry => entry.evidenceRefIds.length > 0)) {
-    return missingEvidence(analysisValidationRules.directionsWithoutEvidence)
-  }
   // The directions are checked first and by name: "the month's direction cites evidence this
   // snapshot does not hold" is a different defect from "some claim cites an unknown reference", and
   // the shared code alone could not tell them apart.
@@ -381,8 +377,8 @@ function isDirections(value: unknown): value is DirectionAdvice[] {
     isDirectionKey(item.direction) &&
     isBoundedText(item.rationale) &&
     typeof item.confidence === 'string' && (marketAnalysisValidationPolicy.directionConfidences as readonly string[]).includes(item.confidence) &&
-    // 单段可以为空：「这个周期证据薄」是事实；三段全空由 `analysis-directions-without-evidence` 判。
-    isBoundedTextCollection(item.evidenceRefIds))
+    // 每一段都必须引用证据：这条 shape 比「至少一段非空」更强，不另立死码（R44 收口）。
+    isNonEmptyStringCollection(item.evidenceRefIds))
 }
 
 function hasCompleteDirectionHorizons(directions: readonly DirectionAdvice[]): boolean {
