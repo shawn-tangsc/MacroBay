@@ -22,9 +22,16 @@ export const marketStateNotificationEvents: readonly NotificationEventDeclaratio
     bodyVariants: ['legGap', 'legFailed', 'legRecovered'],
     requiresUserAction: false,
     requestedDisruptionLevels: [],
-    // 键 = 腿 + 扫描那一次的拍桶（`a7b842c43`：5 分钟网格，不是 15 分钟）：同一拍同一条腿只一条。
-    dedupeKeyTemplate: 'market-state-leg:{leg}:{bucket}',
+    /**
+     * 键 = 腿 + 这一状态 + **它开始的那一拍**——不是当前拍（产品经理 2026-11-30 的签署条件）。
+     *
+     * 按当前拍做键就是「按拍算」：一段中断（比如整个周末）每拍进一条，八条中午就吃光，
+     * 而**恢复那条反而推不出来**——恢复恰恰是读者最需要的一条。按「状态 + 起点」做键：
+     * 同一状态持续 → 键不变、不再推；状态变了（gap→failed→recovered）→ 变体与起点都变，推一条。
+     */
+    dedupeKeyTemplate: 'market-state-leg:{leg}:{variant}:{sinceBucket}',
     dedupeUnit: 'occurrence',
+    /** 八条是「一天里几条线来回抖」的余量；按状态变化计，不按拍计，所以它不会被一段持续中断吃光。 */
     dailyLimit: 8,
     requestedBypassQuietHours: false
   }),

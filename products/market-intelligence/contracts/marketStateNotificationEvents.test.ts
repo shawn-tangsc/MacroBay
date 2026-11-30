@@ -50,14 +50,40 @@ describe('market-state notification events', () => {
     }
   })
 
-  it('keys the dedupe on the scan tick bucket, not a 15-minute wall clock', () => {
+  it('keys a leg-status push on the state and its start, not on the current tick', () => {
     const leg = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateLegStatus)!
     const rotation = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateRelativeStrength)!
-    // 键形状与判据产出口逐字一致：`腿@拍桶`、`对@拍桶`（a7b842c43：拍桶是 5 分钟网格上的扫描拍）。
-    expect(leg.dedupeKeyTemplate).toBe('market-state-leg:{leg}:{bucket}')
+    /**
+     * 腿状态的键是「腿 + 这一状态 + 它开始的那一拍」：同一状态持续时不重复推，状态变了才推
+     * （产品经理 2026-11-30 的签署条件）。按**当前拍**做键就是「按拍算」——一段中断每拍一条，
+     * 八条额度中午就吃光，恢复那条反而推不出来。
+     */
+    expect(leg.dedupeKeyTemplate).toBe('market-state-leg:{leg}:{variant}:{sinceBucket}')
+    // 相对强弱换人是「一次发生」：同一对在同一拍翻一次，键与判据自己的 `对@拍桶` 逐字一致。
     expect(rotation.dedupeKeyTemplate).toBe('relative-strength:{a}-{b}@{bucket}')
     expect(leg.dailyLimit).toBe(8)
     expect(rotation.dailyLimit).toBe(12)
+  })
+
+  it('keeps the same key while a leg stays in one state, and changes it when the state does', () => {
+    // 这条钉的是「按状态变化算」这条口径：键里只有 `{variant}`（状态）与 `{sinceBucket}`（起点），
+    // 没有当前拍。同一段中断换任何一拍填进去，键都一样；状态一变，变体与起点一起变。
+    const leg = (manifest.notificationEvents ?? []).find(candidate => candidate.id === IDS.marketStateLegStatus)!
+    const template = leg.dedupeKeyTemplate ?? ''
+    expect(template).toContain('{variant}')
+    expect(template).toContain('{sinceBucket}')
+    expect(template).not.toContain('{bucket}')
+    const render = (variant: string, sinceBucket: string) =>
+      template.replace('{leg}', 'BTC').replace('{variant}', variant).replace('{sinceBucket}', sinceBucket)
+    // 同一状态：两拍之间只是当前拍不同，键必须相同（第二拍不会再推一条）。
+    expect(render('legGap', '2026-11-30T01:00:00.000Z')).toBe(render('legGap', '2026-11-30T01:00:00.000Z'))
+    // 状态变了：gap → failed → recovered，三个不同的键，各推一条。
+    const keys = new Set([
+      render('legGap', '2026-11-30T01:00:00.000Z'),
+      render('legFailed', '2026-11-30T01:05:00.000Z'),
+      render('legRecovered', '2026-11-30T01:10:00.000Z')
+    ])
+    expect(keys.size).toBe(3)
   })
 
   it('carries the approval row the product manager signed', () => {

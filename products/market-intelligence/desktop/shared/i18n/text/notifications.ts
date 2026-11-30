@@ -94,7 +94,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [REASON(IDS.signalTriggered)]: zh.signal.reason,
     // 市场状态两条（产品经理 2026-11-30 签）。腿状态三条正文：`gap` 一刻没交易、`failed` 这次没读上来、
     // `recovered` 读数回来了——原因不同，读者要做的事不同，所以写成分开的变体，不靠参数拼半句。
-    [TITLE(IDS.marketStateLegStatus)]: '市场状态 · 有一条线读不到',
+    [TITLE(IDS.marketStateLegStatus)]: '市场状态 · 一条线的状态变了',
     [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg}这一拍没有交易，先不判；其余线照判。',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg}这次没读上来，先不判；其余线照判。',
     [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg}的读数回来了，这一拍起重新判。',
@@ -238,7 +238,7 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [notificationEventVariantKey(IDS.signalTriggered, 'oiShortAggravated')]: en.signal.body.oiShortAggravated,
     [REASON(IDS.signalTriggered)]: en.signal.reason,
     // Market state, two events (signed 2026-11-30).
-    [TITLE(IDS.marketStateLegStatus)]: 'Market state · A line has no reading',
+    [TITLE(IDS.marketStateLegStatus)]: "Market state · A line's status changed",
     [BODY(IDS.marketStateLegStatus, 'legGap')]: '{leg} had no trade in this tick, so that line is not judged; the others still are.',
     [BODY(IDS.marketStateLegStatus, 'legFailed')]: '{leg} could not be read this time, so that line is not judged; the others still are.',
     [BODY(IDS.marketStateLegStatus, 'legRecovered')]: '{leg} is readable again and is judged from this tick on.',
