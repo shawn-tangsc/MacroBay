@@ -1,4 +1,5 @@
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
+import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '../../../contracts/marketAnalysisContracts'
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
@@ -41,29 +42,11 @@ type Repository = Readonly<{
  * The compact encoding (`~metric:old->new`) is for the model and for hashing; a
  * reader needs the subject, the unit and a countable summary, so the renderer gets
  * those instead of internal fact and evidence identifiers.
+ *
+ * 形状由契约给（`contracts/marketAnalysisChangeViewFields`），这里只是历史名字；键表两侧同一份，
+ * 服务端投影多一个键、渲染端精确键集没跟上，整条详情就读不出。
  */
-export type RendererChangeView = Readonly<{
-  /**
-   * Deliberately no compact encoding here. It is a machine format for the model and
-   * the hash, it reaches tens of thousands of characters for a large diff, and the
-   * renderer renders the structured facts below instead.
-   */
-  facts: readonly Readonly<{
-    domain: string
-    subject: string | null
-    metric: string
-    unit: string | null
-    kind: 'added' | 'removed' | 'changed'
-    previousValue: string | number | null
-    value: string | number | null
-  }>[]
-  missingDomainsAdded: readonly string[]
-  missingDomainsRemoved: readonly string[]
-  caveatsAdded: number
-  caveatsRemoved: number
-  evidenceRefsAdded: number
-  evidenceRefsRemoved: number
-}>
+export type RendererChangeView = MarketAnalysisChangeViewShape
 
 /**
  * 一次运行在时间轴上的状态：发布过的行是前三种；**还没发布**的运行补成 `running` / `failed`。

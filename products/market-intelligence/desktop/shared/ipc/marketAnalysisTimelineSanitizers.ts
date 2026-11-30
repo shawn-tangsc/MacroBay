@@ -12,6 +12,7 @@ import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalys
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
   isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,
   MAX_TEXT_LENGTH, readReferenceList, readStringList
@@ -390,7 +391,13 @@ function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['pred
 function sanitizeChangeView(value: unknown): MarketAnalysisChangeView | null | undefined | false {
   if (value === undefined || value === null) return value
   if (isText(value)) return { summary: value, facts: [], missingDomainsAdded: [], missingDomainsRemoved: [], caveatsAdded: 0, caveatsRemoved: 0, evidenceRefsAdded: 0, evidenceRefsRemoved: 0 }
-  if (!isExactRecordWithOptionals(value, ['facts', 'missingDomainsAdded', 'missingDomainsRemoved', 'caveatsAdded', 'caveatsRemoved', 'evidenceRefsAdded', 'evidenceRefsRemoved'], ['summary'])) return false
+  // 键表与服务端投影同一份（`marketAnalysisChangeViewFields`）：这一段两侧各抄一份时，服务端给
+  // 变更条目多一个键、这边判定不合形状，整条详情就读不出（与 predictions 同形状）。
+  if (!isExactRecordWithOptionals(
+    value,
+    marketAnalysisChangeViewFields.viewWrittenKeys,
+    marketAnalysisChangeViewFields.viewToleratedKeys
+  )) return false
   if (!Array.isArray(value.facts) || value.facts.length > MAX_CHANGE_FACTS) return false
   if (!isTextArray(value.missingDomainsAdded) || !isTextArray(value.missingDomainsRemoved)) return false
   for (const count of [value.caveatsAdded, value.caveatsRemoved, value.evidenceRefsAdded, value.evidenceRefsRemoved]) {
@@ -414,8 +421,11 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
   // An added fact has no previous value and a removed fact has no current value, so
   // both keys are optional on the wire. The service always sends them, but rejecting
   // a payload that omits one would turn the whole detail into "unavailable".
-  const required = ['domain', 'subject', 'metric', 'unit', 'kind']
-  if (!isExactRecordWithOptionals(value, required, ['previousValue', 'value', 'subjectLabel'])) return undefined
+  // 必填键由契约表算：服务端一定写、且不能靠缺席表达的那些；前值/现值本就可能缺席，
+  // `subjectLabel` 服务端今天不发但这边认得（只读容忍）。
+  const required = marketAnalysisChangeFactRequiredKeys
+  const optional = [...marketAnalysisChangeViewFields.factOptionalOnTheWire, ...marketAnalysisChangeViewFields.factToleratedKeys]
+  if (!isExactRecordWithOptionals(value, required, optional)) return undefined
   if (!isText(value.domain) || (value.subject !== null && !isText(value.subject)) || !isText(value.metric) ||
     (value.unit !== null && !isText(value.unit)) || !['added', 'removed', 'changed'].includes(value.kind as string)) return undefined
   if (value.subjectLabel !== undefined && value.subjectLabel !== null && !isText(value.subjectLabel)) return undefined
