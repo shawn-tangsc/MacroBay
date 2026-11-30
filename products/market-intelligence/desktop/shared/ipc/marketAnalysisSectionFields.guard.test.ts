@@ -1,0 +1,160 @@
+import { createHash } from 'node:crypto'
+
+import { describe, expect, it } from 'vitest'
+
+import type { AnalysisRun, AnalysisSummary, EventGroup, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { buildAnalysisSnapshotHash } from '../../../service/intelligence/analysis/analysisHash'
+import { validateAnalysisModelOutput } from '../../../service/intelligence/analysis/analysisOutputValidator'
+import { createMarketAnalysisRepository } from '../../../service/intelligence/store/marketAnalysisRepository'
+import { sanitizeSummary } from './marketAnalysisTimelineSanitizers'
+
+/**
+ * **体系守卫**：模型输出每一段的「这一段认哪些键」，写入侧判据与渲染侧校验器读同一份
+ * （`marketAnalysisSectionFields`）。
+ *
+ * 为什么需要它：两边各手抄一份的下场已经发生过三次——`analysisKind`、`moduleId`、
+ * `nextCatalysts[].calendarEventKey`。前两次读者看到「读取失败」，第三次也是；每一次数据都是好的，
+ * 坏的是两份抄本漂移。这里不做「读代码猜测」：**真仓库**建组→快照→运行→写摘要，再从库里读回
+ * `payload_json` 喂给 `sanitizeSummary`；写入侧用同一份快照走 `validateAnalysisModelOutput`。
+ * 把某一段的某个键从共享表里删掉，这条就当场红。
+ */
+const asOf = '2026-11-30T07:00:00.000Z'
+const calendarEvidenceRefId = 'macro-calendar:source-fed:event-1'
+
+function group(id: string): EventGroup {
+  return {
+    id, schemaVersion: 1, status: 'monitoring', groupType: 'macro', mergeKey: `US.CPI|${id}`,
+    firstObservedAt: asOf, lastObservedAt: asOf, reviewDeadlineAt: '2026-11-30T08:00:00.000Z',
+    eventRefs: ['item-rss:guid:news-1'], triggerCount: 1, reviewCount: 0, currentSummaryId: null,
+    supersededByGroupId: null, revision: 1, createdAt: asOf, updatedAt: asOf
+  }
+}
+
+function snapshot(eventGroupId: string): EvidenceSnapshot {
+  const facts = [
+    {
+      factId: 'fact-A', domain: 'macro' as const, subject: 'US.CPI', metric: 'actual', value: '3.2', unit: 'percent',
+      sourceId: 'source-fed', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
+      confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'ev-A'
+    },
+    {
+      factId: 'fact-calendar', domain: 'macro' as const, subject: 'US.CPI', metric: 'calendar-release', value: '3.2',
+      unit: 'percent', sourceId: 'source-fed', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
+      confidence: 1, comparability: 'comparable' as const, evidenceRefId: calendarEvidenceRefId
+    }
+  ]
+  const evidenceRefs = [
+    {
+      evidenceRefId: 'ev-A', sourceId: 'source-fed', sourceLabel: '官方', itemId: 'item-rss:guid:news-1',
+      occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf,
+      excerptHash: createHash('sha256').update('ev-A').digest('hex')
+    },
+    {
+      evidenceRefId: calendarEvidenceRefId, sourceId: 'source-fed', sourceLabel: '官方', itemId: 'item-rss:guid:news-1',
+      occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf,
+      excerptHash: createHash('sha256').update(calendarEvidenceRefId).digest('hex')
+    }
+  ]
+  return {
+    id: `mi-es-${eventGroupId}`, schemaVersion: 1, eventGroupId, asOf, dataCutoff: asOf,
+    snapshotHash: buildAnalysisSnapshotHash({ profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts, missingDomains: [], caveats: [], evidenceRefs }),
+    profileId: 'crypto-market-analysis-v1', facts, missingDomains: [], caveats: [], evidenceRefs,
+    sourceHealth: [{ sourceId: 'source-fed', status: 'healthy' as const, asOf }], createdAt: asOf,
+    policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  }
+}
+
+function run(id: string, eventGroupId: string): AnalysisRun {
+  const frozen = snapshot(eventGroupId)
+  return {
+    id, schemaVersion: 1, analysisKind: 'market', moduleId: null, eventGroupId,
+    snapshotId: frozen.id, snapshotHash: frozen.snapshotHash, analysisPhase: 'initial',
+    triggerKey: 'manual.request', idempotencyKey: `key-${id}`, status: 'queued', attempt: 1,
+    retryOfRunId: null, modelProviderId: 'p', modelId: 'm', policyVersion: 'policy', promptVersion: 'prompt',
+    skillVersion: 'skill', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null,
+    failureDetailCode: null, validationMode: null, queuedAt: asOf, startedAt: null, completedAt: null
+  }
+}
+
+/** 模型真的会写出来的那段输出：每段都带齐该段键表里的键。 */
+function modelOutput() {
+  return {
+    conclusion: {
+      direction: 'range', summary: '区间内来回。', change: '本次没有新变化。', causalChain: '资金面平稳 → 价格区间。',
+      conditions: [], macro: null, evidenceStrength: null, dataGaps: []
+    },
+    knownFacts: [{ factId: 'fact-A', statement: 'CPI 实际值为 3.2。', evidenceRefIds: ['ev-A'] }],
+    transmissionHypotheses: [],
+    marketReaction: [],
+    supportingEvidence: [],
+    counterEvidence: [],
+    scenarios: [],
+    directions: (['short', 'medium', 'long'] as const).map((horizon) => ({
+      horizon, direction: 'range', rationale: '资金面没有给出方向。', confidence: 'low' as const, evidenceRefIds: ['ev-A']
+    })),
+    // 这条催化剂指向日历上的某一场：写入侧允许 `calendarEventKey`，渲染侧必须认得它。
+    nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'], calendarEventKey: 'event-1' }],
+    dataCaveats: [],
+    evidenceRefs: ['ev-A']
+  }
+}
+
+function summary(eventGroupId: string): AnalysisSummary {
+  const output = modelOutput()
+  return {
+    id: 'mi-as-shape-1', schemaVersion: 3, analysisKind: 'market', analysisRunId: 'mi-ar-shape-1',
+    eventGroupId, version: 1, proseLanguage: 'zh-CN',
+    conclusion: output.conclusion as AnalysisSummary['conclusion'],
+    knownFacts: output.knownFacts, transmissionHypotheses: output.transmissionHypotheses,
+    marketReaction: output.marketReaction, supportingEvidence: output.supportingEvidence,
+    counterEvidence: output.counterEvidence, scenarios: output.scenarios,
+    directions: output.directions,
+    nextCatalysts: output.nextCatalysts, dataCaveats: output.dataCaveats, evidenceRefs: output.evidenceRefs,
+    createdAt: asOf
+  }
+}
+
+function storedSummary(): AnalysisSummary {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const eventGroupId = 'mi-eg-shape'
+  repository.appendEventGroup(group(eventGroupId))
+  repository.appendSnapshot(snapshot(eventGroupId))
+  repository.enqueueRun(run('mi-ar-shape-1', eventGroupId))
+  repository.claimRun('mi-ar-shape-1', asOf)
+  const written = summary(eventGroupId)
+  repository.commitSuccessfulAnalysis({ runId: 'mi-ar-shape-1', summary: written, predictions: [] })
+  // 读回来的是**库里真正那一行**的 payload_json，不是测试里手搓的形状。
+  const stored = repository.getSummary(written.id)
+  if (!stored) throw new Error('summary-not-persisted')
+  return stored
+}
+
+describe('section key tables are shared by the writer and the renderer', () => {
+  it('reads the real persisted summary: every section carries exactly the keys both sides allow', () => {
+    // 读侧：库里真正那一行 → 渲染端必须可读。
+    expect(sanitizeSummary(storedSummary())).toBeDefined()
+    // 写侧：同一段输出 → 校验器必须放行（它读的是同一份键表）。
+    expect(validateAnalysisModelOutput(JSON.stringify(modelOutput()), snapshot('mi-eg-shape'))).toMatchObject({ ok: true })
+  })
+
+  it('rejects a section record that carries a key neither side allows', () => {
+    const stored = storedSummary()
+    const tampered = {
+      ...stored,
+      nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'], calendarEventKey: 'event-1', calendarEventId: 'event-1' }]
+    }
+    // 两边都必须拒绝：多一个键就不是「认得但不用」，而是契约外的自造字段。
+    expect(sanitizeSummary(tampered)).toBeUndefined()
+    const output = { ...modelOutput(), nextCatalysts: tampered.nextCatalysts }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:nextCatalysts'
+    })
+  })
+
+  it('accepts a catalyst without the optional key on both sides', () => {
+    const stored = storedSummary()
+    expect(sanitizeSummary({ ...stored, nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'] }] })).toBeDefined()
+    const output = { ...modelOutput(), nextCatalysts: [{ statement: '关注下一场 CPI 发布。', evidenceRefIds: ['ev-A'] }] }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toMatchObject({ ok: true })
+  })
+})

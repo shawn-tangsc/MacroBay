@@ -10,6 +10,7 @@ import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalys
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
@@ -189,10 +190,15 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
   const marketReaction = sanitizeStatementClaims(value.marketReaction, ['statement', 'factIds', 'evidenceRefIds'])
   const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])
   const counterEvidence = sanitizeStatementClaims(value.counterEvidence, ['statement', 'evidenceRefId'])
-  // 催化剂允许带**可选** `calendarEventKey`：写入侧契约（`analysisOutputValidator.isCatalyst`）在
-  // 「这条催化剂指向日历上某一场」时会写它。渲染侧不显示它，但必须认得——曾用精确键集，一个真实
-  // 摘要就因为多这一个键被判死，整张「最新 AI 结论」变成「读取失败」（2026-11-30 真库复现）。
-  const nextCatalysts = sanitizeStatementClaims(value.nextCatalysts, ['statement', 'evidenceRefIds'], ['calendarEventKey'])
+  // 催化剂允许带**可选** `calendarEventKey`：写入侧在「这条催化剂指向日历上某一场」时会写它。
+  // 键表读 `marketAnalysisSectionFields`——与写入侧同一份，谁也不再抄第二份。渲染侧不显示这个键，
+  // 但必须认得：曾用精确键集，一个真实摘要就因为多这一个键被判死，整张「最新 AI 结论」变成
+  // 「读取失败」（2026-11-30 真库复现）。
+  const nextCatalysts = sanitizeStatementClaims(
+    value.nextCatalysts,
+    marketAnalysisSectionFields.nextCatalysts.required,
+    marketAnalysisSectionFields.nextCatalysts.optional
+  )
   const directions = sanitizeDirections((value as { directions?: unknown }).directions)
   if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts || directions === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。

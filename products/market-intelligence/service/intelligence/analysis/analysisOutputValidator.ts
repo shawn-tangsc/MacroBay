@@ -27,6 +27,7 @@ import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValid
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
+import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
@@ -435,13 +436,18 @@ function isCatalysts(value: unknown): value is Catalyst[] {
   return isBoundedCollection(value) && value.every((item) => isCatalyst(item))
 }
 
-/** `calendarEventKey` 可选；写了就必须是一个非空的有界字符串（是否指向真的那一场由规则判）。 */
+/**
+ * `calendarEventKey` 可选；写了就必须是一个非空的有界字符串（是否指向真的那一场由规则判）。
+ *
+ * 键表读 `marketAnalysisSectionFields`：渲染侧读的是同一份，写入侧多给一个键而读取端没跟上，
+ * 整份摘要就会变成「读取失败」（2026-11-30 真库那次）。
+ */
 function isCatalyst(item: unknown): item is Catalyst {
   if (!isPlainRecord(item)) return false
-  const hasCalendarKey = item.calendarEventKey !== undefined
-  if (!hasExactKeys(item, hasCalendarKey ? ['statement', 'evidenceRefIds', 'calendarEventKey'] : ['statement', 'evidenceRefIds'])) return false
+  const fields = marketAnalysisSectionFields.nextCatalysts
+  if (!hasExactKeys(item, fields.required, fields.optional)) return false
   return isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds) &&
-    (!hasCalendarKey || isBoundedText(item.calendarEventKey))
+    (item.calendarEventKey === undefined || isBoundedText(item.calendarEventKey))
 }
 
 /**

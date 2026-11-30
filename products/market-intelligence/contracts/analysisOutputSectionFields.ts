@@ -1,0 +1,51 @@
+/**
+ * 模型输出的**段落级键表**：一个段里每条记录允许出现哪些键。
+ *
+ * 为什么要有这一份：写入侧（`analysisOutputValidator` 的 `hasExactKeys`）与渲染侧
+ * （`marketAnalysisTimelineSanitizers` 的精确键集）各自手抄「这一段认哪些键」——两边是同一件
+ * 事实的两份抄本。写入侧给某个段加一个可选字段，渲染侧没跟上，整份摘要就被判成不可读，
+ * 读者看到「读取失败」。2026-11-30 的 `nextCatalysts[].calendarEventKey` 就是这么坏的
+ * （写入侧 `isCatalyst` 允许、渲染侧精确键集不认），此前还踩过一次 `moduleId`、一次
+ * `analysisKind`。同一形状第四次之前，把键表收成一份，两边读它。
+ *
+ * **来源是契约类型本身**：`Record<必填键, true>` / `Record<可选键, true>` 让编译器核账——
+ * 类型上多了字段、或键名写错，这里当场 `tsc` 红，不必等真人想起来补白名单。
+ *
+ * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
+ * 会把渲染层的依赖拖进主进程，不做。
+ */
+import type { Catalyst, DirectionAdvice, FactClaim, ReactionClaim } from './marketAnalysisContracts'
+
+/** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
+type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string
+
+/** 类型上可选的键（`?` 的那些）。 */
+type OptionalKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? K : never }[keyof T] & string
+
+export type AnalysisSectionFields = Readonly<{
+  /** 必须出现的键。 */
+  required: readonly string[]
+  /** 可以出现、也可以缺席的键。 */
+  optional: readonly string[]
+}>
+
+function sectionFields<T>(
+  required: Readonly<Record<RequiredKeys<T>, true>>,
+  optional: Readonly<Record<OptionalKeys<T>, true>>
+): AnalysisSectionFields {
+  return Object.freeze({
+    required: Object.freeze(Object.keys(required)),
+    optional: Object.freeze(Object.keys(optional))
+  })
+}
+
+/**
+ * 每段的键表。加一段就加一条；改一段的字段就改它对应的契约类型，这里由编译器逼着同步。
+ *
+ * 只收**模型写的记录**（摘要里的段落条目）。信封字段、数据库列、投影字段各有自己的键表
+ * （`analysisSummaryFields` / `marketAnalysisRunViewFields` / `marketAnalysisTimelineEntryFields`）。
+ */
+export const marketAnalysisSectionFields = Object.freeze({
+  /** 后续关注：一句话 + 依据证据，可选指向日历上某一场。 */
+  nextCatalysts: sectionFields<Catalyst>({ statement: true, evidenceRefIds: true }, { calendarEventKey: true })
+})
