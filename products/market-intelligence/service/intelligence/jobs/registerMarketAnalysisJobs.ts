@@ -53,7 +53,13 @@ const canonicalUtc = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
 export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Dependencies, options: Readonly<{ startRecovery?: boolean; now?: () => string }> = {}): Readonly<{ applySchedules: (enabled: boolean) => void }> {
   jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async (payload, context) => {
-    assertPayload(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf'], ['attemptLedgerId', 'triggeredItemId', 'analysisKind', 'triggeredEventKey'])
+    // `moduleId` 必须在这张白名单里：信号那一批的模块随载荷进来，冻结阶段原样写进运行行
+    // （`freezeSnapshot` → `runs.enqueue`），徽记与 `validateRun` 的防分叉断言都读它。
+    // 2026-11-30 的「账本 queued、分析从来没跑」就是漏了这一个键：载荷多一个键 → 这里抛
+    // `analysis-invalid-job-payload` → 冻结作业一进门就死，账本行留在 queued（只有入队失败才翻
+    // skipped），组按「模块+UTC 日」复用所以也不新建组，整条链看起来像「根本没跑」。
+    assertPayload(payload, ['eventGroupId', 'triggerKey', 'analysisPhase', 'asOf'],
+      ['attemptLedgerId', 'triggeredItemId', 'analysisKind', 'moduleId', 'triggeredEventKey'])
     // 冻结入口只认登记过的触发来源：日历、盘口定时、读者手动（含按条解读），以及**这一笔还没删的**模块信号。
     // 这不是开关，是 fail-closed 的闸门：以后接回一个触发（比如条目键）却忘了在这里登记，
     // 跑到冻结这一步就红，而不是悄悄产出一条没人能解释的运行。等模块信号那一笔删完，
