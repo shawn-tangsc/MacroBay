@@ -9,7 +9,8 @@ import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state
 import { toReadableConclusionText } from '../../../contracts/marketAnalysisReadableText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
-import { formatShellDay, formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
+import { formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
+import { withDaySeparators } from './analysisTimelineDays'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { analysisTimelinePaging, analysisTimelinePagingPolicy } from './analysisTimelinePaging'
@@ -178,11 +179,21 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const shownSuccess = analysisTimelinePaging(successEntries.length, pagesSuccess)
   const shownFailed = analysisTimelinePaging(failedEntries.length, pagesFailed)
   const shown = tab === 'failed' ? shownFailed : shownSuccess
-  const canPull = tab === 'failed'
+  /**
+   * 「加载更多」只在**真有下一页**时出现（用户 2026-11-30 截图：空列表底下挂着一颗点了没用的按钮）。
+   *
+   * 两条同时成立才渲染：这一页已经有内容（空列表与「已到底」都不出），且还有未读的或被裁掉的，
+   * 或服务端给了下一页游标。失败明细与主抽屉的时间轴走同一份判断，不各写一遍。
+   */
+  const pageHasEntries = (failuresOnly ? failedEntries : tab === 'failed' ? failedEntries : successEntries).length > 0
+  const pageHasMore = failuresOnly || tab === 'failed'
     ? shownFailed.hasUnread || Boolean(timeline.failedRuns.nextCursor)
     : shownSuccess.hasUnread || Boolean(state.nextCursor)
+  const canPull = pageHasEntries && pageHasMore
+  /** 失败明细只有失败那一页；页签模式下按当前页签。 */
+  const failedPage = failuresOnly || tab === 'failed'
   const revealMore = (): void => {
-    if (tab === 'failed') {
+    if (failedPage) {
       setPagesFailed(current => current + 1)
       if (!shownFailed.hasUnread) timeline.loadMoreFailedRuns()
       return
@@ -192,8 +203,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   }
   // 第一次打开失败页才去读（不给每次挂载都多一次 IPC）；读失败过则再点一次就是重试。
   useEffect(() => {
-    if (tab === 'failed') timeline.ensureFailedRuns()
-  }, [tab])
+    // 失败明细一挂载就要读失败列（它只有这一页，没有页签可切）。
+    if (failedPage) timeline.ensureFailedRuns()
+  }, [failedPage])
   // The pull is a scroll, not a click: the sentinel at the end of the list is watched, and reading
   // the latest state through a ref keeps one observer alive across the pulls it triggers.
   const pullTarget = useRef<HTMLDivElement>(null)
@@ -298,20 +310,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   }
 
 
-  /** 按显示日分组：日期只在日期条上出现一次，行内不再重复（用户 2026-11-30 定）。 */
-  const withDaySeparators = (entries: readonly MarketAnalysisTimelineEntry[]): React.ReactElement[] => {
-    const nodes: React.ReactElement[] = []
-    let currentDay: string | null = null
-    for (const entry of entries) {
-      const day = formatShellDay(entry.occurredAt, timeZone) ?? entry.occurredAt.slice(0, 10)
-      if (day !== currentDay) {
-        currentDay = day
-        nodes.push(<p className="mi-analysis-timeline__day" data-day={day} key={`day-${day}`}>{day}</p>)
-      }
-      nodes.push(renderEntry(entry))
-    }
-    return nodes
-  }
+  /** 按显示日分组（规则在 `analysisTimelineDays`，三个视图共用一份）。 */
+  const renderDays = (entries: readonly MarketAnalysisTimelineEntry[]): React.ReactElement[] =>
+    withDaySeparators(entries, timeZone, renderEntry)
 
   return (
     <section className="mi-analysis-timeline" aria-label={text.title} data-analysis-enabled={analysisEnabled === undefined ? 'unknown' : String(analysisEnabled)}>
@@ -416,16 +417,13 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
                   state="error"
                 />
                 : failedEntries.length === 0
-                  ? <StateView productReason={{
-                    key: 'mi.analysisTimeline.noFailedRuns',
-                    resolve: (key, _params) => key === 'mi.analysisTimeline.noFailedRuns'
-                      ? resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')
-                      : ''
-                  }} reasonCode="not-yet" size="md" state="empty" />
-                  : withDaySeparators(failedEntries.slice(0, shownFailed.visible)))
+                  // 没有失败就是一句话（用户 2026-11-30：别用平台空态——图标圈 +「这里还没有内容」
+                  // + 最小高度，把同一件事说两遍还占一大块）。
+                  ? <p className="mi-analysis-timeline__state">{resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')}</p>
+                  : renderDays(failedEntries.slice(0, shownFailed.visible)))
             : embedded ? (successEntries.length === 0
               ? <StateView reasonCode="not-yet" size="md" state="empty" />
-              : withDaySeparators(successEntries.slice(0, shownSuccess.visible)))
+              : renderDays(successEntries.slice(0, shownSuccess.visible)))
             : state.entries.length > 0 ? <Tabs
             items={[
               { value: 'success', labelKey: 'pages.intelligence.portal.analysisTimeline.tabSuccess' },
@@ -438,7 +436,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             panels={{
               success: successEntries.length === 0
                 ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                : <>{withDaySeparators(successEntries.slice(0, shownSuccess.visible))}</>,
+                : <>{renderDays(successEntries.slice(0, shownSuccess.visible))}</>,
               failed: timeline.failedRuns.loading && failedEntries.length === 0
                 ? <LoadingState label={text.loading} minHeight={160} />
                 : timeline.failedRuns.failed === true && failedEntries.length === 0
@@ -457,7 +455,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
                   />
                   : failedEntries.length === 0
                     ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                    : <>{withDaySeparators(failedEntries.slice(0, shownFailed.visible))}
+                    : <>{renderDays(failedEntries.slice(0, shownFailed.visible))}
                       {timeline.failedRuns.loading ? <p role="status" className="mi-analysis-timeline__state">{text.loading}</p> : null}</>
             }}
           /> : null}

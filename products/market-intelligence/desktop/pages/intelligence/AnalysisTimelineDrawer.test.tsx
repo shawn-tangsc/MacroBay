@@ -145,9 +145,36 @@ describe('失败明细抽屉', () => {
     expect(document.body.textContent).toContain('失败明细')
   })
 
-  it('says there are no failed runs instead of leaving a blank', async () => {
+  it('says there are no failed runs in one line, with no empty-state furniture and no load-more', async () => {
+    // 用户 2026-11-30 截图：空列表底下还挂着「加载更多」，上面又是图标圈 +「这里还没有内容」。
     const empty = { ...timelineWithSuccessAndFailure(), failedRuns: { loading: false, entries: [] } } as unknown as UseMarketAnalysisTimelineResult
     await renderDrawerWith({ state: 'ready' }, empty)
     expect(document.body.textContent).toContain(text.noFailedRuns)
+    // 同一件事只说一遍：不要平台空态那两句，也不要任何图标圈。
+    expect(document.body.textContent).not.toContain('这里还没有内容')
+    expect(document.body.querySelector('.ant-empty')).toBeNull()
+    expect(document.body.querySelector('.mi-analysis-timeline__list svg')).toBeNull()
+    // 没有内容之前不出现「加载更多」。
+    expect(document.body.textContent).not.toContain(text.loadMore)
+    expect(document.body.querySelector('.mi-analysis-timeline__pull')).toBeNull()
+  })
+
+  it('offers load-more only when the server says there is another page', async () => {
+    const withCursor = {
+      ...timelineWithSuccessAndFailure(),
+      failedRuns: { loading: false, entries: timelineWithSuccessAndFailure().failedRuns.entries, nextCursor: 'cursor-2' }
+    } as unknown as UseMarketAnalysisTimelineResult
+    await renderDrawerWith({ state: 'ready' }, withCursor)
+    expect(document.body.textContent).toContain(text.loadMore)
+  })
+
+  it('shows the error state with a retry and still no load-more', async () => {
+    const unreadable = {
+      ...timelineWithSuccessAndFailure(),
+      failedRuns: { loading: false, entries: [], failed: true }
+    } as unknown as UseMarketAnalysisTimelineResult
+    await renderDrawerWith({ state: 'ready' }, unreadable)
+    expect(document.body.textContent).toContain(text.dismissError === undefined ? '' : productText['zh-CN'].pages.intelligence.portal.data.drawerUnavailable)
+    expect(document.body.textContent).not.toContain(text.loadMore)
   })
 })
