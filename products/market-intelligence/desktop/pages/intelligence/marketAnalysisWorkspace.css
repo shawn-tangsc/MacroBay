@@ -611,9 +611,11 @@
   display: flex; flex-direction: column; align-items: stretch; gap: 5px;
   min-width: 0; color: var(--text); font-size: var(--font-body);
 }
-/* 日期条：每天一条，粘在列表顶。日期由它表达，行内只留时分秒。 */
+/* 日期条：每天一条，粘在列表顶。日期由它表达，行内只留时分秒。
+   层数走层根（`--mi-layer-base` 的低位档，与圆钮同一个 rung）：裸写 `1` 会让「层序只在一处定义」
+   的守卫红，而且别人再调层时这里不会被带上去。 */
 .mi-analysis-timeline__day {
-  position: sticky; top: 0; z-index: 1; margin: 0;
+  position: sticky; top: 0; z-index: calc(var(--mi-layer-base, 994) - 4); margin: 0;
   padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-strong);
   color: var(--muted); font-size: var(--font-meta); font-variant-numeric: tabular-nums;
 }
