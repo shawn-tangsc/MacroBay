@@ -598,4 +598,7 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 
 /* 规则日程角标（Chief 2026-11-30）：四巫日/指数调整这类由规则算出的市场结构日，自己一个字形。
    它不进 `+N`（那个数只数数据发布），也不占名字位。 */
-.mk-mcell__structure { width: 4px; height: 4px; margin-left: 2px; border-radius: 1px; background: var(--text-secondary); flex: none; }
+/* 市场结构日：左缘 2px 灰竖边（界面设计 2026-11-30 定稿）。与橘条(下)、蓝条(上)、红框(四边)各占一条边，
+   四者同格共存、红框四边永不被压；日期行那颗 4px 方块已删（一格一件事一个记号）。 */
+[data-cell-structure] { box-shadow: inset 2px 0 0 var(--text-secondary); }
+.mk-mcell__structure { width: 2px; height: 14px; border-radius: 1px; background: var(--text-secondary); flex: none; }

@@ -279,7 +279,8 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   }> => {
     return {
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
-      structure: items.some((item) => marketStructureEventKeys.includes(item.metricKey)),
+      structure: Math.abs(Date.parse(`${day}T00:00:00.000Z`) - Date.parse(`${today}T00:00:00.000Z`)) <= 30 * 86_400_000
+        && items.some((item) => marketStructureEventKeys.includes(item.metricKey)),
       // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
       expiry: expiryDays.has(day),
       anyExpiry: anyExpiryDays.has(day)
@@ -385,7 +386,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
             data-state={dataState} aria-pressed={cell.dateKey === selectedDay}
             {...(holiday.marker ? { 'data-holiday-marker': 'true' } : {})}
             {...(bar ? { 'data-cell-bar': 'true' } : {})}
-            {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})}
+            {...(marks.expiry ? { 'data-cell-expiry': 'true' } : {})} {...(marks.structure ? { 'data-cell-structure': 'true' } : {})}
             onClick={() => onSelectDay(cell.dateKey)}>
             {/* 日期行是一行 flex：日期号、那天的短词、右上角 `+N` 三样依次排开。
                 角标**不是绝对定位**：两位数的 `+12` 以前会压进相邻行首，现在它是行的末尾一项
@@ -398,7 +399,6 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
               {isToday ? <TodayStar /> : null}
               <em>{cell.day}</em>
               {isToday ? <span className="mk-mcell__sr-only" data-cell-today>{text.minicalLegend.today}</span> : null}
-              {marks.structure ? <span aria-hidden="true" className="mk-mcell__structure" data-cell-structure="true" /> : null}
               {word === undefined ? null : <span className="mk-mcell__word" data-cell-word={word.kind}>{word.text}</span>}
               {hidden > 0 ? (isToday && word !== undefined
                 // 今天**且有短词**：星 + 日期号 + 词已经占满一格，可见的 `+N` 不画（四样同排必压词）。
