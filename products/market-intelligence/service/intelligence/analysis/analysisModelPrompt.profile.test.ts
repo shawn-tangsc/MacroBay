@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { analysisProfilesByModuleId } from '../../../contracts/analysisProfiles'
+import { analysisProfilesByModuleId, resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { MARKET_ANALYSIS_SHARED_RULES_HEADING } from './analysisSharedRules'
 
@@ -58,6 +58,8 @@ describe('导读只投一节', () => {
     expect(profileAt).toBeGreaterThanOrEqual(0)
     expect(rulesAt).toBeGreaterThanOrEqual(0)
     expect(profileAt).toBeLessThan(rulesAt)
+    // 读者是交易员：持仓含义、触发读数、失效条件、最可能错在哪，四项必须都在。
+    for (const item of ['持仓含义', '触发动作的读数', '失效条件', '最可能错在哪一步']) expect(prompt, item).toContain(item)
     // 并且明确要求按这一节的必答问题组织、第一句先说触发物。
     expect(prompt).toContain('按这一节的「必答问题」组织')
     expect(prompt).toContain('触发物')
@@ -74,5 +76,35 @@ describe('导读只投一节', () => {
 
   it('adds nothing when no profile was selected (an unknown origin is a normal path)', () => {
     expect(systemPrompt()).not.toContain('本次导读')
+  })
+})
+
+/**
+ * 同一份快照、三种触发键：三份提示词都要带上「起笔＝发现 / 落点＝对读者意味着什么 / 失效条件」，
+ * 而各自的**必答问题**必须不同（用户 2026-11-30：三条来源的正文以前几乎一样）。
+ *
+ * 判据落在提示词结构上，不读句子：同样的三条要求都要在，而导读那节必须各是各的。
+ */
+describe('the same snapshot, three trigger sources', () => {
+  const keys = ['signal.macro-calendar.release-initial', 'signal.news-sentiment.strong-story', 'signal.market-state.range-break-btc']
+
+  it('carries the three writing requirements for every source', () => {
+    for (const key of keys) {
+      const profile = resolveAnalysisProfileForTrigger(key, analysisProfileTexts)
+      expect(profile, key).toBeDefined()
+      const prompt = systemPrompt(profile!)
+      for (const requirement of ['刚发现了什么', '对读者意味着什么', '什么时候算我错', '对交易的影响', '持仓含义', '最可能错在哪一步']) {
+        expect(prompt, `${key} / ${requirement}`).toContain(requirement)
+      }
+    }
+  })
+
+  it('gives each source its own 必答问题而不是同一段', () => {
+    const texts = keys.map((key) => analysisProfileTexts[
+      analysisProfilesByModuleId[/^signal\.([a-z0-9-]+)\./u.exec(key)![1] as keyof typeof analysisProfilesByModuleId].file as keyof typeof analysisProfileTexts
+    ] as string)
+    expect(new Set(texts).size).toBe(3)
+    // 每份导读里都必须有「必答」那一段的标题，否则「按这一节组织」无从谈起。
+    for (const text of texts) expect(text).toContain('必答')
   })
 })
