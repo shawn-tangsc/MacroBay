@@ -1,5 +1,6 @@
 import { calendarDisplayTime } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { marketStructureRangeRules } from '../../../service/intelligence/macro-calendar/marketStructureSchedule'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 
@@ -250,4 +251,27 @@ export const marketStructureEventKeys: readonly string[] = Object.freeze([
 export function isMarketStructureEvent(event: MarketCalendarEvent): boolean {
   const key = event.eventNameKey
   return key !== undefined && marketStructureEventKeys.includes(key)
+}
+
+
+/**
+ * **区间条**（Chief 2026-11-30，架构师 §三）：税损收割季、财报季、年末 window dressing 是区间、
+ * 不是某一天——**只在区间内的日期于当日列表顶部出一行**，不进月格名字位，也**不参与当天条数**。
+ *
+ * 判据是纯日期比较（区间含首尾），规则来自 `marketStructureSchedule` 的同一份数据，这里不另写算法。
+ */
+export function marketStructureRangesOnDay(
+  day: string,
+  rules: readonly Readonly<{ id: string; from: string; to: string }>[] = marketStructureRangeRules
+): readonly string[] {
+  const monthDay = day.slice(5)
+  const ids = new Set<string>()
+  for (const rule of rules) {
+    // 区间不跨年（都是同年内的 MM-DD），所以按 MM-DD 比较即可；跨年规则出现时再按日期比较。
+    const inside = rule.from <= rule.to
+      ? monthDay >= rule.from && monthDay <= rule.to
+      : monthDay >= rule.from || monthDay <= rule.to
+    if (inside) ids.add(rule.id)
+  }
+  return [...ids]
 }

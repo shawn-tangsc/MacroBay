@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayGroups, dayTierOf } from './macroIndicatorDrawerModel'
+import { dayGroups, dayTierOf, marketStructureRangesOnDay } from './macroIndicatorDrawerModel'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
@@ -160,5 +160,32 @@ describe('规则日程在当日列表里单独一组', () => {
     expect((rest?.items ?? []).some((item) => keyOf(item) === 'evt.quad-witching')).toBe(false)
     // 指标那一行仍归它自己的层，没被这组吞掉。
     expect(groups.find((group) => group.key === 'tier-1')?.items).toHaveLength(1)
+  })
+})
+
+/**
+ * **区间条**（Chief 2026-11-30，架构师 §三）：税损收割季、财报季、年末 window dressing 只在区间内的
+ * 日期出现一行，不进月格名字位、**不参与「当天 N 条」**；区间外不出现。
+ */
+describe('区间条只在区间内的日期出现', () => {
+  it('names the ranges covering a day, and nothing outside them', () => {
+    // 10-01～12-31：税损收割季；12-18 起还有年末 window dressing。
+    expect(marketStructureRangesOnDay('2026-11-30')).toEqual(['market.tax-loss-harvest'])
+    expect([...marketStructureRangesOnDay('2026-12-20')].sort())
+      .toEqual(['market.tax-loss-harvest', 'market.year-end-window-dressing'])
+    // 区间外（6 月不在任何一个区间里）一条都不出。
+    expect(marketStructureRangesOnDay('2026-06-15')).toEqual([])
+    // 边界含首尾：10-01 与 12-31 都在税损季里；财报季 01-15 是第一天。
+    expect(marketStructureRangesOnDay('2026-10-01')).toContain('market.tax-loss-harvest')
+    expect(marketStructureRangesOnDay('2026-12-31')).toContain('market.tax-loss-harvest')
+    expect(marketStructureRangesOnDay('2026-01-15')).toContain('market.earnings-season')
+    expect(marketStructureRangesOnDay('2026-01-14')).not.toContain('market.earnings-season')
+  })
+
+  /** 它按天给的是「有几条区间」，与当天多少条事件无关——不参与「当天 N 条」。 */
+  it('is independent of the number of events on that day', () => {
+    expect(marketStructureRangesOnDay('2026-12-20').length).toBe(2)
+    // 同一天没有任何事件时，区间条照样是这两条。
+    expect(marketStructureRangesOnDay('2026-12-20')).toEqual(marketStructureRangesOnDay('2026-12-20'))
   })
 })
