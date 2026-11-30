@@ -107,6 +107,9 @@
 .mi-clock__category-detail > strong { font-weight: 650; }
 .mi-clock__category-detail > ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 2px; }
 .mi-clock__category-detail li { white-space: nowrap; }
+/* 近 30 天的仓位变化期（用户 2026-11）：环内 r65 的 3×3 小方点。颜色取次级色——它是「注意到就好」
+   的提示，不是数据、也不该和四类箭头抢；方形与 12 点那颗圆点区分开。不可点、不可悬停。 */
+.mi-clock__structure-dot { fill: var(--text-secondary); }
 /* 两个分组标题（用户 2026-11-26）：时间只出现在这里——已发布组写日期，未来组写日期 + 倒计时。
    行内一个时间都不留，所以这一层用次级色，读起来是「下面这组属于哪一期」。 */
 .mi-clock__category-group { margin-top: 2px; font-size: var(--font-meta); color: var(--muted); }

@@ -44,7 +44,22 @@ export const clockArrowGeometry = Object.freeze({
   nudgeStep: 2,
   nudgeMaxSteps: 12,
   /** 两个名字盒之间要留的缝（界面设计 2026-11：推开到 ≥4px）。 */
-  nameNudgeGapPx: 4
+  nameNudgeGapPx: 4,
+  /**
+   * 「仓位变化期」在环内打的小方点（界面设计 2026-11 给规格）：**r65**、边长 **3px**、方形。
+   *
+   * 唯一空着的那条带是中心椭圆（最远 60）与刻度环（内缘 69）之间那 9px：离椭圆 3.5px、
+   * 离刻度 2.5px。方形是为了与 12 点那颗 2.5px 圆点区分开——同一张卡上两种形状两种含义。
+   */
+  structureDotRadius: 65,
+  structureDotSize: 3,
+  /** 同时最多 5 枚：相邻日约 9.2°，3px 方块不会撞。 */
+  structureMaxDots: 5,
+  /**
+   * 与四类箭头同角度时让位：箭头占 64–72（半宽 4px），在 r65 上约等于 ±3.5°。
+   * 取 4° 是给这条留够余量——点到箭头上会读成第五类，而它不是。
+   */
+  structureArrowClearanceDeg: 4
 })
 
 /** 名字卡中心离圆心的半径：模型给的 `nameRadius`（r92），不由箭头半径推——两条带子不是一条。 */
@@ -93,6 +108,17 @@ export type ClockRingArrow = Readonly<{
 
 /** 环上没画出来的原因：进卡右下那颗 ⓘ，不许因为删了溢出行就把信息丢掉。 */
 export type ClockRingNote = Readonly<{ category: ClockRingCategory; reason: 'schedule-unreadable' | 'no-release' | 'name-demoted' }>
+
+/**
+ * 「近 30 天的仓位变化期」（用户 2026-11）：四巫日、指数季度调整与年度重排、年度重构、中季调整。
+ *
+ * 环上只有小方点（**不做悬停**：3px 不可点，做了就是假控件），文字全部进卡右下 ⓘ 的那一节。
+ * `dots` 已经让过箭头；`notes` 是同一批里最近的三条（让位和不上环的仍然出现——不静默）。
+ */
+export type ClockRingStructure = Readonly<{
+  dots: readonly number[]
+  notes: readonly Readonly<{ day: string; name: string; daysUntil: number }>[]
+}>
 
 export type ClockRingArrowModel = Readonly<{
   arrows: readonly ClockRingArrow[]

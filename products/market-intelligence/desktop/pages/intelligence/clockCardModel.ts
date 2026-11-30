@@ -18,7 +18,7 @@ import {
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
-  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote
+  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
 } from './clockRingArrows'
 import { clockCategoryOf, clockRingCategories, type ClockRingCategory } from './clockRingCategories'
 
@@ -59,6 +59,8 @@ export type ClockCardModel = Readonly<{
   arrows: readonly ClockRingArrow[]
   center?: ClockCenterFace
   notes: readonly ClockRingNote[]
+  /** 近 30 天的仓位变化期：环上小方点 + ⓘ 清单（永远存在，空数组表示这 30 天没有）。 */
+  structure: ClockRingStructure
 }>
 
 /**
@@ -76,14 +78,55 @@ export function buildClockCardModel(input: Readonly<{
   names: Readonly<Record<string, string>>
   /** 四个大类名（利率 / CPI / 非农 / PCE）：只有这四个词上环。 */
   categoryNames: Readonly<Record<ClockRingCategory, string>>
+  /** 近 30 天的仓位变化期（结构日）：日期与名字由调用方解析好，这里只算角度与让位。 */
+  structure?: readonly Readonly<{ day: string; name: string; daysUntil: number }>[]
 }>): ClockCardModel {
   const window = input.now === undefined ? undefined : selectCenterWindow({ now: input.now, metrics: input.metrics })
   const center = clockCenterFace({ today: input.today, metrics: input.metrics,
     ...(window === undefined ? {} : { window }) })
+  const { arrows, notes } = buildRingArrows(input)
   return {
-    ...buildRingArrows(input),
-    ...(center === undefined ? {} : { center })
+    arrows,
+    notes,
+    ...(center === undefined ? {} : { center }),
+    structure: structureMarks(input.structure ?? [], arrows)
   }
+}
+
+/**
+ * 环内小方点与 ⓘ 清单（用户 2026-11，界面设计给规格）。
+ *
+ * 只取 **0–30 天**（未来区 8°/天 = 0–240°），过去的不上环；最多 5 枚。
+ * 与某支箭头同角度就让位（箭头是数据、更大），但**那一枚仍在清单里**——让位不等于消失。
+ * 清单最多三条，按距今天数由近到远。
+ */
+function structureMarks(
+  structure: readonly Readonly<{ day: string; name: string; daysUntil: number }>[],
+  arrows: readonly ClockRingArrow[]
+): ClockRingStructure {
+  const futureAngles = arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => arrow.angle)
+  // 30 天窗**在模型这一层再判一次**（调用方可能没过滤）：窗外的既不上环，也不进清单。
+  const inWindow = structure.filter((entry) => entry.daysUntil >= 0 && entry.daysUntil <= clockCardGeometry.futureHorizonDays)
+  const dots: number[] = []
+  for (const entry of inWindow) {
+    if (dots.length >= clockArrowGeometry.structureMaxDots) break
+    const angle = clockFutureAngle(entry.daysUntil)
+    // 箭头优先：同角度时方点不画（那一枚仍进下面的清单）。
+    if (futureAngles.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)) continue
+    dots.push(angle)
+  }
+  return Object.freeze({
+    dots: Object.freeze(dots),
+    notes: Object.freeze(inWindow.slice(0, 3).map((entry) => Object.freeze({
+      day: entry.day, name: entry.name, daysUntil: entry.daysUntil
+    })))
+  })
+}
+
+/** 两个角度之间的最小差（0–180），跨 0/360 也算对。 */
+function angleDifference(left: number, right: number): number {
+  const raw = Math.abs(((left - right) % 360 + 360) % 360)
+  return raw > 180 ? 360 - raw : raw
 }
 
 /** 摆好位置前的一个大类：角度、日期、这一类的全部指标。 */

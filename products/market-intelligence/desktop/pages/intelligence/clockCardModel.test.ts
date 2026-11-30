@@ -368,3 +368,59 @@ describe('a category stays on the release just published for three days', () => 
     expect(pce.entries.some((entry) => entry.released === true)).toBe(false)
   })
 })
+
+/**
+ * 近 30 天的「仓位变化期」（用户 2026-11，界面设计给规格）：四巫日、指数季度调整与年度重排、
+ * 年度重构、中季调整——环内 r65 小方点 + 卡右下 ⓘ 清单，**只有未来 30 天**。
+ *
+ * 四条判据：① 30 天外不画也不进清单；② 第 30 天在、第 31 天不在；③ 与箭头同角度时箭头在、
+ * 方点不在，而清单里仍有那一条；④ 最多 5 枚。
+ */
+describe('positioning change windows ride inside the ring for 30 days', () => {
+  const structureDay = (daysUntil: number, name = `结构日${daysUntil}`) =>
+    ({ day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10), name, daysUntil })
+
+  it('draws a dot and lists the entry inside the window', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [structureDay(10, '四巫日')] })
+    expect(model.structure.dots).toEqual([clockFutureAngle(10)])
+    expect(model.structure.notes).toEqual([{ day: '2026-12-04', name: '四巫日', daysUntil: 10 }])
+    // 方点在环内 r65：与 12 点的圆点（2.5px）形状不同，也不占名字带。
+    expect(clockArrowGeometry.structureDotRadius).toBe(65)
+    expect(clockArrowGeometry.structureDotSize).toBe(3)
+  })
+
+  it('keeps day 30 and drops day 31', () => {
+    const inside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(30)] })
+    const outside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(31)] })
+    expect(inside.structure.dots).toHaveLength(1)
+    expect(inside.structure.notes).toHaveLength(1)
+    expect(outside.structure.dots).toEqual([])
+    expect(outside.structure.notes).toEqual([])
+    // 过去的结构日不上环（未来区才有角度）。
+    expect(build({ today: '2026-11-24', metrics: [], structure: [structureDay(-1)] }).structure.dots).toEqual([])
+  })
+
+  it('gives way to an arrow at the same angle, without dropping it from the list', () => {
+    const withArrow = build({ today: '2026-11-24', metrics: [{
+      metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-04', expected: '3.7%' }
+    }], structure: [structureDay(10, '四巫日')] })
+    const arrow = withArrow.arrows.find((entry) => entry.category === 'cpi')!
+    expect(arrow.daysUntil).toBe(10)
+    // 箭头是数据、更大：同角度方点不画……
+    expect(withArrow.structure.dots).toEqual([])
+    // ……但那一枚仍在清单里（让位不等于消失）。
+    expect(withArrow.structure.notes.map((note) => note.name)).toEqual(['四巫日'])
+  })
+
+  it('draws at most five dots while the list keeps the nearest three', () => {
+    const many = build({ today: '2026-11-24', metrics: [], structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
+    expect(many.structure.dots).toHaveLength(clockArrowGeometry.structureMaxDots)
+    expect(clockArrowGeometry.structureMaxDots).toBe(5)
+    expect(many.structure.notes.map((note) => note.daysUntil)).toEqual([1, 2, 3])
+  })
+
+  it('has nothing to draw when the caller passes none', () => {
+    const model = build({ today: '2026-11-24', metrics: [] })
+    expect(model.structure).toEqual({ dots: [], notes: [] })
+  })
+})

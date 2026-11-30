@@ -371,7 +371,8 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         onConfigureSources={onConfigureSources}
         onManageSource={onManageSource}
         onOpenDrawer={() => setIndicatorDrawerOpen(true)}
-        resolveKey={resolveProductKey} />
+        resolveKey={resolveProductKey}
+        {...(readCalendarMonth === undefined ? {} : { readCalendarMonth })} />
       {/* 国债收益率紧跟利率路径（用户 2026-11-27）：两张卡是一条链，中间不隔跨市场观察；
           市场状态在下面那一整块里，挪到国债之后。 */}
       <UstYieldCurveSection view={macroRatesView} settled={readsReady} enabled={anyReadable(['quotes', 'ust10y'])}

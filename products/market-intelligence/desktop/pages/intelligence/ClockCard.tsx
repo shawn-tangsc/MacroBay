@@ -6,8 +6,11 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import { Popover } from '@platform/ui/components/popover'
 
 import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry } from './clockCardModel'
-import { clockCardCenter, clockCardGeometry } from './clockCardModel'
+import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
+import { clockArrowGeometry } from './clockCardModel'
 import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
+import { ClockCategoryDetail } from './ClockCategoryDetail'
+import { shortMonthDay } from './clockCardTextFormat'
 import './clockCard.css'
 
 /**
@@ -86,6 +89,10 @@ export type ClockCardText = Readonly<{
   categoryNameDemoted: string
   /** 数据形状不合时那一句（宿主没跟上新契约），不白屏。 */
   shapeUnreadable: string
+  /** 近 30 天仓位变化期：标题 + 每行「日期 · 名称 · N 天后」（当天写「今天」）。 */
+  structureTitle: string
+  structureLine: string
+  structureToday: string
   /** 没上环的指标那一行：`{name} 未上环：{reason}`。 */
   unplaced: Readonly<Record<'no-period' | 'period-out-of-range' | 'no-next-release' | 'crowded', string>>
   unplacedLine: string
@@ -216,6 +223,17 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           <path d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" clipPath="url(#miClockFlowClip)" />
         </g></g>
 
+        {/* 近 30 天的仓位变化期：环内 r65 的 3×3 小方点（方形，与 12 点那颗圆点区分）。
+            只画未来 30 天、最多 5 枚；与箭头同角度的已让位（那一枚仍在 ⓘ 清单里）。
+            不可点、不可悬停——3px 的假控件只会骗人。 */}
+        {(model.structure?.dots ?? []).map((angle) => {
+          const point = clockRingPointSvg(angle, clockArrowGeometry.structureDotRadius)
+          const half = clockArrowGeometry.structureDotSize / 2
+          return <rect key={`structure-${angle}`} className="mi-clock__structure-dot" aria-hidden="true"
+            x={point.x - half} y={point.y - half}
+            width={clockArrowGeometry.structureDotSize} height={clockArrowGeometry.structureDotSize} />
+        })}
+
         {/* 12 点只剩一颗 2.5px 的圆点：原来那支「现在」小三角删掉（用户 2026-11）——
             环上已经有四支类别箭头，再来一支无色彩的同形三角会被读成第五类。也不写「现在」二字。 */}
         <circle className="mi-clock__nowmark" cx={clockCardCenter.svgX} cy={clockSvgMarks.nowMarkY} r="2.5" />
@@ -281,10 +299,27 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
             交互（原生 `title` 在键盘/触屏上唤不出来，且与上面的浮层不一致）。
             内容只放这里该说的：来源说明 + 撞牌让位 + 其他没上环的原因；`not-selected`（同一天没被选为代表）由上面那行溢出行单独表达，**两处不重复**。 */}
         <span className="mi-clock__info">
-          {helpTrigger({ text: [text.sourceNote, ...ringNoteLines(notes, text)].join('｜') })}
+          {helpTrigger({ text: [text.sourceNote, ...ringNoteLines(notes, text), ...structureLines(model, text)].join('｜') })}
         </span>
       </div>
   </section>
+}
+
+/**
+ * ⓘ 里「近 30 天仓位变化期」那一节：**最多三条**，每条「日期 · 名称 · N 天后」（当天写「今天」）。
+ *
+ * 与环上的方点是同一批数据：让位给箭头的那几枚、超过 5 枚的那些，在这里照样读得到——
+ * 让位不等于消失。30 天外的一条都不进来。
+ */
+function structureLines(model: ClockCardModel, text: ClockCardText): string[] {
+  const notes = model.structure?.notes ?? []
+  if (notes.length === 0) return []
+  return [text.structureTitle, ...notes.map((note) => {
+    const date = shortMonthDay(note.day)
+    return note.daysUntil === 0
+      ? text.structureToday.replace('{date}', date).replace('{name}', note.name)
+      : text.structureLine.replace('{date}', date).replace('{name}', note.name).replace('{days}', String(note.daysUntil))
+  })]
 }
 
 /**
@@ -315,68 +350,6 @@ function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
     .replace('{name}', name)
     .replace('{date}', date)
     .replace('{days}', String(arrow.daysUntil))
-}
-
-/**
- * 浮层：大类名 + **两个分组标题**，行内只有名字和值（用户 2026-11-26）。
- *
- * 原来每一行都带 `· 11-25 · 1 天前`，一屏九个时间。现在时间只出现两次：
- * 已发布那组的标题写日期（`11-25`，不带「1 天前」），未来那组的标题写日期加倒计时
- * （`12-23 · 27 天后`）——注意只有未来那组带倒计时，已经发生的不用再说还剩多少时间。
- *
- * 行里只留「名字 + 值」；已发布那行写「已发布」、未来那行写「预期」，靠这两个词分辨，
- * 颜色只作强化（橘色只上在预期值上）。
- */
-function ClockCategoryDetail({ arrow, text }: Readonly<{ arrow: ClockRingArrow; text: ClockCardText }>): React.ReactElement {
-  const released = arrow.entries.filter((entry) => entry.released === true)
-  const upcoming = arrow.entries.filter((entry) => entry.released !== true)
-  return <div className="mi-clock__category-detail">
-    <strong>{text.categories?.[arrow.category] ?? String(arrow.category)}</strong>
-    {released.length === 0 ? null : <>
-      <span className="mi-clock__category-group" data-group="released">{shortMonthDay(released[0]!.date)}</span>
-      <ul>{released.map((entry) => detailRow(entry, text, false))}</ul>
-    </>}
-    {upcoming.length === 0 ? null : <>
-      {/* 未来组：日期 + 倒计时（`12–23 · 27 天后`）。 */}
-      <span className="mi-clock__category-group" data-group="upcoming">
-        {text.categoryNext.replace('{date}', shortMonthDay(upcoming[0]!.date)).replace('{days}', String(upcoming[0]!.daysUntil ?? 0))}
-      </span>
-      <ul>{upcoming.map((entry) => detailRow(entry, text, true))}</ul>
-    </>}
-  </div>
-}
-
-/** 浮层里的一行：名字 + 值（利率那行的盘口概率也是一种值）。行内不再带任何时间。 */
-function detailRow(entry: ClockRingArrowEntry, text: ClockCardText, colourValue: boolean): React.ReactElement {
-  const name = text.names[entry.nameKey] ?? entry.nameKey
-  const key = `${entry.metricKey}:${entry.released === true ? 'past' : 'future'}`
-  if (entry.probability !== undefined) {
-    return <li key={key}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability)}</li>
-  }
-  if (entry.released === true) {
-    // 已发布：有值就写实际值（不上色），没有就写「未提供」——绝不拿预期顶。
-    return <li key={key}>{entry.value === undefined
-      ? text.categoryEntryNoValue.replace('{name}', name)
-      : text.categoryEntryReleased.replace('{name}', name).replace('{value}', entry.value)}</li>
-  }
-  if (entry.value === undefined) {
-    return <li key={key}>{text.categoryEntryNoValue.replace('{name}', name)}</li>
-  }
-  return <li key={key}>{colourValue
-    ? entryWithValue(text.categoryEntry, name, entry.value)
-    : text.categoryEntry.replace('{name}', name).replace('{value}', entry.value)}</li>
-}
-
-/**
- * 有预期值的那一行：**只把数字包成独立节点**，好让它单独上色（用户 2026-11：预期值标橘黄）。
- *
- * 句子本身仍是文案表里那一条（`{name} {value} · {when}`），这里只负责把 `{value}` 从句子中间
- * 切出来——不另写第二份句式，翻译改了，着色位置也跟着改。概率行与「未提供」行不走这里。
- */
-function entryWithValue(template: string, name: string, value: string): React.ReactElement {
-  const [head = '', tail = ''] = template.split('{value}')
-  const fill = (part: string): string => part.replace('{name}', name)
-  return <>{fill(head)}<span className="mi-clock__category-value">{value}</span>{fill(tail)}</>
 }
 
 function ClockFace({ center, text, policyState, notice }: Readonly<{
@@ -483,6 +456,3 @@ function faceAction(label: string | undefined, onAction: (() => void) | undefine
 }
 
 /** `2026-12-09` → `12–09`：会议日来自政策读数的日期串，不做时区换算（它是「哪一天开会」）。 */
-function shortMonthDay(date: string): string {
-  return date.length >= 10 ? `${date.slice(5, 7)}–${date.slice(8, 10)}` : date
-}

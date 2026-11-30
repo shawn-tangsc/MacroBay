@@ -8,6 +8,8 @@ import { ClockCard } from './ClockCard'
 import { buildClockCardModel } from './clockCardModel'
 import { clockScheduleMetrics } from './clockScheduleMetrics'
 import { clockCardText } from './clockCardText'
+import { useUpcomingStructureDays } from './useUpcomingStructureDays'
+import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 
 type DashboardText = typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']['dashboard']
 /** 这里只用到政策路径那几句文案；收窄到用到的部分，免得为了它把整份看板文案传进来。 */
@@ -26,7 +28,7 @@ type ClockFact = Parameters<typeof clockScheduleMetrics>[0]['facts'][number]
  */
 export function ClockCardSlot({
   locale, text, today, nowIso, events, facts, reading: input_reading, policyUnavailable, reloadPolicy,
-  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, slot
+  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, slot, readCalendarMonth
 }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   text: Readonly<{ policyPath: PolicyPathCopy }>
@@ -47,10 +49,23 @@ export function ClockCardSlot({
   onManageSource: (focus: Readonly<{ business: 'dashboard'; moduleKey: 'policy-path'; cellId: string }>) => void
   onOpenDrawer: () => void
   resolveKey: (key: string) => string
+  /** 页面已有的月读口：近 30 天的仓位变化期走它，不新开客户端。 */
+  readCalendarMonth?: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
   /** 右栏那一格的挂点：给了就 portal 过去（页面层级不再被撑开）。 */
   slot?: HTMLDivElement | null
 }>): React.ReactElement {
   const reading = input_reading
+  /**
+   * 近 30 天的仓位变化期（用户 2026-11）：**同一份月读口**、与这一格同一个 `nowIso`。
+   * 读不到就当这 30 天没有——这些小标是补充信息，不许因为它读不到让整张卡报错。
+   */
+  const structure = useUpcomingStructureDays({
+    enabled: readCalendarMonth !== undefined,
+    ...(readCalendarMonth === undefined ? {} : { readCalendarMonth }),
+    asOf: nowIso,
+    today,
+    locale
+  })
   // 牌宽随名字走：布局要按解析后的名字估盒子，「两块叠了多少」才算得出来（`clockPlaqueBox`）。
   const cardText = clockCardText[locale]
   // 看板首屏的一块：崩了就只换这一块（`ErrorBoundary` 的 error 态 + 重试），不把整页带走。
@@ -61,6 +76,7 @@ export function ClockCardSlot({
       now: nowIso,
       names: cardText.names,
       categoryNames: cardText.categories,
+      structure,
       metrics: clockScheduleMetrics({
         today,
         events: events.map((event) => ({
