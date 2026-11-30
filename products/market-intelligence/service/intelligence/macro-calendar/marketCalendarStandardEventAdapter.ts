@@ -135,13 +135,8 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     consensus: value('consensus'), providerPrevious: value('previous'), providerActual: value('actual'),
     // **feed id 优先**：它来自写入时定下的真值；认不出时才回退到装配处给的两档旧值。
     // **feed id 优先**；认不出就用 `unspecified`（不退回删掉的旧源，也不藏这条发布）。
-    /**
-     * **`source` 只能是契约允许的来源名，不是 feed id**：路由出口 `isMarketCalendarEventSource`
-     * 认的是 `Narwhal` / `0xRouter` / `unspecified` 与 sourceFeeds 那几个；把 feed id
-     * （`macro-calendar-0xrouter-economic-data`）塞进 `source`，整条事件就不是合法事件，
-     * 月页于是被判「读不到」——2026-11-30 整页变空就是这个。feed id 走 `sourceFeedId`。
-     */
-    source: context.resolveSource?.(row) ?? 'unspecified',
+    source: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })
+      ?? context.resolveSource?.(row) ?? 'unspecified',
     ...(sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) }) === undefined
       ? {} : { sourceFeedId: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })! }),
     sourceObservedAt: row.observedAt,
