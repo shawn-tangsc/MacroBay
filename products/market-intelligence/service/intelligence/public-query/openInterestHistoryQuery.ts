@@ -47,6 +47,12 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
   asOf: string
   window: unknown
   store: Pick<PerpetualPositioningStore, 'read'>
+  /**
+   * Ask for the day-close series as well. Default false: this read is on the dashboard's load path
+   * (one per card, one per window switch) and nothing ranks day closes yet, so the default must cost
+   * exactly what it cost before the series existed.
+   */
+  includeDailyCloses?: boolean
 }>): Promise<OpenInterestHistoryResult> {
   if (!isCanonicalOpenInterestTime(input.asOf) || !isOpenInterestWindow(input.window)) return openInterestUnavailable()
   const window: OpenInterestWindow = input.window
@@ -54,9 +60,14 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
     const { resolution, maximumPointsPerAsset } = openInterestHistoryPolicy.windows[window]
     const windowBars = resolution === '1h' ? openInterestHistoryPolicy.windows['7d'].spanMs / BUCKET_MS : openInterestHistoryPolicy.windows['24h'].spanMs / BUCKET_MS
     const asOfMs = Date.parse(input.asOf)
-    // One read answers both the window and the day closes: the day series reaches further back, and a
-    // second query could not disagree with the card about which bucket closed a day.
-    const read = await input.store.read({ asOf: input.asOf, bars: Math.max(windowBars + liquidationHintPolicy.lookbackBars, barsForDayCloses(asOfMs)) })
+    // When the day series is asked for, one read answers both it and the window: the series reaches
+    // further back, and a second query could not disagree with the card about which bucket closed a
+    // day. Without the series the read is the window plus its lookback, as it always was.
+    const withDayCloses = input.includeDailyCloses === true
+    const bars = withDayCloses
+      ? Math.max(windowBars + liquidationHintPolicy.lookbackBars, barsForDayCloses(asOfMs))
+      : windowBars + liquidationHintPolicy.lookbackBars
+    const read = await input.store.read({ asOf: input.asOf, bars })
     if (read.state === 'unavailable') return openInterestUnavailable()
     if (read.state === 'empty') return { state: 'empty', asOf: input.asOf, window }
 
@@ -87,17 +98,17 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       .sort()
       .at(-1)
     // 日收盘由同一份读数按 UTC 日各取最后一格，缺的那天就是不补（`utcDayCloseSeries`）。
-    const dailyCloses = {
+    const dailyCloses = withDayCloses ? {
       btc: utcDayCloseSeries(read.btc, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples),
       eth: utcDayCloseSeries(read.eth, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples)
-    }
+    } : undefined
     const base = {
       state: 'available' as const,
       asOf: input.asOf,
       window,
       btc: btc.points,
       eth: eth.points,
-      dailyCloses,
+      ...(dailyCloses ? { dailyCloses } : {}),
       ...(newestReadingAt ? { newestReadingAt } : {}),
       ...(change ? { change } : {}),
       liquidationHintsState: hintsState

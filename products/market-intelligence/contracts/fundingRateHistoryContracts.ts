@@ -6,7 +6,15 @@
  */
 import type { UtcDayCloseSeries } from './utcDayCloseSeries'
 
-export type FundingRateHistoryQueryInput = { asOf: string }
+export type FundingRateHistoryQueryInput = {
+  asOf: string
+  /**
+   * Ask for the day-close series as well. Default false: the card draws a short window and never
+   * ranks it, so it must not pay for a sixty-day read it will not look at. Only a caller that ranks
+   * day closes (the percentile layer) asks for it.
+   */
+  includeDailyCloses?: boolean
+}
 export type FundingRateHistoryPoint = Readonly<{ observedAt: string; ratePercent: number }>
 /** One close per UTC day per asset, grouped by the one implementation in `utcDayCloseSeries`. */
 export type FundingRateDayCloses = Readonly<{ btc: UtcDayCloseSeries; eth: UtcDayCloseSeries }>

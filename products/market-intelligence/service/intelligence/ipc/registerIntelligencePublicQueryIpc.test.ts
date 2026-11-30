@@ -253,6 +253,44 @@ describe('registerIntelligencePublicQueryIpc', () => {
     expect(mockPublicQueryService.queryFundingRateHistory).toHaveBeenCalledWith({ asOf: '2026-08-06T12:00:00.000Z' })
   })
 
+  it('carries the day closes through IPC when they are asked for, and refuses a padded series', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    const asOf = '2026-08-06T12:00:00.000Z'
+    const series = { unit: 'utc-day' as const, samples: 2, points: [{ day: '2026-08-04', close: 0.01 }, { day: '2026-08-05', close: 0.02 }] }
+    const withCloses = {
+      state: 'available', asOf,
+      btc: [{ observedAt: '2026-08-05T00:00:00.000Z', ratePercent: 0.01 }],
+      eth: [{ observedAt: '2026-08-05T00:00:00.000Z', ratePercent: -0.02 }],
+      dailyCloses: { btc: series, eth: series }
+    }
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce(withCloses)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual(withCloses)
+    expect(mockPublicQueryService.queryFundingRateHistory).toHaveBeenCalledWith({ asOf, includeDailyCloses: true })
+
+    // 样本数与点数对不上 = 补齐过的序列：整条拒绝，不许把一段编出来的历史交给分位。
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce({ ...withCloses, dailyCloses: { btc: { ...series, samples: 3 }, eth: series } })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+
+    // 只有一边有日收盘同样拒绝：另一边会拿更短的历史排同一个名次。
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce({ ...withCloses, dailyCloses: { btc: series } })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+  })
+
+  it('refuses an unknown input key on the day-close request', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({
+      asOf: '2026-08-06T12:00:00.000Z', includeDailyCloses: true, extra: 1
+    })).resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory)?.({
+      asOf: '2026-08-06T12:00:00.000Z', window: '7d', extra: 1
+    })).resolves.toEqual({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' })
+  })
+
   it('reconstructs a capital snapshot and rejects an extended input before service invocation', async () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)

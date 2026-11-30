@@ -120,7 +120,7 @@ export type MarketIntelligencePublicQueryService = {
   /** The card's one read: both halves, each with its own state; the skew half reads "not connected" until its store exists. */
   querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryFundingRateHistory: (input: FundingRateHistoryQueryInput) => Promise<FundingRateHistoryResult>
-  queryOpenInterestHistory: (input: { asOf: string; window: unknown }) => Promise<OpenInterestHistoryResult>
+  queryOpenInterestHistory: (input: { asOf: string; window: unknown; includeDailyCloses?: boolean }) => Promise<OpenInterestHistoryResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
   /**
    * The module rules' signals at one instant, for the chips the dashboard reads.

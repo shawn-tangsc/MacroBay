@@ -18,13 +18,24 @@ const settlementsPerUtcDay = 3
  * The two are one read, not two: the day closes are grouped from the same rows, so a second query
  * could not disagree with the card about which settlement closed a day. `btc`/`eth` stay capped at
  * `maximumPointsPerAsset` (the card draws a short window); only `dailyCloses` uses the longer read.
+ *
+ * The day series is opt-in. Nothing ranks it yet, and this query is on the dashboard's load path, so
+ * the default read is exactly the one-collection window it always was — the longer read is paid only
+ * by a caller that asked for the series.
  */
-export async function queryFundingRateHistoryAsync(input: { asOf: string; store: Pick<FundingRateHistoryStore, 'read'> }): Promise<FundingRateHistoryResult> {
+export async function queryFundingRateHistoryAsync(input: {
+  asOf: string
+  store: Pick<FundingRateHistoryStore, 'read'>
+  includeDailyCloses?: boolean
+}): Promise<FundingRateHistoryResult> {
   if (!isCanonicalFundingRateHistoryTime(input.asOf)) return unavailable()
+  const withDayCloses = input.includeDailyCloses === true
   try {
     const result = await input.store.read({
       asOf: input.asOf,
-      points: Math.min(fundingRateHistoryPolicy.maximumReadPointsPerAsset, fundingRateHistoryPolicy.maximumDailySamples * settlementsPerUtcDay)
+      ...(withDayCloses
+        ? { points: Math.min(fundingRateHistoryPolicy.maximumReadPointsPerAsset, fundingRateHistoryPolicy.maximumDailySamples * settlementsPerUtcDay) }
+        : {})
     })
     if (result.state === 'unavailable') return unavailable()
     if (result.state === 'empty') return { state: 'empty', asOf: input.asOf }
@@ -42,7 +53,8 @@ export async function queryFundingRateHistoryAsync(input: { asOf: string; store:
      * costs history rather than correctness — and it never leaves a count standing for closes that
      * are not there.
      */
-    for (let samples: number = fundingRateHistoryPolicy.maximumDailySamples; ; samples = samples > 20 ? Math.floor(samples / 2) : 0) {
+    const start = withDayCloses ? fundingRateHistoryPolicy.maximumDailySamples : 0
+    for (let samples: number = start; ; samples = samples > 20 ? Math.floor(samples / 2) : 0) {
       const output: FundingRateHistoryResult = {
         state: 'available',
         asOf: input.asOf,

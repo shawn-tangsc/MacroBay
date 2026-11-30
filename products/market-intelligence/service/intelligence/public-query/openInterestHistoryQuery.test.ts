@@ -50,17 +50,31 @@ describe('open interest query', () => {
   it('reads one extra lookback so a liquidation can be judged at the window edge', async () => {
     const s = store(rows(672))
     await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: s })
-    // One read answers both the window and the day closes, so the window-plus-lookback count is no
-    // longer the larger of the two: 40 whole UTC days at 96 buckets each is.
-    expect(s.read).toHaveBeenCalledWith({ asOf, bars: 3_744 })
+    // 默认（卡片走的那条）：窗口加投降判定的一次回看，和加分位之前一模一样。
+    expect(s.read).toHaveBeenCalledWith({ asOf, bars: 672 + 96 })
     await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: s })
-    expect(s.read).toHaveBeenLastCalledWith({ asOf, bars: 3_744 })
+    expect(s.read).toHaveBeenLastCalledWith({ asOf, bars: 96 + 96 })
+  })
+
+  it('reaches back 40 whole UTC days only when the day series is asked for', async () => {
+    const s = store(rows(672))
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: s, includeDailyCloses: true })
+    // 一次读同时答窗口与日收盘：40 个整 UTC 日 × 96 格。
+    expect(s.read).toHaveBeenCalledWith({ asOf, bars: 3_744 })
+    if (result.state !== 'available') throw new Error('expected available')
+    expect(result.dailyCloses!.btc.unit).toBe('utc-day')
+  })
+
+  it('leaves the day series out of the default read', async () => {
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: store(rows(672)) })
+    if (result.state !== 'available') throw new Error('expected available')
+    expect('dailyCloses' in result).toBe(false)
   })
 
   it('groups one close per UTC day and leaves a day with no bucket out', async () => {
     // 三天整桶，中间那天整天缺失：日收盘是两天的，样本数就是 2——补前值会变成 3。
     const threeDays = rows(288).filter((bar) => !bar.observedAt.startsWith('2026-10-27'))
-    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: store(threeDays) })
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: store(threeDays), includeDailyCloses: true })
     if (result.state !== 'available') throw new Error('expected available')
     expect(result.dailyCloses!.btc).toEqual({
       unit: 'utc-day',
@@ -75,7 +89,7 @@ describe('open interest query', () => {
 
   it('takes each day’s last bucket as its close', async () => {
     const shaped = rows(192, (index, bar) => ({ ...bar, notionalUsd: index }))
-    const result = await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: store(shaped) })
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: store(shaped), includeDailyCloses: true })
     if (result.state !== 'available') throw new Error('expected available')
     // 192 桶跨 10-27 与 10-28；每天取的是自己的最后一格（95 / 191），不是当天第一格。
     expect(result.dailyCloses!.btc.points.at(-1)).toEqual({ day: '2026-10-28', close: 191 })
