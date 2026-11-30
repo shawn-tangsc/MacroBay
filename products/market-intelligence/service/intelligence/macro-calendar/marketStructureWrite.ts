@@ -52,7 +52,8 @@ const EVENT_KEY_BY_RULE: Readonly<Record<MarketStructureRuleId, string>> = Objec
   'market.index-rebalance-mid-quarter': 'evt.index-rebalance-mid-quarter',
   'market.monthly-options-expiry': 'evt.options-expiry',
   'market.half-day-thanksgiving-next': 'evt.half-day-thanksgiving-next',
-  'market.half-day-christmas-eve': 'evt.half-day-christmas-eve'
+  'market.half-day-christmas-eve': 'evt.half-day-christmas-eve',
+  'market.black-friday': 'evt.black-friday'
 })
 
 /** 半日市这一类：来源也会给同一天的标记，写之前要查重。 */

@@ -28,6 +28,7 @@ export type MarketStructureRuleId =
   | 'market.monthly-options-expiry'
   | 'market.half-day-thanksgiving-next'
   | 'market.half-day-christmas-eve'
+  | 'market.black-friday'
 
 /** 区间规则：是「一段时间」，不是某一天。 */
 export type MarketStructureRangeId =
@@ -78,7 +79,13 @@ export const marketStructureDayRules: readonly MarketStructureDayRule[] = Object
   // 感恩节 = 11 月第四个周四；次日是半日市（源不给半日市，要自己维护）。
   { id: 'market.half-day-thanksgiving-next', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1, tradingDayOnly: true },
   // 12-24 半日市；落在周末就没有这一天。
-  { id: 'market.half-day-christmas-eve', months: [12], anchor: { kind: 'day-of-month', day: 24 }, tradingDayOnly: true }
+  { id: 'market.half-day-christmas-eve', months: [12], anchor: { kind: 'day-of-month', day: 24 }, tradingDayOnly: true },
+  /**
+   * **黑色星期五**（用户 2026-11）：感恩节次日，既是半日市、**也是仓位变化日**——
+   * 两件事，不能因为来源已给半日市就把结构日一起吞掉。所以它是一条**独立的结构日规则**，
+   * 不参与「来源已有半日市就跳过」那条去重（那条只作用于半日市标记本身）。
+   */
+  { id: 'market.black-friday', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1 }
 ].map((rule) => Object.freeze(rule as MarketStructureDayRule)))
 
 export type MarketStructureRangeRule = Readonly<{

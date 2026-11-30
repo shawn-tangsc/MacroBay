@@ -369,6 +369,7 @@ export const eventTypeNameByCode: Readonly<Record<string, Readonly<{
   'evt.index-rebalance-quarterly': { zhFull: '指数季度调整生效', zhShort: '指数季度调整', enFull: 'Index quarterly rebalance', enShort: 'Quarterly rebalance' },
   'evt.index-rebalance-annual': { zhFull: '纳指 100 年度重排生效', zhShort: '纳指年度重排', enFull: 'Nasdaq-100 annual reconstitution', enShort: 'Nasdaq-100 reconstitution' },
   'evt.index-reconstitution-annual': { zhFull: '指数年度重构生效', zhShort: '指数年度重构', enFull: 'Index annual reconstitution', enShort: 'Annual reconstitution' },
+  'evt.black-friday': { zhFull: '黑色星期五（感恩节次日，半日市）', zhShort: '黑色星期五', enFull: 'Black Friday', enShort: 'Black Friday' },
   'evt.index-rebalance-mid-quarter': { zhFull: '指数中季调整生效', zhShort: '指数中季调整', enFull: 'Index mid-quarter rebalance', enShort: 'Mid-quarter rebalance' },
   'evt.petroleum-inventories': { zhFull: '石油库存报告', zhShort: '石油库存', enFull: 'Petroleum Inventories', enShort: 'Petroleum Stocks' },
   'evt.policy-rate-decision': { zhFull: '利率决议', zhShort: '利率决议', enFull: 'Fed Rate Decision', enShort: 'Rate Decision' },
