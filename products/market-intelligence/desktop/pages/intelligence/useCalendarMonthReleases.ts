@@ -201,6 +201,12 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
     ...(typeof record.importance === 'string'
       ? { importance: record.importance as MarketCalendarEvent['importance'] } : {}),
     scheduledAt,
+    /* **时间精度必须透传**（Chief 2026-12-01）：`time_precision='date'` 的事件（四巫日、黑五、
+       只公布日期的决议）按它自己的日历日归日、不随时区换算。这一层把它丢掉，界面就只剩
+       「00:00Z 那个时刻」，美东读者会看到结构日从 12-18 掉到 12-17——格子和当日列表各掉各的。
+       形状只由契约判（`isMarketCalendarEvent` 把 `timePrecision` 列在可选里）。 */
+    ...(record.timePrecision === 'minute' || record.timePrecision === 'date'
+      ? { timePrecision: record.timePrecision } : {}),
     consensus: value(record.consensus),
     providerPrevious: value(record.providerPrevious),
     providerActual: value(record.providerActual),

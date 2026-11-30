@@ -11,7 +11,7 @@ import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
 import { cellCountParts, hasStructureMark } from './minicalCellCount'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { calendarCountryLabel } from '../../features/macro/economic-calendar/calendarCountryLabel'
 import { calendarDayNotesViewLevel, calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import { holidayCellName, holidayCellWord, type HolidayCellWord } from '../../features/macro/economic-calendar/holidayDayMarker'
@@ -454,7 +454,7 @@ export function groupByDay(events: readonly MarketCalendarEvent[], timeZone: str
   for (const event of events) {
     const at = Date.parse(event.scheduledAt)
     if (!Number.isFinite(at)) continue
-    const day = calendarDisplayDate(event.scheduledAt, timeZone)
+    const day = marketEventCalendarDay(event, timeZone)
     const items = byDay.get(day) ?? []
     items.push({
       name: event.title, at: event.scheduledAt, state: at <= nowMs ? 'done' : 'todo',

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
-import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
 import { defaultDayFor, type CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { useCalendarMonthReleases, type CalendarMonthReleases } from './useCalendarMonthReleases'
@@ -60,13 +60,13 @@ export function useCalendarDrawerPosition(input: Readonly<{
     locale,
     ...(readCalendarMonth === undefined ? {} : { readCalendarMonth })
   })
-  const eventDays = useMemo(() => new Set(releases.events.map((event) => calendarDisplayDate(event.scheduledAt, timeZone))),
+  const eventDays = useMemo(() => new Set(releases.events.map((event) => marketEventCalendarDay(event, timeZone))),
     [releases.events, timeZone])
   const selectedDay = pickedDay !== undefined && pickedDay.month === month
     ? pickedDay.day
     : defaultDayFor(month, eventDays, today)
   const dayEvents = useMemo(() => releases.events
-    .filter((event) => calendarDisplayDate(event.scheduledAt, timeZone) === selectedDay)
+    .filter((event) => marketEventCalendarDay(event, timeZone) === selectedDay)
     .sort((left, right) => Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt)),
   [releases.events, selectedDay, timeZone])
 
@@ -102,7 +102,7 @@ export function useCalendarDrawerPosition(input: Readonly<{
     const target = releases.events.find((event) => event.eventKey === pendingEventKey.eventKey)
     if (target === undefined) return
     setDetailEvent(target)
-    setPickedDay({ month: pendingEventKey.month, day: calendarDisplayDate(target.scheduledAt, timeZone) })
+    setPickedDay({ month: pendingEventKey.month, day: marketEventCalendarDay(target, timeZone) })
   }, [pendingEventKey, releases.state, releases.readMonth, releases.events, timeZone])
 
   /**

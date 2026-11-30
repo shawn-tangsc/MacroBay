@@ -55,11 +55,13 @@ const render = async (options: Readonly<{
   events: readonly MarketCalendarEvent[]
   dayNotes?: readonly MarketCalendarDayNote[]
   today: string
+  month?: string
+  timeZone?: string
 }>): Promise<Readonly<{ cellOf: (day: string) => HTMLElement; done: () => Promise<void> }>> => {
   const host = document.createElement('div'); document.body.append(host)
   const root = createRoot(host)
-  await act(async () => root.render(<MiniReleaseCalendar text={text} month="2026-11" today={options.today}
-    events={options.events} timeZone="UTC" now="2026-11-30T00:00:00.000Z" state="ready"
+  await act(async () => root.render(<MiniReleaseCalendar text={text} month={options.month ?? '2026-11'} today={options.today}
+    events={options.events} timeZone={options.timeZone ?? 'UTC'} now="2026-11-30T00:00:00.000Z" state="ready"
     refreshing={false} cellWords={cellWords}
     {...(options.dayNotes === undefined ? {} : { dayNotes: options.dayNotes, dayNotesState: 'available' as const })}
     holidayMarkersOff={calendar.holiday.markersOff} holidayMarkersOffHelp={calendar.holiday.markersOffNote}
@@ -117,5 +119,42 @@ describe('结构日左缘与半日市红框各画各的', () => {
     try {
       expect(view.cellOf('25').querySelector('.mk-mcell__structure-edge')).toBeNull()
     } finally { await view.done() }
+  })
+})
+
+/** 日期型（`time_precision='date'`）：表示「那一天发生的事」，不是某个时刻。 */
+const dateOnly = (day: string, eventNameKey: string, title: string): MarketCalendarEvent =>
+  ({ ...calendarEvent(day, eventNameKey, title), scheduledAt: `${day}T00:00:00.000Z`, timePrecision: 'date' }) as MarketCalendarEvent
+
+describe('日期型事件按自己的日历日归格', () => {
+  /**
+   * 用户时区换成美东后，12-18 的四巫日不许掉到 12-17（Chief 2026-12-01 定）；
+   * 而**有时刻**的发布仍旧跟着读者时区走——两件事必须同时成立，只钉一半会把时间型事件也钉死。
+   */
+  it('美东：四巫日仍在 12-18，有时刻的发布照常移到 12-17', async () => {
+    const events = [
+      dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
+      // 12-18 02:00Z：美东是 12-17 21:00，上海是 12-18 10:00。
+      { ...calendarEvent('2026-12-18', 'US.CORE_CPI.NSA.YOY', '核心 CPI 年率'), scheduledAt: '2026-12-18T02:00:00.000Z' } as MarketCalendarEvent
+    ]
+    const ny = await render({ events, today: '2026-12-01', month: '2026-12', timeZone: 'America/New_York' })
+    try {
+      expect(ny.cellOf('18').querySelector('.mk-mcell__structure-edge')).not.toBeNull()
+      expect(ny.cellOf('17').querySelector('.mk-mcell__structure-edge')).toBeNull()
+      expect(ny.cellOf('17').textContent).toContain('核心 CPI 年率')
+      expect(ny.cellOf('18').textContent).not.toContain('核心 CPI 年率')
+    } finally { await ny.done() }
+  })
+
+  it('上海：四巫日与那条有时刻的发布同在 12-18', async () => {
+    const events = [
+      dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
+      { ...calendarEvent('2026-12-18', 'US.CORE_CPI.NSA.YOY', '核心 CPI 年率'), scheduledAt: '2026-12-18T02:00:00.000Z' } as MarketCalendarEvent
+    ]
+    const shanghai = await render({ events, today: '2026-12-01', month: '2026-12', timeZone: 'Asia/Shanghai' })
+    try {
+      expect(shanghai.cellOf('18').querySelector('.mk-mcell__structure-edge')).not.toBeNull()
+      expect(shanghai.cellOf('18').textContent).toContain('核心 CPI 年率')
+    } finally { await shanghai.done() }
   })
 })

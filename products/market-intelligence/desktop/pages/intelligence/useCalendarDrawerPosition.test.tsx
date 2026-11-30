@@ -25,14 +25,17 @@ const cpi = (actual: string): MarketCalendarEvent => ({
   sourceObservedAt: '2026-11-13T12:31:00.000Z', coverage: 'observed-unverified'
 } as MarketCalendarEvent)
 
-function Probe({ onPosition, read, asOf = '2026-11-13T10:00:00.000Z' }: Readonly<{
+function Probe({ onPosition, read, asOf = '2026-11-13T10:00:00.000Z',
+  today = '2026-11-13', timeZone = 'Asia/Shanghai' }: Readonly<{
   onPosition: (position: CalendarDrawerPosition) => void
   read: (month: string, asOf: string) => Promise<MarketCalendarMonthRead | null>
   /** 宿主的快照时刻：真实宿主是「打开抽屉那一刻」，用例里让它往前走。 */
   asOf?: string
+  today?: string
+  timeZone?: string
 }>): null {
   onPosition(useCalendarDrawerPosition({
-    open: true, today: '2026-11-13', timeZone: 'Asia/Shanghai',
+    open: true, today, timeZone,
     asOf, locale: 'zh-CN', readCalendarMonth: read
   }))
   return null
@@ -97,5 +100,40 @@ describe('the re-read instant only moves forward', () => {
     const hostAhead = new Date(Date.parse(saved) + 60_000).toISOString()
     await act(async () => { root!.render(createElement(Probe, { onPosition, read, asOf: hostAhead })) })
     expect(reads[reads.length - 1]).toBe(hostAhead)
+  })
+})
+
+/**
+ * **日期型事件按它自己的日历日归列**（Chief 2026-12-01 定）：四巫日这类 `time_precision='date'`
+ * 的行表示「那一天发生的事」，不随时区换算。美东把 12-18 00:00Z 读成 12-17 19:00，
+ * 若当日列表仍按时区换算，读者在格子里看到 12-18、点进去却是空的一天。
+ */
+describe('日期型事件在当日列表里也按自己的日历日归列', () => {
+  const quadWitching: MarketCalendarEvent = {
+    eventKey: 'evt.quad-witching:2026-12-18', title: '四巫日', countryCode: 'GLB', eventNameKey: 'evt.quad-witching',
+    eventType: 'financial-event', scheduledAt: '2026-12-18T00:00:00.000Z', timePrecision: 'date',
+    consensus: null, providerPrevious: null, providerActual: null, source: 'macro-structure-rule',
+    sourceObservedAt: '2026-12-01T00:00:00.000Z', coverage: 'observed-unverified'
+  } as MarketCalendarEvent
+
+  it('美东：默认停在 12-18，12-17 那天是空的', async () => {
+    let position: CalendarDrawerPosition | undefined
+    const read = async (): Promise<MarketCalendarMonthRead> => ({ events: [quadWitching], sources: [] })
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(createElement(Probe, {
+        onPosition: (next) => { position = next },
+        read,
+        today: '2026-12-01',
+        timeZone: 'America/New_York',
+        asOf: '2026-12-01T00:00:00.000Z'
+      }))
+    })
+    expect(position!.selectedDay).toBe('2026-12-18')
+    expect(position!.dayEvents.map((event) => event.eventKey)).toEqual([quadWitching.eventKey])
+    await act(async () => { position!.selectDay('2026-12-17') })
+    expect(position!.dayEvents).toEqual([])
   })
 })

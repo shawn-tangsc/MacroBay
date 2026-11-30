@@ -57,6 +57,21 @@ export function calendarDisplayTime(instant: string, timeZone: string): string {
   return formattersFor(timeZone).time.format(new Date(instant))
 }
 /**
+ * **事件落在哪一天**（Chief 2026-12-01 定）：`time_precision='date'` 的事件（四巫日、黑五、
+ * 期权到期、只公布日期的决议）表示「那一天发生的事」，不是一个时刻——按它自己的日历日归日，
+ * **不随时区换算**；有时刻（`minute`）的事件照旧按读者设置时区换算。
+ *
+ * 为什么必须只判这一处：月格、抽屉当日列表、时钟环三处各自算一次日，日期型事件在美东会整体
+ * 掉到前一天，于是 12-18 的四巫日在格子里是 12-18、在列表里是 12-17，同一天两处说法不一致。
+ * 读侧把日期型的 `scheduled_date` 放在 `scheduledAt` 的 00:00Z 上（标准表的既有形状）。
+ */
+export function marketEventCalendarDay(
+  event: Readonly<{ scheduledAt: string; timePrecision?: 'minute' | 'date' }>,
+  timeZone: string
+): string {
+  return event.timePrecision === 'date' ? event.scheduledAt.slice(0, 10) : calendarDisplayDate(event.scheduledAt, timeZone)
+}
+/**
  * 这一行的档。**官方条目若已配上一条市场行（`linkedMarket`）**，档取那一对的那个值——
  * `linkedCalendarImportance` 与简报共用同一处优先级：标准行有码、判据更硬，它的档先；
  * 标准行未分级才回退官方；都没有就是未分级。
