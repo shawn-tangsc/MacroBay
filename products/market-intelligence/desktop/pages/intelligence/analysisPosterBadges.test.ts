@@ -78,10 +78,20 @@ describe('analysis poster badges', () => {
       expect(analysisPosterBadgeForRun('calendar.refresh')?.badge.emoji).toBe('🐉')
     })
 
+    it('places the historical item keys by the explicit prefix table', () => {
+      // 今天 255/309 行就是这类键：不归它们，整屏会顶牛。
+      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.badge.emoji).toBe('🐉')
+      expect(analysisPosterBadgeForRun('calendar.publish.confirmed')?.badge.emoji).toBe('🐉')
+      expect(analysisPosterBadgeForRun('market-reaction.15m')?.badge.emoji).toBe('🐭')
+      // 表外仍落来源未知，不按包含关系猜。
+      expect(analysisPosterBadgeForRun('unrecognized.key')?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun('unrecognized.key')?.category).toBe('unknown')
+    })
+
     it('does not guess for a key family it cannot place, and does not use the ox for a missing key', () => {
-      // 条目路径的键（历史 255 条就是这样）：判不出模块就是「来源未知」，不猜。
-      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun('macro.actual.first-confirmed')?.category).toBe('unknown')
+      // 表外键：判不出模块就是「来源未知」，不猜。
+      expect(analysisPosterBadgeForRun('unmapped.family.key')?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun('unmapped.family.key')?.category).toBe('unknown')
       // 记录里压根没带触发键：不是「认不出」，不贴徽记。
       expect(analysisPosterBadgeForRun(undefined)).toBeUndefined()
     })

@@ -86,6 +86,21 @@ const MODULE_CATEGORY: Readonly<Record<string, TriggerOriginCategory>> = Object.
   'fear-greed': 'fearGreed'
 })
 
+/**
+ * 历史前缀映射：条目路径写下的触发键（`macro.actual.*`、`market-reaction.*` …）里没有模块信息，
+ * 服务端把 `moduleId` 带出来之前，只能按**写死的前缀**归。
+ *
+ * 这是一张**显式清单**：键与值都在这一个文件里，加一行就是一次可审的改动；表外的键仍落
+ * 「来源未知」，绝不按包含关系猜（Chief 2026-11-30 定，界面设计 2026-11-30 落）。
+ */
+export const LEGACY_TRIGGER_PREFIXES = Object.freeze([
+  // 宏观日历发布与刷新：条目键是 `macro.actual.*` / `calendar.*`，二者都是「宏观发布」那一档。
+  ['macro.', 'macroRelease'] as const,
+  ['calendar.', 'macroRelease'] as const,
+  // 条目复核/行情反应：15 分钟那一路写的是 `market-reaction.15m`，归「市场状态」。
+  ['market-reaction.', 'marketStatus'] as const
+] satisfies readonly (readonly [string, TriggerOriginCategory])[])
+
 const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.freeze({
   asia: 'slot-asia',
   europe: 'slot-europe',
@@ -115,6 +130,11 @@ export function triggerOriginOf(triggerKey: string | undefined): TriggerOrigin |
     return { category: category ?? 'unknown', moduleId }
   }
 
-  // ③ 触发条目来源：今天没有别的键族能可靠判出所来，认不出就是认不出。
+  // ③ 历史条目键：按写死的前缀清单归（清单在上面，键与值同处一处，可审）。
+  for (const [prefix, category] of LEGACY_TRIGGER_PREFIXES) {
+    if (triggerKey.startsWith(prefix)) return { category }
+  }
+
+  // ④ 表外：没有别的键族能可靠判出所来，认不出就是认不出。
   return { category: 'unknown' }
 }
