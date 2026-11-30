@@ -1,4 +1,5 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
@@ -71,11 +72,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar), asCalendarEventContextInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, () => {
     // 只认市场线的最近一次运行（R39 §5.3）：否则一条新闻解读会冒充「最近一次尝试」。
+    // 投影在 `latestAttemptView` 一处（键集与客户端同一份，由守卫钉住）。
     const run = repository.records.latestAttempt({ analysisKind: 'market' })
     if (!run) return null
-    const knownCode = Object.values(MARKET_ANALYSIS_ERROR_CODES).find(code => code === run.failureCode)
-    return { id: run.id, status: run.status, failureCode: run.failureCode ? knownCode ?? 'analysis-provider-error' : null,
-      queuedAt: run.queuedAt, evidenceCount: repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0 }
+    return latestAttemptView(run, repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0)
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSettings, async () => {
     if (!sessions.getAnalysisSettings) throw new Error('analysis-settings-unavailable')

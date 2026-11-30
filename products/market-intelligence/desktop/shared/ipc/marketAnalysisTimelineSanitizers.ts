@@ -10,6 +10,7 @@ import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalys
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   MarketAnalysisChangeView,
@@ -86,17 +87,10 @@ function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | nu
 }
 
 function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined {
-  // `triggerStatus` is optional on purpose: a newer renderer must keep working against a
-  // payload from an older main process (or a mixed build), where a mandatory key turned the
-  // whole panel into "detail unavailable" instead of simply showing no decision yet.
-  //
-  // `runKey` / `failureCode`, the two run states (`running` / `failed`) and the module/trigger
-  // pair are the same kind of addition: an older main process never sends them, and a renderer
-  // that demanded them would turn a whole page into "unavailable" instead of one row without a key.
-  //
-  // **A new optional key must be registered here in the same change**: this is an exact key set,
-  // and one unregistered key turns every row in the page unreadable (2026-11-28).
-  if (!isExactRecordWithOptionals(value, ['id', 'eventGroupId', 'analysisRunId', 'kind', 'status', 'occurredAt', 'summaryRef', 'safeTitle', 'safeExcerpt', 'version'], ['triggerStatus', 'direction', 'groupType', 'groupSubject', 'runKey', 'failureCode', 'moduleId', 'triggerKey']) ||
+  // 行的键表只有一份（`marketAnalysisTimelineEntryFields`），与服务侧的行投影配对；谁也不再抄第二份。
+  // `triggerStatus` / `direction` / `runKey` / `failureCode` / `moduleId` / `triggerKey` 都是可选的：
+  // 旧主进程不带它们时只影响那一行，不许把整页判成不可读。
+  if (!isExactRecordWithOptionals(value, marketAnalysisTimelineEntryFields.required, marketAnalysisTimelineEntryFields.optional) ||
     !isText(value.id) || !isText(value.eventGroupId) || (value.analysisRunId !== null && !isText(value.analysisRunId)) ||
     !['event', 'analysis', 'review', 'prediction-update', 'system'].includes(value.kind as string) ||
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
