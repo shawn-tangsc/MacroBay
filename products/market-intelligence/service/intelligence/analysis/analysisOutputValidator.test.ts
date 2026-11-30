@@ -721,6 +721,73 @@ it('refuses an operation direction outside the three actionable terms', () => {
   expect(validateAnalysisModelOutput(JSON.stringify(overall), frozenSnapshot())).toMatchObject({ ok: true })
 })
 
+describe('market-state trigger leg (R44)', () => {
+  const trigger = (ruleId: string) => ({ moduleId: 'market-state' as const, triggerKey: `signal.market-state.${ruleId}` })
+  const ratesFact = {
+    factId: 'mi-fact-rates', evidenceRefId: 'mi-ev-rates', metric: 'us10y', domain: 'macro' as const, subject: 'us',
+    value: 4.1, unit: 'percent', sourceId: 'source', sourceLabel: 'source',
+    observedAt: '2026-10-04T00:00:00.000Z', asOf: '2026-10-04T00:00:00.000Z',
+    freshness: 'fresh' as const, confidence: 1, comparability: 'comparable' as const
+  }
+  /** 快照里既有触发腿（BTC）的读数，也有一条与本腿无关的利率事实。 */
+  function snapshotWithRates(): TestSnapshot {
+    const base = frozenSnapshot()
+    return { facts: [...base.facts, ratesFact], evidenceRefs: [...base.evidenceRefs, { evidenceRefId: 'mi-ev-rates' }] } as TestSnapshot
+  }
+  /** 只引利率、不引任何触发腿读数；knownFacts 仍引腿（登记不算回答）。 */
+  function withoutLegCitation() {
+    const output = validOutput()
+    output.transmissionHypotheses = [{ statement: '长端利率回落。', evidenceRefIds: ['mi-ev-rates'] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '利率回落。', evidenceRefId: 'mi-ev-rates' }]
+    output.counterEvidence = []
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: ['mi-ev-rates'] }))
+    output.nextCatalysts = []
+    return output
+  }
+
+  it('accepts a run that cites the reading of its trigger leg', () => {
+    // validOutput 的论证区引用的是 BTC 那条读数，触发腿正是 btc。
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('sharp-move-btc')))
+      .toMatchObject({ ok: true })
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('range-break-btc')))
+      .toMatchObject({ ok: true })
+  })
+
+  it('refuses a run that never cites its trigger leg, and names the leg', () => {
+    expect(validateAnalysisModelOutput(JSON.stringify(withoutLegCitation()), snapshotWithRates(), undefined, trigger('sharp-move-btc')))
+      .toMatchObject({
+        ok: false,
+        errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
+        rule: 'analysis-market-state-without-trigger-leg',
+        detail: 'trigger-leg:btc'
+      })
+  })
+
+  it('says "not applicable" out loud for the two rules that have no leg', () => {
+    for (const ruleId of ['reading-flip', 'reading-no-match']) {
+      const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger(ruleId))
+      expect(result).toMatchObject({ ok: true })
+      // 不适用不是静默 pass：要给一个具名原因。
+      expect(result.ok && result.notApplicable).toEqual([{ rule: 'analysis-market-state-without-trigger-leg', reasonCode: 'market-state-rule-has-no-leg' }])
+    }
+  })
+
+  it('does not judge a leg the snapshot never carried, and says why', () => {
+    // 快照里没有黄金读数：不能拿「没引用」当模型的问题（缺少 ≠ 读不到）。
+    const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('sharp-move-gold'))
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.notApplicable).toEqual([{ rule: 'analysis-market-state-without-trigger-leg', reasonCode: 'market-state-trigger-leg-facts-absent' }])
+  })
+
+  it('leaves other lines alone', () => {
+    const result = validateAnalysisModelOutput(JSON.stringify(withoutLegCitation()), snapshotWithRates(), undefined,
+      { moduleId: 'capital', triggerKey: 'signal.capital.stablecoin-flow' })
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.notApplicable).toBeUndefined()
+  })
+})
+
 it('refuses a conclusion with no summary, and a translated direction term', () => {
   const emptySummary = validOutput()
   emptySummary.conclusion.summary = ''

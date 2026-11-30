@@ -48,6 +48,7 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   'shape:dataCaveats': 'dataCaveats 必须是字符串数组；没有内容时写 []。',
   'shape:evidenceRefs': 'evidenceRefs 必须是非空的字符串数组，只能写本次实际引用的证据句柄。',
   'direction-horizons-incomplete': 'directions 必须恰好 short、medium、long 各一条，不得缺失、重复或多出。',
+  'analysis-market-state-without-trigger-leg': '上一次结论没有引用触发那条腿的读数（这条腿是哪条由这次触发的规则决定：纳指 / BTC / ETH / 美元 / 黄金）。请在 supportingEvidence、marketReaction、directions 或 nextCatalysts 里引用这条腿自己的读数事实（照输入里的 evidenceRef 原样），并在正文里写出这条腿的变化；只在 knownFacts 里登记不算回答。',
   'analysis-direction-not-allowed': 'directions 里的 direction 只能是 bullish、bearish 或 range：三个周期是给读者的操作方向，「暂不判断」与「信号冲突」不能写进这里。证据不足的周期也必须在三者中选一个最接近的，并把不确定写进 rationale 与 confidence。',
   'direction-evidence-mismatch': 'directions 的 evidenceRefIds 只能引用输入证据里的原文句柄（例如 e7），不得改写或编造。',
   'unknown-reference': 'factId 与 evidenceRefIds 只能写输入里给出的 f# / e# 原文句柄，不得改写、拼接或编造。',

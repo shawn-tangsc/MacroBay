@@ -25,8 +25,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
       context.profile === undefined ? {} : { profile: context.profile })
   },
 
-  validate(raw, evidence, focus) {
-    return validateAnalysisModelOutput(raw, evidence, focus)
+  validate(raw, evidence, focus, context) {
+    return validateAnalysisModelOutput(raw, evidence, focus, context.trigger)
   },
 
   repairableRejections: repairableRejection,

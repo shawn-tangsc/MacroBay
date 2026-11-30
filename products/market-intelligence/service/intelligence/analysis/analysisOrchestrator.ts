@@ -251,7 +251,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
-      ...(profile === undefined ? {} : { profile })
+      ...(profile === undefined ? {} : { profile }),
+      // 触发来源只取这一次运行自己的两列（不做回退、不读账本）：校验分档拿它当唯一依据。
+      trigger: { ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }), triggerKey: runRecord.triggerKey }
     }
     let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
     let invocation: InvocationResult | undefined
@@ -378,6 +380,15 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // A removed prohibited value is recorded rather than silently dropped: the
     // conclusion stays usable, and the run says what was taken out and where.
     if (validated.redactions.length > 0) console.log(formatUnsafeOutputRedaction(runRecord.id, validated.redactions))
+    // 「不适用」也要留痕：规则这次没判（无腿的规则、快照里没有这条腿），静默放过等于把
+    // 「没判」画成「判过了」。
+    if (validated.notApplicable !== undefined && validated.notApplicable.length > 0) {
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_RULE_NOT_APPLICABLE',
+        analysisRunId: runRecord.id,
+        rules: validated.notApplicable
+      }))
+    }
     if (signal.aborted) return cancel(runRecord.id)
 
     try {

@@ -22,6 +22,8 @@ import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redac
 export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
+import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
@@ -77,8 +79,23 @@ export type ValidatedAnalysisModelOutput = Readonly<{
 export type AnalysisShapeDefect = `shape:${string}`
 
 
+/**
+ * 这次运行自己的触发来源：运行行上的两个事实（R44）。
+ *
+ * 校验按它分档——市场状态档要用规则名取腿；**不反查账本**，也不解析别的字段。
+ * `moduleId` 缺席／null 时不属于任何模块档，按不适用处理（老运行）。
+ */
+export type AnalysisValidationTrigger = Readonly<{
+  moduleId?: ModuleSignalModuleId | null
+  triggerKey: string
+}>
+
+/** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
+import type { AnalysisRuleNotApplicable } from './analysisValidationRules'
+export type { AnalysisRuleNotApplicable } from './analysisValidationRules'
+
 export type AnalysisOutputValidationResult =
-  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[] }>
+  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
   | Readonly<{ ok: false; errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.invalidJson | typeof MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema | typeof MARKET_ANALYSIS_ERROR_CODES.missingEvidence | typeof MARKET_ANALYSIS_ERROR_CODES.unsafeOutput; rule?: AnalysisValidationRule | AnalysisShapeDefect; detail?: AnalysisProbabilityDefect | string }>
 
 function missingEvidence(rule: AnalysisValidationRule, detail?: AnalysisProbabilityDefect | string): AnalysisOutputValidationResult {
@@ -175,7 +192,7 @@ function topLevelShapeDefect(value: unknown): AnalysisShapeDefect | undefined {
  * （默认值，保持既有调用方行为）。`missingTriggerFocus` 不在此列：它是「回答了 change 吗」，
  * 市场线仍然要过。
  */
-export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnalysisEvidence, focus?: TriggerFocus): AnalysisOutputValidationResult {
+export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnalysisEvidence, focus?: TriggerFocus, trigger?: AnalysisValidationTrigger): AnalysisOutputValidationResult {
   if (utf8Length(input) > marketAnalysisValidationPolicy.maximumOutputBytes) return invalidSchema('shape:too-large')
 
   let value: unknown
@@ -261,11 +278,17 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   if (!scenarioInvalidationsReferToSnapshot(output.scenarios, snapshot)) {
     return missingEvidence(analysisValidationRules.invalidationReference)
   }
+  // 市场状态档：输出必须引用触发那条腿的读数（R44）。腿从运行行的规则名取，判据只读引用。
+  const legVerdict = marketStateTriggerLegVerdict(output, snapshot.facts, trigger)
+  if (legVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.marketStateWithoutTriggerLeg, `trigger-leg:${legVerdict.leg}`)
+  }
+  const notApplicable = legVerdict.kind === 'not-applicable' ? [legVerdict.note] : []
   // Only when the caller could resolve a trigger source; a snapshot with no change record never
   // ran this rule and must not be judged by it.
   if (focus && missingTriggerFocus(output, focus)) return missingEvidence(analysisValidationRules.triggerFocus)
 
-  return { ok: true, value: output, redactions }
+  return { ok: true, value: output, redactions, ...(notApplicable.length === 0 ? {} : { notApplicable }) }
 }
 
 export function formatMarketAnalysisAcceptanceMarker(details: Readonly<{
@@ -437,3 +460,4 @@ function isBoundedTextCollection(value: unknown): value is string[] {
 function isBoundedText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= marketAnalysisValidationPolicy.maximumFieldCharacters
 }
+

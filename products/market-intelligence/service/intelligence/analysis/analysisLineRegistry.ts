@@ -1,3 +1,5 @@
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { AnalysisRuleNotApplicable } from './analysisValidationRules'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
@@ -70,11 +72,18 @@ export type AnalysisLineContext = Readonly<{
    * 不会以「空字符串」的样子流到这里。
    */
   profile?: Readonly<{ id: string; text: string }>
+  /**
+   * 这次运行**自己的**触发来源：运行行上的 `module_id` 与 `trigger_key`（R44）。
+   *
+   * 校验按它分档（市场状态档要拿规则名取腿）。只读运行行，**不反查账本**：账本行是另一次
+   * 尝试的判定，拿它判这次运行会把两件事混成一件。
+   */
+  trigger?: Readonly<{ moduleId?: ModuleSignalModuleId | null; triggerKey: string }>
 }>
 
 /** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */
 export type AnalysisLineValidationResult =
-  | Readonly<{ ok: true; value: unknown; redactions: readonly AnalysisOutputRedaction[] }>
+  | Readonly<{ ok: true; value: unknown; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions?: readonly AnalysisOutputRedaction[] }>
 
 export type AnalysisLine = Readonly<{

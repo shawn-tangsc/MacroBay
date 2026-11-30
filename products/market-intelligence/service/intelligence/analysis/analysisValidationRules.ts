@@ -30,6 +30,13 @@ export const analysisValidationRules = Object.freeze({
   /** An operation direction cites evidence this snapshot does not hold. */
   directionEvidenceMismatch: 'direction-evidence-mismatch',
   /**
+   * 市场状态档：输出没有引用触发那条腿的读数（R44）。
+   *
+   * 腿从规则名取（`sharp-move-<腿>` / `range-break-<腿>`），判据只读引用了哪些腿的读数。
+   * 两条没有腿的规则（`reading-flip` / `reading-no-match`）不适用，记具名原因，不静默放过。
+   */
+  marketStateWithoutTriggerLeg: 'analysis-market-state-without-trigger-leg',
+  /**
    * 操作方向越档：只有 `bullish` / `bearish` / `range` 是可执行的方向（R44）。
    *
    * `undecided` / `mixed` 是总判断的合法取值，放进三周期建议里等于把读者要的操作方向留白。
@@ -81,3 +88,11 @@ export const analysisValidationRules = Object.freeze({
 })
 
 export type AnalysisValidationRule = typeof analysisValidationRules[keyof typeof analysisValidationRules]
+
+/**
+ * 一条规则这次判不了（不适用）的**具名原因**。
+ *
+ * 不适用不是「通过」：市场状态那两条没有腿的规则、快照里没有这条腿读数的运行，都走这里，
+ * 由调用方记一行留痕——静默放过等于把「没判」画成「判过了」。
+ */
+export type AnalysisRuleNotApplicable = Readonly<{ rule: string; reasonCode: string }>

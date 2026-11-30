@@ -561,6 +561,64 @@ describe('analysisOrchestrator', () => {
       .toContain('新闻舆情')
   })
 
+  it('judges the market-state trigger leg from the run row, without reading the ledger', async () => {
+    const updateRunStatus = vi.fn()
+    const snapshot = {
+      id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+      profileId: 'crypto-market-analysis-v1',
+      facts: [
+        // 触发腿的读数（BTC）与一条无关的官方读数各一条：输出只引后者时，腿没有被引用。
+        { factId: 'fact-btc', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: 1, unit: 'percent', sourceId: 'cross', sourceLabel: 'cross', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'evidence-btc' },
+        { factId: 'fact-1', domain: 'macro', subject: 'CPI', metric: 'actual', value: '3.2', unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'evidence-1' }
+      ],
+      missingDomains: [], caveats: [],
+      evidenceRefs: [{ evidenceRefId: 'evidence-btc' }, { evidenceRefId: 'evidence-1' }],
+      sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+    }
+    const run = { ...fixtureRunShape(), moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-btc' }
+    const output = validOutput()
+    // 论证区全部引官方读数：登记的 knownFacts 不算回答。
+    output.transmissionHypotheses = [{ statement: '官方发布。', evidenceRefIds: ['evidence-1'] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '官方发布可核验。', evidenceRefId: 'evidence-1' }]
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: ['evidence-1'] }))
+    output.nextCatalysts = []
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => run, getSnapshot: () => snapshot }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC',
+      idFactory: idFactory()
+    })
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'trigger-leg:btc'
+    }))
+  })
+
+  it('writes a marker for a rule it cannot judge, instead of passing silently', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const run = { ...fixtureRunShape(), moduleId: 'market-state', triggerKey: 'signal.market-state.reading-flip' }
+      const orchestrator = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => run }),
+        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+        now: () => asOf, timeZone: () => 'UTC',
+        idFactory: idFactory()
+      })
+
+      expect(await orchestrator.run({ analysisRunId: 'mi-ar-1' })).toMatchObject({ status: 'succeeded' })
+      // 读数翻面没有腿：不判，但必须留一行具名痕——静默放过等于把「没判」画成「判过了」。
+      const marker = spy.mock.calls.map(call => String(call[0])).find(line => line.includes('MI_ANALYSIS_RULE_NOT_APPLICABLE'))
+      expect(marker).toBeDefined()
+      expect(marker).toContain('market-state-rule-has-no-leg')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('records which evidence rule rejected the output, not only the shared code', async () => {
     const updateRunStatus = vi.fn()
     const repository = createRepository({
