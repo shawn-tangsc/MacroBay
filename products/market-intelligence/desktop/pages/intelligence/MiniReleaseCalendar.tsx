@@ -8,7 +8,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
-import { cellCountParts } from './minicalCellCount'
+import { cellCountParts, hasStructureMark } from './minicalCellCount'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -279,8 +279,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
   }> => {
     return {
       tierOne: items.some((item) => tierOfMetricKey(item.metricKey) === 1),
-      structure: Math.abs(Date.parse(`${day}T00:00:00.000Z`) - Date.parse(`${today}T00:00:00.000Z`)) <= 30 * 86_400_000
-        && items.some((item) => marketStructureEventKeys.includes(item.metricKey)),
+      structure: hasStructureMark(items, day, today),
       // 蓝条只认过门槛的那一天；读屏那句认「这天有到期」这个事实（门槛不过也照样念）。
       expiry: expiryDays.has(day),
       anyExpiry: anyExpiryDays.has(day)

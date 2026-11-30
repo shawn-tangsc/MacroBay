@@ -245,7 +245,9 @@ export const marketStructureEventKeys: readonly string[] = Object.freeze([
   'evt.index-rebalance-quarterly',
   'evt.index-rebalance-annual',
   'evt.index-reconstitution-annual',
-  'evt.index-rebalance-mid-quarter'
+  'evt.index-rebalance-mid-quarter',
+  // 黑色星期五（用户 2026-11）：既是半日市、又是仓位变化日，结构日那一层也要认它。
+  'evt.black-friday'
 ])
 
 export function isMarketStructureEvent(event: MarketCalendarEvent): boolean {
