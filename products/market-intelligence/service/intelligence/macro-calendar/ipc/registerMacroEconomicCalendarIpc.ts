@@ -146,10 +146,14 @@ export function registerMacroEconomicCalendarIpc(
   register(productId, marketCalendarPublicPolicy.methods.query, async payload => {
     try {
       if (standardMonth !== undefined) {
-        // 标准表那条：与日列表同一份数据，出口仍是 `MarketCalendarEvent`。
+        /**
+         * 标准表那条：与日列表同一份数据，出口仍是 `MarketCalendarEvent`。
+         * **不再叠 `withMonthLevelFields`**：标准月读本身就带月级字段（`wiring/calendarReadings.ts`
+         * 建它时已经注入 dayNotes / optionsExpiry），再补一遍会把形状改成出口认不出的样子，
+         * 于是整页被判非法、静默落到下面那条观测路再返回 unavailable——真机「暂时读不到」就是这么来的。
+         */
         const standard = await standardMonth.queryMonth(payload)
-        const withMonth = monthLevel === undefined ? standard : withMonthLevelFields(standard, monthLevel)
-        if (isMarketCalendarQuery(payload) && isMarketCalendarPage(withMonth, payload)) return withMonth
+        if (isMarketCalendarQuery(payload) && isMarketCalendarPage(standard, payload)) return standard
       }
       if (isMarketCalendarQuery(payload) && market) {
         const value = await (linkedMarket?.queryMonth(payload) ?? market.queryMonth(payload))
