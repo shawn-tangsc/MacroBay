@@ -192,7 +192,11 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     marketAnalysisSectionFields.knownFacts.optional
   )
   const transmissionHypotheses = sanitizeStatementClaims(value.transmissionHypotheses, ['statement', 'evidenceRefIds'])
-  const marketReaction = sanitizeStatementClaims(value.marketReaction, ['statement', 'factIds', 'evidenceRefIds'])
+  const marketReaction = sanitizeStatementClaims(
+    value.marketReaction,
+    marketAnalysisSectionFields.marketReaction.required,
+    marketAnalysisSectionFields.marketReaction.optional
+  )
   const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])
   const counterEvidence = sanitizeStatementClaims(value.counterEvidence, ['statement', 'evidenceRefId'])
   // 催化剂允许带**可选** `calendarEventKey`：写入侧在「这条催化剂指向日历上某一场」时会写它。

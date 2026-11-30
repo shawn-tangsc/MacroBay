@@ -85,7 +85,8 @@ function modelOutput() {
     },
     knownFacts: [{ factId: 'fact-A', statement: 'CPI 实际值为 3.2。', evidenceRefIds: ['ev-A'] }],
     transmissionHypotheses: [],
-    marketReaction: [],
+    // 价格反应：`fact-A` 的 metric/comparability/freshness 都落在市场反应允许的范围内。
+    marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-A'], evidenceRefIds: ['ev-A'] }],
     supportingEvidence: [],
     counterEvidence: [],
     scenarios: [],
@@ -160,6 +161,17 @@ describe('section key tables are shared by the writer and the renderer', () => {
       ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:knownFacts'
     })
     // 正常那条仍然要放行：拒绝的是自造字段，不是这一段本身。
+    expect(sanitizeSummary(stored)).toBeDefined()
+  })
+
+  it('rejects a market-reaction record that carries a key neither side allows', () => {
+    const stored = storedSummary()
+    const tampered = { ...stored, marketReaction: [{ ...stored.marketReaction[0]!, factId: 'fact-A' }] }
+    expect(sanitizeSummary(tampered)).toBeUndefined()
+    const output = { ...modelOutput(), marketReaction: tampered.marketReaction }
+    expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
+      ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:marketReaction'
+    })
     expect(sanitizeSummary(stored)).toBeDefined()
   })
 

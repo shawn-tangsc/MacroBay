@@ -354,7 +354,9 @@ function isHypotheses(value: unknown): value is Hypothesis[] {
 }
 
 function isReactionClaims(value: unknown): value is ReactionClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'factIds', 'evidenceRefIds']) &&
+  // 键表与渲染侧同一份；这边多认一个键、读取端没跟上，整份摘要就变「读取失败」。
+  const fields = marketAnalysisSectionFields.marketReaction
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     isBoundedText(item.statement) && isNonEmptyStringCollection(item.factIds) && isNonEmptyStringCollection(item.evidenceRefIds))
 }
 
