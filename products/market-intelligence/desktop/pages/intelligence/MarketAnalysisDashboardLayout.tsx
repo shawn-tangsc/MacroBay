@@ -1,3 +1,5 @@
+import { Button } from 'antd'
+
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -344,9 +346,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   /** 窄档抽屉上半屏：内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。 */
   const embeddedTimelineNode = <AnalysisDrawerTimeline
     onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
-    onOpenFullList={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
-    text={text.analysisDrawer.fullList}
     timeline={timeline}
     timelineText={timelineText}
   />
@@ -479,6 +479,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         offset={drawerDrag.offset}
         onClose={closeAnalysisDrawer}
         onOpen={() => { setChatSheetOpen(false); openDrawer(true) }}
+        /* 「完整列表」挂在标题行右端（用户 2026-12-01：不要它自己单独占一行）。 */
+        headerActions={<Button onClick={() => setTimelineOpen(true)} size="small" type="text">{text.analysisDrawer.fullList}</Button>}
         open={analysisDrawerOpen}
         resolveText={resolveWorkspaceText}
         settling={drawerSettling}

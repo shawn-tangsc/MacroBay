@@ -381,17 +381,36 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(document.activeElement).toBe(drawer(container).querySelector('.icon-button'))
   })
 
+  it('完整列表仍能从标题行那一颗按钮打开，且没有第二个入口', async () => {
+    const container = await mountNarrow(908)
+    await act(async () => grip(container).click())
+    // 内嵌时间轴自己不再有段头行：那一行整行不存在（用户 2026-12-01「这个单独一行完整列表不要呀」）。
+    expect(container.querySelector('.mi-analysis-drawer__section-head')).toBeNull()
+    // 标题行里只有一颗进完整列表的按钮，没有第二颗同用途的。
+    const headButtons = [...container.querySelectorAll('.mi-agent-drawer__head-actions button')]
+    expect(headButtons).toHaveLength(1)
+    await act(async () => (headButtons[0] as HTMLButtonElement).click())
+    for (let tick = 0; tick < 12 && document.body.querySelector('.mi-analysis-timeline-drawer') === null; tick += 1) {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    }
+    // 完整列表抽屉（成功/失败两页签）确实开出来了。
+    const fullList = document.body.querySelector('.mi-analysis-timeline-drawer')
+    expect(fullList).not.toBeNull()
+  })
+
   it('抽屉里是「AI 时间轴 + 重点舆情」，聊天框里是对话 + 一条「选中事件」', async () => {
     const container = await mountNarrow(908)
     await act(async () => grip(container).click())
     // 时间轴（用户 2026-11-30：单条结论卡换成时间轴）；段头那颗按钮进完整列表，是这一层唯一的入口。
     expect(drawer(container).querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
-    const entryButton = drawer(container).querySelector('.mi-analysis-drawer__section-head button')
+    // 用户 2026-12-01「这个单独一行完整列表不要呀」：段头整行不存在，按钮挪到抽屉标题行里，
+    // 一屏仍只有那一个入口。
+    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head')).toBeNull()
+    const entryButton = drawer(container).querySelector('.mi-agent-drawer__head-actions button')
     expect(entryButton).not.toBeNull()
-    // 段头不再有那行重复标题（用户 2026-11-30「不要上面的分析这个标题了呀」），
-    // 按钮文案也不能和抽屉标题撞车。
-    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head h3')).toBeNull()
     expect(entryButton!.textContent).toBe('完整列表')
+    // 标题行里那颗按钮与标题同排：不再是时间轴上方独立一行。
+    expect(drawer(container).querySelector('.mi-agent-drawer__head h2')?.textContent).toContain('AI 分析与舆情')
     expect(drawer(container).textContent).not.toContain('分析时间轴')
     // 单条结论卡已经不在抽屉里了。
     expect(drawer(container).querySelector('.mi-analysis-conclusion-card')).toBeNull()

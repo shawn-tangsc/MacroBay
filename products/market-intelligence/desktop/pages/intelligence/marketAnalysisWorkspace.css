@@ -214,6 +214,11 @@
 .mi-agent-drawer__head { display: flex; align-items: center; gap: 8px; flex: none; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .mi-agent-drawer__head h2 { margin: 0; color: var(--text); font-size: var(--font-body); font-weight: 600; }
 .mi-agent-drawer__head > :last-child { margin-left: auto; }
+/* 标题行右端的动作（「完整列表」）与关闭键同排：动作先把左边距吃掉，关闭键跟在它后面。 */
+.mi-agent-drawer__head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.mi-agent-drawer__head-actions + .icon-button { margin-left: 0; }
+/* 标题让出空间后自己截断：动作与关闭键都不缩。 */
+.mi-agent-drawer__head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-agent-drawer__body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden; padding: 10px 0 0; }
 /* 结论卡按内容高，不参与分配 */
 .mi-agent-drawer__body > .mi-analysis-conclusion-card { flex: none; margin: 0 12px; }
@@ -229,11 +234,6 @@
   display: flex; flex-direction: column; min-height: 0; flex: 1 1 0;
   overflow-y: auto; padding: 0 12px 4px;
 }
-.mi-analysis-drawer__section-head {
-  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
-  flex: none; padding: 0 0 2px;
-}
-.mi-analysis-drawer__section-head h3 { margin: 0; color: var(--text-strong); font-size: var(--font-card-title); line-height: var(--line-card-title); }
 /* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
 .mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
 .mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }

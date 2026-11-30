@@ -23,11 +23,17 @@ import type { SideLayerSlot } from './sideLayerOrder'
  * - **聊天框开着时把手整块不渲染**：它 z 比聊天框遮罩高、又竖直居中，聊天框没铺满时会在上沿
  *   露半截，成为第二个入口（2026-11-24 复核 A）。比降 z 干净。
  */
-export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
+export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, headerActions, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
   /** 底部聊天框开着：它是另一个面，把手这时不该在树上。 */
   chatSheetOpen: boolean
   /** 抽屉正文（两张卡由调用方构造）。 */
   children: ReactNode
+  /**
+   * 标题行右端的动作（关闭键左边）。
+   *
+   * 这里只放「进完整列表」那一颗：它原来自己占一整行，用户 2026-12-01 说不要那一行。
+   */
+  headerActions?: ReactNode
   closeRef: Ref<HTMLButtonElement>
   /** 正在跟手拖动：抽屉要看得见、且**不加过渡**。 */
   dragging: boolean
@@ -81,6 +87,7 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
       style={{ transform: `translateX(${drawerSlidePercent({ offset, width, edge, open })}%)` }}>
       <header className="mi-agent-drawer__head">
         <h2 id="mi-analysis-drawer-title">{text.analysisDrawerTitle}</h2>
+        {headerActions === undefined ? null : <div className="mi-agent-drawer__head-actions">{headerActions}</div>}
         <IconButton ariaLabelKey="pages.intelligence.portal.calendarCard.closeAgent" icon={X} onSelect={onClose} ref={closeRef} resolveText={resolveText} size="md" />
       </header>
       <div className="mi-agent-drawer__body">
