@@ -599,7 +599,8 @@
   display: grid; place-items: center; flex: none;
   width: var(--mi-badge-box, 22px); height: var(--mi-badge-box, 22px);
   border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
-  border-radius: 999px;
+  /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），22px 的方盒正好切成圆。 */
+  border-radius: 50%;
 }
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="square"] { border-radius: 4px; }
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="dashed"] { border-style: dashed; }
