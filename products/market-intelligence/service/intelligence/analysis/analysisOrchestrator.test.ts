@@ -1009,6 +1009,89 @@ function fixtureSnapshot() {
   } as unknown as import('../../../contracts/marketAnalysisContracts').EvidenceSnapshot
 }
 
+describe('news sentiment trigger anchor (R44)', () => {
+  const anchorItem = 'item-rss:guid:news-1'
+  const otherStory = 'item-rss:guid:news-2'
+  const newsRun = () => ({ ...fixtureRunShape(), moduleId: 'news-sentiment', triggerKey: 'signal.news-sentiment.strong-story' })
+  const newsFact = (itemId: string, factId: string) => ({
+    factId, domain: 'sentiment' as const, subject: 'BTC', metric: 'news-sentiment',
+    value: 'bearish · strength 4/5｜标题原文', unit: null, sourceId: 'coindesk', sourceLabel: 'coindesk',
+    observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 0.8, comparability: 'not-comparable' as const,
+    evidenceRefId: itemId
+  })
+  const newsSnapshot = {
+    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+    profileId: 'crypto-market-analysis-v1',
+    facts: [
+      { factId: 'fact-1', domain: 'macro' as const, subject: 'CPI', metric: 'actual', value: '3.2', unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'evidence-1' },
+      newsFact(anchorItem, 'fact-news-anchor'),
+      newsFact(otherStory, 'fact-news-other')
+    ],
+    missingDomains: [], caveats: [], evidenceRefs: [{ evidenceRefId: 'evidence-1' }, { evidenceRefId: anchorItem }, { evidenceRefId: otherStory }],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  }
+  /** 只引行情与另一条新闻：舆情门槛那条会放过（确实引了舆情事实），这一条必须拦。 */
+  function outputWithoutAnchor() {
+    const output = validOutput()
+    output.supportingEvidence = [{ statement: '另一条新闻同样偏空。', evidenceRefId: otherStory }]
+    return output
+  }
+  function orchestratorFor(repository: Record<string, unknown>, output = outputWithoutAnchor()) {
+    return createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => newsRun(), getSnapshot: () => newsSnapshot, ...repository }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC',
+      idFactory: idFactory()
+    })
+  }
+
+  it('refuses an answer that never cites the story the ledger names', async () => {
+    const updateRunStatus = vi.fn()
+    const result = await orchestratorFor({ updateRunStatus, triggerOf: () => ({ changeHash: `story:2026-11-30:${anchorItem}`, reasonCode: 'sentiment-story-strong' }) })
+      .run({ analysisRunId: 'mi-ar-1' })
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: `news-item:${anchorItem}`
+    }))
+  })
+
+  it('treats an unreadable ledger as our read failure, never as a bad answer', async () => {
+    const updateRunStatus = vi.fn()
+    const invoke = vi.fn()
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => newsRun(), getSnapshot: () => newsSnapshot, triggerOf: () => { throw new Error('ledger-unreadable') } }),
+      structuredModelInvocation: { invoke } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    // 读不到 = 运行失败的具名原因；一次模型都没调，也绝不是「输出不合规」。
+    expect(result).toMatchObject({ status: 'failed', errorCode: 'analysis-trigger-ledger-unreadable' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'failed', failureCode: 'analysis-trigger-ledger-unreadable', failureDetailCode: 'trigger-ledger-unreadable'
+    }))
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('walks past a ledger row without a story anchor, and says which way it had no anchor', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      for (const [entry, reasonCode] of [
+        [{ changeHash: 'manual.refresh', reasonCode: 'manual-request' }, 'trigger-ledger-without-story-anchor'],
+        [undefined, 'trigger-ledger-entry-absent']
+      ] as const) {
+        const result = await orchestratorFor({ triggerOf: () => entry }).run({ analysisRunId: 'mi-ar-1' })
+        expect(result).toMatchObject({ status: 'succeeded' })
+        const marker = spy.mock.calls.map(call => String(call[0])).find(line => line.includes('MI_ANALYSIS_RULE_NOT_APPLICABLE') && line.includes(reasonCode))
+        expect(marker, reasonCode).toBeDefined()
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
 function fixtureRunShape(): Record<string, unknown> {
   return {
     id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',

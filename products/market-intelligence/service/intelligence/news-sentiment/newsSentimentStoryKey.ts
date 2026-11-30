@@ -64,6 +64,23 @@ export function storyKeyOf(input: {
   return `story:${bucket}:${input.itemId}`
 }
 
+/**
+ * 从归并键反解出锚点条目：`story:<UTC日>:<itemId>`。
+ *
+ * 格式只有这一处知识；条目 id 自己可能带冒号（`item-rss:guid:…`），所以只切前三段里的第二个分隔符，
+ * 其余整段都是条目 id。不像这个键形的回答 `undefined`——调用方据此说「这条没有锚点」。
+ */
+export function itemIdOfStoryKey(storyKey: string): string | undefined {
+  const prefix = 'story:'
+  if (!storyKey.startsWith(prefix)) return undefined
+  const rest = storyKey.slice(prefix.length)
+  const separator = rest.indexOf(':')
+  if (separator <= 0) return undefined
+  const bucket = rest.slice(0, separator)
+  const itemId = rest.slice(separator + 1)
+  return bucket.length === 0 || itemId.length === 0 ? undefined : itemId
+}
+
 /** 与 `storyKey` 同源的连边判断，供用例与后续合并逻辑复用，避免第二份相似度实现。 */
 export function sharesStoryEvent(
   left: readonly NewsSentimentEntity[],

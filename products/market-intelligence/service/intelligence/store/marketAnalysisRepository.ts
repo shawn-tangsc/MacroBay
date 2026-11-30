@@ -24,7 +24,7 @@ import {
   retainMarketAnalysis, writeAnalysisMetaNote,
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
 } from './marketAnalysisRetention'
-import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun } from './marketAnalysisRunLinks'
+import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from './marketAnalysisRunLinks'
 import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
@@ -396,6 +396,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes),
     latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys),
     getRunsByIds: (ids: readonly string[]) => runsByIds(sqlite.database, ids),
+    triggerOf: (runId: string) => triggerEntryOf(sqlite, runId),
     linkTriggerLedgerRun(value: Readonly<{ id: string; analysisRunId: string; snapshotHash: string }>) {
       return attachTriggerLedgerRun(sqlite, value)
     },

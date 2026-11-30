@@ -26,6 +26,8 @@ import { slotInstantAtOrBefore } from './analysisSlotCoverage'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
 import { repairableRejection, repairMessage } from './analysisModelRepair'
+import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
+import type { AnalysisNewsAnchor } from './analysisValidationRules'
 
 type Repository = Readonly<{
   getRun: (id: string) => AnalysisRun | undefined
@@ -45,6 +47,11 @@ type Repository = Readonly<{
   getSummary?: (id: string) => { version: number } | undefined
   /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
   triggerReasonOf?: (runId: string) => string | undefined
+  /**
+   * 这次运行对应的账本行（`change_hash` + 原因码）：舆情档要用它取触发那条新闻的锚点。
+   * 没有行回答 `undefined`，**读失败向上抛**——两者在调用方是两种结果。
+   */
+  triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
   claimRun: (id: string, startedAt: string) => boolean
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   commitSuccessfulAnalysis: (input: {
@@ -248,12 +255,35 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 导读按这次的触发键解析：模块信号取模块 id 段，定时盘口与读者重跑取触发方式；
     // 认不出就按共用骨架跑（不传），装配错（给了档却没有正文）在这里抛，不静默降级。
     const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts)
+    /**
+     * 舆情档的触发锚点：从**这一次运行自己的**账本行取。
+     *
+     * 三种结果分开：取到锚点 → 交给校验；账本那条在但没有条目锚点 → 不判、写明；
+     * 账本读不到 → 这是基础设施读失败，按运行失败的具名原因处理——**不许拒成「输出不合规」**。
+     */
+    let newsAnchor: AnalysisNewsAnchor | undefined
+    if (runRecord.moduleId === 'news-sentiment') {
+      try {
+        const entry = deps.repository.triggerOf?.(runRecord.id)
+        if (entry === undefined) {
+          newsAnchor = { state: 'absent', reasonCode: 'trigger-ledger-entry-absent' }
+        } else {
+          const anchoredItem = itemIdOfStoryKey(entry.changeHash)
+          newsAnchor = anchoredItem === undefined
+            ? { state: 'absent', reasonCode: 'trigger-ledger-without-story-anchor' }
+            : { state: 'anchor', itemId: anchoredItem }
+        }
+      } catch {
+        return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.triggerLedgerUnreadable, 'trigger-ledger-unreadable')
+      }
+    }
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
       ...(profile === undefined ? {} : { profile }),
-      // 触发来源只取这一次运行自己的两列（不做回退、不读账本）：校验分档拿它当唯一依据。
-      trigger: { ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }), triggerKey: runRecord.triggerKey }
+      // 触发来源只取这一次运行自己的两列（不做回退、不反查账本取别的行）：校验分档拿它当唯一依据。
+      trigger: { ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }), triggerKey: runRecord.triggerKey },
+      ...(newsAnchor === undefined ? {} : { newsAnchor })
     }
     let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
     let invocation: InvocationResult | undefined

@@ -26,7 +26,10 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
   },
 
   validate(raw, evidence, focus, context) {
-    return validateAnalysisModelOutput(raw, evidence, focus, context.trigger)
+    const trigger = context.trigger === undefined
+      ? undefined
+      : { ...context.trigger, ...(context.newsAnchor === undefined ? {} : { newsAnchor: context.newsAnchor }) }
+    return validateAnalysisModelOutput(raw, evidence, focus, trigger)
   },
 
   repairableRejections: repairableRejection,

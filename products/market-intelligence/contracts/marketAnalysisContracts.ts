@@ -194,7 +194,14 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   insufficientData: 'analysis-insufficient-data',
   notAvailable: 'analysis-not-available',
   /** 运行没跑完就没了：进程停了、调用没回来、作业掉了。不是模型也不是数据的错，读者可再试一次。 */
-  runInterrupted: 'analysis-run-interrupted'
+  runInterrupted: 'analysis-run-interrupted',
+  /**
+   * 触发账本读不到：我们这边读失败，不是模型写错（R44）。
+   *
+   * 与 `missingEvidence` 分开是这条码存在的全部理由：把「没读到」拒成「输出不合规」，
+   * 以后查不出到底是模型的问题还是我们的问题。
+   */
+  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable'
 })
 
 /**

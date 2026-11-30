@@ -30,6 +30,12 @@ export const analysisValidationRules = Object.freeze({
   /** An operation direction cites evidence this snapshot does not hold. */
   directionEvidenceMismatch: 'direction-evidence-mismatch',
   /**
+   * 舆情档：输出没有引用触发那条新闻的事实（R44）。
+   *
+   * 只引行情读数不算——那条新闻才是这次运行的理由。锚点由编排器从账本读出后传进来。
+   */
+  newsSentimentTriggerFact: 'analysis-sentiment-without-news-fact',
+  /**
    * 市场状态档：输出没有引用触发那条腿的读数（R44）。
    *
    * 腿从规则名取（`sharp-move-<腿>` / `range-break-<腿>`），判据只读引用了哪些腿的读数。
@@ -96,3 +102,13 @@ export type AnalysisValidationRule = typeof analysisValidationRules[keyof typeof
  * 由调用方记一行留痕——静默放过等于把「没判」画成「判过了」。
  */
 export type AnalysisRuleNotApplicable = Readonly<{ rule: string; reasonCode: string }>
+
+/**
+ * 舆情档的触发锚点（R44）：这次运行是**哪一条新闻**引起的。
+ *
+ * 三种状态分开：有锚点（判据据此查引用）；没有锚点（账本那条在、但取不出条目 → 不判、写具名原因）；
+ * **读不到**不在这里——那是基础设施读失败，由编排器按运行失败的具名原因处理，不许混成「不适用」。
+ */
+export type AnalysisNewsAnchor =
+  | Readonly<{ state: 'anchor'; itemId: string }>
+  | Readonly<{ state: 'absent'; reasonCode: string }>

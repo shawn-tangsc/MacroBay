@@ -23,6 +23,7 @@ export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
+import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
 
@@ -88,11 +89,13 @@ export type AnalysisShapeDefect = `shape:${string}`
 export type AnalysisValidationTrigger = Readonly<{
   moduleId?: ModuleSignalModuleId | null
   triggerKey: string
+  /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本取；`absent` 也带具名原因）。 */
+  newsAnchor?: AnalysisNewsAnchor
 }>
 
 /** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
-import type { AnalysisRuleNotApplicable } from './analysisValidationRules'
-export type { AnalysisRuleNotApplicable } from './analysisValidationRules'
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
 
 export type AnalysisOutputValidationResult =
   | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
@@ -278,12 +281,20 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   if (!scenarioInvalidationsReferToSnapshot(output.scenarios, snapshot)) {
     return missingEvidence(analysisValidationRules.invalidationReference)
   }
+  // 舆情档：输出必须引用触发那条新闻的事实（R44）。锚点由编排器从账本取出，判据只读引用。
+  const newsVerdict = newsSentimentTriggerFactVerdict(output, snapshot.facts, trigger)
+  if (newsVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.newsSentimentTriggerFact, `news-item:${newsVerdict.itemId}`)
+  }
   // 市场状态档：输出必须引用触发那条腿的读数（R44）。腿从运行行的规则名取，判据只读引用。
   const legVerdict = marketStateTriggerLegVerdict(output, snapshot.facts, trigger)
   if (legVerdict.kind === 'missing') {
     return missingEvidence(analysisValidationRules.marketStateWithoutTriggerLeg, `trigger-leg:${legVerdict.leg}`)
   }
-  const notApplicable = legVerdict.kind === 'not-applicable' ? [legVerdict.note] : []
+  const notApplicable = [
+    ...(newsVerdict.kind === 'not-applicable' ? [newsVerdict.note] : []),
+    ...(legVerdict.kind === 'not-applicable' ? [legVerdict.note] : [])
+  ]
   // Only when the caller could resolve a trigger source; a snapshot with no change record never
   // ran this rule and must not be judged by it.
   if (focus && missingTriggerFocus(output, focus)) return missingEvidence(analysisValidationRules.triggerFocus)

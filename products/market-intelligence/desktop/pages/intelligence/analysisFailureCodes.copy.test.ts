@@ -15,7 +15,12 @@ import { productText } from '../../shared/i18n/productText'
  * 2. 中英文两套文案里都有这个键；
  * 3. 那句话不是退回码本身。
  */
-const codes = ['analysis-direction-not-allowed'] as const
+const codes = [
+  'analysis-direction-not-allowed',
+  'analysis-market-state-without-trigger-leg',
+  'analysis-sentiment-without-news-fact',
+  'trigger-ledger-unreadable'
+] as const
 
 describe('failure detail codes have a sentence in both languages', () => {
   for (const language of ['zh-CN', 'en-US'] as const) {
