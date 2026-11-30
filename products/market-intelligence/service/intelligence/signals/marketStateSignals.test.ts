@@ -31,11 +31,17 @@ function reading(
   legs: Partial<Record<SharpMoveLeg, SharpMoveLegInput>>,
   options: Readonly<{ tick?: string; previousTick?: string | null; indexSource?: MarketStateTickReading['indexSource'] }> = {}
 ): MarketStateTickReading {
+  // 夹具按同一份数据推出「可读性」：给了读数的腿是 read，没给的按 gap 记（读不到不是安静）。
+  const legStates = Object.fromEntries(
+    (['index', 'btc', 'eth', 'dxy', 'gold'] as const).map(leg =>
+      [leg, legs[leg] === undefined ? { state: 'missing' as const, reason: 'gap' as const } : { state: 'read' as const }])
+  ) as MarketStateTickReading['legStates']
   return {
     tickBucketStart: options.tick ?? TICK,
     previousTickBucketStart: options.previousTick === undefined ? PREVIOUS_TICK : options.previousTick,
     indexSource: options.indexSource ?? 'proxy',
-    legs
+    legs,
+    legStates
   }
 }
 

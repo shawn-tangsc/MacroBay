@@ -8,6 +8,7 @@ import {
   type SharpMoveLeg,
   type SharpMoveLegInput
 } from './marketStateSharpMove'
+import type { MarketStateLegRead } from './marketStateLegRecovery'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
 
 /**
@@ -37,6 +38,14 @@ export type MarketStateTickReading = Readonly<{
   previousTickBucketStart: string | null
   indexSource: SharpMoveIndexSource
   legs: Readonly<Partial<Record<SharpMoveLeg, SharpMoveLegInput>>>
+  /**
+   * 这一拍**每条腿读到没有**，缺的两种原因分开（`gap` 那一刻没交易 / `failed` 这次读取失败）。
+   *
+   * 它就是缺腿恢复判据（`judgeMarketStateLegRecovery`）的输入之一：判据要回答「哪条腿缺、为什么缺、
+   * 什么时候回来的」，答案只能从读取口给，不许在通知那一层再猜一遍。`legs` 只带读到的腿，
+   * 这一项才有缺的那几条——两者不是同一份数据的两写，一个是读数、一个是可读性。
+   */
+  legStates: Readonly<Partial<Record<SharpMoveLeg, MarketStateLegRead>>>
 }>
 
 /**

@@ -4,6 +4,7 @@ import type { ClosedBar } from '../cross-asset/binanceCrossAssetClient'
 import { crossAssetPolicy } from '../cross-asset/crossAssetPolicy'
 import { crossAssetIndexSymbol } from '../cross-asset/crossAssetIndexSource'
 import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
+import type { MarketStateLegRead } from './marketStateLegRecovery'
 import type { MarketStateTickReading } from './marketStateSignals'
 
 /**
@@ -216,9 +217,18 @@ export function createMarketStateTickReader(
  */
 export function toMarketStateTickReading(closes: MarketStateTickCloses): MarketStateTickReading {
   const legs: Record<string, { close: number; previousClose: number | null }> = {}
+  const legStates: Record<string, MarketStateLegRead> = {}
   for (const leg of ['index', 'btc', 'eth', 'dxy', 'gold'] as const) {
     const read = closes.legs[leg]
-    if (read === undefined || read.current.state !== 'read') continue
+    // 可读性照实翻译：没读到就把「为什么」带出去，缺的那两种原因不许合并成一个「没有」。
+    if (read === undefined || read.current.state !== 'read') {
+      const current = read?.current
+      legStates[leg] = current?.state === 'failed'
+        ? Object.freeze({ state: 'missing' as const, reason: 'failed' as const })
+        : Object.freeze({ state: 'missing' as const, reason: 'gap' as const })
+      continue
+    }
+    legStates[leg] = Object.freeze({ state: 'read' as const })
     legs[leg] = {
       close: read.current.close,
       previousClose: read.previous.state === 'read' ? read.previous.close : null
@@ -228,6 +238,7 @@ export function toMarketStateTickReading(closes: MarketStateTickCloses): MarketS
     tickBucketStart: closes.tickBucketStart,
     previousTickBucketStart: closes.previousTickBucketStart,
     indexSource: closes.indexSource,
-    legs
+    legs,
+    legStates: Object.freeze(legStates) as MarketStateTickReading['legStates']
   }
 }

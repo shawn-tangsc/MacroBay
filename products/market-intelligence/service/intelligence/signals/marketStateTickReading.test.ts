@@ -377,3 +377,28 @@ describe('toMarketStateTickReading', () => {
     expect(reading.legs.gold).toEqual({ close: 100, previousClose: 100 })
   })
 })
+
+describe('leg read states on the tick reading', () => {
+  it('keeps a failed read apart from a market gap', () => {
+    // 三个状态：读到了 / 那一刻没交易（gap）/ 这次读取失败（failed）。合并成「没有」就把
+    // 「该去查源」和「等下一拍」说成同一件事——缺腿恢复通知的正文正是靠这一列分的。
+    const reading = toMarketStateTickReading(readMarketStateTick({
+      asOf: TICK,
+      tickBucketStart: TICK,
+      previousTickBucketStart: '2026-11-28T01:00:00.000Z',
+      indexSource: 'proxy'
+    }, {
+      readClosedBar: ({ symbol }) => {
+        if (symbol === 'ETHUSDT') throw new Error('cross-asset-store-unreadable')
+        if (symbol === 'QQQUSDT' || symbol === 'BTCUSDT') return { symbol, barEndMs: Date.parse(TICK), close: '100' } as never
+        return undefined
+      },
+      readMacroValue: () => undefined
+    }))
+    expect(reading.legStates.index).toEqual({ state: 'read' })
+    expect(reading.legStates.btc).toEqual({ state: 'read' })
+    expect(reading.legStates.eth).toEqual({ state: 'missing', reason: 'failed' })
+    expect(reading.legStates.dxy).toEqual({ state: 'missing', reason: 'gap' })
+    expect(reading.legStates.gold).toEqual({ state: 'missing', reason: 'gap' })
+  })
+})
