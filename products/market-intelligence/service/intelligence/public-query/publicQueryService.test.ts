@@ -222,13 +222,24 @@ describe('publicQueryService hindsight regressions', () => {
       state: 'unavailable' as const, series: 'dxy', asOf: AS_OF,
       gapCode: 'historical-as-of-unavailable' as const, detail: 'the store holds no point at or before this instant.'
     }))
-    service.setMacroHistoryAsOfQuery({ read })
+    // The daily sequence is wired through the same holder, so both readers arrive or neither does.
+    expect(service.queryMacroHistoryDailyCloses({ series: 'gold', asOf: AS_OF, limit: 20 })).toBeUndefined()
+
+    const readDailyCloses = vi.fn(() => ({
+      state: 'available' as const, series: 'gold' as const, seriesId: 'xau-usd',
+      asOf: AS_OF, limit: 20,
+      daily: { unit: 'utc-day' as const, samples: 1, points: [{ day: '2026-10-01', close: 4150.25 }] }
+    }))
+    service.setMacroHistoryAsOfQuery({ read, readDailyCloses })
     expect(service.queryMacroHistoryAsOf({ series: 'dxy', asOf: AS_OF }))
       .toMatchObject({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' })
     expect(read).toHaveBeenCalledWith({ series: 'dxy', asOf: AS_OF })
+    expect(service.queryMacroHistoryDailyCloses({ series: 'gold', asOf: AS_OF, limit: 20 })).toMatchObject({ daily: { samples: 1 } })
+    expect(readDailyCloses).toHaveBeenCalledWith({ series: 'gold', asOf: AS_OF, limit: 20 })
 
-    service.setMacroHistoryAsOfQuery({ read: () => { throw new Error('store down') } })
+    service.setMacroHistoryAsOfQuery({ read: () => { throw new Error('store down') }, readDailyCloses: () => { throw new Error('store down') } })
     expect(service.queryMacroHistoryAsOf({ series: 'gold', asOf: AS_OF })).toBeUndefined()
+    expect(service.queryMacroHistoryDailyCloses({ series: 'dxy', asOf: AS_OF, limit: 20 })).toBeUndefined()
   })
 
   it('does not return events whose detectedAt is after asOf even when publishedAt is earlier', async () => {

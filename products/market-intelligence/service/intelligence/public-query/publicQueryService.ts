@@ -82,6 +82,8 @@ import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCovera
 import type { createCapitalConditionsSnapshotQueryService } from '../capital-conditions/capitalConditionsSnapshotQuery'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {
+  MacroHistoryDailyClosesRequest,
+  MacroHistoryDailyClosesResult,
   MacroHistoryAsOfQuery,
   MacroHistoryAsOfRequest,
   MacroHistoryAsOfResult
@@ -186,7 +188,15 @@ export type MarketIntelligencePublicQueryService = {
    * an empty store and never by substituting the current snapshot.
    */
   queryMacroHistoryAsOf: (input: MacroHistoryAsOfRequest) => MacroHistoryAsOfResult | undefined
-  setMacroHistoryAsOfQuery: (query: Pick<MacroHistoryAsOfQuery, 'read'> | undefined) => void
+  setMacroHistoryAsOfQuery: (query: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined) => void
+  /**
+   * The UTC daily close sequence of the dollar or gold, and how many closed days it holds.
+   *
+   * The percentile is computed above this port, once: the brief and the dashboard read this same
+   * sequence, so a row cannot be printed at two different percentiles. `undefined` means the reader is
+   * not wired in this build — a gap, never an empty series.
+   */
+  queryMacroHistoryDailyCloses: (input: MacroHistoryDailyClosesRequest) => MacroHistoryDailyClosesResult | undefined
   /**
    * The policy path the analysis reads: the next FOMC meeting, the market's odds for it, the target
    * range, the latest SEP and the last vote. Late-bound like the rate blocks because the policy
@@ -239,7 +249,7 @@ export function createMarketIntelligencePublicQueryService(
   let newsSentimentQuery: { query: (input: NewsSentimentQuery) => Promise<NewsSentimentView> } | undefined
   let macroMarketSnapshotQuery: MacroMarketSnapshotQuery | undefined
   let macroRatesSnapshotQuery: MacroRatesSnapshotQuery | undefined
-  let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read'> | undefined
+  let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
 
@@ -433,6 +443,13 @@ export function createMarketIntelligencePublicQueryService(
     queryMacroHistoryAsOf(input) {
       try {
         return macroHistoryAsOfQuery?.read(input)
+      } catch {
+        return undefined
+      }
+    },
+    queryMacroHistoryDailyCloses(input) {
+      try {
+        return macroHistoryAsOfQuery?.readDailyCloses(input)
       } catch {
         return undefined
       }
