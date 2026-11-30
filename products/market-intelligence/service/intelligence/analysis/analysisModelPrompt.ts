@@ -65,8 +65,14 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     analysisProseDirective(language),
     // The rules both this prompt and the product's skill must state, from one declaration:
     // `analysisSharedRules`. A rule that is true of only one path does not belong there.
-    renderSharedRulesBlock(),
+    /**
+     * 导读放在**共享规则之前**（2026-11-30 用户：三条来源跑出来的正文几乎一样）。
+     *
+     * 原来它在共享规则之后：整份提示词五到八万字节，骨架占大头，导读只有末尾一小段——模型自然
+     * 照骨架把通用事实反复陈述。位置就是权重：先读这一节，再读通用规则。
+     */
     ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
+    renderSharedRulesBlock(),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample()),
     TOP_LEVEL_SIBLING_RULE,
@@ -284,5 +290,13 @@ function renderProfileSection(profile: Readonly<{ id: string; text: string }>): 
   const id = profile.id.trim()
   const text = profile.text.trim()
   if (id.length === 0 || text.length === 0) throw new Error('analysis-profile-text-missing')
-  return `本次导读（${id}）：以下这一节是本次触发来源自己的写法，与其它来源的导读无关，不要混用。\n${text}`
+  return `本次导读（${id}）：以下这一节是本次触发来源**自己的写法**，与其它来源的导读无关，不要混用。\n`
+    + '正文按这一节的「必答问题」组织顺序与详略，不要退回成通用的行情综述；'
+    + '第一句先说本次的**触发物**（宏观：哪个指标、实际值多少；舆情：哪条新闻；市场状态：哪条腿动了、读数多少），'
+    + '不要一开口就谈资金面。\n'
+    + text
+    + '\n写法：第一句是你**刚发现了什么**（触发物 + 为什么现在值得说），不是「数据显示」「综合来看」；'
+    + '接着必须落到**对读者意味着什么**（方向、仓位含义、该盯什么）；'
+    + '最后给出**什么时候算我错**（失效条件写进结构化的 invalidation，不要在正文里含糊）。'
+    + '用第一人称、口语、有紧迫感，句子长短不齐；但每个数字仍要有出处，不确定就点名哪一步不确定。'
 }

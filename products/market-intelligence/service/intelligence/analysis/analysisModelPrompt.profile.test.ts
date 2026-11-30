@@ -4,6 +4,7 @@ import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContract
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { analysisProfilesByModuleId } from '../../../contracts/analysisProfiles'
 import { buildAnalysisMessages } from './analysisModelPrompt'
+import { MARKET_ANALYSIS_SHARED_RULES_HEADING } from './analysisSharedRules'
 
 /**
  * 导读只投一节（用户 2026-11-28）。
@@ -46,6 +47,24 @@ describe('导读只投一节', () => {
     expect(prompt).toContain(calendar.id)
     expect(prompt).toContain(firstLine('08-macro-calendar.md'))
     expect(prompt).not.toContain(firstLine('01-market-state.md'))
+  })
+
+  it('reads the profile before the shared rules, so it actually shapes the body', () => {
+    // 用户 2026-11-30：三条来源的正文几乎一样。位置就是权重——导读必须在骨架之前。
+    const profile = analysisProfilesByModuleId['macro-calendar']
+    const prompt = systemPrompt({ id: profile.id, text: analysisProfileTexts[profile.file as keyof typeof analysisProfileTexts] })
+    const profileAt = prompt.indexOf(profile.id)
+    const rulesAt = prompt.indexOf(MARKET_ANALYSIS_SHARED_RULES_HEADING)
+    expect(profileAt).toBeGreaterThanOrEqual(0)
+    expect(rulesAt).toBeGreaterThanOrEqual(0)
+    expect(profileAt).toBeLessThan(rulesAt)
+    // 并且明确要求按这一节的必答问题组织、第一句先说触发物。
+    expect(prompt).toContain('按这一节的「必答问题」组织')
+    expect(prompt).toContain('触发物')
+    // 用户 2026-11-30：要「有人跑来告诉你」，不是分析稿——三件事缺一不可。
+    expect(prompt).toContain('刚发现了什么')
+    expect(prompt).toContain('对读者意味着什么')
+    expect(prompt).toContain('什么时候算我错')
   })
 
   it('refuses a profile whose text is missing instead of quietly falling back to the skeleton', () => {
