@@ -9,6 +9,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
 import { cellCountParts, hasStructureMark } from './minicalCellCount'
+import { MinicalEventRows } from './MinicalEventRows'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { marketEventCalendarDay } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -363,13 +364,13 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
            * 不预留整月、不做「事件少时才出名字」；扣掉的进 `hidden`，角标与 `minicalMoreAria` 数它。
            */
           const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
-          // 规则日程不进名字位、也不进「当天 N 条」（只出角标）：判据在 cellCountParts 一处
-          const tiered = cellCountParts(cell.items, rowsInCell)
+          const marks = cellMarksOf(cell.dateKey, cell.items)
+          // 名字位收一级指标与结构日，结构日占剩余行、30 天窗与左缘同一个判据：判据在 cellCountParts 一处
+          const tiered = cellCountParts(cell.items, rowsInCell, marks.structure)
           const shown = tiered.visible
-          // 未映射的名字不进格子（格子里只放有分级的名字），但**条数要算**。
+          // 未映射的名字不进格子（格子里只放有分级与结构日的名字），但**条数要算**。
           const hidden = tiered.hidden + unmappedCount
           const word = holiday.word
-          const marks = cellMarksOf(cell.dateKey, cell.items)
           // **两个含义两条通道**（用户 2026-11-26 定）：橘条只表示一级指标发布，期权交割改画上缘蓝条。
           // 位置分开，所以同一天两件事都成立时上下各一条，谁也不用让谁。
           const bar = marks.tierOne
@@ -423,16 +424,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
             {holiday.name === undefined ? null
               : <span className="mk-mcell__holiday" data-mcell-holiday>{holiday.name}</span>}
             {markText === '' ? null : <span className="mk-mcell__sr-only" data-cell-marks>{markText}</span>}
-            {shown.map(item => <span className="mk-mcell__row" key={`${item.name}-${item.at}`}>
-              <i className={`mk-mdot mk-mdot--${item.state}`} />
-              {/* 国家在名字前、次级色紧挨名字；只有国名会被截，事件名不截。 */}
-              <em className="mk-mcell__country" data-mcell-country>{item.country}</em>
-              {item.name}
-              {/* 格内用紧凑记号（`×2`）：整句「本期 2 次」在当日列表那一行里，格子里塞句子会挤掉名字。 */}
-              {item.releaseCount !== undefined && item.releaseCount > 1
-                ? <em className="mk-mcell__repeat" data-release-count={item.releaseCount}>{`×${item.releaseCount}`}</em>
-                : null}
-            </span>)}
+            <MinicalEventRows items={shown} structure={tiered.structure} />
           </button>
         }))}
       </div>

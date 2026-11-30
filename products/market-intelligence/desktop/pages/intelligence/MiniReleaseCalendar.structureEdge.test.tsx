@@ -158,3 +158,81 @@ describe('日期型事件按自己的日历日归格', () => {
     } finally { await shanghai.done() }
   })
 })
+
+/**
+ * **名字位收谁**（用户 2026-12-01：结构日要像一级指标那样写在格子上，二级指标不要了）。
+ * 三条：结构日露名且不带状态点/国家、结构日不进 +N、一级占满行时结构日让位。
+ */
+describe('格子名字位：一级指标与结构日', () => {
+  it('12-18：写「四巫日」，没有 +N，也不带状态点与国别（它不是发布）', async () => {
+    const view = await render({
+      events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
+        dateOnly('2026-12-18', 'evt.index-rebalance-quarterly', '指数季度调整'),
+        dateOnly('2026-12-18', 'evt.index-rebalance-annual', '纳指年度重排')],
+      today: '2026-12-01', month: '2026-12'
+    })
+    try {
+      const cell = view.cellOf('18')
+      const row = cell.querySelector('[data-cell-structure-name]')
+      expect(row?.textContent).toBe('四巫日')
+      // 规则日程不计入「当天 N 条」：那天只有三条规则日程，数字必须是 0（不画角标）。
+      expect(cell.querySelector('.mk-mcell__more')).toBeNull()
+      // 不加状态点、不加国别：与发布行靠这两点区分，否则读者以为那天有一条数据。
+      expect(row?.querySelector('.mk-mdot')).toBeNull()
+      expect(row?.querySelector('[data-mcell-country]')).toBeNull()
+    } finally { await view.done() }
+  })
+
+  it('一级指标占满名字位时结构日让位：名字全给一级，只剩左缘', async () => {
+    const view = await render({
+      // 六条一级：比任何格高允许的行数都多，结构日一定没有剩余行。
+      events: [ordinary('2026-12-18'), { ...ordinary('2026-12-18'), eventNameKey: 'US.CPI.NSA.YOY', title: 'CPI 年率' } as MarketCalendarEvent,
+        { ...ordinary('2026-12-18'), eventNameKey: 'US.NONFARM.SA.CHANGE', title: '非农' } as MarketCalendarEvent,
+        { ...ordinary('2026-12-18'), eventNameKey: 'US.UNEMPLOYMENT.SA.RATE', title: '失业率' } as MarketCalendarEvent,
+        { ...ordinary('2026-12-18'), eventNameKey: 'US.PCE.SA.YOY', title: 'PCE 物价' } as MarketCalendarEvent,
+        { ...ordinary('2026-12-18'), eventNameKey: 'US.AHE.NSA.YOY', title: '时薪' } as MarketCalendarEvent,
+        dateOnly('2026-12-18', 'evt.quad-witching', '四巫日')],
+      today: '2026-12-01', month: '2026-12'
+    })
+    try {
+      const cell = view.cellOf('18')
+      expect(cell.querySelector('[data-cell-structure-name]')).toBeNull()
+      expect(cell.querySelector('.mk-mcell__structure-edge')).not.toBeNull()
+      expect(cell.textContent).not.toContain('四巫日')
+    } finally { await view.done() }
+  })
+
+  it('二级指标不再进名字位：四条二级只剩 +4', async () => {
+    const tier2 = (title: string) => ({ ...ordinary('2026-12-15'), eventNameKey: 'US.RETAIL_SALES.SA.MOM', title }) as MarketCalendarEvent
+    const view = await render({ events: [tier2('零售销售 1'), tier2('零售销售 2'), tier2('零售销售 3'), tier2('零售销售 4')],
+      today: '2026-12-01', month: '2026-12' })
+    try {
+      const cell = view.cellOf('15')
+      expect(cell.querySelector('.mk-mcell__row')).toBeNull()
+      expect(cell.querySelector('.mk-mcell__more')?.textContent).toContain('+4')
+    } finally { await view.done() }
+  })
+})
+
+/** 30 天窗的边界：第 30 天名字与左缘都在，第 31 天两样都不在（界面设计判据④）。 */
+describe('30 天窗同时管名字与左缘', () => {
+  const views = async (today: string) => render({
+    events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日')], today, month: '2026-12'
+  })
+
+  it('第 30 天（11-18 → 12-18）名字与左缘都在', async () => {
+    const view = await views('2026-11-18')
+    try {
+      expect(view.cellOf('18').querySelector('.mk-mcell__structure-edge')).not.toBeNull()
+      expect(view.cellOf('18').querySelector('[data-cell-structure-name]')?.textContent).toBe('四巫日')
+    } finally { await view.done() }
+  })
+
+  it('第 31 天（11-17 → 12-18）名字与左缘都不在', async () => {
+    const view = await views('2026-11-17')
+    try {
+      expect(view.cellOf('18').querySelector('.mk-mcell__structure-edge')).toBeNull()
+      expect(view.cellOf('18').querySelector('[data-cell-structure-name]')).toBeNull()
+    } finally { await view.done() }
+  })
+})
