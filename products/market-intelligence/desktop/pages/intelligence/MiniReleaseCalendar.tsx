@@ -301,6 +301,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
         {text.minicalLegend.holiday}
         <i className="mk-lgsq mk-lgsq--bar" data-legend-swatch="bar" aria-hidden="true" />
         {text.minicalLegend.bar}
+        <i className="mk-mcell__structure" aria-hidden="true" />{text.minicalLegend.structure}
         {/* 期权交割从橘条里分出来，改画上缘蓝条（用户 2026-11-26 定）；文案复用已有的
             `minicalMarks.expiry`，同一条词不在两处各写一遍。 */}
         <i className="mk-lgsq mk-lgsq--expiry" data-legend-swatch="expiry" aria-hidden="true" />

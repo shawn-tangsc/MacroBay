@@ -148,7 +148,7 @@ export const macroIndicatorDrawerText = {
     // 橘条只表示一级指标发布；到期另有一条上缘蓝条，图例文案复用 `minicalMarks.expiry`——
     // 那个词写的是「重要到期」（用户 2026-11-26）：蓝条只有过门槛的到期才点，词不改会被读成
     // 「这个月没有到期」。
-    minicalLegend: { done: '已发布', todo: '待发布', today: '今天', holiday: '节假日', bar: '一级指标' },
+    minicalLegend: { done: '已发布', todo: '待发布', today: '今天', holiday: '节假日', bar: '一级指标', structure: '市场结构日' },
     // 描边与橘条读屏听不到：每格补一句视觉隐藏文本，跟着日期的可访问名一起读。
     minicalMarks: { tierOne: '一级指标发布', expiry: '重要到期' },
     minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
@@ -376,7 +376,7 @@ export const macroIndicatorDrawerText = {
     sourceFred: 'FRED',
     minicalMonth: '{month}/{year}',
     minicalTitle: 'release calendar',
-    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today', holiday: 'Holiday', bar: 'Tier 1' },
+    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today', holiday: 'Holiday', bar: 'Tier 1', structure: 'Market structure' },
     minicalMarks: { tierOne: 'Tier 1 release', expiry: 'Major expiry' },
     minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
     minicalNoData: 'No calendar data yet',
