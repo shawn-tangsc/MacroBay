@@ -37,6 +37,11 @@ describe('顶层分区与 conclusion 平级', () => {
     expect(prompt).toContain('每个数都必须有出处')
   })
 
+  it('asks the body not to open with a direction word', () => {
+    // 方向牌在句首，正文再写「偏空。」就成了「偏空 偏空。」——修在提示词，不在渲染层裁字。
+    expect(systemPrompt()).toContain('不要以方向词开头')
+  })
+
   it('names the five sentence shapes that must never appear, instead of asking for human feel', () => {
     // 用户点名原话：「不是跌得狠，是没人接。」——软要求拦不住铸句，所以逐类点名。
     const prompt = systemPrompt()
