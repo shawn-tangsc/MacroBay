@@ -350,3 +350,41 @@ describe('every collapsed block opens to its own content', () => {
     }
   })
 })
+
+describe('the scenario block', () => {
+  const scenarios = [
+    { asset: 'BTC' as const, horizon: '0-15m', baseCase: '快速下探后收回。', conditions: ['成交量放大'], invalidation: '高频 CPI 读数掉回 3.0 以下。' },
+    { asset: 'ETH' as const, horizon: '1d-3d', baseCase: '跟随 BTC 走在区间里。', conditions: ['资金费率转负'], invalidation: 'ETH 跌破 1,500。' }
+  ]
+
+  it('shows every scenario with its trigger conditions and invalidation sentence', () => {
+    // 模型被要求写「什么情况下我错了」；这一段此前一个字都不显示，这里是它落屏的唯一一处。
+    render(detail({ scenarios }))
+    const group = host.querySelector<HTMLElement>('[data-analysis-group="scenarios"]')!
+    expect(group).not.toBeNull()
+    // 默认收起，但内容已经在 DOM 里：读者展开就能看到两条与它们各自的失效条件。
+    expect(group.textContent).toContain('快速下探后收回。')
+    expect(group.textContent).toContain('跟随 BTC 走在区间里。')
+    expect(group.textContent).toContain('高频 CPI 读数掉回 3.0 以下。')
+    expect(group.textContent).toContain('ETH 跌破 1,500。')
+    expect(group.textContent).toContain('成交量放大')
+  })
+
+  it('names the horizon in words instead of printing its id', () => {
+    render(detail({ scenarios }))
+    const group = host.querySelector<HTMLElement>('[data-analysis-group="scenarios"]')!
+    expect(group.textContent).toContain('15 分钟内')
+    expect(group.textContent).toContain('1–3 天')
+    expect(group.textContent).not.toContain('0-15m')
+    expect(group.textContent).not.toContain('1d-3d')
+  })
+
+  it('renders no scenario block at all when the summary carries none', () => {
+    // 旧摘要/空段：整组不出现，也不报错——其它内容照旧。
+    render(detail({ scenarios: [] }))
+    expect(host.querySelector('[data-analysis-group="scenarios"]')).toBeNull()
+    expect(host.textContent).toContain('偏空。')
+    render(detail({}))
+    expect(host.querySelector('[data-analysis-group="scenarios"]')?.textContent ?? '').not.toContain('15 分钟内')
+  })
+})

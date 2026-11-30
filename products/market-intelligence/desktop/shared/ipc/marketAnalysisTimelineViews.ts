@@ -158,6 +158,19 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * simply renders without the block, and it must not turn the whole detail into "unavailable".
      */
     directions?: readonly Readonly<{ horizon: string; direction: string; rationale: string; confidence: string }>[]
+    /**
+     * 情景：模型被要求写「什么情况下我错了」，这一段就是那条口径落在界面上的地方。
+     * 可选：旧摘要照样有 `scenarios`（它一直是必填段），但读不到条目形状时整段不出现，
+     * 不许因为这一段把整份详情判成不可读。
+     */
+    scenarios?: readonly Readonly<{
+      asset: 'BTC' | 'ETH'
+      horizon: string
+      baseCase: string
+      conditions: readonly string[]
+      /** 失效条件的那句话（结构记录已取出 `statement`；旧记录本身就是一句话）。 */
+      invalidation: string
+    }>[]
     evidenceCount: number
     dataCaveats: readonly string[]
     createdAt: string

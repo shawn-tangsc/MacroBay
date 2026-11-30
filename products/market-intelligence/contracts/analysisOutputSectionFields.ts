@@ -14,7 +14,7 @@
  * 方向：本文件在 `contracts/`，服务端与渲染端都能 import；反方向（服务端 import 渲染端）
  * 会把渲染层的依赖拖进主进程，不做。
  */
-import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim } from './marketAnalysisContracts'
+import type { AnalysisConclusion, Catalyst, DirectionAdvice, EvidenceClaim, FactClaim, Hypothesis, ReactionClaim, Scenario } from './marketAnalysisContracts'
 
 /** 类型上必填的键（去掉可选修饰后仍必须给出的那些）。 */
 type RequiredKeys<T> = { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] & string
@@ -58,7 +58,14 @@ export const marketAnalysisSectionFields = Object.freeze({
   transmissionHypotheses: sectionFields<Hypothesis>({ statement: true, evidenceRefIds: true }, {}),
   /** 支撑证据 / 反向证据：一句话 + 一条证据引用（两段共用同一个判据，键表也各有一份）。 */
   supportingEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
-  counterEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {})
+  counterEvidence: sectionFields<EvidenceClaim>({ statement: true, evidenceRefId: true }, {}),
+  /**
+   * 情景：资产 + 周期 + 基本情形 + 触发条件 + 失效条件 + 状态。
+   *
+   * 失效条件在旧记录里是一句话（`StoredInvalidation` 的字符串那支），新记录是引用快照事实或时刻的
+   * 结构——键集只约束**这一段自己的六个键**，失效条件内部形状由校验器与渲染端各自容忍两种。
+   */
+  scenarios: sectionFields<Scenario>({ asset: true, horizon: true, baseCase: true, conditions: true, invalidation: true, status: true }, {})
 })
 
 /**

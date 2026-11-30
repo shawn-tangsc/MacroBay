@@ -338,7 +338,8 @@ function invalidSchema(rule?: AnalysisValidationRule | AnalysisShapeDefect): Ana
 }
 
 function isScenarios(value: unknown): value is Scenario[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['asset', 'horizon', 'baseCase', 'conditions', 'invalidation', 'status']) &&
+  const fields = marketAnalysisSectionFields.scenarios
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     (item.asset === 'BTC' || item.asset === 'ETH') &&
     isScenarioHorizon(item.horizon) &&
     isBoundedText(item.baseCase) &&

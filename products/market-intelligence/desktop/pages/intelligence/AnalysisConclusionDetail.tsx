@@ -49,8 +49,13 @@ export type AnalysisDetailText = Readonly<{
   conclusionBlocks: Readonly<Record<string, string>>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
-  /** 情景与后续关注：预测与催化剂合在一块。 */
+  /** 情景与后续关注：情景、预测与催化剂合在一块。 */
   scenariosAndWatch: string
+  /** 情景这一小节：模型被要求写「什么情况下我错了」，这是它落屏的那一处。 */
+  scenarios: string
+  /** 情景周期的名字（`0-15m` / `15m-2h` / `2h-24h` / `1d-3d`）；键是内部 id，只做查表。 */
+  scenarioHorizons: Readonly<Record<string, string>>
+  unknownScenarioHorizon: string
   /** 折叠块头行右侧的条数，`{count}` 由调用方填。 */
   sectionCount: string
   /** 页脚那一行的「数据截止」。 */
@@ -279,7 +284,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {changeBlocks.map((block, index) => <p className="mi-analysis-timeline__caveat" key={`change-${index}`}>{block.text}</p>)}
       <ChangeSection change={detail.run.change} text={text} />
     </DetailGroup>
-    <DetailGroup id="scenarios" title={text.scenariosAndWatch} count={detail.predictions.length + detail.summary.nextCatalysts.length} text={text} resolveText={resolveProductText}>
+    <DetailGroup id="scenarios" title={text.scenariosAndWatch} count={(detail.summary.scenarios?.length ?? 0) + detail.predictions.length + detail.summary.nextCatalysts.length} text={text} resolveText={resolveProductText}>
+      {(detail.summary.scenarios ?? []).length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.scenarios}</h3>{(detail.summary.scenarios ?? []).map((scenario, index) => <div className="mi-analysis-timeline__prediction" key={`scenario-${index}`}><div><strong>{scenario.asset} · {text.scenarioHorizons[scenario.horizon] ?? text.unknownScenarioHorizon}</strong></div><p>{localizeAnalysisMagnitudeUnits(scenario.baseCase, locale)}</p><p>{text.conditions}：{scenario.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(scenario.invalidation, locale)}</p></div>)}</section> : null}
       {detail.predictions.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.prediction}</h3>{detail.predictions.map((prediction) => <div className="mi-analysis-timeline__prediction" key={prediction.id}><div><strong>{prediction.asset} · {localizeAnalysisMagnitudeUnits(prediction.baseCase, locale)}</strong><StatusPill labelKey={ANALYSIS_STATUS_KEY[prediction.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[prediction.status]} /></div><p>{text.conditions}：{prediction.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(prediction.invalidation, locale)}</p><small>{text.verificationDue}：{formatTime(prediction.verificationDueAt, 'second')}</small></div>)}</section> : null}
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>

@@ -226,7 +226,11 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     marketAnalysisSectionFields.nextCatalysts.optional
   )
   const directions = sanitizeDirections((value as { directions?: unknown }).directions)
-  if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts || directions === false) return undefined
+  // 情景：模型被要求写「什么情况下我错了」，这一段就是那条口径落到界面上的地方。读不出条目形状
+  // 就整段不出现（旧摘要/坏数据），不许因此把整份详情判成不可读。
+  const scenarios = sanitizeScenarios((value as { scenarios?: unknown }).scenarios)
+  if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts ||
+    directions === false || scenarios === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。
   const proseLanguage = value.proseLanguage === 'zh-CN' || value.proseLanguage === 'en-US' ? value.proseLanguage : undefined
   return {
@@ -242,6 +246,7 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     counterEvidence,
     nextCatalysts,
     ...(directions ? { directions } : {}),
+    ...(scenarios ? { scenarios } : {}),
     evidenceCount: evidenceRefs.length,
     dataCaveats,
     createdAt: value.createdAt
@@ -338,6 +343,42 @@ function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineD
   return directions.every(Boolean)
     ? (directions as NonNullable<MarketAnalysisTimelineDetail['summary']['directions']>).slice(0, MAX_RENDERED_ROWS)
     : false
+}
+
+/**
+ * 情景条目：这一段一直是摘要的必填段，但读侧从来没读过它——模型被要求写「什么情况下我错了」，
+ * 界面上一个字都没有。
+ *
+ * 键集读 `marketAnalysisSectionFields.scenarios`（与写入侧同一份）。失效条件两种记录都认：
+ * 新记录是引用快照事实或时刻的结构（只取那句话，不给渲染端看 factId），旧记录本身就是一句话。
+ * 整段读不出形状时返回 `false` 只丢这一块（不是把整份详情判死）。
+ */
+function sanitizeScenarios(value: unknown): MarketAnalysisTimelineDetail['summary']['scenarios'] | undefined | false {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) return false
+  const fields = marketAnalysisSectionFields.scenarios
+  const rows = value.slice(0, MAX_RENDERED_ROWS).map((entry) => {
+    if (!isExactRecordWithOptionals(entry, fields.required, fields.optional)) return undefined
+    const row = entry as { asset?: unknown; horizon?: unknown; baseCase?: unknown; conditions?: unknown; invalidation?: unknown }
+    if ((row.asset !== 'BTC' && row.asset !== 'ETH') || !isText(row.horizon) || !isText(row.baseCase)) return undefined
+    const conditions = readStringList(row.conditions, MAX_MODEL_LIST_ITEMS)
+    const invalidation = invalidationStatementOf(row.invalidation)
+    if (!conditions || invalidation === undefined) return undefined
+    return { asset: row.asset, horizon: row.horizon, baseCase: row.baseCase, conditions, invalidation }
+  })
+  if (rows.some((row) => !row)) return false
+  // 空列表与缺席同义：没有情景就不出这一小节（`count` 也据实为 0）。
+  return rows.length === 0 ? undefined : rows as NonNullable<MarketAnalysisTimelineDetail['summary']['scenarios']>
+}
+
+/** 失效条件的那句话：结构记录取 `statement`，旧记录本身就是一句话。 */
+function invalidationStatementOf(value: unknown): string | undefined {
+  if (isText(value)) return value
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const statement = (value as { statement?: unknown }).statement
+    if (isText(statement)) return statement
+  }
+  return undefined
 }
 
 /**

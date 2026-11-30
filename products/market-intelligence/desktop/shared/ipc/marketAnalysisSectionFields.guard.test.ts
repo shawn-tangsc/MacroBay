@@ -85,11 +85,21 @@ function modelOutput() {
     },
     knownFacts: [{ factId: 'fact-A', statement: 'CPI 实际值为 3.2。', evidenceRefIds: ['ev-A'] }],
     transmissionHypotheses: [{ statement: '资金面平稳先传导到区间。', evidenceRefIds: ['ev-A'] }],
+    // 情景：模型被要求写「什么情况下我错了」，失效条件引用的是快照里真有的事实。
+    scenarios: [
+      {
+        asset: 'BTC' as const, horizon: '0-15m' as const, baseCase: '快速下探后收回。', conditions: ['成交量放大'],
+        invalidation: { kind: 'fact' as const, factId: 'fact-A', relation: 'below' as const, statement: '高频 CPI 读数掉回 3.0 以下。' }, status: 'pending' as const
+      },
+      {
+        asset: 'ETH' as const, horizon: '1d-3d' as const, baseCase: '跟随 BTC 区间。', conditions: ['资金费率转负'],
+        invalidation: { kind: 'fact' as const, factId: 'fact-A', relation: 'above' as const, statement: 'CPI 读数升过 3.6。' }, status: 'pending' as const
+      }
+    ],
     // 价格反应：`fact-A` 的 metric/comparability/freshness 都落在市场反应允许的范围内。
     marketReaction: [{ statement: '价格反应有限。', factIds: ['fact-A'], evidenceRefIds: ['ev-A'] }],
     supportingEvidence: [{ statement: '资金面平稳支撑区间判断。', evidenceRefId: 'ev-A' }],
     counterEvidence: [{ statement: '成交额没有放大，区间可能被打破。', evidenceRefId: 'ev-A' }],
-    scenarios: [],
     directions: (['short', 'medium', 'long'] as const).map((horizon) => ({
       horizon, direction: 'range', rationale: '资金面没有给出方向。', confidence: 'low' as const, evidenceRefIds: ['ev-A']
     })),
@@ -233,6 +243,30 @@ describe('section key tables are shared by the writer and the renderer', () => {
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot('mi-eg-shape'))).toEqual({
       ok: false, errorCode: 'analysis-invalid-output-schema', rule: 'shape:conclusion'
     })
+  })
+
+  it('reads both scenarios and their invalidation sentences from the real persisted summary', () => {
+    // 这一段此前读侧从来没读过：模型被要求写「什么情况下我错了」，界面上一个字都没有。
+    const stored = storedSummary()
+    const scenarios = sanitizeSummary(stored)?.scenarios
+    expect(scenarios).toHaveLength(2)
+    expect(scenarios?.[0]).toMatchObject({ asset: 'BTC', horizon: '0-15m', baseCase: '快速下探后收回。' })
+    // 失效条件取的是那句话，不是结构里的 factId。
+    expect(scenarios?.[0]?.invalidation).toBe('高频 CPI 读数掉回 3.0 以下。')
+  })
+
+  it('keeps an old summary readable when its scenarios were empty or still a plain sentence', () => {
+    const stored = storedSummary()
+    // 旧摘要的常态：这一段一直在，但可以是空的。
+    const empty = sanitizeSummary({ ...stored, scenarios: [] })
+    expect(empty).toBeDefined()
+    expect(empty?.scenarios).toBeUndefined()
+    // 更旧的记录里失效条件本身就是一句话（字符串那支）。
+    const legacy = {
+      ...stored,
+      scenarios: [{ asset: 'BTC', horizon: '0-15m', baseCase: '区间内来回。', conditions: ['成交量放大'], invalidation: '跌破 58,000。', status: 'pending' }]
+    }
+    expect(sanitizeSummary(legacy)?.scenarios?.[0]?.invalidation).toBe('跌破 58,000。')
   })
 
   it('accepts a catalyst without the optional key on both sides', () => {
