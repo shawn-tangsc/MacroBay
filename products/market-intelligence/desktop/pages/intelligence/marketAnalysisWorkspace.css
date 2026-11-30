@@ -580,15 +580,6 @@
  * 不需要第二份定义——`analysisPosterBadgeTokens.test.ts` 守住「十二个 token 都能解析到值」。
  */
 .mi-analysis-timeline {
-  --mi-badge-market-state: var(--mi-dashboard-chart-btc);
-  --mi-badge-news-sentiment: var(--mi-dashboard-chart-eth);
-  --mi-badge-macro-calendar: var(--mi-dashboard-chart-qqq);
-  --mi-badge-etf-flows: var(--mi-dashboard-chart-dxy);
-  --mi-badge-open-interest: var(--mi-dashboard-chart-gold);
-  --mi-badge-capital: var(--mi-dashboard-lime);
-  --mi-badge-funding-rate: var(--mi-cross-asset-accent);
-  --mi-badge-fear-greed: var(--info-mark);
-  --mi-badge-ust-rates: var(--accent);
   /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
   --mi-badge-box: 22px;
   --mi-badge-glyph: 15px;
@@ -619,6 +610,12 @@
 .mi-analysis-timeline__entry > .mi-analysis-timeline__body {
   display: flex; flex-direction: column; align-items: stretch; gap: 5px;
   min-width: 0; color: var(--text); font-size: var(--font-body);
+}
+/* 日期条：每天一条，粘在列表顶。日期由它表达，行内只留时分秒。 */
+.mi-analysis-timeline__day {
+  position: sticky; top: 0; z-index: 1; margin: 0;
+  padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-strong);
+  color: var(--muted); font-size: var(--font-meta); font-variant-numeric: tabular-nums;
 }
 .mi-analysis-timeline__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
 /* 昵称是唯一可截断的一段；时刻不缩、状态牌不缩。 */

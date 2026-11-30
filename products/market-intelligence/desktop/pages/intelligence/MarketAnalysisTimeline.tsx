@@ -8,6 +8,8 @@ import { Tabs } from '@platform/ui/components/tabs'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 import { toReadableConclusionText } from '../../../contracts/marketAnalysisReadableText'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { formatShellDay, formatShellTimeOfDay } from '@platform/ui/time/shellTimeFormat'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { analysisTimelinePaging, analysisTimelinePagingPolicy } from './analysisTimelinePaging'
@@ -117,6 +119,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const runInFlight = state.entries.some((entry) => entry.status === 'running')
   const analysisInFlight = requestState === 'loading' || requestState === 'queued' || runInFlight
   const formatTime = useShellTimeFormat()
+  const timeZone = useShellTimeZone()
   const resolveProductText = useProductTextKey()
   // An attempt that ended without publishing, kept so an empty list can say why it is empty.
   const failedAttempt = attempt && !['queued', 'running', 'succeeded'].includes(attempt.status) ? attempt : undefined
@@ -234,7 +237,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           既不进 `data-truncate` 的容器，也不与截断共用一行——它必须永远完整。 */}
       <span className="mi-analysis-timeline__head" data-analysis-head="true">
         {badgeName === undefined ? null : <span className="mi-analysis-timeline__who" data-truncate="true">{badgeName}</span>}
-        <time className="mi-analysis-timeline__time">{formatTime(entry.occurredAt, 'second')}</time>
+        {/* 日期由每屏的日期条表达，行内只留时分秒（用户 2026-11-30 定）。 */}
+        <time className="mi-analysis-timeline__time">{formatShellTimeOfDay(entry.occurredAt, { timeZone, precision: 'second' }) ?? formatTime(entry.occurredAt, 'second')}</time>
         <StatusPill labelKey={ANALYSIS_STATUS_KEY[entry.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[entry.status]} />
       </span>
       {/* Which event this row is about. Two conclusions published seconds apart are two
@@ -275,6 +279,22 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   return selectable
     ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={() => onSelect ? onSelect(entry) : void timeline.select(entry)} type="button" aria-current={selected ? 'true' : undefined}>{content}</button>
     : <div className="mi-analysis-timeline__entry mi-analysis-timeline__entry--static" key={rowKey} data-entry-status={entry.status}>{content}</div>
+  }
+
+
+  /** 按显示日分组：日期只在日期条上出现一次，行内不再重复（用户 2026-11-30 定）。 */
+  const withDaySeparators = (entries: readonly MarketAnalysisTimelineEntry[]): React.ReactElement[] => {
+    const nodes: React.ReactElement[] = []
+    let currentDay: string | null = null
+    for (const entry of entries) {
+      const day = formatShellDay(entry.occurredAt, timeZone) ?? entry.occurredAt.slice(0, 10)
+      if (day !== currentDay) {
+        currentDay = day
+        nodes.push(<p className="mi-analysis-timeline__day" data-day={day} key={`day-${day}`}>{day}</p>)
+      }
+      nodes.push(renderEntry(entry))
+    }
+    return nodes
   }
 
   return (
@@ -375,7 +395,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             panels={{
               success: successEntries.length === 0
                 ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                : <>{successEntries.slice(0, shownSuccess.visible).map(renderEntry)}</>,
+                : <>{withDaySeparators(successEntries.slice(0, shownSuccess.visible))}</>,
               failed: timeline.failedRuns.loading && failedEntries.length === 0
                 ? <LoadingState label={text.loading} minHeight={160} />
                 : timeline.failedRuns.failed === true && failedEntries.length === 0
@@ -394,7 +414,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
                   />
                   : failedEntries.length === 0
                     ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                    : <>{failedEntries.slice(0, shownFailed.visible).map(renderEntry)}
+                    : <>{withDaySeparators(failedEntries.slice(0, shownFailed.visible))}
                       {timeline.failedRuns.loading ? <p role="status" className="mi-analysis-timeline__state">{text.loading}</p> : null}</>
             }}
           /> : null}

@@ -191,12 +191,12 @@ export function formatShellClock(
  */
 export function formatShellTimeOfDay(
   instant: string,
-  options: Readonly<{ timeZone: string }>
+  options: Readonly<{ timeZone: string; precision?: ShellTimePrecision }>
 ): string | null {
   const parsed = Date.parse(instant)
   if (!Number.isFinite(parsed)) return null
   try {
-    return clockOf(wallClockParts(new Date(parsed), options.timeZone))
+    return clockOf(wallClockParts(new Date(parsed), options.timeZone), options.precision)
   } catch {
     return null
   }
@@ -207,7 +207,7 @@ function wallClockParts(at: Date, timeZone: string): Intl.DateTimeFormatPart[] {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone,
     year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   }).formatToParts(at)
 }
 
@@ -215,8 +215,9 @@ function readPart(parts: Intl.DateTimeFormatPart[], type: Intl.DateTimeFormatPar
   return parts.find((part) => part.type === type)?.value ?? ''
 }
 
-function clockOf(parts: Intl.DateTimeFormatPart[]): string {
-  return `${readPart(parts, 'hour')}:${readPart(parts, 'minute')}`
+function clockOf(parts: Intl.DateTimeFormatPart[], precision: ShellTimePrecision = 'minute'): string {
+  const hm = `${readPart(parts, 'hour')}:${readPart(parts, 'minute')}`
+  return precision === 'second' ? `${hm}:${readPart(parts, 'second')}` : hm
 }
 
 /** 时区在界面上的短名称（`GMT+8` / `UTC`），用于设置项与时间标签。 */

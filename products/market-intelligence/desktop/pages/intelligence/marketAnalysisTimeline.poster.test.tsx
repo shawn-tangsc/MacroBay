@@ -101,4 +101,19 @@ describe('timeline poster row', () => {
     expect(host.querySelector('.mi-analysis-timeline__badge-glyph')).toBeNull()
     expect(host.textContent).not.toContain('来源未知')
   })
+
+  it('groups by day once and leaves only the clock on the row', async () => {
+    const host = await mount([
+      entry({ id: 'a', occurredAt: '2026-11-30T13:33:50.000+08:00' }),
+      entry({ id: 'b', occurredAt: '2026-11-30T09:31:23.000+08:00' }),
+      entry({ id: 'c', occurredAt: '2026-11-29T22:04:11.000+08:00' })
+    ])
+    const days = [...host.querySelectorAll('.mi-analysis-timeline__day')].map((node) => node.textContent)
+    // 两天三条 → 两个日期条，且同一日只出现一次。
+    expect(days).toEqual(['2026-11-30', '2026-11-29'])
+    const times = [...host.querySelectorAll('.mi-analysis-timeline__time')].map((node) => node.textContent)
+    expect(times).toEqual(['13:33:50', '09:31:23', '22:04:11'])
+    // 行内不许再带日期：日期只由日期条说一次。
+    for (const time of times) expect(time).not.toMatch(/2026-11-/)
+  })
 })
