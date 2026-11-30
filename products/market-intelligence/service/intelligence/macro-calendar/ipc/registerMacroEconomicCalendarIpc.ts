@@ -160,7 +160,15 @@ export function registerMacroEconomicCalendarIpc(
         try {
           const standard = await standardMonth.queryMonth(payload)
           standardState = (standard as { state?: string }).state
-          if (!isMarketCalendarQuery(payload) || !isMarketCalendarPage(standard, payload)) {
+          /**
+           * **`state !== 'available'` 必须单独判**：出口校验 `isMarketCalendarPage` 对
+           * `state:'unavailable'` 的页是**合法**的（它自己也认那种页），所以只看校验就会把一张
+           * 读不到的页当成功返回，回落永远不触发——这条是让回落真正生效的关键。
+           */
+          if (standardState !== 'available') {
+            reason = 'unavailable'
+            failureCode = (standard as { failureCode?: string }).failureCode
+          } else if (!isMarketCalendarQuery(payload) || !isMarketCalendarPage(standard, payload)) {
             reason = 'invalid-page'
             failureCode = (standard as { failureCode?: string }).failureCode
           } else return standard
