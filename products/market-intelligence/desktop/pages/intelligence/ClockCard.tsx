@@ -93,6 +93,7 @@ export type ClockCardText = Readonly<{
   structureTitle: string
   structureLine: string
   structureToday: string
+  structurePast: string
   /** 没上环的指标那一行：`{name} 未上环：{reason}`。 */
   unplaced: Readonly<Record<'no-period' | 'period-out-of-range' | 'no-next-release' | 'crowded', string>>
   unplacedLine: string
@@ -223,16 +224,11 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           <path d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" clipPath="url(#miClockFlowClip)" />
         </g></g>
 
-        {/* 近 30 天的仓位变化期：环内 r65 的 3×3 小方点（方形，与 12 点那颗圆点区分）。
-            只画未来 30 天、最多 5 枚；与箭头同角度的已让位（那一枚仍在 ⓘ 清单里）。
-            不可点、不可悬停——3px 的假控件只会骗人。 */}
-        {(model.structure?.dots ?? []).map((angle) => {
-          const point = clockRingPointSvg(angle, clockArrowGeometry.structureDotRadius)
-          const half = clockArrowGeometry.structureDotSize / 2
-          return <rect key={`structure-${angle}`} className="mi-clock__structure-dot" aria-hidden="true"
-            x={point.x - half} y={point.y - half}
-            width={clockArrowGeometry.structureDotSize} height={clockArrowGeometry.structureDotSize} />
-        })}
+        {/* 近期仓位变化期（用户 2026-12-01 改形态）：**和一级指标同款**——一支大类箭头 + 一枚名字卡。
+            窗口是前 15 天到后 3 天；与四类箭头同角度时让位（那一枚仍在 ⓘ 清单里）。
+            原先那颗 3×3 小方点读者认不出来，已删。颜色走 `--text-secondary`，不占四类语义色。 */}
+        {(model.structure?.marks ?? []).map((mark) => <path key={`structure-${mark.key}`}
+          className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
 
         {/* 12 点只剩一颗 2.5px 的圆点：原来那支「现在」小三角删掉（用户 2026-11）——
             环上已经有四支类别箭头，再来一支无色彩的同形三角会被读成第五类。也不写「现在」二字。 */}
@@ -253,6 +249,15 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           {...(policyState === undefined ? {} : { policyState })}
           {...(notice === undefined ? {} : { notice })} />
       </div>}
+
+      {/* 结构日的名字卡（用户 2026-12-01）：与四类名字同一套盒子与位置规则，但它**不是按钮**——
+          点开没有内容可看（文字已在 ⓘ 里），做成按钮就是假控件。推不开时这一枚不画名字，
+          箭头与 ⓘ 清单仍在。 */}
+      {(model.structure?.marks ?? []).filter((mark) => mark.nameBox !== undefined).map((mark) => <div
+        key={`structure-name-${mark.key}`} className="mi-clock__structure" data-structure-day={mark.date}
+        style={{ left: mark.nameBox!.x, top: mark.nameBox!.y } as React.CSSProperties}>
+        <span className="mi-clock__structure-name">{mark.name}</span>
+      </div>)}
 
       {/* 四类的名字（用户 2026-11 第三版）：挂在轨道外侧、箭头正外侧、水平居中，用正文色。
           名字是**真按钮**：hover / Tab 聚焦打开同一浮层，click 钉住，Esc 关且焦点回位——
@@ -306,19 +311,24 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
 }
 
 /**
- * ⓘ 里「近 30 天仓位变化期」那一节：**最多三条**，每条「日期 · 名称 · N 天后」（当天写「今天」）。
+ * ⓘ 里「近期仓位变化期」那一节：**最多三条**，每条「日期 · 名称 · N 天后」（当天写「今天」，
+ * 已过去的写「N 天前」）。
  *
- * 与环上的方点是同一批数据：让位给箭头的那几枚、超过 5 枚的那些，在这里照样读得到——
- * 让位不等于消失。30 天外的一条都不进来。
+ * 与环上那几支箭头是同一批数据：让位给四类箭头的、超过 5 枚的，在这里照样读得到——
+ * 让位不等于消失。窗口是**前 15 天到后 3 天**，窗外的一条都不进来。
  */
 function structureLines(model: ClockCardModel, text: ClockCardText): string[] {
   const notes = model.structure?.notes ?? []
   if (notes.length === 0) return []
   return [text.structureTitle, ...notes.map((note) => {
     const date = shortMonthDay(note.day)
-    return note.daysUntil === 0
-      ? text.structureToday.replace('{date}', date).replace('{name}', note.name)
-      : text.structureLine.replace('{date}', date).replace('{name}', note.name).replace('{days}', String(note.daysUntil))
+    if (note.daysUntil === 0) return text.structureToday.replace('{date}', date).replace('{name}', note.name)
+    // 已过去的写「N 天前」：环上那半圈说的是刚发生的事，用「天后」说一件已经发生的事是错的。
+    if (note.daysUntil < 0) {
+      return text.structurePast.replace('{date}', date).replace('{name}', note.name)
+        .replace('{days}', String(-note.daysUntil))
+    }
+    return text.structureLine.replace('{date}', date).replace('{name}', note.name).replace('{days}', String(note.daysUntil))
   })]
 }
 

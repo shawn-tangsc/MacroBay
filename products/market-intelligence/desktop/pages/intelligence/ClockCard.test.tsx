@@ -309,33 +309,35 @@ it('keeps every date out of the rows and only in the two group headings', async 
 })
 
 /**
- * 近 30 天的仓位变化期（用户 2026-11）：环内 r65 的 3×3 小方点，文字进卡右下 ⓘ 那一节。
- * 方点**不可点、不可悬停**——3px 的假控件只会骗人；让位给箭头的那几枚仍在清单里。
+ * 近期仓位变化期（用户 2026-12-01 改形态）：**和一级指标同款——一支箭头 + 一枚名字卡**。
+ * 原先那颗 3×3 小方点读者认不出来，已删；名字卡不是按钮（点开没有内容，做成按钮就是假控件）。
  */
-it('draws the positioning windows as small squares and lists them in the info panel', async () => {
+it('draws the positioning windows as arrows with name cards and lists them in the info panel', async () => {
   // 两个都不在四类箭头的角度上（8°/80°/120°/128°），否则会让位给箭头——那条另有用例。
   const structure = [
-    { day: '2026-11-27', name: '四巫日', daysUntil: 3 },
-    { day: '2026-11-30', name: '指数季度调整', daysUntil: 6 }
+    { code: 'evt.quad-witching', day: '2026-11-27', name: '四巫日', daysUntil: 3 },
+    { code: 'evt.index-rebalance-quarterly', day: '2026-11-30', name: '指数季度调整', daysUntil: 6 }
   ]
   const { host } = await render({ model: build({ today, metrics, structure }) })
-  const dots = [...host.querySelectorAll<SVGRectElement>('rect.mi-clock__structure-dot')]
-  expect(dots).toHaveLength(2)
-  for (const dot of dots) {
-    // 3×3 方形（与 12 点那颗 2.5px 圆点区分），半径落在 r65 上。
-    expect(dot.getAttribute('width')).toBe('3')
-    expect(dot.getAttribute('height')).toBe('3')
-    const radius = Math.hypot(Number(dot.getAttribute('x')) + 1.5 - clockCardCenter.svgX,
-      Number(dot.getAttribute('y')) + 1.5 - clockCardCenter.svgY)
-    expect(radius).toBeCloseTo(clockArrowGeometry.structureDotRadius, 0)
-    // 装饰：不进无障碍树，也不是控件。
-    expect(dot.getAttribute('aria-hidden')).toBe('true')
+  // ① 小方点没有了。
+  expect(host.querySelectorAll('rect.mi-clock__structure-dot')).toHaveLength(0)
+  // ② 两支结构日箭头，与四类同一套几何（path 元素、同一个 class 家族）。
+  const arrows = [...host.querySelectorAll('path.mi-clock__arrow.is-structure')]
+  expect(arrows).toHaveLength(2)
+  for (const arrow of arrows) expect(arrow.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+ L/)
+  // ③ 每支配一枚名字卡，且它不是按钮。
+  const names = [...host.querySelectorAll('.mi-clock__structure-name')]
+  expect(names.map((node) => node.textContent)).toEqual(['四巫日', '指数季度调整'])
+  for (const name of names) {
+    expect(name.closest('button')).toBeNull()
+    expect(name.closest('.mi-clock__structure')?.getAttribute('data-structure-day')).toBeTruthy()
   }
-  // ⓘ 里那一节：标题 + 每行「日期 · 名称 · N 天后」。
+  // ⓘ 里那一节：标题 + 每行「日期 · 名称 · N 天后」。标题不再写 30 天（窗口已改成前 15/后 3）。
   const info = host.querySelector('.mi-clock__info button')!
   await act(async () => (info as HTMLButtonElement).click())
   const text = document.body.textContent ?? ''
-  expect(text).toContain('近 30 天仓位变化期')
+  expect(text).toContain('近期仓位变化期')
+  expect(text).not.toContain('近 30 天仓位变化期')
   expect(text).toContain('11–27 · 四巫日 · 3 天后')
   expect(text).toContain('11–30 · 指数季度调整 · 6 天后')
 })

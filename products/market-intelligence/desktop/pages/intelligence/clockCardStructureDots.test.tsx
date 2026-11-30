@@ -12,13 +12,14 @@ import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
 
 /**
- * 近 30 天的仓位变化期上环（用户 2026-11）：**两个跳都要钉住**，少任何一跳真机上都是空的。
+ * 近期仓位变化期上环（用户 2026-11 / 2026-12-01 改形态）：**两个跳都要钉住**，少任何一跳真机上都是空的。
  *
  * 1. 装配跳：`index.tsx` 把页面那份月读传给看板，看板再传给卡——漏了它，卡里的读口是
- *    `undefined`，环上永远没有点（2026-11-30 真机：库里有 12-18，环上一个点都没有）。
- * 2. 组件跳：拿到读口之后，跨月的结构日（今天 11-30、那天 12-18）要被读出来并画在 r65。
+ *    `undefined`，环上永远没有标记（2026-11-30 真机：库里有 12-18，环上一个点都没有）。
+ * 2. 组件跳：拿到读口之后，跨月的结构日（今天 11-30、那天 12-18）要被读出来，并且按
+ *    **箭头 + 名字卡**画出来（原来是 3×3 小方块，用户认不出来，已换）。
  *
- * 只断其中一跳都会漏：只断组件，装配忘了传照样空；只断装配，跨月读错了也没有点。
+ * 只断其中一跳都会漏：只断组件，装配忘了传照样空；只断装配，跨月读错了也没有标记。
  */
 let root: Root | null = null
 afterEach(async () => { await act(async () => root?.unmount()); root = null; document.body.replaceChildren() })
@@ -57,25 +58,31 @@ const monthReadWith = (day: string) => async (month: string): Promise<never> => 
   ? { events: [{ scheduledAt: `${day}T00:00:00.000Z`, eventNameKey: 'evt.quad-witching', title: '四巫日' }], sources: [] }
   : { events: [], sources: [] }) as never
 
-it('draws the cross-month structure day as a square inside the ring', async () => {
+it('draws the cross-month structure day as an arrow with a name card', async () => {
   const host = await renderSlot(monthReadWith('2026-12-18'))
-  const dots = [...host.querySelectorAll<SVGRectElement>('rect.mi-clock__structure-dot')]
-  expect(dots, '12-18 是 18 天后：必须从 12 月那一次读里取到并画出来').toHaveLength(1)
-  // 8°/天 × 18 天 = 144°。
-  const x = Number(dots[0]!.getAttribute('x')) + clockCardGeometry.pad
-  const y = Number(dots[0]!.getAttribute('y')) + clockCardGeometry.pad
-  const angle = Math.atan2(x - clockCardGeometry.cardWidth / 2, clockCardGeometry.cardHeight / 2 - y) * 180 / Math.PI
-  expect(angle).toBeCloseTo(144, 0)
+  const arrows = [...host.querySelectorAll<SVGPathElement>('path.mi-clock__arrow.is-structure')]
+  expect(arrows, '12-18 是 18 天后：必须从 12 月那一次读里取到并画出来').toHaveLength(1)
+  // 旧的 3×3 小方块彻底不在。
+  expect(host.querySelectorAll('rect.mi-clock__structure-dot')).toHaveLength(0)
+  // 箭头路径第一个点就是箭尖（r72）：反算角度 = 8°/天 × 18 天 = 144°。
+  const [tipX, tipY] = (arrows[0]!.getAttribute('d') ?? '').slice(1).split(' ').map(Number)
+  const angle = Math.atan2((tipX ?? 0) - clockCardGeometry.svgWidth / 2,
+    clockCardGeometry.svgHeight / 2 - (tipY ?? 0)) * 180 / Math.PI
+  expect((angle + 360) % 360).toBeCloseTo(144, 0)
+  // 名字卡在（不是裸标记），且不是按钮。
+  const name = host.querySelector('.mi-clock__structure-name')
+  expect(name?.textContent).toBe('四巫日')
+  expect(name?.closest('button')).toBeNull()
   // ⓘ 里同一批（点开那颗 ⓘ 才渲染）：标题 + 那一条「日期 · 名称 · N 天后」。
   const info = host.querySelector<HTMLButtonElement>('.mi-clock__info button')!
   await act(async () => info.click())
-  expect(document.body.textContent ?? '').toContain('近 30 天仓位变化期')
+  expect(document.body.textContent ?? '').toContain('近期仓位变化期')
   expect(document.body.textContent ?? '').toContain('12–18 · 四巫日 · 18 天后')
 })
 
 it('shows nothing when the page never hands the month reader in', async () => {
   const host = await renderSlot()
-  expect(host.querySelectorAll('rect.mi-clock__structure-dot')).toHaveLength(0)
+  expect(host.querySelectorAll('path.mi-clock__arrow.is-structure')).toHaveLength(0)
 })
 
 /** 装配跳：页面入口必须把月读交给看板（漏了它，上面那条组件用例照样绿，真机照样空）。 */

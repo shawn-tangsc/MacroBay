@@ -4,6 +4,7 @@ import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { localizedPairFor } from '../../../service/intelligence/macro-calendar/marketCalendarCodeNames'
 import { marketStructureEventKey } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockDayGap } from './clockPlaqueLayout'
+import { clockArrowGeometry } from './clockRingArrows'
 
 /**
  * 近 30 天的「仓位变化期」（用户 2026-11 定，界面设计给规格）：四巫日、指数季度调整与年度重排、
@@ -29,6 +30,8 @@ const STRUCTURE_RULE_IDS = [
 export const marketStructureEventCodes: ReadonlySet<string> = new Set(STRUCTURE_RULE_IDS.map((id) => marketStructureEventKey(id)))
 
 export type UpcomingStructureDay = Readonly<{
+  /** 事件码（同一天几条时按优先级挑名字用）。 */
+  code: string
   /** UTC 日历日 `YYYY-MM-DD`（与写库那一侧同一个日键）。 */
   day: string
   /** 显示名：名表里那一对（中文简称 / 英文全名）；名表没有就退回行标题。 */
@@ -37,8 +40,14 @@ export type UpcomingStructureDay = Readonly<{
   daysUntil: number
 }>
 
-/** 30 天窗：**含当天，含第 30 天**；第 31 天起不出现（界面设计判据②）。 */
-export const STRUCTURE_HORIZON_DAYS = 30
+/**
+ * 环上的窗口（用户 2026-12-01 最终版）：**出现前 30 天到出现后 3 天**，两端都含。
+ *
+ * 未来 30 天与月格左缘/名字位一致；过去只留 3 天——那是让「刚过去的四巫日」还挂在环上，
+ * 而不是当天就从环上消失。
+ */
+export const STRUCTURE_HORIZON_DAYS = clockArrowGeometry.structureDaysAhead
+export const STRUCTURE_PAST_DAYS = clockArrowGeometry.structureDaysBehind
 
 export function upcomingStructureDays(input: Readonly<{
   today: string
@@ -46,7 +55,6 @@ export function upcomingStructureDays(input: Readonly<{
   horizonDays?: number
   events: readonly Readonly<{ scheduledAt?: string; eventNameKey?: string; title?: string }>[]
 }>): readonly UpcomingStructureDay[] {
-  const horizon = input.horizonDays ?? STRUCTURE_HORIZON_DAYS
   const out: UpcomingStructureDay[] = []
   const seen = new Set<string>()
   for (const event of input.events) {
@@ -55,14 +63,15 @@ export function upcomingStructureDays(input: Readonly<{
     if (event.scheduledAt === undefined) continue
     const day = event.scheduledAt.slice(0, 10)
     const daysUntil = clockDayGap(input.today, day)
-    if (!Number.isFinite(daysUntil) || daysUntil < 0 || daysUntil > horizon) continue
+    const horizon = input.horizonDays ?? STRUCTURE_HORIZON_DAYS
+    if (!Number.isFinite(daysUntil) || daysUntil < -STRUCTURE_PAST_DAYS || daysUntil > horizon) continue
     const key = `${code}:${day}`
     if (seen.has(key)) continue
     seen.add(key)
     const pair = localizedPairFor(code)
     const name = pair === undefined ? (event.title ?? '') : (input.locale === 'zh-CN' ? pair.zh : pair.en)
     if (name === '') continue
-    out.push(Object.freeze({ day, name, daysUntil }))
+    out.push(Object.freeze({ code, day, name, daysUntil }))
   }
   // 同一天多条时按事件码排一次，顺序稳定（同一天的季度调整与四巫日并列出现，不合并）。
   return Object.freeze(out.sort((left, right) => left.daysUntil - right.daysUntil || left.name.localeCompare(right.name)))
@@ -92,7 +101,8 @@ export function useUpcomingStructureDays(input: Readonly<{
       return undefined
     }
     let current = true
-    void Promise.all(monthsCovering(today, STRUCTURE_HORIZON_DAYS).map((month) => read(month, asOf).catch(() => null)))
+    void Promise.all(monthsCovering(today, STRUCTURE_HORIZON_DAYS, STRUCTURE_PAST_DAYS)
+      .map((month) => read(month, asOf).catch(() => null)))
       .then((pages) => {
         if (!current) return
         const events = pages.flatMap((page) => page?.events ?? [])
@@ -104,11 +114,16 @@ export function useUpcomingStructureDays(input: Readonly<{
   return days
 }
 
-/** 覆盖 `[today, today+horizon]` 的月份（升序、去重）。 */
-export function monthsCovering(today: string, horizonDays: number): readonly string[] {
-  const start = Date.parse(`${today.slice(0, 10)}T00:00:00.000Z`)
-  if (!Number.isFinite(start)) return []
-  const end = start + horizonDays * 86_400_000
+/**
+ * 覆盖 `[today − pastDays, today + horizonDays]` 的月份（升序、去重）。
+ *
+ * 过去那几天也要读：刚过去的四巫日仍在窗口里，跨月时（如 1 号看上月最后一天）不读上月就永远看不到它。
+ */
+export function monthsCovering(today: string, horizonDays: number, pastDays = 0): readonly string[] {
+  const startOfToday = Date.parse(`${today.slice(0, 10)}T00:00:00.000Z`)
+  if (!Number.isFinite(startOfToday)) return []
+  const start = startOfToday - pastDays * 86_400_000
+  const end = startOfToday + horizonDays * 86_400_000
   const months: string[] = []
   const cursor = new Date(start)
   cursor.setUTCDate(1)

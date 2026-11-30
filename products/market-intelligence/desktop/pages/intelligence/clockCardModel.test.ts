@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildClockCardModel, clockCardCenter, clockCardGeometry, clockFutureAngle, clockPastAngle, clockRingPoint,
-  clockCategoryOf, clockRingCategories, clockCategoryByConcept, clockArrowGeometry, clockArrowNameRadius,
+  clockCategoryOf, clockRingCategories, clockCategoryByConcept, clockArrowGeometry, clockArrowNameRadius, clockArrowPath,
   type ClockRingArrow, type ClockScheduleMetric
 } from './clockCardModel'
 import { clockCardText } from './clockCardText'
@@ -370,57 +370,82 @@ describe('a category stays on the release just published for three days', () => 
 })
 
 /**
- * 近 30 天的「仓位变化期」（用户 2026-11，界面设计给规格）：四巫日、指数季度调整与年度重排、
- * 年度重构、中季调整——环内 r65 小方点 + 卡右下 ⓘ 清单，**只有未来 30 天**。
+ * **结构日在环上的形态与窗口**（用户 2026-12-01 改）：与一级指标同款——一支箭头 + 一枚名字卡；
+ * 窗口是**前 30 天到后 3 天**（未来的挂未来区、刚过去的挂过去区），不再是只打一个小方点。
  *
- * 四条判据：① 30 天外不画也不进清单；② 第 30 天在、第 31 天不在；③ 与箭头同角度时箭头在、
- * 方点不在，而清单里仍有那一条；④ 最多 5 枚。
+ * 判据：① 31 天不画、30 天画、0 天画；② 过去 3 天画在过去区、过去 4 天不画；③ 与四类箭头同角度时
+ * 让位而清单里仍有它；④ 结构日有名字卡（不是裸点）。
  */
-describe('positioning change windows ride inside the ring for 30 days', () => {
-  const structureDay = (daysUntil: number, name = `结构日${daysUntil}`) =>
-    ({ day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10), name, daysUntil })
+describe('positioning change windows ride on the ring like a category arrow', () => {
+  const structureDay = (daysUntil: number, name = `结构日${daysUntil}`, code = 'evt.quad-witching') =>
+    ({ code, day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10), name, daysUntil })
 
-  it('draws a dot and lists the entry inside the window', () => {
+  it('draws an arrow with a name card inside the window', () => {
     const model = build({ today: '2026-11-24', metrics: [], structure: [structureDay(10, '四巫日')] })
-    expect(model.structure.dots).toEqual([clockFutureAngle(10)])
+    expect(model.structure.marks).toHaveLength(1)
+    const mark = model.structure.marks[0]!
+    expect(mark.name).toBe('四巫日')
+    expect(mark.zone).toBe('future')
+    expect(mark.angle).toBe(clockFutureAngle(10))
+    // 与四类箭头同一套几何：路径形状一致（不是点）。
+    expect(mark.path).toBe(clockArrowPath(clockFutureAngle(10)))
+    // ④ 名字卡在（不是裸点）。
+    expect(mark.nameBox).toBeDefined()
     expect(model.structure.notes).toEqual([{ day: '2026-12-04', name: '四巫日', daysUntil: 10 }])
-    // 方点在环内 r65：与 12 点的圆点（2.5px）形状不同，也不占名字带。
-    expect(clockArrowGeometry.structureDotRadius).toBe(65)
-    expect(clockArrowGeometry.structureDotSize).toBe(3)
   })
 
-  it('keeps day 30 and drops day 31', () => {
+  it('keeps day 30 and drops day 31 (both ends inclusive)', () => {
     const inside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(30)] })
     const outside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(31)] })
-    expect(inside.structure.dots).toHaveLength(1)
+    expect(inside.structure.marks).toHaveLength(1)
     expect(inside.structure.notes).toHaveLength(1)
-    expect(outside.structure.dots).toEqual([])
+    expect(outside.structure.marks).toEqual([])
     expect(outside.structure.notes).toEqual([])
-    // 过去的结构日不上环（未来区才有角度）。
-    expect(build({ today: '2026-11-24', metrics: [], structure: [structureDay(-1)] }).structure.dots).toEqual([])
+    // 0 天（今天）照样画。
+    expect(build({ today: '2026-11-24', metrics: [], structure: [structureDay(0)] }).structure.marks).toHaveLength(1)
   })
 
-  it('gives way to an arrow at the same angle, without dropping it from the list', () => {
+  it('keeps three days behind on the past side and drops four', () => {
+    const past = build({ today: '2026-11-24', metrics: [], structure: [structureDay(-3, '四巫日')] })
+    expect(past.structure.marks[0]?.zone).toBe('past')
+    // 过去用同一套 8°/天 往 12 点左边摊：3 天前 = 360 − 24。
+    expect(past.structure.marks[0]?.angle).toBe(336)
+    const gone = build({ today: '2026-11-24', metrics: [], structure: [structureDay(-4)] })
+    expect(gone.structure.marks).toEqual([])
+  })
+
+  it('gives way to a category arrow at the same angle, without dropping it from the list', () => {
     const withArrow = build({ today: '2026-11-24', metrics: [{
       metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-04', expected: '3.7%' }
     }], structure: [structureDay(10, '四巫日')] })
     const arrow = withArrow.arrows.find((entry) => entry.category === 'cpi')!
     expect(arrow.daysUntil).toBe(10)
-    // 箭头是数据、更大：同角度方点不画……
-    expect(withArrow.structure.dots).toEqual([])
-    // ……但那一枚仍在清单里（让位不等于消失）。
+    // 箭头是数据、更大：同角度的结构日这一次不画……
+    expect(withArrow.structure.marks).toEqual([])
+    // ……但仍在清单里（让位不等于消失）。
     expect(withArrow.structure.notes.map((note) => note.name)).toEqual(['四巫日'])
   })
 
-  it('draws at most five dots while the list keeps the nearest three', () => {
-    const many = build({ today: '2026-11-24', metrics: [], structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
-    expect(many.structure.dots).toHaveLength(clockArrowGeometry.structureMaxDots)
-    expect(clockArrowGeometry.structureMaxDots).toBe(5)
+  it('merges the same day into one mark, naming it by priority', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [
+      structureDay(10, '纳指年度重排', 'evt.index-rebalance-annual'),
+      structureDay(10, '四巫日', 'evt.quad-witching'),
+      structureDay(10, '指数季度调整', 'evt.index-rebalance-quarterly')
+    ] })
+    expect(model.structure.marks).toHaveLength(1)
+    expect(model.structure.marks[0]?.name).toBe('四巫日')
+  })
+
+  it('caps the ring while the list keeps the nearest three', () => {
+    const many = build({ today: '2026-11-24', metrics: [],
+      structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
+    expect(many.structure.marks).toHaveLength(clockArrowGeometry.structureMaxMarks)
+    expect(clockArrowGeometry.structureMaxMarks).toBe(5)
     expect(many.structure.notes.map((note) => note.daysUntil)).toEqual([1, 2, 3])
   })
 
   it('has nothing to draw when the caller passes none', () => {
     const model = build({ today: '2026-11-24', metrics: [] })
-    expect(model.structure).toEqual({ dots: [], notes: [] })
+    expect(model.structure).toEqual({ marks: [], notes: [] })
   })
 })

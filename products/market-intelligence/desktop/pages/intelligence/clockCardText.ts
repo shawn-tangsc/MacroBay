@@ -61,10 +61,11 @@ export const clockCardText = {
     categoryNoRelease: '{name}：30 天内没有发布',
     categoryNameDemoted: '{name}：环上放不下名字，收在这里',
     shapeUnreadable: '暂时读不到',
-    /* 近 30 天的「仓位变化期」（用户 2026-11）：环上只有小方点，文字全在这一节里。 */
-    structureTitle: '近 30 天仓位变化期',
+    /* 近期的「仓位变化期」（用户 2026-12-01 把窗口改成前 15 天到后 3 天，标题不再写 30 天）。 */
+    structureTitle: '近期仓位变化期',
     structureLine: '{date} · {name} · {days} 天后',
     structureToday: '{date} · {name} · 今天',
+    structurePast: '{date} · {name} · {days} 天前',
     overflowLine: '还有 {count} 个发布不在环上',
     /* 逐条：名字 · 日期 · 几天后；三样都写，读者才知道漏的是哪一条、还剩多久。 */
     overflowItem: '{name} · {date} · {days} 天后',
@@ -140,9 +141,10 @@ export const clockCardText = {
     categoryNoRelease: '{name}: nothing due within 30 days',
     categoryNameDemoted: '{name}: no room for the name, listed here',
     shapeUnreadable: 'Temporarily unreadable',
-    structureTitle: 'Positioning change windows in the next 30 days',
+    structureTitle: 'Near-term positioning change windows',
     structureLine: '{date} · {name} · in {days} days',
     structureToday: '{date} · {name} · today',
+    structurePast: '{date} · {name} · {days} days ago',
     overflowLine: '{count} more releases off the ring',
     overflowItem: '{name} · {date} · in {days} days',
     facePath: 'Policy path',

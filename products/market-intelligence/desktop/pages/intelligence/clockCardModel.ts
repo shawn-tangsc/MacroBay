@@ -13,8 +13,9 @@
  */
 import {
   POLICY_METRIC_KEY, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
-  clockPeriodIsUsable, clockRingPoint
+  clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
+import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
@@ -94,33 +95,68 @@ export function buildClockCardModel(input: Readonly<{
 }
 
 /**
- * 环内小方点与 ⓘ 清单（用户 2026-11，界面设计给规格）。
+ * 环上的**仓位变化期**（用户 2026-12-01 改形态与窗口）：一支箭头 + 一枚名字卡，与一级指标同款。
  *
- * 只取 **0–30 天**（未来区 8°/天 = 0–240°），过去的不上环；最多 5 枚。
- * 与某支箭头同角度就让位（箭头是数据、更大），但**那一枚仍在清单里**——让位不等于消失。
- * 清单最多三条，按距今天数由近到远。
+ * 窗口**前 15 天到后 3 天**（`structureDaysAhead` / `structureDaysBehind`）：未来的挂未来区，
+ * 刚过去的挂过去区。过去的用同一套 8°/天 往 12 点左边摊（3 天只用到 24°，过去区有 120°）。
+ *
+ * 让位：与某支大类箭头同角度时这次不画（箭头是数据、更大），但**仍进 ⓘ 清单**——让位不等于消失。
+ * 同一天多条规则日程合并成一张名字卡，名字取优先级最高的那条（`structureNameOf`）。
  */
 function structureMarks(
-  structure: readonly Readonly<{ day: string; name: string; daysUntil: number }>[],
+  structure: readonly Readonly<{ day: string; name: string; daysUntil: number; code?: string }>[],
   arrows: readonly ClockRingArrow[]
 ): ClockRingStructure {
-  const futureAngles = arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => arrow.angle)
-  // 30 天窗**在模型这一层再判一次**（调用方可能没过滤）：窗外的既不上环，也不进清单。
-  const inWindow = structure.filter((entry) => entry.daysUntil >= 0 && entry.daysUntil <= clockCardGeometry.futureHorizonDays)
-  const dots: number[] = []
+  const inWindow = structure
+    .filter((entry) => entry.daysUntil >= -clockArrowGeometry.structureDaysBehind
+      && entry.daysUntil <= clockArrowGeometry.structureDaysAhead)
+    .sort((left, right) => left.daysUntil - right.daysUntil)
+  // 同一天合并：名字取优先级最高的那条（与月格同一张优先级表），其余只在 ⓘ 清单里出现。
+  const byDay = new Map<string, { day: string; name: string; daysUntil: number; rank: number }>()
   for (const entry of inWindow) {
-    if (dots.length >= clockArrowGeometry.structureMaxDots) break
-    const angle = clockFutureAngle(entry.daysUntil)
-    // 箭头优先：同角度时方点不画（那一枚仍进下面的清单）。
-    if (futureAngles.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)) continue
-    dots.push(angle)
+    const rank = marketStructurePriorityOf(entry.code)
+    const current = byDay.get(entry.day)
+    if (current === undefined || rank < current.rank) byDay.set(entry.day, { ...entry, rank })
   }
+  const merged = [...byDay.values()].sort((left, right) => left.daysUntil - right.daysUntil)
+  const futureAngles = arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => arrow.angle)
+  const pastAngles = arrows.filter((arrow) => arrow.zone === 'past').map((arrow) => arrow.angle)
+  const drawn = merged.filter((entry) => {
+    const angle = clockStructureAngle(entry.daysUntil)
+    // 箭头优先：同角度时这一次不画（清单里仍有它）。
+    const near = entry.daysUntil >= 0 ? futureAngles : pastAngles
+    return !near.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)
+  }).slice(0, clockArrowGeometry.structureMaxMarks)
+  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字（箭头与清单仍在）。
+  const occupied = arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
+  const placed = placeClockNames(drawn.map((entry) => ({
+    key: entry.day, angle: clockStructureAngle(entry.daysUntil), width: clockNameWidth(entry.name)
+  })), occupied)
   return Object.freeze({
-    dots: Object.freeze(dots),
-    notes: Object.freeze(inWindow.slice(0, 3).map((entry) => Object.freeze({
+    marks: Object.freeze(drawn.map((entry) => {
+      const angle = clockStructureAngle(entry.daysUntil)
+      const nameBox = placed.names[entry.day]
+      return Object.freeze({
+        key: entry.day, date: entry.day, name: entry.name,
+        zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
+        daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
+        ...(nameBox === undefined ? {} : { nameBox })
+      })
+    })),
+    notes: Object.freeze(merged.slice(0, 3).map((entry) => Object.freeze({
       day: entry.day, name: entry.name, daysUntil: entry.daysUntil
     })))
   })
+}
+
+/**
+ * 结构日在环上的角度：未来 8°/天（与四类同一套）；**过去也按 8°/天往左摊**。
+ *
+ * 不借用 `clockPastAngle`：那条按「这一类的发布周期」摊 360°，而结构日没有周期——借用就得给
+ * 它编一个周期（编出来的数会随类别漂）。8°/天在两边一致，读者看到的是「3 天前」就贴在 12 点左边。
+ */
+export function clockStructureAngle(daysUntil: number): number {
+  return daysUntil >= 0 ? clockFutureAngle(daysUntil) : normalizeAngle(daysUntil * clockFutureAngle(1))
 }
 
 /** 两个角度之间的最小差（0–180），跨 0/360 也算对。 */
@@ -223,11 +259,11 @@ function buildRingArrows(input: Readonly<{
 
   // 名字只能容纳「大类名」：宽度按文案表里那一行算（英文 Rate/CPI/Jobs/PCE 也走同一条）。
   const placed = placeClockNames(anchors.map((anchor) => ({
-    category: anchor.category,
+    key: anchor.category,
     angle: anchor.angle,
     width: clockNameWidth(input.categoryNames?.[anchor.category] ?? anchor.category)
   })))
-  for (const category of placed.demoted) notes.push({ category, reason: 'name-demoted' })
+  for (const category of placed.demoted) notes.push({ category: category as ClockRingCategory, reason: 'name-demoted' })
 
   const arrows: ClockRingArrow[] = anchors.map((anchor) => {
     const name = placed.names[anchor.category]
