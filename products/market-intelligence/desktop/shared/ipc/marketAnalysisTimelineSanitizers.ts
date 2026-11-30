@@ -11,6 +11,7 @@ import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../c
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
@@ -340,7 +341,9 @@ function sanitizeStatementClaims(value: unknown, fields: readonly string[], opti
 function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['predictions'] | undefined {
   if (!Array.isArray(value)) return undefined
   const predictions = value.map((item) => {
-    const fields = ['id', 'summaryId', 'asset', 'horizonStart', 'horizonEnd', 'baseCase', 'conditions', 'invalidation', 'nextCatalyst', 'status', 'verificationDueAt', 'createdAt']
+    // 键表与服务端投影同一份（`contracts/marketAnalysisPredictionViewFields`）：这边少认一个键，
+    // 整条详情就判不可读；服务端多给一个键同理。两处不再各抄一行。
+    const fields = marketAnalysisPredictionViewFields
     if (!isExactRecord(item, fields) || !isText(item.id) || !['BTC', 'ETH'].includes(item.asset as string) || !isText(item.baseCase) ||
       !isText(item.invalidation) || !['pending', 'confirmed', 'partially-confirmed', 'invalidated', 'expired', 'insufficient-data'].includes(item.status as string) || !isCanonicalTime(item.verificationDueAt)) return undefined
     const conditions = readStringList(item.conditions, MAX_MODEL_LIST_ITEMS)

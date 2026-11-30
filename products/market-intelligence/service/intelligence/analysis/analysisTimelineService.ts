@@ -7,6 +7,7 @@ import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from 
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
+import { predictionView, type PredictionView } from './analysisPredictionView'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 
@@ -114,7 +115,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   getTimelineEntry: (id: string) => RendererTimelineEntry
   getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
-  listPredictions: (summaryId: string) => readonly Pick<Prediction, 'id' | 'summaryId' | 'asset' | 'horizonStart' | 'horizonEnd' | 'baseCase' | 'conditions' | 'invalidation' | 'nextCatalyst' | 'status' | 'verificationDueAt' | 'createdAt'>[]
+  listPredictions: (summaryId: string) => readonly PredictionView[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
 }> {
   function listTimeline(input: { eventGroupId?: string; cursor?: string | null; limit?: number }): RendererTimelinePage {
@@ -223,7 +224,8 @@ export function createAnalysisTimelineService(deps: Readonly<{
 
   function listPredictions(summaryId: string) {
     if (!deps.repository.getSummary(summaryId)) throw new Error('analysis-summary-not-found')
-    return deps.repository.listPredictions(summaryId).map(({ schemaVersion: _schemaVersion, ...prediction }) => prediction)
+    // 固定投影（`predictionView`）：键集与渲染端校验读同一份键表，多一个键就是整条详情读不出。
+    return deps.repository.listPredictions(summaryId).map(predictionView)
   }
 
   async function startFollowUp(input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) {
