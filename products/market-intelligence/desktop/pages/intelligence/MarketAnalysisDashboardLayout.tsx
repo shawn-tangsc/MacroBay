@@ -1,5 +1,3 @@
-import { Button } from 'antd'
-
 import type { MarketCalendarMonthRead } from './readMarketCalendarMonth'
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -17,6 +15,8 @@ import { AnalysisTimelineDrawer } from './AnalysisTimelineDrawer'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 import { LatestAnalysisConclusionCard } from './LatestAnalysisConclusionCard'
 import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
+import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
+import { AnalysisDashboardCalendarCard } from './AnalysisDashboardCalendarCard'
 import { AnalysisDashboardConclusionCard } from './AnalysisDashboardConclusionCard'
 import type { AnalysisSelectionState } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
@@ -310,38 +310,20 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     }))
   }
 
-  const calendarCardNode = <MarketCalendarCard
-          projection={cardData.projection}
-          state={cardData.state}
-          sourcesState={cardData.sourcesState}
-          calendarExtras={cardData.calendarExtras}
-          stale={cardData.stale}
-          text={{
-            ...text.calendarCard,
-            // The card carries its own short category labels: the calendar page's longer ones do
-            // not fit the 84px rail and were clipped at the card edge in English.
-            categories: text.calendarCard.categories,
-            assets: text.dashboard.crossAsset.assets,
-            // Calendar chrome names fields in the reader's language; only published conclusion prose
-            // stays in the model's output language.
-            readableNames: text.analysisWorkspace.readableNames
-          }}
-          onOpenCalendar={(month) => onOpenCalendar(month)}
-          onOpenEventInCalendar={(eventKey, month) => onOpenCalendar(month, eventKey)}
-          onSelectEvent={(eventKey, label, month) => {
-            // Last selection wins: a calendar row clears the timeline node and cancels any
-            // in-flight node detail read, so the panel and the next message carry one context.
-            timeline.clearSelection()
-            setOpenEntry(undefined)
-            // A row click asks "what was that print": open the same left, unmasked drawer the chart
-            // line opens. Recording the Agent context is additive and must not replace the detail.
-            openEventDetailThenRecord({ eventKey, label, month }, setEventDetail, recorded => setSelectedContext({
-              key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
-            }))
-          }}
-          selectedEventKey={selectedContext?.key.startsWith('calendar-event:') ? selectedContext.key.slice('calendar-event:'.length) : undefined}
-          onRefresh={cardData.reload}
-        />
+  const calendarCardNode = <AnalysisDashboardCalendarCard
+    cardData={cardData}
+    onOpenCalendar={onOpenCalendar}
+    onSelectEvent={(eventKey, label, month) => {
+      // Last selection wins：日历行清掉时间轴节点，再打开同一个左侧无遮罩抽屉去记上下文。
+      timeline.clearSelection()
+      setOpenEntry(undefined)
+      openEventDetailThenRecord({ eventKey, label, month }, setEventDetail, recorded => setSelectedContext({
+        key: `calendar-event:${recorded.eventKey}`, label: recorded.label, eventKey: recorded.eventKey, month: recorded.month
+      }))
+    }}
+    selectedEventKey={selectedContext?.key.startsWith('calendar-event:') ? selectedContext.key.slice('calendar-event:'.length) : undefined}
+    text={text}
+  />
 
   /** 窄档抽屉上半屏：内嵌的 AI 时间轴（块在 `AnalysisDrawerTimeline`，这里只接线）。 */
   const embeddedTimelineNode = <AnalysisDrawerTimeline
@@ -479,8 +461,17 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         offset={drawerDrag.offset}
         onClose={closeAnalysisDrawer}
         onOpen={() => { setChatSheetOpen(false); openDrawer(true) }}
-        /* 「完整列表」挂在标题行右端（用户 2026-12-01：不要它自己单独占一行）。 */
-        headerActions={<Button onClick={() => setTimelineOpen(true)} size="small" type="text">{text.analysisDrawer.fullList}</Button>}
+        /* 标题行右端三颗（用户 2026-12-01）：立即分析、失败明细、设置。 */
+        headerActions={<AnalysisDrawerHeaderActions
+          onOpenFailures={() => setTimelineOpen(true)}
+          onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
+          text={{
+            refreshAnalysis: text.analysisTimeline.refreshAnalysis,
+            failureList: text.analysisDrawer.failureList,
+            settings: text.analysisTimeline.settings
+          }}
+          timeline={timeline}
+        />}
         open={analysisDrawerOpen}
         resolveText={resolveWorkspaceText}
         settling={drawerSettling}

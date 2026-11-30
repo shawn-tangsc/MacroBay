@@ -297,7 +297,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
   it('打开抽屉时焦点落到关闭键，把手开着时 inert', async () => {
     const container = await mountNarrow(908)
     await act(async () => grip(container).click())
-    const close = drawer(container).querySelector<HTMLButtonElement>('.icon-button')
+    const close = drawer(container).querySelector<HTMLButtonElement>('.mi-agent-drawer__head > .icon-button:last-of-type')
     expect(document.activeElement).toBe(close)
     // 开着时把手 inert：焦点已经在关闭键上，别再 Tab 回一个被盖住的入口。
     expect(grip(container).hasAttribute('inert')).toBe(true)
@@ -378,7 +378,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 回来之后仍能从它开抽屉，焦点照旧落到关闭键上。
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-open')).toBe('true')
-    expect(document.activeElement).toBe(drawer(container).querySelector('.icon-button'))
+    expect(document.activeElement).toBe(drawer(container).querySelector('.mi-agent-drawer__head > .icon-button:last-of-type'))
   })
 
   it('完整列表仍能从标题行那一颗按钮打开，且没有第二个入口', async () => {
@@ -386,10 +386,10 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => grip(container).click())
     // 内嵌时间轴自己不再有段头行：那一行整行不存在（用户 2026-12-01「这个单独一行完整列表不要呀」）。
     expect(container.querySelector('.mi-analysis-drawer__section-head')).toBeNull()
-    // 标题行里只有一颗进完整列表的按钮，没有第二颗同用途的。
+    // 标题行三颗（用户 2026-12-01）：立即分析、失败明细、设置——各一颗，没有重复入口。
     const headButtons = [...container.querySelectorAll('.mi-agent-drawer__head-actions button')]
-    expect(headButtons).toHaveLength(1)
-    await act(async () => (headButtons[0] as HTMLButtonElement).click())
+    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '失败明细', '设置'])
+    await act(async () => (headButtons[1] as HTMLButtonElement).click())
     for (let tick = 0; tick < 12 && document.body.querySelector('.mi-analysis-timeline-drawer') === null; tick += 1) {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     }
@@ -406,9 +406,8 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 用户 2026-12-01「这个单独一行完整列表不要呀」：段头整行不存在，按钮挪到抽屉标题行里，
     // 一屏仍只有那一个入口。
     expect(drawer(container).querySelector('.mi-analysis-drawer__section-head')).toBeNull()
-    const entryButton = drawer(container).querySelector('.mi-agent-drawer__head-actions button')
-    expect(entryButton).not.toBeNull()
-    expect(entryButton!.textContent).toBe('完整列表')
+    const headButtons = [...drawer(container).querySelectorAll('.mi-agent-drawer__head-actions button')]
+    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '失败明细', '设置'])
     // 标题行里那颗按钮与标题同排：不再是时间轴上方独立一行。
     expect(drawer(container).querySelector('.mi-agent-drawer__head h2')?.textContent).toContain('AI 分析与舆情')
     expect(drawer(container).textContent).not.toContain('分析时间轴')
@@ -420,7 +419,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 对话不在抽屉里，舆情也不在聊天框里。
     expect(drawer(container).querySelector('.mi-analysis-chat')).toBeNull()
     // 抽屉在右缘时圆钮不渲染：先关抽屉，再开聊天框看它里面装的是什么。
-    await act(async () => drawer(container).querySelector<HTMLButtonElement>('.icon-button')!.click())
+    await act(async () => drawer(container).querySelector<HTMLButtonElement>('.mi-agent-drawer__head > .icon-button:last-of-type')!.click())
     await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
     const sheet = container.querySelector('[data-agent-sheet]')!
     expect(sheet.querySelector('.mi-analysis-chat')).not.toBeNull()
@@ -433,7 +432,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // X
     const viaX = await mountNarrow(908)
     await act(async () => grip(viaX).click())
-    await act(async () => drawer(viaX).querySelector<HTMLButtonElement>('.icon-button')!.click())
+    await act(async () => drawer(viaX).querySelector<HTMLButtonElement>('.mi-agent-drawer__head > .icon-button:last-of-type')!.click())
     expect(drawer(viaX).getAttribute('data-open')).toBe('false')
     expect(document.activeElement).toBe(grip(viaX))
     await act(async () => root?.unmount())
@@ -704,7 +703,7 @@ describe('两个自绘层：后开在上', () => {
   const detailOnly = async (container: HTMLElement) => {
     await act(async () => container.querySelector<HTMLButtonElement>('.mi-agent-drawer__grip')!.click())
     await openDetailFromCard(container)
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-analysis-drawer] .icon-button')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-analysis-drawer] ' + '.mi-agent-drawer__head > .icon-button:last-of-type')!.click())
     expect(detailPanel(container), '详情没了，这条就测不到').not.toBeNull()
     expect(agentAside(container).getAttribute('data-open')).toBe('false')
   }

@@ -59,7 +59,7 @@ const timelineWithOneConclusion = (): UseMarketAnalysisTimelineResult => ({
   loadMoreFailedRuns: () => undefined
 }) as unknown as UseMarketAnalysisTimelineResult
 
-const renderDrawer = async (readiness: unknown): Promise<HTMLDivElement> => {
+const renderDrawer = async (readiness: unknown, timeline = timelineWithOneConclusion()): Promise<HTMLDivElement> => {
   vi.stubGlobal('platform', {
     products: {
       invoke: vi.fn(async (productId: string, method: string) => {
@@ -77,7 +77,7 @@ const renderDrawer = async (readiness: unknown): Promise<HTMLDivElement> => {
     root!.render(createElement(ShellTimeZoneProvider, null, createElement(AnalysisTimelineDrawer, {
       open: true,
       text,
-      timeline: timelineWithOneConclusion(),
+      timeline,
       onOpenChange: () => undefined,
       onClose: () => undefined
     })))
@@ -90,6 +90,7 @@ const renderDrawer = async (readiness: unknown): Promise<HTMLDivElement> => {
 // 抽屉 portal 到 body：查 body，不查挂载点。
 const sendButton = (): Element | null => document.body.querySelector('.mi-analysis-send__button')
 
+const renderDrawerWith = renderDrawer
 describe('send-to-channel 已经挪走', () => {
   it('no longer offers the send action — it lives in the detail drawer now', async () => {
     // 用户 2026-11-30：发送入口跟着**那一条**走，只有详情抽屉一个。
@@ -106,5 +107,47 @@ describe('the rule on its own', () => {
     expect(sendActionOffered({ state: 'ready' })).toBe(true)
     expect(sendActionOffered({ state: 'unavailable' })).toBe(false)
     expect(sendActionOffered({ state: 'unknown' })).toBe(false)
+  })
+})
+
+/** 一条成功 + 一条失败：失败明细里只许有失败那条，成功的时间轴不在这里重复。 */
+const timelineWithSuccessAndFailure = (): UseMarketAnalysisTimelineResult => ({
+  state: {
+    entries: [{
+      id: 'ok-1', eventGroupId: 'eg-ok', analysisRunId: 'ar-ok', kind: 'analysis', status: 'published',
+      occurredAt: '2026-11-08T12:00:00.000Z', summaryRef: 'as-ok', safeTitle: '成功的标题',
+      safeExcerpt: '成功的结论', version: 1, triggerStatus: null, groupType: null, groupSubject: null
+    }],
+    loading: false, failed: false, nextCursor: null
+  },
+  failedRuns: {
+    loading: false,
+    entries: [{
+      id: 'fail-1', eventGroupId: 'eg-fail', analysisRunId: 'ar-fail', kind: 'analysis', status: 'failed',
+      occurredAt: '2026-11-08T13:00:00.000Z', summaryRef: null, safeTitle: '', safeExcerpt: null,
+      failureCode: 'analysis-invalid-output-schema', version: 1, triggerStatus: null, groupType: null, groupSubject: null
+    }]
+  },
+  ensureFailedRuns: () => undefined,
+  loadMoreFailedRuns: () => undefined,
+  select: () => undefined
+}) as unknown as UseMarketAnalysisTimelineResult
+
+describe('失败明细抽屉', () => {
+  it('lists only failed runs — the success timeline is not repeated here', async () => {
+    await renderDrawerWith({ state: 'ready' }, timelineWithSuccessAndFailure())
+    const rows = [...document.body.querySelectorAll('.mi-analysis-timeline__entry')]
+    // 一条失败行，且没有任何成功行；成功/失败两页签也一并去掉。
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.getAttribute('data-entry-status')).toBe('failed')
+    expect(document.body.textContent).not.toContain('成功的结论')
+    expect(document.body.querySelector('[role="tablist"]')).toBeNull()
+    expect(document.body.textContent).toContain('失败明细')
+  })
+
+  it('says there are no failed runs instead of leaving a blank', async () => {
+    const empty = { ...timelineWithSuccessAndFailure(), failedRuns: { loading: false, entries: [] } } as unknown as UseMarketAnalysisTimelineResult
+    await renderDrawerWith({ state: 'ready' }, empty)
+    expect(document.body.textContent).toContain(text.noFailedRuns)
   })
 })

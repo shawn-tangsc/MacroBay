@@ -18,6 +18,7 @@ import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { conclusionSummaryText, conclusionWithoutDirection, readConclusionDirection } from './analysisConclusionBlocks'
 import { analysisConclusionDirectionPolicy, localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
+import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { analysisPosterBadgeForRun } from './analysisPosterBadges'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
@@ -98,6 +99,13 @@ type Props = Readonly<{
    * `AnalysisTimelineDrawer` 里。两处**同一份数据、同一个 hook**，只是容器不同——不是第二个数据源。
    */
   embedded?: boolean
+  /**
+   * 只列失败行（用户 2026-12-01：「失败明细」抽屉）。
+   *
+   * 成功的时间轴在主抽屉里已经有了，这里是同一份数据的第二个视图，**不许重复列成功**；
+   * 也不画页签——成功/失败两页签在这个视图里没有意义。
+   */
+  failuresOnly?: boolean
   onBack?: () => void
   onSelect?: (entry: MarketAnalysisTimelineEntry) => void
   /**
@@ -115,7 +123,7 @@ type Props = Readonly<{
  * rendered in two places. Data and selection state come from the shared
  * workspace hook.
  */
-export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenSettings, embedded = false }: Props): React.ReactElement {
+export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenSettings, embedded = false, failuresOnly = false }: Props): React.ReactElement {
   const { state, attempt, requestState } = timeline
   // `loading` is only the short request leg; the run itself stays `queued` while it works, so the
   // button's own icon must spin for both states instead of freezing next to a disabled label.
@@ -123,8 +131,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // 「正在解析」**不能只看本窗口发起的请求**：自动跑起来、或别处触发的运行，`requestState` 是 `idle`，
   // 按钮就会亮着、点下去被服务端单飞拦——读者体感是「能点但没用」。所以禁用读**时间轴条目**里有没有
   // `running`，和那一行用同一个派生值（一处事实一处定义，两处一分叉就又会「能点但没反应」）。
-  const runInFlight = state.entries.some((entry) => entry.status === 'running')
-  const analysisInFlight = requestState === 'loading' || requestState === 'queued' || runInFlight
+  // 派生只有一处（`analysisRunInFlight`）：主抽屉标题行那颗「立即分析」也读它。
+  const analysisInFlight = analysisRunInFlight({ state, requestState })
   const formatTime = useShellTimeFormat()
   const timeZone = useShellTimeZone()
   const resolveProductText = useProductTextKey()
@@ -307,7 +315,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
 
   return (
     <section className="mi-analysis-timeline" aria-label={text.title} data-analysis-enabled={analysisEnabled === undefined ? 'unknown' : String(analysisEnabled)}>
-      {!embedded && <header className="mi-analysis-timeline__header" aria-hidden={masked || undefined}>
+      {!embedded && !failuresOnly && <header className="mi-analysis-timeline__header" aria-hidden={masked || undefined}>
         <div><p>{text.workspaceLabel}</p><h1>{text.title}</h1></div>
         <div>
           <Button className="mi-analysis-timeline__settings" onClick={() => (onOpenSettings === undefined ? setSettingsOpen(true) : onOpenSettings())} icon={<Settings2 aria-hidden="true" size={14} />}>{text.settings}</Button>
@@ -391,10 +399,34 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           </> : null}
           {/* 两个页签：成功＝有正文的行，失败＝没有正文的行。两块面板都真渲染（Tabs 全部挂载、
               非活动的加 hidden），行渲染共用 `renderEntry`，分页与「加载更多」两边都在。 */}
-          {embedded ? (successEntries.length === 0
-            ? <StateView reasonCode="not-yet" size="md" state="empty" />
-            : withDaySeparators(successEntries.slice(0, shownSuccess.visible)))
-          : state.entries.length > 0 ? <Tabs
+          {failuresOnly
+            ? (timeline.failedRuns.loading && failedEntries.length === 0
+              ? <LoadingState label={text.loading} minHeight={160} />
+              : timeline.failedRuns.failed === true && failedEntries.length === 0
+                ? <StateView
+                  action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => void timeline.ensureFailedRuns() }}
+                  productReason={{
+                    key: 'mi.analysisTimeline.failedRunsUnreadable',
+                    resolve: (key, _params) => key === 'mi.analysisTimeline.failedRunsUnreadable'
+                      ? resolveProductText('pages.intelligence.portal.data.drawerUnavailable')
+                      : ''
+                  }}
+                  reasonCode="unreadable"
+                  size="md"
+                  state="error"
+                />
+                : failedEntries.length === 0
+                  ? <StateView productReason={{
+                    key: 'mi.analysisTimeline.noFailedRuns',
+                    resolve: (key, _params) => key === 'mi.analysisTimeline.noFailedRuns'
+                      ? resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')
+                      : ''
+                  }} reasonCode="not-yet" size="md" state="empty" />
+                  : withDaySeparators(failedEntries.slice(0, shownFailed.visible)))
+            : embedded ? (successEntries.length === 0
+              ? <StateView reasonCode="not-yet" size="md" state="empty" />
+              : withDaySeparators(successEntries.slice(0, shownSuccess.visible)))
+            : state.entries.length > 0 ? <Tabs
             items={[
               { value: 'success', labelKey: 'pages.intelligence.portal.analysisTimeline.tabSuccess' },
               { value: 'failed', labelKey: 'pages.intelligence.portal.analysisTimeline.tabFailed' }
