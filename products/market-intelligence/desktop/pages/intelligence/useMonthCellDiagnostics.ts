@@ -24,7 +24,12 @@ export function useMonthCellDiagnostics(month: string, eventCount: number, weeks
     const describe = (day: string): readonly string[] => (cells.find((cell) => cell.dateKey === day)?.items ?? [])
       .map((item) => `${item.metricKey || '(no-code)'} · ${item.name}`)
     // 只打结构：条目数、码、名字。**不打任何值内容**。
-    console.info('[calendar-month]', JSON.stringify({ month, events: eventCount, '12-09': describe('2026-12-09'), '12-18': describe('2026-12-18') }))
+    /**
+     * 用 `console.warn` 而不是 `console.info`：主进程只把渲染层的 **warning / error** 写进应用日志
+     * （`platform/desktop/window/rendererProcessDiagnostics.ts` 的 console-message 分支会丢掉 info）。
+     * 走这条既有通道即可落到与应用其余日志同一个文件、同一套写法，不必为一条诊断新开 IPC。
+     */
+    console.warn('[calendar-month]', JSON.stringify({ month, events: eventCount, '12-09': describe('2026-12-09'), '12-18': describe('2026-12-18') }))
   }, [month, eventCount, weeks])
 }
 
