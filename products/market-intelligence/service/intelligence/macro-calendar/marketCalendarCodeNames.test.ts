@@ -74,8 +74,13 @@ describe('码名', () => {
     }
   })
 
-  it('事件型有显示名（21 条：20 号表 20 条 + R46 的期权到期）', () => {
-    expect(Object.keys(eventTypeNameByCode)).toHaveLength(21)
+  /**
+   * 26 = 原来的 21（20 号表 20 条 + R46 的期权到期）+ 规则日程那 5 个事件码
+   * （四巫日、指数季度调整/年度重排/年度重构/中季调整）。它们以前没有名字，当日列表里
+   * 显示的是 `evt.index-rebalance-annual` 这类码——2026-11-30 真机核对时发现的。
+   */
+  it('事件型有显示名（26 条：原 21 条 + 规则日程 5 个事件码）', () => {
+    expect(Object.keys(eventTypeNameByCode)).toHaveLength(26)
     expect(nameForMetricKey('evt.central-bank-speech')?.zhShort).toBeTruthy()
     expect(nameForMetricKey('evt.fomc')?.zhFull).toBe('美联储议息会议')
   })
