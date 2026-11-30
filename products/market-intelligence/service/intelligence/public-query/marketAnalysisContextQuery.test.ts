@@ -79,7 +79,12 @@ function macroMarketSnapshot(overrides: Partial<MacroMarketSnapshot> = {}): Macr
 /** The four FRED series the daily block renders, on one trading day. */
 function macroRatesSnapshot(): MacroRatesSnapshot {
   return {
-    state: 'available', asOf: AS_OF, caveats: ['official-daily-close'], spreads: [],
+    state: 'available', asOf: AS_OF, caveats: ['official-daily-close'],
+    // 契约自己算好的价差（百分点）：4.15 − 4.00 = 15bp。分析侧读它，不再自己减两腿。
+    spreads: [{
+      key: 'us10y-minus-us2y', actual: 0.15, previous: 0.13, period: '2026-09-24',
+      window: [{ period: '2026-09-24', value: 0.15 }]
+    }],
     readings: [
       { seriesId: SERIES_RATES.us10y, metricKey: 'US_10Y_YIELD', actual: 4.15, previous: 4.13, period: '2026-09-24', window: [{ period: '2026-09-24', value: 4.15 }] },
       { seriesId: SERIES_RATES.real10y, metricKey: 'US_REAL_YIELD_10Y', actual: 1.85, previous: 1.82, period: '2026-09-24', window: [{ period: '2026-09-24', value: 1.85 }] },

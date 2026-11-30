@@ -43,6 +43,14 @@ function metric(facts: readonly AgentFact[], name: string): AgentFact | undefine
   return facts.find(entry => entry.metric === name)
 }
 
+/** 契约自己的价差：单位是百分点（0.24 = 24bp），精度 0.01bp。 */
+function termSpread(actual: number, period: string) {
+  return Object.freeze({
+    key: 'us10y-minus-us2y' as const, actual, previous: actual - 0.02, period,
+    window: Object.freeze([Object.freeze({ period, value: actual })])
+  })
+}
+
 describe('projectMacroRates', () => {
   it('states each level as a percent with its observation date and the daily-close caveat', () => {
     const { facts, caveats, observation } = project(snapshot())
@@ -71,18 +79,30 @@ describe('projectMacroRates', () => {
     expect(metric(facts, `${MACRO_RATES_FACT_METRICS.us2y}-change-1d`)).toBeUndefined()
   })
 
-  it('states the 10Y-2Y term spread in basis points only when both legs share one trading day', () => {
-    const sameDay = project(snapshot())
-    expect(metric(sameDay.facts, MACRO_RATES_FACT_METRICS.termSpread10y2y)).toMatchObject({ unit: 'bp' })
-    // Rounded to the basis point the panel prints, not the raw float product (15.000000000000036).
-    expect(metric(sameDay.facts, MACRO_RATES_FACT_METRICS.termSpread10y2y)?.value).toBe(15)
+  it('does not subtract the two legs itself: no contract spread → no term-spread fact', () => {
+    // 两腿同一天都有值（4.15 − 4.00 = 15bp），但契约没有这条价差 → 不出事实。
+    const { facts } = project(snapshot())
+    expect(metric(facts, MACRO_RATES_FACT_METRICS.termSpread10y2y)).toBeUndefined()
+    // The two legs themselves are still facts; only their difference is not computed here.
+    expect(metric(facts, MACRO_RATES_FACT_METRICS.us10y)).toBeDefined()
+    expect(metric(facts, MACRO_RATES_FACT_METRICS.us2y)).toBeDefined()
+  })
 
+  it('reads the contract spread and states it in basis points', () => {
+    // 契约给 0.24pp（= 24bp），故意与两腿之差（15bp）不同：谁自减一次，这里就是 15。
+    const sameDay = project(snapshot({ spreads: [termSpread(0.24, '2026-10-13')] }))
+    expect(metric(sameDay.facts, MACRO_RATES_FACT_METRICS.termSpread10y2y)).toMatchObject({
+      unit: 'bp', value: 24, observedAt: '2026-10-13T00:00:00.000Z'
+    })
+  })
+
+  it('withholds the spread when the contract only has it for another day, and says why', () => {
     const twoDays = project(snapshot({
-      readings: readings().map(reading => reading.seriesId === SERIES.us2y ? { ...reading, period: '2026-10-10' } : reading)
+      readings: readings().map(reading => reading.seriesId === SERIES.us2y ? { ...reading, period: '2026-10-10' } : reading),
+      spreads: [termSpread(0.24, '2026-10-10')]
     }))
     expect(metric(twoDays.facts, MACRO_RATES_FACT_METRICS.termSpread10y2y)).toBeUndefined()
     expect([...twoDays.caveats]).toContain(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroRatesMixedPeriods)
-    // The two legs themselves are still facts; only their difference is withheld.
     expect(metric(twoDays.facts, MACRO_RATES_FACT_METRICS.us10y)).toBeDefined()
     expect(metric(twoDays.facts, MACRO_RATES_FACT_METRICS.us2y)).toBeDefined()
   })
