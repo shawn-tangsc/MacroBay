@@ -70,6 +70,9 @@ export function withPercentile<T extends Readonly<{ id: string }>>(
   const extreme = percentile.value >= highAt ? 'high' as const : percentile.value <= lowAt ? 'low' as const : undefined
   return Object.freeze({
     ...row,
+    // 极值那天这一行升 must（用户 2026-11-30）：正文必须提到它，或者给出不提的理由。
+    // 规则升档，不是编辑的判断——所以 reasonCode 是 `extreme`、source 是 `rule`。
+    ...(extreme === undefined ? {} : { importance: { tier: 'must' as const, source: 'rule' as const, reasonCode: 'extreme' as const } }),
     percentile: Object.freeze({
       unit: percentile.unit,
       samples: percentile.samples,

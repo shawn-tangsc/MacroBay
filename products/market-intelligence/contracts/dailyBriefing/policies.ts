@@ -19,7 +19,7 @@
  */
 export const dailyBriefingPolicy = Object.freeze({
   schemaVersion: 20,
-  policyVersion: 'daily-briefing.v27',
+  policyVersion: 'daily-briefing.v28',
   /** The default statistical window. The reader's generation settings may override it per edition. */
   windowHours: 24,
   maximumBytes: 256 * 1024,

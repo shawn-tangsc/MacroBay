@@ -1865,6 +1865,21 @@ describe('近 20 个采样日的分位与极值标记（用户 2026-11-30）', (
     expect('extreme' in row).toBe(false)
   })
 
+  it('极值那天这一行升 must（规则），非极值那天原分级不动', () => {
+    const baseline = fundingRow(buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' }))
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    const high = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(values), date: '2026-10-30' }))
+    expect(high.extreme).toBe('high')
+    expect(high.importance).toMatchObject({ tier: 'must', source: 'rule', reasonCode: 'extreme' })
+
+    const middle = values.slice()
+    middle[19] = 10.5
+    const plain = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(middle), date: '2026-10-30' }))
+    expect(plain.extreme).toBeUndefined()
+    // 没有极值就没有升档：分级与没有日收盘序列时逐字一致。
+    expect(plain.importance).toEqual(baseline.importance)
+  })
+
   it('断档 3 天、只剩 17 个有收盘的日：仍然没有分位（不拿前值补齐）', () => {
     const row = fundingRow(buildDailyBriefingDocument({ packet: withFundingCloses(Array.from({ length: 17 }, (_, index) => index + 1)), date: '2026-10-30' }))
     expect('percentile' in row).toBe(false)
