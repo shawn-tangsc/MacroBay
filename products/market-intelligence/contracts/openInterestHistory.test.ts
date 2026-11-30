@@ -39,6 +39,24 @@ it('accepts only a canonical newest reading that is not in the future', () => {
   expect(isOpenInterestHistoryResult({ ...base, newestReadingAt: '2026-11-10 01:45' }, base.asOf, '7d')).toBe(false)
 })
 
+/**
+ * 日收盘是给分位层用的：两个资产成对出现，样本数必须等于实际点数——把缺的那天用前值补齐
+ * 会让样本数说谎，而样本数是分位层唯一用来判「够不够 20 天」的东西。
+ */
+it('accepts day closes only for both assets and only with a truthful sample count', () => {
+  const base = {
+    state: 'available' as const, asOf: '2026-11-10T01:50:00.000Z', window: '7d' as const,
+    btc: [{ observedAt: '2026-11-10T01:00:00.000Z', notionalUsd: 7_269_000_000 }],
+    eth: [{ observedAt: '2026-11-10T01:00:00.000Z', notionalUsd: 3_190_000_000 }],
+    liquidationHintsState: 'available' as const
+  }
+  const series = { unit: 'utc-day' as const, samples: 2, points: [{ day: '2026-11-08', close: 7_100_000_000 }, { day: '2026-11-10', close: 7_269_000_000 }] }
+  expect(isOpenInterestHistoryResult({ ...base, dailyCloses: { btc: series, eth: series } }, base.asOf, '7d')).toBe(true)
+  // 只有一个资产：另一边的分位就会拿 20 个样本和更短的历史相比。
+  expect(isOpenInterestHistoryResult({ ...base, dailyCloses: { btc: series } }, base.asOf, '7d')).toBe(false)
+  expect(isOpenInterestHistoryResult({ ...base, dailyCloses: { btc: { ...series, samples: 3 }, eth: series } }, base.asOf, '7d')).toBe(false)
+})
+
 describe('open interest policy', () => {
   it('pins the request limits the endpoint actually enforces', () => {
     // Per-request caps, not coverage: coverage is the batch count below.

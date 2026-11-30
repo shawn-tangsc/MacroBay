@@ -50,9 +50,36 @@ describe('open interest query', () => {
   it('reads one extra lookback so a liquidation can be judged at the window edge', async () => {
     const s = store(rows(672))
     await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: s })
-    expect(s.read).toHaveBeenCalledWith({ asOf, bars: 672 + 96 })
+    // One read answers both the window and the day closes, so the window-plus-lookback count is no
+    // longer the larger of the two: 40 whole UTC days at 96 buckets each is.
+    expect(s.read).toHaveBeenCalledWith({ asOf, bars: 3_744 })
     await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: s })
-    expect(s.read).toHaveBeenLastCalledWith({ asOf, bars: 96 + 96 })
+    expect(s.read).toHaveBeenLastCalledWith({ asOf, bars: 3_744 })
+  })
+
+  it('groups one close per UTC day and leaves a day with no bucket out', async () => {
+    // 三天整桶，中间那天整天缺失：日收盘是两天的，样本数就是 2——补前值会变成 3。
+    const threeDays = rows(288).filter((bar) => !bar.observedAt.startsWith('2026-10-27'))
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '7d', store: store(threeDays) })
+    if (result.state !== 'available') throw new Error('expected available')
+    expect(result.dailyCloses!.btc).toEqual({
+      unit: 'utc-day',
+      samples: 2,
+      points: [
+        { day: '2026-10-26', close: 8_000_000_000 },
+        { day: '2026-10-28', close: 8_000_000_000 }
+      ]
+    })
+    expect(result.dailyCloses!.btc.points.map((point) => point.day)).not.toContain('2026-10-27')
+  })
+
+  it('takes each day’s last bucket as its close', async () => {
+    const shaped = rows(192, (index, bar) => ({ ...bar, notionalUsd: index }))
+    const result = await queryOpenInterestHistoryAsync({ asOf, window: '24h', store: store(shaped) })
+    if (result.state !== 'available') throw new Error('expected available')
+    // 192 桶跨 10-27 与 10-28；每天取的是自己的最后一格（95 / 191），不是当天第一格。
+    expect(result.dailyCloses!.btc.points.at(-1)).toEqual({ day: '2026-10-28', close: 191 })
+    expect(result.dailyCloses!.btc.samples).toBe(2)
   })
 
   it('computes changes from native buckets, not from folded points', async () => {

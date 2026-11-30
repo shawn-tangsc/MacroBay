@@ -146,26 +146,6 @@ export function fearGreedBucketTone(value: unknown): 'up' | 'down' | 'flat' | un
   return fearGreedSnapshotPolicy.buckets.find((bucket) => value <= bucket.maximum)?.tone
 }
 
-export type FundingRateHistoryQueryInput = { asOf: string }
-export type FundingRateHistoryPoint = Readonly<{ observedAt: string; ratePercent: number }>
-export type FundingRateHistoryResult =
-  | Readonly<{ state: 'available'; asOf: string; btc: readonly FundingRateHistoryPoint[]; eth: readonly FundingRateHistoryPoint[] }>
-  | Readonly<{ state: 'empty'; asOf: string }>
-  | Readonly<{ state: 'unavailable'; failureCode: 'funding-rate-history-query-unavailable' }>
-
-export const fundingRateHistoryPolicy = Object.freeze({
-  sourceId: 'binance-futures-positioning',
-  maximumPointsPerAsset: 22,
-  maximumDtoBytes: 8 * 1024,
-  unavailableFailureCode: 'funding-rate-history-query-unavailable' as const,
-  canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-})
-
-export function isCanonicalFundingRateHistoryTime(value: unknown): value is string {
-  if (typeof value !== 'string' || !fundingRateHistoryPolicy.canonicalUtcMillisPattern.test(value)) return false
-  try { return new Date(value).toISOString() === value } catch { return false }
-}
-
 export type {
   CapitalConditionsSnapshotQueryInput,
   CapitalConditionsSnapshotResult,
@@ -173,10 +153,6 @@ export type {
   EtfPublicFlow,
   EtfPublicSnapshot
 } from './capitalConditionsQueryTypes'
-
-export function isFundingRateHistoryRate(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= -100 && value <= 100
-}
 
 // The capital-conditions DTOs and their validators live in their own module since this barrel crossed
 // its size budget; the public surface is unchanged, so consumers keep importing from here.
@@ -194,6 +170,22 @@ export {
   toEtfPublicSnapshot
 } from './capitalConditionsQueryContracts'
 export { isWithinUtf8JsonBudget } from './queryDtoBudget'
+// 资金费率读口的形状与策略也拆出去了：这个 barrel 只转发，消费者仍从这里取名字。
+export {
+  fundingRateHistoryPolicy,
+  isCanonicalFundingRateHistoryTime,
+  isFundingRateHistoryRate
+} from './fundingRateHistoryContracts'
+export type {
+  FundingRateDayCloses,
+  FundingRateHistoryPoint,
+  FundingRateHistoryQueryInput,
+  FundingRateHistoryResult
+} from './fundingRateHistoryContracts'
+// The UTC-day grouping lives in one module: the funding read and the open-interest read both call it,
+// so a day's boundary and "a missing day is not a sample" cannot be decided twice.
+export { isUtcDayCloseSeries, utcDayClosePolicy, utcDayCloseSeries } from './utcDayCloseSeries'
+export type { UtcDayClose, UtcDayCloseSeries } from './utcDayCloseSeries'
 
 export type SourceCoverageAsOf = {
   sourceId: string

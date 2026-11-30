@@ -1,4 +1,4 @@
-import { isWithinUtf8JsonBudget } from '../../../contracts/intelligenceQueryContracts'
+import { isWithinUtf8JsonBudget, utcDayCloseSeries } from '../../../contracts/intelligenceQueryContracts'
 import {
   isCanonicalOpenInterestTime,
   isOpenInterestChange,
@@ -17,6 +17,19 @@ import type { PerpetualPositioningStore, PositioningStoredBar } from '../store/p
 
 /** Read from the one bucket source; a second literal here would drift silently. */
 const BUCKET_MS = openInterestBucketPolicy.storageBucketMs
+
+/**
+ * How many buckets reach back to the oldest whole UTC day the day series needs.
+ *
+ * Whole days matter: a read that starts mid-day would make that day's last carried bucket look like
+ * its close, and a close is only a close when the day is over. Days with no bucket stay absent —
+ * nothing here fills a gap.
+ */
+function barsForDayCloses(asOfMs: number): number {
+  const todayMs = Math.floor(asOfMs / 86_400_000) * 86_400_000
+  const startMs = todayMs - (openInterestHistoryPolicy.maximumDailySamples - 1) * 86_400_000
+  return Math.max(1, Math.ceil((asOfMs - startMs) / BUCKET_MS))
+}
 
 /**
  * Reads the positioning series and shapes it for one window.
@@ -40,22 +53,29 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
   try {
     const { resolution, maximumPointsPerAsset } = openInterestHistoryPolicy.windows[window]
     const windowBars = resolution === '1h' ? openInterestHistoryPolicy.windows['7d'].spanMs / BUCKET_MS : openInterestHistoryPolicy.windows['24h'].spanMs / BUCKET_MS
-    const read = await input.store.read({ asOf: input.asOf, bars: windowBars + liquidationHintPolicy.lookbackBars })
+    const asOfMs = Date.parse(input.asOf)
+    // One read answers both the window and the day closes: the day series reaches further back, and a
+    // second query could not disagree with the card about which bucket closed a day.
+    const read = await input.store.read({ asOf: input.asOf, bars: Math.max(windowBars + liquidationHintPolicy.lookbackBars, barsForDayCloses(asOfMs)) })
     if (read.state === 'unavailable') return openInterestUnavailable()
     if (read.state === 'empty') return { state: 'empty', asOf: input.asOf, window }
 
-    const asOfMs = Date.parse(input.asOf)
     const btc = project(read.btc, window, asOfMs, maximumPointsPerAsset)
     const eth = project(read.eth, window, asOfMs, maximumPointsPerAsset)
     if (btc === undefined || eth === undefined) return openInterestUnavailable()
 
-    const change = changeOf(read.btc, read.eth)
+    // Everything the window reports reads the same rows it always did; only the day closes look past
+    // the window, so the longer read does not change a single windowed number.
+    const windowRead = (rows: readonly PositioningStoredBar[]) => rows.slice(-(windowBars + liquidationHintPolicy.lookbackBars))
+    const btcWindow = windowRead(read.btc)
+    const ethWindow = windowRead(read.eth)
+    const change = changeOf(btcWindow, ethWindow)
     // 两条方向各判一次：多头看跌、空头看涨，同一份数据、同一套门槛。
     const hints = [
-      detect(read.btc, 'btc', asOfMs, window, 'long'),
-      detect(read.btc, 'btc', asOfMs, window, 'short'),
-      detect(read.eth, 'eth', asOfMs, window, 'long'),
-      detect(read.eth, 'eth', asOfMs, window, 'short')
+      detect(btcWindow, 'btc', asOfMs, window, 'long'),
+      detect(btcWindow, 'btc', asOfMs, window, 'short'),
+      detect(ethWindow, 'eth', asOfMs, window, 'long'),
+      detect(ethWindow, 'eth', asOfMs, window, 'short')
     ]
     const hintsState = hints.some(entry => entry.state === 'unavailable') ? 'unavailable' as const : 'available' as const
     const usableHints = hints.flatMap(entry => entry.hints).sort((left, right) => left.observedAt.localeCompare(right.observedAt))
@@ -66,12 +86,18 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       .filter((value): value is string => value !== undefined)
       .sort()
       .at(-1)
+    // 日收盘由同一份读数按 UTC 日各取最后一格，缺的那天就是不补（`utcDayCloseSeries`）。
+    const dailyCloses = {
+      btc: utcDayCloseSeries(read.btc, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples),
+      eth: utcDayCloseSeries(read.eth, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples)
+    }
     const base = {
       state: 'available' as const,
       asOf: input.asOf,
       window,
       btc: btc.points,
       eth: eth.points,
+      dailyCloses,
       ...(newestReadingAt ? { newestReadingAt } : {}),
       ...(change ? { change } : {}),
       liquidationHintsState: hintsState
