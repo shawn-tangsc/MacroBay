@@ -31,8 +31,13 @@ export const marketStateNotificationEvents: readonly NotificationEventDeclaratio
      */
     dedupeKeyTemplate: 'market-state-leg:{leg}:{variant}:{sinceBucket}',
     dedupeUnit: 'occurrence',
-    /** 八条是「一天里几条线来回抖」的余量；按状态变化计，不按拍计，所以它不会被一段持续中断吃光。 */
-    dailyLimit: 8,
+    /**
+     * 15 = 5 条腿 × 3 种状态（`gap` / `failed` / `recovered`），一次完整来回正好装得下、不截尾
+     * （产品经理 2026-11-30 签，撤回原建议的 12：12 在「五条腿各走一遍完整变化」时仍会截掉末尾
+     * 那几条恢复，而恢复恰恰是读者最需要看到的）。这条只进中心、不占手机，15 条不算打扰；
+     * 真要再高说明判据在抖，该修判据而不是抬上限。
+     */
+    dailyLimit: 15,
     requestedBypassQuietHours: false
   }),
   /**
