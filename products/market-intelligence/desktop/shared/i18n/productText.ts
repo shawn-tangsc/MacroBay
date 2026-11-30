@@ -130,7 +130,7 @@ mi: miText['zh-CN'],
                 'oi-liquidation-proxy': '持仓骤降（强平嫌疑）', 'oi-short-liquidation-proxy': '空头强平嫌疑',
                 'stablecoin-daily-jump': '稳定币单日跳变', 'stablecoin-direction-flip': '稳定币流向翻转',
                 'stablecoin-flow-7d': '稳定币 7 日净流', 'strong-story': '强新闻', 'release-initial': '发布首份解读',
-                'release-review': '发布复盘', 'move': '15 分钟急动', 'breakout': '区间突破', 'flip': '判读翻面'
+                'release-review': '发布复盘', 'move': '15 分钟急动', 'breakout': '区间突破', 'flip': '方向翻面'
               },
               value: {
                 observedPct: '15 分钟变化', thresholdPct: '阈值', observedRelativeFraction: '相对偏离', thresholdRelativeFraction: '阈值',
