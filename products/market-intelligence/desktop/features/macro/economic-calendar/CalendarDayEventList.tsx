@@ -18,7 +18,7 @@ import type { EconomicCalendarText } from './economicCalendarText'
  *
  * It is presentational: every value arrives as a prop, and the caller keeps the selection state.
  */
-export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, onSelectTier, sourceTabs, repeatCountLabel }: Readonly<{
+export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, onSelectTier, sourceTabs, repeatCountLabel, intervalRows = [] }: Readonly<{
   label: string
   /** The page scrolls this list to the top when the selected day changes; the drawer passes nothing. */
   listRef?: React.RefObject<HTMLElement | null>
@@ -63,6 +63,11 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
   /** 行尾「未提供」的文案；不给就不显示（日历页默认不给，抽屉右列给）。 */
   missingValueLabel?: string
   /** 「本期 N 次」的模板（含 `{count}`）；不给就不显示。 */
+  /**
+   * **区间条**（Chief 2026-11-30，架构师 §三）：税损收割季、财报季、年末 window dressing 这类
+   * 「一段日子」不是某一天，只在区间内的日期于列表**顶部**出一行，**不参与「当天 N 条」**。
+   */
+  intervalRows?: readonly string[]
   repeatCountLabel?: string
   marketSources: readonly MarketCalendarSource[]
   text: EconomicCalendarText
@@ -134,7 +139,9 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
         onSelect={onSelect} />
     </div>
   const standardBody = <>
-    <div role="list">{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>
+    <div role="list">{intervalRows.length === 0 ? null : <div className="mi-economic-calendar__interval" data-calendar-interval>
+      {intervalRows.map((row) => <span key={row} data-calendar-interval-row>{row}</span>)}
+    </div>}{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>
       {group.collapsedByDefault === true && hideGroupHeadings !== true
         // 「其余」默认收起（用户 2026-11-19）：一屏先看到一级/二级；展开走平台折叠组件，
         // 头行显示组名与条数，不自绘箭头。

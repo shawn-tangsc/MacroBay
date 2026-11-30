@@ -173,7 +173,7 @@ export const macroIndicatorDrawerText = {
       /* 自动跳到别的日子时必须说清：这是哪一天、为什么不是今天。 */
       notToday: '今天没有发布 · 下面是最近一个有发布的日子',
       sequence: '{name} · {index}/{total}',
-      /* 「经济指标」组内的第二层：一级/二级/三级用指标码分级，没有码的（讲话、源内身份行）是「未分级」。 */
+      intervalRows: { 'market.tax-loss-harvest': '税损收割季（10-01～12-31）', 'market.earnings-season': '财报季（约六周）', 'market.year-end-window-dressing': '年末 window dressing（12 月最后两周）' },      /* 「经济指标」组内的第二层：一级/二级/三级用指标码分级，没有码的（讲话、源内身份行）是「未分级」。 */
       restGroup: '其余 {count} 条',
       highEventGroup: '高重要性事件 · {count} 条',
       expiryGroup: '期权到期 · {count} 条',
@@ -395,6 +395,7 @@ export const macroIndicatorDrawerText = {
       none: 'No events that move rate expectations today',
       notToday: 'Nothing released today · showing the most recent day with a release',
       sequence: '{name} · {index}/{total}',
+      intervalRows: { 'market.tax-loss-harvest': 'Tax-loss harvesting season (Oct 1 – Dec 31)', 'market.earnings-season': 'Earnings season (~6 weeks)', 'market.year-end-window-dressing': 'Year-end window dressing (last two weeks of December)' },
       restGroup: '{count} more',
       highEventGroup: 'High-importance events · {count}',
       expiryGroup: 'Options expiry · {count}',

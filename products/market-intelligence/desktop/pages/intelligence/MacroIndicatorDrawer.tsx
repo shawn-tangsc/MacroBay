@@ -434,7 +434,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                 {...(dayEvents.length === 0 && dayStatus.kind !== 'marker'
                   ? { emptyText: calendarText.unifiedDay.empty } : {})}
                 marketSources={[]}
-                missingValueLabel={text.mkDay.valueMissing}
+                missingValueLabel={text.mkDay.valueMissing} intervalRows={marketStructureRangesOnDay(selectedDay).map((id) => (text.mkDay.intervalRows as Record<string, string>)[id] ?? id)}
                 repeatCountLabel={text.mkDay.repeatCount}
                 sourceTabs={{
                   value: dayTab,
@@ -466,8 +466,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
                   setDetailTier(expiryCopy === undefined ? undefined
                     : optionsExpiryTierCopy(expiryCopy, item.tier, (key) => resolveProductTextKey(locale, key),
                       formatExpiryInstant))
-                }}
-              />
+                }}              />
             </>
             : <LoadingState label={calendarText.unifiedDay.loading} minHeight={160} />}
       </div>
@@ -484,7 +483,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
 
 // 纯函数与卡片文案分别搬进两个聚焦模块（这里只留组件本体）；对外仍从本文件转出，
 // 现有调用点与用例一行不用改。
-import { nextReleaseOf, defaultDayFor, dayGroups, dayTierOf, splitDayLayers, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
+import { nextReleaseOf, defaultDayFor, dayGroups, dayTierOf, splitDayLayers, marketStructureRangesOnDay, type CalendarDrawerRequest, type DayTier, type DayLayers } from './macroIndicatorDrawerModel'
 import {
   cardValueClass, cardSourceLabel, previousText, CardWhy, consensusText,
   cardValueText, cardChangeText, cardStateText, formatCardNumber, formatCardPeriod
