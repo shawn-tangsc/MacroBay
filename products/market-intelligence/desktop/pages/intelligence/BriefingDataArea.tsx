@@ -61,7 +61,9 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
             变化相对哪个收盘、以及为什么三个数相加不等于 10Y。说明只进 ⓘ，不铺在卡面。
             它是标题的兄弟，不嵌进标题里：标题要保持一段纯文本（定值与行线判据都按它算）。 */}
         <Popover
-          labelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsNote"
+          /* 一句话也走 `lines`：门禁认的是 ⓘ 的入口（`lines=` / `content=` / `helpTrigger`），
+             `labelKey=` 这条旧入口它不认——同一颗 ⓘ，换一个它看得见的写法，别让它当正文报红。 */
+          lines={[{ labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsNote' }]}
           resolveText={resolveProductText}
           trigger={(triggerProps) => <IconButton
             {...triggerProps}
