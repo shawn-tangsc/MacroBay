@@ -7,6 +7,7 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { useMonthCellDiagnostics } from './useMonthCellDiagnostics'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
@@ -211,6 +212,7 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
     observer.observe(grid)
     return () => observer.disconnect()
   }, [weeks.length])
+  useMonthCellDiagnostics(month, events.length, weeks)
   const noReleases = state === 'ready' && events.length === 0
   /**
    * 这一天在月格里的**全部**节日信息：红框要不要、日期行那个短词、顶部那一行名字。
