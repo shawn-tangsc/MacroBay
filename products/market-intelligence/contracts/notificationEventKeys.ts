@@ -106,6 +106,21 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
   calendarRefreshFailed: 'market-intelligence.calendar.refresh-failed',
   sentimentAlert: 'market-intelligence.sentiment.alert',
   /**
+   * 市场状态：一条腿读不到、后来又恢复（判据 `45d7bc9a4`）。
+   *
+   * 只批 `center`（产品经理 2026-11-30 签）：它说的是「我们没读到这条腿」，不是市场出了事；
+   * 手机档留给「出了份分析」和「要你动手」两类。正文按 `gap`（那一刻没交易）/ `failed`（这次读取
+   * 失败）/ `recovered`（读数回来了）分三条——原因不同，读者要做的事也不同，参数化会把文案挪进代码。
+   */
+  marketStateLegStatus: 'market-intelligence.market-state.leg-status',
+  /**
+   * 市场状态：同起点 24 小时归一收益的相对强弱换人（判据 `38c2d909d`）。
+   *
+   * 批 `center` + `channel`（产品经理 2026-11-30 签）：这是市场事实变了（谁在领涨、币内换手），
+   * 与 `signal.triggered` 同类——信息类进手机、不进桌面。判据已限死两种交叉、同拍同对一条、日限 12。
+   */
+  marketStateRelativeStrength: 'market-intelligence.market-state.relative-strength',
+  /**
    * 一条非低重要性的舆情刚入库（R40，用户 2026-11-18）：**只发桌面，不进中心、不进手机**。
    * 手机那条仍由 `sentiment.alert`（阈值）负责，两条各自只干一件事。
    */

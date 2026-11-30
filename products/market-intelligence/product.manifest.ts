@@ -1,6 +1,7 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
 import type { NotificationEventDeclaration } from '../../platform/notifications/contracts/notificationEventCatalog'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
+import { marketStateNotificationEvents } from './contracts/marketStateNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
@@ -450,6 +451,8 @@ export const marketIntelligenceProductManifest = {
       dailyLimit: 4,
       requestedBypassQuietHours: false
     }),
+    // 市场状态的两条声明在 `contracts/marketStateNotificationEvents.ts`（体积门禁 500 行）。
+    ...marketStateNotificationEvents,
     notificationEvent('market-intelligence.timezone.invalid', {
       category: 'needs-action',
       body: true,
