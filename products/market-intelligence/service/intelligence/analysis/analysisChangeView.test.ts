@@ -2,6 +2,11 @@ import { createHash } from 'node:crypto'
 
 import { describe, expect, it } from 'vitest'
 
+import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { productText } from '../../../desktop/shared/i18n/productText'
+import { formatChangeEntries } from '../../../desktop/pages/intelligence/marketAnalysisChangeFormat'
+
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup, TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
@@ -24,6 +29,7 @@ import { createMarketAnalysisRepository } from '../store/marketAnalysisRepositor
 const first = '2026-11-30T07:00:00.000Z'
 const second = '2026-11-30T08:00:00.000Z'
 const itemId = 'item-rss:guid:news-1'
+const names = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.readableNames
 
 function group(id: string): EventGroup {
   return {
@@ -34,9 +40,15 @@ function group(id: string): EventGroup {
   }
 }
 
-function snapshot(eventGroupId: string, id: string, asOf: string, factValue: string): EvidenceSnapshot {
+type FactShape = Readonly<{ subject?: string; metric?: string; subjectLabel?: string }>
+
+function snapshot(eventGroupId: string, id: string, asOf: string, factValue: string, shape: FactShape = {}): EvidenceSnapshot {
   const facts = [{
-    factId: 'fact-A', domain: 'macro' as const, subject: 'US.CPI', metric: 'actual', value: factValue, unit: 'percent',
+    factId: 'fact-A', domain: 'macro' as const,
+    subject: shape.subject ?? 'US.CPI',
+    metric: shape.metric ?? 'actual',
+    ...(shape.subjectLabel ? { subjectLabel: shape.subjectLabel } : {}),
+    value: factValue, unit: 'percent',
     sourceId: 'source-fed', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
     confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'ev-A'
   }]
@@ -73,12 +85,12 @@ function entry(eventGroupId: string, analysisRunId: string): TimelineEntry {
   }
 }
 
-function realProjection() {
+function realProjection(shape: FactShape = {}) {
   const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
   const eventGroupId = 'mi-eg-change'
   repository.appendEventGroup(group(eventGroupId))
-  repository.appendSnapshot(snapshot(eventGroupId, 'mi-es-1', first, '3.2'))
-  const later = snapshot(eventGroupId, 'mi-es-2', second, '3.4')
+  repository.appendSnapshot(snapshot(eventGroupId, 'mi-es-1', first, '3.2', shape))
+  const later = snapshot(eventGroupId, 'mi-es-2', second, '3.4', shape)
   repository.appendSnapshot(later)
   repository.enqueueRun(run('mi-ar-change', eventGroupId, later.id, later.snapshotHash))
   repository.appendTimeline(entry(eventGroupId, 'mi-ar-change'))
@@ -94,6 +106,26 @@ describe('change view keys', () => {
     expect(Object.keys(change!).sort()).toEqual([...marketAnalysisChangeViewFields.viewWrittenKeys].sort())
     expect(change!.facts).toHaveLength(1)
     expect(Object.keys(change!.facts[0]!).sort()).toEqual([...marketAnalysisChangeViewFields.factWrittenKeys].sort())
+  })
+
+  it('carries the fact’s own subjectLabel through to the rendered row', () => {
+    // 日历观测的 subject 只是它的种类：没有 subjectLabel，渲染端会把这一行整行隐去——读者根本没
+    // 看到那次发布。所以这条断的是**渲染结果**，不是「键存在」。
+    const name = '9月零售销售(月率)'
+    const { run } = realProjection({ subject: marketCalendarPublicPolicy.kinds[0]!, metric: 'lifecycle-state', subjectLabel: name })
+    expect(run.change?.facts[0]?.subjectLabel).toBe(name)
+    const rows = formatChangeEntries(run.change!, names, 'zh-CN')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.label).toContain(name)
+  })
+
+  it('falls back to the vocabulary name when the fact carries none', () => {
+    // 行为不变：没有 subjectLabel 时仍按词表取名，行照旧出现；键保持缺席，不造空串。
+    const { run } = realProjection({ subject: 'consumer-price-index' })
+    expect(Object.keys(run.change!.facts[0]!)).not.toContain('subjectLabel')
+    const rows = formatChangeEntries(run.change!, names, 'zh-CN')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.label).toContain(readableAnalysisName(names, 'subject', 'consumer-price-index'))
   })
 
   it('lets the renderer read a detail carrying the real change projection', () => {

@@ -427,7 +427,10 @@ function changeViewFor(run: AnalysisRun, repository: Repository): RendererChange
       unit: fact.unit ?? null,
       kind: fact.kind,
       previousValue: fact.previousValue ?? null,
-      value: fact.value ?? null
+      value: fact.value ?? null,
+      // 事实自己的名字：日历观测的 subject 只是种类，没有它，那一行连「是哪一场发布」都说不出来
+      // （渲染端会把这类行整行隐去）。有值才投，没有就保持缺席——空串会被当成名字印出去。
+      ...(fact.subjectLabel ? { subjectLabel: fact.subjectLabel } : {})
     })),
     missingDomainsAdded: change.missingDomainsAdded.map(String),
     missingDomainsRemoved: change.missingDomainsRemoved.map(String),

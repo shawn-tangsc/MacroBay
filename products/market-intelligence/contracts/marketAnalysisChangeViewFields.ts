@@ -25,9 +25,19 @@ export type MarketAnalysisChangeFactView = Readonly<{
   value: string | number | null
 }>
 
+/**
+ * 投影里的变更条目 = 上面那 7 个键 + **有才投**的显示名。
+ *
+ * `subjectLabel` 来自 `SnapshotFactChange.subjectLabel`（`AgentFact.subjectLabel` 一路带下来的事实
+ * 自己的名字）：日历观测的 subject 只是它的种类（`economic-indicator`），没有这个名字，读者看到的是
+ * 「经济指标」这种谁也不是的名字——渲染端会因此把这类行整行隐去。有值才投，没有就不投，
+ * 不造空串。
+ */
+export type MarketAnalysisChangeFactProjection = MarketAnalysisChangeFactView & Readonly<{ subjectLabel?: string }>
+
 /** 「本次变更」整段的形状（不含渲染端额外容忍的旧字段）。 */
 export type MarketAnalysisChangeViewShape = Readonly<{
-  facts: readonly MarketAnalysisChangeFactView[]
+  facts: readonly MarketAnalysisChangeFactProjection[]
   missingDomainsAdded: readonly string[]
   missingDomainsRemoved: readonly string[]
   caveatsAdded: number
@@ -60,9 +70,9 @@ export const marketAnalysisChangeViewFields = Object.freeze({
   factWrittenKeys: Object.freeze(Object.keys(FACT_WRITTEN_COVERAGE)),
   factOptionalOnTheWire: Object.freeze(['previousValue', 'value']),
   /**
-   * `subjectLabel` 是变更事实上本来就有的显示名（`SnapshotFactChange.subjectLabel`，设计 141），
-   * 渲染端 `marketAnalysisChangeFormat` 真的会用它、用不到才退回可读名。但服务端投影今天**没有**
-   * 把它发出来——这一组只保证「万一发了不整条判死」，不代表它已经在投；要不要投是产品问题。
+   * `subjectLabel` 是变更事实上本来就有的显示名（`SnapshotFactChange.subjectLabel`，设计 141）。
+   * 服务端投影有值才投（`MarketAnalysisChangeFactProjection`），渲染端也用它、用不到才退回可读名；
+   * 所以这个键必须在这组里——旧载荷没有它、新载荷有它，两种都要能读，不许因为它在或不在判死。
    */
   factToleratedKeys: Object.freeze(['subjectLabel']),
   viewWrittenKeys: Object.freeze(Object.keys(VIEW_WRITTEN_COVERAGE)),
