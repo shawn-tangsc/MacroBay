@@ -89,12 +89,21 @@ export function wireCrossAsset(input: Readonly<{
       if (configuration.state === 'unknown') throw new Error('configuration-unavailable')
       return configuration.enabled
     },
+    // 失败留痕：连不上、续租失败、reconcile 抛错都要有一行，不许静默退回「没人看就停」。
+    log: (line) => {
+      const payload = { marker: 'MI_CROSS_ASSET_RUNTIME', level: line.level, message: line.message, ...(line.metadata ?? {}) }
+      if (line.level === 'warn') console.warn(JSON.stringify(payload))
+      else console.log(JSON.stringify(payload))
+    },
     createStream: onState => {
       if (!input.deps.getNetworkSettings) throw new Error('dependency-unavailable')
       return createBinanceCrossAssetStream({ now: Date.now, onState,
         platformWebSocket: createPlatformWebSocketFactory({ getNetworkSettings: input.deps.getNetworkSettings }) })
     }
   }) : undefined
+  // 采集不再要求「有人打开面板」：模块启用即由服务侧持有租约（面板只是消费者）。
+  // 这一行把监督节拍启起来；失败留痕走模块自己的日志出口。
+  crossAssetRuntime?.start()
   const crossAssetQuery = crossAssetStore && crossAssetRuntime ? createCrossAssetSnapshotQuery({
     now: Date.now, store: crossAssetStore, live: crossAssetRuntime.snapshot,
     // The row's leg is chosen from what the licensed feed last managed to do, never from the clock: a
