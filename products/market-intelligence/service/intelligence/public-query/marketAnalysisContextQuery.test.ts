@@ -958,7 +958,14 @@ describe('market analysis data-access matrix', () => {
  */
 function crossAssetSnapshotFor(range: '1h' | '24h' | '7d'): CrossAssetSnapshot {
   const lookback = range === '1h' ? 3 : range === '24h' ? 24 : 72
-  const curve = (step: number) => Array.from({ length: lookback + 1 }, (_, index) => ({ at: AS_OF, returnPercent: index * step }))
+  // 曲线是真的按节拍排的：收益窗口按**点数**回看（1h/24h 五分钟一根、7d 每小时一根），
+  // 所有点挤在同一个时刻的曲线不是一条曲线——投影会（正确地）不认它。
+  const strideMs = range === '7d' ? 3_600_000 : 300_000
+  const endMs = Date.parse(AS_OF)
+  const curve = (step: number) => Array.from({ length: lookback + 1 }, (_, index) => ({
+    at: new Date(endMs - (lookback - index) * strideMs).toISOString(),
+    returnPercent: index * step
+  }))
   const metric = { state: 'available' as const, value: 2 }
   return {
     schemaVersion: 1, mode: 'historical' as const, servedAt: AS_OF, asOf: AS_OF, analysisEnd: AS_OF, windowStart: AS_OF, range,

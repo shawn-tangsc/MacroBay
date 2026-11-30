@@ -37,6 +37,8 @@ import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/cro
 import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
+// 公开面照旧从这里出去：跨资产投影搬了家，调用方不必改。
+export { projectCrossAsset } from './crossAssetFactProjection'
 
 export { observation }
 export type { MarketAnalysisDomainObservation }
@@ -166,134 +168,6 @@ export function projectFunding(result: FundingRateHistoryResult | undefined, pos
  * normalized 0xRouter observations. A provider-only month is a usable macro route, but the
  * missing official evidence is still named as a caveat instead of being hidden.
  */
-/**
- * Projects the cross-asset snapshots into price and relative-return facts.
- *
- * The analysis used to run with no price evidence at all: `cross-asset` sat in `missingDomains` on
- * every snapshot, so the conclusion could only infer a market reaction from ETF flows and funding,
- * and the verifier had no observation to check a prediction against.
- *
- * Windows come from `crossAssetAnalysisWindowPolicy`, the same policy the verifier reads, so the
- * horizon the model is shown and the horizon the verifier checks cannot drift apart. A snapshot
- * whose coverage is incomplete contributes `not-comparable` facts rather than numbers nobody can
- * compare; an absent map leaves the domain `not-comparable`, which is what the conclusion already
- * knows how to explain (`safeProject` handles a throw, `undefined` is resolved here).
- */
-export function projectCrossAsset(
-  snapshots: ReadonlyMap<CrossAssetRange, CrossAssetSnapshot>,
-  asOf: string,
-  facts: AgentFact[],
-  caveats: Set<string>,
-  observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
-): void {
-  const sourceId = MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.sourceId
-  const usable = [...snapshots.entries()].filter(([, snapshot]) => snapshot.mode === 'historical' && snapshot.asOf <= asOf && snapshot.analysisEnd <= asOf)
-  if (usable.length === 0) {
-    observations['cross-asset'] = observation('not-comparable', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable])
-    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    return
-  }
-  const byRange = new Map(usable)
-  const assetKey = (asset: 'BTC' | 'ETH') => asset === 'BTC' ? 'btc' : 'eth'
-  for (const asset of ['BTC', 'ETH'] as const) {
-    for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
-      const snapshot = byRange.get(window.range)
-      if (!snapshot) continue
-      const value = window.kind === 'closed-return'
-        ? closedReturn(snapshot, assetKey(asset))
-        : curveReturn(snapshot, assetKey(asset), window.lookbackPoints)
-      if (value === undefined) continue
-      const comparable = completeCoverage(snapshot, assetKey(asset))
-      // The window belongs to the metric name: a fact carries no free-text label, so "价格收益 +0.4%"
-      // without one left the model unable to tell 15 minutes from three days — it said so.
-      facts.push(fact('cross-asset', asset, `price-return-${window.horizon}`, value, 'percent', sourceId, snapshot.analysisEnd, asOf,
-        comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
-      if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    }
-  }
-  /**
-   * The Nasdaq 100 row, read from the leg that answered it.
-   *
-   * The fact names `USTEC` when the licensed index answered and `QQQUSDT` when the tokenised proxy
-   * did, and the leg's own limitation rides with it: a cash index cannot explain a move made while its
-   * market was shut, and a tokenised perpetual is not the index. Both are stated, so no conclusion has
-   * to guess which instrument it is reading.
-   *
-   * Only the published close is read, exactly as before: a gappy 24/7 curve and a session-bound curve
-   * are not the same shape, and subtracting one from the other would invent a return.
-   */
-  for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
-    if (window.kind !== 'closed-return') continue
-    const snapshot = byRange.get(window.range)
-    if (!snapshot) continue
-    const instrument = crossAssetIndexInstrument(snapshot)
-    if (!instrument) continue
-    const value = closedReturn(snapshot, 'index')
-    if (value === undefined) continue
-    const comparable = completeCoverage(snapshot, 'index')
-    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, value, 'percent', instrument.sourceId,
-      snapshot.analysisEnd, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
-    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    caveats.add(instrument.limitation)
-  }
-  const relative = crossAssetAnalysisWindowPolicy.relativeReturn
-  const relativeSnapshot = byRange.get(relative.range)
-  const btc = relativeSnapshot ? curveReturn(relativeSnapshot, 'btc', relative.lookbackPoints) : undefined
-  const eth = relativeSnapshot ? curveReturn(relativeSnapshot, 'eth', relative.lookbackPoints) : undefined
-  if (relativeSnapshot && btc !== undefined && eth !== undefined) {
-    // Exactly the verifier's arithmetic: BTC's window return minus ETH's, so a prediction written
-    // against this fact is checkable by the same yardstick.
-    const comparable = completeCoverage(relativeSnapshot, 'btc') && completeCoverage(relativeSnapshot, 'eth')
-    facts.push(fact('cross-asset', 'btc-vs-eth', `relative-return-${relative.horizon}`, btc - eth, 'percent', sourceId, relativeSnapshot.analysisEnd, asOf,
-      comparable ? 'comparable' : 'not-comparable', `${relative.range}-${relative.horizon}`))
-    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-  }
-  observations['cross-asset'] = facts.some(entry => entry.domain === 'cross-asset')
-    ? observation('available', 'fresh', facts.filter(entry => entry.domain === 'cross-asset').length, 0, [])
-    : observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
-  if (observations['cross-asset']?.queryState === 'empty') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty)
-}
-
-type CrossAssetKey = 'index' | 'btc' | 'eth'
-
-/** The instrument that answered the Nasdaq 100 row, or `undefined` when neither leg had a reading. */
-function crossAssetIndexInstrument(snapshot: CrossAssetSnapshot): Readonly<{ symbol: string; sourceId: string; limitation: string }> | undefined {
-  if (snapshot.indexSource === 'real') {
-    return Object.freeze({
-      symbol: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.symbol,
-      sourceId: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.sourceId,
-      limitation: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.limitation
-    })
-  }
-  if (snapshot.indexSource === 'proxy') {
-    return Object.freeze({
-      symbol: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.symbol,
-      sourceId: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.sourceId,
-      limitation: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.limitation
-    })
-  }
-  return undefined
-}
-
-/** The return over `lookbackPoints` bars of the snapshot's own range, or undefined when incomplete. */
-function curveReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey, lookbackPoints: number): number | undefined {
-  const curve = snapshot.curves[asset]
-  const end = curve?.at(-1)?.returnPercent
-  const start = curve?.at(-(lookbackPoints + 1))?.returnPercent
-  if (typeof end !== 'number' || typeof start !== 'number' || !Number.isFinite(end) || !Number.isFinite(start)) return undefined
-  return end - start
-}
-
-function closedReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): number | undefined {
-  const metric = snapshot.closedReturns[asset][crossAssetAnalysisWindowPolicy.closedReturnMetric]
-  return metric.state === 'available' && Number.isFinite(metric.value) ? metric.value : undefined
-}
-
-/** A number nobody can compare is worse than no number: partial history is not evidence. */
-function completeCoverage(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): boolean {
-  return snapshot.historyCoverage[asset]?.complete === true
-}
-
 export function projectMacroCalendar(
   input: Readonly<{
     official: MacroEconomicCalendarMonthResult | undefined
