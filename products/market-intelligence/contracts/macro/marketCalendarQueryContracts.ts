@@ -97,7 +97,8 @@ export const marketCalendarPublicPolicy = Object.freeze({
     'macro-calendar-fed',
     /* 交易场所（R46）：Deribit 的期权到期事件。它不是日历采集源、没有独立作业与开关，
        但适配器会把这个来源写进行上，闭集里缺它整页就判非法（读者看到「读不到」）。 */
-    'deribit-options'
+    'deribit-options',
+    'macro-structure-rule' /* 规则日程：我们按规则算出来的，不冒充别的源、也不落「未知」 */
   ],
   /**
    * 来源认不出时的值。**不许退回旧源**（`0xRouter` 删掉之后那会是个不存在的来源），
