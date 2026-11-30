@@ -333,7 +333,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     'measureKeys',
     'periodKey', 'firstScheduledDate',
     // 同一条发布发过多次时的次数：适配器只在 >1 时下发，详情那行显示「×N」。
-    'releaseCount',
+    'releaseCount', 'releaseDates',
       // 切到标准表后适配器**每行都写**这四个（时间精度、生命周期、行类型、来源真值）。
       // 白名单里没有它们时，`marketExact` 判 false → 整页非法 → 读者看到「读不到」，
       // 而行级断言全绿（那一层不跑页面校验）。
