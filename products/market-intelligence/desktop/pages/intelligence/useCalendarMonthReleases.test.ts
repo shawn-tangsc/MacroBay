@@ -52,3 +52,21 @@ it('keeps an event whose source is in the contract closed set, e.g. the options 
   // 闭集外照旧不收：来源认不出就不进这一层，不是「随便一个字符串都行」。
   expect(marketEventOf({ ...expiry, source: 'some-other-venue' })).toEqual([])
 })
+
+/**
+ * **`importance` 是可选键，缺了不许把行丢掉**（Chief 2026-11-30 实证）：规则日程那批行写库时不带
+ * 重要性，这条渲染层过滤比契约更严，把它们整行丢了，月格里四巫日那几天连数字都没有——
+ * 「界面少一天」比「少一个标签」严重得多。
+ */
+it('keeps a row whose importance is missing instead of dropping the whole event', () => {
+  const withoutImportance: Record<string, unknown> = { ...row('observed-unverified') }
+  delete withoutImportance.importance
+  const kept = marketEventOf(withoutImportance)
+  expect(kept).toHaveLength(1)
+  expect(kept[0]?.title).toBe('CPI')
+  // 缺省不写这一位：界面按「未提供」显示，不许替它编一个档。
+  expect(kept[0]).not.toHaveProperty('importance')
+
+  // 认不出的**非空**值仍不收：那是数据坏了，不是「没给」。
+  expect(marketEventOf({ ...row('observed-unverified'), importance: 'urgent' })).toEqual([])
+})

@@ -162,7 +162,13 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
   const scheduledAt = typeof record.scheduledAt === 'string' ? record.scheduledAt : ''
   if (!eventKey || !title || !Number.isFinite(Date.parse(scheduledAt))) return []
   if (!(marketCalendarPublicPolicy.kinds as readonly unknown[]).includes(record.eventType)) return []
-  if (!(marketCalendarPublicPolicy.importance as readonly unknown[]).includes(record.importance)) return []
+  /**
+   * **`importance` 是可选键**（契约 `isMarketCalendarEvent` 把它列在可选里），这里比契约更严就等于
+   * 悄悄丢行：2026-11-30 那批规则日程（四巫日、季度调整）写库时不带重要性，结果整行被丢掉，
+   * 月格里那几天连数字都没有。缺的照常放行、界面按「未提供」显示；只有**认不出的非空值**才不收。
+   */
+  if (record.importance !== undefined && record.importance !== null
+    && !(marketCalendarPublicPolicy.importance as readonly unknown[]).includes(record.importance)) return []
   // **来源闭集只在契约里**（`isMarketCalendarEventSource`）：这里手写一份 `'Narwhal' | '0xRouter'`，
   // 加一个来源（交易场所 `deribit-options`）就把事件挡在界面外——2026-11-27 到期那条就是这样丢的：
   // 页里有、这里被丢。认不出的来源照旧整行不收，那是「没有真值」，不是「随便一个字符串都行」。
@@ -185,7 +191,8 @@ export function marketEventOf(entry: unknown): readonly MarketCalendarEvent[] {
       ? { measureKeys: record.measureKeys.filter((key): key is string => typeof key === 'string') }
       : {}),
     eventType: record.eventType as MarketCalendarEvent['eventType'],
-    importance: record.importance as MarketCalendarEvent['importance'],
+    ...(typeof record.importance === 'string'
+      ? { importance: record.importance as MarketCalendarEvent['importance'] } : {}),
     scheduledAt,
     consensus: value(record.consensus),
     providerPrevious: value(record.providerPrevious),
