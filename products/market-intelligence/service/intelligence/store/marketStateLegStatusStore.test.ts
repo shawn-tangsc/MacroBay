@@ -37,6 +37,17 @@ describe('market state leg status store', () => {
     expect(s.land({ leg: 'BTC', state: 'gap', bucket: 'b4', updatedAt: at })).toEqual({ changed: true, sinceBucket: 'b4' })
   })
 
+  it('treats a changed reason as a new stretch: gap → failed advances the bucket', () => {
+    // 两种「读不到」不是同一种：读者一个等交易恢复、一个去查源。原因变了就是新的一段。
+    const s = store()
+    s.land({ leg: 'BTC', state: 'gap', reason: 'no-trade', bucket: 'b1', updatedAt: at })
+    expect(s.land({ leg: 'BTC', state: 'gap', reason: 'read-failed', bucket: 'b2', updatedAt: at }))
+      .toEqual({ changed: true, sinceBucket: 'b2' })
+    expect(s.listLanded().get('BTC')?.reason).toBe('read-failed')
+    // 同一对（状态 + 原因）再写一拍，桶仍不前进。
+    expect(s.land({ leg: 'BTC', state: 'gap', reason: 'read-failed', bucket: 'b3', updatedAt: at }).changed).toBe(false)
+  })
+
   it('keeps legs apart', () => {
     const s = store()
     s.land({ leg: 'BTC', state: 'gap', bucket: 'b1', updatedAt: at })
