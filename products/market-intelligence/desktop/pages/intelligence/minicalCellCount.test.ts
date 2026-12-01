@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cellCountParts, hasStructureMark } from './minicalCellCount'
+import { cellCountParts, hasStructureMark, minicalExpiryLabel } from './minicalCellCount'
 import { marketStructureEventKeys, marketStructureNamePriority } from './macroIndicatorDrawerModel'
 
 /**
@@ -31,8 +31,10 @@ describe('月格计数：规则日程只出角标', () => {
  * 按这个顺序依次填，填满为止，其余进「当天 N 条」；三级与未分级永不进名字位。
  */
 /** 槽位 → 断言用的短名：结构日标 `structure:` 前缀（它与发布行同形但含义不同）。 */
-const keysOf = (slots: readonly { kind: string; item?: { metricKey: string } }[]) =>
-  slots.map((slot) => `${slot.kind === 'structure' ? 'structure:' : ''}${slot.item?.metricKey ?? ''}`)
+const keysOf = (slots: readonly { kind: string; item?: { metricKey: string }; name?: string }[]) =>
+  slots.map((slot) => slot.kind === 'structure' ? `structure:${slot.item?.metricKey ?? ''}`
+    : slot.kind === 'expiry' ? `expiry:${slot.name ?? ''}`
+      : `${slot.item?.metricKey ?? ''}`)
 
 describe('名字位填充：一级 → 结构日 → 二级', () => {
   it('① 一级 + 结构日 + 二级、只够两行：显示一级与结构日，二级进 +N', () => {
@@ -149,5 +151,48 @@ describe('结构日名字：全部显示、按固定优先级排序', () => {
     expect([...marketStructureNamePriority].sort()).toEqual([...marketStructureEventKeys].sort())
     // 集合也不许有重复码：重复会让「一条码一个优先级」失效。
     expect(new Set(marketStructureNamePriority).size).toBe(marketStructureNamePriority.length)
+  })
+})
+
+/**
+ * **重要期权到期在名字位写名字**（用户 2026-12-01：12-25 只有蓝边 + `+1`，读者认不出是什么）。
+ * 优先级插在结构日之后、二级指标之前；名字出现时这条到期不再计入「当天 N 条」。
+ */
+describe('重要期权到期进名字位', () => {
+  const expiry = item('evt.options-expiry')
+  const smallExpiry = item('evt.options-expiry')
+
+  it('重要到期：写一行「期权到期」，且不再计入 +N', () => {
+    const day = [expiry]
+    const { slots, hidden } = cellCountParts(day, 2, false, '期权到期')
+    expect(keysOf(slots)).toEqual(['expiry:期权到期'])
+    expect(slots[0]).toMatchObject({ kind: 'expiry', name: '期权到期' })
+    // 同一个东西不许又出名字又算数。
+    expect(hidden).toBe(0)
+  })
+
+  it('不过门槛的到期：不给名字、仍进 +1', () => {
+    const { slots, hidden } = cellCountParts([smallExpiry], 2, false)
+    expect(keysOf(slots)).toEqual([])
+    expect(hidden).toBe(1)
+  })
+
+  it('季度末那条写「期权季度大到期」：判据只在 minicalExpiryLabel 一处', () => {
+    const names = { monthly: '期权到期', quarterly: '期权季度大到期' }
+    expect(minicalExpiryLabel('2026-12-25', names)).toBe('期权季度大到期')
+    expect(minicalExpiryLabel('2026-11-27', names)).toBe('期权到期')
+    expect(minicalExpiryLabel('2027-03-26', names)).toBe('期权季度大到期')
+  })
+
+  it('同日一级指标 + 重要到期：一级在前、到期在后', () => {
+    const day = [expiry, item('US.CORE_CPI.NSA.YOY')]
+    const { slots } = cellCountParts(day, 3, false, '期权到期')
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', 'expiry:期权到期'])
+  })
+
+  it('结构日优先于到期、到期优先于二级指标', () => {
+    const day = [item('US.RETAIL_SALES.SA.MOM'), expiry, item('evt.quad-witching')]
+    const { slots } = cellCountParts(day, 4, true, '期权到期')
+    expect(keysOf(slots)).toEqual(['structure:evt.quad-witching', 'expiry:期权到期', 'US.RETAIL_SALES.SA.MOM'])
   })
 })

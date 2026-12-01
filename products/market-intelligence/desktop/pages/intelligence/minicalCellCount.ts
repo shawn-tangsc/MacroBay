@@ -1,11 +1,12 @@
 import { isDecisionEventMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
 import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndicatorDrawerModel'
+import { optionsExpiryEventKey } from './optionsExpiryDayCopy'
 
 /**
  * **月格一格算几条、露哪几条**（用户 2026-12-01 定稿，Chief 转达）。
  *
- * 名字位的**优先级从高到低**：一级指标（含决议类事件）→ 节日 → 结构日 → 二级指标。
+ * 名字位的**优先级从高到低**：一级指标（含决议类事件）→ 节日 → 结构日 → **重要期权到期** → 二级指标。
  * 按这个顺序**依次填格子**，填满为止（行数上限由格高给），其余进「当天 N 条」。
  *
  * 几条不能动的口径：
@@ -18,6 +19,9 @@ import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndi
  *   因此装不下而被省掉的结构日**也不进那个数字**——完整清单在当日列表「市场结构日 · N 条」里；
  * - 结构日名字是否允许由 30 天窗决定（`hasStructureMark` 同一个判据），所以入参是
  *   `structureNameAllowed`，这里不自己再算一遍日期；
+ * - **重要期权到期**（用户 2026-12-01）：过 10% 门槛的那天在格子里写名字（`期权到期`，
+ *   季度末月写 `季度大到期`），否则读者只看到一条蓝边和一个 `+1`，认不出是什么。不过门槛的小到期
+ *   **不出名字**、照旧进数字；名字出现时这条到期**不再计入「当天 N 条」**（同一个东西不许又出名字又算数）；
  * - 三级、未分级、未映射**永不进名字位**，只进数字。
  *
  * 判据抽成一处的原因：组件与用例必须断言同一条填充规则，不许两处各写一遍。
@@ -26,15 +30,24 @@ export type CellSlot<T> =
   | Readonly<{ kind: 'event'; item: T }>
   /** 一条结构日，单独占一行（渲染时不带状态点与国别）。 */
   | Readonly<{ kind: 'structure'; item: T }>
+  /** 重要期权到期：一行纯名字（`期权到期` / `季度大到期`），也不带状态点与国别。 */
+  | Readonly<{ kind: 'expiry'; name: string }>
 
 export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
   items: readonly T[],
   maximumVisible: number,
-  structureNameAllowed: boolean
+  structureNameAllowed: boolean,
+  /**
+   * 这一天若是**过了门槛的重要到期**，给出格子里要写的那个名字；不过门槛（或这一天没有到期）就传
+   * `undefined`——判据在调用方（`significance === 'important'` 加季度末规则），这里不重算一遍。
+   */
+  expiryName?: string
 ): Readonly<{ slots: readonly CellSlot<T>[]; visible: readonly T[]; structure: readonly T[]; hidden: number }> {
   const maximum = Math.max(0, maximumVisible)
   const structure = byPriority(items.filter((item) => marketStructureEventKeys.includes(item.metricKey)))
-  const countable = items.filter((item) => !marketStructureEventKeys.includes(item.metricKey))
+  const expiryItems = items.filter((item) => item.metricKey === optionsExpiryEventKey)
+  const countable = items.filter((item) => !marketStructureEventKeys.includes(item.metricKey)
+    && item.metricKey !== optionsExpiryEventKey)
   const tierOne = countable.filter((item) => tierOfMetricKey(item.metricKey) === 1 || isDecisionEventMetricKey(item.metricKey))
   const tierTwo = countable.filter((item) => tierOfMetricKey(item.metricKey) === 2)
 
@@ -59,7 +72,13 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
       rows += 1
     }
   }
-  // ③ 二级指标：回到名字位，但排在最后，填到不行为止。
+  // ③ 重要期权到期：一行纯名字（不过门槛的那天调用方不给名字，于是它留在数字里）。
+  const expiryShown = expiryName !== undefined && expiryItems.length > 0 && rows < maximum
+  if (expiryShown) {
+    slots.push({ kind: 'expiry', name: expiryName })
+    rows += 1
+  }
+  // ④ 二级指标：回到名字位，但排在最后，填到不行为止。
   for (const item of tierTwo) {
     if (rows >= maximum) break
     slots.push({ kind: 'event', item })
@@ -71,11 +90,12 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
     visible: shown,
     structure: structureShown,
     /**
-     * 数字 = **当天总条数（不含规则日程）− 已显示条数**。三级与未分级的行永远不露名，
-     * 但它们仍是「当天有几条」的组成，所以这里数的是 `countable`，不是「露名候选」。
-     * 结构日不进这个数——没显示出来的那几条同样不进，它们只出现在当日列表那一组里。
+     * 数字 = **当天总条数 − 已显示条数**，其中：
+     * - 结构日永远不进这个数（规则日程不是发布），没显示出来的那几条同样不进；
+     * - 到期：名字出来了就不再算它（同一个东西不许又出名字又算数），没出名字时照旧算；
+     * - 三级与未分级的行永远不露名，但它们仍是「当天有几条」的组成，所以数的是 `countable`。
      */
-    hidden: countable.length - shown.length
+    hidden: countable.length - shown.length + (expiryShown ? Math.max(0, expiryItems.length - 1) : expiryItems.length)
   }
 }
 
@@ -88,6 +108,18 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
 function byPriority<T extends Readonly<{ metricKey: string }>>(items: readonly T[]): readonly T[] {
   return [...items].sort((left, right) =>
     marketStructurePriorityOf(left.metricKey) - marketStructurePriorityOf(right.metricKey))
+}
+
+/**
+ * **重要到期在名字位里写哪个词**（用户 2026-12-01）：季度末那几次（3/6/9/12 月）写「季度大到期」，
+ * 其余写「期权到期」。判据只在这一处——散在组件里的月份比较，改一次就会漏一处。
+ */
+export function minicalExpiryLabel(
+  day: string,
+  names: Readonly<{ monthly: string; quarterly: string }>
+): string {
+  const month = day.slice(5, 7)
+  return month === '03' || month === '06' || month === '09' || month === '12' ? names.quarterly : names.monthly
 }
 
 /**

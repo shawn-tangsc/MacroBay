@@ -9,7 +9,9 @@ import type { CellSlot } from './minicalCellCount'
  * - **发布行**：状态点 + 短国名 + 名字（+ `×N` 表示这一期发过多次）；
  * - **结构日行**：只有名字——它不是发布，没有状态点、没有国家；与发布行的区分靠这两点，
  *   以及格子左缘那条竖边。同一天几条结构日**一行一个**（用户 2026-12-01 否掉了合并成一行：
- *   截断后成了「四巫日 · 指数季度调整 · 纳…」），行高与省略规则跟发布行完全一致。
+ *   截断后成了「四巫日 · 指数季度调整 · 纳…」），行高与省略规则跟发布行完全一致；
+ * - **重要到期行**：同样只有名字（`期权到期` / `季度大到期`），理由一样——它不是一条发布数据，
+ *   名字后面没有值可给。
  */
 export type MinicalRowItem = Readonly<{
   name: string
@@ -23,9 +25,10 @@ export type MinicalRowItem = Readonly<{
 
 export function MinicalEventRows({ slots }: Readonly<{ slots: readonly CellSlot<MinicalRowItem>[] }>): ReactElement {
   return <>
-    {slots.map((slot, index) => slot.kind === 'structure'
-      ? <span className="mk-mcell__row" data-cell-structure-name key={`structure-${index}`}>
-        {slot.item.name}
+    {slots.map((slot, index) => slot.kind !== 'event'
+      ? <span className="mk-mcell__row" key={`${slot.kind}-${index}`}
+        {...(slot.kind === 'structure' ? { 'data-cell-structure-name': true } : { 'data-cell-expiry-name': true })}>
+        {slot.kind === 'structure' ? slot.item.name : slot.name}
       </span>
       : <span className="mk-mcell__row" key={`${slot.item.name}-${slot.item.at}`}>
         <i className={`mk-mdot mk-mdot--${slot.item.state}`} />

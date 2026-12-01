@@ -8,7 +8,7 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import type { MarketCalendarDayNote, MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketStructureEventKeys } from './macroIndicatorDrawerModel'
-import { cellCountParts, hasStructureMark } from './minicalCellCount'
+import { cellCountParts, hasStructureMark, minicalExpiryLabel } from './minicalCellCount'
 import { MinicalEventRows } from './MinicalEventRows'
 import { filterVisibleByTier } from '../../../service/intelligence/macro-calendar/marketCalendarTierVisibility'
 import { tierOfMetricKey } from '../../../service/intelligence/macro-calendar/marketCalendarReleaseGroups'
@@ -366,7 +366,9 @@ export function MiniReleaseCalendar({ text, month, today, selectedDay, events, t
           const rowsInCell = holiday.name === undefined ? visibleRows : Math.max(1, visibleRows - 2)
           const marks = cellMarksOf(cell.dateKey, cell.items)
           // 名字位收一级指标与结构日，结构日占剩余行、30 天窗与左缘同一个判据：判据在 cellCountParts 一处
-          const tiered = cellCountParts(cell.items, rowsInCell, marks.structure)
+          // 重要到期（过 10% 门槛那套）在名字位写一行；写哪个词由 `minicalExpiryLabel` 一处判。
+          const tiered = cellCountParts(cell.items, rowsInCell, marks.structure,
+            marks.expiry ? minicalExpiryLabel(cell.dateKey, text.minicalExpiryName) : undefined)
           // 未映射的名字不进格子（格子里只放有分级与结构日的名字），但**条数要算**。
           const hidden = tiered.hidden + unmappedCount
           const word = holiday.word

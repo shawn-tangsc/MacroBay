@@ -1,4 +1,5 @@
 import { productText } from '../../shared/i18n/productText'
+import { minicalTextEn, minicalTextZh } from './macroIndicatorMinicalText'
 
 /**
  * The 关键指标 · 预期变化 drawer's copy.
@@ -141,21 +142,8 @@ export const macroIndicatorDrawerText = {
     // 来源按**真实 provider** 显示：写死一个名字等于替数据编出处。
     /* 官方序列的品牌名；旧源即将删除、不赋品牌名，Narwhal 用日历那份既有文案。 */
     sourceFred: 'FRED',
-    minicalMonth: '{year} 年 {month} 月',
-    minicalTitle: '发布日历',
-    // 图例多两格（界面设计 2026-11-26 定稿）：红框＝节假日、下缘橘条＝一级指标发布或期权交割。
-    // 没有图例读者只能猜这两种框线什么意思。
-    // 橘条只表示一级指标发布；到期另有一条上缘蓝条，图例文案复用 `minicalMarks.expiry`——
-    // 那个词写的是「重要到期」（用户 2026-11-26）：蓝条只有过门槛的到期才点，词不改会被读成
-    // 「这个月没有到期」。
-    minicalLegend: { done: '已发布', todo: '待发布', today: '今天', holiday: '节假日', bar: '一级指标', structure: '市场结构日' },
-    // 描边与橘条读屏听不到：每格补一句视觉隐藏文本，跟着日期的可访问名一起读。
-    minicalMarks: { tierOne: '一级指标发布', expiry: '重要到期' },
-    minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
-    minicalNoData: '暂无日程数据',
-    // 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。
-    minicalMore: '+{count}',
-    minicalMoreAria: '还有 {count} 条未显示',
+    // 月格那一组文案整块搬进 `macroIndicatorMinicalText`：这块每加一条就把本文件顶过体积门禁。
+    ...minicalTextZh,
     missingCurrentWhy: '去年同月（2025-10）的 CPI 从未发布，这一期的同比没有分母，所以本期没有这个数。',
     missingCurrentWhyAria: '为什么本期没有这个数',
     previousLabel: '上一期',
@@ -374,14 +362,7 @@ export const macroIndicatorDrawerText = {
     // 来源按**真实 provider** 显示：写死一个名字等于替数据编出处。
     /* 官方序列的品牌名；旧源即将删除、不赋品牌名，Narwhal 用日历那份既有文案。 */
     sourceFred: 'FRED',
-    minicalMonth: '{month}/{year}',
-    minicalTitle: 'release calendar',
-    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today', holiday: 'Holiday', bar: 'Tier 1', structure: 'Market structure' },
-    minicalMarks: { tierOne: 'Tier 1 release', expiry: 'Major expiry' },
-    minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
-    minicalNoData: 'No calendar data yet',
-    minicalMore: '+{count}',
-    minicalMoreAria: '{count} more not shown',
+    ...minicalTextEn,
     missingCurrentWhy: 'October 2025 CPI was never published, so this period has no year-over-year denominator.',
     missingCurrentWhyAria: 'Why this period has no value',
     previousLabel: 'Previous',

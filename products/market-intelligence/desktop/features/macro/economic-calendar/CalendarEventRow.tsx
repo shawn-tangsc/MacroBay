@@ -4,6 +4,7 @@ import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../cont
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
 import { isMarketStructureEvent } from '../../../../service/intelligence/macro-calendar/marketStructureWrite'
+import { optionsExpirySchedulePolicy } from '../../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
 import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from './economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarEventStatus } from './calendarEventStatusModel'
@@ -95,10 +96,12 @@ export function CalendarEventRow({ item, text, statusNow, onSelect, marketSource
    * 「这个数没有核过」是他判断能不能用的信息。
    */
   /**
-   * 规则日程（四巫日、指数调整）**不是市场观测**（Chief 2026-12-01）：它们是我们按规则算出的日期，
-   * 标「市场 · 未验证」等于把自家规则冒充成未核对的数据商行。这一档只留给真正的观测行。
+   * **规则日程（四巫日、指数调整）与规则生成的期权到期都不是市场观测**（Chief 2026-12-01）：
+   * 它们是我们按规则算出的日期，标「市场 · 未验证」等于把自家规则冒充成未核对的数据商行。
+   * 这一档只留给真正的观测行。
    */
-  const unverified = item.event.coverage === 'observed-unverified' && !isMarketStructureEvent(item.event)
+  const unverified = item.event.coverage === 'observed-unverified'
+    && !isMarketStructureEvent(item.event) && item.event.eventNameKey !== optionsExpirySchedulePolicy.eventKey
   const description = `${time} ${kind === undefined ? '' : `${text.market.kinds[kind]} `}${country ? `${country} ` : ''}${title}${unverified ? ` · ${text.market.owner}` : ''}${missingValue ? ` · ${missingValueLabel}` : ''} · ${text.eventStatus[status]}${importanceNote}`
   // The description is runtime data (time, title, status), not a sentence from the text table, so it
   // goes through `dataText`. The hint is the same line on hover and on focus; the accessible name is
