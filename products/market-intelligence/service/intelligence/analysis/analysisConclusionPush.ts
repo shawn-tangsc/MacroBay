@@ -117,8 +117,15 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * `market-reaction.15m`），消息面达门槛的运行也长着宏观的样子，按前缀判会把它们全漏掉
    * （2026-11-09 用户报「分析结论不推手机」的根因）。原因码才说"为什么跑"。
    *
-   * 不进这里的：`session-slot-*`（开盘例行）、`restart-*-compensated`（进程重启补跑）、
-   * `manual-request`（读者手动，走发送按钮）、以及各种 `skipped` 原因——例行与补跑不是"达门槛"。
+   * 不进这里的：`manual-request`（读者手动，走发送按钮）、以及各种 `skipped` 原因。
+   *
+   * **`restart-initial-compensated` / `restart-review-compensated` 已经不在这张表、也不在下面那张
+   * 「不推」表里了**（2026-12-01 按死码规矩删净）：写这两个码的是 `45d390647` 删掉的条目触发补跑，
+   * 生产代码零写入点。删之前证过历史行不会被翻成「可推」——`analysisConclusionPushEligible` 是
+   * **正向白名单**，码在这里就推、不在这里一律不推；账本行没了（`triggerReasonOf` 读不到）时回落到
+   * 触发键，而那批历史行的键是 `macro.actual.first-confirmed` / `market-reaction.15m`，都不匹配
+   * `signal.<模块>.<规则>`。两条分支都 fail closed，用例在 `analysisConclusionPush.test.ts` 与
+   * `analysisOrchestrator.test.ts` 各钉一遍。
    */
   thresholdReasonCodes: [
     // 2026-12-01 清掉三条死码 `severity-confirmed` / `medium-score-confirmed` /
@@ -151,16 +158,12 @@ export const analysisConclusionPushPolicy = Object.freeze({
    *
    * 存在的意义是让「决定不推」与「忘了决定」长得不一样：`queuedRuleReasonCodes` 里的码必须出现在
    * 这里或上面的 `thresholdReasonCodes` 里，否则用例红。
+   *
+   * **这张表只登记「还能发生」的码**：生产已经不再写的码留在这里，只会让「有决定」变成假象
+   * （2026-12-01 那两条补跑码就是这么删掉的）。历史行不需要靠这张表变安静——判定读的是上面那张
+   * 正向白名单，不读这张表。
    */
   excludedReasonCodes: [
-    {
-      code: 'restart-initial-compensated',
-      reason: '进程重启后补跑的那次首份分析：它不是在讲新发生的事，是补上没跑完的活。'
-    },
-    {
-      code: 'restart-review-compensated',
-      reason: '进程重启后补跑的复盘：读者已经在应用里看到首份结论，补跑不是新信息。'
-    },
     {
       code: 'manual-request',
       reason: '读者刚在界面上点的那一下：屏幕上已经有结果，再推一条手机是自说自话（手动发送另有入口）。'
@@ -173,6 +176,12 @@ export const analysisConclusionPushPolicy = Object.freeze({
  *
  * 原因码优先（唯一口径在 `thresholdReasonCodes`）；没有判定行时（老运行、信号触发那条不走
  * 意义闸门）回落到信号键：`signal.<模块>.<规则>` 的键本身带着来源，是仅剩的可信事实。
+ *
+ * **两条分支都是 fail closed**，这是删掉历史码之后仍然安全的原因，别把它改成「不在排除表就推」：
+ * 1. 有原因码 → 必须**在** `thresholdReasonCodes` 里才推。没登记的码（含账本里那批已经删掉写入点的
+ *    `restart-*-compensated`）一律不推——`excludedReasonCodes` 只是给作者看的决定记录，判定不读它。
+ * 2. 没有原因码 → 只认 `signal.<模块>.<规则>` 形状的键。补跑那批历史行的键是
+ *    `macro.actual.first-confirmed` / `market-reaction.15m`，不是这个形状，所以同样不推。
  */
 export function analysisConclusionPushEligible(input: Readonly<{ triggerKey: string; reasonCode?: string }>): boolean {
   if (input.reasonCode !== undefined && input.reasonCode.length > 0) {

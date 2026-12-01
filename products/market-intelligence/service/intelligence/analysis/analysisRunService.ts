@@ -146,10 +146,15 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
       const withinRestartWindow = Number.isFinite(initialAge) && initialAge <= analysisRunPolicy.restartInitialWindowMs
       // A run pointing at the active snapshot must be either claimed by a job or expired.
       // Nothing else can move it: `runAnalysis` only writes terminal statuses after
-      // `claimRun`, so a `queued` row means no job ever picked it up. Re-dispatching inside
-      // the restart window is what makes the compensation real; outside it the evidence is
-      // too old to publish as the current conclusion, so the row is expired instead of
-      // blocking the group's manual requests forever.
+      // `claimRun`, so a `queued` row means no job ever picked it up.
+      //
+      // **这里只重新派发「已经存在」的行，不再补造运行**（2026-11-27 `45d390647` 删掉了两次补偿：
+      // 缺首份时补排一条 `restart-initial-compensated`、缺复盘时补排一条
+      // `restart-review-compensated`）。那两个原因码因此没有任何写入点，2026-12-01 也从推送的码表里
+      // 删净了。重派的这一行**沿用原来的触发键与账本原因码**——它不是因为「这是一次重启」而推或不推，
+      // 是靠原来那个原因码判（`analysisConclusionPushEligible`，正向白名单）。
+      // 窗口外不重派：那一版证据已经太旧，再发一条「现在的结论」是撒谎；改成标 `restart-expired`
+      // 收掉，免得这行永远占着队列、把这个组的手动请求一直挡住。
       for (const run of activeRuns) {
         if (withinRestartWindow) {
           dispatch.push({ analysisRunId: run.id, eventGroupId: group.id })

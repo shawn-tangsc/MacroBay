@@ -769,20 +769,32 @@ describe('analysisOrchestrator', () => {
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
     })
 
-    it('pushes the routine slots but keeps restart catch-ups out of the phone', async () => {
-      // 2026-12-01 用户要「每一次发布都推」：盘口三条从排除表挪到达门槛表；
-      // 重启补跑不是新信息，仍在排除表里（各带理由）。
-      for (const reasonCode of ['restart-initial-compensated', 'restart-review-compensated']) {
-        const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-        const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
-        const orchestrator = createAnalysisOrchestrator({
-          repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => reasonCode }),
-          structuredModelInvocation: { invoke } as never,
-          now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
-          notifyAnalysisConclusion
-        })
-        await orchestrator.run({ analysisRunId: 'mi-ar-1' })
-        expect(notifyAnalysisConclusion, reasonCode).not.toHaveBeenCalled()
+    it('pushes the routine slots but keeps historical restart catch-ups out of the phone', async () => {
+      // 2026-12-01 用户要「每一次发布都推」：盘口三条从排除表挪到达门槛表。
+      //
+      // 两条补跑码后来被删净了（写它们的路径随条目触发一起删掉；先证明历史行不会因此被翻成「可推」
+      // 才删，见 `analysisConclusionPush.test.ts` 那条）。这里从**使用处**再钉一遍：老库里那些运行
+      // 就算再跑一次，notifier 也不该响——① 账本行还在；② 账本行已经被清理掉。
+      const historical = [
+        { reasonCode: 'restart-initial-compensated', triggerKey: 'macro.actual.first-confirmed' },
+        { reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }
+      ] as const
+      for (const row of historical) {
+        for (const ledgerStillThere of [true, false]) {
+          const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+          const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+          const orchestrator = createAnalysisOrchestrator({
+            repository: createRepository({
+              getRun: () => runFixture(row.triggerKey),
+              triggerReasonOf: () => (ledgerStillThere ? row.reasonCode : undefined)
+            }),
+            structuredModelInvocation: { invoke } as never,
+            now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
+            notifyAnalysisConclusion
+          })
+          await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+          expect(notifyAnalysisConclusion, `${row.reasonCode} ledger=${String(ledgerStillThere)}`).not.toHaveBeenCalled()
+        }
       }
       for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us']) {
         const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  analysisConclusionPushEligible,
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
   isRunawayFirstSentence,
@@ -269,13 +270,15 @@ describe('a signal run whose direction cannot be read still pushes', () => {
  * 规则码表**：新加一条模块规则码却没决定推不推，这里就红。
  */
 /**
- * 非信号那一半的入口码（2026-12-01）：盘口、重启补跑、读者手动。它们以前**一张表都不在**，
+ * 非信号那一半的入口码（2026-12-01）：盘口与读者手动。它们以前**一张表都不在**，
  * 于是盘口分析照跑、时间轴有帖子、手机永远不响，而且不报错——写错名字就等于把「纳入了」写成空话。
- * 这张清单里的串必须是账本里真实写入的那些（`analysisSignificancePolicy` 与补跑路径）。
+ * 这张清单里的串必须是账本里**真实写入**的那些（`analysisSignificancePolicy` 与手动入口）。
+ *
+ * `restart-initial-compensated` / `restart-review-compensated` 已从这里删掉：写它们的补跑路径
+ * 在 `45d390647` 随条目触发一起删了，它们不再是"能发生的码"。
  */
 const nonSignalEntryReasonCodes = [
   'session-slot-asia', 'session-slot-europe', 'session-slot-us',
-  'restart-initial-compensated', 'restart-review-compensated',
   'manual-request'
 ] as const
 
@@ -314,8 +317,33 @@ describe('every entry reason code has a push decision', () => {
     for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us'] as const) {
       expect(analysisConclusionPushPolicy.thresholdReasonCodes).toContain(code)
     }
-    for (const code of ['restart-initial-compensated', 'restart-review-compensated', 'manual-request'] as const) {
+    for (const code of ['manual-request'] as const) {
       expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)).toContain(code)
+    }
+  })
+
+  /**
+   * 删掉那两条补跑码之后，**历史行必须仍然是安静的**——这是删表项的前提，不是附带说明。
+   *
+   * 两条分支各钉一遍：
+   * ① 账本行还在（`triggerReasonOf` 读得到那个码）→ 正向白名单里没有它 → 不推；
+   * ② 账本行已经没了（老库/清理过）→ 回落到触发键，而补跑那批的键是 `macro.actual.first-confirmed`
+   *    与 `market-reaction.15m`，都不是 `signal.<模块>.<规则>` 形状 → 也不推。
+   *
+   * 谁把「不在排除表就推」写进判定，或者把补跑码加回 `thresholdReasonCodes`，这条就红。
+   */
+  it('keeps historical restart compensation rows out of the push after the entries are gone', () => {
+    const removed = [
+      { reasonCode: 'restart-initial-compensated', triggerKey: 'macro.actual.first-confirmed' },
+      { reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }
+    ] as const
+    for (const row of removed) {
+      expect(analysisConclusionPushPolicy.thresholdReasonCodes, row.reasonCode).not.toContain(row.reasonCode)
+      expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code), row.reasonCode).not.toContain(row.reasonCode)
+      // ① 账本行还在。
+      expect(analysisConclusionPushEligible({ triggerKey: row.triggerKey, reasonCode: row.reasonCode }), row.reasonCode).toBe(false)
+      // ② 账本行没了：只剩触发键。
+      expect(analysisConclusionPushEligible({ triggerKey: row.triggerKey }), row.triggerKey).toBe(false)
     }
   })
 })
