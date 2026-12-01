@@ -162,10 +162,17 @@
 .mi-daily-briefing__rail-missing { color: #5f686e; font-size: 9.5px; white-space: nowrap; }
 .mi-daily-briefing-page__body { grid-template-columns: 296px minmax(0, 1040px); justify-content: center; }
 /* 窄窗口堆叠：必须在**基础两列规则之后**。同特异性下谁在后面谁生效，这段写在前面时两列恒成立、
-   这条媒体查询一直是死的（960 窗口实际还是两列）。抬到 1084px：296 轨道 + 20 间距 + 正文 720 才装得下。 */
+   这条媒体查询一直是死的（960 窗口实际还是两列）。抬到 1084px：296 轨道 + 20 间距 + 正文 720 才装得下。
+
+   **列改成 1fr 时必须同时改行**（用户 2026-12-01 真机：窄档下左栏整块消失）。基础规则里
+   `grid-template-rows: minmax(0, 1fr)` 是单行；三块落进一列后，正文与右栏按内容高先占满，
+   那一行就被挤成 0——期次列表整块被 `overflow: hidden` 裁掉，而页面根也滚不动，等于丢内容。
+   所以这里把行改成**按内容流**，行数与块数一致；页面根在该断点改为可滚动，不再靠裁切收场。 */
 @media (max-width: 1084px) {
-  .mi-daily-briefing-page { padding: 10px; }
-  .mi-daily-briefing-page__body { grid-template-columns: 1fr; gap: 10px; }
+  .mi-daily-briefing-page { padding: 10px; overflow-y: auto; }
+  .mi-daily-briefing-page__body { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
+  /* 堆叠后每块按自己的内容高排，卡片也跟着内容走；`min-height: 0` 让里面的滚动区不再参与挤压。 */
+  .mi-daily-briefing-page__body > * { min-height: 0; }
 }
 
 .mi-daily-briefing-page__loading-hint { max-width: 420px; margin: 4px 0 0; color: #5f686e; font-size: 11px; line-height: 1.5; text-align: center; }
