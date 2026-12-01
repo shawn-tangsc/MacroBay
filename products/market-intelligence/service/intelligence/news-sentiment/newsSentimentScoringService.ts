@@ -401,7 +401,7 @@ export function createNewsSentimentScoringService(deps: {
             timeZone: deps.notificationDelivery?.timeZone?.() ?? 'UTC',
             // 新鲜度跟评分自己的时钟走（注入时钟也从这里来），否则测试与 `--mi-clock-z` 都看不见。
             now: deps.now()
-          })
+          }, record.strength)
         }
         await Promise.resolve(
           alertOutlet?.onJudged({

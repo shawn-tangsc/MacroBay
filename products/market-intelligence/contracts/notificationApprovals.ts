@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-11-30' as const
+export const SIGNED_AT = '2026-12-01' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:35707835e23956682ac29e6bd828135fcfc2c7fdc18c5a632c6d932b393db802' as const
+export const SIGNATURE = 'sha256:2ffef73cee1b595999f5fcef6eadf9dda69af7022e754a8b29baab13f60ae11a' as const
 
 /**
  * 情报模块**签署过的批准值**（与「申请」分开的两份数据之一）。
@@ -68,6 +68,14 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 这条最该尊重；手机上那条由 `sentiment.alert` 负责，两条各只说一件事。
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
+  /**
+   * 强度恰为 3 的那一档（用户 2026-12-01 拍的分档，情报模块产品经理给的数字）：**只批中心**。
+   *
+   * 不批桌面：11-30 那天强度 3 有 88 条，桌面每条一弹把产品每日额度打满，手机推送被折叠；
+   * 不批手机：手机由 `sentiment.alert` 按读者门槛自己判，两条各只说一件事；
+   * 不穿免打扰：中心记录不是打扰。
+   */
+  'market-intelligence.news.item-arrived-center-only': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。

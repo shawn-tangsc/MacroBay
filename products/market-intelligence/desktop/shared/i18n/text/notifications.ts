@@ -185,6 +185,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: zh.arrival.title,
     [BODY(IDS.newsItemArrived)]: zh.arrival.body,
     [REASON(IDS.newsItemArrived)]: zh.arrival.reason,
+    // 强度恰为 3 的那一档（用户 2026-12-01 拍）：只留中心、不弹窗，所以理由句要说清「为什么只有一条记录」。
+    [TITLE(IDS.newsItemArrivedCenterOnly)]: zh.arrival.title,
+    [BODY(IDS.newsItemArrivedCenterOnly)]: zh.arrival.body,
+    [REASON(IDS.newsItemArrivedCenterOnly)]: '这条新闻判到中档：不弹窗，只在这里记一条。',
     // 分析额度那条正文里的线名：句子属于产品自己的分析线，平台文案表里不再寄存（v2.59）。
     'notification.analysis-line.market-intelligence.event': '行情变动分析',
     'notification.analysis-line.market-intelligence.calendar': '日历事件分析',
@@ -318,6 +322,10 @@ export const marketIntelligenceNotificationCopy: MarketIntelligenceNotificationC
     [TITLE(IDS.newsItemArrived)]: en.arrival.title,
     [BODY(IDS.newsItemArrived)]: en.arrival.body,
     [REASON(IDS.newsItemArrived)]: en.arrival.reason,
+    // The medium-strength tier (2026-12-01): centre record only, no popup — the reason says what it is.
+    [TITLE(IDS.newsItemArrivedCenterOnly)]: en.arrival.title,
+    [BODY(IDS.newsItemArrivedCenterOnly)]: en.arrival.body,
+    [REASON(IDS.newsItemArrivedCenterOnly)]: 'This story reached the medium tier: recorded here only, no popup.',
     // Line names used inside the analysis-quota sentence: they belong to this product's analysis lines,
     // so the platform copy table no longer carries them (v2.59).
     'notification.analysis-line.market-intelligence.event': 'market-move analysis',

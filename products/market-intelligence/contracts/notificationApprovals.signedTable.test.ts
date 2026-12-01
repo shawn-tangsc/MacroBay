@@ -46,6 +46,8 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
   'market-intelligence.sentiment.alert': { levels: ['channel'], bypassQuietHours: false },
   // 非低重要性舆情：**只桌面**（2026-11-18 用户定），且不穿免打扰。
   'market-intelligence.news.item-arrived': { levels: ['desktop'], bypassQuietHours: false },
+  // 强度恰为 3 的那一档（用户 2026-12-01 拍）：**只中心**——不弹桌面、不进手机、不穿免打扰。
+  'market-intelligence.news.item-arrived-center-only': { levels: ['center'], bypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { levels: ['center', 'channel'], bypassQuietHours: false },
   // 分析没跑成（2026-11-18 产品经理签署）：**只批中心**——不进桌面、不进手机、不穿免打扰。
   'market-intelligence.analysis.failed': { levels: ['center'], bypassQuietHours: false },

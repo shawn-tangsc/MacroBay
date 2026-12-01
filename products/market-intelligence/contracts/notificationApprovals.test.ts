@@ -85,6 +85,8 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.sentiment.alert',
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
+      // 强度恰为 3 的那一档（用户 2026-12-01 拍）：只批中心——桌面留给 ≥4，提示也不批。
+      'market-intelligence.news.item-arrived-center-only',
       'market-intelligence.analysis.conclusion',
       // 分析没跑成（2026-11-18）：只批中心——不进桌面、不进手机，提示那一格没有获批。
       'market-intelligence.analysis.failed',

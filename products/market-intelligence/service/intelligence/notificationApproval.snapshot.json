@@ -56,6 +56,14 @@
     "bypass": false,
     "channel": false
   },
+  "market-intelligence.news.item-arrived-center-only": {
+    "levels": [
+      "center"
+    ],
+    "group": null,
+    "bypass": false,
+    "channel": false
+  },
   "market-intelligence.sentiment.alert": {
     "levels": [
       "channel"

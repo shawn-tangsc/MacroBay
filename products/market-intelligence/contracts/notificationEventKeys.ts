@@ -125,6 +125,16 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS = Object.freeze({
    * 手机那条仍由 `sentiment.alert`（阈值）负责，两条各自只干一件事。
    */
   newsItemArrived: 'market-intelligence.news.item-arrived',
+  /**
+   * 同一件事的第二档（用户 2026-12-01 拍）：强度**恰为 3** 的新闻只写通知中心、不弹桌面。
+   *
+   * 为什么要另开一条事件：`requestedDisruptionLevels` 是**事件静态声明**，不能按每条改。
+   * 11-30 那天强度 3 有 88 条，桌面「每条一弹」把它们全弹了出来，把平台对
+   * `market-intelligence` 的每日额度打满，手机推送跟着被折叠——所以档位必须按强度分流，
+   * 而分流只能靠两条声明不同档位的事件。强度 ≥4 仍走 `newsItemArrived`（桌面），
+   * ≤2 维持 11-18 口径：不发、不进中心。
+   */
+  newsItemArrivedCenterOnly: 'market-intelligence.news.item-arrived-center-only',
   /** N12：信号唤起的那次分析出结论了（只在这一条路径发）。 */
   analysisConclusion: 'market-intelligence.analysis.conclusion',
   /**
