@@ -36,12 +36,6 @@ export type AnalysisConclusionNotice = Readonly<{
   moduleId?: string | null
   summary: string
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
-  /** 结论引用的事实 id；用了信号没带的就是"新信息"。 */
-  citedFactIds: readonly string[]
-  /** 触发这次运行的信号方向；读不出来就是 `undefined`。 */
-  triggerDirection?: 'bullish' | 'bearish'
-  /** 信号带的事实 id；读不出来就是空数组（此时只会算"没有新信息"）。 */
-  triggerFactIds?: readonly string[]
   occurredAt: string
 }>
 
@@ -77,15 +71,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       const timeZone = deps.timeZone()
       const dayCounts = bucketOf(now, timeZone)
       const sentToday = { byBucket: dayCounts.byBucket.get(notice.bucket) ?? 0, module: dayCounts.module }
-      const delivery = analysisConclusionPushesPhone({
-        // 信号键才谈"同向"；消息面/日历达门槛的运行没有信号可比，达门槛本身就该叫醒一次。
-        signalDriven: analysisTriggerSourcePolicy.signalTriggerKeyPattern.test(notice.triggerKey),
-        ...(notice.triggerDirection === undefined ? {} : { signalDirection: notice.triggerDirection }),
-        conclusionDirection: notice.conclusionDirection,
-        ...(notice.triggerFactIds === undefined ? {} : { signalFactIds: notice.triggerFactIds }),
-        citedFactIds: notice.citedFactIds,
-        sentToday
-      })
+      // 达门槛就全档提交；只有配额用尽才收窄到中心（2026-12-01 去掉「同向收窄」）。
+      const delivery = analysisConclusionPushesPhone({ sentToday })
       const centerOnly = delivery.centerOnly
       // 请求由**共用构造器**拼：手动发送那条也走它，两条路径只差去重分量与收窄。
       const request: NotificationSubmitRequest = {

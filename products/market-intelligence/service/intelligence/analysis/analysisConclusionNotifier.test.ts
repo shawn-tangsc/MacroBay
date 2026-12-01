@@ -21,9 +21,6 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
   cutoff: '2026-11-08T03:00:00.000Z',
   summary: '多头被清，价格跌到位后买盘回来了。',
   conclusionDirection: 'bullish' as const,
-  citedFactIds: ['mi-fact-oi', 'mi-fact-price'],
-  triggerDirection: 'bearish' as const,
-  triggerFactIds: ['mi-fact-oi'],
   occurredAt: '2026-11-08T03:10:00.000Z',
   ...overrides
 })
@@ -51,15 +48,14 @@ describe('the analysis conclusion submit', () => {
     expect(approvedLevels).toContain('channel')
   })
 
-  it('narrows to the centre when the conclusion agrees with the signal', async () => {
+  it('submits the full levels when the conclusion agrees with the signal', async () => {
+    // 2026-12-01 去掉「同向只进中心」：达门槛就全档提交（center + channel），手机要响。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
-    await send(notice({ conclusionDirection: 'bearish', citedFactIds: ['mi-fact-oi'] }))
-    const narrowed = narrowOf(submit.mock.calls[0]![0] as NotificationSubmitRequest)
-    expect(narrowed).toEqual(['center'])
-    // 批准表里本来有 `channel`（手机）；收窄值里没有它，所以这一条只落中心。
+    await send(notice({ conclusionDirection: 'bearish' }))
+    expect(narrowOf(submit.mock.calls[0]![0] as NotificationSubmitRequest)).toBeUndefined()
+    // 批准表里本来就有 `channel`（手机）：不收窄，它就在这次提交的档位里。
     expect(approvedLevels).toContain('channel')
-    expect(narrowed).not.toContain('channel')
   })
 
   it('titles the notification with the source that started the run', async () => {
@@ -89,7 +85,7 @@ describe('the analysis conclusion submit', () => {
     const send = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
     // 同一触发键第二条：收窄（只进中心），不是不发。
     await send(notice())
-    await send(notice({ runId: 'mi-ar-2', conclusionDirection: 'bearish', citedFactIds: ['mi-fact-oi'] }))
+    await send(notice({ runId: 'mi-ar-2', conclusionDirection: 'bearish' }))
     expect(submit).toHaveBeenCalledTimes(2)
     // 模块上限 30（4 → 30，2026-12-01）：第 31 条起也收窄，但依旧提交。
     // 每条换一个桶：同一触发键同一天只允许 1 条，否则第一条之后就全都只进中心了。
@@ -127,10 +123,7 @@ describe('the analysis conclusion submit', () => {
     // 改成「原因码 + 事件」之后，两条不同事件各推一次。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
-    const threshold = (bucket: string) => {
-      const { triggerDirection: _direction, triggerFactIds: _facts, ...base } = notice({ bucket, triggerKey: 'macro.actual.first-confirmed' })
-      return { ...base, conclusionDirection: 'bearish' as const }
-    }
+    const threshold = (bucket: string) => notice({ bucket, triggerKey: 'macro.actual.first-confirmed', conclusionDirection: 'bearish' })
     await send(threshold('severity-confirmed:mi-eg-news'))
     await send(threshold('severity-confirmed:mi-eg-macro'))
     expect(submit).toHaveBeenCalledTimes(2)
@@ -141,10 +134,7 @@ describe('the analysis conclusion submit', () => {
   it('still merges the same event triggered twice, and keeps the module cap', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
-    const threshold = (bucket: string) => {
-      const { triggerDirection: _direction, triggerFactIds: _facts, ...base } = notice({ bucket, triggerKey: 'macro.actual.first-confirmed' })
-      return { ...base, conclusionDirection: 'bearish' as const }
-    }
+    const threshold = (bucket: string) => notice({ bucket, triggerKey: 'macro.actual.first-confirmed', conclusionDirection: 'bearish' })
     await send(threshold('severity-confirmed:mi-eg-news'))
     await send(threshold('severity-confirmed:mi-eg-news'))
     // 同一条事件第二次：只进中心（不是不发）。

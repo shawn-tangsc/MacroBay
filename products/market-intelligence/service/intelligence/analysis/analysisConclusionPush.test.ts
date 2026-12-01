@@ -26,51 +26,22 @@ const basePhone = {
 }
 
 describe('who gets woken up', () => {
-  it('does not push the phone when the analysis agrees with the signal', () => {
-    const decision = analysisConclusionPushesPhone({ ...basePhone, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'] })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true, reason: 'same-direction' })
-  })
-
-  it('pushes a threshold-triggered run that had no signal to compare against', () => {
-    // 消息面达门槛的运行没有信号方向：没有"同向"可谈，达门槛本身就是新信息 → 该推手机。
-    const decision = analysisConclusionPushesPhone({
-      signalDriven: false, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: true, centerOnly: false })
-  })
-
-  it('pushes a threshold run that could not take a side', () => {
-    // 用户 2026-11-09：达门槛的运行即使结论是 undecided/mixed 也照推——达门槛本身就是新信息。
-    for (const direction of ['undecided', 'mixed'] as const) {
-      expect(analysisConclusionPushesPhone({
-        signalDriven: false, conclusionDirection: direction, citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 0, module: 0 }
-      })).toMatchObject({ phone: true, centerOnly: false })
-    }
-  })
-
-  it('still keeps a no-signal run quiet when the quota is used up', () => {
-    expect(analysisConclusionPushesPhone({
-      signalDriven: false, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 1, module: 1 }
-    })).toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-  })
-
-  it('pushes the phone when the conclusion goes the other way', () => {
-    expect(analysisConclusionPushesPhone(basePhone)).toMatchObject({ phone: true, centerOnly: false })
-  })
-
-  it('pushes the phone when the conclusion cites something the signal did not carry', () => {
-    const decision = analysisConclusionPushesPhone({ ...basePhone, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow', 'mi-fact-etf'] })
-    expect(decision).toMatchObject({ phone: true, centerOnly: false })
+  // 2026-12-01 用户口径：每一次发布都自动推手机。产品经理签字去掉了「同向只进中心」那一档；
+  // 剩下的收窄只有配额，且配额那条是防跑飞的闸，不是偏好。
+  it('pushes every threshold run to the phone, including one that agrees with the signal', () => {
+    // 同向（信号 bullish、结论也 bullish、没引用新事实）——旧写法在这里收窄到中心，手机不响。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 
   it('keeps the day and module caps: over the cap is centre only, never silence', () => {
-    // 同一触发键每天 1 条：第二条只进中心（不是不发）。
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 1, module: 1 } }))
+    // 同一个桶（原因码 + 事件）每天 1 条：第二条只进中心（不是不发）。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 1, module: 1 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
     // 模块每天 30 条：第 31 条起只进中心。
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 0, module: 30 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-module' })
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 0, module: 29 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 29 } }))
       .toMatchObject({ phone: true })
   })
 })
@@ -201,27 +172,17 @@ describe('the sentence', () => {
   })
 })
 
-describe('an unreadable signal widens nothing', () => {
-  it('does not treat "no known signal facts" as new information', () => {
-    // 空数组会让每一条引用都像新事实 → 每次都能叫醒手机；读不出来必须按"没有新信息"算。
-    const decision = analysisConclusionPushesPhone({
-      signalDirection: 'bearish',
-      conclusionDirection: 'bearish',
-      citedFactIds: ['mi-fact-flow', 'mi-fact-price'],
-      sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true, reason: 'same-direction' })
+describe('a signal run whose direction cannot be read still pushes', () => {
+  // 旧写法里这两条是「没有新信息 → 只进中心」。去掉同向收窄之后，它们与任何达门槛的运行一样推手机：
+  // 「读不出信号方向」是**我们没读到**，不是「这条不值得告诉他」。
+  it('pushes a run whose signal direction could not be read', () => {
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 
-  it('keeps a signal run centre-only when its rule has no registered direction', () => {
-    // 信号唤起、但规则方向没登记：没有证据说"反了"，不叫醒（这是信号那一档的旧口径）。
-    const decision = analysisConclusionPushesPhone({
-      signalDriven: true,
-      conclusionDirection: 'bullish',
-      citedFactIds: ['mi-fact-flow'],
-      sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true })
+  it('pushes a signal run whose rule has no registered direction', () => {
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 })
 

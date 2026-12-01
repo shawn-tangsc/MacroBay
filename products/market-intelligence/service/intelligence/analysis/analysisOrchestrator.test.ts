@@ -731,23 +731,21 @@ describe('analysisOrchestrator', () => {
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),
         structuredModelInvocation: { invoke } as never,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
-        notifyAnalysisConclusion,
-        readTriggerSignal: () => ({ direction: 'bearish' as const, factIds: ['fact-1'] })
+        notifyAnalysisConclusion
       })
 
       await orchestrator.run({ analysisRunId: 'mi-ar-1' })
 
       expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+      // 2026-12-01 去掉「同向收窄」之后，通知里不再需要信号方向与引用事实（判定只读配额）：
+      // notice 的原料就是结论句、方向、来源与去重分量。
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
         runId: 'mi-ar-1',
         triggerKey: 'signal.open-interest.oi-liquidation-proxy',
         bucket: 'signal:mi-eg-1',
         cutoff: asOf,
         conclusionDirection: 'range',
-        summary: '官方数据已发布，市场反应仍需观察。',
-        citedFactIds: ['fact-1'],
-        triggerDirection: 'bearish',
-        triggerFactIds: ['fact-1'],
+        summary: '官方数据已发布，市场反应仍需观察。'
       })
     })
 

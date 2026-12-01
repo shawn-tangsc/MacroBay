@@ -94,7 +94,6 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         cutoff: deps.snapshot.asOf,
         summary: paragraphs.summary,
         conclusionDirection: body.outlook.direction,
-        citedFactIds: summary.evidenceRefs,
         occurredAt: deps.now
       })
     } catch {

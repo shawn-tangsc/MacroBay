@@ -67,11 +67,6 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
       ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
     })) {
       try {
-        const trigger = deps.readTriggerSignal?.(run.triggerKey) ?? {}
-        const citedFactIds = Object.freeze([...new Set([
-          ...validated.knownFacts.map((claim) => claim.factId),
-          ...validated.marketReaction.flatMap((claim) => claim.factIds)
-        ])])
         await deps.notifyAnalysisConclusion({
           runId: run.id,
           triggerKey: run.triggerKey,
@@ -82,9 +77,6 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
           cutoff: deps.snapshot.asOf,
           summary: validated.conclusion.summary,
           conclusionDirection: validated.conclusion.direction,
-          citedFactIds,
-          ...(trigger.direction === undefined ? {} : { triggerDirection: trigger.direction }),
-          ...(trigger.factIds === undefined ? {} : { triggerFactIds: trigger.factIds }),
           occurredAt: deps.now
         })
       } catch {

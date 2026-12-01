@@ -302,34 +302,24 @@ function firstClause(text: string): string {
 }
 
 /**
- * 这一条要不要推手机。**同向不推**：方向相同且没有新事实 → 只进中心；
- * 反向、或结论引用了信号没带的事实 → 推手机。配额用尽也只进中心。
+ * 这一条要不要推手机。**达门槛就推**（用户 2026-12-01：每一次发布都要自动推手机）。
+ *
+ * 2026-12-01 之前这里有第二档「同向只进中心」：信号方向与结论方向相同、且结论没引用信号没带的
+ * 事实时，把这次提交收窄到 `center`。后果是市场状态与舆情这两条信号线在方向一致时手机永远不响
+ * ——和「每次都推」直接冲突，产品经理 2026-12-01 签字去掉。
+ *
+ * **配额收窄保留**：同一个桶每天 1 条、模块每天 30 条，用尽时仍然只进中心。那条不是偏好，
+ * 是防跑飞的闸：撞到上限说明某个模块的闸在跑飞，修闸、不许抬限。
  */
 export function analysisConclusionPushesPhone(input: Readonly<{
-  /** 读不出来就是 `undefined`：没有证据说"反了"，就不叫醒读者。 */
-  signalDirection?: 'bullish' | 'bearish'
-  /**
-   * 这次是不是信号唤起的。缺省按"有方向就算信号"推；调用方知道触发键时应显式给。
-   * 非信号的（消息面/日历达门槛）没有同向可言，达门槛本身就值得叫醒一次。
-   */
-  signalDriven?: boolean
-  conclusionDirection: AnalysisConclusionDirection
-  signalFactIds?: readonly string[]
-  citedFactIds: readonly string[]
   sentToday: Readonly<{ byBucket: number; module: number }>
-}>): Readonly<{ phone: boolean; centerOnly: boolean; reason?: 'same-direction' | 'quota-trigger-key' | 'quota-module' }> {
-  const directional = input.conclusionDirection === 'bullish' || input.conclusionDirection === 'bearish'
-  const opposing = directional && input.signalDirection !== undefined && input.conclusionDirection !== input.signalDirection
-  const newInformation = input.signalFactIds !== undefined && input.citedFactIds.some((id) => !input.signalFactIds!.includes(id))
-  const quotaHit = input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit
-    ? 'quota-trigger-key' as const
-    : input.sentToday.module >= analysisConclusionPushPolicy.moduleDailyLimit ? 'quota-module' as const : undefined
-  // 「同向只进中心」只对**信号唤起**的那次成立：没有信号就没有"同不同向"可谈，达门槛本身
-  // 就是新信息（2026-11-09：消息面达门槛的运行曾被这条按成只进中心，手机永远不响）。
-  const signalDriven = input.signalDriven ?? input.signalDirection !== undefined
-  const worthPhone = !signalDriven || opposing || newInformation
-  if (!worthPhone) return Object.freeze({ phone: false, centerOnly: true, reason: 'same-direction' })
-  if (quotaHit !== undefined) return Object.freeze({ phone: false, centerOnly: true, reason: quotaHit })
+}>): Readonly<{ phone: boolean; centerOnly: boolean; reason?: 'quota-trigger-key' | 'quota-module' }> {
+  if (input.sentToday.byBucket >= analysisConclusionPushPolicy.perBucketDailyLimit) {
+    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
+  }
+  if (input.sentToday.module >= analysisConclusionPushPolicy.moduleDailyLimit) {
+    return Object.freeze({ phone: false, centerOnly: true, reason: 'quota-module' })
+  }
   return Object.freeze({ phone: true, centerOnly: false })
 }
 
