@@ -1606,7 +1606,8 @@ describe('the defensive premium band', () => {
   })
 
   it('lays the content row out as three columns, with the conclusion spanning all of them', async () => {
-    const container = await renderBand(skewClient({ kind: 'steeper' }))
+    // 结论行按需显示（用户 2026-12-01），正常态它整块不在；跨全宽那条要取它真正存在的那一态来断。
+    const container = await renderBand(skewClient({ kind: 'unknown', reason: 'insufficient' }, 5))
     const card = container.querySelector('.mi-defensive-premium')!
     const children = [...card.children]
     const gauge = children.find(child => child.hasAttribute('data-sentiment-gauge') || child.querySelector('[data-sentiment-gauge]') !== null)!
@@ -1752,12 +1753,18 @@ describe('the defensive premium band', () => {
     expect(band.querySelector('.mi-defensive-premium__col-foot[data-half-foot="skew"] .mi-defensive-premium__headline-tail')?.textContent)
       .toContain(dashboardText.defensivePremium.skew.unit)
 
-    // 方向判不出来 = 没命中规则 = **整块结论都不渲染**（用户 2026-11-24），连「为什么没方向」那句
-    // 也不再出现在卡上：理由本来就在数据侧，卡面只承担能读出来的东西。
+    // 判不出方向时结论行才出现（用户 2026-12-01）：读数行不带方向词，原因由这一行说一次。
     expect(band.querySelector('[data-skew-direction]')).toBeNull()
-    expect(band.querySelector('[data-verdict]')).toBeNull()
-    for (const phrase of ['还不够 5 天', '偏斜数据停在', '偏斜读数不连续', '不判方向']) {
-      expect(band.textContent).not.toContain(phrase)
+    const verdict = band.querySelector('[data-verdict]')
+    expect(verdict?.textContent).toBe(
+      dashboardText.defensivePremium.verdict[reason].replace('{date}', '2026-08-04')
+    )
+    // 只说得出这一个原因：另外两句不许同时出现。
+    for (const other of ['insufficient', 'stale', 'discontinuous'] as const) {
+      if (other === reason) continue
+      expect(band.textContent).not.toContain(
+        dashboardText.defensivePremium.verdict[other].replace('{date}', '2026-08-04')
+      )
     }
   })
 
@@ -1772,9 +1779,11 @@ describe('the defensive premium band', () => {
       expect(band.querySelector('[data-half="skew"]')!.children).toHaveLength(2)
       expect(band.textContent).not.toContain('还差')
       expect(band.textContent).not.toContain('开始记录')
-      // 方向未知（读数不够）时卡上一个字的结论都没有——连「还不够 5 天」也不写。
-      expect(band.textContent).not.toContain('还不够 5 天')
-      expect(band.querySelector('[data-verdict]')).toBeNull()
+      // 原因只说一次（用户 2026-12-01）：读数不够时结论行出现，但同一句话在卡上只印一遍。
+      expect(band.querySelectorAll('[data-verdict]')).toHaveLength(1)
+      const reason = dashboardText.defensivePremium.verdict.insufficient
+      expect(band.querySelector('[data-verdict]')?.textContent).toBe(reason)
+      expect(band.textContent?.split(reason)).toHaveLength(2)
     }
   })
 
@@ -2051,19 +2060,56 @@ describe('the defensive premium band', () => {
     expect(series.data).toEqual([1.2, null, null, 1.5, null, null, 1.8])
   })
 
-  it('never lets the verdict contradict the reading row about the direction', async () => {
-    // 读数行给出方向（「走阔 · 近 5 天」）时，结论还得说「偏斜这半没有可用的方向」——两处口径分叉了
-    // （用户 2026-11-22 抓到的就是这张图）。判据取两处共同的来源：方向枚举 `direction.kind`。
+  it('shows the verdict row only when the skew direction cannot be called (user 2026-12-01)', async () => {
+    // 方向判得出来时这一行只是复述：档位词印在弧下方、走阔/收窄连窗口印在偏斜那行末尾。
+    // 用户 2026-12-01 拍定「需要的时候再显示，不需要就删掉」，所以正常态整块不渲染——
+    // 元素不在，分隔线与上距也就一起没有（样式挂在这个元素自己身上）。
     const known = await renderBand(skewClient({ kind: 'steeper' }, 5))
     const knownBand = known.querySelector('.mi-defensive-premium')!
     expect(knownBand.querySelector('[data-skew-direction="steeper"]')).not.toBeNull()
-    expect(knownBand.querySelector('[data-verdict]')?.textContent).toBe(dashboardText.defensivePremium.verdict.fear.steeper)
+    expect(knownBand.querySelector('[data-verdict]')).toBeNull()
 
-    // 方向未知时反过来也一样，而且更彻底（用户 2026-11-24）：读数行里没有方向词，结论块整块不出现。
+    // 有读数、判不出方向：这一行只回答「为什么暂不判方向」，且读数行不带方向词。
     const unknown = await renderBand(skewClient({ kind: 'unknown', reason: 'insufficient' }, 5))
     const unknownBand = unknown.querySelector('.mi-defensive-premium')!
     expect(unknownBand.querySelector('.mi-defensive-premium__col-foot .mi-defensive-premium__headline-tail [data-skew-direction]')).toBeNull()
-    expect(unknownBand.querySelector('[data-verdict]')).toBeNull()
+    expect(unknownBand.querySelector('[data-verdict]')?.textContent)
+      .toBe(dashboardText.defensivePremium.verdict.insufficient)
+  })
+
+  it.each([
+    ['insufficient', 'insufficient' as const],
+    ['stale', 'stale' as const],
+    ['discontinuous', 'discontinuous' as const]
+  ] as const)('says why the direction is missing: %s', async (_name, reason) => {
+    // 三句原因各说各的原因，不许抄成同一句；「停在 {date}」的日期取偏斜那行的源日标签。
+    const container = await renderBand(skewClient({ kind: 'unknown', reason }, 5))
+    const verdict = container.querySelector('[data-verdict]')
+    expect(verdict?.textContent).toBe(
+      dashboardText.defensivePremium.verdict[reason].replace('{date}', '2026-08-04')
+    )
+    for (const other of ['insufficient', 'stale', 'discontinuous'] as const) {
+      if (other === reason) continue
+      expect(verdict?.textContent).not.toBe(dashboardText.defensivePremium.verdict[other])
+    }
+  })
+
+  it('keeps "the skew half could not be read" out of the verdict row, in the half that owns it', async () => {
+    // 用户 2026-12-01：偏斜读不到的原因由那一半的行内状态句说，只有一处——结论行不重复。
+    for (const optionSkew of [
+      { state: 'unavailable' as const, failureCode: 'option-skew-collect-unavailable' as const, cause: 'connection-unavailable' as const },
+      { state: 'unavailable' as const, failureCode: 'option-skew-query-unavailable' as const },
+      { state: 'not-connected' as const }
+    ]) {
+      const client = { query: async (input: { asOf: string; timeZone: string }) => ({
+        asOf: input.asOf, windowDays: 30 as const, timeZone: input.timeZone,
+        fearGreed: { state: 'available' as const, score: 22, bucket: 'fear' as const, observedAt: '2026-08-04T00:00:00.000Z', latestDay: '2026-08-04', daysAgo: 1, stale: false, seriesStart: '2025-08-05', points: fgPoints(30) },
+        optionSkew
+      }) }
+      const container = await renderBand(client)
+      expect(container.querySelector('[data-verdict]')).toBeNull()
+      expect(container.querySelector('[data-half="skew"]')?.textContent).not.toBe('')
+    }
   })
 
   it('names the direction with the 5-day window, and leaves one action in the header when not connected', async () => {

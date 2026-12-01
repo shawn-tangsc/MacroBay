@@ -59,9 +59,6 @@ const REQUIRED_PATHS = [
   'skew.direction.steeper',
   'skew.direction.flatter',
   'skew.direction.flat',
-  'skew.direction.insufficient',
-  'skew.direction.stale',
-  'skew.direction.discontinuous',
   'history.remaining',
   'chart.fearGreedAria',
   'chart.skewAria',
@@ -72,31 +69,9 @@ const REQUIRED_PATHS = [
   'action.refresh',
   'action.enable',
   'action.viewSource',
-  'verdict.asOfSuffix',
-  'verdict.fear.steeper',
-  'verdict.fear.flatter',
-  'verdict.fear.flat',
-  'verdict.fear.skewMissing',
-  'verdict.greed.steeper',
-  'verdict.greed.flatter',
-  'verdict.greed.flat',
-  'verdict.greed.skewMissing',
-  'verdict.neutral.steeper',
-  'verdict.neutral.flatter',
-  'verdict.neutral.flat',
-  'verdict.neutral.skewMissing',
-  'verdict.fear.skewUnknown.insufficient',
-  'verdict.fear.skewUnknown.stale',
-  'verdict.fear.skewUnknown.discontinuous',
-  'verdict.greed.skewUnknown.insufficient',
-  'verdict.greed.skewUnknown.stale',
-  'verdict.greed.skewUnknown.discontinuous',
-  'verdict.neutral.skewUnknown.insufficient',
-  'verdict.neutral.skewUnknown.stale',
-  'verdict.neutral.skewUnknown.discontinuous',
-  'verdict.fgMissing.steeper',
-  'verdict.fgMissing.flatter',
-  'verdict.fgMissing.flat',
+  'verdict.insufficient',
+  'verdict.stale',
+  'verdict.discontinuous',
   'degraded.fearGreed',
   'degraded.skew'
 ] as const
@@ -194,8 +169,8 @@ describe('fear & greed + downside premium card copy', () => {
     const pick = (list: Leaf[], path: string): string => list.find((leaf) => leaf.path === path)?.value ?? ''
     expect(pick(zhLeaves, 'skew.direction.window')).toContain(`近 ${points} 天`)
     expect(pick(enLeaves, 'skew.direction.window')).toContain(`Last ${points} days`)
-    expect(pick(zhLeaves, 'skew.direction.insufficient')).toContain(`还不够 ${points} 天`)
-    expect(pick(enLeaves, 'skew.direction.insufficient')).toContain(`Fewer than ${points} days`)
+    expect(pick(zhLeaves, 'verdict.insufficient')).toContain(`还不够 ${points} 天`)
+    expect(pick(enLeaves, 'verdict.insufficient')).toContain(`Fewer than ${points} days`)
   })
 
   const valueOf = (locale: 'zh-CN' | 'en-US', path: string): string =>
@@ -295,27 +270,23 @@ describe('fear & greed + downside premium card copy', () => {
     }
   })
 
-  it('keeps one direction vocabulary: each direction slot word reappears in that direction\'s verdict lines', () => {
-    // 2026-11-22 用户口径（Chief 转）：一套词。方向位印「走阔/收窄/基本没动」（英 Widening/Narrowing/Little changed），
-    // 结论句必须用同一个词，不许方向位说 Steeper、结论句说 widening 各说一套。
-    // 判据断在值上：方向位的词必须原样出现在四个档位（含缺半句）的同方向结论里——改了一侧漏了另一侧就红。
-    for (const locale of ['zh-CN', 'en-US'] as const) {
-      const list = locale === 'zh-CN' ? zh : en
-      const pick = (path: string): string => list.find((leaf) => leaf.path === path)?.value ?? ''
-      const findings: string[] = []
-      for (const direction of ['steeper', 'flatter', 'flat'] as const) {
-        const slot = pick(`skew.direction.${direction}`)
-        expect(slot, `${locale}: skew.direction.${direction} missing`).not.toBe('')
-        for (const band of ['fear', 'greed', 'neutral', 'fgMissing'] as const) {
-          const line = pick(`verdict.${band}.${direction}`)
-          expect(line, `${locale}: verdict.${band}.${direction} missing`).not.toBe('')
-          if (!line.toLowerCase().includes(slot.toLowerCase())) {
-            findings.push(`${locale} verdict.${band}.${direction} 未用方向位的词「${slot}」`)
-          }
+  it('keeps one sentence per reason: the conclusion slot is not split by sentiment band any more', () => {
+    // 用户 2026-12-01：结论行只在「偏斜判不出方向」时出现，且同一个原因只有一句话。
+    // 旧结构按情绪档分了三份（verdict.fear/greed/neutral.skewUnknown.*）又各带一句复述，
+    // 那些键现在一个都不该在——加回来就等于又把档位词塞回这行。
+    const findings: string[] = []
+    for (const [locale, list] of [['zh-CN', zh], ['en-US', en]] as const) {
+      for (const leaf of list) {
+        if (/^verdict\.(fear|greed|neutral|fgMissing)(\.|$)/u.test(leaf.path)) {
+          findings.push(`${locale}: verdict.${leaf.path} 是分档结论，已按 2026-12-01 口径删除`)
         }
       }
-      expect(findings).toEqual([])
+      for (const reason of ['insufficient', 'stale', 'discontinuous'] as const) {
+        const line = list.find((leaf) => leaf.path === `verdict.${reason}`)?.value
+        expect(line, `${locale}: verdict.${reason} missing`).toBeTypeOf('string')
+      }
     }
+    expect(findings).toEqual([])
   })
 
   it('ties the merged "no direction yet" sentence to the same numbers and placeholders', () => {
@@ -323,29 +294,25 @@ describe('fear & greed + downside premium card copy', () => {
     // 「还不够 N 天」的 N 与 `direction.points` 同源；「停在 {date}」必须带占位、且日期不是时刻。
     const points = sentimentOptionsCardPolicy.direction.points
     for (const locale of ['zh-CN', 'en-US'] as const) {
+      // 这三句现在是整句（句首大写），所以比词不比分大小写——判的是那个数字跟判据同源。
       const daysWord = locale === 'zh-CN' ? `还不够 ${points} 天` : `fewer than ${points} days`
-      for (const band of ['fear', 'greed', 'neutral'] as const) {
-        expect(valueOf(locale, `verdict.${band}.skewUnknown.insufficient`), `${locale}:${band} 天数`)
-          .toContain(daysWord)
-        const stale = valueOf(locale, `verdict.${band}.skewUnknown.stale`)
-        expect(stale, `${locale}:${band} stale 需要 {date}`).toContain('{date}')
-        expect(stale, `${locale}:${band} stale 不许印时刻`).not.toContain('{time}')
-        expect(valueOf(locale, `verdict.${band}.skewUnknown.discontinuous`), `${locale}:${band}`).not.toBe('')
-      }
+      expect(valueOf(locale, 'verdict.insufficient').toLowerCase(), `${locale}: 天数`).toContain(daysWord.toLowerCase())
+      const stale = valueOf(locale, 'verdict.stale')
+      expect(stale, `${locale}: stale 需要 {date}`).toContain('{date}')
+      expect(stale, `${locale}: stale 不许印时刻`).not.toContain('{time}')
+      expect(valueOf(locale, 'verdict.discontinuous'), locale).not.toBe('')
     }
   })
 
   it('keeps direction words out of the direction-unknown sentences, the card-head popover and the degraded lines', () => {
-    // 方向位（DIRECTION_SLOT_PATHS）是 2026-11-22 起唯一允许出现方向词的 skew.direction.* 键；
-    // 同一层其余四条是「方向未知」的话，说了方向就等于硬凑结论。
-    // verdict.* 与缺半句（.fgMissing）本来就是结论槽、允许方向词，不在守卫名单里。
+    // 方向位（DIRECTION_SLOT_PATHS）是唯一允许出现方向词的地方（2026-11-22 定，2026-12-01 收窄）：
+    // 结论行现在只说「为什么暂不判方向」，再说走阔/收窄就成了没有判据的判断。
     const guarded = [...zh, ...en].filter(
       (leaf) =>
         (leaf.path.startsWith('skew.direction.') &&
           !(DIRECTION_SLOT_PATHS as readonly string[]).includes(leaf.path)) ||
         leaf.path === 'titleInfo' ||
-        leaf.path.endsWith('.skewMissing') ||
-        leaf.path.includes('.skewUnknown.') ||
+        leaf.path.startsWith('verdict.') ||
         leaf.path.startsWith('degraded.')
     )
     expect(guarded.length).toBeGreaterThan(0)

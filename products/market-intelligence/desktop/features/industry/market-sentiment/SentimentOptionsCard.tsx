@@ -224,9 +224,9 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           </div>
         </>}
 
-    {/* 结论块只在**命中规则**时出现（用户 2026-11-24）：数据不够、没命中规则就不渲染整块——
-        连上面那条分隔线与上距一起没有，卡高 214；有结论时 247。这是本卡唯一允许的两档高度。
-        所以加载中也不再放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
+    {/* 结论行按需显示（用户 2026-12-01）：方向判得出来时整块不渲染——连上面那条分隔线与上距
+        一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。这是本卡唯一允许的两档高度。
+        所以加载中也不放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
         卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
     {verdict && !wholeCardState
       ? <p className="mi-defensive-premium__verdict" data-verdict>{fillLabelParams(dataText(verdict.key), verdict.params ?? {})}</p>
@@ -282,18 +282,21 @@ function toGaugeState(section: SentimentOptionsCardResult['fearGreed'] | undefin
 }
 
 /**
- * 结论是一张查表结果，从不在这里拼句子。**只有命中规则时才有结果**（用户 2026-11-24）：
- * 情绪档已知、偏斜方向确实判出来（走阔 / 收窄 / 走平）——两条都成立才出一句组合判断。
+ * 结论行的唯一产物是「**为什么暂不判方向**」（用户 2026-12-01：需要才显示，不需要就删掉）。
  *
- * 情绪缺失、偏斜读不到 / 未接入 / 点数不够 / 偏旧 / 断档，一律返回 `undefined`，卡上连结论块
- * （含分隔线）都不渲染：那些情况本来就由各半自己的图位或格内状态说明，不许再补一句缺省话。
+ * - 方向判得出来（走阔 / 收窄 / 基本没动）→ 返回 `undefined`，整块连同分隔线与上距都不渲染。
+ *   那种句子只是复述：档位词印在弧下方，方向与窗口印在偏斜那行末尾，第三遍没有新信息。
+ * - 偏斜读不到 / 未接入 / 空 → 也返回 `undefined`：那几件事由偏斜半行内的状态句说，只有一处。
+ * - 偏斜**有读数、但判不出方向** → 返回那三句之一（不够 5 天 / 停在 {date} / 不连续）。
+ *
+ * 三句原因**不再按情绪档分三份**：同一个原因只有一句话，档位词不在这行重复。
  */
 export function verdictPath(result: SentimentOptionsCardResult): { key: string; params?: Readonly<Record<string, string>> } | undefined {
-  if (result.fearGreed.state !== 'available') return undefined
   if (result.optionSkew.state !== 'available') return undefined
-  const direction = result.optionSkew.direction.kind
-  if (direction === 'unknown') return undefined
-  const bucket = result.fearGreed.bucket
-  const side = bucket === 'extreme-fear' || bucket === 'fear' ? 'fear' : bucket === 'neutral' ? 'neutral' : 'greed'
-  return { key: `${TEXT_PREFIX}.verdict.${side}.${direction}` }
+  const direction = result.optionSkew.direction
+  if (direction.kind !== 'unknown') return undefined
+  // 「停在 {date}」的日期取偏斜那行同一个源日标签，不另算一次。
+  return direction.reason === 'stale'
+    ? { key: `${TEXT_PREFIX}.verdict.stale`, params: { date: result.optionSkew.latestDay } }
+    : { key: `${TEXT_PREFIX}.verdict.${direction.reason}` }
 }
