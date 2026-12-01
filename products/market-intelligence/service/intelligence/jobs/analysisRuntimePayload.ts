@@ -38,14 +38,30 @@ export function safeJson(value: string | undefined): Record<string, unknown> {
  * 条目的数据域：认得出就返回，认不出**不猜**。
  *
  * 以前这里兜底成 `sentiment`，再靠入口那条「消息面不自动分析」早退丢掉——市场状态、恐惧贪婪、
- * TVL 就这样从 11-18 起连账本都不写一行（#125）。入口早退已经删了，这个兜底也必须一起走：
- * 返回 `undefined`，调用方按「决定不了」处理，读者看到的是一次明确的拒绝，而不是一条消失的分析。
+ * TVL 就这样从 11-18 起连账本都不写一行（#125）。入口早退已经删了，这个兜底也必须一起走。
+ *
+ * **两张词表不是同一套**：情报侧 `dataDomain` 是 `IntelligenceDataDomain`
+ * （macro / crypto-market / asset-market / exchange / project），分析侧要的是 `AnalysisDomain`
+ * （macro / capital / sentiment / funding / cross-asset）。中间没有映射的那些（crypto-market 等）
+ * 不许硬塞进某个域：塞成 sentiment 就是 11-18 那次静默丢弃，塞成别的域会产出「看起来对」的错分析。
+ * 所以返回**带理由的拒绝**，由调用方说出「这条不按分析处理」——三种结局之外不再有第四种（#11）。
  */
-export function resolveDomain(value: unknown, sourceId: string): AnalysisChange['domain'] | undefined {
-  if (value === 'macro' || value === 'capital' || value === 'sentiment' || value === 'funding' || value === 'cross-asset') return value
-  if (sourceId.includes('funding')) return 'funding'
-  if (sourceId.includes('stablecoin') || sourceId.includes('router')) return 'capital'
-  return undefined
+export type ItemDomainResolution =
+  | Readonly<{ ok: true; domain: AnalysisChange['domain'] }>
+  | Readonly<{ ok: false; reasonCode: 'item-domain-unmapped'; dataDomain: string | undefined }>
+
+export function resolveItemDomain(value: unknown, sourceId: string): ItemDomainResolution {
+  if (value === 'macro' || value === 'capital' || value === 'sentiment' || value === 'funding' || value === 'cross-asset') {
+    return { ok: true, domain: value }
+  }
+  // 没有标签（或标签不是分析域）时，来源 id 是仅剩的可信事实：资金面与稳定币这两条按它兜。
+  if (sourceId.includes('funding')) return { ok: true, domain: 'funding' }
+  if (sourceId.includes('stablecoin') || sourceId.includes('router')) return { ok: true, domain: 'capital' }
+  return {
+    ok: false,
+    reasonCode: 'item-domain-unmapped',
+    dataDomain: typeof value === 'string' && value.length > 0 ? value : undefined
+  }
 }
 
 export function readCanonicalAsOf(value: unknown): string | undefined {

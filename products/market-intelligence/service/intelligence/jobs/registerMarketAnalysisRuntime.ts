@@ -394,8 +394,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       const existing = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
       if (existing) return existing
       const resolved = await resolveChange({ changeId: itemId })
-      const group = resolved ? groups.create(resolved.change) : undefined
-      if (group) repository.appendEventGroup(group)
+      // 只认「进分析」这一条；其余三条（不是条目 / 等判定 / 明确拒绝）都不建组——
+      // 拒绝那一条已经由解析器写在日志里，这里不再猜一次。
+      if (resolved.state !== 'change') return undefined
+      const group = groups.create(resolved.change)
+      repository.appendEventGroup(group)
       return group
     },
     enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
@@ -404,7 +407,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled, ...(modelWiring ? modelWiring.request : { hasModel: async () => false }),
       createGroup: async itemId => {
         const resolved = await resolveChange({ changeId: itemId })
-        if (!resolved) throw new Error('analysis-not-eligible')
+        // 读者点「立即分析」：认不出域与找不到条目都给同一句口径（「这条内容不满足分析条件」），
+        // 但拒绝那条在日志里带着理由码，能查得到是哪种。
+        if (resolved.state !== 'change') throw new Error('analysis-not-eligible')
         const group = groups.create(resolved.change)
         repository.appendEventGroup(group)
         return group
