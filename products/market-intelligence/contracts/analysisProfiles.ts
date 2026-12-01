@@ -18,6 +18,9 @@
 /** 分析对象三档：结论落在哪里。事件档与叙事档允许「这次对加密资产没有直接传导」。 */
 export type AnalysisProfileObject = 'coin' | 'event' | 'narrative'
 
+import { triggerOriginOf } from './analysisTriggerOrigin'
+import type { ModuleSignalModuleId } from './moduleSignal'
+
 export type AnalysisProfile = Readonly<{
   /** `<文件基名>@<版本>`：版本随文本走，改文本必须改这里。 */
   id: string
@@ -133,22 +136,21 @@ export function listAnalysisProfiles(): readonly AnalysisProfile[] {
  */
 export function resolveAnalysisProfileForTrigger(
   triggerKey: string | undefined,
-  texts: Readonly<Record<string, string>>
+  texts: Readonly<Record<string, string>>,
+  moduleId?: ModuleSignalModuleId | null
 ): Readonly<{ id: string; text: string }> | undefined {
   if (triggerKey === undefined) return undefined
   const key = triggerKey.trim()
   if (key.length === 0) return undefined
-  const signal = /^signal\.([a-z0-9]+(?:-[a-z0-9]+)*)\.[a-z0-9]+(?:-[a-z0-9]+)*$/u.exec(key)
-  const category = signal !== null
-    ? undefined
-    : /^schedule\.[a-z]+\.open$/u.test(key)
-      ? 'scheduledOpen'
-      : key.startsWith('manual.') || key === 'news.manual'
-        ? 'readerRerun'
-        : undefined
-  const profile = signal !== null
-    ? (analysisProfilesByModuleId as Readonly<Record<string, AnalysisProfile | undefined>>)[signal[1]!]
-    : analysisProfileForRun(category === undefined ? {} : { category })
+  // 键族判据只在 `triggerOriginOf` 一处（架构师 2026-12-01）：这里不再自己跑三套正则。
+  // 路由仍按模块 id（不是分类档）：一个分类档可能含两条腿，用分类档取导读就得塞第二套键。
+  const origin = triggerOriginOf({ triggerKey: key, moduleId: moduleId ?? null })
+  const moduleProfile = origin?.kind === 'signal' && moduleId !== undefined && moduleId !== null
+    ? (analysisProfilesByModuleId as Readonly<Record<string, AnalysisProfile | undefined>>)[moduleId]
+    : undefined
+  const profile = moduleProfile ?? analysisProfileForRun(
+    origin === undefined || origin.category === 'unknown' ? {} : { category: origin.category }
+  )
   if (profile === undefined) return undefined
   const text = texts[profile.file]
   if (text === undefined || text.trim().length === 0) throw new Error('analysis-profile-text-missing')

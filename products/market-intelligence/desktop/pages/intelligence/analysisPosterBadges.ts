@@ -2,7 +2,8 @@ import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 
 // 徽记色的唯一一处定义：这张表的 colorToken 全部落在这个文件里，组件里零色值。
 import './analysisPosterBadges.css'
-import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
+import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 
 /**
  * 时间轴的徽记：**一条来源一枚生肖**（用户 2026-11-30 定，对应关系即契约，加模块才动）。
@@ -107,7 +108,11 @@ export type AnalysisPosterBadgeForRun = Readonly<{
 export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | null; triggerKey?: string }>): AnalysisPosterBadgeForRun | undefined {
   const { moduleId, triggerKey } = input
   if (moduleId === undefined && triggerKey === undefined) return undefined
-  const category = triggerOriginOf(triggerKey)?.category ?? 'unknown'
+  // 分类只看运行行的 `moduleId`（契约里那一处判据），不看键里的模块段。
+  const category = triggerOriginOf({
+    triggerKey,
+    moduleId: (moduleId ?? null) as ModuleSignalModuleId | null
+  })?.category ?? 'unknown'
   const badge = typeof moduleId === 'string' && moduleId.length > 0
     ? analysisPosterBadgeFor({ moduleId })
     // 日历刷新是**这一个键**（不是 `calendar.*` 前缀，那是删掉的猜测）：它确实由日历刷新引起，

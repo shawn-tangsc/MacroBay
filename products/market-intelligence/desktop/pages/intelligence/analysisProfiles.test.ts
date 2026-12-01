@@ -6,7 +6,7 @@ import {
   resolveAnalysisProfileForTrigger
 } from '../../../contracts/analysisProfiles'
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
-import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
+import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 
 /**
  * 分类档 → 导读 profile：**一张表、一个键集合**。
@@ -47,10 +47,14 @@ describe('trigger category → analysis profile', () => {
 
   it('agrees with the classifier: every category it can produce is mapped or unknown', () => {
     // 取几个真实键走一遍分类器，保证两边的词汇没有走散。
-    const keys = ['schedule.asia.open', 'manual.refresh', 'signal.market-state.move', 'signal.news-sentiment.strong-story',
-      'signal.etf-flows.etf-flow-anomaly', 'signal.macro-calendar.macro-surprise', 'signal.ust-rates.curve']
-    for (const key of keys) {
-      const origin = triggerOriginOf(key)
+    const keys: readonly (readonly [string, string | null])[] = [
+      ['schedule.asia.open', null], ['manual.refresh', null],
+      ['signal.market-state.move', 'market-state'], ['signal.news-sentiment.strong-story', 'news-sentiment'],
+      ['signal.etf-flows.etf-flow-anomaly', 'etf-flows'], ['signal.macro-calendar.macro-surprise', 'macro-calendar'],
+      ['signal.ust-rates.curve', 'ust-rates']
+    ]
+    for (const [key, moduleId] of keys) {
+      const origin = triggerOriginOf({ triggerKey: key, moduleId: moduleId as never })
       expect(origin, key).toBeDefined()
       const category = origin!.category
       if (category === 'unknown') continue
@@ -97,10 +101,10 @@ describe('resolve the profile for one run', () => {
   const texts = { '01-market-state.md': '市场状态正文', '08-macro-calendar.md': '日历正文', '09-session-open.md': '盘口正文', '10-manual-rerun.md': '重跑正文' }
 
   it('takes the module id segment for a module signal', () => {
-    expect(resolveAnalysisProfileForTrigger('signal.market-state.move', texts)).toEqual({ id: '01-market-state@1', text: '市场状态正文' })
+    expect(resolveAnalysisProfileForTrigger('signal.market-state.move', texts, 'market-state')).toEqual({ id: '01-market-state@1', text: '市场状态正文' })
     // ETF 净流与稳定币在读者眼里同在「资金面」标签下，但导读按模块 id 分开——
     // 这里正文缺失，正好证明它走的是 05 而不是 04：装配错就抛，不会串到别一节。
-    expect(() => resolveAnalysisProfileForTrigger('signal.etf-flows.etf-flow-anomaly', texts)).toThrow('analysis-profile-text-missing')
+    expect(() => resolveAnalysisProfileForTrigger('signal.etf-flows.etf-flow-anomaly', texts, 'etf-flows')).toThrow('analysis-profile-text-missing')
   })
 
   it('takes the trigger form for the two non-module triggers', () => {
@@ -118,7 +122,7 @@ describe('resolve the profile for one run', () => {
 
   it('throws when the route named a profile whose text is missing', () => {
     // 装配错：宁可红一次，不静默降级成没有导读的结论。
-    expect(() => resolveAnalysisProfileForTrigger('signal.market-state.move', {})).toThrow('analysis-profile-text-missing')
+    expect(() => resolveAnalysisProfileForTrigger('signal.market-state.move', {}, 'market-state')).toThrow('analysis-profile-text-missing')
   })
 })
 

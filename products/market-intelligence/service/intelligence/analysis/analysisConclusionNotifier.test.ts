@@ -62,6 +62,27 @@ describe('the analysis conclusion submit', () => {
     expect(narrowed).not.toContain('channel')
   })
 
+  it('titles the notification with the source that started the run', async () => {
+    // 用户 2026-12-01：手机上分不清这条是哪条线叫他看的。标题按运行自己的 `moduleId` 与键取。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    const cases: readonly (readonly [Record<string, unknown>, string, string])[] = [
+      // 定时盘口：键就是来源，不需要模块。
+      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '定时盘口', 'Session open'],
+      // 模块信号：分类只看运行行的 moduleId。
+      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '市场状态', 'Market state'],
+      // 历史行没有 moduleId：认不出就写「来源未知」，不按键反推。
+      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: null, bucket: 'market-state-sharp-move:mi-eg-2' }, '来源未知', 'Unknown source']
+    ]
+    for (const [overrides, zh, en] of cases) {
+      submit.mockClear()
+      await send(notice(overrides as never))
+      const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
+      expect(rendered['zh-CN']?.title, zh).toBe(zh)
+      expect(rendered['en-US']?.title, en).toBe(en)
+    }
+  })
+
   it('narrows once the day or module cap is reached, but still submits', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const now = () => '2026-11-08T03:10:00.000Z'
@@ -90,9 +111,9 @@ describe('the analysis conclusion submit', () => {
     // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
     expect(rendered['zh-CN']?.body).toContain(' · 偏多')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
-    // 标题这一档不在本笔改动里（来源名判据由架构师另定）。
-    expect(rendered['zh-CN']?.title).toBe('分析结论')
-    expect(rendered['en-US']?.title).toBe('Analysis conclusion')
+    // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
+    expect(rendered['zh-CN']?.title).toBe('来源未知')
+    expect(rendered['en-US']?.title).toBe('Unknown source')
   })
 
   it('never lets a failed submission break the run', async () => {

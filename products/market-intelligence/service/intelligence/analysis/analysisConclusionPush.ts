@@ -1,6 +1,7 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
+import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
 
 /**
@@ -49,9 +50,29 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
    */
+  /**
+   * 标题：**按这次运行的来源取**（用户 2026-12-01：手机上分不清这条是哪条线叫他看的）。
+   * 十一档与 `productText.triggerOrigin.category` **同字**——服务层拿不到渲染层 i18n，照 `renderedCopy`
+   * 的现成做法留一份同字副本，`analysisTriggerOriginCopy.test.ts` 逐条对齐，任一侧改了没跟上就红。
+   * 认不出写「来源未知」，不猜。
+   */
   renderedCopy: Object.freeze({
-    'zh-CN': { title: '分析结论', reason: '你订阅了信号触发的分析结论提醒。' },
-    'en-US': { title: 'Analysis conclusion', reason: 'You subscribed to signal-triggered analysis conclusions.' }
+    'zh-CN': {
+      titleByCategory: Object.freeze({
+        marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
+        funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布',
+        scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
+      }) as Readonly<Record<TriggerOriginCategory, string>>,
+      reason: '你订阅了信号触发的分析结论提醒。'
+    },
+    'en-US': {
+      titleByCategory: Object.freeze({
+        marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed',
+        funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release',
+        scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
+      }) as Readonly<Record<TriggerOriginCategory, string>>,
+      reason: 'You subscribed to signal-triggered analysis conclusions.'
+    }
   }),
   /**
    * 正文末尾的方向词，**中文与英文各一份**。
@@ -259,6 +280,16 @@ export function directionTerm(direction: AnalysisConclusionDirection, language: 
   return terms[direction] ?? terms.undecided
 }
 
+/** 一条渲染后的文案：标题按来源分类取，正文照旧。 */
+function renderedCopyFor(
+  language: AnalysisPushLanguage,
+  category: TriggerOriginCategory,
+  body: string
+): Readonly<{ title: string; reason: string; body: string }> {
+  const copy = analysisConclusionPushPolicy.renderedCopy[language]
+  return { title: copy.titleByCategory[category], reason: copy.reason, body }
+}
+
 function containsCjk(text: string): boolean {
   return /[\u3400-\u9fff]/.test(text)
 }
@@ -316,6 +347,11 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   summary: string
   /** 这次结论自己的方向（`conclusion.direction`）：正文末尾那个词由它决定。 */
   direction: AnalysisConclusionDirection
+  /**
+   * 这次运行的来源分类（`triggerOriginOf` 的结果）。标题按它取；缺省与认不出都落 `unknown`
+   * ——「来源未知」是一个诚实的答案，「猜一个」不是。
+   */
+  originCategory?: TriggerOriginCategory
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
   triggerKey: string
   /** 去重键 `analysis:{triggerKey}:{cutoff}` 的第二个分量；手动发送是 `${截止时刻}:${点击时刻}`。 */
@@ -328,8 +364,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': { ...analysisConclusionPushPolicy.renderedCopy['zh-CN'], body: body.text },
-      'en-US': { ...analysisConclusionPushPolicy.renderedCopy['en-US'], body: body.text }
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', body.text),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', body.text)
     },
     actions: [],
     occurredAt: input.occurredAt

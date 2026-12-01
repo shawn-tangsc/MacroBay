@@ -2,6 +2,7 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 import {
   analysisConclusionPushesPhone,
   buildAnalysisConclusionRequest,
@@ -28,6 +29,11 @@ export type AnalysisConclusionNotice = Readonly<{
    * 所以不同事件各算一次、同一条事件重复触发仍被合并。
    */
   bucket: string
+  /**
+   * 运行行自己的模块 id（`AnalysisRun.moduleId`）。标题的来源分类只看它；
+   * 历史行为 null，标题落「来源未知」——不按键里那段反推。
+   */
+  moduleId?: string | null
   summary: string
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
   /** 结论引用的事实 id；用了信号没带的就是"新信息"。 */
@@ -88,6 +94,11 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
           direction: notice.conclusionDirection,
+          // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。
+          originCategory: triggerOriginOf({
+            triggerKey: notice.triggerKey,
+            moduleId: (notice.moduleId ?? null) as never
+          })?.category,
           // 真实触发键：与事件声明里的 `{triggerKey}` 同名，去重键才展得开。
           triggerKey: notice.triggerKey,
           cutoff: notice.cutoff,

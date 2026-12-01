@@ -77,6 +77,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
           triggerKey: run.triggerKey,
           // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
           bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
+          // 标题的来源分类只看运行行的 moduleId（历史行为 null → 「来源未知」）。
+          moduleId: run.moduleId ?? null,
           cutoff: deps.snapshot.asOf,
           summary: validated.conclusion.summary,
           conclusionDirection: validated.conclusion.direction,

@@ -101,10 +101,11 @@ describe('analysis poster badges', () => {
     })
 
     it('keeps a historical signal run on the ox even though its key names a module', () => {
-      // 那批运行行当年没记模块；从键里反推就是把删掉的猜测装回去。分类照旧认得出来，徽记不猜。
+      // 那批运行行当年没记模块；从键里反推就是把删掉的猜测装回去。
+      // 2026-12-01 起分类也只看 `moduleId`：signal 键 + moduleId 为空 → 来源未知（徽记牛、标签也未知）。
       const historical = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'signal.market-state.sharp-move' })
       expect(historical?.badge.emoji).toBe('🐮')
-      expect(historical?.category).toBe('marketStatus')
+      expect(historical?.category).toBe('unknown')
     })
 
     it('never reads the module out of the trigger key', () => {

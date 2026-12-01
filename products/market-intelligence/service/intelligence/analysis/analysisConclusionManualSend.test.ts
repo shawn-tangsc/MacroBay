@@ -78,6 +78,24 @@ describe('sending one conclusion to the channel', () => {
     expect((request.rendered as Record<string, { body: string }>)['zh-CN']!.body).toBe('多头被清，价格跌到位后买盘回来了。 · 偏空')
   })
 
+  it('titles the push with the conclusion\'s own source, never with "reader re-run"', async () => {
+    // 读者点的是「把这份东西发出去」，不是「这条分析因为我才跑了」：标题必须写这条运行自己的来源。
+    const cases: readonly (readonly [Partial<AnalysisRun>, string, string])[] = [
+      [{ triggerKey: 'schedule.us.open' }, '定时盘口', 'Session open'],
+      [{ triggerKey: 'signal.market-state.range-break', moduleId: 'market-state' }, '市场状态', 'Market state'],
+      // 历史行没有 moduleId：认不出就是「来源未知」，不拿「读者重跑」顶上。
+      [{ triggerKey: 'signal.market-state.range-break', moduleId: null }, '来源未知', 'Unknown source']
+    ]
+    for (const [overrides, zh, en] of cases) {
+      const { send, submit } = harness({ run: run(overrides) })
+      await send({ analysisRunId: 'mi-ar-1' })
+      const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
+      expect(rendered['zh-CN']?.title, zh).toBe(zh)
+      expect(rendered['en-US']?.title, en).toBe(en)
+      expect(rendered['zh-CN']?.title).not.toBe('读者重跑')
+    }
+  })
+
   it('hands every per-channel result back to the reader, not just the aggregate state', async () => {
     // 多通道：一条消息发到所有通道，每条各记一份结果；界面上的「几条收到」数的是这些行。
     const outcome: NotificationSubmitOutcome = {

@@ -14,7 +14,7 @@ import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPrese
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
-import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from './analysisTriggerOrigin'
+import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
@@ -154,7 +154,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
    *
    * 旧记录没有这个字段：不标注、不猜、不写「语言未知」——那就是噪声。语言一致时也不标注。
    */
-  const triggerOrigin = triggerOriginOf(detail.run.triggerKey)
+  // 分类只看运行行自己的 `moduleId`：历史行没有它，就是「来源未知」，不按键反推。
+  const triggerOrigin = triggerOriginOf({ triggerKey: detail.run.triggerKey, moduleId: detail.run.moduleId ?? null })
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
    *

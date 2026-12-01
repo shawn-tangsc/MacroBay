@@ -4,6 +4,7 @@ import type { NotificationSubmitDelivery } from '@platform/notifications/contrac
 import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
+import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 
 /**
  * 读者在抽屉里点「发送到频道」：把**眼前那条结论**按自动推送**同一条路**再发一次。
@@ -92,6 +93,12 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
         summary: conclusion.summary,
         // 手动发送的正文用的是**这条结论自己的方向**（不是「读者重跑」）：标题那种来源名是另一件事。
         direction: conclusion.direction,
+        // 标题写**这条结论自己的来源**（定时盘口 / 市场状态…），不是「读者重跑」：读者点的是
+        // 「把这份东西发出去」，不是「这条分析因为读者才跑了」。依据是运行行两列，与去重键分开算。
+        originCategory: triggerOriginOf({
+          triggerKey: run.triggerKey,
+          moduleId: (run.moduleId ?? null) as never
+        })?.category,
         triggerKey: `manual:${run.eventGroupId}`,
         // 点击时刻进第二个分量：同一条结论点两次是两条键，不会合并成一条，也不占真实事件的键。
         cutoff: `${cutoff}:${clickAt}`,

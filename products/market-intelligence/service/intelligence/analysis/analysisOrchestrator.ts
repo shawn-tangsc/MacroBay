@@ -253,7 +253,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     const line = lineFor(runRecord.analysisKind)
     // 导读按这次的触发键解析：模块信号取模块 id 段，定时盘口与读者重跑取触发方式；
     // 认不出就按共用骨架跑（不传），装配错（给了档却没有正文）在这里抛，不静默降级。
-    const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts)
+    // 路由也需要运行行自己的 `moduleId`：signal 键的分类只看它（不再从键里解析模块段）。
+    const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts, runRecord.moduleId ?? null)
     // 舆情档的触发锚点：三种结果分开（取到 / 没有锚点 / 读不到），读不到按运行失败的具名原因处理。
     const anchorResolution = resolveAnalysisNewsAnchor(deps.repository, runRecord)
     if (anchorResolution.state === 'unreadable') {
