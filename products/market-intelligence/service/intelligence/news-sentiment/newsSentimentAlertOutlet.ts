@@ -4,16 +4,40 @@ import { decideAlert, selectBaselineCandidates } from './newsSentimentAlertGate'
 import type { NewsPushLedgerStore } from './newsPushLedgerStore'
 
 /**
- * 推送出口：**判定点**。它只做三件事——读水位、过三闸、把「推过的」记进账本。
+ * 推送出口：**判定点**。它只做三件事——读水位、过三闸、把「打算推 / 推到了 / 没推出去」记进账本。
  *
- * 真正的发送由调用方注入的 `submit` 完成（平台的通知提交按批准表 N10 走），这样这个模块不需要
- * 认识通知运行时，用例也不需要起一个运行时。顺序是「先记账、再提交」：宁可漏发一条，也不要在
- * 提交成功之后崩掉而账本里没有它——那会让同一条在下一轮重评后再推一次。
+ * 真正的发送由调用方注入的 `deliver` 完成（平台的通知提交按批准表 N10 走），这样这个模块不需要
+ * 认识通知运行时，用例也不需要起一个运行时。
+ *
+ * **两段式记账**（2026-12-01 事故后改）：投递前写 `pending`，投递之后按回执改成 `pushed` 或
+ * `failed`（带原因码）。以前是「投递前就写 pushed」，提交静默失败时账本说推了、读者什么都没收到，
+ * 重启也不补推——账本记的是**意图**，不是结果。
+ *
+ * 三种失败都要落地，不许悄悄当成推过：
+ * - `deliver` 抛异常 → 记 `failed`，异常继续抛（调用方的 catch 照旧，行为不变）；
+ * - `deliver` 返回 `{ok:false, reasonCode}` → 记 `failed`，返回 `{outcome:'failed'}`；
+ * - 进程中途崩掉，只剩 `pending` → 超过时限由 `has()` 当「未知」放行重试（不是已推，也不是没推）。
  */
 /**
  * 真正把一条告警交出去的那一步。**不叫 `submit`**：平台的生产者门禁把 `submit(` 当通知提交点扫，
  * 而这里交的是产品自己的出口（平台提交在装配那一层做），命名撞上会让门禁把它记成「解析不了的提交点」。
  */
+/**
+ * 投出去的结果：**回执**。三种去向，与平台提交的 `kind` 同词，不另立说法：
+ *
+ * - `accepted`：拿到受理回执——读者该收到这一条；
+ * - `failed`：明确没发出去（被拒 / 正文不齐），原因码落进账本，**放行重试**；
+ * - `handed-off`：平台已接管（合并 / 折叠 / 让渡），**不重试、也不算读者收到了这一条**。
+ *
+ * 老调用方可以返回 `void`：没有回执就按 `accepted` 算（行为与以前一致）。
+ */
+export type NewsSentimentAlertDelivery =
+  | { kind: 'accepted' }
+  | { kind: 'failed'; reasonCode: string }
+  | { kind: 'handed-off'; reasonCode: string }
+
+export type NewsSentimentAlertDeliverResult = NewsSentimentAlertDelivery | void
+
 export type NewsSentimentAlertDeliver = (input: {
   itemId: string
   storyKey: string
@@ -25,10 +49,14 @@ export type NewsSentimentAlertDeliver = (input: {
   /** 公开可访问的原文地址：缺它就不提交，也不产出动作。 */
   url?: string
   publishedAt: string
-}) => Promise<void> | void
+}) => Promise<NewsSentimentAlertDeliverResult | void> | NewsSentimentAlertDeliverResult | void
 
 export function createNewsSentimentAlertOutlet(deps: {
-  ledger: Pick<NewsPushLedgerStore, 'has' | 'markPushed' | 'readWatermark'>
+  /**
+   * 账本的三个面：闸门（`has`）、两段记账（`markPending` → `markDelivered` / `markFailed`）与水位。
+   * **不收 `markPushed`**：那是「没有回执也当推过」的老写法，正是这次事故的形状。
+   */
+  ledger: Pick<NewsPushLedgerStore, 'has' | 'markPending' | 'markDelivered' | 'markFailed' | 'markHandedOff' | 'readWatermark'>
   deliver: NewsSentimentAlertDeliver
   now: () => string
   /** 读者设的强度门槛；缺省「中」——与今天的推送行为一致。 */
@@ -44,7 +72,12 @@ export function createNewsSentimentAlertOutlet(deps: {
         NewsSentimentRecord,
         'itemId' | 'engine' | 'strength' | 'storyKey' | 'publishedAt'
       > & { headline: string; sourceName?: string; url?: string }
-    ): Promise<{ outcome: 'pushed'; tier: NewsSentimentTier } | { outcome: 'skipped'; reason: string }> {
+    ): Promise<
+      | { outcome: 'pushed'; tier: NewsSentimentTier }
+      | { outcome: 'handed-off'; reason: string; tier: NewsSentimentTier }
+      | { outcome: 'skipped'; reason: string }
+      | { outcome: 'failed'; reason: string }
+    > {
       const watermark = deps.ledger.readWatermark()
       // 开关默认关：没有水位就是「读者还没按过」，一条都不推——这是默认值，不是错误状态。
       if (!watermark) return { outcome: 'skipped', reason: 'outlet-disabled' }
@@ -56,29 +89,70 @@ export function createNewsSentimentAlertOutlet(deps: {
         publishedAt: record.publishedAt,
         enabledAt: watermark,
         now: deps.now(),
-        alreadyPushed: deps.ledger.has(record.itemId)
+        alreadyPushed: deps.ledger.has(record.itemId, deps.now())
       })
       if (!decision.push) return { outcome: 'skipped', reason: decision.reason }
       const storyKey = record.storyKey!
-      // 先记账：提交失败时这条不再重推（宁可漏一条，也不重复打扰）。
-      deps.ledger.markPushed({
+      const eventTypeId = 'market-intelligence.sentiment.alert'
+      // 第一段：**打算推**。这一笔不构成「推过了」，它只说明有一条在途。
+      deps.ledger.markPending({
         itemId: record.itemId,
         storyKey,
-        eventTypeId: 'market-intelligence.sentiment.alert',
+        eventTypeId,
         pushedAt: deps.now()
       })
-      await deps.deliver({
-        itemId: record.itemId,
-        storyKey,
-        strength: decision.tier,
-        headline: record.headline,
-        ...(record.sourceName ? { sourceName: record.sourceName } : {}),
-        ...(record.url ? { url: record.url } : {}),
-        publishedAt: record.publishedAt
-      })
+      let delivery: NewsSentimentAlertDelivery = { kind: 'accepted' }
+      try {
+        const receipt = await deps.deliver({
+          itemId: record.itemId,
+          storyKey,
+          strength: decision.tier,
+          headline: record.headline,
+          ...(record.sourceName ? { sourceName: record.sourceName } : {}),
+          ...(record.url ? { url: record.url } : {}),
+          publishedAt: record.publishedAt
+        })
+        // 老调用方返回 `void`：没有回执就按「交出去了」算（行为与以前一致）。
+        if (receipt !== undefined) delivery = receipt
+      } catch (error) {
+        // 第二段之前的失败也要留账：记 failed 再原样抛，调用方的 catch 与以前一样。
+        deps.ledger.markFailed({
+          itemId: record.itemId,
+          storyKey,
+          eventTypeId,
+          at: deps.now(),
+          reasonCode: reasonCodeOfError(error)
+        })
+        throw error
+      }
+      // 第二段：回执 → 账本。**这一处是唯一映射点**（`ledgerWriteOf`），装配层不再判一次。
+      const write = ledgerWriteOf(delivery)
+      if (write.status === 'handed-off') {
+        deps.ledger.markHandedOff({ itemId: record.itemId, storyKey, eventTypeId, at: deps.now(), reasonCode: write.reasonCode })
+        return { outcome: 'handed-off', reason: write.reasonCode, tier: decision.tier }
+      }
+      if (write.status === 'failed') {
+        deps.ledger.markFailed({ itemId: record.itemId, storyKey, eventTypeId, at: deps.now(), reasonCode: write.reasonCode })
+        return { outcome: 'failed', reason: write.reasonCode }
+      }
+      deps.ledger.markDelivered({ itemId: record.itemId, storyKey, eventTypeId, pushedAt: deps.now() })
       return { outcome: 'pushed', tier: decision.tier }
     }
   }
+}
+
+/**
+ * 回执 → 账本写入。**全仓唯一一处**做这个决定（Chief 2026-12-01 定），别在装配层再写一份：
+ * - `accepted` → `pushed`（读者该收到）；
+ * - `failed` → `failed`（带原因码，放行重试）；
+ * - `handed-off` → `handed-off`（不重试，也不算收到）。
+ */
+function ledgerWriteOf(delivery: NewsSentimentAlertDelivery):
+  | { status: 'pushed' }
+  | { status: 'failed'; reasonCode: string }
+  | { status: 'handed-off'; reasonCode: string } {
+  if (delivery.kind === 'accepted') return { status: 'pushed' }
+  return { status: delivery.kind, reasonCode: delivery.reasonCode }
 }
 
 /** 开出口时一次算完基线：`publishedAt` 早于「现在 − 24h」的全量。 */
@@ -87,4 +161,19 @@ export function baselineForOutlet(
   input: { now: string }
 ): string[] {
   return selectBaselineCandidates(items, input)
+}
+
+/**
+ * 异常 → 账本里的原因码。只取**码**，不带 message：账本一行一个码，正文与凭据一概不落。
+ *
+ * 认识 `reasonCode` / `code` 两个字段（调用方用它们表达「哪一类失败」）；其余一律 `deliver-threw`。
+ */
+function reasonCodeOfError(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const candidate = error as { reasonCode?: unknown; code?: unknown }
+    for (const value of [candidate.reasonCode, candidate.code]) {
+      if (typeof value === 'string' && /^[a-z][a-z0-9-]{0,63}$/.test(value)) return value
+    }
+  }
+  return 'deliver-threw'
 }

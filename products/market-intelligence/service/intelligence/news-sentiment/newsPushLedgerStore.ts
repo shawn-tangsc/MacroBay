@@ -16,12 +16,21 @@ export const newsPushLedgerPolicy = Object.freeze({
 })
 
 /**
- * 一行账本的三态，与通道投递层的四档同源（受理 / 已发出未确认 / 失败）：
+ * 一行账本的四态。前三态与通道投递层同源（在途 / 受理 / 失败），第四态是这里独有的：
+ *
  * - `pending`：**打算推**，已经交出去了，还没有回执；
- * - `pushed`：拿到了「提交被受理」这个回执；
- * - `failed`：明确失败（带原因码），允许重试。
+ * - `pushed`：拿到了「提交被受理」这个回执——读者该收到这一条；
+ * - `failed`：明确失败（带原因码），允许重试；
+ * - `handed-off`：**平台已接管**（合并 / 折叠 / 让渡给产品）。
+ *
+ * 为什么必须有第四态，而不是塞进前三态：记 `pushed` 是撒谎——读者并没有单独收到这一条，
+ * 它被并进了另一条或根本没落库；记 `failed` 会无限重试一个平台已经处理掉的条目，把额度耗在
+ * 一个永远不会成功的提交上。两种都是错的，所以单列一态：**不重试，也不当读者收到了**。
+ *
+ * `status` 列**没有 CHECK 约束**（老库是 `alter table … add column` 补的，新库同形），
+ * 所以加这一态不需要改表；四个值就是这里的唯一出处（`normalizeStatus` 与写入都读它）。
  */
-export type NewsPushLedgerStatus = 'pending' | 'pushed' | 'failed'
+export type NewsPushLedgerStatus = 'pending' | 'pushed' | 'failed' | 'handed-off'
 
 export type NewsPushLedgerEntry = {
   itemId: string
@@ -74,26 +83,25 @@ export function createNewsPushLedgerStore(filePath: string) {
      * 账本闸的**唯一**读法：这一条现在还能不能再发。
      *
      * - `pushed`：推过，永不再推；
+     * - `handed-off`：平台已接管，**同样不再推**（再推一次就是重复打扰一个平台已经处理掉的条目）；
      * - `failed`：上次明确没发出去，**放行重试**；
      * - `pending`：在途，按住；超过时限当成「未知」，**放行重试**（否则一次崩溃就永久静音）。
      *
-     * `now` 可选，但**该传的地方一定传**：账本自己不该有第二个时钟。不传 = 没有时钟可判在途时限，
-     * 那时 `pending` 按「在途」按住（保守：宁可晚一轮，也不要在一条已经交出去、还没回执的行上重发）；
-     * `failed` / `pushed` 的判定与有没有时钟无关，照旧。
+     * `now` **必传**（2026-12-01 定）：账本不给自己留第二个时钟。曾经允许不传、不传就按「在途」
+     * 保守按住，那等于让同一个问题有两个判据来源——一个调用点忘了传，账本就永远不重试一条挂住的行。
+     * 现在缺时钟是编译错误，不是运行期的一种默默更保守的行为。
      *
      * 时间戳读不懂时按「未知」放行——宁可多试一次，也不要把一条永远解析不出来的行当成
      * 「已经推过」而永久静音。
      */
-    has(itemId: string, now?: string): boolean {
+    has(itemId: string, now: string): boolean {
       const row = db.prepare('select status, pushed_at from news_push_ledger where item_id = ? limit 1').get(itemId) as
         | { status?: string; pushed_at?: string }
         | undefined
       if (row === undefined) return false
-      if (row.status === 'pushed') return true
+      if (row.status === 'pushed' || row.status === 'handed-off') return true
       if (row.status === 'failed') return false
       // pending（以及历史行上认不出的状态）：在时限内按住，过时限当未知。
-      // 没有时钟（老调用方）就当作「还在时限内」：此时宁可晚一轮，也不要重发一条在途的消息。
-      if (now === undefined) return true
       return withinPendingWindow(row.pushed_at, now)
     },
 
@@ -125,7 +133,7 @@ export function createNewsPushLedgerStore(filePath: string) {
            pushed_at = excluded.pushed_at,
            status = 'pending',
            reason_code = null
-         where news_push_ledger.status <> 'pushed'`
+         where news_push_ledger.status not in ('pushed', 'handed-off')`
       ).run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
     },
 
@@ -153,6 +161,26 @@ export function createNewsPushLedgerStore(filePath: string) {
            event_type_id = excluded.event_type_id,
            pushed_at = excluded.pushed_at,
            status = 'failed',
+           reason_code = excluded.reason_code
+         where news_push_ledger.status not in ('pushed', 'handed-off')`
+      ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode)
+    },
+
+    /**
+     * 平台已接管（合并 / 折叠 / 让渡）：记一态，**不重试也不当推过**。
+     *
+     * 原因码原样留着（`submit-merged` 这类），排障时要能说清「这条去哪了」。与 `markFailed` 一样
+     * 不许覆盖 `pushed`：那一行是读者真收到过的既成事实。
+     */
+    markHandedOff(input: { itemId: string; storyKey?: string; eventTypeId: string; at: string; reasonCode: string }): void {
+      db.prepare(
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
+         values (?, ?, ?, ?, 'handed-off', ?)
+         on conflict(item_id) do update set
+           story_key = excluded.story_key,
+           event_type_id = excluded.event_type_id,
+           pushed_at = excluded.pushed_at,
+           status = 'handed-off',
            reason_code = excluded.reason_code
          where news_push_ledger.status <> 'pushed'`
       ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode)
@@ -264,7 +292,9 @@ function migrateLedgerColumns(db: DatabaseSync): void {
 }
 
 function normalizeStatus(value: unknown): NewsPushLedgerStatus {
-  return value === 'pending' || value === 'failed' || value === 'pushed' ? value : 'pushed'
+  return value === 'pending' || value === 'failed' || value === 'pushed' || value === 'handed-off'
+    ? value
+    : 'pushed'
 }
 
 /** pending 还在不在时限内；时间戳读不懂时按「已超时」处理（放行重试，宁可多试一次）。 */

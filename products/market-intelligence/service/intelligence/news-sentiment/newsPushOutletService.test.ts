@@ -33,9 +33,9 @@ describe('newsPushOutletService', () => {
     })
     expect(service.state()).toEqual({ enabled: true, enabledAt: NOW })
     // 24 小时以内那条不进基线。
-    expect(ledger.has('old-a')).toBe(true)
-    expect(ledger.has('old-b')).toBe(true)
-    expect(ledger.has('fresh')).toBe(false)
+    expect(ledger.has('old-a', NOW)).toBe(true)
+    expect(ledger.has('old-b', NOW)).toBe(true)
+    expect(ledger.has('fresh', NOW)).toBe(false)
   })
 
   it('turning it off keeps the ledger intact, so nothing is pushed twice', () => {
@@ -58,6 +58,6 @@ describe('newsPushOutletService', () => {
     expect(reopened.baselineWritten).toBe(0)
     expect(ledger.count()).toBe(2)
     // `fresh` 仍不在账本里：它是「新闻」，将来该推。
-    expect(ledger.has('fresh')).toBe(false)
+    expect(ledger.has('fresh', NOW)).toBe(false)
   })
 })

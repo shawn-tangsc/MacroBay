@@ -16,6 +16,7 @@ import { scoreNewsWithRules } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf, utcDayBucket, type StoryKeyCandidate } from './newsSentimentStoryKey'
 import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
+import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
 import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
 import { createNewsPushThresholdStore } from './newsPushThresholdStore'
 import { createNewsPushLedgerStore } from './newsPushLedgerStore'
@@ -101,13 +102,21 @@ export function createNewsSentimentScoringService(deps: {
   const alertOutlet = deps.notificationDelivery
     ? createNewsSentimentAlertOutlet({
         ledger: createNewsPushLedgerStore(deps.notificationDelivery.ledgerPath),
-        deliver: async (alert) => {
+        // 回执：这一段以前把 `submit` 的返回值丢掉，于是「被拒」与「发出去了」在账本上长得一样
+        // （2026-12-01 事故）。现在把平台的原话原样交回去，**状态判定不在这里做**——
+        // 「合并算不算收到」只有一个地方决定（`newsSentimentAlertOutlet` 的 `ledgerWriteOf`）。
+        deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
           const request = buildSentimentAlertRequest(alert)
-          if (!request) return
-          await deps.notificationDelivery!.submit({
+          // 正文三段不齐（缺来源名 / 原文地址）就不提交。这不是「推过了」，是这次发不出去。
+          if (!request) return { kind: 'failed', reasonCode: 'alert-payload-incomplete' }
+          const outcome = await deps.notificationDelivery!.submit({
             eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
             ...request
           })
+          // 平台侧五个 kind 原样往下传：受理 / 被拒 / 合并 / 折叠 / 让渡。
+          if (outcome.kind === 'accepted') return { kind: 'accepted' }
+          if (outcome.kind === 'rejected') return { kind: 'failed', reasonCode: `submit-${outcome.reason}` }
+          return { kind: 'handed-off', reasonCode: `submit-${outcome.kind}` }
         },
         now: deps.now,
         threshold: () => pushThresholdStore?.read().pushThreshold ?? 'medium'

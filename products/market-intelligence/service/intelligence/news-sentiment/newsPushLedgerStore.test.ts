@@ -77,13 +77,18 @@ describe('newsPushLedgerStore', () => {
     expect(ledger.statusOf('item-a')).toMatchObject({ status: 'pending', reasonCode: null })
   })
 
-  it('holds an in-flight row when no clock is supplied (old callers stay conservative)', () => {
+  it('does not treat a handed-off row as retryable, and never lets a later attempt overwrite it', () => {
     const ledger = createNewsPushLedgerStore(':memory:')
     ledger.markPending({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
-    // 没有时钟判不了时限：按住（不发两条）；但明确失败与已推的判定不受影响。
-    expect(ledger.has('item-a')).toBe(true)
-    ledger.markFailed({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'submit-x' })
-    expect(ledger.has('item-a')).toBe(false)
+    ledger.markHandedOff({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'submit-merged' })
+    // 平台接管了：不重推（再推一次就是打扰一个已经被合并掉的条目），原因码留着可排障。
+    expect(ledger.has('item-a', NOW)).toBe(true)
+    expect(ledger.statusOf('item-a')).toMatchObject({ status: 'handed-off', reasonCode: 'submit-merged' })
+    // 后来的 pending / failed 都不许把它降级成可重试。
+    ledger.markPending({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
+    ledger.markFailed({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'x' })
+    expect(ledger.statusOf('item-a')?.status).toBe('handed-off')
+    expect(ledger.has('item-a', NOW)).toBe(true)
   })
 
   it('lets a failed item retry, and never resurrects a delivered one', () => {
@@ -125,7 +130,7 @@ describe('newsPushLedgerStore', () => {
       expect(ledger.has('old-a', '2030-01-01T00:00:00.000Z')).toBe(true)
       expect(ledger.statusOf('old-a')).toMatchObject({ status: 'pushed', reasonCode: null, at: '2026-11-20T00:00:00.000Z' })
       expect(ledger.count()).toBe(1)
-      // 迁移之后新写入照常走三态。
+      // 迁移之后新写入照常走四态。
       ledger.markPending({ itemId: 'new-a', storyKey: 'story:new', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
       expect(ledger.statusOf('new-a')?.status).toBe('pending')
       ledger.close()
