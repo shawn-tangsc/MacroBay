@@ -88,9 +88,12 @@ describe('导读只投一节', () => {
 describe('the same snapshot, three trigger sources', () => {
   const keys = ['signal.macro-calendar.release-initial', 'signal.news-sentiment.strong-story', 'signal.market-state.range-break-btc']
 
+  /** 键里的模块段只用于**取夹具**；生产路径的模块归属取自运行行（`contracts/analysisTriggerOrigin.ts`）。 */
+  const moduleIdOf = (key: string) => /^signal\.([a-z0-9-]+)\./u.exec(key)![1] as never
+
   it('carries the three writing requirements for every source', () => {
     for (const key of keys) {
-      const profile = resolveAnalysisProfileForTrigger(key, analysisProfileTexts)
+      const profile = resolveAnalysisProfileForTrigger(key, analysisProfileTexts, moduleIdOf(key))
       expect(profile, key).toBeDefined()
       const prompt = systemPrompt(profile!)
       for (const requirement of ['刚发现了什么', '对读者意味着什么', '什么时候算我错', '对交易的影响', '持仓含义', '最可能错在哪一步']) {

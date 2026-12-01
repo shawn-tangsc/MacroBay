@@ -23,6 +23,25 @@ describe('generated analysis profile texts', () => {
     }
   })
 
+  /**
+   * 首句长度这条约束（2026-12-01 用户「怎么还有...？？？」的根因）。
+   *
+   * 推送正文取到第一个句号为止，所以**模型把整段用「；」串成一句**时，手机上必然被兜底截断、
+   * 尾巴挂「…」。抬高上限只是把问题往后推（40→90→120→300 已经抬了三次），根因在写法上：
+   * 首句必须短、必须是一句完整的话。这条守卫钉两处——约束在文本里、正例自己守规矩。
+   */
+  it('tells every profile to keep the first sentence short, and its own example obeys', () => {
+    for (const [file, text] of Object.entries(analysisProfileTexts)) {
+      expect(text, `${file} 缺「第一句要短」这条约束`).toContain('第一句要短')
+      const example = text.split('## 正例')[1]
+      expect(example, `${file} 没有正例`).toBeTypeOf('string')
+      const firstLine = example!.split('\n').find(line => line.startsWith('>')) ?? ''
+      // 正例的第一**句**（到第一个句号为止）：模型照着正例学，正例首句长它就会写长。
+      const firstSentence = firstLine.replace(/^>\s*/u, '').split('。')[0] + '。'
+      expect(firstSentence.length, `${file} 的正例首句 ${firstSentence.length} 字，超过 60`).toBeLessThanOrEqual(60)
+    }
+  })
+
   it('covers every profile the routing tables point at', () => {
     const referenced = new Set<string>([
       ...Object.values(analysisProfilesByCategory).map(profile => profile.file),
