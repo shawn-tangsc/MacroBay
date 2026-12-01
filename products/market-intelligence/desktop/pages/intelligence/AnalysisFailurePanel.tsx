@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from 'antd'
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
+import { InlineNotice } from '@platform/ui/components/inline-notice'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 
 import { analysisFailureReasonOf } from '../../../contracts/analysisFailureReasons'
@@ -108,7 +109,9 @@ export function AnalysisFailurePanel(props: Readonly<{
       {raw === 'loading' ? <p role="status">{text.rawOutput.loading}</p>
         : raw === 'idle' ? null
           : raw.state === 'unavailable' ? <>
-            <p role="alert">{text.rawOutput.unreadable}</p>
+            {/* 读不到原始输出是**整块**的事实，走平台 InlineNotice；手写带 alert 角色的
+                裸段落会被 bannerGuard 拦（2026-12-01 全量红）：告警要用组件，不许手写段落。 */}
+            <InlineNotice resolveText={resolveProductText} tone="caution">{text.rawOutput.unreadable}</InlineNotice>
             <Button onClick={requestRaw}>{text.rawOutput.retry}</Button>
           </>
             : raw.calls.length === 0 ? <p>{text.rawOutput.empty}</p>
