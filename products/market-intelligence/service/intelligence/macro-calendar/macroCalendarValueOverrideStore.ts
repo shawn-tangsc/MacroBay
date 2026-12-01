@@ -1,5 +1,10 @@
 import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/storage/jsonFileStorage'
 
+// 键与策略是**纯规则**，与存储无关：放进独立文件，渲染层才不必为了它 import 这个会读文件的模块。
+import { isCalendarValueKey, macroCalendarValueOverridePolicy } from './macroCalendarValueKey'
+
+export { isCalendarValueKey, macroCalendarValueOverridePolicy }
+
 /**
  * The reader's own numbers for one calendar release: the expectation and/or the printed value.
  *
@@ -17,16 +22,6 @@ import { readJsonFileRecovering, writeJsonFileAtomically } from '@platform/stora
  * The text is stored as the reader wrote it (only trimmed), never normalised: adding a `%` or
  * rounding digits would make the number on screen differ from the number they entered.
  */
-export const macroCalendarValueOverridePolicy = Object.freeze({
-  maximumOverrides: 5000,
-  /** One segment of the value key: non-empty, no separator, bounded. */
-  segmentMaxLength: 64,
-  displayValueMaxLength: 32,
-  /** Signs, decimals, digits, thousands separators and the magnitude suffixes a source may print. */
-  allowedDisplayValue: /^[+\-.0-9 %KMB,]+$/,
-  canonicalUtcPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-})
-
 /** One side (expectation or printed value). Only the text: the store does not parse or scale it. */
 export type MacroCalendarManualValue = Readonly<{ displayValue: string }>
 
@@ -64,14 +59,6 @@ function isCanonicalUtcInstant(value: string): boolean {
   if (!macroCalendarValueOverridePolicy.canonicalUtcPattern.test(value)) return false
   const parsed = Date.parse(value)
   return Number.isFinite(parsed) && new Date(parsed).toISOString() === value
-}
-
-/** `country|metric|period`: exactly three non-empty, separator-free, bounded segments. */
-export function isCalendarValueKey(value: unknown): value is string {
-  if (typeof value !== 'string') return false
-  const parts = value.split('|')
-  return parts.length === 3 && parts.every((part) => part.length > 0 &&
-    part.length <= macroCalendarValueOverridePolicy.segmentMaxLength && part.trim() === part)
 }
 
 /** A display value the store will keep: trimmed, non-blank, bounded, and made of number characters. */

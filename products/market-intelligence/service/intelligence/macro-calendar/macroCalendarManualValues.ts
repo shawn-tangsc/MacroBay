@@ -1,6 +1,6 @@
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
-import { isCalendarValueKey } from './macroCalendarValueOverrideStore'
+import { isCalendarValueKey } from './macroCalendarValueKey'
 
 /**
  * What a calendar row shows once the reader's own numbers are taken into account.
