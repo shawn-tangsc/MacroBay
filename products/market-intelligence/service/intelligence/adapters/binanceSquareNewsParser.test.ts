@@ -89,7 +89,14 @@ describe('binance square news adapter', () => {
     expect(url).toContain('pageSize=20')
     expect(url.startsWith('https://www.binance.com/bapi/composite/v4/friendly/pgc/feed/news/list')).toBe(true)
 
-    const fetchText = vi.fn(async () => response([row(), row({ id: 7, title: 'Second post', date: 1795800000 })]))
+    // `collect` 走的是**真实时钟**（`parseBinanceSquareNewsResponse` 的默认 `now`），所以这里的
+    // 行日期必须相对当下取，不能用固定的 `1795819556`：那条一旦滑出「最近 3 天」的采集窗口，
+    // 解析就会按「超出窗口」整条丢掉，结果是 `[]`——2026-12-01 全量红就是这么来的。
+    const freshSeconds = Math.floor(Date.now() / 1000) - 3600
+    const fetchText = vi.fn(async () => response([
+      row({ date: freshSeconds }),
+      row({ id: 7, title: 'Second post', date: freshSeconds - 60 })
+    ]))
     const records = await binanceSquareNewsAdapter.collect({ config: CONFIG, runId: 'run-1', fetchText })
 
     expect(fetchText).toHaveBeenCalledWith(url)
@@ -98,7 +105,7 @@ describe('binance square news adapter', () => {
       sourceId: 'binance-square-news',
       sourceDedupeKey: 'binance-square-news:392922547725578',
       parserVersion: 'binance-square-news-v1',
-      publishedAt: new Date(1795819556 * 1000).toISOString()
+      publishedAt: new Date(freshSeconds * 1000).toISOString()
     })
     // 一条原始记录只带这一条帖子：解析时不需要再回头找列表。
     expect(parseBinanceSquareNewsPayload(JSON.parse(records[0]!.payloadBody!)).title).toContain('Foreign Central Bank')
