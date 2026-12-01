@@ -26,6 +26,8 @@ import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './us
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
 import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
+import { AnalysisEntryBadge } from './AnalysisEntryBadge'
+import { AnalysisTriggerStatusLine } from './AnalysisTriggerStatusLine'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 
 
@@ -87,7 +89,19 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   evidenceCount: string
   analysisRun: string
   loadMore: string
-  triggerStatus: { label: string; since: string; slotOpen: string; slotDelayed: string; reasons: Record<string, string> }
+  triggerStatus: {
+    label: string
+    since: string
+    slotOpen: string
+    slotDelayed: string
+    /** 盘口准时开跑（判定与开盘相差不到 1 分钟）。 */
+    slotOnTime: string
+    /** 晚开跑：`这次晚 {minutes} 分 {seconds} 秒开跑`。 */
+    slotLateBy: string
+    /** 整分钟时省掉秒：`这次晚 {minutes} 分开跑`。 */
+    slotLateByMinutes: string
+    reasons: Record<string, string>
+  }
   /**
    * Names for the event kinds. Optional so a partial text object (a test, an older bundle) still
    * renders: the caption then falls back to the event's own subject.
@@ -175,8 +189,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       : refusal === 'model-unavailable' ? text.refusalModelUnavailable
         : refusal === 'failed' ? text.refusalFailed
           : undefined
-  // Eight nodes at a time, and reaching the end of what is shown is what brings the next eight in —
-  // instantly while the workspace still holds read nodes, and by reading on once it does not.
+  // Eight at a time; reaching the end of what is shown brings the next eight in (instantly while the workspace still holds read nodes, by reading on once it does not).
   const [pagesSuccess, setPagesSuccess] = useState(1)
   const [pagesFailed, setPagesFailed] = useState(1)
   const [tab, setTab] = useState<'success' | 'failed'>('success')
@@ -264,12 +277,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
     ? undefined
     : resolveProductText(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.${runBadge.category}`)
   const content = <>
-      {runBadge === undefined
-        ? <span className="mi-analysis-timeline__badge" data-shape="none" aria-hidden="true" />
-        : <span className="mi-analysis-timeline__badge" data-shape={runBadge.badge.shape} aria-hidden="true"
-            style={{ '--mi-badge-color': `var(${runBadge.badge.colorToken})` } as React.CSSProperties}>
-          <span className="mi-analysis-timeline__badge-glyph">{runBadge.badge.emoji}</span>
-        </span>}
+      <AnalysisEntryBadge runBadge={runBadge} />
       <span className="mi-analysis-timeline__body">
       {/* 头行：来源名（当昵称）· 时刻 · 状态牌。状态牌是 head 的**直接子元素**，
           既不进 `data-truncate` 的容器，也不与截断共用一行——它必须永远完整。 */}
@@ -295,19 +303,12 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         </span> : null}
         {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
       </span> : null}
-      {entry.triggerStatus ? <small className="mi-analysis-timeline__trigger-status" data-trigger-status={entry.triggerStatus.reasonCode}>
-        {/* "since" fits a condition the gate keeps re-observing; a reader's own click is a
-            one-off moment, so it reads as a time instead. The token list is the service
-            policy's, mirrored here rather than imported: that module pulls in test-only
-            imports through its policy chain. */}
-        {text.triggerStatus.label}：{text.triggerStatus.reasons[entry.triggerStatus.reasonCode]}
-        {entry.triggerStatus.slotOpenAt
-          // Which open it served, and whether it was late: a 16:00 open analysed at 01:21 the
-          // next morning looked like a mistake until the line said so.
-          ? `（${text.triggerStatus.slotOpen}${formatTime(entry.triggerStatus.slotOpenAt, 'minute')}${entry.triggerStatus.slotDelayed ? `，${text.triggerStatus.slotDelayed}` : ''}）`
-          : ''}
-        （{formatTime(entry.triggerStatus.decidedAt, 'second')}{oneOffTriggerReasons.has(entry.triggerStatus.reasonCode) ? '' : ` ${text.triggerStatus.since}`}）
-      </small> : null}
+      {entry.triggerStatus ? <AnalysisTriggerStatusLine
+        status={entry.triggerStatus}
+        text={text.triggerStatus}
+        oneOff={oneOffTriggerReasons.has(entry.triggerStatus.reasonCode)}
+        formatDecidedAt={(instant) => formatTime(instant, 'second')}
+      /> : null}
       </span>
       {selectable ? <ChevronRight className="mi-analysis-timeline__chevron" size={14} aria-hidden="true" /> : null}
   </>
