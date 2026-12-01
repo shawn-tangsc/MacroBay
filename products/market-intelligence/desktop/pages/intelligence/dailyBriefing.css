@@ -171,22 +171,21 @@
       应用图标栏，抽屉左缘也会和把手（相对页面 `left: 4px`）对不上。窄档因此把滚动挪到内层。
    ④ 把手两档都渲染：宽档也允许把列表临时收起看全幅。 */
 .mi-daily-briefing-page { position: relative; padding-left: 30px; }
-.mi-daily-briefing-page__rail-grip {
-  position: absolute; left: 4px; top: 50%; z-index: 6;
+/* 把手 = 左侧垂直居中的**悬浮 icon**（用户 2026-12-02 指定）：悬浮在内容之上，不占布局、不撑行、
+   不横贯；22×22 命中区、带一枚圆角小方底（surface + 线色，不新增颜色）。
+   以前那根 4px 竖条（以及坏注释下退化成的一条全宽横条）都不许再出现。 */
+.mi-daily-briefing__rail-grip {
+  position: absolute; left: 6px; top: 50%; z-index: 6;
   display: flex; align-items: center; justify-content: center;
-  width: 4px; height: 128px; /* 视觉 4px…… */
-  margin: 0; padding: 0; border: 0; border-radius: 2px; /* 4px 竖条：两点圆角，不占胶囊档 */
-  background: color-mix(in srgb, var(--mi-dashboard-muted) 55%, transparent); color: var(--mi-dashboard-muted);
+  width: 22px; height: 22px; /* 命中区 = 视觉尺寸（图标按钮 sm 档） */
+  margin: 0; padding: 0; border: 1px solid var(--mi-dashboard-line); border-radius: 6px;
+  background: var(--mi-dashboard-surface); color: color-mix(in srgb, var(--mi-dashboard-muted) 70%, transparent);
   cursor: pointer; transform: translateY(-50%);
+  transition: color 120ms ease, border-color 120ms ease;
 }
-.mi-daily-briefing-page__rail-grip::before {
-  /* ……命中区 22×128：视觉仍是 4px 的竖条，点得到的是这一块。 */
-  content: ''; position: absolute; inset: 0 -9px;
-}
-.mi-daily-briefing-page__rail-grip svg { opacity: 0; } /* 视觉是一根竖条，图标只留给读屏与键盘 */
-.mi-daily-briefing-page__rail-grip:hover, .mi-daily-briefing-page__rail-grip:focus-visible { background: var(--mi-dashboard-lime); color: var(--mi-dashboard-lime); outline: none; }
-/* 焦点环要**有间隔**：4px 的条加 2px 光环没有 offset，读起来是「条变粗了」。 */
-.mi-daily-briefing-page__rail-grip:focus-visible { box-shadow: 0 0 0 2px var(--mi-dashboard-surface), 0 0 0 4px var(--mi-dashboard-lime); }
+.mi-daily-briefing__rail-grip:hover { border-color: color-mix(in srgb, var(--mi-dashboard-muted) 60%, transparent); color: var(--mi-dashboard-lime); }
+/* 焦点环 2px + offset 2（ui-rules）：用底色垫出间隔，比 outline-offset 在 22px 的小底上更稳。 */
+.mi-daily-briefing__rail-grip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--mi-dashboard-surface), 0 0 0 4px var(--mi-dashboard-lime); }
 /* 宽档关着：抽屉就是左栏（在流内、透明、无边框），与原来的期次列表列同形。 */
 .mi-daily-briefing__rail-drawer {
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -211,7 +210,7 @@
 /* 打开时那一轨让回正文。两个类名连写：三列基础规则在本段之后，同特异性会让位失败。 */
 .mi-daily-briefing-page__body--with-appendix.mi-daily-briefing-page__body--rail-parked { grid-template-columns: minmax(0, 1fr) clamp(240px, 18vw, 320px); }
 
-
+/* 窄档堆叠：必须在**基础两列规则之后**（同特异性下谁在后面谁生效）。
    **列改成 1fr 时必须同时改行**（用户 2026-12-01 真机：窄档下左栏整块消失）。基础规则里
    `grid-template-rows: minmax(0, 1fr)` 是单行；三块落进一列后，正文与右栏按内容高先占满，
    那一行就被挤成 0——期次列表整块被 `overflow: hidden` 裁掉，而页面根也滚不动，等于丢内容。

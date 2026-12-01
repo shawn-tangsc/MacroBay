@@ -70,7 +70,8 @@ export function DailyBriefingRailDrawer({ children, narrow, onOpenChange, open, 
   }, [open, onOpenChange])
 
   return <>
-    {/* 把手：可发现的主入口。视觉窄（4px）、命中区 22×128（样式里给），两档都渲染。 */}
+    {/* 把手：可发现的主入口，**左侧垂直居中的悬浮 icon**（用户 2026-12-02：不要那根条，要一枚浮着的图标）。
+        悬浮在内容之上，不占布局、不撑行、不横贯；两档都渲染。 */}
     <button
       aria-expanded={open}
       aria-label={text.openLabel}
@@ -80,7 +81,7 @@ export function DailyBriefingRailDrawer({ children, narrow, onOpenChange, open, 
       onClick={() => onOpenChange(true)}
       ref={gripRef}
       type="button"
-    ><PanelLeft aria-hidden="true" size={12} strokeWidth={2} /></button>
+    ><PanelLeft aria-hidden="true" size={13} strokeWidth={1.9} /></button>
     {open && narrow
       ? <div aria-hidden="true" className="mi-daily-briefing__rail-scrim" data-briefing-rail-scrim="true" onClick={() => onOpenChange(false)} />
       : null}

@@ -117,6 +117,17 @@ describe('列表只挂一次、宽档关着时就是左栏', () => {
   })
 })
 
+describe('把手是一枚悬浮 icon，不是一根条/一条横贯全宽的块', () => {
+  it('把手是按钮、只有一枚图标，且不带任何横贯的容器', async () => {
+    await render(false, true)
+    const grip = host.querySelector<HTMLButtonElement>('[data-briefing-rail-grip]')!
+    expect(grip.tagName).toBe('BUTTON')
+    expect(grip.querySelectorAll('svg').length).toBe(1)
+    // 只该有一个节点，且它自己就是那颗按钮（不是被一层全宽的 div 包着）。
+    expect(grip.parentElement?.getAttribute('data-briefing-rail-grip')).toBeNull()
+  })
+})
+
 describe('焦点跟着抽屉走', () => {
   it('打开后焦点进抽屉（关闭键），关掉后回到把手', async () => {
     await render(true)
