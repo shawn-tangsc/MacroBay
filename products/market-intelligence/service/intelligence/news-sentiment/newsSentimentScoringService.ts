@@ -108,15 +108,32 @@ export function createNewsSentimentScoringService(deps: {
         deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
           const request = buildSentimentAlertRequest(alert)
           // 正文三段不齐（缺来源名 / 原文地址）就不提交。这不是「推过了」，是这次发不出去。
-          if (!request) return { kind: 'failed', reasonCode: 'alert-payload-incomplete' }
+          if (!request) return { kind: 'not-delivered', reasonCode: 'alert-payload-incomplete' }
           const outcome = await deps.notificationDelivery!.submit({
             eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
             ...request
           })
-          // 平台侧五个 kind 原样往下传：受理 / 被拒 / 合并 / 折叠 / 让渡。
-          if (outcome.kind === 'accepted') return { kind: 'accepted' }
-          if (outcome.kind === 'rejected') return { kind: 'failed', reasonCode: `submit-${outcome.reason}` }
-          return { kind: 'handed-off', reasonCode: `submit-${outcome.kind}` }
+          // 平台的五种去向翻成**回执**——不是「它收了」，而是「通道到底怎么答的」。
+          // 只有通道回执 `sent-accepted` 能算推过；合并 / 折叠 / 让渡都没有投递给读者，
+          // 但平台已处理，重试也没有第二条，所以由出口记成 `failed` 的终态（契约 §账本三态）。
+          switch (outcome.kind) {
+            case 'accepted': {
+              const push = outcome.delivery?.push?.state
+              if (push === 'sent-accepted') return { kind: 'sent' }
+              // 发出去了但没回执：可能已到，重试就是发两遍——交出口记终态。
+              if (push === 'sent-unconfirmed') return { kind: 'unknown' }
+              // 通道失败 / 被免打扰压掉 / 没排上手机档：都没到读者手里，可重试。
+              return { kind: 'not-delivered', reasonCode: push === undefined ? 'submit-push-not-attempted' : 'submit-not-delivered' }
+            }
+            case 'rejected':
+              return { kind: 'not-delivered', reasonCode: `submit-${outcome.reason}` }
+            case 'merged':
+              return { kind: 'merged' }
+            case 'collapsed':
+              return { kind: 'collapsed' }
+            case 'delegated':
+              return { kind: 'delegated' }
+          }
         },
         now: deps.now,
         threshold: () => pushThresholdStore?.read().pushThreshold ?? 'medium'

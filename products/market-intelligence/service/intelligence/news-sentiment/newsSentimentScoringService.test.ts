@@ -209,9 +209,9 @@ describe('newsSentimentScoringService', () => {
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeDefined()
   })
 
-  it('records a submission the platform merged as handed-off, and never re-submits it', async () => {
-    // 端到端一笔：平台的 `merged` 一路走到账本上，必须是 `handed-off`——
-    // 记 `pushed` 是撒谎（读者没单独收到），记 `failed` 会让一个已被合并的条目无限重试。
+  it('records a submission the platform merged as failed + terminal, and never re-submits it', async () => {
+    // 端到端一笔：平台的 `merged` 一路走到账本上，必须是 `failed` 的**终态**——
+    // 记 `pushed` 是撒谎（读者没单独收到），记成可重试的 `failed` 会让一个已被合并的条目无限重试。
     const dir = mkdtempSync(join(tmpdir(), 'news-ledger-handoff-'))
     const ledgerPath = join(dir, 'ledger.sqlite')
     const before = createNewsPushLedgerStore(ledgerPath)
@@ -240,7 +240,11 @@ describe('newsSentimentScoringService', () => {
 
     const ledger = createNewsPushLedgerStore(ledgerPath)
     try {
-      expect(ledger.statusOf('item-a')).toMatchObject({ status: 'handed-off', reasonCode: 'submit-merged' })
+      expect(ledger.statusOf('item-a')).toMatchObject({
+        status: 'failed',
+        reasonCode: 'submit-merged-no-repush',
+        terminal: true
+      })
       expect(ledger.has('item-a', '2026-10-24T15:00:00.000Z')).toBe(true)
     } finally {
       ledger.close()

@@ -16,21 +16,20 @@ export const newsPushLedgerPolicy = Object.freeze({
 })
 
 /**
- * 一行账本的四态。前三态与通道投递层同源（在途 / 受理 / 失败），第四态是这里独有的：
+ * 一行账本的**三态**，与通道投递层同源（在途 / 受理 / 失败）：
  *
  * - `pending`：**打算推**，已经交出去了，还没有回执；
- * - `pushed`：拿到了「提交被受理」这个回执——读者该收到这一条；
- * - `failed`：明确失败（带原因码），允许重试；
- * - `handed-off`：**平台已接管**（合并 / 折叠 / 让渡给产品）。
+ * - `pushed`：**拿到了「通道已受理」这个回执**——只有 `sent-accepted` 才算，别的一概不算；
+ * - `failed`：没推成，带原因码。细分靠 `terminal` 那一列（见下），不是靠多一个状态。
  *
- * 为什么必须有第四态，而不是塞进前三态：记 `pushed` 是撒谎——读者并没有单独收到这一条，
- * 它被并进了另一条或根本没落库；记 `failed` 会无限重试一个平台已经处理掉的条目，把额度耗在
- * 一个永远不会成功的提交上。两种都是错的，所以单列一态：**不重试，也不当读者收到了**。
- *
- * `status` 列**没有 CHECK 约束**（老库是 `alter table … add column` 补的，新库同形），
- * 所以加这一态不需要改表；四个值就是这里的唯一出处（`normalizeStatus` 与写入都读它）。
+ * **为什么不再有第四态**（2026-12-01 架构师契约）：平台返回 `merged` / `collapsed` 时，
+ * 这一条**没有被投递**，所以它不是 `pushed`；但平台已经处理掉了，重试只会把额度耗在一个永远
+ * 不会成功的提交上，所以它也不能是「放行重试」的 `failed`。两种要求同时成立，答案是
+ * **状态仍是 `failed`、另加一个 `terminal` 标记**（原因码 `submit-merged-no-repush` /
+ * `submit-not-delivered`）。曾经把它单列成 `handed-off`，那等于给「没到读者手里」这件事
+ * 造了一个听起来像已完成的词——一个概念两个名字，下一个人就会拿它当送达证据。
  */
-export type NewsPushLedgerStatus = 'pending' | 'pushed' | 'failed' | 'handed-off'
+export type NewsPushLedgerStatus = 'pending' | 'pushed' | 'failed'
 
 export type NewsPushLedgerEntry = {
   itemId: string
@@ -45,6 +44,13 @@ export type NewsPushLedgerResult = {
   status: NewsPushLedgerStatus
   /** `failed` 才有：为什么没推出去（闭集码，不含正文）。 */
   reasonCode: string | null
+  /**
+   * `failed` 才有意义：`true` = **终态**，不再重试（合并 / 折叠 / 让渡 / 结果未知）。
+   *
+   * 它和 `status` 是两个概念，缺一不可：`merged` 与「通道报错」都是 `failed`，但前者重试一万次
+   * 也没有第二条，后者下一轮就该再试。把两者塞进同一个状态名，必然有一半人被误导。
+   */
+  terminal: boolean
   /** 最近一次尝试/推到的那一刻。 */
   at: string
 }
@@ -82,9 +88,10 @@ export function createNewsPushLedgerStore(filePath: string) {
     /**
      * 账本闸的**唯一**读法：这一条现在还能不能再发。
      *
-     * - `pushed`：推过，永不再推；
-     * - `handed-off`：平台已接管，**同样不再推**（再推一次就是重复打扰一个平台已经处理掉的条目）；
-     * - `failed`：上次明确没发出去，**放行重试**；
+     * - `pushed`：拿到过通道受理回执，永不再推；
+     * - `failed` + `terminal`：平台已接管（合并 / 折叠 / 让渡）或结果未知，**不再推**——
+     *   再推一次就是往一个永远不会成功的提交上烧额度；
+     * - `failed`（非终态）：上次明确没发出去，**放行重试**；
      * - `pending`：在途，按住；超过时限当成「未知」，**放行重试**（否则一次崩溃就永久静音）。
      *
      * `now` **必传**（2026-12-01 定）：账本不给自己留第二个时钟。曾经允许不传、不传就按「在途」
@@ -95,25 +102,26 @@ export function createNewsPushLedgerStore(filePath: string) {
      * 「已经推过」而永久静音。
      */
     has(itemId: string, now: string): boolean {
-      const row = db.prepare('select status, pushed_at from news_push_ledger where item_id = ? limit 1').get(itemId) as
-        | { status?: string; pushed_at?: string }
+      const row = db.prepare('select status, pushed_at, terminal from news_push_ledger where item_id = ? limit 1').get(itemId) as
+        | { status?: string; pushed_at?: string; terminal?: number }
         | undefined
       if (row === undefined) return false
-      if (row.status === 'pushed' || row.status === 'handed-off') return true
-      if (row.status === 'failed') return false
+      if (row.status === 'pushed') return true
+      if (row.status === 'failed') return row.terminal === 1
       // pending（以及历史行上认不出的状态）：在时限内按住，过时限当未知。
       return withinPendingWindow(row.pushed_at, now)
     },
 
     /** 这一条现在是什么状态（排障与用例用；读者界面不读它）。 */
     statusOf(itemId: string): NewsPushLedgerResult | undefined {
-      const row = db.prepare('select status, reason_code, pushed_at from news_push_ledger where item_id = ? limit 1').get(itemId) as
-        | { status?: string; reason_code?: string | null; pushed_at?: string }
+      const row = db.prepare('select status, reason_code, pushed_at, terminal from news_push_ledger where item_id = ? limit 1').get(itemId) as
+        | { status?: string; reason_code?: string | null; pushed_at?: string; terminal?: number }
         | undefined
       if (row === undefined) return undefined
       return {
         status: normalizeStatus(row.status),
         reasonCode: row.reason_code ?? null,
+        terminal: row.terminal === 1,
         at: String(row.pushed_at ?? '')
       }
     },
@@ -125,65 +133,64 @@ export function createNewsPushLedgerStore(filePath: string) {
      */
     markPending(entry: NewsPushLedgerEntry): void {
       db.prepare(
-        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
-         values (?, ?, ?, ?, 'pending', null)
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code, terminal)
+         values (?, ?, ?, ?, 'pending', null, 0)
          on conflict(item_id) do update set
            story_key = excluded.story_key,
            event_type_id = excluded.event_type_id,
            pushed_at = excluded.pushed_at,
            status = 'pending',
-           reason_code = null
-         where news_push_ledger.status not in ('pushed', 'handed-off')`
+           reason_code = null,
+           terminal = 0
+         where news_push_ledger.status <> 'pushed'`
       ).run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
     },
 
     /** 拿到回执之后：这一条才算推过。没有那一行的 pending 时补一行（幂等）。 */
     markDelivered(entry: NewsPushLedgerEntry): void {
       db.prepare(
-        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
-         values (?, ?, ?, ?, 'pushed', null)
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code, terminal)
+         values (?, ?, ?, ?, 'pushed', null, 0)
          on conflict(item_id) do update set
            story_key = excluded.story_key,
            event_type_id = excluded.event_type_id,
            pushed_at = excluded.pushed_at,
            status = 'pushed',
-           reason_code = null`
+           reason_code = null,
+           terminal = 0`
       ).run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
     },
 
-    /** 明确失败：原因码留着，下一次评分会重试。 */
-    markFailed(input: { itemId: string; storyKey?: string; eventTypeId: string; at: string; reasonCode: string }): void {
+    /**
+     * 没推成：原因码留着；`terminal` 决定下一轮还试不试。
+     *
+     * - 非终态（通道报错、被拒、正文不齐）：下一轮评分**放行重试**；
+     * - 终态（平台合并 / 折叠 / 让渡 / 结果未知）：**不再试**——平台已经把这条处理掉了，
+     *   或者我们已经不知道它到没到，重试只会重复打扰或白烧额度。
+     *
+     * 不许覆盖 `pushed`：那一行是读者真收到过的既成事实。
+     */
+    markFailed(input: {
+      itemId: string
+      storyKey?: string
+      eventTypeId: string
+      at: string
+      reasonCode: string
+      /** 缺省 false＝可重试。默认必须偏「可重试」：静默丢掉一条推送比多发一条更难查。 */
+      terminal?: boolean
+    }): void {
       db.prepare(
-        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
-         values (?, ?, ?, ?, 'failed', ?)
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code, terminal)
+         values (?, ?, ?, ?, 'failed', ?, ?)
          on conflict(item_id) do update set
            story_key = excluded.story_key,
            event_type_id = excluded.event_type_id,
            pushed_at = excluded.pushed_at,
            status = 'failed',
-           reason_code = excluded.reason_code
-         where news_push_ledger.status not in ('pushed', 'handed-off')`
-      ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode)
-    },
-
-    /**
-     * 平台已接管（合并 / 折叠 / 让渡）：记一态，**不重试也不当推过**。
-     *
-     * 原因码原样留着（`submit-merged` 这类），排障时要能说清「这条去哪了」。与 `markFailed` 一样
-     * 不许覆盖 `pushed`：那一行是读者真收到过的既成事实。
-     */
-    markHandedOff(input: { itemId: string; storyKey?: string; eventTypeId: string; at: string; reasonCode: string }): void {
-      db.prepare(
-        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
-         values (?, ?, ?, ?, 'handed-off', ?)
-         on conflict(item_id) do update set
-           story_key = excluded.story_key,
-           event_type_id = excluded.event_type_id,
-           pushed_at = excluded.pushed_at,
-           status = 'handed-off',
-           reason_code = excluded.reason_code
+           reason_code = excluded.reason_code,
+           terminal = excluded.terminal
          where news_push_ledger.status <> 'pushed'`
-      ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode)
+      ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode, input.terminal === true ? 1 : 0)
     },
 
     /** 真推出去之后记一笔（没有经过「先 pending」的老调用方 / 基线）：重复调用不产生第二行。 */
@@ -265,8 +272,8 @@ export type NewsPushLedgerStore = ReturnType<typeof createNewsPushLedgerStore>
 function insert(db: DatabaseSync, entry: NewsPushLedgerEntry): number {
   const result = db
     .prepare(
-      `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
-       values (?, ?, ?, ?, 'pushed', null)
+      `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code, terminal)
+       values (?, ?, ?, ?, 'pushed', null, 0)
        on conflict(item_id) do nothing`
     )
     .run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
@@ -289,12 +296,20 @@ function migrateLedgerColumns(db: DatabaseSync): void {
   if (!columns.has('reason_code')) {
     db.exec('alter table news_push_ledger add column reason_code text')
   }
+  // `terminal` 是「failed 但不再重试」的那一半：合并 / 折叠 / 让渡 / 结果未知。
+  // 默认 0（可重试）——静默丢掉一条推送比多发一条更难查，默认值必须偏「会再试」。
+  if (!columns.has('terminal')) {
+    db.exec('alter table news_push_ledger add column terminal integer not null default 0')
+  }
+  // 曾经短暂存在过第四态 `handed-off`（未发布）。哪个库里有，就折进 `failed` + 终态，原因码留着；
+  // 一条都不许丢，也不许当成 `pushed` 去挡掉重试。
+  db.exec("update news_push_ledger set status = 'failed', terminal = 1 where status = 'handed-off'")
 }
 
 function normalizeStatus(value: unknown): NewsPushLedgerStatus {
-  return value === 'pending' || value === 'failed' || value === 'pushed' || value === 'handed-off'
-    ? value
-    : 'pushed'
+  // 历史值 `handed-off` 按它的实际含义读：没到读者手里、但平台已处理 → `failed`（终态由 terminal 说）。
+  if (value === 'handed-off') return 'failed'
+  return value === 'pending' || value === 'failed' || value === 'pushed' ? value : 'pushed'
 }
 
 /** pending 还在不在时限内；时间戳读不懂时按「已超时」处理（放行重试，宁可多试一次）。 */

@@ -77,18 +77,21 @@ describe('newsPushLedgerStore', () => {
     expect(ledger.statusOf('item-a')).toMatchObject({ status: 'pending', reasonCode: null })
   })
 
-  it('does not treat a handed-off row as retryable, and never lets a later attempt overwrite it', () => {
+  it('records a platform-handled item as failed + terminal: not pushed, and not retried', () => {
+    // 契约（2026-12-01）：合并 / 折叠 / 让渡都**没有投递给读者**，所以不是 pushed；
+    // 但平台已处理，重试也没有第二条，所以是 failed 的终态，而不是可重试的 failed。
     const ledger = createNewsPushLedgerStore(':memory:')
     ledger.markPending({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
-    ledger.markHandedOff({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'submit-merged' })
-    // 平台接管了：不重推（再推一次就是打扰一个已经被合并掉的条目），原因码留着可排障。
+    ledger.markFailed({
+      itemId: 'item-a',
+      storyKey: 'story:a',
+      eventTypeId: 'market-intelligence.sentiment.alert',
+      at: NOW,
+      reasonCode: 'submit-merged-no-repush',
+      terminal: true
+    })
     expect(ledger.has('item-a', NOW)).toBe(true)
-    expect(ledger.statusOf('item-a')).toMatchObject({ status: 'handed-off', reasonCode: 'submit-merged' })
-    // 后来的 pending / failed 都不许把它降级成可重试。
-    ledger.markPending({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
-    ledger.markFailed({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'x' })
-    expect(ledger.statusOf('item-a')?.status).toBe('handed-off')
-    expect(ledger.has('item-a', NOW)).toBe(true)
+    expect(ledger.statusOf('item-a')).toMatchObject({ status: 'failed', reasonCode: 'submit-merged-no-repush', terminal: true })
   })
 
   it('lets a failed item retry, and never resurrects a delivered one', () => {
@@ -105,6 +108,29 @@ describe('newsPushLedgerStore', () => {
     ledger.markPending({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
     ledger.markFailed({ itemId: 'item-a', storyKey: 'story:a', eventTypeId: 'market-intelligence.sentiment.alert', at: NOW, reasonCode: 'x' })
     expect(ledger.statusOf('item-a')?.status).toBe('pushed')
+  })
+
+  it('folds a legacy handed-off row into failed + terminal when opening an old database', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ledger-handed-off-'))
+    const file = join(dir, 'ledger.sqlite')
+    try {
+      // 先建一个「已经加过 status 列、但存在第四态」的库（那个态只在未发布的工作区里出现过）。
+      const legacy = createNewsPushLedgerStore(file)
+      legacy.markPending({ itemId: 'h-1', storyKey: 's', eventTypeId: 'market-intelligence.sentiment.alert', pushedAt: NOW })
+      legacy.close()
+      const raw = new DatabaseSync(file)
+      raw.prepare("update news_push_ledger set status = 'handed-off', reason_code = 'submit-collapsed' where item_id = 'h-1'").run()
+      raw.close()
+
+      const reopened = createNewsPushLedgerStore(file)
+      // 一条都不许丢：仍是 failed、带原因码、且是终态（旧实现靠第四态挡重试，新实现靠 terminal）。
+      expect(reopened.statusOf('h-1')).toMatchObject({ status: 'failed', reasonCode: 'submit-collapsed', terminal: true })
+      expect(reopened.has('h-1', NOW)).toBe(true)
+      expect(reopened.count()).toBe(1)
+      reopened.close()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('reads an old-shaped database in place: old rows stay "pushed", no table is dropped', () => {

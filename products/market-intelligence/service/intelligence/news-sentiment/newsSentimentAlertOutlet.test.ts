@@ -22,7 +22,7 @@ function judgment(overrides: Record<string, unknown> = {}) {
 function harness(options: { enabledAt?: string; now?: string } = {}) {
   const ledger = createNewsPushLedgerStore(':memory:')
   if (options.enabledAt) ledger.enableOutlet({ at: options.enabledAt, baselineItemIds: [] })
-  const deliver = vi.fn(async () => undefined)
+  const deliver = vi.fn(async () => ({ kind: 'sent' as const }))
   const outlet = createNewsSentimentAlertOutlet({
     ledger,
     deliver,
@@ -87,8 +87,8 @@ describe('newsSentimentAlertOutlet', () => {
   it('records "pushed" only after the receipt comes back', async () => {
     const ledger = createNewsPushLedgerStore(':memory:')
     ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
-    let resolveDeliver: (value: { kind: 'accepted' }) => void = () => undefined
-    const pendingDeliver = new Promise<{ kind: 'accepted' }>((resolve) => { resolveDeliver = resolve })
+    let resolveDeliver: (value: { kind: 'sent' }) => void = () => undefined
+    const pendingDeliver = new Promise<{ kind: 'sent' }>((resolve) => { resolveDeliver = resolve })
     const outlet = createNewsSentimentAlertOutlet({
       ledger,
       deliver: () => pendingDeliver,
@@ -102,7 +102,7 @@ describe('newsSentimentAlertOutlet', () => {
     // 而且在途期间按住同一条（读者不会收到两份）。
     expect(ledger.has('item-a', NOW)).toBe(true)
 
-    resolveDeliver({ kind: 'accepted' })
+    resolveDeliver({ kind: 'sent' })
     expect(await running).toEqual({ outcome: 'pushed', tier: 'high' })
     expect(ledger.statusOf('item-a')?.status).toBe('pushed')
   })
@@ -111,11 +111,11 @@ describe('newsSentimentAlertOutlet', () => {
     const ledger = createNewsPushLedgerStore(':memory:')
     ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
     const deliver = vi.fn()
-      .mockResolvedValueOnce({ kind: 'failed', reasonCode: 'submit-daily-limit-reached' })
-      .mockResolvedValueOnce({ kind: 'accepted' })
+      .mockResolvedValueOnce({ kind: 'not-delivered', reasonCode: 'submit-daily-limit-reached' })
+      .mockResolvedValueOnce({ kind: 'sent' })
     const outlet = createNewsSentimentAlertOutlet({ ledger, deliver, now: () => NOW })
 
-    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'failed', reason: 'submit-daily-limit-reached' })
+    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'failed', reason: 'submit-daily-limit-reached', terminal: false })
     // 原因码落在那一行上：这是「为什么没到」的唯一证据（账本说推了不算送达）。
     expect(ledger.statusOf('item-a')).toMatchObject({ status: 'failed', reasonCode: 'submit-daily-limit-reached' })
     // 失败放行重试：下一轮评分真的又试了一次，这次成功才算推过。
@@ -154,21 +154,61 @@ describe('newsSentimentAlertOutlet', () => {
     // 账本一行一个码，不带正文、不带地址。
     expect(ledger.statusOf('item-a')?.reasonCode).toBe('deliver-threw')
   })
-  it('records a merged / collapsed / delegated submission as "handed-off": not retried, not read as received', async () => {
-    for (const reasonCode of ['submit-merged', 'submit-collapsed', 'submit-delegated']) {
+  it('records merged / collapsed / delegated as failed + terminal, never pushed', async () => {
+    // 契约（2026-12-01）：这三种都**没有投递给读者**，所以不许是 `pushed`；平台已处理，
+    // 重试也没有第二条，所以也不许是可重试的 failed——只能是 failed + terminal。
+    for (const [kind, reasonCode] of [
+      ['merged', 'submit-merged-no-repush'],
+      ['collapsed', 'submit-not-delivered'],
+      ['delegated', 'submit-delegated']
+    ] as const) {
       const ledger = createNewsPushLedgerStore(':memory:')
       ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
-      const deliver = vi.fn(async () => ({ kind: 'handed-off' as const, reasonCode }))
+      const deliver = vi.fn(async () => ({ kind }))
       const outlet = createNewsSentimentAlertOutlet({ ledger, deliver, now: () => NOW })
 
-      // 去向要说清是「让出去了」，不是「推到了」——两者在读者那里完全不同。
-      expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'handed-off', reason: reasonCode, tier: 'high' })
-      expect(ledger.statusOf('item-a')).toMatchObject({ status: 'handed-off', reasonCode })
-      // 不重试：闸门按住它（记 failed 会让一个平台已经合并掉的条目被无限重试）。
+      expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'failed', reason: reasonCode, terminal: true })
+      // 账本不能是 pushed（读者没收到），也不能有第四态（那个词会被当送达证据）。
+      expect(ledger.statusOf('item-a')).toMatchObject({ status: 'failed', reasonCode, terminal: true })
+      // 终态：不再重试，也不再提交一次。
       expect(ledger.has('item-a', NOW)).toBe(true)
-      // 再来一轮也不再提交一次。
       expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'skipped', reason: 'already-pushed' })
       expect(deliver).toHaveBeenCalledTimes(1)
     }
   })
+
+  it('records "sent-unconfirmed" as failed + terminal: maybe delivered, so never retried', async () => {
+    const ledger = createNewsPushLedgerStore(':memory:')
+    ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
+    const deliver = vi.fn(async () => ({ kind: 'unknown' as const }))
+    const outlet = createNewsSentimentAlertOutlet({ ledger, deliver, now: () => NOW })
+
+    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'failed', reason: 'submit-sent-unconfirmed', terminal: true })
+    // 没有回执就不能说推过；但重试可能发两遍，所以按终态按住。
+    expect(ledger.statusOf('item-a')?.status).toBe('failed')
+    expect(ledger.has('item-a', NOW)).toBe(true)
+  })
+
+  it('only a channel "sent-accepted" receipt turns the ledger into pushed', async () => {
+    const ledger = createNewsPushLedgerStore(':memory:')
+    ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
+    const outlet = createNewsSentimentAlertOutlet({ ledger, deliver: async () => ({ kind: 'sent' }), now: () => NOW })
+    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'pushed', tier: 'high' })
+    expect(ledger.statusOf('item-a')).toMatchObject({ status: 'pushed', terminal: false })
+  })
+
+  it('a channel failure is retryable: failed without terminal, and has() lets it through', async () => {
+    const ledger = createNewsPushLedgerStore(':memory:')
+    ledger.enableOutlet({ at: '2026-11-06T20:00:00.000Z', baselineItemIds: [] })
+    const deliver = vi.fn()
+      .mockResolvedValueOnce({ kind: 'not-delivered', reasonCode: 'submit-not-delivered' })
+      .mockResolvedValueOnce({ kind: 'sent' })
+    const outlet = createNewsSentimentAlertOutlet({ ledger, deliver, now: () => NOW })
+
+    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'failed', reason: 'submit-not-delivered', terminal: false })
+    expect(ledger.has('item-a', NOW)).toBe(false)
+    expect(await outlet.onJudged(judgment())).toEqual({ outcome: 'pushed', tier: 'high' })
+    expect(deliver).toHaveBeenCalledTimes(2)
+  })
+
 })
