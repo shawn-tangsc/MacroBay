@@ -50,6 +50,23 @@ beforeAll(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
 })
 
+
+/**
+ * 清掉本套用例共用的临时目录。
+ *
+ * 2026-12-02 全量红：`rmSync` 直接调用会撞上 ENOTEMPTY——bootstrap 起了一批**异步写盘**
+ * （原子写先落 `.tmp` 再 rename），用例结束时它们还在写，删目录的瞬间正好有新文件冒出来。
+ * `maxRetries` 让它在目录短暂非空时重试而不是立刻抛；重试完仍非空照样抛，不吞错。
+ */
+function resetTempDir(): void {
+  rmSync(join(tmpdir(), 'market-intelligence-bootstrap-test'), {
+    recursive: true,
+    force: true,
+    maxRetries: 10,
+    retryDelay: 25
+  })
+}
+
 describe('market-intelligence product bootstrap', () => {
   it('isolates a cross-asset database open failure without losing the existing product routes', async () => {
     const open = vi.spyOn(crossAssetStorage, 'createCrossAssetStore').mockImplementationOnce(() => { throw Error('private filesystem error') })
@@ -69,7 +86,7 @@ describe('market-intelligence product bootstrap', () => {
     // is gone: the schedule is its own store now, and the settings view must not carry a second copy
     // of it. The reader's zone is decided where a stored wall-clock time is read, so a period has no
     // zone of its own to be silently wrong about.
-    rmSync(join(tmpdir(), 'market-intelligence-bootstrap-test'), { recursive: true, force: true })
+    resetTempDir()
     const registry = createProductIpcRegistry()
     bootServices({ register: registry.register, jobRuntime: createJobRuntime(), eventBusRuntime: createEventBusRuntime(),
       registerProductAgentToolHandler: vi.fn(), registerProductCache: vi.fn(), platformFetch: vi.fn(),
@@ -244,7 +261,7 @@ describe('market-intelligence product bootstrap', () => {
   })
 
   it('drops a product-owned schedule when the reader switches its source off, and puts it back on', async () => {
-    rmSync(join(tmpdir(), 'market-intelligence-bootstrap-test'), { recursive: true, force: true })
+    resetTempDir()
     const jobRuntime = createJobRuntime()
     bootServices({
       platformFetch: vi.fn(),
@@ -269,7 +286,7 @@ describe('market-intelligence product bootstrap', () => {
       await sources.setEnabled({ sourceId: 'policy-path-market', enabled: true })
       await vi.waitFor(() => expect(jobRuntime.listSchedules().map((definition) => definition.id)).toContain(jobId))
     } finally {
-      rmSync(join(tmpdir(), 'market-intelligence-bootstrap-test'), { recursive: true, force: true })
+      resetTempDir()
       resetIntelligenceModuleForTests()
     }
   })
