@@ -34,7 +34,8 @@ export type RedeliverSurfaceDeps = {
   now: () => string
   load: () => Promise<NotificationStoreState>
   /** 整段变更排进 runtime 的队列：与记录同一份 JSON，绕开队列就会互相覆盖。 */
-  exclusive: <T>(operation: () => Promise<T>) => Promise<T>
+  /** 第二参只是诊断里的操作名，不影响排队语义。 */
+  exclusive: <T>(operation: () => Promise<T>, operationName?: string) => Promise<T>
   persistWithDiagnostics: (state: NotificationStoreState) => Promise<void>
   notifyChanged: () => void
   /** 判定阶段被拒的留痕出口：与 `persist-failed` 同一条路（appLog），**不进记录**。 */
@@ -98,7 +99,7 @@ export function composeRedeliverSurface(deps: RedeliverSurfaceDeps) {
         await deps.persistWithDiagnostics({ ...state, records })
         deps.notifyChanged()
         return result
-      })
+      }, 'redeliver-push')
     }
   }
 }

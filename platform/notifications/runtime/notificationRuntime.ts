@@ -45,6 +45,8 @@ import { evaluateProducerGate } from './notificationProducerGate'
 import { emitBackoffEvent } from './notificationBackoffEvents'
 import { reportProviderCredentialFlip, type ProviderCredentialSignal } from './notificationCredentialHealth'
 import { pruneNotificationState } from './notificationRuntimePrune'
+import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
+import { createNotificationStoreCache } from './notificationStoreCache'
 import {
   normalizeRequestedChannels,
   routeTransientDelivery,
@@ -117,10 +119,14 @@ export type NotificationRuntimeDependencies = {
    * 不注入时按「查不到能力」处理（不进分母），不猜。
    */
   channelCapability?: PosterChannelCapability
+  /**
+   * 变更队列堵多久算卡死（诊断 + 后来的调用按时失败）。缺省 2 分钟；用例注入小值。
+   * 只影响「等多久判死」，不改任何写盘语义。
+   */
+  mutationStuckAfterMs?: number
 }
 
 export function createNotificationRuntime(deps: NotificationRuntimeDependencies) {
-  let cache: NotificationStoreState | null = null
   /** 唯一的「现在」：不可注入的时钟等于不可测的熔断，跨零点会长出一条自己变红的用例。 */
   const nowIso = (): string => deps.clock.now().toISOString()
   /** 进程内单调递增的变更版本：订阅方用它丢掉重复/乱序事件，重启后从 1 重新开始即可。 */
@@ -128,41 +134,33 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
   /** 每个未登记的 producerId 只记一次诊断；进程重启后再记一次是可接受的。 */
   const seenUnclaimedProducers = new Set<string>()
 
-  async function load(): Promise<NotificationStoreState> {
-    if (cache) return cache
-    const state = normalizeNotificationStoreState(await deps.storage.read())
-    const now = nowIso()
-    const normalized = {
-      ...state,
-      records: expireDueNotifications(reactivateSnoozedNotifications(state.records, now), now),
-      // 计数桶的回收只由清理任务与下一次写入负责；读取时静默丢弃会让「清理释放了几条」永远报 0。
-      dailyCounters: state.dailyCounters ?? {}
-    }
-    cache = normalized
-    return normalized
-  }
+  let invalidateStoreCache: () => void = () => undefined
+  const mutationQueue = createNotificationMutationQueue({
+    diagnostics: deps.diagnostics,
+    nowMs: () => performance.now(),
+    nowIso,
+    onAbandon: () => invalidateStoreCache(),
+    ...(deps.mutationStuckAfterMs === undefined ? {} : { stuckAfterMs: deps.mutationStuckAfterMs })
+  })
+  const storeCache = createNotificationStoreCache({
+    storage: deps.storage,
+    diagnostics: deps.diagnostics,
+    nowIso,
+    epoch: mutationQueue.epoch,
+    writingEpoch: currentMutationEpoch
+  })
+  invalidateStoreCache = storeCache.invalidate
+  const { load, persist } = storeCache
 
   /**
-   * 变更串行化：整份 JSON 的「读—改—写」必须**整段**排队，而不是只给 write 排队。
-   *
-   * 两条提交只差几毫秒时，各自 `load()` 拿到同一份 cache、各自基于它整份重写；只锁 write 的话，
-   * 后写的那次仍然带着旧的底稿，前一条记录照样被抹掉。所以锁的是整段变更：
-   * submit / prune / markAllRead / deleteRead / 单条状态迁移 / 订阅写入都排在这一条链上。
+   * 变更串行化：整份 JSON 的「读—改—写」必须整段排队——两条提交各自基于同一份 cache 重写时，
+   * 只锁 write 的话前一条照样被抹掉。**但排队必须有上限**：`then(op, op)` 挡不住某一次永不
+   * settle（2026-12-01）；判死与留痕在 `notificationMutationQueue.ts`，这里只接线。
    */
-  let mutationQueue: Promise<unknown> = Promise.resolve()
-  function exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    const run = mutationQueue.then(operation, operation)
-    mutationQueue = run.catch(() => undefined)
-    return run
-  }
-
-  async function persist(state: NotificationStoreState): Promise<void> {
-    cache = state
-    await deps.storage.write(state)
-  }
+  const exclusive = mutationQueue.run
 
   async function submit(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
-    return exclusive(() => submitEvent(request))
+    return exclusive(() => submitEvent(request), 'submit')
   }
 
   async function persistWithDiagnostics(state: NotificationStoreState): Promise<void> {
@@ -461,7 +459,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       const content = await delivery.resolveContent(record)
       const attempts = await routeTransientDelivery(record, settings, deps.deliveryHooks ?? {}, deps.clock, content)
       return { record: await centerItem(record), delivery: attempts }
-      })
+      }, 'self-test')
     },
 
     ...composeNotificationReadSurface({

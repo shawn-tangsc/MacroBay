@@ -58,6 +58,12 @@ export type NotificationDiagnosticsEntry = {
      * 记这一行是因为「都关」看起来跟读者自己关掉一模一样——不记，就没人知道少了什么。
      */
     | 'surface-selection-conflict'
+    /**
+     * 变更队列堵住了（2026-12-01）：一条操作跑过上限，或后来的调用等到期仍未轮到。
+     * 它与 `submit-failed` 是两个码：那是「某次提交走不完」，这是「整条队列不再前进」——
+     * 补救动作也不同（前者看那次提交，后者只能重启）。
+     */
+    | 'mutation-queue-stuck'
     /** 提交被拒（`rejected`）**沿用拒绝码本身**，不发明第二个码：原因就是这行痕要回答的问题。 */
     | NotificationSubmitRejectionReason
   eventTypeId?: string
@@ -76,6 +82,17 @@ export type NotificationDiagnosticsEntry = {
   language?: 'zh-CN' | 'en-US'
   /** 条数（这几种伤病都用它，不含通道名与凭据）。 */
   count?: number
+  /**
+   * `mutation-queue-stuck` 用：**哪一条操作**。`queue-watchdog` 记卡住的那条（队头）；
+   * `queued-operation-timeout` 记被拒的那个调用方。
+   */
+  operation?: string
+  /** `queued-operation-timeout` 用：队头那条是谁——只记名字，不带它的载荷。 */
+  headOperation?: string
+  /** `mutation-queue-stuck` 用：队头已经跑了多少毫秒。 */
+  elapsedMs?: number
+  /** `queued-operation-timeout` 用：这个调用方等了多久才被判超时。 */
+  waitedMs?: number
   /** `push-target-not-ready` 用：**按状态**的通道条数（`{ 'runtime-ready': 0, 'credential-missing': 1 }`）。 */
   states?: Readonly<Record<string, number>>
   /** 只有「提交被拒」这一支自带档位（同一出口要记 `error` 与 `info`，规则见 `rejectionTraceLevel`）；其它码由装配层定。 */
