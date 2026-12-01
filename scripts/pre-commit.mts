@@ -19,10 +19,18 @@ import { materializeCommitTree, readDeletedPaths } from './pre-commit-tree.mts'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { performance } from 'node:perf_hooks'
 
 
 const BUDGET_MS = Number(process.env.PRE_COMMIT_BUDGET_MS ?? 58_000)
+
+/**
+ * 钩子自己所在目录。**必须用它定位自己的辅助脚本**，不能用 `root`：`root` 是「正在提交的那个仓库」的
+ * toplevel，在测试夹具（临时空仓库）里它没有 `scripts/`，于是 `check-file-size.mjs` 找不到、钩子以 1 退出。
+ * 2026-12-01 全量红就是这条：`pre-commit-tree.test.ts` 的「工具缺席时明说没有检查」用例，期望放行却拿到 1。
+ */
+const HOOK_SCRIPTS = dirname(fileURLToPath(import.meta.url))
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/
 /**
  * 按目录扫的守卫：四条组件守卫 + 五条**全仓**守卫。
@@ -227,7 +235,7 @@ const timedOut = (result: ReturnType<typeof spawnSync>): boolean =>
 //  - **基线读提交树里那份**：同一提交里更新基线是文档允许的做法（让评审看见），钩子不该判成违规。
 const SIZE_BUDGET_MS = 2_000
 const sizeStart = performance.now()
-const sizeCheck = spawnSync(process.execPath, [join(root, 'scripts', 'check-file-size.mjs')], {
+const sizeCheck = spawnSync(process.execPath, [join(HOOK_SCRIPTS, 'check-file-size.mjs')], {
   cwd: treeRoot,
   encoding: 'utf8',
   timeout: SIZE_BUDGET_MS,
