@@ -55,6 +55,7 @@ import type { PredictionVerificationObservation } from '../analysis/predictionVe
 import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
+import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
@@ -196,7 +197,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     queryMacroRoute: ({ asOf, months }) => queryMacroRoute(input.publicQueryService, { asOf, months }),
     countRuns: (at, excludedRowId) => countAnalysisRuns(repository, at, excludedRowId),
     lastAutoRunAt: (eventGroupId, at) => lastAutoRunAt(repository, eventGroupId, at),
-    recordDecision: (decision) => { void runs.recordDecision(decision) },
+    // 返回行 id：盘口/日历的行是闸门自己写的，冻结之后要把它链到运行上，原因码才反查得到。
+    recordDecision: (decision) => runs.recordDecision(decision),
     updateDecision: (rowId, decision, reasonCode) => repository.updateTriggerLedgerDecision(rowId, decision, reasonCode),
     // P3：当日额度被拒时告诉读者一次；按 UTC 日的键由平台声明展开，同一天重复被拒不会多一条。
     notifyQuotaExhausted: async ({ used, limit, occurredAt, scope }) => {
@@ -600,8 +602,14 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // The attempt row was written before this run existed; now that it does, fill it in. The sweep
     // that decides whether a queued row is still waiting or was never claimed reads this column, so
     // leaving it null would make a row that does have a run look abandoned.
-    if (value.attemptLedgerId) {
-      repository.linkTriggerLedgerRun({ id: value.attemptLedgerId, analysisRunId: result.run.id, snapshotHash: snapshot.snapshotHash })
+    // 这个运行要能从账本反查回「为什么跑」。两条来源：信号尝试自己那行（id 随载荷进来），
+    // 或闸门刚为盘口/日历写的那行（运行当时还不存在，所以现在补链接）。
+    const ledgerRowToLink = marketAnalysisLedgerRowForRun({
+      ...(value.attemptLedgerId === undefined ? {} : { attemptLedgerId: value.attemptLedgerId }),
+      decisionRowId: gate.decisionRowId
+    })
+    if (ledgerRowToLink !== undefined) {
+      repository.linkTriggerLedgerRun({ id: ledgerRowToLink, analysisRunId: result.run.id, snapshotHash: snapshot.snapshotHash })
     }
     await stage('run-enqueued', { analysisRunId: result.run.id })
     return {

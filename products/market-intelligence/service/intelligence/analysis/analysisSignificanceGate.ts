@@ -100,7 +100,15 @@ export type SignificanceGateDependencies = Readonly<{
   queryMacroRoute: (input: Readonly<{ asOf: string; months: readonly string[] }>) => Promise<MacroRoute>
   countRuns: (now: string, excludedRowId?: string) => AnalysisRunCounts
   lastAutoRunAt: (eventGroupId: string, now: string) => string | null
-  recordDecision: (input: Readonly<{ eventGroupId: string; triggerKey: string; changeHash: string; decision: 'queued' | 'skipped'; reasonCode: string }>) => void
+  /**
+   * 写一条「这次为什么跑/没跑」的账本行，**返回那一行的 id**。
+   *
+   * 返回 id 是为了让冻结出来的运行能从账本反查回原因码：盘口与日历这几条线不是「先写行再入队」
+   * （那是信号尝试的做法，行 id 随载荷带过来），它们的行是闸门在这里写的，运行还没有 id 可填。
+   * 不返回 id，`triggerReasonOf(runId)` 就永远查不到——2026-12-01 盘口 40 条运行全部如此，
+   * 于是「盘口纳入推送」在表里成立、在真库上不成立。
+   */
+  recordDecision: (input: Readonly<{ eventGroupId: string; triggerKey: string; changeHash: string; decision: 'queued' | 'skipped'; reasonCode: string }>) => string | undefined
   /**
    * Flips one attempt's own row to skipped. Required, not optional: a gate that refuses an attempt
    * without being able to mark it is precisely the case where the counting formula keeps charging
@@ -160,6 +168,11 @@ export type SignificanceGateOutcome = Readonly<{
   usedPreviousAsOf: string | null
   /** 每日额度拒绝背后的「已用 / 上限」；其它拒绝与放行都是 null。 */
   dailyQuota: DailyQuota | null
+  /**
+   * 闸门这一次自己写的那条账本行 id（盘口 / 日历线）；没有写行（信号尝试自己带行、手动放行）就是 null。
+   * 冻结之后由 `freezeSnapshot` 把它链到运行行上，`triggerReasonOf` 才查得到。
+   */
+  decisionRowId: string | null
 }>
 
 export function createAnalysisSignificanceGate(dependencies: SignificanceGateDependencies) {
@@ -240,7 +253,7 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
           if (input.attemptLedgerId !== undefined) dependencies.updateDecision(input.attemptLedgerId, 'skipped', moduleVerdict.reasonCode)
           // 额度是「调了模型」的记账：被模块闸挡下时模型一次都没调，所以 `dailyQuota` 是 null。
           // 界面拿到 null 显示「本次未计入额度」，**不许画成 0/0**——那看起来像配额用完或配置坏了。
-          return { decision: 'skipped', reasonCode: moduleVerdict.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null }
+          return { decision: 'skipped', reasonCode: moduleVerdict.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
         }
         const now = dependencies.now()
         const budget = decideBudget({
@@ -253,14 +266,16 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
           // always present here; without one there is no counted attempt to correct either.
           if (input.attemptLedgerId !== undefined) dependencies.updateDecision(input.attemptLedgerId, 'skipped', budget.reasonCode)
           await notifyQuotaExhausted(budget.reasonCode, budget.dailyQuota, 'event')
-          return { decision: 'skipped', reasonCode: budget.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: budget.dailyQuota ?? null }
+          return { decision: 'skipped', reasonCode: budget.reasonCode, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: budget.dailyQuota ?? null, decisionRowId: null }
         }
-        return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null }
+        return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
       }
       // Not a key this gate judges: hand it back untouched and record nothing.
       if (!isGateEligible(input.triggerKey)) {
-        return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null }
+        return { decision: 'queued', reasonCode: null, signals: [], triggeredEventKeys: new Set(), route: null, usedPreviousAsOf: null, dailyQuota: null, decisionRowId: null }
       }
+      // 这次闸门自己写的账本行（盘口/日历）；随结果交出去，冻结后链到运行上。
+      let recordedRowId: string | null = null
       const previous: PreviousSignificanceBaseline | null = projectPreviousBaseline(input.previousSnapshot as never)
       const now = dependencies.now()
       const route = await dependencies.queryMacroRoute({ asOf: input.asOf, months: normalizeMacroRouteMonths(input.asOf, previous?.asOf ?? null) })
@@ -281,10 +296,10 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
         if (input.attemptLedgerId !== undefined && decision.decision === 'skipped') {
           dependencies.updateDecision(input.attemptLedgerId, 'skipped', decision.reasonCode)
         } else {
-          dependencies.recordDecision({
+          recordedRowId = dependencies.recordDecision({
             eventGroupId: input.eventGroupId, triggerKey: input.triggerKey, changeHash: decision.changeHash,
             decision: decision.decision, reasonCode: decision.reasonCode
-          })
+          }) ?? null
         }
       }
       // 事件线在上面已单独返回，走到这里的按日历线处理（会话时段不是这条闸门的输入）。
@@ -292,7 +307,7 @@ export function createAnalysisSignificanceGate(dependencies: SignificanceGateDep
       return {
         decision: decision.decision, reasonCode: decision.reasonCode, signals: decision.signals,
         triggeredEventKeys: new Set(decision.signals.map(signal => signal.eventKey)),
-        route, usedPreviousAsOf: previous?.asOf ?? null, dailyQuota: decision.dailyQuota
+        route, usedPreviousAsOf: previous?.asOf ?? null, dailyQuota: decision.dailyQuota, decisionRowId: recordedRowId
       }
     }
   }

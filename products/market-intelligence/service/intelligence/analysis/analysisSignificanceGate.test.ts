@@ -80,6 +80,23 @@ it('reports the limits instead of the data when the budget is spent', async () =
     .toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted' })
 })
 
+it('hands back the ledger row it wrote, so the run can be looked up by its reason', async () => {
+  // 盘口/日历的行是闸门自己写的，那时运行还不存在；id 必须交出去，冻结之后才能链到运行上。
+  // 不交（以前就是 void），`triggerReasonOf(runId)` 永远查不到 → 盘口推送在表里成立、在真库不成立。
+  const recordDecision = vi.fn(() => 'mi-tl-slot-1')
+  const instance = createAnalysisSignificanceGate({
+    now: () => asOf, queryMacroRoute: vi.fn(async () => route([event()])), recordDecision,
+    updateDecision: vi.fn(),
+    countRuns: () => ({ hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 }),
+    lastAutoRunAt: () => null
+  } as never)
+  const outcome = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'schedule.asia.open', asOf, previousSnapshot: snapshot('3.2%') })
+  expect(outcome).toMatchObject({ decision: 'queued', reasonCode: 'session-slot-asia', decisionRowId: 'mi-tl-slot-1' })
+  // 信号尝试自己带行时走 `updateDecision`，闸门不再写行，所以这里必须是 null（不许重复记一笔）。
+  const attempt = await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'calendar.refresh', asOf, previousSnapshot: snapshot('3.1%'), attemptLedgerId: 'mi-tl-attempt' })
+  expect(attempt.decisionRowId).toBe('mi-tl-slot-1')
+})
+
 it('runs a session slot even when nothing moved', async () => {
   const { instance } = gate()
   expect(await instance.evaluate({ eventGroupId: 'mi-eg-1', triggerKey: 'schedule.asia.open', asOf, previousSnapshot: snapshot('3.2%') }))

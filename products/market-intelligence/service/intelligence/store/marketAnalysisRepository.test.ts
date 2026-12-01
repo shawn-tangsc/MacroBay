@@ -490,6 +490,24 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
     repository.close()
   })
 
+  it("resolves a run to its reason code only after the gate's row is linked to it", () => {
+    // 2026-12-01 的真库事实：盘口 40 条运行的账本行 `analysis_run_id` 全是 NULL，于是
+    // `triggerReasonOf` 查不到原因码 → 推送回落信号键正则 → `schedule.*` 不匹配 → 不推。
+    // 这条钉的是「可达」：不链接就查不到，链上就查得到。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    // 账本行的 `analysis_run_id` 外键指向运行行：先建运行，再谈链接（真库里盘口运行也是先有行）。
+    const frozen = snapshot('mi-es-A1', 'mi-eg-0001', 'A')
+    repository.appendSnapshot(frozen)
+    repository.enqueueRun({ ...run('mi-ar-slot', 'mi-eg-0001', 'mi-es-A1', 'key-slot'), snapshotId: frozen.id, snapshotHash: frozen.snapshotHash })
+    const rowId = repository.appendTriggerLedger(ledgerRow('mi-ledger-slot', 'hash-slot', { reasonCode: 'session-slot-asia' }))
+    expect(rowId).toBe('mi-ledger-slot')
+    expect(repository.triggerReasonOf('mi-ar-slot')).toBeUndefined()
+    repository.linkTriggerLedgerRun({ id: 'mi-ledger-slot', analysisRunId: 'mi-ar-slot', snapshotHash: frozen.snapshotHash })
+    expect(repository.triggerReasonOf('mi-ar-slot')).toBe('session-slot-asia')
+    repository.close()
+  })
+
   it('reads one attempt row by id, which is how the gate reaches its change hash', () => {
     // 闸门手里只有 `attemptLedgerId`：按主键取回这一行，才拿得到 `changeHash`（= 归并键），
     // 再去读这条新闻的最新判定。缺这一行，闸门一跑就抛。

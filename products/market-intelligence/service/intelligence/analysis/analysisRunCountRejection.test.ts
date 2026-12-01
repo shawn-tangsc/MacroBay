@@ -33,7 +33,8 @@ function harness() {
     queryMacroRoute: async () => ({ official: [], provider: [], months: [], asOf: now }) as never,
     countRuns: (instant, excludedRowId) => countAnalysisRuns(repository, instant, excludedRowId),
     lastAutoRunAt: () => null,
-    recordDecision: (decision) => { void runs.recordDecision(decision) },
+    // 闸门现在返回写出的行 id：盘口/日历的运行要靠它链回原因码（同日那笔链接修复）。
+    recordDecision: (decision) => runs.recordDecision(decision),
     updateDecision: (rowId, decision, reasonCode) => repository.updateTriggerLedgerDecision(rowId, decision, reasonCode)
   })
   const advance = (iso: string) => { now = iso }
