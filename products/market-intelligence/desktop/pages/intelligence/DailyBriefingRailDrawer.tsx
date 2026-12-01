@@ -84,19 +84,23 @@ export function DailyBriefingRailDrawer({ children, narrow, onOpenChange, open, 
     {open && narrow
       ? <div aria-hidden="true" className="mi-daily-briefing__rail-scrim" data-briefing-rail-scrim="true" onClick={() => onOpenChange(false)} />
       : null}
-    {/* 抽屉**常在树上**：期次列表住在这里，关着时只是收起来（`inert` + `aria-hidden`），
-        这样列表不必在两个家之间来回挂——同时关着时它也不是一个 `role="dialog"`，
-        别的弹窗（删除确认）查 `[role="dialog"]` 不会撞上它。 */}
+    {/* 抽屉**常在树上**：期次列表住在这里，所以列表不必在两个家之间来回挂。
+        **关闭的语义按档位分开**（界面设计 2026-12-01）：宽档关着的时候它就是页面上的左栏——看得见、
+        点得到、Tab 进得去、读屏念得出；窄档关着的时候它在左缘外，整个不可达。
+        一个 `inert={!open}` 通吃两档，会让宽档那一栏「看得见却点不到」——那是主路径（挑往期）。 */}
     <aside
-      {...(open
-        ? { 'aria-labelledby': 'mi-briefing-rail-title', role: 'dialog', ...(narrow ? { 'aria-modal': 'true' as const } : {}) }
-        : { 'aria-hidden': 'true' as const })}
+      {...(open ? { 'aria-labelledby': 'mi-briefing-rail-title', role: 'dialog' } : {})}
+      {...(!open && narrow ? { 'aria-hidden': 'true' as const } : {})}
       className="mi-daily-briefing__rail-drawer"
       data-briefing-rail-drawer="true"
       data-open={open}
-      inert={!open}
+      data-tier={narrow ? 'narrow' : 'wide'}
+      /* 不可达只在「关着且窄档」时成立；开着两档都可交互，宽档关着也可交互。
+         窄档不写 `aria-modal`：遮罩是页面内的 `absolute; inset: 0`，盖不住左侧 52px 图标栏，
+         那排图标仍可点——写 `aria-modal` 就是承诺「外面全不可达」，与事实相反（与 AI 抽屉一致，靠 inert 划界）。 */
+      inert={!open && narrow}
     >
-      <header className="mi-daily-briefing__rail-drawer-head">
+      {open ? <header className="mi-daily-briefing__rail-drawer-head">
         <h2 id="mi-briefing-rail-title">{text.title}</h2>
         {/* 读屏名走文案表那一句：解析器必须按**键**返回（零参解析器是门禁明令禁止的形状）。 */}
         <IconButton
@@ -107,7 +111,7 @@ export function DailyBriefingRailDrawer({ children, narrow, onOpenChange, open, 
           resolveText={(key) => (key === RAIL_DRAWER_CLOSE_KEY ? text.closeLabel : '')}
           size="md"
         />
-      </header>
+      </header> : null}
       <div className="mi-daily-briefing__rail-drawer-body">{children}</div>
     </aside>
   </>

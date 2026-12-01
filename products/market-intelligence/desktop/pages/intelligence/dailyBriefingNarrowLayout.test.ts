@@ -67,6 +67,11 @@ describe('日报页窄档（≤1084）不丢内容', () => {
     expect(wide).toContain('overflow: hidden')
   })
 
+  it('窄档下抽屉必须是绝对定位（回退到在流内 = 上下堆叠回潮）', () => {
+    // 宽档关着时抽屉在流内当左栏；窄档若也在流内，就又回到「三块上下堆叠」那次事故的形状。
+    expect(declaration(narrow, '.mi-daily-briefing__rail-drawer', 'position')).toBe('absolute')
+  })
+
   it('三块都不被 max-height 以外的规则裁剪：堆叠后每块按自己的内容走', () => {
     expect(declaration(narrow, '.mi-daily-briefing-page__body > *', 'min-height')).toBe('0')
   })

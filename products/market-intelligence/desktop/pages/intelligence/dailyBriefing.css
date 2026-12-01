@@ -205,9 +205,8 @@
 .mi-daily-briefing__rail-drawer-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--mi-dashboard-line); }
 .mi-daily-briefing__rail-drawer-head h2 { flex: 1; margin: 0; color: var(--mi-dashboard-muted); font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .14em; }
 .mi-daily-briefing__rail-drawer-body { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding-top: 8px; }
-/* 关着时的抽屉标题行与遮罩都不在版面上（宽档关着就是一栏列表，不该多一行标题）。 */
-.mi-daily-briefing__rail-drawer[data-open="false"] > .mi-daily-briefing__rail-drawer-head { display: none; }
-.mi-daily-briefing__rail-drawer[data-open="false"] { pointer-events: auto; }
+/* 关着时没有标题行（组件就不渲染它）：宽档那一栏的标题由列表自己的「过去 14 天」给。
+   以前靠 `pointer-events: auto` 兜鼠标——那正好暴露了 `inert` 把这一栏做成「看得见点不到」的毛病。 */
 .mi-daily-briefing__rail-scrim { position: absolute; inset: 0; z-index: 6; background: var(--scrim); }
 /* 打开时那一轨让回正文。两个类名连写：三列基础规则在本段之后，同特异性会让位失败。 */
 .mi-daily-briefing-page__body--with-appendix.mi-daily-briefing-page__body--rail-parked { grid-template-columns: minmax(0, 1fr) clamp(240px, 18vw, 320px); }
@@ -229,7 +228,6 @@
     box-shadow: 0 18px 60px rgba(0, 0, 0, .38); overflow-y: auto;
     transform: translateX(-100%); visibility: hidden; transition: transform 160ms ease, visibility 160ms ease; }
   .mi-daily-briefing__rail-drawer[data-open="true"] { transform: translateX(0); visibility: visible; animation: none; }
-  .mi-daily-briefing__rail-drawer[data-open="true"] > .mi-daily-briefing__rail-drawer-head { display: flex; }
   /* 堆叠后每块按自己的内容高排，卡片也跟着内容走；`min-height: 0` 让里面的滚动区不再参与挤压。 */
   .mi-daily-briefing-page__body > * { min-height: 0; }
 }

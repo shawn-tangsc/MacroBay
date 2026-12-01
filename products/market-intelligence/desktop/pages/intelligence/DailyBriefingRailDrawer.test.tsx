@@ -64,11 +64,36 @@ describe('左抽屉的把手是两个档位都有的可发现入口', () => {
     expect(host.querySelector('[data-briefing-rail-grip]')).not.toBeNull()
   })
 
-  it('关着时抽屉里没有 dialog 角色（不然别的弹窗查 [role="dialog"] 会撞上它）', async () => {
-    await render(false)
-    const drawer = host.querySelector('[data-briefing-rail-drawer]')!
+  it('宽档关着时它就是页面上的左栏：没有 dialog 角色，也不能被 aria-hidden / inert 摘掉', async () => {
+    await render(false, false)
+    const drawer = host.querySelector<HTMLElement>('[data-briefing-rail-drawer]')!
     expect(drawer.getAttribute('role')).toBeNull()
+    // 看得见的一栏却读屏念不到、Tab 进不去 = 主路径点不到（界面设计 2026-12-01 阻断）。
+    expect(drawer.getAttribute('aria-hidden')).toBeNull()
+    expect(drawer.hasAttribute('inert')).toBe(false)
+    // 列表项真的能聚焦。
+    const row = drawer.querySelector<HTMLElement>('li')!
+    row.setAttribute('tabindex', '-1')
+    row.focus()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('窄档关着时反过来：在左缘外，整个不可达（inert + aria-hidden）', async () => {
+    await render(false, true)
+    const drawer = host.querySelector<HTMLElement>('[data-briefing-rail-drawer]')!
     expect(drawer.getAttribute('aria-hidden')).toBe('true')
+    expect(drawer.hasAttribute('inert')).toBe(true)
+  })
+
+  it('开着两档都是 dialog，且窄档**不写** aria-modal（遮罩盖不住 52px 图标栏）', async () => {
+    await render(true, true)
+    const narrowDrawer = host.querySelector<HTMLElement>('[data-briefing-rail-drawer]')!
+    expect(narrowDrawer.getAttribute('role')).toBe('dialog')
+    expect(narrowDrawer.getAttribute('aria-modal')).toBeNull()
+    await render(true, false)
+    const wideDrawer = host.querySelector<HTMLElement>('[data-briefing-rail-drawer]')!
+    expect(wideDrawer.getAttribute('role')).toBe('dialog')
+    expect(wideDrawer.getAttribute('aria-modal')).toBeNull()
   })
 })
 
