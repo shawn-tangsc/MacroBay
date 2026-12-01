@@ -1,9 +1,11 @@
 import type { JobRuntime } from '@platform/jobs'
 
 import { computeOptionSkew } from './optionSkewCalculator'
-import type { DeribitOptionsClient } from './deribitOptionsClient'
+import type { DeribitChainSnapshot, DeribitOptionsClient } from './deribitOptionsClient'
 import type { OptionSkewPointStore } from './optionSkewPointStore'
 import { optionSkewPolicy, utcDayOf, type OptionSkewPoint, type OptionSkewStoreState } from './optionSkewPolicy'
+import { aggregateOptionsExpiries, aggregateOptionsExpiryDays, readOptionsExpirySourceMonths, type OptionsExpiryPeriodRow, type OptionsExpiryRoundSummary, type OptionsExpirySnapshot, type OptionsExpirySourceMonth } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { optionsExpiryScheduleDifferenceLine, optionsExpiryScheduleDifferences } from '../macro-calendar/options-expiry/optionsExpirySchedule'
 
 export type OptionSkewRunResult =
   | Readonly<{ state: 'disabled' }>
@@ -44,6 +46,18 @@ export function createOptionSkewRuntime(deps: {
   isEnabled: () => Promise<boolean>
   now?: () => string
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string }>) => void
+  /**
+   * 到期规模快照的写入口（R46 §5）：**同一轮采集顺手算**，不额外拉链、不加作业。
+   * 不注入就不写——偏斜卡不依赖它，测试与只读装配可以只要偏斜。
+   */
+  expirySnapshots?: Readonly<{
+    write: (snapshots: readonly OptionsExpirySnapshot[]) => number
+    /** 按档落行 + 当轮分母（R46 §2.1/§2.2，v25）：一轮一个事务，与 `write` 各写各的表。 */
+    writeDays?: (rows: readonly OptionsExpiryPeriodRow[], round: OptionsExpiryRoundSummary | undefined) => number
+    /** 源给的月度日程（一个月一行）。`observedAt` 是本轮读数时刻，写进来源留痕。 */
+    writeMonths: (months: readonly OptionsExpirySourceMonth[], observedAt: string) => number
+    purge: (today: string) => number
+  }>
 }): OptionSkewRuntime {
   const now = deps.now ?? (() => new Date().toISOString())
   const log = deps.log ?? (() => undefined)
@@ -61,10 +75,22 @@ export function createOptionSkewRuntime(deps: {
     const at = nowMs === undefined ? now() : new Date(nowMs).toISOString()
     const snapshot = await deps.client.fetchChain(Date.parse(at))
     if (snapshot.state === 'unavailable') {
-      await deps.store.recordFailure({ at, failureCode: snapshot.failureCode })
+      // 抓失败：偏斜与到期规模两边都算「这一轮没采到」。
+      await deps.store.recordFetchFailure({ at, failureCode: snapshot.failureCode })
       log({ level: 'warn', message: `Option skew fetch failed: ${snapshot.failureCode}.` })
       return { state: 'skipped', failureCode: snapshot.failureCode }
     }
+    /**
+     * 链抓到了：**先清掉上一轮的抓取失败**（架构师 2026-11-25）。
+     *
+     * 到期规模在这一轮里已经要被写进表了；后面 `computeOptionSkew` 算不算得出 25Δ 括号，
+     * 是偏斜卡的事。不清这一步，上一轮断网留下的失败码会让今天有数的到期显示成「暂时读不到」。
+     */
+    await deps.store.clearFetchFailure({ at })
+
+    // 到期规模：链已经在这一轮里了，按 `settlement_period='month'` 聚合并写快照表。
+    // 失败只记一条日志——它不该让偏斜那一轮变成失败（两张卡共用一次采集，一张腿断不该连累另一张）。
+    recordExpiries(snapshot)
 
     const computed = computeOptionSkew({
       instruments: snapshot.instruments,
@@ -87,6 +113,90 @@ export function createOptionSkewRuntime(deps: {
     }
     await deps.store.recordPoint(point)
     return { state: 'recorded', day: point.day, riskReversal: point.riskReversal }
+  }
+
+  function recordExpiries(snapshot: Extract<DeribitChainSnapshot, { state: 'available' }>): void {
+    const sink = deps.expirySnapshots
+    /**
+     * 装配没给库就不写——但**要说一句**。这句是「没请求」与「写了没落库」的分界：
+     * 少一句，两种完全不同的毛病在日志里长得一模一样（R46 写侧 2026-11-26 的教训）。
+     */
+    if (sink === undefined) {
+      log({ level: 'warn', message: 'Options expiry snapshots skipped: no database wired.' })
+      return
+    }
+    let stage: 'aggregate' | 'months' | 'write' | 'purge' = 'aggregate'
+    try {
+      const chains = snapshot.chains.map((chain) => ({
+        currency: chain.currency,
+        observedAt: snapshot.observedAt,
+        contracts: chain.instruments.map((instrument) => ({
+          instrumentName: instrument.instrumentName,
+          expiryMs: instrument.expiryMs,
+          // 缺面值/缺档位**不当 1、不当 month**：交给聚合器数成丢弃，静默补默认值就是编数据。
+          contractSize: instrument.contractSize ?? 0,
+          settlementPeriod: instrument.settlementPeriod ?? '',
+          optionType: instrument.optionType
+        })),
+        quotes: chain.quotes.map((quote) => ({
+          instrumentName: quote.instrumentName,
+          openInterest: quote.openInterest,
+          ...(quote.underlyingPrice === undefined ? {} : { underlyingPrice: quote.underlyingPrice })
+        }))
+      }))
+      /**
+       * **源说每个月哪天几点**（用户 2026-11-26 拍）：先落这份日程，再写规模。
+       * 日程与规模分开存：一个月的合约缺面值/缺摘要时，规模侧会丢，但「这个月哪天到期」照样是真的。
+       */
+      const months = readOptionsExpirySourceMonths(chains)
+      stage = 'months'
+      sink.writeMonths(months, snapshot.observedAt)
+      /**
+       * 源与规则对不上就记一条（只报不删）：两端值都在，是「日期挪了」还是「时刻挪了」一眼看出。
+       * 判据只有 `mergeOptionsExpirySchedule` 一份，这条日志是它的输出，不是第二套比较。
+       */
+      const afterDay = utcDayOf(snapshot.observedAt)
+      if (afterDay !== undefined) {
+        for (const difference of optionsExpiryScheduleDifferences({ afterDay, source: months })) {
+          log({ level: 'warn', message: JSON.stringify(optionsExpiryScheduleDifferenceLine(difference)) })
+        }
+      }
+      const aggregation = aggregateOptionsExpiries(chains)
+      stage = 'write'
+      const written = sink.write(aggregation.snapshots)
+      /**
+       * **按档落行**（v25）：与旧表双写。顺序在 `write` 之后——新表是给人看的面板数据，
+       * 旧表先留住一条能回滚的路。两步各自的失败互不牵连（见 wiring 的实现）。
+       */
+      const daysAggregation = aggregateOptionsExpiryDays(chains)
+      const daysWritten = sink.writeDays === undefined ? 0 : sink.writeDays(daysAggregation.rows, daysAggregation.round)
+      stage = 'purge'
+      sink.purge(utcDayOf(snapshot.observedAt))
+      /**
+       * 一轮一行：链抓到几条、聚合出几行、真写进去几行、丢弃各多少——**两张表各说各的**。
+       * 「拿到但算不出」与「算出来但没写」在这一行里是两个不同的数字，不再都表现为「跑完了」。
+       * 按档那张表的 `dropped` 必须出现在这里（Chief 2026-11-26 第 3 条）：`unknownPeriods` /
+       * `noContractSize` / `samePeriodDifferentInstant` 没有出口时，「源给什么档都照算、原值只进日志」
+       * 和「每轮能看出成因」两句都是空话——分母缺数时也只剩「全都没标」这一种现象。
+       */
+      const shortfall = written < aggregation.snapshots.length
+      const daysShortfall = daysWritten < daysAggregation.rows.length
+      log({
+        level: shortfall || daysShortfall ? 'warn' : 'info',
+        message: `Options expiry round: chains=${snapshot.chains.map((chain) => chain.currency).join('+') || 'none'}`
+          + ` aggregated=${aggregation.snapshots.length} written=${written}`
+          + ` dropped=${JSON.stringify(aggregation.dropped)}`
+          + `; periods=${JSON.stringify(daysAggregation.rows.reduce((counts, row) => {
+            counts[row.settlementPeriod] = (counts[row.settlementPeriod] ?? 0) + 1
+            return counts
+          }, {} as Record<string, number>))} written=${daysWritten}`
+          + ` dropped=${JSON.stringify(daysAggregation.dropped)}.`
+      })
+    } catch (error) {
+      // 错误原文必须留下：只有「失败了」这一句，等于把原因又藏回去一遍。
+      const reason = error instanceof Error ? error.message : String(error)
+      log({ level: 'warn', message: `Options expiry snapshot ${stage} failed: ${reason.slice(0, 200)}` })
+    }
   }
 
   async function sync(): Promise<void> {

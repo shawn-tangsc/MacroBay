@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { buildCalendarInterpretationEnvelope } from './calendarEventInterpretationEnvelope'
 import { createCalendarInterpretationGenerator } from './calendarEventInterpretationGenerator'
+import { calendarInterpretationDataKey } from './calendarEventInterpretationPolicy'
 import { readCalendarInterpretation } from './calendarEventInterpretationStore'
 import { migrateMacroCalendarSchema } from '../macroCalendarSchema'
 
@@ -178,4 +179,54 @@ describe('calendarEventInterpretation: 成本护栏（产品 2026-11-25）', () 
     })
     expect(counted).toEqual([{ family: 'CPI', importance: 'high', state: 'ready' }])
   })
+
+describe('一次供应商抖动不该把解读永久钉死（Chief 2026-11-29）', () => {
+  /** 可拨的时钟：失败行按 generated_at 的 UTC 日判「今天试过没有」。 */
+  function retryHarness(invokeImpl: () => Promise<unknown>) {
+    let clock = '2026-11-13T14:00:00.000Z'
+    let calls = 0
+    const db = database()
+    const generator = createCalendarInterpretationGenerator({
+      database: db, now: () => clock,
+      invoke: async () => { calls += 1; return await invokeImpl() as never }
+    })
+    const run = (trigger: 'auto' | 'request') => generator.generate({
+      eventKey: facts.eventKey, family: 'CPI', importance: 'high', locale: 'zh-CN', values,
+      buildEnvelope: () => buildCalendarInterpretationEnvelope({ event: facts, history: [] }), trigger
+    })
+    return { db, run, calls: () => calls, setClock: (next: string) => { clock = next } }
+  }
+  const providerDown = async () => ({ ok: false as const, errorCode: 'provider-error' })
+
+  it('同一天不重试；换到第二天才允许再试一次，成功即覆成 ready', async () => {
+    let healthy = false
+    const harness = retryHarness(async () => healthy
+      ? { ok: true as const, output: { text: GOOD_TEXT }, providerId: 'p', modelId: 'm',
+        trace: { taskId: 't', providerId: 'p', modelId: 'm', durationMs: 1 } }
+      : await providerDown())
+    expect((await harness.run('auto')).state).toBe('failed')
+    expect(harness.calls()).toBe(1)
+    // 同一天第二次（作业十分钟一轮）不再花调用。
+    await harness.run('auto')
+    expect(harness.calls()).toBe(1)
+    // 第二天：允许重试一次，模型好了就覆成 ready。
+    healthy = true
+    harness.setClock('2026-11-14T09:00:00.000Z')
+    expect((await harness.run('auto')).state).toBe('ready')
+    expect(harness.calls()).toBe(2)
+    const stored = readCalendarInterpretation(harness.db, {
+      eventKey: facts.eventKey, dataKey: calendarInterpretationDataKey(values), locale: 'zh-CN' })
+    expect(stored?.state).toBe('ready')
+  })
+
+  it('第二天重试又失败：generated_at 推到今天，当天不再试', async () => {
+    const harness = retryHarness(providerDown)
+    await harness.run('auto')
+    harness.setClock('2026-11-14T09:00:00.000Z')
+    await harness.run('auto')
+    expect(harness.calls()).toBe(2)
+    await harness.run('auto')
+    expect(harness.calls()).toBe(2)
+  })
+})
 })

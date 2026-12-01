@@ -13,9 +13,12 @@
  * 这里**不再依赖 `:has()`**：实测那台机器上 `:has()` 版本没有生效，而 `!important` 只要命中
  * 就一定赢。选择器只用根元素自己带的 `drawer--modal`（平台 Drawer 写在 rootClassName 里），
  * 命中条件是确定的。代价：模态抽屉的遮罩淡入变成瞬间出现，可见性不再依赖动画。
+ *
+ * 遮罩色走 `--scrim`（平台唯一那一份）：这里直接覆盖平台 Drawer 的遮罩，写死一个颜色就等于
+ * 又开了一个遮罩色来源——今天碰巧也是 45%，token 一改它就不跟了。
  */
 .ant-drawer.drawer--modal > .ant-drawer-mask {
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--scrim);
   /* antd 的遮罩初始 `opacity: 0`（进入动画的第一帧）；动画不跑就一直是 0。这里只钉终态。 */
   opacity: 1 !important;
   transition: none;
@@ -40,14 +43,6 @@
    4/6/8/10/12/16 档上，直接消失，差的 2px 并进 16）。容器查询也挂这个类，锚点不再依赖 antd 的类名。 */
 .mk-drawer .mk-drawer__body { padding: 16px; display: flex; min-height: 0; container-type: inline-size; container-name: mk-drawer; }
 .mk-drawer .ant-drawer-footer { padding: 6px 16px; }
-  border: 0;
-  background: transparent;
-  color: var(--accent);
-  font-size: var(--font-meta);
-  cursor: pointer;
-  padding: 0 4px;
-  text-decoration: none;
-}
 
 .mk-foot-a { color: var(--muted); text-decoration: underline; }
 .mk-foot-a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -88,6 +83,36 @@
 .mk-col-r .mi-economic-calendar__event-kind { display: none; }
 /* 右列里那种「说清一句」的小字：不是空态块，只是解释这一列为什么是现在这样。 */
 .mk-col-r__note { margin: 0 0 4px; font-size: var(--font-meta); color: var(--muted); }
+/* 日状态槽（界面结论 §3.4）：一天一条主句，只说「这天是什么日子」。与当日列表的条数无关——
+   休市日通常 0 条事件，这条仍然要画。没有颜色信号：事实本身由文字说清。 */
+.mk-daystatus { display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
+.mk-daystatus__main { min-width: 0; }
+/* 期权月度到期（R46）：一行说的是这一天的规模，或它为什么没有数。四态都出这一行，
+   三个「没有数字」的词不许互相顶替；合计不在这里（卡片才有）。
+   正文只有这一行数字——范围与「更早没有记录」都在行尾那颗 ⓘ 里（用户 2026-11-26 定）。 */
+.mk-dayexpiry { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: var(--font-meta); color: var(--muted); }
+.mk-dayexpiry__label { color: var(--text); }
+/* 来源位（「仅 Deribit」）：比规模低一档，但必须留在这一行里——读不到时读者更需要知道只算一家。 */
+.mk-dayexpiry__leg b { font-weight: 600; color: var(--text-strong); }
+.mk-dayexpiry__word { color: var(--text); }
+/* 到期时刻（档位详情那一行头）：与规模同一个 meta 档、次级色，数字用等宽数字对齐。 */
+.mk-dayexpiry__at { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 档位详情（点开某一档）：**合并数常显在上面、腿在下面**（界面设计 2026-11-26 定稿）。
+   两块各占满一行（`flex-basis: 100%`），块内仍沿用外面那行 flex 的间距；数字用等宽数字对齐。 */
+.mk-dayexpiry__tier-total { flex-basis: 100%; color: var(--text-strong); font-size: var(--font-body); font-variant-numeric: tabular-nums; }
+.mk-dayexpiry__tier-legs { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 4px 8px; }
+/* 三档小表：在数字块下面另起一段，一行一档（档位名在左、这一档的规模在右），不设表头、不排百分比。
+   宽度占满整块是为了换行——它是同一块里的第二行，不是并排的第二列。 */
+.mk-dayexpiry__series { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.mk-dayexpiry__series-row { display: flex; justify-content: space-between; gap: 12px; }
+.mk-dayexpiry__series-label { color: var(--muted); }
+/* 块底那行外链（「查看期权页」+ 有数的币种）：整块的第二行，不是并排的第二列。
+   它是个 `<p>`，UA 的上下外边距会把这一行推离上面的数字，归零；间距跟着这一块走 4/8 档。
+   标签是说明（次级色），链接走强调色 token 并带 focus 环——键盘读者要看得见自己停在哪。 */
+.mk-dayexpiry__venues { display: flex; flex-wrap: wrap; align-items: baseline; flex-basis: 100%; gap: 4px 8px; margin: 0; }
+.mk-dayexpiry__venues-label { color: var(--muted); }
+.mk-dayexpiry__venue { color: var(--accent); }
+.mk-dayexpiry__venue:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 次要层收成一行，就地展开：容器内的一个按钮，不跳页、不弹窗。 */
 .mk-col-r__more {
   display: inline-flex; align-items: center; gap: 4px; align-self: flex-start;
@@ -285,6 +310,18 @@
 .mk-minical__note { margin: 4px 0 0; font-size: var(--font-meta); color: var(--muted); }
 .mk-minical__empty { flex: 1; display: grid; place-items: center; margin-top: 6px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: var(--font-meta); color: var(--muted); text-align: center; padding: 0 12px; }
 .mk-minical__h h3 { margin: 0; font-size: var(--font-section); font-weight: 600; color: var(--text-strong); }
+/*
+ * **标题让位，工具不许被挤出容器**（界面设计 2026-11-26 用真 CSS 量的）：图例从 3 项变 5 项
+ * （加了红框与橘条两个样块）之后，这一行内容共需约 660px（图例 283 + 标题 130 + 工具 224 + 间隙 24）。
+ * 左列 828 时富余 168；**左列窄于约 665px 时**：`h3` 没有 `min-width: 0` 就不会缩，被挤的是它、
+ * 被推出容器的是工具按钮（`.mk-minical` 是 `overflow: auto`，挤出去就是一条横向滚动条）。
+ * 所以先让标题截断——标题是「2026 年 11 月 · 发布日历」，少几个字仍然认得，按钮少一个是功能没了。
+ */
+.mk-minical__h h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-minical__markers-off { display: flex; align-items: center; gap: 4px; flex: none; font-size: var(--font-meta); color: var(--muted); white-space: nowrap; }
+/* 「读不到」不是「你关掉的」：前者是数据没到手，用告警色 `--caution`；后者是设置状态，仍是灰的。
+   两句同槽、互斥，但颜色分开——同色就是在说它们是同一类事。 */
+.mk-minical__markers-off[data-minical-unreadable='true'] { color: var(--caution); }
 .mk-minical__lg { margin-left: auto; display: flex; align-items: center; gap: 4px; font-size: var(--font-meta); color: var(--muted); }
 .mk-minical__wk,
 .mk-minical__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
@@ -293,25 +330,67 @@
 /*
  * **行高由容器高度均分**（用户 2026-11-19：撑满可视区，窗口越高格子越高）。
  *
- * 这块是 flex 列里的 `flex: 1 1 auto`，六行用 `minmax(0, 1fr)` 均分：高度确定时六行等高等，
- * 窗口变高每格跟着变高。原来写死 63.8px——窗口再高也只有这么高，底下留一块底色。
+ * 这块是 flex 列里的 `flex: 1 1 auto`，六行用 `minmax(<一格的地板>, 1fr)` 均分：高度确定时六行
+ * 等高等，窗口变高每格跟着变高。原来写死 63.8px——窗口再高也只有这么高，底下留一块底色。
+ *
+ * **一格的地板**（用户 2026-11-27 增补：节日名折两行）：名字块固定两行（33）+ 表头 22
+ * + 2 条事件 33 + 内距与边线 13 ≈ 101，一格取 **99**、六行 **594**。**99 是均摊值**：594 里还要
+ * 扣 5 条 1px 行间距，`repeat(6, minmax(0, 1fr))` 的真实行高是 **98.17**——按 99 继续往下算，
+ * 差出来的那 0.83 会在别处对不上。**528 是旧地板**，对 4/5 周仍然返回它；但今天的月格恒为 6 周
+ * （`buildWeeks` 固定 42 格），所以真实可达的只有 594。
+ *
+ * **这两个数只写在 TS 一处**（`MiniReleaseCalendar.tsx` 的 `minicalGridMinHeight`，渲染时按
+ * `max(528, 周数 × 99)` 给 inline `min-height`），CSS 里不再写 528 / 99——同一个地板两个地方
+ * 各写一遍，改一处另一处就会悄悄把格子压回 88。
+ *
+ * **地板必须撑在网格元素自己的高度上，不能只写进行里的 `minmax`**：渲染侧是按
+ * `grid.clientHeight / 周数` 反推行数的（`visibleRowsFor`），而 `minmax` 只撑内容、撑不起元素的
+ * clientHeight——行被撑高了、量到的还是被压扁的盒子，于是算出来仍是 1 条、也只画 1 条。
+ * 撑住元素高度之后：六周量到 594 → 4 条；窗口更矮时这一块自己滚（`.mk-minical` 本来就是
+ * `overflow: auto`），不许把下面的行裁掉。
+ *
+ * 判据：`macroIndicatorDrawerMinicalScroll.test.ts`「gives a six week month room for the two-line
+ * name block and two rows」用同一个函数（`visibleRowsFor`）回推，地板与它不会各说一套；
+ * `CELL_ROW_HEIGHT` 向上估成 17，(99 − 22) / 17 = 4.5 只报 4 条，不会多报到第 5 条再被裁掉。
  */
-.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; min-height: 0; }
+.mk-minical__grid { flex: 1 1 auto; grid-template-rows: repeat(6, minmax(0, 1fr)); margin-top: 1px; }
 .mk-minical__day { position: relative; overflow: hidden; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 6px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .mk-mcell__row { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: var(--font-meta); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-mcell__row .mk-mdot { margin-left: 0; }
 /* 格内国名：次级色、紧挨名字；**只有国名会截**（名字截了就读不出是哪件事）。 */
 .mk-mcell__country { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--muted); font-style: normal; }
-/* 格子的角标：右上角、绝对定位，**不占行高**——格子高度与事件行数都不因它变（用户报的「跟事件名挤在一起」）。
-   日期号在左上、角标在右上，两端各自 `min-width: 0`，互相不挤。 */
-.mk-mcell__more { position: absolute; right: 4px; top: 2px; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* 日期行：日期号 + 那天的短词 + 右上角 `+N`，一行 flex（界面设计 v2 量完的形态①）。
+   角标**不再绝对定位**：两位数（`+12`）以前与相邻行首只差 1px，会压进「美股开市延后」；
+   现在它是行末一项（`margin-left:auto`），角标不缩、事件行也不因此变矮。 */
+.mk-minical__day-head { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.mk-minical__day-head > em { flex: none; }
+/* 一天最多一个词的短词（`calendar.cell` 四格）。**它不许被截断**（PRD v7 判据 13：
+   月格里出现「美股休…」这种半截词或省略号即红）——所以这里既没有 `text-overflow: ellipsis`
+   也没有 `overflow: hidden`。四个词实测都放得下（最紧的英文 `early close` 还剩 11px），
+   真放不下时宁可让它挤出来被看见（那是形态要重量的信号），也不印半截词。 */
+.mk-mcell__word { min-width: 0; white-space: nowrap;
+  font-size: var(--font-meta); color: var(--muted-strong); }
+/* 休市日的**名字**（用户 2026-11-27 定，界面设计增补形态）：日期行下面独立一块，**固定两行高**
+   （`--font-meta × --line-meta × 2` = 33px）——短名字只占第一行、第二行留白。固定高度换到的
+   不是「日期行对齐」（日期行是格子第一个子节点，块高怎么变它都不动），而是两件事：同一周里
+   **第一条事件行的起点齐平**（有名字 57.5、没名字 23.5），以及「扣两行」逐像素对得上
+   （33 + 1px 间距 = 34 = 2 × 17）。长名字折到第二行、再长就两行截断（`-webkit-line-clamp: 2`，
+   省略号由 clamp 自带，不再写 `text-overflow`）；完整串仍在 DOM 里，可访问名与当日 ⓘ 拿全串。
+   颜色取 `--text-strong`（它是这一天的主语，比短词更值得先看见）；不加底、不加框、不加图标。 */
+.mk-mcell__holiday { min-width: 0; min-height: calc(var(--font-meta) * var(--line-meta) * 2);
+  font-size: var(--font-meta); line-height: var(--line-meta); font-weight: 500; color: var(--text-strong);
+  white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 格子的角标：日期行的末尾一项，**不占行高**——格子高度与事件行数都不因它变。 */
+.mk-mcell__more { margin-left: auto; flex: none; font-size: var(--font-meta); line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-minical__day[data-state='nodata'] em { color: var(--muted); }
 .mk-minical__nodata { margin: 4px 0 0; font-size: var(--font-meta); color: var(--muted); }
+/* 本月「算不出重要性」那一句：标题行下面一行灰字。**整月只有这一句**，不按天重复。 */
+.mk-minical__expiry-unknown { margin: 4px 0 0; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--muted); }
 .mk-minical__day:first-child { border-left: 1px solid var(--border); }
 .mk-minical__day em { display: block; font-size: var(--font-meta); font-style: normal; color: var(--muted); }
 .mk-minical__day[data-state='outside'] { opacity: .45; }
-.mk-minical__day[data-state='today'] { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .mk-minical__day[data-state='today'] em { color: var(--text-strong); font-weight: 600; }
 
 /* 格子是原生按钮（一整格＝一个日期，格内还要列事件行，平台组件表达不了）：抹掉 UA 的边框、
@@ -326,12 +405,66 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 /* 选中态排在「今天」之后：同一天既被选中又是今天时，选中更需要被看见。 */
 .mk-minical__day[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .mk-minical__day[aria-pressed='true'] em { color: var(--text-strong); font-weight: 600; }
+/*
+ * **月格三类标记**（界面设计 2026-11-26 定稿）：一格一个通道，靠**位置**分开，不靠优先级，
+ * 所以两者可以同格并存、谁也不用让谁。
+ *
+ * 1. 节假日（休市 / 半日市 / 延后开市 / 联邦假日）→ **四边 1px 红描边**。用 `box-shadow: inset`
+ *    不用 `border`：border 会改内宽，整列格高会跟着抖一列。也不上底色——底色那一格已经是
+ *    「今天 / 选中」的表达，再压一层就是同一天两套底色（旧的那条灰罩正是因此删掉：
+ *    它和红框说的是同一件事，实测还会把今天的 accent 底吃掉）。
+ * 2. 一级指标发布 或 期权交割 → **下缘 2px 橘条**，画在红框**内侧**（left/right/bottom 各让 1px），
+ *    所以红框四边永远完整、底边红线仍看得见。一天只有一条：属性是布尔，不是计数。
+ * 3. 颜色只走 token（`--danger` / `--caution`），不写字面量；浅色主题下 `--caution` 偏褐是已知
+ *    限制，要更纯的橘得新增 token（归架构师），不在这条规则里自己调色。
+ */
+.mk-minical__day[data-holiday-marker='true'] { box-shadow: inset 0 0 0 1px var(--danger); }
+/* 橘条只表示「一级指标发布」（2026-11-26 用户定）：期权交割改用上缘蓝条，两者位置分开，
+   同一天都有就上下各一条，谁也不抢谁。 */
+.mk-minical__day[data-cell-bar='true']::after {
+  content: ''; position: absolute; left: 1px; right: 1px; bottom: 1px; height: 2px;
+  background: var(--caution); pointer-events: none;
+}
+/* 期权交割：上缘 2px 蓝条，画在红框**内侧**（`top:1px`）——红框占 0~1、蓝条占 1~3，
+   所以红框四边永远完整。只画上边：四边会和红框抢同一条描边位置，同格必有一方消失。
+   颜色只走 `--info-mark`（非文字信息标记色，深 #4c8dff / 浅 #2a6fd6，三档底色都过 3:1）。 */
+.mk-minical__day[data-cell-expiry='true']::before {
+  content: ''; position: absolute; top: 1px; left: 1px; right: 1px; height: 2px;
+  background: var(--info-mark); pointer-events: none;
+}
+/* 描边与橘条读屏听不到：每格补一句视觉隐藏文本。这条规则同时管三处——那两句标记、
+   「今天」那个词、以及今天被藏起来的条数，都只是给读屏的，画面上一个字都不多。 */
+.mk-mcell__sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/*
+ * 「今天」那颗星（裁定 2026-11-26）：10×10 的 lucide `Star` 实心——图标出处只许一处，
+ * 不用字符 `★`、不自绘 path、不用星纹遮罩。颜色只走 `--danger`（深色已由 `8bc46f442`
+ * 提到 `#e04a4f`，这里不写色值）。
+ * 间距由日期行自己的 `gap: 4px` 给，星**不加 margin**（改一边不会两边都动）；
+ * 纵向 `align-self: center`——像素重心比数字高 0.2px，按基线对齐会高 0.95px。
+ * 今天不再有专属底色：底色只属于选中（`[aria-pressed='true']` 那条 12%）。
+ */
+/* 颜色一个通道、只走 token：`color` 给色，svg 用 `fill="currentColor"` 取这一份（Chief 2026-11-26 裁决）。
+   这一处按 `check:danger-color` 的流程登记在 `scripts/danger-color-baseline.json`（`.mk-today-star`）：
+   星是今天唯一的视觉标记，拿掉它读者就分不出今天；换颜色会与红框、橘条两套语义撞车。 */
+.mk-today-star { flex: none; align-self: center; color: var(--danger); }
+/* 图例里的两个样块：14×14，与 11px 文字同一条基线；画的正是格子上的那两条线。 */
+.mk-lgsq { position: relative; display: inline-block; flex: none; width: 14px; height: 14px; box-sizing: border-box; }
+.mk-lgsq--holiday { box-shadow: inset 0 0 0 1px var(--danger); }
+.mk-lgsq--bar::after {
+  content: ''; position: absolute; left: 1px; right: 1px; bottom: 1px; height: 2px; background: var(--caution);
+}
+/* 图例里的两个条：橘在底、蓝在顶，跟格子里一一对应（位置本身是含义）。 */
+.mk-lgsq--expiry::after {
+  content: ''; position: absolute; left: 1px; right: 1px; top: 1px; height: 2px; background: var(--info-mark);
+}
 
 .mk-mdot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; flex: none; margin-left: 8px; }
 .mk-mdot:first-child { margin-left: 0; }
 .mk-mdot--done { background: var(--muted-strong); }
 .mk-mdot--todo { background: var(--caution); }
-.mk-mdot--today { width: 6px; height: 6px; background: transparent; border: 1px solid var(--accent); box-sizing: border-box; }
 
 /* The day panel: sticky heading, one block per type, one row per event. */
 
@@ -356,6 +489,13 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 .mk-vrow dt { margin: 0; font-size: var(--font-meta); color: var(--muted); white-space: nowrap; }
 .mk-vrow dd { margin: 0; text-align: right; font-size: var(--font-body); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-strong); white-space: nowrap; }
 .mk-vrow dd[data-na='true'] { font-weight: 500; color: var(--muted); }
+/* 预期数字是链接时（用户 2026-11-27，形态与国债九行统一）：不加下划线、不加箭头、不另上链接色。
+   可点的反馈只有两处——悬停变亮到正文色之上，键盘走到时给 2px 强调色焦点环。
+   `text-decoration: none` 必须显式写：UA 样式表给 `a:any-link` 加了下划线，全仓没有元素级重置
+   （2026-11-27 探针实测过计算值）。也不写 `cursor`：`<a href>` 天生 pointer。 */
+.mk-vrow__link { color: var(--text); text-decoration: none; }
+.mk-vrow__link:hover { color: var(--text-strong); }
+.mk-vrow__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .mk-chipwrap { justify-self: end; }
 .mk-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; font-size: var(--font-meta); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 .mk-chip--up { background: var(--caution); border: 1px solid var(--caution); color: var(--bg); font-weight: 600; }
@@ -455,3 +595,18 @@ button.mk-minical__day:focus-visible { outline: 2px solid var(--accent); outline
 .mi-catalog__footer-label { font-size: var(--font-meta); color: var(--muted); }
 .mi-catalog__section { margin: 8px 0 4px; font-size: var(--font-section); color: var(--text-strong); }
 .mi-catalog__note { margin: 4px 0 8px; font-size: var(--font-meta); color: var(--muted); }
+
+/* 规则日程角标（Chief 2026-11-30）：四巫日/指数调整这类由规则算出的市场结构日，自己一个字形。
+   它不进 `+N`（那个数只数数据发布），也不占名字位。 */
+/* 市场结构日：左缘 2px 灰竖边（界面设计 2026-11-30 定稿）。与橘条(下)、蓝条(上)、红框(四边)各占一条边，
+   四者同格共存、红框四边永不被压；日期行那颗 4px 方块已删（一格一件事一个记号）。
+   **不用 `box-shadow` 画**（2026-11-30 真机）：红框那条 `.mk-minical__day[data-holiday-marker='true']`
+   也是 `box-shadow` 且特异性更高（0,2,0 > 0,1,0），11-27（半日市 + 黑五同格）左缘整条被红框盖掉；
+   一个属性只能有一套值，所以这一条通道用**独立元素**，谁也不许再往 `box-shadow` 里塞第四样。
+   `inset 1px`（left/top/bottom 各 1px）与橘条、蓝条同一条内缩规则：红框占 0~1，左缘占 1~3。 */
+.mk-mcell__structure-edge {
+  position: absolute; left: 1px; top: 1px; bottom: 1px; width: 2px;
+  background: var(--text-secondary); pointer-events: none;
+}
+/* 图例样块：14×14 的左边竖边（与格子里画的是同一条线）。 */
+.mk-mcell__structure { width: 2px; height: 14px; border-radius: 1px; background: var(--text-secondary); flex: none; }

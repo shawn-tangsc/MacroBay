@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { CalendarEventStatusPolicy } from './calendarEventStatusModel'
-import type { CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from './economicCalendarDayModel'
 import { calendarEventStatus } from './calendarEventStatusModel'
 
 const now = '2026-09-11T04:00:00.000Z'
 /** 签名要求读者时区（date-only 判定要用它）；这组夹具都写在 UTC，所以统一传 'UTC'。 */
-const statusOf = (item: CalendarDayItem, at: string, attempt?: Parameters<typeof calendarEventStatus>[3]) =>
+const statusOf = (item: CalendarEventItem, at: string, attempt?: Parameters<typeof calendarEventStatus>[3]) =>
   calendarEventStatus(item, at, 'UTC', attempt)
 const market = (overrides = {}) => ({ source: 'market', event: { eventType: 'economic-indicator', scheduledAt: now,
-  providerActual: null, consensus: { displayValue: '3' }, providerPrevious: { displayValue: '2' }, ...overrides } }) as CalendarDayItem
-const official = (overrides = {}) => ({ source: 'official', event: { scheduledDate: '2026-09-11', lifecycleState: 'scheduled', ...overrides } }) as CalendarDayItem
+  providerActual: null, consensus: { displayValue: '3' }, providerPrevious: { displayValue: '2' }, ...overrides } }) as CalendarEventItem
+const official = (overrides = {}) => ({ source: 'official', event: { scheduledDate: '2026-09-11', lifecycleState: 'scheduled', ...overrides } }) as CalendarEventItem
 it('projects actual, future, missing-value and cancelled states without inferring numeric values', async () => {
   for (const displayValue of ['0', '-2', '1–3']) expect(statusOf(market({ providerActual: { displayValue } }), now)).toBe('data-received')
   expect(statusOf(market(), now)).toBe('awaiting-data')
@@ -69,8 +69,8 @@ it('separates "the source has not published yet" from "our collection was refuse
  */
 describe('post-release states', () => {
   // 发布状态由**契约**定义，测试里也从它派生：契约扩枚举时这里跟着变，不另写一份字面量联合。
-  type ReleaseStatus = NonNullable<Extract<CalendarDayItem, { source: 'market' }>['event']['releaseStatus']>
-  const item = (releaseStatus: ReleaseStatus, actual?: { displayValue: string }): CalendarDayItem => ({
+  type ReleaseStatus = NonNullable<Extract<CalendarEventItem, { source: 'market' }>['event']['releaseStatus']>
+  const item = (releaseStatus: ReleaseStatus, actual?: { displayValue: string }): CalendarEventItem => ({
     key: `market-${releaseStatus}`, date: '2026-11-10', time: '21:30', source: 'market',
     event: {
       eventKey: `evt-${releaseStatus}`, title: 'CPI', eventType: 'economic-indicator', importance: 'high',
@@ -80,7 +80,7 @@ describe('post-release states', () => {
       sourceObservedAt: '2026-11-10T13:20:00.000Z', coverage: 'observed-unverified'
     }
     // 夹具只关心状态判定需要的字段，其余按既有夹具惯例强转；类型来源仍是契约。
-  }) as unknown as CalendarDayItem
+  }) as unknown as CalendarEventItem
 
   it('passes backfilling and missing through from the source', () => {
     expect(calendarEventStatus(item('backfilling'), '2026-11-11T00:00:00.000Z', 'Asia/Shanghai')).toBe('backfilling')

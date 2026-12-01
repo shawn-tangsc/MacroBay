@@ -44,7 +44,23 @@ export const clockArrowGeometry = Object.freeze({
   nudgeStep: 2,
   nudgeMaxSteps: 12,
   /** 两个名字盒之间要留的缝（界面设计 2026-11：推开到 ≥4px）。 */
-  nameNudgeGapPx: 4
+  nameNudgeGapPx: 4,
+  /**
+   * **结构日上环的窗口**（用户 2026-12-01 改）：日期在**前 30 天到后 3 天**内才挂上去。
+   *
+   * 未来放宽到 30 天（与月格左缘/名字位的 ±30 天正好一致），过去只留 3 天：环上还要放「刚过去的
+   * 仓位变化」，隔得太久的过去日挂上去只会把环挤满。两件事共用天数但**不共用常量**——将来谁要改
+   * 其中一边，另一边的口径不该跟着漂。
+   */
+  structureDaysAhead: 30,
+  structureDaysBehind: 3,
+  /** 环上一次最多挂几个结构日：再多名字卡必然互撞，剩下的只在 ⓘ 清单里。 */
+  structureMaxMarks: 5,
+  /**
+   * 与四类箭头同角度时让位：箭头占 64–72（半宽 4px），在 r65 上约等于 ±3.5°。
+   * 取 4° 是给这条留够余量——点到箭头上会读成第五类，而它不是。
+   */
+  structureArrowClearanceDeg: 4
 })
 
 /** 名字卡中心离圆心的半径：模型给的 `nameRadius`（r92），不由箭头半径推——两条带子不是一条。 */
@@ -54,8 +70,13 @@ export type ClockRingArrowEntry = Readonly<{
   metricKey: string
   nameKey: string
   date: string
-  daysUntil: number
-  /** 当期值（已格式化，如 `3.7%`）；没有就不给。 */
+  /** 未来区那一行：距今天数。与 `daysAgo` 二选一。 */
+  daysUntil?: number
+  /** 已发布那一行：距发布天数。与 `daysUntil` 二选一。 */
+  daysAgo?: number
+  /** 这一行是**已发布**的：`value` 是实际值，不是预期（用户 2026-11-26）。 */
+  released?: true
+  /** 数值（已格式化，如 `3.7%`）：已发布给实际值，未来给预期；没有就不给。 */
   value?: string
   /** 利率类：主推档概率（已格式化）；没有不给。 */
   probability?: string
@@ -63,23 +84,68 @@ export type ClockRingArrowEntry = Readonly<{
 
 export type ClockRingArrow = Readonly<{
   category: ClockRingCategory
+  /**
+   * 箭头落在哪半圈（用户 2026-11-26）：最近一次发布还在保留窗口里就是 `past`，
+   * 满 3 天后切到下一期、变成 `future`。
+   */
+  zone: 'past' | 'future'
   /** 箭尖所在角度（12 点起顺时针）。 */
   angle: number
-  /** 这一类的**最近一期**发布：箭头挂这天，其余日期只在浮层里。 */
+  /** 箭头挂的这一期：过去区是**已发布**那一期，未来区是下一期。 */
   date: string
-  daysUntil: number
+  /** 未来区：距今天数（≥0）。过去区不给。 */
+  daysUntil?: number
+  /** 过去区：距那次发布的天数（≥0）。未来区不给。 */
+  daysAgo?: number
   /** 箭尖坐标（卡坐标）。 */
   tip: Readonly<{ x: number; y: number }>
   /** 朝外三角的 SVG 路径（SVG 用户坐标）。 */
   path: string
   /** 名字盒（卡坐标，已夹进卡内并避开别的名字）；降级时不渲染。 */
   name?: Readonly<{ x: number; y: number; width: number }>
-  /** 浮层内容：这一类的全部指标，按日期由近到远。 */
+  /** 浮层内容：这一类的全部指标，已发布的在前、按日期由近到远。 */
   entries: readonly ClockRingArrowEntry[]
 }>
 
 /** 环上没画出来的原因：进卡右下那颗 ⓘ，不许因为删了溢出行就把信息丢掉。 */
 export type ClockRingNote = Readonly<{ category: ClockRingCategory; reason: 'schedule-unreadable' | 'no-release' | 'name-demoted' }>
+
+/**
+ * 「近期仓位变化期」（用户 2026-12-01 改）：四巫日、指数季度调整与年度重排、年度重构、中季调整、黑五。
+ *
+ * 形态改成**和一级指标同款**：一支大类箭头（同一套 64→72 几何）+ 一枚名字卡（同 r92、同圆角与底色），
+ * 颜色走 `--text-secondary`（不占四类语义色）。原先那颗 3×3 小方点用户认不出来。
+ *
+ * 窗口是**前 15 天到后 3 天**：未来的挂未来区，刚过去的挂过去区。
+ * 与四类箭头同角度时让位（箭头是数据、更大），但**仍在 ⓘ 清单里**——让位不等于消失。
+ */
+export type ClockRingStructureMark = Readonly<{
+  /** 唯一键：`日期`（同一天的多条规则日程共用一张名字卡）。 */
+  key: string
+  date: string
+  /**
+   * **名字卡上写出来的字**：同一天多条时取优先级最高的那条 + 省略号（`四巫日…`）。
+   *
+   * 用户 2026-12-01：写成「四巫日 · 指数季度调整」会被截成半截，读起来像坏了；省略号是「还有，
+   * 移上去看」的约定，完整清单在悬停浮层里（`entries`）。
+   */
+  name: string
+  /** 这一天**全部**结构日，按固定优先级排好（浮层逐条列，不再算一次日期）。 */
+  entries: readonly Readonly<{ code: string; name: string }>[]
+  zone: 'past' | 'future'
+  /** 距今天数：未来 ≥0，过去 <0。 */
+  daysUntil: number
+  angle: number
+  /** 朝外三角的 SVG 路径（与四类箭头同一套几何）。 */
+  path: string
+  /** 名字卡（卡坐标）；放不下时不渲染名字，但箭头与 ⓘ 清单仍在。 */
+  nameBox?: Readonly<{ x: number; y: number; width: number }>
+}>
+
+export type ClockRingStructure = Readonly<{
+  marks: readonly ClockRingStructureMark[]
+  notes: readonly Readonly<{ day: string; name: string; daysUntil: number }>[]
+}>
 
 export type ClockRingArrowModel = Readonly<{
   arrows: readonly ClockRingArrow[]
@@ -117,11 +183,13 @@ export function clockArrowPath(angle: number): string {
  * 六步之后仍相交就把这一块降级（不渲染名字，记一条 note）。
  */
 export function placeClockNames(
-  inputs: readonly Readonly<{ category: ClockRingCategory; angle: number; width: number }>[]
-): Readonly<{ names: Readonly<Record<string, Readonly<{ x: number; y: number; width: number }>>>; demoted: readonly ClockRingCategory[] }> {
-  const placed: Array<Readonly<{ x: number; y: number; width: number }>> = []
+  inputs: readonly Readonly<{ key: string; angle: number; width: number }>[],
+  /** 已经占住的盒子（先摆的优先）：结构日的名字要绕开四类的名字。 */
+  occupied: readonly Readonly<{ x: number; y: number; width: number }>[] = []
+): Readonly<{ names: Readonly<Record<string, Readonly<{ x: number; y: number; width: number }>>>; demoted: readonly string[] }> {
+  const placed: Array<Readonly<{ x: number; y: number; width: number }>> = [...occupied]
   const names: Record<string, Readonly<{ x: number; y: number; width: number }>> = {}
-  const demoted: ClockRingCategory[] = []
+  const demoted: string[] = []
   const halfHeight = clockArrowGeometry.nameHeight / 2
   /**
    * 名字盒：**直接按 r92 径向摆**，再夹进卡内（离卡缘 ≥2px）。
@@ -145,9 +213,9 @@ export function placeClockNames(
       const candidate = boxOf(normalizeAngle(input.angle + step * index), input.width)
       if (placed.every((other) => !boxesIntersect(candidate, other))) { accepted = candidate; break }
     }
-    if (accepted === undefined) { demoted.push(input.category); continue }
+    if (accepted === undefined) { demoted.push(input.key); continue }
     placed.push(accepted)
-    names[input.category] = accepted
+    names[input.key] = accepted
   }
   return { names, demoted }
 }

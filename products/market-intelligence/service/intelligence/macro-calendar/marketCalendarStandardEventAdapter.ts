@@ -3,9 +3,13 @@ import { createHash } from 'node:crypto'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { StandardMonthRow } from './marketCalendarStandardMonthRead'
 import { officialFeedIdOf, sourceFeedIdOf } from './marketCalendarSourceFeedIds'
+import { coverageForValueSources } from './0xrouter-calendar/marketCalendarStandardProjection'
 import { marketCalendarCountryNames } from './marketCalendarDisplayNameTables'
 import { toAlpha2Country } from './marketCalendarMetricIdentity'
 import { hierarchyForMetricKey } from './marketCalendarZeroXRouterSourceMappings'
+import { metricDeclaredWithoutOfficialLeg } from './coreIndicatorValueSources'
+import { normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
+import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 
 /**
  * 标准行 → 日历事件（`MarketCalendarEvent`）。**`queryMonth` 的对外形状因此不变**——
@@ -76,6 +80,15 @@ export type StandardEventContext = Readonly<{
   resolveTitle: (row: StandardMonthRow, locale: 'zh' | 'en') => string | undefined
   /** 认不出来源时**只能用 `specifiedSource` 之外的兜底值**；不传就落 `unspecified`。 */
   resolveSource?: (row: StandardMonthRow) => MarketCalendarEvent['source']
+  /**
+   * **读者自己填的数**（用户 2026-12-01：编辑了却改不了）。
+   *
+   * 真因不在写、在**读**：写入口把值存进了覆盖文件，而月格/详情改读标准表之后，这条读路一次都
+   * 没把这层覆盖贴回去——读者看到的一直是源值，于是「保存了也没变」。键必须由 `calendarValueKey`
+   * 算（与写入口同一个拼法），这里只负责按身份问一次。
+   */
+  readManualValue?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) =>
+    Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt?: string }> | undefined
 }>
 
 /** `undefined` ↔ 「这条行没有可显示的名字」：调用方按「不显示」处理，不猜。 */
@@ -95,7 +108,31 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
    */
   const title = context.resolveTitle(row, context.locale)
     ?? (context.locale === 'en' ? (row.sourceLabelEn ?? row.metricKey) : (row.sourceLabel ?? row.metricKey))
-  const value = (key: string) => (row.values[key] === undefined ? null : { displayValue: row.values[key]! })
+  /**
+   * 展示串按**该指标登记的单位**归一（Chief 2026-11-28）：同一行里一个源写 `61.9`、另一个写
+   * `61.9%` 时，「预期差不可比」的真因就在这里；归一后两格写法一致，比较判据本身一个字不动。
+   * 读不到登记就原样返回——宁可显示「不可比」，也不按值猜着补一个 `%`。
+   */
+  const value = (key: string) => (row.values[key] === undefined
+    ? null
+    : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values[key]!) })
+  /**
+   * 读者的数**覆盖源值，但标记留在 `valueSources`**：行尾那颗「· 人工」靠它，读者才知道这个数
+   * 是自己填的、不是来源公布的。与市场观测投影走同一个覆盖层（`resolveCalendarManualValues` 的
+   * 数据源），两处贴的值因此不会一边有一边没有。
+   */
+  const manual = context.readManualValue === undefined
+    ? undefined
+    : context.readManualValue({ countryCode: row.countryCode, metricKey: row.metricKey, periodKey: row.periodKey })
+  const withManual = (key: 'consensus' | 'actual', fallback: MarketCalendarEvent['consensus']) => {
+    const own = manual?.[key]
+    return own === undefined ? fallback : { displayValue: own.displayValue }
+  }
+  const manualSources = manual === undefined ? undefined : Object.freeze({
+    ...(manual.consensus === undefined ? {} : { consensus: 'manual' as const }),
+    ...(manual.actual === undefined ? {} : { actual: 'manual' as const }),
+    ...(manual.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
+  })
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。
@@ -108,7 +145,10 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 完整国名（给读屏/悬停）：没有国家时不带这个键。
     ...(countryNameFullOf(row.countryCode, context.locale) === undefined
       ? {} : { countryNameFull: countryNameFullOf(row.countryCode, context.locale)! }),
-    ...(row.identityKind === 'code' ? { eventNameKey: row.metricKey } : {}),
+    // 决议类事件按**同一个判据**（`isDecisionEventMetricKey`）也把码带上：官方 FOMC 行是源内身份，
+    // 但它的码形就是决议事件，月格露名要靠这个键（判据仍只有那一处，这里只负责搬运）。
+    ...(row.identityKind === 'code' || isDecisionEventMetricKey(row.metricKey)
+      ? { eventNameKey: row.metricKey } : {}),
     // 审计表查询用的身份（用户 2026-11-20）：**从写入时定下的身份搬出来**，不重算；没有就不带。
     // 只有**指标码**才有审计身份；讲话/事件行（`evt.*`）没有「哪一期」这回事，不带这两个键。
     ...(row.identityKind === 'code' && !row.metricKey.startsWith('evt.')
@@ -118,7 +158,11 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 契约把 `importance` 改成可缺省之后，读者看到的就是「未提供」；在此之前调用方会看到 undefined。
     ...(row.importance === undefined ? {} : { importance: row.importance }),
     scheduledAt: row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
-    consensus: value('consensus'), providerPrevious: value('previous'), providerActual: value('actual'),
+    consensus: withManual('consensus', value('consensus')),
+    providerPrevious: value('previous'),
+    providerActual: withManual('actual', value('actual')),
+    ...(manualSources === undefined || Object.getOwnPropertyNames(manualSources).length === 0
+      ? {} : { valueSources: manualSources }),
     // **feed id 优先**：它来自写入时定下的真值；认不出时才回退到装配处给的两档旧值。
     // **feed id 优先**；认不出就用 `unspecified`（不退回删掉的旧源，也不藏这条发布）。
     source: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })
@@ -126,8 +170,13 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     ...(sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) }) === undefined
       ? {} : { sourceFeedId: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })! }),
     sourceObservedAt: row.observedAt,
-    // **官方行不贴「未核验」**：它本身就是核验过的来源。判据只有一处——feed id 是不是官方那三条。
-    coverage: officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' as const : 'available' as const,
+    /**
+     * **与市场观测投影同一个判据**（`coverageForValueSources`）：集合非空就按集合判；集合为空
+     * （旧行还没回填）才退回这一行的单值——单值是 last-write-wins，只作为没有集合时的兜底，
+     * 不在这里再写一遍「任一非官方 → 未验证」的规则。
+     */
+    coverage: coverageForValueSources(row.valueSourceProviders,
+      officialFeedIdOf(row.sourceProviderId) === undefined ? 'observed-unverified' : 'available'),
     timePrecision: row.timePrecision, releaseStatus: row.status, rowKind: row.rowKind,
     // **指标层级**（用户 2026-11-17）：只有规范码行才有层级；普通指标没有这一段，详情整行不显示。
     // 名字与词表序由层级表给，这里只负责搬过去——渲染层不拼、不数点号。
@@ -142,5 +191,18 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
 /** 一批行 → 事件数组：**一行都不丢**（名字缺失时退回码本身，见上面的回退链）。 */
 export function standardRowsToMarketEvents(rows: readonly StandardMonthRow[], context: StandardEventContext):
   readonly MarketCalendarEvent[] {
-  return rows.map((row) => standardRowToMarketEvent(row, context))
+  /**
+   * **登记为「没有官方腿」的码不进日历**（用户 2026-11-27 判窗口）。
+   *
+   * 同一次发布被拆成两条码：季调码有官方值（BEA 就发季调），未季调那条码没有任何来源、**永远补不上**。
+   * 一条永远补不上的行占着日历（尤其占一级指标的位置）不是在如实报告，是把「我们没有这条来源」
+   * 画成了「这条指标没有值」——读者拿它跟卡片上的 3.3% 比，只会以为数据丢了。
+   *
+   * 判据只读登记表（`metricDeclaredWithoutOfficialLeg`），这里不列码：撤掉登记，这一行立刻回到日历。
+   * **不是静默消失**：码仍在这次发布的分组里（详情「覆盖指标」逐条列出），登记表里也写明了为什么没有、
+   * 怎么解——读者从发布详情仍能查到它，只是不再让它冒充一条可以看的日程。
+   */
+  return rows
+    .filter((row) => !(row.identityKind === 'code' && metricDeclaredWithoutOfficialLeg(row.metricKey)))
+    .map((row) => standardRowToMarketEvent(row, context))
 }

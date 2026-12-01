@@ -20,6 +20,17 @@ export const INTELLIGENCE_PURGE_JOB = 'market-intelligence.purge'
 export const INTELLIGENCE_REPLAY_WINDOW_JOB = 'market-intelligence.replayWindow'
 export const INTELLIGENCE_REINDEX_JOB = 'market-intelligence.reindex'
 export const INTELLIGENCE_DAILY_BRIEFING_JOB = 'market-intelligence.dailyBriefing'
+/**
+ * 日历发布分析的到点扫描（口径 §3.6）：一分钟一拍，只查待跑小表。
+ *
+ * 单独一个作业而不是并进 15 分钟的盘口 tick：开跑时刻是「发布 + 15 分钟」，并进去会落在
+ * +15～+30 分钟之间，那份「即时反应」就变成事后回顾了。
+ *
+ * **不进 `INTELLIGENCE_JOB_IDS`**：那张表是「数据变化能触发的 handler」（每个都要有
+ * `intelligenceDataChangedTarget` 映射）。这条只由时钟触发，没有数据变化入口，塞进去会让
+ * 那张表的语义变成「所有作业」，守卫反而失去意义。
+ */
+export const INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB = 'market-intelligence.calendarReleaseAnalysis'
 
 /** 一个来源都定位不到的一次性任务用这个来源段，而不是编一个来源名。 */
 export const TRANSLATION_JOB_GLOBAL_SCOPE = 'global'

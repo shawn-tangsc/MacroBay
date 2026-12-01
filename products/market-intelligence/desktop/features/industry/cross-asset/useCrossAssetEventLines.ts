@@ -1,6 +1,6 @@
 import type { MarketCalendarMonthRead } from '../../../pages/intelligence/readMarketCalendarMonth'
 import { useEffect, useRef, useState } from 'react'
-import { crossAssetEventLines, type CrossAssetEventLine, type CrossAssetEventLineSource } from './crossAssetEventLines'
+import { crossAssetEventLines, optionsExpiryEventNameKey, type CrossAssetEventLine, type CrossAssetEventLineSource } from './crossAssetEventLines'
 import { crossAssetMarketEventSources, officialEventKeysInWindow } from './crossAssetMarketEventLines'
 
 /**
@@ -73,6 +73,7 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
     }))
       .then(pages => {
         if (!current) return
+
         const events: CrossAssetEventLineSource[] = []
         const monthsByEventKey: Record<string, string> = {}
         for (const { month, page } of pages) {
@@ -83,16 +84,19 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
             if (!Number.isFinite(atMs) || titleKey.length === 0) continue
             const eventKey = String(event.eventKey ?? `${titleKey}:${atMs}`)
             monthsByEventKey[eventKey] = month
+            // 期权到期的 `titleKey` 就是概念键；它没有重要性等级，名字走 `eventTitles` 里那一条。
+            const expiry = titleKey === optionsExpiryEventNameKey
             events.push({
               eventKey,
               titleKey,
               title: eventTitles?.[titleKey] ?? titleKey,
               countryCode: typeof event.countryCode === 'string' ? event.countryCode : null,
-              importance: event.importance === 'high' ? 'high' : event.importance === 'low' ? 'low' : 'medium',
+              importance: expiry ? 'unrated' : event.importance === 'high' ? 'high' : event.importance === 'low' ? 'low' : 'medium',
               eventType: event.eventType === 'financial-event' || event.eventType === 'central-bank-activity' ? event.eventType : 'economic-indicator',
               lifecycleState: event.lifecycleState === 'released' ? 'released' : event.lifecycleState === 'cancelled' ? 'cancelled' : 'scheduled',
               atMs,
-              source: event.source === 'market' ? 'market' : 'official'
+              source: event.source === 'market' ? 'market' : 'official',
+              ...(expiry ? { kind: 'expiry' as const } : {})
             })
           }
         }
@@ -101,6 +105,7 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
         // name it. Their month travels the same way, so a click re-reads the event where it was filed.
         // 只有**会被画出**的官方行才算"官方已经画了这条"：用整月的官方键去去重，会把窗口外的官方行
         // 也当成已画，于是 provider 的那条被吞掉、这条发布在图上整个消失（独立评审 be5e5e55 的 ⑤）。
+        const asOfMs = Date.parse(asOf)
         const officialKeys = officialEventKeysInWindow(events, Date.parse(windowStart), Date.parse(windowEnd))
         for (const { month, market } of pages) {
           for (const source of crossAssetMarketEventSources(market ?? [], officialKeys)) {
@@ -109,7 +114,14 @@ export function useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitl
           }
         }
         setLines({
-          ...crossAssetEventLines({ events, fromMs: Date.parse(windowStart), toMs: Date.parse(windowEnd) }),
+          ...crossAssetEventLines({
+            // 期权到期**到点就算发生**：日历不发布它，所以它的虚实不读发布状态，只按时刻判
+            // （用户 2026-11-27：「刚刚经历了期权到期」——那一刻之后还画成「未到」就是把已发生说成未来）。
+            events: events.map(event => event.kind !== 'expiry' || !Number.isFinite(asOfMs)
+              ? event
+              : { ...event, lifecycleState: event.atMs <= asOfMs ? 'released' as const : 'scheduled' as const }),
+            fromMs: Date.parse(windowStart), toMs: Date.parse(windowEnd)
+          }),
           months: monthsByEventKey
         })
       })

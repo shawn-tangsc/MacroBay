@@ -20,6 +20,9 @@ export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   syncBlsEmploymentSchedule: 'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule',
   setReleaseTime: 'intelligence.macro.economicCalendar.setReleaseTime',
   clearReleaseTime: 'intelligence.macro.economicCalendar.clearReleaseTime',
+  /** 读者自己填的「市场预期 / 公布值」：一次提交当前草稿，空串 = 这一侧不再有覆盖。 */
+  setManualValue: 'intelligence.macro.economicCalendar.setManualValue',
+  clearManualValue: 'intelligence.macro.economicCalendar.clearManualValue',
   /** 读已生成的解读（只读；不触发生成）。 */
   readEventInterpretation: 'intelligence.macro.economicCalendar.readEventInterpretation',
   /** 生成 / 重试一次解读。档门控在服务侧：低档与未分级一律 `not-applicable`，不花模型调用。 */
@@ -54,6 +57,20 @@ export type MacroEconomicCalendarReleaseTimeResult =
   | { state: 'saved'; scheduledAt: string; scheduledDate: string }
   | { state: 'cleared' }
   | { state: 'rejected' }
+/**
+ * 读者自己填的「市场预期 / 公布值」。
+ *
+ * 身份用**值身份三位组**（国家｜指标码｜期次），服务端拼成 `valueKey` 落库——**分隔符不上线**。
+ * 不用页面那个每批轮换的 `eventKey`，也不用带 provider / locale 的 `observationKey`：
+ * 换源或切界面语言之后，读者填的数必须还找得到。
+ *
+ * 两侧都可缺省：**缺省或空串 = 这一侧没有覆盖**（即清除这一侧），两侧都空 = 整条覆盖消失。
+ * 文本原样保存（只 trim），不解析单位、不猜量级——比较交给 `resolveCalendarManualValues` 一处。
+ */
+export type SetMacroEconomicCalendarManualValueInput = { countryCode: string; metricKey: string; periodKey: string; consensus?: string; actual?: string }
+export type ClearMacroEconomicCalendarManualValueInput = { countryCode: string; metricKey: string; periodKey: string }
+/** 与发布时间覆盖同形：只报结果，不回传值（值由下一次读取给出）。 */
+export type MacroEconomicCalendarManualValueResult = { state: 'saved' | 'cleared' | 'rejected' }
 export type ManualBlsIcsInput = { body: string; truncated: boolean }
 export type RefreshBlsEmploymentReleaseInput = Readonly<{ eventKey: string; confirmed: true }>
 export type RefreshBlsEmploymentReleaseResult = Readonly<{ state: 'updated' | 'unchanged' | 'unavailable' }>
@@ -228,6 +245,8 @@ export type MacroEconomicCalendarEventView = {
   consensusState: 'available' | 'unavailable'
   /** Present only when both actual and consensus exist. */
   surprise: 'beat' | 'miss' | 'inline' | 'consensus-unavailable'
+
+
   providerIds: readonly string[]
   caveats: readonly string[]
 }

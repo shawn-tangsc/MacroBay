@@ -190,6 +190,36 @@ describe('官方源数值落数值列（N2）', () => {
     expect(JSON.parse(String(sibling!.numericJson))).toMatchObject({ state: 'missing' })
   })
 
+  /**
+   * 兄弟行带着**主行**的事件键写审计，查账时按这个字段追会串到另一条序列
+   * （宏观事件分析师 2026-11-27 在 `mi_calendar_value_revisions` 上量到 CORE 行挂着 headline 的键）。
+   * 每个码用自己的发布键：前缀取自该码所属那一族的官方发布映射，尾巴沿用主行，不发明新格式。
+   */
+  it('展开出来的兄弟行写自己那一族的发布键，不继承主行的', () => {
+    const rows = officialRevisionsToSourceRows([revision({
+      eventKey: 'US.PCE.2026-10', releaseGroupKey: 'US.PCE.2026-10', periodKey: '2026-10',
+      providerId: 'macro-calendar-bea', eventFamily: 'pce'
+    })])
+    const idOf = new Map(rows.map((row) => [row.metricKey, row.sourceEventId]))
+    expect(idOf.get('US.PCE.SA.YOY')).toBe('US.PCE.2026-10')
+    // 同族的不同测度（月率）沿用同一个发布键：BEA 一次发布就给了年率与月率。
+    expect(idOf.get('US.PCE.SA.MOM')).toBe('US.PCE.2026-10')
+    // 核心那条是**另一条发布**，必须用自己的前缀。
+    expect(idOf.get('US.CORE_PCE.SA.YOY')).toBe('US.CORE_PCE.2026-10')
+    expect(idOf.get('US.CORE_PCE.SA.MOM')).toBe('US.CORE_PCE.2026-10')
+  })
+
+  it('拼不出同族发布键的兄弟码（如 GDP 的 nowcast）沿用主行键，不发明格式', () => {
+    const [main, ...siblings] = officialRevisionsToSourceRows([revision({
+      eventKey: 'US.GDP.2026-Q3.SECOND', releaseGroupKey: 'US.GDP.2026-Q3.SECOND', periodKey: '2026-Q3',
+      providerId: 'macro-calendar-bea', eventFamily: 'gdp', actual: { displayValue: '2.1' }
+    })])
+    expect(main!.sourceEventId).toBe('US.GDP.2026-Q3.SECOND')
+    for (const sibling of siblings) {
+      if (sibling.metricKey.includes('GDP_NOWCAST')) expect(sibling.sourceEventId).toBe('US.GDP.2026-Q3.SECOND')
+    }
+  })
+
   it('解析不出的展示串按轮计数进写入汇总（与「源没给值」分开）', () => {
     const database = new DatabaseSync(':memory:')
     ensureCalendarStandardTables(database)

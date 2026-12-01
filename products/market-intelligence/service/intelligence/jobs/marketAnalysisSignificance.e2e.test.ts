@@ -7,7 +7,12 @@ import { projectPreviousBaseline } from '../analysis/previousSignificanceBaselin
 import { projectTriggerStatus } from '../analysis/triggerStatusProjection'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
-import { toTriggerHistory } from './registerMarketAnalysisRuntime'
+import { phaseForNewTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
+
+/** 账本行 → 阶段。原先由 `analysisTriggerHistory` 提供；条目触发删除后只剩这一处用法。 */
+function toTriggerHistory(row: { triggerKey: string }): { phase: ReturnType<typeof phaseForNewTriggerKey> } {
+  return { phase: phaseForNewTriggerKey(row.triggerKey) }
+}
 
 const asOf = '2026-10-09T12:00:00.000Z'
 const queuedAt = '2026-10-09T12:00:01.000Z'

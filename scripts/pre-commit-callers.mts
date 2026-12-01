@@ -118,11 +118,20 @@ export function findCallers({ cwd, staged, limit = 60 }: CallerSearchInput): Cal
  * 喂给 `tsconfig.pre-commit.json` 的 `files`：本笔的文件 + 反查到的调用方 + 环境声明。
  *
  * 抽出来是为了能被用例直接断言「调用方真的进了程序」——这一环漏掉，前面找得再准也白搭。
+ *
+ * **只放编译器读得懂的文件**：`allowJs` 是 false，把 `.mjs`/`.js` 放进 `files` 会让 tsc 报
+ * `TS6504`（「这是个 JavaScript 文件」）——那不是这一笔的类型错，却会被当成本笔文件上的红**挡住提交**。
+ * 2026-11-28 给钩子加体积检查时第一次撞到（那一笔里有 `scripts/check-file-size.mjs`）。
+ * JS 由守卫与运行期负责，编译期的判据只对能编译的文件成立。
  */
+const COMPILABLE = /\.(?:[mc]?tsx?)$/u
+
 export function programFiles(input: {
   staged: readonly string[]
   callers: readonly string[]
   ambient: readonly string[]
 }): string[] {
-  return [...input.staged, ...input.callers, ...input.ambient].map((path) => `./${path}`)
+  return [...input.staged, ...input.callers, ...input.ambient]
+    .filter((path) => COMPILABLE.test(path))
+    .map((path) => `./${path}`)
 }

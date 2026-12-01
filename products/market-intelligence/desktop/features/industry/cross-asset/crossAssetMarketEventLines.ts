@@ -1,6 +1,6 @@
 import { providerReleaseKeyFor } from '../../../../contracts/macro/macroCalendarReleaseIdentity'
 import { providerLifecycleState } from '../../../shared/marketCalendarEventLifecycle'
-import type { CrossAssetEventLineSource } from './crossAssetEventLines'
+import { optionsExpiryEventNameKey, type CrossAssetEventLineSource } from './crossAssetEventLines'
 
 /**
  * The 0xRouter calendar's events, reduced to the lines this chart may draw.
@@ -36,6 +36,7 @@ export const crossAssetMarketEventLinePolicy = Object.freeze({
 function readEvent(value: unknown): Readonly<{
   eventKey: string; title: string; countryCode: string | null; eventType: string
   importance: string; scheduledAt: string; providerActual?: unknown
+  eventNameKey?: string
   officialEventKey?: string
 }> | undefined {
   if (!value || typeof value !== 'object') return undefined
@@ -49,6 +50,7 @@ function readEvent(value: unknown): Readonly<{
     importance: typeof record.importance === 'string' ? record.importance : '',
     scheduledAt: typeof record.scheduledAt === 'string' ? record.scheduledAt : '',
     ...(record.providerActual === undefined ? {} : { providerActual: record.providerActual }),
+    ...(typeof record.eventNameKey === 'string' ? { eventNameKey: record.eventNameKey } : {}),
     ...(officialLink && typeof officialLink.officialEventKey === 'string' ? { officialEventKey: officialLink.officialEventKey } : {})
   })
 }
@@ -88,6 +90,22 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
   for (const value of values) {
     const event = readEvent(value)
     if (!event || event.eventKey.length === 0 || event.title.length === 0) continue
+    /**
+     * 期权到期（2026-11-27）：规则生成的月度结算——`financial-event`、`GLB`、日历不给重要性等级。它靠
+     * `kind: 'expiry'` 进图，所以走这三道过滤器之前先接住它；官方那份已经在窗口里时仍按身份去重，
+     * 同一分钟只留一条线。
+     */
+    if (event.eventNameKey === optionsExpiryEventNameKey) {
+      if (event.officialEventKey !== undefined && official.has(event.officialEventKey)) continue
+      const atMs = Date.parse(event.scheduledAt)
+      if (!Number.isFinite(atMs)) continue
+      sources.push({
+        eventKey: event.eventKey, titleKey: optionsExpiryEventNameKey, title: event.title,
+        countryCode: event.countryCode, importance: 'unrated', eventType: 'financial-event',
+        lifecycleState: providerLifecycleState(event), atMs, source: 'market', kind: 'expiry'
+      })
+      continue
+    }
     if (event.eventType !== crossAssetMarketEventLinePolicy.eventType) continue
     if (event.countryCode !== crossAssetMarketEventLinePolicy.countryCode) continue
     if (event.importance !== crossAssetMarketEventLinePolicy.importance) continue

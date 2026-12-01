@@ -123,8 +123,11 @@ export type LiquidationHint = Readonly<{
 
 export type LiquidationHintsResult = Readonly<{
   state: 'available' | 'unavailable'
+  /**
+   * 判定出来的**全部**命中：`bars` 里有多少就是多少（用户 2026-11-29「这个区间里面，有多少
+   * 显示多少」）。带不带得走是载荷预算的事，不在这里再砍一刀——砍在这里，下游连总数都看不到。
+   */
   hints: readonly LiquidationHint[]
-  truncated: boolean
 }>
 
 /**
@@ -143,7 +146,6 @@ export const liquidationHintPolicy = Object.freeze({
   volumeMultiple: 2,
   lookbackMs: LIQUIDATION_LOOKBACK_MS,
   lookbackBars: bucketsInSpan(LIQUIDATION_LOOKBACK_MS, openInterestBucketPolicy.signalBucketMs),
-  maximumHints: 8,
   /**
    * Below this share of closed buckets carrying volume, the whole window reports
    * `unavailable`. An unclosed newest bucket is normal and never counts against it.
@@ -172,11 +174,11 @@ export function detectLiquidationHints(input: Readonly<{
 }>): LiquidationHintsResult {
   const { asset, bars } = input
   const policy = liquidationHintPolicy
-  if (bars.length === 0) return { state: 'available', hints: [], truncated: false }
+  if (bars.length === 0) return { state: 'available', hints: [] }
 
   const usable = bars.filter(bar => bar.volumeBase !== null && bar.closePrice !== null)
   const coverage = usable.length / bars.length
-  if (coverage < policy.minimumVolumeCoverage) return { state: 'unavailable', hints: [], truncated: false }
+  if (coverage < policy.minimumVolumeCoverage) return { state: 'unavailable', hints: [] }
 
   const found: LiquidationHint[] = []
   for (let index = policy.lookbackBars; index < bars.length; index += 1) {
@@ -209,12 +211,7 @@ export function detectLiquidationHints(input: Readonly<{
     }
   }
 
-  const truncated = found.length > policy.maximumHints
-  return {
-    state: 'available',
-    hints: Object.freeze(found.slice(-policy.maximumHints)),
-    truncated
-  }
+  return { state: 'available', hints: Object.freeze(found) }
 }
 
 /** Percent change, guarding the divide-by-zero the store's non-negative check cannot. */

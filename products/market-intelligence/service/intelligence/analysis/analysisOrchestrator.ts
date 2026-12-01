@@ -9,6 +9,8 @@ import {
   type Prediction,
   type TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
+import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
+import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import { resolveTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
@@ -24,6 +26,7 @@ import { slotInstantAtOrBefore } from './analysisSlotCoverage'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
 import { repairableRejection, repairMessage } from './analysisModelRepair'
+import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 
 type Repository = Readonly<{
   getRun: (id: string) => AnalysisRun | undefined
@@ -43,6 +46,11 @@ type Repository = Readonly<{
   getSummary?: (id: string) => { version: number } | undefined
   /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
   triggerReasonOf?: (runId: string) => string | undefined
+  /**
+   * 这次运行对应的账本行（`change_hash` + 原因码）：舆情档要用它取触发那条新闻的锚点。
+   * 没有行回答 `undefined`，**读失败向上抛**——两者在调用方是两种结果。
+   */
+  triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
   claimRun: (id: string, startedAt: string) => boolean
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   commitSuccessfulAnalysis: (input: {
@@ -98,6 +106,15 @@ export type AnalysisOrchestratorResult = Readonly<{
   errorCode?: string
 }>
 
+/**
+ * 结论推送留痕的默认出口。
+ *
+ * 用 console 的 `MI_*` marker 与本文件既有诊断（`MI_ANALYSIS_STORAGE_FAILED` 等）保持同一形态。
+ */
+export function defaultPushDiagnostic(entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>): void {
+  console.log(JSON.stringify(entry))
+}
+
 export function createAnalysisOrchestrator(deps: Readonly<{
   repository: Repository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
@@ -136,11 +153,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
   notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<void>
+  /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
+  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**
    * 触发这次运行的信号长什么样（方向与它带的事实）；读不出来就返回空对象——
    * 没有证据说"反了"，推送只会进中心，不叫醒手机。
    */
-  readTriggerSignal?: (triggerKey: string) => Readonly<{ direction?: 'bullish' | 'bearish'; factIds?: readonly string[] }>
   /**
    * 启动窗口的就绪门：启动引导阶段探一次 provider 的 `/models`，启动窗口内排队的运行等这一个
    * 标记，不各自探测。只有启动引导装配时注入；缺席（headless / 窄测试）就不等待。
@@ -243,9 +261,28 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 全仓唯一的选择点：按 run 行上的类别取线，不按触发键猜。`run.analysisKind` 从库里读，
     // 恢复、重放、别的入口都绕不过去。
     const line = lineFor(runRecord.analysisKind)
+    // 导读按这次的触发键解析：模块信号取模块 id 段，定时盘口与读者重跑取触发方式；
+    // 认不出就按共用骨架跑（不传），装配错（给了档却没有正文）在这里抛，不静默降级。
+    // 路由也需要运行行自己的 `moduleId`：signal 键的分类只看它（不再从键里解析模块段）。
+    const profile = resolveAnalysisProfileForTrigger(runRecord.triggerKey, analysisProfileTexts, runRecord.moduleId ?? null)
+    // 舆情档的触发锚点：三种结果分开（取到 / 没有锚点 / 读不到），读不到按运行失败的具名原因处理。
+    const anchorResolution = resolveAnalysisNewsAnchor(deps.repository, runRecord)
+    if (anchorResolution.state === 'unreadable') {
+      return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.triggerLedgerUnreadable, 'trigger-ledger-unreadable')
+    }
+    const newsAnchor = anchorResolution.anchor
+
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
-      ...(proseLanguage === undefined ? {} : { proseLanguage })
+      ...(proseLanguage === undefined ? {} : { proseLanguage }),
+      ...(profile === undefined ? {} : { profile }),
+      // 触发来源只取这一次运行自己的两列（不做回退、不反查账本取别的行）：校验分档拿它当唯一依据。
+      trigger: {
+        ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }),
+        triggerKey: runRecord.triggerKey,
+        ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey })
+      },
+      ...(newsAnchor === undefined ? {} : { newsAnchor })
     }
     let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
     let invocation: InvocationResult | undefined
@@ -372,6 +409,15 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // A removed prohibited value is recorded rather than silently dropped: the
     // conclusion stays usable, and the run says what was taken out and where.
     if (validated.redactions.length > 0) console.log(formatUnsafeOutputRedaction(runRecord.id, validated.redactions))
+    // 「不适用」也要留痕：规则这次没判（无腿的规则、快照里没有这条腿），静默放过等于把
+    // 「没判」画成「判过了」。
+    if (validated.notApplicable !== undefined && validated.notApplicable.length > 0) {
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_RULE_NOT_APPLICABLE',
+        analysisRunId: runRecord.id,
+        rules: validated.notApplicable
+      }))
+    }
     if (signal.aborted) return cancel(runRecord.id)
 
     try {
@@ -383,9 +429,17 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
-        ...(deps.readTriggerSignal === undefined ? {} : { readTriggerSignal: deps.readTriggerSignal })
+        // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
+        logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
       })
-    } catch {
+    } catch (error) {
+      // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都
+      // 不知道是唯一键、外键还是别的（2026-11-29：一个版本号撞唯一键，查了两轮才定位）。
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_STORAGE_FAILED',
+        analysisRunId: runRecord.id,
+        message: error instanceof Error ? error.message : String(error)
+      }))
       return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.storageFailed)
     }
     if (retried) deps.repository.retry?.record(runRecord.id, 'succeeded')

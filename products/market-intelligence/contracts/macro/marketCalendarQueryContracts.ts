@@ -23,6 +23,27 @@ export const marketCalendarPublicPolicy = Object.freeze({
   instantPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
   opaquePattern: /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/,
   kinds: ['economic-indicator', 'financial-event', 'central-bank-activity'],
+  /**
+   * 休市信息的三态（R47 §5.1）——**唯一一处**：
+   * - `available`：这一年两个 scope 都拉成功过，缺行＝那天确实没有休市；
+   * - `unavailable`：这一年的表没拉到 / 拉失败（读不到，**不许画成开市**）；
+   * - `disabled`：读者把源关了（不画标记，但整页照常出事件）。
+   */
+  dayNotesStates: ['available', 'unavailable', 'disabled'] as const,
+  /** 交易时段所在的交易所与假日辖区：第一批只有这两个（别的辖区不进表，也不许套美国文案）。 */
+  dayNoteExchange: 'XNYS',
+  dayNoteCountry: 'USA',
+  dayNoteLocalTimePattern: /^(?:[01]\d|2[0-3]):[0-5]\d$/,
+  maximumDayNotes: 31,
+  /**
+   * 期权到期规模的四态（R46 §2⑤）：三种「没有数字」必须分开——
+   * - `not-collected`：这个源还一次都没采到过（未接入/未开始采集）；
+   * - `unreadable`：采过，但这一次/这一档没有快照（暂时读不到）；
+   * - `missing-underlying-price`：采到了，但缺标的价（未提供）；
+   * - `available`：两条腿都有数。
+   */
+  optionsExpiryStates: ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const,
+  maximumOptionsExpiryEntries: 31,
   importance: ['high', 'medium', 'low'],
   /** 发布状态闭集（六值）：**唯一定义在这里**，别处只许引用，不许再写一遍字面量。 */
   releaseStatuses: ['scheduled', 'published', 'cancelled', 'unknown', 'backfilling', 'missing'], countryCodePattern: /^[A-Z]{2,3}$/, forbiddenCountryCodes: ['ZZ'],
@@ -73,7 +94,11 @@ export const marketCalendarPublicPolicy = Object.freeze({
     'macro-calendar-0xrouter-economic-data', 'macro-calendar-0xrouter-financial-events',
     'macro-calendar-0xrouter-central-bank-activities',
     'macro-calendar-bls', 'macro-calendar-bea',
-    'macro-calendar-fed'
+    'macro-calendar-fed',
+    /* 交易场所（R46）：Deribit 的期权到期事件。它不是日历采集源、没有独立作业与开关，
+       但适配器会把这个来源写进行上，闭集里缺它整页就判非法（读者看到「读不到」）。 */
+    'deribit-options',
+    'macro-structure-rule' /* 规则日程：我们按规则算出来的，不冒充别的源、也不落「未知」 */
   ],
   /**
    * 来源认不出时的值。**不许退回旧源**（`0xRouter` 删掉之后那会是个不存在的来源），
@@ -179,6 +204,10 @@ export type MarketCalendarSource = Readonly<{ eventType: MarketCalendarEvent['ev
   lastBatchAt?: string
   /** 连续错过 N 个自己的采集周期（判据在 `marketCalendarFeedLiveness`）。从未成功过的源不判。 */
   collectorSilent?: boolean }>
+export type { MarketCalendarDayNote, MarketCalendarOptionsExpiry, MarketCalendarOptionsExpiryLeg,
+  MarketCalendarOptionsExpirySeriesEntry } from './marketCalendarPageFieldContracts'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from './marketCalendarPageFieldContracts'
+import { isDayNotesStateForPage, isOptionsExpiryForPage, type MarketCalendarPageFieldPrimitives } from './marketCalendarPageFieldContracts'
 export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; locale: 'zh' | 'en'; asOf: string;
   events: readonly MarketCalendarEvent[]; sources: readonly MarketCalendarSource[];
   /**
@@ -186,7 +215,12 @@ export type MarketCalendarPage = Readonly<{ state: 'available'; month: string; l
    * ——两者对读者是两件事：一个是那天确实没发布，一个是我们还没有那段数据。
    * 没有数据时是 `null`（事实）；字段缺席＝这条写入路径没带上（当成「不知道」，不许当成起点）。
    */
-  dataStartDate?: string | null; nextCursor?: string }> |
+  dataStartDate?: string | null; nextCursor?: string
+  /** 当月的整天标记（可选：旧消费者与旧快照没有这个字段，等于「这条写入路径没带上」）。 */
+  dayNotes?: readonly MarketCalendarDayNote[]
+  dayNotesState?: typeof marketCalendarPublicPolicy.dayNotesStates[number]
+  /** 当月的期权到期规模（可选；缺席＝不是这条写入路径，不是「没有到期」）。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[] }> |
   Readonly<{ state: 'unavailable'; failureCode: 'input-invalid' | 'query-unavailable' }>
 export type MarketCalendarRefreshResult = Readonly<{ state: 'completed' | 'partial' | 'unavailable';
   sources: readonly MarketCalendarSource[]; failureCode?: typeof marketCalendarPublicPolicy.refreshFailures[number] }>
@@ -264,6 +298,34 @@ export function isMarketCalendarOfficialLink(value: unknown, providerScheduledAt
   if (value.timeDisplaySource === 'provider-scheduled') return marketInstant(providerScheduledAt) && value.displayScheduledAt === providerScheduledAt
   return value.timeDisplaySource === 'date-only' && value.displayScheduledAt === null && providerScheduledAt === undefined
 }
+/**
+ * **「这条事件的来源认不认得」的唯一谓词**：feed 闭集 + 两个还没迁移完的旧源值 + `unspecified`。
+ *
+ * 读写两侧各写一份名单，分叉就会出现：渲染层原来手写「两个旧源值」的名单，加了交易场所
+ * `deribit-options` 之后，页里有到期那条、界面这一层却把它丢掉了（2026-11-27 真机）。
+ * 判据只留这一处，读侧校验与渲染层的收行都问它。
+ */
+export function isMarketCalendarEventSource(value: unknown): value is MarketCalendarEvent['source'] {
+  return ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
+    .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value)
+}
+/**
+ * 生效值来源：只许这两种取值，`updatedAt` 可选（没有覆盖时整块不出现）。
+ *
+ * 导出只为一件事：渲染层把整页事件重拼成自己的对象时（`marketEventOf`），这一块也要**透传**
+ * ——不导出就会在那一层再写一份闭集，两处定义迟早分叉（2026-11-28 指标抽屉少传这个字段，
+ * 读者存完值的行尾「· 人工」永远不出现）。
+ */
+export function isMarketCalendarValueSources(value: unknown): value is NonNullable<MarketCalendarEvent['valueSources']> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const sides = ['source', 'manual']
+  return Object.getOwnPropertyNames(record).every((field) => field === 'actual' || field === 'consensus' || field === 'updatedAt') &&
+    (record.actual === undefined || sides.includes(String(record.actual))) &&
+    (record.consensus === undefined || sides.includes(String(record.consensus))) &&
+    (record.updatedAt === undefined || marketInstant(record.updatedAt))
+}
+
 export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEvent {
   return marketExact(value, ['eventKey', 'title', 'countryCode', 'eventType', 'scheduledAt', 'consensus',
     'providerPrevious', 'providerActual', 'source', 'sourceObservedAt', 'coverage'], [
@@ -271,16 +333,29 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     'importance', 'officialLink', 'countryName', 'countryNameFull', 'observationKey', 'eventNameKey', 'seriesId',
     'measureKeys',
     'periodKey', 'firstScheduledDate',
+    'releaseCount', 'releaseDates',
+    'hierarchy', // 指标层级；漏它 → 带层级的事件非法 → 整页被判读不到（2026-11-30）
       // 切到标准表后适配器**每行都写**这四个（时间精度、生命周期、行类型、来源真值）。
       // 白名单里没有它们时，`marketExact` 判 false → 整页非法 → 读者看到「读不到」，
       // 而行级断言全绿（那一层不跑页面校验）。
-      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId']) &&
+      'timePrecision', 'releaseStatus', 'rowKind', 'sourceFeedId',
+    // `releaseDates` 也在事件类型上（`marketCalendarEventContracts.ts`）：同一条发布发过多次时列出来，
+    // 详情那一行就靠它。白名单漏了它，页面出口 `marketExact` 直接判非法——真实 11 月整月有 4 条
+    // 带这个字段，于是整页「读不到」，而行级断言全绿（2026-11-30 的回归就是这么来的）。
+    // 读者自己填的数只带来一个来源字段；不带它的时候页面形状与今天逐字一致。
+    'valueSources']) &&
+    (!Object.hasOwn(value, 'valueSources') || isMarketCalendarValueSources((value as { valueSources?: unknown }).valueSources)) &&
     (!Object.hasOwn(value, 'timePrecision') || value.timePrecision === 'minute' || value.timePrecision === 'date') &&
     (!Object.hasOwn(value, 'releaseStatus') || (marketCalendarPublicPolicy.releaseStatuses as readonly string[]).includes(String(value.releaseStatus))) &&
     (!Object.hasOwn(value, 'rowKind') || value.rowKind === 'release' || value.rowKind === 'estimate') &&
     (!Object.hasOwn(value, 'sourceFeedId') ||
       (marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds.includes(String(value.sourceFeedId)) ||
       value.sourceFeedId === marketCalendarPublicPolicy.unspecifiedSource) &&
+    (!Object.hasOwn(value, 'hierarchy') || (typeof value.hierarchy === 'object' && value.hierarchy !== null && !Array.isArray(value.hierarchy))) &&
+    (!Object.hasOwn(value, 'releaseCount') || (typeof value.releaseCount === 'number'
+      && Number.isSafeInteger(value.releaseCount) && value.releaseCount > 1)) &&
+    (!Object.hasOwn(value, 'releaseDates') || (Array.isArray(value.releaseDates) && value.releaseDates.length > 0 &&
+      value.releaseDates.every((day) => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))) &&
     (!Object.hasOwn(value, 'measureKeys') || (Array.isArray(value.measureKeys) && value.measureKeys.length > 0 &&
       value.measureKeys.every((key) => typeof key === 'string' && key.length > 0 &&
         key.length <= marketCalendarPublicPolicy.maximumObservationKeyChars && !key.includes('|')))) &&
@@ -292,8 +367,7 @@ export function isMarketCalendarEvent(value: unknown): value is MarketCalendarEv
     (!Object.hasOwn(value, 'countryName') || text(value.countryName)) &&
     marketCalendarPublicPolicy.kinds.includes(value.eventType as never) &&
     (!Object.hasOwn(value, 'importance') || marketCalendarPublicPolicy.importance.includes(value.importance as never)) &&
-    marketInstant(value.scheduledAt) && marketInstant(value.sourceObservedAt) && ((marketCalendarPublicPolicy as { sourceFeeds: readonly string[] }).sourceFeeds as readonly unknown[])
-      .concat(['Narwhal', '0xRouter', marketCalendarPublicPolicy.unspecifiedSource]).includes(value.source) &&
+    marketInstant(value.scheduledAt) && marketInstant(value.sourceObservedAt) && isMarketCalendarEventSource(value.source) &&
     (marketCalendarPublicPolicy.coverage as readonly unknown[]).includes(value.coverage) &&
     [value.consensus, value.providerPrevious, value.providerActual].every(display) &&
     (value.eventType === 'economic-indicator' || [value.consensus, value.providerPrevious, value.providerActual].every(item => item === null)) &&
@@ -317,6 +391,16 @@ function source(value: unknown): value is MarketCalendarSource {
     (!Object.hasOwn(value, 'collectorSilent') || typeof value.collectorSilent === 'boolean') &&
     (value.status === 'unavailable' ? value.sourceObservedAt === null : marketInstant(value.sourceObservedAt))
 }
+/**
+ * 「普通的、**数据型**的数组」——形状严到能挡住稀疏数组、额外属性与 getter，但**不看冻结与否**。
+ *
+ * 判 `writable` / `configurable` 是 2026-11-26 那次真机全空的根因：服务层到处 `Object.freeze`
+ * （`calendarDayNotesToPageNotes`、`readOptionsExpiryPageEntries` 的出口），冻结后元素描述符是
+ * `writable:false / configurable:false`，于是合法产出被判非法 → 整页降成 `unavailable`，连事件
+ * 一起消失。冻结表示「这份数据不许再改」，与我们关心的事（是不是数据属性、有没有额外键、长度
+ * 对不对）无关。`'value' in descriptor` 已经排除了 getter/setter；再判可写性只是把读侧自己的
+ * 冻结数据挡在外面。
+ */
 function safeArray<T>(value: unknown, item: (value: unknown) => value is T): value is readonly T[] {
   try {
     if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false
@@ -326,15 +410,36 @@ function safeArray<T>(value: unknown, item: (value: unknown) => value is T): val
     if (keys.length !== length + 1) return false
     for (let index = 0; index < length; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index))
-      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable || !descriptor.writable || !descriptor.configurable || !item(descriptor.value)) return false
+      if (!descriptor || !('value' in descriptor) || !descriptor.enumerable || !item(descriptor.value)) return false
     }
     const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length')
     return Boolean(lengthDescriptor && 'value' in lengthDescriptor && lengthDescriptor.value === length)
   } catch { return false }
 }
+/**
+ * 页面可选字段（休市标记 / 期权规模）校验要用的原语，从本文件的 policy 取一次。
+ * 校验器本身在 `marketCalendarPageFieldContracts`，**不反向 import 本文件**——避免契约循环。
+ */
+const pageFieldPrimitives: MarketCalendarPageFieldPrimitives = Object.freeze({
+  exact: marketExact, instant: marketInstant, safeArray, text,
+  dayNotes: Object.freeze({
+    states: marketCalendarPublicPolicy.dayNotesStates as readonly string[],
+    exchange: marketCalendarPublicPolicy.dayNoteExchange,
+    country: marketCalendarPublicPolicy.dayNoteCountry,
+    localTimePattern: marketCalendarPublicPolicy.dayNoteLocalTimePattern,
+    maximum: marketCalendarPublicPolicy.maximumDayNotes
+  }),
+  optionsExpiry: Object.freeze({
+    states: marketCalendarPublicPolicy.optionsExpiryStates as readonly string[],
+    maximum: marketCalendarPublicPolicy.maximumOptionsExpiryEntries
+  })
+})
+
 export function isMarketCalendarPage(value: unknown, query: MarketCalendarQuery): value is MarketCalendarPage {
   if (marketExact(value, ['state', 'failureCode']) && value.state === 'unavailable') return value.failureCode === 'input-invalid' || value.failureCode === 'query-unavailable'
-  return marketExact(value, ['state', 'month', 'locale', 'asOf', 'events', 'sources'], ['nextCursor', 'dataStartDate']) && value.state === 'available' &&
+  if (!isDayNotesStateForPage(value, query.month, pageFieldPrimitives)) return false
+  if (!isOptionsExpiryForPage(value, query.month, pageFieldPrimitives)) return false
+  return marketExact(value, ['state', 'month', 'locale', 'asOf', 'events', 'sources'], ['nextCursor', 'dataStartDate', 'dayNotes', 'dayNotesState', 'optionsExpiry']) && value.state === 'available' &&
     (!Object.hasOwn(value, 'dataStartDate') || value.dataStartDate === null || typeof value.dataStartDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.dataStartDate)) &&
     value.month === query.month && value.locale === query.locale && value.asOf === query.asOf &&
     safeArray(value.events, isMarketCalendarEvent) && value.events.length <= marketCalendarPublicPolicy.maximumEvents && value.events.every(item =>

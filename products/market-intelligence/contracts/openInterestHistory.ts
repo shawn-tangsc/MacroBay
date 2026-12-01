@@ -5,6 +5,7 @@
  * windows. The window is a query parameter rather than a second history: the 7-day view is
  * the 15-minute rows folded to one point per hour, computed at read time and never stored.
  */
+import { isUtcDayCloseSeries, type UtcDayCloseSeries } from './utcDayCloseSeries'
 /**
  * The one bucket width for notional open interest.
  *
@@ -78,8 +79,19 @@ export const openInterestHistoryPolicy = Object.freeze({
    * is 25,304 B — so 32 KiB leaves room for a longer year and one liquidation mark.
    */
   maximumDtoBytes: 32 * 1024,
+  /**
+   * How many day closes the payload carries. The percentile layer needs twenty sampling days;
+   * forty covers the history this store actually holds and bounds a read that is 96 buckets a day
+   * (the funding read costs three). Over the cap the oldest days go, and `samples` says what is left
+   * — never padded up to the cap.
+   */
+  maximumDailySamples: 40,
   changeWindowsMs: Object.freeze({ h1: 3_600_000, h24: 86_400_000 }),
-  maximumLiquidationHints: 8,
+  /**
+   * **结构上限，不是显示上限**：只用来拒绝明显坏掉的超大数组（7 天窗口最多 672 根桶 × 2 方向
+   * × 2 资产 = 2688 条）。窗口里真正的天花板是 `maximumDtoBytes`，裁多少由查询按载荷算。
+   */
+  maximumLiquidationHints: 4_096,
   endpoint: 'https://fapi.binance.com/futures/data/openInterestHist',
   klinesEndpoint: 'https://fapi.binance.com/fapi/v1/klines',
   /** `openInterestHist` rejects limit > 500, so a cold start is always two requests. */
@@ -133,8 +145,11 @@ export type OpenInterestHistoryResult =
       change?: Readonly<Record<'btc' | 'eth', OpenInterestChange>>
       liquidationHints?: readonly OpenInterestLiquidationHint[]
       /**
-       * 窗口内命中总数（**截断前**）。`liquidationHints` 只带最近 8 条，卡上要靠这个数说
-       * 「还有 N 次未标出」——只给一个布尔，读者会把截断当成全部。
+       * 窗口内命中总数（**裁掉之前**）。
+       *
+       * 窗口里有多少条，`liquidationHints` 就带多少条（用户 2026-11-29）；只有在 32 KiB 的载荷
+       * 装不下时才从最旧的开始丢，差额靠这个数说「还有 N 次未标出」——只给一个布尔，读者会把
+       * 截断当成全部。
        */
       liquidationHintsTotal?: number
       liquidationHintsTruncated?: boolean
@@ -156,6 +171,11 @@ export type OpenInterestHistoryResult =
        * there is "cannot tell", not "nothing happened". A panel must not treat them alike.
        */
       liquidationHintsState: 'available' | 'unavailable'
+      /**
+       * One close per UTC day per asset, for the percentile layer. Absent on a payload frozen before
+       * the series existed: absence is "this read cannot say", `samples: 0` is "no day had data".
+       */
+      dailyCloses?: Readonly<{ btc: UtcDayCloseSeries; eth: UtcDayCloseSeries }>
     }>
   | Readonly<{ state: 'empty'; asOf: string; window: OpenInterestWindow }>
   | Readonly<{ state: 'unavailable'; failureCode: 'open-interest-history-query-unavailable' }>
@@ -250,6 +270,13 @@ export function isOpenInterestHistoryResult(value: unknown, asOf: string, window
   }
   if (record.liquidationHintsTruncated !== undefined && typeof record.liquidationHintsTruncated !== 'boolean') return false
   if (record.liquidationHintsState !== 'available' && record.liquidationHintsState !== 'unavailable') return false
+  if (record.dailyCloses !== undefined) {
+    if (!isPlainRecord(record.dailyCloses)) return false
+    const closes = record.dailyCloses as Record<string, unknown>
+    // Both assets or neither: one-sided day closes would let a caller compare 20 samples against a
+    // shorter history and call it a ranking.
+    if (!isUtcDayCloseSeries(closes.btc) || !isUtcDayCloseSeries(closes.eth)) return false
+  }
   return true
 }
 

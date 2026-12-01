@@ -27,7 +27,7 @@ function queuedRun(definition: JobDefinition): JobRunRecord {
   }
 }
 
-function harness(options: { enabled?: boolean; startupError?: Error } = {}) {
+function harness(options: { enabled?: boolean; startupError?: Error; onLanded?: () => Promise<void> } = {}) {
   const handlers = new Map<string, JobHandler>()
   const registerHandler = vi.fn((id: string, handler: JobHandler) => { handlers.set(id, handler) })
   const setSchedule = vi.fn()
@@ -40,7 +40,8 @@ function harness(options: { enabled?: boolean; startupError?: Error } = {}) {
   const runtime = createBeaOfficialReleaseJobRuntime({
     jobRuntime: { registerHandler, setSchedule, removeSchedule, enqueueDefinition },
     profiles: { list: vi.fn(async () => [{ ...defaultMacroCalendarProviderProfile('macro-calendar-bea'), enabled: options.enabled ?? true }]) },
-    refresh: { refresh }
+    refresh: { refresh },
+    ...(options.onLanded === undefined ? {} : { onLanded: options.onLanded })
   })
   return { runtime, handlers, registerHandler, setSchedule, removeSchedule, enqueueDefinition, refresh }
 }
@@ -104,5 +105,29 @@ describe('BEA official-release job runtime', () => {
     expect(fixture.removeSchedule).toHaveBeenCalledWith(beaOfficialReleaseJobPolicy.definitionId)
     release()
     await running
+  })
+
+  it('runs the landed step only when this poll actually brought something new', async () => {
+    const landed = vi.fn(async () => undefined)
+    const fixture = harness({ onLanded: landed })
+    await fixture.runtime.initialize()
+    const handler = fixture.handlers.get(beaOfficialReleaseJobPolicy.handlerId)!
+    const context = { jobRunId: 'run-1', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined }
+    // `unchanged`：这一轮没有新东西，落地后的回刷不跑（否则每 15 分钟白花一次请求）。
+    await handler({}, context)
+    expect(landed).not.toHaveBeenCalled()
+    // `updated`：发布落地，同笔触发回刷。
+    fixture.refresh.mockImplementation(async () => ({ state: 'updated' as const }))
+    await handler({}, context)
+    expect(landed).toHaveBeenCalledOnce()
+  })
+
+  it('does not let a failed landed step turn a successful collection into a failure', async () => {
+    const fixture = harness({ onLanded: async () => { throw new Error('fred down') } })
+    await fixture.runtime.initialize()
+    const handler = fixture.handlers.get(beaOfficialReleaseJobPolicy.handlerId)!
+    fixture.refresh.mockImplementation(async () => ({ state: 'updated' as const }))
+    await expect(handler({}, { jobRunId: 'run-2', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined }))
+      .resolves.toBeUndefined()
   })
 })

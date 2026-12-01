@@ -1,10 +1,11 @@
 import type { ProductManifest, ProductSettingsSectionContribution } from '../../platform/product-manifest'
 import type { NotificationEventDeclaration } from '../../platform/notifications/contracts/notificationEventCatalog'
 import { MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS } from './contracts/notificationApprovals'
+import { marketStateNotificationEvents } from './contracts/marketStateNotificationEvents'
+import { newsArrivalNotificationEvents } from './contracts/newsArrivalNotificationEvents'
 import { MARKET_ANALYSIS_IPC_METHODS } from './contracts/marketAnalysisIpcContracts'
 import { INTELLIGENCE_IPC_METHODS } from './contracts/intelligenceIpcMethods'
 import { INTELLIGENCE_EVENT_TOPICS } from './contracts/intelligenceEvents'
-import { GROUP_MARKET_ANALYSIS_CHANGE_JOB } from './service/intelligence/jobs/marketAnalysisJobIds'
 import {
   notificationEventBodyKey,
   notificationEventReasonKey,
@@ -15,16 +16,32 @@ import { marketIntelligenceNotificationCopy } from './desktop/shared/i18n/text/n
 import { capitalFlowNotificationEvents } from './contracts/capitalFlowNotificationEvents'
 import { notificationEvent } from './contracts/notificationEventDeclaration'
 import { marketIntelligenceAgentApprovalFieldLabels } from './desktop/shared/i18n/text/agentApprovalFields'
-import { moduleSignalPolicy } from './contracts/moduleSignal'
 import { intelligenceAgentCapabilities } from './service/intelligence/agent-capabilities/capabilityCatalog'
 import { toManifestRegistrations } from './service/intelligence/agent-capabilities/toManifestRegistrations'
 import { marketIntelligenceSkills } from './contracts/agentSkills'
+import { marketIntelligenceAgents } from './contracts/productAgents'
 
+/**
+ * How long the same rule's notifications stay one record: two hours.
+ *
+ * Two things this number is **not**: it is not an analysis cooldown (no analysis-path reader ever
+ * looked at it — a rule may well run again fifteen minutes later, forced by its bucket and the
+ * ledger key), and it is not a quota (the event line's 48 a day / 12 an hour is).
+ *
+ * Two hours is the outer bound of one liquidation cascade in a single direction: past it, the same
+ * rule speaking again is a new event that deserves a new notification instead of a second count on
+ * the old one. A strict severity upgrade is delivered again inside the window regardless — the
+ * platform owns that exception, so a merge never swallows "it got worse".
+ *
+ * Declared here because this is where it is spent (`conditionWindowMs` below). It used to live in
+ * `moduleSignalPolicy` as `intradayCooldownMs`, where it read like a gate the analysis path honoured.
+ */
+export const moduleSignalNotificationMergeWindowMs = 2 * 60 * 60 * 1_000
 
 export const marketIntelligenceProductManifest = {
   id: 'market-intelligence',
   name: { 'zh-CN': '情报模块', 'en-US': 'Market Intelligence' },
-  version: '0.4.5',
+  version: '0.4.6',
   description: 'Market intelligence collection, assessment, and workspace.',
   shellContributions: {
     menuPages: [
@@ -121,6 +138,9 @@ export const marketIntelligenceProductManifest = {
     // baseline, in the order main registers it.
     { method: 'intelligence.macro.economicCalendar.setReleaseTime' },
     { method: 'intelligence.macro.economicCalendar.clearReleaseTime' },
+    // 人工录入（用户 2026-11-28）：读者自己填的市场预期与公布值，写入与清除各一条。
+    { method: 'intelligence.macro.economicCalendar.setManualValue' },
+    { method: 'intelligence.macro.economicCalendar.clearManualValue' },
     { method: 'intelligence.macro.economicCalendar.refreshBlsEmploymentRelease' },
     { method: 'intelligence.macro.economicCalendar.refreshFedFomcDecision' },
     { method: 'intelligence.macro.economicCalendar.syncBlsEmploymentSchedule' },
@@ -187,28 +207,7 @@ export const marketIntelligenceProductManifest = {
     { id: 'explain_figure', title: '数字来源与算式', description: '读取某个数的来源、观测时刻与算式（不带参数则列出可查的族）。', module: './tools/provenance-explain' }
   ],
   skills: marketIntelligenceSkills,
-  agents: [
-    {
-      id: 'crypto-market-analyst',
-      title: '数字货币市场解读员',
-      description: '基于可追溯市场证据生成条件式分析。',
-      seedModule: './agents/agents/cryptoMarketAnalyst',
-      seedOnStartup: true,
-      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-      toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-      workflowIds: ['market-analysis-auto-run-v1']
-    },
-    {
-      id: 'daily-brief-editor',
-      title: '每日简报编辑',
-      description: '以交易分析师视角决定日报候选可见性并生成编辑层。',
-      seedModule: './agents/agents/dailyBriefEditor',
-      seedOnStartup: true,
-      skillIds: ['daily-brief-editor-skill-v1'],
-      toolIds: [],
-      workflowIds: []
-    }
-  ],
+  agents: marketIntelligenceAgents,
   workflows: [
     {
       id: 'market-analysis-auto-run-v1',
@@ -254,17 +253,7 @@ export const marketIntelligenceProductManifest = {
    * 本产品**消费**的话题（`MI-11-R22` A1）。运行时从这里读，不再手写第二份数组——
    * 声明与实现因此不可能漂移。话题本身必须出现在本 manifest 的 `eventTopics` 里（生成期守卫）。
    */
-  eventConsumers: [
-    {
-      id: 'market-intelligence.market-analysis-trigger',
-      topics: [
-        INTELLIGENCE_EVENT_TOPICS.itemCreated,
-        INTELLIGENCE_EVENT_TOPICS.impactCreated,
-        INTELLIGENCE_EVENT_TOPICS.sentimentUpdated
-      ],
-      handlerId: GROUP_MARKET_ANALYSIS_CHANGE_JOB
-    }
-  ],
+  eventConsumers: [],
   /**
    * 通知事件声明（契约 §3）。**只声明「这条事件存不存在、能不能发、怎么去重」**，
    * 不声明怎么触发（触发点在运行时，节奏由产品另定）；批准档位在平台批准表里，这里只写申请。
@@ -310,14 +299,15 @@ export const marketIntelligenceProductManifest = {
       category: 'reminder',
       // 正文按「规则 × 档位」分变体；标题是 `{asset} {headline}`，资产名开头。
       // `oiDrop*` 只服务已落库的旧记录；新记录按方向分成多头/空头四条（方向是读者做动作的前提）。
-      bodyVariants: ['etfOutflow', 'etfOutflowAggravated', 'oiDrop', 'oiDropAggravated', 'oiLong', 'oiLongAggravated', 'oiShort', 'oiShortAggravated'],
+      bodyVariants: ['etfOutflow', 'etfOutflowAggravated', 'etfInflow', 'etfInflowAggravated', 'oiDrop', 'oiDropAggravated', 'oiLong', 'oiLongAggravated', 'oiShort', 'oiShortAggravated'],
       requiresUserAction: false,
       // 信息类只走应用内与手机：桌面按「失败 / 需修正 / 系统状态」三类收口，不再申请桌面档。
       requestedDisruptionLevels: ['channel'],
       dedupeKeyBuilder: 'moduleSignal',
-      // 键里不带时间（契约 v2.43 §7.4）；窗口数只有一处来源：规则自己的冷却。
+      // 键里不带时间（契约 v2.43 §7.4）；窗口数只有一处来源：文件顶部那个具名常量（通知合并窗，
+      // 不是分析冷却）。
       dedupeUnit: 'condition',
-      conditionWindowMs: moduleSignalPolicy.intradayCooldownMs,
+      conditionWindowMs: moduleSignalNotificationMergeWindowMs,
       requestedBypassQuietHours: false
     }),
     notificationEvent('market-intelligence.sentiment.alert', {
@@ -330,20 +320,14 @@ export const marketIntelligenceProductManifest = {
       // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
       dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
       dedupeUnit: 'occurrence',
+      // 手机额度按去重故事数：一天最多打扰读者 10 个故事（2026-12-01 产品口径），
+      // 超了照写记录、只是不推手机——与中心那 50 条不是同一个桶。
+      channelDailyLimit: 10,
       requestedBypassQuietHours: false
     }),
-    notificationEvent('market-intelligence.news.item-arrived', {
-      category: 'reminder',
-      body: true,
-      requiresUserAction: false,
-      // 只申请桌面（2026-11-18 用户定：桌面说「来了条要紧的」，手机由 `sentiment.alert` 负责，
-      // 中心不掺和舆情）。批准表也只批这一档，两边同一个值。
-      requestedDisruptionLevels: ['desktop'],
-      // 一条新闻一条：键里只有 itemId，重复提交由平台合并（不会弹第二次）。
-      dedupeKeyTemplate: 'news-arrival:{itemId}',
-      dedupeUnit: 'occurrence',
-      requestedBypassQuietHours: false
-    }),
+    // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：
+    // 强度 ≥4 走桌面、强度 3 只留中心，分档判据在 `newsArrivalNotice.arrivalDeliveryFor`。
+    ...newsArrivalNotificationEvents,
     notificationEvent('market-intelligence.macro.event-landed', {
       category: 'reminder',
       // 三值齐 / 缺前值 / 缺预期（后者今天不可达，键留着等放宽筛选）。
@@ -436,11 +420,12 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
       dedupeUnit: 'occurrence',
-      // 模块每天 4 条（两条推送合计）——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：
-      // 没有上限就批 channel，等于把结论推送接到信号量上（一次行情抖动就是三条同向结论）。
+      // 模块每天 30 条——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：改一处另一处就漂。
+      // 4 → 30 的依据（2026-12-01）：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析。
+      // **棘轮**：撞到 30 说明某个模块的闸在跑飞，修闸，不许抬限。
       // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值；
       // 「同一触发键每天 1 条」由去重键（`triggerKey`+`cutoff`）保证，不靠间隔。
-      dailyLimit: 4,
+      dailyLimit: 30,
       // 不穿免打扰：这条说"结论出来了"，不是必须立刻打断读者的那种事。
       requestedBypassQuietHours: false
     }),
@@ -462,6 +447,8 @@ export const marketIntelligenceProductManifest = {
       dailyLimit: 4,
       requestedBypassQuietHours: false
     }),
+    // 市场状态的两条声明在 `contracts/marketStateNotificationEvents.ts`（体积门禁 500 行）。
+    ...marketStateNotificationEvents,
     notificationEvent('market-intelligence.timezone.invalid', {
       category: 'needs-action',
       body: true,

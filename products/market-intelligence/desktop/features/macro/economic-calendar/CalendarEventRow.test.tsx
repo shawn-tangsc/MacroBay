@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { productText } from '../../../shared/i18n/productText'
 // 文案端口是组件 prop 的类型（两种语言的联合），测试的 render 助手要用它，不能绑死在中文那份上。
 import type { EconomicCalendarText } from './economicCalendarText'
-import type { CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from './economicCalendarDayModel'
 
 // These cases mount the real row component (and read the stylesheet) instead of asserting data
 // shapes, so each one costs real React work. Six of them pass in under three seconds on an idle
@@ -45,7 +45,7 @@ it('uses only localized time and full accessible topic for both event sources', 
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const event = { key: 'market:derived', source: 'market', date: '2026-09-10', time: '08:30',
-    event: { eventKey: 'derived', title: 'Derived full topic', importance: 'high', eventType: 'economic-indicator', source: 'Narwhal', consensus: { displayValue: '456' } } } as CalendarDayItem
+    event: { eventKey: 'derived', title: 'Derived full topic', importance: 'high', eventType: 'economic-indicator', source: 'Narwhal', consensus: { displayValue: '456' } } } as CalendarEventItem
   try {
     await act(async () => root.render(<CalendarEventRow item={event} text={text} statusNow="2026-09-10T00:00:00.000Z" onSelect={() => {}} />))
     // 国家这一格现在永远有内容（用户 2026-11-16：没有国家数据时显示「未知国家」），所以整行文本里有它。
@@ -64,8 +64,8 @@ it('shows the provider country before the title, and never a country for an offi
   const host = document.createElement('div'); const root = createRoot(host)
   // The reader's ask: a list of indicators is unreadable once two countries share an event name.
   const provider = { key: 'market:cn-cpi', source: 'market', date: '2026-10-14', time: '20:30',
-    event: { eventKey: 'cn-cpi', title: '9月未季调消费者物价指数(年率)', countryName: '美国', importance: 'high', eventType: 'economic-indicator' } } as CalendarDayItem
-  const official = { key: 'official:cpi', source: 'official', date: '2026-10-14', time: '20:30', event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi' } } as CalendarDayItem
+    event: { eventKey: 'cn-cpi', title: '9月未季调消费者物价指数(年率)', countryName: '美国', importance: 'high', eventType: 'economic-indicator' } } as CalendarEventItem
+  const official = { key: 'official:cpi', source: 'official', date: '2026-10-14', time: '20:30', event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi' } } as CalendarEventItem
   try {
     await act(async () => root.render(<CalendarEventRow item={provider} text={text} statusNow="2026-10-14T00:00:00.000Z" onSelect={() => {}} />))
     const chip = host.querySelector('[data-event-country]')
@@ -107,7 +107,7 @@ it('never leaves the country cell blank: an unmapped code is shown exactly as th
   const { CalendarEventRow } = await import('./CalendarEventRow')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
-  const row = (event: Record<string, unknown>) => ({ key: 'market:x', source: 'market', date: '2026-10-14', time: '20:30', event }) as CalendarDayItem
+  const row = (event: Record<string, unknown>) => ({ key: 'market:x', source: 'market', date: '2026-10-14', time: '20:30', event }) as CalendarEventItem
   try {
     // ① 查不到名字 → 显示源给的原值，不替它改名、不猜
     await act(async () => root.render(<CalendarEventRow item={row({ eventKey: 'usa-cpi', title: '9月CPI', countryCode: 'USA', importance: 'high', eventType: 'economic-indicator' })} text={text} statusNow="2026-10-14T00:00:00.000Z" onSelect={() => {}} />))
@@ -133,7 +133,7 @@ it('exposes the same status color state and localized tooltip label to assistive
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const event = { key: 'market:received', source: 'market', date: '2026-09-10', time: '08:30',
-    event: { eventKey: 'received', title: 'Published value', importance: 'high', eventType: 'economic-indicator', scheduledAt: '2026-09-09T00:00:00.000Z', providerActual: { displayValue: '0' } } } as CalendarDayItem
+    event: { eventKey: 'received', title: 'Published value', importance: 'high', eventType: 'economic-indicator', scheduledAt: '2026-09-09T00:00:00.000Z', providerActual: { displayValue: '0' } } } as CalendarEventItem
   try {
     await act(async () => root.render(<CalendarEventRow item={event} text={text} statusNow="2026-09-10T00:00:00.000Z" onSelect={() => {}} />))
     const row = host.querySelector('button')!
@@ -150,7 +150,7 @@ it('never lets an overdue cell read as "no data": storage-limited and not-yet-pu
   const observedAt = '2026-10-14T02:45:00.000Z'
   const item = { key: 'market:cpi', source: 'market', date: '2026-10-14', time: '20:30',
     event: { eventKey: 'cpi', title: '9月未季调消费者物价指数(年率)', importance: 'high', eventType: 'economic-indicator',
-      scheduledAt: '2026-10-14T12:30:00.000Z', providerActual: null, sourceObservedAt: observedAt } } as CalendarDayItem
+      scheduledAt: '2026-10-14T12:30:00.000Z', providerActual: null, sourceObservedAt: observedAt } } as CalendarEventItem
   const refused = [{ eventType: 'economic-indicator' as const, status: 'success' as const, sourceObservedAt: observedAt,
     latestAttempt: { state: 'failed' as const, attemptedAt: '2026-10-14T13:00:00.000Z', failureCode: 'storage-pressure' as const, trigger: 'automatic' as const } }]
   const statusNow = '2026-10-14T14:00:00.000Z'
@@ -168,7 +168,7 @@ it('never lets an overdue cell read as "no data": storage-limited and not-yet-pu
 
     // The source answered after the release and still published nothing: that is its own
     // answer, not our storage limit, so the same refusal must not relabel it.
-    const answered = { ...item, event: { ...item.event, sourceObservedAt: '2026-10-14T13:05:00.000Z' } } as CalendarDayItem
+    const answered = { ...item, event: { ...item.event, sourceObservedAt: '2026-10-14T13:05:00.000Z' } } as CalendarEventItem
     await act(async () => root.render(<CalendarEventRow item={answered} marketSources={refused} text={text} statusNow={statusNow} onSelect={() => {}} />))
     expect(host.querySelector('button')!.dataset.eventStatus).toBe('awaiting-data')
     // 2026-11-16 五态口径：过期且没值 = **待补值**。以前这里读「待发布」，正是用户 11-10 CPI
@@ -192,11 +192,11 @@ it('marks a high-importance row before its name, on the calendar cell and the da
   const english = productText['en-US'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const market = (importance: 'high' | 'medium' | 'low') => ({ key: `market:${importance}`, source: 'market', date: '2026-09-10', time: '08:30',
-    event: { eventKey: importance, title: 'Derived topic', importance, eventType: 'economic-indicator' } }) as CalendarDayItem
+    event: { eventKey: importance, title: 'Derived topic', importance, eventType: 'economic-indicator' } }) as CalendarEventItem
   const official = (importance?: 'high' | 'medium' | 'low') => ({ key: 'official:cpi', source: 'official', date: '2026-09-10', time: '08:30',
-    event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi', ...(importance === undefined ? {} : { importance }) } }) as CalendarDayItem
+    event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi', ...(importance === undefined ? {} : { importance }) } }) as CalendarEventItem
   // Both surfaces draw this same row, so one mark covers the cell and the standing day list.
-  const render = async (item: CalendarDayItem, copy: EconomicCalendarText = text) => {
+  const render = async (item: CalendarEventItem, copy: EconomicCalendarText = text) => {
     await act(async () => root.render(<CalendarEventRow item={item} text={copy} statusNow="2026-09-10T12:00:00.000Z" onSelect={() => {}} />))
   }
   try {
@@ -241,10 +241,10 @@ it('leads every row with a glyph for its kind, on the calendar cell and the day 
   const english = productText['en-US'].pages.intelligence.portal.calendar
   const host = document.createElement('div'); const root = createRoot(host)
   const market = (eventType: 'economic-indicator' | 'financial-event' | 'central-bank-activity') => ({ key: `market:${eventType}`, source: 'market', date: '2026-09-10', time: '08:30',
-    event: { eventKey: eventType, title: 'Derived topic', importance: 'high' as const, eventType } }) as CalendarDayItem
+    event: { eventKey: eventType, title: 'Derived topic', importance: 'high' as const, eventType } }) as CalendarEventItem
   const official = { key: 'official:cpi', source: 'official', date: '2026-09-10', time: '08:30',
-    event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi' } } as CalendarDayItem
-  const render = async (item: CalendarDayItem, copy: EconomicCalendarText = text) => {
+    event: { eventKey: 'US.CPI.RELEASE.2026-M09', labelKey: 'cpi' } } as CalendarEventItem
+  const render = async (item: CalendarEventItem, copy: EconomicCalendarText = text) => {
     await act(async () => root.render(<CalendarEventRow item={item} text={copy} statusNow="2026-09-10T12:00:00.000Z" onSelect={() => {}} />))
   }
   try {
@@ -281,7 +281,7 @@ it('marks a period that was released more than once, and stays silent when it wa
   const host = document.createElement('div'); const root = createRoot(host)
   const item = (releaseCount?: number) => ({ key: 'market:gdp', source: 'market', date: '2026-10-30', time: '08:30',
     event: { eventKey: 'gdp', title: 'GDP 年化', countryCode: 'US', countryName: '美国', importance: 'high',
-      eventType: 'economic-indicator', scheduledAt: '2026-10-30T00:30:00.000Z', ...(releaseCount === undefined ? {} : { releaseCount }) } } as unknown as CalendarDayItem)
+      eventType: 'economic-indicator', scheduledAt: '2026-10-30T00:30:00.000Z', ...(releaseCount === undefined ? {} : { releaseCount }) } } as unknown as CalendarEventItem)
   try {
     await act(async () => root.render(<CalendarEventRow item={item(2)} text={text} statusNow="2026-10-30T07:00:00.000Z" onSelect={() => {}} repeatCountLabel="本期 {count} 次" />))
     expect(host.querySelector('[data-release-count]')?.textContent).toBe('本期 2 次')
@@ -298,8 +298,8 @@ it('marks a period that was released more than once, and stays silent when it wa
 it('writes the category in words at the row tail, and a dash when the source gave no type', async () => {
   const { CalendarEventRow } = await import('./CalendarEventRow')
   const text = productText['zh-CN'].pages.intelligence.portal.calendar
-  // 夹具按真实契约补齐（`CalendarDayItem` 的市场行）：缺字段不是「类型为空」，是夹具不完整。
-  const item = (eventType?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'): CalendarDayItem => ({
+  // 夹具按真实契约补齐（`CalendarEventItem` 的市场行）：缺字段不是「类型为空」，是夹具不完整。
+  const item = (eventType?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'): CalendarEventItem => ({
     key: 'k', source: 'market', date: '2026-10-14', time: '09:30',
     event: {
       eventKey: 'e', title: '事件', countryCode: 'US', importance: 'medium',
@@ -308,7 +308,7 @@ it('writes the category in words at the row tail, and a dash when the source gav
       coverage: 'observed-unverified', consensus: null, providerPrevious: null, providerActual: null,
       source: 'Narwhal'
     }
-  } as CalendarDayItem)
+  } as CalendarEventItem)
   const host = document.createElement('div')
   const root = createRoot(host)
   document.body.append(host)
@@ -327,3 +327,66 @@ it('writes the category in words at the row tail, and a dash when the source gav
     host.remove()
   }
 })
+
+/**
+ * **「市场 · 未验证」只标没有经过官方口径核对的行**（界面设计 2026-11-27 定形态，Chief 批）。
+ *
+ * 判据是数据自带的 `coverage`——市场观测行在没有对应标准行时落这一档，有标准行的行由投影升成
+ * `available`。行上只放一处（标题末尾），且必须进读屏名：读屏用户看不见那行小字，
+ * 「这个数没核过」是他判断能不能用的信息。
+ */
+it('marks an unverified market row on the row and in its accessible name, and leaves a verified one clean', async () => {
+  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const withCoverage = (coverage: 'available' | 'observed-unverified'): CalendarEventItem => ({
+    key: 'k', source: 'market', date: '2026-11-25', time: '21:30',
+    event: {
+      eventKey: 'e', title: '续请失业金人数', countryCode: 'US', importance: 'medium', eventType: 'economic-indicator',
+      scheduledAt: '2026-11-25T13:30:00.000Z', sourceObservedAt: '2026-11-25T13:30:00.000Z',
+      coverage, consensus: null, providerPrevious: null, providerActual: null, source: 'Narwhal'
+    }
+  } as CalendarEventItem)
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  document.body.append(host)
+  try {
+    // ① 没有标准行（观测行原样）：行还在，带标记。
+    await act(async () => { root.render(<CalendarEventRow item={withCoverage('observed-unverified')} text={text} statusNow="2026-11-25T15:00:00.000Z" onSelect={() => {}} />) })
+    const mark = host.querySelector('[data-source-unverified]')
+    expect(mark?.textContent).toBe('市场 · 未验证')
+    // ② 读屏名念得出来——图上那行小字读屏用户看不见。
+    expect(host.querySelector('button')?.getAttribute('aria-label') ?? '').toContain('市场 · 未验证')
+    // ③ 有标准行（投影后 coverage=available）：同一个组件不给标记，也不给所有行加噪声。
+    await act(async () => { root.render(<CalendarEventRow item={withCoverage('available')} text={text} statusNow="2026-11-25T15:00:00.000Z" onSelect={() => {}} />) })
+    expect(host.querySelector('[data-source-unverified]')).toBeNull()
+    expect(host.querySelector('button')?.getAttribute('aria-label') ?? '').not.toContain('市场 · 未验证')
+  } finally {
+    await act(async () => root.unmount())
+    host.remove()
+  }
+}, MOUNT_TIMEOUT_MS)
+
+/**
+ * **规则日程不是「市场 · 未验证」**（Chief 2026-12-01 真机截图）：四巫日、指数季度调整由我们按规则算出，
+ * 不是市场观测行；挂上「市场 · 未验证」等于把自家规则冒充成没核对的数据商行。
+ */
+it('never labels a rule-schedule row as an unverified market observation', async () => {
+  const { CalendarEventRow } = await import('./CalendarEventRow')
+  const text = productText['zh-CN'].pages.intelligence.portal.calendar
+  const rule = { key: 'market:evt.quad-witching', source: 'market', date: '2026-12-18',
+    event: { eventKey: 'evt.quad-witching', eventNameKey: 'evt.quad-witching', title: '四巫日',
+      eventType: 'financial-event', source: 'macro-structure-rule', sourceFeedId: 'macro-structure-rule',
+      coverage: 'observed-unverified', timePrecision: 'date' } } as CalendarEventItem
+  const observed = { key: 'market:oil', source: 'market', date: '2026-12-18',
+    event: { eventKey: 'oil', title: '原油钻机数', eventType: 'economic-indicator', source: '0xRouter',
+      coverage: 'observed-unverified' } } as CalendarEventItem
+  const host = document.createElement('div'); const root = createRoot(host)
+  try {
+    await act(async () => root.render(<CalendarEventRow item={rule} text={text} statusNow="2026-12-18T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain('四巫日')
+    expect(host.textContent).not.toContain(text.market.owner)
+    // 正常的市场观测行照旧带这个标记：这条判据只对规则日程豁免，不许顺手把别人也豁免了。
+    await act(async () => root.render(<CalendarEventRow item={observed} text={text} statusNow="2026-12-18T00:00:00.000Z" onSelect={() => {}} />))
+    expect(host.textContent).toContain(text.market.owner)
+  } finally { await act(async () => root.unmount()) }
+}, MOUNT_TIMEOUT_MS)

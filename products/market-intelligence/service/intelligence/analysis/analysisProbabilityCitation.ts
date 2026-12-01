@@ -32,18 +32,22 @@ export const analysisProbabilityDefects = Object.freeze({
   absent: 'policy-probability-absent',
   missingInstant: 'policy-probability-missing-instant',
   /**
-   * A percentage in the prose that the frozen snapshot does not carry.
+   * `conclusion` 散文（摘要、变化、因果链、条件、宏观、证据强弱、缺口）里的某个百分数，
+   * 在冻结快照里找不到出处。
    *
-   * 旧名是 `policy-probability-not-frozen`（2026-11-11 改名）：它把「正文里有个数找不到出处」
-   * 读成了「概率没冻结」，而真正的原因常常只是**负号在读取时被吃掉**。历史运行行里仍是旧码，
-   * 那是事实记录、不改写；新写入一律用这个名字。
+   * 名字按它**真正判的范围**取（Chief 2026-11-29 定）：这里扫的是整段结论散文里的每个百分数，
+   * 不是「概率附近的数」——旧名 `policy-probability-not-in-snapshot` 让人以为只查概率那条线，
+   * 下一个人会照着名字去查错方向。更早的旧名是 `policy-probability-not-frozen`（2026-11-11）。
+   *
+   * **历史运行行里仍是旧值，那是事实记录、不回写**；读取侧没有映射表，也不要为它新造一张。
+   * 新写入一律用这个名字。
    */
-  notInSnapshot: 'policy-probability-not-in-snapshot',
+  conclusionPercentage: 'conclusion-percentage-not-in-snapshot',
   /**
    * 任意散文段落里的一个百分数在冻结快照里找不到出处。
    *
-   * 与 `notInSnapshot` 分开：那条是「政策概率的正文写法」，这条是「所有会印数字的段落」的通用判据；
-   * 合成一个码会让「模型把概率写错」和「模型在情景里编了一个数」看起来是同一件事。
+   * 与 `conclusionPercentage` 分开：那条管 `conclusion` 散文，这条管其余段落（情景、传导、催化剂、
+   * 方向理由）。合成一个码会让「模型把结论里的数写错」和「模型在情景里编了一个数」看起来是同一件事。
    */
   proseNumberNotInSnapshot: 'prose-number-not-in-snapshot'
 })
@@ -81,7 +85,7 @@ export function policyProbabilityDefect(conclusion: AnalysisConclusion, snapshot
   for (const value of mentioned) {
     // 概率可以写**它的整数约数**（76.65 → 76 / 77），所以这一轮也要用它那份判定；其余数只认等值。
     if (!tracedToSnapshot(value, allowed) && !tracedToProbability(value, probabilities.map(fact => Number(fact.value)))) {
-      return analysisProbabilityDefects.notInSnapshot
+      return analysisProbabilityDefects.conclusionPercentage
     }
   }
   const probabilityValues = probabilities.map(fact => Number(fact.value))
@@ -98,10 +102,10 @@ export function policyProbabilityDefect(conclusion: AnalysisConclusion, snapshot
 
 
 /**
- * 所有会印数字的散文段落，一处收口。
- *
- * 判据只有一条：**正文里的百分数必须在冻结快照里有出处**。判的是数，不读句子——句子怎么写、
- * 用哪个词都不影响；找不到出处就是编造，拒。
+ * 结论**以外**那些会印数字的段落（情景、传导假设、催化剂、方向理由、新闻解读的无传导句），
+ * 一处收口。与 `conclusionPercentage` 的分工：那一条管 `conclusion` 散文本身，这一条管其余段落；
+ * 两条的判据一样（百分比必须在快照里有出处），但**落码不同**，否则「模型把结论里的数写错」和
+ * 「模型在情景里编了一个数」看起来是同一件事。
  */
 export type ProseBearingOutput = Readonly<{
   conclusion: AnalysisConclusion
@@ -152,11 +156,7 @@ function snapshotNumbers(snapshot: ProbabilityEvidence): readonly number[] {
  * 小数写成相邻整数（76.65 → 76/77）是**写法**不是编数，所以与概率那条同一口径；75 仍不算。
  */
 function tracedToSnapshot(value: number, allowed: readonly number[]): boolean {
-  return allowed.some(candidate =>
-    Math.abs(candidate - value) < 0.05 ||
-    Math.abs(Math.round(candidate) - value) < 0.05 ||
-    (Number.isInteger(value) && !Number.isInteger(candidate) &&
-      (value === Math.floor(candidate) || value === Math.ceil(candidate))))
+  return tracedToOneOf(value, allowed)
 }
 
 /**
@@ -167,11 +167,28 @@ function tracedToSnapshot(value: number, allowed: readonly number[]): boolean {
  * 一旦改成容差，编出来的数就会顺着容差溜进来。
  */
 function tracedToProbability(value: number, probabilities: readonly number[]): boolean {
-  return probabilities.some(candidate =>
+  // 与普通百分数**同一套**判据：一个写法的判定别写两份，否则迟早一份放宽、一份没放。
+  return tracedToOneOf(value, probabilities)
+}
+
+/**
+ * 正文写出来的这个数，能不能算「有出处」。
+ *
+ * 三档写法都合规，**没有第四档**（用户 2026-11-29：「活人不会把数字写那么细」）：
+ * 1. 等值（保留一位以内的小数）；
+ * 2. 取整到整百分点（76.65 写 76 / 77）；
+ * 3. **四舍五入到一位小数**（0.17 写 0.2、0.04 写 0）——这一档是这次新增的：只认整百分点时，
+ *    0.17 只能照抄三位小数或写成 0%，模型因此满篇抄表。
+ *
+ * 但只要差过一位小数就不认：0.17 写 0.1 或 0.5 仍是编造。底线没动——**没出处的数一律拒**。
+ */
+function tracedToOneOf(value: number, allowed: readonly number[]): boolean {
+  return allowed.some(candidate =>
     Math.abs(candidate - value) < 0.05 ||
     Math.abs(Math.round(candidate) - value) < 0.05 ||
     (Number.isInteger(value) && !Number.isInteger(candidate) &&
-      (value === Math.floor(candidate) || value === Math.ceil(candidate))))
+      (value === Math.floor(candidate) || value === Math.ceil(candidate))) ||
+    Math.abs(Math.round(candidate * 10) / 10 - value) < 0.001)
 }
 
 /** `observedAt` is UTC; accept the ISO form, `YYYY-MM-DD HH:mm`, or `MM-DD HH:mm`. */

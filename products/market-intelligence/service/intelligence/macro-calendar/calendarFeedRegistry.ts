@@ -28,6 +28,18 @@ export type CalendarFeedDefinition = {
    * 没配置就不该注册定时任务（用户 2026-11-15），也不该被日报补跑当成在采的源。
    */
   optIn?: true
+  /**
+   * 这条 feed 的**官方发布映射明确不写**的指标码：发布页上没有我们解析得到的值。
+   *
+   * 为什么要有这一格（2026-11-25）：PCE 的月率码（`US.PCE.SA.MOM` / `US.CORE_PCE.SA.MOM`）
+   * 从来没人登记进发布映射，而卡片要四行同期——不写清楚，下一个人会以为是漏登记，
+   * 补一个没有值来源的映射，或者让月率永远缺。
+   *
+   * 事实：BEA 发布页的解析只认「与去年同期相比」那一句（`percent-yoy`），页面上没有我们
+   * 解析出来的月率数；这两个码由 FRED 补值填（`fredIndicatorYoY` 里 `PCEPI`/`PCEPILFE` 取 `pch`）。
+   * 谁要把它们加进发布映射，先得让解析器真拿到月率值——`calendarFeedRegistry.test.ts` 会红。
+   */
+  notPublishedMetricKeys?: readonly string[]
 }
 
 export type CalendarFeedCapabilities = {
@@ -44,6 +56,9 @@ const calendarFeedOrder = [
   'macro-calendar-narwhal-economic-data',
   'macro-calendar-narwhal-financial-events',
   'macro-calendar-narwhal-central-bank-activities',
+  /* R47 休市：**同一家接口、另两次请求**，不 coveredBy 任何一条（把休市写成被经济数据覆盖，
+     状态列会说假话）。年度作业、启用才注册；`/exchanges/status` 实时口不接。 */
+  'macro-calendar-narwhal-holidays',
   /* 0xRouter 三路：**读者可配置、默认关**（用户 2026-11-15：「只有配置了的，才注册定时获取的任务」）。
      采集由 `zeroXRouterCalendarScheduler` 拥有，启用才注册作业；进表身份另由来源权重口径决定。 */
   'macro-calendar-0xrouter-economic-data',
@@ -75,7 +90,10 @@ export const calendarFeedRegistry: Readonly<Record<CalendarFeedId, CalendarFeedD
     owner: 'official',
     collection: 'provider',
     dashboardSection: 'macro-calendar',
-    schedule: { kind: 'provider', intervalSeconds: 6 * 60 * 60 }
+    schedule: { kind: 'provider', intervalSeconds: 6 * 60 * 60 },
+    /* PCE 的**月率**不在这条发布链里：发布页只解析「去年同期」那一句，两个年率码进发布映射
+       （`macroCalendarReleaseValueMappings`），月率两个码由 FRED 补值填。见字段注释。 */
+    notPublishedMetricKeys: ['US.PCE.SA.MOM', 'US.CORE_PCE.SA.MOM']
   },
   'macro-calendar-bls': {
     feedId: 'macro-calendar-bls',
@@ -106,6 +124,17 @@ export const calendarFeedRegistry: Readonly<Record<CalendarFeedId, CalendarFeedD
     dashboardSection: 'macro-calendar',
     /** 一次采集写三类，作业挂在这一条上。 */
     schedule: { kind: 'job', intervalSeconds: 30 * 60 }
+  },
+  'macro-calendar-narwhal-holidays': {
+    feedId: 'macro-calendar-narwhal-holidays',
+    providerId: 'narwhal',
+    providerDisplayName: 'Narwhal',
+    displayName: 'Narwhal market holidays',
+    description: 'Exchange holiday calendar (closures, early closes, late opens). Not a covered feed: it has its own annual job.',
+    owner: 'market',
+    collection: 'job',
+    dashboardSection: 'macro-calendar',
+    schedule: { kind: 'job', intervalSeconds: 24 * 60 * 60 }
   },
   'macro-calendar-0xrouter-economic-data': {
     feedId: 'macro-calendar-0xrouter-economic-data',

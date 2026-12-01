@@ -7,16 +7,23 @@ import { StatusPill } from '@platform/ui/components/status-pill'
 import { Popover } from '@platform/ui/components/popover'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Info } from 'lucide-react'
+import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
 import { analysisConclusionLanguageNoteKey, conclusionLanguageNote } from './analysisConclusionLanguageNote'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
-import { AnalysisDirectionsBlock, type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
+import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
+import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
+import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
+import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
+import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 export type AnalysisDetailText = Readonly<{
+  /** 失败详情那一屏的文案（具名原因 / 原始输出）；`AnalysisFailurePanel` 按它渲染。 */
+  failure: AnalysisFailurePanelText
   /** Panel heading used by the node detail drawer. */
   detail: string
   /** Shared loading copy for the detail surfaces. */
@@ -40,6 +47,42 @@ export type AnalysisDetailText = Readonly<{
   noChange: string
   /** Section titles for the labelled parts of the conclusion body. */
   conclusionBlocks: Readonly<Record<string, string>>
+  /** 合并六类主张的那一块：证据与推导。 */
+  evidenceAndReasoning: string
+  /** 情景与后续关注：情景、预测与催化剂合在一块。 */
+  scenariosAndWatch: string
+  /** 情景这一小节：模型被要求写「什么情况下我错了」，这是它落屏的那一处。 */
+  scenarios: string
+  /** 情景周期的名字（`0-15m` / `15m-2h` / `2h-24h` / `1d-3d`）；键是内部 id，只做查表。 */
+  scenarioHorizons: Readonly<Record<string, string>>
+  unknownScenarioHorizon: string
+  /** 折叠块头行右侧的条数，`{count}` 由调用方填。 */
+  sectionCount: string
+  /** 页脚那一行的「数据截止」。 */
+  dataCutoffLabel: string
+  /** 页脚第二行：这屏给的是判断，不是操作建议（用户 2026-11-27）。 */
+  notInvestmentAdvice: string
+  /**
+   * 「因为什么触发」那一行的文案。分类与「具体那一条」的判定在 `analysisTriggerOrigin`
+   * 一个纯函数里，这里只做查表（用户 2026-11-27：映射只写一处，界面里不写 if）。
+   */
+  triggerOrigin: Readonly<{
+    label: string
+    separator: string
+    unknown: string
+    /** 规则名与读数名的查表（key 是内部 id，不上屏）。 */
+    ruleUnnamed: string
+    basisMissing: string
+    thresholdOver: string
+    rule: Readonly<Record<string, string>>
+    value: Readonly<Record<string, string>>
+    /** 「数据来源：」——与触发来源分两行：一个答「为什么跑」，一个答「用什么算的」。 */
+    dataSourcesLabel: string
+    category: Readonly<Record<TriggerOriginCategory, string>>
+    detail: Readonly<Record<TriggerOriginDetail, string>>
+    /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
+    review: Readonly<{ label: string; firstPrefix: string }>
+  }>
   /** Localized labels for the controlled direction vocabulary. */
   conclusionDirection: Readonly<{ label: string } & Record<AnalysisConclusionDirection, string>>
   /** The operation-direction block: one row per horizon, absent on summaries published before it. */
@@ -83,11 +126,23 @@ export type AnalysisDetailText = Readonly<{
  * published conclusion, not a preview, so nothing here may shorten it.
  * Audit identifiers stay inside a collapsed details element.
  */
-export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonly<{
-  detail: MarketAnalysisTimelineDetail
+/**
+ * 「重新生成」点下去之后的一句结果：成功、被拒的具名原因、或仍在跑。
+ *
+ * `tone: 'error'` 只给读者**要去做点什么**的那几档（没有模型、证据建不出来）；「已经有最新分析」
+ * 与「服务正在启动」是事实，不是错误，别用报警的样子喊。
+ */
+export type AnalysisRegenerateNotice = Readonly<{ tone: 'info' | 'error'; message: string }>
+
+export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerating = false, regenerateNotice }: Readonly<{
+  detail: MarketAnalysisTimelineDetail & { summary: NonNullable<MarketAnalysisTimelineDetail['summary']> }
   text: AnalysisDetailText
   /** 「重新生成」：同一事件组再跑一次（由宿主接到既有入口上）。 */
   onRegenerate?: () => void
+  /** 这一次重跑还在路上：按钮自己转圈并停用，读者看得见点什么了。 */
+  regenerating?: boolean
+  /** 上一次点击的结果（成功／具名拒绝／仍在跑）；`undefined` 表示还没点过。 */
+  regenerateNotice?: AnalysisRegenerateNotice
 }>): React.ReactElement {
   const formatTime = useShellTimeFormat()
   const resolveProductText = useProductTextKey()
@@ -99,12 +154,67 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
    *
    * 旧记录没有这个字段：不标注、不猜、不写「语言未知」——那就是噪声。语言一致时也不标注。
    */
+  // 分类只看运行行自己的 `moduleId`：历史行没有它，就是「来源未知」，不按键反推。
+  const triggerOrigin = triggerOriginOf({ triggerKey: detail.run.triggerKey, moduleId: detail.run.moduleId ?? null })
+  /**
+   * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
+   *
+   * 复盘与首份是同一次触发（`triggerKey` 一样），照旧印触发来源就会两屏一模一样，读者看不出
+   * 自己在看第二份。首份时刻由服务端算好带来；没带就只写「本次为复盘」，不编时间。
+   */
+  /**
+   * 判据一句话：只念记录里真实存在的数字（`triggerBasisOf` 负责挑，这里只排版）。
+   *
+   * 记录里没有证据时整段写「这次没记录触发依据」——老记录、定时盘口、读者重跑都落在这一支；
+   * 阈值只在记录里带了才追加，绝不在展示时读今天的常量。
+   */
+  /** 纯数值：模板自己带语境（「超过 … 阈值」），占位里再带一次标签就念两遍。 */
+  const numberText = (reading: TriggerBasisReading): string =>
+    `${reading.value.toLocaleString(locale, { maximumFractionDigits: 4 })}${reading.percent ? '%' : ''}`
+  const readingText = (reading: TriggerBasisReading): string => `${reading.label} ${numberText(reading)}`
+  const basis = detail.run.triggerEvidence === undefined ? undefined : triggerBasisOf({
+    evidence: detail.run.triggerEvidence,
+    ruleName: (ruleId) => text.triggerOrigin.rule[ruleId],
+    valueName: (key) => text.triggerOrigin.value[key],
+    ruleUnnamed: text.triggerOrigin.ruleUnnamed
+  })
+  const basisText = basis === undefined
+    ? text.triggerOrigin.basisMissing
+    : [
+      basis.rule,
+      ...basis.readings.map(readingText),
+      // 占位只传纯数字：模板是「超过 {threshold} 阈值」，标签由模板给。
+      ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', numberText(basis.threshold))])
+    ].join('，')
+  const dataSourceLine = detail.run.dataSources === undefined || detail.run.dataSources.length === 0
+    ? undefined
+    : `${text.triggerOrigin.dataSourcesLabel}${detail.run.dataSources.map((source) => source.label).join(text.triggerOrigin.separator)}`
+  const phaseLine = detail.run.analysisPhase === 'review'
+    ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
+    : triggerOrigin === undefined
+      ? undefined
+      : triggerOrigin.category === 'unknown'
+        // 分类认不出时也不能把依据吞掉：读者至少要看得出是哪个规则、什么读数。
+        ? `${text.triggerOrigin.unknown}${text.triggerOrigin.separator}${basisText}`
+        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,
   // read through the same projection the at-a-glance card uses.
   const { direction, blocks } = readConclusion(summary, conclusionReadableNames, locale)
   const localizedBlocks = blocks.map(block => ({ ...block, text: localizeAnalysisMagnitudeUnits(block.text, locale) }))
+  // 只有「结论本身」不折叠：其余按块拆进折叠组（用户 2026-11-27）。legacy 与结构化两代都走这里，
+  // 所以旧记录照样落进对应的组，而不是只剩一条正文。
+  const textBlocks = localizedBlocks.filter(block => block.kind === 'text')
+  const premiseBlocks = localizedBlocks.filter(block => block.kind === 'condition')
+  const causalChainBlocks = localizedBlocks.filter(block => block.kind === 'causal-chain')
+  const macroBlocks = localizedBlocks.filter(block => block.kind === 'macro')
+  const evidenceBlocks = localizedBlocks.filter(block => block.kind === 'evidence')
+  const gapBlocks = localizedBlocks.filter(block => block.kind === 'data-gap')
+  const changeBlocks = localizedBlocks.filter(block => block.kind === 'change')
+  const evidenceItems = detail.summary.knownFacts.length + detail.summary.transmissionHypotheses.length +
+    detail.summary.marketReaction.length + detail.summary.supportingEvidence.length +
+    detail.summary.counterEvidence.length + macroBlocks.length + evidenceBlocks.length
   return <div className="mi-analysis-timeline__detail-content">
     <section className="mi-analysis-timeline__conclusion" data-direction={direction ?? 'none'}
       style={direction ? { '--mi-conclusion-direction': `var(${analysisConclusionDirectionPolicy.colorTokens[direction]})` } as React.CSSProperties : undefined}>
@@ -122,32 +232,96 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate }: Readonl
             variant="plain" />}
         />}
         <p className="mi-analysis-timeline__section-label" title={text.conclusion}>{text.conclusion}</p>
-        {direction ? <span className="mi-analysis-conclusion__direction" role="note" aria-label={`${text.conclusionDirection.label}：${text.conclusionDirection[direction]}`}>{text.conclusionDirection[direction]}</span> : null}
+        {/* 「重新生成」是这一屏自己的动作，落在标题行末尾（用户 2026-11-27：放到右上角）。标题行
+            现在还没有两端对齐的样式，挪进来先靠标题那格 `flex: 1 1 auto` 把它推到行尾；CSS 回来后
+            再用 `margin-left: auto` 对齐。结构归属按用户的话为准：它属于标题行，不属于正文。 */}
+        {onRegenerate === undefined ? null : <Button className="text-action" disabled={regenerating} loading={regenerating}
+          onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
       </header>
-      {/* 「重新生成」原来误嵌在上面的语言说明条件里：没有语言说明时它根本不渲染——市场分析组
-          因此会白丢一个入口。它是这一屏自己的动作，与语言说明无关，移出来。 */}
-      {onRegenerate === undefined ? null : <Button className="text-action" onClick={onRegenerate} size="small" type="text">{text.regenerateConclusion}</Button>}
-      {(detail.summary.directions ?? []).length > 0 ? <AnalysisDirectionsBlock directions={detail.summary.directions!} text={text.directions} /> : null}
+      {/* 点了之后的结果就贴在这下面：控制在标题行，回答也在标题行下面，读者不用去别处找。
+          句子来自时间轴那一组（同一原因同一句话），这一屏只新增「正在重跑」「已出新的一条」两句。 */}
+      {regenerateNotice === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="regenerate-notice"
+        role={regenerateNotice.tone === 'error' ? 'alert' : 'status'}>{regenerateNotice.message}</p>}
+      {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
+          不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
+      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}
+      {/* 数据来源单独一行：源名取自冻结快照，模型不写、界面不编；没有源就整行不渲染。 */}
+      {dataSourceLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="data-sources">{dataSourceLine}</p>}
       <div className="mi-analysis-conclusion__body">
-        {localizedBlocks.map((block, index) => block.kind === 'text'
-          ? <p className="mi-analysis-conclusion__text" key={`text-${index}`}>{block.text}</p>
-          : <div className="mi-analysis-conclusion__block" data-block={block.kind} key={`${block.kind}-${index}`}>
-            <span className="mi-analysis-conclusion__block-title">{text.conclusionBlocks[block.kind] ?? block.kind}</span>
-            <p>{block.text}</p>
-          </div>)}
+        {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
+          {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}
+          {index === 0 && direction
+            ? <><span className="mi-analysis-conclusion__direction-inline" role="note" aria-label={`${text.conclusionDirection.label}：${text.conclusionDirection[direction]}`}>{text.conclusionDirection[direction]}</span>{' '}</>
+            : null}
+          {block.text}
+        </p>)}
       </div>
+      {/* 三档方向：三张卡并排，下面跟着当前那张的理由（用户 2026-11-27）。 */}
+      {(detail.summary.directions ?? []).length > 0 ? <AnalysisDirectionCards directions={detail.summary.directions!} text={text.directions} /> : null}
     </section>
-    <ChangeSection change={detail.run.change} text={text} />
-    <ClaimSection title={text.confirmedFacts} claims={detail.summary.knownFacts} locale={locale} />
-    <ClaimSection title={text.transmission} claims={detail.summary.transmissionHypotheses} locale={locale} />
-    <ClaimSection title={text.marketReaction} claims={detail.summary.marketReaction} empty={text.noMarketReaction} locale={locale} />
-    <ClaimSection title={text.supportingEvidence} claims={detail.summary.supportingEvidence} locale={locale} />
-    <ClaimSection title={text.counterEvidence} claims={detail.summary.counterEvidence} locale={locale} />
-    <section><h3>{text.prediction}</h3>{detail.predictions.length === 0 ? <p className="mi-analysis-timeline__state">{text.noPrediction}</p> : detail.predictions.map((prediction) => <div className="mi-analysis-timeline__prediction" key={prediction.id}><div><strong>{prediction.asset} · {localizeAnalysisMagnitudeUnits(prediction.baseCase, locale)}</strong><StatusPill labelKey={ANALYSIS_STATUS_KEY[prediction.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[prediction.status]} /></div><p>{text.conditions}：{prediction.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(prediction.invalidation, locale)}</p><small>{text.verificationDue}：{formatTime(prediction.verificationDueAt, 'second')}</small></div>)}</section>
-    <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
-    <section><h3>{text.dataCutoff}</h3>{detail.summary.dataCaveats.map((caveat) => <p className="mi-analysis-timeline__caveat" key={caveat}>{localizeAnalysisMagnitudeUnits(caveat, locale)}</p>)}</section>
+    {/* 用户 2026-11-27：除结论本身，详情里其余全部默认收起；块标题只写名称与条数，空块不出现。 */}
+    <DetailGroup id="premises" title={text.conclusionBlocks.condition ?? ''} count={premiseBlocks.length} text={text} resolveText={resolveProductText}>
+      <ul className="mi-analysis-timeline__claims">
+        {premiseBlocks.map((premise, index) => <li key={`premise-${index}`}>{premise.text}</li>)}
+      </ul>
+    </DetailGroup>
+    <DetailGroup id="causal-chain" title={text.conclusionBlocks['causal-chain'] ?? ''} text={text} resolveText={resolveProductText}>
+      {causalChainBlocks.map((block, index) => <p className="mi-analysis-timeline__caveat" key={`causal-${index}`}>{block.text}</p>)}
+    </DetailGroup>
+    <DetailGroup id="evidence" title={text.evidenceAndReasoning} count={evidenceItems} text={text} resolveText={resolveProductText}>
+      <ClaimSection title={text.confirmedFacts} claims={detail.summary.knownFacts} locale={locale} />
+      <ClaimSection title={text.transmission} claims={detail.summary.transmissionHypotheses} locale={locale} />
+      <ClaimSection title={text.marketReaction} claims={detail.summary.marketReaction} empty={text.noMarketReaction} locale={locale} />
+      <ClaimSection title={text.supportingEvidence} claims={detail.summary.supportingEvidence} locale={locale} />
+      <ClaimSection title={text.counterEvidence} claims={detail.summary.counterEvidence} locale={locale} />
+      {macroBlocks.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.conclusionBlocks.macro}</h3>{macroBlocks.map((block, index) => <p className="mi-analysis-timeline__caveat" key={`macro-${index}`}>{block.text}</p>)}</section> : null}
+      {evidenceBlocks.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.conclusionBlocks.evidence}</h3>{evidenceBlocks.map((block, index) => <p className="mi-analysis-timeline__caveat" key={`evidence-${index}`}>{block.text}</p>)}</section> : null}
+    </DetailGroup>
+    <DetailGroup id="data-gaps" title={text.conclusionBlocks['data-gap'] ?? ''} count={gapBlocks.length + detail.summary.dataCaveats.length} text={text} resolveText={resolveProductText}>
+      {gapBlocks.length > 0 ? <ul className="mi-analysis-timeline__claims">{gapBlocks.map((gap, index) => <li key={`gap-${index}`}>{gap.text}</li>)}</ul> : null}
+      {detail.summary.dataCaveats.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.dataCutoff}</h3>{detail.summary.dataCaveats.map(caveat => <p className="mi-analysis-timeline__caveat" key={caveat}>{localizeAnalysisMagnitudeUnits(caveat, locale)}</p>)}</section> : null}
+    </DetailGroup>
+    <DetailGroup id="change" title={text.conclusionBlocks.change ?? ''} text={text} resolveText={resolveProductText}>
+      {changeBlocks.map((block, index) => <p className="mi-analysis-timeline__caveat" key={`change-${index}`}>{block.text}</p>)}
+      <ChangeSection change={detail.run.change} text={text} />
+    </DetailGroup>
+    <DetailGroup id="scenarios" title={text.scenariosAndWatch} count={(detail.summary.scenarios?.length ?? 0) + detail.predictions.length + detail.summary.nextCatalysts.length} text={text} resolveText={resolveProductText}>
+      {(detail.summary.scenarios ?? []).length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.scenarios}</h3>{(detail.summary.scenarios ?? []).map((scenario, index) => <div className="mi-analysis-timeline__prediction" key={`scenario-${index}`}><div><strong>{scenario.asset} · {text.scenarioHorizons[scenario.horizon] ?? text.unknownScenarioHorizon}</strong></div><p>{localizeAnalysisMagnitudeUnits(scenario.baseCase, locale)}</p><p>{text.conditions}：{scenario.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(scenario.invalidation, locale)}</p></div>)}</section> : null}
+      {detail.predictions.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.prediction}</h3>{detail.predictions.map((prediction) => <div className="mi-analysis-timeline__prediction" key={prediction.id}><div><strong>{prediction.asset} · {localizeAnalysisMagnitudeUnits(prediction.baseCase, locale)}</strong><StatusPill labelKey={ANALYSIS_STATUS_KEY[prediction.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[prediction.status]} /></div><p>{text.conditions}：{prediction.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(prediction.invalidation, locale)}</p><small>{text.verificationDue}：{formatTime(prediction.verificationDueAt, 'second')}</small></div>)}</section> : null}
+      <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
+    </DetailGroup>
+    <footer className="mi-analysis-timeline__data-cutoff">
+      <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>
+      {/* 判断 ≠ 操作建议：这行常驻页脚，不进折叠块（用户 2026-11-27：和数据截止并列小字）。 */}
+      <div>{text.notInvestmentAdvice}</div>
+    </footer>
     <details className="mi-analysis-timeline__audit"><summary>{text.auditInfo}</summary><dl><div><dt>{text.eventGroup}</dt><dd>{detail.run.eventGroupId}</dd></div><div><dt>{text.analysisRun}</dt><dd>{detail.run.id}</dd></div><div><dt>{text.summaryVersion}</dt><dd>{detail.summary.version}</dd></div><div><dt>{text.evidenceCount}</dt><dd>{detail.run.evidenceCount}</dd></div><div><dt>{text.asOf}</dt><dd>{formatTime(detail.run.asOf, 'second')}</dd></div><div><dt>{text.dataCutoff}</dt><dd>{formatTime(detail.run.dataCutoff, 'second')}</dd></div></dl></details>
   </div>
+}
+
+/**
+ * 一块默认收起的详情分组。
+ *
+ * 空块不显示（`count <= 0`）：数据缺口 0 条时整块不出现，而不是留一个「数据缺口 · 0 条」的头行。
+ * 展开区不设自滚上限（`maxBodyHeight={null}`）：抽屉本身就是滚动容器，再套一条内层滚动条，
+ * 读者要在同一个小面板里追两条滚动位置。
+ */
+function DetailGroup({ id, title, count, text, resolveText, children }: Readonly<{
+  id: string
+  title: string
+  /** 条目型块给条数；叙述型块（因果链、本次变化）不给，标题上就不出现「· N 条」。 */
+  count?: number
+  text: AnalysisDetailText
+  resolveText: (key: string) => string
+  children: React.ReactNode
+}>): React.ReactElement | null {
+  if ((count !== undefined && count <= 0) || title.length === 0) return null
+  const metaText = count === undefined ? undefined : text.sectionCount.replace('{count}', String(count))
+  return <section className="mi-analysis-detail-group" data-analysis-group={id}>
+    {metaText === undefined
+      ? <CollapsibleGroup titleText={title} resolveText={resolveText} maxBodyHeight={null}>{children}</CollapsibleGroup>
+      : <CollapsibleGroup titleText={title} metaText={metaText} resolveText={resolveText} maxBodyHeight={null}>{children}</CollapsibleGroup>}
+  </section>
 }
 
 function ClaimSection({ title, claims, empty, locale }: Readonly<{ title: string; claims: readonly Readonly<{ statement: string }>[]; empty?: string; locale: MarketAnalysisReadableLocale }>): React.ReactElement | null {
@@ -172,8 +346,8 @@ function ChangeSection({ change, text }: Readonly<{ change: MarketAnalysisTimeli
     ...(arrived > 0 ? [`${text.changeObservationsAdded} ${arrived}`] : []),
     ...(left > 0 ? [`${text.changeObservationsRemoved} ${left}`] : [])]
   const hasChange = moved.length > 0 || structural.length > 0
+  // 标题归折叠组「本次变化」，这里只放内容：再加一个 h3 就是同一个标题出现两次。
   return <section className="mi-analysis-timeline__change" data-analysis-change={hasChange ? 'changed' : 'none'} data-change-facts={moved.length}>
-    <h3>{text.changeSummary}</h3>
     {!change || !hasChange ? <p>{text.noChange}</p> : null}
     {moved.length > 0 ? <>
       <p className="mi-analysis-timeline__section-label">{text.changeFacts}</p>

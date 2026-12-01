@@ -21,6 +21,15 @@ export type {
   EvidenceSnapshot,
 } from './marketAnalysisEvidenceContracts'
 
+/** Re-exported so the original path keeps working; the run shape lives in its own file. */
+export type {
+  AnalysisPhase,
+  AnalysisRetryResult,
+  AnalysisRun,
+  AnalysisRunStatus,
+  AnalysisValidationMode,
+} from './marketAnalysisRunContracts'
+
 export const MARKET_ANALYSIS_CONTRACT_POLICY = Object.freeze({
   /**
    * 3：快照可以带触发指针 `trigger`（R37）。旧版本照旧有效——字段可选，读取端接受 1–3；
@@ -54,12 +63,18 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   notComparable: 'not-comparable',
   /** The news-sentiment store could not answer, so this run carries no new 舆情 facts. */
   newsSentimentUnavailable: 'news-sentiment-unavailable',
+  /** 期权偏斜这一路读不到（指数还在时也要写进缺口：两条腿不许互相顶替）。 */
+  optionSkewUnavailable: 'option-skew-unavailable',
+  /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
+  optionSkewCoverageShort: 'option-skew-coverage-short',
   macroCalendarUnavailable: 'macro-calendar-unavailable',
   macroCalendarEmpty: 'macro-calendar-empty',
   macroCalendarConsensusUnavailable: 'macro-calendar-consensus-unavailable',
   /** Both values exist but no displayable difference can be computed (unit form or zero denominator). */
   providerSurpriseNotComparable: 'provider-surprise-not-comparable',
   macroCalendarQueryNotWired: 'macro-calendar-query-not-wired',
+  /** 这个上下文里有读者自填的数值（汇总一句；逐条来源由 `reader-entered-*` 指标名承担）。 */
+  readerEnteredValue: 'reader-entered-value',
   /**
    * The Nasdaq 100 row's preferred instrument is a cash index: it prints only inside the US cash
    * session, so it cannot explain a move that happened while its market was shut.
@@ -131,7 +146,11 @@ export const MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS = Object.freeze({
   // Derived: actual − market expectation. The unit of this fact is the presentation unit
   // (`pp` or `relative-percent`), so a conclusion can cite the surprise instead of subtracting
   // two display strings it cannot compare.
-  surprise: 'surprise'
+  surprise: 'surprise',
+  /** 来源即指标名（v2 §5）：读者的数**替代** `actual` / `consensus` / `surprise`，值只出现一次。 */
+  readerEnteredActual: 'reader-entered-actual',
+  readerEnteredConsensus: 'reader-entered-consensus',
+  readerEnteredSurprise: 'reader-entered-surprise'
 } as const)
 
 export const MARKET_ANALYSIS_ID_PREFIXES = Object.freeze({
@@ -175,7 +194,14 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   insufficientData: 'analysis-insufficient-data',
   notAvailable: 'analysis-not-available',
   /** 运行没跑完就没了：进程停了、调用没回来、作业掉了。不是模型也不是数据的错，读者可再试一次。 */
-  runInterrupted: 'analysis-run-interrupted'
+  runInterrupted: 'analysis-run-interrupted',
+  /**
+   * 触发账本读不到：我们这边读失败，不是模型写错（R44）。
+   *
+   * 与 `missingEvidence` 分开是这条码存在的全部理由：把「没读到」拒成「输出不合规」，
+   * 以后查不出到底是模型的问题还是我们的问题。
+   */
+  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable'
 })
 
 /**
@@ -278,8 +304,6 @@ export type MarketAnalysisContextResult =
 export type AnalysisDomain = 'macro' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
 export type EventGroupStatus = 'open' | 'monitoring' | 'closed' | 'superseded'
 export type EventGroupType = 'macro' | 'market-reaction' | 'capital' | 'sentiment' | 'funding' | 'cross-asset'
-export type AnalysisPhase = 'initial' | 'review' | 'correction'
-export type AnalysisRunStatus = 'queued' | 'running' | 'succeeded' | 'invalid-output' | 'failed' | 'cancelled' | 'stale' | 'superseded'
 export type AnalysisFreshness = 'fresh' | 'stale' | 'missing' | 'unavailable' | 'closed'
 export type AnalysisComparability = 'comparable' | 'proxy' | 'not-comparable'
 export type AnalysisScenarioHorizon = '0-15m' | '15m-2h' | '2h-24h' | '1d-3d'
@@ -330,69 +354,6 @@ export type EventGroup = Readonly<{
 }>
 
 
-/**
- * Which criterion the trigger-focus rule used on this run (`missing-trigger-focus`).
- *
- * A pass rate that mixes these is not comparable: the degraded form only checks the citation, and
- * a run where the rule never executed has no verdict at all. Passing runs still carry the mode,
- * because the denominator needs to know which standard they were held to.
- */
-export type AnalysisValidationMode =
-  | 'strict'
-  | 'reference-only'
-  | 'not-applicable:no-change'
-  | 'not-applicable:truncated'
-  | 'not-applicable:empty-set'
-
-/**
- * How a claimed transport retry ended. `cancelled` is a real outcome, not a missing one: the claim
- * already spent the day's chance, and leaving the result empty would make the quota look free.
- */
-export type AnalysisRetryResult = 'succeeded' | 'failed' | 'cancelled'
-
-export type AnalysisRun = Readonly<{
-  id: string
-  schemaVersion: 1
-  /**
-   * 这条运行属于哪条解析线（R39）。写入必填；旧行由存储层读成 `market`，
-   * 新写入缺这一项会被 `validateRun` 拒绝——默认值只给历史数据兜底。
-   */
-  analysisKind: AnalysisKind
-  eventGroupId: string
-  snapshotId: string
-  snapshotHash: string
-  analysisPhase: AnalysisPhase
-  triggerKey: string
-  idempotencyKey: string
-  status: AnalysisRunStatus
-  attempt: number
-  retryOfRunId: string | null
-  modelProviderId: string | null
-  modelId: string | null
-  policyVersion: string
-  promptVersion: string
-  skillVersion: string
-  outputSchemaVersion: 1 | 2 | 3
-  jobRunId: string | null
-  traceId: string | null
-  failureCode: string | null
-  failureDetailCode: string | null
-  /** Set at freeze time, before the model runs; null for runs written before this column existed. */
-  validationMode: AnalysisValidationMode | null
-  /** The run that opened the failure episode this run belongs to; null while it has not failed. */
-  notificationEpisodeRunId?: string | null
-  /**
-   * When this run's one transport retry was **claimed**, in UTC — written before the second call so a
-   * crash in between still spends the day's one chance. Absent for runs that never retried, including
-   * every run written before the column existed.
-   */
-  retryUsedAt?: string | null
-  /** How the retry ended; filled after it finishes. Absent while unclaimed or still in flight. */
-  retryResult?: AnalysisRetryResult | null
-  queuedAt: string
-  startedAt: string | null
-  completedAt: string | null
-}>
 
 /**
  * The conclusion of one analysis, as data rather than as prose carrying machine markers.

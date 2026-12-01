@@ -96,6 +96,34 @@ describe('projectCrossAsset', () => {
     expect([...caveats]).toContain('not-comparable')
   })
 
+  it('does not produce price facts for a source whose bars are off the contract grid', () => {
+    // 真实纳指只有十五分钟一根：24h 窗口按五分钟网格数永远是 0/289，而它「2 小时」的 24 个点在它
+    // 身上是 6 小时——那不是 2 小时收益。准入拆开可比性之后这类读数会变得可引用，所以不产出。
+    const end = Date.parse(asOf)
+    const fifteenMinute = Array.from({ length: 97 }, (_, index) => ({
+      at: new Date(end - (96 - index) * 900_000).toISOString(),
+      returnPercent: index * 0.08
+    }))
+    // 一条来源一个节拍：十五分钟一根时，三条腿一起不合格，一条价格事实都不产出。
+    const coarse = snapshot('24h', { curves: { btc: fifteenMinute, eth: fifteenMinute, index: fifteenMinute } as never })
+    const { facts } = project(new Map([['24h', coarse]]))
+
+    // 指数那条 24 小时收盘收益不再以「24 小时价格收益」的身份出现（0/289 的那个来源）。
+    expect(facts.find(entry => entry.subject === 'USTEC' && entry.metric === 'price-return-24h')).toBeUndefined()
+    expect(facts.some(entry => entry.subject === 'USTEC')).toBe(false)
+    // 曲线窗口也一样：24 个点在十五分钟一根的曲线上是 6 小时，不是 2 小时。
+    expect(facts.filter(entry => entry.metric.startsWith('price-return'))).toHaveLength(0)
+  })
+
+  it('keeps producing the same price facts for a source on the contract grid', () => {
+    // 对照：五分钟一根的正常来源，四个窗口一条不少（同一条判据，不许把好来源一起关掉）。
+    const { facts } = project(allRanges())
+    const priceMetrics = facts.filter(entry => entry.metric.startsWith('price-return'))
+    expect(priceMetrics).toHaveLength(9)
+    expect(factFor(priceMetrics, 'BTC', '24h-2h')).toBeDefined()
+    expect(factFor(priceMetrics, 'USTEC', '24h-24h')).toBeDefined()
+  })
+
   it('names the real index as the subject of its fact and states the session limit that comes with it', () => {
     const { facts, caveats } = project(allRanges())
 

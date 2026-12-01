@@ -27,7 +27,7 @@ import {
   type DashboardEtfMissingReason,
   type DashboardEtfReading
 } from './capitalConditionsModel'
-import { EtfOutflowChip, EtfSignalDetailDialog, type EtfSignalText } from './EtfOutflowSignal'
+import { EtfFlowAnomalyChip, EtfFlowAnomalySignalDetailDialog, type EtfSignalText } from './EtfFlowAnomalySignal'
 import { SkeletonEtfRow, unavailableNotice } from './capitalUnavailable'
 import type { StatusRowNotice } from './capitalTables'
 import { CellSourceWord, EtfTable, StablecoinTable, format, type CapitalTableText } from './capitalTables'
@@ -41,7 +41,6 @@ type Text = {
   /** 形状/版本不符时读者唯一能做的动作（完全退出后重开）；这一种不给重试按钮。 */
   contractMismatch: string
   stablecoin: string
-  stablecoinScope: string
   asset: string
   totalSupply: string
   change1d: string
@@ -49,23 +48,33 @@ type Text = {
   change30d: string
   latest: string
   windowDays: string
-  coverage: string
+  cumulativeShortfall: string
+  cumulativeShortfallDetail: string
   streakColumn: string
+  /** 「总供给」这一列的来源说明（只进表头 ⓘ）。 */
+  totalSupplySourceNote: string
   streakDays: string
   streakDaySingle: string
+  /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出点开去哪。 */
+  rowSourceLinkAria: string
+  /** 盘中那一行的行名模板（`{day}` 是哪天）。 */
+  todayRowName: string
+  /** 「盘中 · 未定稿」：图的提示与图例用。 */
+  liveMark: string
+  /** 图例第四项，只在这个窗口里真有盘中柱时出现。 */
+  /** 刻度上的短词（`11-28 盘中`）。 */
+  liveShort: string
   observedAt: string
   etfFlow: string
   chartWindow: string
   /** 窗口那句的说明：今天没读数时为什么图上没有今天（只进浮层，不进正文）。 */
   chartWindowHelp: string
   infoAria: string
-  chartScopeNoteMain: string
   chartScopeNoteEtf: string
   columnScopeNote: string
   dailyUnits: string
   dailyFundsShort: string
   fundsColumn: string
-  fundsScope: string
   btc: string
   eth: string
   etfScope: string
@@ -77,8 +86,6 @@ type Text = {
   /** 对比列单独说：两支窗口不等长不可比；只有 `laggingDays` 存在时才念落后几天。 */
   etfComparisonUnaligned: string
   etfComparisonLagging: string
-  /** One template: both notes quote `stablecoin` through `{row}`, so they cannot drift apart. */
-  notComparable: string
   expandDaily: string
   dailyCaption: string
   dateColumn: string
@@ -86,7 +93,6 @@ type Text = {
   flowNoDays: string
   a11yNoFlow: string
   a11yLabel: string
-  a11yCell: string
   flowDirections: Record<'inflow' | 'outflow' | 'zero', string>
   shortFlowDirections: Record<'inflow' | 'outflow' | 'zero', string>
   refresh: string
@@ -241,7 +247,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
               when the rule had something to say; a quiet card renders no element at all.
               ETF 那一格没启用时牌子也不画：它是那一格的读数产物，格子关着还报规则就是在说旧话。 */}
           {state.etfSignal && state.etfSignal.state !== 'hidden' && !cellAvailability?.etf
-            ? <EtfOutflowChip chip={state.etfSignal} text={text} onRetry={onRefresh}
+            ? <EtfFlowAnomalyChip chip={state.etfSignal} text={text} onRetry={onRefresh}
                 onToggle={() => setDetailOpen(true)} triggerRef={chipTrigger} />
             : null}
           <small className="mi-capital-conditions__observed-at">{`${text.observedAt} ${formatTime(state.observedAt)}`}</small>
@@ -253,7 +259,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
         </div>
         {/* state-ternary: reviewed — 这一处只决定「要不要把采集时刻传给详情弹窗」，不决定任何内容画不画；
             unreadable 时本来就没有可信的采集时刻，传 undefined 只是不给那个时间戳。 */}
-        <EtfSignalDetailDialog
+        <EtfFlowAnomalySignalDetailDialog
           verifiedAt={state.etfReading.state === 'unreadable' ? undefined : state.etfReading.verifiedAt}
           analysis={analysisSentence}
           chip={state.etfSignal ?? { state: 'hidden' }}
@@ -334,13 +340,11 @@ function EtfFlow({ reading, flowHistory, text, onRetry, skeleton = false, cellOf
           解释图标永远不离开它解释的那句话。所以这两件事分组，动作留作兄弟。 */}
       <div className="mi-capital-conditions__etf-flow-title">
         <h3>{text.etfFlow}</h3>
-        {/* Everything the numbers cannot carry themselves lives here: what the series are, which row
-            they must not be reconciled with, and what each column covers. */}
+        {/* Everything the numbers cannot carry themselves lives here: what the series are and
+            what each column covers. */}
         <Popover
           lines={[
-            { labelKey: key('chartScopeNoteMain') },
             { labelKey: key('chartScopeNoteEtf') },
-            { labelKey: key('notComparable'), params: { row: `${text.stablecoin}${text.stablecoinScope}` } },
             { labelKey: key('columnScopeNote') }
           ]}
           resolveText={resolveText}

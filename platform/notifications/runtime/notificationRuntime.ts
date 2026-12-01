@@ -36,14 +36,18 @@ import type { PosterChannelCapability } from './notificationPosterEvidence'
 import { pruneNotificationRecords } from '../store/notificationRetention'
 import { findActiveDuplicate } from '../runtime/notificationDedupe'
 import { planNotificationSubmit } from './notificationSubmitPlan'
+import { countCriticalFactBypassesForCatalog } from './notificationBypassQualification'
 import { rejectionTraceLevel } from '../contracts/notificationSubmitRejection'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
 import { pruneNotificationDailyCounters } from './notificationBreaker'
-import { countSameEventToday, decideDailyCap, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
+import { countSameEventToday, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
 import { evaluateProducerGate } from './notificationProducerGate'
 import { emitBackoffEvent } from './notificationBackoffEvents'
 import { reportProviderCredentialFlip, type ProviderCredentialSignal } from './notificationCredentialHealth'
 import { pruneNotificationState } from './notificationRuntimePrune'
+import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
+import { createNotificationStoreCache } from './notificationStoreCache'
+import { decideSubmitQuota } from './notificationSubmitQuota'
 import {
   normalizeRequestedChannels,
   routeTransientDelivery,
@@ -116,10 +120,14 @@ export type NotificationRuntimeDependencies = {
    * 不注入时按「查不到能力」处理（不进分母），不猜。
    */
   channelCapability?: PosterChannelCapability
+  /**
+   * 变更队列堵多久算卡死（诊断 + 后来的调用按时失败）。缺省 2 分钟；用例注入小值。
+   * 只影响「等多久判死」，不改任何写盘语义。
+   */
+  mutationStuckAfterMs?: number
 }
 
 export function createNotificationRuntime(deps: NotificationRuntimeDependencies) {
-  let cache: NotificationStoreState | null = null
   /** 唯一的「现在」：不可注入的时钟等于不可测的熔断，跨零点会长出一条自己变红的用例。 */
   const nowIso = (): string => deps.clock.now().toISOString()
   /** 进程内单调递增的变更版本：订阅方用它丢掉重复/乱序事件，重启后从 1 重新开始即可。 */
@@ -127,41 +135,33 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
   /** 每个未登记的 producerId 只记一次诊断；进程重启后再记一次是可接受的。 */
   const seenUnclaimedProducers = new Set<string>()
 
-  async function load(): Promise<NotificationStoreState> {
-    if (cache) return cache
-    const state = normalizeNotificationStoreState(await deps.storage.read())
-    const now = nowIso()
-    const normalized = {
-      ...state,
-      records: expireDueNotifications(reactivateSnoozedNotifications(state.records, now), now),
-      // 计数桶的回收只由清理任务与下一次写入负责；读取时静默丢弃会让「清理释放了几条」永远报 0。
-      dailyCounters: state.dailyCounters ?? {}
-    }
-    cache = normalized
-    return normalized
-  }
+  let invalidateStoreCache: () => void = () => undefined
+  const mutationQueue = createNotificationMutationQueue({
+    diagnostics: deps.diagnostics,
+    nowMs: () => performance.now(),
+    nowIso,
+    onAbandon: () => invalidateStoreCache(),
+    ...(deps.mutationStuckAfterMs === undefined ? {} : { stuckAfterMs: deps.mutationStuckAfterMs })
+  })
+  const storeCache = createNotificationStoreCache({
+    storage: deps.storage,
+    diagnostics: deps.diagnostics,
+    nowIso,
+    epoch: mutationQueue.epoch,
+    writingEpoch: currentMutationEpoch
+  })
+  invalidateStoreCache = storeCache.invalidate
+  const { load, persist } = storeCache
 
   /**
-   * 变更串行化：整份 JSON 的「读—改—写」必须**整段**排队，而不是只给 write 排队。
-   *
-   * 两条提交只差几毫秒时，各自 `load()` 拿到同一份 cache、各自基于它整份重写；只锁 write 的话，
-   * 后写的那次仍然带着旧的底稿，前一条记录照样被抹掉。所以锁的是整段变更：
-   * submit / prune / markAllRead / deleteRead / 单条状态迁移 / 订阅写入都排在这一条链上。
+   * 变更串行化：整份 JSON 的「读—改—写」必须整段排队——两条提交各自基于同一份 cache 重写时，
+   * 只锁 write 的话前一条照样被抹掉。**但排队必须有上限**：`then(op, op)` 挡不住某一次永不
+   * settle（2026-12-01）；判死与留痕在 `notificationMutationQueue.ts`，这里只接线。
    */
-  let mutationQueue: Promise<unknown> = Promise.resolve()
-  function exclusive<T>(operation: () => Promise<T>): Promise<T> {
-    const run = mutationQueue.then(operation, operation)
-    mutationQueue = run.catch(() => undefined)
-    return run
-  }
-
-  async function persist(state: NotificationStoreState): Promise<void> {
-    cache = state
-    await deps.storage.write(state)
-  }
+  const exclusive = mutationQueue.run
 
   async function submit(request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> {
-    return exclusive(() => submitEvent(request))
+    return exclusive(() => submitEvent(request), 'submit')
   }
 
   async function persistWithDiagnostics(state: NotificationStoreState): Promise<void> {
@@ -216,15 +216,20 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
 
     // 当日上限与最小间隔的**计数**：从记录里数（UTC 日），不是另一份计数器。
     const sameEventToday = countSameEventToday(state.records, request.eventTypeId, now)
-    const first = planNotificationSubmit({
+    // 穿透额度按类算（UTC 日），平台从记录数：只数确实穿掉的关键事实行，生产者不许自己数。
+    const criticalFactBypassesToday = countCriticalFactBypassesForCatalog(state.records, { now, catalog: deps.catalog })
+    // 两处计划器入参只差 `duplicate`：计数各只算一次。
+    const planInput = {
       catalog: deps.catalog,
       settings,
       desktopSupported: deps.desktopSupported?.() ?? true,
       request,
       sameEventToday,
+      criticalFactBypassesToday,
       now,
       timeZone: deps.clock.timeZone()
-    })
+    }
+    const first = planNotificationSubmit(planInput)
     if (first.kind === 'rejected') {
       // 被上限/冷却拦下的那一条不能凭空消失：「今天还出过一次」要落到今天最后那条同事件记录上，
       // 读者看到「共 N 次」，排障在记录里读到 `lastSuppressedReason`；没有可折叠记录才原样拒收。
@@ -257,18 +262,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       now,
       duplicateEntry?.dedupeUnit === 'condition' ? duplicateEntry.conditionWindowMs : undefined
     )
-    const plan = duplicate
-      ? planNotificationSubmit({
-          catalog: deps.catalog,
-          settings,
-          desktopSupported: deps.desktopSupported?.() ?? true,
-          request,
-          sameEventToday,
-          now,
-          timeZone: deps.clock.timeZone(),
-          duplicate
-        })
-      : first
+    const plan = duplicate ? planNotificationSubmit({ ...planInput, duplicate }) : first
     if (plan.kind === 'rejected') return plan.outcome
 
     if (plan.kind === 'merge') {
@@ -306,23 +300,20 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       }
     }
 
-    const ownerId = deps.catalog.get(request.eventTypeId)?.productId ?? 'platform'
-    const cap = decideDailyCap({
-      records: state.records,
-      request: plan.incoming,
-      ownerId,
-      counters: state.dailyCounters,
-      now
-    })
-    const dailyCounters = cap.counters
+    const entry = deps.catalog.get(request.eventTypeId)
+    const ownerId = entry?.productId ?? 'platform'
+    // 两套计数（2026-12-01）：会发手机的走手机额度，纯中心的才进中心桶——判据在 `notificationSubmitQuota`。
+    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
+      ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })
+    const dailyCounters = quota.counters
     // 折叠第二层：超过当日上限后原文不落库，只留下「今天还出过几条」（T2/T10）。
-    if (cap.fold) {
-      await persistWithDiagnostics({ ...state, records: cap.records, dailyCounters })
+    if (quota.kind === 'fold') {
+      await persistWithDiagnostics({ ...state, records: quota.records, dailyCounters })
       notifyChanged()
       return {
         kind: 'collapsed',
-        aggregateRecordId: cap.aggregate.id,
-        collapsedCount: cap.aggregate.collapsedCount ?? 1
+        aggregateRecordId: quota.aggregate.id,
+        collapsedCount: quota.aggregate.collapsedCount ?? 1
       }
     }
 
@@ -339,7 +330,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
     await persistWithDiagnostics({ ...state, records: [record, ...state.records], dailyCounters })
     notifyChanged()
-    const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours)
+    const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours,
+      quota.pushSuppressionReason === undefined ? undefined : { reason: quota.pushSuppressionReason, at: now })
     if (delivered.record !== record || delivered.pushBackoff !== state.pushBackoff) {
       const records = [delivered.record, ...state.records]
       await persistWithDiagnostics({ ...state, records, pushBackoff: delivered.pushBackoff, dailyCounters })
@@ -466,7 +458,7 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       const content = await delivery.resolveContent(record)
       const attempts = await routeTransientDelivery(record, settings, deps.deliveryHooks ?? {}, deps.clock, content)
       return { record: await centerItem(record), delivery: attempts }
-      })
+      }, 'self-test')
     },
 
     ...composeNotificationReadSurface({

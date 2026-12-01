@@ -4,13 +4,15 @@ import { shortFlowDate, type FlowChartRow } from './capitalFlowRows'
 
 type DailyTableText = FlowAccessibleText & {
   dailyFundsShort: string
-  fundsScope: string
   btc: string
   eth: string
-  etfScope: string
   dailyCaption: string
   dailyUnits: string
   dateColumn: string
+  /** 「盘中·未定稿」：今天那行不是结算值。 */
+  liveMark: string
+  /** 日期后面的短词（`11-28 盘中`）。 */
+  liveShort: string
 }
 
 /**
@@ -18,9 +20,9 @@ type DailyTableText = FlowAccessibleText & {
  * title row and the dialog that shows this table is the platform `Modal`, so nothing here
  * positions, closes or focuses anything.
  *
- * Column heads stay short (日期 / 稳定币 / BTC / ETH) because the panel is narrow; the full
- * scopes are still spoken, through each cell's accessible name. The head carries the panel title
- * and the unit/UTC line, and only the rows scroll — the head stays put.
+ * Column heads stay short (日期 / 稳定币 / BTC / ETH) because the panel is narrow; the column
+ * head is what names the series for a screen reader, so a cell does not repeat it. The head
+ * carries the panel title and the unit/UTC line, and only the rows scroll — the head stays put.
  */
 export function CapitalFlowDailyTable({ rows, text }: Readonly<{
   rows: readonly FlowChartRow[]
@@ -30,6 +32,7 @@ export function CapitalFlowDailyTable({ rows, text }: Readonly<{
     <div className="mi-capital-conditions__daily-head">
       <span className="mi-capital-conditions__daily-units">{text.dailyUnits}</span>
     </div>
+    {/* 用户 2026-11-26 把这两行口径说明整块删掉了（图上、表里一起）：列头已经说了是哪一条线。 */}
     {/* The visible head already says what this is; the caption stays for the table's own name. */}
     <div className="mi-capital-conditions__daily-scroll">
       <table className="mi-capital-conditions__daily-table" tabIndex={0}>
@@ -45,10 +48,14 @@ export function CapitalFlowDailyTable({ rows, text }: Readonly<{
         <tbody>
           {rows.map((row) => (
             <tr key={row.tradingDate}>
-              <th scope="row" data-trading-date={row.tradingDate}>{shortFlowDate(row.tradingDate)}</th>
-              <DailyCell value={row.funds} scope={text.fundsScope} text={text} />
-              <DailyCell value={row.btc} scope={text.etfScope} text={text} />
-              <DailyCell value={row.eth} scope={text.etfScope} text={text} />
+              <th scope="row" data-trading-date={row.tradingDate} data-flow-live={row.live ? 'true' : undefined}>
+                {shortFlowDate(row.tradingDate)}
+                {/* 图上有的，读屏那份也要有：日期写「11-28 盘中」，纯文字，不套药丸。 */}
+                {row.live ? <span className="mi-capital-conditions__daily-live-mark" aria-label={text.liveMark}> {text.liveShort}</span> : null}
+              </th>
+              <DailyCell value={row.funds} text={text} />
+              <DailyCell value={row.btc} text={text} />
+              <DailyCell value={row.eth} text={text} />
             </tr>
           ))}
         </tbody>
@@ -57,15 +64,14 @@ export function CapitalFlowDailyTable({ rows, text }: Readonly<{
   </div>
 }
 
-function DailyCell({ value, scope, text }: Readonly<{
+function DailyCell({ value, text }: Readonly<{
   /** 这一天这一条线没有数据（例如只有稳定币、没有 ETF）：画横杠，不补 0。 */
   value?: number
-  scope: string
   text: DailyTableText
 }>): React.ReactElement {
   if (value === undefined) return <td data-flow-missing="true">—</td>
   const direction = value > 0 ? 'inflow' : value < 0 ? 'outflow' : 'zero'
-  return <td aria-label={flowAccessibleName(text, value, direction, scope)} data-flow-direction={direction}>
+  return <td aria-label={flowAccessibleName(text, value, direction)} data-flow-direction={direction}>
     {formatFlowUsd(value)}
   </td>
 }

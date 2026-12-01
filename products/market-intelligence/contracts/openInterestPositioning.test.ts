@@ -103,13 +103,15 @@ describe('liquidation marks', () => {
     expect(detectLiquidationHints({ asset: 'btc', bars: [], direction: 'long' })).toMatchObject({ state: 'available', hints: [] })
   })
 
-  it('keeps the most recent marks and says when it dropped older ones', () => {
+  it('keeps every mark inside the bars: the window decides how many, not a display cap', () => {
+    // 用户 2026-11-29：「这个区间里面，有多少显示多少」——判定不再按 8 条截断，
+    // 装不装得下由载荷预算决定（那一步在查询里，见 `openInterestHistoryQuery.test.ts`）。
     const many = bars(1_400, (index, bar) => index > 100 && index % 120 === 0
       ? { ...bar, notionalUsd: 7_840_000_000, closePrice: 79_000, volumeBase: 3_000 }
       : bar)
     const result = detectLiquidationHints({ asset: 'eth', bars: many, direction: 'long' })
-    expect(result.hints.length).toBe(liquidationHintPolicy.maximumHints)
-    expect(result.truncated).toBe(true)
+    // 120、240 … 1320：11 处，全部留下（以前只留最近 8 条）。
+    expect(result.hints).toHaveLength(11)
     expect(result.hints.at(-1)!.observedAt > result.hints[0]!.observedAt).toBe(true)
   })
 

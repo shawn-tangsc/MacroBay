@@ -50,7 +50,10 @@ describe('signal evidence contract', () => {
     expect(evidence.signalCount).toBe(3)
     expect(evidence.signals).toHaveLength(3)
     for (const entry of evidence.signals) {
-      expect(Object.keys(entry).sort()).toEqual([...moduleSignalEvidencePolicy.entryKeys].sort())
+      // 每条腿带上自己的去重键：牌子按「这一拍同批的成员键」找那一行账本，靠的就是它。
+      // 追加键，不替换——`entryKeys` 仍是那七个必填键。
+      expect(Object.keys(entry).sort()).toEqual([...moduleSignalEvidencePolicy.entryKeys, 'dedupeKey'].sort())
+      expect(entry.dedupeKey).toBe('open-interest:oi-liquidation-proxy:btc:2026-11-03T02:00:00.000Z')
     }
     // Most severe first; same severity keeps the earlier observation first.
     expect(evidence.signals.map(entry => entry.severity)).toEqual(['high', 'medium', 'low'])
@@ -123,6 +126,25 @@ it('carries a trading-day window as its own shape, not as a day count in millise
   expect(parsed.signals[0]!.values).toEqual({ netFlowUsd: -4.98e8, coveredDays: 3, requiredDays: 3 })
 })
 
+it('carries a calendar-day window with its exact upper bound, and refuses a wrong one', () => {
+  // 稳定币是日历日序列（周末也计）：七个日历日的长度是确定的，所以这一档窗口带毫秒上界——
+  // 读回来必须还是同一个窗口，否则账本里那条「为什么没分析」的读数会缺一块。
+  const capital = signal({
+    moduleId: 'capital', ruleId: 'stablecoin-flow', asset: null, cadence: { kind: 'calendar-day' },
+    values: { change7dUsd: -1.2e9, coveredDays: 7, requiredDays: 7 }
+  })
+  const window = signalWindow(capital.cadence, 7)!
+  expect(window).toEqual({ unit: 'calendar-days', amount: 7, upperBoundMs: 7 * 86_400_000 })
+  const evidence = queuedSignalEvidence([{ signal: capital, window }])
+  const parsed = parseSignalEvidence('queued', signalEvidenceJson('queued', evidence)) as QueuedSignalEvidence
+  expect(parsed.signals[0]!.window).toEqual(window)
+  // 和 `buckets` 那一支同样严：上界与份数对不上就是「几乎一份读数」，写都不许写。
+  expect(() => signalEvidenceJson('queued', {
+    signalCount: 1,
+    signals: [{ ...evidence.signals[0]!, window: { unit: 'calendar-days', amount: 7, upperBoundMs: 86_400_000 } }]
+  } as never)).toThrowError('signal-evidence-shape-mismatch')
+})
+
 it('refuses a reading it could not read back, instead of storing half a shape', () => {
   const skipped = skippedSignalEvidence(withWindow(signal()))
   const { values: _values, ...withoutValues } = skipped
@@ -147,8 +169,10 @@ it('keeps the most severe signal when a batch has to become one reading', () => 
   const kept = mostSevereSkippedEvidence(batch)
   expect(kept.severity).toBe('high')
   expect(kept.values).toEqual({ dropPct: -2.7, volumeMultiple: 3.8 })
-  // Exactly the four keys a skipped row reads: the batch-only identifiers do not survive the change.
-  expect(Object.keys(kept).sort()).toEqual([...moduleSignalEvidencePolicy.skippedKeys].sort())
+  // 被拒的那一行仍要说清「这一拍是哪几条腿」：否则没被挑中的腿只能显示「还没触发」，
+  // 而事实是它们一起被同一次额度拒绝掉了。
+  expect(kept.dedupeKeys).toEqual([...new Set(batch.signals.map(entry => entry.dedupeKey))])
+  expect(Object.keys(kept).sort()).toEqual([...moduleSignalEvidencePolicy.skippedKeys, 'dedupeKeys'].sort())
   expect(() => mostSevereSkippedEvidence(queuedSignalEvidence([]))).toThrowError('signal-evidence-shape-mismatch')
 })
 
@@ -164,4 +188,54 @@ it('marks a shape refusal with a stable code, not just a message', () => {
   // won the retry", which is the same kind of error from the outside.
   expect(isSignalLedgerError(caught, signalLedgerErrorCodes.shapeMismatch)).toBe(true)
   expect(isSignalLedgerError(caught, signalLedgerErrorCodes.rewriteRefused)).toBe(false)
+})
+
+/**
+ * 成员键这一层只做一件事：让牌子能按「这一拍同批的腿」找到那一行账本。
+ *
+ * 三条用例对应三种行：新写的行带键、被拒的行把键带进 `dedupeKeys`、15 天保留期内的老行没有键。
+ * 老行那条是反向守卫——把追加键做成必填，这条会红，而失败的样子是整批证据解析成 null，
+ * 也就是 15 天内所有老行静默丢掉「为什么没分析」。
+ */
+describe('batch member keys', () => {
+  const leg = (ruleId: string) => withWindow(signal({
+    ruleId,
+    dedupeKey: `open-interest:${ruleId}:btc:2026-11-03T02:00:00.000Z`
+  }))
+  const threeLegs = () => [leg('sharp-move-nasdaq'), leg('sharp-move-btc'), leg('sharp-move-eth')]
+
+  it('keeps every leg’s key in the batch and reads them back', () => {
+    const evidence = queuedSignalEvidence(threeLegs())
+    expect(evidence.signals.map(entry => entry.dedupeKey)).toEqual([
+      'open-interest:sharp-move-nasdaq:btc:2026-11-03T02:00:00.000Z',
+      'open-interest:sharp-move-btc:btc:2026-11-03T02:00:00.000Z',
+      'open-interest:sharp-move-eth:btc:2026-11-03T02:00:00.000Z'
+    ])
+    const parsed = parseSignalEvidence('queued', signalEvidenceJson('queued', evidence))
+    expect(parsed).toEqual(evidence)
+  })
+
+  it('reads a row written before entries carried their keys, and does not invent them', () => {
+    // 老行：每条 entry 只有那七个键。解析必须仍然成功，且回读出来的对象里没有键可编。
+    const legacy = {
+      signalCount: 2,
+      signals: queuedSignalEvidence(threeLegs().slice(0, 2)).signals.map(({ dedupeKey: _dropped, ...rest }) => rest)
+    }
+    const parsed = parseSignalEvidence('queued', JSON.stringify(legacy))
+    expect(parsed).not.toBeNull()
+    expect((parsed as QueuedSignalEvidence).signals.every(entry => entry.dedupeKey === undefined)).toBe(true)
+    // 被拒的老行同理：`dedupeKeys` 缺席不是错。
+    const legacyRefusal = { severity: 'high', observedAt: '2026-11-03T02:00:00.000Z', window: signalWindow(intraday, 1)!, values: { dropPct: -1.9 } }
+    expect(parseSignalEvidence('skipped', JSON.stringify(legacyRefusal))).not.toBeNull()
+  })
+
+  it('refuses a member key that is not a key, instead of storing something nothing can match', () => {
+    const queued = queuedSignalEvidence([withWindow(signal())])
+    const broken = { ...queued, signals: [{ ...queued.signals[0]!, dedupeKey: '' }] }
+    expect(() => signalEvidenceJson('queued', broken as never)).toThrowError('signal-evidence-shape-mismatch')
+    const skipped = mostSevereSkippedEvidence(queuedSignalEvidence(threeLegs()))
+    expect(() => signalEvidenceJson('skipped', { ...skipped, dedupeKeys: [] } as never)).toThrowError('signal-evidence-shape-mismatch')
+    expect(() => signalEvidenceJson('skipped', { ...skipped, dedupeKeys: ['x'.repeat(moduleSignalPolicy.maximumDedupeKeyLength + 1)] } as never))
+      .toThrowError('signal-evidence-shape-mismatch')
+  })
 })

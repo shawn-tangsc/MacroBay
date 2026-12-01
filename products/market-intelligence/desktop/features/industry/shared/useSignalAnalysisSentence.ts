@@ -19,7 +19,10 @@ export function useSignalAnalysisSentence(view: SignalAnalysisStateView | undefi
     if (query.part === 'offByReader') return resolveText(`${BASE}.offByReader`)
     if (query.part === 'state') return resolveText(`${BASE}.states.${query.code}`)
     if (query.part === 'stoppedReason') return resolveText(`${BASE}.stoppedReasons.${query.code}`)
-    if (query.part === 'skippedReason') return resolveText(`${TRIGGER}.reasons.${query.code}`)
+    if (query.part === 'skippedReason') {
+      // 牌子常量先查自己的表：它们不进时间轴闭集（没有任何账本行会带它们），账本那张表里也没有。
+      return resolveText(`${BASE}.boardReasons.${query.code}`) || resolveText(`${TRIGGER}.reasons.${query.code}`)
+    }
     if (query.part === 'failedReason') return resolveText(`${TRIGGER}.failureReasons.${query.code}`)
     if (query.part === 'separator') return resolveText(`${BASE}.separator`)
     return resolveText(`${BASE}.reasonUnknown`)

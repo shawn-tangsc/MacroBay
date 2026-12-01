@@ -7,11 +7,10 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 import type {
   NewsBodyTranslationRecord,
   NewsDocumentRecord,
-  NewsSentimentEntity,
-  NewsSentimentRecord,
-  NewsSentimentSymbol
+  NewsSentimentRecord
 } from '../schema/newsSentiment'
 import { NEWS_SENTIMENT_LIMITS, isNewsPolarity, isNewsSymbol } from '../schema/newsSentiment'
+import { toBodyTranslation, toDocument, toSentiment } from './newsSentimentRowMapping'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -224,6 +223,38 @@ export function createNewsSentimentSqliteStore(filePath: string) {
       return row ? toSentiment(row) : undefined
     },
 
+    /**
+     * 按**归并键**取一条新闻的最新判定（2026-11-27，模块闸与卡片共用）。
+     *
+     * 为什么不能拿窗口读去过滤：闸门每判一条就要读一次，`listLatestSentiment` 一次最多 500 行、
+     * 还会被截断——用截断的结果判「这条不够强」就是把读不到写成事实。这里走
+     * `idx_news_sentiment_story(story_key, published_at)`，一条就是一次查找。
+     *
+     * 空白键返回 `undefined`，不返回「全部里最新的一条」：没有归并键的条目本来就不会成为候选。
+     *
+     * **排序按「发布时刻最新」，不按评分时刻**（2026-11-27 真实事故）：同一件事里，凌晨那条
+     * 可能因为补采而评得比中午那条更晚；按 `scored_at` 取「最新」，取到的反而是最早发布的旧闻，
+     * 于是「发布晚于基线」的强新闻被旧闻拖住判成「还没启用」。发布时刻才是这件事的新旧，
+     * 评分时刻只是我们什么时候看过它。`scored_at` 只作同一发布时刻的第二排序键。
+     *
+     * **上界也必须用 `published_at`，不能用 `scored_at`**（2026-11-29 事故）：闸门传进来的 `asOf`
+     * 是这条信号的**发布时刻**（`requestSignalAnalysis` 写进 payload），而判定总在发布之后几分钟
+     * 才写下来。用 `scored_at <= asOf` 当天把每一条都筛成了空，冻结作业两次以
+     * `analysis-news-sentiment-unavailable` 失败，账本那两行却已经算过一次额度。
+     */
+    getLatestSentimentByStoryKey(storyKey: string, asOf: string): NewsSentimentRecord | undefined {
+      const key = storyKey.trim()
+      if (key.length === 0) return undefined
+      const row = db
+        .prepare(`
+          select * from news_sentiment
+          where story_key = ? and published_at <= ?
+          order by published_at desc, scored_at desc limit 1
+        `)
+        .get(key, asOf) as Record<string, unknown> | undefined
+      return row ? toSentiment(row) : undefined
+    },
+
     listLatestSentiment(input: { from: string; to: string; limit?: number }): NewsSentimentRecord[] {
       const limit = Math.max(1, Math.min(input.limit ?? 500, 500))
       const rows = db
@@ -357,81 +388,6 @@ function upgradeLegacyShape(db: DatabaseSync): void {
 function addColumnIfMissing(db: DatabaseSync, table: string, column: string, declaration: string): void {
   if (hasColumn(db, table, column)) return
   db.exec(`alter table ${table} add column ${column} ${declaration}`)
-}
-
-function toDocument(row: Record<string, unknown>): NewsDocumentRecord {
-  return {
-    itemId: String(row.item_id),
-    sourceId: String(row.source_id),
-    url: String(row.url),
-    fetchedAt: String(row.fetched_at),
-    ...(row.title_text == null ? {} : { titleText: String(row.title_text) }),
-    ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
-    bodyChars: Number(row.body_chars),
-    state: String(row.state) as NewsDocumentRecord['state'],
-    ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) })
-  }
-}
-
-function toBodyTranslation(row: Record<string, unknown>): NewsBodyTranslationRecord {
-  return {
-    itemId: String(row.item_id),
-    bodyHash: String(row.body_hash),
-    targetLocale: String(row.target_locale),
-    state: String(row.state) as NewsBodyTranslationRecord['state'],
-    ...(row.title_text == null ? {} : { titleText: String(row.title_text) }),
-    ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
-    ...(row.provider_id == null ? {} : { providerId: String(row.provider_id) }),
-    ...(row.model_id == null ? {} : { modelId: String(row.model_id) }),
-    ...(row.error_code == null ? {} : { errorCode: String(row.error_code) }),
-    translatedAt: String(row.translated_at)
-  }
-}
-
-function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
-  return {
-    itemId: String(row.item_id),
-    sourceId: String(row.source_id),
-    publishedAt: String(row.published_at),
-    scoredAt: String(row.scored_at),
-    polarity: String(row.polarity) as NewsSentimentRecord['polarity'],
-    strength: Number(row.strength),
-    confidence: Number(row.confidence),
-    symbols: parseJsonArray(row.symbols_json) as NewsSentimentSymbol[],
-    reasonCode: String(row.reason_code),
-    ...(row.evidence_quote == null ? {} : { evidenceQuote: String(row.evidence_quote) }),
-    engine: String(row.engine) as NewsSentimentRecord['engine'],
-    ...(row.model_ref == null ? {} : { modelRef: String(row.model_ref) }),
-    ...(row.prompt_version == null ? {} : { promptVersion: String(row.prompt_version) }),
-    ...(row.rule_id == null ? {} : { ruleId: String(row.rule_id) }),
-    caveats: parseJsonArray(row.caveats_json) as string[],
-    ...(row.entities_json == null ? {} : { entities: parseEntities(row.entities_json) }),
-    ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
-    ...(row.why_text == null ? {} : { why: String(row.why_text) })
-  }
-}
-
-/** 存进去的是规范化后的实体集；读回来的形状不认识就退回空集，绝不让坏数据变成归并依据。 */
-function parseEntities(value: unknown): NewsSentimentEntity[] {
-  const parsed = parseJsonArray(value)
-  const entities: NewsSentimentEntity[] = []
-  for (const entry of parsed) {
-    if (!entry || typeof entry !== 'object') continue
-    const record = entry as Record<string, unknown>
-    if (typeof record.name !== 'string' || typeof record.kind !== 'string') continue
-    if (!['person', 'org', 'bill', 'asset', 'event'].includes(record.kind)) continue
-    entities.push({ name: record.name, kind: record.kind as NewsSentimentEntity['kind'] })
-  }
-  return entities
-}
-
-function parseJsonArray(value: unknown): unknown[] {
-  try {
-    const parsed = JSON.parse(String(value))
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
 }
 
 function assertDocument(document: NewsDocumentRecord): void {

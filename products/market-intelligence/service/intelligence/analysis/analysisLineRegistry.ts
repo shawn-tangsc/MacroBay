@@ -1,3 +1,5 @@
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
@@ -34,7 +36,12 @@ export type AnalysisLinePersistDeps = Readonly<{
     }>) => void
     /** 新闻线算版本用：组指针只记市场摘要，新闻记录按行取最大版本。 */
     latestSummaryVersion?: (eventGroupId: string) => number
-    /** 市场线写版本要用组的当前摘要指针（新闻线不挂指针，不读它）。 */
+    /**
+     * 两条线都用它算下一个版本号：`max(version) + 1`。
+     *
+     * 市场线原来按「组指针那一版的 +1」算，而修正不推进指针——有修正的组第二次修正会算出重复版本，
+     * 撞唯一键直接整份失败（2026-11-29 用户点「重新生成」就撞的这条）。
+     */
     getEventGroup?: (id: string) => Readonly<{ currentSummaryId: string | null }> | undefined
     getSummary?: (id: string) => Readonly<{ version: number }> | undefined
     triggerReasonOf?: (runId: string) => string | undefined
@@ -46,7 +53,13 @@ export type AnalysisLinePersistDeps = Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
-  readTriggerSignal?: (triggerKey: string) => Readonly<{ direction?: 'bullish' | 'bearish'; factIds?: readonly string[] }>
+  /**
+   * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
+   *
+   * 为什么要这个口子：提交那段原来只有 `catch {}`，于是「没推」在库里、日志里都查不到——
+   * 用户报「又没推送」时只能靠反推。现在每一种出口（没进表、抛错、等不到回执）各留一行。
+   */
+  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
 }>
 
 /**
@@ -58,11 +71,27 @@ export type AnalysisLinePersistDeps = Readonly<{
 export type AnalysisLineContext = Readonly<{
   timeZone: string
   proseLanguage?: 'zh-CN' | 'en-US'
+  /**
+   * 本次运行的导读（按触发来源选中的那一节）。
+   *
+   * 缺席是正常路径：来源认不出时按共用骨架跑。装配错（给了档却拿不到正文）在解析处就抛，
+   * 不会以「空字符串」的样子流到这里。
+   */
+  profile?: Readonly<{ id: string; text: string }>
+  /**
+   * 这次运行**自己的**触发来源：运行行上的 `module_id` 与 `trigger_key`（R44）。
+   *
+   * 校验按它分档（市场状态档要拿规则名取腿）。只读运行行，**不反查账本**：账本行是另一次
+   * 尝试的判定，拿它判这次运行会把两件事混成一件。
+   */
+  trigger?: Readonly<{ moduleId?: ModuleSignalModuleId | null; triggerKey: string; triggerEventKey?: string | null }>
+  /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本读出来；读不到不走这里）。 */
+  newsAnchor?: AnalysisNewsAnchor
 }>
 
 /** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */
 export type AnalysisLineValidationResult =
-  | Readonly<{ ok: true; value: unknown; redactions: readonly AnalysisOutputRedaction[] }>
+  | Readonly<{ ok: true; value: unknown; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions?: readonly AnalysisOutputRedaction[] }>
 
 export type AnalysisLine = Readonly<{

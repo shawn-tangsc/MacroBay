@@ -138,7 +138,14 @@ const packet = (overrides: Partial<DailyBriefingFactPacket> = {}): DailyBriefing
       state: 'available',
       readings: [
         { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5, previous: 4.96, period: '2026-10-29' },
-        { seriesId: 'DFII10', metricKey: 'US_REAL_YIELD_10Y', actual: 1.8, previous: 1.77, period: '2026-10-29' }
+        { seriesId: 'DFII10', metricKey: 'US_REAL_YIELD_10Y', actual: 1.8, previous: 1.77, period: '2026-10-29' },
+        // 分解的另一半：实际 10Y 与它成对（5.00 − 1.80 = 3.20）。
+        { seriesId: 'T10YIE', metricKey: 'US_10Y_BREAKEVEN_INFLATION', actual: 3.2, previous: 3.22, period: '2026-10-29' }
+      ],
+      // 期限利差是**契约自己的序列**，单位是百分点（0.01bp 精度）：1.214pp 就是 121bp。
+      // 夹具以前写成 121.4，等于把 bp 当成了契约单位——线上 0.24pp 因此被印成「0bp」。
+      spreads: [
+        { key: 'us10y-minus-us2y', actual: 1.214, previous: 1.18, period: '2026-10-29', window: [] }
       ]
     } as unknown as MacroRatesSnapshotView
   },
@@ -203,7 +210,7 @@ describe('daily briefing document', () => {
     expect(document.data.funds.find((row) => row.id === 'stablecoin')?.visibility).toBe('shown')
     expect(document.data.sentiment.fearGreed?.importance.tier).toBe('support')
     expect(document.data.sentiment.fearGreed?.materiality).toMatchObject({ material: false })
-    expect(document.data.market).toHaveLength(7)
+    expect(document.data.market).toHaveLength(8)
     expect(document.data.market.find((row) => row.id === 'btc')?.importance.tier).toBe('must')
     expect(document.data.market.find((row) => row.id === 'btc')?.visibility).toBe('shown')
     expect(document.data.market.find((row) => row.id === 'index')?.materiality).toMatchObject({ material: false })
@@ -411,12 +418,76 @@ describe('daily briefing document', () => {
     expect(document.news.macroCandidates).toHaveLength(6)
     // 不再截断：AI 判定有用的全部显示（用户 2026-11-06），没有"另 N 条未列出"这回事。
     expect(document.news.macro).toHaveLength(6)
-    // 确定性兜底（最大意外值）仍排第一，其余按候选顺序。
+    // 排序口径（架构师 2026-11-28）：整栏按 `scheduledAt` 降序，时刻列单调不增。
+    // 这里 EVENT_5 排第一是因为它时刻最晚，不再是因为它惊讶值最大——那正是这条要改的东西。
+    const times = document.news.macro.map((item) => item.scheduledAt)
+    expect(times).toEqual([...times].sort((left, right) => right.localeCompare(left)))
     expect(document.news.macro[0]?.eventKey).toBe('US.EVENT_5')
+    // 兜底那条即使惊讶值最大，也不再被提到最前面（它本来就在候选里）。
+    expect(document.news.macro.map((item) => item.eventKey)).toContain('US.EVENT_5')
   })
 
   // 用户 2026-11-06：「所有央行活动和金融事件，暂时都不要显示在 24h 宏观事件里面」。
   // 按**类别**判，不按"有没有值"判——以后补上数值也不许自己冒出来；经济数据照常显示。
+  it('这一栏按时间轴排：混排时刻单调不增，期权到期也按自己的时刻落位', () => {
+    const events = [
+      // 08:00 的到期、09:30 与 12:00 的两条发布：三种行都进这一栏，顺序只由时刻决定。
+      {
+        eventKey: 'evt.options-expiry', title: 'BTC/ETH 期权月度到期', metricKey: 'evt.options-expiry',
+        category: 'financial-event' as const, countryCode: 'GLB', importance: 'high' as const,
+        lifecycleState: 'scheduled' as const, scheduledAt: '2026-10-29T08:00:00.000Z',
+        surprise: { direction: 'consensus-unavailable' as const }
+      },
+      {
+        eventKey: 'US.A', title: 'A', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T09:30:00.000Z',
+        actual: '1.0%', previous: '0.9%', consensus: '1.0%',
+        surprise: { direction: 'inline' as const, value: 0, unit: 'pp' as const }
+      },
+      {
+        eventKey: 'US.B', title: 'B', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T12:00:00.000Z',
+        actual: '2.0%', previous: '1.0%', consensus: '1.2%',
+        surprise: { direction: 'beat' as const, value: 0.8, unit: 'pp' as const }
+      }
+    ]
+    const document = buildDailyBriefingDocument({
+      packet: packet({ calendar: { state: 'available', events } }),
+      date: '2026-10-30'
+    })
+    const times = document.news.macro.map((item) => item.scheduledAt)
+    expect(times).toEqual(['2026-10-29T12:00:00.000Z', '2026-10-29T09:30:00.000Z', '2026-10-29T08:00:00.000Z'])
+    // 惊讶值最大的 B 排第一是因为它时刻最晚；换成惊讶排序它仍第一，但 A 与到期行的先后会乱。
+    expect(times.every((value, index) => index === 0 || times[index - 1]! >= value)).toBe(true)
+    expect(document.news.macro.map((item) => item.eventKey)).toContain('evt.options-expiry')
+  })
+
+  it('兜底那条「必须在列」与「排第几」是两件事：时刻最早也照样在列，只是排最后', () => {
+    const events = [
+      {
+        eventKey: 'US.BIG', title: 'big surprise', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T02:00:00.000Z',
+        actual: '9.0%', previous: '1.0%', consensus: '1.0%',
+        surprise: { direction: 'beat' as const, value: 8, unit: 'pp' as const }
+      },
+      {
+        eventKey: 'US.SMALL', title: 'small', category: 'economic-indicator' as const, importance: 'high' as const,
+        lifecycleState: 'released' as const, scheduledAt: '2026-10-29T12:00:00.000Z',
+        actual: '1.0%', previous: '1.0%', consensus: '1.0%',
+        surprise: { direction: 'inline' as const, value: 0, unit: 'pp' as const }
+      }
+    ]
+    const document = buildDailyBriefingDocument({
+      packet: packet({ calendar: { state: 'available', events } }),
+      date: '2026-10-30'
+    })
+    const ids = document.news.macro.map((item) => item.eventKey)
+    // 入选：兜底那条（惊讶最大）必须在列。
+    expect(ids).toContain('US.BIG')
+    // 顺序：它时刻最早，所以排最后——不再因为「兜底」被提到最前。
+    expect(ids).toEqual(['US.SMALL', 'US.BIG'])
+  })
+
   it('keeps central-bank and financial events out of the 24h macro block, and economic data in', () => {
     const base = (eventKey: string, category: 'economic-indicator' | 'financial-event' | 'central-bank-activity') => ({
       eventKey, title: eventKey, scheduledAt: '2026-10-29T12:30:00.000Z', importance: 'high' as const,
@@ -548,6 +619,165 @@ describe('daily briefing document', () => {
     expect(document.news.macro[0]).toMatchObject({ releaseTimeNotPublished: true, releaseDate: '2026-10-28' })
   })
 
+  it('利率三格：实际 10Y 与通胀补偿成对，且版面上并排的三个数能互减', () => {
+    const document = buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' })
+    const nominal = document.data.market.find((row) => row.id === 'us10y')
+    const real = document.data.market.find((row) => row.id === 'us10y-real')
+    const breakeven = document.data.market.find((row) => row.id === 'breakeven')
+    expect(real).toMatchObject({ value: { number: 1.8, format: 'yield' } })
+    // 通胀补偿是百分点、不是利率：印成 3.20% 会让读者把它当成第三个收益率。
+    expect(breakeven).toMatchObject({ value: { number: 3.2, format: 'pp' } })
+    // 读者拿版面上的两个数一减，必须得到第三个。这条就是「派生值只许算一次」的端到端判据。
+    expect(Number((nominal!.value!.number - real!.value!.number).toFixed(2))).toBe(breakeven!.value!.number)
+  })
+
+  it('缺一侧的分解就两个都不出：只印半个分解会被读成独立读数', () => {
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        market: {
+          ...packet().market,
+          macroRates: {
+            state: 'available',
+            readings: [
+              { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: 5, previous: 4.96, period: '2026-10-29' },
+              { seriesId: 'DFII10', metricKey: 'US_REAL_YIELD_10Y', actual: 1.8, previous: 1.77, period: '2026-10-29' }
+            ]
+          } as unknown as MacroRatesSnapshotView
+        }
+      }),
+      date: '2026-10-30'
+    })
+    expect(document.data.market.find((row) => row.id === 'us10y')).toBeDefined()
+    expect(document.data.market.find((row) => row.id === 'us10y-real')).toBeUndefined()
+    expect(document.data.market.find((row) => row.id === 'breakeven')).toBeUndefined()
+  })
+
+  it('期限利差直接取利率契约的价差序列，不在简报里自己减', () => {
+    const document = buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' })
+    // 夹具里 spread.actual = 1.214pp → 整数 bp 121；而 5.00 减去版面上任何一格都不等于 1.21。
+    expect(document.data.market.find((row) => row.id === 'us10y')?.spreadTo2yBp).toBe(121)
+    expect(document.data.market.find((row) => row.id === 'us10y-real')?.spreadTo2yBp).toBeUndefined()
+    expect(document.data.market.find((row) => row.id === 'breakeven')?.spreadTo2yBp).toBeUndefined()
+  })
+
+  it('非交易日必印：周末也要让读者知道美股读数是哪天的收盘', () => {
+    // 用户 2026-11-28 改了口径（旧的「周末不印」作废）：他周六打开看到纳指 −0.08%，
+    // 会当成今天的盘，其实那是 11-27 半日市的收盘。所以周末也印，并带上读数日期。
+    // asOf = 2026-11-28T07:30Z = 美东 11-28 02:30（周六）→ 「今天」是交易所当地的周六。
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: '2026-11-28T07:30:00.000Z',
+        tradingDayClosures: {
+          closed: new Set(['2026-11-26']),
+          earlyClose: new Map([['2026-11-27', '13:00']]),
+          names: new Map([['2026-11-26', 'Thanksgiving Day']])
+        }
+      }),
+      date: '2026-11-28'
+    })
+    // 周末用「周末」这个词（数据里只有 `weekend: true`，不编节日名、不留空括号）。
+    expect(document.session).toMatchObject({ dayType: 'closed', weekend: true })
+    expect(document.session?.name).toBeUndefined()
+    // 半句：美股读数是哪一天的收盘——上一场已完成的交易时段（11-27 半日市）。
+    expect(document.session?.readingsDate).toBe('2026-11-27')
+  })
+
+  it('「今天」按交易所当地日历日判，不按读者时区', () => {
+    // 北京 11-28 08:30（00:30Z）在美东还是 11-27 19:30（周五，半日市）；
+    // 读者时区的今天已经是周六。按读者时区判会印「休市」，按交易所日历日判才是周五的半日市。
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: '2026-11-28T00:30:00.000Z',
+        tradingDayClosures: { closed: new Set(['2026-11-26']), earlyClose: new Map([['2026-11-27', '13:00']]) }
+      }),
+      date: '2026-11-28'
+    })
+    expect(document.session).toMatchObject({ dayType: 'early-close', closeLocal: '13:00' })
+    expect(document.session?.weekend).toBeUndefined()
+    expect(document.session?.readingsDate).toBeUndefined()
+  })
+
+  it('交易所确认的休市日：名字用源给的原名，不是「周末」', () => {
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: '2026-11-26T14:00:00.000Z',
+        tradingDayClosures: {
+          closed: new Set(['2026-11-26']), earlyClose: new Map(), names: new Map([['2026-11-26', 'Thanksgiving Day']])
+        }
+      }),
+      date: '2026-11-26'
+    })
+    expect(document.session).toMatchObject({ dayType: 'closed', name: 'Thanksgiving Day' })
+    expect(document.session?.weekend).toBeUndefined()
+  })
+
+  it('10Y 没有可读值时，那一格不挂孤立的利差（「较」会没有主语）', () => {
+    const document = buildDailyBriefingDocument({
+      packet: packet({
+        market: {
+          ...packet().market,
+          macroRates: {
+            state: 'available',
+            // 10Y 那一行在，但它的值不可用（`actual` 不是有限数 → `ratesRow` 判 unavailable），
+            // 而价差序列有值：旧写法会给这一格印出孤立的「较 2Y +121bp」。
+            readings: [
+              { seriesId: 'DGS10', metricKey: 'US_10Y_YIELD', actual: Number.NaN, period: '2026-10-29' }
+            ],
+            spreads: [
+              { key: 'us10y-minus-us2y', actual: 1.214, previous: 1.18, period: '2026-10-29', window: [] }
+            ]
+          } as unknown as MacroRatesSnapshotView
+        }
+      }),
+      date: '2026-10-30'
+    })
+    const row = document.data.market.find((entry) => entry.id === 'us10y')!
+    expect(row.state).toBe('unavailable')
+    expect(row.value).toBeNull()
+    // 名字还在（缺口行照常显示），利差不出现——没有那个 4.92%，「较 2Y」就没有主语。
+    expect(row).not.toHaveProperty('spreadTo2yBp')
+  })
+
+  it('今天开不开市进页头：三种日型各一句，没表就不出现', () => {
+    // 「今天」按交易所当地日历日判：asOf 取美东当天 10:00，闭市表那一格才对得上。
+    const etNoon = '2026-10-30T14:00:00.000Z'
+    const closed = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: etNoon,
+        tradingDayClosures: {
+          closed: new Set(['2026-10-30']),
+          earlyClose: new Map(),
+          names: new Map([['2026-10-30', 'Thanksgiving Day']])
+        }
+      }),
+      date: '2026-10-30'
+    })
+    expect(closed.session).toMatchObject({ dayType: 'closed', name: 'Thanksgiving Day' })
+
+    const early = buildDailyBriefingDocument({
+      packet: packet({
+        asOf: etNoon,
+        tradingDayClosures: { closed: new Set(), earlyClose: new Map([['2026-10-30', '13:00']]) }
+      }),
+      date: '2026-10-30'
+    })
+    expect(early.session).toMatchObject({ dayType: 'early-close', closeLocal: '13:00' })
+
+    const late = buildDailyBriefingDocument({
+      packet: packet({ asOf: etNoon, tradingDayClosures: { closed: new Set(), earlyClose: new Map(), lateOpen: new Set(['2026-10-30']) } }),
+      date: '2026-10-30'
+    })
+    expect(late.session).toMatchObject({ dayType: 'late-open' })
+
+    // 表不可用就不出现：规则算得出「大概率开市」，算不出「为什么休市」，也编不出假日名。
+    expect(buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' }).session).toBeUndefined()
+    // 普通交易日没有这一句。
+    expect(buildDailyBriefingDocument({
+      packet: packet({ tradingDayClosures: { closed: new Set(['2026-11-26']), earlyClose: new Map() } }),
+      date: '2026-10-30'
+    }).session).toBeUndefined()
+  })
+
   it('writes the period identity into the edition at the current schema', () => {
     const document = buildDailyBriefingDocument({
       packet: packet({ asOf: '2026-10-30T00:30:12.345Z', windowEnd: asOf }),
@@ -556,7 +786,8 @@ describe('daily briefing document', () => {
 
     // 14 起宏观事件带自己的 `lifecycleState`，15 起新闻源静默/失败进文档（`02` v2.167），
     // 16 起宏观/接下来两栏可带「官方没公布发布时刻」的日期与标记。
-    expect(document.schemaVersion).toBe(17)
+    // 20 起读数行可带「近 20 个采样日的分位」与极值标记（用户 2026-11-30）；字段缺席＝这一期没有分位。
+    expect(document.schemaVersion).toBe(20)
     // The id is a name, not the clock: this version's single fixed period.
     expect(document.edition.periodId).toBe('default')
     // The nominal cutoff, not the (later) actual generation moment; ISO milliseconds like generatedAt.
@@ -945,7 +1176,9 @@ describe('daily briefing document', () => {
 
   it('keeps a readable document when the market sources are absent', () => {
     const document = buildDailyBriefingDocument({ packet: packet({ market: {} }), date: '2026-10-30' })
-    expect(document.data.market).toHaveLength(7)
+    // 六行：利率源整段缺席时，分解的两格也不出（实际 10Y 与通胀补偿成对，缺一两个都不出），
+    // 只剩 10Y 那一行的缺口；纳指/美元/黄金与 BTC/ETH 各留自己的缺口行。
+    expect(document.data.market).toHaveLength(6)
     expect(document.data.market.find((row) => row.id === 'btc')).toMatchObject({
       state: 'unavailable', reason: 'query-failed'
     })
@@ -1438,7 +1671,7 @@ describe('daily briefing document', () => {
       }
       // DXY, gold and the ten-year carry no continuous series: they are not given a field at all, so
       // nothing downstream can show an amplitude for them.
-      for (const id of ['dxy', 'gold', 'us10y', 'us10y-real'] as const) {
+      for (const id of ['dxy', 'gold', 'us10y', 'us10y-real', 'breakeven'] as const) {
         const row = document.data.market.find((entry) => entry.id === id)!
         expect(row).not.toHaveProperty('amplitude')
         expect(row).not.toHaveProperty('amplitudeReason')
@@ -1585,5 +1818,96 @@ describe('the level behind the percentage', () => {
     // No closed bar at the cutoff is an absence, never a zero level.
     const noBar = buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' })
     expect(noBar.data.market.find((row) => row.id === 'btc')).not.toHaveProperty('close')
+  })
+})
+
+describe('近 20 个采样日的分位与极值标记（用户 2026-11-30）', () => {
+  /** 2026-10-01 起第 index 天——都早于本期截止；利率窗口本来就是每个交易日一根收盘。 */
+  const day = (index: number): string => new Date(Date.UTC(2026, 9, 1 + index)).toISOString().slice(0, 10)
+  /** 把 10Y 那一格的窗口换成给定的收盘序列（旧到新，最后一个是最新）。 */
+  const withRateWindow = (values: readonly number[]) => {
+    const base = packet()
+    const rates = base.market.macroRates as unknown as { readings: Array<Record<string, unknown>> }
+    return {
+      ...base,
+      market: {
+        ...base.market,
+        macroRates: {
+          ...rates,
+          readings: rates.readings.map((reading) => (reading.metricKey === 'US_10Y_YIELD'
+            ? { ...reading, window: values.map((value, index) => ({ period: day(index), value })) }
+            : reading))
+        }
+      }
+    } as unknown as ReturnType<typeof packet>
+  }
+  const rateRow = (document: ReturnType<typeof buildDailyBriefingDocument>) =>
+    document.data.market.find((row) => row.id === 'us10y')!
+
+  it('最新一笔排在最高：95 分位 → 有 unit/samples/value/from/to，并带高位标记', () => {
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 20 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect(row.percentile).toEqual({ unit: 'trading-day', samples: 20, value: 95, from: day(0), to: day(19) })
+    expect(row.extreme).toBe('high')
+  })
+
+  it('最新一笔排在最低：5 分位 → 低位标记', () => {
+    // 最新一笔是 1，样本里只有 0 严格低于它 → 1/20 = 5%（低位）。
+    const values = [0, ...Array.from({ length: 18 }, (_, index) => index + 2), 1]
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
+    expect(row.percentile?.value).toBe(5)
+    expect(row.extreme).toBe('low')
+  })
+
+  it('排在正中间：有分位、没有标记（不极值时版面上什么都不出现）', () => {
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    values[19] = 10.5
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
+    expect(row.percentile).toBeDefined()
+    expect(row.extreme).toBeUndefined()
+  })
+
+  it('只有 19 个采样日：文档里**没有** percentile / extreme 字段（不是空值、不是 0）', () => {
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 19 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect('percentile' in row).toBe(false)
+    expect('extreme' in row).toBe(false)
+  })
+
+  it('断档 3 天、只剩 17 个有收盘的日：仍然没有分位（不拿前值补齐）', () => {
+    const row = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(Array.from({ length: 17 }, (_, index) => index + 1)), date: '2026-10-30' }))
+    expect('percentile' in row).toBe(false)
+  })
+
+  it('极值那天这一行升 must（规则），非极值那天原分级不动', () => {
+    const baseline = rateRow(buildDailyBriefingDocument({ packet: packet(), date: '2026-10-30' }))
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    const high = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(values), date: '2026-10-30' }))
+    expect(high.extreme).toBe('high')
+    expect(high.importance).toMatchObject({ tier: 'must', source: 'rule', reasonCode: 'extreme' })
+
+    const middle = values.slice()
+    middle[19] = 10.5
+    const plain = rateRow(buildDailyBriefingDocument({ packet: withRateWindow(middle), date: '2026-10-30' }))
+    expect(plain.extreme).toBeUndefined()
+    // 没有极值就没有升档：分级与没有日收盘序列时逐字一致。
+    expect(plain.importance).toEqual(baseline.importance)
+  })
+
+  it('资金费率不参与分位：即使读口带回了 UTC 日收盘，文档里也没有 percentile（那块不渲染标记）', () => {
+    // 「持仓与费率」不画标记；算了分位、升了 must，正文就会提一个版面上找不到的签。
+    const base = packet()
+    const funding = base.readings.funding
+    if (funding.state !== 'available') throw new Error('fixture must be available')
+    const series = (values: readonly number[]) => ({
+      unit: 'utc-day' as const, samples: values.length,
+      points: values.map((close, index) => ({ day: day(index), close }))
+    })
+    const values = Array.from({ length: 20 }, (_, index) => index + 1)
+    const document = buildDailyBriefingDocument({
+      packet: { ...base, readings: { ...base.readings, funding: { ...funding, dailyCloses: { btc: series(values), eth: series(values) } } } },
+      date: '2026-10-30'
+    })
+    const row = document.data.funds.find((entry) => entry.id === 'funding-btc')!
+    expect('percentile' in row).toBe(false)
+    expect('extreme' in row).toBe(false)
   })
 })

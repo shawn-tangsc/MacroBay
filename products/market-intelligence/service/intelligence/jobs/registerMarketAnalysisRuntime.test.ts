@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createJobRuntime } from '@platform/jobs'
 import type { JobHandler } from '@platform/jobs'
-import { createEventBusRuntime } from '@platform/message-bus'
 
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
@@ -13,9 +12,9 @@ import { INTELLIGENCE_EVENT_TOPICS } from '../schema/intelligenceEvents'
 import {
   buildMarketAnalysisVerificationObservations,
   formatMarketAnalysisContextDiagnostic,
-  registerMarketAnalysisRuntime,
-  resolveMarketAnalysisSeverity
+  registerMarketAnalysisRuntime
 } from './registerMarketAnalysisRuntime'
+import { INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB } from './intelligenceJobIds'
 import { ANALYSIS_SESSION_SLOTS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './marketAnalysisJobIds'
 
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
@@ -108,21 +107,6 @@ describe('registerMarketAnalysisRuntime prediction observations', () => {
   })
 })
 
-describe('registerMarketAnalysisRuntime trigger severity', () => {
-  it('promotes a high-trust full-intelligence item to a triggerable severity', () => {
-    expect(resolveMarketAnalysisSeverity(item({
-      severityHint: 'info',
-      processingLabelsJson: JSON.stringify({ relevanceOutcome: 'full-intelligence', sentimentEligible: true })
-    }))).toBe('high')
-  })
-
-  it('keeps context-only items below the automatic trigger threshold', () => {
-    expect(resolveMarketAnalysisSeverity(item({
-      severityHint: 'info',
-      processingLabelsJson: JSON.stringify({ relevanceOutcome: 'context-only', sentimentEligible: false })
-    }))).toBe('low')
-  })
-
   it('queues a controlled first analysis for an eligible stored item', async () => {
     const directory = await mkdtemp(`${tmpdir()}/mi-analysis-request-`)
     const classifiedItem = item({
@@ -136,7 +120,8 @@ describe('registerMarketAnalysisRuntime trigger severity', () => {
       enqueueDefinition,
       listRuns: () => [],
       waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     const runtime = registerMarketAnalysisRuntime({
       jobRuntime,
@@ -208,7 +193,8 @@ describe('registerMarketAnalysisRuntime trigger severity', () => {
     const jobRuntime = {
       registerHandler, enqueueDefinition,
       listRuns: () => [], waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     // 09:00 local with nothing ever analysed: the 08:00 Asian open is the newest one that passed, and
     // the run that follows must be attributed to that open rather than to a generic clock.
@@ -248,7 +234,8 @@ describe('registerMarketAnalysisRuntime trigger severity', () => {
       enqueueDefinition,
       listRuns: () => liveJobs,
       waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
-      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
     } as never
     const runtime = registerMarketAnalysisRuntime({
       jobRuntime,
@@ -392,6 +379,7 @@ describe('registerMarketAnalysisRuntime trigger severity', () => {
       registerHandler: vi.fn(), enqueueDefinition,
       listRuns: () => [], waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
       enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId })),
       setSchedule: (definition: { id: string }) => scheduled.push(definition.id),
       removeSchedule: (definitionId: string) => removed.push(definitionId)
     } as never
@@ -403,107 +391,26 @@ describe('registerMarketAnalysisRuntime trigger severity', () => {
     try {
       // Off means off: nothing is armed and no work is created, so a stored "off" cannot spend a
       // request on the next tick. (The startup sync reads the stored settings, so wait for it.)
-      await vi.waitFor(() => expect(removed).toHaveLength(4))
+      await vi.waitFor(() => expect(removed).toHaveLength(5))
       expect(scheduled).toEqual([])
       // A stored "off" also clears anything an earlier process left armed.
-      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB])
+      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
       await expect(runtime.requestInitialAnalysis(classifiedItem.itemId, undefined, 'initial', 'manual'))
         .rejects.toThrow('analysis-not-enabled')
       expect(enqueueDefinition).not.toHaveBeenCalled()
 
       await runtime.updateSettings({ enabled: true, providerId: 'provider-1', modelId: 'model-1' })
-      expect(scheduled).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB])
+      expect(scheduled).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
 
       removed.length = 0
       await runtime.updateSettings({ enabled: false })
-      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB])
+      expect(removed).toEqual([VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB, ANALYSIS_SESSION_SLOTS_JOB, RECOVER_MARKET_ANALYSIS_RUNS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, INTELLIGENCE_CALENDAR_RELEASE_ANALYSIS_JOB])
     } finally {
       runtime.dispose()
       await rm(directory, { recursive: true, force: true })
     }
   })
 
-  it('runs a classified event through run, summary, and timeline without chat writes', async () => {
-    const directory = await mkdtemp(`${tmpdir()}/mi-analysis-runtime-`)
-    const asOf = '2026-09-28T00:01:00.000Z'
-    const classifiedItem = item({
-      itemId: 'item-full-intelligence', sourceId: 'alternative-fear-greed',
-      publishedAt: '2026-09-28T00:00:00.000Z', detectedAt: '2026-09-28T00:00:00.000Z', severityHint: 'info',
-      processingLabelsJson: JSON.stringify({ dataDomain: 'macro', relevanceOutcome: 'full-intelligence', sentimentEligible: true })
-    })
-    const pipeline = {
-      listItems: () => [classifiedItem],
-      listRevisions: () => [],
-    }
-    const evidence = {
-      evidenceRefId: 'evidence-1', sourceId: 'alternative-fear-greed', sourceLabel: 'alternative-fear-greed',
-      itemId: classifiedItem.itemId, occurredAt: classifiedItem.detectedAt, publishedAt: classifiedItem.publishedAt,
-      detectedAt: classifiedItem.detectedAt, computedAt: null, visibleAt: asOf, excerptHash: 'hash-1'
-    }
-    const queryEnvelope = (data: unknown) => ({
-      schemaVersion: 1, queryId: 'query-1', queryType: 'source-health', asOf, servedAt: asOf,
-      resultHash: 'result-1', scope: {}, timeWindow: { to: asOf }, confidence: 1, caveats: [],
-      sourceCoverage: [], evidenceRefs: [evidence], data
-    })
-    const publicQueryService = {
-      queryFearGreedSnapshot: vi.fn(async () => ({ state: 'available' as const, asOf, score: 80, bucket: 'greed' as const, observedAt: asOf })),
-      queryFundingRateHistory: vi.fn(async () => ({ state: 'empty' as const, asOf })),
-      queryCapitalConditionsSnapshot: vi.fn(async () => ({ state: 'empty' as const, asOf })),
-      getSourceHealth: vi.fn(async () => ({ ...queryEnvelope({ sources: [] }), evidenceRefs: [] })),
-      getEvidenceExcerpt: vi.fn(async () => queryEnvelope({ evidenceRef: evidence, title: '已发布情绪指数', excerpt: '指数为 80' }))
-    }
-    let chatMessagesWritten = 0
-    const structuredModelInvocation = {
-      invoke: vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
-        // The prompt now hands out short handles, so the stub quotes what a real model would.
-        const context = JSON.parse(request.messages.at(-1)!.content) as { facts: readonly { factRef: string; metric: string }[]; evidenceRefs: readonly { evidenceRef: string }[] }
-        // The model payload names every identifier, so the stub selects the fact by its
-        // reader-facing name; quoting `event-excerpt` is what the fix removed.
-        expect(context.facts.some(fact => fact.metric === '事件摘要')).toBe(true)
-        const factId = context.facts.find(fact => fact.metric === '事件摘要')!.factRef
-        const evidenceRefId = context.evidenceRefs[0]!.evidenceRef
-        return { ok: true as const, output: validModelOutput(factId, evidenceRefId), providerId: 'test-provider', modelId: 'test-model', trace: { taskId: 'test', durationMs: 1 } }
-      })
-    }
-    const jobRuntime = createJobRuntime()
-    const eventBus = createEventBusRuntime()
-    // The schedules are not what this test exercises: without them the run it checks is the one the
-    // published event produced, and the session-slot catch-up (covered by its own tests) cannot
-    // append a second, unrelated conclusion to the timeline while the assertions run.
-    const schedulerlessRuntime = { ...jobRuntime, setSchedule: undefined } as unknown as typeof jobRuntime
-    const runtime = registerMarketAnalysisRuntime({
-      jobRuntime: schedulerlessRuntime, eventBusRuntime: eventBus, pipeline: pipeline as never, publicQueryService: publicQueryService as never,
-      structuredModelInvocation: structuredModelInvocation as never, settingsService: createRuntimeSettingsService(), dataDir: directory, now: () => asOf
-    })
-
-    try {
-      await eventBus.getDiagnostics({ consumerId: 'market-intelligence.market-analysis-trigger' })
-      await Promise.resolve()
-      await eventBus.publish({
-        topic: INTELLIGENCE_EVENT_TOPICS.itemCreated, producer: { owner: 'product', productId: 'market-intelligence' },
-        schemaVersion: 1, occurredAt: asOf, payload: { itemId: classifiedItem.itemId }
-      })
-      await eventBus.dispatchPending()
-      await vi.waitFor(() => {
-        const runs = jobRuntime.listRecentRuns()
-        const run = runs.find(candidate => candidate.handlerId === 'market-intelligence.groupMarketAnalysisChange')
-        if (run?.status === 'failed') {
-          throw new Error(`group job failed: ${run.lastError}; runs=${JSON.stringify(runs)}`)
-        }
-        expect(run?.status).toBe('completed')
-      })
-      await vi.waitFor(() => expect(runtime.repository.listTimeline({}).items).toHaveLength(1))
-      expect(runtime.repository.listRuns()).toHaveLength(1)
-      expect(runtime.repository.listRuns()[0]?.status).toBe('succeeded')
-      expect(structuredModelInvocation.invoke).toHaveBeenCalledOnce()
-      expect(chatMessagesWritten).toBe(0)
-    } finally {
-      runtime.dispose()
-      jobRuntime.stopAll()
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
-})
 
 function validModelOutput(factId: string, evidenceRefId: string) {
   return {

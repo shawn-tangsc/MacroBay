@@ -6,7 +6,17 @@ import type { NotificationSubmitRequest } from '@platform/notifications'
 import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendarQueryContracts'
 import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
+import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
+import { getPlatformFetch } from '@platform/network/platformFetch'
+
+import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
+import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
+import { loadUsEquityTradingDayClosures } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
+import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
+import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
 import { readCalendarFreshnessFromJobRuns, readStandardTableLastWrittenAt } from '../intelligence/macro-calendar/marketCalendarFreshnessFromJobs'
 import { zeroXRouterCalendarSchedulerFeeds, zeroXRouterCalendarSchedulerPolicy }
   from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
@@ -23,6 +33,19 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
+
+/**
+ * 到期页那份「源状态」只由两件事构成：**开关**，以及**链有没有抓到**（`fetchFailureCode`）。
+ *
+ * 偏斜卡的失败码不进来：那一侧还包括「链抓到了、25Δ 括号没凑出来」，而这一轮到期规模
+ * 已经写进表了——把它当采集失败，读者看到的是「暂时读不到」，而表里明明有数。
+ * 导出成具名函数是为了让用例直接判它，而不是在用例里复刻一遍取值规则。
+ */
+/**
+ * 供应商移到 `macroCalendarMonthLevelProviders`（渲染口的 IPC 也要同一份）；这里保留导出，
+ * 既有调用点与用例不用改。
+ */
+export { optionsExpirySourceState } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
 
 /**
  * 日历的**读侧**：标准表月查询 + 新鲜度 + 事件提醒 + 日报的补跑命令（方案 W5 的余下部分）。
@@ -51,7 +74,16 @@ export function resolveStandardRowTitle(
     identity?: (seriesId: string | undefined) => Readonly<{ zh: string; en: string }> | undefined
   }> = { metric: nameByMetricKey, event: eventTypeNameByCode, identity: registeredSourceIdentityName }
 ): string | undefined {
-  const metric = tables.metric[row.metricKey]
+  /**
+   * **决议类事件的码形**（`US.FOMC.<日期>`）用 `evt.fomc` 那个名字：官方 Fed 的议息行落库时是
+   * 源内身份，码里带日期，名表里没有「码 + 日期」这一条——不回落到这里，格子里会显示一串码，
+   * 读者看不到「这天有议息」。判据只有一处（`isDecisionEventMetricKey`），这里只做取名。
+   */
+  const decisionCode = isDecisionEventMetricKey(row.metricKey)
+    && tables.metric[row.metricKey] === undefined && tables.event[row.metricKey] === undefined
+    ? 'evt.fomc' : undefined
+  const decisionName = decisionCode === undefined ? undefined : (tables.metric[decisionCode] ?? tables.event[decisionCode])
+  const metric = decisionCode === undefined ? tables.metric[row.metricKey] : decisionName
   if (metric !== undefined) return locale === 'en' ? metric.enShort : metric.zhShort
   const event = tables.event[row.metricKey]
   if (event !== undefined) return locale === 'en' ? event.enShort : event.zhShort
@@ -79,18 +111,103 @@ export function wireCalendarReadings(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 写入层（用户 2026-11-19）：freshness 的 `writeFailure` 从它取值，不再从健康 revision。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'all'>
+  /**
+   * 登记「某个源的开关变了」的回调（装配根已有一张 listener 表，这里只借用，不另建一份）。
+   * 月查询是同步口（契约没改成异步），所以三态里的 `disabled` 读的是本进程的启用快照。
+   */
+  onSourceToggle?: (sourceId: string, refresh: () => void) => void
+  /**
+   * 期权到期那个源的**最近一轮失败码**（R46 阻断 1）：取自既有 option-skew 健康读口，
+   * **不按快照年龄拍阈值**。`undefined` = 最近一轮没有失败。
+   */
+  /**
+   * 到期规模的「这一轮采没采到」：**只给链没抓到的原因**（`lastFetchFailureCode`）。
+   *
+   * 偏斜那个 `lastFailureCode` 还包括「链抓到了、25Δ 括号没凑出来」——那不是采集失败，
+   * 到期规模那一轮已经写进表了（架构师 2026-11-25）。
+   */
+  readOptionsExpiryFetchFailure?: () => string | undefined
+  /**
+   * 读者自己填的数（用户 2026-12-01「编辑了改不了」）：**键由 `calendarValueKey` 算**，与写入口
+   * 同一个拼法。不传＝这条装配没带上覆盖层，保存过的值在界面上永远不会出现。
+   */
+  valueOverrides?: Readonly<{ get: (valueKey: string) =>
+    Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt: string }> | undefined }>
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
+  /** 月级字段的两个供应商：渲染口的 IPC 与标准月读共用这一份（`bootstrap` 负责转交）。 */
+  monthLevelProviders: CalendarMonthLevelProviders
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
   // 来源由「行 → feed id」的映射算出来（适配器内），装配处不再保留那条
   // 「其余 → 0xRouter」的死分支——旧源删掉之后它会把认不出的 provider 说成一个不存在的来源。
+  /**
+   * 「休市源被关掉」与「休市源挂了」是两句不同的话（PRD §4.3），而月查询是同步口：
+   * 这里只缓存**那个开关**，表本身的状态每次查询现读（那是数据，不是开关）。
+   * 没建过档案默认开——与日历域既有口径一致（「没有档案 ≠ 关掉了」）。
+   */
+  let dayNotesSourceEnabled = true
+  const refreshDayNotesSourceEnabled = async () => {
+    try {
+      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      dayNotesSourceEnabled = profiles.find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true
+    } catch {
+      // 读档案失败不改变开关的已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
+    }
+  }
+  void refreshDayNotesSourceEnabled()
+  /**
+   * 期权到期的源开关（R46 阻断 1）：读者关掉这个源时，卡上必须是「未接入」、**不带任何金额**——
+   * 库里最后一行只说明「以前采到过」，不说明这一轮有数。
+   */
+  let optionsExpirySourceEnabled = true
+  const refreshOptionsExpirySourceEnabled = async () => {
+    try {
+      const profiles = await input.intelligenceModule.sourceProfileStore.listProfiles()
+      optionsExpirySourceEnabled = profiles.find((profile) => profile.sourceId === optionsExpirySnapshotPolicy.sourceId)?.enabled ?? true
+    } catch {
+      // 读档案失败不改变已知值：把「读不到档案」当成「关掉了」，会把开着的源画成关掉。
+    }
+  }
+  void refreshOptionsExpirySourceEnabled()
+  // 开关一拨就重读档案（`onSourceToggle` 在装配处是**链式**的：不会把期权偏斜那条挤掉）。
+  input.onSourceToggle?.(optionsExpirySnapshotPolicy.sourceId, () => { void refreshOptionsExpirySourceEnabled() })
+  /**
+   * 月级字段的**两个供应商，一份实现**（R47 休市标记 + R46 到期规模）：标准月读与渲染口 IPC
+   * 都从这里取。以前它们只内联地喂给标准月读，渲染口那一路（观测重建的页）从头到尾没有这两个字段
+   * ——月格因此没有短词、也没有「读不到」那句（真机缺陷 2026-11-26）。
+   */
+  const monthLevelProviders = createCalendarMonthLevelProviders({
+    database: input.database,
+    isDayNotesSourceEnabled: () => dayNotesSourceEnabled,
+    isOptionsExpirySourceEnabled: () => optionsExpirySourceEnabled,
+    ...(input.readOptionsExpiryFetchFailure === undefined ? {} : { readOptionsExpiryFailureCode: input.readOptionsExpiryFetchFailure }),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
   const standardCalendarReader = createStandardMonthPageReader({
     database: input.database,
     // 装配处只转调这一行——取名规则在 `resolveStandardRowTitle` 里，用例直接调它。
     resolveTitle: (row, locale) => resolveStandardRowTitle(row, locale),
+    dayNotes: monthLevelProviders.dayNotes,
+    // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
+    optionsExpiry: monthLevelProviders.optionsExpiry,
+    // 读者的数贴在**读**这一侧：写入口早就在存了，缺的是读回来这一步。
+    ...(input.valueOverrides === undefined ? {} : {
+      readManualValue: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) => {
+        const key = calendarValueKey(identity)
+        return key === undefined ? undefined : input.valueOverrides!.get(key)
+      }
+    })
+  })
+  /**
+   * 渲染口那条读口要的一份补充：**观测里没有、标准表里有的到期事件族**（整月、不分页）。
+   * 与标准月页同一个 reader：事件码与行→事件的适配都只有一处，不另建第二个读法。
+   */
+  const monthLevelWithVenue: CalendarMonthLevelProviders = Object.freeze({
+    ...monthLevelProviders,
+    venueEvents: (scope) => standardCalendarReader.queryOptionsExpiryEvents(scope)
   })
   /**
    * **判定只读一个数**：标准表 `max(observed_at)`（用户 2026-11-16 定死）。
@@ -118,6 +235,11 @@ export function wireCalendarReadings(input: Readonly<{
   }
   input.intelligenceModule.publicQueryService.setMarketCalendarQuery({
     queryMonth: standardCalendarReader.queryMonth,
+    // 交易日口径（R47 §6）：表里有那一年就用表，没有就是 `undefined`——日报行据此走规则兜底，
+    // 并在 `tradingDayBasis` 里说 `'rule'`，不把近似冒充成源给的事实。
+    // 源开关与页面同一份缓存：关掉源时两处同时退回规则（§6.3 明文），日志会说 basis='rule'。
+    readUsEquityTradingDayClosures: (years) => loadUsEquityTradingDayClosures(
+      input.database, years, { sourceEnabled: dayNotesSourceEnabled }),
     // **判定只有一个数**：标准表 `max(observed_at)`；作业记录不参与（用户 2026-11-16 定死）。
     readCollectionFreshness: async () => {
       const writeFailure = input.writeLayer === undefined ? undefined : latestCurrentWriteFailure(input.writeLayer)
@@ -131,6 +253,39 @@ export function wireCalendarReadings(input: Readonly<{
         })
       })
     }
+  })
+  // **休市表年度拉取**（R47 §4）：和上面三件作业同一处注册——日历自己的装配点。
+  // 启用才注册；启动补拉一次（表新鲜时 0 请求，判据与计数在 runtime 里）。
+  const narwhalHolidaysJob = registerNarwhalHolidaysJob(input.jobRuntime, {
+    database: input.database,
+    // 平台代理感知 fetch：产品代码不直接调全局 fetch（守卫盯着这一点）。
+    request: async ({ url, headers }) => {
+      const response = await getPlatformFetch()(url, { headers, redirect: 'error' })
+      const text = await response.text()
+      let body: unknown = text
+      try { body = JSON.parse(text) } catch { /* 非 JSON 交给解析器判 shape-invalid */ }
+      return { status: response.status, body }
+    },
+    // 密钥与 Narwhal 日历同一条（挂在第一 feed 上）；这一层只借出口，不缓存。
+    readApiKey: async () => (await input.intelligenceModule.sourceCredentials.getByRef(narwhalCalendarCredentialRef))?.apiKey,
+    isSourceEnabled: async () => (await input.intelligenceModule.sourceProfileStore.listProfiles())
+      .find((profile) => profile.sourceId === narwhalHolidaysPolicy.sourceId)?.enabled ?? true,
+    ...(input.log === undefined ? {} : { log: input.log }),
+    announce: (message) => {
+      input.log?.('info', 'macro-calendar.job-registered', { message })
+      console.warn(message)
+    }
+  })
+  void narwhalHolidaysJob.syncSchedule()
+    .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
+    .catch(() => undefined)
+  input.onSourceToggle?.(narwhalHolidaysPolicy.sourceId, () => {
+    void refreshDayNotesSourceEnabled()
+    // 与启动同构：升级时源是关着的话，启动那次补名不会发生；读者之后把它打开时补一次，
+    // 否则老库那 12 行要等到下次重启才补（日常 tick 只认 `ok`）。这是用户主动、一次性。
+    void narwhalHolidaysJob.syncSchedule()
+      .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
+      .catch(() => undefined)
   })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
@@ -165,7 +320,7 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
-  return Object.freeze({ standardCalendarReader, calendarReminder })
+  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue })
 }
 
 /**

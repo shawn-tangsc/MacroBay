@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { NewsDocumentRecord, NewsSentimentRecord } from '../schema/newsSentiment'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './newsSentimentStore'
+import { decideNewsSentimentTrigger } from '../analysis/newsSentimentTriggerPolicy'
 
 const BASE: NewsDocumentRecord = {
   itemId: 'item-a',
@@ -69,6 +70,75 @@ describe('newsSentimentStore', () => {
 
     const rows = store.listLatestSentiment({ from: '2026-10-24T09:00:00.000Z', to: '2026-10-24T13:00:00.000Z' })
     expect(rows.map((row) => row.itemId).sort()).toEqual(['item-a', 'item-b'])
+  })
+
+  it('reads the latest judgment by merge key, never falling back to another story', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyA = 'story:2026-10-24:item-a'
+    store.upsertSentiment(sentiment({ storyKey: storyA, strength: 3, engine: 'model', ruleId: undefined, modelRef: 'p:m' }))
+    store.upsertSentiment(sentiment({
+      itemId: 'item-a2', storyKey: storyA, publishedAt: '2026-10-24T12:20:00.000Z',
+      scoredAt: '2026-10-24T12:21:00.000Z', strength: 5, engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    store.upsertSentiment(sentiment({ itemId: 'item-z', storyKey: 'story:2026-10-24:item-z', strength: 1 }))
+
+    expect(store.getLatestSentimentByStoryKey(storyA, '2026-10-24T12:30:00.000Z'))
+      .toMatchObject({ itemId: 'item-a2', strength: 5 })
+    // 时间窗与别的归并键都不许漏进来：闸门只判这一件事。
+    expect(store.getLatestSentimentByStoryKey(storyA, '2026-10-24T12:10:00.000Z'))
+      .toMatchObject({ itemId: 'item-a', strength: 3 })
+    expect(store.getLatestSentimentByStoryKey('story:2026-10-24:nothing', '2026-10-24T12:30:00.000Z'))
+      .toBeUndefined()
+    expect(store.getLatestSentimentByStoryKey('   ', '2026-10-24T12:30:00.000Z')).toBeUndefined()
+  })
+
+  it('judges the newest published report in a story, not the earliest one', () => {
+    // 真实事故（2026-11-27 重启后唯一一行账本）：同一归并键下四篇报道，最早的 04:45 在基线前，
+    // 最晚的 11:45 在基线后且强度到档，本该触发，却被判成「发布早于启用」——判定取了簇里最早那条。
+    // 这里把「先发布、后评分」这一种也钉住：按评分时间取最新会正好取到最早发布的那条。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyKey = 'story:2026-11-27:item-rss:guid:old'
+    store.upsertSentiment(sentiment({
+      itemId: 'item-old', storyKey, strength: 4,
+      publishedAt: '2026-11-27T04:45:47.000Z', scoredAt: '2026-11-27T11:50:00.000Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    store.upsertSentiment(sentiment({
+      itemId: 'item-new', storyKey, strength: 3,
+      publishedAt: '2026-11-27T11:45:47.000Z', scoredAt: '2026-11-27T11:46:00.000Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+
+    const latest = store.getLatestSentimentByStoryKey(storyKey, '2026-11-27T12:11:13.000Z')
+    expect(latest?.itemId).toBe('item-new')
+    expect(decideNewsSentimentTrigger({
+      record: latest!,
+      asOf: '2026-11-27T12:11:13.000Z',
+      enabledAt: '2026-11-27T11:41:11.000Z'
+    }).decision).toBe('queued')
+  })
+
+  it('reads a story whose judgment was written after its publication', () => {
+    // 2026-11-29 事故：闸门拿的是这条信号的**发布时刻**（payload 的 `asOf`），而判定总在发布之后
+    // 几分钟才写下来。旧谓词 `scored_at <= asOf` 于是把每一条都筛掉，冻结作业两次以
+    // `analysis-news-sentiment-unavailable` 失败，账本那两行却已经算过一次额度。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const storyKey = 'story:2026-11-29:item-binance-square-news:393302583828535'
+    store.upsertSentiment(sentiment({
+      itemId: 'item-x', storyKey, strength: 4,
+      publishedAt: '2026-11-29T00:32:18.000Z', scoredAt: '2026-11-29T00:40:28.931Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+
+    // 同一个发布时刻：判定晚 8 分钟，仍必须读到。
+    expect(store.getLatestSentimentByStoryKey(storyKey, '2026-11-29T00:32:18.000Z')?.strength).toBe(4)
+    // 而发布晚于 asOf 的那条不许漏进来：那一篇在闸门判定的时点还不存在。
+    store.upsertSentiment(sentiment({
+      itemId: 'item-y', storyKey, strength: 2,
+      publishedAt: '2026-11-29T07:15:47.000Z', scoredAt: '2026-11-29T07:17:23.837Z',
+      engine: 'model', ruleId: undefined, modelRef: 'p:m'
+    }))
+    expect(store.getLatestSentimentByStoryKey(storyKey, '2026-11-29T00:32:18.000Z')?.itemId).toBe('item-x')
   })
 
   it('is idempotent for the same engine version of an item', () => {

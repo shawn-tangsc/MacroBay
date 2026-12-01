@@ -19,12 +19,20 @@ export function createCrossAssetRuntime(deps: {
   now: () => number; readEnabled: () => Promise<boolean>
   client: Pick<ReturnType<typeof createBinanceCrossAssetClient>, 'fetchMetadata' | 'fetchClosedBars'>
   store: Store; createStream: (onState: (state: ReturnType<Stream['snapshot']>['state']) => void) => Stream
+  /** 失败要留痕：静默退回「没人看就停」正是这次要修的坑。 */
+  log?: (line: Readonly<{ level: 'info' | 'warn'; message: string; metadata?: Readonly<Record<string, unknown>> }>) => void
 }) {
   const leases = createCrossAssetLeaseStore(deps)
   const backfill = createCrossAssetBackfill(deps)
   let state: State = 'connecting'
   let enabled = false
   let disposed = false
+  /** 服务侧自己持有的那一份租约：模块启用即持有、停用即释放（与面板租约并存，但只有一份轮询）。 */
+  let moduleLeaseId: string | undefined
+  /** 监督定时器：每 profileCheckMs 读一次启用态并续租；采集本身仍由 enabled + 租约 + 单飞决定。 */
+  let supervisor: ReturnType<typeof setInterval> | undefined
+  /** 只有被 `start()` 监督起来之后才持有服务侧租约：没被装配的实例保持旧行为（读者租约驱动）。 */
+  let supervising = false
   let generation = 0
   let stream: Stream | undefined
   let controller: AbortController | undefined
@@ -150,6 +158,19 @@ export function createCrossAssetRuntime(deps: {
       const nextEnabled = await deps.readEnabled()
       if (disposed) return
       enabled = nextEnabled
+      // 服务侧租约跟着**模块启用态**走：启用即持有、停用即释放。面板关掉不再等于停止采集。
+      // 幂等：同一个 id 每拍 renew 一次；只有「没持有」时才 acquire，所以两次 acquire 不会变成两份轮询。
+      if (supervising && enabled) {
+        if (moduleLeaseId !== undefined && leases.has(moduleLeaseId)) leases.renew(moduleLeaseId)
+        else {
+          const lease = leases.acquire()
+          if (lease.state === 'active') moduleLeaseId = lease.leaseId
+          else deps.log?.({ level: 'warn', message: 'cross-asset: module lease unavailable', metadata: { state: lease.state } })
+        }
+      } else if (supervising && moduleLeaseId !== undefined) {
+        leases.release(moduleLeaseId)
+        moduleLeaseId = undefined
+      }
       if (!enabled || !leases.count()) { stop(); state = enabled ? 'stale' : 'disabled'; return }
       if (!timer) timer = setInterval(() => { void reconcile() }, crossAssetPolicy.leases.profileCheckMs)
       if (storageBlocked) { state = storageBlocked; return }
@@ -166,11 +187,26 @@ export function createCrossAssetRuntime(deps: {
         }
       }
       if (!stream) launch()
-    } catch { stop(); state = 'unavailable' }
-    finally { checking = false }
+    } catch (error) {
+      stop(); state = 'unavailable'
+      deps.log?.({ level: 'warn', message: 'cross-asset: reconcile failed', metadata: { error: error instanceof Error ? error.message : String(error) } })
+    } finally { checking = false }
   }
 
   const runtime = {
+    /**
+     * 监督入口：让「模块启用态」在没有面板订阅时也能被读到。
+     *
+     * 幂等（重复调用只有一份定时器、一份租约）；它只调同一个 `reconcile`，**不是第二条轮询路径**——
+     * 采集仍然由 `enabled + 租约 + 单飞` 决定。停用后这里只读配置、不采数据（`reconcile` 会 `stop()`），
+     * 所以「停用必须真的停」指的是采集停，不是把这个读配置的节拍也杀掉（杀掉就没人发现它被重新启用了）。
+     */
+    start() {
+      if (disposed || supervisor !== undefined) return
+      supervising = true
+      supervisor = setInterval(() => { void reconcile() }, crossAssetPolicy.leases.profileCheckMs)
+      void reconcile()
+    },
     async acquire() {
       if (disposed) return { state: 'unavailable' as const }
       const lease = leases.acquire()
@@ -273,7 +309,18 @@ export function createCrossAssetRuntime(deps: {
         pendingRest: Number(!!pending), closedBacklog: current?.closedCount ?? 0,
         closedBacklogPeak: Math.max(closedBacklogPeak, current?.closedCount ?? 0), lastSuccessfulWriteAt, state }
     },
-    async dispose() { if (disposed) return; disposed = true; testController?.abort(); stop(); await runtime.whenIdle() }
+    async dispose() {
+      if (disposed) return
+      disposed = true
+      testController?.abort()
+      stop()
+      if (supervisor) clearInterval(supervisor)
+      supervisor = undefined
+      supervising = false
+      // 服务侧租约随运行时一起放掉：不许留下一个永远跑着的轮询。
+      if (moduleLeaseId !== undefined) { leases.release(moduleLeaseId); moduleLeaseId = undefined }
+      await runtime.whenIdle()
+    }
   }
   return runtime
 }

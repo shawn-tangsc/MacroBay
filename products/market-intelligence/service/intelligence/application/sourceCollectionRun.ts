@@ -1,4 +1,5 @@
 import { getIntelligenceAdapter } from '../adapters/adapterRegistry'
+import { IntelligenceSourceFetchError } from '../adapters/intelligenceHttpFetch'
 import { getIntelligenceSourceDefinition, isDefillamaStablecoinRetiredPath } from './sourceCatalog'
 import {
   buildSourceCollectionCheckpoint,
@@ -45,6 +46,8 @@ export type SourceCollectionResult = Readonly<{
   /** 没采成的原因：`not-ready`（配置不齐）/ `collect-failed`（抓取或解析抛错）。 */
   reasonCode?: 'not-ready' | 'collect-failed'
   reason?: string
+  /** 抓取层带回来的排障信息（状态码、实际 URL、应答头、首段正文）。只进作业日志，不进界面。 */
+  diagnostic?: string
 }>
 
 /** 采集要给外部留的两件事：成功/失败各记一次；以及新条目要排哪个下游作业。 */
@@ -145,11 +148,14 @@ export async function collectSourceOnce(
   } catch (error) {
     const reason = error instanceof Error ? error.message : 'Collection failed.'
     await deps.recordFailure(sourceId, reason)
+    // 读者可见的原因照旧只用 `reason`；抓取层另带的「是谁拦的」只进作业日志。
+    const diagnostic = error instanceof IntelligenceSourceFetchError ? error.diagnostic : undefined
     return {
       queuedJobs: [],
       counts: Object.freeze({ ...EMPTY_SOURCE_COLLECTION_COUNTS, httpCalls, fetchedBytes }),
       reasonCode: 'collect-failed',
-      reason
+      reason,
+      ...(diagnostic === undefined ? {} : { diagnostic })
     }
   }
 }

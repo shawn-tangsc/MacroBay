@@ -1,5 +1,6 @@
 import type { AnalysisRun, AnalysisPhase, EventGroup, EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { buildAnalysisIdempotencyKey } from './analysisHash'
 import { lineFor } from './analysisLineRegistry'
 import { ANALYSIS_RUN_INTERRUPTED, isStalledAnalysisRun } from './analysisRunStaleness'
@@ -44,6 +45,13 @@ export type AnalysisRunModelRef = Readonly<{ providerId: string; modelId: string
 export type AnalysisRunEnqueueInput = Readonly<{
   /** 这条运行属于哪条解析线。由调用方指定——`news` 只从按条解读入口进来。 */
   analysisKind: AnalysisKind
+  /**
+   * 模块信号触发时是那一批信号的模块；其余触发（盘口、手动、日历、条目）显式给 `null`。
+   * 省略等价于 `null`：入队是唯一的运行创建口，冻结载荷没有模块段就是没有归属。
+   */
+  moduleId?: ModuleSignalModuleId | null
+  /** 日历发布触发时是那场发布的 `eventKey`；其余触发显式给 `null`（省略即 `null`）。 */
+  triggerEventKey?: string | null
   eventGroupId: string
   snapshotId: string
   snapshotHash: string
@@ -78,7 +86,11 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
     // 提示词/技能/输出契约的版本是线的事实：运行行必须写「哪条线的第几版」，不能写全局常量。
     const line = lineFor(input.analysisKind)
     const run: AnalysisRun = {
-      id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind, eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
+      id: deps.idFactory(), schemaVersion: 1, analysisKind: input.analysisKind,
+      // 每次入队都写这一项：值或 `null`，不留给读侧去猜「没写」和「没有」。
+      moduleId: input.moduleId ?? null,
+      triggerEventKey: input.triggerEventKey ?? null,
+      eventGroupId: input.eventGroupId, snapshotId: input.snapshotId,
       snapshotHash: input.snapshotHash, analysisPhase: input.analysisPhase, triggerKey: input.triggerKey,
       idempotencyKey: buildAnalysisIdempotencyKey(input), status: 'queued', attempt: 1, retryOfRunId: null,
       modelProviderId: input.model?.providerId ?? null, modelId: input.model?.modelId ?? null, policyVersion: analysisRunPolicy.version,
@@ -130,16 +142,19 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
         }
       }
       const activeRuns = groupRuns.filter(run => !retiredNewsRuns.has(run.id) && (run.status === 'queued' || run.status === 'running') && run.snapshotId === latest.id && run.snapshotHash === latest.snapshotHash)
-      const hasSuccessfulInitial = groupRuns.some(run => run.analysisPhase === 'initial' && run.status === 'succeeded')
-      const initialPending = activeRuns.some(run => run.analysisPhase === 'initial')
       const initialAge = Date.parse(deps.now()) - Date.parse(latest.createdAt)
       const withinRestartWindow = Number.isFinite(initialAge) && initialAge <= analysisRunPolicy.restartInitialWindowMs
       // A run pointing at the active snapshot must be either claimed by a job or expired.
       // Nothing else can move it: `runAnalysis` only writes terminal statuses after
-      // `claimRun`, so a `queued` row means no job ever picked it up. Re-dispatching inside
-      // the restart window is what makes the compensation real; outside it the evidence is
-      // too old to publish as the current conclusion, so the row is expired instead of
-      // blocking the group's manual requests forever.
+      // `claimRun`, so a `queued` row means no job ever picked it up.
+      //
+      // **这里只重新派发「已经存在」的行，不再补造运行**（2026-11-27 `45d390647` 删掉了两次补偿：
+      // 缺首份时补排一条 `restart-initial-compensated`、缺复盘时补排一条
+      // `restart-review-compensated`）。那两个原因码因此没有任何写入点，2026-12-01 也从推送的码表里
+      // 删净了。重派的这一行**沿用原来的触发键与账本原因码**——它不是因为「这是一次重启」而推或不推，
+      // 是靠原来那个原因码判（`analysisConclusionPushEligible`，正向白名单）。
+      // 窗口外不重派：那一版证据已经太旧，再发一条「现在的结论」是撒谎；改成标 `restart-expired`
+      // 收掉，免得这行永远占着队列、把这个组的手动请求一直挡住。
       for (const run of activeRuns) {
         if (withinRestartWindow) {
           dispatch.push({ analysisRunId: run.id, eventGroupId: group.id })
@@ -148,22 +163,6 @@ export function createAnalysisRunService(deps: Readonly<{ repository: Repository
         if (!deps.repository.updateRunStatus({ id: run.id, status: 'stale', failureCode: 'restart-expired', failureDetailCode: 'restart-expired', completedAt: deps.now() })) continue
         recordDecision({ eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: run.snapshotHash, decision: 'skipped', reasonCode: 'restart-expired', snapshotHash: latest.snapshotHash, analysisRunId: run.id })
         stale.push(run.id)
-      }
-      // 新闻组不补市场运行：它的组只为按条解读存在（R39）。
-      if (!newsTriggeredGroup && !hasSuccessfulInitial && !initialPending && withinRestartWindow) {
-        const result = enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: latest.id, snapshotHash: latest.snapshotHash, analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', model })
-        if (result.created) {
-          recordDecision({ eventGroupId: group.id, triggerKey: result.run.triggerKey, changeHash: latest.snapshotHash, decision: 'queued', reasonCode: 'restart-initial-compensated', snapshotHash: latest.snapshotHash, analysisRunId: result.run.id })
-          dispatch.push({ analysisRunId: result.run.id, eventGroupId: group.id })
-        }
-      }
-      const reviewPending = activeRuns.some(run => run.analysisPhase === 'review')
-      if (!newsTriggeredGroup && group.reviewCount < 2 && !reviewPending && Number.isFinite(Date.parse(group.reviewDeadlineAt)) && Date.parse(deps.now()) <= Date.parse(group.reviewDeadlineAt) && hasSuccessfulInitial) {
-        const result = enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: latest.id, snapshotHash: latest.snapshotHash, analysisPhase: 'review', triggerKey: 'market-reaction.15m', model })
-        if (result.created) {
-          recordDecision({ eventGroupId: group.id, triggerKey: result.run.triggerKey, changeHash: latest.snapshotHash, decision: 'queued', reasonCode: 'restart-review-compensated', snapshotHash: latest.snapshotHash, analysisRunId: result.run.id })
-          dispatch.push({ analysisRunId: result.run.id, eventGroupId: group.id })
-        }
       }
     }
     return { failed, stale, dispatch }

@@ -1,6 +1,9 @@
 import {
   MACRO_ECONOMIC_CALENDAR_IPC_METHODS,
+  type ClearMacroEconomicCalendarManualValueInput,
   type ClearMacroEconomicCalendarReleaseTimeInput,
+  type SetMacroEconomicCalendarManualValueInput,
+  type MacroEconomicCalendarManualValueResult,
   type SetMacroEconomicCalendarReleaseTimeInput,
   type MacroEconomicCalendarReleaseTimeResult,
   type MacroEconomicCalendarEventView,
@@ -63,6 +66,12 @@ export type MacroEconomicCalendarClient = {
   /** The reader's own release time. Main is the only writer; the renderer only asks. */
   setReleaseTime: (input: SetMacroEconomicCalendarReleaseTimeInput) => Promise<MacroEconomicCalendarReleaseTimeResult>
   clearReleaseTime: (input: ClearMacroEconomicCalendarReleaseTimeInput) => Promise<MacroEconomicCalendarReleaseTimeResult>
+  /**
+   * 读者自己填的「市场预期 / 公布值」。身份是**三段组**（国家｜指标码｜期次），服务端拼键：
+   * 页面那个每批轮换的 `eventKey` 与带 provider / locale 的 `observationKey` 都存不住一条覆盖。
+   */
+  setManualValue: (input: SetMacroEconomicCalendarManualValueInput) => Promise<MacroEconomicCalendarManualValueResult>
+  clearManualValue: (input: ClearMacroEconomicCalendarManualValueInput) => Promise<MacroEconomicCalendarManualValueResult>
   /** 读已生成的解读：只读，不触发生成。 */
   readEventInterpretation: (input: MacroCalendarInterpretationInput) => Promise<MacroCalendarInterpretationView>
   /** 生成 / 重试：服务侧按档门控，低档与未分级返回 `not-applicable`（不花模型调用）。 */
@@ -106,6 +115,14 @@ export const macroEconomicCalendarClient: MacroEconomicCalendarClient = {
     if (!isClearReleaseTimeInput(input)) return { state: 'rejected' }
     return sanitizeReleaseTime(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearReleaseTime, input))
   },
+  async setManualValue(input) {
+    if (!isManualValueInput(input)) return { state: 'rejected' }
+    return sanitizeManualValue(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue, input))
+  },
+  async clearManualValue(input) {
+    if (!isClearManualValueInput(input)) return { state: 'rejected' }
+    return sanitizeManualValue(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue, input))
+  },
   async readEventInterpretation(input) {
     if (!isInterpretationInput(input)) return { state: 'absent' }
     return sanitizeInterpretation(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation, input))
@@ -114,6 +131,35 @@ export const macroEconomicCalendarClient: MacroEconomicCalendarClient = {
     if (!isInterpretationInput(input)) return { state: 'absent' }
     return sanitizeInterpretation(await invoke(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestEventInterpretation, input))
   }
+}
+
+const valueIdentityFields = ['countryCode', 'metricKey', 'periodKey'] as const
+
+/** 身份三段：非空、不含分隔符（拼键由服务端负责，线上不出现分隔符）。 */
+function isValueIdentity(record: Record<string, unknown>): boolean {
+  return valueIdentityFields.every(field => typeof record[field] === 'string' && (record[field] as string).trim() !== '' &&
+    (record[field] as string).length <= macroEconomicCalendarClientPolicy.maximumTextLength &&
+    !(record[field] as string).includes('|'))
+}
+
+function isManualValueInput(value: unknown): value is SetMacroEconomicCalendarManualValueInput {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value)
+  if (keys.some(key => !['countryCode', 'metricKey', 'periodKey', 'consensus', 'actual'].includes(key))) return false
+  if (!isValueIdentity(value)) return false
+  return (value.consensus === undefined || typeof value.consensus === 'string') &&
+    (value.actual === undefined || typeof value.actual === 'string')
+}
+
+function isClearManualValueInput(value: unknown): value is ClearMacroEconomicCalendarManualValueInput {
+  return isRecord(value) && Object.keys(value).length === 3 && isValueIdentity(value)
+}
+
+function sanitizeManualValue(value: unknown): MacroEconomicCalendarManualValueResult {
+  if (!isRecord(value)) return { state: 'rejected' }
+  const state = value.state
+  // 只认三种结果：别的形状不是我们发出去的那份答案，按拒绝处理，绝不当成「已保存」。
+  return state === 'saved' || state === 'cleared' || state === 'rejected' ? { state } : { state: 'rejected' }
 }
 
 function isReleaseTimeInput(value: unknown): value is SetMacroEconomicCalendarReleaseTimeInput {

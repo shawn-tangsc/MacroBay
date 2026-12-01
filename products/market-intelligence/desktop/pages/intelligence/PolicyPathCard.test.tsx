@@ -155,9 +155,8 @@ describe('policy path card', () => {
     expect(hinted).not.toBeNull()
     expect(hinted?.getAttribute('aria-label')).toContain('10')
     expect(hinted?.getAttribute('aria-label')).not.toContain('{')
-    // Only the readable transcription of "10–2" belongs here; guidance a sighted reader cannot see
-    // must stay out of the accessible name and live in the drawer instead.
-    expect(hinted?.getAttribute('aria-label')).not.toContain(text.dissentNote)
+    // 那句「反对票在下方列出」的引导语已随 2026-11-25 的一屏收敛删除（它就在同一节里、指向自己），
+    // 「引导句不许进可访问名」因此没有可判对象了；这一行剩下的判据是上面三条。
   })
 
   it('marks a stale quote with its own colour state', async () => {

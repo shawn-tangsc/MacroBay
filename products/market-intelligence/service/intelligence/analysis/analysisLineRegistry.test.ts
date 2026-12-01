@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup
@@ -10,6 +10,7 @@ import type { NewsInterpretationBody } from '../../../contracts/newsInterpretati
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
+import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -156,11 +157,12 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const summary = repository.getSummaryForRun(run.id)
     expect(summary).toMatchObject({ analysisKind: 'news', eventGroupId: group.id, version: 1 })
     expect(repository.getRun(run.id)?.status).toBe('succeeded')
-    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要、不推送。
+    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要。
     expect(repository.listPredictions(summary!.id)).toEqual([])
     expect(repository.listTimeline({ eventGroupId: group.id }).items).toEqual([])
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBeNull()
     expect(appendRunSummary).not.toHaveBeenCalled()
+    // 读者手动那条（`news.manual`）不推：它既没有达门槛的原因码，也不是信号键。
     expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
 
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
@@ -193,4 +195,163 @@ it('lets the market line write predictions, the timeline, the group pointer and 
   } finally {
     repository.close()
   }
+})
+
+/**
+ * 同一个组连续两次修正，版本号不许撞。
+ *
+ * 2026-11-29 用户点「重新生成」失败的真因：修正写的摘要**不推进组指针**（首屏只由首次分析推进），
+ * 而市场线原来按「指针那一版的 +1」算版本。于是有过一次修正的组，下一次修正算出的版本号正好是
+ * 上一份修正用过的号，撞 `unique(event_group_id, version)`，整份作废成 `analysis-storage-failed`——
+ * 界面上只说「最近一次解析失败」，点几次都一样。
+ */
+it('gives two corrections in a row distinct versions instead of colliding on the version index', async () => {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  /**
+   * 三次运行各用一份**不同时刻**的快照：幂等键含快照哈希，同一份快照的第二次修正会被判成同一次
+   * 运行（那是另一条正确行为），这里要验的是版本号，所以让三次各不相同。
+   */
+  const snapshotAt = (iso: string): EvidenceSnapshot => ({
+    ...snapshot(), id: `mi-es-${iso.slice(11, 19)}`, asOf: iso, dataCutoff: iso,
+    snapshotHash: buildAnalysisSnapshotHash({ profileId: 'crypto-market-analysis-v1', asOf: iso, dataCutoff: iso,
+      facts, missingDomains: [], caveats: [], evidenceRefs })
+  })
+  const claim = (id: string, at: string, phase: 'initial' | 'correction'): AnalysisRun => {
+    const snap = snapshotAt(at)
+    repository.appendSnapshot(snap)
+    const service = createAnalysisRunService({ repository, now: () => at, idFactory: () => id })
+    const run = service.enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: snap.id,
+      snapshotHash: snap.snapshotHash, analysisPhase: phase, triggerKey: 'manual.refresh' }).run
+    expect(repository.claimRun(run.id, at)).toBe(true)
+    return run
+  }
+  try {
+    repository.appendEventGroup(group)
+    const first = claim('mi-ar-first', '2026-09-25T08:30:00.000Z', 'initial')
+    await marketAnalysisLine.persist(first, output, { repository, snapshot: snapshotAt('2026-09-25T08:30:00.000Z'),
+      now: later, idFactory: () => 'mi-as-first' })
+    const firstSummary = repository.getSummaryForRun(first.id)!
+    expect(firstSummary.version).toBe(1)
+    // 首次分析推进组指针；之后的修正不推进它。
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+
+    const second = claim('mi-ar-second', '2026-09-25T08:40:00.000Z', 'correction')
+    await marketAnalysisLine.persist(second, output, { repository, snapshot: snapshotAt('2026-09-25T08:40:00.000Z'),
+      now: later, idFactory: () => 'mi-as-second' })
+    expect(repository.getSummaryForRun(second.id)?.version).toBe(2)
+    // 修正不改指针：这正是旧算法算错版本号的前提。
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+
+    // 第二次修正：旧算法在这里算出版本 2（已被占用）→ UNIQUE 冲突；新算法必须给出 3。
+    const third = claim('mi-ar-third', '2026-09-25T08:50:00.000Z', 'correction')
+    await marketAnalysisLine.persist(third, output, { repository, snapshot: snapshotAt('2026-09-25T08:50:00.000Z'),
+      now: later, idFactory: () => 'mi-as-third' })
+    expect(repository.getSummaryForRun(third.id)?.version).toBe(3)
+    expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+  } finally {
+    repository.close()
+  }
+})
+
+it('pushes a signal-triggered news interpretation through the same notifier', async () => {
+  // 2026-12-01 第 5 笔：舆情强档的结论以前一条都不推——新闻线落库后根本没接推送（只有市场线接了）。
+  // 现在走同一个构造器与 notifier；原因码 `signal-high-triggered` 本来就在达门槛表里，不新增码。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news', 'mi-ar-news-signal')
+    repository.appendTriggerLedger({
+      id: 'mi-ledger-news', eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: 'story:2026-12-01:item-1',
+      decision: 'queued', reasonCode: 'signal-high-triggered', snapshotHash: snapshot().snapshotHash,
+      analysisRunId: run.id, createdAt: asOf
+    })
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news',
+      notifyAnalysisConclusion
+    })
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
+      runId: run.id,
+      triggerKey: run.triggerKey,
+      bucket: `signal-high-triggered:${group.id}`,
+      conclusionDirection: 'bearish'
+    })
+  } finally {
+    repository.close()
+  }
+})
+
+/**
+ * 不许静默（2026-12-01 用户「AI分析怎么又没推送呢」）：推送那段原来只有一个 `catch {}`，
+ * 于是在库里、日志里都查不到「为什么没推」。现在每一种出口各留一行具名痕迹，
+ * 而且**有上限**——平台提交队列卡住时，发布流程不许跟着挂死。
+ */
+describe('the market line never drops a conclusion push silently', () => {
+  it('records a named skip when the run has no reason code and its key is not a signal', async () => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      // 没有账本行 → 原因码读不到；键不是 signal.* → 回落判据也不成立。
+      const run = { ...claimedRun(repository, 'market'), triggerKey: 'unknown.key' }
+      const logPushDiagnostic = vi.fn()
+      await marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: vi.fn(async () => undefined)
+      })
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
+        reason: 'no-reason-code:unknown.key'
+      }))
+    } finally {
+      repository.close()
+    }
+  })
+
+  it('records the error when the notifier throws, and still publishes', async () => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      await expect(marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: vi.fn(async () => { throw new Error('submit-boom') })
+      })).resolves.toBeUndefined()
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify', error: 'Error:submit-boom'
+      }))
+      expect(repository.getSummaryForRun(run.id)).toBeDefined()
+    } finally {
+      repository.close()
+    }
+  })
+
+  it('gives up waiting after the timeout, records it, and does not hang the publish', async () => {
+    // 2026-12-01 的真实形状：提交排在那条唯一队列上等不到执行，生产者一直 await。
+    vi.useFakeTimers()
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      const pending = marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: () => new Promise<void>(() => {}) // 永不 settle
+      })
+      await vi.advanceTimersByTimeAsync(analysisConclusionPushPolicy.notifyTimeoutMs + 1)
+      await expect(pending).resolves.toBeUndefined()
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify',
+        error: 'Error:analysis-conclusion-notify-timeout'
+      }))
+    } finally {
+      vi.useRealTimers()
+      repository.close()
+    }
+  })
 })

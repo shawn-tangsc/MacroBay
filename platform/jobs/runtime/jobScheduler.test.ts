@@ -215,6 +215,144 @@ describe('jobScheduler', () => {
 
     })
   })
+
+  /**
+   * `lastComplete` 的口径只有一条：**下一次 = 上次完成 + 间隔**（与设置页投影同一个公式）。
+   *
+   * 原来注册时按「此刻 + 间隔」重挂，于是重启比间隔更频繁的机器上，每次启动都把它往后推一整个
+   * 间隔——历史里那条完成记录一直没被用上，这个作业永远轮不到。
+   */
+  it('re-arms a lastComplete interval from the persisted completion, not from the registration time', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => false,
+        hasActiveRun: () => false,
+        lastCompletedAt: () => '2026-11-26T09:40:00.000Z'
+      })
+
+      const definition = createDefinition({
+        id: 'interval-hourly',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      })
+      scheduler.setSchedule(definition)
+
+      // 上次完成 09:40 + 1 小时 = 10:40。按「注册时刻 + 1 小时」会等到 11:00。
+      vi.advanceTimersByTime(39 * 60_000)
+      expect(enqueue).not.toHaveBeenCalled()
+
+      vi.advanceTimersByTime(60_000)
+      expect(enqueue).toHaveBeenCalledTimes(1)
+      expect(enqueue).toHaveBeenCalledWith(definition)
+    })
+  })
+
+  it('fires once immediately when the persisted completion is already older than one interval', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => false,
+        hasActiveRun: () => false,
+        // 90 分钟前完成的：这一轮已经欠着了。
+        lastCompletedAt: () => '2026-11-26T08:30:00.000Z'
+      })
+
+      scheduler.setSchedule(createDefinition({
+        id: 'interval-overdue',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      }))
+
+      vi.advanceTimersByTime(1)
+      // 补一次就够：欠多少轮都只补一轮，不把漏掉的每一轮重放（那是几百次并发采集）。
+      expect(enqueue).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('waits a full interval when no completion was ever recorded', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => false,
+        hasActiveRun: () => false,
+        lastCompletedAt: () => null
+      })
+
+      scheduler.setSchedule(createDefinition({
+        id: 'interval-never-ran',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      }))
+
+      vi.advanceTimersByTime(3_599_999)
+      expect(enqueue).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(1)
+      expect(enqueue).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('keeps a repeated setSchedule on the same deadline and leaves other definitions alone', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      const completions: Record<string, string | null> = {
+        'interval-a': '2026-11-26T09:40:00.000Z', // 10:40 到期
+        'interval-b': '2026-11-26T09:55:00.000Z' // 10:55 到期
+      }
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => false,
+        hasActiveRun: () => false,
+        lastCompletedAt: (definitionId) => completions[definitionId] ?? null
+      })
+
+      const definitionA = createDefinition({
+        id: 'interval-a',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      })
+      const definitionB = createDefinition({
+        id: 'interval-b',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      })
+
+      scheduler.setSchedule(definitionA)
+      scheduler.setSchedule(definitionB)
+      // 开关切换会重复注册：同一条定义重挂不能把 A 自己或 B 的到期时刻往后推。
+      scheduler.setSchedule(definitionA)
+
+      vi.advanceTimersByTime(40 * 60_000)
+      expect(enqueue.mock.calls.map(([definition]) => definition.id)).toEqual(['interval-a'])
+
+      vi.advanceTimersByTime(15 * 60_000)
+      expect(enqueue.mock.calls.map(([definition]) => definition.id)).toEqual(['interval-a', 'interval-b'])
+    })
+  })
+
+  it('does not catch up while a run of the same definition is still active', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => false,
+        hasActiveRun: () => true,
+        lastCompletedAt: () => '2026-11-26T08:30:00.000Z'
+      })
+
+      scheduler.setSchedule(createDefinition({
+        id: 'interval-busy',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      }))
+
+      vi.advanceTimersByTime(1)
+      // 在跑的那一轮结束时会 `notifyRunCompleted` 重挂；现在补一次就是同一间隔里的第二次运行。
+      expect(enqueue).not.toHaveBeenCalled()
+    })
+  })
 })
 
 function createDefinition(overrides: Partial<JobDefinition>): JobDefinition {
@@ -243,3 +381,33 @@ async function withFakeTimers<T>(run: () => Promise<T> | T): Promise<T> {
     vi.useRealTimers()
   }
 }
+
+describe('jobScheduler lastComplete chain', () => {
+  it('keeps the chain alive when the catch-up tick lands on a locked concurrency key', async () => {
+    await withFakeTimers(async () => {
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const enqueue = vi.fn()
+      let locked = true
+      const scheduler = createJobScheduler({
+        enqueue,
+        isLocked: () => locked,
+        hasActiveRun: () => false,
+        lastCompletedAt: () => '2026-11-26T08:30:00.000Z'
+      })
+
+      scheduler.setSchedule(createDefinition({
+        id: 'interval-locked',
+        concurrencyKey: 'collector',
+        trigger: { kind: 'interval', intervalMs: 3_600_000, anchor: 'lastComplete' }
+      }))
+
+      // 逾期的那一轮撞上锁：不跑，但这不等于「以后都不跑」。
+      vi.advanceTimersByTime(1)
+      expect(enqueue).not.toHaveBeenCalled()
+
+      locked = false
+      vi.advanceTimersByTime(3_600_000)
+      expect(enqueue).toHaveBeenCalledTimes(1)
+    })
+  })
+})

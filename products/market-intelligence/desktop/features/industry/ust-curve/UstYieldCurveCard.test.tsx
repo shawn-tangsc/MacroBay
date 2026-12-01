@@ -7,20 +7,12 @@ import { macroRatesSnapshotPublicPolicy } from '../../../../contracts/macro/macr
 import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { resolveProductTextKey } from '../../../shared/i18n/productTextKey'
 import { UstYieldCurveCard } from './UstYieldCurveCard'
+import { ustRowLinks, type UstRowLink } from './ustRowLinks'
+import type { UstRowId } from './ustCurveModel'
 
 const series = macroRatesSnapshotPublicPolicy.series
 const copy = (key: string): string => resolveProductTextKey('zh-CN', key)
 const t = (key: string): string => copy(`pages.intelligence.portal.dashboard.ustCurve.${key}`)
-/**
- * 取一句**已经在表里**的文案。未知键解析成空串，直接 `toContain(t(...))` 会退化成
- * `toContain('')`——永远绿。所以先钉「这句存在」，再比内容。
- */
-const sentence = (key: string): string => {
-  const value = t(key)
-  expect(value, `${key} 必须在文案表里`).not.toBe('')
-  return value
-}
-
 function window(count: number, valueAt: (index: number) => number, start = '2026-01-02') {
   const days: string[] = []
   const cursor = new Date(`${start}T00:00:00.000Z`)
@@ -66,7 +58,7 @@ function mount(overrides: Partial<Parameters<typeof UstYieldCurveCard>[0]> = {})
   document.body.appendChild(host)
   const root = createRoot(host)
   const element = (next: Partial<Parameters<typeof UstYieldCurveCard>[0]>) => createElement(UstYieldCurveCard, {
-    snapshot: fullSnapshot(), state: 'ready' as const, resolveText: copy, timeZone: 'Asia/Shanghai',
+    snapshot: fullSnapshot(), state: 'ready' as const, resolveText: copy,
     onRefresh: () => undefined, onEnableSource: () => undefined, ...next
   })
   act(() => root.render(element(overrides)))
@@ -139,7 +131,7 @@ describe('国债收益率卡', () => {
     unmount()
   })
 
-  it('keeps the as-of out of every row: the footer is the only place that states the days', () => {
+  it('keeps the as-of out of every row, including the one series that prints a day later', () => {
     // 真实库 2026-11-22 的样子（`macro_market_points` 逐条查过）：16 条收益率都在 11-19，
     // 三条通胀预期（T5YIE / T10YIE / T5YIFR）在 11-20——它们本来就晚一天发布。
     // 行内那行「截至 …」已经删掉（用户 2026-11-24：它把别的内容挤掉；新鲜度在卡片底部那行说就够了）。
@@ -158,26 +150,22 @@ describe('国债收益率卡', () => {
         ]
       })
     })
-    // 行内不再有任何 as-of：既没有那个元素，也没有那句话。
+    // 行内不再有任何 as-of：那一格元素根本不存在（结构断言，不借任何文案键当锚）。
     expect(cells(host, '.mi-ust__row-as-of')).toHaveLength(0)
-    const stem = t('templates.asOf').slice(0, t('templates.asOf').indexOf('{date}'))
-    expect(stem).not.toBe('')
-    expect(text(host.querySelector('tbody'))).not.toContain(stem)
-    // 页脚照旧写区间：两个观测日都真实存在。
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(
-      t('templates.footRange').replace('{from}', '2026-11-19').replace('{to}', '11-20'))
     unmount()
   })
 
-  it('writes the observation range in the footer only, never beside a row name', () => {
-    const slow = reading(series.breakeven10y, window(3, () => 2.4, '2026-02-02'))
-    const base = fullSnapshot() as AvailableView
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({ readings: base.readings.filter((entry) => entry.seriesId !== series.breakeven10y).concat([slow]) })
-    })
-    // 慢一天的那一行也不写「截至 …」；底部那行照旧给出区间。
-    expect(text(host.querySelector('tbody'))).not.toContain(t('templates.asOf').replace('{date}', slow.period.slice(5)))
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(t('templates.footRange').replace('{from}', '').slice(0, 3))
+  it('draws no footer strip under the card, and leaves no empty placeholder in its place', () => {
+    // 用户 2026-11-27 定「整行删掉」：观测日 / 滞后 / 来源 / 时区 / 归一基准日那一整条都不再画，
+    // 而且不能拿一个空 `<p>` 或空行替它占位。卡面确实因此不再说数据截至哪天、也不说滞后——这是
+    // 用户接受的代价，不是漏做。
+    const { host, unmount } = mount()
+    expect(host.querySelector('.mi-ust__foot')).toBeNull()
+    expect(host.querySelectorAll('.mi-ust p')).toHaveLength(0)
+    // 卡的数据区只有两块：左边的表、右边的图。第三块（页脚）不能以任何形式回来。
+    const body = host.querySelector('.mi-ust__body')!
+    expect([...body.children].map((node) => node.className))
+      .toEqual(['mi-ust__table-col', 'mi-ust__chart-col'])
     unmount()
   })
 
@@ -244,7 +232,7 @@ describe('国债收益率卡', () => {
     unmount()
   })
 
-  it('opens on the from-start reading: the switch sits on it, the axis is bp, and the baseline is named', () => {
+  it('opens on the from-start reading: the switch sits on it and the axis is bp', () => {
     const { host, unmount } = mount()
     // 选中态由切换器自己给（`aria-pressed`），不是靠样式猜的。
     const normalized = cells(host, '.segmented__item').find((item) => text(item) === t('mode.normalized'))!
@@ -257,10 +245,6 @@ describe('国债收益率卡', () => {
     expect(yTicks.length).toBeGreaterThan(0)
     for (const tick of yTicks) expect(tick).toContain('bp')
 
-    // 页脚那行基线说明在（`UstFooter` 的 normalized 分支）：五条线共有起点时写那一天。
-    const base = sentence('templates.footBase')
-    expect(base).toContain('{date}')
-    expect(text(host.querySelector('.mi-ust__foot'))).toContain(base.slice(0, base.indexOf('{date}')))
     unmount()
   })
 
@@ -273,12 +257,12 @@ describe('国债收益率卡', () => {
     const { host, unmount } = mount()
     try {
       const svg = host.querySelector('svg.mi-ust__svg')!
-      // 最右一列：图的右缘 = 800 − 112 = 688；指针落在这里，十字线就在最后一根上。
-      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 688, bubbles: true })) })
+      // 最右一列：图的右缘 = 800 − 16 = 784（线末读数已去掉，右缘只留 16）；指针落在这里，十字线就在最后一根上。
+      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 784, bubbles: true })) })
       const tooltip = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
       expect(tooltip).not.toBeNull()
-      // 右边放不下（800 − 688 = 112 < 228）→ 翻到左侧 688 − 12 − 210 = 466，右缘 676 不越界。
-      expect(tooltip.style.left).toBe('466px')
+      // 右边放不下（800 − 784 = 16 < 228）→ 翻到左侧 784 − 12 − 210 = 562，右缘 772 不越界。
+      expect(tooltip.style.left).toBe('562px')
       expect(parseFloat(tooltip.style.left) + 210).toBeLessThanOrEqual(800 - 6)
       // 默认归一：牌上的数是 bp。
       const normalizedValues = cells(tooltip, 'b').map(text)
@@ -289,7 +273,7 @@ describe('国债收益率卡', () => {
       const level = cells(host, '.segmented__item').find((item) => text(item) === t('mode.level'))!
       act(() => { level.click() })
       const next = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
-      expect(next.style.left).toBe('466px')
+      expect(next.style.left).toBe('562px')
       const levelValues = cells(next, 'b').map(text)
       expect(levelValues.length).toBe(normalizedValues.length)
       for (const value of levelValues) expect(value).toMatch(/%$/)
@@ -298,37 +282,6 @@ describe('国债收益率卡', () => {
       if (width) Object.defineProperty(HTMLElement.prototype, 'clientWidth', width)
       if (height) Object.defineProperty(HTMLElement.prototype, 'clientHeight', height)
     }
-  })
-
-  it('names the common baseline in the footer, never one line\'s earlier first day', () => {
-    // 10Y 只有 6 月以来的数据，其余四条从 1 月就有、窗口尾端同在 6 月：归一基准只能是 6 月那一天。
-    const late = reading(series.us10y, window(40, (index) => 4 + index / 100, '2026-06-01'))
-    const long = (seriesId: string) => reading(seriesId, window(120, () => 4.4))
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({
-        readings: [long(series.us3m), long(series.us2y), long(series.us5y), long(series.us30y), late,
-          reading(series.real10y), reading(series.breakeven10y)]
-      })
-    })
-    // 默认就是起点归一，不用先点一次切换器。
-    const foot = text(host.querySelector('.mi-ust__foot'))
-    const base = sentence('templates.footBase')
-    expect(foot).toContain(base.replace('{date}', late.window[0]!.period))
-    // 只有一句基准：页脚报两条线就是让读者自己猜哪一个才是曲线的起点。
-    const stem = base.slice(0, base.indexOf('{date}'))
-    expect(foot.split(stem)).toHaveLength(2)
-    unmount()
-  })
-
-  it('says each line is normalized from its own first observation only when no day is shared', () => {
-    const { host, unmount } = mount({
-      snapshot: fullSnapshot({
-        readings: [reading(series.us3m), reading(series.us10y, window(30, () => 4, '2026-05-01'))]
-      })
-    })
-    const foot = text(host.querySelector('.mi-ust__foot'))
-    expect(foot).toContain(sentence('templates.footBasePerLine'))
-    unmount()
   })
 
   it('switches the curve window without touching a single table cell', () => {
@@ -384,3 +337,107 @@ describe('国债收益率卡', () => {
     unmount()
   })
 })
+
+/**
+ * 行名外链（用户 2026-11-27「行情优先」，界面设计与架构师已定形）。
+ *
+ * 九行**全部**可点，包括「未接入」「暂时读不到」那两行：点开是去外面看行情，与本地这次读没读到无关，
+ * 所以那两行不加 `aria-disabled`、不变色、不挂「不可用」样式。锚点只包名字文字，不外扩到整格整行。
+ */
+describe('国债收益率卡的行名外链', () => {
+  const names = ['3M', '2Y', '5Y', '10Y', '30Y', '10Y−2Y', '10Y−3M', '10Y 实际利率', '10Y 通胀补偿'] as const
+  const ids: readonly UstRowId[] = ['3m', '2y', '5y', '10y', '30y', '10y2y', '10y3m', 'real', 'breakeven']
+  const rowFor = (host: HTMLElement, name: string) =>
+    cells(host, 'tbody tr').find((row) => text(row.querySelector('th')) === name)!
+  const anchorFor = (host: HTMLElement, name: string) => rowFor(host, name).querySelector<HTMLAnchorElement>('th a')
+
+  it('links all nine row names to their own quote page, with the name as the visible text', () => {
+    const { host, unmount } = mount()
+    const rows = cells(host, 'tbody tr')
+    expect(rows).toHaveLength(9)
+    rows.forEach((row, index) => {
+      const id = ids[index]!
+      const anchors = cells(row, 'th a')
+      // 每行恰好一个锚点：行名旁边再多一个入口就是同一件事两个去处。
+      expect(anchors, id).toHaveLength(1)
+      const anchor = anchors[0] as HTMLAnchorElement
+      expect(anchor.getAttribute('href'), id).toBe(ustRowLinks[id].url)
+      // 浏览器解析后再比一次（`href` 会被规范化）。
+      expect(anchor.href, id).toBe(new URL(ustRowLinks[id].url).href)
+      // 可见文字就是行名本身：不加图标、不加箭头、不加后缀。
+      expect(text(anchor), id).toBe(names[index])
+      // 名字只当名字（用户 2026-11-27）：不加下划线、不挂箭头、不加后缀——锚点里没有任何元素子节点。
+      expect(anchor.children, id).toHaveLength(0)
+      // 锚点只包名字：`<th>` 里除了它没有别的东西。
+      expect(row.querySelector('th')!.children, id).toHaveLength(1)
+      expect(anchor.getAttribute('target'), id).toBe('_blank')
+      expect(anchor.getAttribute('rel'), id).toBe('noreferrer')
+    })
+    unmount()
+  })
+
+  it('names the series it opens and the venue in the accessible name', () => {
+    const { host, unmount } = mount()
+    const venues = { '3m': 'venue.cnbc', '10y2y': 'venue.fred' } as const
+    for (const [id, venueKey] of Object.entries(venues)) {
+      const name = names[ids.indexOf(id as UstRowId)]!
+      expect(anchorFor(host, name)?.getAttribute('aria-label'), id)
+        .toBe(t('rowLinkAria').replace('{tenor}', name).replace('{venue}', t(venueKey)))
+    }
+    // 站点名两种语言都写原名，中文界面的读屏名里也必须是 CNBC / FRED。
+    expect(t('venue.fred')).toBe('FRED')
+    expect(t('venue.cnbc')).toBe('CNBC')
+    unmount()
+  })
+
+  it('asks for a new window and never navigates the app in place', () => {
+    // happy-dom 里没有 `window.open`，所以现场装一个可观察的替身，再用同一个口子断言「没被调用」。
+    const open = vi.fn(() => null)
+    Object.defineProperty(window, 'open', { configurable: true, writable: true, value: open })
+    const before = document.URL
+    const { host, unmount } = mount()
+    try {
+      const anchor = anchorFor(host, '10Y')!
+      // 主窗 handler 一律 deny 并把这次 `_blank` 请求交给宿主 openExternal；这里既不能 window.open，
+      // 也不能把应用本身导航走。
+      act(() => { anchor.click() })
+      expect(open).not.toHaveBeenCalled()
+      expect(document.URL).toBe(before)
+    } finally {
+      unmount()
+      Reflect.deleteProperty(window, 'open')
+    }
+  })
+
+  it('keeps the link on rows that have no reading: 未接入 and 暂时读不到 are about this machine', () => {
+    const { host, unmount } = mount({
+      snapshot: fullSnapshot({ readings: [reading(series.us10y)] }),
+      admittedSeriesIds: [series.us10y, series.us2y]
+    })
+    const table = text(host.querySelector('tbody'))
+    expect(table).toContain(t('notConnected'))
+    expect(table).toContain(t('unreadableOne'))
+    for (const name of ['3M', '2Y']) {
+      const anchor = anchorFor(host, name)
+      expect(anchor, name).not.toBeNull()
+      expect(anchor!.getAttribute('href')).toBe(ustRowLinks[name === '3M' ? '3m' : '2y'].url)
+      // 不加「不可用」的语义与样式：名字不变色、也不标 aria-disabled。
+      expect(anchor!.hasAttribute('aria-disabled'), name).toBe(false)
+      expect(anchor!.className, name).toBe('mi-ust__row-link')
+    }
+    unmount()
+  })
+
+  it('falls back to plain text when the table has no entry for a row', () => {
+    const partial: Record<string, UstRowLink> = { ...ustRowLinks }
+    delete partial['10y']
+    const { host, unmount } = mount({ rowLinks: partial as never })
+    // 不猜 URL、不退回搜索页：名字退成纯文字。
+    expect(anchorFor(host, '10Y')).toBeNull()
+    expect(text(rowFor(host, '10Y').querySelector('th'))).toBe('10Y')
+    // 其余八行照旧。
+    expect(cells(host, 'tbody th a')).toHaveLength(8)
+    unmount()
+  })
+})
+

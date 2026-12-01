@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CrossAssetObservationPanel } from './CrossAssetObservationPanel'
+import { EVENT_LABEL_FONT_PX } from './crossAssetEventLabelLayout'
+import { crossAssetRowSources } from './crossAssetRowSource'
 import { productText } from '../../../shared/i18n/productText'
 import { parseCrossAssetSnapshot } from '../../../../contracts/crossAssetObservationContracts'
 import { createCrossAssetSnapshotQuery } from '../../../../service/intelligence/cross-asset/crossAssetSnapshotQuery'
@@ -167,6 +169,59 @@ describe('cross-asset observation workspace', () => {
       expect(host.querySelector('[data-status-row="gold"] [data-synthetic]')).toBeNull()
       const headers = [...host.querySelectorAll('.mi-cross-asset__status-table thead th')].map(th => th.textContent)
       expect(headers).toEqual([text.statusColumns.asset, text.statusColumns.latest, '15m', '1h', '24h', '7d'])
+    } finally { await act(async () => root.unmount()); host.remove() }
+  })
+
+  /**
+   * 用户 2026-11-27：「这里美元黄金的名字给我支持点击，点击后跳到最权威官方的官方 url 界面上」。
+   *
+   * 钉四件：① 五行行名（美元 / 黄金 / 纳指 / BTC / ETH）都是链接，地址**只**来自
+   * `crossAssetRowSources`（表里渲染、用例断言读同一处，组件源码里不许出现第二份 URL 字面量）；
+   * ② 外链走法 `target="_blank"` + `rel="noreferrer"`（主窗 deny 之后交宿主 openExternal，不在本窗
+   * 跳转）；③ 可见文字仍是行名本身——不加图标、不加箭头、不加后缀；④ 读屏名说出**去哪**（含站点名）。
+   *
+   * 纳指那行的读屏名用**指数本尊**的名字（纳斯达克 100），不照读代理标签「QQQ」：这一行退到代理
+   * 时代理只是替身，链接永远指向指数本尊的官方页，照读「QQQ」就是说错了去哪。
+   */
+  it('links all five asset row names to their source pages, and nothing else', async () => {
+    const host = document.createElement('div'); document.body.append(host)
+    const root = createRoot(host)
+    const text = productText['zh-CN'].pages.intelligence.portal.dashboard.crossAsset
+    const asOf = '2026-09-14T12:00:00.000Z'
+    const macro = { state: 'available', asOf, source: { enabled: true, hasCredential: true }, readings: [
+      { seriesId: 'dxy-synthetic', level: 101.42, atMs: Date.parse(asOf), returns: { '15m': 0.12, '1h': 0.34, '24h': 0.78, '7d': 0.56 }, synthetic: true },
+      { seriesId: 'xau-usd', level: 3412.55, atMs: Date.parse(asOf), returns: { '15m': 0.05, '1h': 0.15, '24h': -0.4 } }
+    ], caveats: ['synthetic-dollar-index', 'provider-time-series'] }
+    const client = { acquire: async () => ({ state: 'unavailable' }), query: async () => ({ state: 'unavailable' }), release: vi.fn() }
+    try {
+      await act(async () => root.render(createElement(ScopedCrossAssetObservationPanel,
+        { client: client as never, macroSnapshot: macro as never, text })))
+      const linked = [
+        // [行, 屏幕上那个名字（也就是读屏名里的名字）]
+        ['dxy', text.assetLabels.dxy],
+        ['gold', text.assetLabels.gold],
+        ['index', text.indexNames.real],
+        ['btc', text.assets.btc],
+        ['eth', text.assets.eth]
+      ] as const
+      for (const [id, name] of linked) {
+        const source = crossAssetRowSources[id]
+        const anchor = host.querySelector(`[data-status-row="${id}"] .mi-cross-asset__row-name a`)
+        expect(anchor, id).not.toBeNull()
+        // 地址只有一处出处：来源表。
+        expect(anchor?.getAttribute('href')).toBe(source.url)
+        expect(anchor?.getAttribute('target')).toBe('_blank')
+        expect(anchor?.getAttribute('rel')).toBe('noreferrer')
+        // 可见文字就是行名，不挂装饰。
+        expect(anchor?.textContent, id).toBe(id === 'index' ? text.indexNames.proxy : name)
+        expect(anchor?.querySelector('*')).toBeNull()
+        // 读屏名说出**去哪**。
+        expect(anchor?.getAttribute('aria-label'), id)
+          .toBe(text.rowSourceLinkAria.replace('{site}', source.site).replace('{name}', name))
+      }
+      // 组件里没有第二份 URL 字面量：换页面只改来源表一处。
+      const rows = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/crossAssetStatusRows.tsx', 'utf8')
+      expect(rows).not.toMatch(/https?:\/\//)
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
@@ -415,7 +470,7 @@ describe('cross-asset observation workspace', () => {
     } finally { await act(async () => root.unmount()); host.remove() }
   })
 
-  it('owns three responsive layouts and visible tooltip bounds without changing dashboard overflow', () => {
+  it('owns three responsive layouts, a full-width plot and one dashboard overflow rule', () => {
     const css = readFileSync('products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetObservationPanel.css', 'utf8')
     expect(css).toContain('container-type: inline-size')
     expect(css).toContain('@container mi-cross-asset (min-width: 1200px)')
@@ -429,7 +484,15 @@ describe('cross-asset observation workspace', () => {
     // 跨市场观察 is temporarily unrendered, so its track token and rules are gone with it.
     expect(css).not.toContain('--mi-cross-asset-observations-width')
     expect(css).not.toMatch(/\.mi-cross-asset__observations\s*\{/)
-    expect(css).toContain('max-width: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset))')
+    // 图框是**单列**：绘图区一个人占满整格（2026-11-27）。上一版沿用自绘版的「轴宽 62px + 1fr」两列，
+    // 图交给 ECharts 之后格子里只剩一个孩子，网格把它摆进第一列：绘图区 62px 宽，而 ECharts 的
+    // grid(left 46 + right 16) 正好吃成 0——用户真机看到「只有左边一排百分比，一条线都没有」。
+    expect(css).toMatch(/\.mi-cross-asset__chart-frame \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
+    expect(css).not.toContain('--mi-cross-asset-axis-width')
+    // 自绘版的手写浮层与竖轴/刻度/零线类随 ECharts 一起删干净了（浮层翻边现在归 `tooltip.confine`），
+    // 死 CSS 不许留着当判据。
+    expect(css).not.toMatch(/\.mi-cross-asset__tooltip/)
+    expect(css).not.toMatch(/\.mi-cross-asset__(y-axis|ticks|crosshair|zero)\b/)
     expect(css).not.toContain('overflow: hidden')
     // 五条线的颜色归调色板（`--mi-dashboard-chart-*`，`cryptoDashboard.css` 是唯一 owner），面板只命名；
     // 两两分得清那条规则由 `crossAssetChartPalette.test.ts` 按数值断言。
@@ -473,7 +536,24 @@ describe('cross-asset observation workspace', () => {
     expect(css).not.toMatch(/\.mi-cross-asset__quote > small/)
     // 图框地板要能生效：svg 必须脱离文档流，否则它拿 viewBox 的 1000×200 内在比例（宽 × 0.2）
     // 把地板整个盖过去（界面设计 2026-11-23 探到的那处）。
-    expect(css).toMatch(/\.mi-cross-asset__plot svg \{[^}]*position: absolute;[^}]*inset: 0/)
+    // 绘图区现在是 ECharts（SVG renderer）：容器绝对铺满，svg 由库自己定宽高——它的内在比例不再能盖过地板。
+    expect(css).toMatch(/\.mi-cross-asset__plot-canvas \{[^}]*position: absolute;[^}]*inset: 0/)
+    // svg 的宽高交给库去量：铺成 100% 会把「量错尺寸」画成「差不多对」——上一版写死 200 高，
+    // 图框地板是 116/150，库按 200 排版、svg 又被拉回 100%，刻度就是这么被压扁的。
+    expect(css).not.toMatch(/\.mi-cross-asset__plot-canvas svg/)
+    // 名字住在**图上方那条带子**里（用户 2026-11-28：名字画在曲线上会盖住走势），常驻、不等 hover：
+    // 带子与药丸各一条规则，字号与组件里的宽度估算同一个数；曲线区里只剩竖线标记。
+    expect(css).toMatch(/\.mi-cross-asset__event-labels \{[^}]*position: relative/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label \{[^}]*font-size: 11px/)
+    expect(css).not.toMatch(/\.mi-cross-asset__event-label \{[^}]*display: none/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label \{[^}]*color: var\(--mi-cross-asset-text\)/)
+    expect(EVENT_LABEL_FONT_PX).toBe(11)
+    // 颜色分两类（用户 2026-11-27）：一级指标红、期权到期蓝。竖线自己一个色号，药丸的边框跟着类别走，
+    // 字色仍是中性——字染红会被读成「这条发布出事」，而它讲的只是类别。
+    expect(css).toContain('.mi-cross-asset__event-line[data-kind="release"] { --mi-cross-asset-event-color: var(--danger); }')
+    expect(css).toContain('.mi-cross-asset__event-line[data-kind="expiry"] { --mi-cross-asset-event-color: var(--info-mark); }')
+    expect(css).toMatch(/\.mi-cross-asset__event-line \{[^}]*var\(--mi-cross-asset-event-color\)/)
+    expect(css).toMatch(/\.mi-cross-asset__event-label\[data-kind="expiry"\] \{[^}]*border-color: var\(--info-mark\)/)
     expect(css).toMatch(/\.mi-cross-asset__plot \{[^}]*position: relative/)
     // 单栏（<800）没有旁边那张图，图框地板仍是 100：不写规则。
     expect(css).not.toMatch(/@container mi-cross-asset \(min-width: 720px\)/)
@@ -481,7 +561,6 @@ describe('cross-asset observation workspace', () => {
     // 那一栏必须自己成定位祖先并且继续吃余量，否则 `max-height: 100%` 又落回绘图区。
     expect(css).toMatch(/\.mi-cross-asset__chart-area \{[^}]*position: relative/)
     expect(css).toMatch(/\.mi-cross-asset__chart-area \{[^}]*flex: 1/)
-    expect(css).toContain('max-height: calc(100% - var(--mi-cross-asset-tooltip-inset) - var(--mi-cross-asset-tooltip-inset))')
   })
 
   it('withholds the reading lines without deleting the copy they are written from', async () => {

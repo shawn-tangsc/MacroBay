@@ -1,13 +1,14 @@
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 import { signalWindow, type ModuleSignal } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroCalendarProviderObservation } from '../macro-calendar/marketCalendarObservationNormalization'
 import { firstSeenReleaseWindowMs } from '../analysis/significanceChangeMatcher'
 import { calendarSurpriseSignals, calendarUnavailableSignals } from './calendarSurpriseSignals'
-import { buildEtfOutflowSignal, etfOutflowUnavailableSignals } from './etfOutflowSignal'
-import { etfFlowPolicy } from '../../../contracts/etfFlows'
+import { buildEtfFlowAnomalySignal, etfFlowAnomalyUnavailableSignals } from './etfFlowAnomalySignal'
+import { etfFlowAnomalyPolicy } from '../../../contracts/etfFlows'
 import { openInterestSignalsFromHistory } from './openInterestSignals'
+import { fundingSignFlipSignalsFromHistory } from './fundingSignFlipSignals'
 
 /**
  * The signal reads the dashboard will call, one per leg that can answer today.
@@ -53,6 +54,32 @@ export function createOpenInterestSignalQuery(deps: Readonly<{
 }
 
 /**
+ * 费率符号反转这条腿：读的就是费率卡那张表的结算点。
+ *
+ * 窗口是**两个结算点**（`amount: 2`），因为规则本身比较的就是相邻两点；多给几个点不会改变判定
+ * （规则只看最后两点），但会让牌子上「这个窗口」与规则实际读的东西对不上。
+ */
+export function createFundingSignFlipSignalQuery(deps: Readonly<{
+  readHistory: (input: Readonly<{ asOf: string }>) => Promise<FundingRateHistoryResult>
+}>): ModuleSignalQuery {
+  return {
+    async query(input) {
+      try {
+        const reading = await deps.readHistory({ asOf: input.asOf })
+        return withRuleWindow(fundingSignFlipSignalsFromHistory(reading, input.asOf), 2)
+      } catch {
+        // A failed read is reported as failed, not as a quiet market: an empty list would claim the
+        // funding rate never flipped.
+        return withRuleWindow(fundingSignFlipSignalsFromHistory(
+          { state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' },
+          input.asOf
+        ), 2)
+      }
+    }
+  }
+}
+
+/**
  * The ETF leg, read at one instant.
  *
  * Its input is the same capital-conditions snapshot the panel reads: the panel's five- and
@@ -63,7 +90,7 @@ export function createOpenInterestSignalQuery(deps: Readonly<{
  * A failed read is `unavailable`, never an empty list: "we could not look" and "nothing happened"
  * are different facts, and the chip has to be able to say the first one.
  */
-export function createEtfOutflowSignalQuery(deps: Readonly<{
+export function createEtfFlowAnomalySignalQuery(deps: Readonly<{
   readSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
 }>): ModuleSignalQuery {
   return {
@@ -71,15 +98,15 @@ export function createEtfOutflowSignalQuery(deps: Readonly<{
       try {
         const snapshot = await deps.readSnapshot({ asOf: input.asOf })
         if (snapshot.state !== 'available' || snapshot.etf.state !== 'available') {
-          return withRuleWindow(etfOutflowUnavailableSignals(input.asOf), etfFlowPolicy.signalWindowDays)
+          return withRuleWindow(etfFlowAnomalyUnavailableSignals(input.asOf), etfFlowAnomalyPolicy.windowDays)
         }
         const etf = snapshot.etf
         return withRuleWindow((['btc', 'eth'] as const).flatMap(asset => {
-          const signal = buildEtfOutflowSignal({ asset, rows: etf[asset].rows, asOf: input.asOf })
+          const signal = buildEtfFlowAnomalySignal({ asset, rows: etf[asset].rows, asOf: input.asOf })
           return signal ? [signal] : []
-        }), etfFlowPolicy.signalWindowDays)
+        }), etfFlowAnomalyPolicy.windowDays)
       } catch {
-        return withRuleWindow(etfOutflowUnavailableSignals(input.asOf), etfFlowPolicy.signalWindowDays)
+        return withRuleWindow(etfFlowAnomalyUnavailableSignals(input.asOf), etfFlowAnomalyPolicy.windowDays)
       }
     }
   }

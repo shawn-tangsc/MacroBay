@@ -13,7 +13,8 @@ export async function pruneNotificationState(deps: {
   retentionDays: () => Promise<number>
   persist: (state: NotificationStoreState) => Promise<void>
   notifyChanged: () => void
-  exclusive: <T>(operation: () => Promise<T>) => Promise<T>
+  /** 第二参只是诊断里的操作名（队头卡住时用它说清是哪条），不影响排队语义。 */
+  exclusive: <T>(operation: () => Promise<T>, operationName?: string) => Promise<T>
   now: () => string
 }): Promise<{ removedRecords: number; removedCounters: number }> {
   return deps.exclusive(async () => {
@@ -30,5 +31,5 @@ export async function pruneNotificationState(deps: {
     await deps.persist({ ...state, records: pruned.records, dailyCounters: counters })
     deps.notifyChanged()
     return { removedRecords, removedCounters }
-  })
+  }, 'retention-prune')
 }

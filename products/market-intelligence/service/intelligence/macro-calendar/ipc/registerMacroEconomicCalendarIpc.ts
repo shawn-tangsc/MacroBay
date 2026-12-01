@@ -5,8 +5,10 @@ import {
 } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import type { MacroCalendarInterpretationService } from '../macroCalendarEventInterpretationService'
 import type { MacroCalendarProviderSettingsService } from '../macroCalendarProviderSettingsService'
+import type { MarketCalendarPage } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroEconomicCalendarQueryService, type MacroCalendarReleaseTimeOverrides } from '../macroEconomicCalendarQueryService'
 import type { MacroCalendarReleaseTimeOverrideCache, MacroCalendarReleaseTimeOverrideStore } from '../macroCalendarReleaseTimeOverrideStore'
+import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from '../macroCalendarValueOverrideStore'
 import type { MacroCalendarRepository } from '../macroCalendarRepository'
 import type { ManualBlsIcsImportService } from '../bls-ics-manual/blsManualIcsImportService'
 import type { BlsEmploymentMvpRefreshService } from '../bls-employment-refresh/blsEmploymentMvpRefreshService'
@@ -15,6 +17,7 @@ import type { FedFomcManualRefreshService } from '../fed-statements/fedFomcManua
 import { isMarketCalendarFreshness, isMarketCalendarPage, isMarketCalendarQuery, isMarketCalendarRefreshNowResult,
   isMarketCalendarScope, isMarketCalendarRefreshResult, marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { createMacroCalendarLinkedQueryService, type SafeMarketQuery } from '../macroCalendarLinkedQueryService'
+import { withMonthLevelFields, type CalendarMonthLevelProviders } from '../macroCalendarMonthLevelProviders'
 import { linkZeroXRouterEvent, zeroXRouterOfficialEventLinks } from '../0xrouter-calendar/zeroXRouterOfficialEventLinkRegistry'
 import { createMacroCalendarWriteActions } from '../macroCalendarWriteActions'
 import { listUnmappedCalendarObservationsForRendering } from '../rendering/marketCalendarUnmappedMonthRead'
@@ -53,6 +56,9 @@ export function registerMacroEconomicCalendarIpc(
     /** The reader's own release times: the durable store, and the synchronous view queries read. */
     releaseTimeOverrides?: MacroCalendarReleaseTimeOverrideCache
     releaseTimeOverrideStore?: MacroCalendarReleaseTimeOverrideStore
+    /** The reader's own consensus / actual numbers, wired the same way. */
+    valueOverrides?: MacroCalendarValueOverrides
+    valueOverrideStore?: MacroCalendarValueOverrideStore
   },
   blsEmploymentRefresh?: BlsEmploymentMvpRefreshService,
   blsEmploymentSchedule?: BlsScheduleAndValuesSyncWorkflow,
@@ -65,16 +71,48 @@ export function registerMacroEconomicCalendarIpc(
    * 事件解读（R36 #34 第二半）。未注入＝两个方法不注册：解读是可选能力，
    * 没有模型服务时整条日历仍然可用，只是没有那一段。
    */
-  interpretation?: MacroCalendarInterpretationService
+  interpretation?: MacroCalendarInterpretationService,
+  /**
+   * 月级字段的两个供应商（休市标记 + 到期规模）。**与标准月读是同一份**
+   * （`wiring/calendarReadings.ts` 建一次，两边都从这里取）：渲染口这条路的页是按观测重建的，
+   * 本身没有这两个字段——不补，月格就没有休市短词、也没有到期规模（真机 2026-11-26）。
+   */
+  monthLevel?: CalendarMonthLevelProviders,
+  /**
+   * **月格的数据源**（Chief 2026-11-30 定）：发布日历那屏读的必须是**标准表月读**，与日列表同一份。
+   * 以前这里走的是观测那条（market / linkedMarket），于是标准表里的规则日程（四巫日、季度调整）
+   * 在月格一条都看不到，FOMC 那行的码也拼不出来。注入它就是切源：形状仍是 `MarketCalendarEvent`，
+   * 渲染层一个字不用改；不注入＝保持旧行为（留给测试与回滚）。
+   */
+  standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>,
+  /** 主进程日志：标准月读回落时记一条（只记结构，不记任何事件内容与值）。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
+  const valueOverrides = connection?.valueOverrides
   // Seed the synchronous view before the first query; until it lands, a row falls back to its
   // published time or its convention, which is the correct answer for "not yet known to be edited".
+  // The reader's numbers seed the same way: before they are known, the source's value is the answer.
   void releaseTimeOverrides?.refresh()
+  void valueOverrides?.refresh()
+  // 读者自己填的数**不进官方视图**（那是官方发布值），只在市场观测投影里生效。
   const service = createMacroEconomicCalendarQueryService({
     repository, ...(releaseTimeOverrides === undefined ? {} : { releaseTimeOverrides })
   })
   const linkedMarket = market ? createMacroCalendarLinkedQueryService({ official: service, market,
+    /**
+     * 到期这一族（只落标准表、观测页里没有）由**同一份**供应商并进事件流：
+     * 并进聚合后的那一遍才只有一份，出口逐页并会每页各来一条（读侧按 eventKey 去重，重复即整页非法）。
+     */
+    ...(monthLevel?.venueEvents === undefined ? {} : {
+      venue: Object.freeze({
+        events: monthLevel.venueEvents,
+        // 「问哪几天」与标准月页同一个函数（事件日 ∪ 表里这个月有行的天）：日/周档不写事件表，
+        // 只按事件行问就永远问不到它们。
+        daysForMonth: monthLevel.optionsExpiryDays,
+        optionsExpiry: monthLevel.optionsExpiry
+      })
+    }),
     link: (official, marketEvent, evidence) => {
       if (!evidence || typeof evidence !== 'object') return undefined
       const source = evidence as Record<string, unknown>
@@ -109,9 +147,66 @@ export function registerMacroEconomicCalendarIpc(
   })
   register(productId, marketCalendarPublicPolicy.methods.query, async payload => {
     try {
+      if (standardMonth !== undefined) {
+        /**
+         * **标准读优先、失败自动回落旧源**（Chief 2026-11-30）：真机那次「暂时读不到」的原因至今
+         * 没被复现出来，于是不再赌——标准页只要没拿到合法结果就回落到观测那条，读着旧数据也好过
+         * 整页空着；原因是 `unavailable` / `invalid-page` / `threw` 三档，记一条日志给主进程。
+         * 只记结构：`month`、`reason`、`failureCode`、`standardState`，**不记任何事件内容与值**。
+         */
+        let reason: 'unavailable' | 'invalid-page' | 'threw' = 'unavailable'
+        let failureCode: string | undefined
+        let standardState: string | undefined
+        let mismatch: 'month' | 'locale' | 'asOf' | 'shape' | undefined
+        let payloadMonth: string | undefined
+        let payloadLocale: string | undefined
+        let pageLocale: string | undefined
+        try {
+          const standard = await standardMonth.queryMonth(payload)
+          standardState = (standard as { state?: string }).state
+          /**
+           * **`state !== 'available'` 必须单独判**：出口校验 `isMarketCalendarPage` 对
+           * `state:'unavailable'` 的页是**合法**的（它自己也认那种页），所以只看校验就会把一张
+           * 读不到的页当成功返回，回落永远不触发——这条是让回落真正生效的关键。
+           */
+          if (standardState !== 'available') {
+            reason = 'unavailable'
+            failureCode = (standard as { failureCode?: string }).failureCode
+          } else if (!isMarketCalendarQuery(payload) || !isMarketCalendarPage(standard, payload)) {
+            reason = 'invalid-page'
+            failureCode = (standard as { failureCode?: string }).failureCode
+            /**
+             * **页与请求哪一个字段不匹配**（只记结构，不记内容）：`月页 available 却整页判非法`
+             * 已经排除了读不到与抛错，剩下就是这一组硬比较或形状。记下 name 与两边的写法，
+             * 下一次日志直接指到那一条，不用再让用户重启猜。
+             */
+            const page = standard as { month?: unknown; locale?: unknown; asOf?: unknown }
+            const request = payload as { month?: unknown; locale?: unknown; asOf?: unknown }
+            mismatch = page.month !== request.month ? 'month'
+              : page.locale !== request.locale ? 'locale'
+                : page.asOf !== request.asOf ? 'asOf' : 'shape'
+            payloadMonth = typeof request.month === 'string' ? request.month : undefined
+            payloadLocale = typeof request.locale === 'string' ? request.locale : undefined
+            pageLocale = typeof page.locale === 'string' ? page.locale : undefined
+          } else return standard
+        } catch {
+          reason = 'threw'
+        }
+        log?.('warn', 'macro-calendar.month-read-fallback', {
+          month: (payload as { month?: unknown }).month, reason,
+          ...(failureCode === undefined ? {} : { failureCode }),
+          ...(standardState === undefined ? {} : { standardState }),
+          ...(mismatch === undefined ? {} : { mismatch }),
+          ...(payloadMonth === undefined ? {} : { payloadMonth }),
+          ...(payloadLocale === undefined ? {} : { payloadLocale }),
+          ...(pageLocale === undefined ? {} : { pageLocale })
+        })
+      }
       if (isMarketCalendarQuery(payload) && market) {
         const value = await (linkedMarket?.queryMonth(payload) ?? market.queryMonth(payload))
-        if (isMarketCalendarPage(value, payload)) return value
+        // 补完再校验：`isMarketCalendarPage` 是出口的唯一判据，**不许在校验之后改形状**。
+        const merged = monthLevel === undefined ? value : withMonthLevelFields(value, monthLevel)
+        if (isMarketCalendarPage(merged, payload)) return merged
       }
     } catch {}
     return { state: 'unavailable', failureCode: 'query-unavailable' }
@@ -251,6 +346,8 @@ export function registerMacroEconomicCalendarIpc(
   }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime, async (payload) => actions.setReleaseTime(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearReleaseTime, async (payload) => actions.clearReleaseTime(payload))
+  register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue, async (payload) => actions.setManualValue(payload))
+  register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue, async (payload) => actions.clearManualValue(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs, async (payload) => actions.previewManualIcs(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs, async (payload) => actions.importManualIcs(payload))
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.refreshBlsEmploymentRelease, async (payload) => actions.refreshBlsEmployment(payload))

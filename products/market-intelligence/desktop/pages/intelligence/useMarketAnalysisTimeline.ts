@@ -4,13 +4,14 @@ import { analysisTimelineRefreshPolicy, type AnalysisTimelineRefreshPolicy } fro
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
-import { createAnalysisRequestRunner } from './marketAnalysisRequestRunner'
+import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
 
 // Kept importable from here: callers and tests already name this module.
 export { isAlreadyAvailableError } from './marketAnalysisTimelineRead'
 import {
   marketAnalysisTimelineClient,
   type MarketAnalysisAttempt,
+  type MarketAnalysisRunDetail,
   type MarketAnalysisTimelineDetail,
   type MarketAnalysisTimelineEntry
 } from '../../shared/ipc/marketAnalysisTimelineClient'
@@ -55,7 +56,7 @@ type State = Readonly<{
   nextCursor?: string | null
   entries: readonly MarketAnalysisTimelineEntry[]
   selected?: MarketAnalysisTimelineEntry
-  detail?: MarketAnalysisTimelineDetail
+  detail?: MarketAnalysisRunDetail
   detailLoading?: boolean
 }>
 
@@ -77,7 +78,7 @@ export type UseMarketAnalysisTimelineResult = Readonly<{
   requestFailure?: Failure
   selectionState: AnalysisSelectionState
   /** Detail cache so the latest-conclusion card and the drawer share one fetch per node. */
-  details: Readonly<Record<string, MarketAnalysisTimelineDetail>>
+  details: Readonly<Record<string, MarketAnalysisRunDetail>>
   detailState: Readonly<Record<string, 'loading' | 'unavailable'>>
   load: (cursor?: string, readAttempt?: boolean) => Promise<{ entries: readonly MarketAnalysisTimelineEntry[]; attempt: MarketAnalysisAttempt | null } | undefined>
   select: (entry: MarketAnalysisTimelineEntry) => Promise<void>
@@ -106,7 +107,7 @@ export type UseMarketAnalysisTimelineResult = Readonly<{
    * 「重新生成这一条」：同一事件组再分析一次，产生新记录（旧记录不动）。走既有入口，
    * 只是把目标从「最近一条」换成读者正在看的那一组。
    */
-  regenerateConclusion: (eventGroupId: string) => Promise<void>
+  regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
 
 /**
@@ -338,7 +339,13 @@ export function useMarketAnalysisTimeline(input: Readonly<{
     // cancel a user selection, otherwise the chat binding silently never binds.
     if (selectionGeneration.current !== selection) return
     callbacks.current.onSelectionStateChange?.(result.state === 'available' ? 'ready' : 'unavailable')
-    if (result.state === 'available') callbacks.current.onSelect?.({ agentId: analysisWorkspacePolicy.agentId, eventGroupId: entry.eventGroupId, analysisRunId: result.detail.run.id, summaryId: result.detail.summary.id, asOf: result.detail.run.asOf })
+    if (result.state === 'available' && result.detail.summary) {
+      callbacks.current.onSelect?.({ agentId: analysisWorkspacePolicy.agentId, eventGroupId: entry.eventGroupId, analysisRunId: result.detail.run.id, summaryId: result.detail.summary.id, asOf: result.detail.run.asOf })
+    } else if (result.state === 'available') {
+      // 失败行没有摘要（详情只剩运行那一半）：它不该把对话绑到「这一组的当前结论」上——
+      // 那会把读者指向另一份正文。这一屏只开详情，不改变绑定。
+      callbacks.current.onSelectionStateChange?.('none')
+    }
     setState(current => current.selected?.id === entry.id
       ? { ...current, detailLoading: false, detail: result.state === 'available' ? result.detail : undefined }
       : current)
@@ -364,7 +371,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
     ? state.detailLoading ? 'loading' : state.detail ? 'ready' : 'unavailable'
     : 'none'
 
-  const [details, setDetails] = useState<Record<string, MarketAnalysisTimelineDetail>>({})
+  const [details, setDetails] = useState<Record<string, MarketAnalysisRunDetail>>({})
   const [detailState, setDetailState] = useState<Record<string, 'loading' | 'unavailable'>>({})
   const detailCache = useRef(details)
   detailCache.current = details

@@ -122,7 +122,7 @@ describe('the conclusion failure table cannot fall back for a code it should car
     'invalid-conclusion-synthesis', 'missing-conclusion-synthesis', 'copied-conclusion',
     'missing-conclusion-evidence', 'missing-conclusion-divergence', 'missing-mechanism',
     'data-only-summary', 'missing-outlook', 'repeated-direction', 'duplicate-statement',
-    'invalid-number-format', 'asset-equality-claim', 'missing-hidden-reason',
+    'invalid-number-format', 'asset-equality-claim', 'missing-trading-day-date', 'missing-hidden-reason',
     'missing-macro-why', 'invalid-macro-why'
   ]
   const fields = [

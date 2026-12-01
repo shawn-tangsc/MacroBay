@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createJobRuntime } from '@platform/jobs'
+import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
+import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
+import { createAnalysisRunService } from '../analysis/analysisRunService'
+import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
+import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { createGroupCorrectionRequest } from './requestInitialMarketAnalysis'
+
+/**
+ * 读者点「重新生成」时的按组入口。
+ *
+ * 这里钉的是**这一类组为什么必须有一条自己的路**：模块信号与定时盘口建的组 `eventRefs` 是空的，
+ * 条目入口必然挑不到条目、只会在门口被拒（2026-11-29 用户点的就是这颗按钮）。所以这些用例
+ * 不测「按钮画出来了」，测的是「点下去真的排了一次纠正运行，且旧记录不动」。
+ */
+const asOf = '2026-10-04T00:00:00.000Z'
+const cleanups: (() => void)[] = []
+
+afterEach(() => { cleanups.splice(0).forEach(cleanup => cleanup()); vi.restoreAllMocks() })
+
+function signalGroup(): EventGroup {
+  // 信号不是条目：`eventRefs` 留空，与生产者建组时的形状一致。
+  return {
+    id: 'mi-eg-signal', schemaVersion: 1, status: 'open', groupType: 'funding', mergeKey: 'signal|market-state|2026-10-04',
+    firstObservedAt: asOf, lastObservedAt: asOf, reviewDeadlineAt: '2026-10-04T02:00:00.000Z',
+    eventRefs: [], triggerCount: 1, reviewCount: 0, currentSummaryId: null,
+    supersededByGroupId: null, revision: 1, createdAt: asOf, updatedAt: asOf
+  }
+}
+
+function setup(overrides: Readonly<{ isEnabled?: () => Promise<boolean>; hasModel?: () => Promise<boolean> }> = {}) {
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  const jobRuntime = createJobRuntime()
+  cleanups.push(() => { jobRuntime.stopAll(); repository.close() })
+  const group = signalGroup()
+  repository.appendEventGroup(group)
+  const frozen: Record<string, unknown>[] = []
+  jobRuntime.registerHandler(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, async payload => { frozen.push(payload as Record<string, unknown>) })
+  const request = createGroupCorrectionRequest({
+    repository, jobRuntime, now: () => asOf,
+    ...(overrides.isEnabled ? { isEnabled: overrides.isEnabled } : {}),
+    hasModel: overrides.hasModel ?? (async () => true)
+  })
+  return { repository, jobRuntime, group, frozen, request }
+}
+
+/** 一条还在排队的纠正运行：对这次点击来说就是「你要的那一份正在路上」。 */
+function inFlightRun(repository: ReturnType<typeof createMarketAnalysisRepository>, group: EventGroup): void {
+  const snapshot = { id: 'mi-es-inflight', schemaVersion: 1 as const, eventGroupId: group.id, asOf, dataCutoff: asOf,
+    profileId: 'crypto-market-analysis-v1' as const, facts: [], missingDomains: [], caveats: [], evidenceRefs: [],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const }
+  const snapshotHash = buildAnalysisSnapshotHash(snapshot)
+  repository.appendSnapshot({ ...snapshot, snapshotHash })
+  createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-inflight' })
+    .enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: snapshot.id, snapshotHash, analysisPhase: 'correction', triggerKey: 'manual.refresh' })
+}
+
+describe('createGroupCorrectionRequest', () => {
+  it('按组排一次纠正运行：没有条目也能重跑，且旧组不改、不建假条目', async () => {
+    const fixture = setup()
+    await expect(fixture.request(fixture.group.id)).resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+    expect(fixture.frozen).toHaveLength(1)
+    // 载荷逐项钉住：纠正语义、读者手动、市场线、且**没有**条目指针（这一类组本来就没有条目）。
+    expect(fixture.frozen[0]).toMatchObject({
+      eventGroupId: fixture.group.id, triggerKey: 'manual.refresh', analysisPhase: 'correction', analysisKind: 'market'
+    })
+    expect(fixture.frozen[0]).not.toHaveProperty('triggeredItemId')
+    // 组本身一处不改：`eventRefs` 仍是空的，组指针不动（新记录由冻结那一步产，旧记录原样留着）。
+    expect(fixture.repository.getEventGroup(fixture.group.id)).toMatchObject({ eventRefs: [], currentSummaryId: null })
+  })
+
+  it('组不存在时给具名拒绝，不去猜一个条目', async () => {
+    const fixture = setup()
+    await expect(fixture.request('mi-eg-missing')).rejects.toThrow('analysis-event-group-not-found')
+    expect(fixture.frozen).toHaveLength(0)
+  })
+
+  it('能力关闭时不排冻结、不留痕', async () => {
+    const fixture = setup({ isEnabled: async () => false })
+    await expect(fixture.request(fixture.group.id)).rejects.toThrow('analysis-not-enabled')
+    expect(fixture.frozen).toHaveLength(0)
+  })
+
+  it('没有可用模型时在入队之前就拒：不排冻结，读者不必等一次注定失败的运行', async () => {
+    const fixture = setup({ hasModel: async () => false })
+    await expect(fixture.request(fixture.group.id)).rejects.toThrow('analysis-provider-not-ready')
+    expect(fixture.frozen).toHaveLength(0)
+  })
+
+  it('同一组已有在跑的纠正时报 queued，不再排第二条', async () => {
+    const fixture = setup()
+    inFlightRun(fixture.repository, fixture.group)
+    await expect(fixture.request(fixture.group.id)).resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+    // 读者点的是「重出一份」，而那份正在路上：不再排第二条冻结，费用与记录都不翻倍。
+    expect(fixture.frozen).toHaveLength(0)
+  })
+})

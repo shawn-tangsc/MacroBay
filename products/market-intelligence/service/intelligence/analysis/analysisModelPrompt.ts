@@ -2,10 +2,11 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS, MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID, type AgentFact, type EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { readableAnalysisFactValue, readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
-import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
+import { isMarketReactionFact, marketAnalysisValidationPolicy, marketReactionFactCoverageIncomplete } from './analysisConstants'
 import { buildAnalysisReferenceMap, type AnalysisReferenceMap } from './analysisReferenceHandles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { analysisProseDirective, analysisPromptSchemaExample } from './analysisOutputLanguage'
+import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { eventKeyOfEvidenceRef } from './macroEvidenceRef'
 import { describeSignificanceSignals } from './significanceSignalText'
 import type { SignificanceSignal } from './significanceChangeMatcher'
@@ -41,6 +42,13 @@ export type AnalysisPromptExtras = Readonly<{
   changeRule?: string
   /** 用户消息里的 trigger 段；句柄由这里统一映射。 */
   trigger?: AnalysisPromptTrigger
+  /**
+   * 本次运行的导读（按触发来源选中的那一节）。
+   *
+   * 路由认不出来源时**不传**——按共用骨架跑，那是正常路径；只有「给了档、正文却是空的」
+   * 才抛错：那是装配错了，宁可红一次，也不静默降级成一篇没有导读的结论。
+   */
+  profile?: Readonly<{ id: string; text: string }>
 }>
 
 export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSignals: readonly SignificanceSignal[] = [],
@@ -48,8 +56,6 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
   const language = proseLanguage ?? 'zh-CN'
   const directionKeys = marketAnalysisValidationPolicy.analysisDirectionKeys
   const references = buildAnalysisReferenceMap({ facts: snapshot.facts ?? [], evidenceRefs: snapshot.evidenceRefs ?? [] })
-  const eligibleReactionRefs = (snapshot.facts ?? []).filter(isMarketReactionFact)
-    .map(fact => references.factHandleById.get(fact.factId) ?? fact.factId)
   const policyFacts = (snapshot.facts ?? []).filter(fact => fact.sourceId === MARKET_ANALYSIS_POLICY_PATH_SOURCE_ID)
   const policyUnavailable = (snapshot.caveats ?? []).includes(MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathUnavailable)
   return [{ role: 'system', content: [
@@ -57,14 +63,80 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     analysisProseDirective(language),
     // The rules both this prompt and the product's skill must state, from one declaration:
     // `analysisSharedRules`. A rule that is true of only one path does not belong there.
+    /**
+     * 导读放在**共享规则之前**（2026-11-30 用户：三条来源跑出来的正文几乎一样）。
+     *
+     * 原来它在共享规则之后：整份提示词五到八万字节，骨架占大头，导读只有末尾一小段——模型自然
+     * 照骨架把通用事实反复陈述。位置就是权重：先读这一节，再读通用规则。
+     */
+    ...(extras.profile === undefined ? [] : [renderProfileSection(extras.profile)]),
     renderSharedRulesBlock(),
     '字段结构如下（字符串说明是类型说明，不能原样复制）：',
     JSON.stringify(analysisPromptSchemaExample()),
+    TOP_LEVEL_SIBLING_RULE,
+    /**
+     * 2026-11-30 16:26 那次 `sentiment-not-weighed`：输出里出现六次「舆情」，却没有一条引用到具体
+     * 事实的句柄，于是被判「没有权衡」。判据没错——错在提示词没说清「权衡」的形状是**引用**。
+     * 放进常驻规则：它是「怎么引用」的要求，与本拍有没有舆情事实无关。
+     */
+    '**权衡的形状是引用**：只要你在论证里用到舆情（说它支持或相反），就必须带上那条事实的 '
+      + 'factRef／evidenceRef 句柄（例如 f22、e2）；只写「舆情偏空」「情绪偏谨慎」而点不到具体哪一条，'
+      + '不算权衡，整份输出会被拒绝。',
+    /**
+     * 正文不要以方向词开头（用户 2026-11-30 定）。
+     *
+     * 界面上方向牌已经摆在结论句前面；正文再以「偏空。」开头，读者看到的就是「偏空 偏空。」。
+     * 修法只在这里，不在渲染层裁字——那是改模型原文，读者将来对不上号。
+     */
+    '结论正文**不要以方向词开头**（偏多／偏空／震荡／分歧）：方向已由结构化字段给，正文第一句直接说事实与依据。',
+    /**
+     * 正文里每个百分数都必须逐字来自输入（2026-11-28 那批「结论里的百分数在快照里找不到出处」的根因）：
+     * 校验器逐个数查出处，而提示词从来没讲过这条——模型写「净流出 1.8 亿（占比 −2.3%）」这种
+     * 自己算出来的比例，就整份被拒。这里说的是要求，不是句式：需要表达比例时引用事实原值。
+     */
+    /**
+     * 写给人看（用户 2026-11-29 连着两次：「你写的文一股AI味」）。
+     *
+     * 这一轴**只落提示词与人审**，不进校验器：按仓库规矩，校验器只查事实与结构，按句式或词表判
+     * 语义会误杀合规结论。所以这里写的是「怎么起笔」，下面「每个数都必须有出处」那句同时保留——
+     * 少任何一半，要么变成放宽事实要求，要么又回到照抄数字。
+     */
+    '把结论写成一个人写的行情笔记，不是一份报告：句子长短不齐（别每句都一个长度）；'
+      + '不写「综上所述」「值得注意的是」「在当前市场环境下」这类总起总收；'
+      + '一句里不要连堆三个以上抽象词（流动性、预期、结构、情绪）却没有一个具体读数或时刻；'
+      + '至少留一处指名道姓的不确定——哪个数没对照、哪一步可能看错——「仅供参考」不算；'
+      + '不写「作为一个」「it is worth noting」这类自指与填充句。'
+      // 用户 2026-11-29 17:10 点名原话：「不是跌得狠，是没人接。」——这种铸句就是 AI 文。
+      // 不给「要有活人感」这种软要求：点名列出不许写的五类句式，判据落在人审，不进校验器。
+      + '另外这五类句式一律不许写：①对仗定义句（「不是 A，是 B」「不是 A，而是 B」「真正的 X 不是 A，是 B」）；'
+      + '②金句压轴（结论最后一句铸格言，如「这叫阴跌，不叫崩盘」）；'
+      + '③镜像对称（一句里前后两半结构完全对称，如「一卖就下去，一买就上来」）；'
+      + '④三段同构排比（同一句式连三次）；'
+      + '⑤总结腔（「这说明」「换句话说」「本质上是」「值得注意的是」）。'
+      + '用具体读数、时刻、动作来说同一件事，不要铸句。',
+    /**
+     * 数字写法按人的习惯来（用户 2026-11-29：「活人不会把数字写那么细」）。
+     *
+     * 读者看到的是「+0.17% / 59.45 亿美元 / +0.01%」这种抄表式正文，像机器转录而不像人写行情。
+     * 根因不在模型：判据原先只认「原值」或「整百分点」，0.17 要么照抄三位小数、要么写成 0%。
+     * 现在多留一档一位小数舍入，所以提示词可以要求写法，同时把「必须有出处」的底线写清。
+     */
+    '正文数字按人的写法：百分数**最多一位小数**，能用整数就用整数（例如 0.17% 写 0.2%）；'
+      + '金额用两位有效数字（例如 59.45 亿美元写 59 亿美元或 59.5 亿美元）；完整精度留在记录与审计里，'
+      + '不要在正文复述。但**每个数都必须有出处**：只能是输入里给过的数（事实 value 或变更摘要印出来的数），'
+      + '可以四舍五入到一位小数或取整，**不许自己相除算比例，也不许写出输入里没有的数**。',
     `每个字符串不超过 ${marketAnalysisValidationPolicy.maximumFieldCharacters} 字符；每个数组不超过 ${marketAnalysisValidationPolicy.maximumCollectionItems} 项。`,
     '没有证据支持的列表必须为 []；每条事实必须使用它自己的 evidenceRefId，禁止用其他事件的证据支持当前行情。',
     '引用必须逐字一致：knownFacts 的每条 evidenceRefIds 只能写该事实自己那一个 evidenceRef 句柄，不得追加第二项；marketReaction 的每条 evidenceRefIds 必须恰好是被引用 factIds 各自事实的 evidenceRef 句柄集合。校验器要求两边完全相等，多写一个也会被整份拒绝。',
+    '**键名只许用契约里的名字。** 输入里那条叫 `factRef`，是输入的叫法；输出里这个键必须叫 `factId`'
+    + '（`knownFacts[].factId`、`marketReaction[].factIds` 同理），写成 `factRef` 会被形状校验整份拒绝。',
     '输入里每条事实的 factRef 与 evidenceRef、以及 evidenceRefs 段里的 evidenceRef，都是服务端可解析的短句柄。输出里的 factId / evidenceRefIds 只能填这些句柄原文（例如 f12、e7），不得改写、拼接或自行编造；服务端会把它们还原成内部标识。填入其它字符串会导致整份输出被拒绝。不要输出真实内部标识，它们很长且容易写错。',
-    'marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs（可比且新鲜的行情事实句柄）；输入没有该字段、或它是空数组时，marketReaction 必须为 []，不得改用其它 factRef 充当行情。',
+    '**marketReaction 只写「价格怎么反应」**：每条事实自带 `marketReactionEligible` 标记，只有标为 `true` 的事实能进这一块；标为 `false` 的一律不能进——哪怕它看起来就是最像行情的那条价格读数。标记已经按校验器同一条判据逐条算好，不要自己按 metric 或「它像不像价格」重新判。'
+    + '资金费率、持仓名义额与持仓变化、恐惧贪婪、ETF 净流、稳定币、日历发布——这些都不是行情反应，'
+    + '一律写进 knownFacts 或 supportingEvidence，写进 marketReaction 会被整份拒绝'
+    + '（2026-11-30 两次运行就是这么被拒的：把费率/持仓/情绪当成了行情）。',
+    '**覆盖率不足的价格事实可以引用，但必须说明**：一条事实若另带 `marketReactionCoverageIncomplete: true`，它那个窗口的数据有缺口、读数可能失真；引用它的那一段必须同时讲清这一点（缺的是哪一段、这个读数因此要打多少折扣），不许只贴一个数字算是交代。这是要求，不是某种句式。',
+    'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实；一条都没有时，marketReaction 必须为 []，不得改用其它 factRef 充当行情，也不得因为某条价格读数「看起来很关键」而破例——标为 false 的事实进这一块会被整份拒收。',
     'nextCatalysts 每条若指向日历上某一场事件，必须写 calendarEventKey，且逐字照抄输入 facts 里那条日历事实的 calendarEventKey（形如 US.CPI.RELEASE.2026-M08）；对不上会被整份拒绝。不指向具体某一场的催化剂不要写这个键——空着是允许的，编一个不是。',
     // 持仓与费率是一对：只在真的有持仓事实时才出现，免得模型对没有数据的杠杆状态发表意见。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'positioning-state') ? [
@@ -76,9 +148,14 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
       '输入里 metric 以「背离」开头的事实，是两条腿方向相反的**组合判断**，不是预测：引用它必须同时给出参与比较的两个读数与各自时刻，并写清哪一侧在向反方向走；不得只写「出现背离」，也不得在没有这类事实时自行推断背离。背离的阈值是固定常量，不得改写或推测其它阈值。',
       '顶层 `divergences` 是**可选**块：只有当你对某一对的判断与卡片不同、要明确表态时才写，每项 `{pairId, stance}`，`pairId` 只能是输入里 `divergence-<pairId>` 事实的 pairId 原文，`stance` 只能是 diverging 或 not-diverging。与输入事实相反会被整份拒绝（重写一次仍如此则本次分析失败）；**不写不算相反**，不要为了凑字段给没意见的对表态，也不要写输入里不存在的 pairId。'
     ] : []),
+    // 读者自己填的数：只在真的带这条 caveat 时出现，免得模型对没有的情况解释一遍。
+    ...((snapshot.caveats ?? []).includes(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue) ? [
+      '输入里带「读者自己录入的数值」这条数据限制时，那条日历事实里的实际值／市场预期是**读者自己填的**，既不是官方发布，也不是市场共识：引用它必须写明是读者录入的，不得把它说成官方数据或「市场预期」，也不得据此宣称预期差来自市场。其余事实照常引用。'
+    ] : []),
     // 重点舆情是本次新增的输入：只在真的有这类事实时才出现，免得模型围绕一个空段落编造。
     ...((snapshot.facts ?? []).some(fact => fact.metric === 'news-sentiment') ? [
-      '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 marketReactionFactRefs 里的 factRef。'
+      '输入里 metric 为「新闻舆情」的事实，是上次分析之后新增的重点舆情（已排除中性条目）。必须指出这些舆情与当前判断是相互支持还是相反，把它们和资金面、资金费率、跨资产反应一起权衡；舆情只能解释判断，不能当作行情证据，marketReaction 仍然只能引用 `marketReactionEligible: true` 的 factRef。'
+
     ] : []),
     // 利率路径：只在事实存在时出现；这是 contextual 输入，不是结论必须引用的事实。
     ...(policyFacts.length > 0 ? [
@@ -110,11 +187,13 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
     'conclusion.conditions 每条写一个成立条件；conclusion.dataGaps 每条写一个数据缺口并说明它如何影响置信度。macro 与 evidenceStrength 没有内容时写 null。当已有证据指向相反方向时，必须在 evidenceStrength 里明确哪一侧证据更强、为什么，不得用「信号冲突」或「置信度有限」笼统收尾。',
     'directions 必须为三个周期各给一条，一条一个周期：'
     + marketAnalysisValidationPolicy.directionHorizons.map(horizon => `${horizon}=${marketAnalysisValidationPolicy.directionWindows[horizon]}`).join('、')
-    + '。周期不得缺失、重复或多出；direction 只能从这五个 key 里选：' + directionKeys.join('、')
+    + '。周期不得缺失、重复或多出；direction 只能从这三个 key 里选：'
+    + marketAnalysisValidationPolicy.directionAdviceKeys.join('、')
+    + '（三周期是操作方向，「暂不判断」与「信号冲突」只属于 conclusion.direction；每条都要在 evidenceRefIds 里引用证据）'
     + '；confidence 只能是 ' + marketAnalysisValidationPolicy.directionConfidences.join('、') + '；'
-    + 'rationale 必须是一句基于本次证据的理由（不是复述结论、不是条件句），并给出支撑它的 evidenceRef；'
+    + 'rationale 必须是一句基于本次证据的理由（不是复述结论、不是条件句）；写了 evidenceRef 就要对得上这条理由；'
     + '不同周期可以给出不同方向，若相同必须说明为什么不同周期看到的是同一个方向；理由里不得出现字段名或内部标识。',
-    '数据缺口只用于限定判断置信度，不得用缺失字段代替机制说明：缺少某个域或某个字段时，仍必须基于已有证据写出可解释的机制，并说明该缺口会如何改变结论。',
+    '数据缺口只用于限定判断置信度，不得用缺失字段代替机制说明：缺少某个域或某个字段时，仍必须基于已有证据写出可解释的机制，并说明该缺口会如何改变结论——「如何改变结论」说的是这一步判断因此不确定到什么程度、结论打几折，不是把补数据这件事交给读者去做。',
     // The user-facing defect: asked to quote the fields, the model copied the machine
     // encodings it was handed. Input is named and scaled now, so this rule closes the loop.
     '输入里的域名、主体名、字段名、数据限制名和数值都已经是给人看的写法（不是内部标识），正文引用它们时必须把字段名翻译成输出语言，数值、时刻与单位含义保持精确。用户可见文本中禁止出现内部标识符（例如 change-1d-usd、current-usd、cross-asset、consensus、stablecoins）、原始长整数、factId 或 evidenceRefId；factId 与 evidenceRefId 只能用于 JSON 字段引用，不能写进任何给用户看的句子。',
@@ -138,9 +217,8 @@ export function buildAnalysisMessages(snapshot: EvidenceSnapshot, significanceSi
       evidenceRef: references.evidenceHandleById.get(ref.evidenceRefId) ?? ref.evidenceRefId,
       sourceLabel: ref.sourceLabel, occurredAt: ref.occurredAt, publishedAt: ref.publishedAt
     })),
-    // Named explicitly so a reaction can never be built by guessing which readable label means
-    // "comparable and fresh"; the validator reads the same predicate.
-    marketReactionFactRefs: eligibleReactionRefs,
+    // 这里不再有「可进价格反应」的句柄清单：准入的答案写在每条事实自己的 `marketReactionEligible`
+    // 标记上（同一判据逐条算）。两份呈现迟早会漂，而且模型拿句柄去对清单正是 16:13 挑错的原因。
     // The trigger, named with the handles the model actually receives. The rule used to describe it
     // as `triggered-news:<itemId>` — an identifier that never appears in the payload (facts carry
     // `f##` aliases), so the one fact the answer had to be about was the one it could not find.
@@ -200,6 +278,20 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
       freshness: fact.freshness,
       confidence: fact.confidence,
       comparability: readableAnalysisName(analysisModelVocabulary, 'comparability', fact.comparability),
+      /**
+       * 这条事实能不能进 `marketReaction`，逐条标出来，判据就是校验器用的那一个
+       * （`isMarketReactionFact`），不另写一套。
+       *
+       * 以前规则只说「只能取自 marketReactionFactRefs」，模型得拿句柄去那份清单里比对；它挑的
+       * 恰恰是被排除的三条价格事实（不可比），整份被 `ineligible-market-reaction` 拒掉。标记跟着
+       * 事实自己走，它不用再比清单——渲染期标注，快照与哈希一行不动。
+       */
+      marketReactionEligible: isMarketReactionFact(fact),
+      /**
+       * 可引用、但**窗口覆盖率不足**：引用它时必须一并说明「这个窗口的数据有缺口、读数可能失真」。
+       * 准入只看「是不是价格读数 + 新鲜度」，可比性降级成这条限定（2026-11-30 拆开两问）。
+       */
+      ...(isMarketReactionFact(fact) && marketReactionFactCoverageIncomplete(fact) ? { marketReactionCoverageIncomplete: true } : {}),
       evidenceRef: fact.evidenceRefId ? map.evidenceHandleById.get(fact.evidenceRefId) ?? fact.evidenceRefId : null,
       ...(calendarEventKey === null ? {} : { calendarEventKey })
     }
@@ -209,4 +301,49 @@ function modelFacts(facts: readonly AgentFact[], map: AnalysisReferenceMap, lang
 function changeSummary(snapshot: EvidenceSnapshot, language: AppLanguage): string {
   if (!snapshot.change) return 'unavailable'
   return describeSnapshotChange(snapshot.change, analysisModelVocabulary, language)
+}
+
+/**
+ * 本次导读那一段。**只放这一节**：别的来源的 profile 一个字都不许混进来。
+ *
+ * fail-closed 的边界在这里收窄过：路由返回 undefined（来源未知）根本不调用它；能走到这里的
+ * 只有「路由给了档」。正文为空＝编译期常量缺了这一份，属于装配错误——抛，不退回骨架。
+ */
+function renderProfileSection(profile: Readonly<{ id: string; text: string }>): string {
+  const id = profile.id.trim()
+  const text = profile.text.trim()
+  if (id.length === 0 || text.length === 0) throw new Error('analysis-profile-text-missing')
+  return `本次导读（${id}）：以下这一节是本次触发来源**自己的写法**，与其它来源的导读无关，不要混用。\n`
+    + '正文按这一节的「必答问题」组织顺序与详略，不要退回成通用的行情综述；'
+    + '第一句先说本次的**触发物**（宏观：哪个指标、实际值多少；舆情：哪条新闻；市场状态：哪条腿动了、读数多少），'
+    + '不要一开口就谈资金面。\n'
+    + text
+    /**
+     * 首句长度（2026-12-01 用户「怎么还有...？？？」的根因）：
+     *
+     * 推送正文取到第一个句号为止。模型把整段用「；」串成一句时，那一句就 300 多字，界面上必然被
+     * 兜底截断、尾巴挂「…」。抬高上限只是把问题往后推（40→90→120→300 已经抬了三次），
+     * 所以约束落在**怎么写**上：首句必须短、必须是一句完整的话。
+     */
+    + '\n**第一句要短**：中文 ≤60 字、英文 ≤30 词，必须是一句完整的话、以句号结束；'
+    + '只讲「我发现了什么、为什么现在值得说」，不塞读数清单。'
+    + '读数、传导、判断、动作**各起新句**——不许用「；」把整段连成一句，手机上看就是一大坨。'
+    + '\n写法：第一句是你**刚发现了什么**（触发物 + 为什么现在值得说），不是「数据显示」「综合来看」；'
+    + '接着必须落到**对读者意味着什么**（方向、仓位含义、该盯什么）；'
+    + '最后给出**什么时候算我错**（失效条件写进结构化的 invalidation，不要在正文里含糊）。'
+    + '用第一人称、口语、有紧迫感，句子长短不齐；但每个数字仍要有出处，不确定就点名哪一步不确定。'
+    // 用户 2026-11-30：读者是交易员——分析完必须说「这对我的交易有什么影响」。
+    /**
+     * 这一层是**陈述局势**，不是给读者派活（2026-12-01 用户截图：「去你用的交易所翻一下…回来说一句
+     * 哪一批减得更多」）。旧写法是「各该怎么做」「什么读数一出现就该动」——「动作」这个字眼把句子
+     * 推成第二人称命令，缺口一来就顺理成章变成「你去查」。
+     *
+     * 要求没变（仍要写持仓含义、该盯的读数、失效条件、最可能错在哪），变的只是**谁来做**：
+     * 写这套判断对各类持仓意味着什么，不写让读者去执行或去取数的句子。
+     */
+    + '读者是交易员，所以「对我意味着什么」要再落一层**对交易的影响**——这一层写的是局势，不是给读者的命令：'
+    + '① 持仓含义——持多头、持空头、空仓各自面对的是什么（不追／减半／分批／等确认再进描述的是这种处境，不给目标价、不预测点位）；'
+    + '② 该盯的读数——什么价位或读数一出现，这套判断就要重新评估（只引用快照里已有的区间上下沿、费率、持仓变化），以及什么时候**不动**；'
+    + '③ 失效条件——什么价位或读数出现就算这套判断错了，写进结构化 invalidation；'
+    + '④ 最可能错在哪一步，点名，不许写「注意风险」这种空话。'
 }

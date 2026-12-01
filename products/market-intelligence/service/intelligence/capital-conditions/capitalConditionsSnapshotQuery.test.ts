@@ -142,20 +142,20 @@ describe('capital conditions snapshot query', () => {
 
   it('passes the persisted daily stablecoin history through the safe query DTO', async () => {
     const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
-    await store.recordSuccess({ snapshot: { ...snapshot, dailyFlows: ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index === 4 ? -1 : 2 })) }, verifiedAt })
+    await store.recordSuccess({ snapshot: { ...snapshot, dailyFlows: ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index === 4 ? -1 : 2, totalUsd: 1_000 + index })) }, verifiedAt })
     const service = createCapitalConditionsSnapshotQueryService({ store })
     await expect(service.query({ asOf: '2026-08-17T01:00:00.000Z' })).resolves.toMatchObject({
       state: 'available',
       coreStablecoins: { dailyFlows: expect.arrayContaining([
-        { tradingDate: '2026-08-15', netFlowUsd: 2 },
-        { tradingDate: '2026-08-16', netFlowUsd: -1 }
+        { tradingDate: '2026-08-15', netFlowUsd: 2, totalUsd: 1_003 },
+        { tradingDate: '2026-08-16', netFlowUsd: -1, totalUsd: 1_004 }
       ]) }
     })
   })
 
   it('returns empty rather than inventing daily history before the persisted window', async () => {
     const store = createCapitalConditionsCurrentStateStore({ storage: createInMemoryCapitalConditionsStateStorage() })
-    await store.recordSuccess({ snapshot: { ...snapshot, dailyFlows: ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 })) }, verifiedAt: '2026-08-10T00:00:00.000Z' })
+    await store.recordSuccess({ snapshot: { ...snapshot, dailyFlows: ['2026-08-12', '2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index })) }, verifiedAt: '2026-08-10T00:00:00.000Z' })
     const service = createCapitalConditionsSnapshotQueryService({ store })
     await expect(service.query({ asOf: '2026-08-11T00:00:00.000Z' })).resolves.toEqual({ state: 'empty', asOf: '2026-08-11T00:00:00.000Z' })
   })

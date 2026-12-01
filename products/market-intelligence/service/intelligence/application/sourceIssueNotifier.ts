@@ -200,14 +200,18 @@ export type SourceIssueNotifierDeps = {
 /**
  * 动作标签用**平台**的「去设置」（`notification.action.open-settings`）：动作键在平台闭集里，
  * 产品不往动作位塞自己的文案键，渲染端就不必按 productId 特判。
+ *
+ * **两处共用**：来源陈旧（本条）与「供应商不再提供这个品种」（`sourceRefusalNotifier`）——读者要做
+ * 的是同一个动作，去数据源设置里换源/续费。声明里那些事件都是 `requiresUserAction`，没有动作会被
+ * 平台整条拒（`missing-action`），所以动作不是可选装饰。
  */
-function sourceIssueActions(sourceId: string): readonly NotificationAction[] {
+export function sourceNoticeActions(sourceId: string): readonly NotificationAction[] {
   return [
     {
       id: 'open-source-settings',
       labelKey: 'notification.action.open-settings',
       kind: 'open',
-      deeplink: sourceIssueDeeplink(sourceId)
+      deeplink: sourceNoticeDeeplink(sourceId)
     }
   ]
 }
@@ -218,7 +222,7 @@ function sourceIssueActions(sourceId: string): readonly NotificationAction[] {
  * `entityId` 仍是这个源 id——focus 消费落地后用它选中该源；不带 `settingsSectionId`，
  * 那个面板 id 已经不存在，写了只会走到「不认识就不导航」。
  */
-function sourceIssueDeeplink(sourceId: string) {
+export function sourceNoticeDeeplink(sourceId: string) {
   return {
     scope: 'product' as const,
     productId: 'market-intelligence',
@@ -261,8 +265,8 @@ export function createSourceIssueNotifier(deps: SourceIssueNotifierDeps) {
       titleParams: { sourceName, failures },
       bodyParams: { sourceName, failures },
       reasonParams: { sourceName, failures },
-      actions: sourceIssueActions(input.sourceId),
-      deeplink: sourceIssueDeeplink(input.sourceId),
+      actions: sourceNoticeActions(input.sourceId),
+      deeplink: sourceNoticeDeeplink(input.sourceId),
       occurredAt: input.now
     })
   }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { marketCalendarCodeTable } from './marketCalendarCodeTable'
 import {
   calendarNumericUnitByMeasure, calendarNumericUnitFromSource, calendarNumericUnitHintForMetricKey
-} from './marketCalendarNumericUnits'
+, normalizeDisplayValueForMetricKey } from './marketCalendarNumericUnits'
 
 /**
  * 数值化 N2 的**单位闭集映射表**（架构师方案 `macro-calendar-numeric-values-plan.md` §1/§2）。
@@ -57,6 +57,32 @@ describe('单位闭集映射表', () => {
     for (const [code, row] of Object.entries(marketCalendarCodeTable)) {
       if (calendarNumericUnitByMeasure[row.measure] === undefined) continue
       expect(calendarNumericUnitHintForMetricKey(code)).toBe(calendarNumericUnitByMeasure[row.measure])
+    }
+  })
+})
+/**
+ * 同一指标同一行只许一种写法（Chief 2026-11-28）：方向由**登记的单位**决定，不按值猜；
+ * 读不到登记就不归一——宁可显示「不可比」，也不硬补一个 `%`。
+ */
+describe('展示串按登记单位归一', () => {
+  it('补齐百分号：率类指标里裸写的数字变成百分比，数值一位不动', () => {
+    expect(normalizeDisplayValueForMetricKey('US.PARTICIPATION_RATE.SA.RATE', '61.9')).toBe('61.9%')
+    expect(normalizeDisplayValueForMetricKey('US.PARTICIPATION_RATE.SA.RATE', '61.9%')).toBe('61.9%')
+    // 数值不变：去掉 % 之后与原串完全相等。
+    expect(Number(normalizeDisplayValueForMetricKey('US.PARTICIPATION_RATE.SA.RATE', '61.9').slice(0, -1)))
+      .toBe(Number('61.9'))
+  })
+
+  /** 判红：指数不是百分数——读不到单位登记就不归一，绝不按「看起来像」补 %。 */
+  it('leaves a metric whose unit is not registered alone', () => {
+    expect(normalizeDisplayValueForMetricKey('US.ISM_SERVICES.SA.LEVEL', '61.9')).toBe('61.9')
+    expect(normalizeDisplayValueForMetricKey('没有登记的码', '61.9')).toBe('61.9')
+    expect(normalizeDisplayValueForMetricKey(undefined, '61.9')).toBe('61.9')
+  })
+
+  it('does not touch strings that are not bare numbers', () => {
+    for (const text of ['n/a', '—', '+165K', '3.2%', '']) {
+      expect(normalizeDisplayValueForMetricKey('US.PARTICIPATION_RATE.SA.RATE', text)).toBe(text)
     }
   })
 })

@@ -56,6 +56,14 @@
     "bypass": false,
     "channel": false
   },
+  "market-intelligence.news.item-arrived-center-only": {
+    "levels": [
+      "center"
+    ],
+    "group": null,
+    "bypass": false,
+    "channel": false
+  },
   "market-intelligence.sentiment.alert": {
     "levels": [
       "channel"
@@ -230,5 +238,22 @@
     "group": null,
     "bypass": false,
     "channel": false
+  },
+  "market-intelligence.market-state.leg-status": {
+    "levels": [
+      "center"
+    ],
+    "group": null,
+    "bypass": false,
+    "channel": false
+  },
+  "market-intelligence.market-state.relative-strength": {
+    "levels": [
+      "center",
+      "channel"
+    ],
+    "group": null,
+    "bypass": false,
+    "channel": true
   }
 }

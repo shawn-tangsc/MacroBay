@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { narwhalSourceEventIdForIdentity, zeroXRouterIndicatorIdentities } from './marketCalendarMetricIdentity'
-import { backfillStandardRowsFromObservations } from './marketCalendarStandardBackfill'
+import { backfillStandardRowsFromObservations, readObservationWatermark, reportWriteFailure } from './marketCalendarStandardBackfill'
 import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
 
@@ -539,4 +539,73 @@ describe('事件行按事件当天写期次（#85）', () => {
     backfillStandardRowsFromObservations(database, { providerId: '0xrouter', observedAt: '2026-11-23T21:32:48.000Z' })
     expect(periods(database)).toEqual([{ metric_key: '["45126",78987]', period_key: 'unknown:["45126",78987]' }])
   })
+
+describe('写库失败的报错原文（诊断）', () => {
+  it('日志里带第一条错误原文，超过 200 字符截断，换行压成一行', () => {
+    const logged: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const recorded: unknown[] = []
+    const long = 'UNIQUE constraint failed: mi_calendar_events.country_code, mi_calendar_events.metric_key\n'
+      + 'x'.repeat(400)
+    reportWriteFailure(
+      { recordAttempt: (input: unknown) => { recorded.push(input) } } as never,
+      (_level, event, fields) => { logged.push({ event, fields }) },
+      '0xrouter',
+      { failed: 103, firstErrorCode: 'standard-write-failed', firstErrorMessage: long },
+      '2026-11-29T02:09:00.000Z'
+    )
+    expect(logged).toHaveLength(1)
+    expect(logged[0]!.event).toBe('macro-calendar.standard.write-failed')
+    const message = String(logged[0]!.fields?.firstErrorMessage ?? '')
+    expect(message).toContain('UNIQUE constraint failed')
+    expect(message.length).toBeLessThanOrEqual(200)
+    expect(message).not.toContain('\n')
+  })
+})
+
+describe('按水位线收窄回填（Chief 2026-11-29）', () => {
+  /** 两条观测：一条旧、一条新；水位线只该把新的那条转进标准表。 */
+  const seed = (database: DatabaseSync): void => {
+    database.exec(`create table if not exists mi_macro_calendar_market_event_observations (
+      source_event_id text not null, provider_id text not null, market_fact_key text,
+      display_name text not null, country_code text, indicator_id text, event_kind text not null,
+      scheduled_date text not null, scheduled_at text not null, consensus_json text,
+      provider_previous_json text, provider_actual_json text, importance text not null,
+      measure_keys_json text, last_seen_at text)`)
+    const insert = database.prepare(`insert into mi_macro_calendar_market_event_observations
+      (source_event_id, provider_id, market_fact_key, display_name, country_code, indicator_id, event_kind,
+       scheduled_date, scheduled_at, provider_actual_json, importance, measure_keys_json, last_seen_at)
+      values (?, '0xrouter', ?, ?, 'US', ?, 'economic-indicator', ?, ?, ?, 'high', '[]', ?)`)
+    insert.run('old-1', JSON.stringify(['x', 'old-1']), 'old one', '4013', '2026-11-05', '2026-11-05T13:30:00.000Z',
+      JSON.stringify({ displayValue: '1' }), '2026-11-01T00:00:00.000Z')
+    insert.run('new-1', JSON.stringify(['x', 'new-1']), 'new one', '4001', '2026-11-06', '2026-11-06T13:30:00.000Z',
+      JSON.stringify({ displayValue: '2' }), '2026-11-03T00:00:00.000Z')
+  }
+
+  it('只转水位线之后的那几条：旧观测不进这批', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    seed(database)
+    const report = backfillStandardRowsFromObservations(database,
+      { providerId: '0xrouter', write: true, sinceLastSeenAt: '2026-11-02T00:00:00.000Z' })
+    expect(report.written).toBe(1)
+    const rows = database.prepare('select metric_key from mi_calendar_events').all() as Array<{ metric_key: string }>
+    expect(rows).toHaveLength(1)
+  })
+
+  it('水位线已经是最新：一条都不写（这不是「没有数据」，是「没有新的」）', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    seed(database)
+    const report = backfillStandardRowsFromObservations(database,
+      { providerId: '0xrouter', write: true, sinceLastSeenAt: '2026-11-03T00:00:00.000Z' })
+    expect(report.written).toBe(0)
+  })
+
+  it('水位线读口就是观测表里这一家源的最新观测时刻', () => {
+    const database = new DatabaseSync(':memory:')
+    seed(database)
+    expect(readObservationWatermark(database, '0xrouter')).toBe('2026-11-03T00:00:00.000Z')
+    expect(readObservationWatermark(database, 'narwhal')).toBeUndefined()
+  })
+})
 })

@@ -16,11 +16,22 @@ import {
   type SnapshotTrigger
 } from '../../../contracts/marketAnalysisContracts'
 import { isMarketReactionFact, marketAnalysisValidationPolicy } from './analysisConstants'
+import { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
+export { analysisValidationRules, type AnalysisValidationRule } from './analysisValidationRules'
 import { containsUnsafeOutput, formatUnsafeOutputRedaction, isPlainRecord, redactUnsafeOutput, utf8Length, type AnalysisOutputRedaction } from './analysisOutputRedaction'
 export { formatUnsafeOutputRedaction } from './analysisOutputRedaction'
 export type { AnalysisOutputRedaction } from './analysisOutputRedaction'
 import { missingTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
+import { marketStateTriggerLegVerdict } from './marketStateTriggerLeg'
+import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValidation'
+import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
+import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import {
+  hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
+  isFactClaims, isHypotheses, isNonEmptyStringCollection, isReactionClaims
+} from './analysisOutputClaimShapes'
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
@@ -63,69 +74,6 @@ export type ValidatedAnalysisModelOutput = Readonly<{
   divergences?: readonly AnalysisDivergenceStance[]
 }>
 
-/** A value that matched a prohibited pattern, named so the failure is diagnosable. */
-/**
- * Which rule rejected an output.
- *
- * All three used to report the same `analysis-missing-evidence`, so a rejection could not be told
- * apart from a genuinely missing source: the reader was told to check intelligence sources when
- * the model had, say, attached a second evidence id to a fact claim. The rule is recorded as the
- * run's failure detail and printed as a diagnostic marker, and the prompt now states each rule
- * the model can actually break.
- */
-export const analysisValidationRules = Object.freeze({
-  unknownReference: 'unknown-reference',
-  factEvidenceMismatch: 'fact-evidence-mismatch',
-  ineligibleMarketReaction: 'ineligible-market-reaction',
-  /** The three operation horizons are not all present, or one of them repeats. */
-  directionHorizonsIncomplete: 'direction-horizons-incomplete',
-  /** An operation direction cites evidence this snapshot does not hold. */
-  directionEvidenceMismatch: 'direction-evidence-mismatch',
-  /**
-   * The snapshot carries key sentiment, but the conclusion cites none of it.
-   *
-   * The list is appended on purpose: a conclusion that ignores it cannot be said to have weighed
-   * it. Requiring one citation keeps the requirement checkable instead of prompt-only.
-   */
-  sentimentNotWeighed: 'sentiment-not-weighed',
-  /**
-   * A policy probability in the conclusion must be traceable: the same value in the frozen snapshot,
-   * cited with that fact's own as-of at minute precision. A percentage near "概率/定价" that no
-   * policy fact carries is a fabricated number, not a rounding difference.
-   */
-  policyProbabilityCitation: 'policy-probability-citation',
-  /**
-   * 任意散文段落里的一个百分数在冻结快照里找不到出处（情景、传导假设、催化剂、方向理由都算）。
-   * 判据是数，不读句子：不因措辞拒，也不因「看起来像估算」放行。
-   */
-  proseNumberCitation: 'prose-number-citation',
-  /**
-   * The conclusion never returned to the change that triggered the run: it cites something else and
-   * talks about the background. Coarse code stays `analysis-missing-evidence`, which is already in
-   * the repairable set, so the model gets its one rewrite; the detail names this rule.
-   */
-  triggerFocus: 'missing-trigger-focus',
-  /**
-   * 失效条件引用了一个快照里不存在的 id 或时刻（例如「跌破支撑」这种没有事实出处的价位）。
-   * 判据是数据：factId 在快照事实里、at 在快照的时刻里；不读那句话怎么写。
-   */
-  invalidationReference: 'invalidation-not-in-snapshot',
-  /**
-   * 分析的背离结论与快照里已有的事实相反（`02` 系统设计 §校验规则）。
-   *
-   * 与 `direction-evidence-mismatch` **不合并**：那条管"引用了不存在的证据"，修法是把引用补成
-   * 存在的那个；这条管"结论与已有证据相反"，修法是改判断。合成一个码，模型会去补一个根本不存在的引用。
-   */
-  divergenceContradiction: 'divergence-contradiction',
-  /**
-   * 催化剂指向日历上某一场，但写的 `calendarEventKey` 与快照里日历事实的 `eventKey` 对不上
-   * （用户 2026-11-24）。判据是数据：键在快照日历事实的 eventKey 集合里就算对，不读那句话怎么写。
-   * **不降级成「没写键也照发」**——写了错的键和不写是两件事，前者是把读者指到一场不存在的事件上。
-   */
-  calendarEventKey: 'unknown-calendar-event'
-})
-
-export type AnalysisValidationRule = typeof analysisValidationRules[keyof typeof analysisValidationRules]
 
 /**
  * A shape rejection names the part of the contract the model missed.
@@ -138,8 +86,27 @@ export type AnalysisValidationRule = typeof analysisValidationRules[keyof typeof
 export type AnalysisShapeDefect = `shape:${string}`
 
 
+/**
+ * 这次运行自己的触发来源：运行行上的两个事实（R44）。
+ *
+ * 校验按它分档——市场状态档要用规则名取腿；**不反查账本**，也不解析别的字段。
+ * `moduleId` 缺席／null 时不属于任何模块档，按不适用处理（老运行）。
+ */
+export type AnalysisValidationTrigger = Readonly<{
+  moduleId?: ModuleSignalModuleId | null
+  triggerKey: string
+  /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本取；`absent` 也带具名原因）。 */
+  newsAnchor?: AnalysisNewsAnchor
+  /** 宏观发布档：这次运行分析的是哪一场发布（运行行的 `trigger_event_key`，三态原样）。 */
+  triggerEventKey?: string | null
+}>
+
+/** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
+import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+
 export type AnalysisOutputValidationResult =
-  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[] }>
+  | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
   | Readonly<{ ok: false; errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.invalidJson | typeof MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema | typeof MARKET_ANALYSIS_ERROR_CODES.missingEvidence | typeof MARKET_ANALYSIS_ERROR_CODES.unsafeOutput; rule?: AnalysisValidationRule | AnalysisShapeDefect; detail?: AnalysisProbabilityDefect | string }>
 
 function missingEvidence(rule: AnalysisValidationRule, detail?: AnalysisProbabilityDefect | string): AnalysisOutputValidationResult {
@@ -177,8 +144,8 @@ const outputSections: readonly (readonly [string, (value: unknown) => boolean])[
   ['knownFacts', isFactClaims],
   ['transmissionHypotheses', isHypotheses],
   ['marketReaction', isReactionClaims],
-  ['supportingEvidence', isEvidenceClaims],
-  ['counterEvidence', isEvidenceClaims],
+  ['supportingEvidence', isEvidenceClaims(marketAnalysisSectionFields.supportingEvidence)],
+  ['counterEvidence', isEvidenceClaims(marketAnalysisSectionFields.counterEvidence)],
   ['scenarios', isScenarios],
   ['directions', isDirections],
   ['nextCatalysts', isCatalysts],
@@ -192,8 +159,10 @@ const outputSections: readonly (readonly [string, (value: unknown) => boolean])[
  */
 function isConclusion(value: unknown): value is AnalysisConclusion {
   if (!isPlainRecord(value)) return false
-  // R39 C：`newsImpact` 从**新市场输出契约**里移除（类型上只读历史），模型多写就是自造字段。
-  if (!hasExactKeys(value, ['direction', 'summary', 'change', 'causalChain', 'conditions', 'macro', 'evidenceStrength', 'dataGaps'])) return false
+  // 写入侧只认「现在必须写的那些键」（`marketAnalysisConclusionFields.writtenKeys`）。
+  // `newsImpact` 是**只读历史键**（R37 加、R39 C 从市场线移除）：旧摘要渲染端照旧认，但模型在
+  // 新输出里写它就是自造字段，这一组里没有它，所以这里必须拒。
+  if (!hasExactKeys(value, marketAnalysisConclusionFields.writtenKeys)) return false
   return isDirectionKey(value.direction)
     && isBoundedText(value.summary)
     && isBoundedText(value.change)
@@ -236,7 +205,7 @@ function topLevelShapeDefect(value: unknown): AnalysisShapeDefect | undefined {
  * （默认值，保持既有调用方行为）。`missingTriggerFocus` 不在此列：它是「回答了 change 吗」，
  * 市场线仍然要过。
  */
-export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnalysisEvidence, focus?: TriggerFocus): AnalysisOutputValidationResult {
+export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnalysisEvidence, focus?: TriggerFocus, trigger?: AnalysisValidationTrigger): AnalysisOutputValidationResult {
   if (utf8Length(input) > marketAnalysisValidationPolicy.maximumOutputBytes) return invalidSchema('shape:too-large')
 
   let value: unknown
@@ -269,6 +238,10 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // about the month is not the answer the reader asked for, and the rule names itself so a
   // rejection is diagnosable.
   if (!hasCompleteDirectionHorizons(output.directions)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
+  // 操作方向必须是可执行的三档：给了「暂不判断」等于没给方向。
+  if (!output.directions.every(entry => (marketAnalysisValidationPolicy.directionAdviceKeys as readonly string[]).includes(entry.direction))) {
+    return invalidSchema(analysisValidationRules.directionNotAllowed)
+  }
   // The directions are checked first and by name: "the month's direction cites evidence this
   // snapshot does not hold" is a different defect from "some claim cites an unknown reference", and
   // the shared code alone could not tell them apart.
@@ -318,11 +291,31 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   if (!scenarioInvalidationsReferToSnapshot(output.scenarios, snapshot)) {
     return missingEvidence(analysisValidationRules.invalidationReference)
   }
+  // 宏观发布档：语义（引用那场发布）+ 覆盖（三条读数进输出），同一个码（R44）。
+  const macroVerdict = macroReleaseTriggerFactsVerdict(output, snapshot.facts, trigger)
+  if (macroVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.macroReleaseMissingField, macroVerdict.detail)
+  }
+  // 舆情档：输出必须引用触发那条新闻的事实（R44）。锚点由编排器从账本取出，判据只读引用。
+  const newsVerdict = newsSentimentTriggerFactVerdict(output, snapshot.facts, trigger)
+  if (newsVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.newsSentimentTriggerFact, `news-item:${newsVerdict.itemId}`)
+  }
+  // 市场状态档：输出必须引用触发那条腿的读数（R44）。腿从运行行的规则名取，判据只读引用。
+  const legVerdict = marketStateTriggerLegVerdict(output, snapshot.facts, trigger)
+  if (legVerdict.kind === 'missing') {
+    return missingEvidence(analysisValidationRules.marketStateWithoutTriggerLeg, `trigger-leg:${legVerdict.leg}`)
+  }
+  const notApplicable = [
+    ...(macroVerdict.kind === 'not-applicable' ? [macroVerdict.note] : []),
+    ...(newsVerdict.kind === 'not-applicable' ? [newsVerdict.note] : []),
+    ...(legVerdict.kind === 'not-applicable' ? [legVerdict.note] : [])
+  ]
   // Only when the caller could resolve a trigger source; a snapshot with no change record never
   // ran this rule and must not be judged by it.
   if (focus && missingTriggerFocus(output, focus)) return missingEvidence(analysisValidationRules.triggerFocus)
 
-  return { ok: true, value: output, redactions }
+  return { ok: true, value: output, redactions, ...(notApplicable.length === 0 ? {} : { notApplicable }) }
 }
 
 export function formatMarketAnalysisAcceptanceMarker(details: Readonly<{
@@ -344,37 +337,9 @@ function invalidSchema(rule?: AnalysisValidationRule | AnalysisShapeDefect): Ana
   return { ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, ...(rule ? { rule } : {}) }
 }
 
-function hasExactKeys(value: unknown, keys: readonly string[], optional: readonly string[] = []): value is Record<string, unknown> {
-  if (!isPlainRecord(value)) return false
-  const present = Object.keys(value)
-  // 必填键一个不能少、可选键一个不能多：多出的键就是模型自造的字段，落库后没人读得懂。
-  if (present.length < keys.length || present.length > keys.length + optional.length) return false
-  if (!keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))) return false
-  return present.every((key) => keys.includes(key) || optional.includes(key))
-}
-
-function isFactClaims(value: unknown): value is FactClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['factId', 'statement', 'evidenceRefIds']) &&
-    isBoundedText(item.factId) && isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isHypotheses(value: unknown): value is Hypothesis[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'evidenceRefIds']) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isReactionClaims(value: unknown): value is ReactionClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'factIds', 'evidenceRefIds']) &&
-    isBoundedText(item.statement) && isNonEmptyStringCollection(item.factIds) && isNonEmptyStringCollection(item.evidenceRefIds))
-}
-
-function isEvidenceClaims(value: unknown): value is EvidenceClaim[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['statement', 'evidenceRefId']) &&
-    isBoundedText(item.statement) && isBoundedText(item.evidenceRefId))
-}
-
 function isScenarios(value: unknown): value is Scenario[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['asset', 'horizon', 'baseCase', 'conditions', 'invalidation', 'status']) &&
+  const fields = marketAnalysisSectionFields.scenarios
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     (item.asset === 'BTC' || item.asset === 'ETH') &&
     isScenarioHorizon(item.horizon) &&
     isBoundedText(item.baseCase) &&
@@ -429,11 +394,13 @@ function isCanonicalInstant(value: unknown): value is string {
  * its own failure detail instead of a generic schema rejection.
  */
 function isDirections(value: unknown): value is DirectionAdvice[] {
-  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, ['horizon', 'direction', 'rationale', 'confidence', 'evidenceRefIds']) &&
+  const fields = marketAnalysisSectionFields.directions
+  return isBoundedCollection(value) && value.every((item) => hasExactKeys(item, fields.required, fields.optional) &&
     isDirectionHorizon(item.horizon) &&
     isDirectionKey(item.direction) &&
     isBoundedText(item.rationale) &&
     typeof item.confidence === 'string' && (marketAnalysisValidationPolicy.directionConfidences as readonly string[]).includes(item.confidence) &&
+    // 每一段都必须引用证据：这条 shape 比「至少一段非空」更强，不另立死码（R44 收口）。
     isNonEmptyStringCollection(item.evidenceRefIds))
 }
 
@@ -448,13 +415,18 @@ function isCatalysts(value: unknown): value is Catalyst[] {
   return isBoundedCollection(value) && value.every((item) => isCatalyst(item))
 }
 
-/** `calendarEventKey` 可选；写了就必须是一个非空的有界字符串（是否指向真的那一场由规则判）。 */
+/**
+ * `calendarEventKey` 可选；写了就必须是一个非空的有界字符串（是否指向真的那一场由规则判）。
+ *
+ * 键表读 `marketAnalysisSectionFields`：渲染侧读的是同一份，写入侧多给一个键而读取端没跟上，
+ * 整份摘要就会变成「读取失败」（2026-11-30 真库那次）。
+ */
 function isCatalyst(item: unknown): item is Catalyst {
   if (!isPlainRecord(item)) return false
-  const hasCalendarKey = item.calendarEventKey !== undefined
-  if (!hasExactKeys(item, hasCalendarKey ? ['statement', 'evidenceRefIds', 'calendarEventKey'] : ['statement', 'evidenceRefIds'])) return false
+  const fields = marketAnalysisSectionFields.nextCatalysts
+  if (!hasExactKeys(item, fields.required, fields.optional)) return false
   return isBoundedText(item.statement) && isNonEmptyStringCollection(item.evidenceRefIds) &&
-    (!hasCalendarKey || isBoundedText(item.calendarEventKey))
+    (item.calendarEventKey === undefined || isBoundedText(item.calendarEventKey))
 }
 
 /**
@@ -474,22 +446,4 @@ function isScenarioHorizon(value: unknown): value is AnalysisScenarioHorizon {
   return typeof value === 'string' && (marketAnalysisValidationPolicy.scenarioHorizons as readonly string[]).includes(value)
 }
 
-function isBoundedCollection(value: unknown): value is unknown[] {
-  return Array.isArray(value) && value.length <= marketAnalysisValidationPolicy.maximumCollectionItems
-}
 
-function isStringCollection(value: unknown): value is string[] {
-  return isBoundedCollection(value) && value.every(isBoundedText)
-}
-
-function isNonEmptyStringCollection(value: unknown): value is string[] {
-  return isStringCollection(value) && value.length > 0
-}
-
-function isBoundedTextCollection(value: unknown): value is string[] {
-  return isStringCollection(value)
-}
-
-function isBoundedText(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= marketAnalysisValidationPolicy.maximumFieldCharacters
-}

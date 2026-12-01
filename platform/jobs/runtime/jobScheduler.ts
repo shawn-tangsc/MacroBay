@@ -4,6 +4,21 @@ import { computeNextCronRunAt } from './jobCronSchedule'
 export type SchedulerDependencies = {
   enqueue: (definition: JobDefinition) => Promise<void>
   isLocked?: (concurrencyKey: string) => boolean
+  /**
+   * 这个作业**最近一次完成**的时刻（ISO，来自落盘记录）；`null` = 从未完成过。
+   *
+   * `lastComplete` 的重挂以它为准，而不是「注册的此刻」：否则重启比间隔更频繁的机器上，
+   * 每次启动都把到期时刻往后推一个间隔，这个作业永远轮不到。投影（`jobScheduleView`）用的是
+   * 同一个公式，两处必须给同一个答案。
+   */
+  lastCompletedAt?: (definitionId: string) => string | null
+  /**
+   * 这个作业还有排队中/运行中的运行：现在不补排。
+   *
+   * 它结束时 `notifyRunCompleted` 会按完成时刻重挂；此刻再补一次，就是同一间隔里的第二次运行
+   * （开关切换时重复 `setSchedule` 会正好撞上这个窗口）。
+   */
+  hasActiveRun?: (definitionId: string) => boolean
 }
 
 export type JobScheduler = {
@@ -36,12 +51,9 @@ export function createJobScheduler(deps: SchedulerDependencies): JobScheduler {
           void maybeEnqueueInterval(definition, deps)
         }, definition.trigger.intervalMs)
       } else if (definition.trigger.kind === 'interval' && definition.trigger.anchor === 'lastComplete') {
-        // `lastComplete` re-arms itself after each run, so the chain has to be started once here.
-        // Without this first timeout a definition looks scheduled, holds no timer, and never runs:
-        // that is why the market analysis staleness floor produced no job runs at all.
-        entry.timeout = setTimeout(() => {
-          void maybeEnqueueInterval(definition, deps)
-        }, definition.trigger.intervalMs)
+        // `lastComplete` 的链要有人起头，但起头的时刻不是「现在」，而是**上次完成 + 间隔**。
+        // 按「现在 + 间隔」起头会把历史当成不存在：重启越频繁，到期越往后推，直到永远不跑。
+        armLastCompleteTimeout(definition, entry, deps)
       } else if (definition.trigger.kind === 'cron') {
         scheduleCronTimeout(definition.id, entry, Date.now(), deps)
       }
@@ -86,6 +98,62 @@ export function createJobScheduler(deps: SchedulerDependencies): JobScheduler {
       schedules.clear()
     }
   }
+}
+
+/**
+ * `lastComplete` 的下一次触发：**上次完成 + 间隔**，已经过期就立即补一次。
+ *
+ * 逾期多久都只补一轮：那是「欠着的那一轮」，不是把漏掉的每一轮重放（几天没开机会变成几百次
+ * 并发采集）。没有历史（从未完成过）时才从此刻起算一个间隔。
+ */
+function armLastCompleteTimeout(definition: JobDefinition, entry: ScheduledEntry, deps: SchedulerDependencies): void {
+  if (definition.trigger.kind !== 'interval') return
+  if (entry.timeout) clearTimeout(entry.timeout)
+  const nowMs = Date.now()
+  // 已经有一轮在跑/排队：不补排。它完成时 `notifyRunCompleted` 会重挂，这里再排就是第二次运行。
+  if (deps.hasActiveRun?.(definition.id) === true) {
+    entry.timeout = undefined
+    return
+  }
+  const lastCompletedMs = readLastCompletedMs(deps, definition.id)
+  const dueAtMs = lastCompletedMs === null
+    ? nowMs + definition.trigger.intervalMs
+    : lastCompletedMs + definition.trigger.intervalMs
+  scheduleLastCompleteFire(definition, entry, deps, cronTimerDelayMs(dueAtMs, nowMs))
+}
+
+function scheduleLastCompleteFire(
+  definition: JobDefinition,
+  entry: ScheduledEntry,
+  deps: SchedulerDependencies,
+  delayMs: number
+): void {
+  entry.timeout = setTimeout(() => {
+    void fireLastCompleteInterval(definition, entry, deps)
+  }, delayMs)
+}
+
+async function fireLastCompleteInterval(
+  definition: JobDefinition,
+  entry: ScheduledEntry,
+  deps: SchedulerDependencies
+): Promise<void> {
+  if (definition.trigger.kind !== 'interval') return
+  if (definition.concurrencyKey && deps.isLocked?.(definition.concurrencyKey) === true) {
+    // 撞上并发锁：这一轮进不了队列，但链不能断——一个间隔后再看。
+    // 立刻重试就是空转；断链则是这个作业从此再也不跑（和「重启把到期推后」同一类后果）。
+    scheduleLastCompleteFire(definition, entry, deps, definition.trigger.intervalMs)
+    return
+  }
+  await deps.enqueue(definition)
+}
+
+/** 落盘记录里那次完成的时刻；缺失或不可解析都按 `null`（从未完成过）处理。 */
+function readLastCompletedMs(deps: SchedulerDependencies, definitionId: string): number | null {
+  const iso = deps.lastCompletedAt?.(definitionId) ?? null
+  if (iso === null) return null
+  const ms = Date.parse(iso)
+  return Number.isFinite(ms) ? ms : null
 }
 
 async function maybeEnqueueInterval(definition: JobDefinition, deps: SchedulerDependencies): Promise<void> {

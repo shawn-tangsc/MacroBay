@@ -10,7 +10,7 @@
  */
 import type { NotificationCopyKey } from '../../i18n/notificationCopy'
 import {
-  allowsCenterOmission,
+  isNonActionableOccurrence,
   type NotificationApprovedLevel,
   type NotificationEventCatalog,
   type NotificationEventCatalogEntry
@@ -32,6 +32,7 @@ import type {
 } from '../contracts/notificationContracts'
 import { createNotificationId } from '../store/notificationStore'
 import { isInsideQuietHours, type QuietHoursDecision } from './quietHours'
+import { decideQuietHoursBypass } from './notificationBypassQualification'
 import { resolveSubmitSurfaces, type NotificationSurfaceDecision } from './notificationSurfaceDecision'
 import { applySurfaceNarrowing, effectiveLevels } from './notificationSurfaceLevels'
 import {
@@ -88,6 +89,8 @@ export type NotificationSubmitPlanInput = {
   duplicate?: NotificationRecord
   /** 今天（**UTC 自然日**）这个事件已落几条、最近一次何时：由调用方从记录数出，不另设计数器。 */
   sameEventToday?: Readonly<{ count: number; lastOccurredAt: string | null }>
+  /** 今天（UTC）关键事实事件已经穿掉免打扰的条数：平台从记录数，不由生产者给。 */
+  criticalFactBypassesToday?: number
   now: string
   /** 读者时区（`clock.timeZone()`）：免打扰按它算；拿不到时判 `unknown` 且**不静音**（宁可多响一次）。 */
   timeZone: string
@@ -213,13 +216,24 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
     now: () => new Date(input.now),
     timeZone: () => input.timeZone
   })
-  // 诊断事件已批穿透 + 读者亲手点（`namespace: 'test'`）→ 这一下不受免打扰约束：
-  // 三档全试，回执才说得清「哪一档到了、哪一档没到」。
-  const bypassQuietHours = insideQuietHours &&
-    entry.diagnostic === true &&
-    entry.approvedBypassQuietHours === true &&
-    input.request.namespace === 'test'
-  const quietHours: QuietHoursDecision = { inside: insideQuietHours, bypassed: bypassQuietHours }
+  // 穿透只有两种资格（判定在 `notificationBypassQualification`，一份实现）：
+  // - 诊断事件 + 读者亲手点（`namespace: 'test'`）：三档全试，回执才说得清哪一档到了；
+  // - 关键事实（`criticalFact`）：真事件，发生即说，但**类级每日额度**用完就降成只落中心。
+  const bypass = decideQuietHoursBypass({
+    insideQuietHours,
+    approvedBypassQuietHours: entry.approvedBypassQuietHours,
+    diagnostic: entry.diagnostic === true,
+    criticalFact: entry.criticalFact === true,
+    ...(input.request.namespace === undefined ? {} : { namespace: input.request.namespace }),
+    criticalFactBypassesToday: input.criticalFactBypassesToday ?? 0
+  })
+  const bypassQuietHours = bypass.bypassed
+  const quietHours: QuietHoursDecision = {
+    inside: insideQuietHours,
+    bypassed: bypassQuietHours,
+    ...(bypass.qualification === undefined ? {} : { qualification: bypass.qualification }),
+    ...(bypass.suppressedReason === undefined ? {} : { suppressedReason: bypass.suppressedReason })
+  }
   const approved = effectiveLevels(surfaces, !insideQuietHours || bypassQuietHours)
   // 按次收窄（`narrowedDisruptionLevels`）：**只许收窄、不许放大**。`center` 与其余档一样可被收窄掉
   // （它是批准档之一，不是必达记录）；不传＝按批准表来。
@@ -238,8 +252,8 @@ export function planNotificationSubmit(input: NotificationSubmitPlanInput): Noti
   // 收窄能把 `center` 撤掉——但**只对允许省略 center 的事件成立**。装配期守卫（目录登记时）挡的是
   // 「批准表本身不写 center」，按次收窄是另一条能产生投递的路：失败、要读者动手、持续状况的事件
   // 只要提交时传一个不含 center 的收窄，就绕开了那条守卫，读者会丢一条该留在中心的事实。
-  // 判据直接复用目录那一份（`allowsCenterOmission`），不在这里复制第二套条件。
-  if (!levels.includes('center') && !allowsCenterOmission(entry)) {
+  // 判据直接复用目录那一份（`isNonActionableOccurrence`），不在这里复制第二套条件。
+  if (!levels.includes('center') && !isNonActionableOccurrence(entry)) {
     return rejected(
       'surface-not-approved',
       `notification event "${entry.id}" requires a centre record and cannot be narrowed away`

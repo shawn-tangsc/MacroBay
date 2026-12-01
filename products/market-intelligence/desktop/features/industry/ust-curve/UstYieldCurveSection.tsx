@@ -17,22 +17,18 @@ export type UstYieldCurveSectionProps = Readonly<{
   /** 这一格（10Y 那一行）在读者设置里是否打开。 */
   enabled: boolean
   resolveText: (key: string) => string
-  timeZone: string
-  locale?: string
   refresh: () => void
   onEnable: () => void
 }>
 
 export function UstYieldCurveSection({
-  view, settled, enabled, resolveText, timeZone, locale, refresh, onEnable
+  view, settled, enabled, resolveText, refresh, onEnable
 }: UstYieldCurveSectionProps): ReactElement {
   return <UstYieldCurveCard
     snapshot={view.snapshot}
     state={settled ? view.state : 'loading'}
     sourceDisabled={settled && !enabled}
     resolveText={resolveText}
-    timeZone={timeZone}
-    {...(locale === undefined ? {} : { locale })}
     onRefresh={refresh}
     onEnableSource={onEnable} />
 }

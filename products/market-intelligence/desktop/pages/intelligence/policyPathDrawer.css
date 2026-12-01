@@ -1,9 +1,12 @@
 /* The shell, position and animation come from MiSideDrawer; this file styles the content only. */
 
+/* 「SEP」徽标：这是**材料可用**的静态标记，不是控件。它不占任何语义色——交互色会让读者
+   当成能点（界面设计 2026-11-25），状态色只给药丸用；因此文字走 `--text-secondary`、
+   描边走 `--border-strong`、不加底色，信息由文字承担（实测深 9.7:1 / 浅 6.8:1）。 */
 .mi-policy-drawer__chip { font-style: normal;
-  font-size: 9.5px;
-  color: #c8d77a;
-  border: 1px solid #4a552a;
+  font-size: var(--font-meta);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
   border-radius: 3px;
   padding: 0 4px;
 }
@@ -18,14 +21,15 @@
   padding: 0 0 16px;
   border-bottom: 1px solid var(--border);
 }
-.mi-policy-drawer__value { font-size: 40px; font-weight: 650; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.mi-policy-drawer__hero-label { font-size: 11.5px; color: var(--muted); }
+.mi-policy-drawer__value { font-size: var(--font-metric-md); font-weight: 650; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.mi-policy-drawer__hero-label { font-size: var(--font-body); color: var(--muted); }
 .mi-policy-drawer__delta { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; }
 .mi-policy-drawer__delta[data-direction='up'] { color: #e0524c; }
 .mi-policy-drawer__delta[data-direction='down'] { color: #3fbf6f; }
 .mi-policy-drawer__delta[data-direction='flat'] { color: var(--muted); }
 
-.mi-policy-drawer__section { padding: 16px 0; border-bottom: 1px solid var(--border); }
+/* 节内距 16 → 12（仍在主档 4/6/8/10/12/16 内）：四节共省 32px，是这次收进一屏的一笔（界面设计 2026-11-25 的数）。 */
+.mi-policy-drawer__section { padding: 12px 0; border-bottom: 1px solid var(--border); }
 .mi-policy-drawer__section:last-child { border-bottom: 0; padding-bottom: 4px; }
 .mi-policy-drawer__section h3 {
   display: flex;
@@ -33,7 +37,7 @@
   justify-content: space-between;
   gap: 12px;
   margin: 0 0 10px;
-  font-size: 10.5px;
+  font-size: var(--font-section);
   font-weight: 600;
   letter-spacing: .08em;
   color: var(--muted);
@@ -42,13 +46,21 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: var(--font-meta);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted);
   text-decoration: none;
 }
 .mi-policy-drawer__section h3 a:hover { color: var(--accent); }
+/* SEP 这一节的标题下距收到 8（仍在主档 4/6/8/10/12/16 内）：反对票若出现三条、名字折成两行，
+   内容会多 18px，8px 的下距把这 6px 让出来，把最坏情况也包进一屏（界面设计 2026-11-25 的量）。
+   只落在这一节，其余节仍是 10。 */
+.mi-policy-drawer__section--sep h3 { margin-bottom: 8px; }
+/* 标题行左半边 = 节名 + ⓘ；右半边仍是来源链。两半各自成组，space-between 才不会被三块均分。 */
+.mi-policy-drawer__section-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* ⓘ 里那段口径说明：多行说明按 meta 档排（11px），不再用档外的 10.5。 */
+.mi-policy-drawer__basis-note { margin: 0; max-width: 320px; font-size: var(--font-meta); line-height: var(--line-meta); color: var(--text-secondary); }
 
 /* Five columns of "value over year", read as one line: the cells had borders and a fill, which at
    this width turned into five cramped boxes competing with the numbers. */
@@ -68,7 +80,7 @@
   padding: 0;
 }
 .mi-policy-drawer__path b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.mi-policy-drawer__path span { font-size: 9.5px; color: var(--muted); }
+.mi-policy-drawer__path span { font-size: var(--font-meta); color: var(--muted); }
 .mi-policy-drawer__path > div[data-empty='true'] b { color: var(--muted); }
 
 .mi-policy-drawer__vote { display: flex; align-items: baseline; gap: 8px; }
@@ -86,12 +98,12 @@
 }
 .mi-policy-drawer__kv > div:last-child { border-bottom: 0; }
 .mi-policy-drawer__kv dt { color: var(--muted); font-size: 11px; }
-.mi-policy-drawer__kv dd { margin: 0; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.mi-policy-drawer__kv dd { margin: 0; font-size: var(--font-body); font-variant-numeric: tabular-nums; }
 
-.mi-policy-drawer__note { margin: 12px 0 0; font-size: 10.5px; line-height: 1.7; color: var(--muted); }
+.mi-policy-drawer__note { margin: 12px 0 0; font-size: var(--font-body); line-height: var(--line-body); color: var(--muted); }
 /* A dash with a reason reads as "not yet", not as "broken". */
 .mi-policy-drawer__muted { color: var(--muted); }
-.mi-policy-drawer__muted + .mi-policy-drawer__muted { margin-left: 4px; font-size: 10px; }
+.mi-policy-drawer__muted + .mi-policy-drawer__muted { margin-left: 4px; font-size: var(--font-meta); }
 
 /* The settlement lines read as a record, not as a headline: the drawer's job here is the full
    explanation behind the card's one-line verdict. */
@@ -109,7 +121,7 @@
   align-items: center;
   gap: 3px;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: var(--font-meta);
   text-decoration: none;
 }
 .mi-policy-drawer__source:hover { color: var(--accent); }
@@ -119,7 +131,7 @@
 /* One row per bucket, one column per time point - the shape lives in the first cell. */
 .mi-policy-drawer__distribution { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .mi-policy-drawer__distribution thead th {
-  font-size: 9.5px; font-weight: 500; color: var(--muted);
+  font-size: var(--font-meta); font-weight: 500; color: var(--muted);
   text-align: right; padding: 0 0 6px; border-bottom: 1px solid var(--border);
 }
 .mi-policy-drawer__distribution thead th:first-child { text-align: left; }
@@ -147,8 +159,8 @@
 .mi-policy-drawer__distribution tbody tr:not([data-leading='true']) .mi-policy-drawer__distribution-bar i { opacity: .65; }
 .mi-policy-drawer__distribution tbody tr[data-leading='true'] .mi-policy-drawer__distribution-bar { width: 62px; height: 6px; }
 
-/* Two series, one prefix: the section heading stays a single line on a 488px drawer. */
-.mi-policy-drawer__source-links { display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+/* Two series, one prefix: the section heading stays a single line on the drawer's content column (388px at 960). */
+.mi-policy-drawer__source-links { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-meta); color: var(--muted); }
 .mi-policy-drawer__source-links a { display: inline-flex; align-items: center; gap: 3px; color: var(--muted); text-decoration: none; }
 .mi-policy-drawer__source-links a:hover { color: var(--accent); }
 

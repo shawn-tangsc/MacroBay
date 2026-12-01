@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NewsSentimentEntity } from '../schema/newsSentiment'
-import { sharesStoryEvent, storyKeyOf, utcDayBucket } from './newsSentimentStoryKey'
+import { itemIdOfStoryKey, sharesStoryEvent, storyKeyOf, utcDayBucket } from './newsSentimentStoryKey'
 
 const org = (name: string): NewsSentimentEntity => ({ name, kind: 'org' })
 const event = (name: string): NewsSentimentEntity => ({ name, kind: 'event' })
@@ -141,5 +141,19 @@ describe('utcDayBucket', () => {
     expect(utcDayBucket('2026-11-04T00:10:00.000Z')).toBe('2026-11-04')
     expect(utcDayBucket('2026-11-04T00:10:00.000+08:00')).toBe('2026-11-03')
     expect(utcDayBucket('not-a-date')).toBeUndefined()
+  })
+})
+
+describe('itemIdOfStoryKey', () => {
+  it('reads the anchored item back, including ids that carry colons', () => {
+    // 条目 id 自己带冒号（`item-rss:guid:…`）：只切桶后那一个分隔符，其余整段都是条目 id。
+    expect(itemIdOfStoryKey('story:2026-11-30:item-rss:guid:news-1')).toBe('item-rss:guid:news-1')
+    expect(itemIdOfStoryKey('story:2026-11-30:plain-item')).toBe('plain-item')
+  })
+
+  it('answers undefined for a key that is not a story key, so the caller can say "no anchor"', () => {
+    expect(itemIdOfStoryKey('manual.refresh')).toBeUndefined()
+    expect(itemIdOfStoryKey('story:2026-11-30:')).toBeUndefined()
+    expect(itemIdOfStoryKey('story::item')).toBeUndefined()
   })
 })

@@ -68,6 +68,8 @@ export const syncRunHandlerCatalog: Readonly<Record<string, CatalogEntry>> = {
   /* Narwhal：一个端点、两条作业（当日 tick 与 30 天日扫），归属都落在「拥有作业的那一条事件身份」上。
      三条 0xRouter 条目等它们退役时同笔删除，现在保留 —— 否则仍在跑的旧作业会变成没有标签的裸 id。 */
   'market-intelligence.refreshNarwhalCalendarTick.automatic': { taskLabel: '市场日历 · Narwhal 当日刷新', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
+  /* 休市与法定假日（R47）：一年两次请求的年表，同样按源归属，否则运行日志只剩裸 handler id。 */
+  'market-intelligence.refreshNarwhalHolidays': { taskLabel: '市场日历 · 休市与假日（Narwhal）', action: 'collect', sourceId: 'macro-calendar-narwhal-holidays', sourceLabel: 'Narwhal 休市日历' },
   'market-intelligence.refreshNarwhalCalendarSweep.automatic': { taskLabel: '市场日历 · Narwhal 日扫（30 天）', action: 'collect', sourceId: 'macro-calendar-narwhal-economic-data', sourceLabel: '市场日历（Narwhal）' },
   'market-intelligence.collect-macro-market': { taskLabel: '宏观行情', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },
   'market-intelligence.collect-cross-asset-index': { taskLabel: '纳指指数', action: 'collect', sourceId: 'realmarketapi-market', sourceLabel: 'RealMarketAPI 宏观行情' },

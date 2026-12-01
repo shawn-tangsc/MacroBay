@@ -6,13 +6,14 @@ import { nameForMetricKey } from './marketCalendarCodeNames'
 
 /** 事件型身份的第二段：不是指标码，`evt.*` 映射还没接。 */
 const EVENT_KINDS: readonly string[] = ['central-bank-activity', 'financial-event']
+import { describeCalendarWriteError } from './marketCalendarWriteErrorText'
 import { calendarStandardTablePolicy, findCalendarStandardRowBySource, promoteCalendarStandardRowToCode,
   recordCalendarSourceId, recordCalendarUnmapped, upsertCalendarStandardRow,
   CalendarValueShapeError, type CalendarIdentityKind, type CalendarReleaseStatus,
   type CalendarUnmappedReason } from './marketCalendarStandardTable'
 import { logSourceIdOverwriteSummary, type SourceIdOverwritePayload } from './marketCalendarSourceIdAudit'
-import { hashIncomingValues, recordCalendarValueRevision, type CalendarMergeDecision,
-  type CalendarValueField } from './marketCalendarValueRevisionAudit'
+import type { CalendarValueField } from './marketCalendarValueRevisionAudit'
+import { planCalendarStandardValueMerge, recordCalendarStandardValueAudit } from './calendarStandardValueMerge'
 
 /**
  * 观测行 → 标准行的**双写**（S1：只写不读，读取路径一个字节不动）。
@@ -45,6 +46,8 @@ export type DualWriteCounts = Readonly<{
    * 只作上报用——**不改来源健康状态**（写入失败不是来源失败）。
    */
   firstErrorCode?: 'standard-write-failed' | 'value-shape-rejected'
+  /** 第一条失败的**错误原文**（截断 200 字符、压成一行）：只有码没有原文时，五天里没人看得出是 UNIQUE。 */
+  firstErrorMessage?: string
 }>
 
 /**
@@ -92,6 +95,7 @@ export function dualWriteMeasureRows(
   let mergedSameDay = 0
   let legacyUnjudged = 0
   let firstErrorCode: 'standard-write-failed' | 'value-shape-rejected' | undefined
+  let firstErrorMessage: string | undefined
   // 「真的把行上的发布 id 改掉了」的次数：**每轮汇总一行**，不逐行打（启动日志一分钟 1190 条就是逐行打出来的）。
   const sourceIdOverwrites: SourceIdOverwritePayload[] = []
   for (const incoming of input.rows) {
@@ -160,25 +164,43 @@ export function dualWriteMeasureRows(
         countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
         firstScheduledDate: existing?.firstScheduledDate ?? row.scheduledDate
       })
-      /** 字段级判定：值与 decision 同一处产出，不许「算一次值、再猜一次为什么没写」。 */
-      const decisions = {
-        actual: decideMerge('actual', row.actual, existingValues.actual, row.status),
-        previous: decideMerge('previous', row.previous, existingValues.previous, undefined),
-        consensus: decideMerge('consensus', row.consensus, existingValues.consensus, undefined)
-      }
-      const writable = {
-        // 状态门只作用于 `actual`：只有「这一行还没发布却带了实际值」才是占位。
-        // `previous` / `consensus` 在未发布行上是**已知真值**（上一期 0K、预期 0.0%），
-        // 把它们也塞进状态门，会把「预期 0.0%」这种最常见的情况丢掉。
-        actual: decisions.actual.value,
-        previous: decisions.previous.value,
-        consensus: decisions.consensus.value
-      }
+      /**
+       * 字段级判定**只此一处**（`calendarStandardValueMerge`）：值与 decision 同一处产出，
+       * 不许「算一次值、再猜一次为什么没写」。补值那条路走的是同一个函数。
+       */
+      const plan = planCalendarStandardValueMerge({
+        database, providerId: input.providerId, sourceEventId: row.sourceEventId,
+        parserVersion: input.parserVersion, observedAt: input.observedAt,
+        identity: {
+          countryCode: toAlpha2Country(row.countryCode), metricKey: row.metricKey, periodKey: row.periodKey,
+          firstScheduledDate: existing?.firstScheduledDate ?? row.scheduledDate
+        },
+        incoming: { actual: row.actual, previous: row.previous, consensus: row.consensus },
+        existingValues,
+        ...(row.status === undefined ? {} : { status: row.status }),
+        ...(options?.onError === undefined ? {} : { onError: options.onError })
+      })
+      const writable = plan.values
       // **原地转正**：原来用源内 id 撑着的那一行，现在有标准码了 → 改这一行的码，不新增行。
+      //
+      // 但**只在能证明这一改不会撞身份时**才做（真库 11-24 起每天 222 次写库失败的根因）：
+      // - 目标身份已经有行（不管哪种身份）→ 那一行就是这场发布的正身，交给下面的 upsert 合并；
+      // - 同一个源内 id 撑着好几行（历史残留的重复）→ 盲 UPDATE 会把这几个一起推到同一身份。
+      // 两种都**不转正、也不抛**；只剩源身份的那几条**不就地删**（要删是独立一笔，带审计与对账）。
       if (existing !== undefined && existing.identityKind === 'source' && row.identityKind !== 'source'
         && existing.metricKey !== row.metricKey) {
-        promoteCalendarStandardRowToCode(database, { sourceProviderId: input.providerId,
-          sourceEventId: row.sourceEventId, metricKey: row.metricKey })
+        const promotion = database.prepare(`select
+            (select count(*) from ${calendarStandardTablePolicy.eventsTable}
+              where source_provider_id = ? and source_event_id = ? and identity_kind = 'source') as source_rows,
+            (select count(*) from ${calendarStandardTablePolicy.eventsTable}
+              where country_code = ? and metric_key = ? and period_key = ? and first_scheduled_date = ?) as identity_rows`)
+          // 国家码按**库里存的那个**比：老行还有 `USA` 写法，用归一后的 `US` 会漏（副本实测就漏 1 行）。
+          .get(input.providerId, row.sourceEventId, existing.countryCode, row.metricKey,
+            row.periodKey, existing.firstScheduledDate) as { source_rows: number; identity_rows: number }
+        if (promotion.source_rows === 1 && promotion.identity_rows === 0) {
+          promoteCalendarStandardRowToCode(database, { sourceProviderId: input.providerId,
+            sourceEventId: row.sourceEventId, metricKey: row.metricKey })
+        }
       }
       const placed = upsertCalendarStandardRow(database, {
         countryCode: row.countryCode, metricKey: row.metricKey, periodKey: row.periodKey,
@@ -205,7 +227,7 @@ export function dualWriteMeasureRows(
          * 全库 496 行（占 present 的 19%）就是这么来的。**空串与 null 也算没值**（比缺失更糟：
          * 看起来像「有值但是空的」）。
          */
-        valueState: writable.actual === undefined ? 'missing' as const : 'present' as const,
+        valueState: plan.valueState,
         valuesJson: JSON.stringify({
           ...(writable.consensus === undefined ? {} : { consensus: writable.consensus }),
           ...(writable.previous === undefined ? {} : { previous: writable.previous }),
@@ -221,27 +243,16 @@ export function dualWriteMeasureRows(
       // 但溯源清单要能查到每一次发布。**身份取 upsert 真正写进去的那一组**：中英两条会被认回到
       // 同一行（迁移 18），写这一笔带来的 id 会让台账指向一个不存在的身份。
       if (placed.sourceIdOverwrite !== undefined) sourceIdOverwrites.push(placed.sourceIdOverwrite)
-      /**
-       * **来源审计**（31 号文档 §3）：值真的变了或拒绝覆盖才写一行。**自己 catch 自己**——
-       * 审计写失败不许把已经成功的标准行写入变成失败；反过来也不写行就没有审计。
-       */
-      try {
-        const incomingHash = hashIncomingValues({ actual: row.actual, previous: row.previous, consensus: row.consensus })
-        for (const field of ['actual', 'previous', 'consensus'] as const) {
-          const decision = decisions[field]
-          if (decision.decision === 'keep:absent-in-source' && existingValues[field] === undefined) continue
-          recordCalendarValueRevision(database, {
-            countryCode: toAlpha2Country(row.countryCode), metricKey: placed.metricKey, periodKey: row.periodKey,
-            firstScheduledDate: placed.firstScheduledDate, field,
-            valueBefore: priorValues[field] ?? null,
-            valueAfter: decision.decision === 'write' ? (decision.value ?? null) : null,
-            decision: decision.decision, providerId: input.providerId, sourceEventId: row.sourceEventId,
-            parserVersion: input.parserVersion, observedAt: input.observedAt, incomingHash
-          })
-        }
-      } catch (error) {
-        options?.onError?.(`价值修订审计写入失败：${(error as Error)?.message ?? 'unknown'}`)
-      }
+      // 来源审计：与补值同一条实现（`recordCalendarStandardValueAudit`），落库身份用转正后的那一组。
+      recordCalendarStandardValueAudit({
+        database, providerId: input.providerId, sourceEventId: row.sourceEventId,
+        parserVersion: input.parserVersion, observedAt: input.observedAt,
+        identity: { countryCode: toAlpha2Country(row.countryCode), metricKey: placed.metricKey,
+          periodKey: row.periodKey, firstScheduledDate: placed.firstScheduledDate },
+        incoming: { actual: row.actual, previous: row.previous, consensus: row.consensus },
+        plan,
+        ...(options?.onError === undefined ? {} : { onError: options.onError })
+      })
       recordCalendarSourceId(database, { providerId: input.providerId, sourceEventId: row.sourceEventId,
         countryCode: placed.countryCode, metricKey: placed.metricKey, periodKey: placed.periodKey,
         firstScheduledDate: placed.firstScheduledDate, observedAt: input.observedAt })
@@ -251,6 +262,7 @@ export function dualWriteMeasureRows(
       // 第一个失败码就是上报的那个：行不合格与库写不进去要分开（架构师 2026-11-19）。
       if (firstErrorCode === undefined) {
         firstErrorCode = error instanceof CalendarValueShapeError ? 'value-shape-rejected' : 'standard-write-failed'
+        firstErrorMessage = describeCalendarWriteError(error)
       }
       options?.onError?.((error as Error)?.message ?? 'unknown')
     }
@@ -261,23 +273,8 @@ export function dualWriteMeasureRows(
     console.warn(`[macro-calendar] 旧行无判别器 ${legacyUnjudged} 笔：同身份不同排期但 source_release_id 为 NULL，按老行为新建行`)
   }
   return { written, unmapped: reasons, failed, mergedSameDay, legacyUnjudged,
-    ...(firstErrorCode === undefined ? {} : { firstErrorCode }) }
-}
-
-/**
- * 一格的合并判定（值 + 为什么）。规则与原 `writableActual`/`writableValue` **逐条一致**：
- * 源没给/空串 → `keep:absent-in-source`；实际值 0 且未发布 → `keep:placeholder-zero`；
- * 0 且已有非空值 → `keep:zero-does-not-overwrite`；其余 → `write`。
- */
-function decideMerge(field: CalendarValueField, incoming: string | undefined, existing: string | undefined,
-  status: CalendarReleaseStatus | undefined): Readonly<{ value?: string; decision: CalendarMergeDecision }> {
-  if (incoming === undefined || incoming.trim() === '') return { decision: 'keep:absent-in-source' }
-  if (field === 'actual' && isZeroValue(incoming) && status !== undefined
-    && status !== 'published' && status !== 'unknown') return { decision: 'keep:placeholder-zero' }
-  if (isZeroValue(incoming) && existing !== undefined && existing.trim() !== '') {
-    return { decision: 'keep:zero-does-not-overwrite' }
-  }
-  return { value: incoming, decision: 'write' }
+    ...(firstErrorCode === undefined ? {} : { firstErrorCode }),
+    ...(firstErrorMessage === undefined ? {} : { firstErrorMessage }) }
 }
 
 /** 观测行的最小形状（draft 与已落库行都能满足）。 */
@@ -380,3 +377,4 @@ function legacyUnjudgedBy(
     .get(toAlpha2Country(row.countryCode), row.metricKey, row.periodKey, row.scheduledDate)
   return legacy !== undefined
 }
+

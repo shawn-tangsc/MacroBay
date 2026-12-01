@@ -17,6 +17,7 @@ import { createHandlerRegistry } from '../registry/handlerRegistry'
 import { createJobExecutor } from './jobExecutor'
 import { createJobRunStore } from './jobRunStore'
 import type { JobRunStore } from './jobRunStore'
+import { createIntervalHistoryPorts } from './jobIntervalHistory'
 import { createJobScheduler } from './jobScheduler'
 
 export type JobRuntime = {
@@ -107,7 +108,9 @@ export function createJobRuntime(options: JobRuntimeOptions = {}): JobRuntime {
       if (stopped) return
       await dispatch(definition)
     },
-    isLocked: (key) => lock.isLocked(key)
+    isLocked: (key) => lock.isLocked(key),
+    // 间隔排期的重挂读落盘记录（上次完成 + 间隔），不读「注册的此刻」；细节在 jobIntervalHistory。
+    ...createIntervalHistoryPorts(store)
   })
 
   function reportRunTerminal(run: JobRunRecord | undefined, cause: JobRunTerminalCause): void {

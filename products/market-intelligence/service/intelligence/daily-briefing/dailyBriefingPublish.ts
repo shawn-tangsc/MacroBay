@@ -113,7 +113,10 @@ export async function publishDailyBriefingEdition(input: Readonly<{
     timeLabel: briefingTimeLabel(traced.edition.windowEnd, traced.edition.timeZone),
     // 导读：手动「推送到手机」那条早就带上了，自动发布这条以前漏了——手机上就只剩标题，没有内容。
     // 两条路径共用同一个字段、同一个拼句函数。
-    ...(traced.lede?.text ? { lede: traced.lede.text } : {})
+    ...(traced.lede?.text ? { lede: traced.lede.text } : {}),
+    // 页头那句「今天开不开市」同出一源：手动推送与自动发布共用 `document.session`，
+    // 普通日子字段缺席，两处的正文都不多一段。
+    ...(traced.session === undefined ? {} : { session: traced.session })
   }, input.now())
   return { state: 'available', document: traced }
 }

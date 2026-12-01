@@ -4,6 +4,7 @@ import type {
 } from '../../../contracts/newsInterpretationContracts'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { repairableRejection } from './analysisModelRepair'
+import { analysisConclusionPushEligible } from './analysisConclusionPush'
 import { makeAnalysisRecordId } from './analysisRecordBuilders'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
@@ -14,9 +15,12 @@ import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidatio
  * 自己的契约（`NewsInterpretation`）、13 条校验与三段式提示词；与市场线共用冻结快照、
  * 运行状态机、单飞、传输重试、通知投递与 IO 用量。
  *
- * 写库副作用与市场线不同：**没有**预测行、时间轴、组当前结论指针、会话摘要、推送——
- * 新闻解读只活在抽屉里。`recordGroupPointer: false` 是必须的：组指针是「这个组当前的市场
- * 结论」，`getWorkspaceBinding` 靠它绑工作区。
+ * 写库副作用与市场线不同：**没有**预测行、时间轴、组当前结论指针、会话摘要——
+ * `recordGroupPointer: false` 是必须的：组指针是「这个组当前的市场结论」，`getWorkspaceBinding`
+ * 靠它绑工作区。
+ *
+ * 结论推送在 2026-12-01 接上（产品经理 B′、Chief 第 5 笔）：新闻线落库之后走**同一个**构造器与
+ * 同一个 notifier，判据、去重键、档位与市场线一致；不新造判定路径、不重算阈值。
  */
 export const newsAnalysisLine: AnalysisLine = Object.freeze({
   analysisKind: 'news',
@@ -74,5 +78,26 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       newsInterpretation: record
     }
     deps.repository.commitSuccessfulAnalysis({ runId: run.id, summary, predictions: [], recordGroupPointer: false })
+    // N12：新闻线落库之后与市场线**同一套**推送（同一个构造器、同一个 notifier、同一处原因码判据）。
+    // 不新造判定路径：这里只把 notice 需要的原料凑齐——结论句、方向、引用的事实、运行自带的 moduleId。
+    const triggerReasonCode = deps.repository.triggerReasonOf?.(run.id)
+    if (deps.notifyAnalysisConclusion === undefined || !analysisConclusionPushEligible({
+      triggerKey: run.triggerKey,
+      ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
+    })) return
+    try {
+      await deps.notifyAnalysisConclusion({
+        runId: run.id,
+        triggerKey: run.triggerKey,
+        bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
+        moduleId: run.moduleId ?? null,
+        cutoff: deps.snapshot.asOf,
+        summary: paragraphs.summary,
+        conclusionDirection: body.outlook.direction,
+        occurredAt: deps.now
+      })
+    } catch {
+      // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+    }
   }
 })

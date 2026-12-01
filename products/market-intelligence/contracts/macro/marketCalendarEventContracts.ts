@@ -120,6 +120,16 @@ export type MarketCalendarEvent = Readonly<{
    */
   hierarchy?: Readonly<{ kind: 'parent' | 'child'; parentName?: string; childNames?: readonly string[] }>
   officialLink?: MarketCalendarOfficialLink
+  /**
+   * 生效值的来源（读者自己填的「市场预期 / 公布值」）：缺省 = 全部来自源，`manual` = 读者录入。
+   * 与 `consensus` / `providerActual` 是同一条事实，**不另存一份人工数**；键是 `observationKey`
+   * （页面的 `eventKey` 是每批轮换的 HMAC，不能拿它存覆盖）。
+   */
+  valueSources?: Readonly<{
+    actual?: 'source' | 'manual'
+    consensus?: 'source' | 'manual'
+    updatedAt?: string
+  }>
 }>
 /**
  * The most recent refresh attempt for one source, whichever path ran it.

@@ -59,19 +59,48 @@
 .mi-analysis-timeline__conclusion[data-direction]:not([data-direction="none"]) { border-left: 2px solid var(--mi-conclusion-direction); padding-left: 12px; }
 .mi-analysis-timeline__conclusion h3 { color: var(--text-strong); }
 
-/* 节点详情抽屉：非模态，无遮罩，覆盖在主看板之上但不覆盖 Agent 栏。
+/* 节点详情抽屉（inline 档）：盖半个容器，**有遮罩**（用户 2026-11-27：所有侧边抽屉都要有遮罩）。
    宽度写在抽屉自己身上，不写在布局容器上：叠层抽屉被 portal 到 body，祖先链里没有
    `.mi-analysis-dashboard-layout`，变量取不到时整条 width 失效——固定定位 + `inset: 0 auto 0 0`
-   下 width:auto 会撑到内容宽，抽屉看起来就是「铺满」（用户 2026-11-21 反馈过大）。 */
-.mi-analysis-drawer { --mi-drawer-width: 520px; position: absolute; inset: 0 auto 0 0; z-index: 3; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(var(--mi-drawer-width), 100%); border-right: 1px solid var(--border); background: var(--surface); box-shadow: 12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); animation: mi-analysis-drawer-in 180ms ease-out; }
+   下 width:auto 会撑到内容宽，抽屉看起来就是「铺满」（用户 2026-11-21 反馈过大）。
+
+   **层序不在这里**：它和一屏里另外两层共用 `--mi-layer-base`（见 `.mi-analysis-dashboard-layout`
+   那段），槽位由祖先的 `data-detail-layer` 给。上一版这里写死 `3`，注释还说「活在容器的局部层叠
+   上下文里」——那句话不成立：`.mi-analysis-dashboard-layout__panes` / `__dashboard` 都只是
+   `position: relative` 且 z-index auto，没有形成层叠上下文，所以 3 与抽屉遮罩的 996 是直接比大小，
+   详情就被压暗、点不动（2026-11-27 真机）。 */
+.mi-analysis-drawer { --mi-drawer-width: 520px; position: absolute; inset: 0 auto 0 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2 + 1); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(var(--mi-drawer-width), 100%); border-right: 1px solid var(--border); background: var(--surface); box-shadow: 12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); animation: mi-analysis-drawer-in 180ms ease-out; }
 
 /* 叠在平台 modal 之上（政策抽屉盖在关键指标抽屉上）：挂 body + `--layer-modal-top`。
-   不加遮罩、不设焦点陷阱——下面那层仍可点、仍可见（用户 2026-11-20）。
+   **不加遮罩、不设焦点陷阱**——下面那层仍可点、仍可见（用户 2026-11-20；2026-11-27 再次裁定
+   「保留例外，不加」）。两档不一样是口子，不是待办。
    `no-drag` 不是可选项：拖拽区按几何矩形算，不看 z-index 和 DOM。这层铺满窗高，标题栏正好压进
    顶部 42px 的拖拽带，没有 `no-drag` 时关闭键「看得见、点不动」——按下被当成拖窗口
    （用户 2026-11-21：「这个抽屉怎么关不掉」）。平台对 portal 到 body 的 antd 抽屉已写同款规则
    （apps/desktop-shell styles.css 的 `.ant-drawer-*`），这里是我们自己画的壳，得自己声明。 */
-.mi-analysis-drawer--overlay { position: fixed; z-index: var(--layer-modal-top); -webkit-app-region: no-drag; }
+/* 尺寸只落在 **overlay 变体**（利率路径）：inline 的分析详情保持原宽，基础规则一个字不动。
+   宽度取 `clamp(380, 44%, 420)`：960 容器 420、800 容器 380，右侧仍留 540 / 420 看报价。
+   高度用 top/bottom 夹住（42 避开窗口拖拽带与红绿灯，底部 0 = 高度还给窗口——用户 2026-11-25：
+   底部那条缝把内容挤出了滚动条，那叫看不全；高窗仍用 760 封顶）；
+   圆角只给右上一对（左侧贴左沿），`overflow:hidden` 防止 header 的直角从圆角处顶出来。
+   滚动仍然只有正文一条：`overscroll-behavior: contain` 不让滚到底带着背后那层一起滚。 */
+.mi-analysis-drawer--overlay {
+  position: fixed;
+  z-index: var(--layer-modal-top);
+  -webkit-app-region: no-drag;
+  top: 42px;
+  bottom: 0;
+  width: clamp(380px, 44%, 420px);
+  max-height: 760px;
+  border-radius: 0 12px 12px 0;
+  overflow: hidden;
+}
+/* inline 档的遮罩：只负责变暗与关闭（点它 = 关闭，与 Esc / 关闭键同一条 `onClose`）。
+   颜色取平台的 `--scrim`（与 antd `colorBgMask` 同一个 45%）——调用点与这里都不许再写死
+   `rgb(0 0 0 / X%)`（用户 2026-11-27：同一屏不许两种浓度）。
+   **overlay 档没有它**，那是用户裁定的例外，不是漏做：见 `MiSideDrawer.tsx` 的组件注释。 */
+.mi-analysis-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot, 0) * 2); background: var(--scrim); }
+.mi-analysis-drawer--overlay .mi-analysis-drawer__body { overscroll-behavior: contain; }
 .mi-agent-drawer[data-placement="right"] { inset: 0 0 0 auto; width: min(1280px, 94vw); border-right: 0; border-left: 1px solid var(--border); box-shadow: -12px 0 32px color-mix(in srgb, var(--text) 18%, transparent); }
 .mi-analysis-drawer__controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .mi-analysis-drawer__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 16px 16px 12px; border-bottom: 1px solid var(--border); }
@@ -151,17 +180,26 @@
  * **翻边只改一处**：靠哪一边由 `MARKET_ANALYSIS_DRAWER.edge` 决定，下面左右两套规则都以
  * `data-edge` 为键；340 的宽度与 900 的并排阈值同理，不在样式里散落。
  *
- * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。左抽屉与它的遮罩都在 1000–1001，
- * 低于圆钮；整幅档开着时圆钮根本不渲染（不是压上去），所以不会出现第二层入口。
+ * 层次沿用 tokens.css 那张表：antd 抽屉 1000 → 圆钮 1100。这一屏自绘的层全压在 1000 之下，
+ * 顺序**只在这里定**（用户 2026-11-27：分析详情必须压在「AI 分析与舆情」那层之上，且规则只有
+ * 一条——**后开在上**）：一个基座，每层占两格（遮罩、面板各一格），谁后开谁去上面那个槽。
+ * 槽位由 `data-layer`（抽屉）/ `data-detail-layer`（详情，挂在布局根上）给，规则里不再出现
+ * 第二个数字；新加一层挑一个槽，不必猜自己该写几。
  */
-.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; }
-/* 左抽屉与把手的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
-   **只在窄档加**：宽档一个定位上下文都不多，逐像素不变。 */
-.mi-analysis-dashboard-layout[data-compact] { position: relative; }
-/* 并排档：抽屉**覆盖**在右缘那 340 上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
-   要的是覆盖式抽屉，不是让位分栏）。看板左侧仍可见可读，所以这一档没有遮罩。
-   拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
-.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: 998; background: var(--surface); }
+.mi-analysis-dashboard-layout { --mi-analysis-drawer-width: 420px; --mi-layer-base: 994; }
+/* 这一屏所有自绘层的定位参照：整条落在页内容区的左缘（不是视口左缘，那是外壳侧栏）。
+   **两档都要**：分析详情挂在布局根上（和 `__panes` 做兄弟，不能进 inert 那一层），它按这里定位；
+   宽档只多这一个定位上下文，其它绝对定位的层仍只在窄档渲染，逐像素不变。 */
+.mi-analysis-dashboard-layout { position: relative; }
+/* 并排档：抽屉**覆盖**在右缘那半屏上，看板不重排、保持原宽度（用户 2026-11-24 真机纠正：
+   要的是覆盖式抽屉，不是让位分栏）。两档都盖遮罩（用户 2026-11-27）——并排档露出来的左半
+   就是遮罩，点它关闭。拖动中、松手后都不重排——吸附只改抽屉自己的位移。 */
+/* 槽位：默认下面那个槽；后开的那个拿 `above`。只看一个属性，不再各写一个数。 */
+.mi-agent-drawer, .mi-agent-drawer__scrim, .mi-agent-drawer__grip { --mi-layer-slot: 0; }
+.mi-agent-drawer[data-layer='above'], .mi-agent-drawer__scrim[data-layer='above'], .mi-agent-drawer__grip[data-layer='above'] { --mi-layer-slot: 1; }
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer,
+.mi-analysis-dashboard-layout[data-detail-layer='above'] .mi-analysis-drawer__scrim { --mi-layer-slot: 1; }
+.mi-agent-drawer { position: absolute; top: 0; bottom: 0; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); background: var(--surface); }
 .mi-agent-drawer[data-edge='left'] { left: 0; right: auto; border-right: 1px solid var(--border); box-shadow: 12px 0 32px rgb(0 0 0 / 28%); }
 .mi-agent-drawer[data-edge='right'] { right: 0; left: auto; border-left: 1px solid var(--border); box-shadow: -12px 0 32px rgb(0 0 0 / 28%); }
 /* 并排档至少半屏（用户 2026-11-24 真机：固定 340 太窄）。窄于 420 就全宽——仍是覆盖，不是挤压。 */
@@ -176,23 +214,45 @@
 .mi-agent-drawer__head { display: flex; align-items: center; gap: 8px; flex: none; padding: 10px 12px; border-bottom: 1px solid var(--border); }
 .mi-agent-drawer__head h2 { margin: 0; color: var(--text); font-size: var(--font-body); font-weight: 600; }
 .mi-agent-drawer__head > :last-child { margin-left: auto; }
+/* 标题行右端的动作（「完整列表」）与关闭键同排：动作先把左边距吃掉，关闭键跟在它后面。 */
+.mi-agent-drawer__head-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.mi-agent-drawer__head-actions + .icon-button { margin-left: 0; }
+/* 标题让出空间后自己截断：动作与关闭键都不缩。 */
+.mi-agent-drawer__head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mi-agent-drawer__body { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow: hidden; padding: 10px 0 0; }
 /* 结论卡按内容高，不参与分配 */
 .mi-agent-drawer__body > .mi-analysis-conclusion-card { flex: none; margin: 0 12px; }
+
+/*
+ * 主抽屉两块各自向下滚（用户 2026-11-30）：上＝AI 时间轴、下＝重点舆情。
+ *
+ * 用 flex 的 `flex: 1/1` 分配高度：两块**各占一半**（用户 2026-11-30「一半」）。两块都 `min-height: 0`
+ * 并各自 `overflow-y: auto`——**不共享滚动条**，窗口变矮时两边都还能滚，谁也不把谁挤没。
+ * 不加拖动分隔条（用户没要；加了就是一个可拖但没有别的用的控件）。
+ */
+.mi-analysis-drawer__timeline {
+  display: flex; flex-direction: column; min-height: 0; flex: 1 1 0;
+  overflow-y: auto; padding: 0 12px 4px;
+}
+/* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
+.mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__list { border-right: 0; padding: 6px 0 0; }
 /* 重点舆情：自己滚，标题与结论卡不动。 */
 /* 舆情吃满剩下的高度并自己滚：卡若没有确定高度，它内部的 `__drivers`（flex-basis 0）会被压成 0，
    看起来就是「只有筛选按钮、下面一片空白」。 */
-.mi-agent-drawer__news { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; padding: 0 12px 12px; }
+.mi-agent-drawer__news { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 12px 12px; }
 .mi-agent-drawer__news > .mi-news-sentiment { flex: 1 1 0; min-height: 0; }
-/* 整幅档的遮罩：只负责变暗，**没有关闭动作**——抽屉 `width:100%` 且 z 更高，压在它上面，
-   点它永远点不到；两档统一只有 X 与 Esc。并排档没有遮罩（看板仍要能读，不是模态）。 */
-.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: 996; background: rgb(0 0 0 / 58%); }
+/* 抽屉的遮罩：两档都有（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半
+   可点＝关闭；整幅档抽屉 `width:100%` 且 z 更高，压在自己这块遮罩上，点了也点不到——
+   那条关闭路不存在，不是没接。颜色只有一个来源 `--scrim`。 */
+.mi-agent-drawer__scrim { position: absolute; inset: 0; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2); background: var(--scrim); }
 /*
  * 边缘把手：视觉 4px、命中 22×128，竖直居中，落在页的 12px 边距里。
- * z 与遮罩同层、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口。
- * 抽屉开着时**位置与形状不变**（键盘仍能 Tab 到、Enter 打开）。
+ * z 在遮罩之上、低于抽屉：抽屉一开它就被盖住，不再当第二颗入口；抽屉开着的遮罩下也点不到它。
+ * 抽屉关着时**位置与形状不变**（Tab 得到、Enter 打开）；开着时它是 `inert`，键盘也进不去。
  */
-.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: 997; }
+.mi-agent-drawer__grip { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 128px; display: grid; place-items: center; padding: 0; border: 0; background: transparent; cursor: pointer; z-index: calc(var(--mi-layer-base, 994) + var(--mi-layer-slot) * 2 + 1); }
 .mi-agent-drawer__grip[data-edge='left'] { left: 0; }
 .mi-agent-drawer__grip[data-edge='right'] { right: 0; }
 .mi-agent-drawer__grip i { width: 4px; height: 128px; border-radius: 2px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
@@ -206,10 +266,11 @@
  * 高度 **40dvh 起、70dvh 封顶，中间随内容长**：输入框贴视口底，所以长高不会让它上下跳；
  * 用 `dvh` 而不是 `vh`——软键盘弹起时框跟着缩，输入框不会被键盘吃掉（pad 上必须）。
  *
- * 层次：遮罩 1000、聊天框 1001，都低于圆钮 1100；框开着时圆钮不渲染。
+ * 层次：聊天框是窗口级模态，永远排在两个容器内槽位之上（基座 + 4 / + 5），都低于 antd 1000；
+ * 框开着时圆钮不渲染。遮罩颜色只有 `--scrim` 一个来源。
  */
-.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: 996; background: rgb(0 0 0 / 58%); }
-.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: 997; border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
+.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: calc(var(--mi-layer-base, 994) + 4); background: var(--scrim); }
+.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + 5); border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
 .mi-agent-sheet[data-open="false"] { display: none; }
 .mi-agent-sheet__handle { display: grid; place-items: center; height: 20px; flex: none; }
 .mi-agent-sheet__handle i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
@@ -225,7 +286,7 @@
  * 距底 12、水平居中、带阴影贴着内容浮。z 990：与两个面一样**压在 antd 1000 之下**，
  * 否则从图标栏打开设置抽屉会被它盖住。宽档那颗可拖圆钮与浮窗面板一行不改。
  */
-.mi-agent-capsule { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; padding: 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgb(0 0 0 / 32%); z-index: 990; }
+.mi-agent-capsule { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; padding: 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgb(0 0 0 / 32%); z-index: calc(var(--mi-layer-base, 994) - 4); }
 .mi-agent-capsule .icon-button { width: 24px; height: 24px; position: relative; }
 /*
  * 命中区 = 40×40，**整块都能点**：24 的钮外面用 `::after` 撑到 40（与起拖条排除的矩形同一个数）。
@@ -269,6 +330,9 @@
 /* 整行不许换行：ⓘ 与方向徽标固定不缩，标题让出空间后自己省略（用户 2026-11-20）。 */
 .mi-analysis-conclusion__head > span { flex: none; }
 .mi-analysis-conclusion__head .mi-analysis-timeline__section-label { margin: 0; flex: 1 1 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 「因为什么触发」：标题行下面的元信息小字。它和页脚的「数据截止」同一档——
+   读者需要时一眼能看到，不需要时不会顶掉结论那句话。 */
+.mi-analysis-conclusion__trigger { margin: 0 0 8px; color: var(--muted); font-size: var(--font-meta); line-height: var(--line-meta); }
 .mi-analysis-conclusion__body { display: grid; gap: 10px; }
 .mi-analysis-conclusion__text { margin: 0; color: var(--text-strong); font-size: 13px; line-height: 1.75; }
 /* One row per horizon: the operation directions, above the prose they summarise. */
@@ -432,6 +496,29 @@
 .mi-analysis-agent-workspace__panes { display: grid; grid-template-rows: minmax(0, 1fr); gap: var(--mi-agent-gap); flex: 1; min-height: 0; }
 
 /*
+ * 宽档右栏（用户 2026-12-01）：栏头是**内嵌的 AI 时间轴**，下面仍是重点舆情，两块各占一半、
+ * 各自向下滚。栏头这一格给 `flex: 1 1 0` 与 `min-height: 0`，时间轴块在里面自己滚；
+ * 舆情在 `__panes` 里同样是 `flex: 1`。窗口变矮时两块都还能滚，谁也不把谁挤没。
+ */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; }
+/*
+ * 栏头到时间轴之间还有**一格**：看板（`CryptoIntelligenceDashboard`）先把结论挂点送进栏头，
+ * 布局再把时间轴送进挂点——两步 portal 各写一处、都不复制节点。挂点自己没有任何尺寸语义时，
+ * 这条高度链就断在它这里：时间轴拿 `auto` 高度、
+ * 3200px 高的内容把栏撑开，外层栏头又 `overflow: hidden`，于是**内容被裁掉、滚动条永远不出现**
+ * （用户 2026-12-01 真机「这里的不能滚动」就是这个形状）。挂点必须把高度一路让下去。
+ *
+ * 这一层不许省成 `> .mi-analysis-drawer__timeline`：时间轴不是栏头的直接子代，那样写是死规则
+ * （原来的那行就是，2026-12-01 一并删掉）。`flex: 1 1 0` 同时定宽——栏头是 flex 行，不带它会按
+ * 内容收缩到 fit-content，右栏不再是整栏宽。
+ */
+.mi-analysis-agent-workspace > [data-dashboard-policy-slot] > [data-dashboard-conclusion-slot] {
+  display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden;
+}
+/* 宽档这一块自带三颗动作，和窄档抽屉标题行同一行高（不给它新字号/新高度）。 */
+.mi-analysis-agent-workspace .mi-analysis-drawer__section-head { padding: 0 0 6px; border-bottom: 1px solid var(--border); justify-content: flex-end; }
+
+/*
  * 结论正文可点（界面设计 2026-11-11 签字）：整块淡底、指针，不加边框/阴影/缩放；
  * 焦点画在整块外框（2px accent、offset 2、圆角 6）。头部不在可点区内。
  */
@@ -454,3 +541,139 @@
 }
 /* 鼠标点完不留圈：系统高亮色只在键盘导航时出现，且永远用 accent，不用 UA 默认色。 */
 .mi-analysis-conclusion-card__body--action:focus:not(:focus-visible) { outline: none; }
+
+/* 详情里的折叠组（用户 2026-11-27：除结论外全部收起）。头行样式归平台 `CollapsibleGroup`，
+   这里只负责块与块之间的间距——用间距主档 8，不与组件内部自己的内距叠加。 */
+.mi-analysis-detail-group { display: block; }
+.mi-analysis-detail-group + .mi-analysis-detail-group { margin-top: 8px; }
+/* 数据截止：页脚一行小字，不做折叠块；与上面最后一组留同一档间距。 */
+.mi-analysis-timeline__data-cutoff {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+
+/* 详情：方向徽标是结论那句话旁边的小注记，不是标题行里的大药丸（用户 2026-11-27）。 */
+.mi-analysis-conclusion__direction-inline {
+  margin-right: 4px;
+  color: var(--muted-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* 详情：三档方向做成三张并排卡（用户 2026-11-27）。结论仍是主角，卡片只描边 + 浅底，
+   选中态只加边框强调；方向词复用列表那套彩色标签，置信度跟在它后面。时间窗与置信度都用正文色：
+   用户 2026-11-27 连着两次说「不要用灰色」——卡片已经不抢镜头，不必再靠压暗这两处降级。 */
+.mi-analysis-direction-cards { display: grid; gap: 6px; margin: 8px 0 0; }
+.mi-analysis-direction-cards__list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.mi-analysis-direction-cards__card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* 选中态用正文强调色，厚度读到 2px。厚度不写 `border-width: 2px`：换宽会把卡片内容挤动一像素，
+   点哪张哪张跳一下；用一圈内阴影把边线补到 2px，尺寸一点不变。 */
+.mi-analysis-direction-cards__card[data-selected='true'] {
+  border-color: var(--text-strong);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--text-strong);
+}
+.mi-analysis-direction-cards__card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mi-analysis-direction-cards__horizon {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mi-analysis-direction-cards__line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; min-width: 0; }
+.mi-analysis-direction-cards__confidence {
+  color: var(--text);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+}
+/* 理由区：一整段正文，不套卡片框——它属于结论这个主角，不是第四张卡。 */
+.mi-analysis-direction-cards__reason {
+  color: var(--text-strong);
+  font-size: var(--font-meta);
+  line-height: var(--line-meta);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * 时间轴徽记的十二个颜色 token（用户 2026-11-30 定：生肖头像 + 彩色描边，不新增颜色语义）。
+ *
+ * 九枚模块各自一枚，名字按模块 id 取——与徽记映射表（`analysisPosterBadges.ts`）同一套键，
+ * 组件里只写 token 名、零色值。另三枚（定时盘口 / 读者重跑 / 来源未知）直接复用全局 token，
+ * 不在这里另造。
+ *
+ * 只用现成的调色板命名（`--mi-dashboard-chart-*` 是颜色的唯一 owner），这里不出现任何 `#`：
+ * 徽记只染描边与图形，不刷文字、不刷底色。深浅两套靠调色板自身的主题值跟着变，所以这里
+ * 不需要第二份定义——`analysisPosterBadgeTokens.test.ts` 守住「十二个 token 都能解析到值」。
+ */
+.mi-analysis-timeline {
+  /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
+  --mi-badge-box: 22px;
+  --mi-badge-glyph: 15px;
+}
+
+/* ── 时间轴一行：徽记列 + 正文列（界面设计 2026-11-30 出稿，用户点头） ────────────
+   整行仍是一个 button；徽记是它的第一格，正文（昵称 · 时刻 · 状态牌 → 结论 → 最近一次判定）
+   是第二格。状态牌是 head 的**直接子元素**：它不进任何截断容器，`data-truncate` 只标在昵称上。 */
+.mi-analysis-timeline__entry {
+  grid-template-columns: var(--mi-badge-box, 22px) minmax(0, 1fr);
+  align-items: start;
+  column-gap: 8px;
+  /* 右内距留给 chevron：原来只留 12，药丸右缘会被压 2px。 */
+  padding-right: 26px;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge {
+  display: grid; place-items: center; flex: none;
+  width: var(--mi-badge-box, 22px); height: var(--mi-badge-box, 22px);
+  border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
+  /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），22px 的方盒正好切成圆。 */
+  border-radius: 50%;
+}
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="square"] { border-radius: 4px; }
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="dashed"] { border-style: dashed; }
+/* 没有 triggerKey 的记录：位置照占，图上不画——列表不会因为缺徽记而参差。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="none"] { visibility: hidden; }
+.mi-analysis-timeline__badge-glyph { font-size: var(--mi-badge-glyph, 15px); line-height: 1; }
+/* `.entry > span` 那条横排规则会命中正文列，这里把它改回竖列。 */
+.mi-analysis-timeline__entry > .mi-analysis-timeline__body {
+  display: flex; flex-direction: column; align-items: stretch; gap: 5px;
+  min-width: 0; color: var(--text); font-size: var(--font-body);
+}
+/* 日期条：每天一条，粘在列表顶。日期由它表达，行内只留时分秒。
+   层数走层根（`--mi-layer-base` 的低位档，与圆钮同一个 rung）：裸写 `1` 会让「层序只在一处定义」
+   的守卫红，而且别人再调层时这里不会被带上去。 */
+.mi-analysis-timeline__day {
+  position: sticky; top: 0; z-index: calc(var(--mi-layer-base, 994) - 4); margin: 0;
+  padding: 6px 12px; border-bottom: 1px solid var(--border); background: var(--surface-strong);
+  color: var(--muted); font-size: var(--font-meta); font-variant-numeric: tabular-nums;
+}
+.mi-analysis-timeline__head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* 昵称是唯一可截断的一段；时刻不缩、状态牌不缩。 */
+.mi-analysis-timeline__who {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-strong); font-size: var(--font-body); font-weight: 650;
+}
+/* 时刻比 meta 小一档（10px），写成 calc 是为了不新增 px 字面量（字号棘轮）。 */
+.mi-analysis-timeline__time { flex: none; color: var(--muted); font-size: calc(var(--font-meta) - 1px); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mi-analysis-timeline__head > .status-pill { margin-left: auto; flex: none; }
+/* 方向词回到结论句首：inline，正文围着它排（省掉方向牌独占的一行）。 */
+.mi-analysis-timeline__entry .mi-analysis-timeline__headline { display: block; margin-top: 0; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__conclusion-line { display: inline; }
+.mi-analysis-timeline__entry .mi-analysis-timeline__direction { margin-right: 6px; vertical-align: 1px; }

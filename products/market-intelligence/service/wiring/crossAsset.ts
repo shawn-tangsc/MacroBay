@@ -5,6 +5,7 @@ import { createPlatformWebSocketFactory } from '@platform/network/platformWebSoc
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { createBinanceCrossAssetClient } from '../intelligence/cross-asset/binanceCrossAssetClient'
+import type { ClosedBar } from '../intelligence/cross-asset/binanceCrossAssetClient'
 import { createBinanceCrossAssetStream } from '../intelligence/cross-asset/binanceCrossAssetStream'
 import { createCrossAssetIndexRuntime } from '../intelligence/cross-asset/crossAssetIndexRuntime'
 import { createCrossAssetRuntime } from '../intelligence/cross-asset/crossAssetRuntime'
@@ -15,6 +16,11 @@ import { registerCrossAssetIpc } from '../intelligence/cross-asset/registerCross
 import { installBriefMarketBackfill } from '../intelligence/daily-briefing/dailyBriefMarketBackfill'
 import { registerMarketRetention } from '../intelligence/retention/registerMarketRetention'
 import { crossAssetPolicy } from '../intelligence/cross-asset/crossAssetPolicy'
+import { attachMarketStateRangeBreakSignals } from '../intelligence/signals/attachMarketStateRangeBreak'
+import { attachMarketStateReadingChangeSignals } from '../intelligence/signals/attachMarketStateReadingChange'
+import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetReading'
+import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
+import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
 import { notifySourceRefusal } from '../intelligence/macro-market/sourceRefusalNotifier'
 
 import type { ProductBootstrapDependencies } from '../bootstrap'
@@ -28,6 +34,12 @@ import type { IntelligenceModule } from '../intelligence/intelligenceModule'
  * 注册与装配顺序逐字不动、`register` 必须是采样模式包装过的那一个。
  * 判据：`bootstrap.test.ts` 里「跨资产数据库打开失败时其余路由仍在」那条失败分支 + `seal` 87 条。
  */
+/** 判读变化两条规则的触发键：账本里按它们找「上一个已落地判读」。 */
+const readingChangeTriggerKeys = Object.freeze([
+  `signal.market-state.${readingChangeRuleIds.flip}`,
+  `signal.market-state.${readingChangeRuleIds.noMatch}`
+])
+
 export function wireCrossAsset(input: Readonly<{
   register: ProductIpcRegistrar
   deps: Pick<ProductBootstrapDependencies, 'jobRuntime' | 'platformFetch' | 'getNetworkSettings'>
@@ -77,12 +89,21 @@ export function wireCrossAsset(input: Readonly<{
       if (configuration.state === 'unknown') throw new Error('configuration-unavailable')
       return configuration.enabled
     },
+    // 失败留痕：连不上、续租失败、reconcile 抛错都要有一行，不许静默退回「没人看就停」。
+    log: (line) => {
+      const payload = { marker: 'MI_CROSS_ASSET_RUNTIME', level: line.level, message: line.message, ...(line.metadata ?? {}) }
+      if (line.level === 'warn') console.warn(JSON.stringify(payload))
+      else console.log(JSON.stringify(payload))
+    },
     createStream: onState => {
       if (!input.deps.getNetworkSettings) throw new Error('dependency-unavailable')
       return createBinanceCrossAssetStream({ now: Date.now, onState,
         platformWebSocket: createPlatformWebSocketFactory({ getNetworkSettings: input.deps.getNetworkSettings }) })
     }
   }) : undefined
+  // 采集不再要求「有人打开面板」：模块启用即由服务侧持有租约（面板只是消费者）。
+  // 这一行把监督节拍启起来；失败留痕走模块自己的日志出口。
+  crossAssetRuntime?.start()
   const crossAssetQuery = crossAssetStore && crossAssetRuntime ? createCrossAssetSnapshotQuery({
     now: Date.now, store: crossAssetStore, live: crossAssetRuntime.snapshot,
     // The row's leg is chosen from what the licensed feed last managed to do, never from the clock: a
@@ -121,6 +142,42 @@ export function wireCrossAsset(input: Readonly<{
   if (crossAssetQuery) {
     input.intelligenceModule.publicQueryService.setCrossAssetQuery({ query: input => crossAssetQuery.query(input) })
     input.intelligenceModule.marketAnalysisRuntime.setCrossAssetQuery(input => crossAssetQuery.query(input))
+  }
+  /*
+   * 市场状态（急动）：这块数据的**第三个读者**，走的是模块信号那条路，不进分析上下文。
+   *
+   * 三个入口都取现成的：存量的 5 分钟 K（`queryAt`）、宏观序列（美元/黄金，与快照同一份）、
+   * 以及「这一刻纳指走哪条腿」——后者照抄面板快照的结论，不在这里重算一遍选择逻辑。
+   * 拍桶、K 对齐、缺口与漏拍的判定都在市场状态自己的读取口与规则里，这里一个字不复制。
+   *
+   * 库或快照查询没装起来就不挂：那条腿读不到，扫描记 `unreadable`，不会被画成「市场很安静」。
+   */
+  if (crossAssetStore && crossAssetQuery) {
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateSignals({
+      readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
+      readMacroSeries: (seriesId, fromMs, toMs) => input.intelligenceModule.macroMarket.store.series(seriesId, fromMs, toMs),
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+    }))
+    // 区间突破：同一份 5 分钟存量与同一个 indexSource，但读法是「三个完整日的盘中高低」，
+    // 日界/交易日/当日桶不进区间都在它自己的读取口里定。
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateRangeBreakSignals({
+      readClosedBars: query => crossAssetStore.queryAt({ ...query, symbol: query.symbol as ClosedBar['symbol'] }),
+      readIndexSource: ({ asOf }) => crossAssetQuery.query({ range: '24h', asOf }).indexSource
+    }))
+    /*
+     * 判读变化：读的是面板快照里现成的那份判读，比的是账本里最近一次**已落地**的判读。
+     * 不从进程内存取——重启后同一个判读会被当成「变了」再报一次，那是假通知且难复现。
+     */
+    input.intelligenceModule.publicQueryService.addModuleSignalProducer(attachMarketStateReadingChangeSignals({
+      readReading: ({ asOf }) => crossAssetQuery.query({ range: crossAssetReadingPolicy.window, asOf }).reading,
+      readPreviousLanded: () => {
+        const index = input.intelligenceModule.marketAnalysisRuntime.repository
+          .latestQueuedReadingScenarioIndex(readingChangeTriggerKeys)
+        if (index === undefined) return null
+        // `-1` = 那次落地是 `no-match`：仍然是一次落地，只是不是某个剧本。
+        return { scenario: index < 0 ? null : readingScenarioIds[index] ?? null }
+      }
+    }))
   }
 
   return Object.freeze({

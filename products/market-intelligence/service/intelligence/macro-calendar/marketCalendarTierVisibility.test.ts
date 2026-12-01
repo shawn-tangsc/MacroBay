@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { filterVisibleByTier } from './marketCalendarTierVisibility'
+import { filterVisibleByTier, isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 
 const entry = (metricKey: string) => ({ metricKey, item: metricKey })
 
@@ -56,5 +56,35 @@ describe('日历按分级收窄：只出一级二级，其余进计数行', () =
     expect(result.hiddenUntiered).toBe(1)
     expect(result.hiddenTotal).toBe(1)
     expect(result.visible.length + result.hiddenTotal).toBe(sameRelease.length)
+  })
+})
+
+/**
+ * 决议类事件的判据只有一处（用户 2026-11 定）：清单三个事件码 + 官方 FOMC 的码形
+ * `US.FOMC.<日期>`。后者以前匹配不上，月格里议息那天永远没有名字——读者看不到「这天有议息」。
+ */
+describe('决议类事件的判据（一处，码形也算）', () => {
+  it('matches both the event-code list and the dated official FOMC shape', () => {
+    for (const key of ['evt.fomc', 'evt.policy-rate-decision', 'evt.monetary-policy-statement']) {
+      expect(isDecisionEventMetricKey(key)).toBe(true)
+    }
+    expect(isDecisionEventMetricKey('US.FOMC.2026-12-09')).toBe(true)
+    // 不是决议类的行一律不算：讲话、库存、普通指标都不能借这条口子挤名字位。
+    for (const key of ['evt.monetary-policy-press-conference', 'evt.petroleum-inventories',
+      'US.CPI.NSA.YOY', 'US.FOMC.', 'US.FOMC.2026-12']) {
+      expect(isDecisionEventMetricKey(key)).toBe(false)
+    }
+  })
+
+  /** 判红：把码形那条判据去掉，这一天就只剩数字、没有名字。 */
+  it('keeps a dated FOMC row in the visible slot even when two indicators would fill it', () => {
+    const items = [
+      { metricKey: 'US.CPI.NSA.YOY', item: 'cpi' },
+      { metricKey: 'US.NONFARM.SA.CHANGE', item: 'payrolls' },
+      { metricKey: 'US.FOMC.2026-12-09', item: 'fomc' }
+    ]
+    const { visible, hiddenTiered } = filterVisibleByTier(items, { maximumVisible: 3 })
+    expect(visible).toContain('fomc')
+    expect(hiddenTiered).toBe(0)
   })
 })

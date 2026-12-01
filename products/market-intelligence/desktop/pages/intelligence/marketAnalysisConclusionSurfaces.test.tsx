@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createElement, useEffect, useState } from 'react'
+import { act, createElement, useEffect, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -10,6 +10,7 @@ import { useMarketAnalysisTimeline, type UseMarketAnalysisTimelineResult } from 
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { LatestAnalysisConclusionCard, selectLatestPublishedEntry } from './LatestAnalysisConclusionCard'
 import { AnalysisDetailDrawer } from './AnalysisDetailDrawer'
+import { detailTriggerNow } from './analysisDetailTrigger'
 import { TimelinePanel } from './TimelinePanel'
 import { AnalysisConclusionDetail } from './AnalysisConclusionDetail'
 import { parseConclusionDirection } from './analysisConclusionDirectionPolicy'
@@ -150,15 +151,16 @@ describe('analysis conclusion direction markers', () => {
       predictions: []
     })
     const marked = await mountSurface([entry()], () => createElement(AnalysisConclusionDetail, { detail: detailFor('方向：偏多：ETF 连续流入，资金面转强。') as never, text: detailText }))
-    const chip = marked.container.querySelector('.mi-analysis-conclusion__direction')
+    // 2026-11-27：徽标从标题行的大药丸改成结论句子旁的小注记，位置在正文段里。
+    const chip = marked.container.querySelector('.mi-analysis-conclusion__direction-inline')
     expect(chip?.textContent).toBe('偏多')
-    expect(marked.container.querySelector('.mi-analysis-conclusion__body')?.textContent).toBe('ETF 连续流入，资金面转强。')
+    expect(marked.container.querySelector('.mi-analysis-conclusion__body')?.textContent).toContain('ETF 连续流入，资金面转强。')
     const section = marked.container.querySelector('.mi-analysis-timeline__conclusion') as HTMLElement
     expect(section.getAttribute('data-direction')).toBe('bullish')
     expect(section.style.getPropertyValue('--mi-conclusion-direction')).toBe('var(--mi-conclusion-positive)')
 
     const unmarked = await mountSurface([entry()], () => createElement(AnalysisConclusionDetail, { detail: detailFor(summary().eventAssessment) as never, text: detailText }))
-    expect(unmarked.container.querySelector('.mi-analysis-conclusion__direction')).toBeNull()
+    expect(unmarked.container.querySelector('.mi-analysis-conclusion__direction-inline')).toBeNull()
     expect(unmarked.container.querySelector('.mi-analysis-timeline__conclusion')?.getAttribute('data-direction')).toBe('none')
   })
 })
@@ -532,14 +534,18 @@ describe('market analysis conclusion surfaces', () => {
     expect(holder.current.state.loading).toBe(false)
   })
 
-  it('opens a non-modal drawer with the selected node detail and no backdrop', async () => {
+  it('opens the inline detail layer with its own scrim and the selected node conclusion in full', async () => {
     const { container } = await mountSurface([entry()], timeline =>
       createElement(AnalysisDetailDrawer, { text: detailText, workspaceText, timeline, openEntry: entry() as never, onOpenChange: vi.fn() }))
 
     const drawer = container.querySelector('.mi-analysis-drawer')
     expect(drawer?.getAttribute('role')).toBe('complementary')
+    // 容器内模态：不写 `aria-modal`（外壳导航那一圈仍可点），也不是平台那只 `dialog` 抽屉。
+    expect(drawer?.hasAttribute('aria-modal')).toBe(false)
     expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(container.querySelector('.ant-drawer-mask, .ant-modal-mask, [data-backdrop]')).toBeNull()
+    // 它**自己**的遮罩。别改回查 `.ant-drawer-mask` / `.ant-modal-mask` / `[data-backdrop]`：这层不是
+    // 平台抽屉画的，那几个选择器在这里恒为空——查它们只会得到一条永远绿的假守卫（这条用例以前就是）。
+    expect(container.querySelector('[data-mi-side-drawer-scrim]')).not.toBeNull()
     const conclusion = container.querySelector('.mi-analysis-conclusion__body')
     // The body is split into labelled blocks, so the text is compared with collapsed
     // whitespace; the published conclusion itself must still be present in full.
@@ -578,9 +584,17 @@ describe('market analysis conclusion surfaces', () => {
     { summaryValue: legacySummary })
     const detail = drawer.container.querySelector('.mi-analysis-conclusion__body')
     expect(detail?.textContent).not.toMatch(/current-usd|change-1d-usd|cross-asset|consensus|257,970,817,433/)
-    // The labelled parts still split, so nothing was shortened into a preview.
-    expect(drawer.container.querySelector('.mi-analysis-conclusion__block[data-block="change"]')).not.toBeNull()
-    expect(drawer.container.querySelector('.mi-analysis-conclusion__block[data-block="data-gap"]')).not.toBeNull()
+    // 带标签的部分没有缩短成预览，只是从正文搬进了折叠块：本次变化在「本次变化」块里、
+    // 数据缺口在「数据缺口」块里，两处都仍然按可读名与量纲显示（2026-11-27 折叠改造）。
+    const changeGroup = drawer.container.querySelector('[data-analysis-group="change"]')
+    expect(changeGroup).not.toBeNull()
+    expect(changeGroup?.textContent).toContain('稳定币当前值由2579.71 亿降至2579.39 亿')
+    expect(changeGroup?.textContent).not.toMatch(/current-usd|257,970,817,433/)
+    const gapsGroup = drawer.container.querySelector('[data-analysis-group="data-gaps"]')
+    expect(gapsGroup).not.toBeNull()
+    expect(gapsGroup?.textContent).not.toMatch(/cross-asset|consensus/)
+    // 结论正文里只剩那句判断：带标签的块不再出现在正文里。
+    expect(detail?.textContent).not.toContain('缺少 跨资产 价格反应')
   })
 
   it('shows a published analysis in the reader time zone instead of raw UTC', async () => {
@@ -666,6 +680,73 @@ describe('market analysis conclusion surfaces', () => {
 })
 
 /**
+ * 关掉详情后焦点回到**打开它的那颗元素**（键盘读者不该被丢回 body 从头走一遍）。
+ *
+ * 这一层有两个入口，两条都钉：时间线那一行、结论卡那颗按钮。下面这个 Surface 与布局里一样把两张
+ * 入口和详情放在同一屏，共用一个 `openEntry`。
+ *
+ * happy-dom 的 `.click()` 不移动焦点，真实浏览器 `mousedown` 会——所以先 `.focus()` 再点，
+ * 复现的就是真机那一刻的 `document.activeElement`。
+ */
+describe('关掉详情后焦点回触发处', () => {
+  function Surface({ timeline }: { timeline: UseMarketAnalysisTimelineResult }): React.ReactElement {
+    const [openEntry, setOpenEntry] = useState<ReturnType<typeof entry>>()
+    // 与布局里同一处抓：点开的那一刻的元素，渲染时经 `returnFocusTo` 交给抽屉。
+    const trigger = useRef<HTMLElement | null>(null)
+    const openFrom = (selected: ReturnType<typeof entry> | undefined) => {
+      if (selected) trigger.current = detailTriggerNow()
+      setOpenEntry(selected)
+    }
+    return createElement('div', {},
+      createElement(LatestAnalysisConclusionCard, { text: detailText, workspaceText, timeline, onOpenDetail: selected => openFrom(selected as never) }),
+      createElement(TimelinePanel, { text: timelineText, timeline, onOpenChange: selected => openFrom(selected as never) }),
+      createElement(AnalysisDetailDrawer, { text: detailText, workspaceText, timeline, openEntry: openEntry as never, returnFocusTo: trigger.current, onOpenChange: selected => openFrom(selected as never) })
+    )
+  }
+  const closeDrawer = async (container: HTMLElement) => {
+    await act(async () => container.querySelector<HTMLButtonElement>('.mi-analysis-drawer__header button')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+  }
+
+  it('从时间线那一行打开：关掉后焦点回那一行', async () => {
+    const { container } = await mountSurface([entry()], timeline => createElement(Surface, { timeline }))
+    const row = container.querySelector<HTMLButtonElement>('.mi-analysis-timeline__entry')!
+    row.focus()
+    expect(document.activeElement).toBe(row)
+    await clickEntry(container)
+    const panel = container.querySelector('.mi-analysis-drawer')
+    expect(panel).not.toBeNull()
+    // 顺带钉住「有遮罩」这个事实：组件注释里那句「不画遮罩」不再成立，下一个人不该照它回退。
+    expect(container.querySelector('[data-mi-side-drawer-scrim]')).not.toBeNull()
+    // 触发处落在 `inert` 的容器里，浏览器会把焦点收走；happy-dom 不做这一步，这里显式模拟。
+    // 没有焦点回收时，关掉后 `activeElement` 就停在 body——那正是这条要拦的。
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    await closeDrawer(container)
+    expect(container.querySelector('.mi-analysis-drawer')).toBeNull()
+    expect(document.activeElement).toBe(row)
+  })
+
+  it('从结论卡那一颗打开：关掉后焦点回那一颗', async () => {
+    const { container } = await mountSurface([entry()], timeline => createElement(Surface, { timeline }))
+    const trigger = container.querySelector<HTMLElement>('.mi-analysis-conclusion-card [role="button"]')!
+    expect(trigger).not.toBeNull()
+    trigger.focus()
+    await act(async () => { trigger.click() })
+    // 卡片正文点了先读这一条的详情，读到才开抽屉：两三个 tick 内它会自己开。
+    for (let tick = 0; tick < 5 && container.querySelector('.mi-analysis-drawer') === null; tick += 1) {
+      await act(async () => { await Promise.resolve() })
+    }
+    expect(container.querySelector('.mi-analysis-drawer')).not.toBeNull()
+    // 同上：结论卡在容器里，抽屉一开它就是 `inert`，浏览器会先把焦点收走。
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.activeElement).toBe(document.body)
+    await closeDrawer(container)
+    expect(container.querySelector('.mi-analysis-drawer')).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+})
+
+/**
  * 「这个组还给不给市场分析的重跑入口」（用户 2026-11-18 定）：三处入口都按**组类别**决定
  * 出现不出现。消息面组的分析结果落在新闻抽屉，主区这一屏不会因为重跑而改变；市场分析组照旧。
  *
@@ -693,5 +774,96 @@ describe('re-run entry points no longer depend on the group category', () => {
     expect(button).toBeDefined()
     // 4d：两组的文案来自同一个键
     expect(button?.textContent).toBe(detailText.regenerateConclusion)
+  })
+})
+
+/**
+ * 「重新生成」点下去必须有反馈（用户 2026-11-29：按钮点了没用）。
+ *
+ * 这里走真链路：真 hook、真请求状态机、真 IPC 客户端校验，只有主进程那一头是桩。所以它同时钉住
+ * 三件事——**按组重跑的返回值能被客户端认下**、请求过程有加载态、结束时有一句具体的话。
+ */
+describe('「重新生成」：点了要看得见（用户 2026-11-29）', () => {
+  const regenerateButton = (container: HTMLElement): HTMLButtonElement | undefined =>
+    Array.from(container.querySelectorAll('button'))
+      .find(button => button.textContent === detailText.regenerateConclusion) as HTMLButtonElement | undefined
+
+  /** 抽屉 + 真 hook：只有 `marketAnalysis.requestInitialAnalysis` 那一步换成给定行为。 */
+  async function mountRegenerate(request: () => Promise<unknown>): Promise<HTMLElement> {
+    let queuedOnce = false
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.listTimeline') {
+        // 重跑成功之后列表最上面换成新的一条：轮询靠「第一条变了」判已发布。
+        const newest = queuedOnce ? entry({ id: 'mi-tl-2', analysisRunId: 'mi-ar-2', summaryRef: 'mi-as-2' }) : entry()
+        return { schemaVersion: 1, items: [newest], nextCursor: null }
+      }
+      if (method === 'marketAnalysis.getLatestAttempt') {
+        return { id: 'mi-ar-1', status: 'succeeded', failureCode: null, queuedAt: asOf, evidenceCount: 2 }
+      }
+      if (method === 'marketAnalysis.getAnalysisRun') {
+        return { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null,
+          queuedAt: asOf, startedAt: asOf, completedAt: asOf, asOf, dataCutoff: asOf, evidenceCount: 2, change: null }
+      }
+      if (method === 'marketAnalysis.getSummary') return summary()
+      if (method === 'marketAnalysis.requestInitialAnalysis') {
+        const result = await request()
+        queuedOnce = true
+        return result
+      }
+      return []
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    function Host(): React.ReactElement {
+      const timeline = useMarketAnalysisTimeline({ text: timelineText })
+      const latest = selectLatestPublishedEntry(timeline.state.entries)
+      useEffect(() => { if (latest) timeline.ensureDetail(latest) }, [latest?.id])
+      return <ShellTimeZoneProvider timeZone="UTC">
+        <AnalysisDetailDrawer text={detailText} workspaceText={workspaceText} timeline={timeline}
+          openEntry={entry() as never} onOpenChange={vi.fn()} />
+      </ShellTimeZoneProvider>
+    }
+    await act(async () => root?.render(createElement(Host)))
+    await act(async () => {})
+    return container
+  }
+
+  /** 等到屏幕上出现某句为止（真链路的几跳异步，不用固定 sleep 猜）。 */
+  async function waitFor(check: () => boolean): Promise<void> {
+    for (let tick = 0; tick < 20 && !check(); tick += 1) await act(async () => { await Promise.resolve() })
+  }
+
+  it('点下去立刻是加载态，跑完说「已生成新的一条」', async () => {
+    let release!: (value: unknown) => void
+    const blocked = new Promise(resolve => { release = resolve })
+    const container = await mountRegenerate(() => blocked)
+    const button = regenerateButton(container)
+    expect(button).toBeDefined()
+    await act(async () => { button!.click() })
+    // 加载态：按钮停用 + 屏幕上有一句「正在重新生成…」——不是只有控制台知道。
+    expect(regenerateButton(container)?.hasAttribute('disabled')).toBe(true)
+    expect(container.textContent).toContain(detailText.regenerateConclusionRunning)
+    await act(async () => { release({ eventGroupId: 'mi-eg-signal', queued: true }) })
+    await waitFor(() => container.textContent?.includes(detailText.regenerateConclusionPublished) === true)
+    expect(container.textContent).toContain(detailText.regenerateConclusionPublished)
+    // 结束之后按钮恢复可用：还能再点一次。
+    expect(regenerateButton(container)?.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('被拒时给出具名原因，这一档要读者去改设置，所以是报警面', async () => {
+    const container = await mountRegenerate(async () => { throw new Error('analysis-provider-not-ready') })
+    await act(async () => { regenerateButton(container)!.click() })
+    await waitFor(() => container.textContent?.includes(detailText.analysisProviderNotReady) === true)
+    expect(container.textContent).toContain(detailText.analysisProviderNotReady)
+    expect(container.querySelector('[data-role="regenerate-notice"]')?.getAttribute('role')).toBe('alert')
+  })
+
+  it('请求本身抛了也要落在屏幕上，不能让按钮一直转', async () => {
+    const container = await mountRegenerate(async () => { throw new Error('ipc-channel-closed') })
+    await act(async () => { regenerateButton(container)!.click() })
+    await waitFor(() => regenerateButton(container)?.hasAttribute('disabled') === false)
+    expect(container.textContent).toContain(detailText.analysisRefreshFailed)
   })
 })

@@ -60,7 +60,8 @@ describe('启动链：syncOfficialStandardRowsAtStartup', () => {
     syncOfficialStandardRowsAtStartup({
       database, listEffectiveMonthAsOf: noRevisions, now: () => new Date('2026-11-18T00:00:00.000Z'),
     })
-    const rows = database.prepare('select identity_kind, metric_key from mi_calendar_events').all() as
+    // 启动链现在还会写期权到期日程（R46），这里只看被转正的那一行。
+    const rows = database.prepare("select identity_kind, metric_key from mi_calendar_events where metric_key = 'JP.INVENTORY.NONE.MOM'").all() as
       { identity_kind: string; metric_key: string }[]
     expect(rows).toEqual([{ identity_kind: 'code', metric_key: 'JP.INVENTORY.NONE.MOM' }])
   })

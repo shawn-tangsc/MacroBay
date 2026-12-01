@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { marketCalendarEventLifecyclePolicy, providerLifecycleState } from '../../shared/marketCalendarEventLifecycle'
-import { toCardEventFromOfficial, toCardEventFromProvider } from './calendarCardEventProjection'
+import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
 
 /**
  * 夹具按**真实签名**收窄（从函数参数取形状，不另写一份）：`provider` 这一侧的读数
@@ -63,4 +63,47 @@ it('carries the metric tier onto the card event, and leaves event rows untiered'
     scheduledAt: '2026-11-10T13:30:00.000Z', sourceObservedAt: '2026-11-10T13:30:00.000Z'
   })
   expect(activity.tier).toBeNull()
+})
+
+/**
+ * 官方腿的国家不是「没有」，是**投影时丢了**（用户 2026-11-25 看到三条「未知国家 核心 PCE / GDP /
+ * PCE 物价」）。契约里官方事件的 `countryCode` 是字面量 `'US'`——官方这路只有美国，
+ * 所以带上它是**照抄事实**，不是编。名字由装配处按界面语言解，投影只负责搬运。
+ */
+it('carries the official route’s country instead of leaving it to the unknown-country fallback', () => {
+  const event = toCardEventFromOfficial({
+    eventKey: 'US.PCE.RELEASE.2026-10', titleKey: 'core-pce', countryCode: 'US', countryName: '美国',
+    lifecycleState: 'scheduled', scheduledDate: '2026-11-25', scheduledAt: '2026-11-25T13:30:00.000Z',
+    detectedAt: '2026-11-20T00:00:00.000Z'
+  })
+  expect(event.countryCode).toBe('US')
+  expect(event.countryName).toBe('美国')
+})
+
+/**
+ * 同一次发布在两路各有一份写法：官方腿按「发布族」一行（核心 PCE），标准表按指标码一行
+ * （核心 PCE 年率）。两行都进「待发布」就是同一件事列两遍——用户看到的正是这样。
+ *
+ * 判据只用**已有的事实**：官方行的 `titleKey` 是发布族，市场行的 `eventNameKey` 查发布组表；
+ * 族→组没登记的**不猜**，照列（宁多一行，不错杀一条官方独有的发布）。
+ */
+it('drops an official family row when the standard table already carries that release at the same instant', () => {
+  const official = [
+    { eventKey: 'o-pce', titleKey: 'core-pce', scheduledAt: '2026-11-25T13:30:00.000Z' },
+    { eventKey: 'o-gdp', titleKey: 'gdp', scheduledAt: '2026-11-25T13:30:00.000Z' },
+    { eventKey: 'o-fomc', titleKey: 'fomc', scheduledAt: '2026-11-25T19:00:00.000Z' }
+  ]
+  const market = [
+    { eventNameKey: 'US.CORE_PCE.SA.YOY', scheduledAt: '2026-11-25T13:30:00.000Z' },
+    { eventNameKey: 'US.GDP.SA.ANNUALIZED_QOQ', scheduledAt: '2026-11-25T13:30:00.000Z' }
+  ]
+  expect(withoutOfficialDuplicates(official, market).map(row => row.eventKey)).toEqual(['o-fomc'])
+
+  // 标准表没有这一场时，官方行**照列**——那里没有重复，藏掉就是少一条发布。
+  expect(withoutOfficialDuplicates(official, []).map(row => row.eventKey))
+    .toEqual(['o-pce', 'o-gdp', 'o-fomc'])
+
+  // 同一族但不同时刻是两场（改期后两条都该在），不能按族一刀切。
+  const moved = [{ eventNameKey: 'US.CORE_PCE.SA.YOY', scheduledAt: '2026-11-26T13:30:00.000Z' }]
+  expect(withoutOfficialDuplicates(official, moved).map(row => row.eventKey)).toEqual(['o-pce', 'o-gdp', 'o-fomc'])
 })

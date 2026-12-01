@@ -1,5 +1,5 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
-import { analysisConclusionPushEligible } from './analysisConclusionPush'
+import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from './analysisModelRepair'
@@ -21,11 +21,15 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
   outputSchemaVersion: MARKET_ANALYSIS_CONTRACT_POLICY.outputSchemaVersion,
 
   buildMessages(snapshot, significanceSignals, session, context) {
-    return buildAnalysisMessages(snapshot, significanceSignals, session, context.proseLanguage)
+    return buildAnalysisMessages(snapshot, significanceSignals, session, context.proseLanguage,
+      context.profile === undefined ? {} : { profile: context.profile })
   },
 
-  validate(raw, evidence, focus) {
-    return validateAnalysisModelOutput(raw, evidence, focus)
+  validate(raw, evidence, focus, context) {
+    const trigger = context.trigger === undefined
+      ? undefined
+      : { ...context.trigger, ...(context.newsAnchor === undefined ? {} : { newsAnchor: context.newsAnchor }) }
+    return validateAnalysisModelOutput(raw, evidence, focus, trigger)
   },
 
   repairableRejections: repairableRejection,
@@ -35,7 +39,19 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     const validated = output as ValidatedAnalysisModelOutput
     const group = deps.repository.getEventGroup?.(run.eventGroupId)
     if (!group) throw new Error('analysis-event-group-not-found')
-    const currentVersion = group.currentSummaryId ? deps.repository.getSummary?.(group.currentSummaryId)?.version ?? 0 : 0
+    /**
+     * 版本号取**这一组已有的最大版本 + 1**，不取「当前摘要指针那一版的 + 1」。
+     *
+     * 2026-11-29 的事故：修正（correction）写的摘要不推进组指针（`0c4b30fca` 那条「首屏只由首次
+     * 分析推进」），于是一个组只要有过一次修正，指针还停在首份，下一次修正算出的版本号正好等于
+     * 上一份修正用过的号 → 撞 `unique(event_group_id, version)` → `analysis-storage-failed`，
+     * 读者点「重新生成」永远失败，而且原因在编排器那一层被吞掉了。
+     *
+     * 版本号是「这一组第几份记录」，不是「首屏那一份的第几版」——新闻线一直按最大版本取，这里
+     * 跟上，同一个问题不写两套。
+     */
+    const currentVersion = deps.repository.latestSummaryVersion?.(run.eventGroupId)
+      ?? (group.currentSummaryId ? deps.repository.getSummary?.(group.currentSummaryId)?.version ?? 0 : 0)
     const summary = buildAnalysisSummary(run, validated, currentVersion + 1, deps.now, deps.idFactory, deps.proseLanguage)
     const predictions = buildPredictionRecords(summary, validated, deps.now, deps.idFactory)
     const timeline = buildPublishedTimeline(run, summary, deps.idFactory)
@@ -45,34 +61,77 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     await deps.appendRunSummary?.({ runId: run.id, summary: summary.conclusion?.summary ?? summary.eventAssessment ?? '' })
     // N12：**达到门槛**的那次、写入记录之后，提交一次结论推送。判据是原因码，不是触发键——
     // 键记的是阶段，消息面达门槛的运行也长着宏观的样子（`analysisConclusionPushEligible` 一处判）。
+    //
+    // 2026-12-01：这里原来只包一个 `catch {}`，于是「没推」在库里、日志里都查不到。现在**任何一条
+    // 出口都留具名痕迹**：不入表 → SKIPPED（带是哪种「没进表」）、抛错 → FAILED、等不到回执 → FAILED(timeout)。
+    // 有上限是因为那次故障的形状：平台提交队列卡在一条没返回的提交上，生产者一直 await，什么也看不出。
     const triggerReasonCode = deps.repository.triggerReasonOf?.(run.id)
-    if (deps.notifyAnalysisConclusion !== undefined && analysisConclusionPushEligible({
-      triggerKey: run.triggerKey,
-      ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
-    })) {
-      try {
-        const trigger = deps.readTriggerSignal?.(run.triggerKey) ?? {}
-        const citedFactIds = Object.freeze([...new Set([
-          ...validated.knownFacts.map((claim) => claim.factId),
-          ...validated.marketReaction.flatMap((claim) => claim.factIds)
-        ])])
-        await deps.notifyAnalysisConclusion({
-          runId: run.id,
-          triggerKey: run.triggerKey,
-          // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
-          bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
-          cutoff: deps.snapshot.asOf,
-          summary: validated.conclusion.summary,
-          conclusionDirection: validated.conclusion.direction,
-          citedFactIds,
-          ...(trigger.direction === undefined ? {} : { triggerDirection: trigger.direction }),
-          ...(trigger.factIds === undefined ? {} : { triggerFactIds: trigger.factIds }),
-          citedCount: validated.evidenceRefs.length,
-          occurredAt: deps.now
+    if (deps.notifyAnalysisConclusion !== undefined) {
+      const eligible = analysisConclusionPushEligible({
+        triggerKey: run.triggerKey,
+        ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
+      })
+      if (!eligible) {
+        reportPushDiagnostic(deps.logPushDiagnostic, {
+          marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
+          // 两种「没进表」要分开：没有原因码（老行/未链接）与 原因码不在表里（口径没登记）。
+          reason: triggerReasonCode === undefined ? `no-reason-code:${run.triggerKey}` : `code-not-in-entry-table:${triggerReasonCode}`
         })
-      } catch {
-        // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+      } else {
+        try {
+          await withNotifyTimeout(deps.notifyAnalysisConclusion({
+            runId: run.id,
+            triggerKey: run.triggerKey,
+            // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
+            bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
+            // 标题的来源分类只看运行行的 moduleId（历史行为 null → 「来源未知」）。
+            moduleId: run.moduleId ?? null,
+            cutoff: deps.snapshot.asOf,
+            summary: validated.conclusion.summary,
+            conclusionDirection: validated.conclusion.direction,
+            occurredAt: deps.now
+          }))
+        } catch (error) {
+          // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+          reportPushDiagnostic(deps.logPushDiagnostic, {
+            marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify',
+            error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+          })
+        }
       }
     }
   }
 })
+
+/** 诊断出口：不传就不记（headless 装配），传了就不许它自己抛。 */
+function reportPushDiagnostic(
+  log: ((entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void) | undefined,
+  entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>
+): void {
+  if (log === undefined) return
+  try {
+    log(entry)
+  } catch {
+    // 留痕失败不能变成发布失败。
+  }
+}
+
+/**
+ * 等通知结果，但**有上限**：到点记一条 timeout 放行。
+ *
+ * 超时不等于没发——那次提交可能还在队列里排着。这里只保证「发布流程不被通知挂住」，
+ * 以及「等不到的时候日志里有一行」，而不是替平台判它失败。
+ */
+async function withNotifyTimeout(work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('analysis-conclusion-notify-timeout')), analysisConclusionPushPolicy.notifyTimeoutMs)
+      })
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}

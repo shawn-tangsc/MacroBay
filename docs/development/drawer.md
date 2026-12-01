@@ -20,7 +20,7 @@ sentence: see [Closing a container that holds unsaved input](unsaved-changes.md)
 | `DRAWER_SIZES` | The closed set: `['narrow', 'large', 'wide', 'full']`. |
 | `DrawerSize` | `'narrow' \| 'large' \| 'wide' \| 'full'`. |
 | `DrawerMode` | `'modal' \| 'inline'`. |
-| `DrawerSide` | `'left' \| 'right'` — only meaningful for `mode="inline"`. |
+| `DrawerSide` | `'left' \| 'right'` — the geometry axis; **both modes** accept it (default `right`). |
 | `DRAWER_CLOSE_KEY` | `ui.drawer.close`: the platform screen-reader name of the close control. |
 
 ```tsx
@@ -37,8 +37,8 @@ Source: `platform/ui/components/drawer/`. Visual spec:
 | `open` | `boolean` | yes | Whether the drawer is on screen. |
 | `onClose` | `() => void` | yes | Mask click, Esc (modal only) and the close control. |
 | `size` | `DrawerSize` | yes | `narrow` 420, `large` 640, `wide` 860, `full` 1280. No default: every call answers it. |
-| `mode` | `'modal' \| 'inline'` | no, default `modal` | `modal` has a mask, locks focus and closes on Esc; `inline` sits in the page flow. |
-| `side` | `'left' \| 'right'` | no, default `right` | Only for `mode="inline"`. Modal drawers are always right. |
+| `mode` | `'modal' \| 'inline'` | **yes** | `modal` has a mask, locks focus and closes on Esc; `inline` sits in the page flow. Required: a default would silently drop the other axes that hang off it. |
+| `side` | `'left' \| 'right'` | no, default `right` | Which edge the drawer sits on. **Both modes**: it changes geometry only — mask, focus, Esc and the container stay with `mode`. |
 | `header` | `'titled' \| 'none'` | no, default `titled` | A titled header, or no header at all. |
 | `titleKey` | `string` | with `header="titled"` | Header text, **as a key**. |
 | `titleParams` | `Readonly<Record<string, string>>` | no | Values for `{name}` placeholders in the title. **Already formatted** strings only (`3`, `10–2`). |
@@ -76,6 +76,12 @@ what it looks like belongs in the spec instead of being threaded through per cal
 `afterOpenChange` is deliberately **not** offered: no consumer needs it, and it does not answer the
 lifecycle question — whether the content exists is unaffected by it.
 
+`push` is the one prop outside that rule, because it does not describe how *this* drawer looks: it is
+**how far this drawer moves when a nested drawer above it opens**. It is read off the drawer that
+gets pushed — the parent — so `push={false}` belongs on the **outer** drawer; passing it to the inner
+one only sets how far the inner drawer would move for its own children, and does nothing to the
+parent. antd's default is 180px.
+
 ## Rules the component enforces
 
 - **The close control is the component's.** It renders `IconButton` with `ui.drawer.close`, resolved
@@ -83,7 +89,9 @@ lifecycle question — whether the content exists is unaffected by it.
   deliberate: a resolver may return `''` for an unknown key, and an empty name leaves a button with
   no accessible name. The title still goes through your resolver.
 - **Mask and focus lock belong to `modal`.** It dims the page, locks focus and lets antd handle Esc;
-  no boolean controls any of the three.
+  no boolean controls any of the three. The mask **colour** is not a per-drawer choice: it is the
+  shared `--scrim` token, and the theme hands antd the same rgba as `colorBgMask` — one value for
+  antd's masks and for a layer you draw yourself (`tokens.test.ts` holds that ratchet).
 - **`inline` stays out of the focus model.** Opening it **moves no focus** (the reader is working on
   the page; pulling them into the panel loses their place), it locks nothing and draws no mask, and
   while it is open Esc is listened for on the document so it closes even when focus is elsewhere.
@@ -110,3 +118,9 @@ lifecycle question — whether the content exists is unaffected by it.
    does not trap focus. In the DOM the panel carries `aria-modal="true"` for `modal` and no
    `aria-modal` at all for `inline`.
 4. **Footer**: a drawer with no footer shows no empty strip at the bottom.
+
+## Scope: the platform component only
+
+`inline` sits in page flow and covers nothing; `modal` covers the window. A product that needs a mask
+over **part of its own container** cannot get that shape here: it draws its own shell, and that
+shell's tiers — however they are named — are not these two modes.

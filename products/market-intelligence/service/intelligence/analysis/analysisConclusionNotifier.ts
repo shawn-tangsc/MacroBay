@@ -2,11 +2,11 @@ import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@plat
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
+import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 import {
   analysisConclusionPushesPhone,
   buildAnalysisConclusionRequest,
-  type AnalysisPushLanguage
-} from './analysisConclusionPush'
+  type AnalysisPushLanguage, firstSentenceLengthOf, isRunawayFirstSentence } from './analysisConclusionPush'
 
 /**
  * AI 分析结论推送（N12）的**出站层**：判定层给的结论翻成一次提交。
@@ -28,16 +28,13 @@ export type AnalysisConclusionNotice = Readonly<{
    * 所以不同事件各算一次、同一条事件重复触发仍被合并。
    */
   bucket: string
+  /**
+   * 运行行自己的模块 id（`AnalysisRun.moduleId`）。标题的来源分类只看它；
+   * 历史行为 null，标题落「来源未知」——不按键里那段反推。
+   */
+  moduleId?: string | null
   summary: string
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
-  /** 结论引用的事实 id；用了信号没带的就是"新信息"。 */
-  citedFactIds: readonly string[]
-  /** 触发这次运行的信号方向；读不出来就是 `undefined`。 */
-  triggerDirection?: 'bullish' | 'bearish'
-  /** 信号带的事实 id；读不出来就是空数组（此时只会算"没有新信息"）。 */
-  triggerFactIds?: readonly string[]
-  /** 证据引用条数：正文里的"证据 N 条"。 */
-  citedCount: number
   occurredAt: string
 }>
 
@@ -46,6 +43,18 @@ export type AnalysisConclusionNotifierDeps = Readonly<{
   now: () => string
   /** 读者时区：日界按它算。 */
   timeZone: () => string
+  /**
+   * 诊断出口（可选）。首句超过提示词要求的 60 字时记一条**不拒收**的留痕：
+   * 正文照全给，这条只用来事后核「模型有没有遵守写法约束」。
+   */
+  log?: (entry: Readonly<{
+    marker: string
+    runId: string
+    firstSentenceLength?: number
+    stage?: string
+    reason?: string
+    error?: string
+  }>) => void
 }>
 
 /** 读者时区的「今天」：`YYYY-MM-DD`，只用来给计数分桶，不参与任何显示。 */
@@ -67,29 +76,44 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
     counts.set(day, fresh)
     return fresh
   }
+  const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)))
   return async (notice) => {
     try {
       const now = deps.now()
       const timeZone = deps.timeZone()
       const dayCounts = bucketOf(now, timeZone)
       const sentToday = { byBucket: dayCounts.byBucket.get(notice.bucket) ?? 0, module: dayCounts.module }
-      const delivery = analysisConclusionPushesPhone({
-        // 信号键才谈"同向"；消息面/日历达门槛的运行没有信号可比，达门槛本身就该叫醒一次。
-        signalDriven: analysisTriggerSourcePolicy.signalTriggerKeyPattern.test(notice.triggerKey),
-        ...(notice.triggerDirection === undefined ? {} : { signalDirection: notice.triggerDirection }),
-        conclusionDirection: notice.conclusionDirection,
-        ...(notice.triggerFactIds === undefined ? {} : { signalFactIds: notice.triggerFactIds }),
-        citedFactIds: notice.citedFactIds,
-        sentToday
-      })
+      // 达门槛就全档提交；只有配额用尽才收窄到中心（2026-12-01 去掉「同向收窄」）。
+      const delivery = analysisConclusionPushesPhone({ sentToday })
+      // 两种诊断**分开**（签署 A4 第 986 行要求「别合成一个码」）：
+      // - >60 字：写法偏长，正文照全给（不截、不拒收），去改提示词；
+      // - 撞远界（中文 >800 / 英文 >1800）：模型失控，正文已被兜底截断，这是故障信号。
+      // 棘轮（第 990 行）：>60 的诊断若连续 3 天或多数推送都出现，去改提示词；
+      // 既不许抬 800／1800，也不许用截断糊过去。
+      const firstSentenceLength = firstSentenceLengthOf(notice.summary)
+      if (isRunawayFirstSentence(notice.summary)) {
+        log?.({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_RUNAWAY', runId: notice.runId, firstSentenceLength })
+      } else if (firstSentenceLength > 60) {
+        log?.({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: notice.runId, firstSentenceLength })
+      }
       const centerOnly = delivery.centerOnly
+      // 只进中心不是失败，但它解释了「为什么手机没响」，必须能查：写清是哪个配额。
+      if (centerOnly) {
+        log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: notice.runId, stage: 'delivery',
+          reason: delivery.reason ?? 'center-only' })
+      }
       // 请求由**共用构造器**拼：手动发送那条也走它，两条路径只差去重分量与收窄。
       const request: NotificationSubmitRequest = {
         // 事件 id 写在提交点：生产者门禁只认能静态看见的形态（常量成员、字面量、封闭表查表）。
         eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
-          citedCount: notice.citedCount,
+          direction: notice.conclusionDirection,
+          // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。
+          originCategory: triggerOriginOf({
+            triggerKey: notice.triggerKey,
+            moduleId: (notice.moduleId ?? null) as never
+          })?.category,
           // 真实触发键：与事件声明里的 `{triggerKey}` 同名，去重键才展得开。
           triggerKey: notice.triggerKey,
           cutoff: notice.cutoff,
@@ -101,8 +125,11 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       await deps.submit(request)
       dayCounts.module += 1
       dayCounts.byBucket.set(notice.bucket, (dayCounts.byBucket.get(notice.bucket) ?? 0) + 1)
-    } catch {
+    } catch (error) {
       // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+      // 但**不许沉默**：2026-12-01 用户报「又没推送」时，这段 `catch {}` 让库里和日志里都查不到原因。
+      log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: notice.runId, stage: 'notifier',
+        error: error instanceof Error ? `${error.name}:${error.message}` : String(error) })
     }
   }
 }

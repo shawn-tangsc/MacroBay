@@ -1,10 +1,13 @@
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Info } from 'lucide-react'
 
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
 import { StateView } from '@platform/ui/components/state'
 
 import { MiSideDrawer } from './MiSideDrawer'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
+import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { policyPathDay, policyPathMonth } from './policyPathMonth'
 
 import { POLICY_PATH_OUTCOME_ORDER, POLICY_PATH_OUTCOMES, namedOutcomes } from '../../../contracts/policyPath'
@@ -32,8 +35,6 @@ export type PolicyPathDrawerText = Readonly<{
   rangeLower: string; rangeUpper: string
   /** Where the odds come from and what they are not: one sentence, visible under the basis table. */
   basisNote: string
-  /** Points at the dissenters listed above; it used to ride the card's accessible name only. */
-  dissentNote: string
   preferred: Readonly<Record<'raise' | 'lower' | 'maintain', string>>
   /** Why a dash appears where a 24h change belongs: the series is younger than the window. */
   change24hPending: string
@@ -82,6 +83,8 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
   // 两处都不许自己切字符串（红线第 4 条）。
   const locale = useShellLanguage()
   const formatTime = useShellTimeFormat()
+  // ⓘ 只收键，句子由这条解析器取：组件里不写文案（红线第 3 条）。
+  const resolveProductText = useProductTextKey()
   const probability = reading.probability
   const vote = reading.lastDecision?.vote
   // On the decision day the next meeting is the one after the realised one; the calendar still
@@ -89,6 +92,31 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
   const nextMeeting = reading.settlement?.nextMeeting
   const meetingDate = nextMeeting?.meetingDate ?? reading.meetingDate
   const daysAway = nextMeeting?.daysUntil ?? reading.daysUntilMeeting
+  // 买卖与近 30 日也进同一颗 ⓘ（界面上是两行数值，没有链接，搬得动）。
+  const range30dText = probability?.range30d === undefined
+    ? '—'
+    : `${percentOf(probability.range30d.min)}–${percentOf(probability.range30d.max)}`
+  const quoteText = probability?.quote === undefined
+    ? '—'
+    : `${(probability.quote.bid * 100).toFixed(0)} / ${(probability.quote.ask * 100).toFixed(0)}`
+  // 24h 那一行不再常驻正文（大数字旁边已经有「+0.1pp · 24h」，正文再写一遍是同一事实说两遍）：
+  // 值与缺值原因一起进「盘口与口径」的 ⓘ，正文那一格不再重复。
+  const change24hText = probability?.changeInPp24h === undefined
+    ? `—（${text.change24hPending}）`
+    : `${probability!.changeInPp24h > 0 ? '+' : ''}${probability!.changeInPp24h.toFixed(1)}pp`
+  // SEP 的「截至/区间/上一季」那行也进它自己的 ⓘ（9 月 16 日这个日期卡片上本来就有，抽屉里不必常驻）；
+  // 五列数字留在正文。
+  const sepAsOfText = reading.sep === undefined ? undefined : [
+    `${text.asOf} ${reading.sep.asOf}`,
+    ...(reading.sep.rangeCurrentYear === undefined ? [] : [`${text.sepRange} ${reading.sep.rangeCurrentYear.low}–${reading.sep.rangeCurrentYear.high}%`]),
+    ...(reading.sep.previousMedian === undefined ? [] : [`${text.previous} ${reading.sep.previousMedian}%`])
+  ].join(' · ')
+  // SEP 那句解读（中位比区间中点高/低几次 25bp）也进它自己的 ⓘ。
+  const sepStepsText = reading.sep?.stepsFromCurrent === undefined ? undefined
+    : reading.sep.stepsFromCurrent === 0
+      ? text.sepStepsLevel
+      : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
+        .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')
   return <MiSideDrawer title={text.title} closeLabel={text.close} onClose={onClose} returnFocusTo={returnFocusTo} layer="overlay"
     meta={<>
       <span>{text.meeting} {policyPathDay(meetingDate, locale)} · {text.daysAway.replace('{days}', String(daysAway))}</span>
@@ -114,7 +142,21 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
     {/* The card names one bucket; the reader still needs to see what the other four are priced at,
         or 30% looks like it does not exist. */}
     {reading.phase.kind !== 'settlement' && probability?.distribution ? <section className="mi-policy-drawer__section">
-      <h3>{text.distributionTitle}</h3>
+      <h3>
+        <span className="mi-policy-drawer__section-label">{text.distributionTitle}
+          {/* 图例是**读一段**的说明，不是正文：正文本不该常驻（界面设计 2026-11-25 的第五笔）。 */}
+          <Popover
+            content={<p className="mi-policy-drawer__basis-note">{text.compareHint}</p>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.compareHintInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />
+        </span>
+      </h3>
       {/* One row per bucket, one column per time point: the shape is the bar in the first cell,
           and the two right-hand columns say whether today's number is news or a week-old level. */}
       <table className="mi-policy-drawer__distribution">
@@ -139,11 +181,25 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
           })
         })()}</tbody>
       </table>
-      <p className="mi-policy-drawer__note">{text.compareHint}</p>
     </section> : null}
 
-    <section className="mi-policy-drawer__section">
-      <h3>{text.sepPath}
+    <section className="mi-policy-drawer__section mi-policy-drawer__section--sep">
+      <h3>
+        <span className="mi-policy-drawer__section-label">{text.sepPath}
+          {reading.sep === undefined ? null : <Popover
+            content={<>
+              {sepAsOfText === undefined ? null : <p className="mi-policy-drawer__basis-note">{sepAsOfText}</p>}
+              {sepStepsText === undefined ? null : <p className="mi-policy-drawer__basis-note">{sepStepsText}</p>}
+            </>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.sepStepsInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />}
+        </span>
         {reading.sep ? <a href={reading.sep.sourceUrl} rel="noreferrer" target="_blank">{text.openSource}<ExternalLink aria-hidden="true" size={11} /></a> : null}
       </h3>
       {reading.sep ? <>
@@ -152,17 +208,6 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
             <b>{reading.sep?.medianPath?.[key]?.toFixed(1) ?? '—'}</b><span>{label}</span>
           </div>)}
         </div>
-        <p className="mi-policy-drawer__note">
-          {text.asOf} {reading.sep.asOf}
-          {reading.sep.rangeCurrentYear ? ` · ${text.sepRange} ${reading.sep.rangeCurrentYear.low}–${reading.sep.rangeCurrentYear.high}%` : ''}
-          {reading.sep.previousMedian === undefined ? '' : ` · ${text.previous} ${reading.sep.previousMedian}%`}
-        </p>
-        {reading.sep.stepsFromCurrent === undefined ? null : <p className="mi-policy-drawer__note">
-          {reading.sep.stepsFromCurrent === 0
-            ? text.sepStepsLevel
-            : text.sepSteps.replace('{steps}', String(Math.abs(reading.sep.stepsFromCurrent)))
-              .replace('{direction}', reading.sep.stepsFromCurrent > 0 ? '↑' : '↓')}
-        </p>}
       </> : <StateView state="empty" reasonCode="not-yet" size="md" />}
     </section>
 
@@ -176,15 +221,31 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
         </div>
         <p className="mi-policy-drawer__note">{text.dissents} {(reading.lastDecision?.dissents ?? [])
           .map((row) => `${row.name}（${text.preferred[row.preferred]}）`).join('、') || '—'}</p>
-        {/* This sentence used to live in the card's accessible name: sighted readers never saw it,
-            screen readers did. It is guidance, not a transcription of what is on screen, so it
-            belongs where the reader can look at the dissenters it points to. */}
-        <p className="mi-policy-drawer__note">{text.dissentNote}</p>
       </> : <StateView state="empty" reasonCode="not-yet" size="md" />}
     </section>
 
     <section className="mi-policy-drawer__section">
-      <h3>{text.basis}
+      <h3>
+        {/* 标题行 = 名称 + ⓘ + 来源链。口径那两句是**读一段**的说明，按平台分工进 Popover：
+            正文留一份长句会把整节压成说明文（用户 2026-11-25：抽屉要更小）。
+            ⓘ 在标题旁、不在正文末尾，读者想核对口径时就地展开。 */}
+        <span className="mi-policy-drawer__section-label">{text.basis}
+          <Popover
+            content={<>
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.change24h} {change24hText}</p> : null}
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.range30d} {range30dText}</p> : null}
+              {probability ? <p className="mi-policy-drawer__basis-note">{text.quote} {quoteText}</p> : null}
+              <p className="mi-policy-drawer__basis-note">{text.basisNote}</p>
+            </>}
+            trigger={(triggerProps) => <IconButton
+              {...triggerProps}
+              ariaLabelKey="pages.intelligence.portal.dashboard.policyPath.basisInfoLabel"
+              icon={Info}
+              resolveText={resolveProductText}
+              size="sm"
+              variant="plain" />}
+          />
+        </span>
         {/* Both bounds, each to its own series: the row shows 3.75–4.00, and a reader should be
             able to check either half instead of trusting the pair. */}
         <span className="mi-policy-drawer__source-links">FRED ·
@@ -193,28 +254,16 @@ export function PolicyPathDrawer({ reading, text, onClose, returnFocusTo }: Read
         </span>
       </h3>
       <dl className="mi-policy-drawer__kv">
-        {probability ? <>
-          <div><dt>{text.change24h}</dt>
-            {/* The reason is the line itself now: it used to sit in a hint, so a reader who could not
-                hover got a dash and no explanation. */}
-            {probability.changeInPp24h === undefined
-              ? <dd>
-                  <span className="mi-policy-drawer__muted">—</span><span className="mi-policy-drawer__muted">（{text.change24hPending}）</span>
-                </dd>
-              : <dd>{`${probability.changeInPp24h > 0 ? '+' : ''}${probability.changeInPp24h.toFixed(1)}pp`}</dd>}
-          </div>
-          <div><dt>{text.range30d}</dt><dd>{probability.range30d ? `${percentOf(probability.range30d.min)}–${percentOf(probability.range30d.max)}` : '—'}</dd></div>
-          <div><dt>{text.quote}</dt><dd>{probability.quote ? `${(probability.quote.bid * 100).toFixed(0)} / ${(probability.quote.ask * 100).toFixed(0)}` : '—'}</dd></div>
-        </> : null}
+        {/* 正文只留三行：场所是**外链**，浮层不吃指针事件（`pointer-events: none`），搬进去就成了死链；
+            政策区间与截至分别是大数字的口径与新鲜度，读者要一眼看到。买卖与近 30 日在 ⓘ 里。 */}
         <div><dt>{text.venue}</dt><dd>{probability?.marketUrl
           ? <a href={probability.marketUrl} rel="noreferrer" target="_blank">{probability.venue}<ExternalLink aria-hidden="true" size={11} /></a>
           : probability?.venue ?? '—'}</dd></div>
         <div><dt>{text.range}</dt><dd>{reading.targetRange ? `${reading.targetRange.lowerPercent.toFixed(2)}–${reading.targetRange.upperPercent.toFixed(2)}%` : '—'}</dd></div>
         {probability?.asOf ? <div><dt>{text.asOf}</dt><dd>{formatTime(probability.asOf)}</dd></div> : null}
       </dl>
-      {/* The card used to hide this behind a hand-drawn "?" bubble; the basis is where a reader looks
-          for it, and a sentence that says what the number is not should not need a hover. */}
-      <p className="mi-policy-drawer__note">{text.basisNote}</p>
+      {/* 这里原来有一段「盘口取…不是模型预测」的常驻长句；它现在在标题旁的 ⓘ 里，
+          正文不再留说明文。 */}
     </section>
   </MiSideDrawer>
 }

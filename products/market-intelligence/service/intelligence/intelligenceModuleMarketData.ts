@@ -22,8 +22,10 @@ import { createPerpetualPositioningSqliteStore } from './store/perpetualPosition
 import { createBinanceOpenInterestClient } from './open-interest/binanceOpenInterestClient'
 import { createOpenInterestRefreshService } from './open-interest/openInterestRefreshService'
 import { createSignalledOpenInterestRefresh } from './signals/openInterestSignalNotifier'
+import { createSignalledFundingSignFlipRefresh } from './signals/fundingSignFlipNotifier'
 import { queryOpenInterestHistoryAsync } from './public-query/openInterestHistoryQuery'
-import { etfOutflowSignalHandoff } from './signals/etfOutflowSignalHandoff'
+import { queryFundingRateHistoryAsync } from './public-query/fundingRateHistoryQuery'
+import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { notifyEtfCapitalFlowUpdates } from './signals/capitalFlowUpdateNotifier'
 import { notifyStablecoinCapitalUpdate } from './capital-conditions/stablecoinCapitalUpdateNotifier'
 import { createMacroMarketRuntime } from './macro-market/macroMarketRuntime'
@@ -74,13 +76,19 @@ export function createIntelligenceMarketData(input: {
   timeZone: () => string
   submitNotification?: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>
   createPlatformWebSocket?: () => PlatformWebSocketConstructor
+  /**
+   * 平台落盘日志（app.log）。这里只往下一层透传：稳定币状态被版本升级丢掉时要留一条诊断，
+   * 用 `console.warn` 在打包后是拿不到的（走 stdout，app.log 收不到）。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }) {
   const {
     jobRuntime, dataDir, profileStore, credentialStore, pipeline, macroMarketStore, macroCalendarEvidenceArchive,
-    platformFetch, timeZone, submitNotification, createPlatformWebSocket
+    platformFetch, timeZone, submitNotification, createPlatformWebSocket, log
   } = input
   const capitalConditionsStore = createCapitalConditionsCurrentStateStore({
-    storage: createCapitalConditionsStateJsonStorage(join(dataDir, 'capital-conditions-state.json'))
+    storage: createCapitalConditionsStateJsonStorage(join(dataDir, 'capital-conditions-state.json')),
+    ...(log === undefined ? {} : { log })
   })
   const etfCurrentStateStore = createEtfCurrentStateStore({
     storage: createEtfCurrentStateSqliteStorage(join(dataDir, 'etf-current-state.sqlite'))
@@ -107,6 +115,14 @@ export function createIntelligenceMarketData(input: {
   const openInterestWithSignals = createSignalledOpenInterestRefresh({ refresh: openInterestRefresh.refresh,
     readHistory: input => queryOpenInterestHistoryAsync({ ...input, store: perpetualPositioningStore }),
     ...(submitNotification === undefined ? {} : { submit: submitNotification }) })
+  // 费率那半同样「采集完再出站」：同一个来源、同一条刷新路径，不新造节奏、不加定时器。
+  // 只多一个读者时区入参——结算时刻要按读者本地时间显示在通知正文里。
+  const fundingRateHistoryWithSignals = createSignalledFundingSignFlipRefresh({
+    refresh: fundingRateHistoryRefresh.refresh,
+    readHistory: input => queryFundingRateHistoryAsync({ ...input, store: fundingRateHistoryStore }),
+    timeZone,
+    ...(submitNotification === undefined ? {} : { submit: submitNotification })
+  })
   const cryptoEtfFlowClient = createCryptoEtfFlowClient({ platformFetch })
   // The macro-market series (dollar, gold, offshore yuan, stablecoin peg) come from a credentialed
   // REST provider, read through the same profile/credential pair every other source uses. The real
@@ -260,8 +276,8 @@ export function createIntelligenceMarketData(input: {
     },
     store: etfCurrentStateStore,
     now: () => new Date().toISOString(),
-    // 交接点只交读数；开关、去重参数与事件 id 都在通知层（见 `etfOutflowSignalHandoff`）。
-    ...etfOutflowSignalHandoff(submitNotification),
+    // 交接点只交读数；开关、去重参数与事件 id 都在通知层（见 `etfFlowAnomalyHandoff`）。
+    ...etfFlowAnomalyHandoff(submitNotification),
     /**
      * R42：数字真的变了才提醒（新交易日 / 已定稿值被修订）。判据在刷新服务里，
      * 这里只负责把变化送进通知层——主备源切换那种「updated 但数没变」不会走到这里。
@@ -274,10 +290,11 @@ export function createIntelligenceMarketData(input: {
     store: capitalConditionsStore,
     now: () => new Date().toISOString()
   })
-  // The historical reader shares the platform fetch and the source switch with the live refresh,
-  // but reads each core asset's own endpoint; the aggregate `stablecoincharts/all` series is never
-  // used to answer the core metric. The client streams and caps each per-asset response (~22-24 MB).
-  const capitalConditionsAssetHistoryHttp = createCapitalConditionsHttpClient({
+  // The historical reader reads **the same all-USD-stablecoin daily series the card derives its
+  // snapshot from** (`stablecoincharts/all`, capped at 2 MB), off the same platform fetch and the
+  // same source switch as the live refresh. No per-asset endpoint is asked any more: one metric name
+  // must not carry two universes, which is what USDT+USDC vs every USD-pegged asset amounts to.
+  const capitalConditionsHistoryHttp = createCapitalConditionsHttpClient({
     platformFetch
   })
   /**
@@ -292,7 +309,8 @@ export function createIntelligenceMarketData(input: {
       if (result.state === 'updated' && before?.snapshot) {
         const after = await capitalConditionsStore.read().catch(() => null)
         const snapshot = after?.snapshot
-        if (snapshot) {
+        // 一日变化缺席（序列不够两天）就不发：一条「总供给 X，一日 …」少半句的通知没有意义。
+        if (snapshot && snapshot.change1dUsd !== undefined) {
           await notifyStablecoinCapitalUpdate(submitNotification, {
             totalSupplyUsd: snapshot.coreCurrentUsd,
             change1dUsd: snapshot.change1dUsd
@@ -322,7 +340,7 @@ export function createIntelligenceMarketData(input: {
     requestGovernanceQueue,
     fundingRateHistoryStore,
     perpetualPositioningStore,
-    fundingRateHistoryRefresh,
+    fundingRateHistoryRefresh: fundingRateHistoryWithSignals,
     openInterestWithSignals,
     macroMarket,
     macroMarketLive,
@@ -335,6 +353,6 @@ export function createIntelligenceMarketData(input: {
     capitalConditions,
     capitalConditionsQuery,
     cryptoEtfFlowClient,
-    capitalConditionsAssetHistoryHttp
+    capitalConditionsHistoryHttp
   }
 }

@@ -1,6 +1,6 @@
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { ModuleSignalReadFailureCode } from '../../../contracts/moduleSignalRead'
-import { projectSignalAnalysisStates, type SignalAnalysisStateView } from './signalAnalysisState'
+import { projectSignalAnalysisStates, type SignalAnalysisStateView, type SignalTriggerLedgerState } from './signalAnalysisState'
 
 /**
  * 一屏的信号，连同各自的「分析到哪一步」。
@@ -24,12 +24,7 @@ export type ModuleSignalAnalysisRead =
 
 /** The store surface this needs, kept narrow so a test can hand in plain rows. */
 export type SignalAnalysisReadStore = Readonly<{
-  listLatestSignalLedgerStates: (changeHashes: readonly string[]) => readonly {
-    changeHash: string
-    decision: 'queued' | 'skipped' | 'recorded'
-    reasonCode: string
-    analysisRunId: string | null
-  }[]
+  listLatestSignalLedgerStates: (changeHashes: readonly string[]) => readonly SignalTriggerLedgerState[]
   /** One query for every run the batch points at; a missing id simply does not appear. */
   getRunsByIds: (ids: readonly string[]) => Readonly<Record<string, { status: string; failureCode: string | null }>>
 }>
@@ -49,7 +44,7 @@ export function assembleSignalAnalysisRead(input: Readonly<{
     state: 'available',
     signals: input.signals,
     analysis: projectSignalAnalysisStates({
-      signals: input.signals.map(entry => ({ changeHash: entry.signal.dedupeKey, severity: entry.signal.severity })),
+      signals: input.signals.map(entry => ({ changeHash: entry.signal.dedupeKey, severity: entry.signal.severity, readiness: entry.signal.readiness })),
       rows,
       runs,
       ...(input.analysisOffByReader === undefined ? {} : { analysisOffByReader: input.analysisOffByReader })

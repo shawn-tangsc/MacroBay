@@ -1,4 +1,5 @@
 import type { BriefingMacroItem } from '../../../contracts/dailyBriefing'
+import { optionsExpirySchedulePolicy } from '../macro-calendar/options-expiry/optionsExpirySchedule'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { localDate } from './dailyBriefingWindow'
 import { briefingEventInWindow } from './dailyBriefingCalendarWindow'
@@ -57,10 +58,18 @@ export function briefingMacroCategoryVisible(category: DailyBriefingCalendarEven
 export const briefingHiddenMacroTitlePattern =
   /讲话|新闻发布会|记者会|会议纪要|利率决议|\b(?:speech|remarks|press conference|minutes|rate decision)\b/i
 
-/** 类别 + 名字一起判：一条事件该不该出现在 24h 宏观栏。 */
+/**
+ * 类别 + 名字一起判：一条事件该不该出现在「过去 24 小时事件」栏。
+ *
+ * **期权到期这一族按族放行，不整类放开 `financial-event`**（用户 2026-11-28）：到期是「某时刻
+ * 发生的事」，属时间轴上的事件；而金融事件里其余那些公告正是这一栏不收的。判据用事件码本身
+ * （标准表的 `metric_key`），码只在 `optionsExpirySchedulePolicy` 写一次——按标题词表认人会让
+ * 改名那天静默退回隐藏，日报不报错、只是又没有它。
+ */
 export function briefingMacroEventVisible(
-  event: Pick<DailyBriefingCalendarEvent, 'category' | 'title' | 'titleKey'>
+  event: Pick<DailyBriefingCalendarEvent, 'category' | 'title' | 'titleKey' | 'metricKey'>
 ): boolean {
+  if (event.metricKey === optionsExpirySchedulePolicy.eventKey) return true
   if (!briefingMacroCategoryVisible(event.category)) return false
   return !briefingHiddenMacroTitlePattern.test(event.title) && !briefingHiddenMacroTitlePattern.test(event.titleKey ?? '')
 }
@@ -69,9 +78,17 @@ export function selectMacroCandidates(
   packet: DailyBriefingFactPacket,
   webValueKeys: ReadonlySet<string> = new Set()
 ): readonly BriefingMacroItem[] {
+  // **整栏按时刻倒序**（架构师 2026-11-28 判）：这条判据是「排序键必须每一行都有」。
+  //
+  // 以前按惊讶幅度降序——而期权到期、已取消、没拿到值这三类行根本没有惊讶值，比较函数把它们
+  // 一律算 0 沉底。那和「拿不到写成低」是同一类错：拿一个缺失的属性当低分。这一栏叫「过去
+  // 24 小时事件」、行上印着时刻，时刻列上下跳，读者会以为排序坏了。
+  //
+  // 只动顺序、不动入选：`maximumBriefingMacroItems` 是正无穷，这一栏全显示，排哪一条都不影响
+  // 读者看到几条。同刻按事件键稳定，保证每次渲染一致。
   return Object.freeze([...highImpactEventsInWindow(packet)]
     .filter((event) => briefingMacroEventVisible(event))
-    .sort((left, right) => surpriseMagnitude(right) - surpriseMagnitude(left) || right.scheduledAt.localeCompare(left.scheduledAt))
+    .sort((left, right) => right.scheduledAt.localeCompare(left.scheduledAt) || left.eventKey.localeCompare(right.eventKey))
     .map((event) => toMacroItem(event, webValueKeys.has(event.eventKey))))
 }
 
@@ -99,16 +116,27 @@ export function selectMacro(packet: DailyBriefingFactPacket, candidates: readonl
  */
 export const maximumBriefingMacroItems = Number.POSITIVE_INFINITY
 
+/**
+ * 候选就是这一栏的行：**按传进来的顺序**，floor 不再被提到最前面（架构师 2026-11-28）。
+ *
+ * floor 的职责是「必须出现」，不是「排第一」——它本来就在候选里（由同一批候选算出），所以
+ * 去掉前置不减少任何一条；只有它意外不在候选里时才补到末尾，那是兜底，不是排序。
+ */
 export function selectBriefingMacroItems(
   selected: readonly BriefingMacroItem[],
   floor?: BriefingMacroItem
 ): readonly BriefingMacroItem[] {
   const ordered: BriefingMacroItem[] = []
   const seen = new Set<string>()
-  for (const item of [floor, ...selected]) {
+  for (const item of selected) {
     if (!item || seen.has(item.eventKey)) continue
     seen.add(item.eventKey)
     ordered.push(item)
+  }
+  const floorItem = floor
+  if (floorItem && !seen.has(floorItem.eventKey)) {
+    seen.add(floorItem.eventKey)
+    ordered.push(floorItem)
   }
   return Object.freeze(ordered)
 }

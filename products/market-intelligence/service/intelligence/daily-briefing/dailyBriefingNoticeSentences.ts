@@ -8,7 +8,10 @@ import {
   notificationEventVariantKey
 } from '../../../contracts/notificationEventKeys'
 import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n/text/notifications'
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+// 页头那句「今天开不开市」的文案就这一张表：海报、复制文本、推送三处共用，不许各自抄一份句子。
+import { dailyBriefingText } from '../../../desktop/shared/i18n/text/pages/dailyBriefing'
+import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
+import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 
 /**
  * 日报三条通知的**成品句子**（契约 v2.56）：源头把骨架填成话，平台只挑一份发。
@@ -52,14 +55,20 @@ export function monthDay(date: string): string {
 /**
  * 完成类：**只交那一期自己的语言**（契约 v2.56 的例外；平台按 `edition.locale` 挑那一份）。
  *
- * 正文 = 事实句 + 空行 + 导读。导读为空（或只有空白）就**整段不拼**——没有「暂无导读」这种占位。
+ * 正文 = 事实句 + 页头那句「今天开不开市」+ 空行 + 导读。后两段都是**有才拼**：普通日子没有
+ * 开市句（`document.session` 缺席，不印空行），导读为空（或只有空白）也整段不拼——没有
+ * 「暂无导读」这种占位。
+ *
+ * 开市句与海报、复制文本**同一条**：句子在 `briefingSessionLine` 里拼一次，文案只从那张表取。
+ * 三个出口各拼一套，读者把图发出去和把文字发出去就会看到两种说法。
  */
-export function readyCopy(input: EditionMoment & Readonly<{ lede?: string }>): NotificationContentByLanguage {
+export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; session?: DailyBriefingDocument['session'] }>): NotificationContentByLanguage {
   const values = momentValues(input)
   const lede = input.lede?.trim() ?? ''
-  const body = lede === ''
-    ? sentence(input.locale, notificationEventBodyKey(IDS.briefingReady), values)
-    : `${sentence(input.locale, notificationEventBodyKey(IDS.briefingReady), values)}\n\n${lede}`
+  const sessionLine = input.session === undefined ? '' : briefingSessionLine(input.session, dailyBriefingText[input.locale].session)
+  const body = [sentence(input.locale, notificationEventBodyKey(IDS.briefingReady), values), sessionLine, lede]
+    .filter((part) => part !== '')
+    .join('\n\n')
   const entry = {
     title: sentence(input.locale, notificationEventTitleKey(IDS.briefingReady)),
     body,

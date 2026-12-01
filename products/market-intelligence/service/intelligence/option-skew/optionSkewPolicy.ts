@@ -45,6 +45,13 @@ export type DeribitOptionInstrument = Readonly<{
   expiryMs: number
   strike: number
   optionType: 'call' | 'put'
+  /**
+   * 合约面值（R46 §5）：到期规模要用它。**缺了不丢合约**——偏斜只关心 IV 与行权价，
+   * 到期聚合那边把它当成「没有可用面值」数出来（不硬编码 1）。
+   */
+  contractSize?: number
+  /** 源给的 `day / week / month`（没有 `quarter`）。到期聚合只认 `month`。 */
+  settlementPeriod?: string
 }>
 
 /** One contract's summary, normalized off the wire. `markIv` is a percentage (58.4 = 58.4%). */
@@ -74,7 +81,16 @@ export type OptionSkewStoreState = Readonly<{
   points: readonly OptionSkewPoint[]
   lastAttemptAt?: string
   lastSuccessAt?: string
+  /** 偏斜**这一轮**没算出来的原因（`no-bracketing-expiry` 这类）：偏斜卡读它。 */
   lastFailureCode?: string
+  /**
+   * 链**没抓到**的原因（连接失败 / 上游 HTTP 错误）：**只在 `fetchChain` 失败时写、抓到就清**。
+   *
+   * 到期规模只认这一个（架构师 2026-11-25）：链抓到、规模也写进表了，只是 25Δ 括号没凑出来，
+   * 那不是「这一轮没采到」——拿 `lastFailureCode` 判会把有数的到期说成「暂时读不到」，
+   * 而且可能连续几小时都是这句。偏斜卡仍读 `lastFailureCode`，两件事不混。
+   */
+  lastFetchFailureCode?: string
   consecutiveFailures: number
 }>
 

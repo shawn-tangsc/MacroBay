@@ -18,7 +18,7 @@
 | `DRAWER_SIZES` | 闭集：`['narrow', 'large', 'wide', 'full']`。 |
 | `DrawerSize` | `'narrow' \| 'large' \| 'wide' \| 'full'`。 |
 | `DrawerMode` | `'modal' \| 'inline'`。 |
-| `DrawerSide` | `'left' \| 'right'`，只对 `mode="inline"` 有意义。 |
+| `DrawerSide` | `'left' \| 'right'`：几何轴，**两种模式**都能用（默认 `right`）。 |
 | `DRAWER_CLOSE_KEY` | `ui.drawer.close`：关闭键的平台读屏名。 |
 
 ```tsx
@@ -35,8 +35,8 @@ import { Drawer } from '@platform/ui/components/drawer'
 | `open` | `boolean` | 是 | 是否显示。 |
 | `onClose` | `() => void` | 是 | 遮罩点击、Esc（仅 modal）与关闭键共用。 |
 | `size` | `DrawerSize` | 是 | `narrow` 420、`large` 640、`wide` 860、`full` 1280。不给默认值：每次调用回答一次。 |
-| `mode` | `'modal' \| 'inline'` | 否，默认 `modal` | `modal` 有遮罩、锁焦点、Esc 关；`inline` 在页面流内。 |
-| `side` | `'left' \| 'right'` | 否，默认 `right` | 只对 `mode="inline"` 有意义；浮层一律右置。 |
+| `mode` | `'modal' \| 'inline'` | **是** | `modal` 有遮罩、锁焦点、Esc 关；`inline` 在页面流内。必填：给默认值会让挂在它上面的另一根轴被静默丢掉。 |
+| `side` | `'left' \| 'right'` | 否，默认 `right` | 抽屉贴哪一边。**两种模式都能用**：它只改几何，遮罩、焦点、Esc 与容器仍归 `mode`。 |
 | `header` | `'titled' \| 'none'` | 否，默认 `titled` | 有标题栏，或整块不要。 |
 | `titleKey` | `string` | `header="titled"` 时 | 标题，**收键**。 |
 | `titleParams` | `Readonly<Record<string, string>>` | 否 | 填标题模板 `{name}` 的值，**只收已经格式化好的字符串**（`3`、`10–2`）。 |
@@ -71,12 +71,15 @@ import { Drawer } from '@platform/ui/components/drawer'
 
 `afterOpenChange` **有意不提供**：没有消费者，而且它回答的不是生命周期问题——内容存不存在与它无关。
 
+`push` 是唯一一个在这条规矩之外的属性，因为它不描述**本层**长什么样，而是描述**本层被上面那只嵌套抽屉推开多远**。
+它读的是**被推的那一层**（父层）自己的值，所以 `push={false}` 要写在**外层**；写在内层只决定内层将来被它自己的子抽屉推多远，对父层零作用。antd 默认 180px。
+
 ## 组件自己保证的几条
 
 - **关闭键归组件。** 它渲染 `IconButton` + `ui.drawer.close`，句子取自组件自己的文案表
   （`drawerText.ts`），**不经过**你的 `resolveText`。这是有意的：解析器遇到未知键可能返回空串，
   而空串会让这个按钮没有名字。标题仍然走你的解析器。
-- **遮罩与焦点锁定归 `modal`。** 浮层压暗页面、锁焦点、Esc 由 antd 处理；一个布尔参数都不收。
+- **遮罩与焦点锁定归 `modal`。** 浮层压暗页面、锁焦点、Esc 由 antd 处理；一个布尔参数都不收。遮罩的**颜色**不是每只抽屉自己定的：它读共享的 `--scrim`，主题把同一个 rgba 交给 antd 的 `colorBgMask`——antd 自己画的遮罩和自绘层上的遮罩是**一个值**（`tokens.test.ts` 有棘轮）。
 - **`inline` 不进焦点这套。** 打开时**不移动焦点**（读者正在页面上操作，把他拽进面板就是丢位置）、**不锁焦点**、**没有遮罩**；打开期间在文档层听 Esc，焦点在页面别处也能关；关闭后焦点留在原处。这几条按模式写死，同样不开参数。它**也不输出 `aria-modal`**：没有遮罩、不压暗页面，对读屏说「其余内容不可用」就是假的（浮层那一档仍是 `aria-modal="true"`）。
 - **不传页脚就不渲染页脚行**，不是留一个空壳占位。
 - **头部只有两档。** `header="none"` 仍然必须给 `ariaLabelKey`：没有名字的对话框，读屏只会念「对话框」。
@@ -91,3 +94,8 @@ import { Drawer } from '@platform/ui/components/drawer'
 2. **关闭**：右上角关闭键 Tab 可达，念出来是「关闭抽屉」/`Close drawer`，不是键名、也不是空。
 3. **模式**：`modal` 会压暗页面、锁焦点、Esc 可关；`inline` 没有遮罩、**打开不动焦点**、焦点在页面别处按 Esc 也能关、关掉后焦点还在原处。面板 DOM 上的 `aria-modal` 也是分档的：`inline` **没有这个属性**，`modal` 为 `"true"`。
 4. **页脚**：不传页脚的抽屉底部没有空条。
+
+## 范围：只讲平台组件
+
+`inline` 参与页面布局、不盖任何东西，`modal` 盖整个窗口。产品若要盖住**自己容器的一部分**，这个形状不在这里：
+那是产品自绘的壳，它的分档无论叫什么名字，都与上面这两档不是一回事。

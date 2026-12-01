@@ -4,8 +4,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { productText } from '../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { citationSource, DailyBriefingShareCard, SOURCE_LABELS } from './DailyBriefingShareCard'
+import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
 import { briefingChangeArrows, briefingFearGreedBuckets, briefingPaymentDirections, briefingPolicyGaugeWords } from './dailyBriefingPaymentDirections'
 
 const text = productText['en-US'].pages.intelligence.portal.dashboard.dailyBriefing
@@ -96,7 +98,8 @@ const renderWith = async (
     timeZone: 'UTC',
     // The card never owns these words; the page hands them in, so the test hands them in too.
     paymentDirectionsCompact: briefingPaymentDirections(locale),
-    policyWords: briefingPolicyGaugeWords(locale), changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale)
+    policyWords: briefingPolicyGaugeWords(locale), changeArrows: briefingChangeArrows(locale), fearGreedBuckets: briefingFearGreedBuckets(locale),
+    resolveProductText: (key: string) => resolveProductTextKey(locale, key)
   })))
   return host
 }
@@ -553,17 +556,44 @@ describe('daily brief share card in English', () => {
     expect(summary.match(/Stablecoin contraction pulls bids away\./g)).toHaveLength(1)
   })
 
-  it('marks a changed call with a chip and hides the no-change sentinel', async () => {
-    const changed = await render(withForecast())
-    const chip = changed.querySelector('[data-regime-change="true"]')
-    expect(chip?.textContent).toBe(text.conclusion.regimeChanged)
-    // What changed is on the poster now. It used to be a `title` plus an `aria-label`: the pointer
-    // got the sentence, sighted keyboard readers got a chip, and the exported image carried neither.
-    expect(chip?.getAttribute('title')).toBeNull()
-    expect(chip?.nextElementSibling?.textContent).toBe(`${text.labelSeparator}方向由持平转为偏空`)
+  it('the comparison line carries the direction only — the three numbers are gone', async () => {
+    /* 用户 2026-11-28 定：费率、稳定币、ETF 三个数从这一行删掉（流量做差没有信息量，现值正文表里有）；
+       没变写「维持 偏空」，变了才写「由 X 转为 Y」。 */
+    const base = briefing()
+    const unchanged = await render({
+      ...base,
+      comparison: {
+        previousDate: '2026-11-27', directionChanged: false, previousDirection: 'bearish',
+        fundingBtcDelta: 0.002045, stablecoinDelta: -359725574, etfBtcDelta: 63900000
+      }
+    } as never)
+    // 夹具是英文版面，所以断言英文那两句文案（中文那份在同一张文案表的 zh 段）。
+    const unchangedLine = unchanged.querySelector('.mi-brief-poster__comparison')?.textContent ?? ''
+    expect(unchangedLine).toContain('holding')
+    expect(unchangedLine).not.toContain('BTC funding')
+    expect(unchangedLine).not.toContain('Stablecoins')
+    expect(unchangedLine).not.toContain('359')
+
+    const changed = await render({
+      ...base,
+      comparison: { previousDate: '2026-11-27', directionChanged: true, previousDirection: 'range' }
+    } as never)
+    expect(changed.querySelector('.mi-brief-poster__comparison')?.textContent ?? '').toContain('Direction turned from')
+  })
+
+  it('模型写的「方向变了」一律不印：那一句只由结构化 comparison 说', async () => {
+    // 2026-11-28 那版：页头印「由偏空转为偏空」、结论又印「方向由区间转为偏空」——同一件事
+    // 两处说法，起点还不一样。现在模型那句中 `synthesis.regimeChange` 不进版面，
+    // 方向变化只在页头那行由 `comparison` 说。
+    const changed = await render(withForecast({ regimeChange: '方向由持平转为偏空' }))
+    expect(changed.querySelector('[data-regime-change="true"]')).toBeNull()
+    expect(changed.textContent ?? '').not.toContain('方向由持平转为偏空')
+    // 摘要本身还在（只删那一句，不删结论）。
+    expect(changed.querySelector('.mi-brief-poster__summary')?.textContent ?? '')
+      .toContain('Stablecoin contraction pulls bids away.')
 
     const unchanged = await render(withForecast({ regimeChange: '无重要变化' }))
-    expect(unchanged.querySelector('[data-regime-change="true"]')).toBeNull()
+    expect(unchanged.textContent ?? '').not.toContain('无重要变化')
   })
 
   it('states whether the earlier read held as one line', async () => {
@@ -910,5 +940,67 @@ describe('the two restored blocks read exactly as before', () => {
     expect(section?.textContent ?? '').toContain(text.nextImportanceUnknown.sentence)
     expect(section?.textContent ?? '').not.toContain('0 个')
     expect(section?.textContent ?? '').not.toContain('暂无')
+  })
+})
+
+describe('今天开不开市（页头那一句）', () => {
+  const withSession = (session: NonNullable<DailyBriefingDocument['session']>): DailyBriefingDocument =>
+    ({ ...briefing(), session } as DailyBriefingDocument)
+
+  it('休市那句带假日名（名字是次一档小字），并说明加密照常交易', async () => {
+    const dom = await render(withSession({ dayType: 'closed', name: 'Thanksgiving Day' }))
+    const line = dom.querySelector('[data-briefing-session="closed"]')
+    // 名字单独成槽、是 `<small>`：与主句同号同重会让读者读成两个同等重要的词（界面设计 2026-11-28）。
+    const name = line?.querySelector('[data-briefing-session-name]')!
+    expect(name.tagName).toBe('SMALL')
+    expect(name.textContent).toBe(' (Thanksgiving Day)')
+    expect(line?.textContent).toContain('US markets closed today')
+    expect(line?.textContent).toContain('crypto trades as usual')
+  })
+
+  it('没有假日名时不印空括号也没有名字槽', async () => {
+    const dom = await render(withSession({ dayType: 'closed' }))
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    expect(line.querySelector('[data-briefing-session-name]')).toBeNull()
+    expect(line.textContent).toBe('US markets closed today · crypto trades as usual')
+  })
+
+  it('半日市带交易所当地收盘时刻，延后开市不带编出来的时刻', async () => {
+    const early = await render(withSession({ dayType: 'early-close', closeLocal: '13:00' }))
+    const earlyLine = early.querySelector('[data-briefing-session="early-close"]')!
+    expect(earlyLine.textContent).toContain('US markets close early today')
+    expect(earlyLine.textContent).toContain('close 13:00 ET')
+    const late = await render(withSession({ dayType: 'late-open' }))
+    expect(late.querySelector('[data-briefing-session="late-open"]')?.textContent).toBe('US market opens late today')
+  })
+
+  it('非交易日：用「周末」这个词，并说清美股读数是哪天的收盘', async () => {
+    const dom = await render(withSession({ dayType: 'closed', weekend: true, readingsDate: '2026-11-27' }))
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    // 周末不是节日：名字槽里放的是「周末」这个词，不是编出来的节日名。
+    expect(line.querySelector('[data-briefing-session-name]')?.textContent).toBe(' (weekend)')
+    expect(line.textContent).toContain('US close is from 11-27')
+    expect(line.textContent).toContain('crypto trades as usual')
+  })
+
+  it('海报那一句与复制文本逐字相同——括号与名字一起降档', async () => {
+    const session = { dayType: 'closed' as const, weekend: true as const, readingsDate: '2026-11-27' }
+    // 中文那份最容易被读错（「周末」只有两个字），所以逐字比中文这一版。
+    const dom = await renderWith(withSession(session), zhText, 'zh-CN')
+    const line = dom.querySelector('[data-briefing-session="closed"]')!
+    // 海报上名字是次档样式槽，但**带括号**：中文周末只有两个字，靠空格断句读不通。
+    expect(line.textContent).toBe(briefingSessionLine(session, zhText.session))
+    expect(line.textContent).toBe('今日美股休市（周末） · 加密照常交易 · 美股取 11-27 收盘')
+  })
+
+  it('位置在报头之下、正文之前，且普通日子没有这一句', async () => {
+    const dom = await render(withSession({ dayType: 'closed', name: 'Thanksgiving Day' }))
+    const head = dom.querySelector('.mi-brief-poster__head')!
+    const line = dom.querySelector('[data-briefing-session]')!
+    const lede = dom.querySelector('.mi-brief-poster__lede')!
+    // 报头 → 这一句 → 正文：读者一打开就先知道今天开不开市。
+    expect(head.compareDocumentPosition(line) & 4).toBeTruthy()
+    expect(line.compareDocumentPosition(lede) & 4).toBeTruthy()
+    expect((await render(briefing())).querySelector('[data-briefing-session]')).toBeNull()
   })
 })

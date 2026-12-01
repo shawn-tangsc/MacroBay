@@ -15,6 +15,13 @@ export function createBeaOfficialReleaseJobRuntime(deps: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule' | 'enqueueDefinition'>
   profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
   refresh: { refresh: (input: { detectedAt: string; runId: string }, signal?: AbortSignal) => Promise<{ state: 'updated' | 'unchanged' | 'unavailable' }> }
+  /**
+   * 发布**落地之后**的同笔动作（用户 2026-11-25：别靠重启）。只有 `updated` 才调——
+   * `unchanged` 是「这一轮没有新东西」，再跑一遍回刷是白花请求。
+   *
+   * 吞错：这一步失败不许把已经成功的采集变成失败，下一次轮询/下一次重启会再试。
+   */
+  onLanded?: () => Promise<void>
 }>) {
   let disposed = false
   let initialized = false
@@ -27,6 +34,9 @@ export function createBeaOfficialReleaseJobRuntime(deps: Readonly<{
     try {
       const result = await deps.refresh.refresh({ detectedAt: new Date().toISOString(), runId: context.jobRunId }, controller.signal)
       if (result.state === 'unavailable') throw new Error('BEA official release refresh unavailable.')
+      if (result.state === 'updated' && deps.onLanded !== undefined) {
+        try { await deps.onLanded() } catch { /* 落地后的同步失败不许改写采集结果，下一轮再试。 */ }
+      }
     } finally { context.signal.removeEventListener('abort', abort); active.get(context.jobRunId)?.resolve(); active.delete(context.jobRunId) }
   })
   return Object.freeze({

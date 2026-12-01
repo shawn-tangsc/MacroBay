@@ -74,6 +74,8 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.calendar-event-interpretation',
   'market-intelligence.calendar-event-reminder',
   'market-intelligence.calendar-integrity-audit',
+  // 日历发布分析：发布时写待跑行、到点由一分钟扫描入队（2026-11-27 接上）。
+  'market-intelligence.calendarReleaseAnalysis',
   'market-intelligence.collect-cross-asset-index',
   'market-intelligence.collect-macro-market',
   'market-intelligence.collect-policy-path',
@@ -82,7 +84,6 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.dailyBriefing',
   'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
-  'market-intelligence.groupMarketAnalysisChange',
   'market-intelligence.normalizeRawRecords',
   'market-intelligence.parquetExport',
   'market-intelligence.purge',
@@ -99,6 +100,9 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.refreshMarketCalendar.central-bank-activities',
   'market-intelligence.refreshMarketCalendar.economic-data',
   'market-intelligence.refreshMarketCalendar.financial-events',
+  // 休市表年度拉取（R47）：注册在日历读侧装配（`wiring/calendarReadings.ts`），
+  // 启用才排期；漏登记＝这条作业第一次跑才会炸。
+  'market-intelligence.refreshNarwhalHolidays',
   'market-intelligence.refreshSentimentAggregates',
   'market-intelligence.reindex',
   'market-intelligence.replayWindow',
@@ -108,6 +112,9 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   // 分析线的收尸作业（`SWEEP_STALLED_ANALYSIS_RUNS_JOB`）：它确实在注册面上，
   // 快照没登记就会红——补上是让快照与注册面一致，不是放宽断言。
   'market-intelligence.sweepStalledAnalysisRuns',
+  // 发布落地后的一次性同步（2026-11-25）：BEA 作业 `updated` 时入队，**不进调度表**
+  // （一次性定义没有 `audience`）。不登记它，这条链路要等真机第一次发布才会被发现没接线。
+  'market-intelligence.syncLandedRelease',
   'market-intelligence.translateItems',
   'market-intelligence.verifyMarketAnalysisPredictions',
 ]

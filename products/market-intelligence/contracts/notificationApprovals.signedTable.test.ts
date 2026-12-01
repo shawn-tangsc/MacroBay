@@ -46,13 +46,25 @@ const SIGNED_TABLE: Readonly<Record<string, Readonly<{
   'market-intelligence.sentiment.alert': { levels: ['channel'], bypassQuietHours: false },
   // 非低重要性舆情：**只桌面**（2026-11-18 用户定），且不穿免打扰。
   'market-intelligence.news.item-arrived': { levels: ['desktop'], bypassQuietHours: false },
+  // 强度恰为 3 的那一档（用户 2026-12-01 拍）：**只中心**——不弹桌面、不进手机、不穿免打扰。
+  'market-intelligence.news.item-arrived-center-only': { levels: ['center'], bypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { levels: ['center', 'channel'], bypassQuietHours: false },
   // 分析没跑成（2026-11-18 产品经理签署）：**只批中心**——不进桌面、不进手机、不穿免打扰。
   'market-intelligence.analysis.failed': { levels: ['center'], bypassQuietHours: false },
   // R42（2026-11-18 产品经理签署；同日 08:07 用户「我要桌面的」后重签）：资金面读数变了。
   // 批中心 + 弹框 + 桌面，**不进手机**、不穿免打扰；中心那条留着，读者错过弹框还能回看。
   'market-intelligence.capital-flow.etf-updated': { levels: ['popup', 'desktop'], bypassQuietHours: false },
-  'market-intelligence.capital-flow.stablecoin-updated': { levels: ['popup', 'desktop'], bypassQuietHours: false }
+  'market-intelligence.capital-flow.stablecoin-updated': { levels: ['popup', 'desktop'], bypassQuietHours: false },
+  /**
+   * 市场状态两条（2026-11-30 情报模块产品经理签署，随批准文件一起落）。
+   *
+   * 腿状态**只批中心**：它说的是「我们没读到这条腿」，不是市场出了事；读者在卡上就看得见那条线
+   * 为什么暂时不判，手机档留给「出了份分析」和「要你动手」两类。换人批**中心 + 手机**：这是市场
+   * 事实变了，与 `signal.triggered` 同类；判据已限死两种交叉、同拍同对一条、日限 12。
+   * 两条都不批桌面、都不穿免打扰，也都不写 `surfaceGroup`。
+   */
+  'market-intelligence.market-state.leg-status': { levels: ['center'], bypassQuietHours: false },
+  'market-intelligence.market-state.relative-strength': { levels: ['center', 'channel'], bypassQuietHours: false }
 })
 
 type ApprovalLike = Readonly<Record<string, Readonly<{

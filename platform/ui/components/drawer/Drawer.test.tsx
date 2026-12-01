@@ -127,6 +127,63 @@ describe('Drawer 的 destroyOnHidden 透传', () => {
 })
 
 /**
+ * `push` 读的是**被推的那一层**自己的值，不是子层的：嵌套抽屉打开时 `rc-drawer` 只调
+ * `parentContext.push()`，置的是**父层**的 `pushed`，位移量取父层自己的 `pushDistance`。
+ * 所以 `push={false}` 写在父层才有用，写在子层只影响子层自己的子抽屉。
+ *
+ * 断的是真实结果——父层被不被推开——而不是「prop 有没有转发下去」：转发漏了，界面就是
+ * 「打开详情，主抽屉自己往左挪 180」，那才是这条要拦的东西。
+ */
+describe('Drawer 的 push：位移由被推的那一层自己决定', () => {
+  /** 父层放在右缘（默认），子层左置：两者用根类名区分，断言拿父层的 wrapper。 */
+  async function mountNested(outerPush?: false): Promise<void> {
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    act(() => {
+      root!.render(
+        <Drawer
+          mode="modal"
+          open
+          onClose={() => undefined}
+          size="large"
+          titleKey="ui.test.title"
+          resolveText={key}
+          {...(outerPush === undefined ? {} : { push: outerPush })}>
+          <Drawer mode="modal" open onClose={() => undefined} size="narrow" side="left" titleKey="ui.test.title" resolveText={key}>
+            <span data-probe="inner">detail</span>
+          </Drawer>
+        </Drawer>
+      )
+    })
+    // 子层挂载后在 effect 里通知父层「推一下」，父层因此重渲染一次才带上位移。
+    await act(async () => {
+      await Promise.resolve()
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+  }
+
+  const outerWrapper = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('.ant-drawer.drawer--right')?.querySelector<HTMLElement>('.ant-drawer-content-wrapper') ?? null
+
+  it('父层没写 push 时，子层一开就按 antd 默认把它推开 180px', async () => {
+    await mountNested()
+
+    expect(outerWrapper()?.style.transform).toBe('translateX(-180px)')
+  })
+
+  it('push 写在被推的父层上才生效，零位移', async () => {
+    await mountNested(false)
+
+    // `pushed && pushDistance` 里距离为 0 就不写 transform——父层原地不动。
+    expect(outerWrapper()?.style.transform ?? '').toBe('')
+    expect(document.body.querySelector('[data-probe="inner"]')).not.toBeNull()
+  })
+})
+
+/**
  * 正文类名是**挂载点**，不是第二套内距（`#44`：日历要挂 `container-type`，却只能挂在
  * `.ant-drawer-body` 这个 antd 内部类名上——antd 改一次，容器就静默消失）。
  */
@@ -223,6 +280,101 @@ describe('Drawer', () => {
     document.body.replaceChildren()
     await mount({ mode: 'inline' })
     expect(document.querySelector('.ant-drawer-mask')).toBeNull()
+  })
+
+  it('closes a modal drawer when its mask is clicked', async () => {
+    // 遮罩可关闭是浮层的基本预期，也是 antd 的默认；契约里**没有** `mask` / `maskClosable` 口子，
+    // 所以调用方关不掉它，坏了也只能靠这条用例发现（2026-11-26：真机上点遮罩不关，之前一条都没有）。
+    const onClose = vi.fn()
+    await mount({ onClose })
+    expect(passedProps.at(-1)?.maskClosable).toBe(true)
+
+    const mask = document.querySelector<HTMLElement>('.ant-drawer-mask')
+    expect(mask).not.toBeNull()
+    await act(async () => {
+      mask!.click()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes a modal drawer on Escape, through the same path antd uses', async () => {
+    const onClose = vi.fn()
+    await mount({ onClose })
+    // 键盘关闭同样没有口子：浮层必须能按 Esc 关。
+    expect(passedProps.at(-1)?.keyboard).toBe(true)
+
+    const panel = document.querySelector('.ant-drawer-content')
+    expect(panel).not.toBeNull()
+    // rc-drawer 在面板上听 `keydown` 并读 `keyCode`；happy-dom 不替我们填这个旧字段。
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(event, 'keyCode', { value: 27 })
+    await act(async () => {
+      panel!.dispatchEvent(event)
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens a modal drawer on the left when asked, with the same mask and the same close paths', async () => {
+    // 2026-11-26 架构师裁定：`side` 是几何轴、`mode` 是语义轴，两者正交。左置浮层 antd 原生支持，
+    // 平台侧没有任何规则依赖朝向右。这条钉「放开之后遮罩与关闭一条不少」。
+    const onClose = vi.fn()
+    await mount({ mode: 'modal', side: 'left', onClose })
+    expect(passedProps.at(-1)?.placement).toBe('left')
+    // 朝向同时落在我们自己的根类名上：调用方不必去写 `.ant-drawer-left` 这个内部类。
+    expect(document.querySelector('.ant-drawer')?.className).toContain('drawer--left')
+    expect(document.querySelector('.ant-drawer-left')).not.toBeNull()
+    const mask = document.querySelector<HTMLElement>('.ant-drawer-mask')
+    expect(mask).not.toBeNull()
+    await act(async () => {
+      mask!.click()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the inline contract under left: no mask, no portal, Esc still from the document', async () => {
+    const onClose = vi.fn()
+    await mount({ mode: 'inline', side: 'left', onClose })
+    expect(passedProps.at(-1)?.placement).toBe('left')
+    expect(passedProps.at(-1)?.getContainer).toBe(false)
+    expect(document.querySelector('.ant-drawer')?.className).toContain('drawer--left')
+    // 语义轴一个字节没动：流内面板仍无遮罩、仍不抢焦点，Esc 仍走文档监听。
+    expect(document.querySelector('.ant-drawer-mask')).toBeNull()
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes only the top drawer on one Escape when two modal drawers are stacked', async () => {
+    // 产品侧确实在叠（事件详情放在指标抽屉里面）。happy-dom 没有焦点陷阱，所以这条钉的是
+    // **modal 这条路径没有 document 级 Esc 监听**：一次 Esc 只落在它被派发的那一层。
+    const outerClose = vi.fn()
+    const innerClose = vi.fn()
+    const host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(
+        <Drawer mode="modal" open onClose={outerClose} size="large" titleKey="ui.test.outer" resolveText={key}>
+          <Drawer mode="modal" open onClose={innerClose} size="narrow" side="left" titleKey="ui.test.inner" resolveText={key}>
+            <span data-inner>inner</span>
+          </Drawer>
+        </Drawer>
+      )
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    const innerPanel = document.querySelector('[data-inner]')?.closest('.ant-drawer-content')
+    expect(innerPanel).not.toBeNull()
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(event, 'keyCode', { value: 27 })
+    await act(async () => {
+      innerPanel!.dispatchEvent(event)
+    })
+    expect(innerClose).toHaveBeenCalledTimes(1)
+    expect(outerClose).not.toHaveBeenCalled()
   })
 
   it('does not claim aria-modal on an inline panel, and keeps it on the modal one', async () => {
@@ -354,23 +506,23 @@ describe('Drawer', () => {
     expect(document.querySelector('.drawer__sr-only')?.textContent).toBe('ui.test.aria')
   })
 
-  it('rejects a side on a modal and a titleExtra on a headless drawer', () => {
-    // 这两条只是留档：`@ts-expect-error` 在 platform 的测试里不参与 `tsc`（§15），
-    // 真正的证据是消费方调用点的 typecheck 变红。留在这里是为了说明「为什么这么分」。
-    // @ts-expect-error 浮层一律右置，`side` 只活在 inline 分支。
-    const sideOnModal: DrawerProps = { open: true, onClose: () => undefined, size: 'narrow', mode: 'modal', titleKey: 'k', side: 'left', resolveText: key, children: null }
+  it('rejects a titleExtra on a headless drawer', () => {
+    // 留档用：`@ts-expect-error` 在 platform 的测试里不参与 `tsc`（§15），真正的证据是
+    // 调用点的 typecheck 变红。`side` 对 modal 的判据搬去了 `DrawerShape.test.ts`（`.ts` 才会真被检查）。
     // @ts-expect-error 无头抽屉没有标题行，`titleExtra` 无处可放。
     const extraOnHeadless: DrawerProps = { open: true, onClose: () => undefined, size: 'narrow', mode: 'modal', header: 'none', ariaLabelKey: 'ui.test.aria', titleExtra: null, resolveText: key, children: null }
 
-    expect(sideOnModal).toBeDefined()
     expect(extraOnHeadless).toBeDefined()
   })
 
-  it('takes no width, style, styles, mask, placement or closable escape hatch', () => {
+  it('takes no width, style, styles, mask or closable escape hatch', () => {
     // 契约 §3：这些口子扫到即红，不靠 `@ts-expect-error`（那在测试文件里不跑）。
-    for (const escape of ['width', 'style', 'styles', 'mask', 'closable', 'placement', 'getContainer']) {
+    for (const escape of ['width', 'style', 'styles', 'mask', 'closable', 'getContainer']) {
       expect(source).not.toMatch(new RegExp(`${escape}\\s*[:=]\\s*\\{?\\s*(string|number|boolean|React)`))
     }
+    // `placement` 不再扫字符串：它现在**由 `side` 一处推导**，扫描只会误伤这一行；真正的守卫是
+    // `DrawerShape.test.ts` 里「`keyof DrawerProps` 不含 placement」的编译期判据。
+    expect(source).toMatch(/placement=\{props\.side \?\? 'right'\}/)
     // 我们自己的样式里不许给抽屉整体定宽（`.drawer__sr-only` 的 1px 是读屏隐藏用的）。
     expect(css).not.toMatch(/\.drawer(?:__panel)?\s*(?:,|\{)[^}]*\bwidth\s*:/)
   })

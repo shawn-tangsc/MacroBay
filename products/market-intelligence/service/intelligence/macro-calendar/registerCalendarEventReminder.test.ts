@@ -4,6 +4,7 @@ import { DEFAULT_CALENDAR_REMINDER_SETTINGS } from '../../../contracts/calendarE
 import type { MarketCalendarEvent, MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { CalendarEventReminderDeps } from './calendarEventReminderJob'
 import { landedFilterReader, registerCalendarEventReminder } from './registerCalendarEventReminder'
+import { selectCalendarReminderCandidates } from './calendarEventReminderScan'
 
 /** 捕获作业拿到的依赖，用来证明「测试样例与真实提醒读的是同一个函数」。 */
 const captured = vi.hoisted(() => ({ deps: undefined as CalendarEventReminderDeps | undefined }))
@@ -109,9 +110,9 @@ describe('registerCalendarEventReminder wiring', () => {
     })
 
     expect(wiring.readEvents()).toEqual([
-      { eventKey: 'stable-observation', title: '非农就业人数', scheduledAt: '2026-11-06T13:30:00.000Z', importance: 'high' },
+      { eventKey: 'stable-observation', title: '非农就业人数', scheduledAt: '2026-11-06T13:30:00.000Z', importance: 'high', instantKind: 'start' },
       // 没有稳定身份时退回 `eventKey`，与作业里的取法一致。
-      { eventKey: 'other-hmac', title: 'CPI', scheduledAt: '2026-12-10T13:30:00.000Z', importance: 'high' }
+      { eventKey: 'other-hmac', title: 'CPI', scheduledAt: '2026-12-10T13:30:00.000Z', importance: 'high', instantKind: 'start' }
     ])
     expect(asked).toEqual(['2026-11', '2026-12'])
   })
@@ -142,5 +143,70 @@ describe('registerCalendarEventReminder wiring', () => {
         : { state: 'unavailable', failureCode: 'query-unavailable' }
     )
     expect(wiring.readEvents()).toHaveLength(1)
+  })
+})
+
+describe('结算时刻不进「开始前提醒」（R46 §8）', () => {
+  const expiresAt = '2026-11-27T08:00:00.000Z'
+  const wiring = () => wiringWith(() => page('2026-11', [marketEvent({
+    eventKey: 'hmac-options', observationKey: undefined, title: 'BTC/ETH 期权月度到期',
+    eventType: 'financial-event', eventNameKey: 'evt.options-expiry', scheduledAt: expiresAt
+  })]))
+
+  it('marks the expiry as a settlement instant, so the scan skips it with its own reason', () => {
+    const events = wiring().readEvents()
+    expect(events).toEqual([{
+      eventKey: 'hmac-options', title: 'BTC/ETH 期权月度到期', scheduledAt: expiresAt,
+      importance: 'high', instantKind: 'settle'
+    }])
+    // 到期前 20 分钟：普通高重要性事件此时会进候选；结算时刻不进，并记 settlement-instant。
+    const selection = selectCalendarReminderCandidates({ events, settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true }, now: '2026-11-27T07:40:00.000Z' })
+    expect(selection.candidates).toEqual([])
+    expect(selection.skipped['settlement-instant']).toBe(1)
+  })
+})
+
+describe('settlement instants are not "about to start" (R46 §8)', () => {
+  const expiry = (patch: Partial<MarketCalendarEvent> = {}) => marketEvent({
+    eventKey: 'hmac-options-expiry',
+    observationKey: undefined,
+    title: 'BTC/ETH 期权月度到期',
+    countryCode: 'GLB',
+    eventType: 'financial-event',
+    eventNameKey: 'evt.options-expiry',
+    scheduledAt: '2026-11-27T08:00:00.000Z',
+    source: 'deribit-options',
+    sourceFeedId: 'deribit-options',
+    ...patch
+  })
+
+  it('marks the event as a settlement, and the scan skips it before the importance check', () => {
+    const wiring = wiringWith((query) => query.month === '2026-11' ? page('2026-11', [expiry()]) : page('2026-12', []))
+    const [event] = wiring.readEvents()
+    expect(event?.instantKind).toBe('settle')
+    const selection = selectCalendarReminderCandidates({
+      events: wiring.readEvents(),
+      // 默认只勾 high，而这条的档也是 high：跳过的原因只能是结算时刻，不是「档没勾」。
+      settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true },
+      now: '2026-11-27T07:30:00.000Z'
+    })
+    expect(selection.candidates).toEqual([])
+    expect(selection.skipped['settlement-instant']).toBe(1)
+    expect(selection.skipped['importance-not-selected']).toBeUndefined()
+  })
+
+  it('still reminds an ordinary event at the same moment', () => {
+    const ordinary = marketEvent({
+      eventKey: 'hmac-cpi', eventNameKey: 'US.CPI.RELEASE.2026-M11',
+      scheduledAt: '2026-11-27T08:00:00.000Z'
+    })
+    const wiring = wiringWith((query) => query.month === '2026-11' ? page('2026-11', [ordinary]) : page('2026-12', []))
+    const selection = selectCalendarReminderCandidates({
+      events: wiring.readEvents(),
+      settings: { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true },
+      now: '2026-11-27T07:30:00.000Z'
+    })
+    expect(selection.candidates).toHaveLength(1)
+    expect(wiring.readEvents()[0]?.instantKind).toBe('start')
   })
 })

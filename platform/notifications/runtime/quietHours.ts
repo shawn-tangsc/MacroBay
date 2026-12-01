@@ -20,7 +20,14 @@ export type QuietHoursVerdict = 'inside' | 'outside' | 'unknown'
  * 两处各判的后果是「一处放过手机、另一处筛掉桌面，回执却说桌面没到」——那是假事实。
  * `bypassed` 只给「读者亲手点的诊断 + 已批穿透 + 测试命名空间」这一种情况。
  */
-export type QuietHoursDecision = Readonly<{ inside: boolean; bypassed: boolean }>
+export type QuietHoursDecision = Readonly<{
+  inside: boolean
+  bypassed: boolean
+  /** 穿透资格：只在 `bypassed` 为真时出现；审计与「夜间穿透日报」从记录聚合，不另开表。 */
+  qualification?: 'diagnostic' | 'critical-fact'
+  /** 本该穿、但类级额度用完：`bypassed` 为 false，中心那条照留。 */
+  suppressedReason?: 'bypass-budget-exhausted'
+}>
 
 export function quietHoursVerdict(
   quietHours: NonNullable<NotificationRuntimeSettings['quietHours']>,

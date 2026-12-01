@@ -1,4 +1,5 @@
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
+import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
@@ -8,6 +9,8 @@ import { macroCalendarEventContextFromReads } from '../public-query/macroCalenda
 import { isMarketAnalysisCalendarEventContextInput, isMarketAnalysisSettingsPatchInput, type MarketAnalysisCalendarEventContextInput } from '../../../contracts/marketAnalysisIpcContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { createAnalysisFollowUpSession, type AnalysisSessionDependencies } from '../analysis/analysisFollowUpSession'
+import { analysisRunSessionPolicy } from '../analysis/analysisRunSession'
+import { readAnalysisRunRawOutput } from '../analysis/analysisRunRawOutput'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 
 const PRODUCT_ID = 'market-intelligence'
@@ -19,7 +22,11 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   /** The two calendar month queries, so a selected event's context can be read on demand. */
   calendar: MacroCalendarEventContextQuerySources = {},
   sessions: AnalysisSessionDependencies & {
+    /** 按 (agentId, runId) 窄查这条运行的会话（与建会话同一个幂等键）；只读。 */
+    findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<{ id: string } | null>
     requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+    /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
+    requestGroupCorrection?: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */
     readNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationReadResult>
     /** 写：按这条新闻发起一次解读（R37 §1.1）。 */
@@ -40,6 +47,16 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry, (payload) => service.getTimelineEntry(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRun, (payload) => service.getAnalysisRun(requiredId(payload, 'id')))
+  // 失败详情两条只读读口（用户 2026-11-30）：读者要回答「为什么失败」，除具名原因外还要能打开那次会话、
+  // 看模型回了什么。两条都只读、都按 runId；没有留存不是错误，回空视图而不是抛错。
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunIo, (payload) =>
+    readAnalysisRunRawOutput(repository.analysisIo?.readByRunId(requiredId(payload, 'id')) ?? []))
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getAnalysisRunSession, async (payload) => {
+    const runId = requiredId(payload, 'id')
+    if (!sessions.findAgentSessionByAutomationRef) return { sessionId: null }
+    const found = await sessions.findAgentSessionByAutomationRef(analysisRunSessionPolicy.agentId, runId)
+    return { sessionId: found?.id ?? null }
+  })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSummary, (payload) => service.getSummary(requiredId(payload, 'id')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listPredictions, (payload) => service.listPredictions(requiredId(payload, 'summaryId')))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getWorkspaceBinding, (payload) => {
@@ -55,11 +72,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     macroCalendarEventContextFromReads(macroCalendarEventContextReaders(calendar), asCalendarEventContextInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getLatestAttempt, () => {
     // 只认市场线的最近一次运行（R39 §5.3）：否则一条新闻解读会冒充「最近一次尝试」。
+    // 投影在 `latestAttemptView` 一处（键集与客户端同一份，由守卫钉住）。
     const run = repository.records.latestAttempt({ analysisKind: 'market' })
     if (!run) return null
-    const knownCode = Object.values(MARKET_ANALYSIS_ERROR_CODES).find(code => code === run.failureCode)
-    return { id: run.id, status: run.status, failureCode: run.failureCode ? knownCode ?? 'analysis-provider-error' : null,
-      queuedAt: run.queuedAt, evidenceCount: repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0 }
+    return latestAttemptView(run, repository.getSnapshot(run.snapshotId)?.evidenceRefs.length ?? 0)
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getSettings, async () => {
     if (!sessions.getAnalysisSettings) throw new Error('analysis-settings-unavailable')
@@ -84,11 +100,28 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
       // 仍走这一个入口——不是新 IPC，也不在旧记录上覆盖。
       if (typeof eventGroupId !== 'string' || !eventGroupId || retryRunId !== undefined || mode !== undefined) throw new Error('analysis-invalid-request')
       const group = repository.getEventGroup(eventGroupId)
-      const itemId = group?.eventRefs[0]
-      if (!itemId) throw new Error('analysis-not-eligible')
+      if (!group) throw new Error('analysis-event-group-not-found')
+      const itemId = group.eventRefs[0]
+      // 组里没有条目也允许重跑：模块信号与定时盘口建的组 `eventRefs` 本来就是空的（信号不是条目，
+      // 当初特意没塞假 itemId）。这一类正是「点了必然被拒」的那类——按组冻结新快照才是它要的动作。
+      if (itemId === undefined) {
+        if (!sessions.requestGroupCorrection) throw new Error('analysis-initial-request-unavailable')
+        return sessions.requestGroupCorrection(eventGroupId)
+      }
       return sessions.requestInitialAnalysis(itemId, undefined, 'refresh', 'manual')
     }
-    return sessions.requestInitialAnalysis(undefined, retryRunId, (mode ?? 'initial') as 'initial' | 'refresh', 'manual')
+    if (mode !== 'refresh') return sessions.requestInitialAnalysis(undefined, retryRunId, 'initial', 'manual')
+    // 顶层「立即分析」：读者要的是「按现在的数据再出一份」，与有没有新情报无关。
+    // 原来这条走条目入口，周末没有合格情报就抛 `analysis-not-eligible`，按钮永远失败；
+    // 现在退回「最近一次已发布结论那一组」，按组冻结新快照（新记录、旧记录保留）。
+    try {
+      return await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual')
+    } catch (error) {
+      if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
+      const newest = repository.listTimeline({ limit: 1 }).items[0]
+      if (!newest || !sessions.requestGroupCorrection) throw error
+      return sessions.requestGroupCorrection(newest.eventGroupId)
+    }
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.readNewsInterpretation, async (payload) => {
     // 每条命令自己的载荷校验：不认识的形状一律边界错误，不做兼容读取器。
@@ -147,19 +180,21 @@ function asFollowUpInput(payload: unknown): { eventGroupId: string; analysisRunI
 }
 
 /**
- * 按条「AI 解读」的两条命令接到哪个运行时方法上（R37）。
+ * 手动入口的三条命令接到哪个运行时方法上：按条「AI 解读」两条（R37），加上按组重跑一条。
  *
- * 与 IPC 注册放在一处：注册的会话契约变了，这里跟着变；装配文件只交一次。两条一起给，免得接了
- * 一条忘了另一条。
+ * 与 IPC 注册放在一处：注册的会话契约变了，这里跟着变；装配文件只交一次。三条一起给，免得接了
+ * 一条忘了另一条——按条解读跑得通、按组重跑却忘了接，就是读者点了没反应。
  */
-type NewsInterpretationSessions = Readonly<{
+type AnalysisManualSessions = Readonly<{
   readNewsInterpretation: (itemId: string) => Promise<NewsInterpretationReadResult>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
+  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
 }>
 
-export function newsInterpretationWiring(runtime: NewsInterpretationSessions): NewsInterpretationSessions {
+export function analysisManualEntryWiring(runtime: AnalysisManualSessions): AnalysisManualSessions {
   return {
     readNewsInterpretation: itemId => runtime.readNewsInterpretation(itemId),
-    requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId)
+    requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId),
+    requestGroupCorrection: eventGroupId => runtime.requestGroupCorrection(eventGroupId)
   }
 }

@@ -46,10 +46,11 @@ const PRICE_IDS: ReadonlySet<string> = new Set(['btc', 'eth'])
 /** Funding lives in the leverage block; printing it here too is the duplicate that started this. */
 const LEVERAGE_ONLY_FUND_IDS: ReadonlySet<string> = new Set(['funding-btc', 'funding-eth'])
 /**
- * The real yield is not one of the six readings the line shows. It appears in the watch list as a
- * sentence; the line carries the nominal yield only, which is what the approved layout draws.
+ * 利率那三格（用户 2026-11-28 定）：10Y、实际 10Y、通胀补偿同一行，形态与「纳指·美元·黄金」
+ * 完全一致。实际 10Y 以前被整行排除、只作观察句；现在它与通胀补偿成对出现（缺一个两个都不出，
+ * 由构建器保证），所以这里不再排除任何 id——排除表本身删掉，免得下一个人以为「这里还有一个
+ * 该被藏起来的读数」。
  */
-const READINGS_EXCLUDED: ReadonlySet<string> = new Set(['us10y-real'])
 
 export function briefingDataGroups(document: DailyBriefingDocument): BriefingDataGroups {
   const market = document.data.market.filter((row) => row.visibility !== 'hidden')
@@ -60,7 +61,7 @@ export function briefingDataGroups(document: DailyBriefingDocument): BriefingDat
     // Order is fixed, never by whether a row moved today: a reader who has seen it once should not
     // have to search for the same cell the next morning.
     readings: Object.freeze([
-      ...market.filter((row) => !PRICE_IDS.has(row.id) && !READINGS_EXCLUDED.has(row.id)),
+      ...market.filter((row) => !PRICE_IDS.has(row.id)),
       ...sentiment
     ]),
     funds: Object.freeze([

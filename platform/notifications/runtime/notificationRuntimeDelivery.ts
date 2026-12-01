@@ -256,7 +256,9 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
     /** 这次提交声明的信号严重度：首次推送成功时记进 `delivery.push.highestSeverity`。 */
     signalSeverity?: NotificationSignalSeverity,
     /** 规划器算好的免打扰决定：路由拿它，不再自己重算（同一决定两处共用）。 */
-    quietHours?: { inside: boolean; bypassed: boolean }
+    quietHours?: { inside: boolean; bypassed: boolean },
+    /** 平台判定这次不推手机（额度用完）：照写中心，但手机这一档不试、原因留下。 */
+    pushSuppression?: { reason: string; at: string }
   ): Promise<{
     record: NotificationRecord
     pushBackoff: Readonly<Record<string, NotificationPushBackoff>>
@@ -288,9 +290,11 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
       }
     }
 
-    const pushOutcome = delivery.push?.state === 'queued'
-      ? await attemptPush(record, delivery, settings, pushBackoff, content, signalSeverity)
-      : undefined
+    const pushOutcome = delivery.push?.state !== 'queued'
+      ? undefined
+      : pushSuppression !== undefined
+        ? (delivery.push = { ...delivery.push, state: 'queued', reason: pushSuppression.reason, at: pushSuppression.at }, undefined)
+        : await attemptPush(record, delivery, settings, pushBackoff, content, signalSeverity)
     const deliveryChanged = JSON.stringify(delivery) !== JSON.stringify(record.delivery)
     return {
       record: deliveryChanged ? { ...record, delivery } : record,

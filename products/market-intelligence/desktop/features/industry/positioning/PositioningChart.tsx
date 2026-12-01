@@ -17,6 +17,8 @@ import {
 import { axisTicks } from './positioningAxisTicks'
 import {
   MARKER_CHIP,
+  MINIMUM_MARKER_ROWS,
+  maximumMarkerRows,
   POSITIONING_CHART_FALLBACK,
   layoutLiquidationMarks,
   positioningChartGeometry,
@@ -52,10 +54,11 @@ function useChartBox(): readonly [React.RefObject<HTMLDivElement | null>, Readon
 }
 
 /** 量到就用实测像素，量不到用兜底比例——两条路都是像素坐标，只是数不同。 */
-function geometryOf(box: Readonly<{ width: number; height: number }>): PositioningChartGeometry {
+function geometryOf(box: Readonly<{ width: number; height: number }>, markerRows = MINIMUM_MARKER_ROWS): PositioningChartGeometry {
   return positioningChartGeometry(
     box.width > 0 ? box.width : POSITIONING_CHART_FALLBACK.width,
-    box.height > 0 ? box.height : POSITIONING_CHART_FALLBACK.height
+    box.height > 0 ? box.height : POSITIONING_CHART_FALLBACK.height,
+    markerRows
   )
 }
 
@@ -239,8 +242,8 @@ export function PositioningChart({ positioning, funding, text, geometry, marks, 
         })}
         {/* 一枚牌一组：线、点、牌在同一个组里，悬停/聚焦/点哪个都出同一份浮层。
             牌只说自己那个市场那个方向，颜色也由它定（`data-hint-direction` → `currentColor`）。
-            **不存在只画线的命中**——每条线都在某个带牌的组里；两排都放不下的命中连牌带线一起不画，
-            数量由下面那句「图上还有 N 次」统一记账。 */}
+            **不存在只画线的命中**——每条线都在某个带牌的组里；排数随数据长（`layoutLiquidationMarks`），
+            只有长到容器允许的上限还排不下时才连牌带线一起不画，数量由下面那句「图上还有 N 次」记账。 */}
         {marks.chips.map(chip => (
           <Tooltip key={chip.key} dataText={chip.summary} resolveText={resolveProductKey}>
             <g className="mi-positioning-panel__hint" data-hint={chip.asset} data-hint-direction={chip.direction}
@@ -307,8 +310,12 @@ export function PositioningChartBody({ positioning, funding, text, fundingNote }
   fundingNote: string
 }>): React.ReactElement {
   const [ref, box] = useChartBox()
-  const geometry = useMemo(() => geometryOf(box), [box.width, box.height])
-  const marks = useMemo(() => layoutLiquidationMarks(positioning, text, geometry), [positioning, text, geometry])
+  // 牌带排数由数据决定：先用「最少两排」的几何排一遍牌，排出来要几排，再按几排算最终几何。
+  // 牌心与 clamp 只吃 left/right（横向），换排数不移动任何一枚牌，所以这一遍算出来的牌仍然成立。
+  const baseGeometry = useMemo(() => geometryOf(box), [box.width, box.height])
+  const rowCap = useMemo(() => maximumMarkerRows(box.height > 0 ? box.height : POSITIONING_CHART_FALLBACK.height), [box.height])
+  const marks = useMemo(() => layoutLiquidationMarks(positioning, text, baseGeometry, rowCap), [positioning, text, baseGeometry, rowCap])
+  const geometry = marks.rows === MINIMUM_MARKER_ROWS ? baseGeometry : geometryOf(box, marks.rows)
   const undrawn = positioning.hiddenHits + marks.hidden
   return (
     <>

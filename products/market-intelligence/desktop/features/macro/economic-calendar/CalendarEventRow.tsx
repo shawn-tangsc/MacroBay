@@ -3,7 +3,9 @@ import { Tooltip } from '@platform/ui/components/tooltip'
 import type { MarketCalendarEvent, MarketCalendarSource } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { EconomicCalendarText } from './economicCalendarText'
-import { calendarItemType, isHighImportanceCalendarItem, type CalendarDayItem } from './economicCalendarDayModel'
+import { isMarketStructureEvent } from '../../../../service/intelligence/macro-calendar/marketStructureWrite'
+import { optionsExpirySchedulePolicy } from '../../../../service/intelligence/macro-calendar/options-expiry/optionsExpirySchedule'
+import { calendarItemType, isHighImportanceCalendarItem, type CalendarEventItem } from './economicCalendarDayModel'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
 import { calendarEventStatus } from './calendarEventStatusModel'
 import { calendarCountryLabel } from './calendarCountryLabel'
@@ -24,12 +26,12 @@ const calendarKindGlyphs: Record<MarketCalendarEvent['eventType'], LucideIcon> =
 }
 
 export function CalendarEventRow({ item, text, statusNow, onSelect, marketSources = [], selected = false, missingValueLabel, repeatCountLabel }: {
-  item: CalendarDayItem; text: EconomicCalendarText; statusNow: string
+  item: CalendarEventItem; text: EconomicCalendarText; statusNow: string
   /**
    * `undefined` = 这一行**没有动作**：渲染成非交互的行，不画按钮、不可聚焦、没有悬停指针。
    * 用它比传一个 `() => undefined` 好——后者长得像能点，点了什么也不发生（假控件）。
    */
-  onSelect?: (item: CalendarDayItem) => void
+  onSelect?: (item: CalendarEventItem) => void
   /** Source-level state for this page. Only the market route can carry a storage-limit verdict. */
   marketSources?: readonly MarketCalendarSource[]; selected?: boolean
   /**
@@ -85,7 +87,22 @@ export function CalendarEventRow({ item, text, statusNow, onSelect, marketSource
   const importanceNote = important ? ` · ${text.details.importance} ${text.importance.high}` : ''
   // 「已发布却没值」：时刻已过、来源没给实际值，且这是**指标**行。事件型永远不加。
   const missingValue = missingValueLabel !== undefined && status === 'awaiting-data' && kind === 'economic-indicator'
-  const description = `${time} ${kind === undefined ? '' : `${text.market.kinds[kind]} `}${country ? `${country} ` : ''}${title}${missingValue ? ` · ${missingValueLabel}` : ''} · ${text.eventStatus[status]}${importanceNote}`
+  /**
+   * 「市场 · 未验证」只标**没有经过官方口径核对**的行（界面设计 2026-11-27，Chief 批）。
+   * 判据是数据自带的 `coverage`，不是日期、不是重要性、不是源名：市场观测行在没有对应标准行时
+   * 就落这一档；有标准行的行由投影升成 `available`，自然不带。
+   *
+   * 行上只放一处、不重复进详情；但必须进 `description`——读屏用户看不见图上的小字，
+   * 「这个数没有核过」是他判断能不能用的信息。
+   */
+  /**
+   * **规则日程（四巫日、指数调整）与规则生成的期权到期都不是市场观测**（Chief 2026-12-01）：
+   * 它们是我们按规则算出的日期，标「市场 · 未验证」等于把自家规则冒充成未核对的数据商行。
+   * 这一档只留给真正的观测行。
+   */
+  const unverified = item.event.coverage === 'observed-unverified'
+    && !isMarketStructureEvent(item.event) && item.event.eventNameKey !== optionsExpirySchedulePolicy.eventKey
+  const description = `${time} ${kind === undefined ? '' : `${text.market.kinds[kind]} `}${country ? `${country} ` : ''}${title}${unverified ? ` · ${text.market.owner}` : ''}${missingValue ? ` · ${missingValueLabel}` : ''} · ${text.eventStatus[status]}${importanceNote}`
   // The description is runtime data (time, title, status), not a sentence from the text table, so it
   // goes through `dataText`. The hint is the same line on hover and on focus; the accessible name is
   // that same line — it used to repeat the time, because the template added it a second time.
@@ -108,23 +125,26 @@ export function CalendarEventRow({ item, text, statusNow, onSelect, marketSource
   return <Tooltip dataText={description} resolveText={resolveText}>
     {onSelect === undefined
       ? <div {...shared}>
-        <RowContent time={time} kind={kind} important={important} country={country} countryFull={countryFull} title={titleText} KindGlyph={KindGlyph} repeatLabel={repeatLabel} releaseCount={releaseCount} kindLabel={kindLabel} />
+        <RowContent time={time} kind={kind} important={important} country={country} countryFull={countryFull} title={titleText} KindGlyph={KindGlyph} repeatLabel={repeatLabel} releaseCount={releaseCount} kindLabel={kindLabel} unverified={unverified} unverifiedLabel={text.market.owner} />
       </div>
       : <button {...shared} data-event-key={item.source === 'official' ? item.event.eventKey : undefined}
         type="button" aria-label={description} aria-pressed={selected} onClick={() => onSelect(item)}>
-        <RowContent time={time} kind={kind} important={important} country={country} countryFull={countryFull} title={titleText} KindGlyph={KindGlyph} repeatLabel={repeatLabel} releaseCount={releaseCount} kindLabel={kindLabel} />
+        <RowContent time={time} kind={kind} important={important} country={country} countryFull={countryFull} title={titleText} KindGlyph={KindGlyph} repeatLabel={repeatLabel} releaseCount={releaseCount} kindLabel={kindLabel} unverified={unverified} unverifiedLabel={text.market.owner} />
       </button>}
   </Tooltip>
 }
 
 /** 行内内容：按钮态与非交互态必须一模一样，所以只有一份。 */
-function RowContent({ time, kind, important, country, countryFull, title, KindGlyph, repeatLabel, releaseCount, kindLabel }: {
+function RowContent({ time, kind, important, country, countryFull, title, KindGlyph, repeatLabel, releaseCount, kindLabel,
+  unverified = false, unverifiedLabel = '' }: {
   time: string; kind: MarketCalendarEvent['eventType'] | undefined; important: boolean
   country: string | undefined
   /** 完整国名（给 title / aria-label）：没有国家时是 undefined，两个属性都不写。 */
   countryFull: string | undefined
   title: string; KindGlyph: LucideIcon | null
   repeatLabel: string | undefined; releaseCount: number | undefined; kindLabel: string
+  /** 这一行没有经过官方口径核对（市场观测行）：行尾标一句，读屏名里也念出来。 */
+  unverified?: boolean; unverifiedLabel?: string
 }) {
   return <>
       <span className="mi-economic-calendar__event-time">{time}</span>
@@ -146,6 +166,7 @@ function RowContent({ time, kind, important, country, countryFull, title, KindGl
         {important ? <span aria-hidden="true" className="mi-economic-calendar__event-marker" data-importance-marker="high" /> : null}
         {title}
         {repeatLabel === undefined ? null : <em className="mi-economic-calendar__event-repeat" data-release-count={releaseCount}>{repeatLabel}</em>}
+        {unverified ? <em className="mi-economic-calendar__event-unverified" data-source-unverified>{unverifiedLabel}</em> : null}
       </span>
       {/* 类别文字在**行尾右侧**：小字、次级色，靠栅格最后那一列对齐——不占行高、只加宽。 */}
       <em className="mi-economic-calendar__event-kindname" data-calendar-kind-label>{kindLabel}</em>

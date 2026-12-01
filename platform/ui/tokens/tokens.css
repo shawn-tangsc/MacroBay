@@ -38,6 +38,16 @@
    * chips outline instead of fill.
    */
   --info: #6ea0dd;
+  /*
+   * `--info-mark`: a **non-text** informational mark (today: the options-expiry blue line on the
+   * month cell's top edge). Not `--info` — that one means direction (below expectation); this one
+   * carries no verdict, it only marks a channel. Never text, never a filled background behind text.
+   * Both values are measured against the three fills that cell can have (`--surface`, accent 6%,
+   * accent 12%): 5.61 / 4.87 / 4.09 dark, 4.84 / 4.48 / 4.13 light — all above the 3:1 graphic
+   * floor. `tokens.test.ts` holds the ratchet; dark fails when moved darker toward the fill,
+   * light when moved lighter.
+   */
+  --info-mark: #4c8dff;
 
   /*
    * Metric type scale: readings only (a single number or a very short label),
@@ -103,6 +113,31 @@
    */
   --surface-raised: #333b48; /* container --surface-soft #222832 → 1.31 */
 
+  /*
+   * `--scrim`: the colour of a dimming layer drawn in front of the page.
+   *
+   * It exists because a layer we draw ourselves needs the same value antd paints its own masks
+   * with. Before this there were two numbers — `rgba(0, 0, 0, 0.45)` baked into antd and
+   * `rgb(0 0 0 / 58%)` written twice inside one product — and no source for the next layer.
+   *
+   * **Colour only.** Position, inset, `z-index` and whatever a click on the layer does stay with
+   * the layer itself: the layers that consume this token are all click-to-close, but they arrive
+   * at different geometry — one is sized to the pane and stacks inside it, one covers the window —
+   * so a component would have to take all of that back as props, the escape hatch this library
+   * refuses. (An earlier draft of this note said one layer "is not clickable"; the product added
+   * click-to-close to it, which is exactly the kind of fact that must not live in a colour comment.)
+   *
+   * 45% is antd's shipped mask (`colorBgMask`) and the value the user has already seen on every
+   * modal and drawer, so no surface changes because a token was introduced. `tokens.test.ts`
+   * holds the ratchet that this and `colorBgMask` are the same rgba — one value, not two.
+   *
+   * Both theme blocks state the same number on purpose: measured, a black mask dims the page by
+   * 1.04–1.05 in the dark theme at any alpha between 45% and 65%, so a separate dark value would
+   * buy a second source and no visible difference. What is visible there is the text behind the
+   * mask getting darker, and one number covers that.
+   */
+  --scrim: rgb(0 0 0 / 45%);
+
   /* Legacy aliases kept so existing rules resolve; they add no new colour. */
   --text-primary: var(--text-strong);
   --panel: var(--surface);
@@ -136,6 +171,8 @@
   --caution: #a2691a;
   /* `--info`: cool = direction, never quality (see the dark block for the full note). */
   --info: #3e77b8;
+  /* `--info-mark`: mark-only token, same meaning and same three-fill ratchet as the dark block. */
+  --info-mark: #2a6fd6;
 
   /*
    * Light has no room above white: #ffffff against the container #eef1f4 is 1.13, the physical
@@ -144,6 +181,12 @@
    * pressed in, which is the direction this token exists to avoid.
    */
   --surface-raised: #ffffff; /* container --surface-soft #eef1f4 → 1.13, shadow carries the rest */
+
+  /* `--scrim`: same number as the dark block — the mask is one value in both themes, and the dark
+   * block carries the reasons (45% is antd's shipped `colorBgMask`; the ratchet lives in
+   * `tokens.test.ts`). Light still gets its own line because a token that lives in only one block
+   * is not a token (see the header). */
+  --scrim: rgb(0 0 0 / 45%);
 
   --font-metric-sm: 24px;
   --font-metric-md: 30px;

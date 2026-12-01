@@ -1,4 +1,4 @@
-import { computeEtfCumulativeFlow, etfFlowPolicy, etfOutflowOutletPolicy, isEtfOutflowOutletOpen, type EtfOutflowOutletSwitch } from '../../../../contracts/etfFlows'
+import { etfFlowSignalOutletPolicy, isEtfFlowSignalOutletOpen, type EtfFlowSignalOutletSwitch } from '../../../../contracts/etfFlows'
 import type { ModuleSignal, SignalSeverity } from '../../../../contracts/moduleSignal'
 import type { ModuleSignalRead, ModuleSignalReadFailureCode } from '../../../../contracts/moduleSignalRead'
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
@@ -7,34 +7,24 @@ import {
   capitalConditionsDailyFlowPolicy,
   capitalConditionsSnapshotPolicy,
   isCanonicalCapitalConditionsSnapshotTime,
-  isValidCapitalConditionsDailyFlows,
-  isVisibleEtfPublicSnapshot,
-  type EtfPublicAssetSnapshot
+  isValidCapitalConditionsDailyFlows
 } from '../../../../contracts/intelligenceQueryContracts'
 import { previousFlowDate, recentFlowDates, type FlowChartRow } from './capitalFlowRows'
-
-export const dashboardCapitalConditionsPresentationPolicy = {
-  usd: {
-    maximumFractionDigits: 1,
-    compactUnits: [
-      { suffix: 'B', threshold: 1_000_000_000 },
-      { suffix: 'M', threshold: 1_000_000 },
-      { suffix: 'K', threshold: 1_000 }
-    ]
-  },
-  percent: { fractionDigits: 2, includePositiveSign: true },
-  etfState: 'unavailable',
-  flowChart: {
-    defaultVisibleRows: 7,
-    maximumMagnitudePercent: 100,
-    minimumVisibleMagnitudePercent: 2,
-    series: ['funds', 'btc', 'eth'],
-    directions: { inflow: 'inflow', outflow: 'outflow', zero: 'zero' }
-  }
-} as const
+import { projectEtf } from './capitalEtfReading'
+import {
+  dashboardCapitalConditionsPresentationPolicy,
+  formatMultiple,
+  formatPercent,
+  formatUsd,
+  isDisplayNumber,
+  isExactRecord,
+  isRecordWithAllowedKeys
+} from './capitalConditionsPresentation'
+import { STABLECOIN_WINDOWS } from './capitalStablecoinSeries'
 
 type DashboardEtfFlowRow = { tradingDate: string; netFlowUsd: number; direction: 'inflow' | 'outflow' | 'zero'; magnitudePercent: number }
-export type DashboardEtfCumulativeWindow = { windowDays: number; coveredDays: number; netFlowUsd: string; complete: boolean }
+/** 累计窗口。`netFlowUsd` 只在窗口完整时存在：不完整时格子里写「不足 N 天」，不给数。 */
+export type DashboardEtfCumulativeWindow = { windowDays: number; coveredDays: number; netFlowUsd?: string; complete: boolean }
 export type DashboardEtfFlowAsset = { asset: 'BTC' | 'ETH'; latestNetFlowUsd: string; observedAt: string; cumulative: readonly DashboardEtfCumulativeWindow[]; rows: readonly DashboardEtfFlowRow[] }
 /** BTC/ETH rows are date-aligned by contract, so the table header can state one coverage per window. */
 export type DashboardEtfCumulativeCoverage = { windowDays: number; coveredDays: number; complete: boolean }
@@ -48,23 +38,44 @@ export type DashboardEtfCumulativeCoverage = { windowDays: number; coveredDays: 
  * `unreadable` is the fourth: the read itself did not happen, which the reader can retry and a quiet
  * market cannot.
  */
+/**
+ * 「数据不齐」的三条来路。牌子上只出一个词，细分原因进展开——读的人要知道是「还差几天」、
+ * 「中间断了一天」还是「源没更新」，因为这三件事的动作不同。
+ */
+export type DashboardEtfInsufficientReason = 'window-not-consecutive' | 'baseline-insufficient' | 'not-fresh'
+
 export type DashboardEtfSignalChip =
   | Readonly<{ state: 'hidden' }>
-  | Readonly<{ state: 'insufficient' }>
+  | Readonly<{ state: 'insufficient'; reason: DashboardEtfInsufficientReason }>
   | Readonly<{ state: 'unreadable'; failureCode: ModuleSignalReadFailureCode }>
   | Readonly<{
       state: 'alert'
       asset: 'btc' | 'eth'
-      /** The three-day outflow, as an unsigned amount: the chip's own word already says which way. */
+      /**
+       * 三日累计，**带符号**：净流出为负、净流入为正（2026-11-28 起规则判双向）。
+       * 方向由符号表达，牌子不再写「净流出」那种写死方向的词。
+       */
       amountUsd: string
-      /** The same sum signed, for the detail: `-$488.7M`, never a second total. */
+      /** 同一个数的带符号写法，给详情用：`-$488.7M`，绝不另算第二遍。 */
       cumulativeUsd: string
+      /** 触发这次异常的那个倍数（三日与单日谁大取谁，与档位同一处判定），已格式化。 */
+      multiple: string
       coveredDays: number
       requiredDays: number
       /** The trading day the flows belong to, not the instant this was read. */
       observedAt: string
     }>
-type DashboardStablecoinFlow = { tradingDate: string; netFlowUsd: number }
+type DashboardStablecoinFlow = { tradingDate: string; netFlowUsd: number; totalUsd: number }
+
+/**
+ * 稳定币那三格与总供给的**呈现值**：全部从 `dailyFlows`（全部美元稳定币的逐日供给差）算出来。
+ * 不足天数的窗口不进 `windows`——界面据此显示「数据不足」，而不是拿少的几天凑一个数。
+ */
+type DashboardStablecoinSeries = Readonly<{
+  totalUsd: string
+  asOfDay: string
+  windows: readonly Readonly<{ days: 1 | 7 | 30; flow: string; percent: string }>[]
+}>
 /**
  * "No chart today" has two meanings and they must not read the same: the sources did not answer
  * (`unavailable`), or they answered with too few aligned days (`not-yet`, with the count).
@@ -158,12 +169,20 @@ export type DashboardCapitalConditionsState =
       flowHistory?: DashboardFlowHistory
       observedAt: string
       currentUsd: string
-      change1dUsd: string
-      change1dPercent: string
-      change7dUsd: string
-      change7dPercent: string
-      change30dUsd: string
-      change30dPercent: string
+      /**
+       * **今日盘中**总供给（用户 2026-11-28：「只要数据能拿到，就显示」）。已格式化；源端给不出合规的
+       * 数时缺席——缺席就是「暂时拿不到」，不补 0，也不拿已结算的另三个数去凑。
+       */
+      todayTotalUsd?: string
+      /** 同一条序列算出来的三格与总供给；序列缺失时没有。 */
+      stablecoinSeries?: DashboardStablecoinSeries
+      /** 老字段：窗口不足时缺席；卡片已改读 `stablecoinSeries`。 */
+      change1dUsd?: string
+      change1dPercent?: string
+      change7dUsd?: string
+      change7dPercent?: string
+      change30dUsd?: string
+      change30dPercent?: string
       dailyFlows?: readonly DashboardStablecoinFlow[]
     }
   | { state: 'empty' }
@@ -187,13 +206,24 @@ export function projectDashboardCapitalConditionsSnapshot(value: unknown, asOf: 
     const change7dPercent = formatPercent(core.change7dPercent)
     const change30dUsd = formatUsd(core.change30dUsd, true)
     const change30dPercent = formatPercent(core.change30dPercent)
-    if (!currentUsd || !change1dUsd || !change1dPercent || !change7dUsd || !change7dPercent || !change30dUsd || !change30dPercent) return { state: 'unavailable', reason: 'value-unformattable' }
+    // 窗口不足时那几项缺席：缺席就是「暂时读不到」，不填 0，也不因此判整卡不可用。
+    if (!currentUsd) return { state: 'unavailable', reason: 'value-unformattable' }
+    const todayTotalUsd = core.todayTotalUsd === undefined ? undefined : formatUsd(core.todayTotalUsd, false)
     const dailyFlows = isValidCapitalConditionsDailyFlows(core.dailyFlows, asOf) ? core.dailyFlows : undefined
     const etfReading = projectEtf(value.etf, asOf)
-    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf)
+    // 「昨日结算」只有一个数：行内百分比与图上那根今日柱都读 `currentUsd`（界面设计 2026-11-28 卡口）。
+    const flowHistory = projectFlowHistory(dailyFlows, etfReading, asOf, core.todayTotalUsd, core.currentUsd)
+    const stablecoinSeries = projectStablecoinSeries({ ...core, ...(dailyFlows ? { dailyFlows } : {}) })
     return {
-      state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), observedAt: core.observedAt,
-      currentUsd, change1dUsd, change1dPercent, change7dUsd, change7dPercent, change30dUsd, change30dPercent,
+      state: 'available', conclusion: value.conclusion, etfReading, ...(flowHistory === 'unavailable' ? {} : { flowHistory }), ...(stablecoinSeries ? { stablecoinSeries } : {}), observedAt: core.observedAt,
+      currentUsd,
+      ...(todayTotalUsd === undefined ? {} : { todayTotalUsd }),
+      ...(change1dUsd === undefined ? {} : { change1dUsd }),
+      ...(change1dPercent === undefined ? {} : { change1dPercent }),
+      ...(change7dUsd === undefined ? {} : { change7dUsd }),
+      ...(change7dPercent === undefined ? {} : { change7dPercent }),
+      ...(change30dUsd === undefined ? {} : { change30dUsd }),
+      ...(change30dPercent === undefined ? {} : { change30dPercent }),
       ...(dailyFlows ? { dailyFlows } : {})
     }
   } catch {
@@ -206,12 +236,13 @@ function isAvailable(value: unknown, asOf: string): value is {
     observedAt: string
     verifiedAt: string
     currentUsd: number
-    change1dUsd: number
-    change1dPercent: number
-    change7dUsd: number
-    change7dPercent: number
-    change30dUsd: number
-    change30dPercent: number
+    todayTotalUsd?: number
+    change1dUsd?: number
+    change1dPercent?: number
+    change7dUsd?: number
+    change7dPercent?: number
+    change30dUsd?: number
+    change30dPercent?: number
     dailyFlows?: unknown
   }
   etf: unknown
@@ -220,93 +251,58 @@ function isAvailable(value: unknown, asOf: string): value is {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   if (value.state !== 'available' || value.asOf !== asOf || value.conclusion !== 'partial' && value.conclusion !== 'unavailable') return false
   const core = value.coreStablecoins
-  if ((!isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']) &&
-    !isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent', 'dailyFlows'])) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
-  if (!['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'].every((key) => isDisplayNumber(core[key]))) return false
-  return true
-}
-
-/** 两支都对不上时的原因：读不到 → 缺一支 → 最新交易日不同（落后的一方是 `lagging`）。 */
-function projectEtf(value: unknown, asOf: string): DashboardEtfReading {
-  if (!isVisibleEtfPublicSnapshot(value, asOf)) {
-    return {
-      state: 'unreadable',
-      missing: { btc: 'source-unreadable', eth: 'source-unreadable' },
-      comparison: { state: 'unaligned', reason: 'source-unreadable' },
-      coverage: []
-    }
-  }
-  const btc = projectEtfAsset(value.btc)
-  const eth = projectEtfAsset(value.eth)
-  const missing: { btc?: DashboardEtfMissingReason; eth?: DashboardEtfMissingReason } = {}
-  // 「一行都没有」与「有行但最新一行给不出可显示的值」是两种缺法：前者从来没发生过，后者发生过但读不出来。
-  if (!btc) missing.btc = value.btc.rows.length === 0 ? 'asset-missing' : 'value-missing'
-  if (!eth) missing.eth = value.eth.rows.length === 0 ? 'asset-missing' : 'value-missing'
-  const state = btc && eth ? 'available' as const : btc || eth ? 'partial' as const : 'unreadable' as const
-  return {
-    state,
-    ...(btc ? { btc } : {}),
-    ...(eth ? { eth } : {}),
-    ...(missing.btc || missing.eth ? { missing } : {}),
-    comparison: etfComparison(btc, eth, missing),
-    coverage: etfCoverage(btc, eth),
-    verifiedAt: value.verifiedAt
-  }
+  // 底子三项必到；六个窗口字段各自可缺席（缺席 = 窗口天数不够）；键集只认这十项。
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'todayTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  if (!isRecordWithAllowedKeys(core, allowedCoreKeys) || !isCanonicalCapitalConditionsSnapshotTime(core.observedAt) || !isCanonicalCapitalConditionsSnapshotTime(core.verifiedAt) || core.observedAt > core.verifiedAt || core.verifiedAt > asOf) return false
+  if (!isDisplayNumber(core.currentUsd)) return false
+  // 盘中总供给：缺席可以（拿不到），给了就必须是个能显示的正数。
+  if (core.todayTotalUsd !== undefined && (!isDisplayNumber(core.todayTotalUsd) || core.todayTotalUsd <= 0)) return false
+  const windowKeys = ['change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'] as const
+  return windowKeys.every((key) => core[key] === undefined || isDisplayNumber(core[key]))
 }
 
 /**
- * 能不能并列比较，只看两支**最新交易日**是否同一天。
+ * 用户 2026-11-25：范围＝全部美元稳定币、日界＝完整 UTC 日、总供给＝序列末日值、
+ * 1D/7D/30D＝序列最后 1/7/30 根柱之和（百分比分母是窗口**起点**供给）。
  *
- * 原来这里比的是 `cumulative.length`，而合法的快照里两支都恰好有两个窗口（5/20 天），那个比较
- * 永远相等——真正的「ETH 晚一天」根本没被它发现，反而靠「任一支缺值就整块作废」掩盖过去。
+ * 三个数**只从这一条序列来**，与源端的 `circulating` / `circulatingPrev*` 无关；口径的判据在
+ * `capitalStablecoinSeries.test.ts` 里逐条钉着。
  */
-function etfComparison(
-  btc: DashboardEtfFlowAsset | undefined,
-  eth: DashboardEtfFlowAsset | undefined,
-  missing: Readonly<{ btc?: DashboardEtfMissingReason; eth?: DashboardEtfMissingReason }>
-): DashboardEtfComparison {
-  if (!btc || !eth) {
-    // 缺因就是不可比的原因：`source-unreadable` 优先——连快照都没读到，谈不上哪一支缺。
-    const reason = missing.btc === 'source-unreadable' || missing.eth === 'source-unreadable'
-      ? 'source-unreadable' as const
-      : (missing.btc ?? missing.eth ?? 'asset-missing')
-    return { state: 'unaligned', reason }
-  }
-  const btcDay = btc.rows.at(-1)!.tradingDate
-  const ethDay = eth.rows.at(-1)!.tradingDate
-  if (btcDay === ethDay) return { state: 'aligned' }
-  const lagging = btcDay < ethDay ? 'btc' as const : 'eth' as const
-  const [laggingAsset, leadingAsset] = lagging === 'btc' ? [btc, eth] : [eth, btc]
-  const laggingLatest = laggingAsset.rows.at(-1)!.tradingDate
-  // 按领先一方自己的交易日数，不按自然日：日期不同 ⇒ 至少 1。
-  const laggingDays = leadingAsset.rows.filter((row) => row.tradingDate > laggingLatest).length
-  return { state: 'unaligned', reason: 'latest-trading-day-differs', lagging, laggingDays }
-}
-
-/**
- * 跨两支的窗口覆盖：按 `windowDays` 配对（不是按下标），`min(coveredDays)` + `complete` 相与。
- *
- * 某一侧在但**缺这个窗口** → 那条窗口按「没覆盖」算（`coveredDays: 0`），不整块作废；
- * 某一支整个没有值时只用有值的那一支，`min` 自然退化成它。
- */
-function etfCoverage(
-  btc: DashboardEtfFlowAsset | undefined,
-  eth: DashboardEtfFlowAsset | undefined
-): readonly DashboardEtfCumulativeCoverage[] {
-  const sides = [btc, eth]
-  const present = sides.filter((asset): asset is DashboardEtfFlowAsset => asset !== undefined)
-  if (present.length === 0) return []
-  const windowDays = [...new Set(present.flatMap((asset) => asset.cumulative.map((window) => window.windowDays)))].sort((left, right) => left - right)
-  return windowDays.map((days) => {
-    const windows = sides.map((asset) => asset?.cumulative.find((window) => window.windowDays === days))
-    const covered = windows.filter((window): window is DashboardEtfCumulativeWindow => window !== undefined)
-    const missingWindow = sides.some((asset, index) => asset !== undefined && windows[index] === undefined)
-    const coveredDays = missingWindow ? 0 : Math.min(...covered.map((window) => window.coveredDays))
-    return { windowDays: days, coveredDays, complete: !missingWindow && covered.every((window) => window.complete) }
+function projectStablecoinSeries(core: {
+  currentUsd: number
+  change1dUsd?: number
+  change1dPercent?: number
+  change7dUsd?: number
+  change7dPercent?: number
+  change30dUsd?: number
+  change30dPercent?: number
+  /** 只用来取「截至」那一天：序列已在上游校验过，这里按已校验的形状读。 */
+  dailyFlows?: unknown
+}): DashboardStablecoinSeries | undefined {
+  // 用户 2026-11-26：四个面读**同一份**快照字段，卡片不再自己按序列求和——否则「删掉派生应当四个面
+  // 同时坏」这条判据就守不住。字段缺席 = 窗口天数不够 = 界面上「暂时读不到 / 数据不足」。
+  const totalUsd = formatUsd(core.currentUsd, false)
+  const rows = core.dailyFlows as readonly DashboardStablecoinFlow[] | undefined
+  const asOfDay = rows?.at(-1)?.tradingDate
+  if (!totalUsd || asOfDay === undefined) return undefined
+  const windows = STABLECOIN_WINDOWS.flatMap((days) => {
+    const change = days === 1 ? core.change1dUsd : days === 7 ? core.change7dUsd : core.change30dUsd
+    const percent = days === 1 ? core.change1dPercent : days === 7 ? core.change7dPercent : core.change30dPercent
+    const flow = formatUsd(change, true)
+    const rate = formatPercent(percent)
+    return flow === undefined || rate === undefined ? [] : [{ days, flow, percent: rate }]
   })
+  return { totalUsd, asOfDay, windows }
 }
 
-function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined, etf: DashboardEtfReading, asOf: string): DashboardFlowHistory | 'unavailable' {
+function projectFlowHistory(
+  stablecoinHistory: readonly DashboardStablecoinFlow[] | undefined,
+  etf: DashboardEtfReading,
+  asOf: string,
+  todayTotalUsd?: number,
+  /** 已结算总供给（`core.currentUsd`）：今日盘中净流的**唯一**基准，与行内百分比同一个分母。 */
+  settledTotalUsd?: number
+): DashboardFlowHistory | 'unavailable' {
   if (!stablecoinHistory) return 'unavailable'
   // 只有「快照根本读不到」才算取不到；缺一支只是那几天没有那一条线，横轴照常走，报 `not-yet`
   // 而不是 `unavailable`——那是「这几天的读数不够」，不是「读不到」。
@@ -321,55 +317,60 @@ function projectFlowHistory(stablecoinHistory: readonly DashboardStablecoinFlow[
   // 用户 2026-11-16：「如果当天无数据就不显示，仅当天，但是前一天前无论有没有数据都要展示」。
   // 所以窗口结束日 = 今天（今天真有数）或昨天（今天没数就不画今天这一格）；**窗口长度固定**，
   // 结束日往前退一天，历史那几天一格不少——缺数的那天是缺口，不是被删掉、也不是 0。
+  /**
+   * 今日盘中那根柱：盘中总供给 − **已结算总供给**（`settledTotalUsd`，即 `core.currentUsd`）。
+   *
+   * 基准必须与行内那句「较昨日结算」同一个数：两处各取一个来源，今天恰好相等时看不出来，
+   * 上游一旦不等，同一张卡就会同时出现两个「昨日结算」（界面设计 2026-11-28 卡口）。
+   * 序列只用来判**今天开没开**（昨天是否早于今天）；数值不从这里取，除非调用方没给基准。
+   */
+  const settledLast = stablecoinHistory.at(-1)
+  const settledBase = isDisplayNumber(settledTotalUsd) ? settledTotalUsd : undefined
+  const liveFlowUsd = todayTotalUsd !== undefined && settledLast !== undefined && settledLast.tradingDate < today &&
+    isDisplayNumber(todayTotalUsd) && settledBase !== undefined && settledBase > 0
+    ? todayTotalUsd - settledBase
+    : undefined
+  /**
+   * 盘中那一格**不占**已结算的 7 个名额（2026-11-28 修：原来今天挤进来、把 11-21 顶掉，
+   * 于是「7 根柱相加 = 7D」当场不成立——7D 是 11-21…11-27 的和，图上却成了 11-22…11-27 + 盘中）。
+   *
+   * 现在：已结算 7 格照旧（末端是最后一个已结算日，和 7D/30D 同一套窗口），今天那根**另起一格**
+   * 画在最右边，标成盘中、不进求和。轴仍然推进到今天（用户 2026-11-16 那条不变）。
+   */
+  const liveOnly = liveFlowUsd !== undefined && !funds.has(today) && !btc.has(today) && !eth.has(today)
   const hasToday = funds.has(today) || btc.has(today) || eth.has(today)
-  const windowEnd = hasToday ? today : previousFlowDate(today)
-  const rows = recentFlowDates(windowEnd, dashboardCapitalConditionsPresentationPolicy.flowChart.defaultVisibleRows).map((tradingDate) => ({
+  const settledWindowEnd = liveOnly ? previousFlowDate(today) : hasToday ? today : previousFlowDate(today)
+  const rows: FlowChartRow[] = recentFlowDates(settledWindowEnd, dashboardCapitalConditionsPresentationPolicy.flowChart.defaultVisibleRows).map((tradingDate) => ({
     tradingDate,
     ...(funds.has(tradingDate) ? { funds: funds.get(tradingDate) as number } : {}),
     ...(btc.has(tradingDate) ? { btc: btc.get(tradingDate) as number } : {}),
     ...(eth.has(tradingDate) ? { eth: eth.get(tradingDate) as number } : {})
   }))
+  // 盘中：只有稳定币一条，明确标成未定稿（样式与图例据此区分），并且**只有它自己**这一天。
+  if (liveOnly) rows.push({ tradingDate: today, funds: liveFlowUsd as number, live: true })
   // 只有**真有数**的日子才算覆盖：空格子照旧占着横轴，但不冒充「那天有读数」。
   const withData = rows.filter((row) => row.funds !== undefined || row.btc !== undefined || row.eth !== undefined)
   if (withData.length < capitalConditionsDailyFlowPolicy.minimumChartRows) return { state: 'not-yet', availableDays: withData.length }
   return { state: 'available', rows }
 }
 
-function projectEtfAsset(value: EtfPublicAssetSnapshot): DashboardEtfFlowAsset | undefined {
-  const latest = value.rows.at(-1)
-  if (!latest) return undefined
-  const latestNetFlowUsd = formatUsd(latest.netFlowUsd, true)
-  const largestAbsoluteFlow = Math.max(...value.rows.map((row) => Math.abs(row.netFlowUsd)))
-  const cumulative = projectEtfCumulativeWindows(value)
-  if (!latestNetFlowUsd || !Number.isFinite(largestAbsoluteFlow) || !cumulative) return undefined
-  const rows = value.rows.map((row) => ({
-    tradingDate: row.tradingDate,
-    netFlowUsd: row.netFlowUsd,
-    direction: row.netFlowUsd > 0 ? dashboardCapitalConditionsPresentationPolicy.flowChart.directions.inflow : row.netFlowUsd < 0 ? dashboardCapitalConditionsPresentationPolicy.flowChart.directions.outflow : dashboardCapitalConditionsPresentationPolicy.flowChart.directions.zero,
-    magnitudePercent: row.netFlowUsd === 0 ? 0 : Math.max(1, Math.min(dashboardCapitalConditionsPresentationPolicy.flowChart.maximumMagnitudePercent, Math.round(Math.abs(row.netFlowUsd) / largestAbsoluteFlow * dashboardCapitalConditionsPresentationPolicy.flowChart.maximumMagnitudePercent)))
-  }))
-  return { asset: value.asset, latestNetFlowUsd, observedAt: latest.observedAt, cumulative, rows }
-}
+const signalSeverityRank: Readonly<Record<SignalSeverity, number>> = Object.freeze({ high: 3, medium: 2, low: 1 })
 
 /**
- * Sums the same validated rows the chart already uses. The window lengths live in the
- * contract-level helper; this projection only formats each already-summed amount, and fails
- * closed when a window cannot be represented as a display number.
+ * 「数据不齐」是哪一种：读规则自己给的覆盖数与基线，不另算一遍规则。
+ *
+ * - 一天可用都没有（`coveredDays` 为 0 / 缺项）→ 源没更新或还没到：`not-fresh`；
+ * - 覆盖天数少于需要的 → 中间断了或还没攒够：`window-not-consecutive`；
+ * - 三天齐了、基线没给 → `baseline-insufficient`。
  */
-function projectEtfCumulativeWindows(value: EtfPublicAssetSnapshot): readonly DashboardEtfCumulativeWindow[] | undefined {
-  const windows = computeEtfCumulativeFlow(value.rows, etfFlowPolicy.cumulativeWindows)
-  if (!windows) return undefined
-  const projected: DashboardEtfCumulativeWindow[] = []
-  for (const window of windows) {
-    if (!Number.isInteger(window.windowDays) || !Number.isInteger(window.coveredDays) || window.coveredDays < 1 || window.coveredDays > window.windowDays) return undefined
-    const netFlowUsd = formatUsd(window.netFlowUsd, true)
-    if (!netFlowUsd) return undefined
-    projected.push({ windowDays: window.windowDays, coveredDays: window.coveredDays, netFlowUsd, complete: window.complete })
-  }
-  return projected
+function insufficientReasonFor(signal: ModuleSignal): DashboardEtfInsufficientReason {
+  const coveredDays = signal.values.coveredDays
+  const requiredDays = signal.values.requiredDays
+  if (!Number.isInteger(coveredDays) || coveredDays < 1) return 'not-fresh'
+  if (!Number.isInteger(requiredDays) || coveredDays < requiredDays) return 'window-not-consecutive'
+  if (typeof signal.values.baselineUsd !== 'number') return 'baseline-insufficient'
+  return 'window-not-consecutive'
 }
-
-const signalSeverityRank: Readonly<Record<SignalSeverity, number>> = Object.freeze({ high: 3, medium: 2, low: 1 })
 
 /**
  * Picks the one chip this card may draw, from the module's own rule.
@@ -400,17 +401,17 @@ export function etfChipAnalysisOf(read: ModuleSignalAnalysisRead | ModuleSignalR
 function numbersOutsideDisplayPolicy(value: unknown): boolean {
   if (!isExactRecord(value, ['state', 'asOf', 'etf', 'coreStablecoins', 'conclusion'])) return false
   const core = value.coreStablecoins
-  if (!isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']) &&
-    !isExactRecord(core, ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent', 'dailyFlows'])) return false
+  const allowedCoreKeys = new Set(['observedAt', 'verifiedAt', 'currentUsd', 'dailyFlows', 'todayTotalUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent'])
+  if (!isRecordWithAllowedKeys(core, allowedCoreKeys)) return false
   const numeric = ['currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
   return numeric.every((key) => typeof core[key] === 'number') && numeric.some((key) => !isDisplayNumber(core[key]))
 }
 
-export function projectEtfOutflowChip(
+export function projectEtfFlowAnomalyChip(
   read: ModuleSignalRead | undefined,
-  switchState: EtfOutflowOutletSwitch = etfOutflowOutletPolicy
+  switchState: EtfFlowSignalOutletSwitch = etfFlowSignalOutletPolicy
 ): DashboardEtfSignalChip {
-  if (!isEtfOutflowOutletOpen(switchState, 'panel')) return { state: 'hidden' }
+  if (!isEtfFlowSignalOutletOpen(switchState, 'panel')) return { state: 'hidden' }
   // No read yet is "not yet"; a failed read is its own state — the reader retries one and waits for
   // the other.
   if (read === undefined) return { state: 'hidden' }
@@ -420,45 +421,22 @@ export function projectEtfOutflowChip(
   // One chip per card: the loudest speaks, the rest stay in its detail. Two chips side by side
   // invite a comparison the product says is meaningless.
   const loudest = mine.reduce((best, signal) => signalSeverityRank[signal.severity] > signalSeverityRank[best.severity] ? signal : best)
-  if (loudest.readiness !== 'available' || loudest.asset === null) return { state: 'insufficient' }
+  if (loudest.readiness !== 'available' || loudest.asset === null) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
   const netFlowUsd = loudest.values.cumulativeNetFlowUsd
+  const multiple = loudest.values.multiple
+  const singleDayMultiple = loudest.values.singleDayMultiple
   const coveredDays = loudest.values.coveredDays
   const requiredDays = loudest.values.requiredDays
-  // An outflow is negative; a zero or positive reading is not this rule's event, and a window
-  // without its denominator cannot be read. Either way: no number on the chip.
-  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd) || netFlowUsd >= 0) return { state: 'insufficient' }
-  if (!Number.isInteger(coveredDays) || !Number.isInteger(requiredDays) || coveredDays < 1 || requiredDays < 1 || coveredDays > requiredDays) return { state: 'insufficient' }
-  const amountUsd = formatUsd(-netFlowUsd, false)
-  const cumulativeUsd = formatUsd(netFlowUsd, true)
-  if (!amountUsd || !cumulativeUsd) return { state: 'insufficient' }
-  return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, coveredDays, requiredDays, observedAt: loudest.observedAt }
-}
-
-function isDisplayNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= 999_999_999_999_999
-}
-
-function formatUsd(value: number, signed: boolean): string | undefined {
-  if (!isDisplayNumber(value)) return undefined
-  const normalized = Object.is(value, -0) ? 0 : value
-  const absolute = Math.abs(normalized)
-  const unit = dashboardCapitalConditionsPresentationPolicy.usd.compactUnits.find((candidate) => absolute >= candidate.threshold)
-  const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: dashboardCapitalConditionsPresentationPolicy.usd.maximumFractionDigits, useGrouping: false }).format(absolute / (unit?.threshold ?? 1))
-  return `${signed && normalized > 0 ? '+' : normalized < 0 ? '-' : ''}$${number}${unit?.suffix ?? ''}`
-}
-
-function formatPercent(value: number): string | undefined {
-  if (!isDisplayNumber(value)) return undefined
-  const normalized = Object.is(value, -0) ? 0 : value
-  const number = new Intl.NumberFormat('en-US', { minimumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, maximumFractionDigits: dashboardCapitalConditionsPresentationPolicy.percent.fractionDigits, useGrouping: false }).format(Math.abs(normalized))
-  return `${normalized > 0 ? '+' : normalized < 0 ? '-' : ''}${number}%`
-}
-
-function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, any> {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-  const names = Object.getOwnPropertyNames(value)
-  return names.length === fields.length && fields.every((field) => {
-    const descriptor = Object.getOwnPropertyDescriptor(value, field)
-    return descriptor?.enumerable === true && 'value' in descriptor
-  })
+  // 净流入、持平都是**有效读数**（2026-11-28 产品定）：只有窗口不成立、读数缺项才算「数据不齐」。
+  // 三日累计恰好为 0 也照画，金额就是 $0——那不是「判不了」，是判出来恰好相等。
+  if (typeof netFlowUsd !== 'number' || !Number.isFinite(netFlowUsd)) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  if (typeof multiple !== 'number' || !Number.isFinite(multiple)) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  if (!Number.isInteger(coveredDays) || !Number.isInteger(requiredDays) || coveredDays < 1 || requiredDays < 1 || coveredDays > requiredDays) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  // 触发这次异常的那个倍数：三日与单日谁大取谁——与档位的判定同一处，牌子不另算一个「更重要」的数。
+  const triggerMultiple = Math.max(Math.abs(multiple), Number.isFinite(singleDayMultiple) ? Math.abs(singleDayMultiple) : 0)
+  const amountUsd = formatUsd(netFlowUsd, true)
+  const cumulativeUsd = amountUsd
+  const multipleText = formatMultiple(triggerMultiple)
+  if (!amountUsd || !cumulativeUsd || !multipleText) return { state: 'insufficient', reason: insufficientReasonFor(loudest) }
+  return { state: 'alert', asset: loudest.asset, amountUsd, cumulativeUsd, multiple: multipleText, coveredDays, requiredDays, observedAt: loudest.observedAt }
 }

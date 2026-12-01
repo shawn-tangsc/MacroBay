@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildClockCardModel, clockCardCenter, clockCardGeometry, clockFutureAngle, clockPastAngle, clockRingPoint,
-  clockCategoryOf, clockRingCategories, clockCategoryByConcept, clockArrowGeometry, clockArrowNameRadius,
+  clockCategoryOf, clockRingCategories, clockCategoryByConcept, clockArrowGeometry, clockArrowNameRadius, clockArrowPath,
   type ClockRingArrow, type ClockScheduleMetric
 } from './clockCardModel'
 import { clockCardText } from './clockCardText'
@@ -282,3 +282,179 @@ describe('the ring carries four category arrows', () => {
   })
 })
 
+
+/**
+ * 挂期规则（用户 2026-11-26）：每类**先看最近一次已发布的那一期**——距今不足 3 天就挂在它身上、
+ * 落在过去区；满 3 天才切到下一期、进未来区。旧规则是「发布一完立刻跳到下一期」，
+ * 于是昨天刚发的 PCE 在环上完全看不见，用户的抱怨就是这个。
+ *
+ * 过去区的保留期仍是 P/3，两条取更紧的：月更类先撞 3 天，周更类先撞 P/3。
+ * 3 天是定值（`clockCardGeometry.pastHoldDays`）：改成 0 等于退回旧规则，下面几条全红。
+ */
+describe('a category stays on the release just published for three days', () => {
+  const releasedToday: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy',
+      lastRelease: { date: '2026-11-25', at: '2026-11-25T13:30:00.000Z', value: '3.26%' },
+      nextRelease: { date: '2026-12-23', expected: '3.00%', expectedFromMarket: true },
+      periodDays: 28 }
+  ]
+
+  it('hangs the arrow on today’s release, in the past half', () => {
+    const model = build({ today: '2026-11-25', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('past')
+    expect(pce.date).toBe('2026-11-25')
+    expect(pce.daysAgo).toBe(0)
+    expect(pce.daysUntil).toBeUndefined()
+    // 刚发布：过去区角度贴着 12 点（0°）。
+    expect(pce.angle).toBe(0)
+    // 浮层里那一行是**已发布**口径，给实际值；不再是下一期的预期。
+    expect(pce.entries[0]).toMatchObject({ metricKey: 'US.CORE_PCE.YOY', released: true, value: '3.26%', daysAgo: 0 })
+    // 下一期仍然在浮层里（不因为这一期还挂着就把下期藏掉）。
+    expect(pce.entries.some((entry) => entry.daysUntil !== undefined)).toBe(true)
+  })
+
+  it('still hangs on it the day after, further into the past half', () => {
+    const model = build({ today: '2026-11-26', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('past')
+    expect(pce.daysAgo).toBe(1)
+    expect(pce.angle).toBeCloseTo(clockPastAngle(1, 28), 6)
+  })
+
+  it('switches to the next release once three days have passed', () => {
+    const model = build({ today: '2026-11-28', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('future')
+    expect(pce.date).toBe('2026-12-23')
+    expect(pce.daysUntil).toBe(25)
+    expect(pce.daysAgo).toBeUndefined()
+    // 3 天是定值：这条用例同时钉住「不许谁随手调大调小」。
+    expect(clockCardGeometry.pastHoldDays).toBe(3)
+  })
+
+  it('applies to all four categories, not just PCE', () => {
+    const allFresh: readonly ClockScheduleMetric[] = [
+      { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
+      { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', lastRelease: { date: '2026-11-25', value: '3.7%' }, nextRelease: { date: '2026-12-10', expected: '3.2%' }, periodDays: 30 },
+      { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', lastRelease: { date: '2026-11-25', value: '+88K' }, nextRelease: { date: '2026-12-04', expected: '+90K' }, periodDays: 28 },
+      { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', lastRelease: { date: '2026-11-25', value: '92.9%' }, nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 }
+    ]
+    const model = build({ today: '2026-11-26', metrics: allFresh })
+    expect(model.arrows.map((arrow) => arrow.zone)).toEqual(['past', 'past', 'past', 'past'])
+    // 四类都挂在同一天发布的那一期上（角度都贴 12 点，名字靠推开让位）。
+    for (const arrow of model.arrows) expect(arrow.date).toBe('2026-11-25')
+  })
+
+  it('keeps the P/3 retention: a fast-moving metric leaves the past half earlier', () => {
+    const weekly: readonly ClockScheduleMetric[] = [{
+      metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy',
+      lastRelease: { date: '2026-11-23', value: '3.7%' },
+      nextRelease: { date: '2026-11-30', expected: '3.6%' },
+      periodDays: 6
+    }]
+    // 2 天前发布：还在 3 天窗口里，但已经撞上 P/3 = 2 → 不挂过去区，切到下一期。
+    const model = build({ today: '2026-11-25', metrics: weekly })
+    const cpi = model.arrows.find((arrow) => arrow.category === 'cpi')!
+    expect(cpi.zone).toBe('future')
+    expect(cpi.date).toBe('2026-11-30')
+  })
+
+  it('does not resurrect older releases once the window has passed', () => {
+    const model = build({ today: '2026-11-30', metrics: releasedToday })
+    const pce = model.arrows.find((arrow) => arrow.category === 'pce')!
+    expect(pce.zone).toBe('future')
+    // 5 天前那期不上环：过去区只承接「刚发布」的那一期，不铺开历史。
+    expect(pce.entries.some((entry) => entry.released === true)).toBe(false)
+  })
+})
+
+/**
+ * **结构日在环上的形态与窗口**（用户 2026-12-01 改）：与一级指标同款——一支箭头 + 一枚名字卡；
+ * 窗口是**前 30 天到后 3 天**（未来的挂未来区、刚过去的挂过去区），不再是只打一个小方点。
+ *
+ * 判据：① 31 天不画、30 天画、0 天画；② 过去 3 天画在过去区、过去 4 天不画；③ 与四类箭头同角度时
+ * 让位而清单里仍有它；④ 结构日有名字卡（不是裸点）。
+ */
+describe('positioning change windows ride on the ring like a category arrow', () => {
+  const structureDay = (daysUntil: number, name = `结构日${daysUntil}`, code = 'evt.quad-witching') =>
+    ({ code, day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10), name, daysUntil })
+
+  it('draws an arrow with a name card inside the window', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [structureDay(10, '四巫日')] })
+    expect(model.structure.marks).toHaveLength(1)
+    const mark = model.structure.marks[0]!
+    expect(mark.name).toBe('四巫日')
+    expect(mark.zone).toBe('future')
+    expect(mark.angle).toBe(clockFutureAngle(10))
+    // 与四类箭头同一套几何：路径形状一致（不是点）。
+    expect(mark.path).toBe(clockArrowPath(clockFutureAngle(10)))
+    // ④ 名字卡在（不是裸点）。
+    expect(mark.nameBox).toBeDefined()
+    expect(model.structure.notes).toEqual([{ day: '2026-12-04', name: '四巫日', daysUntil: 10 }])
+  })
+
+  it('keeps day 30 and drops day 31 (both ends inclusive)', () => {
+    const inside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(30)] })
+    const outside = build({ today: '2026-11-24', metrics: [], structure: [structureDay(31)] })
+    expect(inside.structure.marks).toHaveLength(1)
+    expect(inside.structure.notes).toHaveLength(1)
+    expect(outside.structure.marks).toEqual([])
+    expect(outside.structure.notes).toEqual([])
+    // 0 天（今天）照样画。
+    expect(build({ today: '2026-11-24', metrics: [], structure: [structureDay(0)] }).structure.marks).toHaveLength(1)
+  })
+
+  it('keeps three days behind on the past side and drops four', () => {
+    const past = build({ today: '2026-11-24', metrics: [], structure: [structureDay(-3, '四巫日')] })
+    expect(past.structure.marks[0]?.zone).toBe('past')
+    // 过去用同一套 8°/天 往 12 点左边摊：3 天前 = 360 − 24。
+    expect(past.structure.marks[0]?.angle).toBe(336)
+    const gone = build({ today: '2026-11-24', metrics: [], structure: [structureDay(-4)] })
+    expect(gone.structure.marks).toEqual([])
+  })
+
+  it('gives way to a category arrow at the same angle, without dropping it from the list', () => {
+    const withArrow = build({ today: '2026-11-24', metrics: [{
+      metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-04', expected: '3.7%' }
+    }], structure: [structureDay(10, '四巫日')] })
+    const arrow = withArrow.arrows.find((entry) => entry.category === 'cpi')!
+    expect(arrow.daysUntil).toBe(10)
+    // 箭头是数据、更大：同角度的结构日这一次不画……
+    expect(withArrow.structure.marks).toEqual([])
+    // ……但仍在清单里（让位不等于消失）。
+    expect(withArrow.structure.notes.map((note) => note.name)).toEqual(['四巫日'])
+  })
+
+  it('merges the same day into one mark: 名字最高优先级加省略号，全部条目留给浮层', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [
+      structureDay(10, '纳指年度重排', 'evt.index-rebalance-annual'),
+      structureDay(10, '四巫日', 'evt.quad-witching'),
+      structureDay(10, '指数季度调整', 'evt.index-rebalance-quarterly')
+    ] })
+    expect(model.structure.marks).toHaveLength(1)
+    const mark = model.structure.marks[0]!
+    // 卡上只写最高优先级那条 + 省略号（写成「四巫日 · 指数季度调整」会被卡截成半截）。
+    expect(mark.name).toBe('四巫日…')
+    // 浮层拿到的是一整天、按优先级排好的全部条目。
+    expect(mark.entries.map((entry) => entry.name)).toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
+  })
+
+  it('only one structure day that day → no ellipsis on the card', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [structureDay(10, '四巫日')] })
+    expect(model.structure.marks[0]?.name).toBe('四巫日')
+  })
+
+  it('caps the ring while the list keeps the nearest three', () => {
+    const many = build({ today: '2026-11-24', metrics: [],
+      structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
+    expect(many.structure.marks).toHaveLength(clockArrowGeometry.structureMaxMarks)
+    expect(clockArrowGeometry.structureMaxMarks).toBe(5)
+    expect(many.structure.notes.map((note) => note.daysUntil)).toEqual([1, 2, 3])
+  })
+
+  it('has nothing to draw when the caller passes none', () => {
+    const model = build({ today: '2026-11-24', metrics: [] })
+    expect(model.structure).toEqual({ marks: [], notes: [] })
+  })
+})

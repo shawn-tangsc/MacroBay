@@ -39,7 +39,7 @@ export function createInitialMarketAnalysisRequest(deps: {
   hasModel: () => Promise<boolean>
 }) {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
-  return async (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, slot?: AnalysisSessionSlot): Promise<{ itemId: string; queued: true }> => {
+  return async (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, slot?: AnalysisSessionSlot): Promise<{ itemId: string; queued: true; preparing?: true }> => {
     if (mode !== 'initial' && mode !== 'refresh') throw new Error('analysis-invalid-request')
     // Asked before anything is written: a disabled capability must not create a group, a freeze job
     // or a run, so there is nothing left behind for a later run to trip over.
@@ -93,6 +93,8 @@ export function createInitialMarketAnalysisRequest(deps: {
       analysisKind: 'market', eventGroupId: group.id, triggerKey, analysisPhase: mode === 'refresh' ? 'correction' : 'initial', asOf: deps.now()
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { itemId: item.itemId, queued: true }
+    // 冻结还在跑：这次点击**已经生效**，只是没等到终态。带 `preparing` 回去，界面据此说「正在准备」。
+    if (outcome.state === 'preparing') return { itemId: item.itemId, queued: true, preparing: true }
     throw new Error(enqueueFailureCode(outcome.errorCode))
   }
 }
@@ -111,14 +113,69 @@ const ENQUEUE_FAILURE_CODES = [
   'analysis-event-group-not-found',
   'analysis-insufficient-data',
   // 原始记录已不在保留期 / 引不出可核对的证据：不是网络或模型问题，重试也不会自己好。
-  'analysis-missing-evidence'
+  'analysis-missing-evidence',
+  /**
+   * 冻结这条链上真会出现的内部校验码（2026-12-01 补）。它们都表示「请求的形状没过检查」，
+   * 重试通常不会自己好，但界面必须说得出口是哪一类，而不是一句「请稍后重试」。
+   */
+  'analysis-invalid-job-payload',
+  'analysis-module-id-mismatch',
+  'analysis-snapshot-invalid',
+  'analysis-run-invalid'
 ] as const
+
+/**
+ * 读者点「重新生成」时的**按组**入口。
+ *
+ * 为什么必须是单独一条：`requestInitialMarketAnalysis` 的落点是条目——它在所有合格条目里挑一条，
+ * 挑不到就抛 `analysis-not-eligible`。而模块信号与定时盘口建的组 `eventRefs` 本来就是空的（信号
+ * 不是条目，当初特意没有塞假 itemId），所以「用现在的数据再出一份」这类组永远到不了分析：读者
+ * 每点一次都只会收到一句拒绝，界面上看起来就是「按钮没用」。
+ *
+ * 语义与手动纠正一致（`analysisPhase: 'correction'`）：产出**新**记录、旧摘要原样保留、组指针指向
+ * 新记录。不建假条目、不借用别的组、不在旧记录上覆盖。
+ *
+ * 两级闸与条目入口相同：能力关闭、没有可用模型都在入队之前问，问完才排冻结——关掉的功能不该留下
+ * 任何一行。真跑不了就抛具名码（与 `enqueueFailureCode` 同一张表），不吞。
+ */
+export function createGroupCorrectionRequest(deps: Readonly<{
+  repository: MarketAnalysisRepository
+  jobRuntime: JobRuntime
+  now: () => string
+  /** 能力开关。缺席（headless / 测试装配）表示不设这道门。 */
+  isEnabled?: () => Promise<boolean>
+  /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
+  hasModel: () => Promise<boolean>
+}>): (eventGroupId: string, triggerKey?: string) => Promise<{ eventGroupId: string; queued: true }> {
+  const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
+  return async (eventGroupId, triggerKey = 'manual.refresh') => {
+    if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
+    if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
+    if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
+    // 单飞：同一组已有在跑的冻结或运行，就是读者这次点击要等的那一次。报 queued 比再排一条诚实
+    // ——读者点的是「重出一份」，而那份正在路上。
+    const activeFreeze = deps.jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
+      statuses: ['queued', 'running'], payload: { eventGroupId }, limit: 1 })
+    const inFlight = activeFreeze.length > 0 || deps.repository.listRuns()
+      .some(run => run.eventGroupId === eventGroupId && initialMarketAnalysisRequestPolicy.inFlightStatuses.includes(run.status))
+    if (inFlight) return { eventGroupId, queued: true }
+    const outcome = await enqueue({
+      analysisKind: 'market', eventGroupId, triggerKey, analysisPhase: 'correction', asOf: deps.now()
+    })
+    if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
+    if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }
+    throw new Error(enqueueFailureCode(outcome.errorCode))
+  }
+}
 
 function enqueueFailureCode(errorCode: string): string {
   const known = ENQUEUE_FAILURE_CODES.find(code => errorCode.includes(code))
   if (known) return known
+  // 表外的码**原样**带出去（截断，防把任意内部文本整段抛给渲染层），同时留一条结构化日志。
+  // 旧写法折成 `analysis-initial-request-failed`，界面只剩「请稍后重试」，把「哪一步没过」
+  // 丢在了这一层；渲染层现在按「内部校验没过」说，并把原始码写进 app.log。
   console.log(JSON.stringify({ marker: 'MI_ANALYSIS_ENQUEUE_UNMAPPED', errorCode }))
-  return 'analysis-initial-request-failed'
+  return errorCode.length > 0 ? errorCode.slice(0, 120) : 'analysis-initial-request-failed'
 }
 
 function eligible(item: IntelligenceItem): boolean {

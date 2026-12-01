@@ -16,6 +16,8 @@ import { dailyBriefingPolicy } from '../../../contracts/dailyBriefing'
 import { indicatorNameOf } from '../../../contracts/indicatorNames'
 import type { DirectionAdvice } from '../../../contracts/marketAnalysisContracts'
 import { buildBriefingReadingRows, type FearGreedBaseline } from './dailyBriefingMarketRows'
+import { buildSession } from './dailyBriefingDocumentSession'
+import { directionChangeOf } from './dailyBriefingConclusionMerge'
 import { buildLeverageBlock, buildPolicyPathBlock } from './dailyBriefingDataBlocks'
 import { proseLanguageBreach } from './dailyBriefingProseLanguage'
 import { macroEmptyCode, macroEmptyHours, newsEmptyCode, nextEmptyCode } from './dailyBriefingEmptyCodes'
@@ -56,6 +58,7 @@ export function buildDailyBriefingDocument(input: Readonly<{
   previous?: DailyBriefingDocument
 }>): DailyBriefingDocument {
   const { packet, date } = input
+  const session = buildSession(packet, date)
   const readings = buildBriefingReadingRows(packet, previousFearGreedBaseline(packet, input.previous))
   const news = selectNews(packet)
   const macroCandidates = selectMacroCandidates(packet, new Set(packet.macroWebValueKeys ?? []))
@@ -116,6 +119,7 @@ export function buildDailyBriefingDocument(input: Readonly<{
       timeZone: packet.timeZone
     }),
     status: buildStatus(packet, readings),
+    ...(session === undefined ? {} : { session }),
     lede: Object.freeze({
       source: 'template' as const,
       text: '',
@@ -203,7 +207,7 @@ function buildComparison(current: DailyBriefingDocument, previous: DailyBriefing
   const previousMacro = new Set(previous.news.macro.map((item) => item.eventKey))
   return Object.freeze({
     previousDate: previous.edition.date,
-    directionChanged: currentDirection !== previousDirection,
+    directionChanged: directionChangeOf(previousDirection, currentDirection).directionChanged,
     ...(previousDirection ? { previousDirection } : {}),
     ...(btcFunding !== undefined && previousFunding !== undefined ? { fundingBtcDelta: btcFunding - previousFunding } : {}),
     ...(stablecoin !== undefined && previousStablecoin !== undefined ? { stablecoinDelta: stablecoin - previousStablecoin } : {}),

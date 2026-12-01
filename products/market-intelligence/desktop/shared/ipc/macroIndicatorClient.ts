@@ -143,9 +143,13 @@ function readExpected(value: unknown): NonNullable<MacroIndicatorCardFact['next'
   if (!Number.isFinite(Date.parse(value.asOf))) return undefined
   if (value.provenance === 'market-implied') {
     // 盘口这一档必须带成交量：没有成交量的「市场预期」无法验证，也就不该自称来自盘口。
-    return isFiniteNumber(value.marketVolume) && value.marketVolume > 0
-      ? { value: value.value, provenance: 'market-implied', asOf: value.asOf, marketVolume: value.marketVolume }
-      : undefined
+    if (!isFiniteNumber(value.marketVolume) || value.marketVolume <= 0) return undefined
+    // 地址只认 `https://` 的那一条（与外链的既有校验一致）；不合格就当没有这一位，那一行不做可点。
+    const marketUrl = typeof value.marketUrl === 'string' && value.marketUrl.startsWith('https://') ? value.marketUrl : undefined
+    return {
+      value: value.value, provenance: 'market-implied', asOf: value.asOf, marketVolume: value.marketVolume,
+      ...(marketUrl === undefined ? {} : { marketUrl })
+    }
   }
   if (value.provenance === 'source-survey') {
     return { value: value.value, provenance: 'source-survey', asOf: value.asOf }

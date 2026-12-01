@@ -55,8 +55,8 @@ describe('market-intelligence approvals', () => {
     expect(ready?.requestedDisruptionLevels).toEqual(['channel', 'desktop'])
   })
 
-  it('keeps the phone leg to the six events the user approved for it', () => {
-    // N2 日报完成、N3 信号、N5 宏观事件、N11 事件开始前、N10 舆情、分析结论。
+  it('keeps the phone leg to the seven events the user approved for it', () => {
+    // N2 日报完成、N3 信号、N5 宏观事件、N11 事件开始前、N10 舆情、分析结论、市场状态换人。
     // N10 只批手机（2026-11-18 撤掉 center），结论批 center + channel——两档的差别是产品决定。
     expect(ids.filter((id) => levelsOf(id).includes('channel'))).toEqual([
       'market-intelligence.briefing.ready',
@@ -64,7 +64,10 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.macro.event-landed',
       'market-intelligence.calendar.event-upcoming',
       'market-intelligence.sentiment.alert',
-      'market-intelligence.analysis.conclusion'
+      'market-intelligence.analysis.conclusion',
+      // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：这是市场事实变了（谁在领涨），与
+      // signal 同类；判据限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面、不批提示。
+      'market-intelligence.market-state.relative-strength'
     ])
   })
 
@@ -82,12 +85,20 @@ describe('market-intelligence approvals', () => {
       'market-intelligence.sentiment.alert',
       // 非低重要性舆情（2026-11-18）：只批桌面。提示是另一种打扰，桌面已经说了一次。
       'market-intelligence.news.item-arrived',
+      // 强度恰为 3 的那一档（用户 2026-12-01 拍）：只批中心——桌面留给 ≥4，提示也不批。
+      'market-intelligence.news.item-arrived-center-only',
       'market-intelligence.analysis.conclusion',
       // 分析没跑成（2026-11-18）：只批中心——不进桌面、不进手机，提示那一格没有获批。
       'market-intelligence.analysis.failed',
       // R42（2026-11-18）：资金面读数变了，只批中心 + 提示弹框；toast 那一格没批。
       'market-intelligence.capital-flow.etf-updated',
-      'market-intelligence.capital-flow.stablecoin-updated'
+      'market-intelligence.capital-flow.stablecoin-updated',
+      // 市场状态腿状态（2026-11-30 产品经理签，`69a7bfc65`）：只批中心——「我们没读到这条腿」，
+      // 不是市场出了事、也不是要他动手；手机档留给「出了份分析」和「要你动手」两类，提示更不批。
+      'market-intelligence.market-state.leg-status',
+      // 市场状态换人（2026-11-30 产品经理签，`69a7bfc65`）：批中心 + 手机。市场事实的通知，
+      // 手机已经说了一次，提示那一格没有获批。
+      'market-intelligence.market-state.relative-strength'
     ])
   })
 

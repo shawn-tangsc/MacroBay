@@ -13,7 +13,6 @@ import type { FlowLabelDirection } from './capitalFlowLabels'
 export type FlowAccessibleText = {
   a11yNoFlow: string
   a11yLabel: string
-  a11yCell: string
   flowDirections: Readonly<Record<FlowLabelDirection, string>>
 } & ({ a11yAmountYi: string; a11yAmountWan: string } | { a11yAmountMillion: string })
 
@@ -41,12 +40,16 @@ export function flowAccessibleAmount(text: FlowAccessibleText, value: number): s
   return fillLabelParams(text.a11yAmountMillion, { value: number(absolute / 1_000_000, 1) })
 }
 
-/** Direction + amount + scope: `净流入 4.026 亿美元，全部美元稳定币`. */
+/**
+ * Direction + amount: `净流入 4.026 亿美元`.
+ *
+ * 用户 2026-11-26 把范围那半句一起否掉了（「这个就不是废话了？还不删？」）。单元格在表里、
+ * 列头已经说了是哪一条线，读屏不必再听一遍范围；图表那颗标签的外层容器也已经有标题。
+ */
 export function flowAccessibleName(
   text: FlowAccessibleText,
   value: number,
-  direction: FlowLabelDirection,
-  scope: string
+  direction: FlowLabelDirection
 ): string {
   // A flat row has no direction worth saying: "持平 没有净流入" repeats itself.
   const spoken = Object.is(value, 0) || value === 0
@@ -55,5 +58,5 @@ export function flowAccessibleName(
         direction: text.flowDirections[direction],
         amount: flowAccessibleAmount(text, value)
       })
-  return fillLabelParams(text.a11yCell, { amount: spoken, scope })
+  return spoken
 }

@@ -6,6 +6,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import type {
   EvidenceExcerptQueryInput,
+  FundingRateDayCloses,
   FundingRateHistoryQueryInput,
   FundingRateHistoryResult,
   CapitalConditionsSnapshotQueryInput,
@@ -32,6 +33,7 @@ import {
   resolveFearGreedSnapshotBucket,
   isVisibleEtfPublicSnapshot,
   isWithinCapitalConditionsSnapshotDtoBudget,
+  isUtcDayCloseSeries,
   toEtfPublicSnapshot
 } from '../../../contracts/intelligenceQueryContracts'
 import { divergenceUnavailable, isCanonicalDivergenceTime, isMarketDivergenceResult } from '../../../contracts/marketDivergence'
@@ -200,24 +202,46 @@ export function asMarketDivergenceInput(value: unknown): { asOf: string } | unde
   return isCanonicalDivergenceTime(value.asOf) ? { asOf: value.asOf } : undefined
 }
 
-function asOpenInterestHistoryInput(value: unknown): { asOf: string; window: OpenInterestWindow } | undefined {
-  if (!isExactDataRecord(value, ['asOf', 'window'])) return undefined
-  return isCanonicalOpenInterestTime(value.asOf) && isOpenInterestWindow(value.window) ? { asOf: value.asOf, window: value.window } : undefined
+function asOpenInterestHistoryInput(value: unknown): { asOf: string; window: OpenInterestWindow; includeDailyCloses?: boolean } | undefined {
+  if (isExactDataRecord(value, ['asOf', 'window'])) {
+    return isCanonicalOpenInterestTime(value.asOf) && isOpenInterestWindow(value.window) ? { asOf: value.asOf, window: value.window } : undefined
+  }
+  if (!isExactDataRecord(value, ['asOf', 'window', 'includeDailyCloses'])) return undefined
+  if (!isCanonicalOpenInterestTime(value.asOf) || !isOpenInterestWindow(value.window)) return undefined
+  if (typeof value.includeDailyCloses !== 'boolean') return undefined
+  return { asOf: value.asOf, window: value.window, includeDailyCloses: value.includeDailyCloses }
 }
 
 function asFundingRateHistoryInput(value: unknown): FundingRateHistoryQueryInput | undefined {
-  return isExactDataRecord(value, ['asOf']) && isCanonicalFundingRateHistoryTime(value.asOf) ? { asOf: value.asOf } : undefined
+  if (isExactDataRecord(value, ['asOf'])) return isCanonicalFundingRateHistoryTime(value.asOf) ? { asOf: value.asOf } : undefined
+  if (!isExactDataRecord(value, ['asOf', 'includeDailyCloses'])) return undefined
+  if (!isCanonicalFundingRateHistoryTime(value.asOf) || typeof value.includeDailyCloses !== 'boolean') return undefined
+  return { asOf: value.asOf, includeDailyCloses: value.includeDailyCloses }
 }
 
 function fundingRateHistoryResult(value: unknown, input: FundingRateHistoryQueryInput): FundingRateHistoryResult {
   if (isExactDataRecord(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
   if (isExactDataRecord(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === fundingRateHistoryPolicy.unavailableFailureCode) return fundingRateHistoryUnavailable()
-  if (!isExactDataRecord(value, ['state', 'asOf', 'btc', 'eth']) || value.state !== 'available' || value.asOf !== input.asOf) return fundingRateHistoryUnavailable()
-  const btc = fundingHistoryRows(value.btc, input.asOf)
-  const eth = fundingHistoryRows(value.eth, input.asOf)
+  // 带不带日收盘是两个合法形状，各查各的：多出来的一段必须自己过校验，缺的那一段不用补。
+  const withDayCloses = isExactDataRecord(value, ['state', 'asOf', 'btc', 'eth', 'dailyCloses'])
+  const plain = isExactDataRecord(value, ['state', 'asOf', 'btc', 'eth'])
+  if ((!plain && !withDayCloses) || (value as Record<string, unknown>).state !== 'available' || (value as Record<string, unknown>).asOf !== input.asOf) return fundingRateHistoryUnavailable()
+  const record = value as Record<string, unknown>
+  const btc = fundingHistoryRows(record.btc, input.asOf)
+  const eth = fundingHistoryRows(record.eth, input.asOf)
   if (!btc || !eth) return fundingRateHistoryUnavailable()
-  const result = { state: 'available' as const, asOf: input.asOf, btc, eth }
+  const dayCloses = withDayCloses ? fundingDayCloses(record.dailyCloses) : undefined
+  if (withDayCloses && !dayCloses) return fundingRateHistoryUnavailable()
+  const result = { state: 'available' as const, asOf: input.asOf, btc, eth, ...(dayCloses ? { dailyCloses: dayCloses } : {}) }
   try { return new TextEncoder().encode(JSON.stringify(result)).byteLength <= fundingRateHistoryPolicy.maximumDtoBytes ? result : fundingRateHistoryUnavailable() } catch { return fundingRateHistoryUnavailable() }
+}
+
+/** 两个资产成对、样本数等于点数：一份缺了或补齐了的分位序列不许过 IPC。 */
+function fundingDayCloses(value: unknown): FundingRateDayCloses | undefined {
+  if (!isExactDataRecord(value, ['btc', 'eth'])) return undefined
+  const btc = (value as Record<string, unknown>).btc
+  const eth = (value as Record<string, unknown>).eth
+  return isUtcDayCloseSeries(btc) && isUtcDayCloseSeries(eth) ? { btc, eth } : undefined
 }
 
 function fundingHistoryRows(value: unknown, asOf: string): readonly { observedAt: string; ratePercent: number }[] | undefined {
@@ -246,7 +270,10 @@ function capitalConditionsResult(value: unknown, input: CapitalConditionsSnapsho
         change1dPercent: value.coreStablecoins.change1dPercent as number, change7dUsd: value.coreStablecoins.change7dUsd as number,
         change7dPercent: value.coreStablecoins.change7dPercent as number, change30dUsd: value.coreStablecoins.change30dUsd as number,
         change30dPercent: value.coreStablecoins.change30dPercent as number,
-        ...(value.coreStablecoins.dailyFlows ? { dailyFlows: value.coreStablecoins.dailyFlows as readonly { tradingDate: string; netFlowUsd: number }[] } : {})
+        // 行里带当日总供给：三格与总供给都由这条序列算（用户 2026-11-25 的口径）。读侧还有
+        // `isValidCapitalConditionsDailyFlows` 复核一次，所以这里的断言只是把已知形状交出去。
+        ...(value.coreStablecoins.todayTotalUsd === undefined ? {} : { todayTotalUsd: value.coreStablecoins.todayTotalUsd as number }),
+        ...(value.coreStablecoins.dailyFlows ? { dailyFlows: value.coreStablecoins.dailyFlows as readonly { tradingDate: string; netFlowUsd: number; totalUsd: number }[] } : {})
       }, conclusion: 'partial'
     }
     return isWithinCapitalConditionsSnapshotDtoBudget(result) ? result : capitalConditionsUnavailable()
@@ -272,9 +299,14 @@ function isStablecoinCoreRecord(value: unknown, asOf: string): value is Record<s
   if (!value || typeof value !== 'object') return false
   const fields = Object.getOwnPropertyNames(value)
   const required = ['observedAt', 'verifiedAt', 'currentUsd', 'change1dUsd', 'change1dPercent', 'change7dUsd', 'change7dPercent', 'change30dUsd', 'change30dPercent']
-  if (!(fields.length === required.length || fields.length === required.length + 1) || !isExactDataRecord(value, fields) || !required.every((field) => fields.includes(field))) return false
+  /** 可选键：逐日序列，与**今日盘中**总供给（2026-11-28 起，读者要看今天）。 */
+  const optional = ['dailyFlows', 'todayTotalUsd']
+  if (fields.length < required.length || fields.length > required.length + optional.length) return false
+  if (!isExactDataRecord(value, fields) || !required.every((field) => fields.includes(field))) return false
   if (fields.includes('dailyFlows') && !isValidCapitalConditionsDailyFlows(value.dailyFlows, asOf)) return false
-  return fields.every((field) => required.includes(field) || field === 'dailyFlows')
+  // 盘中总供给给了就必须是个能显示的正数；给不出就用「缺席」表示拿不到，不许填 0。
+  if (fields.includes('todayTotalUsd') && (typeof value.todayTotalUsd !== 'number' || !Number.isFinite(value.todayTotalUsd) || value.todayTotalUsd <= 0)) return false
+  return fields.every((field) => required.includes(field) || optional.includes(field))
 }
 
 const DAY_LABEL_PATTERN = /^\d{4}-\d{2}-\d{2}$/

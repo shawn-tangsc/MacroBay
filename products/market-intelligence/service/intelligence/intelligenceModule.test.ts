@@ -27,7 +27,7 @@ import { getIntelligenceModule, resetIntelligenceModuleForTests, type Intelligen
 import type { CapitalConditionsPlatformFetch } from './capital-conditions/capitalConditionsHttpClient'
 import { intelligenceCollectJobId } from './application/sourceRuntimeOrchestrator'
 import { INTELLIGENCE_NORMALIZE_RAW_RECORDS_JOB } from './jobs/intelligenceJobIds'
-import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, GROUP_MARKET_ANALYSIS_CHANGE_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
+import { RECOVER_MARKET_ANALYSIS_RUNS_JOB, FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB } from './jobs/marketAnalysisJobIds'
 import { access } from 'node:fs/promises'
 
 /** The module now requires its platform hooks on the first call; the mocked net.fetch stands in. */
@@ -68,7 +68,6 @@ describe('intelligence module calendar evidence composition', () => {
     expect(jobRuntime.listSchedules().map(definition => definition.id)).toEqual(expect.arrayContaining([
       RECOVER_MARKET_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
     ]))
-    expect(jobRuntime.listRuns({ handlerId: GROUP_MARKET_ANALYSIS_CHANGE_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: RUN_MARKET_ANALYSIS_JOB })).toHaveLength(0)
     expect(jobRuntime.listRuns({ handlerId: VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB })).toHaveLength(1)
@@ -283,7 +282,18 @@ describe('intelligence module calendar evidence composition', () => {
     await vi.waitFor(() => {
       expect(jobRuntime.listRuns({ definitionId: intelligenceCollectJobId('defillama-stablecoins') })).toHaveLength(1)
     })
-    expect(platformFetch).toHaveBeenCalledTimes(2)
+    // 按端点各数一次，不数总数、也不按「含 stablecoin」过滤（架构师 2026-11-27）：这条测的是
+    // 「资本存量那一路被恢复并真的取数」。裸总数会随任何一个源的默认值变化再红一次，红了也说不清是谁多打的
+    // ——2026-11-26 起免钥匙的默认源启动就采，同一个夹具里 binance 的 funding / OI 两路本来也会打 4 次。
+    // 两条端点都必须真的被请求、且各只一次：同一条被采两次是启动/排期重复注册，属真缺陷。
+    const fetchedEndpoints = () => platformFetch.mock.calls.map((call) => String(call[0]))
+    const requestCount = (endpoint: string) => fetchedEndpoints().filter((called) => called === endpoint).length
+    await vi.waitFor(() => {
+      expect({
+        stablecoins: requestCount('https://stablecoins.llama.fi/stablecoins'),
+        stablecoinHistory: requestCount('https://stablecoins.llama.fi/stablecoincharts/all')
+      }).toEqual({ stablecoins: 1, stablecoinHistory: 1 })
+    })
   })
 
   it('uses the bootstrap-injected platform fetch for the enabled capital collector', async () => {

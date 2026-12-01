@@ -224,3 +224,29 @@ describe('daily briefing observation cadence', () => {
     })
   })
 })
+
+/**
+ * R47 §6.2 的可见后果：半日市那天 13:00 就收盘了。without the table the row is judged against
+ * 16:00 and the newest session looks like it is not due yet — so three missing sessions read as two.
+ */
+describe('trading-day basis comes from the closure table (R47 §6.2)', () => {
+  const asOf = '2026-11-27T19:00:00.000Z' // 14:00 EST on the half day
+  const dxyAt = '2026-11-23T21:00:00.000Z' // Monday's close
+  const closures = { closed: new Set(['2026-11-26']), earlyClose: new Map([['2026-11-27', '13:00']]) }
+  const dxyState = (input: Parameters<typeof buildBriefingReadingRows>[0]) =>
+    buildBriefingReadingRows(input).market.find((row) => row.id === 'dxy')?.state
+
+  it('finds the missing session the rules alone cannot see', () => {
+    const withoutTable = packet({ asOf, dxyAt })
+    // 规则：11-27 还没到 16:00 → 期望场次是 11-25，落后 2 场，在容忍上限内。
+    expect(dxyState(withoutTable)).toBe('available')
+    // 表：11-27 13:00 已收盘 → 期望场次是 11-27，落后 3 场 → 该标成 stale。
+    expect(dxyState({ ...withoutTable, tradingDayClosures: closures })).toBe('stale')
+  })
+
+  it('keeps the rules as the fallback when the table has no row for that year', () => {
+    const withoutTable = packet({ asOf, dxyAt })
+    expect(dxyState(withoutTable)).toBe('available')
+    expect(dxyState({ ...withoutTable, tradingDayClosures: undefined })).toBe('available')
+  })
+})

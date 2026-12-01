@@ -9,15 +9,26 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
+import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
+import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
+import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
+import {
+  isCanonicalTime, isExactRecord, isExactRecordWithOptionals, isNullableScalar, isText, isTextArray,
+  MAX_TEXT_LENGTH, readReferenceList, readStringList
+} from './marketAnalysisSanitizerPrimitives'
+import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
+import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   MarketAnalysisChangeView,
   MarketAnalysisSettingsView,
+  MarketAnalysisRunDetail,
   MarketAnalysisTimelineDetail,
   MarketAnalysisTimelineEntry,
   MarketAnalysisTimelinePage,
   MarketAnalysisTriggerStatus
-} from './marketAnalysisTimelineClient'
+} from './marketAnalysisTimelineViews'
 
 /**
  * 一页的上限不是「页面大小」：首页还会补进最多 20 条还没发布的运行，两者相加才是传输上限。
@@ -38,8 +49,6 @@ const MAX_RENDERED_ROWS = 50
 const MAX_MODEL_LIST_ITEMS = MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionItems
 /** Bound on the change list a run detail may carry, mirroring the frozen record. */
 const MAX_CHANGE_FACTS = 200
-const MAX_TEXT_LENGTH = 2_000
-const CANONICAL_UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
 
 export function sanitizeSettings(value: unknown): MarketAnalysisSettingsView | undefined {
   if (!isExactRecord(value, ['enabled', 'providerId', 'modelId', 'updatedAt'])) return undefined
@@ -65,7 +74,7 @@ export function sanitizePage(value: unknown): { state: 'available'; page: Market
  * `manual-request` token was added to the policy and the copy, and every reader-triggered row
  * silently lost its line here.
  */
-export const explainableTriggerReasonCodes: readonly string[] = Object.freeze(['significance-confirmed', 'significance-below-threshold', 'calendar-unavailable', 'provider-surprise-confirmed', 'semantic-no-op', 'interval-active', 'same-release-coalesced', 'same-release-abandoned', 'hour-budget-exhausted', 'day-budget-exhausted', 'global-day-budget-exhausted', 'schedule-reserve-exhausted', 'session-slot-asia', 'session-slot-europe', 'session-slot-us', 'invalid-significance-input', 'manual-request', 'severity-confirmed', 'medium-score-confirmed', 'market-reaction-confirmed', 'restart-initial-compensated', 'restart-review-compensated', 'signal-high-triggered', 'signal-medium-triggered', 'signal-cooldown-active', 'signal-low-marker-only', 'signal-calendar-owned', 'signal-freeze-unavailable'])
+export const explainableTriggerReasonCodes: readonly string[] = Object.freeze(['significance-confirmed', 'significance-below-threshold', 'calendar-unavailable', 'provider-surprise-confirmed', 'interval-active', 'hour-budget-exhausted', 'day-budget-exhausted', 'module-day-budget-exhausted', 'global-day-budget-exhausted', 'schedule-reserve-exhausted', 'session-slot-asia', 'session-slot-europe', 'session-slot-us', 'invalid-significance-input', 'manual-request', 'signal-high-triggered', 'signal-medium-triggered', 'market-state-sharp-move', 'market-state-range-break', 'market-state-reading-flip', 'market-state-no-match', 'signal-freeze-unavailable', 'signal-freeze-job-failed', 'signal-window-not-consecutive', 'signal-baseline-insufficient', 'signal-below-baseline', 'sentiment-story-strong', 'sentiment-rules-engine', 'sentiment-below-strength', 'sentiment-no-story-key', 'sentiment-stale', 'sentiment-before-enabled', 'sentiment-invalid-time', 'sentiment-no-judgment'])
 
 function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | null {
   if (value === null || value === undefined) return null
@@ -84,22 +93,22 @@ function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | nu
 }
 
 function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined {
-  // `triggerStatus` is optional on purpose: a newer renderer must keep working against a
-  // payload from an older main process (or a mixed build), where a mandatory key turned the
-  // whole panel into "detail unavailable" instead of simply showing no decision yet.
-  //
-  // `runKey` / `failureCode` and the two run states (`running` / `failed`) are the same kind of
-  // addition: an older main process never sends them, and a renderer that demanded them would
-  // turn a whole page into "unavailable" instead of one row without a key.
-  if (!isExactRecordWithOptionals(value, ['id', 'eventGroupId', 'analysisRunId', 'kind', 'status', 'occurredAt', 'summaryRef', 'safeTitle', 'safeExcerpt', 'version'], ['triggerStatus', 'direction', 'groupType', 'groupSubject', 'runKey', 'failureCode']) ||
+  // 行的键表只有一份（`marketAnalysisTimelineEntryFields`），与服务侧的行投影配对；谁也不再抄第二份。
+  // `triggerStatus` / `direction` / `runKey` / `failureCode` / `moduleId` / `triggerKey` 都是可选的：
+  // 旧主进程不带它们时只影响那一行，不许把整页判成不可读。
+  if (!isExactRecordWithOptionals(value, marketAnalysisTimelineEntryFields.required, marketAnalysisTimelineEntryFields.optional) ||
     !isText(value.id) || !isText(value.eventGroupId) || (value.analysisRunId !== null && !isText(value.analysisRunId)) ||
     !['event', 'analysis', 'review', 'prediction-update', 'system'].includes(value.kind as string) ||
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
   const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown }
+  // 三态键单独拆出来：脏值当「没带」（不连累整页），`null` 必须原样留住——它不是缺席。
+  const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown>
+  const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
+  const triggerKey = isText(rawTriggerKey) ? rawTriggerKey : undefined
   return {
-    ...(value as MarketAnalysisTimelineEntry),
+    ...(base as MarketAnalysisTimelineEntry),
     direction: sanitizeDirectionKey((value as { direction?: unknown }).direction) ?? null,
     triggerStatus: sanitizeTriggerStatus((value as { triggerStatus?: unknown }).triggerStatus),
     // Both are optional against an older main process, and a non-text value is dropped rather than
@@ -110,7 +119,9 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     // `failureCode` 同理——没发就不出现，发了但不是文本按「没有」处理。宁可少一个键，
     // 也不把一个来路不明的串印到读者面前；老载荷的形状也因此逐字节不变。
     ...(isText(optional.runKey) ? { runKey: optional.runKey } : {}),
-    ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null })
+    ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null }),
+    ...(moduleId === undefined ? {} : { moduleId }),
+    ...(triggerKey === undefined ? {} : { triggerKey })
   }
 }
 
@@ -124,17 +135,25 @@ function titleIsReadable(status: string, title: unknown): boolean {
   return isText(title)
 }
 
-export function sanitizeDetail(entry: MarketAnalysisTimelineEntry, run: unknown, summary: unknown, predictions: unknown): { state: 'available'; detail: MarketAnalysisTimelineDetail } | undefined {
+export function sanitizeDetail(entry: MarketAnalysisTimelineEntry, run: unknown, summary: unknown, predictions: unknown): { state: 'available'; detail: MarketAnalysisRunDetail } | undefined {
   const safeRun = sanitizeRun(run)
+  if (!safeRun || safeRun.id !== entry.analysisRunId || safeRun.eventGroupId !== entry.eventGroupId) return undefined
+  // 失败行没有摘要（`summaryRef` 为空）：详情只剩运行这一半。这一档要认得出来，
+  // 否则失败行永远打不开——读者看到失败，却没有任何入口问「为什么」。
+  if (entry.summaryRef === null || entry.summaryRef === undefined) {
+    const safePredictions = sanitizePredictions(predictions ?? [])
+    if (!safePredictions) return undefined
+    return { state: 'available', detail: { run: safeRun, summary: null, predictions: [] } }
+  }
   const safeSummary = sanitizeSummary(summary)
   const safePredictions = sanitizePredictions(predictions)
-  if (!safeRun || !safeSummary || !safePredictions || safeRun.id !== entry.analysisRunId || safeRun.eventGroupId !== entry.eventGroupId || safeSummary.id !== entry.summaryRef) return undefined
+  if (!safeSummary || !safePredictions || safeSummary.id !== entry.summaryRef) return undefined
   return { state: 'available', detail: { run: safeRun, summary: safeSummary, predictions: safePredictions } }
 }
 
 function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | undefined {
-  const fields = ['id', 'eventGroupId', 'analysisPhase', 'status', 'failureCode', 'queuedAt', 'startedAt', 'completedAt', 'asOf', 'dataCutoff', 'evidenceCount']
-  if (!isExactRecordWithOptionals(value, fields, ['change'])) return undefined
+  // 键表只有一份（`marketAnalysisRunViewFields`），与自动会话卡片那一路共用；谁也不再抄第二份。
+  if (!isExactRecordWithOptionals(value, marketAnalysisRunViewFields.required, marketAnalysisRunViewFields.optional)) return undefined
   // `change` is optional: the renderer can be newer than the service that answers
   // the IPC, and an absent optional field must not fail the whole detail.
   const change = sanitizeChangeView(value.change)
@@ -142,7 +161,17 @@ function sanitizeRun(value: unknown): MarketAnalysisTimelineDetail['run'] | unde
     !['queued', 'running', 'succeeded', 'invalid-output', 'failed', 'cancelled', 'stale', 'superseded'].includes(value.status as string) ||
     change === false ||
     !isCanonicalTime(value.asOf) || !isCanonicalTime(value.dataCutoff) || typeof value.evidenceCount !== 'number' || !Number.isSafeInteger(value.evidenceCount) || value.evidenceCount < 0) return undefined
-  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null }
+  // 脏值不认、也不连累整张详情：不是文本就当它没带（与 `proseLanguage` 同一条规矩）。
+  const triggerEvidence = sanitizeTriggerEvidence(value.triggerEvidence)
+  const dataSources = sanitizeDataSources(value.dataSources)
+  // `failureDetailCode` 同理：不是文本就当它没带（这一屏说「没有记录」），不连累整条详情。
+  const failureDetailCode = typeof value.failureDetailCode === 'string' && value.failureDetailCode.length > 0
+    ? value.failureDetailCode : undefined
+  // 徽记来源：与时间轴行同一份三态。脏值当「没带」，`null` 原样留住。
+  const moduleId = value.moduleId === null
+    ? null
+    : typeof value.moduleId === 'string' && value.moduleId.length > 0 ? value.moduleId as NonNullable<MarketAnalysisTimelineDetail['run']['moduleId']> : undefined
+  return { id: value.id, eventGroupId: value.eventGroupId, analysisPhase: value.analysisPhase as MarketAnalysisTimelineDetail['run']['analysisPhase'], status: value.status as MarketAnalysisTimelineDetail['run']['status'], asOf: value.asOf, dataCutoff: value.dataCutoff, evidenceCount: value.evidenceCount, change: change ?? null, ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }), ...(failureDetailCode === undefined ? {} : { failureDetailCode }), ...(typeof value.triggerKey === 'string' && value.triggerKey.length > 0 ? { triggerKey: value.triggerKey } : {}), ...(typeof value.initialRunCompletedAt === 'string' && isCanonicalTime(value.initialRunCompletedAt) ? { initialRunCompletedAt: value.initialRunCompletedAt } : {}), ...(moduleId === undefined ? {} : { moduleId }) }
 }
 
 export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['summary'] | undefined {
@@ -161,14 +190,47 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
   if (conclusion === false) return undefined
   const eventAssessment = typeof value.eventAssessment === 'string' ? value.eventAssessment : undefined
   if (!conclusion && !eventAssessment) return undefined
-  const knownFacts = sanitizeStatementClaims(value.knownFacts, ['factId', 'statement', 'evidenceRefIds'])
-  const transmissionHypotheses = sanitizeStatementClaims(value.transmissionHypotheses, ['statement', 'evidenceRefIds'])
-  const marketReaction = sanitizeStatementClaims(value.marketReaction, ['statement', 'factIds', 'evidenceRefIds'])
-  const supportingEvidence = sanitizeStatementClaims(value.supportingEvidence, ['statement', 'evidenceRefId'])
-  const counterEvidence = sanitizeStatementClaims(value.counterEvidence, ['statement', 'evidenceRefId'])
-  const nextCatalysts = sanitizeStatementClaims(value.nextCatalysts, ['statement', 'evidenceRefIds'])
+  // 每段的键表读 `marketAnalysisSectionFields`（与写入侧同一份），不再各抄一行。
+  const knownFacts = sanitizeStatementClaims(
+    value.knownFacts,
+    marketAnalysisSectionFields.knownFacts.required,
+    marketAnalysisSectionFields.knownFacts.optional
+  )
+  const transmissionHypotheses = sanitizeStatementClaims(
+    value.transmissionHypotheses,
+    marketAnalysisSectionFields.transmissionHypotheses.required,
+    marketAnalysisSectionFields.transmissionHypotheses.optional
+  )
+  const marketReaction = sanitizeStatementClaims(
+    value.marketReaction,
+    marketAnalysisSectionFields.marketReaction.required,
+    marketAnalysisSectionFields.marketReaction.optional
+  )
+  const supportingEvidence = sanitizeStatementClaims(
+    value.supportingEvidence,
+    marketAnalysisSectionFields.supportingEvidence.required,
+    marketAnalysisSectionFields.supportingEvidence.optional
+  )
+  const counterEvidence = sanitizeStatementClaims(
+    value.counterEvidence,
+    marketAnalysisSectionFields.counterEvidence.required,
+    marketAnalysisSectionFields.counterEvidence.optional
+  )
+  // 催化剂允许带**可选** `calendarEventKey`：写入侧在「这条催化剂指向日历上某一场」时会写它。
+  // 键表读 `marketAnalysisSectionFields`——与写入侧同一份，谁也不再抄第二份。渲染侧不显示这个键，
+  // 但必须认得：曾用精确键集，一个真实摘要就因为多这一个键被判死，整张「最新 AI 结论」变成
+  // 「读取失败」（2026-11-30 真库复现）。
+  const nextCatalysts = sanitizeStatementClaims(
+    value.nextCatalysts,
+    marketAnalysisSectionFields.nextCatalysts.required,
+    marketAnalysisSectionFields.nextCatalysts.optional
+  )
   const directions = sanitizeDirections((value as { directions?: unknown }).directions)
-  if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts || directions === false) return undefined
+  // 情景：模型被要求写「什么情况下我错了」，这一段就是那条口径落到界面上的地方。读不出条目形状
+  // 就整段不出现（旧摘要/坏数据），不许因此把整份详情判成不可读。
+  const scenarios = sanitizeScenarios((value as { scenarios?: unknown }).scenarios)
+  if (!knownFacts || !transmissionHypotheses || !marketReaction || !supportingEvidence || !counterEvidence || !nextCatalysts ||
+    directions === false || scenarios === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。
   const proseLanguage = value.proseLanguage === 'zh-CN' || value.proseLanguage === 'en-US' ? value.proseLanguage : undefined
   return {
@@ -184,6 +246,7 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     counterEvidence,
     nextCatalysts,
     ...(directions ? { directions } : {}),
+    ...(scenarios ? { scenarios } : {}),
     evidenceCount: evidenceRefs.length,
     dataCaveats,
     createdAt: value.createdAt
@@ -192,10 +255,14 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
 
 function sanitizeConclusion(value: unknown): AnalysisConclusion | undefined | false {
   if (value === undefined || value === null) return undefined
-  // `newsImpact` 是 R37 加给按条解读的字段（schema 3）：详情抽屉不渲染它，但它存在时
-  // 不能把整份结论判成不可读——多一个可选字段就让时间轴详情打不开，是今天线上那次
-  // 「读取失败」的直接原因。
-  if (!isExactRecordWithOptionals(value, ['direction', 'summary', 'change', 'causalChain', 'conditions', 'macro', 'evidenceStrength', 'dataGaps'], ['newsImpact'])) return false
+  // 结论的键分两组（`marketAnalysisConclusionFields`）：`writtenKeys` 是新输出必须写的；
+  // `readOnlyHistoricalKeys` 是旧摘要里还在、这里必须认得、但新输出不许写的（`newsImpact`，
+  // R37 加、R39 C 从市场线契约移除）。渲染侧认两组并集——少认一个历史键，旧摘要就整份不可读。
+  if (!isExactRecordWithOptionals(
+    value,
+    marketAnalysisConclusionFields.writtenKeys,
+    marketAnalysisConclusionFields.readOnlyHistoricalKeys
+  )) return false
   const direction = sanitizeDirectionKey(value.direction)
   if (!direction || !isText(value.summary) || !isText(value.change) || !isText(value.causalChain) ||
     !(value.macro === null || isText(value.macro)) || !(value.evidenceStrength === null || isText(value.evidenceStrength))) return false
@@ -227,13 +294,48 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
  * terms are passed through as text rather than filtered here — the panel colours a term it knows and
  * shows the rest plainly, and the validator upstream already restricts them to the five.
  */
+/**
+ * 触发依据过白名单：只留字符串规则 id 与数字读数。形状不对就整段丢掉（界面退回「没记录」）——
+ * 半份依据比没有依据更坏：读者会以为看见的就是当时判定用的全部数字。
+ */
+/** 数据来源行：只留「非空 id + 非空名字」的项；一项都不剩就整段丢掉（界面即整行不渲染）。 */
+function sanitizeDataSources(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['dataSources']> | undefined {
+  if (!Array.isArray(value)) return undefined
+  const seen = new Map<string, string>()
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue
+    const record = entry as { sourceId?: unknown; label?: unknown }
+    const sourceId = typeof record.sourceId === 'string' ? record.sourceId.trim() : ''
+    const label = typeof record.label === 'string' ? record.label.trim() : ''
+    if (sourceId.length === 0 || label.length === 0 || seen.has(sourceId)) continue
+    seen.set(sourceId, label)
+  }
+  return seen.size === 0 ? undefined : [...seen].map(([sourceId, label]) => ({ sourceId, label }))
+}
+
+function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const record = value as { ruleId?: unknown; values?: unknown }
+  const values: Record<string, number> = {}
+  if (typeof record.values === 'object' && record.values !== null) {
+    for (const [key, entry] of Object.entries(record.values as Record<string, unknown>)) {
+      if (typeof entry === 'number' && Number.isFinite(entry)) values[key] = entry
+    }
+  }
+  const ruleId = typeof record.ruleId === 'string' && record.ruleId.length > 0 ? record.ruleId : undefined
+  if (ruleId === undefined && Object.keys(values).length === 0) return undefined
+  return { ...(ruleId === undefined ? {} : { ruleId }), values }
+}
+
 function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineDetail['summary']['directions']> | undefined | false {
   if (value === undefined || value === null) return undefined
   if (!Array.isArray(value)) return false
+  const fields = marketAnalysisSectionFields.directions
   const directions = value.map(entry => {
     // `evidenceRefIds` is part of the stored shape even though the block does not print it: an
     // exact-key check that omitted it would reject every real payload and blank the whole detail.
-    if (!isExactRecord(entry, ['horizon', 'direction', 'rationale', 'confidence', 'evidenceRefIds']) ||
+    // 键表与写入侧同一份（`marketAnalysisSectionFields`），不在这里抄第二份。
+    if (!isExactRecordWithOptionals(entry, fields.required, fields.optional) ||
       !isText(entry.horizon) || !isText(entry.direction) || !isText(entry.rationale) || !isText(entry.confidence) ||
       !readReferenceList(entry.evidenceRefIds)) return undefined
     return { horizon: entry.horizon, direction: entry.direction, rationale: entry.rationale, confidence: entry.confidence }
@@ -244,6 +346,42 @@ function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineD
 }
 
 /**
+ * 情景条目：这一段一直是摘要的必填段，但读侧从来没读过它——模型被要求写「什么情况下我错了」，
+ * 界面上一个字都没有。
+ *
+ * 键集读 `marketAnalysisSectionFields.scenarios`（与写入侧同一份）。失效条件两种记录都认：
+ * 新记录是引用快照事实或时刻的结构（只取那句话，不给渲染端看 factId），旧记录本身就是一句话。
+ * 整段读不出形状时返回 `false` 只丢这一块（不是把整份详情判死）。
+ */
+function sanitizeScenarios(value: unknown): MarketAnalysisTimelineDetail['summary']['scenarios'] | undefined | false {
+  if (value === undefined || value === null) return undefined
+  if (!Array.isArray(value)) return false
+  const fields = marketAnalysisSectionFields.scenarios
+  const rows = value.slice(0, MAX_RENDERED_ROWS).map((entry) => {
+    if (!isExactRecordWithOptionals(entry, fields.required, fields.optional)) return undefined
+    const row = entry as { asset?: unknown; horizon?: unknown; baseCase?: unknown; conditions?: unknown; invalidation?: unknown }
+    if ((row.asset !== 'BTC' && row.asset !== 'ETH') || !isText(row.horizon) || !isText(row.baseCase)) return undefined
+    const conditions = readStringList(row.conditions, MAX_MODEL_LIST_ITEMS)
+    const invalidation = invalidationStatementOf(row.invalidation)
+    if (!conditions || invalidation === undefined) return undefined
+    return { asset: row.asset, horizon: row.horizon, baseCase: row.baseCase, conditions, invalidation }
+  })
+  if (rows.some((row) => !row)) return false
+  // 空列表与缺席同义：没有情景就不出这一小节（`count` 也据实为 0）。
+  return rows.length === 0 ? undefined : rows as NonNullable<MarketAnalysisTimelineDetail['summary']['scenarios']>
+}
+
+/** 失效条件的那句话：结构记录取 `statement`，旧记录本身就是一句话。 */
+function invalidationStatementOf(value: unknown): string | undefined {
+  if (isText(value)) return value
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const statement = (value as { statement?: unknown }).statement
+    if (isText(statement)) return statement
+  }
+  return undefined
+}
+
+/**
  * A list of claims, however long it is.
  *
  * The cap is a rendering bound, not a validity rule: a model that cites fifty-four facts published a
@@ -251,10 +389,11 @@ function sanitizeDirections(value: unknown): NonNullable<MarketAnalysisTimelineD
  * the reader saw "详情暂不可用" for the newest, richest analysis in the store. Over-long lists are
  * truncated; only a malformed item fails.
  */
-function sanitizeStatementClaims(value: unknown, fields: readonly string[]): readonly Readonly<{ statement: string }>[] | undefined {
+function sanitizeStatementClaims(value: unknown, fields: readonly string[], optional: readonly string[] = []): readonly Readonly<{ statement: string }>[] | undefined {
   if (!Array.isArray(value)) return undefined
   const claims = value.map(item => {
-    if (!isExactRecord(item, fields) || !isText(item.statement)) return undefined
+    if (!isExactRecordWithOptionals(item, fields, optional) || !isText(item.statement)) return undefined
+    // 可选字段只用来「认得」，不往视图里带：这一屏不渲染它们，多带一份只是多一处会漂的形状。
     return { statement: item.statement }
   })
   return claims.some(item => !item) ? undefined : (claims as readonly Readonly<{ statement: string }>[]).slice(0, MAX_RENDERED_ROWS)
@@ -263,7 +402,9 @@ function sanitizeStatementClaims(value: unknown, fields: readonly string[]): rea
 function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['predictions'] | undefined {
   if (!Array.isArray(value)) return undefined
   const predictions = value.map((item) => {
-    const fields = ['id', 'summaryId', 'asset', 'horizonStart', 'horizonEnd', 'baseCase', 'conditions', 'invalidation', 'nextCatalyst', 'status', 'verificationDueAt', 'createdAt']
+    // 键表与服务端投影同一份（`contracts/marketAnalysisPredictionViewFields`）：这边少认一个键，
+    // 整条详情就判不可读；服务端多给一个键同理。两处不再各抄一行。
+    const fields = marketAnalysisPredictionViewFields
     if (!isExactRecord(item, fields) || !isText(item.id) || !['BTC', 'ETH'].includes(item.asset as string) || !isText(item.baseCase) ||
       !isText(item.invalidation) || !['pending', 'confirmed', 'partially-confirmed', 'invalidated', 'expired', 'insufficient-data'].includes(item.status as string) || !isCanonicalTime(item.verificationDueAt)) return undefined
     const conditions = readStringList(item.conditions, MAX_MODEL_LIST_ITEMS)
@@ -291,7 +432,13 @@ function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['pred
 function sanitizeChangeView(value: unknown): MarketAnalysisChangeView | null | undefined | false {
   if (value === undefined || value === null) return value
   if (isText(value)) return { summary: value, facts: [], missingDomainsAdded: [], missingDomainsRemoved: [], caveatsAdded: 0, caveatsRemoved: 0, evidenceRefsAdded: 0, evidenceRefsRemoved: 0 }
-  if (!isExactRecordWithOptionals(value, ['facts', 'missingDomainsAdded', 'missingDomainsRemoved', 'caveatsAdded', 'caveatsRemoved', 'evidenceRefsAdded', 'evidenceRefsRemoved'], ['summary'])) return false
+  // 键表与服务端投影同一份（`marketAnalysisChangeViewFields`）：这一段两侧各抄一份时，服务端给
+  // 变更条目多一个键、这边判定不合形状，整条详情就读不出（与 predictions 同形状）。
+  if (!isExactRecordWithOptionals(
+    value,
+    marketAnalysisChangeViewFields.viewWrittenKeys,
+    marketAnalysisChangeViewFields.viewToleratedKeys
+  )) return false
   if (!Array.isArray(value.facts) || value.facts.length > MAX_CHANGE_FACTS) return false
   if (!isTextArray(value.missingDomainsAdded) || !isTextArray(value.missingDomainsRemoved)) return false
   for (const count of [value.caveatsAdded, value.caveatsRemoved, value.evidenceRefsAdded, value.evidenceRefsRemoved]) {
@@ -315,8 +462,11 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
   // An added fact has no previous value and a removed fact has no current value, so
   // both keys are optional on the wire. The service always sends them, but rejecting
   // a payload that omits one would turn the whole detail into "unavailable".
-  const required = ['domain', 'subject', 'metric', 'unit', 'kind']
-  if (!isExactRecordWithOptionals(value, required, ['previousValue', 'value', 'subjectLabel'])) return undefined
+  // 必填键由契约表算：服务端一定写、且不能靠缺席表达的那些；前值/现值本就可能缺席，
+  // `subjectLabel` 服务端今天不发但这边认得（只读容忍）。
+  const required = marketAnalysisChangeFactRequiredKeys
+  const optional = [...marketAnalysisChangeViewFields.factOptionalOnTheWire, ...marketAnalysisChangeViewFields.factToleratedKeys]
+  if (!isExactRecordWithOptionals(value, required, optional)) return undefined
   if (!isText(value.domain) || (value.subject !== null && !isText(value.subject)) || !isText(value.metric) ||
     (value.unit !== null && !isText(value.unit)) || !['added', 'removed', 'changed'].includes(value.kind as string)) return undefined
   if (value.subjectLabel !== undefined && value.subjectLabel !== null && !isText(value.subjectLabel)) return undefined
@@ -336,70 +486,3 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
   }
 }
 
-function isNullableScalar(value: unknown): boolean {
-  return value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value))
-}
-
-function isTextArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(isText)
-}
-
-function isExactRecordWithOptionals(value: unknown, fields: readonly string[], optional: readonly string[]): value is Record<string, unknown> {
-  try {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-    const names = Object.getOwnPropertyNames(value)
-    return names.every(name => fields.includes(name) || optional.includes(name)) &&
-      fields.every((field) => {
-        const descriptor = Object.getOwnPropertyDescriptor(value, field)
-        return descriptor?.enumerable === true && 'value' in descriptor
-      })
-  } catch {
-    return false
-  }
-}
-
-export function isExactRecord(value: unknown, fields: readonly string[]): value is Record<string, unknown> {
-  try {
-    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype || Object.getOwnPropertySymbols(value).length > 0) return false
-    const names = Object.getOwnPropertyNames(value)
-    return names.length === fields.length && fields.every((field) => {
-      const descriptor = Object.getOwnPropertyDescriptor(value, field)
-      return descriptor?.enumerable === true && 'value' in descriptor
-    })
-  } catch {
-    return false
-  }
-}
-
-/**
- * Reads a list the renderer displays, truncating it to `limit` instead of rejecting a long one.
- *
- * Length is a rendering bound, never a validity rule. `isStringList` used to reject anything past
- * fifty items, so a summary that cited sixty-two evidence rows — the newest and richest analysis in
- * the store — turned its whole detail into 「最新结论详情暂不可用」, and the card healed by itself only
- * when a later, smaller run became the newest node. Only a malformed item fails now.
- */
-function readStringList(value: unknown, limit: number): readonly string[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const items = value.slice(0, limit)
-  return items.every(isText) ? items as readonly string[] : undefined
-}
-
-/**
- * Reads a stored list of references (evidence and fact identifiers).
- *
- * These are counted rather than drawn, so they never reach a screen and are not truncated: the
- * audit "证据数量" has to be the number the run actually cited instead of a page-sized cap.
- */
-function readReferenceList(value: unknown): readonly string[] | undefined {
-  return Array.isArray(value) && value.every(isText) ? value as readonly string[] : undefined
-}
-
-export function isText(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT_LENGTH
-}
-
-export function isCanonicalTime(value: unknown): value is string {
-  if (!isText(value) || !CANONICAL_UTC_MILLIS.test(value)) return false
-  try { return new Date(value).toISOString() === value } catch { return false }
-}

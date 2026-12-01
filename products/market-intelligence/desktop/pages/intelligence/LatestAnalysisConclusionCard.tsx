@@ -83,7 +83,7 @@ export function LatestAnalysisConclusionCard({ text, workspaceText, timeline, on
     && state.entries.some((entry) => entry.status === 'running' && entry.eventGroupId === cardGroupId)
   // 点了「重新分析」到运行真正出现在列表之前，这段时间也要立刻收掉那条报错（用户 2026-11-18：
   // 「点了重新分析这条报错就不该有」）；这次再失败才会有新的失败行，报错自然重现。
-  const retryRequested = requestState === 'loading' || requestState === 'queued'
+  const retryRequested = requestState === 'loading' || requestState === 'queued' || requestState === 'preparing'
   // 消息面组不提供重跑：它产出的是新闻抽屉里那三段，这张卡不会变（用户 2026-11-18）。
   const failureIsNewer = latestFailure !== undefined
     && (latest === undefined || latestFailure.occurredAt > latest.occurredAt)
@@ -97,7 +97,8 @@ export function LatestAnalysisConclusionCard({ text, workspaceText, timeline, on
   // current runs write, or the legacy labelled paragraph. Reading only the legacy field is what left
   // this card with the operation directions and no verdict once the structured contract shipped.
   const locale = text.readableLocale ?? 'zh-CN'
-  const reading = detail ? readConclusion(detail.summary, conclusionReadableNames, locale) : undefined
+  // 这张卡只读已发布的行（`state.entries` 里没有失败行），但详情是联合类型：失败那一半没有摘要。
+  const reading = detail?.summary ? readConclusion(detail.summary, conclusionReadableNames, locale) : undefined
   // The verdict only: the card is read at a glance and the labelled parts (本次变化、因果链…) are one
   // click away in the drawer, so they are cut here rather than shortened.
   const verdict = localizeAnalysisMagnitudeUnits(reading?.verdict ?? '', locale)
@@ -200,7 +201,7 @@ export function LatestAnalysisConclusionCard({ text, workspaceText, timeline, on
       size="md"
       state="error"
     /> : null}
-    {latest && detail ? <div aria-label={workspaceText.openDetail} className="mi-analysis-conclusion-card__body mi-analysis-conclusion-card__body--action" data-direction={direction ?? 'none'}
+    {latest && detail?.summary ? <div aria-label={workspaceText.openDetail} className="mi-analysis-conclusion-card__body mi-analysis-conclusion-card__body--action" data-direction={direction ?? 'none'}
       onClick={requestOpen} onKeyDown={onBodyKeyDown} role="button" tabIndex={0}
       style={direction ? { '--mi-conclusion-direction': `var(${analysisConclusionDirectionPolicy.colorTokens[direction]})` } as React.CSSProperties : undefined}>
       <p className="mi-analysis-conclusion-card__conclusion">

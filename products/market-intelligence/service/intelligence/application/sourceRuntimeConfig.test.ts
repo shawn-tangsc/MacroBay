@@ -154,10 +154,14 @@ describe('sourceRuntimeConfig', () => {
     // 只供 AI 分析用、没有任何看板模块读它 → 也默认开（读者 2026-11-12：「还没用上的」不包括它们）。
     expect(createDefaultSourceProfile(requireDefinition('defillama-tvl')).enabled).toBe(true)
     expect(createDefaultSourceProfile(requireDefinition('binance-spot-market')).enabled).toBe(true)
+    // 舆情源全部默认开：包括 2026-11-26 从「维护备用」标进舆情的 Fed、CFTC（免费 + 已就绪 + 有读者可见产出）。
+    for (const sourceId of ['sec-rss', 'federal-reserve-rss', 'cftc-rss']) {
+      expect(createDefaultSourceProfile(requireDefinition(sourceId)).enabled, sourceId).toBe(true)
+    }
     // 维护备用（`maintenanceOnly`，今天没有任何读者可见产出）→ 默认关。读者点名的那几条：
-    // 系统与状态那组、以太坊基金会、CFTC，另外还有美联储新闻稿、Binance API updates。
+    // 系统与状态那组、以太坊基金会，另外还有 Binance API updates。
     for (const sourceId of ['coinbase-status', 'kraken-status', 'solana-status', 'github-releases',
-      'ethereum-foundation-blog', 'cftc-rss', 'federal-reserve-rss', 'binance-api-updates']) {
+      'ethereum-foundation-blog', 'binance-api-updates']) {
       const definition = requireDefinition(sourceId)
       // 免钥匙（`none` 或 `optional-api-key`）且已就绪，只因「今天没有读者可见产出」而默认关。
       expect(definition.readiness, sourceId).toBe('live')

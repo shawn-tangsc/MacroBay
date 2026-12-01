@@ -76,6 +76,35 @@ const validOutput = {
   }
 }
 
+/**
+ * 导语同样要交代交易日事实是哪一天（Chief 2026-11-30 定，与结论/观察点/依据同一条判据）。
+ *
+ * 夹具照库里 11-29 那一版的存法：ETF 的 `observedAt` 是 `2026-11-27T00:00:00.000Z` 日期戳。
+ */
+const etfLedeDocument = (
+  windowEnd: string,
+  session?: DailyBriefingDocument['session']
+): DailyBriefingDocument => {
+  const base = document()
+  return {
+    ...base,
+    edition: { ...base.edition, date: windowEnd.slice(0, 10), windowEnd, windowStart: windowEnd },
+    ...(session === undefined ? {} : { session }),
+    data: {
+      ...base.data,
+      funds: [
+        ...base.data.funds,
+        {
+          id: 'etf-btc', group: 'funds', labelKey: 'dailyBriefing.row.etfBtc',
+          importance: { tier: 'must', source: 'rule', reasonCode: 'reading' },
+          state: 'available', value: { number: -389_100_000, format: 'flow-usd' }, change: null,
+          window: 'trading-day', observedAt: '2026-11-27T00:00:00.000Z'
+        }
+      ]
+    }
+  }
+}
+
 const documentWithMacro = (eventKeys: readonly string[], withNews = true): DailyBriefingDocument => {
   const base = document()
   const template = base.news.macro[0]!
@@ -506,5 +535,89 @@ describe('daily briefing web evidence', () => {
     expect(validateDailyBriefingEditorial(editorial, documentWithMacro(one, false), 'zh-CN', repeatedWebTool(6, url)).ok).toBe(true)
     expect(validateDailyBriefingEditorial(editorial, documentWithMacro(one, false), 'zh-CN', repeatedWebTool(7, url)))
       .toMatchObject({ ok: false, failureCode: 'invalid-shape' })
+  })
+})
+
+describe('导语也要交代交易日事实是哪一天', () => {
+  const lede = (text: string) => ({ ...validOutput, lede: text })
+  const weekend = (): DailyBriefingDocument => etfLedeDocument('2026-11-29T00:30:00.000Z', {
+    dayType: 'closed', weekend: true, readingsDate: '2026-11-27'
+  })
+
+  it('周末那期：导语引用 11-27 的 ETF 净流出、却当成当下的数 → 拒收，detail 点名 lede', () => {
+    const validated = validateDailyBriefingEditorial(
+      lede('比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'), weekend(), 'zh-CN'
+    )
+    expect(validated).toMatchObject({ ok: false, failureCode: 'missing-trading-day-date' })
+    if (validated.ok) return
+    expect(validated.detail).toContain('lede')
+    expect(validated.detail).toContain('11-27')
+  })
+
+  it('周末那期导语写出 11-27 → 通过', () => {
+    const validated = validateDailyBriefingEditorial(
+      lede('上一交易日（11-27）ETF 净流出 -3.89 亿美元，卖压主导。'), weekend(), 'zh-CN'
+    )
+    expect(validated.ok).toBe(true)
+  })
+
+  it('交易日那期、ETF 就是当天的数 → 导语不加这句也通过', () => {
+    const tradingDay = etfLedeDocument('2026-11-27T23:00:00.000Z')
+    const validated = validateDailyBriefingEditorial(
+      lede('比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'), tradingDay, 'zh-CN'
+    )
+    expect(validated.ok).toBe(true)
+  })
+})
+
+describe('四处正文位置各自判交易日日期（Chief 2026-11-30 批）', () => {
+  const weekend = (): DailyBriefingDocument => etfLedeDocument('2026-11-29T00:30:00.000Z', {
+    dayType: 'closed', weekend: true, readingsDate: '2026-11-27'
+  })
+  const undated = '比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'
+  const dated = '上一交易日（11-27）比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。'
+  const reject = (output: unknown) => {
+    const validated = validateDailyBriefingEditorial(output, weekend(), 'zh-CN')
+    expect(validated).toMatchObject({ ok: false, failureCode: 'missing-trading-day-date' })
+    return validated.ok ? [] : (validated.failures ?? []).map((entry) => entry.detail ?? '')
+  }
+
+  it('dataNote：引用 11-27 的数字不带日期 → 拒收，detail 点名 dataNote；带上 → 通过', () => {
+    expect(reject({ ...validOutput, dataNote: undated }).join(' ')).toContain('dataNote')
+    expect(validateDailyBriefingEditorial({ ...validOutput, dataNote: dated }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('invalidationNote：同样点名；带上 → 通过', () => {
+    expect(reject({ ...validOutput, invalidationNote: undated }).join(' ')).toContain('invalidationNote')
+    expect(validateDailyBriefingEditorial({ ...validOutput, invalidationNote: dated }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('items[].why：点名到第几条（不是笼统一句 why）', () => {
+    const items = validOutput.items.map((item, index) => (index === 1 ? { ...item, why: undated } : item))
+    expect(reject({ ...validOutput, items }).join(' ')).toContain('items[1].why')
+    const datedItems = validOutput.items.map((item, index) => (index === 1 ? { ...item, why: dated } : item))
+    expect(validateDailyBriefingEditorial({ ...validOutput, items: datedItems }, weekend(), 'zh-CN').ok).toBe(true)
+  })
+
+  it('nextFocus：why 与 watch 的每句话各自点名', () => {
+    const base = validOutput.nextFocus
+    expect(reject({ ...validOutput, nextFocus: { ...base, why: undated } }).join(' ')).toContain('nextFocus.why')
+    const watch = base.watch.map((entry, index) => (index === 0 ? { ...entry, implication: undated } : entry))
+    expect(reject({ ...validOutput, nextFocus: { ...base, watch } }).join(' ')).toContain('nextFocus.watch[0].implication')
+  })
+
+  it('四处一起引用、只有一处带日期 → 另外三处照样拒收（段首说过不等于段尾说了）', () => {
+    const items = validOutput.items.map((item, index) => (index === 0 ? { ...item, why: undated } : item))
+    const details = reject({
+      ...validOutput,
+      dataNote: dated,
+      invalidationNote: undated,
+      items,
+      nextFocus: { ...validOutput.nextFocus, why: undated }
+    }).join(' ')
+    expect(details).toContain('invalidationNote')
+    expect(details).toContain('items[0].why')
+    expect(details).toContain('nextFocus.why')
+    expect(details).not.toContain('dataNote:')
   })
 })

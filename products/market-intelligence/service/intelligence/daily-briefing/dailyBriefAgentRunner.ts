@@ -108,6 +108,9 @@ function runtimeFailureCodeOf(message: Readonly<{ data?: Readonly<{ parts?: read
  */
 function briefFailureCodeOf(raw: string | undefined): string {
   if (raw === 'provider-model-retired' || raw === 'provider-model-not-activated' || raw === 'provider-model-not-found') return 'model-unavailable'
+  // 余额/额度用尽单独一个码（平台已按 HTTP 402 或余额类机器码判出来，不看文案猜）：折进
+  // provider-error 之后，界面只能说「请重试」，而欠费重试一百次也不会好（用户 2026-12-01 真机）。
+  if (raw === 'provider-account-balance-insufficient') return 'model-quota-exhausted'
   return 'provider-error'
 }
 

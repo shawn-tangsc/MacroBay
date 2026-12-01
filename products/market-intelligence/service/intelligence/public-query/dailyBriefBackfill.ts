@@ -42,11 +42,12 @@ import { cryptoEtfFlowFundsUrl } from '../application/cryptoEtfSourcePolicy'
  * named gap — never a number. A stored row always wins, and a disabled or broken store is not read
  * around.
  *
- * The stablecoin level has a second read path too, but only for its own metric: the USDT+USDC
- * *core* supply the funds card shows is read from DefiLlama's per-asset histories
- * (`/stablecoin/1`, `/stablecoin/2`) and summed. It is never answered from `stablecoincharts/all`,
- * which is every USD-pegged asset and therefore a wider, different metric. Both assets must answer;
- * one missing asset stays a named `historical-api-unavailable` gap rather than half a number.
+ * The stablecoin level has a second read path too, but only for its own metric: when the store
+ * answers `empty`, the same all-USD-stablecoin daily series the card derives its snapshot from
+ * (`stablecoincharts/all`, one row per complete UTC day) answers instead. **One metric, one
+ * universe** — this tool never rebuilds the level from a narrower set of assets, so the number a
+ * reader sees cannot depend on which path happened to answer. When that series cannot answer, the
+ * row stays a named gap; a wider-or-narrower substitute is not an answer.
  */
 
 export const dailyBriefBackfillPolicy = Object.freeze({
@@ -359,9 +360,9 @@ async function readMetric(reader: Reader, asOf: string, deps: DailyBriefBackfill
         }
       }
       if (result.state === 'unavailable') return unavailable('query-unavailable', 'the capital conditions query answered unavailable.')
-      // The store holds nothing at or before the instant; the two per-asset public series might.
-      // This reader returns a value only when USDT and USDC both answered, so the core metric is
-      // never rebuilt from one asset, from a zero, or from the wider aggregate series.
+      // The store holds nothing at or before the instant; the public daily series might. It is the
+      // same all-USD-stablecoin series the card derives its snapshot from, so this tool cannot
+      // answer with a different universe than the card — a gap is the only other outcome.
       return readStablecoinHistory(asOf, deps)
     }
     case 'etf-btc':
@@ -441,18 +442,18 @@ async function readEtfHistory(asset: EtfHistoryAsset, asOf: string, deps: DailyB
 }
 
 /**
- * The two DefiLlama per-asset histories, asked only when the store answered `empty`.
+ * The all-USD-stablecoin daily series, asked only when the store answered `empty`.
  *
- * The reader owns the both-assets rule and the instant validation; this function only turns its
- * answer into this tool's vocabulary. An unavailable reader is the same named gap as a missing
- * asset, so a half-core or aggregate substitute can never be assembled here.
+ * The reader owns the day gating and the instant validation; this function only turns its answer
+ * into this tool's vocabulary. It is the same series (and the same derivation) the card uses, so
+ * no narrower universe can be assembled here — an unavailable reader is a named gap.
  */
 async function readStablecoinHistory(asOf: string, deps: DailyBriefBackfillDeps): Promise<ReadResult> {
   const read = deps.stablecoinHistory
   if (!read) {
     return unavailable(
       'historical-api-unavailable',
-      'no per-asset DefiLlama supply history interface is wired in this build; the core stablecoin gap stays.'
+      'no DefiLlama all-stablecoin daily series interface is wired in this build; the core stablecoin gap stays.'
     )
   }
   const result = await read({ asOf })

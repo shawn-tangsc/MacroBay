@@ -1,5 +1,7 @@
 import {
+  dailyBriefingDocumentSchemas,
   dailyBriefingPolicy,
+  dailyBriefingPolicyVersions,
   isDailyBriefingDocumentWithinBudget,
   isDailyBriefingLocale,
   isDailyBriefingReadingState,
@@ -18,9 +20,14 @@ import {
 
 function isDocument(value: unknown): value is DailyBriefingDocument {
   if (!isRecord(value) || !isDailyBriefingDocumentWithinBudget(value)) return false
-  if ((value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== 3 && value.schemaVersion !== 4 && value.schemaVersion !== 5 && value.schemaVersion !== 6 && value.schemaVersion !== 7 && value.schemaVersion !== 8 && value.schemaVersion !== 9 && value.schemaVersion !== 10 && value.schemaVersion !== 11 && value.schemaVersion !== 12 && value.schemaVersion !== 13 && value.schemaVersion !== 14 && value.schemaVersion !== 15 && value.schemaVersion !== 16 && value.schemaVersion !== 17) || (value.policyVersion !== 'daily-briefing.v1' && value.policyVersion !== 'daily-briefing.v2' && value.policyVersion !== 'daily-briefing.v3' && value.policyVersion !== 'daily-briefing.v4' && value.policyVersion !== 'daily-briefing.v5' && value.policyVersion !== 'daily-briefing.v6' && value.policyVersion !== 'daily-briefing.v7' && value.policyVersion !== 'daily-briefing.v8' && value.policyVersion !== 'daily-briefing.v9' && value.policyVersion !== 'daily-briefing.v10' && value.policyVersion !== 'daily-briefing.v11' && value.policyVersion !== 'daily-briefing.v12' && value.policyVersion !== 'daily-briefing.v13' && value.policyVersion !== 'daily-briefing.v14' && value.policyVersion !== 'daily-briefing.v15' && value.policyVersion !== 'daily-briefing.v16' && value.policyVersion !== 'daily-briefing.v17' && value.policyVersion !== 'daily-briefing.v18' && value.policyVersion !== 'daily-briefing.v19' && value.policyVersion !== 'daily-briefing.v20' && value.policyVersion !== 'daily-briefing.v21' && value.policyVersion !== 'daily-briefing.v22' && value.policyVersion !== 'daily-briefing.v23' && value.policyVersion !== 'daily-briefing.v24' && value.policyVersion !== 'daily-briefing.v25')) return false
+  // 版本是闭集，集合在契约里只有一处（`readings.ts`，类型也由它派生）。这里不再写一串硬编码的
+  // `!==`——那串 19 个并列已经咬过一次：schema 20 落库后守卫没跟着扩，整份文档被拒，界面显示
+  // 「读取失败」（用户 2026-11-30 真机）。升版本只改契约两处，这里不用动。
+  if (!(dailyBriefingDocumentSchemas as readonly unknown[]).includes(value.schemaVersion)) return false
+  if (!(dailyBriefingPolicyVersions as readonly unknown[]).includes(value.policyVersion)) return false
   if (!isEdition(value.edition, value.schemaVersion) || !isStatus(value.status) || !isLede(value.lede)) return false
   if (!isNews(value.news) || !isData(value.data) || !isConclusionOrNull(value.conclusion)) return false
+  if (value.session !== undefined && !isSession(value.session)) return false
   if (!isNext(value.next) || !Array.isArray(value.citations) || !isProvenance(value.provenance)) return false
   if (value.editorial !== undefined && !isEditorial(value.editorial)) return false
   return true
@@ -55,6 +62,25 @@ function isIsoMilliseconds(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)) return false
   const parsed = Date.parse(value)
   return Number.isFinite(parsed) && new Date(parsed).toISOString() === value
+}
+
+/**
+ * 今天的交易场所状态（schema 18）：三种日型闭集，半日市必须带当地收盘时刻。
+ *
+ * 不认识的日型整份拒——照着猜就会把「延后开市」画成「休市」，那是一句读者会据以行动的话。
+ */
+function isSession(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.dayType !== 'closed' && value.dayType !== 'early-close' && value.dayType !== 'late-open') return false
+  if (value.name !== undefined && !isText(value.name)) return false
+  // 19 起多两件：周末（不是节日名）与「美股读数取哪一天的收盘」。日期是交易所当地日历日，
+  // 不是瞬时——写成 ISO 瞬时就是另一个口径，整份拒。
+  if (value.weekend !== undefined && value.weekend !== true) return false
+  if (value.readingsDate !== undefined && !dailyBriefingPolicy.editionDatePattern.test(String(value.readingsDate))) return false
+  if (value.closeLocal !== undefined) {
+    if (value.dayType !== 'early-close' || !/^\d{2}:\d{2}$/.test(String(value.closeLocal))) return false
+  }
+  return value.dayType !== 'early-close' || value.closeLocal !== undefined
 }
 
 function isStatus(value: unknown): boolean {
@@ -126,7 +152,8 @@ function isReleaseTimeNotPublished(value: Record<string, unknown>): boolean {
 
 function isData(value: unknown): boolean {
   if (!hasFields(value, ['market', 'funds', 'sentiment'])) return false
-  if (!Array.isArray(value.market) || value.market.length > 7) return false
+  // 7 行是 10Y 之前的行册；schema 18 起通胀补偿是第八行（实际 10Y 与它成对同进同出）。
+  if (!Array.isArray(value.market) || value.market.length > 8) return false
   if (!Array.isArray(value.funds) || value.funds.length > 5) return false
   if (!Array.isArray(value.market) || !value.market.every(isMarketRow)) return false
   if (!Array.isArray(value.funds) || !value.funds.every(isPulseRow)) return false

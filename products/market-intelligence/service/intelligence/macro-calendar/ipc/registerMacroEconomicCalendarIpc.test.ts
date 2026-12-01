@@ -3,10 +3,119 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { MACRO_ECONOMIC_CALENDAR_IPC_METHODS } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import { registerMacroEconomicCalendarIpc } from './registerMacroEconomicCalendarIpc'
-import { marketCalendarPublicPolicy } from '../../../../contracts/macro/marketCalendarQueryContracts'
+import { marketCalendarPublicPolicy, type MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow } from '../marketCalendarStandardTable'
 
 describe('registerMacroEconomicCalendarIpc', () => {
+  /**
+   * 渲染口这条路的页是**按观测重建**的，本身没有月级字段（`dayNotes` / `dayNotesState` /
+   * `optionsExpiry`）——只有标准月读那一侧才有。不补，月格就没有休市短词、也没有到期规模
+   * （真机 2026-11-26）。红证就出在这一层：组合层那份用例全绿，而真机是空的。
+   */
+  it('adds the month-level fields the source page does not carry, before validating the page', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const input = { month: '2026-11', locale: 'zh', asOf: '2026-11-25T00:00:00.000Z' } as const
+    const expiryEvent = { eventKey: '00000000-0000-4000-8000-0000000000e1', title: 'BTC/ETH 期权月度到期',
+      countryCode: 'GLB', eventType: 'financial-event', importance: 'high', scheduledAt: '2026-11-27T08:00:00.000Z',
+      consensus: null, providerPrevious: null, providerActual: null, source: 'Narwhal',
+      sourceObservedAt: input.asOf, coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const page = { state: 'available', ...input, events: [expiryEvent], sources: marketCalendarPublicPolicy.kinds.map(eventType =>
+      ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
+    // 供应商按服务层的真实形态返回：数组与条目都是冻结的（`calendarDayNotesToPageNotes` /
+    // `readOptionsExpiryPageEntries` 的出口）。喂可变数组曾让这条用例全绿而真机整页为空。
+    const dayNote = Object.freeze({ day: '2026-11-26', closed: Object.freeze({ exchange: 'XNYS' as const, dayType: 'full' }) })
+    const optionsExpiry = Object.freeze([Object.freeze({ day: '2026-11-27', state: 'not-collected' as const })])
+    const optionsExpiryDays: (readonly string[])[] = []
+    registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
+      listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
+    } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
+    { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
+    undefined, undefined,
+    {
+      dayNotes: () => ({ state: 'available' as const, notes: Object.freeze([dayNote]) }),
+      // 「问哪几天」由供应商给（判据 `optionsExpiryDaysForMonth`：事件日 ∪ 到期表里这个月有行的天）。
+      optionsExpiryDays: () => Object.freeze(['2026-11-27']),
+      optionsExpiry: (days) => { optionsExpiryDays.push(days); return optionsExpiry }
+    })
+    const query = handlers.get(marketCalendarPublicPolicy.methods.query)
+    const result = await query!(input) as Record<string, unknown>
+    expect(result.dayNotesState).toBe('available')
+    expect(result.dayNotes).toEqual([dayNote])
+    expect(result.optionsExpiry).toEqual(optionsExpiry)
+    // 问的是供应商给的那几天，不是整页每一天。
+    expect(optionsExpiryDays).toEqual([['2026-11-27']])
+  })
+
+  /**
+   * 期权到期这一族**只落标准表**（规则生成的，按月最后一个周五），观测表里 0 行。渲染口这条读口
+   * 按观测重建页，所以 `events` 里没有到期那一行；而规模是挂在「有没有到期事件」上的，于是
+   * 数字也无从算起。真机 2026-11-27：格子里只有「美股半日市 9+」，到期一点都没有。
+   *
+   * 红证：改前实跑 `AssertionError: expected [] to deeply equal [ '…e2' ]`（`result.events`
+   * 里没有到期那一行，`optionsExpiry` 也没有 11-27）。
+   */
+  it('merges the options-expiry event the observation page does not carry, then reads its size', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const input = { month: '2026-11', locale: 'zh', asOf: '2026-11-26T06:00:00.000Z' } as const
+    const storedEvent = { eventKey: '00000000-0000-4000-8000-0000000000e0', title: '美国 核心 PCE 物价指数',
+      countryCode: 'US', eventType: 'economic-indicator', importance: 'medium',
+      scheduledAt: '2026-11-25T13:30:00.000Z', consensus: null, providerPrevious: null, providerActual: null,
+      source: 'Narwhal', sourceObservedAt: '2026-11-25T13:31:00.000Z', coverage: 'observed-unverified' }
+    const page = { state: 'available', ...input, events: [storedEvent],
+      sources: marketCalendarPublicPolicy.kinds.map(eventType => ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
+    // 标准表里那一条：08:00Z、GLB、事件码 `evt.options-expiry`。
+    const expiryEvent: MarketCalendarEvent = { eventKey: '00000000-0000-4000-8000-0000000000e2', title: 'BTC/ETH 期权月度到期',
+      countryCode: 'GLB', eventType: 'financial-event', importance: 'high',
+      scheduledAt: '2026-11-27T08:00:00.000Z', consensus: null, providerPrevious: null, providerActual: null,
+      source: 'deribit-options', sourceFeedId: 'deribit-options',
+      sourceObservedAt: '2026-11-26T00:27:42.685Z', coverage: 'observed-unverified', eventNameKey: 'evt.options-expiry' }
+    const optionsExpiry = [{ day: '2026-11-27', state: 'not-collected' as const }]
+    const daysAsked: (readonly string[])[] = []
+    registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
+      listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
+    } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
+    { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
+    undefined, undefined,
+    { dayNotes: () => ({ state: 'available' as const, notes: [] }),
+      optionsExpiryDays: () => Object.freeze(['2026-11-27']),
+      optionsExpiry: (days) => { daysAsked.push(days); return optionsExpiry },
+      venueEvents: () => [expiryEvent] })
+    const query = handlers.get(marketCalendarPublicPolicy.methods.query)
+    const result = await query!(input) as { events?: { eventKey: string }[]; optionsExpiry?: unknown }
+    // 一页里同时有观测事件与标准表那一行，**按 eventKey 去重**，各出现一次。
+    expect((result.events ?? []).map(event => event.eventKey))
+      .toEqual([storedEvent.eventKey, expiryEvent.eventKey])
+    // 规模按**并完之后**的到期日取，不是按 store 页原来那些天。
+    expect(result.optionsExpiry).toEqual(optionsExpiry)
+    expect(daysAsked).toEqual([['2026-11-27']])
+  })
+
+  it('keeps what the source page already carries and never fills an unavailable page', async () => {
+    const handlers = new Map<string, (payload: unknown) => unknown>()
+    const input = { month: '2026-11', locale: 'zh', asOf: '2026-11-25T00:00:00.000Z' } as const
+    const ownNote = { day: '2026-11-26', closed: { exchange: 'XNYS' as const } }
+    const page = { state: 'available', ...input, events: [], dayNotesState: 'available', dayNotes: [ownNote],
+      optionsExpiry: [{ day: '2026-11-27', state: 'not-collected' as const }],
+      sources: marketCalendarPublicPolicy.kinds.map(eventType => ({ eventType, status: 'unavailable', sourceObservedAt: null })) }
+    const dayNotes = vi.fn(() => ({ state: 'disabled' as const, notes: [] }))
+    const optionsExpiryDays = vi.fn(() => ['2026-11-20'])
+    const optionsExpiry = vi.fn(() => [{ day: '2026-11-20', state: 'not-collected' as const }])
+    registerMacroEconomicCalendarIpc((_id, method, handler) => handlers.set(method, handler), {
+      listEffectiveMonthAsOf: () => [], getEffectiveEventAsOf: () => undefined
+    } as never, {} as never, undefined, undefined, undefined, undefined, undefined,
+    { queryMonth: vi.fn(() => page), refresh: vi.fn(async () => ({ state: 'unavailable', sources: [], failureCode: 'disabled' })) } as never,
+    undefined, undefined, { dayNotes, optionsExpiryDays, optionsExpiry })
+    const query = handlers.get(marketCalendarPublicPolicy.methods.query)
+    const result = await query!(input) as Record<string, unknown>
+    // 源页带了的以源页为准：一个字段只有一处出处，补值不许把它覆盖掉。
+    expect(result.dayNotesState).toBe('available')
+    expect(result.dayNotes).toEqual([ownNote])
+    expect(result.optionsExpiry).toEqual([{ day: '2026-11-27', state: 'not-collected' }])
+    expect(dayNotes).not.toHaveBeenCalled()
+    expect(optionsExpiryDays).not.toHaveBeenCalled()
+    expect(optionsExpiry).not.toHaveBeenCalled()
+  })
+
   it('registers exact market refresh/query boundaries and rejects unsafe service responses', async () => {
     const handlers = new Map<string, (payload: unknown) => unknown>()
     const scope = { month: '2026-09', locale: 'zh' }
@@ -169,12 +278,16 @@ describe('registerMacroEconomicCalendarIpc', () => {
     } as never, importService as never)
 
     // 17 read methods (freshness + 未映射月读 + 事件清单 + 映射规则 + 码表 + 事件页读口
-    // + 各来源记录 + 数值修订审计) plus the two release-time writes the reader's editor uses.
-    expect([...handlers]).toHaveLength(21)
+    // + 各来源记录 + 数值修订审计) plus the two release-time writes the reader's editor uses,
+    // plus the two writes for the reader's own consensus/actual values.
+    expect([...handlers]).toHaveLength(23)
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth)?.({ month: '2026-08' })).resolves.toEqual({ state: 'unavailable', failureCode: 'query-input-invalid' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail)?.({ eventKey: 'US.FOMC.2026-12-09', asOf: '2026-08-04T00:00:00.000Z' })).resolves.toEqual({ state: 'unavailable', failureCode: 'event-not-found' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs)?.({ body: 'bad', truncated: false })).resolves.toEqual({ state: 'failed', failureCode: 'invalid-file' })
+    // 没有装配覆盖存储时这两条写入一律 `rejected`，不假装存上了。
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setManualValue)?.({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09', actual: '3.5' })).resolves.toEqual({ state: 'rejected' })
+    await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.clearManualValue)?.({ countryCode: 'US', metricKey: 'CORE_CPI', periodKey: '2026-M09' })).resolves.toEqual({ state: 'rejected' })
   })
 
   it('registers fixed provider settings IPC methods and redacts malformed runtime service output', async () => {
@@ -188,9 +301,9 @@ describe('registerMacroEconomicCalendarIpc', () => {
       getProviderHealth: () => ({ state: 'available', providers: [] })
     } as never)
 
-    // 26 = 21 + 事件清单读口 + 映射规则读口 + 码表读口 + 事件页读口 + 各来源记录读口
+    // 28 = 23 + 事件清单读口 + 映射规则读口 + 码表读口 + 事件页读口 + 各来源记录读口
     // + 数值修订审计读口（均为渲染专用只读路由）
-    expect([...handlers]).toHaveLength(26)
+    expect([...handlers]).toHaveLength(28)
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getProviderPageState)?.({})).resolves.toEqual({ state: 'unavailable', failureCode: 'provider-settings-unavailable' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.saveProviderProfile)?.({ providerId: 'macro-calendar-fed', enabled: true, sourceUrl: 'https://secret.example.test' })).resolves.toEqual({ state: 'failed', failureCode: 'provider-settings-unavailable' })
     await expect(handlers.get(MACRO_ECONOMIC_CALENDAR_IPC_METHODS.runProviderNow)?.({ providerId: 'macro-calendar-fed' })).resolves.toEqual({ state: 'failed', failureCode: 'provider-settings-unavailable' })

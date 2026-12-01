@@ -218,7 +218,12 @@ describe('the real dollar index end to end', () => {
       producerId: realMarketApiPolicy.sourceId,
       dedupeVars: { builder: 'sourceIssue', sourceId: realMarketApiPolicy.sourceId },
       bodyParams: { sourceName: 'RealMarketAPI', symbols: 'DXY' },
-      actions: []
+      // 声明是 `requiresUserAction`：没有动作平台会整条拒（`missing-action`），读者一条都收不到。
+      actions: [{
+        id: 'open-source-settings', kind: 'open',
+        deeplink: { scope: 'product', settingsDrawer: { productId: 'market-intelligence', menuId: 'sources' },
+          entityType: 'source', entityId: realMarketApiPolicy.sourceId }
+      }]
     })
     expect(JSON.stringify(submits)).not.toContain(KEY.slice(0, 8))
     macro.store.close()

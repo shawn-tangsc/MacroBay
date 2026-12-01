@@ -40,7 +40,7 @@ type DetailState =
  * The calendar event's detail, opened from the market dashboard.
  *
  * It reuses the calendar's own detail surfaces rather than drawing second ones: the same drawer shell
- * (left, unmasked, closable from the header corner, floating off the content area's edges), the same
+ * (modal with a mask, at the window's left edge, closable from the header corner), the same
  * official body — importance, category, period, source, release time, actual/previous, lifecycle and
  * caveats — and, for a release the official route does not hold, the same provider body the calendar's
  * day list uses. A second body would be a second answer to "what did this event say", and the two
@@ -80,7 +80,17 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
   }, [])
   useEffect(() => {
     let active = true
-    setDetail({ state: 'loading' })
+    /**
+     * 重读同一条事件时**不把正文换成等待态**：已有内容就留着，新值到了再换（stale-while-revalidate）。
+     * 否则每存一次值，正文整块卸载一次——画面闪一下，键盘读者的焦点也会跟着掉回文档开头。
+     * 还没有内容（第一次打开）或**换了一条事件**时才显示等待：后者靠调用点按事件重挂也能做到，
+     * 但这条判据放在组件自己身上——不然哪天多了个调用点、或有人把 `key` 去掉，就会标题换成新事件、
+     * 正文还停在上一条，而那一行的铅笔写的还是上一条事件的身份（那不是闪一下，是写错对象）。
+     */
+    setDetail(current => {
+      if (current.state !== 'available' && current.state !== 'provider') return { state: 'loading' }
+      return current.event.eventKey === selection.eventKey ? current : { state: 'loading' }
+    })
     const unavailable = (failureCode: keyof EconomicCalendarText['failures']): void => {
       if (active) setDetail({ state: 'unavailable', failureCode })
     }
@@ -161,7 +171,10 @@ export function SelectedCalendarEventDrawer({ client, selection, now, text, onCl
       {detail.source === undefined || detail.source.sourceObservedAt !== detail.event.sourceObservedAt
         ? <p className="mi-economic-calendar__comparison-rule" data-source-advanced>{text.market.sourceAdvanced}</p>
         : null}
-      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} />
+      {/* 存完就按新的瞬间重读：覆盖生效后这条事件的生效值与来源标记都变了，而且别处打开同一条
+          也要看到同一个数（只改本地状态的话，关掉再打开会回到旧值）。 */}
+      <MarketCalendarInspector event={detail.event} source={detail.source} text={text} valueClient={client}
+        onValueChanged={() => { setAsOf(now().toISOString()); setReload(value => value + 1) }} />
     </> : null}
     {detail.state === 'unavailable' && detail.failureCode === 'event-not-found'
       // The event is gone from the calendar, not unreadable: asking again cannot find it, so the

@@ -1,7 +1,8 @@
 import type { JobContext, JobRuntime } from '@platform/jobs'
 
 import type { AnalysisRunModelRef, AnalysisRunService } from '../analysis/analysisRunService'
-import { RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+import { signalFreezeJobFailedReasonCode } from '../store/marketAnalysisRepository'
+import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
 
 /**
  * 运行的家务：重启对账与周期性收尸。
@@ -14,6 +15,11 @@ export function createAnalysisRunHousekeeping(deps: Readonly<{
   isEnabled: () => Promise<boolean>
   runs: Pick<AnalysisRunService, 'recover' | 'sweepStalled'>
   jobRuntime: Pick<JobRuntime, 'listRuns'>
+  /** 账本行的读写口：作业死了要把「已排队」那一行翻走，否则它会永远停在 queued。 */
+  ledger: Readonly<{
+    get: (id: string) => Readonly<{ decision: string }> | undefined
+    skip: (id: string, reasonCode: string) => void
+  }>
   /**
    * 这次启动读者选的模型；恢复补排的运行带着它入队。取不到就传 null——
    * 调用层会在发出请求前再拦一次（解析不出来就落 `analysis-provider-not-ready`）。
@@ -51,13 +57,53 @@ export function createAnalysisRunHousekeeping(deps: Readonly<{
       if (!await deps.isEnabled()) return
       const stalled = deps.runs.sweepStalled()
       // 一条都不必写日志噪音；有陈尸时必须留下痕迹——「跑了两分钟什么都没给」正是没有痕迹的那次。
-      if (stalled.length === 0) return
-      await context.log({
-        level: 'warn',
-        message: `Interrupted ${stalled.length} stalled market analysis run(s).`,
-        metadata: { analysisRunIds: stalled }
-      })
+      if (stalled.length > 0) {
+        await context.log({
+          level: 'warn',
+          message: `Interrupted ${stalled.length} stalled market analysis run(s).`,
+          metadata: { analysisRunIds: stalled }
+        })
+      }
+      // 同一条钟上收第二类陈尸：账本说「已排队」、对应的冻结作业却已经终态失败/取消。
+      // 作业死掉的那一刻可能来不及回写（超时、进程消失），这里按作业表兜底。
+      const abandoned = abandonQueuedAttemptsWithoutLiveJob(deps)
+      if (abandoned.length > 0) {
+        await context.log({
+          level: 'warn',
+          message: `Marked ${abandoned.length} queued signal attempt(s) skipped: their freeze job is gone.`,
+          metadata: { attemptLedgerIds: abandoned, reasonCode: signalFreezeJobFailedReasonCode }
+        })
+      }
       return { stalled }
     }
   }
+}
+
+/**
+ * 把「账本 queued、冻结作业已终态失败/取消」的行翻成 skipped。
+ *
+ * 判据只看两样：作业表里存在这条尝试的**终态失败**作业，且账本行仍是 `queued`。还在排队/运行的
+ * 作业不算——那正是「已排队」的正常含义，不许误翻。
+ */
+function abandonQueuedAttemptsWithoutLiveJob(deps: Readonly<{
+  jobRuntime: Pick<JobRuntime, 'listRuns'>
+  ledger: Readonly<{ get: (id: string) => Readonly<{ decision: string }> | undefined; skip: (id: string, reasonCode: string) => void }>
+}>): readonly string[] {
+  const terminal = deps.jobRuntime.listRuns({
+    handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
+    statuses: ['failed', 'cancelled'],
+    newestFirst: true,
+    limit: 200
+  })
+  const flipped: string[] = []
+  for (const run of terminal) {
+    const payload = run.payload as { attemptLedgerId?: unknown } | null
+    const attemptLedgerId = payload?.attemptLedgerId
+    if (typeof attemptLedgerId !== 'string' || attemptLedgerId.length === 0) continue
+    const row = deps.ledger.get(attemptLedgerId)
+    if (row?.decision !== 'queued') continue
+    deps.ledger.skip(attemptLedgerId, signalFreezeJobFailedReasonCode)
+    flipped.push(attemptLedgerId)
+  }
+  return flipped
 }

@@ -39,7 +39,7 @@ function manualRequest(clickAt: string): NotificationSubmitRequest {
     eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
     ...buildAnalysisConclusionRequest({
       summary: '多头被清，价格跌到位后买盘回来了。',
-      citedCount: 2,
+      direction: 'bullish',
       triggerKey: 'manual:mi-eg-1',
       cutoff: `${cutoff}:${clickAt}`,
       occurredAt: clickAt,
@@ -54,7 +54,7 @@ function automaticRequest(triggerKey = 'signal.open-interest.oi-liquidation-prox
     eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
     ...buildAnalysisConclusionRequest({
       summary: '多头被清，价格跌到位后买盘回来了。',
-      citedCount: 2,
+      direction: 'bullish',
       triggerKey,
       cutoff: '2026-11-11T05:00:00.000Z',
       occurredAt: '2026-11-11T05:10:00.000Z',

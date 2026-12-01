@@ -18,6 +18,9 @@ import {
   INTELLIGENCE_SCORE_NEWS_SENTIMENT_JOB
 } from './jobs/intelligenceJobIds'
 import { rebuildNewsSentimentStorage } from './news-sentiment/newsSentimentStoreRecovery'
+import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
+import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
+import { createNewsSentimentSignalQuery } from './signals/newsSentimentSignals'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'
@@ -189,11 +192,18 @@ export function createIntelligenceRuntimes(input: {
     fetch: hooks?.platformFetch as unknown as typeof fetch,
     ...(hooks?.log ? { log: hooks.log } : {})
   })
+  /* 冷启动基线库：单独一个文件、只存一行「什么时候打开的自动分析」，首次扫描才写。 */
+  let newsAnalysisBaseline: ReturnType<typeof createNewsAnalysisBaselineStore> | undefined
+  try {
+    newsAnalysisBaseline = createNewsAnalysisBaselineStore(join(dataDir, newsAnalysisBaselinePolicy.fileName))
+  } catch {
+    // 打不开就是没有基线：新闻闸把每条判成「还没启用」并各记一行，可见可查，不花额度。
+    newsAnalysisBaseline = undefined
+  }
   const marketAnalysisRuntime = registerMarketAnalysisRuntime({
     jobRuntime,
     // 开盘时刻按设置的读者时区换算（唯一提供者）。
     timeZone: timeZone,
-    eventBusRuntime: hooks?.eventBusRuntime,
     pipeline,
     publicQueryService,
     structuredModelInvocation,
@@ -212,10 +222,26 @@ export function createIntelligenceRuntimes(input: {
     // 触发判定要单独问「这一条判过没有、判成什么」，窗口查询答不了。同样动态读出口：
     // 库重建后不必重启分析运行时；库打不开时返回 undefined，严重度停在「还没判」。
     latestNewsSentiment: (itemId, asOf) => newsSentimentExposure.store?.getLatestSentiment(itemId, asOf),
+    // 模块闸读的那一份：按账本行的归并键取这条新闻的最新判定（不按组取）。
+    latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
+    ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
     ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {}),
     networkReadiness: modelNetworkReadiness,
     dataDir
   })
+  /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
+  setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
+  /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
+  publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
+    readRecent: (readInput) => {
+      const store = newsSentimentExposure.store
+      /* 库打不开就抛：挂载点把这条腿记成读取失败，不画成「市场很安静」。 */
+      if (store === undefined) throw new Error('news-sentiment-storage-unavailable')
+      return store.listLatestSentiment(readInput)
+    },
+    /* 冷启动基线懒初始化：第一次扫描那一刻就是「什么时候打开的」，以后只读不改写。 */
+    readBaseline: () => newsAnalysisBaseline?.read() ?? newsAnalysisBaseline?.init(new Date().toISOString())
+  }))
   const sourcesService = createIntelligenceSourcesService({
     profileStore,
     pipeline,

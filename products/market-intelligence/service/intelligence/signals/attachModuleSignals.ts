@@ -1,11 +1,15 @@
 import type { OpenInterestHistoryResult, OpenInterestWindow } from '../../../contracts/openInterestHistory'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
+import type { CapitalConditionsSnapshotResult, FundingRateHistoryResult, SentimentOptionsCardQueryInput, SentimentOptionsCardResult } from '../../../contracts/intelligenceQueryContracts'
 import { isCanonicalSignalTime } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { MacroRouteQuery } from '../public-query/macroRouteQuery'
 import { normalizeMacroRouteMonths, queryMacroRoute } from '../public-query/macroRouteQuery'
-import { createCalendarSignalQuery, createEtfOutflowSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { sentimentOptionsCardPolicy } from '../public-query/sentimentOptionsCardPolicy'
+import { createCalendarSignalQuery, createEtfFlowAnomalySignalQuery, createFundingSignFlipSignalQuery, createOpenInterestSignalQuery, type ModuleSignalProducer } from './moduleSignalQuery'
+import { createCapitalStablecoinSignalQuery } from './capitalStablecoinSignal'
+import { createFearGreedSignalQuery } from './fearGreedSignal'
 import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../analysis/signalAnalysisRead'
+import type { SignalTriggerLedgerState } from '../analysis/signalAnalysisState'
 
 /**
  * The two readers behind `queryModuleSignals`, kept out of the public-query file.
@@ -16,8 +20,12 @@ import { assembleSignalAnalysisRead, type ModuleSignalAnalysisRead } from '../an
  */
 export type ModuleSignalHost = {
   queryOpenInterestHistory: (input: Readonly<{ asOf: string; window: OpenInterestWindow }>) => Promise<OpenInterestHistoryResult>
+  /** The funding card's own settlement-point read: the sign-flip leg judges the points the card draws. */
+  queryFundingRateHistory: (input: Readonly<{ asOf: string }>) => Promise<FundingRateHistoryResult>
   /** The panel's own snapshot read: the ETF leg judges the rows the card already draws. */
   queryCapitalConditionsSnapshot: (input: Readonly<{ asOf: string }>) => Promise<CapitalConditionsSnapshotResult>
+  /** 恐惧贪婪卡自己的读数（指数两天 + 偏斜两天）：信号判的就是卡上那两个数。 */
+  querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryModuleSignals: (input: Readonly<{ asOf: string }>) => Promise<readonly SignalWithWindow[]>
   addModuleSignalProducer: (producer: ModuleSignalProducer) => void
 } & MacroRouteQuery
@@ -31,7 +39,7 @@ export type ModuleSignalHost = {
  * 整个屏幕**恒定两次查询**：账本一次、运行一次，不按行查。
  */
 export type SignalAnalysisReader = Readonly<{
-  rows: (changeHashes: readonly string[]) => readonly { changeHash: string; decision: 'queued' | 'skipped' | 'recorded'; reasonCode: string; analysisRunId: string | null }[]
+  rows: (changeHashes: readonly string[]) => readonly SignalTriggerLedgerState[]
   runs: (runIds: readonly string[]) => Readonly<Record<string, { status: string; failureCode: string | null }>>
   analysisOffByReader: () => boolean | Promise<boolean>
 }>
@@ -59,10 +67,27 @@ export function attachModuleSignals(host: ModuleSignalHost & {
     })
   }
   // The legs that can answer a signal today, each an addition to this list rather than a second
-  // read of its own: the ETF leg reads the snapshot the capital-conditions card already draws.
+  // read of its own: the ETF and stablecoin legs read the snapshot the capital-conditions card
+  // already draws.
   const producers: ModuleSignalProducer[] = [
     createOpenInterestSignalQuery({ readHistory: input => host.queryOpenInterestHistory(input) }),
-    createEtfOutflowSignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
+    // 费率的符号反转与持仓的强平是两条规则、两个模块；读的都是各自卡片已经画出来的那份数据。
+    createFundingSignFlipSignalQuery({ readHistory: input => host.queryFundingRateHistory(input) }),
+    createEtfFlowAnomalySignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
+    // 资金面（稳定币总量与净流）：与 ETF 那条读**同一份**资金面快照，判的是每天都有的日历日序列。
+    // 它不上卡片（今天的口径）：信号只走「信号 → 扫描 → 分析」，牌子仍是 ETF 那条的事；
+    // 读取口也复用同一个，所以卡片、提醒与这里不可能各画一个数。
+    createCapitalStablecoinSignalQuery({ readSnapshot: input => host.queryCapitalConditionsSnapshot(input) }),
+    // 恐惧贪婪（指数与偏斜）：与卡片读同一份读数，判的是「相邻两个日桶」的差。
+    // 时区固定传 UTC：规则判的是 UTC 日桶（账本与桶键都用 UTC），卡片上的「几天前」这段文案
+    // 不参与判定；传读者的时区会让同一份数据在不同读者的时区里落进不同的桶。
+    createFearGreedSignalQuery({
+      readCard: input => host.querySentimentOptionsCard({
+        asOf: input.asOf,
+        windowDays: sentimentOptionsCardPolicy.windowDays[0],
+        timeZone: 'UTC'
+      })
+    }),
     // The calendar's own trigger key stays the only one that spends a call; this leg exists so the
     // chip and the analysis name the same release the same way.
     createCalendarSignalQuery({

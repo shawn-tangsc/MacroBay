@@ -10,7 +10,10 @@ import {
 } from './dailyBriefBackfill'
 import type { EtfHistoryAsOfReading } from './etfHistoryAsOf'
 import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from './macroHistoryAsOf'
-import type { StablecoinHistoryAsOfResult, StablecoinHistoryAssetPoint } from './stablecoinHistoryAsOf'
+import type { StablecoinHistoryAsOfResult } from './stablecoinHistoryAsOf'
+import { createStablecoinHistoryAsOf } from './stablecoinHistoryAsOf'
+import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
 
 const cutoff = '2026-10-30T00:00:00.000Z'
 
@@ -306,57 +309,94 @@ function etfHistoryReading(asset: 'btc' | 'eth'): EtfHistoryAsOfReading {
   })
 }
 
-/** A per-asset core-supply answer as the standalone reader returns it. */
-function stablecoinHistoryReading(): Extract<StablecoinHistoryAsOfResult, { state: 'available' }> {
-  return Object.freeze({
-    state: 'available' as const,
-    asOf: cutoff,
-    value: 251_995_000_000,
-    observedAt: '2026-10-30T00:00:00.000Z',
-    components: Object.freeze([
-      Object.freeze({
-        assetId: '1' as const, symbol: 'USDT' as const, value: 180_000_000_000,
-        tradingDate: '2026-10-29', observedAt: '2026-10-30T00:00:00.000Z',
-        sourceUrl: 'https://stablecoins.llama.fi/stablecoin/1'
-      }),
-      Object.freeze({
-        assetId: '2' as const, symbol: 'USDC' as const, value: 71_995_000_000,
-        tradingDate: '2026-10-29', observedAt: '2026-10-30T00:00:00.000Z',
-        sourceUrl: 'https://stablecoins.llama.fi/stablecoin/2'
-      })
-    ]) as readonly [StablecoinHistoryAssetPoint, StablecoinHistoryAssetPoint],
-    sourceUrl: 'https://stablecoins.llama.fi/stablecoin/1',
-    method: 'historical-api' as const
-  })
+/**
+ * 回填那条支路读的是卡片同一条 all 序列。这组用例不 mock 一个数，而是把**真 reader**
+ * 接到一段真 payload 上，再把「卡片那一路」用同一个 parser + 同一个派生算出来对比——
+ * 同一个指标名只许有一个 universe，断的是这个。
+ */
+const ALL_SERIES = [
+  { date: '2026-10-27', total: 2_900_000_000_000 },
+  { date: '2026-10-28', total: 2_950_000_000_000 },
+  { date: '2026-10-29', total: 3_000_000_000_000 },
+  { date: '2026-10-30', total: 3_010_000_000_000 }
+] as const
+
+function allSeriesPayload(rows: readonly { date: string; total: number }[] = ALL_SERIES): unknown {
+  return rows.map((row) => ({
+    date: String(Date.parse(`${row.date}T00:00:00.000Z`) / 1_000),
+    totalCirculatingUSD: { peggedUSD: row.total }
+  }))
 }
 
-describe('daily brief backfill: core stablecoin from the per-asset series', () => {
+/** 卡片那一路：同一个 parser、同一个派生（`contracts/stablecoinDailySeries.ts`）。 */
+function cardValue(rows: readonly { date: string; total: number }[] = ALL_SERIES): number {
+  const parsed = parseStablecoinDailyHistory(allSeriesPayload(rows), '2026-10-30T13:00:00.000Z')!
+  return snapshotFromStablecoinSeries(parsed)!.coreCurrentUsd
+}
+
+function stablecoinHistoryFrom(rows: readonly { date: string; total: number }[] = ALL_SERIES): (input: Readonly<{ asOf: string }>) => Promise<StablecoinHistoryAsOfResult> {
+  return createStablecoinHistoryAsOf({
+    requestHistory: async () => ({ state: 'available' as const, payload: allSeriesPayload(rows), acceptedBytes: 1 }),
+    now: () => Date.parse('2026-10-30T13:00:00.000Z')
+  }).read
+}
+
+describe('daily brief backfill: 稳定币只有一个 universe', () => {
   const emptyCapital = async (): Promise<CapitalConditionsSnapshotResult> => Object.freeze({ state: 'empty' as const, asOf: cutoff })
 
-  it('fills the core level only when both per-asset histories answer', async () => {
-    const stablecoinHistory = vi.fn(async () => stablecoinHistoryReading())
-    const result = await backfillDailyBriefFact(
+  it('同一天：库里那条（卡片路径）与回填路径给出的数逐分相等', async () => {
+    const stored = await backfillDailyBriefFact(
       { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
-      deps({ capital: emptyCapital, stablecoinHistory })
+      deps({
+        capital: async () => ({
+          ...(capital() as Extract<CapitalConditionsSnapshotResult, { state: 'available' }>),
+          coreStablecoins: {
+            ...(capital() as Extract<CapitalConditionsSnapshotResult, { state: 'available' }>).coreStablecoins,
+            currentUsd: cardValue()
+          }
+        })
+      })
     )
-
-    expect(result).toEqual({
-      state: 'available',
-      source: 'stablecoin',
-      metric: 'core-stablecoin-supply-usd',
-      asOf: cutoff,
-      value: 251_995_000_000,
-      unit: 'usd',
-      observedAt: '2026-10-30T00:00:00.000Z',
-      sourceUrl: 'https://stablecoins.llama.fi/stablecoin/1',
-      method: 'historical-api'
-    })
-    expect(isDailyBriefBackfillResult(result)).toBe(true)
-    expect(stablecoinHistory).toHaveBeenCalledWith({ asOf: cutoff })
+    const backfilled = await backfillDailyBriefFact(
+      { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
+      deps({ capital: emptyCapital, stablecoinHistory: stablecoinHistoryFrom() })
+    )
+    expect(stored).toMatchObject({ state: 'available' })
+    expect(backfilled).toMatchObject({ state: 'available' })
+    const storedValue = stored.state === 'available' ? stored.value : Number.NaN
+    const backfilledValue = backfilled.state === 'available' ? backfilled.value : Number.NaN
+    expect(backfilledValue).toBe(storedValue)
+    // 就是这一条序列最后一个完整日的值——不是 USDT+USDC 的和，也不是截止日自己那根。
+    expect(backfilledValue).toBe(3_000_000_000_000)
   })
 
-  it('keeps a stored official point ahead of the public series', async () => {
-    const stablecoinHistory = vi.fn(async () => stablecoinHistoryReading())
+  it('库里清空迫使走回填：同一个数、同一个来源（all 序列），不是两只币', async () => {
+    const result = await backfillDailyBriefFact(
+      { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
+      deps({ capital: emptyCapital, stablecoinHistory: stablecoinHistoryFrom() })
+    )
+    expect(result).toMatchObject({
+      state: 'available',
+      value: cardValue(),
+      unit: 'usd',
+      observedAt: '2026-10-30T00:00:00.000Z',
+      sourceUrl: 'https://stablecoins.llama.fi/stablecoincharts/all',
+      method: 'historical-api'
+    })
+    expect(result.state === 'available' ? result.value : 0).not.toBe(180_000_000_000 + 71_995_000_000)
+  })
+
+  it('all 序列弄空：记缺口，不出现两只币的数', async () => {
+    const result = await backfillDailyBriefFact(
+      { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
+      deps({ capital: emptyCapital, stablecoinHistory: stablecoinHistoryFrom([]) })
+    )
+    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' })
+    expect('value' in result).toBe(false)
+  })
+
+  it('库里那条仍然优先：有存量点时不读公开序列', async () => {
+    const stablecoinHistory = vi.fn(stablecoinHistoryFrom())
     const result = await backfillDailyBriefFact(
       { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
       deps({ stablecoinHistory })
@@ -367,22 +407,8 @@ describe('daily brief backfill: core stablecoin from the per-asset series', () =
     expect(stablecoinHistory).not.toHaveBeenCalled()
   })
 
-  it('keeps the gap when one asset is missing, without a half-core value', async () => {
-    const missingUsdc: StablecoinHistoryAsOfResult = Object.freeze({
-      state: 'unavailable' as const, asOf: cutoff, gapCode: 'historical-api-unavailable' as const,
-      detail: 'the DefiLlama USDC per-asset history request was refused (response-unavailable).'
-    })
-    const result = await backfillDailyBriefFact(
-      { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
-      deps({ capital: emptyCapital, stablecoinHistory: async () => missingUsdc })
-    )
-    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect('value' in result).toBe(false)
-    expect(result.state === 'unavailable' ? result.detail : '').toMatch(/USDC/)
-  })
-
-  it('does not read around a capital query that answered unavailable', async () => {
-    const stablecoinHistory = vi.fn(async () => stablecoinHistoryReading())
+  it('capital 查询说 unavailable：不绕过它去读公开序列', async () => {
+    const stablecoinHistory = vi.fn(stablecoinHistoryFrom())
     const unavailableQuery = async (): Promise<CapitalConditionsSnapshotResult> =>
       Object.freeze({ state: 'unavailable' as const, failureCode: 'capital-conditions-query-unavailable' as const })
     await expect(backfillDailyBriefFact(
@@ -392,8 +418,8 @@ describe('daily brief backfill: core stablecoin from the per-asset series', () =
     expect(stablecoinHistory).not.toHaveBeenCalled()
   })
 
-  it('validates asOf against the cutoff before asking for either asset', async () => {
-    const stablecoinHistory = vi.fn(async () => stablecoinHistoryReading())
+  it('asOf 在 cutoff 之后：先拒，两个来源都不碰', async () => {
+    const stablecoinHistory = vi.fn(stablecoinHistoryFrom())
     const capitalQuery = vi.fn(emptyCapital)
     const result = await backfillDailyBriefFact(
       { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: '2026-10-30T00:00:00.001Z' },
@@ -404,7 +430,7 @@ describe('daily brief backfill: core stablecoin from the per-asset series', () =
     expect(capitalQuery).not.toHaveBeenCalled()
   })
 
-  it('turns a throwing history read into a query gap instead of a failed turn', async () => {
+  it('历史读抛错：仍是一条命名缺口，不是一次失败的回填轮', async () => {
     const result = await backfillDailyBriefFact(
       { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
       deps({ capital: emptyCapital, stablecoinHistory: async () => { throw new Error('socket closed') } })
@@ -416,7 +442,7 @@ describe('daily brief backfill: core stablecoin from the per-asset series', () =
 describe('daily brief backfill: public history when the store holds nothing', () => {
   const emptyCapital = async (): Promise<CapitalConditionsSnapshotResult> => Object.freeze({ state: 'empty' as const, asOf: cutoff })
 
-  it('keeps the core stablecoin gap instead of substituting the wider aggregate series', async () => {
+  it('keeps the gap when no all-stablecoin series interface is wired — never a substitute number', async () => {
     const result = await backfillDailyBriefFact(
       { source: 'stablecoin', metric: 'core-stablecoin-supply-usd', asOf: cutoff },
       deps({ capital: emptyCapital })
@@ -429,9 +455,9 @@ describe('daily brief backfill: public history when the store holds nothing', ()
       gapCode: 'historical-api-unavailable'
     })
     expect('value' in result).toBe(false)
-    // The gap names the reason: no same-metric per-asset history is wired, and the core level is
-    // never rebuilt from a wider series.
-    expect(result.state === 'unavailable' ? result.detail : '').toMatch(/per-asset|core/i)
+    // The gap names the reason: the all-stablecoin series is not wired in this build, and the core
+    // level is never rebuilt from a different universe.
+    expect(result.state === 'unavailable' ? result.detail : '').toMatch(/all-stablecoin/i)
   })
 
   it('asks the public history for exactly the requested ETF asset', async () => {

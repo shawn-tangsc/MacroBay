@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import type { EventBusRuntime } from '@platform/message-bus'
 import type { JobContext, JobRuntime } from '@platform/jobs'
 import type {
   NotificationSubmitOutcome,
@@ -8,48 +7,47 @@ import type {
 
 /** 诊断标记的格式化仍从这里导出：既有调用方与用例不用改 import。 */
 export { formatMarketAnalysisContextDiagnostic } from '../analysis/analysisContextDiagnostic'
-import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
 import { buildMarketAnalysisVerificationObservations, readFundingHistory } from '../analysis/verificationObservations'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
 import { countAnalysisRuns, lastAutoRunAt } from '../analysis/analysisRunCounter'
 import { createAnalysisSignificanceGate, formatCalendarReadDiagnostic } from '../analysis/analysisSignificanceGate'
-import { createAnalysisSlotTick, hasSlotAnchor } from '../analysis/analysisSlotTick'
+import { createAnalysisSlotTick } from '../analysis/analysisSlotTick'
 import type { SessionSlotInstant } from '../analysis/analysisSlotCoverage'
-import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
+import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
 import { queryMacroRoute } from '../public-query/macroRouteQuery'
 import { createAnalysisRunService } from '../analysis/analysisRunService'
-import { createAnalysisTriggerPolicy } from '../analysis/analysisTriggerPolicy'
 import { createAnalysisModelWiring } from '../analysis/analysisModelWiring'
-import { toTriggerHistory } from '../analysis/analysisTriggerHistory'
-import {
-  decideItemTriggerSeverity, isNewsSeveritySource, readLatestNewsSentiment,
-  type ItemTriggerSeverity, type NewsSentimentVerdict
-} from '../analysis/analysisItemSeverity'
-import { createEventGroupService, eventGroupMergeKey, type AnalysisChange } from '../analysis/eventGroupService'
+import { createEventGroupService } from '../analysis/eventGroupService'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
-import { analysisReleaseCoalescingPolicy } from '../analysis/analysisReleaseCoalescing'
 import { createEvidenceSnapshotService } from '../analysis/evidenceSnapshotService'
 import { hashMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { notifyAnalysisQuota } from '../analysis/analysisQuotaNotifier'
 import { createAnalysisOrchestrator } from '../analysis/analysisOrchestrator'
 import { createAnalysisConclusionManualSend, type AnalysisConclusionSend } from '../analysis/analysisConclusionManualSend'
-import { createAnalysisNoticeDeps, createReleaseCoverageReader, notifyAbandonedRelease } from './analysisReleaseNoticeWiring'
+import { createAnalysisNoticeDeps } from './analysisReleaseNoticeWiring'
+import { createMarketCalendarAnalysisDueTable } from '../macro-calendar/marketCalendarAnalysisDueTable'
+import { listLatestSignalLedgerStates } from '../store/marketAnalysisSignalLedger'
+import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
+import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
+import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
 import type { NewsInterpretationReadResult, NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
-import { hasEligibleAnalysisAnchor, readCanonicalAsOf, readSignificanceSignals, readString, resolveDomain, safeJson } from './analysisRuntimePayload'
+import { readCanonicalAsOf, readSignificanceSignals, readString } from './analysisRuntimePayload'
 import { createSignalScanRunner } from '../signals/signalScanRunner'
+import { createMarketStateNotificationDependencies } from '../signals/marketStateNotificationWiring'
 import { createSessionSlotChecks } from './analysisSessionSlotChecks'
 import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
 import { isMarketAnalysisEnabled, isMarketAnalysisModelSet, type MarketAnalysisSettings, type MarketAnalysisSettingsPatch } from '../application/marketAnalysisSettings'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
+import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { createMarketAnalysisSettingsService, type MarketAnalysisSettingsService } from '../application/marketAnalysisSettingsService'
 import { createInMemoryMarketAnalysisSettingsStorage, createMarketAnalysisSettingsStore } from '../application/marketAnalysisSettingsStore'
 import { createPredictionVerificationService } from '../analysis/predictionVerificationService'
@@ -57,19 +55,30 @@ import type { PredictionVerificationObservation } from '../analysis/predictionVe
 import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
+import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
-import { GROUP_MARKET_ANALYSIS_CHANGE_JOB, ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
-import { createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
+import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
+import { createGroupCorrectionRequest, createInitialMarketAnalysisRequest, initialMarketAnalysisRequestPolicy } from './requestInitialMarketAnalysis'
 import { createSignalAnalysisRequest, type SignalAnalysisService } from './requestSignalAnalysis'
 
 export { buildMarketAnalysisVerificationObservations } from '../analysis/verificationObservations'
 
 export type MarketAnalysisRuntime = Readonly<{
   repository: MarketAnalysisRepository
+  /**
+   * 分析库的这条连接（`market-analysis.sqlite`）。
+   *
+   * 交出去是为了**只有一条连接**：日历发布分析的待跑表就住这个库里，写入口（日历线）与扫描方
+   * （本文件）必须用同一个句柄。各开一条会各建一张同名空表——写进去的行永远扫不到，而两边都
+   * 不报错。所以写入口只接收注入，不自己开库。
+   */
+  database: import('node:sqlite').DatabaseSync
   startRecovery: () => Promise<void>
   getSettings: () => Promise<MarketAnalysisSettings>
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
   requestInitialAnalysis: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+  /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
+  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
   requestSignalAnalysis: SignalAnalysisService
   /** 抽屉里那枚「发送到频道」：按运行 id 取结论，走与自动推送同一条提交路。 */
@@ -84,45 +93,8 @@ export type MarketAnalysisRuntime = Readonly<{
   dispose: () => void
 }>
 
-const MARKET_ANALYSIS_CONSUMER_ID = 'market-intelligence.market-analysis-trigger'
-
-/**
- * 订阅话题与处理函数名都从 manifest 读（`MI-11-R22` A1）：手写第二份数组就是漂移的源头，
- * 之前 manifest 写着 `eventConsumers: []` 而这里实注册 3 个 topic，就是这么来的。
- *
- * 声明缺失时**返回 null 并报一条具名诊断，不抛**：这段跑在 `registerProductServices` 里，
- * 而外层的 `catch { markUnavailable(); return }`（`app.ts:2630`）会在主窗渲染（`:2723`）之前
- * 直接返回——抛出去就是「白窗 + 用户看不到任何报错」，等于拿整个应用陪一条声明。
- * 缺声明由用例钉住（`product.manifest.test.ts`），运行期由这条日志留痕。
- */
-export function resolveMarketAnalysisConsumerRegistration(
-  manifest: { eventConsumers?: readonly { id: string; topics: readonly string[]; handlerId: string }[] } = marketIntelligenceProductManifest
-): { topics: readonly string[]; handlerId: string } | null {
-  const registration = manifest.eventConsumers?.find((consumer) => consumer.id === MARKET_ANALYSIS_CONSUMER_ID)
-  if (!registration) {
-    console.error(
-      `market-intelligence.event-consumer-undeclared: the manifest does not declare "${MARKET_ANALYSIS_CONSUMER_ID}", so the market analysis trigger stays off.`
-    )
-    return null
-  }
-  return registration
-}
-
-/**
- * 一条情报的严重度。判据与「要不要等判定」都在 `analysisItemSeverity` 里，这里只做投影。
- * `verdict` 缺省在两种情况下是对的：非新闻条目（从来没有判定），以及新闻还没判过（给 medium）。
- */
-export function resolveMarketAnalysisSeverity(
-  item: import('../schema/intelligenceRecord').IntelligenceItem,
-  verdict?: NewsSentimentVerdict
-): ItemTriggerSeverity {
-  const decision = decideItemTriggerSeverity(item, verdict)
-  return decision.decision === 'decided' ? decision.severity : 'medium'
-}
-
 export function registerMarketAnalysisRuntime(input: Readonly<{
   jobRuntime: JobRuntime
-  eventBusRuntime?: EventBusRuntime
   pipeline: IntelligencePipeline
   publicQueryService: MarketIntelligencePublicQueryService
   structuredModelInvocation: Pick<import('@platform/ai/invocation/structuredModelInvocation').StructuredModelInvocationService, 'invoke'>
@@ -149,6 +121,15 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
    * 缺省时新闻条目拿不到判定，严重度停在 medium——不冒充重要，也不触发分析。
    */
   latestNewsSentiment?: (itemId: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  /** 按**归并键**取这条新闻的最新判定（模块闸与卡片共用同一个取法）。 */
+  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => import('../schema/newsSentiment').NewsSentimentRecord | undefined
+  /**
+   * 自动分析的冷启动基线：读者「什么时候打开的自动分析」。
+   *
+   * 生产者那一笔落地之前没有它——缺省时新闻模块闸把每一条都判成「还没启用」并各记一行
+   * `skipped`，**可见、可查**，而不是悄悄花掉事件线的额度。独立于推送开关注（两件独立决定）。
+   */
+  newsAnalysisBaseline?: Readonly<{ read: () => string | undefined; init: (now: string) => string }>
   dataDir: string
   now?: () => string
   /**
@@ -172,7 +153,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     ),
     now
   })
-  const repository = createMarketAnalysisRepository({ filePath: `${input.dataDir}/market-analysis.sqlite` })
+  // 一个库一条连接：待跑表（日历发布分析）与账本同库，各开一条会在并发写时互撞。
+  const analysisSqlite = createMarketAnalysisSqlite(`${input.dataDir}/market-analysis.sqlite`)
+  const repository = createMarketAnalysisRepository({ storage: analysisSqlite })
   // 缺 settingsService 不是常态：三道门会一起消失，接线模块会留下 MI_ANALYSIS_MODEL_WIRING_MISSING。
   const modelWiring = createAnalysisModelWiring(input.settingsService, repository.recordRunModel)
   const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
@@ -184,10 +167,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   })
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
   const runs = createAnalysisRunService({ repository, now, idFactory: () => `mi-ar-${randomUUID()}` })
-  // 覆盖查询的接线（这次发布是不是已经有分析在管）：groupChange 是函数声明，可能在下面的装配
-  // 期间就被调用，所以它在任何调用之前初始化。
-  const releaseCoverage = createReleaseCoverageReader({ now, repository, pipeline: input.pipeline })
-  const triggerPolicy = createAnalysisTriggerPolicy()
   const runSession = createRunSessionBinding()
   const analysisOrchestrator = createAnalysisOrchestrator({
     repository,
@@ -218,12 +197,43 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     queryMacroRoute: ({ asOf, months }) => queryMacroRoute(input.publicQueryService, { asOf, months }),
     countRuns: (at, excludedRowId) => countAnalysisRuns(repository, at, excludedRowId),
     lastAutoRunAt: (eventGroupId, at) => lastAutoRunAt(repository, eventGroupId, at),
-    recordDecision: (decision) => { void runs.recordDecision(decision) },
+    // 返回行 id：盘口/日历的行是闸门自己写的，冻结之后要把它链到运行上，原因码才反查得到。
+    recordDecision: (decision) => runs.recordDecision(decision),
     updateDecision: (rowId, decision, reasonCode) => repository.updateTriggerLedgerDecision(rowId, decision, reasonCode),
     // P3：当日额度被拒时告诉读者一次；按 UTC 日的键由平台声明展开，同一天重复被拒不会多一条。
     notifyQuotaExhausted: async ({ used, limit, occurredAt, scope }) => {
       await notifyAnalysisQuota(input.submitNotification, { used, limit, occurredAt, scope })
-    }
+    },
+    /**
+     * 模块闸的两份输入，只有舆情那一档会读（见 `analysisModuleGates`）。
+     *
+     * 组里挂着的那条新闻的最新判定：组是由归并键建的，`eventRefs` 里就是这一簇的条目 id。
+     *
+     * 返回三种值，**不许合并**：
+     * - 记录：查到了；
+     * - `'missing'`：装配正常、账本行在，但库里没有这条判定——闸门记一行可见的
+     *   `sentiment-no-judgment` 并跳过，不让冻结作业失败（2026-11-29 两次白扣额度的事故）；
+     * - `undefined`：装配错（没注入读取器、没有账本行）——闸门炸，那是**对的**：默认摆到
+     *   「不够强」会静默地少分析一条强新闻。
+     */
+    newsSentimentForAttempt: (attemptLedgerId, at) => {
+      // 链：尝试行 id → 账本行 → `changeHash`（= 归并键）→ 这条新闻的最新判定。
+      // 不按组取：信号组按「模块 + UTC 日」合批，一个组里有很多件事。
+      if (input.latestNewsSentimentByStoryKey === undefined) return undefined
+      const row = repository.getTriggerLedgerRow(attemptLedgerId)
+      if (row === undefined) return undefined
+      const record = input.latestNewsSentimentByStoryKey(row.changeHash, at)
+      if (record === undefined) return 'missing'
+      return {
+        engine: record.engine,
+        strength: record.strength,
+        publishedAt: record.publishedAt,
+        ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey })
+      }
+    },
+    // 冷启动基线：没装配（生产者那一笔还没落）就没有基线，新闻闸把每一条判成「还没启用」
+    // 并各记一行 skipped——可见、可查，而不是悄悄花掉事件线额度。
+    ...(input.newsAnalysisBaseline === undefined ? {} : { newsAnalysisEnabledAt: () => input.newsAnalysisBaseline?.read() })
   })
   let crossAssetQuery = input.crossAssetQuery
   let disposed = false
@@ -257,11 +267,18 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     isDelivered: slotChecks.isDelivered,
     isAbandoned: slotChecks.isAbandoned,
     attemptsToday: slotChecks.attemptsToday,
-    // The schedule only needs something to analyse; see `hasSlotAnchor` for why the analysis
-    // anchor's eligibility rule must not gate it.
-    hasEligibleAnchor: () => hasSlotAnchor(input.pipeline.listItems()),
     // Goes through the ordinary request path, so the gate's budget, interval and ledger apply.
-    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', instant.slot).then(() => undefined),
+    // 盘口到点就跑，**不以「先挑到一条合格情报」为前提**（用户 2026-11-29 定）。
+    // 挑不到情报时退回「最近一次已发布结论那一组」按当前数据重出一份，触发键仍是这一场的
+    // `schedule.<slot>.open`——触发来源、导读、账本都照它认。
+    requestSlotAnalysis: instant => requestInitialAnalysis(undefined, undefined, 'refresh', 'session-slot', instant.slot)
+      .then(() => undefined)
+      .catch(async (error: unknown) => {
+        if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
+        const newest = repository.listTimeline({ limit: 1 }).items[0]
+        if (!newest) throw error
+        await requestGroupCorrection(newest.eventGroupId, resolveTriggerKey('session-slot', 'refresh', instant.slot))
+      }),
     log: (message, metadata) => jobLog?.({ level: 'info', message, metadata }) ?? Promise.resolve()
   })
   const analysisJobs = registerMarketAnalysisJobs(input.jobRuntime, {
@@ -291,13 +308,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
         jobLog = undefined
       }
     },
-    groupChange: async (payload) => {
+    freezeSnapshot: async (payload, context) => {
       if (!await isEnabled()) return
-      return groupChange(payload)
-    },
-    freezeSnapshot: async (payload) => {
-      if (!await isEnabled()) return
-      return freezeSnapshot(payload)
+      return freezeSnapshot(payload, context)
     },
     runAnalysis: async (payload, context) => runAnalysis(payload, context),
     // The job run id only exists once the enqueue answers, so this is the write-back point rather
@@ -328,8 +341,17 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       })
     },
     // `isEnabled` 定义在这个对象之后：这里只传取值函数，调用时才读它。
+    // 冻结作业失败时立即把这批信号的账本行从 queued 翻走：作业默认只跑一次，这一次失败就是终态。
+    abandonSignalAttempt: ({ attemptLedgerId, reasonCode }) => {
+      repository.updateTriggerLedgerDecision(attemptLedgerId, 'skipped', reasonCode)
+    },
     ...createAnalysisRunHousekeeping({
       isEnabled: () => isEnabled(), runs, jobRuntime: input.jobRuntime,
+      // 「已排队」的行不许无声挂着：作业终态失败而账本还是 queued 的，由同一条钟收拾（见 sweep）。
+      ledger: {
+        get: (id) => repository.getTriggerLedgerRow(id),
+        skip: (id, reasonCode) => repository.updateTriggerLedgerDecision(id, 'skipped', reasonCode)
+      },
       // 恢复补排的运行也要带着读者选的模型入队（冷启动竞态的根因就在这里）。
       ...(modelWiring ? modelWiring.housekeeping : {})
     })
@@ -361,38 +383,6 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // specific missed open instead of producing an unattributed refresh.
   }
 
-  const consumerRegistration = resolveMarketAnalysisConsumerRegistration()
-  if (input.eventBusRuntime && consumerRegistration) {
-    input.eventBusRuntime.registerConsumer(
-      {
-        consumerId: MARKET_ANALYSIS_CONSUMER_ID,
-        owner: 'product',
-        productId: 'market-intelligence',
-        topics: [...consumerRegistration.topics],
-        retryPolicy: { maxAttempts: 3, backoff: 'exponential', baseDelayMs: 1_000, maxDelayMs: 30_000 }
-      },
-      async (event) => {
-        const payload = event.payload as Record<string, unknown>
-        const eventRef = typeof payload.itemId === 'string' ? payload.itemId : typeof payload.aggregateId === 'string' ? payload.aggregateId : undefined
-        if (!eventRef) return
-        // R39 S1：消息面（`domain='sentiment'`）不再自动分析——连 change job 都不排。
-        // 包括非四源、却被 generics 判成 high 的消息面条目（今天不可解读，见 03 文档 §3）。
-        const eventItem = input.pipeline.listItems().find(candidate => candidate.itemId === eventRef || candidate.clusterId === eventRef)
-        if (eventItem && resolveDomain(safeJson(eventItem.processingLabelsJson).dataDomain, eventItem.sourceId) === 'sentiment') return
-        await input.jobRuntime.enqueueDefinition({
-          id: `market-analysis:group:${event.eventId}`,
-          owner: 'product',
-          productId: 'market-intelligence',
-          handlerId: GROUP_MARKET_ANALYSIS_CHANGE_JOB,
-          title: 'Group market analysis change',
-          trigger: { kind: 'event', topic: event.topic },
-          payload: { changeId: eventRef, eventRef },
-          redact: value => ({ changeId: readString(value, 'changeId'), eventRef: readString(value, 'eventRef') })
-        })
-      }
-    )
-  }
-
   // 只读判读与写端点共用一套预计算与一份单飞账本（R37 §9），遗留手动刷新也读它：一条新闻只允许一份解读。
   const newsInterpretation = createNewsInterpretationEndpoints({
     publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
@@ -404,8 +394,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       const existing = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
       if (existing) return existing
       const resolved = await resolveChange({ changeId: itemId })
-      const group = resolved ? groups.create(resolved.change) : undefined
-      if (group) repository.appendEventGroup(group)
+      // 只认「进分析」这一条；其余三条（不是条目 / 等判定 / 明确拒绝）都不建组——
+      // 拒绝那一条已经由解析器写在日志里，这里不再猜一次。
+      if (resolved.state !== 'change') return undefined
+      const group = groups.create(resolved.change)
+      repository.appendEventGroup(group)
       return group
     },
     enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
@@ -414,12 +407,21 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   const requestInitialAnalysis = createInitialMarketAnalysisRequest({ repository, jobRuntime: input.jobRuntime, listItems: () => input.pipeline.listItems(), now, isEnabled: isEnabled, ...(modelWiring ? modelWiring.request : { hasModel: async () => false }),
       createGroup: async itemId => {
         const resolved = await resolveChange({ changeId: itemId })
-        if (!resolved) throw new Error('analysis-not-eligible')
+        // 读者点「立即分析」：认不出域与找不到条目都给同一句口径（「这条内容不满足分析条件」），
+        // 但拒绝那条在日志里带着理由码，能查得到是哪种。
+        if (resolved.state !== 'change') throw new Error('analysis-not-eligible')
         const group = groups.create(resolved.change)
         repository.appendEventGroup(group)
         return group
       }
     })
+
+  /**
+   * 读者点「重新生成」的按组入口：模块信号与定时盘口建的组 `eventRefs` 为空，条目入口必然挑不到条目，
+   * 所以「用现在的数据再出一份」只能按组走。与条目入口共用同一张失败码表与同一道开关/模型门。
+   */
+  const requestGroupCorrection = createGroupCorrectionRequest({ repository, jobRuntime: input.jobRuntime, now, isEnabled,
+      ...(modelWiring ? modelWiring.request : { hasModel: async () => false }) })
 
   // 最后一跳的接收端：规则线把一条信号交给它，它建组、写账本行、入 freeze。额度在闸门里判，
   // 这里只保证入口认得 `signal.*`（事件线）并把尝试行的 id 带进载荷。
@@ -430,16 +432,68 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     idFactory: () => randomUUID(),
     isEnabled
   })
+  /**
+   * 日历发布分析的到点扫描（口径 §3.6）：一小时里每一分钟查一次待跑小表，
+   * 到点入队、过窗记 skipped。表开在账本同一个库文件（`market-analysis.sqlite`）上，写入方在
+   * 日历线那侧，表结构只在 `marketCalendarAnalysisDueTable` 里一份——两边各拼一套列名就会读空。
+   */
+  registerCalendarReleaseAnalysisScanHandler(input.jobRuntime, {
+    table: createMarketCalendarAnalysisDueTable(analysisSqlite.database),
+    enqueue: createCalendarReleaseAnalysisEnqueue({ requestAnalysis: requestSignalAnalysis }),
+    now,
+    /**
+     * **回问「跑成没成」**（Chief 2026-11-29）：按入队同一个去重键查账本最近一行，再取那次运行的终态。
+     *
+     * 没有这一支，`queued` 就是「永远等」：跑成功的首份两小时后被记成 window-expired，复盘永远不入队。
+     * 查不到（还在排队、或账本已按保留期清掉）一律 `pending`——不许把「没有答案」当成成功。
+     */
+    readRunOutcome: ({ dedupeKey }) => {
+      const [state] = listLatestSignalLedgerStates(analysisSqlite, [dedupeKey])
+      if (state === undefined || state.analysisRunId === null) return 'pending' as const
+      const run = repository.getRun(state.analysisRunId)
+      if (run === undefined) return 'pending' as const
+      if (run.status === 'succeeded') return 'succeeded' as const
+      return run.status === 'queued' || run.status === 'running' ? 'pending' as const : 'failed' as const
+    }
+  })
   // The tick is the only entry that asks for a signal analysis; the push paths were removed with it.
+  /**
+   * 市场状态的通知相位（腿状态 + 相对强弱换人）的四个依赖，都接在**已有的**读口与提交口上：
+   *
+   * - 读：跨资产快照（`crossAssetQuery`，与面板同一份）；没有读口时这一相位整拍不做；
+   * - 落：`marketStateLegStatusStore`（五列、主键 `leg`，表与迁移归 AI分析）；
+   * - 发：`input.submitNotification`（该位置已有的提交通道）。
+   *
+   * 判据与键形都在 `signals/marketState*` 里，这里不重算任何阈值、不造第二份判定。
+   */
+  /**
+   * 市场状态的通知相位（腿状态 + 相对强弱换人）：读的是**已有的**跨资产快照，落的是 AI分析 那张
+   * 五列状态表，发的是该位置已有的 `submitNotification`。这一层只搬运，判据与键形都在 signals 里。
+   */
+  const marketStateNotifications = input.submitNotification === undefined ? undefined : createMarketStateNotificationDependencies({
+    database: analysisSqlite.database,
+    readSnapshot: (asOf) => {
+      if (crossAssetQuery === undefined) return undefined
+      try {
+        return parseCrossAssetSnapshot(crossAssetQuery({ range: '24h', asOf }))
+      } catch {
+        // 读挂了不等于没接线：前者要按 failed 记，后者整拍不做。
+        return null
+      }
+    },
+    submitNotification: input.submitNotification
+  })
   const runSignalScan = createSignalScanRunner({
     now,
     querySignals: query => input.publicQueryService.queryModuleSignals(query),
     requestAnalysis: request => requestSignalAnalysis(request),
-    log: async input => { await jobLog?.(input) }
+    log: async input => { await jobLog?.(input) },
+    ...(marketStateNotifications === undefined ? {} : { marketStateNotifications })
   })
 
   return {
     repository,
+    database: analysisSqlite.database,
     startRecovery,
     // 「发送到频道」：与自动推送同一个构造器、同一个提交入口，只换去重分量与收窄。
     sendConclusion: createAnalysisConclusionManualSend({
@@ -462,6 +516,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     readNewsInterpretation: newsInterpretation.readNewsInterpretation,
     requestNewsInterpretation: newsInterpretation.requestNewsInterpretation,
     requestInitialAnalysis,
+    requestGroupCorrection,
     requestSignalAnalysis,
     setRunSessionPort: runSession.setPort,
     setCrossAssetQuery(query) {
@@ -470,88 +525,25 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     dispose() {
       if (disposed) return
       disposed = true
-      input.eventBusRuntime?.unregisterConsumer(MARKET_ANALYSIS_CONSUMER_ID)
       crossAssetQuery = undefined
-      repository.close()
+      // 连接归这里所有（`repository` 用 `storage` 形态构造，它的 `close()` 是空操作）。
+      analysisSqlite.close()
     }
   }
+
 
   /**
-   * Whether this indicator still has a chance: covered by an attempt that lives or succeeded,
-   * abandoned because both attempts are spent, or uncovered (its own trigger decides).
+   * 冻结：先过意义闸门，再建上下文/快照，最后入队一次运行。
    *
-   * The scan and the decision live in `analysisReleaseAttempts`; the runtime only supplies the
-   * sources, so this step stays one call and the runtime file stays on its baseline.
+   * 三段各写一条阶段日志（进作业的 `logs_json`）：主进程 console 不落文件，没有它就无法回答
+   * 「这次冻结卡在哪一步」——2026-12-01 那次跑了三分半、日志却只有 `[]`，正是因为一条都没有。
    */
-
-
-  async function groupChange(payload: unknown): Promise<Record<string, unknown> | void> {
-    const resolved = await resolveChange(payload)
-    if (!resolved) return
-    // R39 S1：消息面（`domain='sentiment'`）不自动产出。新作业在事件入口就不排；旧队列里的
-    // 也在这里、建组之前止步——包括非四源却被 generics 判成 high 的条目（今天不可解读）。
-    if (resolved.newsItem || resolved.change.domain === 'sentiment') return
-    const change = resolved.change
-    const existing = repository.findEventGroupByMergeKey(eventGroupMergeKey(change))
-    const result = groups.addChange(existing, change)
-    if (result.previousGroupId) {
-      const previous = repository.getEventGroup(result.previousGroupId)
-      if (previous) repository.appendEventGroup({ ...previous, status: 'superseded', supersededByGroupId: result.group.id, revision: previous.revision + 1, updatedAt: now() })
+  async function freezeSnapshot(payload: unknown, jobContext?: Readonly<{ log: (entry: { level: 'info' | 'warn' | 'error'; message: string; metadata?: Record<string, unknown> }) => Promise<void> }>): Promise<Record<string, unknown> | void> {
+    const stage = async (name: string, extra?: Record<string, unknown>): Promise<void> => {
+      if (!jobContext) return
+      await jobContext.log({ level: 'info', message: 'Market analysis freeze stage', metadata: { stage: name, ...extra } })
     }
-    repository.appendEventGroup(result.group)
-    const previousLedger = repository.listTriggerLedger(result.group.id)
-    const existingRuns = repository.listRuns().filter(run => run.eventGroupId === result.group.id)
-    // Real counts, not the zeros this call used to pass: the policy declared hourly and daily
-    // limits that could never fire because nobody supplied the numbers.
-    const counts = countAnalysisRuns(repository, now())
-    const decision = triggerPolicy.decide({
-      eventGroupId: result.group.id,
-      now: now(),
-      change,
-      confirmedDomains: [change.domain],
-      recentTriggers: previousLedger.map(toTriggerHistory),
-      reviewCount: result.group.reviewCount,
-      hourTriggerCount: counts.hourRuns,
-      dayTriggerCount: counts.dayRuns,
-      runningCount: existingRuns.filter(run => run.status === 'running').length,
-      hasInitialRun: existingRuns.some(run => run.analysisPhase === 'initial' && run.status !== 'cancelled'),
-      lastTriggeredAt: previousLedger.at(-1)?.createdAt ?? null,
-      lastTriggeredPhase: previousLedger.at(-1) ? toTriggerHistory(previousLedger.at(-1)!).phase : undefined
-    })
-    // One release, one analysis. The other indicators of a publication the trigger line already
-    // allowed are not a second event: this one records "same release" and opens no run. Checked only
-    // for an attempt that would otherwise be queued, because a skip recorded for another reason is
-    // already explained and must not be relabelled.
-    if (decision.decision === 'queued' && decision.phase) {
-      const coverage = releaseCoverage(change, result.group.id)
-      if (coverage.decision !== 'uncovered') {
-        runs.recordDecision({
-          eventGroupId: result.group.id, triggerKey: decision.triggerKey, changeHash: change.nextHash,
-          decision: 'skipped',
-          // Two codes, never one: merged-into-an-analysis and there-is-no-analysis are different
-          // facts, and collapsing them would report five failed attempts as one successful merge.
-          reasonCode: coverage.decision === 'covered'
-            ? analysisReleaseCoalescingPolicy.reasonCode
-            : analysisReleaseCoalescingPolicy.abandonedReasonCode
-        })
-        if (coverage.decision === 'abandoned') {
-          await notifyAbandonedRelease({ triggerKey: decision.triggerKey, groupId: result.group.id, repository, occurredAt: now(), ...(input.submitNotification ? { submit: input.submitNotification } : {}) })
-        }
-        return
-      }
-    }
-    const attemptLedgerId = runs.recordDecision({ eventGroupId: result.group.id, triggerKey: decision.triggerKey, changeHash: change.nextHash, decision: decision.decision, reasonCode: decision.reasonCode })
-    if (decision.decision !== 'queued' || !decision.phase) return
-    // The row id rides the freeze payload so a later refusal can rewrite this very attempt instead
-    // of leaving it counted as a spent call.
-    return {
-      eventGroupId: result.group.id, shouldFreeze: true, triggerKey: decision.triggerKey, analysisPhase: decision.phase, asOf: now(),
-      ...(attemptLedgerId ? { attemptLedgerId } : {})
-    }
-  }
-
-  async function freezeSnapshot(payload: unknown): Promise<Record<string, unknown> | void> {
-    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind }
+    const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string }
     // R39：带「新闻触发指针」的冻结作业只允许来自手动按条解读（它显式带 `analysisKind:'news'`）。
     // 旧队列里由自动评分排下的这类作业没有类别，到这里直接止步，不产出市场运行。
     if (value.triggeredItemId !== undefined && value.analysisKind !== 'news') return { eventGroupId: value.eventGroupId }
@@ -565,6 +557,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     if (gate.route && (gate.route.official.state === 'unavailable' || gate.route.provider.state === 'unavailable')) {
       console.log(formatCalendarReadDiagnostic(gate.route))
     }
+    await stage('gate', { decision: gate.decision, triggeredEvents: gate.triggeredEventKeys.size })
     if (gate.decision === 'skipped') return { eventGroupId: value.eventGroupId }
     // 日历发布的通知**不在这里**：它跟着采集走（`macroEventLandedNotifier`）。挂在分析闸门上，
     // 读者就会在「日历已刷新、分析没跑/被跳过」时什么也收不到——一件事发生了，不该由另一个开关
@@ -592,6 +585,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ...(previousSnapshot ? { previous: previousSnapshot } : {})
     })
     repository.appendSnapshot(snapshot)
+    await stage('snapshot', { hasTrigger: prepared.trigger !== undefined })
     // The run remembers the model it was queued for. Reading the setting here (not inside the
     // orchestrator) keeps "what was chosen" and "what was called" the same fact.
     const settings = await settingsService.getSettings()
@@ -600,6 +594,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       // 冻结载荷是跨重启的：R39 之前排上的那次不带类别，而那时所有冻结都归市场线。
       // 现在每个入队点都显式给类别；这里的回退只兜升级瞬间还在队列里的旧载荷。
       analysisKind: value.analysisKind ?? 'market',
+      // 只有信号触发的载荷带模块段；盘口、手动、日历、条目这四条路径不给，运行行写 null。
+      moduleId: value.moduleId ?? null,
+      // 只有日历发布路径带事件键（`releaseKey` 的第一段）；其余触发写 null。
+      triggerEventKey: value.triggeredEventKey ?? null,
       eventGroupId: value.eventGroupId, snapshotId: snapshot.id, snapshotHash: snapshot.snapshotHash,
       analysisPhase: value.analysisPhase, triggerKey: value.triggerKey, model,
       // Decided here, with the snapshot in hand: no change record / cut facts / degraded subject are
@@ -609,9 +607,16 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // The attempt row was written before this run existed; now that it does, fill it in. The sweep
     // that decides whether a queued row is still waiting or was never claimed reads this column, so
     // leaving it null would make a row that does have a run look abandoned.
-    if (value.attemptLedgerId) {
-      repository.linkTriggerLedgerRun({ id: value.attemptLedgerId, analysisRunId: result.run.id, snapshotHash: snapshot.snapshotHash })
+    // 这个运行要能从账本反查回「为什么跑」。两条来源：信号尝试自己那行（id 随载荷进来），
+    // 或闸门刚为盘口/日历写的那行（运行当时还不存在，所以现在补链接）。
+    const ledgerRowToLink = marketAnalysisLedgerRowForRun({
+      ...(value.attemptLedgerId === undefined ? {} : { attemptLedgerId: value.attemptLedgerId }),
+      decisionRowId: gate.decisionRowId
+    })
+    if (ledgerRowToLink !== undefined) {
+      repository.linkTriggerLedgerRun({ id: ledgerRowToLink, analysisRunId: result.run.id, snapshotHash: snapshot.snapshotHash })
     }
+    await stage('run-enqueued', { analysisRunId: result.run.id })
     return {
       eventGroupId: value.eventGroupId, analysisRunId: result.run.id,
       // Carried to the run job so the prompt can say what triggered this analysis.
@@ -663,5 +668,3 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
 
 }
 
-// 纯映射抽到 `analysisTriggerHistory`（体积门禁）；保留这个出口，调用方与用例不用改。
-export { toTriggerHistory }

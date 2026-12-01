@@ -5,7 +5,14 @@ import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 export const fundingRateHistoryStoragePolicy = Object.freeze({
   fileName: 'funding-rate-history.sqlite',
   schemaVersion: 1,
+  /** One collector round: the ceiling an upsert accepts, unrelated to how far back a read may look. */
   maximumPointsPerAsset: 22,
+  /**
+   * The read window ceiling. Three settlements a UTC day, so 200 points reach about sixty days —
+   * enough for a twenty-day percentile without a second store. Reading past `maximumPointsPerAsset`
+   * is normal: the payload the collector writes and the window a reader asks for are two questions.
+   */
+  maximumReadPointsPerAsset: 200,
   assets: Object.freeze(['btc', 'eth'] as const)
 })
 
@@ -45,12 +52,14 @@ export function createFundingRateHistorySqliteStore(filePath: string) {
         return { state: 'unavailable' }
       }
     },
-    async read(input: { asOf: string }): Promise<FundingRateHistoryReadResult> {
+    async read(input: { asOf: string; points?: number }): Promise<FundingRateHistoryReadResult> {
       if (!isCanonicalUtc(input.asOf)) return { state: 'unavailable' }
+      const points = input.points ?? fundingRateHistoryStoragePolicy.maximumPointsPerAsset
+      if (!Number.isSafeInteger(points) || points <= 0 || points > fundingRateHistoryStoragePolicy.maximumReadPointsPerAsset) return { state: 'unavailable' }
       try {
         const asOfMs = Date.parse(input.asOf)
         const readAsset = (asset: FundingRateHistoryAsset) => {
-          const rows = database.prepare('select funding_time_ms, rate_percent from funding_rate_history where asset = ? and funding_time_ms <= ? order by funding_time_ms desc limit ?').all(asset, asOfMs, fundingRateHistoryStoragePolicy.maximumPointsPerAsset) as Array<{ funding_time_ms: number; rate_percent: number }>
+          const rows = database.prepare('select funding_time_ms, rate_percent from funding_rate_history where asset = ? and funding_time_ms <= ? order by funding_time_ms desc limit ?').all(asset, asOfMs, points) as Array<{ funding_time_ms: number; rate_percent: number }>
           return rows.reverse().map((row) => {
             if (!Number.isSafeInteger(row.funding_time_ms) || !Number.isFinite(row.rate_percent)) throw new Error('invalid persisted funding row')
             return Object.freeze({ observedAt: new Date(row.funding_time_ms).toISOString(), ratePercent: Object.is(row.rate_percent, -0) ? 0 : row.rate_percent })

@@ -7,17 +7,17 @@ const now = '2026-10-09T12:00:00.000Z'
 /** Enough headroom that only the rule under test can skip. */
 const roomy: Omit<AnalysisBudgetInput, 'triggerKey'> = {
   now, lastAutoRunAt: null, hourRuns: 0, dayRuns: 0,
-  eventRunsToday: 0, eventRunsThisHour: 0,
+  eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
   calendarRunsToday: 0, calendarRunsThisHour: 0,
   scheduledRunsToday: 0
 }
 const calendar = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'calendar.refresh', ...roomy, ...overrides })
-const event = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'macro.actual.first-confirmed', ...roomy, ...overrides })
+const event = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', ...roomy, ...overrides })
 const slot = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'schedule.asia.open', ...roomy, ...overrides })
 const signal = (overrides: Partial<AnalysisBudgetInput> = {}) => decideBudget({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', ...roomy, ...overrides })
 
 it('states every quota in one frozen policy, one line at a time', () => {
-  expect(analysisBudgetPolicy.version).toBe('marketAnalysisBudgetPolicy.v3')
+  expect(analysisBudgetPolicy.version).toBe('marketAnalysisBudgetPolicy.v4')
   expect(analysisBudgetPolicy.lineQuotas.event).toEqual({ daily: 48, hourly: 12, coalesce: false })
   expect(analysisBudgetPolicy.lineQuotas.calendar).toEqual({ daily: 9, hourly: 3, coalesce: true })
   expect(analysisBudgetPolicy.reservedScheduledRunsPerDay).toBe(3)
@@ -125,4 +125,77 @@ it('lets a per-item news reading through even when every automatic quota is spen
     hourRuns: analysisBudgetPolicy.maximumHourlyRuns, dayRuns: analysisBudgetPolicy.maximumDailyRuns,
     eventRunsToday: 48, calendarRunsToday: 9
   })).toEqual({ decision: 'queued', reasonCode: null })
+})
+
+/**
+ * 按模块的日上限（架构师 2026-11-28 裁 D：12 次不进模块闸，进预算层）。
+ *
+ * 三种情形必须分开：线还有余量时是模块码、线自己也满了是线码、没声明额度的模块与今天一样。
+ * 第三条是反向守卫——它证明这是「按模块」的额度，不是又一条线合计。
+ */
+const marketState = (overrides: Partial<AnalysisBudgetInput> = {}) =>
+  decideBudget({ triggerKey: 'signal.market-state.sharp-move-btc', ...roomy, ...overrides })
+
+it('caps one module’s day inside the event line, and names the module instead of the line', () => {
+  expect(marketState({ eventRunsToday: 11, eventRunsTodayByModule: { 'market-state': 11 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+  // 到 12 就用完，第 13 次被拒；**不带** dailyQuota：那条通知正文是按线写的，拿 12 去发会把
+  // 「这个模块到顶」说成「整条线用完」。
+  expect(marketState({ eventRunsToday: 12, eventRunsTodayByModule: { 'market-state': 12 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+})
+
+it('answers the line’s code when the line is out too, and the module’s only while the line has room', () => {
+  // 两个上限同时成立时说「线用完」是真话；说「市场状态用完」会让读者以为别的模块还能跑。
+  expect(marketState({ eventRunsToday: 48, eventRunsTodayByModule: { 'market-state': 12 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
+  // 线满、模块没满：还是线码（模块不该替线说话）。
+  expect(marketState({ eventRunsToday: 48, eventRunsTodayByModule: { 'market-state': 3 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
+  // 线有余量、模块满：模块码。
+  expect(marketState({ eventRunsToday: 47, eventRunsTodayByModule: { 'market-state': 12 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+})
+
+/**
+ * 恐惧贪婪的模块日额度（用户 2026-11-28：每日 1 次 = 一个 UTC 发布日一个账本桶）。
+ *
+ * 偏斜不是门，不占第二次；与市场状态同一档形状：线还有余量时被模块码拒。
+ */
+const fearGreed = (overrides: Partial<AnalysisBudgetInput> = {}) =>
+  decideBudget({ triggerKey: 'signal.fear-greed.index-move', ...roomy, ...overrides })
+
+it('caps fear-greed at one run a day inside the event line', () => {
+  expect(analysisBudgetPolicy.moduleQuotas['fear-greed']).toEqual({ daily: 1 })
+  expect(fearGreed({ eventRunsToday: 0, eventRunsTodayByModule: {} }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+  // 到 1 就用完；第 2 次是模块码，不是线码——线还有 47 次余量，说「今天用完」是假话。
+  expect(fearGreed({ eventRunsToday: 1, eventRunsTodayByModule: { 'fear-greed': 1 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  // 别的模块花的钱不算到它头上。
+  expect(fearGreed({ eventRunsToday: 2, eventRunsTodayByModule: { 'market-state': 2 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+})
+
+it('leaves a module without a declared quota exactly as it is today', () => {
+  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 国债跑满 20 次仍然是线在管。
+  for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'ust-rates']) {
+    expect(decideBudget({
+      triggerKey: `signal.${moduleId}.some-rule`, ...roomy,
+      eventRunsToday: 20, eventRunsTodayByModule: { [moduleId]: 20 }
+    })).toEqual({ decision: 'queued', reasonCode: null })
+  }
+  // 它们线满时仍然是线码，不会突然冒出一个模块码。
+  expect(decideBudget({
+    triggerKey: 'signal.etf-flows.some-rule', ...roomy,
+    eventRunsToday: 48, eventRunsTodayByModule: { 'etf-flows': 48 }
+  })).toEqual({ decision: 'skipped', reasonCode: 'day-budget-exhausted', dailyQuota: { used: 48, limit: 48 } })
+})
+
+it('refuses to decide from module counts it cannot read', () => {
+  // 计数读不出来就是输入坏了：不许当成 0（那等于把额度悄悄取消）。
+  expect(marketState({ eventRunsTodayByModule: { 'market-state': Number.NaN } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'invalid-budget-input' })
+  expect(marketState({ eventRunsTodayByModule: { 'market-state': -1 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'invalid-budget-input' })
 })

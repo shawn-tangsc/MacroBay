@@ -144,10 +144,12 @@ describe('divergence panel · the one summary line', () => {
       expandable: true
     },
     {
-      name: 'B 没背离、也没有没判成的组：一句说明，不是控件',
+      // 用户 2026-11-26：「没有命中特殊规则的，整块区域给我不显示」。
+      // 规则跑完、一条背离都没有、也没有判不成的组——这一天卡面不留任何东西，连那句「没有背离」也不要。
+      name: 'B 没背离、也没有没判成的组：整块不渲染',
       state: { state: 'empty', withheld: [] } as const,
-      expected: text.summary.quiet,
-      absent: [text.summary.divergence, text.summary.allWithheld],
+      expected: null,
+      absent: [text.summary.quiet, text.summary.divergence, text.summary.allWithheld],
       expandable: false
     },
     {
@@ -198,8 +200,9 @@ describe('divergence panel · the one summary line', () => {
     // 一条用例跑完五行：每行的断言各自带行名，失败时知道是哪一态（vitest 的消息参数会印出来）。
     for (const row of summaryStates) {
       const markup = render(row.state as never)
-      // 该出现的那一句在。
-      expect(markup, `${row.name} · 该出现的句子`).toContain(row.expected)
+      // 该出现的那一句在；静默的一天连一个字节都不渲染。
+      if (row.expected === null) expect(markup, `${row.name} · 整块不渲染`).toBe('')
+      else expect(markup, `${row.name} · 该出现的句子`).toContain(row.expected)
       // 其余几句一个都不许出现（逐条，不是一条近似检查）。
       for (const other of row.absent) expect(markup, `${row.name} · 不该出现：${other}`).not.toContain(other)
       if ('alsoAbsent' in row) for (const other of row.alsoAbsent) expect(markup, `${row.name} · 不该出现：${other}`).not.toContain(other)

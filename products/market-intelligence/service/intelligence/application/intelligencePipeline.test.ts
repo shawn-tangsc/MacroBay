@@ -756,7 +756,9 @@ describe('intelligencePipeline', () => {
   })
 
   it('stores old fear-greed days as backfill: created, pending, and out of the queues', async () => {
-    const pipeline = createPipeline()
+    // 采集时刻钉在 11-20：11-19 那条只差一天，算新读数；10-01/10-02 那两条远超 7 天，算回填。
+    // 读墙钟的话，11-19 会在 2026-11-26 之后自己跨过 7 天，这条用例就变成「今天红、昨天绿」。
+    const pipeline = createPipeline(() => '2026-11-20T00:00:00.000Z')
     await pipeline.collectSource({
       sourceId: 'alternative-fear-greed',
       runId: 'fg-window',
@@ -776,6 +778,35 @@ describe('intelligencePipeline', () => {
     expect(labelsByDay.get('2026-10-02')?.assessmentStatus).toBe('pending')
     expect(labelsByDay.get('2026-10-01')?.assessmentStatus).toBe('pending')
     expect(labelsByDay.get('2026-10-02')?.isBackfill).toBe(true)
+    expect(labelsByDay.get('2026-11-19')?.isBackfill).not.toBe(true)
+  })
+
+  /**
+   * 边界另一侧：同一条 2026-11-19 的读数，采集时刻推到 8 天后就必须判成回填。
+   *
+   * 两条用例合起来才把住边界（11-20 那天 1 天 → 不是回填；11-27 那天 8 天 → 是回填）。只留前一条
+   * 的话，把 `BACKFILL_AGE_MS` 改成 30 天也照样绿；只留后一条的话，改成 1 天也照样绿。
+   */
+  it('judges the same 2026-11-19 reading as backfill once the collection instant is eight days past it', async () => {
+    const pipeline = createPipeline(() => '2026-11-27T00:00:00.000Z')
+    await pipeline.collectSource({
+      sourceId: 'alternative-fear-greed',
+      runId: 'fg-window-plus-eight',
+      fixtureText: JSON.stringify({ data: [
+        { value: '24', timestamp: '1795046400' },
+        { value: '40', timestamp: '1790899200' },
+        { value: '38', timestamp: '1790812800' }
+      ] })
+    })
+
+    const result = await pipeline.normalizeRawRecords({ sourceId: 'alternative-fear-greed' })
+
+    expect(result.newItemIds).toHaveLength(3)
+    // 11-19 也跨过 7 天了：三条都算回填。
+    expect(result.backfillItemIds).toHaveLength(3)
+    const labelsByDay = new Map(pipeline.listItems().map((item) => [item.publishedAt?.slice(0, 10), JSON.parse(item.processingLabelsJson ?? '{}')]))
+    expect(labelsByDay.get('2026-11-19')?.isBackfill).toBe(true)
+    expect(labelsByDay.get('2026-11-19')?.assessmentStatus).toBe('pending')
   })
 
   it('keeps one fear-greed point per day and lets the latest same-day pull win without rolling back', async () => {
@@ -878,9 +909,14 @@ describe('intelligencePipeline', () => {
   })
 })
 
-function createPipeline() {
+/**
+ * `now` 是**采集时刻**，也是原始记录的 `detectedAt`。写死的发布日期要靠它对照
+ * `BACKFILL_AGE_MS`（7 天）判回填，所以凡是断言「哪一天算回填」的用例都必须钉住它，
+ * 否则用例会随日历自己腐坏（2026-11-19 那条读数在 2026-11-26 跨过 7 天，用例凭空变红）。
+ */
+function createPipeline(now?: () => string) {
   const profileStore = createSourceProfileStore(createInMemoryProfileStorage())
-  return createIntelligencePipeline({ profileStore })
+  return createIntelligencePipeline({ profileStore, ...(now === undefined ? {} : { now }) })
 }
 
 function collectDefinition(sourceId: string) {

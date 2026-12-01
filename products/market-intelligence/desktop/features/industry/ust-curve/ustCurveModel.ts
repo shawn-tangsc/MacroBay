@@ -17,6 +17,13 @@ import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
  *    两条价差（bp、另一根轴）与实际利率（另一个市场）都不进五条线。
  */
 export type UstTenorId = '3m' | '2y' | '5y' | '10y' | '30y'
+/**
+ * 表里九行各自的 id：五个期限、两条价差、实际利率与通胀补偿。
+ *
+ * 它是**一张表的行号**，也是行名外链那张表的键（`ustRowLinks`，`Record<UstRowId, …>`）。所以以后
+ * 加第十行时，忘了给它配链接会直接编译失败，而不是那一行的名字悄悄变成点不动的纯文字。
+ */
+export type UstRowId = UstTenorId | '10y2y' | '10y3m' | 'real' | 'breakeven'
 export type UstChangeWindow = 'd1' | 'w1' | 'm1' | 'y1'
 export type UstCurveRange = '1w' | '1m' | '3m' | '1y'
 export type UstCurveMode = 'level' | 'normalized'
@@ -52,9 +59,9 @@ export const ustCurveRanges: readonly Readonly<{ id: UstCurveRange; points: numb
   { id: '1y', points: 253, labelKey: 'pages.intelligence.portal.dashboard.ustCurve.periods.1y' }
 ])
 
-export const ustSpreadRows: readonly Readonly<{ id: string; key: string; labelKey: string; long: UstTenorId; short: UstTenorId }>[] = Object.freeze([
-  { id: '10y-2y', key: 'us10y-minus-us2y', labelKey: 'rows.10y2y', long: '10y', short: '2y' },
-  { id: '10y-3m', key: 'us10y-minus-us3m', labelKey: 'rows.10y3m', long: '10y', short: '3m' }
+export const ustSpreadRows: readonly Readonly<{ id: UstRowId; key: string; labelKey: string; long: UstTenorId; short: UstTenorId }>[] = Object.freeze([
+  { id: '10y2y', key: 'us10y-minus-us2y', labelKey: 'rows.10y2y', long: '10y', short: '2y' },
+  { id: '10y3m', key: 'us10y-minus-us3m', labelKey: 'rows.10y3m', long: '10y', short: '3m' }
 ])
 
 export type UstWindowPoint = Readonly<{ period: string; value: number }>
@@ -79,7 +86,7 @@ export type UstRowAvailability =
   | Readonly<{ state: 'gap'; gap: UstRowGap }>
 
 export type UstRow = Readonly<{
-  id: string
+  id: UstRowId
   kind: 'tenor' | 'spread' | 'decomposition'
   /** 这一行前面要一条实线（价差段 / 分解段的开头）。 */
   block: boolean
@@ -190,8 +197,9 @@ export function changeSet(window: readonly UstWindowPoint[], previous: number | 
 export type UstCurveSeries = Readonly<{ id: UstTenorId; labelKey: string; values: readonly (number | null)[] }>
 
 /**
- * 归一模式的基准。**页脚只有一格**，所以基准要么是「所有画出来的线都有值的最早一天」（共同基准），
- * 要么老实说「各线自首个观测日」——只报某一条线的首日，页脚写的就是假话（界面设计 2026-11-22 不签字的第 6 条）。
+ * 归一模式的基准：要么是「所有画出来的线都有值的最早一天」（共同基准），要么各线自首个观测日。
+ * 只拿某一条线的首日当共同基准，图上的相对位置就是假话（界面设计 2026-11-22 不签字的第 6 条）。
+ * 基准日**不再印在卡面上**（用户 2026-11-27 删掉页脚），但它仍然决定归一曲线的起点，所以照算。
  */
 export type UstCurveBaseline = Readonly<{ kind: 'common'; period: string }> | Readonly<{ kind: 'per-line' }>
 
@@ -236,7 +244,7 @@ export function buildUstCurve(input: Readonly<{ rows: readonly UstRow[]; range: 
     })
   }
 
-  // 共同基准：所有画出来的线都有值的最早一天。拿不出来才退到各线自首点（那时页脚换一句话）。
+  // 共同基准：所有画出来的线都有值的最早一天。拿不出来才退到各线自首点。
   const commonIndex = allDays.findIndex((_, index) => aligned.every((entry) => entry.levels[index] !== null && entry.levels[index] !== undefined))
   const days = commonIndex >= 0 ? allDays.slice(commonIndex) : allDays
   const series = aligned.map((entry) => {
@@ -256,42 +264,6 @@ export function buildUstCurve(input: Readonly<{ rows: readonly UstRow[]; range: 
 
 function roundBp(value: number): number {
   return Math.round(value * 10) / 10
-}
-
-/** 页脚的观测日：只有画出来的那七条序列（五个期限 + 两条分解）都同一天才写一个日期。 */
-export function ustObservationDates(rows: readonly UstRow[]): readonly string[] {
-  const dates = new Set<string>()
-  for (const row of rows) {
-    if (row.kind === 'spread') continue
-    if (row.availability.state === 'values') dates.add(row.availability.lastPeriod)
-  }
-  return Object.freeze([...dates].sort())
-}
-
-/**
- * 全表的观测日：**大多数行共有的那一天**（出现次数最多，并列取较晚的一天）。
- *
- * 不是「最新的一天」。通胀预期那三条序列（T5YIE / T10YIE / T5YIFR）本来就比收益率晚一天发布：
- * 真实库 2026-11-22 逐条查过，16 条收益率都在 11-19，三条通胀在 11-20。拿最新的一天当基准，
- * 整张表的常态反而被逐行贴上「截至 11-19」——八行小字把卡撑高，正是用户当日报的那一幕。
- * 规格第 9 条说的是「某行观测日与全表不同 → **那一行**写截至」，所以基准只能是常态那一天。
- */
-export function ustTablePeriod(rows: readonly UstRow[]): string | undefined {
-  const counts = new Map<string, number>()
-  for (const row of rows) {
-    if (row.availability.state !== 'values') continue
-    counts.set(row.availability.lastPeriod, (counts.get(row.availability.lastPeriod) ?? 0) + 1)
-  }
-  let best: string | undefined
-  let bestCount = 0
-  for (const [period, count] of counts) {
-    // 并列时取较晚的一天：那时被标注的是「真的慢了一天」的那些行，与这条标记的本意一致。
-    if (count > bestCount || (count === bestCount && period > (best ?? ''))) {
-      best = period
-      bestCount = count
-    }
-  }
-  return best
 }
 
 /** 一条线都没有（五个期限全缺）但表里还有数：图那一块换空态，表照留。 */

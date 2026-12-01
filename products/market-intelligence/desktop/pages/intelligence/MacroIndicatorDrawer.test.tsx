@@ -1,20 +1,32 @@
 // @vitest-environment happy-dom
 import { act, createElement, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { MacroIndicatorDrawer } from './MacroIndicatorDrawer'
 import { EXPECTATION_BIN_PX } from './ExpectationChart'
+import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { readFileSync } from 'node:fs'
 import { productText } from '../../shared/i18n/productText'
-import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import type { PolicyPathReading } from '../../../service/intelligence/policy-path/policyPathQueryService'
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
 
 const text = productText['zh-CN'].pages.intelligence.portal.dashboard.policyPath
+/**
+ * 契约里「有数」那一支：**两条腿必然都在**（架构师 2026-11-26 的判别联合）。
+ * 用例按六四拆，只为形状合法；对账不在这里验。
+ */
+const tierRow = (period: string, notionalUsd: number, scheduledAt = '2026-11-13T08:00:00.000Z') => ({
+  period, scheduledAt, state: 'available' as const, notionalUsd,
+  btc: { notionalUsd: Math.round(notionalUsd * 0.6) },
+  eth: { notionalUsd: notionalUsd - Math.round(notionalUsd * 0.6) }
+})
+/** 从一句渲染后的时刻里取「时:分」：列表行只有时分，详情还带日期与偏移，比的是同一个时:分。 */
+const clockOf = (rendered: string): string | undefined => /\b\d{2}:\d{2}\b/u.exec(rendered)?.[0]
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined
@@ -166,16 +178,50 @@ describe('key-indicator drawer', () => {
   })
 
   /**
-   * 角标是**角标**：绝对定位在右上角、不占行高，所以格子高度与事件行数都不因它变。
-   * 把它改回事件列之后（或压到最后一行下面），这条即红。
+   * 角标是**日期行末尾的一项**（Chief 2026-11-25 改结构）：不再绝对定位，所以两位数的 `+12`
+   * 不会压进相邻行首；日期号与角标都不缩，事件行也不因它变矮。
+   * 把角标改回绝对定位、或把日期号改成可伸缩，这条即红。
    */
-  it('pins the corner badge absolutely so it cannot take a row', () => {
+  it('puts the corner badge at the end of the date row, and the date number never shrinks', () => {
     const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
-    const rule = styles.slice(styles.indexOf('.mk-mcell__more'))
-    const body = rule.slice(0, rule.indexOf('}'))
-    expect(body).toContain('position: absolute')
-    expect(body).toContain('top:')
-    expect(body).not.toContain('bottom:')
+    const ruleOf = (selector: string): string => {
+      const at = styles.indexOf(selector)
+      expect(at, selector).toBeGreaterThan(-1)
+      return styles.slice(at, styles.indexOf('}', at))
+    }
+    const more = ruleOf('.mk-mcell__more {')
+    expect(more).toContain('margin-left: auto')
+    expect(more).toContain('flex: none')
+    expect(more).not.toContain('position: absolute')
+    const head = ruleOf('.mk-minical__day-head {')
+    expect(head).toContain('display: flex')
+    expect(head).toContain('min-width: 0')
+    expect(ruleOf('.mk-minical__day-head > em {')).toContain('flex: none')
+  })
+
+  /**
+   * **那天的词不许被截断**（R47 判据 13 / PRD v7：月格里出现「美股休…」这种半截词或省略号即红）。
+   *
+   * 实测四个词都放得下（最紧的英文 `early close` 还剩 11px），所以 `text-overflow: ellipsis`
+   * 既是一句假话、也是唯一会制造半截词的东西：拿掉它，也不许改用 `overflow: hidden` 把它整段切掉。
+   * 直接父级（日期行）同样不许裁——那一层裁掉就是同一个后果，只是换了个地方发生。
+   * 要恢复省略号，先拿真机量出「词确实放不下」，再回来改判据与这条守卫。
+   */
+  it('never truncates the holiday word with an ellipsis or a clipping box', () => {
+    const styles = readFileSync('products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css', 'utf8')
+    const ruleOf = (selector: string): string => {
+      const at = styles.indexOf(selector)
+      expect(at, selector).toBeGreaterThan(-1)
+      return styles.slice(at, styles.indexOf('}', at))
+    }
+    const word = ruleOf('.mk-mcell__word {')
+    // 结构：可以收缩（`min-width: 0`）才能把角标留在行末，但**不靠裁切**表达「放不下」。
+    expect(word).toContain('min-width: 0')
+    expect(word).toContain('white-space: nowrap')
+    expect(word).not.toContain('text-overflow')
+    expect(word).not.toContain('overflow')
+    // 直接父级也不许裁：换一处裁掉，读者看到的还是半截词。
+    expect(ruleOf('.mk-minical__day-head {')).not.toContain('overflow')
   })
 
   it('defaults to today when today has events, and lists only what explains rate expectations', async () => {
@@ -253,6 +299,65 @@ describe('key-indicator drawer', () => {
     expect(detail!.textContent).toContain('10月消费者物价指数(年率)')
   })
 
+  /**
+   * 一次 Esc 只关**详情这一层**，主抽屉还开着（架构师 `3f7b70329` 交接项）。
+   *
+   * 两层都是平台抽屉（`modal`），Esc 若一起关掉两层，读者点错一下就退回看板；
+   * 判据用结构性的：关之前两只 `.drawer--modal`，关之后只剩一只，且剩下的那只里还有迷你月历。
+   */
+  it('closes only the detail layer on Escape, leaving the indicator drawer open', async () => {
+    const tiered = [dayEvent('e-cpi', '10月消费者物价指数(年率)', '2026-11-13T13:30:00.000Z', { measureKeys: ['US.CPI.NSA.YOY'] })]
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => tiered })
+    const row = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.mk-col-r button[data-calendar-row]'))
+      .find(candidate => (candidate.getAttribute('aria-label') ?? '').includes('消费者物价指数'))!
+    await act(async () => row.click())
+    expect(document.body.querySelector('[data-calendar-detail-container]')).not.toBeNull()
+    expect(document.body.querySelectorAll('.drawer--modal')).toHaveLength(2)
+    // Esc 打在详情那只面板上（antd 把面板 portal 到 body；rc-drawer 读 `event.keyCode`，
+    // 不是 `key`——两个都带上，否则事件到了也不关）。
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    const panel = layers[layers.length - 1] as HTMLElement
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(escape, 'keyCode', { value: 27 })
+    Object.defineProperty(escape, 'which', { value: 27 })
+    await act(async () => panel.dispatchEvent(escape))
+    expect(document.body.querySelector('[data-calendar-detail-container]'), '详情这一层要关掉').toBeNull()
+    const remaining = document.body.querySelectorAll('.drawer--modal')
+    expect(remaining, '主抽屉不许跟着关').toHaveLength(1)
+    expect(remaining[0]!.querySelector('.mk-minical'), '剩下的是指标抽屉').not.toBeNull()
+  })
+
+  /**
+   * 用户 2026-11-26 改口：详情抽屉外要遮罩，而且**背后的指标抽屉不许再能被点**。
+   *
+   * 判据是结构性的：详情那只抽屉的根节点排在指标抽屉之后（同为 antd 默认层级，后插入的在上），
+   * 且遮罩在它自己的根节点里——遮罩盖的是整窗，不是只盖住右半列。
+   */
+  it('covers the indicator drawer with the mask of the detail drawer', async () => {
+    const tiered = [dayEvent('e-cpi', '10月消费者物价指数(年率)', '2026-11-13T13:30:00.000Z', { measureKeys: ['US.CPI.NSA.YOY'] })]
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => tiered })
+    const row = Array.from(document.body.querySelectorAll<HTMLButtonElement>('.mk-col-r button[data-calendar-row]'))
+      .find(candidate => (candidate.getAttribute('aria-label') ?? '').includes('消费者物价指数'))!
+    await act(async () => row.click())
+
+    const roots = [...document.body.querySelectorAll<HTMLElement>('.ant-drawer')]
+    const detailRoot = roots.find(root => root.querySelector('[data-calendar-detail-container]') !== null)
+    const indicatorRoot = roots.find(root => root !== detailRoot && root.querySelector('.mk-drawer__body') !== null)
+    expect(detailRoot, 'the detail layer is mounted').toBeDefined()
+    expect(indicatorRoot, 'the indicator drawer is mounted').toBeDefined()
+    // 后插入的在上：同一层级下 DOM 顺序就是绘制顺序，所以遮罩能盖住背后那只抽屉。
+    expect(roots.indexOf(detailRoot!)).toBeGreaterThan(roots.indexOf(indicatorRoot!))
+    // 遮罩在详情自己那只根节点里，且盖的是整窗（antd 的 `.ant-drawer` 根是 fixed inset:0）。
+    const mask = detailRoot!.querySelector('.ant-drawer-mask')
+    expect(mask).not.toBeNull()
+    // 边也没被顺带换掉：详情仍在左缘（`modal` 与 `left` 是两根轴，`3f7b70329`）。
+    expect(detailRoot!.classList.contains('drawer--left')).toBe(true)
+    expect(detailRoot!.classList.contains('drawer--right')).toBe(false)
+    expect(indicatorRoot!.querySelector('.ant-drawer-mask')).not.toBeNull()
+    // 点遮罩会关：详情那一层的遮罩可点，背后那只抽屉此刻没有可点的机会。
+    expect(detailRoot!.classList.contains('drawer--modal')).toBe(true)
+  })
+
   it('shows the error state with a retry when the month cannot be read, and no rows at all', async () => {
     let calls = 0
     const readCalendarMonth = async () => { calls += 1; return null }
@@ -269,6 +374,720 @@ describe('key-indicator drawer', () => {
   it('says 暂无日程数据 in a month with no releases', async () => {
     await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [] })
     expect(document.body.querySelector('.mk-minical__nodata')?.textContent).toBe('暂无日程数据')
+  })
+
+  /**
+   * 期权月度到期（R46 §5/§6）：四态**照常出这一行**，三个「没有数字」的词不许互换；
+   * `available` 才出两腿金额与占比，合计不在这里（那是卡片的）。
+   * 数据只读月页那一次读（`releases.optionsExpiry`），不第二次查库。
+   */
+  const expiry = (overrides: Record<string, unknown>): readonly MarketCalendarOptionsExpiry[] =>
+    [{ day: '2026-11-13', ...overrides } as never]
+
+  /**
+   * 标准表里到期那一行（08:00Z）。数字位挂在**这一条事件**上：抽屉先在当天的事件里找到它，
+   * 再用它自己的 UTC 日去取条目——西半球读者在本地 12-24 看到的就是 12-25T08:00Z 这一条。
+   */
+  const expiryEventRow = (day = '2026-11-13'): MarketCalendarEvent => ({
+    ...dayEvent(`evt.options-expiry:${day}`, 'BTC/ETH 期权月度到期', `${day}T08:00:00.000Z`,
+      { eventType: 'financial-event' }),
+    eventNameKey: 'evt.options-expiry', countryCode: 'GLB'
+  })
+
+  /**
+   * 期权到期是**自己一类**（用户 2026-11-26 真机原话：别把它插进「高重要性事件」里，
+   * 「下面就是期权到期列表」）。判据只有两处：到期那一行**不在** `high-events` 组里、
+   * 在 `expiry` 组里；而这一组排在最上面（一级指标之前）。
+   */
+  it('keeps the options-expiry row in its own top group, out of the high-importance one', async () => {
+    await renderDrawer({
+      now: '2026-11-27T10:00:00.000Z',
+      readCalendarMonth: async () => [
+        dayEvent('evt-fr-cpi', '法国 11 月 CPI 年率', '2026-11-27T07:45:00.000Z', { measureKeys: ['FR.CPI.NSA.YOY'] }),
+        dayEvent('evt-de-unemp', '德国 11 月失业率', '2026-11-27T08:55:00.000Z', { measureKeys: ['DE.UNEMPLOYMENT.SA.RATE'] }),
+        expiryEventRow('2026-11-27')
+      ],
+      optionsExpiry: expiry({ day: '2026-11-27', state: 'not-collected' })
+    })
+    const groups = [...document.body.querySelectorAll('[data-calendar-group]')]
+    const high = document.body.querySelector('[data-calendar-group="high-events"]')
+    // 另外两条照旧在高重要性里，说明这一组本身还在。
+    expect(high?.textContent ?? '').toContain('法国 11 月 CPI 年率')
+    expect(high?.textContent ?? '').not.toContain('期权月度到期')
+    const expiryGroup = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(expiryGroup?.textContent).toContain('期权月度到期')
+    // 组标题与其它组同格式：`期权到期 · 1 条`。
+    expect(expiryGroup?.querySelector('[data-calendar-group-title]')?.textContent
+      ?? expiryGroup?.textContent ?? '').toContain('期权到期 · 1 条')
+    // 排在最上面：它是这一列的第一组。
+    expect(groups[0]?.getAttribute('data-calendar-group')).toBe('options-expiry')
+  })
+
+  it('draws both legs and their call/put split, and never the card total', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5234, putShare: 0.4766 },
+        eth: { notionalUsd: 300_000_000, callShare: 0.4, putShare: 0.6 },
+        totalNotionalUsd: 1_500_000_000
+      })
+    })
+    const row = await openExpiryDetail()
+    expect(row?.getAttribute('data-day-expiry')).toBe('available')
+    expect(row?.textContent).toContain('Deribit 当日合计')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 52% · 看跌 48%')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
+    // 合计不画：`$1.50B` 一个字都不许出现在这一屏（那是卡片合计的）。
+    expect(document.body.textContent).not.toContain('$1.50B')
+    // ⓘ 里是快照时刻（UTC，带时区标识）与单所口径。
+    const info = [...row!.querySelectorAll('button')]
+    expect(info).toHaveLength(1)
+    await act(async () => info[0]!.click())
+    expect(document.body.textContent).toContain('GMT')
+    expect(document.body.textContent).toContain('单所口径')
+  })
+
+  it('says 未接入 when the source was never connected — not the other two words', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    const row = await openExpiryDetail()
+    expect(row?.textContent).toContain('未接入')
+    expect(row?.textContent).not.toContain('暂时读不到')
+    expect(row?.textContent).not.toContain('未提供')
+  })
+
+  it('says 暂时读不到 when the source is connected but this read failed', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'unreadable' }) })
+    const row = await openExpiryDetail()
+    expect(row?.textContent).toContain('暂时读不到')
+    expect(row?.textContent).not.toContain('未接入')
+    expect(row?.textContent).not.toContain('未提供')
+  })
+
+  /**
+   * 非 `available` 时逐腿说清（Chief 2026-11-25）：**有几条腿出几条**（有数那条出金额、缺的那条不出），
+   * 状态词在腿之后说一次；合计始终不出。
+   */
+  it('prints the leg it has, then the block’s word once', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'unreadable', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 }
+      }) })
+    const row = await openExpiryDetail()
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')).toBeNull()
+    expect((row?.textContent ?? '').split('暂时读不到').length).toBe(2)
+    expect(row?.textContent).not.toContain('$0')
+  })
+
+  /**
+   * 覆盖范围在详情只出现**一次**（Chief 2026-11-25）：由规模标签指名交易所，旁边不再并排一个
+   * 「仅 Deribit」——两处都写会让同一只抽屉里交易所名出现两遍。四个状态都要说清
+   * 这个规模只算一家，读不到的时候更需要。
+   */
+  it('states the single-venue scope once on the row, in every state', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    for (const state of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+        optionsExpiry: expiry({ state }) })
+      const block = await openExpiryDetail()
+      const label = block?.querySelector('[data-day-expiry-label]')
+      expect(label?.textContent, state).toBe(calendarText.optionsExpiry.sizeLabel)
+      // 交易所名必须留在**可见那一行**（Chief 2026-11-26：规模只算一家，读者得看得见），
+      // 且一个词同时说范围与口径——不并排第二个来源位。
+      expect(label?.textContent, state).toContain('Deribit')
+      expect((block?.textContent ?? '').split('Deribit').length - 1, state).toBe(1)
+      // 同一块里不许再有一个来源位。
+      expect(document.body.querySelector('[data-day-expiry-venue]'), state).toBeNull()
+    }
+  })
+
+  /**
+   * 三档小表（PRD §2⑧，Chief 2026-11-26 定稿）：在数字块**下面**、一行一档、行序 月 → 周 → 日，
+   * 只有档位名与这一档的规模——不加表头、不算百分比、不摆合计。合计仍是上面那一个数。
+   */
+  it('draws one row per expiry tier under the number block, month → week → day, and never a second total', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000,
+        // 故意打乱：行序由档位定，不由源给的顺序定。
+        series: [
+          tierRow('day', 100_000_000), tierRow('month', 6_500_000_000), tierRow('week', 1_000_000_000)
+        ]
+      })
+    })
+    const block = await openExpiryDetail()
+    const rows = [...(block?.querySelectorAll('[data-expiry-tier]') ?? [])]
+    expect(rows.map((row) => row.getAttribute('data-expiry-tier'))).toEqual(['monthly', 'weekly', 'daily'])
+    expect(rows.map((row) => row.textContent)).toEqual(['月到期 $6.50B', '周到期 $1.00B', '日到期 $100M'])
+    // 合计只在数字块里出现一次：小表不许再摆一个数。
+    expect(block?.querySelector('[data-day-expiry-label]')?.textContent).toBe(calendarText.optionsExpiry.sizeLabel)
+    const table = block?.querySelector('[data-day-expiry-series]')
+    expect(table?.textContent ?? '').not.toContain('$7.60B')
+    expect(table?.textContent ?? '').not.toContain('看涨')
+  })
+
+  /**
+   * 只有日/周档的那天（没有月档事件行）也要出组：组的存在条件是「事件行 ∪ 数据行」，
+   * 拿「有没有事件」当条件会把「有到期」画成「没有到期」。
+   *
+   * 这两行**可点**（用户 2026-11-26：「也不给我点」）：点开是**这一档自己的**号码，
+   * 不是整天合计。档位行仍不是事件——不进选中态、不进时间轴。
+   */
+  it('lists the day and week rows even without a monthly event row, and one opens its own numbers', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      readCalendarMonth: async () => [dayEvent('evt-us-cpi', '美国 11 月 CPI 年率', '2026-11-13T13:30:00.000Z',
+        { measureKeys: ['US.CPI.NSA.YOY'] })],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
+        // 每档按币种拆开：点开某档时读者要看的就是这两条腿。
+        series: [
+          { period: 'day', scheduledAt: at, state: 'available', notionalUsd: 100_000_000,
+            btc: { notionalUsd: 80_000_000, callShare: 0.4, putShare: 0.6 },
+            eth: { notionalUsd: 20_000_000, callShare: 0.25, putShare: 0.75 } },
+          { period: 'week', scheduledAt: at, state: 'available', notionalUsd: 1_000_000_000,
+            btc: { notionalUsd: 900_000_000 }, eth: { notionalUsd: 100_000_000 } }
+        ]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group, '那天只有日/周档：组仍要出现').not.toBeNull()
+    const rows = [...(group?.querySelectorAll<HTMLElement>('[data-calendar-tier]') ?? [])]
+    // 行序沿用月 → 周 → 日，这里只留下周、日两档。
+    expect(rows.map((row) => row.getAttribute('data-calendar-tier'))).toEqual(['weekly', 'daily'])
+    expect(rows.map((row) => row.textContent)).toEqual(['16:00周到期', '16:00日到期'])
+    // 可点、键盘可达：真 `<button>`，读屏名带上那一天（可见文字只有时刻与档位名）。
+    for (const row of rows) {
+      expect(row.tagName).toBe('BUTTON')
+      expect(row.getAttribute('type')).toBe('button')
+      // Tab 能到（原生按钮在 Tab 序列里）：Enter / Space 激活是浏览器给 `<button>` 的行为，
+      // jsdom 不会合成它，所以这里钉「它是真按钮、在 Tab 序列里」，键位本身归真机验收。
+      expect(row.tabIndex).toBe(0)
+    }
+    expect(rows[1]?.getAttribute('aria-label')).toBe('2026-11-13 16:00 日到期')
+    // 组标题数的是这一组列出来的行（两条档位行）。
+    expect(group?.textContent ?? '').toContain('期权到期 · 2 条')
+    // tab 与组标题同一口径：这一天 1 条事件 + 2 条档位行 = 3，不再出现「tab 说 1、列表列 2」。
+    const tabs = [...document.body.querySelectorAll('[role="tab"]')]
+    expect(tabs[0]?.textContent).toBe(macroIndicatorDrawerText['zh-CN'].mkDay.tabStandard.replace('{count}', '3'))
+
+    // 点开「日到期」：详情里是这一档的数（BTC 与 ETH 各自的规模与看涨看跌），不是整天合计。
+    await act(async () => { rows[1]!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')
+    expect(detail, '档位行点开要有详情').not.toBeNull()
+    expect(detail?.textContent ?? '').toContain('日到期')
+    expect(detail?.textContent ?? '').toContain('到期时刻')
+    expect(detail?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$80M')
+    expect(detail?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('看涨 40% · 看跌 60%')
+    expect(detail?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$20M')
+    expect(detail?.textContent ?? '').not.toContain('$7.60B')
+    // **同一个到期日一个时刻**：详情「到期时刻」里的时分与列表行逐字相同（北京都是 16:00），
+    // 不再是「列表 16:00、详情 08:00 GMT」那种自相矛盾。详情多出日期与 GMT+8 是给抽屉用的
+    // 日期语境，时分不是第二个写法。
+    const rowClock = rows[1]?.querySelector('.mi-economic-calendar__event-time')?.textContent
+    expect(rowClock).toBe('16:00')
+    expect(clockOf(detail?.querySelector('[data-expiry-tier-at]')?.textContent ?? '')).toBe(rowClock)
+
+    // Esc 只关这一层，焦点回到刚才点的那一行。
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    const panel = layers[layers.length - 1] as HTMLElement
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    Object.defineProperty(escape, 'keyCode', { value: 27 })
+    Object.defineProperty(escape, 'which', { value: 27 })
+    await act(async () => panel.dispatchEvent(escape))
+    expect(document.body.querySelector('[data-expiry-tier-detail]'), 'Esc 要关掉档位详情').toBeNull()
+    expect(document.activeElement, '焦点要回到被点的那一行').toBe(rows[1])
+  })
+
+  /**
+   * 档位详情里**合并数常显、腿在下面**，块底给有数那几个币种的外链（界面设计 2026-11-26）：
+   * 读者第一眼拿到「这一档多少钱」，再往下才是 BTC / ETH 各多少；要点开交易所页面就从块底走。
+   */
+  it('shows the tier merged figure above its legs, with the venue links at the bottom', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [tierRow('day', 700_000_000, at)]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')!
+    // 合并数在腿**上面**：DOM 顺序即阅读顺序。
+    const total = detail.querySelector('[data-expiry-tier-total]')
+    const legs = detail.querySelector('[data-expiry-tier-legs]')
+    expect(total?.textContent).toBe('$700M')
+    expect(total!.compareDocumentPosition(legs!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect([...legs!.querySelectorAll('[data-expiry-leg]')].map((leg) => leg.getAttribute('data-expiry-leg')))
+      .toEqual(['BTC', 'ETH'])
+    // 块底外链：标签是「查看期权页」，两条腿各一个链接，指向该币种的期权页。
+    const venues = detail.querySelector('[data-expiry-venues]')
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues!.querySelectorAll<HTMLAnchorElement>('[data-expiry-venue-link]')].map((link) => link.textContent))
+      .toEqual(['BTC', 'ETH'])
+    expect(venues!.querySelector<HTMLAnchorElement>('[data-expiry-venue-link="BTC"]')?.href)
+      .toBe('https://www.deribit.com/options/BTC')
+  })
+
+  /**
+   * 缺标的价那一档：**这一档**没有合并数、没有腿，只说那个词（不补 0）。
+   *
+   * 但块底的外链**不是按「这一档有数」出**，是按**那天这个币种有数**出（Chief 2026-11-26）：
+   * 这一天 BTC 有数、ETH 缺价，档位详情里就看得到 BTC 的入口——否则读者在这一层会以为
+   * 那天两个币种都没有数据，而当日那一块里 BTC 明明有数。
+   */
+  it('shows only the word on a missing-price tier, and still links the currency that has a figure that day', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 },
+        series: [{ period: 'day', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')!
+    expect(detail.querySelector('[data-expiry-tier-total]')).toBeNull()
+    expect(detail.querySelector('[data-expiry-tier-legs]')).toBeNull()
+    expect(detail.querySelector('[data-expiry-tier-word]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.notProvided)
+    const venues = detail.querySelector('[data-expiry-venues]')
+    expect(venues, '那天 BTC 有数：档位详情里要有 BTC 的入口').not.toBeNull()
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues!.querySelectorAll('[data-expiry-venue-link]')].map((link) => link.textContent))
+      .toEqual(['BTC'])
+  })
+
+  /**
+   * 判据 22 补到**档位抽屉**（Chief 2026-11-26）：同一个详情里交易所名只出现**一次**。
+   *
+   * 今天由头部标题 `{tier} · {venue}` 承担，正文与 ⓘ 说范围时**不重复**交易所名（那句只说不含
+   * 哪些平台）。月档事件那一块早有用例（`:503`），档位这一层没有——改坏了没人拦，所以补这一条。
+   */
+  it('names the venue once in the tier drawer: in its title, never again in the body', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [tierRow('day', 700_000_000)]
+      })
+    })
+    await act(async () => { document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!.click() })
+    const layers = document.body.querySelectorAll<HTMLElement>('.ant-drawer-content')
+    // 最上面那一层就是档位详情自己（点另一条只换内容，不叠第二层）。
+    const panel = layers[layers.length - 1] as HTMLElement
+    expect(panel.querySelector('[data-expiry-tier-detail="daily"]')).not.toBeNull()
+    // 头部标题带着范围；交易所名由它说，正文不许再说一遍。
+    expect(panel.textContent ?? '').toContain('日到期 · 仅 Deribit')
+    expect((panel.textContent ?? '').split('Deribit').length - 1).toBe(1)
+  })
+
+  /**
+   * 换时区，列表行与详情**一起变**（用户 2026-11-26：同一件事不许两个时刻）。
+   * 纽约读 08:00Z 是 03:00：列表写 03:00，详情也得写 03:00，不是写死 UTC 的 08:00。
+   */
+  it('renders the tier instant in the reader time zone, same as the list row', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      timeZone: 'America/New_York',
+      readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [{ period: 'day', scheduledAt: at, state: 'available', notionalUsd: 700_000_000,
+          btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 } }]
+      })
+    })
+    const row = document.body.querySelector<HTMLElement>('[data-calendar-tier="daily"]')!
+    const rowClock = row.querySelector('.mi-economic-calendar__event-time')?.textContent
+    expect(rowClock).toBe('03:00')
+    await act(async () => { row.click() })
+    const detail = document.body.querySelector('[data-expiry-tier-detail="daily"]')
+    expect(clockOf(detail?.querySelector('[data-expiry-tier-at]')?.textContent ?? '')).toBe(rowClock)
+    // 快照时刻同样按读者时区：11-12T08:00Z 在纽约是 03:00。
+    expect(detail?.textContent ?? '').toContain('03:00')
+    expect(detail?.textContent ?? '').not.toContain('08:00 GMT')
+  })
+
+  /**
+   * **只有日/周档的那一天，tab 与列表说的是同一个数**（界面设计 2026-11-26）。
+   *
+   * 11-28 那种日子：列表里列着「期权到期 · 1 条」，而 tab 原先只数事件，于是同屏写着
+   * 「标准表 (0)」——两句互相打架，读者只会以为其中一个错了。
+   */
+  it('counts the tier rows on the tab, so a day with only tier rows is not "标准表 (0)"', async () => {
+    const at = '2026-11-13T08:00:00.000Z'
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z',
+      // 这一天没有观测事件，只有日档到期。
+      readCalendarMonth: async () => [],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 600_000_000 }, eth: { notionalUsd: 100_000_000 }, totalNotionalUsd: 700_000_000,
+        series: [tierRow('day', 700_000_000)]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group?.textContent ?? '').toContain('期权到期 · 1 条')
+    const tabs = [...document.body.querySelectorAll('[role="tab"]')]
+    expect(tabs[0]?.textContent).toBe(macroIndicatorDrawerText['zh-CN'].mkDay.tabStandard.replace('{count}', '1'))
+  })
+
+  /**
+   * **月/季只在事件行**（Chief 2026-11-26）：同一档不许两边各出现一次。当天有月档事件时，
+   * 组里只有一条可点的事件行，日/周各一条档位行；`monthly` / `quarterly` 的档位行一条都不该有。
+   */
+  it('keeps the month and quarter tiers on the event row only, never as a second tier row', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_600_000_000 }, eth: { notionalUsd: 1_000_000_000 }, totalNotionalUsd: 7_600_000_000,
+        series: [
+          tierRow('day', 100_000_000), tierRow('month', 6_500_000_000), tierRow('week', 1_000_000_000)
+        ]
+      })
+    })
+    const group = document.body.querySelector('[data-calendar-group="options-expiry"]')
+    expect(group?.querySelectorAll('[data-calendar-tier]')).toHaveLength(2)
+    expect(group?.querySelector('[data-calendar-tier="monthly"]')).toBeNull()
+    expect(group?.querySelector('[data-calendar-tier="quarterly"]')).toBeNull()
+    // 可点的只有那条月档事件行。
+    expect(group?.querySelectorAll('button[data-market-event]')).toHaveLength(1)
+    expect(group?.textContent ?? '').toContain('期权到期 · 3 条')
+  })
+
+  /**
+   * 月档事件详情那一块**同样**在块底给外链（同一天两个地方两种排法，读者只会以为其中一个错了）。
+   */
+  it('puts the same venue links at the bottom of the month expiry block', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_000_000_000 }, eth: { notionalUsd: 1_600_000_000 }, totalNotionalUsd: 7_600_000_000
+      })
+    })
+    const block = await openExpiryDetail()
+    const venues = block?.querySelector('[data-expiry-venues]')
+    expect(venues?.querySelector('[data-expiry-venues-label]')?.textContent)
+      .toBe(productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry.venueOpen)
+    expect([...venues?.querySelectorAll('[data-expiry-venue-link]') ?? []].map((link) => link.textContent))
+      .toEqual(['BTC', 'ETH'])
+  })
+
+  it('puts the same word on a tier that has no underlying price as on the total', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 6_500_000_000 },
+        series: [
+          tierRow('month', 6_500_000_000),
+          { period: 'week', scheduledAt: '2026-11-13T08:00:00.000Z', state: 'missing-underlying-price' }
+        ]
+      })
+    })
+    const block = await openExpiryDetail()
+    const week = block?.querySelector('[data-expiry-tier="weekly"]')
+    expect(week?.textContent).toBe(`周到期 ${calendarText.optionsExpiry.notProvided}`)
+    // 缺价那一档没有数字；合计位也在这个词上，不冒出少算后的数。
+    expect(week?.textContent ?? '').not.toMatch(/\$/)
+    expect(block?.textContent ?? '').not.toContain('$0')
+    expect((block?.textContent ?? '').split(calendarText.optionsExpiry.notProvided).length - 1).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says 未提供 in place of the leg that has no underlying price, and only there', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'missing-underlying-price', snapshotAt: '2026-11-12T08:00:00.000Z', btc: { notionalUsd: 1_200_000_000 } }) })
+    const row = await openExpiryDetail()
+    expect(row?.textContent).toContain('未提供')
+    expect(row?.textContent).not.toContain('未接入')
+    expect(row?.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    // 缺价是**按资产**成立的事实：词压在缺的那条腿上，读者才知道缺的是哪一条。
+    expect(row?.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('未提供')
+    // 同一个词一行只说一次：行尾不再重复。
+    expect(row?.querySelector('[data-day-expiry-word]')).toBeNull()
+    expect(row?.textContent).not.toContain('$0')
+  })
+
+  /**
+   * 期权到期这一行的**时刻**（PRD §1：交易所定在 08:00 UTC）：读者看到的是自己时区的
+   * 16:00（Shanghai）或 03:00（New York，EST）。换算是通用格式化器的事，但「这一行真的走了它」
+   * 以前没人守——这一行一旦被改成日期、写死钟点或按 UTC 印，通用用例照样绿。
+   */
+  it('puts the options expiry row at 16:00 in Shanghai and 03:00 in New York, from the same 08:00 UTC', async () => {
+    for (const [timeZone, expected] of [['Asia/Shanghai', '16:00'], ['America/New_York', '03:00']] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', timeZone,
+        readCalendarMonth: async () => [expiryEventRow()] })
+      const row = [...document.body.querySelectorAll('[data-calendar-row]')]
+        .find(candidate => candidate.textContent?.includes('BTC/ETH 期权月度到期'))
+      expect(row, `${timeZone}：到期行应在当日列表里`).not.toBeUndefined()
+      expect(row!.querySelector('.mi-economic-calendar__event-time')?.textContent, timeZone).toBe(expected)
+      await act(async () => root?.unmount())
+      root = undefined
+      document.body.replaceChildren()
+    }
+  })
+
+  /**
+   * 日键（架构师 2026-11-25 阻断）：条目的 `day` 是**UTC 日**（08:00Z），抽屉的 `selectedDay` 是
+   * **读者时区**的日。`America/Anchorage`（UTC−9）下 2026-12-25T08:00Z 是本地 12-24 23:00——
+   * 抽屉在 12-24 列着这条事件；拿本地日去比 UTC 日，数字位整条消失，而卡片（按 UTC 日取）还显示着。
+   *
+   * 验收：本地 12-24 打开抽屉，数字位在，两腿就是卡片那位合计所由的同一份快照。
+   */
+  it('finds the expiry by the event’s own UTC day, so a western reader still sees the numbers', async () => {
+    const entry = {
+      day: '2026-12-25', state: 'available' as const, snapshotAt: '2026-12-24T00:00:00.000Z',
+      btc: { notionalUsd: 800_000_000 }, eth: { notionalUsd: 400_000_000 }, totalNotionalUsd: 1_200_000_000
+    }
+    // 2026-12-24T20:00Z 在安克雷奇是 12-24 11:00：抽屉选中的是**本地** 12-24。
+    await renderDrawer({
+      now: '2026-12-24T20:00:00.000Z', timeZone: 'America/Anchorage',
+      readCalendarMonth: async () => [expiryEventRow('2026-12-25')],
+      optionsExpiry: [entry as never]
+    })
+    const row = await openExpiryDetail()
+    expect(row, '本地 12-24 打开抽屉，数字位必须在').not.toBeNull()
+    expect(row?.getAttribute('data-day-expiry')).toBe('available')
+    const legs = [...(row?.querySelectorAll('[data-expiry-leg]') ?? [])].map(leg => leg.textContent ?? '')
+    // 两腿 = 卡片合计所由的同一份快照：卡片印 `totalNotionalUsd`，抽屉印它的两条腿。
+    expect(legs.join(' ')).toContain(formatDashboardNotional(entry.btc.notionalUsd))
+    expect(legs.join(' ')).toContain(formatDashboardNotional(entry.eth.notionalUsd))
+    expect(formatDashboardNotional(entry.totalNotionalUsd)).not.toBe(formatDashboardNotional(entry.btc.notionalUsd))
+    // 合计不在这里（卡片才画）。
+    expect(row?.textContent).not.toContain(formatDashboardNotional(entry.totalNotionalUsd))
+  })
+
+  /**
+   * 正文只留那一行数字（用户 2026-11-26 看真机后定）：范围句与历史说明**不许**再压在数字上方，
+   * 它们进行尾那颗 ⓘ。
+   *
+   * 一条钉三件事：① 打开抽屉时这两句一个字都不在屏幕上；② 点开 ⓘ 后两句都在，且顺序是
+   * 范围 → 历史（第一行是主题，粗体）；③ 它们不承担趋势口径（不出现「趋势／较上次／分位／高位」）。
+   */
+  it('keeps the two explainer sentences out of the visible line and inside the help', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    const scope = calendarText.optionsExpiry.scopeSentence
+    const history = calendarText.optionsExpiry.historyNote
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000 }, eth: { notionalUsd: 300_000_000 }, totalNotionalUsd: 1_500_000_000
+      }) })
+    // ① 未点开时正文里没有它们，也没有旧的正文节点。
+    expect(document.body.textContent).not.toContain(scope)
+    expect(document.body.textContent).not.toContain(history)
+    expect(document.body.querySelector('[data-day-expiry-scope]')).toBeNull()
+    expect(document.body.querySelector('[data-day-expiry-history]')).toBeNull()
+    // 这一行只剩标签与两腿。
+    const row = await openExpiryDetail()
+    expect(row?.textContent).toContain('Deribit 当日合计')
+    expect(row?.textContent).toContain('$1.20B')
+    // ③ 不承担趋势口径。
+    expect(document.body.textContent).not.toMatch(/趋势|较上次|分位|高位/u)
+    // ② 点开 ⓘ：两句都在，顺序固定（范围在前、历史在后），各只出现一次。
+    const info = [...document.body.querySelectorAll<HTMLElement>('[data-day-expiry] button')]
+    await act(async () => info[0]?.click())
+    const help = document.body.querySelector<HTMLElement>('[data-popover-content]')
+    const helpText = help?.textContent ?? ''
+    expect(helpText).toContain(scope)
+    expect(helpText).toContain(history)
+    expect(helpText.indexOf(scope)).toBeLessThan(helpText.indexOf(history))
+    expect(document.body.textContent?.split(scope).length).toBe(2)
+    expect(document.body.textContent?.split(history).length).toBe(2)
+  })
+
+  /**
+   * 详情那一块**从标签开始**（用户 2026-11-26 定）：上面不再有两行说明句。
+   * 四个状态都这样——读不到的时候也不先说一段话，词就在标签后面。
+   */
+  it('starts the expiry block with the label, with no explainer paragraph above it', async () => {
+    const calendarText = productText['zh-CN'].pages.intelligence.portal.calendar
+    for (const entry of ['available', 'not-collected', 'unreadable', 'missing-underlying-price'] as const) {
+      await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+        optionsExpiry: expiry({ state: entry }) })
+      const row = await openExpiryDetail()
+      expect(row?.firstElementChild?.hasAttribute('data-day-expiry-label'), entry).toBe(true)
+      // 正文里没有说明句：它们只在浮层里（未点开时不在 DOM 上）。
+      expect(document.body.textContent, entry).not.toContain(calendarText.optionsExpiry.scopeSentence)
+      expect(document.body.textContent, entry).not.toContain(calendarText.optionsExpiry.historyNote)
+    }
+  })
+
+  /**
+   * **名义规模只在详情里**（用户 2026-11-26 真机：「这句话，是不是详情里的东西？干嘛给我放列表上？」）：
+   * 当日列表那一行只留时刻 + 标题，金额、占比、ⓘ 全撤；点开事件详情才看到这一块。
+   * 「同一天只许一行」因此仍然成立——列表一行，数字只在详情。
+   */
+  /**
+   * **详情打开时主抽屉不许被推开**（Chief 2026-11-26）。
+   *
+   * 机制（rc-drawer）：被推的距离取的是**被推那只抽屉自己**的 `pushDistance`——子抽屉打开时会
+   * 通知父抽屉「push」，父抽屉按**自己的** `push` 值平移。所以这条判据钉的是外层抽屉：它的
+   * `push={false}` 一旦被拿掉，详情一开主抽屉就会 `translateX(-180px)`（实测矩阵：外层默认 +
+   * 内层默认 → -180px；外层 false → 不推；内层 false + 外层默认 → 仍然 -180px）。
+   */
+  it('does not shift the indicator drawer when the event detail opens', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    const row = document.body.querySelector<HTMLElement>('button[data-market-event]')
+    await act(async () => { row?.click() })
+    await act(async () => { await Promise.resolve() })
+    // 详情确实开了。
+    expect(document.body.querySelector('[data-day-expiry]')).not.toBeNull()
+    const shifted = [...document.body.querySelectorAll<HTMLElement>('.ant-drawer-content-wrapper')]
+      .filter((wrapper) => /translate[XY]?\(/.test(wrapper.getAttribute('style') ?? ''))
+    expect(shifted).toHaveLength(0)
+  })
+
+  it('keeps the notional out of the day list and shows it in the event detail', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: expiry({
+        state: 'available', snapshotAt: '2026-11-12T08:00:00.000Z',
+        btc: { notionalUsd: 1_200_000_000, callShare: 0.5, putShare: 0.5 },
+        eth: { notionalUsd: 300_000_000, callShare: 0.4, putShare: 0.6 },
+        totalNotionalUsd: 1_500_000_000
+      }) })
+    const column = document.body.querySelector('.mk-col-r') as HTMLElement
+    const listRow = [...column.querySelectorAll('[data-calendar-row]')]
+      .find(candidate => candidate.textContent?.includes('BTC/ETH 期权月度到期')) as HTMLElement | undefined
+    // 列表：事件行还在（时刻 + 标题），但标签、金额、ⓘ 一样都不许有。
+    expect(listRow).not.toBeUndefined()
+    expect(listRow!.querySelector('[data-day-expiry]')).toBeNull()
+    expect(column.querySelector('[data-day-expiry]')).toBeNull()
+    expect(column.textContent).not.toContain('Deribit 当日合计')
+    expect(column.textContent).not.toContain('$1.20B')
+    expect(column.textContent).not.toContain('$300M')
+    // 详情：点开这一行，标签与两腿金额才出现。
+    await act(async () => listRow!.click())
+    const block = await openExpiryDetail()
+    expect(block, '详情里必须能看到这一块').not.toBeNull()
+    expect(block!.textContent).toContain('Deribit 当日合计')
+    expect(block!.querySelector('[data-expiry-leg="BTC"]')?.textContent).toContain('$1.20B')
+    expect(block!.querySelector('[data-expiry-leg="ETH"]')?.textContent).toContain('$300M')
+  })
+
+  it('draws nothing when the day has no expiry entry at all', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [expiryEventRow()],
+      optionsExpiry: [{ day: '2026-11-27', state: 'available' } as never] })
+    expect(await openExpiryDetail()).toBeNull()
+  })
+
+  it('reads the month once — the expiry row reuses that same result', async () => {
+    const readCalendarMonth = vi.fn(async () => [expiryEventRow()])
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth,
+      optionsExpiry: expiry({ state: 'not-collected' }) })
+    expect(await openExpiryDetail()).not.toBeNull()
+    expect(readCalendarMonth).toHaveBeenCalledTimes(1)
+  })
+
+  /**
+   * 日状态槽（界面结论 §3.4）：按天那一条只在当日列表上方、与「今天有几条事件」无关。
+   * 四条判据：休市日出标记且不出空态句；`unreadable` 出读不到且照旧出空态句；
+   * `none` 不画；`disabled` 不按天画（那是 mini 日历标题行的视图级一句）。
+   */
+  it('draws the holiday marker on a holiday with no events, and drops the empty-day sentence', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available', dayNotes: [{ day: '2026-11-13', closed: { exchange: 'XNYS', dayType: 'full' } }]
+    })
+    const bar = document.body.querySelector('[data-day-status]')
+    expect(bar?.getAttribute('data-day-status')).toBe('marker')
+    expect(bar?.textContent).toContain('美股休市 · 加密照常交易')
+    // 那天 0 条事件：空态句不传（主句已经说明了这天的缘由）。
+    expect(bar?.textContent).not.toContain('当日暂无事件')
+    expect(document.body.textContent).not.toContain('当日暂无事件')
+    // ⓘ 恰好一颗，里面是交易所那句，「假日」来自闭集词表而不是源里的码。
+    const info = [...bar!.querySelectorAll('button')]
+    expect(info).toHaveLength(1)
+    await act(async () => info[0]!.click())
+    expect(document.body.textContent).toContain('纽约证券交易所休市（假日）')
+  })
+
+  it('fills the clock the source gave, and invents none when it gave nothing', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available',
+      dayNotes: [{ day: '2026-11-13', earlyClose: { exchange: 'XNYS', closeLocal: '13:00' } }]
+    })
+    expect(document.body.querySelector('[data-day-status]')?.textContent).toContain('美股半日市 · 13:00 收盘')
+    // 主句里不许留占位。
+    expect(document.body.querySelector('[data-day-status]')?.textContent).not.toContain('{')
+  })
+
+  /**
+   * 整年表没拉到：**只说一次**——月格标题行那句（`[data-minical-unreadable]`）接管，当日状态条
+   * 不再重复同一句。两处都说，读者会以为是两件事（一个是「整月读不到」、一个是「这天读不到」）。
+   * 判据仍在 `calendarDayStatusSlot` 一处：`unavailable` 时按天给 `none`，组件不再自己判一遍。
+   */
+  it('says the holiday table is unreadable once, at the month level — never per day', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'unavailable' })
+    const slot = document.body.querySelectorAll('[data-minical-unreadable]')
+    expect(slot).toHaveLength(1)
+    expect(slot[0]!.textContent).toContain('休市信息暂时读不到')
+    // 整棵树里只出现一次。
+    expect((document.body.textContent ?? '').split('休市信息暂时读不到').length - 1).toBe(1)
+    // 按天那条不画；日行里也一个字都不带。
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+    for (const cell of document.body.querySelectorAll('button.mk-minical__day')) {
+      expect(cell.textContent ?? '').not.toContain('休市信息暂时读不到')
+    }
+    // 读不到说的是休市表，不解释事件有没有：空态句照旧。
+    expect(document.body.textContent).toContain('当日暂无事件')
+  })
+
+  it('draws no day bar on a day the table says nothing about', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'available' })
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+  })
+
+  it('draws no day bar when the reader turned the source off', async () => {
+    await renderDrawer({
+      now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => [],
+      dayNotesState: 'disabled', dayNotes: [{ day: '2026-11-13', closed: { exchange: 'XNYS' } }]
+    })
+    expect(document.body.querySelector('[data-day-status]')).toBeNull()
+  })
+
+  /**
+   * 源被读者关掉：抽屉标题行**说一句**「休市标记已关闭」，且只有这一处——不按天标
+   * （每一天都会命中这个状态，按天铺就是整月噪音）。数据来自月页三态，抽屉不自己判源开关。
+   */
+  it('tells the reader once that holiday markers are off, and marks no day', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => calendarEvents,
+      dayNotesState: 'disabled' })
+    expect(document.body.querySelectorAll('[data-minical-markers-off]')).toHaveLength(1)
+    expect(document.body.querySelector('[data-minical-markers-off]')?.textContent).toContain('休市标记已关闭')
+    const cells = [...document.body.querySelectorAll<HTMLButtonElement>('button.mk-minical__day')]
+    expect(cells.length).toBeGreaterThan(20)
+    for (const cell of cells) expect(cell.textContent ?? '').not.toContain('休市标记已关闭')
+  })
+
+  it('says nothing about holiday markers when the source is on', async () => {
+    await renderDrawer({ now: '2026-11-13T10:00:00.000Z', readCalendarMonth: async () => calendarEvents,
+      dayNotesState: 'available' })
+    expect(document.body.querySelector('[data-minical-markers-off]')).toBeNull()
   })
 
   it('carries no sample-data markers any more (ratchet)', () => {
@@ -410,25 +1229,45 @@ const calendarEvents: readonly MarketCalendarEvent[] = [
   dayEvent('e-14', '11月消费者信心', '2026-11-14T05:00:00.000Z')
 ]
 
+/** 名义规模只在详情里（用户 2026-11-26）：点开到期那条事件行，再取那一块；没有就是 null。 */
+async function openExpiryDetail(): Promise<HTMLElement | null> {
+  const row = document.body.querySelector<HTMLElement>('button[data-market-event]')
+  if (row !== null) await act(async () => { row.click() })
+  return document.body.querySelector<HTMLElement>('[data-day-expiry]')
+}
+
 const rightColumn = () => document.body.querySelector('.mk-col-r')
 const rightColumnTitle = () => rightColumn()?.querySelector('h2')?.textContent ?? ''
 
 async function renderDrawer(input: Readonly<{
   now: string
   readCalendarMonth: (month: string, asOf: string) => Promise<readonly unknown[] | null>
+  /** 这一次读带的休市标记三态；缺省＝这次读没带这个字段。 */
+  dayNotesState?: 'available' | 'unavailable' | 'disabled'
+  /** 这一次读带的当月日状态标记（休市 / 半日市 / 延后开市 / 联邦假日）。 */
+  dayNotes?: readonly MarketCalendarDayNote[]
+  /** 这一次读带的期权月度到期规模（四态）。 */
+  optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
+  /** 读者时区：缺省上海。到期行的时刻判据要两个时区各跑一次。 */
+  timeZone?: string
   calendarBlock?: React.ReactNode
 }>): Promise<void> {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () => {
-    root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
+    root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone={input.timeZone ?? 'Asia/Shanghai'}>
       <MacroIndicatorDrawer locale="zh-CN"
         onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text}
         now={input.now} readCalendarMonth={async (month, asOf) => {
           // 用例只关心事件：读入口现在给整页（事件 + 来源状态），包一层在这里。
           const events = await input.readCalendarMonth(month, asOf)
-          return events === null ? null : { events: events as never, sources: [] }
+          return events === null ? null : {
+            events: events as never, sources: [],
+            ...(input.dayNotesState === undefined ? {} : { dayNotesState: input.dayNotesState }),
+            ...(input.dayNotes === undefined ? {} : { dayNotes: input.dayNotes }),
+            ...(input.optionsExpiry === undefined ? {} : { optionsExpiry: input.optionsExpiry })
+          }
         }}
         {...(input.calendarBlock === undefined ? {} : { calendarBlock: input.calendarBlock })} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)
@@ -725,6 +1564,32 @@ describe('expectation curve inside the drawer', () => {
     })
   }
 
+  /**
+   * 标题右侧那颗小箭头（用户 2026-11-27）：地址来自读数里的 `probability.marketUrl`，
+   * 有才渲染、href 就是那一条；没有就一个链接都不留（不许拼 URL、也不许整卡可点）。
+   */
+  it('puts the market link next to the title only when the reading carries the address', async () => {
+    const url = 'https://polymarket.com/event/fed-decision-in-december?tid=42'
+    await render({ ...withSeries, probability: { ...withSeries.probability!, marketUrl: url } })
+    const link = document.body.querySelector<HTMLAnchorElement>('[data-market-link]')
+    expect(link, '有地址就要有箭头').not.toBeNull()
+    expect(link!.getAttribute('href')).toBe(url)
+    expect(link!.getAttribute('target')).toBe('_blank')
+    // 它在标题那一行（不是整卡、也不是图上的某个位置）。
+    const title = document.body.querySelector('.mk-sec__title')!
+    expect(title.querySelector('[data-market-link]')).not.toBeNull()
+    expect(document.body.querySelectorAll('a[data-market-link]')).toHaveLength(1)
+
+    await act(async () => root?.unmount())
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+    await act(async () => {
+      root!.render(<ShellLanguageProvider language="zh-CN"><MacroIndicatorDrawer locale="zh-CN" onClose={() => undefined} onRetryPolicy={() => undefined} policyText={text} policyReading={withSeries} /></ShellLanguageProvider>)
+    })
+    expect(document.body.querySelector('[data-market-link]'), '没有地址就不许有箭头').toBeNull()
+  })
+
   it('draws the stored series: 25×hike25 + 50×hike50+ − 25×cut25 − 50×cut50+', async () => {
     await render(withSeries)
     // 末点：25×0.8 + 50×0.05 − 25×0.04 − 50×0.01 = 21.0bp，一位小数。
@@ -883,3 +1748,4 @@ it('renders the injected calendar block above the day list, without reading the 
   // 顺序：块在前、列表在后（同一个滚动区里）。
   expect(injected!.compareDocumentPosition(list!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
+

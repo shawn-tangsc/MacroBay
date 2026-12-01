@@ -46,6 +46,34 @@ describe('newsSentimentEnrichmentService', () => {
     expect(String(fetchArticle.mock.calls[1]?.[0])).toContain('articleCode=abc123')
   })
 
+  it('fetches press-release bodies for the Fed and CFTC sources too', async () => {
+    // 用户 2026-11-26：Fed 的条目只拿到标题与摘要。这两家是普通 HTML 新闻稿页，抓得下来，
+    // 所以它们在 NEWS_SENTIMENT_BODY_SOURCE_IDS 里；从白名单里拿掉任何一个，这里就会变成 skipped。
+    const store = createNewsSentimentSqliteStore(':memory:')
+    const fedHtml = `<div id="article"><p>${'The Federal Reserve Board and the Consumer Financial Protection Bureau today announced the dollar thresholds. '.repeat(3)}</p></div>`
+    const cftcHtml = `<p>${'WASHINGTON — The Commodity Futures Trading Commission issued a staff advisory on crypto assets. '.repeat(3)}</p>`
+    const fetchArticle = vi.fn(async (url: string) => ({
+      status: 200,
+      bodyText: url.includes('federalreserve') ? fedHtml : cftcHtml
+    }))
+    const service = createNewsSentimentEnrichmentService({
+      pipeline: {
+        listItems: () => [
+          item({ itemId: 'item-fed', sourceId: 'federal-reserve-rss', url: 'https://www.federalreserve.gov/newsevents/pressreleases/bcreg20261125b.htm' }),
+          item({ itemId: 'item-cftc', sourceId: 'cftc-rss', url: 'https://www.cftc.gov/PressRoom/PressReleases/9331-26' })
+        ]
+      },
+      store,
+      fetchArticle,
+      now: () => '2026-11-26T03:30:00.000Z'
+    })
+
+    const result = await service.enrichItems({ itemIds: ['item-fed', 'item-cftc'] })
+    expect(result).toMatchObject({ processed: 2, available: 2, skipped: 0 })
+    expect(store.getDocument('item-fed')?.state).toBe('available')
+    expect(store.getDocument('item-cftc')?.state).toBe('available')
+  })
+
   it('records an HTTP failure without throwing the batch', async () => {
     const store = createNewsSentimentSqliteStore(':memory:')
     const service = createNewsSentimentEnrichmentService({

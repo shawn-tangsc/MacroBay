@@ -139,6 +139,35 @@ export async function readFredObservationForPeriod(
 }
 
 /**
+ * 一个序列按「期次 → 值」读回来（新到旧，跳过节假日的空值）——**修订回刷专用**。
+ *
+ * 与 `readFredObservationForPeriod` 的区别只在读法：那个是「问这一期有没有」，每问一期发一次请求；
+ * 这里一次把最近若干期的观测取回来，同一指标的十几期共用一次请求。BEA 今晚一次修订了 4–9 月，
+ * 逐期问会发 6 次请求、而且下一期修订还要再加，批量读才对得上「一次发布改一片」的形状。
+ *
+ * 取不到（没登记序列 / 请求失败）由调用方决定怎么记：这里不把失败写成空表以外的第三种状态。
+ */
+export async function readFredSeriesByPeriod(
+  metricKey: string,
+  fetchObservations: FredObservationsFetcher,
+  limit = 18
+): Promise<ReadonlyMap<string, string>> {
+  const policy = fredSeriesFor(metricKey)
+  if (policy === undefined) return new Map()
+  const rows = await fetchObservations({ seriesId: policy.seriesId, units: policy.units, limit })
+  const byPeriod = new Map<string, string>()
+  for (const row of rows) {
+    const value = row.value.trim()
+    // `.` 是 FRED 的缺值记号；同一期出现两次时保留先到的（接口按新到旧排，先到的是最新那次）。
+    if (value === '' || value === '.') continue
+    const period = row.date.slice(0, 7)
+    if (byPeriod.has(period)) continue
+    byPeriod.set(period, value)
+  }
+  return byPeriod
+}
+
+/**
  * 把官方读数贴到卡片事实上——**优先级：官方序列 > 日历库里的值**（读数），共识仍走日历/盘口。
  *
  * 两件事按「这期还是上期」分：

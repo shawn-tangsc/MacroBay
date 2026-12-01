@@ -80,10 +80,13 @@ describe('the selected calendar event, as a drawer over the dashboard', () => {
     const host = await render(clientWith({ state: 'available', asOf, event: detail }))
 
     expect(document.body.querySelectorAll('[data-calendar-detail-container]')).toHaveLength(1)
-    // 与日历页同一只抽屉（R38）：`inline`、无遮罩，出口是平台抽屉自己那颗关闭键。
+    // 与指标抽屉里的事件详情是**同一只抽屉**（同一个 `CalendarInspector`、同一档形态）：
+    // 用户 2026-11-26 改口要遮罩，所以两条入口一起变成 `modal`——一个组件只有一档形态。
     expect(document.body.querySelector('.mi-calendar-detail')).not.toBeNull()
-    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--inline')).toBe(true)
-    expect(document.body.querySelector('.ant-drawer-mask')).toBeNull()
+    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--modal')).toBe(true)
+    expect(document.body.querySelector('.ant-drawer-mask')).not.toBeNull()
+    // 位置是同一档常量给的：仍在左缘（两条入口共用 `CalendarDetailPanelPolicy`）。
+    expect(document.body.querySelector('.ant-drawer')?.classList.contains('drawer--left')).toBe(true)
     expect(document.body.querySelector('.ant-drawer-header button[aria-label]')).not.toBeNull()
     const body = document.body.querySelector('[data-calendar-detail-container]')!
     // 同一个发布，竖线与抽屉同名：抽屉读的是分析侧那份词表（设计 145 §8 D）。
@@ -263,4 +266,48 @@ describe('the drawer pairs an official event with its admitted market observatio
     // B 的延伸：认成对只能走准入映射，时间比较一出现就是越界。
     expect(source).not.toMatch(/scheduledAt\s*(===|!==|==|!=)/)
   })
+
+/**
+ * 存完值之后的**同一条事件重读**不许把正文换成等待态（界面设计 2026-11-28 复核第 ④ 条后半段）。
+ *
+ * 界面的取舍是「写完按新瞬间重读」：如果重读开头就把 `detail` 切回 loading，正文整块卸载——
+ * 画面闪一下，键盘读者刚回车落回铅笔的焦点也会跟着掉回文档开头，等于根本没回焦。
+ */
+it('keeps the body mounted while re-reading the same event after a value is saved', async () => {
+  const provider = {
+    eventKey: selection.eventKey, title: '9月零售销售(月率)', countryCode: 'US',
+    eventType: 'economic-indicator' as const, importance: 'high' as const, scheduledAt: '2026-10-14T12:30:00.000Z',
+    consensus: null, providerPrevious: null, providerActual: { displayValue: '0.8%' },
+    source: 'Narwhal' as const, sourceObservedAt: '2026-10-14T12:31:00.000Z', coverage: 'observed-unverified' as const,
+    eventNameKey: 'CORE_CPI', periodKey: '2026-M09'
+  }
+  // 第二次月读故意挂着不返回：这段时间里正文必须在（这就是「不闪」），且显示的仍是刚存的值。
+  let release: ((value: MarketMonthRead) => void) | undefined
+  let reads = 0
+  const readMarketMonth: ReadMarketMonth = async () => {
+    reads += 1
+    if (reads === 1) return { events: [provider], sources: [] }
+    return new Promise<MarketMonthRead>((resolve) => { release = resolve })
+  }
+  const client = clientWith({ state: 'unavailable', asOf: undefined, failureCode: 'event-not-found' } as never,
+    { setManualValue: vi.fn(async () => ({ state: 'saved' as const })), clearManualValue: vi.fn(async () => ({ state: 'cleared' as const })) } as never)
+  await render(client as never, vi.fn(), readMarketMonth as never)
+
+  const body = () => document.body.querySelector('[data-calendar-detail-container]')
+  const row = () => document.body.querySelector('[data-market-value="providerActual"]')
+  await act(async () => { (row()?.querySelector('button') as HTMLButtonElement).click() })
+  const input = row()!.querySelector('input')!
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    setter.call(input, '2.9')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+
+  // 重读已发出（第二次读挂起中）：正文还在、显示的是刚存的 2.9，而不是一个等待态。
+  expect(reads).toBeGreaterThanOrEqual(2)
+  expect(body()).not.toBeNull()
+  expect(row()?.textContent).toContain('2.9')
+  await act(async () => release?.({ events: [provider], sources: [] }))
+})
 })

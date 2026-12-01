@@ -12,6 +12,9 @@ import { CHART_PALETTE_FIXTURE } from './defensivePremiumChartPalette.fixture'
 const root = process.cwd()
 const OPTIONS_FILE = 'products/market-intelligence/desktop/features/industry/market-sentiment/defensivePremiumChartOptions.ts'
 const CHARTS_FILE = 'products/market-intelligence/desktop/features/industry/market-sentiment/DefensivePremiumCharts.tsx'
+/** 第二条 echarts 栈：跨资产同起点收益率图（自带 `CHART_MODULES` 注册守卫）。 */
+const CROSS_CHARTS_FILE = 'products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReturnChart.tsx'
+const CROSS_OPTIONS_FILE = 'products/market-intelligence/desktop/features/industry/cross-asset/crossAssetReturnChartOptions.ts'
 
 function sourceFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {
@@ -44,9 +47,13 @@ function echartsImporters(): string[] {
 }
 
 describe('the chart stack of this card', () => {
-  it('imports echarts from exactly these two files', () => {
-    // 第二个引用文件出现即判失败：这个依赖只服务这张卡。
-    expect(echartsImporters()).toEqual([CHARTS_FILE, OPTIONS_FILE].sort())
+  it('imports echarts from exactly these two files, and only from the two chart stacks', () => {
+    const importers = echartsImporters()
+    // 这张卡自己的引用面：就这两个文件。
+    expect(importers.filter((file) => file.includes('/market-sentiment/'))).toEqual([CHARTS_FILE, OPTIONS_FILE].sort())
+    // 全仓：只许这两套图 import。原来是「全仓只有这两个文件」——跨资产那条图后来也用了 echarts，
+    // 旧断言就把它当成新依赖面判红；这里改成显式列出两套栈，第三条栈出现仍然红。
+    expect(importers).toEqual([CHARTS_FILE, OPTIONS_FILE, CROSS_CHARTS_FILE, CROSS_OPTIONS_FILE].sort())
   })
 
   it('never imports the whole package', () => {

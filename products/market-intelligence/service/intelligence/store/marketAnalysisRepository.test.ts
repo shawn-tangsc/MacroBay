@@ -233,6 +233,39 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
+  it('keeps the first-screen pointer on the initial run when a review run publishes', () => {
+    /* 复盘是「跟首份比变了什么」，不是事件结论：它的摘要照样入库、时间轴单独一行，
+       但**不许成为 current**——首屏读的是 `current_summary_id`（2026-11-27 定）。 */
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
+    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
+    expect(repository.claimRun('mi-ar-0001', later)).toBe(true)
+    repository.commitSuccessfulAnalysis({
+      runId: 'mi-ar-0001', summary: summary('mi-as-0001', 'mi-ar-0001', 'mi-eg-0001', 1), predictions: []
+    })
+    expect(repository.getEventGroup('mi-eg-0001')?.currentSummaryId).toBe('mi-as-0001')
+
+    const reviewAt = '2026-09-25T09:30:00.000Z'
+    repository.enqueueRun({
+      ...run('mi-ar-0002', 'mi-eg-0001', 'mi-es-A1', 'key-2'),
+      analysisPhase: 'review', queuedAt: reviewAt
+    })
+    expect(repository.claimRun('mi-ar-0002', reviewAt)).toBe(true)
+    // 版本更高、时刻更晚——按旧规则会顶掉首屏，这正是要挡的。
+    repository.commitSuccessfulAnalysis({
+      runId: 'mi-ar-0002',
+      summary: { ...summary('mi-as-0002', 'mi-ar-0002', 'mi-eg-0001', 2), createdAt: reviewAt },
+      predictions: []
+    })
+
+    expect(repository.getEventGroup('mi-eg-0001')?.currentSummaryId).toBe('mi-as-0001')
+    // 复盘那份没被丢掉：摘要与运行都在库里，时间轴能拿到。
+    expect(repository.getSummary('mi-as-0002')?.version).toBe(2)
+    expect(repository.getRun('mi-ar-0002')?.status).toBe('succeeded')
+    repository.close()
+  })
+
   it('rolls back all success side effects for an invalid prediction and preserves the pointer', () => {
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
     repository.appendEventGroup(group())
@@ -454,6 +487,42 @@ describe('marketAnalysisRepository trigger ledger rows', () => {
     expect(first).toBe('mi-ledger-1')
     expect(second).toBe('mi-ledger-1')
     expect(repository.listTriggerLedger('mi-eg-0001')).toHaveLength(1)
+    repository.close()
+  })
+
+  it("resolves a run to its reason code only after the gate's row is linked to it", () => {
+    // 2026-12-01 的真库事实：盘口 40 条运行的账本行 `analysis_run_id` 全是 NULL，于是
+    // `triggerReasonOf` 查不到原因码 → 推送回落信号键正则 → `schedule.*` 不匹配 → 不推。
+    // 这条钉的是「可达」：不链接就查不到，链上就查得到。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    // 账本行的 `analysis_run_id` 外键指向运行行：先建运行，再谈链接（真库里盘口运行也是先有行）。
+    const frozen = snapshot('mi-es-A1', 'mi-eg-0001', 'A')
+    repository.appendSnapshot(frozen)
+    repository.enqueueRun({ ...run('mi-ar-slot', 'mi-eg-0001', 'mi-es-A1', 'key-slot'), snapshotId: frozen.id, snapshotHash: frozen.snapshotHash })
+    const rowId = repository.appendTriggerLedger(ledgerRow('mi-ledger-slot', 'hash-slot', { reasonCode: 'session-slot-asia' }))
+    expect(rowId).toBe('mi-ledger-slot')
+    expect(repository.triggerReasonOf('mi-ar-slot')).toBeUndefined()
+    repository.linkTriggerLedgerRun({ id: 'mi-ledger-slot', analysisRunId: 'mi-ar-slot', snapshotHash: frozen.snapshotHash })
+    expect(repository.triggerReasonOf('mi-ar-slot')).toBe('session-slot-asia')
+    repository.close()
+  })
+
+  it('reads one attempt row by id, which is how the gate reaches its change hash', () => {
+    // 闸门手里只有 `attemptLedgerId`：按主键取回这一行，才拿得到 `changeHash`（= 归并键），
+    // 再去读这条新闻的最新判定。缺这一行，闸门一跑就抛。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendTriggerLedger(ledgerRow('mi-ledger-1', 'story:2026-11-27:item-rss:guid:614afcd7'))
+    expect(repository.getTriggerLedgerRow('mi-ledger-1')).toMatchObject({
+      id: 'mi-ledger-1',
+      triggerKey: 'macro.actual.first-confirmed',
+      changeHash: 'story:2026-11-27:item-rss:guid:614afcd7',
+      decision: 'queued',
+      reasonCode: 'severity-confirmed'
+    })
+    // 没有这一行就是没有：不许凭空造一条，也不许拿别的行顶替。
+    expect(repository.getTriggerLedgerRow('mi-ledger-missing')).toBeUndefined()
     repository.close()
   })
 

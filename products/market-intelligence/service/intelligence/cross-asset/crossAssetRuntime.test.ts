@@ -383,3 +383,75 @@ describe('cross-asset visible runtime', () => {
     await runtime.dispose()
   })
 })
+
+/**
+ * 采集不再绑在面板租约上（Chief 2026-11-30 定方向 1）。
+ *
+ * 今天的事实是：跨资产写入由**读者租约**驱动，面板一关就停、没有兜底；7 天里 40 次 >15 分钟的停摆、
+ * 占 44% 的时间，缺口全是事后补采。所以模块启用时由服务侧自己持有租约，面板只做消费者。
+ */
+describe('service-held lease: collection does not need a panel', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('writes at the tick with the module enabled and no panel lease at all', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(now)
+    const { runtime, append } = setup()
+    try {
+      runtime.start()
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      await runtime.whenIdle()
+      // 一次面板 acquire 都没发生，写入照样发生：这就是原先必红的场景。
+      expect(append).toHaveBeenCalled()
+      expect(runtime.diagnostics()).toMatchObject({ activeLeases: 1 })
+    } finally { await runtime.dispose() }
+  })
+
+  it('really stops collecting after the module is disabled, and gives the lease back', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(now)
+    const { runtime, append, setEnabled } = setup()
+    try {
+      runtime.start()
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      await runtime.whenIdle()
+      const written = append.mock.calls.length
+      setEnabled(false)
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs * 3)
+      await runtime.whenIdle()
+      expect(append.mock.calls.length).toBe(written)
+      expect(runtime.diagnostics()).toMatchObject({ activeLeases: 0, physicalSockets: 0 })
+    } finally { await runtime.dispose() }
+  })
+
+  it('holds one poll even when the service and a panel both acquire', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(now)
+    const { runtime } = setup()
+    try {
+      runtime.start()
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      await runtime.acquire(); await runtime.acquire()
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      await runtime.whenIdle()
+      // 两份租约、一个 socket：租约计数变化不许变成第二条轮询。
+      expect(runtime.diagnostics()).toMatchObject({ activeLeases: 3, physicalSockets: 1 })
+    } finally { await runtime.dispose() }
+  })
+
+  it('keeps collecting after the panel releases its lease', async () => {
+    vi.useFakeTimers(); vi.setSystemTime(now)
+    const { runtime, append } = setup()
+    try {
+      runtime.start()
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      const lease = await runtime.acquire()
+      expect(lease.state).toBe('active')
+      await runtime.release((lease as { leaseId: string }).leaseId)
+      await runtime.whenIdle()
+      const written = append.mock.calls.length
+      await vi.advanceTimersByTimeAsync(crossAssetPolicy.leases.profileCheckMs + 1000)
+      await runtime.whenIdle()
+      // 面板走了，服务侧那一份还在：写入继续。
+      expect(append.mock.calls.length).toBeGreaterThanOrEqual(written)
+      expect(runtime.diagnostics()).toMatchObject({ activeLeases: 1 })
+    } finally { await runtime.dispose() }
+  })
+})

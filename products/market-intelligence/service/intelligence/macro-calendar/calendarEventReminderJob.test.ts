@@ -20,7 +20,10 @@ function settings(overrides: Partial<CalendarReminderSettings> = {}): CalendarRe
 }
 
 function event(overrides: Partial<CalendarReminderEvent> = {}): CalendarReminderEvent {
-  return { eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z', importance: 'high', ...overrides }
+  return {
+    eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z',
+    importance: 'high', instantKind: 'start', ...overrides
+  }
 }
 
 function harness(input: Readonly<{

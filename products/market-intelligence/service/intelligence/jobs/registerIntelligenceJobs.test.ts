@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { JobContext, JobHandler, JobRuntime } from '@platform/jobs'
+import { assertJobRunOutcome } from '@platform/jobs/contracts/jobRunOutcome'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import {
@@ -52,15 +53,19 @@ describe('registerIntelligenceJobs', () => {
       } as unknown as JobRuntime,
       { pipeline: { ...createPipelineStub(), collectSource: failed } as IntelligencePipeline }
     )
-    const failedResult = vi.fn(async () => undefined)
+    let failedPayload: unknown
+    const failedResult = vi.fn(async (payload: unknown) => { failedPayload = payload })
     await handlers2.get(INTELLIGENCE_COLLECT_SOURCE_JOB)!(
       { sourceId: 'coindesk-rss' },
       createContext('fail-run', { result: failedResult })
     )
     expect(failedResult).toHaveBeenCalledWith({
-      counts: { total: 0, succeeded: 0, failed: 1, skipped: 0 },
+      counts: { total: 1, succeeded: 0, failed: 1, skipped: 0 },
       reasonCode: 'collect-failed'
     })
+    // 而且这份结论必须过平台的写入校验：以前写成 `total: 0` 算不平，整轮被
+    // `job-run-outcome-rejected:counts-do-not-add-up` 拒写，运行记录里就只剩那句话。
+    expect(() => assertJobRunOutcome(failedPayload as never)).not.toThrow()
   })
 
   it('enqueues downstream jobs returned by collect and normalize handlers', async () => {

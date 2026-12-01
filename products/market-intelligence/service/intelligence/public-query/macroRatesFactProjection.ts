@@ -4,7 +4,8 @@ import {
 } from '../../../contracts/marketAnalysisContracts'
 import {
   macroRatesSnapshotPublicPolicy,
-  type MacroRatesReading
+  type MacroRatesReading,
+  type MacroRatesSpread
 } from '../../../contracts/macro/macroRatesSnapshotContracts'
 import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import {
@@ -35,6 +36,10 @@ const TERM_SPREAD_LEGS = Object.freeze({
   long: macroRatesSnapshotPublicPolicy.series.us10y,
   short: macroRatesSnapshotPublicPolicy.series.us2y
 })
+
+/** 契约里那一对腿的价差键。从策略表取，不在这里另写一次字符串。 */
+const TERM_SPREAD_KEY = macroRatesSnapshotPublicPolicy.spreads
+  .find(spread => spread.long === TERM_SPREAD_LEGS.long && spread.short === TERM_SPREAD_LEGS.short)!.key
 
 type Projection = Readonly<{
   asOf: string
@@ -115,8 +120,12 @@ export function projectMacroRates(
   const long = bySeries.get(TERM_SPREAD_LEGS.long)
   const short = bySeries.get(TERM_SPREAD_LEGS.short)
   if (long && short) {
-    if (long.period === short.period) add(MACRO_RATES_FACT_METRICS.termSpread10y2y, basisPoints(long.actual - short.actual), 'bp', long, 'term-spread')
-    else caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroRatesMixedPeriods)
+    // **读契约算好的那一条，不自己减两腿**（用户 2026-11-30）：同一个差值现在有三处消费（分析事实、
+    // 曲线卡、简报），各减一次就会各说一个数；契约在「两腿同一天都有收盘」时才算，且按 0.01bp 取整。
+    // 这条价差还必须落在 10Y 那一格自己的观测日上——并排的两个数要能互减。
+    const spread = view.spreads.find(entry => entry.key === TERM_SPREAD_KEY && entry.period === long.period)
+    if (spread) add(MACRO_RATES_FACT_METRICS.termSpread10y2y, basisPoints(spread.actual), 'bp', long, 'term-spread')
+    else if (long.period !== short.period) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroRatesMixedPeriods)
   }
   caveats.add(MACRO_RATES_READ_CAVEAT)
   observations.macro = mergeDomainObservation(observations.macro, observation(
@@ -135,13 +144,20 @@ export function projectMacroRates(
 function readableView(
   snapshot: MacroRatesSnapshot | undefined,
   asOf: string
-): Readonly<{ readings: readonly MacroRatesReading[] }> | undefined {
+): Readonly<{ readings: readonly MacroRatesReading[]; spreads: readonly MacroRatesSpread[] }> | undefined {
   if (!snapshot || snapshot.state === 'unavailable') return undefined
   if (!Array.isArray(snapshot.readings)) return undefined
   const cutoff = asOf.slice(0, 10)
+  // 价差是契约**已有**的字段，不是这里新派生的：只做同一道截止过滤（价差落在 asOf 之后就是前视）。
+  const spreads = Array.isArray(snapshot.spreads)
+    ? snapshot.spreads.filter(spread =>
+        typeof spread?.key === 'string' && typeof spread.actual === 'number' &&
+        typeof spread.period === 'string' && spread.period <= cutoff)
+    : []
   return {
     readings: snapshot.readings.filter(reading =>
-      isReading(reading) && macroRatesSnapshotPublicPolicy.seriesIds.includes(reading.seriesId) && reading.period <= cutoff)
+      isReading(reading) && macroRatesSnapshotPublicPolicy.seriesIds.includes(reading.seriesId) && reading.period <= cutoff),
+    spreads
   }
 }
 

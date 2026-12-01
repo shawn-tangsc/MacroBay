@@ -40,6 +40,19 @@ export type MacroCalendarRepository = {
     legacyIndicatorIds: readonly string[]
     asOf: string
   }) => Readonly<{ narwhal?: NarwhalReleaseRow; legacy: readonly MacroCalendarLegacyMetricRow[] }>
+  /**
+   * **借备源预期**要的那一行（`macroIndicatorBackupExpectationSources` 登记过的 id）。
+   *
+   * 只读一行、按发布日定位：备源那一行的实际值与预期必须来自**同一条观测**，所以不能拿
+   * 「这个 id 最新的一行」——那是下一次发布，期次对不上。给 `scheduledDate` 时按天取，
+   * 不给才退最近一次已到时刻的。
+   */
+  readBackupExpectationRow: (input: {
+    indicatorId: string
+    /** 卡片这一期的发布日（`YYYY-MM-DD`）；缺了就退最近一次已到时刻的。 */
+    scheduledDate?: string
+    asOf: string
+  }) => MacroCalendarLegacyMetricRow | undefined
   /** 首发布快照：只在第一次写入，之后的修订不覆盖。返回是否真的写进去了。 */
   recordFirstPublished: (snapshot: NarwhalFirstPublished) => boolean
   /** 读首发布快照；没有就是「无法确认首发布值」，不返回 0、不返回修订值。 */
@@ -80,6 +93,16 @@ export type MacroCalendarLegacyMetricRow = Readonly<{
   actualDisplay?: string
   /** 上期实际值原文。 */
   previousDisplay?: string
+  /**
+   * 来源问卷给的**预期**原文。
+   *
+   * 只在「借备源预期」那条路上被读（`readBackupExpectationRow`）：卡片的取值链本来只认新源的
+   * per-measure 预期，旧源这一列一直没被带出来。带出来不等于可以用——出标记前必须先拿同一行
+   * 的实际值与卡片显示的实际值对齐（`applyBackupExpectation`）。
+   */
+  consensusDisplay?: string
+  /** 这一行最后一次被看到的时刻（`last_seen_at`），没有就退回 `scheduled_at`。 */
+  observedAt?: string
 }>
 
 export const macroCalendarAtomicWritePolicy = {
@@ -165,6 +188,24 @@ function initializeRepository(sqlite: MacroCalendarSqlite, migrationExecutor: Re
         ...(narwhal === undefined ? {} : { narwhal: toReleaseRow(narwhal) }),
         legacy
       }
+    },
+    readBackupExpectationRow({ indicatorId, scheduledDate, asOf }) {
+      if (indicatorId.trim() === '') return undefined
+      if (sqlite.database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_market_event_observations'").get() === undefined) return undefined
+      /**
+       * **取最新一次观测**（`last_seen_at` 倒序），不是「表里碰巧第一条」：这条源对同一次发布
+       * 每采一轮落一行（zh/en 各一行、修订再一行），早先那几行往往还没带预期。按最新一次取，
+       * 拿到的是这一轮来源给的完整读数；实际值与预期也就天然来自**同一条**观测。
+       */
+      const columns = 'indicator_id, country_code, scheduled_at, provider_actual_json, provider_previous_json, consensus_json, last_seen_at'
+      const row = (scheduledDate === undefined
+        ? sqlite.database.prepare(`select ${columns} from mi_macro_calendar_market_event_observations
+            where indicator_id = ? and scheduled_at <= ? order by last_seen_at desc, scheduled_at desc limit 1`)
+          .get(indicatorId, asOf)
+        : sqlite.database.prepare(`select ${columns} from mi_macro_calendar_market_event_observations
+            where indicator_id = ? and scheduled_date = ? order by last_seen_at desc, scheduled_at desc limit 1`)
+          .get(indicatorId, scheduledDate)) as StoredRow | undefined
+      return row === undefined ? undefined : legacyMetricRowOf(row)
     },
     recordFirstPublished(snapshot) {
       // `insert or ignore`：第一次写的那个数就是当时看到的数，之后来源修订**不覆盖**。
@@ -292,7 +333,7 @@ function initializeRepository(sqlite: MacroCalendarSqlite, migrationExecutor: Re
     // 观测表由旧源采集端建：没配那个源时这张表根本不存在，读它不该让整次读数失败。
     if (sqlite.database.prepare("select 1 from sqlite_master where type = 'table' and name = 'mi_macro_calendar_market_event_observations'").get() === undefined) return []
     const placeholders = indicatorIds.map(() => '?').join(',')
-    const columns = 'indicator_id, country_code, scheduled_at, provider_actual_json, provider_previous_json'
+    const columns = 'indicator_id, country_code, scheduled_at, provider_actual_json, provider_previous_json, consensus_json, last_seen_at'
     const rows = ('scheduledDate' in scope
       ? sqlite.database.prepare(`select ${columns} from mi_macro_calendar_market_event_observations
           where indicator_id in (${placeholders}) and scheduled_date = ? order by scheduled_at desc, indicator_id`).all(...indicatorIds, scope.scheduledDate)
@@ -304,16 +345,25 @@ function initializeRepository(sqlite: MacroCalendarSqlite, migrationExecutor: Re
       const indicatorId = String(row.indicator_id)
       if (seen.has(indicatorId)) return []
       seen.add(indicatorId)
-      const actualDisplay = valueOf(row.provider_actual_json)
-      const previousDisplay = valueOf(row.provider_previous_json)
-      return [{
-        indicatorId,
-        countryCode: typeof row.country_code === 'string' ? row.country_code : '',
-        scheduledAt: String(row.scheduled_at),
-        ...(actualDisplay === undefined ? {} : { actualDisplay }),
-        ...(previousDisplay === undefined ? {} : { previousDisplay })
-      }]
+      return [legacyMetricRowOf(row)]
     })
+  }
+
+  /** 观测行 → 旧源读数（一处解析，读口不各写一遍）。 */
+  function legacyMetricRowOf(row: StoredRow): MacroCalendarLegacyMetricRow {
+    const actualDisplay = valueOf(row.provider_actual_json)
+    const previousDisplay = valueOf(row.provider_previous_json)
+    const consensusDisplay = valueOf(row.consensus_json)
+    return {
+      indicatorId: String(row.indicator_id),
+      countryCode: typeof row.country_code === 'string' ? row.country_code : '',
+      scheduledAt: String(row.scheduled_at),
+      ...(actualDisplay === undefined ? {} : { actualDisplay }),
+      ...(previousDisplay === undefined ? {} : { previousDisplay }),
+      ...(consensusDisplay === undefined ? {} : { consensusDisplay }),
+      ...(typeof row.last_seen_at === 'string' && row.last_seen_at !== ''
+        ? { observedAt: row.last_seen_at } : {})
+    }
   }
 
   function replaceCurrent(stored: MacroCalendarRevision): { inserted: boolean; revision: MacroCalendarRevision } {

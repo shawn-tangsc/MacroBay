@@ -3,13 +3,17 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { createNarwhalCalendarAssembly } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { calendarStandardConservation } from '../intelligence/macro-calendar/marketCalendarStandardConservation'
 import { dualWriteMeasureRows } from '../intelligence/macro-calendar/marketCalendarStandardDualWrite'
-import { readFredObservationForPeriod } from '../intelligence/macro-calendar/fredIndicatorYoY'
+import { readFredObservationForPeriod, readFredSeriesByPeriod } from '../intelligence/macro-calendar/fredIndicatorYoY'
 import { calendarNumericJsonFor } from '../intelligence/macro-calendar/marketCalendarNumericParse'
 import { calendarNumericUnitHintForMetricKey } from '../intelligence/macro-calendar/marketCalendarNumericUnits'
 import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../intelligence/macro-calendar/marketCalendarStandardTable'
 import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
-import { syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import type { JobRuntime } from '@platform/jobs'
+
+import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
+import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
+import { createLandedReleaseSyncJob, landedReleaseSyncJobPolicy } from './landedReleaseSyncJob'
 
 /**
  * 日历标准行的两条接线：启动时同步官方发布、采集时写标准行。
@@ -106,6 +110,8 @@ export function createNarwhalStandardRowsWriter(
  */
 export function startCalendarStandardRows(input: Readonly<{
   database: DatabaseSync
+  /** 分析库连接：发布分析的待跑表住那里，写入口只接收注入（见 `landedReleaseSyncJob`）。 */
+  analysisDatabase: DatabaseSync
   listEffectiveMonthAsOf: Parameters<typeof syncOfficialStandardRowsAtStartup>[0]['listEffectiveMonthAsOf']
   after: Promise<unknown>
   readFredObservationForPeriod: typeof readFredObservationForPeriod
@@ -114,7 +120,11 @@ export function startCalendarStandardRows(input: Readonly<{
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   /** 写入层：成功/失败都记一笔。 */
   writeLayer?: Parameters<typeof syncOfficialStandardRowsAtStartup>[0]['writeLayer']
-}>): void {
+  /** 落地后那条一次性同步要用它：只入队、不起周期（架构师 2026-11-25）。 */
+  jobRuntime: Pick<JobRuntime, 'registerHandler' | 'enqueueDefinition'>
+  /** 一次性同步运行前重查开关：读者关掉了这条源就不花这次请求。 */
+  profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
+}>): () => Promise<void> {
   syncOfficialStandardRowsAtStartup({
     database: input.database,
     listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
@@ -124,4 +134,24 @@ export function startCalendarStandardRows(input: Readonly<{
     ...(input.log === undefined ? {} : { log: input.log }),
     ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
   })
+  // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
+  // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
+  void scheduleLandedReleaseAlignment({
+    database: input.database,
+    after: input.after,
+    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+    providerId: landedReleaseSyncJobPolicy.providerId
+  })
+  const landedSync = createLandedReleaseSyncJob({
+    jobRuntime: input.jobRuntime,
+    database: () => input.database,
+    analysisDatabase: () => input.analysisDatabase,
+    listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
+    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+    readEnabled: async () => (await input.profiles.list())
+      .some((profile) => profile.providerId === landedReleaseSyncJobPolicy.providerId && profile.enabled === true),
+    ...(input.log === undefined ? {} : { log: input.log })
+  })
+  // 采集 handler 只入队：同步的耗时与失败不拖住采集结果（见 `landedReleaseSyncJob` 顶部）。
+  return landedSync.enqueueNow
 }

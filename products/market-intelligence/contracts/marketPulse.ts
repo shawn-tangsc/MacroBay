@@ -164,6 +164,8 @@ function stablecoinRow(input: MarketPulseInput): MarketPulseRow {
   if (result.state === 'empty') return empty(base)
   if (result.state === 'unavailable') return failed(base)
   const core = result.coreStablecoins
+  // 窗口不够时那个字段缺席：这一行是「暂时读不到」，不许拿旧算法或 0 顶上（用户 2026-11-26 的退让口径）。
+  if (core.change1dPercent === undefined) return failed(base)
   return Object.freeze({
     ...base,
     state: 'available',

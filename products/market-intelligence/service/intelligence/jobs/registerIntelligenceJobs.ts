@@ -108,6 +108,7 @@ export function registerIntelligenceJobs(
       message: `Collected ${input.sourceId}: ${counts.httpCalls} request(s), ${counts.fetchedBytes} byte(s), `
         + `${counts.parsed} parsed, ${counts.appended} new, ${counts.duplicates} duplicate`
         + (result.reasonCode === undefined ? '.' : `; ${result.reasonCode}: ${result.reason ?? ''}`)
+        + (result.diagnostic === undefined ? '' : ` [${result.diagnostic}]`)
     })
     // 抓住了正文却一条都没解析出来：对 RSS 这类源来说这不是「今天很安静」，是源坏了。
     const empty = result.reasonCode === undefined && counts.httpCalls > 0 && counts.parsed === 0
@@ -115,7 +116,10 @@ export function registerIntelligenceJobs(
     await context.result?.({
       counts: reasonCode === undefined
         ? { total: counts.parsed, succeeded: counts.appended, failed: 0, skipped: counts.duplicates }
-        : { total: 0, succeeded: 0, failed: 1, skipped: 0 },
+        // 失败那一轮也要算得平（`total = succeeded + failed + skipped`）：写成 `total: 0` 会被平台的
+        // `assertJobRunOutcome` 整条拒写，运行记录里只剩 `job-run-outcome-rejected:counts-do-not-add-up`，
+        // 于是「这个源今天失败了几轮、为什么」在按运行结果统计时全是空的（2026-11-26 查 CFTC 时发现）。
+        : { total: 1, succeeded: 0, failed: 1, skipped: 0 },
       ...(reasonCode === undefined ? {} : { reasonCode })
     })
     await enqueueIntelligencePipelineJobs(jobRuntime, result.queuedJobs, {

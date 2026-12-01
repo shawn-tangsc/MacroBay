@@ -72,7 +72,7 @@ describe('0xrouter 三路日历调度接线', () => {
     let enabledFeeds: string[] = [feeds.economicData, feeds.financialEvents]
     const refreshAutomatic = vi.fn(async () => ({ state: 'succeeded', items: [] }))
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'),
+      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'), analysisDatabase: new DatabaseSync(':memory:'),
       refreshAutomatic, readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds: () => enabledFeeds, startImmediately: false
     })
@@ -109,7 +109,7 @@ describe('0xrouter 三路日历调度接线', () => {
       listProfiles: async () => Object.values(feeds).map((sourceId) => ({ sourceId, enabled: true }))
     })
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'),
+      jobRuntime: jobs.runtime, database: new DatabaseSync(':memory:'), analysisDatabase: new DatabaseSync(':memory:'),
       refreshAutomatic: async () => ({ state: 'succeeded', items: [] }),
       readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds, startImmediately: false
@@ -132,13 +132,16 @@ describe('0xrouter 三路日历调度接线', () => {
       : { state: 'unavailable' as const, failureCode: 'storage-unavailable', items: [{ state: 'unavailable' }] }
 
     const logs: { event: string; fields?: Record<string, unknown> }[] = []
+    const analysisDatabase = new DatabaseSync(':memory:')
     const schedule = wireZeroXRouterCalendarSchedule({
-      jobRuntime: jobs.runtime, database, refreshAutomatic,
+      jobRuntime: jobs.runtime, database, analysisDatabase, refreshAutomatic,
       readReadiness: async () => ({ enabled: true, hasCredential: true }),
       readEnabledFeeds: () => [feeds.economicData],
       // 用例里观测行按 narwhal 的形状造（回填那侧已覆盖两种来源的解码）。
       observationProviderId: 'narwhal',
       log: (_level, event, fields) => { logs.push({ event, fields }) },
+      // 待跑表按发布日收窄范围：注入时钟让「今天」等于这条观测的发布日。
+      now: () => new Date('2026-10-15T13:00:00.000Z'),
       startImmediately: false
     })
     await schedule.initialize()
@@ -146,6 +149,17 @@ describe('0xrouter 三路日历调度接线', () => {
 
     await handler()
     expect(standardRowCount(database)).toBe(1)
+    // 发布落地 → 待跑表两行（CPI 年率是一级指标，发布即触发；+15 与 +60 分钟）。
+    // 待跑表在**分析库**里，日历库里没有这张表（两边各建一张空表就是原来那个 bug）。
+    const due = analysisDatabase.prepare(
+      'select release_key, phase, due_at, status from mi_market_calendar_analysis_due order by due_at').all() as
+      Array<{ release_key: string; phase: string; due_at: string; status: string }>
+    expect(due.map((entry) => entry.phase)).toEqual(['initial', 'review'])
+    expect(due[0]!.due_at).toBe('2026-10-15T12:45:00.000Z')
+    expect(due[1]!.due_at).toBe('2026-10-15T13:30:00.000Z')
+    expect(due.every((entry) => entry.status === 'pending')).toBe(true)
+    expect(due[0]!.release_key.startsWith('event-cpi-2026-10|2026-10|')).toBe(true)
+    expect(logs.map((entry) => entry.event)).toContain('macro-calendar.release-analysis-due')
     expect(logs.at(-1)?.event).toBe('macro-calendar.zero-xrouter-standard-rows')
     expect(logs.at(-1)?.fields?.releases).toBe(1)
 
@@ -155,4 +169,39 @@ describe('0xrouter 三路日历调度接线', () => {
     expect(logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')).toHaveLength(1)
     schedule.dispose()
   })
+
+describe('没有新观测时不重写整张标准表（Chief 2026-11-29）', () => {
+  it('连续三次 refresh 只在第一次转；观测更新后才再转一次', async () => {
+    const jobs = fakeJobRuntime()
+    const database = openDatabase()
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const schedule = wireZeroXRouterCalendarSchedule({
+      jobRuntime: jobs.runtime, database, analysisDatabase: database,
+      refreshAutomatic: async () => ({ state: 'succeeded', items: [{ state: 'succeeded', storedRows: 1 }] }) as never,
+      readReadiness: async () => ({ enabled: true, hasCredential: true }),
+      readEnabledFeeds: () => [feeds.economicData],
+      observationProviderId: 'narwhal',
+      log: (_level, event, fields) => { logs.push({ event, fields }) },
+      startImmediately: false
+    })
+    await schedule.initialize()
+    const handler = [...jobs.handlers.entries()].find(([id]) => id.includes('economic-data'))![1]
+
+    await handler()
+    await handler()
+    await handler()
+    const rewrites = logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')
+    const skips = logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows-skipped')
+    // 第一次全量转一次，后两次水位线没变 → 不转。
+    expect(rewrites).toHaveLength(1)
+    expect(skips).toHaveLength(2)
+
+    // 新观测（更新的 last_seen_at + 新值）→ 再转一次，而且只写这一条。
+    database.prepare("update mi_macro_calendar_market_event_observations set last_seen_at = '2026-11-15T00:00:00.000Z', provider_actual_json = ?").run(JSON.stringify({ displayValue: '3.9' }))
+    await handler()
+    expect(logs.filter((entry) => entry.event === 'macro-calendar.zero-xrouter-standard-rows')).toHaveLength(2)
+    expect(logs.at(-1)?.fields?.written).toBe(1)
+    schedule.dispose()
+  })
+})
 })

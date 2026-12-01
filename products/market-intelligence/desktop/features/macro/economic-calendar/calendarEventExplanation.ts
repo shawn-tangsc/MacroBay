@@ -25,7 +25,9 @@ export const calendarEventExplanationKeys = [
   'participation-rate', 'private-payrolls', 'manufacturing-payrolls', 'government-payrolls',
   'fomc', 'gdp-real-growth', 'gdp-real-level', 'gdp-deflator', 'final-sales',
   'pce-price', 'core-pce-price', 'personal-income', 'personal-spending', 'real-personal-spending',
-  'policy-rate-emu', 'policy-rate-gb', 'policy-rate-jp'
+  'policy-rate-emu', 'policy-rate-gb', 'policy-rate-jp',
+  // 全球辖区（`GLB`）的第一条：期权主到期（R46）。它没有国家码，按族映射到这一段。
+  'options-expiry'
 ] as const
 
 export type CalendarEventExplanationKey = (typeof calendarEventExplanationKeys)[number]
@@ -71,6 +73,14 @@ const policyRateKeys: Readonly<Record<string, CalendarEventExplanationKey>> = Ob
 })
 
 /**
+ * 全球辖区（`GLB`）的族 → 键。**只登记 `OPTIONS_EXPIRY` 这一族**：期权主到期没有国家，
+ * 辖区是 `GLB`（R46 §2③）。`GLB` 下出现别的族名时*不*拿这一段顶上——那和按名字猜是同一件事。
+ */
+const globalFamilyKeys: Readonly<Record<string, CalendarEventExplanationKey>> = Object.freeze({
+  OPTIONS_EXPIRY: 'options-expiry'
+})
+
+/**
  * 指标码（`US.CPI.NSA.YOY`）→ 概念键；没有登记就 `undefined`。
  *
  * 只认规范指标码的前两段（辖区、族）。**不按标题猜、不做大小写归一、不给缩写起别名**：
@@ -81,7 +91,9 @@ export function calendarEventExplanationKeyFor(eventNameKey: string | undefined)
   const [countryCode, family] = eventNameKey.split('.')
   if (countryCode === undefined || family === undefined || family.length === 0) return undefined
   if (family === 'POLICY_RATE') return policyRateKeys[countryCode]
-  // 除利率决议外，文案只登记了美国辖区的族：别辖区的同名族（EMU CPI 等）不拿美国那段顶上。
+  // `GLB` 只登记了期权到期这一族（没有国家的那类事件）；别的族名在 `GLB` 下不给键。
+  if (countryCode === 'GLB') return globalFamilyKeys[family]
+  // 除利率决议与 `GLB` 外，文案只登记了美国辖区的族：别辖区的同名族（EMU CPI 等）不拿美国那段顶上。
   if (countryCode !== 'US') return undefined
   return usFamilyKeys[family]
 }

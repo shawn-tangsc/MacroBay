@@ -12,7 +12,10 @@
   --text-strong: #ffffff;
   --muted: #8d95a3;
   --muted-strong: #b8c0cc;
-  --danger: #d9393e;
+  /* 深色危险色：只当前景/图形色。非文字标记（月格那颗红点）压在 `--surface` 与「今天+选中」格
+     （`--accent` 12% 压 `--surface`）上都要过图形门槛 3:1 → `#e04a4f`（4.50 / 3.28）。
+     棘轮在 `platform/ui/tokens/tokens.test.ts`；不做带字的实底（白字压上去 3.99，见 ui-rules）。 */
+  --danger: #e04a4f;
   --accent: #d8ff62;
   --accent-contrast: #141512;
   /* PLAT-81：自定义控件（图标按钮 / 「测试」按钮 / 端点标签）的统一高度。
@@ -9951,23 +9954,74 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   }
 }
 
+/*
+ * 窄档只把「菜单」从左侧整列挪到顶部一条，内容区仍保持两栏（供应商列表与详情并排）。
+ * 早先这里把 `.settings-workspace` 也改成单列：菜单 198 + 供应商栏 220 + 默认模型 185 三段叠起来，
+ * 详情被挤成一条——等于把「菜单没了」换成「内容没了」，所以只挪菜单、不叠内容。
+ */
 @media (max-width: 1080px) {
   .settings-layout,
-  .settings-workspace,
   .work-grid {
     grid-template-columns: 1fr;
   }
 
-  .settings-nav,
-  .provider-list-pane {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+  /* 行必须显式两条：`.settings-layout` 基础规则只有一行显式 `minmax(0, 1fr)`，单列之后菜单落进
+     那一行、内容区落到隐式 auto 行并把高度撑到容器外，容器又 `overflow: hidden`，1fr 只剩 0——
+     菜单被压成只剩内边距的一条。 */
+  .settings-layout {
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .settings-nav {
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
+  /* 菜单做成**单行**扁平标签条：组标题与组内按钮一行排开，放不下就左右滚——不换行、不压窄。
+     两行换行条要吃掉 103px，单行只占一行按钮高（57px），省下的高度全给内容区。
+     已知代价：1080 中文屏外 2 项、英文 5 项（960 英文 6 项），要横向滚才看到；macOS 覆盖式滚动条
+     不滚就不显示。不加渐隐——与 `.workspace-tablist` 保持同一套写法，发现性靠触控板横滑与
+     Tab 聚焦自动滚入。 */
+  /* 选择器必须带 `.settings-layout`：`.settings-nav` 也被配置抽屉复用（抽屉里那 208px 菜单列），
+     不带前缀会把抽屉菜单在 1080 以下也压成横向条——2026-12-01 真机就是这样塌的（左侧空一条、
+     七屏标签被截断、内容被推到右边）。抽屉自己那套竖排样式在 `configDrawer.css` 里。 */
+  .settings-layout .settings-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    /* 间距取自主档（4/6/8/10/12/16）：组内 4、组间 12。 */
+    column-gap: 12px;
+    height: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
     overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  /* 组是一段不压缩的行内内容：`flex: none` 否则外层会把组连同标题一起挤扁。
+     组内 `gap: 4px` 让标题贴着自己的按钮；组与组之间靠 nav 的 `column-gap: 12px` 分界，
+     不加竖线、不加新颜色。 */
+  .settings-layout .settings-nav-group,
+  .settings-layout .settings-nav-group + .settings-nav-group {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* 组标题做行内标签：和组内按钮同排，不占整行、不折行；竖列时那条 `padding: 0 11px 4px`
+     是给按钮左缘对齐用的，这里换成左右 6px。 */
+  .settings-layout .settings-nav-group-title {
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  .settings-layout .settings-nav-item {
+    /* 基础规则是 `width: 100%`（左侧竖列时铺满列宽）。横向条里那会让每一项吃满整组宽、
+       互相压住到只剩几项能点，所以改回按内容宽。 */
+    width: auto;
+    flex: none;
+    white-space: nowrap;
   }
 }
 
@@ -10021,6 +10075,21 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
 
   .capability-pills {
     justify-content: flex-start;
+  }
+
+  /* 主窗最小宽度 960（`DEFAULT_MIN_WINDOW_WIDTH`），这条不命中主窗；它留给分离的设置页窗
+     （`SECONDARY_MIN_WINDOW_WIDTH = 520`）与将来更窄的宿主：那时两栏已挤到不可用，才把内容也叠成一列。
+     叠成一列同样要显式两条行，理由与 1080 档菜单那条一致。 */
+  .settings-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .provider-list-pane {
+    max-height: 220px;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
   }
 
 }
@@ -11872,9 +11941,13 @@ button.ant-primary-button.ant-btn.ant-btn-disabled {
   gap: 2px;
 }
 
-@media (max-width: 1080px) {
+/* 窄档把供应商栏叠到详情上方：主窗最小宽度 960（`DEFAULT_MIN_WINDOW_WIDTH`），1080 档只挪菜单、
+   内容保持两栏，所以这条挂在 900——它不命中主窗，只给分离的设置页窗（最小 520）与将来更窄的宿主兜底。
+   本块必须排在上面 `.settings-workspace.model-service-page` 基础规则之后，同特异性靠顺序生效。 */
+@media (max-width: 900px) {
   .settings-workspace.model-service-page {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .model-service-rail {

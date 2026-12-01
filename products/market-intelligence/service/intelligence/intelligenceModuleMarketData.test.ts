@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -45,8 +45,12 @@ afterEach(() => {
  * `profileStore` 必须可控：判定链里「读者开着」那一环要是走注册表默认值，多数源默认关，
  * 用例会**永远只走到 none**，把「作业注册」那一环删掉也不会红——那是假绿。
  */
-async function marketData(input: { scheduledJobIds: readonly string[]; enabledSourceIds: readonly string[] }) {
-  const { scheduledJobIds, enabledSourceIds } = input
+async function marketData(input: {
+  scheduledJobIds: readonly string[]
+  enabledSourceIds: readonly string[]
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+}) {
+  const { scheduledJobIds, enabledSourceIds, log } = input
   const dataDir = tempDir()
   const stores = createIntelligenceStores({
     dataDir,
@@ -74,9 +78,10 @@ async function marketData(input: { scheduledJobIds: readonly string[]; enabledSo
     macroMarketStore: stores.macroMarketStore,
     macroCalendarEvidenceArchive: stores.macroCalendarEvidenceArchive,
     timeZone: () => 'UTC',
-    platformFetch: net.fetch as never
+    platformFetch: net.fetch as never,
+    ...(log === undefined ? {} : { log })
   })
-  return { created, stores, profileStore }
+  return { created, stores, profileStore, dataDir }
 }
 
 /** 搬前的判据，一字不差地写在测试里当 oracle。 */
@@ -131,6 +136,37 @@ describe('intelligenceModule 市场数据段', () => {
     const { created, profileStore } = await marketData({ scheduledJobIds: scheduled, enabledSourceIds: [] })
     expect(await created.resolveEtfFactSource()).toEqual(await expectedResolution(profileStore, scheduled))
     expect(await created.resolveEtfFactSource()).toEqual({ kind: 'none' })
+  })
+
+  /**
+   * 只证明存储会「想到要记一笔」是不够的：还要证明这一笔**真的接到了装配层那根线上**。
+   * 没有这条，把 `log` 从工厂的入参漏掉不会有任何用例红——那正是日历线「加了留痕、实际没有」的形状。
+   */
+  it('旧版稳定币状态被丢掉时，诊断走装配层注入的日志出口', async () => {
+    const lines: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const { created, dataDir } = await marketData({
+      scheduledJobIds: [],
+      enabledSourceIds: ['defillama-stablecoins'],
+      log: (level, event, fields) => { lines.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    writeFileSync(join(dataDir, 'capital-conditions-state.json'), JSON.stringify({
+      schemaVersion: 1,
+      snapshot: {
+        coreCurrentUsd: 310, change1dUsd: 10, change1dPercent: 3.3, change7dUsd: 10, change7dPercent: 3.3,
+        change30dUsd: 30, change30dPercent: 10.7, observedAt: '2026-10-30T23:50:00.000Z', verifiedAt: '2026-10-30T23:50:00.000Z'
+      },
+      health: {
+        status: 'healthy', lastAttemptAt: '2026-10-30T23:50:00.000Z', lastSuccessAt: '2026-10-30T23:50:00.000Z',
+        consecutiveFailures: 0, snapshotReplaceCount: 1, snapshotNoWriteCount: 0, rejectionCount: 0, responseBodyTooLargeCount: 0
+      }
+    }), 'utf8')
+
+    // 读一次状态就会触发迁移；这里是读者真的会走的那条路（资金面卡的快照查询）。
+    await created.capitalConditionsQuery.query({ asOf: '2026-10-31T13:00:00.000Z', allowStale: true })
+
+    const dropped = lines.filter((line) => line.event === 'capital-conditions.state-version-dropped')
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]).toMatchObject({ level: 'warn', fields: { storedSchemaVersion: 1, droppedSnapshot: true } })
   })
 
   it('装配出的市场数据读口都在（少一个，看板或日历的读口就断一条）', async () => {

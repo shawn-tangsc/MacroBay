@@ -27,8 +27,34 @@ export const clockCardGeometry = Object.freeze({
   orbitRadius: 101,
   /** 未来区：240° 对应 30 天。 */
   futureArcDegrees: 240,
-  futureHorizonDays: 30
+  futureHorizonDays: 30,
+  /**
+   * 过去区先走几天（用户 2026-11-26 定）：每类**先看最近一次已发布的那一期**，距今 3 天内箭头就挂在
+   * 它身上、落在过去区；满 3 天之后才切到下一期、进未来区。
+   *
+   * 「发布当天」算第 1 天，所以窗口是发布日 + 2 天共 3 天；`daysSince < pastHoldDays` 就挂过去。
+   * 这是定值，不是可调参数——调它等于改「这一期还在不在环上」，用例钉住了边界（3 天整切走）。
+   */
+  pastHoldDays: 3,
+  /**
+   * 过去区的保留上限 = P/3（P = 同一指标相邻两次发布间隔，从日程算，不写死天数）。
+   * 与 `pastHoldDays` 同时生效、取更紧的那条：月更类（P≈30）先撞 3 天，周更类（P≈7）先撞 P/3。
+   * 这条是旧牌时代的规则，换箭头形态时被一起删掉过，2026-11-26 按用户口径补回来。
+   */
+  pastRetentionRatio: 1 / 3,
+  /**
+   * 周期的合理区间：小于 1 天或大于一年都算读不出可信周期。这种指标不上过去区——
+   * 拿一个坏周期去摊 360° 会把箭头摆到随机的角度上。
+   */
+  periodDaysRange: Object.freeze({ min: 1, max: 366 })
 })
+
+/** 周期够不够信：过去区的角度按它摊开，坏周期不摊（同上 `periodDaysRange`）。 */
+export function clockPeriodIsUsable(periodDays: number | undefined): periodDays is number {
+  return periodDays !== undefined && Number.isFinite(periodDays) &&
+    periodDays >= clockCardGeometry.periodDaysRange.min &&
+    periodDays <= clockCardGeometry.periodDaysRange.max
+}
 
 /**
  * 原型那张卡的轨道半径（336×330、SVG 圆心 (156,153)、r135）。

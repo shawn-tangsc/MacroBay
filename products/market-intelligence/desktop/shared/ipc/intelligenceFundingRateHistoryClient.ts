@@ -1,8 +1,8 @@
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
-import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate, type FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
+import { fundingRateHistoryPolicy, isCanonicalFundingRateHistoryTime, isFundingRateHistoryRate, isUtcDayCloseSeries, type FundingRateDayCloses, type FundingRateHistoryResult } from '../../../contracts/intelligenceQueryContracts'
 
 export const intelligenceFundingRateHistoryClient = {
-  async query(input: { asOf: string }): Promise<FundingRateHistoryResult> {
+  async query(input: { asOf: string; includeDailyCloses?: boolean }): Promise<FundingRateHistoryResult> {
     try {
       if (!isCanonicalFundingRateHistoryTime(input.asOf)) return unavailable()
       const value = await window.platform?.products?.invoke('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory, input)
@@ -10,11 +10,26 @@ export const intelligenceFundingRateHistoryClient = {
         const btc = rows(value.btc); const eth = rows(value.eth)
         if (btc && eth) return { state: 'available', asOf: input.asOf, btc, eth }
       }
+      // 带日收盘的那一版是第二个合法形状：多出来的那一段自己要过校验，缺了不许补。
+      if (isExact(value, ['state', 'asOf', 'btc', 'eth', 'dailyCloses']) && value.state === 'available' && value.asOf === input.asOf) {
+        const btc = rows(value.btc); const eth = rows(value.eth)
+        const dailyCloses = dayCloses(value.dailyCloses)
+        if (btc && eth && dailyCloses) return { state: 'available', asOf: input.asOf, btc, eth, dailyCloses }
+      }
       if (isExact(value, ['state', 'asOf']) && value.state === 'empty' && value.asOf === input.asOf) return { state: 'empty', asOf: input.asOf }
       if (isExact(value, ['state', 'failureCode']) && value.state === 'unavailable' && value.failureCode === fundingRateHistoryPolicy.unavailableFailureCode) return unavailable()
       return unavailable()
     } catch { return unavailable() }
   }
+}
+
+/** 两个资产成对、样本数等于点数；任何一处不合就整段丢弃，让卡片退回不带分位的形状。 */
+function dayCloses(value: unknown): FundingRateDayCloses | undefined {
+  if (!isExact(value, ['btc', 'eth'])) return undefined
+  const record = value as Record<string, unknown>
+  const btc = record.btc
+  const eth = record.eth
+  return isUtcDayCloseSeries(btc) && isUtcDayCloseSeries(eth) ? { btc, eth } : undefined
 }
 
 function rows(value: unknown): readonly { observedAt: string; ratePercent: number }[] | undefined {

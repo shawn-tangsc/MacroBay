@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayGroups, dayTierOf } from './macroIndicatorDrawerModel'
+import { dayGroups, dayTierOf, marketStructureRangesOnDay } from './macroIndicatorDrawerModel'
 import type { MarketCalendarEvent } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 /**
@@ -25,7 +25,9 @@ const event = (overrides: Partial<MarketCalendarEvent> = {}): MarketCalendarEven
 const groups = (events: readonly MarketCalendarEvent[]) => dayGroups(events, '2026-11-25', 'Asia/Shanghai',
   '{name} · {index}/{total}',
   (count) => `其余 ${count} 条`,
-  (tier, count) => `${tier} ${count} 条`)
+  (tier, count) => `${tier} ${count} 条`,
+  (count) => `高重要性事件 ${count} 条`,
+  (count) => `期权到期 ${count} 条`)
 
 describe('dayGroups: one level, tier first', () => {
   it('puts tier 1 and tier 2 on top, and folds everything else into one collapsed group', () => {
@@ -103,4 +105,124 @@ it('puts every high-importance row in its own group, and keeps the four groups a
   expect(total).toBe(7)
   const keys = result.flatMap((group) => group.items.map((item) => item.key))
   expect(new Set(keys).size).toBe(keys.length)
+})
+
+/**
+ * 期权到期是**自己一类、排最上面**（用户 2026-11-26 真机：「你单独给我插在我的高重要性事件里面
+ * 干嘛呢？单独一个分类啊，下面就是期权到期列表」）。
+ *
+ * 判据只有这两条：到期行进 `expiry` 组且是第一组；它**不出现在**另外四组里（同一条不许被数两遍）。
+ */
+it('lists the options-expiry row as its own first group, and in no other group', () => {
+  const expiry = event({ eventKey: 'x1', eventNameKey: 'evt.options-expiry',
+    eventType: 'financial-event', importance: 'high' })
+  const highEvent = event({ eventKey: 'h1', eventType: 'central-bank-activity',
+    eventNameKey: undefined, importance: 'high' })
+  const tier1 = event({ eventKey: 't1', eventNameKey: 'US.CPI.NSA.YOY' })
+  const result = groups([highEvent, expiry, tier1])
+
+  expect(result.map((group) => group.key)).toEqual(['options-expiry', 'tier-1', 'high-events'])
+  expect(result[0]!.title).toBe('期权到期 1 条')
+  // 高重要性组里只剩那一条讲话；到期行不在里面。
+  expect(result[2]!.items.map((item) => item.key)).toEqual(['h1'])
+  // 守恒：每组只数自己那批，到期那条全屏只出现一次。
+  const keys = result.flatMap((group) => group.items.map((item) => item.key))
+  expect(keys).toHaveLength(3)
+  expect(new Set(keys).size).toBe(keys.length)
+})
+
+/**
+ * **规则日程自己一组**（Chief 2026-11-30，架构师形状）：四巫日/指数调整由规则算出、没有分级，
+ * 以前会混进「其余 N 条」被折起来，读者看不到「今天是四巫日」。判据是事件码，不按标题猜；
+ * 半日市与期权到期各有自己的通道，不在这里重复收。
+ */
+describe('规则日程在当日列表里单独一组', () => {
+  const event = (metricKey: string, title: string, at = '2026-12-18T21:00:00.000Z') => ({
+    eventKey: metricKey, eventNameKey: metricKey, title, eventType: 'financial-event' as const,
+    scheduledAt: at, countryCode: 'GLB', source: 'macro-structure-rule' as const,
+    sourceObservedAt: at, coverage: 'available' as const, consensus: null, providerPrevious: null, providerActual: null
+  })
+  const groupsOf = (events: readonly never[]) => dayGroups(events, '2026-12-18', 'Asia/Shanghai', '第{index}/{total}条',
+    (n) => `其余 ${n} 条`, (tier, n) => `${tier}级 ${n} 条`, (n) => `高重要性 ${n} 条`, (n) => `期权到期 ${n} 条`,
+    (n) => `市场结构日 ${n} 条`)
+
+  it('puts quad witching and index rebalance in their own group, not in the collapsed rest', () => {
+    const groups = groupsOf([event('evt.quad-witching', '四巫日'),
+      event('evt.index-rebalance-quarterly', '指数季度调整'),
+      { ...event('US.CPI.NSA.YOY', 'CPI 年率'), eventType: 'economic-indicator' as const, countryCode: 'US' }] as never[])
+    const structure = groups.find((group) => group.key === 'market-structure')
+    expect(structure?.title).toBe('市场结构日 2 条')
+    expect(structure?.items).toHaveLength(2)
+    // 不许同时出现在「其余」里：同一条事件两处都列，读者会以为当天有两件事。
+    const rest = groups.find((group) => group.key === 'rest')
+    const keyOf = (item: unknown): string | undefined =>
+      (item as { event?: { eventNameKey?: string } }).event?.eventNameKey
+    expect((rest?.items ?? []).some((item) => keyOf(item) === 'evt.quad-witching')).toBe(false)
+    // 指标那一行仍归它自己的层，没被这组吞掉。
+    expect(groups.find((group) => group.key === 'tier-1')?.items).toHaveLength(1)
+  })
+})
+
+/**
+ * **区间条**（Chief 2026-11-30，架构师 §三）：税损收割季、财报季、年末 window dressing 只在区间内的
+ * 日期出现一行，不进月格名字位、**不参与「当天 N 条」**；区间外不出现。
+ */
+describe('区间条只在区间内的日期出现', () => {
+  it('names the ranges covering a day, and nothing outside them', () => {
+    // 10-01～12-31：税损收割季；12-18 起还有年末 window dressing。
+    expect(marketStructureRangesOnDay('2026-11-30')).toEqual(['market.tax-loss-harvest'])
+    expect([...marketStructureRangesOnDay('2026-12-20')].sort())
+      .toEqual(['market.tax-loss-harvest', 'market.year-end-window-dressing'])
+    // 区间外（6 月不在任何一个区间里）一条都不出。
+    expect(marketStructureRangesOnDay('2026-06-15')).toEqual([])
+    // 边界含首尾：10-01 与 12-31 都在税损季里；财报季 01-15 是第一天。
+    expect(marketStructureRangesOnDay('2026-10-01')).toContain('market.tax-loss-harvest')
+    expect(marketStructureRangesOnDay('2026-12-31')).toContain('market.tax-loss-harvest')
+    expect(marketStructureRangesOnDay('2026-01-15')).toContain('market.earnings-season')
+    expect(marketStructureRangesOnDay('2026-01-14')).not.toContain('market.earnings-season')
+  })
+
+  /** 它按天给的是「有几条区间」，与当天多少条事件无关——不参与「当天 N 条」。 */
+  it('is independent of the number of events on that day', () => {
+    expect(marketStructureRangesOnDay('2026-12-20').length).toBe(2)
+    // 同一天没有任何事件时，区间条照样是这两条。
+    expect(marketStructureRangesOnDay('2026-12-20')).toEqual(marketStructureRangesOnDay('2026-12-20'))
+  })
+})
+
+/**
+ * **规则日程在当日列表里的两个毛病**（Chief 2026-12-01 真机截图）：
+ * 每条前面印着「08:00」——那是 `00:00Z` 被换算成北京时间的结果，日期型事件本来没有时刻；
+ * 而且顺序是反的（纳指年度重排 → 季度调整 → 四巫日），应按固定优先级。
+ */
+describe('规则日程在当日列表里的时刻与顺序', () => {
+  const rule = (metricKey: string, title: string, overrides: Record<string, unknown> = {}) => ({
+    eventKey: metricKey, eventNameKey: metricKey, title, eventType: 'financial-event' as const,
+    scheduledAt: '2026-12-18T00:00:00.000Z', timePrecision: 'date' as const,
+    countryCode: 'GLB', source: 'macro-structure-rule' as const,
+    sourceObservedAt: '2026-12-18T00:00:00.000Z', coverage: 'observed-unverified' as const,
+    consensus: null, providerPrevious: null, providerActual: null, ...overrides
+  })
+  const groupsOf = (events: readonly never[]) => dayGroups(events, '2026-12-18', 'Asia/Shanghai', '第{index}/{total}条',
+    (n) => `其余 ${n} 条`, (tier, n) => `${tier}级 ${n} 条`, (n) => `高重要性 ${n} 条`, (n) => `期权到期 ${n} 条`,
+    (n) => `市场结构日 ${n} 条`)
+
+  it('日期型结构日不印时刻（08:00 是我们把 00:00Z 换算出来的，不是源给的）', () => {
+    const groups = groupsOf([rule('evt.quad-witching', '四巫日')] as never[])
+    const item = groups.find((group) => group.key === 'market-structure')?.items[0]
+    expect((item as { time?: string } | undefined)?.time).toBeUndefined()
+    // 有时刻的行照旧带时刻：豁免只给日期型。
+    const timed = groupsOf([rule('evt.quad-witching', '四巫日', { timePrecision: 'minute',
+      scheduledAt: '2026-12-18T13:30:00.000Z' })] as never[])
+    expect((timed.find((group) => group.key === 'market-structure')?.items[0] as { time?: string }).time)
+      .toBe('21:30')
+  })
+
+  it('三条结构日按四巫日 → 季度调整 → 年度重排排，不看输入顺序', () => {
+    const groups = groupsOf([rule('evt.index-rebalance-annual', '纳指年度重排'),
+      rule('evt.index-rebalance-quarterly', '指数季度调整'), rule('evt.quad-witching', '四巫日')] as never[])
+    const items = groups.find((group) => group.key === 'market-structure')?.items ?? []
+    expect(items.map((item) => (item as { event?: { title?: string } }).event?.title))
+      .toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
+  })
 })

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import type { NotificationDailyCounters } from '../store/notificationStore'
 
 /**
@@ -18,8 +20,74 @@ export function utcDayOf(instant: string): string {
   return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : ''
 }
 
-export function notificationCounterKey(ownerId: string, instant: string): string {
+/**
+ * 计数分两种桶，**不共享**（2026-12-01：桌面噪声把手机的额度吃光，手机整条被折叠）。
+ * - `center`：写进通知中心的记录数，超了照旧折叠（压噪声）；
+ * - `channel`：真到手机的投递，按**去重故事**计数（一个故事一天只占一格）。
+ * 会真发手机的记录**不进 center 桶**，所以中心再吵也挤不掉手机。
+ */
+export type NotificationCounterKind = 'center' | 'channel'
+
+export function notificationCounterKey(ownerId: string, instant: string, kind: NotificationCounterKind = 'center'): string {
+  return `${kind}|${ownerId}|${utcDayOf(instant)}`
+}
+
+/** 旧形状的键（只有 `owner|day`）：读的时候并进 center 桶，免得升级当天额度凭空回涨。 */
+export function legacyCounterKey(ownerId: string, instant: string): string {
   return `${ownerId}|${utcDayOf(instant)}`
+}
+
+export function channelStoryCounterPrefix(ownerId: string, eventTypeId: string): string {
+  return `channel|${ownerId}|${eventTypeId}|`
+}
+
+/**
+ * 手机额度按**去重故事**算：一条故事一个键，值恒 1。
+ * 用键而不是数组，是因为 `NotificationDailyCounters` 就是 `Record<string, number>`——
+ * 不为了一个「今天推过哪几个故事」改存储形状。
+ */
+export function channelStoryCounterKey(ownerId: string, eventTypeId: string, dedupeKey: string, instant: string): string {
+  const digest = createHash('sha256').update(dedupeKey).digest('hex').slice(0, 16)
+  return `${channelStoryCounterPrefix(ownerId, eventTypeId)}${digest}|${utcDayOf(instant)}`
+}
+
+export function countChannelStories(
+  counters: NotificationDailyCounters,
+  ownerId: string,
+  eventTypeId: string,
+  instant: string
+): number {
+  const prefix = channelStoryCounterPrefix(ownerId, eventTypeId)
+  const day = utcDayOf(instant)
+  let count = 0
+  for (const key of Object.keys(counters)) {
+    if (key.startsWith(prefix) && key.endsWith(`|${day}`)) count += 1
+  }
+  return count
+}
+
+/**
+ * 手机这一档的额度判定。`limit` 缺省＝不限（没声明就不拦）。
+ * 同一故事再来一次不涨额度——它不是新的一次打扰。
+ */
+export function decideChannelQuota(input: Readonly<{
+  counters: NotificationDailyCounters
+  ownerId: string
+  eventTypeId: string
+  dedupeKey: string | undefined
+  now: string
+  limit?: number
+}>): { counters: NotificationDailyCounters; allowed: boolean; used: number } {
+  const used = countChannelStories(input.counters, input.ownerId, input.eventTypeId, input.now)
+  if (input.limit === undefined) return { counters: input.counters, allowed: true, used }
+  if (used >= input.limit) return { counters: input.counters, allowed: false, used }
+  // 没有去重键就没有「故事」：按已用数放行，但这一条不占格（重复提交由合并逻辑管）。
+  if (input.dedupeKey === undefined) return { counters: input.counters, allowed: true, used }
+  const key = channelStoryCounterKey(input.ownerId, input.eventTypeId, input.dedupeKey, input.now)
+  // 这个故事今天已经占过格：不再加，也不重复打扰计数。
+  if (input.counters[key] !== undefined) return { counters: input.counters, allowed: true, used }
+  const counters = { ...input.counters, [key]: 1 }
+  return { counters, allowed: true, used: used + 1 }
 }
 
 export type NotificationBreakerDecision =
@@ -36,10 +104,17 @@ export function decideNotificationBreaker(input: Readonly<{
   ownerId: string
   now: string
   limit?: number
+  kind?: NotificationCounterKind
 }>): NotificationBreakerDecision {
   const limit = normalizeLimit(input.limit)
-  const key = notificationCounterKey(input.ownerId, input.now)
-  const used = Math.max(0, input.counters[key] ?? 0)
+  const kind = input.kind ?? 'center'
+  const key = notificationCounterKey(input.ownerId, input.now, kind)
+  // center 桶把旧形状的键并进来：升级当天不因换键把已经用掉的额度清零。
+  const used = Math.max(
+    0,
+    input.counters[key] ?? 0,
+    kind === 'center' ? input.counters[legacyCounterKey(input.ownerId, input.now)] ?? 0 : 0
+  )
   const nextUsed = used + 1
   const counters = { ...input.counters, [key]: nextUsed }
   return {
@@ -64,7 +139,9 @@ export function pruneNotificationDailyCounters(
 
   const kept: NotificationDailyCounters = {}
   for (const [key, value] of Object.entries(counters)) {
-    const day = key.split('|')[1] ?? ''
+    // 日界永远在最后一段：键形状有 `owner|day`（旧）与 `kind|owner|…|day`（新）两种，
+    // 按位置取第二段会把新键误判成坏键、当天就剪掉。
+    const day = key.slice(key.lastIndexOf('|') + 1)
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < cutoffDay) continue
     kept[key] = value
   }

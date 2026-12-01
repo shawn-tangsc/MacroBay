@@ -23,11 +23,13 @@ it('keeps the card copy complete and identical in both locales', () => {
 
 it('names every string the card and the column controls need', () => {
   expect(Object.keys(card('zh-CN')).sort()).toEqual([
-    'agentTitle', 'awaitingData', 'categories', 'clearConversation', 'closeAgent', 'collapseAgent', 'copyEvent', 'dxy', 'empty', 'eventContext', 'expandAgent', 'filterNote', 'importanceHigh', 'loading', 'openCalendar', 'openEventInCalendar', 'reactionHint', 'refresh', 'releasedEmpty',
-    'staleNotice', 'surprise', 'switchToAgent', 'switchToCalendar', 'timePending', 'title', 'todaySection', 'unavailable', 'unknownCountry', 'upcomingSection'
+    'agentTitle', 'awaitingData', 'categories', 'clearConversation', 'closeAgent', 'collapseAgent', 'copyEvent', 'dxy', 'empty', 'emptyLatest', 'eventContext', 'expandAgent', 'filterNote', 'importanceHigh', 'loading', 'openCalendar', 'openEventInCalendar', 'reactionHint', 'refresh', 'releasedEmpty',
+    'staleNotice', 'surprise', 'switchToAgent', 'switchToCalendar', 'timePending', 'title', 'todaySection', 'unavailable', 'unknownCountry'
   ])
   // `loading` and `staleNotice` arrived with the three waiting states; `unknownCountry` arrived with
   // the three-step country fallback (the card used to draw nothing when the name was missing).
+  // `emptyLatest` 与 `upcomingSection` 随「待发布」整段一起换（用户 2026-12-02）：那一节撤掉，
+  // 空态从「什么都没有」改成「最新一天没有已公布的一级/二级」，所以多一个键、少一个键。
   // 这张表的用处就在这：卡片渲染了、而这份清单不知道的键，正是让清单失去意义的那种漂移。
 })
 

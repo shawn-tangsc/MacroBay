@@ -16,6 +16,7 @@ import { scoreNewsWithRules } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import { storyKeyOf, utcDayBucket, type StoryKeyCandidate } from './newsSentimentStoryKey'
 import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
+import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
 import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
 import { createNewsPushThresholdStore } from './newsPushThresholdStore'
 import { createNewsPushLedgerStore } from './newsPushLedgerStore'
@@ -101,13 +102,38 @@ export function createNewsSentimentScoringService(deps: {
   const alertOutlet = deps.notificationDelivery
     ? createNewsSentimentAlertOutlet({
         ledger: createNewsPushLedgerStore(deps.notificationDelivery.ledgerPath),
-        deliver: async (alert) => {
+        // 回执：这一段以前把 `submit` 的返回值丢掉，于是「被拒」与「发出去了」在账本上长得一样
+        // （2026-12-01 事故）。现在把平台的原话原样交回去，**状态判定不在这里做**——
+        // 「合并算不算收到」只有一个地方决定（`newsSentimentAlertOutlet` 的 `ledgerWriteOf`）。
+        deliver: async (alert): Promise<NewsSentimentAlertDeliverResult> => {
           const request = buildSentimentAlertRequest(alert)
-          if (!request) return
-          await deps.notificationDelivery!.submit({
+          // 正文三段不齐（缺来源名 / 原文地址）就不提交。这不是「推过了」，是这次发不出去。
+          if (!request) return { kind: 'not-delivered', reasonCode: 'alert-payload-incomplete' }
+          const outcome = await deps.notificationDelivery!.submit({
             eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.sentimentAlert,
             ...request
           })
+          // 平台的五种去向翻成**回执**——不是「它收了」，而是「通道到底怎么答的」。
+          // 只有通道回执 `sent-accepted` 能算推过；合并 / 折叠 / 让渡都没有投递给读者，
+          // 但平台已处理，重试也没有第二条，所以由出口记成 `failed` 的终态（契约 §账本三态）。
+          switch (outcome.kind) {
+            case 'accepted': {
+              const push = outcome.delivery?.push?.state
+              if (push === 'sent-accepted') return { kind: 'sent' }
+              // 发出去了但没回执：可能已到，重试就是发两遍——交出口记终态。
+              if (push === 'sent-unconfirmed') return { kind: 'unknown' }
+              // 通道失败 / 被免打扰压掉 / 没排上手机档：都没到读者手里，可重试。
+              return { kind: 'not-delivered', reasonCode: push === undefined ? 'submit-push-not-attempted' : 'submit-not-delivered' }
+            }
+            case 'rejected':
+              return { kind: 'not-delivered', reasonCode: `submit-${outcome.reason}` }
+            case 'merged':
+              return { kind: 'merged' }
+            case 'collapsed':
+              return { kind: 'collapsed' }
+            case 'delegated':
+              return { kind: 'delegated' }
+          }
         },
         now: deps.now,
         threshold: () => pushThresholdStore?.read().pushThreshold ?? 'medium'
@@ -392,7 +418,7 @@ export function createNewsSentimentScoringService(deps: {
             timeZone: deps.notificationDelivery?.timeZone?.() ?? 'UTC',
             // 新鲜度跟评分自己的时钟走（注入时钟也从这里来），否则测试与 `--mi-clock-z` 都看不见。
             now: deps.now()
-          })
+          }, record.strength)
         }
         await Promise.resolve(
           alertOutlet?.onJudged({

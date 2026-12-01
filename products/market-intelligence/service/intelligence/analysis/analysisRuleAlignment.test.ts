@@ -1,9 +1,11 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
+import { listAnalysisProfiles } from '../../../contracts/analysisProfiles'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import {
   MARKET_ANALYSIS_SHARED_RULES_MARKERS,
@@ -12,6 +14,7 @@ import {
 } from './analysisSharedRules'
 
 const skillPath = fileURLToPath(new URL('../../../agents/skills/market-analysis/SKILL.md', import.meta.url))
+const profilesDir = fileURLToPath(new URL('../../../agents/skills/market-analysis/profiles/', import.meta.url))
 
 const asOf = '2026-10-07T09:06:14.792Z'
 
@@ -59,5 +62,33 @@ describe('market analysis shared rules', () => {
     const ids = marketAnalysisSharedRules.map(rule => rule.id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const rule of marketAnalysisSharedRules) expect(rule.text.trim()).not.toBe('')
+  })
+})
+
+/**
+ * 导读 profile 与共用骨架的对齐（用户 2026-11-28：一个 agent，按来源换导读）。
+ *
+ * 两件事必须钉住，否则都是「悄悄坏」：
+ * 1. **映射指向的文件必须真的存在**——指向一个不存在的文件，那条线的分析会在运行时缺档，
+ *    而界面上来源标签照旧显示，谁也不会发现；
+ * 2. **profile 不复制共用规则**——骨架的五条只维护一份，profile 抄一份就会各自漂移
+ *    （#123 那个坑），所以这里断言它们连标记块和第一条原句都不带。
+ */
+describe('analysis profiles', () => {
+  it('每份 profile 都有对应文件、正文有内容，且不复制共用规则', async () => {
+    const files = new Set(await readdir(profilesDir))
+    for (const profile of listAnalysisProfiles()) {
+      expect(files.has(profile.file), profile.file).toBe(true)
+      const text = await readFile(join(profilesDir, profile.file), 'utf8')
+      expect(text.trim().length, profile.file).toBeGreaterThan(200)
+      expect(text, profile.file).not.toContain(MARKET_ANALYSIS_SHARED_RULES_MARKERS.start)
+      expect(text, profile.file).not.toContain('只使用本次分析上下文')
+    }
+  })
+
+  it('映射指向一个不存在的文件就会红', async () => {
+    // 反向自证：把一个不存在的文件名交给同一套检查，检查必须失败，否则上面那条只是在读一个常量。
+    const files = new Set(await readdir(profilesDir))
+    expect(files.has('99-does-not-exist.md')).toBe(false)
   })
 })

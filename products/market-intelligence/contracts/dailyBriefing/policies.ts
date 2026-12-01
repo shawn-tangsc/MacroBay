@@ -18,8 +18,8 @@
  * validates an incoming document, which keeps the client and the builder from drifting apart.
  */
 export const dailyBriefingPolicy = Object.freeze({
-  schemaVersion: 17,
-  policyVersion: 'daily-briefing.v25',
+  schemaVersion: 20,
+  policyVersion: 'daily-briefing.v28',
   /** The default statistical window. The reader's generation settings may override it per edition. */
   windowHours: 24,
   maximumBytes: 256 * 1024,
@@ -38,6 +38,11 @@ export const dailyBriefingPolicy = Object.freeze({
    * 三分钟读完的目标。阈值只在这里一处，渲染与复制文本都读它。
    */
   denseDayMustRows: 8,
+  /**
+   * 近 20 个采样日分位的极值阈值（用户 2026-11-30 定，形态由界面设计定 B）：≥95 记高位、≤5 记低位，
+   * 其余不记。**阈值只在这里一处**——渲染与校验都不许写 95/5 字面量。
+   */
+  extremePercentile: Object.freeze({ highAt: 95, lowAt: 5 }),
   /**
    * 手动生成（含历史缺版页的重试、对已有这一版的重跑）只允许**今天往前 3 天内**（用户 2026-11-06）。
    * 今天是读者设置时区的今天；超窗一律不生成——每次都是一次模型调用，界面挡不住 bug 与直接调接口。

@@ -27,6 +27,8 @@ export function buildWindowAntdTheme(variant: WindowThemeVariant, accentColor: A
       borderRadius: values.borderRadius,
       colorBgContainer: values.colorBgContainer,
       colorBgElevated: values.colorBgElevated,
+      // 遮罩色：与自绘层 `--scrim` 同源，显式钉住（不依赖 antd 默认，升级不会悄悄改掉它）。
+      colorBgMask: values.colorBgMask,
       colorBorder: values.colorBorder,
       colorText: values.colorText,
       colorTextSecondary: values.colorTextSecondary,

@@ -62,21 +62,14 @@ export const triggerStatusPolicy = Object.freeze({
     calendarUnavailable: 'calendar-unavailable',
     /** 只由 provider 发布的"意外"驱动的那次分析（设计 145 §8 A）。 */
     providerSurpriseConfirmed: 'provider-surprise-confirmed',
-    semanticNoOp: 'semantic-no-op',
     intervalActive: 'interval-active',
-    /**
-     * The item path's own merge: another indicator of the same release was already analysed, so
-     * this item did not get a run of its own. Without it the reader saw a row that was skipped for
-     * "significant change" and could not tell it apart from a row nobody judged.
-     */
-    sameReleaseCoalesced: 'same-release-coalesced',
-    /**
-     * The release's attempts are all spent and none succeeded: there is no analysis to point at.
-     * The opposite of the code above, and the reason they must never be merged into one.
-     */
-    sameReleaseAbandoned: 'same-release-abandoned',
     hourBudgetExhausted: 'hour-budget-exhausted',
     dayBudgetExhausted: 'day-budget-exhausted',
+    /**
+     * 模块日上限（12 次）。与线日、全局各一个码：三个上限拒绝时读者要看到三种不同的补救方向，
+     * 混成一个码就会有「以为整条线停了、其实只是这个模块到顶」。
+     */
+    moduleDayBudgetExhausted: 'module-day-budget-exhausted',
     globalDayBudgetExhausted: 'global-day-budget-exhausted',
     scheduleReserveExhausted: 'schedule-reserve-exhausted',
     // One per open: the panel explains a run by its reason code, so these are what make the three
@@ -87,29 +80,46 @@ export const triggerStatusPolicy = Object.freeze({
     invalidSignificanceInput: 'invalid-significance-input',
     /** Not a ledger decision: the reader asked, and that is its own explanation. */
     manualRequest: 'manual-request',
-    // The item path's own reasons. Without them a published item analysis — and every restart
-    // compensation, which is what a reader actually asks about when a row shows no explanation —
-    // was silently unattributed.
-    severityConfirmed: 'severity-confirmed',
-    mediumScoreConfirmed: 'medium-score-confirmed',
-    marketReactionConfirmed: 'market-reaction-confirmed',
-    restartInitialCompensated: 'restart-initial-compensated',
-    restartReviewCompensated: 'restart-review-compensated',
     // The module signal path's own reasons. Registered here because a code the panel cannot
     // translate is dropped on the way out — the timeline would then show a run with no reason at
     // all, which is exactly the "why did this not get analysed" question this list answers.
     signalHighTriggered: 'signal-high-triggered',
     signalMediumTriggered: 'signal-medium-triggered',
-    signalCooldownActive: 'signal-cooldown-active',
-    signalLowMarkerOnly: 'signal-low-marker-only',
-    signalCalendarOwned: 'signal-calendar-owned',
-    signalFreezeUnavailable: 'signal-freeze-unavailable'
+    /** 市场急动过闸：与通用那两个同义（规则触发），只是读者的动作落在盘面而不是某个指标上。 */
+    marketStateSharpMove: 'market-state-sharp-move',
+    /** 区间突破过闸：读者要去看位置（三日内高低沿），不是看某条指标的读数。 */
+    marketStateRangeBreak: 'market-state-range-break',
+    /** 判读换成另一个剧本：读者要去看的是「哪个剧本开始像了」。 */
+    marketStateReadingFlip: 'market-state-reading-flip',
+    /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
+    marketStateNoMatch: 'market-state-no-match',
+    signalFreezeUnavailable: 'signal-freeze-unavailable',
+    /** 排上了、冻结作业却失败：读者要看到的是「这次没跑成」，不是「已排队」。 */
+    signalFreezeJobFailed: 'signal-freeze-job-failed',
+    /** 数据类：三日窗口中间断了一个交易日，规则没判——读者要等数据补齐或去看源。 */
+    signalWindowNotConsecutive: 'signal-window-not-consecutive',
+    /** 数据类：常态基线还不足 20 个交易日，倍数不可比。 */
+    signalBaselineInsufficient: 'signal-baseline-insufficient',
+    /** 判了但没到门槛：只在账本与详情，不上牌子（每天挂一个牌子等于没有牌子）。 */
+    signalBelowBaseline: 'signal-below-baseline',
+    // 舆情（2026-11-27 重新接上自动触发）。八个码一起登记：一个能跑、一个说不清为什么没跑，
+    // 时间轴就会在「这条该不该分析」上留一片空白。
+    sentimentStoryStrong: 'sentiment-story-strong',
+    sentimentRulesEngine: 'sentiment-rules-engine',
+    sentimentBelowStrength: 'sentiment-below-strength',
+    sentimentNoStoryKey: 'sentiment-no-story-key',
+    sentimentStale: 'sentiment-stale',
+    sentimentBeforeEnabled: 'sentiment-before-enabled',
+    sentimentInvalidTime: 'sentiment-invalid-time',
+    /**
+     * 装配正常、账本行在，但库里没有这条新闻的判定时，模块闸记这一行并跳过
+     * （2026-11-30，`b49e5ee18`）。它必须在这里：账本写的是它，投影读的也是它，少一处
+     * 客户端就会把这条可见的拒绝静默丢掉。
+     */
+    sentimentNoJudgment: 'sentiment-no-judgment'
   }),
   /** Reasons that describe a moment rather than a condition the gate keeps re-observing. */
-  oneOffReasonCodes: Object.freeze([
-    'manual-request', 'severity-confirmed', 'medium-score-confirmed', 'market-reaction-confirmed',
-    'restart-initial-compensated', 'restart-review-compensated'
-  ] as readonly string[]),
+  oneOffReasonCodes: Object.freeze(['manual-request'] as readonly string[]),
   /**
    * Keys this plan introduced, judged by the significance gate, plus the one historical key the
    * schedule replaced: `startup.refresh` was the 6-hour catch-up's key, and rows recorded under it
@@ -120,8 +130,6 @@ export const triggerStatusPolicy = Object.freeze({
    * unexplained" true for every other key.
    */
   explainableTriggerKeys: Object.freeze([...analysisTriggerSourcePolicy.gateEligibleTriggerKeys, 'startup.refresh']),
-  /** The item path's keys: judged by `analysisTriggerPolicy`, reported from its own ledger row. */
-  itemTriggerKeys: analysisTriggerSourcePolicy.itemTriggerKeys,
   manualTriggerKeys: ['manual.refresh', 'manual.initial'] as readonly string[]
 })
 
@@ -140,10 +148,9 @@ export function projectTriggerStatus(
   if (triggerStatusPolicy.manualTriggerKeys.includes(run.triggerKey)) {
     return withSlotOpen({ triggerKey: run.triggerKey, reasonCode: triggerStatusPolicy.explainableReasonCodes.manualRequest, decidedAt: run.queuedAt }, run, timeZone)
   }
-  // Gate keys and item keys are both explainable, each from its own ledger rows: the gate writes
-  // them for the data-driven sources, `analysisTriggerPolicy` and the restart compensation write
-  // them for the item path.
-  if (!isExplainableTriggerKey(run.triggerKey) && !triggerStatusPolicy.itemTriggerKeys.includes(run.triggerKey)) return null
+  // Only registered keys are explainable, each from its own ledger rows: the gate writes them for
+  // the data-driven sources, the restart compensation writes its own for a re-dispatched run.
+  if (!isExplainableTriggerKey(run.triggerKey)) return null
   const decidedBy = run.completedAt ?? run.queuedAt
   const explainable = (rows ?? []).filter(row =>
     row.triggerKey === run.triggerKey &&
@@ -152,7 +159,7 @@ export function projectTriggerStatus(
     row.createdAt <= decidedBy)
   if (explainable.length === 0) return null
   // A decision that names this run outranks a same-key decision that merely precedes it in time:
-  // that is what tells a restart compensation apart from an item that crossed the threshold.
+  // that is what tells a restart compensation apart from a decision that happened to land first.
   const forThisRun = explainable.filter(row => row.analysisRunId === run.id)
   const candidates = forThisRun.length > 0 ? forThisRun : explainable.filter(row => !row.analysisRunId)
   if (candidates.length === 0) return null

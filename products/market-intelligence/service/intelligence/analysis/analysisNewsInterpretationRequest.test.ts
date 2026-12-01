@@ -148,6 +148,17 @@ describe('按条解读：再判要不要跑', () => {
     expect(enqueue).not.toHaveBeenCalled()
   })
 
+  it('reports in-flight while the freeze is still running, not a failure', async () => {
+    // 冻结排上了、观察窗到点还没结束：按条解读与市场线同一口径——这是「在飞」，不是失败。
+    // 低信任来源走「直接排运行」那一路（复用旧解读的捷径不参与），正好覆盖 enqueue 的返回。
+    preparedFingerprint.value = 'ev'
+    const { request } = harness({
+      items: [{ ...item, sourceTrust: 'low', processingLabelsJson: '{}' }],
+      enqueue: async () => ({ state: 'preparing' as const, runId: 'mi-ar-3' })
+    })
+    await expect(request('item-1')).resolves.toEqual({ state: 'in-flight', itemId: 'item-1', runId: 'mi-ar-3' })
+  })
+
   it('reuses the existing reading when the item and the evidence are unchanged', async () => {
     preparedFingerprint.value = storedFingerprint
     const { request, enqueue } = harness({ runs: [run('succeeded')] })

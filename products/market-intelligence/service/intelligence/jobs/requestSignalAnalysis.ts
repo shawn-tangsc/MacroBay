@@ -37,6 +37,11 @@ export type SignalAnalysisRequest = Readonly<{
   signals: readonly SignalWithWindow[]
   /** 牌子所属的板子；复用既有 `EventGroupType`，不新增枚举（OI→funding、ETF→capital）。 */
   groupType: EventGroupType
+  /**
+   * 这一批信号分析的那一场发布（`eventKey`）。只有日历发布路径给；
+   * 它随冻结载荷落进运行行，校验宏观档据此要那三条发布读数。
+   */
+  eventKey?: string
 }>
 
 export type SignalAnalysisOutcome =
@@ -56,15 +61,43 @@ export type SignalAnalysisOutcome =
 
 export type SignalAnalysisService = (request: SignalAnalysisRequest) => Promise<SignalAnalysisOutcome>
 
+/**
+ * 按规则换「允许」码：只登记读者该看到另一句话的规则。
+ *
+ * 键是「模块 + ruleId 前缀」，不是模块：同一个模块里不同规则的读者动作不同（急动看盘面、区间突破
+ * 看位置），用模块做键就必然把两句话压成一个码。没有条目的规则沿用按严重度的那两个码，
+ * OI / ETF / 舆情一字不动。
+ *
+ * **这张表就是写入点**：`queuedReasonCodeOf` 是唯一读它的地方，用例按表逐条跑真写入——登记了却
+ * 写不出来，当场红。空码这条坑已经踩过两次。
+ */
+const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix: string; code: string }>[] = Object.freeze([
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-flip', code: 'market-state-reading-flip' }),
+  Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'reading-no-match', code: 'market-state-no-match' })
+])
+
 export const signalAnalysisPolicy = Object.freeze({
   version: 'marketAnalysisSignalEntry.v1',
   /** 与条目组同一个复盘窗口：信号组只当锚，不参与条目路径的关闭/继任。 */
   mergeKeyPrefix: 'signal' as const,
   /** 入队失败写进那一行的原因码——与仓库的「可重试」判定同一份常量，不另抄一遍。 */
   freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCode,
-  /** 账本行先写的「允许」原因码，按严重度二选一。 */
-  queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' })
+  /** 账本行先写的「允许」原因码，按严重度二选一（没登记模块码的模块走这一条）。 */
+  queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' }),
+  queuedRuleReasonCodes
 })
+
+/** 这次运行在账本上写哪个「允许」码：规则码优先，没有就是按严重度那个。 */
+export function queuedReasonCodeOf(signal: Readonly<Pick<ModuleSignal, 'moduleId' | 'ruleId' | 'severity'>>): string {
+  const byRule = queuedRuleReasonCodes.find(entry =>
+    entry.moduleId === signal.moduleId && signal.ruleId.startsWith(entry.ruleIdPrefix))
+  if (byRule !== undefined) return byRule.code
+  // 低档按设计不叫分析（只打牌子）：到这里就没有一个诚实的「允许」码可写，宁可不写。
+  if (signal.severity === 'low') throw new Error('analysis-invalid-request')
+  return signalAnalysisPolicy.queuedReasonCodes[signal.severity]
+}
 
 export function createSignalAnalysisRequest(deps: Readonly<{
   repository: MarketAnalysisRepository
@@ -93,7 +126,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     if (activeFreeze.length > 0 || inFlightRun) return { state: 'in-flight', groupId: group.id }
     // 一次动作同时判「新建还是已存在」：唯一键是判据，先查再写会在两步之间留下并发窗口。
     const evidence = queuedSignalEvidence(request.signals)
-    const reasonCode = signalAnalysisPolicy.queuedReasonCodes[primary.signal.severity as 'medium' | 'high']
+    const reasonCode = queuedReasonCodeOf(primary.signal)
     const claimed = deps.repository.appendSignalTrigger({
       id: `mi-ledger-${deps.idFactory()}`,
       eventGroupId: group.id,
@@ -131,6 +164,9 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         // `analysisPhase: 'correction'`：信号是对已有判断的修正，不是首篇。
         payload: {
           analysisKind: 'market',
+          // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
+          moduleId: primary.signal.moduleId,
+          ...(request.eventKey === undefined ? {} : { triggeredEventKey: request.eventKey }),
           eventGroupId: group.id,
           triggerKey,
           analysisPhase: 'correction',

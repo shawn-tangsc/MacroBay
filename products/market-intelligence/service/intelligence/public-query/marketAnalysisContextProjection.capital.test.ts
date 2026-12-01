@@ -4,17 +4,32 @@ import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelli
 import type { AgentFact } from '../../../contracts/marketAnalysisContracts'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisMessages } from '../analysis/analysisModelPrompt'
+import { isUsEquityTradingDay } from '../macro-calendar/tradingDayCalendar'
 import { analysisRowsPerAsset, projectCapital } from './marketAnalysisContextProjection'
 
 const asOf = '2026-10-30T12:00:00.000Z'
 const at = (hoursAgo: number) => new Date(Date.parse(asOf) - hoursAgo * 3_600_000).toISOString()
 
-/** Ascending trading days, one million per day of the ordinal, so sums stay hand-checkable. */
-const tradingDays = (count: number) => Array.from({ length: count }, (_, index) => ({
-  tradingDate: `2026-09-${String(index + 1).padStart(2, '0')}`,
-  netFlowUsd: (index + 1) * 1_000_000,
-  observedAt: at(2)
-}))
+/**
+ * Ascending **US equity trading days**, one million per day of the ordinal, so sums stay hand-checkable.
+ *
+ * 日期必须是真正的交易日：累计窗口按「连续交易日」判（`8da5bb0f0`），拿日历日当交易日会在周末
+ * 或 NYSE 假日处断掉，窗口永远凑不齐——那份夹具测的就不是投影，而是「2026-09-06 是星期几」。
+ */
+const tradingDays = (count: number) => {
+  const days: string[] = []
+  let cursor = '2026-10-01'
+  while (days.length < count) {
+    if (isUsEquityTradingDay(cursor)) days.push(cursor)
+    const next = new Date(Date.parse(`${cursor}T00:00:00.000Z`) + 24 * 60 * 60 * 1_000)
+    cursor = next.toISOString().slice(0, 10)
+  }
+  return days.map((tradingDate, index) => ({
+    tradingDate,
+    netFlowUsd: (index + 1) * 1_000_000,
+    observedAt: at(2)
+  }))
+}
 
 function snapshot(tradingDayCount = 10): CapitalConditionsSnapshotResult {
   const rows = tradingDays(tradingDayCount)

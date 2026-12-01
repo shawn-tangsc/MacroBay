@@ -27,6 +27,8 @@ import {
   resolveMacroActual
 } from './marketAnalysisContextQuery'
 import type { MarketAnalysisDomainObservation } from './marketAnalysisContextProjection'
+import { resolveTriggerFocus } from '../analysis/analysisTriggerFocus'
+import { computeSnapshotChange } from '../analysis/snapshotChange'
 import { registerIntelligenceAgentToolHandlers } from '../agent-capabilities/handlerRegistry'
 import {
   marketCalendarPublicPolicy,
@@ -77,7 +79,12 @@ function macroMarketSnapshot(overrides: Partial<MacroMarketSnapshot> = {}): Macr
 /** The four FRED series the daily block renders, on one trading day. */
 function macroRatesSnapshot(): MacroRatesSnapshot {
   return {
-    state: 'available', asOf: AS_OF, caveats: ['official-daily-close'], spreads: [],
+    state: 'available', asOf: AS_OF, caveats: ['official-daily-close'],
+    // 契约自己算好的价差（百分点）：4.15 − 4.00 = 15bp。分析侧读它，不再自己减两腿。
+    spreads: [{
+      key: 'us10y-minus-us2y', actual: 0.15, previous: 0.13, period: '2026-09-24',
+      window: [{ period: '2026-09-24', value: 0.15 }]
+    }],
     readings: [
       { seriesId: SERIES_RATES.us10y, metricKey: 'US_10Y_YIELD', actual: 4.15, previous: 4.13, period: '2026-09-24', window: [{ period: '2026-09-24', value: 4.15 }] },
       { seriesId: SERIES_RATES.real10y, metricKey: 'US_REAL_YIELD_10Y', actual: 1.85, previous: 1.82, period: '2026-09-24', window: [{ period: '2026-09-24', value: 1.85 }] },
@@ -175,10 +182,11 @@ describe('market analysis data-access matrix', () => {
     expect(result.domains).toHaveLength(5)
     expect(result.domains).toEqual(expect.arrayContaining([
       expect.objectContaining({
-        domain: 'sentiment', sourceIds: ['alternative-fear-greed'],
+        // 情绪域两条腿：指数（alternative-fear-greed）与 BTC 期权偏斜（deribit-options）。
+        domain: 'sentiment', sourceIds: ['alternative-fear-greed', 'deribit-options'],
         admission: 'connected-but-not-agent-tool',
-        publicQueryMethods: ['publicQueryService.queryFearGreedSnapshot'],
-        ipcMethods: ['intelligence.queryFearGreedSnapshot'],
+        publicQueryMethods: ['publicQueryService.queryFearGreedSnapshot', 'publicQueryService.querySentimentOptionsCard'],
+        ipcMethods: ['intelligence.queryFearGreedSnapshot', 'intelligence.querySentimentOptionsCard'],
         agentToolAvailable: false, autoTriggerAllowed: false,
         queryState: 'missing', freshness: 'missing', asOf: AS_OF, factCount: 0, evidenceCount: 0
       }),
@@ -246,7 +254,9 @@ describe('market analysis data-access matrix', () => {
       expect.objectContaining({ sourceId: 'macro-calendar-bls-ics-manual', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: 'macro-calendar-bea-schedule', admission: 'production-ready', agentToolAvailable: false, autoTriggerAllowed: true }),
       expect.objectContaining({ sourceId: 'macro-calendar-bea-release-rss', admission: 'production-ready', agentToolAvailable: false, autoTriggerAllowed: true }),
-      expect.objectContaining({ sourceId: 'alternative-fear-greed', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
+      expect.objectContaining({ sourceId: 'alternative-fear-greed', admission: 'connected-but-not-agent-tool', agentToolAvailable: false, domains: ['sentiment'] }),
+      // 期权偏斜：同一个域的第二条腿，读的是卡片那条接口，仍不由 agent 直接调用。
+      expect.objectContaining({ sourceId: 'deribit-options', admission: 'connected-but-not-agent-tool', agentToolAvailable: false, domains: ['sentiment'] }),
       expect.objectContaining({ sourceId: 'binance-futures-positioning', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: 'defillama-stablecoins', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
       expect.objectContaining({ sourceId: '0xrouter', admission: 'connected-but-not-agent-tool', agentToolAvailable: false }),
@@ -361,17 +371,37 @@ describe('market analysis data-access matrix', () => {
     expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
       'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'
     ])
+    // 五个技能是**故意**的（用户 2026-11-27 定：两个分析助手做成内置智能体，各自一份 skill，
+    // 五段话术与七步推理住在 skill 里、instructions 只留一句指过去）。断言写成**集合内容**而不是
+    // 条数：以后悄悄加一个或删一个都要在这里改一次，改的时候必须说得出它属于哪个助手。
     expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
-      'market-analysis-skill-v1', 'daily-brief-editor-skill-v1', 'intelligence-ops-skill-v1'
+      'market-analysis-skill-v1',
+      'daily-brief-editor-skill-v1',
+      'macro-event-analysis-skill-v1',
+      'news-sentiment-analysis-skill-v1',
+      'intelligence-ops-skill-v1'
     ])
-    // Two seeded agents: the analyst that answers questions, and the brief editor that only curates
-    // a draft. The editor intentionally has no tools or workflows of its own.
+    // 四个内置智能体：问答用的市场解读员、两个单一职责的分析助手（宏观事件 / 舆情），
+    // 以及只做筛选的简报编辑。后两个是 2026-11-27 用户定的，各自只挂自己那份 skill；
+    // 编辑故意没有工具与工作流。断言按 id → 工具 / 技能 / 工作流逐项对，不只数个数。
     expect(marketIntelligenceProductManifest.agents).toEqual([
       expect.objectContaining({
         id: 'crypto-market-analyst',
         toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
         skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
         workflowIds: ['market-analysis-auto-run-v1']
+      }),
+      expect.objectContaining({
+        id: 'macro-event-analyst',
+        toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+        skillIds: ['macro-event-analysis-skill-v1'],
+        workflowIds: []
+      }),
+      expect.objectContaining({
+        id: 'news-sentiment-analyst',
+        toolIds: ['get_market_analysis_context', 'explain_figure'],
+        skillIds: ['news-sentiment-analysis-skill-v1'],
+        workflowIds: []
       }),
       expect.objectContaining({
         id: 'daily-brief-editor',
@@ -537,6 +567,73 @@ describe('market analysis data-access matrix', () => {
     expect(result.facts.map(fact => fact.domain)).toEqual(expect.arrayContaining(['capital', 'sentiment', 'funding']))
     expect(result.facts.every(fact => fact.asOf === AS_OF)).toBe(true)
     expect(JSON.stringify(result)).not.toMatch(/https?:\/\/|\/Users\/|api[_-]?key|token|raw|provider error/i)
+  })
+
+  it('gives the fear-greed fact a resolvable query evidence ref, so a fear-greed-triggered run is not judged truncated', async () => {
+    // 恐惧贪婪的模块信号（2026-11-28 登记）：触发之后这一跑要能指着「它自己那条事实」回答。
+    // `fact()` 里 `evidenceRefId: null` 只是占位；`attachQueryEvidence` 会补 `query:<sourceId>:...`。
+    // 这里两条断言缺一不可：①补上了、且能落到本快照的证据引用里；②因此焦点不是「被截断」。
+    // 只写②的话，以后有人把补引用挪到预算裁剪之后，这条也照样绿。
+    const result = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService())
+    expect(result.state).toBe('available')
+    if (result.state !== 'available') return
+    const fearGreed = result.facts.find(fact => fact.metric === 'fear-greed-index')
+    expect(fearGreed).toBeDefined()
+    expect(fearGreed?.evidenceRefId).toMatch(/^query:/)
+    expect(result.evidenceRefs.some(ref => ref.evidenceRefId === fearGreed?.evidenceRefId)).toBe(true)
+
+    // 变更记录里只放这一条事实：模拟「这一跑是恐惧贪婪变了才跑的」。
+    const previous = {
+      snapshotHash: 'previous-snapshot',
+      facts: result.facts.filter(fact => fact.metric !== 'fear-greed-index'),
+      missingDomains: result.missingDomains,
+      caveats: result.caveats,
+      evidenceRefs: result.evidenceRefs
+    }
+    const withChange = { ...result, change: computeSnapshotChange({ current: result, previous }) }
+    const focus = resolveTriggerFocus(withChange)
+    expect(focus.mode).not.toBe('not-applicable:truncated')
+    expect(focus.mode).toBe('strict')
+    expect(focus.triggers.map(trigger => trigger.factId)).toContain(fearGreed?.factId)
+  })
+
+  it('reads the option-skew leg into the sentiment domain, and names the gap when that leg fails', async () => {
+    // 情绪域的第二条腿（2026-11-28 分析纳入 include）：接线了就必须读，读到了就进事实、
+    // 带可解析的 query 证据引用；读不到就写缺口，不许因为指数还在就当两条都读到了。
+    const skewCard = {
+      asOf: AS_OF, windowDays: 30 as const, timeZone: 'UTC',
+      fearGreed: { state: 'empty' as const },
+      optionSkew: {
+        state: 'available' as const,
+        latest: { riskReversal: 105, observedAt: AS_OF, tenorDays: 30 as const, putIv25: 60, callIv25: 55, expiries: ['2026-12-25', '2026-12-26'] as const },
+        direction: { kind: 'flat' as const }, observedAt: AS_OF, latestDay: '2026-09-25', daysAgo: 0, stale: false,
+        seriesStart: '2026-08-01',
+        points: [
+          { day: '2026-09-25', observedAt: AS_OF, riskReversal: 105 },
+          { day: '2026-09-24', observedAt: '2026-09-24T00:00:00.000Z', riskReversal: 100 }
+        ]
+      }
+    }
+
+    const wired = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService({
+      querySentimentOptionsCard: async () => skewCard
+    }))
+    expect(wired.state).toBe('available')
+    if (wired.state !== 'available') return
+    const skewFact = wired.facts.find(fact => fact.metric === 'option-skew-risk-reversal-points')
+    expect(skewFact).toMatchObject({ domain: 'sentiment', value: 105, unit: 'points', sourceId: 'deribit-options' })
+    expect(skewFact?.evidenceRefId).toMatch(/^query:/)
+    expect(wired.evidenceRefs.some(ref => ref.evidenceRefId === skewFact?.evidenceRefId)).toBe(true)
+    // 只有两个日桶：五桶变化算不出来，就不发那条事实（不拿两天冒充五天）。
+    expect(wired.facts.some(fact => fact.metric === 'option-skew-change-5d-points')).toBe(false)
+
+    const failed = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF }, contextQueryService({
+      querySentimentOptionsCard: async () => ({ ...skewCard, optionSkew: { state: 'unavailable', failureCode: 'option-skew-query-unavailable' } })
+    }))
+    expect(failed.state).toBe('available')
+    if (failed.state !== 'available') return
+    expect(failed.facts.some(fact => fact.metric.startsWith('option-skew-'))).toBe(false)
+    expect(failed.caveats).toContain(MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable)
   })
 
   it('projects the month\'s calendar events into macro facts with the page identity and source', async () => {
@@ -861,7 +958,14 @@ describe('market analysis data-access matrix', () => {
  */
 function crossAssetSnapshotFor(range: '1h' | '24h' | '7d'): CrossAssetSnapshot {
   const lookback = range === '1h' ? 3 : range === '24h' ? 24 : 72
-  const curve = (step: number) => Array.from({ length: lookback + 1 }, (_, index) => ({ at: AS_OF, returnPercent: index * step }))
+  // 曲线是真的按节拍排的：收益窗口按**点数**回看（1h/24h 五分钟一根、7d 每小时一根），
+  // 所有点挤在同一个时刻的曲线不是一条曲线——投影会（正确地）不认它。
+  const strideMs = range === '7d' ? 3_600_000 : 300_000
+  const endMs = Date.parse(AS_OF)
+  const curve = (step: number) => Array.from({ length: lookback + 1 }, (_, index) => ({
+    at: new Date(endMs - (lookback - index) * strideMs).toISOString(),
+    returnPercent: index * step
+  }))
   const metric = { state: 'available' as const, value: 2 }
   return {
     schemaVersion: 1, mode: 'historical' as const, servedAt: AS_OF, asOf: AS_OF, analysisEnd: AS_OF, windowStart: AS_OF, range,

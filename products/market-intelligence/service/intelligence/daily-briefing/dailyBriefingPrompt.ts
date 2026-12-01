@@ -7,6 +7,8 @@ import {
   formatPercentDisplay
 } from './dailyBriefingFactDisplay'
 import { selectMacroAnalysisCandidates } from './dailyBriefingDocumentMacro'
+import { briefYieldTerms } from './dailyBriefingConclusionWording'
+import { tradingDayDateHints } from './dailyBriefingTradingDayFacts'
 
 /**
  * The editorial prompt is bounded to the frozen document: the model may add prose and a visibility
@@ -35,6 +37,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: '低于预期',
         watchImplication: '对利率、美元与 BTC/ETH 意味着什么',
         flow: '-6.43 亿美元',
+        priorSession: '上一交易日（11-27）',
         reversal: '盘中一度转多，但 ETF 流出 -6.43 亿美元，判断回到偏空'
       }
     : {
@@ -48,6 +51,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: 'lower than expected',
         watchImplication: 'what follows for rates, dollar and BTC/ETH',
         flow: '-$643.2M',
+        priorSession: 'previous session (Nov 27)',
         reversal: 'it briefly turned bid, but the ETF outflow of -$643.2M took the bounce back to bearish'
       }
   /**
@@ -191,7 +195,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
           conclusionSynthesis: {
             direction: 'bullish|bearish|range|undecided|mixed',
             confidence: 'high|medium|low',
-            summary: `Analyst prose in 2-4 sentences: the mechanism chain — what changed → through which channel → pressure or support for BTC/ETH (use ${example.mechanism}) — plus the call it lands on. The base case, the catalysts and the overturn threshold are rendered as their own lines under the summary, so do NOT restate them here. The direction is already rendered as a tag before this summary, so do NOT start with or repeat the direction label (no 偏空/偏多/震荡/结论偏空/方向偏空). A recital of data without a causal link is not a conclusion. At most 600 characters.`,
+            summary: `Analyst prose in 2-4 sentences: the mechanism chain — what changed → through which channel → pressure or support for BTC/ETH (use ${example.mechanism}) — plus the call it lands on. The base case, the catalysts and the overturn threshold are rendered as their own lines under the summary, so do NOT restate them here. The direction is already rendered as a tag before this summary, so do NOT start with or repeat the direction label (no 偏空/偏多/震荡/结论偏空/方向偏空). A recital of data without a causal link is not a conclusion. There is no length limit: write the chain out rather than truncating it.`,
             outlook: `Next one to three sessions: state the base case explicitly as ${example.stance}, then BTC versus ETH relative strength (${example.relative}). Use only FACTS display numbers.`,
             conditions: ['premise this forecast needs: the observable market state that must hold, with its FACTS display value; 1-3 items. Derived from this forecast, never copied from the earlier analysis conclusion.'],
             counterEvidence: [`falsifier for this forecast: ${example.conditional} + observable threshold + what it would mean for BTC/ETH; 1-3 items, each with a FACTS display number. Replaces the earlier analysis counter-evidence.`],
@@ -228,6 +232,9 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         '- Each point appears exactly once on the page: summary carries the mechanism, outlook the next-1-3-day base case, watch the catalysts, whatWouldChange the single overturn threshold. Repeating one of those sentences inside summary (or a falsifier inside whatWouldChange) is rejected as duplicate content.',
         '- Price targets, buy/sell advice and invented probabilities are rejected: no 目标价/目标位/上看/下看/止损/止盈, no price target/target price/stop loss/take profit, no 建议买入/卖出/加仓/减仓, no "70% 概率". Directional predictions and conditionals ("若 ... 则 ..." / "if ... then ...") are required instead.',
         `- Numbers: quote the FACTS \`display\` field exactly. Percentages keep two decimals; Chinese USD uses 亿/万美元; English USD uses $B/$M; never write a raw 9-digit amount, a percentage with more than two decimals, or mix billion/million with 亿. Example: ETF net flow ${example.flow}; BTC 24h -0.83%.`,
+        `- Trading-day readings: a data fact whose \`sessionDate\` is not null is that session's reading, never this issue's day. Wherever you quote its number, name the same date in the same field. Use ${example.priorSession} only when \`previousSession\` is true; when it is false name the date alone (11-25 收盘 / the 11-25 close) and never 上一交易日 or yesterday. On a weekend or a market holiday it is never 今日/当日/today. A fact whose \`sessionDate\` is null is this issue's own reading; do not add a date to it.`,
+        `- The curve is read off two tenors only: ${briefYieldTerms.join(' / ')}. Never name 3M, 5Y or 30Y: the path shift and the 10Y−2Y spread need exactly these two, and a tenor in the middle makes "which segment moved this time" unanswerable.`,
+        `- Never state a streak you counted yourself, anywhere in the prose: "连续第八个交易日", "连跌三天", "eighth straight session", "consecutive 3 days". No FACTS field carries that count, and a spelled-out count sits outside the numeric whitelist, so it reads as verified when nothing verifies it. Name the session and the amounts instead — for example ${example.priorSession}, ${example.flow}. A streak may come back only when the data layer carries it as a field.`,
         `- If today’s facts changed the read, write the market action that changed it: "${example.reversal}". Name the move and the flow or number that reversed it. Never write "the view flipped during the window", "most calls", or a clock time.`,
         '- confirmed/refuted describe market outcomes, not an analyst scorecard: each entry names the earlier read and the fact plus number that confirmed or contradicted it. They are rendered as one short "basis held / basis was overturned" line, so keep each entry to a clause, not a paragraph, and leave them empty when the earlier read is not worth mentioning; never pad them with a chronology of views. coreTension is the live contradiction a trader must price now, not a summary of the lede. whatWouldChange is the single clearest observable threshold with a display number, and it must not repeat a counterEvidence entry.',
         '- BANNED in conclusionSynthesis (the validator rejects them): 窗口/窗口内, 多数判断, 冻结数据, 前提被削弱, AI, 模型, 结论, 时间线; English window, most calls, frozen data, premise weakened, AI, model, conclusion, timeline. Also banned: clock times such as 23:09 unless they are a scheduled market event named in the same sentence (for example "20:30 CPI"), and bare 分化/承压/风险偏好/流动性 or divergence/under pressure/risk appetite/liquidity with no concrete object or number in the same sentence. Do not stack jargon.',
@@ -256,10 +263,15 @@ function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): 
   /** The only prose spelling of `change` the model may quote. */
   changeDisplay: string | null
   window: string
+  /** `MM-DD` of the trading session this reading belongs to, when it is not this issue's day. */
+  sessionDate: string | null
+  /** True when `sessionDate` is the most recent completed session, so 「上一交易日」 is the right words. */
+  previousSession: boolean | null
   must: boolean
   materiality: Readonly<{ material: boolean; reasonCode: string }> | null
   visibility: 'shown' | 'hidden'
 }> {
+  const dateHints = tradingDayDateHints(document)
   const rows = [
     ...document.data.market,
     ...document.data.funds,
@@ -275,6 +287,8 @@ function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): 
       display: formatBriefingValueDisplay(row.value, locale),
       changeDisplay: formatBriefingChangeDisplay(row.change, locale),
       window: row.window,
+      sessionDate: dateHints[`data:${row.id}`]?.token ?? null,
+      previousSession: dateHints[`data:${row.id}`]?.lastSession ?? null,
       must: row.importance.tier === 'must',
       materiality: row.materiality ?? null,
       visibility: row.visibility ?? 'shown' as const
@@ -288,6 +302,8 @@ function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): 
       display: null,
       changeDisplay: null,
       window: '24h',
+      sessionDate: null,
+      previousSession: null,
       must: false,
       materiality: document.data.leverage.materiality ?? null,
       visibility: document.data.leverage.visibility ?? 'shown' as const
@@ -301,6 +317,8 @@ function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): 
       display: formatPercentDisplay(document.data.policyPath.probability),
       changeDisplay: null,
       window: 'latest',
+      sessionDate: null,
+      previousSession: null,
       must: false,
       materiality: document.data.policyPath.materiality ?? null,
       visibility: document.data.policyPath.visibility ?? 'shown' as const

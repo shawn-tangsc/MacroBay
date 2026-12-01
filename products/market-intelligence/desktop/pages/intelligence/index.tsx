@@ -22,7 +22,7 @@ import { MarketAnalysisDashboardLayout } from './MarketAnalysisDashboardLayout'
 import { SelectedCalendarEventDrawer } from './SelectedCalendarEventDrawer'
 import { runSourceNowOnce, testSourceConnectionOnce, writeSourceEnabled } from '../../settings/intelligence-sources/sourceWrites'
 import type { SourceFilter } from '../../settings/intelligence-sources/SettingsSourceTree'
-import { readMarketCalendarMonth } from './readMarketCalendarMonth'
+import { readMonthOnce } from './monthReadOnce'
 import type { CalendarDrawerRequest } from './macroIndicatorDrawerModel'
 import { createCalendarCardReactionReader } from './calendarCardReaction'
 
@@ -176,7 +176,7 @@ function IntelligencePageBody(): React.ReactElement {
    * month of the provider's calendar on every render.
    */
   const readMarketMonth = useCallback(
-    (month: string, asOf: string) => readMarketCalendarMonth(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
+    (month: string, asOf: string) => readMonthOnce(marketCalendarClient, { month, locale: language === 'en-US' ? 'en' : 'zh', asOf }),
     [language]
   )
   // 图表竖线、曲线标注与抽屉**读同一次月查询**：整页（事件 + 来源状态）一起给，消费方各取所需。
@@ -190,7 +190,7 @@ function IntelligencePageBody(): React.ReactElement {
         两处都不挂这条提示。
       */}
       {!sample.state.active && activeView === 'dashboard' ? (
-        <DailyBriefingGeneratedBanner locale={language} text={text.dailyBriefingGeneratedBanner} />
+        <DailyBriefingGeneratedBanner locale={language} text={text.dailyBriefingGeneratedBanner} failure={text.dashboard.dailyBriefing.failureSentences} />
       ) : null}
       {/* 示例模式横幅只属于看板：门户是入口页，不该挂一条状态条。 */}
       {sample.state.active && activeView === 'dashboard' ? (
@@ -270,6 +270,10 @@ function IntelligencePageBody(): React.ReactElement {
           /* 舆情卡右边的入口卡 → 抽屉「内容处理」屏（菜单 7 项不变，同一条 openConfigDrawer 路）。 */
           onOpenProcessingSettings={() => openConfigDrawer({ menu: 'processing' })}
           openIndicatorDrawerRequest={calendarDrawerRequest}
+          /* 时钟卡上面的「近 30 天仓位变化期」走这一份月读：**必须在这里交给它**，
+             少这一行，卡里那条读口就是 undefined，环上的小方点与 ⓘ 清单永远为空
+             （2026-11-30 真机就是这样：库里有 12-18 的结构日，环上一个点都没有）。 */
+          readCalendarMonth={readMarketMonth}
           text={text.dashboard}
         />
         </MarketAnalysisDashboardLayout>

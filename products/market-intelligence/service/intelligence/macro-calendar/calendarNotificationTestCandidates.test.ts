@@ -6,7 +6,7 @@ import { calendarLandedTestCandidate, calendarUpcomingTestCandidate } from './ca
 const now = '2026-11-08T02:00:00.000Z'
 const settings: CalendarReminderSettings = { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true, leadMinutes: 60 }
 const event = (eventKey: string, scheduledAt: string, importance: 'high' | 'medium' | 'low' = 'high') =>
-  ({ eventKey, title: `事件 ${eventKey}`, scheduledAt, importance })
+  ({ eventKey, title: `事件 ${eventKey}`, scheduledAt, importance, instantKind: 'start' as const })
 
 describe('the test button’s upcoming sample', () => {
   it('uses a candidate inside the reminder lead, with the real remaining minutes', () => {

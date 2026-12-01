@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  analysisConclusionPushEligible,
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
+  isRunawayFirstSentence,
   buildAnalysisConclusionBody,
+  splitConclusionLines,
   cutAtSentenceEnd
 } from './analysisConclusionPush'
+// 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
+import { analysisConclusionDirectionPolicy } from '../../../desktop/pages/intelligence/analysisConclusionDirectionPolicy'
+import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
+import { productText } from '../../../desktop/shared/i18n/productText'
+import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
 /**
  * N12 判定层的三条判据（`02` 通知表）：**同向不推手机**、**配额上限**、**去重键不随 runId 变**。
@@ -21,51 +29,24 @@ const basePhone = {
 }
 
 describe('who gets woken up', () => {
-  it('does not push the phone when the analysis agrees with the signal', () => {
-    const decision = analysisConclusionPushesPhone({ ...basePhone, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'] })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true, reason: 'same-direction' })
-  })
-
-  it('pushes a threshold-triggered run that had no signal to compare against', () => {
-    // 消息面达门槛的运行没有信号方向：没有"同向"可谈，达门槛本身就是新信息 → 该推手机。
-    const decision = analysisConclusionPushesPhone({
-      signalDriven: false, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: true, centerOnly: false })
-  })
-
-  it('pushes a threshold run that could not take a side', () => {
-    // 用户 2026-11-09：达门槛的运行即使结论是 undecided/mixed 也照推——达门槛本身就是新信息。
-    for (const direction of ['undecided', 'mixed'] as const) {
-      expect(analysisConclusionPushesPhone({
-        signalDriven: false, conclusionDirection: direction, citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 0, module: 0 }
-      })).toMatchObject({ phone: true, centerOnly: false })
-    }
-  })
-
-  it('still keeps a no-signal run quiet when the quota is used up', () => {
-    expect(analysisConclusionPushesPhone({
-      signalDriven: false, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow'], sentToday: { byBucket: 1, module: 1 }
-    })).toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-  })
-
-  it('pushes the phone when the conclusion goes the other way', () => {
-    expect(analysisConclusionPushesPhone(basePhone)).toMatchObject({ phone: true, centerOnly: false })
-  })
-
-  it('pushes the phone when the conclusion cites something the signal did not carry', () => {
-    const decision = analysisConclusionPushesPhone({ ...basePhone, conclusionDirection: 'bearish', citedFactIds: ['mi-fact-flow', 'mi-fact-etf'] })
-    expect(decision).toMatchObject({ phone: true, centerOnly: false })
+  // 2026-12-01 用户口径：每一次发布都自动推手机。产品经理签字去掉了「同向只进中心」那一档；
+  // 剩下的收窄只有配额，且配额那条是防跑飞的闸，不是偏好。
+  it('pushes every threshold run to the phone, including one that agrees with the signal', () => {
+    // 同向（信号 bullish、结论也 bullish、没引用新事实）——旧写法在这里收窄到中心，手机不响。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 
   it('keeps the day and module caps: over the cap is centre only, never silence', () => {
-    // 同一触发键每天 1 条：第二条只进中心（不是不发）。
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 1, module: 1 } }))
+    // 同一个桶（原因码 + 事件组）每天 30 条（A6）：第 31 条起只进中心（不是不发）。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 30, module: 1 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
-    // 模块每天 4 条：第 5 条起只进中心。
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 0, module: 4 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 1 } }))
+      .toMatchObject({ phone: true })
+    // 模块每天 30 条：第 31 条起只进中心。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-module' })
-    expect(analysisConclusionPushesPhone({ ...basePhone, sentToday: { byBucket: 0, module: 3 } }))
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 29 } }))
       .toMatchObject({ phone: true })
   })
 })
@@ -76,72 +57,208 @@ describe('the dedupe key ignores the run id', () => {
     // 同一份证据重跑会得到新 runId；键里带它就等于给读者发两条同样的结论。
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).toBe('analysis:{triggerKey}:{cutoff}')
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).not.toContain('run')
-    expect(analysisConclusionPushPolicy.perBucketDailyLimit).toBe(1)
-    expect(analysisConclusionPushPolicy.moduleDailyLimit).toBe(4)
+    expect(analysisConclusionPushPolicy.perBucketDailyLimit).toBe(30)
+    // 4 → 30：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析（2026-12-01）。
+    expect(analysisConclusionPushPolicy.moduleDailyLimit).toBe(30)
   })
 })
 
 describe('the sentence', () => {
-  it('cuts at a sentence end, never in the middle of a sentence', () => {
-    const long = '比特币在消息后先跌后涨。资金面没有跟着恶化，说明抛压有限。后半句很长，长到必须被切掉。'
-    const cut = cutAtSentenceEnd(long, 20)
-    expect(cut.text).toBe('比特币在消息后先跌后涨。')
-    expect(cut.overLimit).toBe(true)
+  it('gives the whole conclusion, one sentence per line, with the direction on its own last line', () => {
+    // 2026-12-02 用户「发到手机上的还是不全啊」：他 05:53 收到的那条真结论（真库
+    // `mi-as-48898b73`，2026-12-01T21:53Z，218 字）。此前只推第一句，读者看不到后两句。
+    const realSummary = '这次没有新的宏观读数落地，压制来自紧缩定价与资金外流，方向偏空。最近的两场是 12 月 3 日 15:00 UTC 的 ISM 服务业活动（前值 53.8）和 12 月 9 日的政策声明，市场定价那次会议加息约 94%，截至 2026-12-01 21:37 UTC。24 小时内 BTC 涨 2.48%、ETH 涨 2.23%，同时 BTC 持仓减少 1.97%、资金费率 +0.01%，价格在涨而资金在撤，这波反弹没有新增买盘托底。'
+    expect(realSummary.length).toBe(218)
+    const sentences = splitConclusionLines(realSummary)
+    expect(sentences).toHaveLength(3)
+
+    const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'bearish' })
+    const lines = body.text.split('\n')
+    // 行数 = 句数 + 方向那一行；正文一句不少。
+    expect(lines).toHaveLength(sentences.length + 1)
+    expect(lines.slice(0, -1)).toEqual([...sentences])
+    expect(lines.at(-1)).toBe('【偏空】')
+    expect(body.overLimit).toBe(false)
+    // 全文都在：每一句的开头那一段字都要出现，不许只剩第一句。
+    expect(body.text).toContain('24 小时内 BTC 涨 2.48%')
+    expect(body.text).toContain('ISM 服务业活动')
   })
 
-  it('returns the whole sentence rather than half of it when no sentence end fits', () => {
-    const noEnd = '这句话没有任何句末标点所以只能整句返回而不会被截成半句'
-    const cut = cutAtSentenceEnd(noEnd, 10)
-    expect(cut.text).toBe(noEnd)
-    expect(cut.overLimit).toBe(true)
-  })
-
-  it('keeps the Chinese body within 40 characters and adds the evidence count only when pushing', () => {
-    const input = { summary: '抛压来自被动减仓，不是趋势反转。', reason: 'ETF 流出与价格同步，属于仓位调整；后面还有半句不该进来。', citedCount: 3 }
-    const pushed = buildAnalysisConclusionBody({ ...input, withContext: true })
-    expect(pushed.language).toBe('zh-CN')
-    expect(pushed.text.startsWith('抛压来自被动减仓，不是趋势反转。')).toBe(true)
-    expect(pushed.text).toContain('证据 3 条')
-    // 只取理由的半句：分号之后的内容不许进正文。
-    expect(pushed.text).not.toContain('后面还有半句')
-    expect(pushed.text.replace(' · 证据 3 条', '').length).toBeLessThanOrEqual(40)
-
-    const centerOnly = buildAnalysisConclusionBody({ ...input, withContext: false })
-    expect(centerOnly.text).not.toContain('证据')
-  })
-
-  it('keeps the English body within 90 characters', () => {
+  it('puts the English direction on its own last line too, but without brackets', () => {
+    // A5：一句一行对中英都成立；只有方括号按语言分支（A3 签署）。
     const body = buildAnalysisConclusionBody({
-      summary: 'The move is positioning, not a reversal. Flows and price fell together, which points to de-risking rather than a new trend.',
-      reason: 'Flows fell alongside price, so this is a position adjustment.',
-      citedCount: 2,
-      withContext: true
+      summary: 'The move is positioning, not a reversal. Flows and price fell together.',
+      direction: 'bearish'
     })
-    expect(body.language).toBe('en-US')
-    expect(body.text.replace(' · 2 evidence refs', '').length).toBeLessThanOrEqual(90)
+    expect(body.text).toBe('The move is positioning, not a reversal.\nFlows and price fell together.\nBearish')
+    expect(body.text).not.toContain('【')
+    expect(body.text).not.toContain('】')
+  })
+
+  it('wraps the direction word in 【】 on a line of its own, for all five directions', () => {
+    for (const [direction, wrapped] of [['bullish', '【偏多】'], ['bearish', '【偏空】'], ['range', '【震荡】'],
+      ['undecided', '【暂不判断】'], ['mixed', '【信号冲突】']] as const) {
+      const body = buildAnalysisConclusionBody({ summary: '这一段说的是事实与依据。', direction })
+      expect(body.text, direction).toBe(`这一段说的是事实与依据。\n${wrapped}`)
+    }
+  })
+
+  it('never turns "no call" or "conflicting" into 震荡', () => {
+    const undecided = buildAnalysisConclusionBody({ summary: '这次没有可用的方向证据。', direction: 'undecided' })
+    expect(undecided.text.endsWith('【暂不判断】')).toBe(true)
+    expect(undecided.text).not.toContain('震荡')
+    const mixed = buildAnalysisConclusionBody({ summary: '两条线互相矛盾。', direction: 'mixed' })
+    expect(mixed.text.endsWith('【信号冲突】')).toBe(true)
+    expect(mixed.text).not.toContain('震荡')
+  })
+
+  it('cuts only when the whole text passes the runaway bound (800 Chinese characters)', () => {
+    // 上限只防跑飞：整段 900 字才截，且截断后仍逐句成行。
+    const runaway = `${'这一段说的是事实与依据，读数都在快照里。'.repeat(50)}`
+    expect(runaway.length).toBeGreaterThan(800)
+    const body = buildAnalysisConclusionBody({ summary: runaway, direction: 'range' })
+    expect(body.overLimit).toBe(true)
+    expect(body.text.endsWith('\n【震荡】')).toBe(true)
+    expect(isRunawayFirstSentence(runaway)).toBe(true)
+    // 218 字那条远未到远界。
+    expect(isRunawayFirstSentence('短的一整段。')).toBe(false)
+  })
+
+  it('does not split at commas or semicolons — only at sentence ends', () => {
+    // 分号/逗号是句子内部，切开就成了半句话。
+    const one = '价格在涨，同时资金在撤；这波反弹没有新增买盘托底。'
+    expect(splitConclusionLines(one)).toEqual([one])
+    expect(splitConclusionLines('A 股涨了。B 股跌了！C 股没动？')).toEqual(['A 股涨了。', 'B 股跌了！', 'C 股没动？'])
+  })
+
+  it('keeps the reasoning that explains a conflicting tag when the text is long', () => {
+    // 产品经理 2026-12-02 给的反向夹具：真库 `mi-as-2744741e`（139 字，mixed）。前一句说「温和的负面
+    // 影响」、后一句说「两股力量相互抵消，方向暂时打平」——只推第一句时牌子看着自相矛盾。
+    // A5 给全文后矛盾消失；**截断回退必须红**（这条断言挡的就是「只取首句」复活）。
+    const realSummary = '营建支出 1.7% 远高于市场预期 0.4%，这条增长读数把 12 月 9 日加息 25 个基点的路径压得更实，对加密资产是温和的负面影响。但同一天 BTC 24 小时涨 3.6%，主要来自杠杆回补和空头爆仓；现货端 ETF 与稳定币仍在净流出，两股力量相互抵消，方向暂时打平。'
+    expect(realSummary.length).toBe(139)
+    const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'mixed' })
+    expect(body.text.split('\n')).toHaveLength(3) // 两句 + 方向那一行
+    expect(body.text).toContain('两股力量相互抵消')
+    expect(body.text.endsWith('【信号冲突】')).toBe(true)
   })
 })
 
-describe('an unreadable signal widens nothing', () => {
-  it('does not treat "no known signal facts" as new information', () => {
-    // 空数组会让每一条引用都像新事实 → 每次都能叫醒手机；读不出来必须按"没有新信息"算。
-    const decision = analysisConclusionPushesPhone({
-      signalDirection: 'bearish',
-      conclusionDirection: 'bearish',
-      citedFactIds: ['mi-fact-flow', 'mi-fact-price'],
-      sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true, reason: 'same-direction' })
+describe('a signal run whose direction cannot be read still pushes', () => {
+  // 旧写法里这两条是「没有新信息 → 只进中心」。去掉同向收窄之后，它们与任何达门槛的运行一样推手机：
+  // 「读不出信号方向」是**我们没读到**，不是「这条不值得告诉他」。
+  it('pushes a run whose signal direction could not be read', () => {
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
   })
 
-  it('keeps a signal run centre-only when its rule has no registered direction', () => {
-    // 信号唤起、但规则方向没登记：没有证据说"反了"，不叫醒（这是信号那一档的旧口径）。
-    const decision = analysisConclusionPushesPhone({
-      signalDriven: true,
-      conclusionDirection: 'bullish',
-      citedFactIds: ['mi-fact-flow'],
-      sentToday: { byBucket: 0, module: 0 }
-    })
-    expect(decision).toMatchObject({ phone: false, centerOnly: true })
+  it('pushes a signal run whose rule has no registered direction', () => {
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 0 } }))
+      .toMatchObject({ phone: true, centerOnly: false })
+  })
+})
+
+/**
+ * 防复发守卫：模块规则码**每一个都要被决定过**「推 / 不推」。
+ *
+ * 同一个坑埋过两次——补 `market-state-sharp-move` 那次注释写得很清楚，可后面三条规则落地时没人
+ * 回头看这里，于是分析照跑、账本正常、推送里永远没有，而且不报错。所以这条用例不列码，它**枚举
+ * 规则码表**：新加一条模块规则码却没决定推不推，这里就红。
+ */
+/**
+ * 非信号那一半的入口码（2026-12-01）：盘口与读者手动。它们以前**一张表都不在**，
+ * 于是盘口分析照跑、时间轴有帖子、手机永远不响，而且不报错——写错名字就等于把「纳入了」写成空话。
+ * 这张清单里的串必须是账本里**真实写入**的那些（`analysisSignificancePolicy` 与手动入口）。
+ *
+ * `restart-initial-compensated` / `restart-review-compensated` 已从这里删掉：写它们的补跑路径
+ * 在 `45d390647` 随条目触发一起删了，它们不再是"能发生的码"。
+ */
+const nonSignalEntryReasonCodes = [
+  'session-slot-asia', 'session-slot-europe', 'session-slot-us',
+  'manual-request'
+] as const
+
+/**
+ * 码表的两条底线（2026-12-01，产品经理 B′ 签署）：
+ * ① 生产已经不再写的码不许留在表里——留着它就是「有决定」的假象；
+ * ② 表里每个码都必须是渲染层认得的可解释码——写错一个字母，这条码就永远不命中，而且不报错。
+ */
+describe('the entry tables only name codes that can actually happen', () => {
+  it('keeps no code production stopped writing', () => {
+    for (const dead of ['severity-confirmed', 'medium-score-confirmed', 'market-reaction-confirmed']) {
+      expect(analysisConclusionPushPolicy.thresholdReasonCodes, dead).not.toContain(dead)
+      expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code), dead).not.toContain(dead)
+    }
+  })
+
+  it('names only codes the renderer can explain — for the codes that have to be reachable', () => {
+    // 只查「达门槛」那张：这些码必须在界面投影里也认得，否则时间轴说不出来源、推送也解析不到。
+    // 排除表里那两条补跑码本来就不给读者看，不进这条断言。
+    for (const code of analysisConclusionPushPolicy.thresholdReasonCodes) {
+      expect(explainableTriggerReasonCodes, code).toContain(code)
+    }
+  })
+})
+
+describe('every entry reason code has a push decision', () => {
+  it('leaves no non-signal entry code undecided', () => {
+    const decided = new Set([
+      ...analysisConclusionPushPolicy.thresholdReasonCodes,
+      ...analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)
+    ])
+    expect(nonSignalEntryReasonCodes.filter(code => !decided.has(code))).toEqual([])
+  })
+
+  it('narrows only the codes that are meant to be quiet', () => {
+    for (const code of ['session-slot-asia', 'session-slot-europe', 'session-slot-us'] as const) {
+      expect(analysisConclusionPushPolicy.thresholdReasonCodes).toContain(code)
+    }
+    for (const code of ['manual-request'] as const) {
+      expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)).toContain(code)
+    }
+  })
+
+  /**
+   * 删掉那两条补跑码之后，**历史行必须仍然是安静的**——这是删表项的前提，不是附带说明。
+   *
+   * 两条分支各钉一遍：
+   * ① 账本行还在（`triggerReasonOf` 读得到那个码）→ 正向白名单里没有它 → 不推；
+   * ② 账本行已经没了（老库/清理过）→ 回落到触发键，而补跑那批的键是 `macro.actual.first-confirmed`
+   *    与 `market-reaction.15m`，都不是 `signal.<模块>.<规则>` 形状 → 也不推。
+   *
+   * 谁把「不在排除表就推」写进判定，或者把补跑码加回 `thresholdReasonCodes`，这条就红。
+   */
+  it('keeps historical restart compensation rows out of the push after the entries are gone', () => {
+    const removed = [
+      { reasonCode: 'restart-initial-compensated', triggerKey: 'macro.actual.first-confirmed' },
+      { reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }
+    ] as const
+    for (const row of removed) {
+      expect(analysisConclusionPushPolicy.thresholdReasonCodes, row.reasonCode).not.toContain(row.reasonCode)
+      expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code), row.reasonCode).not.toContain(row.reasonCode)
+      // ① 账本行还在。
+      expect(analysisConclusionPushEligible({ triggerKey: row.triggerKey, reasonCode: row.reasonCode }), row.reasonCode).toBe(false)
+      // ② 账本行没了：只剩触发键。
+      expect(analysisConclusionPushEligible({ triggerKey: row.triggerKey }), row.triggerKey).toBe(false)
+    }
+  })
+})
+
+describe('every module trigger code has a push decision', () => {
+  it('leaves nothing undecided', () => {
+    const decided = new Set([
+      ...analysisConclusionPushPolicy.thresholdReasonCodes,
+      ...analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code)
+    ])
+    const undecided = signalAnalysisPolicy.queuedRuleReasonCodes
+      .map(entry => entry.code)
+      .filter(code => !decided.has(code))
+    expect(undecided).toEqual([])
+  })
+
+  it('makes every "do not push" entry say why, in its own words', () => {
+    for (const entry of analysisConclusionPushPolicy.excludedReasonCodes) {
+      expect(entry.reason.trim().length, `${entry.code} needs a reason`).toBeGreaterThan(8)
+    }
   })
 })

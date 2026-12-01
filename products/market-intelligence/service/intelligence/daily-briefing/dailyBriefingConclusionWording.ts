@@ -5,15 +5,23 @@
  * Kept apart from the validation flow so the rules can be read — and argued about — on their own.
  */
 
-export const maximumSummaryLength = 600
-export const maximumFieldLength = 300
-export const maximumListItemLength = 240
+/**
+ * 六块里的正文**不设字数上限**（用户 2026-11-30：截断比写长更糟）。这里只剩结构上限：
+ * 条数、证据条数，以及方向芯片那一句的 48 字（它是 chip，不是正文）。
+ */
 export const maximumEvidenceRefs = 8
+
+/**
+ * 日报正文只读这两条期限（用户 2026-11-30 定，闭集）。
+ *
+ * 理由：路径换档与 10Y−2Y 价差都要这两条；5Y 夹在中间会让「这次换档是哪一段在动」说不清。
+ * 3M、5Y、30Y 出现在正文里就是错——所以这是一个**闭集**，多一条即红（见用例）。
+ */
+export const briefYieldTerms = Object.freeze(['2Y', '10Y'] as const)
 export const maximumConditions = 3
 export const maximumCounterEvidence = 3
 export const maximumWatchItems = 4
 export const maximumListItems = 4
-export const maximumRationaleLength = 200
 /** A marker, not a paragraph: the reader sees it as a chip beside the direction tag. */
 export const maximumRegimeMarkerLength = 48
 

@@ -9,10 +9,5 @@
  * renderer bundle; `triggerStatusCopy.test.ts` asserts the two lists are identical.
  */
 export const oneOffTriggerReasons: ReadonlySet<string> = new Set([
-  'manual-request',
-  'severity-confirmed',
-  'medium-score-confirmed',
-  'market-reaction-confirmed',
-  'restart-initial-compensated',
-  'restart-review-compensated'
+  'manual-request'
 ])

@@ -451,7 +451,9 @@ describe('NewsSentimentFeature', () => {
       text.openItem.replace('{title}', 'SEC Approves Spot Ethereum ETF Options')
     )
     expect(drivers[1]?.getAttribute('aria-label')).toBe(
-      text.openItem.replace('{title}', 'Binance Will Delist XYZ Perpetual')
+      // 这条是规则判定的（`engine: 'rules'`）：可访问名要说全「规则判断，不会推送手机」，
+      // 因为角标放不下这半句，而整行 `aria-label` 覆盖行内文字。
+      text.openItemWithRules.replace('{title}', 'Binance Will Delist XYZ Perpetual')
     )
     for (const driver of drivers) {
       expect(driver.type).toBe('button')

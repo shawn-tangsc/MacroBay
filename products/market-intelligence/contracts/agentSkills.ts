@@ -15,6 +15,18 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/daily-brief-editor'
   },
   {
+    id: 'macro-event-analysis-skill-v1',
+    title: '宏观事件分析',
+    description: '按一场发布的实际值、预期与前值做条件式判断，写法与五段话术（用户 2026-11-27）。',
+    module: './agents/skills/macro-event-analysis'
+  },
+  {
+    id: 'news-sentiment-analysis-skill-v1',
+    title: '舆情事件分析',
+    description: '按一条已发布情报的强度与标的做条件式判断，写法与五段话术（用户 2026-11-27）。',
+    module: './agents/skills/news-sentiment-analysis'
+  },
+  {
     id: 'intelligence-ops-skill-v1',
     title: '情报运维',
     description: '先读后写、一次一改、凭据不经过模型。',

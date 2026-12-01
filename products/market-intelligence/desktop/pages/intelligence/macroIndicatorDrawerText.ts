@@ -1,3 +1,6 @@
+import { productText } from '../../shared/i18n/productText'
+import { minicalTextEn, minicalTextZh } from './macroIndicatorMinicalText'
+
 /**
  * The 关键指标 · 预期变化 drawer's copy.
  *
@@ -13,6 +16,8 @@ export const macroIndicatorDrawerText = {
     title: '关键指标 · 预期变化',
     open: '打开关键指标 · 预期变化',
     rateTitle: '利率数学期望',
+    /* 标题右侧那颗小箭头的读屏名（可见文字只有图标）。 */
+    marketLinkAria: '在 Polymarket 打开这一期的盘口',
     rateUnit: 'bp',
     rateNote: '纵轴＝加权期望（bp）· 零以上＝预期加息 / 零以下＝预期降息',
     rateUnreadable: '暂时读不到',
@@ -102,6 +107,8 @@ export const macroIndicatorDrawerText = {
       updatedAt: '更新于 {date}',
       beforeRelease: '（发布前）',
       expectedAllMissing: '本期暂无预期（盘未开）',
+    /* 预期数字可点时的读屏名（可见文字就是那个数字，链接不需要额外标记）。 */
+    marketLinkAria: '{name} 的盘口（{value}），在浏览器中打开',
       /* 还没读完 ≠ 没盘：这一档只在读数还在路上时用，读完就换成值或「暂无预期」。 */
       loading: '预期读取中',
       stateMarket: '有盘',
@@ -135,14 +142,8 @@ export const macroIndicatorDrawerText = {
     // 来源按**真实 provider** 显示：写死一个名字等于替数据编出处。
     /* 官方序列的品牌名；旧源即将删除、不赋品牌名，Narwhal 用日历那份既有文案。 */
     sourceFred: 'FRED',
-    minicalMonth: '{year} 年 {month} 月',
-    minicalTitle: '发布日历',
-    minicalLegend: { done: '已发布', todo: '待发布', today: '今天' },
-    minicalTools: { prev: '上一个月', next: '下一个月', back: '回到本月', refresh: '刷新市场日历', configure: '配置日历', refreshing: '正在刷新…', refreshed: '已刷新' },
-    minicalNoData: '暂无日程数据',
-    // 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。
-    minicalMore: '+{count}',
-    minicalMoreAria: '还有 {count} 条未显示',
+    // 月格那一组文案整块搬进 `macroIndicatorMinicalText`：这块每加一条就把本文件顶过体积门禁。
+    ...minicalTextZh,
     missingCurrentWhy: '去年同月（2025-10）的 CPI 从未发布，这一期的同比没有分母，所以本期没有这个数。',
     missingCurrentWhyAria: '为什么本期没有这个数',
     previousLabel: '上一期',
@@ -160,9 +161,11 @@ export const macroIndicatorDrawerText = {
       /* 自动跳到别的日子时必须说清：这是哪一天、为什么不是今天。 */
       notToday: '今天没有发布 · 下面是最近一个有发布的日子',
       sequence: '{name} · {index}/{total}',
-      /* 「经济指标」组内的第二层：一级/二级/三级用指标码分级，没有码的（讲话、源内身份行）是「未分级」。 */
+      intervalRows: { 'market.tax-loss-harvest': '税损收割季（10-01～12-31）', 'market.earnings-season': '财报季（约六周）', 'market.year-end-window-dressing': '年末 window dressing（12 月最后两周）' },      /* 「经济指标」组内的第二层：一级/二级/三级用指标码分级，没有码的（讲话、源内身份行）是「未分级」。 */
       restGroup: '其余 {count} 条',
       highEventGroup: '高重要性事件 · {count} 条',
+      expiryGroup: '期权到期 · {count} 条',
+      structureGroup: '市场结构日 · {count}',
       tierGroup: '{tier} · {count} 条',
       tiers: { '1': '一级指标', '2': '二级指标', '3': '三级指标', other: '未分级' },
       /* 两个 tab（界面设计 2026-11-16）：条数进标签，**0 也显示 `(0)`**——tab 条是框架，
@@ -259,6 +262,7 @@ export const macroIndicatorDrawerText = {
     title: 'Key indicators · expectations',
     open: 'Open key indicators · expectations',
     rateTitle: 'Rate expectation',
+    marketLinkAria: 'Open this market on Polymarket',
     rateUnit: 'bp',
     rateNote: 'Vertical axis = weighted expectation (bp) · above zero = a hike is priced, below = a cut',
     rateUnreadable: 'Not readable right now',
@@ -328,6 +332,7 @@ export const macroIndicatorDrawerText = {
       updatedAt: 'Updated {date}',
       beforeRelease: '(before release)',
       expectedAllMissing: 'No expectation for this period (market not open)',
+      marketLinkAria: '{name} market ({value}), opens in your browser',
       /* Not yet read ≠ no market: only while the read is in flight. */
       loading: 'Reading expectations',
       stateMarket: 'Market open',
@@ -357,13 +362,7 @@ export const macroIndicatorDrawerText = {
     // 来源按**真实 provider** 显示：写死一个名字等于替数据编出处。
     /* 官方序列的品牌名；旧源即将删除、不赋品牌名，Narwhal 用日历那份既有文案。 */
     sourceFred: 'FRED',
-    minicalMonth: '{month}/{year}',
-    minicalTitle: 'release calendar',
-    minicalLegend: { done: 'Published', todo: 'Scheduled', today: 'Today' },
-    minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed' },
-    minicalNoData: 'No calendar data yet',
-    minicalMore: '+{count}',
-    minicalMoreAria: '{count} more not shown',
+    ...minicalTextEn,
     missingCurrentWhy: 'October 2025 CPI was never published, so this period has no year-over-year denominator.',
     missingCurrentWhyAria: 'Why this period has no value',
     previousLabel: 'Previous',
@@ -377,8 +376,11 @@ export const macroIndicatorDrawerText = {
       none: 'No events that move rate expectations today',
       notToday: 'Nothing released today · showing the most recent day with a release',
       sequence: '{name} · {index}/{total}',
+      intervalRows: { 'market.tax-loss-harvest': 'Tax-loss harvesting season (Oct 1 – Dec 31)', 'market.earnings-season': 'Earnings season (~6 weeks)', 'market.year-end-window-dressing': 'Year-end window dressing (last two weeks of December)' },
       restGroup: '{count} more',
       highEventGroup: 'High-importance events · {count}',
+      expiryGroup: 'Options expiry · {count}',
+      structureGroup: 'Market structure · {count}',
       tierGroup: '{tier} · {count} events',
       tiers: { '1': 'Tier 1', '2': 'Tier 2', '3': 'Tier 3', other: 'Untiered' },
       tabStandard: 'Standard ({count})',
@@ -454,5 +456,25 @@ export const macroIndicatorDrawerText = {
     closeHint: 'Close'
   }
 } as const
+
+/**
+ * 「休市标记已关闭」与「休市表这次读不到」那两句、各带一个 ⓘ 原委：**句子只有一个来源**——
+ * 产品文案表的 `pages.intelligence.portal.calendar.holiday` 那几对键
+ * （看板那张卡与当日列表的按天标记读同一批键，改一句不会只改一半）。
+ *
+ * 这里只做「取哪几个键」的映射，不放句子；渲染侧把它交给 `helpTrigger`。
+ * 为什么要有这一层：`.tsx` 里出现 `*Note` 结尾的标识符会被正文门禁拦（说明句只许进 ⓘ），
+ * 所以在 `.ts` 里取好、`.tsx` 只传值——与 `mappingRulesCopy.ts` 同一个做法。
+ *
+ * `unreadable` 是**视图级**那一句（整年表没拉到时月格一个词都不铺，改由它在标题行交代，
+ * 判据 3 / 13）；它与按天标记里同一句话同源，不另写措辞。
+ */
+export function holidayMarkersCopy(locale: 'zh-CN' | 'en-US'): Readonly<{
+  off: string; help: string; unreadable: string; unreadableHelp: string
+}> {
+  const { markersOff, markersOffNote, unreadable, note } =
+    productText[locale].pages.intelligence.portal.calendar.holiday
+  return { off: markersOff, help: markersOffNote, unreadable, unreadableHelp: note.unreadable }
+}
 
 export type MacroIndicatorDrawerText = typeof macroIndicatorDrawerText['zh-CN'] | typeof macroIndicatorDrawerText['en-US']

@@ -63,3 +63,28 @@ export function calendarNumericUnitHintForMetricKey(metricKey: string | null | u
   const row = marketCalendarCodeTable[code]
   return row === undefined ? undefined : calendarNumericUnitByMeasure[row.measure]
 }
+/**
+ * **同一指标同一行只许一种写法**（Chief 2026-11-28）：按该指标登记的单位把展示串补齐。
+ *
+ * 真因不是「显示层多打了一个 %」，而是同一行里两个源各写各的：一个源给裸数 `61.9`、另一个给
+ * `61.9%`，字段级合并后同一行两种写法，于是「预期差不可比」。
+ *
+ * 三条边界：
+ * - **方向由登记的单位决定**，不看值像不像百分数（参与率是百分数、ISM 指数不是，按值猜必错）；
+ * - **读不到登记就不归一**：宁可让读者看到「不可比」，也不硬补一个 `%`——那是编数；
+ * - **只补后缀、不改数值**：`61.9` → `61.9%`，数值一位不动。
+ *
+ * 今天能从量纲推出来的只有「率＝百分比」这一档（`calendarNumericUnitByMeasure`），其余档位
+ * 不猜：水平/计数/金额的尺度取决于序列报法，码表里没有这个字段。
+ */
+export function normalizeDisplayValueForMetricKey(
+  metricKey: string | null | undefined,
+  display: string
+): string {
+  const unit = calendarNumericUnitHintForMetricKey(metricKey)
+  if (unit !== 'percent') return display
+  const text = display.trim()
+  if (text === '' || text.endsWith('%')) return display
+  // 只补「一个纯数字」的后缀：`n/a`、`—`、`+165K` 不碰——那不是缺百分号，是另一种写法。
+  return /^[+-]?\d+(?:\.\d+)?$/.test(text) ? `${text}%` : display
+}

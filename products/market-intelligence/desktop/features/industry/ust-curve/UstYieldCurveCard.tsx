@@ -8,15 +8,15 @@ import { LoadingState } from '@platform/ui/components/loading'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { helpTrigger } from '@platform/ui/components/popover'
 import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewText'
-import { formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 
 import type { MacroRatesSnapshotView } from '../../../../contracts/macro/macroRatesSnapshotContracts'
 import { UstCurveChart } from './UstCurveChart'
 import {
   buildUstCurve, buildUstRows, ustChangeWindows, ustCurveRanges, ustHasAnyReading, ustHasCurveLines,
-  ustObservationDates, ustTenors,
-  type UstChangeWindow, type UstCurveBaseline, type UstCurveMode, type UstCurveRange, type UstRow
+  ustTenors,
+  type UstChangeWindow, type UstCurveMode, type UstCurveRange, type UstRow, type UstRowId
 } from './ustCurveModel'
+import { ustRowLinks, type UstRowLink } from './ustRowLinks'
 import './ustYieldCurve.css'
 
 const KEY = 'pages.intelligence.portal.dashboard.ustCurve'
@@ -36,19 +36,19 @@ export type UstYieldCurveCardProps = Readonly<{
   /** FRED 利率源被读者关掉：整卡说「没启用」，不是「读不到」。 */
   sourceDisabled?: boolean
   resolveText: (key: string) => string
-  /** 读者时区（页脚「时区」那一项）；短名交给平台的格式器，卡片不自己拼 `GMT+8`。 */
-  timeZone: string
-  locale?: string
   /** 契约承认的序列；默认取公开契约那一份。用例用它钉「未接入」与「暂时读不到」的区别。 */
   admittedSeriesIds?: readonly string[]
   /** 重读同一份快照。`error` 与 `disabled` 两个整块状态都要求动作，所以这里是必填而不是可选。 */
   onRefresh: () => void
   /** 去启用 FRED 利率源；同上，`disabled.target-disabled` 要求动作。 */
   onEnableSource: () => void
+  /** 九行行名各自打开哪一页；默认取 `ustRowLinks`。用例注入一张缺项的表验「退化成纯文字」。 */
+  rowLinks?: Readonly<Record<UstRowId, UstRowLink>>
 }>
 
 export function UstYieldCurveCard({
-  snapshot, state, sourceDisabled = false, resolveText, timeZone, locale = 'zh-CN', admittedSeriesIds, onRefresh, onEnableSource
+  snapshot, state, sourceDisabled = false, resolveText, admittedSeriesIds, onRefresh, onEnableSource,
+  rowLinks = ustRowLinks
 }: UstYieldCurveCardProps): ReactElement {
   const [range, setRange] = useState<UstCurveRange>('3m')
   // 默认看「起点归一」（用户 2026-11-24）：进来先看五条线相对窗口起点怎么走，收益率仍可切换。
@@ -102,7 +102,7 @@ export function UstYieldCurveCard({
 
   return section([
     <div className="mi-ust__table-col" key="table">
-      <UstTable rows={rows} copy={copy} />
+      <UstTable rows={rows} copy={copy} links={rowLinks} />
     </div>,
     <div className="mi-ust__chart-col" key="chart">
       <div className="mi-ust__chart-tools">
@@ -146,12 +146,15 @@ export function UstYieldCurveCard({
             fullDay: (period) => period,
             tenor: (id) => copy(`rows.${id}`)
           }} />}
-    </div>,
-    <UstFooter key="foot" rows={rows} mode={mode} curve={curve} copy={copy} zone={formatShellTimeZoneLabel(timeZone, locale)} />
+    </div>
   ])
 }
 
-function UstTable({ rows, copy }: Readonly<{ rows: readonly UstRow[]; copy: (key: string) => string }>): ReactElement {
+function UstTable({ rows, copy, links }: Readonly<{
+  rows: readonly UstRow[]
+  copy: (key: string) => string
+  links: Readonly<Record<UstRowId, UstRowLink>>
+}>): ReactElement {
   // 行内不再写「截至 …」（用户 2026-11-24：那行小字把别的内容挤掉，新鲜度在卡片底部那行说就够了）。
   return <table className="mi-ust__table" aria-label={copy('tableAria')}>
     <colgroup>
@@ -170,7 +173,7 @@ function UstTable({ rows, copy }: Readonly<{ rows: readonly UstRow[]; copy: (key
     <tbody>
       {rows.map((row) => <tr key={row.id} {...(row.block ? { 'data-block': 'true' } : {})}>
         <th scope="row">
-          {copy(row.labelKey)}
+          <UstRowName row={row} name={copy(row.labelKey)} copy={copy} links={links} />
         </th>
         {row.availability.state === 'values'
           ? <>
@@ -192,6 +195,32 @@ function UstTable({ rows, copy }: Readonly<{ rows: readonly UstRow[]; copy: (key
   </table>
 }
 
+/**
+ * 行名。九行**全部**可点，包括「未接入」和「暂时读不到」那两行——点开是去外面看行情，与本地这次
+ * 有没有读到数无关，所以这里不看 `availability`，也不加 `aria-disabled`、不变色、不挂「不可用」样式。
+ *
+ * 锚点只包名字文字，不外扩到整格/整行：整行可点会让「这一格是链接」和「这一行是控件」混在一起。
+ */
+function UstRowName({ row, name, copy, links }: Readonly<{
+  row: UstRow
+  name: string
+  copy: (key: string) => string
+  links: Readonly<Record<UstRowId, UstRowLink>>
+}>): ReactElement {
+  // 表项在类型上一定存在（`Record<UstRowId, …>` 由编译器兜住九行一个不少）。真拿到空值时名字退成
+  // 纯文字：不猜 URL、不退回搜索页——那种链接点过去一定不是读者要找的那条数。
+  const link: UstRowLink | undefined = links[row.id]
+  if (link === undefined) return <>{name}</>
+  return <a
+    className="mi-ust__row-link"
+    href={link.url}
+    // 外链走法沿用全仓先例：`_blank` 让点击成为一次「开新窗口」请求，主窗 handler 一律 deny 并交给宿主
+    // openExternal；这里不 window.open、也不在本窗口跳转（会把应用本身导航走）。`noreferrer` 已隐含 noopener。
+    target="_blank"
+    rel="noreferrer"
+    aria-label={copy('rowLinkAria').replace('{tenor}', name).replace('{venue}', copy(link.venueLabelKey))}>{name}</a>
+}
+
 function ChangeCell({ bp, copy }: Readonly<{ bp: number | null; copy: (key: string) => string }>): ReactElement {
   if (bp === null) {
     // 窗口不够：这是「还没有这么久的历史」，不是 0；原因进可访问名，格内只留破折号。
@@ -207,31 +236,6 @@ function GapCells({ gap, copy }: Readonly<{ gap: Readonly<{ kind: 'leg-missing';
   return <>{[0, 1, 2, 3, 4].map((index) => (
     <td key={`gap-${index}`} data-unavailable="true" aria-label={reason} title={reason}>{copy('dash')}</td>
   ))}</>
-}
-
-function UstFooter({ rows, mode, curve, copy, zone }: Readonly<{
-  rows: readonly UstRow[]
-  mode: UstCurveMode
-  curve: Readonly<{ baseline?: UstCurveBaseline }>
-  copy: (key: string) => string
-  zone: string
-}>): ReactElement {
-  const dates = ustObservationDates(rows)
-  const observed = dates.length > 1
-    ? copy('templates.footRange').replace('{from}', dates[0] ?? '').replace('{to}', (dates.at(-1) ?? '').slice(5))
-    : copy('templates.footObserved').replace('{date}', dates[0] ?? '')
-  const parts = [observed, copy('footLag'), copy('footSource'), copy('templates.footZone').replace('{zone}', zone)]
-  if (mode === 'normalized' && curve.baseline !== undefined) {
-    // 页脚只有一格：共同基准就写那一天；拿不出共同日才说「各线自首个观测日」。
-    parts.push(curve.baseline.kind === 'common'
-      ? copy('templates.footBase').replace('{date}', curve.baseline.period)
-      : copy('templates.footBasePerLine'))
-  }
-  return <p className="mi-ust__foot">
-    {parts.map((part, index) => <span key={`${part}-${index}`}>
-      {index === 0 ? null : <i>{copy('templates.separator')}</i>}{part}
-    </span>)}
-  </p>
 }
 
 /** 收益率：两位小数 + `%`，模板在文案表里。 */

@@ -59,6 +59,52 @@ describe('源内身份 → 标准码：原地转正，不新增行', () => {
     expect(rows[0]!.identity_kind).toBe('code')
   })
 
+  /**
+   * **正身已经在那一行上**（Chief 2026-11-28，真库复现）：同一身份已经有 code 行时，
+   * 盲转正会撞唯一索引 → 整行作废、值也丢，而且每个采集周期再撞一次（五天 222 次）。
+   * 撞身份时不转正、也不抛：让 upsert 照标准码合并进那一行；只剩源身份的那条**不就地删**。
+   */
+  it('目标身份已有 code 行：不转正、不抛，值合并进那一行', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    // 正身：已有一条 code 行（另一个源内 id），带值。
+    write(database, [row({ metricKey: 'US.ADP.SA.CHANGE', identityKind: 'code' as const,
+      sourceEventId: 'code-1', actual: '3.7' })])
+    // 同一场发布先以源内身份落了另一行。
+    write(database, [row({ metricKey: 'r-local', sourceEventId: 'src-1', actual: '3.6' })])
+    // 映射补上了：这一条源内身份要转正，可目标身份已被 code 行占着。
+    const counts = write(database, [row({ metricKey: 'US.ADP.SA.CHANGE', identityKind: 'code' as const,
+      sourceEventId: 'src-1', actual: '3.6' })])
+    expect(counts.failed).toBe(0)
+    expect(counts.firstErrorCode).toBeUndefined()
+    const rows = database.prepare('select metric_key, identity_kind, values_json from mi_calendar_events order by identity_kind')
+      .all() as Array<{ metric_key: string; identity_kind: string; values_json: string }>
+    // 不新增重复行：一行 code（拿到值）、一行仍是源内身份（不就地删）。
+    expect(rows).toHaveLength(2)
+    const codeRow = rows.find((entry) => entry.identity_kind === 'code')!
+    expect(JSON.parse(codeRow.values_json).actual).toBe('3.6')
+    expect(rows.some((entry) => entry.metric_key === 'r-local')).toBe(true)
+  })
+
+  /**
+   * 同一个源内 id 撑着好几条源身份行（历史残留）：盲 UPDATE 会把这几个**一起**推到同一身份，
+   * 撞的是它们彼此——这一步不看有没有 code 行也要挡（副本实测最后就剩这一行在撞）。
+   */
+  it('同一源内 id 有多条源身份行：不批量转正，值仍合并进正身', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    write(database, [row({ metricKey: 'r-local', sourceEventId: 'dup-1', actual: '3.6' })])
+    write(database, [row({ metricKey: 'US.ADP.SA.CHANGE', sourceEventId: 'dup-1' })])
+    const counts = write(database, [row({ metricKey: 'US.ADP.SA.CHANGE', identityKind: 'code' as const,
+      sourceEventId: 'dup-1', actual: '3.8' })])
+    expect(counts.failed).toBe(0)
+    const codeRows = database.prepare(`select values_json from mi_calendar_events
+      where metric_key = 'US.ADP.SA.CHANGE'`).all() as Array<{ values_json: string }>
+    // 只有一条正身，而且拿到了这次的值。
+    expect(codeRows).toHaveLength(1)
+    expect(JSON.parse(codeRows[0]!.values_json).actual).toBe('3.8')
+  })
+
   it('源内身份的行照常写进表（不被当成未知码退回工作清单），并带上源原文名', () => {
     const database = new DatabaseSync(':memory:')
     ensureCalendarStandardTables(database)

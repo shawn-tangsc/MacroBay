@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
+import { isMarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { createStandardMonthPageReader } from './marketCalendarStandardMonthPage'
 import { ensureCalendarStandardTables, upsertCalendarStandardRow, type CalendarStandardRow }
   from './marketCalendarStandardTable'
@@ -112,5 +113,217 @@ describe('空月要说清「早于数据起点」', () => {
     const page = reader(database).queryMonth({ month: '2026-10', locale: 'zh', asOf: '2026-11-14T00:00:00.000Z' }) as { dataStartDate?: string | null }
     // 起点取最早那天，不取「这次查的月」——否则往前翻永远不算早于起点。
     expect(page.dataStartDate).toBe('2026-11-05')
+  })
+})
+
+describe('按天标记接进月页（R47 §5.2）', () => {
+  const asOf = '2026-11-14T00:00:00.000Z'
+  const note = { day: '2026-11-26', closed: { exchange: 'XNYS' as const, dayType: 'full' },
+    holiday: { scope: 'USA' as const, name: 'Thanksgiving Day', key: 'thanksgiving_day' } }
+  const page = (dayNotes: Parameters<typeof createStandardMonthPageReader>[0]['dayNotes']) =>
+    createStandardMonthPageReader({ database: seeded(1), resolveTitle: () => 'T', sourceOf: () => 'Narwhal',
+      ...(dayNotes === undefined ? {} : { dayNotes }) }).queryMonth({ month: '2026-11', locale: 'zh', asOf })
+
+  it('carries the markers and the three-state verdict without touching events', () => {
+    const healthy = page(() => ({ state: 'available', notes: [note] }))
+    if (healthy.state !== 'available') throw new Error('unavailable')
+    expect(healthy.dayNotesState).toBe('available')
+    expect(healthy.dayNotes).toEqual([note])
+    // 标记不是事件行：事件数不变。
+    expect(healthy.events).toHaveLength(1)
+  })
+
+  it('keeps "unreadable" and "source disabled" free of markers, and the page still readable', () => {
+    for (const state of ['unavailable', 'disabled'] as const) {
+      const result = page(() => ({ state, notes: [] }))
+      if (result.state !== 'available') throw new Error('unavailable')
+      expect(result.dayNotesState).toBe(state)
+      expect(result.dayNotes).toBeUndefined()
+      expect(result.events).toHaveLength(1)
+    }
+  })
+
+  it('leaves both fields absent when the read path cannot supply them — no fake "today is open"', () => {
+    const result = page(undefined)
+    if (result.state !== 'available') throw new Error('unavailable')
+    expect(result.dayNotesState).toBeUndefined()
+    expect(result.dayNotes).toBeUndefined()
+  })
+})
+
+describe('期权到期规模接进月页（R46 §6）', () => {
+  const asOf = '2026-11-14T00:00:00.000Z'
+  const expiryRow: CalendarStandardRow = {
+    ...base, countryCode: 'GLB', metricKey: 'evt.options-expiry', periodKey: '2026-11-27',
+    scheduledDate: '2026-11-27', scheduledAt: '2026-11-27T08:00:00.000Z', timePrecision: 'minute',
+    status: 'scheduled', valuesJson: '{}', valueState: 'missing', importance: undefined,
+    sourceProviderId: 'deribit-options', sourceEventId: 'deribit:options-expiry:2026-11-27',
+    parserVersion: 'deribit-expiry-rule-v1'
+  }
+  const entry = { day: '2026-11-27', state: 'available' as const, snapshotAt: asOf,
+    btc: { notionalUsd: 6_000_000, callShare: 0.4, putShare: 0.6 },
+    eth: { notionalUsd: 500_000, callShare: 0.2, putShare: 0.8 }, totalNotionalUsd: 6_500_000 }
+
+  const query = (rows: readonly CalendarStandardRow[], optionsExpiry?: (days: readonly string[]) => readonly typeof entry[]) => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    for (const row of rows) upsertCalendarStandardRow(database, row)
+    const asked: string[][] = []
+    const page = createStandardMonthPageReader({
+      database, resolveTitle: (row) => row.sourceLabel ?? 'T:'.concat(row.metricKey), sourceOf: () => 'Narwhal' as const,
+      ...(optionsExpiry === undefined ? {} : {
+        optionsExpiry: (days) => { asked.push([...days]); return optionsExpiry(days) }
+      })
+    }).queryMonth({ month: '2026-11', locale: 'zh', asOf })
+    return { page, asked, database }
+  }
+
+  it('asks only about the expiry days it found, and carries the numbers', () => {
+    const { page, asked } = query([expiryRow], () => [entry])
+    if (page.state !== 'available') throw new Error('unavailable')
+    expect(asked).toEqual([['2026-11-27']])
+    expect(page.optionsExpiry).toEqual([entry])
+    // 事件行照旧在：数字与事件是两条链。
+    expect(page.events.map((row) => row.eventNameKey)).toContain('evt.options-expiry')
+  })
+
+  it('leaves the field absent when this month has no expiry event, and does not invent entries', () => {
+    const { page, asked } = query([base], () => [entry])
+    if (page.state !== 'available') throw new Error('unavailable')
+    expect(asked).toEqual([])
+    expect(page.optionsExpiry).toBeUndefined()
+  })
+})
+
+/**
+ * 渲染口那条读口按观测重建页：到期这一族只落标准表，所以 `events` 里没有它。组合层要用
+ * 「整月里属于这一族的事件」把它并回来——**不能拿月页的事件列表去挑**：月页按 100 条分页，
+ * 密月里这一族根本不在第一页（真库 2026-11：整月 1163 行，到期那行排在第 1074 位）。
+ */
+describe('期权到期这一族：整月读齐，不看分页（2026-11-27 真机）', () => {
+  const asOf = '2026-11-26T06:00:00.000Z'
+  const expiryRow: CalendarStandardRow = {
+    ...base, countryCode: 'GLB', metricKey: 'evt.options-expiry', periodKey: '2026-11-27',
+    scheduledDate: '2026-11-27', scheduledAt: '2026-11-27T08:00:00.000Z', timePrecision: 'minute',
+    status: 'scheduled', valuesJson: '{}', valueState: 'missing', importance: 'high',
+    sourceProviderId: 'deribit-options', sourceEventId: 'deribit:options-expiry:2026-11-27',
+    observedAt: '2026-11-26T00:27:42.685Z', firstSeenAt: '2026-11-26T00:27:42.685Z',
+    parserVersion: 'deribit-expiry-rule-v1'
+  }
+  /** 150 行普通发布（占满第一页还多）+ 一行到期：到期那行按日期排在第 151 位。 */
+  const dense = (): DatabaseSync => {
+    const database = seeded(150)
+    upsertCalendarStandardRow(database, expiryRow)
+    return database
+  }
+
+  it('finds the expiry event even though it is not on the first page', () => {
+    const reading = reader(dense())
+    const first = reading.queryMonth({ month: '2026-11', locale: 'zh', asOf })
+    if (first.state !== 'available') throw new Error('unavailable')
+    // 月页第一页里确实没有它——这正是「在月页 events 上挑」会漏掉的原因。
+    expect(first.events).toHaveLength(100)
+    expect(first.events.some((event) => event.eventNameKey === 'evt.options-expiry')).toBe(false)
+    const family = reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })
+    expect(family).toHaveLength(1)
+    expect(family.map((event) => event.scheduledAt)).toEqual(['2026-11-27T08:00:00.000Z'])
+    expect(family.map((event) => event.sourceFeedId)).toEqual(['deribit-options'])
+    // 逐页读到的那一份里确实没有它——否则这条用例证明不了「不能靠月页挑」。
+    expect(first.events.some((event) => event.eventKey === family[0]!.eventKey)).toBe(false)
+  })
+
+  it('returns only that family, and nothing later than the snapshot it is asked for', () => {
+    const reading = reader(dense())
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })).toHaveLength(1)
+    // 别的指标不是这一族：一条都不许混进来。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf })
+      .every((event) => event.eventNameKey === 'evt.options-expiry')).toBe(true)
+    // 快照早于这一行的观测时刻 → 不许把「还没看到的」当已看到。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-11', locale: 'zh', asOf: '2026-11-26T00:00:00.000Z' })).toEqual([])
+    // 别的月份没有这一族。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-12', locale: 'zh', asOf })).toEqual([])
+    // 形状不合法的入参不读库：给它空数组，不是「这个月没有到期」的结论。
+    expect(reading.queryOptionsExpiryEvents({ month: '2026-13', locale: 'zh', asOf })).toEqual([])
+  })
+})
+
+/**
+ * **晚于请求快照才被观测到的行不许进页**（2026-11-30 真机）。
+ *
+ * 出口契约写着 `sourceObservedAt <= query.asOf`（`asOfVisibility`），而月页原来只按月切行：
+ * 采集器每分钟都写，于是「请求那一秒之后才被观测到」的行混进页里，`isMarketCalendarPage`
+ * 判整页非法 → 回落旧源 → 月格没有结构日左缘、卡片「暂时读不到」。
+ * 真库复现：同一个 asOf 早于最新写入时，11 月有 81 行晚于 asOf。
+ */
+describe('出口契约：晚于 asOf 才被观测到的行不许进页', () => {
+  const row = (metricKey: string, sourceEventId: string, observedAt: string) => ({ ...base, metricKey, sourceEventId,
+    observedAt, firstSeenAt: observedAt })
+
+  it('请求快照早于最后一次写入 → 那一行被排掉，整页仍合法', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, row('US.BEFORE.SA.MOM', 'r-before', '2026-11-14T06:00:00.000Z'))
+    upsertCalendarStandardRow(database, row('US.AFTER.SA.MOM', 'r-after', '2026-11-14T09:00:00.000Z'))
+    const query = { month: '2026-11', locale: 'zh' as const, asOf: '2026-11-14T08:00:00.000Z' }
+    const page = reader(database).queryMonth(query)
+    expect(page.state).toBe('available')
+    // 整页过出口校验：这一条以前不满足，整月因此被判非法、回落旧源。
+    expect(isMarketCalendarPage(page, query)).toBe(true)
+    expect(page.state === 'available' ? page.events.map((event) => event.title) : []).toHaveLength(1)
+  })
+
+  it('观测时刻正好等于快照的行仍然进页（边界不能过紧）', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, row('US.EXACT.SA.MOM', 'r-exact', '2026-11-14T08:00:00.000Z'))
+    const query = { month: '2026-11', locale: 'zh' as const, asOf: '2026-11-14T08:00:00.000Z' }
+    const page = reader(database).queryMonth(query)
+    expect(page.state).toBe('available')
+    expect(page.state === 'available' ? page.events : []).toHaveLength(1)
+    expect(isMarketCalendarPage(page, query)).toBe(true)
+  })
+})
+
+/**
+ * **读者自己填的数必须从月页读得回来**（用户 2026-12-01「市场预期我编辑了不能改」）。
+ *
+ * 真机复现：覆盖文件里已经有 `US|US.ISM_MANUFACTURING_PRICES.SA.LEVEL|2026-11 → 75.2`，
+ * 而详情行的「市场预期」还是源值 750.0。写入口一直是对的——缺的是读这一侧：月页改读标准表后，
+ * 没人把覆盖层贴回去，于是「保存了也没变」。
+ */
+describe('读者自己填的数：月页要把覆盖层贴回去', () => {
+  const withOverride = (override: { consensus?: { displayValue: string } } | undefined) => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, { ...base,
+      metricKey: 'US.ISM_MANUFACTURING_PRICES.SA.LEVEL', sourceEventId: 'ism-1',
+      valuesJson: '{"consensus":"750.0","previous":"75.2"}' })
+    return createStandardMonthPageReader({
+      database,
+      resolveTitle: () => 'ISM 制造业物价',
+      sourceOf: () => '0xRouter' as const,
+      ...(override === undefined ? {} : {
+        readManualValue: () => ({ ...override, updatedAt: '2026-12-01T10:00:32.223Z' })
+      })
+    })
+  }
+
+  it('覆盖值替换源值，并在 valueSources 里标成人工', () => {
+    const page = withOverride({ consensus: { displayValue: '75.2' } })
+      .queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-12-01T18:00:00.000Z' })
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((row) => row.consensus !== null)!
+    expect(event.consensus?.displayValue).toBe('75.2')
+    // 行尾那颗「· 人工」靠它：读者要知道这个数是自己填的，不是来源公布的。
+    expect(event.valueSources?.consensus).toBe('manual')
+  })
+
+  it('没有覆盖时照旧是源值，不标人工', () => {
+    const page = withOverride(undefined)
+      .queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-12-01T18:00:00.000Z' })
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((row) => row.consensus !== null)!
+    expect(event.consensus?.displayValue).toBe('750.0')
+    expect(event.valueSources).toBeUndefined()
   })
 })

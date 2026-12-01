@@ -1,4 +1,4 @@
-import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
+import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type {
   EditionPosterRow,
   NotificationSubmitOutcome,
@@ -46,6 +46,12 @@ export type DailyBriefingNotice =
     deliver?: boolean
     timeLabel?: string
     lede?: string
+    /**
+     * 这一版页头那句「今天开不开市」（schema 18）：休市 / 半日市 / 延后开市，普通日子**不带**
+     * （字段缺席＝今天没有特殊安排，不印空行）。推送正文与海报、复制文本共用同一个字段和同一个
+     * 拼句函数（`briefingSessionLine`），这里只透传版次自己的值。
+     */
+    session?: DailyBriefingDocument['session']
     /**
      * 这一版的海报（内容 hash）。**与正文同一次版次读取产生**：出图先落盘、再提交这条通知，
      * 所以推送只按记录里的 hash 取图，不会出现「正文旧、海报新」。出图失败/超时就不带。
@@ -216,7 +222,8 @@ export function buildBriefingNoticeRequest(
         date: notice.date,
         time: notice.timeLabel ?? '',
         locale: notice.locale === 'en-US' ? 'en-US' : 'zh-CN',
-        ...(notice.lede === undefined ? {} : { lede: notice.lede })
+        ...(notice.lede === undefined ? {} : { lede: notice.lede }),
+        ...(notice.session === undefined ? {} : { session: notice.session })
       }),
       ...(notice.deliver === false ? { deliver: false } : {}),
       dedupeVars: { builder: 'template', vars: { date: notice.date, periodId: notice.periodId, locale: notice.locale } },

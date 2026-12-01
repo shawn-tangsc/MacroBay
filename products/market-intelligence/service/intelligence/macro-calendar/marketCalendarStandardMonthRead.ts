@@ -4,6 +4,7 @@ import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalen
 
 import { calendarStandardTablePolicy, type CalendarIdentityKind, type CalendarReleaseStatus }
   from './marketCalendarStandardTable'
+import { readValueSourceProviders } from './0xrouter-calendar/marketCalendarStandardProjection'
 
 /**
  * **读取侧的唯一入口**：一个月的日历行，从标准表读。
@@ -53,6 +54,11 @@ export type StandardMonthRow = Readonly<{
    */
   seriesId?: string
   sourceProviderId: string
+  /**
+   * 这一行的值被**哪些来源写过值**（append-only 并集）。标记按集合判，与市场观测投影同一处实现
+   * （`coverageForValueSources`）——两条路径各写一次，就是标记随采集顺序翻转的成因。
+   */
+  valueSourceProviders: readonly string[]
   sourceEventId: string
   observedAt: string
   /** 值：键是 `actual` / `previous` / `consensus`；空对象＝没有值。 */
@@ -77,6 +83,16 @@ const monthBounds = (month: string): Readonly<{ start: string; endExclusive: str
 export function readStandardCalendarMonth(database: DatabaseSync, input: Readonly<{
   month: string
   limit?: number
+  /**
+   * **这次读的快照上界**（`asOf`）：观测时刻晚于它的行**不许进页**。
+   *
+   * 出口契约写着 `sourceObservedAt <= query.asOf`（`asOfVisibility`），而这里原来只按月切行；
+   * 采集器每分钟都在写，于是「请求时刻那一秒之后才被观测到」的行会混进页里，整页被判非法、
+   * 回落旧源——2026-11-30 真机 `macro-calendar.month-read-fallback reason=invalid-page
+   * mismatch=shape` 就是这么来的（复现：同一个 asOf 早于最新写入时，81 行晚于 asOf）。
+   * 月页读口必须传它；只有「按行取原始数据」的旁路调用点可以不传。
+   */
+  asOf?: string
   /** 分析侧按身份取估算时用；**日历调用点不许传 `true`**。 */
   includeEstimates?: boolean
 }>): readonly StandardMonthRow[] {
@@ -86,11 +102,14 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     : calendarStandardTablePolicy.releasesView
   const rows = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date,
     scheduled_date, scheduled_at, time_precision, row_kind, status, identity_kind, source_label, source_label_en, series_id, importance_grade, event_type, release_count, release_dates_json,
-    source_provider_id, source_event_id, observed_at, values_json
+    source_provider_id, source_event_id, observed_at, values_json, value_source_providers
     from ${source}
-    where scheduled_date >= ? and scheduled_date < ?
+    where scheduled_date >= ? and scheduled_date < ?${input.asOf === undefined ? '' : ' and observed_at <= ?'}
     order by scheduled_date, scheduled_at, metric_key
-    limit ?`).all(start, endExclusive, input.limit ?? 500) as Record<string, unknown>[]
+    limit ?`).all(
+    ...(input.asOf === undefined ? [start, endExclusive] : [start, endExclusive, input.asOf]),
+    input.limit ?? 500
+  ) as Record<string, unknown>[]
   return rows.map((row) => ({
     identityKey: `${String(row.country_code)}|${String(row.metric_key)}|${String(row.period_key)}|${String(row.first_scheduled_date)}`,
     countryCode: String(row.country_code), metricKey: String(row.metric_key),
@@ -114,6 +133,8 @@ export function readStandardCalendarMonth(database: DatabaseSync, input: Readonl
     ...(row.series_id === null || row.series_id === undefined || String(row.series_id).trim() === ''
       ? {} : { seriesId: String(row.series_id) }),
     sourceProviderId: String(row.source_provider_id), sourceEventId: String(row.source_event_id),
+    // 坏 JSON 与 `values_json` 同档：上抛，不静默降级成「没有集合」。
+    valueSourceProviders: readValueSourceProviders(row.value_source_providers),
     observedAt: String(row.observed_at),
     values: JSON.parse(String(row.values_json)) as Record<string, string>,
     // 我们判的档；**没有就不出这个字段**（未分级 ≠ 低，也不拿源给的档顶）。

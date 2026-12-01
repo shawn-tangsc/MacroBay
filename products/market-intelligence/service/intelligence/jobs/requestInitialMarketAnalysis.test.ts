@@ -109,9 +109,10 @@ describe('createInitialMarketAnalysisRequest', () => {
   })
 
   it('does not report queued for a failed freeze and permits an explicit retry', async () => {
+    // 冻结真的失败了：作业的 `lastError` 原样交出去（`query-unavailable` 是上游码，不是通用句）。
     const fixture = setup()
     fixture.freeze.mockRejectedValueOnce(new Error('query-unavailable'))
-    await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-initial-request-failed')
+    await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('query-unavailable')
     await expect(fixture.request(undefined, undefined, 'initial', 'manual')).resolves.toEqual({ itemId: 'item-original', queued: true })
     expect(fixture.jobRuntime.listRuns().map(run => run.status).sort()).toEqual(['completed', 'failed'])
   })
@@ -141,13 +142,24 @@ describe('createInitialMarketAnalysisRequest', () => {
     await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-insufficient-data')
   })
 
-  it('does not start a second run after the UI wait times out while the job continues', async () => {
+  it('keeps a freeze failure reason that is not in the closed set instead of saying only "try again later"', async () => {
+    // 表外的上游码仍然原样抛出去：界面按「内部校验没过」说，原始码留在渲染层日志里。
+    // 折成 `analysis-initial-request-failed` 会把「哪一步没过」丢在这一层（2026-12-01 用户看到的红条）。
+    const fixture = setup()
+    fixture.freeze.mockRejectedValueOnce(new Error('analysis-snapshot-version-unsupported'))
+    await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-snapshot-version-unsupported')
+  })
+
+  it('reports a request whose freeze is still running as preparing, never as a failure', async () => {
+    // 2026-12-01 用户点「立即分析」看到「重新分析请求未成功」：冻结作业还在跑（那次跑了 3 分半，
+    // 最后是被重启判死的），只是没在 45 秒观察窗里结束。作业没死就不能按失败报——读者会再点一次。
     const fixture = setup()
     const gate = deferred()
     fixture.freeze.mockImplementation(() => gate.promise)
     const wait = vi.spyOn(fixture.jobRuntime, 'waitForRunTerminal').mockResolvedValue({ state: 'timeout' })
     try {
-      await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-initial-request-failed')
+      await expect(fixture.request(undefined, undefined, 'initial', 'manual'))
+        .resolves.toEqual({ itemId: 'item-original', queued: true, preparing: true })
       // A new requester has no local pending state; the job runtime remains authoritative,
       // and the job still running is the answer it gets.
       const secondRequest = createInitialMarketAnalysisRequest(fixture)
@@ -234,7 +246,7 @@ describe('createInitialMarketAnalysisRequest', () => {
     fixture.freeze.mockRejectedValueOnce(new Error('query-unavailable'))
     // `initial` needs no in-flight exemption, but a reader who clicks twice must still be told
     // that work is on its way rather than shown nothing at all.
-    await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('analysis-initial-request-failed')
+    await expect(fixture.request(undefined, undefined, 'initial', 'manual')).rejects.toThrow('query-unavailable')
     const running = fixture.request(undefined, undefined, 'initial', 'manual')
     await expect(fixture.request(undefined, undefined, 'initial', 'manual')).resolves.toEqual({ itemId: 'item-original', queued: true })
     await expect(running).resolves.toEqual({ itemId: 'item-original', queued: true })

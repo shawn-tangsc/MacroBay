@@ -29,6 +29,28 @@ it('官方决议日从官方事件键里取，只认 US.FOMC.YYYY-MM-DD', () => 
 })
 
 describe('the market route as chart lines', () => {
+  it('lets the monthly options expiry through the release filters, and nothing else in that family', () => {
+    // 期权到期是规则生成的一次月度结算（GLB / financial-event / 没有重要性）。用户 2026-11-27 要求它在图上
+    // 看得到，所以这一条走 `kind: 'expiry'`，不借数据发布那三道过滤器。
+    const [expiry] = sources([event({
+      eventKey: 'evt.options-expiry:2026-11-27', title: '期权月度到期', countryCode: 'GLB',
+      eventType: 'financial-event', importance: undefined, eventNameKey: 'evt.options-expiry',
+      scheduledAt: '2026-11-27T08:00:00.000Z'
+    })])
+    expect(expiry).toMatchObject({
+      kind: 'expiry', title: '期权月度到期', countryCode: 'GLB', importance: 'unrated',
+      eventType: 'financial-event', atMs: Date.parse('2026-11-27T08:00:00.000Z')
+    })
+    // 同一个家族里别的条目（央行讲话、会议）照旧不画。
+    expect(sources([event({ eventType: 'financial-event', countryCode: 'GLB', importance: 'high' })])).toHaveLength(0)
+    // 官方那份已经在窗口里时按身份去重：同一件事只留官方那条线。
+    expect(sources([event({
+      eventKey: 'evt.options-expiry:2026-11-27', title: '期权月度到期', countryCode: 'GLB',
+      eventType: 'financial-event', eventNameKey: 'evt.options-expiry',
+      officialLink: { officialEventKey: 'GLB.OPTIONS_EXPIRY.2026-11-27' }
+    })], ['GLB.OPTIONS_EXPIRY.2026-11-27'])).toHaveLength(0)
+  })
+
   it('keeps a high-importance US data release, named by the provider and dashed while it is still ahead', () => {
     const [line] = sources([event()])
     expect(line).toMatchObject({

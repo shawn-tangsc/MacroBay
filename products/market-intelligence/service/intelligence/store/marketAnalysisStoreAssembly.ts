@@ -1,0 +1,41 @@
+import type { MarketAnalysisSqlite } from './marketAnalysisSqlite'
+import { createAnalysisIoStore } from './marketAnalysisIoStore'
+import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { createAnalysisRetryStore } from './marketAnalysisRetry'
+import { createAnalysisRecordReader } from './analysisRecordReader'
+
+/**
+ * 装配：把一份已经打开的库迁到当前版本，再按同一个顺序把仓库主体要用的三个存储建好。
+ *
+ * 为什么单独成文件：`marketAnalysisRepository.ts` 贴着 500 行门禁，而「东西怎么接起来」与
+ * 「查询怎么写」是两件可以分开读的事——混在一起时，装配那十来行淹没在四百行 SQL 里，谁也不敢动。
+ * 仓库主体从此只接成品，不再自己构造依赖。
+ *
+ * **顺序是装配的一部分**：迁移必须早于任何存储构造。商店的构造函数要读列，库还停在旧版时
+ * 会当场炸，而那个错误看起来像「新安装也坏」。schema 版本由调用方传入，版本号仍只有一处
+ * （`marketAnalysisStoragePolicy.schemaVersion`），这里不复制一个数字。
+ *
+ * 这个文件不 import 仓库主体：主体是它的调用方，反过来引会成环。
+ */
+export type MarketAnalysisRepositoryStores = Readonly<{
+  analysisIo: ReturnType<typeof createAnalysisIoStore>
+  retry: ReturnType<typeof createAnalysisRetryStore>
+  records: ReturnType<typeof createAnalysisRecordReader>
+}>
+
+export function assembleMarketAnalysisStores(
+  sqlite: MarketAnalysisSqlite,
+  schemaVersion: number
+): MarketAnalysisRepositoryStores {
+  migrateAnalysisSchema(sqlite.database, schemaVersion)
+  // One row per model call, in the analysis database but with its own table and its own cleanup:
+  // a conclusion and the prompt that produced it age on different clocks, and a failed pass on one
+  // must not be recorded as a failure of the other.
+  const analysisIo = createAnalysisIoStore(sqlite.database)
+  // The one transport retry a run may take, counted from the run rows themselves: the columns are
+  // the record, so a crash between claim and call still spends the day's chance.
+  const retry = createAnalysisRetryStore(sqlite.database)
+  // R39：全仓唯一的类别过滤入口。读侧在这里按 `analysis_kind` 分线，其它地方不许再写类别谓词。
+  const records = createAnalysisRecordReader(sqlite.database)
+  return { analysisIo, retry, records }
+}

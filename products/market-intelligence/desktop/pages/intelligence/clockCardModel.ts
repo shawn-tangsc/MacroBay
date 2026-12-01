@@ -12,12 +12,14 @@
  * - 中央两张面与 ±24 小时窗口 → `clockCenterFace`
  */
 import {
-  POLICY_METRIC_KEY, clockDayGap, clockFutureAngle, clockRingPoint
+  POLICY_METRIC_KEY, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
+  clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
+import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
-  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote
+  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
 } from './clockRingArrows'
 import { clockCategoryOf, clockRingCategories, type ClockRingCategory } from './clockRingCategories'
 
@@ -58,6 +60,8 @@ export type ClockCardModel = Readonly<{
   arrows: readonly ClockRingArrow[]
   center?: ClockCenterFace
   notes: readonly ClockRingNote[]
+  /** 近 30 天的仓位变化期：环上小方点 + ⓘ 清单（永远存在，空数组表示这 30 天没有）。 */
+  structure: ClockRingStructure
 }>
 
 /**
@@ -75,26 +79,141 @@ export function buildClockCardModel(input: Readonly<{
   names: Readonly<Record<string, string>>
   /** 四个大类名（利率 / CPI / 非农 / PCE）：只有这四个词上环。 */
   categoryNames: Readonly<Record<ClockRingCategory, string>>
+  /**
+   * 近期仓位变化期（结构日）：日期与名字由调用方解析好，这里只算角度、合并与让位。
+   * `code` 用来排优先级（同一天几条时名字卡只写最高的那条）——缺了不影响画，只是排序按输入顺序。
+   */
+  structure?: readonly Readonly<{ day: string; name: string; daysUntil: number; code?: string }>[]
 }>): ClockCardModel {
   const window = input.now === undefined ? undefined : selectCenterWindow({ now: input.now, metrics: input.metrics })
   const center = clockCenterFace({ today: input.today, metrics: input.metrics,
     ...(window === undefined ? {} : { window }) })
+  const { arrows, notes } = buildRingArrows(input)
   return {
-    ...buildRingArrows(input),
-    ...(center === undefined ? {} : { center })
+    arrows,
+    notes,
+    ...(center === undefined ? {} : { center }),
+    structure: structureMarks(input.structure ?? [], arrows)
   }
+}
+
+/**
+ * 环上的**仓位变化期**（用户 2026-12-01 改形态与窗口）：一支箭头 + 一枚名字卡，与一级指标同款。
+ *
+ * 窗口**前 15 天到后 3 天**（`structureDaysAhead` / `structureDaysBehind`）：未来的挂未来区，
+ * 刚过去的挂过去区。过去的用同一套 8°/天 往 12 点左边摊（3 天只用到 24°，过去区有 120°）。
+ *
+ * 让位：与某支大类箭头同角度时这次不画（箭头是数据、更大），但**仍进 ⓘ 清单**——让位不等于消失。
+ * 同一天多条规则日程合并成一张名字卡，名字取优先级最高的那条（`structureNameOf`）。
+ */
+function structureMarks(
+  structure: readonly Readonly<{ day: string; name: string; daysUntil: number; code?: string }>[],
+  arrows: readonly ClockRingArrow[]
+): ClockRingStructure {
+  const inWindow = structure
+    .filter((entry) => entry.daysUntil >= -clockArrowGeometry.structureDaysBehind
+      && entry.daysUntil <= clockArrowGeometry.structureDaysAhead)
+    .sort((left, right) => left.daysUntil - right.daysUntil)
+  /**
+   * 同一天合并成**一张卡**：名字取优先级最高的那条（与月格同一张优先级表），后面加省略号；
+   * **这一天的全部**结构日都留在 `entries` 里交给悬停浮层（用户 2026-12-01：移上去要能看到全）。
+   */
+  const byDay = new Map<string, { day: string; name: string; daysUntil: number;
+    entries: Array<{ code: string; name: string; rank: number }> }>()
+  for (const entry of inWindow) {
+    const rank = marketStructurePriorityOf(entry.code)
+    const current = byDay.get(entry.day)
+    if (current === undefined) {
+      byDay.set(entry.day, { day: entry.day, name: entry.name, daysUntil: entry.daysUntil,
+        entries: [{ code: entry.code ?? '', name: entry.name, rank }] })
+      continue
+    }
+    current.entries.push({ code: entry.code ?? '', name: entry.name, rank })
+  }
+  const merged = [...byDay.values()].map((entry) => {
+    const ordered = [...entry.entries].sort((left, right) => left.rank - right.rank)
+    return { ...entry, name: ordered[0]?.name ?? entry.name, ordered }
+  }).sort((left, right) => left.daysUntil - right.daysUntil)
+  const futureAngles = arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => arrow.angle)
+  const pastAngles = arrows.filter((arrow) => arrow.zone === 'past').map((arrow) => arrow.angle)
+  const drawn = merged.filter((entry) => {
+    const angle = clockStructureAngle(entry.daysUntil)
+    // 箭头优先：同角度时这一次不画（清单里仍有它）。
+    const near = entry.daysUntil >= 0 ? futureAngles : pastAngles
+    return !near.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)
+  }).slice(0, clockArrowGeometry.structureMaxMarks)
+  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字（箭头与清单仍在）。
+  const occupied = arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
+  const placed = placeClockNames(drawn.map((entry) => ({
+    key: entry.day, angle: clockStructureAngle(entry.daysUntil), width: clockNameWidth(entry.name)
+  })), occupied)
+  return Object.freeze({
+    marks: Object.freeze(drawn.map((entry) => {
+      const angle = clockStructureAngle(entry.daysUntil)
+      const nameBox = placed.names[entry.day]
+      return Object.freeze({
+        key: entry.day, date: entry.day,
+        // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
+        name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
+        entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
+        zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
+        daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
+        ...(nameBox === undefined ? {} : { nameBox })
+      })
+    })),
+    notes: Object.freeze(merged.slice(0, 3).map((entry) => Object.freeze({
+      // ⓘ 清单里写全名（那里不截断），与名字卡上的省略号形态各管一处。
+      day: entry.day, name: entry.ordered.map((each) => each.name).join(' · '), daysUntil: entry.daysUntil
+    })))
+  })
+}
+
+/**
+ * 结构日在环上的角度：未来 8°/天（与四类同一套）；**过去也按 8°/天往左摊**。
+ *
+ * 不借用 `clockPastAngle`：那条按「这一类的发布周期」摊 360°，而结构日没有周期——借用就得给
+ * 它编一个周期（编出来的数会随类别漂）。8°/天在两边一致，读者看到的是「3 天前」就贴在 12 点左边。
+ */
+export function clockStructureAngle(daysUntil: number): number {
+  return daysUntil >= 0 ? clockFutureAngle(daysUntil) : normalizeAngle(daysUntil * clockFutureAngle(1))
+}
+
+/** 两个角度之间的最小差（0–180），跨 0/360 也算对。 */
+function angleDifference(left: number, right: number): number {
+  const raw = Math.abs(((left - right) % 360 + 360) % 360)
+  return raw > 180 ? 360 - raw : raw
 }
 
 /** 摆好位置前的一个大类：角度、日期、这一类的全部指标。 */
 type ClockRingAnchor = Readonly<{
   category: ClockRingCategory
+  zone: 'past' | 'future'
   angle: number
   date: string
-  daysUntil: number
+  daysUntil?: number
+  daysAgo?: number
   entries: readonly ClockRingArrowEntry[]
 }>
 
-/** 每个大类一支箭头：位置取该类**最近一期**发布，其余日期只在浮层里。 */
+/** 一个已发布的候选：哪一期、距今几天、这一期的周期（过去区角度按它摊开）。 */
+type ClockRingPublished = Readonly<{
+  metricKey: string
+  nameKey: string
+  date: string
+  daysAgo: number
+  periodDays?: number
+  value?: string
+}>
+
+/**
+ * 每个大类一支箭头（用户 2026-11-26 改了挂期规则）。
+ *
+ * **先看最近一次已发布的那一期**：距今不足 `pastHoldDays`（3 天）而且还在保留期 P/3 内，
+ * 箭头就挂在它身上、落在过去区——刚发完的那期不会立刻消失。满 3 天（或超过 P/3）才切到下一期、
+ * 进未来区，与原来一样。两条保留条件同时生效、取更紧的：月更类先撞 3 天，周更类先撞 P/3。
+ *
+ * 过去区不给没发布过的东西：那一期没有实际值就写「未提供」，绝不拿预期顶。
+ */
 function buildRingArrows(input: Readonly<{
   today: string
   metrics: readonly ClockScheduleMetric[]
@@ -102,63 +221,79 @@ function buildRingArrows(input: Readonly<{
   categoryNames: Readonly<Record<ClockRingCategory, string>>
 }>): Readonly<{ arrows: readonly ClockRingArrow[]; notes: readonly ClockRingNote[] }> {
   const notes: ClockRingNote[] = []
-  const grouped = new Map<ClockRingCategory, ClockRingArrowEntry[]>()
+  const published = new Map<ClockRingCategory, ClockRingPublished[]>()
+  const upcoming = new Map<ClockRingCategory, ClockRingArrowEntry[]>()
   const unreadable = new Set<ClockRingCategory>()
+  const push = <T,>(map: Map<ClockRingCategory, T[]>, category: ClockRingCategory, entry: T): void => {
+    const list = map.get(category)
+    if (list === undefined) map.set(category, [entry])
+    else list.push(entry)
+  }
   for (const metric of input.metrics) {
     const category = clockCategoryOf(metric.metricKey)
-    const next = metric.nextRelease
-    if (next === undefined) continue
-    const daysUntil = clockDayGap(input.today, next.date)
-    if (Number.isNaN(daysUntil)) { unreadable.add(category); continue }
-    // 过去期不挂箭头：只有「今天及以后」的那一期才算下一期。
-    if (daysUntil < 0) continue
-    const entry: ClockRingArrowEntry = {
-      metricKey: metric.metricKey,
-      nameKey: metric.nameKey,
-      date: next.date,
-      daysUntil,
-      ...(next.expected === undefined ? {} : { value: next.expected }),
-      // 政策没有「预期值」，那个数是盘口主推档的概率——同一格，浮层里按概率说。
-      ...(metric.metricKey === POLICY_METRIC_KEY && next.expected !== undefined
-        ? { probability: next.expected } : {})
+    const last = metric.lastRelease
+    if (last !== undefined) {
+      const daysAgo = clockDayGap(last.date, input.today)
+      if (Number.isNaN(daysAgo)) unreadable.add(category)
+      // 未来日期的「上次发布」是排期错乱，不挂过去区，也不冒充已发布。
+      else if (daysAgo >= 0) {
+        push(published, category, { metricKey: metric.metricKey, nameKey: metric.nameKey, date: last.date, daysAgo,
+          ...(metric.periodDays === undefined ? {} : { periodDays: metric.periodDays }),
+          ...(last.value === undefined ? {} : { value: last.value }) })
+      }
     }
-    const list = grouped.get(category)
-    if (list === undefined) {
-      grouped.set(category, [entry])
-    } else {
-      list.push(entry)
+    const next = metric.nextRelease
+    if (next !== undefined) {
+      const daysUntil = clockDayGap(input.today, next.date)
+      if (Number.isNaN(daysUntil)) unreadable.add(category)
+      // 过去期不挂未来箭头：只有「今天及以后」的那一期才算下一期。
+      else if (daysUntil >= 0) {
+        push(upcoming, category, {
+          metricKey: metric.metricKey,
+          nameKey: metric.nameKey,
+          date: next.date,
+          daysUntil,
+          ...(next.expected === undefined ? {} : { value: next.expected }),
+          // 政策没有「预期值」，那个数是盘口主推档的概率——同一格，浮层里按概率说。
+          ...(metric.metricKey === POLICY_METRIC_KEY && next.expected !== undefined
+            ? { probability: next.expected } : {})
+        })
+      }
     }
   }
 
   const anchors: ClockRingAnchor[] = []
   for (const category of clockRingCategories) {
-    const entries = (grouped.get(category) ?? []).slice()
-      .sort((left, right) => left.daysUntil - right.daysUntil || left.metricKey.localeCompare(right.metricKey))
-    if (entries.length === 0) {
+    const past = (published.get(category) ?? []).slice()
+      .sort((left, right) => left.daysAgo - right.daysAgo || left.metricKey.localeCompare(right.metricKey))
+    const future = (upcoming.get(category) ?? []).slice()
+      .sort((left, right) => (left.daysUntil ?? 0) - (right.daysUntil ?? 0) || left.metricKey.localeCompare(right.metricKey))
+    const anchor = pastAnchor(category, past, future) ?? futureAnchor(category, future)
+    if (anchor === undefined) {
       notes.push({ category, reason: unreadable.has(category) ? 'schedule-unreadable' : 'no-release' })
       continue
     }
-    const nearest = entries[0]!
-    anchors.push({ category, angle: clockFutureAngle(nearest.daysUntil), date: nearest.date,
-      daysUntil: nearest.daysUntil, entries })
+    anchors.push(anchor)
   }
 
   // 名字只能容纳「大类名」：宽度按文案表里那一行算（英文 Rate/CPI/Jobs/PCE 也走同一条）。
   const placed = placeClockNames(anchors.map((anchor) => ({
-    category: anchor.category,
+    key: anchor.category,
     angle: anchor.angle,
     width: clockNameWidth(input.categoryNames?.[anchor.category] ?? anchor.category)
   })))
-  for (const category of placed.demoted) notes.push({ category, reason: 'name-demoted' })
+  for (const category of placed.demoted) notes.push({ category: category as ClockRingCategory, reason: 'name-demoted' })
 
   const arrows: ClockRingArrow[] = anchors.map((anchor) => {
     const name = placed.names[anchor.category]
     const tip = clockRingPoint(anchor.angle, clockArrowGeometry.tipRadius)
     return {
       category: anchor.category,
+      zone: anchor.zone,
       angle: anchor.angle,
       date: anchor.date,
-      daysUntil: anchor.daysUntil,
+      ...(anchor.daysUntil === undefined ? {} : { daysUntil: anchor.daysUntil }),
+      ...(anchor.daysAgo === undefined ? {} : { daysAgo: anchor.daysAgo }),
       tip,
       path: clockArrowPath(anchor.angle),
       ...(name === undefined ? {} : { name }),
@@ -166,4 +301,59 @@ function buildRingArrows(input: Readonly<{
     }
   })
   return { arrows, notes }
+}
+
+/**
+ * 过去区的锚：最近一次发布还在窗口里（不足 3 天、且不足 P/3、周期可信）就挂它。
+ *
+ * 窗口内那一期的条目**按发布事件成组**（同一天发布的那几条一起给），后面再跟这一类的下一期，
+ * 读者滚一眼就知道「刚发了什么、下次什么时候」。过去区绝不拿预期值冒充实际值。
+ */
+function pastAnchor(
+  category: ClockRingCategory,
+  past: readonly ClockRingPublished[],
+  future: readonly ClockRingArrowEntry[]
+): ClockRingAnchor | undefined {
+  const nearest = past[0]
+  if (nearest === undefined) return undefined
+  // 不足 3 天：发布当天算第 1 天，3 天整就切走（边界见用例）。
+  if (nearest.daysAgo >= clockCardGeometry.pastHoldDays) return undefined
+  // 保留期 P/3：周期读不出来的时候不上过去区（拿坏周期摊 360° 会把箭头摆到随机角度）。
+  if (!clockPeriodIsUsable(nearest.periodDays)) return undefined
+  if (nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
+  const released = past
+    .filter((entry) => entry.date === nearest.date)
+    .map<ClockRingArrowEntry>((entry) => ({
+      metricKey: entry.metricKey,
+      nameKey: entry.nameKey,
+      date: entry.date,
+      daysAgo: entry.daysAgo,
+      released: true,
+      ...(entry.value === undefined ? {} : { value: entry.value })
+    }))
+  return {
+    category,
+    zone: 'past',
+    angle: clockPastAngle(nearest.daysAgo, nearest.periodDays),
+    date: nearest.date,
+    daysAgo: nearest.daysAgo,
+    entries: [...released, ...future]
+  }
+}
+
+/** 未来区的锚：这一类的下一期里最近的那一个（没有下一期就是没有箭头，另记原因）。 */
+function futureAnchor(
+  category: ClockRingCategory,
+  future: readonly ClockRingArrowEntry[]
+): ClockRingAnchor | undefined {
+  const nearest = future[0]
+  if (nearest === undefined || nearest.daysUntil === undefined) return undefined
+  return {
+    category,
+    zone: 'future',
+    angle: clockFutureAngle(nearest.daysUntil),
+    date: nearest.date,
+    daysUntil: nearest.daysUntil,
+    entries: future
+  }
 }

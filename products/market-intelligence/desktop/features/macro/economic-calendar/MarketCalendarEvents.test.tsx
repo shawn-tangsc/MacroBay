@@ -83,6 +83,15 @@ it('prefers safe countryName, then code, then the localized unknown fallback', a
     expect(host.querySelector('[data-market-country]')?.textContent).toContain('US')
     await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...base, countryCode: null }} text={text} />)))
     expect(host.querySelector('[data-market-country]')?.textContent).toContain('未知国家')
+    // 没有国家这一回事的行（辖区 `GLB`，例如期权到期）：只写来源，前面不留一个「 · 」
+    // ——那个分隔符看起来像丢了一格数据。留空的判据在 `calendarCountryLabel` 一处。
+    await act(async () => root.render(scoped(<MarketCalendarInspector event={{ ...base, countryCode: 'GLB' }} text={text} />)))
+    const noCountry = host.querySelector('[data-market-country]')?.textContent ?? ''
+    expect(noCountry.trim().length).toBeGreaterThan(0)
+    // 来源照写；但**整行一个分隔符都不该有**（旧写法渲染成「 · 来源」，前面那个空格还会骗过
+    // 以 `startsWith` 写的断言，所以这里断「不含」）。
+    expect(noCountry).not.toContain('·')
+    expect(noCountry).not.toContain('GLB')
   } finally { await act(async () => root.unmount()) }
 })
 

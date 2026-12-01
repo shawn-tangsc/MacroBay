@@ -17,7 +17,7 @@ import {
  * R44 高档族」）。将来加一个高档族而忘了加文案，这条当场红并点名族名——那正是「未登记的族
  * 不显示说明」会静默吞掉的东西。
  *
- * 概念键那张表（`04-event-explanations-final.md` §2）有 25 个键、覆盖 29 个族：四对同一份数据
+ * 概念键那张表（`04-event-explanations-final.md` §2）有 26 个键、覆盖 29 个族：四对同一份数据
  * 的族共用一段。这里同时判「共用」与「不共用」两向，避免把 `ANNUM_REAL_GDP` 那种水平值并进
  * 增长率那一段。
  */
@@ -33,10 +33,11 @@ const enText = productText['en-US'].pages.intelligence.portal.calendar
 const zhExplanations = zhText.explanations
 const enExplanations = enText.explanations
 
-describe('calendarEventExplanation: 25 个概念键覆盖 29 个高档族', () => {
+describe('calendarEventExplanation: 26 个概念键覆盖 29 个高档族', () => {
   it('高档族正好是 29 个（R44 定稿的组合）', () => {
     expect(highRows.map(metricKeyOf).sort()).toEqual([
-      'EMU.POLICY_RATE.NONE.LEVEL', 'GB.POLICY_RATE.NONE.LEVEL', 'JP.POLICY_RATE.NONE.LEVEL',
+      'EMU.POLICY_RATE.NONE.LEVEL', 'GB.POLICY_RATE.NONE.LEVEL', 'GLB.OPTIONS_EXPIRY.NONE.LEVEL',
+      'JP.POLICY_RATE.NONE.LEVEL',
       'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.LEVEL', 'US.AHE.NONE.LEVEL',
       'US.ANNUM_REAL_GDP.NONE.LEVEL', 'US.AVERAGE_WEEKLY_HOURS.NONE.LEVEL', 'US.CORE_CPI.NONE.LEVEL',
       'US.CORE_PCE.NONE.LEVEL', 'US.CORE_PERSONAL_CONSUMPTION_EXPENDITURE_PRICE.NONE.LEVEL',
@@ -68,11 +69,11 @@ describe('calendarEventExplanation: 25 个概念键覆盖 29 个高档族', () =
     }
   })
 
-  it('25 个概念键都至少被一族用到，没有无人引用的文案', () => {
+  it('26 个概念键都至少被一族用到，没有无人引用的文案', () => {
     const used = new Set(highRows.map(metricKeyOf).map(calendarEventExplanationKeyFor))
     expect([...used].filter((key) => key === undefined)).toEqual([])
     expect([...used].sort()).toEqual([...calendarEventExplanationKeys].sort())
-    expect(calendarEventExplanationKeys).toHaveLength(25)
+    expect(calendarEventExplanationKeys).toHaveLength(26)
   })
 
   it('四对同一份数据共用一段，它们各自的数据行不合并', () => {
@@ -108,6 +109,19 @@ describe('calendarEventExplanation: 25 个概念键覆盖 29 个高档族', () =
     expect(calendarEventExplanationKeyFor('')).toBeUndefined()
     expect(calendarEventExplanationKeyFor('US')).toBeUndefined()
     expect(calendarEventExplanationKeyFor('us.cpi.NSA.YOY')).toBeUndefined() // 大小写不对也不猜
+  })
+
+  /**
+   * `GLB` 只登记了期权到期这一族（R46 §2③ 的辖区就是 `GLB`）：**别的族名在 `GLB` 下不给键**。
+   *
+   * 这条挡的是「凡是 `GLB` 都给说明」那个退化——把美国某段（或期权那一段）顶给别的全球事件，
+   * 与按名字猜是同一件事：读者会读到一段与本条无关的说明，比没有说明更糟。
+   */
+  it('gives a GLB explanation for OPTIONS_EXPIRY only, never for another GLB family', () => {
+    expect(calendarEventExplanationKeyFor('GLB.OPTIONS_EXPIRY.NONE.LEVEL')).toBe('options-expiry')
+    for (const family of ['CPI', 'NONFARM', 'FOMC', 'POLICY_RATE', 'OPTIONS_EXPIRY_NEXT']) {
+      expect(calendarEventExplanationKeyFor(`GLB.${family}.NONE.LEVEL`), family).toBeUndefined()
+    }
   })
 
   it('取到键才给三段，顺序是 是什么 → 为什么值得看 → 看哪里', () => {

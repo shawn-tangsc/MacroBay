@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  allowsCenterOmission,
+  isNonActionableOccurrence,
   createNotificationEventCatalog
 } from '@platform/notifications/contracts/notificationEventCatalog'
 import {
@@ -14,7 +14,7 @@ import { marketIntelligenceProductManifest as manifest } from '../product.manife
 /**
  * 本产品「哪几条可以不写中心」（方案 §4，2026-11-18）。
  *
- * 平台侧只剩**属性判据**（`allowsCenterOmission`）与合成声明用例——平台不许 import 产品代码
+ * 平台侧只剩**属性判据**（`isNonActionableOccurrence`）与合成声明用例——平台不许 import 产品代码
  * （`productBoundary` 守卫）。所以「真实批准表里今天到底哪几条不写 center」由这份产品用例钉住：
  * 事实与期望值都在本产品这一侧，平台改动不会替它作证，产品改档也必须在这里同批改。
  *
@@ -41,7 +41,7 @@ describe('the events this product signs off without a centre record', () => {
     // 每一条不写 center 的事件都必须过得了平台那道光，否则装配期就会拒。
     for (const entry of omitted) {
       expect(
-        allowsCenterOmission(entry),
+        isNonActionableOccurrence(entry),
         `${entry.id} 不允许省略 center（category=${entry.category}, requiresUserAction=${String(entry.requiresUserAction)}, dedupeUnit=${entry.dedupeUnit}）`
       ).toBe(true)
     }

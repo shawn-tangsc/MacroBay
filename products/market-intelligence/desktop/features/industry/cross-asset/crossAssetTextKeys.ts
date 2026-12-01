@@ -17,12 +17,18 @@ export const crossAssetTextKeys = Object.freeze({
   hintAnalysis: 'pages.intelligence.portal.dashboard.crossAsset.hintAnalysis',
   hintCoverage: 'pages.intelligence.portal.dashboard.crossAsset.hintCoverage',
   hintCorrelations: 'pages.intelligence.portal.dashboard.crossAsset.hintCorrelations',
+  /** 相对强弱换人：图例末尾那一项、图下那句、以及「A 超过 B」的句式（ⓘ 的换人列表也用同一句）。 */
+  crossingLegend: 'pages.intelligence.portal.dashboard.crossAsset.crossingLegend',
+  crossingLatest: 'pages.intelligence.portal.dashboard.crossAsset.crossingLatest',
+  crossingName: 'pages.intelligence.portal.dashboard.crossAsset.crossingName',
   /** 本段没有可比数据的线：原因句，图标题 ⓘ 的最后一行。 */
   noComparableDataReason: 'pages.intelligence.portal.dashboard.crossAsset.lineNoComparableDataReason',
   /** 读数比阈值旧时挂在行名旁的那句（与 LiveBadge 同槽）。 */
   staleAsOf: 'pages.intelligence.portal.dashboard.crossAsset.staleAsOf',
   /** 行名旁那颗 ⓘ：这一行的说明句只在浮层里，正文不留。 */
   rowHint: 'pages.intelligence.portal.dashboard.crossAsset.rowHint',
+  /** 行名是页面链接时的读屏名（美元 → DXY 页、黄金 → XAUUSD 页）：说出**去哪**。 */
+  rowSourceLinkAria: 'pages.intelligence.portal.dashboard.crossAsset.rowSourceLinkAria',
   /** 供应商永久不提供这个品种：整行遮住，只留这一句状态。 */
   sourceRefused: 'pages.intelligence.portal.dashboard.crossAsset.sourceRefused',
   /** 标题右上的勾：不显示这类行（勾上＝隐藏）。 */

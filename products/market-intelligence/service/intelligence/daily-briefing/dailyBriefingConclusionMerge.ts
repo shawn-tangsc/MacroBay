@@ -1,6 +1,6 @@
 import { readerFacingConclusion } from '../../../contracts/dailyBriefing'
 import type {
-  BriefingConclusion, BriefingConclusionSynthesis, BriefingPriorConclusion
+  BriefingComparison, BriefingConclusion, BriefingConclusionSynthesis, BriefingPriorConclusion
 } from '../../../contracts/dailyBriefing'
 import { briefingConclusionBasis } from './dailyBriefingConclusionValidation'
 
@@ -14,6 +14,42 @@ import { briefingConclusionBasis } from './dailyBriefingConclusionValidation'
  *
  * 返回 `undefined` 表示这一期没有要替换的结论，调用点保持原样。
  */
+/**
+ * 「方向变没变」的**唯一判据**（2026-11-28 用户报的「由偏空转为偏空」）：
+ *
+ * - 两侧都有方向、且不相等 → 变了；
+ * - 相等 → 没变；
+ * - 任一侧没有方向（上一版没结论）→ **不算变**：说「由 X 转为 Y」时 X 无从谈起，
+ *   界面会退化成「由偏空转为偏空」这种同义反复。
+ *
+ * 模型自己写的那句「方向由…转为…」（`synthesis.regimeChange`）不参与这个判断，也不许印出来。
+ */
+export function directionChangeOf(
+  previousDirection: string | undefined,
+  direction: string | undefined
+): Readonly<{ directionChanged: boolean }> {
+  if (previousDirection === undefined || direction === undefined) return Object.freeze({ directionChanged: false })
+  return Object.freeze({ directionChanged: previousDirection !== direction })
+}
+
+/**
+ * 编辑合并之后那张 comparison：方向变化按**合成之后**的方向重算。
+ *
+ * 构建期那张 comparison 比的是分析快照的方向，编辑随后把方向换成合成给的——不重算就会印出
+ * 「由偏空转为偏空」（2026-11-28 的真实缺陷）。和 `directionChangeOf` 同住一个模块，因为它是
+ * 同一个判据的第二次使用，不是第二套规则。
+ */
+export function comparisonAfterMerge(
+  comparison: BriefingComparison | undefined,
+  direction: string | undefined
+): BriefingComparison | undefined {
+  if (comparison === undefined) return undefined
+  return Object.freeze({
+    ...comparison,
+    directionChanged: directionChangeOf(comparison.previousDirection, direction).directionChanged
+  })
+}
+
 export function mergeEditorialConclusion(input: Readonly<{
   conclusion?: BriefingConclusion
   synthesis?: BriefingConclusionSynthesis
@@ -37,6 +73,10 @@ export function mergeEditorialConclusion(input: Readonly<{
       refutation: synthesis.whatWouldChange,
       synthesisDetail: Object.freeze({
         ...synthesis,
+        // 模型自己写的「方向由 X 转为 Y」**一律不收**（2026-11-28：页头印「由偏空转为偏空」、
+        // 结论又印「方向由区间转为偏空」）。它做的是同一件事的第二处说法；方向变没变只由结构化
+        // `comparison` 说（判据 `directionChangeOf`）。字段留着是为了旧文档可读，新的一律空串。
+        regimeChange: '',
         conditions: Object.freeze([...synthesis.conditions]),
         counterEvidence: Object.freeze([...synthesis.counterEvidence]),
         watch: Object.freeze([...synthesis.watch]),

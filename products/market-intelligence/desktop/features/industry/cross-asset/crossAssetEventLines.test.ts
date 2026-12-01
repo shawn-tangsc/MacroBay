@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { crossAssetEventLinePolicy, crossAssetEventLines, type CrossAssetEventLineSource } from './crossAssetEventLines'
+import { crossAssetEventLinePolicy, crossAssetEventLines, optionsExpiryEventNameKey, type CrossAssetEventLineSource } from './crossAssetEventLines'
+import { optionsExpiryEventKey } from '../../../pages/intelligence/optionsExpiryDayCopy'
+import { productText } from '../../../shared/i18n/productText'
 
 /**
  * The event lines drawn on the same-anchor chart.
@@ -30,6 +32,37 @@ describe('the chart event lines', () => {
       event({ eventKey: 'c', atMs: at(30), importance: 'low' })
     ])
     expect(result.lines.map(line => line.events[0]!.eventKey)).toEqual(['a'])
+  })
+
+  it('names the options expiry the way the calendar card does, and reads the same concept key', () => {
+    // 两处措辞分叉就是同一件事两个名字：竖线用一个词表、到期卡用另一个，读者会以为是两件事。
+    // 概念键同理——这里各断言一次，改一边没改另一边就红。
+    for (const locale of ['zh-CN', 'en-US'] as const) {
+      const crossAsset = productText[locale].pages.intelligence.portal.dashboard.crossAsset
+      const card = productText[locale].pages.intelligence.portal.calendar.optionsExpiry
+      expect(crossAsset.optionsExpiryLine).toBe(card.title.monthly)
+    }
+    expect(optionsExpiryEventNameKey).toBe(optionsExpiryEventKey)
+  })
+
+  it('keeps an options expiry although the calendar gives it no importance grade', () => {
+    // 用户 2026-11-27：「刚刚经历了期权到期，属于重要指标，应该在图上能看到」。它不是某个国家的数据
+    // 发布——GLB、financial-event、日历那一列的重要性是空的——所以靠 `kind: 'expiry'` 进图；
+    // 同一批里中低重要性的发布与讲话照旧挡掉（图的竖线还是只解释台阶，不糊成栅栏）。
+    const result = lines([
+      event({ eventKey: 'cpi', atMs: at(10) }),
+      event({
+        eventKey: 'expiry', atMs: at(20), kind: 'expiry', importance: 'unrated', countryCode: 'GLB',
+        eventType: 'financial-event', title: 'BTC/ETH 期权月度到期', lifecycleState: 'scheduled'
+      }),
+      event({ eventKey: 'speech', atMs: at(30), importance: 'medium', title: '美联储官员讲话' })
+    ])
+    expect(result.lines.map(line => line.label)).toEqual(['消费者物价指数', 'BTC/ETH 期权月度到期'])
+    // 到期那一刻之前是虚线、之后是实线：面板按时刻把它标成 released，与发布线同一套读法。
+    expect(result.lines[1]!.published).toBe(false)
+    // 两类线各带自己的类别（用户 2026-11-27 要按类分色）：到期是 `expiry`，数据发布不带这个字段。
+    expect(result.lines[1]!.kind).toBe('expiry')
+    expect(result.lines[0]!.kind).toBeUndefined()
   })
 
   it('draws one line per event even when both providers report it, preferring the official source', () => {

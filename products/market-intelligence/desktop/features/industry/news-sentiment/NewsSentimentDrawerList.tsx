@@ -88,7 +88,9 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 aria-current={row.itemId === props.activeId}
                 // 整行即动作（ui-spec「可点击行」）：原生 button 保留，antd `Button` 表达不了这种
                 // 多行富内容；可访问名说明点开哪一条，键盘与焦点环由原生 button + 全仓 `:focus-visible` 提供。
-                aria-label={text.openItem.replace('{title}', props.translatedTitles[row.itemId] ?? row.displayTitle ?? row.title)}
+                aria-label={(row.engine === 'rules'
+                  ? text.openItemWithRules
+                  : text.openItem).replace('{title}', props.translatedTitles[row.itemId] ?? row.displayTitle ?? row.title)}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
                 // 右键菜单不再被翻译开关绑住：翻译关着也要能开（至少有一项 AI 解读）。
@@ -107,6 +109,15 @@ export function NewsSentimentDrawerList(props: Readonly<{
                   <span className={`mi-news-sentiment__pill is-${row.polarity}`}>
                     {sentimentIcon(row.polarity)}{labelText(text, row.polarity)}
                   </span>
+                  {/* 抽屉列表把角标放在行首元信息行、紧跟方向药丸（界面设计 2026-12-01 原型）：
+                      这一行的标题另起一行，角标跟着药丸读才连成一句。 */}
+                  {row.engine === 'rules'
+                    ? (
+                      <span aria-label={text.engine.rulesBadgeAria} className="mi-news-sentiment__rules-chip">
+                        {text.engine.rulesBadge}
+                      </span>
+                      )
+                    : null}
                   {props.translationEnabled && rowState === 'waiting' ? (
                     <span className="mi-news-drawer__row-waiting">
                       {text.drawer.translationStatus?.waiting}

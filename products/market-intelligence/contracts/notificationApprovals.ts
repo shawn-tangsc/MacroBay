@@ -3,9 +3,9 @@ import type { NotificationEventPolicyEntry } from '@platform/notifications/contr
 /** 签署人（情报模块产品经理）。改档位只能由签署人改，签名哈希守卫会拦。 */
 export const SIGNED_BY = '情报模块产品经理' as const
 /** 签署日期。 */
-export const SIGNED_AT = '2026-11-18' as const
+export const SIGNED_AT = '2026-12-01' as const
 /** 对 `canonicalApprovalText({ formatVersion: 1, signedBy: SIGNED_BY, signedAt: SIGNED_AT, events })` 的 sha256（UTF-8 字节）。 */
-export const SIGNATURE = 'sha256:7ce964b29998ad2582431d08878a3719b5cbc9d6a3ccbe250bc07ee29d0fe04a' as const
+export const SIGNATURE = 'sha256:2ffef73cee1b595999f5fcef6eadf9dda69af7022e754a8b29baab13f60ae11a' as const
 
 /**
  * 情报模块**签署过的批准值**（与「申请」分开的两份数据之一）。
@@ -68,6 +68,14 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 这条最该尊重；手机上那条由 `sentiment.alert` 负责，两条各只说一件事。
    */
   'market-intelligence.news.item-arrived': { approvedDisruptionLevels: ['desktop'], approvedBypassQuietHours: false },
+  /**
+   * 强度恰为 3 的那一档（用户 2026-12-01 拍的分档，情报模块产品经理给的数字）：**只批中心**。
+   *
+   * 不批桌面：11-30 那天强度 3 有 88 条，桌面每条一弹把产品每日额度打满，手机推送被折叠；
+   * 不批手机：手机由 `sentiment.alert` 按读者门槛自己判，两条各只说一件事；
+   * 不穿免打扰：中心记录不是打扰。
+   */
+  'market-intelligence.news.item-arrived-center-only': { approvedDisruptionLevels: ['center'], approvedBypassQuietHours: false },
   'market-intelligence.analysis.conclusion': { approvedDisruptionLevels: ['center', 'channel'], approvedBypassQuietHours: false },
   /**
    * 分析没跑成（2026-11-18 产品经理签署）。
@@ -92,5 +100,30 @@ export const MARKET_INTELLIGENCE_NOTIFICATION_APPROVALS: Readonly<
    * 所以是「读者日一天一条」——同一天再多变化只提醒第一条，第二天有新变化会再提醒。
    * （撤 center 的前提就是 `occurrence`：`condition` 一律不许省中心，平台装配期会拒。）
    */
-  'market-intelligence.capital-flow.stablecoin-updated': { approvedDisruptionLevels: ['popup', 'desktop'], approvedBypassQuietHours: false }
+  'market-intelligence.capital-flow.stablecoin-updated': { approvedDisruptionLevels: ['popup', 'desktop'], approvedBypassQuietHours: false },
+  /**
+   * 市场状态：一条腿读不到 / 后来又恢复（判据 `45d7bc9a4`）。产品经理 2026-11-30 签。
+   *
+   * **只批 `center`，不批手机**：它说的是「我们没读到这条腿」，不是市场出了事；读者在卡上就能看见
+   * 那条线为什么暂时不判，手机档留给「出了份分析」和「要你动手」两类。五条腿来回抖时，一天八条
+   * 手机推送只会教人关通知。中心里留着，配声明里的 `dailyLimit: 8` 足够。
+   *
+   * 声明侧申请是空数组（`center` 是默认面，不写进申请），两边不打架。
+   */
+  'market-intelligence.market-state.leg-status': {
+    approvedDisruptionLevels: ['center'],
+    approvedBypassQuietHours: false
+  },
+  /**
+   * 市场状态：相对强弱换人（判据 `38c2d909d`）。产品经理 2026-11-30 签。
+   *
+   * **批 `center` + `channel`**：这是市场事实变了（谁在领涨、币内换手），与 `signal.triggered` 同类；
+   * 判据已限死两种交叉、同拍同对一条、日限 12，噪声有上限。不批桌面——桌面只留给失败／需修正／系统状态。
+   *
+   * 两条都**不写 `surfaceGroup`**：今天没有「市场状态整条线的通知开关」这个读者面，不为它凭空造一个组。
+   */
+  'market-intelligence.market-state.relative-strength': {
+    approvedDisruptionLevels: ['center', 'channel'],
+    approvedBypassQuietHours: false
+  }
 })

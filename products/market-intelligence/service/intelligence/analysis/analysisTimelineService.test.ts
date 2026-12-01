@@ -70,6 +70,89 @@ describe('analysisTimelineService', () => {
     expect(service.getTimelineEntry('mi-tl-1').safeExcerpt).toBe(fullAssessment)
   })
 
+  it('carries the run module and the run own trigger key, three states included', () => {
+    // 徽记的唯一来源是运行行：有值→模块生肖；null→按精确键族判盘口/重跑；缺席→旧行，牛。
+    const at = '2026-11-30T05:00:00.000Z'
+    const row = (id: string) => ({ id: `mi-tl-${id}`, schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: `mi-ar-${id}`, kind: 'analysis', status: 'published', occurredAt: at, summaryRef: `mi-as-${id}`, safeTitle: '市场分析已生成', safeExcerpt: null, version: 1 })
+    const runs: Record<string, unknown> = {
+      'mi-ar-value': { id: 'mi-ar-value', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: 'capital', triggerKey: 'signal.capital.stablecoin-flow' },
+      'mi-ar-null': { id: 'mi-ar-null', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'manual.refresh' },
+      'mi-ar-old': { id: 'mi-ar-old', eventGroupId: 'mi-eg-1', status: 'succeeded', triggerKey: 'macro.actual.first-confirmed' }
+    }
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: [row('value'), row('null'), row('old')], nextCursor: null })),
+        getSummary: vi.fn(() => undefined),
+        getRun: vi.fn((id: string) => runs[id])
+      } as never
+    })
+
+    const items = service.listTimeline({ limit: 50 }).items
+    const byRun = new Map(items.map(item => [item.analysisRunId, item]))
+    expect(byRun.get('mi-ar-value')?.moduleId).toBe('capital')
+    expect(byRun.get('mi-ar-value')?.triggerKey).toBe('signal.capital.stablecoin-flow')
+    // null 是「新行但没有模块归属」，要留着这个 null；缺席是「上一版写的行，不知道」，字段不出现。
+    expect(byRun.get('mi-ar-null')?.moduleId).toBeNull()
+    expect(Object.prototype.hasOwnProperty.call(byRun.get('mi-ar-null'), 'moduleId')).toBe(true)
+    expect(Object.prototype.hasOwnProperty.call(byRun.get('mi-ar-old'), 'moduleId')).toBe(false)
+    expect(byRun.get('mi-ar-old')?.triggerKey).toBe('macro.actual.first-confirmed')
+  })
+
+  it('fills in the module of rows written before the column existed, from an exact signal key', () => {
+    // 只补显示、不写库：老行的 module_id 是 null（列落地前写的），但 `signal.<模块>.*` 的
+    // 第二段就是闭集里的模块 id——这不是猜，是精确规则。
+    const at = '2026-11-30T05:00:00.000Z'
+    const row = (id: string) => ({ id: `mi-tl-${id}`, schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: `mi-ar-${id}`, kind: 'analysis', status: 'published', occurredAt: at, summaryRef: `mi-as-${id}`, safeTitle: '市场分析已生成', safeExcerpt: null, version: 1 })
+    const runs: Record<string, unknown> = {
+      'mi-ar-old': { id: 'mi-ar-old', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'signal.market-state.range-break-nasdaq' },
+      'mi-ar-alien': { id: 'mi-ar-alien', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'signal.legacy-thing.x' },
+      'mi-ar-record': { id: 'mi-ar-record', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: 'capital', triggerKey: 'signal.market-state.range-break-nasdaq' },
+      'mi-ar-calendar': { id: 'mi-ar-calendar', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'calendar.refresh' },
+      'mi-ar-schedule': { id: 'mi-ar-schedule', eventGroupId: 'mi-eg-1', status: 'succeeded', moduleId: null, triggerKey: 'schedule.europe.open' }
+    }
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: ['old', 'alien', 'record', 'calendar', 'schedule'].map(row), nextCursor: null })),
+        getSummary: vi.fn(() => undefined),
+        getRun: vi.fn((id: string) => runs[id])
+      } as never
+    })
+
+    const byRun = new Map(service.listTimeline({ limit: 50 }).items.map(item => [item.analysisRunId, item.moduleId]))
+    expect(byRun.get('mi-ar-old')).toBe('market-state')
+    // 闭集外的段不取：那是另一个名字，不是模块。
+    expect(byRun.get('mi-ar-alien')).toBeNull()
+    // 记录与键不一致：以记录为准（防分叉），不拿键去覆盖记录。
+    expect(byRun.get('mi-ar-record')).toBe('capital')
+    // 精确键族/定时盘口不走这条回填：它们本来就该由渲染层的 null 分支取方框徽记。
+    expect(byRun.get('mi-ar-calendar')).toBeNull()
+    expect(byRun.get('mi-ar-schedule')).toBeNull()
+  })
+
+  it('carries the module on unpublished rows too, so a running or failed row keeps its badge', () => {
+    const at = '2026-11-30T05:00:00.000Z'
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: [], nextCursor: null })),
+        records: {
+          listRuns: vi.fn(() => [
+            { id: 'mi-ar-run', eventGroupId: 'mi-eg-1', analysisPhase: 'correction', status: 'running', failureCode: null, queuedAt: at, startedAt: at, moduleId: 'open-interest', triggerKey: 'signal.open-interest.liquidation', snapshotId: 'mi-es-1' }
+          ])
+        },
+        getEventGroup: vi.fn(() => ({ id: 'mi-eg-1', groupType: 'funding', groupSubject: 'BTC 永续', mergeKey: 'signal|open-interest|2026-11-30' })),
+        getSnapshot: vi.fn(() => undefined)
+      } as never
+    })
+
+    const item = service.listTimeline({ limit: 50 }).items[0]
+    expect(item?.status).toBe('running')
+    expect(item?.moduleId).toBe('open-interest')
+    expect(item?.triggerKey).toBe('signal.open-interest.liquidation')
+  })
+
   it('keeps an empty published assessment instead of falling back to the stored excerpt', () => {
     const entry = { id: 'mi-tl-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published', occurredAt: '2026-09-28T00:00:00.000Z', summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '历史截断摘要', version: 1 }
     const service = createAnalysisTimelineService({
@@ -110,6 +193,26 @@ describe('analysisTimelineService', () => {
     expect(change).not.toHaveProperty('summary')
     // The renderer must get display fields, not internal identifiers.
     expect(change?.facts).toEqual([expect.objectContaining({ domain: 'macro', metric: 'actual', kind: 'changed', previousValue: '3.2', value: '3.4' })])
+  })
+
+  it('carries the failure detail code to the renderer so the drawer can name the reason', () => {
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        getRun: vi.fn(() => ({
+          id: 'mi-ar-fail', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'invalid-output',
+          failureCode: 'analysis-invalid-output-schema', failureDetailCode: 'shape:knownFacts',
+          queuedAt: '2026-11-30T00:00:00.000Z', startedAt: null, completedAt: '2026-11-30T00:01:00.000Z', snapshotId: 'mi-es-1'
+        })),
+        getSnapshot: vi.fn(() => ({ id: 'mi-es-1', eventGroupId: 'mi-eg-1', asOf: '2026-11-30T00:00:00.000Z', dataCutoff: '2026-11-30T00:00:00.000Z', snapshotHash: 'h', facts: [], missingDomains: [], caveats: [], evidenceRefs: [] }))
+      } as never
+    })
+
+    // 用户 2026-11-30：失败原因要能到界面。投影丢这一列，抽屉就只剩罐头句。
+    expect(service.getAnalysisRun('mi-ar-fail')).toMatchObject({
+      failureCode: 'analysis-invalid-output-schema',
+      failureDetailCode: 'shape:knownFacts'
+    })
   })
 
   it('creates one follow-up session only after validating the same event group and run', async () => {

@@ -71,7 +71,7 @@ it('refuses outside 24h, and shows no correlation beside a window it does not be
   expect(body.querySelector('[data-reading-correlation]')).toBeNull()
 })
 
-it('refuses with the leg named when a leg has no value, and when none fits', async () => {
+it('refuses with the leg named when a leg has no value, and when it is stale', async () => {
   const missing = await host({ state: 'undetermined', reason: 'legs-missing', leg: 'gold', refuted: [] })
   expect(missing.querySelector('[data-reading-reason="legs-missing"]')?.textContent).toContain(text.reading.legs.gold)
   // 缺腿那句不再写「数据不足，暂不判」：说缺哪条、判不出哪一档。
@@ -79,13 +79,6 @@ it('refuses with the leg named when a leg has no value, and when none fits', asy
     .toBe(text.reading.undetermined['legs-missing'].replace('{leg}', text.reading.legs.gold))
   const stale = await host({ state: 'undetermined', reason: 'stale', leg: 'btc', refuted: [] })
   expect(stale.querySelector('[data-reading-reason="stale"]')?.textContent).toContain(text.reading.legs.btc)
-  const noMatch = await host({ state: 'undetermined', reason: 'no-match', refuted: [{ scenario: 'risk-on', leg: 'dxy' }] })
-  expect(noMatch.querySelector('[data-reading-reason="no-match"]')?.textContent).toBe(text.reading.undetermined['no-match'])
-  // 认不出组合时要说清**最接近**的剧本与**是哪条腿没走成**：只点名字读起来像半句话（读者 10-16 反馈）。
-  const nearest = noMatch.querySelector('[data-reading-nearest="risk-on"]')?.textContent ?? ''
-  expect(nearest).toContain(text.reading.scenarios['risk-on'])
-  expect(nearest).toContain(text.reading.legs.dxy)
-  expect(noMatch.querySelector('[data-reading-refuted]')).toBeNull()
 })
 
 it('with one leg missing, still says what the other legs rule out', async () => {
@@ -104,28 +97,33 @@ it('with one leg missing, still says what the other legs rule out', async () => 
   expect(ruled.querySelector('[data-reading-reason="legs-missing"]')).not.toBeNull()
 })
 
-it('describes what the legs actually did when no scenario fits, instead of only saying it cannot tell', async () => {
-  const leg = (id: string, direction: string, returnPercent: number) => ({ leg: id, direction, returnPercent })
-  // 四条腿都在平常波动里（读者 2026-10-16 的那一屏）：说明"没有东西在推"，而不是"我不知道"。
-  const none = await host({ state: 'undetermined', reason: 'no-match', refuted: [], legs: [
-    leg('dxy', 'flat', -0.01), leg('gold', 'flat', 0.27), leg('index', 'flat', 0.21), leg('btc', 'flat', 0.54)] } as never)
-  expect(none.querySelector('[data-reading-fallback="0"]')?.textContent).toBe(text.reading.noDriverNone)
-  // 只有一条在走：把它连名字带幅度说出来（方向短语里已经含幅度，不再重复）。
-  const one = await host({ state: 'undetermined', reason: 'no-match', refuted: [], legs: [
-    leg('dxy', 'flat', -0.01), leg('gold', 'flat', 0.27), leg('index', 'up', 0.52), leg('btc', 'flat', 0.54)] } as never)
-  const oneText = one.querySelector('[data-reading-fallback="1"]')?.textContent ?? ''
-  expect(oneText).toContain(text.reading.legs.index)
-  expect(oneText).toContain('0.52%')
-  // 有几条各自在走：列出明细。
-  const several = await host({ state: 'undetermined', reason: 'no-match', refuted: [], legs: [
-    leg('dxy', 'down', -0.35), leg('gold', 'flat', 0.27), leg('index', 'up', 0.60), leg('btc', 'down', -1.60)] } as never)
-  const severalText = several.querySelector('[data-reading-fallback="3"]')?.textContent ?? ''
-  expect(severalText).toContain(text.reading.legs.dxy)
-  expect(severalText).toContain('0.35%')
-  expect(severalText).toContain('0.60%')
-  // 没有腿集可描述时（缺腿/停更/非 24H）不编：不渲染兜底描述。
-  const noLegs = await host({ state: 'undetermined', reason: 'window-not-judged', refuted: [] })
-  expect(noLegs.querySelector('[data-reading-fallback]')).toBeNull()
+/**
+ * 没有命中任何一个剧本时**整块不显示**（用户 2026-11-26 的截图）：「怎么读」标题、看不出是哪一种、
+ * 兜底描述、最接近的那一条——整块都在复述「什么都没发生」，占掉一整行只换来一句没有消息。
+ *
+ * 边界：缺腿 / 数据停更 / 窗口不判 **仍要显示**——那三种是在说「为什么判不出」，是内容，不是空话。
+ */
+it('shows nothing at all when no scenario matched', async () => {
+  const none = await host({ state: 'undetermined', reason: 'no-match', refuted: [] })
+  expect(none.querySelector('[data-cross-asset-region="reading"]')).toBeNull()
+  expect(none.textContent).toBe('')
+  // 有「最接近的那一条」时也一样：不许只留半块、也不许留个空壳。
+  const nearest = await host({ state: 'undetermined', reason: 'no-match', refuted: [{ scenario: 'risk-on', leg: 'dxy' }] })
+  expect(nearest.querySelector('[data-cross-asset-region="reading"]')).toBeNull()
+  expect(nearest.textContent).toBe('')
+})
+
+it('still says why it cannot judge when a leg is missing, stale, or the window is not judged', async () => {
+  const cases = [
+    { state: 'undetermined', reason: 'legs-missing', leg: 'gold', refuted: [] },
+    { state: 'undetermined', reason: 'stale', leg: 'btc', refuted: [] },
+    { state: 'undetermined', reason: 'window-not-judged', refuted: [] }
+  ] as const
+  for (const value of cases) {
+    const body = await host(value as never)
+    expect(body.querySelector('[data-cross-asset-region="reading"]'), value.reason).not.toBeNull()
+    expect(body.querySelector('[data-reading-reason]')?.textContent, value.reason).not.toBe('')
+  }
 })
 
 it('is one footnote spanning the panel, not a card, and the correlation closes it at the right edge', async () => {

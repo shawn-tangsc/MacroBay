@@ -1,11 +1,16 @@
 import { join } from 'node:path'
+import type { DatabaseSync } from 'node:sqlite'
 
 import type { JobRuntime } from '@platform/jobs'
 
 import { createDeribitOptionsClient } from './deribitOptionsClient'
-import { createOptionSkewPointStore, type OptionSkewStoreRead } from './optionSkewPointStore'
+import { createOptionSkewPointStore, readFetchFailureCode, type OptionSkewStoreRead } from './optionSkewPointStore'
 import { OPTION_SKEW_COLLECT_JOB_ID } from './optionSkewJobId'
 import { createOptionSkewRuntime, needsStartupCatchUp } from './optionSkewRuntime'
+import { optionsExpirySnapshotPolicy } from '../macro-calendar/options-expiry/optionsExpiryAggregator'
+import { purgeOptionsExpirySnapshots, writeOptionsExpirySnapshots } from '../macro-calendar/options-expiry/optionsExpirySnapshotStore'
+import { purgeOptionsExpiryDays, writeOptionsExpiryRound } from '../macro-calendar/options-expiry/optionsExpiryDaysStore'
+import { writeOptionsExpiryMonthSchedule } from '../macro-calendar/options-expiry/optionsExpiryMonthScheduleStore'
 
 /**
  * 期权偏斜采集的**唯一装配点**：创建存储与运行时，把读口接给公开查询、把探针接给「测试连接」。
@@ -29,9 +34,29 @@ export function wireOptionSkew(deps: {
   jobRuntime: JobRuntime
   platformFetch: typeof fetch
   dataDir: string
+  /** 日历库：到期规模快照写它（R46 §5）。不传就不写（演示装配可以只要偏斜）。 */
+  database?: DatabaseSync
+  /**
+   * 产品日志。**「这一轮采到没采到、聚合出几行、写进去几行」只有接上它才看得见**：
+   * 不接，运行时的每一句都进 `() => undefined`，采集就成了「跑完了、什么也没说」——
+   * R46 写侧 2026-11-26 快照表 0 行、日志里一条都对不上，就是栽在这一句上。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   isEnabled: () => Promise<boolean>
   onReady: (parts: Readonly<{
     readSnapshot: () => OptionSkewStoreRead
+    /**
+     * 最近一轮的失败码，**不筛种类**（连接、HTTP、形状都算）。
+     *
+     * 日历的到期规模要用它判「这一轮到底采没采到」：`readSnapshot().lastFailureCause` 只把两种
+     * 连接类失败摊出来，形状失败在它那里是 `undefined`——于是上一轮的快照会被当成这一轮发出去。
+     */
+    readLastFailureCode: () => string | undefined
+    /**
+     * **链没抓到**的原因（到期规模只认这一个）：`lastFailureCode` 还包括「链抓到了但 25Δ 括号
+     * 没凑出来」，拿它判采集失败会把有数的到期说成「暂时读不到」。
+     */
+    readLastFetchFailureCode: () => string | undefined
     /** 与 `OptionSkewRuntime['probe']` 同一形状（`failureCode` 是字符串码，由卡侧映射成句子）。 */
     probe: () => Promise<Readonly<{ state: 'available' } | { state: 'unavailable'; failureCode: string }>>
   }>) => void
@@ -41,11 +66,30 @@ export function wireOptionSkew(deps: {
     jobRuntime: deps.jobRuntime,
     store,
     client: createDeribitOptionsClient({ fetch: (url, init) => deps.platformFetch(url, init) }),
-    isEnabled: deps.isEnabled
+    isEnabled: deps.isEnabled,
+    ...(deps.log === undefined ? {} : {
+      log: (entry) => deps.log?.(entry.level, 'option-skew.round', { message: entry.message })
+    }),
+    ...(deps.database === undefined ? {} : {
+      expirySnapshots: {
+        write: (snapshots) => writeOptionsExpirySnapshots(deps.database!, snapshots, optionsExpirySnapshotPolicy.sourceId),
+        // 按档落行（v25）：与旧表双写，各自一个事务；新表失败不许影响旧表那一笔，反之亦然。
+        writeDays: (rows, round) => writeOptionsExpiryRound(deps.database!, rows, round, optionsExpirySnapshotPolicy.sourceId),
+        writeMonths: (months, observedAt) => writeOptionsExpiryMonthSchedule(
+          deps.database!, months, observedAt, optionsExpirySnapshotPolicy.sourceId
+        ),
+        purge: (today) => purgeOptionsExpirySnapshots(deps.database!, today) + purgeOptionsExpiryDays(deps.database!, today)
+      }
+    })
   })
   const ready = store.load()
     .then(async () => {
-      deps.onReady({ readSnapshot: () => store.readSnapshot(), probe: () => runtime.probe() })
+      deps.onReady({
+        readSnapshot: () => store.readSnapshot(),
+        readLastFailureCode: () => store.readState().lastFailureCode,
+        readLastFetchFailureCode: () => readFetchFailureCode(store.readState()),
+        probe: () => runtime.probe()
+      })
       /* **排期只有一条路径**：`runtime.start()` 末尾自己会 `sync()` 一次（按已存开关排期，
          否则重启后源会显示「未注册自动任务」）。这里不再补一次——两条路径以后容易不一致。 */
       runtime.start()

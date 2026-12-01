@@ -35,9 +35,9 @@ import {
   projectCrossAsset,
   projectFunding,
   projectMacroCalendar,
-  projectSentiment,
   type MarketAnalysisDomainObservation
 } from './marketAnalysisContextProjection'
+import { projectSentiment, readSentimentLegs } from './sentimentFactProjection'
 
 export {
   buildMarketAnalysisDomainAccessMatrix,
@@ -60,7 +60,7 @@ const CONTEXT_FACT_DOMAIN_ORDER: readonly AnalysisDomain[] = ['macro', 'cross-as
 type MarketAnalysisContextQueryService = Pick<PublicQueryService, 'queryFearGreedSnapshot' | 'queryFundingRateHistory' | 'queryOpenInterestHistory' | 'queryCapitalConditionsSnapshot' | 'queryCrossAssetSnapshot' | 'getSourceHealth'> &
   // Optional so a test double or an older wiring still compiles; the projection treats an absent
   // reader exactly like an unavailable answer.
-  Partial<Pick<PublicQueryService, 'queryMarketDivergence'>> &
+  Partial<Pick<PublicQueryService, 'queryMarketDivergence' | 'querySentimentOptionsCard'>> &
   Partial<Pick<PublicQueryService,
     'queryMacroEconomicCalendarMonth' | 'queryMarketCalendarMonth' | 'queryMacroMarketSnapshot' | 'queryMacroRatesSnapshot' | 'queryPolicyPath'>>
 
@@ -159,8 +159,8 @@ export async function buildMarketAnalysisContext(
   } else observations.capital = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('sentiment')) {
-    const result = await safeQuery(() => publicQueryService.queryFearGreedSnapshot({ asOf: input.asOf }))
-    safeProject(() => projectSentiment(result, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment')
+    const legs = await readSentimentLegs(publicQueryService, input.asOf, safeQuery)
+    safeProject(() => projectSentiment(legs.index, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment')
   } else observations.sentiment = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('funding')) {

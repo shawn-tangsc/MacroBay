@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
-import { IndicatorCards, type IndicatorCardGroup } from './IndicatorCards'
+import { IndicatorCards, chipText, type IndicatorCardGroup } from './IndicatorCards'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { productText } from '../../shared/i18n/productText'
 import type { MacroIndicatorCardFact } from '../../../service/intelligence/macro-calendar/macroIndicatorCardFacts'
@@ -65,6 +65,7 @@ afterEach(async () => {
 async function renderCards(input: Readonly<{
   facts?: readonly MacroIndicatorCardFact[]
   unreadable?: boolean
+  now?: string
 }>): Promise<string> {
   await act(async () => {
     root!.render(<ShellLanguageProvider language="zh-CN"><ShellTimeZoneProvider timeZone="Asia/Shanghai">
@@ -72,7 +73,7 @@ async function renderCards(input: Readonly<{
         {...(input.facts === undefined ? {} : { facts: input.facts })}
         {...(input.unreadable === true ? { unreadable: true } : {})}
         text={text} calendarText={calendarText} timeZone="Asia/Shanghai"
-        now="2026-11-14T00:00:00.000Z" resolveKey={() => ''} />
+        now={input.now ?? '2026-11-14T00:00:00.000Z'} resolveKey={() => ''} />
     </ShellTimeZoneProvider></ShellLanguageProvider>)
   })
   return document.body.querySelector('[data-card="upcoming"]')?.textContent ?? ''
@@ -248,5 +249,161 @@ describe('paging: the previous period is off limits when it has no data at all',
     await act(async () => { prev.click() })
     expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
     expect(document.body.textContent).not.toContain('读取失败')
+  })
+})
+
+/**
+ * 默认页（用户 2026-11-26）：**盘口都没开的时候，卡片默认开刚发布那页**。
+ * 原来写死「默认打开未来那页」，于是一打开就是「本期暂无预期（盘未开）」这张空页，
+ * 刚发布的四个数要读者自己往左翻。只有这一个例外：有预期、或已发布页没数，仍开下一期。
+ */
+describe('the default page follows whether this period has a market', () => {
+  /** 发布日必须落在 3 天窗口内（`now` 是 11-14），否则就是三周前的旧页，不抢默认。 */
+  const at = '2026-11-13T13:30:00.000Z'
+  /** 这一期四个数都有；下一期排上了但一个盘都没开。 */
+  const releasedNoMarket: readonly MacroIndicatorCardFact[] = [
+    { metricKey: 'US.CPI.NSA.YOY', state: 'provided', period: '2026-10', releasedAt: at, value: 3.8, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute', expectedState: 'no-market' } },
+    { metricKey: 'US.CPI.SA.MOM', state: 'provided', period: '2026-10', releasedAt: at, value: 0.3, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute', expectedState: 'no-market' } }
+  ]
+  /** 同样没开市，但下一期有预期：不是这个例外，仍开下一期。 */
+  const releasedWithMarket: readonly MacroIndicatorCardFact[] = [
+    { ...releasedNoMarket[0]!, next: { period: '2026-11', releaseAt, timePrecision: 'minute',
+      expected: { value: 3.2, asOf: at, provenance: 'market-implied' as const } } },
+    releasedNoMarket[1]!
+  ]
+
+  it('opens the released page when this period has no market and the release has numbers', async () => {
+    await renderCards({ facts: releasedNoMarket })
+    expect(document.body.querySelector('[data-card="released"]')?.textContent).toContain('3.8')
+    expect(document.body.querySelector('[data-card="upcoming"]')).toBeNull()
+  })
+
+  it('still opens the next-release page when there is an expectation', async () => {
+    await renderCards({ facts: releasedWithMarket })
+    expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+
+  it('never steals back the page the reader picked, even when data refreshes', async () => {
+    await renderCards({ facts: releasedNoMarket })
+    const nextArrow = document.body.querySelectorAll<HTMLButtonElement>('[data-card="released"] .mk-nav button')[1]!
+    await act(async () => { nextArrow.click() })
+    expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
+    // 同一批数据再渲染一次（宿主刷新）：仍停在读者选的那页。
+    await renderCards({ facts: releasedNoMarket })
+    expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+
+  /**
+   * 边界与时钟环**同一天同一判据**（产品 2026-11-26 定）：11-25 发布 → 25/26/27 首屏是已发布页，
+   * 28 号（`daysSince = 3`）起回到下次发布页——与 `clockCardModel.test` 里那条环上用例同一组日期，
+   * 哪天有人改了这个常量或比较符，两处一起红，不会只红一边。
+   */
+  it('hands the default back to the next release on the same day the ring does', async () => {
+    const releasedOn25 = releasedNoMarket.map((fact) => ({ ...fact, releasedAt: '2026-11-25T13:30:00.000Z' }))
+    for (const now of ['2026-11-25T00:00:00.000Z', '2026-11-26T00:00:00.000Z', '2026-11-27T00:00:00.000Z']) {
+      await renderCards({ facts: releasedOn25, now })
+      expect(document.body.querySelector('[data-card="released"]'), `${now} 仍应是已发布页`).not.toBeNull()
+    }
+    // 换一棵新的组件树：默认页「只定一次」，同一棵树里换 now 不会再定第二次（那正是要保的行为）。
+    await act(async () => root?.unmount())
+    root = createRoot(host!)
+    await renderCards({ facts: releasedOn25, now: '2026-11-28T00:00:00.000Z' })
+    expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+
+  it('leaves an old page alone once the release is more than three days back', async () => {
+    // 同一个盘未开的夹具，只把发布日挪到 4 天前（11-10）：旧页不许冒充「刚发布」。
+    const stale = releasedNoMarket.map((fact) => ({ ...fact, releasedAt: '2026-11-10T13:30:00.000Z' }))
+    await renderCards({ facts: stale })
+    expect(document.body.querySelector('[data-card="upcoming"]')).not.toBeNull()
+    expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+
+  it('does not jump before the data has arrived', async () => {
+    // 还没读完：先画等待态（下一期那页的加载态），不抢先切到已发布页。
+    await renderCards({})
+    expect(document.body.querySelector('[data-card="released"]')).toBeNull()
+  })
+})
+
+/**
+ * **预期差那一格的判据**（用户 2026-11 拍板：PCE 预期有值就必须出高低标记）。
+ *
+ * 标记只由事实里的 `consensus` 决定——服务层「借备源预期」对不上实际值时不写共识，
+ * 那一格就渲染不出「高于/低于预期」。这条断言的是**标记本身出不出来**，不是「日志调了一次」。
+ */
+describe('预期差标记', () => {
+  const row = { metricKey: 'US.CORE_PCE.SA.YOY' as const, label: text.cardRows.coreYoy, kind: 'yoy' as const }
+  const fact: MacroIndicatorCardFact = {
+    metricKey: 'US.CORE_PCE.SA.YOY', state: 'provided', period: '2026-10', value: 3.3, unit: 'percent'
+  }
+
+  it('does not draw a mark when the fact carries no expectation', () => {
+    expect(chipText(fact, row, text)).toBeUndefined()
+  })
+
+  it('draws the mark from the fact expectation, which the backup gate only fills when the actual values agree', () => {
+    const chip = chipText({
+      ...fact,
+      consensus: { value: 3.2, provenance: 'source-survey', asOf: '2026-11-26T00:27:45.000Z' }
+    }, row, text)
+    expect(chip).toEqual({ label: `+0.1pp · ${text.cardFace.chipUp}`, tone: 'up' })
+  })
+})
+
+/**
+ * 预期数字可点（用户 2026-11-27）：点开进这一格的盘口。
+ *
+ * 地址只从读数来（`next.expected.marketUrl`，源核对通过才有）。三条判据：
+ * 有地址 → 数字本身是链接、href 就是那一条；没有地址 → 页面上一个 `a` 都不许有（别留假控件、
+ * 更不许按名字拼地址）；链接只包数字，整行/整卡不是链接。
+ */
+describe('a clickable expectation opens its own market', () => {
+  const at = '2026-11-10T13:30:00.000Z'
+  const releaseAt = '2026-12-10T13:30:00.000Z'
+  const facts = (marketUrl?: string): readonly MacroIndicatorCardFact[] => [
+    { metricKey: 'US.CPI.NSA.YOY', state: 'provided', period: '2026-10', releasedAt: at, value: 3.8, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute',
+        expected: { value: 3.2, asOf: at, provenance: 'market-implied',
+          ...(marketUrl === undefined ? {} : { marketUrl }) } } },
+    { metricKey: 'US.CPI.SA.MOM', state: 'provided', period: '2026-10', releasedAt: at, value: 0.3, unit: 'percent',
+      next: { period: '2026-11', releaseAt, timePrecision: 'minute', expectedState: 'no-market' } }
+  ]
+
+  it('links exactly the expected number to the venue page in the reading', async () => {
+    const url = 'https://polymarket.com/event/us-cpi-2026-11'
+    await renderCards({ facts: facts(url) })
+    const cell = document.body.querySelector<HTMLAnchorElement>('[data-card="upcoming"] dd a.mk-vrow__link')
+    expect(cell, '有地址就要可点').not.toBeNull()
+    expect(cell!.getAttribute('href')).toBe(url)
+    // 外链走法：开新窗口请求交给宿主 openExternal。
+    expect(cell!.getAttribute('target')).toBe('_blank')
+    expect(cell!.getAttribute('rel')).toBe('noreferrer')
+    // 链接只包数字：这一格可点，整行不是链接。
+    expect(cell!.textContent).toBe('约 3.2%')
+    expect(cell!.closest('a')).toBe(cell)
+    expect(cell!.parentElement?.tagName).toBe('DD')
+    // 读屏要听得出是哪一格、值是多少。
+    expect(cell!.getAttribute('aria-label')).toBe('年率 的盘口（约 3.2%），在浏览器中打开')
+  })
+
+  it('renders no link at all when the reading carries no venue address', async () => {
+    await renderCards({ facts: facts() })
+    expect(document.body.querySelectorAll('a')).toHaveLength(0)
+    // 数字照常显示，只是不可点。
+    expect(document.body.textContent).toContain('约 3.2%')
+  })
+
+  it('leaves the row that has no market alone', async () => {
+    await renderCards({ facts: facts('https://polymarket.com/event/us-cpi-2026-11') })
+    const rows = [...document.body.querySelectorAll('[data-card="upcoming"] .mk-vrow')]
+    const withoutMarket = rows.find((row) => (row.textContent ?? '').includes('暂无预期'))!
+    expect(withoutMarket.querySelector('a')).toBeNull()
+    expect(document.body.querySelectorAll('a')).toHaveLength(1)
   })
 })

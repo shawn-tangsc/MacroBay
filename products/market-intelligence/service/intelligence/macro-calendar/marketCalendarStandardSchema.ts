@@ -49,6 +49,11 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
       -- 可空；旧行 NULL = 数值未记录，不是 0。展示仍读 values_json，计算只读这一列。
       numeric_json text,
       source_provider_id text not null,
+      -- 这一行的值被哪些来源写过值（迁移 27，JSON 数组、append-only 并集）：
+      -- source_provider_id 是 last-write-wins（值本来就是 json_patch 合并写进去的），
+      -- 「最后写者」不等于「这些数是谁给的」。标记（「市场 · 未验证」）必须按**集合**判，
+      -- 而且方向是粘性的：只要有一个市场源写过值，就永不回到「已核验」。
+      value_source_providers text not null default '[]',
       source_event_id text not null,
       -- **源内发布 id**（架构师 2026-11-21 批 (b)）：判别「同一发布改了排期」与「同期的第二次真实发布」
       -- 的唯一依据。可空：旧行为 NULL。
@@ -196,6 +201,60 @@ export function ensureCalendarStandardTables(database: DatabaseSync): void {
     // 老行没有这一列：按写入时刻回填（它是我们唯一有的事实），之后的写入按真值比。
     database.exec(`alter table ${eventsTable} add column data_observed_at text`)
     database.exec(`update ${eventsTable} set data_observed_at = observed_at where data_observed_at is null`)
+  }
+  /**
+   * **迁移 27：值来源集合**（架构师 2026-11-28）。
+   *
+   * 标记原来读 `source_provider_id`，那是 last-write-wins：同一条发布被官方与市场双写命中同一行时，
+   * 「市场 · 未验证」会随采集顺序出现/消失。新增一列 append-only 并集，写入端每次把当次来源并进去，
+   * 标记按集合判（任一非官方 → 未验证，粘性）。
+   *
+   * **回填口径（我判的）**：旧行没有集合，只能用现有的 `source_provider_id` 初始化成单元素数组。
+   * 这不是「历史上真的只有一个来源写过」，而是**唯一还能拿到的证据**：按别的口径（例如一律标未验证）
+   * 会把真正只被官方写过的那批行也降级，那是用一个新的错误去纠一个旧的错误。
+   * 已知局限写进提交说明：曾经被官方与市场都写过值、最后写者是官方的老行，回填后可能仍显示「已核验」，
+   * 直到下一次写入把它补全。
+   */
+  if (!columns.some((column) => column.name === 'value_source_providers')) {
+    database.exec(`alter table ${eventsTable} add column value_source_providers text not null default '[]'`)
+    /**
+     * 回填带 **consensus 旁证**（架构师 2026-11-28 R1）：官方三源不产 consensus，所以
+     * `values_json` 里有非空 consensus 的行**必然**被市场源写过值（值是 json_patch 合并的，
+     * 市场那几个数还在里面）。这类行回填成 `[source_provider_id, 'unattributed']`，判据自然判未验证。
+     *
+     * 为什么必须在这一版做：回填后集合都是单元素，「这一行是回填出来的」就永久丢了——以后
+     * 纠正性迁移分不出「回填的官方单值」和「真只被官方写过的行」。而旁证是硬证据，不是猜测。
+     */
+    database.exec(`update ${eventsTable}
+      set value_source_providers = case
+        when json_valid(values_json)
+          and json_extract(values_json, '$.consensus') is not null
+          and trim(cast(json_extract(values_json, '$.consensus') as text)) <> ''
+          then json_array(source_provider_id, 'unattributed')
+        else json_array(source_provider_id) end
+      where (value_source_providers is null or value_source_providers = '[]') and source_provider_id is not null`)
+  }
+  /**
+   * **迁移 28：把订正补到「已经跑过 v27」的库上**（界面设计 2026-11-28 查出的真缺陷）。
+   *
+   * v27 的回填整段包在「列不存在」里。`c5681ce30` 先落过一次单值回填，于是凡是在那之后打开过库的
+   * 环境，列已经存在 → 整段跳过 → 带 consensus 的老行仍是单元素，两面继续显示「已核验」
+   * （只是两面错得一致）。两笔相隔 8 分钟，中途只要起过应用就会中这一档。
+   *
+   * 所以这步**不按列有无判**，而按证据判、并且是幂等数据订正：
+   * `values_json` 有非空 consensus（官方三源不产 consensus → 必有市场源写过值）
+   * 且集合长度为 1（还没补过）→ 追加 `'unattributed'`。append-only，与写侧同一套并集语义，
+   * 重复跑不增生（补过之后长度是 2，不再命中）。
+   */
+  if (columns.some((column) => column.name === 'value_source_providers')) {
+    database.exec(`update ${eventsTable}
+      set value_source_providers = json_insert(value_source_providers, '$[#]', 'unattributed')
+      where json_valid(values_json)
+        and json_extract(values_json, '$.consensus') is not null
+        and trim(cast(json_extract(values_json, '$.consensus') as text)) <> ''
+        and json_valid(value_source_providers)
+        and json_array_length(value_source_providers) = 1
+        and instr(value_source_providers, '"unattributed"') = 0`)
   }
   // 存量回填一次：老行的 value_state 是空的，空着会让视图把它们当「没值」折掉。
   database.exec(`update ${eventsTable}

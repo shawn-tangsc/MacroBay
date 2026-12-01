@@ -4,6 +4,7 @@ import { productText } from '../desktop/shared/i18n/productText'
 import type { DailyBriefingDocument } from './dailyBriefing'
 import { briefingDataRows } from './dailyBriefingDataGroups'
 import { dailyBriefingToMarkdown } from './dailyBriefingMarkdown'
+import { briefingSessionLine } from './dailyBriefingSession'
 
 const labels = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
 
@@ -607,5 +608,24 @@ describe('the copied text carries the same two blocks as the page', () => {
     // 句子在小标题下、排期清单之前。
     expect(text.indexOf(labels.nextImportanceUnknown.sentence)).toBeLessThan(text.indexOf(labels.nextImportanceUnknown.scheduleTitle))
     expect(text).toContain('2026-11-03')
+  })
+})
+
+describe('复制文本与导出图说同一句「今天开不开市」', () => {
+  it('休市那天两个出口用同一句、同一份字段', () => {
+    const base = document()
+    const session = { dayType: 'closed' as const, name: 'Thanksgiving Day' }
+    const markdown = dailyBriefingToMarkdown({ ...base, session }, options)
+    // 句子只在一处拼（`briefingSessionLine`）：海报调它，复制文本也调它，所以两边逐字相同。
+    expect(markdown).toContain(briefingSessionLine(session, labels.session))
+    expect(briefingSessionLine(session, labels.session))
+      .toBe('今日美股休市（Thanksgiving Day） · 加密照常交易')
+    // 印在头部之后、正文之前：读者先知道今天是什么性质的一天。
+    const lines = markdown.split('\n')
+    expect(lines.findIndex((line) => line.includes('今日美股休市'))).toBeLessThan(lines.findIndex((line) => line === '## 过去 24 小时要闻'))
+  })
+
+  it('普通日子没有这一段', () => {
+    expect(dailyBriefingToMarkdown(document(), options)).not.toContain('今日美股')
   })
 })

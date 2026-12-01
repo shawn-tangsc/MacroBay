@@ -561,6 +561,64 @@ describe('analysisOrchestrator', () => {
       .toContain('新闻舆情')
   })
 
+  it('judges the market-state trigger leg from the run row, without reading the ledger', async () => {
+    const updateRunStatus = vi.fn()
+    const snapshot = {
+      id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+      profileId: 'crypto-market-analysis-v1',
+      facts: [
+        // 触发腿的读数（BTC）与一条无关的官方读数各一条：输出只引后者时，腿没有被引用。
+        { factId: 'fact-btc', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: 1, unit: 'percent', sourceId: 'cross', sourceLabel: 'cross', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'evidence-btc' },
+        { factId: 'fact-1', domain: 'macro', subject: 'CPI', metric: 'actual', value: '3.2', unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'evidence-1' }
+      ],
+      missingDomains: [], caveats: [],
+      evidenceRefs: [{ evidenceRefId: 'evidence-btc' }, { evidenceRefId: 'evidence-1' }],
+      sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+    }
+    const run = { ...fixtureRunShape(), moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move-btc' }
+    const output = validOutput()
+    // 论证区全部引官方读数：登记的 knownFacts 不算回答。
+    output.transmissionHypotheses = [{ statement: '官方发布。', evidenceRefIds: ['evidence-1'] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '官方发布可核验。', evidenceRefId: 'evidence-1' }]
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: ['evidence-1'] }))
+    output.nextCatalysts = []
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => run, getSnapshot: () => snapshot }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC',
+      idFactory: idFactory()
+    })
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'trigger-leg:btc'
+    }))
+  })
+
+  it('writes a marker for a rule it cannot judge, instead of passing silently', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const run = { ...fixtureRunShape(), moduleId: 'market-state', triggerKey: 'signal.market-state.reading-flip' }
+      const orchestrator = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => run }),
+        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+        now: () => asOf, timeZone: () => 'UTC',
+        idFactory: idFactory()
+      })
+
+      expect(await orchestrator.run({ analysisRunId: 'mi-ar-1' })).toMatchObject({ status: 'succeeded' })
+      // 读数翻面没有腿：不判，但必须留一行具名痕——静默放过等于把「没判」画成「判过了」。
+      const marker = spy.mock.calls.map(call => String(call[0])).find(line => line.includes('MI_ANALYSIS_RULE_NOT_APPLICABLE'))
+      expect(marker).toBeDefined()
+      expect(marker).toContain('market-state-rule-has-no-leg')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('records which evidence rule rejected the output, not only the shared code', async () => {
     const updateRunStatus = vi.fn()
     const repository = createRepository({
@@ -586,7 +644,7 @@ describe('analysisOrchestrator', () => {
       directions: [
         { horizon: 'short', direction: 'range', rationale: '短期无方向。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] },
         { horizon: 'medium', direction: 'range', rationale: '中期无方向。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] },
-        { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] }
+        { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['mi-ev-1'] }
       ],
       nextCatalysts: [], dataCaveats: [], evidenceRefs: ['mi-ev-unknown']
     }
@@ -673,34 +731,33 @@ describe('analysisOrchestrator', () => {
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),
         structuredModelInvocation: { invoke } as never,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
-        notifyAnalysisConclusion,
-        readTriggerSignal: () => ({ direction: 'bearish' as const, factIds: ['fact-1'] })
+        notifyAnalysisConclusion
       })
 
       await orchestrator.run({ analysisRunId: 'mi-ar-1' })
 
       expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+      // 2026-12-01 去掉「同向收窄」之后，通知里不再需要信号方向与引用事实（判定只读配额）：
+      // notice 的原料就是结论句、方向、来源与去重分量。
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
         runId: 'mi-ar-1',
         triggerKey: 'signal.open-interest.oi-liquidation-proxy',
         bucket: 'signal:mi-eg-1',
         cutoff: asOf,
         conclusionDirection: 'range',
-        summary: '官方数据已发布，市场反应仍需观察。',
-        citedFactIds: ['fact-1'],
-        triggerDirection: 'bearish',
-        triggerFactIds: ['fact-1'],
-        citedCount: 1
+        summary: '官方数据已发布，市场反应仍需观察。'
       })
     })
 
     it('pushes a run that reached the importance threshold, whatever key the phase gave it', async () => {
       // 2026-11-09 的缺陷：消息面达门槛的运行也记成 `macro.actual.first-confirmed`，按前缀判会漏；
       // 判据改成原因码之后，同一条运行进推送判定。
+      // 2026-12-01：夹具原来用 `severity-confirmed`，那是一条生产零写入的死码，已从表里清掉；
+      // 这里换成仍在写、仍在表里的 `provider-surprise-confirmed`（同属日历线的「达门槛」）。
       const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
       const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => 'severity-confirmed' }),
+        repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => 'provider-surprise-confirmed' }),
         structuredModelInvocation: { invoke } as never,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
         notifyAnalysisConclusion
@@ -709,21 +766,47 @@ describe('analysisOrchestrator', () => {
       await orchestrator.run({ analysisRunId: 'mi-ar-1' })
       expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
       // 桶带原因码与事件：同一天两条不同事件各算一次，不会被同一个触发键并成一条。
-      expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'severity-confirmed:mi-eg-1' })
+      expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
     })
 
-    it('keeps routine slots and restart catch-ups out of the phone', async () => {
-      for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us', 'restart-initial-compensated', 'restart-review-compensated']) {
+    it('pushes the routine slots but keeps historical restart catch-ups out of the phone', async () => {
+      // 2026-12-01 用户要「每一次发布都推」：盘口三条从排除表挪到达门槛表。
+      //
+      // 两条补跑码后来被删净了（写它们的路径随条目触发一起删掉；先证明历史行不会因此被翻成「可推」
+      // 才删，见 `analysisConclusionPush.test.ts` 那条）。这里从**使用处**再钉一遍：老库里那些运行
+      // 就算再跑一次，notifier 也不该响——① 账本行还在；② 账本行已经被清理掉。
+      const historical = [
+        { reasonCode: 'restart-initial-compensated', triggerKey: 'macro.actual.first-confirmed' },
+        { reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }
+      ] as const
+      for (const row of historical) {
+        for (const ledgerStillThere of [true, false]) {
+          const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+          const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+          const orchestrator = createAnalysisOrchestrator({
+            repository: createRepository({
+              getRun: () => runFixture(row.triggerKey),
+              triggerReasonOf: () => (ledgerStillThere ? row.reasonCode : undefined)
+            }),
+            structuredModelInvocation: { invoke } as never,
+            now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
+            notifyAnalysisConclusion
+          })
+          await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+          expect(notifyAnalysisConclusion, `${row.reasonCode} ledger=${String(ledgerStillThere)}`).not.toHaveBeenCalled()
+        }
+      }
+      for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us']) {
         const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
         const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisOrchestrator({
-          repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => reasonCode }),
+          repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), triggerReasonOf: () => reasonCode }),
           structuredModelInvocation: { invoke } as never,
           now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
           notifyAnalysisConclusion
         })
         await orchestrator.run({ analysisRunId: 'mi-ar-1' })
-        expect(notifyAnalysisConclusion, reasonCode).not.toHaveBeenCalled()
+        expect(notifyAnalysisConclusion, reasonCode).toHaveBeenCalledTimes(1)
       }
     })
 
@@ -951,6 +1034,147 @@ function fixtureSnapshot() {
   } as unknown as import('../../../contracts/marketAnalysisContracts').EvidenceSnapshot
 }
 
+describe('macro release trigger facts (R44)', () => {
+  const eventKey = 'US.CPI'
+  const ref = `macro-calendar:official:${eventKey}`
+  const reading = (metric: string, factId: string) => ({
+    factId, domain: 'macro' as const, subject: eventKey, metric, value: '3.2', unit: 'percent',
+    sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const,
+    confidence: 1, comparability: 'comparable' as const, evidenceRefId: ref
+  })
+  const actualId = 'mi-fact-macro-actual'
+  const consensusId = 'mi-fact-macro-consensus'
+  const previousId = 'mi-fact-macro-previous'
+  const snapshot = {
+    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+    profileId: 'crypto-market-analysis-v1',
+    facts: [reading('actual', actualId), reading('consensus', consensusId), reading('previous', previousId)],
+    missingDomains: [], caveats: [], evidenceRefs: [{ evidenceRefId: ref }],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  }
+  const run = () => ({ ...fixtureRunShape(), moduleId: 'macro-calendar', triggerKey: 'signal.macro-calendar.release-initial', triggerEventKey: eventKey })
+  function coveredOutput() {
+    const output = validOutput()
+    // 整份输出的引用都指向这场发布的证据引用（快照里只有它）。
+    output.knownFacts = [{ factId: actualId, statement: '实际值。', evidenceRefIds: [ref] }, { factId: consensusId, statement: '预期。', evidenceRefIds: [ref] }, { factId: previousId, statement: '前值。', evidenceRefIds: [ref] }]
+    output.transmissionHypotheses = [{ statement: '发布后利率回落。', evidenceRefIds: [ref] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '官方发布可核验。', evidenceRefId: ref }]
+    output.counterEvidence = []
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: [ref] }))
+    output.nextCatalysts = [{ statement: '关注下一次发布。', evidenceRefIds: [ref] }]
+    output.scenarios = [{ ...output.scenarios[0]!, invalidation: { kind: 'fact', factId: actualId, relation: 'below', statement: '出现相反事实。' } }]
+    output.evidenceRefs = [ref]
+    return output
+  }
+  function orchestratorFor(updateRunStatus: ReturnType<typeof vi.fn>, output: ReturnType<typeof validOutput>) {
+    return createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => run(), getSnapshot: () => snapshot }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+  }
+
+  it('publishes a release that cites the release and carries all three readings', async () => {
+    expect(await orchestratorFor(vi.fn(), coveredOutput()).run({ analysisRunId: 'mi-ar-1' })).toMatchObject({ status: 'succeeded' })
+  })
+
+  it('rejects a release whose expectation never reaches the output, and names it', async () => {
+    // 发布身份从运行行带进校验器：这里只删预期那条 factId，判据必须点名 consensus。
+    const output = coveredOutput()
+    output.knownFacts = output.knownFacts.filter(claim => claim.factId !== consensusId)
+    const updateRunStatus = vi.fn()
+    const result = await orchestratorFor(updateRunStatus, output).run({ analysisRunId: 'mi-ar-1' })
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'missing:consensus'
+    }))
+  })
+})
+
+describe('news sentiment trigger anchor (R44)', () => {
+  const anchorItem = 'item-rss:guid:news-1'
+  const otherStory = 'item-rss:guid:news-2'
+  const newsRun = () => ({ ...fixtureRunShape(), moduleId: 'news-sentiment', triggerKey: 'signal.news-sentiment.strong-story' })
+  const newsFact = (itemId: string, factId: string) => ({
+    factId, domain: 'sentiment' as const, subject: 'BTC', metric: 'news-sentiment',
+    value: 'bearish · strength 4/5｜标题原文', unit: null, sourceId: 'coindesk', sourceLabel: 'coindesk',
+    observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 0.8, comparability: 'not-comparable' as const,
+    evidenceRefId: itemId
+  })
+  const newsSnapshot = {
+    id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+    profileId: 'crypto-market-analysis-v1',
+    facts: [
+      { factId: 'fact-1', domain: 'macro' as const, subject: 'CPI', metric: 'actual', value: '3.2', unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'evidence-1' },
+      newsFact(anchorItem, 'fact-news-anchor'),
+      newsFact(otherStory, 'fact-news-other')
+    ],
+    missingDomains: [], caveats: [], evidenceRefs: [{ evidenceRefId: 'evidence-1' }, { evidenceRefId: anchorItem }, { evidenceRefId: otherStory }],
+    sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+  }
+  /** 只引行情与另一条新闻：舆情门槛那条会放过（确实引了舆情事实），这一条必须拦。 */
+  function outputWithoutAnchor() {
+    const output = validOutput()
+    output.supportingEvidence = [{ statement: '另一条新闻同样偏空。', evidenceRefId: otherStory }]
+    return output
+  }
+  function orchestratorFor(repository: Record<string, unknown>, output = outputWithoutAnchor()) {
+    return createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => newsRun(), getSnapshot: () => newsSnapshot, ...repository }),
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC',
+      idFactory: idFactory()
+    })
+  }
+
+  it('refuses an answer that never cites the story the ledger names', async () => {
+    const updateRunStatus = vi.fn()
+    const result = await orchestratorFor({ updateRunStatus, triggerOf: () => ({ changeHash: `story:2026-11-30:${anchorItem}`, reasonCode: 'sentiment-story-strong' }) })
+      .run({ analysisRunId: 'mi-ar-1' })
+    expect(result).toMatchObject({ status: 'invalid-output', errorCode: 'analysis-missing-evidence' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      failureCode: 'analysis-missing-evidence', failureDetailCode: `news-item:${anchorItem}`
+    }))
+  })
+
+  it('treats an unreadable ledger as our read failure, never as a bad answer', async () => {
+    const updateRunStatus = vi.fn()
+    const invoke = vi.fn()
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ updateRunStatus, getRun: () => newsRun(), getSnapshot: () => newsSnapshot, triggerOf: () => { throw new Error('ledger-unreadable') } }),
+      structuredModelInvocation: { invoke } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+
+    // 读不到 = 运行失败的具名原因；一次模型都没调，也绝不是「输出不合规」。
+    expect(result).toMatchObject({ status: 'failed', errorCode: 'analysis-trigger-ledger-unreadable' })
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'failed', failureCode: 'analysis-trigger-ledger-unreadable', failureDetailCode: 'trigger-ledger-unreadable'
+    }))
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('walks past a ledger row without a story anchor, and says which way it had no anchor', async () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      for (const [entry, reasonCode] of [
+        [{ changeHash: 'manual.refresh', reasonCode: 'manual-request' }, 'trigger-ledger-without-story-anchor'],
+        [undefined, 'trigger-ledger-entry-absent']
+      ] as const) {
+        const result = await orchestratorFor({ triggerOf: () => entry }).run({ analysisRunId: 'mi-ar-1' })
+        expect(result).toMatchObject({ status: 'succeeded' })
+        const marker = spy.mock.calls.map(call => String(call[0])).find(line => line.includes('MI_ANALYSIS_RULE_NOT_APPLICABLE') && line.includes(reasonCode))
+        expect(marker, reasonCode).toBeDefined()
+      }
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
+
 function fixtureRunShape(): Record<string, unknown> {
   return {
     id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
@@ -1001,14 +1225,16 @@ function validOutput() {
     },
     knownFacts: [{ factId: 'fact-1', statement: 'CPI 实际值为 3.2%。', evidenceRefIds: ['evidence-1'] }],
     transmissionHypotheses: [{ statement: '风险偏好可能受到影响。', evidenceRefIds: ['evidence-1'] }],
-    marketReaction: [{ statement: 'BTC 短期反应待确认。', factIds: ['fact-1'], evidenceRefIds: ['evidence-1'] }],
+    // 价格反应只收价格读数：CPI 那条是宏观事实，写成 marketReaction 会被 `ineligible-market-reaction`
+    // 整份拒（旧的「可比即准入」判据曾放过它）。这一份夹具不写价格反应，就是 []。
+    marketReaction: [],
     supportingEvidence: [{ statement: '官方发布可核验。', evidenceRefId: 'evidence-1' }],
     counterEvidence: [],
     scenarios: [{ asset: 'BTC', horizon: '0-15m', baseCase: '维持观察', conditions: ['价格数据保持可比'], invalidation: { kind: 'fact', factId: 'fact-1', relation: 'below', statement: '出现相反事实' }, status: 'pending' }],
     directions: [
       { horizon: 'short', direction: 'bullish', rationale: '短期资金流转正。', confidence: 'medium', evidenceRefIds: ['evidence-1'] },
       { horizon: 'medium', direction: 'range', rationale: '中期缺少方向性资金。', confidence: 'low', evidenceRefIds: ['evidence-1'] },
-      { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['evidence-1'] }
+      { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['evidence-1'] }
     ],
     nextCatalysts: [{ statement: '关注下一次官方数据。', evidenceRefIds: ['evidence-1'] }],
     dataCaveats: [],

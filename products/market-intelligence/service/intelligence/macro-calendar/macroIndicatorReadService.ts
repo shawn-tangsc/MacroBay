@@ -1,11 +1,18 @@
 import {
   MACRO_INDICATOR_CARD_KEYS, legacyIndicatorIdsByMetricKey, narwhalMeasuresByMetricKey,
-  resolveMacroIndicatorFacts, type MacroIndicatorCardFact, type MacroIndicatorCardGap, type MacroIndicatorCardKey,
+  resolveMacroIndicatorFacts,
+  type MacroIndicatorBackupExpectationRejection,
+  type MacroIndicatorCardFact, type MacroIndicatorCardGap, type MacroIndicatorCardKey,
   type MacroIndicatorCardRow
 } from './macroIndicatorCardFacts'
+import { periodOfLegacy, withBackupExpected } from './macroIndicatorBackupExpectation'
+import {
+  planMacroIndicatorCardPeriods, type MacroIndicatorCardPeriodPlan, type MacroIndicatorPeriodValue
+} from './macroIndicatorCardPeriodGate'
 import { applyOfficialYoY, type FredYoYReading } from './fredIndicatorYoY'
 import type { MacroCalendarLegacyMetricRow, MacroCalendarRepository } from './macroCalendarRepository'
 import { zeroXRouterCanonicalIdentity } from './marketCalendarMetricIdentity'
+import { parseSourceNumber } from './macroIndicatorSourceNumber'
 import { narwhalMeasureMetricKeys } from './marketCalendarNarwhalMeasureKeys'
 import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseContracts'
 
@@ -16,7 +23,8 @@ import type { NarwhalReleaseRow, NarwhalReleaseValue } from './narwhalReleaseCon
  * 不另判一次「哪一行算这个指标」——身份来自两张既有映射表（`narwhalMeasureMetricKeys`、
  * `zeroXRouterIndicatorIdentities`），期次来自既有的 `zeroXRouterCanonicalIdentity`。
  */
-export type MacroIndicatorReadRepository = Pick<MacroCalendarRepository, 'readLatestReleaseForMetric'>
+export type MacroIndicatorReadRepository = Pick<MacroCalendarRepository,
+  'readLatestReleaseForMetric' | 'readBackupExpectationRow'>
 
 /**
  * 卡片读数只接受**规范 UTC 毫秒时刻**：别的形状（`2026-11-13` 这种只有日期的）会让
@@ -37,8 +45,27 @@ export const macroIndicatorAsOfPolicy = {
  * 三个都可选：**没注入就当这一档不存在**，不退回猜测。装配处必须显式传，不能靠默认值。
  */
 export type MacroMarketConsensusReading =
-  | Readonly<{ state: 'ok'; value: number; marketVolume: number; asOf: string }>
+  | Readonly<{
+    state: 'ok'
+    value: number
+    marketVolume: number
+    asOf: string
+    /**
+     * 这一期盘口的站内页。**必填**：盘口读数成立的前提就是那一场被源核对过，地址是它的副产品；
+     * 没有核对过的场次根本读不出数（`no-market`），所以这一格不存在「数有、地址没有」。
+     */
+    marketUrl: string
+  }>
   | Readonly<{ state: 'unavailable'; reason: 'no-market' | 'no-buckets' | 'no-volume' | 'after-release' | 'read-failed' }>
+
+/** 标准表的一行逐期读数：期次 + 值原文 + 那期的发布时刻 + 出处（期次闸按「期次 → 值」用它）。 */
+export type MacroIndicatorStandardActual = Readonly<{
+  period?: string
+  releasedAt: string
+  observedAt: string
+  providerId: string
+  actual: string
+}>
 
 export type MacroIndicatorReadDependencies = Readonly<{
   readOfficialYoY?: (metricKey: string) => Promise<FredYoYReading>
@@ -48,14 +75,12 @@ export type MacroIndicatorReadDependencies = Readonly<{
     /** `date` 时 `releaseAt` 是那天的占位：能算天数，不能倒计时。 */
     timePrecision?: 'minute' | 'date'
   }> | undefined
-  /** 同一期同一天多行时的兜底：从标准表取**有 actual 的那行**（回填进来的旧源行就在那里）。 */
-  readStandardActual?: (metricKey: string, asOf: string) => readonly Readonly<{
-    period?: string
-    releasedAt: string
-    observedAt: string
-    providerId: string
-    actual: string
-  }>[]
+  /**
+   * 同一期同一天多行时的兜底：从标准表取**有 actual 的那几行**（回填进来的旧源行就在那里）。
+   *
+   * 返回的是**逐期**读数（新到旧）：本期兜底只用最新那行，期次闸要用整条阶梯判断「哪一期四格齐」。
+   */
+  readStandardActual?: (metricKey: string, asOf: string) => readonly MacroIndicatorStandardActual[]
   readMarketConsensus?: (input: Readonly<{
     metricKey: string
     period: string
@@ -67,6 +92,18 @@ export type MacroIndicatorReadDependencies = Readonly<{
    * 只从标准表取；不注入就没有这一档，卡上按原来的「未提供」走，不猜。
    */
   readCardGap?: (metricKey: string, asOf: string) => MacroIndicatorCardGap | undefined
+  /**
+   * **备源预期不借**的那一条日志（用户 2026-11 拍板：只记不显示）。
+   *
+   * 写在服务层、每次读记一次——**不许放进渲染层**：卡片每次重绘都会跑，放渲染层会一天刷几千条，
+   * 真出问题时反而被淹没。理由用闭集枚举（`MacroIndicatorBackupExpectationRejection`）。
+   */
+  logBackupExpectationRejection?: (input: Readonly<{
+    metricKey: string
+    period: string | undefined
+    indicatorId: string
+    reason: MacroIndicatorBackupExpectationRejection
+  }>) => void
 }>
 
 export type MacroIndicatorReadService = Readonly<{
@@ -100,15 +137,48 @@ export function createMacroIndicatorReadService(
         ? withOfficial
         : withOfficial.map((fact) => {
           const gap = dependencies.readCardGap!(fact.metricKey, asOf)
-          return gap === undefined ? fact : Object.freeze({ ...fact, gap })
+          if (gap === undefined) return fact
+          /**
+           * 缺值原因必须属于**这一格正在显示的那一期**：10 月的「无此数据」写在 9 月的值旁边，
+           * 是另一种混期，而且它还会把标准表那一期的值挡在门外（见 `applyStandardActual`）。
+           */
+          const gapPeriod = gap.missing?.period ?? gap.pending?.period
+          if (fact.period !== undefined && gapPeriod !== undefined && gapPeriod !== fact.period) return fact
+          return Object.freeze({ ...fact, gap })
         })
+      // 标准表逐期读数每个码只查一次：本期兜底与期次闸用的是同一份原始行。
+      const standardRowsByKey = dependencies.readStandardActual === undefined
+        ? undefined
+        : new Map(withGap.map((fact) => [fact.metricKey, dependencies.readStandardActual!(fact.metricKey, asOf)]))
       // 本期值的兜底：标准表里同一天可能有「官方空行 + 旧源有值行」，取有值的那行。
-      const withStandard = dependencies.readStandardActual === undefined
+      const withStandard = standardRowsByKey === undefined
         ? withGap
-        : withGap.map((fact) => applyStandardActual(fact, dependencies.readStandardActual!(fact.metricKey, asOf)))
-      return dependencies.nextReleaseFor === undefined
+        : withGap.map((fact) => applyStandardActual(fact, standardRowsByKey.get(fact.metricKey) ?? []))
+      /**
+       * 期次闸：三张卡各自四格同期，凑不齐就整卡退回上一个完整期。**只在这里判一次**——
+       * 看板、抽屉、时钟环都走这条读数，别处不许再挑一次期次（架构师 2026-11-25）。
+       */
+      const ladderByKey = standardRowsByKey === undefined
+        ? undefined
+        : new Map([...standardRowsByKey].map(([metricKey, rows]) => [metricKey, standardLadder(rows)] as const))
+      const withPeriod = ladderByKey === undefined
         ? withStandard
-        : await Promise.all(withStandard.map((fact) => withNextRelease(fact, dependencies, asOf)))
+        : applyPeriodPlans(withStandard, planMacroIndicatorCardPeriods({ facts: withStandard, ladder: ladderByKey }), ladderByKey)
+      /**
+       * **借备源预期**：放在期次闸之后——比的是「卡片最终显示的那个实际值」和它在哪一期，
+       * 不是闸门之前的中间值（闸门可能把整卡退回上一期，那时期次也要跟着对）。
+       */
+      const withBackupExpectation = withPeriod.map((fact) => withBackupExpected({
+        fact,
+        readRow: (indicatorId, scheduledDate) => repository.readBackupExpectationRow({
+          indicatorId, ...(scheduledDate === undefined ? {} : { scheduledDate }), asOf
+        }),
+        ...(dependencies.logBackupExpectationRejection === undefined
+          ? {} : { log: dependencies.logBackupExpectationRejection })
+      }))
+      return dependencies.nextReleaseFor === undefined
+        ? withBackupExpectation
+        : await Promise.all(withBackupExpectation.map((fact) => withNextRelease(fact, dependencies, asOf)))
     }
   }
 }
@@ -159,7 +229,9 @@ async function withNextRelease(
         ...schedule.next,
         expected: Object.freeze({
           value: reading.value, provenance: 'market-implied' as const,
-          asOf: reading.asOf, marketVolume: reading.marketVolume
+          asOf: reading.asOf, marketVolume: reading.marketVolume,
+          // 地址只从读数里来：`marketUrl` 是核对过的那一场，这里不改写、不补拼。
+          marketUrl: reading.marketUrl
         })
       }
     }
@@ -177,7 +249,7 @@ async function withNextRelease(
  */
 function applyStandardActual(
   fact: MacroIndicatorCardFact,
-  rows: readonly Readonly<{ period?: string; releasedAt: string; observedAt: string; providerId: string; actual: string }>[]
+  rows: readonly MacroIndicatorStandardActual[]
 ): MacroIndicatorCardFact {
   if (fact.state === 'provided' && fact.value !== undefined) return fact
   /**
@@ -194,12 +266,75 @@ function applyStandardActual(
     state: 'provided',
     value,
     releasedAt: row.releasedAt,
-    source: row.providerId === 'narwhal' ? 'narwhal' : '0xrouter',
+    source: sourceOfStandardActual(row),
     ...(row.period === undefined ? {} : { period: row.period }),
     ...(row.actual.includes('%') ? { unit: 'percent' as const } : {})
   }
 }
 
+/**
+ * 期次闸的计划落成事实：**只补落后那几格**，已经在这一期的格子原样不动。
+ *
+ * 补出来的格子是一份**干净的**上一期事实：上一期的共识、较上期、缺值原因都不带过来——
+ * 那些都是另一期的说法，跟着换期就变成「9 月的值配 10 月的说明」。
+ *
+ * 有一格补不上就整组不动（`continue`）：宁可原样显示，也不留半张新半张旧的卡。
+ */
+function applyPeriodPlans(
+  facts: readonly MacroIndicatorCardFact[],
+  plans: readonly MacroIndicatorCardPeriodPlan[],
+  ladder: ReadonlyMap<string, readonly MacroIndicatorPeriodValue[]>
+): readonly MacroIndicatorCardFact[] {
+  if (plans.length === 0) return facts
+  const replaced = new Map<string, MacroIndicatorCardFact>()
+  for (const plan of plans) {
+    const filled = plan.fills.map((metricKey) => {
+      const row = (ladder.get(metricKey) ?? []).find((entry) => entry.period === plan.period)
+      const cell = facts.find((fact) => fact.metricKey === metricKey)
+      if (row === undefined || cell === undefined) return undefined
+      return Object.freeze({
+        metricKey,
+        state: 'provided' as const,
+        period: plan.period,
+        releasedAt: row.releasedAt,
+        value: row.value,
+        source: sourceOfStandardActual(row),
+        // 量纲跟着码走，不跟着期次走：换期不换单位。
+        ...(cell.unit === undefined ? {} : { unit: cell.unit })
+      })
+    })
+    if (filled.some((fact) => fact === undefined)) continue
+    for (const fact of filled) replaced.set(fact!.metricKey, fact!)
+  }
+  if (replaced.size === 0) return facts
+  return facts.map((fact) => replaced.get(fact.metricKey) ?? fact)
+}
+
+/**
+ * 标准表那一行的出处 → 卡片事实的三档出处：**全仓只有这一处映射**（源名守卫的锚点就在这一行）。
+ * 期次闸补出来的格子也走它——另写一份就是第二个出处。
+ */
+function sourceOfStandardActual(row: Readonly<{ providerId: string }>): NonNullable<MacroIndicatorCardFact['source']> {
+  return row.providerId === 'narwhal' ? 'narwhal' : '0xrouter'
+}
+
+/**
+ * 标准表那几行 → 「期次 → 值」的阶梯（新到旧）。同一期有多行时取最新那行（接口已按时间倒序）。
+ *
+ * 解析不出数的行跳过：把「—」当成 0，会让期次闸把还没值的一期判成齐的。
+ */
+function standardLadder(rows: readonly MacroIndicatorStandardActual[]): readonly MacroIndicatorPeriodValue[] {
+  const ladder: MacroIndicatorPeriodValue[] = []
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (row.period === undefined || seen.has(row.period)) continue
+    const value = parseSourceNumber(row.actual)
+    if (value === undefined) continue
+    seen.add(row.period)
+    ladder.push(Object.freeze({ period: row.period, value, releasedAt: row.releasedAt, providerId: row.providerId }))
+  }
+  return ladder
+}
 
 const unitByNarwhalUnit: Readonly<Record<string, 'percent' | 'thousands'>> = Object.freeze({
   percent: 'percent',
@@ -279,15 +414,6 @@ function toLegacyRow(
 }
 
 /** 期次只从既有身份函数取：`2026-11-10` 那次 CPI 发布的身份属于 `2026-10`。 */
-function periodOfLegacy(legacy: readonly MacroCalendarLegacyMetricRow[]): string | undefined {
-  for (const row of legacy) {
-    const identity = zeroXRouterCanonicalIdentity({
-      countryCode: row.countryCode, indicatorId: row.indicatorId, scheduledAt: row.scheduledAt
-    })
-    if (identity !== undefined) return identity.periodKey
-  }
-  return undefined
-}
 
 /**
  * 上期值：旧源在**发布当时**给的那个数。
@@ -307,18 +433,8 @@ function unitOfMeasure(release: NarwhalReleaseRow, metricKey: string): 'percent'
   return value?.unit === undefined ? undefined : unitByNarwhalUnit[value.unit]
 }
 
-/**
- * 来源原文里的数：`"165"`、`"3.7%"`、`"+29K"`、`"-18"`。
- *
- * 解析不出就返回 undefined——**不把看不懂的字符串读成 0**。
- */
-export function parseSourceNumber(display: string | undefined): number | undefined {
-  if (display === undefined) return undefined
-  const cleaned = display.replace(/[\s,%＋+]/g, '').replace(/[Kk]$/, '')
-  if (!/^-?\d+(\.\d+)?$/.test(cleaned)) return undefined
-  const value = Number(cleaned)
-  return Number.isFinite(value) ? value : undefined
-}
+/** 来源原文里的数：实现只有一处（`macroIndicatorSourceNumber`），这里转出给既有调用方。 */
+export { parseSourceNumber }
 
 function unitOfDisplay(display: string | undefined): 'percent' | 'thousands' | undefined {
   if (display === undefined) return undefined

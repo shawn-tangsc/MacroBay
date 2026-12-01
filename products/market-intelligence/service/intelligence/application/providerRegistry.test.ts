@@ -269,7 +269,7 @@ describe('source projections', () => {
     /* 换源后这条判据跟着搬家：Narwhal 的密钥锚在 `-economic-data`，而日历面板列的就是三条 feed；
        锚那条不在面板里也要能说出来，否则密钥框整个不见。 */
     const calendar = panelView('economic-calendar')?.providers.find((provider) => provider.providerId === 'narwhal')
-    expect(calendar?.sources.map((source) => source.collection)).toEqual(['job', 'job', 'job'])
+    expect(calendar?.sources.map((source) => source.collection)).toEqual(['job', 'job', 'job', 'job'])
     expect(calendar?.credentialSourceId).toBe('macro-calendar-narwhal-economic-data')
   })
 

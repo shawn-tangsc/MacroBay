@@ -8,7 +8,7 @@ import { isCanonicalCapitalConditionsSnapshotTime } from '../../../../contracts/
 import { moduleSignalClient } from '../../../shared/ipc/moduleSignalClient'
 import type { ModuleSignalAnalysisRead } from '../../../../service/intelligence/analysis/signalAnalysisRead'
 
-import { etfChipAnalysisOf, projectDashboardCapitalConditionsSnapshot, projectEtfOutflowChip, type DashboardCapitalConditionsState } from './capitalConditionsModel'
+import { etfChipAnalysisOf, projectDashboardCapitalConditionsSnapshot, projectEtfFlowAnomalyChip, type DashboardCapitalConditionsState } from './capitalConditionsModel'
 
 type SignalClient = { query: (input: Readonly<{ asOf: string }>) => Promise<ModuleSignalAnalysisRead> }
 
@@ -71,7 +71,7 @@ export function useCapitalConditions({ client, signalClient, now, reloadKey = 0,
       void withQueryDeadline(queryClient.querySnapshot({ asOf })).then(async (result) => {
         const projected = projectDashboardCapitalConditionsSnapshot(result, asOf)
         const read = await signals
-        const chip = projectEtfOutflowChip(read)
+        const chip = projectEtfFlowAnomalyChip(read)
         const analysis = etfChipAnalysisOf(read)
         if (!active) return
         apply(projected.state === 'available'

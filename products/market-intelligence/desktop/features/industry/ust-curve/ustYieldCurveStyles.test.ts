@@ -58,10 +58,9 @@ describe('国债收益率卡的样式边界', () => {
   })
 
   it('draws no second line above the card, but keeps its own 16px of space', () => {
-    // 面板自己在 `.mi-cross-asset` 上有 `border-block` + `margin-block: 16`，卡再画一条线就是两条线
-    // 相距 16px；所以这里只有间距、没有线。但间距必须有：`crossAssetClient` 为空时上面那张面板不渲染
-    // （冷启动首帧 `readsReady=false`，或读者把 index/btc/eth 三格全关），那时这张卡就是第一块，
-    // 没有 margin 会直接贴上去。面板在场时两条 margin 折叠，仍是 16px。
+    // 2026-11-22 那次：面板自己在 `.mi-cross-asset` 上有 `border-block` + `margin-block: 16`，卡再画一条线
+    // 就是两条线相距 16px，所以这里只有间距、没有线。2026-11-27 用户把卡挪到利率路径下面、跨市场观察上面：
+    // 上面那一排没有下边框，间距仍是这一条 `margin-top`；下面的面板自带 16px，不需要这张卡补。
     const root = block('.mi-ust')
     expect(root).toContain('margin-top: 16px;')
     // 判据必须是「根块里没有 border / padding 这一类属性」，不能只钉 `border-top`：把线写成
@@ -78,6 +77,40 @@ describe('国债收益率卡的样式边界', () => {
     const width = tooltip.match(/(?:^|;)\s*width: (\d+)px/)
     expect(width, '.mi-ust__tooltip 必须写死一个宽度').not.toBeNull()
     expect(Number(width![1])).toBe(UST_TOOLTIP_WIDTH)
+  })
+
+  it('signals clickability with hover brightness only: no underline, no arrow, accent on the focus ring alone', () => {
+    const line = (prefix: string) => css.split('\n').find((entry) => entry.startsWith(prefix))
+    const base = line('.mi-ust__row-link {')
+    const hover = line('.mi-ust__row-link:hover {')
+    const focus = line('.mi-ust__row-link:focus-visible {')
+    expect(base, '.mi-ust__row-link 必须有一条自己的规则').toBeTruthy()
+    expect(hover, ':hover 必须有一条自己的规则').toBeTruthy()
+    expect(focus, ':focus-visible 必须有一条自己的规则').toBeTruthy()
+
+    // 浏览器 UA 样式表给 `a:any-link` 自带 `text-decoration: underline`，全仓没有元素级的 `a` 重置，
+    // 所以基规则**必须显式写 none**：删掉它下划线就回来（探针 2026-11-27 实测 underline → none）。
+    // 这条断言由「不许出现 text-decoration」翻过来——旧的文本棘轮把缺陷固定住了，谁想修谁红。
+    expect(base, '浏览器默认 a 自带下划线，基规则必须显式关掉').toContain('text-decoration: none')
+    // 另外两个状态不许再把线加回来。
+    for (const [state, rule] of [[':hover', hover], [':focus-visible', focus]] as const) {
+      expect(rule, state).not.toContain('text-decoration')
+    }
+    // 常驻正文色（表里绿色已经在说「涨」，名字染强调色会被读成方向）；色相只在 hover 变，且只到 --text-strong。
+    expect(base).toContain('color: var(--text);')
+    expect(base).toContain('white-space: nowrap;')
+    expect(base).not.toContain('--accent')
+    expect(hover).toContain('color: var(--text-strong);')
+    expect(hover).not.toContain('--accent')
+    // --accent 只允许出现在焦点环这一条：键盘用户只有这一个信号。
+    expect(focus).toContain('outline: 2px solid var(--accent);')
+    expect(focus).not.toContain('color:')
+    // 不加任何常驻标记（用户 2026-11-27）：没有箭头就没有 arrow 规则，也不许有装饰性伪元素。
+    expect(line('.mi-ust__row-link svg {'), '箭头已删，这条规则也不该在').toBeUndefined()
+    expect(css).not.toContain('.mi-ust__row-link::after')
+    expect(css).not.toContain('.mi-ust__row-link::before')
+    // `<a href>` 天生 pointer；自己写一条 cursor 反而像自绘控件。
+    expect(css).not.toMatch(/cursor\s*:/u)
   })
 
   it('keeps every length inside the spacing scale and leaves no dead selector', () => {

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { productText } from '../../../shared/i18n/productText'
 import { CalendarEventRow } from './CalendarEventRow'
-import type { CalendarDayItem } from './economicCalendarDayModel'
+import type { CalendarEventItem } from './economicCalendarDayModel'
 
 /**
  * 行尾「未提供」的两条判据：
@@ -17,7 +17,7 @@ import type { CalendarDayItem } from './economicCalendarDayModel'
 const text = productText['zh-CN'].pages.intelligence.portal.calendar
 const statusNow = '2026-11-13T10:00:00.000Z'
 
-const item = (eventType: 'economic-indicator' | 'central-bank-activity'): CalendarDayItem => ({
+const item = (eventType: 'economic-indicator' | 'central-bank-activity'): CalendarEventItem => ({
   key: 'e1',
   date: '2026-11-13',
   time: '09:00',

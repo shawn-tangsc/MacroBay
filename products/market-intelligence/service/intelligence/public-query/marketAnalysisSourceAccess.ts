@@ -65,10 +65,12 @@ const DOMAIN_DEFINITIONS: readonly DomainDefinition[] = Object.freeze([
     ipcMethods: Object.freeze(['intelligence.queryCapitalConditionsSnapshot'])
   }),
   Object.freeze({
-    domain: 'sentiment', sourceIds: Object.freeze(['alternative-fear-greed']),
+    // 情绪域两条腿：恐惧与贪婪指数（全球加密情绪）与 BTC 期权偏斜（Deribit 单所保费）。
+    // 两者口径不同、不许相加，所以是两个源两套读数，却同属一个域、进同一份结论。
+    domain: 'sentiment', sourceIds: Object.freeze(['alternative-fear-greed', 'deribit-options']),
     admission: 'connected-but-not-agent-tool',
-    publicQueryMethods: Object.freeze(['publicQueryService.queryFearGreedSnapshot']),
-    ipcMethods: Object.freeze(['intelligence.queryFearGreedSnapshot'])
+    publicQueryMethods: Object.freeze(['publicQueryService.queryFearGreedSnapshot', 'publicQueryService.querySentimentOptionsCard']),
+    ipcMethods: Object.freeze(['intelligence.queryFearGreedSnapshot', 'intelligence.querySentimentOptionsCard'])
   }),
   Object.freeze({
     domain: 'funding', sourceIds: Object.freeze(['binance-futures-positioning']),
@@ -115,6 +117,8 @@ const SOURCE_ACCESS_REGISTRY: readonly MarketAnalysisSourceAccess[] = Object.fre
   source('macro-calendar-bea-schedule', ['macro'], 'production-ready', ['macroEconomicCalendarQueryService.queryMonth'], ['intelligence.macro.economicCalendar.queryMonth'], true),
   source('macro-calendar-bea-release-rss', ['macro'], 'production-ready', ['macroEconomicCalendarQueryService.queryMonth'], ['intelligence.macro.economicCalendar.queryMonth'], true),
   source('alternative-fear-greed', ['sentiment'], 'connected-but-not-agent-tool', ['publicQueryService.queryFearGreedSnapshot'], ['intelligence.queryFearGreedSnapshot']),
+  // 期权偏斜：小时采集、按 UTC 日成桶；进分析快照的是最新读数与五桶变化（2026-11-28 分析纳入 include）。
+  source('deribit-options', ['sentiment'], 'connected-but-not-agent-tool', ['publicQueryService.querySentimentOptionsCard'], ['intelligence.querySentimentOptionsCard']),
   source('binance-futures-positioning', ['funding', 'cross-asset'], 'connected-but-not-agent-tool', ['publicQueryService.queryFundingRateHistory'], ['intelligence.queryFundingRateHistory', 'intelligence.crossAsset.query']),
   source('defillama-stablecoins', ['capital'], 'connected-but-not-agent-tool', ['publicQueryService.queryCapitalConditionsSnapshot'], ['intelligence.queryCapitalConditionsSnapshot']),
   source('0xrouter', ['capital'], 'connected-but-not-agent-tool', ['publicQueryService.queryCapitalConditionsSnapshot'], ['intelligence.queryCapitalConditionsSnapshot']),

@@ -48,7 +48,7 @@ import { StatusPill } from '@platform/ui/components/status-pill'
 | `muted` | 关闭、暂停、未配置 | `--muted`（3px 小实心圆） |
 
 **档位色落在圆点与描边上，字本身用 `--text-strong`。** 这是有意与「给字上色」不同：
-`color: var(--danger)` 属于 `check:danger-color` 门禁只减不增的前景（深色下 3.25–3.94，正文门槛
+`color: var(--danger)` 属于 `check:danger-color` 门禁只减不增的前景（深色下按实际底色量 3.71–4.50，正文门槛
 4.5），而 11px 的药丸字就是正文。灰度下药丸仍然可读——字承担状态，圆点与描边只是加强。
 
 **档位说的是「这个状态对读者有什么要求」，不是「听起来有多严重」。** 调用点选档位时，回答的只有这一个问题：

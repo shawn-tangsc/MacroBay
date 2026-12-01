@@ -11,11 +11,14 @@ import { isRoutineNewsNotice } from './newsSentimentRules'
  * 新抓到一条舆情 → 桌面通知（R40，用户 2026-11-18）。
  *
  * 口径全部由产品给定，这里只落可判的那几条：
- * 1. **只看强度、不看方向**：`strength >= 3` 就发（中性但强度高也发——「重要但没方向」读者该知道）；
+ * 1. **只看强度、不看方向**：`strength >= 3` 才告诉读者（中性但强度高也发——「重要但没方向」读者该知道）；
  * 2. **低重要性不发**：`strength <= 2`，或这条被判为例行公告（沿用 `isRoutineNewsNotice`，不另造一套）；
  * 3. **没有判定不发、判定后补也不补发**：所以调用点只在「判定刚写下来」那一步，且要求这条
  *    以前一条判定都没有（见 `newsSentimentScoringService` 的到达判据）；
- * 4. **只桌面**：批准表只批 `desktop`，不穿免打扰（免打扰时段平台一档都不试）；
+ * 4. **按强度分两档**（用户 2026-12-01 拍）：`strength >= 4` 进桌面、每条一弹；
+ *    `strength == 3` 只写一条通知中心记录、**不弹窗**。分两档是因为 11-30 那天强度 3 有 88 条，
+ *    桌面每条一弹把平台对这个产品的每日额度打满，手机推送跟着被折叠。两条事件各申请各的档位
+ *    （`requestedDisruptionLevels` 是事件静态声明，不能按每条改），都不穿免打扰；
  * 5. **每条一弹、不合并**：去重键只带 `itemId`，同一件事重复提交由平台合并，不会弹第二次。
  */
 export const newsArrivalNoticePolicy = Object.freeze({
@@ -27,6 +30,14 @@ export const newsArrivalNoticePolicy = Object.freeze({
    * `newsSentimentTiers`），**改一处必须同时看另一处**。
    */
   minimumStrength: 3,
+  /**
+   * **弹桌面的门槛：`strength >= 4`**（用户 2026-12-01 拍）。
+   *
+   * 强度恰为 3 的那一档只写通知中心记录、不弹窗：11-30 那天强度 3 有 88 条、强度 4 只有 17 条，
+   * 把额度打满的是 3 那一批，不是「每条一弹」这个形式本身。降的是打扰，不是覆盖——那条新闻
+   * 在通知中心与舆情页都还在。
+   */
+  desktopMinimumStrength: 4,
   /**
    * 「新到达」必须是「新发布」：**发布时间距今超过 6 小时不弹**（用户 2026-11-22 定）。
    *
@@ -57,8 +68,22 @@ export function isNewsArrivalWorthNotifying(input: Readonly<{
   polarity: string
   strength: number
 }>): boolean {
-  if (!(input.strength >= newsArrivalNoticePolicy.minimumStrength)) return false
+  if (arrivalDeliveryFor(input.strength) === undefined) return false
   return !isRoutineNewsNotice({ title: input.title, polarity: input.polarity, strength: input.strength })
+}
+
+/** 一条新闻该走哪一档：`desktop`（≥4）/ `center-only`（=3）/ `undefined`（≤2，什么都不发）。 */
+export type NewsArrivalDelivery = 'desktop' | 'center-only'
+
+/**
+ * 按强度分档。**这是唯一一处**：调用点与提交流程都读它，别在别处再比一次数字。
+ *
+ * 数值不动顺序：先判桌面那一档，再判中心那一档；中间那一档（3）只在中心留一条记录。
+ */
+export function arrivalDeliveryFor(strength: number): NewsArrivalDelivery | undefined {
+  if (strength >= newsArrivalNoticePolicy.desktopMinimumStrength) return 'desktop'
+  if (strength >= newsArrivalNoticePolicy.minimumStrength) return 'center-only'
+  return undefined
 }
 
 export type NewsArrivalNoticeInput = Readonly<{
@@ -127,16 +152,24 @@ export function buildNewsArrivalRequest(input: NewsArrivalNoticeInput): NewsArri
  */
 export async function notifyNewsArrival(
   submit: ((request: NotificationSubmitRequest) => Promise<unknown>) | undefined,
-  input: NewsArrivalNoticeInput
+  input: NewsArrivalNoticeInput,
+  /** 这条新闻的强度：决定走桌面还是只留中心记录（`arrivalDeliveryFor`）。 */
+  strength: number
 ): Promise<void> {
   if (!submit) return
+  const delivery = arrivalDeliveryFor(strength)
+  if (delivery === undefined) return
   if (!isNewsArrivalFresh({ publishedAt: input.publishedAt, now: input.now ?? new Date().toISOString() })) return
   const request = buildNewsArrivalRequest(input)
   if (!request) return
   try {
     // `eventTypeId` 写在这里的实参上：通知生产者门禁扫的是「提交那一刻」，藏在构建函数的载荷里
-    // 会被记成「无法判定」，等于给「已经接好了」发一张假证书。
-    await submit({ eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived, ...request })
+    // 会被记成「无法判定」，等于给「已经接好了」发一张假证书。两条分支各写常量，门禁才解析得到。
+    if (delivery === 'desktop') {
+      await submit({ eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrived, ...request })
+    } else {
+      await submit({ eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.newsItemArrivedCenterOnly, ...request })
+    }
   } catch {
     /* 事实（判定已入库）优先于加法（提醒读者）。 */
   }

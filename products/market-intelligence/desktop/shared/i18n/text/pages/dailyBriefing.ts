@@ -5,7 +5,7 @@ export const dailyBriefingText = {
   'zh-CN': {
     entry: '今日简报', title: '每日简报', help: { generation: '生成说明', progress: '进度说明' }, close: '关闭', backToDashboard: '返回看板', generateNow: '立即生成', generating: '正在生成今天的日报…', generatingShort: '正在生成', regenerateInPanel: '在下方面板里重新生成', headerGenerate: '生成或重新生成今天的日报', headerGenerateTarget: '生成或重新生成本期日报（{date}）',
     // 期模型之后，顶部这一颗是"现在就按某一期跑一次"，不再兼着"重新生成整天那一条"。
-    manualGenerate: '手动生成', manualGenerateTarget: '手动生成本期日报（{date}）', exportImage: '导出图片', exportingImage: '正在导出…', exported: '已导出', exportFailed: '导出失败', generateHint: '打开页面会立即生成；设定的生成时刻只是提前准备，错过也会在下次打开时补生成。', regenerate: '重新生成', previousUnderRegenerate: '上一版 · 正在重新生成', regenerateToday: '重新生成今天的日报', generateToday: '立即生成今天的日报', regenerating: '正在重新生成…', regenerateFailed: '重新生成失败', staleUnderFailure: '下面是上一次生成的版本。', loading: '正在读取日报…', unavailable: '日报暂不可用', retry: '重试',
+    manualGenerate: '手动生成', manualGenerateTarget: '手动生成本期日报（{date}）', exportImage: '导出图片', exportingImage: '正在导出…', exported: '已导出', exportFailed: '导出失败', generateHint: '正在生成，完成后这一页会自己更新，不用刷新。', regenerate: '重新生成', previousUnderRegenerate: '上一版 · 正在重新生成', regenerateToday: '重新生成今天的日报', generateToday: '立即生成今天的日报', regenerating: '正在重新生成…', regenerateFailed: '重新生成失败', staleUnderFailure: '下面是上一次生成的版本。', loading: '正在读取日报…', unavailable: '日报暂不可用', retry: '重试',
     /** 手动发起的那一次，按钮说的是「这一次跑哪一期」；「重新生成」只留给重跑当前版。 */
     manualRunning: '正在生成 {date} {time} {language}',
     // 升级没跑完时读者看到的就是这一句与一个按钮；它是状态，不是说明，所以一直在明面上。
@@ -20,12 +20,15 @@ export const dailyBriefingText = {
     perpetualContract: '永续合约', indexProxy: '（QQQ 永续代理）',
     // 持仓块那个 $ 金额的名字：与卡片名同一事实、同一种说法（A0.11）。
     leverageOpenInterest: '未平仓合约名义额',
-    sections: { news: '过去 24 小时要闻', macro: '过去 24 小时宏观事件', data: '过去 24 小时数据', conclusion: '结论', basis: '依据', next: '接下来 7 日关注', limits: '数据缺口与限制', leverage: '持仓与费率', policyPath: '利率路径',  policyRange: '政策区间', rangeUnavailable: '区间未收录',
+    sections: { news: '过去 24 小时要闻', macro: '过去 24 小时事件', data: '过去 24 小时数据', conclusion: '结论', basis: '依据', next: '接下来 7 日关注', limits: '数据缺口与限制', leverage: '持仓与费率', policyPath: '利率路径',  policyRange: '政策区间', rangeUnavailable: '区间未收录',
       // The card says what the dial is, not which section it belongs to: the section is already titled.
       policyProbability: '利率概率',
       // Two headings with meaning: "资金" covers flows and the stablecoin stock, so it is not "流向";
       // and the other line is prices and sentiment together, which is what the five cells are.
       markets: '行情与情绪' },
+    /** 「行情与情绪」段标题行尾那颗 ⓘ：两件读者自己会算、算完会对不上而发问的事。 */
+    marketsNote: '变化均相对上一交易日收盘。实际 10Y 与通胀补偿取自不同观测日，两者相加不等于 10Y。',
+    marketsPercentileNote: '高位/低位按这一行自己序列的近 20 个采样日分位：≥95% 记高位、≤5% 记低位，不足 20 个不出标记。利率、指数、美元与黄金按交易日取样，加密与资金费率按 UTC 日取样。',
     newsFocus: '重点', newsOriginal: '原文',
     newsCount: '{count} 条',
     labelSeparator: '：',
@@ -41,7 +44,7 @@ export const dailyBriefingText = {
     positioningChange: '{asset} · 未平仓合约名义额',
     positioningFee: '费率',
     positioningOpenInterest: '持仓', positioningOpenInterestLabel: '未平仓合约',
-    comparison: { label: '较上一版', sameDirection: '方向未变', directionChanged: '方向由 {from} 转为 {to}', funding: '资金费率 BTC {value}', stablecoin: '稳定币 {value}', etf: '美国比特币现货基金 {value}', newMacro: '新增 {count} 条宏观事件' },
+    comparison: { label: '较上一版 变化', sameDirection: '维持 {direction}', directionChanged: '方向由 {from} 转为 {to}', funding: '资金费率 BTC {value}', stablecoin: '稳定币 {value}', etf: '美国比特币现货基金 {value}', newMacro: '新增 {count} 条宏观事件' },
     groups: { market: '行情', funds: '资金', sentiment: '情绪' },
     tiers: { must: '重点', support: '补充', reference: '参考' },
     states: { available: '', stale: '陈旧', unavailable: '不可用', 'source-disabled': '未启用' },
@@ -59,8 +62,30 @@ export const dailyBriefingText = {
     // The window's travel. A small word beside the number, never coloured: amplitude is volatility,
     // not direction, and the level/value colour rule has no entry for it.
     amplitude: '振幅 {value}',
+    // 10Y 那一格名称后面的小字：价差来自利率契约自己的序列，这里只负责把数摆到名称边。
+    rowSpreadTo2y: '较 2Y {value}bp',
+    rowPercentileHigh: '高位',
+    rowPercentileLow: '低位',
+    /**
+     * 今天开不开市（用户 2026-11-28）：页头一句话，不进数据区。三种日型各自一句；
+     * 名字是源给的英文原名、不翻译，所以名字只做占位符，绝不进一张节日名表（新节日会立刻缺名）。
+     */
+    session: {
+      closed: '今日美股休市',
+      cryptoOpen: '加密照常交易',
+      earlyClose: '今日美股半日市 · 提前收盘',
+      earlyCloseAt: '美东时间 {time} 收盘',
+      // 与日历页同一个词（`calendar.holiday.lateOpen` 写「美股开市延后」），不另造一种说法。
+      lateOpen: '今日美股开市延后',
+      /** 名字的包装：三种日型共用一条，名字由源给、原样不译。 */
+      namePart: '（{name}）',
+      /** 周末不是节日：这个词由文案表给，数据里只留 `weekend: true`。 */
+      weekendWord: '周末',
+      /** 非交易日的半句：读者看到的「纳指 −0.08%」到底是哪一天的收盘。 */
+      readingsDate: '美股取 {date} 收盘'
+    },
     rowCurrent: '当前 {value}',
-    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '美债 10Y 实际收益率' },
+    rows: { fearGreed: '恐惧贪婪', fundingBtc: '资金费率 BTC', fundingEth: '资金费率 ETH', stablecoin: '稳定币', etfBtc: '美国比特币现货基金', etfEth: '美国以太坊现货基金', btc: 'BTC', eth: 'ETH', index: '纳指', dxy: '美元', dxySynthetic: '美元（合成）', gold: '黄金', us10y: '美债 10Y 名义收益率', us10yReal: '实际 10Y', breakeven: '通胀补偿' },
     empty: { news: '今天没有方向明确的舆情', next: '未来 7 天没有高影响事件', conclusion: '还没有已发布结论' },
     newsEmptyCodes: { 'no-directional-news': '今天没有方向明确的舆情', 'news-unavailable': '舆情暂不可用', 'news-source-disabled': '舆情来源未启用' },
     /** 「读不到」那句的前缀：正文与限制清单共用，原因句在后。 */
@@ -109,7 +134,7 @@ export const dailyBriefingText = {
     importanceUnprovided: '未提供',
     macro: { actual: '实际', consensus: '预期', previous: '前值', noConsensus: '无预期', cancelled: '已取消', timeNotPublished: releaseTimeWords['zh-CN'], surprise: { beat: '超预期', miss: '低于预期', inline: '符合预期', 'consensus-unavailable': '无预期' } },
     /** 这一栏截断时才说（`02` v2.125）：条数是真摆出来的行数，不是候选总数。 */
-    conclusion: { invalidation: '什么会推翻它', conditions: '判断前提', counter: '证伪条件', outlook: '前瞻', watch: '观察点', whatWouldChange: '什么会推翻', regimeChanged: '判断有变', basisHeld: '依据成立', basisOverturned: '依据被推翻', basisPartlyHeld: '依据部分成立', gaps: '数据缺口', caveats: '数据限制' },
+    conclusion: { invalidation: '什么会推翻它', conditions: '判断前提', counter: '证伪条件', outlook: '前瞻', watch: '观察点', whatWouldChange: '什么会推翻', basisHeld: '依据成立', basisOverturned: '依据被推翻', basisPartlyHeld: '依据部分成立', gaps: '数据缺口', caveats: '数据限制' },
     next: { category: { 'economic-indicator': '数据', 'financial-event': '金融事件', 'central-bank-activity': '央行' }, focus: '重点关注', count: '{count} 个高影响事件 · 按时间排序', importance: { high: '高影响', medium: '中影响', low: '低影响' }, expected: '预期', previous: '前值', noExpected: '预期未收录', soon: '距现在 {days} 天', why: '为什么关注', watchHigher: '高于预期', watchLower: '低于预期', watchInline: '符合预期', watchOther: '其他情形' },
     citations: '证据',
     translated: '译',
@@ -204,7 +229,7 @@ export const dailyBriefingText = {
         'model-unavailable': '模型不可用', 'model-not-ready': '模型尚未就绪', 'provider-disabled': '模型供应商已停用',
         'missing-api-key': '密钥失效了', 'rate-limited': '请求太频繁被限了', 'editorial-timeout': '等太久没写完',
         'provider-error': '模型服务返回了错误'
-      }, failedHint: 'AI 没有通过校验，日报未生成；可以重试或检查 AI 设置。', failure: { 'editorial-disabled': 'AI 编辑已关闭', 'model-unavailable': '默认模型不可用', 'editorial-timeout': 'AI 编辑超时', 'editorial-fallback': 'AI 输出未通过校验', 'invalid-shape': 'AI 输出格式不合规', 'unknown-fact': 'AI 引用了不存在的事实', 'unknown-number': 'AI 写入了事实包外的数字', 'forbidden-content': 'AI 输出包含禁用内容', 'too-long': 'AI 输出超长', 'language-mismatch': 'AI 输出语言不符', 'invalid-output-language': '正文语言与本期不一致', 'model-not-ready': '模型尚未就绪', 'provider-disabled': '模型供应商已停用', 'missing-api-key': '模型供应商缺少 API Key', timeout: 'AI 调用超时', cancelled: 'AI 调用被取消', 'rate-limited': '模型请求被限流', 'provider-error': '模型供应商返回错误', 'invalid-json': 'AI 返回的不是合法 JSON', 'schema-validation-failed': 'AI 输出未通过结构校验', 'invalid-translation': '译文未通过校验', 'agent-turn-output-truncated': 'AI 单轮输出被截断', 'source-failed': '情报源采集失败', 'candidate-overflow': '候选数据超出上限', 'build-failed': '日报生成失败', 'store-failed': '日报保存失败', 'time-invalid': '生成时间无效', 'direction-conflict': 'AI 的结论方向与数据层相反', 'row-set-mismatch': 'AI 改动了本期行集合', 'attempt-not-recorded': '这次运行没能记下自己的尝试记录，已停止', 'run-timeout': '这次运行超时仍未返回，可以重试', 'missing-hidden-reason': '数据被隐去，但没写原因', 'missing-macro-why': '宏观条目缺「为什么重要」', 'invalid-macro-why': '宏观条目的「为什么重要」不合规', 'invalid-conclusion-synthesis': '结论综述未通过校验', 'missing-conclusion-synthesis': '缺结论综述', 'copied-conclusion': '结论照抄了之前的分析', 'missing-conclusion-evidence': '结论缺证据', 'missing-conclusion-divergence': '结论未说明分析转向', 'missing-mechanism': '结论缺机制说明', 'data-only-summary': '结论只是复述数字', 'missing-outlook': '结论缺未来判断', 'repeated-direction': '结论开头重复方向', 'duplicate-statement': '结论有重复句子', 'invalid-number-format': '结论数字写法不合规', 'asset-equality-claim': '把 BTC 与 ETH 说成相同', 'date-out-of-window': '只能生成最近 3 天的简报（含今天）', 'run-interrupted': '应用在这之前被关闭了，这次没写完' }, loading: '正在读取设置…', enabled: '使用 AI 编辑', enabledHint: '默认跟随平台默认模型；关掉只保留事实层。', model: '模型', webSearch: '允许补查缺失结论', webSearchHint: '仅在本地缺少高影响事件结论时搜索；来源/时间写入日报，截止到本期生成时间。', webSearchOff: '日报未授权 WebSearch', webSearchOffHint: '若 Web Search 源已配置，点“去授权”打开日报 AI 设置开启；若未配置，先到 设置 → 网页搜索 → 供应商 配置。', webSearchNeedsSetup: '无法开启：请先在 设置 → 网页搜索 → 供应商 配置并启用搜索源。', webSearchUnsupported: '当前模型不支持 Anthropic 内置搜索；补查将使用平台 Web Search（需已启用搜索源）。网页搜索供应商属于平台设置，请到设置里改。',
+      }, failedHint: 'AI 没有通过校验，日报未生成；可以重试或检查 AI 设置。', failure: { 'editorial-disabled': 'AI 编辑已关闭', 'model-unavailable': '默认模型不可用', 'editorial-timeout': 'AI 编辑超时', 'editorial-fallback': 'AI 输出未通过校验', 'invalid-shape': 'AI 输出格式不合规', 'unknown-fact': 'AI 引用了不存在的事实', 'unknown-number': 'AI 写入了事实包外的数字', 'forbidden-content': 'AI 输出包含禁用内容', 'too-long': 'AI 输出超长', 'language-mismatch': 'AI 输出语言不符', 'invalid-output-language': '正文语言与本期不一致', 'model-not-ready': '模型尚未就绪', 'provider-disabled': '模型供应商已停用', 'missing-api-key': '模型供应商缺少 API Key', timeout: 'AI 调用超时', cancelled: 'AI 调用被取消', 'rate-limited': '模型请求被限流', 'provider-error': '模型供应商返回错误', 'invalid-json': 'AI 返回的不是合法 JSON', 'schema-validation-failed': 'AI 输出未通过结构校验', 'invalid-translation': '译文未通过校验', 'agent-turn-output-truncated': 'AI 单轮输出被截断', 'source-failed': '情报源采集失败', 'candidate-overflow': '候选数据超出上限', 'build-failed': '日报生成失败', 'store-failed': '日报保存失败', 'time-invalid': '生成时间无效', 'direction-conflict': 'AI 的结论方向与数据层相反', 'row-set-mismatch': 'AI 改动了本期行集合', 'attempt-not-recorded': '这次运行没能记下自己的尝试记录，已停止', 'run-timeout': '这次运行超时仍未返回，可以重试', 'missing-hidden-reason': '数据被隐去，但没写原因', 'missing-macro-why': '宏观条目缺「为什么重要」', 'invalid-macro-why': '宏观条目的「为什么重要」不合规', 'invalid-conclusion-synthesis': '结论综述未通过校验', 'missing-conclusion-synthesis': '缺结论综述', 'copied-conclusion': '结论照抄了之前的分析', 'missing-conclusion-evidence': '结论缺证据', 'missing-conclusion-divergence': '结论未说明分析转向', 'missing-mechanism': '结论缺机制说明', 'data-only-summary': '结论只是复述数字', 'missing-outlook': '结论缺未来判断', 'repeated-direction': '结论开头重复方向', 'duplicate-statement': '结论有重复句子', 'invalid-number-format': '结论数字写法不合规', 'asset-equality-claim': '把 BTC 与 ETH 说成相同', 'missing-trading-day-date': '交易日数据没交代是哪一天', 'date-out-of-window': '只能生成最近 3 天的简报（含今天）', 'run-interrupted': '应用在这之前被关闭了，这次没写完', 'model-quota-exhausted': '模型账号余额不足，暂时生不出来' }, loading: '正在读取设置…', enabled: '使用 AI 编辑', enabledHint: '默认跟随平台默认模型；关掉只保留事实层。', model: '模型', webSearch: '允许补查缺失结论', webSearchHint: '仅在本地缺少高影响事件结论时搜索；来源/时间写入日报，截止到本期生成时间。', webSearchOff: '日报未授权 WebSearch', webSearchOffHint: '若 Web Search 源已配置，点“去授权”打开日报 AI 设置开启；若未配置，先到 设置 → 网页搜索 → 供应商 配置。', webSearchNeedsSetup: '无法开启：请先在 设置 → 网页搜索 → 供应商 配置并启用搜索源。', webSearchUnsupported: '当前模型不支持 Anthropic 内置搜索；补查将使用平台 Web Search（需已启用搜索源）。网页搜索供应商属于平台设置，请到设置里改。',
         researchMode: '补查方式', researchModePlatform: '平台 Web Search',
         modelServiceNote: '模型服务属于平台设置，请到设置里改。',
         goModelService: '去模型服务', goWebSearchProviders: '去搜索供应商',
@@ -222,9 +247,13 @@ export const dailyBriefingText = {
       openGroup: '查看「{label}」的 {count} 项明细',
       drawerTitle: '「{label}」明细（{count} 项）',
       drawerClose: '关闭明细',
+      // 左抽屉（期次列表）：把手是唯一能被看见的入口，所以它的读屏名要说清「打开什么」。
+      railDrawerOpen: '打开期次列表',
+      railDrawerTitle: '期次列表',
+      railDrawerClose: '关闭期次列表',
       groupLabels: {
         'row-disabled': '来源未启用', 'row-unavailable': '数据不可用', 'row-stale': '数据陈旧', 'row-no-value': '没有可用数值',
-        'etf-no-history': '无可用历史', 'capital-gate': '随资金面数据不可用',
+        'etf-no-history': '无可用历史', 'capital-gate': '随资金面数据不可用', 'row-no-percentile': '不参与分位',
         'no-baseline': '变化基线缺失', 'no-baseline-last-release': '变化基线缺失', 'insufficient-window': '比较窗口不足',
         'news-disabled': '新闻来源未启用', 'news-unavailable': '新闻舆情不可用',
         'news-source-silent': '新闻源很久没有新条目', 'news-source-failed': '新闻源采集失败',
@@ -257,7 +286,8 @@ export const dailyBriefingText = {
         disabled: '{row}：来源未启用，未显示数据',
         noValue: '{row}：没有可用数值',
         etfNoHistory: '{row}：{time} 前无可用历史，最近交易日数据尚未返回', etfNoHistoryNoTime: '{row}：最近交易日数据尚未返回',
-        capitalGate: '{row}：随稳定币/资金面数据不可用'
+        capitalGate: '{row}：随稳定币/资金面数据不可用',
+        noPercentile: '{row}：这一行取的是合成序列（不是正式美元指数），因此不参与近 20 日分位，没有高低位'
       },
       interval: { minutes: '{count} 分钟', hours: '{count} 小时', days: '{count} 天' },
       macro: { consensusMissing: '{event}：预期值未收录', actualMissing: '{event}：实际值未收录', previousMissing: '{event}：前值未收录', valueConflict: '同一事件两个来源数值冲突：这一格不显示数值' },
@@ -281,6 +311,7 @@ export const dailyBriefingText = {
         etfAfterOpen: '{time} 前 ETF 还没有可用数据。ETF 净流入按 T+1 发布，上一个交易日的数在次日上午才有。', etfAfterOpenNoTime: 'ETF 还没有可用数据；净流入按 T+1 发布，上一个交易日的数在次日上午才有。', etfSourceDisabled: 'ETF 净流入的来源没有启用。',
         waitNextRelease: '等下一次发布或上一交易日数据后再比较；本期不显示变化。',
         widenWindow: '把统计窗口调到 24 小时以上，或等下一期。',
+        noPercentile: '这一行有值和变化，只是不参与分位；正式序列恢复后会自动重新参与。',
         fillConsensus: '在宏观日历来源里补齐预期值；缺失时结论不计算预期差。',
         checkCalendar: '在「配置情报源」里启用宏观日历，或等日历采集恢复。',
         calendarWriteFailed: '检查本地存储空间与写入错误；来源本身是正常的，不必检查网络与凭据。',
@@ -366,6 +397,8 @@ export const dailyBriefingText = {
       // 新增码同笔补句（`02` v2.143）：超窗拒收没有"跑了"的过程，句子只说这一次没开始。
       'date-out-of-window': { step: '生成', what: '选中的日期不在能生成的范围（最近 3 天，含今天）', next: '选今天或往前 3 天内的日期再生成一次' },
       'run-interrupted': { step: '写稿', what: '应用在这之前被关闭了，这次没写完', next: '重新生成一次即可；写完之前别关窗口' },
+      // 这一条的重试是**做不到**的：先给读者一句真话，再说该做什么（用户 2026-12-01 真机）。
+      'model-quota-exhausted': { step: '写稿', what: '模型服务不可用：账号余额不足，模型没有回话', next: '到「日报设置」换一个可用模型，或给模型账号充值；充值前重新生成不会成功' },
       'model-unavailable': { step: '生成', what: '当前默认模型不可用，稿子写不出来', next: '到「日报设置」选一个可用模型' },
       'editorial-timeout': { step: '写稿', what: '等到超时也没返回，这次没写完', next: '再试一次；反复出现就换一个模型或检查网络' },
       'editorial-fallback': { step: '校验', what: '写出来的内容有一处对不上数据，重写也没成', next: '重新生成一次；反复出现就看一眼数据缺口' },
@@ -411,6 +444,7 @@ export const dailyBriefingText = {
       'duplicate-statement': { step: '校验', what: '结论里有重复的句子', next: '重新生成一次' },
       'invalid-number-format': { step: '校验', what: '结论里的数字写法不合规', next: '重新生成一次' },
       'asset-equality-claim': { step: '校验', what: '把 BTC 和 ETH 说成了同一件事', next: '重新生成一次' },
+      'missing-trading-day-date': { step: '校验', what: '引用的交易日数据没说是哪个交易日的', next: '重新生成一次' },
     },
     /** 表外码的唯一出口：走这一句，**绝不印出码本身**（`02` v2.145）。 */
     failureSentenceFallback: { step: '生成', what: '这一期没能生成出来', next: '重新生成一次；反复出现就查看「数据缺口与限制」' },
@@ -476,7 +510,7 @@ export const dailyBriefingText = {
   },
   'en-US': {
     entry: 'Daily brief', title: 'Daily brief', help: { generation: 'About generation', progress: 'About the steps' }, close: 'Close', backToDashboard: 'Back to dashboard', generateNow: 'Generate now', generating: 'Generating today’s brief…', generatingShort: 'Generating', regenerateInPanel: 'Regenerate in the panel below', headerGenerate: 'Generate or regenerate today’s brief', headerGenerateTarget: 'Generate or regenerate this issue ({date})',
-    manualGenerate: 'Manual generate', manualGenerateTarget: 'Generate this issue now ({date})', exportImage: 'Export image', exportingImage: 'Exporting…', exported: 'Exported', exportFailed: 'Export failed', generateHint: 'Opening the page generates it now; the scheduled run is only a head start, and a missed one is caught up the next time you open it.', regenerate: 'Regenerate', previousUnderRegenerate: 'Previous issue · regenerating', regenerateToday: 'Regenerate today’s brief', generateToday: 'Generate today’s brief now', regenerating: 'Regenerating…', regenerateFailed: 'Regeneration failed', staleUnderFailure: 'Below is the edition from the previous run.', loading: 'Reading today’s brief…', unavailable: 'The brief is unavailable', retry: 'Retry',
+    manualGenerate: 'Manual generate', manualGenerateTarget: 'Generate this issue now ({date})', exportImage: 'Export image', exportingImage: 'Exporting…', exported: 'Exported', exportFailed: 'Export failed', generateHint: 'Generating now — this page updates itself when it finishes; no refresh needed.', regenerate: 'Regenerate', previousUnderRegenerate: 'Previous issue · regenerating', regenerateToday: 'Regenerate today’s brief', generateToday: 'Generate today’s brief now', regenerating: 'Regenerating…', regenerateFailed: 'Regeneration failed', staleUnderFailure: 'Below is the edition from the previous run.', loading: 'Reading today’s brief…', unavailable: 'The brief is unavailable', retry: 'Retry',
     /** A manual run names the issue it is writing; "regenerating" stays for the current one. */
     manualRunning: 'Generating {date} {time} {language}',
     migration: { incomplete: "The briefing data upgrade didn't finish, so the old data is still in use. Everything else works; the new features become available once it completes.", retry: 'Retry upgrade', retrying: 'Retrying…' },
@@ -487,9 +521,11 @@ export const dailyBriefingText = {
     noValue: '—',
     perpetualContract: 'Perpetual', indexProxy: ' (QQQ perpetual proxy)',
     leverageOpenInterest: 'Open interest notional',
-    sections: { news: 'Past 24 hours', macro: 'Macro in the past 24 hours', data: 'Past 24 hours in numbers', conclusion: 'Conclusion', basis: 'Evidence', next: 'Next 7 days', limits: 'Data gaps & limits', leverage: 'Positioning & funding', policyPath: 'Rate path',  policyRange: 'Target range', rangeUnavailable: 'Range unavailable',
+    sections: { news: 'Past 24 hours', macro: 'Events in the past 24 hours', data: 'Past 24 hours in numbers', conclusion: 'Conclusion', basis: 'Evidence', next: 'Next 7 days', limits: 'Data gaps & limits', leverage: 'Positioning & funding', policyPath: 'Rate path',  policyRange: 'Target range', rangeUnavailable: 'Range unavailable',
       policyProbability: 'Rate probability',
       markets: 'Markets & sentiment' },
+    marketsNote: 'Changes are measured against the previous session close. The real 10Y and the breakeven come from different observation days, so adding them does not give the 10Y.',
+    marketsPercentileNote: 'High and low are the percentile of this row’s own series over its latest 20 sampling days: 95% or above marks high, 5% or below marks low, and fewer than 20 sampling days shows no marker. Rates, the index, the dollar and gold sample by trading day; crypto and funding sample by UTC day.',
     newsFocus: 'Focus', newsOriginal: 'Original',
     newsCount: '{count} items',
     labelSeparator: ': ',
@@ -501,7 +537,7 @@ export const dailyBriefingText = {
     positioningChange: '{asset} · open interest notional',
     positioningFee: 'Fee',
     positioningOpenInterest: 'OI', positioningOpenInterestLabel: 'Open interest',
-    comparison: { label: 'vs previous edition', sameDirection: 'Direction unchanged', directionChanged: 'Direction turned from {from} to {to}', funding: 'BTC funding {value}', stablecoin: 'Stablecoins {value}', etf: 'US spot Bitcoin fund {value}', newMacro: '{count} new macro events' },
+    comparison: { label: 'Change vs previous edition', sameDirection: 'holding {direction}', directionChanged: 'Direction turned from {from} to {to}', funding: 'BTC funding {value}', stablecoin: 'Stablecoins {value}', etf: 'US spot Bitcoin fund {value}', newMacro: '{count} new macro events' },
     groups: { market: 'Market', funds: 'Flows', sentiment: 'Sentiment' },
     tiers: { must: 'Must', support: 'Support', reference: 'Reference' },
     states: { available: '', stale: 'Stale', unavailable: 'Unavailable', 'source-disabled': 'Disabled' },
@@ -517,8 +553,21 @@ export const dailyBriefingText = {
     units: { points: 'pts' },
     rowTotal: 'Total {value}',
     amplitude: 'Amplitude {value}',
+    rowSpreadTo2y: 'vs 2Y {value}bp',
+    rowPercentileHigh: 'High',
+    rowPercentileLow: 'Low',
+    session: {
+      closed: 'US markets closed today',
+      cryptoOpen: 'crypto trades as usual',
+      earlyClose: 'US markets close early today',
+      earlyCloseAt: 'close {time} ET',
+      lateOpen: 'US market opens late today',
+      namePart: ' ({name})',
+      weekendWord: 'weekend',
+      readingsDate: 'US close is from {date}'
+    },
     rowCurrent: 'Current {value}',
-    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: 'US 10Y real yield' },
+    rows: { fearGreed: 'Fear & Greed', fundingBtc: 'Funding BTC', fundingEth: 'Funding ETH', stablecoin: 'Stablecoins', etfBtc: 'US spot bitcoin ETF', etfEth: 'US spot ether ETF', btc: 'BTC', eth: 'ETH', index: 'Nasdaq', dxy: 'Dollar', dxySynthetic: 'Dollar (synthetic)', gold: 'Gold', us10y: 'US 10Y nominal yield', us10yReal: '10Y real yield', breakeven: 'Breakeven' },
     empty: { news: 'No directional news today', next: 'No high-impact event in the next 7 days', conclusion: 'No published conclusion yet' },
     newsEmptyCodes: { 'no-directional-news': 'No directional news today', 'news-unavailable': 'News sentiment is unavailable', 'news-source-disabled': 'News sources are disabled' },
     /** Prefix for "could not read it"; the reason sentence follows. Shared by body and limits. */
@@ -537,7 +586,7 @@ export const dailyBriefingText = {
     },
     importanceUnprovided: 'Not provided',
     macro: { actual: 'Actual', consensus: 'Expectation', previous: 'Previous', noConsensus: 'No expectation', cancelled: 'Cancelled', timeNotPublished: releaseTimeWords['en-US'], surprise: { beat: 'Beat', miss: 'Miss', inline: 'In line', 'consensus-unavailable': 'No expectation' } },
-    conclusion: { invalidation: 'What would invalidate it', conditions: 'Premises', counter: 'Falsifiers', outlook: 'Outlook', watch: 'Watch', whatWouldChange: 'What would overturn it', regimeChanged: 'View changed', basisHeld: 'Basis held', basisOverturned: 'Basis overturned', basisPartlyHeld: 'Basis partly held', gaps: 'Data gaps', caveats: 'Data limits' },
+    conclusion: { invalidation: 'What would invalidate it', conditions: 'Premises', counter: 'Falsifiers', outlook: 'Outlook', watch: 'Watch', whatWouldChange: 'What would overturn it', basisHeld: 'Basis held', basisOverturned: 'Basis overturned', basisPartlyHeld: 'Basis partly held', gaps: 'Data gaps', caveats: 'Data limits' },
     next: { category: { 'economic-indicator': 'Data', 'financial-event': 'Financial event', 'central-bank-activity': 'Central bank' }, focus: 'Focus', count: '{count} high-impact events · ranked by crypto relevance', importance: { high: 'High impact', medium: 'Medium impact', low: 'Low impact' }, expected: 'Expectation', previous: 'Previous', noExpected: 'Expectation not available', soon: 'In {days} days', why: 'Why it matters', watchHigher: 'Higher than expected', watchLower: 'Lower than expected', watchInline: 'In line with the expectation', watchOther: 'Other scenario' },
     citations: 'Evidence',
     translated: 'Translated',
@@ -630,7 +679,7 @@ export const dailyBriefingText = {
         'model-unavailable': 'the model is unavailable', 'model-not-ready': 'the model is not ready', 'provider-disabled': 'the model provider is disabled',
         'missing-api-key': 'the key is no longer valid', 'rate-limited': 'the request was rate-limited', 'editorial-timeout': 'it waited too long',
         'provider-error': 'the model service returned an error'
-      }, failedHint: 'AI failed validation, so the brief was not generated. Retry or check AI settings.', failure: { 'editorial-disabled': 'AI editing is off', 'model-unavailable': 'Default model unavailable', 'editorial-timeout': 'AI editing timed out', 'editorial-fallback': 'AI output failed validation', 'invalid-shape': 'AI output shape is invalid', 'unknown-fact': 'AI cited a fact that does not exist', 'unknown-number': 'AI wrote a number outside the fact packet', 'forbidden-content': 'AI output contains forbidden content', 'too-long': 'AI output is too long', 'language-mismatch': 'AI output language mismatch', 'invalid-output-language': 'Text is not in this edition’s language', 'model-not-ready': 'Model is not ready', 'provider-disabled': 'Model provider is disabled', 'missing-api-key': 'Model provider has no API key', timeout: 'AI invocation timed out', cancelled: 'AI invocation was cancelled', 'rate-limited': 'Model request was rate-limited', 'provider-error': 'Model provider returned an error', 'invalid-json': 'AI did not return valid JSON', 'schema-validation-failed': 'AI output failed schema validation', 'invalid-translation': 'Translation failed validation', 'agent-turn-output-truncated': 'AI output was truncated', 'source-failed': 'Source collection failed', 'candidate-overflow': 'Too many candidates', 'build-failed': 'Brief generation failed', 'store-failed': 'Brief could not be saved', 'time-invalid': 'Invalid generation time', 'direction-conflict': 'AI concluded the opposite of the data layer', 'row-set-mismatch': 'AI changed this edition’s rows', 'attempt-not-recorded': 'This run could not record its own attempt, so it stopped', 'run-timeout': 'This run did not return in time — you can retry', 'missing-hidden-reason': 'A data row was hidden without a reason', 'missing-macro-why': 'A macro event has no “why it matters”', 'invalid-macro-why': 'A macro event’s “why it matters” is invalid', 'invalid-conclusion-synthesis': 'Conclusion synthesis failed validation', 'missing-conclusion-synthesis': 'No conclusion synthesis', 'copied-conclusion': 'Conclusion copies an earlier analysis', 'missing-conclusion-evidence': 'Conclusion cites no evidence', 'missing-conclusion-divergence': 'Conclusion does not mention the turn', 'missing-mechanism': 'Conclusion has no mechanism', 'data-only-summary': 'Conclusion only repeats numbers', 'missing-outlook': 'Conclusion has no outlook', 'repeated-direction': 'Conclusion repeats the direction', 'duplicate-statement': 'Conclusion repeats a sentence', 'invalid-number-format': 'A conclusion number is written wrong', 'asset-equality-claim': 'BTC and ETH treated as equal', 'date-out-of-window': 'Only the last 3 days (including today) can be generated', 'run-interrupted': 'the app was closed before this finished writing' }, loading: 'Reading settings…', enabled: 'Use AI editing', enabledHint: 'Follows the platform default model; turn it off to keep only the fact layer.', model: 'Model', webSearch: 'Allow missing-conclusion research', webSearchHint: 'Only when a high-impact conclusion is missing; sources/time are cited and capped at this edition\'s generation time.', webSearchOff: 'WebSearch is not authorized for the brief', webSearchOffHint: 'If the source is configured, open Brief AI settings to authorize it; otherwise configure a provider under Settings → Web Search → Providers first.', webSearchNeedsSetup: 'Cannot enable: configure and enable a provider under Settings → Web Search → Providers first.', webSearchUnsupported: 'This model does not support Anthropic built-in web search; research will use the platform Web Search (a configured provider is required). Web-search providers are a platform setting — change them in Settings.',
+      }, failedHint: 'AI failed validation, so the brief was not generated. Retry or check AI settings.', failure: { 'editorial-disabled': 'AI editing is off', 'model-unavailable': 'Default model unavailable', 'editorial-timeout': 'AI editing timed out', 'editorial-fallback': 'AI output failed validation', 'invalid-shape': 'AI output shape is invalid', 'unknown-fact': 'AI cited a fact that does not exist', 'unknown-number': 'AI wrote a number outside the fact packet', 'forbidden-content': 'AI output contains forbidden content', 'too-long': 'AI output is too long', 'language-mismatch': 'AI output language mismatch', 'invalid-output-language': 'Text is not in this edition’s language', 'model-not-ready': 'Model is not ready', 'provider-disabled': 'Model provider is disabled', 'missing-api-key': 'Model provider has no API key', timeout: 'AI invocation timed out', cancelled: 'AI invocation was cancelled', 'rate-limited': 'Model request was rate-limited', 'provider-error': 'Model provider returned an error', 'invalid-json': 'AI did not return valid JSON', 'schema-validation-failed': 'AI output failed schema validation', 'invalid-translation': 'Translation failed validation', 'agent-turn-output-truncated': 'AI output was truncated', 'source-failed': 'Source collection failed', 'candidate-overflow': 'Too many candidates', 'build-failed': 'Brief generation failed', 'store-failed': 'Brief could not be saved', 'time-invalid': 'Invalid generation time', 'direction-conflict': 'AI concluded the opposite of the data layer', 'row-set-mismatch': 'AI changed this edition’s rows', 'attempt-not-recorded': 'This run could not record its own attempt, so it stopped', 'run-timeout': 'This run did not return in time — you can retry', 'missing-hidden-reason': 'A data row was hidden without a reason', 'missing-macro-why': 'A macro event has no “why it matters”', 'invalid-macro-why': 'A macro event’s “why it matters” is invalid', 'invalid-conclusion-synthesis': 'Conclusion synthesis failed validation', 'missing-conclusion-synthesis': 'No conclusion synthesis', 'copied-conclusion': 'Conclusion copies an earlier analysis', 'missing-conclusion-evidence': 'Conclusion cites no evidence', 'missing-conclusion-divergence': 'Conclusion does not mention the turn', 'missing-mechanism': 'Conclusion has no mechanism', 'data-only-summary': 'Conclusion only repeats numbers', 'missing-outlook': 'Conclusion has no outlook', 'repeated-direction': 'Conclusion repeats the direction', 'duplicate-statement': 'Conclusion repeats a sentence', 'invalid-number-format': 'A conclusion number is written wrong', 'asset-equality-claim': 'BTC and ETH treated as equal', 'missing-trading-day-date': 'A trading-day figure has no session date', 'date-out-of-window': 'Only the last 3 days (including today) can be generated', 'run-interrupted': 'the app was closed before this finished writing', 'model-quota-exhausted': 'The model account is out of balance' }, loading: 'Reading settings…', enabled: 'Use AI editing', enabledHint: 'Follows the platform default model; turn it off to keep only the fact layer.', model: 'Model', webSearch: 'Allow missing-conclusion research', webSearchHint: 'Only when a high-impact conclusion is missing; sources/time are cited and capped at this edition\'s generation time.', webSearchOff: 'WebSearch is not authorized for the brief', webSearchOffHint: 'If the source is configured, open Brief AI settings to authorize it; otherwise configure a provider under Settings → Web Search → Providers first.', webSearchNeedsSetup: 'Cannot enable: configure and enable a provider under Settings → Web Search → Providers first.', webSearchUnsupported: 'This model does not support Anthropic built-in web search; research will use the platform Web Search (a configured provider is required). Web-search providers are a platform setting — change them in Settings.',
         researchMode: 'Research via', researchModePlatform: 'Platform web search',
         modelServiceNote: 'Model service is a platform setting — change it in Settings.',
         goModelService: 'Open model service', goWebSearchProviders: 'Open search providers',
@@ -647,10 +696,13 @@ export const dailyBriefingText = {
       groupExample: 'Example: {text}',
       openGroup: 'Show the {count} items in {label}',
       drawerTitle: '{label} ({count} items)',
+      railDrawerOpen: 'Open the issue list',
+      railDrawerTitle: 'Issue list',
+      railDrawerClose: 'Close the issue list',
       drawerClose: 'Close details',
       groupLabels: {
         'row-disabled': 'Source disabled', 'row-unavailable': 'Data unavailable', 'row-stale': 'Stale data', 'row-no-value': 'No usable value',
-        'etf-no-history': 'No usable history', 'capital-gate': 'Blocked by the capital snapshot',
+        'etf-no-history': 'No usable history', 'capital-gate': 'Blocked by the capital snapshot', 'row-no-percentile': 'No percentile',
         'no-baseline': 'Change baseline missing', 'no-baseline-last-release': 'Change baseline missing', 'insufficient-window': 'Comparison window too short',
         'news-disabled': 'News sources disabled', 'news-unavailable': 'News sentiment unavailable',
         'news-source-silent': 'A news source has gone quiet', 'news-source-failed': 'A news source keeps failing',
@@ -681,7 +733,8 @@ export const dailyBriefingText = {
         disabled: '{row}: source is disabled, so no value is shown',
         noValue: '{row}: no usable value',
         etfNoHistory: '{row}: no usable history before {time}; the latest trading day has not arrived', etfNoHistoryNoTime: '{row}: the latest trading day has not arrived',
-        capitalGate: '{row}: unavailable with the stablecoin/capital snapshot'
+        capitalGate: '{row}: unavailable with the stablecoin/capital snapshot',
+        noPercentile: '{row}: this row uses a synthetic series (not the official dollar index), so it takes no part in the 20-day percentile and never shows a high or low marker'
       },
       interval: { minutes: '{count} min', hours: '{count} hours', days: '{count} days' },
       macro: { consensusMissing: '{event}: expectation not collected', actualMissing: '{event}: actual not collected', previousMissing: '{event}: previous not collected', valueConflict: 'Two sources disagree on this event, so its value is not shown' },
@@ -704,6 +757,7 @@ export const dailyBriefingText = {
         etfAfterOpen: 'ETF has no usable data before {time}. Net flows are published T+1: the previous session\'s figure arrives the next morning.', etfAfterOpenNoTime: 'ETF has no usable data; net flows are published T+1: the previous session\'s figure arrives the next morning.', etfSourceDisabled: 'The ETF net-flow source is not enabled.',
         waitNextRelease: 'Compare after the next release or trading day; this edition shows no change.',
         widenWindow: 'Set the statistics window to 24 hours or more, or wait for the next edition.',
+        noPercentile: 'The level and its change are real; only the percentile is skipped. It takes part again once the official series is back.',
         fillConsensus: 'Fill in the expected value in the macro calendar source; without it the conclusion cannot compute a surprise.',
         checkCalendar: 'Enable the macro calendar under intelligence sources, or wait for calendar collection to recover.',
         calendarWriteFailed: 'Check local storage space and write errors; the source itself is fine, so network and credentials are not the problem.',
@@ -780,6 +834,7 @@ export const dailyBriefingText = {
       'editorial-disabled': { step: 'Generate', what: 'AI editing for the brief is switched off, so nothing was written', next: 'Turn AI editing on in Brief settings and generate again' },
       'date-out-of-window': { step: 'Generate', what: 'the chosen date is outside the window that can be generated (the last 3 days, today included)', next: 'Pick today or one of the previous 3 days and generate again' },
       'run-interrupted': { step: 'Writing', what: 'the app was closed before this finished writing', next: 'Generate again; keep the window open until it finishes' },
+      'model-quota-exhausted': { step: 'Writing', what: 'the model service is unavailable: the account is out of balance and never answered', next: 'Choose another model in Brief settings, or top up the account; generating again will not succeed until then' },
       'model-unavailable': { step: 'Generate', what: 'the current default model is unavailable, so nothing could be written', next: 'Pick a working model in Brief settings' },
       'editorial-timeout': { step: 'Writing', what: 'it ran out of time waiting for the write, so this one was not finished', next: 'Try again; if it keeps happening, switch models or check the network' },
       'editorial-fallback': { step: 'Validation', what: 'one part of the draft did not match the data and the rewrite did not land either', next: 'Generate again; if it keeps happening, look at the data gaps' },
@@ -825,6 +880,7 @@ export const dailyBriefingText = {
       'duplicate-statement': { step: 'Validation', what: 'the conclusion repeats one of its own sentences', next: 'Generate again' },
       'invalid-number-format': { step: 'Validation', what: 'a number in the conclusion is written in a form the contract does not allow', next: 'Generate again' },
       'asset-equality-claim': { step: 'Validation', what: 'it treats BTC and ETH as the same thing', next: 'Generate again' },
+      'missing-trading-day-date': { step: 'Validation', what: 'a trading-day reading is quoted without the session it belongs to', next: 'Generate again' },
     },
     /** The only exit for a code the table does not carry: this sentence, and never the code. */
     failureSentenceFallback: { step: 'Generate', what: 'this issue could not be produced', next: 'Generate again; if it keeps happening, look under data gaps and limits' },

@@ -14,5 +14,6 @@ export function CapitalFlowLegend({ text }: Readonly<{ text: FlowLegendText }>):
     <span><i data-series="funds" />{text.fundsColumn}</span>
     <span><i data-series="btc" />{text.btc}</span>
     <span><i data-series="eth" />{text.eth}</span>
+    {/* 盘中那一根与定稿柱不同性质，图例必须自己说出来，读者才不会把它当成又一个结算日。 */}
   </div>
 }

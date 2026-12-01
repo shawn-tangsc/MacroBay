@@ -46,10 +46,13 @@ const CHART_WINDOW_DAYS = 30
  *  单位名 2026-11-22 起重排：不再画在图里，改由读数字与行名带出（`10.9 百分点`）。 */
 // 左 32：偏斜格是最右一格、紧挨仪表列，`10.4` 这种四字符标签在 left 8 时会画到框外压到仪表上
 // （ECharts 6 不认 containLabel，只能显式留窝；界面 2026-11-22 要求复核的就是这里）。
-const SKEW_GRID = { left: 32, right: 28, top: 12, bottom: 24, containLabel: true } as const
+const SKEW_GRID = { left: 32, right: 28, top: 12, bottom: 2, containLabel: true } as const
 
 /**
  * 恐惧贪婪的留白：左右下三项维持改造前那套，上 34 → 12（量程 `指数 0–100` 挪到行名后缀，图里不再有那行字）。
+ *
+ * 底部 24 → 2（界面 2026-11-24 紧凑化，用户要「图下名字贴上去」）：实测这 2 就是「日期字形底到图位底」，
+ * 24 的时候是 23——那 23 全是不用的空，图下名字被推得离图 30 多。再收到 0 只剩 1.5 的余量，不省。
  *
  * 用户 2026-11-22 的截图里中列的 `100/50/0` 与首个日期被左列压住：这版 ECharts 6 不认
  * `containLabel`（会警告并要求改用 outerBounds），所以只能显式留出刻度与日期的落脚处——
@@ -57,7 +60,7 @@ const SKEW_GRID = { left: 32, right: 28, top: 12, bottom: 24, containLabel: true
  */
 // 右留白 16（界面 2026-11-24）：这张图右边没有刻度、只剩末位日期居中要约 15，28 那一截是白留的。
 // 右图（偏斜）的 32 不动——`10.4` 这种四字符标签加 8 间距就是 32，再收会裁字。
-const FEAR_GREED_GRID = { left: 32, right: 16, top: 12, bottom: 24, containLabel: true } as const
+const FEAR_GREED_GRID = { left: 32, right: 16, top: 12, bottom: 2, containLabel: true } as const
 
 function axisLabelFormatter(day: string): string {
   // 源日就是 `YYYY-MM-DD`：只印月-日，不换算时区、不带钟点。
@@ -112,7 +115,9 @@ export function fearGreedChartOption(input: {
         color: palette.muted,
         fontSize: fonts.meta,
         fontFamily: FONT,
-        margin: 10,
+        // 6 而不是 10（界面 2026-11-24 紧凑化）：图内底部留白收到 2 之后，标签离图位底只剩 1，
+        // 再小就会跨平台字体差 1px 被裁。
+        margin: 6,
         // 末点那个日期必须印出来：读数写「截至 X」，轴上却停在 X 的前一天，读者只会读成「数据停在昨天」。
         // 和偏斜同一套索引——离末尾不足 2 天的 7 倍序号丢掉，给最后一天腾位置（ECharts 会为避让隐掉挤在一起的那个）。
         // 网格、0/100/50、「中性」那条线一概不动（Chief 2026-11-22 点头只改标签索引）。
@@ -257,7 +262,9 @@ function lineChartOption(input: {
         color: palette.muted,
         fontSize: fonts.meta,
         fontFamily: FONT,
-        margin: 10,
+        // 6 而不是 10（界面 2026-11-24 紧凑化）：图内底部留白收到 2 之后，标签离图位底只剩 1，
+        // 再小就会跨平台字体差 1px 被裁。
+        margin: 6,
         // 首尾 + 每 7 天一个，够读又不挤。落在末尾两天内的那个 7 倍序号要丢掉，
         // 否则它和「最后一天」挤在一起、ECharts 会把最后一天藏起来（读者看不到截至那天）。
         interval: (index: number) => dayLabelIndexes(window.days.length).has(index),

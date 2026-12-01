@@ -145,9 +145,14 @@ export function createIntelligencePipeline(deps?: {
    * 的正事，历史是第二份副本。
    */
   onMetricWindow?: (input: Readonly<{ sourceId: string; payloadBody: string; payloadMetaJson?: string }>) => void
+  /**
+   * 采集时刻。**只给用例注入**：它同时是原始记录的 `detectedAt`，而 `isBackfillItem` 拿它跟发布日期
+   * 比 `BACKFILL_AGE_MS` 判回填——一边写死发布日期、一边读墙钟，用例就会随日历腐坏。
+   */
+  now?: () => string
 }): IntelligencePipeline {
   const profileStore = deps?.profileStore ?? createSourceProfileStore(createInMemoryProfileStorage())
-  const rawRecordStore = deps?.rawRecordStore ?? createRawRecordStore()
+  const rawRecordStore = deps?.rawRecordStore ?? createRawRecordStore(deps?.now === undefined ? undefined : { now: deps.now })
   const fetchText = deps?.fetchText
   const fetchMetricTarget = deps?.fetchMetricTarget
   const runtimeStateStore = createRuntimeStateStore()

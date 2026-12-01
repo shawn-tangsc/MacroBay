@@ -1,4 +1,4 @@
-import { isWithinUtf8JsonBudget } from '../../../contracts/intelligenceQueryContracts'
+import { isWithinUtf8JsonBudget, utcDayCloseSeries } from '../../../contracts/intelligenceQueryContracts'
 import {
   isCanonicalOpenInterestTime,
   isOpenInterestChange,
@@ -12,11 +12,24 @@ import {
   type OpenInterestPoint,
   type OpenInterestWindow
 } from '../../../contracts/openInterestHistory'
-import { detectLiquidationHints, liquidationHintPolicy, type PositioningBar } from '../../../contracts/openInterestPositioning'
+import { detectLiquidationHints, liquidationHintPolicy, type LiquidationHint, type PositioningBar } from '../../../contracts/openInterestPositioning'
 import type { PerpetualPositioningStore, PositioningStoredBar } from '../store/perpetualPositioningStore'
 
 /** Read from the one bucket source; a second literal here would drift silently. */
 const BUCKET_MS = openInterestBucketPolicy.storageBucketMs
+
+/**
+ * How many buckets reach back to the oldest whole UTC day the day series needs.
+ *
+ * Whole days matter: a read that starts mid-day would make that day's last carried bucket look like
+ * its close, and a close is only a close when the day is over. Days with no bucket stay absent —
+ * nothing here fills a gap.
+ */
+function barsForDayCloses(asOfMs: number): number {
+  const todayMs = Math.floor(asOfMs / 86_400_000) * 86_400_000
+  const startMs = todayMs - (openInterestHistoryPolicy.maximumDailySamples - 1) * 86_400_000
+  return Math.max(1, Math.ceil((asOfMs - startMs) / BUCKET_MS))
+}
 
 /**
  * Reads the positioning series and shapes it for one window.
@@ -34,32 +47,49 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
   asOf: string
   window: unknown
   store: Pick<PerpetualPositioningStore, 'read'>
+  /**
+   * Ask for the day-close series as well. Default false: this read is on the dashboard's load path
+   * (one per card, one per window switch) and nothing ranks day closes yet, so the default must cost
+   * exactly what it cost before the series existed.
+   */
+  includeDailyCloses?: boolean
 }>): Promise<OpenInterestHistoryResult> {
   if (!isCanonicalOpenInterestTime(input.asOf) || !isOpenInterestWindow(input.window)) return openInterestUnavailable()
   const window: OpenInterestWindow = input.window
   try {
     const { resolution, maximumPointsPerAsset } = openInterestHistoryPolicy.windows[window]
     const windowBars = resolution === '1h' ? openInterestHistoryPolicy.windows['7d'].spanMs / BUCKET_MS : openInterestHistoryPolicy.windows['24h'].spanMs / BUCKET_MS
-    const read = await input.store.read({ asOf: input.asOf, bars: windowBars + liquidationHintPolicy.lookbackBars })
+    const asOfMs = Date.parse(input.asOf)
+    // When the day series is asked for, one read answers both it and the window: the series reaches
+    // further back, and a second query could not disagree with the card about which bucket closed a
+    // day. Without the series the read is the window plus its lookback, as it always was.
+    const withDayCloses = input.includeDailyCloses === true
+    const bars = withDayCloses
+      ? Math.max(windowBars + liquidationHintPolicy.lookbackBars, barsForDayCloses(asOfMs))
+      : windowBars + liquidationHintPolicy.lookbackBars
+    const read = await input.store.read({ asOf: input.asOf, bars })
     if (read.state === 'unavailable') return openInterestUnavailable()
     if (read.state === 'empty') return { state: 'empty', asOf: input.asOf, window }
 
-    const asOfMs = Date.parse(input.asOf)
     const btc = project(read.btc, window, asOfMs, maximumPointsPerAsset)
     const eth = project(read.eth, window, asOfMs, maximumPointsPerAsset)
     if (btc === undefined || eth === undefined) return openInterestUnavailable()
 
-    const change = changeOf(read.btc, read.eth)
+    // Everything the window reports reads the same rows it always did; only the day closes look past
+    // the window, so the longer read does not change a single windowed number.
+    const windowRead = (rows: readonly PositioningStoredBar[]) => rows.slice(-(windowBars + liquidationHintPolicy.lookbackBars))
+    const btcWindow = windowRead(read.btc)
+    const ethWindow = windowRead(read.eth)
+    const change = changeOf(btcWindow, ethWindow)
     // 两条方向各判一次：多头看跌、空头看涨，同一份数据、同一套门槛。
     const hints = [
-      detect(read.btc, 'btc', asOfMs, window, 'long'),
-      detect(read.btc, 'btc', asOfMs, window, 'short'),
-      detect(read.eth, 'eth', asOfMs, window, 'long'),
-      detect(read.eth, 'eth', asOfMs, window, 'short')
+      detect(btcWindow, 'btc', asOfMs, window, 'long'),
+      detect(btcWindow, 'btc', asOfMs, window, 'short'),
+      detect(ethWindow, 'eth', asOfMs, window, 'long'),
+      detect(ethWindow, 'eth', asOfMs, window, 'short')
     ]
     const hintsState = hints.some(entry => entry.state === 'unavailable') ? 'unavailable' as const : 'available' as const
     const usableHints = hints.flatMap(entry => entry.hints).sort((left, right) => left.observedAt.localeCompare(right.observedAt))
-    const truncated = hints.some(entry => entry.truncated)
 
     // 折叠点按小时盖戳，最后那个点的时刻可能比它承载的读数早 45 分钟；「是否滞后」要判真实读数，
     // 所以把窗口内**折叠前**的最新一条一起带出去（两个资产取更晚的那条）。
@@ -67,21 +97,50 @@ export async function queryOpenInterestHistoryAsync(input: Readonly<{
       .filter((value): value is string => value !== undefined)
       .sort()
       .at(-1)
-    const output: OpenInterestHistoryResult = {
-      state: 'available',
+    // 日收盘由同一份读数按 UTC 日各取最后一格，缺的那天就是不补（`utcDayCloseSeries`）。
+    const dailyCloses = withDayCloses ? {
+      btc: utcDayCloseSeries(read.btc, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples),
+      eth: utcDayCloseSeries(read.eth, (row) => row.observedAt, (row) => row.notionalUsd, openInterestHistoryPolicy.maximumDailySamples)
+    } : undefined
+    const base = {
+      state: 'available' as const,
       asOf: input.asOf,
       window,
       btc: btc.points,
       eth: eth.points,
+      ...(dailyCloses ? { dailyCloses } : {}),
       ...(newestReadingAt ? { newestReadingAt } : {}),
       ...(change ? { change } : {}),
-      ...(usableHints.length > 0 ? { liquidationHints: Object.freeze(usableHints.slice(-openInterestHistoryPolicy.maximumLiquidationHints)) } : {}),
-      // 计数是「判定产出的全部命中」，不是「画出来的那几个」：截断时卡上要靠它说还差多少。
-      ...(usableHints.length > 0 ? { liquidationHintsTotal: usableHints.length } : {}),
-      ...(truncated || usableHints.length > openInterestHistoryPolicy.maximumLiquidationHints ? { liquidationHintsTruncated: true } : {}),
       liquidationHintsState: hintsState
     }
-    return isWithinUtf8JsonBudget(output, openInterestHistoryPolicy.maximumDtoBytes) ? output : openInterestUnavailable()
+    /**
+     * 窗口里**有多少带多少**（用户 2026-11-29：「这个区间里面，有多少显示多少」）。
+     *
+     * 唯一的天花板是 `maximumDtoBytes`：装不下时从**最旧的**开始丢，差额靠 `liquidationHintsTotal`
+     * 说出来，绝不因为装不下就把整张图变成「读不到」。计数是「判定产出的全部命中」，不是「带走的
+     * 那几个」——卡上那句「图上还有 N 次」就靠它。
+     */
+    const outputOf = (carried: readonly LiquidationHint[]): OpenInterestHistoryResult => ({
+      ...base,
+      ...(usableHints.length > 0 ? { liquidationHintsTotal: usableHints.length } : {}),
+      ...(carried.length > 0 ? { liquidationHints: Object.freeze(carried) } : {}),
+      ...(carried.length < usableHints.length ? { liquidationHintsTruncated: true } : {})
+    })
+    // `slice(-0)` 是 `slice(0)`（整份数组），所以这里按长度减，不按负下标取。
+    const newest = (count: number): readonly LiquidationHint[] => count <= 0 ? [] : usableHints.slice(usableHints.length - count)
+    const fits = (count: number): boolean =>
+      isWithinUtf8JsonBudget(outputOf(newest(count)), openInterestHistoryPolicy.maximumDtoBytes)
+    // 连一条都装不下时才是真的读不到：曲线本身就要占掉大半预算。
+    if (!fits(0)) return openInterestUnavailable()
+    // 二分找「装得下的最大后缀」：命中有多少条由窗口决定，不能按一个写死的条数砍。
+    let carried = 0
+    let upper = usableHints.length
+    while (carried < upper) {
+      const middle = Math.ceil((carried + upper) / 2)
+      if (fits(middle)) carried = middle
+      else upper = middle - 1
+    }
+    return outputOf(newest(carried))
   } catch {
     return openInterestUnavailable()
   }
@@ -162,7 +221,6 @@ function detect(rows: readonly PositioningStoredBar[], asset: 'btc' | 'eth', asO
   const from = asOfMs - (window === '7d' ? openInterestHistoryPolicy.windows['7d'].spanMs : openInterestHistoryPolicy.windows['24h'].spanMs)
   return {
     state: result.state,
-    truncated: result.truncated,
     hints: result.hints.filter(hint => Date.parse(hint.observedAt) >= from)
   }
 }

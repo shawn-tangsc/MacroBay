@@ -40,7 +40,7 @@ export function DivergencePanel({ state, text, onRetry }: Readonly<{
   text: DivergencePanelText
   /** Always required: a failed read has one honest next step, and it must not appear and vanish. */
   onRetry: () => void
-}>): React.ReactElement {
+}>): React.ReactElement | null {
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   const stateText = useStateViewText()
@@ -84,6 +84,15 @@ export function DivergencePanel({ state, text, onRetry }: Readonly<{
       </section>
     )
   }
+
+  /**
+   * 规则跑完、一条背离都没有、也没有判不成的组：**整块不渲染**（用户 2026-11-26）。
+   *
+   * 原来这一天会印一句「今天资金、杠杆与价格方向一致，没有背离」，占着一整块卡面（带边框、内距，
+   * 把下面的卡往下推）。没有结论的一天不需要一行字来宣布「没事」，卡片直接让位。
+   * 「读不到」与「加载中」不是「没有」——那两态在上面已经各自返回，仍要显示。
+   */
+  if (!expandable) return null
 
   return (
     <section className="mi-divergence" aria-label={text.title} data-state={state.state}>

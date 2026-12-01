@@ -5,6 +5,10 @@
       "count": 14,
       "why": "「指标码 → 概念」的唯一数据表：14 个码各一行（概念串只有三段，不计入本守卫）。这张表的字面量就是身份事实本身，不放在这里就没有任何一处能派生出它；加变体也只加这一行"
     },
+    "service/intelligence/macro-calendar/calendarFeedRegistry.ts": {
+      "count": 2,
+      "why": "`06abb46b4`：PCE 月率（含核心）不来自 BEA 发布链，只能由 FRED 补值——注册表里这两行把「哪个码由哪条补值链给」写明（`US.PCE.SA.MOM`、`US.CORE_PCE.SA.MOM`）。码是身份事实，不在这里就得在消费者里再抄一份（消费者已是 0 字面量）"
+    },
     "service/intelligence/macro-calendar/coreIndicatorValueSources.ts": {
       "count": 6,
       "why": "产品定的四项核心指标 + 例外清单两条（其余全靠派生）"
@@ -16,6 +20,10 @@
     "service/intelligence/macro-calendar/macroCalendarReleaseValueMappingPolicy.ts": {
       "count": 8,
       "why": "官方发布 → 指标码：一次发布把值写成哪个身份"
+    },
+    "service/intelligence/macro-calendar/macroIndicatorBackupExpectationSources.ts": {
+      "count": 4,
+      "why": "「哪一格的预期可以借哪一行备源」的唯一登记表（用户 2026-11 拍板、Chief 2026-11-27 落地）：四个 PCE 卡片码各一行。码是身份事实，不在这里就得在取数路径里再按码写一遍分支；登记里写明「借的是预期、不认未季调口径，出标记前先比实际值」"
     },
     "service/intelligence/macro-calendar/macroIndicatorCardGroups.ts": {
       "count": 16,
@@ -133,6 +141,10 @@
       "count": 2,
       "why": "官方扩表策略：按码说明哪些字段可扩"
     },
+    "service/intelligence/macro-calendar/marketCalendarPendingProductCodePairs.ts": {
+      "count": 60,
+      "why": "R45 #4：一指标两码的挂起名单必须写出那两个码本身，否则「挂起」无从核对"
+    },
     "service/intelligence/macro-calendar/marketCalendarPeriodDerivationWhitelist.json": {
       "count": 3,
       "why": "期次推算白名单（只有 3 个初请码允许按发布结构推周次）：写的是码本身，必须在这里；新增要改这份数据并发版过评审。"
@@ -148,10 +160,6 @@
     "service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts": {
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
-    },
-    "service/intelligence/macro-calendar/marketCalendarPendingProductCodePairs.ts": {
-      "count": 60,
-      "why": "R45 #4：一指标两码的挂起名单必须写出那两个码本身，否则「挂起」无从核对"
     }
   }
 }

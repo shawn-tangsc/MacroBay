@@ -13,6 +13,7 @@ import {
 import { briefingDataFactIds } from './dailyBriefingDataSelection'
 import { describeValue, evidenceReferenceDefect, knownEvidenceIds, listFieldDefect, textFieldDefect } from './briefingRefusalReasons'
 import { buildNumericFactWhitelist, findUnknownNumber } from './dailyBriefingNumericFacts'
+import { missingTradingDayDate, staleTradingDayFacts } from './dailyBriefingTradingDayFacts'
 
 export type ConclusionSynthesisFailure =
   | 'invalid-conclusion-synthesis'
@@ -29,21 +30,19 @@ export type ConclusionSynthesisFailure =
   | 'invalid-number-format'
   | 'unknown-number'
   | 'asset-equality-claim'
+  /** 引用了交易日窗口的事实，却没说那是哪一个交易日（用户 2026-11-29 真机）。 */
+  | 'missing-trading-day-date'
 
 export type ConclusionSynthesisValidation =
   | Readonly<{ ok: true; value: BriefingConclusionSynthesis }>
   | Readonly<{ ok: false; failureCode: ConclusionSynthesisFailure; detail?: string }>
 
 import {
-  maximumSummaryLength,
-  maximumFieldLength,
-  maximumListItemLength,
   maximumEvidenceRefs,
   maximumConditions,
   maximumCounterEvidence,
   maximumWatchItems,
   maximumListItems,
-  maximumRationaleLength,
   maximumRegimeMarkerLength,
   vagueWordingTerms,
   concreteAnchorPattern,
@@ -87,25 +86,25 @@ export function validateConclusionSynthesis(
   }
   if (!isConclusionDirection(raw.direction)) return fail('invalid-conclusion-synthesis', `direction: must be one of bullish, bearish, range, undecided, mixed (got ${describeValue(raw.direction)})`)
   if (raw.confidence !== 'high' && raw.confidence !== 'medium' && raw.confidence !== 'low') return fail('invalid-conclusion-synthesis', `confidence: must be high, medium or low (got ${describeValue(raw.confidence)})`)
-  const summary = boundedText(raw.summary, maximumSummaryLength)
-  if (summary === false) return fail('invalid-conclusion-synthesis', textFieldDefect('summary', raw.summary, maximumSummaryLength))
-  const outlook = boundedText(raw.outlook, maximumFieldLength)
-  if (outlook === false) return fail('invalid-conclusion-synthesis', textFieldDefect('outlook', raw.outlook, maximumFieldLength))
+  const summary = requiredText(raw.summary)
+  if (summary === false) return fail('invalid-conclusion-synthesis', textFieldDefect('summary', raw.summary))
+  const outlook = requiredText(raw.outlook)
+  if (outlook === false) return fail('invalid-conclusion-synthesis', textFieldDefect('outlook', raw.outlook))
   const regimeChange = boundedText(raw.regimeChange, maximumRegimeMarkerLength)
   if (regimeChange === false) return fail('invalid-conclusion-synthesis', `regimeChange: keep the marker to one short phrase (max ${maximumRegimeMarkerLength} characters) or write 无重要变化 / "no material change".`)
-  const coreTension = boundedText(raw.coreTension, maximumFieldLength)
-  if (coreTension === false) return fail('invalid-conclusion-synthesis', textFieldDefect('coreTension', raw.coreTension, maximumFieldLength))
-  const whatWouldChange = boundedText(raw.whatWouldChange, maximumFieldLength)
-  if (whatWouldChange === false) return fail('invalid-conclusion-synthesis', textFieldDefect('whatWouldChange', raw.whatWouldChange, maximumFieldLength))
-  const conditions = boundedList(raw.conditions, maximumConditions, maximumListItemLength)
-  if (conditions === false || conditions.length === 0) return fail('invalid-conclusion-synthesis', listFieldDefect('conditions', raw.conditions, maximumConditions, maximumListItemLength))
-  const counterEvidence = boundedList(raw.counterEvidence, maximumCounterEvidence, maximumListItemLength)
-  if (counterEvidence === false || counterEvidence.length === 0) return fail('invalid-conclusion-synthesis', listFieldDefect('counterEvidence', raw.counterEvidence, maximumCounterEvidence, maximumListItemLength))
-  const watch = boundedList(raw.watch, maximumWatchItems, maximumListItemLength)
-  if (watch === false || watch.length === 0) return fail('invalid-conclusion-synthesis', listFieldDefect('watch', raw.watch, maximumWatchItems, maximumListItemLength))
-  const confirmed = textList(raw.confirmed)
+  const coreTension = requiredText(raw.coreTension)
+  if (coreTension === false) return fail('invalid-conclusion-synthesis', textFieldDefect('coreTension', raw.coreTension))
+  const whatWouldChange = requiredText(raw.whatWouldChange)
+  if (whatWouldChange === false) return fail('invalid-conclusion-synthesis', textFieldDefect('whatWouldChange', raw.whatWouldChange))
+  const conditions = requiredList(raw.conditions, maximumConditions)
+  if (conditions === false) return fail('invalid-conclusion-synthesis', listFieldDefect('conditions', raw.conditions, maximumConditions))
+  const counterEvidence = requiredList(raw.counterEvidence, maximumCounterEvidence)
+  if (counterEvidence === false) return fail('invalid-conclusion-synthesis', listFieldDefect('counterEvidence', raw.counterEvidence, maximumCounterEvidence))
+  const watch = requiredList(raw.watch, maximumWatchItems)
+  if (watch === false) return fail('invalid-conclusion-synthesis', listFieldDefect('watch', raw.watch, maximumWatchItems))
+  const confirmed = optionalList(raw.confirmed)
   if (confirmed === false) return fail('invalid-conclusion-synthesis', `confirmed: a list of at most ${maximumListItems} short sentences (got ${describeValue(raw.confirmed)})`)
-  const refuted = textList(raw.refuted)
+  const refuted = optionalList(raw.refuted)
   if (refuted === false) return fail('invalid-conclusion-synthesis', `refuted: a list of at most ${maximumListItems} short sentences (got ${describeValue(raw.refuted)})`)
   const evidenceRefs = evidenceReferences(raw.evidenceRefs, document)
   // A refused citation list used to come back as a bare false, so a reply that cited nine facts was
@@ -145,6 +144,27 @@ export function validateConclusionSynthesis(
   if (numberFormat) return fail('invalid-number-format', numberFormat)
   const unknownNumber = unknownNumberIn(prose, document)
   if (unknownNumber) return fail('unknown-number', unknownNumber)
+  // 交易日窗口的事实（ETF 净流这一类）属于**哪一个交易日**，是这句数字的一部分：11-29 那一期把
+  // 11-27 的 ETF 净流出在结论、观察点、依据三处都写成当下的数。判据是结构——这段正文引用了那条
+  // 事实的数字，就必须在同一段里写出它属于的那一天；写哪几个字归模型，这里只认那一天出现没有。
+  const staleTradingDay = staleTradingDayFacts(document)
+  const missingSessionDate = [
+    { field: 'summary', text: summary },
+    { field: 'outlook', text: outlook },
+    { field: 'regimeChange', text: regimeChange },
+    { field: 'coreTension', text: coreTension },
+    { field: 'whatWouldChange', text: whatWouldChange },
+    ...conditions.map((text) => ({ field: 'conditions', text })),
+    ...counterEvidence.map((text) => ({ field: 'counterEvidence', text })),
+    ...watch.map((text) => ({ field: 'watch', text })),
+    ...confirmed.map((text) => ({ field: 'confirmed', text })),
+    ...refuted.map((text) => ({ field: 'refuted', text }))
+  ].flatMap((entry) => {
+    // 每个字段各自判：只把结论改对、观察点里还是那个数，等于没改。
+    const defect = missingTradingDayDate(entry.field, entry.text, staleTradingDay)
+    return defect === undefined ? [] : [defect]
+  })
+  if (missingSessionDate.length > 0) return fail('missing-trading-day-date', missingSessionDate.join('; '))
   const equality = assetEqualityClaim(prose, document)
   if (equality) return fail('asset-equality-claim', equality)
   // The direction is already rendered as a tag before the summary; opening with it repeats chrome.
@@ -421,22 +441,29 @@ function evidenceReferences(
   return Object.freeze(refs)
 }
 
-function textList(value: unknown): readonly string[] | false {
-  if (!Array.isArray(value) || value.length > maximumListItems) return false
+/** 六块里的正文：只要写了、不是空串就算完成——字数不设上限（用户 2026-11-30）。 */
+function requiredText(value: unknown): string | false {
+  return boundedText(value, Number.POSITIVE_INFINITY)
+}
+
+/** 必须有至少一条、至多 `maximumItems` 条；每条只要不是空串。 */
+function requiredList(value: unknown, maximumItems: number): readonly string[] | false {
+  if (!Array.isArray(value) || value.length === 0 || value.length > maximumItems) return false
   const items: string[] = []
   for (const entry of value) {
-    const text = boundedText(entry, maximumRationaleLength)
+    const text = requiredText(entry)
     if (text === false) return false
     items.push(text)
   }
   return Object.freeze(items)
 }
 
-function boundedList(value: unknown, maximumItems: number, maximumLength: number): readonly string[] | false {
-  if (!Array.isArray(value) || value.length > maximumItems) return false
+/** confirmed / refuted 可以空着，同样不设字数上限。 */
+function optionalList(value: unknown): readonly string[] | false {
+  if (!Array.isArray(value) || value.length > maximumListItems) return false
   const items: string[] = []
   for (const entry of value) {
-    const text = boundedText(entry, maximumLength)
+    const text = requiredText(entry)
     if (text === false) return false
     items.push(text)
   }

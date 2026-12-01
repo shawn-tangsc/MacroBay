@@ -44,11 +44,6 @@
     "file": "products/market-intelligence/desktop/features/industry/capital-conditions/CapitalFlowChart.tsx",
     "reason": "每根资金流柱子自己的量值百分比，一次渲染一个值，静态 CSS 不可能有定义。"
   },
-  "--mi-cross-asset-tick-count": {
-    "injectedBy": "CrossAssetReturnChart.tsx:166",
-    "file": "products/market-intelligence/desktop/features/industry/cross-asset/CrossAssetReturnChart.tsx",
-    "reason": "刻度数来自 policy.tickSlots，与图表宽度策略同源；写死会让刻度落在错误位置。"
-  },
   "--mi-conclusion-direction": {
     "injectedBy": "AnalysisConclusionDetail.tsx:87（另 LatestAnalysisConclusionCard.tsx:98、AnalysisDirectionsBlock.tsx:46）",
     "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisConclusionDetail.tsx",
@@ -88,5 +83,10 @@
     "injectedBy": "ClockCard.tsx:192（行内 style 写在卡根节点上）",
     "file": "products/market-intelligence/desktop/pages/intelligence/ClockCard.tsx",
     "reason": "环心的纵坐标由几何常量 clockCardCenter.svgY 算出，随卡片尺寸与圆环半径变；CSS 侧 transform-origin 里的 var(--mi-clock-center-y, 50%) 只是兜底，写进 tokens.css 会把旋转轴钉在一个与几何脱钩的值上。"
+  },
+  "--mi-badge-color": {
+    "injectedBy": "AnalysisEntryBadge.tsx:14",
+    "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
+    "reason": "一行一个值：取 analysisPosterBadges 表里那枚的 colorToken（十二枚各不相同），把它转成 --mi-badge-color 供 CSS 染描边；静态定义只能写死其中一枚。"
   }
 }

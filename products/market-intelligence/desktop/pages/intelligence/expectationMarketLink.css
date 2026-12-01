@@ -1,0 +1,5 @@
+/* 「利率数学期望」标题右侧那颗小箭头（用户 2026-11-27）：12px、次级色，静止不抢读数。
+   颜色全部取 token，不写 hex；尺寸只有这一档 12px（与国债九行那九颗同名信号同一档）。 */
+.mk-market-link { display: inline-flex; align-items: center; justify-content: center; margin-left: 4px;
+  color: var(--muted); text-decoration: none; vertical-align: middle; }
+.mk-market-link:hover, .mk-market-link:focus-visible { color: var(--text); }

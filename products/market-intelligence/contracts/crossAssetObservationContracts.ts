@@ -1,5 +1,5 @@
 import {
-  exact, lastClosedMap, legs, metric, reading, record, utc
+  exact, lastClosedMap, legs, metric, reading, record, relativeStrengthCrossings, utc
 } from './crossAssetSnapshotValidation'
 
 // Product-owned boundary from CA1 design 125. No main-process or other-product imports.
@@ -92,6 +92,14 @@ export const crossAssetContractPolicy = Object.freeze({
   readingScenarios: Object.freeze(['risk-off', 'discount-rate', 'risk-on', 'risk-on-recovery', 'crypto-specific'] as const),
   readingNotices: Object.freeze(['index-proxy', 'dxy-synthetic', 'gold-synthetic'] as const),
   readingReasons: Object.freeze(['window-not-judged', 'legs-missing', 'stale', 'no-match'] as const),
+  /**
+   * 图上能画的五条线（设计 01 §3 第 5 行）。
+   *
+   * 行情三腿来自主快照、美元与黄金来自宏观快照，但「谁和谁比强弱」是同一张图上的事，所以五条腿的
+   * 闭集只能有一份：service 的 `sharpMoveLegs` 与渲染层的 `crossAssetChartLines` 都从这里派生
+   * （观潮项目总架构师 2026-11-29 签）。
+   */
+  chartLines: Object.freeze(['index', 'btc', 'eth', 'dxy', 'gold'] as const),
   maximumRefuted: 3,
   emptyMethods: Object.freeze([crossAssetMethods.acquire, crossAssetMethods.getSourceConfiguration, crossAssetMethods.testInterface, crossAssetMethods.cancelInterfaceTest]),
   leaseMethods: Object.freeze([crossAssetMethods.renew, crossAssetMethods.release, crossAssetMethods.refresh])
@@ -122,6 +130,29 @@ export type CrossAssetMetric = { state: 'available'; value: number; atMs?: strin
 export type CrossAssetQuote = { state: 'missing' } | { state: 'live' | 'stale'; price: string; tradedAtMs: number; receivedAtMs: number }
 export type CrossAssetIndexSourceId = typeof crossAssetContractPolicy.indexSources[number]
 export type CrossAssetMarketStateId = typeof crossAssetContractPolicy.marketStates[number]
+export type CrossAssetChartLineId = typeof crossAssetContractPolicy.chartLines[number]
+/**
+ * 同起点 24 小时归一收益的**相对强弱换人**（设计 01 §3 第 5 行；用户 2026-11-28 定 A 档：只标图 + 发通知，
+ * 不进分析、不写分析账本）。
+ *
+ * 名字与服务侧已经落地的 `RelativeStrengthCrossover` 一致（`a` / `b` / `reason`），一个概念只用一个名字。
+ * 记录里**不带**两条腿的收益，理由见 `relativeStrengthCrossings` 的校验注释。
+ */
+export type CrossAssetRelativeStrengthCrossing = Readonly<{
+  /** 这一对，按固定腿序：`a` 永远在前。 */
+  a: CrossAssetChartLineId
+  b: CrossAssetChartLineId
+  reason: 'leader-change' | 'btc-eth'
+  previousAhead: CrossAssetChartLineId
+  currentAhead: CrossAssetChartLineId
+  /**
+   * 拍桶起点（规范 UTC，**5 分钟网格对齐**）：图上的 x 坐标。两拍相隔 15 分钟由规则自己的 tick
+   * 间隔判，不由桶判——扫描锚在 `lastComplete`，落桶会落在 `:05`、`:10` 这种时刻。
+   */
+  observedAt: string
+  /** 去重键，按 `a-b@observedAt` 派生；同一拍同一对只有一条。 */
+  dedupeKey: string
+}>
 export type CrossAssetSnapshot = {
   schemaVersion: 1; mode: 'current' | 'historical'; servedAt: string; asOf: string; range: CrossAssetRange
   analysisEnd: string; windowStart: string
@@ -159,6 +190,13 @@ export type CrossAssetSnapshot = {
    * does not draw the reading line.
    */
   reading?: CrossAssetReading
+  /**
+   * 相对强弱换人：窗口内每对只留最近一次（`leader-change` 至多一枚、`btc-eth` 至多一枚）。
+   *
+   * 可选的理由与 `reading` 同：老主进程发不出这段时，渲染层只是不画标记。**字段存在时严格校验**，
+   * 不做字段级降级——同一个 parse 里要么整块形状合法，要么整块拒绝（观潮项目总架构师 2026-11-29 签）。
+   */
+  relativeStrengthCrossings?: readonly CrossAssetRelativeStrengthCrossing[]
 }
 
 type CrossAssetReadingLeg = typeof crossAssetContractPolicy.readingLegs[number]
@@ -281,6 +319,8 @@ export function parseCrossAssetSnapshot(value: unknown, rejection?: CrossAssetRe
     // Optional like `macroCurves`: an older main process sends no field at all and must still pass. A field
     // that *is* sent has to be a reading this renderer can phrase without inventing anything.
     if (value.reading !== undefined) fields.push('reading')
+    // 可选的理由同上：老主进程不发送段时渲染层不画标记；发了就必须是这一版能画出来的形状。
+    if (value.relativeStrengthCrossings !== undefined) fields.push('relativeStrengthCrossings')
     // Optional for the same reason: a main process from before the amplitude existed sends no
     // `extremes`, and one that sends them must send a pair this renderer can print.
     if (value.extremes !== undefined) fields.push('extremes')
@@ -361,6 +401,8 @@ export function parseCrossAssetSnapshot(value: unknown, rejection?: CrossAssetRe
       }
     }
     if (value.reading !== undefined && !reading(value.reading, range)) return reject('reading')
+    if (value.relativeStrengthCrossings !== undefined &&
+      !relativeStrengthCrossings(value.relativeStrengthCrossings, asOf)) return reject('relativeStrengthCrossings')
     if (!Object.values(value.correlations).every(value => metric(value, true)) || !Object.values(value.relativeReturns).every(value => metric(value))) return reject('keys')
     if (value.mode === 'current') {
       if (typeof value.sourceState !== 'string' || !policy.sourceStates.includes(value.sourceState) || !exact(value.quotes, policy.assets) ||

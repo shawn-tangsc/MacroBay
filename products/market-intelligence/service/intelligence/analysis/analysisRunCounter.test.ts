@@ -25,7 +25,7 @@ it('counts delivered runs across every group, not per group', () => {
   // The slot sits inside the hour too, so `hourRuns` counts it and the event-only hour does not.
   expect(counts).toEqual({
     hourRuns: 2, dayRuns: 3,
-    eventRunsToday: 0, eventRunsThisHour: 0,
+    eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {},
     calendarRunsToday: 2, calendarRunsThisHour: 1,
     scheduledRunsToday: 1
   })
@@ -58,11 +58,11 @@ it('ignores skips, other days, and restart compensation', () => {
       row({ decision: 'skipped', reasonCode: 'interval-active' }),
       row({ createdAt: '2026-10-08T12:00:00.000Z' }),
       row({ reasonCode: 'restart-initial-compensated' }),
-      row({ reasonCode: 'restart-review-compensated', triggerKey: 'market-reaction.15m' }),
+      row({ reasonCode: 'restart-review-compensated', triggerKey: 'signal.etf-flows.three-day-outflow' }),
       row({ createdAt: '2026-10-09T13:00:00.000Z' })
     ]
   }), now)
-  expect(counts).toEqual({ hourRuns: 1, dayRuns: 1, eventRunsToday: 0, eventRunsThisHour: 0, calendarRunsToday: 1, calendarRunsThisHour: 1, scheduledRunsToday: 0 })
+  expect(counts).toEqual({ hourRuns: 1, dayRuns: 1, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 1, calendarRunsThisHour: 1, scheduledRunsToday: 0 })
 })
 
 it('counts only the last hour for the hourly gate', () => {
@@ -85,7 +85,7 @@ it('reports the group baseline from its latest delivered run', () => {
 })
 
 it('tolerates a repository without the optional readers', () => {
-  expect(countAnalysisRuns({}, now)).toEqual({ hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 })
+  expect(countAnalysisRuns({}, now)).toEqual({ hourRuns: 0, dayRuns: 0, eventRunsToday: 0, eventRunsThisHour: 0, eventRunsTodayByModule: {}, calendarRunsToday: 0, calendarRunsThisHour: 0, scheduledRunsToday: 0 })
   expect(lastAutoRunAt({}, 'a', now)).toBeNull()
 })
 
@@ -96,12 +96,29 @@ it('counts a delivered signal and a delivered item change on the event line', ()
   const counts = countAnalysisRuns(repository({
     a: [
       row({ triggerKey: 'signal.open-interest.rule-1', reasonCode: 'signal-high-triggered' }),
-      row({ triggerKey: 'macro.actual.first-confirmed', reasonCode: 'severity-confirmed' })
+      row({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', reasonCode: 'severity-confirmed' })
     ],
-    b: [row({ id: 'mi-ledger-row-2', triggerKey: 'market-reaction.15m', reasonCode: 'market-reaction-confirmed' })]
+    b: [row({ id: 'mi-ledger-row-2', triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'market-reaction-confirmed' })]
   }), now)
   expect(counts.eventRunsToday).toBe(3)
   expect(counts.eventRunsThisHour).toBe(3)
   expect(counts.calendarRunsToday).toBe(0)
   expect(counts.dayRuns).toBe(3)
+})
+
+it('groups the event line by module in the same pass that totals it', () => {
+  // 12 次的上限按模块算（架构师 2026-11-28 裁 D），所以计数必须能分出模块这一维；分组用的
+  // 是**同一次 filter**，两条账才对得上——各算一遍就会在某天多出一条谁也对不上的差。
+  const counts = countAnalysisRuns(repository({
+    a: [
+      row({ triggerKey: 'signal.market-state.sharp-move-btc', reasonCode: 'signal-medium-triggered' }),
+      row({ triggerKey: 'signal.market-state.sharp-move-eth', reasonCode: 'signal-medium-triggered' }),
+      row({ triggerKey: 'signal.open-interest.oi-liquidation-proxy', reasonCode: 'signal-high-triggered' }),
+      row({ triggerKey: 'calendar.refresh' })
+    ]
+  }), now)
+  expect(counts.eventRunsToday).toBe(3)
+  expect(counts.eventRunsTodayByModule).toEqual({ 'market-state': 2, 'open-interest': 1 })
+  // 分组之和必须等于线合计：不等就说明有一行被算进了模块、却没算进线（或反过来）。
+  expect(Object.values(counts.eventRunsTodayByModule).reduce((total, value) => total + value, 0)).toBe(counts.eventRunsToday)
 })

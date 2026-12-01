@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { productText } from '../../../shared/i18n/productText'
 import { resolveStateViewText } from '@platform/ui/components/state/stateViewText'
 import { CapitalConditionsPanel } from './CapitalConditionsPanel'
+import type { DashboardEtfCumulativeWindow } from './capitalConditionsModel'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 
@@ -28,13 +29,36 @@ const ScopedCapitalConditionsPanel = (props: Omit<Parameters<typeof CapitalCondi
     })
   })
 
+/**
+ * 用户 2026-11-27 起，三行行名各挂一条**读者可见、刻意加的**来源页链接；泄漏守卫要挡的是别的东西
+ * （内部地址、raw 载荷、proxy 一类）。所以先减掉这三条已知外链，再断言剩下的 markup 里没有它们。
+ */
+const SOURCE_LINKS = [
+  'https://defillama.com/stablecoins',
+  'https://farside.co.uk/btc/',
+  'https://farside.co.uk/eth/'
+] as const
+const withoutSourceLinks = (markup: string): string =>
+  SOURCE_LINKS.reduce((rest, url) => rest.split(url).join(''), markup)
+
 /** The platform state icon is inline SVG; its namespace is the one URL a clean panel may carry. */
 const withoutSvgNamespace = (markup: string): string => markup.replaceAll('xmlns="http://www.w3.org/2000/svg"', '')
+/**
+ * 「动作」= 带文字的按钮。表头那颗来源 ⓘ（用户 2026-11-29 要的）没有文字，是说明不是动作，
+ * 所以这些「全卡只有一处动作」的判据按文字过滤，而不是按 `button` 个数。
+ */
+const actionButtons = (root: ParentNode): HTMLButtonElement[] =>
+  [...root.querySelectorAll<HTMLButtonElement>('button')].filter((button) => (button.textContent ?? '').trim() !== '')
+
 
 const dashboardStyles = readFileSync(
   resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cryptoDashboard.css'),
   'utf8'
 )
+
+/** 面板源码：用来钉「透传那一层已经撤掉」，光看渲染结果看不出入参还在不在。 */
+const readPanelSource = (): string =>
+  readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/features/industry/capital-conditions/CapitalConditionsPanel.tsx'), 'utf8')
 
 let root: Root | undefined
 
@@ -50,6 +74,7 @@ describe('CapitalConditionsPanel', () => {
     const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const state = fullState()
     state.currentUsd = '$254.9B'
+    state.stablecoinSeries = { ...state.stablecoinSeries!, totalUsd: '$254.9B' }
     state.change1dUsd = '+$42M'
     state.change1dPercent = '+0.17%'
     state.change7dUsd = '+$82.4M'
@@ -66,10 +91,26 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain('2026-08-18 07:00 GMT')
     expect(markup).toContain('mi-capital-conditions__stable-table')
     expect(markup).toContain(`<th scope="col">${text.asset}</th>`)
-    expect(markup).toContain(`<th scope="col">${text.totalSupply}</th>`)
-    for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}<span`)
-    expect(markup).toContain(`<span class="mi-capital-conditions__asset-name">${text.stablecoin}</span>`)
-    expect(markup).toContain(`<span class="mi-capital-conditions__asset-scope">${text.stablecoinScope}</span>`)
+    expect(markup).toMatch(new RegExp(`<th scope="col">${text.totalSupply}`))
+    // 表头只写窗口名；百分比跟着那一格的数（用户 2026-11-28：「表头都要换，应该要更合理一点」）。
+    for (const label of [text.change1d, text.change7d, text.change30d]) expect(markup).toContain(`<th scope="col">${label}</th>`)
+    expect(markup).toContain('mi-capital-conditions__pct')
+    expect(markup).not.toMatch(/<th scope="col">[^<]*<span class="mi-capital-conditions__pct"/)
+    // 行名现在是那条来源页的链接（用户 2026-11-27），可见文字仍是「稳定币」。
+    expect(markup).toMatch(new RegExp(`<span class="mi-capital-conditions__asset-name">\\s*<a class="mi-capital-conditions__asset-link" href="https://defillama\\.com/stablecoins"[^>]*>${text.stablecoin}</a>`))
+    // 行名后面不再挂范围括号（用户 2026-11-26：名字本身就说明范围）。
+    expect(markup).not.toContain('mi-capital-conditions__asset-scope')
+    // 行名自己的文字里不许再出现括号——中英两种括号都算（不依赖那个即将被删的文案键）。
+    expect(/<span class="mi-capital-conditions__asset-name">\s*<a [^>]*>([^<]*)<\/a>/.exec(markup)?.[1]).not.toMatch(/[（(]/)
+    // 口径说明整块都不许再出现（用户 2026-11-26：「这个就不是废话了？还不删？」）——
+    // 图例已经写着「稳定币净流入」，范围那句是重复话，不是信息。
+    expect(markup).not.toContain('mi-capital-conditions__flow-note')
+    // 用字面量断，不依赖文案键：`fundsScope` 这把键已经交给配置线删（2026-11-26），
+    // 断言跟着键走就会在删键那笔变红，而行为本身没变。
+    expect(markup).not.toContain('全部美元稳定币')
+    // 透传也一并撤掉：组件入参与面板映射里都不许再读范围句。
+    expect(readPanelSource()).not.toContain('flowScope')
+    expect(readPanelSource()).not.toContain('fundsScope')
     expect(markup).toContain('$254.9B')
     for (const value of ['+$42M', '+0.17%', '+$82.4M', '+0.03%', '-$500M', '-0.21%']) expect(markup).toContain(value)
     expect(markup).toContain('class="mi-capital-conditions__etf-table"')
@@ -109,16 +150,20 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain('mi-capital-conditions__streak')
   })
 
-  it.each(['zh-CN', 'en-US'] as const)('puts the real %s 20-day coverage in the column header', (locale) => {
+  it.each(['zh-CN', 'en-US'] as const)('writes the %s shortfall inside the incomplete cell, not in the column header', (locale) => {
     const text = productText[locale].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: degradedState() }))
     const twentyHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 20 })}.*?</th>`))?.[0] ?? ''
     const fiveHeader = markup.match(new RegExp(`<th scope="col">${format(text.windowDays, { days: 5 })}.*?</th>`))?.[0] ?? ''
+    const body = etfTableBody(markup)
 
-    expect(twentyHeader).toContain(format(text.coverage, { days: 12 }))
-    expect(fiveHeader).not.toContain(format(text.coverage, { days: 12 }))
-    expect(markup).not.toContain('20 日窗口仅覆盖')
-    expect(markup).toContain('12')
+    // 列名保持干净：窗口天数只写一次，不再挂「仅 X 天」。
+    expect(twentyHeader).not.toContain(format(text.cumulativeShortfall, { days: 20 }))
+    expect(fiveHeader).not.toContain(format(text.cumulativeShortfall, { days: 20 }))
+    // 金额位不出数：20 天那格写「不足 20 天」，5 天那格照出数。
+    expect(body).toContain(format(text.cumulativeShortfall, { days: 20 }))
+    expect(body).not.toContain('+$78')
+    expect(body).toContain('+$50')
   })
 
   it.each(['zh-CN', 'en-US'] as const)('shows the %s ETF table as unavailable without inventing numbers', (locale) => {
@@ -323,7 +368,7 @@ describe('CapitalConditionsPanel', () => {
     expect(markup).toContain(text.empty)
     // No word from the internal vocabulary can come back through that sentence.
     expect(markup.toLowerCase()).not.toContain('snapshot')
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy|error/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy|error/i)
   })
 
   it('tells a failed read apart from an empty one, without tearing the tables down', () => {
@@ -340,13 +385,13 @@ describe('CapitalConditionsPanel', () => {
     expect(empty).toContain('state-view--empty')
     expect(empty).not.toContain('data-status-row=')
     expect(markup).not.toContain('mi-source-card')
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy/i)
   })
 
   it('shows \u201cinsufficient data\u201d as a statement, not a control, and draws no number', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, {
-      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const } }
+      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } }
     }))
 
     // 「数据不齐」是陈述不是控件：背后没有可展开的读数，做成按钮只会让人点个空。
@@ -365,12 +410,36 @@ describe('CapitalConditionsPanel', () => {
 
   // 说明图标统一：IconButton(sm+plain) + Popover；读屏名 = 它解释的东西 + 「说明」；
   // 浮层文字挂在触发件的 aria-describedby 上；Tooltip 不再用于这种独立说明图标。
+  it.each([
+    ['window-not-consecutive', 'signalInsufficientWindowGap'],
+    ['baseline-insufficient', 'signalInsufficientBaseline'],
+    ['not-fresh', 'signalInsufficientNotFresh']
+  ] as const)('explains an insufficient chip with the sentence for %s', async (reason, key) => {
+    // 三条来路的动作不同（等数据补齐 / 等基线 / 去查来源），所以每一条都要有自己那句；
+    // 全落到一句总述上，读者就只能自己猜是哪一种。
+    const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, {
+      text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason } }
+    })))
+
+    const info = container.querySelector<HTMLButtonElement>('.mi-capital-conditions__header-band button.icon-button')!
+    await act(async () => { info.focus() })
+    await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
+    const described = document.getElementById(info.getAttribute('aria-describedby')!)
+    expect(described).not.toBeNull()
+    expect(described!.textContent).toContain(text[key])
+    expect(described!.textContent).not.toContain(text.signalInsufficientReason)
+  })
+
   it('explains the insufficient chip through one info button, not a tooltip', async () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const container = document.createElement('div')
     document.body.append(container)
     root = createRoot(container)
-    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const } } })))
+    await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { ...fullState(), etfSignal: { state: 'insufficient' as const, reason: 'window-not-consecutive' as const } } })))
 
     const header = container.querySelector('.mi-capital-conditions__header-band')!
     const info = header.querySelector<HTMLButtonElement>('button.icon-button')!
@@ -385,7 +454,7 @@ describe('CapitalConditionsPanel', () => {
     await act(async () => { info.focus() })
     // 等「展开」这个事实出现，不等一个固定毫秒：浮层是在 focus 之后异步挂上的。
     await vi.waitFor(() => expect(info.getAttribute('aria-expanded')).toBe('true'))
-    expect(document.body.textContent).toContain(text.signalInsufficientReason)
+    expect(document.body.textContent).toContain(text.signalInsufficientWindowGap)
     // 说明关系是真的：触发件指到的那个 id 必须**查得到节点**、且节点里就是那段说明。
     // 只断言「属性存在」会恒真（antd 触发层自己会挂一个指向 `test-id` 的值），所以查三层：
     // 属性 → 节点 → 节点文本。触发器用的是真实 `IconButton`（props 收窄，不转发就静默丢掉）。
@@ -393,7 +462,7 @@ describe('CapitalConditionsPanel', () => {
     expect(describedBy).toBeTruthy()
     const described = document.getElementById(describedBy!)
     expect(described).not.toBeNull()
-    expect(described!.textContent).toContain(text.signalInsufficientReason)
+    expect(described!.textContent).toContain(text.signalInsufficientWindowGap)
     await act(async () => {
       info.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
@@ -453,7 +522,8 @@ describe('CapitalConditionsPanel', () => {
     // 「这次分析」这一组只在这句存在时出现，所以夹具要给它一句。
     etfSignalAnalysis: { analysisOffByReader: false, analysisState: 'queued' as const },
     etfSignal: {
-      state: 'alert' as const, asset: 'btc' as const, amountUsd: '$488.7M', cumulativeUsd: '-$488.7M',
+      state: 'alert' as const, asset: 'btc' as const, amountUsd: '-$488.7M', cumulativeUsd: '-$488.7M',
+      multiple: '3.9×',
       coveredDays: 3, requiredDays: 3, observedAt: '2026-10-30T00:00:00.000Z'
     }
   })
@@ -490,7 +560,7 @@ describe('CapitalConditionsPanel', () => {
     // 不是就地展开的控件：不写 aria-expanded；读屏名 = 可见读数 + 点开会做什么。
     expect(chip.getAttribute('aria-expanded')).toBeNull()
     expect(chip.getAttribute('aria-label')).toBe(
-      text.signalChipOpen.replace('{chip}', text.signalChip.replace('{amount}', '$488.7M')))
+      text.signalChipOpen.replace('{chip}', text.signalChip.replace('{amount}', '-$488.7M').replace('{multiple}', '3.9×')))
     // 常驻的「点开有东西」：一枚 6px 的 ›。
     expect(chip.querySelector('.mi-capital-conditions__signal-chevron')).not.toBeNull()
 
@@ -509,7 +579,7 @@ describe('CapitalConditionsPanel', () => {
     expect(content).toContain('2026-10-30')
     // 说明性文字不再铺在正文里；读数、流水与时间照旧一行不动。
     expect(content).not.toContain(text.signalDetailNote)
-    expect(content).not.toContain('etf-outflow-3d')
+    expect(content).not.toContain('etf-flow-anomaly')
   })
 
   // 说明收进一颗 ⓘ：正文命中 0，打开后逐句都在（与背离卡同一形态）。
@@ -585,7 +655,7 @@ describe('CapitalConditionsPanel', () => {
 
   // 判据四：没有信号就没有可解释的读数 —— 牌子不渲染，也就没有弹层入口。
   it('offers no dialog when there is nothing to explain', async () => {
-    for (const etfSignal of [{ state: 'insufficient' as const }, { state: 'hidden' as const }]) {
+    for (const etfSignal of [{ state: 'insufficient' as const, reason: 'window-not-consecutive' as const }, { state: 'hidden' as const }]) {
       const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
       const container = document.createElement('div')
       document.body.append(container)
@@ -639,7 +709,7 @@ describe('CapitalConditionsPanel', () => {
     const text = productText['en-US'].pages.intelligence.portal.dashboard.capitalConditions
     const markup = renderToStaticMarkup(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' } }))
     expect(markup).toContain(text.loading)
-    expect(withoutSvgNamespace(markup)).not.toMatch(/https?:|raw|payload|proxy|error/i)
+    expect(withoutSourceLinks(withoutSvgNamespace(markup))).not.toMatch(/https?:|raw|payload|proxy|error/i)
   })
 
   it('gives the failed card a reachable retry instead of a dead end', async () => {
@@ -666,9 +736,9 @@ describe('CapitalConditionsPanel', () => {
     const state = { ...fullState(), etfReading: unreadableReading() }
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state, onRefresh })))
     // 卡内两块各说各的（行内状态词），**动作只有一处**：标题行右侧那颗。
-    const actions = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    // 判的是**动作**只有一处：ⓘ 是说明，不算动作（用户 2026-11-29 要的来源 icon）。
+    const actions = actionButtons(container).filter((button) => button.closest('.mi-capital-conditions__header-band') !== null)
     expect(actions).toHaveLength(1)
-    expect(actions[0]!.closest('.mi-capital-conditions__header-band')).not.toBeNull()
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
@@ -683,9 +753,9 @@ describe('CapitalConditionsPanel', () => {
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'unavailable', reason: 'query-failed' }, onRefresh })))
     // 状态行里恰一颗动作，文字取产品那句「再试一次」（用户 2026-11-11 定的三句之一）；
     // 同一张卡里不许再出现第二颗做同一件事的按钮。
-    const actions = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    const actions = actionButtons(container)
+      .filter((button) => button.textContent === productText[locale].pages.intelligence.portal.data.retry)
     expect(actions).toHaveLength(1)
-    expect(actions[0]?.textContent).toBe(productText[locale].pages.intelligence.portal.data.retry)
     await act(async () => actions[0]!.click())
     expect(onRefresh).toHaveBeenCalledOnce()
     expect(container.textContent).not.toContain(text.refreshFailed)
@@ -720,13 +790,16 @@ describe('CapitalConditionsPanel', () => {
     expect(notice?.textContent).toContain(text.refreshFailed)
     // 提示条只报事：同一个 `onRefresh` 在状态面里已经有一颗，这里不许再挂一颗做同一件事的按钮。
     expect(notice?.querySelector('button')).toBeNull()
-    expect([...container.querySelectorAll<HTMLButtonElement>('button')]).toHaveLength(1)
+    // 不许有第二颗**做同一件事**的按钮；表头那颗 ⓘ 是说明，不在这个判据里。
+    const actions = actionButtons(container)
+    expect(actions).toHaveLength(1)
+    expect(actions[0]!.textContent).toBe(productText['en-US'].pages.intelligence.portal.data.retry)
 
     // 加载态**不给动作**（界面设计 2026-11-12）：读者在等的时候按刷新只会叠加并发请求；
     // 失败会自己落进终态（hook 的两跳退避之后），那时才由结构里那颗刷新承担重试。
     await act(async () => root?.render(createElement(ScopedCapitalConditionsPanel, { text, state: { state: 'loading' }, onRefresh: () => undefined, refreshing: true })))
     expect(container.querySelector('.mi-capital-conditions__refresh')).toBeNull()
-    expect(container.querySelectorAll('button')).toHaveLength(0)
+    expect(actionButtons(container)).toHaveLength(0)
   })
 
   it('the empty state shows no action at all, and never a self-drawn refresh', async () => {
@@ -775,6 +848,15 @@ function fullState() {
   }))
   return {
     state: 'available' as const, conclusion: 'partial' as const, observedAt: '2026-08-18T07:00:00.000Z', currentUsd: '$1B', change1dUsd: '$0', change1dPercent: '0.00%', change7dUsd: '$0', change7dPercent: '0.00%', change30dUsd: '$0', change30dPercent: '0.00%',
+    // 表里的三格与总供给来自逐日序列（用户 2026-11-25 定的口径），不再读上面那几个快照字段。
+    stablecoinSeries: {
+      totalUsd: '$1B', asOfDay: '2026-08-17',
+      windows: [
+        { days: 1 as const, flow: '+$42M', percent: '+0.17%' },
+        { days: 7 as const, flow: '+$82.4M', percent: '+0.03%' },
+        { days: 30 as const, flow: '-$500M', percent: '-0.21%' }
+      ]
+    },
     // Mirrors the projection: it already cut the window to the last seven days before the panel sees it.
     flowHistory: { state: 'available' as const, rows: Array.from({ length: 30 }, (_, index) => ({ tradingDate: `2026-08-${String(index + 1).padStart(2, '0')}`, funds: (index - 10) * 1_000_000, btc: (index + 1) * 1_000_000, eth: -(index + 1) * 1_000_000 })).slice(-7) },
     etfReading: {
@@ -797,6 +879,15 @@ function streakState() {
   const ethRows = btcRows.map((row) => ({ ...row, direction: 'outflow' as const }))
   return {
     state: 'available' as const, conclusion: 'partial' as const, observedAt: '2026-08-18T07:00:00.000Z', currentUsd: '$1B', change1dUsd: '$0', change1dPercent: '0.00%', change7dUsd: '$0', change7dPercent: '0.00%', change30dUsd: '$0', change30dPercent: '0.00%',
+    // 表里的三格与总供给来自逐日序列（用户 2026-11-25 定的口径），不再读上面那几个快照字段。
+    stablecoinSeries: {
+      totalUsd: '$1B', asOfDay: '2026-08-17',
+      windows: [
+        { days: 1 as const, flow: '+$42M', percent: '+0.17%' },
+        { days: 7 as const, flow: '+$82.4M', percent: '+0.03%' },
+        { days: 30 as const, flow: '-$500M', percent: '-0.21%' }
+      ]
+    },
     etfReading: {
       state: 'available' as const,
       comparison: { state: 'aligned' as const },
@@ -810,13 +901,14 @@ function streakState() {
 function degradedState() {
   const state = fullState()
   state.etfReading.coverage = [{ windowDays: 5, coveredDays: 5, complete: true }, { windowDays: 20, coveredDays: 12, complete: false }]
+  // 不完整的窗口没有金额：格子里写「不足 20 天」（产品 2026-11-28 定）。
   state.etfReading.btc.cumulative = [
     { windowDays: 5, coveredDays: 5, netFlowUsd: '+$50', complete: true },
-    { windowDays: 20, coveredDays: 12, netFlowUsd: '+$78', complete: false }
+    { windowDays: 20, coveredDays: 12, complete: false }
   ]
   state.etfReading.eth.cumulative = [
     { windowDays: 5, coveredDays: 5, netFlowUsd: '-$50', complete: true },
-    { windowDays: 20, coveredDays: 12, netFlowUsd: '-$78', complete: false }
+    { windowDays: 20, coveredDays: 12, complete: false }
   ]
   return state
 }
@@ -831,7 +923,7 @@ const unreadableReading = () => ({
   coverage: []
 })
 
-function cumulativeWindows(amount: string) {
+function cumulativeWindows(amount: string): readonly DashboardEtfCumulativeWindow[] {
   return [
     { windowDays: 5, coveredDays: 5, netFlowUsd: amount, complete: true },
     { windowDays: 20, coveredDays: 20, netFlowUsd: amount, complete: true }
@@ -846,3 +938,15 @@ function etfTableBody(markup: string): string {
 function format(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (_match, key) => String(values[key] ?? ''))
 }
+
+describe('退役文案', () => {
+  /**
+   * 这两条原先是 `capitalFlowProvenance.test.tsx` 的职责；那个组件已随「图下/表内两行口径说明」
+   * 整块删除（用户 2026-11-26 两次要求），判据搬到这里：面板源码里不许再把它们挂出来。
+   */
+  it('不再渲染旧主句与「不可相互核对」', () => {
+    const source = readPanelSource()
+    expect(source).not.toContain('notComparable')
+    expect(source).not.toContain("key('chartScopeNoteMain')")
+  })
+})

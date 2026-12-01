@@ -18,6 +18,7 @@ import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
 import { isNewsSentimentOutOfDate } from './newsSentimentFreshness'
 import { NewsSentimentAvailabilityVeil, type NewsSentimentAvailability } from './NewsSentimentAvailability'
 import { NewsSentimentStrength } from './NewsSentimentStrength'
+import { newsSentimentAutoAnalysisSentence } from './newsSentimentAutoAnalysisCopy'
 
 /** 空卡片的原因 → 三态。`quiet` / `stale` 是「确实没有数据」，不盖遮罩。 */
 function veilState(state: import('./newsSentimentEmptyState').NewsSentimentEmptyState): NewsSentimentAvailability | undefined {
@@ -240,23 +241,60 @@ export function NewsSentimentCard(props: {
               }
             }}
           >
-            {visibleDrivers.map((item) => (
-              // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
-              // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
-              // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
-              <button
-                aria-label={text.openItem.replace('{title}', item.displayTitle ?? item.title)}
-                key={item.itemId}
-                onClick={() => props.onSelectItem(item)}
-                type="button"
-              >
-                <span className="mi-news-sentiment__driver-line">
-                  <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
-                  <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
-                </span>
-                <small className="mi-news-sentiment__driver-meta">{item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} /></small>
-              </button>
-            ))}
+            {visibleDrivers.map((item) => {
+              /**
+               * 「这条为什么没自动分析」写在元信息那一行里（用户 2026-11-27 定：被拒的新闻时间轴上
+               * 没有那一行，解释只能落在卡片上）。只有 `not-triggered` 出句子；已排上或跑过的
+               * 不解释「为什么没跑」——它们本来就在跑或跑过了。
+               */
+              const autoSentence = newsSentimentAutoAnalysisSentence(text.autoAnalysis, item.autoAnalysis)
+              // 可访问名要把这句带上：整行是一个 button，`aria-label` 会覆盖行内文字，
+              // 不带就等于对读屏读者隐藏了这条新闻「为什么没分析」的唯一出口。
+              const rowTitle = item.displayTitle ?? item.title
+              // 规则判定（`engine === 'rules'`）先说「不会推送手机」：角标放不下这半句，读屏只能靠这里。
+              // 规则判定的行没有归并键、因此拿不到自动分析句子，两个分支不会同时成立。
+              const openLabel = item.engine === 'rules'
+                ? text.openItemWithRules.replace('{title}', rowTitle)
+                : autoSentence === undefined
+                  ? text.openItem.replace('{title}', rowTitle)
+                  : text.openItemWithAnalysis
+                    .replace('{title}', rowTitle)
+                    .replace('{analysis}', autoSentence)
+              return (
+                // 整行即动作（ui-spec「可点击行」）：保留原生 button 与既有 class，antd `Button` 表达不了
+                // 这种多行富内容（换它要重写高度/内距），所以这里按组件表达不了登记。可访问名说明点开去哪；
+                // 键盘可达与焦点环由原生 button 与全仓统一的 `:focus-visible` 提供；悬停底色在样式表里一条。
+                <button
+                  aria-label={openLabel}
+                  key={item.itemId}
+                  onClick={() => props.onSelectItem(item)}
+                  type="button"
+                >
+                  <span className="mi-news-sentiment__driver-line">
+                    <span className={`mi-news-sentiment__pill is-${item.polarity}`}>{labelText(text, item.polarity)}</span>
+                    {/* 规则判定的角标放在标题行、紧跟方向药丸（界面设计 2026-12-01 原型）：
+                        ≤360 时被隐藏的是下面那层元信息，放那儿等于窄档没有。
+                        角标本身不可点——它在整行按钮内部，不嵌套第二个可聚焦目标。 */}
+                    {item.engine === 'rules'
+                      ? (
+                        <span aria-label={text.engine.rulesBadgeAria} className="mi-news-sentiment__rules-chip">
+                          {text.engine.rulesBadge}
+                        </span>
+                        )
+                      : null}
+                    <span className="mi-news-sentiment__title">{item.displayTitle ?? item.title}</span>
+                  </span>
+                  <small className="mi-news-sentiment__driver-meta">
+                    {/* 窄档隐藏只吃这一层（界面设计 2026-11-27）：≤360 时来源/时间/强度让位，
+                        但「未触发：原因」必须留着——被拒的新闻在时间轴上本来就没有那一行。 */}
+                    <span className="mi-news-sentiment__driver-meta-facts">
+                      {item.sourceName} · {formatTime(item.publishedAt, 'minute')} <NewsSentimentStrength compact strength={item.strength} text={text} />
+                    </span>
+                    {autoSentence === undefined ? null : <span data-news-sentiment-auto-analysis>{autoSentence}</span>}
+                  </small>
+                </button>
+              )
+            })}
           </div>
           {/* Not a fault indicator: when the newest judgment is older than three collection cycles of
               the slowest source, the rows are still true but they are old, and the reader should know

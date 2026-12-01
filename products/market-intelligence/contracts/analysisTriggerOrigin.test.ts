@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest'
+
+import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
+import { moduleSignalPolicy } from './moduleSignal'
+
+/**
+ * 「这次分析是因为什么触发的」只有一处判定（架构师 2026-12-01：判据搬进契约层）。
+ *
+ * 这一组钉的是**判定的顺序与边界**，不是文案：
+ * ① 先触发方式（定时盘口、读者自己那一路、日历刷新）；
+ * ② 再信号模块——分类只看运行行的 `moduleId`，键里的模块段只用来确认「这是信号键」；
+ * ③ 认不出的写 `unknown`——绝不把触发器名当来源猜。
+ *
+ * 与旧版（渲染层 `triggerOriginOf(string)`）的差别：输入多了一个 `moduleId`，signal 键的每条用例
+ * 都要带上它；另加两条——`moduleId: null` → `unknown`；`moduleId` 与键里那段不一致时以 `moduleId` 为准。
+ */
+function signal(triggerKey: string, moduleId: string | null = null) {
+  return triggerOriginOf({ triggerKey, moduleId: moduleId as never })
+}
+
+describe('triggerOriginOf', () => {
+  it('reads the three session opens from the key and names which open it served', () => {
+    expect(triggerOriginOf({ triggerKey: 'schedule.asia.open' }))
+      .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-asia' })
+    expect(triggerOriginOf({ triggerKey: 'schedule.europe.open' }))
+      .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-europe' })
+    expect(triggerOriginOf({ triggerKey: 'schedule.us.open' }))
+      .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-us' })
+  })
+
+  it('puts every reader-initiated key under one category and keeps how it was started', () => {
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh' }))
+      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.initial' }))
+      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-initial' })
+    expect(triggerOriginOf({ triggerKey: 'news.manual' }))
+      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-news' })
+  })
+
+  it('treats a calendar refresh as a data landing, not as the reader asking', () => {
+    expect(triggerOriginOf({ triggerKey: 'calendar.refresh' })).toEqual({ kind: 'calendar', category: 'macroRelease' })
+  })
+
+  it('classifies a module signal by the module id the run carries, never by the rule name', () => {
+    // 规则名是模块自己的词：同一模块下换一条规则，分类不许跟着变。
+    expect(signal('signal.etf-flows.outflow-3d', 'etf-flows')).toMatchObject({ category: 'funds' })
+    expect(signal('signal.etf-flows.another-rule', 'etf-flows')).toMatchObject({ category: 'funds' })
+    expect(signal('signal.open-interest.price-drop', 'open-interest')).toMatchObject({ category: 'perpetualPosition' })
+    expect(signal('signal.funding-rate.sign-flip', 'funding-rate')).toMatchObject({ category: 'perpetualPosition' })
+    expect(signal('signal.macro-calendar.surprise-high', 'macro-calendar')).toMatchObject({ category: 'macroRelease' })
+    expect(signal('signal.news-sentiment.strong-story', 'news-sentiment')).toMatchObject({ category: 'keySentiment' })
+    expect(signal('signal.market-state.impulse', 'market-state')).toMatchObject({ category: 'marketStatus' })
+    expect(signal('signal.ust-rates.curve-shift', 'ust-rates')).toMatchObject({ category: 'treasuryYield' })
+    expect(signal('signal.capital.stablecoin-flow', 'capital')).toMatchObject({ category: 'funds' })
+    expect(signal('signal.fear-greed.index-move', 'fear-greed')).toMatchObject({ category: 'fearGreed' })
+    expect(signal('signal.fear-greed.skew-move', 'fear-greed')).toMatchObject({ category: 'fearGreed' })
+  })
+
+  it('prefers the module id on the run when the key segment disagrees with it', () => {
+    // 键是过去的阶段，模块归属以运行行为准：两者不一致时不许按旧的段判。
+    expect(signal('signal.etf-flows.outflow-3d', 'market-state')).toMatchObject({ category: 'marketStatus' })
+    expect(signal('signal.market-state.impulse', 'fear-greed')).toMatchObject({ category: 'fearGreed' })
+  })
+
+  it('answers "unknown" for a signal run whose module id is null — historical rows do not get a guess', () => {
+    // 列落地前的那批行没有 `module_id`：不按键里那段反推，宁可写「来源未知」。
+    expect(signal('signal.market-state.impulse', null)).toEqual({ kind: 'signal', category: 'unknown' })
+    expect(triggerOriginOf({ triggerKey: 'signal.market-state.impulse' }))
+      .toEqual({ kind: 'signal', category: 'unknown' })
+  })
+
+  it('answers "unknown" for a signal whose module is not registered, instead of guessing one', () => {
+    expect(signal('signal.not-a-module.some-rule', 'not-a-module' as never)).toMatchObject({ category: 'unknown' })
+    expect(signal('signal.malformed', 'market-state')).toMatchObject({ category: 'unknown' })
+    expect(triggerOriginOf({ triggerKey: '' })).toMatchObject({ kind: 'unknown', category: 'unknown' })
+  })
+
+  /**
+   * 历史条目键（R44）：`macro.*` / `calendar.*` / `market-reaction.*` 三组前缀猜测删净。
+   * 那批键当年不是这些模块发出的，按前缀归等于给读者一个假来源。
+   */
+  it('leaves the historical item keys unknown instead of guessing a source from the prefix', () => {
+    for (const triggerKey of ['macro.actual.first-confirmed', 'calendar.publish.confirmed', 'market-reaction.15m', 'unrecognized.key']) {
+      expect(triggerOriginOf({ triggerKey })).toMatchObject({ kind: 'unknown', category: 'unknown' })
+    }
+  })
+
+  it('says nothing at all when the record carries no trigger key', () => {
+    expect(triggerOriginOf({ triggerKey: undefined })).toBeUndefined()
+  })
+
+  it('covers every module id the signal policy knows — a missing entry does not compile', () => {
+    // `satisfies Record<ModuleSignalModuleId, …>` 让漏登记变成编译错误；这条再钉一次运行时的表现。
+    for (const moduleId of moduleSignalPolicy.modules) {
+      expect(signal(`signal.${moduleId}.some-rule`, moduleId)).not.toMatchObject({ category: 'unknown' })
+    }
+    // 九模块落在七档：`funding-rate` 与 `open-interest` 同属「永续持仓」，
+    // `capital` 与 `etf-flows` 同属「资金面」——分类相同不代表可以借 moduleId，账本分组仍按 id 走。
+    const categories = new Set<TriggerOriginCategory>(moduleSignalPolicy.modules.map(moduleId => signal(`signal.${moduleId}.r`, moduleId)!.category))
+    expect(categories.size).toBe(7)
+    expect(categories.has('unknown')).toBe(false)
+  })
+})

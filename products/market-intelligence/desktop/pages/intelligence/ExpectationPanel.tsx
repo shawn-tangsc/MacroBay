@@ -4,6 +4,7 @@ import type { PolicyPathReading } from '../../../service/intelligence/policy-pat
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
 
 import { ExpectationChart } from './ExpectationChart'
+import { ExpectationMarketLink } from './ExpectationMarketLink'
 import type { PolicyPathCardText } from './PolicyPathCard'
 import { macroIndicatorDrawerText } from './macroIndicatorDrawerText'
 import { useExpectationSeries, type ExpectationSeriesEvent } from './useExpectationSeries'
@@ -71,6 +72,8 @@ export function ExpectationPanel({ locale, policyText, policyReading, releaseEve
   return <section className="mk-dash-expectation" style={{ height }} aria-label={text.title}>
     <header className="mk-dash-expectation__head">
       <h2>{text.rateTitle}</h2>
+      {/* 当期盘口地址从读数来；没有地址就不画这颗箭头，不拼 URL。 */}
+      <ExpectationMarketLink href={policyReading?.probability?.marketUrl} label={text.marketLinkAria} />
       {series.latestBp === undefined
         ? <b className="mk-dash-expectation__absent">{text.rateUnreadable}</b>
         : <b className="mk-dash-expectation__value">{series.latestBp.toFixed(1)}<i>{text.rateUnit}</i></b>}

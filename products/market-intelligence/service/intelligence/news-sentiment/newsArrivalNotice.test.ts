@@ -113,13 +113,48 @@ describe('notifyNewsArrival', () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => {
       throw new Error('runtime down')
     })
-    await expect(notifyNewsArrival(submit, BASE)).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(submit, BASE, 4)).resolves.toBeUndefined()
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId).toBe('market-intelligence.news.item-arrived')
   })
 
   it('does nothing at all when no submission point is wired', async () => {
-    await expect(notifyNewsArrival(undefined, BASE)).resolves.toBeUndefined()
+    await expect(notifyNewsArrival(undefined, BASE, 4)).resolves.toBeUndefined()
+  })
+})
+
+/**
+ * 用户 2026-12-01：桌面提醒按强度分两档。
+ *
+ * 11-30 那天强度 3 有 88 条、强度 4 只有 17 条——桌面「每条一弹」把平台对这个产品的每日额度
+ * 打满，手机推送跟着被折叠。所以强度恰为 3 的那一档改成**只写通知中心、不弹窗**。
+ *
+ * 判据只有一处（`arrivalDeliveryFor`），这里从**提交出去的事件 id** 反推档位：换一个事件 id
+ * 就是换一档，光把强度门槛改回 3 会让下面第一条立刻红。
+ */
+describe('desktop tiering by strength (2026-12-01)', () => {
+  const accepted = async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' })
+
+  it('still pops the desktop for a strong story (strength >= 4)', async () => {
+    const submit = vi.fn(accepted)
+    await notifyNewsArrival(submit, BASE, 4)
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
+      .toBe('market-intelligence.news.item-arrived')
+  })
+
+  it('keeps a medium story (strength = 3) out of the desktop and in the centre only', async () => {
+    const submit = vi.fn(accepted)
+    await notifyNewsArrival(submit, BASE, 3)
+    expect(submit).toHaveBeenCalledTimes(1)
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
+      .toBe('market-intelligence.news.item-arrived-center-only')
+  })
+
+  it('says nothing at all for the low tier (strength <= 2)', async () => {
+    const submit = vi.fn(accepted)
+    await notifyNewsArrival(submit, BASE, 2)
+    await notifyNewsArrival(submit, BASE, 1)
+    expect(submit).not.toHaveBeenCalled()
   })
 })
 
@@ -139,7 +174,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T06:59:59.999Z',
       now: '2026-10-24T13:00:00.000Z'
-    })
+    }, 4)
     expect(submit).not.toHaveBeenCalled()
   })
 
@@ -150,7 +185,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       itemId: 'item-edge',
       publishedAt: '2026-10-24T07:00:00.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    })
+    }, 4)
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
@@ -163,7 +198,7 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
         itemId: `item-backlog-${index}`,
         publishedAt: '2026-11-20T09:32:10.513Z',
         now: '2026-11-21T20:49:29.982Z'
-      })
+      }, 4)
     }
     expect(submit).not.toHaveBeenCalled()
   })
@@ -174,14 +209,14 @@ describe('only a freshly published story may ring (six-hour freshness window)', 
       ...BASE,
       publishedAt: '2026-10-24T13:00:30.000Z',
       now: '2026-10-24T13:00:00.000Z'
-    })
+    }, 4)
     expect(submit).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to guess when either timestamp is unreadable — fail closed', async () => {
     const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' })
-    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' })
+    await notifyNewsArrival(submit, { ...BASE, publishedAt: 'not-a-date', now: '2026-10-24T13:00:00.000Z' }, 4)
+    await notifyNewsArrival(submit, { ...BASE, now: 'not-a-date' }, 4)
     expect(submit).not.toHaveBeenCalled()
   })
 })

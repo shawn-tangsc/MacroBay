@@ -5,9 +5,11 @@ import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal
 import { createAnalysisSignificanceGate } from '../analysis/analysisSignificanceGate'
 import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
+import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
-import { createSignalAnalysisRequest, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
+import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
+import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 
 const asOf = '2026-11-03T06:30:00.000Z'
 
@@ -112,6 +114,32 @@ it('names every module signal as the event line, never the calendar line', () =>
   // refuses it outright anyway: an unregistered key must never spend the event allowance.
   expect(analysisRunLineOf('signal.debug')).toBe('calendar')
   expect(analysisRunLineOf('signal.a.b.c')).toBe('calendar')
+})
+
+it('hands the freeze job a payload its entry boundary accepts, module and all', async () => {
+  // 2026-11-30 的实据：账本行 queued、`analysis_run_id` 全 null、没有新组、没有运行行、也没有
+  // `analysis-module-id-mismatch`。根因就在这里：信号入队时把 `moduleId` 放进了载荷，而冻结作业的
+  // 载荷白名单没登记它 → 作业一进门抛 `analysis-invalid-job-payload`，整条链停在账本行上。
+  // 这条用例把「信号写出的载荷」原样喂给**真作业注册**，两侧必须对得上。
+  const { service, enqueued } = entry()
+  await expect(service(request())).resolves.toMatchObject({ state: 'queued' })
+  const payload = (enqueued[0] as { payload: Record<string, unknown> }).payload
+  expect(payload).toMatchObject({ moduleId: 'open-interest', triggerKey: 'signal.open-interest.oi-liquidation-proxy' })
+
+  const handlers = new Map<string, (value: unknown, context: unknown) => Promise<unknown>>()
+  const freezeSnapshot = vi.fn(async () => undefined)
+  registerMarketAnalysisJobs({
+    registerHandler: (id: string, handler: never) => handlers.set(id, handler),
+    enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
+    enqueueStartup: vi.fn(async (id: string) => ({ id })),
+    enqueueManual: vi.fn(async (id: string) => ({ id })),
+    setSchedule: vi.fn(),
+    removeSchedule: vi.fn()
+  } as never, { freezeSnapshot, runAnalysis: vi.fn(), verifyPredictions: vi.fn(), recoverRuns: vi.fn(), sweepStalledRuns: vi.fn(), runSessionSlots: vi.fn(async () => undefined) })
+
+  // 门的另一边：真 handler、真白名单。删掉白名单里的 moduleId，这里立刻红。
+  await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!(payload, { jobRunId: 'job-1', signal: new AbortController().signal, log: vi.fn(), progress: vi.fn() })
+  expect(freezeSnapshot).toHaveBeenCalledWith(expect.objectContaining({ moduleId: 'open-interest' }), expect.anything())
 })
 
 it('refuses a signal that cannot produce a complete trigger key', async () => {
@@ -340,9 +368,9 @@ it('stores the readings behind the run, so the bar and the detail are not blank'
 
   const evidence = ledger[0]?.evidence as { signalCount?: number; signals?: readonly Record<string, unknown>[] } | undefined
   expect(evidence?.signalCount).toBe(1)
-  // Exactly the seven entry keys: the refused-signal four plus what identifies it within a batch.
+  // 七个必填键，加这条腿自己的去重键：牌子按它找到承载这次运行的那一行账本。
   expect(Object.keys(evidence?.signals?.[0] ?? {}).sort())
-    .toEqual(['asset', 'moduleId', 'observedAt', 'ruleId', 'severity', 'values', 'window'])
+    .toEqual(['asset', 'dedupeKey', 'moduleId', 'observedAt', 'ruleId', 'severity', 'values', 'window'])
   expect(evidence?.signals?.[0]).toMatchObject({
     severity: 'medium', moduleId: 'open-interest', ruleId: 'oi-liquidation-proxy', asset: 'btc',
     values: { change24hPct: -1.9, volumeMultiple: 3.4 }
@@ -412,4 +440,59 @@ it('spends the event line, and lets the gate refuse it there when that line is f
   expect(await gate.evaluate({ eventGroupId: ledger[0]!.eventGroupId, triggerKey: 'signal.open-interest.oi-liquidation-proxy', asOf, previousSnapshot: null, attemptLedgerId }))
     .toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
   expect(ledger.find(row => row.id === attemptLedgerId)).toMatchObject({ decision: 'skipped', reasonCode: 'day-budget-exhausted' })
+})
+
+/**
+ * 防空码守卫（表驱动）：`moduleQueuedReasonCodes` 里的每个码都必须真的写得出来，并且已在时间轴的
+ * 闭集里。登记了却没有任何写入路径的码，到这里就是红的。
+ *
+ * 空码这条坑踩过两次（`signal-cooldown-active` / `signal-calendar-owned` 都登记了、没有生产者），
+ * 所以这次把「码表」和「写入点」做成同一个入口：表是唯一读它的地方，用例按表逐条跑真写入。
+ */
+it('writes every rule code its table names, and registers none it cannot write', async () => {
+  const entries = signalAnalysisPolicy.queuedRuleReasonCodes
+  expect(entries.length).toBeGreaterThan(0)
+  for (const { moduleId, ruleIdPrefix, code } of entries) {
+    const { service, ledger } = entry()
+    const ruleId = `${ruleIdPrefix}-btc`
+    const outcome = await service(request({
+      moduleId: moduleId as never,
+      ruleId,
+      asset: null,
+      severity: 'medium',
+      values: { returnPercent: 1.2, thresholdPercent: 0.75, excessPercent: 0.45 },
+      dedupeKey: `market-state:${ruleId}:market:2026-11-03T06:30:00.000Z`
+    }))
+    expect(outcome.state).toBe('queued')
+    // 表里改了、写入没跟着改 → 这行红：这正是「登记了、写不出」。
+    expect(ledger[0]?.reasonCode).toBe(code)
+    // 写进去却翻不出来的码，牌子和时间轴会静默丢掉这次运行。
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
+  }
+})
+
+it('leaves a module without its own code on the severity pair', async () => {
+  // 反向守卫：这张表是「按模块覆盖」，不是把所有模块都赶去一个码。
+  const { service, ledger } = entry()
+  await service(request({ severity: 'high' }))
+  expect(ledger[0]?.reasonCode).toBe('signal-high-triggered')
+})
+
+it('gives each market-state rule its own sentence, instead of one code for the module', async () => {
+  // 同一模块的两条规则读者动作不同（急动看盘面、区间突破看位置），所以码按规则分，不按模块分。
+  // 这条同时是「码必须有生产者」的证明：两个码各跑一次真写入，写不出来就是红。
+  for (const [ruleId, code] of [
+    ['sharp-move-btc', 'market-state-sharp-move'],
+    ['range-break-btc', 'market-state-range-break']
+  ] as const) {
+    const { service, ledger } = entry()
+    const outcome = await service(request({
+      moduleId: 'market-state', ruleId, asset: null, severity: 'medium',
+      values: { returnPercent: 1.2 },
+      dedupeKey: `market-state:${ruleId}:market:2026-11-03T06:30:00.000Z`
+    }))
+    expect(outcome.state).toBe('queued')
+    expect(ledger[0]?.reasonCode).toBe(code)
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
+  }
 })

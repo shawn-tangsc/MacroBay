@@ -3,8 +3,13 @@ import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesC
 import { macroEconomicCalendarClient } from '../../shared/ipc/macroEconomicCalendarClient'
 import { marketCalendarClient } from '../../shared/ipc/marketCalendarClient'
 import { calendarUpcomingPolicy } from './calendarUpcomingPolicy'
-import { readMarketCalendarMonth } from './readMarketCalendarMonth'
-import { toCardEventFromOfficial, toCardEventFromProvider } from './calendarCardEventProjection'
+import { type MarketCalendarDayNotesState } from './readMarketCalendarMonth'
+import { readMonthOnce } from './monthReadOnce'
+import type { MarketCalendarDayNote, MarketCalendarOptionsExpiry } from '../../../contracts/macro/marketCalendarQueryContracts'
+import { calendarDisplayDate } from '../../features/macro/economic-calendar/economicCalendarDayModel'
+import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
+import { toCardEventFromOfficial, toCardEventFromProvider, withoutOfficialDuplicates } from './calendarCardEventProjection'
+import { countryNameOf } from '../../../service/intelligence/macro-calendar/rendering/marketCalendarEventListRead'
 import { attachReactions, reactionAnchors, type CalendarCardReaction } from './calendarCardReaction'
 import { projectUpcomingCalendarCard, type CalendarCardEvent, type CalendarCardProjection } from './projectUpcomingCalendarCard'
 import { useDataChangeRevision } from './useDataChangeRevision'
@@ -78,6 +83,19 @@ export type CalendarCardDataState = Readonly<{
   sourcesState: CalendarCardSourcesState
   /** The rows on screen are from an earlier successful read; the newest attempt failed. */
   stale: boolean
+  /**
+   * 卡级日状态槽的**输入**：读者「今天」是哪一天（按显示时区算），以及这一次读带回来的按天标记。
+   *
+   * **只透传、不解释**：判定在 `calendarDayStatusSlot` 一处，卡片只照它画。字段缺省＝这条写入路径
+   * 没带上（旧快照），不许补成任何一个默认态。
+   */
+  calendarExtras: Readonly<{
+    today: string
+    dayNotes?: readonly MarketCalendarDayNote[]
+    dayNotesState?: MarketCalendarDayNotesState
+    /** 当月期权到期规模（R46）：一天一条，与 `dayNotes` 同一次月读带回来。 */
+    optionsExpiry?: readonly MarketCalendarOptionsExpiry[]
+  }>
   reload: () => void
 }>
 
@@ -122,6 +140,12 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
   const [state, setState] = useState<CalendarCardLoadState>('loading')
   const [sourcesState, setSourcesState] = useState<CalendarCardSourcesState>('available')
   const [attempt, setAttempt] = useState(reloadKey)
+  const [dayNotesState, setDayNotesState] = useState<MarketCalendarDayNotesState>()
+  const [dayNotes, setDayNotes] = useState<readonly MarketCalendarDayNote[]>()
+  const [optionsExpiry, setOptionsExpiry] = useState<readonly MarketCalendarOptionsExpiry[]>()
+  // 「今天」按**显示时区**算，与迷你日历同一处口径（`calendarDisplayDate`）：换时区后跟着变。
+  const timeZone = useShellTimeZone()
+  const today = calendarDisplayDate(asOf, timeZone)
   // 日历来源采集写库 → 重读这一窗；读数不会因此清空（下面那条已有：有行就留着，失败标 stale）。
   const revision = useDataChangeRevision({ panel: 'economic-calendar' })
   useEffect(() => {
@@ -145,9 +169,23 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       const [official, market] = await Promise.all([
         withQueryDeadline(macroEconomicCalendarClient.queryMonth({ month, asOf })),
         // Paged: reading one page hid the provider's later days from the card.
-        withQueryDeadline(readMarketCalendarMonth(marketCalendarClient, { month, locale, asOf }))
+        withQueryDeadline(readMonthOnce(marketCalendarClient, { month, locale, asOf }))
       ])
-      const events: CalendarCardEvent[] = official.state === 'available' ? official.events.map(toCardEventFromOfficial) : []
+      /**
+       * 官方腿：先去掉与标准表**同一场发布**的行（同一场两路各列一遍，用户 2026-11-25 看到的
+       * 「未知国家 核心 PCE / GDP / PCE 物价」就是官方腿的族行）。市场读失败时不做这个判断——
+       * 没有标准表可对照，删掉就可能少一条发布。
+       *
+       * 国家：官方这条路只有美国（契约字面量 `'US'`），照抄并把名字按界面语言解好；
+       * 丢掉它，卡片就会把「美国的核心 PCE」画成「未知国家」。
+       */
+      const officialEvents = official.state === 'available'
+        ? withoutOfficialDuplicates(official.events, market?.events ?? [])
+        : []
+      const events: CalendarCardEvent[] = officialEvents.map(view => toCardEventFromOfficial({
+        ...view,
+        ...(countryNameOf(view.countryCode, locale) === null ? {} : { countryName: countryNameOf(view.countryCode, locale)! })
+      }))
       if (market !== null) {
         events.push(...market.events.map(event => ({
           ...toCardEventFromProvider({ ...event, eventNameKey: event.eventNameKey }),
@@ -157,7 +195,13 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       // A month that answered `unavailable` is a failed read, not an empty window. Losing the
       // provider route only costs its rows (it is the extra route); losing the official route for
       // every month means the card has nothing to stand on.
-      return { events, officialRead: official.state === 'available', providerRead: market !== null }
+      return {
+        month, events, officialRead: official.state === 'available', providerRead: market !== null,
+        // 休市标记那一路按读回来原样带上；`market` 为 null（这一路没读到）时不补值。
+        ...(market?.dayNotesState === undefined ? {} : { dayNotesState: market.dayNotesState }),
+        ...(market?.dayNotes === undefined ? {} : { dayNotes: market.dayNotes }),
+        ...(market?.optionsExpiry === undefined ? {} : { optionsExpiry: market.optionsExpiry })
+      }
     })).then(async pages => {
       if (!live) return
       // 没有任何一行时，「读不到」不许画成「没有」：只要**任何一路**没读到，就不能声称这一窗没有事件
@@ -173,6 +217,21 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       if (!live) return
       const events = pages.flatMap(page => page.events)
         .filter(event => !enabled.known || (event.sourceIds ?? []).some(id => enabled.on.includes(id)))
+      /**
+       * 日状态跟**读者所在的那个月**（`today`，按显示时区算），不跟 `asOf` 的 UTC 月。
+       *
+       * 上海 2026-01-01 04:00 时 UTC 还是 2025-12-31T20:00：`today` 已在 1 月，按 UTC 月取就会拿到
+       * 12 月那份标记——元旦的休市主句在卡片上直接不出现。三态与标记取**同一页**，不各取一份：
+       * 读者关过源（`disabled`）与那天有没有标记必须是同一次读的属性。
+       *
+       * 那个月没读到 → `undefined`（「这条写入路径没带上」）：不补默认态，也不拿邻月的标记顶上。
+       */
+      const dayNotesMonth = today.slice(0, 7)
+      const dayNotesRead = pages.find(page => page.month === dayNotesMonth)
+      setDayNotesState(dayNotesRead?.dayNotesState)
+      setDayNotes(dayNotesRead?.dayNotes)
+      // 到期规模仍按查询窗的 UTC 月取（卡片按行的 UTC 日匹配，这一处不动）。
+      setOptionsExpiry(pages.find(page => page.month === asOf.slice(0, 7))?.optionsExpiry)
       const projection = projectUpcomingCalendarCard(events, asOf)
       setSnapshot({ projection, stale: false })
       setState('ready')
@@ -193,11 +252,17 @@ export function useCalendarCardData({ asOf, locale = 'zh', reloadKey = 0, readRe
       setState(current => current === 'ready' ? 'ready' : 'error')
     })
     return () => { live = false }
-  }, [asOf, locale, attempt, readReaction, revision])
+  }, [asOf, today, locale, attempt, readReaction, revision])
   return {
     projection: snapshot?.projection ?? emptyProjection,
     state,
     sourcesState,
+    calendarExtras: {
+      today,
+      ...(dayNotes === undefined ? {} : { dayNotes }),
+      ...(dayNotesState === undefined ? {} : { dayNotesState }),
+      ...(optionsExpiry === undefined ? {} : { optionsExpiry })
+    },
     stale: snapshot?.stale ?? false,
     reload: () => setAttempt(value => value + 1)
   }

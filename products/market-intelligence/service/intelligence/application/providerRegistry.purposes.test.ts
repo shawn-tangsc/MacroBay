@@ -36,6 +36,8 @@ describe('the derived panels match what the registry declared before purposes ex
     ['cftc-rss', []],
     ['binance-announcements', ['dashboard']],
     ['binance-api-updates', []],
+    // 2026-11-28 用户拍板：币安广场新闻流只进舆情（purposes: ['sentiment']），不上任何看板面板。
+    ['binance-square-news', []],
     ['binance-spot-market', []],
     ['binance-futures-positioning', ['dashboard']],
     ['okx-latest-announcements', ['dashboard']],
@@ -63,6 +65,7 @@ describe('the derived panels match what the registry declared before purposes ex
     ['macro-calendar-narwhal-economic-data', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-financial-events', ['dashboard', 'economic-calendar']],
     ['macro-calendar-narwhal-central-bank-activities', ['dashboard', 'economic-calendar']],
+    ['macro-calendar-narwhal-holidays', ['economic-calendar']],
     ['realmarketapi-market', ['dashboard']],
     ['twelve-data-market', ['dashboard']],
     ['coinbase-status', []],

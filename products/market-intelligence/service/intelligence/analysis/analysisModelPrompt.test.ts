@@ -71,29 +71,76 @@ describe('analysis model prompt conclusion contract', () => {
       facts: readonly Record<string, unknown>[]
       missingDomains: readonly string[]
       caveats: readonly string[]
-      marketReactionFactRefs: readonly string[]
     }
 
     expect(user.facts[0]).toMatchObject({ domain: '资金面', subject: '稳定币', metric: '1 日变化', value: '-4.07 亿美元', comparability: '可比' })
     expect(user.missingDomains).toEqual(['跨资产'])
     expect(user.caveats).toEqual(['缺少市场预期值'])
-    // The two machine references the model must echo are short handles, and the eligible-reaction
-    // list is handles too: quoting the stored encodings is what rejected whole analyses.
+    // The two machine references the model must echo are short handles: quoting the stored encodings
+    // is what rejected whole analyses.
     const descriptive = user.facts.map(fact => {
       const { factRef: _ref, evidenceRef: _evidence, ...rest } = fact
       return rest
     })
-    const { marketReactionFactRefs: reactionRefs, ...narration } = user
-    expect(reactionRefs).toEqual(['f1'])
+    const narration = user
     expect(JSON.stringify({ ...narration, facts: descriptive }))
       .not.toMatch(/change-1d-usd|cross-asset|stablecoins|macro-calendar-consensus-unavailable|406814368/)
     // Neither the stored encoding nor the internal item id reaches the model any more.
     expect(messages.at(-1)!.content).not.toContain('mi-fact-capital-stablecoins-change-1d-usd-index')
   })
 
-  it('hands over the fact ids a market reaction may cite, and not the ones the validator refuses', () => {
+  it('marks every fact with whether marketReaction may cite it, using the validator’s own test', () => {
+    // 16:13 那次欧洲盘被拒的现场：模型挑了 BTC/ETH/QQQ 的 24 小时价格收益，而那三条恰恰是
+    // `not-comparable`（覆盖率不全），于是 `isMarketReactionFact` 判 false、整份拒。
+    // 规则只说「只能取自 marketReactionFactRefs」，模型拿句柄去比对并挑错——现在标记跟着事实走。
     const base = {
-      factId: 'mi-fact-eligible', domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return',
+      domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return-24h',
+      value: 1.03, unit: 'percent', sourceId: '0xrouter', sourceLabel: '0xrouter', observedAt: asOf, asOf,
+      confidence: 1, evidenceRefId: 'ev-1'
+    }
+    const messages = buildAnalysisMessages(snapshot({
+      facts: [
+        { ...base, factId: 'mi-fact-comparable', comparability: 'comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-not-comparable', comparability: 'not-comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-stale', comparability: 'comparable', freshness: 'stale' }
+      ]
+    }))
+    const user = JSON.parse(messages.at(-1)!.content) as { facts: readonly Record<string, unknown>[] }
+
+    // 准入只看「是不是价格读数 + 新鲜度」：两条价格事实都是 true，陈旧那条 false。
+    // 覆盖率不足的那条**不再被禁掉**，改带一个「引用时必须说明缺口」的标记。
+    expect(user.facts.map(fact => fact.marketReactionEligible)).toEqual([true, true, false])
+    expect(user.facts[1]).toMatchObject({ marketReactionCoverageIncomplete: true })
+    expect(user.facts[0]).not.toHaveProperty('marketReactionCoverageIncomplete')
+    // 没有「可进价格反应」的第二份清单：准入的答案只在标记上（一份判据、一处呈现）。
+    expect(user).not.toHaveProperty('marketReactionFactRefs')
+    const system = systemPrompt()
+    expect(system).toContain('marketReactionEligible')
+    expect(system).toContain('只有标为 `true` 的事实能进这一块')
+    expect(system).toContain('marketReactionCoverageIncomplete')
+  })
+
+  it('forces disclosure when a price reading comes from a window whose coverage is structurally empty', () => {
+    // 结构性一例：真实纳指只有 15 分钟一根，24h 窗口按 5 分钟 instant 计数永远是 0/289。它的读数
+    // 不是「有缺口」，是**这个来源根本不给这个粒度**。准入不看可比性之后它会变成可引用，所以
+    // 这里钉住：这类事实一定带 `marketReactionCoverageIncomplete`，提示词要求引用时把缺口讲清；
+    // 曲线上「24 个点就是 2 小时」的假设在别的来源上不成立这件事，见报告里的待裁项。
+    const messages = buildAnalysisMessages(snapshot({
+      facts: [{
+        factId: 'mi-fact-ustec-24h', domain: 'cross-asset', subject: 'USTEC', metric: 'price-return-24h',
+        value: 2, unit: 'percent', sourceId: 'ustec-source', sourceLabel: 'ustec-source', observedAt: asOf, asOf,
+        confidence: 1, comparability: 'not-comparable', freshness: 'fresh', evidenceRefId: 'ev-1'
+      }]
+    }))
+    const user = JSON.parse(messages.at(-1)!.content) as { facts: readonly Record<string, unknown>[] }
+    expect(user.facts[0]).toMatchObject({ marketReactionEligible: true, marketReactionCoverageIncomplete: true })
+    expect(systemPrompt()).toContain('不许只贴一个数字算是交代')
+  })
+
+  it('keeps the four non-price categories out even when they are comparable and fresh', () => {
+    // 放宽准入只放宽「覆盖率」这一维：费率/持仓/情绪/ETF/稳定币/日历不是价格读数，照旧进不来。
+    const base = {
+      factId: 'mi-fact-eligible', domain: 'cross-asset' as const, subject: 'BTC', metric: 'price-return-24h',
       value: 1, unit: 'percent', sourceId: '0xrouter', sourceLabel: '0xrouter', observedAt: asOf, asOf,
       confidence: 1, evidenceRefId: 'ev-1'
     }
@@ -101,15 +148,14 @@ describe('analysis model prompt conclusion contract', () => {
       facts: [
         { ...base, comparability: 'comparable', freshness: 'fresh' },
         { ...base, factId: 'mi-fact-stale', comparability: 'comparable', freshness: 'stale' },
-        { ...base, factId: 'mi-fact-excerpt', metric: 'event-excerpt', comparability: 'not-comparable', freshness: 'stale' }
+        { ...base, factId: 'mi-fact-funding', metric: 'funding-rate-percent', comparability: 'comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-oi', metric: 'open-interest-change-24h-pct', comparability: 'comparable', freshness: 'fresh' },
+        { ...base, factId: 'mi-fact-greed', metric: 'fear-greed-index', comparability: 'comparable', freshness: 'fresh' }
       ]
     }))
-    const user = JSON.parse(messages.at(-1)!.content) as { marketReactionFactRefs: readonly string[] }
-
-    // A reaction built on either of the other two is refused as `ineligible-market-reaction`,
-    // so the prompt names the eligible set instead of leaving it to be inferred.
-    expect(user.marketReactionFactRefs).toEqual(['f1'])
-    expect(systemPrompt()).toContain('marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs')
+    const user = JSON.parse(messages.at(-1)!.content) as { facts: readonly Record<string, unknown>[] }
+    expect(user.facts.map(fact => fact.marketReactionEligible)).toEqual([true, false, false, false, false])
+    expect(systemPrompt()).toContain('marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实')
     expect(systemPrompt()).toContain('不得追加第二项')
     expect(systemPrompt()).toContain('只能填这些句柄原文')
   })
@@ -175,7 +221,7 @@ describe('analysis prose language', () => {
     const withNews = systemPrompt(snapshot({ facts: [news] }))
     expect(withNews).toContain('新闻舆情')
     expect(withNews).toContain('不能当作行情证据')
-    expect(withNews).toContain('marketReaction 仍然只能引用 marketReactionFactRefs')
+    expect(withNews).toContain('marketReaction 仍然只能引用 `marketReactionEligible: true` 的 factRef')
 
     // The rule names a section that is not there in every other run; adding it unconditionally
     // would invite the model to reason about an empty block.

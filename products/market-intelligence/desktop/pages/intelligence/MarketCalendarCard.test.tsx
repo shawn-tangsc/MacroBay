@@ -8,8 +8,12 @@ import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+import { formatDashboardNotional } from './dashboardOpenInterestModel'
 import { MarketCalendarCard } from './MarketCalendarCard'
+import { holidayDayStatusCopy } from './holidayDayStatusCopy'
+import { calendarDayStatusSlot } from '../../features/macro/economic-calendar/dayStatusSlot'
 import type { CalendarCardRow } from './projectUpcomingCalendarCard'
+import type { MarketCalendarDayNote } from '../../../contracts/macro/marketCalendarQueryContracts'
 
 const styles = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
 
@@ -28,17 +32,17 @@ const text = calendarText('zh-CN')
 /** 夹具按域类型写：`Record<string, unknown>` 会把 `surprise.direction` 放宽成 `string`，整条行就对不上了。 */
 const row = (overrides: Partial<CalendarCardRow> = {}): CalendarCardRow => ({
   eventKey: 'US.CPI.RELEASE.2026-M10', titleKey: 'cpi', month: '2026-10', date: '2026-10-13', at: '2026-10-13T12:30:00.000Z',
-  importance: 'high' as const, kind: 'upcoming' as const, category: 'economic-indicator' as const, actual: null, previous: null, consensus: null,
+  importance: 'high' as const, kind: 'released-changed' as const, category: 'economic-indicator' as const, actual: null, previous: null, consensus: null,
   surprise: { direction: 'consensus-unavailable', value: null, unit: null, reason: 'missing-consensus' },
   awaitingData: false, ...overrides
 })
 
-async function render(node: React.ReactElement, language: 'zh-CN' | 'en-US' = 'zh-CN') {
+async function render(node: React.ReactElement, language: 'zh-CN' | 'en-US' = 'zh-CN', timeZone = 'UTC') {
   const host = document.createElement('div')
   document.body.append(host)
   const root = createRoot(host)
   await act(async () => root.render(
-    <ShellLanguageProvider language={language}><ShellTimeZoneProvider timeZone="UTC">{node}</ShellTimeZoneProvider></ShellLanguageProvider>
+    <ShellLanguageProvider language={language}><ShellTimeZoneProvider timeZone={timeZone}>{node}</ShellTimeZoneProvider></ShellLanguageProvider>
   ))
   return host
 }
@@ -52,7 +56,7 @@ it('shows the country through the same three-step fallback as the day list', asy
     [{}, '未知国家']
   ] as const
   for (const [country, expected] of cases) {
-    const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row(country)], state: 'available'}}
+    const host = await render(<MarketCalendarCard projection={{ today: [row(country)], upcoming: [], state: 'available'}}
       state="ready" sourcesState="available" onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
     expect(host.querySelector('[data-country]')?.textContent, JSON.stringify(country)).toBe(expected)
     host.remove()
@@ -70,7 +74,7 @@ it('keeps the card’s unknown-country copy word-for-word with the day list’s'
 it('keeps the frame and the rows, and veils only the data area when no source is enabled', async () => {
   // 2026-11-11 终稿：不是「整块换掉卡」，而是卡框/标题/数据区照常在，上面盖一层遮罩。
   // 断「日期分组容器仍在 DOM 里（被遮罩盖住）」——这正是把整块替换改回去会红的那一条。
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row()], upcoming: [], state: 'available'}}
     sourcesState="disabled" onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   const veil = host.querySelector('.mi-source-veil')
   expect(veil?.getAttribute('data-state')).toBe('disabled')
@@ -98,7 +102,7 @@ it('keeps the frame and the rows, and veils only the data area when no source is
 
 // 遮罩不是常驻样式：源都可用时这一窗照常滚，别把正常的滚动一起关掉。
 it('leaves the body scrolling when every source is usable', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row()], upcoming: [], state: 'available'}}
     sourcesState="available" onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(host.querySelector('.mi-source-veil')).toBeNull()
   const body = host.querySelector('.mi-calendar-card__body')
@@ -133,13 +137,13 @@ it('keeps the body and says "no source configured yet" behind the veil', async (
 })
 
 it('puts the provider country next to the kind chip, so two same-named events stay apart', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row({ titleKey: '9月未季调消费者物价指数(年率)', countryName: '美国' }), row({ eventKey: 'other', titleKey: '9月未季调消费者物价指数(年率)', countryName: '日本' })], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row({ titleKey: '9月未季调消费者物价指数(年率)', countryName: '美国' }), row({ eventKey: 'other', titleKey: '9月未季调消费者物价指数(年率)', countryName: '日本' })], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect([...host.querySelectorAll('[data-country]')].map(node => node.textContent)).toEqual(['美国', '日本'])
 })
 
 it('never shows the raw event key, and shows a date when there is no clock time', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row({ titleKey: 'core-cpi', at: null, date: '2026-10-14' })], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row({ titleKey: 'core-cpi', at: null, date: '2026-10-14' })], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(host.textContent).not.toContain('core-cpi')
   expect(host.textContent).toContain('核心 CPI')
@@ -148,11 +152,12 @@ it('never shows the raw event key, and shows a date when there is no clock time'
 })
 
 it('shows both sections with the event name, time and importance', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' })], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', at: '2026-10-11T06:00:00.000Z', actual: '0.3%', previous: '0.1%' }), row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(host.textContent).toContain(text.title)
   expect(host.textContent).toContain(text.todaySection)
-  expect(host.textContent).toContain(text.upcomingSection)
+  // 「待发布」整段已撤（用户 2026-12-02）：标题与行都不出现。
+  expect(host.textContent).not.toContain('待发布')
   expect(host.textContent).toContain('消费者物价指数（CPI）')
   // The row shows the day and the clock in the reader's zone, not the ISO instant.
   expect(host.textContent).toContain('10-13 12:30')
@@ -168,6 +173,353 @@ it('shows both sections with the event name, time and importance', async () => {
   expect(host.textContent).toContain('前值 0.1%')
   // No verdict to state: the readings speak for themselves instead of an extra "no consensus" badge.
   expect(firstRow.querySelector('[data-calendar-surprise]')).toBeNull()
+})
+
+/**
+ * 卡级日状态槽（界面结论 §3.4）：`</header>` 之后、`__body` **之前**的一个节点，`veil === undefined &&
+ * state === 'ready'` 就在。为什么必须在 body 外面：body 是 `overflow: auto` 的滚动区，常驻状态跟着
+ * 内容滚走，读者滚到一半就看不见「为什么今天什么都没有」。
+ *
+ * 一条槽**换**内容、绝不并排（一天只一条主句）：
+ * - `disabled` → 视图级一句 `markersOff`（读者自己关的源，不按天画）；
+ * - `marker` → 那天的主句 + ⓘ；那天 0 条事件时**不再出空态句**（标记已经回答了「为什么这里是空的」）；
+ * - 整月读不到（`unavailable`）→ 卡片这一级说一句「休市信息暂时读不到」+ ⓘ（卡片上没有月格标题行，
+ *   这句的落点就是这里）；空态句照旧传（那是另一件事：这块也没读到内容）；
+ * - `none` / 三态缺席 → 整块不画。
+ */
+it('fills the day-status slot between the header and the scrolling body', async () => {
+  const portal = productText['zh-CN'].pages.intelligence.portal
+  const holiday = portal.calendar.holiday
+  const renderCard = (calendarExtras: Readonly<{ today: string; dayNotes?: readonly { day: string; closed?: { exchange: 'XNYS' } }[]; dayNotesState?: 'available' | 'unavailable' | 'disabled' }>,
+    projection: Parameters<typeof MarketCalendarCard>[0]['projection'] = { today: [], upcoming: [], state: 'empty' }) => render(
+    <MarketCalendarCard projection={projection} state="ready" sourcesState="available" calendarExtras={calendarExtras as never}
+      onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+
+  // ① 读者自己关掉了源：整棵树里只出现一次，而且在 body 外面。
+  const off = await renderCard({ today: '2026-10-13', dayNotesState: 'disabled' })
+  const offNodes = off.querySelectorAll('[data-calendar-card-day-slot]')
+  expect(offNodes).toHaveLength(1)
+  expect(offNodes[0]!.textContent).toContain(holiday.markersOff)
+  expect(offNodes[0]!.closest('.mi-calendar-card__body')).toBeNull()
+  expect(offNodes[0]!.querySelector('button')).not.toBeNull()
+  off.remove()
+
+  // ② 休市日：那天一条事件都没有，主句仍然要在——空态句让位（标记就是答案）。
+  const closed = await renderCard({ today: '2026-10-13', dayNotesState: 'available', dayNotes: [{ day: '2026-10-13', closed: { exchange: 'XNYS' } }] })
+  const closedSlot = closed.querySelector('[data-calendar-card-day-slot]')
+  expect(closedSlot?.textContent).toContain(holiday.closed)
+  expect(closedSlot?.querySelector('button')).not.toBeNull()
+  expect(closed.textContent).not.toContain(text.emptyLatest)
+  closed.remove()
+
+  // ③ 整月读不到：卡片这一级一句 + 空态句照旧（这是两件事：休市表没拿到，但内容这块也没读到）。
+  const unreadable = await renderCard({ today: '2026-10-13', dayNotesState: 'unavailable' })
+  const unreadableSlot = unreadable.querySelector('[data-calendar-card-day-slot]')
+  expect(unreadableSlot?.textContent).toContain(holiday.unreadable)
+  expect(unreadable.textContent).toContain(text.emptyLatest)
+  unreadable.remove()
+
+  // ④ 那天没有状态（源开着、这天不是休市）/ 三态缺席：整块不画，空态句照旧。
+  for (const read of [{ today: '2026-10-13', dayNotesState: 'available' as const }, { today: '2026-10-13' }]) {
+    const host = await renderCard(read)
+    expect(host.querySelectorAll('[data-calendar-card-day-slot]')).toHaveLength(0)
+    expect(host.textContent).toContain(text.emptyLatest)
+    host.remove()
+  }
+})
+
+/**
+ * 休市 ⓘ 的拼句**只有一份实现**（Chief 2026-11-26）：卡片与抽屉都调 `holidayDayStatusCopy`。
+ *
+ * 以前卡片自己又拼一遍（取键 + 填 `{dayType}` + 用 `note.join` 连段），改连接符或加一个占位就得改
+ * 两处，漏一处两个界面就两套说法。两条断言，各钉一侧：
+ * ① 卡片渲染出来的 ⓘ 文本 === 抽屉那条字符串（同一个判定函数、同一个出口、同一份文案表）**逐字相同**；
+ * ② 两侧都等于按文案表拼出来的金句——所以把 `holidayDayStatusCopy` 的连接符改错，卡片与抽屉**同时红**：
+ * **红成一片，才说明只有一份**。
+ */
+const holidayCopyCase = (): Readonly<{
+  today: string
+  dayNotes: readonly MarketCalendarDayNote[]
+  drawerHelp: string | undefined
+  golden: string
+}> => {
+  const today = '2026-10-13'
+  // 两段：假日名 + 半日市收盘（`closed` 那一支只有一段，用不上连接符，也就钉不住连接符）。
+  const dayNotes: readonly MarketCalendarDayNote[] = [{
+    day: today,
+    holiday: { scope: 'USA', name: '感恩节', key: 'thanksgiving' },
+    earlyClose: { exchange: 'XNYS', closeLocal: '13:00' }
+  }]
+  // `resolveProductTextKey` 要语言与键两个参数：只传键会拿键当语言，整条解成空串（假绿/假红都从这里来）。
+  const resolveZh = (key: string): string => resolveProductTextKey('zh-CN', key)
+  // 抽屉渲染的就是这个函数的 `help`（同一个 slot、同一份文案表）——这就是「抽屉那条字符串」。
+  const drawerHelp = holidayDayStatusCopy(
+    calendarDayStatusSlot({ dayNotes, dayNotesState: 'available' }, today), resolveZh)?.help
+  const holiday = productText['zh-CN'].pages.intelligence.portal.calendar.holiday
+  const golden = [
+    holiday.note.holiday.replace('{name}', '感恩节'),
+    holiday.note.earlyClose.replace('{time}', '13:00')
+  ].join(holiday.note.join)
+  return { today, dayNotes, drawerHelp, golden }
+}
+
+it('renders the same holiday ⓘ sentence as the drawer, word for word', async () => {
+  const { today, dayNotes, drawerHelp, golden } = holidayCopyCase()
+  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [], state: 'empty' }}
+    state="ready" sourcesState="available"
+    calendarExtras={{ today, dayNotesState: 'available', dayNotes }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  const trigger = host.querySelector('[data-calendar-card-day-slot] button[aria-label="查看说明"]') as HTMLButtonElement | null
+  expect(trigger).not.toBeNull()
+  await act(async () => { trigger!.click() })
+  // 卡片上不止一颗 ⓘ：按触发器的 `aria-describedby` 认准这一颗的内容，不拿整页文本凑。
+  const cardHelp = document.getElementById(trigger!.getAttribute('aria-describedby')!)?.textContent
+  expect(drawerHelp).toBeDefined()
+  // ① 逐字相同：卡片 DOM 与抽屉那条字符串完全相等（不是「都包含某个词」）。
+  expect(cardHelp).toBe(drawerHelp)
+  // ② 卡片这一侧也走同一张连接符表。
+  expect(cardHelp, '卡片').toBe(golden)
+  host.remove()
+})
+
+/**
+ * 抽屉那一侧的同一条金句。抽屉渲染的就是 `holidayDayStatusCopy(...).help`，
+ * 但它自己的用例只断「有没有那几句」，**没有一条守连接符**——改连接符时它会静默绿着。
+ * 这一条补上：两侧同时红，才证明拼句只有一份。
+ */
+it('keeps the drawer’s holiday ⓘ on the copy table’s own connector', () => {
+  const { drawerHelp, golden } = holidayCopyCase()
+  expect(drawerHelp, '抽屉').toBe(golden)
+})
+
+/**
+ * 「休市信息暂时读不到」在卡片与抽屉里**必须是同一个颜色**（Chief 2026-11-26）。
+ *
+ * 同一个词两个颜色，读者会当成两个不同状态：抽屉里它是失败态（`--caution`），卡片上若还是次级灰
+ * （`--muted`），一句话就被读成「可以不看」。而「休市标记已关闭」是**读者的选择**、不是失败，
+ * 两者同槽互斥但颜色分开——它留在 `--muted`。
+ *
+ * 这条断的是**两边引用同一个 token**（不是两个碰巧相同的颜色值）：卡片那条规则与抽屉那条规则
+ * 各自解析出来的颜色 token 相等。
+ */
+it('paints the unreadable holiday sentence in the same caution colour as the drawer', () => {
+  const tokenOf = (rule: string): string => /color:\s*var\((--[\w-]+)\)/u.exec(rule)?.[1] ?? ''
+  const cardRule = /\.mi-calendar-card__day-slot\[data-calendar-card-day-slot='unreadable'\] \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(cardRule, '卡片那条读不到的规则').not.toBe('')
+  // 抽屉那条：同一句、同一槽、告警色（`macroIndicatorDrawer.css` 里最小日历那一句）。
+  const drawerStyles = readFileSync(resolve(process.cwd(),
+    'products/market-intelligence/desktop/pages/intelligence/macroIndicatorDrawer.css'), 'utf8')
+  const drawerRule = /\.mk-minical__markers-off\[data-minical-unreadable='true'\] \{([^}]*)\}/u.exec(drawerStyles)?.[1] ?? ''
+  expect(drawerRule, '抽屉那条读不到的规则').not.toBe('')
+  expect(tokenOf(cardRule)).toBe('--caution')
+  // 两处引用的是**同一个 token**，不是两个恰好看上去一样的值。
+  expect(tokenOf(cardRule)).toBe(tokenOf(drawerRule))
+  // 「休市标记已关闭」是读者的选择，不是失败：它仍是次级灰，不跟着变告警色。
+  const offRule = /\.mi-calendar-card__day-slot \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(offRule).toContain('color: var(--muted)')
+})
+
+/**
+ * 期权到期（R46 §2②/§3）：**数值位挂在标准表那一天的事件行上**，卡片上只有一个数——BTC + ETH 合计。
+ *
+ * 口径：`available` 且契约给了合计才印金额（`formatDashboardNotional`，不手拼）；缺腿 / 读不到 /
+ * 没采到各出各自的词，**绝不拿一条腿当合计**，也绝不静默成「没有到期」；「仅 Deribit」是来源位
+ * （PRD §2②：标覆盖范围的是卡片与详情）。
+ */
+const expiryRow = (overrides: Partial<CalendarCardRow> = {}): CalendarCardRow => row({
+  // 市场腿的 `titleKey` 是**已本地化的名字**（换语言就变）；认行只认 `eventNameKey`。
+  eventKey: `evt.options-expiry:2026-10-15`, titleKey: 'BTC/ETH 期权月度到期', eventNameKey: 'evt.options-expiry',
+  date: '2026-10-15', at: '2026-10-15T08:00:00.000Z', category: 'financial-event', ...overrides
+})
+const expiryText = productText['zh-CN'].pages.intelligence.portal.calendar.optionsExpiry
+const renderExpiry = (optionsExpiry: readonly Record<string, unknown>[], projection: Parameters<typeof MarketCalendarCard>[0]['projection']) => render(
+  <MarketCalendarCard projection={projection} state="ready" sourcesState="available"
+    calendarExtras={{ today: '2026-10-13', optionsExpiry: optionsExpiry as never }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+const releasedWithExpiryRow = { today: [expiryRow()], upcoming: [], state: 'available' as const }
+
+it('prints the two-leg total on the day’s own row, never a single leg', async () => {
+  const total = 1_200_000_000
+  const host = await renderExpiry([{
+    day: '2026-10-15', state: 'available', snapshotAt: '2026-10-13T00:00:00.000Z',
+    btc: { notionalUsd: 800_000_000 }, eth: { notionalUsd: 400_000_000 }, totalNotionalUsd: total
+  }], releasedWithExpiryRow)
+  const cell = host.querySelector('[data-calendar-options-expiry]')
+  expect(cell?.getAttribute('data-calendar-options-expiry')).toBe('available')
+  expect(cell?.textContent).toContain(formatDashboardNotional(total))
+  // 卡片**不印**规模标签（Chief 2026-11-25）：标签自带 Deribit，与来源位并排就是一行两个 Deribit。
+  expect(cell?.textContent).not.toContain(expiryText.sizeLabel)
+  // 单条腿的数不许出现在这一行（那会被读成全量）。
+  expect(cell?.textContent).not.toContain(formatDashboardNotional(800_000_000))
+  host.remove()
+})
+
+it('puts the single-venue source on the row, because the card states the scope', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    releasedWithExpiryRow)
+  const venue = host.querySelector('[data-options-expiry-venue]')
+  expect(venue?.textContent).toBe(expiryText.venueOnly)
+  // 同一行里就有规模：来源位与数字是一个整体，不是角落里一句话。
+  expect(venue?.closest('.mi-calendar-card__row-expiry')?.textContent).toContain(formatDashboardNotional(1_200_000_000))
+  // 别的行没有来源位。
+  const other = await render(<MarketCalendarCard projection={{ today: [row()], upcoming: [], state: 'available' }}
+    state="ready" sourcesState="available" calendarExtras={{ today: '2026-10-13' }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  expect(other.querySelector('[data-options-expiry-venue]')).toBeNull()
+  other.remove()
+  host.remove()
+})
+
+it('says 未提供 rather than printing a number when the total is missing', async () => {
+  const host = await renderExpiry([{
+    day: '2026-10-15', state: 'available', snapshotAt: '2026-10-13T00:00:00.000Z',
+    btc: { notionalUsd: 800_000_000 }
+  }], releasedWithExpiryRow)
+  const cell = host.querySelector('[data-calendar-options-expiry]')
+  expect(cell?.textContent).toContain(expiryText.notProvided)
+  expect(cell?.textContent).not.toContain('$')
+  host.remove()
+})
+
+it('words the other three states, and never turns them into “no expiry”', async () => {
+  const cases = [
+    ['unreadable', expiryText.temporarilyUnreadable],
+    ['not-collected', expiryText.notConnected],
+    ['missing-underlying-price', expiryText.notProvided]
+  ] as const
+  for (const [state, sentence] of cases) {
+    const host = await renderExpiry([{ day: '2026-10-15', state }], releasedWithExpiryRow)
+    const cell = host.querySelector('[data-calendar-options-expiry]')
+    expect(cell?.getAttribute('data-calendar-options-expiry'), state).toBe(state)
+    expect(cell?.textContent, state).toContain(sentence)
+    expect(cell?.textContent, state).not.toMatch(/\$\d/)
+    // 这一行照常出现：词各说各的，不画成「没有到期」。
+    expect(host.textContent, state).not.toContain(text.empty)
+    host.remove()
+  }
+})
+
+/**
+ * **同一天只许一行**：到期日的事件行本来就在标准表里（`evt.options-expiry`，08:00）。
+ * 另起一条 `<li>` 印 MM-DD，读者就会看到同一天两个名字、两个日期。
+ */
+it('draws one row for the expiry day, with the name appearing once', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    releasedWithExpiryRow)
+  expect(host.querySelectorAll('.mi-calendar-card__row')).toHaveLength(1)
+  // 名字、来源位、金额各只出现一次（同一天一行、一行一个名字）。
+  expect((host.textContent ?? '').split(expiryText.title.monthly).length).toBe(2)
+  expect((host.textContent ?? '').split(expiryText.venueOnly).length).toBe(2)
+  expect((host.textContent ?? '').split(formatDashboardNotional(1_200_000_000)).length).toBe(2)
+  host.remove()
+})
+
+/**
+ * 期权到期这一行的时刻（Chief 2026-11-25，产品审）：印的是**UTC 结算时刻 08:00Z 经壳的格式化器
+ * 换算**，不是读者本地重算的一天，也不是写死的「08:00」。
+ *
+ * 08:00Z 在 `Asia/Shanghai` 是 16:00、在 `America/New_York`（12 月，EST）是 03:00——两个时区都必须
+ * 跟着设置走（同一行、同一个原子时刻）。谁把这一格改成「`entry.day` + 拼一个钟点」、或者直接印
+ * UTC 的 08:00，这里先红。08:00→16:00 的换算本身是通用格式化器的活，这条守的是**这一行走了它**。
+ */
+it('prints the options expiry row in the reader time zone, from the UTC settlement instant', async () => {
+  const renderAt = (timeZone: string, day: string, at: string) => render(
+    <MarketCalendarCard projection={{ today: [row({ kind: 'released-changed', date: day, at })], upcoming: [], state: 'available' }}
+      state="ready" sourcesState="available" calendarExtras={{ today: day }}
+      onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />, 'zh-CN', timeZone)
+  // 上海（UTC+8）：08:00Z → 16:00，同一天。
+  const shanghai = await renderAt('Asia/Shanghai', '2026-10-15', '2026-10-15T08:00:00.000Z')
+  expect(shanghai.querySelector('[data-calendar-card-row] time')?.textContent).toBe('10-15 16:00')
+  shanghai.remove()
+  // 纽约（12 月，EST = UTC−5）：08:00Z → 03:00，同一天。
+  const newYork = await renderAt('America/New_York', '2026-12-15', '2026-12-15T08:00:00.000Z')
+  expect(newYork.querySelector('[data-calendar-card-row] time')?.textContent).toBe('12-15 03:00')
+  newYork.remove()
+})
+
+/**
+ * 窄列下的完整性（Chief 2026-11-25，真机视角）：到期那一行有三样东西——金额、来源位、一颗 ⓘ。
+ *
+ * 它**不能挂在 `.mi-calendar-card__row-value` 上**：那条是别的行在用的
+ * `overflow: hidden; text-overflow: ellipsis; white-space: nowrap`，到期行末尾多一颗 ⓘ 之后，
+ * 窄列下 ⓘ 或金额先被省略掉——读者看到的是半句话，还点不到解释。
+ *
+ * 所以这里钉两件事：① 这一块是自己的 class，规则允许换行、不管字号写 px（走 `--font-*` 档位）；
+ * ② 三样东西都在块里，金额是独立一项（换行时不会被从中间切开）。
+ */
+it('keeps the expiry amount and its ⓘ whole in a narrow column', async () => {
+  const host = await renderExpiry([{ day: '2026-10-15', state: 'available', totalNotionalUsd: 1_200_000_000 }],
+    releasedWithExpiryRow)
+  const block = host.querySelector('[data-calendar-options-expiry]')
+  // ① 不复用那条会截断的读数规则。
+  expect(block?.className).not.toContain('mi-calendar-card__row-value')
+  const rule = /\.mi-calendar-card__row-expiry \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(rule, '到期块自己的规则').not.toBe('')
+  expect(rule).toContain('flex-wrap: wrap')
+  expect(rule).toContain('white-space: normal')
+  // 「收起再省略」那一套在这块上一条都不许有：它正是会把 ⓘ 吃掉的东西。
+  expect(rule).not.toContain('overflow: hidden')
+  expect(rule).not.toContain('ellipsis')
+  // 字号走档位；写死数字由这条与全仓棘轮一起挡。
+  expect(rule).toMatch(/font-size:\s*var\(--font-/u)
+  expect(rule).not.toMatch(/font-size:\s*\d/u)
+  // ② 金额、来源位、ⓘ 三样都在，金额自己是一项。
+  expect(block?.querySelector('.mi-calendar-card__row-expiry-value')?.textContent)
+    .toBe(formatDashboardNotional(1_200_000_000))
+  expect(block?.querySelector('[data-options-expiry-venue]')?.textContent).toBe(expiryText.venueOnly)
+  expect(block?.querySelector('button[aria-label]')).not.toBeUndefined()
+  host.remove()
+})
+
+/**
+ * 结构保证（界面结论 §2.1，界面设计 2026-11-25 的探针之后）。
+ *
+ * 探针实测那一版「金额完整」是靠 `overflow-wrap: anywhere` 的**继承**成立的：换行发生在收缩之前，
+ * 所以量出来金额宽＝文字宽。但容器一旦比金额自己还窄，继承下来的 `anywhere` 就会把 `$4.00B`
+ * 从中间折成两行——那是实测覆盖不到的地方。这里把它变成结构上的保证：
+ * - `flex: none`：两项都**不参与收缩**，宁可整项换到下一行，也不被压窄；
+ * - `white-space: nowrap`：金额内部不可断（`nowrap` 下 `overflow-wrap` 不生效），
+ *   `$` 与数字永远在同一行。
+ */
+it('keeps the expiry amount and its source as whole, unshrinkable items', () => {
+  const value = /\.mi-calendar-card__row-expiry-value \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  const venue = /\.mi-calendar-card__row-expiry-venue \{([^}]*)\}/u.exec(styles)?.[1] ?? ''
+  expect(value, '金额那一项自己的规则').not.toBe('')
+  expect(value).toContain('flex: none')
+  expect(value).toContain('white-space: nowrap')
+  expect(venue, '来源位那一项自己的规则').not.toBe('')
+  expect(venue).toContain('flex: none')
+})
+
+/**
+ * 没有国家这一回事的行（期权到期的辖区 `GLB`）：国家位**留空**（PRD §2①）。
+ *
+ * 判据在共享 helper 里（`calendarCountryLabel`），这条断的是**卡片真的走了它**——卡片自己再补一段
+ * `?? 未知国家` 的话，「GLB」或「未知国家」就会印在这一格上，而当日列表与抽屉是另一套。
+ */
+it('leaves the country cell blank on a row that has no country, instead of printing the code', async () => {
+  const host = await render(<MarketCalendarCard projection={{ today: [expiryRow({ countryCode: 'GLB' })], upcoming: [], state: 'available' }}
+    state="ready" sourcesState="available" calendarExtras={{ today: '2026-10-13' }}
+    onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  expect(host.querySelector('[data-country]')?.textContent).toBe('')
+  // 也不许造一个「全球」出来，更不许把码印给读者。
+  expect(host.textContent).not.toContain('GLB')
+  expect(host.textContent).not.toContain('全球')
+  host.remove()
+})
+
+/**
+ * 「只读这一份」：卡片是纯展示——到期值来自 props 里的 `calendarExtras.optionsExpiry`（同一次月读），
+ * 自己不读库、不新开 IPC。这条按**源码**核，注释不算数。
+ */
+it('reads the expiry from the props it was given, and never from a second read', () => {
+  const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/MarketCalendarCard.tsx'), 'utf8')
+  // 只许 `import type`（类型不影响运行期）；取值入口一个都不许出现在卡片里。
+  expect(source).not.toMatch(/import \{[^}]*\} from '\.\/useCalendarCardData'/u)
+  for (const forbidden of ['readMarketCalendarMonth', 'marketCalendarClient', 'macroEconomicCalendarClient']) {
+    expect(source.includes(forbidden), forbidden).toBe(false)
+  }
+  expect(source).toContain('calendarExtras?.optionsExpiry')
 })
 
 it('replaces the three readings with the verdict when the surprise is statable', async () => {
@@ -186,7 +538,7 @@ it('replaces the three readings with the verdict when the surprise is statable',
 
 it('names the event and its values in the reader language, not the conclusion language', async () => {
   const english = calendarText('en-US')
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row({ titleKey: 'cpi', actual: '1.2%', previous: '-0.7%', consensus: '0.9%', kind: 'released-changed' })], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row({ titleKey: 'cpi', actual: '1.2%', previous: '-0.7%', consensus: '0.9%', kind: 'released-changed' })], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={english} />)
   expect(host.textContent).toContain(english.title)
   expect(host.textContent).toContain('CPI')
@@ -201,7 +553,8 @@ it('names the event and its values in the reader language, not the conclusion la
 it('reports an empty window instead of rendering nothing', async () => {
   const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [], state: 'empty'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
-  expect(host.textContent).toContain(text.empty)
+  // 空态句改成「最新一天没有已公布的一级/二级指标」（用户 2026-12-02）：这块现在只讲已公布。
+  expect(host.textContent).toContain(text.emptyLatest)
 })
 
 it('reports a readable failure behind the veil and offers a retry', async () => {
@@ -224,7 +577,7 @@ it('copies a row instead of navigating, and keeps the calendar action for the mo
   // happy-dom exposes `clipboard` as a getter-only property, so it is defined rather than assigned.
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { written.push(value) } } })
   const onOpenCalendar = vi.fn()
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={onOpenCalendar} onRefresh={() => undefined} text={text} />)
   // Rows are text to copy, not links: there is no row callback any more.
   await act(async () => host.querySelector<HTMLButtonElement>('[data-calendar-row-action="copy"] button')!.click())
@@ -243,7 +596,7 @@ it('hands a selected row to the caller as the agent context, and a copy click do
   const onSelectEvent = vi.fn()
   const written: string[] = []
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { written.push(value) } } })
-  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onSelectEvent={onSelectEvent} selectedEventKey="US.CPI.RELEASE.2026-M10" text={text} />)
   const line = host.querySelector<HTMLElement>('[data-calendar-card-row]')!
   expect(line.getAttribute('aria-pressed')).toBe('true')
@@ -259,7 +612,7 @@ it('hands a selected row to the caller as the agent context, and a copy click do
 it('opens the whole calendar at one row without disturbing the selection', async () => {
   const onOpenEventInCalendar = vi.fn()
   const onSelectEvent = vi.fn()
-  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onOpenEventInCalendar={onOpenEventInCalendar} onSelectEvent={onSelectEvent} text={text} />)
 
   // A row click selects the event as the agent's context; the calendar jump is a separate control.
@@ -269,14 +622,14 @@ it('opens the whole calendar at one row without disturbing the selection', async
 })
 
 it('offers no calendar jump when the card has no such action to hand over', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(host.querySelector('[data-calendar-row-action="open-event"]')).toBeNull()
 })
 
 it('is keyboard selectable, because a row that selects must be reachable without a mouse', async () => {
   const onSelectEvent = vi.fn()
-  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard onRefresh={() => undefined} projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onSelectEvent={onSelectEvent} text={text} />)
   const line = host.querySelector<HTMLElement>('[data-calendar-card-row]')!
   await act(async () => { line.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })) })
@@ -285,10 +638,10 @@ it('is keyboard selectable, because a row that selects must be reachable without
 
 it('says which row is waiting for its value, and only that row', async () => {
   // 读者 2026-10-16：已到发布时刻、值没到，要能看出是**哪一个**在等。标记落在那条事件自己的行上。
-  const host = await render(<MarketCalendarCard projection={{ today: [], state: 'available', upcoming: [
+  const host = await render(<MarketCalendarCard projection={{ today: [
     row({ titleKey: 'core-cpi', awaitingData: true }),
     row({ eventKey: 'other', titleKey: 'cpi' })
-  ] }}
+  ], state: 'available', upcoming: [] }}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   const markers = [...host.querySelectorAll('[data-calendar-card-waiting]')]
   expect(markers).toHaveLength(1)
@@ -346,7 +699,7 @@ it('prints only the lines that answered, and nothing at all when none did', asyn
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(none.querySelector('[data-calendar-card-reaction]')).toBeNull()
   // 还没发布的行没有反应可看。
-  const upcoming = await render(<MarketCalendarCard projection={{ today: [], upcoming: [row({ reaction: { index: 0.31, btc: 0.22, eth: 0.28, dxy: 0.05 } })], state: 'available'}}
+  const upcoming = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'upcoming', reaction: { index: 0.31, btc: 0.22, eth: 0.28, dxy: 0.05 } })], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(upcoming.querySelector('[data-calendar-card-reaction]')).toBeNull()
 })
@@ -409,7 +762,7 @@ it('copies the surprise with the row, and gives an upcoming row no surprise at a
   const host = await render(<MarketCalendarCard projection={{ today: [row({
     kind: 'released-changed', actual: '165', consensus: '150',
     surprise: { direction: 'beat', value: 10.000000000000002, unit: 'relative-percent', reason: null }
-  })], upcoming: [row({ eventKey: 'upcoming' })], state: 'available'}} onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
+  }), row({ eventKey: 'upcoming' })], upcoming: [], state: 'available'}} onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
 
   await act(async () => host.querySelector<HTMLButtonElement>('[data-calendar-row-action="copy"] button')!.click())
   expect(written[0]).toContain('超预期 +10%')
@@ -421,7 +774,7 @@ it('copies the surprise with the row, and gives an upcoming row no surprise at a
 })
 
 it('scrolls only the rows: the header stays outside the scroll region', async () => {
-  const host = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'released-changed' })], upcoming: [row({ eventKey: 'later' })], state: 'available'}}
+  const host = await render(<MarketCalendarCard projection={{ today: [row({ kind: 'released-changed' }), row({ eventKey: 'later' })], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
 
   const body = host.querySelector('.mi-calendar-card__body')
@@ -431,7 +784,8 @@ it('scrolls only the rows: the header stays outside the scroll region', async ()
   expect(host.querySelector('.mi-calendar-card > header h2')?.textContent).toBe(text.title)
   // Everything that can grow with the schedule is inside it, sections included.
   expect(body!.querySelectorAll('[data-calendar-card-row]')).toHaveLength(2)
-  expect(body!.querySelectorAll('.mi-calendar-card__section')).toHaveLength(2)
+  // 只剩「最近已公布」一节（待发布整段已撤，用户 2026-12-02）。
+  expect(body!.querySelectorAll('.mi-calendar-card__section')).toHaveLength(1)
   // The card clips; the body owns the scrollbar, so the header cannot scroll away with the rows.
   expect(styles).toContain('.mi-calendar-card { display: flex; flex-direction: column; min-height: 0; overflow: hidden;')
   const bodyStart = styles.indexOf('.mi-calendar-card__body {')
@@ -471,7 +825,7 @@ it('keeps the category tag inside the 84px rail instead of letting the card clip
 // feature is broken"; «no released events in the last 3 days» is a fact the reader can act on.
 it('renders no empty section sentence when nothing was released', async () => {
   // 用户 2026-11-19：某小节没有内容就整节不渲染，不留一行讲空话。
-  const projection = { today: [], upcoming: [row()], state: 'available' as const }
+  const projection = { today: [row()], upcoming: [], state: 'available' as const }
   const props = { projection, onOpenCalendar: () => undefined, onRefresh: () => undefined, text }
   const host = await render(<MarketCalendarCard state="ready" {...props} />)
   expect(host.textContent).not.toContain('没有已公布的事件')
@@ -480,7 +834,7 @@ it('renders no empty section sentence when nothing was released', async () => {
 })
 
 it('keeps the section silent in English too when nothing was released', async () => {
-  const projection = { today: [], upcoming: [row()], state: 'available' as const }
+  const projection = { today: [row()], upcoming: [], state: 'available' as const }
   const props = { projection, onOpenCalendar: () => undefined, onRefresh: () => undefined }
   const en = await render(<MarketCalendarCard state="ready" {...props} text={calendarText('en-US')} />, 'en-US')
   expect(en.textContent).not.toContain('No released events in the last 3 days.')
@@ -494,7 +848,7 @@ it('drops that line as soon as one release is listed', async () => {
 })
 
 it('opens on loading, never on the failure state, before the first read answers', async () => {
-  const host = await render(<MarketCalendarCard state="loading" projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard state="loading" projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   expect(host.textContent).toContain(text.loading)
   expect(host.querySelector('.state-view--error')).toBeNull()
@@ -505,7 +859,7 @@ it('opens on loading, never on the failure state, before the first read answers'
 
 it('shows the unreadable veil with a retry only after the read actually failed', async () => {
   const onRefresh = vi.fn()
-  const host = await render(<MarketCalendarCard state="error" projection={{ today: [], upcoming: [row()], state: 'available'}}
+  const host = await render(<MarketCalendarCard state="error" projection={{ today: [row()], upcoming: [], state: 'available'}}
     onOpenCalendar={() => undefined} onRefresh={onRefresh} text={text} />)
   const veil = host.querySelector('.mi-source-veil')
   expect(veil?.getAttribute('data-state')).toBe('unreadable')
@@ -533,7 +887,7 @@ it('keeps the previous rows and says they are previous when a refresh failed', a
  */
 it('explains the filter in the ⓘ by the title instead of a leftover count', async () => {
   const host = await render(<MarketCalendarCard state="ready"
-    projection={{ today: [], upcoming: [row()], state: 'available' }}
+    projection={{ today: [row()], upcoming: [], state: 'available' }}
     onOpenCalendar={() => undefined} onRefresh={() => undefined} text={text} />)
   // 那句旧文案不再出现（连同它的容器）。
   expect(host.querySelector('[data-calendar-card-unscored]')).toBeNull()

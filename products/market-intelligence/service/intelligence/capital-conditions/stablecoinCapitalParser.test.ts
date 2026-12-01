@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory } from './stablecoinCapitalParser'
+import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, parseStablecoinTodayTotal } from './stablecoinCapitalParser'
 
 describe('parseStablecoinCapitalSnapshot', () => {
-  it('derives the core USDT and USDC current, one-day, seven-day, and thirty-day values from one response', () => {
-    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({
-      state: 'available',
-      snapshot: {
-        coreCurrentUsd: 310,
-        change1dUsd: 10,
-        change1dPercent: 10 / 300 * 100,
-        change7dUsd: 10,
-        change7dPercent: 10 / 300 * 100,
-        change30dUsd: 30,
-        change30dPercent: 30 / 280 * 100
-      }
-    })
+  it('verifies the core identity; the settled numbers still come only from the series', () => {
+    // 用户 2026-11-25/26：总供给与三格全部由逐日序列派生，这一层只认身份、不读任何数字
+    // （用户 2026-11-29 又明确：「今天那一格」也取自同一条序列，所以这里更不该读数字）。
+    expect(parseStablecoinCapitalSnapshot(validPayload())).toEqual({ state: 'available' })
+    const absurd = validPayload()
+    const first = absurd.peggedAssets[0] as Record<string, unknown>
+    first.circulating = { peggedUSD: -1 }
+    first.circulatingPrevDay = { peggedUSD: 1e15 }
+    first.circulatingPrevWeek = { peggedUSD: 1e15 }
+    first.circulatingPrevMonth = { peggedUSD: 1e15 }
+    expect(parseStablecoinCapitalSnapshot(absurd)).toEqual({ state: 'available' })
   })
+
+
 
   it.each([
     ['missing core entry', { peggedAssets: [usdt()] }],
@@ -25,8 +25,6 @@ describe('parseStablecoinCapitalSnapshot', () => {
     ['symbol drift', { peggedAssets: [usdt({ symbol: 'USDTX' }), usdc()] }],
     ['peg type drift', { peggedAssets: [usdt({ pegType: 'peggedEUR' }), usdc()] }],
     ['peg mechanism drift', { peggedAssets: [usdt({ pegMechanism: 'crypto-backed' }), usdc()] }],
-    ['negative comparison value', { peggedAssets: [usdt({ circulatingPrevWeek: { peggedUSD: -1 } }), usdc()] }],
-    ['zero weekly comparison basis', { peggedAssets: [usdt({ circulatingPrevWeek: { peggedUSD: 0 } }), usdc({ circulatingPrevWeek: { peggedUSD: 0 } })] }]
   ])('rejects the complete core group on %s', (_label, payload) => {
     expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'unavailable', failureCode: 'core-stablecoin-invalid' })
   })
@@ -41,19 +39,37 @@ describe('parseStablecoinCapitalSnapshot', () => {
       circulating: { peggedUSD: Number.NaN }
     })
 
-    expect(parseStablecoinCapitalSnapshot(payload)).toMatchObject({
-      state: 'available',
-      snapshot: { coreCurrentUsd: 310 }
-    })
+    expect(parseStablecoinCapitalSnapshot(payload)).toEqual({ state: 'available' })
   })
 
-  it('keeps the latest thirty completed official daily stablecoin flow rows without retaining source rows', () => {
-    const result = parseStablecoinDailyHistory(historyPayload(31), '2026-08-31T12:00:00.000Z')
+  it('keeps thirty-one real diffs from thirty-two completed days, each carrying its own day supply', () => {
+    // 30 日窗口要 31 条真差值（每根柱都要前一天的供给做基线）→ 源上要 32 个完整日。
+    const result = parseStablecoinDailyHistory(historyPayload(32), '2026-08-31T12:00:00.000Z')
 
-    expect(result).toHaveLength(30)
-    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1 })
-    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-29', netFlowUsd: 1 })
+    expect(result).toHaveLength(31)
+    // 第一天有基线（07-30 的 100），所以它的净流是真差值，不是补出来的 0。
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    // 每天的总供给是那天收盘的值：最后一天 131 = 第一天的 100 + 31 天 × 1。
+    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-30', netFlowUsd: 1, totalUsd: 131 })
+    expect(result?.some((row) => row.netFlowUsd === 0)).toBe(false)
     expect(JSON.stringify(result)).not.toMatch(/totalCirculating|peggedUSD|source/i)
+  })
+
+  /**
+   * 「今天那一格」只能取自**同一条序列**（用户 2026-11-29，方案 2）。没有就返回 undefined，
+   * 界面整行不画——不拿别的口径的合计顶上（那正是 11-29 真机上凭空多出十几亿的来源）。
+   */
+  it('reads today’s total from the same series, and gives nothing when the day is not published', () => {
+    const now = '2026-11-29T05:00:00.000Z'
+    const today = [{ date: String(Date.parse('2026-11-29T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: 282_000_000_000 } }]
+    expect(parseStablecoinTodayTotal(today, now)).toBe(282_000_000_000)
+    // 序列里没有今天这一格（源方当天还没发布）：undefined，不是 0。
+    const yesterdayOnly = [{ date: String(Date.parse('2026-11-28T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: 281_000_000_000 } }]
+    expect(parseStablecoinTodayTotal(yesterdayOnly, now)).toBeUndefined()
+    // 今天这一格数值不合规：同样 undefined，不拿它顶上。
+    const broken = [{ date: String(Date.parse('2026-11-29T00:00:00.000Z') / 1000), totalCirculatingUSD: { peggedUSD: -1 } }]
+    expect(parseStablecoinTodayTotal(broken, now)).toBeUndefined()
+    expect(parseStablecoinTodayTotal('not-an-array', now)).toBeUndefined()
   })
 
   it('projects official daily history rows with additional source-only fields', () => {
@@ -64,24 +80,31 @@ describe('parseStablecoinCapitalSnapshot', () => {
     }))
 
     expect(parseStablecoinDailyHistory(payload, '2026-08-31T12:00:00.000Z')).toEqual([
-      { tradingDate: '2026-07-30', netFlowUsd: 0 },
-      { tradingDate: '2026-07-31', netFlowUsd: 1 },
-      { tradingDate: '2026-08-01', netFlowUsd: 1 },
-      { tradingDate: '2026-08-02', netFlowUsd: 1 },
-      { tradingDate: '2026-08-03', netFlowUsd: 1 }
+      { tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 },
+      { tradingDate: '2026-08-01', netFlowUsd: 1, totalUsd: 102 },
+      { tradingDate: '2026-08-02', netFlowUsd: 1, totalUsd: 103 },
+      { tradingDate: '2026-08-03', netFlowUsd: 1, totalUsd: 104 }
     ])
   })
 
-  it('uses an explicit zero flow when the selected window has no preceding total', () => {
+  it('drops the first complete day instead of inventing a zero flow for it', () => {
+    // 旧写法在「窗口从头开始」时写 `total - total`，于是多出一根 0 值柱：1D/7D 的求和多一根、
+    // 「7 根之和 = 7D」也对不上。没有基线的那一天直接丢掉，行里只留真差值。
     const result = parseStablecoinDailyHistory(historyPayload(5), '2026-08-31T12:00:00.000Z')
 
-    expect(result?.[0]).toEqual({ tradingDate: '2026-07-30', netFlowUsd: 0 })
-    expect(result?.slice(1)).toEqual([
-      { tradingDate: '2026-07-31', netFlowUsd: 1 },
-      { tradingDate: '2026-08-01', netFlowUsd: 1 },
-      { tradingDate: '2026-08-02', netFlowUsd: 1 },
-      { tradingDate: '2026-08-03', netFlowUsd: 1 }
-    ])
+    expect(result).toHaveLength(4)
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    expect(result?.some((row) => row.netFlowUsd === 0)).toBe(false)
+  })
+
+  it('gives twenty-nine real diffs from exactly thirty completed days, so no window is padded', () => {
+    // 30 个完整日 → 第一条没有基线、丢掉 → 29 条真差值。30 日窗口要 31 条，于是「数据不足」，
+    // 不会拿少的那天凑数（判据在 capitalStablecoinSeries.test.ts）。
+    const result = parseStablecoinDailyHistory(historyPayload(30), '2026-08-31T12:00:00.000Z')
+
+    expect(result).toHaveLength(29)
+    expect(result?.[0]).toEqual({ tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 })
+    expect(result?.at(-1)).toEqual({ tradingDate: '2026-08-28', netFlowUsd: 1, totalUsd: 129 })
   })
 
   it.each([
@@ -94,10 +117,14 @@ describe('parseStablecoinCapitalSnapshot', () => {
   })
 
   it('keeps one to four complete days: those are real readings, not a malformed payload', () => {
-    for (const count of [1, 4]) {
-      const rows = parseStablecoinDailyHistory(historyPayload(count), '2026-08-31T12:00:00.000Z')
-      expect(rows).toHaveLength(count)
-    }
+    // 少到没有差值可算时返回空序列（不是判这版不可用）：1 个完整日没有前一天可比 → 0 条；
+    // 4 个完整日 → 3 条真差值。卡片据条数说「数据不足」，不拿假零补。
+    expect(parseStablecoinDailyHistory(historyPayload(1), '2026-08-31T12:00:00.000Z')).toEqual([])
+    expect(parseStablecoinDailyHistory(historyPayload(4), '2026-08-31T12:00:00.000Z')).toEqual([
+      { tradingDate: '2026-07-31', netFlowUsd: 1, totalUsd: 101 },
+      { tradingDate: '2026-08-01', netFlowUsd: 1, totalUsd: 102 },
+      { tradingDate: '2026-08-02', netFlowUsd: 1, totalUsd: 103 }
+    ])
   })
 })
 

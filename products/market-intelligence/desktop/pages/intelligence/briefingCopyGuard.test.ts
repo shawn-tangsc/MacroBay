@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { dailyBriefingToMarkdown } from '../../../contracts/dailyBriefingMarkdown'
 import { productText } from '../../shared/i18n/productText'
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import { DailyBriefingGeneratedBanner } from './DailyBriefingGeneratedBanner'
 import { DailyBriefingPage } from './DailyBriefingPage'
 import { DailyBriefingShareCard } from './DailyBriefingShareCard'
@@ -144,7 +145,8 @@ describe('briefing copy guard', () => {
     const text = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
     const html = renderToStaticMarkup(createElement(DailyBriefingShareCard, {
       document: guardDocument(), text, locale: 'zh-CN', formatTime: (value: string) => value,
-      paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'), changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN')
+      paymentDirectionsCompact: briefingPaymentDirections('zh-CN'), policyWords: briefingPolicyGaugeWords('zh-CN'), changeArrows: briefingChangeArrows('zh-CN'), fearGreedBuckets: briefingFearGreedBuckets('zh-CN'),
+      resolveProductText: (key: string) => resolveProductTextKey('zh-CN', key)
     }))
     expect(bannedBriefingCopy([html.replace(/<[^>]+>/g, ' ')])).toEqual([])
   })
@@ -181,7 +183,7 @@ describe('briefing copy guard', () => {
           onOpenSettings: () => undefined,
           client: client as never
         }),
-        createElement(DailyBriefingGeneratedBanner, { locale: 'zh-CN', text: bannerText, client: client as never, now: () => new Date('2026-10-30T04:00:00.000Z') })
+        createElement(DailyBriefingGeneratedBanner, { locale: 'zh-CN', text: bannerText, failure: productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing.failureSentences, client: client as never, now: () => new Date('2026-10-30T04:00:00.000Z') })
         ))))
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })

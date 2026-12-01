@@ -21,11 +21,11 @@ import {
 import type {
   AgentSafeEvidenceRef,
   CapitalConditionsSnapshotResult,
-  FearGreedSnapshotResult,
   FundingRateHistoryResult,
 } from './queryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { assessMarketCalendarSurprise } from '../../../contracts/macro/marketCalendarSurprise'
+import { calendarFactMetricNames } from '../../../contracts/macro/calendarReaderEnteredFacts'
 import { analysisModelVocabulary } from '../analysis/analysisModelVocabulary'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {
@@ -37,6 +37,8 @@ import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/cro
 import { crossAssetAnalysisWindowPolicy } from '../cross-asset/crossAssetAnalysisWindows'
 import { hashSafeEvidenceIdentity } from './marketAnalysisContextSupport'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
+// 公开面照旧从这里出去：跨资产投影搬了家，调用方不必改。
+export { projectCrossAsset } from './crossAssetFactProjection'
 
 export { observation }
 export type { MarketAnalysisDomainObservation }
@@ -123,12 +125,12 @@ export function projectCapital(result: CapitalConditionsSnapshotResult | undefin
     observations.capital = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
     return
   }
+  // 窗口不足的字段缺席 → 不产生这条事实，Analyst 看到的是「没有」，不是 0。
+  const core = result.coreStablecoins
   const rows: ReadonlyArray<readonly [string, string, number, string]> = [
-    ['stablecoins', 'current-usd', result.coreStablecoins.currentUsd, 'USD'],
-    ['stablecoins', 'change-1d-usd', result.coreStablecoins.change1dUsd, 'USD'],
-    ['stablecoins', 'change-7d-usd', result.coreStablecoins.change7dUsd, 'USD'],
-    ['stablecoins', 'change-30d-usd', result.coreStablecoins.change30dUsd, 'USD']
-  ]
+    ['stablecoins', 'current-usd', core.currentUsd, 'USD'],
+    ...([['1d', core.change1dUsd], ['7d', core.change7dUsd], ['30d', core.change30dUsd]] as const)
+      .flatMap(([window, value]) => value === undefined ? [] : [['stablecoins', `change-${window}-usd`, value, 'USD'] as const])]
   for (const [subject, metric, value, unit] of rows) facts.push(fact('capital', subject, metric, value, unit, 'defillama-stablecoins', result.coreStablecoins.observedAt, asOf, 'comparable'))
   const etfFactCount = result.etf.state === 'available'
     ? projectEtfDailyFlows(result.etf.btc, result.etf.sourceId, asOf, facts) + projectEtfDailyFlows(result.etf.eth, result.etf.sourceId, asOf, facts)
@@ -140,24 +142,6 @@ export function projectCapital(result: CapitalConditionsSnapshotResult | undefin
   // slowest leg, so the card and the model look the same sentence up in the same place.
   const divergenceFactCount = pushDivergenceFacts('capital', divergence, asOf, facts, ['liquidity-leverage', 'flows-price'])
   observations.capital = observation('available', 'fresh', rows.length + etfFactCount + divergenceFactCount, 0, caveat ? [caveat] : [])
-}
-
-export function projectSentiment(result: FearGreedSnapshotResult | undefined, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], caveats: Set<string>, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>): void {
-  if (!result || result.state === 'unavailable') {
-    observations.sentiment = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable])
-    return
-  }
-  if (result.state === 'empty') {
-    observations.sentiment = observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
-    return
-  }
-  if ('score' in result && typeof result.score === 'number') {
-    facts.push(fact('sentiment', 'market', 'fear-greed-index', result.score, 'score', 'alternative-fear-greed', result.observedAt, asOf, 'comparable'))
-    observations.sentiment = observation('available', 'fresh', 1 + pushDivergenceFacts('sentiment', divergence, asOf, facts, ['narrative-price']), 0, [])
-    return
-  }
-  observations.sentiment = observation('missing', 'missing', 0, 0, ['sentiment-not-computed-as-of'])
-  caveats.add('sentiment-not-computed-as-of')
 }
 
 export function projectFunding(result: FundingRateHistoryResult | undefined, positioning: OpenInterestHistoryResult | undefined, asOf: string, facts: AgentFact[], caveats: Set<string>, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>): void {
@@ -184,134 +168,6 @@ export function projectFunding(result: FundingRateHistoryResult | undefined, pos
  * normalized 0xRouter observations. A provider-only month is a usable macro route, but the
  * missing official evidence is still named as a caveat instead of being hidden.
  */
-/**
- * Projects the cross-asset snapshots into price and relative-return facts.
- *
- * The analysis used to run with no price evidence at all: `cross-asset` sat in `missingDomains` on
- * every snapshot, so the conclusion could only infer a market reaction from ETF flows and funding,
- * and the verifier had no observation to check a prediction against.
- *
- * Windows come from `crossAssetAnalysisWindowPolicy`, the same policy the verifier reads, so the
- * horizon the model is shown and the horizon the verifier checks cannot drift apart. A snapshot
- * whose coverage is incomplete contributes `not-comparable` facts rather than numbers nobody can
- * compare; an absent map leaves the domain `not-comparable`, which is what the conclusion already
- * knows how to explain (`safeProject` handles a throw, `undefined` is resolved here).
- */
-export function projectCrossAsset(
-  snapshots: ReadonlyMap<CrossAssetRange, CrossAssetSnapshot>,
-  asOf: string,
-  facts: AgentFact[],
-  caveats: Set<string>,
-  observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>
-): void {
-  const sourceId = MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.sourceId
-  const usable = [...snapshots.entries()].filter(([, snapshot]) => snapshot.mode === 'historical' && snapshot.asOf <= asOf && snapshot.analysisEnd <= asOf)
-  if (usable.length === 0) {
-    observations['cross-asset'] = observation('not-comparable', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable])
-    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    return
-  }
-  const byRange = new Map(usable)
-  const assetKey = (asset: 'BTC' | 'ETH') => asset === 'BTC' ? 'btc' : 'eth'
-  for (const asset of ['BTC', 'ETH'] as const) {
-    for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
-      const snapshot = byRange.get(window.range)
-      if (!snapshot) continue
-      const value = window.kind === 'closed-return'
-        ? closedReturn(snapshot, assetKey(asset))
-        : curveReturn(snapshot, assetKey(asset), window.lookbackPoints)
-      if (value === undefined) continue
-      const comparable = completeCoverage(snapshot, assetKey(asset))
-      // The window belongs to the metric name: a fact carries no free-text label, so "价格收益 +0.4%"
-      // without one left the model unable to tell 15 minutes from three days — it said so.
-      facts.push(fact('cross-asset', asset, `price-return-${window.horizon}`, value, 'percent', sourceId, snapshot.analysisEnd, asOf,
-        comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
-      if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    }
-  }
-  /**
-   * The Nasdaq 100 row, read from the leg that answered it.
-   *
-   * The fact names `USTEC` when the licensed index answered and `QQQUSDT` when the tokenised proxy
-   * did, and the leg's own limitation rides with it: a cash index cannot explain a move made while its
-   * market was shut, and a tokenised perpetual is not the index. Both are stated, so no conclusion has
-   * to guess which instrument it is reading.
-   *
-   * Only the published close is read, exactly as before: a gappy 24/7 curve and a session-bound curve
-   * are not the same shape, and subtracting one from the other would invent a return.
-   */
-  for (const window of crossAssetAnalysisWindowPolicy.priceReturns) {
-    if (window.kind !== 'closed-return') continue
-    const snapshot = byRange.get(window.range)
-    if (!snapshot) continue
-    const instrument = crossAssetIndexInstrument(snapshot)
-    if (!instrument) continue
-    const value = closedReturn(snapshot, 'index')
-    if (value === undefined) continue
-    const comparable = completeCoverage(snapshot, 'index')
-    facts.push(fact('cross-asset', instrument.symbol, `price-return-${window.horizon}`, value, 'percent', instrument.sourceId,
-      snapshot.analysisEnd, asOf, comparable ? 'comparable' : 'not-comparable', `${window.range}-${window.horizon}`))
-    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-    caveats.add(instrument.limitation)
-  }
-  const relative = crossAssetAnalysisWindowPolicy.relativeReturn
-  const relativeSnapshot = byRange.get(relative.range)
-  const btc = relativeSnapshot ? curveReturn(relativeSnapshot, 'btc', relative.lookbackPoints) : undefined
-  const eth = relativeSnapshot ? curveReturn(relativeSnapshot, 'eth', relative.lookbackPoints) : undefined
-  if (relativeSnapshot && btc !== undefined && eth !== undefined) {
-    // Exactly the verifier's arithmetic: BTC's window return minus ETH's, so a prediction written
-    // against this fact is checkable by the same yardstick.
-    const comparable = completeCoverage(relativeSnapshot, 'btc') && completeCoverage(relativeSnapshot, 'eth')
-    facts.push(fact('cross-asset', 'btc-vs-eth', `relative-return-${relative.horizon}`, btc - eth, 'percent', sourceId, relativeSnapshot.analysisEnd, asOf,
-      comparable ? 'comparable' : 'not-comparable', `${relative.range}-${relative.horizon}`))
-    if (!comparable) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.notComparable)
-  }
-  observations['cross-asset'] = facts.some(entry => entry.domain === 'cross-asset')
-    ? observation('available', 'fresh', facts.filter(entry => entry.domain === 'cross-asset').length, 0, [])
-    : observation('empty', 'missing', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty])
-  if (observations['cross-asset']?.queryState === 'empty') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.queryEmpty)
-}
-
-type CrossAssetKey = 'index' | 'btc' | 'eth'
-
-/** The instrument that answered the Nasdaq 100 row, or `undefined` when neither leg had a reading. */
-function crossAssetIndexInstrument(snapshot: CrossAssetSnapshot): Readonly<{ symbol: string; sourceId: string; limitation: string }> | undefined {
-  if (snapshot.indexSource === 'real') {
-    return Object.freeze({
-      symbol: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.symbol,
-      sourceId: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.sourceId,
-      limitation: MARKET_ANALYSIS_CROSS_ASSET_REAL_INSTRUMENT.limitation
-    })
-  }
-  if (snapshot.indexSource === 'proxy') {
-    return Object.freeze({
-      symbol: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.symbol,
-      sourceId: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.sourceId,
-      limitation: MARKET_ANALYSIS_CROSS_ASSET_INSTRUMENT.limitation
-    })
-  }
-  return undefined
-}
-
-/** The return over `lookbackPoints` bars of the snapshot's own range, or undefined when incomplete. */
-function curveReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey, lookbackPoints: number): number | undefined {
-  const curve = snapshot.curves[asset]
-  const end = curve?.at(-1)?.returnPercent
-  const start = curve?.at(-(lookbackPoints + 1))?.returnPercent
-  if (typeof end !== 'number' || typeof start !== 'number' || !Number.isFinite(end) || !Number.isFinite(start)) return undefined
-  return end - start
-}
-
-function closedReturn(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): number | undefined {
-  const metric = snapshot.closedReturns[asset][crossAssetAnalysisWindowPolicy.closedReturnMetric]
-  return metric.state === 'available' && Number.isFinite(metric.value) ? metric.value : undefined
-}
-
-/** A number nobody can compare is worse than no number: partial history is not evidence. */
-function completeCoverage(snapshot: CrossAssetSnapshot, asset: CrossAssetKey): boolean {
-  return snapshot.historyCoverage[asset]?.complete === true
-}
-
 export function projectMacroCalendar(
   input: Readonly<{
     official: MacroEconomicCalendarMonthResult | undefined
@@ -377,18 +233,21 @@ export function projectMacroCalendar(
     add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledDate, event.scheduledDate, 'date')
     if (event.scheduledAt) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.scheduledAt, event.scheduledAt, 'UTC')
     if (event.officialReleaseDate) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.officialReleaseDate, event.officialReleaseDate, 'date')
-    if (event.actual) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.actual, event.actual.displayValue, event.actual.unit ?? null)
+    // 来源即指标名（v2 §5）：读者的数换名字，不并列（判据在 `calendarFactMetricNames` 一处）。
+    const names = calendarFactMetricNames(event.valueSources)
+    if (event.actual) add(names.actual, event.actual.displayValue, event.actual.unit ?? null)
     if (event.previous) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.previous, event.previous.displayValue, event.previous.unit ?? null)
-    if (event.consensus) add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
+    if (event.consensus) add(names.consensus, event.consensus.displayValue, event.consensus.unit ?? null)
     const surprise = assessMarketCalendarSurprise(event.actual, event.consensus)
     if (surprise.presentation) {
-      add(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS.surprise, surprise.presentation.value, surprise.presentation.unit)
+      add(names.surprise, surprise.presentation.value, surprise.presentation.unit)
     } else if (event.actual && event.consensus) {
       // Both sides exist but no displayable difference can be computed (unit form or a zero
       // denominator). A scheduled event with an expectation is not this case: it has no actual yet.
       caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.providerSurpriseNotComparable)
     }
     if (event.consensusState === 'unavailable') caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarConsensusUnavailable)
+    if (names.readerEntered) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.readerEnteredValue)
     for (const eventCaveat of event.caveats) caveats.add(eventCaveat)
   }
   if (factCount === 0) {
@@ -478,7 +337,7 @@ const divergenceAnchorSource: Readonly<Record<string, string>> = {
  * point opposite ways. `identityFromEventOnly` keeps a re-run of the same day from reading as a
  * new fact each time.
  */
-function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], pairs: readonly string[]): number {
+export function pushDivergenceFacts(domain: AnalysisDomain, divergence: MarketDivergenceResult | undefined, asOf: string, facts: AgentFact[], pairs: readonly string[]): number {
   if (!divergence || divergence.state !== 'available') return 0
   // An unusual reading is handed to the written analysis: the card publishes the rule answer, and
   // the page's AI summary is the only place a model explains it.

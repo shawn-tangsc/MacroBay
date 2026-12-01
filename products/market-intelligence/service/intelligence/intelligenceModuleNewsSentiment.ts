@@ -5,6 +5,7 @@ import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDe
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
+import { readNewsSentimentAutoAnalysis } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { resolveNewsSentimentModel } from './news-sentiment/newsSentimentSettings'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from './schema/newsSentiment'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
@@ -31,10 +32,12 @@ export function createIntelligenceNewsSentiment(input: {
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   profileStore: Parameters<typeof createNewsSentimentServices>[1]['profileStore']
   hooks: IntelligenceModulePlatformHooks
+  /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
+  readAutoAnalysis?: Parameters<typeof createNewsSentimentServices>[1]['readAutoAnalysis']
 }) {
   const {
     dataDir, pipeline, translationService, translationStorage, structuredModelInvocation,
-    getAppLanguage, profileStore, hooks
+    getAppLanguage, profileStore, hooks, readAutoAnalysis
   } = input
   let newsSentimentStore: ReturnType<typeof createNewsSentimentSqliteStore> | undefined
   const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
@@ -57,6 +60,12 @@ export function createIntelligenceNewsSentiment(input: {
       getAppLanguage,
       profileStore,
       hooks,
+      /**
+       * 默认接哪条读口（Chief 2026-11-27 定）：默认值住新闻模块自己这里，组合根只负责挂库。
+       * 读口是晚绑定的——分析库在 `createIntelligenceRuntimes` 里才建出来，卡片模块在它之前构造；
+       * 没挂上时它返回空 Map（「没有记录」），所以这里不会把「还没挂上」显示成「未触发」。
+       */
+      readAutoAnalysis: readAutoAnalysis ?? readNewsSentimentAutoAnalysis,
       dataDir
     })
   const newsSentimentPieces = newsSentimentStore ? assembleNewsSentiment(newsSentimentStore) : undefined

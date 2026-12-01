@@ -30,6 +30,25 @@ describe('intelligenceCapitalConditionsClient', () => {
     expect(invoke).toHaveBeenCalledWith('market-intelligence', INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot, { asOf })
   })
 
+  /**
+   * 盘中总供给（2026-11-28）要能过渲染层这道门。这一层是**独立的第三份键白名单**：主进程放行了、
+   * 模型也认了，只要这里没跟着放，整条结果会被判成不可用——卡上就是「暂时读不到」、两张表全空。
+   */
+  it('keeps today’s live total instead of dropping the whole result', async () => {
+    const payload = { ...result, coreStablecoins: { ...result.coreStablecoins, todayTotalUsd: 315 } }
+    const invoke = vi.fn(async () => payload)
+    vi.stubGlobal('window', { platform: { products: { invoke } } })
+
+    await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual(payload)
+
+    // 0 / 负数不是「没有」，是坏数据：整条不可用，不把 0 当盘中总供给放进去。
+    const zero = { ...result, coreStablecoins: { ...result.coreStablecoins, todayTotalUsd: 0 } }
+    vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => zero) } } })
+    await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual({
+      state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
+    })
+  })
+
   it('refuses a payload still carrying the removed background-supply key', async () => {
     const invoke = vi.fn(async () => ({ ...result, usdStablecoinSupplyUsd: 315 }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
@@ -40,14 +59,14 @@ describe('intelligenceCapitalConditionsClient', () => {
   })
 
   it('reconstructs only compact daily stablecoin flows', async () => {
-    const dailyFlows = ['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 }))
+    const dailyFlows = ['2026-08-13', '2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index }))
     const invoke = vi.fn(async () => ({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
     await expect(intelligenceCapitalConditionsClient.querySnapshot({ asOf })).resolves.toEqual({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } })
   })
 
   it('rejects a daily stablecoin window containing the as-of current day', async () => {
-    const dailyFlows = ['2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17', '2026-08-18'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 }))
+    const dailyFlows = ['2026-08-14', '2026-08-15', '2026-08-16', '2026-08-17', '2026-08-18'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index }))
     const invoke = vi.fn(async () => ({ ...result, coreStablecoins: { ...result.coreStablecoins, dailyFlows } }))
     vi.stubGlobal('window', { platform: { products: { invoke } } })
 

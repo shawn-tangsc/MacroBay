@@ -24,7 +24,7 @@ export {
 } from './dailyBriefing/policies'
 
 // The reading vocabulary lives in its own module; re-exported so callers keep one import path.
-import { briefingCadencePolicy, briefingNextRelevanceRoles } from './dailyBriefing/readings'
+import { briefingCadencePolicy, briefingNextRelevanceRoles, dailyBriefingDocumentSchemas, dailyBriefingPolicyVersions } from './dailyBriefing/readings'
 import type {
   DailyBriefingLocale,
   DailyBriefLedePattern,
@@ -61,7 +61,7 @@ import type {
   BriefingNextItem,
 } from './dailyBriefing/readings'
 
-export { briefingCadencePolicy, briefingNextRelevanceRoles }
+export { briefingCadencePolicy, briefingNextRelevanceRoles, dailyBriefingDocumentSchemas, dailyBriefingPolicyVersions }
 export { editionNewsTitle, editionNewsTitleIsOriginal } from './dailyBriefing/readings'
 export type {
   DailyBriefingLocale,
@@ -222,6 +222,32 @@ export type DailyBriefingDocument = Readonly<{
     previousPattern?: DailyBriefLedePattern
     factCount?: number
     generatedAt: string
+  }>
+  /**
+   * 今天的交易场所状态（schema 18，用户 2026-11-28）：休市 / 半日市 / 延后开市，**只有这三种日子才有**。
+   *
+   * 「今天开不开市」不是一条读数，是今天是什么性质的一天——所以它不进数据区，写在页头。
+   * `dayType` 决定句式；`name` 是源给的假日名（原样、不翻译，联邦名优先）；`closeLocal` 是交易所
+   * 当地的收盘时刻（`HH:MM`，半日市才有）。这个时刻带「美东时间」明标签印出来，**不经读者时区
+   * 转换**：半日市 13:00 收盘是交易所时区的事实，按读者时区换算会被读错。
+   */
+  session?: Readonly<{
+    dayType: 'closed' | 'early-close' | 'late-open'
+    name?: string
+    /**
+     * 周末（用户 2026-11-28）：交易所每个周六日都不开市，但**这不是「没有信息」**——读者周六
+     * 打开看到的是上一场收盘。所以非交易日也印这句，周末的原因用文案表里的「周末」这个词，
+     * 不编节日名、不留空括号。`name` 只装源给的假日名，两者不许互相顶替。
+     */
+    weekend?: true
+    closeLocal?: string
+    /**
+     * 美股读数取的是哪一天的收盘（交易所当地日历日）。
+     *
+     * 非交易日的关键半句：读者看到「纳指 −0.08%」时会当成今天的盘，其实那是上一场（周末是
+     * 周五、假期是节前最后一个交易日）的收盘。空着就不印这半句。
+     */
+    readingsDate?: string
   }>
   news: Readonly<{
     items: readonly BriefingNewsItem[]
@@ -483,6 +509,13 @@ export type DailyBriefingEditionSummary = Readonly<{
   expectedLocales?: readonly DailyBriefingLocale[]
   /** How many writing attempts this edition has; the rail shows it as "N 次" next to the meta. */
   attemptCount?: number
+  /**
+   * 这一版**最近一次失败**的原因码（读者 2026-12-01 真机：模型 402 被说成「格式不合法」，
+   * 看板横幅只能说「打开日报会补生成」，而补生成也不会成功）。
+   *
+   * 只来自本站的尝试记录；成功过的一行不带它。缺席＝没有失败记录或读不到，**不是**「失败原因未知」。
+   */
+  lastFailureCode?: string
   /** The scheduled generation time this period runs at; shown on a day that did not generate. */
   scheduledTime?: string
   generatedAt?: string

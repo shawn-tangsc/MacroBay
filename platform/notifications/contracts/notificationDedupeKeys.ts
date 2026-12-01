@@ -15,17 +15,18 @@
 export type ModuleSignalAsset = 'BTC' | 'ETH' | 'market'
 
 /** 模块枚举：封闭集合；产品自己的 id 由下面的归一表映射，映射只许一处、必须穷举。 */
-export type ModuleId = 'OI' | 'ETF'
+export type ModuleId = 'OI' | 'ETF' | 'FR'
 
 export type NotificationDedupeBuilderId = 'moduleSignal' | 'sourceIssue'
 
 /** 产品内部 id → 模块枚举。**唯一一处映射**；散在调用点就是两套拼法，迟早漏改一条。 */
 const MODULE_ID_BY_PRODUCT_ID: Readonly<Record<string, ModuleId>> = Object.freeze({
   'open-interest': 'OI',
-  'etf-flows': 'ETF'
+  'etf-flows': 'ETF',
+  'funding-rate': 'FR'
 })
 
-const MODULE_ID_ALIASES: Readonly<Record<string, ModuleId>> = Object.freeze({ oi: 'OI', etf: 'ETF' })
+const MODULE_ID_ALIASES: Readonly<Record<string, ModuleId>> = Object.freeze({ oi: 'OI', etf: 'ETF', fr: 'FR' })
 
 const ASSET_ALIASES: Readonly<Record<string, ModuleSignalAsset>> = Object.freeze({
   btc: 'BTC',
@@ -71,7 +72,8 @@ export const notificationDedupeBuilders = Object.freeze({
    *   次数累加），跨窗口才开新行——窗口由 `conditionWindowMs` 判，不由键判。
    * - **交易日**：键里带交易日，一天一条天然成立（「一个交易日」是毫秒表达不了的）。
    *
-   * 键构造器里**不出现任何时间常量**：窗口数只有 `signalCooldown(cadence)` 一个来源。
+   * 键构造器里**不出现任何时间常量**：合并窗由产品事件声明处的 `conditionWindowMs` 给定
+   * （模块信号今天 2 小时，那个数写在它的消费者旁边），键只负责「这次发生」。
    *
    * **分析窗（24h / 7d）不进键**：键里带的是这次发生，不是分析范围；带窗会让每天都新开一条。
    */

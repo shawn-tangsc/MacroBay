@@ -45,6 +45,14 @@
 .mi-positioning-panel__value { color: var(--mi-dashboard-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .mi-positioning-panel__row[data-layout='level'] .mi-positioning-panel__value { font-size: 13px; }
 
+/* 数值＝外链（用户 2026-11-27）：数是链接、名字不是；箭头跟在数值右侧 4px。
+   基规则**必须**显式写 `text-decoration: none`——浏览器给 `a` 自带下划线，全仓没有元素级的 `a`
+   重置（国债卡漏过这一条，下划线就回来了）。悬停只让箭头变色：费率那格的颜色是「谁付费」这条
+   数据，数值本身不许跟着动，所以箭头取 muted，靠锚点的 `currentColor` 升到正文色。 */
+.mi-positioning-panel__entry { display: inline-flex; align-items: baseline; gap: 4px; color: var(--mi-dashboard-muted); text-decoration: none; white-space: nowrap; }
+.mi-positioning-panel__entry:hover { color: var(--mi-dashboard-text); }
+.mi-positioning-panel__entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+
 .mi-positioning-panel__state { justify-self: end; cursor: help; }
 .mi-positioning-panel__chart-wrap { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-width: 0; width: 100%; }
 /* 三态那一行：属于结构的一部分（落在图表上方），不是一整块居中提示。

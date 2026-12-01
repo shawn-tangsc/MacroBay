@@ -43,6 +43,7 @@ import {
   createDefaultAssistantSeed
 } from '../../ai/assistant-platform/seeds/defaultAssistantSeed'
 import { getPlatformFetch } from '../../network/platformFetch'
+import { installSocketTypeOfServiceGuard } from '../../network/socketTypeOfServiceGuard'
 import { createAgentPlatformRepositories } from '../../ai/agent-platform/repositories/createAgentPlatformRepositories'
 import { createAgentSqliteStoreWithOptions } from '../../ai/agent-platform/store/agentSqliteStore'
 import { createDefaultAgentPersistentState, mergeAgentStoreSeeds } from '../../ai/agent-platform/store/agentPersistentStore'
@@ -284,6 +285,9 @@ const {
   mainWindowHost,
   taskIpcScheduleValidationOptions
 } = platformCore
+// 出网守卫：模块加载期安装，早于 `app.whenReady()`，也早于任何 Node/undici 出网。
+// 启动顺序、来路与「只兜一个系统调用」的边界见 platform/network/socketTypeOfServiceGuard.ts。
+installSocketTypeOfServiceGuard({ log: appLog.log })
 async function refreshTaskStateAfterCommit(): Promise<void> {
   const state = await agentServices.state.getState()
   agentTaskSchedulerRuntimeService.syncFromState(state)

@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { drawerSlidePercent } from './analysisDrawerDrag'
 import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
+import type { SideLayerSlot } from './sideLayerOrder'
 
 /**
  * 窄档右缘那张抽屉（最新 AI 结论 + 重点舆情）：**只负责画**。
@@ -15,22 +16,32 @@ import type { MarketAnalysisDrawerTier } from './MarketAnalysisDashboardLayout'
  * - **位移语义在 `drawerSlidePercent`**：合上 = 100%（在右缘外）、跟手 = 宽 − 位移、开着 = 0。
  *   这里只把它变成一条 CSS，别自己算正负——2026-11-24 真机就是 `translateX(-offset)` 让抽屉
  *   跑到看板左半边、右边漏一条。
- * - 遮罩只负责变暗，**没有关闭动作**（抽屉压在它上面，点不到）；两档统一只有 X 与 Esc。
+ * - **两档都有遮罩**（用户 2026-11-27：所有侧边抽屉外面都要有遮罩）。并排档露出来的左半就是
+ *   遮罩，**点它关闭**；整幅档 `width: 100%` 且 z 更高，压在自己那块遮罩上，点了也点不到——
+ *   那条关闭路不存在，不是没接。X 与 Esc 两档照旧。
  * - 把手开着时 `inert`：焦点已经在关闭键上，别再 Tab 回一个被盖住的入口。
  * - **聊天框开着时把手整块不渲染**：它 z 比聊天框遮罩高、又竖直居中，聊天框没铺满时会在上沿
  *   露半截，成为第二个入口（2026-11-24 复核 A）。比降 z 干净。
  */
-export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragging, edge, gripRef, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
+export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, headerActions, dragging, edge, gripRef, layerSlot, newsHostRef, offset, onClose, onOpen, open, resolveText, settling, text, tier, width }: Readonly<{
   /** 底部聊天框开着：它是另一个面，把手这时不该在树上。 */
   chatSheetOpen: boolean
   /** 抽屉正文（两张卡由调用方构造）。 */
   children: ReactNode
+  /**
+   * 标题行右端的动作（关闭键左边）。
+   *
+   * 这里只放「进完整列表」那一颗：它原来自己占一整行，用户 2026-12-01 说不要那一行。
+   */
+  headerActions?: ReactNode
   closeRef: Ref<HTMLButtonElement>
   /** 正在跟手拖动：抽屉要看得见、且**不加过渡**。 */
   dragging: boolean
   /** 靠哪一边：只认 `MARKET_ANALYSIS_DRAWER.edge` 一处。 */
   edge: 'left' | 'right'
   gripRef: Ref<HTMLButtonElement>
+  /** 这一层在这屏里的槽位：后开的那层拿 `above`（槽位与数字都在样式表一处，见 `sideLayerOrder.ts`）。 */
+  layerSlot: SideLayerSlot
   newsHostRef: (node: HTMLDivElement | null) => void
   /** 跟手位移（px），0 = 合上。 */
   offset: number
@@ -52,18 +63,20 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
         聊天框开着时**整块不渲染**（见上面的第三条约束）：它露在聊天框上沿之上，是第二个入口。 */}
     {chatSheetOpen ? null : <button aria-label={text.openAnalysisDrawer} className="mi-agent-drawer__grip"
       data-edge={edge}
+      data-layer={layerSlot}
       inert={open || chatSheetOpen}
       onClick={onOpen}
       ref={gripRef}
       type="button"><i /></button>}
-    {/* 整幅档的遮罩：只负责变暗。**它没有关闭动作**——抽屉 `width:100%` 且 z 更高，
-        压在它上面，点它永远点不到；两档统一只有 X 与 Esc 两条关闭路。
-        并排档没有遮罩：看板要能读。 */}
-    {open && tier === 'full'
-      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim />
+    {/* 遮罩两档都有，`aria-hidden`：它只是「点外面关掉」的靶子，读屏没有可念的东西。
+        并排档点得到（左半露着）；整幅档点不到（抽屉 100% 压在上面），关闭仍是 X 与 Esc。 */}
+    {open
+      ? <div aria-hidden="true" className="mi-agent-drawer__scrim" data-analysis-drawer-scrim data-layer={layerSlot} onClick={onClose} />
       : null}
-    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full'}
-      className="mi-agent-drawer" data-edge={edge}
+    {/* `aria-modal` 只写整幅档：并排档的左侧图标栏没 `inert`、还点得动，写它就等于承诺「外面全不可达」。
+        并排档靠 `inert` 划界——被遮罩盖住的那一层不可达，就是它全部的边界（界面设计 2026-11-27）。 */}
+    <aside aria-labelledby="mi-analysis-drawer-title" aria-modal={tier === 'full' ? 'true' : undefined}
+      className="mi-agent-drawer" data-edge={edge} data-layer={layerSlot}
       data-open={open}
       data-drag={dragging || settling ? 'true' : undefined}
       data-settling={settling ? 'true' : undefined}
@@ -74,6 +87,7 @@ export function AnalysisDrawerSurface({ chatSheetOpen, children, closeRef, dragg
       style={{ transform: `translateX(${drawerSlidePercent({ offset, width, edge, open })}%)` }}>
       <header className="mi-agent-drawer__head">
         <h2 id="mi-analysis-drawer-title">{text.analysisDrawerTitle}</h2>
+        {headerActions === undefined ? null : <div className="mi-agent-drawer__head-actions">{headerActions}</div>}
         <IconButton ariaLabelKey="pages.intelligence.portal.calendarCard.closeAgent" icon={X} onSelect={onClose} ref={closeRef} resolveText={resolveText} size="md" />
       </header>
       <div className="mi-agent-drawer__body">

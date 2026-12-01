@@ -15,13 +15,18 @@ import {
  * 哪怕它只差 1 秒。这不是「补发开关」，是同一个判断的自然结果。
  */
 
-/** 扫描只需要这四样；多一样就说明有人在拿提醒做别的事。 */
+/** 扫描只需要这五样；多一样就说明有人在拿提醒做别的事。 */
 export type CalendarReminderEvent = Readonly<{
   eventKey: string
   title: string
   scheduledAt?: string
   /** 源给的重要性；**源没说就没有这个字段**（不拿某一档顶上去）。 */
   importance?: CalendarReminderImportance
+  /**
+   * 这个时刻是「开始」还是「结算」（R46 §8）。**必填**：提醒的句子是「N 分钟后开始」，
+   * 结算时刻套上去就是一句错话；缺省成 `start` 会让新来源默认被念错。
+   */
+  instantKind: 'start' | 'settle'
 }>
 
 export type CalendarReminderCandidate = Readonly<{
@@ -41,6 +46,8 @@ export type CalendarReminderSkipReason =
   | 'already-started'
   | 'outside-window'
   | 'importance-not-selected'
+  // 结算时刻（期权到期一类）：它不是「开始」，提醒句套上去就是错话（R46 §8）。
+  | 'settlement-instant'
   // 设置文件读不出来：这一轮不判「开/关」，也不假装读者把它关了。
   | 'settings-unreadable'
 
@@ -78,6 +85,11 @@ export function selectCalendarReminderCandidates(input: Readonly<{
   }
 
   for (const event of input.events) {
+    // **先判「这是不是开始」再判档位与窗口**：结算时刻不是提醒的对象，与读者的勾选无关。
+    if (event.instantKind === 'settle') {
+      skip('settlement-instant')
+      continue
+    }
     if (event.scheduledAt === undefined || event.scheduledAt.trim() === '') {
       // 没有时刻就**不猜**：只记一条「跳过了」，不拿日期当时刻。
       skip('missing-schedule')

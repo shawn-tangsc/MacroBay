@@ -9,9 +9,10 @@ import {
   type ZeroXRouterCalendarAutomaticRefresh
 } from '../intelligence/macro-calendar/0xrouter-calendar/zeroXRouterCalendarScheduler'
 import {
-  backfillStandardRowsFromObservations,
+  backfillStandardRowsFromObservations, readObservationWatermark,
   type StandardBackfillProviderId
 } from '../intelligence/macro-calendar/marketCalendarStandardBackfill'
+import { scheduleLandedReleaseAnalysis } from '../intelligence/macro-calendar/marketCalendarReleaseAnalysisScheduling'
 
 /**
  * 0xrouter 三路日历的**调度接线**（2026-11-16）。
@@ -37,6 +38,13 @@ export type ZeroXRouterCalendarSchedule = Readonly<{
 export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'setSchedule' | 'removeSchedule' | 'enqueueDefinition'>
   database: DatabaseSync
+  /**
+   * 分析库的连接（`market-analysis.sqlite`）：发布分析的待跑表住那里。
+   *
+   * 与扫描方必须是同一个句柄——日历库与分析库不是同一个文件，拿错一个会各建一张空表，
+   * 写进去的行扫描方永远读不到，而且谁都不报错。
+   */
+  analysisDatabase: DatabaseSync
   /** 三路的批量采集入口（`marketCalendar.refreshAutomatic`）。 */
   refreshAutomatic: ZeroXRouterCalendarAutomaticRefresh['refreshAutomatic']
   /** 0xrouter 的就绪判定（开关 + 凭据），与采集链共用同一个读数口。 */
@@ -50,7 +58,11 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
   observationProviderId?: StandardBackfillProviderId
   /** 写入层：成功/失败都记一笔（用户 2026-11-19）。 */
   writeLayer?: Pick<CalendarStandardWriteLayer, 'recordAttempt'>
+  /** 时钟；只用来推「今天」（待跑表按发布日收窄范围）。用例注入，生产不传。 */
+  now?: () => Date
 }>): ZeroXRouterCalendarSchedule {
+  /** 上一次**成功**转完时观测表的水位线（进程内；重启后的第一次全量跑一次，用来补停机期间的变化）。 */
+  let lastBackfillWatermark: string | undefined
   const scheduler = createZeroXRouterCalendarScheduler({
     jobRuntime: input.jobRuntime,
     readReadiness: input.readReadiness,
@@ -59,11 +71,29 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
     onRefreshCompleted: (items) => {
       // 全都不成功就不转：没写进观测表的一批，转了也只会把旧行原样再写一遍。
       if (!items.some((item) => item.state === 'succeeded')) return
-      // 只转「这一次采集真的落了行」的那一条，其余按批函数自己的幂等重扫。
+      const providerId = input.observationProviderId ?? '0xrouter'
+      /**
+       * **水位线**（Chief 2026-11-29）：采集每 5 秒回调一次，而回填是从观测表重新规划整表。
+       * 没有这条，每一轮都把近 3900 行原样重写（真库 790 轮 × ≈3890 行，首帧被拖到 3.9 分钟）。
+       *
+       * 判据是这家源在观测表里的 `max(last_seen_at)`：与上次成功转完时相同 → 没有新观测，
+       * 整轮跳过（**不是**「没有数据」，日志里写清是「没有新的」）。第一次（进程内没有水位线）
+       * 照旧全量跑一次；失败不推进水位线，下一轮会重试同一批。
+       */
+      const watermark = readObservationWatermark(input.database, providerId)
+      if (watermark !== undefined && watermark === lastBackfillWatermark) {
+        input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows-skipped',
+          { providerId, watermark, reason: 'no-new-observations' })
+        scheduleReleaseAnalysisDues()
+        return
+      }
       const report = backfillStandardRowsFromObservations(input.database,
-        { providerId: input.observationProviderId ?? '0xrouter',
+        { providerId,
+          ...(lastBackfillWatermark === undefined ? {} : { sinceLastSeenAt: lastBackfillWatermark }),
           ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer }),
           log: (level, event, fields) => { input.log?.(level, event, fields) } })
+      if (watermark !== undefined) lastBackfillWatermark = watermark
+      scheduleReleaseAnalysisDues()
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
         skippedExisting: report.skippedExisting, unmappedMissingCountry: report.unmappedMissingCountry,
@@ -74,6 +104,27 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
       })
     }
   })
+  /**
+   * 发布落地之后把「这个发布日刚落地的那几场发布」写进待跑表（写入口这一半；扫描在另一线）。
+   *
+   * 只能挂在这里：分析要在发布后 15 分钟才开跑，所以发布那一刻要做的事只是**落下待跑行**。
+   * 失败不拖累日历 tick：转标准行已经成功了，这一行漏掉等于「这场没触发」，所以留日志、不抛。
+   */
+  function scheduleReleaseAnalysisDues(): void {
+    try {
+      // 两个句柄各管一件事：发布读数从日历库读，待跑行写进分析库（扫描方读的就是后者）。
+      const report = scheduleLandedReleaseAnalysis(input.database, {
+        analysisDatabase: input.analysisDatabase,
+        today: (input.now?.() ?? new Date()).toISOString().slice(0, 10)
+      })
+      if (report.scanned > 0) input.log?.('info', 'macro-calendar.release-analysis-due', { ...report })
+    } catch (error) {
+      input.log?.('warn', 'macro-calendar.release-analysis-due-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
   const schedule: ZeroXRouterCalendarSchedule = Object.freeze({
     async initialize(): Promise<void> {
       try {

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
-import { dashboardCapitalConditionsPresentationPolicy } from './capitalConditionsModel'
+import { dashboardCapitalConditionsPresentationPolicy } from './capitalConditionsPresentation'
 import { flowAccessibleName, type FlowAccessibleText } from './capitalFlowAccessibleName'
 import { formatFlowUsd } from './capitalFlowFormat'
 import { pickFlowLabelIndexes, placeFlowLabels, type FlowLabelAnchor, type FlowLabelBox } from './capitalFlowLabels'
@@ -13,9 +13,12 @@ type ChartText = FlowAccessibleText & {
   etfFlow: string
   chartWindow: string
   fundsColumn: string
-  fundsScope: string
   btc: string
   eth: string
+  /** 「盘中·未定稿」：只挂在今天那根柱子的提示与图例上，不参与任何计算。 */
+  liveMark: string
+  /** 刻度上那个短词（`11-28 盘中`）：让今天的柱子自己认领。 */
+  liveShort: string
 }
 
 type HoveredFlow = { row: FlowChartRow; x: number; y: number; tooltipLeft: number; tooltipTop: number }
@@ -106,14 +109,14 @@ export function CapitalFlowChart({ rows, text }: Readonly<{ rows: readonly FlowC
             const value = row[series]
             return value !== undefined && value >= 0
           }).map((series) =>
-            <Bar key={series} dayIndex={index} series={series} value={row[series] as number} maximumMagnitude={maximumMagnitude} />)}
+            <Bar key={series} dayIndex={index} series={series} value={row[series] as number} maximumMagnitude={maximumMagnitude} live={row.live === true && series === 'funds'} />)}
         </div>
         <div className="mi-capital-conditions__chart-half" data-flow-half="outflow">
           {dashboardCapitalConditionsPresentationPolicy.flowChart.series.filter((series) => {
             const value = row[series]
             return value !== undefined && value < 0
           }).map((series) =>
-            <Bar key={series} dayIndex={index} series={series} value={row[series] as number} maximumMagnitude={maximumMagnitude} />)}
+            <Bar key={series} dayIndex={index} series={series} value={row[series] as number} maximumMagnitude={maximumMagnitude} live={row.live === true && series === 'funds'} />)}
         </div>
       </div>)}
       <div className="mi-capital-conditions__chart-labels">
@@ -124,34 +127,46 @@ export function CapitalFlowChart({ rows, text }: Readonly<{ rows: readonly FlowC
           return <span className="mi-capital-conditions__chart-label" data-flow-label={index} data-flow-direction={direction} key={`label-${index}`}
             ref={(node) => { labelRefs.current[index] = node }}
             style={{ left: box?.left ?? 0, top: box?.top ?? 0, visibility: box ? 'visible' : 'hidden' }}
-            role="img" aria-label={flowAccessibleName(text, value, direction, text.fundsScope)}>
+            role="img" aria-label={flowAccessibleName(text, value, direction)}>
             {formatFlowUsd(value)}
           </span>
         })}
       </div>
       {hoveredFlow ? <div className="mi-capital-conditions__chart-tooltip" data-flow-tooltip style={{ left: hoveredFlow.tooltipLeft, top: hoveredFlow.tooltipTop }}>
-        <strong>{hoveredFlow.row.tradingDate}</strong>
+        <strong>{hoveredFlow.row.tradingDate}
+          {hoveredFlow.row.live ? <em className="mi-capital-conditions__chart-live-mark">{text.liveMark}</em> : null}
+        </strong>
         <span><i data-series="funds" />{text.fundsColumn}<b>{hoveredFlow.row.funds === undefined ? '—' : formatFlowUsd(hoveredFlow.row.funds)}</b></span>
         <span><i data-series="btc" />{text.btc}<b>{hoveredFlow.row.btc === undefined ? '—' : formatFlowUsd(hoveredFlow.row.btc)}</b></span>
         <span><i data-series="eth" />{text.eth}<b>{hoveredFlow.row.eth === undefined ? '—' : formatFlowUsd(hoveredFlow.row.eth)}</b></span>
       </div> : null}
     </div>
     <div className="mi-capital-conditions__chart-ticks" aria-hidden="true">
-      {tickIndexes.map((index) => <span key={rows[index]?.tradingDate}>{shortFlowDate(rows[index]?.tradingDate ?? '')}</span>)}
+      {tickIndexes.map((index) => {
+        const row = rows[index]
+        return <span key={row?.tradingDate}>{shortFlowDate(row?.tradingDate ?? '')}
+          {/* 最后一个刻度若是盘中那一根，写「盘点」在日期后面——不靠空心去猜。 */}
+          {row?.live ? ` ${text.liveShort}` : null}
+        </span>
+      })}
     </div>
+    {/* 用户 2026-11-26 把图下那两行口径说明整块删掉了：图例已写「稳定币净流入」，范围句是重复话。 */}
   </>
 }
 
-function Bar({ series, value, maximumMagnitude, dayIndex }: {
+function Bar({ series, value, maximumMagnitude, dayIndex, live }: {
   series: string
   value: number
   maximumMagnitude: number
   dayIndex: number
+  /** 今天这根是盘中读数（未定稿）：换样式，别和定稿日读成同一性质。 */
+  live: boolean
 }): React.ReactElement {
   const magnitudePercent = value === 0 ? 0 : maximumMagnitude > 0
     ? Math.max(dashboardCapitalConditionsPresentationPolicy.flowChart.minimumVisibleMagnitudePercent, Math.min(dashboardCapitalConditionsPresentationPolicy.flowChart.maximumMagnitudePercent, Math.abs(value) / maximumMagnitude * dashboardCapitalConditionsPresentationPolicy.flowChart.maximumMagnitudePercent))
     : 0
   return <i data-series={series} data-flow={directionOf(value)} data-flow-bar={series === 'funds' ? dayIndex : undefined}
+    data-flow-live={live ? 'true' : undefined}
     style={{ '--mi-flow-height': `${magnitudePercent}%` } as React.CSSProperties} />
 }
 

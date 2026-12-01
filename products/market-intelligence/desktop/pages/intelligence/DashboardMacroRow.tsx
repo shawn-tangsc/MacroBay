@@ -21,7 +21,7 @@ type DashboardText = Readonly<{ policyPath: typeof productText['zh-CN' | 'en-US'
  */
 export function DashboardMacroRow({
   locale, text, now, events, facts, reading, policyUnavailable, reloadPolicy,
-  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, pending = false
+  probability, fed, onConfigureSources, onManageSource, onOpenDrawer, resolveKey, pending = false, readCalendarMonth
 }: Readonly<{
   locale: 'zh-CN' | 'en-US'
   text: DashboardText
@@ -40,6 +40,8 @@ export function DashboardMacroRow({
   resolveKey: (key: string) => string
   /** 第一次读数还没回来：两块都先不画结论，也不说「读不到」。 */
   pending?: boolean
+  /** 页面已有的月读口：时钟卡拿它读近 30 天的仓位变化期（不新开客户端）。 */
+  readCalendarMonth?: Parameters<typeof ClockCardSlot>[0]['readCalendarMonth']
 }>): React.ReactElement {
   const nowIso = now().toISOString()
   const today = calendarDisplayDate(nowIso, useShellTimeZone())
@@ -59,7 +61,8 @@ export function DashboardMacroRow({
       onConfigureSources={onConfigureSources}
       onManageSource={onManageSource}
       onOpenDrawer={onOpenDrawer}
-      resolveKey={resolveKey} />
+      resolveKey={resolveKey}
+      {...(readCalendarMonth === undefined ? {} : { readCalendarMonth })} />
     <ExpectationPanel
       pending={pending}
       /* 与钟表卡同高：高度只有 `clockCardGeometry` 一处来源，这一格不再自带默认高度。 */

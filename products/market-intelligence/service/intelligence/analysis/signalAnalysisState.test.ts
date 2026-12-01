@@ -71,6 +71,24 @@ describe('signal analysis state', () => {
     expect(states['h-none']).toMatchObject({ analysisState: 'not-triggered' })
   })
 
+  it('gives every leg of one batch the same state through the row’s member keys', () => {
+    // 一次运行只写一行账本（主信号那一条）。同批其余腿靠行上记录的成员键找到它；没有这一步，
+    // 牌子上就是「一条 published、两条 not-triggered」，而三条腿明明一起跑了。
+    const states = projectSignalAnalysisStates({
+      signals: [
+        { changeHash: 'leg-main', severity: 'high' },
+        { changeHash: 'leg-second', severity: 'medium' },
+        { changeHash: 'leg-third', severity: 'medium' }
+      ],
+      rows: [{
+        changeHash: 'leg-main', memberKeys: ['leg-main', 'leg-second', 'leg-third'],
+        decision: 'queued', reasonCode: 'signal-high-triggered', analysisRunId: 'run-1'
+      }],
+      runs: { 'run-1': { status: 'succeeded', failureCode: null } }
+    })
+    for (const key of ['leg-main', 'leg-second', 'leg-third']) expect(states[key]).toMatchObject({ analysisState: 'published' })
+  })
+
   it('answers the reader’s own switch without reading it out of the ledger', () => {
     // 账本整段清空时，读者关掉的那一项仍然必须是「关掉了」，不能因为查不到行就变假。
     expect(projectSignalAnalysisState({ severity: 'high', row: undefined, run: undefined, analysisOffByReader: true }))
@@ -82,5 +100,48 @@ describe('signal analysis state', () => {
     // 也删掉那句文案——不留占位，不写「将来可能有用」。
     expect(Object.keys(projectSignalAnalysisState({ severity: 'high', row: undefined, run: undefined })))
       .toEqual(['analysisOffByReader', 'analysisState'])
+  })
+})
+
+/**
+ * 读不到不是「没有」。`unavailable` 的信号今天落在 `not-triggered`，读者看到「还没触发」会等一件
+ * 永远不会来的事——而事实是这次读数没拿到。
+ */
+describe('a signal whose reading could not be obtained', () => {
+  const unavailable = signalAnalysisStatePolicy.readinessUnavailableReason
+
+  it('says the reading is unavailable instead of “not triggered yet”', () => {
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined, readiness: 'unavailable' }))
+      .toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+    // 低档 + 读不到也是「读不到」：不够格与拿不到是两件事，给读者的动作也不同。
+    expect(projectSignalAnalysisState({ severity: 'low', row: undefined, run: undefined, readiness: 'unavailable' }))
+      .toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+  })
+
+  it('keeps a readable signal that did not reach the threshold at not-triggered', () => {
+    // 反向守卫：有信号、读得到、没到线，就是「还没轮到」；把它画成读不到是另一种假话。
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined, readiness: 'available' }))
+      .toMatchObject({ analysisState: 'not-triggered' })
+    expect(projectSignalAnalysisState({ severity: 'medium', row: undefined, run: undefined }))
+      .toMatchObject({ analysisState: 'not-triggered' })
+  })
+
+  it('gives every leg of a screenful the same sentence, from one constant', () => {
+    // OI 与市场状态五条腿共用同一个词：不许按模块各造一句。
+    const states = projectSignalAnalysisStates({
+      signals: [
+        { changeHash: 'oi-btc', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-index', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-btc', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-eth', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-dxy', severity: 'medium', readiness: 'unavailable' },
+        { changeHash: 'ms-gold', severity: 'medium', readiness: 'unavailable' }
+      ],
+      rows: [],
+      runs: {}
+    })
+    for (const key of Object.keys(states)) {
+      expect(states[key]).toMatchObject({ analysisState: 'skipped', analysisReason: unavailable })
+    }
   })
 })

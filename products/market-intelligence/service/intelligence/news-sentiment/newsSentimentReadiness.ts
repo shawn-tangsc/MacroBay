@@ -47,6 +47,7 @@ export function summarizeNewsSentimentReadiness(
     neverRanCount: neverRan.length,
     failedSourceIds: failed.map((row) => row.sourceId),
     neverRanSourceIds: neverRan.map((row) => row.sourceId),
+    enabledSourceIds: enabled.map((row) => row.sourceId),
     ...(lastSuccessAt ? { lastSuccessAt } : {}),
     ...(maxCollectionIntervalMs ? { maxCollectionIntervalMs } : {})
   }

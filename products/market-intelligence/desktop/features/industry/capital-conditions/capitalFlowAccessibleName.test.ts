@@ -8,7 +8,6 @@ const text: FlowAccessibleText = {
   a11yAmountMillion: '{value} million US dollars',
   a11yNoFlow: '没有净流入',
   a11yLabel: '{direction} {amount}',
-  a11yCell: '{amount}，{scope}',
   flowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' }
 }
 
@@ -17,7 +16,6 @@ const english: FlowAccessibleText = {
   a11yAmountMillion: '{value} million US dollars',
   a11yNoFlow: 'No net inflow',
   a11yLabel: '{direction} {amount}',
-  a11yCell: '{amount}, {scope}',
   flowDirections: { inflow: 'Net inflow', outflow: 'Net outflow', zero: 'Flat' }
 }
 
@@ -45,25 +43,19 @@ describe('flowAccessibleAmount', () => {
 })
 
 describe('flowAccessibleName', () => {
-  it('names direction, amount and scope', () => {
-    expect(flowAccessibleName(text, 402_600_000, 'inflow', '全部美元稳定币'))
-      .toBe('净流入 4.026 亿美元，全部美元稳定币')
-    expect(flowAccessibleName(text, -318_400_000, 'outflow', '全部美元稳定币'))
-      .toBe('净流出 3.184 亿美元，全部美元稳定币')
+  it('names direction and amount, and no longer repeats the scope', () => {
+    // 用户 2026-11-26 把范围那半句一起否掉了（「这个就不是废话了？还不删？」）：
+    // 列头和卡片标题已经说了是哪一条线，读屏不必再听一遍。
+    expect(flowAccessibleName(text, 402_600_000, 'inflow')).toBe('净流入 4.026 亿美元')
+    expect(flowAccessibleName(text, -318_400_000, 'outflow')).toBe('净流出 3.184 亿美元')
+    expect(flowAccessibleName(text, 402_600_000, 'inflow')).not.toContain('稳定币')
   })
 
   it('does not say the direction twice on a flat row', () => {
-    expect(flowAccessibleName(text, 0, 'zero', '全部美元稳定币')).toBe('没有净流入，全部美元稳定币')
+    expect(flowAccessibleName(text, 0, 'zero')).toBe('没有净流入')
   })
 
   it('keeps the sign out of the spoken amount and puts it in the direction instead', () => {
-    expect(flowAccessibleName(text, -1_000_000, 'outflow', '全部美元稳定币'))
-      .not.toContain('-')
-  })
-
-  it('leaves a missing template parameter visible instead of swallowing it', () => {
-    const incomplete = { ...text, a11yCell: '{amount}，{missing}' }
-    expect(flowAccessibleName(incomplete, 1_000_000, 'inflow', '全部美元稳定币'))
-      .toContain('{missing}')
+    expect(flowAccessibleName(text, -1_000_000, 'outflow')).not.toContain('-')
   })
 })

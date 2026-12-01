@@ -11,6 +11,7 @@ import type {
 import { briefingCadencePolicy } from '../../../contracts/dailyBriefing'
 import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import { buildMarketPulseRows } from '../../../contracts/marketPulse'
+import { percentileSeries, withPercentile } from './dailyBriefingRowPercentiles'
 import {
   baselineVisibility,
   briefingDataMaterialityPolicy,
@@ -22,6 +23,7 @@ import {
 import type { DailyBriefingFactPacket } from './dailyBriefingFactPacket'
 import { briefingAmplitude, briefingPriceCurve } from './dailyBriefingSeries'
 import { previousUsEquityTradingDay, tradingSessionsBehind } from '../macro-calendar/tradingDayCalendar'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 
 const gap: FactImportance = Object.freeze({ tier: 'must', source: 'rule', reasonCode: 'gap' })
 const context: FactImportance = Object.freeze({ tier: 'support', source: 'rule', reasonCode: 'context' })
@@ -48,6 +50,7 @@ export const rowCadence: Readonly<Record<BriefingMarketRow['id'] | BriefingPulse
   gold: 'trading-day',
   us10y: 'trading-day',
   'us10y-real': 'trading-day',
+  breakeven: 'trading-day',
   'fear-greed': 'publication-day',
   'funding-btc': '24h',
   'funding-eth': '24h',
@@ -80,11 +83,16 @@ export function buildBriefingReadingRows(
     funding: packet.readings.funding,
     capital: packet.readings.capital
   })
-  const mapped = pulses.map((row) => toPulseRow(row, packet.readings.capital, packet.asOf, previousFearGreed))
+  const closures = packet.tradingDayClosures
+  const mapped = pulses.map((row) => toPulseRow(row, packet.readings.capital, packet.asOf, previousFearGreed, closures))
   const fearGreed = mapped.find((row) => row.id === 'fear-greed') ?? null
+  // 近 20 个采样日的分位（用户 2026-11-30，形态 B）：序列由各读口给（资金费率/OI 是 `includeDailyCloses`
+  // 那次读带来的 UTC 日收盘，利率是本来就是每个交易日一根收盘的窗口）；分位只调 `dayClosePercentile`
+  // 那一个实现，简报侧不做「日聚合」——聚合在源读口，这里只挑最近 20 个采样日。
+  const series = percentileSeries(packet)
   return Object.freeze({
-    market: Object.freeze(buildMarketRows(packet)),
-    funds: Object.freeze(mapped.filter((row) => row.id !== 'fear-greed')),
+    market: Object.freeze(buildMarketRows(packet, closures).map((row) => withPercentile(row, series))),
+    funds: Object.freeze(mapped.filter((row) => row.id !== 'fear-greed').map((row) => withPercentile(row, series))),
     fearGreed
   })
 }
@@ -102,12 +110,13 @@ function toPulseRow(
   row: ReturnType<typeof buildMarketPulseRows>[number],
   capital: CapitalConditionsSnapshotResult,
   asOf: string,
-  previousFearGreed: FearGreedBaseline | undefined
+  previousFearGreed: FearGreedBaseline | undefined,
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingPulseRow {
   const cadence = rowCadence[row.id]
   // A reading outside its expected observation window is a gap: the reader must see that the
   // number is old. A weekend or a market holiday is not outside that window.
-  const state = readingRowState(cadence, row, asOf)
+  const state = readingRowState(cadence, row, asOf, closures)
   const isGap = state !== 'available'
   const materiality = isGap ? materialVerdict('gap') : pulseRowMateriality(row.id, row)
   const baseline = cadence === 'publication-day' ? previousFearGreed : undefined
@@ -148,10 +157,11 @@ function toPulseRow(
 function readingRowState(
   cadence: BriefingRowCadence,
   row: ReturnType<typeof buildMarketPulseRows>[number],
-  asOf: string
+  asOf: string,
+  closures: UsEquityTradingDayClosures | undefined
 ): DailyBriefingReadingState {
   if (row.state !== 'stale' || cadence !== 'trading-day' || !row.observedAt) return row.state
-  const behind = tradingSessionsBehind(row.observedAt, asOf)
+  const behind = tradingSessionsBehind(row.observedAt, asOf, closures)
   if (behind === undefined) return row.state
   return behind <= briefingCadencePolicy.tradingDayMaxMissingSessions ? 'available' : row.state
 }
@@ -189,17 +199,21 @@ function publicationChange(
 function stablecoinAuxiliaryChanges(capital: CapitalConditionsSnapshotResult): readonly BriefingRowChange[] {
   if (capital.state !== 'available') return []
   const core = capital.coreStablecoins
+  // 窗口不足时那个字段**缺席**：不出这一行，不拿别的数顶上（用户 2026-11-26 的退让口径）。
   const candidates: readonly BriefingRowChange[] = [
-    { value: core.change1dUsd, unit: 'usd', window: '1d' },
-    { value: core.change7dPercent, unit: 'percent', window: '7d' },
-    { value: core.change30dPercent, unit: 'percent', window: '30d' }
+    ...(core.change1dUsd === undefined ? [] : [{ value: core.change1dUsd, unit: 'usd' as const, window: '1d' as const }]),
+    ...(core.change7dPercent === undefined ? [] : [{ value: core.change7dPercent, unit: 'percent' as const, window: '7d' as const }]),
+    ...(core.change30dPercent === undefined ? [] : [{ value: core.change30dPercent, unit: 'percent' as const, window: '30d' as const }])
   ]
   return candidates
     .filter((change) => Number.isFinite(change.value) && change.value !== 0)
     .map((change) => Object.freeze({ ...change, value: normalize(change.value) }))
 }
 
-function buildMarketRows(packet: DailyBriefingFactPacket): readonly BriefingMarketRow[] {
+function buildMarketRows(
+  packet: DailyBriefingFactPacket,
+  closures: UsEquityTradingDayClosures | undefined
+): readonly BriefingMarketRow[] {
   const cross = packet.market.crossAsset
   const macro = packet.market.macroMarket
   const rates = packet.market.macroRates
@@ -215,6 +229,17 @@ function buildMarketRows(packet: DailyBriefingFactPacket): readonly BriefingMark
   const realTenYear = rates?.state === 'available' || rates?.state === 'empty'
     ? rates.readings.find((reading) => reading.metricKey === 'US_REAL_YIELD_10Y')
     : undefined
+  // 分解的另一半（用户 2026-11-28）：实际 10Y 与通胀补偿成对，缺一个两个都不出——只印半个分解，
+  // 读者会以为那是独立读数。
+  const breakeven = rates?.state === 'available' || rates?.state === 'empty'
+    ? rates.readings.find((reading) => reading.metricKey === 'US_10Y_BREAKEVEN_INFLATION')
+    : undefined
+  // 期限利差取**契约自己的价差序列**，不在这里减两个数：同一个差值现在有三处会算（分析事实、
+  // 卡片、简报），各减一次就会各说一个数。
+  const termSpread = rates?.state === 'available' || rates?.state === 'empty'
+    ? (rates.spreads ?? []).find((spread) => spread.key === 'us10y-minus-us2y')
+    : undefined
+  const decompositionPaired = realTenYear !== undefined && breakeven !== undefined
   // Only the two cards that draw a curve get one; the index row has no plot beside it, and a stored
   // series nobody draws reads as a promise the layout never keeps. The amplitude is asked for on the
   // three readings that have continuous bars — BTC, ETH and the Nasdaq row — and on nothing else.
@@ -239,11 +264,40 @@ function buildMarketRows(packet: DailyBriefingFactPacket): readonly BriefingMark
     crossRow('btc', 'dailyBriefing.row.btc', cross, packet.asOf, { must: true, code: 'largest-move' }, drawing('btc')),
     crossRow('eth', 'dailyBriefing.row.eth', cross, packet.asOf, { must: true, code: 'largest-move' }, drawing('eth')),
     crossRow('index', 'dailyBriefing.row.index', cross, packet.asOf, { must: false, code: 'index-move' }, drawing('index')),
-    macroRow('dxy', dxy?.synthetic ? 'dailyBriefing.row.dxySynthetic' : 'dailyBriefing.row.dxy', dxy, packet.asOf, 'fx-move'),
-    macroRow('gold', 'dailyBriefing.row.gold', gold, packet.asOf, 'gold-move'),
-    ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move'),
-    ratesRow('us10y-real', 'dailyBriefing.row.us10yReal', realTenYear, packet.asOf, 'yield-move')
+    macroRow('dxy', dxy?.synthetic ? 'dailyBriefing.row.dxySynthetic' : 'dailyBriefing.row.dxy', dxy, packet.asOf, 'fx-move', closures),
+    macroRow('gold', 'dailyBriefing.row.gold', gold, packet.asOf, 'gold-move', closures),
+    withTenYearSpread(
+      ratesRow('us10y', 'dailyBriefing.row.us10y', tenYear, packet.asOf, 'yield-move', closures),
+      tenYear, termSpread),
+    ...(decompositionPaired
+      ? [
+          ratesRow('us10y-real', 'dailyBriefing.row.us10yReal', realTenYear, packet.asOf, 'yield-move', closures),
+          ratesRow('breakeven', 'dailyBriefing.row.breakeven', breakeven, packet.asOf, 'yield-move', closures)
+        ]
+      : [])
   ]
+}
+
+/**
+ * 给 10Y 那一格挂上期限利差——**只有那一格真的印出一个数时才挂**。
+ *
+ * 「较 2Y +121bp」里那个「较」的主语是 10Y 那一格的值。值不可读（`unavailable`，含源缺席）时
+ * 还挂着利差，读者会读到一个凭空的比例：没有 4.92%，只有「较 2Y +121bp」。所以判据是
+ * 「这一行有可读值且不是陈旧值」——陈旧值的观测日和利差不是同一天，并排会被读者当成同一刻。
+ *
+ * 另外两条：价差必须与 10Y **同一观测日**（并排的数要能互减）；数值直接取利率契约的价差序列，
+ * 不在这里减两个数。
+ */
+function withTenYearSpread(
+  row: BriefingMarketRow,
+  tenYear: { period: string } | undefined,
+  termSpread: { actual: number; period: string } | undefined
+): BriefingMarketRow {
+  if (row.state !== 'available' || row.value === null) return row
+  if (termSpread === undefined || tenYear === undefined || termSpread.period !== tenYear.period) return row
+  // 契约的价差是**百分点**（0.24 就是 24bp，精度 0.01bp），这一格印的是 bp：×100 再取整。
+  // 以前直接 `Math.round(actual)`，0.24 变成 0——11-28 起每一期都印「较 2Y 0bp」。
+  return Object.freeze({ ...row, spreadTo2yBp: normalize(Math.round(termSpread.actual * 100)) })
 }
 
 function crossRow(
@@ -323,13 +377,14 @@ function macroRow(
   labelKey: string,
   reading: { level: number; atMs: number; returns?: Readonly<Partial<Record<string, number>>> } | undefined,
   asOf: string,
-  code: BriefingMateriality['reasonCode']
+  code: BriefingMateriality['reasonCode'],
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingMarketRow {
   if (!reading || !Number.isFinite(reading.level)) {
     return gapRow(id, labelKey, 'query-failed', 'unavailable', null, 'trading-day', null)
   }
   const observedAt = new Date(reading.atMs).toISOString()
-  const stale = tradingRowIsStale(observedAt, asOf)
+  const stale = tradingRowIsStale(observedAt, asOf, closures)
   const value = reading.returns?.['24h']
   if (stale) {
     return {
@@ -373,18 +428,21 @@ function macroRow(
  * close cannot say.
  */
 function ratesRow(
-  id: 'us10y' | 'us10y-real',
+  id: 'us10y' | 'us10y-real' | 'breakeven',
   labelKey: string,
   reading: { actual: number; previous?: number; period: string } | undefined,
   asOf: string,
-  code: BriefingMateriality['reasonCode']
+  code: BriefingMateriality['reasonCode'],
+  closures: UsEquityTradingDayClosures | undefined
 ): BriefingMarketRow {
   if (!reading || !Number.isFinite(reading.actual)) {
     return gapRow(id, labelKey, 'query-failed', 'unavailable', null, 'trading-day', null)
   }
   const observedAt = `${reading.period}T00:00:00.000Z`
-  if (tradingRowIsStale(observedAt, asOf)) {
-    return { ...gapRow(id, labelKey, 'stale-fallback', 'stale', { number: normalize(reading.actual), format: 'yield' }, 'trading-day', observedAt), valueBasis: 'published' as const }
+  // 通胀补偿是百分点、不是利率：三个单位各印各的，读者才不会把分解项当成第三个收益率。
+  const valueFormat = id === 'breakeven' ? 'pp' as const : 'yield' as const
+  if (tradingRowIsStale(observedAt, asOf, closures)) {
+    return { ...gapRow(id, labelKey, 'stale-fallback', 'stale', { number: normalize(reading.actual), format: valueFormat }, 'trading-day', observedAt), valueBasis: 'published' as const }
   }
   const changeBp = reading.previous === undefined
     ? undefined
@@ -396,7 +454,7 @@ function ratesRow(
   return Object.freeze({
     id, labelKey, importance: context, materiality, ...baselineVisibility(true),
     state: 'available' as const,
-    value: Object.freeze({ number: normalize(reading.actual), format: 'yield' as const }),
+    value: Object.freeze({ number: normalize(reading.actual), format: valueFormat }),
     change: changeBp === undefined
       ? null
       : Object.freeze({ value: changeBp, unit: 'bp' as const, window: 'trading-day' as const }),
@@ -415,8 +473,12 @@ function ratesRow(
  * not make a close stale. An unreadable instant falls back to the wall clock so a corrupt timestamp
  * still fails closed.
  */
-function tradingRowIsStale(observedAt: string, asOf: string): boolean {
-  const behind = tradingSessionsBehind(observedAt, asOf)
+function tradingRowIsStale(
+  observedAt: string,
+  asOf: string,
+  closures: UsEquityTradingDayClosures | undefined
+): boolean {
+  const behind = tradingSessionsBehind(observedAt, asOf, closures)
   return behind === undefined
     ? age(asOf, observedAt) > marketStaleAfterMs
     : behind > briefingCadencePolicy.tradingDayMaxMissingSessions

@@ -455,7 +455,7 @@ describe('ETF current-state refresh service', () => {
         resolveFactSource: resolvedSource,
       isEnabled: async () => true,
       hasCredential: async () => true,
-      requestWindow: async () => ({ state: 'available' as const, btc: outflowRows('BTC'), eth: outflowRows('ETH', [1, 2, 3, 4, 5]) }),
+      requestWindow: async () => ({ state: 'available' as const, btc: outflowRows('BTC'), eth: outflowRows('ETH', [3, 4, 5]) }),
       store,
       now: () => '2026-09-01T12:00:00.000Z',
       handOffSignals
@@ -466,19 +466,20 @@ describe('ETF current-state refresh service', () => {
     const handed = handOffSignals.mock.calls[0]![0]
     // Only the asset whose three days really cleared the threshold; a quiet asset says nothing.
     expect(handed).toHaveLength(1)
-    expect(handed[0]).toMatchObject({ moduleId: 'etf-flows', ruleId: 'etf-outflow-3d', asset: 'btc', readiness: 'available' })
+    expect(handed[0]).toMatchObject({ moduleId: 'etf-flows', ruleId: 'etf-flow-anomaly', asset: 'btc', readiness: 'available' })
   })
 
   // The outlet's own switch is not this layer's business: this must stay green whether production
   // opens or closes notifications, otherwise a switch flip would look like a broken refresh.
-  it('still hands out nothing when the window is too short to judge, even though the write succeeds', async () => {
+  it('still hands out nothing when neither asset has anything to say, even though the write succeeds', async () => {
     const store = createEtfCurrentStateStore({ storage: createInMemoryEtfCurrentStateStorage() })
     const handOffSignals = vi.fn()
     const service = createEtfCurrentStateRefreshService({
         resolveFactSource: resolvedSource,
       isEnabled: async () => true,
       hasCredential: async () => true,
-      requestWindow: async () => ({ state: 'available' as const, btc: rows('BTC'), eth: rows('ETH') }),
+      // 23 天都很平静：窗口成立、基线够深，但倍数不到门槛——安静的一天不是「发了 0 条」。
+      requestWindow: async () => ({ state: 'available' as const, btc: outflowRows('BTC', [3, 4, 5]), eth: outflowRows('ETH', [3, 4, 5]) }),
       store,
       now: () => '2026-09-01T12:00:00.000Z',
       handOffSignals
@@ -693,14 +694,27 @@ describe('ETF current-state refresh service', () => {
 })
 
 /** Five complete days whose last three are a large net outflow, so the three-day rule fires. */
-function outflowRows(asset: 'BTC' | 'ETH', amounts: readonly number[] = [1, 2, -200_000_000, -200_000_000, -200_000_000]) {
-  // Monday–Friday: a trading-day rule counts trading days, and a weekend in the middle would make
-  // the three-day window look complete when it is not.
-  return ['2026-08-17', '2026-08-18', '2026-08-19', '2026-08-20', '2026-08-21'].map((tradingDate, index) => ({
+/** 23 个连续交易日（2026-07-27 起）：20 天基线 + 三天窗口，窗口值由调用方给。 */
+function signalWindowDays(): string[] {
+  const days: string[] = []
+  let instant = Date.parse('2026-07-27T00:00:00.000Z')
+  while (days.length < 23) {
+    const day = new Date(instant).toISOString().slice(0, 10)
+    const weekday = new Date(instant).getUTCDay()
+    if (weekday !== 0 && weekday !== 6) days.push(day)
+    instant += 86_400_000
+  }
+  return days
+}
+
+function outflowRows(asset: 'BTC' | 'ETH', window: readonly number[] = [-200_000_000, -200_000_000, -200_000_000]) {
+  const flows = [...Array.from({ length: 20 }, () => 50_000_000), ...window.slice(-3)]
+  if (flows.length !== 23) throw new Error('expected three window values')
+  return signalWindowDays().map((tradingDate, index) => ({
     asset,
     date: Date.parse(`${tradingDate}T00:00:00.000Z`),
     change: index + 1,
-    changeUsd: amounts[index]!,
+    changeUsd: flows[index]!,
     list: [{ name: 'example', ticker: `${asset}-EXAMPLE` }]
   }))
 }

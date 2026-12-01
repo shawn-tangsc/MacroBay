@@ -5,7 +5,7 @@ import type { MacroRatesReading, MacroRatesSnapshotView } from '../../../../cont
 import { tooltipLeft } from '../../../shared/chart/tooltipPlacement'
 import {
   buildUstCurve, buildUstRows, changeSet, UST_TOOLTIP_EDGE, UST_TOOLTIP_OFFSET, UST_TOOLTIP_WIDTH,
-  ustCurveRanges, ustObservationDates, ustTablePeriod, ustTooltipLeft
+  ustCurveRanges, ustTooltipLeft
 } from './ustCurveModel'
 
 const series = macroRatesSnapshotPublicPolicy.series
@@ -47,10 +47,10 @@ describe('ust curve model: rows', () => {
     const rows = buildUstRows({ snapshot: snapshot() })
 
     expect(rows.map((row) => row.id)).toEqual([
-      '3m', '2y', '5y', '10y', '30y', '10y-2y', '10y-3m', 'real', 'breakeven'
+      '3m', '2y', '5y', '10y', '30y', '10y2y', '10y3m', 'real', 'breakeven'
     ])
     // 价差段与分解段各起一条实线；其余行不画。
-    expect(rows.filter((row) => row.block).map((row) => row.id)).toEqual(['10y-2y', 'real'])
+    expect(rows.filter((row) => row.block).map((row) => row.id)).toEqual(['10y2y', 'real'])
   })
 
   it('says 未接入 only when the series is not admitted, and 暂时读不到 when it is admitted but absent', () => {
@@ -61,6 +61,16 @@ describe('ust curve model: rows', () => {
     // 2Y 在契约里，但这次快照没有它：这是「暂时读不到」，不许写成未接入。
     expect(byId.get('2y')?.availability.state).toBe('unreadable')
     expect(byId.get('10y')?.availability.state).toBe('values')
+    // 通胀补偿的窗口短得多、还晚一天（真实库的形状）：这叫有数，不叫读不到。这条原来挂在
+    // 「观测日区间」那条用例里，那条随两个死导出一起删了，真行为挪到这里继续钉住。
+    const slow = snapshot({
+      readings: [
+        reading(series.us10y, { window: window(300, () => 4.2) }),
+        reading(series.breakeven10y, { window: window(3, () => 2.4, '2026-02-02') })
+      ]
+    })
+    const slowById = new Map(buildUstRows({ snapshot: slow }).map((row) => [row.id, row]))
+    expect(slowById.get('breakeven')?.availability.state, 'breakeven').toBe('values')
   })
 
   it('puts the latest level in the newest cell and every change in bp', () => {
@@ -103,7 +113,7 @@ describe('ust curve model: rows', () => {
         }]
       })
     })
-    const spread = withSpread.find((row) => row.id === '10y-2y')!.availability
+    const spread = withSpread.find((row) => row.id === '10y2y')!.availability
     expect(spread.state).toBe('values')
     if (spread.state !== 'values') throw new Error('expected values')
     expect(spread.latest).toEqual({ kind: 'basis-points', value: 42 })
@@ -111,7 +121,7 @@ describe('ust curve model: rows', () => {
     // 缺 3M 那条腿 → 10Y−3M 留空，原因指向那条腿。
     const missingLeg = buildUstRows({
       snapshot: snapshot({ readings: [reading(series.us10y, { window: points }), reading(series.us2y, { window: twoYear })] })
-    }).find((row) => row.id === '10y-3m')!.availability
+    }).find((row) => row.id === '10y3m')!.availability
     expect(missingLeg).toEqual({ state: 'gap', gap: { kind: 'leg-missing', legKey: 'rows.3m' } })
 
     // 两条腿都在，但最后观测日不同 → 日期不一致。
@@ -122,12 +132,12 @@ describe('ust curve model: rows', () => {
           reading(series.us2y, { window: window(3, () => 4.6, '2026-02-02') })
         ]
       })
-    }).find((row) => row.id === '10y-2y')!.availability
+    }).find((row) => row.id === '10y2y')!.availability
     expect(differ).toEqual({ state: 'gap', gap: { kind: 'dates-differ' } })
   })
 })
 
-describe('ust curve model: windows and footer dates', () => {
+describe('ust curve model: windows and curve slices', () => {
   const fiveTenors = snapshot({
     readings: [
       reading(series.us3m, { window: window(300, () => 4.3) }),
@@ -187,7 +197,7 @@ describe('ust curve model: windows and footer dates', () => {
     const normalized = buildUstCurve({ rows, range: '3m', mode: 'normalized' })
     const base = window(40, () => 4, '2026-06-01')[0]!.period
 
-    // 基准日＝所有画出来的线都有值的最早一天；页脚只有一格，写别的日期就是在说谎。
+    // 基准日＝所有画出来的线都有值的最早一天；拿某一条线的首日当共同起点，图上位置就是说谎。
     expect(normalized.baseline).toEqual({ kind: 'common', period: base })
     // 五条线都从这天起画：横轴不再包含 10Y 还没有数据的那些日子。
     expect(normalized.days[0]).toBe(base)
@@ -213,46 +223,6 @@ describe('ust curve model: windows and footer dates', () => {
     expect(three.values[22]).toBeNull()
     expect(ten.values[21]).toBeNull()
     expect(ten.values[22]).toBe(0)
-  })
-
-  it('reports one observation date only when every drawn series agrees, otherwise the sorted range', () => {
-    const rows = buildUstRows({ snapshot: fiveTenors })
-    // 通胀补偿慢一天：页脚写区间，那一行自己带「截至」。
-    expect(ustObservationDates(rows)).toEqual([window(3, () => 2.4).at(-1)!.period, window(300, () => 4.3).at(-1)!.period].sort())
-    expect(rows.find((row) => row.id === 'breakeven')?.availability.state).toBe('values')
-  })
-
-  it('takes the table day from the rows that share it, not from the one series that prints a day later', () => {
-    // 真实库形状：六条（五个期限 + 实际利率）在 11-19，通胀补偿在 11-20。全表那一天是 11-19，
-    // 只有通胀补偿那一行与它不同——不是反过来把六行逐行标成「截至 11-19」。
-    const at = (seriesId: string, days: readonly [string, string]) =>
-      reading(seriesId, { window: [{ period: days[0], value: 4.2 }, { period: days[1], value: 4.3 }] })
-    const rows = buildUstRows({
-      snapshot: snapshot({
-        readings: [
-          at(series.us3m, ['2026-11-13', '2026-11-19']),
-          at(series.us2y, ['2026-11-13', '2026-11-19']),
-          at(series.us5y, ['2026-11-13', '2026-11-19']),
-          at(series.us10y, ['2026-11-13', '2026-11-19']),
-          at(series.us30y, ['2026-11-13', '2026-11-19']),
-          at(series.real10y, ['2026-11-13', '2026-11-19']),
-          at(series.breakeven10y, ['2026-11-13', '2026-11-20'])
-        ]
-      })
-    })
-    expect(ustTablePeriod(rows)).toBe('2026-11-19')
-    // 两个观测日都真实存在，页脚照旧写区间。
-    expect(ustObservationDates(rows)).toEqual(['2026-11-19', '2026-11-20'])
-  })
-
-  it('falls back to the later day when the table day is a tie', () => {
-    const at = (seriesId: string, end: string) =>
-      reading(seriesId, { window: [{ period: '2026-11-13', value: 4.2 }, { period: end, value: 4.3 }] })
-    const rows = buildUstRows({
-      snapshot: snapshot({ readings: [at(series.us10y, '2026-11-19'), at(series.breakeven10y, '2026-11-20')] })
-    })
-    // 一半一半时不把「更新的那一天」标成异常：基准取较晚的那天，慢的那行才该带 as-of。
-    expect(ustTablePeriod(rows)).toBe('2026-11-20')
   })
 })
 

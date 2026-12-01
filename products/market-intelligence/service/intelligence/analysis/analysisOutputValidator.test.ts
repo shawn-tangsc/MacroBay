@@ -6,13 +6,26 @@ import { analysisValidationRules, formatMarketAnalysisAcceptanceMarker, validate
 
 describe('analysisOutputValidator', () => {
   it.each([
+    // 准入只问「是不是价格读数 + 新鲜度」（2026-11-30 拆开两问）：这几类不是价格读数，照旧拒。
     { metric: 'event-excerpt', comparability: 'comparable' as const, freshness: 'fresh' as const },
-    { metric: 'price-return', comparability: 'not-comparable' as const, freshness: 'fresh' as const },
-    { metric: 'price-return', comparability: 'comparable' as const, freshness: 'stale' as const }
-  ])('rejects unsupported current market reactions even with matching references: %s', fact => {
+    { metric: 'funding-rate-percent', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    { metric: 'open-interest-change-24h-pct', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    { metric: 'fear-greed-index', comparability: 'comparable' as const, freshness: 'fresh' as const },
+    // 价格读数但已经不新鲜：那不是这次的价格反应。
+    { metric: 'price-return-24h', comparability: 'comparable' as const, freshness: 'stale' as const }
+  ])('rejects a reaction that is not a fresh price reading: %s', fact => {
     const snapshot = frozenSnapshot()
     snapshot.facts = [{ ...snapshot.facts[0]!, ...fact }]
     expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshot)).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'ineligible-market-reaction' })
+  })
+
+  it('accepts a reaction that cites a price reading whose window coverage is incomplete', () => {
+    // 16:13 那次被拒的现场：三条价格事实 `not-comparable`（窗口点数不够），于是一条都用不了、
+    // 引用它们的输出被整份拒。跨资产有 41–42% 的时刻不完整，这条门槛长期把最核心的价格事实关在门外。
+    // 现在准入不看可比性——读数仍可引用，覆盖率不足改由提示词要求「引用时必须说明缺口」。
+    const snapshot = frozenSnapshot()
+    snapshot.facts = [{ ...snapshot.facts[0]!, metric: 'price-return-24h', comparability: 'not-comparable', freshness: 'fresh' }]
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshot)).toMatchObject({ ok: true })
   })
 
   it('allows a historical event assessment without claiming a current market reaction', () => {
@@ -240,7 +253,61 @@ describe('analysisOutputValidator', () => {
 
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
+    })
+  })
+
+  it('accepts a one-decimal rounding of a snapshot value, and still rejects anything further off', () => {
+    // 用户 2026-11-29：正文写 0.2% 是人的写法；写 0.1% / 0.5% 就是编造。
+    const passing = (snapshotValue: number, written: string) => {
+      const snapshot = frozenSnapshot()
+      // 概率那条必须在（正文引用了 71%），另加一条待写的利率变化事实。
+      snapshot.facts = [...snapshot.facts, policyProbabilityFact(), {
+        ...policyProbabilityFact(),
+        factId: `mi-fact-yield-change-${snapshotValue}`,
+        metric: 'us-10y-yield-change-1d',
+        value: snapshotValue
+      } as never]
+      const output = validOutput()
+      output.conclusion.macro = `政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；利率变化 ${written}。`
+      return validateAnalysisModelOutput(JSON.stringify(output), snapshot).ok
+    }
+    expect(passing(0.17, '0.2%')).toBe(true)
+    expect(passing(0.04, '0%')).toBe(true)
+    expect(passing(0.17, '0.1%')).toBe(false)
+    expect(passing(0.17, '0.5%')).toBe(false)
+    expect(passing(0.04, '0.1%')).toBe(false)
+    // 概率那条同一套：76.65 写 76 / 77 / 76.7 都合规，写 75 仍是编造。
+    const probability = (written: string) => {
+      const snapshot = frozenSnapshot()
+      snapshot.facts = [...snapshot.facts, policyProbabilityFact(76.65)]
+      const output = validOutput()
+      output.conclusion.macro = `政策与市场定价：市场定价 ${written}，截至 2026-10-30 15:00 UTC。`
+      return validateAnalysisModelOutput(JSON.stringify(output), snapshot).ok
+    }
+    expect(probability('76%')).toBe(true)
+    expect(probability('77%')).toBe(true)
+    expect(probability('76.7%')).toBe(true)
+    expect(probability('75%')).toBe(false)
+  })
+
+  it('lands an untraced number in the conclusion on one code and in a scenario on the other', () => {
+    // 两条不许再混成同一个判定：一条管 conclusion 散文，一条管其余段落。
+    const conclusionOnly = frozenSnapshot()
+    conclusionOnly.facts = [...conclusionOnly.facts, policyProbabilityFact()]
+    const inConclusion = validOutput()
+    inConclusion.conclusion.macro = '政策与市场定价：市场定价 71%，还有一处 43% 没有出处，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(inConclusion), conclusionOnly)).toMatchObject({
+      ok: false, detail: 'conclusion-percentage-not-in-snapshot'
+    })
+
+    const scenarioOnly = frozenSnapshot()
+    scenarioOnly.facts = [...scenarioOnly.facts, policyProbabilityFact()]
+    const inScenario = validOutput()
+    inScenario.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
+    inScenario.scenarios[0]!.baseCase = '若资金费率回到 0.43%，则……'
+    expect(validateAnalysisModelOutput(JSON.stringify(inScenario), scenarioOnly)).toMatchObject({
+      ok: false, detail: 'prose-number-not-in-snapshot'
     })
   })
 
@@ -258,7 +325,7 @@ describe('analysisOutputValidator', () => {
     fabricated.conclusion.macro = '政策与市场定价：市场定价 70%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -278,7 +345,7 @@ describe('analysisOutputValidator', () => {
     dropped.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 2.75%。'
     expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -295,7 +362,7 @@ describe('analysisOutputValidator', () => {
     fabricated.conclusion.macro = '政策与市场定价：市场定价 75%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -322,7 +389,7 @@ describe('analysisOutputValidator', () => {
     adjacent.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；持仓 24 小时变化 -0.34%。'
     expect(validateAnalysisModelOutput(JSON.stringify(adjacent), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
 
     // 两个集合里都没有的百分数，照样拒。
@@ -330,7 +397,7 @@ describe('analysisOutputValidator', () => {
     invented.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；ETF 净流出 12.34%。'
     expect(validateAnalysisModelOutput(JSON.stringify(invented), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -348,7 +415,7 @@ describe('analysisOutputValidator', () => {
       bad.conclusion.macro = `政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；变化 ${invented}。`
       expect(validateAnalysisModelOutput(JSON.stringify(bad), snapshot), invented).toEqual({
         ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-        rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+        rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
       })
     }
   })
@@ -361,7 +428,7 @@ describe('analysisOutputValidator', () => {
     output.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；持仓 24 小时变化 -0.84%。'
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
-      rule: 'policy-probability-citation', detail: 'policy-probability-not-in-snapshot'
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
   })
 
@@ -495,7 +562,7 @@ function validOutput() {
     directions: [
     { horizon: 'short', direction: 'bullish', rationale: '短期资金流转正。', confidence: 'medium', evidenceRefIds: ['mi-ev-market-move'] },
     { horizon: 'medium', direction: 'range', rationale: '中期缺少方向性资金。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] },
-    { horizon: 'long', direction: 'undecided', rationale: '长期证据不足。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] }
+    { horizon: 'long', direction: 'range', rationale: '长期证据不足，按区间对待。', confidence: 'low', evidenceRefIds: ['mi-ev-market-move'] }
     ],
     nextCatalysts: [{ statement: '关注下一次官方发布。', evidenceRefIds: ['mi-ev-market-move'] }],
     dataCaveats: ['相关性不代表因果关系。'],
@@ -643,6 +710,7 @@ it('refuses a direction outside the five terms, a confidence it cannot colour, o
     (output: ReturnType<typeof validOutput>) => { output.directions[0]!.direction = '看多' },
     (output: ReturnType<typeof validOutput>) => { (output.directions[0] as { confidence: string }).confidence = 'certain' },
     (output: ReturnType<typeof validOutput>) => { output.directions[0]!.rationale = '' },
+    // 每一段都必须有引用：旧 shape 就比「至少一段非空」更强，单段空照旧拒（R44 收口）。
     (output: ReturnType<typeof validOutput>) => { output.directions[0]!.evidenceRefIds = [] }
   ]) {
     const output = validOutput()
@@ -650,6 +718,87 @@ it('refuses a direction outside the five terms, a confidence it cannot colour, o
     expect(validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot()))
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema })
   }
+})
+
+it('refuses an operation direction outside the three actionable terms', () => {
+  // `undecided` / `mixed` 是「这次没判断」：放进三周期建议里等于把读者要的操作方向留白。
+  for (const term of ['undecided', 'mixed']) {
+    const output = validOutput()
+    output.directions[0]!.direction = term
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot()))
+      .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, rule: 'analysis-direction-not-allowed' })
+  }
+  // 总判断仍可以「暂不判断」：这一条只管三周期的操作方向，不动 conclusion.direction 的五档。
+  const overall = validOutput()
+  ;(overall.conclusion as { direction: string }).direction = 'undecided'
+  expect(validateAnalysisModelOutput(JSON.stringify(overall), frozenSnapshot())).toMatchObject({ ok: true })
+})
+
+describe('market-state trigger leg (R44)', () => {
+  const trigger = (ruleId: string) => ({ moduleId: 'market-state' as const, triggerKey: `signal.market-state.${ruleId}` })
+  const ratesFact = {
+    factId: 'mi-fact-rates', evidenceRefId: 'mi-ev-rates', metric: 'us10y', domain: 'macro' as const, subject: 'us',
+    value: 4.1, unit: 'percent', sourceId: 'source', sourceLabel: 'source',
+    observedAt: '2026-10-04T00:00:00.000Z', asOf: '2026-10-04T00:00:00.000Z',
+    freshness: 'fresh' as const, confidence: 1, comparability: 'comparable' as const
+  }
+  /** 快照里既有触发腿（BTC）的读数，也有一条与本腿无关的利率事实。 */
+  function snapshotWithRates(): TestSnapshot {
+    const base = frozenSnapshot()
+    return { facts: [...base.facts, ratesFact], evidenceRefs: [...base.evidenceRefs, { evidenceRefId: 'mi-ev-rates' }] } as TestSnapshot
+  }
+  /** 只引利率、不引任何触发腿读数；knownFacts 仍引腿（登记不算回答）。 */
+  function withoutLegCitation() {
+    const output = validOutput()
+    output.transmissionHypotheses = [{ statement: '长端利率回落。', evidenceRefIds: ['mi-ev-rates'] }]
+    output.marketReaction = []
+    output.supportingEvidence = [{ statement: '利率回落。', evidenceRefId: 'mi-ev-rates' }]
+    output.counterEvidence = []
+    output.directions = output.directions.map(entry => ({ ...entry, evidenceRefIds: ['mi-ev-rates'] }))
+    output.nextCatalysts = []
+    return output
+  }
+
+  it('accepts a run that cites the reading of its trigger leg', () => {
+    // validOutput 的论证区引用的是 BTC 那条读数，触发腿正是 btc。
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('sharp-move-btc')))
+      .toMatchObject({ ok: true })
+    expect(validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('range-break-btc')))
+      .toMatchObject({ ok: true })
+  })
+
+  it('refuses a run that never cites its trigger leg, and names the leg', () => {
+    expect(validateAnalysisModelOutput(JSON.stringify(withoutLegCitation()), snapshotWithRates(), undefined, trigger('sharp-move-btc')))
+      .toMatchObject({
+        ok: false,
+        errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
+        rule: 'analysis-market-state-without-trigger-leg',
+        detail: 'trigger-leg:btc'
+      })
+  })
+
+  it('says "not applicable" out loud for the two rules that have no leg', () => {
+    for (const ruleId of ['reading-flip', 'reading-no-match']) {
+      const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger(ruleId))
+      expect(result).toMatchObject({ ok: true })
+      // 不适用不是静默 pass：要给一个具名原因。
+      expect(result.ok && result.notApplicable).toEqual([{ rule: 'analysis-market-state-without-trigger-leg', reasonCode: 'market-state-rule-has-no-leg' }])
+    }
+  })
+
+  it('does not judge a leg the snapshot never carried, and says why', () => {
+    // 快照里没有黄金读数：不能拿「没引用」当模型的问题（缺少 ≠ 读不到）。
+    const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), snapshotWithRates(), undefined, trigger('sharp-move-gold'))
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.notApplicable).toEqual([{ rule: 'analysis-market-state-without-trigger-leg', reasonCode: 'market-state-trigger-leg-facts-absent' }])
+  })
+
+  it('leaves other lines alone', () => {
+    const result = validateAnalysisModelOutput(JSON.stringify(withoutLegCitation()), snapshotWithRates(), undefined,
+      { moduleId: 'capital', triggerKey: 'signal.capital.stablecoin-flow' })
+    expect(result).toMatchObject({ ok: true })
+    expect(result.ok && result.notApplicable).toBeUndefined()
+  })
 })
 
 it('refuses a conclusion with no summary, and a translated direction term', () => {

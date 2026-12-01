@@ -253,6 +253,44 @@ describe('registerIntelligencePublicQueryIpc', () => {
     expect(mockPublicQueryService.queryFundingRateHistory).toHaveBeenCalledWith({ asOf: '2026-08-06T12:00:00.000Z' })
   })
 
+  it('carries the day closes through IPC when they are asked for, and refuses a padded series', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    const asOf = '2026-08-06T12:00:00.000Z'
+    const series = { unit: 'utc-day' as const, samples: 2, points: [{ day: '2026-08-04', close: 0.01 }, { day: '2026-08-05', close: 0.02 }] }
+    const withCloses = {
+      state: 'available', asOf,
+      btc: [{ observedAt: '2026-08-05T00:00:00.000Z', ratePercent: 0.01 }],
+      eth: [{ observedAt: '2026-08-05T00:00:00.000Z', ratePercent: -0.02 }],
+      dailyCloses: { btc: series, eth: series }
+    }
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce(withCloses)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual(withCloses)
+    expect(mockPublicQueryService.queryFundingRateHistory).toHaveBeenCalledWith({ asOf, includeDailyCloses: true })
+
+    // 样本数与点数对不上 = 补齐过的序列：整条拒绝，不许把一段编出来的历史交给分位。
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce({ ...withCloses, dailyCloses: { btc: { ...series, samples: 3 }, eth: series } })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+
+    // 只有一边有日收盘同样拒绝：另一边会拿更短的历史排同一个名次。
+    mockPublicQueryService.queryFundingRateHistory.mockResolvedValueOnce({ ...withCloses, dailyCloses: { btc: series } })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({ asOf, includeDailyCloses: true }))
+      .resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+  })
+
+  it('refuses an unknown input key on the day-close request', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFundingRateHistory)?.({
+      asOf: '2026-08-06T12:00:00.000Z', includeDailyCloses: true, extra: 1
+    })).resolves.toEqual({ state: 'unavailable', failureCode: 'funding-rate-history-query-unavailable' })
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory)?.({
+      asOf: '2026-08-06T12:00:00.000Z', window: '7d', extra: 1
+    })).resolves.toEqual({ state: 'unavailable', failureCode: 'open-interest-history-query-unavailable' })
+  })
+
   it('reconstructs a capital snapshot and rejects an extended input before service invocation', async () => {
     const handlers = new Map<string, ProductIpcHandler>()
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
@@ -289,10 +327,28 @@ describe('registerIntelligencePublicQueryIpc', () => {
     registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
     const expected = {
       state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' },
-      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10, dailyFlows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 })) }, conclusion: 'partial'
+      coreStablecoins: { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10, dailyFlows: ['2026-08-01', '2026-08-02', '2026-08-03', '2026-08-04', '2026-08-05'].map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1, totalUsd: 1_000 + index })) }, conclusion: 'partial'
     }
     mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
     await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
+  })
+
+  /**
+   * 盘中总供给要能过 IPC：这条路由的形状守卫按「键的个数 + 白名单」判，加一个合法键却忘了放行，
+   * 整条资金面查询会变成不可用（跨资产线踩过同一个坑）。
+   */
+  it('passes today’s live total through IPC, and rejects a non-positive one', async () => {
+    const handlers = new Map<string, ProductIpcHandler>()
+    registerIntelligencePublicQueryIpc((_productId, method, handler) => handlers.set(method, handler), {} as JobRuntime, moduleUnderTest)
+    const core = { observedAt: '2026-08-06T10:00:00.000Z', verifiedAt: '2026-08-06T10:00:00.000Z', currentUsd: 310, change1dUsd: 10, change1dPercent: 3, change7dUsd: 10, change7dPercent: 3, change30dUsd: 30, change30dPercent: 10 }
+    const expected = { state: 'available', asOf: '2026-08-06T12:00:00.000Z', etf: { state: 'unavailable' }, coreStablecoins: { ...core, todayTotalUsd: 315 }, conclusion: 'partial' as const }
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce(expected)
+    await expect(handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })).resolves.toEqual(expected)
+
+    // 0 不是「没有」，是坏数据：整条判不可用，不许把 0 当盘中总供给放出去。
+    mockPublicQueryService.queryCapitalConditionsSnapshot.mockResolvedValueOnce({ ...expected, coreStablecoins: { ...core, todayTotalUsd: 0 } } as never)
+    const rejected = await handlers.get(INTELLIGENCE_PUBLIC_QUERY_METHODS.queryCapitalConditionsSnapshot)?.({ asOf: expected.asOf })
+    expect(rejected).toMatchObject({ state: 'unavailable' })
   })
 
   it.each([

@@ -82,6 +82,8 @@ import { buildSourceCoverageAsOf, summarizeSourceCoverage } from './sourceCovera
 import type { createCapitalConditionsSnapshotQueryService } from '../capital-conditions/capitalConditionsSnapshotQuery'
 import type { MacroEconomicCalendarMonthResult } from '../macro-calendar/macroEconomicCalendarQueryService'
 import type {
+  MacroHistoryDailyClosesRequest,
+  MacroHistoryDailyClosesResult,
   MacroHistoryAsOfQuery,
   MacroHistoryAsOfRequest,
   MacroHistoryAsOfResult
@@ -91,6 +93,7 @@ import type { MacroRatesSnapshot } from '../macro-rates/macroRatesSnapshotQuery'
 import type { MarketCalendarPage } from '../../../contracts/macro/marketCalendarQueryContracts'
 import type { MarketCalendarFreshness } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { createMarketCalendarReadSurface, type MarketCalendarBinding } from './marketCalendarReadSurface'
+import type { UsEquityTradingDayClosures } from '../macro-calendar/usEquityTradingDayClosures'
 import type { PolicyPathContextRead } from '../policy-path/policyPathQueryService'
 import type { OptionSkewStoreRead } from '../option-skew/optionSkewPointStore'
 
@@ -117,7 +120,7 @@ export type MarketIntelligencePublicQueryService = {
   /** The card's one read: both halves, each with its own state; the skew half reads "not connected" until its store exists. */
   querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryFundingRateHistory: (input: FundingRateHistoryQueryInput) => Promise<FundingRateHistoryResult>
-  queryOpenInterestHistory: (input: { asOf: string; window: unknown }) => Promise<OpenInterestHistoryResult>
+  queryOpenInterestHistory: (input: { asOf: string; window: unknown; includeDailyCloses?: boolean }) => Promise<OpenInterestHistoryResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
   /**
    * The module rules' signals at one instant, for the chips the dashboard reads.
@@ -141,6 +144,8 @@ export type MarketIntelligencePublicQueryService = {
   setMacroEconomicCalendarQuery: (query: Pick<MacroEconomicCalendarQuery, 'queryMonth'> | undefined) => void
   queryMarketCalendarMonth: (input: unknown) => MarketCalendarPage
   setMarketCalendarQuery: (query: MarketCalendarBinding | undefined) => void
+  /** 交易日口径的事实（R47 §6，同步）：未绑 / 那年没拉到 = `undefined`，由调用方走规则兜底。 */
+  readUsEquityTradingDayClosures: (years: readonly number[]) => UsEquityTradingDayClosures | undefined
   /** 日历实际有多旧、最后一次尝试为什么结束（`A0.8`）；语义与两种失败见 `marketCalendarReadSurface`。 */
   queryMarketCalendarFreshness: () => Promise<MarketCalendarFreshness>
   /**
@@ -183,7 +188,15 @@ export type MarketIntelligencePublicQueryService = {
    * an empty store and never by substituting the current snapshot.
    */
   queryMacroHistoryAsOf: (input: MacroHistoryAsOfRequest) => MacroHistoryAsOfResult | undefined
-  setMacroHistoryAsOfQuery: (query: Pick<MacroHistoryAsOfQuery, 'read'> | undefined) => void
+  setMacroHistoryAsOfQuery: (query: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined) => void
+  /**
+   * The UTC daily close sequence of the dollar or gold, and how many closed days it holds.
+   *
+   * The percentile is computed above this port, once: the brief and the dashboard read this same
+   * sequence, so a row cannot be printed at two different percentiles. `undefined` means the reader is
+   * not wired in this build — a gap, never an empty series.
+   */
+  queryMacroHistoryDailyCloses: (input: MacroHistoryDailyClosesRequest) => MacroHistoryDailyClosesResult | undefined
   /**
    * The policy path the analysis reads: the next FOMC meeting, the market's odds for it, the target
    * range, the latest SEP and the last vote. Late-bound like the rate blocks because the policy
@@ -236,7 +249,7 @@ export function createMarketIntelligencePublicQueryService(
   let newsSentimentQuery: { query: (input: NewsSentimentQuery) => Promise<NewsSentimentView> } | undefined
   let macroMarketSnapshotQuery: MacroMarketSnapshotQuery | undefined
   let macroRatesSnapshotQuery: MacroRatesSnapshotQuery | undefined
-  let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read'> | undefined
+  let macroHistoryAsOfQuery: Pick<MacroHistoryAsOfQuery, 'read' | 'readDailyCloses'> | undefined
   let policyPathContextQuery: { read: (input: { asOf: string }) => Promise<PolicyPathContextRead> } | undefined
   let optionSkewReader: (() => OptionSkewStoreRead) | undefined
 
@@ -373,6 +386,7 @@ export function createMarketIntelligencePublicQueryService(
     },
     queryMarketCalendarMonth: (queryInput) => marketCalendar.queryMonth(queryInput),
     setMarketCalendarQuery: (query) => marketCalendar.bind(query),
+    readUsEquityTradingDayClosures: (years) => marketCalendar.tradingDayClosures(years),
     queryMarketCalendarFreshness: () => marketCalendar.freshness(),
     async queryCrossAssetSnapshot(queryInput) {
       // Fail closed, but never silently: the snapshot stays `undefined` (every consumer keeps its
@@ -433,6 +447,13 @@ export function createMarketIntelligencePublicQueryService(
         return undefined
       }
     },
+    queryMacroHistoryDailyCloses(input) {
+      try {
+        return macroHistoryAsOfQuery?.readDailyCloses(input)
+      } catch {
+        return undefined
+      }
+    },
     setMacroHistoryAsOfQuery(query) {
       macroHistoryAsOfQuery = query
     },
@@ -469,7 +490,7 @@ function divergenceReader(service: MarketIntelligencePublicQueryService, asOf: s
   return {
     stablecoin: async () => {
       const snapshot = await service.queryCapitalConditionsSnapshot({ asOf })
-      return snapshot.state === 'available'
+      return snapshot.state === 'available' && snapshot.coreStablecoins.change7dPercent !== undefined
         ? { change7dPercent: snapshot.coreStablecoins.change7dPercent, observedAt: snapshot.coreStablecoins.observedAt }
         : undefined
     },

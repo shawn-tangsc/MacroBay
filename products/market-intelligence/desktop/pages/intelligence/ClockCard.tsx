@@ -5,9 +5,13 @@ import { helpTrigger } from '@platform/ui/components/popover'
 
 import { Popover } from '@platform/ui/components/popover'
 
-import type { ClockCardModel, ClockCenterFace, ClockRingArrow } from './clockCardModel'
-import { clockCardCenter, clockCardGeometry } from './clockCardModel'
+import type { ClockCardModel, ClockCenterFace, ClockRingArrow, ClockRingArrowEntry, ClockRingStructureMark } from './clockCardModel'
+import { clockCardCenter, clockCardGeometry, clockRingPointSvg } from './clockCardModel'
+import { clockArrowGeometry } from './clockCardModel'
 import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
+import { ClockCategoryDetail } from './ClockCategoryDetail'
+import { ClockStructureDetail } from './ClockStructureDetail'
+import { shortMonthDay } from './clockCardTextFormat'
 import './clockCard.css'
 
 /**
@@ -73,6 +77,11 @@ export type ClockCardText = Readonly<{
   /** 名字按钮的可访问名：`{name}，{date} · {days} 天后`。 */
   categoryAria: string
   categoryNext: string
+  /** 过去区（用户 2026-11-26）：读屏名用 `{name}，{date} · 今天` / `… · {days} 天前`。 */
+  categoryAriaAgo: string
+  categoryAriaToday: string
+  /** 已发布那一行：`{name} 已发布 {value} · {when}`（不上色，靠这两个字说明）。 */
+  categoryEntryReleased: string
   categoryEntry: string
   categoryEntryNoValue: string
   categoryEntryOdds: string
@@ -81,6 +90,15 @@ export type ClockCardText = Readonly<{
   categoryNameDemoted: string
   /** 数据形状不合时那一句（宿主没跟上新契约），不白屏。 */
   shapeUnreadable: string
+  /** 近 30 天仓位变化期：标题 + 每行「日期 · 名称 · N 天后」（当天写「今天」）。 */
+  structureTitle: string
+  structureLine: string
+  /** 名字卡浮层里逐条（用户 2026-12-01）：名字在前，与 §清单那几行的「日期在前」是两种排版。 */
+  structureEntry: string
+  structureEntryToday: string
+  structureEntryPast: string
+  structureToday: string
+  structurePast: string
   /** 没上环的指标那一行：`{name} 未上环：{reason}`。 */
   unplaced: Readonly<Record<'no-period' | 'period-out-of-range' | 'no-next-release' | 'crowded', string>>
   unplacedLine: string
@@ -211,6 +229,12 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           <path d={clockSvgGeometry.flowFan} fill="url(#miClockFlowGrad)" clipPath="url(#miClockFlowClip)" />
         </g></g>
 
+        {/* 近期仓位变化期（用户 2026-12-01 改形态）：**和一级指标同款**——一支大类箭头 + 一枚名字卡。
+            窗口是前 15 天到后 3 天；与四类箭头同角度时让位（那一枚仍在 ⓘ 清单里）。
+            原先那颗 3×3 小方点读者认不出来，已删。颜色走 `--text-secondary`，不占四类语义色。 */}
+        {(model.structure?.marks ?? []).map((mark) => <path key={`structure-${mark.key}`}
+          className={`mi-clock__arrow is-structure zone-${mark.zone}`} d={mark.path} aria-hidden="true" />)}
+
         {/* 12 点只剩一颗 2.5px 的圆点：原来那支「现在」小三角删掉（用户 2026-11）——
             环上已经有四支类别箭头，再来一支无色彩的同形三角会被读成第五类。也不写「现在」二字。 */}
         <circle className="mi-clock__nowmark" cx={clockCardCenter.svgX} cy={clockSvgMarks.nowMarkY} r="2.5" />
@@ -230,6 +254,27 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
           {...(policyState === undefined ? {} : { policyState })}
           {...(notice === undefined ? {} : { notice })} />
       </div>}
+
+      {/* 结构日的名字卡（用户 2026-12-01）：与四类名字同一套盒子与位置规则。
+          卡上只写优先级最高的那条 + 省略号；移上去（或 Tab 聚焦）弹浮层列**当天全部**结构日——
+          所以它现在是真按钮：有内容可看，不是假控件。推不开时这一枚不画名字，箭头与 ⓘ 清单仍在。 */}
+      {(model.structure?.marks ?? []).filter((mark) => mark.nameBox !== undefined).map((mark) => <div
+        key={`structure-name-${mark.key}`} className="mi-clock__structure" data-structure-day={mark.date}
+        style={{ left: mark.nameBox!.x, top: mark.nameBox!.y } as React.CSSProperties}>
+        <Popover
+          content={<ClockStructureDetail mark={mark} text={text} />}
+          trigger={({ expanded, onSelect, onMouseEnter, onMouseLeave, onFocus, onBlur }) => <button
+            type="button"
+            className="mi-clock__structure-name"
+            data-structure-name={mark.key}
+            aria-expanded={expanded}
+            aria-label={structureAria(mark, text)}
+            onClick={onSelect}
+            onMouseEnter={onMouseEnter}
+            onMouseLeave={onMouseLeave}
+            onFocus={onFocus}
+            onBlur={onBlur}>{mark.name}</button>} />
+      </div>)}
 
       {/* 四类的名字（用户 2026-11 第三版）：挂在轨道外侧、箭头正外侧、水平居中，用正文色。
           名字是**真按钮**：hover / Tab 聚焦打开同一浮层，click 钉住，Esc 关且焦点回位——
@@ -276,10 +321,32 @@ export function ClockCard({ model, text, actionLabelKey, onOpenDetail, onOpenCal
             交互（原生 `title` 在键盘/触屏上唤不出来，且与上面的浮层不一致）。
             内容只放这里该说的：来源说明 + 撞牌让位 + 其他没上环的原因；`not-selected`（同一天没被选为代表）由上面那行溢出行单独表达，**两处不重复**。 */}
         <span className="mi-clock__info">
-          {helpTrigger({ text: [text.sourceNote, ...ringNoteLines(notes, text)].join('｜') })}
+          {helpTrigger({ text: [text.sourceNote, ...ringNoteLines(notes, text), ...structureLines(model, text)].join('｜') })}
         </span>
       </div>
   </section>
+}
+
+/**
+ * ⓘ 里「近期仓位变化期」那一节：**最多三条**，每条「日期 · 名称 · N 天后」（当天写「今天」，
+ * 已过去的写「N 天前」）。
+ *
+ * 与环上那几支箭头是同一批数据：让位给四类箭头的、超过 5 枚的，在这里照样读得到——
+ * 让位不等于消失。窗口是**前 15 天到后 3 天**，窗外的一条都不进来。
+ */
+function structureLines(model: ClockCardModel, text: ClockCardText): string[] {
+  const notes = model.structure?.notes ?? []
+  if (notes.length === 0) return []
+  return [text.structureTitle, ...notes.map((note) => {
+    const date = shortMonthDay(note.day)
+    if (note.daysUntil === 0) return text.structureToday.replace('{date}', date).replace('{name}', note.name)
+    // 已过去的写「N 天前」：环上那半圈说的是刚发生的事，用「天后」说一件已经发生的事是错的。
+    if (note.daysUntil < 0) {
+      return text.structurePast.replace('{date}', date).replace('{name}', note.name)
+        .replace('{days}', String(-note.daysUntil))
+    }
+    return text.structureLine.replace('{date}', date).replace('{name}', note.name).replace('{days}', String(note.daysUntil))
+  })]
 }
 
 /**
@@ -295,45 +362,34 @@ function ringNoteLines(notes: ClockCardModel['notes'], text: ClockCardText): str
   })
 }
 
-/** 名字按钮的可访问名：`利率，12-09 · 15 天后`。 */
-function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
-  return text.categoryAria
-    .replace('{name}', text.categories?.[arrow.category] ?? String(arrow.category))
-    .replace('{date}', shortMonthDay(arrow.date))
-    .replace('{days}', String(arrow.daysUntil))
-}
-
-/** 浮层：大类名 + 下一期日期·天数 + 该类每条指标一行（利率类带概率）。 */
-function ClockCategoryDetail({ arrow, text }: Readonly<{ arrow: ClockRingArrow; text: ClockCardText }>): React.ReactElement {
-  return <div className="mi-clock__category-detail">
-    <strong>{text.categories?.[arrow.category] ?? String(arrow.category)}</strong>
-    <span>{text.categoryNext.replace('{date}', shortMonthDay(arrow.date)).replace('{days}', String(arrow.daysUntil))}</span>
-    <ul>
-      {arrow.entries.map((entry) => {
-        const name = text.names[entry.nameKey] ?? entry.nameKey
-        const when = text.categoryNext.replace('{date}', shortMonthDay(entry.date)).replace('{days}', String(entry.daysUntil))
-        if (entry.probability !== undefined) {
-          return <li key={entry.metricKey}>{text.categoryEntryOdds.replace('{name}', name).replace('{value}', entry.probability).replace('{when}', when)}</li>
-        }
-        if (entry.value === undefined) {
-          return <li key={entry.metricKey}>{text.categoryEntryNoValue.replace('{name}', name).replace('{when}', when)}</li>
-        }
-        return <li key={entry.metricKey}>{entryWithValue(text.categoryEntry, name, entry.value, when)}</li>
-      })}
-    </ul>
-  </div>
-}
-
 /**
- * 有预期值的那一行：**只把数字包成独立节点**，好让它单独上色（用户 2026-11：预期值标橘黄）。
- *
- * 句子本身仍是文案表里那一条（`{name} {value} · {when}`），这里只负责把 `{value}` 从句子中间
- * 切出来——不另写第二份句式，翻译改了，着色位置也跟着改。概率行与「未提供」行不走这里。
+ * 名字按钮的可访问名：未来区 `利率，12-09 · 15 天后`；过去区 `利率，11-25 · 今天` / `… · 3 天前`。
+ * 两半圈说的是两件事（要发生的 / 刚发生的），所以念法也跟着换，不用「天后」去说一件已经发生的事。
  */
-function entryWithValue(template: string, name: string, value: string, when: string): React.ReactElement {
-  const [head = '', tail = ''] = template.split('{value}')
-  const fill = (part: string): string => part.replace('{name}', name).replace('{when}', when)
-  return <>{fill(head)}<span className="mi-clock__category-value">{value}</span>{fill(tail)}</>
+/**
+ * 结构日名字卡的**可访问名**：同一天只有一条时就是那一行「名称 · 日期 · N 天后」；
+ * 有多条时把全部条目念一遍（读屏用户看不见浮层，光念「四巫日…」等于什么都没说）。
+ */
+function structureAria(mark: ClockRingStructureMark, text: ClockCardText): string {
+  const date = shortMonthDay(mark.date)
+  return mark.entries.map((entry) => (mark.daysUntil === 0
+    ? text.structureEntryToday
+    : mark.daysUntil < 0 ? text.structureEntryPast : text.structureEntry)
+    .replace('{name}', entry.name).replace('{date}', date).replace('{days}', String(Math.abs(mark.daysUntil))))
+    .join('；')
+}
+
+function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
+  const name = text.categories?.[arrow.category] ?? String(arrow.category)
+  const date = shortMonthDay(arrow.date)
+  if (arrow.zone === 'past') {
+    return (arrow.daysAgo === 0 ? text.categoryAriaToday : text.categoryAriaAgo)
+      .replace('{name}', name).replace('{date}', date).replace('{days}', String(arrow.daysAgo ?? 0))
+  }
+  return text.categoryAria
+    .replace('{name}', name)
+    .replace('{date}', date)
+    .replace('{days}', String(arrow.daysUntil))
 }
 
 function ClockFace({ center, text, policyState, notice }: Readonly<{
@@ -440,6 +496,3 @@ function faceAction(label: string | undefined, onAction: (() => void) | undefine
 }
 
 /** `2026-12-09` → `12–09`：会议日来自政策读数的日期串，不做时区换算（它是「哪一天开会」）。 */
-function shortMonthDay(date: string): string {
-  return date.length >= 10 ? `${date.slice(5, 7)}–${date.slice(8, 10)}` : date
-}

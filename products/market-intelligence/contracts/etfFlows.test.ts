@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { computeEtfCumulativeFlow, etfFlowPolicy, isEtfOutflowOutletOpen, latestCompleteWindow } from './etfFlows'
+import { computeEtfCumulativeFlow, etfFlowAnomalyPolicy, etfFlowPolicy, isEtfFlowSignalOutletOpen, latestCompleteWindow } from './etfFlows'
+import { isUsEquityTradingDay } from '../service/intelligence/macro-calendar/tradingDayCalendar'
 
 /** The two windows the panel and the analysis snapshot read. */
 const WINDOWS = etfFlowPolicy.cumulativeWindows
-/** The one window the outflow rule judges. */
-const SIGNAL = [etfFlowPolicy.signalWindowDays]
+/** The one window the anomaly rule judges. */
+const SIGNAL = [etfFlowAnomalyPolicy.windowDays]
 
 describe('ETF cumulative flow', () => {
   it('sums the latest N trading rows for a complete 20-day window', () => {
@@ -57,11 +58,24 @@ describe('ETF cumulative flow', () => {
   })
 
   it('counts trading rows across weekend gaps instead of calendar days', () => {
-    const tradingDates = ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-06', '2026-07-07']
+    // 2026-07-03 是独立日观察日、07-04/05 是周末：闭市不是缺口。
+    const tradingDates = ['2026-07-01', '2026-07-02', '2026-07-06', '2026-07-07', '2026-07-08']
     const gapRows = tradingDates.map((tradingDate, index) => ({ tradingDate, netFlowUsd: index + 1 }))
     expect(computeEtfCumulativeFlow(gapRows, WINDOWS)).toEqual([
       { windowDays: 5, coveredDays: 5, netFlowUsd: 15, complete: true },
       { windowDays: 20, coveredDays: 5, netFlowUsd: 15, complete: false }
+    ])
+  })
+
+  it('refuses to call a window complete when a session in the middle is missing', () => {
+    // 20 行里抽掉第 15 行：最新的 5 天仍连续（complete 5 天），20 天这一档从缺口处断，
+    // coveredDays 只数缺口之后的那一截。
+    const full = rows(Array.from({ length: 20 }, (_, index) => index + 1))
+    const withGap = full.filter((_, index) => index !== 14)
+    expect(computeEtfCumulativeFlow(withGap, WINDOWS)).toEqual([
+      { windowDays: 5, coveredDays: 5, netFlowUsd: 90, complete: true },
+      // 20 天这一档仍带着求和（19 行的和），但 `complete: false` 就是「不许印出来」的判据。
+      { windowDays: 20, coveredDays: 5, netFlowUsd: 195, complete: false }
     ])
   })
 
@@ -143,21 +157,25 @@ describe('one switch for every outlet', () => {
   // 这次空档的根子：通知先上、牌子后上，读者收到一条打开看板找不到的通知。开关收成一张表，
   // 牌子是总闸；任何出口都不许在它关着时自己开。
   it('closes every outlet while the panel switch is closed', () => {
-    expect(isEtfOutflowOutletOpen({ panel: false, notification: true }, 'notification')).toBe(false)
-    expect(isEtfOutflowOutletOpen({ panel: false, notification: false }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: false, notification: true }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: false, notification: false }, 'notification')).toBe(false)
   })
 
   it('opens an outlet only when both the panel and that outlet are open', () => {
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: true }, 'notification')).toBe(true)
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: true }, 'panel')).toBe(true)
-    expect(isEtfOutflowOutletOpen({ panel: true, notification: false }, 'notification')).toBe(false)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: true }, 'notification')).toBe(true)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: true }, 'panel')).toBe(true)
+    expect(isEtfFlowSignalOutletOpen({ panel: true, notification: false }, 'notification')).toBe(false)
   })
 })
 
+/** 连续**交易日**（不是连续日历日）：周末与休市日不占行，连续性判据才数得对。 */
 function rows(values: readonly number[], firstDate = '2026-07-01'): { tradingDate: string; netFlowUsd: number }[] {
-  const start = Date.parse(`${firstDate}T00:00:00.000Z`)
-  return values.map((netFlowUsd, index) => ({
-    tradingDate: new Date(start + index * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10),
-    netFlowUsd
-  }))
+  const days: string[] = []
+  let instant = Date.parse(`${firstDate}T00:00:00.000Z`)
+  while (days.length < values.length) {
+    const day = new Date(instant).toISOString().slice(0, 10)
+    if (isUsEquityTradingDay(day)) days.push(day)
+    instant += 24 * 60 * 60 * 1_000
+  }
+  return values.map((netFlowUsd, index) => ({ tradingDate: days[index]!, netFlowUsd }))
 }

@@ -18,7 +18,7 @@ import type { EconomicCalendarText } from './economicCalendarText'
  *
  * It is presentational: every value arrives as a prop, and the caller keeps the selection state.
  */
-export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, sourceTabs, repeatCountLabel }: Readonly<{
+export function CalendarDayEventList({ label, title, summary, groups, emptyText, listRef, hideGroupHeadings, missingValueLabel, marketSources, text, statusNow, selectedEventKey, selectedMarketKey, onSelect, onSelectTier, sourceTabs, repeatCountLabel, intervalRows = [] }: Readonly<{
   label: string
   /** The page scrolls this list to the top when the selected day changes; the drawer passes nothing. */
   listRef?: React.RefObject<HTMLElement | null>
@@ -38,6 +38,14 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
     eventType?: keyof EconomicCalendarText['market']['kinds']
     /** 覆盖默认的「类型 · N 条」标题（抽屉在组内再分了子组时，总数要从外面给）。 */
     title?: string
+    /**
+     * 这一组要列出来的行，**含期权到期的日/周档位行**（`source: 'option-expiry'`，只有时刻与档位名）：
+     * 它们与事件行混在同一份 `items` 里、走同一条渲染分支，但**不是事件**——不进选中态、不进时间轴；
+     * 给了 `onSelectTier` 时它们**可以点开**看这一档自己的数字（用户 2026-11-26：「也不给我点」）。
+     *
+     * 计数一律是「列出来的行数」：组标题（`title`）与上方 tab 的数字都数它们。只数事件会让
+     * 只有日/周档的那天出现「标题 0 条」而同屏又列着一行（界面设计 2026-11-26）。
+     */
     items: readonly CalendarDayItem[]
     /**
      * 组内再分的小组（抽屉里只有「经济指标」这一组用：一级/二级/未分级）。
@@ -55,6 +63,11 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
   /** 行尾「未提供」的文案；不给就不显示（日历页默认不给，抽屉右列给）。 */
   missingValueLabel?: string
   /** 「本期 N 次」的模板（含 `{count}`）；不给就不显示。 */
+  /**
+   * **区间条**（Chief 2026-11-30，架构师 §三）：税损收割季、财报季、年末 window dressing 这类
+   * 「一段日子」不是某一天，只在区间内的日期于列表**顶部**出一行，**不参与「当天 N 条」**。
+   */
+  intervalRows?: readonly string[]
   repeatCountLabel?: string
   marketSources: readonly MarketCalendarSource[]
   text: EconomicCalendarText
@@ -63,6 +76,11 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
   selectedMarketKey: string | undefined
   /** `undefined` = 这一列没有可去的地方：行渲染成非交互形态，不画点头没反应的按钮。 */
   onSelect?: (item: CalendarDayItem) => void
+  /**
+   * 点开**期权到期某一档**的详情（用户 2026-11-26）：档位行不是事件，不走 `onSelect`。
+   * 不给就渲染成非交互的文字行——不给详情的地方不该有条能按的按钮。
+   */
+  onSelectTier?: (item: Extract<CalendarDayItem, { source: 'option-expiry' }>) => void
   /**
    * 当天列表上方的两个 tab（用户 2026-11-16：两个来源不要混在一列，分 tab 切换看）。
    *
@@ -89,16 +107,41 @@ export function CalendarDayEventList({ label, title, summary, groups, emptyText,
     }>
   }>
 }>): React.ReactElement {
-  // One row body for both layers: a type heading over rows, or a type heading over tier subheadings.
-  const renderRow = (item: CalendarDayItem): React.ReactElement => <div role="listitem" key={item.key}>
-    <CalendarEventRow item={item} marketSources={marketSources} text={text} statusNow={statusNow}
-      {...(missingValueLabel === undefined ? {} : { missingValueLabel })}
-      {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
-      selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
-      onSelect={onSelect} />
-  </div>
+  /**
+   * 一行两态：事件行走 `CalendarEventRow`（可点、有详情）；期权到期的**日/周档位行**只有
+   * 「时刻 + 档位名」，但**也能点开**看这一档的数字（用户 2026-11-26：「也不给我点」）。
+   *
+   * 档位行仍不是事件：不进选中态、不进时间轴；点开的是它自己那一档的详情（`onSelectTier`）。
+   * 没给回调时退回非交互形态——画成能点却什么都不发生，比不能点更坏。月/季档不在这里出现：
+   * 它们只走事件行，同一档不许两边各占一行（R46 §2⑧）。
+   */
+  const tierAriaOf = (item: Extract<CalendarDayItem, { source: 'option-expiry' }>): string =>
+    text.optionsExpiry.tierRowAria.replace('{day}', item.date).replace('{time}', item.time ?? '')
+      .replace('{tier}', item.label)
+  const renderRow = (item: CalendarDayItem): React.ReactElement => item.source === 'option-expiry'
+    ? <div role="listitem" key={item.key}>
+      {onSelectTier === undefined
+        ? <p className="mi-economic-calendar__tier-row" data-calendar-tier={item.tier}>
+          <span className="mi-economic-calendar__event-time">{item.time}</span>
+          <span className="mi-economic-calendar__tier-name">{item.label}</span>
+        </p>
+        : <button type="button" className="mi-economic-calendar__tier-row" data-calendar-tier={item.tier}
+          data-calendar-tier-key={item.key} aria-label={tierAriaOf(item)} onClick={() => onSelectTier(item)}>
+          <span className="mi-economic-calendar__event-time">{item.time}</span>
+          <span className="mi-economic-calendar__tier-name">{item.label}</span>
+        </button>}
+    </div>
+    : <div role="listitem" key={item.key}>
+      <CalendarEventRow item={item} marketSources={marketSources} text={text} statusNow={statusNow}
+        {...(missingValueLabel === undefined ? {} : { missingValueLabel })}
+        {...(repeatCountLabel === undefined ? {} : { repeatCountLabel })}
+        selected={item.source === 'market' ? item.event.eventKey === selectedMarketKey : item.event.eventKey === selectedEventKey}
+        onSelect={onSelect} />
+    </div>
   const standardBody = <>
-    <div role="list">{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>
+    <div role="list">{intervalRows.length === 0 ? null : <div className="mi-economic-calendar__interval" data-calendar-interval>
+      {intervalRows.map((row) => <span key={row} data-calendar-interval-row>{row}</span>)}
+    </div>}{groups.map(group => <section data-calendar-group={group.key ?? group.title ?? group.eventType} key={group.key ?? group.title ?? group.eventType}>
       {group.collapsedByDefault === true && hideGroupHeadings !== true
         // 「其余」默认收起（用户 2026-11-19）：一屏先看到一级/二级；展开走平台折叠组件，
         // 头行显示组名与条数，不自绘箭头。

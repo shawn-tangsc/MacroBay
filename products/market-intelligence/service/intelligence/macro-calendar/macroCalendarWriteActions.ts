@@ -1,6 +1,7 @@
 import type {
   DashboardSourceConnectionResult,
   MacroCalendarProviderActionResult,
+  MacroEconomicCalendarManualValueResult,
   MacroEconomicCalendarReleaseTimeResult,
   ManualBlsIcsImportResult,
   ManualBlsIcsPreview,
@@ -18,12 +19,16 @@ import type {
   MacroCalendarReleaseTimeOverrideCache,
   MacroCalendarReleaseTimeOverrideStore
 } from './macroCalendarReleaseTimeOverrideStore'
+import type { MacroCalendarValueOverrideStore, MacroCalendarValueOverrides } from './macroCalendarValueOverrideStore'
+import { calendarValueKey } from './macroCalendarManualValues'
 import {
   dashboardConnectionUnavailable,
+  isClearManualValueInput,
   isClearReleaseTimeInput,
   isProviderInput,
   isReleaseTimeInput,
   isSaveProviderInput,
+  isSetManualValueInput,
   providerUnavailableAction,
   safeBlsEmploymentRefresh,
   safeBlsEmploymentSchedule,
@@ -39,6 +44,9 @@ export type MacroCalendarWriteConnection = {
   /** The reader's own release times: the durable store, and the synchronous view queries read. */
   releaseTimeOverrides?: MacroCalendarReleaseTimeOverrideCache
   releaseTimeOverrideStore?: MacroCalendarReleaseTimeOverrideStore
+  /** The reader's own consensus / actual numbers: the durable store, and the view queries read. */
+  valueOverrides?: MacroCalendarValueOverrides
+  valueOverrideStore?: MacroCalendarValueOverrideStore
 }
 
 export type MacroCalendarWriteDependencies = {
@@ -64,6 +72,8 @@ export type MacroCalendarWriteActions = {
   testProviderConnection(payload: unknown): Promise<DashboardSourceConnectionResult>
   setReleaseTime(payload: unknown): Promise<MacroEconomicCalendarReleaseTimeResult>
   clearReleaseTime(payload: unknown): Promise<MacroEconomicCalendarReleaseTimeResult>
+  setManualValue(payload: unknown): Promise<MacroEconomicCalendarManualValueResult>
+  clearManualValue(payload: unknown): Promise<MacroEconomicCalendarManualValueResult>
   refreshBlsEmployment(payload: unknown): Promise<RefreshBlsEmploymentReleaseResult>
   refreshFedFomc(payload: unknown): Promise<RefreshFedFomcDecisionResult>
   syncBlsSchedule(payload: unknown): Promise<SyncBlsScheduleAndValuesResult>
@@ -98,6 +108,51 @@ export function createMacroCalendarWriteActions(
         // `apply` would be durable and invisible until the next process start.
         cache?.apply(saved)
         return { state: 'saved', scheduledAt: saved.scheduledAt, scheduledDate: saved.scheduledDate }
+      } catch {
+        return { state: 'rejected' }
+      }
+    },
+    /**
+     * 读者自己填的两个数。写成功才动内存视图：写失败要说 `rejected`，绝不能让界面以为存上了。
+     * 两侧都空在这条路上就是「清除」（store 不落空对象），所以返回 `cleared` 而不是 `saved`。
+     */
+    async setManualValue(payload) {
+      const store = deps.connection?.valueOverrideStore
+      const cache = deps.connection?.valueOverrides
+      if (!store || !isSetManualValueInput(payload)) return { state: 'rejected' }
+      // 身份三段由服务端拼成键：分隔符不上线，拼法只有 `calendarValueKey` 一处。
+      const valueKey = calendarValueKey(payload)
+      if (valueKey === undefined) return { state: 'rejected' }
+      try {
+        const result = await store.set({
+          valueKey,
+          ...(payload.consensus === undefined ? {} : { consensus: payload.consensus }),
+          ...(payload.actual === undefined ? {} : { actual: payload.actual }),
+          updatedAt: new Date().toISOString()
+        })
+        if (result.state === 'rejected') return { state: 'rejected' }
+        if (result.state === 'cleared') {
+          cache?.remove(valueKey)
+          return { state: 'cleared' }
+        }
+        // The synchronous calendar view reads the cache, not the store: a write that skipped
+        // `apply` would be durable and invisible until the next process start.
+        cache?.apply(result.override)
+        return { state: 'saved' }
+      } catch {
+        return { state: 'rejected' }
+      }
+    },
+    async clearManualValue(payload) {
+      const store = deps.connection?.valueOverrideStore
+      if (!store || !isClearManualValueInput(payload)) return { state: 'rejected' }
+      const valueKey = calendarValueKey(payload)
+      if (valueKey === undefined) return { state: 'rejected' }
+      try {
+        const cleared = await store.clear(valueKey)
+        // Clearing an event nobody edited is not an error: the row keeps showing what it showed.
+        if (cleared) deps.connection?.valueOverrides?.remove(valueKey)
+        return { state: 'cleared' }
       } catch {
         return { state: 'rejected' }
       }

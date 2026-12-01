@@ -20,10 +20,11 @@ const rows: FlowChartRow[] = [{ tradingDate: '2026-10-26', funds: -883_700_000, 
 
 const text = {
   etfFlow: '市场资金流', chartWindow: '最近 7 个交易日 · 单位：百万美元',
-  fundsColumn: '稳定币净流入', fundsScope: '全部美元稳定币', btc: 'BTC ETF', eth: 'ETH ETF',
+  fundsColumn: '稳定币净流入', btc: 'BTC ETF', eth: 'ETH ETF',
   flowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' },
   a11yAmountYi: '{value} 亿美元', a11yAmountWan: '{value} 万', a11yNoFlow: '没有净流入',
-  a11yLabel: '{direction} {amount}', a11yCell: '{amount}，{scope}'
+  a11yLabel: '{direction} {amount}',
+  liveMark: '盘中 · 未定稿', liveShort: '盘中'
 }
 
 describe('the chart carries its own box', () => {
@@ -48,6 +49,34 @@ describe('the chart carries its own box', () => {
     const markup = renderToStaticMarkup(createElement(CapitalFlowChart, { rows, text }))
     expect(markup).toContain('class="mi-capital-conditions__chart"')
     expect(markup).toContain('class="mi-capital-conditions__chart-ticks"')
+  })
+})
+
+describe('today’s intraday bar', () => {
+  it('draws it hollow, marks the tick and says “not final” in the tooltip', async () => {
+    // 用户 2026-11-28：图上要看得出今天。形态按界面设计签字：空心柱、最后一个刻度写「盘中」、
+    // 提示里带「盘中 · 未定稿」——不靠读者从颜色或位置去猜。
+    const rowsWithLive: FlowChartRow[] = [
+      { tradingDate: '2026-11-26', funds: -300_000_000, btc: -120_000_000, eth: -60_000_000 },
+      { tradingDate: '2026-11-27', funds: -280_000_000, btc: -390_000_000, eth: -70_000_000 },
+      { tradingDate: '2026-11-28', funds: 900_000_000, live: true }
+    ]
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => root.render(createElement(CapitalFlowChart, { rows: rowsWithLive, text })))
+
+    const liveDay = container.querySelector<HTMLElement>('[data-trading-date="2026-11-28"]')!
+    expect(liveDay.querySelector('[data-series="funds"]')?.getAttribute('data-flow-live')).toBe('true')
+    // 已结算那几天不许被标成盘中。
+    expect(container.querySelector('[data-trading-date="2026-11-27"] [data-flow-live]')).toBeNull()
+    // 刻度自己认领今天。
+    expect(container.parentElement?.textContent).toContain('盘中')
+
+    await act(async () => liveDay.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })))
+    expect(container.querySelector('[data-flow-tooltip]')?.textContent).toContain('盘中 · 未定稿')
+    await act(async () => root.unmount())
+    container.remove()
   })
 })
 

@@ -59,6 +59,15 @@ export type NotificationEventDeclaration = {
    */
   diagnostic?: boolean
   /**
+   * **关键事实**：真事件，发生即说，不看钟点（2026-11-27 架构师定形，Chief 拍板）。
+   *
+   * 今天只有「一级指标偏离预期」有资格拿它。与 `diagnostic` 互斥；`criticalFact === true` 必须同时
+   * `category === 'reminder'`、`requiresUserAction === false`、`dedupeUnit === 'occurrence'`——
+   * 语义就是「发生了、你不用动手、一次发生」，失败类、要人处理、持续状况不许拿它（装配期红）。
+   * 额度**不写在声明里**：按类算，见 `notificationBypassQualification.criticalFactBypassPolicy`。
+   */
+  criticalFact?: boolean
+  /**
    * 读者面向的类型标签（契约 v2.38）：**只能声明、不许推导**。
    *
    * 判据只有一条：**一次性（failure）还是一直不对劲（needs-action）**；`completed` 是"好了/做完了"，
@@ -90,6 +99,14 @@ export type NotificationEventDeclaration = {
    * 「6 小时冷却」这类要求走这里，不写进生产者的判断——同一条规矩只允许有一个执行者。
    */
   minimumGapMs?: number
+  /**
+   * **手机这一档**每天最多打扰几个**去重故事**（同日同键只占一格），按 UTC 自然日。
+   *
+   * 与 `dailyLimit` 分开，因为两者管的事不同：那个是「这条事件今天不许再发」（整条拒收），
+   * 这个是「今天已经打扰过读者几次」——超了照写通知中心，只是不再推手机。
+   * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
+   */
+  channelDailyLimit?: number
   deprecated?: boolean
 }
 
@@ -154,7 +171,15 @@ const REQUESTED_LEVELS: readonly NotificationRequestedLevel[] = ['toast', 'popup
  * 三项同时满足才算：提醒类、不需要读者动手、一次发生。额度/安全/连接类都在别的档里，天然被挡住。
  * 新增一条 reminder 事件会自动获得资格，但一旦它改成 `requiresUserAction` 就当场红。
  */
-export function allowsCenterOmission(declaration: Pick<NotificationEventDeclaration, 'category' | 'requiresUserAction' | 'dedupeUnit'>): boolean {
+/**
+ * 「发生了、你不用动手、一次发生」——**两条规矩共用这一份谓词**：
+ * ① 批准档里可以省掉 `center`；② `criticalFact` 才能穿免打扰。
+ *
+ * 名字按**语义**取，不按某一条用途取：以前叫 `isNonActionableOccurrence`，改名是因为它一旦只为
+ * 「省 center」放宽（比如允许 `completed`），**夜里能响的集合会跟着一起变大**，而改的人不会知道。
+ * 要动这个函数，先想清楚两处都在用它。
+ */
+export function isNonActionableOccurrence(declaration: Pick<NotificationEventDeclaration, 'category' | 'requiresUserAction' | 'dedupeUnit'>): boolean {
   return declaration.category === 'reminder' &&
     declaration.requiresUserAction === false &&
     declaration.dedupeUnit === 'occurrence'
@@ -180,6 +205,10 @@ export function createNotificationEventCatalog(input: {
         (!Number.isSafeInteger(declaration.dailyLimit) || declaration.dailyLimit < 1)) {
         throw new Error(`notification-event-invalid-daily-limit:${declaration.id}:${String(declaration.dailyLimit)}`)
       }
+      if (declaration.channelDailyLimit !== undefined &&
+        (!Number.isSafeInteger(declaration.channelDailyLimit) || declaration.channelDailyLimit < 1)) {
+        throw new Error(`notification-event-invalid-channel-daily-limit:${declaration.id}:${String(declaration.channelDailyLimit)}`)
+      }
       if (declaration.minimumGapMs !== undefined &&
         (!Number.isSafeInteger(declaration.minimumGapMs) || declaration.minimumGapMs < 1)) {
         throw new Error(`notification-event-invalid-minimum-gap:${declaration.id}:${String(declaration.minimumGapMs)}`)
@@ -199,13 +228,25 @@ export function createNotificationEventCatalog(input: {
       // center 是批准档之一，可以省略——但**只给这一种事件**：提醒类（reminder）、不需要读者动手、
       // 一次发生（occurrence）。失败、要读者处理、持续状况必须留在中心，否则读者会丢事实。
       // 违反就**装配期拒收**：静默按 required 补上，会让一张写错的批准表永远发现不了。
-      if (!approvedDisruptionLevels.includes('center') && !allowsCenterOmission(declaration)) {
+      if (!approvedDisruptionLevels.includes('center') && !isNonActionableOccurrence(declaration)) {
         throw new Error(`notification-event-center-omission-not-allowed:${declaration.id}`)
       }
-      // 免打扰穿透只给**诊断**事件（读者亲手点的那一下）：批准里写了穿透、声明却不是诊断事件
-      // → 装配期红，点名 id。否则「谁能穿透」就退化成批准文件里的一行字，没有代码依据。
-      if (approval?.approvedBypassQuietHours === true && declaration.diagnostic !== true) {
-        throw new Error(`notification-event-bypass-not-diagnostic:${declaration.id}`)
+      // 免打扰穿透只有两种资格，且互斥：诊断（读者亲手点的那一下）与关键事实（真事件、发生即说）。
+      // 装配期挡三种写错，否则「谁能穿透」就退化成批准文件里的一行字，没有代码依据。
+      // 旧码 `notification-event-bypass-not-diagnostic` 已改名成 `…-unqualified`：它现在会说出假话
+      // （关键事实也能穿），旧码留在提交说明里方便查历史日志。
+      if (declaration.diagnostic === true && declaration.criticalFact === true) {
+        throw new Error(`notification-event-bypass-ambiguous:${declaration.id}`)
+      }
+      if (approval?.approvedBypassQuietHours === true
+        && declaration.diagnostic !== true
+        && declaration.criticalFact !== true) {
+        throw new Error(`notification-event-bypass-unqualified:${declaration.id}`)
+      }
+      // 关键事实的语义就是「发生了、不用动手、一次发生」——与「可以省略 center」同一组条件，
+      // 直接复用那一份判断，不在这里复制第二套。
+      if (declaration.criticalFact === true && !isNonActionableOccurrence(declaration)) {
+        throw new Error(`notification-event-critical-fact-not-a-fact:${declaration.id}`)
       }
       const entry: NotificationEventCatalogEntry = Object.freeze({
         ...declaration,

@@ -85,6 +85,9 @@
 .mi-clock__arrow.is-cpi { fill: var(--mi-clock-cat-cpi); }
 .mi-clock__arrow.is-payrolls { fill: var(--mi-clock-cat-payrolls); }
 .mi-clock__arrow.is-pce { fill: var(--mi-clock-cat-pce); }
+/* 结构日箭头（用户 2026-12-01）：与四类同一套几何，但**不占四类语义色**——用次级色，
+   一眼能看出「这是一支标记，不是第五类数据」。 */
+.mi-clock__arrow.is-structure { fill: var(--text-secondary); }
 
 /* 名字卡径向对准自己的箭头，中心在 r92（彩色流光带外、r101 发丝线内那条带上）：
    坐标由模型算（`left/top` 是盒子中心），这里只负责绝对定位与居中。
@@ -107,6 +110,20 @@
 .mi-clock__category-detail > strong { font-weight: 650; }
 .mi-clock__category-detail > ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 2px; }
 .mi-clock__category-detail li { white-space: nowrap; }
+/* 近 30 天的仓位变化期（用户 2026-11）：环内 r65 的 3×3 小方点。颜色取次级色——它是「注意到就好」
+   的提示，不是数据、也不该和四类箭头抢；方形与 12 点那颗圆点区分开。不可点、不可悬停。 */
+/* 结构日的名字卡：与四类名字同一套盒子（圆角、底色、描边、字号都与 `--mi-clock-category-name` 一致），
+   但它**不是按钮**——点开没有内容可看，做成按钮就是假控件。 */
+.mi-clock__structure { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; z-index: 3; }
+.mi-clock__structure-name { margin: 0; font: inherit; border-radius: 6px; padding: 1px 2px;
+  background: var(--surface-raised); border: 1px solid var(--border); font-size: var(--font-meta);
+  font-weight: 600; line-height: 1.35; color: var(--text); white-space: nowrap; cursor: pointer; }
+/* 悬停/聚焦与四类名字同一套反馈：它现在也是真按钮（浮层里列当天全部结构日）。 */
+.mi-clock__structure-name:hover, .mi-clock__structure-name:focus-visible,
+.mi-clock__structure-name[aria-expanded='true'] { color: var(--accent); }
+/* 两个分组标题（用户 2026-11-26）：时间只出现在这里——已发布组写日期，未来组写日期 + 倒计时。
+   行内一个时间都不留，所以这一层用次级色，读起来是「下面这组属于哪一期」。 */
+.mi-clock__category-group { margin-top: 2px; font-size: var(--font-meta); color: var(--muted); }
 /* 预期值单独上色（用户 2026-11）：只染数字那一层，整行仍是 `--text`；
    「未提供」与政策那行的概率都不带这个类，保持原来的颜色。
    色值取现成的 `--caution`（两套主题各一份），不新造。 */

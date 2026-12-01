@@ -37,9 +37,10 @@ import { wireCalendarReadings, wireMacroCalendarEventInterpretation } from './wi
 import { wireZeroXRouterCalendarSchedule } from './wiring/zeroXRouterCalendarSchedule'
 import { scheduleHistoricalValueFill } from './wiring/calendarStandardRows'
 import { createNarwhalStandardRowsWriter, startCalendarStandardRows } from './wiring/calendarStandardRowsNarwhal'
+import { wireMacroIndicatorReadings } from './wiring/macroIndicatorReadings'
 import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
-import { newsInterpretationWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
+import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import { registerDailyBriefingIpc } from './intelligence/ipc/registerDailyBriefingIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import type { AnalysisSessionDependencies } from './intelligence/analysis/analysisFollowUpSession'
@@ -55,13 +56,7 @@ import { landedFilterReader, registerCalendarEventReminder } from './intelligenc
 import { createCalendarReminderSettingsStore } from './intelligence/macro-calendar/calendarEventReminderSettingsStore'
 import { createPolicyPathQueryService } from './intelligence/policy-path/policyPathQueryService'
 import { registerPolicyPathIpc } from './intelligence/policy-path/ipc/registerPolicyPathIpc'
-import { createMacroIndicatorReadService } from './intelligence/macro-calendar/macroIndicatorReadService'
-import { readMacroIndicatorCardGap } from './intelligence/macro-calendar/macroIndicatorCardGapRead'
-import { registerMacroIndicatorIpc } from './intelligence/macro-calendar/ipc/registerMacroIndicatorIpc'
-import { createFredObservationsFetcher, readFredIndicatorYoY, readFredObservationForPeriod } from './intelligence/macro-calendar/fredIndicatorYoY'
-import { readNextReleaseForMetric } from './intelligence/macro-calendar/marketCalendarStandardMonthRead'
-import { readStandardActuals } from './intelligence/macro-calendar/macroIndicatorStandardActuals'
-import { readPolymarketConsensus } from './intelligence/macro-calendar/polymarketConsensus'
+import { readFredObservationForPeriod } from './intelligence/macro-calendar/fredIndicatorYoY'
 import { registerSyncRunIpc } from './intelligence/audit/ipc/registerSyncRunIpc'
 import { readPublishedTargetRange } from './intelligence/policy-path/readPublishedTargetRange'
 import { createSyncAuditStoreIfAvailable } from './intelligence/audit/syncAuditStore'
@@ -278,15 +273,16 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   sourceEnableListeners.set('policy-path-market', () => { void policyPathRuntime.sync() })
   // 期权偏斜（合并卡右半）：采集归产品自有作业（一小时一轮），开关一拨就排期/撤期；
   // 探针同时接给「数据源 → Deribit 期权 → 测试连接」，失败如实报「需要代理」。
+  /** 最近一轮**链没抓到**的原因（R46 阻断 1）：到期规模只认它——`lastFailureCode` 还包括「链抓到了、25Δ 括号没凑出来」，拿它判会把表里已有的到期说成「暂时读不到」。 */
+  let readOptionSkewFetchFailureCode: (() => string | undefined) | undefined
   const optionSkewWiring = wireOptionSkew({
     jobRuntime: deps.jobRuntime,
     platformFetch,
-    dataDir: getIntelligenceProductDataDir(),
+    dataDir: getIntelligenceProductDataDir(), database: macroCalendarBackend.storage.database,
+    // 这一轮的「采到没采到 / 聚合几行 / 写进去几行」必须进主进程日志，否则又是「跑完了、什么也没说」。
+    ...(deps.log === undefined ? {} : { log: deps.log }),
     isEnabled: async () => (await intelligenceModule.sourceProfileStore.resolveProfile('deribit-options')).enabled,
-    onReady: (parts) => {
-      intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot())
-      intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe())
-    }
+    onReady: (parts) => { intelligenceModule.publicQueryService.setOptionSkewReader(() => parts.readSnapshot()); intelligenceModule.sourcesService.setOptionSkewProbe(() => parts.probe()); readOptionSkewFetchFailureCode = parts.readLastFetchFailureCode }
   })
   sourceEnableListeners.set('deribit-options', () => optionSkewWiring.sync({ collectNow: true }))
   const {
@@ -310,6 +306,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   )
   const marketCalendar = composeStoredManualCalendar({ storage: macroCalendarBackend.storage,
     archive: intelligenceModule.macroCalendarEvidenceArchive, evidenceReady: intelligenceModule.macroCalendarEvidenceReady,
+    valueOverrides: macroCalendarBackend.valueOverrides, ...(deps.log === undefined ? {} : { log: deps.log }),
     requestGovernanceQueue: intelligenceModule.requestGovernanceQueue,
     readEnabledFeeds: readEnabledCalendarFeeds,
     // 「立刻跑一次日历采集」＝排一次 tick 作业，**拿到句柄才算触发**（失败不吞，返回 failed）。
@@ -326,12 +323,12 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...intelligenceModule.calendarManualDependencies })
   // 写入层端口（用户 2026-11-19）：配置线按懒读方式取，回填/迁移落完立刻生效。
   intelligenceModule.bindCalendarStandardWriteLayer(() => macroCalendarBackend.writeLayer)
-  const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
+  const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
   // Freshness rides on the same binding: the age is computed once, in the calendar runtime.
   // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts。
-  const { standardCalendarReader, calendarReminder } = wireCalendarReadings({
+  const { standardCalendarReader, calendarReminder, monthLevelProviders } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -339,7 +336,14 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     submitNotification: async (request) => getNotificationRuntime().submit(request),
     timeZone: () => currentReaderTimeZone(),
     ...(deps.log === undefined ? {} : { log: deps.log }),
-    writeLayer: macroCalendarBackend.writeLayer
+    writeLayer: macroCalendarBackend.writeLayer,
+    readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(), valueOverrides: macroCalendarBackend.valueOverrides,
+    /* **链式登记**：一个源可能有多条 listener（偏斜的排期 + 日历的开关缓存），
+       直接 `set` 会把先登记那条挤掉——那正是「拨了开关、偏斜作业不动」的来源。 */
+    onSourceToggle: (sourceId, refresh) => {
+      const previous = sourceEnableListeners.get(sourceId)
+      sourceEnableListeners.set(sourceId, () => { previous?.(); void refresh() })
+    }
   })
   const blsScheduleAndLatestValues = createBlsScheduleAndLatestValuesSyncWorkflow({
     schedule: macroCalendarBackend.blsEmploymentSchedule,
@@ -354,7 +358,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     ...(deps.log === undefined ? {} : { log: deps.log }),
     releaseValues: { database: macroCalendarBackend.storage.database, readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value }
   })
-  const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh }) : undefined
+  const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({
     jobRuntime: deps.jobRuntime,
     workflow: blsScheduleAndLatestValues,
@@ -377,8 +381,11 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   ] as const
   // 启动同步官方发布进标准表 + 历史补值（顺序契约与吞错语义见 wiring/calendarStandardRowsNarwhal.ts）：
   // `after` 是模块启动完成信号，`readLatest` 是惰性闭包（FRED fetcher 建在后面）。
-  startCalendarStandardRows({
+  const releasesLanded = startCalendarStandardRows({
     database: macroCalendarBackend.storage.database,
+    analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, // 待跑表住分析库，同一个句柄才读得到
+    jobRuntime: deps.jobRuntime,
+    profiles: calendarProfiles,
     listEffectiveMonthAsOf: macroCalendarBackend.repository.listEffectiveMonthAsOf,
     after: intelligenceModule.startupReady,
     readFredObservationForPeriod,
@@ -482,7 +489,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     // 时间线的「哪个开盘」也按设置的读者时区换算。
     timeZone: () => currentReaderTimeZone(),
     requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis,
-    ...newsInterpretationWiring(intelligenceModule.marketAnalysisRuntime),
+    ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings
   })
@@ -515,28 +522,23 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     console.log(JSON.stringify({ marker: 'MI_ANALYSIS_READ_DIAGNOSTIC', state: 'failed', errorCode: error instanceof Error ? error.message : 'unknown' }))
   }
   registerPolicyPathIpc(register, policyPathQueryService)
-  // FRED 的 key 只从模块那份凭据存储出（`fetchText` 负责加 `api_key`），这里不碰凭据本身。
-  const fredObservations = createFredObservationsFetcher((url, sourceId) => intelligenceModule.fetchText(url, sourceId))
-  // 排期只问标准表一处（编一个期次会去查一个不存在的盘）；盘口走预测市场那个源的出口，
-  // 它是 `authMode: none`，和 FRED 一样不在这里碰凭据。
-  const standardCalendarDatabase = macroCalendarBackend.storage.database
-  registerMacroIndicatorIpc(register, createMacroIndicatorReadService(macroCalendarBackend.repository, {
-    readOfficialYoY: (metricKey) => readFredIndicatorYoY(metricKey, fredObservations),
-    nextReleaseFor: (metricKey, asOf) => readNextReleaseForMetric(standardCalendarDatabase, { metricKey, asOf }),
-    readStandardActual: (metricKey, asOf) => readStandardActuals(standardCalendarDatabase, { metricKey, asOf }),
-    readMarketConsensus: (input) => readPolymarketConsensus({ ...input, fetchText: (url) => intelligenceModule.fetchText(url, 'policy-path-market') }),
-    // 「这一格为什么没有数」也只问标准表一处：待发布 / 无此数据 / 未提供（产品 41 号文）。
-    readCardGap: (metricKey, asOf) => readMacroIndicatorCardGap(standardCalendarDatabase, { metricKey, asOf })
-  }))
+  // 三张指标卡的只读接线整段在 `wiring/macroIndicatorReadings.ts`：这里只给出口与库。
+  const { fredObservations } = wireMacroIndicatorReadings({
+    register,
+    repository: macroCalendarBackend.repository,
+    database: macroCalendarBackend.storage.database,
+    fetchText: (url, sourceId) => intelligenceModule.fetchText(url, sourceId)
+  })
   registerSyncRunIpc(register, deps.jobRuntime, undefined, syncAudit, {
     // Read-only: the run log joins a task to the analysis it produced, and never writes either side.
     listRuns: () => intelligenceModule.marketAnalysisRuntime.repository.listRuns()
   })
   registerMacroEconomicCalendarIpc(auditedRegister, macroCalendarBackend.repository, macroCalendarBackend.manualBlsIcs, macroCalendarProviderSettings, {
     ...macroCalendarBackend,
-    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore
+    releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides, releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
+    valueOverrides: macroCalendarBackend.valueOverrides, valueOverrideStore: macroCalendarBackend.valueOverrideStore
   }, blsEmploymentMvpRefresh, blsScheduleAndLatestValues, macroCalendarBackend.fedFomcRefresh, marketCalendar,
-    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }))
+    { database: macroCalendarBackend.storage.database }, wireMacroCalendarEventInterpretation({ repository: macroCalendarBackend.repository, database: macroCalendarBackend.storage.database, invoke: intelligenceModule.structuredModelInvocation.invoke, jobRuntime: deps.jobRuntime, readLocale: () => deps.getAppLanguage?.() ?? Promise.resolve('zh-CN'), ...(deps.log === undefined ? {} : { log: deps.log }) }), monthLevelProviders, { queryMonth: standardCalendarReader.queryMonth }, deps.log)
   // The dashboard's 市场状态 block reads the collected macro series (synthetic dollar, gold) here.
   // Gold's 最新 cell additionally reads the live tick, which is reported beside the stored level and
   // is read by no window: the returns in this snapshot are computed from stored points alone.
@@ -586,7 +588,9 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     connection: {
       testProviderConnection: macroCalendarBackend.testProviderConnection,
       releaseTimeOverrides: macroCalendarBackend.releaseTimeOverrides,
-      releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore
+      releaseTimeOverrideStore: macroCalendarBackend.releaseTimeOverrideStore,
+      valueOverrides: macroCalendarBackend.valueOverrides,
+      valueOverrideStore: macroCalendarBackend.valueOverrideStore
     },
     blsEmploymentRefresh: blsEmploymentMvpRefresh,
     blsEmploymentSchedule: blsScheduleAndLatestValues,

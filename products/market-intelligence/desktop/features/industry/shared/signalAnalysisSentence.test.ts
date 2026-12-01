@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { productText } from '../../../shared/i18n/productText'
 import { signalAnalysisSentence, type SignalAnalysisCopyLookup, type SignalAnalysisCopyPart } from './signalAnalysisSentence'
+import { projectSignalAnalysisState, signalAnalysisStatePolicy } from '../../../../service/intelligence/analysis/signalAnalysisState'
+import { triggerStatusPolicy } from '../../../../service/intelligence/analysis/triggerStatusProjection'
 
 const states: Record<string, string> = {
   published: '分析已出',
@@ -15,7 +17,7 @@ const stopped: Record<string, string> = {
   'run-unrecognized': '状态读不出来',
   'run-expired': '这次分析跑过，但已经超过保存期，看不到结果'
 }
-const skippedReasons: Record<string, string> = { 'signal-cooldown-active': '同一规则刚分析过，这次不重复' }
+const skippedReasons: Record<string, string> = { 'hour-budget-exhausted': '本小时分析次数已达上限' }
 const failedReasons: Record<string, string> = { 'analysis-provider-error': '模型服务出错了' }
 
 const lookup: SignalAnalysisCopyLookup = (query: SignalAnalysisCopyPart) => {
@@ -37,16 +39,16 @@ describe('the analysis-progress sentence', () => {
     expect(signalAnalysisSentence(view('not-triggered'), lookup)).toBeUndefined()
     expect(signalAnalysisSentence(view('queued'), lookup)).toBeUndefined()
     expect(signalAnalysisSentence(view('published'), lookup)).toBe('分析已出')
-    expect(signalAnalysisSentence(view('skipped', 'signal-cooldown-active'), lookup)).toBe('这次没有分析：同一规则刚分析过，这次不重复')
+    expect(signalAnalysisSentence(view('skipped', 'hour-budget-exhausted'), lookup)).toBe('这次没有分析：本小时分析次数已达上限')
     expect(signalAnalysisSentence(view('failed', 'analysis-provider-error'), lookup)).toBe('分析了但没成：模型服务出错了')
     expect(signalAnalysisSentence(view('stopped', 'run-cancelled'), lookup)).toBe('这次运行被取消了')
     expect(signalAnalysisSentence(view('stopped', 'run-superseded'), lookup)).toBe('这次已被更新的一次取代，不用等')
   })
 
   it('blames the reader’s own switch, not the system, when auto-analysis is off', () => {
-    const off = { analysisOffByReader: true, analysisState: 'skipped', analysisReason: 'signal-cooldown-active' } as never
+    const off = { analysisOffByReader: true, analysisState: 'skipped', analysisReason: 'hour-budget-exhausted' } as never
     expect(signalAnalysisSentence(off, lookup)).toBe('你关闭了自动分析，这条信号不会自动分析')
-    // 关掉之后即使还有运行状态，也不该说成「这次没分析（因为冷却）」——责任指错了。
+    // 关掉之后即使还有运行状态，也不该说成「这次没分析（因为额度）」——责任指错了。
     const offQueued = { analysisOffByReader: true, analysisState: 'queued' } as never
     expect(signalAnalysisSentence(offQueued, lookup)).toBe('你关闭了自动分析，这条信号不会自动分析')
   })
@@ -57,7 +59,7 @@ describe('the analysis-progress sentence', () => {
 
   it('keeps the two code tables apart instead of merging them', () => {
     // 失败的码喂给账本表、账本码喂给失败表：两边都查不到，都落兜底，不许串表。
-    expect(signalAnalysisSentence(view('failed', 'signal-cooldown-active'), lookup)).toBe('分析了但没成：原因没记录')
+    expect(signalAnalysisSentence(view('failed', 'hour-budget-exhausted'), lookup)).toBe('分析了但没成：原因没记录')
     expect(signalAnalysisSentence(view('skipped', 'analysis-provider-error'), lookup)).toBe('这次没有分析：原因没记录')
   })
 
@@ -105,4 +107,30 @@ describe('the path the cards actually read', () => {
       }
     }
   })
+})
+
+it('keeps the unreadable sentence on the board, and out of the ledger code list', () => {
+  // 两件事一起钉：① 牌子上必须有一句人话（不然读者看到「原因没记录」）；
+  // ② 它不许进账本码闭集——没有任何一行会带它，登记进去就是第三枚空码。
+  const code = signalAnalysisStatePolicy.readinessUnavailableReason
+  const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.signalAnalysis
+  const en = productText['en-US'].pages.intelligence.portal.dashboard.signalAnalysis
+  expect((zh.boardReasons as Record<string, string>)[code]).toBeTruthy()
+  expect((en.boardReasons as Record<string, string>)[code]).toBeTruthy()
+  expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain(code)
+})
+
+it('keeps the low mark on the board, and both board constants out of the ledger code list', () => {
+  // 低档按设计不写账本，所以它只在牌子上说话——搬的是「登记在哪张表」，生产者还是那一个源码常量。
+  const low = projectSignalAnalysisState({ severity: 'low', row: undefined, run: undefined })
+  expect(low).toMatchObject({ analysisState: 'skipped', analysisReason: signalAnalysisStatePolicy.lowSeverityReason })
+
+  const zh = productText['zh-CN'].pages.intelligence.portal.dashboard.signalAnalysis
+  const en = productText['en-US'].pages.intelligence.portal.dashboard.signalAnalysis
+  for (const code of [signalAnalysisStatePolicy.lowSeverityReason, signalAnalysisStatePolicy.readinessUnavailableReason]) {
+    expect((zh.boardReasons as Record<string, string>)[code]).toBeTruthy()
+    expect((en.boardReasons as Record<string, string>)[code]).toBeTruthy()
+    // 两个家不许都留着：还在账本码闭集里，下一个人就会以为它有生产者（我们为「空码」清过两次）。
+    expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).not.toContain(code)
+  }
 })

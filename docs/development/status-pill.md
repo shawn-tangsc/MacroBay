@@ -50,7 +50,7 @@ forbids 9px; a second size would be a new type scale invented at a call site.
 
 The tone rides on **the dot and the border**, and the word itself stays `--text-strong`. That is a
 deliberate departure from colouring the text: `color: var(--danger)` is a foreground the
-`check:danger-color` gate refuses to grow (3.25–3.94 against dark surfaces, body-text floor 4.5),
+`check:danger-color` gate refuses to grow (3.71–4.50 against dark surfaces, body-text floor 4.5),
 and an 11px pill word is body text. The pill still reads in grayscale — the word carries the state,
 the dot and the border only reinforce it.
 

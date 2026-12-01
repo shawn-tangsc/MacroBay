@@ -28,6 +28,12 @@ export type CalendarCardEvent = Readonly<{
   /** 这条事件来自哪些日历来源（`sourceId`）：卡片按「来源当前启用」过滤时只读它。 */
   sourceIds?: readonly string[]
   titleKey: string
+  /**
+   * 事件码（`evt.*` / 指标码）。**`titleKey` 不是它**：市场腿的 `titleKey` 是已经本地化好的名字，
+   * 界面语言一换就变；拿名字当身份去比，中文界面能对上、英文界面静默失效。
+   * 卡片要「认某一条已知事件」（例如把期权到期的规模挂到标准表那一行上）时只认这个码。
+   */
+  eventNameKey?: string
   /** The 0xRouter route's country for this event, already localised; absent on the official route. */
   countryName?: string
   /** 国家码原值（名字查不到时的第二档）。 */
@@ -52,6 +58,8 @@ export type CalendarCardEvent = Readonly<{
 export type CalendarCardRow = Readonly<{
   eventKey: string
   titleKey: string
+  /** 事件码：卡片认「某一条已知事件」时唯一的身份，见 `CalendarCardEvent.eventNameKey`。 */
+  eventNameKey?: string
   /** The 0xRouter route's country, already localised; absent on the official route. */
   countryName?: string
   /** 国家码原值（名字查不到时的第二档）。 */
@@ -163,6 +171,7 @@ function cardSurprise(assessment: MarketCalendarSurpriseAssessment): CalendarCar
 function toRow(event: CalendarCardEvent, kind: CalendarCardRow['kind'], asOf: string): CalendarCardRow {
   return {
     eventKey: event.eventKey, titleKey: event.titleKey,
+    ...(event.eventNameKey === undefined ? {} : { eventNameKey: event.eventNameKey }),
     ...(event.countryName ? { countryName: event.countryName } : {}),
     ...(event.countryCode ? { countryCode: event.countryCode } : {}),
     month: instantOf(event).slice(0, 7),
@@ -246,18 +255,41 @@ export function projectUpcomingCalendarCard(
    */
   const topImportance = events.filter(event => isIndicatorTier(event)
     || (event.category !== 'economic-indicator' && event.importance === 'high'))
-  const candidates = topImportance
-    .filter(event => event.lifecycleState === 'scheduled' && withinWindow(event, asOf, policy))
-    .sort((left, right) => instantOf(left).localeCompare(instantOf(right)) || left.eventKey.localeCompare(right.eventKey))
-  const upcoming = selectUpcomingRows(candidates, policy.maximumUpcomingRows).map(event => toRow(event, 'upcoming', asOf))
-  const today = topImportance
-    .filter(event => event.lifecycleState === 'released' && releasedRecently(event, asOf, policy.releasedWindowDays) && moved(event))
-    // Newest first: the reader wants the latest print at the top of this section.
-    .sort((left, right) => instantOf(right).localeCompare(instantOf(left)) || left.eventKey.localeCompare(right.eventKey))
-    .slice(0, policy.maximumTodayRows)
+  /**
+   * **只剩「最新一天已公布的一级、二级指标」**（用户 2026-12-02）。
+   *
+   * 三件事一起改，少做一件读者看到的就不对：
+   * - 「待发布」整段撤掉：它不是今天的重点，还占掉半屏（标题与行都不留，不留空壳）；
+   * - 已公布**不再按「有变化」筛**（`moved` 那个条件去掉）：那天发布了什么就列什么，
+   *   没动的那几条同样是当天的一级/二级指标；
+   * - 只取**最新那一天**（已公布里最近的一天），不是最近 N 天混在一起。
+   */
+  /**
+   * **只认今天与昨天**（用户 2026-12-02 追加）：超过一天的不再算「最近已公布」。
+   *
+   * 最近一次公布若发生在前天或更早，那块**不拿旧数据顶着**——直接走空态。锚点是 `asOf` 的
+   * UTC 日（与这一段原本的 `releasedRecently` 同一把尺子，不另起一套时区）。
+   */
+  const asOfDay = asOf.slice(0, 10)
+  const yesterday = new Date(Date.parse(`${asOfDay}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10)
+  const releasedIndicators = topImportance.filter(event => event.lifecycleState === 'released'
+    && isIndicatorTier(event) && (event.scheduledDate === asOfDay || event.scheduledDate === yesterday))
+  const latestDay = releasedIndicators
+    .map(event => event.scheduledDate)
+    .sort((left, right) => right.localeCompare(left))[0]
+  const today = releasedIndicators
+    .filter(event => event.scheduledDate === latestDay)
+    /**
+     * 顺序：同一天内**一级在二级之前**，同档按时刻升序（用户 2026-12-02）。档位判据与「谁准进
+     * 名单」共用 `isIndicatorTier` 那一个函数，链接口一起改的时候不会一边改一边漏。
+     */
+    .sort((left, right) => (left.tier ?? 9) - (right.tier ?? 9)
+      || instantOf(left).localeCompare(instantOf(right)) || left.eventKey.localeCompare(right.eventKey))
     .map(event => toRow(event, 'released-changed', asOf))
   return {
-    today, upcoming,
-    state: today.length > 0 || upcoming.length > 0 ? 'available' : 'empty'
+    today,
+    // 待发布整段已撤（用户 2026-12-02）：字段保留成空数组，渲染那侧不再画这一节。
+    upcoming: [],
+    state: today.length > 0 ? 'available' : 'empty'
   }
 }

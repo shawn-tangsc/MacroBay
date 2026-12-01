@@ -24,6 +24,15 @@ const contrast = (a: string, b: string): number => {
   return (high + 0.05) / (low + 0.05)
 }
 
+/** `color-mix(in srgb, a weight, b)`：sRGB 里按权重插值——浏览器就是这么算的，不是线性光。 */
+function mixSrgb(accent: string, base: string, weight: number): string {
+  const channel = (hex: string, index: number): number => parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16)
+  const mixed = [0, 1, 2].map((index) =>
+    Math.round(channel(accent, index) * weight + channel(base, index) * (1 - weight))
+  )
+  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
+}
+
 const hexOf = (block: string, name: string): string => {
   const match = new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(block)
   if (match?.[1] === undefined) throw new Error(`missing --${name}`)
@@ -149,5 +158,107 @@ describe('UI token file', () => {
       expect(contrast(expectText, surface), `${variant}：${expectText} 压在 ${surface} 上`)
         .toBeGreaterThanOrEqual(4.5)
     }
+  })
+
+  /**
+   * 深色 `--danger` 当**非文字危险标记**（月格里那颗红点）用时，量的是它实际压着的两种格子底色，
+   * 门槛是图形 3:1——不是正文的 4.5（正文那条归 `check:danger-color` 的基线，两件事不互相顶替）。
+   *
+   * 两种底色都是默认态：普通格的 `--surface`，和「今天 + 选中」那一格的
+   * `color-mix(in srgb, var(--accent) 12%, var(--surface))`（`styles.css` 里就这一条算式，这里照它算）。
+   * 旧值 `#d9393e` 在这两格上是 3.94 / **2.87**：普通格过、默认选中那格不过——所以把它改回去，这条必红。
+   * 口径见 `docs/ui-rules.md`（2026-11-26）：够不到就改 token 或改底色，不许按格调色、不许登记例外。
+   */
+  it('keeps the dark danger mark legible on the two cell fills it is drawn on', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const shellDark = shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]'))
+    const danger = hexOf(shellDark, 'danger')
+    const surface = hexOf(shellDark, 'surface')
+    const selectedToday = mixSrgb(hexOf(shellDark, 'accent'), surface, 0.12)
+
+    expect(contrast(danger, surface), `深色 ${danger} 压在普通格 ${surface} 上`).toBeGreaterThanOrEqual(3)
+    expect(contrast(danger, selectedToday), `深色 ${danger} 压在「今天+选中」格 ${selectedToday} 上`)
+      .toBeGreaterThanOrEqual(3)
+  })
+
+  /**
+   * `--info-mark` 是**非文字信息标记**（当前唯一使用处：月格上边缘的期权交割蓝线），所以量它压着的
+   * 三种格子底色：普通格 `--surface`、hover 格（`--accent` 6% 压 surface）、「今天 + 选中」格（12%）。
+   * 门槛是图形 3:1，不是正文 4.5——它不承载任何句子。
+   *
+   * 两种主题都要量，而且方向不同（架构师 `bf28a2b3f`）：**深色往暗、浅色往浅**都会掉到 3 以下。
+   * 数字对现在的值：深 5.61 / 4.87 / 4.09，浅 4.84 / 4.48 / 4.13。
+   */
+  it('keeps the info-mark legible on the three cell fills it can sit on, in both themes', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const shellBlocks = {
+      dark: shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]')),
+      light: shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+    } as const
+    const tokenBlocks = { dark, light } as const
+
+    for (const theme of ['dark', 'light'] as const) {
+      const mark = hexOf(tokenBlocks[theme], 'info-mark')
+      const surface = hexOf(shellBlocks[theme], 'surface')
+      const accent = hexOf(shellBlocks[theme], 'accent')
+      const fills = {
+        普通格: surface,
+        'hover 格（accent 6%）': mixSrgb(accent, surface, 0.06),
+        '今天+选中格（accent 12%）': mixSrgb(accent, surface, 0.12)
+      }
+      for (const [name, fill] of Object.entries(fills)) {
+        expect(contrast(mark, fill), `${theme}：${mark} 压在${name} ${fill} 上`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+
+  /** `--info-mark` 只许在这张表里按主题各定义一次：第二处定义就是第二个颜色来源。 */
+  it('defines --info-mark once per theme and nowhere else', () => {
+    expect(css.match(/--info-mark\s*:/g) ?? []).toHaveLength(2)
+    expect(dark).toMatch(/--info-mark:\s*#4c8dff;/)
+    expect(light).toMatch(/--info-mark:\s*#2a6fd6;/)
+  })
+
+  /**
+   * 遮罩**只有一个值**（架构师 2026-11-26 签，`644367d1c` 已把口径写进 ui-rules）。
+   *
+   * 自绘层读 `--scrim`，antd 的 Drawer/Modal 读 `colorBgMask`——两边必须是同一个 rgba。
+   * 这条棘轮就是「一个值」的判据：改任一边（哪怕只换 alpha 的写法）都会红。
+   * 45% 是 antd 出厂那一档、用户已经看过的那一档；58% 只是两处字面量，没有设计记录。
+   */
+  it('keeps --scrim and antd colorBgMask at one and the same rgba', () => {
+    const alphas = [dark, light].map((block) => /--scrim:\s*rgb\(0 0 0 \/ (\d+)%\)/.exec(block)?.[1])
+    // 两个主题块各写一次、且同值：只写一个块，另一个主题就退化成继承。
+    expect(alphas[0]).toBeDefined()
+    expect(alphas[1]).toBe(alphas[0])
+    expect(css.match(/--scrim\s*:/g) ?? []).toHaveLength(2)
+
+    const expected = Number(alphas[0]) / 100
+    for (const variant of ['dark', 'light'] as const) {
+      // 比**数**不比写法：`0.5` 与 `0.50` 是同一个遮罩，棘轮咬的是值，不是字体。
+      const mask = /rgba\(0, 0, 0, ([\d.]+)\)/.exec(WINDOW_ANTD_COLOR_TOKENS[variant].colorBgMask)?.[1]
+      expect(Number(mask), `${variant} 的 colorBgMask 与 --scrim 不是同一个值`).toBe(expected)
+    }
+  })
+
+  /**
+   * 浅色面板与「遮罩合成底」仍要分得开：面板 `--surface` 对 `--bg` 压上遮罩后的底色 ≥ 3:1
+   * （实测 3.36）。扣住这个下限，是为了「有人把 alpha 一路调低、遮罩变成看不见的薄膜」时会红。
+   *
+   * 深色**不作判据**：深色 `--bg` 本来就只有 #0b0d10，任何 alpha 的合成底对面板都只有 1.13 上下
+   * （45% 是 1.12）——那一档的分离由 `--border` 与面板外阴影承担，遮罩不负责，断言它等于钉死一个
+   * 物理上到不了的数。
+   */
+  it('keeps the light panel separable from the background the scrim dims', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const lightShell = shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+
+    const alpha = Number(/--scrim:\s*rgb\(0 0 0 \/ (\d+)%\)/.exec(light)?.[1]) / 100
+    // 遮罩是纯黑半透明：合成后每个通道乘 `1 - alpha`（sRGB 里就是这么算的，不是线性光）。
+    const dimmed = `#${(hexOf(lightShell, 'bg').slice(1).match(/.{2}/gu) ?? [])
+      .map((pair) => Math.round(parseInt(pair, 16) * (1 - alpha)).toString(16).padStart(2, '0'))
+      .join('')}`
+
+    expect(contrast(hexOf(lightShell, 'surface'), dimmed)).toBeGreaterThanOrEqual(3)
   })
 })

@@ -27,6 +27,7 @@ import {
   type IntelligenceSourceProfile
 } from '../schema/intelligenceSource'
 import { createSourceProfileStore, type SourceProfileStore } from './sourceProfileStore'
+import { materializeDefaultSourceProfiles } from './defaultSourceProfiles'
 import { probeIntelligenceSourceConnection } from './intelligenceSourceConnectivity'
 import { createSourceRuntimeOrchestrator } from './sourceRuntimeOrchestrator'
 import { syncSourceOwnedJobSchedules } from './sourceOwnedJobSchedules'
@@ -56,22 +57,10 @@ import {
   defaultIntelligenceCredentialRef,
   type IntelligenceCredentialStore
 } from '../store/intelligenceCredentialStore'
-
-const intelligenceSourceStartupRecoveryPolicy = {
-  distinctSourceIds(profiles: readonly IntelligenceSourceProfile[]): string[] {
-    return [...new Set(profiles.map((profile) => profile.sourceId))]
-  }
-} as const
-
-const startupRecoveryFailureIsolationPolicy = {
-  async recoverSource(operation: () => Promise<void>): Promise<void> {
-    try {
-      await operation()
-    } catch {
-      // One source cannot block its neighbors or expose its failure details.
-    }
-  }
-} as const
+import {
+  intelligenceSourceStartupRecoveryPolicy,
+  startupRecoveryFailureIsolationPolicy
+} from './sourceStartupRecoveryPolicies'
 
 const intelligenceSourcesSafeRequestBudgetPolicy = {
   millisecondsPerSecond: 1_000
@@ -179,7 +168,10 @@ export function createIntelligenceSourcesService(deps: {
     if (initialized) return
     if (initialization) return initialization
 
-    const run = recoverSavedProfiles()
+    // 先把「默认开」的源落成 profile，再恢复：恢复只认存过的 profile，没存过的源既不排期也不采集，
+    // 而界面按默认 profile 画成「开着」——新装会表现为「开关都开着、一条都采不到」。
+    const run = materializeDefaultSourceProfiles(deps.profileStore)
+      .then(() => recoverSavedProfiles())
       .then(() => {
         initialized = true
       })

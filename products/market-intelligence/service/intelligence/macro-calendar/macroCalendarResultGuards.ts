@@ -1,5 +1,6 @@
 import {
   macroCalendarProviderSettingsPolicy,
+  type ClearMacroEconomicCalendarManualValueInput,
   type ClearMacroEconomicCalendarReleaseTimeInput,
   type DashboardSourceConnectionResult,
   type MacroCalendarProviderActionResult,
@@ -12,6 +13,7 @@ import {
   type RefreshBlsEmploymentReleaseResult,
   type RefreshFedFomcDecisionResult,
   type SaveMacroCalendarProviderInput,
+  type SetMacroEconomicCalendarManualValueInput,
   type SetMacroEconomicCalendarReleaseTimeInput,
   type SyncBlsScheduleAndValuesResult
 } from '../../../contracts/macro/economicCalendarQueryContracts'
@@ -292,9 +294,44 @@ export function isReleaseTimeInput(value: unknown): value is SetMacroEconomicCal
     Object.getOwnPropertySymbols(record).length === 0 &&
     typeof record.eventKey === 'string' && typeof record.scheduledAt === 'string' && typeof record.scheduledDate === 'string'
 }
-export function isClearReleaseTimeInput(value: unknown): value is ClearMacroEconomicCalendarReleaseTimeInput {
+/** 「只带一个 eventKey」的输入：清两类覆盖共用这一个形状检查。 */
+function isEventKeyOnlyInput(value: unknown): value is { eventKey: string } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   return Object.getOwnPropertyNames(record).length === 1 && Object.hasOwn(record, 'eventKey') &&
     Object.getOwnPropertySymbols(record).length === 0 && typeof record.eventKey === 'string'
+}
+
+export function isClearReleaseTimeInput(value: unknown): value is ClearMacroEconomicCalendarReleaseTimeInput {
+  return isEventKeyOnlyInput(value)
+}
+
+export function isClearManualValueInput(value: unknown): value is ClearMacroEconomicCalendarManualValueInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const fields = Object.getOwnPropertyNames(record)
+  return Object.getOwnPropertySymbols(record).length === 0 && fields.length === 3 &&
+    ['countryCode', 'metricKey', 'periodKey'].every((field) => fields.includes(field)) && isValueIdentity(record)
+}
+
+/** 身份三段的形状：三段都得是字符串，且都不含分隔符（拼出来才不会串位）。 */
+function isValueIdentity(value: Record<string, unknown>): boolean {
+  return ['countryCode', 'metricKey', 'periodKey'].every((field) =>
+    typeof value[field] === 'string' && (value[field] as string).trim() !== '' && !(value[field] as string).includes('|'))
+}
+
+/**
+ * 人工填值的提交：身份三段必有，`consensus` / `actual` 可有可无（缺省就是「这一侧没有覆盖」）。
+ * 只校验形状，不在这里拼键、也不判数值——拼键只在 `calendarValueKey` 一处，数值的合法性尺
+ * 只有一个地方管（store 的 `set`），编辑器的更严格形状是界面那侧的事。
+ */
+export function isSetManualValueInput(value: unknown): value is SetMacroEconomicCalendarManualValueInput {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const fields = Object.getOwnPropertyNames(record)
+  if (Object.getOwnPropertySymbols(record).length > 0) return false
+  if (fields.some((field) => !['countryCode', 'metricKey', 'periodKey', 'consensus', 'actual'].includes(field))) return false
+  if (!isValueIdentity(record)) return false
+  return (record.consensus === undefined || typeof record.consensus === 'string') &&
+    (record.actual === undefined || typeof record.actual === 'string')
 }

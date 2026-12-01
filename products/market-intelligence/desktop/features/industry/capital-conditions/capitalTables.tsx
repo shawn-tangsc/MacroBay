@@ -1,6 +1,10 @@
 import { Button } from 'antd'
+
+import { helpTrigger } from '@platform/ui/components/popover'
+
 import { CircleSlash, TriangleAlert } from 'lucide-react'
 
+import { capitalRowSourceUrl } from './capitalRowSource'
 import { etfFlowPolicy } from '../../../../contracts/etfFlows'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import { DASH_CELLS, DashEtfRow, SkeletonEtfRow, type UnavailableNotice } from './capitalUnavailable'
@@ -8,6 +12,13 @@ import type { DashboardCapitalConditionsState, DashboardEtfFlowAsset, DashboardE
 import type { SourceCellOff } from '../shared/sourceCellOff'
 
 type DashboardCapitalCellOff = SourceCellOff
+
+/**
+ * 盘中读数那**一句话**（用户 2026-11-28：「描述性的，给我收到 icon hover 里面去」）。
+ *
+ * 抽成纯函数是为了能直接钉住它：浮层内容不进静态 markup，用渲染结果断不了这句；
+ * 而它是这张表里唯一一处「数在浮层里」的文字，措辞与基数（昨日结算）都必须被守住。
+ */
 
 /**
  * 资金面卡的两张表（稳定币 / ETF），以及它们在三种缺失下的画法。
@@ -27,13 +38,17 @@ export type CapitalTableText = Readonly<{
   change30d: string
   totalSupply: string
   stablecoin: string
-  stablecoinScope: string
   btc: string
   eth: string
   latest: string
   windowDays: string
-  coverage: string
+  /** 窗口不完整时格子里那句「不足 N 天」。 */
+  cumulativeShortfall: string
+  /** 同一格的说明：累到哪一天、读到几天、为什么不给数（`{days}` / `{covered}`）。 */
+  cumulativeShortfallDetail: string
   streakColumn: string
+  /** 「总供给」这一列的来源说明（只进表头 ⓘ）。 */
+  totalSupplySourceNote: string
   streakDays: string
   streakDaySingle: string
   shortFlowDirections: Record<'inflow' | 'outflow' | 'zero', string>
@@ -43,6 +58,10 @@ export type CapitalTableText = Readonly<{
   etfMissingValueMissing: string
   etfComparisonUnaligned: string
   etfComparisonLagging: string
+  /** 行名外链的读屏名模板（`{name}` 是行名本身）：读屏要听得出**去哪**。 */
+  rowSourceLinkAria: string
+  /** 盘中那一行的行名：`{day}` 是哪天（例如「11-29 盘中」）。 */
+  todayRowName: string
 }>
 
 /**
@@ -70,19 +89,40 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
   /** 这一格没启用：表留着，词写在这一行的数据列里（行内状态词，不整表换块）。 */
   cellOff?: DashboardCapitalCellOff
 }>): React.ReactElement {
-  const column = (flow: 'change1dUsd' | 'change7dUsd' | 'change30dUsd', percent: 'change1dPercent' | 'change7dPercent' | 'change30dPercent'): React.ReactElement =>
-    state === undefined
-      ? <td />
-      : <td data-flow-direction={flowDirection(state[flow])}>{state[flow]}</td>
   const dataText = useProductTextKey() as (key: string) => string
+  /**
+   * 用户 2026-11-25：三格与总供给全部来自**同一条逐日序列**（全部美元稳定币、完整 UTC 日）。
+   * 序列不够长的窗口显示「数据不足」——不拿少的几天凑，也不退回源端的日/周/月锚点。
+   */
+  const series = state?.stablecoinSeries
+  /** 盘中总供给（已格式化）；源端拿不到就没有，那一行整条不画。 */
+  const todayTotalUsd = state?.todayTotalUsd
+  /** 盘中数属于哪一天：采集时刻的 UTC 日（读者看到的「今天」就是它）。 */
+  const todayDay = state?.observedAt.slice(0, 10)
+  const windowOf = (days: 1 | 7 | 30) => series?.windows.find((window) => window.days === days)
+  const insufficient = dataText('pages.intelligence.portal.dashboard.capitalConditions.stablecoinInsufficient')
+  const column = (days: 1 | 7 | 30): React.ReactElement => {
+    const window = windowOf(days)
+    if (state === undefined) return <td />
+    return window === undefined
+      ? <td data-window-insufficient="true">{insufficient}</td>
+      : <td data-flow-direction={flowDirection(window.flow)}>
+        {/* 主数字与「较前值」分两行（用户 2026-11-28：四格挤在一起）：一行只放一个数，
+            窄容器里也不会把金额、括号和百分比压成一团。 */}
+        <span className="mi-capital-conditions__flow-main">{window.flow}</span>
+        <span className="mi-capital-conditions__pct">{window.percent}</span>
+      </td>
+  }
   // 状态行只有一处：这一格没启用（**没有动作**，动作在标题行）> 整卡读不到（带动作）。
   const statusRow: Readonly<{ kind: 'cell-off' | 'unavailable'; tone: 'disabled' | 'unreadable'; sentence: string; action?: Readonly<{ label: string; run: () => void }> }> | undefined =
     cellOff === undefined
       ? notice === undefined ? undefined : { kind: 'unavailable', tone: 'unreadable', sentence: notice.sentence, action: notice.action }
       : { kind: 'cell-off', tone: 'disabled', sentence: format(dataText('pages.intelligence.portal.data.sourcesNotEnabledWithSource'), { source: cellOff.sourceLabel }) }
-  // state-ternary: reviewed — 只决定要不要给百分号小格子挂方向属性；五列表头两种状态下都在。
-  const head = (label: string, flow: 'change1dUsd' | 'change7dUsd' | 'change30dUsd', percent: 'change1dPercent' | 'change7dPercent' | 'change30dPercent'): React.ReactElement =>
-    <th scope="col">{label}<span className="mi-capital-conditions__pct" {...(state === undefined ? {} : { 'data-flow-direction': flowDirection(state[flow]) })}>{state === undefined ? '' : `(${state[percent]})`}</span></th>
+  /**
+   * 表头只写窗口名（1D / 7D / 30D）。百分比是**那一格的数**，不是列名的一部分——
+   * 挂在表头上读者会以为「1D」这一列自带 −0.10%（用户 2026-11-28：「表头都要换，应该要更合理一点」）。
+   */
+  const head = (label: string): React.ReactElement => <th scope="col">{label}</th>
   return <table className="mi-capital-conditions__etf-table mi-capital-conditions__stable-table">
     <colgroup>
       <col className="mi-capital-conditions__etf-col-asset" />
@@ -91,10 +131,12 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
     </colgroup>
     <thead><tr>
       <th scope="col">{text.asset}</th>
-      {head(text.change1d, 'change1dUsd', 'change1dPercent')}
-      {head(text.change7d, 'change7dUsd', 'change7dPercent')}
-      {head(text.change30d, 'change30dUsd', 'change30dPercent')}
-      <th scope="col">{text.totalSupply}</th>
+      {head(text.change1d)}
+      {head(text.change7d)}
+      {head(text.change30d)}
+      {/* 「总供给」是绝对值：公开 API 的汇总与官网首页那个总数不是同一份（差几个十亿美元）。
+          这句话只进 ⓘ——用户 2026-11-29：「对，用一个 icon」。 */}
+      <th scope="col">{text.totalSupply}{helpTrigger({ text: text.totalSupplySourceNote })}</th>
     </tr></thead>
     <tbody>
       {/* 状态行：表头下面的第一行、跨全部数据列。行名与表头一个字不改。
@@ -116,19 +158,39 @@ export function StablecoinTable({ state, text, notice, cellOff }: Readonly<{
         </tr>}
       <tr data-cell-off={cellOff === undefined ? undefined : 'stablecoin'}>
         <th scope="row">
-          <span className="mi-capital-conditions__asset-name">{text.stablecoin}</span>
-          <span className="mi-capital-conditions__asset-scope">{text.stablecoinScope}</span>
+          {/* 行名只说「稳定币」：范围不在名字后面重复（用户 2026-11-26）。图下/表内那行口径说明
+              也按同一条要求整块删掉了，范围只由列头与这一格的行名承担。 */}
+          <span className="mi-capital-conditions__asset-name">
+            <a className="mi-capital-conditions__asset-link" href={capitalRowSourceUrl('stablecoin')}
+              target="_blank" rel="noreferrer" data-row-source="stablecoin"
+              aria-label={format(text.rowSourceLinkAria, { name: text.stablecoin })}>
+              {text.stablecoin}
+            </a>
+          </span>
+          {/* 这行数截到哪一天：与图上最后一根柱同一个日期（序列的最后一天）。 */}
+          {series === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{format(dataText('pages.intelligence.portal.dashboard.capitalConditions.rowAsOf'), { day: series.asOfDay.slice(5) })}</span>}
+
         </th>
         {cellOff
           // 源未启用 = **确实没有**（读者自己关的）→ 每一格画横杠；旧读数一个都不许留。
           ? DASH_CELLS.map((key) => <td key={key} data-cell-dash="true">—</td>)
           : <>
-              {column('change1dUsd', 'change1dPercent')}
-              {column('change7dUsd', 'change7dPercent')}
-              {column('change30dUsd', 'change30dPercent')}
-              <td className="mi-capital-conditions__stable-supply">{state === undefined ? null : state.currentUsd}</td>
+              {column(1)}
+              {column(7)}
+              {column(30)}
+              <td className="mi-capital-conditions__stable-supply">{series === undefined ? null : series.totalUsd}</td>
             </>}
       </tr>
+      {/* 盘中那一行（用户 2026-11-29：「流入了 1314.4M」对不上总供给，就是因为今天的绝对数没露出来）：
+          行名带日期，中间三列**合并留空**（那三格是「不适用」，不是「没有」——本表的 `—` 已经有
+          「源未启用＝确实没有」的意思，不借它），值进总供给列，与上面那格上下对齐、直接可比。 */}
+      {todayTotalUsd === undefined || todayDay === undefined
+        ? null
+        : <tr data-live-row>
+          <th scope="row">{format(text.todayRowName, { day: todayDay.slice(5) })}</th>
+          <td colSpan={3} className="mi-capital-conditions__live-gap" aria-hidden="true" />
+          <td className="mi-capital-conditions__stable-supply" data-live-supply>{todayTotalUsd}</td>
+        </tr>}
     </tbody>
   </table>
 }
@@ -164,7 +226,6 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
   cellOff?: DashboardCapitalCellOff
 }): React.ReactElement {
   const unreadable = reading === undefined || reading.state === 'unreadable'
-  const coverage = unreadable ? undefined : reading.coverage
   const span = 2 + etfFlowPolicy.cumulativeWindows.length
   // hook 必须在组件顶层无条件调用：`unreadable` 那一支只是用到它的结果，不在分支里调。
   const dataText = useProductTextKey() as (key: string) => string
@@ -178,15 +239,8 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
     <thead><tr>
       <th scope="col">{text.asset}</th>
       <th scope="col">{text.latest}</th>
-      {etfFlowPolicy.cumulativeWindows.map((days) => {
-        const windowCoverage = coverage?.find((candidate) => candidate.windowDays === days)
-        return <th scope="col" key={days}>
-          {format(text.windowDays, { days })}
-          {windowCoverage && !windowCoverage.complete
-            ? <> <span className="mi-capital-conditions__coverage">{format(text.coverage, { days: windowCoverage.coveredDays })}</span></>
-            : null}
-        </th>
-      })}
+      {/* 列名保持干净：不完整写在格子里（「不足 N 天」），不在列头加后缀。 */}
+      {etfFlowPolicy.cumulativeWindows.map((days) => <th scope="col" key={days}>{format(text.windowDays, { days })}</th>)}
       <th scope="col">{text.streakColumn}</th>
     </tr></thead>
     <tbody>
@@ -240,6 +294,21 @@ export function EtfTable({ reading, text, onRetry, skeleton = false, cellOff }: 
   </>
 }
 
+/**
+ * 行名的外链（用户 2026-11-27）：三条行名各指一个来源页，点击由主窗 `setWindowOpenHandler` 交给宿主
+ * `openExternal`——不在这里 `window.open`、也不在本窗口里跳转。
+ *
+ * 读屏名要说出目的地（「链接 BTC ETF」不说明去哪），可见文字仍是行名本身、不加图标也不加后缀：
+ * 用户刚因为这排字加戏发过火，这里只加「能点」，不加新的可见内容。
+ */
+function rowNameLink(source: 'btc' | 'eth', label: string, text: CapitalTableText): React.ReactElement {
+  return <a className="mi-capital-conditions__asset-link" href={capitalRowSourceUrl(source)}
+    target="_blank" rel="noreferrer" data-row-source={source}
+    aria-label={format(text.rowSourceLinkAria, { name: label })}>
+    <i className="mi-capital-conditions__asset-dot" data-series={source} aria-hidden="true" />{label}
+  </a>
+}
+
 function EtfRow({ asset, label, missing, text }: {
   asset?: DashboardEtfFlowAsset
   label: string
@@ -251,7 +320,7 @@ function EtfRow({ asset, label, missing, text }: {
   // 这一支没值：说「未知」并给原因，**不补 0、不拿另一支顶**。
   if (asset === undefined) {
     return <tr data-etf-missing={missing ?? 'asset-missing'}>
-      <th scope="row"><i className="mi-capital-conditions__asset-dot" data-series={label === text.eth ? 'eth' : 'btc'} aria-hidden="true" />{label}</th>
+      <th scope="row">{rowNameLink(label === text.eth ? 'eth' : 'btc', label, text)}</th>
       <td className="mi-capital-conditions__etf-unknown" colSpan={1 + etfFlowPolicy.cumulativeWindows.length + 1}>
         {text.etfUnknown} · {missingReasonText(missing, text)}
       </td>
@@ -280,11 +349,21 @@ function EtfRow({ asset, label, missing, text }: {
     : undefined
   return <tr>
     <th scope="row">
-      <i className="mi-capital-conditions__asset-dot" data-series={asset.asset.toLowerCase()} aria-hidden="true" />{label}
+      {rowNameLink(asset.asset === 'ETH' ? 'eth' : 'btc', label, text)}
       {asOf === undefined ? null : <span className="mi-capital-conditions__etf-row-as-of">{asOf}</span>}
     </th>
     <td data-flow-direction={flowDirection(asset.latestNetFlowUsd)}>{asset.latestNetFlowUsd}</td>
-    {asset.cumulative.map((window) => <td key={window.windowDays} data-flow-direction={flowDirection(window.netFlowUsd)}>{window.netFlowUsd}</td>)}
+    {asset.cumulative.map((window) => window.complete && window.netFlowUsd !== undefined
+      // 完整才出数：跨缺口的求和不是一个可以读的数字。
+      ? <td key={window.windowDays} data-flow-direction={flowDirection(window.netFlowUsd)}>{window.netFlowUsd}</td>
+      : <td
+          className="mi-capital-conditions__etf-short"
+          data-etf-window="incomplete"
+          key={window.windowDays}
+          // 说清读到几天、为什么不给数：一格一句，按格算，不是按卡算。
+          title={format(text.cumulativeShortfallDetail, { days: window.windowDays, covered: window.coveredDays })}>
+          <span className="mi-capital-conditions__coverage">{format(text.cumulativeShortfall, { days: window.windowDays })}</span>
+        </td>)}
     <td className="mi-capital-conditions__streak" data-flow-direction={latest?.direction}>
       {streakFlow === undefined ? null : <span className="mi-capital-conditions__streak-line">{streakFlow}</span>}
       {streakDays === undefined ? null : <span className="mi-capital-conditions__streak-line">{streakDays}</span>}

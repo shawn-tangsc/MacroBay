@@ -9,6 +9,8 @@
  * `as const` 之后类型从表里反推：`MacroIndicatorCardKey` 就是各行 `metricKey` 的并集——
  * 所以「12 个码」在这里只有这一份，删掉一行，码表、计数、卡片行数一起少一项。
  */
+import type { MacroIndicatorCardValueKind } from '../../../contracts/macro/macroIndicatorCardDisplay'
+
 export const MACRO_INDICATOR_GROUPS = Object.freeze([
   {
     id: 'cpi',
@@ -44,8 +46,13 @@ export const MACRO_INDICATOR_GROUPS = Object.freeze([
   }
 ] as const)
 
-/** 一行的量纲：决定正负号与单位（年率、失业率不带正号；月率、时薪、非农带正负号）。 */
-export type MacroIndicatorRowKind = 'yoy' | 'mom' | 'rate' | 'change'
+/**
+ * 一行的量纲：决定正负号与单位（年率、失业率不带正号；月率、时薪、非农带正负号）。
+ *
+ * 定义在契约层（`contracts/macro/macroIndicatorCardDisplay.ts`）：显示精度只有一份实现，
+ * 服务侧的「借备源预期」比对与卡片渲染必须用同一个格式化函数（用户 2026-11 拍板）。
+ */
+export type MacroIndicatorRowKind = MacroIndicatorCardValueKind
 
 export type MacroIndicatorGroupRow = typeof MACRO_INDICATOR_GROUPS[number]['rows'][number]
 
@@ -57,6 +64,21 @@ export type MacroIndicatorCardKey = MacroIndicatorGroupRow['metricKey']
 /** 分组摊平后的全部码，顺序即卡内行序。 */
 export const MACRO_INDICATOR_CARD_KEYS: readonly MacroIndicatorCardKey[] =
   MACRO_INDICATOR_GROUPS.flatMap((group) => group.rows.map((row): MacroIndicatorCardKey => row.metricKey))
+
+/**
+ * 一个码的量纲（`yoy` / `mom` / `rate` / `change`）——**只从这张分组表取**，不在消费方另写一张表。
+ *
+ * 服务侧比对「备源实际值与卡片实际值」时按它定显示精度（`formatIndicatorCardValue`）：
+ * 精度由卡片这一行的量纲决定，不是来源单位——两者混用会在人数类上把 `+165K` 比成 `165000`。
+ */
+export function macroIndicatorCardRowKind(metricKey: string): MacroIndicatorRowKind | undefined {
+  for (const group of MACRO_INDICATOR_GROUPS) {
+    for (const row of group.rows) {
+      if (row.metricKey === metricKey) return row.kind
+    }
+  }
+  return undefined
+}
 
 /**
  * **退役码 → 当前码**（数据，不是派生）：同一个概念换过一次口径，旧码的库中行还要能认。

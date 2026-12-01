@@ -62,11 +62,12 @@ describe('cross-asset chart follows the cells that feed it', () => {
   })
 
   it('drops the line and its legend entry together, and keeps the others', () => {
+    // 线画在 ECharts 里，图例是它与「哪些线可见」的同一个判据（`visible` 同时驱动两边）：
+    // 断图例就是断这条线还在不在图上，不用去读库内部的 SVG 结构。
     const host = render(['index'])
-    expect(host.querySelector('[data-asset-line="index"]')).toBeNull()
     expect(host.querySelector('.mi-cross-asset__legend [data-asset="index"]')).toBeNull()
-    expect(host.querySelector('[data-asset-line="btc"]')).not.toBeNull()
-    expect(host.querySelector('[data-asset-line="eth"]')).not.toBeNull()
+    expect(host.querySelector('.mi-cross-asset__legend [data-asset="btc"]')).not.toBeNull()
+    expect(host.querySelector('.mi-cross-asset__legend [data-asset="eth"]')).not.toBeNull()
   })
 
   it('keeps a composite line while any cell behind it is still on', () => {
@@ -75,8 +76,8 @@ describe('cross-asset chart follows the cells that feed it', () => {
     expect(chartLinesHiddenBy(['us10y', 'realRate'])).toEqual([])
     expect(chartLinesHiddenBy(['dxy'])).toEqual(['dxy'])
     const host = render(chartLinesHiddenBy(['dxy']))
-    expect(host.querySelector('[data-asset-line="dxy"]')).toBeNull()
-    expect(host.querySelector('[data-asset-line="gold"]')).not.toBeNull()
-    expect(host.querySelector('[data-asset-line="index"]')).not.toBeNull()
+    expect(host.querySelector('.mi-cross-asset__legend [data-asset="dxy"]')).toBeNull()
+    expect(host.querySelector('.mi-cross-asset__legend [data-asset="gold"]')).not.toBeNull()
+    expect(host.querySelector('.mi-cross-asset__legend [data-asset="index"]')).not.toBeNull()
   })
 })

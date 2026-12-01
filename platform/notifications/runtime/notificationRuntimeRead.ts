@@ -36,7 +36,8 @@ import {
 
 export type NotificationReadSurfaceInput = {
   load: () => Promise<NotificationStoreState>
-  exclusive: <T>(task: () => Promise<T>) => Promise<T>
+  /** 第二参只是诊断里的操作名（队头卡住时用它说清是哪条），不影响排队语义。 */
+  exclusive: <T>(task: () => Promise<T>, operationName?: string) => Promise<T>
   persist: (state: NotificationStoreState) => Promise<void>
   notifyChanged: () => void
   /** 当前版本号：只在 `getUnreadState` 里进返回值，让订阅方能判断「是不是比上次新」。 */
@@ -118,7 +119,7 @@ export function composeNotificationReadSurface(input: NotificationReadSurfaceInp
         input.notifyChanged()
       }
       return unreadStateOf(records, now, productId, input.version())
-    })
+    }, 'mark-all-read')
   }
 
   /**
@@ -138,7 +139,7 @@ export function composeNotificationReadSurface(input: NotificationReadSurfaceInp
       await input.persist({ ...state, records: kept })
       input.notifyChanged()
       return { deleted }
-    })
+    }, 'delete-read')
   }
 
   async function transition(
@@ -156,7 +157,7 @@ export function composeNotificationReadSurface(input: NotificationReadSurfaceInp
       await input.persist({ ...state, records: nextRecords })
       input.notifyChanged()
       return input.centerItem(nextRecord)
-    })
+    }, 'record-transition')
   }
 
   async function readDesktopPermission(): Promise<DesktopNotificationPermission> {

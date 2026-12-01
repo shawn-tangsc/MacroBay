@@ -1,9 +1,12 @@
+import { Calendar } from 'lucide-react'
+
 import { dailyBriefingPolicy, editionNewsTitle, editionNewsTitleIsOriginal, type BriefingConclusionSynthesis, type DailyBriefingDocument } from '../../../contracts/dailyBriefing'
 import { formatBriefingValue } from '../../../contracts/dailyBriefingFormat'
 import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBriefingMarkdown'
 import type { DailyBriefingText } from './dailyBriefingText'
 import { localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { briefingDataGroups } from '../../../contracts/dailyBriefingDataGroups'
+import { briefingSessionParts } from '../../../contracts/dailyBriefingSession'
 import { withWindowHours } from './dailyBriefingWindowText'
 import { shortenEventTitle } from './dailyBriefingEventTitle'
 import { fallbackLabel, keyMeta, policyOutcomeLabel, rowLabel, toneFor } from './briefingPosterRowCopy'
@@ -18,7 +21,7 @@ import { paymentDirectionFor, type changeArrowWords as ChangeArrows, type fearGr
  * so the type is larger, the hierarchy is editorial, and the background is paper rather than the
  * product's dark working surface.
  */
-export function DailyBriefingShareCard({ document: doc, text: baseText, locale, eventTitles, readOnly = false, completenessNote, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, formatTime, timeZone }: Readonly<{
+export function DailyBriefingShareCard({ document: doc, text: baseText, locale, eventTitles, readOnly = false, completenessNote, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, formatTime, timeZone, resolveProductText }: Readonly<{
   document: DailyBriefingDocument
   /** Already produced by the one place that decides completeness; the card only renders it. */
   completenessNote?: string
@@ -37,6 +40,8 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
   formatTime: (value: string, precision?: 'minute' | 'second') => string
   /** 读者时区：空态那句要印「截至 08:00（GMT+8）」，时刻与时区必须来自同一处。 */
   timeZone?: string
+  /** ⓘ 的文案解析器：海报里的说明浮层与页面其它 ⓘ 走同一个解析入口，不在这里另拼一句话。 */
+  resolveProductText: (key: string) => string
 }>): React.ReactElement {
   const text = withWindowHours(baseText, doc.edition.windowHours ?? 24)
   // The same rows the copied text prints, unmodified: one function, two exports, no second opinion.
@@ -68,7 +73,6 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
   // catalysts and the overturn threshold; they are rendered under the conclusion, not repeated here.
   const synthesis = conclusion?.synthesisDetail
   const standing = conclusion && synthesis ? basisStanding(synthesis, text) : undefined
-  const regimeMarker = synthesis ? regimeChangeMarker(synthesis.regimeChange) : undefined
   const hasBasis = Boolean(conclusion && (conclusion.conditions.length > 0 || conclusion.counterEvidence.length > 0 || standing))
   const keyIds = ['btc', 'eth', 'stablecoin', 'etf-btc'] as const
   const keyRows = keyIds.flatMap((id) => {
@@ -115,6 +119,26 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
             number said the same thing twice and never named what it counted. */}
       </div>
     </header>
+    {/* 今天开不开市（schema 18，用户 2026-11-28）：报头粗线之下、日期行之后、「较上一期」之上，
+        只写一次。三种日型各一句；名字是源给的英文原名，不翻译；半日市的收盘时刻带「美东时间」
+        明标签印出，**不经读者时区换算**——那是交易所时区的事实，换算过就会被读成别的钟点。 */}
+    {doc.session ? <p className="mi-brief-poster__session" data-briefing-session={doc.session.dayType}>
+      <Calendar className="mi-brief-poster__session-icon" size={16} aria-hidden="true" />
+      {/* 名字单独成槽、次一档小字（界面设计 2026-11-28）：和主句同号同重，读者会把「休市」和
+          「Thanksgiving Day」读成两个同等重要的词。三段由 `briefingSessionParts` 给，文字出口
+          拼成一行，这里只按样式分开渲染——**判断只有一处**。 */}
+      <span>{(() => {
+        const parts = briefingSessionParts(doc.session, text.session)
+        return <>
+          {parts.before}
+          {/* 名字与它的括号一起降档（界面设计 2026-11-28）：中文周末状态只有两个字，
+              不带括号时靠一个空格断句读不通（「今日美股休市 周末」）。带括号之后海报与
+              复制文本/推送逐字相同——这一处以前是两种写法，理由是「版式区分」，现在作废。 */}
+          {parts.name === undefined ? null : <small className="mi-brief-poster__session-name" data-briefing-session-name="true">{text.session.namePart.replace('{name}', parts.name)}</small>}
+          {parts.after === '' ? null : ` · ${parts.after}`}
+        </>
+      })()}</span>
+    </p> : null}
     {/* 没有 AI 解读的那一期：屏幕、导出图、复制文本三处说同一句（r17）。海报就是导出的那张图，
         所以这句话写在这里，导出自动带上。 */}
     {editorialNotice(doc.provenance.editorialFailure, text) ? <p className="mi-brief-poster__ai-notice" data-editorial-notice={editorialNotice(doc.provenance.editorialFailure, text)!.case}>{editorialNotice(doc.provenance.editorialFailure, text)!.sentence}</p> : null}
@@ -158,14 +182,16 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
       <h2>{text.sections.data}</h2>
       {/* 必须显示的读数超过阈值：全部照印，另外说一句"今天信息较多"——不许为了版面删行。 */}
       {must.length > dailyBriefingPolicy.denseDayMustRows ? <p className="mi-brief-poster__dense-day">{text.denseDay}</p> : null}
-      <BriefingDataArea groups={groups} text={text} locale={locale} formatTime={formatTime} paymentDirectionsCompact={paymentDirectionsCompact} policyWords={policyWords} changeArrows={changeArrows} fearGreedBuckets={fearGreedBuckets} />
+      <BriefingDataArea groups={groups} text={text} locale={locale} formatTime={formatTime} paymentDirectionsCompact={paymentDirectionsCompact} policyWords={policyWords} changeArrows={changeArrows} fearGreedBuckets={fearGreedBuckets} resolveProductText={resolveProductText} />
     </section> : null}
 
     {newsTotal > 0 ? <p className="mi-brief-poster__news-summary">{text.visuals.news} · {text.newsCount.replace('{count}', String(newsTotal))}{text.labelSeparator}{text.polarity.bearish} {newsCounts?.bearish ?? 0} · {text.polarity.bullish} {newsCounts?.bullish ?? 0} · {text.polarity.mixed} {newsCounts?.mixed ?? 0} · {text.polarity.neutral} {newsCounts?.neutral ?? 0}</p> : null}
 
     {conclusion ? <section className="mi-brief-poster__conclusion">
       <h2>{text.sections.conclusion}</h2>
-        <p className="mi-brief-poster__summary"><span className="mi-brief-poster__direction" data-direction={conclusion.direction}>{localizedDirectionTerm(conclusion.direction, locale)}</span>{regimeMarker ? <><span className="mi-brief-poster__regime" data-regime-change="true">{text.conclusion.regimeChanged}</span><span>{text.labelSeparator}{regimeMarker.title}</span></> : null}{conclusion.summary}</p>
+        {/* 「方向变没变」只由结构化 comparison 说（页头那行），**模型写的 `regimeChange` 不印**：
+            它是同一件事的第二处说法，2026-11-28 那版就印成了「由偏空转为偏空」。 */}
+        <p className="mi-brief-poster__summary"><span className="mi-brief-poster__direction" data-direction={conclusion.direction}>{localizedDirectionTerm(conclusion.direction, locale)}</span>{conclusion.summary}</p>
         {conclusion.translation ? <p className="mi-brief-poster__translation">{text.translated} · {conclusion.translation}</p> : null}
         {synthesis ? <div className="mi-brief-poster__forward">
           <p className="mi-brief-poster__outlook"><span className="mi-brief-poster__forward-label">{text.conclusion.outlook}</span>{synthesis.outlook}</p>
@@ -279,14 +305,16 @@ function releaseStamp(
 function comparisonText(doc: DailyBriefingDocument, text: DailyBriefingText, locale: 'zh-CN' | 'en-US'): string {
   const comparison = doc.comparison
   if (!comparison) return ''
-  const parts = [comparison.directionChanged
-    ? text.comparison.directionChanged.replace('{from}', localizedDirectionTerm(comparison.previousDirection ?? doc.conclusion?.direction ?? 'undecided', locale)).replace('{to}', localizedDirectionTerm(doc.conclusion?.direction ?? 'undecided', locale))
-    : text.comparison.sameDirection]
-  if (comparison.fundingBtcDelta !== undefined) parts.push(text.comparison.funding.replace('{value}', `${comparison.fundingBtcDelta >= 0 ? '+' : ''}${comparison.fundingBtcDelta.toFixed(4)}pp`))
-  if (comparison.stablecoinDelta !== undefined) parts.push(text.comparison.stablecoin.replace('{value}', formatBriefingValue({ number: comparison.stablecoinDelta, format: 'flow-usd' }, '—', locale)))
-  if (comparison.etfBtcDelta !== undefined) parts.push(text.comparison.etf.replace('{value}', formatBriefingValue({ number: comparison.etfBtcDelta, format: 'flow-usd' }, '—', locale)))
-  if (comparison.newMacroEvents) parts.push(text.comparison.newMacro.replace('{count}', String(comparison.newMacroEvents)))
-  return `${text.comparison.label} · ${parts.join(' · ')}`
+  /* 这一行只说**方向**（用户 2026-11-28 定）：费率、稳定币、ETF 三个数删掉——流量做差没有信息量，
+     稳定币那两套算法还会打架；这些数的现值正文表里已经有了。没变写「维持 偏空」，
+     变了才写「由 X 转为 Y」，不许出现「由 A 转为 A」。 */
+  const direction = localizedDirectionTerm(doc.conclusion?.direction ?? 'undecided', locale)
+  const directionPart = comparison.directionChanged
+    ? text.comparison.directionChanged
+        .replace('{from}', localizedDirectionTerm(comparison.previousDirection ?? doc.conclusion?.direction ?? 'undecided', locale))
+        .replace('{to}', direction)
+    : text.comparison.sameDirection.replace('{direction}', direction)
+  return `${text.comparison.label} · ${directionPart}`
 }
 
 function macroCountry(item: DailyBriefingDocument['news']['macro'][number], text: DailyBriefingText): string {
@@ -392,17 +420,6 @@ function macroTime(value: string, formatTime: (value: string, precision: 'minute
 function clockWithZone(value: string, formatTime: (value: string, precision: 'minute') => string): string {
   const [date, time, ...zone] = formatTime(value, 'minute').split(' ')
   return `${date}\n${[time, ...zone].filter(Boolean).join(' ')}`
-}
-
-/**
- * The call-changing marker. The model writes the no-change sentinel when nothing moved, and a chip
- * that always says "view changed" is worse than no chip, so the sentinel renders nothing.
- */
-function regimeChangeMarker(value: string): Readonly<{ title: string }> | undefined {
-  const text = value.trim()
-  if (text.length === 0) return undefined
-  if (/^(?:无重要变化|无变化|没有变化|no\s+(?:material\s+|important\s+)?change)/i.test(text)) return undefined
-  return { title: text }
 }
 
 /**

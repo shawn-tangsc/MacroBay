@@ -19,7 +19,14 @@ import { fillLabelParams } from '../textKeyParams'
  *   **类名**挂载点（`bodyClassName`），照样不收样式——挂容器查询是第一用途，改内距不是；
  * - 头部只有两档：`titleKey`（有标题）或 `ariaLabelKey`（无头，但必须有名字）——没有名字的
  *   对话框，读屏只会念「对话框」；
- * - `mode` 只有 `modal` / `inline`，遮罩、Esc、焦点锁定、容器归它决定，不收对应布尔。
+ * - `mode` 只有 `modal` / `inline`，遮罩、Esc、焦点锁定、容器归它决定，不收对应布尔；
+ * - `side` 是**几何轴**，与 `mode` 正交：两种模式都能左置，默认右。它只交给 `placement`，
+ *   不顺带改上面那四件事——只放几何，不放语义（2026-11-26 架构师裁定）。
+ *
+ * `mode` 与 `side` 曾经被绑在一起：`side` 只许写在 `inline` 分支里、`modal` 的 `placement` 写死
+ * `right`，理由是「浮层一律右置」。那不是技术限制，是实现的副产品（早先 `mode` 有默认值时
+ * `<Drawer mode="modal" side="left" />` 会被静默丢掉，联合类型只是把静默换成编译错）。左置浮层
+ * antd 原生支持，平台侧没有任何规则依赖朝向右，所以两者拆开；拆开后仍由 `placement` 一处推导。
  *
  * `inline` 与 `modal` 在焦点上不是一套规则，这也是这里唯一按模式分叉的行为：
  * - **打开不移动焦点**：流内面板嵌在页面里，读者正在页面上操作，把他拽进面板就是丢位置；
@@ -69,9 +76,12 @@ type DrawerBase = {
   bodyClassName?: string
   resolveText: (key: string) => string
   /**
-   * 与相邻抽屉的关系：`false` = **不推开别人**。antd 默认会把外层的抽屉推开 180px
-   * （`defaultPushState.distance = 180`），而嵌套在别人 React 树里的抽屉（哪怕 portal 到 body）
-   * 仍然通过 context 触发这次推动——「打开详情，主抽屉自己往左挪 180」就是这么来的。
+   * **本层被推时的位移距离**：嵌套的抽屉打开时，动的是**父层**，距离取父层自己的这个值（antd 默认
+   * 180px，`false` = 0，`{ distance: n }` 指定）。所以 **`push` 要写在会被推的那一层上**——
+   * 「打开详情，主抽屉自己往左挪 180」正是父层没写 `push={false}` 的后果。
+   *
+   * 写在子层上**对父层零作用**：它只决定子层将来被它自己的子抽屉推多远（`rc-drawer`
+   * `DrawerPopup`：子层打开只调 `parentContext.push()`，置的是父层的 `pushed`）。
    * 不传＝antd 默认（保持既有行为，历史调用方一行不用改）。
    */
   push?: boolean | { distance?: number }
@@ -81,21 +91,18 @@ type DrawerBase = {
    * 判据：改变「内容何时存在」→ 透传；改变「长什么样」→ 进规格。清单见 `drawer.md`。
    */
   destroyOnHidden?: boolean
+  /**
+   * **语义轴**：遮罩、锁焦点、Esc 归谁、容器在哪里，全由它决定（不收对应布尔）。
+   * 必填——不传就静默落进某一档，比编译不过贵得多。
+   */
+  mode: DrawerMode
+  /**
+   * **几何轴**：抽屉贴哪一边。与 `mode` **正交**：两种模式都可以左置，默认右。
+   *
+   * 它只交给 antd 的 `placement`，不碰遮罩、焦点、容器与 Esc——那四件归 `mode`。
+   */
+  side?: DrawerSide
 }
-
-/**
- * 模式必须每次显式回答，`side` 只活在 `inline` 分支里。
- *
- * 原先 `mode` 有默认值、`side` 放在基础类型里，于是 `<Drawer mode="modal" side="left" />` 能编译，
- * 运行时 `placement` 却被固定成 `right`——传了却被**静默丢掉**。静默不生效比编译不过贵得多。
- */
-type DrawerModeShape =
-  | { mode: 'modal' }
-  | {
-      mode: 'inline'
-      /** 左置只出现在流内面板；浮层一律右置。 */
-      side?: DrawerSide
-    }
 
 /**
  * 头部两档：有标题，或整块不要但必须给读屏名。
@@ -131,7 +138,7 @@ type DrawerHeaderShape =
       ariaLabelKey: string
     }
 
-export type DrawerProps = DrawerBase & DrawerModeShape & DrawerHeaderShape
+export type DrawerProps = DrawerBase & DrawerHeaderShape
 
 export function Drawer(props: DrawerProps): ReactElement {
   const { open, onClose, size, footer, children, className, bodyClassName, resolveText, destroyOnHidden, push } = props
@@ -168,7 +175,7 @@ export function Drawer(props: DrawerProps): ReactElement {
       open={open}
       onClose={onClose}
       width={width}
-      placement={props.mode === 'inline' ? (props.side ?? 'right') : 'right'}
+      placement={props.side ?? 'right'}
       closable={false}
       title={title}
       extra={
@@ -206,7 +213,7 @@ export function Drawer(props: DrawerProps): ReactElement {
         传了只补正文这一类；头与页脚不开口子，那两个槽各有各的组件规则。
       */
       {...(bodyClassName === undefined ? {} : { classNames: { body: bodyClassName } })}
-      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, inline ? `drawer--${props.side ?? 'right'}` : '']
+      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, `drawer--${props.side ?? 'right'}`]
         .filter(Boolean)
         .join(' ')}
       className={['drawer__panel', `drawer__panel--${props.contentPadding ?? 'default'}`, className]

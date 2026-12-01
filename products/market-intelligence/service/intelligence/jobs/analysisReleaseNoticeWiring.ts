@@ -1,17 +1,13 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
-import { analysisTriggerDirectionOf } from '../analysis/analysisTriggerDirection'
 import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
 
 import type { AnalysisFailureNoticeDecision } from '../analysis/analysisFailureNotices'
 import { ANALYSIS_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisFailureNoticeRequest, decideAttemptAbandoned } from '../analysis/analysisFailureNotices'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
-import { findAnalysisReleaseCoverage } from '../analysis/analysisReleaseAttempts'
-import type { AnalysisChange } from '../analysis/eventGroupService'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import type { IntelligencePipeline } from '../application/intelligencePipeline'
 
 /**
  * 「分析失败通知」这条链的另一半：**决策 → 一次提交**，以及"这次发布归到哪次运行"的覆盖查询。
@@ -35,27 +31,6 @@ export async function deliverAnalysisFailureNotice(input: Readonly<{
     await input.submit({ ...request, eventTypeId, })
   } catch {
     // 通知是记录的附加物：发不出去不改任何运行状态。
-  }
-}
-
-/** "这次发布是不是已经有一次分析在管"——覆盖查询的接线，从装配文件里搬出来。 */
-export function createReleaseCoverageReader(input: Readonly<{
-  now: () => string
-  repository: Pick<MarketAnalysisRepository, 'listEventGroups' | 'listTriggerLedger' | 'getRun'>
-  pipeline: Pick<IntelligencePipeline, 'listItems'> & { listMetricEvents?: IntelligencePipeline['listMetricEvents'] }
-}>): (change: AnalysisChange, currentGroupId: string) => ReturnType<typeof findAnalysisReleaseCoverage> {
-  return (change, currentGroupId) => {
-    // Older pipeline mocks do not carry metric events; without one the item has no release identity
-    // and is left to its own trigger decision instead of being merged by guesswork.
-    const readMetricEvents = input.pipeline.listMetricEvents
-    return findAnalysisReleaseCoverage({
-      change, currentGroupId, now: input.now(),
-      listEventGroups: () => input.repository.listEventGroups(),
-      listTriggerLedger: (eventGroupId) => input.repository.listTriggerLedger(eventGroupId),
-      getRun: (runId) => input.repository.getRun(runId),
-      listItems: () => input.pipeline.listItems(),
-      listMetricEvents: () => typeof readMetricEvents === 'function' ? readMetricEvents.call(input.pipeline) : []
-    })
   }
 }
 
@@ -107,14 +82,5 @@ export function createAnalysisNoticeDeps(input: Readonly<{
             timeZone: input.timeZone
           })
         }
-      : {}),
-    /**
-     * 触发的信号方向：只从触发键的规则名翻，不重读信号表（表里"最新那条"不一定是唤起这次运行的那条）。
-     * 读不出来就为空对象——推送那边按"没有证据说反了"处理，只进中心。
-     */
-    readTriggerSignal: (triggerKey: string) => {
-      const direction = analysisTriggerDirectionOf(triggerKey)
-      return direction === undefined ? {} : { direction }
-    }
-  }
+      : {}),  }
 }

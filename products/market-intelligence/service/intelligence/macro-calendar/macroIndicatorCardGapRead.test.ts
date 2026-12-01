@@ -12,6 +12,7 @@ import { readMacroIndicatorCardGap } from './macroIndicatorCardGapRead'
  * 2. 到点但没值、`missing_reason='structural-no-source'` → **无此数据**，并带出库里那句依据；
  * 3. `source-no-value` → 未提供（由界面翻成固定一句）；
  * 4. 既没有待发布、也没有缺值原因 → 不给任何状态（卡上按原来的「未提供」走）；
+ *    缺值那一档必须带出**它属于哪一期**——不带期次就分不清这原因是不是这一格正在显示的那一期；
  * 5. 读失败 → `undefined`（那一格走「读取失败」，不是「没有这一档」）。
  */
 const now = '2026-11-19T00:00:00.000Z'
@@ -59,13 +60,14 @@ describe('readMacroIndicatorCardGap', () => {
 
   it('reports no-such-data with the basis stored in the row', () => {
     const gap = readMacroIndicatorCardGap(seed(), { metricKey: 'US.CPI.NSA.YOY', asOf: now })
-    expect(gap).toEqual({ missing: { reason: 'structural-no-source', basis: '2025-10 的 CPI 从未发布，分母不存在' } })
+    // 期次一起带出去：期次闸要据此判「这一格算不算在卡期次上落地」。
+    expect(gap).toEqual({ missing: { reason: 'structural-no-source', basis: '2025-10 的 CPI 从未发布，分母不存在', period: '2026-10' } })
   })
 
   it('reports the source gap without inventing a basis', () => {
     const gap = readMacroIndicatorCardGap(seed(), { metricKey: 'US.RETAIL.SA.MOM', asOf: now })
     // 依据由界面翻成固定一句；这里**不编**一句话塞进数据。
-    expect(gap).toEqual({ missing: { reason: 'source-no-value' } })
+    expect(gap).toEqual({ missing: { reason: 'source-no-value', period: '2026-10' } })
   })
 
   it('gives no state at all when there is nothing to report', () => {

@@ -362,6 +362,15 @@ export const eventTypeNameByCode: Readonly<Record<string, Readonly<{
   'evt.money-and-credit': { zhFull: '货币与信贷', zhShort: '货币与信贷', enFull: 'Money and Credit', enShort: 'Money & Credit' },
   'evt.mortgage-applications': { zhFull: '抵押贷款申请', zhShort: '抵押贷款申请', enFull: 'Mortgage Applications', enShort: 'Mortgage Apps' },
   'evt.oil-rig-count': { zhFull: '石油钻井数', zhShort: '石油钻井数', enFull: 'Oil Rig Count', enShort: 'Rig Count' },
+  /* R46：期权主到期（界面原型定稿名）。缺这一条，整行会退回码本身。 */
+  'evt.options-expiry': { zhFull: 'BTC/ETH 期权月度到期', zhShort: '期权月度到期', enFull: 'BTC/ETH options expiry (monthly)', enShort: 'Options Expiry' },
+  // 规则日程那五个事件码：名字只在这里一处，月格角标、当日列表分组、详情都读它。
+  'evt.quad-witching': { zhFull: '四巫日（股指与个股期货期权同时到期）', zhShort: '四巫日', enFull: 'Quad witching', enShort: 'Quad witching' },
+  'evt.index-rebalance-quarterly': { zhFull: '指数季度调整生效', zhShort: '指数季度调整', enFull: 'Index quarterly rebalance', enShort: 'Quarterly rebalance' },
+  'evt.index-rebalance-annual': { zhFull: '纳指 100 年度重排生效', zhShort: '纳指年度重排', enFull: 'Nasdaq-100 annual reconstitution', enShort: 'Nasdaq-100 reconstitution' },
+  'evt.index-reconstitution-annual': { zhFull: '指数年度重构生效', zhShort: '指数年度重构', enFull: 'Index annual reconstitution', enShort: 'Annual reconstitution' },
+  'evt.black-friday': { zhFull: '黑色星期五（感恩节次日，半日市）', zhShort: '黑色星期五', enFull: 'Black Friday', enShort: 'Black Friday' },
+  'evt.index-rebalance-mid-quarter': { zhFull: '指数中季调整生效', zhShort: '指数中季调整', enFull: 'Index mid-quarter rebalance', enShort: 'Mid-quarter rebalance' },
   'evt.petroleum-inventories': { zhFull: '石油库存报告', zhShort: '石油库存', enFull: 'Petroleum Inventories', enShort: 'Petroleum Stocks' },
   'evt.policy-rate-decision': { zhFull: '利率决议', zhShort: '利率决议', enFull: 'Fed Rate Decision', enShort: 'Rate Decision' },
 })

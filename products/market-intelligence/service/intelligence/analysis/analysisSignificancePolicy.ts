@@ -86,7 +86,10 @@ export function evaluateSignificance(input: SignificanceEvaluationInput): Signif
   if (!isGateEligible(input.triggerKey) && !isScheduledSlotTriggerKey(input.triggerKey)) return decide('queued', null, [])
   const budget: BudgetDecision = decideBudget({
     triggerKey: input.triggerKey, now: input.now, lastAutoRunAt: input.lastAutoRunAt,
-    hourRuns: input.hourRuns, dayRuns: input.dayRuns, eventRunsToday: input.eventRunsToday, scheduledRunsToday: input.scheduledRunsToday, eventRunsThisHour: input.eventRunsThisHour, calendarRunsToday: input.calendarRunsToday, calendarRunsThisHour: input.calendarRunsThisHour
+    hourRuns: input.hourRuns, dayRuns: input.dayRuns, eventRunsToday: input.eventRunsToday, scheduledRunsToday: input.scheduledRunsToday, eventRunsThisHour: input.eventRunsThisHour, calendarRunsToday: input.calendarRunsToday, calendarRunsThisHour: input.calendarRunsThisHour,
+    // 这条路径只判日历线与时段槽（`signal.*` 在闸门里已单独返回），模块日上限管不到它，
+    // 所以这里给空桶是事实，不是省事。
+    eventRunsTodayByModule: {}
   })
   if (budget.decision === 'skipped') return decide('skipped', budget.reasonCode ?? analysisSignificancePolicy.reasonCodes.invalidInput, [], null, significanceChangeHash([]), budget.dailyQuota ?? null)
   const slot = slotForTriggerKey(input.triggerKey)

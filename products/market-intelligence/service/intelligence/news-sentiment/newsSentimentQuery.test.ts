@@ -135,6 +135,42 @@ describe('the widest window is capped at 100 rows', () => {
   })
 })
 
+describe('the source filter lists the sources a reader can actually pick', () => {
+  const readiness = {
+    total: 6, enabledCount: 3, failedCount: 0, neverRanCount: 0,
+    failedSourceIds: [], neverRanSourceIds: [],
+    enabledSourceIds: ['coindesk-rss', 'federal-reserve-rss', 'cftc-rss']
+  }
+
+  it('includes a source that is on but has no row in this window', async () => {
+    // 用户 2026-11-26：Fed 一天只出几篇，安静的时段下拉里只剩有判定的 4 个源，读者没法选中它看空态。
+    const view = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readSourceReadiness: async () => readiness,
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+
+    const ids = (view.availableSources ?? []).map((source) => source.sourceId)
+    expect(ids).toEqual(expect.arrayContaining(['coindesk-rss', 'federal-reserve-rss', 'cftc-rss']))
+    // 名字取注册表里的读者可见名，不是 id。
+    expect(view.availableSources?.find((source) => source.sourceId === 'federal-reserve-rss')?.sourceName)
+      .toBe('Federal Reserve RSS')
+  })
+
+  it('keeps a source that has rows even when it is switched off now', async () => {
+    const view = await createNewsSentimentQuery({
+      store: seed(),
+      pipeline: { listItems: () => ITEMS },
+      readSourceReadiness: async () => ({ ...readiness, enabledSourceIds: ['federal-reserve-rss'] }),
+      now: () => '2026-10-24T13:00:00.000Z'
+    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+
+    const ids = (view.availableSources ?? []).map((source) => source.sourceId)
+    expect(ids).toEqual(expect.arrayContaining(['binance-announcements', 'coindesk-rss', 'federal-reserve-rss']))
+  })
+})
+
 describe('empty windows carry their cause', () => {
   const readiness = {
     total: 4, enabledCount: 4, failedCount: 1, neverRanCount: 0,

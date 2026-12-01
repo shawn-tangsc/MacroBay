@@ -3,9 +3,10 @@ import type { EventGroupType } from './marketAnalysisContracts'
 /**
  * The one shape a module rule speaks when it has something to say.
  *
- * Three rule families already compute something a reader would act on — a leveraged position
- * unwinding, flows leaving the funds, a release that surprised the market — and each of them
- * describes "how urgent" in its own words. This contract is the single vocabulary they share, so
+ * The rule families registered in `moduleIds` already compute something a reader would act on —
+ * a leveraged position unwinding, flows leaving the funds, a release that surprised the market,
+ * a news item strong enough to move risk appetite — and each of them describes "how urgent" in
+ * its own words. This contract is the single vocabulary they share, so
  * the chip, the analysis snapshot and the trigger budget cannot each interpret the same event
  * differently.
  *
@@ -14,10 +15,15 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * - A signal is **derived data, never stored**. Every field can be recomputed from stored bars,
  *   flows and calendar rows; a table here would be a second truth that has to be backfilled every
  *   time a threshold moves.
- * - `cadence` is **one discriminant, not three numbers**. The dedupe bucket, the rule window and
- *   the cooldown are three readings of the same fact: how often this rule may speak. Split into
- *   `windowMs` + `cooldownMs` the two can contradict each other, and a daily rule ends up written
- *   as `3 × 86_400_000`, which silently counts a weekend as three trading days.
+ * - `cadence` is **one discriminant, not three numbers**. The dedupe bucket and the rule window are
+ *   two readings of the same fact: how often this rule may speak. Split into `windowMs` + `bucketMs`
+ *   the two can contradict each other, and a daily rule ends up written as `3 × 86_400_000`, which
+ *   silently counts a weekend as three trading days.
+ *
+ * There is deliberately **no cooldown here**. What bounds a rule from speaking again is the bucket
+ * (one reading per bucket), the ledger's unique key (one run per event) and the event-line budget.
+ * The two-hour figure that used to sit in this policy was never read by the analysis path; it is the
+ * notification merge window, declared next to its only consumer.
  */
 
 /**
@@ -28,14 +34,58 @@ import type { EventGroupType } from './marketAnalysisContracts'
  * refuses that circle outright (`'moduleSignalPolicy' implicitly has type 'any'`). One list, read
  * through the policy, and no second spelling of the module names.
  */
-const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar'] as const)
+const moduleIds = Object.freeze(['open-interest', 'etf-flows', 'macro-calendar', 'news-sentiment', 'ust-rates', 'market-state', 'funding-rate', 'capital', 'fear-greed'] as const)
 export type ModuleSignalModuleId = (typeof moduleIds)[number]
 
 /** Board per module, exhaustive by type: a module without a board does not compile. */
 const moduleBoardsByModule = Object.freeze({
   'open-interest': 'funding',
   'etf-flows': 'capital',
-  'macro-calendar': 'macro'
+  /**
+   * 资金面（稳定币总量与净流）与 ETF 同属 `capital` 板：两者回答的都是「钱在往哪走」。
+   *
+   * 但模块 id 必须各自独立，不复用 `etf-flows`：触发键 `signal.capital.<规则>`、
+   * 账本分组 `signal|<moduleId>|<UTC日>` 与模块闸都按 id 取值，借来的 id 会让
+   * 「稳定币总量掉了」和「ETF 在流出」在账本与预算里记成同一个人。
+   */
+  'capital': 'capital',
+  'macro-calendar': 'macro',
+  /**
+   * A strong news item publishes into the sentiment event group: that is the group type the item
+   * path already uses for news, and reusing it keeps one board name per kind of event instead of
+   * a second vocabulary for "this one also came from a headline".
+   */
+  'news-sentiment': 'sentiment',
+  /**
+   * Treasury rates publish into the macro event group, under their own module id.
+   *
+   * Borrowing `macro-calendar` was the alternative and is refused: the id is what the trigger key,
+   * the reason codes and the module gate are looked up by, so a borrowed id makes "the calendar
+   * ran out of budget" and "the curve rule ran out of budget" the same sentence — two unrelated
+   * spenders reported as one, with no field left to tell them apart.
+   */
+  'ust-rates': 'macro',
+  /**
+   * Market state reads the cross-asset panel and judges the whole market, not one coin; its legs
+   * (Nasdaq, dollar, gold) stay market-wide, so the signal keeps `asset: null` and names the leg in
+   * its rule id and values instead of extending the asset closed set for one module.
+   */
+  'market-state': 'cross-asset',
+  /**
+   * 费率符号反转是持仓卡的另一半，归同一个 funding 板。
+   *
+   * 不复用 `open-interest` 挂规则：那个 id 会让触发键 `signal.open-interest.funding-sign-flip`
+   * 变成一句谎话（说持仓规则管费率），账本分组 `signal|<moduleId>|<UTC日>` 也会把两件事记成一件。
+   */
+  'funding-rate': 'funding',
+  /**
+   * 恐惧与贪婪（指数与期权偏斜）归 sentiment 板：它回答的是「市场现在怕不怕」。
+   *
+   * 与 `news-sentiment` 同板但各自独立 id：借 news 的 id 会把新闻那套闸门、理由码与
+   * `story:<日>:<条目>` 的桶键一起混进来，而这条规则与一条新闻没有任何关系。
+   * 全场读数（指数是全球加密情绪、偏斜是 BTC 单所期权），所以 `asset` 保持 `null`。
+   */
+  'fear-greed': 'sentiment'
 } satisfies Record<ModuleSignalModuleId, EventGroupType>)
 
 export const moduleSignalPolicy = Object.freeze({
@@ -60,16 +110,9 @@ export const moduleSignalPolicy = Object.freeze({
    * The calendar is market-wide and keeps `null`; a per-asset rule that cannot name its asset has
    * not produced a signal, it has produced a question.
    */
-  singleAssetModules: Object.freeze(['open-interest', 'etf-flows'] as const),
+  singleAssetModules: Object.freeze(['open-interest', 'etf-flows', 'funding-rate'] as const),
   severities: Object.freeze(['high', 'medium', 'low'] as const),
   readiness: Object.freeze(['available', 'unavailable'] as const),
-  /**
-   * One event cut into several fifteen-minute buckets: the first bucket speaks, the rest only
-   * move the reading. Two hours is longer than any liquidation cascade lasts in one direction.
-   */
-  intradayCooldownMs: 2 * 60 * 60 * 1_000,
-  /** A daily rule speaks once a trading day; a deeper reading the same day is an upgrade instead. */
-  tradingDayCooldownDays: 1,
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
   ruleIdPattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
   maximumRuleIdLength: 64,
@@ -89,7 +132,7 @@ export const moduleSignalPolicy = Object.freeze({
    * A summing rule that forgets `coveredDays` / `requiredDays` would let a two-day window pass for a
    * three-day one, so the contract refuses to construct the signal at all.
    */
-  summingModules: ['etf-flows'] as const,
+  summingModules: ['etf-flows', 'capital'] as const,
   /** A window requirement of zero days is a window nobody means. */
   minimumRequiredDays: 1
 })
@@ -101,11 +144,19 @@ export type SignalReadiness = (typeof moduleSignalPolicy.readiness)[number]
  * How often a rule is observed, and therefore what its window, bucket and cooldown are measured in.
  *
  * `intraday` carries its own bucket because fifteen minutes and one hour are both intraday rules
- * with different dedupe buckets; `trading-day` carries nothing because a trading day is a day.
+ * with different dedupe buckets; the two day kinds carry nothing because a day is a day.
+ *
+ * **Why two day kinds.** A trading day and a calendar day are both "one reading per date", but they
+ * are not the same span: a three-trading-day window can reach back four calendar days across a
+ * weekend, and seven across a holiday week. Market data that only exists on sessions (ETF flows)
+ * trades on trading days; a series published every day, weekends included (stablecoin supply),
+ * counts calendar days. Naming the second one `trading-day` made the document and the code disagree
+ * about what "7 日" means, so the distinction lives here instead of in a comment.
  */
 export type SignalCadence =
   | Readonly<{ kind: 'intraday'; bucketMs: number }>
   | Readonly<{ kind: 'trading-day' }>
+  | Readonly<{ kind: 'calendar-day' }>
 
 export type ModuleSignal = Readonly<{
   /** Contract version, so a stored trigger key from an older shape is not read as this one. */
@@ -128,27 +179,36 @@ export type ModuleSignal = Readonly<{
 }>
 
 /**
+ * One day, in milliseconds, for calendar-day windows.
+ *
+ * Equal in value to `maximumBucketMs` but **not the same concept**: that one is the upper bound on
+ * a dedupe bucket, this one is the length of a day. Sharing the constant would let a future change
+ * to one silently change the other.
+ */
+export const signalCalendarDayMs = 24 * 60 * 60 * 1_000
+
+/**
  * A rule's window, in its own cadence's unit.
  *
  * `upperBoundMs` is `null` for trading-day windows on purpose: a window of three trading days can
  * reach back four calendar days across a weekend and seven across a holiday week, so any single
  * millisecond figure would be a number the code then trusts. A caller that needs a read span pages
  * by trading date; a caller that needs "is this stale" compares the row's own date.
+ *
+ * A calendar-day window is the opposite case and keeps a real `upperBoundMs`: a day is always a day,
+ * so `amount × signalCalendarDayMs` is exact and a caller may use it.
  */
 export type SignalWindow =
   | Readonly<{ unit: 'buckets'; amount: number; bucketMs: number; upperBoundMs: number }>
   | Readonly<{ unit: 'trading-days'; amount: number; upperBoundMs: null }>
-
-export type SignalCooldown =
-  | Readonly<{ kind: 'duration'; ms: number }>
-  | Readonly<{ kind: 'trading-days'; days: number }>
+  | Readonly<{ unit: 'calendar-days'; amount: number; upperBoundMs: number }>
 
 /**
  * The window of a rule, computed once for everyone.
  *
- * `amount` is expressed in the cadence's own unit — buckets for an intraday rule, trading days for
- * a daily one — so no caller ever multiplies by a day and no caller has to remember that a weekend
- * is not two trading days.
+ * `amount` is expressed in the cadence's own unit — buckets for an intraday rule, days for either
+ * day kind — so no caller ever multiplies by a day and no caller has to remember that a weekend is
+ * not two trading days.
  */
 export function signalWindow(cadence: SignalCadence, amount: number): SignalWindow | undefined {
   if (!Number.isFinite(amount) || amount <= 0) return undefined
@@ -156,19 +216,10 @@ export function signalWindow(cadence: SignalCadence, amount: number): SignalWind
     if (!isBucketMs(cadence.bucketMs)) return undefined
     return Object.freeze({ unit: 'buckets' as const, amount, bucketMs: cadence.bucketMs, upperBoundMs: amount * cadence.bucketMs })
   }
+  if (cadence.kind === 'calendar-day') {
+    return Object.freeze({ unit: 'calendar-days' as const, amount, upperBoundMs: amount * signalCalendarDayMs })
+  }
   return Object.freeze({ unit: 'trading-days' as const, amount, upperBoundMs: null })
-}
-
-/**
- * How long this rule stays quiet after it speaks.
- *
- * A daily rule gets a trading-day cooldown rather than an hour count, and it is never expressed as
- * `0`: zero means "no cooling", which is a different promise from "once a day".
- */
-export function signalCooldown(cadence: SignalCadence): SignalCooldown {
-  return cadence.kind === 'intraday'
-    ? Object.freeze({ kind: 'duration' as const, ms: moduleSignalPolicy.intradayCooldownMs })
-    : Object.freeze({ kind: 'trading-days' as const, days: moduleSignalPolicy.tradingDayCooldownDays })
 }
 
 /**
@@ -178,6 +229,12 @@ export function signalCooldown(cadence: SignalCadence): SignalCooldown {
  * event ends up deduplicated on a different instant in two places. Trading-day rules key on the
  * trading date the signal describes, which for a late-arriving flow is the day of the data, not the
  * day it arrived.
+ *
+ * Calendar-day rules key on the same shape — the UTC date of the data — and that is deliberate, not
+ * a copy: both day kinds mean "one reading per date the data describes". The two cadences differ in
+ * their **window** (a trading day is not a fixed span, a calendar day is), never in their bucket;
+ * giving calendar-day a different bucket shape would split one day's reading across two keys for no
+ * reason the reader could name.
  */
 export function buildSignalDedupeKey(input: Readonly<{
   moduleId: ModuleSignalModuleId
@@ -211,6 +268,27 @@ export function signalTriggerKey(moduleId: ModuleSignalModuleId, ruleId: string)
   if (!moduleSignalPolicy.ruleIdPattern.test(ruleId)) return undefined
   return `signal.${moduleId}.${ruleId}`
 }
+
+/**
+ * 键里的模块段，反向读同一份闭集。
+ *
+ * 只认 `signal.<ModuleSignalModuleId>.*`：第二段不在九模块闭集里时回答 `undefined`——那不是一个
+ * 模块触发键，读的人不该据此断言什么。`signalTriggerKey` 是唯一的写入方，这里是唯一把它读回来的
+ * 地方，两边共用 `moduleSignalPolicy.modules`，没有第二份模块名单。
+ */
+export function signalModuleIdOfTriggerKey(triggerKey: string): ModuleSignalModuleId | undefined {
+  const [family, moduleId] = triggerKey.split('.')
+  if (family !== 'signal' || moduleId === undefined) return undefined
+  return moduleSignalPolicy.modules.includes(moduleId as ModuleSignalModuleId) ? moduleId as ModuleSignalModuleId : undefined
+}
+
+/**
+ * 运行行上的模块与触发键里的模块段分叉时的内部错误串。
+ *
+ * 不进读者可见的错误码表：这不是一次可以重试的失败，而是「同一件事写了两份互相矛盾的归属」。
+ * 写侧当场拒绝，让那一次写入失败、留下可查的堆栈，比让徽记按错误的那一份画出来好。
+ */
+export const ANALYSIS_MODULE_ID_MISMATCH_ERROR = 'analysis-module-id-mismatch'
 
 /**
  * Whether a window's data is complete.
@@ -276,7 +354,8 @@ export function isModuleSignal(value: unknown): value is ModuleSignal {
 
 function isCadence(value: unknown): value is SignalCadence {
   if (!isPlainRecord(value)) return false
-  if (value.kind === 'trading-day') return Object.keys(value).length === 1
+  // 两种按日档都只带一个字段：日就是一天，没有第二个数字可说。
+  if (value.kind === 'trading-day' || value.kind === 'calendar-day') return Object.keys(value).length === 1
   if (value.kind !== 'intraday') return false
   return Object.keys(value).length === 2 && isBucketMs(value.bucketMs)
 }
@@ -305,8 +384,10 @@ function isCoverageWellFormed(
   const required = values.requiredDays
   if (!Number.isInteger(covered) || covered < 0) return false
   if (!Number.isInteger(required) || required < moduleSignalPolicy.minimumRequiredDays) return false
-  // Day coverage on a bucket smaller than a day is a second window for the same reading.
-  return cadence.kind === 'trading-day'
+  // Day coverage on a bucket smaller than a day is a second window for the same reading. Both day
+  // kinds are fine — a calendar day is still a day; only an intraday bucket is too small for a
+  // day-denominated figure.
+  return cadence.kind !== 'intraday'
 }
 
 function isValues(value: unknown): value is Readonly<Record<string, number>> {

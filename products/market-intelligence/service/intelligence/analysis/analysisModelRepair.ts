@@ -48,11 +48,15 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   'shape:dataCaveats': 'dataCaveats 必须是字符串数组；没有内容时写 []。',
   'shape:evidenceRefs': 'evidenceRefs 必须是非空的字符串数组，只能写本次实际引用的证据句柄。',
   'direction-horizons-incomplete': 'directions 必须恰好 short、medium、long 各一条，不得缺失、重复或多出。',
+  'analysis-sentiment-without-news-fact': '上一次结论没有引用触发它的那条新闻。请在 supportingEvidence / transmissionHypotheses / directions 里引用那条新闻的事实（照输入里的 evidenceRef 原样，通常就是一条「新闻舆情」事实），说清它与这次判断的关系；只引行情读数不算。',
+  'analysis-macro-release-missing-field': '上一次结论没有把这场发布讲全：论证区（supportingEvidence / transmissionHypotheses / directions / nextCatalysts）必须引用这场发布的证据引用；并且这场发布的三条读数——实际值、预期、前值——的事实句柄必须出现在 knownFacts 或 marketReaction.factIds 里（缺哪条补哪条，照输入的 factRef 原样写，不要改写或另编）。',
+  'analysis-market-state-without-trigger-leg': '上一次结论没有引用触发那条腿的读数（这条腿是哪条由这次触发的规则决定：纳指 / BTC / ETH / 美元 / 黄金）。请在 supportingEvidence、marketReaction、directions 或 nextCatalysts 里引用这条腿自己的读数事实（照输入里的 evidenceRef 原样），并在正文里写出这条腿的变化；只在 knownFacts 里登记不算回答。',
+  'analysis-direction-not-allowed': 'directions 里的 direction 只能是 bullish、bearish 或 range：三个周期是给读者的操作方向，「暂不判断」与「信号冲突」不能写进这里。证据不足的周期也必须在三者中选一个最接近的，并把不确定写进 rationale 与 confidence。',
   'direction-evidence-mismatch': 'directions 的 evidenceRefIds 只能引用输入证据里的原文句柄（例如 e7），不得改写或编造。',
   'unknown-reference': 'factId 与 evidenceRefIds 只能写输入里给出的 f# / e# 原文句柄，不得改写、拼接或编造。',
   'unknown-calendar-event': 'nextCatalysts 里的 calendarEventKey 必须逐字照抄输入 facts 里那条日历事实的 calendarEventKey（例如 US.CPI.RELEASE.2026-M08）。对不上会被整份拒绝；这条催化剂不指向日历上某一场时，直接把 calendarEventKey 这个键删掉，不要自己编一个。',
   'fact-evidence-mismatch': '每条 knownFact 只能引用它自己的那一个 evidenceRef；marketReaction 的 evidenceRefIds 必须恰好覆盖它 factIds 对应的证据集合，多一个也会被拒绝。',
-  'ineligible-market-reaction': 'marketReaction 的 factIds 只能取自输入里的 marketReactionFactRefs；输入没有该字段或为空时写 []。',
+  'ineligible-market-reaction': 'marketReaction 的 factIds 只能取自 `marketReactionEligible: true` 的事实（标记就写在每条事实里）；带 `marketReactionCoverageIncomplete: true` 的可以引用，但同一段要说明数据缺口；一条都没有时写 []，不要改用看起来像价格的其它事实。',
   'sentiment-not-weighed': '输入里有「新闻舆情」事实，但结论没有引用任何一条。请在 knownFacts 或 supportingEvidence 中至少引用一条舆情事实，并说明它与当前判断的关系。',
   'policy-probability-citation': '结论里的政策概率取整到整百分点写（输入 X% 时写「约 round(X)%」或直接写取整后的整数），并在同一段写出该概率的截至时刻（例如「市场定价 X%，截至 YYYY-MM-DD HH:mm UTC」，X 用输入里那条事实的值，不要照抄示例数字）；更精确的值留在记录里，不在正文重复。「概率/定价」附近的百分数只能取自输入里的概率事实，不得换档或编造；正文里的数值必须带符号（写「-2.92%」，不要写「下跌 2.92%」），数字只写完整小数或四舍五入到整数、不许截断；输入没有 24 小时变化时写「24 小时变化尚未可得」，不得自己算。',
   // The answer must return to the change that triggered the run, not to a better-writable topic.
@@ -86,11 +90,22 @@ function rejectedAnswer(output: unknown): StructuredModelMessage | undefined {
   }
 }
 
+/**
+ * 顶层分区与 `conclusion` 是**平级**的——这条必须每一次都说，包括修复轮。
+ *
+ * 事故（2026-11-28 19:03 那次运行）：模型把十个分区塞进了 `conclusion` 内部，顶层只剩
+ * `conclusion` 与 `divergences`，整份被拒；修复轮一次说对了（第二次平级）、第三次又塞回去，
+ * 于是一次运行三次调用全部作废。示例是平级的、形状句也点了顶层键，但**没有一句明说「不许放进
+ * conclusion」**——模型自己补了一个看起来更整齐的结构。
+ */
+export const TOP_LEVEL_SIBLING_RULE = '顶层分区 knownFacts、transmissionHypotheses、marketReaction、supportingEvidence、counterEvidence、scenarios、directions、nextCatalysts、dataCaveats、evidenceRefs（以及可选的 divergences）与 conclusion **平级**：一个都不许放进 conclusion 对象内部，conclusion 只能有它自己那 8 个键。'
+
 export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string }>, previous?: unknown): StructuredModelMessage[] {
   const answer = previous === undefined ? undefined : rejectedAnswer(previous)
   return [
     ...(answer ? [answer] : []),
-    { role: 'user', content: `${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。` }
+    // 每次修复都先重申顶层形状（不只在「上一次是形状错」时才说）：这条被漏掉一次，整份输出就作废一次。
+    { role: 'user', content: `${TOP_LEVEL_SIBLING_RULE}${repairInstruction(defect)}请重新输出同一个 JSON 对象：只输出 JSON，不加 Markdown；不增加、不删除字段；必要时压缩每个数组的条数，确保 JSON 完整闭合。事实与证据只能引用输入里给出的 factRef / evidenceRef 原文。` }
   ]
 }
 

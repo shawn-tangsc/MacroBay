@@ -1,8 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 import { DEFAULT_RETRY_POLICY } from '../contracts/jobTypes'
 import { createJobRunSqliteStore } from './jobRunSqliteStore'
 import { createJobRuntime } from './jobRuntime'
+import { projectJobSchedules } from './jobScheduleView'
 
 /**
  * 有界冲刷：等一个**在内存里能观察到的**事实成立，不靠毫秒数。
@@ -820,5 +825,78 @@ describe('jobRuntime', () => {
       progress: { current: 1, message: 'done' },
       logs: [{ level: 'info', message: 'done' }]
     })
+  })
+})
+
+/**
+ * **间隔排期只认一条口径**：下一次 = 上次完成 + 间隔（与设置页投影同一个公式）。
+ *
+ * 缺陷现场（2026-11-26）：`lastComplete` 在每次 `setSchedule` 都按「启动此刻 + 间隔」重挂，
+ * 而投影说的是「上次完成 + 间隔」。重启比间隔更频繁的机器上，每次启动都把它往后推一个间隔，
+ * 一小时一轮的采集永远轮不到——真表 12 轮 completed 之间一行数据都没写。
+ *
+ * 这条走**真的落盘再重开**（临时文件库），因为要证的正是「重启之后历史还在、并且被用上」。
+ */
+describe('jobRuntime lastComplete intervals across a restart', () => {
+  it('catches up from the completion written before the restart instead of waiting a full interval', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'macro-jobs-restart-'))
+    const file = join(directory, 'jobs.sqlite')
+    vi.useFakeTimers()
+    try {
+      const definition = {
+        audience: 'user' as const,
+        id: 'job-hourly',
+        owner: 'platform' as const,
+        handlerId: 'hourly',
+        title: 'Hourly collector',
+        trigger: { kind: 'interval' as const, intervalMs: 3_600_000, anchor: 'lastComplete' as const },
+        payload: {}
+      }
+
+      // 上一个进程：09:40 跑成一轮。
+      vi.setSystemTime(new Date('2026-11-26T09:40:00.000Z'))
+      const before = createJobRunSqliteStore(file)
+      const seeded = before.createRun({
+        definitionId: definition.id,
+        handlerId: definition.handlerId,
+        owner: 'platform',
+        title: definition.title,
+        trigger: definition.trigger,
+        payload: {},
+        maxAttempts: 1
+      })
+      before.markRunning(seeded.id)
+      before.markCompleted(seeded.id)
+      before.close()
+
+      // 重启：10:00 打开同一个库、新建运行时。
+      vi.setSystemTime(new Date('2026-11-26T10:00:00.000Z'))
+      const store = createJobRunSqliteStore(file)
+      const runtime = createJobRuntime({ store })
+      const calls: string[] = []
+      runtime.registerHandler('hourly', async () => {
+        calls.push('tick')
+      })
+
+      setSchedule(runtime, definition)
+
+      // 两处口径必须给出同一个时刻：投影 = 上次完成 09:40 + 1 小时。
+      const [view] = projectJobSchedules(
+        { listSchedules: () => runtime.listSchedules(), listRuns: (query) => runtime.listRuns(query) },
+        { now: new Date('2026-11-26T10:00:00.000Z') }
+      )
+      expect(view?.nextRunAt).toBe('2026-11-26T10:40:00.000Z')
+
+      await vi.advanceTimersByTimeAsync(39 * 60_000)
+      expect(calls).toEqual([])
+
+      await vi.advanceTimersByTimeAsync(60_000)
+      await flushUntil(() => calls.length === 1)
+      expect(calls).toEqual(['tick'])
+      store.close()
+    } finally {
+      vi.useRealTimers()
+      rmSync(directory, { recursive: true, force: true })
+    }
   })
 })

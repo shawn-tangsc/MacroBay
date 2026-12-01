@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 
 import { standardRowToMarketEvent, standardRowsToMarketEvents } from './marketCalendarStandardEventAdapter'
+import { isDecisionEventMetricKey } from './marketCalendarTierVisibility'
 import { resolveStandardRowTitle } from '../../wiring/calendarReadings'
 import { eventTypeNameByCode, nameByMetricKey } from './marketCalendarCodeNames'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
@@ -40,6 +41,47 @@ const context = {
     return event?.zhShort
   }
 }
+
+/**
+ * **登记为「没有官方腿」的码不进日历**（用户 2026-11-27 判窗口）。
+ *
+ * 11-25 那天同一场 BEA 发布在库里是两条码：季调那条有值（3.3 / 3.8 / 0.3），未季调那条（登记在
+ * `coreIndicatorOfficialLegExceptions`）没有任何来源、永远补不上，却一直占着日历一级指标的位置。
+ * 读者把它跟卡片上的 3.3% 一比，只会以为数据丢了。
+ *
+ * 判据必须来自登记表：**撤掉那条登记，这个用例就得红**（那一行会重新变成一条日程）。
+ * 反过来也不许静默消失——码仍留在这次发布的分组里（详情「覆盖指标」），登记表里写着为什么、怎么解。
+ */
+describe('没有官方来源的码不占日历位置', () => {
+  const pceRows = (database: DatabaseSync): void => {
+    for (const [metricKey, values] of [
+      ['US.CORE_PCE.SA.YOY', '{"actual":"3.3%"}'],
+      ['US.CORE_PCE.NSA.YOY', '{}']
+    ] as const) {
+      upsertCalendarStandardRow(database, {
+        ...base, metricKey, periodKey: '2026-10', scheduledDate: '2026-11-25',
+        scheduledAt: '2026-11-25T13:30:00.000Z', valuesJson: values,
+        valueState: values === '{}' ? 'missing' : 'present'
+      })
+    }
+  }
+
+  it('drops the registered no-source code from the day while keeping its valued sibling', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    pceRows(database)
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-11' }), context)
+    expect(events.map((event) => event.eventNameKey)).toEqual(['US.CORE_PCE.SA.YOY'])
+  })
+
+  /** 同一个适配器也服务事件码与源内身份行：这两类不受登记表影响（登记表里只有指标码）。 */
+  it('leaves event rows and source-identity rows alone', () => {
+    const database = seed()
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-11' }), context)
+    expect(events.map((event) => event.eventNameKey)).toContain('evt.central-bank-speech')
+    expect(events.some((event) => event.eventNameKey === undefined)).toBe(true)
+  })
+})
 
 describe('0xRouter 三路：来源认得出、国家名算得出（2026-11-16）', () => {
   it('经济指标行 → 它那一路的 feed id，不再落 `unspecified`；国家名两种写法都认', () => {
@@ -92,7 +134,9 @@ describe('标准行 → 日历事件（queryMonth 形状不变）', () => {
     expect(event.eventType).toBe('economic-indicator')
     expect(event.timePrecision).toBe('minute')
     expect(event.releaseStatus).toBe('published')
-    expect(event.providerActual).toEqual({ displayValue: '3.7' })
+    // CPI 年率的登记单位是百分数：库里存的裸 `3.7` 在展示串这一步补成 `3.7%`
+    // （同一行两种写法会让「预期差不可比」，Chief 2026-11-28）。
+    expect(event.providerActual).toEqual({ displayValue: '3.7%' })
     expect(event.rowKind).toBe('release')
     // 真实来源 feed id：官方行不能因为 `source` 只有两档就被标成旧源。
     expect(event.sourceFeedId).toBe('macro-calendar-bls')
@@ -138,6 +182,8 @@ describe('coverage 按来源分流（官方 available / 数据商 observed-unver
     scheduledDate: '2026-11-10', scheduledAt: '2026-11-10T13:30:00.000Z', timePrecision: 'minute' as const,
     rowKind: 'release' as const, status: 'published' as const, identityKind: 'code' as const,
     sourceProviderId, sourceEventId: 'e-1', observedAt: '2026-11-10T13:31:00.000Z',
+    // 这一组用例钉的是「单值兜底」：空集合时按 `sourceProviderId` 判（与回填前的老行同形）。
+    valueSourceProviders: [] as readonly string[],
     values: {} as Record<string, string>
   })
   const context = { locale: 'zh' as const, resolveTitle: () => 'CPI 年率' }
@@ -256,5 +302,28 @@ describe('标题回退链的第三档：登记过的源内身份（0.4.5 #14）'
     expect(resolveStandardRowTitle({ metricKey: '["45210",79716]', seriesId: '45210' }, 'en')).toBeUndefined()
     // 没有稳定 id：即便身份第一段碰巧是登记过的号，也不查（第一段不是身份）。
     expect(resolveStandardRowTitle({ metricKey: '["9553",79090]' }, 'zh')).toBeUndefined()
+  })
+})
+
+/**
+ * 官方议息行是**源内身份**（`identity_kind='source'`），码是 `US.FOMC.<日期>`：它以前不带
+ * `eventNameKey`，月格拿到的 `metricKey` 是空串，于是「这天有议息」永远露不了名。
+ * 搬运只负责把码带上，判据仍在 `isDecisionEventMetricKey` 那一处。
+ */
+describe('决议类事件在格子里露得出名字', () => {
+  it('carries the code on a source-identity FOMC row so the cell can name it', () => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, {
+      ...base, metricKey: 'US.FOMC.2026-12-09', identityKind: 'source', periodKey: '2026-12-09',
+      scheduledDate: '2026-12-09', scheduledAt: undefined, timePrecision: 'date', eventType: 'central-bank-activity',
+      valuesJson: '{}', valueState: 'missing'
+    })
+    const events = standardRowsToMarketEvents(readStandardCalendarMonth(database, { month: '2026-12' }), context)
+    const fomc = events.find((event) => event.eventNameKey === 'US.FOMC.2026-12-09')
+    expect(fomc).toBeDefined()
+    expect(isDecisionEventMetricKey(fomc!.eventNameKey!)).toBe(true)
+    // 没有发出时刻：按那一天算，不编时间。
+    expect(fomc!.scheduledAt).toBe('2026-12-09T00:00:00.000Z')
   })
 })

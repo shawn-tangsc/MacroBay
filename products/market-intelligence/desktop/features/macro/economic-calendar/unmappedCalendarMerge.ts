@@ -95,7 +95,8 @@ export function mergeCalendarDaySources(input: Readonly<{
     rows: standardRows
       .filter((row) => {
         const item = (row as StandardRow).item
-        return (item.source === 'official' ? 'economic-indicator' : item.event.eventType) === eventType
+        return (item.source === 'official' ? 'economic-indicator'
+          : item.source === 'option-expiry' ? undefined : item.event.eventType) === eventType
       })
       .sort((a, b) => compareStandard((a as StandardRow).item, (b as StandardRow).item))
   })).filter((group) => group.rows.length > 0)

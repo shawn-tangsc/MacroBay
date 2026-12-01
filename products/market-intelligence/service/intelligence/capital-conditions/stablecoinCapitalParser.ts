@@ -1,4 +1,5 @@
 import { capitalConditionsDailyFlowPolicy } from '../../../contracts/intelligenceQueryContracts'
+import type { StablecoinSeriesSnapshot } from '../../../contracts/stablecoinDailySeries'
 
 export const coreStablecoinIdentityPolicy = Object.freeze({
   sourceId: 'defillama-stablecoins',
@@ -10,74 +11,71 @@ export const coreStablecoinIdentityPolicy = Object.freeze({
   unavailableFailureCode: 'core-stablecoin-invalid'
 } as const)
 
-export const coreStablecoinWindowPolicy = Object.freeze({
-  currentField: 'circulating',
-  dayField: 'circulatingPrevDay',
-  weekField: 'circulatingPrevWeek',
-  monthField: 'circulatingPrevMonth',
-  usdField: 'peggedUSD',
-  maximumUsdValue: Number.MAX_SAFE_INTEGER
-})
+/**
+ * 只用来认「这批资产是 USDT / USDC 且没换锚」——**数字一个都不从这里取**（用户 2026-11-25：
+ * 总供给与 1D/7D/30D 全部由逐日序列派生）。源端的 `circulating` 与三个 prev 字段在这一处不再使用。
+ */
+export const coreStablecoinIdentityFields = Object.freeze({ usdField: 'peggedUSD' })
 
-export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number }>
+/** 一天：净流（供给差）**和**那天收盘时的总供给。总供给是表里「总供给」与百分比分母的唯一出处。 */
+export type StablecoinDailyFlow = Readonly<{ tradingDate: string; netFlowUsd: number; totalUsd: number }>
 
-export type StablecoinCapitalSnapshot = Readonly<{
-  coreCurrentUsd: number
-  change1dUsd: number
-  change1dPercent: number
-  change7dUsd: number
-  change7dPercent: number
-  change30dUsd: number
-  change30dPercent: number
+/**
+ * 快照的数值部分由 `snapshotFromStablecoinSeries` 派生（窗口不足的字段缺席），这里加上序列本身，
+ * 以及**序列里今天那一格**的总供给（`todayTotalUsd`，只给「今天」那一行显示；不参与结算与变更判断）。
+ */
+export type StablecoinCapitalSnapshot = Readonly<StablecoinSeriesSnapshot & {
   dailyFlows?: readonly StablecoinDailyFlow[]
+  todayTotalUsd?: number
 }>
 
 export type StablecoinCapitalParseResult =
-  | Readonly<{ state: 'available'; snapshot: StablecoinCapitalSnapshot }>
+  | Readonly<{ state: 'available' }>
   | Readonly<{ state: 'unavailable'; failureCode: typeof coreStablecoinIdentityPolicy.unavailableFailureCode }>
-
-type AssetValues = Readonly<{ current: number; day: number; week: number; month: number }>
 
 export function parseStablecoinCapitalSnapshot(payload: unknown): StablecoinCapitalParseResult {
   try {
     const assets = readAssets(payload)
     if (!assets) return unavailable()
-
     const core = coreStablecoinIdentityPolicy.assets.map((identity) => {
       const matches = assets.filter((asset) => readAssetId(asset) === identity.assetId)
-      return matches.length === 1 && matchesIdentity(matches[0], identity) ? readCoreValues(matches[0]) : undefined
+      return matches.length === 1 && matchesIdentity(matches[0], identity)
     })
-    if (core.some((values) => !values)) return unavailable()
-
-    const [usdt, usdc] = core as [AssetValues, AssetValues]
-    const coreCurrentUsd = usdt.current + usdc.current
-    const coreDayUsd = usdt.day + usdc.day
-    const coreWeekUsd = usdt.week + usdc.week
-    const coreMonthUsd = usdt.month + usdc.month
-    if (!isPositiveUsd(coreWeekUsd) || !isPositiveUsd(coreMonthUsd) || !isValidUsd(coreCurrentUsd)) return unavailable()
-
-    const change1dUsd = coreCurrentUsd - coreDayUsd
-    const change7dUsd = coreCurrentUsd - coreWeekUsd
-    const change1dPercent = change1dUsd / coreDayUsd * 100
-    const change30dUsd = coreCurrentUsd - coreMonthUsd
-    const change7dPercent = change7dUsd / coreWeekUsd * 100
-    const change30dPercent = change30dUsd / coreMonthUsd * 100
-    if (![change1dUsd, change1dPercent, change7dUsd, change30dUsd, change7dPercent, change30dPercent].every(Number.isFinite)) return unavailable()
-
-    return Object.freeze({
-      state: 'available' as const,
-      snapshot: Object.freeze({
-        coreCurrentUsd,
-        change1dUsd,
-        change1dPercent,
-        change7dUsd,
-        change7dPercent,
-        change30dUsd,
-        change30dPercent
-      })
-    })
+    // 身份不对（少一只、重复、换锚、换符号）就是另一个源，判这一版不可用。
+    if (!core.every(Boolean)) return unavailable()
+    return Object.freeze({ state: 'available' as const })
   } catch {
     return unavailable()
+  }
+}
+
+/**
+ * 逐日序列里**今天那一格**的总供给（用户 2026-11-29 定，方案 2）。
+ *
+ * 为什么不在别处另算：这张卡的三格、总供给、图上每根柱都来自这一条序列；「今天」也必须取同一条，
+ * 否则两个口径一减就会凭空多出十几亿（2026-11-29 真机上出现过的错：资产列表合计 − 序列 = 假流入）。
+ *
+ * 序列里**没有今天这一格**（源方当天还没发布）时返回 `undefined`——那一行整行不画，
+ * 不拿估算、不拿别的口径顶。今天这一格存在但数值不合规同样返回 `undefined`。
+ */
+export function parseStablecoinTodayTotal(payload: unknown, now: string): number | undefined {
+  try {
+    if (!isCanonicalUtcMillis(now) || !Array.isArray(payload)) return undefined
+    const currentDay = now.slice(0, 10)
+    for (const value of payload) {
+      const record = safeRecord(value)
+      const date = record && readValue(record, 'date')
+      const totals = record && safeRecord(readValue(record, 'totalCirculatingUSD'))
+      const total = totals && readValue(totals, coreStablecoinIdentityFields.usdField)
+      if (typeof date !== 'string' || !/^\d+$/.test(date)) continue
+      const instant = Number(date) * 1_000
+      if (!Number.isSafeInteger(instant / 1_000)) continue
+      if (new Date(instant).toISOString().slice(0, 10) !== currentDay) continue
+      return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : undefined
+    }
+    return undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -113,16 +111,29 @@ export function parseStablecoinDailyHistory(payload: unknown, now: string): read
       const current = complete[index]!
       if (previous.tradingDate >= current.tradingDate || Date.parse(`${current.tradingDate}T00:00:00.000Z`) - Date.parse(`${previous.tradingDate}T00:00:00.000Z`) !== capitalConditionsDailyFlowPolicy.dayMilliseconds) return undefined
     }
-    const start = Math.max(0, complete.length - capitalConditionsDailyFlowPolicy.maximumRows)
-    const selected = complete.slice(start)
+    // 每条真差值都要**它前一天**的 total 当基线，所以多留一天：`maximumRows` 条差值 = `maximumRows + 1`
+    // 个 total。留少了 30 日窗口就永远凑不满（要 31 条差值），表格会一直显示「数据不足」。
+    //
+    // 沿革（别让它成为无人认领的代码）：这段「多留一天当基线、基线日不进序列」最早出现在
+    // `58c05e2b6` 同一份工作区里、作者未留名，不是这条线自己的改动。当时逐步核过它与 `totalUsd` /
+    // 31 根柱的口径一致（差值之和 = 末值减起点），就随那一笔一起提交了；之后统一那笔又把它收进
+    // `contracts/stablecoinDailySeries.ts` 的唯一实现。要改这里，先守住「柱之和 = 窗口差」这个不变式。
+    const baselineIndex = Math.max(0, complete.length - (capitalConditionsDailyFlowPolicy.maximumRows + 1))
+    const baseline = complete[baselineIndex]
+    const selected = complete.slice(baselineIndex + 1)
+    if (!baseline) return Object.freeze([])
     return Object.freeze(selected.map((row, index) => Object.freeze({
       tradingDate: row.tradingDate,
-      netFlowUsd: row.total - (index === 0 ? (complete[start - 1]?.total ?? row.total) : selected[index - 1]!.total)
+      // 没有前一天 total 的那一天**丢掉**，不写 `total − total`：0 是「那天净流是零」这个真实读数，
+      // 不是「没得比」。留一个假零会让 1D/7D 的求和多出一根柱、也让「7 根之和 = 7D」对不上。
+      netFlowUsd: row.total - (index === 0 ? baseline.total : selected[index - 1]!.total),
+      totalUsd: row.total
     })))
   } catch {
     return undefined
   }
 }
+
 
 function readAssets(payload: unknown): readonly Record<string, unknown>[] | undefined {
   const body = safeRecord(payload)
@@ -146,28 +157,12 @@ function readAssetId(asset: Record<string, unknown>): string | undefined {
     : undefined
 }
 
-function readCoreValues(asset: Record<string, unknown>): AssetValues | undefined {
-  const current = readPeggedUsd(asset, coreStablecoinWindowPolicy.currentField)
-  const day = readPeggedUsd(asset, coreStablecoinWindowPolicy.dayField)
-  const week = readPeggedUsd(asset, coreStablecoinWindowPolicy.weekField)
-  const month = readPeggedUsd(asset, coreStablecoinWindowPolicy.monthField)
-  return current === undefined || day === undefined || week === undefined || month === undefined
-    ? undefined
-    : Object.freeze({ current, day, week, month })
-}
 
-function readPeggedUsd(asset: Record<string, unknown>, field: string): number | undefined {
-  const values = safeRecord(readValue(asset, field))
-  const value = values && readValue(values, coreStablecoinWindowPolicy.usdField)
-  return isValidUsd(value) ? value : undefined
-}
+
+
 
 function isValidUsd(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= coreStablecoinWindowPolicy.maximumUsdValue
-}
-
-function isPositiveUsd(value: unknown): value is number {
-  return isValidUsd(value) && value > 0
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
 }
 
 function isCanonicalUtcMillis(value: unknown): value is string {

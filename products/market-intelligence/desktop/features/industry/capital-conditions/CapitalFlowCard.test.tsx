@@ -167,7 +167,7 @@ describe('bar-top labels', () => {
   it('speaks 亿 while the screen keeps M', () => {
     const markup = renderToStaticMarkup(scopedLang(
       createElement(CapitalConditionsPanel, { text: cardText(), state: state(plainRows) as never, onRefresh: () => undefined })))
-    expect(markup).toContain('aria-label="净流入 4.026 亿美元，全部美元稳定币"')
+    expect(markup).toContain('aria-label="净流入 4.026 亿美元"')
     expect(markup).not.toContain('402.6 亿美元')
   })
 })
@@ -186,13 +186,15 @@ describe('the stablecoin row name', () => {
     expect(css).toMatch(/\.mi-capital-conditions__etf-table tbody td \{[^}]*white-space: nowrap/)
   })
 
-  it('draws the scope on its own line, one size down, and still speaks the full name', () => {
+  it('names the row 稳定币 alone, and the range line is gone from the card (user 2026-11-26)', () => {
     const container = mount()
     const rowName = container.querySelector('.mi-capital-conditions__stable-table tbody th')!
-    // Two lines, but one spoken name: the concatenation is what a screen reader reads.
-    expect(rowName.textContent).toBe('稳定币（USDT + USDC）')
     expect(rowName.querySelector('.mi-capital-conditions__asset-name')?.textContent).toBe('稳定币')
-    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')?.textContent).toBe('（USDT + USDC）')
+    // 名字后面的范围括号去掉了：「稳定币」本身就说明范围。
+    expect(rowName.querySelector('.mi-capital-conditions__asset-scope')).toBeNull()
+    expect(rowName.textContent).not.toContain('（')
+    // 范围那行口径说明整块删掉了（用户 2026-11-26 第二次要求）：屏幕上不再出现这几个字。
+    expect(container.textContent).not.toContain('全部美元稳定币')
   })
 })
 
@@ -201,21 +203,21 @@ describe('accessible names', () => {
     const markup = renderToStaticMarkup(scopedLang(
       createElement(CapitalConditionsPanel, { text: cardText(), state: state(plainRows) as never, onRefresh: () => undefined })))
     expect((markup.match(/role="img"/g) ?? [])).toHaveLength(3)
-    expect(markup).toContain('role="img" aria-label="净流入 4.026 亿美元，全部美元稳定币"')
+    expect(markup).toContain('role="img" aria-label="净流入 4.026 亿美元"')
   })
 
   it('speaks 万 for an amount below one hundred million', () => {
     const small: FlowChartRow[] = [row('2026-10-27', -45_200_000, -1_000_000, -1_000_000), row('2026-10-28', 82_400_000, 1_000_000, 1_000_000)]
     const container = mount(cardText(), small)
     const second = container.querySelector<HTMLElement>('[data-flow-label="1"]')!
-    expect(second.getAttribute('aria-label')).toBe('净流入 8240 万，全部美元稳定币')
+    expect(second.getAttribute('aria-label')).toBe('净流入 8240 万')
   })
 
   it('says there is no net inflow when the day is flat', () => {
     const flat: FlowChartRow[] = [row('2026-10-27', -45_200_000), row('2026-10-28', 0)]
     const container = mount(cardText(), flat)
     expect(container.querySelector<HTMLElement>('[data-flow-label="1"]')?.getAttribute('aria-label'))
-      .toBe('没有净流入，全部美元稳定币')
+      .toBe('没有净流入')
   })
 })
 
@@ -279,11 +281,11 @@ describe('daily values dialog', () => {
     for (const label of labels) expect(cells).toContain(label)
   })
 
-  it('names every cell with amount and scope', async () => {
+  it('names every cell with direction and amount', async () => {
     const container = mount()
     await act(async () => clickLikeMouse(container.querySelector<HTMLButtonElement>('.mi-capital-conditions__daily-button')!))
     const cell = document.querySelector<HTMLElement>('.mi-capital-conditions__daily-table tbody td')!
-    expect(cell.getAttribute('aria-label')).toBe('净流入 3.124 亿美元，全部美元稳定币')
+    expect(cell.getAttribute('aria-label')).toBe('净流入 3.124 亿美元')
     expect(cell.textContent).toBe('+$312.4M')
     const dateCell = document.querySelector<HTMLElement>('.mi-capital-conditions__daily-table tbody th')!
     expect(dateCell.textContent).toBe('10-26')
@@ -347,11 +349,20 @@ describe('daily values dialog', () => {
 })
 
 describe('the explanation lives in the title info bubble', () => {
-  it('keeps no sentence in the card body', () => {
+  /**
+   * ⓘ 里剩下的两句（`chartScopeNoteEtf` / `columnScopeNote`）**只进浮层**，不进卡片正文。
+   *
+   * 原先这里还有一条 `chartScopeNoteMain` 的断言，钉的是「主句不落在正文」——那句已经**整条撤出**，
+   * 后来连图下那两行口径说明也按用户 2026-11-26 的要求整块删掉了。旧主句不再被挂出这件事，由
+   * `CapitalConditionsPanel.test.tsx` 的「不再渲染两句退役文案」接管（断面板源码里不再有
+   * `key('chartScopeNoteMain')` 与 `notComparable`）。
+   */
+  it('keeps the info-bubble lines out of the card body', () => {
     const container = mount()
     const body = container.textContent ?? ''
-    expect(body).not.toContain(zhText.chartScopeNoteMain)
+    expect(body).not.toContain(zhText.chartScopeNoteEtf)
     expect(body).not.toContain(zhText.columnScopeNote)
+    // 旧 ⓘ 那句（`notComparable`）整条撤了；它若回来，会以这句话的形状出现在正文里。
     expect(body).not.toContain('不可相互核对')
   })
 

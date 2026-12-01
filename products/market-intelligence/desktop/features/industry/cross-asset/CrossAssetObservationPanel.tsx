@@ -1,5 +1,5 @@
 import type { MarketCalendarMonthRead } from '../../../pages/intelligence/readMarketCalendarMonth'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from 'antd'
 import { Info, RefreshCw } from 'lucide-react'
 import { fillLabelParams } from '@platform/ui/components/textKeyParams'
@@ -37,7 +37,8 @@ import {
   type MacroDriverId, type RowMetrics, type Text
 } from './crossAssetStatusRows'
 import { crossAssetTextKeys, crossAssetWindowLabelKeys } from './crossAssetTextKeys'
-import type { CrossAssetEventLine } from './crossAssetEventLines'
+import { crossingHintParams } from './crossAssetChartCrossings'
+import { optionsExpiryEventNameKey, type CrossAssetEventLine } from './crossAssetEventLines'
 import { useCrossAssetEventLines } from './useCrossAssetEventLines'
 import type { MacroMarketViewState } from './useMacroMarketSnapshot'
 import type { MacroRatesViewState } from './useMacroRatesSnapshot'
@@ -126,7 +127,15 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
    * The hook owns the fetch, the month bookkeeping and the failure path; this component only draws
    * what it returns and hands a picked line back up.
    */
-  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles: text.eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
+  /**
+   * 竖线取名用的词表：日历那份 + **期权到期那一条**（日历不给它名字，`titleKey` 就是概念键）。
+   * 必须 `useMemo`：hook 的读取依赖它，每次渲染新建一张表就是每次渲染都重读两个月日历。
+   */
+  const eventTitles = useMemo(() => ({
+    ...text.eventTitles,
+    [optionsExpiryEventNameKey]: text.optionsExpiryLine
+  }), [text.eventTitles, text.optionsExpiryLine])
+  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
   /**
    * The same event read from two months would be one line either way; the first event names the line's
    * month, because a minute cannot belong to two. With no page listening the callback is absent and
@@ -199,11 +208,35 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
       count: String(planRefusedLines.length - 1)
     }
   }
-  const historyPopoverLines: readonly HintLine[] = refusalHint !== undefined
-    ? [...historyPopover.lines, refusalHint]
-    : noComparableChartLines.length === 0
-      ? historyPopover.lines
-      : [...historyPopover.lines, { labelKey: crossAssetTextKeys.noComparableDataReason }]
+  /**
+   * 换人列表：与图下那句**同一个来源**（快照里那两三枚记录），不另算一遍。名字用旁边行与图例同名。
+   */
+  const crossingNameOf = (id: CrossAssetChartLineId): string =>
+    id === 'dxy' || id === 'gold'
+      ? text.assetLabels[id]
+      : id === 'index'
+        ? indexRowName(snapshot, text)
+        : text.assets[id]
+  /**
+   * 换人列表：与图下那句**同一个来源**（快照里那两三枚记录），不另算一遍。名字用旁边行与图例同名。
+   *
+   * 每行都带观测时刻，精度与图下那句相同（分钟）——菱形不可聚焦、没有悬停，键盘与读屏想定位
+   * 「哪一拍换的人」只有这个数（界面设计 2026-11-30）。
+   */
+  const crossingHintLines: readonly HintLine[] = crossingHintParams({
+    crossings: snapshot?.relativeStrengthCrossings,
+    nameOf: crossingNameOf,
+    clockOf: instant => formatTime(instant, 'minute')
+  }).map(params => ({ labelKey: crossAssetTextKeys.crossingName, params }))
+  const historyPopoverLines: readonly HintLine[] = [
+    ...historyPopover.lines,
+    ...crossingHintLines,
+    ...(refusalHint !== undefined
+      ? [refusalHint]
+      : noComparableChartLines.length === 0
+        ? []
+        : [{ labelKey: crossAssetTextKeys.noComparableDataReason }])
+  ]
   // 这张表只剩盘中读数（四个窗口）；日频那两行已经在「国债收益率 · 日频」卡里（用户 2026-11-22 定），
   // 同一屏不留两种说法。
   const renderStatusRow = (row: (typeof statusRows)[number]): React.ReactElement => {
@@ -213,7 +246,10 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         ? text.assets[row.id]
         : text.assetLabels[row.id]
       const StateIcon = state === 'unreadable' ? TriangleAlert : CircleSlash
-      return <tr aria-disabled="true" data-source-state={state} data-status-row={row.id}>
+      // `key` 必须在这里：这一支是 `visibleRows.map(renderStatusRow)` 直接返回的行元素，其余几支
+      // 都把 key 写在行组件上，唯独这一支漏了——React 只在控制台喊一次「unique key」，
+      // 屏幕上看不出来，所以它从 11-29 起一直躺在启动日志里。
+      return <tr key={row.id} aria-disabled="true" data-source-state={state} data-status-row={row.id}>
         <th scope="row"><span>{name}</span></th>
         <td className="mi-cross-asset__state-cell" colSpan={1 + crossAssetWindows.length}>
           <span className="mi-source-state" data-state={state}>
@@ -343,6 +379,7 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
         {snapshot && view.stale ? <p data-cross-asset-stale>{text.staleRead}</p> : null}
         {(() => {
           return snapshot ? <CrossAssetReturnChart curves={snapshot.curves} macroCurves={snapshot.macroCurves} forming={snapshot.forming}
+          crossings={snapshot.relativeStrengthCrossings}
           hiddenLines={chartLinesHiddenBy([
             ...(hideStatusRows ?? []), ...Object.keys(rowStates ?? {}), ...planRefusedLines.map(entry => entry.line)
           ])}

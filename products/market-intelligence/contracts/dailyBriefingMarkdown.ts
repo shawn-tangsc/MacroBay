@@ -5,6 +5,7 @@ import { briefingEditionPeriod, type BriefingMacroItem, type BriefingMarketRow, 
 import { formatBriefingChange, formatBriefingValue } from './dailyBriefingFormat'
 import { briefingDataGroups, briefingDataRowsFromGroups } from './dailyBriefingDataGroups'
 import { briefRowFigures, formatRowMove } from './dailyBriefingRowFigures'
+import { briefingSessionLine, type BriefingSessionCopy } from './dailyBriefingSession'
 
 export type DailyBriefingMarkdownLabels = Readonly<{
   title: string
@@ -26,6 +27,11 @@ export type DailyBriefingMarkdownLabels = Readonly<{
    * 卡片名已经这么写（`positioningChange`），复制文本同样要写——只留一个 `$` 金额，读者认不出它是什么量。
    */
   leverageOpenInterest: string
+  /**
+   * 页头那句「今天开不开市」的四套句式（与海报同一张文案表、同一处拼法）。
+   * 复制文本与导出图必须印同一句：两个出口各拼一句，读者发图与发字会看到两种说法。
+   */
+  session: BriefingSessionCopy
   /** 必须显示的读数超过阈值时说的那句「今天信息较多」。 */
   denseDay: string
   /** 纳指那行读的是代币化永续代理时，标题后带的那句（正文卡片也用它）。 */
@@ -105,6 +111,9 @@ export function dailyBriefingToMarkdown(document: DailyBriefingDocument, options
     : ` · ${(period.periodKind === 'manual' ? labels.periodManual : labels.periodScheduled).replace('{time}', options.formatTime(period.periodTime))}`
   const language = labels.languageNames?.[document.edition.locale] ?? document.edition.locale
   lines.push(`> ${labels.window.replace('{time}', options.formatTime(document.edition.windowEnd))} · ${labels.edition.replace('{time}', options.formatTime(document.edition.generatedAt))}${periodLabel} · ${language}${allMissing}`)
+  // 今天开不开市：与海报同一句、同一份字段（`document.session`）。印在头部之后、正文之前——
+  // 读者先知道今天市场是什么性质，再读内容。普通日子没有这一段。
+  if (document.session) lines.push('', escapeMarkdown(briefingSessionLine(document.session, labels.session)))
   // 单独一段，不用引用块：复制头部那行 `> …` 说的是「这一期是什么」，这句说的是「缺了什么」。
   if (options.editorialNotice) lines.push('', escapeMarkdown(options.editorialNotice))
   if (document.lede.text) lines.push('', escapeMarkdown(document.lede.text))

@@ -1,21 +1,23 @@
 import type { AnalysisConclusionDirection, AnalysisSummary, Prediction } from '../../../contracts/marketAnalysisContracts'
-import type { CapitalConditionsSnapshotResult } from '../../../contracts/intelligenceQueryContracts'
 import type { CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import type { MacroHistoryAsOfReading, MacroHistoryAsOfSeries } from '../public-query/macroHistoryAsOf'
 import type { createNewsSentimentQuery } from '../news-sentiment/newsSentimentQuery'
 import type { SourceProfileStore } from '../application/sourceProfileStore'
 import { assessMarketCalendarSurprise, toCalendarSurpriseView } from '../../../contracts/macro/marketCalendarSurprise'
 import { selectLatestPublishedEntry } from '../../../contracts/latestPublishedAnalysis'
 import type { DailyBriefingCalendarEvent, DailyBriefingFactPacket } from './dailyBriefingFactPacket'
+import {
+  logTradingDayDiagnostic, readTradingDayClosuresWithBasis, tradingDayDifferenceDiagnostic, tradingDayRuleFallback
+} from './dailyBriefingTradingDayClosures'
 import type { DailyBriefingFactSnapshot, TimelineItem } from './dailyBriefingFactSnapshot'
 import { dailyBriefingPolicy, isDailyBriefingWindowHours, type DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingSource, DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingService'
 import { dailyBriefingEnabledFromProfiles, type DailyBriefingEnabledFlags } from './dailyBriefingReadingSources'
-import { DAY_MS, HOUR_MS, safe, safeSync } from './dailyBriefingSafeRead'
+import { HOUR_MS, safe, safeSync } from './dailyBriefingSafeRead'
 import { briefingMarketKnowledgeAt, logBriefingMarketRead, readBriefingMarketSnapshot } from './dailyBriefMarketReading'
 import { readCalendar, readPriorConclusions } from './dailyBriefingRenderLocalize'
+import { buildMacroMarketAsOf, capitalAsOf, ratesAsOf } from './dailyBriefingMarketAsOf'
 import { briefingEventInWindow } from './dailyBriefingDocumentMacro'
 import { lookupMissingMacroValues, mergeMacroValues } from './dailyBriefingMacroValueLookup'
 import { ensureCalendarFreshForRun } from './dailyBriefingCalendarCatchUp'
@@ -45,6 +47,7 @@ export type DailyBriefingSourceDeps = Readonly<{
     | 'queryMacroEconomicCalendarMonth'
     | 'queryMarketCalendarMonth'
     | 'queryMarketCalendarFreshness'
+    | 'readUsEquityTradingDayClosures'
     | 'getCrossAssetQueryFailure'>
   news: NewsQuery
   profiles: Pick<SourceProfileStore, 'listProfiles'>
@@ -124,6 +127,23 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
           ? { registeredScheduleIds: deps.calendarCommands.registeredScheduleIds }
           : {})
       })
+      // 交易日口径（R47 §6.2/§6.3）：早收日 13:00 就收盘了。表不可用就退回规则——计算 fail-soft，
+      // 但**必须留底**：`basis` 说清这一轮是表还是规则，并写一条日志。不许把近似冒充成源给的事实，
+      // 也不许只在注释里说。
+      const tradingDay = readTradingDayClosuresWithBasis(
+        deps.publicQuery.readUsEquityTradingDayClosures, input.asOf, windowStart)
+      const tradingDayClosures = tradingDay.closures
+      if (tradingDay.basis === 'rule' && tradingDay.reason !== undefined) {
+        logTradingDayDiagnostic(tradingDayRuleFallback({
+          asOf: input.asOf, basis: 'rule', reason: tradingDay.reason, years: tradingDay.years
+        }))
+      } else {
+        // 表可用：按月核对「规则说开市、表说休市」——只报不修（表是事实，规则是近似）。
+        for (const month of new Set([input.asOf.slice(0, 7), windowStart.slice(0, 7)])) {
+          const difference = tradingDayDifferenceDiagnostic({ month, asOf: input.asOf, closures: tradingDayClosures })
+          if (difference !== undefined) logTradingDayDiagnostic(difference)
+        }
+      }
       const policyPath = deps.policyPathQuery?.read({ asOf: input.asOf })
       // One timeline read feeds both the fact-layer conclusion and the window's prior conclusions:
       // two reads could disagree about which nodes are visible at the cutoff.
@@ -166,6 +186,7 @@ export function createDailyBriefingSource(deps: DailyBriefingSourceDeps): DailyB
           ...(macroRates ? { macroRates } : {})
         }),
         calendarFreshness,
+        ...(tradingDayClosures === undefined ? {} : { tradingDayClosures }),
         enabled: Object.freeze({
           fearGreed: enabled.fearGreed,
           funding: enabled.funding,
@@ -355,113 +376,6 @@ function unavailableFunding() {
 
 function unavailableCapital() {
   return { state: 'unavailable' as const, failureCode: 'capital-conditions-query-unavailable' as const }
-}
-
-/**
- * The dollar and gold as they stood at the cutoff.
- *
- * The product-wide macro snapshot is a single *current* read: it carries the 21:00 market, so using
- * it for an 08:00 edition either prints the wrong instant or — when its own `asOf` is checked — drops
- * the row to `—` while the conclusion still cites the same series. Both are the masquerade this
- * builder removes. The stored history answers the cutoff itself, so the card, the conclusion and the
- * backfill tool all read one projection at one instant.
- *
- * The projection's own `returns` travel with the level: a window the store cannot answer at the
- * cutoff stays absent, and the row prints a level rather than a change measured over whatever bar
- * happened to be stored. A synthesised dollar keeps its `synthetic` tag, which is what the row label
- * reads.
- */
-function buildMacroMarketAsOf(
-  deps: DailyBriefingSourceDeps,
-  cutoff: string
-): DailyBriefingFactPacket['market']['macroMarket'] {
-  const dxy = macroReadingAsOf(deps, 'dxy', cutoff)
-  const gold = macroReadingAsOf(deps, 'gold', cutoff)
-  const readings = [dxy, gold]
-    .filter((reading): reading is MacroHistoryAsOfReading => reading !== undefined)
-    .map((reading) => Object.freeze({
-      seriesId: reading.seriesId,
-      level: reading.value,
-      atMs: Date.parse(reading.observedAt),
-      returns: Object.freeze({ ...(reading.returns ?? {}) }),
-      ...(reading.synthetic ? { synthetic: true as const } : {})
-    }))
-  if (readings.length === 0) return undefined
-  return Object.freeze({
-    state: 'available' as const,
-    asOf: cutoff,
-    readings: Object.freeze(readings),
-    caveats: Object.freeze(readings.some((reading) => 'synthetic' in reading)
-      ? ['synthetic-dollar-index' as const]
-      : [])
-  })
-}
-
-function macroReadingAsOf(
-  deps: DailyBriefingSourceDeps,
-  series: Extract<MacroHistoryAsOfSeries, 'dxy' | 'gold'>,
-  cutoff: string
-): MacroHistoryAsOfReading | undefined {
-  const reading = safeSync(() => deps.publicQuery.queryMacroHistoryAsOf({ series, asOf: cutoff }), undefined)
-  if (!reading || reading.state !== 'available') return undefined
-  // The reader already refuses a point after the instant; repeating the gate here means a miswired
-  // or future-dated projection can never become a card value.
-  if (reading.asOf !== cutoff) return undefined
-  if (!Number.isFinite(reading.value) || !Number.isFinite(Date.parse(reading.observedAt))) return undefined
-  return reading.observedAt <= cutoff ? reading : undefined
-}
-
-/**
- * The packet's last as-of gate for the capital rows.
- *
- * The capital query prefers stored history at or before the instant and fails closed otherwise, but
- * a stale slice of the packet must never carry a snapshot verified after the cutoff: that is the
- * current state, not the cutoff's fact. A late core snapshot becomes a stated empty reading (the
- * row prints a gap), and a late ETF window becomes `unavailable` rather than a card that disagrees
- * with the conclusion.
- */
-function capitalAsOf(result: CapitalConditionsSnapshotResult, cutoff: string): CapitalConditionsSnapshotResult {
-  if (result.state !== 'available') return result
-  const core = result.coreStablecoins
-  if (core.observedAt > cutoff || core.verifiedAt > cutoff) {
-    return Object.freeze({ state: 'empty' as const, asOf: cutoff })
-  }
-  if (result.etf.state !== 'available') return result
-  const etf = result.etf
-  const late = etf.verifiedAt > cutoff ||
-    [...etf.btc.rows, ...etf.eth.rows].some((row) => row.observedAt > cutoff)
-  return late
-    ? Object.freeze({ ...result, etf: Object.freeze({ state: 'unavailable' as const }) })
-    : result
-}
-
-/**
- * FRED publishes one close per trading day, stamped with that day rather than an instant, so the
- * snapshot's own `asOf` (the read time) cannot decide visibility. A daily close for day D is the
- * close of D: it is known once D has ended in UTC, and never before.
- *
- * Generating a 08:00 edition at 21:00 therefore keeps D-1's close and drops D's, instead of either
- * dropping the whole block (which loses a figure that really was known) or publishing the current
- * snapshot as if it had been read at 08:00 (which is the masquerade this guards against). A block
- * with no visible close stays `empty`, not "available with old numbers".
- */
-function ratesAsOf(
-  snapshot: NonNullable<ReturnType<MarketIntelligencePublicQueryService['queryMacroRatesSnapshot']>> | undefined,
-  cutoff: string
-): NonNullable<ReturnType<MarketIntelligencePublicQueryService['queryMacroRatesSnapshot']>> | undefined {
-  if (!snapshot || snapshot.state === 'unavailable') return snapshot
-  const cutoffMs = Date.parse(cutoff)
-  if (!Number.isFinite(cutoffMs)) return undefined
-  const readings = snapshot.readings.filter((reading) => {
-    const dayEndMs = Date.parse(`${reading.period}T00:00:00.000Z`) + DAY_MS
-    return Number.isFinite(dayEndMs) && dayEndMs <= cutoffMs
-  })
-  return Object.freeze({
-    ...snapshot,
-    asOf: cutoff,
-    state: readings.length > 0 ? 'available' as const : 'empty' as const,
-    readings: Object.freeze(readings)
-  })
 }
 
 /**

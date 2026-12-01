@@ -3,6 +3,7 @@ import { macroRatesSnapshotPublicPolicy } from '../../../contracts/macro/macroRa
 import { macroMarketPolicy } from '../macro-market/macroMarketPolicy'
 import { realMarketApiPolicy } from '../macro-market/realMarketApiPolicy'
 import { macroMarketReturnAt, macroMarketWindows } from '../macro-market/macroMarketReturns'
+import { utcDayCloseSeries, type UtcDayCloseSeries } from '../../../contracts/utcDayCloseSeries'
 import type { MacroMarketStore } from '../macro-market/macroMarketStore'
 import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
 
@@ -24,6 +25,12 @@ import type { MetricIntelligenceEvent } from '../schema/intelligenceMetricEvent'
  * - **us10y / us10y-real**: FRED's daily closes, already parsed into the pipeline's metric events.
  *   An observation for day D is visible once D has ended in UTC, the same rule the daily brief
  *   applies to the current snapshot, so the day a cutoff falls in is dropped rather than restated.
+ *
+ * The same two stores also answer a **UTC daily close sequence** (`readDailyCloses`): the last stored
+ * close of each UTC day, for the percentile the briefing and the cards both need. It is here, at the
+ * read port, and not in the document builder: a percentile derived twice — once for the brief and
+ * once for the card — is how the same row ends up printed at two different numbers. The sequence
+ * itself carries no percentile; that is one pure function above this layer.
  *
  * How far back each store reaches, stated rather than assumed:
  *
@@ -82,6 +89,70 @@ export type MacroHistoryAsOfGap = Readonly<{
 
 export type MacroHistoryAsOfResult = MacroHistoryAsOfReading | MacroHistoryAsOfGap
 
+/**
+ * The UTC daily close sequence for the dollar and gold: what a "last N days" percentile is computed
+ * from, read at the source port so the card and the brief cannot derive it twice.
+ *
+ * One UTC day contributes **at most one** sample, and only if the store holds a close inside it. A day
+ * with none — a weekend for gold, a gap in the collector — is absent, never carried forward: a filled
+ * day raises `samples`, which is the same lie as printing a percentile from five days and calling it
+ * twenty. The shape itself is the shared one (`contracts/utcDayCloseSeries`), so the three other read
+ * ports that group intraday rows into days cannot disagree with this one about a boundary or a count.
+ *
+ * The percentile is **not** computed here. This port answers "which days closed, and at what, and how
+ * many", so the one pure function above it decides `available` / `insufficient`.
+ */
+export type MacroHistoryDailySeries = 'dxy' | 'gold'
+
+export type MacroHistoryDailyClosesRequest = Readonly<{
+  series: MacroHistoryDailySeries
+  asOf: string
+  /** How many closed days to return at most; the series is never padded to reach it. */
+  limit: number
+}>
+
+export type MacroHistoryDailyCloses = Readonly<{
+  state: 'available'
+  series: MacroHistoryDailySeries
+  /** What actually answered: `dxy-real`, `dxy-synthetic` or `xau-usd`. */
+  seriesId: string
+  asOf: string
+  /** The cap the caller asked for; `daily.samples` says how many closed days actually exist. */
+  limit: number
+  /**
+   * The shared daily-close shape: `unit: 'utc-day'`, `samples` (always `points.length`), and
+   * oldest-first `points`. A series shorter than `limit` is short history, not a failure.
+   */
+  daily: UtcDayCloseSeries
+  /** Set only when the dollar row is answered by this product's own basket, not ICE's index. */
+  synthetic?: true
+}>
+
+/**
+ * The daily sequence's own gap vocabulary.
+ *
+ * Separate from the as-of one on purpose: `invalid-limit` is a request shape only this read can see,
+ * and the as-of union already feeds an exhaustive map in the backfill tool. Widening that union would
+ * force every consumer to grow a branch for a code its own call cannot produce.
+ */
+export type MacroHistoryDailyClosesGapCode =
+  | 'invalid-as-of'
+  | 'future-as-of'
+  | 'unknown-series'
+  | 'invalid-limit'
+  | 'historical-as-of-unavailable'
+  | 'query-unavailable'
+
+export type MacroHistoryDailyClosesGap = Readonly<{
+  state: 'unavailable'
+  series: string
+  asOf: string
+  gapCode: MacroHistoryDailyClosesGapCode
+  detail: string
+}>
+
+export type MacroHistoryDailyClosesResult = MacroHistoryDailyCloses | MacroHistoryDailyClosesGap
+
 /** The read path names, in one place, so a fact's `method` and its reader cannot disagree. */
 export const macroHistoryAsOfPolicy = Object.freeze({
   method: Object.freeze({
@@ -99,6 +170,23 @@ export const macroHistoryAsOfPolicy = Object.freeze({
   } as const),
   canonicalUtcMillisPattern: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 })
+
+/**
+ * How far back the read looks for its samples, and how many it will look for.
+ *
+ * `maximumSamples` is a spending guard, not a product number: a caller asking for a century would
+ * page a bar store that keeps thirty days and get a silently short answer either way. The product's
+ * twenty lives with the percentile, not here.
+ *
+ * `lookbackCalendarDays` comes from what the store can hold: both series close five days in seven
+ * (gold and the index both shut for the weekend), so 1.5× the requested samples plus two days cannot
+ * hide a closed day that is stored. Reading wider than retention is harmless — the range scan simply
+ * returns nothing older.
+ */
+export const macroHistoryDailyClosesPolicy = Object.freeze({
+  maximumSamples: 120,
+  lookbackCalendarDays: (limit: number): number => Math.ceil(limit * 1.5) + 2
+} as const)
 
 export type MacroHistoryAsOfDeps = Readonly<{
   /** The macro-market store, or `undefined` when it is not part of this build. */
@@ -128,7 +216,73 @@ export function createMacroHistoryAsOfQuery(deps: MacroHistoryAsOfDeps) {
       return gap(series, asOf, 'query-unavailable', 'the stored series could not be read.')
     }
   }
-  return { read }
+
+  /**
+   * The newest closed UTC days for one of the two intraday series, at most `limit` of them.
+   *
+   * Written as its own request shape rather than a flag on `read`: an instant answer and a window
+   * answer are different questions, and folding them together would let a caller ask for "the value
+   * as of yesterday's close" and get whichever one the flag forgot to switch.
+   */
+  function readDailyCloses(request: MacroHistoryDailyClosesRequest): MacroHistoryDailyClosesResult {
+    const asOf = typeof request?.asOf === 'string' ? request.asOf.trim() : ''
+    const series = request?.series
+    if (!isCanonicalInstant(asOf)) {
+      return dailyGap(series, asOf, 'invalid-as-of', 'asOf must be a canonical UTC instant, for example 2026-10-30T00:00:00.000Z.')
+    }
+    if (series !== 'dxy' && series !== 'gold') {
+      return dailyGap(series, asOf, 'unknown-series', `no daily sequence answers the series ${String(series)}; the two are dxy and gold.`)
+    }
+    const limit = request?.limit
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > macroHistoryDailyClosesPolicy.maximumSamples) {
+      return dailyGap(series, asOf, 'invalid-limit', `limit must be an integer from 1 to ${macroHistoryDailyClosesPolicy.maximumSamples}.`)
+    }
+    const asOfMs = Date.parse(asOf)
+    if (asOfMs > (deps.now ?? Date.now)()) {
+      return dailyGap(series, asOf, 'future-as-of', 'asOf is after the current time; a historical read may not answer the future.')
+    }
+    try {
+      const store = deps.macroMarket
+      if (!store) return dailyGap(series, asOf, 'historical-as-of-unavailable', 'the macro-market store is not wired in this build.')
+      const choice = series === 'gold'
+        ? { seriesId: macroMarketSnapshotPublicPolicy.series.gold, synthetic: false }
+        : dollarSeriesAt(store, asOfMs)
+      if (!choice) return dailyGap(series, asOf, 'historical-as-of-unavailable', 'the store holds no point for this series at or before the instant.')
+      const fromMs = asOfMs - macroHistoryDailyClosesPolicy.lookbackCalendarDays(limit) * DAY_MS
+      // Only days that have ended are handed to the shared grouping: a cutoff at 08:00 local must not
+      // take a half-finished day as its close. The grouping itself owns "one sample per day, the
+      // newest one, nothing carried forward".
+      const closed = store.series(choice.seriesId, fromMs, asOfMs)
+        .filter((point) => Number.isSafeInteger(point.atMs) && Number.isFinite(point.value) && point.atMs <= asOfMs)
+        .filter((point) => Math.floor(point.atMs / DAY_MS) * DAY_MS + DAY_MS <= asOfMs)
+      const daily = utcDayCloseSeries(closed, (point) => new Date(point.atMs).toISOString(), (point) => point.value, limit)
+      if (daily.samples === 0) {
+        return dailyGap(series, asOf, 'historical-as-of-unavailable', `the store holds no ${choice.seriesId} close for a UTC day that had ended by this instant.`)
+      }
+      return Object.freeze({
+        state: 'available' as const,
+        series,
+        seriesId: choice.seriesId,
+        asOf,
+        limit,
+        daily,
+        ...(choice.synthetic ? { synthetic: true as const } : {})
+      })
+    } catch {
+      return dailyGap(series, asOf, 'query-unavailable', 'the stored series could not be read.')
+    }
+  }
+
+  return { read, readDailyCloses }
+}
+
+function dailyGap(
+  series: unknown,
+  asOf: string,
+  gapCode: MacroHistoryDailyClosesGapCode,
+  detail: string
+): MacroHistoryDailyClosesGap {
+  return Object.freeze({ state: 'unavailable' as const, series: String(series ?? ''), asOf, gapCode, detail })
 }
 
 export type MacroHistoryAsOfQuery = ReturnType<typeof createMacroHistoryAsOfQuery>
@@ -136,18 +290,39 @@ export type MacroHistoryAsOfQuery = ReturnType<typeof createMacroHistoryAsOfQuer
 function dollarReading(deps: MacroHistoryAsOfDeps, asOf: string, asOfMs: number): MacroHistoryAsOfResult {
   const store = deps.macroMarket
   if (!store) return unwired('dxy', asOf, 'the macro-market store is not wired in this build.')
+  const choice = dollarSeriesAt(store, asOfMs)
+  if (!choice) {
+    const [licensedId, synthesizedId] = macroMarketSnapshotPublicPolicy.dollarIndexPreference
+    return unwired('dxy', asOf, `the store holds no ${licensedId} or ${synthesizedId} point at or before this instant.`)
+  }
+  return choice.synthetic
+    ? pointReading(deps, 'dxy', choice.seriesId, asOf, choice.point, macroHistoryAsOfPolicy.method.dollarIndexSynthetic, macroHistoryAsOfPolicy.sourceUrl.dollarIndexSynthetic, true)
+    : pointReading(deps, 'dxy', choice.seriesId, asOf, choice.point, macroHistoryAsOfPolicy.method.dollarIndex, macroHistoryAsOfPolicy.sourceUrl.dollarIndex)
+}
+
+/**
+ * Which dollar instrument answers at an instant, and the point it answered with.
+ *
+ * The panel's rule, applied to what existed at the instant: the licensed index answers while it
+ * exists, and the basket synthesis answers only while it is *newer* than the licensed series it
+ * replaces — so an expired fallback never displaces a real one.
+ *
+ * One function for both readers (the instant point and the UTC daily sequence): the sequence has to
+ * be labelled with the same instrument the row is showing, or a percentile is computed across two
+ * different instruments and printed as one row.
+ */
+function dollarSeriesAt(
+  store: Pick<MacroMarketStore, 'latestAt'>,
+  atOrBeforeMs: number
+): Readonly<{ seriesId: string; point: Readonly<{ atMs: number; value: number }>; synthetic: boolean }> | undefined {
   const [licensedId, synthesizedId] = macroMarketSnapshotPublicPolicy.dollarIndexPreference
-  const licensed = store.latestAt(licensedId, asOfMs)
-  const synthesized = store.latestAt(synthesizedId, asOfMs)
-  // The panel's rule, applied to what existed at the instant: the synthesis answers only while it is
-  // newer than the licensed series it replaces, so an expired fallback never displaces a real one.
+  const licensed = store.latestAt(licensedId, atOrBeforeMs)
+  const synthesized = store.latestAt(synthesizedId, atOrBeforeMs)
   if (licensed && (!synthesized || synthesized.atMs <= licensed.atMs)) {
-    return pointReading(deps, 'dxy', licensedId, asOf, licensed, macroHistoryAsOfPolicy.method.dollarIndex, macroHistoryAsOfPolicy.sourceUrl.dollarIndex)
+    return { seriesId: licensedId, point: licensed, synthetic: false }
   }
-  if (synthesized) {
-    return pointReading(deps, 'dxy', synthesizedId, asOf, synthesized, macroHistoryAsOfPolicy.method.dollarIndexSynthetic, macroHistoryAsOfPolicy.sourceUrl.dollarIndexSynthetic, true)
-  }
-  return unwired('dxy', asOf, `the store holds no ${licensedId} or ${synthesizedId} point at or before this instant.`)
+  if (synthesized) return { seriesId: synthesizedId, point: synthesized, synthetic: true }
+  return undefined
 }
 
 function goldReading(deps: MacroHistoryAsOfDeps, asOf: string, asOfMs: number): MacroHistoryAsOfResult {

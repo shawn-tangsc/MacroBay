@@ -15,6 +15,7 @@ import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import { createNewsSentimentScoringService, type NewsSentimentInvoke } from './newsSentimentScoringService'
+import { createNewsPushLedgerStore } from './newsPushLedgerStore'
 
 const BODY =
   'The SEC approved rule changes that clear the way for options on spot Ether ETFs, a step the industry has sought for more than a year.'
@@ -206,6 +207,61 @@ describe('newsSentimentScoringService', () => {
     const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
     expect(alertCalls).toHaveLength(0)
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toBeDefined()
+  })
+
+  it('records a submission the platform merged as failed + terminal, and never re-submits it', async () => {
+    // 端到端一笔：平台的 `merged` 一路走到账本上，必须是 `failed` 的**终态**——
+    // 记 `pushed` 是撒谎（读者没单独收到），记成可重试的 `failed` 会让一个已被合并的条目无限重试。
+    const dir = mkdtempSync(join(tmpdir(), 'news-ledger-handoff-'))
+    const ledgerPath = join(dir, 'ledger.sqlite')
+    const before = createNewsPushLedgerStore(ledgerPath)
+    before.enableOutlet({ at: '2026-10-24T11:00:00.000Z', baselineItemIds: [] })
+    before.close()
+
+    const submitAlert = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'merged',
+      recordId: 'record-1',
+      occurrenceCount: 2,
+      mergedEventTypes: ['market-intelligence.sentiment.alert']
+    }))
+    const first = await harness({
+      withModel: true,
+      alertLedger: ledgerPath,
+      submitAlert,
+      // 有归并键才谈得上推（闸门第三条）：实体由模型输出给，这里给一份最小的。
+      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
+    })
+    const { service } = first
+
+    await service.scoreItems({ itemIds: ['item-a'] })
+    // eslint-disable-next-line no-console
+    console.log('DEBUG calls', submitAlert.mock.calls.map((call) => call[0].eventTypeId).join(','))
+    console.log('DEBUG watermark in file', (() => { const l = createNewsPushLedgerStore(ledgerPath); const w = l.readWatermark(); const c = l.count(); l.close(); return `${w} count=${c}` })())
+
+    const ledger = createNewsPushLedgerStore(ledgerPath)
+    try {
+      expect(ledger.statusOf('item-a')).toMatchObject({
+        status: 'failed',
+        reasonCode: 'submit-merged-no-repush',
+        terminal: true
+      })
+      expect(ledger.has('item-a', '2026-10-24T15:00:00.000Z')).toBe(true)
+    } finally {
+      ledger.close()
+    }
+
+    // 第二条同样的判定：账本按住，平台不再收到第二次提交。
+    const second = await harness({
+      withModel: true,
+      alertLedger: ledgerPath,
+      submitAlert,
+      now: '2026-10-24T14:00:00.000Z',
+      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
+    })
+    await second.service.scoreItems({ itemIds: ['item-a'] })
+    // 只看阈值推送那一条（桌面到达提醒是另一条事件，它会照常再发一次，与账本无关）。
+    const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
+    expect(alertCalls).toHaveLength(1)
   })
 
   it('leaves a rules-scored item without a story key, so it can never be pushed', async () => {

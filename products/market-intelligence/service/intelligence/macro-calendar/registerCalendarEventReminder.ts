@@ -6,6 +6,7 @@ import type { MarketCalendarPage, MarketCalendarQuery } from '../../../contracts
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { collapseCalendarReleases } from './calendarReleaseAggregation'
+import { eventInstantKindOf } from './calendarEventImportance'
 import { marketCalendarReleaseGroupByMetricKey } from './marketCalendarReleaseGroups'
 import { registerCalendarEventReminderJob } from './calendarEventReminderJob'
 import type { CalendarReminderEvent } from './calendarEventReminderScan'
@@ -105,7 +106,9 @@ export function registerCalendarEventReminder(input: Readonly<{
       title: row.event.title,
       scheduledAt: row.event.scheduledAt,
       /* 没档就不带这个字段：缺省 ≠ 某个更低的重要度（提醒按档位筛，缺省的一律不推）。 */
-      ...(importance === undefined ? {} : { importance })
+      ...(importance === undefined ? {} : { importance }),
+      // 「开始」还是「结算」由事件族判（判据在 `calendarEventImportance`，不在这里再写一张表）。
+      instantKind: eventInstantKindOf(row.event.eventNameKey)
     }))
   }
 

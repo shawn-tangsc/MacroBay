@@ -7,6 +7,7 @@ import {
   baselineKey,
   compareWithBaseline,
   formatViolations,
+  scanBlackAlphaBackground,
   scanDangerColor,
   scanHexColorLiteral,
   stripCssComments,
@@ -218,5 +219,48 @@ describe('scanHexColorLiteral', () => {
 
   it('treats an 8-digit literal as a literal', () => {
     expect(scanHexColorLiteral('.f { COLOR: #11223344; }', 'x.css').map((use) => use.value)).toEqual(['#11223344'])
+  })
+})
+
+/**
+ * 遮罩色：`background` 里的半透明黑必须读 `var(--scrim)`。
+ *
+ * 判据是「不误伤」与「不漏两种拼法」两侧：阴影里的同一个字面量是阴影不是遮罩，不透明的黑底
+ * 也不是遮罩（判红它就会逼人给普通底色开一个 token），而 `rgb(0 0 0 / 58%)` 与
+ * `rgba(0, 0, 0, 0.45)` 是同一种缺陷的两种拼法，必须一起认。
+ */
+describe('scanBlackAlphaBackground', () => {
+  it('finds both spellings and reports the selector, line and value', () => {
+    const css = [
+      '.a { background: rgb(0 0 0 / 58%); }',
+      '.b { position: fixed; background-color: rgba(0, 0, 0, 0.45); }',
+      '.c { BACKGROUND: RGBA(0,0,0,0.3); }'
+    ].join('\n')
+
+    expect(scanBlackAlphaBackground(css, 'x.css')).toEqual([
+      { file: 'x.css', selector: '.a', line: 1, value: 'rgb(0 0 0 / 58%)' },
+      { file: 'x.css', selector: '.b', line: 2, value: 'rgba(0, 0, 0, 0.45)' },
+      { file: 'x.css', selector: '.c', line: 3, value: 'RGBA(0,0,0,0.3)' }
+    ])
+  })
+
+  it('leaves shadows, opaque blacks, other colours, the token and comments alone', () => {
+    const css = [
+      '.a { box-shadow: 0 0 0 4px rgb(0 0 0 / 45%); }',
+      '.b { background: rgb(0 0 0); }',
+      '.c { background: rgb(17 20 24 / 45%); }',
+      '.d { background: var(--scrim); }',
+      '.e { background: #000; }',
+      '.f { color: rgb(0 0 0 / 45%); }',
+      '/* .g { background: rgb(0 0 0 / 58%); } */'
+    ].join('\n')
+
+    expect(scanBlackAlphaBackground(css, 'x.css')).toEqual([])
+  })
+
+  it('does not let a stripped comment shift the reported line', () => {
+    const css = ['/* 一段', '   多行', '   注释 */', '.h { background: rgb(0 0 0 / 45%); }'].join('\n')
+
+    expect(scanBlackAlphaBackground(css, 'x.css')[0]?.line).toBe(4)
   })
 })

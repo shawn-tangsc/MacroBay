@@ -36,3 +36,20 @@ export function linkRunJobRun(
   return Number(sqlite.database.prepare('update mi_analysis_runs set job_run_id=? where id=?')
     .run(value.jobRunId, value.id).changes) === 1
 }
+
+/**
+ * 这次运行对应的那一条账本行（R44 舆情档要用它取锚点）。
+ *
+ * 没有行回答 `undefined`，**读失败向上抛**：这两种不是一回事——「没有这一行」说明这次运行没有
+ * 触发记录（不判、写明），「读不到」是我们这边读失败（按运行失败的具名原因处理，不许说成模型写错）。
+ */
+export function triggerEntryOf(
+  sqlite: MarketAnalysisSqlite,
+  runId: string
+): Readonly<{ changeHash: string; reasonCode: string }> | undefined {
+  const row = sqlite.database.prepare(
+    'select change_hash, reason_code from mi_analysis_trigger_ledger where analysis_run_id=? order by created_at desc, id desc limit 1'
+  ).get(runId) as Record<string, unknown> | undefined
+  if (!row) return undefined
+  return { changeHash: String(row.change_hash), reasonCode: String(row.reason_code) }
+}

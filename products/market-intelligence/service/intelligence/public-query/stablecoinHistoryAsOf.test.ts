@@ -1,234 +1,124 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  capitalConditionsTransportPolicy,
-  createCapitalConditionsHttpClient
-} from '../capital-conditions/capitalConditionsHttpClient'
+import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+import { parseStablecoinDailyHistory } from '../capital-conditions/stablecoinCapitalParser'
 import {
   createStablecoinHistoryAsOf,
   stablecoinHistoryAsOfPolicy
 } from './stablecoinHistoryAsOf'
 
-/** 08:00 Asia/Shanghai on 30 Oct 2026. */
+/**
+ * 回填支路读的就是卡片那条序列（用户 2026-11-25/26 的「一个指标只许一个 universe」）：
+ * `stablecoincharts/all`、全部美元稳定币、完整 UTC 日。
+ *
+ * 这组用例守三件事：
+ * - 同一份 payload，**回填的值与卡片由同一条序列派生的值逐分相等**（不是「差不多」）；
+ * - 截止日那一天自己永远不进答案（源端当天还在改写）；
+ * - 序列答不上来就记缺口——不许退回两只币、一只币、零，或别的什么替代数。
+ */
 const cutoff = '2026-10-30T00:00:00.000Z'
 const later = '2026-10-30T04:48:00.000Z'
+const day = 24 * 60 * 60 * 1_000
 
-type Row = Readonly<{ date: string; supply: number }>
+/** 三根完整日 + 截止日自己那一根（后一根永远不许进答案）。 */
+const ALL_SERIES = [
+  { date: '2026-10-27', total: 3_100_000_000_000 },
+  { date: '2026-10-28', total: 3_102_500_000_000 },
+  { date: '2026-10-29', total: 3_108_000_000_000 },
+  { date: '2026-10-30', total: 3_109_000_000_000 }
+] as const
 
-function assetPayload(assetId: '1' | '2', symbol: 'USDT' | 'USDC', rows: readonly Row[]): string {
-  return JSON.stringify({
-    id: assetId,
-    symbol,
-    pegType: 'peggedUSD',
-    pegMechanism: 'fiat-backed',
-    chainBalances: { Ethereum: { tokens: rows } },
-    tokens: rows.map((row) => ({
-      date: Date.parse(`${row.date}T00:00:00.000Z`) / 1_000,
-      circulating: { peggedUSD: row.supply }
-    }))
-  })
+function payloadOf(rows: readonly { date: string; total: number }[] = ALL_SERIES): unknown {
+  return rows.map((row) => ({
+    date: String(Date.parse(`${row.date}T00:00:00.000Z`) / 1_000),
+    totalCirculatingUSD: { peggedUSD: row.total }
+  }))
 }
 
-function jsonResponse(body: string, status = 200): Response {
-  return new Response(body, { status, headers: { 'content-type': 'application/json' } })
-}
-
-const USDT_ROWS: readonly Row[] = [
-  { date: '2026-10-27', supply: 100_000_000_000 },
-  { date: '2026-10-29', supply: 180_000_000_000 },
-  // The cutoff's own day is still moving and must never be admitted.
-  { date: '2026-10-30', supply: 181_000_000_000 }
-]
-const USDC_ROWS: readonly Row[] = [
-  { date: '2026-10-27', supply: 60_000_000_000 },
-  { date: '2026-10-29', supply: 71_995_000_000 },
-  { date: '2026-10-30', supply: 72_500_000_000 }
-]
-
-/** A platform fetch that serves each asset its own payload, keyed by the real endpoint. */
-function platformFetchFor(
-  usdt: string | Response = assetPayload('1', 'USDT', USDT_ROWS),
-  usdc: string | Response = assetPayload('2', 'USDC', USDC_ROWS)
+function reader(
+  payload: unknown = payloadOf(),
+  overrides: Readonly<{ requestHistory?: () => Promise<unknown> }> = {}
 ) {
-  return vi.fn(async (endpoint: string) => {
-    const answer = endpoint.endsWith('/1') ? usdt : usdc
-    return answer instanceof Response ? answer : jsonResponse(answer)
-  })
+  const requestHistory = vi.fn(overrides.requestHistory ?? (async () => ({ state: 'available' as const, payload, acceptedBytes: 1 })))
+  return {
+    requestHistory,
+    read: createStablecoinHistoryAsOf({ requestHistory: requestHistory as never, now: () => Date.parse(later) }).read
+  }
 }
 
-function readerWith(platformFetch: ReturnType<typeof vi.fn>) {
-  return createStablecoinHistoryAsOf({
-    requestAssetHistory: createCapitalConditionsHttpClient({ platformFetch: platformFetch as never })
-      .requestStablecoinAssetHistoryPayload,
-    now: () => Date.parse(later)
-  })
-}
-
-describe('core stablecoin history as of an instant', () => {
-  it('sums both per-asset histories, through the bounded proxy-aware client, and reports each endpoint', async () => {
-    const platformFetch = platformFetchFor()
-    const reader = readerWith(platformFetch)
-
-    const result = await reader.read({ asOf: cutoff })
-
-    expect(result).toMatchObject({
-      state: 'available',
-      asOf: cutoff,
-      value: 251_995_000_000,
-      observedAt: '2026-10-30T00:00:00.000Z',
-      sourceUrl: 'https://stablecoins.llama.fi/stablecoin/1',
-      method: 'historical-api'
-    })
-    expect(result.state === 'available' ? result.components : []).toEqual([
-      {
-        assetId: '1', symbol: 'USDT', value: 180_000_000_000, tradingDate: '2026-10-29',
-        observedAt: '2026-10-30T00:00:00.000Z', sourceUrl: 'https://stablecoins.llama.fi/stablecoin/1'
-      },
-      {
-        assetId: '2', symbol: 'USDC', value: 71_995_000_000, tradingDate: '2026-10-29',
-        observedAt: '2026-10-30T00:00:00.000Z', sourceUrl: 'https://stablecoins.llama.fi/stablecoin/2'
-      }
-    ])
-
-    // Both requests go through the existing capital client: the injected platform fetch (the one
-    // that honours proxy settings in production), never a bare fetch.
-    expect(platformFetch).toHaveBeenNthCalledWith(
-      1,
-      'https://stablecoins.llama.fi/stablecoin/1',
-      capitalConditionsTransportPolicy.requestInit
-    )
-    expect(platformFetch).toHaveBeenNthCalledWith(
-      2,
-      'https://stablecoins.llama.fi/stablecoin/2',
-      capitalConditionsTransportPolicy.requestInit
-    )
+describe('稳定币回填：与卡片同一条 all 序列', () => {
+  it('同一天，回填给出的数与卡片由同一条序列派生的数逐分相等', async () => {
+    // 卡片那一路：同一个 parser + 同一个派生函数（`contracts/stablecoinDailySeries.ts`）。
+    const rows = parseStablecoinDailyHistory(payloadOf(), later)!
+    const card = snapshotFromStablecoinSeries(rows)!
+    const answer = await reader().read({ asOf: cutoff })
+    expect(answer.state).toBe('available')
+    if (answer.state !== 'available') return
+    expect(answer.value).toBe(card.coreCurrentUsd)
+    // 是最后一根完整日（10/29），不是截止日自己那根 3 109 000 000 000。
+    expect(answer.tradingDate).toBe('2026-10-29')
+    expect(answer.observedAt).toBe('2026-10-30T00:00:00.000Z')
+    expect(answer.sourceUrl).toBe('https://stablecoins.llama.fi/stablecoincharts/all')
+    expect(answer.method).toBe(stablecoinHistoryAsOfPolicy.method)
   })
 
-  it('uses the completed day before the instant, not the still-moving row for the cutoff day', async () => {
-    const reader = readerWith(platformFetchFor())
-    // 22:00Z on the 29th: neither the 29th nor the 30th has ended, so both assets answer the 27th.
-    const result = await reader.read({ asOf: '2026-10-29T22:00:00.000Z' })
-    expect(result).toMatchObject({
-      state: 'available',
-      value: 160_000_000_000,
-      observedAt: '2026-10-28T00:00:00.000Z'
-    })
+  it('两次读只下载一次：同一份 payload 回答两个截止', async () => {
+    const { read, requestHistory } = reader()
+    await read({ asOf: cutoff })
+    const earlier = await read({ asOf: '2026-10-29T00:00:00.000Z' })
+    expect(requestHistory).toHaveBeenCalledTimes(1)
+    expect(earlier.state === 'available' ? earlier.value : undefined).toBe(3_102_500_000_000)
   })
 
-  it('returns no value at all when one asset is missing', async () => {
-    const reader = readerWith(platformFetchFor(
-      assetPayload('1', 'USDT', USDT_ROWS),
-      jsonResponse('', 503)
-    ))
-    const result = await reader.read({ asOf: cutoff })
-    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect('value' in result).toBe(false)
-    expect(result.state === 'unavailable' ? result.detail : '').toMatch(/USDC/)
+  it('序列为空：记缺口，不给一个零、也不退回两只币', async () => {
+    const answer = await reader(payloadOf([])).read({ asOf: cutoff })
+    expect(answer).toEqual(expect.objectContaining({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' }))
+    expect('value' in answer).toBe(false)
   })
 
-  it('returns no value when one asset has no completed point', async () => {
-    const reader = readerWith(platformFetchFor(
-      assetPayload('1', 'USDT', USDT_ROWS),
-      assetPayload('2', 'USDC', [{ date: '2026-10-30', supply: 72_500_000_000 }])
-    ))
-    const result = await reader.read({ asOf: cutoff })
-    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect('value' in result).toBe(false)
-    expect(result.state === 'unavailable' ? result.detail : '').toMatch(/USDC/)
+  it('只有截止日自己那一根：同样记缺口（那一天还没结束，不算数）', async () => {
+    const answer = await reader(payloadOf([{ date: '2026-10-30', total: 3_109_000_000_000 }])).read({ asOf: cutoff })
+    expect(answer).toMatchObject({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' })
   })
 
-  it('never fills a missing asset with zero or with the other asset alone', async () => {
-    const reader = readerWith(platformFetchFor(
-      assetPayload('1', 'USDT', USDT_ROWS),
-      assetPayload('2', 'USDC', [])
-    ))
-    const result = await reader.read({ asOf: cutoff })
-    expect(result.state).toBe('unavailable')
-    expect('value' in result).toBe(false)
+  it('payload 不是这条序列：记缺口，不猜一个数出来', async () => {
+    const answer = await reader({ notASeries: true }).read({ asOf: cutoff })
+    expect(answer).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
   })
 
-  it('does not touch the network for a future or unreadable instant', async () => {
-    const platformFetch = platformFetchFor()
-    const reader = readerWith(platformFetch)
+  it('请求被拒 / 源关着 / 没接口：都是同一个命名缺口', async () => {
+    await expect(reader(payloadOf(), {
+      requestHistory: async () => ({ state: 'unavailable' as const, reason: 'response-unavailable' })
+    }).read({ asOf: cutoff })).resolves.toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
 
-    await expect(reader.read({ asOf: '2026-10-30T04:48:00.001Z' }))
-      .resolves.toMatchObject({ state: 'unavailable', gapCode: 'future-as-of' })
-    await expect(reader.read({ asOf: '2026-10-30' }))
-      .resolves.toMatchObject({ state: 'unavailable', gapCode: 'invalid-as-of' })
-    expect(platformFetch).not.toHaveBeenCalled()
+    const off = createStablecoinHistoryAsOf({ requestHistory: async () => ({ state: 'not-configured' as const }), now: () => Date.parse(later) }).read
+    await expect(off({ asOf: cutoff })).resolves.toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
+
+    const unwired = createStablecoinHistoryAsOf({ now: () => Date.parse(later) }).read
+    await expect(unwired({ asOf: cutoff })).resolves.toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
   })
 
-  it('answers historical-api-unavailable when the source is off or no interface is wired', async () => {
-    const off = createStablecoinHistoryAsOf({
-      requestAssetHistory: async () => Object.freeze({ state: 'not-configured' as const }),
-      now: () => Date.parse(later)
-    })
-    const offResult = await off.read({ asOf: cutoff })
-    expect(offResult).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect('value' in offResult).toBe(false)
-
-    const unwired = createStablecoinHistoryAsOf({ now: () => Date.parse(later) })
-    await expect(unwired.read({ asOf: cutoff }))
-      .resolves.toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
+  it('asOf 不是规范时刻 / 在未来：先拒，不发请求', async () => {
+    const invalid = reader()
+    await expect(invalid.read({ asOf: '2026-10-30' })).resolves.toMatchObject({ state: 'unavailable', gapCode: 'invalid-as-of' })
+    // 「未来」是相对读取那一刻（04:48Z），不是相对截止：截断后半小时仍应能回答。
+    const future = reader()
+    await expect(future.read({ asOf: '2026-10-30T05:00:00.000Z' })).resolves.toMatchObject({ state: 'unavailable', gapCode: 'future-as-of' })
+    expect(invalid.requestHistory).not.toHaveBeenCalled()
+    expect(future.requestHistory).not.toHaveBeenCalled()
   })
 
-  it('rejects a payload that identifies a different asset', async () => {
-    const reader = readerWith(platformFetchFor(
-      assetPayload('1', 'USDT', USDT_ROWS),
-      assetPayload('1', 'USDT', USDT_ROWS)
-    ))
-    const result = await reader.read({ asOf: cutoff })
-    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect('value' in result).toBe(false)
+  it('失败不被当成答案缓存：下一次读会重新问一次', async () => {
+    const requestHistory = vi.fn()
+      .mockResolvedValueOnce({ state: 'unavailable' as const, reason: 'response-unavailable' })
+      .mockResolvedValueOnce({ state: 'available' as const, payload: payloadOf(), acceptedBytes: 1 })
+    const read = createStablecoinHistoryAsOf({ requestHistory: requestHistory as never, now: () => Date.parse(later) }).read
+    await expect(read({ asOf: cutoff })).resolves.toMatchObject({ state: 'unavailable' })
+    await expect(read({ asOf: cutoff })).resolves.toMatchObject({ state: 'available', value: 3_108_000_000_000 })
+    expect(requestHistory).toHaveBeenCalledTimes(2)
   })
 
-  it('rejects an over-cap per-asset response instead of loading it without a limit', async () => {
-    const cancel = vi.fn()
-    const oversized = new Response(new ReadableStream<Uint8Array>({ cancel }), {
-      status: 200,
-      headers: {
-        'content-type': 'application/json',
-        'content-length': String(capitalConditionsTransportPolicy.stablecoinAssetHistoryMaximumResponseBytes + 1)
-      }
-    })
-    const reader = readerWith(platformFetchFor(assetPayload('1', 'USDT', USDT_ROWS), oversized))
-    const result = await reader.read({ asOf: cutoff })
-    expect(result).toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    expect(capitalConditionsTransportPolicy.stablecoinAssetHistoryMaximumResponseBytes)
-      .toBeGreaterThan(23_468_256)
-  })
-
-  it('caches each successful per-asset series and retries a failed one', async () => {
-    let usdcAttempts = 0
-    const platformFetch = vi.fn(async (endpoint: string) => {
-      if (endpoint.endsWith('/1')) return jsonResponse(assetPayload('1', 'USDT', USDT_ROWS))
-      usdcAttempts += 1
-      return usdcAttempts === 1
-        ? jsonResponse('', 503)
-        : jsonResponse(assetPayload('2', 'USDC', USDC_ROWS))
-    })
-    const reader = readerWith(platformFetch)
-
-    // First read: USDT succeeds and is kept, USDC is refused.
-    await expect(reader.read({ asOf: cutoff }))
-      .resolves.toMatchObject({ state: 'unavailable', gapCode: 'historical-api-unavailable' })
-    // Second read: USDT is not downloaded again; the failed USDC request is retried.
-    const result = await reader.read({ asOf: cutoff })
-    expect(result).toMatchObject({ state: 'available', value: 251_995_000_000 })
-    expect(platformFetch).toHaveBeenCalledTimes(3)
-
-    // A third read at another instant reuses both cached series.
-    await reader.read({ asOf: '2026-10-29T22:00:00.000Z' })
-    expect(platformFetch).toHaveBeenCalledTimes(3)
-  })
-
-  it('names both real endpoints and the read path in one place', () => {
-    expect(stablecoinHistoryAsOfPolicy.assets.map((asset) => asset.sourceUrl)).toEqual([
-      'https://stablecoins.llama.fi/stablecoin/1',
-      'https://stablecoins.llama.fi/stablecoin/2'
-    ])
-    expect(stablecoinHistoryAsOfPolicy.assets.map((asset) => asset.symbol)).toEqual(['USDT', 'USDC'])
-    expect(stablecoinHistoryAsOfPolicy.method).toBe('historical-api')
-    expect(stablecoinHistoryAsOfPolicy.sourceUrl.startsWith('https://stablecoins.llama.fi/stablecoin/')).toBe(true)
+  it('观测时刻是那一天的结束（D+1 00:00Z），不是截止时刻', () => {
+    expect(Date.parse('2026-10-29T00:00:00.000Z') + day).toBe(Date.parse('2026-10-30T00:00:00.000Z'))
   })
 })

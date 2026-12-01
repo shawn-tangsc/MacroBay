@@ -21,6 +21,7 @@ import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import type { createIntelligenceTranslationJsonStorage } from '../store/intelligenceTranslationStorage'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
+import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
 
 export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline
@@ -31,6 +32,11 @@ export type NewsSentimentServiceDeps = Readonly<{
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles'>
   hooks?: IntelligenceModulePlatformHooks
+  /**
+   * 自动分析状态读口（可选）：回答「这条为什么没自动分析」。不给就整块不出现——
+   * 装配方不碰这条线时，卡片也不许编一个原因。
+   */
+  readAutoAnalysis?: NewsSentimentAutoAnalysisRead
   dataDir: string
   now?: () => string
 }>
@@ -160,6 +166,7 @@ export function createNewsSentimentServices(
      * 空列表的第二种原因（2026-11-18）：有新闻、但都还没判定。要说出「为什么」就得知道模型状态：
      * 没开启 / 不可用 / 就绪。与评分用的是同一份设置与同一个模型解析，不另立判断。
      */
+    ...(deps.readAutoAnalysis === undefined ? {} : { readAutoAnalysis: deps.readAutoAnalysis }),
     readJudgingState: async () => {
       const settings = await newsSentimentSettingsStore.getSettings()
       if (!settings.modelScoringEnabled) return 'model-off' as const

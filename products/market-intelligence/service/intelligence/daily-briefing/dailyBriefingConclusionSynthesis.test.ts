@@ -4,6 +4,7 @@ import type { BriefingConclusionSynthesis, BriefingPriorConclusion, DailyBriefin
 import { applyDailyBriefingEditorial, validateDailyBriefingEditorial } from './dailyBriefingValidation'
 import { briefingConclusionBasis, validateConclusionSynthesis } from './dailyBriefingConclusionValidation'
 import { briefingEditionRowIds } from './dailyBriefingEditionSet'
+import { directionChangeOf } from './dailyBriefingConclusionMerge'
 import { validateEditorialForPeriod } from './dailyBriefingPeriodFactsValidation'
 import { repairPromptFor } from './dailyBriefingPrompt'
 
@@ -113,6 +114,102 @@ const synthesis = (overrides: Partial<BriefingConclusionSynthesis> = {}): Briefi
   ...overrides
 })
 
+/**
+ * 交易日事实要交代是哪一天（用户 2026-11-29 真机）：11-29 那一期把 11-27 的 ETF 净流出写成当下事实。
+ *
+ * 判据只看两件**事实**：这段正文引用了那条事实的数字、却没出现它属于的那个交易日 → 拒收。
+ * 不查句式、不列词表（「今天」「当日」这些词本身不是错，错的是读者看不出来那是哪一天的数据）。
+ *
+ * 夹具照库里那一版**存的样子**造：ETF 行的 `observedAt` 是 `2026-11-27T00:00:00.000Z`
+ * （日收盘读数按那一场存 UTC 零点日期戳），本期 `windowEnd` 是 `2026-11-29T00:30:00.000Z`
+ * ——美东 11-28，所以 11-27 那一场必须被点名。
+ */
+const staleEtfDocument = (): DailyBriefingDocument => {
+  const base = document()
+  return {
+    ...base,
+    edition: {
+      ...base.edition,
+      date: '2026-11-29',
+      generatedAt: '2026-11-29T00:30:00.000Z',
+      windowStart: '2026-11-28T00:30:00.000Z',
+      windowEnd: '2026-11-29T00:30:00.000Z'
+    },
+    data: {
+      ...base.data,
+      funds: [
+        { ...base.data.funds[0]!, observedAt: '2026-11-27T00:00:00.000Z' },
+        base.data.funds[1]!
+      ]
+    }
+  }
+}
+
+/** 修复后模型该写出来的样子：引用 -6.43 亿的每个字段都带上了 11-27。 */
+const datedSynthesis = (overrides: Partial<BriefingConclusionSynthesis> = {}): BriefingConclusionSynthesis => synthesis({
+  summary: '美国 CPI 同比 3.4%，高于预期 3.2%，通过压低降息预期导致实际利率上行，BTC 因此承压下跌 1.10%。上一交易日（11-27）ETF 净流出 -6.43 亿美元，反弹空间因此有限，偏空。',
+  outlook: '未来两到三个交易日基准情形偏空：BTC 弱于 ETH，11-27 那个交易日的 ETF 流出 -6.43 亿美元尚未收窄。',
+  conditions: ['11-27 交易日的 ETF 流出维持在 -6.43 亿美元附近，且资金费率不转负。'],
+  counterEvidence: ['若 ETF 从 11-27 的净流出 -6.43 亿美元转为净流入 6.43 亿美元且 BTC 收复 1.10% 跌幅，则偏空判断失效。'],
+  watch: ['BTC 现货 ETF 单日流出（11-27 为 -6.43 亿美元）是否收窄或转正', 'BTC 资金费率 0.00% 是否转负', '美国 CPI 3.4% 后的降息预期'],
+  whatWouldChange: '若 BTC 收复 1.10% 跌幅，且 ETF 不再是 11-27 那样的 -6.43 亿美元流出，则偏空判断失效。',
+  ...overrides
+})
+
+describe('交易日事实必须交代是哪一天', () => {
+  it('周末那期：正文引用了 11-27 的 ETF 净流出、却当成当下事实 → 拒收', () => {
+    const validation = validateConclusionSynthesis(synthesis(), staleEtfDocument(), [bearishPrior()])
+    expect(validation).toMatchObject({ ok: false, failureCode: 'missing-trading-day-date' })
+    if (validation.ok) return
+    // 细节要能指路：哪条事实、哪一天，修复轮照着改。
+    expect(validation.detail).toContain('data:etf-btc')
+    expect(validation.detail).toContain('11-27')
+  })
+
+  it('三处都写出那一天 → 通过', () => {
+    const validation = validateConclusionSynthesis(datedSynthesis(), staleEtfDocument(), [bearishPrior()])
+    expect(validation.ok).toBe(true)
+  })
+
+  it('只把结论改对、观察点里还是那个数 → 仍然拒收，并点名观察点（只改一处等于没改）', () => {
+    const onlySummaryDated = datedSynthesis({
+      watch: ['BTC 现货 ETF 单日流出 -6.43 亿美元是否收窄或转正', 'BTC 资金费率 0.00% 是否转负', '美国 CPI 3.4% 后的降息预期']
+    })
+    const validation = validateConclusionSynthesis(onlySummaryDated, staleEtfDocument(), [bearishPrior()])
+    expect(validation).toMatchObject({ ok: false, failureCode: 'missing-trading-day-date' })
+    if (validation.ok) return
+    expect(validation.detail).toContain('watch')
+    expect(validation.detail).toContain('11-27')
+  })
+
+  it('就是本期那天的数（交易日、ETF 当天）→ 不加那句也通过，不啰嗦', () => {
+    const validation = validateConclusionSynthesis(synthesis(), document(), [bearishPrior()])
+    expect(validation.ok).toBe(true)
+  })
+})
+
+describe('六块必须写完，正文不设字数上限（用户 2026-11-30 定）', () => {
+  it('长结论不再被拒：截断比写长更糟', () => {
+    // 同一句话引同一批 FACTS 数字，拼到 600 字以上——以前被「summary 至多 600 字」打回。
+    const longSummary = `${synthesis().summary} ${'ETF 流出 -6.43 亿美元，因为资金面转紧导致卖压持续；'.repeat(25)}`
+    expect(longSummary.length).toBeGreaterThan(600)
+    const validation = validateConclusionSynthesis(synthesis({ summary: longSummary }), document(), [bearishPrior()])
+    expect(validation.ok).toBe(true)
+  })
+
+  it.each([
+    ['summary', { summary: '' }],
+    ['outlook', { outlook: '' }],
+    ['conditions', { conditions: [] as string[] }],
+    ['counterEvidence', { counterEvidence: [] as string[] }],
+    ['watch', { watch: [] as string[] }],
+    ['whatWouldChange', { whatWouldChange: '' }]
+  ] as const)('六块齐全才算完成：缺 %s → 拒收', (_block, patch) => {
+    const validation = validateConclusionSynthesis(synthesis(patch as Partial<BriefingConclusionSynthesis>), document(), [bearishPrior()])
+    expect(validation.ok).toBe(false)
+  })
+})
+
 describe('daily briefing conclusion synthesis', () => {
   const factDirection = (direction: 'bullish' | 'bearish' | 'undecided', rowIds = briefingEditionRowIds(document())) => ({ direction, rowIds })
 
@@ -133,6 +230,63 @@ describe('daily briefing conclusion synthesis', () => {
     const validation = validateEditorialForPeriod(document(), editorial(synthesis()), 'zh-CN', [], [bearishPrior()], factDirection('bearish', shorter))
     expect(validation).toMatchObject({ ok: false, failureCode: 'row-set-mismatch' })
     if (!validation.ok) expect(validation.detail).toBeUndefined()
+  })
+
+  it('drops the model\'s own "direction changed" sentence when the structured comparison says it did not', () => {
+    /* 2026-11-28 那版：头部「由偏空转为偏空」、结论「方向由区间转为偏空」——同一件事两处各说一遍。
+       方向变化只准由 `comparison` 说；模型写的那句在没变时一律不收。 */
+    const unchanged: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-10-29', directionChanged: false, previousDirection: 'bearish' }
+    }
+    const validation = validateDailyBriefingEditorial(
+      editorial(synthesis({ regimeChange: '方向由区间转为偏空' })), unchanged, 'zh-CN', [], [bearishPrior()]
+    )
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(unchanged, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    // 空标记 → 界面不显示「判断有变」，也不可能印出「由偏空转为偏空」。
+    expect(applied.conclusion?.synthesisDetail?.regimeChange).toBe('')
+  })
+
+  it('never prints the model\'s own direction-change wording, even when the direction did change', () => {
+    const changed: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-10-29', directionChanged: true, previousDirection: 'range' }
+    }
+    const validation = validateDailyBriefingEditorial(
+      editorial(synthesis({ regimeChange: 'ETF 流出加速，方向由震荡转为偏空' })), changed, 'zh-CN', [], [bearishPrior()]
+    )
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(changed, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    /* 变了也不收它的措辞：页头已经有「由 X 转为 Y」，同一件事只由结构化那一处说。 */
+    expect(applied.conclusion?.synthesisDetail?.regimeChange).toBe('')
+    expect(applied.comparison?.directionChanged).toBe(true)
+  })
+
+  it('A→A 不许出现：合成之后按最终方向重算，构建期那张 comparison 说了不算', () => {
+    // 2026-11-28 的真实现象：构建期 comparison 拿分析那份方向比（range → bearish，说「变了」），
+    // 编辑随后把方向换成合成给的 bearish，于是页头印出「由偏空转为偏空」。
+    const stale: DailyBriefingDocument = {
+      ...document(),
+      comparison: { previousDate: '2026-11-29', directionChanged: true, previousDirection: 'bearish' }
+    }
+    const validation = validateDailyBriefingEditorial(editorial(synthesis()), stale, 'zh-CN', [], [bearishPrior()])
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    const applied = applyDailyBriefingEditorial(stale, validation.value, { promptVersion: 'v2', model: 'm', source: 'default' }, [bearishPrior()])
+    // 上一版偏空、这一版也是偏空 → 没变。
+    expect(applied.conclusion?.direction).toBe('bearish')
+    expect(applied.comparison?.directionChanged).toBe(false)
+    expect(applied.comparison?.previousDirection).toBe('bearish')
+  })
+
+  it('方向真的变了才说变；任一侧没有方向也不算变', () => {
+    expect(directionChangeOf('bearish', 'bearish').directionChanged).toBe(false)
+    expect(directionChangeOf('range', 'bearish').directionChanged).toBe(true)
+    expect(directionChangeOf(undefined, 'bearish').directionChanged).toBe(false)
+    expect(directionChangeOf('bearish', undefined).directionChanged).toBe(false)
   })
 
   it('keeps the single fact-layer conclusion as a marked fallback when there are no priors', () => {

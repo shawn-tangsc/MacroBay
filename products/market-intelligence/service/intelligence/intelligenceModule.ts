@@ -58,7 +58,7 @@ import {
   type DailyBriefingSettingsService
 } from './daily-briefing/dailyBriefingSettingsService'
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from './schema/newsSentiment'
-import { etfOutflowSignalHandoff } from './signals/etfOutflowSignalHandoff'
+import { etfFlowAnomalyHandoff } from './signals/etfFlowAnomalyHandoff'
 import { intelligenceHttpRequest } from './adapters/intelligenceHttpClient'
 import { INTELLIGENCE_REPLAY_WINDOW_JOB } from './jobs/intelligenceJobIds'
 import { enqueueIntelligencePipelineJobs } from './jobs/enqueueIntelligencePipelineJobs'
@@ -238,14 +238,15 @@ export function getIntelligenceModule(
       platformFetch: hooks.platformFetch,
       timeZone: shellTimeZone,
       ...(hooks?.submitNotification === undefined ? {} : { submitNotification: hooks.submitNotification }),
-      ...(hooks.createPlatformWebSocket === undefined ? {} : { createPlatformWebSocket: hooks.createPlatformWebSocket })
+      ...(hooks.createPlatformWebSocket === undefined ? {} : { createPlatformWebSocket: hooks.createPlatformWebSocket }),
+      ...(hooks?.log === undefined ? {} : { log: hooks.log })
     })
     /* 名字在这里解构出来：下文引用一个字没改。 */
     const {
       requestGovernanceQueue, fundingRateHistoryStore, perpetualPositioningStore, fundingRateHistoryRefresh,
       openInterestWithSignals, macroMarket, macroMarketLive, zeroXRouterCredential, cryptoEtfCredential,
       dashboardFeedStatus, zeroXRouterCalendarEvidenceAdmission, resolveEtfFactSource, etfCurrentStateRefresh,
-      capitalConditions, capitalConditionsQuery, cryptoEtfFlowClient, capitalConditionsAssetHistoryHttp
+      capitalConditions, capitalConditionsQuery, cryptoEtfFlowClient, capitalConditionsHistoryHttp
     } = marketData
     const workerRuntime = createManagedWorkerRuntime()
     const structuredModelInvocation = createStructuredModelInvocationService({
@@ -437,11 +438,11 @@ export function getIntelligenceModule(
           }
         }),
         stablecoinHistory: createStablecoinHistoryAsOf({
-          requestAssetHistory: async (assetId) => {
+          requestHistory: async () => {
             // A switched-off stablecoin source is a missing interface, not a reason to bypass it.
             const profile = await profileStore.resolveProfile(DAILY_BRIEFING_SOURCE_IDS.stablecoin)
             if (!profile.enabled) return Object.freeze({ state: 'not-configured' as const })
-            return capitalConditionsAssetHistoryHttp.requestStablecoinAssetHistoryPayload(assetId)
+            return capitalConditionsHistoryHttp.requestStablecoinHistoryPayload()
           }
         })
       })

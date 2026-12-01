@@ -19,18 +19,16 @@ import {
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { canonicalizeMarketAnalysisJson } from '../analysis/analysisHash'
 import { createMarketAnalysisSqlite, type MarketAnalysisSqlite } from './marketAnalysisSqlite'
-import { createAnalysisIoStore, migrateAnalysisIo } from './marketAnalysisIoStore'
-import { createAnalysisRetryStore } from './marketAnalysisRetry'
+import { assembleMarketAnalysisStores, type MarketAnalysisRepositoryStores } from './marketAnalysisStoreAssembly'
 import {
   retainMarketAnalysis, writeAnalysisMetaNote,
   type MarketAnalysisRetentionInput, type MarketAnalysisRetentionResult
 } from './marketAnalysisRetention'
-import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun } from './marketAnalysisRunLinks'
-import { listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
+import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTriggerLedgerRun, triggerEntryOf } from './marketAnalysisRunLinks'
+import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
-import { createAnalysisRecordReader } from './analysisRecordReader'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
   fromEventGroup, fromLedger, fromRun, fromSnapshot, fromTimeline, requireSummaryAnalysisKind,
@@ -41,22 +39,15 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 3
+const MARKET_ANALYSIS_SCHEMA_VERSION = 5
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
 
-/**
- * The one attempt a signal may retry.
- *
- * Enqueue failure is the only refusal that never spent a model call, so it is the only row a retry
- * may re-open. The pair lives here because the repository enforces it; the receiver reads it instead
- * of keeping a second copy of the string.
- */
-export const signalTriggerRetryPolicy = Object.freeze({
-  decision: 'skipped' as const,
-  reasonCode: 'signal-freeze-unavailable' as const
-})
+// 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
+// 这里保留同名再导出，调用方一个都不用改。
+import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+export { signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'products/market-intelligence/service/intelligence/store',
@@ -75,25 +66,19 @@ export function createMarketAnalysisRepository(input: RepositoryInput): MarketAn
   const owned = !input.storage
   const sqlite = input.storage ?? createMarketAnalysisSqlite(input.filePath!)
   try {
-    return createRepository(sqlite, owned)
+    // 装配（迁移 + 三个存储）也在这层 try 里：迁移失败时，自开的库要和其它失败一样被关掉，
+    // 否则一次坏库会留下一个句柄，下次重开就成了「文件被占用」。
+    const stores = assembleMarketAnalysisStores(sqlite, MARKET_ANALYSIS_SCHEMA_VERSION)
+    return createRepository(sqlite, owned, stores)
   } catch (error) {
     if (owned) sqlite.close()
     throw error
   }
 }
 
-function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
+function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: MarketAnalysisRepositoryStores) {
+  const { analysisIo, records, retry } = stores
   const cursors = new Map<string, Readonly<{ eventGroupId?: string; occurredAt: string; id: string; expiresAt: number }>>()
-  migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION)
-  // One row per model call, in the analysis database but with its own table and its own cleanup:
-  // a conclusion and the prompt that produced it age on different clocks, and a failed pass on one
-  // must not be recorded as a failure of the other.
-  const analysisIo = createAnalysisIoStore(sqlite.database)
-  // The one transport retry a run may take, counted from the run rows themselves: the columns are
-  // the record, so a crash between claim and call still spends the day's chance.
-  const retry = createAnalysisRetryStore(sqlite.database)
-  // R39：全仓唯一的类别过滤入口。读侧在这里按 `analysis_kind` 分线，其它地方不许再写类别谓词。
-  const records = createAnalysisRecordReader(sqlite.database)
 
   return {
     migrate() { migrateAnalysisSchema(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION) },
@@ -141,9 +126,11 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
       if (existing) return { created: false, run: fromRun(existing) }
       const snapshot = sqlite.database.prepare('select event_group_id, snapshot_hash from mi_analysis_snapshots where id=?').get(value.snapshotId) as Row | undefined
       if (!exists(sqlite, 'mi_analysis_event_groups', value.eventGroupId) || !snapshot || snapshot.event_group_id !== value.eventGroupId || snapshot.snapshot_hash !== value.snapshotHash) throw new Error('analysis-reference-not-found')
-      sqlite.database.prepare(`insert into mi_analysis_runs (id,schema_version,analysis_kind,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,retry_of_run_id,model_provider_id,model_id,policy_version,prompt_version,skill_version,output_schema_version,job_run_id,trace_id,failure_code,failure_detail_code,validation_mode,queued_at,started_at,completed_at)
-        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
-      return { created: true, run: value }
+      sqlite.database.prepare(`insert into mi_analysis_runs (id,schema_version,analysis_kind,module_id,trigger_event_key,event_group_id,snapshot_id,snapshot_hash,analysis_phase,trigger_key,idempotency_key,status,attempt,retry_of_run_id,model_provider_id,model_id,policy_version,prompt_version,skill_version,output_schema_version,job_run_id,trace_id,failure_code,failure_detail_code,validation_mode,queued_at,started_at,completed_at)
+        values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.moduleId ?? null, value.triggerEventKey ?? null, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
+      // 返回的就是落库的那一行：写侧把缺席归一成 null，回给调用方的对象不能还是缺席——
+      // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
+      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
     },
     getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun(row) : undefined },
     listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map(fromRun) },
@@ -209,7 +196,10 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
           if (value.timeline.eventGroupId !== run.eventGroupId || value.timeline.analysisRunId !== run.id || value.timeline.summaryRef !== value.summary.id) throw new Error('analysis-timeline-reference-invalid')
           insertTimeline(database, value.timeline)
         }
-        if (value.recordGroupPointer !== false) {
+        // 组指针（首屏读它）只由**首次分析**推进：复盘与修正的摘要写进库里、
+        // 时间轴单独一行，但**不许成为 current**——否则读者打开看到的是「跟首份比变了什么」，
+        // 而事件结论被悄悄换掉了（2026-11-27 定，见 0.4.6 日历发布分析口径 §3.5）。
+        if (value.recordGroupPointer !== false && run.analysisPhase === 'initial') {
           const current = database.prepare('select current_summary_id from mi_analysis_event_groups where id = ?').get(run.eventGroupId) as Row | undefined
           const currentSummaryId = typeof current?.current_summary_id === 'string' ? current.current_summary_id : null
           const currentSummary = currentSummaryId ? database.prepare('select version,created_at from mi_analysis_summaries where id = ?').get(currentSummaryId) as Row | undefined : undefined
@@ -397,7 +387,9 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
     // The two write-backs live in `marketAnalysisRunLinks`: each is one statement, and this file's
     // business is the run row, not the two other rows that must point at it.
     listLatestSignalLedgerStates: (changeHashes: readonly string[]) => listLatestSignalLedgerStates(sqlite, changeHashes),
+    latestQueuedReadingScenarioIndex: (triggerKeys: readonly string[]) => latestQueuedReadingScenarioIndex(sqlite, triggerKeys),
     getRunsByIds: (ids: readonly string[]) => runsByIds(sqlite.database, ids),
+    triggerOf: (runId: string) => triggerEntryOf(sqlite, runId),
     linkTriggerLedgerRun(value: Readonly<{ id: string; analysisRunId: string; snapshotHash: string }>) {
       return attachTriggerLedgerRun(sqlite, value)
     },
@@ -411,6 +403,17 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean) {
     triggerReasonOf(runId: string): string | undefined {
       const row = sqlite.database.prepare('select reason_code from mi_analysis_trigger_ledger where analysis_run_id=? order by created_at desc, id desc limit 1').get(runId) as Row | undefined
       return row && typeof row.reason_code === 'string' ? row.reason_code : undefined
+    },
+    /**
+     * 按行 id 取一行账本。
+     *
+     * 闸门手里只有 `attemptLedgerId`（信号线先写行、后入队，id 随载荷带过去），要拿到
+     * `changeHash`（= 归并键）才能读出这条新闻的最新判定。按 id 查是主键，一次索引查找。
+     */
+    getTriggerLedgerRow(id: string) {
+      const row = sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json from mi_analysis_trigger_ledger where id = ?').get(id) as Row | undefined
+      if (!row) return undefined
+      return { id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at), evidenceJson: row.evidence_json as string | null }
     },
     listTriggerLedger(eventGroupId: string) {
       // Evidence stays serialized here on purpose: the caller has the decision, and the contract's

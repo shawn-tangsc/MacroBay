@@ -71,7 +71,7 @@ describe('notification runtime retention and breaker', () => {
     const aggregate = afterFirstRun.records.find((record: any) => record.collapsedCount !== undefined)
     expect(originals).toHaveLength(50)
     expect(aggregate.collapsedCount).toBe(1)
-    expect(afterFirstRun.dailyCounters['platform|2026-11-01']).toBe(51)
+    expect(afterFirstRun.dailyCounters['center|platform|2026-11-01']).toBe(51)
     // 折叠掉的是原文：聚合记录不保留正文键。
     expect(aggregate.bodyKey).toBeUndefined()
 
@@ -81,7 +81,7 @@ describe('notification runtime retention and breaker', () => {
 
     const afterRestart = storage.dump()
     expect(afterRestart.records.find((record: any) => record.collapsedCount !== undefined).collapsedCount).toBe(2)
-    expect(afterRestart.dailyCounters['platform|2026-11-01']).toBe(52)
+    expect(afterRestart.dailyCounters['center|platform|2026-11-01']).toBe(52)
   })
 
   it('prunes expired records and counter buckets, and only notifies when something changed', async () => {

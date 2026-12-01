@@ -65,6 +65,20 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 - **Equivalent replacement only**: swap 12 / 11 / 11.5 for the references, visually unchanged. Raising 10 / 10.5 / 9.5 to 11 is a **visible change** — separate commit, with a before/after comparison.
 - **Never substitute 10 / 10.5 / 9.5.**
 
+### 导出图（海报）字号阶梯（自有分支，不与应用档互相引用）
+
+日报海报是一张**固定 1080 宽的导出件**，不是界面：它不跟主题、不跟应用字号档，字号值等于版面，
+所以它有自己的阶梯，声明在 `dailyBriefingShareCard.css` 的 `.mi-brief-poster` 作用域里
+（`--poster-fs-8 / -8-5 / -9 / -9-5 / -10 / -10-5 / -11 / -11-5 / -12 / -13 / -14 / -15 / -17 /
+-20 / -22 / -26 / -50`，共 17 档，按像素值命名）。
+
+- **不进 `platform/ui/tokens/tokens.css`**：那张纸全是字面色值、不跟主题，进全局会在两套主题各写
+  一遍，还会让应用字号表里长出 17 / 9.5 / 50 这些导出专用值。
+- **17px 是用户选定的焦点行（第 2 档）**，属于导出图档，不是应用界面档；它与 9.5（窗口词）、
+  12（小字）等一并在 `docs-private/05-desktop/daily-briefing-design/07-style-values.md` 登记。
+- **改值等于改版面**：动任何一个值都要界面设计重签，并同笔更新登记表。
+- 色值仍按纸面字面值、不变量化（与本文第 4 节的应用色 token 是两条线）。
+
 ## 3. Spacing
 
 | Rule | Value |
@@ -87,15 +101,23 @@ Only four weights: **400 / 500 / 600 / 650**. Everything else (620, 680, 700, 75
 | `--muted-strong` | secondary heading | body |
 | `--border` / `--border-strong` | separators, card edges | as a text colour |
 | `--surface*` | backgrounds | as a text colour |
+| `--scrim` | the mask behind modal and overlay layers; the same value as antd's `colorBgMask` | a surface or panel colour; a second rgba; owning `z-index` |
 | `--accent` | the single interaction colour | **warnings, errors, "important"** |
-| `--danger` | destructive and failure text | decoration, emphasis |
+| `--danger` | destructive and failure text; non-text danger marks (frame, dot) | decoration, emphasis |
 | `--warning` | caution that is not a failure | errors |
 | `--caution` | stale / degraded (first meaning), and the **expected value** in the clock ring's category popover (second meaning, registered 2026-11-24) | a general "important"; being the only carrier of "this is an expectation" | **human review**: strip the colour and the sentence still says `预期` / `expected`; both themes ≥ 4.5:1 against the popover surface |
 | `--success` | confirmed / healthy | "no data" |
 | `--info` | **Direction**: "below expectation" border/ink; on the light theme it outlines rather than fills | Any good/bad verdict — a high CPI is not "good" |
+| `--info-mark` | **Non-text** informational marks in any module (today: the month cell's top-edge options-expiry line) | a text colour; a filled background behind text; `--info`'s direction meaning |
 | `--mi-dashboard-*` | dashboard semantic colours | borrowing across modules |
 
 **Small text that must be read never uses `--muted` (2026-11-21; the clock plaque measured 3.82:1).** `--muted` is for meta the reader may skip. A number or word the reader must catch keeps `--text` or `--text-secondary`, and hierarchy comes from weight or position rather than from dimming it. Criterion: the contrast between the small text and **the surface it actually sits on** (plaque fill, card fill) is ≥ 4.5:1, computed from the real values of that surface — measuring, not eyeballing. Counterexample: the clock plaque's "4 days away" sat on `#293958` in `--muted`, **3.82:1**; raising it to `--text` 650 gives **9.50:1**, with the value stepping back to `--text-secondary` 500 at **6.29:1**.
+
+**A non-text danger mark is a graphic, and the cell fill decides whether it is legible (2026-11-26).** The month cell's danger mark sits on two fills: the plain cell (`--surface`) and the selected-today cell (`--accent` 12% over `--surface`) — the default when today has an event, not an edge case. The old dark `--danger` `#d9393e` measured **3.94:1** and **2.87:1**, so the mark missed the **3:1** graphic floor on the default cell. Dark `--danger` is therefore `#e04a4f`: **4.50:1** on `--surface`, **3.28:1** on the selected-today fill. Rule: every non-text danger mark measures ≥ **3:1** against the fill it actually sits on; if it misses, change the token or the fill — never tint that one cell, and never register a default state as an exception. `--danger` stays a foreground/graphic colour: as body text it is still on the `check:danger-color` baseline (4.50:1 only on `--surface`; 4.24 on `--surface-strong`, 3.71 on `--surface-soft`), and it is never a filled background carrying 11–12px text (white on it is 3.99:1).
+
+**A mask has one value (2026-11-26): `rgb(0 0 0 / 45%)`, the same in both themes, shared with antd's `colorBgMask` and any hand-drawn scrim.** It blocks interaction and pushes the background back; it does **not** exist to make the text behind it unreadable — at 45% the residual contrast of body text behind it is **5.10:1 (dark) / 5.39:1 (light)**, still readable, and that is accepted. Darkening it to buy illegibility changes the mask of every dialog in the app — a design-system-level visible change that needs its own decision, not a side effect of giving two hand-drawn layers a colour source. Two criteria: (1) on the light theme the panel (`--surface`) against the masked backdrop stays ≥ **3:1** (**3.36:1** at 45%; dark is **1.13:1** and separation there is carried by `--border` and the shadow, not by the mask); (2) both `tokens.css` theme blocks carry the same value and it is the same rgba as `WINDOW_ANTD_COLOR_TOKENS.colorBgMask` — change one side and the ratchet goes red. The single source is the `--scrim` token (`bd64fced0`), with three consumers today: the calendar modal drawer's fallback mask and the two hand-drawn scrims. `check:hex-color` now fails on any hand-written alpha-black `background` / `background-color` at zero hits, so a fourth value cannot appear unnoticed. The mask **does not own z-index**: the layer root (`--layer-*` / `--mi-layer-*`) owns it, and the mask and the panel stack inside that root in document order; when they cannot share a root, use `calc(<that layer's token> − 1)` — never a bare number.
+
+**The blue mark is a third position channel, not `--info` (2026-11-26).** In the month grid, options expiry stops sharing the bottom orange bar with indicator releases and gets its own **top-edge blue line**. Position carries the channel (top / bottom / four edges) and colour only reinforces it, so two marks can coexist on one cell. New token `--info-mark`: dark `#4c8dff`, light `#2a6fd6`. Criterion: against the plain cell (`--surface`) **5.61:1 / 4.84:1**, the hover cell (`--accent` 6% over `--surface`) **4.87:1 / 4.48:1**, and the selected-today cell (`--accent` 12% over `--surface`) **4.09:1 / 4.13:1** — all above the **3:1** graphic floor, with a ratchet in `tokens.test.ts` that fails when either value is moved toward the fill (dark toward dark, light toward light). It is not `--info`: `--info` means *direction* ("below expectation") as border or ink, while `--info-mark` is a non-text marker only — never draw a marker with `--info`, and never use `--info-mark` for text or as a filled background behind text.
 
 **`--caution` carries two meanings; the second one is registered (2026-11-24).** First meaning: "stale or degraded — look at this". Second: the **expected value** in the clock ring's category popover, where the chart already marks the same expectation in the same orange, so the two agree inside that card. Three conditions stop it from drifting into a third meaning: (1) **colour is reinforcement, never the label** — the sentence itself says `预期` / `expected` (`{name} 预期 {value} · {when}`), so a greyscale screenshot, a colour-blind reader and a screen reader all still get it; (2) it never stands in for `--danger` or `--warning` on a failure; (3) contrast is measured per theme against the popover's own surface (`colorBgElevated`) — **5.64:1 dark, 4.59:1 light** — with a ratchet in `tokens.test.ts` that fails when `--caution` is lightened. Do not "fix" it to a deeper orange: the chart's expectation marker is the same token, and a second orange would break that pairing.
 
@@ -103,11 +125,11 @@ Three gates, each with one hole:
 
 | Gate | Catches | Does not catch |
 |---|---|---|
-| `check:hex-color` | hard-coded hex | **the wrong colour for the meaning** (accent as a warning) |
+| `check:hex-color` | hard-coded hex, and a mask hand-written as a semi-transparent black `background` / `background-color` (both the `rgb(0 0 0 / a)` and `rgba(0, 0, 0, a)` spellings; the same literal inside `box-shadow` is a shadow, not a mask) | **the wrong colour for the meaning** (accent as a warning), or a mask that is not black at all |
 | `check:undefined-token` | an undefined `var(--x)` | a defined token used in the wrong place |
 | `check:danger-color` | new `color: var(--danger)` beyond the baseline | `background` / `border-color` danger, or another red used instead |
 
-So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep both on the review checklist.
+So **wrong-colour-for-meaning and non-foreground danger have no gate**; keep both on the review checklist. A hand-written black mask is no longer one of the holes: it is gated at zero hits with no baseline, so a second mask value is a red build rather than a review note.
 
 ## 5. Never do
 

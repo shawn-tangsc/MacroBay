@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest'
+
+import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
+import { resolveItemDomain } from './analysisRuntimePayload'
+
+/**
+ * #11：市场状态 / 恐惧贪婪 / TVL 的卡片照常更新，但分析不触发，**连一条记录都不留**。
+ *
+ * 这一组钉的是「**不许静默**」：一条情报进来，解析器必须给三选一的**明确**答案——
+ * ① 进分析（给出 `AnalysisChange`）；② 决定不分析，并**说出理由码**；③ 还没有判定（新闻判定未到）。
+ * 第四条路 `return undefined`（什么都没有）就是这次要消灭的那条：读者、日志、账本三处都看不出它来过。
+ *
+ * 为什么在解析器这一层钉：它是条目进入分析的唯一闸口，`dataDomain` 的词表（`IntelligenceDataDomain`：
+ * macro / crypto-market / asset-market / exchange / project）与分析域的词表（`AnalysisDomain`：
+ * macro / capital / sentiment / funding / cross-asset）**不是同一套**，两张表之间没有映射时，
+ * 旧代码直接 `return`——静默就发生在这里。
+ */
+const itemOf = (sourceId: string, dataDomain: string | undefined) => ({
+  itemId: 'mi-item-1',
+  sourceId,
+  title: '读数变化',
+  summary: '读数变化',
+  detectedAt: '2026-11-30T08:00:00.000Z',
+  publishedAt: '2026-11-30T08:00:00.000Z',
+  sourceTrust: 'high',
+  ...(dataDomain === undefined ? {} : { processingLabelsJson: JSON.stringify({ dataDomain }) })
+})
+
+const resolverFor = (item: ReturnType<typeof itemOf>, log?: (entry: { level: string; message: string; metadata?: Record<string, unknown> }) => void) =>
+  createAnalysisChangeResolver({
+    pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
+    now: () => '2026-11-30T09:00:00.000Z',
+    ...(log === undefined ? {} : { log })
+  })
+
+describe('#11 条目进分析：只许三种明确结局，不许静默', () => {
+  // 三个模块在情报侧的身份（`defillama-tvl` 是 TVL 的采集源；另两个按模块名与领域给）。
+  const identities = [
+    { name: '市场状态', sourceId: 'market-state-metrics', dataDomain: 'crypto-market' },
+    { name: '恐惧贪婪', sourceId: 'alternative-me-fear-greed', dataDomain: 'asset-market' },
+    { name: 'TVL', sourceId: 'defillama-tvl', dataDomain: 'crypto-market' }
+  ] as const
+
+  for (const identity of identities) {
+    it(`${identity.name}：解析器必须给出明确结局，不许什么都不返回`, async () => {
+      const logged: { level: string; message: string; metadata?: Record<string, unknown> }[] = []
+      const resolution = await resolverFor(itemOf(identity.sourceId, identity.dataDomain), entry => { logged.push(entry) })({ changeId: 'mi-item-1' })
+      // 旧代码这里是 `undefined`——三种结局之外的第四条路，就是「连记录都不留」。
+      expect(resolution).toBeDefined()
+      // 这一档目前不按条目分析（自动条目触发已按用户口径下线），所以正确结局是「明确拒绝 + 说出理由」。
+      expect(resolution).toMatchObject({ state: 'undecidable' })
+      if (resolution?.state !== 'undecidable') return
+      // 理由码是闭集里的串，不是一句话；日志里带着它，出问题能查。
+      expect(resolution.reasonCode).toBe('item-domain-unmapped')
+      expect(logged.some(entry => entry.metadata?.reasonCode === 'item-domain-unmapped')).toBe(true)
+      expect(logged.some(entry => entry.metadata?.dataDomain === identity.dataDomain)).toBe(true)
+    })
+  }
+
+  it('认得出域的条目照旧进分析（拒绝那条不能被写成「所有条目都不分析」）', async () => {
+    const resolution = await resolverFor(itemOf('narwhal-economic-data', 'macro'))({ changeId: 'mi-item-1' })
+    expect(resolution).toMatchObject({ state: 'change' })
+    if (resolution?.state !== 'change') return
+    expect(resolution.change.domain).toBe('macro')
+  })
+
+  it('找不到这条情报是另一件事：它没有「被拒绝」，所以不留拒绝记录', async () => {
+    const logged: unknown[] = []
+    const empty = createAnalysisChangeResolver({
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      now: () => '2026-11-30T09:00:00.000Z',
+      log: entry => { logged.push(entry) }
+    })
+    const resolution = await empty({ changeId: 'mi-missing' })
+    expect(resolution).toMatchObject({ state: 'not-an-item' })
+    expect(logged).toEqual([])
+  })
+})
+
+describe('域映射只有一处：两张词表之间的翻译写在这里', () => {
+  it('分析域原样通过', () => {
+    for (const domain of ['macro', 'capital', 'sentiment', 'funding', 'cross-asset'] as const) {
+      expect(resolveItemDomain(domain, 'anything')).toEqual({ ok: true, domain })
+    }
+  })
+
+  it('情报侧词表不是分析域：映不上就明确拒绝，不猜成某个域', () => {
+    for (const dataDomain of ['crypto-market', 'asset-market', 'exchange', 'project']) {
+      const resolution = resolveItemDomain(dataDomain, 'coindesk-rss')
+      // 猜成 sentiment 正是 11-18 那条静默丢弃的起点；猜成别的域会产出「看起来对」的错分析。
+      expect(resolution).toEqual({ ok: false, reasonCode: 'item-domain-unmapped', dataDomain })
+    }
+  })
+
+  it('没有标签时按来源 id 的既有口径兜（资金面那条路径不动）', () => {
+    expect(resolveItemDomain(undefined, 'binance-funding-rate')).toEqual({ ok: true, domain: 'funding' })
+    expect(resolveItemDomain(undefined, 'capital-stablecoin')).toEqual({ ok: true, domain: 'capital' })
+    expect(resolveItemDomain(undefined, 'defillama-tvl')).toEqual({ ok: false, reasonCode: 'item-domain-unmapped', dataDomain: undefined })
+  })
+})

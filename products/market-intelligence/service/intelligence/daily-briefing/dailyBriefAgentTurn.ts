@@ -7,6 +7,8 @@ import { validateEditorialForPeriod, type DailyBriefingPeriodFacts } from './dai
 import { briefingLanguageBreaches } from './dailyBriefingLanguageIdentifiers'
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
 import { stoppedOutcome } from './dailyBriefAgentRunner'
+import { parseAgentReply, replyStage } from './dailyBriefTurnRounds'
+import { factSummary } from './dailyBriefSessionFacts'
 import { dailyBriefSessionCopy, dailyBriefSessionCopyText } from './dailyBriefEditorSessionNaming'
 import { compareBriefingNextRelevance, selectBriefingMacroItems, selectMacroFloorItem } from './dailyBriefingDocument'
 import { mergeFirstTierNext } from './briefingFirstTierEvents'
@@ -124,17 +126,32 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
   // The session key includes the period: two periods of one day must not share (and overwrite) one
   // writing session.
   const started = await input.runner.start({ date: document.edition.date, periodId: document.edition.periodId ?? DEFAULT_PERIOD_ID, locale: input.locale, prompt: selectionPrompt, displayText: `${summary.detail}\n\n${copy.firstTask}`, context: summary, ...(input.allowedTools ? { allowedTools: input.allowedTools } : {}), ...(input.signal ? { signal: input.signal } : {}), ...(input.onSession ? { onSession: input.onSession } : {}) })
-  let selection: unknown
-  try { selection = JSON.parse(started.assistantText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')) } catch { selection = undefined }
   const toolInvocations: import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[] = [...started.toolInvocations]
+  /**
+   * 模型/网关自己报错（`status: 'error'`，例如 402 余额不足）时，`assistantText` 是空的——
+   * 空文本走到 `JSON.parse` 必然失败，会被说成「选择格式不合法」，再白追一次纠正轮（那一次也是
+   * 402）。所以**先判回合有没有被 provider 打断**，再谈 JSON：`invalid-shape` 从此只表示
+   * 「模型回了话但形状不对」这一件事（用户 2026-12-01 真机）。
+   */
+  const stoppedNow = (stopped: ReturnType<typeof stoppedOutcome>, stageId: 'selection' | 'field-backfill'): Promise<DailyBriefAgentTurnResult> => {
+    stage({ stage: stageId, state: 'failed', failureCode: stopped.failureCode, failureDetail: stopped.failureDetail })
+    return input.runner.finish(started.sessionId, stopped.finish).then(() => ({
+      state: 'failed' as const, failureCode: stopped.failureCode, failureDetail: stopped.failureDetail,
+      sessionId: started.sessionId, toolInvocations
+    }))
+  }
+  if (started.stopped) return stoppedNow(stoppedOutcome(started), 'selection')
+  let selection = parseAgentReply(started.assistantText)
   let response: string
-  if (!selection || typeof selection !== 'object' || (selection as { stage?: unknown }).stage !== 'select') {
+  if (replyStage(selection) !== 'select') {
     throwIfAborted(input.signal)
     const corrected = await input.runner.continue(started.sessionId, 'Your selection JSON was invalid. Return {"stage":"select",...} and nothing else.', undefined, input.signal)
-    try { selection = JSON.parse(corrected.assistantText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '')) } catch { selection = undefined }
     toolInvocations.push(...corrected.toolInvocations)
+    // 纠正轮自己也可能被 provider 打断：这时候再解析一次空文本，只会把同一个 402 说成格式问题。
+    if (corrected.stopped) return stoppedNow(stoppedOutcome(corrected), 'selection')
+    selection = parseAgentReply(corrected.assistantText)
   }
-  if (!selection || typeof selection !== 'object' || (selection as { stage?: unknown }).stage !== 'select') {
+  if (replyStage(selection) !== 'select') {
     stage({ stage: 'selection', state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection' })
     await input.runner.finish(started.sessionId, 'failed')
     return { state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection', sessionId: started.sessionId, toolInvocations }
@@ -158,10 +175,11 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
     throwIfAborted(input.signal)
     const answer = await input.runner.continue(started.sessionId, `${sections.join('\n\n')}\nDo not return another selection. The next message is the writing task.`, undefined, input.signal)
     toolInvocations.push(...answer.toolInvocations)
-    try {
-      const adjusted = JSON.parse(answer.assistantText.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, ''))
-      if (adjusted && typeof adjusted === 'object' && (adjusted as { stage?: unknown }).stage === 'select') selection = adjusted
-    } catch { /* keep the prior selection when the model just acknowledges */ }
+    // 这一轮被 provider 打断时不继续往下写：省掉后面那次必然失败的写作调用（与 402 同一个理由）。
+    if (answer.stopped) return stoppedNow(stoppedOutcome(answer), 'field-backfill')
+    // 模型只是确认一句也合法：这时候保留上一步的 selection。
+    const adjusted = parseAgentReply(answer.assistantText)
+    if (replyStage(adjusted) === 'select') selection = adjusted
   }
   const selectedDocument = selectDocument(document, selection)
   const prompt = buildDailyBriefingPrompt({ document: selectedDocument, locale: input.locale, selection, priorConclusions })
@@ -325,24 +343,6 @@ function backfillMessage(outcomes: readonly BackfillOutcome[], cutoff: string): 
   ].join('\n')
 }
 
-function factSummary(document: DailyBriefingDocument, locale: DailyBriefingLocale): Readonly<{ kind: string; label: string; detail: string }> {
-  const copy = dailyBriefSessionCopy(locale)
-  const fill = dailyBriefSessionCopyText
-  const short = (title: string) => title.length > 54 ? `${title.slice(0, 54)}…` : title
-  // 这一份是模型读到的候选：无值事件不在里面（`A0.12` ⑤）——它们由版面按确定性规则显示，
-  // 不需要模型挑，也不该让模型读到"没拿到"再写成判断。
-  const macro = selectMacroAnalysisCandidates(document.news.macroCandidates ?? document.news.macro)
-    .slice(0, 8).map((item) => short(item.title))
-  const news = document.news.items.slice(0, 8).map((item) => short(item.translatedTitle ?? item.title))
-  const next = (document.next.candidates ?? [document.next.focus, ...document.next.items]).filter((item): item is NonNullable<typeof item> => Boolean(item)).slice(0, 6).map((item) => short(item.title))
-  const details = [
-    fill(copy.window, { start: document.edition.windowStart, end: document.edition.windowEnd }),
-    fill(copy.macroCandidates, { count: String(macro.length), items: macro.join(copy.listSeparator) || copy.empty }),
-    fill(copy.newsCandidates, { count: String(news.length), items: news.join(copy.listSeparator) || copy.empty }),
-    fill(copy.next, { items: next.join(copy.listSeparator) || copy.empty })
-  ].join('\n')
-  return Object.freeze({ kind: 'daily-briefing-facts', label: copy.factsLabel, detail: details.slice(0, 700) })
-}
 
 function fieldResponse(document: DailyBriefingDocument, requests: readonly unknown[], locale: DailyBriefingLocale): string {
   const copy = dailyBriefSessionCopy(locale)

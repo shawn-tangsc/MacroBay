@@ -10,6 +10,7 @@ import type { OptionSkewCardSection, SentimentOptionsCardResult } from '../../..
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { DashboardSentimentOptionsState } from '../../../pages/intelligence/useDashboardSentimentOptionsCard'
 import type { DashboardFearGreedState } from '../../../pages/intelligence/dashboardFearGreedModel'
+import { deribitOptionsUrl } from '../../../pages/intelligence/optionsExpiryVenueLink'
 import { SentimentGauge } from './SentimentGauge'
 import { ChartPlaceholder, FearGreedChart, SkewChart } from './DefensivePremiumCharts'
 import type { SourceCellOff } from '../shared/sourceCellOff'
@@ -35,6 +36,8 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
   cellOff?: SourceCellOff
 }>): React.ReactElement {
   const dataText = useProductTextKey()
+  /** 偏斜格名点开的地址（Deribit 的 BTC 期权页）；来源定义表给不出基址时是 undefined，退回纯文字。 */
+  const skewSourceUrl = deribitOptionsUrl('BTC')
   const result = state.state === 'available' ? state.result : undefined
   const fearGreed = result?.fearGreed
   const skew = result?.optionSkew
@@ -180,7 +183,19 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
                 名字、ⓘ、分隔号、值依次排，读数不再顶到行末；名字不折行不截断，挤的时候折的是读数那串。 */}
             <div className="mi-defensive-premium__col-foot" data-half-foot="skew">
               <div className="mi-defensive-premium__col-foot-head">
-                <h3 id={SKEW_HEADING_ID}>{text.skew.name}</h3>
+                <h3 id={SKEW_HEADING_ID}>
+                  {/* 用户 2026-11-27：格名可点，点了直接去 Deribit 的比特币期权页。地址由
+                      `deribitOptionsUrl` 给（基址取来源定义表），这里不写第二份 URL；它答不出基址时
+                      退回纯文字——不画一条点了没用的链接。外链靠 `target="_blank"` 走主窗的
+                      deny + 宿主 `openExternal`，不在本窗口跳转。 */}
+                  {skewSourceUrl === undefined
+                    ? text.skew.name
+                    : <a className="mi-defensive-premium__title-link" href={skewSourceUrl}
+                      target="_blank" rel="noreferrer" data-skew-source-link
+                      aria-label={fillLabelParams(text.skew.openSourceAria, { name: text.skew.name })}>
+                      {text.skew.name}
+                    </a>}
+                </h3>
                 <Popover resolveText={dataText} lines={[
                   { labelKey: `${TEXT_PREFIX}.skew.info.definition` },
                   { labelKey: `${TEXT_PREFIX}.skew.info.relative` },
@@ -209,9 +224,10 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
           </div>
         </>}
 
-    {/* 结论行还没内容时先把位置留出来：换态时卡底不跳。卡上没有来源行——来源身份在卡头 ⓘ
-        与两格的格名（「BTC 期权偏斜（Deribit）」）上说，定稿 219 的组成里也没有那一行。 */}
-    {loading && wholeCardState === undefined ? <p className="mi-defensive-premium__verdict" aria-hidden="true">&nbsp;</p> : null}
+    {/* 结论行按需显示（用户 2026-12-01）：方向判得出来时整块不渲染——连上面那条分隔线与上距
+        一起没有，卡高 214；只有偏斜有读数却判不出方向时才出现，卡高 247。这是本卡唯一允许的两档高度。
+        所以加载中也不放 `&nbsp;` 占位：那块的唯一作用就是「换态时卡底不跳」，与本条直接冲突。
+        卡上没有来源行——来源身份在卡头 ⓘ 与两格的格名上说，定稿 219 的组成里也没有那一行。 */}
     {verdict && !wholeCardState
       ? <p className="mi-defensive-premium__verdict" data-verdict>{fillLabelParams(dataText(verdict.key), verdict.params ?? {})}</p>
       : null}
@@ -266,32 +282,21 @@ function toGaugeState(section: SentimentOptionsCardResult['fearGreed'] | undefin
 }
 
 /**
- * The conclusion is a lookup, never a sentence built here. Order: an unreadable half explains
- * itself first; then a half without a value degrades the combination; only two usable halves earn
- * a combination sentence.
+ * 结论行的唯一产物是「**为什么暂不判方向**」（用户 2026-12-01：需要才显示，不需要就删掉）。
+ *
+ * - 方向判得出来（走阔 / 收窄 / 基本没动）→ 返回 `undefined`，整块连同分隔线与上距都不渲染。
+ *   那种句子只是复述：档位词印在弧下方，方向与窗口印在偏斜那行末尾，第三遍没有新信息。
+ * - 偏斜读不到 / 未接入 / 空 → 也返回 `undefined`：那几件事由偏斜半行内的状态句说，只有一处。
+ * - 偏斜**有读数、但判不出方向** → 返回那三句之一（不够 5 天 / 停在 {date} / 不连续）。
+ *
+ * 三句原因**不再按情绪档分三份**：同一个原因只有一句话，档位词不在这行重复。
  */
 export function verdictPath(result: SentimentOptionsCardResult): { key: string; params?: Readonly<Record<string, string>> } | undefined {
-  const bucket = result.fearGreed.state === 'available' ? result.fearGreed.bucket : undefined
-  const side = bucket === undefined ? undefined : bucket === 'extreme-fear' || bucket === 'fear' ? 'fear' : bucket === 'neutral' ? 'neutral' : 'greed'
-  const direction = result.optionSkew.state === 'available' && result.optionSkew.direction.kind !== 'unknown'
-    ? result.optionSkew.direction.kind
-    : undefined
-
-  // 恐惧贪婪这一半没有读数——读不到、或者窗口内确实没有——都只说保费方向，并指出缺的是它。
-  // 「为什么缺」由那一格的行内说，结论不重复原因（PRD §5.3）。
-  if (result.fearGreed.state !== 'available') {
-    return { key: direction ? `${TEXT_PREFIX}.verdict.fgMissing.${direction}` : `${TEXT_PREFIX}.degraded.fearGreed` }
-  }
-  if (result.optionSkew.state === 'unavailable') {
-    return { key: side ? `${TEXT_PREFIX}.verdict.${side}.skewMissing` : `${TEXT_PREFIX}.degraded.skew` }
-  }
-  if (!side) return undefined
-  if (result.optionSkew.state !== 'available') return { key: `${TEXT_PREFIX}.verdict.${side}.skewMissing` }
-  const skewDirection = result.optionSkew.direction
-  if (skewDirection.kind !== 'unknown') return { key: `${TEXT_PREFIX}.verdict.${side}.${skewDirection.kind}` }
-  // 方向未知：一句话同时说档位与偏斜状态（界面 2026-11-24 的合并句），图下不再重复同一件事。
-  // `stale` 带源日：读者要知道「停在哪天」，这个日期只在这里出现一次。
-  return skewDirection.reason === 'stale'
-    ? { key: `${TEXT_PREFIX}.verdict.${side}.skewUnknown.stale`, params: { date: result.optionSkew.latestDay } }
-    : { key: `${TEXT_PREFIX}.verdict.${side}.skewUnknown.${skewDirection.reason}` }
+  if (result.optionSkew.state !== 'available') return undefined
+  const direction = result.optionSkew.direction
+  if (direction.kind !== 'unknown') return undefined
+  // 「停在 {date}」的日期取偏斜那行同一个源日标签，不另算一次。
+  return direction.reason === 'stale'
+    ? { key: `${TEXT_PREFIX}.verdict.stale`, params: { date: result.optionSkew.latestDay } }
+    : { key: `${TEXT_PREFIX}.verdict.${direction.reason}` }
 }

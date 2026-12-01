@@ -1,3 +1,8 @@
+import { CircleHelp } from 'lucide-react'
+
+import { IconButton } from '@platform/ui/components/icon-button'
+import { Popover } from '@platform/ui/components/popover'
+
 import { formatBriefingValue } from '../../../contracts/dailyBriefingFormat'
 import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBriefingMarkdown'
 import { formatBriefingChange } from '../../../contracts/dailyBriefingFormat'
@@ -20,9 +25,11 @@ import { policyGaugePaint, policyGaugeTrackPaint } from './policyGaugePaint'
  * arithmetic and the price geometry live in pure functions next door, because the assertions count
  * vertices and compare two renders — numbers, not pixels.
  */
-export function BriefingDataArea({ groups, text, locale, formatTime, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets }: Readonly<{
+export function BriefingDataArea({ groups, text, locale, formatTime, paymentDirectionsCompact, policyWords, changeArrows, fearGreedBuckets, resolveProductText }: Readonly<{
   groups: BriefingDataGroups
   text: DailyBriefingText
+  /** ⓘ 的文案解析器：与页面其它 ⓘ 走同一个解析入口。 */
+  resolveProductText: (key: string) => string
   locale: 'zh-CN' | 'en-US'
   formatTime: (value: string, precision?: 'minute' | 'second') => string
   paymentDirectionsCompact: paymentDirectionWords
@@ -42,21 +49,46 @@ export function BriefingDataArea({ groups, text, locale, formatTime, paymentDire
       {policy && policy.visibility !== 'hidden' ? <PolicyCard policy={policy} text={text} locale={locale} formatTime={formatTime} words={policyWords} windowEnd={groups.windowEnd} editionDate={groups.editionDate} /> : null}
     </div>
     {groups.funds.length > 0 ? <div className="mi-brief-poster__funds-block" data-briefing-funds-row="true">
+      {/* 「资金」组暂不挂那颗 ⓘ（Chief 2026-11-30）：这一组现在是 ETF×2 + 稳定币，三者都还没有
+          日收盘读口，不会出极值签——给一个永远不会出现的标记配解释就是读者看不见的废话。
+          **ETF 接上日收盘读口的那一笔，同一个提交里给这组标题加回同一颗 ⓘ**（只放分位口径
+          那一条），那时它解释的是真会出现的签。 */}
       <span className="mi-brief-poster__block-title">{text.groups.funds}</span>
       {/* Three fixed columns: a missing row leaves its cell empty instead of stretching the other two,
           so a value stays under the same heading on every edition. */}
       <div className="mi-brief-poster__figure-line">{groups.funds.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>
     </div> : null}
     {readings.length > 0 ? <div className="mi-brief-poster__market-block" data-briefing-market-row="true">
+      <span className="mi-brief-poster__block-head">
       <span className="mi-brief-poster__block-title">{text.sections.markets}</span>
-      {/* Three columns by two lines; five cells leave the sixth empty rather than reflowing. */}
-      <div className="mi-brief-poster__figure-line">{readings.slice(0, 3).map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}</div>
-      {/* The table has six cells; today's five leave the sixth blank rather than stretching the row. The
-          blank is a node, not an absence: "six cells, five readings" has to be countable. */}
-      {readings.length > 3 ? <div className="mi-brief-poster__figure-line">
-        {readings.slice(3).map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} />)}
-        {Array.from({ length: Math.max(0, 3 - (readings.length - 3)) }, (_, index) => <div key={`empty-${index}`} data-reading-empty="true" aria-hidden="true" />)}
-      </div> : null}
+        {/* 段标题行尾的 ⓘ（用户 2026-11-28）：两件读者自己会算、算完会对不上而来问的事——
+            变化相对哪个收盘、以及为什么三个数相加不等于 10Y。说明只进 ⓘ，不铺在卡面。
+            它是标题的兄弟，不嵌进标题里：标题要保持一段纯文本（定值与行线判据都按它算）。 */}
+        <Popover
+          /* 一句话也走 `lines`：门禁认的是 ⓘ 的入口（`lines=` / `content=` / `helpTrigger`），
+             `labelKey=` 这条旧入口它不认——同一颗 ⓘ，换一个它看得见的写法，别让它当正文报红。 */
+          lines={[
+            { labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsNote' },
+            { labelKey: 'pages.intelligence.portal.dashboard.dailyBriefing.marketsPercentileNote' }
+          ]}
+          resolveText={resolveProductText}
+          trigger={(triggerProps) => <IconButton
+            {...triggerProps}
+            ariaLabelKey="pages.intelligence.portal.dashboard.dailyBriefing.marketsNote"
+            dataAttributes={{ 'data-markets-note': 'true' }}
+            icon={CircleHelp}
+            resolveText={resolveProductText}
+            size="sm"
+            variant="plain"
+          />}
+        />
+      </span>
+      {/* 固定三列，按三行切分（用户 2026-11-28）：利率三格与「纳指·美元·黄金」同一形态。
+          每行缺的格子补空节点，不拉伸——「三格两读数」必须可数，不能靠别处猜。 */}
+      {chunk(readings, 3).map((line, index) => <div className="mi-brief-poster__figure-line" key={`figure-line-${index}`}>
+        {line.map((row) => <Figure key={row.id} row={row} text={text} locale={locale} buckets={fearGreedBuckets} arrows={changeArrows} hideChangeWindow />)}
+        {Array.from({ length: 3 - line.length }, (_, empty) => <div key={`empty-${empty}`} data-reading-empty="true" aria-hidden="true" />)}
+      </div>)}
     </div> : null}
     {leverage && leverage.visibility !== 'hidden' ? <div className="mi-brief-poster__leverage" data-briefing-leverage-block="true">
       <span className="mi-brief-poster__leverage-title">{text.sections.leverage}</span>
@@ -162,21 +194,35 @@ function cellCopy(row: BriefingMarketRow | BriefingPulseRow, text: DailyBriefing
 }
 
 
-function Figure({ row, text, locale, buckets, arrows }: Readonly<{
+function Figure({ row, text, locale, buckets, arrows, hideChangeWindow = false }: Readonly<{
   row: BriefingMarketRow | BriefingPulseRow
   text: DailyBriefingText
   locale: 'zh-CN' | 'en-US'
   buckets: fearGreedBucketWords
   arrows: changeArrowWords
+  /**
+   * 行内不再印变化窗口（界面设计 2026-11-28）：「行情与情绪」这一段的窗口由段标题的 ⓘ 说一次，
+   * 每格再印一遍是同一件事说四次——而且正是 10Y 名称被省略号吃掉三个字的原因。
+   * 复制文本没有 ⓘ，那边仍逐格印，所以这个开关只在海报的这一段打开。
+   */
+  hideChangeWindow?: boolean
 }>): React.ReactElement {
   const amplitude = 'amplitude' in row ? row.amplitude : undefined
   const cell = cellCopy(row, text, locale, buckets, arrows)
   return <span className="mi-brief-poster__figure" data-reading={READING_IDS[row.id] ?? row.id} data-lead={cell.change ? 'change' : 'value'} {...(amplitude ? { 'data-briefing-amplitude': READING_IDS[row.id] ?? row.id } : {})}>
-    <span className="mi-brief-poster__figure-label">{rowLabel(text, row.labelKey)}{fallbackLabel(row, text)}
-      {/* The index row sometimes reads a perpetual proxy: the level is not the index's own that day, and a
-          reader who is not told will use a QQQ level as if it were the Nasdaq's. */}
-      {'indexSource' in row && row.indexSource === 'proxy'
-        ? <span className="mi-brief-poster__price-proxy" data-briefing-price-proxy="true">{text.indexProxy}</span>
+    <span className="mi-brief-poster__figure-label">
+      <span className="mi-brief-poster__figure-name">{rowLabel(text, row.labelKey)}{fallbackLabel(row, text)}
+        {/* The index row sometimes reads a perpetual proxy: the level is not the index's own that day, and a
+            reader who is not told will use a QQQ level as if it were the Nasdaq's. */}
+        {'indexSource' in row && row.indexSource === 'proxy'
+          ? <span className="mi-brief-poster__price-proxy" data-briefing-price-proxy="true">{text.indexProxy}</span>
+          : null}
+      </span>
+      {/* 10Y 那一格名称后面的小字（用户 2026-11-28）：期限利差进这一格，不单占一行、不加第二行——
+          加了第二行整行高度就会从 20 变成 38，与上面「纳指·美元·黄金」那一行不再是同一形态。
+          它是名称的**兄弟**、并且不参与收缩：挤的时候先让名称出省略号，读者要读的 121bp 不被吃掉。 */}
+      {'spreadTo2yBp' in row && row.spreadTo2yBp !== undefined
+        ? <span className="mi-brief-poster__figure-spread" data-briefing-spread="true">{spreadCopy(row.spreadTo2yBp, text.rowSpreadTo2y)}</span>
         : null}
     </span>
     {/* A level is never tinted; a signed change is — the net flow is the latter, and it carries its tone
@@ -185,12 +231,37 @@ function Figure({ row, text, locale, buckets, arrows }: Readonly<{
     {cell.primary === '' ? null : <b data-tone={cell.primaryTone}>{cell.primary}</b>}
     {cell.band ? <small className="mi-brief-poster__figure-band" data-tone={cell.band.tone}>{cell.band.text}</small> : null}
     {cell.change ? <small className="mi-brief-poster__figure-change">
-      {cell.change.window ? <span className="mi-brief-poster__figure-window">{cell.change.window}</span> : null}
+      {cell.change.window && !hideChangeWindow
+        ? <span className="mi-brief-poster__figure-window">{cell.change.window}</span>
+        : null}
       <b data-tone={cell.change.tone}>{`${cell.change.arrow ?? ''}${cell.change.text}`}</b>
     </small> : null}
     {cell.note ? <small>{cell.note}</small> : null}
     {amplitude ? <small className="mi-brief-poster__amplitude">{amplitudeCopy(amplitude, text)}</small> : null}
+    {/* 极值标记（用户 2026-11-30 选 B，界面设计 2026-11-30 原型）：贴在这一格右缘，不插在值与变化中间。
+        只有 ≥95 / ≤5 才有这个字段；样本不够或没有序列时字段缺席，这里什么都不出现。 */}
+    {row.extreme ? (
+      <span className="mi-brief-poster__figure-extreme mi-brief-poster__next-pill" data-briefing-extreme={row.extreme}>
+        {row.extreme === 'high' ? text.rowPercentileHigh : text.rowPercentileLow}
+      </span>
+    ) : null}
   </span>
+}
+
+/** 三列一行：数据行册按固定三列切，行数只由读数个数决定，不由「今天哪一行有数」决定。 */
+function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] {
+  const lines: T[][] = []
+  for (let index = 0; index < items.length; index += size) lines.push(items.slice(index, index + size))
+  return lines
+}
+
+/**
+ * 利差小字：整数 bp、带符号。负号用 U+2212——同一屏里两种横线是契约里明令挡掉的。
+ * 值是构建器从利率契约的价差序列直接搬来的，这里只排版、不再减一次。
+ */
+function spreadCopy(bp: number, template: string): string {
+  const sign = bp > 0 ? '+' : bp < 0 ? '\u2212' : ''
+  return template.replace('{value}', `${sign}${Math.abs(bp)}`)
 }
 
 const READING_IDS: Readonly<Record<string, string>> = Object.freeze({

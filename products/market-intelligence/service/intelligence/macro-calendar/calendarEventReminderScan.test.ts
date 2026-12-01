@@ -15,10 +15,23 @@ function settings(overrides: Partial<CalendarReminderSettings> = {}): CalendarRe
 }
 
 function event(overrides: Partial<CalendarReminderEvent> = {}): CalendarReminderEvent {
-  return { eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z', importance: 'high', ...overrides }
+  return {
+    eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z',
+    importance: 'high', instantKind: 'start', ...overrides
+  }
 }
 
 describe('calendar reminder scan', () => {
+  it('never reminds a settlement instant — it is not an "about to start" moment (R46 §8)', () => {
+    const { candidates, skipped } = selectCalendarReminderCandidates({
+      events: [event({ instantKind: 'settle' })], settings: settings(), now: NOW
+    })
+    expect(candidates).toEqual([])
+    expect(skipped['settlement-instant']).toBe(1)
+    // 与「档位没勾」是两件事：这条就算勾了 high 也不推，跳过原因必须是 settlement-instant。
+    expect(skipped['importance-not-selected']).toBeUndefined()
+  })
+
   it('says how many minutes are left, not the configured lead', () => {
     // 补发那条最容易被写成「60 分钟后」——事件此刻只剩 20 分钟。句子里的数只能是这一个。
     const { candidates } = selectCalendarReminderCandidates({ events: [event()], settings: settings(), now: NOW })

@@ -1,0 +1,125 @@
+import type { ModuleSignalModuleId } from './moduleSignal'
+
+/**
+ * 「这次分析是因为什么触发的」——把运行记录里的 `triggerKey` 与 `moduleId` 翻译成读者看得懂的一档分类。
+ *
+ * **这是唯一一处判据**（架构师 2026-12-01 裁定）：渲染层与推送都读它，谁也不许再自己解析键。
+ * 放在契约层是因为三个消费方跨了进程边界：渲染层（时间轴/详情/徽记）、服务层（结论推送的标题）、
+ * 以及导读路由（`analysisProfiles`）。契约只持形状与判据，不持词——文案两侧各一份，另有一条对齐守卫。
+ *
+ * 判定顺序按已定稿的口径：**先触发方式，再信号模块，最后触发条目来源**。
+ * 认不出的写 `unknown`，绝不猜——猜出来的分类比「来源未知」更坏，它会让读者以为这条结论来自
+ * 某个它其实没看的东西。
+ */
+
+/** 十一档：八个模块、两种非模块触发方式、一档认不出。 */
+export type TriggerOriginCategory =
+  | 'marketStatus'
+  | 'keySentiment'
+  | 'treasuryYield'
+  | 'fearGreed'
+  | 'funds'
+  | 'perpetualPosition'
+  | 'ratePath'
+  | 'macroRelease'
+  | 'scheduledOpen'
+  | 'readerRerun'
+  | 'unknown'
+
+/**
+ * 触发方式。消费者（导读路由、徽记、推送标题）用它分档，**不必再解析键**。
+ *
+ * `unknown` 与 `signal` 的区别是「认不出的键」与「认得出是信号、但模块归属不明」：
+ * 后者在历史行上很常见（列落地前没有 `module_id`），必须能分开。
+ */
+export type TriggerOriginKind = 'schedule' | 'manual' | 'calendar' | 'signal' | 'unknown'
+
+/**
+ * 「具体那一条」。只列能翻成人话的：定时盘口是哪一场开盘、读者是怎么让它跑的。
+ * 其余分类（模块信号、日历刷新）只写到分类为止。
+ */
+export type TriggerOriginDetail =
+  | 'slot-asia'
+  | 'slot-europe'
+  | 'slot-us'
+  | 'manual-refresh'
+  | 'manual-initial'
+  | 'manual-news'
+
+export type TriggerOrigin = Readonly<{
+  kind: TriggerOriginKind
+  category: TriggerOriginCategory
+  detail?: TriggerOriginDetail
+}>
+
+/** 盘口定时的键形：`schedule.<slot>.open`（与服务的 `triggerKeyForSlot` 同一个形状）。 */
+const SCHEDULE_KEY = /^schedule\.(asia|europe|us)\.open$/u
+/** 模块信号的键形：`signal.<moduleId>.<ruleId>`；模块段只用于**确认**这是信号键，分类看 `moduleId`。 */
+const SIGNAL_KEY = /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$/u
+
+/**
+ * 模块 id → 分类。
+ *
+ * `satisfies` 是硬要求：这张表曾经是 `Record<string, …>`，加模块漏登记不会编译报错，表现是
+ * 抽屉顶上写「来源未知」——事件明明跑起来了，读者却以为没接上（2026-11-30 的口径就写着这一条）。
+ * 现在漏一个模块 id 直接不通过类型检查。
+ *
+ * `ratePath`（利率路径）留在闭集里但今天没有模块映射到它：不为了用它造一个假模块。
+ * 它与 `ust-rates` 共用一份导读，等用户要的那份新宏观解读真成为独立模块，再加模块 id。
+ */
+const MODULE_CATEGORY = Object.freeze({
+  'open-interest': 'perpetualPosition',
+  'etf-flows': 'funds',
+  'macro-calendar': 'macroRelease',
+  'news-sentiment': 'keySentiment',
+  'ust-rates': 'treasuryYield',
+  'market-state': 'marketStatus',
+  // 费率符号反转与持仓同一条线：同一个模块主题，不为它单开一档。
+  'funding-rate': 'perpetualPosition',
+  // 资金面：稳定币总量与净流的变化归「资金面」。
+  'capital': 'funds',
+  'fear-greed': 'fearGreed'
+} satisfies Record<ModuleSignalModuleId, TriggerOriginCategory>)
+
+const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.freeze({
+  asia: 'slot-asia',
+  europe: 'slot-europe',
+  us: 'slot-us'
+})
+
+/**
+ * 分类这一次运行的来源。
+ *
+ * - `triggerKey` 缺失 → `undefined`：老记录没带这个字段，就不显示这一行，也不假装「来源未知」
+ *   ——「这条记录没带」和「带了我认不出」是两件事。
+ * - 信号键的分类**只看传进来的 `moduleId`**，不从键里解析模块段：解析就是第二条路，会和运行行分叉。
+ *   历史行 `moduleId` 为 null → `unknown`（列落地前的那批行不开口子、不按键反推）。
+ */
+export function triggerOriginOf(input: Readonly<{
+  triggerKey: string | undefined
+  moduleId?: ModuleSignalModuleId | null
+}>): TriggerOrigin | undefined {
+  const { triggerKey } = input
+  if (triggerKey === undefined) return undefined
+
+  // ① 触发方式：定时盘口、读者自己那一路、日历刷新。
+  const schedule = SCHEDULE_KEY.exec(triggerKey)
+  if (schedule) return { kind: 'schedule', category: 'scheduledOpen', detail: SCHEDULE_DETAIL[schedule[1]!] }
+  if (triggerKey === 'manual.refresh') return { kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' }
+  if (triggerKey === 'manual.initial') return { kind: 'manual', category: 'readerRerun', detail: 'manual-initial' }
+  if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
+  // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
+  if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
+
+  // ② 信号模块：键段只用来确认「这是信号键」，分类取自运行行的 `moduleId`。
+  if (SIGNAL_KEY.test(triggerKey)) {
+    const moduleId = input.moduleId ?? null
+    if (moduleId === null) return { kind: 'signal', category: 'unknown' }
+    return { kind: 'signal', category: MODULE_CATEGORY[moduleId] ?? 'unknown' }
+  }
+
+  // ③ 表外：没有别的键族能可靠判出来源，认不出就是认不出。
+  // 历史条目键（`macro.*` / `calendar.*` / `market-reaction.*`）曾按写死的前缀归过类，R44 删净：
+  // 那一批键当年不是这些模块发出的，按前缀归等于给读者一个假来源。
+  return { kind: 'unknown', category: 'unknown' }
+}

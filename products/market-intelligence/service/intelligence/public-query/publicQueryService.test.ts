@@ -222,13 +222,24 @@ describe('publicQueryService hindsight regressions', () => {
       state: 'unavailable' as const, series: 'dxy', asOf: AS_OF,
       gapCode: 'historical-as-of-unavailable' as const, detail: 'the store holds no point at or before this instant.'
     }))
-    service.setMacroHistoryAsOfQuery({ read })
+    // The daily sequence is wired through the same holder, so both readers arrive or neither does.
+    expect(service.queryMacroHistoryDailyCloses({ series: 'gold', asOf: AS_OF, limit: 20 })).toBeUndefined()
+
+    const readDailyCloses = vi.fn(() => ({
+      state: 'available' as const, series: 'gold' as const, seriesId: 'xau-usd',
+      asOf: AS_OF, limit: 20,
+      daily: { unit: 'utc-day' as const, samples: 1, points: [{ day: '2026-10-01', close: 4150.25 }] }
+    }))
+    service.setMacroHistoryAsOfQuery({ read, readDailyCloses })
     expect(service.queryMacroHistoryAsOf({ series: 'dxy', asOf: AS_OF }))
       .toMatchObject({ state: 'unavailable', gapCode: 'historical-as-of-unavailable' })
     expect(read).toHaveBeenCalledWith({ series: 'dxy', asOf: AS_OF })
+    expect(service.queryMacroHistoryDailyCloses({ series: 'gold', asOf: AS_OF, limit: 20 })).toMatchObject({ daily: { samples: 1 } })
+    expect(readDailyCloses).toHaveBeenCalledWith({ series: 'gold', asOf: AS_OF, limit: 20 })
 
-    service.setMacroHistoryAsOfQuery({ read: () => { throw new Error('store down') } })
+    service.setMacroHistoryAsOfQuery({ read: () => { throw new Error('store down') }, readDailyCloses: () => { throw new Error('store down') } })
     expect(service.queryMacroHistoryAsOf({ series: 'gold', asOf: AS_OF })).toBeUndefined()
+    expect(service.queryMacroHistoryDailyCloses({ series: 'dxy', asOf: AS_OF, limit: 20 })).toBeUndefined()
   })
 
   it('does not return events whose detectedAt is after asOf even when publishedAt is earlier', async () => {
@@ -712,11 +723,11 @@ describe('module signals', () => {
       perpetualPositioningStore: { read: async () => ({ state: 'unavailable' as const }) } as never
     })
     const later = {
-      version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-outflow-3d', asset: 'btc' as const,
+      version: '1', moduleId: 'etf-flows' as const, ruleId: 'etf-flow-anomaly', asset: 'btc' as const,
       severity: 'high' as const, observedAt: '2026-07-08T10:00:00.000Z',
       cadence: { kind: 'trading-day' as const },
       values: { netFlowUsd: -4.8e8, coveredDays: 3, requiredDays: 3 },
-      dedupeKey: 'etf-flows:etf-outflow-3d:btc:2026-07-08',
+      dedupeKey: 'etf-flows:etf-flow-anomaly:btc:2026-07-08',
       readiness: 'available' as const, triggerOwner: 'module-signal'
     }
     const laterWindow = { unit: 'trading-days' as const, amount: 3, upperBoundMs: null }

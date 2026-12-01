@@ -45,16 +45,43 @@ export type NewsDocumentState = 'available' | 'too-short' | 'failed'
 
 export type NewsSentimentWindow = '1h' | '4h' | '24h' | '7d' | 'all'
 
-/** 舆情只看这四个文本源；CFTC 端点失效，P0 不启用。 */
+/**
+ * 舆情看这些文本源（2026-11-26 用户：把已注册的免费官方源标进舆情）。
+ *
+ * `federal-reserve-rss` 与 `cftc-rss` 是官方一手源，采集与分类器早就接好，只是以前被登记成
+ * maintenance-only（不进任何读者可见用途）。旧的「CFTC 端点失效，P0 不启用」已过时，但**别照那句
+ * 「2026-11-21 实测 index.xml 返回 200」去改地址**：那个地址返回的是新闻稿列表网页（text/html），
+ * RSS 解析器一条都读不出来。真正可解析的官方 RSS 是 `/RSS/RSSGP/rssgp.xml`（`7bcffff15`）。
+ *
+ * 进这里只是**允许被评分**；具体一条进不进，还取决于分类器的 `sentimentEligible`
+ * （Fed 只有 hawkish/dovish 文本为真，CFTC/SEC 只在 full-intelligence 时为真）。
+ */
 export const NEWS_SENTIMENT_SOURCE_IDS = [
   'sec-rss',
   'coindesk-rss',
   'binance-announcements',
-  'okx-latest-announcements'
+  // 币安广场新闻流（Binance News）：2026-11-28 用户拍板接进舆情，逐条判定。
+  'binance-square-news',
+  'okx-latest-announcements',
+  'federal-reserve-rss',
+  'cftc-rss'
 ] as const
 
-/** 正文可抓的四个源；Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）。 */
-export const NEWS_SENTIMENT_BODY_SOURCE_IDS = ['sec-rss', 'coindesk-rss', 'binance-announcements', 'okx-latest-announcements'] as const
+/**
+ * 正文可抓的源：全部六个舆情源。Binance 公告页有 WAF，正文改走公开 CMS detail API（§21.1 D7）；
+ * Fed 与 CFTC 的新闻稿页是普通 HTML（2026-11-26 实测分别 1728 / 1076 字符可读正文），
+ * 抓不到正文时判定退回「标题 + 摘要」，界面照实说「仅依据标题与摘要判断」。
+ */
+export const NEWS_SENTIMENT_BODY_SOURCE_IDS = [
+  'sec-rss',
+  'coindesk-rss',
+  'binance-announcements',
+  // 广场正文走 detail 口（bodyTextOnly）；短讯常 150~200 字，够不到门槛就退回标题+摘要并标「正文有限」。
+  'binance-square-news',
+  'okx-latest-announcements',
+  'federal-reserve-rss',
+  'cftc-rss'
+] as const
 
 /** OKX 只对这三类公告打分（采集与时间线不变）。 */
 export const OKX_SENTIMENT_ANN_TYPES = [
@@ -206,6 +233,11 @@ export type NewsSentimentSourceReadiness = Readonly<{
   neverRanCount: number
   failedSourceIds: string[]
   neverRanSourceIds: string[]
+  /**
+   * 当前开着的舆情源（含今天一条都没采到的）。抽屉的来源筛选项要能列出它们——只靠「窗口里有判定行」
+   * 的话，一天只出几篇的源（Fed、CFTC）在安静的时段会从下拉里消失，读者没法选中它看空态。
+   */
+  enabledSourceIds?: string[]
   lastSuccessAt?: string
   /**
    * 已启用源里最慢的那个采集周期（毫秒），来自 `resolveRuntimeConfig` 的 `pollingIntervalSec`，

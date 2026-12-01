@@ -116,7 +116,28 @@ mi: miText['zh-CN'],
             empty: '向市场解读员提问，或选择下方时间轴中的分析。', input: '输入问题', placeholder: '想了解哪些市场变化？', followUpPlaceholder: '针对选中的分析继续提问…',
             send: '发送', sending: '分析中', resize: '调整日历与舆情高度', failed: '发送未完成，请检查会话记录和模型配置后再试。', modelRequired: '请在通用 Agent 设置中为数字货币市场解读员选择可用模型。',
             roles: { user: '你', assistant: '市场解读员', system: '系统' }, messageStates: { pending: '处理中', error: '运行失败', paused: '已暂停' },
-            closeDetail: '关闭详情', detailUnavailable: '该节点的分析详情暂不可用。', readTrace: '最近一次读取', conclusionBlocks: { change: '本次变化', 'causal-chain': '因果链', condition: '判断前提', macro: '宏观侧', evidence: '证据强弱', 'data-gap': '数据缺口' }, changeFacts: '发生变化的字段', changeStructural: '结构性变化', changeDomainAdded: '新增缺失域', changeDomainRemoved: '恢复缺失域', changeCaveatAdded: '新增数据限制', changeCaveatRemoved: '解除数据限制', changeEvidenceAdded: '新增证据', changeEvidenceRemoved: '移除证据', changeObservationsAdded: '新增观测', changeObservationsRemoved: '退出窗口',
+            closeDetail: '关闭详情', detailUnavailable: '该节点的分析详情暂不可用。', readTrace: '最近一次读取', conclusionBlocks: { change: '本次变化', 'causal-chain': '因果链', condition: '判断前提', macro: '宏观侧', evidence: '证据强弱', 'data-gap': '数据缺口' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
+              label: '触发来源：', separator: ' · ', unknown: '来源未知',
+              category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
+              detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
+              , review: { label: '本次为复盘', firstPrefix: '首份' },
+              /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
+              ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：',
+              basisMissing: '这次没记录触发依据',
+              thresholdOver: '超过 {threshold} 阈值',
+              rule: {
+                'etf-flow-anomaly': 'ETF 净流异常', 'funding-sign-flip': '费率符号反转', 'macro-surprise': '日历发布偏离',
+                'oi-liquidation-proxy': '持仓骤降（强平嫌疑）', 'oi-short-liquidation-proxy': '空头强平嫌疑',
+                'stablecoin-daily-jump': '稳定币单日跳变', 'stablecoin-direction-flip': '稳定币流向翻转',
+                'stablecoin-flow-7d': '稳定币 7 日净流', 'strong-story': '强新闻', 'release-initial': '发布首份解读',
+                'release-review': '发布复盘', 'move': '15 分钟急动', 'breakout': '区间突破', 'flip': '方向翻面'
+              },
+              value: {
+                observedPct: '15 分钟变化', thresholdPct: '阈值', observedRelativeFraction: '相对偏离', thresholdRelativeFraction: '阈值',
+                ratePct: '本次费率', previousRatePct: '上次费率', strongDropPct: '持仓跌幅', priceChangePct: '价格变化',
+                strength: '情绪强度', dueOffsetMinutes: '发布后分钟'
+              }
+            }, changeFacts: '发生变化的字段', changeStructural: '结构性变化', changeDomainAdded: '新增缺失域', changeDomainRemoved: '恢复缺失域', changeCaveatAdded: '新增数据限制', changeCaveatRemoved: '解除数据限制', changeEvidenceAdded: '新增证据', changeEvidenceRemoved: '移除证据', changeObservationsAdded: '新增观测', changeObservationsRemoved: '退出窗口',
             changeSummary: '本次数据变化', noChange: '本次无新变化（与上一次读取一致）。', latestConclusion: '最新 AI 结论', latestConclusionHint: '点击下方时间轴节点可在左侧查看该节点的完整结论，不影响当前绑定。', latestConclusionEmpty: '暂无已发布的 AI 结论。可在下方时间轴生成首次分析。', latestConclusionAttemptFailed: '最近一次解析失败', latestConclusionLoading: '正在读取最新 AI 结论…', latestConclusionUnavailable: '最新结论详情暂不可用，请稍后重试。', openDetail: '查看完整结论',
             conclusionDirection: { label: '方向', bullish: '偏多', bearish: '偏空', range: '震荡', undecided: '暂不判断', mixed: '信号冲突' },
             directions: { title: '操作方向建议', horizons: { short: '短期（0-24 小时）', medium: '中期（1-7 天）', long: '长期（1-4 周）' }, unknownHorizon: '其他周期', confidence: { label: '置信度', low: '低', medium: '中', high: '高' } },
@@ -147,8 +168,15 @@ mi: miText['zh-CN'],
                 'policy-implied-probability-change-24h': '概率 24 小时变化', 'policy-target-range': '政策目标区间',
                 'policy-sep-median-current-year': 'SEP 本年中位', 'policy-sep-median-path': 'SEP 中位路径',
                 'policy-last-decision-vote': '上次决议票型',
+                // 期权偏斜（2026-11-28 进快照）：与指数口径不同，两个读数各一条事实。
+                'option-skew-risk-reversal-points': 'BTC 期权偏斜（25Δ／30 天，波动点）', 'option-skew-change-5d-points': 'BTC 期权偏斜 5 日变化（波动点）',
+                'option-skew-coverage-days': 'BTC 期权偏斜覆盖天数',
                 'event-name': '事件', 'lifecycle-state': '生命周期', 'scheduled-date': '计划日期', 'scheduled-at': '计划时间',
-                'official-release-date': '官方发布日期', actual: '实际值', previous: '前值', consensus: '市场预期', surprise: '预期差（实际−预期）', 'event-excerpt': '事件摘要', 'news-sentiment': '新闻舆情'
+                'official-release-date': '官方发布日期', actual: '实际值', previous: '前值', consensus: '市场预期', surprise: '预期差（实际−预期）',
+                // 读者自己录入的数（词表与 analysisModelVocabulary 逐字一致，改一处就要改两处）：
+                'reader-entered-actual': '公布值（读者自己录入）',
+                'reader-entered-consensus': '市场预期（读者自己录入）',
+                'reader-entered-surprise': '预期差（读者自己录入的数值算出）', 'event-excerpt': '事件摘要', 'news-sentiment': '新闻舆情'
               },
               subject: {
                 stablecoins: '稳定币', BTC: 'BTC', ETH: 'ETH', market: '市场', all: '全部', 'btc-vs-eth': 'BTC 相对 ETH',
@@ -171,8 +199,11 @@ mi: miText['zh-CN'],
                 'max-items-truncated': '证据条数已截断', 'source-health-unavailable': '来源健康度不可用', 'query-unavailable': '查询不可用',
                 'query-empty': '查询结果为空', 'evidence-unavailable': '证据不可用', 'not-comparable': '与其他数据不可比',
                 'news-sentiment-unavailable': '新闻舆情不可用',
+                'option-skew-unavailable': '期权偏斜读数不可用',
+                'option-skew-coverage-short': '期权偏斜历史不足 30 天',
                 'macro-calendar-unavailable': '经济日历不可用', 'macro-calendar-empty': '经济日历为空',
                 'macro-calendar-consensus-unavailable': '缺少市场预期值', 'macro-calendar-query-not-wired': '经济日历未接线',
+                'reader-entered-value': '读者自己录入的数值',
                 'tier1-absent-in-month': '本月没有一级指标发布',
                 'observed-unverified': '来源身份未验证', 'provider-title-is-display-name': '事件名取自提供方标题',
                 'provider-surprise-not-comparable': '预期差不可计算', 'provider-observation-identity-missing': '日历观测缺少稳定身份',
@@ -195,7 +226,7 @@ mi: miText['zh-CN'],
             }
           },
           calendarCard: {
-            title: '接下来要看的', todaySection: '最近已公布（有变化）', upcomingSection: '待发布',
+            title: '接下来要看的', todaySection: '最近已公布', emptyLatest: '最新一天没有已公布的一级/二级指标',
             /* 与 `market.unknownCountry` 是同一个事实的两处文案；两处必须逐字相同（守卫在 `MarketCalendarCard.test.tsx`）。 */
             unknownCountry: '未知国家',
             empty: '未来 7 天无高重要性事件', unavailable: '日历数据暂不可用', refresh: '刷新',
@@ -218,13 +249,31 @@ mi: miText['zh-CN'],
           },
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
-            failureReasons: { 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '分析输出与冻结证据不一致，已拒绝发布，请重试；若持续失败请检查情报来源。', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '分析输出与冻结证据不一致，已拒绝发布。看这条运行的会话能知道是哪个引用对不上。', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
+            /**
+             * 失败详情（用户 2026-11-30）：具名原因、打开会话、模型原始输出。
+             * 原因按 `failure_detail_code` 分档说；「没记录」与「没原因」是两句话。
+             */
+            failure: {
+              title: '这次为什么失败',
+              sections: { conclusion: '结论', knownFacts: '事实引用', transmissionHypotheses: '传导假设', marketReaction: '行情反应', supportingEvidence: '支持证据', counterEvidence: '反向证据', scenarios: '情景', directions: '操作方向', nextCatalysts: '后续催化剂', dataCaveats: '数据限制', evidenceRefs: '证据清单', divergences: '背离立场' },
+              shapeSection: '模型把「{section}」这一块的字段写错了。这一块要求这些键：{keys}。',
+              shapeSectionNoKeys: '模型把「{section}」这一块写错了。',
+              shapeTopLevel: '模型输出的顶层字段不对：{details}。',
+              missing: '缺 {keys}',
+              extra: '多了 {keys}',
+              code: '失败原因：{code}',
+              notRecorded: '这次没有记录失败原因（旧版本运行）',
+              details: { 'analysis-macro-release-missing-field': '这条分析没把这场发布讲全：要么正文没有引用这场发布，要么实际值/预期/前值三条读数没都进到结论里，已拒绝发布。', 'analysis-sentiment-without-news-fact': '这条解读只引了行情读数，没有引用触发它的那条新闻，已拒绝发布。至少要有一条说明那条新闻与这次判断的关系。', 'trigger-ledger-unreadable': '这次运行对应的触发记录读不到，属于我们这边的读取失败，不是模型写错。请重试。', 'analysis-market-state-without-trigger-leg': '这条分析没引用触发它的那条腿的读数（纳指 / BTC / ETH / 美元 / 黄金之一），已拒绝发布。三条周期建议里至少有一条要说明这条腿当时怎么走。', 'analysis-direction-not-allowed': '三周期操作方向里出现了「暂不判断」或「信号冲突」，已拒绝发布。三个周期都必须给出可执行方向（偏多 / 偏空 / 震荡）。', 'http-429': '模型服务限流（429），这次没跑完。', 'http-4xx': '模型服务拒绝了这次请求（4xx）。', 'http-5xx': '模型服务返回了服务端错误（5xx）。', 'connect-failed': '连不上模型服务（连接被拒绝或中断）。', 'gateway-timeout': '模型调用超时，预算用完还没返回。', 'upstream-aborted': '这次调用被上游按预算切断了（约 55 秒以上）。', 'network-not-ready': '启动时网络还没就绪，这次请求没发出去。', 'model-not-selected': '这次没解析出要用的模型，请求没发出去。', 'provider-other': '模型服务返回错误，原因无法再细分。', 'runtime-stopped': '应用在这次分析中途退出，运行被中断。', 'run-stalled': '这次运行卡住超时，被判定为失败。', 'restart-expired': '重启后这次分析已过期，没有再补跑。', 'news-trigger-retired': '触发它的那条新闻已被取代，这次分析作废。' },
+              sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
+              rawOutput: { title: '模型原始输出', loading: '正在读取…', empty: '这次没有留下模型输出', absent: '这次调用没有留下输出', corrupt: '这段输出读不出来（归档损坏）', withheld: '这段输出被扣下了（可能含凭据）', truncated: '只显示前 {count} 个字符', redacted: '原文里有凭据，已替换成 [REDACTED]', call: '第 {n} 次调用', unreadable: '这次运行的输出读不到', retry: '重试' }
+            },
             /**
              * 牌子上的「分析到哪一步」。状态只有六句，`skipped` / `failed` / `stopped` 各自再带原因：
              * 前两个的原因来自两张不同的码表（账本的 signal-* / 运行的 analysis-*），第三个是中性
              * 停下的三句。码本身不上屏，查不到才落「原因没记录」。
              */
-            triggerStatus: { label: '最近一次判定', since: '起', slotOpen: '开盘 ', slotDelayed: '延迟补跑', reasons: { 'calendar-unavailable': '日历读不到，先分析一次（本次不含日历事实）', 'significance-confirmed': '数据变化显著，已开始分析', 'significance-below-threshold': '数据无显著变化，本次未分析', 'provider-surprise-confirmed': 'provider 日历的发布显著偏离市场预期（非官方值），已开始分析', 'semantic-no-op': '数据与上次相同，本次未分析', 'interval-active': '距上次分析不足 30 分钟，已合并', 'same-release-coalesced': '同一次发布的其它指标已经分析过，这次不再重复', 'same-release-abandoned': '同一次发布的分析没成，补位次数已经用完，这条不再单独分析', 'hour-budget-exhausted': '本小时分析次数已达上限', 'day-budget-exhausted': '今天分析次数已达上限', 'global-day-budget-exhausted': '今天各类自动分析的总次数已达上限', 'schedule-reserve-exhausted': '今日盘口分析额度已用尽', 'session-slot-asia': '亚洲盘开盘分析（08:00）', 'session-slot-europe': '欧洲盘开盘分析（16:00）', 'session-slot-us': '美洲盘开盘分析（24:00）', 'invalid-significance-input': '判定输入异常，本次未分析', 'manual-request': '你在界面上手动触发', 'severity-confirmed': '已触发一次市场层面的分析', 'medium-score-confirmed': '这条情报达到中等级别门槛，已开始分析', 'market-reaction-confirmed': '已确认出现可比行情反应，已开始复盘', 'restart-initial-compensated': '进程重启后补跑缺失的首次分析', 'restart-review-compensated': '进程重启后补跑缺失的复盘', 'signal-high-triggered': '规则触发，已开始分析', 'signal-medium-triggered': '规则触发，已开始分析', 'signal-cooldown-active': '同一规则刚分析过，这次不重复', 'signal-low-marker-only': '这类情况只在看板标注，不单独分析', 'signal-calendar-owned': '宏观日历已经在处理，不重复分析', 'signal-freeze-unavailable': '分析没排上队，这次没有执行' } },
+            triggerStatus: { label: '最近一次判定', since: '起', slotOpen: '开盘 ', slotDelayed: '延迟补跑', slotOnTime: '准时开跑', slotLateBy: '这次晚 {minutes} 分 {seconds} 秒开跑', slotLateByMinutes: '这次晚 {minutes} 分开跑', reasons: { 'calendar-unavailable': '日历读不到，先分析一次（本次不含日历事实）', 'significance-confirmed': '数据变化显著，已开始分析', 'significance-below-threshold': '数据无显著变化，本次未分析', 'provider-surprise-confirmed': 'provider 日历的发布显著偏离市场预期（非官方值），已开始分析', 'interval-active': '距上次分析不足 30 分钟，已合并', 'hour-budget-exhausted': '本小时分析次数已达上限', 'day-budget-exhausted': '今天分析次数已达上限', 'module-day-budget-exhausted': '这个模块今天的自动分析次数已用完', 'global-day-budget-exhausted': '今天各类自动分析的总次数已达上限', 'schedule-reserve-exhausted': '今日盘口分析额度已用尽', 'session-slot-asia': '亚洲盘开盘（08:00）', 'session-slot-europe': '欧洲盘开盘（16:00）', 'session-slot-us': '美洲盘开盘（00:00）', 'invalid-significance-input': '判定输入异常，本次未分析', 'manual-request': '你在界面上手动触发', 'signal-high-triggered': '规则触发，已开始分析', 'signal-medium-triggered': '规则触发，已开始分析', 'market-state-sharp-move': '市场急动，已开始分析', 'market-state-range-break': '价格突破近三日区间，已开始分析', 'market-state-reading-flip': '几条线的走势换成了另一种组合，已开始分析', 'market-state-no-match': '几条线的走势凑不成任何已知组合，已开始分析', 'signal-freeze-unavailable': '分析没排上队，这次没有执行', 'signal-freeze-job-failed': '分析排上了队，但开始那一刻失败了，这次没有跑成', 'signal-window-not-consecutive': '最近三个交易日不连续，这条没分析', 'signal-baseline-insufficient': '常态基线不足 20 个交易日，这条没分析', 'signal-below-baseline': '已判，三日累计未达常态的 2.5 倍', 'sentiment-story-strong': '这条新闻判到中档以上，已开始分析', 'sentiment-rules-engine': '关键词命中的判断，不触发自动分析', 'sentiment-below-strength': '重要性不到中档，不触发自动分析', 'sentiment-no-story-key': '这条新闻挑不出实体，无法归并，不单独分析', 'sentiment-stale': '发布超过 24 小时，不再触发', 'sentiment-before-enabled': '早于自动分析启用的时刻，不补跑', 'sentiment-invalid-time': '发布时间读不出来，本次未分析', 'sentiment-no-judgment': '这条新闻的判定暂时读不到，本次未分析' } },
             loadMore: '加载更多', selectEntry: '选择一个时间轴节点查看详情。',
             // 时间轴跨事件组：同一屏出现多个事件时，每行标出它属于哪条事件、在说什么，
             // 否则相隔几十秒的两条结论（一条消息面、一条宏观）看起来像重复发布。
@@ -237,8 +286,8 @@ mi: miText['zh-CN'],
             refusalModelUnconfigured: '没有可用的默认助手模型，请先在设置里选择分析模型。', refusalModelUnavailable: '所选模型当前不可用，请换一个模型。',
             refusalFailed: '保存失败，请重试。', saving: '保存中…', save: '保存', cancel: '取消',
             entry: '消息分析 / 时间轴', description: '查看已发布的分析摘要、预测与证据覆盖',
-            workspaceLabel: '— MARKET ANALYSIS', title: 'AI 情报分析', back: '返回 Agent', loading: '正在加载消息分析…', unavailable: '分析详情暂不可用。', empty: '暂无已发布的消息分析。', requestInitialAnalysis: '生成首次分析', refreshAnalysis: '立即分析', initialAnalysisQueued: '首次分析已入队，完成后会自动更新。', initialAnalysisUnavailable: '当前没有符合条件的已发布情报可分析。', initialAnalysisFailed: '首次分析任务启动失败，请刷新后重试。', analysisRefreshAlreadyAvailable: '已有最新分析，无需重新分析。', analysisStillRunning: '分析仍在运行：已停止等待，完成后会自动出现在列表里。', analysisRefreshFailed: '重新分析请求未成功，请稍后重试。', analysisServiceNotReady: '分析服务正在启动，请稍后重试。', analysisProviderNotReady: '还没有可用的模型，请到设置里选择模型后再试。', analysisInsufficientEvidence: '这条内容的原始记录已不在保留期，无法基于它分析；请用最新一条重新分析。', timeline: '分析时间轴', tabSuccess: '成功', tabFailed: '失败', tabsAria: '分析记录', detail: '分析详情', dismissError: '关闭提示',
-            eventGroup: '事件组', analysisRun: '分析运行', summaryVersion: '摘要版本', evidenceCount: '证据数量', asOf: '分析时点', dataCutoff: '数据限制', conclusion: 'AI 结论', confirmedFacts: '已确认事实', transmission: '传导判断', marketReaction: '市场反应', noMarketReaction: '当前没有可比行情证据，暂不判断市场方向。', supportingEvidence: '支撑证据', counterEvidence: '反向证据', catalysts: '后续关注', auditInfo: '查看审计信息', prediction: '预测', noPrediction: '该摘要暂无预测。', conditions: '条件', invalidation: '失效条件', verificationDue: '验证截止', agentUnavailable: '追问 Agent 将在下一阶段启用。', conclusionLanguageNote: '这条结论生成时是{language}，切换界面语言不会重新生成。', conclusionLanguageLabel: '语言说明', regenerateConclusion: '重新生成',
+            workspaceLabel: '— MARKET ANALYSIS', title: 'AI 情报分析', back: '返回 Agent', loading: '正在加载消息分析…', unavailable: '分析详情暂不可用。', empty: '暂无已发布的消息分析。', noFailedRuns: '近期没有失败的解析。', requestInitialAnalysis: '生成首次分析', refreshAnalysis: '立即分析', initialAnalysisQueued: '首次分析已入队，完成后会自动更新。', initialAnalysisUnavailable: '当前没有符合条件的已发布情报可分析。', initialAnalysisFailed: '首次分析任务启动失败，请刷新后重试。', analysisRefreshAlreadyAvailable: '已有最新分析，无需重新分析。', analysisStillRunning: '分析仍在运行：已停止等待，完成后会自动出现在列表里。', analysisRefreshFailed: '重新分析请求未成功，请稍后重试。', analysisRefreshStale: '这次刷新没读出来，下面是上一次的读数。', analysisPreparing: '正在准备数据，这次不用再点：冻结还在跑，完成或失败都会自己出现在列表里。', analysisInternalFailure: '这次分析没能开始：内部校验没通过，重试通常没用；原始原因已记进日志。', analysisServiceNotReady: '分析服务正在启动，请稍后重试。', analysisProviderNotReady: '还没有可用的模型，请到设置里选择模型后再试。', analysisInsufficientEvidence: '这条内容的原始记录已不在保留期，无法基于它分析；请用最新一条重新分析。', timeline: '分析时间轴', tabSuccess: '成功', tabFailed: '失败', tabsAria: '分析记录', detail: '分析详情', dismissError: '关闭提示',
+            eventGroup: '事件组', analysisRun: '分析运行', summaryVersion: '摘要版本', evidenceCount: '证据数量', asOf: '分析时点', dataCutoff: '数据限制', conclusion: 'AI 结论', confirmedFacts: '已确认事实', transmission: '传导判断', marketReaction: '市场反应', noMarketReaction: '当前没有可比行情证据，暂不判断市场方向。', supportingEvidence: '支撑证据', counterEvidence: '反向证据', catalysts: '后续关注', auditInfo: '查看审计信息', prediction: '预测', noPrediction: '该摘要暂无预测。', conditions: '条件', invalidation: '失效条件', verificationDue: '验证截止', agentUnavailable: '追问 Agent 将在下一阶段启用。', conclusionLanguageNote: '这条结论生成时是{language}，切换界面语言不会重新生成。', conclusionLanguageLabel: '语言说明', regenerateConclusion: '重新生成', regenerateConclusionRunning: '正在重新生成…', regenerateConclusionPublished: '已生成新的一条结论；旧的那条保留，仍可回看。',
             status: { published: '已发布', stale: '已过期', superseded: '已替代', running: '正在解析', failed: '解析失败', pending: '待验证', confirmed: '已确认', 'partially-confirmed': '部分确认', invalidated: '已失效', expired: '已到期', 'insufficient-data': '数据不足' }
           },
           newsSentiment: {
@@ -252,20 +301,50 @@ mi: miText['zh-CN'],
             retry: '重试',
             refresh: '刷新',
             labels: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
-            engine: { model: '模型', rules: '规则' },
+            // 规则判断的四个词只在这里一份：列表角标、详情判据、可访问名都用它，不另造第二个同义词。
+            // 「不会推送手机」只指手机（`sentiment.alert`）；桌面 `news.item-arrived` 不认 engine，
+            // 规则判定仍可能弹桌面，所以整句里不许省掉「手机」。
+            engine: {
+              model: '模型',
+              basis: '判据',
+              rulesBadge: '规则判断',
+              rulesBadgeAria: '规则判断，不会推送手机',
+              rulesFallbackNote: '不会推送手机'
+            },
             neutralFilter: { label: '中性', all: '带中性', exclude: '不带中性' },
             // 仅用于「整行即动作」那两处的可访问名（`aria-label`），不显示在界面上。
             openItem: '打开这条舆情：{title}',
+            // 整行是一个按钮，`aria-label` 会覆盖行内文字：这句「为什么没自动分析」要进可访问名，
+            // 否则对读屏读者它等于不存在（界面设计 2026-11-27 签字要求）。
+            openItemWithAnalysis: '打开这条舆情：{title}（{analysis}）',
+            // 规则判定的行：角标在标题行（窄档也不丢），这句话只有可访问名能完整说出来。
+            openItemWithRules: '打开这条舆情：{title}（规则判断，不会推送手机）',
             // 与「数据已过期 · 最后更新 {time}」同一个字段（latestKnownItemAt）、同一个格式化器，
             // 两处永远指向同一时刻。
             updatedAt: '更新于 {time}',
+            // 舆情卡上「这条为什么没自动分析」那一行（用户 2026-11-27 定：被拒的新闻时间轴上没有
+            // 那一行，解释只能落在卡片上）。原因码是模块闸自己的 `sentiment-*`，码不上屏。
+            autoAnalysis: {
+              label: '未触发',
+              separator: '：',
+              reasonUnknown: '原因没记录',
+              reasons: {
+                'sentiment-rules-engine': '这条是规则判的，强度不可比',
+                'sentiment-below-strength': '重要性不到中档',
+                'sentiment-no-story-key': '挑不出实体，无法归并',
+                'sentiment-stale': '发布已超过 24 小时',
+                'sentiment-before-enabled': '早于自动分析启用的时刻',
+                'sentiment-invalid-time': '时间读不出来，不判断',
+                'sentiment-no-judgment': '这条新闻的判定暂时读不到'
+              }
+            },
             settings: '舆情设置',
             drawer: {
               title: '舆情',
               filters: { direction: '方向', source: '来源', scope: '对象', all: '不限' },
               scope: { market: '全市场', BTC: 'BTC', ETH: 'ETH' },
               columns: { time: '时间', title: '标题', polarity: '方向', source: '来源', symbols: '标的' },
-              detail: { evidence: '证据引文', translated: '译文', strength: '强度', confidence: '置信', strengthLevels: { weak: '低', medium: '中', strong: '高' }, body: '正文摘录', noBody: '仅依据标题与摘要判断', translatingBody: '正在翻译正文…', translationFailed: '正文翻译失败，先显示原文。', translateBody: '翻译正文', engine: '引擎', prompt: '提示词', original: '原文', openOriginal: '原文链接' },
+              detail: { evidence: '证据引文', translated: '译文', strength: '强度', confidence: '置信', strengthLevels: { weak: '低', medium: '中', strong: '高' }, body: '正文摘录', noBody: '仅依据标题与摘要判断', translatingBody: '正在翻译正文…', translationFailed: '正文翻译失败，先显示原文。', translateBody: '翻译正文', prompt: '提示词', original: '原文', openOriginal: '原文链接' },
               emptyFiltered: '当前筛选没有结果。',
               moreActions: '更多操作',
               translationStatus: { waiting: '等待翻译', queue: '正在翻译 {done}/{total}', translating: '翻译中', translated: '已翻译', failed: '翻译失败', contextMenu: '右键更多操作', translateOne: '翻译此条', retranslateOne: '重新翻译' },
@@ -309,7 +388,7 @@ mi: miText['zh-CN'],
               failed: '保存失败'
             }
           },
-          analysisDrawer: { title: '分析时间轴', open: '分析时间轴', close: '关闭' },
+          analysisDrawer: { title: '分析时间轴', open: '分析时间轴', failureList: '失败明细', close: '关闭' },
           dashboard: {
             signalAnalysis: {
               label: '分析到哪一步',
@@ -326,6 +405,11 @@ mi: miText['zh-CN'],
                 'run-superseded': '这次已被更新的一次取代，不用等',
                 'run-unrecognized': '这次运行的状态读不出来',
                 'run-expired': '这次分析跑过，但已经超过保存期，看不到结果'
+              },
+              /** 牌子常量（不写账本的那些）自己的表：它们不在时间轴闭集里，账本原因表里也没有它们。 */
+              boardReasons: {
+                'signal-low-marker-only': '这类情况只在看板标注，不单独分析', 'signal-window-not-consecutive': '最近三个交易日不连续，这条没分析', 'signal-baseline-insufficient': '常态基线不足 20 个交易日，这条没分析', 'signal-below-baseline': '已判，三日累计未达常态的 2.5 倍',
+                'signal-readiness-unavailable': '这一拍没读到数据，所以还判不了'
               },
               reasonUnknown: '原因没记录',
               separator: '：'
@@ -465,6 +549,11 @@ mi: miText['zh-CN'],
                 '3m': '3M', '2y': '2Y', '5y': '5Y', '10y': '10Y', '30y': '30Y',
                 '10y2y': '10Y−2Y', '10y3m': '10Y−3M', real: '10Y 实际利率', breakeven: '10Y 通胀补偿'
               },
+              /* 行名点一下在系统浏览器打开行情页。`{tenor}` 是可见行名，`{venue}` 是链接表里那条的站点名
+                 （站点名不在这张文案里拼）。 */
+              rowLinkAria: '{tenor} · 在 {venue} 查看行情',
+              /* 站点两种语言都写原名：中文界面里 CNBC / FRED 就是这两个名字，翻成中文反而认不出。 */
+              venue: { cnbc: 'CNBC', fred: 'FRED' },
               notConnected: '未接入',
               unreadableOne: '暂时读不到',
               dash: '—',
@@ -478,21 +567,12 @@ mi: miText['zh-CN'],
               periodAria: '曲线窗口',
               refresh: '刷新',
               loading: '正在读取国债日频收益率…',
-              footLag: 'FRED 日收盘，可能滞后 1–2 个交易日',
-              footSource: '来源 FRED',
               ariaLevel: '国债收益率日频折线图：横轴交易日，纵轴收益率百分比',
               ariaNormalized: '国债收益率起点归一日频折线图：横轴交易日，纵轴相对窗口起点的基点变化',
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
-                basisPoints: '{value}bp',
-                separator: ' · ',
-                asOf: '截至 {date}',
-                footObserved: '观测日 {date}',
-                footRange: '观测日 {from} 至 {to}',
-                footZone: '时区 {zone}',
-                footBase: '曲线归一自 {date}',
-                footBasePerLine: '各线自首个观测日归一'
+                basisPoints: '{value}bp'
               }
             },
             crossAsset: {
@@ -510,6 +590,13 @@ mi: miText['zh-CN'],
               // 官方与 provider 同分钟、未能确认是同一条发布时的线上说明（设计 145 §8 B 的留痕）。
               eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留',
               eventsCollapsed: '已折叠 {count} 条事件',
+              /* 相对强弱换人（A 档：只标图 + 通知）：图例末尾那一项、图下那句、ⓘ 里的列表用的是同一份记录。 */
+              crossingLegend: '相对强弱换人',
+              crossingLatest: '最近一次：{crossing}',
+              crossingName: '{current} 超过 {previous} · {clock}',
+              // 期权到期的竖线名（用户 2026-11-27：到期也算重要事件，图上要看得到）。与 R46 那张到期卡的
+              // 月档标题同一个名字，用例对账——两处措辞分叉就是同一件事两个名字。
+              optionsExpiryLine: 'BTC/ETH 期权月度到期',
               readingMarket: 'BTC↔ETH 高相关 = 同涨同跌；真正有信息量的是它们与 QQQ/美元的相关性——那才说明驱动来自哪里。',
               readingEvent: '同一时刻横向对比 —— 美元涨、黄金跌、BTC 跟跌 = 贴现率驱动；黄金涨、BTC 跌 = BTC 在当风险资产交易。',
               // The row is named after the instrument that actually answers it, so a price and its name
@@ -569,15 +656,10 @@ mi: miText['zh-CN'],
                 // 判读句与"不像"：剧本名与腿名都是短名，句子里不再出现第二套标的叫法。
                 verdict: '像：{scenario} · {story}',
                 refuted: '不像 {scenario}（{leg}{direction}）',
-                // 没有剧本匹配时：说清**最接近**的那个剧本，以及是哪条腿没走成——只点名字读起来像半句话，
-                // 甚至像自相矛盾（「看不出是哪一种」+「不像 X」）。
-                nearestMiss: '最接近的是 {scenario}，但 {leg}没走成',
                 // 缺腿时「按仅有的数据能排除什么」：每一条都是被读到的某条腿否掉的，与缺的那条无关。
                 ruledOut: '能排除 {scenario}（{leg}没走成）',
-                // 认不出组合时的兜底描述：不是"我不知道"，而是把四条腿说成人话，读者能拿上表逐格核对。
-                noDriverNone: '几条线都在自己的平常波动里，看不出有谁在推',
-                noDriverOne: '只有 {direction}，其余几条都在自己的平常波动里',
-                noDriverSeveral: '有几条线各自在走（{detail}），但没有组成任何一个剧本',
+                /* 没有剧本匹配时**整块不画**（用户 2026-11-26），所以这里既没有「看不出是哪一种」那句，
+                   也没有兜底描述与「最接近的是 X 但 Y 没走成」——它们在界面上已经没有位置，留着就是死键。 */
                 // 腿的方向说法自带数值，这样"没变化"不必硬塞一个数进去。
                 directions: { up: '涨了 {value}', down: '跌了 {value}', flat: '没变化' },
                 legs: { dxy: '美元', gold: '黄金', index: '纳指', btc: 'BTC' },
@@ -589,8 +671,7 @@ mi: miText['zh-CN'],
                   // 缺腿时不再整条停住：说清缺哪条、判不出是哪一种，能排除的另起一行列出来（用户 2026-11-24）。
                   // 「档」在本产品里专指重要性（高/中/低/未分级），剧本是「哪一种」，别混用。
                   'legs-missing': '{leg}这个窗口没有数据，判不出是哪一种',
-                  stale: '{leg}的数据已停止更新，判不出是哪一种',
-                  'no-match': '看不出是哪一种：几条线没走出能被认出的组合'
+                  stale: '{leg}的数据已停止更新，判不出是哪一种'
                 },
                 notices: {
                   'index-proxy': '纳指取的是代币化代理', 'dxy-synthetic': '美元为合成指数', 'gold-synthetic': '黄金为合成报价'
@@ -598,6 +679,10 @@ mi: miText['zh-CN'],
               },
               /* 行名旁那颗 ⓘ 的可访问名：这一行的说明句只在它的浮层里。 */
               rowHint: '{name}：这一行的说明',
+              /* 行名是页面链接时（美元 → DXY 页、黄金 → XAUUSD 页）的读屏名：可见文字只有行名，
+                 读屏要听得出**去哪**。`{site}` 来自行来源表，不在这张文案里拼站点名；站点未必是
+                 官方发布方，所以这里只说「查看」，不写「官方」。 */
+              rowSourceLinkAria: '在 {site} 查看{name}',
               btcIndex: 'BTC − 纳斯达克 100 · 1h', ethBtc: 'ETH − BTC · 1h', pp: 'pp', unit: 'USDT', samples: '样本', coverage: '历史覆盖',
               states: { disabled: '未启用', connecting: '连接中', live: '实时', stale: '延迟', limited: '资源受限', unavailable: '不可用', missing: '无数据' },
               liveStateLabels: { disabled: '未启用', connecting: '连接中', live: '实时', stale: '延迟', unavailable: '实时不可用' },
@@ -690,6 +775,7 @@ mi: miText['zh-CN'],
                 empty: '暂无已采集的期权偏斜读数。',
                 accumulating: '还在攒：已有 {collected} 个读数，还差 {remaining} 个。',
                 infoLabel: '关于期权偏斜',
+                openSourceAria: '打开 {name} 在 Deribit 的期权页面',
                 info: {
                   definition: '30 天 25Δ 风险反转：25Δ 看跌 IV − 25Δ 看涨 IV',
                   relative: '隐含波动率的绝对值没有意义，要和它自己的历史比；线往上只说明比过去贵。',
@@ -704,10 +790,7 @@ mi: miText['zh-CN'],
                   window: '近 5 天',
                   steeper: '走阔',
                   flatter: '收窄',
-                  flat: '基本没动',
-                  insufficient: '偏斜还不够 5 天，不判方向。',
-                  stale: '偏斜数据停在 {time}。',
-                  discontinuous: '偏斜数据不连续，不判方向。'
+                  flat: '基本没动'
                 }
               },
               history: { remaining: '从 {date} 开始记录 · 还差 {n} 个读数' },
@@ -720,45 +803,9 @@ mi: miText['zh-CN'],
               stale: { pill: '偏旧', stopsAt: '数据停在 {date}' },
               action: { refresh: '刷新', enable: '去启用', viewSource: '查看来源' },
               verdict: {
-                asOfSuffix: '（截至 {date}）',
-                fear: {
-                  steeper: '情绪在恐惧档，防跌保费在走阔。',
-                  flatter: '情绪在恐惧档，防跌保费在收窄。',
-                  flat: '情绪在恐惧档，防跌保费基本没动。',
-                  skewMissing: '情绪在恐惧档，偏斜这半没有可用的方向。',
-                  skewUnknown: {
-                    insufficient: '情绪在恐惧档；偏斜还不够 5 天，暂不判方向。',
-                    stale: '情绪在恐惧档；偏斜数据停在 {date}，暂不判方向。',
-                    discontinuous: '情绪在恐惧档；偏斜读数不连续，暂不判方向。'
-                  }
-                },
-                greed: {
-                  steeper: '情绪在贪婪档，防跌保费在走阔。',
-                  flatter: '情绪在贪婪档，防跌保费在收窄。',
-                  flat: '情绪在贪婪档，防跌保费基本没动。',
-                  skewMissing: '情绪在贪婪档，偏斜这半没有可用的方向。',
-                  skewUnknown: {
-                    insufficient: '情绪在贪婪档；偏斜还不够 5 天，暂不判方向。',
-                    stale: '情绪在贪婪档；偏斜数据停在 {date}，暂不判方向。',
-                    discontinuous: '情绪在贪婪档；偏斜读数不连续，暂不判方向。'
-                  }
-                },
-                neutral: {
-                  steeper: '情绪在中性档，防跌保费在走阔。',
-                  flatter: '情绪在中性档，防跌保费在收窄。',
-                  flat: '情绪在中性档，防跌保费基本没动。',
-                  skewMissing: '情绪在中性档，偏斜这半没有可用的方向。',
-                  skewUnknown: {
-                    insufficient: '情绪在中性档；偏斜还不够 5 天，暂不判方向。',
-                    stale: '情绪在中性档；偏斜数据停在 {date}，暂不判方向。',
-                    discontinuous: '情绪在中性档；偏斜读数不连续，暂不判方向。'
-                  }
-                },
-                fgMissing: {
-                  steeper: '偏斜在走阔，恐惧贪婪这半没有可用的读数。',
-                  flatter: '偏斜在收窄，恐惧贪婪这半没有可用的读数。',
-                  flat: '偏斜基本没动，恐惧贪婪这半没有可用的读数。'
-                }
+                insufficient: '偏斜还不够 5 天，暂不判方向。',
+                stale: '偏斜数据停在 {date}，暂不判方向。',
+                discontinuous: '偏斜读数不连续，暂不判方向。'
               },
               degraded: {
                 fearGreed: '恐惧贪婪这半读不到，这句结论给不出组合。',
@@ -779,6 +826,10 @@ mi: miText['zh-CN'],
               staleSuffix: ' · {stale}',
               missingValue: '—',
               notional: '持仓名义额',
+              /* 外链读屏名里的那条事实：不带「· 8h」——链接指向费率页面本身，不是这次读数的窗口。 */
+              fundingFact: '资金费率',
+              /* 数值外链的读屏名：可见的那个数必须原样出现在这里（label-in-name），站点名取 `venue`。 */
+              entryAria: '{asset} · {fact} {value} · 在 {venue} 查看',
               rateLabel: '资金费率 · 8h',
               oiShort: '持仓',
               rateShort: '费率',
@@ -859,6 +910,8 @@ mi: miText['zh-CN'],
               sourceStates: { loading: '加载中', available: '持仓读到了', stale: '持仓偏旧 · 截至 {time}', partial: '持仓读到，费率历史只有一支', empty: '暂无观测值', unavailable: '持仓读不到' },
               manageSettings: '管理 Binance Futures Positioning 设置',
               assets: { btc: 'BTC', eth: 'ETH' },
+              /* 两种语言都写站点原名：读屏名里念的也是它，不译。 */
+              venue: { binance: 'Binance' },
               paymentDirections: { 'long-pays-short': '多头付费', 'short-pays-long': '空头付费', neutral: '中性' },
               // The brief's small line has ~280px; the full English wording does not fit. Same meaning,
               // same keys; the Chinese values are the full ones because there is nothing shorter to say.
@@ -974,6 +1027,8 @@ mi: miText['zh-CN'],
               longerRun: '长期',
               outcomes: { 'no-change': '维持利率', 'hike-25': '加息 25bp', 'hike-50-plus': '加息 50bp 以上', 'cut-25': '降息 25bp', 'cut-50-plus': '降息 50bp 以上' },
               basisNote: '盘口取 Polymarket 当前主档（上面写着的那一档）的买卖中间价；五档按合计归一化（合计通常略高于 1，多出的是场所抽水）。24h 是同一档前后的百分点差。这是交易者当下愿意成交的价格，不是模型预测，也不代表实际结果。',
+              /* 标题旁 ⓘ 的读屏名：这句说明搬进浮层后，按钮自己得说清展开的是什么口径。 */
+              basisInfoLabel: '盘口与口径说明',
               /* 共识来源必须能一眼看出是盘口反推，不是商业源问卷（用户 2026-11-14 定的顺序：有盘用盘口）。
                  这两句只加在卡片；日历行的「预期」那格要不要用，等产品经理定。 */
               marketExpectation: '市场预期 · Polymarket',
@@ -986,16 +1041,17 @@ mi: miText['zh-CN'],
               openSource: '原文', median: '中位', sepRange: '区间', previous: '上一季', vote: '票型', dissents: '反对票', venue: '场所', asOf: '截至', empty: '官方日历已同步会议日期；决议与盘口还没有采到。',
               unchanged: '维持',
               voteHint: '{for} 票赞成、{against} 票反对',
-              dissentNote: '反对票的姓名与主张在下方「上次决议」里列出',
               preferred: { raise: '主张加息', lower: '主张降息', maintain: '主张维持' },
               change24hPending: '盘口序列还不满 24 小时，攒够后自动显示',
               sepSteps: 'SEP 中位 {direction} 区间中点约 {steps} 次 25bp',
               sepStepsLevel: 'SEP 中位与当前区间中点一致',
+              sepStepsInfoLabel: 'SEP 中位路径说明',
               distributionTitle: '当前分布',
               rangeLower: '下限', rangeUpper: '上限',
               shortOutcomes: { 'no-change': '维持', 'hike-25': '加息 25', 'hike-50-plus': '加息 50+', 'cut-25': '降息 25', 'cut-50-plus': '降息 50+' },
               compareNow: '现在', compareDay: '上一日', compareWeek: '上一周',
               compareHint: '「—」表示该时点还没有观测（序列不满一天或一周），不是 0。',
+              compareHintInfoLabel: '当前分布说明',
               topRest: '其余 {value}',
               directions: { hike: '加息≥25bp', hold: '维持', cut: '降息≥25bp' },
               phasePreMeeting: '距决议 {days} 天',
@@ -1045,22 +1101,29 @@ mi: miText['zh-CN'],
               title: '资金面', loading: '正在加载资金面…', empty: '暂时没有可用的资金面数据。',
               /* 形状/版本不符**不给重试**：点了必然再失败，比没有按钮更坏。这句只说读者能做的动作。 */
               contractMismatch: '这块数据的格式来自另一个版本，这次读不出来。完全退出观潮后重新打开才会恢复——刷新页面不够。',
-              /* The row name is drawn as two lines; the scope keeps its own brackets (and, in
-                 English, the space before them), so the spoken name is the plain concatenation. */
-              stablecoin: '稳定币', stablecoinScope: '（USDT + USDC）', asset: '资产', totalSupply: '总供给',
-              change1d: '1D', change7d: '7D', change30d: '30D',
-              latest: '最新', windowDays: '{days} 日', coverage: '仅 {days} 天', streakColumn: '连续',
+              stablecoin: '稳定币', asset: '资产', totalSupply: '总供给',
+              totalSupplySourceNote: '总量取自 DefiLlama 公开 API（全部美元稳定币逐个相加）。官网首页那个总数是另一套汇总，两者会差几个十亿美元——不是数据错，是口径不同。',
+              change1d: '1D', change7d: '7D', change30d: '30D', stablecoinInsufficient: '数据不足',
+              latest: '最新', windowDays: '{days} 日', cumulativeShortfall: '不足 {days} 天',
+              cumulativeShortfallDetail: '这个窗口累计最新的 {days} 个连续交易日，现在读到 {covered} 天，缺的那几天没有数据，所以不给数。',
+              streakColumn: '连续',
               rowAsOf: '截至 {day}',
+              rowSourceLinkAria: '打开 {name} 的数据来源',
+              // 盘中那一行（界面设计 2026-11-28 签字）：金额在前、日期在括号里、基数写成「昨日结算」。
+              liveTotal: '盘中 {value}（{day}）',
+              liveTotalChange: '盘中 {value}（{day}）· 较昨日结算 {change}',
+              todayRowName: '{day} 盘中',
+              liveMark: '盘中 · 未定稿',
+              liveSeries: '盘中 · 未定稿',
+              liveShort: '盘中',
               streakDays: '{count} 个交易日', streakDaySingle: '1 个交易日',
               shortFlowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' },
               observedAt: '观测时间', etfFlow: '市场资金流', chartWindow: '最近 7 天 · 单位：百万美元',
               chartWindowHelp: '今天还没有读数时，图上不显示今天，窗口往前退一天，仍然是 7 天。',
-              fundsColumn: '稳定币净流入', fundsScope: '全部美元稳定币', btc: 'BTC ETF', eth: 'ETH ETF', etfScope: '美国现货 ETF',
+              fundsColumn: '稳定币净流入', btc: 'BTC ETF', eth: 'ETH ETF', etfScope: '美国现货 ETF',
               infoAria: '本卡口径说明',
-              chartScopeNoteMain: '稳定币净流入 = 全部美元稳定币总供给的逐日变化（不含当天）；',
               chartScopeNoteEtf: 'BTC / ETH 是美国现货 ETF 的净流，不是同一批钱。',
               columnScopeNote: '列口径：稳定币列＝全部美元稳定币；BTC / ETH 列＝美国现货 ETF。',
-              notComparable: '与卡片「{row}」行不可相互核对：那行含今天。',
               etfUnknown: '未知',
               etfMissingSourceUnreadable: '这次没读到，这一支暂时没有数据',
               etfMissingAssetMissing: '这一支完全没有数据',
@@ -1069,25 +1132,28 @@ mi: miText['zh-CN'],
               etfComparisonLagging: '落后 {days} 个交易日',
               expandDaily: '查看逐日数据',
               dailyDialogTitle: '市场资金流 · 逐日数据',
-              dailyCaption: '逐日数值', dailyUnits: '百万美元 · 按 UTC 日',
+              dailyCaption: '逐日数值', dailyUnits: '百万美元',
               dailyFundsShort: '稳定币', dateColumn: '日期',
               flowNotEnoughDays: '最近 7 天里只有 {days} 天有数据。',
               flowNoDays: '这 7 天没有可用的资金流数据。',
-              a11yAmountYi: '{value} 亿美元', a11yAmountWan: '{value} 万', a11yNoFlow: '没有净流入', a11yLabel: '{direction} {amount}', a11yCell: '{amount}，{scope}',
+              a11yAmountYi: '{value} 亿美元', a11yAmountWan: '{value} 万', a11yNoFlow: '没有净流入', a11yLabel: '{direction} {amount}',
               flowDirections: { inflow: '净流入', outflow: '净流出', zero: '持平' },
               refresh: '重新采集来源', refreshFailed: '重新采集失败，请稍后重试。', staleRead: '这次刷新没读出来，下面是上一次的读数。',
               /* 现货牌子的三种状态与详情。规则名与窗口一律用白话，详情里不出现内部标识。 */
-              signalChip: '三日净流出 {amount}', signalInsufficient: '数据不齐',
-              signalInsufficientReason: '数据不齐：三日累计拿不到',
-              signalTooltip: '{rule}｜窗口 {window}｜{kind}', signalRuleName: 'ETF 净流出', signalRuleWindow: '3 个交易日', signalKindObserved: '来源报告的事实',
+              signalChip: '3 日净流 {amount} · 常态 {multiple}', signalInsufficient: '数据不齐',
+              signalInsufficientWindowGap: '最近三个交易日不连续，中间缺的那天没有数据，这条不判',
+              signalInsufficientBaseline: '常态基线还不足 20 个交易日，这条不判',
+              signalInsufficientNotFresh: '最新一个定稿交易日已经六天以上没有更新，这条暂时判不了',
+              signalInsufficientReason: '数据不齐：这条暂时判不了',
+              signalTooltip: '{rule}｜窗口 {window}｜{kind}', signalRuleName: 'ETF 资金流异常', signalRuleWindow: '3 个交易日', signalKindObserved: '来源报告的事实',
               signalAriaAlert: '{chip}，{asset}',
               /* 牌子现在是入口：可见文字在前，后面说明点开会发生什么（label-in-name）。 */
               signalChipOpen: '{chip}，打开口径与来源',
-              signalDetailTitle: 'ETF 三日净流出', signalDetailRule: '规则', signalDetailWindow: '窗口',
+              signalDetailTitle: 'ETF 资金流异常', signalDetailRule: '规则', signalDetailWindow: '窗口',
               signalDetailCumulative: '三日累计', signalDetailCoverage: '覆盖', signalCoverage: '{covered}/{required} 个交易日',
               signalDetailTradingDay: '数据所属交易日（UTC）', signalDetailObservedAt: '观测时间',
               signalDetailNote: '这是来源报告的净流事实，不是本机推算；数据所属交易日与观测时间不是同一件事。',
-              signalDetailDialogTitle: 'ETF 三日净流出 · 口径与来源',
+              signalDetailDialogTitle: 'ETF 资金流异常 · 口径与来源',
               /* 说明图标的读屏名：它解释的那个东西 + 「说明」，不念整段说明、不念「更多信息」。 */
               signalDetailHelpLabel: '口径与来源说明', signalInsufficientHelpLabel: '数据不齐说明',
               signalDetailGroupAnalysis: '这次分析', signalDetailGroupReadings: '读数', signalDetailGroupTime: '时间与来源'
@@ -1114,6 +1180,102 @@ mi: miText['zh-CN'],
             newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
           },
           calendar: {
+            /* R47 休市标记（界面设计定稿表 v8，本组 27 键）：
+               主句三键互斥、一天只出一条；同一天两类都成立时主句取 closed，假日名进 ⓘ。
+               `{time}` 是**交易所当地时间**，照源原样印、不换算读者时区、主句不加时区后缀。
+               **源没给时刻（缺失或空串），整条 ⓘ 不出现**：ⓘ 带的是交易所的钟点，没有钟点就没有
+               要解释的东西；主句改用不带时刻的 `earlyClose` / `lateOpen`，事实没丢。不许编时刻、
+               不许留占位，也不另存「不带时刻」的变体。
+               `{dayType}` 只从 `dayType.*` 闭集取词，未知码一律 `generic`，绝不把码印给读者。
+               `markersOff` 是**视图级**提示（源被读者关掉时不按天画），`unreadable` 才是按天的主句。
+               ⓘ 的拼法固定：`note.holiday` + `note.join` + 交易所句（`note.marketOpen` /
+               `note.earlyClose` / `note.lateOpen`），假日在前。连接符是**句号**（中文 `。`、
+               英文 `. `）：每段自己起句，所以三句交易所句一律**大写开头**，同一句话只存一个键。
+               不许 `toUpperCase()` / 拼首字母补大小写，也不许用分号当连接符。
+               `note.holiday` 是**中性子句**：不许加「开市 / 休市 / 照常」，那天开不开由交易所句说；
+               假日名读不到时用 `note.holidayNoName` 顶替那一句（不带冒号、不带占位），ⓘ 仍是两句。
+               **名字的两个口径不合并**（Chief 2026-11-26）：联邦那一路的名字进 `note.holiday` /
+               `note.merged`；交易所那一路的名字只在**联邦名缺席**时进三个 `*Named` 键，名字**替掉**
+               那个 `{dayType}`（名字严格更具体，两个标签说同一件事）。所以一天最多一个名字，且它
+               出现在说这件事的那一句里。名字原样印、只 trim，不翻译、不加工、不加 `(observed)`。
+               `cell.*` 是**月格短词**（只放在日期格那一小行）：每个词都带主体（「美股」/「美国联邦」），
+               因为月格里没有地方写「加密照常交易」——光秃秃的「休市」会被加密读者读成全都停了。
+               它们是主句的压缩，半日市那个词**不带时刻**。没有 `cell.unreadable`：整年表拉不到时
+               月格一个词都不铺，由视图一级的 `unreadable`（「休市信息暂时读不到」）交代。 */
+            holiday: {
+              closed: '美股休市 · 加密照常交易',
+              holidayOpen: '美国联邦假日 · 加密照常交易',
+              unreadable: '休市信息暂时读不到',
+              earlyCloseAt: '美股半日市 · {time} 收盘',
+              earlyClose: '美股半日市 · 加密照常交易',
+              lateOpenAt: '美股开市延后至 {time} · 加密照常交易',
+              lateOpen: '美股开市延后 · 加密照常交易',
+              markersOff: '休市标记已关闭',
+              markersOffNote: '「休市与假日」这个源在你的设置里被关掉了，所以日历不标休市。重新打开就恢复；数据本身没有坏。',
+              note: {
+                closed: '纽约证券交易所休市（{dayType}）。加密交易所 24/7 照常。',
+                closedNamed: '纽约证券交易所因 {name} 休市。加密交易所 24/7 照常。',
+                holiday: '美国联邦假日：{name}',
+                holidayNoName: '美国联邦假日',
+                marketOpen: '纽约证券交易所照常开市。',
+                join: '。',
+                merged: '美国联邦假日：{name}。纽约证券交易所休市（{dayType}）。',
+                unreadable: '休市表这次没有取到，所以这一天是开是关我们不知道。加密 24/7 不受影响。',
+                earlyClose: '当天交易时段缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
+                earlyCloseNamed: '交易时段因 {name} 缩短，{time} 收盘（交易所当地时间）。加密交易所 24/7 照常。',
+                lateOpen: '纽约证券交易所当天延后开市（交易所当地时间）。加密交易所 24/7 照常。',
+                lateOpenNamed: '纽约证券交易所当天因 {name} 延后开市（交易所当地时间）。加密交易所 24/7 照常。'
+              },
+              /* 月格那一小行只放这四个词：主句的压缩，主体不省、时刻不带。 */
+              cell: { closed: '美股休市', earlyClose: '美股半日市', lateOpen: '美股开市延后', holidayOpen: '美国联邦假日' },
+              dayType: { holiday: '假日', generic: '休市' }
+            },
+            /**
+             * R46 期权月度到期（定稿表 2026-11-25，12 键）。三个「没有数字」的词**不许互换**：
+             * 未接入＝源没接（含没配代理）；暂时读不到＝接了、这次读失败；未提供＝有 OI、没标的价。
+             * 事件行在这三种情况下照常出现，不是「没有这件事」。
+             * `{time}` 由壳的时间格式化器给出、**按 UTC 渲染并带时区标识**，所以文案里不再写「（UTC）」；
+             * `{calls}` / `{puts}` 是 0–100 的整数、不带小数点，且必须来自**同一份** OI 快照。
+             * 卡片上那个数是 **BTC+ETH 合计**；任一条腿不是数字就整格显示对应的那个词，不许拿一半当全部
+             * （详情里才允许一条有数、一条缺数）。规模只算 Deribit 一家，不写「全网」「市场规模」。
+             * `historyNote` 与 `scopeSentence` 一样只进详情行尾那颗 ⓘ：正文只留数字（用户 2026-11-26
+             * 看真机后定：「这里又一堆废话」，说明句不压在数字上方）。它与状态无关，四态都带。
+             */
+            optionsExpiry: {
+              title: { monthly: 'BTC/ETH 期权月度到期', quarterly: 'BTC/ETH 期权月度到期 · 季度大到期' },
+              venueOnly: '仅 Deribit',
+              /* 组内行标签（**不是**事件标题）：这一档当天的规模。`period` 是开集，闭集
+                 （日 / 周 / 月 / 季）之外的档一律落到 `other`——**绝不把源给的档位码印给读者**。 */
+              cadence: { daily: '日到期', weekly: '周到期', monthly: '月到期', quarterly: '季度到期', other: '其他到期' },
+              scopeSentence: '只算这一家交易所，不含 CME、Binance 等平台的期权。',
+              historyNote: '更早的到期没有规模记录：这个数从第一次有未平仓合约数的那次到期才开始有。',
+              /* 「Deribit 当日合计」：一个词同时说清**范围**（只算一家）与**口径**（当日日/周/月三档
+                 合计），所以不再并排来源位；范围句只说不含哪些平台、**不重复交易所名**，否则一个落点
+                 里 Deribit 出现两次。
+                 **不许**再写「月度规模 / 月度到期规模」，那会把三档合计说成一个月的量。 */
+              sizeLabel: 'Deribit 当日合计',
+              callsPuts: '看涨 {calls}% · 看跌 {puts}%',
+              snapshot: '规模按 {time} 的未平仓合约数计算',
+              caveat: '单所口径，不能当全市场到期量。名义规模 = 未平仓合约数 × 合约面值 × 标的价。',
+              notConnected: '未接入',
+              temporarilyUnreadable: '暂时读不到',
+              notProvided: '未提供',
+              /* 档位行点开后的那一行头：到期时刻。{time} 由壳的格式化器按 UTC 渲染（带时区标识），
+                 与「规模按 {time}」同一个尺子，读者才分得清到期那一刻与快照那一刻。 */
+              expiresAt: '到期时刻 {time}',
+              /* 档位详情抽屉的头部标题：**档位名 + 覆盖范围**（界面设计 2026-11-26）。这一层不是
+                 一条事件，所以不顶「事件详情」；范围在这里说一次，正文与 ⓘ 不再出现交易所名。 */
+              tierDetailTitle: '{tier} · {venue}',
+              /* 详情块底那行外链的标签（用户 2026-11-26：「详情里要有能直接打开过去的链接」）。
+                 只说「看哪个页」，**不带交易所名**——块里已经有一处范围（标签/标题），不重复第二处。 */
+              venueOpen: '查看期权页',
+              /* 外链的读屏名：可见文字只有「查看期权页 + 币种」，读屏要听得出**去哪**
+                 （{currency} 是 BTC / ETH）。中英各一条，别在渲染处拼字。 */
+              venueOpenAria: '{currency} · 在 Deribit 查看期权页',
+              /* 档位行的读屏名：{day} 是这一天、{time} 是行里那个时刻、{tier} 是档位名。
+                 可见文字只有「时刻 + 档位名」，读屏要有那一天才知道点开的是哪天的哪一档。 */
+              tierRowAria: '{day} {time} {tier}'
+            },
             /* 架构师定的停用说明（逐字，改字要先过情报模块产品经理）。{date} 来自源注册表的
                `lastSuccessfulSyncAt`，不是另抄一份日期。 */
             blsUnavailableNotice: 'BLS 官方日历：当前网络环境无法自动获取（官方站点返回 403），自动同步已停止；库里的 BLS 事件来自上次成功同步（{date}），发布时间未知。',
@@ -1138,9 +1300,17 @@ mi: miText['zh-CN'],
                 untieredOnly: '这一天共 {total} 条，此处显示 {shown} 条，另有 {hidden} 条未显示，均为未分级'
               }
             },
+            /* 月格角标降级：那天有短词、且未显示条数 ≥10 时，可见改成 `9+`；没有短词的日子照旧印真实
+               数（`+12`）。**读屏仍报真实条数**，走 `minicalMoreAria`（「另有 {count} 条」），`9+` 不进 aria。
+               与 `minicalMore` 是两把键：不复用同一个键再塞条件（条件在渲染处判）。 */
+            minicalMoreCapped: '9+',
+            /* 月级到期规模：这轮没读到「全部到期日的总持仓」时，这个月的到期不标重要性。
+               同一件事只有这一个出口——**不设那把旧键**（撤过又被加回来过一次，
+               去留以产品 2026-11-26 签字为准：不加），也不许在别处再写一句同义的话。 */
+            minicalExpiryScale: { unavailable: '这轮没读到全部到期日的总持仓，所以这个月的到期没有标出哪些更重要。' },
             unifiedDay: { total: '当日共 {count} 条', grouped: '已按类型分组', groupCount: '{type} · {count} 条', empty: '当日暂无事件', timePending: '待定', more: '还有 {count} 条', loading: '加载中', incomplete: '未完整加载', back: '返回当日列表', storageUnavailable: '存储受限，已有数据保留', coverage: '读取范围：{months}（UTC 月，含网格相邻月）；官方每月最多 200 条' },
             calendarPanel: { title: '日历源', configure: '在数据源中配置', loading: '正在加载日历源…', unavailable: '当前面板没有可配置的日历源。', pending: '待接入', enabled: '已启用', disabled: '未启用' },
-            market: { marketReadFailure: { 'input-invalid': '这次读取的请求没有通过校验，刷新一次会重新发起。', 'read-threw': '这次读取没有完成，可以重试。', 'too-large': '这段窗口的事件太多，这次没有读完，可以重试。', 'cursor-loop': '读取没有继续向前，已停下，可以重试。' }, refreshOutcome: { succeeded: '刷新成功', failed: '刷新失败', unattempted: '本次尚未刷新' }, refreshTrigger: { manual: '手动', automatic: '自动' }, attemptFailure: { 'input-invalid': '请求无效', 'credential-not-configured': '未配置凭据', 'response-unavailable': '来源未响应', 'archive-unavailable': '证据归档不可用', 'parse-unavailable': '解析受限', 'storage-unavailable': '存储不可用', 'storage-pressure': '存储受限' }, collectedAt: '数据采集于', retainedData: '显示上次数据', automaticRefresh: '每 {interval} 分钟自动更新', officialActual: '官方公布值', officialPrevious: '官方前值', sourceAdvanced: '该来源此后已更新；以下数值与时间属于上方那条观测。', linkedTimeOfficial: '日历时间：官方', linkedTimeProvider: '日历时间：Narwhal', linkedTimePending: '日历时间：待定', missingValue: '暂无', importance: { high: '高', medium: '中', low: '低', unrated: '未分级' }, importanceUnratedDetail: '未分级（这类事件我们还没有分级）', locale: 'zh' as const, refresh: '刷新市场日历', loading: '正在读取市场事件…', pending: '正在刷新市场日历…', completed: '市场日历已更新', partial: '部分来源失败，保留已有数据', unavailable: '刷新未完成，已有数据可能过期', queryUnavailable: '市场事件读取受限', settings: '管理市场日历来源', unknownCountry: '未知国家', consensus: '市场预期', surprise: '预期差', surpriseBeat: '超预期', surpriseMiss: '低于预期', surpriseInline: '符合预期', surpriseUnavailable: '无一致预期', surpriseNotComparable: '预期差不可比', providerPrevious: '前值（Narwhal）', providerActual: '公布值（Narwhal）', comparison: '暂不可比较',
+            market: { marketReadFailure: { 'input-invalid': '这次读取的请求没有通过校验，刷新一次会重新发起。', 'read-threw': '这次读取没有完成，可以重试。', 'too-large': '这段窗口的事件太多，这次没有读完，可以重试。', 'cursor-loop': '读取没有继续向前，已停下，可以重试。' }, refreshOutcome: { succeeded: '刷新成功', failed: '刷新失败', unattempted: '本次尚未刷新' }, refreshTrigger: { manual: '手动', automatic: '自动' }, attemptFailure: { 'input-invalid': '请求无效', 'credential-not-configured': '未配置凭据', 'response-unavailable': '来源未响应', 'archive-unavailable': '证据归档不可用', 'parse-unavailable': '解析受限', 'storage-unavailable': '存储不可用', 'storage-pressure': '存储受限' }, collectedAt: '数据采集于', retainedData: '显示上次数据', automaticRefresh: '每 {interval} 分钟自动更新', officialActual: '官方公布值', officialPrevious: '官方前值', sourceAdvanced: '该来源此后已更新；以下数值与时间属于上方那条观测。', linkedTimeOfficial: '日历时间：官方', linkedTimeProvider: '日历时间：Narwhal', linkedTimePending: '日历时间：待定', missingValue: '暂无', importance: { high: '高', medium: '中', low: '低', unrated: '未分级' }, importanceUnratedDetail: '未分级（这类事件我们还没有分级）', locale: 'zh' as const, refresh: '刷新市场日历', loading: '正在读取市场事件…', pending: '正在刷新市场日历…', completed: '市场日历已更新', partial: '部分来源失败，保留已有数据', unavailable: '刷新未完成，已有数据可能过期', queryUnavailable: '市场事件读取受限', settings: '管理市场日历来源', unknownCountry: '未知国家', consensus: '市场预期', surprise: '预期差', surpriseBeat: '超预期', surpriseMiss: '低于预期', surpriseInline: '符合预期', surpriseUnavailable: '无一致预期', surpriseNotComparable: '预期差不可比', providerPrevious: '前值（Narwhal）', providerActual: '公布值（Narwhal）', comparison: '暂不可比较', owner: '市场 · 未验证',
               /* 按真实来源显示：旧的两档枚举把官方行说成「Narwhal」。键是 feed id，不是 provider——
                  三个 Narwhal feed 显示**同一个源名**（它们是同一次采集的三类，不是三个来源）。
                  `source` 保留为兜底：行上还没有真值时，宁可显示旧的固定名，也不显示 id。 */
@@ -1167,7 +1337,8 @@ mi: miText['zh-CN'],
             /*
              * 事件说明（R36 #34「说明文案」那一半，产品审定稿
              * `docs-private/iterations/r36-calendar-event-enrichment/04-event-explanations-final.md`）。
-             * 25 段 / 25 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 26 段 / 26 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 最近一段是规则生成的到期事件（`options-expiry`），不是官方发布，说明照这件事本身写。
              * 按「概念」取键，不按族名各写一份——四对同一份数据的族共用一段（见该稿 §1①）；
              * 族 → 键的映射在 `calendarEventExplanation.ts`，不在这张表里。
              * 取不到键 → 详情里**整段不出现**：不留空行、不写兜底句、不拿别的族的文案顶上。
@@ -1298,6 +1469,16 @@ mi: miText['zh-CN'],
                 why: '日元是全球套息交易的主要融资货币，日本利率方向一变，跨境资金的成本就跟着变。',
                 watch: '看结果是否符合预期、声明对工资和通胀的表述，以及行长对下次调整的暗示。'
               },
+              /*
+               * R46 期权到期：概念键 `options-expiry`（族 `OPTIONS_EXPIRY`、辖区 `GLB`）。
+               * 它不是官方发布——日期由规则生成（每月最后一个周五 08:00 UTC）——所以「为什么值得看」
+               * 讲的是到期结算这件事本身，不是某个机构的数据。
+               */
+              'options-expiry': {
+                what: 'Deribit 上 BTC 与 ETH 期权的月度到期，在每月最后一个周五 08:00 UTC 结算；季度末的那个月就是这一次，不另算一条。',
+                why: '到期会把当月的未平仓合约一次性结算掉，所以日历上这一天的规模，是这批合约的到期名义金额。日期由规则决定、不用等公告，BTC 和 ETH 落在同一时刻。',
+                watch: '看到期名义规模和看涨/看跌占比：前者是未平仓合约数 × 合约面值 × 标的价，是到期金额不是成交额；它只算 Deribit 一家，不含 CME、Binance 等平台，别当成所有交易所的到期量。'
+              },
             },
             /*
              * AI 解读（R36 #34 第二半）：只在事件详情抽屉出现。生成时刻与依据范围必须露出来——
@@ -1342,7 +1523,24 @@ mi: miText['zh-CN'],
               hierarchyChildren: '分项：{names}', hierarchySeparator: '、', scheduledDateOnly: '官方未公布具体时间', timeNotPublished: releaseTimeWords['zh-CN'], timeNotPublishedReason: '这一场官方没有公布发布时间，所以这里不显示具体时刻。不是我们没读到。', editedTime: '已编辑',
               /* 同一期发过多次时，详情里逐条列：序号是事实，阶段名（初值/终值）是推断，不写。 */
               releaseOrdinal: '第 {index} 次',
-              editTime: { label: '发布时间（可编辑）', save: '保存', cancel: '取消', restore: '恢复官方/惯例', saved: '已保存你的时间。', rejected: '保存失败：时间或日期不合法。', ambiguous: '该时刻在本地时区出现两次（夏令时切换），请换一个时间。', hint: '编辑会保存你的日期与时间，并覆盖官方与惯例值。' } },
+              editTime: { label: '发布时间（可编辑）', save: '保存', cancel: '取消', restore: '恢复官方/惯例', saved: '已保存你的时间。', rejected: '保存失败：时间或日期不合法。', ambiguous: '该时刻在本地时区出现两次（夏令时切换），请换一个时间。', hint: '编辑会保存你的日期与时间，并覆盖官方与惯例值。' },
+              /* 人工填值那一格（原型 12f5364）：保存/取消复用上面 `editTime.save` / `.cancel`，不另落两份。 */
+              valueEdit: {
+                editAria: '编辑{field}',
+                inputAria: '{field}，人工输入',
+                clear: '清除人工值，回到来源值',
+                saving: '正在保存',
+                saved: '已保存',
+                failed: '保存失败，这个值没有改动，可以再试',
+                manual: '人工',
+                empty: '不能为空；要清掉人工值请点「清除」',
+                format: '只填数字，可以带负号和小数点，例如 -0.4',
+                unit: '只填数字，不带 % 或单位',
+                decimals: '最多三位小数',
+                /* 身份键拼不出来（缺段 / 段里有分隔符 / 段超长）时不给铅笔，用这一句说明为什么：
+                   默默不出现，读者会以为这个值本来就不让改。 */
+                unavailable: '这条缺指标码或统计期，暂时不能填'
+              } },
             sources: { federalReserve: 'Federal Reserve Board (Fed)', bea: '美国经济分析局（BEA）', blsManualIcs: '美国劳工统计局（BLS，手动 ICS）', blsAutomaticSchedule: '美国劳工统计局（BLS，自动年度日程）' },
             sourceMarkers: { federalReserve: 'Fed', bea: 'BEA', blsManualIcs: 'BLS', blsAutomaticSchedule: 'BLS' },
             periods: { officialNotPublished: '官方未提供统计期' },
@@ -1973,7 +2171,27 @@ mi: miText['en-US'],
             empty: 'Ask the analyst a question or select an analysis below.', input: 'Your question', placeholder: 'What market changes would you like to understand?', followUpPlaceholder: 'Ask about the selected analysis…',
             send: 'Send', sending: 'Analyzing', resize: 'Resize calendar and sentiment', failed: 'Send did not complete. Check the conversation and model configuration before retrying.', modelRequired: 'Select an available model for the crypto analyst in the shared Agent settings.',
             roles: { user: 'You', assistant: 'Market analyst', system: 'System' }, messageStates: { pending: 'Processing', error: 'Run failed', paused: 'Paused' },
-            closeDetail: 'Close details', detailUnavailable: 'Details for this entry are unavailable.', readTrace: 'Last read', conclusionBlocks: { change: 'What changed', 'causal-chain': 'Causal chain', condition: 'Premises', macro: 'Macro', evidence: 'Evidence strength', 'data-gap': 'Data gaps' }, changeFacts: 'Fields that changed', changeStructural: 'Structural changes', changeDomainAdded: 'Missing domains added', changeDomainRemoved: 'Missing domains resolved', changeCaveatAdded: 'Data caveats added', changeCaveatRemoved: 'Data caveats cleared', changeEvidenceAdded: 'Evidence added', changeEvidenceRemoved: 'Evidence removed', changeObservationsAdded: 'Observations added', changeObservationsRemoved: 'Left the window',
+            closeDetail: 'Close details', detailUnavailable: 'Details for this entry are unavailable.', readTrace: 'Last read', conclusionBlocks: { change: 'What changed', 'causal-chain': 'Causal chain', condition: 'Premises', macro: 'Macro', evidence: 'Evidence strength', 'data-gap': 'Data gaps' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
+              label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
+              category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
+              detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
+              , review: { label: 'This is a review', firstPrefix: 'first analysis' },
+              ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ',
+              basisMissing: 'No trigger basis was recorded for this run',
+              thresholdOver: 'over the {threshold} threshold',
+              rule: {
+                'etf-flow-anomaly': 'ETF flow anomaly', 'funding-sign-flip': 'Funding rate sign flip', 'macro-surprise': 'Calendar release surprise',
+                'oi-liquidation-proxy': 'Open interest slide (liquidation proxy)', 'oi-short-liquidation-proxy': 'Short liquidation proxy',
+                'stablecoin-daily-jump': 'Stablecoin one-day jump', 'stablecoin-direction-flip': 'Stablecoin flow reversal',
+                'stablecoin-flow-7d': 'Stablecoin 7-day net flow', 'strong-story': 'Strong news story', 'release-initial': 'Release first read',
+                'release-review': 'Release review', 'move': '15-minute move', 'breakout': 'Range breakout', 'flip': 'Reading flip'
+              },
+              value: {
+                observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
+                ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
+                strength: 'sentiment strength', dueOffsetMinutes: 'minutes after release'
+              }
+            }, changeFacts: 'Fields that changed', changeStructural: 'Structural changes', changeDomainAdded: 'Missing domains added', changeDomainRemoved: 'Missing domains resolved', changeCaveatAdded: 'Data caveats added', changeCaveatRemoved: 'Data caveats cleared', changeEvidenceAdded: 'Evidence added', changeEvidenceRemoved: 'Evidence removed', changeObservationsAdded: 'Observations added', changeObservationsRemoved: 'Left the window',
             changeSummary: 'What changed', noChange: 'No new change since the previous read.', latestConclusion: 'Latest AI conclusion', latestConclusionHint: 'Select a timeline entry below to read that entry in full on the left; the current binding is unchanged.', latestConclusionEmpty: 'No published AI conclusion yet. Start the first analysis from the timeline below.', latestConclusionAttemptFailed: 'The latest analysis attempt failed', latestConclusionLoading: 'Reading the latest AI conclusion…', latestConclusionUnavailable: 'The latest conclusion is unavailable. Try again later.', openDetail: 'Read in full',
             conclusionDirection: { label: 'Direction', bullish: 'Bullish', bearish: 'Bearish', range: 'Range-bound', undecided: 'No call yet', mixed: 'Conflicting signals' },
             directions: { title: 'Operation direction', horizons: { short: 'Short term (0-24h)', medium: 'Medium term (1-7d)', long: 'Long term (1-4w)' }, unknownHorizon: 'Other horizon', confidence: { label: 'Confidence', low: 'low', medium: 'medium', high: 'high' } },
@@ -2003,8 +2221,15 @@ mi: miText['en-US'],
                 'policy-implied-probability-change-24h': 'Probability 24-hour change', 'policy-target-range': 'Policy target range',
                 'policy-sep-median-current-year': 'SEP current-year median', 'policy-sep-median-path': 'SEP median path',
                 'policy-last-decision-vote': 'Last decision vote',
+                // Option skew (in the snapshot since 2026-11-28): a different reading from the index, never summed with it.
+                'option-skew-risk-reversal-points': 'BTC option skew (25Δ / 30-day, vol points)', 'option-skew-change-5d-points': 'BTC option skew 5-day change (vol points)',
+                'option-skew-coverage-days': 'BTC option skew coverage (days)',
                 'event-name': 'Event', 'lifecycle-state': 'Lifecycle', 'scheduled-date': 'Scheduled date', 'scheduled-at': 'Scheduled time',
-                'official-release-date': 'Official release date', actual: 'Actual', previous: 'Previous', consensus: 'Expectation', surprise: 'Surprise (actual − expectation)', 'event-excerpt': 'Event excerpt', 'news-sentiment': 'News sentiment'
+                'official-release-date': 'Official release date', actual: 'Actual', previous: 'Previous', consensus: 'Expectation', surprise: 'Surprise (actual − expectation)',
+                // Figures the reader entered by hand (same keys as the zh table):
+                'reader-entered-actual': 'Actual (reader-entered)',
+                'reader-entered-consensus': 'Expectation (reader-entered)',
+                'reader-entered-surprise': 'Surprise (from reader-entered figures)', 'event-excerpt': 'Event excerpt', 'news-sentiment': 'News sentiment'
               },
               subject: {
                 stablecoins: 'Stablecoins', BTC: 'BTC', ETH: 'ETH', market: 'Market', all: 'All', 'btc-vs-eth': 'BTC vs ETH',
@@ -2027,8 +2252,11 @@ mi: miText['en-US'],
                 'max-items-truncated': 'Evidence count truncated', 'source-health-unavailable': 'Source health unavailable', 'query-unavailable': 'Query unavailable',
                 'query-empty': 'Query returned nothing', 'evidence-unavailable': 'Evidence unavailable', 'not-comparable': 'Not comparable with other data',
                 'news-sentiment-unavailable': 'News sentiment unavailable',
+                'option-skew-unavailable': 'Option skew unavailable',
+                'option-skew-coverage-short': 'Option skew history under 30 days',
                 'macro-calendar-unavailable': 'Economic calendar unavailable', 'macro-calendar-empty': 'Economic calendar empty',
                 'macro-calendar-consensus-unavailable': 'Market consensus missing', 'macro-calendar-query-not-wired': 'Economic calendar not wired',
+                'reader-entered-value': 'Figure the reader entered',
                 'tier1-absent-in-month': 'No tier-one release this month',
                 'observed-unverified': 'Source identity unverified', 'provider-title-is-display-name': 'Event name is the provider title',
                 'provider-surprise-not-comparable': 'Surprise not computable', 'provider-observation-identity-missing': 'Calendar observation has no stable identity',
@@ -2051,7 +2279,7 @@ mi: miText['en-US'],
             }
           },
           calendarCard: {
-            title: 'What to watch', todaySection: 'Recently released, value moved', upcomingSection: 'Upcoming',
+            title: 'What to watch', todaySection: 'Recently released', emptyLatest: 'No tier-1 or tier-2 indicators were released on the latest day',
             unknownCountry: 'Unknown',
             empty: 'No high-importance events in the next 7 days', unavailable: 'Calendar data is unavailable', refresh: 'Refresh',
             loading: 'Reading the calendar…', staleNotice: 'The latest read did not finish; these are the previous readings.',
@@ -2073,8 +2301,26 @@ mi: miText['en-US'],
           },
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
-            failureReasons: { 'analysis-invalid-output-schema': 'Model output did not match the required format. Retry.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. Retry; if it keeps failing, check sources.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
-            triggerStatus: { label: 'Latest decision', since: 'since', slotOpen: 'open ', slotDelayed: 'caught up late', reasons: { 'calendar-unavailable': 'The calendar could not be read; running this analysis without calendar facts', 'significance-confirmed': 'Data changed significantly; analysis started', 'significance-below-threshold': 'No significant change; not analysed', 'provider-surprise-confirmed': 'A provider calendar release landed far from the market expectation (not an official value); analysis started', 'semantic-no-op': 'Identical to last time; not analysed', 'interval-active': 'Less than 30 minutes since the last analysis; coalesced', 'same-release-coalesced': 'Another indicator from the same release was already analysed; this one did not run again', 'same-release-abandoned': 'The analysis for this release did not succeed and its one retry is used up; this indicator was not analysed separately', 'hour-budget-exhausted': 'Hourly analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'day-budget-exhausted': 'Daily analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'global-day-budget-exhausted': 'Overall daily analysis limit reached (one run counts as one line, failures included)', 'schedule-reserve-exhausted': 'Session-slot allowance used up for today', 'session-slot-asia': 'Asian open analysis (08:00)', 'session-slot-europe': 'European open analysis (16:00)', 'session-slot-us': 'US open analysis (24:00)', 'invalid-significance-input': 'Decision input was invalid; not analysed', 'manual-request': 'You triggered it from the panel', 'severity-confirmed': 'A market-level analysis was started', 'medium-score-confirmed': 'Mid-level intelligence crossed the threshold; analysis started', 'market-reaction-confirmed': 'A comparable market reaction was confirmed; review started', 'restart-initial-compensated': 'First analysis re-run after a process restart', 'restart-review-compensated': 'Review re-run after a process restart', 'signal-high-triggered': 'A rule fired; analysis started', 'signal-medium-triggered': 'A rule fired; analysis started', 'signal-cooldown-active': 'The same rule was just analysed; skipped this time', 'signal-low-marker-only': 'Marked on the panel only; no separate analysis', 'signal-calendar-owned': 'The macro calendar already covers this; not analysed twice', 'signal-freeze-unavailable': 'The analysis could not be queued; it did not run' } },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': 'The trigger record could not be read (a read failure on our side), so this analysis did not run. Try again.', 'analysis-invalid-output-schema': 'Model output did not match the required format. Retry.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
+            /**
+             * Failure detail (user, 2026-11-30): the named reason, the run's session, and the raw model answer.
+             * The reason is tiered by `failure_detail_code`; "not recorded" and "no reason" are different sentences.
+             */
+            failure: {
+              title: 'Why this run failed',
+              sections: { conclusion: 'conclusion', knownFacts: 'fact citations', transmissionHypotheses: 'transmission hypotheses', marketReaction: 'market reaction', supportingEvidence: 'supporting evidence', counterEvidence: 'counter evidence', scenarios: 'scenarios', directions: 'directions', nextCatalysts: 'next catalysts', dataCaveats: 'data caveats', evidenceRefs: 'evidence list', divergences: 'divergence stance' },
+              shapeSection: 'The model wrote the "{section}" block with the wrong fields. That block requires these keys: {keys}.',
+              shapeSectionNoKeys: 'The model wrote the "{section}" block incorrectly.',
+              shapeTopLevel: 'The top-level fields of the model output were wrong: {details}.',
+              missing: 'missing {keys}',
+              extra: 'unexpected {keys}',
+              code: 'Failure reason: {code}',
+              notRecorded: 'This run did not record a failure reason (older version).',
+              details: { 'analysis-macro-release-missing-field': 'This analysis did not cover the release: either its body never cited the release, or one of the actual / consensus / previous readings never reached the conclusion, so it was not published.', 'analysis-sentiment-without-news-fact': 'This analysis cited market readings but never the news story that triggered it, so it was not published. At least one point must connect that story to the judgement.', 'trigger-ledger-unreadable': 'The trigger record for this run could not be read — a read failure on our side, not a bad model answer. Try again.', 'analysis-market-state-without-trigger-leg': 'This analysis never cited the reading of the leg that triggered it (Nasdaq 100 / BTC / ETH / US dollar / gold), so it was not published. At least one horizon must say how that leg moved.', 'analysis-direction-not-allowed': 'An operation direction was \'undecided\' or \'mixed\', so the analysis was not published. All three horizons must give an actionable direction (bullish / bearish / range).', 'http-429': 'The model service rate-limited the call (429), so this run did not finish.', 'http-4xx': 'The model service refused this request (4xx).', 'http-5xx': 'The model service returned a server error (5xx).', 'connect-failed': 'Could not reach the model service (the connection was refused or dropped).', 'gateway-timeout': 'The model call timed out; its budget ran out before an answer.', 'upstream-aborted': 'The upstream cut this call at its budget (about 55 seconds or more).', 'network-not-ready': 'The network was not ready at startup, so this request was never sent.', 'model-not-selected': 'No model could be resolved for this call, so the request was never sent.', 'provider-other': 'The model service returned an error that cannot be told apart further.', 'runtime-stopped': 'The app exited in the middle of this analysis, so the run was interrupted.', 'run-stalled': 'This run stalled past its timeout and was marked failed.', 'restart-expired': 'This analysis expired across the restart and was not caught up.', 'news-trigger-retired': 'The news item that triggered it was superseded, so this analysis was retired.' },
+              sessionEntry: { open: 'Open this session', aria: 'Open the session for this analysis', notOpened: 'This session did not open', loading: 'Checking the session…' },
+              rawOutput: { title: 'Raw model output', loading: 'Reading…', empty: 'This run left no model output', absent: 'This call left no output', corrupt: 'This output cannot be read (the archive is damaged)', withheld: 'This output was withheld (it may contain credentials)', truncated: 'Showing the first {count} characters', redacted: 'The text contained credentials; they were replaced with [REDACTED]', call: 'Call {n}', unreadable: 'This run\'s output could not be read', retry: 'Retry' }
+            },
+            triggerStatus: { label: 'Latest decision', since: 'since', slotOpen: 'open ', slotDelayed: 'caught up late', slotOnTime: 'started on time', slotLateBy: 'started {minutes}m {seconds}s late', slotLateByMinutes: 'started {minutes}m late', reasons: { 'calendar-unavailable': 'The calendar could not be read; running this analysis without calendar facts', 'significance-confirmed': 'Data changed significantly; analysis started', 'significance-below-threshold': 'No significant change; not analysed', 'provider-surprise-confirmed': 'A provider calendar release landed far from the market expectation (not an official value); analysis started', 'interval-active': 'Less than 30 minutes since the last analysis; coalesced', 'hour-budget-exhausted': 'Hourly analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'day-budget-exhausted': 'Daily analysis limit reached (one run counts as one line, failures included; a run may use up to 9 model calls)', 'module-day-budget-exhausted': 'This module has used up today’s automatic analyses', 'global-day-budget-exhausted': 'Overall daily analysis limit reached (one run counts as one line, failures included)', 'schedule-reserve-exhausted': 'Session-slot allowance used up for today', 'session-slot-asia': 'Asian open (08:00)', 'session-slot-europe': 'European open (16:00)', 'session-slot-us': 'US open (00:00)', 'invalid-significance-input': 'Decision input was invalid; not analysed', 'manual-request': 'You triggered it from the panel', 'signal-high-triggered': 'A rule fired; analysis started', 'signal-medium-triggered': 'A rule fired; analysis started', 'market-state-sharp-move': 'A sharp market move; analysis started', 'market-state-range-break': 'Price broke out of its three-day range; analysis started', 'market-state-reading-flip': 'The lines now add up to a different combination; analysis started', 'market-state-no-match': 'The lines do not add up to any recognized combination; analysis started', 'signal-freeze-unavailable': 'The analysis could not be queued; it did not run', 'signal-freeze-job-failed': 'The analysis was queued but failed the moment it started, so it did not run', 'signal-window-not-consecutive': 'The last three trading days are not consecutive, so this was not analysed.', 'signal-baseline-insufficient': 'Fewer than 20 trading days of baseline, so this was not analysed.', 'signal-below-baseline': 'Judged: the three-day total is under 2.5× normal.', 'sentiment-story-strong': 'This story reached the medium tier or above; analysis started', 'sentiment-rules-engine': 'Judged by the keyword fallback; no automatic analysis', 'sentiment-below-strength': 'Importance below the medium tier; no automatic analysis', 'sentiment-no-story-key': 'No entities were found, so it cannot be merged with a story; not analysed on its own', 'sentiment-stale': 'Published more than 24 hours ago; no longer triggers', 'sentiment-before-enabled': 'Published before automatic analysis was switched on; not caught up', 'sentiment-invalid-time': 'The publication time could not be read; not analysed', 'sentiment-no-judgment': 'The judgment for this story could not be read; not analysed' } },
 loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             // The list spans event groups: on one screen each row says which event it belongs to,
             // so two conclusions seconds apart do not read as the same one posted twice.
@@ -2086,8 +2332,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             refusalModelUnconfigured: 'No usable default assistant model. Choose an analysis model first.', refusalModelUnavailable: 'That model cannot be called right now. Pick another one.',
             refusalFailed: 'Could not save. Retry.', saving: 'Saving…', save: 'Save', cancel: 'Cancel',
             entry: 'Message analysis / timeline', description: 'Review published summaries, predictions, and evidence coverage',
-            workspaceLabel: '— MARKET ANALYSIS', title: 'AI intelligence analysis', back: 'Back to Agents', loading: 'Loading message analysis…', unavailable: 'Analysis detail is unavailable.', empty: 'No published message analysis yet.', requestInitialAnalysis: 'Generate first analysis', refreshAnalysis: 'Analyze now', initialAnalysisQueued: 'First analysis queued; this panel updates when it finishes.', initialAnalysisUnavailable: 'No eligible published intelligence is available for analysis.', initialAnalysisFailed: 'The first-analysis job failed to start. Refresh and try again.', analysisRefreshAlreadyAvailable: 'The latest analysis is already available.', analysisStillRunning: 'The analysis is still running. Stopped waiting; it will appear here when it finishes.', analysisRefreshFailed: 'The re-analysis request did not go through. Try again.', analysisServiceNotReady: 'The analysis service is still starting up. Try again shortly.', analysisProviderNotReady: 'No usable model is available. Choose a model in settings, then try again.', analysisInsufficientEvidence: 'The original record for this item is no longer in the retention window, so it cannot be analysed; start a new analysis from the latest item.', timeline: 'Analysis timeline', tabSuccess: 'Succeeded', tabFailed: 'Failed', tabsAria: 'Analysis records', detail: 'Analysis detail', dismissError: 'Dismiss message',
-            eventGroup: 'Event group', analysisRun: 'Analysis run', summaryVersion: 'Summary version', evidenceCount: 'Evidence count', asOf: 'As of', dataCutoff: 'Data limits', conclusion: 'AI conclusion', confirmedFacts: 'Confirmed facts', transmission: 'Transmission view', marketReaction: 'Market reaction', noMarketReaction: 'No comparable market evidence is available; direction is not judged.', supportingEvidence: 'Supporting evidence', counterEvidence: 'Counter-evidence', catalysts: 'Next catalysts', auditInfo: 'View audit information', prediction: 'Predictions', noPrediction: 'This summary has no predictions.', conditions: 'Conditions', invalidation: 'Invalidation', verificationDue: 'Verification due', agentUnavailable: 'The follow-up Agent will be enabled in the next phase.', conclusionLanguageNote: 'This conclusion was generated in {language}; switching the interface language does not regenerate it.', conclusionLanguageLabel: 'Language note', regenerateConclusion: 'Regenerate',
+            workspaceLabel: '— MARKET ANALYSIS', title: 'AI intelligence analysis', back: 'Back to Agents', loading: 'Loading message analysis…', unavailable: 'Analysis detail is unavailable.', empty: 'No published message analysis yet.', noFailedRuns: 'No failed runs recently.', requestInitialAnalysis: 'Generate first analysis', refreshAnalysis: 'Analyze now', initialAnalysisQueued: 'First analysis queued; this panel updates when it finishes.', initialAnalysisUnavailable: 'No eligible published intelligence is available for analysis.', initialAnalysisFailed: 'The first-analysis job failed to start. Refresh and try again.', analysisRefreshAlreadyAvailable: 'The latest analysis is already available.', analysisStillRunning: 'The analysis is still running. Stopped waiting; it will appear here when it finishes.', analysisRefreshFailed: 'The re-analysis request did not go through. Try again.', analysisRefreshStale: 'This refresh did not come through; the rows below are from the previous read.', analysisPreparing: 'Preparing the data; no need to click again. The snapshot freeze is still running and its result will appear here.', analysisInternalFailure: 'The analysis could not start: an internal check failed, so retrying usually will not help. The original reason has been logged.', analysisServiceNotReady: 'The analysis service is still starting up. Try again shortly.', analysisProviderNotReady: 'No usable model is available. Choose a model in settings, then try again.', analysisInsufficientEvidence: 'The original record for this item is no longer in the retention window, so it cannot be analysed; start a new analysis from the latest item.', timeline: 'Analysis timeline', tabSuccess: 'Succeeded', tabFailed: 'Failed', tabsAria: 'Analysis records', detail: 'Analysis detail', dismissError: 'Dismiss message',
+            eventGroup: 'Event group', analysisRun: 'Analysis run', summaryVersion: 'Summary version', evidenceCount: 'Evidence count', asOf: 'As of', dataCutoff: 'Data limits', conclusion: 'AI conclusion', confirmedFacts: 'Confirmed facts', transmission: 'Transmission view', marketReaction: 'Market reaction', noMarketReaction: 'No comparable market evidence is available; direction is not judged.', supportingEvidence: 'Supporting evidence', counterEvidence: 'Counter-evidence', catalysts: 'Next catalysts', auditInfo: 'View audit information', prediction: 'Predictions', noPrediction: 'This summary has no predictions.', conditions: 'Conditions', invalidation: 'Invalidation', verificationDue: 'Verification due', agentUnavailable: 'The follow-up Agent will be enabled in the next phase.', conclusionLanguageNote: 'This conclusion was generated in {language}; switching the interface language does not regenerate it.', conclusionLanguageLabel: 'Language note', regenerateConclusion: 'Regenerate', regenerateConclusionRunning: 'Regenerating…', regenerateConclusionPublished: 'A new conclusion is published. The earlier one is kept and still readable.',
             status: { published: 'Published', stale: 'Stale', superseded: 'Superseded', running: 'Analyzing now', failed: 'Analysis failed', pending: 'Pending', confirmed: 'Confirmed', 'partially-confirmed': 'Partially confirmed', invalidated: 'Invalidated', expired: 'Expired', 'insufficient-data': 'Insufficient data' }
           },
           newsSentiment: {
@@ -2100,11 +2346,35 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             retry: 'Retry',
             refresh: 'Refresh',
             labels: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Mixed' },
-            engine: { model: 'Model', rules: 'Rules' },
+            engine: {
+              model: 'Model',
+              basis: 'Basis',
+              rulesBadge: 'Rules',
+              rulesBadgeAria: 'Judged by rules; never sent to your phone',
+              rulesFallbackNote: 'Never sent to your phone'
+            },
             neutralFilter: { label: 'Neutral', all: 'With neutral', exclude: 'Without neutral' },
             // Accessible name only (aria-label) for the two whole-row actions; it never appears on screen.
             openItem: 'Open this story: {title}',
+            openItemWithAnalysis: 'Open this story: {title} ({analysis})',
+            openItemWithRules: 'Open this story: {title} (rules; not sent to your phone)',
             updatedAt: 'Updated {time}',
+            // Same block as the Chinese table: a rejected story has no timeline row, so the reason
+            // lives on the card. Reason codes never reach the screen.
+            autoAnalysis: {
+              label: 'Not triggered',
+              separator: ': ',
+              reasonUnknown: 'reason not recorded',
+              reasons: {
+                'sentiment-rules-engine': 'judged by rules, so its strength is not comparable',
+                'sentiment-below-strength': 'below the medium tier',
+                'sentiment-no-story-key': 'no named entities, so it cannot be merged',
+                'sentiment-stale': 'published more than 24 hours ago',
+                'sentiment-before-enabled': 'published before auto analysis was enabled',
+                'sentiment-invalid-time': 'time could not be read, so it is not judged',
+                'sentiment-no-judgment': 'the judgment for this story could not be read'
+              }
+            },
             settings: 'Sentiment settings',
 
             drawer: {
@@ -2112,7 +2382,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               filters: { direction: 'Direction', source: 'Source', scope: 'Scope', all: 'Any' },
               scope: { market: 'Market', BTC: 'BTC', ETH: 'ETH' },
               columns: { time: 'Time', title: 'Title', polarity: 'Direction', source: 'Source', symbols: 'Symbols' },
-              detail: { evidence: 'Evidence quote', translated: 'Translation', strength: 'Strength', confidence: 'Confidence', strengthLevels: { weak: 'low', medium: 'medium', strong: 'high' }, body: 'Body excerpt', noBody: 'Judged from the headline and summary only', translatingBody: 'Translating body…', translationFailed: 'Body translation failed; showing the original.', translateBody: 'Translate body', engine: 'Engine', prompt: 'Prompt', original: 'Original', openOriginal: 'Open original' },
+              detail: { evidence: 'Evidence quote', translated: 'Translation', strength: 'Strength', confidence: 'Confidence', strengthLevels: { weak: 'low', medium: 'medium', strong: 'high' }, body: 'Body excerpt', noBody: 'Judged from the headline and summary only', translatingBody: 'Translating body…', translationFailed: 'Body translation failed; showing the original.', translateBody: 'Translate body', prompt: 'Prompt', original: 'Original', openOriginal: 'Open original' },
               emptyFiltered: 'No items match these filters.',
               moreActions: 'More actions',
               translationStatus: { waiting: 'Waiting', queue: 'Translating {done}/{total}', translating: 'Translating', translated: 'Translated', failed: 'Failed', contextMenu: 'Right-click for actions', translateOne: 'Translate this item', retranslateOne: 'Retranslate' },
@@ -2155,7 +2425,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               failed: 'Could not save'
             }
           },
-          analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', close: 'Close' },
+          analysisDrawer: { title: 'Analysis timeline', open: 'Analysis timeline', failureList: 'Failure details', close: 'Close' },
           dashboard: {
                         signalAnalysis: {
               label: 'Analysis progress',
@@ -2172,6 +2442,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'run-superseded': 'A newer run replaced this one; nothing to wait for',
                 'run-unrecognized': 'The state of this run could not be read',
                 'run-expired': 'This analysis ran, but it is past the retention period, so the result cannot be seen'
+              },
+              /** Board constants live here, not in the ledger reason table: no row ever carries them. */
+              boardReasons: {
+                'signal-low-marker-only': 'Marked on the panel only; no separate analysis', 'signal-window-not-consecutive': 'The last three trading days are not consecutive, so this was not analysed.', 'signal-baseline-insufficient': 'Fewer than 20 trading days of baseline, so this was not analysed.', 'signal-below-baseline': 'Judged: the three-day total is under 2.5× normal.',
+                'signal-readiness-unavailable': 'Data could not be read for this tick, so nothing could be judged'
               },
               reasonUnknown: 'Reason not recorded',
               separator: ': '
@@ -2303,6 +2578,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 '3m': '3M', '2y': '2Y', '5y': '5Y', '10y': '10Y', '30y': '30Y',
                 '10y2y': '10Y−2Y', '10y3m': '10Y−3M', real: '10Y real yield', breakeven: '10Y breakeven'
               },
+              /* The row name opens a quote page in the system browser. `{tenor}` is the visible row name,
+                 `{venue}` is the site name carried by the link table. */
+              rowLinkAria: '{tenor} · View quotes on {venue}',
+              /* Site names read the same in both locales. */
+              venue: { cnbc: 'CNBC', fred: 'FRED' },
               notConnected: 'not connected',
               unreadableOne: 'temporarily unreadable',
               dash: '—',
@@ -2316,21 +2596,12 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               periodAria: 'Curve window',
               refresh: 'Refresh',
               loading: 'Reading daily Treasury yields…',
-              footLag: 'FRED daily close, may lag 1–2 trading days',
-              footSource: 'Source FRED',
               ariaLevel: 'Daily Treasury yield chart: trading days along the horizontal axis, yield percent along the vertical axis',
               ariaNormalized: 'Daily Treasury yield chart normalized from the window start: trading days along the horizontal axis, basis-point change along the vertical axis',
               signs: { plus: '+', minus: '−', zero: '0' },
               templates: {
                 percent: '{value}%',
-                basisPoints: '{value}bp',
-                separator: ' · ',
-                asOf: 'as of {date}',
-                footObserved: 'Observed {date}',
-                footRange: 'Observed {from} to {to}',
-                footZone: 'Time zone {zone}',
-                footBase: 'Curve normalized from {date}',
-                footBasePerLine: 'Each line normalized from its own first observation'
+                basisPoints: '{value}bp'
               }
             },
             crossAsset: {
@@ -2345,6 +2616,10 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               eventLine: 'Event',
               eventLineIdentityUnconfirmed: 'An official calendar release falls in the same minute; not confirmed to be the same event, so both names are kept',
               eventsCollapsed: '{count} events folded',
+              crossingLegend: 'Relative-strength leader change',
+              crossingLatest: 'Latest: {crossing}',
+              crossingName: '{current} over {previous} · {clock}',
+              optionsExpiryLine: 'BTC/ETH options expiry (monthly)',
               readingMarket: 'BTC↔ETH move together; what carries information is how they move against QQQ and the dollar — that is what says where the driver comes from.',
               readingEvent: 'Read sideways at one instant: dollar up with gold down and BTC following = a discount-rate move; gold up with BTC down = BTC trading as the risk asset.',
               // The row is named after the instrument that actually answers it, so a price and its name
@@ -2395,12 +2670,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 },
                 verdict: 'Like: {scenario} · {story}',
                 refuted: 'Unlike {scenario} ({leg} {direction})',
-                nearestMiss: 'Closest was {scenario}, but {leg} did not move that way',
                 // What the legs we do have rule out, when one leg has no value.
                 ruledOut: 'Rules out {scenario} ({leg} did not move that way)',
-                noDriverNone: 'Every line is inside its own usual range — nothing is pushing',
-                noDriverOne: 'Only {direction}; the rest are inside their own usual range',
-                noDriverSeveral: 'Several lines are moving on their own ({detail}), but they do not form a scenario',
+                /* When no scenario matches the whole block is not drawn (user, 2026-11-26): there is no
+                   "no recognisable combination" line, no "what the legs actually did" fallback and no
+                   "closest was" sentence left for it to live in. */
                 directions: { up: 'up {value}', down: 'down {value}', flat: 'unchanged' },
                 legs: { dxy: 'the dollar', gold: 'gold', index: 'the index', btc: 'BTC' },
                 correlation: 'ρ {value} · {window}·{interval} · {samples}/{expected}',
@@ -2411,14 +2685,14 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                   // A missing leg no longer stops the whole reading: name it, say the scenario cannot be
                   // pinned, and list what the legs we do have rule out (user, 2026-11-24).
                   'legs-missing': '{leg} has no value in this window, so the scenario cannot be pinned down',
-                  stale: '{leg} stopped updating, so the scenario cannot be pinned down',
-                  'no-match': 'No recognisable combination: these lines do not fit any of the five scenarios'
+                  stale: '{leg} stopped updating, so the scenario cannot be pinned down'
                 },
                 notices: {
                   'index-proxy': 'the index leg is the tokenised proxy', 'dxy-synthetic': 'the dollar is a synthetic index', 'gold-synthetic': 'gold is a synthetic quote'
                 }
               },
               rowHint: '{name}: about this row',
+              rowSourceLinkAria: 'View {name} on {site}',
               btcIndex: 'BTC − Nasdaq 100 · 1h', ethBtc: 'ETH − BTC · 1h', pp: 'pp', unit: 'USDT', samples: 'Samples', coverage: 'History coverage',
               states: { disabled: 'Disabled', connecting: 'Connecting', live: 'Live', stale: 'Delayed', limited: 'Resource limited', unavailable: 'Unavailable', missing: 'No data' },
               liveStateLabels: { disabled: 'Disabled', connecting: 'Connecting', live: 'Live', stale: 'Delayed', unavailable: 'Live unavailable' },
@@ -2506,6 +2780,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 empty: 'No option-skew reading collected yet.',
                 accumulating: 'Still filling in: {collected} of 30 readings, {remaining} to go.',
                 infoLabel: 'About options skew',
+                openSourceAria: 'Open {name} on Deribit',
                 info: {
                   definition: '30-day 25-delta risk reversal: 25-delta put IV − 25-delta call IV',
                   relative: 'An implied-volatility level means nothing on its own; only its own history gives it meaning. A rising line says options are more expensive than before.',
@@ -2520,10 +2795,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                   window: 'Last 5 days',
                   steeper: 'Widening',
                   flatter: 'Narrowing',
-                  flat: 'Little changed',
-                  insufficient: 'Fewer than 5 days of skew data; no direction.',
-                  stale: 'Skew data stops at {time}.',
-                  discontinuous: 'Skew data is not continuous; no direction.'
+                  flat: 'Little changed'
                 }
               },
               history: { remaining: 'Recording since {date} · {n} more readings needed' },
@@ -2536,45 +2808,9 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               stale: { pill: 'Stale', stopsAt: 'Data stops at {date}' },
               action: { refresh: 'Refresh', enable: 'Turn on', viewSource: 'View source' },
               verdict: {
-                asOfSuffix: '(as of {date})',
-                fear: {
-                  steeper: 'Sentiment sits in the fear band; the cost of downside protection is widening.',
-                  flatter: 'Sentiment sits in the fear band; the cost of downside protection is narrowing.',
-                  flat: 'Sentiment sits in the fear band; the cost of downside protection is little changed.',
-                  skewMissing: 'Sentiment sits in the fear band; the skew half has no usable direction.',
-                  skewUnknown: {
-                    insufficient: 'Sentiment sits in the fear band; fewer than 5 days of skew, so no direction is called yet.',
-                    stale: 'Sentiment sits in the fear band; skew data stops at {date}, so no direction is called yet.',
-                    discontinuous: 'Sentiment sits in the fear band; skew readings are discontinuous, so no direction is called yet.'
-                  }
-                },
-                greed: {
-                  steeper: 'Sentiment sits in the greed band; the cost of downside protection is widening.',
-                  flatter: 'Sentiment sits in the greed band; the cost of downside protection is narrowing.',
-                  flat: 'Sentiment sits in the greed band; the cost of downside protection is little changed.',
-                  skewMissing: 'Sentiment sits in the greed band; the skew half has no usable direction.',
-                  skewUnknown: {
-                    insufficient: 'Sentiment sits in the greed band; fewer than 5 days of skew, so no direction is called yet.',
-                    stale: 'Sentiment sits in the greed band; skew data stops at {date}, so no direction is called yet.',
-                    discontinuous: 'Sentiment sits in the greed band; skew readings are discontinuous, so no direction is called yet.'
-                  }
-                },
-                neutral: {
-                  steeper: 'Sentiment sits in the neutral band; the cost of downside protection is widening.',
-                  flatter: 'Sentiment sits in the neutral band; the cost of downside protection is narrowing.',
-                  flat: 'Sentiment sits in the neutral band; the cost of downside protection is little changed.',
-                  skewMissing: 'Sentiment sits in the neutral band; the skew half has no usable direction.',
-                  skewUnknown: {
-                    insufficient: 'Sentiment sits in the neutral band; fewer than 5 days of skew, so no direction is called yet.',
-                    stale: 'Sentiment sits in the neutral band; skew data stops at {date}, so no direction is called yet.',
-                    discontinuous: 'Sentiment sits in the neutral band; skew readings are discontinuous, so no direction is called yet.'
-                  }
-                },
-                fgMissing: {
-                  steeper: 'Skew is widening; the Fear & Greed half has no usable reading.',
-                  flatter: 'Skew is narrowing; the Fear & Greed half has no usable reading.',
-                  flat: 'Skew is little changed; the Fear & Greed half has no usable reading.'
-                }
+                insufficient: 'Fewer than 5 days of skew, so no direction is called yet.',
+                stale: 'Skew data stops at {date}, so no direction is called yet.',
+                discontinuous: 'Skew readings are discontinuous, so no direction is called yet.'
               },
               degraded: {
                 fearGreed: 'The Fear & Greed half cannot be read, so this line cannot combine the two.',
@@ -2594,6 +2830,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               staleSuffix: ' · {stale}',
               missingValue: '—',
               notional: 'Notional open interest',
+              fundingFact: 'Funding rate',
+              entryAria: '{asset} · {fact} {value} · View on {venue}',
               rateLabel: 'Funding rate · 8h',
               oiShort: 'OI',
               rateShort: 'rate',
@@ -2670,6 +2908,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sourceStates: { loading: 'Loading', available: 'Positioning read', stale: 'Positioning is old · as of {time}', partial: 'Positioning read; funding history has one leg', empty: 'No observation', unavailable: 'Positioning could not be read' },
               manageSettings: 'Manage Binance Futures Positioning settings',
               assets: { btc: 'BTC', eth: 'ETH' },
+              venue: { binance: 'Binance' },
               paymentDirections: { 'long-pays-short': 'Longs pay shorts', 'short-pays-long': 'Shorts pay longs', neutral: 'Neutral' },
               paymentDirectionsCompact: { 'long-pays-short': 'Longs pay', 'short-pays-long': 'Shorts pay', neutral: 'Neutral' },
               changeArrows: { up: '↑', down: '↓' }
@@ -2769,6 +3008,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               longerRun: 'longer run',
               outcomes: { 'no-change': 'Hold', 'hike-25': 'hike 25bp', 'hike-50-plus': 'hike 50bp+', 'cut-25': 'cut 25bp', 'cut-50-plus': 'cut 50bp+' },
               basisNote: 'The odds are the mid of the bucket named above on Polymarket; the five buckets are normalised by their sum (usually slightly above 1, the venue margin), and 24h is that bucket before and after. It is what traders will transact at now, not a model forecast, and not the outcome.',
+              basisInfoLabel: 'How to read the odds',
               marketExpectation: 'Market expectation · Polymarket',
               marketExpectationVolume: 'Volume {volume}',
               probabilityLabel: 'Hike odds',
@@ -2779,16 +3019,17 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               openSource: 'Source', median: 'Median', sepRange: 'Range', previous: 'Previous', vote: 'Vote', dissents: 'Dissents', venue: 'Venue', asOf: 'As of', empty: 'Meeting dates are synced; the decision and the odds are not collected yet.',
               unchanged: 'Hold',
               voteHint: '{for} in favour, {against} against',
-              dissentNote: 'The dissenters and their preferred action are listed under “Last decision” below',
               preferred: { raise: 'preferred a hike', lower: 'preferred a cut', maintain: 'preferred no change' },
               change24hPending: 'The odds series is younger than 24 hours; this appears once it fills',
               sepSteps: 'The SEP median sits {steps} × 25bp {direction} the range midpoint',
               sepStepsLevel: 'The SEP median matches the current range midpoint',
+              sepStepsInfoLabel: 'How to read the SEP median path',
               distributionTitle: 'Current distribution',
               rangeLower: 'lower', rangeUpper: 'upper',
               shortOutcomes: { 'no-change': 'Hold', 'hike-25': 'Hike 25', 'hike-50-plus': 'Hike 50+', 'cut-25': 'Cut 25', 'cut-50-plus': 'Cut 50+' },
               compareNow: 'Now', compareDay: 'Day ago', compareWeek: 'Week ago',
               compareHint: 'A dash means there is no observation that far back yet, not zero.',
+              compareHintInfoLabel: 'How to read the distribution',
               topRest: 'rest {value}',
               directions: { hike: 'Hike ≥25bp', hold: 'Hold', cut: 'Cut ≥25bp' },
               phasePreMeeting: '{days} days to the decision',
@@ -2837,20 +3078,29 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             capitalConditions: {
               title: 'Capital conditions', loading: 'Loading capital conditions…', empty: 'Capital-conditions data is not available yet.',
               contractMismatch: 'This data comes from another version of the app, so it cannot be read here. Quit the app completely and open it again to recover; reloading the page is not enough.',
-              stablecoin: 'Stablecoins', stablecoinScope: ' (USDT + USDC)', asset: 'Asset', totalSupply: 'Total supply',
-              change1d: '1D', change7d: '7D', change30d: '30D',
-              latest: 'Latest', windowDays: '{days}-day', coverage: '({days} days only)', streakColumn: 'Streak',
+              stablecoin: 'Stablecoins', asset: 'Asset', totalSupply: 'Total supply',
+              totalSupplySourceNote: 'The total comes from DefiLlama’s public API, summing every USD stablecoin. The figure at the top of their site is a different aggregate, so the two differ by a few billion dollars — a difference of scope, not a data error.',
+              change1d: '1D', change7d: '7D', change30d: '30D', stablecoinInsufficient: 'Insufficient data',
+              latest: 'Latest', windowDays: '{days}-day', cumulativeShortfall: 'Under {days} days',
+              cumulativeShortfallDetail: 'This window sums the latest {days} consecutive trading days. Only {covered} have data, so no figure is shown.',
+              streakColumn: 'Streak',
               rowAsOf: 'As of {day}',
+              rowSourceLinkAria: 'Open the data source for {name}',
+              // Intraday row: amount first, the day in brackets, and the base named ("settled yesterday").
+              liveTotal: 'So far {value} ({day})',
+              liveTotalChange: 'So far {value} ({day}) · {change} vs settled yesterday',
+              todayRowName: '{day} so far',
+              liveMark: 'intraday · not final',
+              liveSeries: 'intraday · not final',
+              liveShort: 'intraday',
               streakDays: '{count} trading days', streakDaySingle: '1 trading day',
               shortFlowDirections: { inflow: 'Inflow', outflow: 'Outflow', zero: 'Flat' },
               observedAt: 'Observed at', etfFlow: 'Market flows', chartWindow: 'Last 7 days · USD millions',
               chartWindowHelp: 'When today has no reading yet, today is not drawn: the window moves back one day and still covers 7 days.',
-              fundsColumn: 'Stablecoin net inflow', fundsScope: 'All USD stablecoins', btc: 'BTC ETF', eth: 'ETH ETF', etfScope: 'US spot ETF',
+              fundsColumn: 'Stablecoin net inflow', btc: 'BTC ETF', eth: 'ETH ETF', etfScope: 'US spot ETF',
               infoAria: 'How to read this card',
-              chartScopeNoteMain: 'Stablecoin net inflow of all USD stablecoins, no today.',
               chartScopeNoteEtf: 'BTC / ETH are US spot ETF net flows, not the same money.',
               columnScopeNote: 'Column scope: stablecoins = all USD; BTC/ETH = US spot ETF.',
-              notComparable: 'Not comparable: {row} row has today.',
               etfUnknown: 'Unknown',
               etfMissingSourceUnreadable: 'could not be read this time, so this asset has no data',
               etfMissingAssetMissing: 'this asset has no data at all',
@@ -2859,23 +3109,26 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               etfComparisonLagging: 'behind by {days} trading day(s)',
               expandDaily: 'View daily values',
               dailyDialogTitle: 'Market flows · Daily values',
-              dailyCaption: 'Daily values', dailyUnits: 'USD millions · UTC days',
+              dailyCaption: 'Daily values', dailyUnits: 'USD millions',
               dailyFundsShort: 'Stablecoins', dateColumn: 'Date',
               flowNotEnoughDays: 'Only {days} days have data in the last 7.',
               flowNoDays: 'No usable flow data for these 7 days.',
-              a11yAmountMillion: '{value} million US dollars', a11yNoFlow: 'No net inflow', a11yLabel: '{direction} {amount}', a11yCell: '{amount}, {scope}',
+              a11yAmountMillion: '{value} million US dollars', a11yNoFlow: 'No net inflow', a11yLabel: '{direction} {amount}',
               flowDirections: { inflow: 'Net inflow', outflow: 'Net outflow', zero: 'Flat' },
               refresh: 'Re-collect sources', refreshFailed: 'Re-collection failed. Try again shortly.', staleRead: 'The refresh failed; the readings below are from the last successful read.',
-              signalChip: 'Three-day net outflow {amount}', signalInsufficient: 'Insufficient data',
-              signalInsufficientReason: 'Insufficient data: the three-day total is not available',
-              signalTooltip: '{rule} | window {window} | {kind}', signalRuleName: 'ETF net outflow', signalRuleWindow: '3 trading days', signalKindObserved: 'fact reported by the source',
+              signalChip: '3-day flow {amount} · {multiple} of normal', signalInsufficient: 'Data incomplete',
+              signalInsufficientWindowGap: 'The last three trading days are not consecutive; one in between has no data, so this is not judged.',
+              signalInsufficientBaseline: 'Fewer than 20 trading days of baseline, so this is not judged.',
+              signalInsufficientNotFresh: 'The newest settled trading day is more than six days old, so this cannot be judged yet.',
+              signalInsufficientReason: 'Data incomplete: this reading cannot be judged right now',
+              signalTooltip: '{rule} | window {window} | {kind}', signalRuleName: 'ETF flow anomaly', signalRuleWindow: '3 trading days', signalKindObserved: 'fact reported by the source',
               signalAriaAlert: '{chip}, {asset}',
               signalChipOpen: '{chip}, open scope and source',
-              signalDetailTitle: 'ETF three-day net outflow', signalDetailRule: 'Rule', signalDetailWindow: 'Window',
+              signalDetailTitle: 'ETF flow anomaly', signalDetailRule: 'Rule', signalDetailWindow: 'Window',
               signalDetailCumulative: 'Three-day total', signalDetailCoverage: 'Coverage', signalCoverage: '{covered}/{required} trading days',
               signalDetailTradingDay: 'Trading day (UTC)', signalDetailObservedAt: 'Observed at',
               signalDetailNote: 'This is a net flow the source reported, not a figure computed here; the trading day and the observation time are different things.',
-              signalDetailDialogTitle: 'ETF three-day net outflow · Scope and source',
+              signalDetailDialogTitle: 'ETF flow anomaly · Scope and source',
               signalDetailHelpLabel: 'Scope and source help', signalInsufficientHelpLabel: 'Insufficient data help',
               signalDetailGroupAnalysis: 'This analysis', signalDetailGroupReadings: 'Readings', signalDetailGroupTime: 'Time and source'
             },
@@ -2899,6 +3152,99 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             newsInterpretationResult: analysisNewsInterpretationResultText['en-US']
           },
           calendar: {
+            /* R47 closure markers (UI copy table v7; 24 keys in this group):
+               the three main sentences are mutually exclusive and a day prints exactly one;
+               when both facts hold the closure wins and the holiday name goes into the ⓘ.
+               `{time}` is **exchange local time**, printed as the source gave it, never converted
+               to the reader's zone, no suffix on the main sentence; when the source gave no time
+               the no-time key is used — never invent a time and never leave a placeholder.
+               `{dayType}` only comes from the `dayType.*` closed set; an unknown code prints
+               `generic`, never the code itself. `markersOff` is **view-level** (a source the reader
+               turned off is not drawn per day); `unreadable` is the per-day sentence.
+               The ⓘ is always `note.holiday` + `note.join` + an exchange sentence
+               (`note.marketOpen` / `note.earlyClose` / `note.lateOpen`), holiday first; the joiner
+               is a key too, so no component hardcodes the mark. `note.holiday` is a **neutral
+               clause**: no open / closed / as-usual wording — the exchange sentence says that.
+               An unreadable holiday name uses `note.holidayNoName` in its place (no colon, no
+               placeholder), so the ⓘ stays two sentences and the fact is not lost.
+               The joiner is a **full stop** (Chinese `。`, English `. `): each clause stands as its
+               own sentence, so all three exchange sentences start **capitalised** and every
+               sentence is stored exactly once — there is no standalone-only twin, no `toUpperCase()`
+               and no first-letter patching, and a semicolon must never be the joiner.
+               When the source gave no time (missing or empty string) the **whole ⓘ is absent**: it
+               carries the exchange clock time, and with no clock time there is nothing to explain;
+               the timeless main sentence already states the fact. Never invent a time, never leave a
+               placeholder, and never store a second no-time variant.
+               `cell.*` are the **month-grid short words** (the small line in a date cell): each one
+               names its subject (`US …`), because the grid has no room for “Crypto trades as usual”
+               and a bare “closed” reads to a crypto reader as everything stopped. They are the main
+               sentence compressed, and the half-day word carries **no time**. There is no
+               `cell.unreadable`: when the whole year cannot be fetched the grid prints no word at
+               all — the view-level `unreadable` sentence says so. */
+            holiday: {
+              closed: 'US markets closed · Crypto trades as usual',
+              holidayOpen: 'US federal holiday · Crypto trades as usual',
+              unreadable: 'Holiday calendar temporarily unreadable',
+              earlyCloseAt: 'US markets close early · {time}',
+              earlyClose: 'US markets close early · Crypto trades as usual',
+              lateOpenAt: 'US market opens late, at {time} · Crypto trades as usual',
+              lateOpen: 'US market opens late · Crypto trades as usual',
+              markersOff: 'Holiday markers are off',
+              markersOffNote: 'The “Holidays and closures” source is turned off in your settings, so the calendar does not mark closures. Turn it back on to restore them; the data itself is fine.',
+              note: {
+                closed: 'The New York Stock Exchange is closed ({dayType}). Crypto exchanges run 24/7.',
+                closedNamed: 'The New York Stock Exchange is closed for {name}. Crypto exchanges run 24/7.',
+                holiday: 'US federal holiday: {name}',
+                holidayNoName: 'US federal holiday',
+                marketOpen: 'The New York Stock Exchange trades normally.',
+                join: '. ',
+                merged: 'US federal holiday: {name}. The New York Stock Exchange is closed ({dayType}).',
+                unreadable: 'This year’s holiday table could not be fetched, so we do not know whether this day is open or closed. Crypto runs 24/7 either way.',
+                earlyClose: 'The session is shortened and closes at {time} (exchange local time). Crypto exchanges run 24/7.',
+                earlyCloseNamed: 'The session closes early for {name}, at {time} (exchange local time). Crypto exchanges run 24/7.',
+                lateOpen: 'The New York Stock Exchange opens late that day (exchange local time). Crypto exchanges run 24/7.',
+                lateOpenNamed: 'The New York Stock Exchange opens late that day for {name} (exchange local time). Crypto exchanges run 24/7.'
+              },
+              cell: { closed: 'US closed', earlyClose: 'US half day', lateOpen: 'US late open', holidayOpen: 'US holiday' },
+              dayType: { holiday: 'holiday', generic: 'closed' }
+            },
+            /**
+             * R46 options expiry (copy table 2026-11-25; 12 keys). The three "no number" words are not
+             * interchangeable: not connected = no source (or no proxy); temporarily unreadable =
+             * connected, this read failed; not provided = open interest but no underlying price. The
+             * event row still prints in all three — it does not mean the event is absent.
+             * `{time}` comes from the shell formatter, rendered in UTC with a zone marker, so the copy
+             * never repeats "(UTC)". `{calls}` / `{puts}` are 0–100 integers from the same OI snapshot.
+             * The card figure is BTC+ETH combined; when either leg has no number the whole cell shows
+             * that word — never half of the total (the detail view may show one leg short).
+             * `historyNote` is its own line in the detail body: not folded into `caveat`, not in the ⓘ.
+             */
+            optionsExpiry: {
+              title: { monthly: 'BTC/ETH options expiry (monthly)', quarterly: 'BTC/ETH options expiry (monthly) · Quarterly expiry' },
+              venueOnly: 'Deribit only',
+              /* In-group row labels (NOT event titles): that bucket's size for the day. `period` is an open
+                 set; anything outside daily / weekly / monthly / quarterly falls back to `other` — never
+                 print the source's bucket code. */
+              cadence: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', quarterly: 'Quarterly', other: 'Other expiry' },
+              scopeSentence: 'This is one venue only: options at CME, Binance and other exchanges are not included.',
+              historyNote: 'Earlier expiries have no size record: the figure goes back only to the first expiry with recorded open interest.',
+              /* `Deribit day total`: one phrase states both the scope (one venue) and the basis (the sum of
+                 the day, week and month buckets), so no separate venue slot. The scope sentence only says
+                 what is excluded and never repeats the venue. Never write it back as "monthly size" /
+                 "monthly expiry notional". */
+              sizeLabel: 'Deribit day total',
+              callsPuts: 'Calls {calls}% · Puts {puts}%',
+              snapshot: 'Size is calculated from open interest at {time}',
+              caveat: 'Single-venue figure; it is not the market-wide expiry size. Notional = open interest × contract size × underlying price.',
+              notConnected: 'Not connected',
+              temporarilyUnreadable: 'Temporarily unreadable',
+              notProvided: 'Not provided',
+              expiresAt: 'Expires {time}',
+              tierDetailTitle: '{tier} · {venue}',
+              venueOpen: 'View options page',
+              venueOpenAria: '{currency} · View the options page on Deribit',
+              tierRowAria: '{tier} on {day} at {time}'
+            },
             blsUnavailableNotice: 'BLS official calendar: this network cannot fetch it automatically (the official site returns 403) and automatic sync has stopped; the BLS events in the database come from the last successful sync ({date}), and their release times are unknown.',
             officialUnavailableShort: 'The BLS official schedule cannot be fetched',
             officialUnavailableNote: 'The site refuses this network (403), so automatic syncing has stopped. The BLS events listed come from the content synced on {date}; to get the current schedule, export the ICS from the official site and import it.',
@@ -2911,9 +3257,18 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 untieredOnly: '{total} events this day, {shown} shown here, {hidden} more not shown, all untiered'
               }
             },
+            /* Mini-calendar badge, capped case: on a day that has a short word and ≥10 hidden entries the
+               visible badge becomes `9+`; days without a short word still print the real count (`+12`).
+               Screen readers keep the real count through `minicalMoreAria` — `9+` never goes into aria.
+               A separate key from `minicalMore`: never one key plus a condition. */
+            minicalMoreCapped: '9+',
+            /* Month-level expiry size: when the total open interest across all expiries could not be read,
+               this month's expiries are not marked for importance. One outlet only — the retired key stays
+               absent (product sign-off 2026-11-26), never a second key, never the same sentence elsewhere. */
+            minicalExpiryScale: { unavailable: 'The total open interest across all expiries was not available this round, so this month\'s expiries are not marked for importance.' },
             unifiedDay: { total: '{count} events today', grouped: 'Grouped by type', groupCount: '{type} · {count} events', empty: 'No events today', timePending: 'TBD', more: '{count} more', loading: 'Loading', incomplete: 'Partially loaded', back: 'Back to day list', storageUnavailable: 'Storage limited; existing data retained', coverage: 'Reading {months} (UTC months, including the grid\'s neighbouring months); up to 200 official events per month' },
             calendarPanel: { title: 'Calendar sources', configure: 'Configure in data sources', loading: 'Loading calendar sources…', unavailable: 'No calendar sources are available for this panel.', pending: 'Pending', enabled: 'Enabled', disabled: 'Disabled' },
-            market: { marketReadFailure: { 'input-invalid': 'This read was rejected as invalid; refreshing sends it again.', 'read-threw': 'This read did not finish; you can retry.', 'too-large': 'This window holds more events than one read can finish; you can retry.', 'cursor-loop': 'The read stopped making progress and was cut off; you can retry.' }, refreshOutcome: { succeeded: 'Refresh succeeded', failed: 'Refresh failed', unattempted: 'Not refreshed this session' }, refreshTrigger: { manual: 'Manual', automatic: 'Automatic' }, attemptFailure: { 'input-invalid': 'Invalid request', 'credential-not-configured': 'No credential configured', 'response-unavailable': 'Source did not respond', 'archive-unavailable': 'Evidence archive unavailable', 'parse-unavailable': 'Parsing limited', 'storage-unavailable': 'Storage unavailable', 'storage-pressure': 'Storage limited' }, collectedAt: 'Data collected', retainedData: 'Showing previous data', automaticRefresh: 'Updates automatically every {interval} min', officialActual: 'Official actual', officialPrevious: 'Official previous', sourceAdvanced: 'This source has updated since; the figures and time below belong to the observation above.', linkedTimeOfficial: 'Calendar time: official', linkedTimeProvider: 'Calendar time: Narwhal', linkedTimePending: 'Calendar time: pending', missingValue: 'Unavailable', importance: { high: 'High', medium: 'Medium', low: 'Low', unrated: 'Unrated' }, importanceUnratedDetail: 'Unrated (we have not rated this kind of event yet)', locale: 'en' as const, refresh: 'Refresh market calendar', loading: 'Loading market events…', pending: 'Refreshing market calendar…', completed: 'Market calendar updated', partial: 'Some sources failed; existing data retained', unavailable: 'Refresh incomplete; existing data may be stale', queryUnavailable: 'Market events unavailable', settings: 'Manage market calendar source', unknownCountry: 'Unknown', consensus: 'Market consensus', surprise: 'Surprise', surpriseBeat: 'Above expectation', surpriseMiss: 'Below expectation', surpriseInline: 'In line', surpriseUnavailable: 'No consensus', surpriseNotComparable: 'Surprise not comparable', providerPrevious: 'Previous (Narwhal)', providerActual: 'Actual (Narwhal)', comparison: 'Not comparable yet',
+            market: { marketReadFailure: { 'input-invalid': 'This read was rejected as invalid; refreshing sends it again.', 'read-threw': 'This read did not finish; you can retry.', 'too-large': 'This window holds more events than one read can finish; you can retry.', 'cursor-loop': 'The read stopped making progress and was cut off; you can retry.' }, refreshOutcome: { succeeded: 'Refresh succeeded', failed: 'Refresh failed', unattempted: 'Not refreshed this session' }, refreshTrigger: { manual: 'Manual', automatic: 'Automatic' }, attemptFailure: { 'input-invalid': 'Invalid request', 'credential-not-configured': 'No credential configured', 'response-unavailable': 'Source did not respond', 'archive-unavailable': 'Evidence archive unavailable', 'parse-unavailable': 'Parsing limited', 'storage-unavailable': 'Storage unavailable', 'storage-pressure': 'Storage limited' }, collectedAt: 'Data collected', retainedData: 'Showing previous data', automaticRefresh: 'Updates automatically every {interval} min', officialActual: 'Official actual', officialPrevious: 'Official previous', sourceAdvanced: 'This source has updated since; the figures and time below belong to the observation above.', linkedTimeOfficial: 'Calendar time: official', linkedTimeProvider: 'Calendar time: Narwhal', linkedTimePending: 'Calendar time: pending', missingValue: 'Unavailable', importance: { high: 'High', medium: 'Medium', low: 'Low', unrated: 'Unrated' }, importanceUnratedDetail: 'Unrated (we have not rated this kind of event yet)', locale: 'en' as const, refresh: 'Refresh market calendar', loading: 'Loading market events…', pending: 'Refreshing market calendar…', completed: 'Market calendar updated', partial: 'Some sources failed; existing data retained', unavailable: 'Refresh incomplete; existing data may be stale', queryUnavailable: 'Market events unavailable', settings: 'Manage market calendar source', unknownCountry: 'Unknown', consensus: 'Market consensus', surprise: 'Surprise', surpriseBeat: 'Above expectation', surpriseMiss: 'Below expectation', surpriseInline: 'In line', surpriseUnavailable: 'No consensus', surpriseNotComparable: 'Surprise not comparable', providerPrevious: 'Previous (Narwhal)', providerActual: 'Actual (Narwhal)', comparison: 'Not comparable yet', owner: 'Market · unverified',
               source: 'Narwhal',
               sourceUnknown: 'Source not specified', sourceByFeed: { 'macro-calendar-bls': 'BLS', 'macro-calendar-bea': 'BEA', 'macro-calendar-fed': 'Federal Reserve', 'macro-calendar-narwhal-economic-data': 'Narwhal', 'macro-calendar-narwhal-financial-events': 'Narwhal', 'macro-calendar-narwhal-central-bank-activities': 'Narwhal' }, observed: 'Source observed', lastGivenAt: 'The source last published this at', time: 'Published', more: 'More market events', kinds: { 'economic-indicator': 'Economic indicators', 'financial-event': 'Financial events', 'central-bank-activity': 'Central bank activities' }, statuses: { success: 'Collected', 'success-empty': 'No events this time', 'all-skipped': 'Parsing limited', partial: 'Partially available', unavailable: 'No available collection', 'no-locale-rows': 'The source provides no English items' }, collectorStopped: 'No new batches since {at}', collectorStoppedNoTime: 'No new batches' },
             eventStatus: { label: 'Release status', 'data-received': 'Data received', upcoming: 'Scheduled', 'awaiting-data': 'Awaiting value', backfilling: 'Awaiting value', missing: 'Not provided', 'storage-limited': 'Storage limited', 'time-pending': 'Time pending', 'elapsed-unconfirmed': 'Scheduled time elapsed', cancelled: 'Cancelled' },
@@ -2933,7 +3288,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             /*
              * 事件说明（R36 #34「说明文案」那一半，产品审定稿
              * `docs-private/iterations/r36-calendar-event-enrichment/04-event-explanations-final.md`）。
-             * 25 段 / 25 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 26 段 / 26 个概念键：每段三段——这场发布是什么 / 为什么值得看 / 看哪里。
+             * 最近一段是规则生成的到期事件（`options-expiry`），不是官方发布，说明照这件事本身写。
              * 按「概念」取键，不按族名各写一份——四对同一份数据的族共用一段（见该稿 §1①）；
              * 族 → 键的映射在 `calendarEventExplanation.ts`，不在这张表里。
              * 取不到键 → 详情里**整段不出现**：不留空行、不写兜底句、不拿别的族的文案顶上。
@@ -3064,6 +3420,16 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 why: 'The yen is the main funding currency in global carry trades, so a change in the direction of Japanese rates changes the cost of cross-border funding.',
                 watch: 'Check whether the decision matched expectations, what the statement says about wages and inflation, and any hint the governor gives about the next move.'
               },
+              /*
+               * R46 options expiry: concept key `options-expiry` (family `OPTIONS_EXPIRY`, jurisdiction `GLB`).
+               * It is not an official release — the date comes from a rule (08:00 UTC, last Friday of the
+               * month) — so "why watch" explains the settlement itself, not an agency's figure.
+               */
+              'options-expiry': {
+                what: "The monthly expiry of Deribit's BTC and ETH options settles at 08:00 UTC on the last Friday of each month; a quarter-end month is that same expiry, not an extra one.",
+                why: 'Expiry settles the contracts still open for the month in one go, so the figure on the calendar is the notional amount expiring. The date comes from a rule rather than an announcement, and BTC and ETH settle at the same moment.',
+                watch: "Look at the expiry notional and the calls/puts split: open interest × contract size × underlying price gives the amount expiring, not turnover. It counts Deribit only — options at CME, Binance and other venues are not included, so read it as one venue's expiry, not every exchange's."
+              },
             },
             /*
              * AI interpretation (R36 #34, second half): the drawer only. The generation time and the
@@ -3102,7 +3468,22 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               sourceWritesPreviousConflict: 'Sources disagree on previous', sourceWritesUncomparable: 'Sources disagree on consensus; not compared',
               hierarchyChildren: 'Components: {names}', hierarchySeparator: ', ', scheduledDateOnly: 'Official time not published', timeNotPublished: releaseTimeWords['en-US'], timeNotPublishedReason: 'The official schedule does not publish a release time for this event, so no time is shown here. This is not a read failure on our side.', editedTime: 'Edited',
               releaseOrdinal: 'Release {index}',
-              editTime: { label: 'Release time (editable)', save: 'Save', cancel: 'Cancel', restore: 'Restore published/convention', saved: 'Your time has been saved.', rejected: 'Not saved: the time or date is not valid.', ambiguous: 'That instant occurs twice in this timezone (daylight saving). Pick another.', hint: 'An edit stores your date and time and overrides the published and convention values.' } },
+              editTime: { label: 'Release time (editable)', save: 'Save', cancel: 'Cancel', restore: 'Restore published/convention', saved: 'Your time has been saved.', rejected: 'Not saved: the time or date is not valid.', ambiguous: 'That instant occurs twice in this timezone (daylight saving). Pick another.', hint: 'An edit stores your date and time and overrides the published and convention values.' },
+              /* The manual-value cell (prototype 12f5364): save/cancel reuse `editTime.save` / `.cancel` above. */
+              valueEdit: {
+                editAria: 'Edit {field}',
+                inputAria: '{field}, manually entered',
+                clear: 'Clear the manual value and go back to the source value',
+                saving: 'Saving',
+                saved: 'Saved',
+                failed: 'Saving failed; the value was not changed. Try again.',
+                manual: 'Manual',
+                empty: 'Cannot be empty; to remove the manual value, choose Clear',
+                format: 'Numbers only, an optional minus sign and decimal point, e.g. -0.4',
+                unit: 'Numbers only; no % or units',
+                decimals: 'Up to three decimal places',
+                unavailable: 'This row has no indicator code or period yet, so it cannot be filled in'
+              } },
             sources: { federalReserve: 'Federal Reserve Board (Fed)', bea: 'Bureau of Economic Analysis (BEA)', blsManualIcs: 'Bureau of Labor Statistics (BLS, manual ICS)', blsAutomaticSchedule: 'Bureau of Labor Statistics (BLS, automatic annual schedule)' },
             sourceMarkers: { federalReserve: 'Fed', bea: 'BEA', blsManualIcs: 'BLS', blsAutomaticSchedule: 'BLS' },
             periods: { officialNotPublished: 'Official period not published' },

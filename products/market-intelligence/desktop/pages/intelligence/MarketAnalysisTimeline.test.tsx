@@ -1462,4 +1462,75 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
     expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
   })
 
+  it('names one open time and one delay, never three times in a row', async () => {
+    // 用户 2026-12-02 截图：一行里叠了「（24:00）（开盘 00:00 GMT+8）（00:05:50 GMT+8 起）」，
+    // 看着像在说三件事。现在：开盘时刻只由那句话给（美洲盘开盘（00:00）），这里只说晚没晚。
+    const entry = (triggerStatus: Record<string, unknown>) => ({
+      id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
+      occurredAt: '2026-12-01T16:08:52.000Z', summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '偏空。', version: 1, triggerStatus
+    })
+    const render = async (triggerStatus: Record<string, unknown>) => {
+      const invoke = vi.fn(async (_product: string, method: string) => {
+        if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [entry(triggerStatus)], nextCursor: null }
+        if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'p', modelId: 'm', updatedAt: asOf }
+        return null
+      })
+      vi.stubGlobal('platform', { products: { invoke } })
+      const container = document.createElement('div')
+      document.body.append(container)
+      root = createRoot(container)
+      await act(async () => root?.render(createElement(Timeline, { text })))
+      await flushReads()
+      return container.querySelector('.mi-analysis-timeline__trigger-status')?.textContent ?? ''
+    }
+
+    // ① 盘口晚开：只有一个时刻（那句里的 00:00），另加「晚 5 分 50 秒」。
+    const late = await render({
+      triggerKey: 'schedule.us.open', reasonCode: 'session-slot-us',
+      decidedAt: '2026-12-01T16:05:50.000Z', slotOpenAt: '2026-12-01T16:00:00.000Z', slotDelayed: true
+    })
+    expect(late).toContain('美洲盘开盘（00:00）')
+    expect(late).toContain('这次晚 5 分 50 秒开跑')
+    expect(late).not.toContain('24:00')
+    // 不再追加「（… 起）」：盘口那档的结论时刻就是行首那个时间。
+    expect(late).not.toContain(text.triggerStatus.since)
+
+    // ② 准时开跑：没有延迟措辞。
+    const onTime = await render({
+      triggerKey: 'schedule.asia.open', reasonCode: 'session-slot-asia',
+      decidedAt: '2026-12-01T00:00:20.000Z', slotOpenAt: '2026-12-01T00:00:00.000Z'
+    })
+    expect(onTime).toContain('亚洲盘开盘（08:00）')
+    expect(onTime).toContain(text.triggerStatus.slotOnTime)
+    expect(onTime).not.toContain('这次晚')
+
+    // ③ 非盘口类：仍然写「（HH:mm:ss 起）」——那里的时间对读者有意义。
+    const signal = await render({
+      triggerKey: 'signal.market-state.range-break-eth', reasonCode: 'market-state-range-break',
+      decidedAt: '2026-12-01T16:05:50.000Z'
+    })
+    expect(signal).toContain(text.triggerStatus.since)
+  })
+
+  it('says the data is still being prepared instead of reporting a failed request', async () => {
+    // 2026-12-01 用户点「立即分析」：冻结作业还在跑（3 分半后被重启判死），界面却报「重新分析请求未成功」。
+    // 读者看到的应该是「在跑」，而且按钮不该再让他点一次。
+    const timeline = {
+      state: { entries: [], loading: false, error: null }, select: vi.fn(), reload: vi.fn(),
+      requestState: 'preparing',
+      failedRuns: { loading: false, entries: [] }, ensureFailedRuns: vi.fn(), loadMoreFailedRuns: vi.fn()
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(MarketAnalysisTimeline, { text, timeline: timeline as never } as never)))
+    await flushReads()
+
+    expect(document.body.textContent).toContain(text.analysisPreparing)
+    expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
+    expect(document.body.textContent).not.toContain(text.initialAnalysisFailed)
+    const action = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent === text.requestInitialAnalysis)
+    expect(action?.disabled).toBe(true)
+  })
+
 })

@@ -1,12 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 
-import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarSource }
+import type { MarketCalendarDayNote, MarketCalendarEvent, MarketCalendarOptionsExpiry, MarketCalendarPage, MarketCalendarSource }
   from '../../../contracts/macro/marketCalendarQueryContracts'
 import { marketCalendarPublicPolicy } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { standardRowsToMarketEvents, type StandardEventContext } from './marketCalendarStandardEventAdapter'
 import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
 import { calendarFeedRegistry } from './calendarFeedRegistry'
+import { optionsExpiryDaysForMonth, optionsExpiryEventsOf } from './macroCalendarMonthLevelProviders'
 import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from './marketCalendarFeedLiveness'
 
 /**
@@ -23,6 +24,17 @@ import { feedLiveness, readProviderLastBatches, type CalendarFeedLiveness } from
  */
 export type StandardMonthPageReader = Readonly<{
   queryMonth: (input: unknown) => MarketCalendarPage
+  /**
+   * **整月里属于期权到期这一族的事件**（不分页、不取页）。
+   *
+   * 续接 2026-11-26 的真机缺陷：这一族由规则生成，只落标准表，观测表里 0 行；渲染口那条读口
+   * 按观测重建页，`events` 里没有它，规模也就没有「那些天」可问。组合层把这一份并进事件流，
+   * **只并这一族**——两个 universe 混在一起会变成「同一指标两个口径」。
+   *
+   * **不能复用 `queryMonth`**：它按 100 条分页，而这一族的事件在 11 月这种密月里排在第 1074 位
+   * （真库实测），首页根本看不到它。所以这里整月读一遍、只挑这一族。
+   */
+  queryOptionsExpiryEvents: (input: unknown) => readonly MarketCalendarEvent[]
 }>
 
 const isQuery = (value: unknown): value is { month: string; locale: 'zh' | 'en'; asOf: string; cursor?: string } => {
@@ -33,6 +45,9 @@ const isQuery = (value: unknown): value is { month: string; locale: 'zh' | 'en';
     && (input.cursor === undefined || typeof input.cursor === 'string')
 }
 
+/** 已报过「没有来源 feed id」的月份（每进程一次）。 */
+const reportedMissingFeedIdMonths = new Set<string>()
+
 export function createStandardMonthPageReader(deps: Readonly<{
   database: DatabaseSync
   /** 名称解析由装配处给（指标码与事件码在两张名表里）。 */
@@ -42,27 +57,58 @@ export function createStandardMonthPageReader(deps: Readonly<{
   limit?: number
   /** 诊断出口：默认进日志；测试可注入哨兵。 */
   onMissingSourceFeedId?: (count: number, month: string) => void
+  /**
+   * **当天的休市标记与三态**（R47 §5.2）。不传＝这条写入路径没带上：页面不画标记，
+   * 也不假装「今天开市」——那是把不知道画成知道。
+   */
+  dayNotes?: (month: string) => Readonly<{
+    state: 'available' | 'unavailable' | 'disabled'
+    notes: readonly MarketCalendarDayNote[]
+  }>
+  /**
+   * 期权到期的规模（R46 §6）：只问到期的那些天，一天一条。不传＝这条写入路径没带上，
+   * 页面不画规模（不是「没有到期」——事件行照旧）。
+   */
+  optionsExpiry?: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
+  /**
+   * **读者自己填的数**（用户 2026-12-01：编辑了却改不了）。不传＝这条读路没带上覆盖层，
+   * 那么保存过的值在界面上永远不会出现——写成 `rejected` 是谎，写成功后不回显才是这次的真因。
+   */
+  readManualValue?: StandardEventContext['readManualValue']
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
+  /**
+   * **整月事件，不分页**：一次标准表读 + 一次适配。月页与「到期那一族」共用这一份，
+   * 不各写一遍读法与适配参数（两处各写一份，将来改了名称解析就会只有一边生效）。
+   *
+   * `asOf` 必须一路带到 SQL：出口契约要求 `sourceObservedAt <= asOf`，读侧只按月切行的话，
+   * 请求时刻之后才被观测到的行会混进页里、整页判非法（2026-11-30 真机回落就是这么来的）。
+   */
+  const monthEvents = (input: Readonly<{ month: string; locale: 'zh' | 'en'; asOf: string }>): readonly MarketCalendarEvent[] => {
+    const rows = readStandardCalendarMonth(deps.database, { month: input.month, asOf: input.asOf, limit: 5_000 })
+    return standardRowsToMarketEvents(rows, {
+      locale: input.locale, resolveTitle: deps.resolveTitle,
+      ...(deps.readManualValue === undefined ? {} : { readManualValue: deps.readManualValue }),
+      ...(deps.sourceOf === undefined ? {} : {
+        resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
+          deps.sourceOf!({ sourceProviderId: row.sourceProviderId })
+      })
+    })
+      // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
+      .filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
+  }
   return {
     queryMonth(input) {
       if (!isQuery(input)) return { state: 'unavailable', failureCode: 'input-invalid' }
       try {
-        const rows = readStandardCalendarMonth(deps.database, { month: input.month, limit: 5_000 })
-        const events = standardRowsToMarketEvents(rows, {
-          locale: input.locale, resolveTitle: deps.resolveTitle,
-          ...(deps.sourceOf === undefined ? {} : {
-            resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
-              deps.sourceOf!({ sourceProviderId: row.sourceProviderId })
-          })
-        })
-        // 月内校验：越界的行不许进页（跨月数据串进来是分页最容易犯的错）。
-        const inMonth = events.filter((event) => event.scheduledAt.startsWith(`${input.month}-`))
+        const inMonth = monthEvents(input)
         // **可选字段要能量出来**：`sourceFeedId` 缺了不等于「没有来源」，而是「这条写入路径没带上」。
         // 长期不为 0 就说明有路径漏了；不为 0 也不改行为（页面照出），只报数。
         const missingFeedId = inMonth.filter((event) => event.sourceFeedId === undefined).length
-        if (missingFeedId > 0) {
+        // 每进程每月只记一次：月读是分页+频繁重读，以前每页每读都打，一秒几十行把终端淹了。
+        if (missingFeedId > 0 && !reportedMissingFeedIdMonths.has(input.month)) {
+          reportedMissingFeedIdMonths.add(input.month)
           if (deps.onMissingSourceFeedId !== undefined) deps.onMissingSourceFeedId(missingFeedId, input.month)
           else console.warn(`[macro-calendar] ${input.month} 有 ${missingFeedId} 行没有来源 feed id（写入路径未带上真值）`)
         }
@@ -74,16 +120,38 @@ export function createStandardMonthPageReader(deps: Readonly<{
         if (nextCursor !== undefined) {
           contexts.set(nextCursor, { month: input.month, locale: input.locale, asOf: input.asOf, offset: nextOffset })
         }
+        const dayNotes = deps.dayNotes?.(input.month)
+        // 「哪些天有到期」的判据只有一处（`optionsExpiryDaysForMonth`）：事件行 ∪ 到期表里这个月有行的天。
+        // 只看事件行的话，日/周档（不写事件表）永远问不到——数据在表里，界面上没有。
+        const expiryDays = optionsExpiryDaysForMonth(deps.database, input.month, inMonth)
+        const optionsExpiry = expiryDays.length === 0 ? undefined : deps.optionsExpiry?.(expiryDays)
         return {
           state: 'available', month: input.month, locale: input.locale, asOf: input.asOf,
           events: page, sources: sourcesOf(inMonth, input.asOf, readProviderLastBatches(deps.database)),
           // 空月要说清是「没有事件」还是「早于数据起点」：起点从库里最早一天派生，不写死在界面里。
           dataStartDate: readDataStartDate(deps.database),
+          ...(optionsExpiry === undefined || optionsExpiry.length === 0 ? {} : { optionsExpiry }),
+          ...(dayNotes === undefined ? {} : {
+            dayNotesState: dayNotes.state,
+            // 读不到 / 源被关时不带任何标记：上一年的休市挂在这一年上会被读成这一年的。
+            ...(dayNotes.state === 'available' ? { dayNotes: dayNotes.notes } : {})
+          }),
           ...(nextCursor === undefined ? {} : { nextCursor })
         }
       } catch {
         return { state: 'unavailable', failureCode: 'query-unavailable' }
       }
+    },
+    /**
+     * 到期这一族的整月读数（不分页）：见类型注释。两条过滤都与契约的页面校验同源——
+     * 落在这个月、且不晚于这次读的快照——**并进来的事件不许把整页拖下水**。
+     * 读不到就返回空：这里是补充事件，失败不该把已经读到的观测页也打掉。
+     */
+    queryOptionsExpiryEvents(input) {
+      if (!isQuery(input)) return []
+      try {
+        return optionsExpiryEventsOf(monthEvents(input)).filter((event) => event.sourceObservedAt <= input.asOf)
+      } catch { return [] }
     }
   }
 }
