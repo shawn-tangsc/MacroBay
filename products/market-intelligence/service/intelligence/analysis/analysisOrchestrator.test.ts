@@ -748,17 +748,18 @@ describe('analysisOrchestrator', () => {
         citedFactIds: ['fact-1'],
         triggerDirection: 'bearish',
         triggerFactIds: ['fact-1'],
-        citedCount: 1
       })
     })
 
     it('pushes a run that reached the importance threshold, whatever key the phase gave it', async () => {
       // 2026-11-09 的缺陷：消息面达门槛的运行也记成 `macro.actual.first-confirmed`，按前缀判会漏；
       // 判据改成原因码之后，同一条运行进推送判定。
+      // 2026-12-01：夹具原来用 `severity-confirmed`，那是一条生产零写入的死码，已从表里清掉；
+      // 这里换成仍在写、仍在表里的 `provider-surprise-confirmed`（同属日历线的「达门槛」）。
       const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
       const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => 'severity-confirmed' }),
+        repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => 'provider-surprise-confirmed' }),
         structuredModelInvocation: { invoke } as never,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
         notifyAnalysisConclusion
@@ -767,11 +768,13 @@ describe('analysisOrchestrator', () => {
       await orchestrator.run({ analysisRunId: 'mi-ar-1' })
       expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
       // 桶带原因码与事件：同一天两条不同事件各算一次，不会被同一个触发键并成一条。
-      expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'severity-confirmed:mi-eg-1' })
+      expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
     })
 
-    it('keeps routine slots and restart catch-ups out of the phone', async () => {
-      for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us', 'restart-initial-compensated', 'restart-review-compensated']) {
+    it('pushes the routine slots but keeps restart catch-ups out of the phone', async () => {
+      // 2026-12-01 用户要「每一次发布都推」：盘口三条从排除表挪到达门槛表；
+      // 重启补跑不是新信息，仍在排除表里（各带理由）。
+      for (const reasonCode of ['restart-initial-compensated', 'restart-review-compensated']) {
         const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
         const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisOrchestrator({
@@ -782,6 +785,18 @@ describe('analysisOrchestrator', () => {
         })
         await orchestrator.run({ analysisRunId: 'mi-ar-1' })
         expect(notifyAnalysisConclusion, reasonCode).not.toHaveBeenCalled()
+      }
+      for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us']) {
+        const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
+        const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+        const orchestrator = createAnalysisOrchestrator({
+          repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), triggerReasonOf: () => reasonCode }),
+          structuredModelInvocation: { invoke } as never,
+          now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
+          notifyAnalysisConclusion
+        })
+        await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+        expect(notifyAnalysisConclusion, reasonCode).toHaveBeenCalledTimes(1)
       }
     })
 
