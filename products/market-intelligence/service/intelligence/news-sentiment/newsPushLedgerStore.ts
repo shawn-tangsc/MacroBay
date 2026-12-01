@@ -5,15 +5,39 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 export const newsPushLedgerPolicy = Object.freeze({
-  fileName: 'intelligence-news-push-ledger.sqlite'
+  fileName: 'intelligence-news-push-ledger.sqlite',
+  /**
+   * `pending` 的时限：超过它就算「未知」，回收成可重试。
+   *
+   * 为什么不直接当「已推」：进程在提交中途崩了，账本里只有 `pending`——写成已推就是假话
+   * （读者可能什么都没收到），写成没推又可能重复打扰。时限之内先按住，过了就当未知重试一次。
+   */
+  pendingTimeoutMs: 10 * 60 * 1000
 })
+
+/**
+ * 一行账本的三态，与通道投递层的四档同源（受理 / 已发出未确认 / 失败）：
+ * - `pending`：**打算推**，已经交出去了，还没有回执；
+ * - `pushed`：拿到了「提交被受理」这个回执；
+ * - `failed`：明确失败（带原因码），允许重试。
+ */
+export type NewsPushLedgerStatus = 'pending' | 'pushed' | 'failed'
 
 export type NewsPushLedgerEntry = {
   itemId: string
   /** 基线行没有键：它们不是哪一件事的报道，只是「开出口之前的记录」。 */
   storyKey?: string
   eventTypeId: string
+  /** 「推过」的时刻；`pending` / `failed` 行里它是**最近一次尝试**的时刻。 */
   pushedAt: string
+}
+
+export type NewsPushLedgerResult = {
+  status: NewsPushLedgerStatus
+  /** `failed` 才有：为什么没推出去（闭集码，不含正文）。 */
+  reasonCode: string | null
+  /** 最近一次尝试/推到的那一刻。 */
+  at: string
 }
 
 /**
@@ -24,7 +48,9 @@ export type NewsPushLedgerEntry = {
  * （`newsSentimentStore.ts` 的 `openNewsSentimentDatabase`），但两条线的保留期与排障互不牵连，
  * 账本仍然独立存放。
  *
- * 也因此这里**不做版本号、不做重建**：表只加行。真需要改形状时，写一条迁移，不要 drop。
+ * 2026-12-01 起记三态（`pending` / `pushed` / `failed`）：以前是「记账先于投递」的一笔 `pushed`，
+ * 提交静默失败时账本说推了、读者什么都没收到，重启也不补推。旧库原地加两列（`status` 默认
+ * `pushed`、`reason_code` 可空），**不 drop、不重建**：老行按它们原本的意思（已推）读。
  */
 export function createNewsPushLedgerStore(filePath: string) {
   if (filePath !== ':memory:') mkdirSync(dirname(filePath), { recursive: true })
@@ -41,15 +67,98 @@ export function createNewsPushLedgerStore(filePath: string) {
       enabled_at text not null
     );
   `)
+  migrateLedgerColumns(db)
 
   return {
-    /** 账本闸的唯一读法：`item_id` 存在即视为推过，不区分基线行与真实推送行。 */
-    has(itemId: string): boolean {
-      const row = db.prepare('select 1 from news_push_ledger where item_id = ? limit 1').get(itemId)
-      return Boolean(row)
+    /**
+     * 账本闸的**唯一**读法：这一条现在还能不能再发。
+     *
+     * - `pushed`：推过，永不再推；
+     * - `failed`：上次明确没发出去，**放行重试**；
+     * - `pending`：在途，按住；超过时限当成「未知」，**放行重试**（否则一次崩溃就永久静音）。
+     *
+     * `now` 可选，但**该传的地方一定传**：账本自己不该有第二个时钟。不传 = 没有时钟可判在途时限，
+     * 那时 `pending` 按「在途」按住（保守：宁可晚一轮，也不要在一条已经交出去、还没回执的行上重发）；
+     * `failed` / `pushed` 的判定与有没有时钟无关，照旧。
+     *
+     * 时间戳读不懂时按「未知」放行——宁可多试一次，也不要把一条永远解析不出来的行当成
+     * 「已经推过」而永久静音。
+     */
+    has(itemId: string, now?: string): boolean {
+      const row = db.prepare('select status, pushed_at from news_push_ledger where item_id = ? limit 1').get(itemId) as
+        | { status?: string; pushed_at?: string }
+        | undefined
+      if (row === undefined) return false
+      if (row.status === 'pushed') return true
+      if (row.status === 'failed') return false
+      // pending（以及历史行上认不出的状态）：在时限内按住，过时限当未知。
+      // 没有时钟（老调用方）就当作「还在时限内」：此时宁可晚一轮，也不要重发一条在途的消息。
+      if (now === undefined) return true
+      return withinPendingWindow(row.pushed_at, now)
     },
 
-    /** 真推出去之后记一笔。重复调用不产生第二行（主键）。 */
+    /** 这一条现在是什么状态（排障与用例用；读者界面不读它）。 */
+    statusOf(itemId: string): NewsPushLedgerResult | undefined {
+      const row = db.prepare('select status, reason_code, pushed_at from news_push_ledger where item_id = ? limit 1').get(itemId) as
+        | { status?: string; reason_code?: string | null; pushed_at?: string }
+        | undefined
+      if (row === undefined) return undefined
+      return {
+        status: normalizeStatus(row.status),
+        reasonCode: row.reason_code ?? null,
+        at: String(row.pushed_at ?? '')
+      }
+    },
+
+    /**
+     * 打算推：**投递之前**写这一笔。
+     *
+     * 不覆盖 `pushed`（那一行是既成事实），但会覆盖 `failed` / 过期的 `pending`——那是同一条的重试。
+     */
+    markPending(entry: NewsPushLedgerEntry): void {
+      db.prepare(
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
+         values (?, ?, ?, ?, 'pending', null)
+         on conflict(item_id) do update set
+           story_key = excluded.story_key,
+           event_type_id = excluded.event_type_id,
+           pushed_at = excluded.pushed_at,
+           status = 'pending',
+           reason_code = null
+         where news_push_ledger.status <> 'pushed'`
+      ).run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
+    },
+
+    /** 拿到回执之后：这一条才算推过。没有那一行的 pending 时补一行（幂等）。 */
+    markDelivered(entry: NewsPushLedgerEntry): void {
+      db.prepare(
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
+         values (?, ?, ?, ?, 'pushed', null)
+         on conflict(item_id) do update set
+           story_key = excluded.story_key,
+           event_type_id = excluded.event_type_id,
+           pushed_at = excluded.pushed_at,
+           status = 'pushed',
+           reason_code = null`
+      ).run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
+    },
+
+    /** 明确失败：原因码留着，下一次评分会重试。 */
+    markFailed(input: { itemId: string; storyKey?: string; eventTypeId: string; at: string; reasonCode: string }): void {
+      db.prepare(
+        `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
+         values (?, ?, ?, ?, 'failed', ?)
+         on conflict(item_id) do update set
+           story_key = excluded.story_key,
+           event_type_id = excluded.event_type_id,
+           pushed_at = excluded.pushed_at,
+           status = 'failed',
+           reason_code = excluded.reason_code
+         where news_push_ledger.status <> 'pushed'`
+      ).run(input.itemId, input.storyKey ?? null, input.eventTypeId, input.at, input.reasonCode)
+    },
+
+    /** 真推出去之后记一笔（没有经过「先 pending」的老调用方 / 基线）：重复调用不产生第二行。 */
     markPushed(entry: NewsPushLedgerEntry): void {
       insert(db, entry)
     },
@@ -128,10 +237,40 @@ export type NewsPushLedgerStore = ReturnType<typeof createNewsPushLedgerStore>
 function insert(db: DatabaseSync, entry: NewsPushLedgerEntry): number {
   const result = db
     .prepare(
-      `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at)
-       values (?, ?, ?, ?)
+      `insert into news_push_ledger (item_id, story_key, event_type_id, pushed_at, status, reason_code)
+       values (?, ?, ?, ?, 'pushed', null)
        on conflict(item_id) do nothing`
     )
     .run(entry.itemId, entry.storyKey ?? null, entry.eventTypeId, entry.pushedAt)
   return Number(result.changes)
+}
+
+/**
+ * 旧库原地加两列（只加不改类型、不 drop）：
+ * `status` 默认 `pushed`——老行就是当年那笔「已推」，按它原本的意思读，不回头重推历史；
+ * `reason_code` 可空。
+ */
+function migrateLedgerColumns(db: DatabaseSync): void {
+  const columns = new Set(
+    (db.prepare('pragma table_info(news_push_ledger)').all() as { name?: string }[]).map((row) => String(row.name ?? ''))
+  )
+  // 默认 `pushed` 这一步只对老行生效：新写入一定显式给三态之一。
+  if (!columns.has('status')) {
+    db.exec("alter table news_push_ledger add column status text not null default 'pushed'")
+  }
+  if (!columns.has('reason_code')) {
+    db.exec('alter table news_push_ledger add column reason_code text')
+  }
+}
+
+function normalizeStatus(value: unknown): NewsPushLedgerStatus {
+  return value === 'pending' || value === 'failed' || value === 'pushed' ? value : 'pushed'
+}
+
+/** pending 还在不在时限内；时间戳读不懂时按「已超时」处理（放行重试，宁可多试一次）。 */
+function withinPendingWindow(pushedAt: string | undefined, now: string): boolean {
+  const at = Date.parse(String(pushedAt ?? ''))
+  const current = Date.parse(now)
+  if (!Number.isFinite(at) || !Number.isFinite(current)) return false
+  return current - at < newsPushLedgerPolicy.pendingTimeoutMs
 }
