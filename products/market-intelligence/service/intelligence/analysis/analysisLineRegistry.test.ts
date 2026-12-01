@@ -156,11 +156,12 @@ it('keeps the news line’s record out of the market surfaces', async () => {
     const summary = repository.getSummaryForRun(run.id)
     expect(summary).toMatchObject({ analysisKind: 'news', eventGroupId: group.id, version: 1 })
     expect(repository.getRun(run.id)?.status).toBe('succeeded')
-    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要、不推送。
+    // 不写预测、不写时间轴、不挂组当前结论、不写会话摘要。
     expect(repository.listPredictions(summary!.id)).toEqual([])
     expect(repository.listTimeline({ eventGroupId: group.id }).items).toEqual([])
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBeNull()
     expect(appendRunSummary).not.toHaveBeenCalled()
+    // 读者手动那条（`news.manual`）不推：它既没有达门槛的原因码，也不是信号键。
     expect(notifyAnalysisConclusion).not.toHaveBeenCalled()
 
     // 同一条新闻的第二次解读：版本按行递增，不撞 (event_group_id, version) 唯一键。
@@ -246,6 +247,36 @@ it('gives two corrections in a row distinct versions instead of colliding on the
       now: later, idFactory: () => 'mi-as-third' })
     expect(repository.getSummaryForRun(third.id)?.version).toBe(3)
     expect(repository.getEventGroup(group.id)?.currentSummaryId).toBe(firstSummary.id)
+  } finally {
+    repository.close()
+  }
+})
+
+it('pushes a signal-triggered news interpretation through the same notifier', async () => {
+  // 2026-12-01 第 5 笔：舆情强档的结论以前一条都不推——新闻线落库后根本没接推送（只有市场线接了）。
+  // 现在走同一个构造器与 notifier；原因码 `signal-high-triggered` 本来就在达门槛表里，不新增码。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    repository.appendSnapshot(snapshot())
+    const run = claimedRun(repository, 'news', 'mi-ar-news-signal')
+    repository.appendTriggerLedger({
+      id: 'mi-ledger-news', eventGroupId: group.id, triggerKey: run.triggerKey, changeHash: 'story:2026-12-01:item-1',
+      decision: 'queued', reasonCode: 'signal-high-triggered', snapshotHash: snapshot().snapshotHash,
+      analysisRunId: run.id, createdAt: asOf
+    })
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: snapshot(true), now: later, idFactory: () => 'mi-as-news',
+      notifyAnalysisConclusion
+    })
+    expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
+    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({
+      runId: run.id,
+      triggerKey: run.triggerKey,
+      bucket: `signal-high-triggered:${group.id}`,
+      conclusionDirection: 'bearish'
+    })
   } finally {
     repository.close()
   }
