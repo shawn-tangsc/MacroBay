@@ -100,8 +100,13 @@ describe('registerMarketAnalysisJobs', () => {
         triggerKey: 'signal.market-state.sharp-move', analysisPhase: 'correction', asOf: '2026-11-30T15:14:33.000Z',
         attemptLedgerId: 'mi-ledger-1'
       }, { jobRunId: 'job-1', signal: new AbortController().signal, log, progress: vi.fn() })
+      // 立刻挂上拒绝处理器：先推进计时器再 await 的话，拒绝发生在「还没人接」的那一刻，
+      // vitest 会记一条 Unhandled Rejection（`analysis-freeze-timed-out`），让全量报 1 个 error。
+      const settled = pending.then(() => undefined, (error: unknown) => error)
       await vi.advanceTimersByTimeAsync(marketAnalysisJobPolicy.freezeTimeoutMs + 1)
-      await expect(pending).rejects.toThrow(marketAnalysisJobPolicy.freezeTimeoutReasonCode)
+      const timeoutError = await settled
+      expect(timeoutError).toBeInstanceOf(Error)
+      expect((timeoutError as Error).message).toBe(marketAnalysisJobPolicy.freezeTimeoutReasonCode)
       // 账本行跟着收尾：这次「排上了、没跑成」，不许继续显示「已排队」。
       expect(abandonSignalAttempt).toHaveBeenCalledWith({
         attemptLedgerId: 'mi-ledger-1',
