@@ -49,29 +49,16 @@ export const analysisConclusionPushPolicy = Object.freeze({
   notifyTimeoutMs: 15_000,
   moduleDailyLimit: 30,
   /**
-   * 正文上限：中文按字、英文按字符。**300 / 700**（2026-12-01 产品经理签署 A3）。
+   * 正文上限（对**全文**生效）：中文 800 字、英文 1800 字符。
    *
-   * 语义不是「压到多短」，而是**「取到第一个句号为止、整句给全」**；这两个数只是异常输出的兜底。
-   * 正常一条结论不该走到截断，更不该在尾巴挂「…」。
+   * 2026-12-02 用户「发到手机上的还是不全啊」推翻了「只给第一句」：
+   * **正文＝结论全文，按句末标点断成一行一句，最后一行是方向词**。
+   * 800／1800 只防模型失控（几千字推上手机），正常一条结论（一两百字、三五句）永远碰不到它。
    *
-   * 三个数是这样来的：40 / 90 是「别塞一整段」时定的，落到真句子上只剩半句空话（用户截图那条
-   * 首句一百多字，在 40 字处只剩「我看到的主要变化是…」）；改成 120 / 240 之后，那条 166 字的市场
-   * 状态结论仍被切在分句处、尾巴挂「…」，用户回「怎么还有...？？？」。整句给全才是他要的东西。
-   *
-   * 次序不变：句末 → 分句边界加省略号 → 硬切；切点不落在未闭合括号内；
-   * **方向词在截断之后追加，不计入这个额度**。
+   * 沿革一句话：40/90 是「别塞一整段」，300/700 是「整句给全」，但它们都在拿**长度**管
+   * **内容取舍**——而读者要的是内容全、读得清；长度只该用来防跑飞。
    */
-  maximumBodyLength: Object.freeze({ 'zh-CN': 300, 'en-US': 700 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
-  /**
-   * 首句的**远界**（2026-12-01 签署 A4 第 986 行）：中文 800 字、英文 1800 字符。
-   *
-   * 首句本身无上限（有句号就整句给全），但模型偶发失控时会把几千字推上手机——那比截断更糟。
-   * 所以留一道远界：命中就等于**报模型失控**，走兜底截断并记一条独立诊断。
-   *
-   * **这两个数不是可调档**，是跑飞信号：正常路径不该出现，撞到就去查模型/提示词，
-   * 既不许抬 800／1800，也不许用「截断」把事情糊过去（棘轮，990 行）。
-   */
-  runawayFirstSentenceLength: Object.freeze({ 'zh-CN': 800, 'en-US': 1800 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
+  maximumBodyLength: Object.freeze({ 'zh-CN': 800, 'en-US': 1800 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
@@ -306,28 +293,38 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   const language = bodyLanguageOf(summary)
   const limit = analysisConclusionPushPolicy.maximumBodyLength[language]
   const combined = `${summary}${half}`
-  // **取到第一个句号为止、整句给全**（2026-12-01 签署 A3）：这才是「正文只放一整句」的判据，
-  // 而不是「凑到 300 字」。上限只在**第一句本身**超出时才起作用：那说明模型写了异常长句，
-  // 这时才退到分句边界加省略号。正常一条结论走不到那条路，尾巴也不该有「…」。
-  // **有句号就整句给全，不因为超上限就截**（2026-12-01 签署 B）：上限只防「整段完全没有句末标点」
-  // 这种跑飞情况——那时才退分句边界加省略号、再不行硬切。首句写长了是**写法问题**，去改提示词，
-  // 不拿截断糊过去（用户 2026-12-01：重启后仍看到「…」，因为那条首句本身 322 字）。
-  const firstEnd = firstSentenceEnd(combined)
-  // 远界：首句长到这一步就不是「写法偏长」，是模型失控。命中才截，且由调用方记独立诊断。
-  const runaway = firstEnd !== undefined && firstEnd > analysisConclusionPushPolicy.runawayFirstSentenceLength[language]
-  const cut = firstEnd !== undefined && !runaway
-    ? Object.freeze({ text: combined.slice(0, firstEnd), overLimit: false })
-    : cutAtSentenceEnd(combined, limit)
-  // 方向词用【】包起来（用户 2026-12-01：那个词混在句尾不显眼，「空、多、冲突用【】包括」）。
-  // 括号是**外包装**，不是新词：词表与两侧逐字对齐守卫都不动。方向词仍在截断之后追加，不计入上限。
-  //
-  // **只对中文加**（产品经理 2026-12-01 签署 A3：「英文不套方括号，仍为「… · Bullish」」）：
-  // 中方括号套在英文句尾读起来像排版错误。这是有意的语言分支，别为了「统一」两边一起加。
-  return Object.freeze({
-    text: `${cut.text} · ${wrappedDirectionTerm(input.direction, language)}`,
-    language,
-    overLimit: cut.overLimit
-  })
+
+  // 2026-12-02 用户「发到手机上的还是不全啊」：正文给**全文**，不再只给第一句。
+  // 上限（800／1800）只防模型失控，正常一条结论碰不到；撞上才退分句加省略号。
+  const overLimit = combined.length > limit
+  const body = overLimit ? cutAtSentenceEnd(combined, limit).text : combined
+  // 一句一行：按句末标点切开（标点留在句尾）；英文方向词不成行、也不加方括号。
+  const lines = splitConclusionLines(body)
+  const term = directionTerm(input.direction, language)
+  // 一句一行对**中英都成立**（产品经理 2026-12-02 A5：排版与语言无关）；
+  // 只有方括号按语言分支——中文 `【偏空】`，英文不加括号但**仍独立成行**。
+  const text = [...lines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
+  return Object.freeze({ text, language, overLimit })
+}
+
+/**
+ * 按句末标点把整段切成一行一句（标点留在句尾）。
+ *
+ * 只认句末：`。`、`！`、`？`、英文 `!`/`?`，以及英文 `.`（后接空白或结尾——数字里的小数点不算）。
+ * 分号、逗号**不切**：那是句子内部，切开会读成半句。
+ */
+export function splitConclusionLines(text: string): readonly string[] {
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return []
+  const parts: string[] = []
+  let cursor = 0
+  for (const match of trimmed.matchAll(/[。！？!?]|\.(?=\s|$)/g)) {
+    const end = (match.index ?? 0) + match[0].length
+    parts.push(trimmed.slice(cursor, end))
+    cursor = end
+  }
+  if (cursor < trimmed.length) parts.push(trimmed.slice(cursor))
+  return parts.map(part => part.trim()).filter(part => part.length > 0)
 }
 
 /**
@@ -339,7 +336,7 @@ export function buildAnalysisConclusionBody(input: Readonly<{
 export function isRunawayFirstSentence(text: string): boolean {
   const trimmed = text.trim()
   const language = bodyLanguageOf(trimmed)
-  return firstSentenceLengthOf(trimmed) > analysisConclusionPushPolicy.runawayFirstSentenceLength[language]
+  return trimmed.length > analysisConclusionPushPolicy.maximumBodyLength[language]
 }
 
 /**

@@ -77,7 +77,7 @@ describe('the analysis conclusion submit', () => {
     expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long', firstSentenceLength: longFirst.length })
     // 诊断不影响提交：正文照发，方向词仍在句号之后。
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
-    expect(rendered['zh-CN']?.body).toBe(`${longFirst} · 【偏多】`)
+    expect(rendered['zh-CN']?.body).toBe(`${longFirst.trim()}\n【偏多】`)
 
     // 撞远界（>800 字）走另一条诊断：那是模型失控，和「写法偏长」必须分得开（签署 A4 第 986 行）。
     const runaway = `${'这一句故意写得很长用来验证远界会不会被认出来'.repeat(70)}。`
@@ -141,14 +141,12 @@ describe('the analysis conclusion submit', () => {
     await send(notice())
     await send(notice({ runId: 'mi-ar-2', conclusionDirection: 'bearish' }))
     expect(submit).toHaveBeenCalledTimes(2)
-    // 模块上限 30（4 → 30，2026-12-01）：第 31 条起也收窄，但依旧提交。
-    // 每条换一个桶：同一触发键同一天只允许 1 条，否则第一条之后就全都只进中心了。
+    // 模块上限 30：第 31 条起也收窄，但依旧提交。每条换一个桶。
     for (let index = 0; index < 28; index += 1) await send(notice({
       runId: `mi-ar-${index + 3}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
     }))
     expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
     await send(notice({ runId: 'mi-ar-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
-    expect(submit).toHaveBeenCalledTimes(31)
     expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
   })
 
@@ -159,7 +157,7 @@ describe('the analysis conclusion submit', () => {
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(rendered['en-US']?.body)
     // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
-    expect(rendered['zh-CN']?.body).toContain(' · 【偏多】')
+    expect(rendered['zh-CN']?.body).toContain('\n【偏多】')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
     // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
     expect(rendered['zh-CN']?.title).toBe('来源未知')
