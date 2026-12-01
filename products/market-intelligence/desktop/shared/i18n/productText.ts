@@ -301,13 +301,24 @@ mi: miText['zh-CN'],
             retry: '重试',
             refresh: '刷新',
             labels: { bullish: '偏多', bearish: '偏空', neutral: '中性', mixed: '分歧' },
-            engine: { model: '模型', rules: '规则' },
+            // 规则判断的四个词只在这里一份：列表角标、详情判据、可访问名都用它，不另造第二个同义词。
+            // 「不会推送手机」只指手机（`sentiment.alert`）；桌面 `news.item-arrived` 不认 engine，
+            // 规则判定仍可能弹桌面，所以整句里不许省掉「手机」。
+            engine: {
+              model: '模型',
+              basis: '判据',
+              rulesBadge: '规则判断',
+              rulesBadgeAria: '规则判断，不会推送手机',
+              rulesFallbackNote: '不会推送手机'
+            },
             neutralFilter: { label: '中性', all: '带中性', exclude: '不带中性' },
             // 仅用于「整行即动作」那两处的可访问名（`aria-label`），不显示在界面上。
             openItem: '打开这条舆情：{title}',
             // 整行是一个按钮，`aria-label` 会覆盖行内文字：这句「为什么没自动分析」要进可访问名，
             // 否则对读屏读者它等于不存在（界面设计 2026-11-27 签字要求）。
             openItemWithAnalysis: '打开这条舆情：{title}（{analysis}）',
+            // 规则判定的行：角标在标题行（窄档也不丢），这句话只有可访问名能完整说出来。
+            openItemWithRules: '打开这条舆情：{title}（规则判断，不会推送手机）',
             // 与「数据已过期 · 最后更新 {time}」同一个字段（latestKnownItemAt）、同一个格式化器，
             // 两处永远指向同一时刻。
             updatedAt: '更新于 {time}',
@@ -333,7 +344,7 @@ mi: miText['zh-CN'],
               filters: { direction: '方向', source: '来源', scope: '对象', all: '不限' },
               scope: { market: '全市场', BTC: 'BTC', ETH: 'ETH' },
               columns: { time: '时间', title: '标题', polarity: '方向', source: '来源', symbols: '标的' },
-              detail: { evidence: '证据引文', translated: '译文', strength: '强度', confidence: '置信', strengthLevels: { weak: '低', medium: '中', strong: '高' }, body: '正文摘录', noBody: '仅依据标题与摘要判断', translatingBody: '正在翻译正文…', translationFailed: '正文翻译失败，先显示原文。', translateBody: '翻译正文', engine: '引擎', prompt: '提示词', original: '原文', openOriginal: '原文链接' },
+              detail: { evidence: '证据引文', translated: '译文', strength: '强度', confidence: '置信', strengthLevels: { weak: '低', medium: '中', strong: '高' }, body: '正文摘录', noBody: '仅依据标题与摘要判断', translatingBody: '正在翻译正文…', translationFailed: '正文翻译失败，先显示原文。', translateBody: '翻译正文', prompt: '提示词', original: '原文', openOriginal: '原文链接' },
               emptyFiltered: '当前筛选没有结果。',
               moreActions: '更多操作',
               translationStatus: { waiting: '等待翻译', queue: '正在翻译 {done}/{total}', translating: '翻译中', translated: '已翻译', failed: '翻译失败', contextMenu: '右键更多操作', translateOne: '翻译此条', retranslateOne: '重新翻译' },
@@ -2332,11 +2343,18 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             retry: 'Retry',
             refresh: 'Refresh',
             labels: { bullish: 'Bullish', bearish: 'Bearish', neutral: 'Neutral', mixed: 'Mixed' },
-            engine: { model: 'Model', rules: 'Rules' },
+            engine: {
+              model: 'Model',
+              basis: 'Basis',
+              rulesBadge: 'Rules',
+              rulesBadgeAria: 'Judged by rules; never sent to your phone',
+              rulesFallbackNote: 'Never sent to your phone'
+            },
             neutralFilter: { label: 'Neutral', all: 'With neutral', exclude: 'Without neutral' },
             // Accessible name only (aria-label) for the two whole-row actions; it never appears on screen.
             openItem: 'Open this story: {title}',
             openItemWithAnalysis: 'Open this story: {title} ({analysis})',
+            openItemWithRules: 'Open this story: {title} (rules; not sent to your phone)',
             updatedAt: 'Updated {time}',
             // Same block as the Chinese table: a rejected story has no timeline row, so the reason
             // lives on the card. Reason codes never reach the screen.
@@ -2361,7 +2379,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               filters: { direction: 'Direction', source: 'Source', scope: 'Scope', all: 'Any' },
               scope: { market: 'Market', BTC: 'BTC', ETH: 'ETH' },
               columns: { time: 'Time', title: 'Title', polarity: 'Direction', source: 'Source', symbols: 'Symbols' },
-              detail: { evidence: 'Evidence quote', translated: 'Translation', strength: 'Strength', confidence: 'Confidence', strengthLevels: { weak: 'low', medium: 'medium', strong: 'high' }, body: 'Body excerpt', noBody: 'Judged from the headline and summary only', translatingBody: 'Translating body…', translationFailed: 'Body translation failed; showing the original.', translateBody: 'Translate body', engine: 'Engine', prompt: 'Prompt', original: 'Original', openOriginal: 'Open original' },
+              detail: { evidence: 'Evidence quote', translated: 'Translation', strength: 'Strength', confidence: 'Confidence', strengthLevels: { weak: 'low', medium: 'medium', strong: 'high' }, body: 'Body excerpt', noBody: 'Judged from the headline and summary only', translatingBody: 'Translating body…', translationFailed: 'Body translation failed; showing the original.', translateBody: 'Translate body', prompt: 'Prompt', original: 'Original', openOriginal: 'Open original' },
               emptyFiltered: 'No items match these filters.',
               moreActions: 'More actions',
               translationStatus: { waiting: 'Waiting', queue: 'Translating {done}/{total}', translating: 'Translating', translated: 'Translated', failed: 'Failed', contextMenu: 'Right-click for actions', translateOne: 'Translate this item', retranslateOne: 'Retranslate' },

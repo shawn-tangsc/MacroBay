@@ -66,6 +66,18 @@
 .mi-news-sentiment__pill.is-mixed { color: #e6c76f; border-color: #5b4a2a; background: #241e12; }
 .mi-news-sentiment__pill.is-neutral { color: var(--mi-news-neutral); border-color: var(--border, #2a352b); background: transparent; }
 
+/* 规则判断角标（界面设计 2026-12-01 原型，落在标题行紧跟方向药丸）：
+   ≤360 时被隐藏的是下面那层元信息，角标必须在标题行才留得住。
+   颜色只走 token：文字 `--text`（小字要 ≥4.5:1，悬停行底色是 `--surface-soft`），
+   边框 `--caution`（非文字 3:1）；`--caution` 不做 11px 文字，它对浅色底只有约 3.9:1。
+   字号 `inherit`：行内已有三种字号，这里再写一个数就是第四种，也躲不过字号字面量门禁。 */
+.mi-news-sentiment__rules-chip {
+  display: inline-flex; align-items: center; flex: none; white-space: nowrap;
+  border: 1px solid var(--caution); border-radius: 3px; padding: 0 4px;
+  background: color-mix(in srgb, var(--caution) 10%, transparent);
+  color: var(--text); font-size: inherit; font-weight: 500; line-height: 1.4;
+}
+
 .mi-news-sentiment__drivers { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 2px; }
 .mi-news-sentiment__drivers button {
   display: flex; flex-direction: column; gap: 3px; align-items: stretch;
@@ -148,6 +160,11 @@
 .mi-news-drawer__original { margin: 0; font-size: 10px; color: var(--muted, #93a196); }
 .mi-news-drawer__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 9.5px; color: var(--muted, #93a196); }
 .mi-news-drawer__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 9.5px; color: var(--muted, #93a196); }
+/* 详情：强度旁的判据来源。规则判定同一行接一句「不会推送手机」，不另起一行、也不与元信息行重复。 */
+.mi-news-engine { display: inline-flex; align-items: center; gap: 4px; font-size: inherit; }
+.mi-news-engine__label { color: var(--muted); }
+.mi-news-engine__value { color: var(--text); font-weight: 500; }
+.mi-news-engine__no-push { color: var(--muted); }
 .mi-news-drawer__detail blockquote { margin: 0; border-left: 2px solid var(--accent, #d9f67f); background: color-mix(in srgb, var(--accent, #d9f67f) 5%, transparent); padding: 7px 9px; font-size: 10.5px; line-height: 1.6; color: var(--text, #e7efe5); font-style: italic; }
 .mi-news-drawer__detail blockquote span { display: block; font-style: normal; font-size: 9px; color: var(--muted, #93a196); margin-bottom: 3px; }
 .mi-news-drawer__bodytext { margin: 0; font-size: 12px; line-height: 1.75; color: var(--text, #e7efe5); white-space: pre-wrap; }
