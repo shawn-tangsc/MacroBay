@@ -6,7 +6,7 @@ import { decideChannelQuota } from './notificationBreaker'
 /**
  * 一次提交该不该写、该不该推手机——**两套计数，不共享**（2026-12-01 断供）。
  *
- * 现场：`market-intelligence` 一天 118 条中心记录，桶是 `owner|UTC 日` 一个 50，
+ * 现场：某个产品一天 118 条中心记录，桶是 `owner|UTC 日` 一个 50，
  * 于是第 51 条起全部折叠；而手机那条 `sentiment.alert` 当天只成功 2 条，被中心噪声挤掉。
  *
  * 判据不是「谁先到」，是**这两个数在回答不同的问题**：
