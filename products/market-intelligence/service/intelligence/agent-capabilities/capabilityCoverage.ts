@@ -30,6 +30,9 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'marketAnalysis.listFailedRuns': excluded('internal-view'),
   'marketAnalysis.getTimelineEntry': excluded('internal-view'),
   'marketAnalysis.getAnalysisRun': excluded('user-private-data'),
+  // 失败详情里的三个入口（2026-12-01）：会话是读者的私有对话、原始输出是模型的未经过滤载荷。
+  'marketAnalysis.getAnalysisRunSession': excluded('user-private-data'),
+  'marketAnalysis.getAnalysisRunIo': excluded('raw-payload'),
   'marketAnalysis.getSummary': excluded('internal-view'),
   'marketAnalysis.listPredictions': excluded('internal-view'),
   'marketAnalysis.startFollowUp': excluded('destructive'),
