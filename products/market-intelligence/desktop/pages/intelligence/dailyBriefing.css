@@ -165,7 +165,7 @@
 /* 期次列表的抽屉（用户 2026-12-01：窄档要左抽屉，不要上下堆叠）。四件事写在这一处：
    ① 页面左内距 10 → 30：把手宽 22 放在 4–26、留 4px 间隙——内距只有 10 时它压在米白纸上等于不可见。
    ② **列表只挂一次**：宽档关着时它就是左栏（在流内，占那一轨）；抽屉一打开就脱流成覆盖层，
-      `--rail-parked` 把那一轨让回正文。不做「两处各挂一份」，也不在栅格与抽屉之间搬节点——
+      打开时纯覆盖、**不改栅格**（让位会让正文重排）。不做「两处各挂一份」，也不在栅格与抽屉之间搬节点——
       搬一次就丢滚动位置。
    ③ 定位相对**页面**（页面根已 `position: relative`），不是窗口：`fixed; left: 0` 会盖住左侧 52px 的
       应用图标栏，抽屉左缘也会和把手（相对页面 `left: 4px`）对不上。窄档因此把滚动挪到内层。
@@ -188,6 +188,8 @@
 .mi-daily-briefing__rail-grip:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--mi-dashboard-surface), 0 0 0 4px var(--mi-dashboard-lime); }
 /* 宽档关着：抽屉就是左栏（在流内、透明、无边框），与原来的期次列表列同形。 */
 .mi-daily-briefing__rail-drawer {
+  /* 宽档关着时它**在流内**：就是页面左栏那一格（`static`，不是覆盖层）。窄档在媒体查询里改成 absolute。 */
+  position: static;
   display: flex; flex-direction: column; min-width: 0; min-height: 0;
   width: auto; padding: 0 12px 0 0; border: 0; background: transparent; box-shadow: none;
   transform: none; overflow: hidden;
@@ -207,8 +209,9 @@
 /* 关着时没有标题行（组件就不渲染它）：宽档那一栏的标题由列表自己的「过去 14 天」给。
    以前靠 `pointer-events: auto` 兜鼠标——那正好暴露了 `inert` 把这一栏做成「看得见点不到」的毛病。 */
 .mi-daily-briefing__rail-scrim { position: absolute; inset: 0; z-index: 6; background: var(--scrim); }
-/* 打开时那一轨让回正文。两个类名连写：三列基础规则在本段之后，同特异性会让位失败。 */
-.mi-daily-briefing-page__body--with-appendix.mi-daily-briefing-page__body--rail-parked { grid-template-columns: minmax(0, 1fr) clamp(240px, 18vw, 320px); }
+/* 抽屉打开时**不让位**（用户 2026-12-02 真机：让位会让正文那一轨重算、纸上那行字被压窄）。
+   它是覆盖层，盖在页面之上；关掉后左栏原位出现。曾经这里有一条 `--rail-parked` 改
+   `grid-template-columns` 的规则，只服务于「让位」，已删除。 */
 
 /* 窄档堆叠：必须在**基础两列规则之后**（同特异性下谁在后面谁生效）。
    **列改成 1fr 时必须同时改行**（用户 2026-12-01 真机：窄档下左栏整块消失）。基础规则里

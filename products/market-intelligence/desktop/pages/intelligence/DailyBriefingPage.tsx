@@ -367,8 +367,9 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
   const { openModelService, bodyClass: chromeBodyClass, poster, editionText, editionLocale } = briefingPageChrome({
     onOpenModelSettings, readyDocument: screenDocument, editions, text, locale
   })
-  // 抽屉**开着**时列表脱流盖上来，那一轨让回正文；关着时它就在那一轨里（宽档 = 原来的左栏）。
-  const bodyClass = `${chromeBodyClass}${railDrawerOpen ? ' mi-daily-briefing-page__body--rail-parked' : ''}`
+  // 抽屉是**覆盖层**（用户 2026-12-02 真机：打开后正文被压窄、纸上的字跟着变小）。
+  // 所以打开时**不改栅格**：那一轨原地不动、正文不重算宽度、那张固定尺寸的纸不重新缩放。
+  const bodyClass = chromeBodyClass
 
   /** 期次列表：栅格与抽屉共用这一份，绝不各画一遍。 */
   const rail = <>      <DailyBriefingHistoryRail editions={editions} failed={editionsFailed} loading={editionsLoading} onRetry={() => setReloadKey((key) => key + 1)} selectedDate={selected.date}

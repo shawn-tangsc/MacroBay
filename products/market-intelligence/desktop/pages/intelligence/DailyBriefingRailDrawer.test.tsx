@@ -128,6 +128,29 @@ describe('把手是一枚悬浮 icon，不是一根条/一条横贯全宽的块'
   })
 })
 
+describe('抽屉是覆盖层：打开不改栅格（正文因此不重排、纸不被重新缩放）', () => {
+  it('抽屉开/关时，它所在的栅格容器一个类都不多、一个属性都不加', async () => {
+    // 真机症状：打开后正文那一轨重算 → 固定尺寸的纸被重新缩放、左边一行字被压窄。
+    // 根因是页面按「抽屉开着」改了 `grid-template-columns`；这里钉「容器本身不变」，
+    // 因为改变正文宽度的只可能是它。
+    const container = document.createElement('div')
+    container.className = 'mi-daily-briefing-page__body'
+    host.append(container)
+    const inner = document.createElement('div')
+    container.append(inner)
+    const innerRoot = createRoot(inner)
+    const before = container.outerHTML.slice(0, container.outerHTML.indexOf('>') + 1)
+
+    for (const open of [false, true]) {
+      await act(async () => innerRoot.render(createElement(Harness, { open, narrow: false, onOpenChange: () => undefined })))
+      const head = container.outerHTML.slice(0, container.outerHTML.indexOf('>') + 1)
+      expect(head).toBe(before)
+    }
+    act(() => innerRoot.unmount())
+    container.remove()
+  })
+})
+
 describe('焦点跟着抽屉走', () => {
   it('打开后焦点进抽屉（关闭键），关掉后回到把手', async () => {
     await render(true)

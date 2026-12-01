@@ -364,6 +364,25 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-30T00:
 afterEach(() => { vi.useRealTimers() })
 
 describe('daily briefing page', () => {
+
+describe('左抽屉是覆盖层：打开不改变正文所在栅格的列', () => {
+  it('点把手打开/关掉抽屉，正文容器的类名一个都不变', async () => {
+    // 真机 2026-12-02：抽屉打开后正文那一轨重算 → 固定尺寸的纸被重新缩放、左边一行字被压窄。
+    // 根因是页面按「抽屉开着」给 body 加了让位类。这里钉「容器本身没变」——改变正文宽度的只可能是它。
+    const dom = await renderPage(fakeClient())
+    const body = dom.querySelector('.mi-daily-briefing-page__body')!
+    const before = body.className
+    const grip = dom.querySelector<HTMLButtonElement>('[data-briefing-rail-grip]')!
+    expect(grip).not.toBeNull()
+    await act(async () => { grip.click() })
+    expect(body.className).toBe(before)
+    expect(dom.querySelector('[data-briefing-rail-drawer]')!.getAttribute('data-open')).toBe('true')
+    const close = dom.querySelector<HTMLButtonElement>('.mi-daily-briefing__rail-drawer-head button')!
+    await act(async () => { close.click() })
+    expect(body.className).toBe(before)
+  })
+})
+
   it('renders today, the 14-day rail and goes back to the dashboard', async () => {
     const onBack = vi.fn()
     const dom = await renderPage(fakeClient(), { onBack })

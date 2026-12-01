@@ -29,6 +29,8 @@ const css = readFileSync(join(__dirname, 'dailyBriefing.css'), 'utf8')
  */
 type CssNode = Readonly<{
   type: string
+  /** 父节点的 `type`（`root` / `atrule` / `rule`）：用来区分顶层规则与媒体查询里的同名规则。 */
+  parent?: Readonly<{ type: string }>
   prop?: string
   value?: string
   selector?: string
@@ -67,6 +69,17 @@ function declarations(block: CssContainer, selector: string): Readonly<Record<st
   return seen ? collected : undefined
 }
 
+/** 只收**顶层**规则（媒体查询里的同名规则另算，否则「基准 static」会被窄档的 absolute 覆盖）。 */
+function topLevelDeclarations(selector: string): Readonly<Record<string, string>> {
+  const collected: Record<string, string> = {}
+  parse().walkRules((rule) => {
+    if ((rule.selector ?? '').replace(/\s+/g, ' ').trim() !== selector) return
+    if (rule.parent?.type !== 'root') return
+    rule.walkDecls((declaration) => { collected[String(declaration.prop)] = String(declaration.value) })
+  })
+  return collected
+}
+
 describe('日报样式表能被解析器读懂（注释写坏 = 整块规则被吞）', () => {
   it('解析不报错，且没有未配对的注释', () => {
     // `postcss.parse` 对「`*/` 没有对应 `/*`」是**不报错**的——它把那一段当成坏规则的前导。
@@ -77,6 +90,15 @@ describe('日报样式表能被解析器读懂（注释写坏 = 整块规则被�
     expect(comments).toBeGreaterThan(0)
     // 文本级的配对：`/*` 与 `*/` 必须一样多（漏了开头就少一个 `/*`）。
     expect((css.match(/\/\*/g) ?? []).length).toBe((css.match(/\*\//g) ?? []).length)
+  })
+
+  it('遮罩是页面内定位（不是 fixed），否则会盖住左侧 52px 图标栏', () => {
+    // 「只在窄档渲染」是组件的条件（`open && narrow`），那条由 DOM 用例钉
+    // （`DailyBriefingRailDrawer.test.tsx` 的「窄档点遮罩关闭；宽档没有遮罩」）。
+    // 样式这一侧能钉、也必须钉的是**定位基准**：`fixed` 会盖住图标栏。
+    const scrim = topLevelDeclarations('.mi-daily-briefing__rail-scrim')
+    expect(scrim.position).toBe('absolute')
+    expect(scrim.position).not.toBe('fixed')
   })
 
   it('把手是悬浮 icon 的定值：22×22 命中区，不是 4px 竖条', () => {
@@ -93,20 +115,56 @@ describe('日报样式表能被解析器读懂（注释写坏 = 整块规则被�
     expect(collected.width).not.toBe('4px')
   })
 
-  it('组件挂的类名在样式表里真的有规则（类名对不上 = 一条没样式的裸按钮摊满一行）', () => {
-    // 2026-12-02 真机：用户看到的那条「全宽灰条 + 居中图标」就是它——把手挂在
-    // `mi-daily-briefing__rail-grip`，而样式表写的是 `mi-daily-briefing-page__rail-grip`，
-    // 一个字符的差让那枚按钮毫无样式：作为栅格子项被拉满整行、内容居中。
-    const root = parse()
+  it('组件挂的每个类名在样式表里都有规则（只改组件那一侧也要红）', () => {
+    // 2026-12-02 真机：那条全宽灰条就是把手——组件挂 `mi-daily-briefing__rail-grip`，样式表写的是
+    // `mi-daily-briefing-page__rail-grip`，差一个词，按钮零样式、作为栅格子项被拉满整行。
+    //
+    // 判据必须**读组件源码**：只断言「样式表里有这几个名字」的硬编码名单挡不住「有人只改组件那一侧」——
+    // 那时样式表旧名还在，名单照样通过，同一条横条原样回来。
+    const source = readFileSync(join(__dirname, 'DailyBriefingRailDrawer.tsx'), 'utf8')
+    const used = new Set<string>()
+    for (const match of source.matchAll(/className=(?:"([^"]+)"|\{\s*`([^`]+)`\s*\})/g)) {
+      const raw = match[1] ?? match[2] ?? ''
+      // 模板串里的形如 `${...}` 是拼出来的，不当作类名 token。
+      for (const token of raw.split(/[\s`$征{}()?:'"+,]+/)) {
+        if (/^mi-daily-briefing(__|$)/.test(token)) used.add(token)
+      }
+    }
+    expect(used.size).toBeGreaterThan(0)
     const selectors: string[] = []
-    root.walkRules((rule) => { selectors.push((rule.selector ?? '')) })
+    parse().walkRules((rule) => { selectors.push(rule.selector ?? '') })
     const stylesheet = selectors.join('\n')
-    for (const name of ['mi-daily-briefing__rail-grip', 'mi-daily-briefing__rail-drawer',
-      'mi-daily-briefing__rail-drawer-head', 'mi-daily-briefing__rail-drawer-body']) {
-      expect(stylesheet, `${name} 没有任何规则`).toContain(`.${name}`)
+    for (const token of used) {
+      expect(stylesheet, `${token} 在组件里用到、样式表里没有规则`).toContain(`.${token}`)
     }
     // 旧名不许残留：留着一个对不上的选择器，下一个人会以为把手已经写好了样式。
     expect(stylesheet).not.toContain('mi-daily-briefing-page__rail-grip')
+  })
+
+  it('抽屉打开时不让位：不再有 `--rail-parked` 改列宽（真机：让位会把正文压窄、纸上的字变小）', () => {
+    const selectors: string[] = []
+    parse().walkRules((rule) => { selectors.push(rule.selector ?? '') })
+    expect(selectors.join('\n')).not.toContain('rail-parked')
+    // 正文那一轨的列定义只在基础规则与窄档里各出现一次，不许被「开着」这个状态改写。
+    const parsed = selectors.filter((selector) => selector.includes('grid-template-columns'))
+    expect(parsed.join('\n')).not.toContain('[data-rail-drawer-open')
+  })
+
+  it('把手垂直居中：top 50% + translateY(-50%)（竖条回潮但恰好 22 宽也逃不掉）', () => {
+    const collected: Record<string, string> = {}
+    parse().walkRules((rule) => {
+      if ((rule.selector ?? '').replace(/\s+/g, ' ').trim() !== '.mi-daily-briefing__rail-grip') return
+      rule.walkDecls((declaration) => { collected[String(declaration.prop)] = String(declaration.value) })
+    })
+    expect(collected.top).toBe('50%')
+    expect(collected.transform).toBe('translateY(-50%)')
+    expect(collected.position).toBe('absolute')
+  })
+
+  it('宽档基准规则里抽屉在流内（static）——「宽档关着就是左栏」这一条的正面断言', () => {
+    expect(topLevelDeclarations('.mi-daily-briefing__rail-drawer').position).toBe('static')
+    // 窄档里必须是绝对定位（两条合起来才钉住「一档在流内、一档脱流」）。
+    expect(declarations(mediaBlock('(max-width: 1084px)')!, '.mi-daily-briefing__rail-drawer')?.position).toBe('absolute')
   })
 
   it('窄档媒体查询真的存在，且抽屉在里面被钉成覆盖层', () => {
