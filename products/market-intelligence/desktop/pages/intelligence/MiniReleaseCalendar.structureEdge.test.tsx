@@ -164,23 +164,27 @@ describe('日期型事件按自己的日历日归格', () => {
  * 三条：结构日露名且不带状态点/国家、结构日不进 +N、一级占满行时结构日让位。
  */
 describe('格子名字位：一级指标与结构日', () => {
-  it('12-18：三条连成「四巫日 · 指数季度调整 · 纳指年度重排」一行，没有 +N，也不带状态点与国别', async () => {
+  it('12-18：三条结构日一行一个（用户否掉合并成一行），没有 +N，也不带状态点与国别', async () => {
     const view = await render({
-      events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
-        dateOnly('2026-12-18', 'evt.index-rebalance-quarterly', '指数季度调整'),
-        dateOnly('2026-12-18', 'evt.index-rebalance-annual', '纳指年度重排')],
+      events: [dateOnly('2026-12-18', 'evt.index-rebalance-annual', '纳指年度重排'),
+        dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
+        dateOnly('2026-12-18', 'evt.index-rebalance-quarterly', '指数季度调整')],
       today: '2026-12-01', month: '2026-12'
     })
     try {
       const cell = view.cellOf('18')
-      const row = cell.querySelector('[data-cell-structure-name]')
-      // 同一天的结构日**全部**显示、按固定优先级排（用户 2026-12-01「结构化日，都显示上去呀」）。
-      expect(row?.textContent?.trim()).toBe('四巫日 · 指数季度调整 · 纳指年度重排')
+      const rows = [...cell.querySelectorAll('[data-cell-structure-name]')]
+      // 一行一个、按固定优先级排（四巫日 → 季度调整 → 年度重排），**不再用「 · 」挤成一行**。
+      expect(rows.map((row) => row.textContent?.trim()))
+        .toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
+      for (const row of rows) expect(row.textContent).not.toContain('·')
       // 规则日程不计入「当天 N 条」：那天只有三条规则日程，数字必须是 0（不画角标）。
       expect(cell.querySelector('.mk-mcell__more')).toBeNull()
       // 不加状态点、不加国别：与发布行靠这两点区分，否则读者以为那天有一条数据。
-      expect(row?.querySelector('.mk-mdot')).toBeNull()
-      expect(row?.querySelector('[data-mcell-country]')).toBeNull()
+      for (const row of rows) {
+        expect(row.querySelector('.mk-mdot')).toBeNull()
+        expect(row.querySelector('[data-mcell-country]')).toBeNull()
+      }
     } finally { await view.done() }
   })
 
@@ -236,6 +240,43 @@ describe('30 天窗同时管名字与左缘', () => {
     try {
       expect(view.cellOf('18').querySelector('.mk-mcell__structure-edge')).toBeNull()
       expect(view.cellOf('18').querySelector('[data-cell-structure-name]')).toBeNull()
+    } finally { await view.done() }
+  })
+})
+
+/** 装不下时：结构日既不显示、也不进 +N（结构日不是发布，`+N` 只数数据）。 */
+describe('结构日一行一个时的行数上限', () => {
+  it('结构日多于可用行：多出来的那条不进 +N', async () => {
+    const view = await render({
+      events: [dateOnly('2026-12-18', 'evt.quad-witching', '四巫日'),
+        dateOnly('2026-12-18', 'evt.index-rebalance-quarterly', '指数季度调整'),
+        dateOnly('2026-12-18', 'evt.index-rebalance-annual', '纳指年度重排')],
+      today: '2026-12-01', month: '2026-12'
+    })
+    try {
+      const cell = view.cellOf('18')
+      // 那天只有规则日程、零条发布：不管显示了几条结构日，角标都必须为 0。
+      expect(cell.querySelector('.mk-mcell__more')).toBeNull()
+      // 显示的每一条都是整名（不许被「·」拼在一起）。
+      for (const row of cell.querySelectorAll('[data-cell-structure-name]')) {
+        expect(['四巫日', '指数季度调整', '纳指年度重排']).toContain(row.textContent?.trim())
+      }
+    } finally { await view.done() }
+  })
+
+  it('结构日与二级同格：结构日各占一行在前、二级在后，且结构日不计入 +N', async () => {
+    const tier2 = { ...ordinary('2026-12-18'), eventNameKey: 'US.RETAIL_SALES.SA.MOM', title: '零售销售' } as MarketCalendarEvent
+    const view = await render({
+      events: [tier2, dateOnly('2026-12-18', 'evt.quad-witching', '四巫日')],
+      today: '2026-12-01', month: '2026-12'
+    })
+    try {
+      const cell = view.cellOf('18')
+      const rows = [...cell.querySelectorAll('.mk-mcell__row')]
+      const structureAt = rows.findIndex((row) => row.hasAttribute('data-cell-structure-name'))
+      const tier2At = rows.findIndex((row) => row.textContent?.includes('零售销售') === true)
+      expect(structureAt).toBeGreaterThanOrEqual(0)
+      expect(tier2At).toBeGreaterThan(structureAt)
     } finally { await view.done() }
   })
 })

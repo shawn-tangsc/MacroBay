@@ -30,37 +30,44 @@ describe('月格计数：规则日程只出角标', () => {
  * 一级指标（含决议类）→ 节日（格子顶部那块，原结构不动）→ 结构日 → 二级指标；
  * 按这个顺序依次填，填满为止，其余进「当天 N 条」；三级与未分级永不进名字位。
  */
-const keysOf = (slots: readonly { kind: string; item?: { metricKey: string }; items?: readonly { metricKey: string }[] }[]) =>
-  slots.map((slot) => slot.kind === 'structure'
-    ? ['structure', ...(slot.items ?? []).map((item) => item.metricKey)]
-    : (slot.item?.metricKey ?? ''))
+/** 槽位 → 断言用的短名：结构日标 `structure:` 前缀（它与发布行同形但含义不同）。 */
+const keysOf = (slots: readonly { kind: string; item?: { metricKey: string } }[]) =>
+  slots.map((slot) => `${slot.kind === 'structure' ? 'structure:' : ''}${slot.item?.metricKey ?? ''}`)
 
 describe('名字位填充：一级 → 结构日 → 二级', () => {
   it('① 一级 + 结构日 + 二级、只够两行：显示一级与结构日，二级进 +N', () => {
     const day = [item('US.CORE_CPI.NSA.YOY'), item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
     const { slots, hidden } = cellCountParts(day, 2, true)
-    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', ['structure', 'evt.quad-witching']])
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', 'structure:evt.quad-witching'])
     expect(hidden).toBe(1)
   })
 
   it('② 只有二级与结构日：结构日在前、二级在后', () => {
     const day = [item('US.RETAIL_SALES.SA.MOM'), item('evt.quad-witching')]
     const { slots } = cellCountParts(day, 2, true)
-    expect(keysOf(slots)).toEqual([['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+    expect(keysOf(slots)).toEqual(['structure:evt.quad-witching', 'US.RETAIL_SALES.SA.MOM'])
   })
 
-  it('③ 12-18：三条结构日连成一行、按优先级排、不出现 +N', () => {
+  it('③ 12-18 行数够时一行一个：四巫日 / 季度调整 / 年度重排，且不出现 +N', () => {
+    const day = [item('evt.index-rebalance-annual'), item('evt.quad-witching'), item('evt.index-rebalance-quarterly')]
+    const { slots, hidden } = cellCountParts(day, 3, true)
+    expect(keysOf(slots)).toEqual(['structure:evt.quad-witching', 'structure:evt.index-rebalance-quarterly',
+      'structure:evt.index-rebalance-annual'])
+    expect(hidden).toBe(0)
+  })
+
+  it('③b 只够两行：显示前两条，第三条既不显示也不进 +N', () => {
     const day = [item('evt.index-rebalance-annual'), item('evt.quad-witching'), item('evt.index-rebalance-quarterly')]
     const { slots, hidden } = cellCountParts(day, 2, true)
-    expect(keysOf(slots)).toEqual([['structure', 'evt.quad-witching', 'evt.index-rebalance-quarterly',
-      'evt.index-rebalance-annual']])
+    expect(keysOf(slots)).toEqual(['structure:evt.quad-witching', 'structure:evt.index-rebalance-quarterly'])
+    // 结构日不是发布：省掉的那条不进「当天 N 条」。
     expect(hidden).toBe(0)
   })
 
   it('④ 行数够时二级指标也露名（不再一律被踢出）', () => {
     const day = [item('US.CORE_CPI.NSA.YOY'), item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
     const { slots, hidden } = cellCountParts(day, 3, true)
-    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', ['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+    expect(keysOf(slots)).toEqual(['US.CORE_CPI.NSA.YOY', 'structure:evt.quad-witching', 'US.RETAIL_SALES.SA.MOM'])
     expect(hidden).toBe(0)
   })
 
@@ -82,7 +89,7 @@ describe('名字位填充：一级 → 结构日 → 二级', () => {
 
   it('30 天窗外结构日连名字都不出（与左缘同一个判据），二级照旧', () => {
     const day = [item('evt.quad-witching'), item('US.RETAIL_SALES.SA.MOM')]
-    expect(keysOf(cellCountParts(day, 2, true).slots)).toEqual([['structure', 'evt.quad-witching'], 'US.RETAIL_SALES.SA.MOM'])
+    expect(keysOf(cellCountParts(day, 2, true).slots)).toEqual(['structure:evt.quad-witching', 'US.RETAIL_SALES.SA.MOM'])
     expect(keysOf(cellCountParts(day, 2, false).slots)).toEqual(['US.RETAIL_SALES.SA.MOM'])
   })
 
@@ -120,8 +127,9 @@ describe('结构日名字：全部显示、按固定优先级排序', () => {
   const quarterly = item('evt.index-rebalance-quarterly')
   const annual = item('evt.index-rebalance-annual')
 
+  // 行数给足：这里验的是排序，不是「几行装得下」（那个在上面 ③ / ③b 已分别钉住）。
   const structureNames = (day: readonly { metricKey: string }[]): readonly string[] =>
-    cellCountParts(day, 2, true).structure.map((entry) => entry.metricKey)
+    cellCountParts(day, 4, true).structure.map((entry) => entry.metricKey)
 
   it('12-18 三条同时在（且按乱序喂进来）：按四巫日 → 季度调整 → 年度重排', () => {
     expect(structureNames([annual, quarterly, quad]))

@@ -11,9 +11,11 @@ import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndi
  * 几条不能动的口径：
  * - 「节日」是格子顶部那块日期级名字块（固定两行、排在事件名字之前），由组件按原结构画，
  *   不在这张填充表里重复占位——它本来就在最上面；
- * - 结构日**同一天合并成一行**：几条用「 · 」连起来、按固定优先级排（四巫日 → 季度调整 →
- *   年度重排 → …），它算**一个**候选，占一行；
+ * - 结构日**一行一个**（用户 2026-12-01 否掉了「用 · 挤成一行」：截图里被截成
+ *   「四巫日 · 指数季度调整 · 纳…」，很难看），与普通事件行同一行高、同一省略规则，
+ *   按优先级排序（四巫日 → 季度调整 → 年度重排 → …）；每条占一行，装不下的就不再显示；
  * - 结构日名字**不计入「当天 N 条」**（规则日程不是发布）：那天只有规则日程时数字是 0，不出 `+3`；
+ *   因此装不下而被省掉的结构日**也不进那个数字**——完整清单在当日列表「市场结构日 · N 条」里；
  * - 结构日名字是否允许由 30 天窗决定（`hasStructureMark` 同一个判据），所以入参是
  *   `structureNameAllowed`，这里不自己再算一遍日期；
  * - 三级、未分级、未映射**永不进名字位**，只进数字。
@@ -22,8 +24,8 @@ import { marketStructureEventKeys, marketStructurePriorityOf } from './macroIndi
  */
 export type CellSlot<T> =
   | Readonly<{ kind: 'event'; item: T }>
-  /** 同一天的结构日合并成一行（已按优先级排好）。 */
-  | Readonly<{ kind: 'structure'; items: readonly T[] }>
+  /** 一条结构日，单独占一行（渲染时不带状态点与国别）。 */
+  | Readonly<{ kind: 'structure'; item: T }>
 
 export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
   items: readonly T[],
@@ -37,21 +39,32 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
   const tierTwo = countable.filter((item) => tierOfMetricKey(item.metricKey) === 2)
 
   const slots: CellSlot<T>[] = []
+  /** 已占住的行数：**结构日也占行**（一行一个），否则它们会把后面的二级挤成「白送的行」。 */
+  let rows = 0
   const shown: T[] = []
-  // ① 一级指标（含决议类）：一级占满行时，结构日与二级都只进数字——不许反过来盖住数据。
+  // ① 一级指标（含决议类）：一级先把行占满时，结构与二级都让位——不许反过来盖住数据。
   for (const item of tierOne) {
-    if (shown.length >= maximum) break
+    if (rows >= maximum) break
     slots.push({ kind: 'event', item })
     shown.push(item)
+    rows += 1
   }
-  // ② 结构日：一个候选占一行，几条名字连起来；30 天窗外连名字都不出（只剩左缘）。
-  const structureShown = structureNameAllowed && structure.length > 0 && shown.length < maximum ? structure : []
-  if (structureShown.length > 0) slots.push({ kind: 'structure', items: structureShown })
+  // ② 结构日：一行一个、按优先级排；30 天窗外连名字都不出（只剩左缘）。
+  const structureShown: T[] = []
+  if (structureNameAllowed) {
+    for (const item of structure) {
+      if (rows >= maximum) break
+      slots.push({ kind: 'structure', item })
+      structureShown.push(item)
+      rows += 1
+    }
+  }
   // ③ 二级指标：回到名字位，但排在最后，填到不行为止。
   for (const item of tierTwo) {
-    if (shown.length + (structureShown.length > 0 ? 1 : 0) >= maximum) break
+    if (rows >= maximum) break
     slots.push({ kind: 'event', item })
     shown.push(item)
+    rows += 1
   }
   return {
     slots,
@@ -60,6 +73,7 @@ export function cellCountParts<T extends Readonly<{ metricKey: string }>>(
     /**
      * 数字 = **当天总条数（不含规则日程）− 已显示条数**。三级与未分级的行永远不露名，
      * 但它们仍是「当天有几条」的组成，所以这里数的是 `countable`，不是「露名候选」。
+     * 结构日不进这个数——没显示出来的那几条同样不进，它们只出现在当日列表那一组里。
      */
     hidden: countable.length - shown.length
   }

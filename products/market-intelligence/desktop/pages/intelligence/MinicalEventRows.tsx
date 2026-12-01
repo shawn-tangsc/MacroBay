@@ -8,7 +8,8 @@ import type { CellSlot } from './minicalCellCount'
  * 两件事的差别人眼要能看出来（界面设计 2026-12-01 定）：
  * - **发布行**：状态点 + 短国名 + 名字（+ `×N` 表示这一期发过多次）；
  * - **结构日行**：只有名字——它不是发布，没有状态点、没有国家；与发布行的区分靠这两点，
- *   以及格子左缘那条竖边。同一天几条结构日**连成一行**（用「 · 」），不额外占行。
+ *   以及格子左缘那条竖边。同一天几条结构日**一行一个**（用户 2026-12-01 否掉了合并成一行：
+ *   截断后成了「四巫日 · 指数季度调整 · 纳…」），行高与省略规则跟发布行完全一致。
  */
 export type MinicalRowItem = Readonly<{
   name: string
@@ -24,7 +25,7 @@ export function MinicalEventRows({ slots }: Readonly<{ slots: readonly CellSlot<
   return <>
     {slots.map((slot, index) => slot.kind === 'structure'
       ? <span className="mk-mcell__row" data-cell-structure-name key={`structure-${index}`}>
-        {slot.items.map((item) => item.name).join(' · ')}
+        {slot.item.name}
       </span>
       : <span className="mk-mcell__row" key={`${slot.item.name}-${slot.item.at}`}>
         <i className={`mk-mdot mk-mdot--${slot.item.state}`} />
