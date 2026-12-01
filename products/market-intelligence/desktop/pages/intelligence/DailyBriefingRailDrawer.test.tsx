@@ -72,6 +72,26 @@ describe('左抽屉的把手是两个档位都有的可发现入口', () => {
   })
 })
 
+describe('列表只挂一次、宽档关着时就是左栏', () => {
+  it('关着时列表仍在树上（宽档那一栏就是它），且只出现一份', async () => {
+    await render(false, false)
+    expect(host.querySelectorAll('.mi-daily-briefing__rail-drawer-body').length).toBe(1)
+    const items = [...host.querySelectorAll('li')].filter((node) => node.textContent === '期次行')
+    expect(items.length).toBe(1)
+  })
+
+  it('开着时还是同一份，不会被挂到第二处', async () => {
+    await render(true, false)
+    const items = [...host.querySelectorAll('li')].filter((node) => node.textContent === '期次行')
+    expect(items.length).toBe(1)
+  })
+
+  it('关着时抽屉的标题行不占位（宽档关着就是一栏列表，不该多一行标题）', async () => {
+    await render(false, false)
+    expect(host.querySelector('[data-briefing-rail-drawer]')!.getAttribute('data-open')).toBe('false')
+  })
+})
+
 describe('焦点跟着抽屉走', () => {
   it('打开后焦点进抽屉（关闭键），关掉后回到把手', async () => {
     await render(true)
@@ -111,25 +131,26 @@ describe('手势方向是镜像的：往右滑开左抽屉', () => {
     return action
   }
 
-  it('往右（deltaX > 0）累计到 40 才开；39 不开', () => {
-    expect(wheelOpen([13, 13, 13])).toBe('none')
-    expect(wheelOpen([13, 13, 14])).toBe('open')
+  it('往右（手指往右滑 = deltaX < 0，与右抽屉同一口径）累计到 40 才开；39 不开', () => {
+    expect(wheelOpen([-13, -13, -13])).toBe('none')
+    expect(wheelOpen([-13, -13, -14])).toBe('open')
   })
 
-  it('往左滑不开左抽屉（那是右抽屉的方向）', () => {
-    expect(wheelOpen([-20, -20, -20])).toBe('none')
+  it('往左滑不许开左抽屉（那是右抽屉的方向）：单次 +40 也不许开', () => {
+    expect(wheelOpen([20, 20, 20])).toBe('none')
+    expect(wheelOpen([40])).toBe('none')
   })
 
   it('开着时往左滑收起', () => {
-    expect(wheelOpen([-20, -20], true)).toBe('close')
-    expect(wheelOpen([20, 20], true)).toBe('none')
+    expect(wheelOpen([20, 20], true)).toBe('close')
+    expect(wheelOpen([-20, -20], true)).toBe('none')
   })
 
   it('竖直为主不算手势（页面照常滚）', () => {
     let session: ReturnType<typeof leftDrawerWheelAction>['session']
     let action: ReturnType<typeof leftDrawerWheelAction>['action'] = 'none'
     for (const index of [1, 2, 3]) {
-      const decision = leftDrawerWheelAction(session, { deltaX: 10, deltaY: 30, now: index * 20, open: false })
+      const decision = leftDrawerWheelAction(session, { deltaX: -10, deltaY: 30, now: index * 20, open: false })
       session = decision.session
       action = decision.action
     }

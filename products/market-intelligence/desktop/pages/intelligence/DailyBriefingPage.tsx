@@ -367,7 +367,7 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
   const { openModelService, bodyClass: chromeBodyClass, poster, editionText, editionLocale } = briefingPageChrome({
     onOpenModelSettings, readyDocument: screenDocument, editions, text, locale
   })
-  // 抽屉开着：列表那一轨让回正文（宽档压缩让位，不是盖住）。窄档本来就是单列，这一条对它无副作用。
+  // 抽屉**开着**时列表脱流盖上来，那一轨让回正文；关着时它就在那一轨里（宽档 = 原来的左栏）。
   const bodyClass = `${chromeBodyClass}${railDrawerOpen ? ' mi-daily-briefing-page__body--rail-parked' : ''}`
 
   /** 期次列表：栅格与抽屉共用这一份，绝不各画一遍。 */
@@ -405,9 +405,14 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
       onBack={onBack}
     />
     <div className={bodyClass}>
-      {/* 期次列表的**唯一**家是左抽屉（用户 2026-12-01）。栅格这一格不再放列表，但轨道留着：
-          抽屉关着时它是空格，开着时由 `--rail-parked` 把这一轨让给正文——不是把两块挤在一起。 */}
-      <div aria-hidden="true" className="mi-daily-briefing-page__rail-slot" data-briefing-rail-slot="true" />
+      {/* 期次列表**只挂一次**：抽屉这一个节点，宽档关着时它就是左栏（在流内），开着时脱流成覆盖层，
+          窄档永远是覆盖层。不做「两处各挂一份」，也不在栅格与抽屉之间搬节点——搬一次就丢滚动位置。 */}
+      <DailyBriefingRailDrawer
+        narrow={railDrawerNarrow}
+        onOpenChange={setRailDrawerOpen}
+        open={railDrawerOpen}
+        text={{ openLabel: text.limits.railDrawerOpen, title: text.limits.railDrawerTitle, closeLabel: text.limits.railDrawerClose }}
+      >{rail}</DailyBriefingRailDrawer>
       <DailyBriefingContent {...{
         // 版次级五颗：吸在正文滚动区顶部，只作用于当前这一版（重新生成 / 发布 / 导出 / 复制 / 删除）。
         editionBar: <DailyBriefingEditionActions
@@ -461,12 +466,6 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
         onRetryRead: () => setReloadKey((key) => key + 1)
       }} />
     </div>
-    <DailyBriefingRailDrawer
-      narrow={railDrawerNarrow}
-      onOpenChange={setRailDrawerOpen}
-      open={railDrawerOpen}
-      text={{ openLabel: text.limits.railDrawerOpen, title: text.limits.railDrawerTitle, closeLabel: text.limits.railDrawerClose }}
-    >{rail}</DailyBriefingRailDrawer>
     {activeGroup ? <DailyBriefingIssueDrawer group={activeGroup} text={text} formatTime={formatTime} onClose={() => setOpenGroup(null)} /> : null}
     {/* 导出的那一张纸在 `DailyBriefingShareHost` 里：它自己一个文件，门禁的截图面名单按文件认
         「导出面」；这里只交出文档、海报 props 与 ref，那句话不在这里拼。 */}

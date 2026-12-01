@@ -12,8 +12,9 @@ import { ANALYSIS_DRAWER_DRAG, wheelGesture, type WheelSession } from './analysi
 /**
  * 一次 wheel 该不该开/关左抽屉。
  *
- * `wheelGesture` 只回答「到没到阈值、方向是哪个符号」，方向语义留在这里：
- * 自然滚动下**手指往右滑 = deltaX > 0 = 打开左抽屉**（与右抽屉相反）。
+ * `wheelGesture` 只回答「到没到阈值、方向是哪个符号」，方向语义留在这里。**符号口径与右抽屉同一份**：
+ * 自然滚动下「手指往右滑 = `deltaX < 0`」（`useAnalysisDrawerWheel.ts:8` 写的是「手指往左滑 =
+ * `deltaX > 0`」，同一条，反过来即得）。所以**左抽屉 = 往右滑 = direction < 0 时开**。
  * 到阈值的那一发由调用方 `preventDefault()`，之前不拦——页面照常滚。
  */
 export function leftDrawerWheelAction(
@@ -23,9 +24,10 @@ export function leftDrawerWheelAction(
   const decision = wheelGesture(session, input)
   if (!decision.fired || decision.session === undefined) return { ...(decision.session === undefined ? {} : { session: decision.session }), action: 'none' }
   const direction = decision.session.direction
-  // 方向镜像：往右滑（direction > 0）开，往左滑关。横向可滚容器里整段不抢，由监听器判。
-  if (direction > 0 && !input.open) return { action: 'open' }
-  if (direction < 0 && input.open) return { action: 'close' }
+  // 方向镜像：往右滑（deltaX < 0 → direction < 0）打开左抽屉，往左滑收起。
+  // 横向可滚容器里整段不抢，由监听器判。
+  if (direction < 0 && !input.open) return { action: 'open' }
+  if (direction > 0 && input.open) return { action: 'close' }
   return { action: 'none' }
 }
 

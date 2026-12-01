@@ -58,9 +58,11 @@ describe('日报页窄档（≤1084）不丢内容', () => {
     expect(declaration(narrow, '.mi-daily-briefing-page__body', 'grid-template-rows')).not.toBe('minmax(0, 1fr)')
   })
 
-  it('页面根在该断点可滚动——不许用 overflow: hidden 把丢内容掩盖过去', () => {
-    expect(declaration(narrow, '.mi-daily-briefing-page', 'overflow-y')).toBe('auto')
-    // 宽档仍然是 hidden：那是「卡片自己滚」的既有设计，这一笔不碰。
+  it('滚动挪到内层——页面根不自滚，否则绝对定位的左抽屉会跟着内容滚', () => {
+    // 2026-12-01 加了左抽屉之后：页面根保持 hidden，滚动交给 `.body`（抽屉相对页面固定）。
+    expect(declaration(narrow, '.mi-daily-briefing-page', 'overflow')).toBe('hidden')
+    expect(declaration(narrow, '.mi-daily-briefing-page__body', 'overflow-y')).toBe('auto')
+    // 宽档同样是 hidden：那是「卡片自己滚」的既有设计。
     const wide = /(?:^|\n)\.mi-daily-briefing-page \{[^}]*\}/m.exec(css)?.[0] ?? ''
     expect(wide).toContain('overflow: hidden')
   })
