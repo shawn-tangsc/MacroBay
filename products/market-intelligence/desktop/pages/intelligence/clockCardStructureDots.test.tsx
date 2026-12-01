@@ -69,10 +69,10 @@ it('draws the cross-month structure day as an arrow with a name card', async () 
   const angle = Math.atan2((tipX ?? 0) - clockCardGeometry.svgWidth / 2,
     clockCardGeometry.svgHeight / 2 - (tipY ?? 0)) * 180 / Math.PI
   expect((angle + 360) % 360).toBeCloseTo(144, 0)
-  // 名字卡在（不是裸标记），且不是按钮。
-  const name = host.querySelector('.mi-clock__structure-name')
+  // 名字卡在（不是裸标记），而且它是真按钮：移上去/聚焦能打开浮层看当天全部结构日。
+  const name = host.querySelector<HTMLButtonElement>('button.mi-clock__structure-name')
   expect(name?.textContent).toBe('四巫日')
-  expect(name?.closest('button')).toBeNull()
+  expect(name?.getAttribute('aria-expanded')).toBe('false')
   // ⓘ 里同一批（点开那颗 ⓘ 才渲染）：标题 + 那一条「日期 · 名称 · N 天后」。
   const info = host.querySelector<HTMLButtonElement>('.mi-clock__info button')!
   await act(async () => info.click())

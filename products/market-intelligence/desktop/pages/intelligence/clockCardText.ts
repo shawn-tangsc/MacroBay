@@ -66,6 +66,10 @@ export const clockCardText = {
     structureLine: '{date} · {name} · {days} 天后',
     structureToday: '{date} · {name} · 今天',
     structurePast: '{date} · {name} · {days} 天前',
+    /* 名字卡浮层里逐条（用户 2026-12-01）：同一天有几条结构日就列几行，名字在前。 */
+    structureEntry: '{name} · {date} · {days} 天后',
+    structureEntryToday: '{name} · {date} · 今天',
+    structureEntryPast: '{name} · {date} · {days} 天前',
     overflowLine: '还有 {count} 个发布不在环上',
     /* 逐条：名字 · 日期 · 几天后；三样都写，读者才知道漏的是哪一条、还剩多久。 */
     overflowItem: '{name} · {date} · {days} 天后',
@@ -145,6 +149,9 @@ export const clockCardText = {
     structureLine: '{date} · {name} · in {days} days',
     structureToday: '{date} · {name} · today',
     structurePast: '{date} · {name} · {days} days ago',
+    structureEntry: '{name} · {date} · in {days} days',
+    structureEntryToday: '{name} · {date} · today',
+    structureEntryPast: '{name} · {date} · {days} days ago',
     overflowLine: '{count} more releases off the ring',
     overflowItem: '{name} · {date} · in {days} days',
     facePath: 'Policy path',

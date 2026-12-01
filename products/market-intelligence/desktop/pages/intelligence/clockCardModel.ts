@@ -79,8 +79,11 @@ export function buildClockCardModel(input: Readonly<{
   names: Readonly<Record<string, string>>
   /** 四个大类名（利率 / CPI / 非农 / PCE）：只有这四个词上环。 */
   categoryNames: Readonly<Record<ClockRingCategory, string>>
-  /** 近 30 天的仓位变化期（结构日）：日期与名字由调用方解析好，这里只算角度与让位。 */
-  structure?: readonly Readonly<{ day: string; name: string; daysUntil: number }>[]
+  /**
+   * 近期仓位变化期（结构日）：日期与名字由调用方解析好，这里只算角度、合并与让位。
+   * `code` 用来排优先级（同一天几条时名字卡只写最高的那条）——缺了不影响画，只是排序按输入顺序。
+   */
+  structure?: readonly Readonly<{ day: string; name: string; daysUntil: number; code?: string }>[]
 }>): ClockCardModel {
   const window = input.now === undefined ? undefined : selectCenterWindow({ now: input.now, metrics: input.metrics })
   const center = clockCenterFace({ today: input.today, metrics: input.metrics,
@@ -111,14 +114,26 @@ function structureMarks(
     .filter((entry) => entry.daysUntil >= -clockArrowGeometry.structureDaysBehind
       && entry.daysUntil <= clockArrowGeometry.structureDaysAhead)
     .sort((left, right) => left.daysUntil - right.daysUntil)
-  // 同一天合并：名字取优先级最高的那条（与月格同一张优先级表），其余只在 ⓘ 清单里出现。
-  const byDay = new Map<string, { day: string; name: string; daysUntil: number; rank: number }>()
+  /**
+   * 同一天合并成**一张卡**：名字取优先级最高的那条（与月格同一张优先级表），后面加省略号；
+   * **这一天的全部**结构日都留在 `entries` 里交给悬停浮层（用户 2026-12-01：移上去要能看到全）。
+   */
+  const byDay = new Map<string, { day: string; name: string; daysUntil: number;
+    entries: Array<{ code: string; name: string; rank: number }> }>()
   for (const entry of inWindow) {
     const rank = marketStructurePriorityOf(entry.code)
     const current = byDay.get(entry.day)
-    if (current === undefined || rank < current.rank) byDay.set(entry.day, { ...entry, rank })
+    if (current === undefined) {
+      byDay.set(entry.day, { day: entry.day, name: entry.name, daysUntil: entry.daysUntil,
+        entries: [{ code: entry.code ?? '', name: entry.name, rank }] })
+      continue
+    }
+    current.entries.push({ code: entry.code ?? '', name: entry.name, rank })
   }
-  const merged = [...byDay.values()].sort((left, right) => left.daysUntil - right.daysUntil)
+  const merged = [...byDay.values()].map((entry) => {
+    const ordered = [...entry.entries].sort((left, right) => left.rank - right.rank)
+    return { ...entry, name: ordered[0]?.name ?? entry.name, ordered }
+  }).sort((left, right) => left.daysUntil - right.daysUntil)
   const futureAngles = arrows.filter((arrow) => arrow.zone === 'future').map((arrow) => arrow.angle)
   const pastAngles = arrows.filter((arrow) => arrow.zone === 'past').map((arrow) => arrow.angle)
   const drawn = merged.filter((entry) => {
@@ -137,14 +152,18 @@ function structureMarks(
       const angle = clockStructureAngle(entry.daysUntil)
       const nameBox = placed.names[entry.day]
       return Object.freeze({
-        key: entry.day, date: entry.day, name: entry.name,
+        key: entry.day, date: entry.day,
+        // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
+        name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
+        entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
         zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
         daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
         ...(nameBox === undefined ? {} : { nameBox })
       })
     })),
     notes: Object.freeze(merged.slice(0, 3).map((entry) => Object.freeze({
-      day: entry.day, name: entry.name, daysUntil: entry.daysUntil
+      // ⓘ 清单里写全名（那里不截断），与名字卡上的省略号形态各管一处。
+      day: entry.day, name: entry.ordered.map((each) => each.name).join(' · '), daysUntil: entry.daysUntil
     })))
   })
 }

@@ -120,10 +120,18 @@ export type ClockRingNote = Readonly<{ category: ClockRingCategory; reason: 'sch
  * 与四类箭头同角度时让位（箭头是数据、更大），但**仍在 ⓘ 清单里**——让位不等于消失。
  */
 export type ClockRingStructureMark = Readonly<{
-  /** 唯一键：`日期`（同一天的多条规则日程合并成一张名字卡）。 */
+  /** 唯一键：`日期`（同一天的多条规则日程共用一张名字卡）。 */
   key: string
   date: string
+  /**
+   * **名字卡上写出来的字**：同一天多条时取优先级最高的那条 + 省略号（`四巫日…`）。
+   *
+   * 用户 2026-12-01：写成「四巫日 · 指数季度调整」会被截成半截，读起来像坏了；省略号是「还有，
+   * 移上去看」的约定，完整清单在悬停浮层里（`entries`）。
+   */
   name: string
+  /** 这一天**全部**结构日，按固定优先级排好（浮层逐条列，不再算一次日期）。 */
+  entries: readonly Readonly<{ code: string; name: string }>[]
   zone: 'past' | 'future'
   /** 距今天数：未来 ≥0，过去 <0。 */
   daysUntil: number

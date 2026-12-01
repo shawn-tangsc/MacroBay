@@ -325,11 +325,11 @@ it('draws the positioning windows as arrows with name cards and lists them in th
   const arrows = [...host.querySelectorAll('path.mi-clock__arrow.is-structure')]
   expect(arrows).toHaveLength(2)
   for (const arrow of arrows) expect(arrow.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+ L/)
-  // ③ 每支配一枚名字卡，且它不是按钮。
-  const names = [...host.querySelectorAll('.mi-clock__structure-name')]
+  // ③ 每支配一枚名字卡；它是真按钮（移上去有浮层列当天全部结构日，不是假控件）。
+  const names = [...host.querySelectorAll<HTMLButtonElement>('button.mi-clock__structure-name')]
   expect(names.map((node) => node.textContent)).toEqual(['四巫日', '指数季度调整'])
   for (const name of names) {
-    expect(name.closest('button')).toBeNull()
+    expect(name.getAttribute('aria-expanded')).toBe('false')
     expect(name.closest('.mi-clock__structure')?.getAttribute('data-structure-day')).toBeTruthy()
   }
   // ⓘ 里那一节：标题 + 每行「日期 · 名称 · N 天后」。标题不再写 30 天（窗口已改成前 15/后 3）。
@@ -340,4 +340,40 @@ it('draws the positioning windows as arrows with name cards and lists them in th
   expect(text).not.toContain('近 30 天仓位变化期')
   expect(text).toContain('11–27 · 四巫日 · 3 天后')
   expect(text).toContain('11–30 · 指数季度调整 · 6 天后')
+})
+
+/**
+ * **结构日名字卡的浮层**（用户 2026-12-01）：同一天有三条结构日时，卡上写「四巫日…」，
+ * 移上去列出当天全部（名称 · 日期 · N 天后）。四条判据都在这里钉住。
+ */
+it('lists every structure day of that date in a Popover when the name card opens', async () => {
+  const structure = [
+    { code: 'evt.index-rebalance-annual', day: '2026-12-18', name: '纳指年度重排', daysUntil: 18 },
+    { code: 'evt.quad-witching', day: '2026-12-18', name: '四巫日', daysUntil: 18 },
+    { code: 'evt.index-rebalance-quarterly', day: '2026-12-18', name: '指数季度调整', daysUntil: 18 }
+  ]
+  const { host } = await render({ model: build({ today: '2026-11-30', metrics, structure }) })
+  // ① 名字卡：最高优先级那条 + 省略号（不是「四巫日 · 指数季度调整」被截成半截）。
+  const name = host.querySelector<HTMLButtonElement>('button.mi-clock__structure-name')!
+  expect(name.textContent).toBe('四巫日…')
+  // ④ 走的是平台 Popover：它有 `aria-expanded`，点开后浮层出现在同一套 detail 容器里。
+  expect(name.getAttribute('aria-expanded')).toBe('false')
+  await act(async () => name.click())
+  // ② 浮层里三行，各带日期与倒计时，顺序按优先级。
+  const rows = [...document.querySelectorAll('.mi-clock__category-detail li')]
+    .map((row) => row.textContent?.trim())
+    .filter((row): row is string => row !== undefined && row.includes('12–18'))
+  expect(rows).toEqual(['四巫日 · 12–18 · 18 天后', '指数季度调整 · 12–18 · 18 天后', '纳指年度重排 · 12–18 · 18 天后'])
+})
+
+it('writes just the name, without an ellipsis, on a date holding a single structure day', async () => {
+  const { host } = await render({ model: build({ today: '2026-11-30', metrics,
+    structure: [{ code: 'evt.black-friday', day: '2026-11-27', name: '黑色星期五', daysUntil: -3 }] }) })
+  const name = host.querySelector<HTMLButtonElement>('button.mi-clock__structure-name')!
+  // ③ 只有一条：不加省略号。
+  expect(name.textContent).toBe('黑色星期五')
+  expect(name.textContent).not.toContain('…')
+  // 过去的那条：浮层写「3 天前」，不写「天后」。
+  await act(async () => name.click())
+  expect(document.body.textContent ?? '').toContain('黑色星期五 · 11–27 · 3 天前')
 })

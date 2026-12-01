@@ -426,13 +426,22 @@ describe('positioning change windows ride on the ring like a category arrow', ()
     expect(withArrow.structure.notes.map((note) => note.name)).toEqual(['四巫日'])
   })
 
-  it('merges the same day into one mark, naming it by priority', () => {
+  it('merges the same day into one mark: 名字最高优先级加省略号，全部条目留给浮层', () => {
     const model = build({ today: '2026-11-24', metrics: [], structure: [
       structureDay(10, '纳指年度重排', 'evt.index-rebalance-annual'),
       structureDay(10, '四巫日', 'evt.quad-witching'),
       structureDay(10, '指数季度调整', 'evt.index-rebalance-quarterly')
     ] })
     expect(model.structure.marks).toHaveLength(1)
+    const mark = model.structure.marks[0]!
+    // 卡上只写最高优先级那条 + 省略号（写成「四巫日 · 指数季度调整」会被卡截成半截）。
+    expect(mark.name).toBe('四巫日…')
+    // 浮层拿到的是一整天、按优先级排好的全部条目。
+    expect(mark.entries.map((entry) => entry.name)).toEqual(['四巫日', '指数季度调整', '纳指年度重排'])
+  })
+
+  it('only one structure day that day → no ellipsis on the card', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [structureDay(10, '四巫日')] })
     expect(model.structure.marks[0]?.name).toBe('四巫日')
   })
 
