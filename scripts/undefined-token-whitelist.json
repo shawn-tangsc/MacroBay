@@ -85,8 +85,8 @@
     "reason": "环心的纵坐标由几何常量 clockCardCenter.svgY 算出，随卡片尺寸与圆环半径变；CSS 侧 transform-origin 里的 var(--mi-clock-center-y, 50%) 只是兜底，写进 tokens.css 会把旋转轴钉在一个与几何脱钩的值上。"
   },
   "--mi-badge-color": {
-    "injectedBy": "MarketAnalysisTimeline.tsx:229",
-    "file": "products/market-intelligence/desktop/pages/intelligence/MarketAnalysisTimeline.tsx",
+    "injectedBy": "AnalysisEntryBadge.tsx:14",
+    "file": "products/market-intelligence/desktop/pages/intelligence/AnalysisEntryBadge.tsx",
     "reason": "一行一个值：取 analysisPosterBadges 表里那枚的 colorToken（十二枚各不相同），把它转成 --mi-badge-color 供 CSS 染描边；静态定义只能写死其中一枚。"
   }
 }
