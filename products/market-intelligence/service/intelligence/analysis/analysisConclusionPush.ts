@@ -54,6 +54,16 @@ export const analysisConclusionPushPolicy = Object.freeze({
    */
   maximumBodyLength: Object.freeze({ 'zh-CN': 300, 'en-US': 700 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
+   * 首句的**远界**（2026-12-01 签署 A4 第 986 行）：中文 800 字、英文 1800 字符。
+   *
+   * 首句本身无上限（有句号就整句给全），但模型偶发失控时会把几千字推上手机——那比截断更糟。
+   * 所以留一道远界：命中就等于**报模型失控**，走兜底截断并记一条独立诊断。
+   *
+   * **这两个数不是可调档**，是跑飞信号：正常路径不该出现，撞到就去查模型/提示词，
+   * 既不许抬 800／1800，也不许用「截断」把事情糊过去（棘轮，990 行）。
+   */
+  runawayFirstSentenceLength: Object.freeze({ 'zh-CN': 800, 'en-US': 1800 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
+  /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
    */
@@ -281,8 +291,13 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   // **取到第一个句号为止、整句给全**（2026-12-01 签署 A3）：这才是「正文只放一整句」的判据，
   // 而不是「凑到 300 字」。上限只在**第一句本身**超出时才起作用：那说明模型写了异常长句，
   // 这时才退到分句边界加省略号。正常一条结论走不到那条路，尾巴也不该有「…」。
+  // **有句号就整句给全，不因为超上限就截**（2026-12-01 签署 B）：上限只防「整段完全没有句末标点」
+  // 这种跑飞情况——那时才退分句边界加省略号、再不行硬切。首句写长了是**写法问题**，去改提示词，
+  // 不拿截断糊过去（用户 2026-12-01：重启后仍看到「…」，因为那条首句本身 322 字）。
   const firstEnd = firstSentenceEnd(combined)
-  const cut = firstEnd !== undefined && firstEnd <= limit
+  // 远界：首句长到这一步就不是「写法偏长」，是模型失控。命中才截，且由调用方记独立诊断。
+  const runaway = firstEnd !== undefined && firstEnd > analysisConclusionPushPolicy.runawayFirstSentenceLength[language]
+  const cut = firstEnd !== undefined && !runaway
     ? Object.freeze({ text: combined.slice(0, firstEnd), overLimit: false })
     : cutAtSentenceEnd(combined, limit)
   // 方向词用【】包起来（用户 2026-12-01：那个词混在句尾不显眼，「空、多、冲突用【】包括」）。
@@ -295,6 +310,26 @@ export function buildAnalysisConclusionBody(input: Readonly<{
     language,
     overLimit: cut.overLimit
   })
+}
+
+/**
+ * 这次的首句是否撞了**远界**（模型失控信号，签署 A4 第 986 行）。
+ *
+ * 与「首句 >60 字」是两件事、两个诊断码：>60 是写法偏长（去改提示词），>800/1800 是失控
+ * （正文已经被兜底截断，要查模型）。合成一个码，看日志时就分不出该改提示词还是该查故障。
+ */
+export function isRunawayFirstSentence(text: string): boolean {
+  const trimmed = text.trim()
+  const language = bodyLanguageOf(trimmed)
+  return firstSentenceLengthOf(trimmed) > analysisConclusionPushPolicy.runawayFirstSentenceLength[language]
+}
+
+/**
+ * 首句长度（到第一个句末标点为止；没有句末标点时是整段长度）。给调用方记一条诊断用——
+ * 超过 60 字的提示是「模型没遵守写法约束」，不是拒收理由：正文照全给，诊断只用来事后核。
+ */
+export function firstSentenceLengthOf(text: string): number {
+  return firstSentenceEnd(text.trim()) ?? text.trim().length
 }
 
 /**

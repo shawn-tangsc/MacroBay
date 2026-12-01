@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
+  isRunawayFirstSentence,
   buildAnalysisConclusionBody,
   cutAtSentenceEnd
 } from './analysisConclusionPush'
@@ -78,28 +79,56 @@ describe('the sentence', () => {
     expect(body.text).not.toContain('撑起这段的是杠杆回补')
   })
 
-  it('only falls back to a clause boundary for an abnormal sentence longer than 300 characters', () => {
-    // 300 只是异常输出的兜底：正常一条结论不该走到这里，更不该在尾巴挂「…」。
-    const clause = '而稳定币七日在流出、ETF 二十日在流出、费率贴着零、杠杆没方向，所以我按区间内修复处理'
-    const longSentence = `开盘这一段我看到的主要变化是：${clause.repeat(8)}。`
-    expect(longSentence.length).toBeGreaterThan(300)
-    const body = buildAnalysisConclusionBody({ summary: longSentence, direction: 'range' })
+  it('only falls back when the paragraph has no sentence end at all — length alone never truncates', () => {
+    // 上限只防「整段完全没有句末标点」这种跑飞。有句号就整句给全，再长也不截——
+    // 首句写长了是写法问题，去改提示词（签署 B）。
+    const noEnd = `${'开盘这一段读数都在正值区间但资金面没有配合'.repeat(30)}`
+    expect(noEnd).not.toContain('。')
+    expect(noEnd.length).toBeGreaterThan(300)
+    const body = buildAnalysisConclusionBody({ summary: noEnd, direction: 'range' })
     expect(body.overLimit).toBe(true)
     expect(body.text.endsWith('… · 【震荡】')).toBe(true)
-    expect(body.text.replace(' · 【震荡】', '').length).toBeLessThanOrEqual(300)
   })
 
-  it('gives the real market-state conclusion in full, ending on its full stop, with no ellipsis', () => {
-    // 用户 2026-12-01 12:0x「怎么还有...？？？」指的就是这一条：它 166 字、首句就是整句，
-    // 在 120 档下必然被切在分句处、尾巴挂「…」。300 档下必须原样给全、结束在「。」。
-    // 夹具取自真库（`mi-as-58167f5d`，2026-12-01T03:16Z 那条），不是手搓句子。
-    const realSummary = 'ETH 24 小时 +1.58%，配合 Binance 永续持仓 24 小时增 5%、组合态回到杠杆回补未拥挤，是 ETH 自身杠杆推的，不是美元或风险资产带动的普涨；BTC 同期 -0.15% 只是跌幅收窄，叠加 BTC 与 ETH 现货 ETF 连续净流出、稳定币 30 日缩了 153.21 亿美元，整体按震荡对待、中期偏空。'
-    expect(realSummary.length).toBe(166)
-    const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'mixed' })
-    // 整句给全：结尾是句号 + 方向词，中间没有任何省略号。
-    expect(body.text).toBe(`${realSummary} · 【信号冲突】`)
+  it('gives a sentence of any length in full as long as it ends with a full stop', () => {
+    // 400 字的一句、以句号结束：整句给全，不许出现省略号。
+    const longButEnded = `${'开盘这一段读数都在正值区间但资金面没有配合'.repeat(17)}。`
+    expect(longButEnded.length).toBeGreaterThan(300)
+    const body = buildAnalysisConclusionBody({ summary: longButEnded, direction: 'range' })
+    expect(body.overLimit).toBe(false)
+    expect(body.text).toBe(`${longButEnded} · 【震荡】`)
     expect(body.text).not.toContain('…')
-    expect(body.text.endsWith('。 · 【信号冲突】')).toBe(true)
+  })
+
+  it('only truncates a first sentence past the runaway far bound (800 chars), and flags it as runaway', () => {
+    // 签署 A4 第 986 行：首句本身无上限，但模型偶发失控不能把几千字推上手机。远界是**跑飞信号**，
+    // 不是可调档；命中就截、并记一条与「>60 字」区分得开的诊断。
+    const runaway = `${'这一段说的是事实与依据，读数都在快照里'.repeat(60)}。`
+    expect(runaway.length).toBeGreaterThan(800)
+    const body = buildAnalysisConclusionBody({ summary: runaway, direction: 'range' })
+    expect(body.overLimit).toBe(true)
+    expect(body.text.endsWith('… · 【震荡】')).toBe(true)
+    expect(body.text.length).toBeLessThan(runaway.length)
+    expect(isRunawayFirstSentence(runaway)).toBe(true)
+    // 322 字那条远未到远界：不截、也不算失控。
+    const normal = `${'这一段说的是事实与依据，读数都在快照里'.repeat(20)}。`
+    expect(normal.length).toBeGreaterThan(300)
+    expect(normal.length).toBeLessThan(800)
+    expect(isRunawayFirstSentence(normal)).toBe(false)
+    expect(buildAnalysisConclusionBody({ summary: normal, direction: 'range' }).overLimit).toBe(false)
+  })
+
+  it('gives the real market-state conclusion in full even though its first sentence is 322 characters', () => {
+    // 用户 2026-12-01 重启后仍看到截断（截图停在「稳定币 30 日 -153.21 亿美元，… · 【偏空】」）。
+    // 真库 `mi-as-5d7ea060`：整段 358 字，**第一句就 322 字**，结束在「（2026-12-01 04:40 UTC）。」。
+    // 签署 B：有句号就整句给全，不因为超兜底而截；方向词在句号之后。
+    const realSummary = 'BTC 24 小时价格收益由 +0.2% 改为 +0.32%、ETH 由 +1.45% 改为 +1.24%、QQQ 由 +0.34% 改为 +0.49%，三个读数都停在正值区间，但上升没有资金面配合：Binance USDT-M 永续 BTC 持仓 24 小时 +4.71%、名义额 63.07 亿美元，ETH +6.12%、名义额 43.22 亿美元，两个资金费率还停在 0% 至 +0.01%，进来的是存量杠杆，没有愿意付溢价的新钱；同期 BTC ETF 20 日累计 -57.94 亿美元、稳定币 30 日 -153.21 亿美元，12 月 9 日加息 25 个基点的市场定价约 95%（截至 2026-12-01 04:40 UTC）。因此短期在区间内来回，中期看弱，反弹高度由存量回补决定，需求端没有接力。'
+    expect(realSummary.slice(0, realSummary.indexOf('。') + 1).length).toBe(322)
+    const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'bearish' })
+    // 整句 322 字全给，结尾是句号 + 方向词，没有省略号。
+    expect(body.text).toBe(`${realSummary.slice(0, 322)} · 【偏空】`)
+    expect(body.text).not.toContain('…')
+    expect(body.text).toContain('（截至 2026-12-01 04:40 UTC）。 · 【偏空】')
   })
 
   it('falls back to the nearest clause boundary when the first sentence alone exceeds the limit', () => {

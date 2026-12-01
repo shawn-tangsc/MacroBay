@@ -58,6 +58,37 @@ describe('the analysis conclusion submit', () => {
     expect(approvedLevels).toContain('channel')
   })
 
+  it('records a diagnostic when the first sentence runs past the 60-character rule, without refusing anything', async () => {
+    // 首句太长是**写法问题**：正文照全给（上面那条用例钉的就是这一点），这里只留一条诊断，
+    // 用来核模型有没有遵守提示词里「第一句 ≤60 字」那条约束。不拒收、不新增失败码。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
+
+    // 40 字首句（合规）：不出诊断。
+    await send(notice({ summary: '抛压来自被动减仓，不是趋势反转，资金面也没有继续恶化。后面的句子不参与首句长度。' }))
+    expect(log).not.toHaveBeenCalled()
+
+    // 90 字首句：正文照全给，但记一条诊断。
+    const longFirst = `${'这一句故意写得很长用来验证诊断会不会真的记下来'.repeat(4)}。`
+    expect(longFirst.length).toBeGreaterThan(60)
+    submit.mockClear()
+    await send(notice({ runId: 'mi-ar-long', summary: longFirst }))
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long', firstSentenceLength: longFirst.length })
+    // 诊断不影响提交：正文照发，方向词仍在句号之后。
+    const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
+    expect(rendered['zh-CN']?.body).toBe(`${longFirst} · 【偏多】`)
+
+    // 撞远界（>800 字）走另一条诊断：那是模型失控，和「写法偏长」必须分得开（签署 A4 第 986 行）。
+    const runaway = `${'这一句故意写得很长用来验证远界会不会被认出来'.repeat(70)}。`
+    expect(runaway.length).toBeGreaterThan(800)
+    log.mockClear()
+    submit.mockClear()
+    await send(notice({ runId: 'mi-ar-runaway', summary: runaway }))
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_RUNAWAY', runId: 'mi-ar-runaway', firstSentenceLength: runaway.length })
+    expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG' }))
+  })
+
   it('titles the notification with the source that started the run', async () => {
     // 用户 2026-12-01：手机上分不清这条是哪条线叫他看的。标题按运行自己的 `moduleId` 与键取。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
