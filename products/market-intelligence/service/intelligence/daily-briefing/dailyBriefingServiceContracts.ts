@@ -187,6 +187,7 @@ export type DailyBriefingTodayFailureCode =
   | 'agent-turn-output-truncated' | 'direction-conflict' | 'row-set-mismatch' | 'model-unavailable' | 'date-out-of-window'
   | 'missing-trading-day-date' // 交易日事实没交代是哪一天（用户 2026-11-29 真机）。
   | 'run-interrupted' | 'invalid-output-language' // 后者：读者能看到的文字不是本期语言，重写仍不合规。
+  | 'model-quota-exhausted' // 模型账号余额/额度用尽（402）：重试与补生成都不会成功，必须与前几种分开。
   | 'not-generated' // 不是失败：只读打开时还没写过这一期。
 
 

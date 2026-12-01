@@ -190,7 +190,7 @@ function IntelligencePageBody(): React.ReactElement {
         两处都不挂这条提示。
       */}
       {!sample.state.active && activeView === 'dashboard' ? (
-        <DailyBriefingGeneratedBanner locale={language} text={text.dailyBriefingGeneratedBanner} />
+        <DailyBriefingGeneratedBanner locale={language} text={text.dailyBriefingGeneratedBanner} failure={text.dashboard.dailyBriefing.failureSentences} />
       ) : null}
       {/* 示例模式横幅只属于看板：门户是入口页，不该挂一条状态条。 */}
       {sample.state.active && activeView === 'dashboard' ? (

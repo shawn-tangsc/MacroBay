@@ -9,6 +9,7 @@ import {
   type DailyBriefingRunTrigger
 } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingPeriodRun, DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingService'
+import { attemptFailureCodeOf, attemptStateOf, type AttemptState } from './dailyBriefingAttemptState'
 import { briefingRailDates } from './dailyBriefingRailDates'
 import { dayAfter, lastDays } from './briefingHistoryWindows'
 
@@ -374,6 +375,11 @@ async function summaryOfLocale(period: PeriodRows, input: Readonly<{
         return attempt === undefined ? undefined : attemptStateOf(attempt)
       })()
   const attemptState = attemptStateFor(input.primary)
+  // 横幅要说清「为什么没生成出来」：同一份尝试记录里的原始原因码（`cancelled` 不算失败原因）。
+  const lastFailureCode = attemptState === 'failed'
+    ? attemptFailureCodeOf((input.attemptRuns ?? []).find((candidate) => candidate.date === date
+      && candidate.periodId === periodId && candidate.locale === input.primary && candidate.state !== 'succeeded'))
+    : undefined
   const completeness = briefingCompleteness({
     ...(expectedLocales ? { expectedLocales } : {}),
     publishedLocales: availableLocales,
@@ -409,6 +415,7 @@ async function summaryOfLocale(period: PeriodRows, input: Readonly<{
     // "Missing one version" only describes an issue that still has a version to compare with.
     ...(completeness.state === 'missing-version' && published ? { state: 'partial' as const } : {}),
     ...(period.missedAtCutoff === true ? { missedAtCutoff: true } : {}),
+    ...(lastFailureCode === undefined ? {} : { lastFailureCode }),
     ...(sessionId ? { sessionId } : {})
   }
 }
@@ -476,12 +483,6 @@ function languagesOf(
  * `cancelled` 不是失败：读者自己取消、被他自己连点顶掉、或暂停原因缺失。它照常结算尝试（补跑
  * 因此知道"跑过"），但**不建行**（`02` v2.176：`A9.18`「发起即建行」的唯一例外）。
  */
-type AttemptState = 'failed' | 'running' | 'cancelled'
-
-function attemptStateOf(attempt: Readonly<{ state: string; failureCode?: string }>): AttemptState {
-  if (attempt.state === 'running') return 'running'
-  return attempt.failureCode === 'cancelled' ? 'cancelled' : 'failed'
-}
 
 /** A9.4: "本期" is the inequality on generatedAt, the latest completed edition of that day. */
 function markCurrent(day: DailyBriefingEditionSummary[]): void {

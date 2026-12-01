@@ -183,7 +183,7 @@ describe('briefing copy guard', () => {
           onOpenSettings: () => undefined,
           client: client as never
         }),
-        createElement(DailyBriefingGeneratedBanner, { locale: 'zh-CN', text: bannerText, client: client as never, now: () => new Date('2026-10-30T04:00:00.000Z') })
+        createElement(DailyBriefingGeneratedBanner, { locale: 'zh-CN', text: bannerText, failure: productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing.failureSentences, client: client as never, now: () => new Date('2026-10-30T04:00:00.000Z') })
         ))))
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })

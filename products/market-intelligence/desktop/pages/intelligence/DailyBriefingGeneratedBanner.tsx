@@ -31,9 +31,12 @@ export type DailyBriefingGeneratedBannerText = Readonly<{
   dismiss: string
 }>
 
+/** 失败句表里的一条：发生了什么 / 接下来怎么办（与失败面板同一份文案，不另写）。 */
+export type DailyBriefingFailureSentence = Readonly<{ what: string; next: string }>
+
 type BannerEdition =
   | Readonly<{ kind: 'generated'; editionKey: string; generatedAt: string }>
-  | Readonly<{ kind: 'pending'; editionKey: string }>
+  | Readonly<{ kind: 'pending'; editionKey: string; lastFailureCode?: string }>
 
 /** 版次身份 = 日期 + 语言；也是 localStorage 的记账单位。 */
 export function dailyBriefingBannerEditionKey(date: string, locale: DailyBriefingLocale): string {
@@ -46,9 +49,15 @@ const pendingStoragePrefix = 'market-intelligence.daily-briefing.pending-banner.
 
 const currentInstant = (): Date => new Date()
 
-export function DailyBriefingGeneratedBanner({ locale, text, client = dailyBriefingClient, now = currentInstant }: Readonly<{
+export function DailyBriefingGeneratedBanner({ locale, text, failure, client = dailyBriefingClient, now = currentInstant }: Readonly<{
   locale: DailyBriefingLocale
   text: DailyBriefingGeneratedBannerText
+  /**
+   * 已知「为什么没生成出来」时读**已有的失败句表**（用户 2026-12-01 真机：模型 402，横幅仍许诺
+   * 补生成，而补生成也不会成功）。同一个原因只能有一份文案——失败面板已逐码写清「发生了什么 /
+   * 接下来怎么办」，横幅再写一遍就是第二份，早晚分叉。
+   */
+  failure: Readonly<Record<string, DailyBriefingFailureSentence>>
   /** 只读列表；页面不需要、也不许为这条横幅读取会触发生成的今日版次。 */
   client?: Pick<DailyBriefingClient, 'list'>
   /** 判断「今天」的瞬时；测试注入固定时钟。 */
@@ -102,7 +111,7 @@ export function DailyBriefingGeneratedBanner({ locale, text, client = dailyBrief
       <span className="mi-daily-brief-banner__time">
         {edition.kind === 'generated'
           ? text.generatedAt.replace('{time}', formatTime(edition.generatedAt))
-          : text.pendingHint}
+          : pendingHintOf(edition, text, failure)}
       </span>
     </div>
     <button className="mi-daily-brief-banner__dismiss" type="button" onClick={dismiss}>
@@ -110,6 +119,30 @@ export function DailyBriefingGeneratedBanner({ locale, text, client = dailyBrief
       {text.dismiss}
     </button>
   </div>
+}
+
+/**
+ * 未生成那一句：**知道原因时不再许诺「补生成」**。
+ *
+ * 读的是摘要里那条最近失败原因码（`lastFailureCode`），不是报错文本：模型账号余额不足时要读者去
+ * 充值或换模型，换模型/模型不可用时要他去换模型——两种「下一步」不同，所以两句话，不是一句
+ * 「出了点问题」。没有失败记录时仍说「打开日报会补生成」，那句是真的。
+ */
+/** 模型这一侧的失败：补生成也不会成功，所以不许再说「打开日报会补生成」。 */
+const modelBlockingCodes: ReadonlySet<string> = new Set([
+  'model-quota-exhausted', 'model-unavailable', 'provider-error', 'model-not-ready',
+  'provider-disabled', 'missing-api-key'
+])
+
+function pendingHintOf(
+  edition: Extract<BannerEdition, { kind: 'pending' }>,
+  text: DailyBriefingGeneratedBannerText,
+  failure: Readonly<Record<string, DailyBriefingFailureSentence>>
+): string {
+  const code = edition.lastFailureCode
+  const sentence = code === undefined || !modelBlockingCodes.has(code) ? undefined : failure[code]
+  // 有句子就照它说（那句里既有「发生了什么」也有「接下来怎么办」）；没有就还是原来那句，且它是真的。
+  return sentence === undefined ? text.pendingHint : `${sentence.what} · ${sentence.next}`
 }
 
 /**
@@ -130,7 +163,9 @@ function newestEditionOfToday(rows: readonly DailyBriefingEditionSummary[]): Dai
 function editionFor(row: DailyBriefingEditionSummary, locale: DailyBriefingLocale): BannerEdition | null {
   const editionKey = dailyBriefingBannerEditionKey(row.date, locale)
   if (row.state === 'generated' && row.generatedAt) return { kind: 'generated', editionKey, generatedAt: row.generatedAt }
-  if (row.state === 'missing') return { kind: 'pending', editionKey }
+  if (row.state === 'missing') {
+    return { kind: 'pending', editionKey, ...(row.lastFailureCode === undefined ? {} : { lastFailureCode: row.lastFailureCode }) }
+  }
   return null
 }
 

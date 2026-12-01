@@ -68,6 +68,7 @@ async function renderBanner(input: Readonly<{
             locale={language}
             now={() => new Date(input.now)}
             text={bannerText(language)}
+            failure={productText[language].pages.intelligence.portal.dashboard.dailyBriefing.failureSentences}
           />
         </ShellTimeZoneProvider>
       </ShellLanguageProvider>
@@ -133,6 +134,38 @@ describe('daily briefing banner', () => {
     expect(host.textContent).toContain(bannerText('zh-CN').pendingTitle)
     expect(host.textContent).toContain(bannerText('zh-CN').pendingHint)
     expect(host.textContent).not.toContain(bannerText('zh-CN').title)
+  })
+
+  it('知道「补生成也不会成功」时不再许诺补生成：余额不足说充值/换模型', async () => {
+    // 用户 2026-12-01 真机：模型 402 被吞成 invalid-shape，横幅仍写「打开日报会补生成」，
+    // 而补生成也不会成功——读者会一直去点那个不会再成功的动作。
+    await renderBanner({
+      editions: [{ ...edition('2026-10-30', 'zh-CN', 'missing'), lastFailureCode: 'model-quota-exhausted' }],
+      now: '2026-10-30T12:00:00.000Z'
+    })
+
+    // 用的是失败句表里那条（一处文案）：既有「发生了什么」，也有「接下来怎么办」。
+    const quota = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing.failureSentences['model-quota-exhausted']
+    expect(host.textContent).toContain(quota.what)
+    expect(host.textContent).toContain(quota.next)
+    expect(host.textContent).not.toContain(bannerText('zh-CN').pendingHint)
+    // 读者要的是「模型服务不可用」，不是上游原文（充值地址这类东西留在诊断里）。
+    expect(host.textContent).not.toContain('402')
+  })
+
+  it('模型不可用（非余额）走另一句：换模型，不提充值', async () => {
+    await renderBanner({
+      editions: [{ ...edition('2026-10-30', 'zh-CN', 'missing'), lastFailureCode: 'model-unavailable' }],
+      now: '2026-10-30T12:00:00.000Z'
+    })
+    const unavailable = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing.failureSentences['model-unavailable']
+    expect(host.textContent).toContain(unavailable.what)
+    expect(host.textContent).not.toContain(bannerText('zh-CN').pendingHint)
+  })
+
+  it('没有失败记录时仍说「打开日报会补生成」——那句是真的', async () => {
+    await renderBanner({ editions: [edition('2026-10-30', 'zh-CN', 'missing')], now: '2026-10-30T12:00:00.000Z' })
+    expect(host.textContent).toContain(bannerText('zh-CN').pendingHint)
   })
 
   it('uses the reader’s language for the not-generated notice', async () => {

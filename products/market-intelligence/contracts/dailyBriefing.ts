@@ -509,6 +509,13 @@ export type DailyBriefingEditionSummary = Readonly<{
   expectedLocales?: readonly DailyBriefingLocale[]
   /** How many writing attempts this edition has; the rail shows it as "N 次" next to the meta. */
   attemptCount?: number
+  /**
+   * 这一版**最近一次失败**的原因码（读者 2026-12-01 真机：模型 402 被说成「格式不合法」，
+   * 看板横幅只能说「打开日报会补生成」，而补生成也不会成功）。
+   *
+   * 只来自本站的尝试记录；成功过的一行不带它。缺席＝没有失败记录或读不到，**不是**「失败原因未知」。
+   */
+  lastFailureCode?: string
   /** The scheduled generation time this period runs at; shown on a day that did not generate. */
   scheduledTime?: string
   generatedAt?: string

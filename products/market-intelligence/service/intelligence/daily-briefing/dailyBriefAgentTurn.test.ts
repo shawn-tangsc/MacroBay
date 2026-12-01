@@ -778,3 +778,34 @@ describe('the citable set (Chief 2026-11-06)', () => {
     expect(runner.finish).toHaveBeenCalledWith('s1', 'abandoned')
   })
 })
+
+describe('模型自己报错时不冒充「格式不合法」（用户 2026-12-01 真机：402 余额不足）', () => {
+  /** 平台把 402 报成 `status: 'error'` + `agent.runtime.provider-account-balance-insufficient`。 */
+  const quotaStopped = {
+    stopped: true as const,
+    stoppedReason: 'failed' as const,
+    failureCode: 'model-quota-exhausted',
+    failureDetail: 'provider-account-balance-insufficient'
+  }
+  const runner = (startResult: Record<string, unknown>) => ({
+    start: vi.fn(async () => ({ sessionId: 's1', created: true, toolInvocations: [], ...startResult })),
+    continue: vi.fn(async () => ({ assistantText: '{}', toolInvocations: [] })),
+    finish: vi.fn(async () => undefined)
+  })
+
+  it('selection 阶段就是 provider 失败：按 reason 收口，且**不发纠正轮**（断言 continue 零调用）', async () => {
+    const r = runner({ assistantText: '', ...quotaStopped })
+    const result = await runDailyBriefAgentTurn({ runner: r as never, document: document('zh-CN'), locale: 'zh-CN' })
+    expect(result).toMatchObject({ state: 'failed', failureCode: 'model-quota-exhausted' })
+    expect(r.continue).toHaveBeenCalledTimes(0)
+  })
+
+  it('正常回话但 JSON 不合法：仍然是 invalid-shape，纠正轮照发一次', async () => {
+    const r = runner({ assistantText: 'I could not finish that.' })
+    // 纠正轮回的是合法 JSON，但缺 stage=select，于是整轮按 invalid-shape 收口——重点是纠正轮**发过**。
+    r.continue = vi.fn(async () => ({ assistantText: '{"stage":"other"}', toolInvocations: [] }))
+    const result = await runDailyBriefAgentTurn({ runner: r as never, document: document('zh-CN'), locale: 'zh-CN' })
+    expect(result).toMatchObject({ state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection' })
+    expect(r.continue).toHaveBeenCalledTimes(1)
+  })
+})
