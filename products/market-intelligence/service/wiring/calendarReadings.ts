@@ -8,6 +8,7 @@ import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
+import { calendarValueKey } from '../intelligence/macro-calendar/macroCalendarManualValues'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
@@ -126,6 +127,12 @@ export function wireCalendarReadings(input: Readonly<{
    * 到期规模那一轮已经写进表了（架构师 2026-11-25）。
    */
   readOptionsExpiryFetchFailure?: () => string | undefined
+  /**
+   * 读者自己填的数（用户 2026-12-01「编辑了改不了」）：**键由 `calendarValueKey` 算**，与写入口
+   * 同一个拼法。不传＝这条装配没带上覆盖层，保存过的值在界面上永远不会出现。
+   */
+  valueOverrides?: Readonly<{ get: (valueKey: string) =>
+    Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt: string }> | undefined }>
 }>): Readonly<{
   standardCalendarReader: ReturnType<typeof createStandardMonthPageReader>
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
@@ -185,7 +192,14 @@ export function wireCalendarReadings(input: Readonly<{
     resolveTitle: (row, locale) => resolveStandardRowTitle(row, locale),
     dayNotes: monthLevelProviders.dayNotes,
     // 期权到期的规模（R46 §6）：只问到期的那些天；空表就是「还没采到」，不是「没有到期」。
-    optionsExpiry: monthLevelProviders.optionsExpiry
+    optionsExpiry: monthLevelProviders.optionsExpiry,
+    // 读者的数贴在**读**这一侧：写入口早就在存了，缺的是读回来这一步。
+    ...(input.valueOverrides === undefined ? {} : {
+      readManualValue: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) => {
+        const key = calendarValueKey(identity)
+        return key === undefined ? undefined : input.valueOverrides!.get(key)
+      }
+    })
   })
   /**
    * 渲染口那条读口要的一份补充：**观测里没有、标准表里有的到期事件族**（整月、不分页）。

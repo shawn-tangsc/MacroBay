@@ -199,3 +199,33 @@ it('classifies the four bad shapes in the order the sentences expect', () => {
   expect(valueInputError('-0.4')).toBeUndefined()
   expect(valueInputError('3')).toBeUndefined()
 })
+
+/**
+ * **铅笔只在写入口一定接受时才出现**（用户 2026-12-01：铅笔点开、改完保存不了，是假控件）。
+ *
+ * 判据与写入口同一个：`calendarValueKey`。以前是「三段字段都在就有铅笔」——段里带分隔符、
+ * 段只有空白或超长时，字段在、键拼不出来，服务端 `rejected`，界面上却先给了铅笔。
+ */
+it('shows no pencil when the value identity cannot be keyed', async () => {
+  // 指标码里带分隔符：`calendarValueKey` 拼不出合法键，写入口必然 rejected。
+  const view = await render(event({ eventNameKey: 'US|CORE_CPI', periodKey: '2026-M09' }), client())
+  const row = view.row('consensus')
+  expect(pencils(row)).toHaveLength(0)
+  // 不是默默不出现：行尾给一句原因（否则读者以为这个值本来就不让改）。
+  expect(row.querySelector('[data-value-unwritable]')?.textContent).toBe(text.details.valueEdit.unavailable)
+  await act(async () => view.root.unmount())
+})
+
+it('shows the pencil when the three-part identity keys cleanly, and saves', async () => {
+  const writer = client()
+  const view = await render(event(), writer)
+  const row = view.row('consensus')
+  expect(pencils(row).length).toBeGreaterThan(0)
+  expect(row.querySelector('[data-value-unwritable]')).toBeNull()
+  await click(pencils(row)[0]!)
+  const input = row.querySelector('input')!
+  await type(input, '3.2')
+  await enter(input)
+  expect(writer.setManualValue).toHaveBeenCalled()
+  await act(async () => view.root.unmount())
+})

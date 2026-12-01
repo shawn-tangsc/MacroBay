@@ -3,6 +3,7 @@ import { Check, Pencil, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
+import { calendarValueKey } from '../../../../service/intelligence/macro-calendar/macroCalendarManualValues'
 import type { MacroEconomicCalendarManualValueResult } from '../../../../contracts/macro/economicCalendarQueryContracts'
 import type { MarketCalendarEvent } from '../../../../contracts/macro/marketCalendarQueryContracts'
 import { useProductTextKey } from '../../../shared/i18n/productTextKey'
@@ -100,7 +101,15 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
   }, [refocus])
 
 
-  const editable = identity !== undefined && client !== undefined
+  /**
+   * **铅笔只在写入口一定接受时才出现**（用户 2026-12-01：铅笔点开、改完保存不了）。
+   *
+   * 判据与写入口**同一个**：`calendarValueKey`（服务端也是先过它，不过就 `rejected`）。
+   * 以前这里是「三段都有字段」——它比写入口松：段里带 `|`、段太长、只有空白时，字段在、键拼不出来，
+   * 于是铅笔出现而保存必失败，成一个假控件。
+   */
+  const writableKey = identity === undefined ? undefined : calendarValueKey(identity)
+  const editable = writableKey !== undefined && client !== undefined
   const open = (field: Field): void => {
     if (!editable) return
     setError(undefined)
@@ -206,6 +215,10 @@ export function MarketValueRows({ event, text, client, renderSurprise, onValueCh
           </span>
         : <span className="mi-calendar-value">
             <strong>{value.displayValue ?? text.market.missingValue}</strong>
+            {/* 拼不出身份键时**不给铅笔**，但要说明为什么——默默不出现，读者会以为这个值本来就不让改。 */}
+            {!editable && identity !== undefined && client !== undefined
+              ? <span className="mi-market-value__unwritable" data-value-unwritable>{text.details.valueEdit.unavailable}</span>
+              : null}
             {editable
               ? <IconButton
                   ariaLabelKey="pages.intelligence.portal.calendar.details.valueEdit.editAria"

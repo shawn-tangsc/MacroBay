@@ -80,6 +80,15 @@ export type StandardEventContext = Readonly<{
   resolveTitle: (row: StandardMonthRow, locale: 'zh' | 'en') => string | undefined
   /** 认不出来源时**只能用 `specifiedSource` 之外的兜底值**；不传就落 `unspecified`。 */
   resolveSource?: (row: StandardMonthRow) => MarketCalendarEvent['source']
+  /**
+   * **读者自己填的数**（用户 2026-12-01：编辑了却改不了）。
+   *
+   * 真因不在写、在**读**：写入口把值存进了覆盖文件，而月格/详情改读标准表之后，这条读路一次都
+   * 没把这层覆盖贴回去——读者看到的一直是源值，于是「保存了也没变」。键必须由 `calendarValueKey`
+   * 算（与写入口同一个拼法），这里只负责按身份问一次。
+   */
+  readManualValue?: (identity: Readonly<{ countryCode: string; metricKey: string; periodKey: string }>) =>
+    Readonly<{ consensus?: { displayValue: string }; actual?: { displayValue: string }; updatedAt?: string }> | undefined
 }>
 
 /** `undefined` ↔ 「这条行没有可显示的名字」：调用方按「不显示」处理，不猜。 */
@@ -107,6 +116,23 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
   const value = (key: string) => (row.values[key] === undefined
     ? null
     : { displayValue: normalizeDisplayValueForMetricKey(row.metricKey, row.values[key]!) })
+  /**
+   * 读者的数**覆盖源值，但标记留在 `valueSources`**：行尾那颗「· 人工」靠它，读者才知道这个数
+   * 是自己填的、不是来源公布的。与市场观测投影走同一个覆盖层（`resolveCalendarManualValues` 的
+   * 数据源），两处贴的值因此不会一边有一边没有。
+   */
+  const manual = context.readManualValue === undefined
+    ? undefined
+    : context.readManualValue({ countryCode: row.countryCode, metricKey: row.metricKey, periodKey: row.periodKey })
+  const withManual = (key: 'consensus' | 'actual', fallback: MarketCalendarEvent['consensus']) => {
+    const own = manual?.[key]
+    return own === undefined ? fallback : { displayValue: own.displayValue }
+  }
+  const manualSources = manual === undefined ? undefined : Object.freeze({
+    ...(manual.consensus === undefined ? {} : { consensus: 'manual' as const }),
+    ...(manual.actual === undefined ? {} : { actual: 'manual' as const }),
+    ...(manual.updatedAt === undefined ? {} : { updatedAt: manual.updatedAt })
+  })
   return {
     // `eventKey` 由稳定身份派生（UUID 形状、跨查询不变）；`observationKey` 是同一身份的明文串，
     // 下游要「同一次发布」时用它，要「稳定的键」时用 eventKey。
@@ -132,7 +158,11 @@ export function standardRowToMarketEvent(row: StandardMonthRow, context: Standar
     // 契约把 `importance` 改成可缺省之后，读者看到的就是「未提供」；在此之前调用方会看到 undefined。
     ...(row.importance === undefined ? {} : { importance: row.importance }),
     scheduledAt: row.scheduledAt ?? `${row.scheduledDate}T00:00:00.000Z`,
-    consensus: value('consensus'), providerPrevious: value('previous'), providerActual: value('actual'),
+    consensus: withManual('consensus', value('consensus')),
+    providerPrevious: value('previous'),
+    providerActual: withManual('actual', value('actual')),
+    ...(manualSources === undefined || Object.getOwnPropertyNames(manualSources).length === 0
+      ? {} : { valueSources: manualSources }),
     // **feed id 优先**：它来自写入时定下的真值；认不出时才回退到装配处给的两档旧值。
     // **feed id 优先**；认不出就用 `unspecified`（不退回删掉的旧源，也不藏这条发布）。
     source: sourceFeedIdOf({ sourceProviderId: row.sourceProviderId, eventType: eventTypeOf(row) })

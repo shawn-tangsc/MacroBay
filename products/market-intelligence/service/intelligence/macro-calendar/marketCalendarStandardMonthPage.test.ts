@@ -283,3 +283,47 @@ describe('出口契约：晚于 asOf 才被观测到的行不许进页', () => {
     expect(isMarketCalendarPage(page, query)).toBe(true)
   })
 })
+
+/**
+ * **读者自己填的数必须从月页读得回来**（用户 2026-12-01「市场预期我编辑了不能改」）。
+ *
+ * 真机复现：覆盖文件里已经有 `US|US.ISM_MANUFACTURING_PRICES.SA.LEVEL|2026-11 → 75.2`，
+ * 而详情行的「市场预期」还是源值 750.0。写入口一直是对的——缺的是读这一侧：月页改读标准表后，
+ * 没人把覆盖层贴回去，于是「保存了也没变」。
+ */
+describe('读者自己填的数：月页要把覆盖层贴回去', () => {
+  const withOverride = (override: { consensus?: { displayValue: string } } | undefined) => {
+    const database = new DatabaseSync(':memory:')
+    ensureCalendarStandardTables(database)
+    upsertCalendarStandardRow(database, { ...base,
+      metricKey: 'US.ISM_MANUFACTURING_PRICES.SA.LEVEL', sourceEventId: 'ism-1',
+      valuesJson: '{"consensus":"750.0","previous":"75.2"}' })
+    return createStandardMonthPageReader({
+      database,
+      resolveTitle: () => 'ISM 制造业物价',
+      sourceOf: () => '0xRouter' as const,
+      ...(override === undefined ? {} : {
+        readManualValue: () => ({ ...override, updatedAt: '2026-12-01T10:00:32.223Z' })
+      })
+    })
+  }
+
+  it('覆盖值替换源值，并在 valueSources 里标成人工', () => {
+    const page = withOverride({ consensus: { displayValue: '75.2' } })
+      .queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-12-01T18:00:00.000Z' })
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((row) => row.consensus !== null)!
+    expect(event.consensus?.displayValue).toBe('75.2')
+    // 行尾那颗「· 人工」靠它：读者要知道这个数是自己填的，不是来源公布的。
+    expect(event.valueSources?.consensus).toBe('manual')
+  })
+
+  it('没有覆盖时照旧是源值，不标人工', () => {
+    const page = withOverride(undefined)
+      .queryMonth({ month: '2026-11', locale: 'zh', asOf: '2026-12-01T18:00:00.000Z' })
+    if (page.state !== 'available') throw new Error('unavailable')
+    const event = page.events.find((row) => row.consensus !== null)!
+    expect(event.consensus?.displayValue).toBe('750.0')
+    expect(event.valueSources).toBeUndefined()
+  })
+})

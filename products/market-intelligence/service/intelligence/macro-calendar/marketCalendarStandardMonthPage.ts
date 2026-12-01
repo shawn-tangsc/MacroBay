@@ -70,6 +70,11 @@ export function createStandardMonthPageReader(deps: Readonly<{
    * 页面不画规模（不是「没有到期」——事件行照旧）。
    */
   optionsExpiry?: (days: readonly string[]) => readonly MarketCalendarOptionsExpiry[]
+  /**
+   * **读者自己填的数**（用户 2026-12-01：编辑了却改不了）。不传＝这条读路没带上覆盖层，
+   * 那么保存过的值在界面上永远不会出现——写成 `rejected` 是谎，写成功后不回显才是这次的真因。
+   */
+  readManualValue?: StandardEventContext['readManualValue']
 }>): StandardMonthPageReader {
   const contexts = new Map<string, { month: string; locale: 'zh' | 'en'; asOf: string; offset: number }>()
   const limit = deps.limit ?? marketCalendarPublicPolicy.maximumEvents
@@ -84,6 +89,7 @@ export function createStandardMonthPageReader(deps: Readonly<{
     const rows = readStandardCalendarMonth(deps.database, { month: input.month, asOf: input.asOf, limit: 5_000 })
     return standardRowsToMarketEvents(rows, {
       locale: input.locale, resolveTitle: deps.resolveTitle,
+      ...(deps.readManualValue === undefined ? {} : { readManualValue: deps.readManualValue }),
       ...(deps.sourceOf === undefined ? {} : {
         resolveSource: (row: Readonly<{ sourceProviderId: string }>) =>
           deps.sourceOf!({ sourceProviderId: row.sourceProviderId })

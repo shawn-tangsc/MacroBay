@@ -337,7 +337,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     timeZone: () => currentReaderTimeZone(),
     ...(deps.log === undefined ? {} : { log: deps.log }),
     writeLayer: macroCalendarBackend.writeLayer,
-    readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(),
+    readOptionsExpiryFetchFailure: () => readOptionSkewFetchFailureCode?.(), valueOverrides: macroCalendarBackend.valueOverrides,
     /* **链式登记**：一个源可能有多条 listener（偏斜的排期 + 日历的开关缓存），
        直接 `set` 会把先登记那条挤掉——那正是「拨了开关、偏斜作业不动」的来源。 */
     onSourceToggle: (sourceId, refresh) => {

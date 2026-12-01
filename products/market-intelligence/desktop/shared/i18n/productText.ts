@@ -1536,7 +1536,10 @@ mi: miText['zh-CN'],
                 empty: '不能为空；要清掉人工值请点「清除」',
                 format: '只填数字，可以带负号和小数点，例如 -0.4',
                 unit: '只填数字，不带 % 或单位',
-                decimals: '最多三位小数'
+                decimals: '最多三位小数',
+                /* 身份键拼不出来（缺段 / 段里有分隔符 / 段超长）时不给铅笔，用这一句说明为什么：
+                   默默不出现，读者会以为这个值本来就不让改。 */
+                unavailable: '这条缺指标码或统计期，暂时不能填'
               } },
             sources: { federalReserve: 'Federal Reserve Board (Fed)', bea: '美国经济分析局（BEA）', blsManualIcs: '美国劳工统计局（BLS，手动 ICS）', blsAutomaticSchedule: '美国劳工统计局（BLS，自动年度日程）' },
             sourceMarkers: { federalReserve: 'Fed', bea: 'BEA', blsManualIcs: 'BLS', blsAutomaticSchedule: 'BLS' },
@@ -3478,7 +3481,8 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 empty: 'Cannot be empty; to remove the manual value, choose Clear',
                 format: 'Numbers only, an optional minus sign and decimal point, e.g. -0.4',
                 unit: 'Numbers only; no % or units',
-                decimals: 'Up to three decimal places'
+                decimals: 'Up to three decimal places',
+                unavailable: 'This row has no indicator code or period yet, so it cannot be filled in'
               } },
             sources: { federalReserve: 'Federal Reserve Board (Fed)', bea: 'Bureau of Economic Analysis (BEA)', blsManualIcs: 'Bureau of Labor Statistics (BLS, manual ICS)', blsAutomaticSchedule: 'Bureau of Labor Statistics (BLS, automatic annual schedule)' },
             sourceMarkers: { federalReserve: 'Fed', bea: 'BEA', blsManualIcs: 'BLS', blsAutomaticSchedule: 'BLS' },
