@@ -38,9 +38,11 @@ describe('who gets woken up', () => {
   })
 
   it('keeps the day and module caps: over the cap is centre only, never silence', () => {
-    // 同一个桶（原因码 + 事件）每天 1 条：第二条只进中心（不是不发）。
-    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 1, module: 1 } }))
+    // 同一个桶（原因码 + 事件组）每天 30 条（A6）：第 31 条起只进中心（不是不发）。
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 30, module: 1 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-trigger-key' })
+    expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 29, module: 1 } }))
+      .toMatchObject({ phone: true })
     // 模块每天 30 条：第 31 条起只进中心。
     expect(analysisConclusionPushesPhone({ sentToday: { byBucket: 0, module: 30 } }))
       .toMatchObject({ phone: false, centerOnly: true, reason: 'quota-module' })
@@ -55,7 +57,7 @@ describe('the dedupe key ignores the run id', () => {
     // 同一份证据重跑会得到新 runId；键里带它就等于给读者发两条同样的结论。
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).toBe('analysis:{triggerKey}:{cutoff}')
     expect(analysisConclusionPushPolicy.dedupeKeyTemplate).not.toContain('run')
-    expect(analysisConclusionPushPolicy.perBucketDailyLimit).toBe(1)
+    expect(analysisConclusionPushPolicy.perBucketDailyLimit).toBe(30)
     // 4 → 30：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析（2026-12-01）。
     expect(analysisConclusionPushPolicy.moduleDailyLimit).toBe(30)
   })

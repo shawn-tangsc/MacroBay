@@ -105,10 +105,10 @@ describe('the analysis conclusion submit', () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const log = vi.fn()
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
-    await send(notice())
-    await send(notice({ runId: 'mi-ar-2' }))
+    for (let index = 0; index < 30; index += 1) await send(notice({ runId: `mi-ar-q-${index}` }))
+    await send(notice({ runId: 'mi-ar-q-31' }))
     expect(log).toHaveBeenCalledWith(expect.objectContaining({
-      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-2', stage: 'delivery', reason: 'quota-trigger-key'
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-q-31', stage: 'delivery', reason: 'quota-trigger-key'
     }))
   })
 
@@ -133,20 +133,26 @@ describe('the analysis conclusion submit', () => {
     }
   })
 
-  it('narrows once the day or module cap is reached, but still submits', async () => {
+  it('keeps both caps at 30: the 31st of a bucket, and the 31st of the module, go centre-only', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const now = () => '2026-11-08T03:10:00.000Z'
-    const send = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
-    // 同一触发键第二条：收窄（只进中心），不是不发。
-    await send(notice())
-    await send(notice({ runId: 'mi-ar-2', conclusionDirection: 'bearish' }))
-    expect(submit).toHaveBeenCalledTimes(2)
-    // 模块上限 30：第 31 条起也收窄，但依旧提交。每条换一个桶。
-    for (let index = 0; index < 28; index += 1) await send(notice({
-      runId: `mi-ar-${index + 3}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
-    }))
+    // 桶上限 30（A6）：同一个桶（原因码 + 事件组）前 30 条都全档提交。
+    const sendBucket = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
+    for (let index = 0; index < 30; index += 1) await sendBucket(notice({ runId: `mi-ar-b-${index}` }))
+    expect(submit).toHaveBeenCalledTimes(30)
     expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
-    await send(notice({ runId: 'mi-ar-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
+    await sendBucket(notice({ runId: 'mi-ar-b-31' }))
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
+
+    // 模块上限 30：换一个通知器、每条换一个桶，第 31 条起只进中心。
+    submit.mockClear()
+    const sendModule = createAnalysisConclusionNotifier({ submit, now, timeZone: () => 'Asia/Shanghai' })
+    for (let index = 0; index < 30; index += 1) await sendModule(notice({
+      runId: `mi-ar-m-${index}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
+    }))
+    expect(submit).toHaveBeenCalledTimes(30)
+    expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
+    await sendModule(notice({ runId: 'mi-ar-m-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
     expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
   })
 
@@ -189,8 +195,8 @@ describe('the analysis conclusion submit', () => {
     const threshold = (bucket: string) => notice({ bucket, triggerKey: 'macro.actual.first-confirmed', conclusionDirection: 'bearish' })
     await send(threshold('severity-confirmed:mi-eg-news'))
     await send(threshold('severity-confirmed:mi-eg-news'))
-    // 同一条事件第二次：只进中心（不是不发）。
-    expect(narrowOf(submit.mock.calls[1]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    // 同一事件第二次：桶上限 30 之下仍全档（A6；重复由去重键挡，不由桶挡）。
+    expect(narrowOf(submit.mock.calls[1]![0] as NotificationSubmitRequest)).toBeUndefined()
     // 不同事件照常，但模块每天 4 条：第五条只进中心。
     await send(threshold('severity-confirmed:mi-eg-b'))
     await send(threshold('provider-surprise-confirmed:mi-eg-c'))
