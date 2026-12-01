@@ -38,6 +38,15 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 修闸，不许抬限。与 `product.manifest.ts` 那个 `dailyLimit` 同数，改一处另一处就漂。
    */
   perBucketDailyLimit: 1,
+  /**
+   * 等提交结果的上限（生产者侧）。
+   *
+   * 2026-12-01 的现场：通知运行时那条**唯一串行队列**卡在一次没返回的提交上，之后所有提交都排在
+   * 它后面等不到执行——没有记录、没有报错、生产者一直 await。所以生产者这一侧必须有上限：
+   * 到点就记一条 `MI_ANALYSIS_CONCLUSION_PUSH_FAILED`（reason=timeout）然后放行，
+   * 不许把发布流程挂在通知上。超时**不代表没发**，只代表这次等不到回执。
+   */
+  notifyTimeoutMs: 15_000,
   moduleDailyLimit: 30,
   /**
    * 正文上限：中文按字、英文按字符。**300 / 700**（2026-12-01 产品经理签署 A3）。

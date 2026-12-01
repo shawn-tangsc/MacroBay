@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type {
   AnalysisRun, EvidenceSnapshot, EventGroup
@@ -10,6 +10,7 @@ import type { NewsInterpretationBody } from '../../../contracts/newsInterpretati
 import { buildAnalysisSnapshotHash } from './analysisHash'
 import { createAnalysisRunService } from './analysisRunService'
 import { lineFor } from './analysisLineRegistry'
+import { analysisConclusionPushPolicy } from './analysisConclusionPush'
 import { marketAnalysisLine } from './marketAnalysisLine'
 import { createMarketAnalysisRepository } from '../store/marketAnalysisRepository'
 
@@ -280,4 +281,77 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
   } finally {
     repository.close()
   }
+})
+
+/**
+ * 不许静默（2026-12-01 用户「AI分析怎么又没推送呢」）：推送那段原来只有一个 `catch {}`，
+ * 于是在库里、日志里都查不到「为什么没推」。现在每一种出口各留一行具名痕迹，
+ * 而且**有上限**——平台提交队列卡住时，发布流程不许跟着挂死。
+ */
+describe('the market line never drops a conclusion push silently', () => {
+  it('records a named skip when the run has no reason code and its key is not a signal', async () => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      // 没有账本行 → 原因码读不到；键不是 signal.* → 回落判据也不成立。
+      const run = { ...claimedRun(repository, 'market'), triggerKey: 'unknown.key' }
+      const logPushDiagnostic = vi.fn()
+      await marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: vi.fn(async () => undefined)
+      })
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
+        reason: 'no-reason-code:unknown.key'
+      }))
+    } finally {
+      repository.close()
+    }
+  })
+
+  it('records the error when the notifier throws, and still publishes', async () => {
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      await expect(marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: vi.fn(async () => { throw new Error('submit-boom') })
+      })).resolves.toBeUndefined()
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify', error: 'Error:submit-boom'
+      }))
+      expect(repository.getSummaryForRun(run.id)).toBeDefined()
+    } finally {
+      repository.close()
+    }
+  })
+
+  it('gives up waiting after the timeout, records it, and does not hang the publish', async () => {
+    // 2026-12-01 的真实形状：提交排在那条唯一队列上等不到执行，生产者一直 await。
+    vi.useFakeTimers()
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    try {
+      repository.appendEventGroup(group)
+      repository.appendSnapshot(snapshot())
+      const run = claimedRun(repository, 'market')
+      const logPushDiagnostic = vi.fn()
+      const pending = marketAnalysisLine.persist(run, output, {
+        repository, snapshot: snapshot(), now: later, idFactory: () => 'mi-as-1', logPushDiagnostic,
+        notifyAnalysisConclusion: () => new Promise<void>(() => {}) // 永不 settle
+      })
+      await vi.advanceTimersByTimeAsync(analysisConclusionPushPolicy.notifyTimeoutMs + 1)
+      await expect(pending).resolves.toBeUndefined()
+      expect(logPushDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+        marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify',
+        error: 'Error:analysis-conclusion-notify-timeout'
+      }))
+    } finally {
+      vi.useRealTimers()
+      repository.close()
+    }
+  })
 })

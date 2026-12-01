@@ -89,6 +89,29 @@ describe('the analysis conclusion submit', () => {
     expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG' }))
   })
 
+  it('leaves a named trace when the submit throws, instead of swallowing it', async () => {
+    // 2026-12-01 用户「又没推送」：这段原来只有 `catch {}`，库里与日志里都查不到原因。
+    const submit = vi.fn(async () => { throw new Error('submit-boom') })
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
+    await expect(send(notice())).resolves.toBeUndefined()
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: 'mi-ar-1', stage: 'notifier', error: 'Error:submit-boom'
+    }))
+  })
+
+  it('says which quota narrowed the push to the centre, so "phone stayed quiet" is explainable', async () => {
+    // 只进中心不是失败，但它解释了手机为什么没响——同桶每天 1 条，第二条起就收窄。
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
+    await send(notice())
+    await send(notice({ runId: 'mi-ar-2' }))
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({
+      marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-2', stage: 'delivery', reason: 'quota-trigger-key'
+    }))
+  })
+
   it('titles the notification with the source that started the run', async () => {
     // 用户 2026-12-01：手机上分不清这条是哪条线叫他看的。标题按运行自己的 `moduleId` 与键取。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))

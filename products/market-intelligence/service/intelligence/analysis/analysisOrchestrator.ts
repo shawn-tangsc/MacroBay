@@ -106,6 +106,15 @@ export type AnalysisOrchestratorResult = Readonly<{
   errorCode?: string
 }>
 
+/**
+ * 结论推送留痕的默认出口。
+ *
+ * 用 console 的 `MI_*` marker 与本文件既有诊断（`MI_ANALYSIS_STORAGE_FAILED` 等）保持同一形态。
+ */
+export function defaultPushDiagnostic(entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>): void {
+  console.log(JSON.stringify(entry))
+}
+
 export function createAnalysisOrchestrator(deps: Readonly<{
   repository: Repository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
@@ -144,6 +153,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
   notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<void>
+  /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
+  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**
    * 触发这次运行的信号长什么样（方向与它带的事实）；读不出来就返回空对象——
    * 没有证据说"反了"，推送只会进中心，不叫醒手机。
@@ -417,7 +428,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
-        ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion })
+        ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
+        // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。
+        logPushDiagnostic: deps.logPushDiagnostic ?? defaultPushDiagnostic
       })
     } catch (error) {
       // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都

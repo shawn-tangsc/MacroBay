@@ -53,6 +53,13 @@ export type AnalysisLinePersistDeps = Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
+  /**
+   * 结论推送的**具名留痕**出口（2026-12-01）。不传就不记（headless 装配），传了就不许自己抛。
+   *
+   * 为什么要这个口子：提交那段原来只有 `catch {}`，于是「没推」在库里、日志里都查不到——
+   * 用户报「又没推送」时只能靠反推。现在每一种出口（没进表、抛错、等不到回执）各留一行。
+   */
+  logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
 }>
 
 /**

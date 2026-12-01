@@ -47,7 +47,14 @@ export type AnalysisConclusionNotifierDeps = Readonly<{
    * 诊断出口（可选）。首句超过提示词要求的 60 字时记一条**不拒收**的留痕：
    * 正文照全给，这条只用来事后核「模型有没有遵守写法约束」。
    */
-  log?: (entry: Readonly<{ marker: string; runId: string; firstSentenceLength: number }>) => void
+  log?: (entry: Readonly<{
+    marker: string
+    runId: string
+    firstSentenceLength?: number
+    stage?: string
+    reason?: string
+    error?: string
+  }>) => void
 }>
 
 /** 读者时区的「今天」：`YYYY-MM-DD`，只用来给计数分桶，不参与任何显示。 */
@@ -90,6 +97,11 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         log?.({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: notice.runId, firstSentenceLength })
       }
       const centerOnly = delivery.centerOnly
+      // 只进中心不是失败，但它解释了「为什么手机没响」，必须能查：写清是哪个配额。
+      if (centerOnly) {
+        log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: notice.runId, stage: 'delivery',
+          reason: delivery.reason ?? 'center-only' })
+      }
       // 请求由**共用构造器**拼：手动发送那条也走它，两条路径只差去重分量与收窄。
       const request: NotificationSubmitRequest = {
         // 事件 id 写在提交点：生产者门禁只认能静态看见的形态（常量成员、字面量、封闭表查表）。
@@ -113,8 +125,11 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       await deps.submit(request)
       dayCounts.module += 1
       dayCounts.byBucket.set(notice.bucket, (dayCounts.byBucket.get(notice.bucket) ?? 0) + 1)
-    } catch {
+    } catch (error) {
       // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+      // 但**不许沉默**：2026-12-01 用户报「又没推送」时，这段 `catch {}` 让库里和日志里都查不到原因。
+      log?.({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: notice.runId, stage: 'notifier',
+        error: error instanceof Error ? `${error.name}:${error.message}` : String(error) })
     }
   }
 }

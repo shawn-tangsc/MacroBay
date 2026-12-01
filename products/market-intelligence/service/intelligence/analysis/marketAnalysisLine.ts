@@ -1,5 +1,5 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
-import { analysisConclusionPushEligible } from './analysisConclusionPush'
+import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from './analysisModelRepair'
@@ -61,27 +61,77 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
     await deps.appendRunSummary?.({ runId: run.id, summary: summary.conclusion?.summary ?? summary.eventAssessment ?? '' })
     // N12：**达到门槛**的那次、写入记录之后，提交一次结论推送。判据是原因码，不是触发键——
     // 键记的是阶段，消息面达门槛的运行也长着宏观的样子（`analysisConclusionPushEligible` 一处判）。
+    //
+    // 2026-12-01：这里原来只包一个 `catch {}`，于是「没推」在库里、日志里都查不到。现在**任何一条
+    // 出口都留具名痕迹**：不入表 → SKIPPED（带是哪种「没进表」）、抛错 → FAILED、等不到回执 → FAILED(timeout)。
+    // 有上限是因为那次故障的形状：平台提交队列卡在一条没返回的提交上，生产者一直 await，什么也看不出。
     const triggerReasonCode = deps.repository.triggerReasonOf?.(run.id)
-    if (deps.notifyAnalysisConclusion !== undefined && analysisConclusionPushEligible({
-      triggerKey: run.triggerKey,
-      ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
-    })) {
-      try {
-        await deps.notifyAnalysisConclusion({
-          runId: run.id,
-          triggerKey: run.triggerKey,
-          // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
-          bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
-          // 标题的来源分类只看运行行的 moduleId（历史行为 null → 「来源未知」）。
-          moduleId: run.moduleId ?? null,
-          cutoff: deps.snapshot.asOf,
-          summary: validated.conclusion.summary,
-          conclusionDirection: validated.conclusion.direction,
-          occurredAt: deps.now
+    if (deps.notifyAnalysisConclusion !== undefined) {
+      const eligible = analysisConclusionPushEligible({
+        triggerKey: run.triggerKey,
+        ...(triggerReasonCode === undefined ? {} : { reasonCode: triggerReasonCode })
+      })
+      if (!eligible) {
+        reportPushDiagnostic(deps.logPushDiagnostic, {
+          marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: run.id, stage: 'eligibility',
+          // 两种「没进表」要分开：没有原因码（老行/未链接）与 原因码不在表里（口径没登记）。
+          reason: triggerReasonCode === undefined ? `no-reason-code:${run.triggerKey}` : `code-not-in-entry-table:${triggerReasonCode}`
         })
-      } catch {
-        // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+      } else {
+        try {
+          await withNotifyTimeout(deps.notifyAnalysisConclusion({
+            runId: run.id,
+            triggerKey: run.triggerKey,
+            // 桶 = 原因码 + 事件：不同事件各算一次，同一条事件重复触发仍是一个桶。
+            bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
+            // 标题的来源分类只看运行行的 moduleId（历史行为 null → 「来源未知」）。
+            moduleId: run.moduleId ?? null,
+            cutoff: deps.snapshot.asOf,
+            summary: validated.conclusion.summary,
+            conclusionDirection: validated.conclusion.direction,
+            occurredAt: deps.now
+          }))
+        } catch (error) {
+          // 通知是记录的附加物：发不出去不许把一次成功的分析变成失败。
+          reportPushDiagnostic(deps.logPushDiagnostic, {
+            marker: 'MI_ANALYSIS_CONCLUSION_PUSH_FAILED', runId: run.id, stage: 'notify',
+            error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+          })
+        }
       }
     }
   }
 })
+
+/** 诊断出口：不传就不记（headless 装配），传了就不许它自己抛。 */
+function reportPushDiagnostic(
+  log: ((entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void) | undefined,
+  entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>
+): void {
+  if (log === undefined) return
+  try {
+    log(entry)
+  } catch {
+    // 留痕失败不能变成发布失败。
+  }
+}
+
+/**
+ * 等通知结果，但**有上限**：到点记一条 timeout 放行。
+ *
+ * 超时不等于没发——那次提交可能还在队列里排着。这里只保证「发布流程不被通知挂住」，
+ * 以及「等不到的时候日志里有一行」，而不是替平台判它失败。
+ */
+async function withNotifyTimeout(work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      work,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('analysis-conclusion-notify-timeout')), analysisConclusionPushPolicy.notifyTimeoutMs)
+      })
+    ])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
