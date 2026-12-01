@@ -90,7 +90,8 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
       eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
       ...buildAnalysisConclusionRequest({
         summary: conclusion.summary,
-        citedCount: summary.evidenceRefs.length,
+        // 手动发送的正文用的是**这条结论自己的方向**（不是「读者重跑」）：标题那种来源名是另一件事。
+        direction: conclusion.direction,
         triggerKey: `manual:${run.eventGroupId}`,
         // 点击时刻进第二个分量：同一条结论点两次是两条键，不会合并成一条，也不占真实事件的键。
         cutoff: `${cutoff}:${clickAt}`,

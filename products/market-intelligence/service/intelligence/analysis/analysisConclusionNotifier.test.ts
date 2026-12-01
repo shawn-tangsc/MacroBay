@@ -24,7 +24,6 @@ const notice = (overrides: Partial<Parameters<ReturnType<typeof createAnalysisCo
   citedFactIds: ['mi-fact-oi', 'mi-fact-price'],
   triggerDirection: 'bearish' as const,
   triggerFactIds: ['mi-fact-oi'],
-  citedCount: 2,
   occurredAt: '2026-11-08T03:10:00.000Z',
   ...overrides
 })
@@ -71,20 +70,27 @@ describe('the analysis conclusion submit', () => {
     await send(notice())
     await send(notice({ runId: 'mi-ar-2', conclusionDirection: 'bearish', citedFactIds: ['mi-fact-oi'] }))
     expect(submit).toHaveBeenCalledTimes(2)
-    // 模块上限 4：第 5 条起也收窄，但依旧提交。
-    for (let index = 0; index < 3; index += 1) await send(notice({ runId: `mi-ar-${index + 3}`, triggerKey: `signal.open-interest.rule-${index}` }))
-    await send(notice({ runId: 'mi-ar-9', triggerKey: 'signal.open-interest.rule-9' }))
-    expect(submit).toHaveBeenCalledTimes(6)
-    expect(narrowOf(submit.mock.calls[5]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    // 模块上限 30（4 → 30，2026-12-01）：第 31 条起也收窄，但依旧提交。
+    // 每条换一个桶：同一触发键同一天只允许 1 条，否则第一条之后就全都只进中心了。
+    for (let index = 0; index < 28; index += 1) await send(notice({
+      runId: `mi-ar-${index + 3}`, triggerKey: `signal.open-interest.rule-${index}`, bucket: `signal:mi-eg-${index}`
+    }))
+    expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
+    await send(notice({ runId: 'mi-ar-31', triggerKey: 'signal.open-interest.rule-31', bucket: 'signal:mi-eg-31' }))
+    expect(submit).toHaveBeenCalledTimes(31)
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
   })
 
-  it('carries one sentence in both languages and lets the body carry the evidence count only when pushing', async () => {
+  it('carries one sentence in both languages, ending with the direction and never the evidence count', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     await send(notice())
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(rendered['en-US']?.body)
-    expect(rendered['zh-CN']?.body).toContain('证据 2 条')
+    // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
+    expect(rendered['zh-CN']?.body).toContain(' · 偏多')
+    expect(rendered['zh-CN']?.body).not.toContain('证据')
+    // 标题这一档不在本笔改动里（来源名判据由架构师另定）。
     expect(rendered['zh-CN']?.title).toBe('分析结论')
     expect(rendered['en-US']?.title).toBe('Analysis conclusion')
   })
@@ -127,10 +133,12 @@ describe('the analysis conclusion submit', () => {
     await send(threshold('provider-surprise-confirmed:mi-eg-c'))
     await send(threshold('medium-score-confirmed:mi-eg-d'))
     await send(threshold('medium-score-confirmed:mi-eg-e'))
-    expect(submit).toHaveBeenCalledTimes(6)
-    // 前四条（含被合并的那条）到手机，模块当天满 4 条之后只进中心。
-    expect(narrowOf(submit.mock.calls[3]![0] as NotificationSubmitRequest)).toBeUndefined()
-    expect(narrowOf(submit.mock.calls[4]![0] as NotificationSubmitRequest)).toEqual(['center'])
-    expect(narrowOf(submit.mock.calls[5]![0] as NotificationSubmitRequest)).toEqual(['center'])
+    // 填到模块当天满 30 条：每条换一个事件组，避开「同一桶 1 条」。
+    for (let index = 6; index < 30; index += 1) await send(threshold(`provider-surprise-confirmed:mi-eg-${index}`))
+    expect(submit).toHaveBeenCalledTimes(30)
+    expect(narrowOf(submit.mock.calls[29]![0] as NotificationSubmitRequest)).toBeUndefined()
+    // 第 31 条：模块当天满 30 条之后只进中心，但依旧提交。
+    await send(threshold('provider-surprise-confirmed:mi-eg-31'))
+    expect(narrowOf(submit.mock.calls[30]![0] as NotificationSubmitRequest)).toEqual(['center'])
   })
 })

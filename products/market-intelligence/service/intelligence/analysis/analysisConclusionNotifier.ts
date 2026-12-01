@@ -36,8 +36,6 @@ export type AnalysisConclusionNotice = Readonly<{
   triggerDirection?: 'bullish' | 'bearish'
   /** 信号带的事实 id；读不出来就是空数组（此时只会算"没有新信息"）。 */
   triggerFactIds?: readonly string[]
-  /** 证据引用条数：正文里的"证据 N 条"。 */
-  citedCount: number
   occurredAt: string
 }>
 
@@ -89,7 +87,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
-          citedCount: notice.citedCount,
+          direction: notice.conclusionDirection,
           // 真实触发键：与事件声明里的 `{triggerKey}` 同名，去重键才展得开。
           triggerKey: notice.triggerKey,
           cutoff: notice.cutoff,

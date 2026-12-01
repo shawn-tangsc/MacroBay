@@ -425,11 +425,12 @@ export const marketIntelligenceProductManifest = {
       requestedDisruptionLevels: ['channel'],
       dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
       dedupeUnit: 'occurrence',
-      // 模块每天 4 条（两条推送合计）——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：
-      // 没有上限就批 channel，等于把结论推送接到信号量上（一次行情抖动就是三条同向结论）。
+      // 模块每天 30 条——与 `analysisConclusionPushPolicy.moduleDailyLimit` 同数：改一处另一处就漂。
+      // 4 → 30 的依据（2026-12-01）：近 14 天已发布条数中位 8.5、峰值 17，4 会压掉真分析。
+      // **棘轮**：撞到 30 说明某个模块的闸在跑飞，修闸，不许抬限。
       // **不声明 `minimumGapMs`**：代码里没有这个数，编一个就是第二个没有出处的阈值；
       // 「同一触发键每天 1 条」由去重键（`triggerKey`+`cutoff`）保证，不靠间隔。
-      dailyLimit: 4,
+      dailyLimit: 30,
       // 不穿免打扰：这条说"结论出来了"，不是必须立刻打断读者的那种事。
       requestedBypassQuietHours: false
     }),

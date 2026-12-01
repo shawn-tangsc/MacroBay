@@ -83,7 +83,6 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
           citedFactIds,
           ...(trigger.direction === undefined ? {} : { triggerDirection: trigger.direction }),
           ...(trigger.factIds === undefined ? {} : { triggerFactIds: trigger.factIds }),
-          citedCount: validated.evidenceRefs.length,
           occurredAt: deps.now
         })
       } catch {

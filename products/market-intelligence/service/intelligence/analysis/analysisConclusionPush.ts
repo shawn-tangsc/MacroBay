@@ -11,8 +11,10 @@ import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
  *
  * 三条写死的口径（`02` 通知表 N12）：
  * - **同向不推手机**：信号方向与结论方向相同 → 只进中心；反向、或结论引用了信号没带的事实才算"新信息"。
- * - **第二条带上下文**：标题沿用「资产 + 规则」，正文带结论摘要与证据引用条数。
- * - **句子只有一句**：结论 + 半句理由，中文 ≤40 字 / 英文 ≤90 字符；超了**截到句末**，绝不截半句。
+ * - **正文只有两样**：结论句（＋半句理由）与**末尾的方向词**。证据条数不再进正文——
+ *   读者要的是「哪条线叫我、这次偏哪边」，不是这次引了几条证据（用户 2026-12-01）。
+ * - **句子只有一句**：中文 ≤40 字 / 英文 ≤90 字符；超了**截到句末**，绝不截半句。
+ *   方向词在截断之后追加，不算进这 40/90 的额度。
  */
 export const analysisConclusionPushPolicy = Object.freeze({
   version: 'analysisConclusionPush.v1',
@@ -26,9 +28,15 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 键里有**截止时刻**：同一条触发键在不同快照上仍是不同的结论，按天并成一条会漏掉当天的第二件事。
    */
   dedupeKeyTemplate: 'analysis:{triggerKey}:{cutoff}',
-  /** 同一个桶（原因码 + 事件）每天 1 条；模块每天 4 条；超出只进中心。 */
+  /**
+   * 同一个桶（原因码 + 事件）每天 1 条；模块每天 30 条；超出只进中心。
+   *
+   * 4 → 30 的依据（2026-12-01）：近 14 天已发布条数 17/9/8/10/15/4/6/10/9/7/3/1/1/16，
+   * 中位 8.5、峰值 17——现值 4 必然压掉真分析。**棘轮**：撞到 30 说明某个模块的闸在跑飞，
+   * 修闸，不许抬限。与 `product.manifest.ts` 那个 `dailyLimit` 同数，改一处另一处就漂。
+   */
   perBucketDailyLimit: 1,
-  moduleDailyLimit: 4,
+  moduleDailyLimit: 30,
   /** 正文上限：中文按字、英文按字符。 */
   maximumBodyLength: Object.freeze({ 'zh-CN': 40, 'en-US': 90 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
@@ -39,6 +47,23 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'zh-CN': { title: '分析结论', reason: '你订阅了信号触发的分析结论提醒。' },
     'en-US': { title: 'Analysis conclusion', reason: 'You subscribed to signal-triggered analysis conclusions.' }
   }),
+  /**
+   * 正文末尾的方向词，**中文与英文各一份**。
+   *
+   * 「可见文案零字面量」与「两处同字」在这里撞上：服务层拿不到渲染层的 i18n 表，
+   * 所以照 `renderedCopy` 的现成做法——服务层留一份同字副本，并说清是哪两处：
+   * - 中文取自 `desktop/pages/intelligence/analysisConclusionDirectionPolicy.markers`
+   *   （它本身与 `marketAnalysisValidationPolicy.directionTerms` 有逐步比对守卫）；
+   * - 英文取自 `productText[language].pages.intelligence.portal.analysisWorkspace.conclusionDirection`。
+   * `analysisConclusionPush.test.ts` 有一条守卫把这三处逐字对上，任一处改了而别处没改就红。
+   *
+   * `undecided` / `mixed` 落「暂不判断」「信号冲突」，**绝不写成「震荡」**：前者是「这次没给方向」，
+   * 写成震荡就是替模型造了一个它没说过的判断。
+   */
+  conclusionDirectionTerms: Object.freeze({
+    'zh-CN': Object.freeze({ bullish: '偏多', bearish: '偏空', range: '震荡', undecided: '暂不判断', mixed: '信号冲突' }),
+    'en-US': Object.freeze({ bullish: 'Bullish', bearish: 'Bearish', range: 'Range-bound', undecided: 'No call yet', mixed: 'Conflicting signals' })
+  }) as Readonly<Record<'zh-CN' | 'en-US', Readonly<Record<AnalysisConclusionDirection, string>>>>,
   /** 结论方向里这五个是"有方向"的取值，其余按"没表态"处理。 */
   directionKeys: ['bullish', 'bearish', 'range', 'undecided', 'mixed'] as readonly AnalysisConclusionDirection[],
   /**
@@ -66,7 +91,15 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'market-state-sharp-move',
     'market-state-range-break',
     'market-state-reading-flip',
-    'market-state-no-match'
+    'market-state-no-match',
+    /**
+     * 定时盘口三条（2026-12-01 纳入）。**名字是查出来的，不是猜的**：
+     * `analysisSignificancePolicy.ts` 的 `sessionSlot{Asia,Europe,Us}` 与账本里写的就是这三个串。
+     * 它们以前不在任何一张表里，所以盘口分析照跑、时间轴有帖子、手机永远不响。
+     */
+    'session-slot-asia',
+    'session-slot-europe',
+    'session-slot-us'
   ] as readonly string[],
   /**
    * 明确**不进**结论推送的模块规则码，每条都要写理由。
@@ -74,7 +107,20 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * 存在的意义是让「决定不推」与「忘了决定」长得不一样：`queuedRuleReasonCodes` 里的码必须出现在
    * 这里或上面的 `thresholdReasonCodes` 里，否则用例红。
    */
-  excludedReasonCodes: [] as readonly Readonly<{ code: string; reason: string }>[]
+  excludedReasonCodes: [
+    {
+      code: 'restart-initial-compensated',
+      reason: '进程重启后补跑的那次首份分析：它不是在讲新发生的事，是补上没跑完的活。'
+    },
+    {
+      code: 'restart-review-compensated',
+      reason: '进程重启后补跑的复盘：读者已经在应用里看到首份结论，补跑不是新信息。'
+    },
+    {
+      code: 'manual-request',
+      reason: '读者刚在界面上点的那一下：屏幕上已经有结果，再推一条手机是自说自话（手动发送另有入口）。'
+    }
+  ] as readonly Readonly<{ code: string; reason: string }>[]
 })
 
 /**
@@ -127,8 +173,12 @@ export type AnalysisConclusionPushDecision = Readonly<{
 }>
 
 /**
- * 截到句末：只在句末标点之后结束；一个句末标点都在上限内找不到时，返回**整句**（`overLimit`），
- * 宁可略长也不截半句——半句话读起来像模型说漏了，比多几个字严重。
+ * 截到句末：只在句末标点之后结束。
+ *
+ * **一个句末标点都落在上限内时不许退回整段**（2026-12-01 的现场：第一句本身就超过 40 字，
+ * 旧写法于是把几百字整段推上手机）。按 `intelligence-notification-catalog.md` 的口径：首句优先——
+ * 退到**最近的分句边界**（逗号/分号/顿号/冒号）并加省略号；连分句边界都没有时，硬截到上限内再加
+ * 省略号。省略号算在上限里，正文不会因此超长。
  */
 export function cutAtSentenceEnd(text: string, limit: number): Readonly<{ text: string; overLimit: boolean }> {
   const trimmed = text.trim()
@@ -140,8 +190,34 @@ export function cutAtSentenceEnd(text: string, limit: number): Readonly<{ text: 
     if (end > limit) break
     last = end
   }
-  if (last <= 0) return Object.freeze({ text: trimmed, overLimit: true })
-  return Object.freeze({ text: trimmed.slice(0, last), overLimit: true })
+  if (last > 0) return Object.freeze({ text: trimmed.slice(0, last), overLimit: true })
+  // 首句比上限还长（或整段没有句末标点）：退到最近的分句边界，保留省略号表示被截断。
+  // 边界字符就是这几个：中文 `，；：、` 与英文 `, ; :`——它们都是「句子还没说完」的停顿，
+  // 切在这里读者知道后面还有；切在括号里面（「（本机 08:00，…」）会读成没闭合的半截，所以跳过
+  // **未闭合括号内**的边界。
+  const CLAUSES = /[，,；;、:：]/g
+  let lastClause = -1
+  for (const match of trimmed.matchAll(CLAUSES)) {
+    const end = (match.index ?? 0) + match[0].length
+    if (end > limit - 1) break
+    if (insideUnclosedBracket(trimmed, match.index ?? 0)) continue
+    lastClause = end
+  }
+  const keep = lastClause > 0 ? lastClause : Math.max(1, limit - 1)
+  return Object.freeze({ text: `${trimmed.slice(0, keep)}…`, overLimit: true })
+}
+
+/** 这个位置是否落在还没闭合的括号里（中文/英文括号与引号都算）。 */
+function insideUnclosedBracket(text: string, index: number): boolean {
+  const pairs: Readonly<Record<string, string>> = { '（': '）', '(': ')', '“': '”', '「': '」', '【': '】' }
+  const stack: string[] = []
+  for (const char of text.slice(0, index)) {
+    if (Object.hasOwn(pairs, char)) stack.push(pairs[char]!)
+    else if (char === '）' || char === ')' || char === '”' || char === '」' || char === '】') {
+      if (stack.at(-1) === char) stack.pop()
+    }
+  }
+  return stack.length > 0
 }
 
 /** 正文语言：含中日韩字符按中文算（40 字），否则按英文算（90 字符）。 */
@@ -150,23 +226,30 @@ export function bodyLanguageOf(text: string): AnalysisPushLanguage {
 }
 
 /**
- * 正文：一句结论 + 半句理由；推手机时再带证据条数（第二条带上下文）。
- * 理由只取结论之后的半句——不另写句子，也不把三段正文塞进来。
+ * 正文：一句结论 + 半句理由 + 末尾的方向词。
+ *
+ * 理由只取结论之后的半句——不另写句子，也不把三段正文塞进来。证据条数**不进正文**
+ * （2026-12-01 用户的取舍：手机上只有来源、结论与方向有用），方向词由调用方传进来，
+ * 不在这里重判一次（`AnalysisConclusionNotice.conclusionDirection` 已经是那次运行的结果）。
  */
 export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
-  citedCount: number
-  withContext: boolean
+  direction: AnalysisConclusionDirection
 }>): Readonly<{ text: string; language: AnalysisPushLanguage; overLimit: boolean }> {
   const summary = input.summary.trim()
   const reason = (input.reason ?? '').trim()
   const half = reason.length === 0 ? '' : `，${firstClause(reason)}`
-  const context = input.withContext ? (containsCjk(summary) ? ` · 证据 ${input.citedCount} 条` : ` · ${input.citedCount} evidence refs`) : ''
   const language = bodyLanguageOf(summary)
   const limit = analysisConclusionPushPolicy.maximumBodyLength[language]
   const cut = cutAtSentenceEnd(`${summary}${half}`, limit)
-  return Object.freeze({ text: `${cut.text}${context}`, language, overLimit: cut.overLimit })
+  return Object.freeze({ text: `${cut.text} · ${directionTerm(input.direction, language)}`, language, overLimit: cut.overLimit })
+}
+
+/** 方向词：按正文语言取那一份；越档的值不许落到「震荡」，一律按「暂不判断」处理。 */
+export function directionTerm(direction: AnalysisConclusionDirection, language: AnalysisPushLanguage): string {
+  const terms = analysisConclusionPushPolicy.conclusionDirectionTerms[language]
+  return terms[direction] ?? terms.undecided
 }
 
 function containsCjk(text: string): boolean {
@@ -224,7 +307,8 @@ export function analysisConclusionPushesPhone(input: Readonly<{
  */
 export function buildAnalysisConclusionRequest(input: Readonly<{
   summary: string
-  citedCount: number
+  /** 这次结论自己的方向（`conclusion.direction`）：正文末尾那个词由它决定。 */
+  direction: AnalysisConclusionDirection
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
   triggerKey: string
   /** 去重键 `analysis:{triggerKey}:{cutoff}` 的第二个分量；手动发送是 `${截止时刻}:${点击时刻}`。 */
@@ -232,12 +316,7 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   occurredAt: string
   centerOnly: boolean
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
-  const body = buildAnalysisConclusionBody({
-    summary: input.summary,
-    citedCount: input.citedCount,
-    // 推手机时才追「证据 N 条」：只进中心的那条不该在通知中心里写着「· 证据 2 条」而手机没响。
-    withContext: !input.centerOnly
-  })
+  const body = buildAnalysisConclusionBody({ summary: input.summary, direction: input.direction })
   return {
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),

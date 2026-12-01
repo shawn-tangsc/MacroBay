@@ -74,8 +74,8 @@ describe('sending one conclusion to the channel', () => {
     expect(request.eventTypeId).toBe('market-intelligence.analysis.conclusion')
     // 读者点名要发：不收窄，手机那一档照排。
     expect(request.narrowedDisruptionLevels).toBeUndefined()
-    // 正文与自动推送同一条规则：一句结论 + 证据条数（推手机才带）。
-    expect((request.rendered as Record<string, { body: string }>)['zh-CN']!.body).toBe('多头被清，价格跌到位后买盘回来了。 · 证据 2 条')
+    // 正文与自动推送同一条规则：一句结论 + 末尾的方向词（这条结论自己是偏空）。
+    expect((request.rendered as Record<string, { body: string }>)['zh-CN']!.body).toBe('多头被清，价格跌到位后买盘回来了。 · 偏空')
   })
 
   it('hands every per-channel result back to the reader, not just the aggregate state', async () => {
