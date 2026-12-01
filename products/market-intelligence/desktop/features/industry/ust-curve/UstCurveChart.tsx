@@ -7,8 +7,9 @@ import { ustTooltipLeft } from './ustCurveModel'
 /**
  * 五条期限的曲线。只画 `view` 里给的线（价差与实际利率不进这里），窗口是模型切好的同一份。
  *
- * 三条几何规则照原型，不在这里重新发明：右缘留 112（线末读数要写「期限 + 值」，96 会把多的那位裁掉）、
- * 值域取自**画出来的**那组数（归一模式是 bp，拿水平值定域会把线画到框外）、归一模式必有 0 线。
+ * 三条几何规则照原型，不在这里重新发明：右缘只留 16（2026-12-01 用户要求去掉线末的「期限 + 值」，
+ * 默认不显示——期限靠悬浮提示认）、值域取自**画出来的**那组数（归一模式是 bp，拿水平值定域会把线画到框外）、
+ * 归一模式必有 0 线。
  *
  * 文案全部由调用方格式化后传进来（日期、百分数、基点、期限名），组件不拼句子。
  */
@@ -33,10 +34,9 @@ export type UstCurveChartProps = Readonly<{
 }>
 
 const GUTTER_LEFT = 52
-const GUTTER_RIGHT = 112
+const GUTTER_RIGHT = 16
 const TOP = 8
 const BOTTOM_GAP = 18
-const LABEL_GAP = 14
 
 export function UstCurveChart({ view, mode, ariaLabel, format }: UstCurveChartProps): ReactElement {
   const frameRef = useRef<HTMLDivElement | null>(null)
@@ -90,15 +90,6 @@ export function UstCurveChart({ view, mode, ariaLabel, format }: UstCurveChartPr
 
       {geometry.series.map((entry) => <path key={`line-${entry.id}`} className="mi-ust__line" data-tenor={entry.id} d={entry.path} />)}
 
-      {geometry.ends.map((end) => <g key={`end-${end.id}`} data-tenor={end.id}>
-        <path className="mi-ust__leader" data-tenor={end.id}
-          d={`M${end.lineX},${end.lineY} L${geometry.plotRight + 8},${end.lineY} L${geometry.plotRight + 8},${end.y}`} />
-        <text className="mi-ust__axis mi-ust__axis--end" x={geometry.plotRight + 12} y={end.y + 4} data-tenor={end.id}>
-          <tspan fill="var(--ust-color)">{format.tenor(end.id)}</tspan>
-          <tspan dx="4" fill="var(--text-strong)">{end.label}</tspan>
-        </text>
-      </g>)}
-
       {hover !== undefined && day !== undefined
         ? <g>
           <line className="mi-ust__crosshair" x1={geometry.xAt(hover)} x2={geometry.xAt(hover)} y1={TOP} y2={geometry.bottom} />
@@ -138,7 +129,6 @@ type Geometry = Readonly<{
   xTicks: readonly Readonly<{ index: number; x: number; label: string; anchor: 'start' | 'middle' | 'end' }>[]
   zeroY?: number
   series: readonly Readonly<{ id: string; path: string; values: readonly (number | null)[] }>[]
-  ends: readonly Readonly<{ id: string; y: number; lineX: number; lineY: number; label: string }>[]
   xAt: (index: number) => number
   yAt: (value: number) => number
 }>
@@ -190,32 +180,10 @@ function layout(view: UstCurveView, mode: UstCurveMode, width: number, height: n
     return { id: entry.id, path: path.trim(), values: entry.values }
   })
 
-  const ends: { id: string; y: number; lineX: number; lineY: number; label: string }[] = []
-  for (const entry of view.series) {
-    let index = entry.values.length - 1
-    while (index >= 0 && entry.values[index] === null) index -= 1
-    const value = index >= 0 ? entry.values[index] : null
-    if (value === null || value === undefined) continue
-    ends.push({
-      id: entry.id, y: yAt(value), lineX: xAt(index), lineY: yAt(value),
-      label: mode === 'level' ? format.level(value) : format.bp(value)
-    })
-  }
-  ends.sort((left, right) => left.y - right.y)
-
-  // 线末读数互相挤开：14px 是 11 号字一行的最小间距，再小两行会叠在一起。
-  for (let index = 1; index < ends.length; index += 1) {
-    if (ends[index]!.y - ends[index - 1]!.y < LABEL_GAP) ends[index]!.y = ends[index - 1]!.y + LABEL_GAP
-  }
-  const overflowBottom = ends.length ? ends[ends.length - 1]!.y - (bottom - 4) : 0
-  if (overflowBottom > 0) for (const end of ends) end.y -= overflowBottom
-  const overflowTop = ends.length ? TOP + 6 - ends[0]!.y : 0
-  if (overflowTop > 0) for (const end of ends) end.y += overflowTop
-
   return {
     plotLeft, plotRight, plotWidth, bottom, ticks, xTicks,
     ...(mode === 'normalized' ? { zeroY: yAt(0) } : {}),
-    series, ends, xAt, yAt
+    series, xAt, yAt
   }
 }
 

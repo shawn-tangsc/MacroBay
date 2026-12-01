@@ -257,12 +257,12 @@ describe('国债收益率卡', () => {
     const { host, unmount } = mount()
     try {
       const svg = host.querySelector('svg.mi-ust__svg')!
-      // 最右一列：图的右缘 = 800 − 112 = 688；指针落在这里，十字线就在最后一根上。
-      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 688, bubbles: true })) })
+      // 最右一列：图的右缘 = 800 − 16 = 784（线末读数已去掉，右缘只留 16）；指针落在这里，十字线就在最后一根上。
+      act(() => { svg.dispatchEvent(new MouseEvent('mousemove', { clientX: 784, bubbles: true })) })
       const tooltip = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
       expect(tooltip).not.toBeNull()
-      // 右边放不下（800 − 688 = 112 < 228）→ 翻到左侧 688 − 12 − 210 = 466，右缘 676 不越界。
-      expect(tooltip.style.left).toBe('466px')
+      // 右边放不下（800 − 784 = 16 < 228）→ 翻到左侧 784 − 12 − 210 = 562，右缘 772 不越界。
+      expect(tooltip.style.left).toBe('562px')
       expect(parseFloat(tooltip.style.left) + 210).toBeLessThanOrEqual(800 - 6)
       // 默认归一：牌上的数是 bp。
       const normalizedValues = cells(tooltip, 'b').map(text)
@@ -273,7 +273,7 @@ describe('国债收益率卡', () => {
       const level = cells(host, '.segmented__item').find((item) => text(item) === t('mode.level'))!
       act(() => { level.click() })
       const next = host.querySelector<HTMLElement>('[data-ust-tooltip]')!
-      expect(next.style.left).toBe('466px')
+      expect(next.style.left).toBe('562px')
       const levelValues = cells(next, 'b').map(text)
       expect(levelValues.length).toBe(normalizedValues.length)
       for (const value of levelValues) expect(value).toMatch(/%$/)

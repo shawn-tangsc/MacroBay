@@ -83,8 +83,6 @@
 .mi-ust__dot { fill: var(--ust-color); }
 .mi-ust__crosshair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .mi-ust__axis { fill: var(--muted); font-size: var(--mi-chart-label-size); font-variant-numeric: tabular-nums; }
-.mi-ust__axis--end { font-size: var(--font-meta); }
-.mi-ust__leader { stroke: var(--ust-color); stroke-width: 1; opacity: .55; }
 
 .mi-ust__tooltip {
   position: absolute; z-index: 4; width: 210px; max-width: calc(100% - 16px); padding: 8px;
