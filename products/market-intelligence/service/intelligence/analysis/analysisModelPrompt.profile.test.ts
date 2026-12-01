@@ -58,8 +58,10 @@ describe('导读只投一节', () => {
     expect(profileAt).toBeGreaterThanOrEqual(0)
     expect(rulesAt).toBeGreaterThanOrEqual(0)
     expect(profileAt).toBeLessThan(rulesAt)
-    // 读者是交易员：持仓含义、触发读数、失效条件、最可能错在哪，四项必须都在。
-    for (const item of ['持仓含义', '触发动作的读数', '失效条件', '最可能错在哪一步']) expect(prompt, item).toContain(item)
+    // 读者是交易员：持仓含义、该盯的读数、失效条件、最可能错在哪，四项必须都在。
+    for (const item of ['持仓含义', '该盯的读数', '失效条件', '最可能错在哪一步']) expect(prompt, item).toContain(item)
+    // 2026-12-01：这一层写的是局势，不是给读者派活的命令——「去你用的交易所翻一下」那句的根因就在这里。
+    expect(prompt).toContain('写的是局势，不是给读者的命令')
     // 并且明确要求按这一节的必答问题组织、第一句先说触发物。
     expect(prompt).toContain('按这一节的「必答问题」组织')
     expect(prompt).toContain('触发物')
