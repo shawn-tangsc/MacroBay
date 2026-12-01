@@ -29,10 +29,11 @@ describe('notification breaker', () => {
     const nextDay = decideNotificationBreaker({ counters: first.counters, ownerId: 'a', now: '2026-11-02T00:01:00.000Z' })
     const otherOwner = decideNotificationBreaker({ counters: nextDay.counters, ownerId: 'b', now: '2026-11-01T23:59:00.000Z' })
 
+    // 2026-12-01 起 key 带 kind（center/channel），仍按 owner × UTC 日分桶。
     expect(otherOwner.counters).toEqual({
-      'a|2026-11-01': 1,
-      'a|2026-11-02': 1,
-      'b|2026-11-01': 1
+      'center|a|2026-11-01': 1,
+      'center|a|2026-11-02': 1,
+      'center|b|2026-11-01': 1
     })
   })
 

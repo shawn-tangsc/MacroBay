@@ -320,6 +320,9 @@ export const marketIntelligenceProductManifest = {
       // 同一件事一条：键由 `storyKey` 构成（跨媒体归并键，同簇一个键），重复提交由平台合并计数。
       dedupeKeyTemplate: 'sentiment-alert:{storyKey}',
       dedupeUnit: 'occurrence',
+      // 手机额度按去重故事数：一天最多打扰读者 10 个故事（2026-12-01 产品口径），
+      // 超了照写记录、只是不推手机——与中心那 50 条不是同一个桶。
+      channelDailyLimit: 10,
       requestedBypassQuietHours: false
     }),
     // 舆情到达提醒的两条声明在 `contracts/newsArrivalNotificationEvents.ts`（体积门禁 500 行）：

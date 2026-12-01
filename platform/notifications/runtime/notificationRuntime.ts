@@ -40,13 +40,14 @@ import { countCriticalFactBypassesForCatalog } from './notificationBypassQualifi
 import { rejectionTraceLevel } from '../contracts/notificationSubmitRejection'
 import { reportPersistFailure, traceSubmitFailure } from './notificationSubmitFailureTrace'
 import { pruneNotificationDailyCounters } from './notificationBreaker'
-import { countSameEventToday, decideDailyCap, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
+import { countSameEventToday, foldSuppressedIntoLatest, withCenterForDisruptiveChannels } from './notificationAggregate'
 import { evaluateProducerGate } from './notificationProducerGate'
 import { emitBackoffEvent } from './notificationBackoffEvents'
 import { reportProviderCredentialFlip, type ProviderCredentialSignal } from './notificationCredentialHealth'
 import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
+import { decideSubmitQuota } from './notificationSubmitQuota'
 import {
   normalizeRequestedChannels,
   routeTransientDelivery,
@@ -299,23 +300,20 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
       }
     }
 
-    const ownerId = deps.catalog.get(request.eventTypeId)?.productId ?? 'platform'
-    const cap = decideDailyCap({
-      records: state.records,
-      request: plan.incoming,
-      ownerId,
-      counters: state.dailyCounters,
-      now
-    })
-    const dailyCounters = cap.counters
+    const entry = deps.catalog.get(request.eventTypeId)
+    const ownerId = entry?.productId ?? 'platform'
+    // 两套计数（2026-12-01）：会发手机的走手机额度，纯中心的才进中心桶——判据在 `notificationSubmitQuota`。
+    const quota = decideSubmitQuota({ state, request: plan.incoming, record: plan.record, ownerId, now,
+      ...(entry?.channelDailyLimit === undefined ? {} : { channelDailyLimit: entry.channelDailyLimit }) })
+    const dailyCounters = quota.counters
     // 折叠第二层：超过当日上限后原文不落库，只留下「今天还出过几条」（T2/T10）。
-    if (cap.fold) {
-      await persistWithDiagnostics({ ...state, records: cap.records, dailyCounters })
+    if (quota.kind === 'fold') {
+      await persistWithDiagnostics({ ...state, records: quota.records, dailyCounters })
       notifyChanged()
       return {
         kind: 'collapsed',
-        aggregateRecordId: cap.aggregate.id,
-        collapsedCount: cap.aggregate.collapsedCount ?? 1
+        aggregateRecordId: quota.aggregate.id,
+        collapsedCount: quota.aggregate.collapsedCount ?? 1
       }
     }
 
@@ -332,7 +330,8 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     }
     await persistWithDiagnostics({ ...state, records: [record, ...state.records], dailyCounters })
     notifyChanged()
-    const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours)
+    const delivered = await delivery.deliverNewRecord(record, settings, state.pushBackoff, request.signalSeverity, plan.quietHours,
+      quota.pushSuppressionReason === undefined ? undefined : { reason: quota.pushSuppressionReason, at: now })
     if (delivered.record !== record || delivered.pushBackoff !== state.pushBackoff) {
       const records = [delivered.record, ...state.records]
       await persistWithDiagnostics({ ...state, records, pushBackoff: delivered.pushBackoff, dailyCounters })

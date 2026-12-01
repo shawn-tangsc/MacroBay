@@ -99,6 +99,14 @@ export type NotificationEventDeclaration = {
    * 「6 小时冷却」这类要求走这里，不写进生产者的判断——同一条规矩只允许有一个执行者。
    */
   minimumGapMs?: number
+  /**
+   * **手机这一档**每天最多打扰几个**去重故事**（同日同键只占一格），按 UTC 自然日。
+   *
+   * 与 `dailyLimit` 分开，因为两者管的事不同：那个是「这条事件今天不许再发」（整条拒收），
+   * 这个是「今天已经打扰过读者几次」——超了照写通知中心，只是不再推手机。
+   * 单独一套计数（2026-12-01：中心噪声把手机额度吃光，手机被折叠）。
+   */
+  channelDailyLimit?: number
   deprecated?: boolean
 }
 
@@ -196,6 +204,10 @@ export function createNotificationEventCatalog(input: {
       if (declaration.dailyLimit !== undefined &&
         (!Number.isSafeInteger(declaration.dailyLimit) || declaration.dailyLimit < 1)) {
         throw new Error(`notification-event-invalid-daily-limit:${declaration.id}:${String(declaration.dailyLimit)}`)
+      }
+      if (declaration.channelDailyLimit !== undefined &&
+        (!Number.isSafeInteger(declaration.channelDailyLimit) || declaration.channelDailyLimit < 1)) {
+        throw new Error(`notification-event-invalid-channel-daily-limit:${declaration.id}:${String(declaration.channelDailyLimit)}`)
       }
       if (declaration.minimumGapMs !== undefined &&
         (!Number.isSafeInteger(declaration.minimumGapMs) || declaration.minimumGapMs < 1)) {
