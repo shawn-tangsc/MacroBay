@@ -1,7 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { createAnalysisConclusionNotifier } from '../analysis/analysisConclusionNotifier'
-import { analysisTriggerDirectionOf } from '../analysis/analysisTriggerDirection'
 import { createManualFailureNotice } from '../analysis/analysisManualFailureNotifier'
 
 import type { AnalysisFailureNoticeDecision } from '../analysis/analysisFailureNotices'
@@ -83,14 +82,5 @@ export function createAnalysisNoticeDeps(input: Readonly<{
             timeZone: input.timeZone
           })
         }
-      : {}),
-    /**
-     * 触发的信号方向：只从触发键的规则名翻，不重读信号表（表里"最新那条"不一定是唤起这次运行的那条）。
-     * 读不出来就为空对象——推送那边按"没有证据说反了"处理，只进中心。
-     */
-    readTriggerSignal: (triggerKey: string) => {
-      const direction = analysisTriggerDirectionOf(triggerKey)
-      return direction === undefined ? {} : { direction }
-    }
-  }
+      : {}),  }
 }

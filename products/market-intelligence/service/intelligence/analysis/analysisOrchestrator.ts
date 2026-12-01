@@ -148,7 +148,6 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    * 触发这次运行的信号长什么样（方向与它带的事实）；读不出来就返回空对象——
    * 没有证据说"反了"，推送只会进中心，不叫醒手机。
    */
-  readTriggerSignal?: (triggerKey: string) => Readonly<{ direction?: 'bullish' | 'bearish'; factIds?: readonly string[] }>
   /**
    * 启动窗口的就绪门：启动引导阶段探一次 provider 的 `/models`，启动窗口内排队的运行等这一个
    * 标记，不各自探测。只有启动引导装配时注入；缺席（headless / 窄测试）就不等待。
@@ -418,8 +417,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
-        ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
-        ...(deps.readTriggerSignal === undefined ? {} : { readTriggerSignal: deps.readTriggerSignal })
+        ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion })
       })
     } catch (error) {
       // 原因不许吞：从前这里是裸 `catch {`，于是「写库失败」在库里只剩一个笼统码，读者与诊断都

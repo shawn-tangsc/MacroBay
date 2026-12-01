@@ -53,7 +53,6 @@ export type AnalysisLinePersistDeps = Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
-  readTriggerSignal?: (triggerKey: string) => Readonly<{ direction?: 'bullish' | 'bearish'; factIds?: readonly string[] }>
 }>
 
 /**
