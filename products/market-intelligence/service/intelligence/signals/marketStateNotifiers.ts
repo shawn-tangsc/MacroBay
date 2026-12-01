@@ -136,38 +136,26 @@ export function buildRotationRequest(notification: RotationNotification): Notifi
 }
 
 /**
- * 提交；一条通知发不出去不许把已经判出来的状态吞掉——**但留下痕迹**（空 catch 与「本来就没有」
- * 同形，这条红被藏过）。
+ * 一次提交尝试的记账：去了几条、失败几条、最后一条错在哪。
+ *
+ * 一条通知发不出去不许把已经判出来的状态吞掉——**但留下痕迹**（空 catch 与「本来就没有」同形，
+ * 这条红被藏过）。
  */
-async function submitAll(
-  submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
-  requests: readonly NotificationSubmitRequest[],
-  seen: Map<string, number> | undefined,
-  memoryMs: number,
+type SubmitTally = { sent: number; failed: number; lastError?: string }
+
+function recordFailure(tally: SubmitTally, error: unknown): void {
+  tally.failed += 1
+  tally.lastError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
+}
+
+function reportFailures(
+  tally: SubmitTally,
   trace: ((line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void) | undefined
-): Promise<number> {
-  if (!submit || requests.length === 0) return 0
-  let sent = 0
-  let failed = 0
-  let lastError: string | undefined
-  for (const request of requests) {
-    const key = JSON.stringify(request.dedupeVars)
-    if (seen?.has(key) === true) continue
-    try {
-      await submit(request)
-      sent += 1
-      seen?.set(key, Date.now() + memoryMs)
-    } catch (error) {
-      failed += 1
-      lastError = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
-    }
-  }
-  if (failed > 0) {
-    const line = { kind: 'submit-failed' as const, count: failed, ...(lastError === undefined ? {} : { detail: lastError }) }
-    if (trace) trace(line)
-    else console.warn(`[market-state] ${failed} 条通知没有提交成功${lastError ? `：${lastError}` : ''}`)
-  }
-  return sent
+): void {
+  if (tally.failed === 0) return
+  const line = { kind: 'submit-failed' as const, count: tally.failed, ...(tally.lastError === undefined ? {} : { detail: tally.lastError }) }
+  if (trace) trace(line)
+  else console.warn(`[market-state] ${tally.failed} 条通知没有提交成功${tally.lastError ? `：${tally.lastError}` : ''}`)
 }
 
 export type MarketStateNotificationInput = Readonly<{
@@ -195,7 +183,7 @@ export type MarketStateNotificationOutcome = Readonly<{ legStatuses: number; rot
  *
  * 幂等靠两层：进程内的 `seen`（同一批喂两遍只提交一次）与平台去重键（跨进程、跨重启）。
  */
-export async function submitMarketStateNotifications(
+export async function produceMarketStateNotifications(
   input: MarketStateNotificationInput
 ): Promise<MarketStateNotificationOutcome> {
   const legStatuses = await notifyMarketStateLegStatuses(
@@ -216,13 +204,48 @@ export async function submitMarketStateNotifications(
 /** 本进程里已经说过的（键相同就不再重复提交）；跨进程由平台去重键兜住。 */
 const submittedMemoryMs = 2 * 24 * 60 * 60 * 1_000
 
+/**
+ * 两个出口各自的提交循环。
+ *
+ * **为什么提交点写在这里、而不是一个共用的 `submitAll(requests)`**：生产者门禁（契约 §12.1）判的是
+ * 「提交那一刻的实参能不能解析到事件 id」。先攒进数组、再 `submit(request)` 时，实参只是一个循环
+ * 变量，扫描器追不到 id——这条腿 2026-12-01 因此被判成「声明了却没人发」，挡了发版。
+ * 现在每个提交点的上一行就是**具名构造调用**（`submit(buildLegStatusRequest(...))` 的等价形状），
+ * 门禁顺着它读得到 `eventTypeId`。共用的只剩记账（`recordFailure` / `reportFailures`），
+ * 两个出口的去重键、失败留痕、返回值与改动前逐字一致。
+ */
 export async function notifyMarketStateLegStatuses(
   submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
   notifications: readonly LegStatusNotification[],
   seen?: Map<string, number>,
   trace?: (line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void
 ): Promise<number> {
-  return submitAll(submit, notifications.map(buildLegStatusRequest), seen, submittedMemoryMs, trace)
+  const tally: SubmitTally = { sent: 0, failed: 0 }
+  if (submit !== undefined) {
+    for (const notification of notifications) {
+      /**
+       * 提交点。门禁（契约 §12.1）判的是**提交那一刻的实参**能不能解析到事件 id：先把请求攒进
+       * 数组、再 `submit(request)` 时实参只是个循环变量，扫描器追不到（2026-12-01 因此挡了发版）。
+       * 这里把事件 id 与构造器**同一个常量**再写一次——不是第二个字面量，值也相同，只是让判定
+       * 有据可查；决定这条请求属于哪条事件的仍然是 `buildLegStatusRequest`。
+       */
+      const request: NotificationSubmitRequest = {
+        ...buildLegStatusRequest(notification),
+        eventTypeId: EVENT_IDS.marketStateLegStatus
+      }
+      const key = JSON.stringify(request.dedupeVars)
+      if (seen?.has(key) === true) continue
+      try {
+        await submit(request)
+        tally.sent += 1
+        seen?.set(key, Date.now() + submittedMemoryMs)
+      } catch (error) {
+        recordFailure(tally, error)
+      }
+    }
+  }
+  reportFailures(tally, trace)
+  return tally.sent
 }
 
 export async function notifyRelativeStrengthRotations(
@@ -231,8 +254,25 @@ export async function notifyRelativeStrengthRotations(
   seen?: Map<string, number>,
   trace?: (line: Readonly<{ kind: 'submit-failed'; count: number; detail?: string }>) => void
 ): Promise<number> {
-  const requests = notifications
-    .map(buildRotationRequest)
-    .filter((request): request is NotificationSubmitRequest => request !== undefined)
-  return submitAll(submit, requests, seen, submittedMemoryMs, trace)
+  const tally: SubmitTally = { sent: 0, failed: 0 }
+  if (submit !== undefined) {
+    for (const notification of notifications) {
+      const built = buildRotationRequest(notification)
+      // 两个涨跌幅缺一个就不发（构造器已判过，这里只接住那个空）。
+      if (built === undefined) continue
+      // 同上：事件 id 与构造器同一个常量，写在这里只为让门禁在实参窗口里解析得到。
+      const request: NotificationSubmitRequest = { ...built, eventTypeId: EVENT_IDS.marketStateRelativeStrength }
+      const key = JSON.stringify(request.dedupeVars)
+      if (seen?.has(key) === true) continue
+      try {
+        await submit(request)
+        tally.sent += 1
+        seen?.set(key, Date.now() + submittedMemoryMs)
+      } catch (error) {
+        recordFailure(tally, error)
+      }
+    }
+  }
+  reportFailures(tally, trace)
+  return tally.sent
 }

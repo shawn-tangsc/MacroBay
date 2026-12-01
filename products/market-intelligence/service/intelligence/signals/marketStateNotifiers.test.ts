@@ -11,7 +11,7 @@ import {
   legStatusNotifications,
   notifyMarketStateLegStatuses,
   rotationNotifications,
-  submitMarketStateNotifications
+  produceMarketStateNotifications
 } from './marketStateNotifiers'
 
 /**
@@ -129,10 +129,10 @@ const submitMock = () => vi.fn<(request: NotificationSubmitRequest) => Promise<N
   async () => ({ kind: 'accepted', recordId: 'notification-1', levels: ['center'], suppressedLevels: [] })
 )
 
-describe('submitMarketStateNotifications (产出口那一次 submit)', () => {
+describe('produceMarketStateNotifications (产出口那一次 submit)', () => {
   it('submits every leg change and every rotation from one call', async () => {
     const submit = submitMock()
-    const outcome = await submitMarketStateNotifications({
+    const outcome = await produceMarketStateNotifications({
       submit,
       legChanges: [change({ leg: 'btc', kind: 'lost', reason: 'gap' })],
       crossings: [crossover()]
@@ -151,14 +151,14 @@ describe('submitMarketStateNotifications (产出口那一次 submit)', () => {
     const submit = submitMock()
     const seen = new Map<string, number>()
     const batch = { submit, seen, legChanges: [change()], crossings: [crossover()] }
-    await submitMarketStateNotifications(batch)
-    await submitMarketStateNotifications(batch)
+    await produceMarketStateNotifications(batch)
+    await produceMarketStateNotifications(batch)
     expect(submit).toHaveBeenCalledTimes(2)
   })
 
   it('says nothing when the judgment produced nothing', async () => {
     const submit = submitMock()
-    await expect(submitMarketStateNotifications({ submit, legChanges: [], crossings: [] }))
+    await expect(produceMarketStateNotifications({ submit, legChanges: [], crossings: [] }))
       .resolves.toEqual({ legStatuses: 0, rotations: 0 })
     expect(submit).not.toHaveBeenCalled()
   })

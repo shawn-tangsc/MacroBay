@@ -4,7 +4,7 @@ import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { SignalAnalysisOutcome, SignalAnalysisRequest } from '../jobs/requestSignalAnalysis'
 import type { MarketStateLegState } from '../store/marketStateLegStatusStore'
 import { judgeMarketStateLegRecovery, type MarketStateLegAvailability, type MarketStateLegRead } from './marketStateLegRecovery'
-import { submitMarketStateNotifications } from './marketStateNotifiers'
+import { produceMarketStateNotifications } from './marketStateNotifiers'
 import { sharpMoveTickBucketStart, type SharpMoveIndexSource, type SharpMoveLeg } from './marketStateSharpMove'
 import { planSignalScan } from './signalScan'
 import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
@@ -107,7 +107,7 @@ async function publishMarketStateNotifications(
     if (missing.reason === 'index-real') continue
     deps.landLegStatus({ leg: missing.leg, state: missing.reason, reason: missing.reason, bucket, updatedAt: asOf })
   }
-  return submitMarketStateNotifications({
+  return produceMarketStateNotifications({
     legChanges: judgment.changes,
     crossings: await deps.readCrossings({ asOf }),
     submit: deps.submitNotification,
