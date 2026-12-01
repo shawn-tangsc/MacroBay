@@ -247,6 +247,10 @@ export const dailyBriefingText = {
       openGroup: '查看「{label}」的 {count} 项明细',
       drawerTitle: '「{label}」明细（{count} 项）',
       drawerClose: '关闭明细',
+      // 左抽屉（期次列表）：把手是唯一能被看见的入口，所以它的读屏名要说清「打开什么」。
+      railDrawerOpen: '打开期次列表',
+      railDrawerTitle: '期次列表',
+      railDrawerClose: '关闭期次列表',
       groupLabels: {
         'row-disabled': '来源未启用', 'row-unavailable': '数据不可用', 'row-stale': '数据陈旧', 'row-no-value': '没有可用数值',
         'etf-no-history': '无可用历史', 'capital-gate': '随资金面数据不可用', 'row-no-percentile': '不参与分位',
@@ -692,6 +696,9 @@ export const dailyBriefingText = {
       groupExample: 'Example: {text}',
       openGroup: 'Show the {count} items in {label}',
       drawerTitle: '{label} ({count} items)',
+      railDrawerOpen: 'Open the issue list',
+      railDrawerTitle: 'Issue list',
+      railDrawerClose: 'Close the issue list',
       drawerClose: 'Close details',
       groupLabels: {
         'row-disabled': 'Source disabled', 'row-unavailable': 'Data unavailable', 'row-stale': 'Stale data', 'row-no-value': 'No usable value',

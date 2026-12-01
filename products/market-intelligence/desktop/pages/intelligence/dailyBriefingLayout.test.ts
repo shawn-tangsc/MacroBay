@@ -47,9 +47,10 @@ describe('daily briefing layout', () => {
     it('stacks below that width, and the stacking rule comes after the two-column rule', () => {
       // 真 bug：同特异性下后面的基础规则胜。堆叠规则写在前面时它恒不生效（960 窗口实际还是两列）。
       const baseAt = css.indexOf('grid-template-columns: 296px minmax(0, 1040px)')
-      // 只钉「这段媒体查询在哪」，不钉它里面的具体声明：那条一改，这里就会以「找不到」的形式红，
-      // 于是一次正当的样式修正看起来像把堆叠规则删了（2026-12-01 窄档修行时就是这样）。
-      const stackAt = css.indexOf('@media (max-width: 1084px) {\n  .mi-daily-briefing-page {')
+      // 定位**那条堆叠规则本身**，不定位媒体查询的开头：媒体查询里加一行注释、或先改内距，
+      // 都会让「按开头文本找」变成找不到，于是一次正当修正看起来像把堆叠规则删了
+      // （2026-12-01 窄档修了两次都撞在这里）。
+      const stackAt = css.indexOf('.mi-daily-briefing-page__body { grid-template-columns: 1fr;')
       expect(baseAt).toBeGreaterThanOrEqual(0)
       expect(stackAt).toBeGreaterThan(baseAt)
       // 往这段媒体查询里看一段，别停在第一个内层规则的右括号上。

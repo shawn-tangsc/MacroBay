@@ -16,6 +16,8 @@ import { DailyBriefingShareHost } from './DailyBriefingShareHost'
 import { briefingDocumentInvalidIssue } from './briefingDocumentInvalidIssue'
 import { briefingIssueCounts, briefingIssues, groupBriefingIssues } from './dailyBriefingIssues'
 import { DailyBriefingIssueDrawer } from './DailyBriefingIssueDrawer'
+import { DailyBriefingRailDrawer } from './DailyBriefingRailDrawer'
+import { useMatchMedia } from './useMatchMedia'
 import { DailyBriefingPageBar } from './DailyBriefingPageBar'
 import { runningElapsedMsFor, runningRowName } from './DailyBriefingLiveSteps'
 import { useDailyBriefingProgress } from './useDailyBriefingProgress'
@@ -96,6 +98,13 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
   // 天头要画哪些日子：服务侧按「有版次 ∨ 有过运行记录 ∨ 今天是今天」算好一起交下来。
   // 缺了就是旧服务端，rail 退回"天头来自版次"的旧行为——不要在这里自己推一份。
   const [railDates, setRailDates] = useState<readonly string[] | undefined>(undefined)
+  /**
+   * 期次列表住进左抽屉（用户 2026-12-01：窄档不许把三块上下堆叠）。**两档都收**——宽档也允许把
+   * 列表临时收起看全幅。列表只有一个家：不许同一个列表同时挂在栅格和抽屉里。
+   */
+  const [railDrawerOpen, setRailDrawerOpen] = useState(false)
+  /** 窄档（≤1084）才有遮罩：宽档是压缩让位，不是模态盖住。断点与 CSS 同一个数。 */
+  const railDrawerNarrow = useMatchMedia('(max-width: 1084px)')
   // The rail starts empty while the list is still being read. "Nothing yet" and "nothing at all"
   // look the same once the array is empty, so the rail has to be told which one it is.
   const [editionsLoading, setEditionsLoading] = useState(true)
@@ -355,9 +364,26 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
     hasEdition: selectedRow !== undefined && selectedRow.availableLocales.length > 0,
     localeAvailable: selectedRow ? selectedRow.availableLocales.includes(effectiveLocale) : true
   })
-  const { openModelService, bodyClass, poster, editionText, editionLocale } = briefingPageChrome({
+  const { openModelService, bodyClass: chromeBodyClass, poster, editionText, editionLocale } = briefingPageChrome({
     onOpenModelSettings, readyDocument: screenDocument, editions, text, locale
   })
+  // 抽屉开着：列表那一轨让回正文（宽档压缩让位，不是盖住）。窄档本来就是单列，这一条对它无副作用。
+  const bodyClass = `${chromeBodyClass}${railDrawerOpen ? ' mi-daily-briefing-page__body--rail-parked' : ''}`
+
+  /** 期次列表：栅格与抽屉共用这一份，绝不各画一遍。 */
+  const rail = <>      <DailyBriefingHistoryRail editions={editions} failed={editionsFailed} loading={editionsLoading} onRetry={() => setReloadKey((key) => key + 1)} selectedDate={selected.date}
+        // 这一次在跑的身份：列表据此只让那一行转圈（日期 + 期号 + 语言，与行同一套三元组）。
+        {...(runIntent === null ? {} : { runningIdentity: { date: runIntent.date === '' ? todayDate : runIntent.date, periodId: runIntent.periodId, locale: runIntent.locale } })} selectedPeriodId={pickedPeriodId} selectedLocale={effectiveLocale} todayDate={todayDate}
+        // 一行 = 一期 = 一种语言：点行要把**这一行**的三样身份交出去；只传日期的话，同一天两期
+        // 永远落到第一行，读者看到的是"切换了但内容不切"。
+        onSelectLocale={selectLocale}
+        {...(railDates === undefined ? {} : { dates: railDates })}
+        generatingStage={generating ? (progressUnreadable ? text.generationProgress.unknownStage : (runningStage ?? text.generationProgress.railRunning)) : undefined}
+        generatingElapsedMs={runningElapsedMs}
+        locale={locale} text={text} timeZone={timeZone} resolveText={resolveProductText} onSelect={selectEdition}
+        // 行右键与工具栏第五颗共用同一个处理函数：两个入口，一套行为。
+        onDeletePeriod={(target) => deleteEdition({ ...target, language: target.locale, entry: 'row-menu', ...(target.clock === undefined ? {} : { clock: target.clock }) })} />
+</>
 
   return <main className="intelligence-page mi-daily-briefing-page" aria-label={text.title}>
     <DailyBriefingPageBar
@@ -379,18 +405,9 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
       onBack={onBack}
     />
     <div className={bodyClass}>
-      <DailyBriefingHistoryRail editions={editions} failed={editionsFailed} loading={editionsLoading} onRetry={() => setReloadKey((key) => key + 1)} selectedDate={selected.date}
-        // 这一次在跑的身份：列表据此只让那一行转圈（日期 + 期号 + 语言，与行同一套三元组）。
-        {...(runIntent === null ? {} : { runningIdentity: { date: runIntent.date === '' ? todayDate : runIntent.date, periodId: runIntent.periodId, locale: runIntent.locale } })} selectedPeriodId={pickedPeriodId} selectedLocale={effectiveLocale} todayDate={todayDate}
-        // 一行 = 一期 = 一种语言：点行要把**这一行**的三样身份交出去；只传日期的话，同一天两期
-        // 永远落到第一行，读者看到的是"切换了但内容不切"。
-        onSelectLocale={selectLocale}
-        {...(railDates === undefined ? {} : { dates: railDates })}
-        generatingStage={generating ? (progressUnreadable ? text.generationProgress.unknownStage : (runningStage ?? text.generationProgress.railRunning)) : undefined}
-        generatingElapsedMs={runningElapsedMs}
-        locale={locale} text={text} timeZone={timeZone} resolveText={resolveProductText} onSelect={selectEdition}
-        // 行右键与工具栏第五颗共用同一个处理函数：两个入口，一套行为。
-        onDeletePeriod={(target) => deleteEdition({ ...target, language: target.locale, entry: 'row-menu', ...(target.clock === undefined ? {} : { clock: target.clock }) })} />
+      {/* 期次列表的**唯一**家是左抽屉（用户 2026-12-01）。栅格这一格不再放列表，但轨道留着：
+          抽屉关着时它是空格，开着时由 `--rail-parked` 把这一轨让给正文——不是把两块挤在一起。 */}
+      <div aria-hidden="true" className="mi-daily-briefing-page__rail-slot" data-briefing-rail-slot="true" />
       <DailyBriefingContent {...{
         // 版次级五颗：吸在正文滚动区顶部，只作用于当前这一版（重新生成 / 发布 / 导出 / 复制 / 删除）。
         editionBar: <DailyBriefingEditionActions
@@ -444,6 +461,12 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
         onRetryRead: () => setReloadKey((key) => key + 1)
       }} />
     </div>
+    <DailyBriefingRailDrawer
+      narrow={railDrawerNarrow}
+      onOpenChange={setRailDrawerOpen}
+      open={railDrawerOpen}
+      text={{ openLabel: text.limits.railDrawerOpen, title: text.limits.railDrawerTitle, closeLabel: text.limits.railDrawerClose }}
+    >{rail}</DailyBriefingRailDrawer>
     {activeGroup ? <DailyBriefingIssueDrawer group={activeGroup} text={text} formatTime={formatTime} onClose={() => setOpenGroup(null)} /> : null}
     {/* 导出的那一张纸在 `DailyBriefingShareHost` 里：它自己一个文件，门禁的截图面名单按文件认
         「导出面」；这里只交出文档、海报 props 与 ref，那句话不在这里拼。 */}

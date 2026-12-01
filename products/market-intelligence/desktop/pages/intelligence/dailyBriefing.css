@@ -161,6 +161,49 @@
 
 .mi-daily-briefing__rail-missing { color: #5f686e; font-size: 9.5px; white-space: nowrap; }
 .mi-daily-briefing-page__body { grid-template-columns: 296px minmax(0, 1040px); justify-content: center; }
+
+/* 期次列表的左抽屉（用户 2026-12-01）。三件必须写在这一处：
+   ① 页面左内距 10 → 30：把手宽 22 放在 4–26，留 4px 间隙——原来内距只有 10，把手压在米白纸上
+      几乎看不见（那是它唯一的可发现入口，看不见就等于没有）。
+   ② 抽屉关着时只是收起来，不占栅格；开着时 `--rail-parked` 把列表那一轨让回正文（宽档压缩让位）。
+   ③ 把手两档都渲染：宽档也允许把列表临时收起看全幅。 */
+.mi-daily-briefing-page { position: relative; padding-left: 30px; }
+.mi-daily-briefing-page__rail-grip {
+  position: absolute; left: 4px; top: 50%; z-index: 6;
+  display: flex; align-items: center; justify-content: center;
+  width: 4px; height: 128px; /* 视觉 4px…… */
+  margin: 0; padding: 0; border: 0; border-radius: 2px; /* 4px 宽的竖条：两点圆角就够了，不留胶囊档 */
+  background: var(--mi-dashboard-line); color: var(--mi-dashboard-muted);
+  cursor: pointer; transform: translateY(-50%);
+}
+.mi-daily-briefing-page__rail-grip::before {
+  /* ……命中区 22×128：视觉仍是 4px 的竖条，手指/鼠标点到的是这一块。 */
+  content: ''; position: absolute; inset: 0 -9px;
+}
+.mi-daily-briefing-page__rail-grip svg { opacity: 0; } /* 视觉是一根竖条，图标只留给读屏与键盘 */
+.mi-daily-briefing-page__rail-grip:hover, .mi-daily-briefing-page__rail-grip:focus-visible { background: var(--mi-dashboard-lime); color: var(--mi-dashboard-lime); outline: none; }
+.mi-daily-briefing-page__rail-grip:focus-visible { box-shadow: 0 0 0 2px var(--mi-dashboard-lime); }
+/* 列表让位：抽屉开着时，宽档那一轨收回正文（不是把两块挤在一起）。 */
+/* 两个类名连写：三列规则在本段之后，同特异性会让位失败（正是「列改了、行没改」那种错）。 */
+.mi-daily-briefing-page__body--with-appendix.mi-daily-briefing-page__body--rail-parked { grid-template-columns: minmax(0, 1fr) clamp(240px, 18vw, 320px); }
+.mi-daily-briefing-page__rail-slot { min-width: 0; }
+.mi-daily-briefing-page__body--rail-parked .mi-daily-briefing-page__rail-slot { display: none; }
+/* 抽屉本体：左缘滑入，宽 420（平台抽屉 `narrow` 档），开着时不留位移。 */
+.mi-daily-briefing__rail-drawer {
+  position: fixed; left: 0; top: 0; bottom: 0; z-index: 7;
+  display: flex; flex-direction: column; width: 420px; max-width: 92vw;
+  padding: 14px 12px 14px 18px; border-right: 1px solid var(--mi-dashboard-line);
+  border-radius: 0 14px 14px 0; background: var(--mi-dashboard-surface);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .38);
+  transform: translateX(-100%); transition: transform 160ms ease;
+}
+.mi-daily-briefing__rail-drawer[data-open="true"] { transform: translateX(0); }
+/* 关着时整块不可达，也不吃鼠标（列表的 DOM 还在，只是收起来了）。 */
+.mi-daily-briefing__rail-drawer[data-open="false"] { pointer-events: none; visibility: hidden; }
+.mi-daily-briefing__rail-drawer-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--mi-dashboard-line); }
+.mi-daily-briefing__rail-drawer-head h2 { flex: 1; margin: 0; color: var(--mi-dashboard-muted); font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .14em; }
+.mi-daily-briefing__rail-drawer-body { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding-top: 8px; }
+.mi-daily-briefing__rail-scrim { position: fixed; inset: 0; z-index: 6; background: var(--scrim); }
 /* 窄窗口堆叠：必须在**基础两列规则之后**。同特异性下谁在后面谁生效，这段写在前面时两列恒成立、
    这条媒体查询一直是死的（960 窗口实际还是两列）。抬到 1084px：296 轨道 + 20 间距 + 正文 720 才装得下。
 
@@ -169,7 +212,8 @@
    那一行就被挤成 0——期次列表整块被 `overflow: hidden` 裁掉，而页面根也滚不动，等于丢内容。
    所以这里把行改成**按内容流**，行数与块数一致；页面根在该断点改为可滚动，不再靠裁切收场。 */
 @media (max-width: 1084px) {
-  .mi-daily-briefing-page { padding: 10px; overflow-y: auto; }
+  /* 左内距在窄档同样是 30：那根把手放在 4–26，压进 10 的内距就看不见了。 */
+  .mi-daily-briefing-page { padding: 10px 10px 10px 30px; overflow-y: auto; }
   .mi-daily-briefing-page__body { grid-template-columns: 1fr; grid-template-rows: auto auto auto; gap: 10px; }
   /* 堆叠后每块按自己的内容高排，卡片也跟着内容走；`min-height: 0` 让里面的滚动区不再参与挤压。 */
   .mi-daily-briefing-page__body > * { min-height: 0; }
