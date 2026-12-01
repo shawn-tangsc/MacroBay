@@ -170,7 +170,9 @@ describe('规则判定在列表与详情里显性化', () => {
     const engine = document.body.querySelector('.mi-news-drawer__badges .mi-news-engine')
     expect(engine?.textContent).toContain(text.engine.basis)
     expect(engine?.querySelector('.mi-news-engine__value')?.textContent).toBe(text.engine.rulesBadge)
-    expect(engine?.querySelector('.mi-news-engine__no-push')?.textContent).toBe(text.engine.rulesFallbackNote)
+    // 2026-12-01：那句说明从正文挪进 title——正文说明句门禁只放行 ⓘ / aria / title，
+    // 屏幕上留「规则判断」这个状态词，解释悬停才出（用户 2026-11-10 定的正文口径）。
+    expect(engine?.getAttribute('title')).toBe(text.engine.rulesFallbackNote)
     // 同屏两处说同一件事：判据来源不再留在元信息行里（旧的「引擎：规则」已搬走）。
     const meta = document.body.querySelector('.mi-news-drawer__meta')
     expect(meta?.textContent).not.toContain(text.engine.basis)
