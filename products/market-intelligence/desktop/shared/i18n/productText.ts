@@ -226,7 +226,7 @@ mi: miText['zh-CN'],
             }
           },
           calendarCard: {
-            title: '接下来要看的', todaySection: '最近已公布（有变化）', upcomingSection: '待发布',
+            title: '接下来要看的', todaySection: '最近已公布', emptyLatest: '最新一天没有已公布的一级/二级指标',
             /* 与 `market.unknownCountry` 是同一个事实的两处文案；两处必须逐字相同（守卫在 `MarketCalendarCard.test.tsx`）。 */
             unknownCountry: '未知国家',
             empty: '未来 7 天无高重要性事件', unavailable: '日历数据暂不可用', refresh: '刷新',
@@ -2279,7 +2279,7 @@ mi: miText['en-US'],
             }
           },
           calendarCard: {
-            title: 'What to watch', todaySection: 'Recently released, value moved', upcomingSection: 'Upcoming',
+            title: 'What to watch', todaySection: 'Recently released', emptyLatest: 'No tier-1 or tier-2 indicators were released on the latest day',
             unknownCountry: 'Unknown',
             empty: 'No high-importance events in the next 7 days', unavailable: 'Calendar data is unavailable', refresh: 'Refresh',
             loading: 'Reading the calendar…', staleNotice: 'The latest read did not finish; these are the previous readings.',

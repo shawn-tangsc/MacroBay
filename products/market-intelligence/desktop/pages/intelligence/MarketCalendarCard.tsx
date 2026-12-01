@@ -36,7 +36,7 @@ import type { CalendarCardProjection, CalendarCardRow } from './projectUpcomingC
  */
 
 export type MarketCalendarCardText = Readonly<{
-  title: string; todaySection: string; upcomingSection: string; empty: string; unavailable: string; refresh: string
+  title: string; todaySection: string; emptyLatest: string; empty: string; unavailable: string; refresh: string
   /** Shown until the first read answers; never an error on the first frame. */
   loading: string
   /** Shown over rows kept from an earlier successful read, when the newest read failed. */
@@ -365,19 +365,16 @@ export function MarketCalendarCard({ projection, state = 'ready', stale = false,
           {/* state-ternary: reviewed — 空态就是读数区的内容；由投影的 empty 判定，不是用状态位藏表格。
               休市日 0 条事件时让位：日状态槽那条标记已经回答了「为什么这里是空的」（§3.4）。
               `unreadable` 不让位——读不到不是答案，空态句照旧传。 */}
+          {/* 空态：最新一天既没有一级也没有二级已公布指标（用户 2026-12-02）。
+              这一天没有数据时**不拿更早的数据顶上**——那会被读成「最近就是这些」。 */}
           {state === 'ready' && projection.state === 'empty' && dayStatusSlot.kind !== 'marker'
-            ? <p className="mi-calendar-card__state">{text.empty}</p> : null}
+            ? <p className="mi-calendar-card__state">{text.emptyLatest}</p> : null}
           {/* 某一小节没有内容就**整节不渲染**（用户 2026-11-19）：不留一行讲空话——
               原句「最近 N 天内没有已公布的事件」占掉一整行，而这行没有任何可看的东西。 */}
           {/* state-ternary: reviewed — 按数据长度渲染（length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}
           {state === 'ready' && projection.today.length > 0 ? <>
             <p className="mi-calendar-card__section">{text.todaySection}</p>
             <ul className="mi-calendar-card__list">{projection.today.map(row)}</ul>
-          </> : null}
-          {/* state-ternary: reviewed — 按数据长度渲染（upcoming.length > 0），state 只表示读取阶段，未就绪时上面已有 loading/error 分支 */}
-          {state === 'ready' && projection.upcoming.length > 0 ? <>
-            <p className="mi-calendar-card__section">{text.upcomingSection}</p>
-            <ul className="mi-calendar-card__list">{projection.upcoming.map(row)}</ul>
           </> : null}
 
         </div>
