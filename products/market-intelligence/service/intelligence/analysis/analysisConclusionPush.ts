@@ -37,8 +37,14 @@ export const analysisConclusionPushPolicy = Object.freeze({
    */
   perBucketDailyLimit: 1,
   moduleDailyLimit: 30,
-  /** 正文上限：中文按字、英文按字符。 */
-  maximumBodyLength: Object.freeze({ 'zh-CN': 40, 'en-US': 90 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
+  /**
+   * 正文上限：中文按字、英文按字符。**120 / 240**（2026-12-01 产品经理签署 A）。
+   *
+   * 40 / 90 是「别塞一整段」时定的数，落到真句子上就是半句空话：用户截图那条首句一百多字，
+   * 在 40 字处只剩「我看到的主要变化是…」，等于白推。改成一整句的额度：句末优先，切点仍在
+   * 分句边界加省略号、不落在未闭合括号内；**方向词在截断之后追加，不计入这个额度**。
+   */
+  maximumBodyLength: Object.freeze({ 'zh-CN': 120, 'en-US': 240 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。

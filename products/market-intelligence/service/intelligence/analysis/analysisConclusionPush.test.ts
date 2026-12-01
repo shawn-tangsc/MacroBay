@@ -95,6 +95,28 @@ describe('the sentence', () => {
     expect(cut.overLimit).toBe(true)
   })
 
+  it('keeps the whole first sentence at the 120-character limit, and stops before the second one', () => {
+    // 用户 2026-12-01 截图里的那条结论（整段）。120 档下：第一句完整留下，第二句之后一个字都不进正文。
+    const firstSentence = '亚洲盘开盘（本机 08:00，这次是延迟约 4 分钟的补跑）我看到的主要变化是：BTC 15 分钟价格收益 -0.27%、2 小时价格收益 +1%，两个小时内从 -1.11% 拉回约一个点，最近一刻钟又回吐了一部分。'
+    const summary = firstSentence + '撑起这段的是杠杆回补：Binance BTC 永续持仓 24 小时变化 +6.77%、持仓名义额 63.69 亿美元，资金费率仍为 +0%，在加杠杆的是多方。'
+    const body = buildAnalysisConclusionBody({ summary, direction: 'range' })
+    expect(body.text).toBe(`${firstSentence} · 震荡`)
+    // 整句留下，不再出现「…」那种半句话。
+    expect(body.text).not.toContain('…')
+    // 截断之后追加的方向词不计入 120 额度。
+    expect(body.text.replace(' · 震荡', '').length).toBeLessThanOrEqual(120)
+    expect(body.text).not.toContain('撑起这段的是杠杆回补')
+  })
+
+  it('still falls back to a clause boundary when one sentence alone exceeds 120 characters', () => {
+    const longSentence = '亚洲盘开盘（本机 08:00，这次是延迟约 4 分钟的补跑）我看到的主要变化是：BTC 15 分钟价格收益 -0.27%、2 小时价格收益 +1%，两个小时内从 -1.11% 拉回约一个点，最近一刻钟又回吐了一部分，而稳定币七日在流出、ETF 二十日在流出、费率贴着零、杠杆没方向，所以我按区间内修复处理。'
+    expect(longSentence.length).toBeGreaterThan(120)
+    const body = buildAnalysisConclusionBody({ summary: longSentence, direction: 'range' })
+    expect(body.overLimit).toBe(true)
+    expect(body.text.endsWith('… · 震荡')).toBe(true)
+    expect(body.text.replace(' · 震荡', '').length).toBeLessThanOrEqual(120)
+  })
+
   it('falls back to the nearest clause boundary when the first sentence alone exceeds the limit', () => {
     // 用户 2026-12-01 真机截图里的那条正文：第一句本身就一百多字，旧写法在 40 字内找不到句末，
     // 于是把整段原样推上手机（「内容都挤在一起，看都看不清」）。首句优先：退到最近的分句边界。
@@ -107,12 +129,8 @@ describe('the sentence', () => {
     // 切点之后的字一个都不许进来——「整段推进手机」就是这条缺陷。
     expect(cut.text).not.toContain('BTC 15 分钟价格收益')
 
-    // 正文整体：短句 + 方向词，长度仍在上限内（方向词在截断之后追加）。
-    const body = buildAnalysisConclusionBody({ summary: firstSentence, direction: 'range' })
-    expect(body.overLimit).toBe(true)
-    expect(body.text.endsWith('… · 震荡')).toBe(true)
-    expect(body.text).not.toContain('BTC 15 分钟价格收益')
-    expect(body.text.replace(' · 震荡', '').length).toBeLessThanOrEqual(40)
+    // 函数层的行为与额度无关：这一段钉的是「40 档下切在哪」，正文整体那两条见上面 120 档的用例。
+    expect(cut.text.startsWith('亚洲盘开盘（本机 08:00，这次是延迟约 4 分钟的补跑）')).toBe(true)
   })
 
   it('hard-cuts only when there is no clause boundary either, so the whole paragraph never ships', () => {
@@ -142,8 +160,8 @@ describe('the sentence', () => {
     expect(body.text).not.toContain('证据')
     // 只取理由的半句：分号之后的内容不许进正文。
     expect(body.text).not.toContain('后面还有半句')
-    // 40 字额度只管结论句与理由；方向词追加在截断之后。
-    expect(body.text.replace(' · 偏空', '').length).toBeLessThanOrEqual(40)
+    // 120 字额度只管结论句与理由；方向词追加在截断之后。
+    expect(body.text.replace(' · 偏空', '').length).toBeLessThanOrEqual(120)
   })
 
   it('keeps the English body within 90 characters and ends with the English direction', () => {
@@ -155,7 +173,7 @@ describe('the sentence', () => {
     expect(body.language).toBe('en-US')
     expect(body.text.endsWith(' · Bullish')).toBe(true)
     expect(body.text).not.toContain('evidence refs')
-    expect(body.text.replace(' · Bullish', '').length).toBeLessThanOrEqual(90)
+    expect(body.text.replace(' · Bullish', '').length).toBeLessThanOrEqual(240)
   })
 
   it('never turns "no call" or "conflicting" into 震荡', () => {
