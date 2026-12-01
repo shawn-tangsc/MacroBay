@@ -77,10 +77,11 @@ export const analysisConclusionPushPolicy = Object.freeze({
    * `manual-request`（读者手动，走发送按钮）、以及各种 `skipped` 原因——例行与补跑不是"达门槛"。
    */
   thresholdReasonCodes: [
-    'severity-confirmed',
-    'medium-score-confirmed',
+    // 2026-12-01 清掉三条死码 `severity-confirmed` / `medium-score-confirmed` /
+    // `market-reaction-confirmed`：前两条（连同第三条）在生产代码里除这张表外零写入点，
+    // 账本近 30 天 0 条（`severity-confirmed` 那 85 行全是 11-26 之前的 `macro.actual.first-confirmed`，
+    // 写它的是 11-27 删掉的条目路径）。留着它们，这张表就永远是绿的、也永远推不出东西。
     'provider-surprise-confirmed',
-    'market-reaction-confirmed',
     'signal-high-triggered',
     'signal-medium-triggered',
     /**

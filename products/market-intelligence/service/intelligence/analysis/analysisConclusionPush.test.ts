@@ -8,6 +8,7 @@ import {
 } from './analysisConclusionPush'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
 import { analysisConclusionDirectionPolicy } from '../../../desktop/pages/intelligence/analysisConclusionDirectionPolicy'
+import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { productText } from '../../../desktop/shared/i18n/productText'
 import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
@@ -223,6 +224,28 @@ const nonSignalEntryReasonCodes = [
   'restart-initial-compensated', 'restart-review-compensated',
   'manual-request'
 ] as const
+
+/**
+ * 码表的两条底线（2026-12-01，产品经理 B′ 签署）：
+ * ① 生产已经不再写的码不许留在表里——留着它就是「有决定」的假象；
+ * ② 表里每个码都必须是渲染层认得的可解释码——写错一个字母，这条码就永远不命中，而且不报错。
+ */
+describe('the entry tables only name codes that can actually happen', () => {
+  it('keeps no code production stopped writing', () => {
+    for (const dead of ['severity-confirmed', 'medium-score-confirmed', 'market-reaction-confirmed']) {
+      expect(analysisConclusionPushPolicy.thresholdReasonCodes, dead).not.toContain(dead)
+      expect(analysisConclusionPushPolicy.excludedReasonCodes.map(entry => entry.code), dead).not.toContain(dead)
+    }
+  })
+
+  it('names only codes the renderer can explain — for the codes that have to be reachable', () => {
+    // 只查「达门槛」那张：这些码必须在界面投影里也认得，否则时间轴说不出来源、推送也解析不到。
+    // 排除表里那两条补跑码本来就不给读者看，不进这条断言。
+    for (const code of analysisConclusionPushPolicy.thresholdReasonCodes) {
+      expect(explainableTriggerReasonCodes, code).toContain(code)
+    }
+  })
+})
 
 describe('every entry reason code has a push decision', () => {
   it('leaves no non-signal entry code undecided', () => {
