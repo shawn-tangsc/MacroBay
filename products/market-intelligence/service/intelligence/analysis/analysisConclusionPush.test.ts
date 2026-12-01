@@ -66,26 +66,40 @@ describe('the sentence', () => {
     expect(cut.overLimit).toBe(true)
   })
 
-  it('keeps the whole first sentence at the 120-character limit, and stops before the second one', () => {
-    // 用户 2026-12-01 截图里的那条结论（整段）。120 档下：第一句完整留下，第二句之后一个字都不进正文。
+  it('keeps the whole first sentence and stops before the second one', () => {
     const firstSentence = '亚洲盘开盘（本机 08:00，这次是延迟约 4 分钟的补跑）我看到的主要变化是：BTC 15 分钟价格收益 -0.27%、2 小时价格收益 +1%，两个小时内从 -1.11% 拉回约一个点，最近一刻钟又回吐了一部分。'
     const summary = firstSentence + '撑起这段的是杠杆回补：Binance BTC 永续持仓 24 小时变化 +6.77%、持仓名义额 63.69 亿美元，资金费率仍为 +0%，在加杠杆的是多方。'
     const body = buildAnalysisConclusionBody({ summary, direction: 'range' })
-    expect(body.text).toBe(`${firstSentence} · 震荡`)
+    expect(body.text).toBe(`${firstSentence} · 【震荡】`)
     // 整句留下，不再出现「…」那种半句话。
     expect(body.text).not.toContain('…')
-    // 截断之后追加的方向词不计入 120 额度。
-    expect(body.text.replace(' · 震荡', '').length).toBeLessThanOrEqual(120)
+    // 截断之后追加的方向词不计入额度。
+    expect(body.text.replace(' · 【震荡】', '').length).toBeLessThanOrEqual(300)
     expect(body.text).not.toContain('撑起这段的是杠杆回补')
   })
 
-  it('still falls back to a clause boundary when one sentence alone exceeds 120 characters', () => {
-    const longSentence = '亚洲盘开盘（本机 08:00，这次是延迟约 4 分钟的补跑）我看到的主要变化是：BTC 15 分钟价格收益 -0.27%、2 小时价格收益 +1%，两个小时内从 -1.11% 拉回约一个点，最近一刻钟又回吐了一部分，而稳定币七日在流出、ETF 二十日在流出、费率贴着零、杠杆没方向，所以我按区间内修复处理。'
-    expect(longSentence.length).toBeGreaterThan(120)
+  it('only falls back to a clause boundary for an abnormal sentence longer than 300 characters', () => {
+    // 300 只是异常输出的兜底：正常一条结论不该走到这里，更不该在尾巴挂「…」。
+    const clause = '而稳定币七日在流出、ETF 二十日在流出、费率贴着零、杠杆没方向，所以我按区间内修复处理'
+    const longSentence = `开盘这一段我看到的主要变化是：${clause.repeat(8)}。`
+    expect(longSentence.length).toBeGreaterThan(300)
     const body = buildAnalysisConclusionBody({ summary: longSentence, direction: 'range' })
     expect(body.overLimit).toBe(true)
-    expect(body.text.endsWith('… · 震荡')).toBe(true)
-    expect(body.text.replace(' · 震荡', '').length).toBeLessThanOrEqual(120)
+    expect(body.text.endsWith('… · 【震荡】')).toBe(true)
+    expect(body.text.replace(' · 【震荡】', '').length).toBeLessThanOrEqual(300)
+  })
+
+  it('gives the real market-state conclusion in full, ending on its full stop, with no ellipsis', () => {
+    // 用户 2026-12-01 12:0x「怎么还有...？？？」指的就是这一条：它 166 字、首句就是整句，
+    // 在 120 档下必然被切在分句处、尾巴挂「…」。300 档下必须原样给全、结束在「。」。
+    // 夹具取自真库（`mi-as-58167f5d`，2026-12-01T03:16Z 那条），不是手搓句子。
+    const realSummary = 'ETH 24 小时 +1.58%，配合 Binance 永续持仓 24 小时增 5%、组合态回到杠杆回补未拥挤，是 ETH 自身杠杆推的，不是美元或风险资产带动的普涨；BTC 同期 -0.15% 只是跌幅收窄，叠加 BTC 与 ETH 现货 ETF 连续净流出、稳定币 30 日缩了 153.21 亿美元，整体按震荡对待、中期偏空。'
+    expect(realSummary.length).toBe(166)
+    const body = buildAnalysisConclusionBody({ summary: realSummary, direction: 'mixed' })
+    // 整句给全：结尾是句号 + 方向词，中间没有任何省略号。
+    expect(body.text).toBe(`${realSummary} · 【信号冲突】`)
+    expect(body.text).not.toContain('…')
+    expect(body.text.endsWith('。 · 【信号冲突】')).toBe(true)
   })
 
   it('falls back to the nearest clause boundary when the first sentence alone exceeds the limit', () => {
@@ -126,13 +140,13 @@ describe('the sentence', () => {
     const body = buildAnalysisConclusionBody(input)
     expect(body.language).toBe('zh-CN')
     expect(body.text.startsWith('抛压来自被动减仓，不是趋势反转。')).toBe(true)
-    expect(body.text.endsWith(' · 偏空')).toBe(true)
+    expect(body.text.endsWith(' · 【偏空】')).toBe(true)
     // 证据条数一律不进正文——只进中心的那条、推手机的那条，同一个写法。
     expect(body.text).not.toContain('证据')
     // 只取理由的半句：分号之后的内容不许进正文。
     expect(body.text).not.toContain('后面还有半句')
     // 120 字额度只管结论句与理由；方向词追加在截断之后。
-    expect(body.text.replace(' · 偏空', '').length).toBeLessThanOrEqual(120)
+    expect(body.text.replace(' · 【偏空】', '').length).toBeLessThanOrEqual(120)
   })
 
   it('keeps the English body within 90 characters and ends with the English direction', () => {
@@ -147,14 +161,46 @@ describe('the sentence', () => {
     expect(body.text.replace(' · Bullish', '').length).toBeLessThanOrEqual(240)
   })
 
+  it('wraps the direction word in 【】, for all five directions and both languages', () => {
+    // 用户 2026-12-01 11:57（截图是刚推出来的市场状态那条）：「空、多、冲突用【】包起来」——
+    // 那个词原先混在句尾不显眼。方括号只是外包装，**词表一个字不动**。
+    const cases: readonly (readonly [Parameters<typeof buildAnalysisConclusionBody>[0]['direction'], string])[] = [
+      ['bullish', '【偏多】'], ['bearish', '【偏空】'], ['range', '【震荡】'],
+      ['undecided', '【暂不判断】'], ['mixed', '【信号冲突】']
+    ]
+    for (const [direction, wrapped] of cases) {
+      const body = buildAnalysisConclusionBody({ summary: '这一段说的是事实与依据。', direction })
+      expect(body.text, direction).toBe(`这一段说的是事实与依据。 · ${wrapped}`)
+    }
+    // **英文不套方括号**（签署 A3 明写的语言分支）：英文句尾套中方括号像排版错误。
+    expect(buildAnalysisConclusionBody({ summary: 'The move was positioning.', direction: 'bearish' }).text)
+      .toBe('The move was positioning. · Bearish')
+  })
+
+  it('adds the brackets in Chinese only — the English body keeps a bare direction word', () => {
+    // 产品经理 2026-12-01 签署 A3「英文不套方括号，仍为「… · Bullish」」。这条钉的是那条分支本身：
+    // 两边都加（为了「统一」）或两边都不加（把分支删了），都会红。
+    for (const direction of ['bullish', 'bearish', 'range', 'undecided', 'mixed'] as const) {
+      const zh = buildAnalysisConclusionBody({ summary: '这一段说的是事实与依据。', direction })
+      expect(zh.text, direction).toContain('【')
+      const en = buildAnalysisConclusionBody({ summary: 'This paragraph states the facts.', direction })
+      expect(en.text, direction).not.toContain('【')
+      expect(en.text, direction).not.toContain('】')
+      // 词本身仍按五档取，没有因为去括号而退回「暂不判断」。
+      expect(en.text.endsWith(` · ${en.text.split(' · ').at(-1)}`)).toBe(true)
+    }
+    expect(buildAnalysisConclusionBody({ summary: 'This paragraph states the facts.', direction: 'mixed' }).text)
+      .toBe('This paragraph states the facts. · Conflicting signals')
+  })
+
   it('never turns "no call" or "conflicting" into 震荡', () => {
     // 用户口径：undecided / mixed 照推，但落「暂不判断」「信号冲突」——写成震荡就是替模型造了
     // 一个它没说过的判断（两组输入各钉一条）。
     const undecided = buildAnalysisConclusionBody({ summary: '这次没有可用的方向证据。', direction: 'undecided' })
-    expect(undecided.text.endsWith(' · 暂不判断')).toBe(true)
+    expect(undecided.text.endsWith(' · 【暂不判断】')).toBe(true)
     expect(undecided.text).not.toContain('震荡')
     const mixed = buildAnalysisConclusionBody({ summary: '两条线互相矛盾。', direction: 'mixed' })
-    expect(mixed.text.endsWith(' · 信号冲突')).toBe(true)
+    expect(mixed.text.endsWith(' · 【信号冲突】')).toBe(true)
     expect(mixed.text).not.toContain('震荡')
     const english = buildAnalysisConclusionBody({ summary: 'No usable direction evidence this time.', direction: 'mixed' })
     expect(english.text.endsWith(' · Conflicting signals')).toBe(true)

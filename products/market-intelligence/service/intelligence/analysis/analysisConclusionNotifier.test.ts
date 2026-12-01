@@ -105,7 +105,7 @@ describe('the analysis conclusion submit', () => {
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(rendered['en-US']?.body)
     // 正文只有两样：结论句与方向词。证据条数不再进正文（2026-12-01）。
-    expect(rendered['zh-CN']?.body).toContain(' · 偏多')
+    expect(rendered['zh-CN']?.body).toContain(' · 【偏多】')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
     // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
     expect(rendered['zh-CN']?.title).toBe('来源未知')

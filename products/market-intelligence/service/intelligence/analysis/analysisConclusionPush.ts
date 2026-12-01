@@ -12,7 +12,8 @@ import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
  *
  * 三条写死的口径（`02` 通知表 N12）：
  * - **同向不推手机**：信号方向与结论方向相同 → 只进中心；反向、或结论引用了信号没带的事实才算"新信息"。
- * - **正文只有两样**：结论句（＋半句理由）与**末尾的方向词**。证据条数不再进正文——
+ * - **正文只有两样**：结论句（＋半句理由）与**末尾的方向词**（用【】包起来，2026-12-01 起）。
+ *   证据条数不再进正文——
  *   读者要的是「哪条线叫我、这次偏哪边」，不是这次引了几条证据（用户 2026-12-01）。
  * - **句子只有一句**：中文 ≤40 字 / 英文 ≤90 字符；超了**截到句末**，绝不截半句。
  *   方向词在截断之后追加，不算进这 40/90 的额度。
@@ -39,13 +40,19 @@ export const analysisConclusionPushPolicy = Object.freeze({
   perBucketDailyLimit: 1,
   moduleDailyLimit: 30,
   /**
-   * 正文上限：中文按字、英文按字符。**120 / 240**（2026-12-01 产品经理签署 A）。
+   * 正文上限：中文按字、英文按字符。**300 / 700**（2026-12-01 产品经理签署 A3）。
    *
-   * 40 / 90 是「别塞一整段」时定的数，落到真句子上就是半句空话：用户截图那条首句一百多字，
-   * 在 40 字处只剩「我看到的主要变化是…」，等于白推。改成一整句的额度：句末优先，切点仍在
-   * 分句边界加省略号、不落在未闭合括号内；**方向词在截断之后追加，不计入这个额度**。
+   * 语义不是「压到多短」，而是**「取到第一个句号为止、整句给全」**；这两个数只是异常输出的兜底。
+   * 正常一条结论不该走到截断，更不该在尾巴挂「…」。
+   *
+   * 三个数是这样来的：40 / 90 是「别塞一整段」时定的，落到真句子上只剩半句空话（用户截图那条
+   * 首句一百多字，在 40 字处只剩「我看到的主要变化是…」）；改成 120 / 240 之后，那条 166 字的市场
+   * 状态结论仍被切在分句处、尾巴挂「…」，用户回「怎么还有...？？？」。整句给全才是他要的东西。
+   *
+   * 次序不变：句末 → 分句边界加省略号 → 硬切；切点不落在未闭合括号内；
+   * **方向词在截断之后追加，不计入这个额度**。
    */
-  maximumBodyLength: Object.freeze({ 'zh-CN': 120, 'en-US': 240 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
+  maximumBodyLength: Object.freeze({ 'zh-CN': 300, 'en-US': 700 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
   /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
@@ -270,8 +277,34 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   const half = reason.length === 0 ? '' : `，${firstClause(reason)}`
   const language = bodyLanguageOf(summary)
   const limit = analysisConclusionPushPolicy.maximumBodyLength[language]
-  const cut = cutAtSentenceEnd(`${summary}${half}`, limit)
-  return Object.freeze({ text: `${cut.text} · ${directionTerm(input.direction, language)}`, language, overLimit: cut.overLimit })
+  const combined = `${summary}${half}`
+  // **取到第一个句号为止、整句给全**（2026-12-01 签署 A3）：这才是「正文只放一整句」的判据，
+  // 而不是「凑到 300 字」。上限只在**第一句本身**超出时才起作用：那说明模型写了异常长句，
+  // 这时才退到分句边界加省略号。正常一条结论走不到那条路，尾巴也不该有「…」。
+  const firstEnd = firstSentenceEnd(combined)
+  const cut = firstEnd !== undefined && firstEnd <= limit
+    ? Object.freeze({ text: combined.slice(0, firstEnd), overLimit: false })
+    : cutAtSentenceEnd(combined, limit)
+  // 方向词用【】包起来（用户 2026-12-01：那个词混在句尾不显眼，「空、多、冲突用【】包括」）。
+  // 括号是**外包装**，不是新词：词表与两侧逐字对齐守卫都不动。方向词仍在截断之后追加，不计入上限。
+  //
+  // **只对中文加**（产品经理 2026-12-01 签署 A3：「英文不套方括号，仍为「… · Bullish」」）：
+  // 中方括号套在英文句尾读起来像排版错误。这是有意的语言分支，别为了「统一」两边一起加。
+  return Object.freeze({
+    text: `${cut.text} · ${wrappedDirectionTerm(input.direction, language)}`,
+    language,
+    overLimit: cut.overLimit
+  })
+}
+
+/**
+ * 正文末尾那一截：中文加【】（`… · 【信号冲突】`），英文不加（`… · Bullish`）。
+ *
+ * 产品经理 2026-12-01 签署 A3 明写了这条分支；「看起来不统一」不是理由改成两边一样。
+ */
+function wrappedDirectionTerm(direction: AnalysisConclusionDirection, language: AnalysisPushLanguage): string {
+  const term = directionTerm(direction, language)
+  return language === 'zh-CN' ? `【${term}】` : term
 }
 
 /** 方向词：按正文语言取那一份；越档的值不许落到「震荡」，一律按「暂不判断」处理。 */
@@ -288,6 +321,13 @@ function renderedCopyFor(
 ): Readonly<{ title: string; reason: string; body: string }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
   return { title: copy.titleByCategory[category], reason: copy.reason, body }
+}
+
+/** 第一个句末标点之后的位置（与 `cutAtSentenceEnd` 的句末定义同一套字符）；没有句末返回 undefined。 */
+function firstSentenceEnd(text: string): number | undefined {
+  const ENDS = /[。！？!?]|\.(?=\s|$)/g
+  const match = ENDS.exec(text)
+  return match === null ? undefined : (match.index ?? 0) + match[0].length
 }
 
 function containsCjk(text: string): boolean {
