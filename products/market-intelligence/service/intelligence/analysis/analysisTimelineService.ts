@@ -5,6 +5,7 @@ import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '..
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
+import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
@@ -93,10 +94,15 @@ export function createAnalysisTimelineService(deps: Readonly<{
   /** 读者时区：时间线的「哪个开盘」按它换算。 */
   timeZone: () => string
   createFollowUpSession?: (input: AnalysisFollowUpInput) => Promise<string>
+  /**
+   * 舆情档「这条解读对应哪条新闻」（用户 2026-12-02）。身份在账本里，缺的只是投影；
+   * 不传时（headless/测试装配）这一项不出现——「没装配」与「认不出」分开。
+   */
+  readTriggerNews?: (run: AnalysisRun) => AnalysisTriggerNewsResolution
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -146,10 +152,13 @@ export function createAnalysisTimelineService(deps: Readonly<{
           .map(candidate => candidate.completedAt as string)
           .sort()[0]
     const triggerEvidence = readTriggerEvidence(run.id, run.eventGroupId)
+    // 舆情档：这条解读对应哪条新闻。三种结果（认得出／认不出／读不到）各自一种形状，
+    // 界面据此分别说「对应：…」「没记录是哪条新闻」「读不到」——不许合并成空白。
+    const triggerNews = deps.readTriggerNews?.(run)
     const dataSources = readDataSources(snapshot)
     // `failureDetailCode` 跟着详情走（用户 2026-11-30）：失败原因要到得了界面，界面才有「为什么」可说；
     // 这一列是写入时的事实记录，这里只透传，不重判。
-    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
+    return { id: run.id, eventGroupId: run.eventGroupId, analysisPhase: run.analysisPhase, status: run.status, failureCode: run.failureCode, ...(run.failureDetailCode ? { failureDetailCode: run.failureDetailCode } : {}), queuedAt: run.queuedAt, startedAt: run.startedAt, completedAt: run.completedAt, triggerKey: run.triggerKey, ...(displayModuleIdOf(run) === undefined ? {} : { moduleId: displayModuleIdOf(run) as ModuleSignalModuleId | null }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(triggerNews === undefined ? {} : { triggerNews }), ...(dataSources.length === 0 ? {} : { dataSources }), asOf: snapshot.asOf, dataCutoff: snapshot.dataCutoff, evidenceCount: snapshot.evidenceRefs.length, change: changeViewFor(run, deps.repository), ...(initialRunCompletedAt === undefined ? {} : { initialRunCompletedAt }) }
   }
 
   /**
