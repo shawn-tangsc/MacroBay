@@ -96,3 +96,48 @@ describe('createGroupCorrectionRequest', () => {
     expect(fixture.frozen).toHaveLength(0)
   })
 })
+
+describe('失败之后再跑一次（2026-12-02 用户：失败要能手动再触发）', () => {
+  /** 一条已经失败的舆情运行：串成「事件驱动排上的那条跑挂了」。 */
+  function failedNewsRun(repository: ReturnType<typeof createMarketAnalysisRepository>, group: EventGroup): string {
+    const snapshot = { id: 'mi-es-failed', schemaVersion: 1 as const, eventGroupId: group.id, asOf, dataCutoff: asOf,
+      profileId: 'crypto-market-analysis-v1' as const, facts: [], missingDomains: [], caveats: [], evidenceRefs: [],
+      sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1' as const }
+    const snapshotHash = buildAnalysisSnapshotHash(snapshot)
+    repository.appendSnapshot({ ...snapshot, snapshotHash })
+    const runId = 'mi-ar-failed'
+    createAnalysisRunService({ repository, now: () => asOf, idFactory: () => runId })
+      .enqueue({ analysisKind: 'market', eventGroupId: group.id, snapshotId: snapshot.id, snapshotHash,
+        analysisPhase: 'correction', triggerKey: 'signal.news-sentiment.strong-story', moduleId: 'news-sentiment' })
+    repository.updateRunStatus({ id: runId, status: 'failed', completedAt: asOf,
+      failureCode: 'analysis-missing-evidence', failureDetailCode: 'news-trigger-evidence-missing:excerpt-missing' })
+    return runId
+  }
+
+  it('失败行点「重新分析」真的新排一条运行，旧运行原样保留', async () => {
+    const fixture = setup()
+    const failedRunId = failedNewsRun(fixture.repository, fixture.group)
+    const before = fixture.repository.listRuns().length
+
+    await expect(fixture.request(fixture.group.id)).resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+
+    const runs = fixture.repository.listRuns()
+    // 运行行是**冻结那一步**才建的（enqueue 先排冻结作业），所以这里看的是两件事：
+    // ① 旧运行原样还在、不覆盖历史；② 这次点击确实排了一次新的冻结。
+    expect(runs.length).toBe(before)
+    expect(runs.some(run => run.id === failedRunId && run.status === 'failed')).toBe(true)
+    expect(fixture.frozen).toHaveLength(1)
+    // 这次点击排的是读者手动那一次纠正，不是又走一遍新闻信号（去重键那条线不该被占用）。
+    expect(fixture.frozen).toHaveLength(1)
+    expect(fixture.frozen[0]).toMatchObject({ eventGroupId: fixture.group.id, triggerKey: 'manual.refresh', analysisPhase: 'correction' })
+  })
+
+  it('同一条新闻再排队一次不会因为「只分析一次」被拦掉：按组重跑不看故事去重', async () => {
+    // 去重是「自动那条路只跑一次」，读者显式重跑是另一条路；这里钉住它没有被去重挡住。
+    const fixture = setup()
+    failedNewsRun(fixture.repository, fixture.group)
+    await fixture.request(fixture.group.id)
+    await fixture.request(fixture.group.id)
+    expect(fixture.frozen).toHaveLength(2)
+  })
+})
