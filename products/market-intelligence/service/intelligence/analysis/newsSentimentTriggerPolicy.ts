@@ -9,11 +9,13 @@ import type { NewsSentimentRecord } from '../schema/newsSentiment'
  *
  * 1. **模型判的**——规则兜底（`engine === 'rules'`）不算：兜底只负责「模型不可用时别空着」，
  *    它判出的强度没有可比性，用它触发等于让关键词决定要不要花一次模型调用。
- * 2. **中档以上**——1–5 档里第 3 档起。5 档是可能改变趋势的冲击，4 档直接影响资金流或供需，
- *    3 档影响整体风险偏好或一类资产；1–2 档是噪声。
+ * 2. **只认高强度**——1–5 档里的第 4 档起（用户 2026-12-02 定：「AI 分析只分析高的」）。
+ *    5 档是可能改变趋势的冲击，4 档直接影响资金流或供需；3 档只影响整体风险偏好或一类资产，
+ *    不再自动分析（卡片照显、读者可手动按条解读），1–2 档是噪声。
  * 3. **有归并键**——没有 `storyKey` 说明这条新闻挑不出实体，它既不能与别的条目归并，
  *    也就无法回答「同一件事只判一次」，跑出来的结论没人能对着第二条新闻复核。
- * 4. **时新**——发布 24 小时内。旧闻被重新评估后不该再触发一次分析。
+ * 4. **时新**——发布 3 小时内（补跑窗口，用户 2026-12-02）。主路是判定落库即排，
+ *    这个窗口只管扫描捞漏与补跑；旧闻被重新评估后不该再触发一次分析。
  *
  * 另加一道**冷启动闸**：不早于自动分析启用的时刻。否则打开那一刻，窗口内积压的旧闻会被
  * 整批跑一遍——那是几十次模型调用，而且每一条在当时都已经过期了。
@@ -52,7 +54,7 @@ export type NewsSentimentSkipReason =
   | 'sentiment-below-strength'
   /** 挑不出实体：没有归并键，同一件事无法只判一次。 */
   | 'sentiment-no-story-key'
-  /** 发布超过 24 小时：旧闻不再触发。 */
+  /** 发布超过补跑窗口（3 小时）：旧闻不再触发。 */
   | 'sentiment-stale'
   /** 早于自动分析启用的时刻：冷启动闸。 */
   | 'sentiment-before-enabled'
@@ -99,7 +101,7 @@ export function decideNewsSentimentTrigger(input: Readonly<{
   }
   const published = Date.parse(record.publishedAt)
   const now = Date.parse(asOf)
-  // 时新闸：24 小时内（恰好在边界上算新——边界不该由实现细节决定一条新闻的命运）。
+  // 时新闸：3 小时内（恰好在边界上算新——边界不该由实现细节决定一条新闻的命运）。
   if (now - published > newsSentimentTriggerPolicy.freshnessWindowMs) {
     return { decision: 'skipped', reasonCode: 'sentiment-stale' }
   }

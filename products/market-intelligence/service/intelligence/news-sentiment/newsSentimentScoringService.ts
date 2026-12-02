@@ -264,6 +264,8 @@ export function createNewsSentimentScoringService(deps: {
             itemId: row.itemId,
             publishedAt: row.publishedAt,
             entities: row.entities ?? [],
+            // 同源优先要用它：同一来源写的同一件事先并进同源那条（架构师 2026-12-02 §2 ③）。
+            sourceId: row.sourceId,
             ...(row.storyKey ? { storyKey: row.storyKey } : {})
           }))
         dayPeers.set(day, peers)
@@ -379,6 +381,7 @@ export function createNewsSentimentScoringService(deps: {
           itemId: item.itemId,
           publishedAt: item.publishedAt,
           entities,
+          sourceId: item.sourceId,
           peers
         })
 

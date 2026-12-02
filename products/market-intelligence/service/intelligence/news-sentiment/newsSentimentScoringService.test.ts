@@ -177,8 +177,10 @@ describe('newsSentimentScoringService', () => {
     const { store, service } = await harness({
       withModel: true,
       items: [
+        // 两条相隔 43 分钟：2026-12-02 起同一故事的相邻条目必须 ≤2 小时（架构师 §2 ②），
+        // 原来 5 小时 43 分的 fixture 在新口径下本来就该拆成两条故事。
         item({ itemId: 'item-a', publishedAt: '2026-10-24T04:55:00.000Z', title: 'Democrats surge toward Senate and House majorities' }),
-        item({ itemId: 'item-b', publishedAt: '2026-10-24T10:38:00.000Z', title: 'Analysts react to the new blue Congress' })
+        item({ itemId: 'item-b', publishedAt: '2026-10-24T05:38:00.000Z', title: 'Analysts react to the new blue Congress' })
       ],
       output: () => ({ ...modelOutput(), entities, why: '选举结果改变监管预期。' })
     })

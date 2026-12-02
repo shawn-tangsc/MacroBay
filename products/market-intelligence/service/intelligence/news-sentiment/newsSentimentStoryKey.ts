@@ -20,6 +20,8 @@ export type StoryKeyCandidate = {
   itemId: string
   publishedAt: string
   entities: readonly NewsSentimentEntity[]
+  /** 来源：同源发布的报道优先并进同源那条（架构师 2026-12-02 §2 ③）。可缺省。 */
+  sourceId?: string
   /** 已经落库的键。同一簇里先到的那条把键定下来，后来的报道沿用它，不再另起一个。 */
   storyKey?: string
 }
@@ -38,13 +40,20 @@ export function storyKeyOf(input: {
   itemId: string
   publishedAt: string
   entities: readonly NewsSentimentEntity[]
+  /** 来源：同源优先并簇（`StoryKeyCandidate.sourceId` 同义）。 */
+  sourceId?: string
   peers?: readonly StoryKeyCandidate[]
 }): string | undefined {
   if (input.entities.length === 0) return undefined
   const bucket = utcDayBucket(input.publishedAt)
   if (!bucket) return undefined
 
-  const members: StoryKeyCandidate[] = [{ itemId: input.itemId, publishedAt: input.publishedAt, entities: input.entities }]
+  const members: StoryKeyCandidate[] = [{
+    itemId: input.itemId,
+    publishedAt: input.publishedAt,
+    entities: input.entities,
+    ...(input.sourceId === undefined ? {} : { sourceId: input.sourceId })
+  }]
   for (const peer of input.peers ?? []) {
     if (peer.itemId === input.itemId) continue
     if (peer.entities.length === 0) continue
@@ -88,15 +97,31 @@ export function sharesStoryEvent(
 ): boolean {
   const leftByName = new Set(left.map((entity) => `${entity.kind}:${entity.name}`))
   let shared = 0
-  let sharedActor = 0
+  let sharedEvent = 0
+  let sharedSubject = 0
   for (const entity of right) {
     if (!leftByName.has(`${entity.kind}:${entity.name}`)) continue
     shared += 1
-    // 事件词与币种都不指名：`hack` + `bitcoin` 能凑够两个，却是两家交易所的两件事。
-    if (entity.kind === 'person' || entity.kind === 'org' || entity.kind === 'bill') sharedActor += 1
+    if (entity.kind === 'event') sharedEvent += 1
+    // 币种与事件词都不指名：`hack` + `bitcoin` 能凑够两个，却是两家交易所的两件事。
+    if (entity.kind === 'person' || entity.kind === 'org' || entity.kind === 'bill') sharedSubject += 1
   }
-  return shared >= 2 && sharedActor >= 1
+  // **「同一件事」先要「什么事」对得上**（架构师 2026-12-02 §2 ①）：共享一个事件词，再加一个具名主体。
+  // 只共享人名/机构不够——同一家公司一天会出现在盘面综述、听证、间谍风波三条不相关的新闻里
+  // （真实数据：nvidia + jensen huang 把三条不同事件并成一条故事，22 条并了一整天）。
+  return shared >= 2 && sharedEvent >= 1 && sharedSubject >= 1
 }
+
+export const newsStoryMergePolicy = Object.freeze({
+  /**
+   * 相邻条目的最大间隔（架构师 2026-12-02 §2 ②）：与**簇的锚点**（最早那条）比，超过就另起一条。
+   *
+   * 只跟锚点比、不跟邻居比，是为了不让它链式传递：00:02→02:03→04:00 每一跳都「相邻」，
+   * 但把它们串起来就是一整天一条故事——那正是这次要修的形状。
+   * 代价写清楚：同一件事跨度超过 2 小时的两条报道会拆成两条故事、各出一条解读（宁可漏并）。
+   */
+  adjacencyWindowMs: 2 * 60 * 60 * 1000
+})
 
 /** `publishedAt` 的 UTC 日；不是合法时刻时返回 `undefined`（宁可不推，不猜日期）。 */
 export function utcDayBucket(publishedAt: string): string | undefined {
@@ -112,29 +137,31 @@ function byPublishedAt(left: StoryKeyCandidate, right: StoryKeyCandidate): numbe
 }
 
 /**
- * 连通分量：边是「共享 ≥2 个实体且含至少一个具体主体」。分量与边的添加顺序无关，
- * 因此同一批实体集怎么打乱都得到同一个簇。
+ * 贪心成簇：按发布时间顺序，每条只与**簇的锚点**比邻近与实体边，同源优先并入。
+ *
+ * 为什么不是并查集：并查集会做传递合并，`A~B~C` 里 A 与 C 可以毫无关系，一整天就串成一条故事。
+ * 锚点比较让「这一簇讲的是哪一刻的事」始终有唯一答案，也让结果与输入顺序无关（先排序）。
  */
 function clusterOf(members: readonly StoryKeyCandidate[], itemId: string): StoryKeyCandidate[] {
-  const parent = members.map((_, index) => index)
-  const find = (index: number): number => {
-    let cursor = index
-    while (parent[cursor] !== cursor) {
-      parent[cursor] = parent[parent[cursor]!]!
-      cursor = parent[cursor]!
-    }
-    return cursor
+  const ordered = [...members].sort(byPublishedAt)
+  type Cluster = { anchor: StoryKeyCandidate; members: StoryKeyCandidate[] }
+  const clusters: Cluster[] = []
+  for (const member of ordered) {
+    const publishedMs = Date.parse(member.publishedAt)
+    const candidates = clusters.filter((cluster) => {
+      const anchorMs = Date.parse(cluster.anchor.publishedAt)
+      if (!Number.isFinite(publishedMs) || !Number.isFinite(anchorMs)) return false
+      if (Math.abs(publishedMs - anchorMs) > newsStoryMergePolicy.adjacencyWindowMs) return false
+      return sharesStoryEvent(cluster.anchor.entities, member.entities)
+    })
+    // 同源优先：同一来源写的同一件事，先并进同源那条；没有同源的再按锚点最早的那条。
+    const sameSource = member.sourceId === undefined
+      ? undefined
+      : candidates.find((cluster) => cluster.anchor.sourceId !== undefined && cluster.anchor.sourceId === member.sourceId)
+    const target = sameSource ?? candidates[0]
+    if (target) target.members.push(member)
+    else clusters.push({ anchor: member, members: [member] })
   }
-  const union = (left: number, right: number): void => {
-    const leftRoot = find(left)
-    const rightRoot = find(right)
-    if (leftRoot !== rightRoot) parent[rightRoot] = leftRoot
-  }
-  for (let left = 0; left < members.length; left += 1) {
-    for (let right = left + 1; right < members.length; right += 1) {
-      if (sharesStoryEvent(members[left]!.entities, members[right]!.entities)) union(left, right)
-    }
-  }
-  const selfRoot = find(members.findIndex((member) => member.itemId === itemId))
-  return members.filter((_, index) => find(index) === selfRoot)
+  const home = clusters.find((cluster) => cluster.members.some((member) => member.itemId === itemId))
+  return home?.members ?? []
 }
