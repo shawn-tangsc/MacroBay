@@ -61,3 +61,65 @@ describe('market calendar automatic refresh registration', () => {
     expect(zeroXRouterCalendarSchedulerPolicy.definitionId).toBe('market-intelligence.refreshMarketCalendar.automatic')
   })
 })
+
+/**
+ * 2026-12-02 启动慢：首次自动刷新**不许和渲染层首帧抢主进程**。
+ *
+ * 守的是顺序，不是「采了没有」：`initialize()` 必须立刻返回（启动链不被采集拖住），
+ * 而首次排期必须晚于首帧、再晚一个短延迟。
+ */
+describe('first automatic refresh waits for the renderer first frame', () => {
+  it('schedules the first refresh only after the first frame plus the short delay', async () => {
+    vi.useFakeTimers()
+    try {
+      const order: string[] = []
+      const runtime = jobRuntime()
+      let releaseFrame!: () => void
+      const frame = new Promise<void>((resolve) => {
+        releaseFrame = () => { order.push('first-frame'); resolve() }
+      })
+      runtime.enqueueDefinition.mockImplementation(async () => { order.push('refresh-scheduled'); return undefined })
+      const scheduler = createZeroXRouterCalendarScheduler({
+        jobRuntime: runtime,
+        readReadiness: () => ({ enabled: true, hasCredential: true }),
+        refreshAutomatic: vi.fn(async () => ({ state: 'completed' as const, items: [] })),
+        waitForFirstFrame: () => frame
+      })
+
+      await scheduler.initialize()
+      // 初始化不等首帧：启动链照常往下走。
+      expect(order).toEqual([])
+
+      releaseFrame()
+      await vi.advanceTimersByTimeAsync(zeroXRouterCalendarSchedulerPolicy.firstRefreshDelayMs - 1)
+      // 首帧到了还不够：那一帧之后主进程还有一轮交接，短延迟就是给它让路的。
+      expect(order).toEqual(['first-frame'])
+
+      await vi.advanceTimersByTimeAsync(1)
+      // 每条启用的 feed 各排一次，且全部落在首帧之后。
+      expect(order[0]).toBe('first-frame')
+      expect(order.slice(1)).toEqual(Array.from({ length: zeroXRouterCalendarSchedulerFeeds.length }, () => 'refresh-scheduled'))
+      scheduler.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still refreshes when no first-frame signal is wired (narrow/headless callers)', async () => {
+    vi.useFakeTimers()
+    try {
+      const runtime = jobRuntime()
+      const scheduler = createZeroXRouterCalendarScheduler({
+        jobRuntime: runtime,
+        readReadiness: () => ({ enabled: true, hasCredential: true }),
+        refreshAutomatic: vi.fn(async () => ({ state: 'completed' as const, items: [] }))
+      })
+      await scheduler.initialize()
+      await vi.advanceTimersByTimeAsync(zeroXRouterCalendarSchedulerPolicy.firstRefreshDelayMs)
+      expect(runtime.enqueueDefinition).toHaveBeenCalledTimes(zeroXRouterCalendarSchedulerFeeds.length)
+      scheduler.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

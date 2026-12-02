@@ -7,6 +7,8 @@ import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
 import { createAppLog } from '../../../observability/logging/appLog'
 import { registerBootMarkSink } from '../../window/bootMarks'
+import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
+import { registerRendererProcessDiagnosticListener } from '../../window/rendererProcessDiagnostics'
 import { createSettingsStore } from '../../../settings/store/settingsStore'
 import { createJsonFileStorage } from '../../../storage/jsonFileStorage'
 import { createDefaultAppSettings } from '../../../settings/schema/appSettings'
@@ -53,6 +55,12 @@ const appLog = createAppLog({
 })
 // 启动时间线打点（`window/bootMarks.ts`）与其它启动事件同一个日志、同一个时钟。
 registerBootMarkSink((mark, at) => appLog.log('info', 'boot.mark', { mark, at }))
+// 首帧从「一行日志」变成「可以等」：渲染层打出 `first-frame` 时唤醒等待者（`waitForRendererFirstFrame`）。
+// 启动早期的长任务（源采集等）挂在它后面，别和首帧抢主线程。判据只看结构化字段。
+registerRendererProcessDiagnosticListener((event) => {
+  if (event.event !== 'console-message') return
+  if (isRendererFirstFrameMessage(event.message)) markRendererFirstFrame()
+})
 const settingsStore = createSettingsStore(
   createJsonFileStorage(join(userDataPath, 'platform', 'settings.json'), createDefaultAppSettings()),
   {

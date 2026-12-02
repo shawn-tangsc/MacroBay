@@ -109,6 +109,26 @@ describe('unregistered calendar complete collection unit (derived contracts)', (
     expect(h.database.prepare('select status from mi_macro_calendar_market_event_collections').get()?.status).toBe(status)
   })
 
+  it('yields the event loop between serial page requests', async () => {
+    // 2026-12-02 启动慢：一轮自动采集是十几个串行请求，每个回包后面都跟着同步的解析与写库。
+    // 若两次请求之间没有一次宏任务让出，主进程的 IPC（窗口消息）在整轮采集里都排不到。
+    // 判据用宏任务本身：第一个请求期间排一个 `setImmediate`，它必须在**第二个**请求之前跑。
+    const h = await setup()
+    const order: string[] = []
+    const inner = h.requestJsonBody.getMockImplementation()!
+    h.requestJsonBody.mockImplementation(async (input: { url: string }) => {
+      order.push('network')
+      if (order.length === 1) setImmediate(() => order.push('event-loop'))
+      return inner(input)
+    })
+    const results = await Promise.all([
+      h.service.requestManual(request),
+      h.service.requestManual({ ...request, locale: 'en' })
+    ])
+    expect(results.every(result => result.state === 'succeeded')).toBe(true)
+    expect(order).toEqual(['network', 'event-loop', 'network'])
+  })
+
   it.each(['reserve', 'archive', 'write', 'parse', 'reference'] as const)('fails safely and releases %s resources before continuing', async failure => {
     const h = await setup({ failure })
     const results = await Promise.all([h.service.requestManual(request), h.service.requestManual({ ...request, locale: 'en' })])
