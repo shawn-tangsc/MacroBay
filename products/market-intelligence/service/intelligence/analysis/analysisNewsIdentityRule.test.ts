@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, newsIdentityRuleOf } from './analysisNewsIdentityRule'
 import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
 
@@ -66,5 +67,23 @@ describe('the news identity rule for a news-sentiment run', () => {
 
   it('keeps the registry display name, not the internal id', () => {
     expect(newsSourceLabelOf('binance-square-news')).not.toBe('binance-square-news')
+  })
+})
+
+describe('prompt length budget', () => {
+  const facts = [{ factId: 'triggered-news:item-1', subjectLabel: 'Glassnode said Bitcoin is testing the range',
+    sourceId: 'binance-square-news', publishedAt: '2026-12-01T23:41:00.000Z', value: '正文若干。' }]
+
+  it('states the 250-character budget in the prompt, in both languages', () => {
+    // 2026-12-02 用户「AI 返回多少就推多少，不做代码层面的压缩」：长度只能写在提示词里，
+    // 所以这条要求本身必须有守卫——谁把它顺手删掉，正文就会开始写长文而没人察觉。
+    const zh = newsIdentityRuleOf(facts, 'Asia/Shanghai', 'zh-CN')
+    expect(zh?.rule).toContain('250 字以内')
+    const en = newsIdentityRuleOf(facts, 'Asia/Shanghai', 'en-US')
+    expect(en?.rule).toContain('250 characters')
+  })
+
+  it('keeps the same requirement in the news profile body that ships in the prompt', () => {
+    expect(analysisProfileTexts['07-news-sentiment.md']).toContain('250 字以内')
   })
 })

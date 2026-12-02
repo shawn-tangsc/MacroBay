@@ -6,7 +6,7 @@ import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 import {
   analysisConclusionPushesPhone,
   buildAnalysisConclusionRequest,
-  type AnalysisPushLanguage, firstSentenceLengthOf, isRunawayFirstSentence } from './analysisConclusionPush'
+  type AnalysisPushLanguage, firstSentenceLengthOf } from './analysisConclusionPush'
 
 /**
  * AI 分析结论推送（N12）的**出站层**：判定层给的结论翻成一次提交。
@@ -78,6 +78,12 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
   }
   const log = deps.log ?? ((entry) => console.log(JSON.stringify(entry)))
   return async (notice) => {
+    // 缺内容不是截断（2026-12-02 用户「AI 返回多少就推多少」的极端保底）：模型没给正文时
+    // 不该只把一行方向词推上手机，也不该静默——留一条具名 skip，能按 run 反查到。
+    if (notice.summary.trim().length === 0) {
+      log({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: notice.runId, stage: 'content', reason: 'empty-summary' })
+      return
+    }
     try {
       const now = deps.now()
       const timeZone = deps.timeZone()
@@ -85,15 +91,10 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       const sentToday = { byBucket: dayCounts.byBucket.get(notice.bucket) ?? 0, module: dayCounts.module }
       // 达门槛就全档提交；只有配额用尽才收窄到中心（2026-12-01 去掉「同向收窄」）。
       const delivery = analysisConclusionPushesPhone({ sentToday })
-      // 两种诊断**分开**（签署 A4 第 986 行要求「别合成一个码」）：
-      // - >60 字：写法偏长，正文照全给（不截、不拒收），去改提示词；
-      // - 撞远界（中文 >800 / 英文 >1800）：模型失控，正文已被兜底截断，这是故障信号。
-      // 棘轮（第 990 行）：>60 的诊断若连续 3 天或多数推送都出现，去改提示词；
-      // 既不许抬 800／1800，也不许用截断糊过去。
+      // 只剩一种写法诊断：>60 字说明模型没守提示词里的首句长度，正文照**全**给（不截、不拒收）。
+      // 2026-12-02 用户「AI 返回多少就推多少」之后，代码里已没有截断，也就不再有「撞远界」这个码。
       const firstSentenceLength = firstSentenceLengthOf(notice.summary)
-      if (isRunawayFirstSentence(notice.summary)) {
-        log?.({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_RUNAWAY', runId: notice.runId, firstSentenceLength })
-      } else if (firstSentenceLength > 60) {
+      if (firstSentenceLength > 60) {
         log?.({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: notice.runId, firstSentenceLength })
       }
       const centerOnly = delivery.centerOnly

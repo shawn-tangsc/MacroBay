@@ -79,14 +79,28 @@ describe('the analysis conclusion submit', () => {
     const rendered = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!
     expect(rendered['zh-CN']?.body).toBe(`${longFirst.trim()}\n【偏多】`)
 
-    // 撞远界（>800 字）走另一条诊断：那是模型失控，和「写法偏长」必须分得开（签署 A4 第 986 行）。
-    const runaway = `${'这一句故意写得很长用来验证远界会不会被认出来'.repeat(70)}。`
-    expect(runaway.length).toBeGreaterThan(800)
+    // 900 字那条：不再有「撞远界」这个码（代码里已不截断），只留「写法偏长」，
+    // 而且正文照样逐字全给——2026-12-02 用户「AI 返回多少就推多少」。
+    const long = `${'这一句故意写得很长用来验证不再截断'.repeat(70)}。`
+    expect(long.length).toBeGreaterThan(800)
     log.mockClear()
     submit.mockClear()
-    await send(notice({ runId: 'mi-ar-runaway', summary: runaway }))
-    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_RUNAWAY', runId: 'mi-ar-runaway', firstSentenceLength: runaway.length })
-    expect(log).not.toHaveBeenCalledWith(expect.objectContaining({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG' }))
+    await send(notice({ runId: 'mi-ar-long-body', summary: long }))
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_FIRST_SENTENCE_LONG', runId: 'mi-ar-long-body', firstSentenceLength: long.length })
+    const body900 = (submit.mock.calls[0]![0] as NotificationSubmitRequest).rendered!['zh-CN']!.body
+    expect(body900.split('\n').slice(0, -1).join('')).toBe(long)
+    expect(body900.endsWith('\n【偏多】')).toBe(true)
+  })
+
+  it('treats a blank summary as missing content: no push, and a named trace', async () => {
+    // 2026-12-02：代码不截断，所以「空」只能是模型没给正文。这时不许只推一行方向词，
+    // 也不许静默——留一条按 run 可反查的 skip。
+    const submit = vi.fn(async () => ({ delivered: true } as never))
+    const log = vi.fn()
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai', log })
+    await send(notice({ runId: 'mi-ar-blank', summary: '   ' }))
+    expect(submit).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledWith({ marker: 'MI_ANALYSIS_CONCLUSION_PUSH_SKIPPED', runId: 'mi-ar-blank', stage: 'content', reason: 'empty-summary' })
   })
 
   it('leaves a named trace when the submit throws, instead of swallowing it', async () => {

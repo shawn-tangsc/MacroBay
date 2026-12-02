@@ -44,7 +44,8 @@ export function newsIdentityRuleOf(
         '第三段：分析下来是什么——方向、确定性、靠快照里的哪几个读数；',
         '第四段：对市场的影响与预测——传到哪个变量、多快看得见；',
         '第五段：什么情况下作废——指到具体读数或价位，并写进结构化 invalidation。',
-        '论证区**必须引用这条新闻自己的证据引用**；没有它，读者无法确认你讲的就是这条新闻。'
+        '论证区**必须引用这条新闻自己的证据引用**；没有它，读者无法确认你讲的就是这条新闻。',
+        '全文长度：250 字以内（第一段身份行不计）。长度是这条要求的一部分——代码不截断、也不按字数拒收。'
       ].join('\n')
     : [
         'This reading must be about the news item below: explain what it says and what it means for the market before forecasting.',
@@ -53,7 +54,8 @@ export function newsIdentityRuleOf(
         `Source: ${sourceLabel}; published: ${publishedAt}`,
         excerpt.trim().length === 0 ? 'Excerpt: not available' : `Excerpt (max ${NEWS_EXCERPT_LIMIT} characters): ${excerpt}`,
         'Write five paragraphs in this order: the identity line, what the news says, the analysis (direction, certainty, readings), the market impact and forecast, and the invalidation.',
-        'Cite the news item’s own evidence reference.'
+        'Cite the news item’s own evidence reference.',
+        'Keep the whole body under 250 characters (the identity line does not count). Code never truncates.'
       ].join('\n')
   return {
     identityLine, rule, changeRule: rule.split('\n')[0]!,

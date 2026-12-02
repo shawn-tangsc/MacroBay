@@ -4,10 +4,8 @@ import {
   analysisConclusionPushEligible,
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
-  isRunawayFirstSentence,
   buildAnalysisConclusionBody,
-  splitConclusionLines,
-  cutAtSentenceEnd
+  splitConclusionLines
 } from './analysisConclusionPush'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
 import { analysisConclusionDirectionPolicy } from '../../../desktop/pages/intelligence/analysisConclusionDirectionPolicy'
@@ -17,7 +15,8 @@ import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
 /**
  * N12 判定层的三条判据（`02` 通知表）：**同向不推手机**、**配额上限**、**去重键不随 runId 变**。
- * 句子那条另有一组：中文 ≤40 / 英文 ≤90，超了截到句末、绝不截半句。
+ * 句子那条另有一组：正文**逐字全文**（2026-12-02 用户「AI 返回多少就推多少，不做代码层面的压缩」），
+ * 代码里只剩排版（一句一行 + 末行方向词），一个字符都不切。
  */
 
 const basePhone = {
@@ -78,7 +77,6 @@ describe('the sentence', () => {
     expect(lines).toHaveLength(sentences.length + 1)
     expect(lines.slice(0, -1)).toEqual([...sentences])
     expect(lines.at(-1)).toBe('【偏空】')
-    expect(body.overLimit).toBe(false)
     // 全文都在：每一句的开头那一段字都要出现，不许只剩第一句。
     expect(body.text).toContain('24 小时内 BTC 涨 2.48%')
     expect(body.text).toContain('ISM 服务业活动')
@@ -112,16 +110,24 @@ describe('the sentence', () => {
     expect(mixed.text).not.toContain('震荡')
   })
 
-  it('cuts only when the whole text passes the runaway bound (800 Chinese characters)', () => {
-    // 上限只防跑飞：整段 900 字才截，且截断后仍逐句成行。
-    const runaway = `${'这一段说的是事实与依据，读数都在快照里。'.repeat(50)}`
-    expect(runaway.length).toBeGreaterThan(800)
-    const body = buildAnalysisConclusionBody({ summary: runaway, direction: 'range' })
-    expect(body.overLimit).toBe(true)
+  it('pushes a 900-character summary verbatim — code never truncates', () => {
+    // 2026-12-02 用户：「AI 返回多少，就推多少，不做代码层面的压缩」。
+    // 这条断言是**逐字相等**：谁把截断（上限、省略号、兜底切句）加回来，它就红。
+    const long = `${'这一段说的是事实与依据，读数都在快照里。'.repeat(50)}`
+    expect(long.length).toBeGreaterThan(800)
+    const body = buildAnalysisConclusionBody({ summary: long, direction: 'range' })
+    // 排版只加换行（一句一行）：把换行去掉必须**逐字**还原原文，一个字符都不许少。
+    expect(body.text.split('\n').slice(0, -1).join('')).toBe(long)
     expect(body.text.endsWith('\n【震荡】')).toBe(true)
-    expect(isRunawayFirstSentence(runaway)).toBe(true)
-    // 218 字那条远未到远界。
-    expect(isRunawayFirstSentence('短的一整段。')).toBe(false)
+    expect(body.text).not.toContain('…')
+  })
+
+  it('pushes a 120-character summary verbatim too', () => {
+    const short = `${'读数都在快照里，方向由资金面决定。'.repeat(8)}`
+    expect(short.length).toBeGreaterThan(100)
+    const body = buildAnalysisConclusionBody({ summary: short, direction: 'bullish' })
+    expect(body.text.split('\n').slice(0, -1).join('')).toBe(short)
+    expect(body.text.endsWith('\n【偏多】')).toBe(true)
   })
 
   it('does not split at commas or semicolons — only at sentence ends', () => {

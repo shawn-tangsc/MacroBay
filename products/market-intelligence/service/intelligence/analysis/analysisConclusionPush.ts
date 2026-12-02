@@ -59,17 +59,6 @@ export const analysisConclusionPushPolicy = Object.freeze({
   notifyTimeoutMs: 15_000,
   moduleDailyLimit: 30,
   /**
-   * 正文上限（对**全文**生效）：中文 800 字、英文 1800 字符。
-   *
-   * 2026-12-02 用户「发到手机上的还是不全啊」推翻了「只给第一句」：
-   * **正文＝结论全文，按句末标点断成一行一句，最后一行是方向词**。
-   * 800／1800 只防模型失控（几千字推上手机），正常一条结论（一两百字、三五句）永远碰不到它。
-   *
-   * 沿革一句话：40/90 是「别塞一整段」，300/700 是「整句给全」，但它们都在拿**长度**管
-   * **内容取舍**——而读者要的是内容全、读得清；长度只该用来防跑飞。
-   */
-  maximumBodyLength: Object.freeze({ 'zh-CN': 800, 'en-US': 1800 }) as Readonly<Record<'zh-CN' | 'en-US', number>>,
-  /**
    * 成品句子里的标题与理由：这条通知的正文是运行时拼的（结论句），所以标题/理由也随成品一起给。
    * 与通知文案表里那两行**同字**——表里那两行只服务没有成品的老记录，两处一起改。
    */
@@ -232,55 +221,7 @@ export type AnalysisConclusionPushDecision = Readonly<{
   skipped?: 'same-direction' | 'quota-day' | 'quota-module' | 'no-direction'
 }>
 
-/**
- * 截到句末：只在句末标点之后结束。
- *
- * **一个句末标点都落在上限内时不许退回整段**（2026-12-01 的现场：第一句本身就超过 40 字，
- * 旧写法于是把几百字整段推上手机）。按 `intelligence-notification-catalog.md` 的口径：首句优先——
- * 退到**最近的分句边界**（逗号/分号/顿号/冒号）并加省略号；连分句边界都没有时，硬截到上限内再加
- * 省略号。省略号算在上限里，正文不会因此超长。
- */
-export function cutAtSentenceEnd(text: string, limit: number): Readonly<{ text: string; overLimit: boolean }> {
-  const trimmed = text.trim()
-  if (trimmed.length <= limit) return Object.freeze({ text: trimmed, overLimit: false })
-  const ENDS = /[。！？!?]|\.(?=\s|$)/g
-  let last = -1
-  for (const match of trimmed.matchAll(ENDS)) {
-    const end = (match.index ?? 0) + match[0].length
-    if (end > limit) break
-    last = end
-  }
-  if (last > 0) return Object.freeze({ text: trimmed.slice(0, last), overLimit: true })
-  // 首句比上限还长（或整段没有句末标点）：退到最近的分句边界，保留省略号表示被截断。
-  // 边界字符就是这几个：中文 `，；：、` 与英文 `, ; :`——它们都是「句子还没说完」的停顿，
-  // 切在这里读者知道后面还有；切在括号里面（「（本机 08:00，…」）会读成没闭合的半截，所以跳过
-  // **未闭合括号内**的边界。
-  const CLAUSES = /[，,；;、:：]/g
-  let lastClause = -1
-  for (const match of trimmed.matchAll(CLAUSES)) {
-    const end = (match.index ?? 0) + match[0].length
-    if (end > limit - 1) break
-    if (insideUnclosedBracket(trimmed, match.index ?? 0)) continue
-    lastClause = end
-  }
-  const keep = lastClause > 0 ? lastClause : Math.max(1, limit - 1)
-  return Object.freeze({ text: `${trimmed.slice(0, keep)}…`, overLimit: true })
-}
-
-/** 这个位置是否落在还没闭合的括号里（中文/英文括号与引号都算）。 */
-function insideUnclosedBracket(text: string, index: number): boolean {
-  const pairs: Readonly<Record<string, string>> = { '（': '）', '(': ')', '“': '”', '「': '」', '【': '】' }
-  const stack: string[] = []
-  for (const char of text.slice(0, index)) {
-    if (Object.hasOwn(pairs, char)) stack.push(pairs[char]!)
-    else if (char === '）' || char === ')' || char === '”' || char === '」' || char === '】') {
-      if (stack.at(-1) === char) stack.pop()
-    }
-  }
-  return stack.length > 0
-}
-
-/** 正文语言：含中日韩字符按中文算（40 字），否则按英文算（90 字符）。 */
+/** 正文语言：含中日韩字符按中文算，否则按英文算。只用来选方向词与排版。 */
 export function bodyLanguageOf(text: string): AnalysisPushLanguage {
   return /[\u3400-\u9fff]/.test(text) ? 'zh-CN' : 'en-US'
 }
@@ -296,25 +237,23 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
   direction: AnalysisConclusionDirection
-}>): Readonly<{ text: string; language: AnalysisPushLanguage; overLimit: boolean }> {
+}>): Readonly<{ text: string; language: AnalysisPushLanguage }> {
   const summary = input.summary.trim()
   const reason = (input.reason ?? '').trim()
   const half = reason.length === 0 ? '' : `，${firstClause(reason)}`
   const language = bodyLanguageOf(summary)
-  const limit = analysisConclusionPushPolicy.maximumBodyLength[language]
-  const combined = `${summary}${half}`
-
-  // 2026-12-02 用户「发到手机上的还是不全啊」：正文给**全文**，不再只给第一句。
-  // 上限（800／1800）只防模型失控，正常一条结论碰不到；撞上才退分句加省略号。
-  const overLimit = combined.length > limit
-  const body = overLimit ? cutAtSentenceEnd(combined, limit).text : combined
+  // 2026-12-02 用户：「AI 返回多少，就推多少，不做代码层面的压缩」。
+  // 正文＝校验通过的那段结论**逐字全文**（连理由那半句）：这里一个字符都不切、不加省略号。
+  // 长度只由提示词约束（写不下是提示词的事，不是推送代码的事）；下面只做**排版**——
+  // 按句末标点断成一行一句，末行放方向词。
+  const body = `${summary}${half}`
   // 一句一行：按句末标点切开（标点留在句尾）；英文方向词不成行、也不加方括号。
   const lines = splitConclusionLines(body)
   const term = directionTerm(input.direction, language)
   // 一句一行对**中英都成立**（产品经理 2026-12-02 A5：排版与语言无关）；
   // 只有方括号按语言分支——中文 `【偏空】`，英文不加括号但**仍独立成行**。
   const text = [...lines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
-  return Object.freeze({ text, language, overLimit })
+  return Object.freeze({ text, language })
 }
 
 /**
@@ -335,18 +274,6 @@ export function splitConclusionLines(text: string): readonly string[] {
   }
   if (cursor < trimmed.length) parts.push(trimmed.slice(cursor))
   return parts.map(part => part.trim()).filter(part => part.length > 0)
-}
-
-/**
- * 这次的首句是否撞了**远界**（模型失控信号，签署 A4 第 986 行）。
- *
- * 与「首句 >60 字」是两件事、两个诊断码：>60 是写法偏长（去改提示词），>800/1800 是失控
- * （正文已经被兜底截断，要查模型）。合成一个码，看日志时就分不出该改提示词还是该查故障。
- */
-export function isRunawayFirstSentence(text: string): boolean {
-  const trimmed = text.trim()
-  const language = bodyLanguageOf(trimmed)
-  return trimmed.length > analysisConclusionPushPolicy.maximumBodyLength[language]
 }
 
 /**
@@ -383,7 +310,7 @@ function renderedCopyFor(
   return { title: copy.titleByCategory[category], reason: copy.reason, body }
 }
 
-/** 第一个句末标点之后的位置（与 `cutAtSentenceEnd` 的句末定义同一套字符）；没有句末返回 undefined。 */
+/** 第一个句末标点之后的位置（与 `splitConclusionLines` 的句末定义同一套字符）；没有句末返回 undefined。 */
 function firstSentenceEnd(text: string): number | undefined {
   const ENDS = /[。！？!?]|\.(?=\s|$)/g
   const match = ENDS.exec(text)
