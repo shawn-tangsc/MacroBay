@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { analysisRunCounterPolicy, countAnalysisRuns, countModelCallsToday, lastAutoRunAt } from './analysisRunCounter'
 
 const now = '2026-10-09T12:00:00.000Z'
@@ -121,4 +121,25 @@ it('groups the event line by module in the same pass that totals it', () => {
   expect(counts.eventRunsTodayByModule).toEqual({ 'market-state': 2, 'open-interest': 1 })
   // 分组之和必须等于线合计：不等就说明有一行被算进了模块、却没算进线（或反过来）。
   expect(Object.values(counts.eventRunsTodayByModule).reduce((total, value) => total + value, 0)).toBe(counts.eventRunsToday)
+})
+
+describe('冻结失败不占事件线额度（架构师 2026-12-02 §3）', () => {
+  const at = '2026-12-02T06:30:00.000Z'
+  const row = (index: number, decision: string, reasonCode: string) => ({
+    id: `row-${index}`, triggerKey: 'signal.news-sentiment.strong-story', reasonCode, decision,
+    createdAt: '2026-12-02T06:05:00.000Z'
+  })
+
+  it('counts nothing when twelve attempts failed to freeze', () => {
+    // 失败行翻成 skipped（reasonCode=signal-freeze-job-failed）之后必须退出计数：
+    // 一次没跑成的尝试不该把整小时的额度吃掉。
+    const repository = {
+      listEventGroups: () => [{ id: 'g-1' }],
+      listTriggerLedger: () => Array.from({ length: 12 }, (_, index) => row(index, 'skipped', 'signal-freeze-job-failed'))
+    }
+    const counts = countAnalysisRuns(repository as never, at)
+    expect(counts.hourRuns).toBe(0)
+    expect(counts.eventRunsThisHour).toBe(0)
+    expect(counts.eventRunsToday).toBe(0)
+  })
 })
