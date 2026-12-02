@@ -103,7 +103,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution; dataSources?: readonly Readonly<{ sourceId: string; label: string }>[] }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution; dataSources?: readonly Readonly<{ sourceId: string; label: string; registered: boolean }>[] }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -200,17 +200,22 @@ export function createAnalysisTimelineService(deps: Readonly<{
    * 界面据此整行不渲染——画一个空的「数据来源：」比不画更糟：读者会以为这一次没有数据。
    */
   function readDataSources(snapshot: ComparableSnapshot) {
-    const seen = new Map<string, string>()
+    const seen = new Map<string, { label: string; registered: boolean }>()
     for (const ref of snapshot.evidenceRefs) {
       const sourceId = String((ref as { sourceId?: unknown }).sourceId ?? '')
       if (sourceId.length === 0 || seen.has(sourceId)) continue
       // 来源 id 不给人看（2026-12-02 用户：「详情的数据来源不许出现内部 id」）：
       // 名字从**来源注册表**取，不另造一张表；注册表里没有的老 id 原样给出，
       // 由界面标「未登记的来源」——不静默丢，也不假造一个名字。
-      const registered = getSource(sourceId)?.displayName
-      seen.set(sourceId, registered ?? String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId))
+      const displayName = getSource(sourceId)?.displayName
+      seen.set(sourceId, {
+        label: displayName ?? String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId),
+        // 注册表里有这个源才算「登记过」：没有的不静默丢、也不假造名字，界面据此标「未登记的来源」。
+        registered: displayName !== undefined
+      })
     }
-    return [...seen].map(([sourceId, label]) => ({ sourceId, label })).sort((left, right) => left.sourceId.localeCompare(right.sourceId))
+    return [...seen].map(([sourceId, value]) => ({ sourceId, ...value }))
+      .sort((left, right) => left.sourceId.localeCompare(right.sourceId))
   }
 
   function getSummary(id: string): AnalysisSummary {

@@ -127,7 +127,13 @@ export type MarketAnalysisTimelineDetail = Readonly<{
      * 某一路这次读不到，它本来就不在快照的证据里，因此不进这份列表；它该出现在结论的缺口里
      * （哪一路、什么原因），由写入摘要的那一侧负责，不在这里补。
      */
-    dataSources?: readonly Readonly<{ sourceId: string; label: string }>[]
+    dataSources?: readonly Readonly<{
+      sourceId: string
+      /** 人话名：登记过的取来源注册表的 displayName，没登记的退回 id 原样。 */
+      label: string
+      /** 注册表里有没有这个源。false 时界面照原样显示 id 并标「未登记的来源」，不静默丢。 */
+      registered: boolean
+    }>[]
     /**
      * 这次运行为什么失败，到**规则/段落**那一层（`shape:knownFacts`、`fact-evidence-mismatch`、
      * `http-429` 这类写入侧的事实码）。

@@ -8,7 +8,7 @@ import { Popover } from '@platform/ui/components/popover'
 import { IconButton } from '@platform/ui/components/icon-button'
 import { Info } from 'lucide-react'
 import { CollapsibleGroup } from '@platform/ui/components/collapsible-group'
-import { analysisConclusionLanguageNoteKey, conclusionLanguageNote } from './analysisConclusionLanguageNote'
+import { analysisConclusionDataSourcesKey, analysisConclusionLanguageNoteKey, conclusionLanguageNote } from './analysisConclusionLanguageNote'
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
@@ -73,6 +73,12 @@ export type AnalysisDetailText = Readonly<{
     unknown: string
     /** 规则名与读数名的查表（key 是内部 id，不上屏）。 */
     ruleUnnamed: string
+    /** 「数据来源」那颗 ⓘ 的可访问名。 */
+    dataSourcesAria: string
+    /** 一条来源都没记录时浮层里的那句话。 */
+    dataSourcesEmpty: string
+    /** 没登记过的源，跟在它原名后面的就地说明。 */
+    unregisteredSource: string
     basisMissing: string
     thresholdOver: string
     rule: Readonly<Record<string, string>>
@@ -191,9 +197,10 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       // 占位只传纯数字：模板是「超过 {threshold} 阈值」，标签由模板给。
       ...(basis.threshold === undefined ? [] : [text.triggerOrigin.thresholdOver.replace('{threshold}', numberText(basis.threshold))])
     ].join('，')
-  const dataSourceLine = detail.run.dataSources === undefined || detail.run.dataSources.length === 0
-    ? undefined
-    : `${text.triggerOrigin.dataSourcesLabel}${detail.run.dataSources.map((source) => source.label).join(text.triggerOrigin.separator)}`
+  // 数据来源从正文上方搬进「触发来源」那一行行尾的 ⓘ（2026-12-02 Chief 定）：不再铺成一行，
+  // 但它仍是冻结快照里的事实——模型不写、界面不编。`undefined`（历史记录没有这份投影）就整颗不出现，
+  // 不画一个空浮层。
+  const dataSources = detail.run.dataSources
   const phaseLine = detail.run.analysisPhase === 'review'
     ? `${text.triggerOrigin.review.label}${detail.run.initialRunCompletedAt === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.review.firstPrefix} ${formatTime(detail.run.initialRunCompletedAt, 'minute')}`}`
     : triggerOrigin === undefined
@@ -250,9 +257,26 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
         role={regenerateNotice.tone === 'error' ? 'alert' : 'status'}>{regenerateNotice.message}</p>}
       {/* 因为什么触发（用户 2026-11-27）：标题行下面、结论句上面，一行小字。它是一句事实、
           不是控件——不折叠、不可点，也不带箭头。老记录没带触发键时整行不出现。 */}
-      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger">{phaseLine}</p>}
-      {/* 数据来源单独一行：源名取自冻结快照，模型不写、界面不编；没有源就整行不渲染。 */}
-      {dataSourceLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="data-sources">{dataSourceLine}</p>}
+      {phaseLine === undefined ? null : <p className="mi-analysis-conclusion__trigger" data-role="trigger-origin">
+        {phaseLine}
+        {dataSources === undefined ? null : <Popover
+          content={<div className="mi-analysis-conclusion__data-sources" data-role="data-sources">
+            {dataSources.length === 0
+              ? <p>{text.triggerOrigin.dataSourcesEmpty}</p>
+              : <ul>{dataSources.map((source) => <li key={source.sourceId}>
+                {/* 没登记过的源照原样显示 id，并在后面就地说清——不静默丢，也不假造名字。 */}
+                {source.registered ? source.label : `${source.label}${text.triggerOrigin.unregisteredSource}`}
+              </li>)}</ul>}
+          </div>}
+          trigger={(triggerProps) => <IconButton
+            {...triggerProps}
+            ariaLabelKey={analysisConclusionDataSourcesKey}
+            icon={Info}
+            resolveText={resolveProductText}
+            size="sm"
+            variant="plain" />}
+        />}
+      </p>}
       <div className="mi-analysis-conclusion__body">
         {textBlocks.map((block, index) => <p className="mi-analysis-conclusion__text" key={`text-${index}`}>
           {/* 方向徽标跟着结论那句话走，小号、不抢视觉（用户 2026-11-27）；它不再是标题行里的一颗大药丸。 */}

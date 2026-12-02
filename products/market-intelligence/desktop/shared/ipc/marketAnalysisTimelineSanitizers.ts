@@ -301,16 +301,19 @@ function sanitizeDirectionKey(value: unknown): AnalysisConclusionDirection | und
 /** 数据来源行：只留「非空 id + 非空名字」的项；一项都不剩就整段丢掉（界面即整行不渲染）。 */
 function sanitizeDataSources(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['dataSources']> | undefined {
   if (!Array.isArray(value)) return undefined
-  const seen = new Map<string, string>()
+  const seen = new Map<string, { label: string; registered: boolean }>()
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null) continue
-    const record = entry as { sourceId?: unknown; label?: unknown }
+    const record = entry as { sourceId?: unknown; label?: unknown; registered?: unknown }
     const sourceId = typeof record.sourceId === 'string' ? record.sourceId.trim() : ''
     const label = typeof record.label === 'string' ? record.label.trim() : ''
     if (sourceId.length === 0 || label.length === 0 || seen.has(sourceId)) continue
-    seen.set(sourceId, label)
+    // `registered` 缺省按「没登记」处理：老记录没有这个键，界面就标出来，而不是默认它登记过。
+    seen.set(sourceId, { label, registered: record.registered === true })
   }
-  return seen.size === 0 ? undefined : [...seen].map(([sourceId, label]) => ({ sourceId, label }))
+  return seen.size === 0
+    ? undefined
+    : [...seen].map(([sourceId, value]) => ({ sourceId, ...value }))
 }
 
 function sanitizeTriggerEvidence(value: unknown): NonNullable<MarketAnalysisTimelineDetail['run']['triggerEvidence']> | undefined {

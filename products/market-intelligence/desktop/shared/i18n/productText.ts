@@ -128,7 +128,7 @@ mi: miText['zh-CN'],
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
-              ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：',
+              ruleUnnamed: '规则未记录', dataSourcesLabel: '数据来源：', dataSourcesAria: '数据来源', dataSourcesEmpty: '这次没记录数据来源。', unregisteredSource: '（未登记的来源）',
               basisMissing: '这次没记录触发依据',
               thresholdOver: '超过 {threshold} 阈值',
               rule: {
@@ -2184,7 +2184,7 @@ mi: miText['en-US'],
               zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger', 'ust-rates': 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: 'Ox' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
-              ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ',
+              ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',
               basisMissing: 'No trigger basis was recorded for this run',
               thresholdOver: 'over the {threshold} threshold',
               rule: {

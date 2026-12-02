@@ -23,7 +23,7 @@ function detail(
   summary: Record<string, unknown>,
   triggerKey: string | null = 'schedule.asia.open',
   triggerEvidence?: Readonly<{ ruleId?: string; values: Readonly<Record<string, number>> }>,
-  dataSources?: readonly Readonly<{ sourceId: string; label: string }>[]
+  dataSources?: readonly Readonly<{ sourceId: string; label: string; registered: boolean }>[]
 ): MarketAnalysisTimelineDetail {
   return {
     run: { id: 'mi-ar-1', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', asOf, dataCutoff: asOf, evidenceCount: 1, change: null, ...(triggerKey === null ? {} : { triggerKey }), ...(triggerEvidence === undefined ? {} : { triggerEvidence }), ...(dataSources === undefined ? {} : { dataSources }) },
@@ -62,16 +62,13 @@ describe('the data source line', () => {
   it('lists every source the snapshot actually used, once each', () => {
     // 三个来源就列三个（去重发生在快照投影那一侧：同一源被引两次不会变成两行）。
     render(detail({}, 'schedule.asia.open', undefined, [
-      { sourceId: 'binance-spot', label: 'Binance 现货' },
-      { sourceId: 'defillama', label: 'DefiLlama' },
-      { sourceId: 'coindesk-rss', label: 'CoinDesk' }
+      { sourceId: 'binance-spot', label: 'Binance 现货', registered: true },
+      { sourceId: 'defillama', label: 'DefiLlama', registered: true },
+      { sourceId: 'coindesk-rss', label: 'CoinDesk', registered: true }
     ]))
-    const line = host.querySelector('[data-role="data-sources"]')!.textContent ?? ''
-    expect(line.startsWith('数据来源：')).toBe(true)
-    expect(line).toContain('Binance 现货')
-    expect(line).toContain('DefiLlama')
-    expect(line).toContain('CoinDesk')
-    expect(line.split(' · ').length - 1).toBe(2)
+    act(() => { host.querySelector('[data-role="trigger-origin"] button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const items = [...document.body.querySelectorAll('[data-role="data-sources"] li')].map(item => item.textContent ?? '')
+    expect(items).toEqual(['Binance 现货', 'DefiLlama', 'CoinDesk'])
   })
 
   it('leaves a source that could not be read out of the list, and keeps it in the gaps', () => {
@@ -82,8 +79,9 @@ describe('the data source line', () => {
         conditions: [], macro: null, evidenceStrength: null,
         dataGaps: ['Deribit 期权偏斜这次读不到：接口返回空。']
       }
-    }, 'schedule.asia.open', undefined, [{ sourceId: 'binance-spot', label: 'Binance 现货' }]))
-    const line = host.querySelector('[data-role="data-sources"]')!.textContent ?? ''
+    }, 'schedule.asia.open', undefined, [{ sourceId: 'binance-spot', label: 'Binance 现货', registered: true }]))
+    act(() => { host.querySelector('[data-role="trigger-origin"] button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const line = document.body.querySelector('[data-role="data-sources"]')!.textContent ?? ''
     expect(line).toContain('Binance 现货')
     expect(line).not.toContain('Deribit')
     expect(host.textContent).toContain('Deribit 期权偏斜这次读不到')
@@ -91,7 +89,7 @@ describe('the data source line', () => {
 
   it('renders no line at all when the snapshot carried no source', () => {
     render(detail({}, 'schedule.asia.open'))
-    expect(host.querySelector('[data-role="data-sources"]')).toBeNull()
+    expect(document.body.querySelector('[data-role="data-sources"]')).toBeNull()
   })
 })
 
@@ -386,5 +384,48 @@ describe('the scenario block', () => {
     expect(host.textContent).toContain('偏空。')
     render(detail({}))
     expect(host.querySelector('[data-analysis-group="scenarios"]')?.textContent ?? '').not.toContain('15 分钟内')
+  })
+})
+
+describe('data sources live in the trigger line’s ⓘ, not in the body', () => {
+  const sources = [
+    { sourceId: 'alternative-fear-greed', label: '恐惧与贪婪指数', registered: true },
+    { sourceId: 'fred-rates-liquidity', label: 'FRED 利率与流动性', registered: true },
+    { sourceId: 'retired-source-x', label: 'retired-source-x', registered: false }
+  ] as const
+
+  it('renders no data-source line above the body', () => {
+    render(detail({}, 'schedule.asia.open', undefined, sources))
+    // 2026-12-02 Chief：正文上方不再铺「数据来源：A · B · C」。
+    expect(host.querySelector('.mi-analysis-conclusion__body')!.textContent).not.toContain('数据来源')
+    expect(document.body.querySelector('[data-role="data-sources"]')).toBeNull()
+  })
+
+  it('has exactly one ⓘ at the end of the trigger row, and it lists human names only', () => {
+    render(detail({}, 'schedule.asia.open', undefined, sources))
+    const triggerRow = host.querySelector('[data-role="trigger-origin"]')!
+    expect(triggerRow).not.toBeNull()
+    expect(triggerRow.querySelectorAll('button')).toHaveLength(1)
+    const button = triggerRow.querySelector('button')!
+    expect(button.getAttribute('aria-label')).toBe(text.triggerOrigin.dataSourcesAria)
+    // 点开：十条显示名都在浮层里，且没有内部 id 形态的字样（小写连串如 fred-rates-liquidity）。
+    act(() => { button.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+    const panel = document.body.querySelector('[data-role="data-sources"]')!
+    expect(panel).not.toBeNull()
+    expect(panel.textContent).toContain('恐惧与贪婪指数')
+    // 登记过的源必须说人话：整块里**内部 id 形态**的字样只允许出现一次，就是那条未登记的源
+    // （照原样显示是刻意的，不是漏改）。
+    const idShaped = panel.textContent!.match(/[a-z]+-[a-z]+(?:-[a-z]+)*/g) ?? []
+    expect(idShaped).toEqual(['retired-source-x'])
+    // 没登记的源照原样显示，并就地标出来——不静默丢。
+    expect(panel.textContent).toContain('retired-source-x')
+    expect(panel.textContent).toContain(text.triggerOrigin.unregisteredSource)
+  })
+
+  it('shows no ⓘ at all for a run that recorded no data sources', () => {
+    // 历史记录没有这份投影 → 不画空浮层（与「不猜」一致）。
+    render(detail({}, 'schedule.asia.open'))
+    expect(host.querySelector('[data-role="trigger-origin"]')!.querySelectorAll('button')).toHaveLength(0)
+    expect(document.body.querySelector('[data-role="data-sources"]')).toBeNull()
   })
 })
