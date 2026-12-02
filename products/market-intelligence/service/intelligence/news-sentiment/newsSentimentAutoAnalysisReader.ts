@@ -1,6 +1,7 @@
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { resolveNewsSentimentAutoAnalysis, type NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { newsSentimentTriggerKey } from '../analysis/newsSentimentTriggerPolicy'
+import type { NewsSentimentRecord } from '../schema/newsSentiment'
 
 /**
  * 卡片读口：按归并键批量取「这件事的自动分析到哪一步」（用户 2026-11-27 定）。
@@ -49,4 +50,30 @@ export async function readNewsSentimentAutoAnalysis(
   input: Readonly<{ storyKeys: readonly string[]; asOf: string }>
 ): Promise<ReadonlyMap<string, NewsSentimentAutoAnalysisView>> {
   return wiredReader === undefined ? new Map() : wiredReader(input)
+}
+
+/**
+ * 事件驱动的晚绑定口子（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）。
+ *
+ * 与上面那个读口同一个理由：评分服务在分析运行时之前就构造好了，装配完再把实现填进来。
+ * 没填上时**什么都不做**（扫描仍是兜底），不假装已排上。
+ */
+let wiredTrigger: ((record: NewsSentimentRecord) => Promise<void>) | undefined
+
+export function setNewsSentimentAnalysisTrigger(trigger: (record: NewsSentimentRecord) => Promise<void>): void {
+  wiredTrigger = trigger
+}
+
+/** 清掉口子（只给用例用：同一进程里跑多组装配时避免互相串）。 */
+export function resetNewsSentimentAnalysisTrigger(): void {
+  wiredTrigger = undefined
+}
+
+/**
+ * 判定落库那一刻调一次。**返回的 Promise 必须被 await**：排不上的原因要当场写成一条
+ * 具名诊断，而不是被吞进未处理的 rejection。没有装配就静默返回（扫描还在兜底）。
+ */
+export async function triggerNewsSentimentAnalysis(record: NewsSentimentRecord): Promise<void> {
+  if (wiredTrigger === undefined) return
+  await wiredTrigger(record)
 }

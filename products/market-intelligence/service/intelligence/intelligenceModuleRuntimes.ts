@@ -20,7 +20,8 @@ import {
 import { rebuildNewsSentimentStorage } from './news-sentiment/newsSentimentStoreRecovery'
 import { setNewsSentimentAnalysisRepository } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { createNewsAnalysisBaselineStore, newsAnalysisBaselinePolicy } from './news-sentiment/newsAnalysisBaselineStore'
-import { createNewsSentimentSignalQuery } from './signals/newsSentimentSignals'
+import { setNewsSentimentAnalysisTrigger } from './news-sentiment/newsSentimentAutoAnalysisReader'
+import { createNewsSentimentSignalQuery, newsSentimentSignalOf, newsSentimentSignalWindow } from './signals/newsSentimentSignals'
 import { INTELLIGENCE_PRODUCT_ID } from './intelligenceModuleContracts'
 
 import type { createIntelligencePipeline } from './application/intelligencePipeline'
@@ -231,6 +232,23 @@ export function createIntelligenceRuntimes(input: {
   })
   /* 卡片读口在这里挂上：分析库就在上面这一句建出来，读口是晚绑定的，挂点在创建处。 */
   setNewsSentimentAnalysisRepository(marketAnalysisRuntime.repository)
+  /**
+   * 事件驱动（2026-12-02 用户：「不该 15 分钟扫一遍，应该有一条高重要性的就分析一次」）。
+   *
+   * 判定落库那一刻，把这一条新闻说成信号直接交给同一个入口：一条一个组、一次运行。
+   * 判据仍是 `decideNewsSentimentTrigger` 那一份（`newsSentimentSignalOf` 里只调它），
+   * 去重按 story 键——同一条新闻再判一次是 `duplicate`，不会再排。
+   * 15 分钟扫描保留，降级为「捞漏」（启动补捞、事件丢失兜底）。
+   */
+  setNewsSentimentAnalysisTrigger(async (record) => {
+    const signal = newsSentimentSignalOf(record, {
+      asOf: record.scoredAt, enabledAt: newsAnalysisBaseline?.read()
+    })
+    if (signal === undefined) return
+    const [entry] = newsSentimentSignalWindow(signal)
+    if (entry === undefined) return
+    await marketAnalysisRuntime.requestSignalAnalysis({ signals: [entry], groupType: 'sentiment' })
+  })
   /* 舆情这条腿：把「强到值得分析」的新闻喂进信号列表；闸不在这里，判据仍只有策略那一份。 */
   publicQueryService.addModuleSignalProducer(createNewsSentimentSignalQuery({
     readRecent: (readInput) => {

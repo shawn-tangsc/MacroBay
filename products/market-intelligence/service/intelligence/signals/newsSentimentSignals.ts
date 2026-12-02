@@ -1,6 +1,7 @@
 import type { ModuleSignal } from '../../../contracts/moduleSignal'
 import { moduleSignalPolicy, signalTriggerKey } from '../../../contracts/moduleSignal'
 import { tierOf } from '../../../contracts/newsSentimentTiers'
+import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import { decideNewsSentimentTrigger, newsSentimentDedupeKey, newsSentimentTriggerPolicy } from '../analysis/newsSentimentTriggerPolicy'
 import { withRuleWindow, type ModuleSignalQuery } from './moduleSignalQuery'
@@ -55,28 +56,47 @@ export function createNewsSentimentSignalQuery(deps: Readonly<{
       if (triggerKey === undefined) return []
       const signals: ModuleSignal[] = []
       for (const record of records) {
-        // 判据只走策略那一份：这里若自己比 strength，就是第二份边界。
-        if (decideNewsSentimentTrigger({ record, asOf, enabledAt }).decision !== 'queued') continue
-        const dedupeKey = newsSentimentDedupeKey(record)
-        if (dedupeKey === undefined) continue
-        signals.push({
-          version: moduleSignalPolicy.version,
-          moduleId: newsSentimentTriggerPolicy.moduleId,
-          ruleId: newsSentimentTriggerPolicy.ruleId,
-          // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
-          asset: null,
-          // 严重度也读档位，不读分数：4 档以上是「可能改变趋势」，其余是「影响一类资产」。
-          severity: tierOf(record.strength) === 'high' ? 'high' : 'medium',
-          observedAt: record.publishedAt,
-          cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
-          values: { strength: record.strength },
-          dedupeKey,
-          readiness: 'available',
-          triggerOwner: 'module-signal'
-        })
+        const signal = newsSentimentSignalOf(record, { asOf, enabledAt })
+        if (signal !== undefined) signals.push(signal)
       }
       // 判定窗口固定 24 小时：牌子说的是「现在怎么样」，不跟卡片页签走。
       return withRuleWindow(signals, NEWS_SENTIMENT_WINDOW_BUCKETS)
     }
   }
+}
+
+/**
+ * 一条判定 → 一条模块信号。**判据与形状只在这里**：15 分钟扫描与「判定落库即排」
+ * （2026-12-02 事件驱动）共用同一份，谁也不许再抄一遍 strength 边界。
+ *
+ * 不够格、或解不出去重键时返回 `undefined`——那是「不该排」，不是「读不到」。
+ */
+export function newsSentimentSignalOf(
+  record: NewsSentimentRecord,
+  input: Readonly<{ asOf: string; enabledAt: string | undefined }>
+): ModuleSignal | undefined {
+  // 判据只走策略那一份：这里若自己比 strength，就是第二份边界。
+  if (decideNewsSentimentTrigger({ record, asOf: input.asOf, enabledAt: input.enabledAt }).decision !== 'queued') return undefined
+  const dedupeKey = newsSentimentDedupeKey(record)
+  if (dedupeKey === undefined) return undefined
+  return {
+    version: moduleSignalPolicy.version,
+    moduleId: newsSentimentTriggerPolicy.moduleId,
+    ruleId: newsSentimentTriggerPolicy.ruleId,
+    // 一条新闻可以没有标的：`news-sentiment` 不在 singleAssetModules 里，`null` 是合法值。
+    asset: null,
+    // 严重度也读档位，不读分数：4 档以上是「可能改变趋势」，其余是「影响一类资产」。
+    severity: tierOf(record.strength) === 'high' ? 'high' : 'medium',
+    observedAt: record.publishedAt,
+    cadence: { kind: 'intraday', bucketMs: NEWS_SENTIMENT_BUCKET_MS },
+    values: { strength: record.strength },
+    dedupeKey,
+    readiness: 'available',
+    triggerOwner: 'module-signal'
+  }
+}
+
+/** 单条信号的窗口（事件驱动那条路只排一条，窗口仍按 24 小时算，与扫描同一份）。 */
+export function newsSentimentSignalWindow(signal: ModuleSignal): readonly SignalWithWindow[] {
+  return withRuleWindow([signal], NEWS_SENTIMENT_WINDOW_BUCKETS)
 }

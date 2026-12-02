@@ -3,6 +3,7 @@ import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type { ModelDefaultsSettings } from '@platform/settings/schema/appSettings'
 
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
+import { triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 import {
   NEWS_SENTIMENT_CAVEATS,
   NEWS_SENTIMENT_PROMPT_VERSION,
@@ -402,6 +403,19 @@ export function createNewsSentimentScoringService(deps: {
           caveats: [...new Set([...judgment.caveats, ...bodyCaveats, ...caveats])]
         }
         deps.store.upsertSentiment(record)
+        // 事件驱动（2026-12-02）：判定落库这一刻就排一次分析，不等 15 分钟扫描。只对**第一次**
+        // 判定排（`earlier === undefined`）——重新打分不是新事件，同一条新闻不该被再分析一遍。
+        if (earlier === undefined) {
+          try {
+            await triggerNewsSentimentAnalysis(record)
+          } catch (error) {
+            // 排不上不许把这一轮评分算失败，但也不许静默：留一条按 itemId 可查的具名诊断。
+            console.warn(JSON.stringify({
+              marker: 'MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED', itemId: record.itemId,
+              error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+            }))
+          }
+        }
         // 桌面提醒：判定写下来的这一刻判断（不是条目入库那一刻——那时还没有强度）。
         if (
           arrivalNoticesAllowed

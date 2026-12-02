@@ -4,6 +4,8 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
+import { resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger } from './newsSentimentAutoAnalysisReader'
+
 import type { ProviderState } from '@platform/ai/providers/modelProviderTypes'
 import type {
   NotificationSubmitOutcome,
@@ -804,5 +806,48 @@ describe('one desktop notice per non-low story that just arrived (R40)', () => {
     // 判定照常写下来（列表要显示），只是不再弹桌面。
     expect(result.processed).toBe(10)
     expect(submitNotice).not.toHaveBeenCalled()
+  })
+})
+
+describe('event-driven analysis trigger (2026-12-02)', () => {
+  it('fires once, at the moment the first judgment is stored — no scan involved', async () => {
+    // 用户原话：「不该 15 分钟一次扫描啊，应该有一条高重要性的就分析一次」。
+    // 这条用例只调 scoreItems：扫描一次都没跑，触发照样发生。
+    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const trigger = vi.fn(async () => {})
+    setNewsSentimentAnalysisTrigger(trigger)
+    try {
+      await service.scoreItems({})
+      expect(trigger).toHaveBeenCalledTimes(1)
+      expect(trigger.mock.calls.at(0)?.at(0)).toMatchObject({ itemId: 'item-a' })
+    } finally {
+      resetNewsSentimentAnalysisTrigger()
+    }
+  })
+
+  it('does not fire again when the same story is re-judged', async () => {
+    // 重新打分不是新事件：同一条新闻不该被再排一次（去重之外的第二道）。
+    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    const trigger = vi.fn(async () => {})
+    setNewsSentimentAnalysisTrigger(trigger)
+    try {
+      await service.scoreItems({})
+      await service.scoreItems({})
+      expect(trigger).toHaveBeenCalledTimes(1)
+    } finally {
+      resetNewsSentimentAnalysisTrigger()
+    }
+  })
+
+  it('never lets a failed enqueue turn a good judgment into a failed scoring run', async () => {
+    // 排不上要留诊断（MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED），但不许把这一轮评分算失败。
+    const { service, store } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    setNewsSentimentAnalysisTrigger(async () => { throw new Error('enqueue-boom') })
+    try {
+      await expect(service.scoreItems({})).resolves.toMatchObject({ processed: 1 })
+      expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.itemId).toBe('item-a')
+    } finally {
+      resetNewsSentimentAnalysisTrigger()
+    }
   })
 })
