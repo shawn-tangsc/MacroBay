@@ -4,7 +4,7 @@ import type { MarketAnalysisContextAvailable } from '../../../contracts/marketAn
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { MarketIntelligencePublicQueryService } from '../public-query/publicQueryService'
-import { appendTriggeredNewsFact } from './analysisTriggeredNewsFact'
+import { appendTriggeredNewsFact, triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 
 const asOf = '2026-11-16T09:07:42.000Z'
 
@@ -115,19 +115,54 @@ describe('触发项作为强制事实进快照（R37 §1）', () => {
     expect(value).not.toContain('[REDACTED]')
   })
 
-  it('建不出证据引用就 fail-closed：不写事实、报可判的 detail', async () => {
-    const cases = [
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict: undefined, query: queryReturning() }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [], verdict, query: queryReturning() }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict, query: queryReturning({}, { visibleAt: '2026-11-16T10:00:00.000Z' }) }),
-      appendTriggeredNewsFact(context, { itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '[REDACTED]' }) }),
-      appendTriggeredNewsFact(context, {
-        itemId: item.itemId, items: [item], verdict,
-        query: { getEvidenceExcerpt: async () => { throw new Error('read-failed') } } as never
-      })
-    ]
-    for (const outcome of await Promise.all(cases)) {
-      expect(outcome).toEqual({ state: 'unavailable', detail: 'news-trigger-evidence-missing' })
-    }
+  it('报具名原因：条目不在 → item-missing', async () => {
+    // 2026-12-02：原来只有一个笼统的 detail，现场分不清是哪一步。四种原因各自一条。
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [], verdict, query: queryReturning()
+    })
+    expect(outcome).toEqual({ state: 'unavailable', detail: 'item-missing' })
+  })
+
+  it('报具名原因：判定不在 → verdict-missing', async () => {
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict: undefined, query: queryReturning()
+    })
+    expect(outcome).toEqual({ state: 'unavailable', detail: 'verdict-missing' })
+  })
+
+  it('报具名原因：摘录取不到（晚于 asOf、读失败、引用对不上）→ excerpt-missing', async () => {
+    const late = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({}, { visibleAt: '2026-11-16T10:00:00.000Z' })
+    })
+    expect(late).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+    const unreadable = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: { getEvidenceExcerpt: async () => { throw new Error('read-failed') } } as never
+    })
+    expect(unreadable).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+    const mismatched = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({ evidenceRef: { evidenceRefId: 'news:other' } })
+    })
+    expect(mismatched).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+  })
+
+  it('报具名原因：摘录不能用（脱敏占位、空标题）→ excerpt-unsafe', async () => {
+    const redacted = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '[REDACTED]' })
+    })
+    expect(redacted).toEqual({ state: 'unavailable', detail: 'excerpt-unsafe' })
+    const blank = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '   ' })
+    })
+    expect(blank).toEqual({ state: 'unavailable', detail: 'excerpt-unsafe' })
+  })
+
+  it('失败码形状不变，只在尾部带上具名原因', async () => {
+    // 界面侧按 includes('news-trigger-evidence-missing') 匹配，所以外层一定要原样保留。
+    await expect(triggeredNewsForFreeze(context, {
+      triggeredItemId: item.itemId, items: [], verdict, query: queryReturning()
+    })).rejects.toThrow('analysis-missing-evidence:news-trigger-evidence-missing:item-missing')
   })
 })

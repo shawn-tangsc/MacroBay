@@ -27,15 +27,32 @@ export const analysisTriggeredNewsPolicy = Object.freeze({
   maximumQuoteCharacters: 200
 })
 
+/**
+ * 建不出触发证据时**到底是哪一步**（2026-12-02 诊断）。
+ *
+ * 原来只有一个笼统的 `news-trigger-evidence-missing`，现场只能看出「证据没进快照」，
+ * 分不清是条目没了、判定没了、摘录取不到、还是摘录不合格——四种原因的排查方向完全不同。
+ * 外层失败码形状不变（仍是 `analysis-missing-evidence:news-trigger-evidence-missing`），只在尾部加这一段。
+ */
+export type TriggeredNewsMissingReason =
+  /** `listItems()` 里找不到这一条。 */
+  | 'item-missing'
+  /** 这条新闻还没有判定（或判定读不到）。 */
+  | 'verdict-missing'
+  /** `getEvidenceExcerpt` 取不到：抛错、evidenceRefId 对不上，或 visibleAt/publishedAt 晚于 asOf。 */
+  | 'excerpt-missing'
+  /** 摘录本身不能用：空标题、脱敏占位、超长、含禁词。 */
+  | 'excerpt-unsafe'
+
 export type TriggeredNewsOutcome =
   | Readonly<{ state: 'appended'; context: MarketAnalysisContextAvailable; trigger: SnapshotTrigger }>
   /** 调用方没有要求强制任何条目。 */
   | Readonly<{ state: 'none' }>
   /**
    * 建不出证据引用。按合并稿 fail-closed：冻结即失败，不跑模型、不发布一份没读过新闻的综述。
-   * 摘录不合格**不**算这一档——那可以退到只写标题。
+   * `detail` 是具名原因，只用于诊断（挂在外层失败码尾部），不改变判据。
    */
-  | Readonly<{ state: 'unavailable'; detail: 'news-trigger-evidence-missing' }>
+  | Readonly<{ state: 'unavailable'; detail: TriggeredNewsMissingReason }>
 
 export async function appendTriggeredNewsFact(
   context: MarketAnalysisContextAvailable,
@@ -50,23 +67,29 @@ export async function appendTriggeredNewsFact(
   const item = input.items.find(candidate => candidate.itemId === input.itemId)
   // 没有条目、或没有判定：都算「建不出证据」。判定缺席时连「这条新闻被判成什么」都写不出来，
   // 补一条没有判断的新闻等于让模型自己猜它的方向，正是这次要治的病。
-  if (!item || !input.verdict) return { state: 'unavailable', detail: 'news-trigger-evidence-missing' }
+  // 四种原因分开报（诊断用，判据本身一条没松）。
+  if (!item) return { state: 'unavailable', detail: 'item-missing' }
+  if (!input.verdict) return { state: 'unavailable', detail: 'verdict-missing' }
   if ((input.listRevisions?.() ?? []).some(revision => revision.itemId === input.itemId && revision.detectedAt > context.asOf)) {
-    return { state: 'unavailable', detail: 'news-trigger-evidence-missing' }
+    return { state: 'unavailable', detail: 'excerpt-missing' }
   }
   let excerpt
   try {
     excerpt = await input.query.getEvidenceExcerpt({ itemId: input.itemId, asOf: context.asOf })
   } catch {
-    return { state: 'unavailable', detail: 'news-trigger-evidence-missing' }
+    return { state: 'unavailable', detail: 'excerpt-missing' }
   }
   const ref = excerpt.evidenceRefs.find(candidate => candidate.itemId === input.itemId && candidate.evidenceRefId === excerpt.data.evidenceRef.evidenceRefId)
-  const title = (excerpt.data.title ?? '').trim()
+  // 「取不到」这一档：引用对不上，或这条在 asOf 之前还不可见。
   if (!ref || !ref.excerptHash || !isMarketAnalysisCanonicalUtc(ref.visibleAt) || ref.visibleAt > context.asOf ||
-    !ref.publishedAt || !isMarketAnalysisCanonicalUtc(ref.publishedAt) || ref.publishedAt > context.asOf || !title ||
-    title.includes('[REDACTED]') || title.length > MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters ||
+    !ref.publishedAt || !isMarketAnalysisCanonicalUtc(ref.publishedAt) || ref.publishedAt > context.asOf) {
+    return { state: 'unavailable', detail: 'excerpt-missing' }
+  }
+  // 「取到了但不能用」这一档：空标题、脱敏占位、超长、含禁词。
+  const title = (excerpt.data.title ?? '').trim()
+  if (!title || title.includes('[REDACTED]') || title.length > MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters ||
     marketAnalysisUnsafeOutputPolicy.prohibitedPatterns.some(pattern => pattern.test(title))) {
-    return { state: 'unavailable', detail: 'news-trigger-evidence-missing' }
+    return { state: 'unavailable', detail: 'excerpt-unsafe' }
   }
   // 摘录要过与锚点新闻同一组安全判据；不过就退到只写标题——不因为摘录不合格丢掉这条事实，
   // 丢掉就退回今天的事故（触发项不在快照里）。
@@ -140,7 +163,10 @@ export async function triggeredNewsForFreeze(
     query: input.query,
     ...(input.listRevisions ? { listRevisions: input.listRevisions } : {})
   })
-  if (outcome.state === 'unavailable') throw new Error('analysis-missing-evidence:news-trigger-evidence-missing')
+  // 外层形状不变，只在尾部加具名原因（界面侧按 `includes('news-trigger-evidence-missing')` 匹配）。
+  if (outcome.state === 'unavailable') {
+    throw new Error(`analysis-missing-evidence:news-trigger-evidence-missing:${outcome.detail}`)
+  }
   return outcome.state === 'appended' ? { context: outcome.context, trigger: outcome.trigger } : { context }
 }
 
