@@ -305,6 +305,11 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   'US.RETAIL_SALES_EX_AUTOS.SA.MOM': 2,
   'US.RETAIL_SALES_EX_GAS_AUTOS.SA.MOM': 2,
   'US.UNEMPLOYMENT_U6.SA.RATE': 2,
+  // **ADP 小非农**（用户 2026-12-02「日历里怎么没有 ADP 小非农」）：库里一直有这条
+  // （`US.ADP.SA.CHANGE`，名表也有「ADP 就业人数变动 / ADP 就业」），但**从没登记分级**，
+  // 而月格名字位与「最新已公布」都只收一、二级——于是读者盯着看的就业前瞻被折进「+N」。
+  // 它是非农前最接近的就业读数，定二级。
+  'US.ADP.SA.CHANGE': 2
 } satisfies Readonly<Partial<Record<UsMetricCode, 1 | 2 | 3>>>)
 
 /** 一个码的分级；没标就是「未分级」（返回 `undefined`，不返回 4）。 */
