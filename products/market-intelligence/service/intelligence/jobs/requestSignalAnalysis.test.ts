@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { EventGroup } from '../../../contracts/marketAnalysisContracts'
 import type { ModuleSignal, SignalWindow } from '../../../contracts/moduleSignal'
@@ -567,4 +567,42 @@ it('carries the news item id from a news-sentiment signal into the freeze payloa
     signals: [{ signal: signal({ moduleId: 'open-interest' }), window }], groupType: 'funding'
   })
   expect((other.enqueued[0]?.payload as Record<string, unknown>).triggeredItemId).toBeUndefined()
+})
+
+describe('news stories group one per story, not one per day', () => {
+  const story = (itemId: string) => `story:2026-12-02:item-binance-square-news:${itemId}`
+
+  it('anchors the group on the story key, so two stories never share a group', () => {
+    const first = signalGroupMergeKey('news-sentiment', asOf, story('111'))
+    const second = signalGroupMergeKey('news-sentiment', asOf, story('222'))
+    expect(first).toBe(`signal|news-sentiment|${story('111')}`)
+    expect(first).not.toBe(second)
+    // 同一条新闻再出现一次仍是同一个组：那才是「重复」，不重复分析。
+    expect(signalGroupMergeKey('news-sentiment', asOf, story('111'))).toBe(first)
+  })
+
+  it('falls back to the daily key only when there is no story key to group by', () => {
+    // 退路不是正常路径：取不到 story 键就落回今天的按日行为，而不是编一个键。
+    const daily = `signal|news-sentiment|${asOf.slice(0, 10)}`
+    expect(signalGroupMergeKey('news-sentiment', asOf)).toBe(daily)
+    // 形状不对的去重键（不是 `story:`）同样退回按日：那个键不代表「哪一条新闻」。
+    expect(signalGroupMergeKey('news-sentiment', asOf, 'oi|btc|10:15')).toBe(daily)
+  })
+
+  it('leaves every other module on the daily key even when it carries a story key', () => {
+    expect(signalGroupMergeKey('market-state', asOf, story('111'))).toBe(signalGroupMergeKey('market-state', asOf))
+  })
+
+  it('queues three news stories as three runs and three ledger rows', async () => {
+    const { service, groups, ledger, enqueued } = entry()
+    const news = (itemId: string) => request({
+      moduleId: 'news-sentiment', ruleId: 'strong-news', severity: 'high',
+      dedupeKey: story(itemId)
+    }, 'sentiment')
+    const outcomes = [await service(news('111')), await service(news('222')), await service(news('333'))]
+    expect(outcomes.map(outcome => outcome.state)).toEqual(['queued', 'queued', 'queued'])
+    expect(groups.size).toBe(3)
+    expect(ledger).toHaveLength(3)
+    expect(enqueued).toHaveLength(3)
+  })
 })

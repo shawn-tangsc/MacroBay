@@ -69,9 +69,14 @@ export function planSignalScan(entries: readonly SignalWithWindow[]): SignalScan
   // 切完每批各自一批运行、一行账本；同一批里的新闻仍是同一件事的成员，不丢任何一条。
   const maxMembers = moduleSignalEvidencePolicy.maximumMemberKeys
   const batches = [...byModule.entries()].flatMap(([moduleId, value]) => {
+    // **舆情一条一批**（2026-12-02 用户要「每条新闻都出解读」）：一次运行只讲一件事。
+    // 合批让一次运行同时讲 24 条新闻，正文只能泛泛而谈；而 24 那条上限防的是「一条证据记成
+    // 一本账」，一条新闻一次运行永远碰不到它，所以这里不是放宽上限，是不让它被触发。
+    // 其余模块照旧按 `maximumMemberKeys` 切批。
+    const batchSize = moduleId === 'news-sentiment' ? 1 : maxMembers
     const chunks: (readonly SignalWithWindow[])[] = []
-    for (let index = 0; index < value.signals.length; index += maxMembers) {
-      chunks.push(Object.freeze(value.signals.slice(index, index + maxMembers)))
+    for (let index = 0; index < value.signals.length; index += batchSize) {
+      chunks.push(Object.freeze(value.signals.slice(index, index + batchSize)))
     }
     return chunks.map(chunk => Object.freeze({
       moduleId: moduleId as SignalWithWindow['signal']['moduleId'],

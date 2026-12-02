@@ -230,11 +230,11 @@ export function createSignalAnalysisRequest(deps: Readonly<{
   }
 
   function findOrCreateGroup(primary: SignalWithWindow, groupType: EventGroupType): EventGroup {
-    const mergeKey = signalGroupMergeKey(primary.signal.moduleId, primary.signal.observedAt)
+    const mergeKey = signalGroupMergeKey(primary.signal.moduleId, primary.signal.observedAt, primary.signal.dedupeKey)
     const existing = deps.repository.findEventGroupByMergeKey(mergeKey)
     if (existing) return existing
-    // 信号不是条目：`eventRefs` 留空比塞一个假 itemId 诚实。组只当锚，`mergeKey` 带 UTC 日，
-    // 免得和昨天的组撞唯一键。
+    // 信号不是条目：`eventRefs` 留空比塞一个假 itemId 诚实。组只当锚：其余模块的 `mergeKey`
+    // 带 UTC 日，免得和昨天的组撞唯一键；舆情带的是那条新闻自己的 story 键，两条新闻不会撞组。
     const createdAt = deps.now()
     const group: EventGroup = {
       id: `mi-eg-${deps.idFactory()}`,
@@ -259,8 +259,24 @@ export function createSignalAnalysisRequest(deps: Readonly<{
   }
 }
 
-/** `signal.<moduleId>.<ruleId>`，一天一组。 */
-export function signalGroupMergeKey(moduleId: string, observedAt: string): string {
+/**
+ * 组键：`<前缀>|<模块 id>|<锚>`。
+ *
+ * 锚有两档，按模块定：
+ * - **舆情**：锚是**哪一条新闻**（信号自己的去重键 `story:<日>:<itemId>`）。2026-12-02 的事故是
+ *   一天一个组：13:46 那一拍扫到 114 条、够格 110 条，全落进当天那个已经跑过的组里，其余批次
+ *   全走 `duplicate`，`queued:0`、账本一行不写。用户要的是「每条新闻都出解读」，所以一条一锚。
+ * - **其余模块**：锚仍是 UTC 日（一天一组，行为不变）。
+ *
+ * 舆情这一档取不到 story 键时退回按日锚——这是**退路**，不是正常路径：老信号没有可用于成组的
+ * 去重键时，宁可落回今天的旧行为（按日合组），也不据一个编出来的键建组。取到的是别的形状的
+ * 去重键（不是 `story:`）同样退回，理由相同：那个键不代表「哪一条新闻」。
+ */
+export function signalGroupMergeKey(moduleId: string, observedAt: string, storyKey?: string): string {
+  const story = typeof storyKey === 'string' && storyKey.startsWith('story:') ? storyKey : undefined
+  if (moduleId === 'news-sentiment' && story !== undefined) {
+    return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, story].join('|')
+  }
   return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, observedAt.slice(0, 10)].join('|')
 }
 
