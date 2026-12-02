@@ -64,8 +64,8 @@ export const analysisModuleGates = Object.freeze({
   'capital': passThrough,
   'macro-calendar': passThrough,
   /**
-   * 重点舆情：四条判据全在 `newsSentimentTriggerPolicy` 里（模型判定、中档以上、有归并键、
-   * 发布 24 小时内），再加冷启动闸。这里**只 import 判定函数**，规则和数字一行都不复制——
+   * 重点舆情：四条判据全在 `newsSentimentTriggerPolicy` 里（模型判定、**高强度 4–5**、有归并键、
+   * 发布 3 小时内），再加冷启动闸。这里**只 import 判定函数**，规则和数字一行都不复制——
    * 复制一份就是「同一件事两处描述」，改一边不改另一边不会报错。
    */
   'news-sentiment': (input: ModuleGateInput): ModuleGateDecision => {

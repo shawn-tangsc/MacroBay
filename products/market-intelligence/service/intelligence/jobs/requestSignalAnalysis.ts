@@ -93,7 +93,8 @@ export const signalAnalysisPolicy = Object.freeze({
   /** 与条目组同一个复盘窗口：信号组只当锚，不参与条目路径的关闭/继任。 */
   mergeKeyPrefix: 'signal' as const,
   /** 入队失败写进那一行的原因码——与仓库的「可重试」判定同一份常量，不另抄一遍。 */
-  freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCodes[0],
+  // 具名常量，不靠数组顺序取串：谁调整集合顺序都不该把写进账本的原因码换掉。
+  freezeUnavailableReasonCode: 'signal-freeze-unavailable' as const,
   /** 账本行先写的「允许」原因码，按严重度二选一（没登记模块码的模块走这一条）。 */
   queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' }),
   queuedRuleReasonCodes
