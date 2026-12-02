@@ -22,13 +22,51 @@ describe('the market-structure rules generate the days the reader asked for', ()
     expect(daysOf('market.quad-witching')).toEqual(['2026-12-18', '2027-03-19', '2027-06-18', '2027-09-17', '2027-12-17'])
   })
 
-  /** 指数季度调整与四巫日同一天，但**单独一条**：读者要知道「这天还生效了季度调整」。 */
+  /** 指数季度调整：**执行**在第三个周五、**生效**是之后第一个交易日（用户 2026-12-02 定）。 */
   it('keeps the quarterly index rebalance a separate entry on the same day', () => {
-    expect(daysOf('market.index-rebalance-quarterly')).toEqual(daysOf('market.quad-witching'))
+    expect(daysOf('market.index-rebalance-quarterly')).toEqual([
+      '2026-12-18', '2026-12-21',
+      '2027-03-19', '2027-03-22',
+      '2027-06-18', '2027-06-21',
+      '2027-09-17', '2027-09-20',
+      '2027-12-17', '2027-12-20'
+    ])
   })
 
+  /**
+   * 纳指年度重排：三个时点（Nasdaq 方法学；Chief 2026-12-02 核）。
+   * 公告＝生效前第 6 个交易日收盘后、执行＝第三个周五收盘、生效＝之后第一个交易日开盘。
+   */
   it('puts the annual index rebalance on the third Friday of December', () => {
-    expect(daysOf('market.index-rebalance-annual')).toEqual(['2026-12-18', '2027-12-17'])
+    expect(daysOf('market.index-rebalance-annual')).toEqual([
+      '2026-12-11', '2026-12-18', '2026-12-21',
+      '2027-12-10', '2027-12-17', '2027-12-20'
+    ])
+  })
+
+  /** 三个时点必须同族、相位与时点各自可读，且 `(familyKey, phase)` 不重复。 */
+  it('gives the annual rebalance one family with three distinct phases', () => {
+    const rows = schedule.days.filter((entry) => entry.ruleId === 'market.index-rebalance-annual'
+      && entry.basis === 'rule' && entry.familyKey === 'market.index-rebalance-annual:2026-Q4')
+    const family = rows[0]?.familyKey
+    expect(family).toBe('market.index-rebalance-annual:2026-Q4')
+    expect(rows.every((entry) => entry.familyKey === family)).toBe(true)
+    expect(rows.map((entry) => `${entry.day}:${entry.phase}:${entry.dayTiming}:${entry.dateBasis}`)).toEqual([
+      '2026-12-11:announcement:after-close:official',
+      '2026-12-18:execution:close:official',
+      '2026-12-21:effective:open:official'
+    ])
+    const keys = schedule.days.map((entry) => `${entry.familyKey}|${entry.phase}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  /** 季度调整取不到官方公告（2026-12-02 四个地址全 403），两行都必须标「按规则推算」。 */
+  it('marks the quarterly rebalance as rule-derived and quad witching as official', () => {
+    const quarterly = schedule.days.filter((entry) => entry.ruleId === 'market.index-rebalance-quarterly')
+    expect(quarterly.every((entry) => entry.dateBasis === 'rule-derived')).toBe(true)
+    expect(quarterly.map((entry) => entry.phase)).toEqual(quarterly.map((_, index) => index % 2 === 0 ? 'execution' : 'effective'))
+    const quad = schedule.days.filter((entry) => entry.ruleId === 'market.quad-witching')
+    expect(quad.every((entry) => entry.dateBasis === 'official' && entry.phase === 'single' && entry.dayTiming === 'close')).toBe(true)
   })
 
   it('puts the annual reconstitution on the last Friday of June', () => {

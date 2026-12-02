@@ -131,6 +131,38 @@ describe('writing the market-structure rules into the standard table', () => {
     } finally { storage.close() }
   })
 
+  /**
+   * 四个结构字段真的落到列上（架构师 2026-12-02）：同族身份、相位、日内时点、日期出处。
+   * 把写入端任何一项拿掉，这条就必须红——它是「三处显」唯一的机器可判依据。
+   */
+  it('writes the four structure fields, one row per timepoint', () => {
+    const storage = openDatabase()
+    try {
+      writeMarketStructureSchedule(storage.database, { now: NOW })
+      const rows = (metricKey: string): Array<Record<string, unknown>> => storage.database.prepare(
+        `select period_key, family_key, phase, day_timing, date_basis from mi_calendar_events
+          where metric_key = ? order by period_key`
+      ).all(metricKey) as unknown as Array<Record<string, unknown>>
+      const cell = (row: Record<string, unknown>): string =>
+        `${row.period_key}|${row.family_key}|${row.phase}|${row.day_timing}|${row.date_basis}`
+      // 纳指年度重排：公告 / 执行 / 生效三个时点各自一行、同族、出处都是官方（Nasdaq 方法学）。
+      expect(rows('evt.index-rebalance-annual').filter((row) => String(row.period_key).startsWith('2026-12')).map(cell))
+        .toEqual([
+          '2026-12-11|market.index-rebalance-annual:2026-Q4|announcement|after-close|official',
+          '2026-12-18|market.index-rebalance-annual:2026-Q4|execution|close|official',
+          '2026-12-21|market.index-rebalance-annual:2026-Q4|effective|open|official'
+        ])
+      // 季度调整：执行 12-18、生效 12-21，两行都按规则推算（标普公告 403，取不到第一手）。
+      expect(rows('evt.index-rebalance-quarterly').filter((row) => String(row.period_key).startsWith('2026-12')).map(cell))
+        .toEqual([
+          '2026-12-18|market.index-rebalance-quarterly:2026-Q4|execution|close|rule-derived',
+          '2026-12-21|market.index-rebalance-quarterly:2026-Q4|effective|open|rule-derived'
+        ])
+      // 单点结构日必须写 single：留空就会让「有没有相位」只能靠空值猜。
+      expect(rows('evt.quad-witching').every((row) => row.phase === 'single' && row.day_timing === 'close')).toBe(true)
+    } finally { storage.close() }
+  })
+
   it('does not write ranges as rows', () => {
     const storage = openDatabase()
     try {

@@ -141,6 +141,17 @@ export type CalendarStandardRow = Readonly<{
    * **只在 update 分支生效**：行不存在时它就是本行自己的来源，没有「保留」可言。
    */
   preserveProvenance?: boolean
+  /**
+   * **规则日程的四项**（架构师 2026-12-02，只有结构日写）：同一个事件的身份、相位、
+   * 这一天里的时点、日期出处。四个都是闭集，缺省不写（旧行 NULL＝没有这级信息）。
+   *
+   * 为什么进列而不是塞 `values_json`：按天投影与「同族互链」都要按 SQL 查，
+   * 而且相位/时点是**枚举**，塞进 JSON 之后读侧又会各写一份判据。
+   */
+  familyKey?: string
+  phase?: 'announcement' | 'execution' | 'effective' | 'single'
+  dayTiming?: 'after-close' | 'close' | 'open' | 'all-day'
+  dateBasis?: 'official' | 'rule-derived'
 }>
 
 
@@ -158,18 +169,6 @@ export function hasActualValue(valuesJson: string): boolean {
     return typeof actual !== 'string' || actual.trim() !== ''
   } catch {
     return false
-  }
-}
-
-/** 取 `raw_json` 里某个字段的原文值（取不到返回 null，供 SQL 比较；不解析成业务类型）。 */
-function jsonField(rawJson: string, field: string): string | null {
-  try {
-    const parsed: unknown = JSON.parse(rawJson)
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null
-    const value = (parsed as Record<string, unknown>)[field]
-    return typeof value === 'string' || typeof value === 'number' ? String(value) : null
-  } catch {
-    return null
   }
 }
 
@@ -286,8 +285,8 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
     (country_code, metric_key, period_key, scheduled_date, first_scheduled_date, scheduled_at, time_precision, row_kind,
      status, identity_kind, source_label, source_label_en, series_id, importance, value_state, values_json, source_provider_id, source_event_id, parser_version, observed_at, first_seen_at,
      first_published_actual, first_published_previous, data_observed_at, event_type, source_release_id, numeric_json,
-     importance_grade, value_source_providers)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json_array(?))
+     importance_grade, family_key, phase, day_timing, date_basis, value_source_providers)
+    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, json_array(?))
     on conflict(country_code, metric_key, period_key, first_scheduled_date) do update set
       scheduled_date = excluded.scheduled_date,
       -- 时刻取精度是 minute 的那一方：官方只有日期（scheduled_at 为空），若它后写就把市场那条
@@ -325,6 +324,12 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       -- 任何 coalesce 都会把错档固化。判不出就写 NULL——那是「没有」，不是「低」。
       -- 只在 insert 里写这一列的话，S1 之后没重启过的老行永远是未分级（提醒会全静音）。
       importance_grade = excluded.importance_grade,
+      -- 规则日程四项：只填空值（老行为 NULL），有值时按本次写入覆盖——它们描述的是这一行本身，
+      -- 不是「谁先到谁赢」的来源信息。
+      family_key = coalesce(excluded.family_key, family_key),
+      phase = coalesce(excluded.phase, phase),
+      day_timing = coalesce(excluded.day_timing, day_timing),
+      date_basis = coalesce(excluded.date_basis, date_basis),
       -- 数值列**逐字段合并**（与 values_json 同一语义：后到的只带 previous 时不许把 actual 抹掉）；
       -- 有值的写进来就把状态拉回 available，没值的那次不清掉已有数值。
       numeric_json = case
@@ -382,6 +387,10 @@ export function upsertCalendarStandardRow(database: DatabaseSync, row: CalendarS
       row.sourceReleaseId ?? null,
       numericJson,
       importanceGrade,
+      row.familyKey ?? null,
+      row.phase ?? null,
+      row.dayTiming ?? null,
+      row.dateBasis ?? null,
       // VALUES 里的 `json_array(?)` 在文本顺序上**先于** ON CONFLICT 里那两个开关，所以来源先给。
       row.sourceProviderId,
       row.preserveProvenance === true ? 1 : 0,
@@ -420,74 +429,8 @@ export function recordCalendarSourceId(database: DatabaseSync, input: Readonly<{
       input.periodKey, input.firstScheduledDate, input.observedAt)
 }
 
-/** 没映射上的行：进 `unmapped`，**不进日历**；补上映射后按 `raw_json` 重放。 */
-export function recordCalendarUnmapped(database: DatabaseSync, input: Readonly<{
-  providerId: string; sourceKey: string; detectedAt: string; rawJson: string; reason: CalendarUnmappedReason
-}>): void {
-  const { unmappedTable } = calendarStandardTablePolicy
-  // **一个源 id 只一条**（Chief 2026-11-18）：第一次失败记 `first_seen_at`，之后再失败只把
-  // `last_seen_at` 往前推、原因覆盖成当前那条——主表里不堆历史原因，`reason` 永远只有一个当前值。
-  /**
-   * **同一场发布只落一条**（Chief 2026-11-18）：源对同一场发布发中英文两条，`source_key` 末段不同，
-   * 但 `indicatorId` 与 `scheduledAt` 相同——那就是同一件事，中英只是标签。
-   * 判据：库里已有同 provider、同 `indicatorId`、同 `scheduledAt` 的记录 → 不再新增，
-   * 只把 `last_seen_at` 往前推（原因也不覆盖：先到那条是「第一次没进去」的事实）。
-   */
-  const sameRelease = database.prepare(`select rowid from ${unmappedTable}
-    where provider_id = ? and json_extract(raw_json, '$.scheduledAt') = ?
-      -- indicatorId 在 JSON 里是数字、传进来是字符串：按文本比，否则永远不相等（实测踩过）。
-      and cast(json_extract(raw_json, '$.indicatorId') as text) = ? limit 1`).get(
-    input.providerId, jsonField(input.rawJson, 'scheduledAt'), jsonField(input.rawJson, 'indicatorId'))
-  if (sameRelease !== undefined) {
-    database.prepare(`update ${unmappedTable} set last_seen_at = ? where rowid = ?`)
-      .run(input.detectedAt, (sameRelease as { rowid: number }).rowid)
-    return
-  }
-  database.prepare(`insert into ${unmappedTable}
-    (provider_id, source_key, detected_at, raw_json, reason, first_seen_at, last_seen_at)
-    values (?, ?, ?, ?, ?, ?, ?)
-    on conflict(provider_id, source_key) do update set
-      last_seen_at = excluded.last_seen_at, reason = excluded.reason`)
-    .run(input.providerId, input.sourceKey, input.detectedAt, input.rawJson, input.reason,
-      input.detectedAt, input.detectedAt)
-}
-
-/**
- * 按**源内 id** 找回同一次发布（`source_provider_id` + `source_event_id`）。
- *
- * 这是「改期仍是一行」的唯一判据：先按源内 id 找，命中的就是同一次发布，更新显示时刻/值即可；
- * 找不到才按主键插入。**不用时间容差**——那等于替源判断「差几小时算同一次」，判错就把两次
- * 真实发布并成一次。
- */
-/**
- * **原地转正**：这个源内 id 原来是 `source` 身份，现在补上映射了，就把同一行的 `metric_key`
- * 换成标准码、`identity_kind` 改成 `code`。**不新增行**——否则每补一次映射，历史里就多一条
- * 重复，而重复比缺一行更难发现（日历上同一天两个一样的名字）。
- */
-export function promoteCalendarStandardRowToCode(database: DatabaseSync, input: Readonly<{
-  sourceProviderId: string; sourceEventId: string; metricKey: string
-}>): void {
-  const { eventsTable } = calendarStandardTablePolicy
-  database.prepare(`update ${eventsTable} set metric_key = ?, identity_kind = 'code'
-    where source_provider_id = ? and source_event_id = ? and identity_kind = 'source'`)
-    .run(input.metricKey, input.sourceProviderId, input.sourceEventId)
-}
-
-export function findCalendarStandardRowBySource(database: DatabaseSync, input: Readonly<{
-  sourceProviderId: string; sourceEventId: string
-}>): Readonly<{ countryCode: string; metricKey: string; periodKey: string
-  firstScheduledDate: string; sourceEventId: string; identityKind: CalendarIdentityKind }> | undefined {
-  const { eventsTable } = calendarStandardTablePolicy
-  const row = database.prepare(`select country_code, metric_key, period_key, first_scheduled_date, source_event_id,
-    identity_kind from ${eventsTable} where source_provider_id = ? and source_event_id = ? limit 1`)
-    .get(input.sourceProviderId, input.sourceEventId) as Record<string, unknown> | undefined
-  return row === undefined ? undefined : {
-    countryCode: String(row.country_code), metricKey: String(row.metric_key),
-    periodKey: String(row.period_key), firstScheduledDate: String(row.first_scheduled_date),
-    sourceEventId: String(row.source_event_id),
-    identityKind: (String(row.identity_kind) === 'source' ? 'source' : 'code') as CalendarIdentityKind
-  }
-}
+/** 按源内 id 查找 / 未映射记录 / 原地转正：抽出到 `marketCalendarStandardRowLookups`（体积门禁，2026-12-02）。 */
+export { findCalendarStandardRowBySource, promoteCalendarStandardRowToCode, recordCalendarUnmapped } from './marketCalendarStandardRowLookups'
 
 /** 台账孤儿判定与清理：抽出到 `marketCalendarStandardRowLedger`（体积门禁，2026-11-21）。 */
 export { countOrphanSourceIds, pruneOrphanSourceIds } from './marketCalendarStandardRowLedger'

@@ -16,7 +16,9 @@
  * 6 月最后周五是 Russell 年度重排；12 月第三个周五是纳斯达克100 年度重排）只是事实说明，
  * id 本身按「什么时候发生」命名，不用产品名当内部词汇。
  */
-import { isUsEquityTradingDay, type UsEquityTradingDayClosures } from './tradingDayCalendar'
+import {
+  isUsEquityTradingDay, nextUsEquityTradingDay, previousUsEquityTradingDay, type UsEquityTradingDayClosures
+} from './tradingDayCalendar'
 
 /** 单日规则：一条规则只会在某些月的某一天落一次。 */
 export type MarketStructureRuleId =
@@ -49,6 +51,35 @@ type DayAnchor =
   /** 固定几号。 */
   | Readonly<{ kind: 'day-of-month'; day: number }>
 
+/** 同一个事件的**相位**（架构师 2026-12-02）：单点规则必须写 `single`，不许留空。 */
+export type MarketStructurePhase = 'announcement' | 'execution' | 'effective' | 'single'
+
+/**
+ * 这一天在**一天里的什么时候**。与相位分开存（架构师 2026-12-02）：同一相位换市场就变，
+ * 不许由相位推出时点。
+ */
+export type MarketStructureDayTiming = 'after-close' | 'close' | 'open' | 'all-day'
+
+/** 这个日期**从哪来**（架构师 2026-12-02）：不复用 `releaseTimeSource`——那个说的是时刻。 */
+export type MarketStructureDateBasis = 'official' | 'rule-derived'
+
+/**
+ * 一条规则可以产出**同一个族里的几个时点**（架构师 2026-12-02：一套规则、一个族、三行归位）。
+ *
+ * 位移按**交易日**算，不按日历日：第三个周五之后的第一个交易日才是生效日，跨周末/假日时
+ * 「+1 天」会落到周六。`from: 'effective'` 让序号式的口径（如「生效前第 6 个交易日」）
+ * 从生效日往回数，不在调用点先换成「相对执行日 −5」这种看不清来历的数字。
+ */
+export type MarketStructureTimepointRule = Readonly<{
+  phase: Exclude<MarketStructurePhase, 'single'>
+  dayTiming: MarketStructureDayTiming
+  dateBasis: MarketStructureDateBasis
+  /** 从哪一天起算：`anchor`＝规则锚点当天（第三个周五）；`effective`＝锚点之后第一个交易日。 */
+  from?: 'anchor' | 'effective'
+  /** 相对起算点再挪几个交易日（负数向前）。缺省 0。 */
+  tradingDays?: number
+}>
+
 export type MarketStructureDayRule = Readonly<{
   id: MarketStructureRuleId
   /** 在哪些月生成（1–12）；空数组表示每个月。 */
@@ -60,6 +91,11 @@ export type MarketStructureDayRule = Readonly<{
   tradingDayOnly?: boolean
   /** 日期算法不在本文件实现，登记到已有规则（月度期权到期）。 */
   deferTo?: 'options-expiry'
+  /** 多时点规则：给了它就按它扩展成同族几行；缺省是单点（`phase: 'single'`）。 */
+  timepoints?: readonly MarketStructureTimepointRule[]
+  /** 单点规则的时点与出处（多时点规则不用这两项）。 */
+  singleDayTiming?: MarketStructureDayTiming
+  singleDateBasis?: MarketStructureDateBasis
 }>
 
 /**
@@ -69,23 +105,50 @@ export type MarketStructureDayRule = Readonly<{
  * 四巫日占自己的角标字形，季度调整是另一条事实。合并成一条会让读者以为当天只发生一件事。
  */
 export const marketStructureDayRules: readonly MarketStructureDayRule[] = Object.freeze([
-  { id: 'market.quad-witching', months: [3, 6, 9, 12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 } },
-  { id: 'market.index-rebalance-quarterly', months: [3, 6, 9, 12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 } },
-  { id: 'market.index-rebalance-annual', months: [12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 } },
-  { id: 'market.index-reconstitution-annual', months: [6], anchor: { kind: 'last-weekday', weekday: 5 } },
-  { id: 'market.index-rebalance-mid-quarter', months: [2, 5, 8, 11], anchor: { kind: 'last-business-day' } },
+  // 四巫日：Cboe 官方到期日历（2026 那版）指到第三个周五，属于有第一手出处的日期。
+  {
+    id: 'market.quad-witching', months: [3, 6, 9, 12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 },
+    singleDayTiming: 'close', singleDateBasis: 'official'
+  },
+  /**
+   * 指数季度调整：**执行**在第三个周五（尾盘按收盘价），**生效**是之后第一个交易日开盘。
+   * 两个时点、一个族——以前只有执行那一天，读者以为「生效」就是第三个周五。
+   * 出处只有规则推算（标普公告取不到，2026-12-02 实测四个地址全 403），所以 `rule-derived`。
+   */
+  {
+    id: 'market.index-rebalance-quarterly', months: [3, 6, 9, 12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 },
+    timepoints: [
+      { phase: 'execution', dayTiming: 'close', dateBasis: 'rule-derived' },
+      { phase: 'effective', dayTiming: 'open', dateBasis: 'rule-derived', tradingDays: 1 }
+    ]
+  },
+  /**
+   * 纳指 100 年度重排：三个时点（Nasdaq 方法学 PDF 一手直读）。
+   * 公告＝生效前第 6 个交易日收盘后；执行＝第三个周五收盘；生效＝之后第一个交易日开盘。
+   * 三个都有第一手出处，`official`。
+   */
+  {
+    id: 'market.index-rebalance-annual', months: [12], anchor: { kind: 'nth-weekday', weekday: 5, nth: 3 },
+    timepoints: [
+      { phase: 'announcement', dayTiming: 'after-close', dateBasis: 'official', from: 'effective', tradingDays: -6 },
+      { phase: 'execution', dayTiming: 'close', dateBasis: 'official' },
+      { phase: 'effective', dayTiming: 'open', dateBasis: 'official', tradingDays: 1 }
+    ]
+  },
+  { id: 'market.index-reconstitution-annual', months: [6], anchor: { kind: 'last-weekday', weekday: 5 }, singleDateBasis: 'rule-derived' },
+  { id: 'market.index-rebalance-mid-quarter', months: [2, 5, 8, 11], anchor: { kind: 'last-business-day' }, singleDateBasis: 'rule-derived' },
   // 只登记：日期与时刻由期权到期规则给（`optionsExpirySchedule`），这里不实现第二份算法。
   { id: 'market.monthly-options-expiry', months: [], anchor: { kind: 'last-weekday', weekday: 5 }, deferTo: 'options-expiry' },
   // 感恩节 = 11 月第四个周四；次日是半日市（源不给半日市，要自己维护）。
-  { id: 'market.half-day-thanksgiving-next', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1, tradingDayOnly: true },
+  { id: 'market.half-day-thanksgiving-next', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1, tradingDayOnly: true, singleDateBasis: 'rule-derived' },
   // 12-24 半日市；落在周末就没有这一天。
-  { id: 'market.half-day-christmas-eve', months: [12], anchor: { kind: 'day-of-month', day: 24 }, tradingDayOnly: true },
+  { id: 'market.half-day-christmas-eve', months: [12], anchor: { kind: 'day-of-month', day: 24 }, tradingDayOnly: true, singleDateBasis: 'rule-derived' },
   /**
    * **黑色星期五**（用户 2026-11）：感恩节次日，既是半日市、**也是仓位变化日**——
    * 两件事，不能因为来源已给半日市就把结构日一起吞掉。所以它是一条**独立的结构日规则**，
    * 不参与「来源已有半日市就跳过」那条去重（那条只作用于半日市标记本身）。
    */
-  { id: 'market.black-friday', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1 }
+  { id: 'market.black-friday', months: [11], anchor: { kind: 'nth-weekday', weekday: 4, nth: 4 }, dayOffset: 1, singleDateBasis: 'rule-derived' }
 ].map((rule) => Object.freeze(rule as MarketStructureDayRule)))
 
 export type MarketStructureRangeRule = Readonly<{
@@ -118,6 +181,17 @@ export type MarketStructureDay = Readonly<{
   ruleId: MarketStructureRuleId
   day: string
   basis: 'rule' | 'override'
+  /**
+   * **同一个事件的身份**（架构师 2026-12-02）：同族几行共用它，是「同族标题 + 详情互链」的
+   * 唯一依据。格式 `规则id:年-季度`；单点规则也必须有，不许留空（留空就只能靠空值猜）。
+   */
+  familyKey: string
+  /** 相位：单点结构日写 `single`，多时点的写 announcement / execution / effective。 */
+  phase: MarketStructurePhase
+  /** 这一天在一天里的什么时候；**不由相位推出**。 */
+  dayTiming: MarketStructureDayTiming
+  /** 这个日期从哪来：有第一手官方出处才算 `official`，否则按规则推算。 */
+  dateBasis: MarketStructureDateBasis
 }>
 
 export type MarketStructureRange = Readonly<{ ruleId: MarketStructureRangeId; from: string; to: string }>
@@ -182,6 +256,25 @@ function addDays(day: string, days: number): string {
   return new Date(Date.parse(`${day}T00:00:00.000Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
+/**
+ * 在**交易日**上挪 `tradingDays` 天（负数向前）。0 天原样返回当天——调用方用它表达
+ * 「就是锚点那天」，不用另写分支。
+ *
+ * 为什么不用 `addDays`：第三个周五 + 1 个日历日是周六，而生效日是「之后第一个交易日」。
+ * 跨假日时同理，`+1 日历日` 会落到不开市的那天。
+ */
+function shiftTradingDays(
+  day: string, tradingDays: number, closures?: UsEquityTradingDayClosures
+): string | undefined {
+  if (tradingDays === 0) return day
+  const step = tradingDays > 0 ? nextUsEquityTradingDay : previousUsEquityTradingDay
+  let cursor: string | undefined = day
+  for (let remaining = Math.abs(tradingDays); remaining > 0 && cursor !== undefined; remaining -= 1) {
+    cursor = step(cursor, closures)
+  }
+  return cursor
+}
+
 /** 规则在某一月落的那一天（未套覆盖行、未判交易日）。 */
 function ruleDayOfMonth(rule: MarketStructureDayRule, year: number, month: number): string | undefined {
   const base = rule.anchor.kind === 'nth-weekday' ? nthWeekdayOfMonth(year, month, rule.anchor.weekday, rule.anchor.nth)
@@ -235,17 +328,46 @@ export function marketStructureSchedule(input: Readonly<{
       const override = overrides.find((entry) => entry.ruleId === rule.id && entry.year === year)
       /** 当天的**生效日**：有覆盖行用覆盖行，没有就用规则。 */
       const effective = override?.day ?? ruleDay
+      const familyKey = `${rule.id}:${year}-Q${Math.ceil(month / 3)}`
+      const closure = input.closures
+      /**
+       * 多时点规则：从锚点（覆盖行优先）按**交易日**展开成同族几行。
+       * 单日规则走下面那条老路径，行为不变（避免为了三个时点把半日市那类也改一遍）。
+       */
+      if (rule.timepoints !== undefined) {
+        const anchorDay = effective
+        const effectiveDay = shiftTradingDays(anchorDay, 1, closure)
+        for (const point of rule.timepoints) {
+          const origin = point.from === 'effective' ? effectiveDay : anchorDay
+          const day = origin === undefined ? undefined : shiftTradingDays(origin, point.tradingDays ?? 0, closure)
+          if (day === undefined || !inWindow(day)) continue
+          days.push(Object.freeze({
+            ruleId: rule.id, day, basis: override === undefined ? 'rule' : 'override',
+            familyKey, phase: point.phase, dayTiming: point.dayTiming, dateBasis: point.dateBasis
+          }))
+        }
+        if (override !== undefined && override.day !== ruleDay && inWindow(ruleDay)) {
+          // 两端都留：规则算出来的那天照样返回一条，差异另记一条，只报不删。
+          differences.push(Object.freeze({ ruleId: rule.id, year, rule: ruleDay, override: override.day }))
+        }
+        continue
+      }
       if (!inWindow(effective)) continue
       // 半日市这类：生效日不是交易日就没有这一行（12-24 落在周末、感恩节次日被休市表划掉）。
       if (rule.tradingDayOnly === true && !isUsEquityTradingDay(effective, input.closures)) continue
+      const singlePhase = Object.freeze({
+        familyKey, phase: 'single' as const,
+        dayTiming: rule.singleDayTiming ?? 'all-day' as const,
+        dateBasis: rule.singleDateBasis ?? 'rule-derived' as const
+      })
       if (override === undefined) {
-        days.push(Object.freeze({ ruleId: rule.id, day: ruleDay, basis: 'rule' }))
+        days.push(Object.freeze({ ruleId: rule.id, day: ruleDay, basis: 'rule', ...singlePhase }))
         continue
       }
-      days.push(Object.freeze({ ruleId: rule.id, day: override.day, basis: 'override' }))
+      days.push(Object.freeze({ ruleId: rule.id, day: override.day, basis: 'override', ...singlePhase }))
       if (override.day !== ruleDay && inWindow(ruleDay)) {
         // 两端都留：规则算出来的那天照样是一条，差异另记一条，只报不删。
-        days.push(Object.freeze({ ruleId: rule.id, day: ruleDay, basis: 'rule' }))
+        days.push(Object.freeze({ ruleId: rule.id, day: ruleDay, basis: 'rule', ...singlePhase }))
         differences.push(Object.freeze({ ruleId: rule.id, year, rule: ruleDay, override: override.day }))
       }
     }
