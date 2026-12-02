@@ -19,6 +19,7 @@ import type { NewsBodyTranslationRecord } from '../schema/newsSentiment'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
+import { logQueryUnavailable } from './newsSentimentQueryDiagnostics'
 
 type TranslationReader = {
   resolveDisplayTexts: (input: {
@@ -114,6 +115,7 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
  * 读时聚合：窗口在查询时计算，不落物化表。打分复用既有 `aggregateSentimentSignals`，
  * 因此 recency decay、scope 权重与 mixed 判定只有一份实现（设计 154 §8.2）。
  */
+
 export function createNewsSentimentQuery(deps: {
   store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument'>
   pipeline: Pick<IntelligencePipeline, 'listItems'>
@@ -141,6 +143,8 @@ export function createNewsSentimentQuery(deps: {
       const window = input.window
       const generatedAt = deps.now()
       if (!asOf || !NEWS_SENTIMENT_WINDOW_MS[window]) {
+        // 入参问题与读库失败必须分开说（2026-12-02：面板只回「暂时不可用」，日志一点痕迹没有）。
+        logQueryUnavailable('query-invalid-input', { asOf: input.asOf, window })
         return { state: 'unavailable', asOf: input.asOf, generatedAt, window, items: [], caveats: [NEWS_SENTIMENT_CAVEATS.queryFailed] }
       }
 
@@ -248,7 +252,9 @@ export function createNewsSentimentQuery(deps: {
           ...(latestKnownItemAt ? { latestKnownItemAt } : {}),
           caveats
         }
-      } catch {
+      } catch (error) {
+        // 读口没挂上／SQL 失败／依赖缺失都落这一支：把名字打出来。
+        logQueryUnavailable('query-threw', { window, error: error instanceof Error ? `${error.name}:${error.message}` : String(error) })
         return { state: 'unavailable', asOf: input.asOf, generatedAt, window, items: [], caveats: [NEWS_SENTIMENT_CAVEATS.queryFailed] }
       }
     },

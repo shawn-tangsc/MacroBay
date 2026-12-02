@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
@@ -318,5 +318,34 @@ describe('all-time window', () => {
     }).query({ asOf: '2026-10-24T13:00:00.000Z', window: 'all' })
     expect(view.state).toBe('available')
     expect(view.items.map((item) => item.itemId)).toContain('item-old')
+  })
+})
+
+describe('读取失败必须说清是哪一种（2026-12-02）', () => {
+  it('names a bad input instead of a generic unavailable', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const view = await createNewsSentimentQuery({
+        store: seed(), pipeline: { listItems: () => ITEMS },
+        now: () => '2026-10-24T13:00:00.000Z'
+      }).query({ asOf: 'not-a-time', window: '24h' } as never)
+      expect(view.state).toBe('unavailable')
+      expect(warn.mock.calls.map(call => String(call[0])).join('\n')).toContain('"reason":"query-invalid-input"')
+    } finally { warn.mockRestore() }
+  })
+
+  it('names the thrown error when the read itself fails', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const brokenStore = { listLatestSentiment: () => { throw new Error('storage-unavailable') } } as never
+      const view = await createNewsSentimentQuery({
+        store: brokenStore, pipeline: { listItems: () => ITEMS },
+        now: () => '2026-10-24T13:00:00.000Z'
+      }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+      expect(view.state).toBe('unavailable')
+      const logged = warn.mock.calls.map(call => String(call[0])).join('\n')
+      expect(logged).toContain('"reason":"query-threw"')
+      expect(logged).toContain('storage-unavailable')
+    } finally { warn.mockRestore() }
   })
 })
