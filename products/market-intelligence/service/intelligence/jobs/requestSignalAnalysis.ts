@@ -93,7 +93,7 @@ export const signalAnalysisPolicy = Object.freeze({
   /** 与条目组同一个复盘窗口：信号组只当锚，不参与条目路径的关闭/继任。 */
   mergeKeyPrefix: 'signal' as const,
   /** 入队失败写进那一行的原因码——与仓库的「可重试」判定同一份常量，不另抄一遍。 */
-  freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCode,
+  freezeUnavailableReasonCode: signalTriggerRetryPolicy.reasonCodes[0],
   /** 账本行先写的「允许」原因码，按严重度二选一（没登记模块码的模块走这一条）。 */
   queuedReasonCodes: Object.freeze({ medium: 'signal-medium-triggered', high: 'signal-high-triggered' }),
   queuedRuleReasonCodes
@@ -180,8 +180,10 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     if (!claimed.created) {
       // 已存在时只有一种情况还能再叫一次分析：上次是**入队失败**（那行没花出去）。
       // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。
+      // 已存在时能再叫一次的条件：上次落的是**临时性**原因（集合见 `signalTriggerRetryPolicy`）。
+      // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。
       const retryable = claimed.previous?.decision === signalTriggerRetryPolicy.decision &&
-        claimed.previous?.reasonCode === signalTriggerRetryPolicy.reasonCode
+        (signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(String(claimed.previous?.reasonCode))
       if (!retryable) return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
       try {
         deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence })

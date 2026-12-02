@@ -8,6 +8,7 @@ import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
+import { signalTriggerRetryPolicy } from '../store/marketAnalysisRepository'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
@@ -52,7 +53,9 @@ function fakeRepository() {
       },
       rewriteSignalTrigger: (rowId: string, value: Readonly<{ decision: string; reasonCode: string; evidence: unknown }>) => {
         const row = ledger.find(entry => entry.id === rowId)
-        if (!row || row.decision !== 'skipped' || row.reasonCode !== 'signal-freeze-unavailable') throw new Error('signal-trigger-rewrite-refused')
+        // 与真仓储同一条 CAS：认**整个**可重试集合，不是一个固定串。
+        if (!row || row.decision !== 'skipped' ||
+          !(signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(row.reasonCode)) throw new Error('signal-trigger-rewrite-refused')
         Object.assign(row, { decision: value.decision, reasonCode: value.reasonCode, evidence: value.evidence })
       }
     }
@@ -292,15 +295,38 @@ it('still refuses the bucket after a restart: the judgement reads the ledger, no
   expect(after.enqueued).toHaveLength(0)
 })
 
-it('does not retry a bucket the budget refused', async () => {
+it('retries a bucket the hourly budget refused — the quota is temporary', async () => {
+  // 2026-12-02 事故：这条用例原来断言「不再重试」，正是它让 56 条 `hour-budget-exhausted`
+  // 被永久当成重复——三小时半一条分析都没出。额度下一小时会回来，所以必须能再排。
   const { service, ledger, enqueued } = entry()
   const first = await service(request())
   const attemptLedgerId = first.state === 'queued' ? first.attemptLedgerId : ''
   ledger[0]!.decision = 'skipped'
   ledger[0]!.reasonCode = 'hour-budget-exhausted'
 
-  expect((await service(request())).state).toBe('duplicate')
+  expect((await service(request())).state).toBe('queued')
+  // 还是那一行：重试沿用原行，不新建第二次尝试。
+  expect(ledger).toHaveLength(1)
   expect(ledger[0]!.id).toBe(attemptLedgerId)
+  expect(enqueued).toHaveLength(2)
+})
+
+it('retries a freeze job that failed — the job can be queued again', async () => {
+  const { service, ledger, enqueued } = entry()
+  await service(request())
+  ledger[0]!.decision = 'skipped'
+  ledger[0]!.reasonCode = 'signal-freeze-job-failed'
+  expect((await service(request())).state).toBe('queued')
+  expect(enqueued).toHaveLength(2)
+})
+
+it('still refuses to retry a permanent reason', async () => {
+  // 低档不分析这类原因重试一万次也不会变：不许把「临时」和「永久」合成一个集合。
+  const { service, ledger, enqueued } = entry()
+  await service(request())
+  ledger[0]!.decision = 'skipped'
+  ledger[0]!.reasonCode = 'signal-low-severity'
+  expect((await service(request())).state).toBe('duplicate')
   expect(enqueued).toHaveLength(1)
 })
 
