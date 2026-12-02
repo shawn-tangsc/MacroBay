@@ -81,10 +81,10 @@ describe('sending one conclusion to the channel', () => {
   it('titles the push with the conclusion\'s own source, never with "reader re-run"', async () => {
     // 读者点的是「把这份东西发出去」，不是「这条分析因为我才跑了」：标题必须写这条运行自己的来源。
     const cases: readonly (readonly [Partial<AnalysisRun>, string, string])[] = [
-      [{ triggerKey: 'schedule.us.open' }, '定时盘口', 'Session open'],
-      [{ triggerKey: 'signal.market-state.range-break', moduleId: 'market-state' }, '市场状态', 'Market state'],
+      [{ triggerKey: 'schedule.us.open' }, '🐴 午马 · 定时盘口', '🐴 Horse · Session open'],
+      [{ triggerKey: 'signal.market-state.range-break', moduleId: 'market-state' }, '🐭 子鼠 · 市场状态', '🐭 Rat · Market state'],
       // 历史行没有 moduleId：认不出就是「来源未知」，不拿「读者重跑」顶上。
-      [{ triggerKey: 'signal.market-state.range-break', moduleId: null }, '来源未知', 'Unknown source']
+      [{ triggerKey: 'signal.market-state.range-break', moduleId: null }, '🐮 丑牛 · 来源未知', '🐮 Ox · Unknown source']
     ]
     for (const [overrides, zh, en] of cases) {
       const { send, submit } = harness({ run: run(overrides) })

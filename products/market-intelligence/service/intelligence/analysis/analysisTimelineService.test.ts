@@ -375,8 +375,8 @@ describe('analysisTimelineService group identity', () => {
       } as never
     })
     const sources = service.getAnalysisRun('mi-ar-src').dataSources ?? []
-    expect(sources).toContainEqual({ sourceId: 'alternative-fear-greed', label: registered!.displayName })
+    expect(sources).toContainEqual({ sourceId: 'alternative-fear-greed', label: registered!.displayName, registered: true })
     // 未登记的不许静默丢，也不许假造名字：原样给出 id，界面负责说「未登记的来源」。
-    expect(sources).toContainEqual({ sourceId: 'retired-source-x', label: 'retired-source-x' })
+    expect(sources).toContainEqual({ sourceId: 'retired-source-x', label: 'retired-source-x', registered: false })
   })
 })

@@ -54,6 +54,11 @@ type Repository = Readonly<{
    * 没有行回答 `undefined`，**读失败向上抛**——两者在调用方是两种结果。
    */
   triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
+  /**
+   * 这个故事的**最新判定**：身份锚点用它的 itemId（与闸门同一读法）。
+   * 缺省时不带，退路是从故事键反解创建者（旧行为）。
+   */
+  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
   claimRun: (id: string, startedAt: string) => boolean
   updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
   commitSuccessfulAnalysis: (input: {

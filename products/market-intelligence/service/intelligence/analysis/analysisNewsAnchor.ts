@@ -13,15 +13,28 @@ export type AnalysisNewsAnchorResolution =
   | Readonly<{ state: 'unreadable' }>
 
 export function resolveAnalysisNewsAnchor(
-  repository: Readonly<{ triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined }>,
-  run: Readonly<{ id: string; moduleId?: string | null }>
+  repository: Readonly<{
+    triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
+    /**
+     * 这个故事的**最新判定**（架构师 2026-12-02 阻断 1）。
+     *
+     * 故事键里带的是**故事创建者**的 itemId——那是这个故事的第一条，不是触发这次运行的强稿。
+     * 闸门判的是故事里最新发布那条，若这里还按创建者取，身份行、事实、极性都可能来自旧稿，
+     * 而真正的强稿从没被读到。所以优先用「按 storyKey 取最新判定」得到的 itemId，与闸门同一读法。
+     */
+    latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
+  }>,
+  run: Readonly<{ id: string; moduleId?: string | null; asOf?: string }>
 ): AnalysisNewsAnchorResolution {
   // 只有舆情档需要锚点；别的线不读账本。
   if (run.moduleId !== 'news-sentiment') return { state: 'resolved', anchor: undefined }
   try {
     const entry = repository.triggerOf?.(run.id)
     if (entry === undefined) return { state: 'resolved', anchor: { state: 'absent', reasonCode: 'trigger-ledger-entry-absent' } }
-    const anchoredItem = itemIdOfStoryKey(entry.changeHash)
+    // 先按 story 键取最新判定（与闸门同一读法）；取不到才退回从故事键反解——
+    // 那是**退路**，不是正常路径，写在这里是为了让「读不到判定」不至于连身份都没有。
+    const latest = repository.latestNewsSentimentByStoryKey?.(entry.changeHash, run.asOf ?? '')
+    const anchoredItem = latest?.itemId ?? itemIdOfStoryKey(entry.changeHash)
     return {
       state: 'resolved',
       anchor: anchoredItem === undefined

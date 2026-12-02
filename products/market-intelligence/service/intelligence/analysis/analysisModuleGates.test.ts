@@ -11,7 +11,7 @@ import type { NewsSentimentTriggerInput } from './newsSentimentTriggerPolicy'
  */
 const newsRecord: NewsSentimentTriggerInput = {
   engine: 'model',
-  strength: 3,
+  strength: 4,
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   publishedAt: '2026-11-27T07:30:00.000Z'
 }

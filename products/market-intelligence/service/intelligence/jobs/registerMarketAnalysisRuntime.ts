@@ -175,6 +175,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // 原文存档：每次模型调用一行，提示词在调用前落盘、回答在回来后回填。存储那半在
     // `repository.analysisIo`，这里只是把它交给编排器，不另开一条写路径。
     ...(repository.analysisIo ? { analysisIo: repository.analysisIo } : {}),
+    // 身份锚点与闸门同一读法（架构师 2026-12-02 阻断 1）：按 storyKey 取最新判定，用它那条的 itemId。
+    ...(input.latestNewsSentimentByStoryKey
+      ? { latestNewsSentimentByStoryKey: input.latestNewsSentimentByStoryKey }
+      : {}),
     timeZone,
     structuredModelInvocation: input.structuredModelInvocation,
     now,

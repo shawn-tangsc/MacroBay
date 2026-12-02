@@ -95,6 +95,8 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
         direction: conclusion.direction,
         // 标题写**这条结论自己的来源**（定时盘口 / 市场状态…），不是「读者重跑」：读者点的是
         // 「把这份东西发出去」，不是「这条分析因为读者才跑了」。依据是运行行两列，与去重键分开算。
+        // 标题的徽记与干支名按这条运行自己的模块取，与自动那条同形（2026-12-02）。
+        originModuleId: run.moduleId ?? null,
         originCategory: triggerOriginOf({
           triggerKey: run.triggerKey,
           moduleId: (run.moduleId ?? null) as never
