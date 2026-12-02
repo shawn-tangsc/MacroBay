@@ -367,7 +367,18 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     if (!invocation?.ok || !validated) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'provider-other')
 
     // 舆情档的两条硬判据（只查事实与结构），判据与失败码都在 `newsIdentityRejectionOf` 一处。
-    const newsProblem = validated.ok ? newsIdentityRejectionOf(newsRule, validated.value) : undefined
+    // 新闻线的身份行与「引用这条新闻」都在它自己的形状里：身份行在 `paragraphs.summary`（校验时
+    // 已前置），新闻证据是 `what.evidenceRefId`（校验第 3 条已要求它等于快照触发指针）。市场线的
+    // `conclusion.summary` / `evidenceRefs` 在新闻输出里不存在，直接读会永远判「身份缺失」。
+    const newsView = validated.ok && validated.identityLine !== undefined
+      ? {
+        conclusion: { summary: validated.paragraphs?.summary ?? '' },
+        evidenceRefs: [(validated.value as { what?: { evidenceRefId?: string } }).what?.evidenceRefId].filter(
+          (id): id is string => typeof id === 'string' && id.length > 0
+        )
+      }
+      : validated.ok ? validated.value : undefined
+    const newsProblem = newsView === undefined ? undefined : newsIdentityRejectionOf(newsRule, newsView)
     if (newsProblem !== undefined) return fail(runRecord.id, 'failed', newsProblem.code, newsProblem.detail)
 
     if (!validated.ok) {
@@ -404,6 +415,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         now: deps.now(),
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
+        ...(validated.identityLine === undefined ? {} : { identityLine: validated.identityLine }),
         ...(deps.appendRunSummary === undefined ? {} : { appendRunSummary: deps.appendRunSummary }),
         ...(deps.notifyAnalysisConclusion === undefined ? {} : { notifyAnalysisConclusion: deps.notifyAnalysisConclusion }),
         // 结论推送的具名留痕：缺省落到 console 的 MI_* marker（与本文件其它诊断同一形态）。

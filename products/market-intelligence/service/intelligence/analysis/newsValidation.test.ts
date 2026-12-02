@@ -184,3 +184,18 @@ it('accepts a fact handle in checks[].evidenceRef, not only an evidence handle',
   })
   if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
 })
+
+it('prefixes the generated identity line to the first paragraph', () => {
+  // 第一段必须原样以身份行开头（2026-12-02 架构师 §1）：校验算一次、发布用同一份。
+  const withTitle = {
+    ...(snapshot as unknown as Record<string, unknown>),
+    facts: facts.map(item => item.factId === 'triggered-news:item-1'
+      ? { ...item, subjectLabel: '某公司宣布裁员', publishedAt: asOf }
+      : item)
+  }
+  const result = validateNewsInterpretation(JSON.stringify(baseOutput()), withTitle as never, context)
+  if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
+  expect(result.identityLine).toBeDefined()
+  expect(result.paragraphs.summary.startsWith(result.identityLine!)).toBe(true)
+  expect(result.paragraphs.summary.length).toBeGreaterThan(result.identityLine!.length)
+})

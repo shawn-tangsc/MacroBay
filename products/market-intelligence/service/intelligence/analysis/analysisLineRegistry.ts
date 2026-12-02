@@ -52,6 +52,13 @@ export type AnalysisLinePersistDeps = Readonly<{
   now: string
   idFactory: () => string
   proseLanguage?: 'zh-CN' | 'en-US'
+  /**
+   * 新闻身份行（校验时按读者时区算好，随结果流下来）。
+   *
+   * 为什么必须从校验传下来、不在 persist 重算：重算要时区，而 persist 没有时区入口；
+   * 两处各算一次迟早会漂，漂了就是「校验说以身份行开头、发布出去却没有」。
+   */
+  identityLine?: string
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
   /**
@@ -97,7 +104,16 @@ export type AnalysisLineContext = Readonly<{
 
 /** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */
 export type AnalysisLineValidationResult =
-  | Readonly<{ ok: true; value: unknown; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
+  | Readonly<{
+    ok: true
+    value: unknown
+    /** 读者三段。新闻线在 `newsValidation` 里算好（已含身份行）；市场线不提供。 */
+    paragraphs?: Readonly<{ summary: string; change: string; causalChain: string }>
+    /** 新闻身份行：校验与发布必须用同一句，所以由校验算出、随结果流到 persist。 */
+    identityLine?: string
+    redactions: readonly AnalysisOutputRedaction[]
+    notApplicable?: readonly AnalysisRuleNotApplicable[]
+  }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions?: readonly AnalysisOutputRedaction[] }>
 
 export type AnalysisLine = Readonly<{

@@ -46,8 +46,11 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
   async persist(run, output, deps) {
     const body = output as NewsInterpretationBody
     const paragraphs = toSummaryParagraphs(body, deps.proseLanguage ?? 'zh-CN')
+    // 身份行由校验算出、随结果流下来（2026-12-02 架构师 §1：第一段必须原样以它开头）。
+    // 不在这里重算：重算要读者时区，而 persist 没有那个入口；两处各算一次迟早会漂。
+    const summaryText = deps.identityLine === undefined ? paragraphs.summary : `${deps.identityLine}${paragraphs.summary}`
     // 落库前三段非空：空段会被渲染侧静默丢掉，等于少一段（映射是唯一实现，这里只做关口）。
-    if (!paragraphs.summary.trim() || !paragraphs.change.trim() || !paragraphs.causalChain.trim()) {
+    if (!summaryText.trim() || !paragraphs.change.trim() || !paragraphs.causalChain.trim()) {
       throw new Error('news-interpretation-paragraphs-empty')
     }
     const itemId = deps.snapshot.trigger?.itemId
@@ -66,7 +69,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
       createdAt: deps.now,
       conclusion: {
         direction: body.outlook.direction,
-        summary: paragraphs.summary,
+        summary: summaryText,
         change: paragraphs.change,
         causalChain: paragraphs.causalChain,
         conditions: [], macro: null, evidenceStrength: null, dataGaps: []
@@ -92,7 +95,7 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
         moduleId: run.moduleId ?? null,
         cutoff: deps.snapshot.asOf,
-        summary: paragraphs.summary,
+        summary: summaryText,
         conclusionDirection: body.outlook.direction,
         occurredAt: deps.now
       })

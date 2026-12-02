@@ -10,6 +10,7 @@ import {
 } from '../../../contracts/newsInterpretationContracts'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
+import { newsIdentityRuleOf } from './analysisNewsIdentityRule'
 import { untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
 /**
@@ -59,6 +60,8 @@ export type NewsValidationResult =
     ok: true
     value: NewsInterpretationBody
     paragraphs: NewsInterpretationParagraphs
+    /** 新闻身份行：校验与发布共用这一份（见 `validateNewsInterpretation`）。 */
+    identityLine?: string
     redactions: readonly []
   }>
   | Readonly<{ ok: false; errorCode: string; rule?: string; detail?: string; redactions: readonly [] }>
@@ -142,7 +145,21 @@ export function validateNewsInterpretation(
   const shape = readModelOutput(parsed)
   if (typeof shape === 'string') return fail(MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, `news-shape:${shape}`)
   const body = resolveBody(shape, snapshot)
-  return validateBody(body, snapshot, context)
+  const result = validateBody(body, snapshot, context)
+  if (!result.ok) return result
+  // 身份行在这里拼进第一段：校验（`checkNewsIdentity`）与发布（`newsAnalysisLine.persist`）都读它，
+  // 一处算、一处用。只在 persist 里拼会让校验永远找不到开头（2026-12-02 右键解读的最后一环）。
+  const identityRule = newsIdentityRuleOf(
+    snapshot.facts as unknown as readonly Readonly<Record<string, unknown>>[],
+    context.timeZone,
+    context.proseLanguage ?? 'zh-CN'
+  )
+  if (identityRule === undefined) return result
+  return {
+    ...result,
+    identityLine: identityRule.identityLine,
+    paragraphs: { ...result.paragraphs, summary: `${identityRule.identityLine}${result.paragraphs.summary}` }
+  }
 }
 
 function validateBody(
