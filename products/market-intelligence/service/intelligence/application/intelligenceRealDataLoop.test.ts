@@ -167,13 +167,21 @@ describe('intelligence real data loop', () => {
     const { pipeline } = createHarness()
     await collectNormalizeAssess(pipeline, 'github-releases', 'github-releases-goethereum-sample.json')
 
+    // **不拿内部 Map 的迭代序当契约**（2026-12-02 CI 上红过一次，同一棵树本机连跑 8 次全绿）：
+    // `listItems()` 是 `[...items.values()]`，顺序取决于归一化把条目写进 Map 的先后；给读者看的顺序
+    // 由 `intelligenceWorkspaceQueries` 按时间轴时刻显式排序（`.sort(compareTimelineTimestamps)`），
+    // 不是这里给的。所以这里断言「三条都到齐」＋「最新那条是 v9 且带自己的发布时刻」——同样的事实，
+    // 不依赖一个没人保证的先后。
     const items = pipeline.listItems()
-    expect(items.map((item) => item.title)).toEqual([
-      'Example release v9.0.0',
+    expect(items.map((item) => item.title).sort()).toEqual([
+      'Example release v7.0.0',
       'Example release v8.0.0',
-      'Example release v7.0.0'
+      'Example release v9.0.0'
     ])
-    expect(items[0]?.publishedAt).toBe('2026-10-08T12:00:00.000Z')
+    const newest = items.reduce((left, right) =>
+      (left.publishedAt ?? '') >= (right.publishedAt ?? '') ? left : right)
+    expect(newest.title).toBe('Example release v9.0.0')
+    expect(newest.publishedAt).toBe('2026-10-08T12:00:00.000Z')
   })
 
   it('replays the captured CoinGecko global snapshot without any credential', async () => {

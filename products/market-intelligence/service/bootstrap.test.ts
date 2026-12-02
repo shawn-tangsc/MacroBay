@@ -54,16 +54,23 @@ beforeAll(() => {
 /**
  * 清掉本套用例共用的临时目录。
  *
- * 2026-12-02 全量红：`rmSync` 直接调用会撞上 ENOTEMPTY——bootstrap 起了一批**异步写盘**
- * （原子写先落 `.tmp` 再 rename），用例结束时它们还在写，删目录的瞬间正好有新文件冒出来。
- * `maxRetries` 让它在目录短暂非空时重试而不是立刻抛；重试完仍非空照样抛，不吞错。
+ * 2026-12-02 全量红两次，同一个形状：
+ * 1. 第一次是 `rmSync` 直接调用撞 ENOTEMPTY——bootstrap 起了一批**异步写盘**（原子写先落 `.tmp`
+ *    再 rename），用例结束时它们还在写，删目录的瞬间正好有新文件冒出来。`maxRetries` 让它重试
+ *    而不是立刻抛；重试完仍非空照样抛，不吞错。
+ * 2. 第二次（同一天、全量高负载下）重试也用尽：**根本原因是顺序**——目录里还有活跃的写者。
+ *    所以删除之前先把这个进程单例的产品模块停掉（停掉服务、放掉写入方），再删；`maxRetries`
+ *    留作兜底，不再当主判据。
  */
 function resetTempDir(): void {
+  resetIntelligenceModuleForTests()
   rmSync(join(tmpdir(), 'market-intelligence-bootstrap-test'), {
     recursive: true,
     force: true,
-    maxRetries: 10,
-    retryDelay: 25
+    // 有界重试：单次 50ms × 60 次 = 3 秒。写者最长能拖这么久的情况没见过，但**重试完仍非空
+    // 照样抛**，不吞错——这里放宽的只是等待时间，不是判据。
+    maxRetries: 60,
+    retryDelay: 50
   })
 }
 
