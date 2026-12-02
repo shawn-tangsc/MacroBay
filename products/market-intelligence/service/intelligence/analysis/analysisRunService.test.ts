@@ -128,12 +128,18 @@ describe('analysisRunService', () => {
       updateRunStatus, enqueueRun: vi.fn(), appendTriggerLedger: vi.fn()
     }
     const service = createAnalysisRunService({ repository: repository as never, now: () => '2026-09-27T00:20:00.000Z', idFactory: () => 'mi-ar-unused' })
+    // 2026-12-02：这条「新闻触发的组里、非 news 运行一律退休」的规则已删——用户恢复了自动舆情
+    // 分析，那些运行本来就是 `analysisKind: 'market'`，这条规则退休的正是它该跑的。快照里现在
+    // 确有那条新闻，重放不再是「读不到新闻的市场分析」。
     expect(service.recover()).toEqual({
       failed: [],
-      stale: ['mi-ar-legacy-news'],
-      dispatch: [{ analysisRunId: 'mi-ar-news-run', eventGroupId: group.id }]
+      stale: [],
+      dispatch: [
+        { analysisRunId: 'mi-ar-legacy-news', eventGroupId: group.id },
+        { analysisRunId: 'mi-ar-news-run', eventGroupId: group.id }
+      ]
     })
-    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({ id: 'mi-ar-legacy-news', status: 'stale', failureCode: 'news-trigger-retired' }))
+    expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ failureCode: 'news-trigger-retired' }))
     expect(updateRunStatus).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'mi-ar-news-run' }))
     // 新闻组不补市场运行。
     expect(repository.enqueueRun).not.toHaveBeenCalled()
