@@ -1516,6 +1516,18 @@ mi: miText['zh-CN'],
               },
               scope: { event: '这条发布', actual: '实际值', previous: '前值', consensus: '预期', history: '往期读数' }
             },
+            /* 结构日（规则算出的国际市场日程）的三组闭集，2026-12-02 架构师定 shape。
+               不复用 `releaseTimeSource`：那个说的是「时刻从哪来」，这里 `dateBasis` 说的是
+               「日期从哪来」，一个值压两种含义正是本次要修的病。`dayTiming` 与相位分开存，
+               不由相位推出时点（同一相位换市场就变）。留空那一档不在这里：它不占词位，
+               所以这一块没有「待定」这个值。 */
+            structureDay: {
+              dayTiming: { 'after-close': '收盘后', close: '收盘', open: '开盘', 'all-day': '全天' },
+              phaseSuffix: { announcement: '公告', execution: '执行', effective: '生效' },
+              dateBasis: { official: '官方', 'rule-derived': '按规则推算' },
+              dateBasisNote: '未取到官方公告',
+              singleAria: '单项日程'
+            },
             abbreviations: {
               fomc: 'FOMC', cpi: 'CPI', 'core-cpi': 'Core CPI', 'nonfarm-payrolls': '非农', unemployment: '失业率',
               'average-hourly-earnings': '时薪', pce: 'PCE', 'core-pce': 'Core PCE', gdp: 'GDP', unknown: '宏观'
@@ -3463,6 +3475,20 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
                 'fact-mismatch': 'The generated text cited a number the data does not carry, so it was discarded; you can retry.'
               },
               scope: { event: 'this release', actual: 'actual', previous: 'previous', consensus: 'consensus', history: 'earlier readings' }
+            },
+            /* Rule-derived market-structure days: three closed sets (shape fixed 2026-12-02).
+               Not reusing `releaseTimeSource`: that one answers "where does the time come from",
+               while `dateBasis` answers "where does the date come from" - one value carrying two
+               meanings is the defect this change removes. `dayTiming` is stored apart from `phase`,
+               never derived from it (the same phase sits at a different point across markets).
+               The "leave blank" tier has no value here: it occupies no word slot, so there is no
+               pending placeholder at all. */
+            structureDay: {
+              dayTiming: { 'after-close': 'After', close: 'Close', open: 'Open', 'all-day': 'All day' },
+              phaseSuffix: { announcement: 'Announcement', execution: 'Execution', effective: 'Effective' },
+              dateBasis: { official: 'Official', 'rule-derived': 'Rule-derived' },
+              dateBasisNote: 'No official announcement obtained',
+              singleAria: 'Single-day schedule'
             },
             abbreviations: {
               fomc: 'FOMC', cpi: 'CPI', 'core-cpi': 'Core CPI', 'nonfarm-payrolls': 'NFP', unemployment: 'Unemployment',
