@@ -34,6 +34,7 @@ import { registerCalendarReleaseAnalysisScanHandler } from '../macro-calendar/ma
 import { createCalendarReleaseAnalysisEnqueue } from '../macro-calendar/marketCalendarReleaseAnalysisEnqueue'
 import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
+import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '../analysis/analysisAttemptVerdict'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
@@ -217,21 +218,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
      * - `undefined`：装配错（没注入读取器、没有账本行）——闸门炸，那是**对的**：默认摆到
      *   「不够强」会静默地少分析一条强新闻。
      */
-    newsSentimentForAttempt: (attemptLedgerId, at) => {
-      // 链：尝试行 id → 账本行 → `changeHash`（= 归并键）→ 这条新闻的最新判定。
-      // 不按组取：信号组按「模块 + UTC 日」合批，一个组里有很多件事。
-      if (input.latestNewsSentimentByStoryKey === undefined) return undefined
-      const row = repository.getTriggerLedgerRow(attemptLedgerId)
-      if (row === undefined) return undefined
-      const record = input.latestNewsSentimentByStoryKey(row.changeHash, at)
-      if (record === undefined) return 'missing'
-      return {
-        engine: record.engine,
-        strength: record.strength,
-        publishedAt: record.publishedAt,
-        ...(record.storyKey === undefined ? {} : { storyKey: record.storyKey })
-      }
-    },
+    newsSentimentForAttempt: (attemptLedgerId, at) => newsSentimentForAttempt({
+      attemptLedgerId, at, getRow: id => repository.getTriggerLedgerRow(id),
+      byStoryKey: input.latestNewsSentimentByStoryKey
+    }),
     // 冷启动基线：没装配（生产者那一笔还没落）就没有基线，新闻闸把每一条判成「还没启用」
     // 并各记一行 skipped——可见、可查，而不是悄悄花掉事件线额度。
     ...(input.newsAnalysisBaseline === undefined ? {} : { newsAnalysisEnabledAt: () => input.newsAnalysisBaseline?.read() })
@@ -575,7 +565,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     const prepared = await prepareMarketAnalysisSnapshot({
       publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
       ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
-      ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
+      // 判定与模块闸同一条读法（架构师 2026-12-02 §2）；没挂 story 读口时回退 itemId 读口。
+      ...latestNewsSentimentForFreeze({ attemptLedgerId: value.attemptLedgerId,
+        getRow: id => repository.getTriggerLedgerRow(id), byStoryKey: input.latestNewsSentimentByStoryKey,
+        fallback: input.latestNewsSentiment, now }),
       timeZone
     }, { eventGroupId: value.eventGroupId, asOf: value.asOf, triggeredEventKeys: gate.triggeredEventKeys,
       ...(value.triggeredItemId ? { triggeredItemId: value.triggeredItemId } : {}) })
@@ -626,6 +619,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       ...(gate.signals.length > 0 ? { significanceSignals: JSON.stringify(gate.signals) } : {})
     }
   }
+
+
+
 
   async function runAnalysis(payload: unknown, context: JobContext): Promise<void> {
     const analysisRunId = readString(payload, 'analysisRunId')
