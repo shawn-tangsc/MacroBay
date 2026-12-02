@@ -172,3 +172,15 @@ it('turns gaps into “what is missing” + “cannot judge yet”, and writes n
   // 缺口句里没有读数时刻：时刻那条在有 gaps 时不适用（第二段不是读数段）。
   expect(result.paragraphs.change).not.toContain(time('fact-A'))
 })
+
+it('accepts a fact handle in checks[].evidenceRef, not only an evidence handle', () => {
+  // 提示词原话允许 checks[].evidenceRef 填「e2、f3」两种句柄；下游按 evidenceRefId 找读数。
+  // 只按 e 句柄解析时，合法的 f 句柄会被判成「引用不在快照里」（2026-12-02 右键解读从未成功，
+  // 失败 detail 就是 f1）。
+  const result = validate(output => {
+    const checks = (output.reading as { checks: Array<Record<string, string>> }).checks
+    checks[0] = { ...checks[0]!, evidenceRef: f('fact-A') }
+    checks[1] = { ...checks[1]!, evidenceRef: f('fact-B') }
+  })
+  if (!result.ok) throw new Error(`expected ok, got ${result.rule}`)
+})

@@ -296,6 +296,24 @@ function resolveBody(output: NewsModelOutput, snapshot: NewsValidationSnapshot):
   const map = buildAnalysisReferenceMap({ facts: snapshot.facts, evidenceRefs: snapshot.evidenceRefs })
   const resolveEvidence = (value: string): string => map.evidenceIdByHandle.get(value.trim().toLowerCase()) ?? value
   const resolveFact = (value: string): string => map.factIdByHandle.get(value.trim().toLowerCase()) ?? value
+  /**
+   * `checks[].evidenceRef` 允许填**事实句柄**（提示词原话「例如 e2、f3」），但下游按
+   * `evidenceRefId` 找读数。f 句柄先还原成事实、再取它自己的 `evidenceRefId`——只按 e 句柄查
+   * 会把合法输出判成「引用不在快照里」（2026-12-02 用户右键解读从未成功，detail 就是 `f1`）。
+   */
+  const evidenceRefByFactId = new Map(
+    snapshot.facts
+      .filter((fact): fact is typeof fact & { evidenceRefId: string } => Boolean(fact.evidenceRefId))
+      .map(fact => [fact.factId, fact.evidenceRefId] as const)
+  )
+  const resolveCheckEvidence = (value: string): string => {
+    const handle = value.trim().toLowerCase()
+    const direct = map.evidenceIdByHandle.get(handle)
+    if (direct !== undefined) return direct
+    const factId = map.factIdByHandle.get(handle)
+    if (factId !== undefined) return evidenceRefByFactId.get(factId) ?? factId
+    return value
+  }
   const invalidation = output.outlook.invalidation.refKind === 'fact'
     ? { refKind: 'fact' as const, factId: resolveFact(output.outlook.invalidation.factRef!) }
     : { refKind: 'instant' as const, at: output.outlook.invalidation.at! }
@@ -308,7 +326,7 @@ function resolveBody(output: NewsModelOutput, snapshot: NewsValidationSnapshot):
     },
     reading: {
       checks: output.reading.checks.map((check): NewsInterpretationCheck => ({
-        evidenceRefId: resolveEvidence(check.evidenceRef),
+        evidenceRefId: resolveCheckEvidence(check.evidenceRef),
         effect: check.effect as NewsInterpretationCheck['effect'],
         statement: check.statement
       })),
