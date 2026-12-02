@@ -21,7 +21,7 @@ import { analysisConclusionDirectionPolicy, localizedDirectionTerm } from './ana
 import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
 import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
-import { analysisPosterBadgeForRun } from './analysisPosterBadges'
+import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
@@ -273,9 +273,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // 渲染层不解析触发键；`triggerKey` 只在「没有模块归属」时用来判盘口/重跑两种非模块触发。
   // 两个都没带＝这条记录没带，不贴徽记也不顶「来源未知」——两者是不同的事实。
   const runBadge = analysisPosterBadgeForRun({ moduleId: entry.moduleId, triggerKey: entry.triggerKey ?? entry.triggerStatus?.triggerKey })
-  const badgeName = runBadge === undefined
-    ? undefined
-    : resolveProductText(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.category.${runBadge.category}`)
+  // 徽记右边的名字（干支名 · 来源名）由 `analysisPosterBadgeNameOf` 一处拼：与徽记同一枚键。
+  const badgeName = analysisPosterBadgeNameOf(runBadge, resolveProductText)
   const content = <>
       <AnalysisEntryBadge runBadge={runBadge} />
       <span className="mi-analysis-timeline__body">

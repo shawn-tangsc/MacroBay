@@ -14,6 +14,7 @@ import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPrese
 import { conclusionReadableNames } from './analysisConclusionVocabulary'
 import { formatChangeEntries, type MarketAnalysisChangeEntry } from './marketAnalysisChangeFormat'
 import { readConclusion } from './analysisConclusionBlocks'
+import { analysisPosterBadgeForRun, type AnalysisPosterBadgeKey } from './analysisPosterBadges'
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
@@ -79,6 +80,8 @@ export type AnalysisDetailText = Readonly<{
     /** 「数据来源：」——与触发来源分两行：一个答「为什么跑」，一个答「用什么算的」。 */
     dataSourcesLabel: string
     category: Readonly<Record<TriggerOriginCategory, string>>
+    /** 干支名：按徽记键取（十二枚一一对应，时间轴/卡片/详情同一张表）。 */
+    zodiac: Readonly<Record<AnalysisPosterBadgeKey, string>>
     detail: Readonly<Record<TriggerOriginDetail, string>>
     /** 复盘那一屏：不写触发来源（与首份同一次触发，两屏会一模一样），写「跟哪一份比」。 */
     review: Readonly<{ label: string; firstPrefix: string }>
@@ -156,6 +159,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
    */
   // 分类只看运行行自己的 `moduleId`：历史行没有它，就是「来源未知」，不按键反推。
   const triggerOrigin = triggerOriginOf({ triggerKey: detail.run.triggerKey, moduleId: detail.run.moduleId ?? null })
+  /** 这一行要写的干支名按**徽记键**取：与时间轴、卡片同一处判据（`analysisPosterBadgeKeyFor`）。 */
+  const runBadge = analysisPosterBadgeForRun({ moduleId: detail.run.moduleId ?? null, triggerKey: detail.run.triggerKey })
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
    *
@@ -196,7 +201,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       : triggerOrigin.category === 'unknown'
         // 分类认不出时也不能把依据吞掉：读者至少要看得出是哪个规则、什么读数。
         ? `${text.triggerOrigin.unknown}${text.triggerOrigin.separator}${basisText}`
-        : `${text.triggerOrigin.label}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
+        // 干支名与时间轴、卡片同一枚徽记键（用户 2026-12-02：徽记要有名字，三处同形）。
+        : `${text.triggerOrigin.label}${runBadge === undefined ? '' : `${text.triggerOrigin.zodiac[runBadge.key]}${text.triggerOrigin.separator}`}${text.triggerOrigin.category[triggerOrigin.category]}${triggerOrigin.detail === undefined ? '' : `${text.triggerOrigin.separator}${text.triggerOrigin.detail[triggerOrigin.detail]}`}${text.triggerOrigin.separator}${basisText}`
   const languageNote = conclusionLanguageNote(text, summary.proseLanguage, uiLanguage,
     language => displayLanguageName(language, uiLanguage))
   // Two contract generations: a structured conclusion (current) or the legacy labelled paragraph,

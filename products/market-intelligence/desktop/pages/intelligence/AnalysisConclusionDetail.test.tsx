@@ -102,7 +102,7 @@ describe('the trigger origin line', () => {
     const trigger = host.querySelector('.mi-analysis-conclusion__trigger')!
     expect(trigger).not.toBeNull()
     // 定时盘口没有触发证据：第三段如实写「这次没记录触发依据」，不编一条判据。
-    expect(trigger.textContent).toBe('触发来源：定时盘口 · 亚洲盘开盘 · 这次没记录触发依据')
+    expect(trigger.textContent).toBe('触发来源：午马 · 定时盘口 · 亚洲盘开盘 · 这次没记录触发依据')
     const head = host.querySelector('header.mi-analysis-conclusion__head')!
     const body = host.querySelector('.mi-analysis-conclusion__body')!
     expect(head.compareDocumentPosition(trigger) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

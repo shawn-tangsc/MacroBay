@@ -72,6 +72,22 @@ export type AnalysisPosterBadgeKey = keyof typeof analysisPosterModuleBadges | A
  * 认不出的**不猜**：猜出来的徽记会让读者以为这条结论来自某个它其实没看的东西——与触发来源
  * 那一行的规矩同一条。
  */
+/**
+ * 这次运行用的是**哪一枚**徽记（十二枚闭集里的键）。
+ *
+ * 三处（时间轴行、详情、卡片）要在这枚徽记后面写干支名，名字必须从同一个键取——
+ * 各写一份判断，某天就会「时间轴是子鼠、详情是牛」。
+ */
+export function analysisPosterBadgeKeyFor(input: Readonly<{ moduleId?: string; category?: string }>): AnalysisPosterBadgeKey {
+  if (input.moduleId !== undefined && Object.hasOwn(analysisPosterModuleBadges, input.moduleId)) {
+    return input.moduleId as AnalysisPosterBadgeKey
+  }
+  if (input.category !== undefined && Object.hasOwn(analysisPosterNonModuleBadges, input.category)) {
+    return input.category as AnalysisPosterBadgeKey
+  }
+  return 'unknown'
+}
+
 export function analysisPosterBadgeFor(input: Readonly<{ moduleId?: string; category?: string }>): AnalysisPosterBadge {
   if (input.moduleId !== undefined) {
     const byModule = (analysisPosterModuleBadges as Readonly<Record<string, AnalysisPosterBadge | undefined>>)[input.moduleId]
@@ -87,6 +103,8 @@ export function analysisPosterBadgeFor(input: Readonly<{ moduleId?: string; cate
 export type AnalysisPosterBadgeForRun = Readonly<{
   badge: AnalysisPosterBadge
   category: TriggerOriginCategory
+  /** 十二枚闭集里的键：干支名按它取（三处同一份）。 */
+  key: AnalysisPosterBadgeKey
 }>
 
 /**
@@ -123,5 +141,23 @@ export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | 
       // 没有模块归属时只认这两档非模块触发；键族识别在 `triggerOriginOf` 一处，不在这里再解析一遍。
       ? analysisPosterBadgeFor({ category })
       : analysisPosterNonModuleBadges.unknown
-  return { badge, category }
+  return { badge, category, key: analysisPosterBadgeKeyFor({ moduleId: typeof moduleId === 'string' && moduleId.length > 0 ? moduleId : undefined, category: moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY ? 'macro-calendar' : category }) }
+}
+
+/**
+ * 徽记右边的名字：**干支名 · 来源名**（「子鼠 · 市场状态」）。
+ *
+ * 用户 2026-12-02：「已经有了十二生肖的头像，请你加上生肖的名字」。三处（时间轴行、详情、
+ * 卡片）都读这一处，名字与徽记同源——各写一份判断，某天就会出现「时间轴是子鼠、详情是牛」。
+ *
+ * `resolve` 传渲染层的文案读取器（`useProductTextKey` 的返回值），键名两段都在这里拼，
+ * 组件里零字面量。
+ */
+export function analysisPosterBadgeNameOf(
+  badge: AnalysisPosterBadgeForRun | undefined,
+  resolve: (key: string) => string
+): string | undefined {
+  if (badge === undefined) return undefined
+  const prefix = 'pages.intelligence.portal.analysisWorkspace.triggerOrigin'
+  return `${resolve(`${prefix}.zodiac.${badge.key}`)}${resolve(`${prefix}.separator`)}${resolve(`${prefix}.category.${badge.category}`)}`
 }

@@ -1462,6 +1462,29 @@ describe('running 与 failed 同时存在时的顺序与状态', () => {
     expect(document.body.textContent).not.toContain(text.analysisRefreshFailed)
   })
 
+  it('writes the 干支 name in front of the source name on every row', async () => {
+    // 用户 2026-12-02：「已经有了十二生肖的头像，请你加上生肖的名字，比如子鼠解读市场状态」。
+    const entry = {
+      id: 'mi-tl-1', eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-1', kind: 'analysis', status: 'published',
+      occurredAt: asOf, summaryRef: 'mi-as-1', safeTitle: '市场分析已生成', safeExcerpt: '偏空。', version: 1,
+      moduleId: 'market-state', triggerKey: 'signal.market-state.range-break-eth', triggerStatus: null
+    }
+    const invoke = vi.fn(async (_product: string, method: string) => {
+      if (method === 'marketAnalysis.listTimeline') return { schemaVersion: 1, items: [entry], nextCursor: null }
+      if (method === 'marketAnalysis.getSettings') return { enabled: true, providerId: 'p', modelId: 'm', updatedAt: asOf }
+      return null
+    })
+    vi.stubGlobal('platform', { products: { invoke } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(Timeline, { text })))
+    await flushReads()
+    const who = container.querySelector('.mi-analysis-timeline__who')?.textContent ?? ''
+    const workspaceText = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin
+    expect(who).toBe(`${workspaceText.zodiac['market-state']}${workspaceText.separator}${workspaceText.category.marketStatus}`)
+  })
+
   it('names one open time and one delay, never three times in a row', async () => {
     // 用户 2026-12-02 截图：一行里叠了「（24:00）（开盘 00:00 GMT+8）（00:05:50 GMT+8 起）」，
     // 看着像在说三件事。现在：开盘时刻只由那句话给（美洲盘开盘（00:00）），这里只说晚没晚。
