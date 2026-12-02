@@ -56,17 +56,22 @@ describe('decideNewsSentimentTrigger', () => {
     expect(decide({ storyKey: '' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-no-story-key' })
   })
 
-  it('stops at 24 hours: an old story re-scored is not news any more', () => {
-    // 冷启动基准放到窗口之前，这一组只看时新闸。
+  it('catches up at most the last 3 hours: 2.5h still queued, 3.5h is stale', () => {
+    // 用户 2026-12-02：「补跑，最多只补跑3个小时内没跑成功的高重要性的」。
+    // asOf 是 2026-11-27T08:00:00Z（夹具），冷启动基准放到窗口之前，这一组只看补跑窗口。
     const longEnabled = '2026-11-25T00:00:00.000Z'
-    // 恰好 24 小时算新：边界不该由实现细节决定一条新闻的命运。
-    expect(decide({ publishedAt: '2026-11-26T08:00:00.000Z' }, longEnabled).decision).toBe('queued')
-    expect(decide({ publishedAt: '2026-11-26T07:59:59.999Z' }, longEnabled)).toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
+    // 发布 2.5 小时前 → 补；恰好 3 小时 → 补（边界不算过期）；3.5 小时前 → 不补，且给具名原因。
+    expect(decide({ publishedAt: '2026-11-27T05:30:00.000Z' }, longEnabled).decision).toBe('queued')
+    expect(decide({ publishedAt: '2026-11-27T05:00:00.000Z' }, longEnabled).decision).toBe('queued')
+    expect(decide({ publishedAt: '2026-11-27T04:30:00.000Z' }, longEnabled)).toEqual({ decision: 'skipped', reasonCode: 'sentiment-stale' })
   })
 
   it('never runs an item published before automatic analysis was switched on', () => {
     // 冷启动闸：打开那一刻窗口里积压的旧闻，一条都不许跑。
-    expect(decide({ publishedAt: '2026-11-26T23:59:59.999Z' })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
+    // 补跑窗口收到 3 小时之后，这里要用**窗口内**但早于启用时刻的一条（自定义启用时刻），
+    // 否则先被时新闸判 stale，测不到冷启动这道闸。
+    expect(decide({ publishedAt: '2026-11-27T06:00:00.000Z' }, '2026-11-27T07:00:00.000Z'))
+      .toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })
     // 没有启用时刻就当没启用：宁可一条都不跑。
     expect(decideNewsSentimentTrigger({ record: strong, asOf, enabledAt: undefined }))
       .toEqual({ decision: 'skipped', reasonCode: 'sentiment-before-enabled' })

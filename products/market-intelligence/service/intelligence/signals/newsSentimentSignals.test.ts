@@ -47,7 +47,7 @@ describe('createNewsSentimentSignalQuery', () => {
       readiness: 'available'
     })
     // 24 小时窗口按 15 分钟桶算：96 桶，不写第二份数字。
-    expect(entries[0]!.window).toMatchObject({ unit: 'buckets', amount: 96, bucketMs: 15 * 60 * 1_000 })
+    expect(entries[0]!.window).toMatchObject({ unit: 'buckets', amount: 12, bucketMs: 15 * 60 * 1_000 })
   })
 
   it('reads the severity from the tier, not from the raw score', async () => {

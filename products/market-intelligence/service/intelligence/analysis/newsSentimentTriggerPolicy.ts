@@ -34,8 +34,12 @@ export const newsSentimentTriggerPolicy = Object.freeze({
    * （`tierOf`），界面、推送、这里共用一份。在这里写 `strength >= 4` 就是第二份边界。
    */
   minimumTier: 'high' as NewsSentimentTierThreshold,
-  /** 时新闸：发布 24 小时内。 */
-  freshnessWindowMs: 24 * 60 * 60 * 1000
+  /**
+   * 时新闸／补跑窗口：**只补最近 3 小时**（用户 2026-12-02：「补跑，最多只补跑3个小时内没跑成功的
+   * 高重要性的」）。主路是事件驱动（判定落库即排），这个窗口事实上只管补跑与扫描捞漏：
+   * 发布超过 3 小时的一律不补，也不静默——账本与卡片按 `sentiment-stale` 说清。
+   */
+  freshnessWindowMs: 3 * 60 * 60 * 1000
 })
 
 export const newsSentimentTriggerKey = `signal.${newsSentimentTriggerPolicy.moduleId}.${newsSentimentTriggerPolicy.ruleId}`
