@@ -71,6 +71,14 @@ export type SignalAnalysisService = (request: SignalAnalysisRequest) => Promise<
  * **这张表就是写入点**：`queuedReasonCodeOf` 是唯一读它的地方，用例按表逐条跑真写入——登记了却
  * 写不出来，当场红。空码这条坑已经踩过两次。
  */
+/**
+ * 一批信号的证据超过 `maximumMemberKeys` 时的具名原因（2026-12-02）。
+ *
+ * 这一行是**兜底留痕**：切批之后不该再出现；出现就等于「切批被改坏」或「有人又拼了一个超大批次」，
+ * 时间轴上要能读到这句话，而不是像当天那样连一行都没有。
+ */
+export const signalBatchOversizedReasonCode = 'signal-batch-oversized' as const
+
 const queuedRuleReasonCodes: readonly Readonly<{ moduleId: string; ruleIdPrefix: string; code: string }>[] = Object.freeze([
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'sharp-move', code: 'market-state-sharp-move' }),
   Object.freeze({ moduleId: 'market-state', ruleIdPrefix: 'range-break', code: 'market-state-range-break' }),
@@ -125,17 +133,43 @@ export function createSignalAnalysisRequest(deps: Readonly<{
       run.eventGroupId === group.id && (run.status === 'queued' || run.status === 'running'))
     if (activeFreeze.length > 0 || inFlightRun) return { state: 'in-flight', groupId: group.id }
     // 一次动作同时判「新建还是已存在」：唯一键是判据，先查再写会在两步之间留下并发窗口。
+    //
+    // 拼证据说明这一批「由哪些信号组成」。它有一条硬上限（`maximumMemberKeys`）：超了就是
+    // `signal-evidence-shape-mismatch`。切批之后正常不会超，但**超了必须留下可见记录**——
+    // 2026-12-02 舆情那条线就是因为这里只抛错、账本一行不写，用户问「为什么没有舆情解读」
+    // 时查了半天。所以先落一行 skip（具名原因），再把错误抛出去。
     const evidence = queuedSignalEvidence(request.signals)
     const reasonCode = queuedReasonCodeOf(primary.signal)
-    const claimed = deps.repository.appendSignalTrigger({
-      id: `mi-ledger-${deps.idFactory()}`,
-      eventGroupId: group.id,
-      triggerKey,
-      changeHash: primary.signal.dedupeKey,
-      reasonCode,
-      evidence,
-      createdAt: deps.now()
-    })
+    let claimed: ReturnType<typeof deps.repository.appendSignalTrigger>
+    try {
+      claimed = deps.repository.appendSignalTrigger({
+        id: `mi-ledger-${deps.idFactory()}`,
+        eventGroupId: group.id,
+        triggerKey,
+        changeHash: primary.signal.dedupeKey,
+        reasonCode,
+        evidence,
+        createdAt: deps.now()
+      })
+    } catch (error) {
+      // 证据超成员上限：这条行写不进去，于是「这次为什么没跑」也没有任何记录。
+      // 2026-12-02 舆情那条线就这样静默了几天。这里补一行具名 skip，再把错误抛出去。
+      if (isSignalLedgerError(error, signalLedgerErrorCodes.shapeMismatch)) {
+        deps.repository.appendTriggerLedger({
+          id: `mi-ledger-${deps.idFactory()}`,
+          eventGroupId: group.id,
+          triggerKey,
+          // 拒收行不能占用这批信号自己的去重键：否则真正的 queued 行再也写不进来。
+          changeHash: `${primary.signal.dedupeKey}#batch-refused`,
+          decision: 'skipped',
+          reasonCode: signalBatchOversizedReasonCode,
+          snapshotHash: null,
+          analysisRunId: null,
+          createdAt: deps.now()
+        })
+      }
+      throw error
+    }
     if (!claimed.created) {
       // 已存在时只有一种情况还能再叫一次分析：上次是**入队失败**（那行没花出去）。
       // `previous === null` 是「行在写与读之间被删了」的竞态，按未抢到处理，fail closed。

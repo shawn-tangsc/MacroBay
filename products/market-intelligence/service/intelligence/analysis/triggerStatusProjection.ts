@@ -93,6 +93,8 @@ export const triggerStatusPolicy = Object.freeze({
     marketStateReadingFlip: 'market-state-reading-flip',
     /** 读到了但不像任何剧本：最该解释的一次，与「换成另一个剧本」是两个动作、两个码。 */
     marketStateNoMatch: 'market-state-no-match',
+    /** 一批信号的证据超过成员上限：这次没跑，且这一行就是「为什么没跑」。 */
+    signalBatchOversized: 'signal-batch-oversized',
     signalFreezeUnavailable: 'signal-freeze-unavailable',
     /** 排上了、冻结作业却失败：读者要看到的是「这次没跑成」，不是「已排队」。 */
     signalFreezeJobFailed: 'signal-freeze-job-failed',

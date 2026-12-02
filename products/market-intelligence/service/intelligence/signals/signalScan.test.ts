@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { moduleSignalPolicy, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import type { SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
+import { moduleSignalEvidencePolicy, queuedSignalEvidence, signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 import { planSignalScan } from './signalScan'
 
 const asOf = '2026-11-06T10:30:00.000Z'
@@ -67,4 +68,34 @@ it('counts "low but unread" as unreadable: not being able to read is not a low r
   expect(plan.batches).toHaveLength(0)
   // 读得到的那条低档不进批次，但仍记低档：两件事各自一个计数。
   expect(plan.eligible).toBe(0)
+})
+
+/**
+ * 2026-12-02 事故：舆情一个模块攒了 96 条候选，挤成**一个**批次，而账本一条证据最多记
+ * `maximumMemberKeys` 个成员键——整批被判 `signal-evidence-shape-mismatch` 拒收，一条都不跑、
+ * 账本一行不写，用户问「为什么没有舆情解读」时查了半天。
+ */
+describe('splitting a module batch by the evidence member cap', () => {
+  it('cuts 96 signals into batches each small enough to be stored as one evidence row', () => {
+    const signals = Array.from({ length: 96 }, (_, index) => entry({
+      moduleId: 'news-sentiment', ruleId: 'strong-story', asset: null,
+      observedAt: '2026-11-06T10:15:00.000Z', dedupeKey: `story:2026-11-06:item-${index}`, values: { strength: 4 }
+    }))
+    const plan = planSignalScan(signals)
+    expect(plan.eligible).toBe(96)
+    expect(plan.batches).toHaveLength(4)
+    for (const batch of plan.batches) {
+      expect(batch.signals.length).toBeLessThanOrEqual(moduleSignalEvidencePolicy.maximumMemberKeys)
+      // 每批的证据必须真的能过形状校验——不然切了等于没切。
+      expect(() => signalEvidenceJson('queued', queuedSignalEvidence(batch.signals))).not.toThrow()
+    }
+    // 一条都不丢：96 个归并键一个不少。
+    const keys = plan.batches.flatMap(batch => batch.signals.map(item => item.signal.dedupeKey))
+    expect(new Set(keys).size).toBe(96)
+  })
+
+  it('pins the evidence member cap the batches are split by', () => {
+    // 这个数决定一条证据能不能写进账本。要改就得同时改这条用例——那正是「改了就有人看见」。
+    expect(moduleSignalEvidencePolicy.maximumMemberKeys).toBe(24)
+  })
 })

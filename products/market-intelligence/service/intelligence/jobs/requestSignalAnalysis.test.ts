@@ -7,6 +7,7 @@ import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 import { analysisRunLineOf } from '../analysis/analysisTriggerSourcePolicy'
 import { triggerStatusPolicy } from '../analysis/triggerStatusProjection'
 import { SignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { signalEvidenceJson } from '../../../contracts/moduleSignalEvidence'
 import { createSignalAnalysisRequest, signalAnalysisPolicy, signalGroupMergeKey, type SignalAnalysisRequest } from './requestSignalAnalysis'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
@@ -41,6 +42,9 @@ function fakeRepository() {
       // The two signal entry points, with the same semantics as the store: insert-if-absent, and a
       // rewrite only allowed on the one row a failed enqueue left behind.
       appendSignalTrigger: (value: Readonly<{ id: string; eventGroupId: string; triggerKey: string; changeHash: string; reasonCode: string; evidence?: unknown; createdAt: string }>) => {
+        // 与真仓库同一条守卫：证据形状不合格就抛（`signal-evidence-shape-mismatch`）。
+        // 假仓库不校验的话，「超上限」这条用例会永远绿——假绿比没有用例更糟。
+        signalEvidenceJson('queued', value.evidence as never)
         const existing = ledger.find(row => row.eventGroupId === value.eventGroupId && row.triggerKey === value.triggerKey && row.changeHash === value.changeHash)
         if (existing) return { id: existing.id, created: false, previous: { decision: existing.decision, reasonCode: existing.reasonCode } }
         ledger.push({ ...value, decision: 'queued', snapshotHash: null, analysisRunId: null })
@@ -495,4 +499,32 @@ it('gives each market-state rule its own sentence, instead of one code for the m
     expect(ledger[0]?.reasonCode).toBe(code)
     expect(Object.values(triggerStatusPolicy.explainableReasonCodes)).toContain(code)
   }
+})
+
+/**
+ * 2026-12-02：舆情批次攒到 96 条 → 证据超成员上限 → 整批被拒，而当时**账本一行都不写**，
+ * 于是「为什么没有舆情解读」只能靠翻作业日志。现在：拒绝也留一行具名 skip。
+ */
+it('records a named skip row when one batch is too large for one evidence row', async () => {
+  const fixture = fakeRepository()
+  const { jobRuntime } = fakeJobs()
+  const service = createSignalAnalysisRequest({
+    repository: fixture.repository as never, jobRuntime: jobRuntime as never,
+    now: () => asOf, idFactory: () => 'id-1', isEnabled: async () => true
+  })
+  const signals = Array.from({ length: 30 }, (_, index) => ({
+    signal: signal({
+      moduleId: 'news-sentiment', ruleId: 'strong-story', asset: null,
+      dedupeKey: `story:2026-11-03:item-${index}`, values: { strength: 4 }
+    }),
+    window
+  }))
+  await expect(service({ signals, groupType: 'sentiment' })).rejects.toThrow('signal-evidence-shape-mismatch')
+  // 之前这里一行都没有；现在必须有一行，且原因说得出口。
+  const skipped = fixture.ledger.filter(row => row.decision === 'skipped')
+  expect(skipped).toHaveLength(1)
+  expect(skipped[0]).toMatchObject({ reasonCode: 'signal-batch-oversized' })
+  // 拒收行不能占用这批信号自己的去重键，否则真正的 queued 行再也写不进来。
+  expect(skipped[0]!.changeHash).toBe(`${signals[0]!.signal.dedupeKey}#batch-refused`)
+  expect(fixture.ledger.some(row => row.decision === 'queued')).toBe(false)
 })
