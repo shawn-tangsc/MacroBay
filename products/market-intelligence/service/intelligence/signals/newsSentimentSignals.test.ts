@@ -18,7 +18,7 @@ const record = (overrides: Record<string, unknown> = {}) => ({
   publishedAt: '2026-11-27T07:30:00.000Z',
   scoredAt: '2026-11-27T07:31:00.000Z',
   engine: 'model' as const,
-  strength: 3,
+  strength: 4,
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   ...overrides
 })
@@ -40,7 +40,7 @@ describe('createNewsSentimentSignalQuery', () => {
       moduleId: 'news-sentiment',
       ruleId: 'strong-story',
       asset: null,
-      severity: 'medium',
+      severity: 'high',
       observedAt: '2026-11-27T07:30:00.000Z',
       // 去重键是归并键，不是条目 id：同一条新闻重新评分换了 itemId，讲的是同一件事。
       dedupeKey: 'story:2026-11-27:item-rss:guid:614afcd7',
@@ -53,7 +53,9 @@ describe('createNewsSentimentSignalQuery', () => {
   it('reads the severity from the tier, not from the raw score', async () => {
     expect((await query([record({ strength: 4 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
     expect((await query([record({ strength: 5 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
-    expect((await query([record({ strength: 3 })]).query({ asOf }))[0]!.signal.severity).toBe('medium')
+    // 强度 3（中档）不再自动分析（用户 2026-12-02：只跑高档）——卡上照常显示判定，读者手动点。
+    expect(await query([record({ strength: 3 })]).query({ asOf })).toHaveLength(0)
+    expect((await query([record({ strength: 4 })]).query({ asOf }))[0]!.signal.severity).toBe('high')
   })
 
   it('emits nothing for the four refusals, and nothing for a story without a key', async () => {

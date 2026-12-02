@@ -27,11 +27,13 @@ export const newsSentimentTriggerPolicy = Object.freeze({
   moduleId: 'news-sentiment',
   ruleId: 'strong-story',
   /**
-   * 「中档以上」的门槛。**只写档位名，不写数字**：强度 1–5 到三档的映射住在
-   * `contracts/newsSentimentTiers.ts`（`tierOf`），界面、推送、这里共用一份。在这里写
-   * `strength >= 3` 就是第二份边界——将来改档位时两处分叉，而且不会有任何地方报错。
+   * 自动分析的门槛：**只跑高强度（4–5 档）**（用户 2026-12-02 拍定，原话「AI 分析只分析高的」）。
+   * 中档（3）不自动分析，读者仍可在卡片上手动「按条解读」——那道闸不经过这里。
+   *
+   * **只写档位名，不写数字**：强度 1–5 到三档的映射住在 `contracts/newsSentimentTiers.ts`
+   * （`tierOf`），界面、推送、这里共用一份。在这里写 `strength >= 4` 就是第二份边界。
    */
-  minimumTier: 'medium' as NewsSentimentTierThreshold,
+  minimumTier: 'high' as NewsSentimentTierThreshold,
   /** 时新闸：发布 24 小时内。 */
   freshnessWindowMs: 24 * 60 * 60 * 1000
 })

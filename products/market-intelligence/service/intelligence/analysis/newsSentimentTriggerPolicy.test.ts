@@ -21,7 +21,7 @@ const enabledAt = '2026-11-27T00:00:00.000Z'
 
 const strong: NewsSentimentTriggerInput = {
   engine: 'model',
-  strength: 3,
+  strength: 4,
   storyKey: 'story:2026-11-27:item-rss:guid:614afcd7',
   publishedAt: '2026-11-27T07:30:00.000Z'
 }
@@ -84,6 +84,12 @@ describe('decideNewsSentimentTrigger', () => {
 })
 
 describe('newsSentimentEligible', () => {
+  it('never queues a mid-tier story: automatic analysis is for high strength only', () => {
+    // 用户 2026-12-02：「AI 分析只分析高的」。强度 3 是中档，不自动跑；读者仍可手动按条解读。
+    expect(decide({ strength: 3 })).toEqual({ decision: 'skipped', reasonCode: 'sentiment-below-strength' })
+    expect(decide({ strength: 4 }).decision).toBe('queued')
+  })
+
   it('agrees with the shared helper at every strength, so there is only one boundary', () => {
     // 触发侧按「谁没过」分档给原因码，契约侧只需要一个布尔。两者必须逐档等价——
     // 谁在这里悄悄改了边界（比如把 3 改成 4），这一组立刻红，而不是等两处分叉后没人发现。
