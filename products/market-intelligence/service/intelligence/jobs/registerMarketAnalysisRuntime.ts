@@ -55,6 +55,7 @@ import type { PredictionVerificationObservation } from '../analysis/predictionVe
 import { parseCrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { registerMarketAnalysisJobs } from './registerMarketAnalysisJobs'
 import { isManualTriggerKey, notifyAnalysisFailure, shouldReportAutomaticFailure } from '../analysis/analysisFailureNotice'
+import { acceptsNewsTriggerPointer } from './analysisFreezeTriggerGuard'
 import { marketAnalysisLedgerRowForRun } from './marketAnalysisLedgerLink'
 import { createAnalysisRunHousekeeping } from './marketAnalysisRunHousekeeping'
 import { ANALYSIS_SESSION_SLOTS_JOB, RUN_MARKET_ANALYSIS_JOB } from './marketAnalysisJobIds'
@@ -544,9 +545,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       await jobContext.log({ level: 'info', message: 'Market analysis freeze stage', metadata: { stage: name, ...extra } })
     }
     const value = payload as { eventGroupId: string; triggerKey: string; analysisPhase: 'initial' | 'review' | 'correction'; asOf: string; attemptLedgerId?: string; triggeredItemId?: string; analysisKind?: AnalysisKind; moduleId?: ModuleSignalModuleId; triggeredEventKey?: string }
-    // R39：带「新闻触发指针」的冻结作业只允许来自手动按条解读（它显式带 `analysisKind:'news'`）。
-    // 旧队列里由自动评分排下的这类作业没有类别，到这里直接止步，不产出市场运行。
-    if (value.triggeredItemId !== undefined && value.analysisKind !== 'news') return { eventGroupId: value.eventGroupId }
+    // R39 闸（判据在 `acceptsNewsTriggerPointer` 一处）：只有手动按条解读与重点舆情模块信号可带 itemId。
+    if (!acceptsNewsTriggerPointer(value)) return { eventGroupId: value.eventGroupId }
     const previousSnapshot = repository.listSnapshots(value.eventGroupId).at(-1)
     // Decided before anything is built: a skipped evaluation must not leave a snapshot or a run.
     const gate = await significanceGate.evaluate({

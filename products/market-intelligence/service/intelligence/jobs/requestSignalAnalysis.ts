@@ -5,6 +5,7 @@ import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../..
 import { eventGroupPolicy } from '../analysis/eventGroupService'
 import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
+import { itemIdOfStoryKey } from '../news-sentiment/newsSentimentStoryKey'
 import { signalTriggerRetryPolicy, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 
@@ -139,6 +140,11 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     // `signal-evidence-shape-mismatch`。切批之后正常不会超，但**超了必须留下可见记录**——
     // 2026-12-02 舆情那条线就是因为这里只抛错、账本一行不写，用户问「为什么没有舆情解读」
     // 时查了半天。所以先落一行 skip（具名原因），再把错误抛出去。
+
+    // 舆情档：这一批的主信号带着 story 键，条目 id 就在里面。别的模块不带（不是猜，是没有）。
+    const triggeredItemId = primary.signal.moduleId === 'news-sentiment'
+      ? itemIdOfStoryKey(primary.signal.dedupeKey)
+      : undefined
     const evidence = queuedSignalEvidence(request.signals)
     const reasonCode = queuedReasonCodeOf(primary.signal)
     let claimed: ReturnType<typeof deps.repository.appendSignalTrigger>
@@ -203,6 +209,10 @@ export function createSignalAnalysisRequest(deps: Readonly<{
           analysisKind: 'market',
           // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
           moduleId: primary.signal.moduleId,
+          // 舆情这条腿必须把「哪条新闻」带进去（用户 2026-12-02：解读要围绕那条新闻）。
+          // 条目 id 从这一批的主信号去重键（`story:<日>:<itemId>`）解出来；解不出就不带，
+          // 由冻结那一步按「这条没记录是哪条新闻」处理——不猜。
+          ...(triggeredItemId === undefined ? {} : { triggeredItemId }),
           ...(request.eventKey === undefined ? {} : { triggeredEventKey: request.eventKey }),
           eventGroupId: group.id,
           triggerKey,

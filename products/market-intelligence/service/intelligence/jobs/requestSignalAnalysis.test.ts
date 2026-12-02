@@ -546,3 +546,25 @@ it('records a named skip row when one batch is too large for one evidence row', 
   expect(skipped[0]!.changeHash).toBe(`${signals[0]!.signal.dedupeKey}#batch-refused`)
   expect(fixture.ledger.some(row => row.decision === 'queued')).toBe(false)
 })
+
+/**
+ * 2026-12-02：解码要围绕那条新闻——条目 id 必须从信号一路带到冻结载荷。
+ * 别的模块不带（不是猜，是没有），旧队列里没有类别的新闻作业仍会被冻结那一步挡掉。
+ */
+it('carries the news item id from a news-sentiment signal into the freeze payload', async () => {
+  const { service, enqueued } = entry()
+  const story = { signal: signal({
+    moduleId: 'news-sentiment', ruleId: 'strong-story', asset: null,
+    dedupeKey: 'story:2026-12-01:item-binance-square-news:394046130857814'
+  }), window }
+  await service({ signals: [story], groupType: 'sentiment' })
+  expect((enqueued[0]?.payload as Record<string, unknown>).triggeredItemId)
+    .toBe('item-binance-square-news:394046130857814')
+
+  // 别的模块：不带这一项（没有身份，不是不去取）。
+  const other = entry()
+  await other.service({
+    signals: [{ signal: signal({ moduleId: 'open-interest' }), window }], groupType: 'funding'
+  })
+  expect((other.enqueued[0]?.payload as Record<string, unknown>).triggeredItemId).toBeUndefined()
+})
