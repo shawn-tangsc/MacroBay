@@ -3,6 +3,7 @@ import { MARKET_ANALYSIS_ERROR_CODES, type AnalysisRun, type EventGroup } from '
 import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { resolveTriggerKey, type AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
+import { isNewsSeveritySource } from '../analysis/analysisItemSeverity'
 import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
@@ -179,6 +180,10 @@ function enqueueFailureCode(errorCode: string): string {
 }
 
 function eligible(item: IntelligenceItem): boolean {
+  // 新闻条目**不是市场分析的候选**，这一条是判据、不是运气：它们的解读归按条那条线
+  // （`requestNewsInterpretation`），市场线一条都不选。以前挡住的只是新闻源的 `sourceTrust`
+  // 恰好不是 high（聚合源）；一个高信任新闻源进了候选，盘口定时就会拿一条新闻去跑市场分析。
+  if (isNewsSeveritySource(item.sourceId)) return false
   if (item.sourceTrust !== 'high' || !item.publishedAt) return false
   try {
     const labels = JSON.parse(item.processingLabelsJson ?? '{}')

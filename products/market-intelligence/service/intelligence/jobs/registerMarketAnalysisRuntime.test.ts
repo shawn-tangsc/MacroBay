@@ -482,79 +482,116 @@ function crossAssetSnapshot(asOf: string, range: '1h' | '24h' | '7d', btcReturn:
   }
 }
 
+/**
+ * 按条解读跑一次真装配：写端点 → 建组 → 冻结 → 快照。
+ *
+ * 参数是「这条新闻在情报侧的身份」（来源 + 数据域），因为线上那次报错正好出在这两个字段上：
+ * 数据域登记成 `crypto-market` 时，旧代码判不出分析域，组根本建不出来，界面只能报「内部状态对不上」。
+ */
+async function runNewsInterpretation(identity: Readonly<{ itemId: string; sourceId: string; dataDomain: string }>) {
+  const directory = await mkdtemp(`${tmpdir()}/mi-analysis-news-e2e-`)
+  const asOf = '2026-11-16T12:08:39.563Z'
+  const publishedAt = '2026-11-16T11:40:00.000Z'
+  const handlers = new Map<string, JobHandler>()
+  const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId?: string; payload?: unknown }) => {
+    // 真的跑一次冻结，而不是假装排上了：这是「快照里有没有指针」的唯一判据。
+    if (definition.handlerId === FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB) {
+      await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!(
+        definition.payload,
+        { jobRunId: 'e2e-freeze', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined }
+      )
+    }
+    return { id: definition.id }
+  })
+  const jobRuntime = {
+    registerHandler: (id: string, handler: JobHandler) => { handlers.set(id, handler) },
+    enqueueDefinition,
+    waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed', result: { analysisRunId: 'mi-ar-e2e' } } }),
+    listRuns: () => [], enqueueStartup: vi.fn(async (id: string) => ({ id }))
+  } as never
+  const newsItem = item({
+    itemId: identity.itemId, sourceId: identity.sourceId,
+    title: 'Singapore, Germany test cross-border payments to reduce settlement risk',
+    summary: 'The two central banks trialled tokenised settlement.', publishedAt, detectedAt: publishedAt,
+    processingLabelsJson: JSON.stringify({ dataDomain: identity.dataDomain, relevanceOutcome: 'full-intelligence', sentimentEligible: true })
+  })
+  const evidence = () => {
+    const ref = {
+      evidenceRefId: `news:${identity.itemId}`, itemId: identity.itemId, sourceId: identity.sourceId,
+      occurredAt: publishedAt, publishedAt, detectedAt: publishedAt, computedAt: null,
+      visibleAt: publishedAt, excerptHash: 'c'.repeat(64)
+    }
+    return { state: 'available', evidenceRefs: [ref], data: { evidenceRef: ref, title: newsItem.title, excerpt: 'body', sourceUrl: newsItem.url } }
+  }
+  const now = () => asOf
+  const settings = createMarketAnalysisSettingsService({
+    store: createMarketAnalysisSettingsStore(
+      createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }),
+      () => asOf
+    ),
+    now: () => asOf
+  })
+  const runtime = registerMarketAnalysisRuntime({
+    jobRuntime,
+    pipeline: { listItems: () => [newsItem], listRevisions: () => [] } as never,
+    publicQueryService: { getEvidenceExcerpt: async () => evidence() } as never,
+    latestNewsSentiment: () => ({
+      itemId: identity.itemId, sourceId: identity.sourceId, publishedAt, scoredAt: '2026-11-16T11:45:00.000Z',
+      polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], reasonCode: 'cross-border-settlement',
+      evidenceQuote: 'cross-border payments settlement risk', engine: 'model', caveats: []
+    }) as never,
+    structuredModelInvocation: { invoke: vi.fn() } as never,
+    settingsService: settings, dataDir: directory, now
+  })
+  const dispose = async () => { runtime.dispose(); await rm(directory, { recursive: true, force: true }) }
+  try {
+    const result = await runtime.requestNewsInterpretation(identity.itemId)
+    const group = runtime.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(identity.itemId))
+    return {
+      result,
+      group,
+      snapshot: group ? runtime.repository.listSnapshots(group.id).at(-1) : undefined,
+      lastRun: runtime.repository.listRuns().at(-1),
+      dispose
+    }
+  } catch (error) {
+    await dispose()
+    throw error
+  }
+}
+
 describe('news interpretation end to end (R37 acceptance)', () => {
   it('a queued per-item reading freezes a snapshot whose trigger points at that item', async () => {
     // 线上那次：运行成功、快照里没有那条新闻、指针 NULL，读者拿到一篇市场综述。这条用例钉的就是
     // 那一段：写端点 → 冻结载荷 → 快照 trigger + triggered-news 事实。
-    const directory = await mkdtemp(`${tmpdir()}/mi-analysis-news-e2e-`)
-    const asOf = '2026-11-16T12:08:39.563Z'
-    const publishedAt = '2026-11-16T11:40:00.000Z'
-    const handlers = new Map<string, JobHandler>()
-    const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId?: string; payload?: unknown }) => {
-      // 真的跑一次冻结，而不是假装排上了：这是「快照里有没有指针」的唯一判据。
-      if (definition.handlerId === FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB) {
-        await handlers.get(FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB)!(
-          definition.payload,
-          { jobRunId: 'e2e-freeze', signal: new AbortController().signal, log: async () => undefined, progress: async () => undefined }
-        )
-      }
-      return { id: definition.id }
-    })
-    const jobRuntime = {
-      registerHandler: (id: string, handler: JobHandler) => { handlers.set(id, handler) },
-      enqueueDefinition,
-      waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed', result: { analysisRunId: 'mi-ar-e2e' } } }),
-      listRuns: () => [], enqueueStartup: vi.fn(async (id: string) => ({ id }))
-    } as never
-    const newsItem = item({
-      itemId: 'news-e2e-1', sourceId: 'coindesk-rss',
-      title: 'Singapore, Germany test cross-border payments to reduce settlement risk',
-      summary: 'The two central banks trialled tokenised settlement.', publishedAt, detectedAt: publishedAt,
-      processingLabelsJson: JSON.stringify({ dataDomain: 'sentiment', relevanceOutcome: 'full-intelligence', sentimentEligible: true })
-    })
-    const evidence = () => {
-      const ref = {
-        evidenceRefId: 'news:news-e2e-1', itemId: 'news-e2e-1', sourceId: 'coindesk-rss',
-        occurredAt: publishedAt, publishedAt, detectedAt: publishedAt, computedAt: null,
-        visibleAt: publishedAt, excerptHash: 'c'.repeat(64)
-      }
-      return { state: 'available', evidenceRefs: [ref], data: { evidenceRef: ref, title: newsItem.title, excerpt: 'body', sourceUrl: newsItem.url } }
-    }
-    const now = () => asOf
-    const settings = createMarketAnalysisSettingsService({
-      store: createMarketAnalysisSettingsStore(
-        createInMemoryMarketAnalysisSettingsStorage({ enabled: true, providerId: 'provider-1', modelId: 'model-1', updatedAt: asOf }),
-        () => asOf
-      ),
-      now: () => asOf
-    })
-    const runtime = registerMarketAnalysisRuntime({
-      jobRuntime,
-      pipeline: { listItems: () => [newsItem], listRevisions: () => [] } as never,
-      publicQueryService: { getEvidenceExcerpt: async () => evidence() } as never,
-      latestNewsSentiment: () => ({
-        itemId: 'news-e2e-1', sourceId: 'coindesk-rss', publishedAt, scoredAt: '2026-11-16T11:45:00.000Z',
-        polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], reasonCode: 'cross-border-settlement',
-        evidenceQuote: 'cross-border payments settlement risk', engine: 'model', caveats: []
-      }) as never,
-      structuredModelInvocation: { invoke: vi.fn() } as never,
-      settingsService: settings, dataDir: directory, now
-    })
+    const e2e = await runNewsInterpretation({ itemId: 'news-e2e-1', sourceId: 'coindesk-rss', dataDomain: 'sentiment' })
     try {
-      const result = await runtime.requestNewsInterpretation('news-e2e-1')
-      expect(result).toMatchObject({ state: 'queued', itemId: 'news-e2e-1' })
-      const group = runtime.repository.listEventGroups().find(candidate => candidate.eventRefs.includes('news-e2e-1'))!
-      const snapshot = runtime.repository.listSnapshots(group.id).at(-1)!
+      expect(e2e.result).toMatchObject({ state: 'queued', itemId: 'news-e2e-1' })
       // 判据一：指针非空且 itemId 等于入参。
-      expect(snapshot.trigger).toMatchObject({ source: 'intelligence-item', itemId: 'news-e2e-1' })
+      expect(e2e.snapshot?.trigger).toMatchObject({ source: 'intelligence-item', itemId: 'news-e2e-1' })
       // 判据二：那条新闻以 triggered-news:<itemId> 进了 facts，模型读得到。
-      expect(snapshot.facts.some(fact => fact.factId === 'triggered-news:news-e2e-1' && fact.metric === 'news-sentiment')).toBe(true)
+      expect(e2e.snapshot?.facts.some(fact => fact.factId === 'triggered-news:news-e2e-1' && fact.metric === 'news-sentiment')).toBe(true)
       // 判据三：指针可解析，所以焦点不是「不适用」——结论才有机会被要求引用它。
-      expect(runtime.repository.listRuns().at(-1)?.validationMode).not.toBe('not-applicable:no-change')
-    } finally {
-      runtime.dispose()
-      await rm(directory, { recursive: true, force: true })
-    }
+      expect(e2e.lastRun?.validationMode).not.toBe('not-applicable:no-change')
+    } finally { await e2e.dispose() }
+  })
+
+  it('建组不靠数据域猜：币安广场这条（数据域 crypto-market）也能建出 sentiment 组并排到 news.manual', async () => {
+    // 用户 2026-12-02 右键「AI 分析」从来没成功过：源目录把这条新闻的数据域登记成 `crypto-market`，
+    // 不在五个分析域里，`resolveItemDomain` 只能拒绝 → `ensureGroup` 返回 undefined →
+    // 界面报「这条的内部状态对不上」。这条用例钉在**真装配**上：不 mock `ensureGroup`。
+    const itemId = 'item-binance-square-news:394501017809241'
+    const e2e = await runNewsInterpretation({ itemId, sourceId: 'binance-square-news', dataDomain: 'crypto-market' })
+    try {
+      // 不再是 `failed` + `analysis-event-group-not-found`。
+      expect(e2e.result).toMatchObject({ state: 'queued', itemId })
+      // 组必须是消息面组：域选错会被 `interpretationKindForGroup` 判成 market 线，整条解读换个产品走。
+      expect(e2e.group).toMatchObject({ groupType: 'sentiment' })
+      expect(e2e.group?.eventRefs).toContain(itemId)
+      // 排的是按条解读那条线自己的触发键，不占自动额度。
+      expect(e2e.lastRun?.triggerKey).toBe('news.manual')
+      expect(e2e.snapshot?.trigger).toMatchObject({ source: 'intelligence-item', itemId })
+    } finally { await e2e.dispose() }
   })
 })
 

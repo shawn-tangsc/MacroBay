@@ -394,7 +394,10 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       // 已有组复用；新建必须落库——不落库时冻结查不到组，会被误判成「证据建不出来」。
       const existing = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
       if (existing) return existing
-      const resolved = await resolveChange({ changeId: itemId })
+      // 按条解读：意图是 `news`，域由「这是新闻来源」决定，不由数据域猜——读者的点击问的是
+      // 「这一条讲了什么」，不是「这个数据域够不够格进市场快照」。（数据域是 `crypto-market`
+      // 的新闻源按域判必然落空，2026-12-02 那次「右键 AI 分析从来没成功过」就是这里。）
+      const resolved = await resolveChange({ changeId: itemId }, 'news')
       // 只认「进分析」这一条；其余三条（不是条目 / 等判定 / 明确拒绝）都不建组——
       // 拒绝那一条已经由解析器写在日志里，这里不再猜一次。
       if (resolved.state !== 'change') return undefined

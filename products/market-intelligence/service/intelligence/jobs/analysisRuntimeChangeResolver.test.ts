@@ -77,6 +77,34 @@ describe('#11 条目进分析：只许三种明确结局，不许静默', () => 
   })
 })
 
+describe('按条解读：新闻条目的域由「意图 + 新闻来源」决定，不由 dataDomain 猜（2026-12-02）', () => {
+  // 线上那次：右键「AI 分析」每次都报「这条的内部状态对不上」。这条新闻的数据域登记为
+  // `crypto-market`，不在五个分析域里，`resolveItemDomain` 只能明确拒绝——准入（有判定 + 有
+  // 发布时间）已经放行，建组却建不出来，两处判据互相打架。
+  const binance = itemOf('binance-square-news', 'crypto-market')
+
+  it('意图是 news：新闻来源归到 sentiment 域，建得出 sentiment 组', async () => {
+    const resolution = await resolverFor(binance)({ changeId: 'mi-item-1' }, 'news')
+    expect(resolution).toMatchObject({ state: 'change' })
+    if (resolution.state !== 'change') return
+    // 域选错会被 `interpretationKindForGroup` 判成 market 线，整条解读就换个产品走了。
+    expect(resolution.change.domain).toBe('sentiment')
+    expect(resolution.change.groupType).toBe('sentiment')
+  })
+
+  it('默认意图（市场线）下同一条新闻仍然明确拒绝：域映射表没被放宽', async () => {
+    // 这张表是「crypto-market 不许被硬塞进某个域」的守卫，把新闻映射写进去等于给市场状态、
+    // TVL 一起开一个合法入口。
+    const resolution = await resolverFor(binance)({ changeId: 'mi-item-1' })
+    expect(resolution).toMatchObject({ state: 'undecidable', reasonCode: 'item-domain-unmapped' })
+  })
+
+  it('意图是 news 也只放行新闻来源：非新闻的 crypto-market 条目仍被拒', async () => {
+    const resolution = await resolverFor(itemOf('coingecko-market', 'crypto-market'))({ changeId: 'mi-item-1' }, 'news')
+    expect(resolution).toMatchObject({ state: 'undecidable', reasonCode: 'item-domain-unmapped' })
+  })
+})
+
 describe('域映射只有一处：两张词表之间的翻译写在这里', () => {
   it('分析域原样通过', () => {
     for (const domain of ['macro', 'capital', 'sentiment', 'funding', 'cross-asset'] as const) {

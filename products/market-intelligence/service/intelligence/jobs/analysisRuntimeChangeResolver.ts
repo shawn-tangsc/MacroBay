@@ -7,6 +7,18 @@ import {
 import { readString, resolveItemDomain, safeJson } from './analysisRuntimePayload'
 
 /**
+ * 这次解析是替谁问的。
+ *
+ * **按条解读（`news`）与市场分析（`market`）对同一个字段要的答案不一样**：读者点一条新闻的
+ * 「AI 解读」，问的是「这一条讲了什么」；市场分析问的是「这个数据域够不够格进快照」。新闻来源的
+ * 数据域登记成 `crypto-market`（与市场状态、TVL 同类），按数据域判就永远判不出来——准入过了、
+ * 建组却建不出来，界面只能报「内部状态对不上」（2026-12-02 用户那次，一次都没成功过）。
+ *
+ * 所以意图是**调用方明确声明**的，不从数据里推：市场线不传（默认 `market`），按条解读传 `news`。
+ */
+export type ChangeIntent = 'market' | 'news'
+
+/**
  * 一条情报 → 一次「变化」的解析。
  *
  * 从 `registerMarketAnalysisRuntime` 抽出来的原因只有体积（那个文件越过 500 行硬线）：这里没有
@@ -36,8 +48,8 @@ export function createAnalysisChangeResolver(deps: Readonly<{
   now: () => string
   /** 拒绝要留痕：日志是这一层唯一能落的地方（账本按事件组记，而判定阶段还没有组）。 */
   log?: (entry: Readonly<{ level: 'warn'; message: string; metadata?: Readonly<Record<string, unknown>> }>) => void
-}>): (payload: unknown) => Promise<ChangeResolution> {
-  return async (payload) => {
+}>): (payload: unknown, intent?: ChangeIntent) => Promise<ChangeResolution> {
+  return async (payload, intent = 'market') => {
   const itemId = readString(payload, 'changeId') ?? readString(payload, 'eventRef')
   const item = itemId ? deps.pipeline.listItems().find(candidate => candidate.itemId === itemId || candidate.clusterId === itemId) : undefined
   if (!item) return { state: 'not-an-item' }
@@ -46,7 +58,13 @@ export function createAnalysisChangeResolver(deps: Readonly<{
     .filter(revision => revision.itemId === item.itemId)
     .sort((left, right) => left.detectedAt.localeCompare(right.detectedAt))
     .at(-2)
-  const resolved = resolveItemDomain(labels.dataDomain, item.sourceId)
+  // 新闻条目的域由**来源**决定，不由 `dataDomain` 猜：按条解读问的是「这一条讲了什么」，
+  // 而新闻的数据域（`crypto-market`）与市场状态、TVL 同类，按域判必然落空。
+  // 判据与准入同一把尺子（`isNewsSeveritySource`）——两处用两个谓词，正是「准入过了、建组建不出来」
+  // 那种组合的来源。域映射表一个字不动：那张表是「crypto-market 不许硬塞进某个域」的守卫。
+  const resolved = intent === 'news' && isNewsSeveritySource(item.sourceId)
+    ? { ok: true as const, domain: 'sentiment' as const }
+    : resolveItemDomain(labels.dataDomain, item.sourceId)
   // 认不出域：**明确拒绝并留痕**，不建组、不排运行，也不猜成别的域——猜就是 #125 那条静默丢弃。
   if (!resolved.ok) {
     const detail = {

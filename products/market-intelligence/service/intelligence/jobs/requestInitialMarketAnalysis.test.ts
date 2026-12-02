@@ -241,6 +241,21 @@ describe('createInitialMarketAnalysisRequest', () => {
     expect((enqueueSpy.mock.calls[0]?.[0] as { payload?: Record<string, unknown> } | undefined)?.payload ?? {}).not.toHaveProperty('triggeredItemId')
   })
 
+  it('市场入口不选新闻条目：信任度与标签都够，新闻来源仍然不是市场分析的候选', async () => {
+    // 今天挡住广场新闻的只是 `sourceTrust` 恰好不是 high（聚合源）——那是运气，不是判据：
+    // 一个高信任新闻源进了候选，盘口定时就会拿一条新闻去跑市场分析。新闻条目由按条解读那条线
+    // 负责（`requestNewsInterpretation`），市场线一条都不选。
+    const fixture = setup()
+    const newsItem: IntelligenceItem = {
+      ...fixture.items[0]!, itemId: 'item-binance-square-news:394501017809241', sourceId: 'binance-square-news'
+    }
+    fixture.items.push(newsItem)
+    await expect(fixture.request(newsItem.itemId, undefined, 'initial', 'manual')).rejects.toThrow('analysis-not-eligible')
+    // 不建组、不排冻结：这是一次「不是市场分析的候选」，不是「排不上队」。
+    expect(fixture.jobRuntime.listRuns()).toHaveLength(0)
+    expect(fixture.repository.listEventGroups()).toHaveLength(1)
+  })
+
   it('still resolves a manual first-analysis request only after its freeze completes', async () => {
     const fixture = setup()
     fixture.freeze.mockRejectedValueOnce(new Error('query-unavailable'))
