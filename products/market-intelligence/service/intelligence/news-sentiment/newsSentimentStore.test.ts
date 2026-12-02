@@ -103,8 +103,10 @@ describe('newsSentimentStore', () => {
       publishedAt: '2026-11-27T04:45:47.000Z', scoredAt: '2026-11-27T11:50:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))
+    // 两条都取 4 档：这条用例钉的是「取哪一条」，不是门槛——2026-12-02 门槛收到「只认高强度」
+    // （`7d35fdf18`）之后，3 档那条会按 `sentiment-below-strength` 被拒，判据就测不出来了。
     store.upsertSentiment(sentiment({
-      itemId: 'item-new', storyKey, strength: 3,
+      itemId: 'item-new', storyKey, strength: 4,
       publishedAt: '2026-11-27T11:45:47.000Z', scoredAt: '2026-11-27T11:46:00.000Z',
       engine: 'model', ruleId: undefined, modelRef: 'p:m'
     }))

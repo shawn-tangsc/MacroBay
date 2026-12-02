@@ -124,30 +124,27 @@ describe('notifyNewsArrival', () => {
 })
 
 /**
- * 用户 2026-12-01：桌面提醒按强度分两档。
+ * 用户 2026-11-16 定、2026-12-02 再次纠正：**舆情弹桌面、不进通知中心**。
  *
- * 11-30 那天强度 3 有 88 条、强度 4 只有 17 条——桌面「每条一弹」把平台对这个产品的每日额度
- * 打满，手机推送跟着被折叠。所以强度恰为 3 的那一档改成**只写通知中心、不弹窗**。
- *
- * 判据只有一处（`arrivalDeliveryFor`），这里从**提交出去的事件 id** 反推档位：换一个事件 id
- * 就是换一档，光把强度门槛改回 3 会让下面第一条立刻红。
+ * 12-01 那版「强度 3 只进中心、不弹窗」做反了（中心只留异常类），这里钉住恢复后的行为：
+ * 够 `minimumStrength`（≥3）就走桌面那条事件，≤2 一条都不提交。判据只有 `arrivalDeliveryFor` 一处。
  */
-describe('desktop tiering by strength (2026-12-01)', () => {
+describe('desktop only, never the centre (2026-12-02)', () => {
   const accepted = async (_request: NotificationSubmitRequest): Promise<unknown> => ({ kind: 'accepted', recordId: 'r' })
 
-  it('still pops the desktop for a strong story (strength >= 4)', async () => {
-    const submit = vi.fn(accepted)
-    await notifyNewsArrival(submit, BASE, 4)
-    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
-      .toBe('market-intelligence.news.item-arrived')
-  })
-
-  it('keeps a medium story (strength = 3) out of the desktop and in the centre only', async () => {
+  it('pops the desktop as soon as strength reaches 3', async () => {
     const submit = vi.fn(accepted)
     await notifyNewsArrival(submit, BASE, 3)
     expect(submit).toHaveBeenCalledTimes(1)
     expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
-      .toBe('market-intelligence.news.item-arrived-center-only')
+      .toBe('market-intelligence.news.item-arrived')
+  })
+
+  it('still pops the desktop for the strong tier (strength >= 4)', async () => {
+    const submit = vi.fn(accepted)
+    await notifyNewsArrival(submit, BASE, 4)
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).eventTypeId)
+      .toBe('market-intelligence.news.item-arrived')
   })
 
   it('says nothing at all for the low tier (strength <= 2)', async () => {
