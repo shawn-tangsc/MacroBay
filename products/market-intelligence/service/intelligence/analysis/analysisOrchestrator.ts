@@ -11,6 +11,8 @@ import {
 } from '../../../contracts/marketAnalysisContracts'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
+import { newsIdentityRejectionOf, newsIdentityRuleOf } from './analysisNewsIdentityRule'
+import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
 import { resolveTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
@@ -105,15 +107,6 @@ export type AnalysisOrchestratorResult = Readonly<{
   status: 'succeeded' | 'failed' | 'invalid-output' | 'cancelled'
   errorCode?: string
 }>
-
-/**
- * 结论推送留痕的默认出口。
- *
- * 用 console 的 `MI_*` marker 与本文件既有诊断（`MI_ANALYSIS_STORAGE_FAILED` 等）保持同一形态。
- */
-export function defaultPushDiagnostic(entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>): void {
-  console.log(JSON.stringify(entry))
-}
 
 export function createAnalysisOrchestrator(deps: Readonly<{
   repository: Repository
@@ -295,7 +288,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       ...(newsAnchor === undefined ? {} : { newsAnchor }),
       ...(triggeredNews === undefined ? {} : { triggeredNews })
     }
-    let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
+    // 舆情档：那条新闻的身份（代码拼好的一句）与五段顺序进系统规则；其余八档一行不加。
+    const newsRule = newsIdentityRuleOf(withChange.facts ?? [], deps.timeZone(), proseLanguage ?? 'zh-CN')
+    let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, {
+      ...lineContext,
+      ...(newsRule === undefined ? {} : { systemRules: [newsRule.rule], changeRule: newsRule.changeRule })
+    })
     let invocation: InvocationResult | undefined
     let validated: AnalysisLineValidationResult | undefined
     // One immediate repair attempt, inside the same run and against the same frozen snapshot.
@@ -403,6 +401,10 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       messages = [...messages, ...repairMessage(validated, invocation.output)]
     }
     if (!invocation?.ok || !validated) return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'provider-other')
+
+    // 舆情档的两条硬判据（只查事实与结构），判据与失败码都在 `newsIdentityRejectionOf` 一处。
+    const newsProblem = validated.ok ? newsIdentityRejectionOf(newsRule, validated.value) : undefined
+    if (newsProblem !== undefined) return fail(runRecord.id, 'failed', newsProblem.code, newsProblem.detail)
 
     if (!validated.ok) {
       // The coarse code is what the reader sees; the rule (and, for the probability rule, which

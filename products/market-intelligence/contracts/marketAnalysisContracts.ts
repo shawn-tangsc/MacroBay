@@ -201,7 +201,15 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
    * 与 `missingEvidence` 分开是这条码存在的全部理由：把「没读到」拒成「输出不合规」，
    * 以后查不出到底是模型的问题还是我们的问题。
    */
-  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable'
+  triggerLedgerUnreadable: 'analysis-trigger-ledger-unreadable',
+  /**
+   * 舆情解读没有围绕那条新闻（架构师 2026-12-02 §3，用户 2026-12-02 验收标准）。
+   *
+   * 两条码分开：一条是**正文没以身份行开头**，一条是**论证区没引用那条新闻自己的证据**。
+   * 合成一条会分不出「谁写的」与「引用漏了」——这两件事的修法完全不同。
+   */
+  newsIdentityMissing: 'analysis-news-identity-missing',
+  newsEvidenceMissing: 'analysis-news-evidence-missing'
 })
 
 /**

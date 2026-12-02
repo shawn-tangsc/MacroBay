@@ -27,10 +27,12 @@
   "products/market-intelligence/contracts/dailyBriefing.ts": 647,
   "products/market-intelligence/contracts/intelligenceQueryContracts.ts": 443,
   "products/market-intelligence/contracts/marketAnalysisContracts.ts": 687,
+  "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490,
   "products/market-intelligence/desktop/pages/intelligence/dailyBriefingIssues.ts": 480,
   "products/market-intelligence/desktop/shared/ipc/marketAnalysisTimelineClient.ts": 244,
   "products/market-intelligence/service/bootstrap.ts": 658,
   "products/market-intelligence/service/intelligence/agent-capabilities/readCapabilitySchemas.ts": 644,
+  "products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts": 511,
   "products/market-intelligence/service/intelligence/application/intelligencePipeline.ts": 1144,
   "products/market-intelligence/service/intelligence/application/intelligenceSourcesService.ts": 687,
   "products/market-intelligence/service/intelligence/application/intelligenceTranslationService.ts": 680,
@@ -45,6 +47,5 @@
   "products/market-intelligence/service/intelligence/jobs/registerMarketAnalysisRuntime.ts": 671,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts": 481,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextQuery.ts": 301,
-  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950,
-  "products/market-intelligence/desktop/pages/intelligence/CryptoIntelligenceDashboard.tsx": 490
+  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950
 }

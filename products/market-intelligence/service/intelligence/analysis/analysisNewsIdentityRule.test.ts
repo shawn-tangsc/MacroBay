@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+
+import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, newsIdentityRuleOf } from './analysisNewsIdentityRule'
+import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
+
+/**
+ * 舆情解读必须围绕那条新闻（用户 2026-12-02 验收：「AI 的解释必须围绕这一条新闻走，再对市场做预测」）。
+ *
+ * 钉三件：① 身份行由代码按快照事实拼（时区＝读者时区，来源＝注册显示名）；
+ * ② 规则里五段顺序在、摘录有上限、读不到说「未取到正文」；③ 两条硬判据各能红。
+ */
+const fact = (overrides: Readonly<Record<string, unknown>> = {}) => ({
+  factId: 'triggered-news:item-binance-square-news:394046130857814',
+  metric: 'news-sentiment',
+  subjectLabel: 'Glassnode said Bitcoin is testing the $54,000–$59,000 range',
+  sourceId: 'binance-square-news',
+  observedAt: '2026-12-01T23:41:00.000Z',
+  publishedAt: '2026-12-01T23:41:00.000Z',
+  value: 'Glassnode 认为守住 54,000–59,000 就还是箱体，跌穿就是趋势转弱。',
+  evidenceRefId: 'ev-news-1',
+  ...overrides
+})
+
+describe('the news identity rule for a news-sentiment run', () => {
+  it('builds the identity line from the frozen fact, in the reader’s time zone', () => {
+    const line = buildNewsIdentityLine({
+      publishedAt: '2026-12-01T23:41:00.000Z', sourceId: 'binance-square-news',
+      title: 'Glassnode said Bitcoin is testing the $54,000–$59,000 range', timeZone: 'Asia/Shanghai'
+    })
+    expect(line).toBe('12-02 07:41 收到 Binance Square news：Glassnode said Bitcoin is testing the $54,000–$59,000 range')
+    expect(line).not.toContain('binance-square-news')
+  })
+
+  it('puts the identity line, the five parts and the citation requirement into the rule', () => {
+    const rule = newsIdentityRuleOf([fact()], 'Asia/Shanghai', 'zh-CN')!
+    expect(rule.rule).toContain(rule.identityLine)
+    for (const marker of ['一个字都不许改', '第二段', '第三段', '第四段', '第五段', '作废', '必须引用这条新闻自己的证据引用']) {
+      expect(rule.rule, marker).toContain(marker)
+    }
+    expect(rule.evidenceRefId).toBe('ev-news-1')
+  })
+
+  it('caps the excerpt, marks it, and says 未取到正文 when there is nothing', () => {
+    expect(newsIdentityRuleOf([fact({ value: 'x'.repeat(NEWS_EXCERPT_LIMIT + 10) })], 'Asia/Shanghai', 'zh-CN')!.rule).toContain('（摘录）')
+    expect(newsIdentityRuleOf([fact({ value: '' })], 'Asia/Shanghai', 'zh-CN')!.rule).toContain('未取到正文')
+  })
+
+  it('adds nothing for runs without that fact — the other eight modules keep their prompt', () => {
+    expect(newsIdentityRuleOf([], 'Asia/Shanghai', 'zh-CN')).toBeUndefined()
+    expect(newsIdentityRuleOf([fact({ subjectLabel: '' })], 'Asia/Shanghai', 'zh-CN')).toBeUndefined()
+  })
+
+  it('fails when the body does not start with the identity line', () => {
+    const identity = '12-02 07:41 收到 Binance Square news：Glassnode…'
+    expect(checkNewsIdentity({ summary: 'BTC ETF 流出在放缓。', identityLine: identity, citedEvidenceRefIds: ['ev-news-1'], newsEvidenceRefId: 'ev-news-1' }))
+      .toBe('analysis-news-identity-missing')
+    expect(checkNewsIdentity({ summary: `${identity}\nGlassnode 认为…`, identityLine: identity, citedEvidenceRefIds: ['ev-news-1'], newsEvidenceRefId: 'ev-news-1' }))
+      .toBeUndefined()
+  })
+
+  it('fails when the news’s own evidence is not cited — that is the "about this news" proof', () => {
+    const identity = '12-02 07:41 收到 Binance Square news：Glassnode…'
+    expect(checkNewsIdentity({ summary: `${identity}\n…`, identityLine: identity, citedEvidenceRefIds: ['ev-other'], newsEvidenceRefId: 'ev-news-1' }))
+      .toBe('analysis-news-evidence-missing')
+  })
+
+  it('keeps the registry display name, not the internal id', () => {
+    expect(newsSourceLabelOf('binance-square-news')).not.toBe('binance-square-news')
+  })
+})
