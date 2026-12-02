@@ -632,3 +632,17 @@ describe('news stories group one per story, not one per day', () => {
     expect(enqueued).toHaveLength(3)
   })
 })
+
+it('freezes with the enqueue time, not the news publish time, so a late verdict is still readable', async () => {
+  // 架构师实测的事故：新闻发布 11:19:24、评分 11:24:32，而冻结的 asOf 取的是**发布时刻**，
+  // 判定按 `scored_at <= asOf` 取 → 永远取不到 → verdict-missing。入队时刻必须晚于评分，
+  // 事件时刻仍由 observedAt 表达，两者不是同一个值。
+  const { service, enqueued } = entry()
+  const publishedAt = '2026-11-03T06:20:00.000Z'   // 发布在入队之前 10 分钟
+  await service(request({ moduleId: 'news-sentiment', ruleId: 'strong-story', severity: 'high',
+    observedAt: publishedAt, dedupeKey: 'story:2026-11-03:item-x' }))
+  const payload = (enqueued[0] as { payload: Record<string, unknown> }).payload
+  expect(payload.asOf).toBe(asOf)
+  expect(payload.asOf).not.toBe(publishedAt)
+  expect(new Date(String(payload.asOf)).getTime()).toBeGreaterThan(new Date(publishedAt).getTime())
+})

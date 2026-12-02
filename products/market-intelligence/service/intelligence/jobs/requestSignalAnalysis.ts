@@ -219,7 +219,12 @@ export function createSignalAnalysisRequest(deps: Readonly<{
           eventGroupId: group.id,
           triggerKey,
           analysisPhase: phaseForSignalTriggerKey(triggerKey),
-          asOf: primary.signal.observedAt,
+          // **冻结的 asOf 是「这次入队的时刻」，不是信号自己的观测时刻**（架构师 2026-12-02 实测）：
+          // 舆情信号的 `observedAt` 是新闻 `publishedAt`，而判定按 `scored_at <= asOf` 取。
+          // 评分总晚于发布几分钟（实例：发布 11:19:24、评分 11:24:32.850），于是冻结永远取不到判定
+          // → `news-trigger-evidence-missing:verdict-missing` → 作业失败。事件时刻仍由 `observedAt`
+          // 表达（快照事实、触发状态行都读它），两者不是同一个值，不许合并。
+          asOf: deps.now(),
           attemptLedgerId
         }
       })
