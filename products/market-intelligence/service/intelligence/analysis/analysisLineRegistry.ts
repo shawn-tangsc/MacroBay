@@ -1,5 +1,6 @@
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisValidationRules'
+import type { AnalysisTriggerNews } from './analysisTriggerNews'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import type { AnalysisKind } from '../../../contracts/analysisKinds'
@@ -87,6 +88,11 @@ export type AnalysisLineContext = Readonly<{
   trigger?: Readonly<{ moduleId?: ModuleSignalModuleId | null; triggerKey: string; triggerEventKey?: string | null }>
   /** 舆情档：这次运行是哪一条新闻引起的（编排器从账本读出来；读不到不走这里）。 */
   newsAnchor?: AnalysisNewsAnchor
+  /**
+   * 这次运行对应的那条新闻的身份（标题/来源/发布时间）。舆情档才可能有。
+   * 由编排器在读侧解析（账本 story 键 → itemId → 新闻文档），提示词与校验读同一份。
+   */
+  triggeredNews?: AnalysisTriggerNews
 }>
 
 /** 校验结果只对「成功/失败 + 拒收码」有共同形状；`value` 的语义由线自己拥有。 */

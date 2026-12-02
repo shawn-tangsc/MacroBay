@@ -153,6 +153,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    * 成功写入记录之后。判定与请求构造在 `analysisConclusionNotifier`，这里只负责"什么时候"。
    */
   notifyAnalysisConclusion?: (notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => Promise<void>
+  /**
+   * 舆情档那条新闻的身份（标题/来源/发布时间）。读不到返回 `undefined`——那时提示词不写身份，
+   * 校验也不拿它当判据；**不许编一个身份**。
+   */
+  readTriggeredNews?: (itemId: string) => import('./analysisTriggerNews').AnalysisTriggerNews | undefined
   /** 结论推送的留痕出口；缺省写 `MI_ANALYSIS_CONCLUSION_PUSH_*` marker（见 `defaultPushDiagnostic`）。 */
   logPushDiagnostic?: (entry: Readonly<{ marker: string; runId: string; stage: string; reason?: string; error?: string }>) => void
   /**
@@ -271,6 +276,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.triggerLedgerUnreadable, 'trigger-ledger-unreadable')
     }
     const newsAnchor = anchorResolution.anchor
+    // 舆情档：把「哪条新闻」一起带进提示词与校验（用户 2026-12-02 连问三次的那件事）。
+    // 身份读侧解析（账本 story 键 → itemId → 新闻文档），与详情那行同一份数据，不做第二份。
+    const triggeredNews = newsAnchor?.state === 'anchor'
+      ? deps.readTriggeredNews?.(newsAnchor.itemId)
+      : undefined
 
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
@@ -282,7 +292,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         triggerKey: runRecord.triggerKey,
         ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey })
       },
-      ...(newsAnchor === undefined ? {} : { newsAnchor })
+      ...(newsAnchor === undefined ? {} : { newsAnchor }),
+      ...(triggeredNews === undefined ? {} : { triggeredNews })
     }
     let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, lineContext)
     let invocation: InvocationResult | undefined
