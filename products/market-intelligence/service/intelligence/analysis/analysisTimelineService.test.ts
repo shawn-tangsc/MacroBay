@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { getSource } from '../application/providerRegistry'
 import { createAnalysisTimelineService } from './analysisTimelineService'
 
 describe('analysisTimelineService', () => {
@@ -351,5 +352,31 @@ describe('analysisTimelineService group identity', () => {
     expect(service.listTimeline({}).items.map(item => item.groupSubject))
       .toEqual(['A Nasdaq-listed company may sell $450 million bitcoin', 'A Nasdaq-listed company may sell $450 million bitcoin', 'Fed Funds Target Range Upper'])
     expect(getEventGroup).toHaveBeenCalledTimes(2)
+  })
+
+  it('names each data source the way the registry does, never with an internal id', () => {
+    // 用户 2026-12-02：「详情的数据来源不许出现内部 id（如 alternative-fear-greed）」。名字只认
+    // 来源注册表（一处定义），不另造词表；注册表里没有的老 id 原样给出，由界面标「未登记的来源」。
+    const registered = getSource('alternative-fear-greed')
+    expect(registered?.displayName).toBeTruthy()
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        getRun: vi.fn(() => ({ id: 'mi-ar-src', eventGroupId: 'mi-eg-1', analysisPhase: 'initial', status: 'succeeded', failureCode: null, queuedAt: '2026-09-28T00:00:00.000Z', startedAt: null, completedAt: null, snapshotId: 'mi-es-src' })),
+        getSnapshot: vi.fn(() => ({ id: 'mi-es-src', eventGroupId: 'mi-eg-1', createdAt: '2026-09-28T00:00:00.000Z', asOf: '2026-09-28T00:00:00.000Z', dataCutoff: '2026-09-28T00:00:00.000Z', snapshotHash: 'h', facts: [], missingDomains: [], caveats: [], change: undefined,
+          evidenceRefs: [
+            { evidenceRefId: 'er-1', sourceId: 'alternative-fear-greed', sourceLabel: 'alternative-fear-greed', occurredAt: '2026-09-28T00:00:00.000Z' },
+            { evidenceRefId: 'er-2', sourceId: 'retired-source-x', sourceLabel: 'retired-source-x', occurredAt: '2026-09-28T00:00:00.000Z' }
+          ] })),
+        listSnapshots: vi.fn(() => []),
+        getSummary: vi.fn(() => ({ id: 'mi-as-src', eventAssessment: 'a' })),
+        getSummaryForRun: vi.fn(() => ({ id: 'mi-as-src' })),
+        listPredictions: vi.fn(() => [])
+      } as never
+    })
+    const sources = service.getAnalysisRun('mi-ar-src').dataSources ?? []
+    expect(sources).toContainEqual({ sourceId: 'alternative-fear-greed', label: registered!.displayName })
+    // 未登记的不许静默丢，也不许假造名字：原样给出 id，界面负责说「未登记的来源」。
+    expect(sources).toContainEqual({ sourceId: 'retired-source-x', label: 'retired-source-x' })
   })
 })

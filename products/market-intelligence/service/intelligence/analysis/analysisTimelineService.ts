@@ -10,6 +10,7 @@ import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
 import type { AnalysisRecordReader } from '../store/analysisRecordReader'
 import { predictionView, type PredictionView } from './analysisPredictionView'
+import { getSource } from '../application/providerRegistry'
 
 type ComparableSnapshot = Pick<EvidenceSnapshot, 'id' | 'eventGroupId' | 'createdAt' | 'snapshotHash' | 'facts' | 'missingDomains' | 'caveats' | 'evidenceRefs' | 'change'>
 
@@ -102,7 +103,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
 }>): Readonly<{
   listTimeline: (input: { eventGroupId?: string; cursor?: string | null; limit?: number }) => RendererTimelinePage
   getTimelineEntry: (id: string) => RendererTimelineEntry
-  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution }>
+  getAnalysisRun: (id: string) => Readonly<Pick<AnalysisRun, 'id' | 'eventGroupId' | 'analysisPhase' | 'status' | 'failureCode' | 'queuedAt' | 'startedAt' | 'completedAt' | 'triggerKey' | 'moduleId'> & { asOf: string; dataCutoff: string; evidenceCount: number; change: RendererChangeView | null; initialRunCompletedAt?: string; failureDetailCode?: string; triggerNews?: AnalysisTriggerNewsResolution; dataSources?: readonly Readonly<{ sourceId: string; label: string }>[] }>
   getSummary: (id: string) => Readonly<AnalysisSummary>
   listPredictions: (summaryId: string) => readonly PredictionView[]
   startFollowUp: (input: { eventGroupId: string; analysisRunId: string; existingSessionId?: string }) => Promise<{ agentId: string; sessionId: string; eventGroupId: string; analysisRunId: string }>
@@ -203,7 +204,11 @@ export function createAnalysisTimelineService(deps: Readonly<{
     for (const ref of snapshot.evidenceRefs) {
       const sourceId = String((ref as { sourceId?: unknown }).sourceId ?? '')
       if (sourceId.length === 0 || seen.has(sourceId)) continue
-      seen.set(sourceId, String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId))
+      // 来源 id 不给人看（2026-12-02 用户：「详情的数据来源不许出现内部 id」）：
+      // 名字从**来源注册表**取，不另造一张表；注册表里没有的老 id 原样给出，
+      // 由界面标「未登记的来源」——不静默丢，也不假造一个名字。
+      const registered = getSource(sourceId)?.displayName
+      seen.set(sourceId, registered ?? String((ref as { sourceLabel?: unknown }).sourceLabel ?? sourceId))
     }
     return [...seen].map(([sourceId, label]) => ({ sourceId, label })).sort((left, right) => left.sourceId.localeCompare(right.sourceId))
   }
