@@ -851,3 +851,20 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
     }
   })
 })
+
+describe('未挂上的晚绑定不许静默', () => {
+  it('logs MI_ANALYSIS_NEWS_EVENT_NOT_WIRED when nothing is wired', async () => {
+    // 2026-12-02 事故：事件驱动没触发，日志里却一点痕迹都没有（连失败标记都命中 0），
+    // 只能靠猜。空窗口现在必须留一条具名 warn，下一次重启就能直接读到它。
+    const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    resetNewsSentimentAnalysisTrigger()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await service.scoreItems({})
+      const logged = warn.mock.calls.map(call => String(call[0])).join('\n')
+      expect(logged).toContain('MI_ANALYSIS_NEWS_EVENT_NOT_WIRED')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+})

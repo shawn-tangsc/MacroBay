@@ -74,6 +74,14 @@ export function resetNewsSentimentAnalysisTrigger(): void {
  * 具名诊断，而不是被吞进未处理的 rejection。没有装配就静默返回（扫描还在兜底）。
  */
 export async function triggerNewsSentimentAnalysis(record: NewsSentimentRecord): Promise<void> {
-  if (wiredTrigger === undefined) return
+  // **没挂上必须说话**（2026-12-02 事故）：原来这里静默 return，于是「事件驱动没触发」在日志里
+  // 一点痕迹都没有——两条够格的首次判定排 0 条运行、`MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED` 命中 0，
+  // 只能靠猜。装配没到位、或者评分跑在没被挂过的上下文里（模块级变量各一份）都会落到这一支。
+  if (wiredTrigger === undefined) {
+    console.warn(JSON.stringify({
+      marker: 'MI_ANALYSIS_NEWS_EVENT_NOT_WIRED', itemId: record.itemId, scoredAt: record.scoredAt
+    }))
+    return
+  }
   await wiredTrigger(record)
 }
