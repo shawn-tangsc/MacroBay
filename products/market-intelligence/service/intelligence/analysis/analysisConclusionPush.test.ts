@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  analysisConclusionPushBadgeKeyOf,
+  analysisConclusionPushBadges,
   analysisConclusionPushEligible,
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
@@ -11,6 +13,7 @@ import {
 import { analysisConclusionDirectionPolicy } from '../../../desktop/pages/intelligence/analysisConclusionDirectionPolicy'
 import { explainableTriggerReasonCodes } from '../../../desktop/shared/ipc/marketAnalysisTimelineSanitizers'
 import { productText } from '../../../desktop/shared/i18n/productText'
+import { analysisPosterBadgeKeyFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../../desktop/pages/intelligence/analysisPosterBadges'
 import { signalAnalysisPolicy } from '../jobs/requestSignalAnalysis'
 
 /**
@@ -265,6 +268,44 @@ describe('every module trigger code has a push decision', () => {
   it('makes every "do not push" entry say why, in its own words', () => {
     for (const entry of analysisConclusionPushPolicy.excludedReasonCodes) {
       expect(entry.reason.trim().length, `${entry.code} needs a reason`).toBeGreaterThan(8)
+    }
+  })
+})
+
+describe('title badge: three-way alignment with the renderer and the copy table', () => {
+  const zh = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac
+  const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac
+  const rendererBadges = { ...analysisPosterModuleBadges, ...analysisPosterNonModuleBadges } as Readonly<
+    Record<string, { emoji: string }>>
+
+  it('holds the same twelve keys in all three places', () => {
+    // A7 附录 A 1019–1041：服务侧词表 = 渲染层徽记表 = productText 干支名。
+    // 少一枚、多一枚都红——十二枚是闭集，「来源未知」也在里面。
+    const serviceKeys = Object.keys(analysisConclusionPushBadges).sort()
+    expect(serviceKeys).toEqual(Object.keys(rendererBadges).sort())
+    expect(serviceKeys).toEqual(Object.keys(zh).sort())
+    expect(serviceKeys).toEqual(Object.keys(en).sort())
+  })
+
+  it('matches every emoji, every Chinese stem-branch word and every English animal name', () => {
+    for (const [key, badge] of Object.entries(analysisConclusionPushBadges)) {
+      expect(badge.emoji, key).toBe(rendererBadges[key]!.emoji)
+      expect(badge.zodiac['zh-CN'], key).toBe((zh as Readonly<Record<string, string>>)[key])
+      expect(badge.zodiac['en-US'], key).toBe((en as Readonly<Record<string, string>>)[key])
+      // 中文干支二字、英文只写动物名（不带地支音译）。
+      expect(badge.zodiac['zh-CN']).toHaveLength(2)
+      expect(badge.zodiac['en-US']).not.toMatch(/[\u3400-\u9fff]/)
+    }
+  })
+
+  it('picks the same badge as the renderer for the same run', () => {
+    // 同一条运行在时间轴与手机上必须是同一枚，否则「时间轴是子鼠、手机是牛」。
+    for (const [moduleId] of Object.entries(analysisPosterModuleBadges)) {
+      expect(analysisConclusionPushBadgeKeyOf({ moduleId, category: 'marketStatus' }), moduleId)
+        .toBe(analysisPosterBadgeKeyFor({ moduleId }))
+    }
+    for (const category of ['scheduledOpen', 'readerRerun', 'unknown'] as const) {
+      expect(analysisConclusionPushBadgeKeyOf({ category })).toBe(analysisPosterBadgeKeyFor({ category }))
     }
   })
 })

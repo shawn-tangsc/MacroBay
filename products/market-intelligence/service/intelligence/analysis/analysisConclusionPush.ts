@@ -75,6 +75,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
         funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布',
         scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
+      separator: ' · ',
       reason: '你订阅了信号触发的分析结论提醒。'
     },
     'en-US': {
@@ -83,6 +84,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
         funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release',
         scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
+      separator: ' · ',
       reason: 'You subscribed to signal-triggered analysis conclusions.'
     }
   }),
@@ -300,14 +302,63 @@ export function directionTerm(direction: AnalysisConclusionDirection, language: 
   return terms[direction] ?? terms.undecided
 }
 
+
+/**
+ * 推送标题开头的「徽记＋干支名」：**服务侧一份同字副本**（A7 附录 A 1019–1041）。
+ *
+ * 服务层拿不到渲染层文件，所以照 `renderedCopy` 的现成做法留副本；`analysisPosterBadges.ts`
+ * 与 `productText.triggerOrigin.zodiac` 是另外两份，三条守卫在 `analysisConclusionPush.test.ts`：
+ * 键集相等、emoji 逐枚相等、中文干支逐字相等、英文动物名逐字相等。任一处改而别处没跟上就红。
+ *
+ * 形状：`🐵 申猴 · 重点舆情`；英文只写动物名、不带干支：`🐵 Monkey · Key sentiment`。
+ */
+export const analysisConclusionPushBadges = Object.freeze({
+  'market-state': { emoji: '🐭', zodiac: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }) },
+  'news-sentiment': { emoji: '🐵', zodiac: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }) },
+  'macro-calendar': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
+  'etf-flows': { emoji: '🐰', zodiac: Object.freeze({ 'zh-CN': '卯兔', 'en-US': 'Rabbit' }) },
+  'open-interest': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },
+  capital: { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
+  'funding-rate': { emoji: '🐍', zodiac: Object.freeze({ 'zh-CN': '巳蛇', 'en-US': 'Snake' }) },
+  'fear-greed': { emoji: '🐯', zodiac: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }) },
+  'ust-rates': { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
+  scheduledOpen: { emoji: '🐴', zodiac: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }) },
+  readerRerun: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
+  unknown: { emoji: '🐮', zodiac: Object.freeze({ 'zh-CN': '丑牛', 'en-US': 'Ox' }) }
+} as const)
+
+export type AnalysisConclusionPushBadgeKey = keyof typeof analysisConclusionPushBadges
+
+/** 非模块三档：与渲染层 `analysisPosterNonModuleKeys` 同一份闭集。 */
+const PUSH_NON_MODULE_KEYS: ReadonlySet<string> = new Set(['scheduledOpen', 'readerRerun', 'unknown'])
+
+/**
+ * 这次运行该用哪一枚徽记：**先模块 id，再非模块分类，都不认就是来源未知**——
+ * 与渲染层 `analysisPosterBadgeKeyFor` 同一条判据（那边改这里没改，守卫会红）。
+ */
+export function analysisConclusionPushBadgeKeyOf(
+  input: Readonly<{ moduleId?: string | null; category: TriggerOriginCategory }>
+): AnalysisConclusionPushBadgeKey {
+  const moduleId = input.moduleId ?? undefined
+  if (moduleId !== undefined && Object.hasOwn(analysisConclusionPushBadges, moduleId)) {
+    return moduleId as AnalysisConclusionPushBadgeKey
+  }
+  if (PUSH_NON_MODULE_KEYS.has(input.category)) return input.category as AnalysisConclusionPushBadgeKey
+  return 'unknown'
+}
+
 /** 一条渲染后的文案：标题按来源分类取，正文照旧。 */
 function renderedCopyFor(
   language: AnalysisPushLanguage,
   category: TriggerOriginCategory,
+  badgeKey: AnalysisConclusionPushBadgeKey,
   body: string
 ): Readonly<{ title: string; reason: string; body: string }> {
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
-  return { title: copy.titleByCategory[category], reason: copy.reason, body }
+  const badge = analysisConclusionPushBadges[badgeKey]
+  // `🐵 申猴 · 重点舆情`；英文 `🐵 Monkey · Key sentiment`（不带干支，只用动物名）。
+  const title = `${badge.emoji} ${badge.zodiac[language]}${copy.separator}${copy.titleByCategory[category]}`
+  return { title, reason: copy.reason, body }
 }
 
 /** 第一个句末标点之后的位置（与 `splitConclusionLines` 的句末定义同一套字符）；没有句末返回 undefined。 */
@@ -369,6 +420,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * ——「来源未知」是一个诚实的答案，「猜一个」不是。
    */
   originCategory?: TriggerOriginCategory
+  /** 这次运行的模块 id（`AnalysisRun.moduleId`）：标题的徽记与干支名按它取。 */
+  originModuleId?: string | null
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
   triggerKey: string
   /** 去重键 `analysis:{triggerKey}:{cutoff}` 的第二个分量；手动发送是 `${截止时刻}:${点击时刻}`。 */
@@ -377,12 +430,16 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   centerOnly: boolean
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({ summary: input.summary, direction: input.direction })
+  const badgeKey = analysisConclusionPushBadgeKeyOf({
+    moduleId: input.originModuleId ?? undefined,
+    category: input.originCategory ?? 'unknown'
+  })
   return {
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', body.text),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', body.text)
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, body.text),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, body.text)
     },
     actions: [],
     occurredAt: input.occurredAt

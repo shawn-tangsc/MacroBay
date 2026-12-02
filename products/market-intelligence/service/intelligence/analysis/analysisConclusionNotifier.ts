@@ -115,6 +115,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
             triggerKey: notice.triggerKey,
             moduleId: (notice.moduleId ?? null) as never
           })?.category,
+          // 标题开头的徽记与干支名按这次运行的模块取；没有模块归属就落「来源未知」那枚。
+          originModuleId: notice.moduleId ?? null,
           // 真实触发键：与事件声明里的 `{triggerKey}` 同名，去重键才展得开。
           triggerKey: notice.triggerKey,
           cutoff: notice.cutoff,

@@ -132,11 +132,11 @@ describe('the analysis conclusion submit', () => {
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     const cases: readonly (readonly [Record<string, unknown>, string, string])[] = [
       // 定时盘口：键就是来源，不需要模块。
-      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '定时盘口', 'Session open'],
+      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '🐴 午马 · 定时盘口', '🐴 Horse · Session open'],
       // 模块信号：分类只看运行行的 moduleId。
-      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '市场状态', 'Market state'],
+      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '🐭 子鼠 · 市场状态', '🐭 Rat · Market state'],
       // 历史行没有 moduleId：认不出就写「来源未知」，不按键反推。
-      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: null, bucket: 'market-state-sharp-move:mi-eg-2' }, '来源未知', 'Unknown source']
+      [{ triggerKey: 'signal.market-state.sharp-move', moduleId: null, bucket: 'market-state-sharp-move:mi-eg-2' }, '🐮 丑牛 · 来源未知', '🐮 Ox · Unknown source']
     ]
     for (const [overrides, zh, en] of cases) {
       submit.mockClear()
@@ -180,8 +180,8 @@ describe('the analysis conclusion submit', () => {
     expect(rendered['zh-CN']?.body).toContain('\n【偏多】')
     expect(rendered['zh-CN']?.body).not.toContain('证据')
     // 标题按来源取：这条 notice 没带 moduleId、键是 signal.* → 认不出，标题就是「来源未知」。
-    expect(rendered['zh-CN']?.title).toBe('来源未知')
-    expect(rendered['en-US']?.title).toBe('Unknown source')
+    expect(rendered['zh-CN']?.title).toBe('🐮 丑牛 · 来源未知')
+    expect(rendered['en-US']?.title).toBe('🐮 Ox · Unknown source')
   })
 
   it('never lets a failed submission break the run', async () => {
