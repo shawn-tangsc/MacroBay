@@ -617,3 +617,21 @@ describe('marketAnalysisRepository signal ledger retention', () => {
     repository.close()
   })
 })
+
+describe('story-keyed groups never collapse into the daily group', () => {
+  it('keeps a story merge key distinct from the day-keyed group it was created before', () => {
+    // 2026-12-02 事故复现：库里只有 11-27 那个按天的旧组，舆情改成按故事成组后，
+    // `stableMergeKey` 无条件砍最后一段，把 `signal|news-sentiment|story:…` 砍成
+    // `signal|news-sentiment`，于是每条新闻都命中这个旧组、全按 duplicate 丢掉。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    const daily = { ...group('mi-eg-news'), status: 'open' as const, groupType: 'sentiment' as const,
+      mergeKey: 'signal|news-sentiment|2026-11-27' }
+    repository.appendEventGroup(daily)
+
+    // 故事键必须找不到这个日组：两条新闻各自一个新组。
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|story:2026-12-02:item-binance-square-news:1')).toBeUndefined()
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|story:2026-12-02:item-binance-square-news:2')).toBeUndefined()
+    // 日期键的「跨天同组」行为不变：换一天仍是同一个组（其余八个模块靠它）。
+    expect(repository.findEventGroupByMergeKey('signal|news-sentiment|2026-12-03')?.id).toBe(daily.id)
+  })
+})

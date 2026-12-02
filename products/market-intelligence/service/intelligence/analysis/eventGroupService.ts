@@ -113,7 +113,18 @@ function releaseBucket(timestamp: string): string {
     : 'invalid'
 }
 
+/**
+ * 比较用的稳定键：**只有最后一段是「日期」或「序号」时**才砍掉它，其余键按原样比较。
+ *
+ * 砍最后一段的本意是「信号按 UTC 日成组 → 跨天仍是同一组」。2026-12-02 的事故是无条件砍：
+ * 舆情按故事成组后的 `signal|news-sentiment|story:<日>:<itemId>` 被砍成 `signal|news-sentiment`，
+ * 于是**每条新闻都命中 11-27 那个旧日组**，组里第一件事跑过、其余全按 duplicate 丢掉
+ * （一拍 107 条只排上 1 条）。判据改成分形状：日期尾才折叠，别的尾巴精确比较。
+ */
 function stableMergeKey(value: string): string {
   const parts = value.split('|')
-  return parts.slice(0, -1).join('|')
+  const tail = parts.at(-1)
+  return parts.length > 1 && tail !== undefined && /^(\d{4}-\d{2}-\d{2}|\d+)$/u.test(tail)
+    ? parts.slice(0, -1).join('|')
+    : value
 }

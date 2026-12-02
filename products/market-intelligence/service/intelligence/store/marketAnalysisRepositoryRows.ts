@@ -129,4 +129,18 @@ export function fromRun(row: StoredRow): AnalysisRun {
 }
 export function fromTimeline(row: StoredRow): TimelineEntry { return { id: String(row.id), schemaVersion: Number(row.schema_version) as 1, eventGroupId: String(row.event_group_id), analysisRunId: row.analysis_run_id as string | null, kind: row.kind as TimelineEntry['kind'], status: row.status as TimelineEntry['status'], occurredAt: String(row.occurred_at), summaryRef: row.summary_ref as string | null, safeTitle: String(row.safe_title), safeExcerpt: row.safe_excerpt as string | null, direction: (row.direction as TimelineEntry['direction']) ?? null, version: Number(row.version) } }
 export function fromLedger(row: StoredRow): PredictionLedgerEntry { return { predictionId: String(row.prediction_id), schemaVersion: 1, asset: row.asset as PredictionLedgerEntry['asset'], horizonStart: String(row.horizon_start), horizonEnd: String(row.horizon_end), predicate: row.predicate === null ? null : String(row.predicate), conditionCount: Number(row.condition_count), status: row.status as AnalysisPredictionStatus, reasonCode: String(row.reason_code), ruleVersion: row.rule_version as PredictionLedgerEntry['ruleVersion'], evidenceRefs: JSON.parse(String(row.evidence_refs_json)) as string[], evidenceRefCount: Number(row.evidence_ref_count), predictionCreatedAt: String(row.prediction_created_at), evaluatedAt: String(row.evaluated_at) } }
-export function stableMergeKey(value: string): string { const parts = value.split('|'); return parts.slice(0, -1).join('|') }
+/**
+ * 比较用的稳定键：**只有最后一段是「日期」或「序号」时**才砍掉它，其余键按原样比较。
+ *
+ * 砍最后一段的本意是「信号按 UTC 日成组 → 跨天仍是同一组」。2026-12-02 的事故是无条件砍：
+ * 舆情按故事成组后的 `signal|news-sentiment|story:<日>:<itemId>` 被砍成 `signal|news-sentiment`，
+ * 于是**每条新闻都命中 11-27 那个旧日组**，组里第一件事跑过、其余全按 duplicate 丢掉
+ * （一拍 107 条只排上 1 条）。判据改成分形状：日期尾才折叠，别的尾巴精确比较。
+ */
+export function stableMergeKey(value: string): string {
+  const parts = value.split('|')
+  const tail = parts.at(-1)
+  return parts.length > 1 && tail !== undefined && /^(\d{4}-\d{2}-\d{2}|\d+)$/u.test(tail)
+    ? parts.slice(0, -1).join('|')
+    : value
+}
