@@ -197,6 +197,24 @@ it('anchors the signal on its own group, writes the attempt row, then queues the
   })
 })
 
+it('writes the phase a release run really is: first read and review are not both corrections', async () => {
+  /* 2026-12-02：日历发布的首份与复盘都落 `correction`（`requestSignalAnalysis` 里写死的），
+     时间轴那条 review 分支因此从来没命中过。相位跟着规则名走，两处不再各说一套。 */
+  const first = entry()
+  await first.service(request({ moduleId: 'macro-calendar', ruleId: 'release-initial', asset: null, dedupeKey: 'release|initial|1' }, 'macro'))
+  expect(first.enqueued[0]?.payload).toMatchObject({
+    triggerKey: 'signal.macro-calendar.release-initial',
+    analysisPhase: 'initial'
+  })
+
+  const review = entry()
+  await review.service(request({ moduleId: 'macro-calendar', ruleId: 'release-review', asset: null, dedupeKey: 'release|review|1' }, 'macro'))
+  expect(review.enqueued[0]?.payload).toMatchObject({
+    triggerKey: 'signal.macro-calendar.release-review',
+    analysisPhase: 'review'
+  })
+})
+
 it('carries a whole tick of one module in one row and one run, counted once', async () => {
   const { service, ledger, enqueued, repository } = entry()
   const batch: SignalAnalysisRequest = {

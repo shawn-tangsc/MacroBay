@@ -1,5 +1,5 @@
 import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
-import { moduleSignalPolicy, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
 
 /**
@@ -42,6 +42,27 @@ export const analysisTriggerSourcePolicy = Object.freeze({
  */
 export function phaseForNewTriggerKey(triggerKey: string): AnalysisPhase {
   return isGateEligible(triggerKey) ? 'correction' : 'initial'
+}
+
+/**
+ * 信号规则 → 运行相位（2026-12-02）。
+ *
+ * **日历发布的首份与复盘是同一场发布的两份分析**，规则名已经分开（`release-initial` /
+ * `release-review`），相位就必须跟着分开。以前所有信号一律写 `correction`，于是时间轴那条
+ * 「复盘」分支从来没命中过，读者在一行里只看到一个原因码。
+ *
+ * 只列这两个规则：其余信号（急动、突破、方向翻面…）仍然是对已有判断的修正，
+ * 不许因为日历发布改了就把别的规则也当成首份。
+ */
+const phaseBySignalRule: Readonly<Record<string, AnalysisPhase>> = Object.freeze({
+  'release-initial': 'initial',
+  'release-review': 'review'
+})
+
+/** 信号键的相位；认不出的键按「修正」兜底，形状本身由调用点先挡。 */
+export function phaseForSignalTriggerKey(triggerKey: string): AnalysisPhase {
+  const ruleId = signalRuleIdOfTriggerKey(triggerKey)
+  return (ruleId === undefined ? undefined : phaseBySignalRule[ruleId]) ?? 'correction'
 }
 
 export type AnalysisTriggerSource = 'calendar-refresh' | 'session-slot' | 'manual'

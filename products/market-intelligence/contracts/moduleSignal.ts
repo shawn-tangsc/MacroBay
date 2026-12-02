@@ -283,6 +283,19 @@ export function signalModuleIdOfTriggerKey(triggerKey: string): ModuleSignalModu
 }
 
 /**
+ * 键里的规则段（第三段），装配期形状对了才有值。
+ *
+ * 与 `signalModuleIdOfTriggerKey` 同一处读法、同一份形状判断：两段 kebab、没有第四段。
+ * 读不回来就回答 `undefined`——调用方据此走兜底，不猜。
+ */
+export function signalRuleIdOfTriggerKey(triggerKey: string): string | undefined {
+  const parts = triggerKey.split('.')
+  if (parts.length !== 3 || parts[0] !== 'signal') return undefined
+  const ruleId = parts[2]
+  return ruleId !== undefined && moduleSignalPolicy.ruleIdPattern.test(ruleId) ? ruleId : undefined
+}
+
+/**
  * 运行行上的模块与触发键里的模块段分叉时的内部错误串。
  *
  * 不进读者可见的错误码表：这不是一次可以重试的失败，而是「同一件事写了两份互相矛盾的归属」。

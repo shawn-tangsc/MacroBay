@@ -3,6 +3,7 @@ import type { AnalysisRun, EventGroup, EventGroupType } from '../../../contracts
 import { queuedSignalEvidence, type SignalWithWindow } from '../../../contracts/moduleSignalEvidence'
 import { signalTriggerKey, type ModuleSignal, type SignalWindow } from '../../../contracts/moduleSignal'
 import { eventGroupPolicy } from '../analysis/eventGroupService'
+import { phaseForSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { isSignalLedgerError, signalLedgerErrorCodes } from '../../../contracts/signalLedgerErrors'
 import { signalTriggerRetryPolicy, type MarketAnalysisRepository } from '../store/marketAnalysisRepository'
 import { FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB } from './marketAnalysisJobIds'
@@ -195,7 +196,9 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         handlerId: FREEZE_MARKET_ANALYSIS_SNAPSHOT_JOB,
         title: 'Freeze signal analysis snapshot',
         trigger: { kind: 'manual' },
-        // `analysisPhase: 'correction'`：信号是对已有判断的修正，不是首篇。
+        // 相位跟着规则名走（`phaseForSignalTriggerKey`）：日历发布的首份是 `initial`、复盘是
+        // `review`，其余信号仍是对已有判断的修正。写死 `correction` 会让时间轴的 review 分支
+        // 永远不命中（2026-12-02 库里 15 条日历 run 全是 correction）。
         payload: {
           analysisKind: 'market',
           // 徽记来源：这一批信号属于哪个模块。冻结作业把它原样带到运行行上，不在这里另算一次。
@@ -203,7 +206,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
           ...(request.eventKey === undefined ? {} : { triggeredEventKey: request.eventKey }),
           eventGroupId: group.id,
           triggerKey,
-          analysisPhase: 'correction',
+          analysisPhase: phaseForSignalTriggerKey(triggerKey),
           asOf: primary.signal.observedAt,
           attemptLedgerId
         }

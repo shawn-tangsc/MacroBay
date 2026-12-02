@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
-  isSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
+  isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
 } from './analysisTriggerSourcePolicy'
 
 it('maps every caller to the trigger key that says who asked', () => {
@@ -79,6 +79,19 @@ it('spends the event line for a signal and leaves the calendar line alone', () =
   // The item line's keys no longer exist: an unregistered key keeps the strict default.
   expect(analysisRunLineOf('macro.actual.first-confirmed')).toBe('calendar')
   expect(analysisRunLineOf('future.unknown.key')).toBe('calendar')
+})
+
+it('derives the run phase from the signal rule instead of calling every signal a correction', () => {
+  /* 2026-12-02：库里 15 条日历 run 的 `analysis_phase` 全是 `correction`，于是时间轴那条
+     「复盘」分支从来没命中过，读者只看到原因码。首份与复盘是两个规则，相位必须跟着分开。 */
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.release-initial')).toBe('initial')
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.release-review')).toBe('review')
+  // 其余信号仍是对已有判断的修正：这条口径没变，不能因为日历发布改了就把别的规则也改成首份。
+  expect(phaseForSignalTriggerKey('signal.macro-calendar.move')).toBe('correction')
+  expect(phaseForSignalTriggerKey('signal.open-interest.oi-liquidation-proxy')).toBe('correction')
+  // 不是信号键、或键形不成规则：走同一条兜底，不抛错（调用点已经在别处挡过形状）。
+  expect(phaseForSignalTriggerKey('calendar.refresh')).toBe('correction')
+  expect(phaseForSignalTriggerKey('signal.macro-calendar')).toBe('correction')
 })
 
 it('keeps the policy free of anonymous values', () => {
