@@ -60,26 +60,74 @@ export async function readNewsSentimentAutoAnalysis(
  */
 let wiredTrigger: ((record: NewsSentimentRecord) => Promise<void>) | undefined
 
-export function setNewsSentimentAnalysisTrigger(trigger: (record: NewsSentimentRecord) => Promise<void>): void {
-  wiredTrigger = trigger
+/**
+ * 空窗期的待冲队列（2026-12-02 事故的修法）。
+ *
+ * 评分服务在分析运行时**之前**就构造好，所以「判定落库那一刻」可能早于触发器挂上：
+ * 原来那一下走空实现，事件就永远没了——实测两条够格的首次判定排了 0 条运行、日志一条不留。
+ * 改成先入队、挂上即冲：启动竞态、模块实例各一份、两份装配，三种都覆盖。
+ *
+ * 上限 200：宁可丢最旧的并留一条 warn，也不许无界增长（这是内存队列，不是持久队列）。
+ */
+const PENDING_LIMIT = 200
+const pending: { itemId: string; scoredAt: string; record: NewsSentimentRecord }[] = []
+
+function enqueuePending(record: NewsSentimentRecord): void {
+  // 同一条重复入队没有意义：冲的时候它本来也只会被去重掉。
+  const already = pending.some(entry => entry.itemId === record.itemId)
+  if (already) return
+  pending.push({ itemId: record.itemId, scoredAt: record.scoredAt, record })
+  if (pending.length <= PENDING_LIMIT) return
+  const dropped = pending.shift()
+  console.warn(JSON.stringify({
+    marker: 'MI_ANALYSIS_NEWS_EVENT_QUEUE_OVERFLOW', droppedItemId: dropped?.itemId, limit: PENDING_LIMIT
+  }))
 }
 
-/** 清掉口子（只给用例用：同一进程里跑多组装配时避免互相串）。 */
+export function setNewsSentimentAnalysisTrigger(trigger: (record: NewsSentimentRecord) => Promise<void>): Promise<void> {
+  wiredTrigger = trigger
+  // 挂上即冲：空窗期攒下的那几条在这里补上。冲不掉的记一条，不吞。
+  return flushPendingNewsAnalysis()
+}
+
+/** 只给用例与诊断用：读当前待冲条数。 */
+export function pendingNewsAnalysisCount(): number {
+  return pending.length
+}
+
+async function flushPendingNewsAnalysis(): Promise<void> {
+  if (wiredTrigger === undefined) return
+  const batch = pending.splice(0, pending.length)
+  for (const entry of batch) {
+    try {
+      await wiredTrigger(entry.record)
+    } catch (error) {
+      console.warn(JSON.stringify({
+        marker: 'MI_ANALYSIS_NEWS_EVENT_FLUSH_FAILED', itemId: entry.itemId,
+        error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+      }))
+    }
+  }
+}
+
+/** 清掉口子与队列（只给用例用：同一进程里跑多组装配时避免互相串）。 */
 export function resetNewsSentimentAnalysisTrigger(): void {
   wiredTrigger = undefined
+  pending.splice(0, pending.length)
 }
 
 /**
- * 判定落库那一刻调一次。**返回的 Promise 必须被 await**：排不上的原因要当场写成一条
- * 具名诊断，而不是被吞进未处理的 rejection。没有装配就静默返回（扫描还在兜底）。
+ * 判定落库那一刻调一次。
+ *
+ * 挂上了就直接排（并 await，让排不上的原因当场暴露）；没挂上就入队等着——
+ * **入队这一步必须留一条 NOT_WIRED**，否则「空窗兜住了」和「根本没跑」在日志里没有区别。
  */
 export async function triggerNewsSentimentAnalysis(record: NewsSentimentRecord): Promise<void> {
-  // **没挂上必须说话**（2026-12-02 事故）：原来这里静默 return，于是「事件驱动没触发」在日志里
-  // 一点痕迹都没有——两条够格的首次判定排 0 条运行、`MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED` 命中 0，
-  // 只能靠猜。装配没到位、或者评分跑在没被挂过的上下文里（模块级变量各一份）都会落到这一支。
   if (wiredTrigger === undefined) {
+    enqueuePending(record)
     console.warn(JSON.stringify({
-      marker: 'MI_ANALYSIS_NEWS_EVENT_NOT_WIRED', itemId: record.itemId, scoredAt: record.scoredAt
+      marker: 'MI_ANALYSIS_NEWS_EVENT_NOT_WIRED', itemId: record.itemId, scoredAt: record.scoredAt,
+      queued: pending.length
     }))
     return
   }

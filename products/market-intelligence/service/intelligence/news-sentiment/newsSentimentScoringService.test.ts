@@ -814,8 +814,10 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
     // 用户原话：「不该 15 分钟一次扫描啊，应该有一条高重要性的就分析一次」。
     // 这条用例只调 scoreItems：扫描一次都没跑，触发照样发生。
     const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    // 模块级队列在用例之间是共享的：先清干净，否则上一条用例攒下的待冲条目会在挂上时一起冲出来。
+    resetNewsSentimentAnalysisTrigger()
     const trigger = vi.fn(async () => {})
-    setNewsSentimentAnalysisTrigger(trigger)
+    await setNewsSentimentAnalysisTrigger(trigger)
     try {
       await service.scoreItems({})
       expect(trigger).toHaveBeenCalledTimes(1)
@@ -828,8 +830,9 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
   it('does not fire again when the same story is re-judged', async () => {
     // 重新打分不是新事件：同一条新闻不该被再排一次（去重之外的第二道）。
     const { service } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
+    resetNewsSentimentAnalysisTrigger()
     const trigger = vi.fn(async () => {})
-    setNewsSentimentAnalysisTrigger(trigger)
+    await setNewsSentimentAnalysisTrigger(trigger)
     try {
       await service.scoreItems({})
       await service.scoreItems({})
@@ -842,7 +845,8 @@ describe('event-driven analysis trigger (2026-12-02)', () => {
   it('never lets a failed enqueue turn a good judgment into a failed scoring run', async () => {
     // 排不上要留诊断（MI_ANALYSIS_NEWS_EVENT_ENQUEUE_FAILED），但不许把这一轮评分算失败。
     const { service, store } = await harness({ withModel: false, items: [item({ itemId: 'item-a' })] })
-    setNewsSentimentAnalysisTrigger(async () => { throw new Error('enqueue-boom') })
+    resetNewsSentimentAnalysisTrigger()
+    await setNewsSentimentAnalysisTrigger(async () => { throw new Error('enqueue-boom') })
     try {
       await expect(service.scoreItems({})).resolves.toMatchObject({ processed: 1 })
       expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.itemId).toBe('item-a')

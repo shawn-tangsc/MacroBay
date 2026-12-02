@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository'
-import { createNewsSentimentAutoAnalysisReader } from './newsSentimentAutoAnalysisReader'
+import { createNewsSentimentAutoAnalysisReader, pendingNewsAnalysisCount, resetNewsSentimentAnalysisTrigger, setNewsSentimentAnalysisTrigger, triggerNewsSentimentAnalysis } from './newsSentimentAutoAnalysisReader'
 
 /**
  * 卡片读口只做取数与搬运：判据全在 `resolveNewsSentimentAutoAnalysis` 里（那边已有一份用例）。
@@ -76,5 +76,60 @@ describe('the news card auto-analysis read', () => {
     expect(states.get('story:a')).toEqual({ state: 'not-triggered', reasonCode: 'sentiment-stale' })
     expect(states.get('story:c')).toEqual({ state: 'pending' })
     expect(states.has('story:b')).toBe(false)
+  })
+})
+
+describe('event trigger: queue first, flush when wired (2026-12-02 修法)', () => {
+  const scored = (itemId: string): never => ({
+    itemId, sourceId: 'binance-square-news', publishedAt: '2026-12-02T09:00:00.000Z',
+    scoredAt: '2026-12-02T10:00:00.000Z', polarity: 'bullish', strength: 3, confidence: 80,
+    symbols: [], reasonCode: 'x', engine: 'model', caveats: []
+  }) as never
+
+  it('holds an event raised before wiring, then flushes it when the trigger is wired', async () => {
+    // 空窗期（评估分先跑、触发器还没挂）不是丢事件，是入队等挂上。
+    resetNewsSentimentAnalysisTrigger()
+    await triggerNewsSentimentAnalysis(scored('item-a'))
+    expect(pendingNewsAnalysisCount()).toBe(1)
+    const trigger = vi.fn(async () => {})
+    await setNewsSentimentAnalysisTrigger(trigger)
+    expect(trigger).toHaveBeenCalledTimes(1)
+    expect(pendingNewsAnalysisCount()).toBe(0)
+    resetNewsSentimentAnalysisTrigger()
+  })
+
+  it('calls straight through once wired, without queueing', async () => {
+    resetNewsSentimentAnalysisTrigger()
+    const trigger = vi.fn(async () => {})
+    await setNewsSentimentAnalysisTrigger(trigger)
+    await triggerNewsSentimentAnalysis(scored('item-b'))
+    expect(trigger).toHaveBeenCalledTimes(1)
+    expect(pendingNewsAnalysisCount()).toBe(0)
+    resetNewsSentimentAnalysisTrigger()
+  })
+
+  it('queues the same item once, so a repeated judgment cannot double-flush', async () => {
+    resetNewsSentimentAnalysisTrigger()
+    await triggerNewsSentimentAnalysis(scored('item-c'))
+    await triggerNewsSentimentAnalysis(scored('item-c'))
+    expect(pendingNewsAnalysisCount()).toBe(1)
+    const trigger = vi.fn(async () => {})
+    await setNewsSentimentAnalysisTrigger(trigger)
+    expect(trigger).toHaveBeenCalledTimes(1)
+    resetNewsSentimentAnalysisTrigger()
+  })
+
+  it('drops the oldest instead of growing without bound, and says so', async () => {
+    resetNewsSentimentAnalysisTrigger()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      for (let index = 0; index < 205; index += 1) await triggerNewsSentimentAnalysis(scored(`item-${index}`))
+      // 上限 200：多出来的丢最旧，队列不无界增长。
+      expect(pendingNewsAnalysisCount()).toBe(200)
+      expect(warn.mock.calls.map(call => String(call[0])).join('\n')).toContain('MI_ANALYSIS_NEWS_EVENT_QUEUE_OVERFLOW')
+    } finally {
+      warn.mockRestore()
+      resetNewsSentimentAnalysisTrigger()
+    }
   })
 })
