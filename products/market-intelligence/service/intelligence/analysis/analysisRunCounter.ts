@@ -42,7 +42,15 @@ export type AnalysisRunCounts = Readonly<{
   scheduledRunsToday: number
 }>
 
-export type RunCounterLedgerRow = Readonly<{ id: string; triggerKey: string; reasonCode: string; decision: string; createdAt: string }>
+export type RunCounterLedgerRow = Readonly<{
+  id: string
+  triggerKey: string
+  reasonCode: string
+  decision: string
+  createdAt: string
+  /** 这一行最后一次被允许交付的时刻（收口 B）；旧库缺列或旧行为 null。 */
+  deliveredAt?: string | null
+}>
 
 export type RunCounterRepository = Readonly<{
   listEventGroups?: () => readonly Readonly<{ id: string }>[]
@@ -62,6 +70,11 @@ function isCompensation(row: RunCounterLedgerRow): boolean {
 
 function isDelivered(row: RunCounterLedgerRow): boolean {
   return row.decision === 'queued' && !isCompensation(row)
+}
+
+function deliveredAtOf(row: RunCounterLedgerRow): string {
+  // 兼容路径：旧库没有这一列、旧行是 null 时按 created_at 算，不许让它们凭空消失。
+  return row.deliveredAt ?? row.createdAt
 }
 
 function ledgerOf(repository: RunCounterRepository): readonly RunCounterLedgerRow[] {
@@ -93,9 +106,9 @@ export function countAnalysisRuns(repository: RunCounterRepository, now: string,
   const nowMs = Date.parse(now)
   const day = now.slice(0, 10)
   const rows = ledgerOf(repository).filter(isDelivered)
-    .filter(row => row.createdAt.slice(0, 10) === day)
+    .filter(row => deliveredAtOf(row).slice(0, 10) === day)
     .filter(row => excludedRowId === undefined || row.id !== excludedRowId)
-  const hourRows = rows.filter(row => nowMs - Date.parse(row.createdAt) < 60 * 60 * 1_000)
+  const hourRows = rows.filter(row => nowMs - Date.parse(deliveredAtOf(row)) < 60 * 60 * 1_000)
   // 事件线当天的行只筛一次，总数与按模块分组都从它来：一次 filter、两个读法。
   const eventRows = rows.filter(row => analysisRunLineOf(row.triggerKey) === 'event')
   return {
@@ -128,7 +141,7 @@ export function countModelCallsToday(repository: RunCounterRepository, now: stri
 export function lastAutoRunAt(repository: RunCounterRepository, eventGroupId: string, now: string): string | null {
   const rows = (repository.listTriggerLedger?.(eventGroupId) ?? [])
     .filter(isDelivered)
-    .filter(row => row.createdAt <= now)
+    .filter(row => deliveredAtOf(row) <= now)
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
   return rows[0]?.createdAt ?? null
 }

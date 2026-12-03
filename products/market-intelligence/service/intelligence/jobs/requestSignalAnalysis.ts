@@ -187,7 +187,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
         (signalTriggerRetryPolicy.reasonCodes as readonly string[]).includes(String(claimed.previous?.reasonCode))
       if (!retryable) return { state: 'duplicate', groupId: group.id, attemptLedgerId: claimed.id }
       try {
-        deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence })
+        deps.repository.rewriteSignalTrigger(claimed.id, { decision: 'queued', reasonCode, evidence, deliveredAt: deps.now() })
       } catch (error) {
         // 只吞「守卫拒绝」这一种：另一个调用方已经抢到这次重试（CAS），按重复处理。
         // 其余一律往上抛——最要紧的是 evidence 形状不符，那是我们拼错了，绝不能伪装成

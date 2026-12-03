@@ -143,3 +143,30 @@ describe('冻结失败不占事件线额度（架构师 2026-12-02 §3）', () =
     expect(counts.eventRunsToday).toBe(0)
   })
 })
+
+describe('额度按「交付时刻」划窗（收口 B）', () => {
+  const at = '2026-12-02T06:30:00.000Z'
+  const row = (overrides: Record<string, unknown>) => ({
+    id: 'r-1', triggerKey: 'signal.news-sentiment.strong-story', reasonCode: 'signal-high-triggered',
+    decision: 'queued', createdAt: '2026-12-02T02:00:00.000Z', ...overrides
+  })
+  const repo = (rows: readonly Record<string, unknown>[]) => ({
+    listEventGroups: () => [{ id: 'g-1' }],
+    listTriggerLedger: () => rows.map(row => ({
+      id: String(row.id), triggerKey: String(row.triggerKey), reasonCode: String(row.reasonCode),
+      decision: String(row.decision), createdAt: String(row.createdAt), deliveredAt: row.deliveredAt as string | null | undefined
+    }))
+  })
+
+  it('counts a retried row in the hour it was actually delivered', () => {
+    // 行是 02:00 建的，重试后交付时刻刷成 06:20 → 必须计入当前小时（否则 12 条/小时被绕过）。
+    const counts = countAnalysisRuns(repo([row({ deliveredAt: '2026-12-02T06:20:00.000Z' })]), at)
+    expect(counts.hourRuns).toBe(1)
+    expect(counts.eventRunsThisHour).toBe(1)
+  })
+
+  it('falls back to created_at when the column is absent or null (old rows)', () => {
+    expect(countAnalysisRuns(repo([row({})]), at).hourRuns).toBe(0)
+    expect(countAnalysisRuns(repo([row({ deliveredAt: null })]), at).hourRuns).toBe(0)
+  })
+})

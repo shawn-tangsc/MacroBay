@@ -39,7 +39,7 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 5
+const MARKET_ANALYSIS_SCHEMA_VERSION = 6
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
@@ -307,9 +307,9 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       // `coalesce` on update: the trigger line writes the reading first, then the significance gate
       // may rewrite the same row's decision. That rewrite carries no evidence, and it must not erase
       // the reading the reader is going to be shown.
-      sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do update set
+      sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do update set
         decision = excluded.decision, reason_code = excluded.reason_code, snapshot_hash = excluded.snapshot_hash, analysis_run_id = excluded.analysis_run_id,
-        evidence_json = coalesce(excluded.evidence_json, mi_analysis_trigger_ledger.evidence_json)`).run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, value.decision, value.reasonCode, value.snapshotHash, value.analysisRunId, value.createdAt, evidenceJson)
+        evidence_json = coalesce(excluded.evidence_json, mi_analysis_trigger_ledger.evidence_json)`).run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, value.decision, value.reasonCode, value.snapshotHash, value.analysisRunId, value.createdAt, value.createdAt, evidenceJson)
       // The conflict target keeps the first row's id, so a repeated (group, key, change) attempt
       // must answer with the id that is actually stored — the caller flips that row later.
       const stored = sqlite.database.prepare('select id from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?').get(value.eventGroupId, value.triggerKey, value.changeHash) as Row | undefined
@@ -338,8 +338,8 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       reasonCode: string; evidence: SignalEvidence | null; createdAt: string
     }>): Readonly<{ id: string; created: boolean; previous: Readonly<{ decision: string; reasonCode: string }> | null }> {
       const evidenceJson = signalEvidenceJson('queued', value.evidence)
-      const inserted = sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do nothing`)
-        .run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, 'queued', value.reasonCode, null, null, value.createdAt, evidenceJson)
+      const inserted = sqlite.database.prepare(`insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json) values (?,?,?,?,?,?,?,?,?,?,?,?) on conflict(event_group_id,trigger_key,change_hash) do nothing`)
+        .run(value.id, 1, value.eventGroupId, value.triggerKey, value.changeHash, 'queued', value.reasonCode, null, null, value.createdAt, value.createdAt, evidenceJson)
       if (Number(inserted.changes) === 1) return { id: value.id, created: true, previous: null }
       const row = sqlite.database.prepare('select id,decision,reason_code from mi_analysis_trigger_ledger where event_group_id=? and trigger_key=? and change_hash=?')
         .get(value.eventGroupId, value.triggerKey, value.changeHash) as Row | undefined
@@ -360,7 +360,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
      * win it, and the evidence must be the queued batch shape: a refused row carries the four-key
      * reading, and leaving it there under `queued` would read back as null.
      */
-    rewriteSignalTrigger(rowId: string, value: Readonly<{ decision: 'queued'; reasonCode: string; evidence: SignalEvidence }>): void {
+    rewriteSignalTrigger(rowId: string, value: Readonly<{ decision: 'queued'; reasonCode: string; evidence: SignalEvidence; deliveredAt: string }>): void {
       if (value.decision !== 'queued') throw new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused)
       const evidenceJson = signalEvidenceJson('queued', value.evidence)
       // CAS 也要认**整个**可重试集合：只认一个值时，额度用完／作业失败的行永远抢不到重试
@@ -368,8 +368,8 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       const retryable = signalTriggerRetryPolicy.reasonCodes as readonly string[]
       const placeholders = retryable.map(() => '?').join(', ')
       const rewritten = sqlite.database.prepare(
-        `update mi_analysis_trigger_ledger set decision=?, reason_code=?, evidence_json=? where id=? and decision=? and reason_code in (${placeholders})`
-      ).run('queued', value.reasonCode, evidenceJson, rowId, signalTriggerRetryPolicy.decision, ...retryable)
+        `update mi_analysis_trigger_ledger set decision=?, reason_code=?, evidence_json=?, delivered_at=? where id=? and decision=? and reason_code in (${placeholders})`
+      ).run('queued', value.reasonCode, evidenceJson, value.deliveredAt, rowId, signalTriggerRetryPolicy.decision, ...retryable)
       if (Number(rewritten.changes) !== 1) throw new SignalLedgerError(signalLedgerErrorCodes.rewriteRefused)
     },
     /**

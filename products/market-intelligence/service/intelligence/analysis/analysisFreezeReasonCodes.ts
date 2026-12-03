@@ -66,6 +66,6 @@ export function classifyFreezeFailure(message: string): 'transient' | 'permanent
   if (/news-trigger-evidence-missing|item-missing|excerpt-unsafe|analysis-missing-evidence|verdict-missing/.test(text)) {
     return 'permanent'
   }
-  if (/job-killed|timeout|timed out|unavailable|aborted|stalled|econnreset|etimedout/.test(text)) return 'transient'
+  if (/job-killed|timeout|timed-out|timed out|unavailable|aborted|stalled|econnreset|etimedout/.test(text)) return 'transient'
   return 'permanent'
 }

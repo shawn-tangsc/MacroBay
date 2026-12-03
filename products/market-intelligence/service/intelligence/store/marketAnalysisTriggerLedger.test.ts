@@ -209,13 +209,13 @@ it('records a signal attempt once, and a duplicate leaves every column untouched
 it('does not rewrite a refused row into queued when the same attempt arrives again', () => {
   const repo = repository()
   const rowId = repo.appendTriggerLedger(ledger({
-    triggerKey: signalKey, changeHash: 'hash-signal', decision: 'skipped', reasonCode: 'hour-budget-exhausted'
+    triggerKey: signalKey, changeHash: 'hash-signal', decision: 'skipped', reasonCode: 'signal-low-severity'
   }))
   const again = repo.appendSignalTrigger(attempt())
-  expect(again).toMatchObject({ id: rowId, created: false, previous: { decision: 'skipped', reasonCode: 'hour-budget-exhausted' } })
+  expect(again).toMatchObject({ id: rowId, created: false, previous: { decision: 'skipped', reasonCode: 'signal-low-severity' } })
   // Flipping it back to queued would count a run that never happened: the books and the queue would
   // disagree in the expensive direction.
-  expect(repo.listTriggerLedger(eventGroupId)[0]).toMatchObject({ decision: 'skipped', reasonCode: 'hour-budget-exhausted', evidenceJson: null })
+  expect(repo.listTriggerLedger(eventGroupId)[0]).toMatchObject({ decision: 'skipped', reasonCode: 'signal-low-severity', evidenceJson: null })
 })
 
 it('re-opens only the attempt whose enqueue failed, and only once', () => {
@@ -226,8 +226,9 @@ it('re-opens only the attempt whose enqueue failed, and only once', () => {
   expect(repo.appendSignalTrigger(attempt())).toMatchObject({
     id: rowId, created: false, previous: { decision: 'skipped', reasonCode: 'signal-freeze-unavailable' }
   })
-  repo.rewriteSignalTrigger(rowId, {
-    decision: 'queued', reasonCode: 'signal-high-triggered', evidence: queuedSignalEvidence([withWindow(signal())])
+  repo.rewriteSignalTrigger(rowId, { deliveredAt: '2026-12-02T06:00:00.000Z',
+    decision: 'queued', reasonCode: 'signal-high-triggered',
+    evidence: queuedSignalEvidence([withWindow(signal())])
   })
   const [row] = repo.listTriggerLedger(eventGroupId)
   expect(row).toMatchObject({ decision: 'queued', reasonCode: 'signal-high-triggered' })
@@ -235,22 +236,26 @@ it('re-opens only the attempt whose enqueue failed, and only once', () => {
   // under `queued` is how the retry would read back as null.
   expect(parseSignalEvidence('queued', row!.evidenceJson)).toMatchObject({ signalCount: 1 })
   // The guard is the row's own state, so a second retry cannot re-open it.
-  expect(() => repo.rewriteSignalTrigger(rowId, {
-    decision: 'queued', reasonCode: 'signal-high-triggered', evidence: queuedSignalEvidence([withWindow(signal())])
+  expect(() => repo.rewriteSignalTrigger(rowId, { deliveredAt: '2026-12-02T06:00:00.000Z',
+    decision: 'queued', reasonCode: 'signal-high-triggered',
+    evidence: queuedSignalEvidence([withWindow(signal())])
   })).toThrowError('signal-trigger-rewrite-refused')
 })
 
 it('refuses to re-open a row that is not the failed-enqueue case', () => {
   const repo = repository()
   const queuedRow = repo.appendSignalTrigger(attempt()).id
-  expect(() => repo.rewriteSignalTrigger(queuedRow, {
-    decision: 'queued', reasonCode: 'signal-high-triggered', evidence: queuedSignalEvidence([withWindow(signal())])
+  expect(() => repo.rewriteSignalTrigger(queuedRow, { deliveredAt: '2026-12-02T06:00:00.000Z',
+    decision: 'queued', reasonCode: 'signal-high-triggered',
+    evidence: queuedSignalEvidence([withWindow(signal())])
   })).toThrowError('signal-trigger-rewrite-refused')
   const refusedRow = repo.appendTriggerLedger(ledger({
-    id: 'mi-tl-refused', changeHash: 'hash-refused', decision: 'skipped', reasonCode: 'hour-budget-exhausted'
+    // 永久原因才该被拒：额度用完现在是**可重试**的（2026-12-02 收口 A）。
+    id: 'mi-tl-refused', changeHash: 'hash-refused', decision: 'skipped', reasonCode: 'signal-low-severity'
   }))
-  expect(() => repo.rewriteSignalTrigger(refusedRow, {
-    decision: 'queued', reasonCode: 'signal-high-triggered', evidence: queuedSignalEvidence([withWindow(signal())])
+  expect(() => repo.rewriteSignalTrigger(refusedRow, { deliveredAt: '2026-12-02T06:00:00.000Z',
+    decision: 'queued', reasonCode: 'signal-high-triggered',
+    evidence: queuedSignalEvidence([withWindow(signal())])
   })).toThrowError('signal-trigger-rewrite-refused')
 })
 
@@ -261,7 +266,7 @@ it('refuses to put a refused reading back under a queued decision', () => {
   }))
   // Four keys under `queued` reads back as null through the decision-first parser, so the write itself
   // must reject it rather than store a shape no reader can use.
-  expect(() => repo.rewriteSignalTrigger(rowId, {
+  expect(() => repo.rewriteSignalTrigger(rowId, { deliveredAt: '2026-12-02T06:00:00.000Z',
     decision: 'queued', reasonCode: 'signal-high-triggered', evidence: skippedSignalEvidence(withWindow(signal()))
   })).toThrowError('signal-evidence-shape-mismatch')
   expect(repo.listTriggerLedger(eventGroupId)[0]).toMatchObject({ decision: 'skipped' })
@@ -296,7 +301,7 @@ it('gives each retry refusal its own code, so a bug cannot look like a duplicate
   const queuedRow = repo.appendSignalTrigger(attempt()).id
   let refused: unknown
   try {
-    repo.rewriteSignalTrigger(queuedRow, {
+    repo.rewriteSignalTrigger(queuedRow, { deliveredAt: '2026-12-02T06:00:00.000Z',
       decision: 'queued', reasonCode: 'signal-high-triggered', evidence: queuedSignalEvidence([withWindow(signal())])
     })
   } catch (error) {

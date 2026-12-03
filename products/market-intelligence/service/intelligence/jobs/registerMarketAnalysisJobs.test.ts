@@ -69,7 +69,7 @@ describe('registerMarketAnalysisJobs', () => {
       attemptLedgerId: 'mi-ledger-1'
     }, context)).rejects.toThrow('analysis-invalid-job-payload')
     expect(abandonSignalAttempt).toHaveBeenCalledWith({
-      attemptLedgerId: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed', detail: 'analysis-invalid-job-payload'
+      attemptLedgerId: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed-permanent', detail: 'analysis-invalid-job-payload'
     })
   })
 
@@ -110,7 +110,7 @@ describe('registerMarketAnalysisJobs', () => {
       // 账本行跟着收尾：这次「排上了、没跑成」，不许继续显示「已排队」。
       expect(abandonSignalAttempt).toHaveBeenCalledWith({
         attemptLedgerId: 'mi-ledger-1',
-        reasonCode: 'signal-freeze-job-failed',
+        reasonCode: 'signal-freeze-job-failed-transient',
         detail: marketAnalysisJobPolicy.freezeTimeoutReasonCode
       })
       // 阶段日志：起点一条、失败一条，失败那条能回答「卡在哪一步」。
