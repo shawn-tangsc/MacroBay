@@ -309,3 +309,23 @@ describe('title badge: three-way alignment with the renderer and the copy table'
     }
   })
 })
+
+describe('两个生肖不许同名（2026-12-03 用户报「两个都是资金面」）', () => {
+  it('gives ETF flows and capital different names, in both languages', () => {
+    // 卯兔=市场资金流、未羊=资金面：徽记按 moduleId 分，名字若同档就看着像同一个来源。
+    const zh = analysisConclusionPushPolicy.renderedCopy['zh-CN'].titleByCategory
+    const en = analysisConclusionPushPolicy.renderedCopy['en-US'].titleByCategory
+    expect(zh.marketFlows).toBe('市场资金流')
+    expect(zh.funds).toBe('资金面')
+    expect(zh.marketFlows).not.toBe(zh.funds)
+    expect(en.marketFlows).not.toBe(en.funds)
+  })
+
+  it('keeps every module category name unique, so no two modules read as one source', () => {
+    // 顺带自查：同一张表里任意两档显示名都不许相同。
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      const names = Object.values(analysisConclusionPushPolicy.renderedCopy[language].titleByCategory)
+      expect(new Set(names).size, language).toBe(names.length)
+    }
+  })
+})

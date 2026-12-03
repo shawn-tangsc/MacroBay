@@ -19,6 +19,8 @@ export type TriggerOriginCategory =
   | 'treasuryYield'
   | 'fearGreed'
   | 'funds'
+  /** 市场资金流（ETF）。与「资金面」分开：两条不同的线，名字不许撞（用户 2026-12-03）。 */
+  | 'marketFlows'
   | 'perpetualPosition'
   | 'ratePath'
   | 'macroRelease'
@@ -69,7 +71,9 @@ const SIGNAL_KEY = /^signal\.[a-z0-9]+(?:-[a-z0-9]+)*\.[a-z0-9]+(?:-[a-z0-9]+)*$
  */
 const MODULE_CATEGORY = Object.freeze({
   'open-interest': 'perpetualPosition',
-  'etf-flows': 'funds',
+  // ETF 是「市场资金流」，资金面（稳定币）是另一条线：两者的显示名曾经都是「资金面」，
+  // 徽记却是卯兔/未羊两枚，读者以为两个生肖干同一件事（2026-12-03 用户报）。
+  'etf-flows': 'marketFlows',
   'macro-calendar': 'macroRelease',
   'news-sentiment': 'keySentiment',
   'ust-rates': 'treasuryYield',

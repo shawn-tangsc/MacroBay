@@ -43,8 +43,8 @@ describe('triggerOriginOf', () => {
 
   it('classifies a module signal by the module id the run carries, never by the rule name', () => {
     // 规则名是模块自己的词：同一模块下换一条规则，分类不许跟着变。
-    expect(signal('signal.etf-flows.outflow-3d', 'etf-flows')).toMatchObject({ category: 'funds' })
-    expect(signal('signal.etf-flows.another-rule', 'etf-flows')).toMatchObject({ category: 'funds' })
+    expect(signal('signal.etf-flows.outflow-3d', 'etf-flows')).toMatchObject({ category: 'marketFlows' })
+    expect(signal('signal.etf-flows.another-rule', 'etf-flows')).toMatchObject({ category: 'marketFlows' })
     expect(signal('signal.open-interest.price-drop', 'open-interest')).toMatchObject({ category: 'perpetualPosition' })
     expect(signal('signal.funding-rate.sign-flip', 'funding-rate')).toMatchObject({ category: 'perpetualPosition' })
     expect(signal('signal.macro-calendar.surprise-high', 'macro-calendar')).toMatchObject({ category: 'macroRelease' })
@@ -95,9 +95,21 @@ describe('triggerOriginOf', () => {
       expect(signal(`signal.${moduleId}.some-rule`, moduleId)).not.toMatchObject({ category: 'unknown' })
     }
     // 九模块落在七档：`funding-rate` 与 `open-interest` 同属「永续持仓」，
-    // `capital` 与 `etf-flows` 同属「资金面」——分类相同不代表可以借 moduleId，账本分组仍按 id 走。
+    // `capital` 与 `etf-flows` **不再同档**（2026-12-03：两条线名字必须能分开），但账本分组仍按 moduleId 走。
     const categories = new Set<TriggerOriginCategory>(moduleSignalPolicy.modules.map(moduleId => signal(`signal.${moduleId}.r`, moduleId)!.category))
-    expect(categories.size).toBe(7)
+    // 九模块落在八档：`funding-rate` 与 `open-interest` 同属「永续持仓」，其余各一档。
+    expect(categories.size).toBe(8)
     expect(categories.has('unknown')).toBe(false)
+  })
+})
+
+describe('两条线不许同名（2026-12-03 用户报两个生肖都叫「资金面」）', () => {
+  it('routes etf-flows and capital to different categories', () => {
+    // 徽记按 moduleId 分（卯兔/未羊），名字按分类取：两档同分类就都叫「资金面」。
+    const etf = triggerOriginOf({ triggerKey: 'signal.etf-flows.etf-flow-anomaly', moduleId: 'etf-flows' })
+    const capital = triggerOriginOf({ triggerKey: 'signal.capital.stablecoin-shrink', moduleId: 'capital' })
+    expect(etf?.category).toBe('marketFlows')
+    expect(capital?.category).toBe('funds')
+    expect(etf?.category).not.toBe(capital?.category)
   })
 })
