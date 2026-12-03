@@ -122,7 +122,7 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     assertSignalRequest(request)
     if (!await deps.isEnabled()) return { state: 'disabled' }
     const primary = primarySignal(request.signals)
-    const group = findOrCreateGroup(primary, request.groupType)
+    const group = findOrCreateGroup(primary, request.groupType, request.eventKey)
     const triggerKey = requestTriggerKey(primary.signal)
     // 单飞必须在「抢行」之前：先抢到行再被判在飞退出，那一行会永远算作已花额度却没入队。
     // 信号每次采样都会重算一次，没有这道，同一个桶会进两次。
@@ -237,8 +237,8 @@ export function createSignalAnalysisRequest(deps: Readonly<{
     }
   }
 
-  function findOrCreateGroup(primary: SignalWithWindow, groupType: EventGroupType): EventGroup {
-    const mergeKey = signalGroupMergeKey(primary.signal.moduleId, primary.signal.observedAt, primary.signal.dedupeKey)
+  function findOrCreateGroup(primary: SignalWithWindow, groupType: EventGroupType, releaseKey?: string): EventGroup {
+    const mergeKey = signalGroupMergeKey(primary.signal.moduleId, primary.signal.observedAt, primary.signal.dedupeKey, releaseKey)
     const existing = deps.repository.findEventGroupByMergeKey(mergeKey)
     if (existing) return existing
     // 信号不是条目：`eventRefs` 留空比塞一个假 itemId 诚实。组只当锚：其余模块的 `mergeKey`
@@ -280,10 +280,17 @@ export function createSignalAnalysisRequest(deps: Readonly<{
  * 去重键时，宁可落回今天的旧行为（按日合组），也不据一个编出来的键建组。取到的是别的形状的
  * 去重键（不是 `story:`）同样退回，理由相同：那个键不代表「哪一条新闻」。
  */
-export function signalGroupMergeKey(moduleId: string, observedAt: string, storyKey?: string): string {
+export function signalGroupMergeKey(moduleId: string, observedAt: string, storyKey?: string, releaseKey?: string): string {
   const story = typeof storyKey === 'string' && storyKey.startsWith('story:') ? storyKey : undefined
   if (moduleId === 'news-sentiment' && story !== undefined) {
     return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, story].join('|')
+  }
+  // **日历发布同样一条发布一个组**（2026-12-03 用户报「21:30 那场没有解读」）：
+  // 按天折叠时所有宏观发布共用 11-29 那个组，组里早有结论 → 新发布被判 `analysis-already-available`
+  // → 没有解读。锚换成这场发布自己的键（`eventKey`），首份与复盘自然同组、换一场就是新组。
+  const release = typeof releaseKey === 'string' && releaseKey.trim().length > 0 ? releaseKey.trim() : undefined
+  if (moduleId === 'macro-calendar' && release !== undefined) {
+    return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, release].join('|')
   }
   return [signalAnalysisPolicy.mergeKeyPrefix, moduleId, observedAt.slice(0, 10)].join('|')
 }

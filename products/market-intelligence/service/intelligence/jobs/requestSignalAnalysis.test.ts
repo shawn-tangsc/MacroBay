@@ -663,3 +663,19 @@ it('freezes with the enqueue time, not the news publish time, so a late verdict 
   expect(payload.asOf).not.toBe(publishedAt)
   expect(new Date(String(payload.asOf)).getTime()).toBeGreaterThan(new Date(publishedAt).getTime())
 })
+
+describe('日历发布一条发布一个组（2026-12-03 事故）', () => {
+  it('anchors the group on the release, so two releases never share the daily group', () => {
+    const first = signalGroupMergeKey('macro-calendar', asOf, undefined, 'US.DOL.2026-12-03')
+    const second = signalGroupMergeKey('macro-calendar', asOf, undefined, 'US.CPI.2026-12-03')
+    expect(first).toBe('signal|macro-calendar|US.DOL.2026-12-03')
+    expect(first).not.toBe(second)
+    // 首份与复盘是同一场发布 → 同一个组（换的是相位，不是组）。
+    expect(signalGroupMergeKey('macro-calendar', asOf, undefined, 'US.DOL.2026-12-03')).toBe(first)
+  })
+
+  it('keeps the daily anchor when the release key is absent', () => {
+    // 退路：没有发布身份就退回按日，不许编一个键去建组。
+    expect(signalGroupMergeKey('macro-calendar', asOf)).toBe(`signal|macro-calendar|${asOf.slice(0, 10)}`)
+  })
+})
