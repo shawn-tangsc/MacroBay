@@ -12,7 +12,7 @@ import {
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { analysisModelResolutionPolicy, mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
-import { newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs } from './analysisNewsIdentityRule'
+import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
@@ -392,7 +392,14 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         )
       }
       : validated.ok ? validated.value : undefined
-    const newsProblem = newsView === undefined ? undefined : newsIdentityRejectionOf(newsRule, newsView)
+    // **判据必须读校验侧拼进去的那一行**（2026-12-03 生产实证）：`newsValidation` 用
+    // `context.proseLanguage` 拼身份行，而这里早先另用 `proseLanguage ?? 'zh-CN'` 又算了一遍；
+    // 两个语言档给出的是两句不同的话，于是「已经拼上」的正文被判「缺前缀」——今天 5 条全挂在这。
+    // 现在只认 `validated.identityLine`（校验那条链自己拼进去的那一句）。
+    const newsProblem = newsView === undefined ? undefined : newsIdentityRejectionOf(
+      identityRuleForCheck(newsRule, validated.ok ? validated.identityLine : undefined),
+      newsView
+    )
     if (newsProblem !== undefined) return fail(runRecord.id, 'failed', newsProblem.code, newsProblem.detail)
 
     if (!validated.ok) {

@@ -136,3 +136,18 @@ export function withIdentityInParagraphs<T extends { summary?: string }>(
   if (paragraphs === undefined || identityLine === undefined) return paragraphs
   return { ...paragraphs, summary: withNewsIdentityLine(paragraphs.summary ?? '', identityLine) }
 }
+
+/**
+ * 判「正文有没有以身份行开头」时该用哪一行：**校验侧拼进去的那一行**优先。
+ *
+ * 2026-12-03 生产实证：`newsValidation` 用 `context.proseLanguage` 拼身份行，编排器早先另用
+ * `proseLanguage ?? 'zh-CN'` 又算了一遍——两个语言档是两句不同的话，于是「已经拼上」的正文被判
+ * 缺前缀，五条全挂。这一处只回答「用哪一行」，判据本身仍是 `checkNewsIdentity`。
+ */
+export function identityRuleForCheck<T extends { identityLine: string; evidenceRefId?: string }>(
+  rule: T | undefined, validatedIdentityLine: string | undefined
+): (Omit<T, 'identityLine'> & { identityLine: string }) | undefined {
+  if (validatedIdentityLine === undefined) return rule === undefined ? undefined : rule
+  if (rule === undefined) return { identityLine: validatedIdentityLine } as Omit<T, 'identityLine'> & { identityLine: string }
+  return { ...rule, identityLine: validatedIdentityLine }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, identityRuleForCheck, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
 
 /**
@@ -113,5 +113,26 @@ describe('prompt length budget', () => {
     const shaped = withIdentityInParagraphs({ summary: '第二段：这条新闻讲了什么。', other: 1 }, 'IDENTITY LINE')
     expect(shaped?.summary).toBe('IDENTITY LINE\n\n第二段：这条新闻讲了什么。')
     expect(shaped?.other).toBe(1)
+  })
+
+  it('checks the prefix against the line the validator actually prepended', () => {
+    // 2026-12-03 生产实证：校验侧用 proseLanguage 拼身份行，编排器另用 zh-CN 又算一遍；
+    // 两句话不同 → 已经拼上的正文被判「缺前缀」。判据必须读 `validated.identityLine`。
+    const validatedLine = '12-02 07:41 received Binance Square: rates stayed high'
+    const summary = `${validatedLine} 这条新闻讲了什么：…`
+    // 用校验侧那行：通过
+    expect(checkNewsIdentity({ summary, identityLine: validatedLine, citedEvidenceRefIds: [] })).toBeUndefined()
+    // 用另一语言档那句：被拒（正是线上发生的事）
+    expect(checkNewsIdentity({ summary, identityLine: '12-02 07:41 收到 Binance Square：利率仍高', citedEvidenceRefIds: [] }))
+      .toBe('analysis-news-identity-missing')
+  })
+
+  it('uses the validated identity line for the check, never a second calculation', () => {
+    const rule = { identityLine: '另一语言档的身份行', evidenceRefId: 'ev-1' }
+    expect(identityRuleForCheck(rule, '校验侧拼进去的那行')).toEqual({
+      identityLine: '校验侧拼进去的那行', evidenceRefId: 'ev-1'
+    })
+    // 没有校验侧那一行时退回原规则（老路径/市场线）。
+    expect(identityRuleForCheck(rule, undefined)).toEqual(rule)
   })
 })
