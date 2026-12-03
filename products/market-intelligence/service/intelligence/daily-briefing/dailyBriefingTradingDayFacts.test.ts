@@ -78,6 +78,19 @@ describe('交易日窗口的读数属于哪一天', () => {
     expect(tradingDayDateHints(withCalendar)).toEqual({ 'data:etf-btc': { token: '11-25', lastSession: true } })
   })
 
+  it('同一天的几种正常写法都算说清了（12-03 那次就是只认 `12-01` 死的）', () => {
+    const facts = staleTradingDayFacts(doc([etfRow('2026-12-01T00:00:00.000Z')], '2026-12-03T00:30:00.000Z', {
+      dayType: 'closed', readingsDate: '2026-12-02'
+    }))
+    const number = 'ETF 净流出 -3.89 亿美元'
+    for (const spelled of ['12-01 那一场', '12 月 1 日', '12月1日', '12/1', '2026-12-01 收盘']) {
+      expect(missingTradingDayDate('watch', `${spelled} ${number}`, facts), spelled).toBeUndefined()
+    }
+    // 没写的照样拒；写了别的日期也不行。
+    expect(missingTradingDayDate('watch', number, facts)).toContain('12-01')
+    expect(missingTradingDayDate('watch', `11-27 ${number}`, facts)).toContain('12-01')
+  })
+
   it('引用了数字却没写那天 → 点名那条事实与那一天；写了就放行', () => {
     const facts = staleTradingDayFacts(doc([etfRow('2026-11-27T00:00:00.000Z')]))
     const missing = missingTradingDayDate('summary', '比特币现货 ETF 净流出 -3.89 亿美元，卖压主导。', facts)

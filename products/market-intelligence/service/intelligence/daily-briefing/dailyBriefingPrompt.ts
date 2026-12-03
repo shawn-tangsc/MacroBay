@@ -37,7 +37,7 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: '低于预期',
         watchImplication: '对利率、美元与 BTC/ETH 意味着什么',
         flow: '-6.43 亿美元',
-        priorSession: '上一交易日（11-27）',
+        priorSession: '上一交易日（{date}）',
         reversal: '盘中一度转多，但 ETF 流出 -6.43 亿美元，判断回到偏空'
       }
     : {
@@ -51,9 +51,23 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         lower: 'lower than expected',
         watchImplication: 'what follows for rates, dollar and BTC/ETH',
         flow: '-$643.2M',
-        priorSession: 'previous session (Nov 27)',
+        priorSession: 'previous session ({date})',
         reversal: 'it briefly turned bid, but the ETF outflow of -$643.2M took the bounce back to bearish'
       }
+  /**
+   * 示例里的 `{date}` 用**本期自己的那个交易日**：示例是会被照抄的句子。写死 11-27 时，12-03 那期
+   * 模型照着示例写「上一交易日（11-27）」，而校验要的是 12-01 → 四轮重写都没收敛，整版失败两次
+   * （用户 2026-12-03 真机）。没有需要交代日期的事实就退回一个中性占位，任谁也不照抄一个错日期。
+   */
+  const sessionToken = rowFacts.find((fact) => fact.sessionDate !== null)?.sessionDate
+  const withSession = (template: string): string => template.replace('{date}', sessionToken ?? 'MM-DD')
+  const examples = {
+    ...example,
+    priorSession: withSession(example.priorSession),
+    /* 第二句里的同一个示例词也要一致：两处给不同日期，模型就会挑一个抄。 */
+  }
+  const exampleText = examples
+
   /**
    * 可引用集合（Chief 2026-11-06 批）：模型能看见候选（选择阶段的列表），但**只有落进这一版的
    * 事实才允许被 `items` / `evidenceRefs` 引用**。以前两者混在一起，模型照着候选 id 写，校验回了
@@ -232,9 +246,9 @@ export function buildDailyBriefingPrompt(input: Readonly<{
         '- Each point appears exactly once on the page: summary carries the mechanism, outlook the next-1-3-day base case, watch the catalysts, whatWouldChange the single overturn threshold. Repeating one of those sentences inside summary (or a falsifier inside whatWouldChange) is rejected as duplicate content.',
         '- Price targets, buy/sell advice and invented probabilities are rejected: no 目标价/目标位/上看/下看/止损/止盈, no price target/target price/stop loss/take profit, no 建议买入/卖出/加仓/减仓, no "70% 概率". Directional predictions and conditionals ("若 ... 则 ..." / "if ... then ...") are required instead.',
         `- Numbers: quote the FACTS \`display\` field exactly. Percentages keep two decimals; Chinese USD uses 亿/万美元; English USD uses $B/$M; never write a raw 9-digit amount, a percentage with more than two decimals, or mix billion/million with 亿. Example: ETF net flow ${example.flow}; BTC 24h -0.83%.`,
-        `- Trading-day readings: a data fact whose \`sessionDate\` is not null is that session's reading, never this issue's day. Wherever you quote its number, name the same date in the same field. Use ${example.priorSession} only when \`previousSession\` is true; when it is false name the date alone (11-25 收盘 / the 11-25 close) and never 上一交易日 or yesterday. On a weekend or a market holiday it is never 今日/当日/today. A fact whose \`sessionDate\` is null is this issue's own reading; do not add a date to it.`,
+        `- Trading-day readings: a data fact whose \`sessionDate\` is not null is that session's reading, never this issue's day. Wherever you quote its number, name the same date in the same field. Use ${exampleText.priorSession} only when \`previousSession\` is true; when it is false name the date alone (11-25 收盘 / the 11-25 close) and never 上一交易日 or yesterday. On a weekend or a market holiday it is never 今日/当日/today. A fact whose \`sessionDate\` is null is this issue's own reading; do not add a date to it.`,
         `- The curve is read off two tenors only: ${briefYieldTerms.join(' / ')}. Never name 3M, 5Y or 30Y: the path shift and the 10Y−2Y spread need exactly these two, and a tenor in the middle makes "which segment moved this time" unanswerable.`,
-        `- Never state a streak you counted yourself, anywhere in the prose: "连续第八个交易日", "连跌三天", "eighth straight session", "consecutive 3 days". No FACTS field carries that count, and a spelled-out count sits outside the numeric whitelist, so it reads as verified when nothing verifies it. Name the session and the amounts instead — for example ${example.priorSession}, ${example.flow}. A streak may come back only when the data layer carries it as a field.`,
+        `- Never state a streak you counted yourself, anywhere in the prose: "连续第八个交易日", "连跌三天", "eighth straight session", "consecutive 3 days". No FACTS field carries that count, and a spelled-out count sits outside the numeric whitelist, so it reads as verified when nothing verifies it. Name the session and the amounts instead — for example ${exampleText.priorSession}, ${example.flow}. A streak may come back only when the data layer carries it as a field.`,
         `- If today’s facts changed the read, write the market action that changed it: "${example.reversal}". Name the move and the flow or number that reversed it. Never write "the view flipped during the window", "most calls", or a clock time.`,
         '- confirmed/refuted describe market outcomes, not an analyst scorecard: each entry names the earlier read and the fact plus number that confirmed or contradicted it. They are rendered as one short "basis held / basis was overturned" line, so keep each entry to a clause, not a paragraph, and leave them empty when the earlier read is not worth mentioning; never pad them with a chronology of views. coreTension is the live contradiction a trader must price now, not a summary of the lede. whatWouldChange is the single clearest observable threshold with a display number, and it must not repeat a counterEvidence entry.',
         '- BANNED in conclusionSynthesis (the validator rejects them): 窗口/窗口内, 多数判断, 冻结数据, 前提被削弱, AI, 模型, 结论, 时间线; English window, most calls, frozen data, premise weakened, AI, model, conclusion, timeline. Also banned: clock times such as 23:09 unless they are a scheduled market event named in the same sentence (for example "20:30 CPI"), and bare 分化/承压/风险偏好/流动性 or divergence/under pressure/risk appetite/liquidity with no concrete object or number in the same sentence. Do not stack jargon.',

@@ -365,6 +365,39 @@ function promptText(locale: 'zh-CN' | 'en-US' = 'zh-CN'): string {
     .join('\n')
 }
 
+describe('提示词里的日期示例必须用本期自己的交易日（2026-12-03 两期全灭的根因）', () => {
+  /** 这一期有一个「不是本期那天」的交易日事实：ETF 是 12-01 那一场，本期截止是 12-03。 */
+  const documentWithStaleSession = (): DailyBriefingDocument => {
+    const base = document()
+    return {
+      ...base,
+      edition: { ...base.edition, date: '2026-12-03', windowEnd: '2026-12-03T00:30:00.000Z' },
+      data: {
+        ...base.data,
+        funds: base.data.funds.map((row) => (row.id === 'etf-btc'
+          ? { ...row, observedAt: '2026-12-01T00:00:00.000Z' }
+          : row))
+      }
+    }
+  }
+
+  it('示例日期跟着事实走，不再是写死的 11-27', () => {
+    // 示例是**会被照抄的句子**：写死 11-27 时，模型照着写「上一交易日（11-27）」，
+    // 而校验要的是本期那一场（12-01）→ 四轮重写都没收敛，整版失败两次。
+    const text = buildDailyBriefingPrompt({ document: documentWithStaleSession(), locale: 'zh-CN', priorConclusions: [prior()] })
+      .map((message) => message.content).join('\n')
+    expect(text).toContain('上一交易日（12-01）')
+    expect(text).not.toContain('上一交易日（11-27）')
+  })
+
+  it('英文期的示例同样跟着事实走', () => {
+    const text = buildDailyBriefingPrompt({ document: documentWithStaleSession(), locale: 'en-US', priorConclusions: [prior()] })
+      .map((message) => message.content).join('\n')
+    expect(text).toContain('previous session (12-01)')
+    expect(text).not.toContain('previous session (Nov 27)')
+  })
+})
+
 describe('期限闭集：只有 2Y 与 10Y（用户 2026-11-30）', () => {
   it('多一条即红：闭集就是这两条，5Y 这类夹在中间的期限不许进来', () => {
     expect([...briefYieldTerms]).toEqual(['2Y', '10Y'])
