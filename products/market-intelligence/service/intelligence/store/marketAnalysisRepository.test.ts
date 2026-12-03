@@ -1,4 +1,6 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
@@ -12,6 +14,7 @@ import type {
 } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisSnapshotHash } from '../analysis/analysisHash'
 import { createMarketAnalysisRepository } from './marketAnalysisRepository'
+import { createMarketAnalysisSqlite } from './marketAnalysisSqlite'
 import { countAnalysisRuns } from '../analysis/analysisRunCounter'
 
 const asOf = '2026-09-25T08:30:00.000Z'
@@ -633,5 +636,26 @@ describe('story-keyed groups never collapse into the daily group', () => {
     expect(repository.findEventGroupByMergeKey('signal|news-sentiment|story:2026-12-02:item-binance-square-news:2')).toBeUndefined()
     // 日期键的「跨天同组」行为不变：换一天仍是同一个组（其余八个模块靠它）。
     expect(repository.findEventGroupByMergeKey('signal|news-sentiment|2026-12-03')?.id).toBe(daily.id)
+  })
+})
+
+describe('v5 旧行回归（阻断 5）', () => {
+  it('migrates a v5 database without delivered_at and still reads its old rows', () => {
+    const filePath = join(tmpdir(), `mi-v5-${randomUUID()}.sqlite`)
+    // 先用本版建库（拿到完整表结构），再把 0.5.0 新加的那一列删掉 —— 这就是一个 v5 库。
+    const fresh = createMarketAnalysisRepository({ filePath })
+    fresh.close()
+    const v5 = createMarketAnalysisSqlite(filePath)
+    v5.database.exec('alter table mi_analysis_trigger_ledger drop column delivered_at')
+    v5.database.exec("insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,current_summary_id,superseded_by_group_id,revision,created_at,updated_at) values ('mi-eg-v5',1,'open','sentiment','signal|news-sentiment|2026-12-02','2026-12-02T02:00:00.000Z','2026-12-02T02:00:00.000Z','2026-12-02T04:00:00.000Z','[]',1,0,null,null,1,'2026-12-02T02:00:00.000Z','2026-12-02T02:00:00.000Z')")
+    v5.database.exec("insert into mi_analysis_trigger_ledger (id,schema_version,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json) values ('mi-tl-v5',1,'mi-eg-v5','signal.news-sentiment.strong-story','story:2026-12-02:item-x','queued','signal-high-triggered',null,null,'2026-12-02T02:00:00.000Z',null)")
+    v5.database.close()
+    const repository = createMarketAnalysisRepository({ filePath })
+    repository.migrate()
+    const rows = repository.listTriggerLedger('mi-eg-v5')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ id: 'mi-tl-v5', decision: 'queued', createdAt: '2026-12-02T02:00:00.000Z' })
+    expect(rows[0]!.deliveredAt ?? null).toBeNull()
+    repository.close()
   })
 })

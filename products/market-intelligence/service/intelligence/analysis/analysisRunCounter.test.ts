@@ -170,3 +170,18 @@ describe('额度按「交付时刻」划窗（收口 B）', () => {
     expect(countAnalysisRuns(repo([row({ deliveredAt: null })]), at).hourRuns).toBe(0)
   })
 })
+
+describe('合并窗基线取交付时刻（阻断 4）', () => {
+  it('returns the delivered moment, not the creation moment, for a retried row', () => {
+    const repo = {
+      listEventGroups: () => [{ id: 'g-1' }],
+      listTriggerLedger: () => [{
+        id: 'r-1', triggerKey: 'signal.news-sentiment.strong-story', reasonCode: 'signal-high-triggered',
+        decision: 'queued', createdAt: '2026-12-02T02:00:00.000Z',
+        deliveredAt: '2026-12-02T06:20:00.000Z'
+      }]
+    }
+    // 用创建时刻会得到一个偏早的基线，30 分钟合并窗就会把本该合并的两次拆开。
+    expect(lastAutoRunAt(repo as never, 'g-1', '2026-12-02T06:30:00.000Z')).toBe('2026-12-02T06:20:00.000Z')
+  })
+})

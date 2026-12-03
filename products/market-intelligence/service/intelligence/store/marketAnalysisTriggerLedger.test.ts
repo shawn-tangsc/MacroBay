@@ -317,7 +317,8 @@ it('gives each retry refusal its own code, so a bug cannot look like a duplicate
   let mismatched: unknown
   try {
     repo.rewriteSignalTrigger(retryableRow, {
-      decision: 'queued', reasonCode: 'signal-high-triggered', evidence: skippedSignalEvidence(withWindow(signal()))
+      decision: 'queued', reasonCode: 'signal-high-triggered', deliveredAt: '2026-12-02T06:00:00.000Z',
+      evidence: skippedSignalEvidence(withWindow(signal()))
     })
   } catch (error) {
     mismatched = error

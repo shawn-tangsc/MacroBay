@@ -142,8 +142,10 @@ export function lastAutoRunAt(repository: RunCounterRepository, eventGroupId: st
   const rows = (repository.listTriggerLedger?.(eventGroupId) ?? [])
     .filter(isDelivered)
     .filter(row => deliveredAtOf(row) <= now)
-    .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-  return rows[0]?.createdAt ?? null
+    // 排序与返回都用**交付时刻**（收口 4）：重试后交付时刻晚于创建时刻，用创建时刻排会取到一个
+    // 偏早的基线，30 分钟合并窗按它判断就会把本该合并的两次分析拆成两次。
+    .sort((left, right) => deliveredAtOf(right).localeCompare(deliveredAtOf(left)))
+  return rows[0] === undefined ? null : deliveredAtOf(rows[0])
 }
 
 /** Exposed so the item path can share the same trigger-key vocabulary. */

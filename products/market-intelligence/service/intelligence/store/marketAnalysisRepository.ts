@@ -424,7 +424,10 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
       // Evidence stays serialized here on purpose: the caller has the decision, and the contract's
       // `parseSignalEvidence` is the one place that turns it into a shape. Parsing in this projection
       // would mean guessing the shape from the keys, which is the defect the column is shaped to avoid.
-      return (sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,evidence_json from mi_analysis_trigger_ledger where event_group_id=? order by created_at asc,id asc').all(eventGroupId) as Row[]).map(row => ({ id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at), evidenceJson: row.evidence_json as string | null }))
+      return (sqlite.database.prepare('select id,event_group_id,trigger_key,change_hash,decision,reason_code,snapshot_hash,analysis_run_id,created_at,delivered_at,evidence_json from mi_analysis_trigger_ledger where event_group_id=? order by created_at asc,id asc').all(eventGroupId) as Row[]).map(row => ({ id: String(row.id), eventGroupId: String(row.event_group_id), triggerKey: String(row.trigger_key), changeHash: String(row.change_hash), decision: String(row.decision), reasonCode: String(row.reason_code), snapshotHash: row.snapshot_hash as string | null, analysisRunId: row.analysis_run_id as string | null, createdAt: String(row.created_at),
+        // 交付时刻：三态（列不存在／null＝不知道；有值＝那一刻交付）。额度与合并窗都读它。
+        deliveredAt: row.delivered_at === null || row.delivered_at === undefined ? null : String(row.delivered_at),
+        evidenceJson: row.evidence_json as string | null }))
     },
     inspectStorage() { return { rowCount: Number((sqlite.database.prepare('select count(*) as count from mi_analysis_event_groups').get() as Row).count), databaseBytes: sqlite.filePath === ':memory:' ? 0 : statSync(sqlite.filePath).size } },
     /**

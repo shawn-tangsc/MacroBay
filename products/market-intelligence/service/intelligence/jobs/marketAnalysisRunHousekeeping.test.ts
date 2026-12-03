@@ -59,7 +59,8 @@ describe('the sweep that closes abandoned signal attempts', () => {
 
     expect(rows.get('mi-ledger-1')).toEqual({ decision: 'skipped' })
     // 具名原因：界面要从这里说清「排上了、但没跑成」，不是继续显示「已排队」。
-    expect(skipped).toEqual([{ id: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed' }])
+    // 夹具的 lastError 是载荷非法 → 确定性失败，写永久码（旧混因码不再出现）。
+    expect(skipped).toEqual([{ id: 'mi-ledger-1', reasonCode: 'signal-freeze-job-failed-permanent' }])
   })
 
   it('leaves a queued attempt alone while its job is still working', async () => {
