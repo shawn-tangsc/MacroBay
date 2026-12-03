@@ -21,7 +21,9 @@ export const analysisNewsInterpretationResultText = {
       'not-eligible': { sentence: '这条不在可单独解读的范围内', action: null },
       // 结构性原因：这条新闻**在库里**，只是标题没落库（v5 之前的行）。重试无用，也不许写成
       // 「刷新后再试」——那是把「我们没记下来」说成「你等一下就好」。
-      'news-title-not-recorded': { sentence: '这条新闻的标题没有留在库里（旧数据），没法点名解读它', action: null }
+      'news-title-not-recorded': { sentence: '这条新闻的标题没有留在库里（旧数据），没法点名解读它', action: null },
+      // 找不到 ≠ 不够格：前者这条新闻已经不在了（被清理、或被新的采集替换掉），后者是它本来就不该单独解读。
+      'item-not-found': { sentence: '这条新闻已经不在库里了（可能已被清理），没法解读', action: '刷新' }
     },
     /** 表外的码只落到这一句：读者能做的只有再试一次。 */
     fallback: { sentence: '这次没能开始解读', action: null }
@@ -40,7 +42,8 @@ export const analysisNewsInterpretationResultText = {
       'not-eligible': { sentence: 'This item is not something that can be read on its own', action: null },
       // Structural: the news item exists, but its headline was never stored (rows before v5). Retrying
       // cannot help, and "refresh and try again" would blame the reader for our missing column.
-      'news-title-not-recorded': { sentence: 'This news item has no stored headline (older data), so it cannot be read by name', action: null }
+      'news-title-not-recorded': { sentence: 'This news item has no stored headline (older data), so it cannot be read by name', action: null },
+      'item-not-found': { sentence: 'This news item is no longer in the store (it may have been cleaned up), so it cannot be read', action: 'Refresh' }
     },
     fallback: { sentence: 'The reading could not start this time', action: null }
   }

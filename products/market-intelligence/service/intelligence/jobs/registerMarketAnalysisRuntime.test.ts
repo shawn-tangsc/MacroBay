@@ -858,6 +858,38 @@ describe('手动按条解读：条目只认持久化读口，内存 Map 不是�
     }
   })
 
+  it('库里和内存里都没有这一条：给具名原因，不建组、不排队', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mi-persisted-item-'))
+    // 快照文件存在（所以不会退回内存），但里面没有这条；内存里也没有。
+    await writeFile(join(directory, 'intelligence-pipeline-state.json'), JSON.stringify({
+      items: [], clusters: [], revisions: [], assessments: [],
+      sentimentSignals: [], sentimentAggregates: [], metricEvents: [], impacts: []
+    }), 'utf8')
+    const enqueueDefinition = vi.fn(async (definition: { id: string }) => ({ id: definition.id }))
+    const runtime = registerMarketAnalysisRuntime({
+      jobRuntime: {
+        registerHandler: vi.fn(), enqueueDefinition, listRuns: () => [],
+        waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
+        enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+        enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+      } as never,
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      publicQueryService: { getEvidenceExcerpt: vi.fn(async () => undefined) } as never,
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      settingsService: createRuntimeSettingsService(), dataDir: directory, now: () => asOf
+    })
+    try {
+      // 具名原因：不是裸码、也不并进「不够格」那一档——这条新闻我们根本没有。
+      await expect(runtime.requestNewsInterpretation('item-never-existed'))
+        .resolves.toMatchObject({ state: 'not-eligible', reason: 'item-not-found' })
+      expect(enqueueDefinition).not.toHaveBeenCalled()
+      expect(runtime.repository.listEventGroups()).toEqual([])
+    } finally {
+      runtime.dispose()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
   it('标题没落库时明说「没有记录」，不拿空标题建组', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mi-persisted-item-'))
     await writeFile(join(directory, 'intelligence-pipeline-state.json'), JSON.stringify({
