@@ -45,7 +45,8 @@ export function newsIdentityRuleOf(
         '第四段：对市场的影响与预测——传到哪个变量、多快看得见；',
         '第五段：什么情况下作废——指到具体读数或价位，并写进结构化 invalidation。',
         '论证区**必须引用这条新闻自己的证据引用**；没有它，读者无法确认你讲的就是这条新闻。',
-        '全文长度：250 字以内（第一段身份行不计）。长度是这条要求的一部分——代码不截断、也不按字数拒收。'
+        '全文长度：250 字以内（第一段身份行不计）。长度是这条要求的一部分——代码不截断、也不按字数拒收。',
+        '**正文里出现的每个百分数都必须取自本次快照的读数**。快照里没有的读数一律不写——哪怕它在常识里是对的（10 年期利率、指数点位、别家新闻里的比例都算）。缺哪一项就写「这次没有这项读数」，不要用一个看起来合理的数字补上；编出来的数会被拒收，整条解读作废。'
       ].join('\n')
     : [
         'This reading must be about the news item below: explain what it says and what it means for the market before forecasting.',
@@ -55,7 +56,8 @@ export function newsIdentityRuleOf(
         excerpt.trim().length === 0 ? 'Excerpt: not available' : `Excerpt (max ${NEWS_EXCERPT_LIMIT} characters): ${excerpt}`,
         'Write five paragraphs in this order: the identity line, what the news says, the analysis (direction, certainty, readings), the market impact and forecast, and the invalidation.',
         'Cite the news item’s own evidence reference.',
-        'Keep the whole body under 250 characters (the identity line does not count). Code never truncates.'
+        'Keep the whole body under 250 characters (the identity line does not count). Code never truncates.',
+        'Every percentage in the body must come from the readings in this snapshot. If a reading is absent, say it is absent instead of naming a plausible number; an invented number rejects the whole reading.'
       ].join('\n')
   return {
     identityLine, rule, changeRule: rule.split('\n')[0]!,

@@ -86,4 +86,13 @@ describe('prompt length budget', () => {
   it('keeps the same requirement in the news profile body that ships in the prompt', () => {
     expect(analysisProfileTexts['07-news-sentiment.md']).toContain('250 字以内')
   })
+
+  it('forbids percentages that are not in this snapshot, without touching the validator', () => {
+    // 2026-12-02 真事故：模型在 conclusion.macro 写了 3.75%（10 年期利率），而这次快照里没有这个读数
+    // → 校验按 prose-number-not-in-snapshot 拒收整条。修法只能是提示词，校验一条不许松。
+    const rule = newsIdentityRuleOf(facts, 'Asia/Shanghai', 'zh-CN')?.rule ?? ''
+    expect(rule).toContain('每个百分数都必须取自本次快照的读数')
+    expect(rule).toContain('这次没有这项读数')
+    expect(newsIdentityRuleOf(facts, 'Asia/Shanghai', 'en-US')?.rule).toContain('must come from the readings in this snapshot')
+  })
 })
