@@ -19,6 +19,14 @@ import {
  */
 export const CALENDAR_BROADCAST_OFFSET_MINUTES = Object.freeze([1440, 120, 60, 10] as const)
 
+/**
+ * 「其余全量」只播一次的那一档：在范围内的对象走四档，其余**一律一小时前说一次**。
+ *
+ * 分两档是为了量级（全量都上四档＝一天上百条），不是为了筛对象：低重要性、未分级、无码事件
+ * **照样播**，只是不重复四次。要改这个时点只改这一个数。
+ */
+export const CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES = 60 as const
+
 export type CalendarBroadcastOffsetMinutes = (typeof CALENDAR_BROADCAST_OFFSET_MINUTES)[number]
 
 /**
@@ -92,12 +100,22 @@ export function calendarBroadcastRemainingMinutes(scheduledAtMs: number, nowMs: 
 }
 
 /**
- * 播报范围：一级 / 二级 / 高重要性，三者之一。
+ * 走**四档**的对象：一级 / 二级 / 高重要性，三者之一。
  *
- * **不看有没有指标码**（用户 2026-12-03）：FOMC 决议、主席讲话、无码的高重要性事件都要播。
+ * **不看有没有指标码**（用户 2026-12-03）：FOMC 决议、主席讲话、无码的高重要性事件都算。
  */
 export function isCalendarBroadcastable(event: Pick<CalendarBroadcastEvent, 'tier' | 'importance'>): boolean {
   return event.tier === 1 || event.tier === 2 || event.importance === 'high'
+}
+
+/**
+ * 一条对象该在哪些档位播（用户 2026-12-03 23:4x 最终口径）：
+ * **四档**给一级/二级/高重要性；**其余全量只播一次**（`CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES`）。
+ *
+ * 两档是节奏，不是筛对象——所以这个函数**永不为空**：日历页上有的行，都播。
+ */
+export function broadcastOffsetsFor(event: Pick<CalendarBroadcastEvent, 'tier' | 'importance'>): readonly number[] {
+  return isCalendarBroadcastable(event) ? CALENDAR_BROADCAST_OFFSET_MINUTES : [CALENDAR_BROADCAST_SINGLE_OFFSET_MINUTES]
 }
 
 export function selectCalendarReleaseBroadcasts(input: Readonly<{
@@ -120,7 +138,6 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
   for (const event of input.events) {
     // 「结算」不是发布：提醒句说的是「几分钟后发布」，套在期权到期上就是一句错话。
     if (event.instantKind === 'settle') { skip('settlement-instant'); continue }
-    if (!isCalendarBroadcastable(event)) { skip('not-broadcastable'); continue }
     if (event.scheduledAt === undefined || event.scheduledAt.trim() === '') { skip('missing-schedule'); continue }
     const scheduledMs = Date.parse(event.scheduledAt)
     if (!Number.isFinite(scheduledMs)) { skip('missing-schedule'); continue }
@@ -128,7 +145,7 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
 
     const remainingMs = scheduledMs - nowMs
     let hit = false
-    for (const offsetMinutes of CALENDAR_BROADCAST_OFFSET_MINUTES) {
+    for (const offsetMinutes of broadcastOffsetsFor(event) as readonly (typeof CALENDAR_BROADCAST_OFFSET_MINUTES[number])[]) {
       const offsetMs = offsetMinutes * 60_000
       if (remainingMs > offsetMs) continue
       if (remainingMs <= offsetMs - CALENDAR_BROADCAST_WINDOW_MS) {

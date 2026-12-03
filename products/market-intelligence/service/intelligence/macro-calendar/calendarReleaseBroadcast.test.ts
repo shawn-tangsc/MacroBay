@@ -93,10 +93,19 @@ describe('发布前播报：按对象逐条，不合并', () => {
     expect(candidates).toHaveLength(1)
   })
 
-  it('既非一级/二级、importance 也非高 → 不播', () => {
-    const result = scanAt(60, [event({ tier: undefined, importance: 'medium' })])
-    expect(result.candidates).toHaveLength(0)
-    expect(result.skipped['not-broadcastable']).toBe(1)
+  it('既非一级/二级、importance 也非高 → 照样播，但只播一次（用户 23:4x：日历里有的都播）', () => {
+    const one = scanAt(60, [event({ tier: undefined, importance: 'medium' })])
+    expect(one.candidates).toHaveLength(1)
+    expect(one.candidates[0]!.offsetMinutes).toBe(60)
+    // 其余档位不再重复：2 小时、24 小时、10 分钟都不出。
+    expect(scanAt(120, [event({ tier: undefined, importance: 'medium' })]).candidates).toHaveLength(0)
+    expect(scanAt(1440, [event({ tier: undefined, importance: 'medium' })]).candidates).toHaveLength(0)
+    expect(scanAt(10, [event({ tier: undefined, importance: 'medium' })]).candidates).toHaveLength(0)
+  })
+
+  it('未分级的行也播（不看档位、不看重要性）', () => {
+    const result = scanAt(60, [event({ tier: undefined, importance: undefined })])
+    expect(result.candidates).toHaveLength(1)
   })
 
   it('二级指标同样四档都播', () => {
