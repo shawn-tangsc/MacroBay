@@ -311,13 +311,30 @@ it('retries a bucket the hourly budget refused — the quota is temporary', asyn
   expect(enqueued).toHaveLength(2)
 })
 
-it('retries a freeze job that failed — the job can be queued again', async () => {
+it('retries a freeze failure that is temporary (job killed / timeout / unavailable)', async () => {
+  // 收口 A：临时失败下一拍还能排。
   const { service, ledger, enqueued } = entry()
   await service(request())
   ledger[0]!.decision = 'skipped'
-  ledger[0]!.reasonCode = 'signal-freeze-job-failed'
+  ledger[0]!.reasonCode = 'signal-freeze-job-failed-transient'
   expect((await service(request())).state).toBe('queued')
   expect(enqueued).toHaveLength(2)
+})
+
+it('never retries a freeze failure that is deterministic (verdict-missing / item-missing)', async () => {
+  // 收口 A 的反向：确定性失败再排一万次也是同样的失败，只会烧掉事件线额度。
+  const permanent = entry()
+  await permanent.service(request())
+  permanent.ledger[0]!.decision = 'skipped'
+  permanent.ledger[0]!.reasonCode = 'signal-freeze-job-failed-permanent'
+  expect((await permanent.service(request())).state).toBe('duplicate')
+  expect(permanent.enqueued).toHaveLength(1)
+  // 历史混因码同样不进集合（它盖着两种失败，不能整体放行）。
+  const legacy = entry()
+  await legacy.service(request())
+  legacy.ledger[0]!.decision = 'skipped'
+  legacy.ledger[0]!.reasonCode = 'signal-freeze-job-failed'
+  expect((await legacy.service(request())).state).toBe('duplicate')
 })
 
 it('still refuses to retry a permanent reason', async () => {

@@ -5,7 +5,7 @@ import {
   RUN_MARKET_ANALYSIS_JOB, SWEEP_STALLED_ANALYSIS_RUNS_JOB, VERIFY_MARKET_ANALYSIS_PREDICTIONS_JOB
 } from './marketAnalysisJobIds'
 import { analysisSlotTickPolicy } from '../analysis/analysisSlotTick'
-import { signalFreezeJobFailedReasonCode } from '../store/marketAnalysisRepository'
+import { classifyFreezeFailure, signalFreezeFailureCodes } from '../store/marketAnalysisRepository'
 import { isScheduledSlotTriggerKey } from '../analysis/analysisSchedulePolicy'
 import { isSignalTriggerKey } from '../analysis/analysisTriggerSourcePolicy'
 import { calendarReleaseAnalysisScanDefinition } from '../macro-calendar/marketCalendarReleaseAnalysisScanJob'
@@ -127,7 +127,10 @@ export function registerMarketAnalysisJobs(jobRuntime: JobRuntime, deps: Depende
       if (ownsAttemptRow && typeof payload.attemptLedgerId === 'string') {
         deps.abandonSignalAttempt?.({
           attemptLedgerId: payload.attemptLedgerId,
-          reasonCode: signalFreezeJobFailedReasonCode,
+          // 临时 vs 确定分两类写（收口 A）：只有临时那类进可重试集合。
+          reasonCode: classifyFreezeFailure(error instanceof Error ? error.message : 'analysis-freeze-job-failed') === 'transient'
+            ? signalFreezeFailureCodes.transient
+            : signalFreezeFailureCodes.permanent,
           detail: error instanceof Error ? error.message : 'analysis-freeze-job-failed'
         })
       }

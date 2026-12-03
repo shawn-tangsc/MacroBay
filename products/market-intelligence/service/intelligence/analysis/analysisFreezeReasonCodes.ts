@@ -34,9 +34,38 @@ export const signalTriggerRetryPolicy = Object.freeze({
   reasonCodes: Object.freeze([
     'signal-freeze-unavailable',
     'hour-budget-exhausted',
-    'signal-freeze-job-failed'
+    // 只收**临时**那一类；`signal-freeze-job-failed-permanent` 与历史混因码
+    // `signal-freeze-job-failed` 都不在集合里——确定性失败不许循环重试（架构师 2026-12-02 收口 A）。
+    'signal-freeze-job-failed-transient'
   ] as const)
 })
 
 /** 冻结**作业**死了（不是入队失败）时账本行翻成 skipped 用的原因码。 */
 export const signalFreezeJobFailedReasonCode = 'signal-freeze-job-failed' as const
+
+/**
+ * 冻结作业失败要分**两类**写进账本（架构师 2026-12-02 收口 A）。
+ *
+ * 一个 `signal-freeze-job-failed` 盖住两种完全不同的失败：
+ * - 临时：作业被杀、超时、运行时不可用——下一拍再排有机会成，**可重试**；
+ * - 确定：`verdict-missing` / `item-missing` / `excerpt-unsafe` / 证据缺失——同样的输入再跑一万次
+ *   还是同样的失败，**不许重试**，否则每拍 queued→失败→再 queued，把事件线额度烧光。
+ */
+export const signalFreezeFailureCodes = Object.freeze({
+  transient: 'signal-freeze-job-failed-transient' as const,
+  permanent: 'signal-freeze-job-failed-permanent' as const
+})
+
+/**
+ * 失败信息 → 临时 / 永久。**默认永久**：读不出原因时宁可不再试，也不制造无限循环。
+ *
+ * 判据只看失败串里我们自己的码与作业层事实（超时、被杀、运行时不可用），不看句子措辞。
+ */
+export function classifyFreezeFailure(message: string): 'transient' | 'permanent' {
+  const text = message.toLowerCase()
+  if (/news-trigger-evidence-missing|item-missing|excerpt-unsafe|analysis-missing-evidence|verdict-missing/.test(text)) {
+    return 'permanent'
+  }
+  if (/job-killed|timeout|timed out|unavailable|aborted|stalled|econnreset|etimedout/.test(text)) return 'transient'
+  return 'permanent'
+}

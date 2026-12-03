@@ -47,7 +47,7 @@ const CURSOR_TTL_MS = 15 * 60 * 1000
 // 两个冻结失败原因码搬到 `analysisFreezeReasonCodes`（体积门禁：本文件已到 500 行上限）。
 // 这里保留同名再导出，调用方一个都不用改。
 import { signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
-export { signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
+export { classifyFreezeFailure, signalFreezeFailureCodes, signalFreezeJobFailedReasonCode, signalTriggerRetryPolicy } from '../analysis/analysisFreezeReasonCodes'
 
 export const marketAnalysisStoragePolicy = Object.freeze({
   owner: 'products/market-intelligence/service/intelligence/store',
