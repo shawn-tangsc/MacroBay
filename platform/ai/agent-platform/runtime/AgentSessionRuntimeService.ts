@@ -36,6 +36,19 @@ import {
 import { isRuntimeAbortError, throwRuntimeAbort } from './runtimeAbort'
 import { readPersistedSessionRuntimeState } from './sessionRuntimePersistence'
 import { DEFAULT_AGENT_TURN_TIMEOUT_MS } from './agentModelRequestBudget'
+import { createAgentSessionTurnId, type AgentSessionEventRecorder } from './agentSessionEventRecorder'
+import {
+  recordApprovalDenials,
+  recordChannelToolApproval,
+  recordTurnEndFromResult
+} from './agentSessionRuntimeLedgerHooks'
+import {
+  clearRuntimeChunksForSession,
+  replaceApprovalRequestWithResolvedChunk,
+  replacePendingApprovalsWithResolvedChunks,
+  replaceSessionApprovalRequestsWithResolvedChunks
+} from './agentSessionRuntimeApprovalChunks'
+import { resolveAgentSessionTurnCause } from './agentSessionEventMapping'
 
 type AgentSessionRuntimeServiceDependencies = {
   getAgentState: () => Promise<AgentStoreState>
@@ -43,6 +56,8 @@ type AgentSessionRuntimeServiceDependencies = {
   compositionService?: Pick<AgentRuntimeCompositionService, 'compose'>
   toolApprovalRegistry?: ToolApprovalRegistry
   traceRecorder?: AgentRuntimeTraceRecorder
+  /** 过程事件账本的写入层；不注入时运行时行为与之前完全一致。 */
+  eventLedger?: AgentSessionEventRecorder
   now?: () => string
   /** Overrides the per-turn provider timeout; production keeps the default. */
   turnTimeoutMs?: number
@@ -61,6 +76,8 @@ type RuntimeEntry = {
   pendingSessionCancelReason: AgentRuntimeStopReason | null
   currentRunId: string | null
   currentDriver: AgentRuntimeDriver | null
+  /** 正在跑的那一轮的 id；账本用它把 chunk 归到某一轮。串行执行，所以只可能有一个。 */
+  currentTurnId: string | null
   interruptRequested: boolean
   interruptDispatched: boolean
   executionChain: Promise<void>
@@ -150,9 +167,25 @@ export class AgentSessionRuntimeService {
   }
 
   requestToolApproval(input: ToolApprovalRequestInput): Promise<ToolApprovalDecision> {
-    if (isChannelSession(input.sessionId)) return Promise.resolve(channelToolApprovalDecision(input.toolName))
+    if (isChannelSession(input.sessionId)) {
+      // 手机通道：没有卡片可点，按既定策略当场收口。它也是一次审批，账本要记，
+      // 但裁决者不是读者（`decidedBy: 'channel'`），不许写成「读者批准」。
+      const channelDecision = channelToolApprovalDecision(input.toolName)
+      recordChannelToolApproval(
+        this.deps.eventLedger,
+        {
+          sessionId: input.sessionId,
+          turnId: this.entries.get(input.sessionId)?.currentTurnId ?? null,
+          approvalId: input.approvalId ?? createApprovalId(),
+          toolCallId: input.toolCallId,
+          toolName: input.toolName
+        },
+        channelDecision
+      )
+      return Promise.resolve(channelDecision)
+    }
     const registry = this.requireToolApprovalRegistry()
-    this.getOrCreateEntry(input.sessionId, null, null)
+    const approvalEntry = this.getOrCreateEntry(input.sessionId, null, null)
     const approvalId = input.approvalId ?? createApprovalId()
     if (!input.approvalId) {
       this.appendChunk(
@@ -165,6 +198,14 @@ export class AgentSessionRuntimeService {
     const pending = registry.createPending({
       ...input,
       approvalId
+    })
+    // 所有审批请求都会走到这里（驱动与产品工具都委托给这个方法），所以它是唯一记录点。
+    this.deps.eventLedger?.recordApprovalRequest({
+      sessionId: input.sessionId,
+      turnId: approvalEntry.currentTurnId,
+      approvalId,
+      toolCallId: input.toolCallId,
+      toolName: input.toolName
     })
     this.emitSnapshot()
     return pending.result
@@ -186,7 +227,17 @@ export class AgentSessionRuntimeService {
     const pending = registry.get(approvalId)
     registry.resolve(approvalId, decision)
     if (pending) {
-      this.replaceApprovalRequestWithResolvedChunk(pending, decision)
+      replaceApprovalRequestWithResolvedChunk(this.chunksBySessionId, pending, decision)
+      this.deps.eventLedger?.recordApprovalDecision({
+        sessionId: pending.sessionId,
+        turnId: this.entries.get(pending.sessionId)?.currentTurnId ?? null,
+        approvalId: pending.approvalId,
+        toolCallId: pending.toolCallId,
+        toolName: pending.toolName,
+        decision: decision.behavior,
+        source: 'user',
+        message: decision.behavior === 'deny' ? decision.message : null
+      })
     }
     this.emitSnapshot()
     return this.getSnapshot()
@@ -218,8 +269,20 @@ export class AgentSessionRuntimeService {
     const entry = this.entries.get(sessionId) ?? (hasPendingApprovals ? this.getOrCreateEntry(sessionId, null, null) : undefined)
     if (!entry && !hasPendingApprovals) return false
     if (approvalRegistry) {
-      this.clearChunksForSession(sessionId)
+      const deniedApprovals = approvalRegistry.listPending().filter((candidate) => candidate.sessionId === sessionId)
+      replaceSessionApprovalRequestsWithResolvedChunks(
+        this.chunksBySessionId,
+        sessionId,
+        deniedApprovals,
+        sessionStopApprovalDenyMessage
+      )
       approvalRegistry.denySession(sessionId, sessionStopApprovalDenyMessage)
+      recordApprovalDenials(this.deps.eventLedger, {
+        pendingApprovals: deniedApprovals,
+        source: 'session-stop',
+        message: sessionStopApprovalDenyMessage,
+        turnIdFor: (targetSessionId) => this.entries.get(targetSessionId)?.currentTurnId ?? null
+      })
     }
     if (!entry) {
       this.emitSnapshot()
@@ -268,6 +331,16 @@ export class AgentSessionRuntimeService {
 
     const executeTurn = async (): Promise<AgentChatRuntimeResult> => {
       let traceSpan: AgentRuntimeTraceSpan | null = null
+      const turnId = runId ?? createAgentSessionTurnId()
+      entry.currentTurnId = turnId
+      // 轮次开始先落账：后面无论在哪一步失败（包括「排队期间运行时被 dispose」），
+      // 这一轮在账本里都有一头一尾。只有 sendMessage 入口就抛的那次没有轮次可言。
+      this.deps.eventLedger?.recordTurnStart({
+        sessionId: request.sessionId,
+        turnId,
+        runId,
+        cause: resolveAgentSessionTurnCause({ sessionId: request.sessionId, runId })
+      })
       try {
         if (this.disposed) {
           throw new Error(runtimeDisposedMessage)
@@ -345,6 +418,14 @@ export class AgentSessionRuntimeService {
         const settled = entry.lastTerminalStatus === 'paused' && entry.lastStopReason
           ? { ...result, stopReason: entry.lastStopReason }
           : result
+        recordTurnEndFromResult(this.deps.eventLedger, {
+          request,
+          turnId,
+          outcome: entry.lastTerminalStatus,
+          result,
+          stopReason: settled.stopReason,
+          errorMessage: null
+        })
         return toolInvocations.length > 0 ? { ...settled, toolInvocations } : settled
       } catch (error) {
         entry.lastTerminalStatus = isRuntimeAbortError(error) ? 'paused' : 'error'
@@ -366,9 +447,24 @@ export class AgentSessionRuntimeService {
           resumeToken: null
         })
         traceSpan = null
+        // 失败的第二条路：驱动/运行时直接抛。正常返回但结果是失败状态的那条在成功分支里，
+        // 两条都对应一轮的结束，都不许漏。
+        recordTurnEndFromResult(this.deps.eventLedger, {
+          request,
+          turnId,
+          outcome: entry.lastTerminalStatus,
+          result: null,
+          stopReason: entry.lastTerminalStatus === 'error' ? null : entry.lastStopReason,
+          errorMessage: entry.lastTerminalStatus === 'error'
+            ? (entry.lastStopReason?.message ?? (error instanceof Error ? error.message : String(error)))
+            : null
+        })
         throw error
       } finally {
-        this.clearRuntimeChunksForSession(request.sessionId)
+        entry.currentTurnId = null
+        // 库前一次写失败的话，这一轮结束时再试一次：序号没变，重试是一次真正的重放。
+        this.deps.eventLedger?.flushNow()
+        clearRuntimeChunksForSession(this.chunksBySessionId, request.sessionId)
         entry.activeToolIds.clear()
         entry.interruptRequested = false
         entry.interruptDispatched = false
@@ -461,8 +557,19 @@ export class AgentSessionRuntimeService {
 
   async dispose(): Promise<void> {
     this.disposed = true
-    this.clearAllApprovalChunks(runtimeDisposeApprovalDenyMessage)
+    const approvalsDroppedOnDispose = this.deps.toolApprovalRegistry?.listPending() ?? []
+    replacePendingApprovalsWithResolvedChunks(
+      this.chunksBySessionId,
+      approvalsDroppedOnDispose,
+      runtimeDisposeApprovalDenyMessage
+    )
     this.deps.toolApprovalRegistry?.clearAll(runtimeDisposeApprovalDenyMessage)
+    recordApprovalDenials(this.deps.eventLedger, {
+      pendingApprovals: approvalsDroppedOnDispose,
+      source: 'runtime-dispose',
+      message: runtimeDisposeApprovalDenyMessage,
+      turnIdFor: (targetSessionId) => this.entries.get(targetSessionId)?.currentTurnId ?? null
+    })
     for (const [sessionId, entry] of this.entries) {
       entry.lastStopReason = cloneStopReason(runtimeDisposeStopReason)
       entry.turnPhase = entry.inflightRequestCount > 0 ? 'pausing' : deriveTurnPhase(entry)
@@ -589,6 +696,7 @@ export class AgentSessionRuntimeService {
       pendingSessionCancelReason: null,
       currentRunId: null,
       currentDriver: null,
+      currentTurnId: null,
       interruptRequested: false,
       interruptDispatched: false,
       executionChain: Promise.resolve(),
@@ -616,21 +724,6 @@ export class AgentSessionRuntimeService {
     if (persisted.lastTerminalStatus) {
       entry.lastTerminalStatus = persisted.lastTerminalStatus
     }
-  }
-
-  private requireToolApprovalRegistry(): ToolApprovalRegistry {
-    if (!this.deps.toolApprovalRegistry) {
-      throw new Error('Tool approval registry is not configured for this runtime service.')
-    }
-    return this.deps.toolApprovalRegistry
-  }
-
-  emitChunk(chunk: AgentRuntimeSessionChunk): void {
-    const entry = this.getOrCreateEntry(chunk.sessionId, null, null)
-    this.applyChunkRuntimeState(entry, chunk)
-    this.appendChunk(chunk)
-    this.requestQueuedTurnInterrupt(entry)
-    this.emitSnapshot()
   }
 
   private applyChunkRuntimeState(entry: RuntimeEntry, chunk: AgentRuntimeSessionChunk): void {
@@ -733,6 +826,24 @@ export class AgentSessionRuntimeService {
     return null
   }
 
+  private requireToolApprovalRegistry(): ToolApprovalRegistry {
+    if (!this.deps.toolApprovalRegistry) {
+      throw new Error('Tool approval registry is not configured for this runtime service.')
+    }
+    return this.deps.toolApprovalRegistry
+  }
+
+  emitChunk(chunk: AgentRuntimeSessionChunk): void {
+    const entry = this.getOrCreateEntry(chunk.sessionId, null, null)
+    this.applyChunkRuntimeState(entry, chunk)
+    this.appendChunk(chunk)
+    // 过程账本跟着同一条汇点走：驱动、产品工具、审批桥发的块都从这里过，没有第二个入口。
+    // 账本自己吞掉写库失败（并留痕），所以这一行不会把一轮对话打断。
+    this.deps.eventLedger?.recordChunk(chunk, entry.currentTurnId)
+    this.requestQueuedTurnInterrupt(entry)
+    this.emitSnapshot()
+  }
+
   private appendChunk(chunk: AgentRuntimeSessionChunk): void {
     const current = this.chunksBySessionId.get(chunk.sessionId) ?? []
     const next = isApprovalChunk(chunk)
@@ -748,89 +859,6 @@ export class AgentSessionRuntimeService {
           ]
         : [...current, chunk]
     this.chunksBySessionId.set(chunk.sessionId, boundRuntimeChunks(next))
-  }
-
-  private replaceApprovalRequestWithResolvedChunk(
-    pending: AgentSessionRuntimeSnapshot['toolApprovals'][number],
-    decision: ToolApprovalDecision
-  ): void {
-    const current = this.chunksBySessionId.get(pending.sessionId) ?? []
-    const resolvedChunk = createToolApprovalResolvedChunk(pending, decision)
-    const next = [
-      ...current.filter(
-        (candidate) =>
-          !(isApprovalChunk(candidate) && candidate.approvalId === pending.approvalId) &&
-          !(
-            isApprovalResolvedChunk(candidate) &&
-            candidate.approvalId === pending.approvalId
-          )
-      ),
-      resolvedChunk
-    ]
-    this.chunksBySessionId.set(pending.sessionId, next)
-  }
-
-  private removeChunkByApprovalId(sessionId: string, approvalId: string): void {
-    const current = this.chunksBySessionId.get(sessionId)
-    if (!current) return
-    const next = current.filter((candidate) => !isApprovalChunk(candidate) || candidate.approvalId !== approvalId)
-    if (next.length === 0) {
-      this.chunksBySessionId.delete(sessionId)
-      return
-    }
-    this.chunksBySessionId.set(sessionId, next)
-  }
-
-  private clearAllApprovalChunks(message: string): void {
-    const pendingBySession = new Map<string, AgentSessionRuntimeSnapshot['toolApprovals']>()
-    for (const pending of this.deps.toolApprovalRegistry?.listPending() ?? []) {
-      const current = pendingBySession.get(pending.sessionId) ?? []
-      current.push(pending)
-      pendingBySession.set(pending.sessionId, current)
-    }
-    for (const [sessionId, pendingApprovals] of pendingBySession.entries()) {
-      this.replaceSessionApprovalRequestsWithResolvedChunks(sessionId, pendingApprovals, message)
-    }
-  }
-
-  private clearChunksForSession(sessionId: string): void {
-    const approvalRegistry = this.deps.toolApprovalRegistry
-    const pendingApprovals = approvalRegistry?.listPending().filter((candidate) => candidate.sessionId === sessionId) ?? []
-    this.replaceSessionApprovalRequestsWithResolvedChunks(sessionId, pendingApprovals, sessionStopApprovalDenyMessage)
-  }
-
-  private replaceSessionApprovalRequestsWithResolvedChunks(
-    sessionId: string,
-    pendingApprovals: AgentSessionRuntimeSnapshot['toolApprovals'],
-    message: string
-  ): void {
-    const current = this.chunksBySessionId.get(sessionId) ?? []
-    const resolvedApprovalChunks = pendingApprovals.map((pending) =>
-      createToolApprovalResolvedChunk(pending, {
-        behavior: 'deny',
-        message
-      })
-    )
-    const next = [
-      ...current.filter((candidate) => !isApprovalChunk(candidate)),
-      ...resolvedApprovalChunks
-    ]
-    if (next.length === 0) {
-      this.chunksBySessionId.delete(sessionId)
-      return
-    }
-    this.chunksBySessionId.set(sessionId, next)
-  }
-
-  private clearRuntimeChunksForSession(sessionId: string): void {
-    const current = this.chunksBySessionId.get(sessionId)
-    if (!current) return
-    const next = current.filter((chunk) => isApprovalChunk(chunk) || isApprovalResolvedChunk(chunk))
-    if (next.length === 0) {
-      this.chunksBySessionId.delete(sessionId)
-      return
-    }
-    this.chunksBySessionId.set(sessionId, next)
   }
 
   private emitSnapshot(): void {

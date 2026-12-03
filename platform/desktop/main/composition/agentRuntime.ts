@@ -1,6 +1,8 @@
 import { app } from 'electron'
 import { join } from 'node:path'
 import { AgentSessionRuntimeService } from '../../../ai/agent-platform/runtime/AgentSessionRuntimeService'
+import { createAgentSessionEventRecorder } from '../../../ai/agent-platform/runtime/agentSessionEventRecorder'
+import { appendAgentSessionEvents } from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createAgentRuntimeConsoleTraceRecorder } from '../../../ai/agent-platform/runtime/AgentRuntimeOpenTelemetryTraceRecorder'
 import { AgentRuntimeCompositionService } from '../../../ai/agent-platform/runtime/AgentRuntimeCompositionService'
 import { resolveEffectiveAgentModel } from '../../../ai/agent-platform/runtime/effectiveAgentModel'
@@ -168,12 +170,30 @@ const agentRuntimeCompositionService = new AgentRuntimeCompositionService({
       getConfiguredDefaultModelId: async () => (await settingsStore.get()).modelDefaults.agentModelId
     })
 })
+/**
+ * 过程事件账本：驱动每发一个块、每开一次审批，都按 (epoch, seq) 落进 `agent_session_events`。
+ *
+ * 写库失败**不影响这一轮**（这一层是观测，不是前置条件），但必须留痕：`onFailure` 进日志，
+ * 队列留住等下一次重试，`getStatus()` 能查出失败次数与最后一条错误。
+ */
+const agentSessionEventRecorder = createAgentSessionEventRecorder({
+  append: (events) => appendAgentSessionEvents(agentDatabase, events),
+  onFailure: ({ error, sessionId, kind, queued }) => {
+    appLog.log('warn', 'agent.session-events.append-failed', {
+      sessionId,
+      kind,
+      queued,
+      reason: error instanceof Error ? error.message : String(error)
+    })
+  }
+})
 const agentRuntimeService = new AgentSessionRuntimeService({
   getAgentState: () => agentStore.getState(),
   driverRegistry: runtimeDriverRegistry,
   compositionService: agentRuntimeCompositionService,
   toolApprovalRegistry,
-  traceRecorder: createAgentRuntimeConsoleTraceRecorder()
+  traceRecorder: createAgentRuntimeConsoleTraceRecorder(),
+  eventLedger: agentSessionEventRecorder
 })
 /**
  * P1-06m 退出期编排状态现在由 `lifecycle/quit.ts` 的编排器持有（四个布尔收进一个对象）：
