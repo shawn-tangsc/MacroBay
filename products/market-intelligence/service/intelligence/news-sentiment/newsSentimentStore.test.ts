@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { NewsDocumentRecord, NewsSentimentRecord } from '../schema/newsSentiment'
+import { newsSentimentStorageReasonOfMessage } from '../../../contracts/newsSentimentStorage'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './newsSentimentStore'
 import { decideNewsSentimentTrigger } from '../analysis/newsSentimentTriggerPolicy'
 
@@ -163,12 +164,17 @@ describe('newsSentimentStore', () => {
         ],
         storyKey: 'story:2026-10-24:item-a',
         eventKind: 'policy',
+        title: 'SEC Approves Spot Ethereum ETF Options',
+        sourceTrust: 'high',
         why: '选举结果改变监管预期。'
       })
     )
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({
       storyKey: 'story:2026-10-24:item-a',
       eventKind: 'policy',
+      // v5：标题与来源信任度落库——按条解读要靠它们建组、拼身份行。
+      title: 'SEC Approves Spot Ethereum ETF Options',
+      sourceTrust: 'high',
       why: '选举结果改变监管预期。',
       entities: [
         { name: 'democrats', kind: 'org' },
@@ -317,6 +323,9 @@ describe('newsSentimentStore across storage versions', () => {
     // v4 的 `event_kind` 同样补成空值：旧行读作「没记录」，归并时当 `other`（不参与连边），
     // 但**不重判、不拆散**历史。
     expect(record?.eventKind).toBeUndefined()
+    // v5 的 `title` / `source_trust` 同理：旧行没有标题就报「读不到」，**不编造**空标题。
+    expect(record?.title).toBeUndefined()
+    expect(record?.sourceTrust).toBeUndefined()
     expect(store.getDocument('item-a')).toMatchObject({ state: 'available', bodyChars: 4 })
 
     const check = new DatabaseSync(file)
@@ -328,6 +337,59 @@ describe('newsSentimentStore across storage versions', () => {
     } finally {
       check.close()
     }
+  })
+
+  it('reads a row written by v4 with the two new columns as "not recorded"', () => {
+    // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
+    const file = fileInTempDir()
+    seedLegacyDatabase(file, { version: 4 })
+
+    const store = createNewsSentimentSqliteStore(file)
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record).toMatchObject({ itemId: 'item-a', polarity: 'bearish', strength: 4 })
+    expect(record?.title).toBeUndefined()
+    expect(record?.sourceTrust).toBeUndefined()
+    // 迁移后版本必须落到当前值，否则下一次启动还会再迁一次。
+    const check = new DatabaseSync(file)
+    try {
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+    } finally {
+      check.close()
+    }
+  })
+
+  it('names the reason it cannot open the file, and a newer version is not a retryable failure', () => {
+    // 用户 2026-12-03「每次刚启动都是读取失败」：三种原因曾经被压成同一句。
+    const file = fileInTempDir()
+    // 先建一个**当前形状**的库（不然「版本比当前新」和「列缺了」会混成同一个错），再把它标成更新版本。
+    const created = createNewsSentimentSqliteStore(file)
+    created.upsertSentiment(sentiment({ strength: 4 }))
+    const newer = new DatabaseSync(file)
+    try {
+      newer.exec(`pragma user_version = ${newsSentimentStoragePolicy.schemaVersion + 1}`)
+    } finally {
+      newer.close()
+    }
+
+    let message = ''
+    try {
+      createNewsSentimentSqliteStore(file)
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    // 码里带版本号：读者看到的是「这份数据是更新版本写的」，不是「稍后重试」。
+    expect(message).toBe(`news-sentiment-storage-version-newer:${newsSentimentStoragePolicy.schemaVersion + 1}`)
+    expect(newsSentimentStorageReasonOfMessage(message)).toBe('version-newer')
+
+    // 把版本改回当前 → 正常读出（同一条判据的正向）。
+    const bump = new DatabaseSync(file)
+    try {
+      bump.exec(`pragma user_version = ${newsSentimentStoragePolicy.schemaVersion}`)
+    } finally {
+      bump.close()
+    }
+    const store = createNewsSentimentSqliteStore(file)
+    expect(store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')?.strength).toBe(4)
   })
 
   it('upgrades the earliest unversioned shape without losing its rows', () => {

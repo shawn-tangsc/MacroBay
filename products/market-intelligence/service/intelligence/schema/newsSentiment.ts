@@ -230,6 +230,15 @@ export type NewsSentimentRecord = NewsSentimentJudgment & {
   sourceId: string
   publishedAt: string
   scoredAt: string
+  /**
+   * 标题与来源信任度（v5 起落库）。
+   *
+   * 按条解读要按**条目身份**建组、拼「什么时候收到哪条新闻」那行，而 `news_sentiment` 过去
+   * 只有判定、没有标题——重启后没被重新采集的新闻就读不到身份（用户 2026-12-02 报的「引用建不出来」）。
+   * 旧行 `NULL`＝没记录，读侧按「读不到」处理，**不编造**空标题。
+   */
+  title?: string
+  sourceTrust?: string
   engine: NewsSentimentEngine
   modelRef?: string
   promptVersion?: string

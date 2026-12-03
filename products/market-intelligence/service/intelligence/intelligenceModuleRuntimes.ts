@@ -216,7 +216,9 @@ export function createIntelligenceRuntimes(input: {
     newsSentimentQuery: {
       query: async (input) => {
         const query = newsSentimentExposure.query
-        if (!query) throw new Error('news-sentiment-storage-unavailable')
+        // 打不开时把**原因**带出去（版本比当前新 / 损坏已隔离 / 打不开），界面按它分三种说法。
+        // 前缀保持 `news-sentiment-storage-unavailable`：分析侧按包含匹配认这一族。
+        if (!query) throw new Error(`news-sentiment-storage-unavailable:${newsSentimentExposure.storageReason ?? 'unavailable'}`)
         return query.query(input)
       }
     },

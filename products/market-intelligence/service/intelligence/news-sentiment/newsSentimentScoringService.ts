@@ -388,6 +388,10 @@ export function createNewsSentimentScoringService(deps: {
           sourceId: item.sourceId,
           publishedAt: item.publishedAt,
           scoredAt: deps.now(),
+          // 标题与来源信任度落库（v5）：按条解读要按条目身份建组、拼身份行，而重启后未重新采集的
+          // 新闻只在库里——不落这两项，读者点它就只能得到「引用建不出来」。
+          ...(item.title ? { title: item.title } : {}),
+          ...(item.sourceTrust ? { sourceTrust: item.sourceTrust } : {}),
           polarity: judgment.polarity,
           strength: judgment.strength,
           confidence: judgment.confidence,

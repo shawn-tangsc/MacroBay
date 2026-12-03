@@ -67,7 +67,10 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
     ...(row.why_text == null ? {} : { why: String(row.why_text) }),
     // 旧行没有这一列（迁移前写的）：读作「没记录」，由 `eventKindOf` 在归并处当 `other`。
-    ...(row.event_kind == null ? {} : { eventKind: eventKindOf(row.event_kind) })
+    ...(row.event_kind == null ? {} : { eventKind: eventKindOf(row.event_kind) }),
+    // v5 之前写的行没有这两列：读作「没记录」，不编造空标题。
+    ...(row.title == null ? {} : { title: String(row.title) }),
+    ...(row.source_trust == null ? {} : { sourceTrust: String(row.source_trust) })
   }
 }
 

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { resolveConfiguredModel } from '@platform/ai/model-defaults/configuredDefaultModel'
 
+import { newsSentimentStorageReasonOfMessage, type NewsSentimentStorageReason } from '../../contracts/newsSentimentStorage'
 import { createNewsSentimentSettingsJsonStorage, createNewsSentimentSettingsStore } from './news-sentiment/newsSentimentSettingsStore'
 import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './news-sentiment/newsSentimentStore'
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
@@ -23,6 +24,22 @@ import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContra
  * `profileStore` / `hooks`，现在都由调用方显式传入（`hooks` 传的是**当前那份对象的值**，
  * 不是工厂去读模块级 `modulePlatformHooks` 变量）。
  */
+/**
+ * 舆情库打不开时的那一条结构化日志——**单独一个函数**，好让用例钉住「码与 marker 都在」。
+ *
+ * 用户 2026-12-03 报「每次刚启动都是读取失败」：原来 `catch { store = undefined }` 把原因吞了，
+ * 日志里一条都没有，界面只剩一句通用文案。现在三种原因各有具名码，日志带 marker，界面按码分说法。
+ */
+export function reportNewsSentimentStorageFailure(error: unknown): NewsSentimentStorageReason {
+  const reason = newsSentimentStorageReasonOfMessage(error instanceof Error ? error.message : String(error))
+  console.error(JSON.stringify({
+    marker: 'MI_NEWS_SENTIMENT_STORAGE_UNAVAILABLE',
+    reason,
+    detail: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+  }))
+  return reason
+}
+
 export function createIntelligenceNewsSentiment(input: {
   dataDir: string
   pipeline: Parameters<typeof createNewsSentimentServices>[1]['pipeline']
@@ -44,10 +61,13 @@ export function createIntelligenceNewsSentiment(input: {
     createNewsSentimentSettingsJsonStorage(join(dataDir, 'intelligence-news-sentiment-settings.json'))
   )
   const newsSentimentFilePath = join(dataDir, newsSentimentStoragePolicy.fileName)
+  let storageReason: NewsSentimentStorageReason | undefined
   try {
     newsSentimentStore = createNewsSentimentSqliteStore(newsSentimentFilePath)
-  } catch {
+  } catch (error) {
     // A broken database must not take the rest of the product down; news sentiment stays unavailable.
+    // **但原因不许再被吞**（用户 2026-12-03「每次刚启动都读取失败」）。
+    storageReason = reportNewsSentimentStorageFailure(error)
     newsSentimentStore = undefined
   }
   const assembleNewsSentiment = (store: ReturnType<typeof createNewsSentimentSqliteStore>) =>
@@ -109,6 +129,8 @@ export function createIntelligenceNewsSentiment(input: {
   // 一份可更新的出口：读者重建把库换成新的以后，IPC / Agent 读到的是同一份新服务。
   const newsSentimentExposure = {
     settingsStore: newsSentimentSettingsStore,
+    /** 库打不开时的具名原因；库正常时是 `undefined`。界面按它分三种说法。 */
+    ...(storageReason === undefined ? {} : { storageReason }),
     ...(newsSentimentStore ? { store: newsSentimentStore } : {}),
     ...(newsSentimentEnrichment ? { enrichment: newsSentimentEnrichment } : {}),
     ...(newsSentimentScoring ? { scoring: newsSentimentScoring } : {}),

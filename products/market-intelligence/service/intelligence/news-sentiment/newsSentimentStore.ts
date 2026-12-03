@@ -20,13 +20,15 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * 判断是读者复盘要用的历史（`scored_at <= asOf` 取当天可见的那条），重建不出来——采集能重跑，
    * 但「那天模型怎么判的」重跑不会给出同一份答案。所以：
    * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；v4 补 `event_kind`
-   *   （闭集事件类别，架构师 2026-12-02 审计阻断 1；旧行 `NULL` 读作 `other`，不重判、不拆散）；最早一版还多一列
+   *   （闭集事件类别，架构师 2026-12-02 审计阻断 1；旧行 `NULL` 读作 `other`，不重判、不拆散）；
+   *   v5 补 `title` / `source_trust`（按条解读要按条目身份建组、拼身份行，这两项以前只有内存里有；
+   *   旧行 `NULL`＝没记录，不编造）；最早一版还多一列
    *   `news_document.extraction_version`（not null、无默认），迁移时去掉，否则新写入必失败；
    * - **比当前更新的版本直接拒绝**：列的含义可能已经变了，盲读等于把别人的格式当自己的事实；
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 4
+  schemaVersion: 5
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -61,6 +63,8 @@ const CREATE_TABLES_SQL = `
     story_key text,
     why_text text,
     event_kind text,
+    title text,
+    source_trust text,
     primary key (item_id, scored_at)
   );
   create table if not exists news_body_translation (
@@ -189,8 +193,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         insert into news_sentiment (
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
-          entities_json, story_key, why_text, event_kind
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          entities_json, story_key, why_text, event_kind, title, source_trust
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -210,7 +214,9 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         JSON.stringify(record.entities ?? []),
         record.storyKey ?? null,
         record.why ?? null,
-        record.eventKind ?? null
+        record.eventKind ?? null,
+        record.title ?? null,
+        record.sourceTrust ?? null
       )
       return 'inserted'
     },
@@ -344,8 +350,11 @@ export function openNewsSentimentDatabase(
   try {
     return open(filePath)
   } catch (error) {
+    // 损坏与「打不开」是两件事：前者现场已备份、要重建；后者重试可能就好。码必须传出去，
+    // 不然界面只能合成一句「暂时不可用」，而版本比当前新那一类重试永远好不了。
     if (filePath !== ':memory:' && isCorruptDatabaseError(error)) {
       quarantineCorruptDatabase(filePath)
+      throw new Error('news-sentiment-storage-corrupt', { cause: error })
     }
     throw new Error('news-sentiment-storage-unavailable', { cause: error })
   }
@@ -382,6 +391,10 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'why_text', 'text')
   // v4：闭集事件类别。旧行留 `NULL`——读侧当 `other`，只按实体连边，不让一次迁移重判历史。
   addColumnIfMissing(db, 'news_sentiment', 'event_kind', 'text')
+  // v5：标题与来源信任度。按条解读要按条目身份建组、拼身份行；旧行留 `NULL`＝「没记录」，
+  // 读侧按「读不到」处理，**不编造**一个空标题（那是把没有写成有）。
+  addColumnIfMissing(db, 'news_sentiment', 'title', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'source_trust', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.
