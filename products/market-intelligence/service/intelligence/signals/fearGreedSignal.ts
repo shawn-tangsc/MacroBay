@@ -66,6 +66,11 @@ export type FearGreedIndexDay = Readonly<{
 
 export type FearGreedSignalReadings = Readonly<{
   index?: FearGreedIndexDay
+  /**
+   * 偏斜两天的读数（百分点）。用户 2026-12-03 把它从「只作上下文」改成门；
+   * 取的是**卡片正在画的那份**（`optionSkew.points`，最新在前），不另开读源。
+   */
+  skew?: Readonly<{ points: number; previous: Readonly<{ points: number }> }>
 }>
 
 /** 一条「这一路判不了」的信号：只写覆盖数，不写读数。 */
@@ -97,6 +102,10 @@ export function buildFearGreedSignals(readings: FearGreedSignalReadings | undefi
         previousScore: readings.index.previous.score,
         previousBucket: readings.index.previous.bucket
       }
+    }),
+    // 偏斜也参与判定（用户 2026-12-03）：读数来自同一份舆情快照，两天都有才判。
+    ...(readings?.skew?.previous === undefined ? {} : {
+      skew: { points: readings.skew.points, previousPoints: readings.skew.previous.points }
     })
   })
 
@@ -131,7 +140,7 @@ export function fearGreedUnavailableSignals(asOf: string): readonly ModuleSignal
  * 「卡片说 29、信号说 27」这种没人能解释的差。
  */
 export function fearGreedReadingsFromCard(result: SentimentOptionsCardResult): FearGreedSignalReadings {
-  const readings: { index?: FearGreedIndexDay } = {}
+  const readings: { index?: FearGreedIndexDay; skew?: Readonly<{ points: number; previous: Readonly<{ points: number }> }> } = {}
   const greed = result.fearGreed
   if (greed.state === 'available' && greed.points.length > 0) {
     const [latest, previous] = greed.points
@@ -143,6 +152,14 @@ export function fearGreedReadingsFromCard(result: SentimentOptionsCardResult): F
         bucket: latest.bucket,
         ...(previous ? { previous: { score: previous.score, bucket: previous.bucket } } : {})
       }
+    }
+  }
+  // 偏斜两天都有才判（与指数同一条：一天一个桶，判的是「今天比昨天」）。
+  const skew = result.optionSkew
+  if (skew.state === 'available' && skew.points.length >= 2) {
+    const [latestSkew, previousSkew] = skew.points
+    if (latestSkew !== undefined && previousSkew !== undefined) {
+      readings.skew = { points: latestSkew.riskReversal, previous: { points: previousSkew.riskReversal } }
     }
   }
   return Object.freeze(readings)

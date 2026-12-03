@@ -108,8 +108,8 @@ it('reports an unreadable reading as unavailable instead of a quiet market', () 
 it('maps the card result onto the index reading, one point per source day', () => {
   const readings = fearGreedReadingsFromCard(card())
   expect(readings.index).toMatchObject({ day: DAY, score: 29, previous: { score: 24, bucket: 'extreme-fear' } })
-  // 偏斜读的是同一张卡，但它不进触发：读数里没有它。
-  expect('skew' in readings).toBe(false)
+  // 偏斜也进触发（用户 2026-12-03）：读数里带上卡片正画的那两天（百分点）。
+  expect(readings.skew).toEqual({ points: expect.any(Number), previous: { points: expect.any(Number) } })
   // 未连接/空/读不到是三种状态，三种都不给读数——「没有」不许缩成一个空数组。
   const empty = fearGreedReadingsFromCard({
     ...card(),
