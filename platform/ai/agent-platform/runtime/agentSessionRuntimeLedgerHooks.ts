@@ -40,6 +40,10 @@ export function recordTurnEndFromResult(
     assistantText: assistant === null ? null : getAgentTextParts(assistant.data).join('\n'),
     modelId: assistant?.modelId ?? null,
     usage: assistant?.stats ?? null,
+    // citations 今天**没有生产者**：现有驱动只回文本，不产出「我用了第几步」的结构化声明。
+    // 记录器那边已经能校验并写这个字段（§3.7 ①），但这里不传 = 不写 = 界面不显示角标，
+    // 这正是技术稿里「上游给不出结构化声明 → 退成不显示角标」那条。将来驱动给出声明时，
+    // 在这里把它接上即可，**不许**为了「让角标出现」去从正文反解或替模型猜。
     stopReason: outcome === 'paused' && input.stopReason ? input.stopReason : null,
     // 只有「驱动/运行时直接抛」这条路才拿得到一句错误文本。正常返回但结果是失败状态时，
     // 说明文字就在那条 assistant 消息里（`assistant-text` 那行），这里不许另编一句。
