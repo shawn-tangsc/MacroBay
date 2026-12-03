@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, newsIdentityRuleOf } from './analysisNewsIdentityRule'
+import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
 
 /**
@@ -35,7 +35,8 @@ describe('the news identity rule for a news-sentiment run', () => {
   it('puts the identity line, the five parts and the citation requirement into the rule', () => {
     const rule = newsIdentityRuleOf([fact()], 'Asia/Shanghai', 'zh-CN')!
     expect(rule.rule).toContain(rule.identityLine)
-    for (const marker of ['一个字都不许改', '第二段', '第三段', '第四段', '第五段', '作废', '必须引用这条新闻自己的证据引用']) {
+    // 「一个字都不许改」换成「由代码前置、你不要写」：判据从「求模型照抄」变成「代码保证」。
+    for (const marker of ['由代码在发布前自动前置', '第二段', '第三段', '第四段', '第五段', '作废', '必须引用这条新闻自己的证据引用']) {
       expect(rule.rule, marker).toContain(marker)
     }
     expect(rule.evidenceRefId).toBe('ev-news-1')
@@ -94,5 +95,23 @@ describe('prompt length budget', () => {
     expect(rule).toContain('每个百分数都必须取自本次快照的读数')
     expect(rule).toContain('这次没有这项读数')
     expect(newsIdentityRuleOf(facts, 'Asia/Shanghai', 'en-US')?.rule).toContain('must come from the readings in this snapshot')
+  })
+
+  it('prepends the identity line when the model did not write it verbatim', () => {
+    // 实测五条全挂在 news-identity-prefix-missing：模型总把时刻或来源改写成自己的样子。
+    const identity = '12-02 07:41 收到 Binance Square news：Glassnode said Bitcoin is testing the range'
+    const model = '这条新闻讲了什么：Glassnode 认为守住区间就还是箱体。'
+    expect(withNewsIdentityLine(model, identity)).toBe(`${identity}\n\n${model}`)
+    // 模型碰巧写对了就不重复加。
+    expect(withNewsIdentityLine(`${identity}\n\n第二段`, identity)).toBe(`${identity}\n\n第二段`)
+    // 空正文时只剩身份行，不会出现两个空行。
+    expect(withNewsIdentityLine('   ', identity)).toBe(identity)
+  })
+
+  it('shapes the news paragraphs so the identity line is the first paragraph', () => {
+    // 编排器就是调这一个函数：编排流程本身要真跑模型，行为判据落在这里。
+    const shaped = withIdentityInParagraphs({ summary: '第二段：这条新闻讲了什么。', other: 1 }, 'IDENTITY LINE')
+    expect(shaped?.summary).toBe('IDENTITY LINE\n\n第二段：这条新闻讲了什么。')
+    expect(shaped?.other).toBe(1)
   })
 })

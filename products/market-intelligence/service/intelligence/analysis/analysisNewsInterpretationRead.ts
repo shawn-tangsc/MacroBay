@@ -27,8 +27,20 @@ export function createNewsInterpretationReader(
         eventGroupId: group.id, asOf: deps.now(),
         ...(isNewsSeveritySource(item.sourceId) ? { triggeredItemId: itemId } : {})
       })
-      return 'state' in prepared ? null : prepared.evidenceFingerprint
-    } catch {
+      if ('state' in prepared) {
+        // 建不出证据就必须说清是哪一步（2026-12-03 用户截图「这条新闻的引用建不出来」）：
+        // 返回 null 只有「做不了」，日志里要留得住原因，否则只能靠猜。
+        console.warn(JSON.stringify({
+          marker: 'MI_NEWS_INTERPRETATION_EVIDENCE_MISSING', itemId, errorCode: prepared.errorCode
+        }))
+        return null
+      }
+      return prepared.evidenceFingerprint
+    } catch (error) {
+      console.warn(JSON.stringify({
+        marker: 'MI_NEWS_INTERPRETATION_EVIDENCE_MISSING', itemId,
+        error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
+      }))
       return null
     }
   }

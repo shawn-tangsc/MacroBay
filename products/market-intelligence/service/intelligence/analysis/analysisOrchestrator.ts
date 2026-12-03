@@ -12,7 +12,7 @@ import {
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { analysisModelResolutionPolicy, mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
-import { newsIdentityRejectionOf, newsIdentityRuleOf } from './analysisNewsIdentityRule'
+import { newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
@@ -375,9 +375,18 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 新闻线的身份行与「引用这条新闻」都在它自己的形状里：身份行在 `paragraphs.summary`（校验时
     // 已前置），新闻证据是 `what.evidenceRefId`（校验第 3 条已要求它等于快照触发指针）。市场线的
     // `conclusion.summary` / `evidenceRefs` 在新闻输出里不存在，直接读会永远判「身份缺失」。
+    // 身份行改由**代码前置**（2026-12-03）：模型只写后四段，发布前在这里补第一段。
+    // 这一步必须在建 newsView 与 persist 之前——两处读的是同一个对象。
+    // 身份行由代码前置（2026-12-03）：模型只写后四段。`validated` 是只读结果，所以覆盖
+    // `value.paragraphs` —— persist 读的就是 `validated.value`。
+    if (validated.ok && validated.identityLine !== undefined) {
+      const value = validated.value as { paragraphs?: { summary?: string } }
+      value.paragraphs = withIdentityInParagraphs(value.paragraphs, validated.identityLine)
+    }
     const newsView = validated.ok && validated.identityLine !== undefined
       ? {
-        conclusion: { summary: validated.paragraphs?.summary ?? '' },
+        // 读**改写后**的那一份（`value.paragraphs`），否则前置白做了。
+        conclusion: { summary: (validated.value as { paragraphs?: { summary?: string } }).paragraphs?.summary ?? '' },
         evidenceRefs: [(validated.value as { what?: { evidenceRefId?: string } }).what?.evidenceRefId].filter(
           (id): id is string => typeof id === 'string' && id.length > 0
         )
