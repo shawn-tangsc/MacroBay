@@ -1,31 +1,78 @@
-import { StatusPill } from '@platform/ui/components/status-pill'
+import { StatusPill, type StatusPillTone } from '@platform/ui/components/status-pill'
+import { LoadingState } from '@platform/ui/components/loading'
 
 import type { AgentProcessRow } from './agentProcessViewModel'
+import type { AgentProcessApprovalState, AgentProcessTimelineItem } from './agentProcessTimeline'
+
+/** 审批状态 → 档位。等待是「请你动手」，超时是「没人处理」，两者都不是「被拒」。 */
+const APPROVAL_TONE = {
+  waiting: 'warn',
+  allow: 'ok',
+  deny: 'bad',
+  timeout: 'warn'
+} as const satisfies Record<string, StatusPillTone>
+
+export type AgentProcessFoldView = {
+  count: number
+  status: 'loading' | 'ready' | 'failed'
+  rows: readonly AgentProcessRow[]
+}
 
 type AgentProcessIndexProps = {
-  rows: readonly AgentProcessRow[]
+  items: readonly AgentProcessTimelineItem[]
   selectedSeq: number | null
   onSelect: (seq: number) => void
   resolveText: (key: string) => string
-  /** 索引栏标题与计数（数据值，不是句子）。 */
   label: string
   countLabel: string
+  folds: Readonly<Record<string, AgentProcessFoldView>>
+  expandedFolds: ReadonlySet<string>
+  onToggleFold: (key: string, fromSeq: number, toSeq: number) => void
+  /** 这一屏的句子从调用点进来，索引不自己拼人话。 */
+  text: {
+    unknownSummary: (count: number, types: string) => string
+    folded: (count: number) => string
+    expand: string
+    collapse: string
+    expandFailed: string
+    callWithoutResult: string
+    epochBreak: string
+    loading: string
+  }
+}
+
+function approvalPill(approval: AgentProcessApprovalState): { tone: StatusPillTone; labelKey: string } {
+  if (approval.kind === 'waiting') {
+    return { tone: APPROVAL_TONE.waiting, labelKey: 'processFlow.approval.waiting' }
+  }
+  if (approval.decision === 'allow') {
+    return { tone: APPROVAL_TONE.allow, labelKey: 'processFlow.approval.approved' }
+  }
+  if (approval.decidedBy === 'timeout') {
+    // 超时不等于读者拒绝：闭集里 `timeout` 就是为这一格加的，不许并进 deny。
+    return { tone: APPROVAL_TONE.timeout, labelKey: 'processFlow.approval.timedOut' }
+  }
+  return { tone: APPROVAL_TONE.deny, labelKey: 'processFlow.approval.denied' }
 }
 
 /**
- * 过程流左侧索引：一步一行（步号 + 做了什么 + 状态）。
+ * 过程流左侧索引：一步一行（步号 + 做了什么 + 状态），外加三种标记行：
+ * 「运行时重启过」的分段线、「有 N 步不认识」、「已折起 · N 步」。
  *
- * 两条写法照任务中心列表：整行是一个 `<button>`（行里只有一个结果，所以整行可点），
- * 选中用 `aria-current` 告诉读屏，不只靠底色；状态词用 `StatusPill`，不用自绘色块——
- * 色块只有颜色一个通道，灰度与红绿色盲下分不开。
+ * 整行是一个 `<button>`（行里只有一个结果，整行可点），选中用 `aria-current` 告诉读屏；
+ * 状态词用 `StatusPill`，不自绘色块（色块只有颜色一个通道）。
  */
 export default function AgentProcessIndex({
-  rows,
+  items,
   selectedSeq,
   onSelect,
   resolveText,
   label,
-  countLabel
+  countLabel,
+  folds,
+  expandedFolds,
+  onToggleFold,
+  text
 }: AgentProcessIndexProps): React.ReactElement {
   return (
     <aside className="agent-process__index">
@@ -34,7 +81,45 @@ export default function AgentProcessIndex({
         <small>{countLabel}</small>
       </header>
       <div className="agent-process__rows">
-        {rows.map((row) => {
+        {items.map((item, index) => {
+          if (item.type === 'epoch-break') {
+            return (
+              <div key={`epoch-break-${index}`} className="agent-process__marker">
+                {text.epochBreak}
+              </div>
+            )
+          }
+          if (item.type === 'unknown-summary') {
+            return (
+              <div key={`unknown-${index}`} className="agent-process__marker">
+                {text.unknownSummary(item.count, item.chunkTypes.join(' · '))}
+              </div>
+            )
+          }
+          if (item.type === 'folded') {
+            const key = `${item.runtimeEpoch}:${item.fromSeq}-${item.toSeq}`
+            const fold = folds[key]
+            const expanded = expandedFolds.has(key)
+            return (
+              <div key={`fold-${key}`} className="agent-process__folded">
+                <span>{text.folded(item.count)}</span>
+                <button
+                  type="button"
+                  className="agent-process__expand"
+                  onClick={() => onToggleFold(key, item.fromSeq, item.toSeq)}>
+                  {expanded ? text.collapse : text.expand}
+                </button>
+                {expanded && fold?.status === 'loading' ? (
+                  <LoadingState label={text.loading} layout="inline" size="sm" />
+                ) : null}
+                {expanded && fold?.status === 'failed' ? (
+                  <span className="agent-process__row-warning">{text.expandFailed}</span>
+                ) : null}
+              </div>
+            )
+          }
+          const row = item.row
+          const pill = item.approval === null ? null : approvalPill(item.approval)
           const subject = rowSubject(row, resolveText)
           return (
             <button
@@ -47,8 +132,13 @@ export default function AgentProcessIndex({
               <span className="agent-process__row-text">
                 <strong>{resolveText(row.titleKey)}</strong>
                 {subject === null ? null : <small>{subject}</small>}
+                {item.callWithoutResult ? (
+                  <small className="agent-process__row-warning">{text.callWithoutResult}</small>
+                ) : null}
               </span>
-              {row.status === null ? null : (
+              {pill !== null ? (
+                <StatusPill tone={pill.tone} labelKey={pill.labelKey} resolveText={resolveText} />
+              ) : row.status === null ? null : (
                 <StatusPill tone={row.status.tone} labelKey={row.status.labelKey} resolveText={resolveText} />
               )}
             </button>

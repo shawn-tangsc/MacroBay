@@ -27,18 +27,29 @@ function wireEvent(overrides: Partial<AgentSessionEventWire> = {}): AgentSession
 type Phase =
   | { kind: 'pending' }
   | { kind: 'epochs-missing' }
-  | { kind: 'no-epochs' }
-  | { kind: 'events-empty' }
-  | { kind: 'events'; events: AgentSessionEventWire[] }
+  | { kind: 'epochs-future' }
+  | { kind: 'no-epochs'; ledgerSince?: string | null }
+  | { kind: 'events-empty'; twoEpochs?: boolean }
+  | { kind: 'events'; events: AgentSessionEventWire[]; twoEpochs?: boolean }
+
+const rangeRows = vi.fn()
 
 function installPlatform(phase: Phase): void {
-  const epochs = phase.kind === 'no-epochs' || phase.kind === 'epochs-missing'
+  const twoEpochs = phase.kind === 'events' || phase.kind === 'events-empty' ? phase.twoEpochs === true : false
+  const epochs = phase.kind === 'no-epochs' || phase.kind === 'epochs-missing' || phase.kind === 'epochs-future'
     ? []
-    : [{ runtimeEpoch: 'epoch-1', firstSeq: 0, lastSeq: 1, eventCount: 2, startedAt: NOW, lastAt: NOW }]
+    : twoEpochs
+      ? [
+          { runtimeEpoch: 'epoch-2', firstSeq: 0, lastSeq: 1, eventCount: 2, startedAt: NOW, lastAt: NOW },
+          { runtimeEpoch: 'epoch-1', firstSeq: 0, lastSeq: 1, eventCount: 2, startedAt: NOW, lastAt: NOW }
+        ]
+      : [{ runtimeEpoch: 'epoch-1', firstSeq: 0, lastSeq: 1, eventCount: 2, startedAt: NOW, lastAt: NOW }]
   const listEpochs = vi.fn(() => {
     if (phase.kind === 'pending') return new Promise(() => undefined)
     if (phase.kind === 'epochs-missing') return Promise.resolve({ ok: false, reason: 'ledger-unavailable' })
-    return Promise.resolve({ ok: true, epochs })
+    if (phase.kind === 'epochs-future') return Promise.resolve({ ok: false, reason: 'ledger-schema-future' })
+    const ledgerSince = phase.kind === 'no-epochs' ? phase.ledgerSince ?? null : '2026-01-01T00:00:00.000Z'
+    return Promise.resolve({ ok: true, epochs, ledgerSince })
   })
   const listEvents = vi.fn(() => {
     if (phase.kind === 'pending') return new Promise(() => undefined)
@@ -47,13 +58,19 @@ function installPlatform(phase: Phase): void {
     return Promise.resolve({ ok: true, events: [] })
   })
   Object.assign(window, {
-    platform: { agents: { listSessionEventEpochs: listEpochs, listSessionEvents: listEvents } }
+    platform: {
+      agents: {
+        listSessionEventEpochs: listEpochs,
+        listSessionEvents: listEvents,
+        listSessionEventsBySeqRange: rangeRows
+      }
+    }
   })
 }
 
-const panel = (): React.ReactElement => (
+const panel = (sessionCreatedAt: string | null = '2026-06-01T00:00:00.000Z'): React.ReactElement => (
   <AgentTextProvider language="zh-CN">
-    <AgentProcessPanel sessionId="session-1" />
+    <AgentProcessPanel sessionId="session-1" sessionCreatedAt={sessionCreatedAt} />
   </AgentTextProvider>
 )
 
@@ -117,5 +134,173 @@ describe('过程面板：首帧只画「正在读」', () => {
     expect(host.querySelector('[data-state="error"]')).not.toBeNull()
     expect(host.querySelector('[data-state="empty"]')).toBeNull()
     expect(host.textContent).toContain('重试')
+  })
+})
+
+describe('过程面板：六种「没有」两两看得出区别', () => {
+  it('早于过程记录上线 → 陈述句（不是空态、也不是错误）', async () => {
+    installPlatform({ kind: 'no-epochs', ledgerSince: '2026-09-01T00:00:00.000Z' })
+    const host = await renderAndWait(panel('2026-06-01T00:00:00.000Z'))
+    expect(host.querySelector('[data-process-notice]')).not.toBeNull()
+    expect(host.textContent).toContain('早于过程记录上线')
+  })
+
+  it('在记录上线之后建的会话却一条没有 → 空态，与上一条不是同一句', async () => {
+    installPlatform({ kind: 'no-epochs', ledgerSince: '2026-09-01T00:00:00.000Z' })
+    const host = await renderAndWait(panel('2026-10-01T00:00:00.000Z'))
+    expect(host.querySelector('[data-process-notice]')).toBeNull()
+    expect(host.querySelector('[data-state="empty"]')).not.toBeNull()
+    // 平台那句是「还没有发生过」；和「早于上线」不是一句。
+    expect(host.textContent).not.toContain('早于过程记录上线')
+    expect(host.textContent).toContain('还没有发生过')
+  })
+
+  it('这一段没有事件 → 另一句空态（「这段时间里确实没有记录」）', async () => {
+    installPlatform({ kind: 'events-empty' })
+    const host = await renderAndWait(panel())
+    expect(host.querySelector('[data-state="empty"]')).not.toBeNull()
+    expect(host.textContent).toContain('这段时间里确实没有记录')
+  })
+
+  it('库比本版新 → 陈述句且**不给重试**（重试不会变好）', async () => {
+    installPlatform({ kind: 'epochs-future' })
+    const host = await renderAndWait(panel())
+    expect(host.querySelector('[data-process-notice]')).not.toBeNull()
+    expect(host.textContent).toContain('比当前版本新')
+    expect(host.textContent).not.toContain('重试')
+  })
+
+  it('账本没建好 → 错误 + 重试，且句子与「库太新」不同', async () => {
+    installPlatform({ kind: 'epochs-missing' })
+    const host = await renderAndWait(panel())
+    expect(host.querySelector('[data-state="error"]')).not.toBeNull()
+    expect(host.textContent).toContain('账本还没建好')
+    expect(host.textContent).toContain('重试')
+  })
+})
+
+describe('过程面板：第二段的三格', () => {
+  it('有更早的段 → 画「运行时重启过，以下是新的一段」', async () => {
+    installPlatform({ kind: 'events', twoEpochs: true, events: [wireEvent({ seq: 0 })] })
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('运行时重启过')
+  })
+
+  it('不认识的一步 → 先给「有 N 步不认识」', async () => {
+    installPlatform({
+      kind: 'events',
+      events: [
+        wireEvent({ seq: 0, kind: 'unknown', payload: { chunkType: 'brand-new' } }),
+        wireEvent({ seq: 1, kind: 'unknown', payload: { chunkType: 'another-new' } })
+      ]
+    })
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('有 2 步不认识')
+    expect(host.textContent).toContain('brand-new')
+  })
+
+  it('折起一段 → 点展开走区间通道，原文回来后才显示', async () => {
+    const events: AgentSessionEventWire[] = Array.from({ length: 20 }, (_, index) =>
+      wireEvent({
+        seq: index,
+        kind: index % 2 === 0 ? 'tool-call' : 'tool-result',
+        payload: index % 2 === 0 ? { toolCallId: `c${index}` } : { toolCallId: `c${index - 1}`, status: 'ok' }
+      })
+    )
+    installPlatform({ kind: 'events', events })
+    rangeRows.mockResolvedValue({
+      ok: true,
+      events: events.slice(0, 2)
+    })
+
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('已折起 · 20 步')
+    const expand = host.querySelector('.agent-process__expand') as HTMLButtonElement
+    await act(async () => {
+      expand.click()
+    })
+    await vi.waitFor(() => {
+      expect(rangeRows).toHaveBeenCalledWith('session-1', { runtimeEpoch: 'epoch-1', fromSeq: 0, toSeq: 19 })
+    })
+    expect(host.textContent).toContain('收起')
+  })
+})
+
+describe('过程面板：审批四态与折起时的加载', () => {
+  const approvalEvents = (decision: Record<string, unknown>): AgentSessionEventWire[] => [
+    wireEvent({
+      seq: 0,
+      kind: 'approval',
+      payload: { phase: 'request', approvalId: 'a1', toolCallId: 'c1', toolName: 'write_file' }
+    }),
+    wireEvent({
+      seq: 1,
+      kind: 'approval',
+      payload: { phase: 'decision', approvalId: 'a1', ...decision },
+      createdAt: '2026-12-03T09:00:09.000Z'
+    })
+  ]
+
+  it('超时那一条写「超时未处理」，不许画成「已拒绝」', async () => {
+    installPlatform({ kind: 'events', events: approvalEvents({ decision: 'deny', decidedBy: 'timeout' }) })
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('超时未处理')
+    expect(host.textContent).not.toContain('已拒绝')
+  })
+
+  it('读者拒绝那一条写「已拒绝」，与超时不是同一句', async () => {
+    installPlatform({ kind: 'events', events: approvalEvents({ decision: 'deny', decidedBy: 'user' }) })
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('已拒绝')
+    expect(host.textContent).not.toContain('超时未处理')
+  })
+
+  it('等待中：只有请求没有裁决 → 「等待你确认」', async () => {
+    installPlatform({
+      kind: 'events',
+      events: [
+        wireEvent({
+          seq: 0,
+          kind: 'approval',
+          payload: { phase: 'request', approvalId: 'a1', toolCallId: 'c1', toolName: 'write_file' }
+        })
+      ]
+    })
+    const host = await renderAndWait(panel())
+    expect(host.textContent).toContain('等待你确认')
+  })
+
+  it('展开折起段时加载只占那一行：时间线不重画、不闪成空', async () => {
+    let resolveRange!: (value: { ok: true; events: AgentSessionEventWire[] }) => void
+    const pending = new Promise<{ ok: true; events: AgentSessionEventWire[] }>((resolve) => {
+      resolveRange = resolve
+    })
+    rangeRows.mockReturnValue(pending)
+    const events: AgentSessionEventWire[] = [
+      // 前面留一条非工具行：折起的只是那 20 条工具行，时间线本身还在。
+      wireEvent({ seq: 0, kind: 'turn-start', payload: { cause: 'reader' } }),
+      ...Array.from({ length: 20 }, (_, index) =>
+        wireEvent({
+          seq: index + 1,
+          kind: index % 2 === 0 ? 'tool-call' : 'tool-result',
+          payload: index % 2 === 0 ? { toolCallId: `c${index}` } : { toolCallId: `c${index - 1}`, status: 'ok' }
+        })
+      )
+    ]
+    installPlatform({ kind: 'events', events })
+
+    const host = await renderAndWait(panel())
+    expect(host.querySelectorAll('.agent-process__row').length).toBeGreaterThan(0)
+    const expand = host.querySelector('.agent-process__expand') as HTMLButtonElement
+    await act(async () => {
+      expand.click()
+    })
+    // 读还在飞的时候：时间线仍在、只在那一行里有加载标记。
+    expect(host.querySelectorAll('.agent-process__row').length).toBeGreaterThan(0)
+    expect(host.querySelector('.agent-process__folded [data-loading-state]')).not.toBeNull()
+    await act(async () => {
+      resolveRange({ ok: true, events: events.slice(0, 2) })
+      await pending
+    })
   })
 })

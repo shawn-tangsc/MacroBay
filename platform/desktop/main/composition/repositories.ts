@@ -13,7 +13,8 @@ import { createAgentPlatformServices } from '../../../ai/agent-platform/services
 import {
   listAgentSessionEventEpochs,
   listAgentSessionEventsByEpoch,
-  listAgentSessionEventsBySeqRange
+  listAgentSessionEventsBySeqRange,
+  readAgentSessionEventLedgerSince
 } from '../../../ai/agent-platform/repositories/agentSessionEvents'
 import { createAgentPlatformDatabase } from '../../../ai/agent-platform/db/createAgentPlatformDatabase'
 import { createAssistantPlatformDatabase } from '../../../ai/assistant-platform/db/createAssistantPlatformDatabase'
@@ -243,7 +244,8 @@ const agentServices = createAgentPlatformServices(agentStore, {
     sessionEvents: {
       listByEpoch: (input) => listAgentSessionEventsByEpoch(agentDatabase, input),
       listBySeqRange: (input) => listAgentSessionEventsBySeqRange(agentDatabase, input),
-      listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input)
+      listEpochs: (input) => listAgentSessionEventEpochs(agentDatabase, input),
+      ledgerSince: () => readAgentSessionEventLedgerSince(agentDatabase)
     },
     taskMutationAudits: {
       listByTask: agentRepositories.taskMutationAudits.listByTask,

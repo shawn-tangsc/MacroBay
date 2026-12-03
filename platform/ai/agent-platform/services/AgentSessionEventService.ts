@@ -68,7 +68,7 @@ export type AgentSessionEventReadResult =
   | { ok: false; reason: AgentSessionEventsUnavailableReason; detail?: string }
 
 export type AgentSessionEventEpochListResult =
-  | { ok: true; epochs: readonly AgentSessionEventEpochSummary[] }
+  | { ok: true; epochs: readonly AgentSessionEventEpochSummary[]; ledgerSince: string | null }
   | { ok: false; reason: AgentSessionEventsUnavailableReason; detail?: string }
 
 function reasonFor(error: unknown): { reason: AgentSessionEventsUnavailableReason; detail?: string } {
@@ -128,7 +128,7 @@ export class AgentSessionEventService {
     if (!queries) return { ok: false, reason: 'ledger-unavailable' }
     if (!(await this.sessionExists(input.sessionId))) return { ok: false, reason: 'session-not-found' }
     try {
-      return { ok: true, epochs: queries.listEpochs(input) }
+      return { ok: true, epochs: queries.listEpochs(input), ledgerSince: queries.ledgerSince?.() ?? null }
     } catch (error) {
       return { ok: false, ...reasonFor(error) }
     }

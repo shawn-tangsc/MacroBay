@@ -158,6 +158,8 @@ export type AgentPlatformQueryAdapters = {
     listEpochs: (input: {
       sessionId: string
     }) => import('../repositories/agentSessionEvents').AgentSessionEventEpochSummary[]
+    /** 过程记录从什么时候开始（账本版本行的 updated_at）；读不出返回 null。 */
+    ledgerSince?: () => string | null
   }
   taskRunLogs?: {
     get: (runLogId: string) => import('../schemas/taskSchemas').TaskRunLogEntity | null

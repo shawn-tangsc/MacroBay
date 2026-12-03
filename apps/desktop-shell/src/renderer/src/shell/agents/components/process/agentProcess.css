@@ -124,3 +124,60 @@
   color: var(--text-muted);
   font-size: var(--font-meta);
 }
+
+/* 「组件表达不了」的两句陈述（见 AgentProcessNotice）：没有动作、没有图标，
+   排版与 StateView 的空/错态同一档，避免读者把它当成另一种东西。 */
+.agent-process__notice {
+  margin: 0;
+  padding: 16px 4px;
+  color: var(--text-muted);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.agent-process__epoch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.agent-process__marker {
+  padding: 6px 8px;
+  border-left: 2px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.agent-process__folded {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.agent-process__folded-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 12px;
+}
+
+.agent-process__expand {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--font-meta);
+  cursor: pointer;
+}
+
+.agent-process__row-warning {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}

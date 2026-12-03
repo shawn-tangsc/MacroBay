@@ -378,6 +378,19 @@ export function listAgentSessionEventEpochs(
   }))
 }
 
+/**
+ * 「这台机器上的过程记录从什么时候开始」——账本版本行的 `updated_at`。
+ *
+ * 用途只有一个：区分「这个会话从来没记过」和「这个会话早于过程记录上线，当时没有记」。
+ * 没有这个基准，两种就不能分开说，而它们对读者是两件事。读不出就返回 null（不猜）。
+ */
+export function readAgentSessionEventLedgerSince(database: AgentPlatformDatabase): string | null {
+  const row = database.connection
+    .prepare('select updated_at from agent_platform_state_entries where key = ?')
+    .get(AGENT_SESSION_EVENTS_VERSION_KEY) as { updated_at?: string } | undefined
+  return typeof row?.updated_at === 'string' && row.updated_at !== '' ? row.updated_at : null
+}
+
 /** 一个 epoch 内 `[fromSeq, toSeq]` 两端都含的一段，按 `seq` 升序。 */
 export function listAgentSessionEventsBySeqRange(
   database: AgentPlatformDatabase,

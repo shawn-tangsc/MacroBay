@@ -53,5 +53,10 @@ export type AgentSessionEventsReadResult =
   | { ok: false; reason: AgentSessionEventsUnavailableReason; detail?: string }
 
 export type AgentSessionEventEpochsReadResult =
-  | { ok: true; epochs: AgentSessionEventEpochWire[] }
+  | {
+      ok: true
+      epochs: AgentSessionEventEpochWire[]
+      /** 过程记录从什么时候开始（账本版本行的 updated_at）；读不出就是 null。 */
+      ledgerSince: string | null
+    }
   | { ok: false; reason: AgentSessionEventsUnavailableReason; detail?: string }

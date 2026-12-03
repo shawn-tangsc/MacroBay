@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
+import { Select } from 'antd'
 
 import { LoadingState } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
@@ -7,70 +8,214 @@ import { STATE_VIEW_ACTION_KEYS } from '@platform/ui/components/state/stateViewT
 import { useAgentText } from '../../agentTextProvider'
 import { resolveAgentTextKey } from '../../agentTooltipText'
 import AgentProcessDetail from './AgentProcessDetail'
-import AgentProcessIndex from './AgentProcessIndex'
-import { useAgentSessionProcess } from './useAgentSessionProcess'
-import type { AgentProcessRow } from './agentProcessViewModel'
+import AgentProcessIndex, { type AgentProcessFoldView } from './AgentProcessIndex'
+import AgentProcessNotice from './AgentProcessNotice'
+import { listSessionEventsByRangeViaApi } from './agentProcessDataApi'
+import { buildAgentProcessRows } from './agentProcessViewModel'
+import { useAgentSessionProcess, type AgentProcessLoadState } from './useAgentSessionProcess'
 
 import './agentProcess.css'
+
+type AgentProcessPanelProps = {
+  sessionId: string
+  /** 会话创建时刻：判「早于过程记录上线」用。缺了就不判这一档。 */
+  sessionCreatedAt?: string | null
+}
 
 /**
  * 「过程」正文：左索引 + 右详情。
  *
  * 数据只走三条只读通道，渲染层没有写事件的路，也没有跨会话读的路。
- * 三种「空」与「读不到」分开画：会话从没记过 / 这一段确实没有 / 读不到（具名原因 + 重试）。
- * 首帧只画「正在读」——先画空态再翻成时间线，等于先报一个还没查清的事实。
+ *
+ * 六种「没有」分开画，两两之间读者必须看得出区别：
+ * ```
+ * empty  早于过程记录上线 / 从没记过 / 这一段没有事件
+ * error  账本没建好 / 库比本版新 / 版本读不出 / 其它读失败
+ * ```
+ * 首帧只画「正在读」：先画空态再翻成时间线，等于先报一个还没查清的事实。
  */
-export default function AgentProcessPanel({ sessionId }: { sessionId: string }): React.ReactElement {
+export default function AgentProcessPanel({
+  sessionId,
+  sessionCreatedAt = null
+}: AgentProcessPanelProps): React.ReactElement {
   const t = useAgentText()
+  const processText = t.processFlow
   const resolveText = (key: string): string => resolveAgentTextKey(t, key)
-  const { state, reload } = useAgentSessionProcess({ sessionId, open: true })
+  const { state, reload, selectEpoch } = useAgentSessionProcess({
+    sessionId,
+    sessionCreatedAt,
+    open: true
+  })
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null)
+  const [expandedFolds, setExpandedFolds] = useState<ReadonlySet<string>>(() => new Set())
+  const [folds, setFolds] = useState<Readonly<Record<string, AgentProcessFoldView>>>({})
 
-  const rows: readonly AgentProcessRow[] = state.status === 'ready' ? state.rows : []
-  const selected = rows.find((row) => row.seq === selectedSeq) ?? null
+  const toggleFold = useCallback((key: string, fromSeq: number, toSeq: number): void => {
+    setExpandedFolds((current) => {
+      const next = new Set(current)
+      if (next.has(key)) {
+        next.delete(key)
+        return next
+      }
+      next.add(key)
+      return next
+    })
+    setFolds((current) => {
+      if (current[key] !== undefined) return current
+      return {
+        ...current,
+        [key]: { count: toSeq - fromSeq + 1, status: 'loading', rows: [] }
+      }
+    })
+    const epoch = key.slice(0, key.indexOf(':'))
+    if (epoch === '') return
+    void listSessionEventsByRangeViaApi(window.platform, sessionId, epoch, fromSeq, toSeq).then((result) => {
+      setFolds((current) => {
+        if (current[key] === undefined) return current
+        if (!result.ok) return { ...current, [key]: { ...current[key]!, status: 'failed' } }
+        return {
+          ...current,
+          [key]: { count: result.events.length, status: 'ready', rows: buildAgentProcessRows(result.events) }
+        }
+      })
+    })
+  }, [sessionId])
 
+  return renderState({
+    state,
+    resolveText,
+    processText,
+    selectedSeq,
+    onSelect: setSelectedSeq,
+    onRetry: reload,
+    onSelectEpoch: selectEpoch,
+    folds,
+    expandedFolds,
+    onToggleFold: toggleFold
+  })
+}
+
+function renderState(input: {
+  state: AgentProcessLoadState
+  resolveText: (key: string) => string
+  processText: ReturnType<typeof useAgentText>['processFlow']
+  selectedSeq: number | null
+  onSelect: (seq: number) => void
+  onRetry: () => void
+  onSelectEpoch: (epoch: string) => void
+  folds: Readonly<Record<string, AgentProcessFoldView>>
+  expandedFolds: ReadonlySet<string>
+  onToggleFold: (key: string, fromSeq: number, toSeq: number) => void
+}): React.ReactElement {
+  const { state, processText, resolveText } = input
   if (state.status === 'loading') {
-    return <LoadingState label={resolveText('processFlow.loading')} />
+    return <LoadingState label={processText.loading} />
+  }
+  if (state.status === 'before-ledger') {
+    // 组件表达不了（见 AgentProcessNotice）：empty 闭集里没有「早于记录上线」这一码。
+    return <AgentProcessNotice sentence={processText.beforeLedger} />
   }
   if (state.status === 'never-recorded') {
-    // 这个会话一条过程都没记过：**没有可给的下一步**（没有「创建一条记录」这种动作），
-    // 所以用 `not-yet`（动作档 = forbidden）。`never-created` 是 required + `create`，
-    // 那是「你去建一条」，在这一屏是假的。
     return <StateView state="empty" reasonCode="not-yet" size="sm" />
   }
   if (state.status === 'segment-empty') {
-    // 这一段确实没有事件：与上面的「从没记过」是两句不同的话，句子里带「这段时间」。
     return <StateView state="empty" reasonCode="nothing-in-window" size="sm" />
   }
   if (state.status === 'unavailable') {
+    if (state.reason === 'ledger-schema-future') {
+      // 重试不会让它变好（要升级应用），所以这里**不给重试**——给了就是假按钮。
+      return <AgentProcessNotice sentence={processText.unavailable.ledgerFuture} />
+    }
+    const sentenceKey =
+      state.reason === 'ledger-unavailable'
+        ? 'ledgerUnavailable'
+        : state.reason === 'ledger-version-unreadable'
+          ? 'ledgerVersionUnreadable'
+          : state.reason === 'session-not-found'
+            ? 'sessionNotFound'
+            : state.reason === 'invalid-input'
+              ? 'invalidInput'
+              : 'readFailed'
     return (
       <StateView
         state="error"
         reasonCode="unreadable"
         size="sm"
-        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: reload }}
+        details={{ bodyText: processText.unavailable[sentenceKey] }}
+        action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: input.onRetry }}
       />
     )
   }
+
+  const selectedRow =
+    state.items.find((item) => item.type === 'row' && item.row.seq === input.selectedSeq)
+  const row = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.row : null
+  const approval = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.approval : null
+  const callWithoutResult = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.callWithoutResult : false
   return (
     <div className="agent-process">
-      <AgentProcessIndex
-        rows={rows}
-        selectedSeq={selectedSeq}
-        onSelect={setSelectedSeq}
-        resolveText={resolveText}
-        label={resolveText('processFlow.title')}
-        countLabel={String(rows.length)}
-      />
+      <div>
+        {state.epochs.length > 1 ? (
+          <div className="agent-process__epoch">
+            <span>{processText.epochSelectLabel}</span>
+            <Select
+              size="small"
+              value={state.epoch}
+              aria-label={processText.epochSelectLabel}
+              onChange={(value: string) => input.onSelectEpoch(value)}
+              options={state.epochs.map((item, index) => ({
+                value: item.runtimeEpoch,
+                label: processText.epochCount(index + 1, state.epochs.length)
+              }))}
+            />
+          </div>
+        ) : null}
+        <AgentProcessIndex
+          items={state.items}
+          selectedSeq={input.selectedSeq}
+          onSelect={input.onSelect}
+          resolveText={resolveText}
+          label={processText.title}
+          countLabel={String(state.items.length)}
+          folds={input.folds}
+          expandedFolds={input.expandedFolds}
+          onToggleFold={input.onToggleFold}
+          text={{
+            unknownSummary: processText.unknownSummary,
+            folded: processText.folded,
+            expand: processText.expand,
+            collapse: processText.collapse,
+            expandFailed: processText.expandFailed,
+            callWithoutResult: processText.callWithoutResult,
+            epochBreak: processText.epochBreak,
+            loading: processText.loading
+          }}
+        />
+      </div>
       <AgentProcessDetail
-        row={selected}
+        row={row}
+        approval={approval}
+        callWithoutResult={callWithoutResult}
         resolveText={resolveText}
         labels={{
-          what: resolveText('processFlow.detail.what'),
-          got: resolveText('processFlow.detail.got'),
-          state: resolveText('processFlow.detail.state'),
-          prompt: resolveText('processFlow.detailPrompt')
+          what: processText.detail.what,
+          got: processText.detail.got,
+          state: processText.detail.state,
+          prompt: processText.detailPrompt
         }}
+        approvalText={{
+          waiting: processText.approval.waiting,
+          approved: processText.approval.approved,
+          denied: processText.approval.denied,
+          timedOut: processText.approval.timedOut,
+          who: processText.approval.who,
+          byReader: processText.approval.byReader,
+          byChannel: processText.approval.byChannel,
+          bySessionStop: processText.approval.bySessionStop,
+          byRuntimeDispose: processText.approval.byRuntimeDispose,
+          waited: processText.approval.waited
+        }}
+        callWithoutResultText={processText.callWithoutResult}
       />
     </div>
   )

@@ -10,10 +10,36 @@ export type AgentTextProcess = {
     title: string
     open: string
     loading: string
+    /** 这一段还没有事件（会话有记录，只是这一段没有）。 */
+    segmentEmpty: string
+    /** 这台机器开始记了，但这个会话一条都没有。 */
     neverRecorded: string
-    turnNotStarted: string
-    emptyIndex: string
+    /** 会话比过程记录上线还早：当时没有记，不是丢了。 */
+    beforeLedger: string
     detailPrompt: string
+    /** 段切换（运行时重启过，一共有几段）。 */
+    epochSelectLabel: string
+    epochCount: (current: number, total: number) => string
+    epochBreak: string
+    /** 「有 N 步不认识」。 */
+    unknownSummary: (count: number, types: string) => string
+    /** 「已折起 · N 步」。 */
+    folded: (count: number) => string
+    expand: string
+    collapse: string
+    expandFailed: string
+    /** 同 toolCallId 只有 call 没有 result，且这一轮已经结束。 */
+    callWithoutResult: string
+    /** 读不到：按原因各一句，六种不许合并。 */
+    unavailable: {
+      ledgerUnavailable: string
+      ledgerFuture: string
+      ledgerVersionUnreadable: string
+      readFailed: string
+      sessionNotFound: string
+      invalidInput: string
+      upgradeApp: string
+    }
     detail: Record<'what' | 'got' | 'state', string>
     kind: Record<
       | 'turnStart'
@@ -33,6 +59,18 @@ export type AgentTextProcess = {
       'ok' | 'error' | 'denied' | 'timeout' | 'cancelled' | 'success' | 'paused' | 'failed',
       string
     >
+    approval: {
+      waiting: string
+      approved: string
+      denied: string
+      timedOut: string
+      byReader: string
+      byChannel: string
+      bySessionStop: string
+      byRuntimeDispose: string
+      waited: (duration: string) => string
+      who: string
+    }
     fields: {
       tool: string
       product: string
