@@ -6,6 +6,7 @@ import { renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
 } from './calendarReleaseBroadcast'
+import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import type {
   CalendarBroadcastCandidate as CalendarReminderCandidate,
   CalendarBroadcastEvent as CalendarReminderEvent,
@@ -60,6 +61,13 @@ export type CalendarEventReminderDeps = Readonly<{
   /** 读者设置时区；**只用于显示**，判断只认 UTC。 */
   timeZone: () => string
   log?: (line: Readonly<{ kind: 'skipped'; reason: CalendarReminderSkipReason; count: number } | { kind: 'submitted'; count: number }>) => void
+  /**
+   * 日期类（市场结构日 / 节假日 / 期权重要到期）的当天事实：**由装配处用既有读口算好交进来**，
+   * 作业只负责「到点没有」与合并措辞。不给就不发这一类（不是「明天没有」）。
+   */
+  readDayTypeSources?: (day: string) => CalendarDayTypeSources
+  /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
+  localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
 }>
 
 export type CalendarEventReminderRunResult = Readonly<{
@@ -111,6 +119,48 @@ export function registerCalendarEventReminderJob(
   runOnce: () => Promise<CalendarEventReminderRunResult>
   applySchedule: (enabled: boolean) => void
 }> {
+  /** 这一拍发出去的日期类候选（只为回报结果；正文与键在上面那个请求里）。 */
+  let dayTypeCandidate: CalendarReminderCandidate | undefined
+
+  /** 日期类那一条的提交请求；不在 20:00 那一拍、或明天没有、或源读不到 → `undefined`。 */
+  function buildDayTypeRequest(enabled: boolean): NotificationSubmitRequest | undefined {
+    dayTypeCandidate = undefined
+    if (!enabled || deps.readDayTypeSources === undefined) return undefined
+    const clock = localClockOf(deps.now(), deps.timeZone())
+    // 20 点那一拍（扫描 5 分钟一次）：同一天重复扫到由平台按同一个键合并。
+    if (clock.hour !== 20) return undefined
+    const day = tomorrowOf(clock.day)
+    const built = buildCalendarDayTypeBroadcast({ ...deps.readDayTypeSources(day), day })
+    if (built.state !== 'send') {
+      if (built.state === 'unavailable') {
+        deps.log?.({ kind: 'skipped', reason: 'settings-unreadable', count: 0 })
+      }
+      return undefined
+    }
+    dayTypeCandidate = {
+      eventKey: `daytype:${built.day}`,
+      title: built.rendered['zh-CN'],
+      scheduledAt: `${built.day}T00:00:00.000Z`,
+      offsetMinutes: 1440,
+      remainingMinutes: 0,
+      dedupeKey: built.dedupeKey
+    } as CalendarReminderCandidate
+    return {
+      eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
+      dedupeVars: {
+        builder: 'template',
+        vars: { eventKey: `daytype:${built.day}`, scheduledAt: `${built.day}T00:00:00.000Z`, offsetMinutes: 'daytype' }
+      },
+      rendered: {
+        'zh-CN': { title: `明天（${built.day.slice(5)}）`, body: built.rendered['zh-CN'], reason: '你打开了日历事件的发布前播报。' },
+        'en-US': { title: `Tomorrow (${built.day.slice(5)})`, body: built.rendered['en-US'], reason: 'You turned on the pre-release broadcast for calendar events.' }
+      },
+      actions: [],
+      narrowedDisruptionLevels: ['channel'],
+      occurredAt: deps.now()
+    }
+  }
+
   const runOnce = async (): Promise<CalendarEventReminderRunResult> => {
     const read = deps.readSettings()
     // 读不到设置：这一轮**什么都不判**。既不说「关着」（那是替读者关掉提醒），也不按默认去推。
@@ -138,6 +188,21 @@ export function registerCalendarEventReminderJob(
         // 采集与日历本身不受影响；平台的诊断里有这次失败。
       }
     }
+    /**
+     * **日期类：前一日 20:00 说一条「明天：…」**（用户 2026-12-03 23:3x）。
+     *
+     * 只在这个点发：不看四档、不按对象拆；同一天几项并成一句。读不到源时不发（并记具名原因），
+     * **绝不写「明天没有」**——那会把「我们没读到」说成「市场很安静」。
+     */
+    const dayType = buildDayTypeRequest(settings.enabled)
+    if (dayType !== undefined) {
+      try {
+        await deps.submit(dayType)
+        submitted.push(dayTypeCandidate!)
+      } catch {
+        // 与逐条播报同一规矩：一条失败不影响别的，下一拍同键会再试。
+      }
+    }
     if (submitted.length > 0) deps.log?.({ kind: 'submitted', count: submitted.length })
     return { submitted, skipped: selection.skipped }
   }
@@ -156,4 +221,27 @@ export function registerCalendarEventReminderJob(
   else deps.log?.({ kind: 'skipped', reason: 'settings-unreadable', count: 1 })
 
   return { runOnce, applySchedule }
+}
+
+/** 读者时区的「几点」与「哪一天」：只用于「前一日 20:00」这一个时点，不参与任何时刻换算。 */
+export function localClockOf(nowIso: string, timeZone: string): Readonly<{ hour: number; day: string }> {
+  const at = new Date(nowIso)
+  if (!Number.isFinite(at.getTime())) return { hour: -1, day: '' }
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false
+    }).formatToParts(at)
+    const pick = (type: string): string => parts.find((part) => part.type === type)?.value ?? ''
+    // `en-CA` 的 hour 在 24 点边界可能给 "24"：按 0 点记。
+    const hour = Number(pick('hour')) % 24
+    return { hour: Number.isFinite(hour) ? hour : -1, day: `${pick('year')}-${pick('month')}-${pick('day')}` }
+  } catch { return { hour: -1, day: '' } }
+}
+
+/** 本地日期的次日（`YYYY-MM-DD` + 1 天，纯日历运算，不涉及时区换算）。 */
+export function tomorrowOf(day: string): string {
+  const at = new Date(`${day}T00:00:00.000Z`)
+  if (!Number.isFinite(at.getTime())) return day
+  at.setUTCDate(at.getUTCDate() + 1)
+  return at.toISOString().slice(0, 10)
 }

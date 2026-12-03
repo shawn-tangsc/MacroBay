@@ -11,6 +11,7 @@ import {
   type CalendarEventReminderDeps
 } from './calendarEventReminderJob'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
+import { buildCalendarDayTypeBroadcast } from './calendarDayTypeBroadcast'
 
 const NOW = '2026-11-07T12:00:00.000Z'
 
@@ -31,6 +32,8 @@ function harness(input: Readonly<{
   settings?: CalendarReminderSettings
   events?: readonly CalendarBroadcastEvent[]
   timeZone?: string
+  now?: string
+  dayType?: (day: string) => Parameters<typeof buildCalendarDayTypeBroadcast>[0]
 }> = {}) {
   const setSchedule = vi.fn()
   const removeSchedule = vi.fn()
@@ -41,8 +44,9 @@ function harness(input: Readonly<{
     readSettings: () => ({ state: 'readable' as const, settings: input.settings ?? settings() }),
     readEvents: () => input.events ?? [event()],
     submit: submit as never,
-    now: () => NOW,
+    now: () => input.now ?? NOW,
     timeZone: () => input.timeZone ?? 'Asia/Shanghai',
+    ...(input.dayType === undefined ? {} : { readDayTypeSources: input.dayType }),
     log
   }
   const jobRuntime = { registerHandler, setSchedule, removeSchedule }
@@ -197,4 +201,44 @@ describe('calendar reminder job', () => {
     expect(submit).toHaveBeenCalledTimes(2)
     expect(result.submitted.map((candidate) => candidate.eventKey)).toEqual(['b'])
   })
+
+describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
+  const sources = (day: string) => ({
+    day,
+    marketStructure: [{ kind: 'market-structure' as const, label: { 'zh-CN': '四巫日', 'en-US': 'Quad witching' } }],
+    optionExpiry: { state: 'important' as const, label: { 'zh-CN': '期权重要到期', 'en-US': 'Significant options expiry' } },
+    closures: { state: 'available' as const, closed: null, earlyClose: null }
+  })
+
+  it('20 点那拍发一条，标题是明天、正文是合并句，键按天', async () => {
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    await job.runOnce()
+    const request = submit.mock.calls.at(-1)![0]
+    expect(request.dedupeVars).toMatchObject({
+      vars: { eventKey: 'daytype:2026-12-05', scheduledAt: '2026-12-05T00:00:00.000Z', offsetMinutes: 'daytype' }
+    })
+    expect(request.rendered!['zh-CN']!.title).toContain('明天')
+    expect(request.rendered!['zh-CN']!.body).toContain('明天：四巫日、期权重要到期')
+    expect(request.narrowedDisruptionLevels).toEqual(['channel'])
+  })
+
+  it('不是 20 点那一拍不发（一天只发一次，不按四档重复）', async () => {
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-04T09:00:00.000Z', dayType: sources
+    })
+    await job.runOnce()
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('源读不到：不发，也不写「明天没有」', async () => {
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z',
+      dayType: (day: string) => ({ day, closures: { state: 'unavailable' as const, reason: 'table-missing' } })
+    })
+    await job.runOnce()
+    expect(submit).not.toHaveBeenCalled()
+  })
+})
 })
