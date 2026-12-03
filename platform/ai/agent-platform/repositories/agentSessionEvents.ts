@@ -323,6 +323,61 @@ export function listAgentSessionEventsByEpoch(
   return listByRange(database.connection, query.sessionId, query.runtimeEpoch)
 }
 
+/**
+ * 这个会话有几段 epoch（一次启动一段），最近一段在前。
+ *
+ * 为什么要它：界面要画「运行时重启过，以下是新的一段」，也要能翻回重启前那一段。
+ * 只给「某一 epoch 的事件」而没有 epoch 清单的话，旧的一段就没有入口了。
+ *
+ * 排序用的是 epoch 内的 `created_at`（实录到 UTC），**不是事件顺序**——事件顺序只认 `seq`；
+ * epoch 之间没有可比的序号（每段都从 0 开始），所以只能按最后写入时刻倒排。
+ * 系统时钟被往回调会让这个顺序失真，这一点在技术稿里登记过，不在这里另造时间源。
+ */
+export type AgentSessionEventEpochSummary = {
+  runtimeEpoch: string
+  firstSeq: number
+  lastSeq: number
+  eventCount: number
+  startedAt: string
+  lastAt: string
+}
+
+export function listAgentSessionEventEpochs(
+  database: AgentPlatformDatabase,
+  query: { sessionId: string }
+): AgentSessionEventEpochSummary[] {
+  assertLedgerReadable(database.connection)
+  const rows = database.connection
+    .prepare(
+      `select runtime_epoch,
+              min(seq) as first_seq,
+              max(seq) as last_seq,
+              count(*) as event_count,
+              min(created_at) as started_at,
+              max(created_at) as last_at
+         from ${TABLE}
+        where session_id = ?
+        group by runtime_epoch
+        order by max(created_at) desc, runtime_epoch desc`
+    )
+    .all(query.sessionId) as Array<{
+      runtime_epoch: string
+      first_seq: number
+      last_seq: number
+      event_count: number
+      started_at: string
+      last_at: string
+    }>
+  return rows.map((row) => ({
+    runtimeEpoch: row.runtime_epoch,
+    firstSeq: row.first_seq,
+    lastSeq: row.last_seq,
+    eventCount: row.event_count,
+    startedAt: row.started_at,
+    lastAt: row.last_at
+  }))
+}
+
 /** 一个 epoch 内 `[fromSeq, toSeq]` 两端都含的一段，按 `seq` 升序。 */
 export function listAgentSessionEventsBySeqRange(
   database: AgentPlatformDatabase,

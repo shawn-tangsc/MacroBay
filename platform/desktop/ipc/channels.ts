@@ -164,6 +164,17 @@ export const IpcChannels = {
   /** 频道设置页「选择文件夹…」：路径 → 工作区编号；没有就先登记一条（写操作，因此不在只读表里）。 */
   agentsEnsureWorkspace: 'platform:agents-ensure-workspace',
   agentsListSessionMessages: 'platform:agents-list-session-messages',
+  /**
+   * 过程事件账本（`agent_session_events`）的三个只读口。**没有任何写口**：
+   * 事件由运行时自己落账，渲染层只读。
+   *
+   * 三条分开而不是合成一条带可选参数：一段 epoch 的全部事件、折起的一段（seq 区间）、
+   * 这个会话有几段 epoch——三者在界面上是三次不同的需要，合成一条会让「区间没给全」
+   * 和「这一段确实没有事件」变成同一个返回值。
+   */
+  agentsListSessionEvents: 'platform:agents-list-session-events',
+  agentsListSessionEventsBySeqRange: 'platform:agents-list-session-events-by-seq-range',
+  agentsListSessionEventEpochs: 'platform:agents-list-session-event-epochs',
   agentsCreateSession: 'platform:agents-create-session',
   agentsUpdateAgent: 'platform:agents-update-agent',
   agentsDeleteAgent: 'platform:agents-delete-agent',

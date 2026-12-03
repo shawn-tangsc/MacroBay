@@ -431,6 +431,24 @@ describe('desktop main IPC surface', () => {
     expect(appSource).toContain("if (!productAcceptanceProfile.enabled) app.on('second-instance'")
   })
 
+  it('exposes the process ledger as three read-only channels and no write channel', () => {
+    // 账本只由运行时自己写（recorder 在主进程）。渲染层多出一个写口，就等于让界面能伪造
+    // 「这一步发生过」——这条用精确集合钉住：新增第四个 sessionEvent 通道必须先改这里。
+    const eventChannels = Object.keys(IpcChannels).filter((key) => /sessionEvent/i.test(key))
+    expect(eventChannels.sort()).toEqual([
+      'agentsListSessionEventEpochs',
+      'agentsListSessionEvents',
+      'agentsListSessionEventsBySeqRange'
+    ])
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEvents')
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventsBySeqRange')
+    expect(agentIpcSource).toContain('IpcChannels.agentsListSessionEventEpochs')
+    // preload 三个方法都在（读不到 ≠ 空：返回值是 { ok, events } / { ok:false, reason }）。
+    expect(preloadSource).toContain('listSessionEvents: (sessionId: string, query?: { runtimeEpoch?: string })')
+    expect(preloadSource).toContain('listSessionEventsBySeqRange: (')
+    expect(preloadSource).toContain('listSessionEventEpochs: (sessionId: string)')
+  })
+
   it('keeps assistant IPC handlers registered alongside agent handlers', () => {
     expect(assistantIpcSource).toContain('IpcChannels.assistantsList')
     expect(assistantIpcSource).toContain('IpcChannels.assistantsStreamOpen')
@@ -888,6 +906,10 @@ const AGENT_API_KEYS = [
   'cancelTaskRun',
   'listSessions',
   'listSessionMessages',
+  // 过程账本只读三面：形状守卫按 key 逐个核对，少了这里 `MissingAgentKey` 就不再是 never。
+  'listSessionEvents',
+  'listSessionEventsBySeqRange',
+  'listSessionEventEpochs',
   'createSession',
   'updateAgent',
   'deleteAgent',
@@ -964,7 +986,7 @@ describe('preload 分片后的形状', () => {
     expect(assistantsShapeComplete).toBe(true)
     expect(preloadSource).toContain('agents: createAgentsNamespace(ipcRenderer)')
     expect(preloadSource).toContain('assistants: createAssistantsNamespace(ipcRenderer)')
-    expect(AGENT_API_KEYS.length).toBe(58)
+    expect(AGENT_API_KEYS.length).toBe(61)
     expect(ASSISTANT_API_KEYS.length).toBe(29)
   })
 })

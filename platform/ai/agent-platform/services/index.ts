@@ -1,6 +1,7 @@
 export * from './AgentChannelService'
 export * from './AgentService'
 export * from './AgentSessionMessageService'
+export * from './AgentSessionEventService'
 export * from './AgentSessionService'
 export * from './AgentTaskService'
 export * from './AgentTaskAutomationQueryService'

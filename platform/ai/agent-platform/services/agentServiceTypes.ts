@@ -138,6 +138,27 @@ export type AgentPlatformQueryAdapters = {
   channelDeliveryTargets?: {
     hasEnabledTarget: (channelId: string, agentId: string) => boolean
   }
+  /**
+   * 过程事件账本的读侧（r49 §3.1）：只读、永远带 `sessionId`。
+   *
+   * 三个读法对应界面三种需要：一段 epoch 的全部事件、折起的一段（seq 区间）、
+   * 这个会话有几段 epoch。行形状直接用仓储的 `AgentSessionEventRecord`，不在这边再抄一份。
+   */
+  sessionEvents?: {
+    listByEpoch: (input: {
+      sessionId: string
+      runtimeEpoch: string
+    }) => import('../repositories/agentSessionEvents').AgentSessionEventRecord[]
+    listBySeqRange: (input: {
+      sessionId: string
+      runtimeEpoch: string
+      fromSeq: number
+      toSeq: number
+    }) => import('../repositories/agentSessionEvents').AgentSessionEventRecord[]
+    listEpochs: (input: {
+      sessionId: string
+    }) => import('../repositories/agentSessionEvents').AgentSessionEventEpochSummary[]
+  }
   taskRunLogs?: {
     get: (runLogId: string) => import('../schemas/taskSchemas').TaskRunLogEntity | null
     getOwnerForTask?: (taskId: string) => string | null

@@ -212,6 +212,28 @@ export function createAgentIpcHandlers(
       return taskRunController.cancelTaskRun(runLogId)
     },
     listSessions: (query: ListAgentSessionsQuery = {}) => services.sessions.listByCursor(query),
+    /**
+     * 过程事件账本的三个只读口（r49 §3.1）：一段 epoch、一段 seq 区间、这个会话有几段 epoch。
+     *
+     * 一律把 `ok: false` 连同具名原因原样交给渲染层——空数组只表示「查过了、确实没有」，
+     * 读不到绝不折成空。参数不成形由服务判成 `invalid-input`，这里不做第二套校验。
+     */
+    listSessionEvents: (sessionId: string, query?: { runtimeEpoch?: string }) =>
+      services.sessionEvents.listByEpoch({
+        sessionId,
+        runtimeEpoch: query?.runtimeEpoch ?? ''
+      }),
+    listSessionEventsBySeqRange: (
+      sessionId: string,
+      query?: { runtimeEpoch?: string; fromSeq?: number; toSeq?: number }
+    ) =>
+      services.sessionEvents.listBySeqRange({
+        sessionId,
+        runtimeEpoch: query?.runtimeEpoch ?? '',
+        fromSeq: query?.fromSeq as number,
+        toSeq: query?.toSeq as number
+      }),
+    listSessionEventEpochs: (sessionId: string) => services.sessionEvents.listEpochs({ sessionId }),
     listSessionMessages: async (sessionId: string, query: AgentSessionMessagesListQuery = {}) => {
       // 打开/附着会话这一趟：本进程里这个会话没有活着的运行，就把它残留的 pending 收成失败。
       // 只判这一个会话，**不做全局扫描**——别的会话可能正在跑。
