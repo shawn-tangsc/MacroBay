@@ -78,6 +78,26 @@ describe('交易日窗口的读数属于哪一天', () => {
     expect(tradingDayDateHints(withCalendar)).toEqual({ 'data:etf-btc': { token: '11-25', lastSession: true } })
   })
 
+  it('一段里引用两条不同交易日的事实：各自都带自己的日期才算过', () => {
+    // 12-03 那期的形态：同一段里既引 10Y（12-01 那一场）又引 ETF（11-27 那一场）。
+    const mixed = doc([
+      etfRow('2026-11-27T00:00:00.000Z'),
+      {
+        id: 'us10y', labelKey: 'dailyBriefing.row.us10y',
+        importance: { tier: 'support', source: 'rule', reasonCode: 'context' },
+        state: 'available', value: { number: 5.06, format: 'yield' }, change: null,
+        window: 'trading-day', observedAt: '2026-12-01T00:00:00.000Z'
+      }
+    ] as never, '2026-12-03T00:30:00.000Z', { dayType: 'closed', readingsWeekend: true, readingsDate: '2026-12-02' } as never)
+    const facts = staleTradingDayFacts(mixed)
+    // 两个日期都写了 → 过。
+    expect(missingTradingDayDate('summary',
+      '10 年期 5.06%（12-01），ETF 净流出 -3.89 亿美元（11-27）。', facts)).toBeUndefined()
+    // 只写了一个 → 另一个仍被点名（防「只带一个日期」蒙混过关）。
+    const onlyOne = missingTradingDayDate('summary', '10 年期 5.06%（12-01），ETF 净流出 -3.89 亿美元。', facts)
+    expect(onlyOne).toContain('11-27')
+  })
+
   it('同一天的几种正常写法都算说清了（12-03 那次就是只认 `12-01` 死的）', () => {
     const facts = staleTradingDayFacts(doc([etfRow('2026-12-01T00:00:00.000Z')], '2026-12-03T00:30:00.000Z', {
       dayType: 'closed', readingsDate: '2026-12-02'

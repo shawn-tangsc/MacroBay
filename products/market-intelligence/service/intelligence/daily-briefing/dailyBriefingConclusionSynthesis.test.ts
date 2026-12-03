@@ -156,6 +156,17 @@ const datedSynthesis = (overrides: Partial<BriefingConclusionSynthesis> = {}): B
   ...overrides
 })
 
+describe('日期写成数字的一部分：带上（MM-DD）后仍能过数字出处校验', () => {
+  it('「-6.43 亿美元（11-27）」整串是合法写法——数字出处与日期判据同时成立', () => {
+    // 提示词现在把那一场印在展示串里，模型会原样抄；日期里的 12/01 这类 token 必须仍在白名单内，
+    // 否则修好日期又撞 unknown-number。
+    const validation = validateConclusionSynthesis(datedSynthesis(), staleEtfDocument(), [bearishPrior()])
+    expect(validation.ok).toBe(true)
+    if (!validation.ok) return
+    expect(validation.value.summary).toContain('（11-27）')
+  })
+})
+
 describe('交易日事实必须交代是哪一天', () => {
   it('周末那期：正文引用了 11-27 的 ETF 净流出、却当成当下事实 → 拒收', () => {
     const validation = validateConclusionSynthesis(synthesis(), staleEtfDocument(), [bearishPrior()])

@@ -266,6 +266,18 @@ export function buildDailyBriefingPrompt(input: Readonly<{
   ]
 }
 
+/**
+ * 把「哪一场」印进这个数的展示串：`5.06%（12-01）` / `-$643.2M (11-27)`。
+ *
+ * 只作用于**不是本期那天**的交易日读数（`token` 有值时才加）；本期当天的数不加，避免每格都拖一个日期。
+ * 数字本身一个字不动——白名单与出处校验仍认得 `5.06`（日期那几个数字 token 来自文档里的时间戳，
+ * 本来就在白名单里）。
+ */
+function withSessionDate(text: string | null, token: string | undefined, locale: 'zh-CN' | 'en-US'): string | null {
+  if (text === null || token === undefined) return text
+  return locale === 'zh-CN' ? `${text}（${token}）` : `${text} (${token})`
+}
+
 function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): ReadonlyArray<{
   factId: string
   labelKey: string
@@ -298,8 +310,11 @@ function dataFacts(document: DailyBriefingDocument, locale: 'zh-CN' | 'en-US'): 
       state: row.state,
       value: row.value ? { number: row.value.number, format: row.value.format } : null,
       change: row.change ? { value: row.change.value, unit: row.change.unit, window: row.change.window } : null,
-      display: formatBriefingValueDisplay(row.value, locale),
-      changeDisplay: formatBriefingChangeDisplay(row.change, locale),
+      // **日期长在数字上**（用户 2026-12-03 真机）：只教模型「引用时补日期」，它只会补一次——
+      // 导语写了 12-01，summary/coreTension/counterEvidence 里再引用同一个数就不写，四轮重写都没过。
+      // 把那一场直接印进展示串里，模型在任何段落引用这个数，日期都跟着走。
+      display: withSessionDate(formatBriefingValueDisplay(row.value, locale), dateHints[`data:${row.id}`]?.token, locale),
+      changeDisplay: withSessionDate(formatBriefingChangeDisplay(row.change, locale), dateHints[`data:${row.id}`]?.token, locale),
       window: row.window,
       sessionDate: dateHints[`data:${row.id}`]?.token ?? null,
       previousSession: dateHints[`data:${row.id}`]?.lastSession ?? null,

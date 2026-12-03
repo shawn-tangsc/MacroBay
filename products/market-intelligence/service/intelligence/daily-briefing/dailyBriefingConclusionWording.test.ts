@@ -398,6 +398,54 @@ describe('提示词里的日期示例必须用本期自己的交易日（2026-12
   })
 })
 
+describe('日期长在数字上：交易日读数的展示串自带那一场（2026-12-03 四轮重写不收敛的根因）', () => {
+  /** 今天的真实形态：10Y 是 12-01 那一场，正文在 summary / coreTension / counterEvidence 三处引用同一个数。 */
+  const documentWithStaleRates = (): DailyBriefingDocument => {
+    const base = document()
+    return {
+      ...base,
+      edition: { ...base.edition, date: '2026-12-03', windowEnd: '2026-12-03T00:30:00.000Z' },
+      data: {
+        ...base.data,
+        market: [
+          ...base.data.market,
+          {
+            id: 'us10y', labelKey: 'dailyBriefing.row.us10y',
+            importance: { tier: 'support' as const, source: 'rule' as const, reasonCode: 'context' as const },
+            state: 'available' as const, value: { number: 5.06, format: 'yield' as const }, change: null,
+            window: 'trading-day' as const, observedAt: '2026-12-01T00:00:00.000Z'
+          }
+        ],
+        funds: base.data.funds.map((row) => (row.id === 'etf-btc' ? { ...row, observedAt: '2026-12-01T00:00:00.000Z' } : row))
+      }
+    }
+  }
+
+  const promptText = (locale: 'zh-CN' | 'en-US'): string =>
+    buildDailyBriefingPrompt({ document: documentWithStaleRates(), locale, priorConclusions: [prior()] })
+      .map((message) => message.content).join('\n')
+
+  it('展示串自带那一场：5.06% 写成 5.06%（12-01），模型抄哪儿日期都跟着', () => {
+    expect(promptText('zh-CN')).toContain('5.06%（12-01）')
+    expect(promptText('en-US')).toContain('5.06% (12-01)')
+  })
+
+  it('六个交易日行一起带（不是只给 10Y 打补丁）', () => {
+    const text = promptText('zh-CN')
+    // ETF 也是交易日读数：它带上 12-01 才说明「不止 10Y 那一行」。
+    expect(text).toContain('（12-01）')
+    const hintCount = text.split('（12-01）').length - 1
+    expect(hintCount).toBeGreaterThanOrEqual(2)
+  })
+
+  it('本期当天的数不加日期（别让每格都拖一个日期）', () => {
+    const base = document()
+    const text = buildDailyBriefingPrompt({ document: base, locale: 'zh-CN', priorConclusions: [prior()] })
+      .map((message) => message.content).join('\n')
+    expect(text).not.toContain('（10-30）')
+  })
+})
+
 describe('期限闭集：只有 2Y 与 10Y（用户 2026-11-30）', () => {
   it('多一条即红：闭集就是这两条，5Y 这类夹在中间的期限不许进来', () => {
     expect([...briefYieldTerms]).toEqual(['2Y', '10Y'])
