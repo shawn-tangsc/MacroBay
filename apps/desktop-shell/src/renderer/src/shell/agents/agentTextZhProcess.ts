@@ -6,13 +6,12 @@ export const agentTextZhProcess: AgentTextProcess = {
     title: '过程',
     open: '过程',
     loading: '正在读这一轮的过程…',
-    segmentEmpty: '这一段还没有过程事件。',
-    neverRecorded: '这个会话还没有过程记录。',
     beforeLedger: '这个会话早于过程记录上线，当时没有记录。',
     detailPrompt: '从左边选一步，看它做了什么。',
     epochSelectLabel: '时段',
     epochCount: (current, total) => `第 ${current} / ${total} 段`,
     epochBreak: '运行时重启过，以下是新的一段',
+    stepCount: (count) => `${count} 步`,
     unknownSummary: (count, types) => types === '' ? `有 ${count} 步不认识` : `有 ${count} 步不认识（${types}）`,
     folded: (count) => `已折起 · ${count} 步`,
     expand: '展开',
@@ -70,6 +69,9 @@ export const agentTextZhProcess: AgentTextProcess = {
       bySessionStop: '会话停止时收口',
       byRuntimeDispose: '运行时退出时收口',
       waited: (duration) => `等了 ${duration}`,
+      waitedMs: (count) => `${count} 毫秒`,
+      waitedSeconds: (count) => `${count} 秒`,
+      waitedMinutes: (count) => `${count} 分钟`,
       who: '谁裁决的'
     },
     fields: {
@@ -83,6 +85,7 @@ export const agentTextZhProcess: AgentTextProcess = {
       subtype: '诊断',
       approval: '裁决',
       noOutput: '这一步没有输出内容',
+      separator: '：',
       truncatedTail: (count) => `已截断，共 ${count} 字`
     },
     source: {

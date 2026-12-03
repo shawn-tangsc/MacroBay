@@ -1,11 +1,21 @@
 /* 过程流（B 版）：左索引 264 + 右详情。两栏都是纯布局，颜色与字号只取平台 token。
    判据：这一屏回答「结论从哪来」——左边扫一眼定位到某一步，右边看那一步做了什么、拿到什么。 */
+/* 宿主：抽屉正文本身是 flex 列（antd body 已是 flex 子项），这里把它撑开，
+   两栏才有确定高度可滚——不靠 `.agent-process { height: 100% }` 去赌父级。 */
+.agent-process-host {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .agent-process {
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: 264px minmax(0, 1fr);
   gap: 16px;
-  height: 100%;
   min-height: 320px;
+  /* 有确定高度时按高度滚；高度拿不到时至少不被内容撑破（min-height 兜底）。 */
+  max-height: 100%;
 }
 
 .agent-process__index {
@@ -16,20 +26,24 @@
   padding-right: 8px;
 }
 
+.agent-process__index-title {
+  font-weight: 600;
+}
+
 .agent-process__index-header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   padding: 0 0 8px;
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
 .agent-process__rows {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-height: 0;
   overflow-y: auto;
 }
@@ -54,16 +68,16 @@
 }
 
 .agent-process__row:hover {
-  background: var(--surface-hover);
+  background: var(--surface-soft);
 }
 
 .agent-process__row[aria-current='true'] {
   border-left-color: var(--accent);
-  background: var(--surface-active);
+  background: var(--surface-soft);
 }
 
 .agent-process__seq {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
   font-variant-numeric: tabular-nums;
 }
@@ -83,7 +97,7 @@
 
 .agent-process__row-text small {
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -105,7 +119,7 @@
 }
 
 .agent-process__detail-label {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
@@ -115,13 +129,9 @@
   font-size: var(--font-body);
 }
 
-.agent-process__detail-value--mono {
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
-  font-size: var(--font-meta);
-}
 
 .agent-process__detail-empty {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
@@ -130,7 +140,7 @@
 .agent-process__notice {
   margin: 0;
   padding: 16px 4px;
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-body);
   line-height: var(--line-body);
 }
@@ -140,14 +150,14 @@
   align-items: center;
   gap: 8px;
   padding: 0 0 8px;
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
 .agent-process__marker {
   padding: 6px 8px;
   border-left: 2px solid var(--border);
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
@@ -157,14 +167,14 @@
   gap: 8px;
   padding: 6px 8px;
   border-left: 2px solid var(--border);
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }
 
 .agent-process__folded-rows {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   padding-left: 12px;
 }
 
@@ -178,6 +188,6 @@
 }
 
 .agent-process__row-warning {
-  color: var(--text-muted);
+  color: var(--muted);
   font-size: var(--font-meta);
 }

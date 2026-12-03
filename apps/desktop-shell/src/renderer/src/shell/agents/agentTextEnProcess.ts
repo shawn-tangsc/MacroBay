@@ -6,13 +6,12 @@ export const agentTextEnProcess: AgentTextProcess = {
     title: 'Process',
     open: 'Process',
     loading: 'Reading this turn’s steps…',
-    segmentEmpty: 'This segment has no process events yet.',
-    neverRecorded: 'This session has no process record yet.',
     beforeLedger: 'This session predates process recording, so nothing was captured then.',
     detailPrompt: 'Pick a step on the left to see what it did.',
     epochSelectLabel: 'Segment',
     epochCount: (current, total) => `Segment ${current} of ${total}`,
     epochBreak: 'The runtime restarted — a new segment begins here',
+    stepCount: (count) => `${count} step${count === 1 ? '' : 's'}`,
     unknownSummary: (count, types) => types === '' ? `${count} step(s) not recognised` : `${count} step(s) not recognised (${types})`,
     folded: (count) => `Folded · ${count} steps`,
     expand: 'Expand',
@@ -70,6 +69,9 @@ export const agentTextEnProcess: AgentTextProcess = {
       bySessionStop: 'Closed when the session stopped',
       byRuntimeDispose: 'Closed when the runtime exited',
       waited: (duration) => `waited ${duration}`,
+      waitedMs: (count) => `${count} ms`,
+      waitedSeconds: (count) => `${count} s`,
+      waitedMinutes: (count) => `${count} min`,
       who: 'Decided by'
     },
     fields: {
@@ -83,6 +85,7 @@ export const agentTextEnProcess: AgentTextProcess = {
       subtype: 'Diagnostic',
       approval: 'Decision',
       noOutput: 'This step produced no output content',
+      separator: ': ',
       truncatedTail: (count) => `Truncated, ${count} chars in total`
     },
     source: {

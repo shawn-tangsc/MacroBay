@@ -77,7 +77,7 @@ export default function AgentProcessIndex({
   return (
     <aside className="agent-process__index">
       <header className="agent-process__index-header">
-        <strong>{label}</strong>
+        <strong className="agent-process__index-title">{label}</strong>
         <small>{countLabel}</small>
       </header>
       <div className="agent-process__rows">
@@ -114,6 +114,34 @@ export default function AgentProcessIndex({
                 ) : null}
                 {expanded && fold?.status === 'failed' ? (
                   <span className="agent-process__row-warning">{text.expandFailed}</span>
+                ) : null}
+                {/* 展开后原文必须真的出现：只把按钮换成「收起」而列表不动，就是假展开。 */}
+                {expanded && fold?.status === 'ready' ? (
+                  <div className="agent-process__folded-rows">
+                    {fold.rows.map((expandedRow) => (
+                      <button
+                        key={`${key}-${expandedRow.seq}`}
+                        type="button"
+                        className="agent-process__row"
+                        aria-current={expandedRow.seq === selectedSeq ? 'true' : undefined}
+                        onClick={() => onSelect(expandedRow.seq)}>
+                        <span className="agent-process__seq">#{expandedRow.seq}</span>
+                        <span className="agent-process__row-text">
+                          <strong>{resolveText(expandedRow.titleKey)}</strong>
+                          {rowSubject(expandedRow, resolveText) === null ? null : (
+                            <small>{rowSubject(expandedRow, resolveText)}</small>
+                          )}
+                        </span>
+                        {expandedRow.status === null ? null : (
+                          <StatusPill
+                            tone={expandedRow.status.tone}
+                            labelKey={expandedRow.status.labelKey}
+                            resolveText={resolveText}
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 ) : null}
               </div>
             )

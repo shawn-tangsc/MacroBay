@@ -10,10 +10,6 @@ export type AgentTextProcess = {
     title: string
     open: string
     loading: string
-    /** 这一段还没有事件（会话有记录，只是这一段没有）。 */
-    segmentEmpty: string
-    /** 这台机器开始记了，但这个会话一条都没有。 */
-    neverRecorded: string
     /** 会话比过程记录上线还早：当时没有记，不是丢了。 */
     beforeLedger: string
     detailPrompt: string
@@ -21,6 +17,8 @@ export type AgentTextProcess = {
     epochSelectLabel: string
     epochCount: (current: number, total: number) => string
     epochBreak: string
+    /** 索引右上角的计数：只数步数（不含标记行）。 */
+    stepCount: (count: number) => string
     /** 「有 N 步不认识」。 */
     unknownSummary: (count: number, types: string) => string
     /** 「已折起 · N 步」。 */
@@ -69,6 +67,10 @@ export type AgentTextProcess = {
       bySessionStop: string
       byRuntimeDispose: string
       waited: (duration: string) => string
+      /** 时长单位也是可见文案，走 i18n，不在组件里拼 'ms' / 's' / 'min'。 */
+      waitedMs: (count: number) => string
+      waitedSeconds: (count: number) => string
+      waitedMinutes: (count: number) => string
       who: string
     }
     fields: {
@@ -82,6 +84,8 @@ export type AgentTextProcess = {
       subtype: string
       approval: string
       noOutput: string
+      /** 键与值之间的分隔符：中文全角冒号、英文半角冒号 + 空格。 */
+      separator: string
       truncatedTail: (count: number) => string
     }
     source: Record<'runtime' | 'product', string>

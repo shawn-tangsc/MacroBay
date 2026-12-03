@@ -176,7 +176,7 @@ function renderState(input: {
           onSelect={input.onSelect}
           resolveText={resolveText}
           label={processText.title}
-          countLabel={String(state.items.length)}
+          countLabel={processText.stepCount(state.items.filter((item) => item.type === 'row').length)}
           folds={input.folds}
           expandedFolds={input.expandedFolds}
           onToggleFold={input.onToggleFold}
@@ -213,7 +213,11 @@ function renderState(input: {
           byChannel: processText.approval.byChannel,
           bySessionStop: processText.approval.bySessionStop,
           byRuntimeDispose: processText.approval.byRuntimeDispose,
-          waited: processText.approval.waited
+          waited: processText.approval.waited,
+          waitedMs: processText.approval.waitedMs,
+          waitedSeconds: processText.approval.waitedSeconds,
+          waitedMinutes: processText.approval.waitedMinutes,
+          separator: processText.fields.separator
         }}
         callWithoutResultText={processText.callWithoutResult}
       />

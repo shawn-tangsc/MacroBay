@@ -304,6 +304,7 @@ export default function AgentChatNavbar({
       <AgentProcessDrawer
         open={processOpen}
         sessionId={activeSession.id}
+        sessionCreatedAt={activeSession.createdAt}
         onClose={() => setProcessOpen(false)}
       />
     </header>

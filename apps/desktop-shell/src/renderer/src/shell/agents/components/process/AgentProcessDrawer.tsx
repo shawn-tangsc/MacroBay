@@ -7,6 +7,8 @@ import AgentProcessPanel from './AgentProcessPanel'
 type AgentProcessDrawerProps = {
   open: boolean
   sessionId: string
+  /** 会话创建时刻：判「早于过程记录上线」用。**必须从会话实体传下来**，否则这一态在真机上不可达。 */
+  sessionCreatedAt: string | null
   onClose: () => void
 }
 
@@ -14,6 +16,7 @@ type AgentProcessDrawerProps = {
 export default function AgentProcessDrawer({
   open,
   sessionId,
+  sessionCreatedAt,
   onClose
 }: AgentProcessDrawerProps): React.ReactElement {
   const t = useAgentText()
@@ -24,9 +27,10 @@ export default function AgentProcessDrawer({
       onClose={onClose}
       mode="modal"
       size="wide"
+      bodyClassName="agent-process-host"
       titleKey="processFlow.title"
       resolveText={resolveText}>
-      {open ? <AgentProcessPanel sessionId={sessionId} /> : null}
+      {open ? <AgentProcessPanel sessionId={sessionId} sessionCreatedAt={sessionCreatedAt} /> : null}
     </Drawer>
   )
 }

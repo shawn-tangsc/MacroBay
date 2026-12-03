@@ -12,6 +12,10 @@ type ApprovalText = {
   bySessionStop: string
   byRuntimeDispose: string
   waited: (duration: string) => string
+  waitedMs: (count: number) => string
+  waitedSeconds: (count: number) => string
+  waitedMinutes: (count: number) => string
+  separator: string
 }
 
 type AgentProcessDetailProps = {
@@ -49,12 +53,13 @@ export default function AgentProcessDetail({
   const approvalFields = describeApproval(approval, approvalText)
   return (
     <div className="agent-process__detail">
-      <Section label={labels.what} fields={row.did} resolveText={resolveText} />
-      <Section label={labels.got} fields={row.got} resolveText={resolveText} />
+      <Section label={labels.what} fields={row.did} resolveText={resolveText} separator={approvalText.separator} />
+      <Section label={labels.got} fields={row.got} resolveText={resolveText} separator={approvalText.separator} />
       <Section
         label={labels.state}
         fields={[...row.state, ...approvalFields]}
         resolveText={resolveText}
+        separator={approvalText.separator}
         extra={callWithoutResult ? [callWithoutResultText] : []}
       />
     </div>
@@ -88,27 +93,30 @@ function describeApproval(
   const fields: AgentProcessField[] = [{ labelKey: 'processFlow.fields.approval', value: decisionText }]
   if (who !== null) fields.push({ labelKey: 'processFlow.approval.who', value: who })
   if (approval.waitedMs !== null) {
-    fields.push({ labelKey: 'processFlow.approval.waited', value: formatWaited(approval.waitedMs) })
+    fields.push({ labelKey: 'processFlow.approval.waited', value: formatWaited(approval.waitedMs, text) })
   }
   return fields
 }
 
-function formatWaited(ms: number): string {
-  if (ms < 1000) return `${ms} ms`
-  if (ms < 60_000) return `${Math.round(ms / 1000)} s`
-  return `${Math.round(ms / 60_000)} min`
+/** 时长单位是可见文案：走调用点给的模板，组件里不写 'ms' / 's' / 'min'。 */
+function formatWaited(ms: number, text: ApprovalText): string {
+  if (ms < 1000) return text.waitedMs(ms)
+  if (ms < 60_000) return text.waitedSeconds(Math.round(ms / 1000))
+  return text.waitedMinutes(Math.round(ms / 60_000))
 }
 
 function Section({
   label,
   fields,
   resolveText,
-  extra = []
+  extra = [],
+  separator
 }: {
   label: string
   fields: readonly AgentProcessField[]
   resolveText: (key: string) => string
   extra?: readonly string[]
+  separator: string
 }): React.ReactElement | null {
   if (fields.length === 0 && extra.length === 0) return null
   return (
@@ -119,7 +127,10 @@ function Section({
         if (value === '') return null
         return (
           <div key={`${field.labelKey}-${index}`} className="agent-process__detail-value">
-            <span className="agent-process__detail-label">{resolveText(field.labelKey)}：</span>
+            <span className="agent-process__detail-label">
+              {resolveText(field.labelKey)}
+              {separator}
+            </span>
             {value}
           </div>
         )

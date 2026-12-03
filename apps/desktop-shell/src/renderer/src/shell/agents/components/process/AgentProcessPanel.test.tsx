@@ -208,9 +208,10 @@ describe('过程面板：第二段的三格', () => {
       })
     )
     installPlatform({ kind: 'events', events })
+    // 区间接口返回整段原文（这里是前 8 条，含 seq 7）。
     rangeRows.mockResolvedValue({
       ok: true,
-      events: events.slice(0, 2)
+      events: events.slice(0, 8)
     })
 
     const host = await renderAndWait(panel())
@@ -222,7 +223,13 @@ describe('过程面板：第二段的三格', () => {
     await vi.waitFor(() => {
       expect(rangeRows).toHaveBeenCalledWith('session-1', { runtimeEpoch: 'epoch-1', fromSeq: 0, toSeq: 19 })
     })
+    await vi.waitFor(() => {
+      // 光把按钮换成「收起」不算展开：原文必须真的出现在 DOM 里。
+      expect(host.querySelector('.agent-process__folded-rows')).not.toBeNull()
+    })
     expect(host.textContent).toContain('收起')
+    // 第 7 条（seq 7）是折起段里的一行，展开后要能看到它的标题。
+    expect(host.textContent).toContain('#7')
   })
 })
 
@@ -302,5 +309,45 @@ describe('过程面板：审批四态与折起时的加载', () => {
       resolveRange({ ok: true, events: events.slice(0, 2) })
       await pending
     })
+  })
+})
+
+describe('过程面板：计数与中英两支', () => {
+  it('右上计数只数步数、带单位，不把标记行算进去', async () => {
+    installPlatform({
+      kind: 'events',
+      events: [
+        wireEvent({ seq: 0, kind: 'turn-start', payload: { cause: 'reader' } }),
+        wireEvent({ seq: 1, kind: 'unknown', payload: { chunkType: 'x' } })
+      ]
+    })
+    const host = await renderAndWait(panel())
+    // 两条 row + 一条「有 N 步不认识」标记：计数是 2 步，不是 3。
+    expect(host.textContent).toContain('2 步')
+  })
+
+  it('英文界面里键值分隔符是半角冒号 + 空格，不是中文全角冒号', async () => {
+    installPlatform({
+      kind: 'events',
+      events: [
+        wireEvent({ seq: 0, kind: 'tool-call', payload: { toolCallId: 'c1', toolName: 'web_search' } })
+      ]
+    })
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    await act(async () => {
+      root.render(
+        <AgentTextProvider language="en-US">
+          <AgentProcessPanel sessionId="session-1" sessionCreatedAt="2026-06-01T00:00:00.000Z" />
+        </AgentTextProvider>
+      )
+    })
+    await vi.waitFor(() => expect(host.querySelector('.agent-process__row')).not.toBeNull())
+    await act(async () => {
+      ;(host.querySelector('.agent-process__row') as HTMLButtonElement).click()
+    })
+    expect(host.textContent).not.toContain('：')
+    expect(host.textContent).toContain('Tool: ')
   })
 })
