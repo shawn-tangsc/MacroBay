@@ -6,6 +6,7 @@ import { channelDeliveryAuditDetail } from './migrations/channelDeliveryAuditDet
 import { channelConversationSessionTitle } from './migrations/channelConversationSessionTitle'
 import { channelDispatchFailureReason } from './migrations/channelDispatchFailureReason'
 import { agentSessionEventLedgerMigrations } from './migrations/agentSessionEventLedger'
+import { agentSessionRuntimeIdentityRemovalMigrations } from './migrations/agentSessionRuntimeIdentityRemoval'
 
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
@@ -1563,7 +1564,8 @@ export const migrations: AgentPlatformMigration[] = [
       alter table agent_sessions add column origin_state text not null default 'current';
     `
   },
-  ...agentSessionEventLedgerMigrations
+  ...agentSessionEventLedgerMigrations,
+  ...agentSessionRuntimeIdentityRemovalMigrations
 ]
 
 export type AgentPlatformDatabase = {

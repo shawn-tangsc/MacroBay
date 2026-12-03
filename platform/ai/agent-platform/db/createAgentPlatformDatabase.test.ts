@@ -198,3 +198,93 @@ describe('0047 adds the session origin columns to an existing database', () => {
     }
   })
 })
+
+/**
+ * 0055 删的是 0054 加的两列。删列这种迁移最容易「跑过了就算数」：
+ * 真正要证的是**会话与消息一条不少、外键仍然成立**，所以这条用例先造出带两列、且两列有值的库，
+ * 跑完迁移后逐行比对前后两张表，而不是只检查列没了。
+ */
+describe('0055 drops the session runtime identity columns', () => {
+  it('removes both columns and keeps every session, message and foreign key', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-platform-runtime-identity-'))
+    const path = join(dir, 'agents.sqlite')
+    try {
+      const first = createAgentPlatformDatabase(path)
+      first.connection
+        .prepare(
+          `insert into agent_workspaces (id, name, path, type, order_key, created_at, updated_at)
+           values (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run('workspace-1', 'Workspace', '/tmp/workspace', 'user', 'workspace-1', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      const insertSession = first.connection.prepare(
+        `insert into agent_sessions (id, agent_id, name, workspace_id, order_key, created_at, updated_at)
+         values (?, null, ?, ?, ?, ?, ?)`
+      )
+      for (const id of ['session-a', 'session-b']) {
+        insertSession.run(id, `Session ${id}`, 'workspace-1', id, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
+      }
+      const insertMessage = first.connection.prepare(
+        `insert into agent_session_messages
+           (id, session_id, role, data_json, searchable_text, status, created_at, updated_at)
+         values (?, ?, 'user', '{"parts":[]}', ?, 'success', ?, ?)`
+      )
+      for (const [messageId, sessionId, text] of [
+        ['message-1', 'session-a', 'first'],
+        ['message-2', 'session-a', 'second'],
+        ['message-3', 'session-b', 'third']
+      ] as const) {
+        insertMessage.run(messageId, sessionId, text, '2026-01-01T00:00:01.000Z', '2026-01-01T00:00:01.000Z')
+      }
+
+      // 造出升级前的形状：两列补回去（已在就不重复加）、各写一个值，并把 0055 记成未执行。
+      const existingColumns = new Set(
+        (first.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>).map(
+          (column) => column.name
+        )
+      )
+      for (const column of ['runtime_id', 'runtime_version']) {
+        if (!existingColumns.has(column)) first.connection.exec(`alter table agent_sessions add column ${column} text;`)
+      }
+      first.connection
+        .prepare('update agent_sessions set runtime_id = ?, runtime_version = ? where id = ?')
+        .run('acp', '9.9.9', 'session-a')
+      const columnsBefore = (
+        first.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
+      ).map((column) => column.name)
+      expect(columnsBefore).toEqual(expect.arrayContaining(['runtime_id', 'runtime_version']))
+      const sessionsBefore = first.connection
+        .prepare('select id, name, workspace_id, origin from agent_sessions order by id')
+        .all()
+      const messagesBefore = first.connection
+        .prepare('select id, session_id, searchable_text from agent_session_messages order by id')
+        .all()
+      first.connection.prepare('delete from agent_platform_migrations where id = ?').run('0055_drop_agent_session_runtime_identity')
+      first.connection.close()
+
+      const second = createAgentPlatformDatabase(path)
+      const columnsAfter = (
+        second.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
+      ).map((column) => column.name)
+      const sessionsAfter = second.connection
+        .prepare('select id, name, workspace_id, origin from agent_sessions order by id')
+        .all()
+      const messagesAfter = second.connection
+        .prepare('select id, session_id, searchable_text from agent_session_messages order by id')
+        .all()
+      const fkViolations = second.connection.prepare('pragma foreign_key_check').all()
+      second.connection.close()
+
+      expect(columnsAfter).not.toContain('runtime_id')
+      expect(columnsAfter).not.toContain('runtime_version')
+      // 行数与前后的内容都要一样：不是只看「迁移跑过了」。
+      expect(sessionsAfter).toHaveLength(sessionsBefore.length)
+      expect(sessionsAfter).toEqual(sessionsBefore)
+      expect(messagesAfter).toHaveLength(messagesBefore.length)
+      expect(messagesAfter).toEqual(messagesBefore)
+      // 子表仍然指向存在的父行（重建表那套最容易在这里断）。
+      expect(fkViolations).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

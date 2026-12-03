@@ -12,6 +12,10 @@ import type { AgentPlatformMigration } from '../createAgentPlatformDatabase'
  * 会话表两列：
  *   `runtime_id`       这条会话用哪套运行时
  *   `runtime_version`  当时钉的版本，**只用于解释旧记录，不参与业务判断**（§3.1 原文）
+ *
+ * **这两列在 0055 里被删掉了**：`replaceAllState` 每次全量保存都会把会话按固定列重插，
+ * 重插列表不含它们，所以是「写了会被抹」的假列。这里保留原样不改——已应用过的迁移不许改，
+ * 删列只能由 0055 这个新迁移补。
  * 两列都可空、不回填：老会话就是「还不知道用哪套运行时」，不是「没有运行时」。
  *
  * 账本版本记在 `agent_platform_state_entries` 的 `agent_session_event_ledger` 一行里，

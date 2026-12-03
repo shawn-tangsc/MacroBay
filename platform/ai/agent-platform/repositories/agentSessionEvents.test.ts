@@ -13,8 +13,6 @@ import {
   appendAgentSessionEvents,
   listAgentSessionEventsByEpoch,
   listAgentSessionEventsBySeqRange,
-  readAgentSessionRuntimeIdentity,
-  writeAgentSessionRuntimeIdentity,
   type NewAgentSessionEvent
 } from './agentSessionEvents'
 
@@ -146,19 +144,12 @@ describe('过程事件账本：旧库升级', () => {
         )
         .run('message-1', 'session-1', 'kept text', NOW, NOW)
 
-      // 造出升级前的形状：新表不存在、两列不存在、这条迁移未记录。
+      // 造出升级前的形状：新表不存在、迁移未记录、版本行也不在。
       database.connection.exec('drop table agent_session_events;')
-      const columnNames = new Set(
-        (database.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>).map(
-          (column) => column.name
-        )
-      )
-      for (const column of ['runtime_version', 'runtime_id']) {
-        if (columnNames.has(column)) database.connection.exec(`alter table agent_sessions drop column ${column};`)
+      // 两条都记成未执行：老库升级是按迁移链整体跑一遍，0054 加列、0055 再把它删掉。
+      for (const id of ['0054_agent_session_event_ledger', '0055_drop_agent_session_runtime_identity']) {
+        database.connection.prepare('delete from agent_platform_migrations where id = ?').run(id)
       }
-      database.connection
-        .prepare('delete from agent_platform_migrations where id = ?')
-        .run('0054_agent_session_event_ledger')
       database.connection.prepare('delete from agent_platform_state_entries where key = ?').run(AGENT_SESSION_EVENTS_VERSION_KEY)
       database.connection.close()
 
@@ -172,8 +163,9 @@ describe('过程事件账本：旧库升级', () => {
         const sessionColumns = (
           upgraded.connection.prepare('pragma table_info(agent_sessions)').all() as Array<{ name: string }>
         ).map((column) => column.name)
-        expect(sessionColumns).toContain('runtime_id')
-        expect(sessionColumns).toContain('runtime_version')
+        // 那两列在 0055 里被删了：升级后的库不该再有「写了会被抹」的假列。
+        expect(sessionColumns).not.toContain('runtime_id')
+        expect(sessionColumns).not.toContain('runtime_version')
 
         const sessions = upgraded.connection.prepare('select id, name from agent_sessions').all()
         expect(sessions).toEqual([{ id: 'session-1', name: 'Session' }])
@@ -187,10 +179,6 @@ describe('过程事件账本：旧库升级', () => {
 
         // 升级后的库照常写读。
         expect(appendAgentSessionEvents(upgraded, [event()])).toEqual({ inserted: 1, skipped: 0 })
-        expect(readAgentSessionRuntimeIdentity(upgraded, 'session-1')).toEqual({
-          runtimeId: null,
-          runtimeVersion: null
-        })
       } finally {
         upgraded.connection.close()
       }
@@ -261,22 +249,3 @@ describe('过程事件账本：写入的闭集校验', () => {
   })
 })
 
-describe('会话的运行时身份两列', () => {
-  it('写在会话行上、读得回来；不存在的会话不静默新建', () => {
-    withDatabase(({ database }) => {
-      seedSession(database)
-      expect(writeAgentSessionRuntimeIdentity(database, 'session-1', { runtimeId: 'acp', runtimeVersion: '1.2.3' })).toBe(
-        true
-      )
-      expect(readAgentSessionRuntimeIdentity(database, 'session-1')).toEqual({
-        runtimeId: 'acp',
-        runtimeVersion: '1.2.3'
-      })
-
-      expect(writeAgentSessionRuntimeIdentity(database, 'missing-session', { runtimeId: 'acp', runtimeVersion: null })).toBe(
-        false
-      )
-      expect(readAgentSessionRuntimeIdentity(database, 'missing-session')).toBeUndefined()
-    })
-  })
-})

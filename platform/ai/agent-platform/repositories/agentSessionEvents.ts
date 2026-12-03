@@ -115,11 +115,6 @@ export class AgentSessionEventRejectedError extends Error {
   }
 }
 
-export type AgentSessionRuntimeIdentity = {
-  runtimeId: string | null
-  runtimeVersion: string | null
-}
-
 const TABLE = 'agent_session_events'
 
 const SELECT_COLUMNS = 'session_id, runtime_epoch, seq, kind, turn_id, payload_json, created_at'
@@ -371,30 +366,3 @@ function listByRange(
   return rows.map(mapEventRow)
 }
 
-/**
- * 会话行上的运行时身份。
- * `undefined` = 这条会话不存在（「读不到」）；两个 null = 还没钉过运行时（「缺少」）。
- */
-export function readAgentSessionRuntimeIdentity(
-  database: AgentPlatformDatabase,
-  sessionId: string
-): AgentSessionRuntimeIdentity | undefined {
-  const row = database.connection
-    .prepare('select runtime_id, runtime_version from agent_sessions where id = ?')
-    .get(sessionId) as { runtime_id: string | null; runtime_version: string | null } | undefined
-  if (!row) return undefined
-  return { runtimeId: row.runtime_id, runtimeVersion: row.runtime_version }
-}
-
-/** 只改已存在的会话行；会话不存在时返回 false，不新建会话行。 */
-export function writeAgentSessionRuntimeIdentity(
-  database: AgentPlatformDatabase,
-  sessionId: string,
-  identity: AgentSessionRuntimeIdentity
-): boolean {
-  return (
-    database.connection
-      .prepare('update agent_sessions set runtime_id = ?, runtime_version = ? where id = ?')
-      .run(identity.runtimeId, identity.runtimeVersion, sessionId).changes === 1
-  )
-}
