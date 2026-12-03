@@ -149,12 +149,16 @@ export const NEWS_SENTIMENT_WINDOW_MS: Readonly<Record<NewsSentimentWindow, numb
 }
 
 /**
- * 提示词版本：改动提示词必须同时改它，否则旧判断不会被重新评分。
+ * 提示词版本：改动提示词必须同时改它（只为来源留痕）。
  *
  * v3（2026-11-18）：强度改成**五档量尺**并写死进提示词（`NEWS_SENTIMENT_STRENGTH_SCALE`）。
- * **历史不回溯改写**：旧行留在 v2，只有被判过「不是当前版本」的条目在下一轮才会用 v3 重写一次。
+ * v4（2026-12-03）：事件改成**闭集类别** `eventKind`（11 个值），归并键不再依赖实体里的自由短语。
+ *
+ * **升版本不会触发重评**：判断「这条要不要重判」的 `isCurrent` 只比较引擎与模型
+ * （`newsSentimentScoringService.ts:471`），不看提示词版本；旧行保持原样，历史不回溯改写。
+ * 所以「升到 v4 让旧行拿到 eventKind」这条路不存在——旧行仍是 NULL，归并时按 `other` 处理。
  */
-export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v3'
+export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v4'
 
 /** 正文抽取器版本：选择器变更时递增，旧正文不会被当成新格式复用。 */
 

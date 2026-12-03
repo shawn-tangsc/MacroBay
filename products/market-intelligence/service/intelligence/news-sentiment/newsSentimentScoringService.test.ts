@@ -567,10 +567,10 @@ describe('the scoring service exposes the push threshold it judges with', () => 
 })
 
 describe('prompt version: stamped on new judgments, and never a reason to re-judge history', () => {
-  it('writes news-polarity-v3 on a fresh model judgment', async () => {
+  it('writes the current prompt version on a fresh model judgment', async () => {
     const { service, store } = await harness({ withModel: true })
     await service.scoreItems({ itemIds: ['item-a'] })
-    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.promptVersion).toBe('news-polarity-v3')
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.promptVersion).toBe(NEWS_SENTIMENT_PROMPT_VERSION)
   })
 
   it('re-judges nothing when only the prompt version moved: 0 re-judged, 0 model calls, same strength', async () => {
@@ -610,7 +610,7 @@ describe('prompt version: stamped on new judgments, and never a reason to re-jud
     expect(result.processed).toBe(1)
     expect(invoke).toHaveBeenCalledTimes(1)
     const row = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
-    expect(row?.promptVersion).toBe('news-polarity-v3')
+    expect(row?.promptVersion).toBe(NEWS_SENTIMENT_PROMPT_VERSION)
     // 旧行没有被就地改写：按它当时的 asOf 读，仍然是 v2。
     expect(store.getLatestSentiment('item-a', '2026-10-23T10:00:00.000Z')?.promptVersion).toBe('news-polarity-v2')
   })
