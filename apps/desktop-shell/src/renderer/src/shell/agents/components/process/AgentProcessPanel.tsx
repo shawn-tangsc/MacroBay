@@ -13,6 +13,7 @@ import AgentProcessNotice from './AgentProcessNotice'
 import { listSessionEventsByRangeViaApi } from './agentProcessDataApi'
 import { buildAgentProcessRows } from './agentProcessViewModel'
 import { useAgentSessionProcess, type AgentProcessLoadState } from './useAgentSessionProcess'
+import type { AgentProcessApprovalState, AgentProcessTimelineItem } from './agentProcessTimeline'
 
 import './agentProcess.css'
 
@@ -147,11 +148,34 @@ function renderState(input: {
     )
   }
 
-  const selectedRow =
-    state.items.find((item) => item.type === 'row' && item.row.seq === input.selectedSeq)
-  const row = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.row : null
-  const approval = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.approval : null
-  const callWithoutResult = selectedRow !== undefined && selectedRow.type === 'row' ? selectedRow.callWithoutResult : false
+  // 一张 seq → 行 的表：时间线上的行 **加上**已展开的折起行。
+  // 只查 items 的话，点展开后的行左边会高亮、右边不动——那是假控件。
+  const rowIndex = new Map<number, {
+    row: Extract<AgentProcessTimelineItem, { type: 'row' }>['row']
+    approval: AgentProcessApprovalState | null
+    callWithoutResult: boolean
+  }>()
+  for (const item of state.items) {
+    if (item.type === 'row') {
+      rowIndex.set(item.row.seq, {
+        row: item.row,
+        approval: item.approval,
+        callWithoutResult: item.callWithoutResult
+      })
+    }
+  }
+  for (const fold of Object.values(input.folds)) {
+    if (fold.status !== 'ready') continue
+    for (const foldedRow of fold.rows) {
+      if (rowIndex.has(foldedRow.seq)) continue
+      // 折起段里只有工具行（折叠规则排除了「有调用无结果」），所以审批与缺失两格恒为空。
+      rowIndex.set(foldedRow.seq, { row: foldedRow, approval: null, callWithoutResult: false })
+    }
+  }
+  const selected = input.selectedSeq === null ? undefined : rowIndex.get(input.selectedSeq)
+  const row = selected?.row ?? null
+  const approval = selected?.approval ?? null
+  const callWithoutResult = selected?.callWithoutResult ?? false
   return (
     <div className="agent-process">
       <div>

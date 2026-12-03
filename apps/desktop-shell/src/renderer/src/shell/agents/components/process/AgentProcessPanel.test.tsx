@@ -3,6 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { expectWaitingFirst } from '@platform/ui/async/expectWaitingFirst'
 import type { AgentSessionEventWire } from '@platform/ai/agent-platform/schemas/sessionEventSchemas'
 
@@ -349,5 +352,64 @@ describe('过程面板：计数与中英两支', () => {
     })
     expect(host.textContent).not.toContain('：')
     expect(host.textContent).toContain('Tool: ')
+  })
+})
+
+describe('过程面板：展开后的折起行是真控件、真排版', () => {
+  const foldedEvents: AgentSessionEventWire[] = [
+    wireEvent({ seq: 0, kind: 'turn-start', payload: { cause: 'reader' } }),
+    ...Array.from({ length: 20 }, (_, index) =>
+      wireEvent({
+        seq: index + 1,
+        kind: index % 2 === 0 ? 'tool-call' : 'tool-result',
+        payload: index % 2 === 0 ? { toolCallId: `c${index}` } : { toolCallId: `c${index - 1}`, status: 'ok' }
+      })
+    )
+  ]
+
+  async function expandFold(): Promise<HTMLElement> {
+    rangeRows.mockResolvedValue({ ok: true, events: foldedEvents.slice(0, 9) })
+    installPlatform({ kind: 'events', events: foldedEvents })
+    const host = await renderAndWait(panel())
+    const expand = host.querySelector('.agent-process__expand') as HTMLButtonElement
+    await act(async () => {
+      expand.click()
+    })
+    await vi.waitFor(() => expect(host.querySelector('.agent-process__folded-rows')).not.toBeNull())
+    return host
+  }
+
+  it('点展开后的 #8，右边换成那一步的详情（不是停在「从左边选一步」）', async () => {
+    const host = await expandFold()
+    const rows = [...host.querySelectorAll('.agent-process__folded-rows .agent-process__row')]
+    const target = rows.find((row) => row.textContent?.includes('#8')) as HTMLButtonElement
+    expect(target).toBeDefined()
+    expect(host.textContent).toContain('从左边选一步')
+
+    await act(async () => {
+      target.click()
+    })
+    expect(target.getAttribute('aria-current')).toBe('true')
+    // 右边真的换了内容：提示句消失，出现「做了什么 / 拿到什么 / 状态」三行里至少一行。
+    expect(host.textContent).not.toContain('从左边选一步')
+    expect(host.querySelector('.agent-process__detail')?.textContent ?? '').toContain('状态')
+  })
+
+  it('展开的原文排在「已折起」那一行**下面**、整宽，不是挤在它右边', async () => {
+    const host = await expandFold()
+    const block = host.querySelector('.agent-process__folded')
+    const head = block?.querySelector('.agent-process__folded-head')
+    const rows = block?.querySelector('.agent-process__folded-rows')
+    expect(head).not.toBeNull()
+    expect(rows).not.toBeNull()
+    // 结构：两者是兄弟，原文不在头行里；文档顺序上头行在前。
+    expect(head?.contains(rows!)).toBe(false)
+    expect(head!.compareDocumentPosition(rows!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(block?.lastElementChild).toBe(rows)
+    // 无头环境量不到真实布局，所以这里钉住那条**决定方向的规则**本身：
+    // 折起块必须是列向（头行在上、原文在下）。改成 row 时这条红。
+    const css = readFileSync(resolve(__dirname, 'agentProcess.css'), 'utf8')
+    const foldedBlock = css.slice(css.indexOf('.agent-process__folded {'), css.indexOf('.agent-process__folded-head'))
+    expect(foldedBlock).toContain('flex-direction: column')
   })
 })

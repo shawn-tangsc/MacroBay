@@ -102,19 +102,22 @@ export default function AgentProcessIndex({
             const expanded = expandedFolds.has(key)
             return (
               <div key={`fold-${key}`} className="agent-process__folded">
-                <span>{text.folded(item.count)}</span>
-                <button
-                  type="button"
-                  className="agent-process__expand"
-                  onClick={() => onToggleFold(key, item.fromSeq, item.toSeq)}>
-                  {expanded ? text.collapse : text.expand}
-                </button>
-                {expanded && fold?.status === 'loading' ? (
-                  <LoadingState label={text.loading} layout="inline" size="sm" />
-                ) : null}
-                {expanded && fold?.status === 'failed' ? (
-                  <span className="agent-process__row-warning">{text.expandFailed}</span>
-                ) : null}
+                {/* 头一行：这一行自己占一行；展开的原文是它的兄弟节点，排在下面整宽。 */}
+                <div className="agent-process__folded-head">
+                  <span>{text.folded(item.count)}</span>
+                  <button
+                    type="button"
+                    className="agent-process__expand"
+                    onClick={() => onToggleFold(key, item.fromSeq, item.toSeq)}>
+                    {expanded ? text.collapse : text.expand}
+                  </button>
+                  {expanded && fold?.status === 'loading' ? (
+                    <LoadingState label={text.loading} layout="inline" size="sm" />
+                  ) : null}
+                  {expanded && fold?.status === 'failed' ? (
+                    <span className="agent-process__row-warning">{text.expandFailed}</span>
+                  ) : null}
+                </div>
                 {/* 展开后原文必须真的出现：只把按钮换成「收起」而列表不动，就是假展开。 */}
                 {expanded && fold?.status === 'ready' ? (
                   <div className="agent-process__folded-rows">

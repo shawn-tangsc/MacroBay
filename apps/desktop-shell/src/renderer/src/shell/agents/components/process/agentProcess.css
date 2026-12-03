@@ -163,16 +163,25 @@
 
 .agent-process__folded {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 8px;
   border-left: 2px solid var(--border);
   color: var(--muted);
   font-size: var(--font-meta);
 }
 
+/* 头一行单占一行（折叠按钮、加载、失败提示都在这行里）。 */
+.agent-process__folded-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 展开的原文排在头行**下面**、占满整宽：它不再被挤到「已折起 · N 步」右边。 */
 .agent-process__folded-rows {
   display: flex;
+  width: 100%;
   flex-direction: column;
   gap: 4px;
   padding-left: 12px;
