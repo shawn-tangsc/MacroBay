@@ -41,7 +41,7 @@ export type AnalysisPosterBadge = Readonly<{
 }>
 
 /** 三种非模块触发：与模块闭集合起来是**十二枚**。 */
-export const analysisPosterNonModuleKeys = Object.freeze(['scheduledOpen', 'readerRerun', 'unknown'] as const)
+export const analysisPosterNonModuleKeys = Object.freeze(['scheduledOpen', 'readerRerun', 'unknown', 'dailyBriefing'] as const)
 export type AnalysisPosterNonModuleKey = (typeof analysisPosterNonModuleKeys)[number]
 
 export const analysisPosterModuleBadges = Object.freeze({
@@ -53,7 +53,8 @@ export const analysisPosterModuleBadges = Object.freeze({
   capital: { shape: 'circle', emoji: '🐐', colorToken: '--mi-badge-capital' },
   'funding-rate': { shape: 'circle', emoji: '🐍', colorToken: '--mi-badge-funding-rate' },
   'fear-greed': { shape: 'circle', emoji: '🐯', colorToken: '--mi-badge-fear-greed' },
-  'ust-rates': { shape: 'circle', emoji: '🐷', colorToken: '--mi-badge-ust-rates' }
+  // 美债利率并入宏观发布：徽记跟 macro-calendar 走（用户 2026-12-03），不再单独一枚。
+  'ust-rates': { shape: 'circle', emoji: '🐉', colorToken: '--mi-badge-macro-calendar' }
 } as const satisfies Record<(typeof moduleSignalPolicy.modules)[number], AnalysisPosterBadge>)
 
 export const analysisPosterNonModuleBadges = Object.freeze({
@@ -61,7 +62,10 @@ export const analysisPosterNonModuleBadges = Object.freeze({
   scheduledOpen: { shape: 'square', emoji: '🐴', colorToken: '--mi-badge-session' },
   readerRerun: { shape: 'square', emoji: '🐔', colorToken: '--mi-badge-manual' },
   // 判不出来源：虚线圈 + 牛（牛不能挨着会出方向的结论）。
-  unknown: { shape: 'dashed', emoji: '🐮', colorToken: '--mi-badge-unknown' }
+  // 未知来源不配生肖（用户 2026-12-03 22:49）：虚线圈表达「判不出来源」，不给头像。
+  unknown: { shape: 'dashed', emoji: '', colorToken: '--mi-badge-unknown' },
+  // 日报条目也在这条轴上（用户 2026-12-03：猪归日报）；它不是模块，按非模块触发那一档登记。
+  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-manual' }
 } as const satisfies Record<AnalysisPosterNonModuleKey, AnalysisPosterBadge>)
 
 export type AnalysisPosterBadgeKey = keyof typeof analysisPosterModuleBadges | AnalysisPosterNonModuleKey

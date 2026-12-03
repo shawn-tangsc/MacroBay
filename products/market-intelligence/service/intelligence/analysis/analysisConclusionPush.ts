@@ -322,10 +322,15 @@ export const analysisConclusionPushBadges = Object.freeze({
   capital: { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
   'funding-rate': { emoji: '🐍', zodiac: Object.freeze({ 'zh-CN': '巳蛇', 'en-US': 'Snake' }) },
   'fear-greed': { emoji: '🐯', zodiac: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }) },
-  'ust-rates': { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
+  // 美债利率并入宏观发布（辰龙，用户 2026-12-03）；猪空出来给日报。
+  'ust-rates': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
+  /** 日报不是分析运行，但它也要在时间轴上有一枚徽记（用户 2026-12-03：猪归日报）。 */
+  dailyBriefing: { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
   scheduledOpen: { emoji: '🐴', zodiac: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }) },
   readerRerun: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
-  unknown: { emoji: '🐮', zodiac: Object.freeze({ 'zh-CN': '丑牛', 'en-US': 'Ox' }) }
+  // 未知来源**不配生肖**（用户 2026-12-03 22:49：「不存在给未知来源专门分配一个生肖的」）；
+  // 丑牛已归日历播报，而播报不进 AI 分析界面、不产生运行 —— 本表不占键，免得留一个挂不上的死键。
+  unknown: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) }
 } as const)
 
 export type AnalysisConclusionPushBadgeKey = keyof typeof analysisConclusionPushBadges

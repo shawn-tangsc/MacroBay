@@ -111,7 +111,7 @@ mi: miText['zh-CN'],
           },
           analysisWorkspace: {
             openAgent: '完整 Agent 面板', stop: '停止', approvalRequired: '等待工具审批，请打开完整 Agent 面板处理；也可停止本次运行。',
-            title: '数字货币解读 Agent', chat: '分析对话', openChat: '打开分析对话', openAnalysisDrawer: '打开 AI 分析与舆情', analysisDrawerTitle: 'AI 分析与舆情', dashboard: '市场看板', view: '切换工作区', selectedAnalysis: '已绑定选中分析', selectedEvent: '选中事件', selectedNews: '选中舆情', contextAnalysis: '引用分析',
+            title: '数字货币解读 Agent', chat: '分析对话', openChat: '打开分析对话', openAnalysisDrawer: '打开十二生肖殿', analysisDrawerTitle: '十二生肖殿', dashboard: '市场看板', view: '切换工作区', selectedAnalysis: '已绑定选中分析', selectedEvent: '选中事件', selectedNews: '选中舆情', contextAnalysis: '引用分析',
             newConversation: '市场解读对话', newChatAction: '新对话', sessionHistory: '历史会话', deleteSession: '删除会话', deleteSessionConfirm: '删除这个会话？', cancel: '取消', noSessions: '还没有历史会话', untitledSession: '未命名会话', loading: '正在加载 Agent…', noSelection: '当前市场 · 可选择下方分析节点追问', clearSelection: '返回当前市场',
             empty: '向市场解读员提问，或选择下方时间轴中的分析。', input: '输入问题', placeholder: '想了解哪些市场变化？', followUpPlaceholder: '针对选中的分析继续提问…',
             send: '发送', sending: '分析中', resize: '调整日历与舆情高度', failed: '发送未完成，请检查会话记录和模型配置后再试。', modelRequired: '请在通用 Agent 设置中为数字货币市场解读员选择可用模型。',
@@ -124,7 +124,7 @@ mi: miText['zh-CN'],
                * 键与徽记表同一套闭集（九模块 + 盘口/重跑/未知），守卫逐条比对；
                * 生肖与来源一一对应是 2026-11-30 定的契约，加模块才动。
                */
-              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎', 'ust-rates': '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: '丑牛' },
+              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎', 'ust-rates': '辰龙', dailyBriefing: '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: '' },
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
@@ -2184,7 +2184,7 @@ mi: miText['en-US'],
           },
           analysisWorkspace: {
             openAgent: 'Full Agent panel', stop: 'Stop', approvalRequired: 'Waiting for tool approval. Open the full Agent panel to review, or stop this run.',
-            title: 'Crypto analysis Agent', chat: 'Analysis conversation', openChat: 'Open the analysis chat', openAnalysisDrawer: 'Open AI analysis and sentiment', analysisDrawerTitle: 'AI analysis and sentiment', dashboard: 'Market dashboard', view: 'Switch workspace', selectedAnalysis: 'Selected analysis is bound', selectedEvent: 'Selected event', selectedNews: 'Selected news', contextAnalysis: 'Quoted analysis',
+            title: 'Crypto analysis Agent', chat: 'Analysis conversation', openChat: 'Open the analysis chat', openAnalysisDrawer: 'Open Zodiac Hall', analysisDrawerTitle: 'Zodiac Hall', dashboard: 'Market dashboard', view: 'Switch workspace', selectedAnalysis: 'Selected analysis is bound', selectedEvent: 'Selected event', selectedNews: 'Selected news', contextAnalysis: 'Quoted analysis',
             newConversation: 'Market analysis conversation', newChatAction: 'New chat', sessionHistory: 'History', deleteSession: 'Delete chat', deleteSessionConfirm: 'Delete this conversation?', cancel: 'Cancel', noSessions: 'No conversations yet', untitledSession: 'Untitled session', loading: 'Loading Agent…', noSelection: 'Current market · Select a timeline entry to follow up', clearSelection: 'Current market',
             empty: 'Ask the analyst a question or select an analysis below.', input: 'Your question', placeholder: 'What market changes would you like to understand?', followUpPlaceholder: 'Ask about the selected analysis…',
             send: 'Send', sending: 'Analyzing', resize: 'Resize calendar and sentiment', failed: 'Send did not complete. Check the conversation and model configuration before retrying.', modelRequired: 'Select an available model for the crypto analyst in the shared Agent settings.',
@@ -2193,7 +2193,7 @@ mi: miText['en-US'],
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               // The 干支 name: English gets the animal only (no transliterated earthly branch).
-              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger', 'ust-rates': 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: 'Ox' },
+              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: '' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
               ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',

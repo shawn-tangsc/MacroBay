@@ -461,7 +461,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     const headButtons = [...drawer(container).querySelectorAll('.mi-agent-drawer__head-actions button')]
     expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '失败明细', '设置'])
     // 标题行里那颗按钮与标题同排：不再是时间轴上方独立一行。
-    expect(drawer(container).querySelector('.mi-agent-drawer__head h2')?.textContent).toContain('AI 分析与舆情')
+    expect(drawer(container).querySelector('.mi-agent-drawer__head h2')?.textContent).toContain('十二生肖殿')
     expect(drawer(container).textContent).not.toContain('分析时间轴')
     // 单条结论卡已经不在抽屉里了。
     expect(drawer(container).querySelector('.mi-analysis-conclusion-card')).toBeNull()
@@ -586,7 +586,7 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
 /**
  * 两个自绘层谁在上（用户 2026-11-27 真机）：**后开在上**，只有这一条规则。
  *
- * 症状：先开「AI 分析与舆情」抽屉，再点时间线节点开「分析详情」——详情被抽屉的遮罩压暗、点不动。
+ * 症状：先开「十二生肖殿」抽屉，再点时间线节点开「分析详情」——详情被抽屉的遮罩压暗、点不动。
  * 根因不是哪一个数写错，是详情的 z（3）与抽屉遮罩（996）在**同一个层叠上下文**里直接比大小：
  * `__panes` / `__dashboard` 都只是 `position: relative`、z-index auto，没有形成层叠上下文。
  */

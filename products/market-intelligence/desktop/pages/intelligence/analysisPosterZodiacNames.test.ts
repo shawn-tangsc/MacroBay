@@ -30,7 +30,8 @@ describe('the 干支 names on the badges', () => {
     expect(zh).toEqual({
       'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔',
       'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎',
-      'ust-rates': '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: '丑牛'
+      // 猪归日报、美债并入辰龙（用户 2026-12-03）；未知来源不配生肖那一条此前已按用户口径保留。
+      'ust-rates': '辰龙', dailyBriefing: '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: ''
     })
   })
 
@@ -38,17 +39,29 @@ describe('the 干支 names on the badges', () => {
     expect(en).toEqual({
       'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit',
       'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger',
-      'ust-rates': 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: 'Ox'
+      'ust-rates': 'Dragon', dailyBriefing: 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: ''
     })
     // 英文里不许出现拼音化的地支。
     for (const name of Object.values(en)) expect(['Zi', 'Chou', 'Yin', 'Mao', 'Chen', 'Si', 'Wu', 'Wei', 'Shen', 'You', 'Xu', 'Hai']).not.toContain(name)
   })
 
-  it('keeps every badge with an emoji, so the name never appears without its animal', () => {
+  it('keeps every declared source with an emoji, except the one the user said has none', () => {
+    // 「未知来源不配生肖」（用户 2026-12-03 22:49）：只有它允许空头像，其余一个都不许空。
     for (const key of badgeKeys as readonly string[]) {
       const badge = (analysisPosterModuleBadges as Record<string, { emoji: string } | undefined>)[key]
         ?? (analysisPosterNonModuleBadges as Record<string, { emoji: string } | undefined>)[key]
+      if (key === 'unknown') { expect(badge?.emoji, key).toBe(''); continue }
       expect(badge?.emoji, key).toBeTruthy()
     }
+  })
+
+  it('gives 亥猪 to the daily briefing and to nothing else', () => {
+    // 用户 2026-12-03：猪归日报；美债利率并入宏观发布（辰龙），不再单独占一枚。
+    expect(zh.dailyBriefing).toBe('亥猪')
+    expect(zh['ust-rates']).toBe('辰龙')
+    const pigOwners = Object.entries(zh).filter(([, name]) => name === '亥猪').map(([key]) => key)
+    expect(pigOwners).toEqual(['dailyBriefing'])
+    const dragonOwners = Object.entries(zh).filter(([, name]) => name === '辰龙').map(([key]) => key).sort()
+    expect(dragonOwners).toEqual(['macro-calendar', 'ust-rates'])
   })
 })
