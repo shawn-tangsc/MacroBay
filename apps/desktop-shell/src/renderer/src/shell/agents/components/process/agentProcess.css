@@ -1,0 +1,126 @@
+/* 过程流（B 版）：左索引 264 + 右详情。两栏都是纯布局，颜色与字号只取平台 token。
+   判据：这一屏回答「结论从哪来」——左边扫一眼定位到某一步，右边看那一步做了什么、拿到什么。 */
+.agent-process {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+  min-height: 320px;
+}
+
+.agent-process__index {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  padding-right: 8px;
+}
+
+.agent-process__index-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 0 8px;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.agent-process__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* 整行只有一个结果（选中这一步），行内没有别的按钮：保留整行可点，选中态用底色 + 左缘。
+   与任务中心列表同一套做法，不另造一种「可点行」。 */
+.agent-process__row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-process__row:hover {
+  background: var(--surface-hover);
+}
+
+.agent-process__row[aria-current='true'] {
+  border-left-color: var(--accent);
+  background: var(--surface-active);
+}
+
+.agent-process__seq {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-process__row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agent-process__row-text strong {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-process__row-text small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-process__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0 12px;
+}
+
+.agent-process__detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-process__detail-label {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}
+
+.agent-process__detail-value {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: var(--font-body);
+}
+
+.agent-process__detail-value--mono {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: var(--font-meta);
+}
+
+.agent-process__detail-empty {
+  color: var(--text-muted);
+  font-size: var(--font-meta);
+}

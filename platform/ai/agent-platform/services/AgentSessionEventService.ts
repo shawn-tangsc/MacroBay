@@ -2,7 +2,28 @@ import type {
   AgentSessionEventEpochSummary,
   AgentSessionEventRecord
 } from '../repositories/agentSessionEvents'
+import type {
+  AgentSessionEventWire,
+  AgentSessionEventEpochWire
+} from '../schemas/sessionEventSchemas'
 import type { AgentPlatformQueryAdapters, AgentPlatformStateStore } from './agentServiceTypes'
+
+type SameShape<Left, Right> = Left extends Right ? (Right extends Left ? true : false) : false
+
+/**
+ * 渲染层契约（`schemas/sessionEventSchemas.ts`）与仓储行必须**同一形状**。
+ * 任一字段改名或类型漂移，这里就从 `true` 变成 `false`，编译直接红——不用等界面读到一半才发现。
+ */
+export const agentSessionEventWireMatchesRepository: SameShape<
+  Omit<AgentSessionEventRecord, 'kind'>,
+  Omit<AgentSessionEventWire, 'kind'>
+> = true
+/**
+ * `kind` 故意放宽成 `string`：渲染层必须能接住自己不认识的种类（闭集不在它这边）。
+ * 但仓储的闭集必须仍然可赋给渲染层的宽松类型——这条保证「不会多出一个渲染层接不住的字面量」。
+ */
+export const agentSessionEventKindIsAssignableToWire: AgentSessionEventRecord['kind'] extends AgentSessionEventWire['kind'] ? true : false = true
+export const agentSessionEventEpochWireMatchesRepository: SameShape<AgentSessionEventEpochSummary, AgentSessionEventEpochWire> = true
 
 /**
  * 过程事件账本的**只读**门面（给界面用）。

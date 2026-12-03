@@ -1,3 +1,4 @@
+import { agentTextZhProcess } from './agentTextZhProcess'
 import type { AgentText } from './agentTextTypes'
 import { agentTextZhRuntime } from './agentTextZhRuntime'
 import { agentTextZhWorkbench } from './agentTextZhWorkbench'
@@ -312,5 +313,6 @@ export const agentTextZh: AgentText = {
     send: '发送'
   },
   ...agentTextZhRuntime,
+  ...agentTextZhProcess,
   ...agentTextZhWorkbench
 }

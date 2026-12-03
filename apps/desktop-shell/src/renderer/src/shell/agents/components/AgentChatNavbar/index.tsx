@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Select } from 'antd'
-import { CalendarClock, FolderOpen, Settings2, SquarePen, TerminalSquare, Trash2 } from 'lucide-react'
+import { CalendarClock, FolderOpen, ListTree, Settings2, SquarePen, TerminalSquare, Trash2 } from 'lucide-react'
 
 import type { AgentEntity, UniqueModelId } from '@platform/ai/agent-platform/schemas/agentSchemas'
 import type { AgentRuntimeCompatibilityResult } from '@platform/ai/agent-platform/runtime/compatibility/agentRuntimeCompatibilityTypes'
@@ -39,6 +39,7 @@ import {
 import { ModelPicker } from '../../../components/ModelPicker/ModelPicker'
 import type { ModelPickerCandidate } from '../../../components/ModelPicker/modelPickerOptions'
 import AgentTaskCenterDrawer from '../AgentTaskCenterDrawer'
+import AgentProcessDrawer from '../process/AgentProcessDrawer'
 import { resolveTaskWorkspaceSource } from '../../agentTaskCenterViewModel'
 import OpenExternalAppButton from './OpenExternalAppButton'
 
@@ -101,6 +102,7 @@ export default function AgentChatNavbar({
   const providerNames = useAgentProviderNames()
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [taskCenterOpen, setTaskCenterOpen] = useState(false)
+  const [processOpen, setProcessOpen] = useState(false)
   // 智能体候选仍是 `buildAgentModelOptions` 那一份判据；messages 硬约束由选择器数据层执行。
   const modelCandidates = useMemo<ModelPickerCandidate[]>(
     () =>
@@ -259,6 +261,17 @@ export default function AgentChatNavbar({
             onClick={() => setTaskCenterOpen(true)}
           />
         </Tooltip>
+        {/* 过程：这一轮到底做了什么。只读账本，不改这一轮的任何东西。 */}
+        <Tooltip labelKey="processFlow.open" resolveText={resolveText}>
+          <Button
+            className="ant-shell-icon-button"
+            type="text"
+            size="small"
+            icon={<ListTree size={15} />}
+            aria-label={t.processFlow.open}
+            onClick={() => setProcessOpen(true)}
+          />
+        </Tooltip>
         <Tooltip labelKey={tooltipKeys.chatSettings} resolveText={resolveText}>
           <Button
             className="ant-shell-icon-button"
@@ -287,6 +300,11 @@ export default function AgentChatNavbar({
         workspace={activeWorkspaceSource}
         onClose={() => setTaskCenterOpen(false)}
         onStateChange={onStateChange}
+      />
+      <AgentProcessDrawer
+        open={processOpen}
+        sessionId={activeSession.id}
+        onClose={() => setProcessOpen(false)}
       />
     </header>
   )

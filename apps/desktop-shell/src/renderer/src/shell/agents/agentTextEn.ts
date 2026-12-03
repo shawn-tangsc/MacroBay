@@ -1,3 +1,4 @@
+import { agentTextEnProcess } from './agentTextEnProcess'
 import type { AgentText } from './agentTextTypes'
 import { agentTextEnRuntime } from './agentTextEnRuntime'
 import { agentTextEnWorkbench } from './agentTextEnWorkbench'
@@ -312,5 +313,6 @@ export const agentTextEn: AgentText = {
     send: 'Send'
   },
   ...agentTextEnRuntime,
+  ...agentTextEnProcess,
   ...agentTextEnWorkbench
 }
