@@ -23,6 +23,8 @@ export function NewsSentimentFeature(props: {
   now?: () => Date
   /** Tests shorten the read deadline; production uses the hook's default. */
   readDeadlineMs?: number
+  /** 重试间隔（启动竞态那三次读之间）；测试缩短它。 */
+  readRetryDelayMs?: number
   /**
    * 宿主给「打开设置」的去处时调它（现在指：打开配置抽屉并停在内容处理屏）。
    * **不传就退回本地弹框**——判空与回落写在同一处，别在外面再包一层 if。
@@ -42,7 +44,8 @@ export function NewsSentimentFeature(props: {
     client,
     now,
     language: props.language ?? 'zh-CN',
-    ...(props.readDeadlineMs === undefined ? {} : { readDeadlineMs: props.readDeadlineMs })
+    ...(props.readDeadlineMs === undefined ? {} : { readDeadlineMs: props.readDeadlineMs }),
+    ...(props.readRetryDelayMs === undefined ? {} : { readRetryDelayMs: props.readRetryDelayMs })
   })
   const refresh = state.refresh
   // The `older-than-window` state advertises "widen the time window"; this is that action, and it must

@@ -1354,3 +1354,35 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     expect(document.body.querySelector('[data-ai-interpretation]')?.textContent).toContain('正文一句话。')
   })
 })
+
+it('retries a startup race instead of reporting a read failure on the first unavailable', async () => {
+  // 应用刚起来时舆情库可能还没打开，读口那一下回 unavailable；一次就报「读取失败」等于把
+  // 「还没就绪」写成故障（用户 2026-12-03：每次刚启动都这样）。重试到上限再判失败。
+  let calls = 0
+  const query = vi.fn(async (): Promise<NewsSentimentView> => {
+    calls += 1
+    return calls === 1
+      ? { state: 'unavailable', asOf: '2026-10-24T13:00:00.000Z', generatedAt: '2026-10-24T13:00:00.000Z', window: 'all', items: [], caveats: [] }
+      : VIEW
+  })
+  const host = await mount(
+    <NewsSentimentFeature
+      readDeadlineMs={2000}
+      readRetryDelayMs={5}
+      text={text}
+      client={client({ query })}
+      now={() => new Date('2026-10-24T13:00:00.000Z')}
+    />
+  )
+  const waitFor = async (predicate: () => boolean): Promise<void> => {
+    const started = Date.now()
+    while (Date.now() - started < 1000) {
+      if (predicate()) return
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    }
+    throw new Error('timed out waiting for the retry')
+  }
+  await waitFor(() => query.mock.calls.length > 1)
+  await waitFor(() => host.querySelector('[data-news-sentiment-state="unavailable"]') === null)
+  expect(host.textContent).toContain('SEC Approves Spot Ethereum ETF Options')
+})
