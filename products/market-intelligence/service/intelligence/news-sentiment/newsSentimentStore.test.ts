@@ -162,11 +162,13 @@ describe('newsSentimentStore', () => {
           { name: 'bitcoin', kind: 'asset' }
         ],
         storyKey: 'story:2026-10-24:item-a',
+        eventKind: 'policy',
         why: '选举结果改变监管预期。'
       })
     )
     expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')).toMatchObject({
       storyKey: 'story:2026-10-24:item-a',
+      eventKind: 'policy',
       why: '选举结果改变监管预期。',
       entities: [
         { name: 'democrats', kind: 'org' },
@@ -312,6 +314,9 @@ describe('newsSentimentStore across storage versions', () => {
     expect(record?.entities ?? []).toEqual([])
     expect(record?.storyKey).toBeUndefined()
     expect(record?.why).toBeUndefined()
+    // v4 的 `event_kind` 同样补成空值：旧行读作「没记录」，归并时当 `other`（不参与连边），
+    // 但**不重判、不拆散**历史。
+    expect(record?.eventKind).toBeUndefined()
     expect(store.getDocument('item-a')).toMatchObject({ state: 'available', bodyChars: 4 })
 
     const check = new DatabaseSync(file)
@@ -345,7 +350,8 @@ describe('newsSentimentStore across storage versions', () => {
 
     const bump = new DatabaseSync(file)
     try {
-      bump.exec('pragma user_version = 4')
+      // 跟着当前版本走：写死数字会在每次 bump 时变成「等于当前版本」，用例默默失去意义。
+      bump.exec(`pragma user_version = ${newsSentimentStoragePolicy.schemaVersion + 1}`)
     } finally {
       bump.close()
     }
@@ -355,7 +361,8 @@ describe('newsSentimentStore across storage versions', () => {
     const check = new DatabaseSync(file)
     try {
       expect(check.prepare('select count(*) as count from news_sentiment').get()).toEqual({ count: 1 })
-      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: 4 })
+      // 被拒时版本号也不许被改写：仍停在「比本构建新」的那一版。
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion + 1 })
     } finally {
       check.close()
     }

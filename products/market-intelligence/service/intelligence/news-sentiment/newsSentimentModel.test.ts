@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
 import {
   buildNewsSentimentMessages,
   NEWS_SENTIMENT_STRENGTH_SCALE,
@@ -105,6 +106,26 @@ describe('newsSentimentModel', () => {
     const parsed = parseNewsPolarityModelOutput(output(), BODY)
     expect(parsed.ok).toBe(true)
     if (parsed.ok) expect(parsed.value.entities).toBeUndefined()
+  })
+
+  it('keeps an event kind from the closed set, and files anything else under "other"', () => {
+    // 闭集（架构师 2026-12-02 审计阻断 1）：跨媒体归并靠它判「同一件事」。
+    const accepted = parseNewsPolarityModelOutput(output({ eventKind: 'etf-approval' }), BODY)
+    expect(accepted.ok && accepted.value.eventKind).toBe('etf-approval')
+    // 模型自造的短语不抛、不猜：归 `other`，而 `other` 不参与连边（宁可漏并）。
+    const invented = parseNewsPolarityModelOutput(output({ eventKind: 'congressional hearing' }), BODY)
+    expect(invented.ok && invented.value.eventKind).toBe('other')
+    // 缺字段（旧提示词、规则兜底）同样落 `other`。
+    const missing = parseNewsPolarityModelOutput(output(), BODY)
+    expect(missing.ok && missing.value.eventKind).toBe('other')
+  })
+
+  it('asks the model for one event kind out of the closed set, never a free phrase', () => {
+    const messages = buildNewsSentimentMessages({ sourceName: 'CoinDesk', publishedAt: '2026-12-02T00:00:00.000Z', title: 't', body: BODY })
+    const system = messages.find((message) => message.role === 'system')!.content
+    expect(system).toContain('"eventKind"')
+    for (const kind of NEWS_SENTIMENT_EVENT_KINDS) expect(system).toContain(kind)
+    expect(system).toContain('never invent a value')
   })
 
   it('builds a prompt that carries the body as data and caps it', () => {

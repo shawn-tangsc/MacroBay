@@ -54,6 +54,8 @@ function modelOutput() {
     symbols: ['ETH'],
     reasonCode: 'etf-approval',
     evidenceQuote: 'approved rule changes that clear the way for options on spot Ether ETFs',
+    // 闭集事件类别（架构师 2026-12-02 阻断 1）：不写就是 `other`，两条报道不会连边。
+    eventKind: 'etf-approval',
     caveats: []
   }
 }

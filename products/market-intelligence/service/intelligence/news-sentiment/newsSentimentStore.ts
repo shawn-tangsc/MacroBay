@@ -19,13 +19,14 @@ export const newsSentimentStoragePolicy = Object.freeze({
    *
    * 判断是读者复盘要用的历史（`scored_at <= asOf` 取当天可见的那条），重建不出来——采集能重跑，
    * 但「那天模型怎么判的」重跑不会给出同一份答案。所以：
-   * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；最早一版还多一列
+   * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；v4 补 `event_kind`
+   *   （闭集事件类别，架构师 2026-12-02 审计阻断 1；旧行 `NULL` 读作 `other`，不重判、不拆散）；最早一版还多一列
    *   `news_document.extraction_version`（not null、无默认），迁移时去掉，否则新写入必失败；
    * - **比当前更新的版本直接拒绝**：列的含义可能已经变了，盲读等于把别人的格式当自己的事实；
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 3
+  schemaVersion: 4
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -59,6 +60,7 @@ const CREATE_TABLES_SQL = `
     entities_json text not null default '[]',
     story_key text,
     why_text text,
+    event_kind text,
     primary key (item_id, scored_at)
   );
   create table if not exists news_body_translation (
@@ -187,8 +189,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         insert into news_sentiment (
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
-          entities_json, story_key, why_text
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          entities_json, story_key, why_text, event_kind
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -207,7 +209,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         JSON.stringify(record.caveats),
         JSON.stringify(record.entities ?? []),
         record.storyKey ?? null,
-        record.why ?? null
+        record.why ?? null,
+        record.eventKind ?? null
       )
       return 'inserted'
     },
@@ -377,6 +380,8 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   addColumnIfMissing(db, 'news_sentiment', 'entities_json', "text not null default '[]'")
   addColumnIfMissing(db, 'news_sentiment', 'story_key', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'why_text', 'text')
+  // v4：闭集事件类别。旧行留 `NULL`——读侧当 `other`，只按实体连边，不让一次迁移重判历史。
+  addColumnIfMissing(db, 'news_sentiment', 'event_kind', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.

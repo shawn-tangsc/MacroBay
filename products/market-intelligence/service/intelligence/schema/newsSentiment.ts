@@ -26,6 +26,37 @@ export type NewsSentimentEntity = {
   kind: NewsSentimentEntityKind
 }
 
+/**
+ * 事件类别的**闭集**（架构师 2026-12-02 审计阻断 1）。
+ *
+ * 为什么不能再用自由短语：模型对「同一件事」两次调用必然给出两种措辞（`hearing` /
+ * `congressional hearing`），跨媒体归并于是**永远失败而且不报错**——那正是当初不让模型直接写键的理由。
+ * 闭集之后「同一个事件」才可判：两个字符串相等就是同一个类别，不相等就天然冲突。
+ *
+ * 11 个值只覆盖加密新闻里能稳定复现的类别；归类不了就是 `other`，**`other` 不参与连边**
+ * （宁可漏并，不可误并）。加一个类别要同时改这里、提示词与 `newsSentimentStoryKey` 的用例。
+ */
+export const NEWS_SENTIMENT_EVENT_KINDS = [
+  'exploit', 'halt', 'listing', 'delisting', 'etf-approval', 'enforcement',
+  'macro-release', 'policy', 'market-move', 'corporate', 'other'
+] as const
+
+export type NewsSentimentEventKind = (typeof NEWS_SENTIMENT_EVENT_KINDS)[number]
+
+export function isNewsSentimentEventKind(value: unknown): value is NewsSentimentEventKind {
+  return typeof value === 'string' && (NEWS_SENTIMENT_EVENT_KINDS as readonly string[]).includes(value)
+}
+
+/**
+ * 闭集外的值一律归 `other`：不抛、不猜。
+ *
+ * 旧行没有这一列（`NULL`）也走这里——历史数据整批当成 `other`，只按实体连边，
+ * 不会被一次迁移拆散。
+ */
+export function eventKindOf(value: unknown): NewsSentimentEventKind {
+  return isNewsSentimentEventKind(value) ? value : 'other'
+}
+
 export type NewsBodyTranslationState = 'translated' | 'failed'
 
 export type NewsBodyTranslationRecord = {
@@ -179,6 +210,12 @@ export type NewsSentimentJudgment = {
   evidenceQuote?: string
   /** 模型给的规范化实体集；规则兜底时没有，因此也拿不到归并键。 */
   entities?: NewsSentimentEntity[]
+  /**
+   * 事件类别（闭集，见 `NEWS_SENTIMENT_EVENT_KINDS`）：模型从 11 个里单选一个。
+   *
+   * 缺席（规则兜底、旧行）等于 `other`——不参与「共享事件」这条边。
+   */
+  eventKind?: NewsSentimentEventKind
   /** 一句为什么值得看（≤40 字符）。本版只入库，不进推送文案。 */
   why?: string
   caveats: string[]

@@ -1,6 +1,8 @@
 import {
+  NEWS_SENTIMENT_EVENT_KINDS,
   NEWS_SENTIMENT_LIMITS,
   NEWS_SENTIMENT_PROMPT_VERSION,
+  eventKindOf,
   isNewsPolarity,
   isNewsSymbol,
   type NewsSentimentJudgment,
@@ -38,6 +40,9 @@ const SYSTEM_PROMPT = [
   'Answer with JSON only: {"polarity":"bullish|bearish|neutral|mixed","strength":1-5,"confidence":0-100,',
   '"symbols":["BTC"|"ETH"],"reasonCode":"short-stable-code","evidenceQuote":"verbatim text from the article",',
   '"entities":[{"name":"canonical name","kind":"person|org|bill|asset|event"}],',
+  // 事件类别是闭集（架构师 2026-12-02 审计阻断 1）：跨媒体归并靠它判「同一件事」，
+  // 自由短语会让同一件事出现两种写法、永远并不上。
+  '"eventKind":"exploit|halt|listing|delisting|etf-approval|enforcement|macro-release|policy|market-move|corporate|other",',
   '"why":"one sentence, at most 40 characters, saying why this matters to a crypto trader"}.',
   'Only BTC and ETH are valid symbols; use an empty list when the article names neither.',
   'evidenceQuote must be copied from the article, at most 200 characters.',
@@ -49,7 +54,11 @@ const SYSTEM_PROMPT = [
   // the same election reported by ten outlets has to come out with the same names.
   'entities are the named people, organisations, bills, coins and events the article is about; give at most 12,',
   'prefer the proper name over a description, and use the same spelling for the same thing across articles.',
-  'Use kind "asset" only for coins and tokens.'
+  'Use kind "asset" only for coins and tokens.',
+  // 闭集的说明放在实体之后：先讲实体、再讲类别，模型不会把两者混成一个字段。
+  'eventKind is the ONE event category this item belongs to; choose exactly one of: '
+    + NEWS_SENTIMENT_EVENT_KINDS.join(', ')
+    + '; never invent a value, and use "other" when none of them fits.'
 ].join(' ')
 
 export function buildNewsSentimentMessages(input: {
@@ -103,6 +112,10 @@ export function parseNewsPolarityModelOutput(raw: unknown, body: string): Parsed
   const entities = parseNewsSentimentEntities(value.entities)
   if (!entities.ok) return invalid()
 
+  // 闭集外的值归 `other`：**不抛、不猜**。抛等于整条判定作废，而归类不准是模型的正常误差；
+  // `other` 不参与「共享事件」那条边，代价是漏并一条，比误并一整天好。
+  const eventKind = eventKindOf(value.eventKind)
+
   // `why` 本版只入库、不进推送文案；超过上限就按违约处理，**不截断**——半句话上屏比没有更糟。
   const why = typeof value.why === 'string' ? value.why.trim() : undefined
   if (why && why.length > NEWS_SENTIMENT_LIMITS.whyChars) return invalid()
@@ -119,6 +132,7 @@ export function parseNewsPolarityModelOutput(raw: unknown, body: string): Parsed
       // article, which is the same rule the parser just checked it against.
       ...(evidenceQuote ? { evidenceQuote: evidenceQuote.slice(0, NEWS_SENTIMENT_LIMITS.evidenceQuoteChars) } : {}),
       ...(entities.value.length > 0 ? { entities: entities.value } : {}),
+      eventKind,
       ...(why ? { why } : {}),
       caveats: []
     }

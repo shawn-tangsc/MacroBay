@@ -15,7 +15,8 @@ import {
 import { buildNewsSentimentMessages, parseNewsPolarityModelOutput } from './newsSentimentModel'
 import { scoreNewsWithRules } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
-import { storyKeyOf, utcDayBucket, type StoryKeyCandidate } from './newsSentimentStoryKey'
+import { storyKeyOf } from './newsSentimentStoryKey'
+import { createNewsStoryPeerReader } from './newsStoryPeerReader'
 import { createNewsSentimentAlertOutlet } from './newsSentimentAlertOutlet'
 import type { NewsSentimentAlertDeliverResult } from './newsSentimentAlertOutlet'
 import { buildSentimentAlertRequest } from './newsSentimentAlertRequest'
@@ -252,25 +253,10 @@ export function createNewsSentimentScoringService(deps: {
        * 按日缓存，一轮 pass 里同一天的 20 条只读一次库；本轮新落库的条目也追加进来，
        * 否则同一批里两条讲同一件事的新闻会各拿自己的键（漏并）。
        */
-      const dayPeers = new Map<string, StoryKeyCandidate[]>()
-      const readPeers = (publishedAt: string): StoryKeyCandidate[] => {
-        const day = utcDayBucket(publishedAt)
-        if (!day) return []
-        const cached = dayPeers.get(day)
-        if (cached) return cached
-        const peers = deps.store
-          .listLatestSentiment({ from: `${day}T00:00:00.000Z`, to: `${day}T23:59:59.999Z`, limit: 500 })
-          .map((row) => ({
-            itemId: row.itemId,
-            publishedAt: row.publishedAt,
-            entities: row.entities ?? [],
-            // 同源优先要用它：同一来源写的同一件事先并进同源那条（架构师 2026-12-02 §2 ③）。
-            sourceId: row.sourceId,
-            ...(row.storyKey ? { storyKey: row.storyKey } : {})
-          }))
-        dayPeers.set(day, peers)
-        return peers
-      }
+      // peers（库 + 本轮）在 `newsStoryPeerReader` 里：这个文件贴着 500 行门禁，且那块职责自洽。
+      const storyPeers = createNewsStoryPeerReader({
+        listLatestSentiment: (input) => deps.store.listLatestSentiment(input)
+      })
 
       /**
        * 桌面提醒的到达判据（R40 §5 的三道门槛，缺一不发）：
@@ -376,13 +362,25 @@ export function createNewsSentimentScoringService(deps: {
 
         // 归并键只从实体集与 UTC 日桶合成；规则兜底没有实体，因此没有键（没有键就不推）。
         const entities = judgment.entities ?? []
-        const peers = readPeers(item.publishedAt)
+        // 事件类别是闭集（架构师 2026-12-02 审计阻断 1）：规则兜底没有模型输出，按 `other`（不连边）。
+        const eventKind = judgment.eventKind ?? 'other'
+        const peers = [...storyPeers.read(item.publishedAt)]
         const storyKey = storyKeyOf({
           itemId: item.itemId,
           publishedAt: item.publishedAt,
           entities,
           sourceId: item.sourceId,
+          eventKind,
           peers
+        })
+        // 本轮后面的条目要能看见这一条（阻断 3）：先记进内存，写库之后它才在 peers 的库那半。
+        storyPeers.recordScored({
+          itemId: item.itemId,
+          publishedAt: item.publishedAt,
+          entities,
+          sourceId: item.sourceId,
+          eventKind,
+          ...(storyKey ? { storyKey } : {})
         })
 
         const record: NewsSentimentRecord = {
@@ -397,6 +395,7 @@ export function createNewsSentimentScoringService(deps: {
           reasonCode: judgment.reasonCode,
           ...(judgment.evidenceQuote ? { evidenceQuote: judgment.evidenceQuote } : {}),
           ...(entities.length > 0 ? { entities } : {}),
+          eventKind,
           ...(storyKey ? { storyKey } : {}),
           ...(judgment.why ? { why: judgment.why } : {}),
           engine,
@@ -445,10 +444,6 @@ export function createNewsSentimentScoringService(deps: {
             sourceName: getIntelligenceSourceDefinition(item.sourceId)?.displayName ?? item.sourceId
           })
         ).catch(() => undefined)
-        if (entities.length > 0 && storyKey) {
-          const day = utcDayBucket(item.publishedAt)
-          if (day) readPeers(item.publishedAt).push({ itemId: item.itemId, publishedAt: item.publishedAt, entities, storyKey })
-        }
         processed += 1
         if (engine === 'model') modelCount += 1
         else rulesCount += 1

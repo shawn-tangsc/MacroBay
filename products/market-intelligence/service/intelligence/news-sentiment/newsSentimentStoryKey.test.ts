@@ -1,18 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
-import type { NewsSentimentEntity } from '../schema/newsSentiment'
+import type { NewsSentimentEntity, NewsSentimentEventKind } from '../schema/newsSentiment'
 import { itemIdOfStoryKey, sharesStoryEvent, storyKeyOf, utcDayBucket } from './newsSentimentStoryKey'
 
 const org = (name: string): NewsSentimentEntity => ({ name, kind: 'org' })
 const event = (name: string): NewsSentimentEntity => ({ name, kind: 'event' })
 const asset = (name: string): NewsSentimentEntity => ({ name, kind: 'asset' })
 const person = (name: string): NewsSentimentEntity => ({ name, kind: 'person' })
+const bill = (name: string): NewsSentimentEntity => ({ name, kind: 'bill' })
+const comparable = (entities: readonly NewsSentimentEntity[], eventKind?: NewsSentimentEventKind) =>
+  ({ entities, ...(eventKind === undefined ? {} : { eventKind }) })
 
 /** 11-04 那类真实形状：同一件事被写在不同标题里，共享事件词与机构词。 */
+const electionEntitySet = [event('us midterm elections'), org('democrats'), asset('bitcoin')]
 const electionDay = [
-  { itemId: 'item-a', publishedAt: '2026-11-04T04:55:00.000Z', entities: [event('us midterm elections'), org('democrats'), asset('bitcoin')] },
-  { itemId: 'item-b', publishedAt: '2026-11-04T05:38:00.000Z', entities: [event('us midterm elections'), org('democrats'), asset('bitcoin')] },
-  { itemId: 'item-c', publishedAt: '2026-11-04T06:14:00.000Z', entities: [event('us midterm elections'), org('democrats'), asset('bitcoin')] }
+  { itemId: 'item-a', publishedAt: '2026-11-04T04:55:00.000Z', entities: electionEntitySet, eventKind: 'policy' as const },
+  { itemId: 'item-b', publishedAt: '2026-11-04T05:38:00.000Z', entities: electionEntitySet, eventKind: 'policy' as const },
+  { itemId: 'item-c', publishedAt: '2026-11-04T06:14:00.000Z', entities: electionEntitySet, eventKind: 'policy' as const }
 ]
 
 describe('storyKeyOf', () => {
@@ -22,7 +26,8 @@ describe('storyKeyOf', () => {
     const firstScored = storyKeyOf({
       itemId: 'item-c',
       publishedAt: '2026-11-04T06:14:00.000Z',
-      entities: electionDay[2]!.entities,
+      entities: electionEntitySet,
+      eventKind: 'policy',
       peers: electionDay.slice(0, 2)
     })
     expect(firstScored).toBe('story:2026-11-04:item-c')
@@ -30,7 +35,8 @@ describe('storyKeyOf', () => {
     const laterScored = storyKeyOf({
       itemId: 'item-a',
       publishedAt: '2026-11-04T04:55:00.000Z',
-      entities: electionDay[0]!.entities,
+      entities: electionEntitySet,
+      eventKind: 'policy',
       peers: [{ ...electionDay[1]!, storyKey: 'story:2026-11-04:item-c' }]
     })
     expect(laterScored).toBe('story:2026-11-04:item-c')
@@ -41,7 +47,8 @@ describe('storyKeyOf', () => {
     const key = storyKeyOf({
       itemId: 'item-c',
       publishedAt: '2026-11-04T06:14:00.000Z',
-      entities: electionDay[2]!.entities,
+      entities: electionEntitySet,
+      eventKind: 'policy',
       peers: [peers[1]!, peers[0]!]
     })
     expect(key).toBe('story:2026-11-04:item-a')
@@ -51,7 +58,8 @@ describe('storyKeyOf', () => {
     const input = {
       itemId: 'item-b',
       publishedAt: '2026-11-04T05:38:00.000Z',
-      entities: electionDay[1]!.entities,
+      entities: electionEntitySet,
+      eventKind: 'policy' as const,
       peers: electionDay
     }
     expect(storyKeyOf(input)).toBe(storyKeyOf(input))
@@ -61,17 +69,20 @@ describe('storyKeyOf', () => {
     const left = storyKeyOf({
       itemId: 'item-market',
       publishedAt: '2026-11-04T09:00:00.000Z',
-      entities: [asset('bitcoin'), asset('ethereum')]
+      entities: [asset('bitcoin'), asset('ethereum')],
+      eventKind: 'market-move'
     })
+    const coins = [asset('bitcoin'), asset('ethereum')]
     const right = storyKeyOf({
       itemId: 'item-other',
       publishedAt: '2026-11-04T09:05:00.000Z',
-      entities: [asset('bitcoin'), asset('ethereum')],
-      peers: [{ itemId: 'item-market', publishedAt: '2026-11-04T09:00:00.000Z', entities: [asset('bitcoin'), asset('ethereum')] }]
+      entities: coins,
+      eventKind: 'market-move',
+      peers: [{ itemId: 'item-market', publishedAt: '2026-11-04T09:00:00.000Z', entities: coins, eventKind: 'market-move' }]
     })
     expect(left).toBe('story:2026-11-04:item-market')
     expect(right).toBe('story:2026-11-04:item-other')
-    expect(sharesStoryEvent([asset('bitcoin'), asset('ethereum')], [asset('bitcoin'), asset('ethereum')])).toBe(false)
+    expect(sharesStoryEvent(comparable(coins, 'market-move'), comparable(coins, 'market-move'))).toBe(false)
   })
 
   it('keeps two different exchange incidents apart even though both are "a hack"', () => {
@@ -81,10 +92,11 @@ describe('storyKeyOf', () => {
       itemId: 'item-binance',
       publishedAt: '2026-11-03T06:00:00.000Z',
       entities: binance,
-      peers: [{ itemId: 'item-mercado', publishedAt: '2026-11-03T05:00:00.000Z', entities: mercado }]
+      eventKind: 'exploit',
+      peers: [{ itemId: 'item-mercado', publishedAt: '2026-11-03T05:00:00.000Z', entities: mercado, eventKind: 'exploit' }]
     })
     expect(key).toBe('story:2026-11-03:item-binance')
-    expect(sharesStoryEvent(mercado, binance)).toBe(false)
+    expect(sharesStoryEvent(comparable(mercado, 'exploit'), comparable(binance, 'exploit'))).toBe(false)
   })
 
   it('returns no key when there are no entities, or when the date cannot be read', () => {
@@ -98,14 +110,16 @@ describe('storyKeyOf', () => {
 
   it('merges two reports of one event on the same day, and never across the day bucket', () => {
     // 两条都在同一天、相隔 1 小时 40 分（在 2 小时邻近窗内）→ 并。
-    const entitySet = [org('binance'), event('hack')]
+    // 边要「共享 ≥2 个非事件实体」：真实新闻里是「机构 + 币种」，所以这里补上 bitcoin。
+    const entitySet = [org('binance'), asset('bitcoin'), event('hack')]
     expect(
       storyKeyOf({
         itemId: 'item-late',
         publishedAt: '2026-11-03T01:50:00.000Z',
         entities: entitySet,
+        eventKind: 'exploit',
         peers: [
-          { itemId: 'item-early', publishedAt: '2026-11-03T00:10:00.000Z', entities: entitySet, storyKey: 'story:2026-11-03:item-early' }
+          { itemId: 'item-early', publishedAt: '2026-11-03T00:10:00.000Z', entities: entitySet, eventKind: 'exploit', storyKey: 'story:2026-11-03:item-early' }
         ]
       })
     ).toBe('story:2026-11-03:item-early')
@@ -115,7 +129,8 @@ describe('storyKeyOf', () => {
         itemId: 'item-next-day',
         publishedAt: '2026-11-04T00:10:00.000Z',
         entities: entitySet,
-        peers: [{ itemId: 'item-late', publishedAt: '2026-11-03T23:50:00.000Z', entities: entitySet }]
+        eventKind: 'exploit',
+        peers: [{ itemId: 'item-late', publishedAt: '2026-11-03T23:50:00.000Z', entities: entitySet, eventKind: 'exploit' }]
       })
     ).toBe('story:2026-11-04:item-next-day')
   })
@@ -136,37 +151,67 @@ describe('storyKeyOf', () => {
     const spyScandal = [event('spying scandal'), org('bloomberg'), org('congress'), org('nvidia'), person('jensen huang')]
 
     const source = 'binance-square-news'
-    const briefKey = storyKeyOf({ itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source })
+    // 三条各自的事件类别（闭集，模型从 11 个里选）：综述=行情异动、听证=政策、间谍风波=公司事件。
+    const briefKey = storyKeyOf({
+      itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source, eventKind: 'market-move'
+    })
     const hearingKey = storyKeyOf({
-      itemId: 'item-hearing', publishedAt: '2026-12-02T00:44:13.000Z', entities: hearing, sourceId: source,
-      peers: [{ itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source, storyKey: briefKey! }]
+      itemId: 'item-hearing', publishedAt: '2026-12-02T00:44:13.000Z', entities: hearing, sourceId: source, eventKind: 'policy',
+      peers: [{ itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source, eventKind: 'market-move', storyKey: briefKey! }]
     })
     const spyKey = storyKeyOf({
-      itemId: 'item-spy', publishedAt: '2026-12-02T00:52:05.000Z', entities: spyScandal, sourceId: source,
+      itemId: 'item-spy', publishedAt: '2026-12-02T00:52:05.000Z', entities: spyScandal, sourceId: source, eventKind: 'corporate',
       peers: [
-        { itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source, storyKey: briefKey! },
-        { itemId: 'item-hearing', publishedAt: '2026-12-02T00:44:13.000Z', entities: hearing, sourceId: source, storyKey: hearingKey! }
+        { itemId: 'item-brief', publishedAt: '2026-12-02T00:02:35.000Z', entities: brief, sourceId: source, eventKind: 'market-move', storyKey: briefKey! },
+        { itemId: 'item-hearing', publishedAt: '2026-12-02T00:44:13.000Z', entities: hearing, sourceId: source, eventKind: 'policy', storyKey: hearingKey! }
       ]
     })
 
     expect(briefKey).toBe('story:2026-12-02:item-brief')
     expect(hearingKey).toBe('story:2026-12-02:item-hearing')
     expect(spyKey).toBe('story:2026-12-02:item-spy')
-    // 逐对也要否掉：共享 nvidia + jensen huang 不足以成边。
-    expect(sharesStoryEvent(brief, hearing)).toBe(false)
-    expect(sharesStoryEvent(hearing, spyScandal)).toBe(false)
+    // 逐对也要否掉：共享 nvidia + jensen huang 不足以成边；事件类别不同就天然冲突。
+    expect(sharesStoryEvent(comparable(brief, 'market-move'), comparable(hearing, 'policy'))).toBe(false)
+    expect(sharesStoryEvent(comparable(hearing, 'policy'), comparable(spyScandal, 'corporate'))).toBe(false)
+    // 反证：把类别都写成同一个（这是判据外的东西），三条立刻并成一条——见下面「类别相同才连边」。
+    expect(sharesStoryEvent(comparable(brief, 'policy'), comparable(hearing, 'policy'))).toBe(true)
+  })
+
+  it('merges two outlets\u2019 reports of one event, which is the whole reason this function exists', () => {
+    // 真库挑的一对（2026-12-01 12:29:12Z coindesk-rss / 12:34:53Z binance-square-news，相隔 5 分 41 秒）：
+    // 同一件事（Destiny 法案 / South Nevis），两个不同 source_id，实体集**不完全相同**
+    // （各自带着自己的来源名与自家记者）。上一版用例用同一份实体集，只证明了「输入一模一样就会并」，
+    // 不证明跨源能并——跨源正是这个函数存在的理由。
+    const shared = [
+      asset('bitcoin'), bill('destiny bill'), event('destiny'),
+      org('financial times'), org('south nevis ltd'), person('kelvin daly'), person('olivier janssens')
+    ]
+    const fromBinance = [...shared, org('binance square news'), person('chinadefi reporter')]
+    const fromCoindesk = [...shared, org('coindesk'), person('coindesk staff')]
+
+    const firstKey = storyKeyOf({ itemId: 'item-binance-side', publishedAt: '2026-12-01T12:34:53.000Z', entities: fromBinance, sourceId: 'binance-square-news', eventKind: 'policy' })
+    const secondKey = storyKeyOf({
+      itemId: 'item-coindesk-side', publishedAt: '2026-12-01T12:29:12.000Z', entities: fromCoindesk, sourceId: 'coindesk-rss', eventKind: 'policy',
+      peers: [{ itemId: 'item-binance-side', publishedAt: '2026-12-01T12:34:53.000Z', entities: fromBinance, sourceId: 'binance-square-news', eventKind: 'policy', storyKey: firstKey! }]
+    })
+
+    // 键锚在「最早发布」那条（12:29 的 coindesk 那条）——先评出来的较晚报道沿用它的键。
+    expect(firstKey).toBe('story:2026-12-01:item-binance-side')
+    expect(secondKey).toBe('story:2026-12-01:item-binance-side')
+    // 逐对也成立：跨源、实体集不同、类别相同 → 一条。
+    expect(sharesStoryEvent(comparable(fromBinance, 'policy'), comparable(fromCoindesk, 'policy'))).toBe(true)
   })
 
   it('starts a new story when the next report is more than two hours after the anchor', () => {
     // 架构师 2026-12-02 §2 ②：与簇锚点比、超过 2 小时就另起；不做链式传递，否则一整天串成一条。
-    const entitySet = [org('binance'), event('hack')]
-    const anchorItem = { itemId: 'item-anchor', publishedAt: '2026-11-03T00:00:00.000Z', entities: entitySet, storyKey: 'story:2026-11-03:item-anchor' }
+    const entitySet = [org('binance'), asset('bitcoin'), event('hack')]
+    const anchorItem = { itemId: 'item-anchor', publishedAt: '2026-11-03T00:00:00.000Z', entities: entitySet, eventKind: 'exploit' as const, storyKey: 'story:2026-11-03:item-anchor' }
     expect(storyKeyOf({
-      itemId: 'item-inside', publishedAt: '2026-11-03T01:59:00.000Z', entities: entitySet, peers: [anchorItem]
+      itemId: 'item-inside', publishedAt: '2026-11-03T01:59:00.000Z', entities: entitySet, eventKind: 'exploit', peers: [anchorItem]
     })).toBe('story:2026-11-03:item-anchor')
     // 跨过 2 小时：即使建边条件全满足，也另起一条。
     expect(storyKeyOf({
-      itemId: 'item-outside', publishedAt: '2026-11-03T02:01:00.000Z', entities: entitySet, peers: [anchorItem]
+      itemId: 'item-outside', publishedAt: '2026-11-03T02:01:00.000Z', entities: entitySet, eventKind: 'exploit', peers: [anchorItem]
     })).toBe('story:2026-11-03:item-outside')
   })
 
@@ -177,7 +222,8 @@ describe('storyKeyOf', () => {
         itemId: 'item-a',
         publishedAt: '2026-11-03T05:00:00.000Z',
         entities,
-        peers: [{ itemId: 'item-a', publishedAt: '2026-11-03T05:00:00.000Z', entities }]
+        eventKind: 'exploit',
+        peers: [{ itemId: 'item-a', publishedAt: '2026-11-03T05:00:00.000Z', entities, eventKind: 'exploit' }]
       })
     ).toBe('story:2026-11-03:item-a')
   })

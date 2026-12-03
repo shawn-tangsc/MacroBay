@@ -5,6 +5,7 @@ import type {
   NewsSentimentRecord,
   NewsSentimentSymbol
 } from '../schema/newsSentiment'
+import { eventKindOf } from '../schema/newsSentiment'
 
 /**
  * 存储行 → 领域记录。
@@ -64,7 +65,9 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     caveats: parseJsonArray(row.caveats_json) as string[],
     ...(row.entities_json == null ? {} : { entities: parseEntities(row.entities_json) }),
     ...(row.story_key == null ? {} : { storyKey: String(row.story_key) }),
-    ...(row.why_text == null ? {} : { why: String(row.why_text) })
+    ...(row.why_text == null ? {} : { why: String(row.why_text) }),
+    // 旧行没有这一列（迁移前写的）：读作「没记录」，由 `eventKindOf` 在归并处当 `other`。
+    ...(row.event_kind == null ? {} : { eventKind: eventKindOf(row.event_kind) })
   }
 }
 
