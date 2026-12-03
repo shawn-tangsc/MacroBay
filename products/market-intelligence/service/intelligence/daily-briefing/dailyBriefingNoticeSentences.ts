@@ -11,6 +11,9 @@ import { marketIntelligenceNotificationCopy } from '../../../desktop/shared/i18n
 // 页头那句「今天开不开市」的文案就这一张表：海报、复制文本、推送三处共用，不许各自抄一份句子。
 import { dailyBriefingText } from '../../../desktop/shared/i18n/text/pages/dailyBriefing'
 import { briefingSessionLine } from '../../../contracts/dailyBriefingSession'
+// 「日报已生成」标题开头那枚徽记的值**只取这一份**（用户 2026-12-03：徽记不许自己写一份）。
+// 表在分析推送那边，是同一个产品的唯一真源；这里只读取，不复制 emoji / 干支。
+import { analysisConclusionPushBadges, analysisConclusionPushPolicy } from '../analysis/analysisConclusionPush'
 import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 
 /**
@@ -62,6 +65,22 @@ export function monthDay(date: string): string {
  * 开市句与海报、复制文本**同一条**：句子在 `briefingSessionLine` 里拼一次，文案只从那张表取。
  * 三个出口各拼一套，读者把图发出去和把文字发出去就会看到两种说法。
  */
+/**
+ * 「日报已生成」那条的标题：徽记（emoji ＋ 干支名/动物名）在最前，` · ` 之后才是既有标题句。
+ *
+ * 形状跟既有推送标题一致（emoji 最前、` · ` 连接、中文用干支名、英文只写动物名），
+ * **值只有一处**：`analysisConclusionPushBadges.dailyBriefing`。这里不写 emoji、不写干支——
+ * 另写一份就是两处真源，改一处另一处必错（用户 2026-12-03 定的口径）。
+ * 失败类与时区无效那两类**不加**徽记：它们不是「日报已生成」。
+ */
+function readyTitle(language: DailyBriefingLocale): string {
+  const badge = analysisConclusionPushBadges.dailyBriefing
+  // 连接符也取那一份（` · `）：徽记标题的形状只有一处定义，别在日报这边再写一个空格。
+  const separator = analysisConclusionPushPolicy.renderedCopy[language].separator
+  const base = sentence(language, notificationEventTitleKey(IDS.briefingReady))
+  return `${badge.emoji} ${badge.zodiac[language]}${separator}${base}`
+}
+
 export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; session?: DailyBriefingDocument['session'] }>): NotificationContentByLanguage {
   const values = momentValues(input)
   const lede = input.lede?.trim() ?? ''
@@ -70,7 +89,7 @@ export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; sessi
     .filter((part) => part !== '')
     .join('\n\n')
   const entry = {
-    title: sentence(input.locale, notificationEventTitleKey(IDS.briefingReady)),
+    title: readyTitle(input.locale),
     body,
     reason: sentence(input.locale, notificationEventReasonKey(IDS.briefingReady))
   }
