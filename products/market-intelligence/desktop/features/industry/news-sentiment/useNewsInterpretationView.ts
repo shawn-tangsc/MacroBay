@@ -118,7 +118,11 @@ export function useNewsInterpretationView(input: Readonly<{
         return
       }
       const copy = result.state === 'no-judgment' || result.state === 'not-eligible'
-        ? newsInterpretationResultCopy({ state: result.state })
+        // 能给出读者能用的原因时用它自己的句子（标题没落库 ≠ 不在解读范围内）。
+        ? newsInterpretationResultCopy({
+            state: result.state,
+            ...(result.state === 'not-eligible' ? { notEligibleReason: result.reason } : {})
+          })
         : result.state === 'insufficient-facts'
           ? newsInterpretationResultCopy({ insufficientReason: result.details.reason })
           : result.state === 'not-ready' || result.state === 'failed'

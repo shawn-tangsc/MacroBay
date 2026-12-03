@@ -102,7 +102,14 @@ export type NewsInterpretationInsufficientReason = (typeof NEWS_INTERPRETATION_I
 export const NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS = Object.freeze({
   itemNotFound: 'item-not-found',
   sourceNotCovered: 'source-not-covered',
-  itemNotEligible: 'item-not-eligible'
+  itemNotEligible: 'item-not-eligible',
+  /**
+   * 条目在库里、标题却没落库（v5 之前的行）。
+   *
+   * 与 `item-not-found` 是两件事：这条新闻**存在**，只是我们没把它叫什么记下来。身份行
+   * 「…… 收到 来源：标题」少一半读者读不懂，所以宁可明说，也不拼一个空标题蒙过去。
+   */
+  titleNotRecorded: 'news-title-not-recorded'
 } as const)
 
 export type NewsInterpretationNotEligibleReason = (typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS)[keyof typeof NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS]

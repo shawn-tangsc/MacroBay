@@ -67,8 +67,18 @@ describe('「AI 解读」结果条文案（R37 §9.4）', () => {
       'analysis-event-group-not-found', 'analysis-initial-request-failed', 'analysis-initial-request-unavailable',
       'analysis-not-enabled', 'analysis-provider-not-ready', 'analysis-run-interrupted',
       'insufficient-facts:market-facts-below-minimum', 'insufficient-facts:trigger-evidence-missing',
-      'no-judgment', 'not-eligible'
+      'no-judgment', 'not-eligible', 'news-title-not-recorded'
     ].sort())
+  })
+
+  it('标题没落库用自己那句，不并进「不在解读范围内」', () => {
+    // 两件事：一条说「这条不该解读」，一条说「我们没把它叫什么记下来」。合并就是让读者
+    // 以为新闻有问题，而实际是我们少一列。
+    const generic = newsInterpretationResultCopy({ state: 'not-eligible' })
+    const missing = newsInterpretationResultCopy({ state: 'not-eligible', notEligibleReason: 'news-title-not-recorded' })
+    expect(missing.sentenceKey).not.toBe(generic.sentenceKey)
+    // 结构性原因：重试无用，所以没有动作。
+    expect(missing.action).toBeNull()
   })
 })
 

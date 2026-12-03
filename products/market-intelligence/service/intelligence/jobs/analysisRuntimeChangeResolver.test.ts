@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import type { IntelligenceItem } from '../schema/intelligenceRecord'
 import { createAnalysisChangeResolver } from './analysisRuntimeChangeResolver'
 import { resolveItemDomain } from './analysisRuntimePayload'
 
@@ -102,6 +103,57 @@ describe('按条解读：新闻条目的域由「意图 + 新闻来源」决定�
   it('意图是 news 也只放行新闻来源：非新闻的 crypto-market 条目仍被拒', async () => {
     const resolution = await resolverFor(itemOf('coingecko-market', 'crypto-market'))({ changeId: 'mi-item-1' }, 'news')
     expect(resolution).toMatchObject({ state: 'undecidable', reasonCode: 'item-domain-unmapped' })
+  })
+})
+
+describe('条目取值只认持久化读口：内存 Map 不是判据（架构师 2026-12-02 审）', () => {
+  /**
+   * 线上那次：重启后没被重新采集的新闻，库里在、内存里没有。手动按条解读按内存取条目，
+   * 于是「条目找不到」→ 建组失败 → 读者看到「这条新闻的引用建不出来」。
+   */
+  // 生产里喂进来的是完整的 `IntelligenceItem`（读口的用例逐字段钉住字段集）；这里只关心
+  // 解析器用到的五项，其余字段与断言无关。
+  const persisted = { ...itemOf('binance-square-news', 'crypto-market'), itemId: 'item-persisted' } as unknown as IntelligenceItem
+
+  it('内存里没有、持久化读口有 → 照样建得出 change，且字段逐项来自那一条', async () => {
+    const resolution = await createAnalysisChangeResolver({
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      readItem: { read: (itemId: string) => itemId === persisted.itemId ? { state: 'found' as const, item: persisted } : { state: 'not-found' as const }, invalidate: () => undefined, indexedCount: () => 1 },
+      now: () => '2026-11-30T09:00:00.000Z'
+    })({ changeId: persisted.itemId }, 'news')
+    expect(resolution).toMatchObject({ state: 'change' })
+    if (resolution.state !== 'change') return
+    // 字段完整性：`resolveChange` 用到的五项必须来自那一条，缺一项就会静默降级。
+    expect(resolution.change.subject).toBe(persisted.title)
+    expect(resolution.change.observedAt).toBe(persisted.detectedAt)
+    expect(resolution.change.sourceKind).toBe('official')
+    expect(resolution.change.domain).toBe('sentiment')
+  })
+
+  it('同一条在内存里与在库里必须产出同一个 changeHash（两个事件组＝两条解读）', async () => {
+    // 没有装配读口＝headless/用例的回落路径；生产一定装配读口。
+    const fromMemory = await createAnalysisChangeResolver({
+      pipeline: { listItems: () => [persisted], listRevisions: () => [] } as never,
+      now: () => '2026-11-30T09:00:00.000Z'
+    })({ changeId: persisted.itemId }, 'news')
+    const fromStore = await createAnalysisChangeResolver({
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      readItem: { read: (itemId: string) => itemId === persisted.itemId ? { state: 'found' as const, item: persisted } : { state: 'not-found' as const }, invalidate: () => undefined, indexedCount: () => 1 },
+      now: () => '2026-11-30T09:00:00.000Z'
+    })({ changeId: persisted.itemId }, 'news')
+    expect(fromMemory.state).toBe('change')
+    expect(fromStore.state).toBe('change')
+    if (fromMemory.state !== 'change' || fromStore.state !== 'change') return
+    expect(fromStore.change.nextHash).toBe(fromMemory.change.nextHash)
+  })
+
+  it('标题没落库时明说「没有记录」，不拼一个空标题去建组', async () => {
+    const resolution = await createAnalysisChangeResolver({
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      readItem: { read: () => ({ state: 'title-not-recorded' as const, item: { ...persisted, title: '' } }), invalidate: () => undefined, indexedCount: () => 1 },
+      now: () => '2026-11-30T09:00:00.000Z'
+    })({ changeId: persisted.itemId }, 'news')
+    expect(resolution).toMatchObject({ state: 'item-title-missing' })
   })
 })
 

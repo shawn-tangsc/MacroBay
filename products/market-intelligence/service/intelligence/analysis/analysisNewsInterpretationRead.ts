@@ -18,8 +18,17 @@ export function createNewsInterpretationReader(
 ): (itemId: string) => Promise<NewsInterpretationReadResult> {
   /** 此刻会冻结成的那份证据的指纹；建不出（没有判定、或建不出证据引用）就是 null。 */
   async function currentFingerprint(itemId: string): Promise<string | null> {
-    const item = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
-    if (!item) return null
+    // 与写端点同一个取法：条目只认持久化读口，内存 Map 不是判据（否则「库里有、内存里没有」
+    // 的新闻在这一步就算不出指纹，读者拿到的是「证据建不出来」）。
+    const lookup = deps.readItem
+      ? deps.readItem.read(itemId)
+      : (() => {
+          const found = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+          if (!found) return { state: 'not-found' as const }
+          return (found.title ?? '').trim().length > 0 ? { state: 'found' as const, item: found } : { state: 'title-not-recorded' as const, item: found }
+        })()
+    if (lookup.state === 'not-found') return null
+    const item = lookup.item
     const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
     if (!group) return null
     try {
@@ -45,8 +54,18 @@ export function createNewsInterpretationReader(
     }
   }
 
+  /** 取条目：持久化读口优先（内存只是缓存，不进判据）。 */
+  const readItem = (itemId: string) => deps.readItem
+    ? deps.readItem.read(itemId)
+    : (() => {
+        const item = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+        if (!item) return { state: 'not-found' as const }
+        return (item.title ?? '').trim().length > 0 ? { state: 'found' as const, item } : { state: 'title-not-recorded' as const, item }
+      })()
+
   return async function readNewsInterpretation(itemId: string): Promise<NewsInterpretationReadResult> {
-    const item = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+    const lookup = readItem(itemId)
+    const item = lookup.state === 'not-found' ? undefined : lookup.item
     // 菜单可用性也走同一处准入：没有判定/没有发布时间/来源不在表里时，不声称「此刻能解读」。
     const admission = interpretationAdmission(item, {
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),

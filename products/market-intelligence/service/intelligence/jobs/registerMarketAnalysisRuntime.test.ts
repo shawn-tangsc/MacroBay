@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -760,6 +761,135 @@ describe('market analysis runtime sentiment wiring', () => {
       expect(failingRuntime.repository.listSnapshots(group.id)).toEqual([])
     } finally {
       failingRuntime.dispose()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+})
+
+/**
+ * 库里有、内存里没有（用户 2026-12-02 报的「这条新闻的引用建不出来」）。
+ *
+ * 界面新闻列表读的是持久化库；手动按条解读原来按 `pipeline.listItems()`（内存 Map）取条目。
+ * 重启后没被重新采集的新闻，库里在、内存里没有 → 条目找不到 → 建组失败 → 读者看到
+ * 「引用建不出来」。这一组把**快照文件存在、内存为空**这个真实形态钉住。
+ */
+describe('手动按条解读：条目只认持久化读口，内存 Map 不是判据', () => {
+  const asOf = '2026-12-02T09:00:00.000Z'
+  const persistedItem: IntelligenceItem = {
+    itemId: 'item-persisted-only',
+    primaryRawRecordId: 'raw-persisted',
+    canonicalDedupeKey: 'coindesk-rss:persisted-only',
+    sourceId: 'coindesk-rss',
+    eventType: 'news',
+    title: 'CoinDesk: ETF outflows slow for a third day',
+    summary: 'Spot ETF outflows slowed on Tuesday.',
+    url: 'https://example.invalid/news/persisted',
+    sourceCategory: 'news',
+    sourceTrust: 'high',
+    publishedAt: '2026-12-02T08:30:00.000Z',
+    detectedAt: '2026-12-02T08:31:00.000Z',
+    severityHint: 'info',
+    processingLabelsJson: JSON.stringify({ dataDomain: 'crypto-market' }),
+    timelineStatus: 'new',
+    normalizerVersion: 'v1'
+  }
+
+  /** 证据读口：与 R37 那条 e2e 同一形状——冻结要用它建出「触发项证据」。 */
+  const evidenceOf = (item: IntelligenceItem) => () => {
+    const ref = {
+      evidenceRefId: `news:${item.itemId}`, itemId: item.itemId, sourceId: item.sourceId,
+      occurredAt: item.publishedAt, publishedAt: item.publishedAt, detectedAt: item.detectedAt, computedAt: null,
+      visibleAt: item.publishedAt, excerptHash: 'd'.repeat(64)
+    }
+    return Promise.resolve({
+      state: 'available' as const,
+      evidenceRefs: [ref],
+      data: { evidenceRef: ref, title: item.title, excerpt: 'body', sourceUrl: item.url }
+    })
+  }
+
+  async function seedSnapshotFile(directory: string): Promise<void> {
+    await writeFile(join(directory, 'intelligence-pipeline-state.json'), JSON.stringify({
+      items: [persistedItem], clusters: [], revisions: [], assessments: [],
+      sentimentSignals: [], sentimentAggregates: [], metricEvents: [], impacts: []
+    }), 'utf8')
+  }
+
+  it('库里在、内存里没有：写端点仍能建组、排到 news.manual', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mi-persisted-item-'))
+    await seedSnapshotFile(directory)
+    // 与相邻用例同一套 job 替身：入队经由 `enqueueDefinition`，断言的就是它收到的载荷。
+    const enqueueDefinition = vi.fn(async (definition: { id: string }) => ({ id: definition.id }))
+    const jobRuntime = {
+      registerHandler: vi.fn(),
+      enqueueDefinition,
+      listRuns: () => [],
+      waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+    } as never
+    const settings = createRuntimeSettingsService()
+    // 内存里**没有**这条（`listItems` 空），只有持久化快照里有。
+    const runtime = registerMarketAnalysisRuntime({
+      jobRuntime,
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      publicQueryService: { getEvidenceExcerpt: evidenceOf(persistedItem) } as never,
+      latestNewsSentiment: () => ({
+        itemId: persistedItem.itemId, sourceId: persistedItem.sourceId, publishedAt: persistedItem.publishedAt,
+        scoredAt: '2026-12-02T08:32:00.000Z', polarity: 'bearish', strength: 4, confidence: 80, symbols: ['BTC'],
+        reasonCode: 'etf-outflow', evidenceQuote: 'outflows slowed', engine: 'model', caveats: []
+      }) as never,
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      settingsService: settings, dataDir: directory, now: () => asOf
+    })
+    try {
+      const result = await runtime.requestNewsInterpretation(persistedItem.itemId)
+      expect(result).toMatchObject({ state: 'queued', itemId: persistedItem.itemId })
+      const group = runtime.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(persistedItem.itemId))
+      expect(group).toBeDefined()
+      // 组键带的是这一条的标题（身份行与归并键都靠它），不是空串。
+      expect(group?.mergeKey).toContain(persistedItem.title)
+      expect(enqueueDefinition).toHaveBeenCalledWith(expect.objectContaining({
+        payload: expect.objectContaining({ triggerKey: 'news.manual', analysisKind: 'news' })
+      }))
+    } finally {
+      runtime.dispose()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+  it('标题没落库时明说「没有记录」，不拿空标题建组', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mi-persisted-item-'))
+    await writeFile(join(directory, 'intelligence-pipeline-state.json'), JSON.stringify({
+      items: [{ ...persistedItem, title: '' }], clusters: [], revisions: [], assessments: [],
+      sentimentSignals: [], sentimentAggregates: [], metricEvents: [], impacts: []
+    }), 'utf8')
+    const jobRuntime = {
+      registerHandler: vi.fn(),
+      enqueueDefinition: vi.fn(async (definition: { id: string }) => ({ id: definition.id })),
+      listRuns: () => [],
+      waitForRunTerminal: async () => ({ state: 'terminal', run: { status: 'completed' } }),
+      enqueueStartup: vi.fn(async (definitionId: string) => ({ id: definitionId })),
+      enqueueManual: vi.fn(async (definitionId: string) => ({ id: definitionId }))
+    } as never
+    const runtime = registerMarketAnalysisRuntime({
+      jobRuntime,
+      pipeline: { listItems: () => [], listRevisions: () => [] } as never,
+      publicQueryService: { getEvidenceExcerpt: evidenceOf(persistedItem) } as never,
+      latestNewsSentiment: () => ({
+        itemId: persistedItem.itemId, sourceId: persistedItem.sourceId, publishedAt: persistedItem.publishedAt,
+        scoredAt: '2026-12-02T08:32:00.000Z', polarity: 'bearish', strength: 4, confidence: 80, symbols: ['BTC'],
+        reasonCode: 'etf-outflow', evidenceQuote: 'outflows slowed', engine: 'model', caveats: []
+      }) as never,
+      structuredModelInvocation: { invoke: vi.fn() } as never,
+      settingsService: createRuntimeSettingsService(), dataDir: directory, now: () => asOf
+    })
+    try {
+      await expect(runtime.requestNewsInterpretation(persistedItem.itemId))
+        .resolves.toMatchObject({ state: 'not-eligible', reason: 'news-title-not-recorded' })
+      expect(runtime.repository.listEventGroups()).toEqual([])
+    } finally {
+      runtime.dispose()
       await rm(directory, { recursive: true, force: true })
     }
   })

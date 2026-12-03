@@ -43,7 +43,22 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
   const readNewsInterpretation = createNewsInterpretationReader({ ...deps, now: deps.now })
 
   async function requestNewsInterpretation(itemId: string): Promise<NewsInterpretationRequestResult> {
-    const item = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+    // 条目只认持久化读口：界面读库，这条路也必须读库。重启后没被重新采集的新闻，库里在、
+    // 内存里没有——按内存取就是「引用建不出来」（用户 2026-12-02 报的那次）。
+    const lookup = deps.readItem
+      ? deps.readItem.read(itemId)
+      : (() => {
+          const found = deps.pipeline.listItems().find(candidate => candidate.itemId === itemId)
+          if (!found) return { state: 'not-found' as const }
+          return (found.title ?? '').trim().length > 0
+            ? { state: 'found' as const, item: found }
+            : { state: 'title-not-recorded' as const, item: found }
+        })()
+    const item = lookup.state === 'not-found' ? undefined : lookup.item
+    // 标题没落库时**不建组**：身份行与归并键都要用它，空着建组等于给同一条新闻另开一个故事。
+    if (lookup.state === 'title-not-recorded') {
+      return { state: 'not-eligible', itemId, reason: NEWS_INTERPRETATION_NOT_ELIGIBLE_REASONS.titleNotRecorded }
+    }
     // 准入只有一处（`interpretationAdmission`）：抽屉右键、只读菜单、遗留手动刷新共用。
     const admission = interpretationAdmission(item, {
       ...(deps.latestNewsSentiment === undefined ? {} : { latestNewsSentiment: deps.latestNewsSentiment }),

@@ -45,6 +45,13 @@ export type PreparationDependencies = Readonly<{
   repository: Pick<MarketAnalysisRepository, 'getEventGroup' | 'listEventGroups' | 'getSnapshot' | 'getSummaryForRun' | 'listSnapshots' | 'listRuns'>
   newsSentimentQuery?: AnalysisNewsSentimentQuery
   latestNewsSentiment?: (itemId: string, asOf: string) => NewsSentimentRecord | undefined
+  /**
+   * 按 itemId 读持久化完整条目（架构师 2026-12-02 审）。
+   *
+   * 快照里那条 `triggered-news:<itemId>` 事实就是从这里取的；按内存取不到时，冻结会以
+   * 「建不出触发证据」失败——读者看到的正是「这条新闻的引用建不出来」。
+   */
+  readItem?: import('../store/persistedNewsItemReader').PersistedNewsItemReader
   timeZone: () => string
 }>
 
@@ -74,7 +81,13 @@ export async function prepareMarketAnalysisSnapshot(
     () => deps.pipeline.listRevisions())
   const triggered = await triggeredNewsForFreeze(withSentiment, {
     triggeredItemId: input.triggeredItemId,
-    items: deps.pipeline.listItems(),
+    // 触发的这一条从持久化读口取；其余条目只有自动那条链会用到（它自己有输入）。
+    items: input.triggeredItemId !== undefined && deps.readItem
+      ? (() => {
+          const read = deps.readItem.read(input.triggeredItemId)
+          return read.state === 'not-found' ? [] : [read.item]
+        })()
+      : deps.pipeline.listItems(),
     verdict: input.triggeredItemId ? deps.latestNewsSentiment?.(input.triggeredItemId, input.asOf) : undefined,
     query: deps.publicQueryService,
     listRevisions: () => deps.pipeline.listRevisions()

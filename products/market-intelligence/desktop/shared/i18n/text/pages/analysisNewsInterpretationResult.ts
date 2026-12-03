@@ -18,7 +18,10 @@ export const analysisNewsInterpretationResultText = {
       'no-judgment': { sentence: '这条还没有情绪判定，等判定写下来才能解读', action: null },
       // 运行被打断/卡住：它不是「跑完了」，也不是「没能开始」——那句话会说错话（没有与拿不到要分开）。
       'analysis-run-interrupted': { sentence: '这次解读没跑完（应用关了或运行时中断），可再试一次', action: '再试一次' },
-      'not-eligible': { sentence: '这条不在可单独解读的范围内', action: null }
+      'not-eligible': { sentence: '这条不在可单独解读的范围内', action: null },
+      // 结构性原因：这条新闻**在库里**，只是标题没落库（v5 之前的行）。重试无用，也不许写成
+      // 「刷新后再试」——那是把「我们没记下来」说成「你等一下就好」。
+      'news-title-not-recorded': { sentence: '这条新闻的标题没有留在库里（旧数据），没法点名解读它', action: null }
     },
     /** 表外的码只落到这一句：读者能做的只有再试一次。 */
     fallback: { sentence: '这次没能开始解读', action: null }
@@ -34,7 +37,10 @@ export const analysisNewsInterpretationResultText = {
       'insufficient-facts:market-facts-below-minimum': { sentence: 'Fewer than two market readings are available, so a reading would have to invent them; not running it', action: 'See why' },
       'no-judgment': { sentence: 'This item has no sentiment judgment yet; it can be read once one is written', action: null },
       'analysis-run-interrupted': { sentence: 'The interpretation was interrupted (the app closed or the runtime stopped); try again', action: 'Try again' },
-      'not-eligible': { sentence: 'This item is not something that can be read on its own', action: null }
+      'not-eligible': { sentence: 'This item is not something that can be read on its own', action: null },
+      // Structural: the news item exists, but its headline was never stored (rows before v5). Retrying
+      // cannot help, and "refresh and try again" would blame the reader for our missing column.
+      'news-title-not-recorded': { sentence: 'This news item has no stored headline (older data), so it cannot be read by name', action: null }
     },
     fallback: { sentence: 'The reading could not start this time', action: null }
   }

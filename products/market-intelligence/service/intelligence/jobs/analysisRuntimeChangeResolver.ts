@@ -5,6 +5,7 @@ import {
   decideItemTriggerSeverity, isNewsSeveritySource, readLatestNewsSentiment
 } from '../analysis/analysisItemSeverity'
 import { readString, resolveItemDomain, safeJson } from './analysisRuntimePayload'
+import type { PersistedNewsItemRead, PersistedNewsItemReader } from '../store/persistedNewsItemReader'
 
 /**
  * 这次解析是替谁问的。
@@ -37,6 +38,14 @@ export type ChangeIntent = 'market' | 'news'
  */
 export type ChangeResolution =
   | Readonly<{ state: 'change'; change: AnalysisChange; newsItem: boolean }>
+  /**
+   * 条目在库里、但**标题没有落库**（v5 之前的行）。
+   *
+   * 与 `not-an-item` 是两件事：这条新闻确实存在，只是我们没把标题记下来。`subject` 是
+   * `changeHash` 与归并键的一段，空着建组会让同一条新闻换一个组；所以宁可在这一层说清
+   * 「没有记录」，由调用方翻成读者能懂的那一句。
+   */
+  | Readonly<{ state: 'item-title-missing' }>
   | Readonly<{ state: 'await-verdict' }>
   | Readonly<{ state: 'not-an-item' }>
   /** 决定了不分析。`reasonCode` 是闭集里的串，日志与读者那一侧都读它。 */
@@ -44,15 +53,38 @@ export type ChangeResolution =
 
 export function createAnalysisChangeResolver(deps: Readonly<{
   pipeline: Pick<IntelligencePipeline, 'listItems' | 'listRevisions'>
+  /**
+   * 按 itemId 读持久化完整条目的读口（架构师 2026-12-02 审）。
+   *
+   * 给了就**只认它**：内存 Map 只能当缓存，不进判据——先内存、没有再查库等于又长出第二条
+   * 判据链，这次修完下次还会漂。没给（headless 与用例）才回落到 `pipeline.listItems()`，
+   * 那是装配缺省，不是第二种判断。
+   */
+  readItem?: PersistedNewsItemReader
   latestNewsSentiment?: Parameters<typeof readLatestNewsSentiment>[0]
   now: () => string
   /** 拒绝要留痕：日志是这一层唯一能落的地方（账本按事件组记，而判定阶段还没有组）。 */
   log?: (entry: Readonly<{ level: 'warn'; message: string; metadata?: Readonly<Record<string, unknown>> }>) => void
 }>): (payload: unknown, intent?: ChangeIntent) => Promise<ChangeResolution> {
+  /**
+   * 取条目：持久化读口优先（生产装配一定给），没给才回落到内存。
+   *
+   * 回落只发生在**没有装配**的场合；只要给了读口，「内存里没有」就不等于「没有这条新闻」，
+   * 那只是「没灌回来」。
+   */
+  function resolveItem(id: string): PersistedNewsItemRead {
+    if (deps.readItem) return deps.readItem.read(id)
+    const item = deps.pipeline.listItems().find(candidate => candidate.itemId === id || candidate.clusterId === id)
+    if (!item) return { state: 'not-found' }
+    return (item.title ?? '').trim().length > 0 ? { state: 'found', item } : { state: 'title-not-recorded', item }
+  }
+
   return async (payload, intent = 'market') => {
   const itemId = readString(payload, 'changeId') ?? readString(payload, 'eventRef')
-  const item = itemId ? deps.pipeline.listItems().find(candidate => candidate.itemId === itemId || candidate.clusterId === itemId) : undefined
-  if (!item) return { state: 'not-an-item' }
+  const lookup = itemId ? resolveItem(itemId) : { state: 'not-found' as const }
+  if (lookup.state === 'not-found') return { state: 'not-an-item' }
+  if (lookup.state === 'title-not-recorded') return { state: 'item-title-missing' }
+  const item = lookup.item
   const labels = safeJson(item.processingLabelsJson)
   const previousRevision = deps.pipeline.listRevisions()
     .filter(revision => revision.itemId === item.itemId)

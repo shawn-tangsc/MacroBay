@@ -36,6 +36,8 @@ import { createMarketAnalysisSqlite } from '../store/marketAnalysisSqlite'
 import { createRunSessionBinding, type RunSessionPort } from './analysisRunSessionPort'
 import { latestNewsSentimentForFreeze, newsSentimentForAttempt } from '../analysis/analysisAttemptVerdict'
 import { prepareMarketAnalysisSnapshot } from '../analysis/analysisSnapshotPreparation'
+import { createRuntimeNewsItemReader } from '../store/pipelineSnapshotNewsItemReader'
+import { createNewsInterpretationGroupEnsurer } from './newsInterpretationGroupEnsurer'
 import { createNewsInterpretationEndpoints } from '../analysis/analysisNewsInterpretationRequest'
 import { createAnalysisRunEnqueuer } from './analysisRunEnqueue'
 import { buildEvidenceFingerprint } from '../analysis/analysisHash'
@@ -161,10 +163,14 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 缺 settingsService 不是常态：三道门会一起消失，接线模块会留下 MI_ANALYSIS_MODEL_WIRING_MISSING。
   const modelWiring = createAnalysisModelWiring(input.settingsService, repository.recordRunModel)
   const groups = createEventGroupService({ now, idFactory: () => `mi-eg-${randomUUID()}` })
+  // 按 itemId 读持久化完整条目：手动按条解读与冻结都只认它（内存 Map 只是缓存）。
+  const readNewsItem = createRuntimeNewsItemReader({ ...input, now })
+
   // 一条情报 → 一次变化：解析抽在 `analysisRuntimeChangeResolver`（体积门禁）。
   const resolveChange = createAnalysisChangeResolver({
     pipeline: input.pipeline,
     ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
+    readItem: readNewsItem,
     now
   })
   const snapshots = createEvidenceSnapshotService({ now, idFactory: () => `mi-es-${randomUUID()}` })
@@ -381,24 +387,11 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
   // 只读判读与写端点共用一套预计算与一份单飞账本（R37 §9），遗留手动刷新也读它：一条新闻只允许一份解读。
   const newsInterpretation = createNewsInterpretationEndpoints({
     publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
+    readItem: readNewsItem,
     ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
     ...(input.latestNewsSentiment ? { latestNewsSentiment: input.latestNewsSentiment } : {}),
     timeZone, now, isEnabled, hasModel: async () => isMarketAnalysisModelSet(await settingsService.getSettings()),
-    ensureGroup: async itemId => {
-      // 已有组复用；新建必须落库——不落库时冻结查不到组，会被误判成「证据建不出来」。
-      const existing = repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
-      if (existing) return existing
-      // 按条解读：意图是 `news`，域由「这是新闻来源」决定，不由数据域猜——读者的点击问的是
-      // 「这一条讲了什么」，不是「这个数据域够不够格进市场快照」。（数据域是 `crypto-market`
-      // 的新闻源按域判必然落空，2026-12-02 那次「右键 AI 分析从来没成功过」就是这里。）
-      const resolved = await resolveChange({ changeId: itemId }, 'news')
-      // 只认「进分析」这一条；其余三条（不是条目 / 等判定 / 明确拒绝）都不建组——
-      // 拒绝那一条已经由解析器写在日志里，这里不再猜一次。
-      if (resolved.state !== 'change') return undefined
-      const group = groups.create(resolved.change)
-      repository.appendEventGroup(group)
-      return group
-    },
+    ensureGroup: createNewsInterpretationGroupEnsurer({ repository, groups, resolveChange }),
     enqueue: createAnalysisRunEnqueuer({ jobRuntime: input.jobRuntime, repository, now })
   })
 
@@ -568,6 +561,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // 建上下文、追加锚点与舆情、补触发项、算指纹——与只读接口共用同一个函数（架构师裁定 §9.2）。
     const prepared = await prepareMarketAnalysisSnapshot({
       publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
+      readItem: readNewsItem,
       ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
       // 判定与模块闸同一条读法（架构师 2026-12-02 §2）；没挂 story 读口时回退 itemId 读口。
       ...latestNewsSentimentForFreeze({ attemptLedgerId: value.attemptLedgerId,
