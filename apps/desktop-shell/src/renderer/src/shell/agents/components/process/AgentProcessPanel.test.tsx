@@ -219,6 +219,8 @@ describe('过程面板：第二段的三格', () => {
 
     const host = await renderAndWait(panel())
     expect(host.textContent).toContain('已折起 · 20 步')
+    // 同一屏的头号计数不能自相矛盾：折起的是 20 步，头部就得写 20 步（不是 0）。
+    expect(host.querySelector('.agent-process__index-header')?.textContent ?? '').toContain('20 步')
     const expand = host.querySelector('.agent-process__expand') as HTMLButtonElement
     await act(async () => {
       expand.click()
@@ -411,5 +413,48 @@ describe('过程面板：展开后的折起行是真控件、真排版', () => {
     const css = readFileSync(resolve(__dirname, 'agentProcess.css'), 'utf8')
     const foldedBlock = css.slice(css.indexOf('.agent-process__folded {'), css.indexOf('.agent-process__folded-head'))
     expect(foldedBlock).toContain('flex-direction: column')
+  })
+})
+
+describe('过程面板：展开控件的状态与缩进', () => {
+  const foldedEvents: AgentSessionEventWire[] = [
+    wireEvent({ seq: 0, kind: 'turn-start', payload: { cause: 'reader' } }),
+    ...Array.from({ length: 20 }, (_, index) =>
+      wireEvent({
+        seq: index + 1,
+        kind: index % 2 === 0 ? 'tool-call' : 'tool-result',
+        payload: index % 2 === 0 ? { toolCallId: `c${index}` } : { toolCallId: `c${index - 1}`, status: 'ok' }
+      })
+    )
+  ]
+
+  it('展开按钮带 aria-expanded，展开前后由 false 变 true', async () => {
+    rangeRows.mockResolvedValue({ ok: true, events: foldedEvents.slice(0, 9) })
+    installPlatform({ kind: 'events', events: foldedEvents })
+    const host = await renderAndWait(panel())
+    const button = host.querySelector('.agent-process__expand') as HTMLButtonElement
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => {
+      button.click()
+    })
+    const reopened = () => host.querySelector('.agent-process__expand') as HTMLButtonElement
+    await vi.waitFor(() => expect(reopened().getAttribute('aria-expanded')).toBe('true'))
+  })
+
+  it('展开行与普通行的左缘对齐规则成立（无头环境量不到像素，钉决定缩进的那两条规则）', () => {
+    const css = readFileSync(resolve(__dirname, 'agentProcess.css'), 'utf8')
+    const blockOf = (selector: string): string => {
+      const start = css.indexOf(`${selector} {`)
+      return css.slice(start, css.indexOf('}', start))
+    }
+    // 普通行：border-left 2 + padding-left 8 = 10。
+    expect(blockOf('.agent-process__row')).toContain('padding: 6px 8px')
+    // 折起块与原文容器都**不许**再加左内距，否则原文整体右移。
+    const folded = blockOf('.agent-process__folded')
+    expect(folded).toContain('padding: 6px 0')
+    const rows = blockOf('.agent-process__folded-rows')
+    expect(rows).not.toContain('padding-left')
+    // 头行补 8，与普通行文字同一条左缘。
+    expect(blockOf('.agent-process__folded-head')).toContain('padding-left: 8px')
   })
 })

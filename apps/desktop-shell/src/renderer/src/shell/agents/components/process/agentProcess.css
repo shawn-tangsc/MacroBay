@@ -161,30 +161,34 @@
   font-size: var(--font-meta);
 }
 
+/* 折起块：只有上下内距，**左右不加内距**。
+   展开的原文要和普通行文字左缘对齐：普通行 = border-left 2 + padding-left 8 = 10；
+   这里再加左内距就会把原文整体右移（上一版右移了 22px）。嵌套关系由那条左缘线表达，不靠缩进。 */
 .agent-process__folded {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 6px 0;
   border-left: 2px solid var(--border);
   color: var(--muted);
   font-size: var(--font-meta);
 }
 
-/* 头一行单占一行（折叠按钮、加载、失败提示都在这行里）。 */
+/* 头一行单占一行（折叠按钮、加载、失败提示都在这行里）。
+   补 8px 左内距，让「已折起 · N 步」与普通行文字同一条左缘。 */
 .agent-process__folded-head {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-left: 8px;
 }
 
-/* 展开的原文排在头行**下面**、占满整宽：它不再被挤到「已折起 · N 步」右边。 */
+/* 展开的原文排在头行**下面**、占满整宽；左右内距归零，行自己的 padding 负责对齐。 */
 .agent-process__folded-rows {
   display: flex;
   width: 100%;
   flex-direction: column;
   gap: 4px;
-  padding-left: 12px;
 }
 
 .agent-process__expand {

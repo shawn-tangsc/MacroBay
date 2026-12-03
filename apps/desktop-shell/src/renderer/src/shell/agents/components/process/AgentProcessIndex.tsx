@@ -108,6 +108,9 @@ export default function AgentProcessIndex({
                   <button
                     type="button"
                     className="agent-process__expand"
+                    // 文字只说「展开/收起」这一半；读屏还要知道**当前**是哪种状态。
+                    // `aria-controls` 不写：收起时目标不在 DOM 里，指向一个不存在的 id 是坏引用。
+                    aria-expanded={expanded}
                     onClick={() => onToggleFold(key, item.fromSeq, item.toSeq)}>
                     {expanded ? text.collapse : text.expand}
                   </button>

@@ -200,7 +200,15 @@ function renderState(input: {
           onSelect={input.onSelect}
           resolveText={resolveText}
           label={processText.title}
-          countLabel={processText.stepCount(state.items.filter((item) => item.type === 'row').length)}
+          countLabel={processText.stepCount(
+            // 步数 = 时间线上真的列出来的行 + 折起段里被收起来的行数。
+            // 只数 row 的话，20 条工具行折成一条后头部会写「0 步」，同一屏下面却写「已折起 · 20 步」。
+            state.items.reduce(
+              (total, item) =>
+                item.type === 'row' ? total + 1 : item.type === 'folded' ? total + item.count : total,
+              0
+            )
+          )}
           folds={input.folds}
           expandedFolds={input.expandedFolds}
           onToggleFold={input.onToggleFold}
