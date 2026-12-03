@@ -2,13 +2,15 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { renderCalendarReminderSentence } from './calendarEventReminderCopy'
+import { renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
-  selectCalendarReminderCandidates,
-  type CalendarReminderCandidate,
-  type CalendarReminderEvent,
-  type CalendarReminderSkipReason
-} from './calendarEventReminderScan'
+  selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
+} from './calendarReleaseBroadcast'
+import type {
+  CalendarBroadcastCandidate as CalendarReminderCandidate,
+  CalendarBroadcastEvent as CalendarReminderEvent,
+  CalendarBroadcastSkipReason as CalendarReminderSkipReason
+} from './calendarReleaseBroadcast'
 
 /**
  * 日历事件「开始前」提醒的排程与提交（技术方案 §3）。
@@ -61,21 +63,43 @@ export type CalendarEventReminderDeps = Readonly<{
 }>
 
 export type CalendarEventReminderRunResult = Readonly<{
-  submitted: readonly CalendarReminderCandidate[]
+  submitted: readonly CalendarBroadcastCandidate[]
   skipped: Readonly<Partial<Record<CalendarReminderSkipReason, number>>>
 }>
 
-/** 一条候选 → 一次提交：成品句子在源头拼好（中英各一份），平台只挑一份。 */
-export function buildCalendarReminderRequest(
+/**
+ * **发布前播报**的提交请求（用户 2026-12-03）：只送手机、带官网页。
+ *
+ * 三条口径写在这里，别处不许再拼一遍：
+ * - `narrowedDisruptionLevels: ['channel']`：**只走手机**——不进通知中心（中心只收异常）；
+ * - 官网页**只在正文之外**：`open-external` 动作带 `url`，平台在推送末尾附一行；正文里不写 URL，
+ *   否则一条推送出现两份地址；
+ * - 没有 `officialUrl` 就不产出动作：宁可没有链接，也不拿机构主页顶。
+ */
+export function buildCalendarBroadcastRequest(
   candidate: CalendarReminderCandidate,
   deps: Pick<CalendarEventReminderDeps, 'now' | 'timeZone'>
 ): NotificationSubmitRequest {
   return {
     eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
-    dedupeVars: { builder: 'template', vars: { eventKey: candidate.eventKey, scheduledAt: candidate.scheduledAt } },
-    rendered: renderCalendarReminderSentence({ candidate, timeZone: deps.timeZone() }),
-    actions: [],
-    // 通知描述的是「什么时候开始」，不是这一下扫描的时刻。
+    dedupeVars: {
+      builder: 'template',
+      vars: {
+        eventKey: candidate.eventKey, scheduledAt: candidate.scheduledAt,
+        offsetMinutes: String(candidate.offsetMinutes)
+      }
+    },
+    rendered: renderCalendarBroadcastSentence({ candidate, timeZone: deps.timeZone() }),
+    actions: candidate.officialUrl === undefined
+      ? []
+      : [{
+        id: 'open-official',
+        labelKey: 'notification.action.open-original',
+        kind: 'open-external',
+        url: candidate.officialUrl
+      }],
+    // 只送手机：批准表里有 center，这里按次收窄掉它（收窄只能变窄，不会超出批准档）。
+    narrowedDisruptionLevels: ['channel'],
     occurredAt: deps.now()
   }
 }
@@ -96,7 +120,7 @@ export function registerCalendarEventReminderJob(
       return { submitted: [], skipped: { 'settings-unreadable': 1 } }
     }
     const settings = read.settings
-    const selection = selectCalendarReminderCandidates({
+    const selection = selectCalendarReleaseBroadcasts({
       events: settings.enabled ? deps.readEvents() : [],
       settings,
       now: deps.now()
@@ -104,11 +128,11 @@ export function registerCalendarEventReminderJob(
     for (const [reason, count] of Object.entries(selection.skipped)) {
       if (count > 0) deps.log?.({ kind: 'skipped', reason: reason as CalendarReminderSkipReason, count })
     }
-    const submitted: CalendarReminderCandidate[] = []
+    const submitted: CalendarBroadcastCandidate[] = []
     for (const candidate of selection.candidates) {
       // 一条提交失败不该让这一批剩下的都不发：每条独立，失败留给下一轮（键相同→合并）。
       try {
-        await deps.submit(buildCalendarReminderRequest(candidate, deps))
+        await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
         submitted.push(candidate)
       } catch {
         // 采集与日历本身不受影响；平台的诊断里有这次失败。

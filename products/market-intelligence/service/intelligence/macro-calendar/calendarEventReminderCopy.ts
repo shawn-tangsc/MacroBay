@@ -1,6 +1,6 @@
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 
-import type { CalendarReminderCandidate } from './calendarEventReminderScan'
+import type { CalendarBroadcastCandidate } from './calendarReleaseBroadcast'
 
 /**
  * 「日历事件开始前」那条通知的成品句子（契约 v2.56：源头拼、平台只挑一份）。
@@ -35,28 +35,45 @@ export function formatCalendarReminderInstant(instant: string, language: 'zh-CN'
   }
 }
 
-export type CalendarReminderSentenceInput = Readonly<{
-  candidate: CalendarReminderCandidate
-  /** 读者设置时区（IANA）。只影响显示。 */
+/**
+ * **发布前播报**的成品句子（用户 2026-12-03：去掉关注点以后只剩三样）。
+ *
+ * 正文就是「什么指标 · 什么时候发 · 还有多久」一句话：不写预期/前值、不写判断、不写动作指令。
+ * 「还有多久」用**实际剩余**（候选里算好的），不写档位名——剩 23 小时 56 分钟就该照实说。
+ */
+export function renderCalendarBroadcastSentence(input: Readonly<{
+  candidate: CalendarBroadcastCandidate
   timeZone: string
-}>
-
-export function renderCalendarReminderSentence(
-  input: CalendarReminderSentenceInput
-): NotificationContentByLanguage {
+}>): NotificationContentByLanguage {
+  const { candidate } = input
   const timeOf = (language: 'zh-CN' | 'en-US') =>
-    formatCalendarReminderInstant(input.candidate.scheduledAt, language, input.timeZone)
+    formatCalendarReminderInstant(candidate.scheduledAt, language, input.timeZone)
+  const left = (language: 'zh-CN' | 'en-US') =>
+    formatCalendarBroadcastRemaining(candidate.remainingMinutes, language)
 
   return {
     'zh-CN': {
-      title: `${input.candidate.title} ${input.candidate.remainingMinutes} 分钟后开始`,
-      body: `${timeOf('zh-CN')} 开始 · 重要性${IMPORTANCE_WORD['zh-CN'][input.candidate.importance]}`,
-      reason: '你打开了日历事件的开始前提醒。'
+      title: candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`,
+      body: `${timeOf('zh-CN')} 发布 · ${left('zh-CN')}`,
+      reason: '你打开了日历事件的发布前播报。'
     },
     'en-US': {
-      title: `${input.candidate.title} starts in ${input.candidate.remainingMinutes} min`,
-      body: `Starts ${timeOf('en-US')} · ${IMPORTANCE_WORD['en-US'][input.candidate.importance]} importance`,
-      reason: 'You turned on the reminder before calendar events start.'
+      title: candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`,
+      body: `Releases ${timeOf('en-US')} · ${left('en-US')}`,
+      reason: 'You turned on the pre-release broadcast for calendar events.'
     }
   }
+}
+
+/** 「还有 23 小时 56 分钟」/「还有 9 分钟」：只写实际剩余，不写档位。 */
+export function formatCalendarBroadcastRemaining(minutes: number, language: 'zh-CN' | 'en-US'): string {
+  const safe = Math.max(1, Math.round(minutes))
+  const hours = Math.floor(safe / 60)
+  const rest = safe % 60
+  if (language === 'zh-CN') {
+    if (hours === 0) return `还有 ${rest} 分钟`
+    return rest === 0 ? `还有 ${hours} 小时` : `还有 ${hours} 小时 ${rest} 分钟`
+  }
+  if (hours === 0) return `in ${rest} min`
+  return rest === 0 ? `in ${hours} h` : `in ${hours} h ${rest} min`
 }

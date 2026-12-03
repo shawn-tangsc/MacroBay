@@ -343,14 +343,15 @@ export const marketIntelligenceProductManifest = {
     }),
     notificationEvent('market-intelligence.calendar.event-upcoming', {
       category: 'reminder',
-      // 一条：事件名 + 时区化时刻 + 重要性 + 距开始 N 分钟（N 取实际剩余，不取配置档位）。
+      // 一条：对象名（＋国家）+ 时区化发布时刻 + 还有多久（实际剩余）。不带关注点、不带预期/前值。
       body: true,
       requiresUserAction: false,
       // 批准表批的是 `center` + `toast` + `channel`；桌面不批，所以这里不申请。
+      // 播报按次收窄到 `channel`（用户 12-03：直接送手机，不进通知中心）。
       requestedDisruptionLevels: ['toast', 'channel'],
-      // 键**不含提前量**：读者把 60 分钟改成 30 分钟，已提醒过的那条键相同→合并不重推，
-      // 还没到窗口的事件键还没被用过→照常发。事件改期会得到新键（时间变了必须再说一次）。
-      dedupeKeyTemplate: 'calendar-upcoming:{eventKey}:{scheduledAt}',
+      // 键**带档位**：发布前 24h/2h/1h/10min 四档各播一次，所以同一对象的四条是四个键；
+      // 同一档重复扫描键相同 → 平台合并，读者只收到一条。事件改期会得到新键（时间变了必须再说一次）。
+      dedupeKeyTemplate: 'calendar-broadcast:{eventKey}:{scheduledAt}:{offsetMinutes}',
       dedupeUnit: 'occurrence',
       requestedBypassQuietHours: false
     }),

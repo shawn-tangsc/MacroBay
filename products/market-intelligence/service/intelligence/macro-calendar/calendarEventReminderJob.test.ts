@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { formatCalendarReminderInstant, renderCalendarReminderSentence } from './calendarEventReminderCopy'
+import { formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   CALENDAR_EVENT_REMINDER_INTERVAL_MS,
   CALENDAR_EVENT_REMINDER_JOB_ID,
   registerCalendarEventReminderJob,
   type CalendarEventReminderDeps
 } from './calendarEventReminderJob'
-import type { CalendarReminderEvent } from './calendarEventReminderScan'
+import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
 
 const NOW = '2026-11-07T12:00:00.000Z'
 
@@ -19,16 +19,17 @@ function settings(overrides: Partial<CalendarReminderSettings> = {}): CalendarRe
   return { ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true, ...overrides }
 }
 
-function event(overrides: Partial<CalendarReminderEvent> = {}): CalendarReminderEvent {
+/** 默认「还剩 58 分钟」：落在 1 小时档的窗口里，一条播报。 */
+function event(overrides: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEvent {
   return {
-    eventKey: 'US.CPI.RELEASE.2026-M11', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z',
-    importance: 'high', instantKind: 'start', ...overrides
+    eventKey: 'observation-cpi', title: 'CPI 年率', countryName: '美国',
+    scheduledAt: '2026-11-07T12:58:00.000Z', importance: 'high', tier: 1, instantKind: 'start', ...overrides
   }
 }
 
 function harness(input: Readonly<{
   settings?: CalendarReminderSettings
-  events?: readonly CalendarReminderEvent[]
+  events?: readonly CalendarBroadcastEvent[]
   timeZone?: string
 }> = {}) {
   const setSchedule = vi.fn()
@@ -69,23 +70,57 @@ describe('calendar reminder job', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
-  it('submits one request per event with the key the platform dedupes on', async () => {
+  it('每个对象一条播报，键里带档位（平台据此去重）', async () => {
     const { job, submit } = harness({
-      events: [event({ eventKey: 'a' }), event({ eventKey: 'b', scheduledAt: '2026-11-07T12:40:00.000Z' })]
+      events: [
+        event({ eventKey: 'observation-cpi', title: 'CPI 年率' }),
+        event({ eventKey: 'observation-core', title: '核心 CPI 年率', scheduledAt: '2026-11-07T12:58:00.000Z' })
+      ]
     })
     const result = await job.runOnce()
     expect(result.submitted).toHaveLength(2)
     expect(submit).toHaveBeenCalledTimes(2)
     expect(submit.mock.calls[0]?.[0]).toMatchObject({
       eventTypeId: 'market-intelligence.calendar.event-upcoming',
-      dedupeVars: { builder: 'template', vars: { eventKey: 'a', scheduledAt: '2026-11-07T12:20:00.000Z' } },
-      actions: []
+      dedupeVars: { builder: 'template',
+        vars: { eventKey: 'observation-cpi', scheduledAt: '2026-11-07T12:58:00.000Z', offsetMinutes: '60' } }
     })
   })
 
-  it('keeps the key stable across scans, so the same event is not reminded twice', async () => {
+  it('只送手机：按次收窄到 channel，不进通知中心、不产生 AI 分析界面条目', async () => {
+    const { job, submit } = harness()
+    await job.runOnce()
+    const request = submit.mock.calls[0]![0]
+    // 收窄只允许变窄：批准表里的 center / toast 都在这里被去掉。
+    expect(request.narrowedDisruptionLevels).toEqual(['channel'])
+    // 这条链路不碰分析库：请求里没有任何指向分析事件的字段。
+    expect(request).not.toHaveProperty('eventGroupId')
+    expect(request).not.toHaveProperty('analysisRunId')
+  })
+
+  it('有官网页：走 open-external 动作，正文里不出现 URL', async () => {
+    const url = 'https://www.bls.gov/news.release/cpi.nr0.htm'
+    const { job, submit } = harness({ events: [event({ officialUrl: url })] })
+    await job.runOnce()
+    const request = submit.mock.calls[0]![0]
+    expect(request.actions).toEqual([
+      { id: 'open-official', labelKey: 'notification.action.open-original', kind: 'open-external', url }
+    ])
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      const sentence = request.rendered![language]!
+      expect(`${sentence.title}${sentence.body}${sentence.reason}`).not.toContain('http')
+    }
+  })
+
+  it('待核 / 没有官网页：不产出动作，也不带替身地址', async () => {
+    const { job, submit } = harness({ events: [event({ officialUrl: undefined })] })
+    await job.runOnce()
+    expect(submit.mock.calls[0]![0].actions).toEqual([])
+  })
+
+  it('同一对象扫两次，键相同（平台合并不重推）', async () => {
     // 稳定身份来自上游约束：`observationKey` 稳定 → 落库的 `eventKey` 是它的摘要 → 没有稳定身份
-    // 的观察压根不入库。这条用例钉的就是这个前提：同一条事件扫两次，键必须相同；两条不同的事件
+    // 的观察压根不入库。这条用例钉的就是这个前提：同一条对象扫两次，键必须相同；两条不同的对象
     // 键必须不同。哪天上游放宽了「缺身份也给键」，这里会先红。
     const first = harness({ events: [event({ eventKey: 'observation-1' })] })
     const second = harness({ events: [event({ eventKey: 'observation-1' })] })
@@ -100,17 +135,30 @@ describe('calendar reminder job', () => {
     expect(varsOf(other.submit)).not.toEqual(varsOf(first.submit))
   })
 
-  it('writes "20 minutes" into the sentence, not the 60-minute lead', async () => {
+  it('正文写实际剩余，不写档位名', async () => {
     const { job, submit } = harness()
     await job.runOnce()
     const rendered = submit.mock.calls[0]![0].rendered!
-    expect(rendered['zh-CN']!.title).toContain('20 分钟')
-    expect(rendered['zh-CN']!.title).not.toContain('60 分钟')
-    expect(rendered['en-US']!.title).toContain('20 min')
+    // 剩 58 分钟：写 58 分钟，不写「1 小时」这个档位。
+    expect(rendered['zh-CN']!.body).toContain('58 分钟')
+    expect(rendered['zh-CN']!.body).not.toContain('60 分钟')
+    expect(rendered['en-US']!.body).toContain('58 min')
     // 两段句子都不许出现动作指令——手机上是纯文本，没有东西可点。
     for (const language of ['zh-CN', 'en-US'] as const) {
       expect(rendered[language]!.title).not.toMatch(/点开|查看|click to|open it/iu)
     }
+    // 正文只有三样：名字（＋国家）、时刻、还有多久——不带预期/前值/判断。
+    expect(rendered['zh-CN']!.title).toBe('CPI 年率 · 美国')
+    expect(rendered['zh-CN']!.body).not.toMatch(/预期|前值/iu)
+  })
+
+  it('四档各一条：24 小时档额外再出一条，键不同', async () => {
+    // 剩 23 小时 56 分：落在 24 小时档窗口（[1435,1440] 分钟）。
+    const { job, submit } = harness({
+      events: [event({ scheduledAt: '2026-11-08T11:56:00.000Z' })]
+    })
+    await job.runOnce()
+    expect(submit.mock.calls[0]![0].dedupeVars).toMatchObject({ vars: { offsetMinutes: '1440' } })
   })
 
   it('shows the instant in the reader time zone without letting the zone decide anything', () => {
@@ -118,16 +166,16 @@ describe('calendar reminder job', () => {
     const utc = formatCalendarReminderInstant('2026-11-07T12:20:00.000Z', 'zh-CN', 'UTC')
     expect(shanghai).not.toBe(utc)
     // 两个时区都还是「同一时刻」的两种显示：判断（还剩几分钟）来自候选，与这里无关。
-    const sentence = renderCalendarReminderSentence({
+    const sentence = renderCalendarBroadcastSentence({
       candidate: {
         eventKey: 'a', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z',
-        importance: 'high', remainingMinutes: 20,
-        dedupeKey: 'calendar-upcoming:a:2026-11-07T12:20:00.000Z'
+        offsetMinutes: 60, remainingMinutes: 20,
+        dedupeKey: 'calendar-broadcast:a:2026-11-07T12:20:00.000Z:60'
       },
       timeZone: 'UTC'
     })
-    expect(sentence['zh-CN']!.title).toContain('20 分钟')
-    expect(sentence['en-US']!.body).toContain('High importance')
+    expect(sentence['zh-CN']!.body).toContain('20 分钟')
+    expect(sentence['en-US']!.body).toContain('20 min')
   })
 
   it('keeps going when one submission fails, so one bad event cannot silence the batch', async () => {

@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+
+import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
+import {
+  CALENDAR_BROADCAST_OFFSET_MINUTES,
+  calendarBroadcastDedupeKey,
+  selectCalendarReleaseBroadcasts,
+  type CalendarBroadcastEvent
+} from './calendarReleaseBroadcast'
+
+/**
+ * 发布前播报（用户 2026-12-03 定稿）：四档时点、按对象逐条、只播报。
+ *
+ * 判据全是「这一拍该出几条、正文说的是不是这一档」——不看文案措辞（那是 copy 的事）。
+ */
+const settings = (overrides: Partial<CalendarReminderSettings> = {}): CalendarReminderSettings =>
+  ({ ...DEFAULT_CALENDAR_REMINDER_SETTINGS, enabled: true, ...overrides })
+
+const SCHEDULED = '2026-12-09T19:00:00.000Z'
+
+const event = (overrides: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEvent => ({
+  eventKey: 'US.CPI.NSA.YOY', title: 'CPI 年率', countryName: '美国',
+  scheduledAt: SCHEDULED, importance: 'high', tier: 1, instantKind: 'start', ...overrides
+})
+
+/** 在「距发布还剩 minutes 分钟」的那一拍扫一次。 */
+const scanAt = (minutes: number, events: readonly CalendarBroadcastEvent[]) =>
+  selectCalendarReleaseBroadcasts({
+    events, settings: settings(),
+    now: new Date(Date.parse(SCHEDULED) - minutes * 60_000).toISOString()
+  })
+
+describe('发布前播报：四档时点', () => {
+  it('一级指标在 24 小时 / 2 小时 / 1 小时 / 10 分钟各出一条', () => {
+    for (const offsetMinutes of CALENDAR_BROADCAST_OFFSET_MINUTES) {
+      // 落在这一档的窗口里（剩 offset 分钟那一拍）。
+      const { candidates } = scanAt(offsetMinutes, [event()])
+      expect(candidates).toHaveLength(1)
+      expect(candidates[0]!.offsetMinutes).toBe(offsetMinutes)
+      expect(candidates[0]!.remainingMinutes).toBe(offsetMinutes)
+    }
+  })
+
+  it('同一对象同一档只播一次；四档是四条不同的键', () => {
+    const keys = CALENDAR_BROADCAST_OFFSET_MINUTES.map((offsetMinutes) =>
+      calendarBroadcastDedupeKey({ eventKey: 'US.CPI.NSA.YOY', scheduledAt: SCHEDULED, offsetMinutes }))
+    expect(new Set(keys).size).toBe(4)
+    // 同一档连扫两拍会命中两次，但**键完全相同**：平台按键合并，读者只收到一条。
+    const first = scanAt(60, [event()]).candidates
+    const second = scanAt(57, [event()]).candidates
+    expect(first).toHaveLength(1)
+    expect(second).toHaveLength(1)
+    expect(first[0]!.dedupeKey).toBe(second[0]!.dedupeKey)
+  })
+
+  it('错过的那一档不补播，只记具名原因', () => {
+    // 剩 50 分钟：24 小时、2 小时、1 小时三档都已过去（窗是 [offset-5, offset] 分钟），一条不补。
+    const result = scanAt(50, [event()])
+    expect(result.candidates).toHaveLength(0)
+    expect(result.skipped['missed-window']).toBe(3)
+  })
+
+  it('还没进 24 小时档时什么都不出（不是错过）', () => {
+    const result = scanAt(1500, [event()])
+    expect(result.candidates).toHaveLength(0)
+    expect(result.skipped['missed-window']).toBeUndefined()
+  })
+})
+
+describe('发布前播报：按对象逐条，不合并', () => {
+  it('一场发布 3 个对象 → 3 条，各有自己的名字', () => {
+    const { candidates } = scanAt(60, [
+      event({ eventKey: 'US.CPI.NSA.YOY', title: 'CPI 年率' }),
+      event({ eventKey: 'US.CPI.SA.MOM', title: 'CPI 月率' }),
+      event({ eventKey: 'US.CORE_CPI.SA.MOM', title: '核心 CPI 月率' })
+    ])
+    expect(candidates).toHaveLength(3)
+    expect(candidates.map((entry) => entry.title)).toEqual(['CPI 年率', 'CPI 月率', '核心 CPI 月率'])
+  })
+
+  it('央行活动没有指标码也照播（FOMC 决议）', () => {
+    const { candidates } = scanAt(1440, [event({
+      eventKey: 'US.FOMC.2026-12-09', title: 'FOMC 利率决议', tier: undefined, importance: 'high'
+    })])
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]!.offsetMinutes).toBe(1440)
+  })
+
+  it('没有指标码但 importance=high 的经济事件也照播', () => {
+    const { candidates } = scanAt(120, [event({
+      eventKey: 'evt.petroleum-inventories', title: '原油库存', tier: undefined, importance: 'high'
+    })])
+    expect(candidates).toHaveLength(1)
+  })
+
+  it('既非一级/二级、importance 也非高 → 不播', () => {
+    const result = scanAt(60, [event({ tier: undefined, importance: 'medium' })])
+    expect(result.candidates).toHaveLength(0)
+    expect(result.skipped['not-broadcastable']).toBe(1)
+  })
+
+  it('二级指标同样四档都播', () => {
+    const { candidates } = scanAt(10, [event({ tier: 2, importance: 'medium' })])
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]!.offsetMinutes).toBe(10)
+  })
+})
+
+describe('发布前播报：边界', () => {
+  it('读者关掉提醒 → 一条都不播', () => {
+    const result = selectCalendarReleaseBroadcasts({
+      events: [event()], settings: settings({ enabled: false }),
+      now: new Date(Date.parse(SCHEDULED) - 60 * 60_000).toISOString()
+    })
+    expect(result.candidates).toEqual([])
+    expect(result.skipped['reminder-disabled']).toBe(1)
+  })
+
+  it('结算时刻不是发布（期权到期一类）→ 不播', () => {
+    const { candidates } = scanAt(60, [event({ instantKind: 'settle' })])
+    expect(candidates).toEqual([])
+  })
+
+  it('没有发布时刻 → 不猜，记 missing-schedule', () => {
+    const result = scanAt(60, [event({ scheduledAt: undefined })])
+    expect(result.candidates).toEqual([])
+    expect(result.skipped['missing-schedule']).toBe(1)
+  })
+})

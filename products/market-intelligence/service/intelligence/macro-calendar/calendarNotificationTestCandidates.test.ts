@@ -9,10 +9,11 @@ const event = (eventKey: string, scheduledAt: string, importance: 'high' | 'medi
   ({ eventKey, title: `事件 ${eventKey}`, scheduledAt, importance, instantKind: 'start' as const })
 
 describe('the test button’s upcoming sample', () => {
-  it('uses a candidate inside the reminder lead, with the real remaining minutes', () => {
-    const candidate = calendarUpcomingTestCandidate({ now, settings, source: 'available', events: [event('soon', '2026-11-08T02:30:00.000Z')] })
+  it('uses a candidate inside a broadcast window, with the real remaining minutes', () => {
+    // 58 分钟后发布：落在「发布前 1 小时」那一档（30 分钟不是播报点）。
+    const candidate = calendarUpcomingTestCandidate({ now, settings, source: 'available', events: [event('soon', '2026-11-08T02:58:00.000Z')] })
     expect(candidate).toEqual({ kind: 'reminder', eventKey: 'soon', title: '事件 soon',
-      scheduledAt: '2026-11-08T02:30:00.000Z', importance: 'high', remainingMinutes: 30 })
+      scheduledAt: '2026-11-08T02:58:00.000Z', importance: 'high', remainingMinutes: 58 })
   })
 
   it('falls back to the nearest future event and hands over its real time', () => {
@@ -30,10 +31,12 @@ describe('the test button’s upcoming sample', () => {
       .toEqual({ kind: 'none-upcoming' })
   })
 
-  it('matches what the reminder scan would call a candidate, including the importance filter', () => {
-    const medium: CalendarReminderSettings = { ...settings, importance: ['high'] }
-    const candidate = calendarUpcomingTestCandidate({ now, settings: medium, source: 'available', events: [event('medium', '2026-11-08T02:30:00.000Z', 'medium')] })
-    // 重要性没勾的事件不会出现在提醒里，测试按钮也不该拿它冒充。
+  it('不在播报范围的（既非一级/二级、也不是高重要性）不当候选，测试按钮也不拿它冒充', () => {
+    // 用户 2026-12-03：播报范围是「一级 / 二级 / 高重要性」，**与读者勾选的档位无关**；
+    // 一条 medium 且没分级的对象不在范围内，所以退成「最近一条未来事件」。
+    const candidate = calendarUpcomingTestCandidate({
+      now, settings, source: 'available', events: [event('medium', '2026-11-08T02:58:00.000Z', 'medium')]
+    })
     expect(candidate.kind).toBe('nearest-future')
   })
 })
