@@ -72,7 +72,7 @@ describe('news card auto analysis line', () => {
     ]))
     const line = container.querySelector('[data-news-sentiment-auto-analysis]')
     expect(line?.textContent).toContain('未触发')
-    expect(line?.textContent).toContain('重要性不到中档')
+    expect(line?.textContent).toContain('重要性不到高强度')
     // 句前不加 `·`（界面设计 2026-11-27）：句子以「未触发：」开头就够起分隔作用。
     expect(line?.textContent?.startsWith('未触发：')).toBe(true)
     // 码不上屏。
@@ -111,7 +111,7 @@ describe('news card auto analysis line', () => {
       { ...base, autoAnalysis: { state: 'not-triggered', reasonCode: 'sentiment-below-strength' } }
     ]))
     const row = container.querySelector<HTMLButtonElement>('.mi-news-sentiment__drivers button')
-    expect(row?.getAttribute('aria-label')).toContain('未触发：重要性不到中档')
+    expect(row?.getAttribute('aria-label')).toContain('未触发：重要性不到高强度')
   })
 
   it('falls back to a real sentence when the recorded code has no copy', async () => {

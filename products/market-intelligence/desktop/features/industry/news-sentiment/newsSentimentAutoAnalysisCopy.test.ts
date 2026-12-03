@@ -25,9 +25,9 @@ const policyReasons: Record<NewsSentimentSkipReason, true> = {
 describe('newsSentimentAutoAnalysisSentence', () => {
   it('renders label plus reason for a rejection', () => {
     expect(newsSentimentAutoAnalysisSentence(zh, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('未触发：重要性不到中档')
+      .toBe('未触发：重要性不到高强度')
     expect(newsSentimentAutoAnalysisSentence(en, { state: 'not-triggered', reasonCode: 'sentiment-below-strength' }))
-      .toBe('Not triggered: below the medium tier')
+      .toBe('Not triggered: below the high strength tier')
   })
 
   it('stays silent for pending and published', () => {
