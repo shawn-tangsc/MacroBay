@@ -13,6 +13,9 @@ import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
  * 不同，拿它判会永远显示「再次解读」。当前指纹走与冻结**同一条**预计算
  * （`prepareMarketAnalysisSnapshot`），不许另写一份组装逻辑。
  */
+/** 建一次证据指纹最多等多久；超时按「这次建不出」返回，不把界面拖住。 */
+const FINGERPRINT_TIMEOUT_MS = 4_000
+
 export function createNewsInterpretationReader(
   deps: PreparationDependencies & Readonly<{ now: () => string }>
 ): (itemId: string) => Promise<NewsInterpretationReadResult> {
@@ -32,10 +35,20 @@ export function createNewsInterpretationReader(
     const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
     if (!group) return null
     try {
-      const prepared = await prepareMarketAnalysisSnapshot({ ...deps }, {
-        eventGroupId: group.id, asOf: deps.now(),
-        ...(isNewsSeveritySource(item.sourceId) ? { triggeredItemId: itemId } : {})
-      })
+      // 建证据要查日历/多路数据；日历源超时的时候这一步会跟着同步等下去，读者点一下就整屏卡死
+      // （2026-12-04 生产：12:51–12:52 日历一路 Request timed out，点击期间主进程被占住）。
+      // 只限制「这次请求等多久」：超时就当这次没建出证据，底层查询自己跑完不影响界面。
+      const prepared = await Promise.race([
+        prepareMarketAnalysisSnapshot({ ...deps }, {
+          eventGroupId: group.id, asOf: deps.now(),
+          ...(isNewsSeveritySource(item.sourceId) ? { triggeredItemId: itemId } : {})
+        }),
+        new Promise<'timeout'>(resolve => setTimeout(() => resolve('timeout'), FINGERPRINT_TIMEOUT_MS))
+      ])
+      if (prepared === 'timeout') {
+        console.warn(JSON.stringify({ marker: 'MI_NEWS_INTERPRETATION_FINGERPRINT_TIMEOUT', itemId }))
+        return null
+      }
       if ('state' in prepared) {
         // 建不出证据就必须说清是哪一步（2026-12-03 用户截图「这条新闻的引用建不出来」）：
         // 返回 null 只有「做不了」，日志里要留得住原因，否则只能靠猜。
