@@ -490,3 +490,40 @@ describe('the centre keeps to four rows', () => {
     expect(badge).toContain('white-space: nowrap')
   })
 })
+
+/**
+ * 中心内容不溢出椭圆（用户 2026-12-04「好丑」里的那条：字要挤出中心了）。
+ *
+ * 界面设计给的真实边界是刻度内缘 r69；文字层能守的是**每行都被夹在中心宽度里、放不下省略号、
+ * 绝不折行**。这里断的是「每一类中心文字都写了这三条」，以及小字同档——真机上真正的溢出量
+ * 由界面设计的无头探针量计算值（happy-dom 没有布局，用例量不到像素，不假装量到了）。
+ */
+describe('every centre line stays inside the ellipse width', () => {
+  const CLAMP = /max-width: 100%[^}]*overflow: hidden[^}]*text-overflow: ellipsis[^}]*white-space: nowrap/u
+
+  it('clamps every centre text class with ellipsis and no wrap', () => {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    for (const className of ['mi-clock__name', 'mi-clock__label', 'mi-clock__value', 'mi-clock__facts', 'mi-clock__sentence', 'mi-clock__sub']) {
+      const rule = new RegExp(`\\.${className} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? ''
+      expect(CLAMP.test(rule.replace(/\n\s*/gu, ' ')), `${className} 少了「夹宽 + 省略 + 不折」`).toBe(true)
+    }
+  })
+
+  /** 三行小字同档：标签行、第四行（共识·前值）、降级副行取同一组 token，不许各写各的。 */
+  it('gives the small centre lines one type scale', () => {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    for (const className of ['mi-clock__label', 'mi-clock__facts', 'mi-clock__sub']) {
+      const rule = new RegExp(`\\.${className} \\{([^}]*)\\}`, 'u').exec(css)?.[1] ?? ''
+      expect(rule, `${className} 字号档`).toContain('font-size: var(--font-meta)')
+      expect(rule, `${className} 行距档`).toContain('line-height: var(--line-meta)')
+    }
+  })
+
+  /** 空态主句用正文档，不许占大数字那一档（判据④）。 */
+  it('keeps the empty sentence on the body scale', () => {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const rule = /\.mi-clock__sentence \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(rule).toContain('font-size: var(--font-body)')
+    expect(rule).not.toContain('--font-metric')
+  })
+})
