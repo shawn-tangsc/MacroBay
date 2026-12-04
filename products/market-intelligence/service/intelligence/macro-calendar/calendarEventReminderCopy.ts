@@ -41,6 +41,14 @@ export function formatCalendarReminderInstant(instant: string, language: 'zh-CN'
  * 正文就是「什么指标 · 什么时候发 · 还有多久」一句话：不写预期/前值、不写判断、不写动作指令。
  * 「还有多久」用**实际剩余**（候选里算好的），不写档位名——剩 23 小时 56 分钟就该照实说。
  */
+/** 播报标题：`名字 · 国家`（没有国家就只有名字）。自动播报与手动触发**共用这一个**。 */
+export function calendarBroadcastTitle(
+  candidate: Pick<CalendarBroadcastCandidate, 'title' | 'countryName'>,
+  _language?: 'zh-CN' | 'en-US'
+): string {
+  return candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`
+}
+
 export function renderCalendarBroadcastSentence(input: Readonly<{
   candidate: CalendarBroadcastCandidate
   timeZone: string
@@ -53,12 +61,12 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
 
   return {
     'zh-CN': {
-      title: candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`,
+      title: calendarBroadcastTitle(candidate),
       body: `${timeOf('zh-CN')} 发布 · ${left('zh-CN')}`,
       reason: '你打开了日历事件的发布前播报。'
     },
     'en-US': {
-      title: candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`,
+      title: calendarBroadcastTitle(candidate),
       body: `Releases ${timeOf('en-US')} · ${left('en-US')}`,
       reason: 'You turned on the pre-release broadcast for calendar events.'
     }
