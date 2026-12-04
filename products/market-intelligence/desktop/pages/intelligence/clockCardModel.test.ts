@@ -445,11 +445,13 @@ describe('positioning change windows ride on the ring like a category arrow', ()
     expect(model.structure.marks[0]?.name).toBe('四巫日')
   })
 
-  it('caps the ring while the list keeps the nearest three', () => {
+  it('caps the ring, draws only the ones that got a name, and keeps the list at three', () => {
     const many = build({ today: '2026-11-24', metrics: [],
       structure: Array.from({ length: 8 }, (_, index) => structureDay(index + 1)) })
-    expect(many.structure.marks).toHaveLength(clockArrowGeometry.structureMaxMarks)
+    // 上限 5 是**候选**上限；真正上环的只有拿到名字卡的那些（画不出名字的整条不上环）。
+    expect(many.structure.marks.length).toBeLessThanOrEqual(clockArrowGeometry.structureMaxMarks)
     expect(clockArrowGeometry.structureMaxMarks).toBe(5)
+    for (const mark of many.structure.marks) expect(mark.nameBox, `${mark.name} 没有名字卡却还画了箭头`).toBeDefined()
     expect(many.structure.notes.map((note) => note.daysUntil)).toEqual([1, 2, 3])
   })
 
@@ -480,11 +482,14 @@ describe('structure name cards stay out of the centre', () => {
         const box = entry.nameBox
         if (box === undefined) continue
         drawn += 1
-        const halfWidth = box.width / 2
-        const halfHeight = clockArrowGeometry.nameHeight / 2
-        const overlapsX = Math.abs(box.x - clockCardCenter.cardX) < clockArrowGeometry.centreEllipseHalfWidth + halfWidth
-        const overlapsY = Math.abs(box.y - clockCardCenter.cardY) < clockArrowGeometry.centreEllipseHalfHeight + halfHeight
-        expect(overlapsX && overlapsY, `${days} 天后那张「${entry.name}」压进了中心`).toBe(false)
+        // **真椭圆**判据（把椭圆压成单位圆再量矩形到原点的距离）：外接盒会把斜方向角落误判。
+        const nearestX = clampToRect(box.x - box.width / 2, box.x + box.width / 2, clockCardCenter.cardX)
+        const nearestY = clampToRect(box.y - clockArrowGeometry.nameHeight / 2,
+          box.y + clockArrowGeometry.nameHeight / 2, clockCardCenter.cardY)
+        const unitDistance = Math.hypot(
+          (nearestX - clockCardCenter.cardX) / clockArrowGeometry.centreEllipseHalfWidth,
+          (nearestY - clockCardCenter.cardY) / clockArrowGeometry.centreEllipseHalfHeight)
+        expect(unitDistance, `${days} 天后那张「${entry.name}」压进了中心椭圆`).toBeGreaterThan(1)
       }
     }
     // 这条用例同时要证明「不是靠一张都不画混过去」：窗口内大多数天仍然有名字卡。
@@ -527,5 +532,50 @@ describe('structure names never overlap the four category names', () => {
         expect(apartX || apartY, '结构日名字卡压到了四类名字卡').toBe(true)
       }
     }
+  })
+})
+
+/** 区间 [from, to] 里离 `value` 最近的那个点（value 落在区间内就是它自己）。 */
+function clampToRect(from: number, to: number, value: number): number {
+  return Math.min(Math.max(value, from), to)
+}
+
+/**
+ * 环上的不变量（用户 2026-12-04 真机：4 张名字卡、6 个箭头）：**任何记号都必须能被叫出名字**。
+ *
+ * 名字卡画不出来（被四类挤开、或会压进中心）时，箭头也不画——整条不上环，只留在 ⓘ 清单里。
+ * 判据：箭头数 == 名字卡数，四类与结构日一起算。
+ */
+describe('every mark on the ring can be named', () => {
+  const metrics: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', nextRelease: { date: '2026-11-25', expected: '3.12%' } },
+    { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', nextRelease: { date: '2026-12-04', expected: '+88K' }, periodDays: 28 },
+    { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 },
+    { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' }, periodDays: 30 }
+  ]
+
+  it('draws a structure arrow only when its name card was placed', () => {
+    // 10 天后（80°）那一枚：6 个字的卡横过来正好压进中心椭圆右肩 → 整条不许上环。
+    const model = build({ today: '2026-11-24', metrics: [], structure: [
+      { day: '2026-12-04', name: '指数季度调整', daysUntil: 10 }
+    ] })
+    expect(model.structure.marks).toEqual([])
+    // 但它在 ⓘ 清单里仍然有名字与天数（不静默消失）。
+    expect(model.structure.notes).toContainEqual({ day: '2026-12-04', name: '指数季度调整', daysUntil: 10 })
+  })
+
+  it('keeps arrow count equal to name-card count for categories plus structure days', () => {
+    const model = build({ today: '2026-11-24', metrics, structure: [
+      { day: '2026-11-27', name: '黑色星期五', daysUntil: 3 },
+      { day: '2026-12-02', name: '指数季度调整', daysUntil: 8 },
+      { day: '2026-12-18', name: '四巫日', daysUntil: 24 }
+    ] })
+    const categoryArrows = model.arrows.length
+    const categoryNames = model.arrows.filter((arrow) => arrow.name !== undefined).length
+    const structureArrows = model.structure.marks.length
+    const structureNames = model.structure.marks.filter((mark) => mark.nameBox !== undefined).length
+    expect(categoryArrows, '四类箭头都该有名字卡').toBe(categoryNames)
+    expect(structureArrows, '结构日箭头数必须等于名字卡数').toBe(structureNames)
+    expect(structureArrows).toBeLessThanOrEqual(3)
   })
 })

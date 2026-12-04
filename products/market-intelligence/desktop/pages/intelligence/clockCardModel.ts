@@ -144,27 +144,36 @@ function structureMarks(
     const near = entry.daysUntil >= 0 ? futureAngles : pastAngles
     return !near.some((arrowAngle) => Math.abs(angleDifference(angle, arrowAngle)) < clockArrowGeometry.structureArrowClearanceDeg)
   }).slice(0, clockArrowGeometry.structureMaxMarks)
-  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字（箭头与清单仍在）。
+  // 结构日的名字绕开四类的名字：先占的优先，推不开就不画名字。
   const occupied = arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
   const placed = placeClockNames(drawn.map((entry) => ({
     key: entry.day, angle: clockStructureAngle(entry.daysUntil), width: clockNameWidth(entry.name)
   })), occupied)
+  /**
+   * **环上任何记号都必须能被叫出名字**（用户 2026-12-04 真机：4 张名字卡、6 个箭头，
+   * 多出来的两个是没有名字的结构日箭头——读者根本不知道那是什么）。
+   *
+   * 所以名字卡画不出来时，**箭头与它一起不画**：整条不上环，只留在 ⓘ「近期仓位变化期」清单里。
+   * 这条同时覆盖两种画不出名字的原因（被四类挤开、名字会压进中心）。
+   */
+  const marks = drawn.flatMap((entry) => {
+    const angle = clockStructureAngle(entry.daysUntil)
+    const placedBox = placed.names[entry.day]
+    // 名字卡不许压进中心那块椭圆（读者看不见它，但压进去就是压住中心那几行字）。
+    const nameBox = placedBox !== undefined && boxOverlapsCentre(placedBox) ? undefined : placedBox
+    if (nameBox === undefined) return []
+    return [Object.freeze({
+      key: entry.day, date: entry.day,
+      // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
+      name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
+      entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
+      zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
+      daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
+      nameBox
+    })]
+  })
   return Object.freeze({
-    marks: Object.freeze(drawn.map((entry) => {
-      const angle = clockStructureAngle(entry.daysUntil)
-      const placedBox = placed.names[entry.day]
-      // 名字卡不许压进中心那块椭圆（读者看不见它，但压进去就是压住中心那几行字）。
-      const nameBox = placedBox !== undefined && boxOverlapsCentre(placedBox) ? undefined : placedBox
-      return Object.freeze({
-        key: entry.day, date: entry.day,
-        // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
-        name: entry.ordered.length > 1 ? `${entry.name}…` : entry.name,
-        entries: Object.freeze(entry.ordered.map((each) => Object.freeze({ code: each.code, name: each.name }))),
-        zone: entry.daysUntil >= 0 ? 'future' as const : 'past' as const,
-        daysUntil: entry.daysUntil, angle, path: clockArrowPath(angle),
-        ...(nameBox === undefined ? {} : { nameBox })
-      })
-    })),
+    marks: Object.freeze(marks),
     notes: Object.freeze(merged.slice(0, 3).map((entry) => Object.freeze({
       // ⓘ 清单里写全名（那里不截断），与名字卡上的省略号形态各管一处。
       day: entry.day, name: entry.ordered.map((each) => each.name).join(' · '), daysUntil: entry.daysUntil
@@ -179,17 +188,25 @@ function structureMarks(
  * 它编一个周期（编出来的数会随类别漂）。8°/天在两边一致，读者看到的是「3 天前」就贴在 12 点左边。
  */
 /**
- * 名字卡与中心椭圆（`centreEllipseHalfWidth × centreEllipseHalfHeight`）的盒子相交判定。
+ * 名字卡与中心椭圆（`centreEllipseHalfWidth × centreEllipseHalfHeight`）**真的相交**吗。
  *
- * 用**外接盒**而不是椭圆方程：名字卡本身是矩形，只要矩形不碰椭圆的盒子，就不会压到那几行字；
- * 反过来「矩形与椭圆真交」要多算一遍，收益只是多放下一两张卡，不值。
+ * 不能用外接盒判：椭圆在斜方向上够不到角落，用盒子判会把左下/右下那些根本碰不到中心的名字卡
+ * 也判掉（30 天那枚就是这样被误杀的）。做法是把椭圆压成单位圆（x 除以半轴、y 除以半轴），
+ * 再算矩形到原点的最近距离——`≤1` 才叫相交。
  */
 function boxOverlapsCentre(box: Readonly<{ x: number; y: number; width: number }>): boolean {
-  const halfWidth = box.width / 2
-  const halfHeight = clockArrowGeometry.nameHeight / 2
-  const overlapsX = Math.abs(box.x - clockCardCenter.cardX) < clockArrowGeometry.centreEllipseHalfWidth + halfWidth
-  const overlapsY = Math.abs(box.y - clockCardCenter.cardY) < clockArrowGeometry.centreEllipseHalfHeight + halfHeight
-  return overlapsX && overlapsY
+  const halfWidth = clockArrowGeometry.centreEllipseHalfWidth
+  const halfHeight = clockArrowGeometry.centreEllipseHalfHeight
+  const cardHalfWidth = box.width / 2
+  const cardHalfHeight = clockArrowGeometry.nameHeight / 2
+  const left = (box.x - cardHalfWidth - clockCardCenter.cardX) / halfWidth
+  const right = (box.x + cardHalfWidth - clockCardCenter.cardX) / halfWidth
+  const top = (box.y - cardHalfHeight - clockCardCenter.cardY) / halfHeight
+  const bottom = (box.y + cardHalfHeight - clockCardCenter.cardY) / halfHeight
+  // 单位圆内，矩形到原点最近的点：每一轴取「0 落在区间内就取 0，否则取最近端点」。
+  const nearestX = left <= 0 && right >= 0 ? 0 : (Math.abs(left) < Math.abs(right) ? left : right)
+  const nearestY = top <= 0 && bottom >= 0 ? 0 : (Math.abs(top) < Math.abs(bottom) ? top : bottom)
+  return Math.hypot(nearestX, nearestY) <= 1
 }
 
 export function clockStructureAngle(daysUntil: number): number {

@@ -527,3 +527,38 @@ describe('every centre line stays inside the ellipse width', () => {
     expect(rule).not.toContain('--font-metric')
   })
 })
+
+/**
+ * 环上任何记号都必须能被叫出名字（用户 2026-12-04 真机：4 张名字卡、6 个箭头）。
+ * 名字卡画不出来时箭头也不画——DOM 上箭头数与名字卡数必须相等，四类与结构日一起算。
+ */
+it('draws no arrow without a name card, for every mark on the ring', async () => {
+  const metrics: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', nextRelease: { date: '2026-11-25', expected: '3.12%' } },
+    { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', nextRelease: { date: '2026-12-04', expected: '+88K' } },
+    { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' } },
+    { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' } }
+  ]
+  const structure = [
+    { day: '2026-11-27', name: '黑色星期五', daysUntil: 3 },
+    { day: '2026-12-04', name: '指数季度调整', daysUntil: 10 },
+    { day: '2026-12-18', name: '四巫日', daysUntil: 24 }
+  ]
+  const { host } = await render({ model: build({ today: '2026-11-24', metrics, structure }) })
+  const categoryArrows = host.querySelectorAll('path.mi-clock__arrow:not(.is-structure)').length
+  const categoryNames = host.querySelectorAll('button.mi-clock__category-name').length
+  const structureArrows = host.querySelectorAll('path.mi-clock__arrow.is-structure').length
+  const structureNames = host.querySelectorAll('button.mi-clock__structure-name').length
+  expect(categoryArrows, '四类：箭头与名字卡一一对应').toBe(categoryNames)
+  expect(structureArrows, '结构日：没有名字卡的箭头不许画').toBe(structureNames)
+  // 每条箭头都必须有名字可叫：总数相等（防止再出现「箭头比名字多」）。
+  expect(categoryArrows + structureArrows).toBe(categoryNames + structureNames)
+})
+
+/** 名字卡压进中心（10 天后 6 个字那枚）时，DOM 上连箭头都不许出现——这条是「箭头保留」那个 bug 的判据。 */
+it('draws neither arrow nor name when the name card would cover the centre', async () => {
+  const { host } = await render({ model: build({ today: '2026-11-24', metrics: [],
+    structure: [{ day: '2026-12-04', name: '指数季度调整', daysUntil: 10 }] }) })
+  expect(host.querySelectorAll('path.mi-clock__arrow.is-structure')).toHaveLength(0)
+  expect(host.querySelectorAll('button.mi-clock__structure-name')).toHaveLength(0)
+})
