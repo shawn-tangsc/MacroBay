@@ -30,14 +30,12 @@ describe('手动触发丑牛：提交一跳', () => {
     expect(request).not.toHaveProperty('eventGroupId')
   })
 
-  it('恰好一场且 verified → 挂 open-external；多场不带链接', async () => {
-    const one = harness([event({ officialUrl: 'https://www.bls.gov/x' })])
-    await one.run()
-    expect((one.submit.mock.calls[0]![0] as { actions: unknown[] }).actions).toHaveLength(1)
-
-    const many = harness([event({ officialUrl: 'https://www.bls.gov/x' }), event({ eventKey: 'e2', title: 'CPI', scheduledAt: '2026-12-05T07:00:00.000Z' })])
-    await many.run()
-    expect((many.submit.mock.calls[0]![0] as { actions: unknown[] }).actions).toEqual([])
+  it('手动播报也不挂官网页：actions 恒为空、正文无 URL（用户 2026-12-04）', async () => {
+    const { run, submit } = harness([event({ officialUrl: 'https://www.bls.gov/x' })])
+    await run()
+    const request = submit.mock.calls[0]![0] as { actions: unknown[]; rendered: Record<string, { body: string }> }
+    expect(request.actions).toEqual([])
+    expect(request.rendered['zh-CN']!.body).not.toContain('http')
   })
 
   it('24 小时内没有 → 不发空推送，回 empty', async () => {

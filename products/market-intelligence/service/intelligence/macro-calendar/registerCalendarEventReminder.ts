@@ -163,8 +163,12 @@ export function registerCalendarEventReminder(input: Readonly<{
         ...(event.countryName === undefined ? {} : { countryName: event.countryName }),
         scheduledAt: event.scheduledAt,
         ...(event.importance === undefined ? {} : { importance: event.importance }),
+        ...(event.countryCode === null || event.countryCode === undefined
+          ? {} : { countryCode: event.countryCode }),
         ...(tier === 1 || tier === 2 ? { tier } : {}),
         ...(official.kind === 'verified' ? { officialUrl: official.url } : {}),
+        // 类型词（用户 2026-12-04）：三档闭集与日历页同一份，事件没有类型就不写这一节。
+        ...(event.eventType === undefined ? {} : { category: event.eventType }),
         // 逐条的三态（播报里每条都要有官网，见 `CalendarBroadcastEvent.official`）。
         ...(official.kind === 'verified' ? { official: { kind: 'verified' as const, agency: official.agency, url: official.url } }
           : official.kind === 'pending' ? { official: { kind: 'pending' as const } }

@@ -67,6 +67,11 @@ export type CalendarEventReminderDeps = Readonly<{
    * 作业只负责「到点没有」与合并措辞。不给就不发这一类（不是「明天没有」）。
    */
   readDayTypeSources?: (day: string) => CalendarDayTypeSources
+  /** 播报提交成功后写一行记录（用户 2026-12-04）：供「十二生肖殿」时间轴读取。 */
+  recordBroadcast?: (row: Readonly<{
+    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
+    countryCode?: string; itemCount: number; summary: string; submittedAt: string
+  }>) => void
   /** 选「前一天 20:00」用的本地时刻（读者时区）；缺省用 `timeZone` 现算。 */
   localClock?: (nowIso: string, timeZone: string) => Readonly<{ hour: number; day: string }>
 }>
@@ -184,6 +189,19 @@ export function registerCalendarEventReminderJob(
       try {
         await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
         submitted.push(candidate)
+        // 提交成功 → 写记录行（失败不写：殿上那一行只代表真的发出去了）。
+        deps.recordBroadcast?.({
+          id: `auto:${candidate.dedupeKey}`,
+          trigger: 'auto',
+          slot: slotLabelOf(candidate.offsetMinutes),
+          scheduledAt: candidate.scheduledAt,
+          ...(candidate.countryCode === undefined ? {} : { countryCode: candidate.countryCode }),
+          itemCount: candidate.items.length,
+          summary: candidate.remainingMinutes >= 0
+            ? `${candidate.items.length} 条 · 还有 ${candidate.remainingMinutes} 分钟`
+            : '',
+          submittedAt: deps.now()
+        })
       } catch {
         // 采集与日历本身不受影响；平台的诊断里有这次失败。
       }
@@ -244,4 +262,10 @@ export function tomorrowOf(day: string): string {
   if (!Number.isFinite(at.getTime())) return day
   at.setUTCDate(at.getUTCDate() + 1)
   return at.toISOString().slice(0, 10)
+}
+
+/** 档位标签：24h / 2h / 1h / 10min（记录行与殿上显示用同一套）。 */
+function slotLabelOf(offsetMinutes: number): string {
+  if (offsetMinutes >= 1440) return '1440'
+  return String(offsetMinutes)
 }

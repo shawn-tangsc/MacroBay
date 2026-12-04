@@ -137,4 +137,22 @@ describe('发布前播报：边界', () => {
     expect(result.candidates).toEqual([])
     expect(result.skipped['missing-schedule']).toBe(1)
   })
+
+describe('按发布身份分组：同刻不同国家是两场（用户 2026-12-04）', () => {
+  it('加拿大就业与美国非农同在 21:30 → 两条，不并成一条', () => {
+    const { candidates } = scanAt(60, [
+      event({ eventKey: 'us-nfp', title: '新增就业', countryCode: 'US', countryName: '美国' }),
+      event({ eventKey: 'ca-emp', title: '就业人口变动', countryCode: 'CA', countryName: '加拿大' })
+    ])
+    expect(candidates).toHaveLength(2)
+    expect(candidates.map((entry) => entry.countryCode).sort()).toEqual(['CA', 'US'])
+  })
+
+  it('指标码不许上屏：名表没认出来时写「未命名指标」', () => {
+    const { candidates } = scanAt(60, [
+      event({ eventKey: 'ca-1', title: 'CA.UNEMPLOYMENT.NONE.RATE', countryCode: 'CA', countryName: '加拿大' })
+    ])
+    expect(candidates[0]!.items[0]!.title).toBe('未命名指标 · 加拿大')
+  })
+})
 })

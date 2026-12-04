@@ -44,6 +44,13 @@ export type CalendarBroadcastEvent = Readonly<{
   title: string
   /** 国家显示名（中文「美国」）；没有就不带这一节。 */
   countryName?: string
+  /** 国家码（`US`/`CA`）：**分组要用它**——同一时刻的不同国家是两场发布，不许并成一批。 */
+  countryCode?: string
+  /**
+   * 这条是什么（用户 2026-12-04：播报里读者分不出指标、活动、事件）。
+   * 取事件的 `eventType`，与日历页那三档同一份闭集；没有就不写这一节。
+   */
+  category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   scheduledAt?: string
   /** 源/表给的档位；缺省＝未分级，只有 `importance` 判高时才播。 */
   importance?: CalendarReminderImportance
@@ -69,11 +76,15 @@ export type CalendarBroadcastItem = Readonly<{
   eventKey: string
   /** `名字 · 国家`（没有国家就只有名字）——与自动/手动共用同一个拼法。 */
   title: string
+  /** 类型词（经济指标 / 央行活动 / 金融事件）：每行都要写，位置与手动播报一致。 */
+  category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   /** 官网三态：自动播报每一行也要带它（与手动播报共用同一个拼行函数）。 */
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
 }>
 
 export type CalendarBroadcastCandidate = Readonly<{
+  /** 这一批的国家码（没有就不带）；与 `scheduledAt` 一起界定「同一场发布」。 */
+  countryCode?: string
   /** 同一批的锚：这一批发布的时刻（同一场发布的对象都落在这一个时刻上）。 */
   scheduledAt: string
   offsetMinutes: CalendarBroadcastOffsetMinutes
@@ -105,8 +116,9 @@ export type CalendarBroadcastSelection = Readonly<{
 export function calendarBroadcastDedupeKey(input: Readonly<{
   scheduledAt: string
   offsetMinutes: CalendarBroadcastOffsetMinutes
+  countryCode?: string
 }>): string {
-  return `calendar-broadcast:${input.scheduledAt}:${input.offsetMinutes}`
+  return `calendar-broadcast:${input.countryCode ?? 'xx'}:${input.scheduledAt}:${input.offsetMinutes}`
 }
 
 /** 实际剩余分钟：向上取整、最小 1——不写「0 分钟后」，那等于说已经发生了。 */
@@ -150,18 +162,24 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
   const nowMs = Date.parse(input.now)
   if (!Number.isFinite(nowMs)) return { candidates, skipped }
 
-  /** 同一发布的锚＝它的发布时刻：同一时刻的对象是**一场发布**，合成一条播报。 */
-  const byMoment = new Map<string, CalendarBroadcastEvent[]>()
+  /**
+   * 同一场发布的锚＝**国家 + 发布时刻**（用户 2026-12-04：加拿大就业与美国非农同在 21:30，
+   * 却是两场发布，不许并成一批）。分批判据只此一处。
+   */
+  const byRelease = new Map<string, CalendarBroadcastEvent[]>()
   for (const event of input.events) {
     if (event.instantKind === 'settle') { skip('settlement-instant'); continue }
     if (event.scheduledAt === undefined || event.scheduledAt.trim() === '') { skip('missing-schedule'); continue }
     if (!Number.isFinite(Date.parse(event.scheduledAt))) { skip('missing-schedule'); continue }
-    const bucket = byMoment.get(event.scheduledAt)
-    if (bucket === undefined) byMoment.set(event.scheduledAt, [event])
+    const key = `${event.countryCode ?? ''}|${event.scheduledAt}`
+    const bucket = byRelease.get(key)
+    if (bucket === undefined) byRelease.set(key, [event])
     else bucket.push(event)
   }
 
-  for (const [scheduledAt, group] of byMoment) {
+  for (const group of byRelease.values()) {
+    const scheduledAt = group[0]!.scheduledAt!
+    const countryCode = group[0]!.countryCode
     const scheduledMs = Date.parse(scheduledAt)
     if (scheduledMs <= nowMs) { skip('already-started', group.length); continue }
     /** 这一批里只要有一个走四档的对象，这批就按四档发；全是「其余全量」则一小时前一次。 */
@@ -177,8 +195,11 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       seen.add(event.eventKey)
       items.push({
         eventKey: event.eventKey,
-        title: event.countryName === undefined ? event.title : `${event.title} · ${event.countryName}`,
-        ...(event.official === undefined ? {} : { official: event.official })
+        // 名字先过 `displayNameOf`：名表没认出来时适配器会退回码本身，而码不许上屏。
+        title: event.countryName === undefined
+          ? displayNameOf(event) : `${displayNameOf(event)} · ${event.countryName}`,
+        ...(event.official === undefined ? {} : { official: event.official }),
+        ...(event.category === undefined ? {} : { category: event.category })
       })
     }
     for (const offsetMinutes of offsets as readonly (typeof CALENDAR_BROADCAST_OFFSET_MINUTES[number])[]) {
@@ -186,11 +207,12 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       if (remainingMs > offsetMs) continue
       if (remainingMs <= offsetMs - CALENDAR_BROADCAST_WINDOW_MS) { skip('missed-window'); continue }
       candidates.push({
+        ...(countryCode === undefined ? {} : { countryCode }),
         scheduledAt,
         offsetMinutes,
         remainingMinutes: calendarBroadcastRemainingMinutes(scheduledMs, nowMs),
         items,
-        dedupeKey: calendarBroadcastDedupeKey({ scheduledAt, offsetMinutes })
+        dedupeKey: calendarBroadcastDedupeKey({ scheduledAt, offsetMinutes, ...(countryCode === undefined ? {} : { countryCode }) })
       })
     }
   }
@@ -204,3 +226,16 @@ export function calendarBroadcastOffsetChoices(): readonly CalendarBroadcastOffs
 
 /** 旧口径仍在用的常量（读者设置里的提前档），保留导出避免调用点断裂。 */
 export const calendarLegacyReminderLeadMinutes = CALENDAR_REMINDER_LEAD_MINUTES
+
+/**
+ * 正文里显示的名字：**指标码不许上屏**（用户 2026-12-04 截图里 `CA.UNEMPLOYMENT.NONE.RATE`）。
+ *
+ * 名表没认出来时适配器会退回码本身——那对读者是一个内部标识，不是名字。这一处只做兜底：
+ * 认不出来就写「未命名指标」；码本身留给诊断（行上的 `eventKey`），不进正文。
+ */
+export function displayNameOf(event: Pick<CalendarBroadcastEvent, 'title' | 'eventKey'>): string {
+  const title = event.title.trim()
+  const looksLikeCode = /^[A-Z]{2}\.[A-Z0-9_]+(?:\.[A-Z0-9_]+)*$/u.test(title)
+  if (title === '' || looksLikeCode || title === event.eventKey) return '未命名指标'
+  return title
+}

@@ -78,9 +78,12 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
     ...candidate.items.map((item) => renderCalendarBroadcastEventLine({
       scheduledAt: candidate.scheduledAt,
       title: item.title,
+      ...(item.category === undefined ? {} : { category: item.category }),
       ...(item.official === undefined ? {} : { official: item.official }),
       language,
-      timeZone: input.timeZone
+      timeZone: input.timeZone,
+      /** 时刻与「还有多久」只在首行写一次（用户 2026-12-04）。 */
+      omitInstant: true
     }))
   ].join('\n')
 
@@ -101,21 +104,44 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
  * 有官网 → `官网 DOL · https://…`（IM 端能识别成链接）；有码待核 → `官网待核`；
  * 没有指标码 → **这一段整段不出现**（不写「没有官网」，那是替来源下结论）。
  */
+/**
+ * **类型词**（用户 2026-12-04：「里面有没有说清楚，哪个是指标？哪个是活动？哪个是事件？」）。
+ *
+ * 三个词与日历页那三档同一份闭集（`economic-indicator` / `central-bank-activity` /
+ * `financial-event`），放在名字之后、官网之前——手动与自动都走同一个拼行函数，位置自然一致。
+ * 事件没有类型时**不写这一节**：不猜一个词出来。
+ */
+export function calendarBroadcastKindWord(
+  category: 'economic-indicator' | 'central-bank-activity' | 'financial-event' | undefined,
+  language: 'zh-CN' | 'en-US'
+): string | undefined {
+  if (category === undefined) return undefined
+  const words = language === 'zh-CN'
+    ? { 'economic-indicator': '经济指标', 'central-bank-activity': '央行活动', 'financial-event': '金融事件' }
+    : { 'economic-indicator': 'Economic indicator', 'central-bank-activity': 'Central bank', 'financial-event': 'Financial event' }
+  return words[category]
+}
+
 export function renderCalendarBroadcastEventLine(input: Readonly<{
   scheduledAt: string
   title: string
+  category?: 'economic-indicator' | 'central-bank-activity' | 'financial-event'
   /** 给了就写「还有多久」；自动播报的时间只写在首行，所以那里不传。 */
   remainingMinutes?: number
   official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
   language: 'zh-CN' | 'en-US'
   timeZone: string
+  /** 整批播报时：这一行不写时刻（首行已经写过一次）。 */
+  omitInstant?: boolean
 }>): string {
   const { language } = input
   const parts = [
-    formatCalendarReminderInstant(input.scheduledAt, language, input.timeZone),
+    ...(input.omitInstant === true ? [] : [formatCalendarReminderInstant(input.scheduledAt, language, input.timeZone)]),
     input.title,
     ...(input.remainingMinutes === undefined ? [] : [formatCalendarBroadcastRemaining(input.remainingMinutes, language)])
   ]
+  const kind = calendarBroadcastKindWord(input.category, language)
+  if (kind !== undefined) parts.push(kind)
   const page = calendarBroadcastOfficialText(input.official, language)
   if (page !== undefined) parts.push(page)
   return parts.join(' · ')

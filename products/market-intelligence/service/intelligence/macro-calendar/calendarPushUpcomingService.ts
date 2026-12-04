@@ -30,6 +30,11 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   timeZone: () => string
   now: () => string
+  /** 提交成功 → 写一行播报记录（殿上那一行只代表真发出去了）。 */
+  recordBroadcast?: (row: Readonly<{
+    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
+    countryCode?: string; itemCount: number; summary: string; submittedAt: string
+  }>) => void
 }>): () => Promise<CalendarPushUpcomingResult> {
   return async () => {
     const read = deps.readEvents()
@@ -46,14 +51,8 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
         vars: { eventKey: 'manual', scheduledAt: deps.now().slice(0, 16), offsetMinutes: 'manual' }
       },
       rendered: built.rendered,
-      actions: built.officialUrl === undefined
-        ? []
-        : [{
-          id: 'open-official',
-          labelKey: 'notification.action.open-original',
-          kind: 'open-external',
-          url: built.officialUrl
-        }],
+      // 用户 2026-12-04：播报不再挂官网页（不出现链接动作，正文也没有 URL）。
+      actions: [],
       narrowedDisruptionLevels: ['channel'],
       occurredAt: deps.now()
     }
@@ -64,6 +63,19 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
     const channels = (receipt?.delivery?.channels ?? [])
       .map((channel) => channel.channelName)
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '')
+    const first = built.releases[0]
+    if (first !== undefined) {
+      deps.recordBroadcast?.({
+        id: `manual:${built.dedupeKey}`,
+        trigger: 'manual',
+        slot: 'manual',
+        scheduledAt: first.scheduledAt,
+        ...(first.countryCode === undefined ? {} : { countryCode: first.countryCode }),
+        itemCount: first.titles.length,
+        summary: `${built.items.length} 条 · 手动触发`,
+        submittedAt: deps.now()
+      })
+    }
     return { state: 'sent', channels, items: built.items.length, overflow: built.overflow }
   }
 }
