@@ -45,8 +45,6 @@ export type BypassEmbedConfig = {
    * 我们把这一项指到旁路私有根下：**既不写用户的 Documents，也绝不可能指向用户的代码仓库**。
    */
   workspaceDirectory: string
-  /** 覆盖层文件（`--patch` 读它）。写在我们自己的根里，内容不含任何凭据。 */
-  patchFile: string
 }
 
 const DEV_DSH_APP = '/Applications/DeepSeek Harness.app'
@@ -64,8 +62,7 @@ export function resolveBypassEmbedConfig(input: {
     launch: resolveLaunch(input, env),
     root,
     startTimeoutMs: 30_000,
-    workspaceDirectory: join(root, 'workspace'),
-    patchFile: join(root, 'profile-patch.yml')
+    workspaceDirectory: join(root, 'workspace')
   }
 }
 

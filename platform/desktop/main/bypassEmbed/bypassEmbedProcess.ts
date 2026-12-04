@@ -2,6 +2,7 @@ import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
   assertIsolatedHome,
@@ -61,6 +62,8 @@ export function createBypassEmbedProcess(input: {
    * 这条顺序是刻意的：先拿不到凭据就不启动，才可能做到「永远不弹出它的登录页」。
    */
   resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>
+  /** 改名失败时的唯一出口：调用方留一条具名日志（页面不为一个名字打扰用户）。 */
+  onWorkspaceTitleFailure?: (reason: string) => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -124,28 +127,6 @@ export function createBypassEmbedProcess(input: {
     writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: actual.command }), 'utf8')
   }
 
-  /**
-   * 把「默认工作区放在哪」写成它支持的 `--patch` 覆盖层。
-   *
-   * 为什么用 patch 而不是改它的配置文件：patch 是它公开的叠加层（`cordis.patch.yml` 同一套格式），
-   * 我们只覆盖 `workspace-controller` 这一个插件的 `documentsDirectory`，不动它的别的配置。
-   * 插件 id 与字段名取自它自己的 `dsh-web-app/cordis.patch.yml` 与 `Config` 模式：
-   * `- id: workspace-controller` / `config: { documentsDirectory }`。
-   */
-  const writePatch = (): string => {
-    mkdirSync(config.root, { recursive: true })
-    mkdirSync(config.workspaceDirectory, { recursive: true })
-    const body = [
-      '# 由观潮生成：把它的默认工作区放到旁路私有目录下（不要手工编辑）。',
-      '- id: workspace-controller',
-      '  config:',
-      `    documentsDirectory: ${JSON.stringify(config.workspaceDirectory)}`,
-      ''
-    ].join('\n')
-    writeFileSync(config.patchFile, body, 'utf8')
-    return config.patchFile
-  }
-
   const killChild = (): void => {
     const current = child
     child = null
@@ -200,11 +181,21 @@ export function createBypassEmbedProcess(input: {
       return fail(`home-unwritable: ${error instanceof Error ? error.message : String(error)}`)
     }
 
-    let patchFile: string
-    try {
-      patchFile = writePatch()
-    } catch (error) {
-      return fail(`patch-unwritable: ${error instanceof Error ? error.message : String(error)}`)
+    // 两件「预置它的数据」，都必须在它没起来之前做（避免和它的写入抢）：
+    //  1) 默认工作区目录 → 它自己的 profile 覆盖层；
+    //  2) 默认工作区标题 → 直接改它的 JSON 存档（幂等，已是 Tide 就不写）。
+    mkdirSync(config.workspaceDirectory, { recursive: true })
+    const profileResult = ensureProfileWorkspaceDirectory({
+      dshHome: join(config.root, 'dsh-home'),
+      documentsDirectory: config.workspaceDirectory
+    })
+    if (typeof profileResult === 'string' && profileResult.startsWith('failed:')) {
+      return fail(`profile-patch-unwritable: ${profileResult.slice('failed:'.length).trim()}`)
+    }
+    const titleResult = ensureDefaultWorkspaceTitle({ dshHome: join(config.root, 'dsh-home') })
+    if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
+      // 说明里的接口：失败不许静默——日志留具名原因（页面不为一个名字打扰用户）。
+      input.onWorkspaceTitleFailure?.(titleResult)
     }
 
     setState({ status: 'starting' })
@@ -228,7 +219,7 @@ export function createBypassEmbedProcess(input: {
       try {
         spawned = deps.spawn(
           config.launch.command,
-          [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS, '--patch', patchFile],
+          [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS],
           {
             env,
             cwd: config.root,

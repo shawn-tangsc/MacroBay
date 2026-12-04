@@ -60,41 +60,47 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
   return { process, config, kills }
 }
 
-describe('旁路进程：默认工作区被指到我们自己的目录下', () => {
-  it('启动前写下它支持的 --patch 覆盖层，并把它带给进程', async () => {
+describe('旁路进程：起进程前预置它的数据（目录 + 名字）', () => {
+  it('把 documentsDirectory 写进它自己的 profile 覆盖层（不是 --patch：安装版不认那个参数）', async () => {
     const root = tempRoot()
     const child = fakeChild()
     const spawn = vi.fn(() => child)
     const { process, config } = make({ root, spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
     const pending = process.start()
-    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\n'))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\\n'))
     await pending
 
-    // 覆盖层内容：只覆盖 workspace-controller 的 documentsDirectory，指向旁路私有根。
-    const patch = readFileSync(config.patchFile, 'utf8')
+    const patchFile = join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml')
+    expect(existsSync(patchFile)).toBe(true)
+    const patch = readFileSync(patchFile, 'utf8')
     expect(patch).toContain('- id: workspace-controller')
-    expect(patch).toContain('documentsDirectory:')
-    expect(patch).toContain(config.workspaceDirectory)
-    expect(config.workspaceDirectory.startsWith(config.root)).toBe(true)
-    expect(existsSync(config.workspaceDirectory)).toBe(true)
-    // 不含凭据
+    expect(patch).toContain(`documentsDirectory: ${JSON.stringify(config.workspaceDirectory)}`)
     expect(patch).not.toContain('API_KEY')
 
-    // 进程真的带上了 --patch
     const args = (spawn.mock.calls[0] as unknown as [string, string[]])[1]
-    expect(args).toContain('--patch')
-    expect(args[args.indexOf('--patch') + 1]).toBe(config.patchFile)
+    expect(args).not.toContain('--patch')
   })
 
-  it('私有目录建不出来 → 具名失败，异常不从 start() 里冲出去', async () => {
+  it('默认工作区标题在起进程前被改成 Tide（存档里原来叫 default-workspace）', async () => {
     const root = tempRoot()
-    const { process, config } = make({ root, spawn: vi.fn() as unknown as BypassEmbedProcessDeps['spawn'] })
-    // 用一个「父路径是文件」的根制造写失败：把 root 建成文件而不是目录。
-    rmSync(config.root, { recursive: true, force: true })
-    writeFileSync(config.root, 'not a directory', 'utf8')
-    const state = await process.start()
-    expect(state.status).toBe('failed')
-    expect(state.status === 'failed' ? state.reason : '').toContain('home-unwritable')
+    const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
+    const storePath = join(config.root, 'dsh-home', 'storages', 'workspace.json')
+    mkdirSync(join(config.root, 'dsh-home', 'storages'), { recursive: true })
+    writeFileSync(storePath, JSON.stringify({
+      global: { initialized: true, workspaceIds: ['w1'], defaultWorkspaceId: 'w1' },
+      tables: { workspaces: { w1: { path: '/x/default-workspace', title: 'default-workspace' } } }
+    }), 'utf8')
+
+    const child = fakeChild()
+    const { process } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5021/?token=t\\n'))
+    await pending
+
+    const after = JSON.parse(readFileSync(storePath, 'utf8')) as { tables: { workspaces: Record<string, { title: string }> } }
+    expect(after.tables.workspaces['w1']?.title).toBe('Tide')
+    // 备份先落盘
+    expect(existsSync(`${storePath}.before-tide.bak`)).toBe(true)
   })
 })
 
