@@ -1,4 +1,4 @@
-import { ProductIpcRegistryError, type ProductIpcRegistry } from '../ipc/productIpcRegistry'
+import { PRODUCT_IPC_UNAVAILABLE_CODE as REGISTRY_UNAVAILABLE_CODE, ProductIpcRegistryError, type ProductIpcRegistry } from '../ipc/productIpcRegistry'
 
 /**
  * Renderer 最后一段时间仍会打 product IPC：退出/重启已经开始，产品服务与它们的 SQLite 连接
@@ -10,7 +10,8 @@ import { ProductIpcRegistryError, type ProductIpcRegistry } from '../ipc/product
  * - resolve（而不是 reject）是必须的：`ipcMain.handle` 的 rejection 就会产生上面那条日志。
  * - 产品业务错误（参数非法、模型未配置、handler 的未知异常等）原样抛出，语义与日志行为不变。
  */
-export const PRODUCT_IPC_UNAVAILABLE_CODE = 'platform-unavailable' as const
+/** 定义在纯平台契约里（renderer 也要认）；这里 re-export，既有引用不变。 */
+export const PRODUCT_IPC_UNAVAILABLE_CODE = REGISTRY_UNAVAILABLE_CODE
 
 export type ProductIpcUnavailableResult = Readonly<{
   ok: false

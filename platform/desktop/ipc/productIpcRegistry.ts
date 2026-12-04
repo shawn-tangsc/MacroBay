@@ -19,6 +19,15 @@ export type ProductIpcRegistrar = (productId: string, method: string, handler: P
 
 export type ProductIpcMethod = Readonly<{ productId: string; method: string }>
 
+/**
+ * 「平台运行时不可用」的具名码。
+ *
+ * 住在这里而不是 `main/productIpcInvoker.ts`：主进程 resolve 的结构化结果、渲染层的客户端、
+ * 以及两边的用例都要认同一个字符串，而 renderer 不许 import main 的 handler 实现。
+ * 一处定义，main 侧 re-export 保持既有引用不变。
+ */
+export const PRODUCT_IPC_UNAVAILABLE_CODE = 'platform-unavailable' as const
+
 export type ProductIpcRegistryErrorCode =
   | 'product-runtime-booting'
   | 'product-runtime-unavailable'

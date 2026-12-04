@@ -73,6 +73,28 @@ describe('useCryptoActivation', () => {
     expect(page.status()).toBe('unavailable')
   })
 
+  /**
+   * 平台 IPC 在「运行时不可用」时**resolve** 一个 `{ ok: false, error: { code } }`（见
+   * `platform/desktop/main/productIpcInvoker.ts`）：它是真值、却没有 `groups`。
+   * 旧判据只问真值，于是把它当成合法视图交给投影，`for (const group of view.groups)` 当场抛，
+   * 整页白屏。这些形状一律是「读不到」，不是「没配置」。
+   */
+  it.each([
+    ['platform-unavailable 信封', { ok: false, error: { code: 'platform-unavailable' } }],
+    ['空对象', {}],
+    ['groups 为 null', { groups: null }],
+    ['groups 不是数组', { groups: 'nope' }],
+    ['state 式错误', { state: 'unavailable' }],
+    ['null', null]
+  ])('treats %s as a failed read, never as an empty setup', async (_label, shape) => {
+    mockGetAgentView.mockResolvedValue(shape)
+    const page = await renderHook()
+    await flush()
+    expect(page.status()).toBe('unavailable')
+    // 读不到不许说成「还没配置来源」：那会把读者送去配一个已经配好的地方（0/0）。
+    expect(page.counts()).toEqual({ enabled: undefined, total: undefined })
+  })
+
   it('reports an answered empty view as ready, so the card can say "not configured"', async () => {
     mockGetAgentView.mockResolvedValue({ groups: [] })
     const page = await renderHook()

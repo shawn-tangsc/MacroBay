@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
+import { ErrorBoundary } from '@platform/ui/components/error-boundary'
+
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
 
 import { productText } from '../../shared/i18n/productText'
@@ -55,7 +57,14 @@ const dashboardFeedStatusClient = createDashboardFeedStatusClient()
 export default function IntelligencePage(): React.ReactElement {
   return (
     <SampleModeProvider>
-      <IntelligencePageBody />
+      {/*
+        * 一个 hook 抛错不许把整页变白（2026-12-04 真机：`view.groups is not iterable` 让整棵 Body 卸载，
+        * 读者只剩一个加载圈，什么都做不了）。这一层兜住 Body 自身；下面每一块再各自兜一层，
+        * 让「一块坏」只换那一块。
+        */}
+      <ErrorBoundary scope="intelligence-page">
+        <IntelligencePageBody />
+      </ErrorBoundary>
     </SampleModeProvider>
   )
 }
@@ -203,6 +212,7 @@ function IntelligencePageBody(): React.ReactElement {
         />
       ) : null}
       {activeView === 'briefing' ? (
+        <ErrorBoundary scope="intelligence-briefing">
         <DailyBriefingPage
           locale={language}
           text={text.dashboard.dailyBriefing}
@@ -212,7 +222,9 @@ function IntelligencePageBody(): React.ReactElement {
           onConfigureWebSearch={openWebSearchSettings}
           onOpenSettings={() => openConfigDrawer('briefing')}
         />
+        </ErrorBoundary>
       ) : activeView === 'dashboard' ? (
+        <ErrorBoundary scope="intelligence-dashboard">
         <MarketAnalysisDashboardLayout
           key={sample.sessionKey}
           onOpenAnalysisSettings={() => openConfigDrawer({ menu: 'analysis' })}
@@ -277,7 +289,9 @@ function IntelligencePageBody(): React.ReactElement {
           text={text.dashboard}
         />
         </MarketAnalysisDashboardLayout>
+        </ErrorBoundary>
       ) : (
+        <ErrorBoundary scope="intelligence-portal">
         <AgentPortal
           activation={activation}
           agents={marketIntelligenceAgents}
@@ -289,6 +303,7 @@ function IntelligencePageBody(): React.ReactElement {
           sourceCounts={sourceCounts}
           text={text}
         />
+        </ErrorBoundary>
       )}
     </div>
   )

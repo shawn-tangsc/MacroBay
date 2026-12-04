@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { intelligenceSourcesClient } from '../../shared/ipc/intelligenceSourcesClient'
 import { subscribeSettingsRevision } from '../../shared/events/settingsRevision'
 import { countAgentGroups, type AgentView } from '../../../service/intelligence/application/sourceProjection'
-import { projectActivation, type ActivationState } from './agentActivationPolicy'
+import { isAgentViewShaped, projectActivation, type ActivationState } from './agentActivationPolicy'
 
 export type CryptoActivation = Readonly<{
   activation: ActivationState
@@ -40,8 +40,9 @@ export function useCryptoActivation(): CryptoActivation {
       const view = await intelligenceSourcesClient.getAgentView('crypto')
       if (!alive.current) return
       // No view for a known agent is a failed read, not an empty setup: the difference is the
-      // whole point of this state.
-      setRead(view ? { status: 'ready', view } : { status: 'unavailable' })
+      // whole point of this state. 形状也要判：平台在运行时不可用时 resolve 的是
+      // `{ ok: false, error: { code } }`——真值，但没有 `groups`，当真值用会整页白屏。
+      setRead(isAgentViewShaped(view) ? { status: 'ready', view } : { status: 'unavailable' })
     } catch {
       if (alive.current) setRead({ status: 'unavailable' })
     }
