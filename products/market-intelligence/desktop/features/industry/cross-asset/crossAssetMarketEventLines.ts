@@ -102,7 +102,8 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
       sources.push({
         eventKey: event.eventKey, titleKey: optionsExpiryEventNameKey, title: event.title,
         countryCode: event.countryCode, importance: 'unrated', eventType: 'financial-event',
-        lifecycleState: providerLifecycleState(event), atMs, source: 'market', kind: 'expiry'
+        lifecycleState: providerLifecycleState(event), atMs, source: 'market', kind: 'expiry',
+        ...(event.eventNameKey === undefined ? {} : { eventNameKey: event.eventNameKey })
       })
       continue
     }
@@ -119,7 +120,9 @@ export function crossAssetMarketEventSources(values: readonly unknown[], officia
     sources.push({
       eventKey: event.eventKey, titleKey: releaseKey ?? event.eventKey, title: event.title, countryCode: event.countryCode,
       importance: 'high', eventType: 'economic-indicator', lifecycleState: providerLifecycleState(event),
-      atMs, source: 'market'
+      atMs, source: 'market',
+      // 指标码透传（不改语义）：名字带认发布族只认码，不认措辞。
+      ...(event.eventNameKey === undefined ? {} : { eventNameKey: event.eventNameKey })
     })
   }
   return Object.freeze(sources)

@@ -16,7 +16,7 @@ import { eventLabelBandHeight, EVENT_LABEL_ROW_PX, type EventLabelPlacement } fr
 export function CrossAssetEventLabelBand({ drawnEvents, placements, text, formatTime, onSelectEvent, bandRef }: Readonly<{
   drawnEvents: readonly Readonly<{ line: CrossAssetEventLine }>[]
   placements: readonly EventLabelPlacement[]
-  text: Readonly<{ eventLine: string; eventLineIdentityUnconfirmed: string }>
+  text: Readonly<{ eventLine: string; eventLineIdentityUnconfirmed: string; eventLineSeparator: string }>
   /** 完整时刻（带秒）：读屏名要说清是哪一条。 */
   formatTime: (instant: string, precision: 'second') => string
   onSelectEvent?: (line: CrossAssetEventLine) => void
@@ -27,8 +27,15 @@ export function CrossAssetEventLabelBand({ drawnEvents, placements, text, format
     style={{ height: `${eventLabelBandHeight(placements)}px` }}>
     {drawnEvents.map(({ line }, index) => {
       const placement = placements[index]
+      /**
+       * 读屏名：合并成一个族名以后，那一分钟里的几条测度在带上没有入口了，所以这里要把**全部测度名**
+       * 念出来（列名字、不列数字）。分隔符用文案给的那一个，英文界面不会出现顿号。
+       */
+      const members = line.memberTitles.length > 1 && line.memberTitles.join(text.eventLineSeparator) !== line.label
+        ? ` · ${line.memberTitles.join(text.eventLineSeparator)}`
+        : ''
       return <button
-        aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
+        aria-label={`${text.eventLine} ${formatTime(new Date(line.atMs).toISOString(), 'second')}：${line.label}${members}${line.identityUnconfirmed ? ` · ${text.eventLineIdentityUnconfirmed}` : ''}`}
         className="mi-cross-asset__event-label"
         data-event-line={line.atMs}
         data-event-label={line.label}

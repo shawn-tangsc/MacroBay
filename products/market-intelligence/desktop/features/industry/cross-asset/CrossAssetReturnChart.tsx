@@ -109,6 +109,10 @@ type Text = {
   lineNoComparableData: string
   /** What a line's tooltip and its accessible name read: the time, then what happened. */
   eventLine: string; eventsCollapsed: string
+  /** 同一条线上多个名字之间的分隔符（由文案给：写死顿号会让英文界面出现「A、B」）。 */
+  eventLineSeparator: string
+  /** 发布族 id → 族名：同一分钟同族多测度只出一个名字。 */
+  eventFamily: Record<string, string>
   /** 相对强弱换人：图例末尾那一项、图下那句、以及「A 超过 B」的句式。 */
   crossingLegend: string; crossingLatest: string; crossingName: string
   /** 同一分钟里官方与 provider 都在、却没能确认是同一条发布时，线上要说明这件事（设计 145 §8 B）。 */

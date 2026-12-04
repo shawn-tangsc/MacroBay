@@ -135,7 +135,13 @@ export function CrossAssetObservationPanel({ client, macroSnapshot, macroState, 
     ...text.eventTitles,
     [optionsExpiryEventNameKey]: text.optionsExpiryLine
   }), [text.eventTitles, text.optionsExpiryLine])
-  const eventLines = useCrossAssetEventLines({ calendar, readCalendarMonth, eventTitles, windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf })
+  const eventLines = useCrossAssetEventLines({
+    calendar, readCalendarMonth, eventTitles,
+    // 发布族名与分隔符都来自文案表：同一分钟同族多测度只出一个名字，英文界面用英文分隔符。
+    familyNames: text.eventFamily,
+    labelSeparator: text.eventLineSeparator,
+    windowStart: snapshot?.windowStart, windowEnd: snapshot?.analysisEnd, asOf: snapshot?.asOf
+  })
   /**
    * The same event read from two months would be one line either way; the first event names the line's
    * month, because a minute cannot belong to two. With no page listening the callback is absent and

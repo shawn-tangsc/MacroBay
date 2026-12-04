@@ -18,7 +18,7 @@ const event = (overrides: Partial<CrossAssetEventLineEvent> = {}): CrossAssetEve
 })
 const line = (overrides: Partial<CrossAssetEventLine> = {}): CrossAssetEventLine => ({
   atMs: Date.parse('2026-10-13T12:30:00.000Z'), events: [event()], published: true,
-  label: '消费者物价指数（CPI）', sources: 1,
+  label: '消费者物价指数（CPI）', memberTitles: ['消费者物价指数（CPI）'], sources: 1,
   // 「这一分钟没能把市场发布与官方那条对上」是读者可见的痕迹，行上必填（默认为没有这种痕迹）。
   identityUnconfirmed: false, ...overrides
 })

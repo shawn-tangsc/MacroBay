@@ -77,7 +77,8 @@ describe('the chart event lines', () => {
     expect(result.lines[0]!.sources).toBe(2)
   })
 
-  it('gathers a minute into one line with a count, and never merges the minute beside it', () => {
+  it('gathers a minute into one line with the names, never a count, and never merges the minute beside it', () => {
+    // 名字带不再带条数（用户 2026-12-04：「都合并了」）：两个测度就写两个名字，不加「（2）」。
     const result = lines([
       event({ eventKey: 'a', atMs: at(10) }),
       event({ eventKey: 'b', atMs: at(10) + 30_000, title: '生产者物价指数' }),
@@ -85,9 +86,10 @@ describe('the chart event lines', () => {
     ])
     expect(result.lines).toHaveLength(2)
     expect(result.lines[0]!.events.map(item => item.eventKey)).toEqual(['a', 'b'])
-    expect(result.lines[0]!.label).toContain('消费者物价指数')
-    expect(result.lines[0]!.label).toContain('生产者物价指数')
-    expect(result.lines[0]!.label).toContain('2')
+    expect(result.lines[0]!.label).toBe('消费者物价指数、生产者物价指数')
+    expect(result.lines[0]!.label).not.toMatch(/[（(]\d+[)）]/u)
+    // 两个名字都要能读屏念出来。
+    expect(result.lines[0]!.memberTitles).toEqual(['消费者物价指数', '生产者物价指数'])
     expect(result.lines[1]!.events.map(item => item.eventKey)).toEqual(['c'])
   })
 
@@ -163,7 +165,9 @@ describe('one registered release, one line', () => {
     ])
     expect(result.lines).toHaveLength(1)
     expect(result.lines[0]!.events.map(item => item.eventKey)).toEqual(['US.CPI.RELEASE.2026-M09', 'US.NONFARM_PAYROLLS.RELEASE.2026-M09'])
-    expect(result.lines[0]!.label).toContain('（2）')
+    // 两条不同的发布不合并身份，名字仍各写各的；但不再带条数。
+    expect(result.lines[0]!.label).toBe('消费者物价指数（CPI）、非农就业人数')
+    expect(result.lines[0]!.label).not.toMatch(/[（(]\d+[)）]/u)
   })
 
   it('keeps both names and leaves a trace when a provider release could not be identified', () => {

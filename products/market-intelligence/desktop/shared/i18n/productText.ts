@@ -603,6 +603,21 @@ mi: miText['zh-CN'],
               // 官方与 provider 同分钟、未能确认是同一条发布时的线上说明（设计 145 §8 B 的留痕）。
               eventLineIdentityUnconfirmed: '同一分钟里官方日历也有一条发布，没能确认是同一条，两边的名字都保留',
               eventsCollapsed: '已折叠 {count} 条事件',
+              /* 同一条线上多个名字的分隔符：写死顿号会让英文界面出现「A、B」（2026-12-04 报备的现状缺陷）。 */
+              eventLineSeparator: '、',
+              /**
+               * 发布族名（用户 2026-12-04：同一分钟、同一次发布的多个测度只显示一个名字，像一级指标合并成
+               * 「非农」「CPI」）。族名只活在名字带的 label 里，发布身份不动。键 = `…eventFamily.<发布组id>`，
+               * 只登记今天真会出现 ≥2 条同分钟的族（单测度族不改名，免得读者以为换了指标）。
+               */
+              eventFamily: {
+                'us-employment-situation': '就业形势',
+                'us-cpi': 'CPI',
+                'us-pce': 'PCE',
+                'us-gdp': 'GDP',
+                'us-durable-goods': '耐用品订单',
+                'us-fomc-decision': '美联储议息'
+              },
               /* 相对强弱换人（A 档：只标图 + 通知）：图例末尾那一项、图下那句、ⓘ 里的列表用的是同一份记录。 */
               crossingLegend: '相对强弱换人',
               crossingLatest: '最近一次：{crossing}',
@@ -2648,6 +2663,15 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               eventLine: 'Event',
               eventLineIdentityUnconfirmed: 'An official calendar release falls in the same minute; not confirmed to be the same event, so both names are kept',
               eventsCollapsed: '{count} events folded',
+              eventLineSeparator: ', ',
+              eventFamily: {
+                'us-employment-situation': 'Employment situation',
+                'us-cpi': 'CPI',
+                'us-pce': 'PCE',
+                'us-gdp': 'GDP',
+                'us-durable-goods': 'Durable goods',
+                'us-fomc-decision': 'FOMC'
+              },
               crossingLegend: 'Relative-strength leader change',
               crossingLatest: 'Latest: {crossing}',
               crossingName: '{current} over {previous} · {clock}',
