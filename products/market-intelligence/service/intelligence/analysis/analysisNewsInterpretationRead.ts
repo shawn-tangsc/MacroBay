@@ -14,13 +14,19 @@ import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
  * （`prepareMarketAnalysisSnapshot`），不许另写一份组装逻辑。
  */
 /** 建一次证据指纹最多等多久；超时按「这次建不出」返回，不把界面拖住。 */
-const FINGERPRINT_TIMEOUT_MS = 4_000
+const FINGERPRINT_TIMEOUT_MS = 1_000
+/** 指纹缓存：右键菜单、详情、请求三条路都会问同一条新闻，一分钟内不重复建证据。 */
+const FINGERPRINT_CACHE_MS = 60_000
 
 export function createNewsInterpretationReader(
   deps: PreparationDependencies & Readonly<{ now: () => string }>
 ): (itemId: string) => Promise<NewsInterpretationReadResult> {
   /** 此刻会冻结成的那份证据的指纹；建不出（没有判定、或建不出证据引用）就是 null。 */
+  const fingerprintCache = new Map<string, { value: string | null; at: number }>()
   async function currentFingerprint(itemId: string): Promise<string | null> {
+    const cached = fingerprintCache.get(itemId)
+    const nowMs = Date.parse(deps.now())
+    if (cached !== undefined && Number.isFinite(nowMs) && nowMs - cached.at < FINGERPRINT_CACHE_MS) return cached.value
     // 与写端点同一个取法：条目只认持久化读口，内存 Map 不是判据（否则「库里有、内存里没有」
     // 的新闻在这一步就算不出指纹，读者拿到的是「证据建不出来」）。
     const lookup = deps.readItem
@@ -50,6 +56,7 @@ export function createNewsInterpretationReader(
         return null
       }
       if ('state' in prepared) {
+        fingerprintCache.set(itemId, { value: null, at: Date.parse(deps.now()) })
         // 建不出证据就必须说清是哪一步（2026-12-03 用户截图「这条新闻的引用建不出来」）：
         // 返回 null 只有「做不了」，日志里要留得住原因，否则只能靠猜。
         console.warn(JSON.stringify({
@@ -57,6 +64,7 @@ export function createNewsInterpretationReader(
         }))
         return null
       }
+      fingerprintCache.set(itemId, { value: prepared.evidenceFingerprint, at: Date.parse(deps.now()) })
       return prepared.evidenceFingerprint
     } catch (error) {
       console.warn(JSON.stringify({
