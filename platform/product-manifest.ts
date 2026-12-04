@@ -127,6 +127,13 @@ export interface ProductAgentRegistration {
   id: string
   title: string
   description?: string
+  /**
+   * 这个产品把哪个 agent 当作**默认**（例如频道消息默认交给它作答）。
+   *
+   * 一个产品的清单里**最多一个**为真——两个就是两份默认，读的人只能猜；`resolveDefaultAgentId`
+   * 与装配期校验都会因此判不出（返回 `undefined`，不是挑第一个）。
+   */
+  isDefault?: boolean
   seedModule?: string
   /** Explicit opt-in: preview/demo seed modules must never run during desktop startup. */
   seedOnStartup?: boolean
@@ -309,6 +316,17 @@ export interface ProductSummary {
   skillCount: number
   agentCount: number
   workflowCount: number
+}
+
+/**
+ * 全仓的默认 agent：清单里**恰好一个** `isDefault` 时才返回它。
+ *
+ * 为什么只认「恰好一个」：没有就是没有（调用方必须自己决定怎么报错），两个就是配置写错了——
+ * 这两种都不许悄悄挑一个，否则「默认」在哪就取决于遍历顺序。
+ */
+export function resolveDefaultAgentId(manifests: readonly ProductManifest[]): string | undefined {
+  const marked = manifests.flatMap((manifest) => manifest.agents.filter((agent) => agent.isDefault === true).map((agent) => agent.id))
+  return marked.length === 1 ? marked[0] : undefined
 }
 
 export function summarizeProductManifests(manifests: readonly ProductManifest[]): ProductSummary[] {

@@ -85,7 +85,7 @@ import {
 import { createProviderStore } from '../../ai/providers/providerStore'
 import { createProviderSqliteStorage } from '../../ai/providers/storage/providerSqliteStorage'
 import { createElectronSecretVault } from '../../secrets'
-import { summarizeProductManifests, type ProductManifest } from '../../product-manifest'
+import { resolveDefaultAgentId, summarizeProductManifests, type ProductManifest } from '../../product-manifest'
 import {
   createPlatformAgentSeed,
   localizeBuiltinSeedCopy,
@@ -719,7 +719,7 @@ function registerIpcHandlers(
   })
   // 渠道管理 / 入站两个服务共 25 个 handler 搬到 ipc/channelIpc.ts；
   // 退出链（dispose 五步、维护定时器、adapter dispose、fenceAllForQuit）仍留在本文件。
-  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend })
+  registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })
 
   // 模型服务 19 个 handler（含检测事件推送）在 ipc/modelIpc.ts；端口与其状态读法在 composition/model.ts。
   composeModelIpc(ipcMain, {

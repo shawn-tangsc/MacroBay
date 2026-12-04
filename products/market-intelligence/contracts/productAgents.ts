@@ -14,6 +14,9 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     id: 'crypto-market-analyst',
     title: '数字货币市场解读员',
     description: '基于可追溯市场证据生成条件式分析。',
+    // 频道的默认助手（用户 2026-12-04 定）：频道设置里不再可选，消息交给它作答。
+    // 这里是**唯一**来源；设置页与服务端都经 `resolveDefaultAgentId` 读它，不各抄一份。
+    isDefault: true,
     seedModule: './agents/agents/cryptoMarketAnalyst',
     seedOnStartup: true,
     skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],

@@ -20,6 +20,11 @@ import { IpcChannels } from '../../ipc/channels'
 export type ChannelIpcPorts = Readonly<{
   channelManagementService: ChannelManagementService
   channelInboundService: ChannelInboundService
+  /**
+   * 新建频道不传 agentId 时用它（清单里那个唯一的 `isDefault`）。
+   * **默认值只此一份**：设置页不再让人选，也不自己抄一个 id —— 它只发「新建」，是谁由这里定。
+   */
+  defaultAgentId?: string
   /** 助手聊天里的图消息：一个只读投影 + 一条发送动作（主进程侧装配见 channelImageSend.ts）。 */
   channelImages?: {
     /** 投影：`null` = 没有可发图的通道；否则每条 `runtime-ready` 通道一行，带 `supportsImage`。 */
@@ -48,7 +53,18 @@ export function registerChannelIpc(
   // 位置参数（整条载荷就是通道 id），不存在字段名对不上的问题。
   ipcMain.handle(IpcChannels.channelsGet, (_event: IpcMainInvokeEvent, id: unknown) => channelManagementService.getWithCredentialPreviews(id))
   // `create` / `update` 的载荷**就是通道 DTO 本身**（`id` 是 DTO 字段），不做改名，见 `channelIdOf` 的说明。
-  ipcMain.handle(IpcChannels.channelsCreate, (_event: IpcMainInvokeEvent, input: unknown) => channelManagementService.create(asChannelInput(input)))
+  ipcMain.handle(IpcChannels.channelsCreate, (_event: IpcMainInvokeEvent, input: unknown) => {
+    // 没传 agentId（设置页已经不再让人选）就用清单里那个默认；一个都没有时**不猜**——
+    // 原样交给服务，由它回 `channel-agent-missing`，读者看到的是「缺什么」而不是「系统随便挑了一个」。
+    // 这里就地补字段（载荷是 IPC 克隆出来的自有对象），是为了让「载荷原样交给服务」这条既有约束保持成立：
+    // create/update 是唯二不做字段改名的口，补完仍走同一个 asChannelInput。
+    if (input !== null && typeof input === 'object' && !Array.isArray(input)) {
+      const payload = input as Record<string, unknown>
+      const hasAgent = typeof payload.agentId === 'string' && payload.agentId.trim().length > 0
+      if (!hasAgent && ports.defaultAgentId !== undefined) payload.agentId = ports.defaultAgentId
+    }
+    return channelManagementService.create(asChannelInput(input))
+  })
   ipcMain.handle(IpcChannels.channelsUpdate, (_event: IpcMainInvokeEvent, input: unknown) => channelManagementService.update(asChannelInput(input)))
   ipcMain.handle(IpcChannels.channelsDisable, (_event: IpcMainInvokeEvent, input: unknown) => channelManagementService.disable(asChannelAction(input)))
   ipcMain.handle(IpcChannels.channelsRequestEnable, (_event: IpcMainInvokeEvent, input: unknown) => channelManagementService.requestEnable(asChannelAction(input)))

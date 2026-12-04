@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
 
-import type { ProductAgentToolRegistration, ProductManifest } from './product-manifest'
+import { resolveDefaultAgentId, type ProductAgentToolRegistration, type ProductManifest } from './product-manifest'
 
 describe('ProductManifest productAgentTools', () => {
   it('supports productAgentTools registrations with schema, timeout, read-only, and temporal-boundary fields', () => {
@@ -92,5 +92,44 @@ describe('platform product boundary', () => {
 
     expect(desktopMain).not.toContain("../../../products")
     expect(desktopMain).not.toContain('@products/')
+  })
+})
+
+describe('resolveDefaultAgentId', () => {
+  const manifest = (agents: ProductManifest['agents']): ProductManifest => ({
+    id: 'demo-product',
+    name: 'Demo',
+    version: '1.0.0',
+    description: '',
+    routes: [],
+    navigation: [],
+    settingsSections: [],
+    serviceRoutes: [],
+    tools: [],
+    skills: [],
+    agents,
+    workflows: [],
+    policies: [],
+    evaluations: [],
+    jobHandlers: []
+  } as unknown as ProductManifest)
+
+  it('returns the single agent marked isDefault', () => {
+    expect(resolveDefaultAgentId([manifest([
+      { id: 'a', title: 'A' },
+      { id: 'b', title: 'B', isDefault: true }
+    ])])).toBe('b')
+  })
+
+  it('returns undefined when nothing is marked, instead of picking the first', () => {
+    // 「没有默认」必须与「有默认」分开：挑第一个会让默认取决于遍历顺序，换一次清单就换人。
+    expect(resolveDefaultAgentId([manifest([{ id: 'a', title: 'A' }])])).toBeUndefined()
+  })
+
+  it('returns undefined when two are marked — that is a misconfiguration, not a tie to break', () => {
+    expect(resolveDefaultAgentId([manifest([
+      { id: 'a', title: 'A', isDefault: true },
+      { id: 'b', title: 'B', isDefault: true }
+    ])])).toBeUndefined()
   })
 })

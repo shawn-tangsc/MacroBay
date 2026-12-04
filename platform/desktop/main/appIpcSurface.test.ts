@@ -180,7 +180,8 @@ describe('desktop main IPC surface', () => {
     // 服务本身在 repositories 片里构造；app.ts 只剩实例名（channelManagementService）。
     expect(repositoriesSource).toContain('ChannelManagementService')
     // 25 个渠道 handler 已搬到 ipc/channelIpc.ts：断言看模块，退出链接线仍看 app.ts。
-    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend })')
+    // 第三个参数是「新建频道的默认助手」：它来自清单（`resolveDefaultAgentId`），不是一个写死的 id。
+    expect(appSource).toContain('registerChannelIpc(ipcMain, { channelManagementService, channelInboundService, channelImages: channelImageSend, defaultAgentId: resolveDefaultAgentId(productManifests) })')
     expect(channelIpcSource).toContain('IpcChannels.channelsCatalog')
     expect(channelIpcSource).toContain('IpcChannels.channelsCredentialSubmit')
     expect(channelIpcSource).toContain('IpcChannels.channelsPolicyCreate')
