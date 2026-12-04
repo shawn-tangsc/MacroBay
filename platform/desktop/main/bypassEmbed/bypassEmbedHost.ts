@@ -2,6 +2,7 @@ import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
 import { BYPASS_EMBED_BRAND_CSS } from './bypassEmbedAppearance'
+import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from './bypassEmbedMenu'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
@@ -116,9 +117,10 @@ export function createBypassEmbedHost(input: {
     }
     view = createView()
     view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    // 品牌覆盖：注入它自己的页面。失效表现＝品牌字样回到 deepseek HARNESS（见 bypassEmbedAppearance 头注）。
-    // 只 insertCSS、不改 DOM：它重渲染也不会把我们的文字卷走。
+    // 覆盖它的两处界面：品牌（左上角 + 空态）与账号菜单里那两行。失效表现见各自模块头注。
+    // 只 insertCSS、不改 DOM：它重渲染也不会把我们的字卷走。
     // 同一份 CSS 只保留一张表：SPA 内导航会反复触发，重注前先摘掉上一次的。
+    const overrideCss = `${BYPASS_EMBED_BRAND_CSS}\n${BYPASS_EMBED_MENU_CSS}`
     let brandCssKey: string | null = null
     const injectBrand = (): void => {
       const contents = view?.webContents
@@ -126,9 +128,17 @@ export function createBypassEmbedHost(input: {
       const previous = brandCssKey
       brandCssKey = null
       if (previous !== null) void contents.removeInsertedCSS(previous).catch(() => undefined)
-      void contents.insertCSS(BYPASS_EMBED_BRAND_CSS, { cssOrigin: 'user' }).then((key) => { brandCssKey = key }).catch(() => undefined)
+      void contents.insertCSS(overrideCss, { cssOrigin: 'user' }).then((key) => { brandCssKey = key }).catch(() => undefined)
     }
-    view.webContents.on('did-finish-load', injectBrand)
+    // 结构探针：样式命不中大是不报错的，探针把「菜单结构变了」变成一条日志（见 bypassEmbedMenu 头注）。
+    const injectProbe = (): void => {
+      void view?.webContents.executeJavaScript(BYPASS_EMBED_MENU_PROBE_JS).catch(() => undefined)
+    }
+    // 只转发带我们前缀的那条：它自己页面的其它 warning 不进观潮日志。
+    view.webContents.on('console-message', (details) => {
+      if (details.message.startsWith(BYPASS_EMBED_PROBE_PREFIX)) console.warn(details.message)
+    })
+    view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe() })
     view.webContents.on('did-navigate-in-page', injectBrand)
     input.window.contentView.addChildView(view)
     attached = true

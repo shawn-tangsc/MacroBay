@@ -28,12 +28,19 @@ function fakeWindow(width = 1200, height = 800) {
 }
 
 function fakeView() {
+  const handlers = new Map<string, Array<(...args: never[]) => void>>()
   return {
+    handlers,
     webContents: {
       setWindowOpenHandler: vi.fn(),
-      on: vi.fn(),
-      insertCSS: vi.fn(async () => 'css-key'),
+      on: vi.fn((event: string, handler: (...args: never[]) => void) => {
+        const list = handlers.get(event) ?? []
+        list.push(handler)
+        handlers.set(event, list)
+      }),
+      insertCSS: vi.fn(async (_css: string, _options?: { cssOrigin?: string }) => 'css-key'),
       removeInsertedCSS: vi.fn(async () => undefined),
+      executeJavaScript: vi.fn(async (_code: string) => undefined),
       loadURL: vi.fn(async () => undefined),
       close: vi.fn()
     },
@@ -118,5 +125,45 @@ describe('视图随可见性收起与挂回', () => {
     await host.attach({ x: 0, y: 0, width: 100, height: 100 })
     host.detach()
     expect(window.contentView.removeChildView).toHaveBeenCalledTimes(1)
+  })
+})
+
+/**
+ * 覆盖注入的接线判据（2026-12-04 加账号菜单那两行时补）。
+ *
+ * 样式与探针分两条路：CSS 靠 `insertCSS`（命不中不报错），探针靠 `executeJavaScript`（把「结构变了」
+ * 说出来）。两条都只在 `did-finish-load` 时上手，缺一条就等于那块没做，而界面上一句话都不会有。
+ */
+describe('覆盖注入的接线', () => {
+  it('did-finish-load 时同时注入品牌与菜单两份样式，并跑一次结构探针', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const host = createBypassEmbedHost({ window: window as never, process: readyProcess(), createView: () => view as never })
+    await host.attach({ x: 0, y: 0, width: 100, height: 100 })
+
+    for (const handler of view.handlers.get('did-finish-load') ?? []) handler()
+
+    const css = view.webContents.insertCSS.mock.calls.at(-1)?.[0]
+    expect(css).toContain('[class*="brandIdentity"]::before')
+    expect(css).toContain('[class*="signedOutMenu"]')
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
+    expect(String(view.webContents.executeJavaScript.mock.calls[0]?.[0])).toContain('menu-structure-unexpected')
+  })
+
+  it('只转发带我们前缀的页面日志，它自己的 warning 不进观潮日志', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const host = createBypassEmbedHost({ window: window as never, process: readyProcess(), createView: () => view as never })
+    await host.attach({ x: 0, y: 0, width: 100, height: 100 })
+
+    const forward = view.handlers.get('console-message')?.[0]
+    expect(forward).toBeDefined()
+    forward!({ message: '[bypass-embed] menu-structure-unexpected items=4 expected=3' } as never)
+    forward!({ message: 'it’s own warning' } as never)
+
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(String(warn.mock.calls[0]?.[0])).toContain('menu-structure-unexpected')
+    warn.mockRestore()
   })
 })
