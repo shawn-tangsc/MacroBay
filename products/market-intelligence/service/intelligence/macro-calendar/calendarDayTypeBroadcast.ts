@@ -31,12 +31,13 @@ export type CalendarDayTypeSources = Readonly<{
     | Readonly<{ state: 'available'; closed: Readonly<{ name?: string }> | null; earlyClose?: Readonly<{ name?: string }> | null }>
     | Readonly<{ state: 'unavailable'; reason: string }>
   /**
-   * 期权重要到期：只有 `important` 才播（未达当月最大或占比 <10% 不播）；
-   * `uncomputable` 是「分母没读到」，既不是重要也不是不重要 → 不发并记原因。
+   * 期权到期：按**日历当日列表**（用户 12-03 23:4x）——当日列表里有这一天就播，
+   * **不看**「当月最大 / 占持仓 ≥10%」那道门槛；那道门槛只管月格点不点蓝线，两处判据互不借用。
+   * `unavailable` 是这一路没读到（含尚未接线）：不发并记具名原因，不当作「这天没有到期」。
    */
   optionExpiry?:
-    | Readonly<{ state: 'important'; label: CalendarDayTypeLabel }>
-    | Readonly<{ state: 'not-important' }>
+    | Readonly<{ state: 'listed'; label: CalendarDayTypeLabel }>
+    | Readonly<{ state: 'not-listed' }>
     | Readonly<{ state: 'unavailable'; reason: string }>
 }>
 
@@ -72,7 +73,7 @@ export function buildCalendarDayTypeBroadcast(sources: CalendarDayTypeSources): 
     seenFamilies.add(family)
     items.push(item)
   }
-  if (sources.optionExpiry?.state === 'important') items.push({ kind: 'option-expiry', label: sources.optionExpiry.label })
+  if (sources.optionExpiry?.state === 'listed') items.push({ kind: 'option-expiry', label: sources.optionExpiry.label })
   if (sources.closures?.state === 'available') {
     if (sources.closures.closed !== null && sources.closures.closed !== undefined) {
       const name = sources.closures.closed.name

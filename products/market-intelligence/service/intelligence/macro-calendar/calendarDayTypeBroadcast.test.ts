@@ -15,27 +15,27 @@ describe('日期类播报：同一天并成一条', () => {
     const result = buildCalendarDayTypeBroadcast({
       day,
       marketStructure: [item('四巫日'), item('指数季度调整生效')],
-      optionExpiry: { state: 'important', label: { 'zh-CN': '期权重要到期', 'en-US': 'Significant options expiry' } },
+      optionExpiry: { state: 'listed', label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } },
       closures: { state: 'available', closed: null, earlyClose: { name: '圣诞夜' } }
     })
     expect(result.state).toBe('send')
     if (result.state !== 'send') return
     // 一条，不是三条。
-    expect(result.rendered['zh-CN']).toBe('明天：四巫日、指数季度调整生效、期权重要到期、半日市（圣诞夜）')
+    expect(result.rendered['zh-CN']).toBe('明天：四巫日、指数季度调整生效、期权到期、半日市（圣诞夜）')
     expect(result.rendered['zh-CN'].split('、').length).toBeGreaterThan(1)
     expect(result.dedupeKey).toBe(calendarDayTypeDedupeKey(day))
   })
 
   it('明天没有这三类 → none（不是发一条空话）', () => {
     expect(buildCalendarDayTypeBroadcast({
-      day, marketStructure: [], optionExpiry: { state: 'not-important' },
+      day, marketStructure: [], optionExpiry: { state: 'not-listed' },
       closures: { state: 'available', closed: null, earlyClose: null }
     })).toEqual({ state: 'none', day })
   })
 
   it('期权到期没过头道门槛 → 不播（未达当月最大或占比 <10% 由那边判）', () => {
     const result = buildCalendarDayTypeBroadcast({
-      day, marketStructure: [], optionExpiry: { state: 'not-important' },
+      day, marketStructure: [], optionExpiry: { state: 'not-listed' },
       closures: { state: 'available', closed: null, earlyClose: null }
     })
     expect(result.state).toBe('none')

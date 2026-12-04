@@ -289,7 +289,10 @@ export function wireCalendarReadings(input: Readonly<{
   })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
-    queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone() })
+    queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone(),
+    // 日期类播报（市场结构日 / 休市）读既有读口；**期权那一路尚未接线**，见 `readOptionExpiryDayList` 的缺省。
+    database: input.database,
+    isHolidaySourceEnabled: () => dayNotesSourceEnabled })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {

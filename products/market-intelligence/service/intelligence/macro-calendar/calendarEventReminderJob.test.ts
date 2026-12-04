@@ -12,6 +12,8 @@ import {
 } from './calendarEventReminderJob'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
 import { buildCalendarDayTypeBroadcast } from './calendarDayTypeBroadcast'
+import { createDayTypeSourceReader } from './registerCalendarEventReminder'
+import { DatabaseSync } from 'node:sqlite'
 
 const NOW = '2026-11-07T12:00:00.000Z'
 
@@ -206,7 +208,7 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
   const sources = (day: string) => ({
     day,
     marketStructure: [{ kind: 'market-structure' as const, label: { 'zh-CN': '四巫日', 'en-US': 'Quad witching' } }],
-    optionExpiry: { state: 'important' as const, label: { 'zh-CN': '期权重要到期', 'en-US': 'Significant options expiry' } },
+    optionExpiry: { state: 'listed' as const, label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } },
     closures: { state: 'available' as const, closed: null, earlyClose: null }
   })
 
@@ -220,7 +222,7 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
       vars: { eventKey: 'daytype:2026-12-05', scheduledAt: '2026-12-05T00:00:00.000Z', offsetMinutes: 'daytype' }
     })
     expect(request.rendered!['zh-CN']!.title).toContain('明天')
-    expect(request.rendered!['zh-CN']!.body).toContain('明天：四巫日、期权重要到期')
+    expect(request.rendered!['zh-CN']!.body).toContain('明天：四巫日、期权到期')
     expect(request.narrowedDisruptionLevels).toEqual(['channel'])
   })
 
@@ -236,6 +238,58 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     const { job, submit } = harness({
       settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z',
       dayType: (day: string) => ({ day, closures: { state: 'unavailable' as const, reason: 'table-missing' } })
+    })
+    await job.runOnce()
+    expect(submit).not.toHaveBeenCalled()
+  })
+})
+
+describe('日期类播报的端到端接线（Chief 12-04）', () => {
+  /** 真实的 :memory: 库 + 真实的日注表：半日市走事实表，不是规则现算。 */
+  function databaseWithEarlyClose(day: string) {
+    const db = new DatabaseSync(':memory:')
+    db.exec(`create table if not exists mi_calendar_day_notes (day text not null, scope_kind text not null,
+      scope_code text not null, note_kind text not null, holiday_key text, holiday_name text, day_type text,
+      status text, close_local text, open_local text, source_provider_id text not null, observed_at text not null,
+      primary key (day, scope_kind, scope_code, note_kind))`)
+    db.exec(`create table if not exists mi_calendar_day_note_fetch (year integer not null, scope_kind text not null,
+      scope_code text not null, state text not null, failure_code text, fetched_at text not null,
+      primary key (year, scope_kind, scope_code, fetched_at))`)
+    const year = Number(day.slice(0, 4))
+    for (const scope of ['country', 'exchange']) {
+      db.prepare(`insert into mi_calendar_day_note_fetch values (?, ?, ?, 'ok', null, ?)`)
+        .run(year, scope, scope === 'country' ? 'USA' : 'XNYS', '2026-01-05T00:00:00.000Z')
+    }
+    db.prepare(`insert into mi_calendar_day_notes
+      (day, scope_kind, scope_code, note_kind, holiday_key, holiday_name, day_type, status, close_local, open_local,
+       source_provider_id, observed_at) values (?, 'exchange', 'XNYS', 'early-close', null, '圣诞夜',
+       'early-close', 'confirmed', '13:00', null, 'macro-calendar-narwhal-holidays', '2026-01-05T00:00:00.000Z')`)
+      .run(day)
+    return db
+  }
+
+  it('装配真实读口 → 20:00 那一拍只出一条，四巫日/半日市/期权到期三项都在', async () => {
+    // 2026-12-18 是 12 月第三个周五（四巫日）；Asia/Shanghai 的 12-17 20:00 说「明天」。
+    const database = databaseWithEarlyClose('2026-12-18')
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-17T12:00:00.000Z',
+      dayType: createDayTypeSourceReader({
+        database,
+        readOptionExpiryDayList: () => ({ state: 'listed' as const, label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } })
+      })
+    })
+    await job.runOnce()
+    expect(submit).toHaveBeenCalledTimes(1)
+    const body = submit.mock.calls[0]![0].rendered!['zh-CN']!.body
+    expect(body).toContain('四巫日')
+    expect(body).toContain('半日市')
+    expect(body).toContain('期权到期')
+    expect(submit.mock.calls[0]![0].dedupeVars).toMatchObject({ vars: { eventKey: 'daytype:2026-12-18' } })
+  })
+
+  it('未接线（不传读口）→ 一拍都不发，也不写「明天没有」', async () => {
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-17T12:00:00.000Z'
     })
     await job.runOnce()
     expect(submit).not.toHaveBeenCalled()

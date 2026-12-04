@@ -8,6 +8,10 @@ import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } fro
 import { eventInstantKindOf } from './calendarEventImportance'
 import { tierOfMetricKey } from './marketCalendarReleaseGroups'
 import { officialSourceStateFor } from './rendering/marketCalendarMappingRulesRead'
+import type { DatabaseSync } from 'node:sqlite'
+import { loadUsEquityTradingDayClosures } from './narwhal-holidays/calendarDayNotesStore'
+import { marketStructureSchedule, marketStructureDayRules } from './marketStructureSchedule'
+import type { CalendarDayTypeItem, CalendarDayTypeLabel, CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import { registerCalendarEventReminderJob } from './calendarEventReminderJob'
 import type { CalendarBroadcastEvent as CalendarReminderEvent } from './calendarReleaseBroadcast'
 import type { CalendarReminderSettingsStore } from './calendarEventReminderSettingsStore'
@@ -44,6 +48,12 @@ export function landedFilterReader(
   }
 }
 
+export type CalendarEventReminderWiringDeps = Readonly<{
+  database?: DatabaseSync
+  isHolidaySourceEnabled?: () => boolean
+  readOptionExpiryDayList?: (day: string) => Readonly<{ state: 'listed'; label: CalendarDayTypeLabel } | { state: 'not-listed' } | { state: 'unavailable'; reason: string }>
+}>
+
 export type CalendarEventReminderWiring = Readonly<{
   read: () => CalendarReminderSettings
   write: (patch: Readonly<Partial<CalendarReminderSettings>>) => CalendarReminderSettings
@@ -68,6 +78,19 @@ export function registerCalendarEventReminder(input: Readonly<{
   submit: (request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome | unknown>
   timeZone: () => string
   now?: () => string
+  /**
+   * 日期类播报（市场结构日 / 休市 / 期权到期）的三份事实从这里读。**装配处必须给**：
+   * 不给就等于这一路「读不到」——作业按「读不到不发并记具名原因」处理，绝不会写成「明天没有」。
+   */
+  database?: DatabaseSync
+  /** 休市源开关：关掉时那份表按「不可用」处理（沿用既有 `sourceEnabled` 语义）。 */
+  isHolidaySourceEnabled?: () => boolean
+  /**
+   * 期权到期**当日列表**（不是月格那道门槛）：有这一天就给标签，没有就 `{state:'not-listed'}`；
+   * 读不到（含尚未接线）返回 `{state:'unavailable'}`——绝不当作「这天没有到期」。
+   * 由组合根注入：那份库与「这一轮」的口径归期权线，播报侧不重算。
+   */
+  readOptionExpiryDayList?: (day: string) => Readonly<{ state: 'listed'; label: CalendarDayTypeLabel } | { state: 'not-listed' } | { state: 'unavailable'; reason: string }>
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -129,6 +152,7 @@ export function registerCalendarEventReminder(input: Readonly<{
     submit: input.submit as never,
     now,
     timeZone: input.timeZone,
+    readDayTypeSources: createDayTypeSourceReader(input),
     log: (line) => {
       console.log(JSON.stringify({ marker: 'MI_CALENDAR_REMINDER', ...line }))
     }
@@ -142,3 +166,73 @@ export function registerCalendarEventReminder(input: Readonly<{
     readEvents
   }
 }
+
+/** 市场结构日的读者可见名字（中文按规则自己的人话名，英文同义）。 */
+function structureLabel(ruleId: string): CalendarDayTypeLabel {
+  const labels: Record<string, CalendarDayTypeLabel> = {
+    'market.quad-witching': { 'zh-CN': '四巫日', 'en-US': 'Quad witching' },
+    'market.index-rebalance': { 'zh-CN': '指数季度调整生效', 'en-US': 'Index rebalance effective' },
+    'market.annual-reconstitution': { 'zh-CN': '指数年度重排', 'en-US': 'Annual index reconstitution' },
+    'market.monthly-options-expiry': { 'zh-CN': '月度期权到期', 'en-US': 'Monthly options expiry' },
+    'market.early-close': { 'zh-CN': '半日市', 'en-US': 'Early close' },
+    'market.black-friday': { 'zh-CN': '黑色星期五', 'en-US': 'Black Friday' }
+  }
+  return labels[ruleId] ?? { 'zh-CN': ruleId, 'en-US': ruleId }
+}
+
+  /**
+   * **日期类播报的三份事实**（用户 2026-12-03 23:3x）：市场结构日、休市、期权到期当日列表。
+   *
+   * 三份都读既有读口，播报侧不写第二份日期规则：
+   * - 市场结构日 → `marketStructureSchedule`（同模块唯一一份算法），当天取 `days` 里等于这一天的那几条；
+   * - 休市/半日市 → 交易日历的**事实表**（`loadUsEquityTradingDayClosures`），不是规则现算；
+   * - 期权到期 → 组合根注入的当日列表；**未接线就是 unavailable**（不发 + 具名原因），
+   *   不许因为「没接上」就当作「这天没有到期」。
+   */
+export function createDayTypeSourceReader(input: Readonly<{
+  database?: DatabaseSync
+  isHolidaySourceEnabled?: () => boolean
+  readOptionExpiryDayList?: CalendarEventReminderWiringDeps['readOptionExpiryDayList']
+}>): (day: string) => CalendarDayTypeSources {
+  return (day: string): CalendarDayTypeSources => {
+    const database = input.database
+    if (database === undefined) return { day, closures: { state: 'unavailable', reason: 'database-missing' } }
+    const year = Number(day.slice(0, 4))
+    let closures: CalendarDayTypeSources['closures'] = { state: 'unavailable', reason: 'table-missing' }
+    let closuresFact: ReturnType<typeof loadUsEquityTradingDayClosures> | undefined
+    try {
+      closuresFact = loadUsEquityTradingDayClosures(database, [year],
+        input.isHolidaySourceEnabled === undefined ? {} : { sourceEnabled: input.isHolidaySourceEnabled() })
+    } catch { closuresFact = undefined }
+    if (closuresFact !== undefined) {
+      const name = closuresFact.names?.get(day)
+      closures = {
+        state: 'available',
+        closed: closuresFact.closed.has(day) ? { ...(name === undefined ? {} : { name }) } : null,
+        earlyClose: closuresFact.earlyClose.has(day) ? { ...(name === undefined ? {} : { name }) } : null
+      }
+    }
+    const structureDays: CalendarDayTypeItem[] = []
+    try {
+      const schedule = marketStructureSchedule({
+        afterDay: day, months: 1,
+        ...(closuresFact === undefined ? {} : { closures: closuresFact })
+      })
+      for (const entry of schedule.days) {
+        if (entry.day !== day) continue
+        const rule = marketStructureDayRules.find((candidate) => candidate.id === entry.ruleId)
+        const label = rule === undefined ? { 'zh-CN': entry.ruleId, 'en-US': entry.ruleId } : structureLabel(rule.id)
+        structureDays.push({ kind: 'market-structure', label })
+      }
+    } catch { /* 结构日算不出来：这一路就等于没有事实，下面按「无」处理；读不到与「没有」在这里由休市那条区分 */ }
+    return {
+      day,
+      ...(structureDays.length === 0 ? {} : { marketStructure: structureDays }),
+      closures,
+      ...(input.readOptionExpiryDayList === undefined
+        ? { optionExpiry: { state: 'unavailable' as const, reason: 'option-expiry-not-wired' } }
+        : { optionExpiry: input.readOptionExpiryDayList(day) })
+    }
+  }
+}
+
