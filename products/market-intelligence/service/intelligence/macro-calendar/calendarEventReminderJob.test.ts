@@ -76,21 +76,28 @@ describe('calendar reminder job', () => {
     expect(submit).not.toHaveBeenCalled()
   })
 
-  it('每个对象一条播报，键里带档位（平台据此去重）', async () => {
+  it('同一发布时刻合成一条播报，键里带档位（平台据此去重）', async () => {
     const { job, submit } = harness({
       events: [
         event({ eventKey: 'observation-cpi', title: 'CPI 年率' }),
-        event({ eventKey: 'observation-core', title: '核心 CPI 年率', scheduledAt: '2026-11-07T12:58:00.000Z' })
+        event({ eventKey: 'observation-core', title: '核心 CPI 年率' })
       ]
     })
     const result = await job.runOnce()
-    expect(result.submitted).toHaveLength(2)
-    expect(submit).toHaveBeenCalledTimes(2)
+    // 同一时刻的两个对象 → **一条**推送，正文两行。
+    expect(result.submitted).toHaveLength(1)
+    expect(submit).toHaveBeenCalledTimes(1)
     expect(submit.mock.calls[0]?.[0]).toMatchObject({
       eventTypeId: 'market-intelligence.calendar.event-upcoming',
       dedupeVars: { builder: 'template',
-        vars: { eventKey: 'observation-cpi', scheduledAt: '2026-11-07T12:58:00.000Z', offsetMinutes: '60' } }
+        vars: { eventKey: 'release', scheduledAt: '2026-11-07T12:58:00.000Z', offsetMinutes: '60' } }
     })
+    const body = submit.mock.calls[0]![0].rendered!['zh-CN']!.body
+    expect(body).toContain('CPI 年率 · 美国')
+    expect(body).toContain('核心 CPI 年率 · 美国')
+    // 「还有多久」同一时刻只写一次（用户 2026-12-04 的形态要求）。
+    expect(body.split('还有').length - 1).toBe(1)
+    expect(body.split('\n')).toHaveLength(3)
   })
 
   it('只送手机：按次收窄到 channel，不进通知中心、不产生 AI 分析界面条目', async () => {
@@ -104,14 +111,11 @@ describe('calendar reminder job', () => {
     expect(request).not.toHaveProperty('analysisRunId')
   })
 
-  it('有官网页：走 open-external 动作，正文里不出现 URL', async () => {
-    const url = 'https://www.bls.gov/news.release/cpi.nr0.htm'
-    const { job, submit } = harness({ events: [event({ officialUrl: url })] })
+  it('播报不再挂官网页：没有动作、正文里也没有 URL（用户 2026-12-04）', async () => {
+    const { job, submit } = harness({ events: [event({ officialUrl: 'https://www.bls.gov/news.release/cpi.nr0.htm' })] })
     await job.runOnce()
     const request = submit.mock.calls[0]![0]
-    expect(request.actions).toEqual([
-      { id: 'open-official', labelKey: 'notification.action.open-original', kind: 'open-external', url }
-    ])
+    expect(request.actions).toEqual([])
     for (const language of ['zh-CN', 'en-US'] as const) {
       const sentence = request.rendered![language]!
       expect(`${sentence.title}${sentence.body}${sentence.reason}`).not.toContain('http')
@@ -124,7 +128,7 @@ describe('calendar reminder job', () => {
     expect(submit.mock.calls[0]![0].actions).toEqual([])
   })
 
-  it('同一对象扫两次，键相同（平台合并不重推）', async () => {
+  it('同一批扫两次，键相同（平台合并不重推）', async () => {
     // 稳定身份来自上游约束：`observationKey` 稳定 → 落库的 `eventKey` 是它的摘要 → 没有稳定身份
     // 的观察压根不入库。这条用例钉的就是这个前提：同一条对象扫两次，键必须相同；两条不同的对象
     // 键必须不同。哪天上游放宽了「缺身份也给键」，这里会先红。
@@ -136,7 +140,8 @@ describe('calendar reminder job', () => {
       (submit.mock.calls[0]![0] as { dedupeVars?: { vars?: Record<string, string> } }).dedupeVars?.vars
     expect(varsOf(first.submit)).toEqual(varsOf(second.submit))
 
-    const other = harness({ events: [event({ eventKey: 'observation-2' })] })
+    // 换一场发布（时刻不同）→ 键不同；同一批的对象换了不影响键（键按批）。
+    const other = harness({ events: [event({ eventKey: 'observation-2', scheduledAt: '2026-11-07T13:58:00.000Z' })] })
     await other.job.runOnce()
     expect(varsOf(other.submit)).not.toEqual(varsOf(first.submit))
   })
@@ -154,7 +159,9 @@ describe('calendar reminder job', () => {
       expect(rendered[language]!.title).not.toMatch(/点开|查看|click to|open it/iu)
     }
     // 正文只有三样：名字（＋国家）、时刻、还有多久——不带预期/前值/判断。
-    expect(rendered['zh-CN']!.title).toBe('CPI 年率 · 美国')
+    expect(rendered['zh-CN']!.title).toBe('🐂 丑牛 · 日历播报')
+    expect(rendered['en-US']!.title).toBe('🐂 Ox · Calendar broadcast')
+    expect(rendered['zh-CN']!.body).toContain('CPI 年率 · 美国')
     expect(rendered['zh-CN']!.body).not.toMatch(/预期|前值/iu)
   })
 
@@ -174,9 +181,9 @@ describe('calendar reminder job', () => {
     // 两个时区都还是「同一时刻」的两种显示：判断（还剩几分钟）来自候选，与这里无关。
     const sentence = renderCalendarBroadcastSentence({
       candidate: {
-        eventKey: 'a', title: 'CPI', scheduledAt: '2026-11-07T12:20:00.000Z',
-        offsetMinutes: 60, remainingMinutes: 20,
-        dedupeKey: 'calendar-broadcast:a:2026-11-07T12:20:00.000Z:60'
+        scheduledAt: '2026-11-07T12:20:00.000Z', offsetMinutes: 60, remainingMinutes: 20,
+        items: [{ eventKey: 'a', title: 'CPI · 美国' }],
+        dedupeKey: 'calendar-broadcast:2026-11-07T12:20:00.000Z:60'
       },
       timeZone: 'UTC'
     })
@@ -184,7 +191,7 @@ describe('calendar reminder job', () => {
     expect(sentence['en-US']!.body).toContain('20 min')
   })
 
-  it('keeps going when one submission fails, so one bad event cannot silence the batch', async () => {
+  it('keeps going when one submission fails, so one bad release cannot silence the others', async () => {
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' }))
       .mockRejectedValueOnce(new Error('channel down'))
       .mockResolvedValueOnce({ kind: 'accepted' })
@@ -193,15 +200,21 @@ describe('calendar reminder job', () => {
       { registerHandler, setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
       {
         readSettings: () => ({ state: 'readable' as const, settings: settings() }),
-        readEvents: () => ({ state: 'available' as const, events: [event({ eventKey: 'a' }), event({ eventKey: 'b' })] }),
+        readEvents: () => ({ state: 'available' as const, events: [
+          event({ eventKey: 'a' }),
+          // 另一场发布（时刻不同）：一次失败不许拖住它。
+          event({ eventKey: 'b', scheduledAt: '2026-11-07T13:58:00.000Z' })
+        ] }),
         submit: submit as never,
         now: () => NOW,
         timeZone: () => 'UTC'
       }
     )
     const result = await job.runOnce()
+    // 两场发布（时刻不同）→ 两次提交；第一次失败后第二次照发。
     expect(submit).toHaveBeenCalledTimes(2)
-    expect(result.submitted.map((candidate) => candidate.eventKey)).toEqual(['b'])
+    expect(result.submitted).toHaveLength(1)
+    expect(result.submitted[0]!.items.map((item) => item.eventKey)).toEqual(['b'])
   })
 
 describe('日期类播报：前一日 20:00 一条「明天：…」', () => {

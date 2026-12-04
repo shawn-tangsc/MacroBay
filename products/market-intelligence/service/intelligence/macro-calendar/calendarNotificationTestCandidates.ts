@@ -133,11 +133,12 @@ export function calendarUpcomingTestCandidate(input: Readonly<{
     .sort((left, right) => Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt))
   const first = inWindow[0]
   if (first) {
-    return Object.freeze({ kind: 'reminder' as const, eventKey: first.eventKey, title: first.title,
-      scheduledAt: first.scheduledAt, remainingMinutes: first.remainingMinutes,
-      // 候选不再带重要性（播报正文只用名字/时刻/还有多久）：样例这一档因此只有来源给的那条。
-      ...(sourceEventOf(input.events, first.eventKey)?.importance === undefined
-        ? {} : { importance: sourceEventOf(input.events, first.eventKey)!.importance }) })
+    // 候选现在是一整批（同一发布时刻）：样例取第一条对象的名字，重要性回原事件取。
+    const primary = first.items[0]
+    return Object.freeze({ kind: 'reminder' as const, eventKey: primary?.eventKey ?? 'release',
+      title: primary?.title ?? '', scheduledAt: first.scheduledAt, remainingMinutes: first.remainingMinutes,
+      ...(primary === undefined || sourceEventOf(input.events, primary.eventKey)?.importance === undefined
+        ? {} : { importance: sourceEventOf(input.events, primary.eventKey)!.importance }) })
   }
 
   // 没有候选：退到最近的一条未来事件，并把它的真实时间交出去。

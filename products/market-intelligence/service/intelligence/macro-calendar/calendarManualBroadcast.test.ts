@@ -23,6 +23,7 @@ describe('手动触发：只列「接下来 24 小时内本来会播的」', () 
   it('一级/二级/高重要性照列；低重要性且未分级的不列', () => {
     const result = build([
       event(),
+      // 同一时刻的另外两个对象：合成同一条；低重要性单独一条（一小时前一次），所以这里给同一时刻。
       event({ eventKey: 'mid', title: '零售销售', tier: 2, importance: 'medium' }),
       event({ eventKey: 'low', title: '原油库存', tier: undefined, importance: 'low' })
     ])
@@ -49,8 +50,10 @@ describe('手动触发：只列「接下来 24 小时内本来会播的」', () 
     expect(result.items).toHaveLength(8)
     expect(result.overflow).toBe(2)
     expect(result.rendered['zh-CN']!.body).toContain('另有 2 场')
-    // 升序：第一行是最近的一场。
-    expect(result.rendered['zh-CN']!.body.split('\n')[0]).toContain('发布0')
+    // 升序：正文第一行是「接下来…」那句头部，第一个对象紧随其后。
+    const lines = result.rendered['zh-CN']!.body.split('\n')
+    expect(lines[0]).toContain('接下来')
+    expect(lines[1]).toContain('发布0')
   })
 
   it('24 小时内为空 → 不发空推送，给界面一句人话', () => {
@@ -79,25 +82,28 @@ describe('手动触发：官网链接至多一个', () => {
 })
 
 describe('手动与自动：同一场发布、同一时刻，措辞逐字一致', () => {
-  it('两边用小标题/时刻/剩余三件事拼出来的是同一句', () => {
+  it('两边用同一批碎片：对象行、时刻、「还有多久」都逐字相同', () => {
     const manual = build([event()])
     expect(manual.state).toBe('send')
     if (manual.state !== 'send') return
-    // 自动播报同一场（同一时刻，1 小时档）：
     const automatic = renderCalendarBroadcastSentence({
       candidate: {
-        eventKey: 'event-nfp', title: '非农就业人数', countryName: '美国',
         scheduledAt: '2026-12-05T06:00:00.000Z', offsetMinutes: 1440,
         remainingMinutes: manual.items[0]!.remainingMinutes,
-        dedupeKey: 'calendar-broadcast:event-nfp:2026-12-05T06:00:00.000Z:1440'
+        items: [{ eventKey: 'event-nfp', title: '非农就业人数 · 美国' }],
+        dedupeKey: 'calendar-broadcast:2026-12-05T06:00:00.000Z:1440'
       },
       timeZone: TZ
     })
-    // 自动那句是「名字·国家」＋「时刻 发布 · 还有 X」；手动是同一批碎片连成一行。
-    // 手动一行 = 时刻 · 名字（＋国家） · 还有多久；自动把那三件事拆在标题与正文里。
-    const [time, , , remaining] = manual.items[0]!.line['zh-CN'].split(' · ')
-    expect(automatic['zh-CN']!.title).toBe(manual.items[0]!.title)
-    expect(automatic['zh-CN']!.body).toContain(time!)
-    expect(automatic['zh-CN']!.body).toContain(remaining!)
+    // 手动那一行的前两段＝自动正文第一行（时刻与「还有多久」只写一次），对象名在自动正文里也出现。
+    const parts = manual.items[0]!.line['zh-CN'].split(' · ')
+    const time = parts[0]!
+    const remaining = parts[parts.length - 1]!
+    const title = parts.slice(1, -1).join(' · ')
+    expect(automatic['zh-CN']!.body.split('\n')[0]).toContain(time!)
+    expect(automatic['zh-CN']!.body.split('\n')[0]).toContain(remaining!)
+    expect(automatic['zh-CN']!.body).toContain(title!)
+    // 两边标题同源：都是那枚徽记。
+    expect(manual.rendered['zh-CN']!.title).toBe(automatic['zh-CN']!.title)
   })
 })

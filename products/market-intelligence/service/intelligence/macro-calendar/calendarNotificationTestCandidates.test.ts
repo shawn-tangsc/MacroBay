@@ -31,13 +31,12 @@ describe('the test button’s upcoming sample', () => {
       .toEqual({ kind: 'none-upcoming' })
   })
 
-  it('不在播报范围的（既非一级/二级、也不是高重要性）不当候选，测试按钮也不拿它冒充', () => {
-    // 用户 2026-12-03：播报范围是「一级 / 二级 / 高重要性」，**与读者勾选的档位无关**；
-    // 一条 medium 且没分级的对象不在范围内，所以退成「最近一条未来事件」。
+  it('低重要性对象也进播报（一小时前一次），测试按钮拿到的就是那条', () => {
+    // 用户 2026-12-03 23:4x：日历里有的都播；低重要性只是不重复四档。
     const candidate = calendarUpcomingTestCandidate({
       now, settings, source: 'available', events: [event('medium', '2026-11-08T02:58:00.000Z', 'medium')]
     })
-    expect(candidate.kind).toBe('nearest-future')
+    expect(candidate.kind).toBe('reminder')
   })
 })
 

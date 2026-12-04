@@ -3,6 +3,23 @@ import type { NotificationContentByLanguage } from '@platform/notifications/cont
 import type { CalendarBroadcastCandidate } from './calendarReleaseBroadcast'
 
 /**
+ * 丑牛播报的**徽记与名字，只此一处**（用户 2026-12-04）：自动播报与手动「未来 24 小时发到手机」
+ * 共用同一个构造器。徽记不占 AI 分析时间轴的生肖表（那条线不为播报占键），但手机通知必须看得出
+ * 是谁播的——所以这份常量是播报自己的唯一来源，不许在别处再写 🐂/丑牛 的字面量。
+ */
+export const calendarBroadcastBadge = Object.freeze({
+  emoji: '🐂',
+  'zh-CN': { stem: '丑牛', source: '日历播报' },
+  'en-US': { stem: 'Ox', source: 'Calendar broadcast' }
+})
+
+/** `🐂 丑牛 · 日历播报` / `🐂 Ox · Calendar broadcast`。 */
+export function calendarBroadcastNotifTitle(language: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+  const words = language === 'en-US' ? calendarBroadcastBadge['en-US'] : calendarBroadcastBadge['zh-CN']
+  return `${calendarBroadcastBadge.emoji} ${words.stem} · ${words.source}`
+}
+
+/**
  * 「日历事件开始前」那条通知的成品句子（契约 v2.56：源头拼、平台只挑一份）。
  *
  * 三件事写死在这里：
@@ -41,14 +58,6 @@ export function formatCalendarReminderInstant(instant: string, language: 'zh-CN'
  * 正文就是「什么指标 · 什么时候发 · 还有多久」一句话：不写预期/前值、不写判断、不写动作指令。
  * 「还有多久」用**实际剩余**（候选里算好的），不写档位名——剩 23 小时 56 分钟就该照实说。
  */
-/** 播报标题：`名字 · 国家`（没有国家就只有名字）。自动播报与手动触发**共用这一个**。 */
-export function calendarBroadcastTitle(
-  candidate: Pick<CalendarBroadcastCandidate, 'title' | 'countryName'>,
-  _language?: 'zh-CN' | 'en-US'
-): string {
-  return candidate.countryName === undefined ? candidate.title : `${candidate.title} · ${candidate.countryName}`
-}
-
 export function renderCalendarBroadcastSentence(input: Readonly<{
   candidate: CalendarBroadcastCandidate
   timeZone: string
@@ -58,18 +67,17 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
     formatCalendarReminderInstant(candidate.scheduledAt, language, input.timeZone)
   const left = (language: 'zh-CN' | 'en-US') =>
     formatCalendarBroadcastRemaining(candidate.remainingMinutes, language)
+  const body = (language: 'zh-CN' | 'en-US'): string => [
+    language === 'zh-CN'
+      ? `${timeOf(language)} 发布 · ${left(language)}`
+      : `Releases ${timeOf(language)} · ${left(language)}`,
+    ...candidate.items.map((item) => item.title)
+  ].join('\n')
 
   return {
-    'zh-CN': {
-      title: calendarBroadcastTitle(candidate),
-      body: `${timeOf('zh-CN')} 发布 · ${left('zh-CN')}`,
-      reason: '你打开了日历事件的发布前播报。'
-    },
-    'en-US': {
-      title: calendarBroadcastTitle(candidate),
-      body: `Releases ${timeOf('en-US')} · ${left('en-US')}`,
-      reason: 'You turned on the pre-release broadcast for calendar events.'
-    }
+    // 标题就是徽记那句：读者在手机上一眼看出「这是丑牛播的」。
+    'zh-CN': { title: calendarBroadcastNotifTitle('zh-CN'), body: body('zh-CN'), reason: '你打开了日历事件的发布前播报。' },
+    'en-US': { title: calendarBroadcastNotifTitle('en-US'), body: body('en-US'), reason: 'You turned on the pre-release broadcast for calendar events.' }
   }
 }
 

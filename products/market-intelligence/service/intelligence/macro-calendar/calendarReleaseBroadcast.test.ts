@@ -43,7 +43,7 @@ describe('发布前播报：四档时点', () => {
 
   it('同一对象同一档只播一次；四档是四条不同的键', () => {
     const keys = CALENDAR_BROADCAST_OFFSET_MINUTES.map((offsetMinutes) =>
-      calendarBroadcastDedupeKey({ eventKey: 'US.CPI.NSA.YOY', scheduledAt: SCHEDULED, offsetMinutes }))
+      calendarBroadcastDedupeKey({ scheduledAt: SCHEDULED, offsetMinutes }))
     expect(new Set(keys).size).toBe(4)
     // 同一档连扫两拍会命中两次，但**键完全相同**：平台按键合并，读者只收到一条。
     const first = scanAt(60, [event()]).candidates
@@ -67,15 +67,17 @@ describe('发布前播报：四档时点', () => {
   })
 })
 
-describe('发布前播报：按对象逐条，不合并', () => {
-  it('一场发布 3 个对象 → 3 条，各有自己的名字', () => {
+describe('发布前播报：同一发布时刻合成一条', () => {
+  it('一场发布 3 个对象 → 一条，逐行列出三个名字', () => {
     const { candidates } = scanAt(60, [
       event({ eventKey: 'US.CPI.NSA.YOY', title: 'CPI 年率' }),
       event({ eventKey: 'US.CPI.SA.MOM', title: 'CPI 月率' }),
       event({ eventKey: 'US.CORE_CPI.SA.MOM', title: '核心 CPI 月率' })
     ])
-    expect(candidates).toHaveLength(3)
-    expect(candidates.map((entry) => entry.title)).toEqual(['CPI 年率', 'CPI 月率', '核心 CPI 月率'])
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]!.items.map((item) => item.title))
+      .toEqual(['CPI 年率 · 美国', 'CPI 月率 · 美国', '核心 CPI 月率 · 美国'])
+    expect(candidates[0]!.remainingMinutes).toBe(60)
   })
 
   it('央行活动没有指标码也照播（FOMC 决议）', () => {

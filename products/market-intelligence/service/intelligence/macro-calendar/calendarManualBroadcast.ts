@@ -1,6 +1,6 @@
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 
-import { calendarBroadcastTitle, formatCalendarBroadcastRemaining, formatCalendarReminderInstant } from './calendarEventReminderCopy'
+import { calendarBroadcastNotifTitle, formatCalendarBroadcastRemaining, formatCalendarReminderInstant } from './calendarEventReminderCopy'
 import {
   broadcastOffsetsFor, calendarBroadcastDedupeKey, calendarBroadcastRemainingMinutes,
   isCalendarBroadcastable, type CalendarBroadcastEvent
@@ -91,7 +91,7 @@ export function buildCalendarManualBroadcast(input: Readonly<{
 
   const items: CalendarManualBroadcastItem[] = shown.map(({ event, scheduledMs }) => {
     const remainingMinutes = calendarBroadcastRemainingMinutes(scheduledMs, nowMs)
-    const title = calendarBroadcastTitle(event)
+    const title = event.countryName === undefined ? event.title : `${event.title} · ${event.countryName}`
     const line = (language: 'zh-CN' | 'en-US'): string =>
       // 与自动播报同一套措辞件：时刻、名字（＋国家）、还有多久。
       [formatCalendarReminderInstant(event.scheduledAt!, language, input.timeZone), title,
@@ -118,8 +118,17 @@ export function buildCalendarManualBroadcast(input: Readonly<{
     items,
     overflow,
     rendered: {
-      'zh-CN': { title: `接下来 ${header} 小时要关注的发布`, body: body('zh-CN'), reason: '你手动触发了日历播报。' },
-      'en-US': { title: `Releases to watch in the next ${header} hours`, body: body('en-US'), reason: 'You triggered the calendar broadcast manually.' }
+      // 标题与自动播报同源（同一枚徽记）；「接下来 24 小时」那句留在正文首行。
+      'zh-CN': {
+        title: calendarBroadcastNotifTitle('zh-CN'),
+        body: [`接下来 ${header} 小时要关注的发布`, body('zh-CN')].join('\n'),
+        reason: '你手动触发了日历播报。'
+      },
+      'en-US': {
+        title: calendarBroadcastNotifTitle('en-US'),
+        body: [`Releases to watch in the next ${header} hours`, body('en-US')].join('\n'),
+        reason: 'You triggered the calendar broadcast manually.'
+      }
     },
     ...(onlyOneWithPage === undefined ? {} : { officialUrl: onlyOneWithPage }),
     // 手动命名空间：不占自动播报的键；同一分钟重复点是同一次。

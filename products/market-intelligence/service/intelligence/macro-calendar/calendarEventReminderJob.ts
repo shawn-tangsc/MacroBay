@@ -94,19 +94,13 @@ export function buildCalendarBroadcastRequest(
     dedupeVars: {
       builder: 'template',
       vars: {
-        eventKey: candidate.eventKey, scheduledAt: candidate.scheduledAt,
+        eventKey: 'release', scheduledAt: candidate.scheduledAt,
         offsetMinutes: String(candidate.offsetMinutes)
       }
     },
     rendered: renderCalendarBroadcastSentence({ candidate, timeZone: deps.timeZone() }),
-    actions: candidate.officialUrl === undefined
-      ? []
-      : [{
-        id: 'open-official',
-        labelKey: 'notification.action.open-original',
-        kind: 'open-external',
-        url: candidate.officialUrl
-      }],
+    // 用户 2026-12-04：播报**不再挂官网页**（截图里链接与预览卡都不要）。不传动作＝没有外链。
+    actions: [],
     // 只送手机：批准表里有 center，这里按次收窄掉它（收窄只能变窄，不会超出批准档）。
     narrowedDisruptionLevels: ['channel'],
     occurredAt: deps.now()
@@ -139,13 +133,12 @@ export function registerCalendarEventReminderJob(
       return undefined
     }
     dayTypeCandidate = {
-      eventKey: `daytype:${built.day}`,
-      title: built.rendered['zh-CN'],
       scheduledAt: `${built.day}T00:00:00.000Z`,
       offsetMinutes: 1440,
       remainingMinutes: 0,
+      items: built.items.map((item) => ({ eventKey: `daytype:${built.day}`, title: item.label['zh-CN'] })),
       dedupeKey: built.dedupeKey
-    } as CalendarReminderCandidate
+    }
     return {
       eventTypeId: CALENDAR_EVENT_UPCOMING_EVENT_ID,
       dedupeVars: {
