@@ -10,7 +10,7 @@ import {
   type TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { analysisModelResolutionPolicy, mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+import { mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
 import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
@@ -30,6 +30,7 @@ import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
 import { repairableRejection, repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
+import { resolveModelForRun } from './analysisRunModelResolution'
 
 type Repository = Readonly<{
   getRun: (id: string) => AnalysisRun | undefined
@@ -146,32 +147,6 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    */
   recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
 }>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
-  /**
-   * The model this run will call, resolved **before** the call: the run row's snapshot first, then
-   * (for runs queued without one) the reader's selection, with one bounded retry.
-   * `null` means "nothing usable": the caller must not invoke.
-   */
-  async function resolveModelForRun(
-    runRecord: AnalysisRun
-  ): Promise<Readonly<{ providerId: string; modelId: string }> | null> {
-    if (runRecord.modelProviderId && runRecord.modelId) {
-      return { providerId: runRecord.modelProviderId, modelId: runRecord.modelId }
-    }
-    if (!deps.resolveAnalysisModel) return null
-    for (let attempt = 1; attempt <= analysisModelResolutionPolicy.attempts; attempt += 1) {
-      try {
-        const resolved = await deps.resolveAnalysisModel()
-        if (resolved?.providerId && resolved.modelId) return resolved
-      } catch {
-        // 读设置失败与「还没选」一样都再问一次；两次都拿不到就判未就绪，不拿默认供应商顶上。
-      }
-      if (attempt < analysisModelResolutionPolicy.attempts) {
-        await new Promise<void>(resolve => setTimeout(resolve, analysisModelResolutionPolicy.retryDelayMs))
-      }
-    }
-    return null
-  }
-
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
     const runRecord = deps.repository.getRun(input.analysisRunId)
     if (!runRecord || !deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
@@ -196,7 +171,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       }
     }
     // 调用前必须有模型：运行行没带（启动恢复补排的旧行）就从设置里解析一次，解析不到就不发调用。
-    const runModel = await resolveModelForRun(runRecord)
+    const runModel = await resolveModelForRun(deps, runRecord)
     if (!runModel) {
       // 只有注入了解析器（产品装配）才把「解析不出来」当成失败；headless/窄测试没有读者可问，
       // 继续按平台默认模型调用，这是文档写明的缺省而不是放行。
