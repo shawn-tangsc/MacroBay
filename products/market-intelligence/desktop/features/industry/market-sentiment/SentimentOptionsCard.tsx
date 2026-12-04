@@ -1,4 +1,5 @@
 import { Button } from 'antd'
+import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
 import { CircleSlash, Info, RefreshCw, TriangleAlert } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
@@ -69,7 +70,7 @@ export function SentimentOptionsCard({ state, text, onRefresh, onViewSource, cel
         三个名字跟着三列一起收起来，下面已经被一张状态面替掉，留着名字等于给空格子立标题。 */}
     <div className="mi-defensive-premium__topbar">
       <div className="mi-defensive-premium__topbar-lead">
-        <h2 id={TITLE_ID}>{text.title}</h2>
+        <h2 id={TITLE_ID}><CardZodiacMark moduleId="fear-greed" />{text.title}</h2>
         <Popover lines={[{ labelKey: `${TEXT_PREFIX}.titleInfo` }]} resolveText={dataText}
           trigger={triggerProps => (
             <IconButton {...triggerProps} ariaLabelKey="pages.intelligence.portal.dashboard.defensivePremium.titleInfoLabel" icon={Info} resolveText={dataText} size="sm" variant="plain" />

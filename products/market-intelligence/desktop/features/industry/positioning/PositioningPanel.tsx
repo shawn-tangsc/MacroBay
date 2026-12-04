@@ -1,4 +1,5 @@
 import { ChevronRight, CircleSlash, Info } from 'lucide-react'
+import { CardZodiacMark } from '../../../pages/intelligence/CardZodiacMark'
 import { useState } from 'react'
 
 import { Button } from 'antd'
@@ -124,7 +125,7 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         : undefined
   const header = (extra?: React.ReactNode, showTabs = true) => (
     <header className="mi-positioning-panel__head">
-      <h2>{text.pairTitle}</h2>
+      <h2><CardZodiacMark moduleId="open-interest" />{text.pairTitle}</h2>
       {alertChip ? (
         // 说明与点击并存：说明是规则/窗口/「这是推断值」那一句，悬停与聚焦都能读到；气泡在下、
         // 点在牌子上。牌子本身不重建（弹层打开时只让气泡让位），焦点回位才落得回它身上。
