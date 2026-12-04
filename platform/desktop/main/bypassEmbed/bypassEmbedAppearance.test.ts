@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   BYPASS_EMBED_BRAND_CSS,
+  BYPASS_EMBED_BRAND_NAME,
   createBypassEmbedThemeSync,
   nativeThemeSourceFor
 } from './bypassEmbedAppearance'
+import { BRAND_MARK_DATA_URL } from './brandMark'
 
 /**
  * 外观两件的判据：
@@ -39,11 +41,63 @@ describe('主题：观潮 themeMode → nativeTheme.themeSource', () => {
   })
 })
 
-describe('品牌：CSS 覆盖要打中它那一行的三件', () => {
-  it('藏掉标识与文字、补上观潮', () => {
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="brandMark"]')
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="brandName"]')
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="brandIdentity"]::after')
-    expect(BYPASS_EMBED_BRAND_CSS).toContain('content: "观潮"')
+/**
+ * 品牌两处的判据（2026-12-04）。
+ *
+ * **只能断到选择器与 display**：真渲染发生在它自己那个进程的页面里，jsdom 不算伪元素，
+ * 所以「侧栏收起时长什么样」「空态那一行好不好看」都**标待真机**，这里不断言。
+ * 断的是三条会静默失效的东西：
+ *  - 选择器必须打在它真实的结构上（打偏了不报错，只是不生效）；
+ *  - 两处共用同一个名字常量（各写一份迟早不一致，而不一致没人报错）；
+ *  - 窄档那条规则必须在（漏了就是「观潮」被压成半截，没人会拦）。
+ */
+describe('品牌：左上角品牌块', () => {
+  it('藏掉它自己的标记与名字', () => {
+    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="brandMark"], [class*="brandName"] { display: none !important; }')
+  })
+
+  it('补上我们的波形标记，走遮罩以便跟着那一行的文字色', () => {
+    const block = BYPASS_EMBED_BRAND_CSS.slice(
+      BYPASS_EMBED_BRAND_CSS.indexOf('[class*="brandIdentity"]::before'),
+      BYPASS_EMBED_BRAND_CSS.indexOf('[class*="brandIdentity"]::after')
+    )
+    expect(block).toContain(`url("${BRAND_MARK_DATA_URL}")`)
+    expect(block).toContain('mask:')
+    expect(block).toContain('background-color: currentColor')
+    expect(block).toMatch(/width: 18px/)
+  })
+
+  it('名字取自共享常量，不在样式串里另写一份', () => {
+    expect(BYPASS_EMBED_BRAND_CSS).toContain(`content: "${BYPASS_EMBED_BRAND_NAME}"`)
+    expect(BYPASS_EMBED_BRAND_NAME).toBe('观潮')
+  })
+
+  it('窄档只留标记：收起时把文字整段隐藏，不截字', () => {
+    expect(BYPASS_EMBED_BRAND_CSS)
+      .toContain('[data-sidebar-collapsed="true"] [class*="brandIdentity"]::after { display: none; }')
+  })
+})
+
+describe('品牌：空态欢迎块', () => {
+  it('藏掉它的鲸鱼（子节点全隐，位置还在）', () => {
+    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="fishHitbox"] > * { display: none !important; }')
+  })
+
+  it('标题按位置藏、字补在 titleGroup::before 上', () => {
+    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="titleGroup"] > span:first-child { display: none !important; }')
+    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="titleGroup"]::before { content: "观潮"; }')
+  })
+
+  it('「预览版」小标藏掉', () => {
+    expect(BYPASS_EMBED_BRAND_CSS).toContain('[class*="previewBadge"] { display: none !important; }')
+  })
+
+  it('两处共用同一个名字：只有两处带字的 content 声明，且都取自常量', () => {
+    // 只数带字的 `content:`：标记那条是 `content: ""`（空盒子挂遮罩），注释里提到「观潮」也不算文案。
+    const declared = (BYPASS_EMBED_BRAND_CSS.match(/content: "[^"]+"/gu) ?? [])
+    expect(declared).toEqual([
+      `content: "${BYPASS_EMBED_BRAND_NAME}"`,
+      `content: "${BYPASS_EMBED_BRAND_NAME}"`
+    ])
   })
 })
