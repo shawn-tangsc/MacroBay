@@ -96,15 +96,16 @@ describe('timeline poster row', () => {
     expect(host.querySelectorAll('.mi-analysis-timeline__badge[data-shape="circle"]').length).toBe(2)
   })
 
-  it('marks a null-module run by its own key family and leaves the historical item keys as the ox', async () => {
-    // 两行都只有触发键、没有模块归属：读者重跑＝方框鸡；历史条目键＝虚线牛，不替它借一个模块。
+  it('marks a null-module run by its own key family, and gives the unclassifiable one no animal at all', async () => {
+    // 两行都只有触发键、没有模块归属：读者重跑＝方框鸡；**认不出的历史条目不给生肖**
+    // （用户 2026-12-03：「不存在给未知来源专门分配一个生肖的」），也不替它借一个模块。
     const host = await mount([
       entry({ id: 'manual', moduleId: null, triggerKey: 'manual.refresh', occurredAt: '2026-11-30T13:34:50.000+08:00' }),
       entry({ id: 'legacy', moduleId: null, triggerKey: 'macro.actual.first-confirmed', occurredAt: '2026-11-30T13:33:50.000+08:00' })
     ])
     const badges = [...host.querySelectorAll('.mi-analysis-timeline__badge')]
     expect(badges.map(node => node.getAttribute('data-shape'))).toEqual(['square', 'dashed'])
-    expect(badges.map(node => node.textContent)).toEqual(['🐔', '🐮'])
+    expect(badges.map(node => node.textContent)).toEqual(['🐔', ''])
   })
 
   it('does not dress a missing trigger key as "unknown source"', async () => {

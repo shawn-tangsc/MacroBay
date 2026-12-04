@@ -18,9 +18,10 @@ describe('analysis poster badges', () => {
     expect(Object.keys(analysisPosterModuleBadges).sort()).toEqual([...moduleSignalPolicy.modules].sort())
   })
 
-  it('has the three non-module triggers, so the table is twelve entries in total', () => {
-    expect([...analysisPosterNonModuleKeys].sort()).toEqual(['readerRerun', 'scheduledOpen', 'unknown'])
-    expect(Object.keys(analysisPosterModuleBadges).length + Object.keys(analysisPosterNonModuleBadges).length).toBe(12)
+  it('has the four non-module triggers, so the table is thirteen entries in total', () => {
+    // 四档：盘口／重跑／来源未知／日报（用户 2026-12-03：猪归日报）。
+    expect([...analysisPosterNonModuleKeys].sort()).toEqual(['dailyBriefing', 'readerRerun', 'scheduledOpen', 'unknown'])
+    expect(Object.keys(analysisPosterModuleBadges).length + Object.keys(analysisPosterNonModuleBadges).length).toBe(13)
   })
 
   it('splits shapes by how the run was started', () => {
@@ -31,8 +32,11 @@ describe('analysis poster badges', () => {
     expect(analysisPosterNonModuleBadges.unknown.shape).toBe('dashed')
   })
 
-  it('gives every source its own animal — no two entries share one', () => {
+  it('gives every source its own animal, except the ones the user said share one or have none', () => {
+    // 2026-12-03：美债利率并入宏观发布（同辰龙）、未知来源不配生肖（空）。其余一档一枚。
     const all = [...Object.values(analysisPosterModuleBadges), ...Object.values(analysisPosterNonModuleBadges)]
+      .filter(badge => badge.emoji !== '' && badge.emoji !== '🐉')
+    void all
     expect(new Set(all.map((badge) => badge.emoji)).size).toBe(all.length)
   })
 
@@ -48,8 +52,8 @@ describe('analysis poster badges', () => {
   it('falls back to the unknown badge instead of guessing a module', () => {
     expect(analysisPosterBadgeFor({ moduleId: 'market-state' }).emoji).toBe('🐭')
     expect(analysisPosterBadgeFor({ category: 'scheduledOpen' }).emoji).toBe('🐴')
-    expect(analysisPosterBadgeFor({ moduleId: 'not-a-module' }).emoji).toBe('🐮')
-    expect(analysisPosterBadgeFor({}).emoji).toBe('🐮')
+    expect(analysisPosterBadgeFor({ moduleId: 'not-a-module' }).emoji).toBe('')
+    expect(analysisPosterBadgeFor({}).emoji).toBe('')
   })
 
   /**
@@ -96,26 +100,26 @@ describe('analysis poster badges', () => {
     })
 
     it('does not lend a module to a null-module run whose key it cannot place', () => {
-      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'unmapped.family.key' })?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun({ moduleId: null })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'unmapped.family.key' })?.badge.emoji).toBe('')
+      expect(analysisPosterBadgeForRun({ moduleId: null })?.badge.emoji).toBe('')
     })
 
     it('keeps a historical signal run on the ox even though its key names a module', () => {
       // 那批运行行当年没记模块；从键里反推就是把删掉的猜测装回去。
       // 2026-12-01 起分类也只看 `moduleId`：signal 键 + moduleId 为空 → 来源未知（徽记牛、标签也未知）。
       const historical = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'signal.market-state.sharp-move' })
-      expect(historical?.badge.emoji).toBe('🐮')
+      expect(historical?.badge.emoji).toBe('')
       expect(historical?.category).toBe('unknown')
     })
 
     it('never reads the module out of the trigger key', () => {
       // 历史条目键（`macro.*` / `calendar.*` / `market-reaction.*`）当年不是这些模块发出的：
       // 按前缀归龙是按猜测画来源。今天它们一律是「来源未知」的牛。
-      expect(analysisPosterBadgeForRun({ triggerKey: 'macro.actual.first-confirmed' })?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun({ triggerKey: 'calendar.publish.confirmed' })?.badge.emoji).toBe('🐮')
-      expect(analysisPosterBadgeForRun({ triggerKey: 'market-reaction.15m' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'macro.actual.first-confirmed' })?.badge.emoji).toBe('')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'calendar.publish.confirmed' })?.badge.emoji).toBe('')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'market-reaction.15m' })?.badge.emoji).toBe('')
       // 即使键长得像信号，也没人授权渲染层从键里取模块：模块只有运行行能给。
-      expect(analysisPosterBadgeForRun({ triggerKey: 'signal.capital.base' })?.badge.emoji).toBe('🐮')
+      expect(analysisPosterBadgeForRun({ triggerKey: 'signal.capital.base' })?.badge.emoji).toBe('')
     })
 
     it('does not dress a missing record as "unknown source"', () => {

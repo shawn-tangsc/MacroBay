@@ -18,7 +18,10 @@ import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/
  * 3. 「来源未知」没有 profile：认不出就不许退回某一份具体线，那会把结论说成另一条线跑的。
  */
 describe('trigger category → analysis profile', () => {
-  /** 十一档里的十档：`unknown` 刻意没有 profile。 */
+  /**
+   * 有导读的分类档。**没有 profile 的三档**：`unknown`（认不出来源）、`marketFlows`（ETF 那条腿
+   * 走模块 id 路由、分类只是标签）、`dailyBriefing`（日报不是分析运行，没有导读）。
+   */
   const categoriesWithProfile: readonly TriggerOriginCategory[] = [
     'marketStatus', 'keySentiment', 'treasuryYield', 'fearGreed', 'funds',
     'perpetualPosition', 'ratePath', 'macroRelease', 'scheduledOpen', 'readerRerun'
@@ -41,6 +44,9 @@ describe('trigger category → analysis profile', () => {
 
   it('gives no profile to an unknown origin, and never falls back to another line', () => {
     expect(analysisProfileOf('unknown')).toBeUndefined()
+    // 分类是标签、不是路由：这两档没有导读，也不会回退到别的线。
+    expect(analysisProfileOf('marketFlows')).toBeUndefined()
+    expect(analysisProfileOf('dailyBriefing')).toBeUndefined()
     expect(analysisProfileOf(undefined)).toBeUndefined()
     expect(analysisProfileOf('made-up-category')).toBeUndefined()
   })
@@ -57,7 +63,7 @@ describe('trigger category → analysis profile', () => {
       const origin = triggerOriginOf({ triggerKey: key, moduleId: moduleId as never })
       expect(origin, key).toBeDefined()
       const category = origin!.category
-      if (category === 'unknown') continue
+      if (category === 'unknown' || category === 'marketFlows' || category === 'dailyBriefing') continue
       expect(categoriesWithProfile, key).toContain(category)
     }
   })
@@ -139,8 +145,10 @@ describe('every profile opens with what was just found', () => {
     expect(profileTexts.length).toBe(10)
   })
 
-  it('states the three-layer opening in every profile, and keeps the data-source line', () => {
-    for (const text of profileTexts) {
+  it('states the three-layer opening in every profile except the news one, and keeps the data-source line', () => {
+    // 舆情档（07）**不在这组判据里**：它走五段写法（身份行由代码前置），起笔不是「我刚发现了什么」。
+    // 那一档的结构判据在 `analysisNewsIdentityRule.test.ts`，两处各管自己那条线。
+    for (const text of profileTexts.filter(candidate => !candidate.startsWith('# 重点舆情'))) {
       expect(text).toContain('第一句说我刚发现了什么')
       expect(text).toContain('这对读者意味着什么')
       expect(text).toContain('说到交易上')
@@ -149,6 +157,11 @@ describe('every profile opens with what was just found', () => {
       // 数据来源那段必须留下（源名仍由代码给）
       expect(text).toContain('数据来源怎么念')
     }
+    // 舆情档单独一条：五段顺序 + 身份行由代码给。
+    const news = profileTexts.find(candidate => candidate.startsWith('# 重点舆情'))!
+    expect(news).toContain('五段')
+    expect(news).toContain('由代码')
+    expect(news).toContain('数据来源怎么念')
   })
 
   it('removes the old ordering instruction everywhere', () => {

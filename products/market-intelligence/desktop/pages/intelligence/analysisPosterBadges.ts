@@ -54,7 +54,8 @@ export const analysisPosterModuleBadges = Object.freeze({
   'funding-rate': { shape: 'circle', emoji: '🐍', colorToken: '--mi-badge-funding-rate' },
   'fear-greed': { shape: 'circle', emoji: '🐯', colorToken: '--mi-badge-fear-greed' },
   // 美债利率并入宏观发布：徽记跟 macro-calendar 走（用户 2026-12-03），不再单独一枚。
-  'ust-rates': { shape: 'circle', emoji: '🐉', colorToken: '--mi-badge-macro-calendar' }
+  // 徽记图形与美债并入宏观发布（辰龙），颜色仍是它自己那一枚：同一枚色被两档共用会破坏「一档一色」。
+  'ust-rates': { shape: 'circle', emoji: '🐉', colorToken: '--mi-badge-ust-rates' }
 } as const satisfies Record<(typeof moduleSignalPolicy.modules)[number], AnalysisPosterBadge>)
 
 export const analysisPosterNonModuleBadges = Object.freeze({
@@ -65,7 +66,7 @@ export const analysisPosterNonModuleBadges = Object.freeze({
   // 未知来源不配生肖（用户 2026-12-03 22:49）：虚线圈表达「判不出来源」，不给头像。
   unknown: { shape: 'dashed', emoji: '', colorToken: '--mi-badge-unknown' },
   // 日报条目也在这条轴上（用户 2026-12-03：猪归日报）；它不是模块，按非模块触发那一档登记。
-  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-manual' }
+  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-daily' }
 } as const satisfies Record<AnalysisPosterNonModuleKey, AnalysisPosterBadge>)
 
 export type AnalysisPosterBadgeKey = keyof typeof analysisPosterModuleBadges | AnalysisPosterNonModuleKey
