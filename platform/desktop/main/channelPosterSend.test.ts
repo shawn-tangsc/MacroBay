@@ -151,7 +151,7 @@ describe('poster fan-out per channel', () => {
       recordId: 'record-1', edition: EDITION, caption: '导读',
       skipChannelIds: ['channel-a', 'channel-b']
     })
-    expect(result).toMatchObject({ ok: true, state: 'sent-accepted', channels: [] })
+    expect(result).toMatchObject({ outcome: 'nothing-to-send', state: 'sent-accepted', channels: [] })
     expect(imageCalls).toHaveLength(0)
     expect(textCalls).toHaveLength(0)
     expect(readPoster).not.toHaveBeenCalled()
@@ -160,7 +160,7 @@ describe('poster fan-out per channel', () => {
   it('refuses the whole publish when the caption is over 1024 characters, before any upload', async () => {
     const { send, imageCalls, textCalls } = harness()
     const result = await send.publish({ recordId: 'record-1', edition: EDITION, caption: 'x'.repeat(1_025) })
-    expect(result).toMatchObject({ ok: false, state: 'failed', code: 'delivery-caption-too-long', channels: [] })
+    expect(result).toMatchObject({ outcome: 'refused', state: 'failed', code: 'delivery-caption-too-long', channels: [] })
     expect(imageCalls).toHaveLength(0)
     expect(textCalls).toHaveLength(0)
   })
@@ -169,7 +169,7 @@ describe('poster fan-out per channel', () => {
     for (const code of ['delivery-image-unavailable', 'delivery-image-source-not-allowed']) {
       const { send, imageCalls, textCalls } = harness({ poster: { ok: false, code: code as ReadPosterOutcome extends { ok: false; code: infer C } ? C : never, detail: 'edition-mismatch' } })
       const result = await send.publish({ recordId: 'record-1', edition: EDITION, caption: '导读' })
-      expect(result).toMatchObject({ ok: false, code, channels: [] })
+      expect(result).toMatchObject({ outcome: 'refused', code, channels: [] })
       // 来源不符/图不在：一次上传都不发生（连文字通道也不发——整条不发的判定在这里）。
       expect(imageCalls).toHaveLength(0)
       expect(textCalls).toHaveLength(0)
@@ -179,7 +179,7 @@ describe('poster fan-out per channel', () => {
   it('reports a configuration fact, not a host failure, when no channel is ready', async () => {
     const { send, readPoster } = harness({ channels: [channel('channel-a', true, { state: 'disabled' })] })
     const result = await send.publish({ recordId: 'record-1', edition: EDITION, caption: '导读' })
-    expect(result).toMatchObject({ ok: false, code: 'delivery-no-target-bound', channels: [] })
+    expect(result).toMatchObject({ outcome: 'refused', code: 'delivery-no-target-bound', channels: [] })
     expect(readPoster).not.toHaveBeenCalled()
   })
 })

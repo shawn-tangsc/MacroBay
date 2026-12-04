@@ -14,7 +14,16 @@ import type { NotificationDeliveryState, PushChannelOutcome } from '../../../not
  * 暂存区只用来取字节与校验来源，不许它决定这次发什么（否则「只发文字」会被路由成发图）。
  */
 export type PosterPublishOutcome =
-  | { kind: 'published'; delivery: NotificationDeliveryState; channels: readonly PushChannelOutcome[] }
+  | {
+    kind: 'published'
+    delivery: NotificationDeliveryState
+    channels: readonly PushChannelOutcome[]
+    /**
+     * 这次请求的目标**已经全部满足**：每条通道在此之前就 `sent-accepted`，本次一张图都没发。
+     * 回执仍是「已发送」，但不该说成「刚刚发了一张」——读者要的是「不用再点了」。
+     */
+    nothingToSend?: true
+  }
   | { kind: 'refused'; code: string; detail?: string }
 
 export type PosterPublish = (input: {

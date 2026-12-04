@@ -52,6 +52,11 @@ export function createChannelImageWiring(deps: {
   readPosterChannels: (recordId: string) => Promise<readonly any[]>
   /** 助手消息仓储的 `messages.getById`；来源校验与 caption 用同一次读。 */
   getMessage: (messageId: string) => unknown
+  /**
+   * 海报发布的结果留痕：渲染层只显示一句「被拒/已发过」，**真码只在这里**。
+   * 不传就是没有日志口（测试与无日志装配），行为不变。
+   */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): ChannelImageWiring {
   const getMessage = (messageId: string): MessageLike | null => (deps.getMessage(messageId) as MessageLike | null) ?? null
   const channelImageSource = createChannelImageSource({
@@ -100,17 +105,37 @@ export function createChannelImageWiring(deps: {
   const posterPublish: PosterPublish = async (input) => {
     const outbox = getChannelPosterOutbox()
     // 暂存区只用来取字节与做来源校验；**这次发什么由调用方的意图决定**（带了海报才调到这里）。
-    if (outbox === null) return { kind: 'refused', code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable' }
+    if (outbox === null) {
+      deps.log?.('error', 'channel.poster-publish.refused', {
+        recordId: input.recordId, code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable'
+      })
+      return { kind: 'refused', code: 'delivery-image-unavailable', detail: 'poster-outbox-unavailable' }
+    }
     // 重发只补没到的通道：已经 `sent-accepted` 的一条都不重发（否则读者手机上第二次收到同一张图）。
     const prior = await deps.readPosterChannels(input.recordId)
     const accepted = prior.filter((entry) => entry.state === 'sent-accepted').map((entry) => entry.channelId)
     const sent = await posterSend.publish({ ...input, skipChannelIds: accepted })
-    if (sent.channels.length === 0) {
+    if (sent.outcome === 'refused') {
+      // 真失败：码只能是投递层给的，**不许兜底拼一个**（「零目标」曾经被这样写成「被拒」）。
+      deps.log?.('error', 'channel.poster-publish.refused', {
+        recordId: input.recordId, code: sent.code, ...(sent.detail === undefined ? {} : { detail: sent.detail })
+      })
+      return { kind: 'refused', code: sent.code, ...(sent.detail === undefined ? {} : { detail: sent.detail }) }
+    }
+    // 每条目标都已送达过：`channels` 为空是**成功空转**，不是拒收——读者再点一次，回执是「已发过」。
+    // 记录不重写：这一次没有产生新的投递事实，改写只会把旧行的时刻刷新成「刚刚」。
+    if (sent.outcome === 'nothing-to-send') {
+      deps.log?.('info', 'channel.poster-publish.already-sent', {
+        recordId: input.recordId, channels: accepted.length
+      })
+      const already = prior.filter((entry) => accepted.includes(entry.channelId))
       return {
-        kind: 'refused',
-        // 整条不发一定有一个原因码：没有码就按「通道侧拒收」——不许返回一个没有原因的拒绝。
-        code: sent.code ?? 'channel-rejected',
-        ...(sent.detail === undefined ? {} : { detail: sent.detail })
+        kind: 'published',
+        nothingToSend: true,
+        // `channels: []` 说的是**这次**：一张都没发。记录上的旧行原样带在 `delivery` 里，
+        // 它们是事实（图确实到过），只是不是这一次的。
+        delivery: { state: 'sent-accepted', at: new Date().toISOString(), channels: [...already] },
+        channels: []
       }
     }
     // 记录上保留已送达的那些行（它们仍是事实），只把这次的结果与它们合并后写回。

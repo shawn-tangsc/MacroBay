@@ -31,14 +31,38 @@ export type PosterChannelOutcome = {
   at: string
 }
 
-export type PosterSendResult = {
-  ok: boolean
-  state: NotificationDeliveryPathState
-  code: string | null
-  channels: readonly PosterChannelOutcome[]
-  /** 整条没发时的**配置事实**或原因说明（不是每个通道的账）。 */
-  detail?: string
-}
+/**
+ * 三态，各自一个名字——**「没做」与「失败」不靠 `channels.length` 猜**。
+ *
+ * 原来写成 `ok: boolean` + `code: string | null`，调用方于是可以用 `code ?? 'channel-rejected'`
+ * 给一个「其实没有失败」的结果补一个拒收码，2026-12-04 的假红条就是这么长出来的。
+ *
+ * - `refused`：整条没发，**必带原因码**（超长 / 来源不符 / 一条可用通道都没有）；
+ * - `nothing-to-send`：每条目标都早已送达，本次一次上传都没发生——成功空转，不是拒收；
+ * - `attempted`：真的按通道发了，结果在 `channels[]` 里（部分失败时 `code` 为 null，
+ *   总括原因不抬，与聚合规则一致）。
+ */
+export type PosterSendResult =
+  | {
+    outcome: 'refused'
+    state: 'failed'
+    code: string
+    detail?: string
+    channels: readonly []
+  }
+  | {
+    outcome: 'nothing-to-send'
+    state: 'sent-accepted'
+    code: null
+    channels: readonly []
+  }
+  | {
+    outcome: 'attempted'
+    /** 聚合四档：`failed` 才是整条没发出去（部分失败仍在 `channels[]` 里逐条说）。 */
+    state: NotificationDeliveryPathState
+    code: string | null
+    channels: readonly PosterChannelOutcome[]
+  }
 
 export type PosterChannel = {
   id: string
@@ -76,24 +100,24 @@ export function createChannelPosterSend(deps: {
       const skip = new Set(input.skipChannelIds ?? [])
       if (ready.length === 0) {
         // 配置事实：一条可用通道都没有。不冒用「拿不到」那一类码。
-        return { ok: false, state: 'failed', code: 'delivery-no-target-bound', detail: 'no-ready-channel', channels: [] }
+        return { outcome: 'refused', state: 'failed', code: 'delivery-no-target-bound', detail: 'no-ready-channel', channels: [] }
       }
       // 导读超长：整条不发（截断＝半句话，而且图与导读必须同一条消息）。
       if (input.caption.length > MAX_CHANNEL_IMAGE_CAPTION_CHARS) {
-        return { ok: false, state: 'failed', code: 'delivery-caption-too-long', detail: `chars=${input.caption.length}`, channels: [] }
+        return { outcome: 'refused', state: 'failed', code: 'delivery-caption-too-long', detail: `chars=${input.caption.length}`, channels: [] }
       }
 
       const targets = ready.filter((channel) => !skip.has(channel.id))
       if (targets.length === 0) {
         // 每条都已经送达：不发、不读图，如实回「这次没有要补的」。
-        return { ok: true, state: 'sent-accepted', code: null, channels: [] }
+        return { outcome: 'nothing-to-send', state: 'sent-accepted', code: null, channels: [] }
       }
       const imageChannels = input.mode === 'text' ? [] : targets.filter((channel) => channel.supportsImage)
       // 图只在发之前读**一次**，复用给每条支持图片的通道；一条都不支持时连读都不读。
       let poster: Extract<ReadPosterOutcome, { ok: true }> | { ok: false; code: string; detail: string } | null = null
       if (imageChannels.length > 0) {
         poster = await deps.readPoster(input.edition)
-        if (!poster.ok) return { ok: false, state: 'failed', code: poster.code, detail: poster.detail, channels: [] }
+        if (!poster.ok) return { outcome: 'refused', state: 'failed', code: poster.code, detail: poster.detail, channels: [] }
       }
 
       const channels: PosterChannelOutcome[] = []
@@ -103,7 +127,7 @@ export function createChannelPosterSend(deps: {
 
       const aggregate = aggregatePushDelivery(channels)
       return {
-        ok: aggregate.state !== 'failed',
+        outcome: 'attempted',
         state: aggregate.state,
         code: aggregate.reason ?? null,
         channels
