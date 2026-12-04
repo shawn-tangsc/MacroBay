@@ -1,0 +1,249 @@
+import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import {
+  BYPASS_EMBED_APP_ARGS,
+  assertIsolatedHome,
+  bypassEmbedHomes,
+  preconditionFailure,
+  type BypassEmbedConfig
+} from './bypassEmbedConfig'
+
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * 「旁路进程」的生命周期只有这一处：懒启动（第一次 attach 才起）、单实例、退出时收、崩了给具名原因。
+ * 设计稿 §2.1 的四条硬约束在这里落地：
+ *  - `--port 0` 由系统分配，**地址只从 stdout 解析**（不写死、不扫端口）；
+ *  - `HOME` / `DSH_HOME` 必须在旁路根下（启动前断言，绝不碰 `~/.dsh`）；
+ *  - token 只放在 `state().url` 里，**不进日志、不进库、不写文件**（进程记录里只留 pid 与启动时间）；
+ *  - 退出时杀子进程；下次启动按「pid + 启动时间 + 命令」三者全同才清理残留（三者缺一就不是我们的进程）。
+ */
+
+export type BypassEmbedState =
+  | { status: 'idle' }
+  | { status: 'starting' }
+  | { status: 'ready'; url: string; port: number }
+  | { status: 'failed'; reason: string }
+
+export type BypassEmbedProcessDeps = {
+  /** 测试注入；生产就是 `child_process.spawn`。 */
+  spawn: typeof nodeSpawn
+  /** 读一个 pid 的「命令 + 启动时刻」；进程不在时返回 null。 */
+  readProcess: (pid: number) => { command: string; startedAt: string } | null
+  kill: (pid: number, signal: NodeJS.Signals) => void
+  now: () => number
+}
+
+/** 它打印地址的那一行：`dsh web: http://127.0.0.1:<port>/?token=…`。 */
+const ADDRESS_LINE = /dsh web:\s+(https?:\/\/\S+)/
+
+export type BypassEmbedProcess = {
+  state: () => BypassEmbedState
+  /** 幂等：已 ready 直接返回；正在起就等同一个 promise；失败后要 retry 得显式 `restart()`。 */
+  start: () => Promise<BypassEmbedState>
+  restart: () => Promise<BypassEmbedState>
+  stop: () => Promise<void>
+  /** 退出路径用：不等日志、不写记录，尽力杀掉。 */
+  dispose: () => void
+}
+
+export function createBypassEmbedProcess(input: {
+  config: BypassEmbedConfig
+  deps: BypassEmbedProcessDeps
+  /** 杀子进程后的强杀等待；测试里可以调小。 */
+  killGraceMs?: number
+  /** 状态变化通知：视图宿主据此在「起好之后又崩了」时把视图摘掉，让失败说明露出来。 */
+  onStateChange?: (state: BypassEmbedState) => void
+}): BypassEmbedProcess {
+  const { config, deps } = input
+  const killGraceMs = input.killGraceMs ?? 2_000
+  const recordPath = join(config.root, 'process.json')
+
+  let state: BypassEmbedState = { status: 'idle' }
+  let child: ChildProcess | null = null
+  let pending: Promise<BypassEmbedState> | null = null
+  let stdoutTail = ''
+
+  const setState = (next: BypassEmbedState): BypassEmbedState => {
+    state = next
+    input.onStateChange?.(next)
+    return next
+  }
+
+  /** 只清「三者全同」的残留：pid 活着、命令与启动时刻都与记录一致。 */
+  const cleanupStale = (): void => {
+    if (!existsSync(recordPath)) return
+    let record: { pid?: unknown; startedAt?: unknown; command?: unknown } | null = null
+    try {
+      record = JSON.parse(readFileSync(recordPath, 'utf8')) as Record<string, unknown>
+    } catch {
+      rmSync(recordPath, { force: true })
+      return
+    }
+    const pid = typeof record?.pid === 'number' ? record.pid : null
+    const startedAt = typeof record?.startedAt === 'string' ? record.startedAt : null
+    const command = typeof record?.command === 'string' ? record.command : null
+    if (pid !== null && startedAt !== null && command !== null) {
+      const actual = deps.readProcess(pid)
+      if (actual !== null && actual.startedAt === startedAt && actual.command.includes(command)) {
+        deps.kill(pid, 'SIGTERM')
+      }
+    }
+    // 记录本身无论清没清掉进程都要删：留着只会让下一次启动再判断一次同一个死 pid。
+    rmSync(recordPath, { force: true })
+  }
+
+  const writeRecord = (pid: number): void => {
+    const actual = deps.readProcess(pid)
+    if (actual === null) return
+    mkdirSync(config.root, { recursive: true })
+    // 只写 pid / 启动时刻 / 命令：**token 与地址不落盘**。
+    writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: config.launch.command }), 'utf8')
+  }
+
+  const killChild = (): void => {
+    const current = child
+    child = null
+    if (current === null || current.pid === undefined) return
+    const pid = current.pid
+    try {
+      deps.kill(pid, 'SIGTERM')
+    } catch {
+      return
+    }
+    const timer = setTimeout(() => {
+      try {
+        deps.kill(pid, 'SIGKILL')
+      } catch {
+        /* 已经退出 */
+      }
+    }, killGraceMs)
+    // 让定时器不拖住进程退出：Electron 主进程里 unref 仍然有效。
+    timer.unref?.()
+    current.once('exit', () => clearTimeout(timer))
+  }
+
+  const fail = (reason: string): BypassEmbedState => {
+    killChild()
+    rmSync(recordPath, { force: true })
+    return setState({ status: 'failed', reason })
+  }
+
+  const startOnce = (): Promise<BypassEmbedState> => {
+    const precondition = preconditionFailure(config.launch)
+    if (precondition !== null) return Promise.resolve(fail(precondition))
+    cleanupStale()
+
+    const homes = bypassEmbedHomes(config.root)
+    try {
+      assertIsolatedHome(config.root, homes)
+    } catch (error) {
+      return Promise.resolve(fail(error instanceof Error ? error.message : 'bypass-embed-home-invalid'))
+    }
+    mkdirSync(homes.home, { recursive: true })
+    mkdirSync(homes.dshHome, { recursive: true })
+
+    setState({ status: 'starting' })
+    stdoutTail = ''
+
+    return new Promise<BypassEmbedState>((resolve) => {
+      let settled = false
+      const settle = (next: BypassEmbedState): void => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve(next)
+      }
+
+      const env: NodeJS.ProcessEnv = { ...process.env, HOME: homes.home, DSH_HOME: homes.dshHome }
+      // 这两个是「父进程是谁」的痕迹：漏进去会让它以为自己在观潮的 Electron 里跑。
+      delete env.ELECTRON_RUN_AS_NODE
+      delete env.NODE_OPTIONS
+
+      let spawned: ChildProcess
+      try {
+        spawned = deps.spawn(config.launch.command, [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS], {
+          env,
+          cwd: config.root,
+          stdio: ['ignore', 'pipe', 'pipe']
+        })
+      } catch (error) {
+        settle(fail(`spawn-failed: ${error instanceof Error ? error.message : String(error)}`))
+        return
+      }
+      child = spawned
+      if (spawned.pid !== undefined) writeRecord(spawned.pid)
+
+      const timer = setTimeout(() => settle(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`)), config.startTimeoutMs)
+
+      const consume = (chunk: Buffer): void => {
+        stdoutTail = `${stdoutTail}${chunk.toString('utf8')}`
+        const match = ADDRESS_LINE.exec(stdoutTail)
+        if (match === null) {
+          // 只留尾巴，避免长期运行把整段 stdout 攒在内存里。
+          if (stdoutTail.length > 4_096) stdoutTail = stdoutTail.slice(-1_024)
+          return
+        }
+        const url = match[1] as string
+        const port = Number(new URL(url).port)
+        if (!Number.isInteger(port) || port <= 0) {
+          settle(fail('address-unparsable'))
+          return
+        }
+        settle(setState({ status: 'ready', url, port }))
+      }
+
+      spawned.stdout?.on('data', (chunk: Buffer) => consume(chunk))
+      spawned.stderr?.on('data', (chunk: Buffer) => consume(chunk))
+      spawned.on('error', (error: Error) => settle(fail(`spawn-failed: ${error.message}`)))
+      spawned.on('exit', (code, signal) => {
+        // 已经 ready 之后再退出：视图里那一块变成「不可用 + 原因」，不是白屏。
+        child = null
+        const reason = `process-exited: ${signal ?? code ?? 'unknown'}`
+        settle(fail(reason))
+      })
+    })
+  }
+
+  return {
+    state: () => state,
+    start: () => {
+      if (state.status === 'ready') return Promise.resolve(state)
+      if (state.status === 'starting') return pending ?? Promise.resolve(state)
+      pending = startOnce().finally(() => {
+        pending = null
+      })
+      return pending
+    },
+    restart: () => {
+      killChild()
+      rmSync(recordPath, { force: true })
+      state = { status: 'idle' }
+      pending = null
+      return Promise.resolve(startOnce())
+    },
+    stop: async () => {
+      const current = child
+      killChild()
+      rmSync(recordPath, { force: true })
+      state = current === null ? { status: 'idle' } : { status: 'idle' }
+      if (current === null) return
+      await new Promise<void>((resolve) => {
+        if (current.exitCode !== null || current.signalCode !== null) {
+          resolve()
+          return
+        }
+        current.once('exit', () => resolve())
+        const timer = setTimeout(resolve, killGraceMs)
+        timer.unref?.()
+      })
+    },
+    dispose: () => {
+      killChild()
+      rmSync(recordPath, { force: true })
+      state = { status: 'idle' }
+    }
+  }
+}

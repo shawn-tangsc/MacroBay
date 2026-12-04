@@ -1,0 +1,119 @@
+import { execFile } from 'node:child_process'
+import { spawn } from 'node:child_process'
+
+import type { BrowserWindow, IpcMain } from 'electron'
+
+import { createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
+import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
+import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
+import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
+
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * 旁路的唯一装配点：进程 + 视图 + IPC，一次接好。**不 import 现有 agent/assistant 模块**
+ * （设计稿 §6 判据二），也不写账本（判据三）。
+ *
+ * 可逆判据落在「不调 `create` 就什么都没有」：本文件不 spawn、不建 view、不 mkdir——
+ * 那些都发生在用户第一次点菜单、渲染层调 `attach` 之后。
+ */
+
+export type BypassEmbedComposition = {
+  register: (ipcMain: Pick<IpcMain, 'handle' | 'on'>) => void
+  /** 退出路径：摘视图、杀子进程。不写日志、不落盘。 */
+  dispose: () => void
+}
+
+export function createBypassEmbedComposition(input: {
+  getMainWindow: () => BrowserWindow | null
+  userDataDir: string
+  isPackaged: boolean
+  resourcesPath: string
+  env?: Readonly<Record<string, string | undefined>>
+}): BypassEmbedComposition {
+  const config = resolveBypassEmbedConfig({
+    userDataDir: input.userDataDir,
+    isPackaged: input.isPackaged,
+    resourcesPath: input.resourcesPath,
+    ...(input.env === undefined ? {} : { env: input.env })
+  })
+
+  const process = createBypassEmbedProcess({
+    config,
+    deps: {
+      spawn,
+      kill: (pid, signal) => {
+        try {
+          globalThis.process.kill(pid, signal)
+        } catch {
+          /* 已经退出 */
+        }
+      },
+      // 「pid + 启动时刻 + 命令」三者的唯一来源：`ps` 本身。启动时刻用 lstart 原串，逐字比较。
+      readProcess: (pid) => {
+        const lstart = execFileSyncText('ps', ['-p', String(pid), '-o', 'lstart='])
+        const command = execFileSyncText('ps', ['-p', String(pid), '-o', 'command='])
+        if (lstart === null || command === null || lstart.length === 0 || command.length === 0) return null
+        return { startedAt: lstart, command }
+      },
+      now: () => Date.now()
+    }
+  })
+
+  let host: ReturnType<typeof createBypassEmbedHost> | null = null
+  const hostFor = (): ReturnType<typeof createBypassEmbedHost> | null => {
+    if (host !== null) return host
+    const window = input.getMainWindow()
+    if (window === null) return null
+    host = createBypassEmbedHost({ window, process })
+    return host
+  }
+
+  return {
+    register: (ipcMain) => {
+      registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
+    },
+    dispose: () => {
+      host?.dispose()
+      host = null
+      process.dispose()
+    }
+  }
+}
+
+/** `ps` 的同步读法：失败一律 null（进程不在就是 null，不是抛错）。 */
+function execFileSyncText(file: string, args: readonly string[]): string | null {
+  try {
+    const { execFileSync } = require('node:child_process') as typeof import('node:child_process')
+    return execFileSync(file, [...args], { encoding: 'utf8' }).trim()
+  } catch {
+    return null
+  }
+}
+
+type BypassEmbedCompositionDeps = {
+  getMainWindow: () => BrowserWindow | null
+  userDataDir: string
+  isPackaged: boolean
+  resourcesPath: string
+}
+
+let compositionInstance: BypassEmbedComposition | null = null
+let compositionDeps: BypassEmbedCompositionDeps | null = null
+
+/**
+ * 单例的装配口：`app.ts` 只调一次 configure，之后 register / dispose 都从这里取。
+ *
+ * 为什么要这层：`app.getPath('userData')` 是**构造期不能读**的那类调用（时机语义），所以路径由
+ * 调用方在 app ready 之后传进来；而 `app.ts` 又受体积门禁约束，装配细节不该堆在入口文件里。
+ */
+export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps): void {
+  compositionDeps = deps
+}
+
+export function getBypassEmbedComposition(): BypassEmbedComposition {
+  if (compositionInstance !== null) return compositionInstance
+  if (compositionDeps === null) throw new Error('bypass-embed-composition-not-configured')
+  compositionInstance = createBypassEmbedComposition(compositionDeps)
+  return compositionInstance
+}

@@ -322,6 +322,17 @@ export const IpcChannels = {
   workspaceTabsHostLifecycle: 'platform:workspace-tabs-host-lifecycle',
   /** Main → renderer 的定向布局事件（含真实 layoutRevision）。 */
   workspaceEvent: 'platform:workspace-event',
+  /**
+   * 旁路（AI 直连页）：把 DSH 自己的 web 界面嵌进主窗的一块矩形。
+   *
+   * 五条只服务这一页，且**不 attach 就不起进程**（「不点它 → 与今天完全一样」的可逆判据）。
+   * 地址与一次性 token 只在主进程内存里，`status` 不回传 url。
+   */
+  bypassEmbedAttach: 'platform:bypass-embed-attach',
+  bypassEmbedSetBounds: 'platform:bypass-embed-set-bounds',
+  bypassEmbedDetach: 'platform:bypass-embed-detach',
+  bypassEmbedRetry: 'platform:bypass-embed-retry',
+  bypassEmbedStatus: 'platform:bypass-embed-status',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 import { IpcChannels } from '../ipc/channels'
+import { createBypassEmbedNamespace } from './namespaces/bypassEmbed'
 import { createNotificationsNamespace } from './namespaces/notifications'
 import { createAgentsNamespace, createAssistantsNamespace } from './agentNamespaces'
 import type {
@@ -305,6 +306,8 @@ const api = {
     }
   },
   notifications: createNotificationsNamespace(ipcRenderer),
+  /** 旁路（AI 直连页）：五条，只服务那一页；不 attach 就不起进程。 */
+  bypassEmbed: createBypassEmbedNamespace(ipcRenderer),
   jobs: {
     getRun: (runId: string) => ipcRenderer.invoke(IpcChannels.jobsGetRun, runId),
     listRunPage: (query?: unknown) => ipcRenderer.invoke(IpcChannels.jobsListRunPage, query),

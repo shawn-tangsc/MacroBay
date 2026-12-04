@@ -138,6 +138,7 @@ import { runProductBootstrap } from './productBootstrap'
 import { showBootFailurePage } from './bootFailureWindow'
 import { registerProductIpcEventSender } from '../ipc/productIpcEventBridge'
 import { createJobRunQueryService, createJobRunSqliteStore, createJobRuntime, createJobScheduleQueryService, scheduleJobRunRetention, type JobRuntime } from '../../jobs'
+import { configureBypassEmbedComposition, getBypassEmbedComposition } from './composition/bypassEmbed'
 import { registerNotificationIpcHandlers } from '../../notifications/ipc/notificationIpcHandlers'
 import { configureNotificationRuntime, getNotificationRuntime } from '../../notifications/ipc/registerNotificationIpc'
 import { createTaskFailureNotifier } from './taskFailureNotifications'
@@ -399,7 +400,9 @@ const runtimeDisposer = createRuntimeDisposer({
     () => larkRuntimeManager.dispose(),
     () => qqRuntimeManager.dispose(),
     () => discordRuntimeManager.dispose(),
-    () => wechatRuntimeManager.dispose()
+    () => wechatRuntimeManager.dispose(),
+    // 旁路子进程：退出必须收掉，否则应用关了它还占着一个端口。
+    async () => { getBypassEmbedComposition().dispose() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
   stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
@@ -773,6 +776,8 @@ function registerIpcHandlers(
   })
 
   registerNotificationIpcHandlers()
+  configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath })
+  getBypassEmbedComposition().register(ipcMain)
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
 
