@@ -44,6 +44,7 @@ const productMenuEntries: readonly GeneratedProductMenuEntry[] = [
 const builtInPageLoaders: Record<(typeof builtInWorkspacePages)[number]['pageId'], ShellWorkspacePageLoader> = {
   assistants: async () => ({ module: 'platform.assistants' }),
   agents: async () => ({ module: 'platform.agents' }),
+  bypass: async () => ({ module: 'platform.bypass' }),
   settings: async () => ({ module: 'platform.settings' })
 }
 
@@ -71,7 +72,7 @@ describe('shell workspace page registry（P2-01 loader 投影）', () => {
     const mainKeys = platformRegistry().list().map((summary) => summary.menuKey)
     const shellKeys = shellRegistry().list().map((page) => page.menuKey)
 
-    expect([...navKeys].sort()).toEqual(['/sample-addon/legacy', '/sample-addon/overview', 'agents', 'assistants', 'settings'])
+    expect([...navKeys].sort()).toEqual(['/sample-addon/legacy', '/sample-addon/overview', 'agents', 'assistants', 'bypass', 'settings'])
     expect([...shellKeys].sort()).toEqual([...navKeys].sort())
     expect([...mainKeys].sort()).toEqual([...navKeys].sort())
     // pageId 侧同样逐项相等（避免只对上菜单键而实例身份分叉）

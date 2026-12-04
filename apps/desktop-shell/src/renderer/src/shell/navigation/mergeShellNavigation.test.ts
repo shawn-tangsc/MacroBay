@@ -36,8 +36,8 @@ describe('mergeShellNavigation', () => {
 
     const items = mergeShellNavItems('zh-CN', productMenuEntries)
 
-    expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'settings', '/sample-product/trades'])
-    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', '设置', '交易复盘'])
+    expect(items.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.label)).toEqual(['助手', '智能体', 'AI（直连）', '设置', '交易复盘'])
   })
 
   it('separates settings into the bottom sidebar menu', () => {
@@ -56,7 +56,7 @@ describe('mergeShellNavigation', () => {
 
     const layout = splitShellSidebarNavItems(items)
 
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'agents', '/sample-product/trades'])
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', '/sample-product/trades'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
@@ -137,8 +137,8 @@ describe('mergeShellNavigation', () => {
       }
     ] as const satisfies readonly GeneratedProductMenuEntry[])
 
-    expect(items.map((item) => item.pageId)).toEqual(['assistants', 'agents', 'settings', 'sample-product.trades'])
-    expect(items.map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'settings', '/sample-product/trades'])
+    expect(items.map((item) => item.pageId)).toEqual(['assistants', 'agents', 'bypass', 'settings', 'sample-product.trades'])
+    expect(items.map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/trades'])
     expect(items.every((item) => item.supportsDetached)).toBe(true)
     expect(items.every((item) => item.allowMultipleInstances === false)).toBe(true)
   })
@@ -163,7 +163,7 @@ describe('mergeShellNavigation', () => {
     const extended = items.find((item) => item.key === '/sample-product/portfolio')
     expect(legacy).toMatchObject({ supportsDetached: true, allowMultipleInstances: false })
     expect(extended).toMatchObject({ supportsDetached: true, allowMultipleInstances: true })
-    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'settings'])
+    expect(mergeShellNavItems('zh-CN', []).map((item) => item.menuKey)).toEqual(['assistants', 'agents', 'bypass', 'settings'])
   })
 
   it('never promotes settings sub-panels to top-level menu items', () => {
@@ -231,7 +231,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/second'
     ])
   })
@@ -245,7 +245,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     expect(items.map((item) => item.key)).toEqual([
       '/sample-product/intelligence',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/first'
     ])
 
@@ -256,7 +256,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
 
     // 零个 home：内置页在前，产品页仍按 order —— 与今天的形状逐字一致。
     expect(withoutHome.map((item) => item.key)).toEqual([
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/first',
       '/sample-product/intelligence'
     ])
@@ -267,7 +267,7 @@ describe('默认首页排在菜单第一位（规则，不是调 order）', () =
     const withBuiltInHome = base.map((item) => (item.key === 'agents' ? { ...item, home: true as const } : item))
 
     expect(orderShellNavItems(withBuiltInHome).map((item) => item.key)).toEqual([
-      'agents', 'assistants', 'settings', '/sample-product/only'
+      'agents', 'assistants', 'bypass', 'settings', '/sample-product/only'
     ])
   })
 
@@ -297,7 +297,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
     const entries = [entry(10, 'alpha'), entry(10, 'beta')] as const
     const first = mergeShellNavItems('en-US', entries).map((item) => item.key)
 
-    expect(first).toEqual(['assistants', 'agents', 'settings', '/sample-product/alpha', '/sample-product/beta'])
+    expect(first).toEqual(['assistants', 'agents', 'bypass', 'settings', '/sample-product/alpha', '/sample-product/beta'])
     // 同一个输入跑多次：结果逐字相同（偶发换位是最难查的一类缺陷，趁现在钉住）。
     for (let run = 0; run < 25; run += 1) {
       expect(mergeShellNavItems('en-US', entries).map((item) => item.key)).toEqual(first)
@@ -310,7 +310,7 @@ describe('菜单排序的稳定性（契约 §4c 硬约束：同 order 保持注
 
     expect(keys).toEqual([
       '/sample-product/gamma',
-      'assistants', 'agents', 'settings',
+      'assistants', 'agents', 'bypass', 'settings',
       '/sample-product/alpha', '/sample-product/beta'
     ])
   })

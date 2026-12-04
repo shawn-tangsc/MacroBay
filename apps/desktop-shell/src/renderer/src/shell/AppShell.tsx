@@ -280,6 +280,8 @@ function AppShellContent(props: { onLanguageChange?: (language: AppLanguage) => 
       builtInPageLoaders: {
         assistants: () => Promise.resolve(null),
         agents: () => Promise.resolve(null),
+        // 旁路页的正文由 AppShellView 的 mounts 直接给（主进程视图盖在它上面），loader 只占位。
+        bypass: () => Promise.resolve(null),
         settings: () => Promise.resolve(null)
       }
     }).list().map((page: ShellWorkspacePage) => ({

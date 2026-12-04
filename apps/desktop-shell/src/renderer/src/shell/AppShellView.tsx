@@ -12,6 +12,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
+import { BypassEmbedPage } from './bypass/BypassEmbedPage'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -217,6 +218,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       return (
         <>
           {builtInPages.render(activeNavKey, {
+            bypass: () => <BypassEmbedPage language={settings.language} />,
             assistants: () => (
               <AssistantPage
                 language={settings.language}
@@ -287,6 +289,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         onUpdateSettings={updateSettings}
       />
     ),
+    bypass: () => <BypassEmbedPage language={settings.language} />,
     settings: () => renderSettings()
   }
 
@@ -299,6 +302,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
       mounts: {
         assistants: () => pageMountsRef.current?.assistants() ?? null,
         agents: () => pageMountsRef.current?.agents() ?? null,
+        bypass: () => pageMountsRef.current?.bypass() ?? null,
         settings: () => pageMountsRef.current?.settings() ?? null
       }
     }),

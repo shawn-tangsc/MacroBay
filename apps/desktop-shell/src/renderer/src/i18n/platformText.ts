@@ -20,9 +20,14 @@ export type PlatformText = {
     chat: string
     assistants: string
     agents: string
+    bypass: string
     data: string
     docs: string
     settings: string
+  }
+  /** AI（直连）旁路页：只有一块加载文案；失败/重试走平台 StateView 的键。 */
+  bypass: {
+    loading: string
   }
   status: {
     productLoaded: string
@@ -1665,9 +1670,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: '聊天',
       assistants: '助手',
       agents: '智能体',
+      bypass: 'AI（直连）',
       data: '数据',
       docs: '文档',
       settings: '设置'
+    },
+    bypass: {
+      loading: '正在启动它自己的界面…'
     },
     status: {
       productLoaded: '个产品已加载',
@@ -3126,9 +3135,13 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       chat: 'Chat',
       assistants: 'Assistants',
       agents: 'Agents',
+      bypass: 'AI (direct)',
       data: 'Data',
       docs: 'Docs',
       settings: 'Settings'
+    },
+    bypass: {
+      loading: 'Starting its own interface…'
     },
     status: {
       productLoaded: 'product loaded',

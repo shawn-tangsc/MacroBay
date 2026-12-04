@@ -36,6 +36,7 @@ function builtInPageLabels(language: AppLanguage): Record<BuiltInWorkspacePageTi
   return {
     'nav.assistants': t.nav.assistants,
     'nav.agents': t.nav.agents,
+    'nav.bypass': t.nav.bypass,
     'nav.settings': t.nav.settings
   }
 }
@@ -56,7 +57,7 @@ export function createBuiltInNavItems(language: AppLanguage): BuiltInNavItem[] {
 }
 
 export function isBuiltInNavItemId(value: string): value is BuiltInNavItemId {
-  return value === 'assistants' || value === 'agents' || value === 'settings'
+  return value === 'assistants' || value === 'agents' || value === 'bypass' || value === 'settings'
 }
 
 export type BuiltInSettingsPanelId =

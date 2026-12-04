@@ -17,6 +17,7 @@ import {
 import {
   PINNED_MODEL_IDS_STORAGE_KEY, parsePinnedModelIds, serializePinnedModelIds, togglePinnedModelId
 } from '../modelPins'
+import { BypassEmbedPage } from '../bypass/BypassEmbedPage'
 import { AssistantLibrarySettingsPage } from '../settings/assistants/AssistantLibrarySettingsPage'
 import { NotificationSettingsScreen } from '../settings/NotificationSettingsScreen'
 import { StorageCacheSettingsPage } from '../settings/storage-cache/StorageCacheSettingsPage'
@@ -270,6 +271,8 @@ export function createWorkspacePageContentProvider(options: {
   const detachedMountsFor = (language: AppLanguage): BuiltInPageMounts => ({
     assistants: () => <DetachedAssistantBody language={language} />,
     agents: () => <DetachedAgentBody language={language} />,
+    // 页窗里没有主窗的视图宿主：这一页会如实显示「打不开 + 原因」，而不是空白。
+    bypass: () => <BypassEmbedPage language={language} />,
     settings: () => <DetachedSettingsBody language={language} settingsPanelEntries={settingsPanelEntries} />
   })
   return Object.freeze({
