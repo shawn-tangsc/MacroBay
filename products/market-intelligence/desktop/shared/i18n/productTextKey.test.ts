@@ -6,9 +6,11 @@ import { productTextKeys, resolveProductTextKey } from './productTextKey'
 const LANGUAGES = ['zh-CN', 'en-US'] as const
 
 /**
- * 两处**有意留空**的句子：`states.available` 与 `changeWindows.latest` 在界面上不需要文字
- * （前者的「正常」不显示标签，后者不带变化量后缀）。写进测试是为了让「多出第三个空串」
- * 当场变红——空串和「键不存在」解析结果一样，靠肉眼看不出差别。
+ * **有意留空**的句子，逐条具名并写清为什么必须空。
+ *
+ * 写进测试是为了让「多出一个空串」当场变红——空串和「键不存在」的解析结果一样，靠肉眼看不出
+ * 差别。所以这张表**不是**「所有空串都合规」的豁免：每一条都要有理由，理由写不出来就说明它
+ * 不该空（那就去写一句真话，别登记）。
  */
 /**
  * 按语言不同的**数字单位词**，只有一侧存在的那几个键，逐条具名。
@@ -27,9 +29,23 @@ const LANGUAGE_SPECIFIC_KEYS = [
 ] as const
 
 const DELIBERATELY_EMPTY = [
-  'pages.intelligence.portal.dashboard.dailyBriefing.states.available',
-  'pages.intelligence.portal.dashboard.dailyBriefing.changeWindows.latest'
-]
+  {
+    key: 'pages.intelligence.portal.dashboard.dailyBriefing.states.available',
+    reason: '「正常」不显示标签：状态句在健康那一档整句不出现，不是换个说法'
+  },
+  {
+    key: 'pages.intelligence.portal.dashboard.dailyBriefing.changeWindows.latest',
+    reason: '「最新」不带变化量后缀：那一档只写窗口名，后面没有可加的短语'
+  },
+  {
+    key: 'pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.unknown',
+    // 消费者是 `CardZodiacMark`：干支名为空时整枚徽记不渲染（用户 2026-12-03 定的「来源未知
+    // 不配生肖」）。给它写一句真话，卡标题前就会多出一个没有生肖的空框。
+    reason: '来源未知不配生肖：名称为空时整枚徽记不出现，写任何一句都会变成空框里的字'
+  }
+] as const
+
+const DELIBERATELY_EMPTY_KEYS: readonly string[] = DELIBERATELY_EMPTY.map((entry) => entry.key)
 
 describe('product text dotted-key resolver', () => {
   it('resolves a nested sentence the same way the object reads it', () => {
@@ -46,7 +62,7 @@ describe('product text dotted-key resolver', () => {
 
   it('covers every leaf in both languages', () => {
     for (const key of productTextKeys('zh-CN')) {
-      if (DELIBERATELY_EMPTY.includes(key)) continue
+      if (DELIBERATELY_EMPTY_KEYS.includes(key)) continue
       // A named one-sided unit is only asserted on the side it belongs to.
       const languageSpecific = LANGUAGE_SPECIFIC_KEYS.find((entry) => entry.key === key)
       expect(resolveProductTextKey('zh-CN', key), `zh-CN ${key}`).not.toBe('')
@@ -55,9 +71,19 @@ describe('product text dotted-key resolver', () => {
     }
   })
 
+  it('makes every deliberately empty sentence say why it has to be empty', () => {
+    // 「理由写不出来就不该空」：没有这句，清单就会退化成「所有空串都合规」，而它的全部价值
+    // 恰恰是逼人解释每一个空串。
+    for (const entry of DELIBERATELY_EMPTY) {
+      expect(entry.reason.trim().length, `${entry.key} needs a reason`).toBeGreaterThan(8)
+      expect(resolveProductTextKey('zh-CN', entry.key), `${entry.key} is not actually empty`).toBe('')
+      expect(resolveProductTextKey('en-US', entry.key), `${entry.key} is empty in one locale only`).toBe('')
+    }
+  })
+
   it('keeps the deliberately empty sentences the only ones', () => {
     const empty = [...productTextKeys('zh-CN')].filter((key) => resolveProductTextKey('zh-CN', key) === '')
-    expect(empty.sort()).toEqual([...DELIBERATELY_EMPTY].sort())
+    expect(empty.sort()).toEqual([...DELIBERATELY_EMPTY_KEYS].sort())
   })
 
   it('keeps both language tables on the same key set, minus the named one-sided units', () => {
