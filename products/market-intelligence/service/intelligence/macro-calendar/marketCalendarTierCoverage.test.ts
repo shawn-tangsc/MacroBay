@@ -30,17 +30,21 @@ describe('分级缺口守卫', () => {
     expect(unregisteredHighImportanceIndicators(['US.ADP.SA.CHANGE'])).toEqual([])
   })
 
-  it('写进「有意不纳入」并给了理由，也不再报——但理由不许是空的', () => {
-    const code = Object.keys(untieredByDesign)[0]!
-    expect(tierCoverageOf(code)).toMatchObject({ kind: 'excluded' })
-    expect(unregisteredHighImportanceIndicators([code])).toEqual([])
-    for (const [key, reason] of Object.entries(untieredByDesign)) {
-      expect(reason.trim().length, `${key} 的理由是空的`).toBeGreaterThan(4)
+  it('命中「有意不纳入」的族就不再报——但每条规则的理由不许是空的', () => {
+    // 按前缀命中：这一族里将来新增的测度自动落进同一条理由，不必逐码再登记。
+    expect(tierCoverageOf('US.API_CRUDE_STOCKS.NONE.CHANGE')).toMatchObject({ kind: 'excluded' })
+    expect(tierCoverageOf('US.API_CUSHING_STOCKS.NONE.CHANGE')).toMatchObject({ kind: 'excluded' })
+    expect(unregisteredHighImportanceIndicators(['US.API_CRUDE_STOCKS.NONE.CHANGE'])).toEqual([])
+    for (const rule of untieredByDesign) {
+      expect(rule.reason.trim().length, `${rule.prefix} 的理由是空的`).toBeGreaterThan(4)
+      // 前缀必须是「码族前缀」：以 `US.` 开头，且不以完整码段的形态冒充某个具体码。
+      expect(rule.prefix.startsWith('US.')).toBe(true)
     }
   })
 
-  it('同一支码不可能既分级又在「不纳入」清单里：两处各说一套，界面会跟着清单走', () => {
-    const both = Object.keys(untieredByDesign).filter((code) => marketCalendarTierByMetricKey[code] !== undefined)
+  it('同一支码不可能既分级又命中「不纳入」规则：两处各说一套，界面会跟着清单走', () => {
+    const both = Object.keys(marketCalendarTierByMetricKey).filter((code) => (
+      untieredByDesign.some((rule) => code.startsWith(rule.prefix))))
     expect(both).toEqual([])
   })
 })
