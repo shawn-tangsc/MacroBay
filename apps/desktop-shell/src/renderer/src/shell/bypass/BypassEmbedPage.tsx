@@ -38,9 +38,9 @@ export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }
   const reportBounds = useCallback(() => {
     const element = hostRef.current
     if (element === null) return
-    const rect = rectOf(element)
-    if (rect.width <= 0 || rect.height <= 0) return
-    void window.platform.bypassEmbed.setBounds(rect)
+    // **0 尺寸也要报**：页签宿主把非活动页 hidden 起来（不卸载），0×0 正是「这一页现在不可见」的
+    // 唯一信号；在这里 return 掉，原生子视图就会一直浮在上面盖住别的页（2026-12-04 真机 bug）。
+    void window.platform.bypassEmbed.setBounds(rectOf(element))
   }, [])
 
   useEffect(() => {

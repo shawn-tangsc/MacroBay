@@ -1,6 +1,7 @@
 import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
+
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
 /**
@@ -40,6 +41,21 @@ export function isUsableRect(rect: unknown): rect is BypassEmbedRect {
   const values = [candidate.x, candidate.y, candidate.width, candidate.height]
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return false
   return (candidate.width as number) > 0 && (candidate.height as number) > 0
+}
+
+/**
+ * 尺寸上报专用的校验：**允许 0**。
+ *
+ * 页签宿主把非活动页 `hidden` 起来（不卸载），那块矩形的宽高会变成 0——这正是「这一页现在不可见」
+ * 的唯一信号。如果这里也按「宽高必须为正」判，主进程就永远收不到「收起视图」这件事，
+ * 原生子视图会一直浮在最上面盖住别的页（2026-12-04 用户真机撞到的那个 bug）。
+ */
+export function isUsableBoundsRect(rect: unknown): rect is BypassEmbedRect {
+  if (typeof rect !== 'object' || rect === null) return false
+  const candidate = rect as Record<string, unknown>
+  const values = [candidate.x, candidate.y, candidate.width, candidate.height]
+  if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return false
+  return (candidate.width as number) >= 0 && (candidate.height as number) >= 0
 }
 
 /** 视口是留给我们自己的：它超出的部分不该被画到页头或侧栏上。 */

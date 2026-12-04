@@ -1,7 +1,7 @@
 import type { BrowserWindow, IpcMain } from 'electron'
 
 import { IpcChannels } from '../../ipc/channels'
-import { clampRectToWindow, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from './bypassEmbedHost'
+import { clampRectToWindow, isUsableBoundsRect, isUsableRect, type BypassEmbedHost, type BypassEmbedRect } from './bypassEmbedHost'
 
 /**
  * Owner: platform/desktop/main/bypassEmbed。
@@ -62,8 +62,9 @@ export function registerBypassEmbedIpc(
     const host = hostOrThrow(event)
     const window = input.getMainWindow()
     if (window === null) return undefined
-    if (!isUsableRect(rect)) return undefined
-    host.setBounds(clampRectToWindow(rect, { width: window.getContentBounds().width, height: window.getContentBounds().height }))
+    // 这里允许 0：0×0 是「这一页被隐藏了」，主进程据此把视图收起来。
+    if (!isUsableBoundsRect(rect)) return undefined
+    host.setBounds(rect)
     return undefined
   })
 
