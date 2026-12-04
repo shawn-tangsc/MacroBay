@@ -34,3 +34,14 @@ export type McpServerInfo = {
   name: string
   version: string
 }
+
+/**
+ * 连接观察点的事件：只描述「收到了哪种请求」，不携带请求内容与令牌。
+ *
+ * 用途是具名诊断——旁路那侧要能区分「服务没起」「令牌不对」「握不上」，
+ * 而这三者在子进程那侧只表现为「工具不见了」。
+ */
+export type McpHttpServerEvent =
+  | { kind: 'unauthorized' }
+  | { kind: 'initialize' }
+  | { kind: 'tools-listed'; count: number }

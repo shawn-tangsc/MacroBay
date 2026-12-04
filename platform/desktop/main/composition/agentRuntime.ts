@@ -18,6 +18,7 @@ import { syncInUseModelPatrolSchedule } from '../../../ai/providers/registerInUs
 import { ProductAgentToolHandlerRegistration } from '../../../ai/agent-platform/productTools/productAgentToolBootstrapContracts'
 import { ProductAgentToolRegistry, ProductAgentToolRuntimeService } from '../../../ai/agent-platform/productTools'
 import { createSqliteProductAgentToolTraceRepository } from '../../../ai/agent-platform/productTools/createSqliteProductAgentToolTraceRepository'
+import { setProductMcpToolSource } from '../mcp/productMcpTools'
 import { reportPanelWorkspaceFlush } from '../workspace/panelWorkspaceStartupReport'
 import { refreshAgentMcpTools } from '../agentMcpRefresh'
 import { createMcpRuntimeServerHostFactory } from '../mcpRuntimeServerHostFactory'
@@ -124,6 +125,9 @@ const productAgentToolRuntimeService = new ProductAgentToolRuntimeService({
 function registerProductAgentToolHandler(registration: ProductAgentToolHandlerRegistration): void {
   productAgentToolRegistry.registerHandler(registration)
 }
+// 旁路的 MCP 暴露：工具清单从这张产品工具表长出来（产品加一个只读能力，那边自动多一个工具）。
+// 这里只给取数函数，不在装配期取——旁路是懒启动的，取数发生在用户真的点开那一页时。
+setProductMcpToolSource(() => productAgentToolRegistry.listResolvedRegistrations())
 const mcpRuntimeService = new McpRuntimeService({
   toolRegistry,
   createServerHost: createMcpRuntimeServerHostFactory({}),

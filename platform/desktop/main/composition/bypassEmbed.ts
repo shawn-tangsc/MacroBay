@@ -15,6 +15,9 @@ import {
   type BypassEmbedProviderSummary
 } from '../bypassEmbed/bypassEmbedCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
+import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
+import { resolveProductMcpTools } from '../mcp/productMcpTools'
+import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
 
@@ -69,6 +72,17 @@ export function createBypassEmbedComposition(input: {
     revealApiKey: input.revealApiKey
   })
 
+  // 观潮的平台能力给 chief 用：工具清单从产品工具表长出来（这里不 import 任何产品）。
+  // 起停跟子进程同生共死——它不点这一页就一个服务也没有。
+  const mcp = createBypassMcpProvider({
+    resolveTools: () => resolveProductMcpTools(),
+    startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
+    stopServer: () => stopIntelligenceMcpServer(),
+    log: (line) => {
+      console.warn(`[bypass-embed] ${line}`)
+    }
+  })
+
   const process = createBypassEmbedProcess({
     config,
     resolveCredential: () => credential.resolve(),
@@ -87,6 +101,11 @@ export function createBypassEmbedComposition(input: {
     sharedWritingBlock: readSharedWritingBlock(),
     onPresetsFailure: (reason) => {
       console.warn(`[bypass-embed] presets ${reason}`)
+    },
+    startMcp: () => mcp.start(),
+    stopMcp: () => mcp.stop(),
+    onMcpLog: (line) => {
+      console.warn(`[bypass-embed] ${line}`)
     },
     sweepOrphans: () => {
       // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。

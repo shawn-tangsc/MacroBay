@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto'
 
-import { createMcpHttpServer, type McpHttpServerHandle, type McpServerTool } from '../../../mcp/server'
+import {
+  createMcpHttpServer,
+  type McpHttpServerEvent,
+  type McpHttpServerHandle,
+  type McpServerTool
+} from '../../../mcp/server'
 
 /**
  * 观潮这侧 MCP 服务端的启动器（给旁路的 chief 用）。
@@ -32,6 +37,8 @@ let starting: Promise<IntelligenceMcpEndpoint> | null = null
 export async function startIntelligenceMcpServer(input: {
   tools: readonly McpServerTool[]
   serverInfo?: { name: string; version: string }
+  /** 只观察「收到了哪种请求」（不含请求内容与令牌），调用方据此留具名日志。 */
+  onEvent?: (event: McpHttpServerEvent) => void
 }): Promise<IntelligenceMcpEndpoint> {
   if (running !== null) {
     return { url: running.handle.url, token: running.token, port: running.handle.port }
@@ -44,7 +51,8 @@ export async function startIntelligenceMcpServer(input: {
       const handle = await createMcpHttpServer({
         serverInfo: input.serverInfo ?? { name: 'macrobay-intelligence', version: '0.0.1' },
         tools: input.tools,
-        token
+        token,
+        ...(input.onEvent === undefined ? {} : { onEvent: input.onEvent })
       })
       running = { handle, token }
       return { url: handle.url, token, port: handle.port }

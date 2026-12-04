@@ -141,3 +141,45 @@ describe('ProductAgentToolRegistry write registrations', () => {
     expect(pkg?.status).toBe('missing-handler')
   })
 })
+
+describe('ProductAgentToolRegistry.listResolvedRegistrations（旁路 MCP 的唯一取数口）', () => {
+  const meta = (toolName: string, handlerId: string) => ({
+    toolName,
+    productId: 'market-intelligence',
+    handlerId,
+    inputSchema: { type: 'object' as const },
+    outputSchema: { type: 'object' as const },
+    schemaVersion: 1,
+    description: toolName,
+    readOnly: true,
+    requiresTemporalBoundary: false,
+    requiresApproval: 'never' as const
+  })
+
+  it('只返回既有声明又有处理函数的工具，按工具名稳定排序', () => {
+    const registry = new ProductAgentToolRegistry()
+    registry.registerToolMetadata(meta('query_news_sentiment', 'h1'))
+    registry.registerToolMetadata(meta('get_source_health', 'h2'))
+    registry.registerToolMetadata(meta('get_dashboard_feed_status', 'h3')) // 没有 handler
+    registry.registerHandler({
+      productId: 'market-intelligence',
+      handlerId: 'h1',
+      handle: async () => ({ ok: 1 })
+    })
+    registry.registerHandler({
+      productId: 'market-intelligence',
+      handlerId: 'h2',
+      handle: async () => ({ ok: 2 })
+    })
+
+    const resolved = registry.listResolvedRegistrations()
+    expect(resolved.map((entry) => entry.toolName)).toEqual(['get_source_health', 'query_news_sentiment'])
+    expect(typeof resolved[0]!.handle).toBe('function')
+  })
+
+  it('没有处理函数的声明不出现（不给空壳工具）', () => {
+    const registry = new ProductAgentToolRegistry()
+    registry.registerToolMetadata(meta('get_source_health', 'h2'))
+    expect(registry.listResolvedRegistrations()).toEqual([])
+  })
+})

@@ -126,3 +126,32 @@ describe('MCP 服务端：真的连上去', () => {
     expect(handle!.port).toBeGreaterThan(0)
   })
 })
+
+describe('MCP 服务端：连接观察点（给旁路用具名诊断）', () => {
+  it('收到 initialize / tools/list / 错令牌各报一次，且事件里没有令牌', async () => {
+    const events: Array<Record<string, unknown>> = []
+    const token = randomBytes(16).toString('hex')
+    handle = await createMcpHttpServer({
+      serverInfo: { name: 'macrobay-intelligence', version: '0.0.1' },
+      tools: [{
+        name: 'get_dashboard_feed_status',
+        description: '来源状态',
+        inputSchema: { type: 'object', properties: {} },
+        call: async () => ({ content: [{ type: 'text', text: '{}' }] })
+      }],
+      token,
+      onEvent: (event) => { events.push(event as unknown as Record<string, unknown>) }
+    })
+
+    await post('wrong-token', rpcBody('initialize', 1))
+    await post(token, rpcBody('initialize', 2))
+    await post(token, rpcBody('tools/list', 3))
+
+    expect(events).toEqual([
+      { kind: 'unauthorized' },
+      { kind: 'initialize' },
+      { kind: 'tools-listed', count: 1 }
+    ])
+    expect(JSON.stringify(events)).not.toContain(token)
+  })
+})

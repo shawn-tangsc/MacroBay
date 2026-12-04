@@ -444,3 +444,135 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     expect(kills).toHaveLength(0)
   })
 })
+
+describe('旁路进程：把观潮的 MCP 端点交给它（失败不许拖死页面）', () => {
+  const dshPatch = (configRoot: string): string => join(configRoot, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml')
+
+  it('起服务 → 写配置 → 才 spawn（顺序：配置里必须是已经定好的端口）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const logs: string[] = []
+    const order: string[] = []
+    const { process, config } = makeWithMcp({
+      root,
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      startMcp: async () => {
+        order.push('start-mcp')
+        return { url: 'http://127.0.0.1:53195/mcp', token: 'tok-abc' }
+      },
+      onMcpLog: (line) => logs.push(line)
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    order.push('spawn')
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
+    await pending
+    expect(order).toEqual(['start-mcp', 'spawn'])
+    const patch = readFileSync(dshPatch(config.root), 'utf8')
+    expect(patch).toContain('http://127.0.0.1:53195/mcp')
+    expect(patch).toContain('Bearer tok-abc')
+    expect(logs).toContain('mcp-config-written port=53195')
+    // 令牌不进日志
+    expect(logs.join('\n')).not.toContain('tok-abc')
+  })
+
+  it('没有工具（startMcp 返回 null）→ 照常起子进程，只留具名日志', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const logs: string[] = []
+    const { process, config } = makeWithMcp({
+      root,
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      startMcp: async () => null,
+      onMcpLog: (line) => logs.push(line)
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
+    const state = await pending
+    expect(state.status).toBe('ready')
+    expect(logs).toContain('mcp-server-unavailable')
+    // 覆盖层本身还会有预置行（那是另一件事），关键是**没有**我们这段 MCP 声明。
+    const patch = existsSync(dshPatch(config.root)) ? readFileSync(dshPatch(config.root), 'utf8') : ''
+    expect(patch).not.toContain('dsh-mcp-client')
+  })
+
+  it('起服务抛错 → 照常起子进程，日志里是具名原因', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const logs: string[] = []
+    const { process } = makeWithMcp({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      startMcp: async () => { throw new Error('EADDRINUSE') },
+      onMcpLog: (line) => logs.push(line)
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
+    expect((await pending).status).toBe('ready')
+    expect(logs).toContain('mcp-server-failed: EADDRINUSE')
+  })
+
+  it('端点写不进配置 → 照常起子进程，报 mcp-config-failed', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const logs: string[] = []
+    // 端点不合格（空令牌）：写配置这一步会具名失败，子进程照常起。
+    const { process } = makeWithMcp({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      startMcp: async () => ({ url: 'http://127.0.0.1:53195/mcp', token: ' ' }),
+      onMcpLog: (line) => logs.push(line)
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
+    expect((await pending).status).toBe('ready')
+    expect(logs.some((line) => line.startsWith('mcp-config-failed:'))).toBe(true)
+  })
+
+  it('退出收掉 MCP（与子进程同生共死）', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const stopMcp = vi.fn(async () => {})
+    const { process } = makeWithMcp({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      startMcp: async () => ({ url: 'http://127.0.0.1:53195/mcp', token: 'tok' }),
+      stopMcp
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\n'))
+    await pending
+    process.dispose()
+    await vi.waitFor(() => expect(stopMcp).toHaveBeenCalledTimes(1))
+  })
+})
+
+function makeWithMcp(input: {
+  root: string
+  spawn: BypassEmbedProcessDeps['spawn']
+  startMcp?: () => Promise<{ url: string; token: string } | null>
+  stopMcp?: () => Promise<void>
+  onMcpLog?: (line: string) => void
+}) {
+  const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+  const process = createBypassEmbedProcess({
+    config,
+    killGraceMs: 5,
+    ...(input.startMcp === undefined ? {} : { startMcp: input.startMcp }),
+    ...(input.stopMcp === undefined ? {} : { stopMcp: input.stopMcp }),
+    ...(input.onMcpLog === undefined ? {} : { onMcpLog: input.onMcpLog }),
+    deps: {
+      spawn: input.spawn,
+      readProcess: () => ({ command: 'x', startedAt: 'y' }),
+      kill: () => {},
+      now: () => 0
+    }
+  })
+  return { process, config }
+}

@@ -1,4 +1,5 @@
 export type {
+  McpHttpServerEvent,
   McpServerInfo,
   McpServerTool,
   McpToolCallResult,

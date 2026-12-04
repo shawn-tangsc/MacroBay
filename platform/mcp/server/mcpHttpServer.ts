@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { timingSafeEqual } from 'node:crypto'
 
-import type { McpServerInfo, McpServerTool, McpToolCallResult } from './mcpServerTypes'
+import type { McpHttpServerEvent, McpServerInfo, McpServerTool, McpToolCallResult } from './mcpServerTypes'
 
 /**
  * 最小 MCP 服务端：JSON-RPC 2.0 over 回环 HTTP（streamable HTTP 的 `application/json` 应答形态）。
@@ -23,6 +23,8 @@ export type McpHttpServerOptions = {
   token: string
   /** 测试用：固定端口。生产传 0（系统分配）。 */
   port?: number
+  /** 连接观察点；不传就等于不观察（不影响任何行为）。 */
+  onEvent?: (event: McpHttpServerEvent) => void
 }
 
 export type McpHttpServerHandle = {
@@ -98,6 +100,8 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
       return
     }
     if (!tokenMatches(req.headers.authorization, options.token)) {
+      // 只说「有人带错令牌来了」：不回报令牌、不回报来源。
+      options.onEvent?.({ kind: 'unauthorized' })
       json(res, 401, { error: 'unauthorized' })
       return
     }
@@ -126,6 +130,7 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
 
     try {
       if (method === 'initialize') {
+        options.onEvent?.({ kind: 'initialize' })
         json(res, 200, {
           jsonrpc: '2.0',
           id,
@@ -142,6 +147,7 @@ export async function createMcpHttpServer(options: McpHttpServerOptions): Promis
         return
       }
       if (method === 'tools/list') {
+        options.onEvent?.({ kind: 'tools-listed', count: options.tools.length })
         json(res, 200, {
           jsonrpc: '2.0',
           id,

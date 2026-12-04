@@ -4,6 +4,7 @@ import { join } from 'node:path'
 
 import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
 import { ensureAgentPresets } from './bypassEmbedPresets'
+import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
@@ -82,6 +83,16 @@ export function createBypassEmbedProcess(input: {
    * 返回 null（解析不出来）⇒ **不启动**：裸连会把「代理没配」伪装成「网站坏了」。
    */
   resolveProxy?: () => Promise<{ decision: BypassProxyDecision; bypassRules: string } | null>
+  /**
+   * 起子进程前把观潮的 MCP 端点准备好（懒启动：装配点此时才真正起服务、取工具清单）。
+   * 返回 null（没有工具、或服务起不来）⇒ **不写配置、照常起子进程**：chief 没有工具，
+   * 但旁路页面必须照常可用——这一层不许把「工具没了」升级成「页面打不开」。
+   */
+  startMcp?: () => Promise<{ url: string; token: string } | null>
+  /** 退出时收掉 MCP 服务（与子进程同生共死：服务留在那里只会白占端口）。 */
+  stopMcp?: () => Promise<void>
+  /** MCP 相关的具名日志出口（**不含令牌**）。 */
+  onMcpLog?: (line: string) => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -182,6 +193,14 @@ export function createBypassEmbedProcess(input: {
     return setState({ status: 'failed', reason })
   }
 
+  /** 收 MCP：失败只记日志——退出路径不许因为一个端口没关掉就卡住。 */
+  const releaseMcp = (): void => {
+    if (input.stopMcp === undefined) return
+    void input.stopMcp().catch((error: unknown) => {
+      input.onMcpLog?.(`mcp-stop-failed: ${error instanceof Error ? error.message : String(error)}`)
+    })
+  }
+
   const startOnce = async (): Promise<BypassEmbedState> => {
     // 先把凭据要到手：拿不到就根本不启动，界面显示我们自己的话。
     let credentialEnv: Readonly<Record<string, string>> = {}
@@ -243,6 +262,31 @@ export function createBypassEmbedProcess(input: {
     if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
       // 说明里的接口：失败不许静默——日志留具名原因（页面不为一个名字打扰用户）。
       input.onWorkspaceTitleFailure?.(titleResult)
+    }
+
+    // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。
+    // 任何一步失败都只留具名日志：工具没有就没有，页面照常起来。
+    if (input.startMcp !== undefined) {
+      let endpoint: { url: string; token: string } | null = null
+      try {
+        endpoint = await input.startMcp()
+      } catch (error) {
+        input.onMcpLog?.(`mcp-server-failed: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      if (endpoint === null) {
+        input.onMcpLog?.('mcp-server-unavailable')
+      } else {
+        const result = ensureMcpClientConfig({
+          dshHome: join(config.root, 'dsh-home'),
+          url: endpoint.url,
+          token: endpoint.token
+        })
+        if (typeof result === 'string' && result.startsWith('failed:')) {
+          input.onMcpLog?.(`mcp-config-failed: ${result.slice('failed:'.length).trim()}`)
+        } else if (result === 'written') {
+          input.onMcpLog?.(`mcp-config-written port=${new URL(endpoint.url).port}`)
+        }
+      }
     }
 
     setState({ status: 'starting' })
@@ -352,6 +396,7 @@ export function createBypassEmbedProcess(input: {
       const current = child
       killChild()
       removeRecordQuietly()
+      releaseMcp()
       state = current === null ? { status: 'idle' } : { status: 'idle' }
       if (current === null) return
       await new Promise<void>((resolve) => {
@@ -367,6 +412,7 @@ export function createBypassEmbedProcess(input: {
     dispose: () => {
       killChild()
       removeRecordQuietly()
+      releaseMcp()
       state = { status: 'idle' }
     }
   }

@@ -58,6 +58,24 @@ export class ProductAgentToolRegistry {
       .sort((left, right) => left.toolName.localeCompare(right.toolName))
   }
 
+  /**
+   * 所有「既有声明又有处理函数」的工具。给旁路的 MCP 暴露用（那里的工具清单必须从这张表长出来，
+   * 不许另写一份）。顺序按产品与工具名排，保证 `tools/list` 每次一样。
+   */
+  listResolvedRegistrations(): ProductAgentToolResolvedRegistration[] {
+    const resolved: ProductAgentToolResolvedRegistration[] = []
+    for (const registration of this.metadataByKey.values()) {
+      const handler = this.handlersByKey.get(buildHandlerKey(registration.productId, registration.handlerId))
+      if (handler === undefined) continue
+      resolved.push({ ...registration, handle: handler.handle })
+    }
+    return resolved.sort((left, right) =>
+      left.productId === right.productId
+        ? left.toolName.localeCompare(right.toolName)
+        : left.productId.localeCompare(right.productId)
+    )
+  }
+
   resolve(productId: string, toolName: string): ProductAgentToolResolvedRegistration | null {
     const registration = this.metadataByKey.get(buildRegistrationKey(productId, toolName))
     if (!registration) return null
