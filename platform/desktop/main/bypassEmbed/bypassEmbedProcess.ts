@@ -64,6 +64,8 @@ export function createBypassEmbedProcess(input: {
   resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>
   /** 改名失败时的唯一出口：调用方留一条具名日志（页面不为一个名字打扰用户）。 */
   onWorkspaceTitleFailure?: (reason: string) => void
+  /** 起进程前扫一遍孤儿（命令行是 --profile web 且打开着我们私有根的进程）。 */
+  sweepOrphans?: () => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -181,6 +183,8 @@ export function createBypassEmbedProcess(input: {
       return fail(`home-unwritable: ${error instanceof Error ? error.message : String(error)}`)
     }
 
+    // 先扫孤儿：观潮被强退时子进程会留着（ppid=1），只按记录里的 pid 清会漏。
+    input.sweepOrphans?.()
     // 两件「预置它的数据」，都必须在它没起来之前做（避免和它的写入抢）：
     //  1) 默认工作区目录 → 它自己的 profile 覆盖层；
     //  2) 默认工作区标题 → 直接改它的 JSON 存档（幂等，已是目标名就不写）。

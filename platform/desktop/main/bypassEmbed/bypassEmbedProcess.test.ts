@@ -44,13 +44,14 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null> }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
     config,
     killGraceMs: 5,
     ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
+    ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
     deps: {
       spawn: input.spawn,
       readProcess: input.readProcess ?? (() => ({ command: 'x', startedAt: 'y' })),
@@ -60,6 +61,23 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
   })
   return { process, config, kills }
 }
+
+describe('旁路进程：起之前先扫孤儿', () => {
+  it('start 之前调用一次 sweepOrphans（观潮被强退时子进程会留下来）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const sweepOrphans = vi.fn()
+    const { process } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      sweepOrphans
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5030/?token=t\\n'))
+    await pending
+    expect(sweepOrphans).toHaveBeenCalledTimes(1)
+  })
+})
 
 describe('旁路进程：起进程前预置它的数据（目录 + 名字）', () => {
   it('把 documentsDirectory 写进它自己的 profile 覆盖层（不是 --patch：安装版不认那个参数）', async () => {

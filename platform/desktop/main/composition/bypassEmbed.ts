@@ -13,6 +13,7 @@ import {
   createBypassEmbedCredentialSource,
   type BypassEmbedProviderSummary
 } from '../bypassEmbed/bypassEmbedCredential'
+import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 
 /**
  * Owner: platform/desktop/main/composition。
@@ -66,6 +67,16 @@ export function createBypassEmbedComposition(input: {
   const process = createBypassEmbedProcess({
     config,
     resolveCredential: () => credential.resolve(),
+    sweepOrphans: () => {
+      // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。
+      for (const pid of selectBypassOrphans(listBypassCandidates(), config.root)) {
+        try {
+          globalThis.process.kill(pid, 'SIGTERM')
+        } catch {
+          /* 已经退出 */
+        }
+      }
+    },
     deps: {
       spawn,
       kill: (pid, signal) => {
@@ -150,4 +161,30 @@ export function getBypassEmbedComposition(): BypassEmbedComposition {
   if (compositionDeps === null) throw new Error('bypass-embed-composition-not-configured')
   compositionInstance = createBypassEmbedComposition(compositionDeps)
   return compositionInstance
+}
+
+/** 用 `ps` + `lsof` 取「命令行像它、且打开着我们根下文件」的候选；取不到就返回空（不误杀）。 */
+function listBypassCandidates(): BypassProcessSnapshot[] {
+  let listing: string
+  try {
+    listing = execFileSync('ps', ['-Ao', 'pid=,command='], { encoding: 'utf8' })
+  } catch {
+    return []
+  }
+  return listing
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.includes('cli.js') && line.includes('--profile web'))
+    .flatMap((line) => {
+      const pid = Number(line.split(/\s+/)[0])
+      if (!Number.isInteger(pid) || pid <= 0) return []
+      let open = ''
+      try {
+        open = execFileSync('lsof', ['-p', String(pid), '-Fn'], { encoding: 'utf8' })
+      } catch {
+        return []
+      }
+      const openPaths = open.split('\n').filter((entry) => entry.startsWith('n')).map((entry) => entry.slice(1))
+      return [{ pid, command: line, openPaths }]
+    })
 }

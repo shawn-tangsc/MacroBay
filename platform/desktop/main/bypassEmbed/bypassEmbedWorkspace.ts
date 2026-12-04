@@ -156,3 +156,26 @@ export function ensureProfileWorkspaceDirectory(input: {
     return `failed: ${error instanceof Error ? error.message : String(error)}`
   }
 }
+
+/**
+ * 残留进程的判据（2026-12-04 实测撞到）：观潮被强退时子进程会变成孤儿（ppid=1），
+ * 只按「上次记录里的 pid」清理会漏——记录早被下一次启动覆盖了。
+ * 所以再加一条更稳的判据：**命令行是 `--profile web`，且它打开着我们私有根下的文件**。
+ * 两条同时成立才是我们的进程；别的窗口/用户自己开的 DSH 不会被误杀。
+ */
+export type BypassProcessSnapshot = {
+  pid: number
+  command: string
+  /** 它当前打开着的文件路径（`lsof` 的 n 行）。 */
+  openPaths: readonly string[]
+}
+
+export function isBypassOrphan(candidate: BypassProcessSnapshot, root: string): boolean {
+  if (!candidate.command.includes('cli.js') || !candidate.command.includes('--profile web')) return false
+  const normalizedRoot = root.endsWith('/') ? root.slice(0, -1) : root
+  return candidate.openPaths.some((path) => path === normalizedRoot || path.startsWith(`${normalizedRoot}/`))
+}
+
+export function selectBypassOrphans(candidates: readonly BypassProcessSnapshot[], root: string): number[] {
+  return candidates.filter((candidate) => isBypassOrphan(candidate, root)).map((candidate) => candidate.pid)
+}

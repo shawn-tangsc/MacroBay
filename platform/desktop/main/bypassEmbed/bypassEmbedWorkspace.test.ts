@@ -9,6 +9,8 @@ import {
   BYPASS_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
   ensureProfileWorkspaceDirectory,
+  isBypassOrphan,
+  selectBypassOrphans,
   workspaceStorePath
 } from './bypassEmbedWorkspace'
 
@@ -110,5 +112,44 @@ describe('目录：写进它自己的 profile 覆盖层', () => {
     expect(text).toContain('something-else')
     expect(text).toContain('keep: true')
     expect(text).toContain('workspace-controller')
+  })
+})
+
+/**
+ * 残留进程判据（2026-12-04 撞到）：观潮被强退后子进程变孤儿（ppid=1），
+ * 只按「上次记录的 pid」清会漏（记录已被下一次启动覆盖）。所以看两条同时命中：
+ * 命令行是 `cli.js … --profile web`，且它打开着我们私有根下的文件。
+ */
+describe('残留进程：两条都命中才算我们的', () => {
+  const root = '/Users/x/Library/Application Support/MacroBay/bypass-embed'
+  const base = {
+    pid: 1,
+    command: '/Applications/DSH/MacOS/DSH --expose-internals /x/cli.js --profile web --host 127.0.0.1 --port 0',
+    openPaths: [`${root}/dsh-home/storages/workspace.json`]
+  }
+
+  it('命令行与打开路径都中 → 是孤儿', () => {
+    expect(isBypassOrphan(base, root)).toBe(true)
+  })
+
+  it('只像它、但打开的别处的东西（例如用户自己的 DSH 桌面端）→ 不动', () => {
+    expect(isBypassOrphan({ ...base, openPaths: ['/Users/x/.dsh/storages/workspace.json'] }, root)).toBe(false)
+  })
+
+  it('打开着我们的目录，但命令行不是 web profile → 不动', () => {
+    expect(isBypassOrphan({ ...base, command: '/x/cli.js --profile desktop' }, root)).toBe(false)
+  })
+
+  it('根目录前缀相近但不同（…-embed 与 …-embed2）→ 不算命中', () => {
+    expect(isBypassOrphan({ ...base, openPaths: [`${root}2/storages/workspace.json`] }, root)).toBe(false)
+  })
+
+  it('select 只返回命中的 pid', () => {
+    const pids = selectBypassOrphans([
+      base,
+      { ...base, pid: 2, openPaths: ['/Users/x/.dsh/…'] },
+      { ...base, pid: 3, command: '/x/cli.js --profile sdk' }
+    ], root)
+    expect(pids).toEqual([1])
   })
 })
