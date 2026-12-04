@@ -6,6 +6,10 @@ import { createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
+import {
+  createBypassEmbedCredentialSource,
+  type BypassEmbedProviderSummary
+} from '../bypassEmbed/bypassEmbedCredential'
 
 /**
  * Owner: platform/desktop/main/composition。
@@ -29,6 +33,9 @@ export function createBypassEmbedComposition(input: {
   isPackaged: boolean
   resourcesPath: string
   env?: Readonly<Record<string, string | undefined>>
+  /** 观潮自己的模型设置：旁路的 key 只从这里取（不读别处、不落盘）。 */
+  getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
+  revealApiKey: (providerId: string) => Promise<string | null>
 }): BypassEmbedComposition {
   const config = resolveBypassEmbedConfig({
     userDataDir: input.userDataDir,
@@ -37,8 +44,14 @@ export function createBypassEmbedComposition(input: {
     ...(input.env === undefined ? {} : { env: input.env })
   })
 
+  const credential = createBypassEmbedCredentialSource({
+    getProviderState: input.getProviderState,
+    revealApiKey: input.revealApiKey
+  })
+
   const process = createBypassEmbedProcess({
     config,
+    resolveCredential: () => credential.resolve(),
     deps: {
       spawn,
       kill: (pid, signal) => {
@@ -94,6 +107,8 @@ type BypassEmbedCompositionDeps = {
   userDataDir: string
   isPackaged: boolean
   resourcesPath: string
+  getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
+  revealApiKey: (providerId: string) => Promise<string | null>
 }
 
 let compositionInstance: BypassEmbedComposition | null = null

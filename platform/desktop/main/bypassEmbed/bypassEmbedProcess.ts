@@ -56,6 +56,11 @@ export function createBypassEmbedProcess(input: {
   killGraceMs?: number
   /** 状态变化通知：视图宿主据此在「起好之后又崩了」时把视图摘掉，让失败说明露出来。 */
   onStateChange?: (state: BypassEmbedState) => void
+  /**
+   * 模型凭据来源。返回 null ⇒ **不起子进程**，直接报 `model-credential-missing`。
+   * 这条顺序是刻意的：先拿不到凭据就不启动，才可能做到「永远不弹出它的登录页」。
+   */
+  resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -133,16 +138,23 @@ export function createBypassEmbedProcess(input: {
     return setState({ status: 'failed', reason })
   }
 
-  const startOnce = (): Promise<BypassEmbedState> => {
+  const startOnce = async (): Promise<BypassEmbedState> => {
+    // 先把凭据要到手：拿不到就根本不启动，界面显示我们自己的话。
+    let credentialEnv: Readonly<Record<string, string>> = {}
+    if (input.resolveCredential !== undefined) {
+      const resolved = await input.resolveCredential()
+      if (resolved === null) return fail('model-credential-missing')
+      credentialEnv = resolved
+    }
     const precondition = preconditionFailure(config.launch)
-    if (precondition !== null) return Promise.resolve(fail(precondition))
+    if (precondition !== null) return fail(precondition)
     cleanupStale()
 
     const homes = bypassEmbedHomes(config.root)
     try {
       assertIsolatedHome(config.root, homes)
     } catch (error) {
-      return Promise.resolve(fail(error instanceof Error ? error.message : 'bypass-embed-home-invalid'))
+      return fail(error instanceof Error ? error.message : 'bypass-embed-home-invalid')
     }
     mkdirSync(homes.home, { recursive: true })
     mkdirSync(homes.dshHome, { recursive: true })
@@ -150,7 +162,7 @@ export function createBypassEmbedProcess(input: {
     setState({ status: 'starting' })
     stdoutTail = ''
 
-    return new Promise<BypassEmbedState>((resolve) => {
+    return await new Promise<BypassEmbedState>((resolve) => {
       let settled = false
       const settle = (next: BypassEmbedState): void => {
         if (settled) return
@@ -159,7 +171,7 @@ export function createBypassEmbedProcess(input: {
         resolve(next)
       }
 
-      const env: NodeJS.ProcessEnv = { ...process.env, HOME: homes.home, DSH_HOME: homes.dshHome }
+      const env: NodeJS.ProcessEnv = { ...process.env, HOME: homes.home, DSH_HOME: homes.dshHome, ...credentialEnv }
       // 这两个是「父进程是谁」的痕迹：漏进去会让它以为自己在观潮的 Electron 里跑。
       delete env.ELECTRON_RUN_AS_NODE
       delete env.NODE_OPTIONS

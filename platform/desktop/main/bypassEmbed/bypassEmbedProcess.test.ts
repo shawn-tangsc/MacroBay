@@ -43,12 +43,13 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null> }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
     config,
     killGraceMs: 5,
+    ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
     deps: {
       spawn: input.spawn,
       readProcess: input.readProcess ?? (() => ({ command: 'x', startedAt: 'y' })),
@@ -58,6 +59,44 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
   })
   return { process, config, kills }
 }
+
+describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它的登录页）', () => {
+  it('resolveCredential 返回 null → failed model-credential-missing，且 spawn 一次都没调', async () => {
+    const spawn = vi.fn()
+    const { process } = make({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      resolveCredential: async () => null
+    })
+    const state = await process.start()
+    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
+    expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('拿到凭据 → 原样进子进程 env（DEEPSEEK_API_KEY），且不进状态/记录', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const root = tempRoot()
+    const { process, config } = make({
+      root,
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      resolveCredential: async () => ({ DEEPSEEK_API_KEY: 'sk-injected-into-env' })
+    })
+    const pending = process.start()
+    // 凭据是异步解析的：等 spawn 真的发生再喂地址，否则事件没人听。
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5010/?token=t\n'))
+    const state = await pending
+    expect(state.status).toBe('ready')
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.DEEPSEEK_API_KEY).toBe('sk-injected-into-env')
+    // 状态里不许出现 key
+    expect(JSON.stringify(state)).not.toContain('sk-injected-into-env')
+    // 记录文件里也不许
+    const record = readFileSync(join(config.root, 'process.json'), 'utf8')
+    expect(record).not.toContain('sk-injected-into-env')
+  })
+})
 
 describe('旁路进程：懒启动与地址解析', () => {
   it('造出来不 spawn —— 不点这个菜单就不该有进程', () => {

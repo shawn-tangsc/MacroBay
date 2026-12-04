@@ -107,7 +107,16 @@ export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }
             action={{ labelKey: 'ui.state.action.retry', onSelect: retry }}
             {...(status.reason === undefined
               ? {}
-              : { details: { bodyText: status.reason } })}
+              : {
+                  details: {
+                    // 没有凭据这一档不把内部码甩给读者：说清「去模型设置配一个」，因为这一页用的是
+                    // 观潮里那把 key；其余原因（启动超时、被系统杀掉）保留原文，便于排障。
+                    bodyText:
+                      status.reason === 'model-credential-missing'
+                        ? platformText[language].bypass.needsModel
+                        : status.reason
+                  }
+                })}
           />
         </div>
       ) : null}

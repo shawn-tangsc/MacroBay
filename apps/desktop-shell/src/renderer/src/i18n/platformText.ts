@@ -28,6 +28,8 @@ export type PlatformText = {
   /** AI（直连）旁路页：只有一块加载文案；失败/重试走平台 StateView 的键。 */
   bypass: {
     loading: string
+    /** 没有可用的 DeepSeek 凭据时，界面上要说的话（不出现它的登录页）。 */
+    needsModel: string
   }
   status: {
     productLoaded: string
@@ -1676,7 +1678,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       settings: '设置'
     },
     bypass: {
-      loading: '正在启动它自己的界面…'
+      loading: '正在启动它自己的界面…',
+      needsModel: '这一页要用观潮里配好的 DeepSeek 供应商。请先去「模型设置」填一个 API Key，回来再点一次。'
     },
     status: {
       productLoaded: '个产品已加载',
@@ -3141,7 +3144,8 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       settings: 'Settings'
     },
     bypass: {
-      loading: 'Starting its own interface…'
+      loading: 'Starting its own interface…',
+      needsModel: 'This page uses the DeepSeek provider configured in this app. Add an API Key in Model settings, then open it again.'
     },
     status: {
       productLoaded: 'product loaded',
