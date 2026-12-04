@@ -183,7 +183,7 @@ export function createBypassEmbedProcess(input: {
 
     // 两件「预置它的数据」，都必须在它没起来之前做（避免和它的写入抢）：
     //  1) 默认工作区目录 → 它自己的 profile 覆盖层；
-    //  2) 默认工作区标题 → 直接改它的 JSON 存档（幂等，已是 Tide 就不写）。
+    //  2) 默认工作区标题 → 直接改它的 JSON 存档（幂等，已是目标名就不写）。
     mkdirSync(config.workspaceDirectory, { recursive: true })
     const profileResult = ensureProfileWorkspaceDirectory({
       dshHome: join(config.root, 'dsh-home'),

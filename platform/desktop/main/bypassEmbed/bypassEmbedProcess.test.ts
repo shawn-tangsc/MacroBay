@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { resolveBypassEmbedConfig } from './bypassEmbedConfig'
+import { BYPASS_WORKSPACE_TITLE } from './bypassEmbedWorkspace'
 import { createBypassEmbedProcess, type BypassEmbedProcessDeps } from './bypassEmbedProcess'
 
 /**
@@ -81,7 +82,7 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     expect(args).not.toContain('--patch')
   })
 
-  it('默认工作区标题在起进程前被改成 Tide（存档里原来叫 default-workspace）', async () => {
+  it('默认工作区标题在起进程前被改成 macrobay-workspace（存档里原来叫 default-workspace）', async () => {
     const root = tempRoot()
     const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
     const storePath = join(config.root, 'dsh-home', 'storages', 'workspace.json')
@@ -98,9 +99,9 @@ describe('旁路进程：起进程前预置它的数据（目录 + 名字）', (
     await pending
 
     const after = JSON.parse(readFileSync(storePath, 'utf8')) as { tables: { workspaces: Record<string, { title: string }> } }
-    expect(after.tables.workspaces['w1']?.title).toBe('Tide')
+    expect(after.tables.workspaces['w1']?.title).toBe(BYPASS_WORKSPACE_TITLE)
     // 备份先落盘
-    expect(existsSync(`${storePath}.before-tide.bak`)).toBe(true)
+    expect(existsSync(`${storePath}.before-rename.bak`)).toBe(true)
   })
 })
 

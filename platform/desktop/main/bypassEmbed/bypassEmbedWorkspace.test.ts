@@ -14,7 +14,7 @@ import {
 
 /**
  * 「预置它的数据」的判据（用户 2026-12-04：不想自己动手改名）：
- *  - 名字：直接把 title 改成 Tide，**幂等**（第二次一分钱都不写）、**先备份再原子替换**、**写完读回校验**；
+ *  - 名字：直接把 title 改成目标常量（macrobay-workspace），**幂等**（第二次一分钱都不写）、**先备份再原子替换**、**写完读回校验**；
  *  - 看不懂的存档一个字节都不写（宁可保持默认名，也不能把它的数据弄坏）；
  *  - 目录：写进它自己的 profile 覆盖层（安装版 CLI 不认 `--patch`，那条路已废弃）。
  */
@@ -39,17 +39,17 @@ function seedDefaultWorkspace(dshHome: string, title = 'default-workspace'): str
   return storePath
 }
 
-describe('默认工作区标题：改成 Tide', () => {
-  it('首次改名成功，备份先落盘，读回是 Tide', () => {
+describe('默认工作区标题：改成 macrobay-workspace', () => {
+  it('首次改名成功，备份先落盘，读回是目标名', () => {
     const home = tempHome()
     const storePath = seedDefaultWorkspace(home)
     expect(ensureDefaultWorkspaceTitle({ dshHome: home })).toBe('renamed')
     const read = JSON.parse(readFileSync(storePath, 'utf8')) as { tables: { workspaces: Record<string, { title: string }> } }
     expect(read.tables.workspaces['w1']?.title).toBe(BYPASS_WORKSPACE_TITLE)
-    expect(existsSync(`${storePath}.before-tide.bak`)).toBe(true)
+    expect(existsSync(`${storePath}.before-rename.bak`)).toBe(true)
   })
 
-  it('幂等：已经是 Tide 时返回 already，且文件一个字节都不变', () => {
+  it('幂等：已经是目标名时返回 already，且文件一个字节都不变', () => {
     const home = tempHome()
     const storePath = seedDefaultWorkspace(home, BYPASS_WORKSPACE_TITLE)
     const before = readFileSync(storePath, 'utf8')
