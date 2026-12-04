@@ -232,6 +232,12 @@ export type NotificationRecord = {
    * 缺席 = 这一版没有海报（出图失败/超时/旧版次），只发正文。合并时**带了才覆盖**，不带不清空。
    */
   editionPoster?: { contentHash: string }
+  /**
+   * 这张海报要带的 caption（用户 2026-12-04 定：自动推送与手动发布**方式一致**，都带同一段字）。
+   * 由产品侧同一个构造函数产出、提交时原样带上；平台只透传，不改写、不拼接、不截断。
+   * 缺席 = 这一版图不带字（非简报推送 / 老记录）。
+   */
+  editionPosterCaption?: string
   /** 推送那一刻这一版的**海报表行**（#46）：`null`＝那一刻表里没有行（不是失败）；字段缺席＝不知道。 */
   editionPosterRow?: EditionPosterRow | null
   occurrenceCount: number
@@ -279,6 +285,8 @@ export type NotificationRequest = {
   edition?: { editionId: string; locale: string }
   /** 这一版海报的内容 hash；与 `edition` 同一口径——带了才覆盖，没带不清空（否则手动重投会抹掉海报）。 */
   editionPoster?: { contentHash: string }
+  /** 海报要带的 caption（与手动发布同一段字）：带了才覆盖，没带不清空。 */
+  editionPosterCaption?: string
   /** 这一版海报行的状态（#46）：与 `edition` 同一口径，带了才覆盖；`null` 也是带（＝没有行）。 */
   editionPosterRow?: EditionPosterRow | null
 }

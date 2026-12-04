@@ -3,7 +3,9 @@ import {
   normalizeAppliedLevels,
   normalizeEdition,
   normalizeEditionPoster,
-  normalizeEditionPosterRow
+  normalizeEditionPosterRow,
+  normalizePosterCaption,
+  normalizeRecordTimes
 } from './notificationRecordFields'
 import type { NotificationCopyParam, NotificationCopyParamRef } from '../contracts/notificationCopyPort'
 import type { NotificationCopyNumber } from '../contracts/notificationNumberFormat'
@@ -121,6 +123,10 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
     ...(normalizeEditionPoster(candidate.editionPoster) === undefined
       ? {}
       : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
+    // 海报 caption 写进去就要读得回来：它是那条消息的正文，丢了读者看到的是「一张没有字的图」。
+    ...(normalizePosterCaption(candidate.editionPosterCaption) === undefined
+      ? {}
+      : { editionPosterCaption: normalizePosterCaption(candidate.editionPosterCaption) }),
     // 海报行（#46）：`null`＝没有行、缺席＝不知道，判 `undefined` 才不把两者合并。
     ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
     dedupeKey: candidate.dedupeKey ? String(candidate.dedupeKey) : undefined,
@@ -134,13 +140,7 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
       typeof candidate.collapsedCount === 'number' && candidate.collapsedCount > 0
         ? Math.floor(candidate.collapsedCount)
         : undefined,
-    createdAt: String(candidate.createdAt ?? new Date().toISOString()),
-    updatedAt: String(candidate.updatedAt ?? candidate.createdAt ?? new Date().toISOString()),
-    readAt: candidate.readAt ? String(candidate.readAt) : undefined,
-    acknowledgedAt: candidate.acknowledgedAt ? String(candidate.acknowledgedAt) : undefined,
-    dismissedAt: candidate.dismissedAt ? String(candidate.dismissedAt) : undefined,
-    snoozedUntil: candidate.snoozedUntil ? String(candidate.snoozedUntil) : undefined,
-    expiresAt: candidate.expiresAt ? String(candidate.expiresAt) : undefined
+    ...normalizeRecordTimes(candidate, new Date().toISOString())
   }
 }
 

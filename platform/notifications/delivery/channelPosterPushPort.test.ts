@@ -107,11 +107,25 @@ describe('channelPosterPushPort', () => {
       channelId: 'channel-a',
       agentId: 'agent-a',
       source: 'notification',
-      // 正文那一条已经把话说完了：图**不带 caption**（否则读者收到同一段话两遍）。
+      // 记录没带 caption（老记录 / 非简报推送）：图不带字，保持原样，不自己编一句。
       caption: '',
       // 带内容版本：同一张图重投是同一键（幂等），换一张图就是新键（新尝试）。
       sourceId: `notification-1793875279820-1:image:${HASH}`
     })
+  })
+
+  /**
+   * 用户 2026-12-04 定：自动推送与手动发布的图**都带 caption，且逐字相同**
+   * （同一条消息里「标题行 + 导读」，由日报侧同一个构造函数产出）。平台只负责把它原样交给传输层，
+   * 不许在这里改写、拼接或截断——截断就是半句话，而读者以为那是全文。
+   */
+  it('carries the caption the record was submitted with, verbatim', async () => {
+    const { push, deliverImage } = harness()
+    const caption = '子鼠 · 市场状态\n今天三条：美元走弱、黄金站稳、纳指回补缺口'
+
+    await push({ ...RECORD, editionPosterCaption: caption })
+
+    expect(deliverImage.mock.calls[0][0]).toMatchObject({ caption })
   })
 
   it('reads the poster once for N channels', async () => {

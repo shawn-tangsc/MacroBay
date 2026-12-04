@@ -77,6 +77,11 @@ export type NotificationSubmitRequest = {
    */
   editionPoster?: { contentHash: string }
   /**
+   * 海报要带的 caption：与手动发布**同一段字**（用户 2026-12-04 定：两条路径发图方式一致）。
+   * 产品侧用同一个构造函数产出；平台原样透传给传输层。
+   */
+  editionPosterCaption?: string
+  /**
    * 推送那一刻海报表里这一版的行（#46）：`null` ＝ 那一刻表里没有行（这一版没有图，不是失败）。
    * **不传才是「不知道」**（不是简报的推送、老调用方）；传 `null` 是在陈述「查过了，没有」。
    */
