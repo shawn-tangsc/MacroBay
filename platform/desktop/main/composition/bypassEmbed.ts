@@ -1,5 +1,4 @@
-import { execFile } from 'node:child_process'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
 
@@ -84,7 +83,6 @@ export function createBypassEmbedComposition(input: {
 /** `ps` 的同步读法：失败一律 null（进程不在就是 null，不是抛错）。 */
 function execFileSyncText(file: string, args: readonly string[]): string | null {
   try {
-    const { execFileSync } = require('node:child_process') as typeof import('node:child_process')
     return execFileSync(file, [...args], { encoding: 'utf8' }).trim()
   } catch {
     return null

@@ -1,4 +1,5 @@
-import type { BrowserWindow, WebContentsView } from 'electron'
+import { WebContentsView } from 'electron'
+import type { BrowserWindow } from 'electron'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
@@ -59,10 +60,8 @@ export function createBypassEmbedHost(input: {
   /** 测试注入；生产用 `new WebContentsView(...)`。 */
   createView?: () => WebContentsView
 }): BypassEmbedHost {
-  const createView = input.createView ?? (() => {
-    // 拿不到构造器的类型也不打紧：只用到 addChildView / setBounds / webContents。
-    const { WebContentsView: View } = require('electron') as typeof import('electron')
-    return new View({
+  const createView = input.createView ?? (() =>
+    new WebContentsView({
       webPreferences: {
         // 它是独立产品，不该拿到我们的 preload，也不需要 Node。
         sandbox: true,
@@ -70,8 +69,7 @@ export function createBypassEmbedHost(input: {
         nodeIntegration: false,
         spellcheck: false
       }
-    })
-  })
+    }))
 
   let view: WebContentsView | null = null
   let attached = false
