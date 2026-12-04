@@ -281,9 +281,13 @@ describe('a read that never answers has a deadline', () => {
     try {
       const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
       const container = await mount(
-        <NewsSentimentFeature readDeadlineMs={30} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
       )
       expect(container.querySelector('.state-view--error')).toBeNull()
+      // 超时现在先给一次机会（2026-12-04：慢不等于坏），所以要等**第二次**超时才判失败。
+      await act(async () => { vi.advanceTimersByTime(31) })
+      expect(container.querySelector('.state-view--error')).toBeNull()
+      await act(async () => { vi.advanceTimersByTime(11) })
       await act(async () => { vi.advanceTimersByTime(31) })
       await act(async () => {})
       expect(container.querySelector('.state-view--error')).not.toBeNull()
@@ -291,6 +295,67 @@ describe('a read that never answers has a deadline', () => {
       expect(container.querySelector('.loading-state')).toBeNull()
     } finally {
       vi.useRealTimers()
+    }
+  })
+})
+
+describe('a slow read is retried once before it is called a failure', () => {
+  it('retries a timed-out read instead of failing on the first miss', async () => {
+    // 2026-12-04 12:33 重启后面板读失败，日志里一条原因都没有。启动期主进程在写库时 IPC 会慢，
+    // 慢不该等于坏：超时只额外给一次，第二次有数据就照常显示。
+    vi.useFakeTimers()
+    try {
+      const query = vi.fn()
+        .mockImplementationOnce(() => new Promise<NewsSentimentView>(() => {}))
+        .mockResolvedValueOnce(VIEW)
+      const container = await mount(
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => { vi.advanceTimersByTime(11) })
+      await act(async () => {})
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(container.querySelector('.state-view--error')).toBeNull()
+      expect(container.querySelectorAll('.mi-news-sentiment__drivers button').length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives up after the second timeout and offers the retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const query = vi.fn(() => new Promise<NewsSentimentView>(() => {}))
+      const container = await mount(
+        <NewsSentimentFeature readDeadlineMs={30} readRetryDelayMs={10} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => { vi.advanceTimersByTime(11) })
+      await act(async () => { vi.advanceTimersByTime(31) })
+      await act(async () => {})
+      expect(query).toHaveBeenCalledTimes(2)
+      expect(container.querySelector('.state-view--error')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('writes why the read failed, in a line that really lands in the app log', async () => {
+    // app.log 只收渲染层 console：主进程那套 console.warn 的 MI_* 标记从来没落盘
+    // （2026-12-04 查证：`grep MI_ app.log` 为 0）。这条钉住「读不到时有具名原因」。
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const query = vi.fn(async () => { throw new Error('boom') })
+      await mount(
+        <NewsSentimentFeature text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
+      )
+      const lines = warn.mock.calls.map((call) => String(call[0]))
+      const marker = lines.find((line) => line.includes('MI_NEWS_SENTIMENT_READ_FAILED'))
+      expect(marker).toBeTruthy()
+      expect(JSON.parse(marker!)).toMatchObject({ marker: 'MI_NEWS_SENTIMENT_READ_FAILED', reason: 'threw' })
+      expect(JSON.parse(marker!).error).toContain('boom')
+    } finally {
+      warn.mockRestore()
     }
   })
 })
