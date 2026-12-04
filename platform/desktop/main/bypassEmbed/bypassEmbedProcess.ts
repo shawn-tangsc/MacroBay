@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
 import { ensureAgentPresets } from './bypassEmbedPresets'
 import { ensureMcpClientConfig } from './bypassEmbedMcp'
+import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
@@ -93,6 +94,8 @@ export function createBypassEmbedProcess(input: {
   stopMcp?: () => Promise<void>
   /** MCP 相关的具名日志出口（**不含令牌**）。 */
   onMcpLog?: (line: string) => void
+  /** 首启说明预置失败时的唯一出口：留具名日志，页面不为它起不来（最坏 = 首启弹一次说明）。 */
+  onStartupNoticeFailure?: (reason: string) => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -262,6 +265,12 @@ export function createBypassEmbedProcess(input: {
     if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
       // 说明里的接口：失败不许静默——日志留具名原因（页面不为一个名字打扰用户）。
       input.onWorkspaceTitleFailure?.(titleResult)
+    }
+
+    // 它自己的「预览版说明」：把「已看过」预置进覆盖层，首启不弹（机制与边界见 bypassEmbedStartupNotice）。
+    const noticeResult = ensureStartupNoticeAcknowledged({ dshHome: join(config.root, 'dsh-home') })
+    if (typeof noticeResult === 'string' && noticeResult.startsWith('failed:')) {
+      input.onStartupNoticeFailure?.(noticeResult)
     }
 
     // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。

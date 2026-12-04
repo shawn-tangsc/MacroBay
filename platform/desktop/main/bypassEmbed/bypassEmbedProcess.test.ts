@@ -576,3 +576,20 @@ function makeWithMcp(input: {
   })
   return { process, config }
 }
+
+describe('旁路进程：起之前预置「首启说明已看过」', () => {
+  it('start 之后覆盖层里有 ui-settings-general 的确认版本（首启不弹它的说明）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5070/?token=t\n'))
+    await pending
+    const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    expect(patch).toContain('- id: ui-settings-general')
+    expect(patch).toContain('welcomeNoticeVersion')
+  })
+})

@@ -107,6 +107,9 @@ export function createBypassEmbedComposition(input: {
     onMcpLog: (line) => {
       console.warn(`[bypass-embed] ${line}`)
     },
+    onStartupNoticeFailure: (reason) => {
+      console.warn(`[bypass-embed] welcome-notice ${reason}`)
+    },
     sweepOrphans: () => {
       // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。
       for (const pid of selectBypassOrphans(listBypassCandidates(), config.root)) {
