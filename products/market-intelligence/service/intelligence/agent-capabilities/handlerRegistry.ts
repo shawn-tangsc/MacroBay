@@ -48,6 +48,14 @@ import {
   type ReadHandlerDeps
 } from './readHandlers'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
+import {
+  handleGetCapitalConditionsSnapshot,
+  handleGetFearGreedSnapshot,
+  handleGetFundingRateHistory,
+  handleGetMarketDivergence,
+  handleGetOpenInterestHistory,
+  handleGetSentimentOptionsCard
+} from './readDashboardFactHandlers'
 
 const PRODUCT_ID = 'market-intelligence'
 
@@ -104,6 +112,12 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_translation_status: read(handleGetTranslationStatus),
   get_cross_asset_snapshot: read(handleGetCrossAssetSnapshot),
   get_dashboard_feed_status: read(handleGetDashboardFeedStatus),
+  get_capital_conditions_snapshot: read(handleGetCapitalConditionsSnapshot),
+  get_fear_greed_snapshot: read(handleGetFearGreedSnapshot),
+  get_funding_rate_history: read(handleGetFundingRateHistory),
+  get_open_interest_history: read(handleGetOpenInterestHistory),
+  get_market_divergence: read(handleGetMarketDivergence),
+  get_sentiment_options_card: read(handleGetSentimentOptionsCard),
   get_daily_pulse: read(handleGetDailyPulse),
   get_latest_conclusion: read(handleGetLatestConclusion),
   describe_intelligence_capabilities: read(handleDescribeIntelligenceCapabilities),

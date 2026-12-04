@@ -1,0 +1,106 @@
+import type { IntelligenceAgentCapability } from './capabilityTypes'
+import {
+  capitalConditionsInputSchema,
+  capitalConditionsOutputSchema,
+  fearGreedSnapshotInputSchema,
+  fearGreedSnapshotOutputSchema,
+  fundingRateHistoryInputSchema,
+  fundingRateHistoryOutputSchema,
+  marketDivergenceInputSchema,
+  marketDivergenceOutputSchema,
+  openInterestHistoryInputSchema,
+  openInterestHistoryOutputSchema,
+  sentimentOptionsCardInputSchema,
+  sentimentOptionsCardOutputSchema
+} from './dashboardFactCapabilitySchemas'
+
+const READ_OUTPUT_BYTES = 64 * 1024
+
+/**
+ * 六个「面板上看得见的事实」能力（2026-12-04 从 `internal-view` 放出）。
+ *
+ * 为什么单独一支：`capabilityCatalog.ts` 已经逼近 500 行体积上限，把这六条塞进去把文件顶破了。
+ * 这不是第二份目录——它和目录里其它条目同一个类型、同一个数组：
+ * `intelligenceAgentCapabilities` 直接用 `...dashboardFactCapabilities` 展开，
+ * 所以「一个能力一个 handler」的编译期对账（`Record<CapabilityId, HandlerFactory>`）照样成立。
+ */
+export const dashboardFactCapabilities = [
+  {
+    id: 'get_capital_conditions_snapshot',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '资金面读数', 'en-US': 'Capital conditions snapshot' },
+    description:
+      '读资金面卡片那一刻的读数（稳定币、ETF、杠杆等）。状态四态原样返回：available / stale / unavailable / source-disabled，并带原因码；读不到时给原因码，不返回空数组。',
+    inputSchema: capitalConditionsInputSchema,
+    outputSchema: capitalConditionsOutputSchema,
+    handlerId: 'market-intelligence.get-capital-conditions-snapshot',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_fear_greed_snapshot',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '恐惧贪婪读数', 'en-US': 'Fear and greed snapshot' },
+    description:
+      '读恐惧贪婪指数那一刻的读数与更新时刻。四态原样返回（available / stale / unavailable / source-disabled），stale 表示拿到的是过期读数。',
+    inputSchema: fearGreedSnapshotInputSchema,
+    outputSchema: fearGreedSnapshotOutputSchema,
+    handlerId: 'market-intelligence.get-fear-greed-snapshot',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_funding_rate_history',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '资金费率历史', 'en-US': 'Funding rate history' },
+    description:
+      '读永续资金费率历史与最新一点。四态与原因码原样返回；没有数据时说清是「源未给出」还是「拿不到」。',
+    inputSchema: fundingRateHistoryInputSchema,
+    outputSchema: fundingRateHistoryOutputSchema,
+    handlerId: 'market-intelligence.get-funding-rate-history',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_open_interest_history',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '未平仓量历史', 'en-US': 'Open interest history' },
+    description:
+      '读永续未平仓量历史（窗口必需）。四态与原因码原样返回；读不到给原因，不返回空序列。',
+    inputSchema: openInterestHistoryInputSchema,
+    outputSchema: openInterestHistoryOutputSchema,
+    handlerId: 'market-intelligence.get-open-interest-history',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_market_divergence',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '市场背离', 'en-US': 'Market divergence' },
+    description:
+      '读市场背离那一刻的判定与两条腿的读数。四态与原因码原样返回；某条腿读不到时保留它自己的状态，不与「背离不存在」混为一谈。',
+    inputSchema: marketDivergenceInputSchema,
+    outputSchema: marketDivergenceOutputSchema,
+    handlerId: 'market-intelligence.get-market-divergence',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_sentiment_options_card',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '情绪与期权合并卡', 'en-US': 'Sentiment and options card' },
+    description:
+      '读情绪与期权合并卡的两半，各自带自己的状态；期权那一半在存储未接时是「未接入」，不是「没有数据」。',
+    inputSchema: sentimentOptionsCardInputSchema,
+    outputSchema: sentimentOptionsCardOutputSchema,
+    handlerId: 'market-intelligence.get-sentiment-options-card',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  }
+] as const satisfies readonly IntelligenceAgentCapability[]

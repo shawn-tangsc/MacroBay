@@ -13,6 +13,7 @@ import {
   provenanceExplainInputSchema,
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
+import { dashboardFactCapabilities } from './dashboardFactCapabilities'
 import {
   calendarStateInputSchema,
   calendarStateOutputSchema,
@@ -471,7 +472,8 @@ export const intelligenceAgentCapabilities = [
     handlerId: 'market-intelligence.request-source-credential',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
-  }
+  },
+  ...dashboardFactCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

@@ -1,0 +1,77 @@
+import type { ReadHandlerDeps } from './readHandlerContracts'
+
+/**
+ * 六个「读者在面板上看得见的事实」的只读出口（2026-12-04 从 `internal-view` 放出来）。
+ *
+ * 为什么放出来：用户要「看板的所有能力都给 chief」，而这六条正是资金面 / 情绪 / 持仓那几块
+ * 卡片上的数字。`internal-view` 当初防的是把**渲染碎数据**当能力；这六条不是碎数据。
+ *
+ * 三条口径（照架构师契约）：
+ * 1. 数据只走 `publicQueryService`——和面板读的是同一个方法，不重算；
+ * 2. **四态原样透出**（available / stale / unavailable / source-disabled + 原因码），
+ *    绝不折成空数组；
+ * 3. 失败带名：`asOf` 缺 → `invalid-input`；查询抛错 → 原错误码或 `query-failed`。
+ */
+
+type PublicQuery = ReadHandlerDeps['intelligenceModule']['publicQueryService']
+
+function requireAsOf(input: unknown): Record<string, unknown> {
+  const parsed = (input ?? {}) as { asOf?: unknown }
+  if (typeof parsed.asOf !== 'string' || !Number.isFinite(Date.parse(parsed.asOf))) {
+    throw Object.assign(new Error('as-of-required'), { code: 'invalid-input' })
+  }
+  return parsed as Record<string, unknown>
+}
+
+async function readWithAsOf<T>(input: unknown, read: (parsed: Record<string, unknown>) => Promise<T>): Promise<T> {
+  const parsed = requireAsOf(input)
+  try {
+    return await read(parsed)
+  } catch (error) {
+    throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), {
+      code: (error as { code?: unknown } | null)?.code ?? 'query-failed'
+    })
+  }
+}
+
+export async function handleGetCapitalConditionsSnapshot(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.queryCapitalConditionsSnapshot(
+      parsed as Parameters<PublicQuery['queryCapitalConditionsSnapshot']>[0]
+    ))
+}
+
+export async function handleGetFearGreedSnapshot(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.queryFearGreedSnapshot(
+      parsed as Parameters<PublicQuery['queryFearGreedSnapshot']>[0]
+    ))
+}
+
+export async function handleGetFundingRateHistory(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.queryFundingRateHistory(
+      parsed as Parameters<PublicQuery['queryFundingRateHistory']>[0]
+    ))
+}
+
+export async function handleGetOpenInterestHistory(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.queryOpenInterestHistory(
+      parsed as Parameters<PublicQuery['queryOpenInterestHistory']>[0]
+    ))
+}
+
+export async function handleGetMarketDivergence(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.queryMarketDivergence(
+      parsed as Parameters<PublicQuery['queryMarketDivergence']>[0]
+    ))
+}
+
+export async function handleGetSentimentOptionsCard(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
+  return readWithAsOf(input, (parsed) =>
+    deps.intelligenceModule.publicQueryService.querySentimentOptionsCard(
+      parsed as Parameters<PublicQuery['querySentimentOptionsCard']>[0]
+    ))
+}

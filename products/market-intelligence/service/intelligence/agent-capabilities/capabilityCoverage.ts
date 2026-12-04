@@ -134,10 +134,10 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   // The policy row is a dashboard read; the Agent reaches the same facts through the calendar tool.
   'intelligence.macro.policyPath.read': exposed('get_policy_path'),
   // Declared by 2d16872 without its coverage row; the panel reads it, no agent tool exists yet.
-  'intelligence.queryOpenInterestHistory': excluded('internal-view'),
+  'intelligence.queryOpenInterestHistory': exposed('get_open_interest_history'),
   // The divergence card's own read: the reader sees it on the dashboard; the Agent gets the same
   // judgement as an analysis fact instead of calling the view.
-  'intelligence.queryMarketDivergence': excluded('internal-view'),
+  'intelligence.queryMarketDivergence': exposed('get_market_divergence'),
   // The chips the dashboard draws, with each signal's analysis state; the analysis reads its own
   // facts, not this panel view.
   'intelligence.queryModuleSignalRead': excluded('internal-view'),
@@ -174,9 +174,9 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.dashboardSourceConnection.test': excluded('raw-payload'),
 
   'intelligence.queryImpactTimeline': exposed('query_impact_timeline'),
-  'intelligence.queryFundingRateHistory': excluded('internal-view'),
-  'intelligence.queryCapitalConditionsSnapshot': excluded('internal-view'),
-  'intelligence.queryFearGreedSnapshot': excluded('internal-view'),
+  'intelligence.queryFundingRateHistory': exposed('get_funding_rate_history'),
+  'intelligence.queryCapitalConditionsSnapshot': exposed('get_capital_conditions_snapshot'),
+  'intelligence.queryFearGreedSnapshot': exposed('get_fear_greed_snapshot'),
   'intelligence.dailyBriefing.getToday': excluded('internal-view'),
   'intelligence.dailyBriefing.list': excluded('internal-view'),
   'intelligence.dailyBriefing.get': excluded('internal-view'),
@@ -207,7 +207,10 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
    * 所以按 `internal-view` 归类，与 `intelligenceSources.getPageState` 同一口径。
    * 若将来要把它交给 Agent，得先加一条真能力（路由 → 规范读数 → handler），不是改这一行。
    */
-  'intelligence.querySentimentOptionsCard': excluded('internal-view'),
+  'intelligence.querySentimentOptionsCard': exposed('get_sentiment_options_card'),
+  // fde055c22（日历页手动播报）新增的路由，当时没有登记决定。按 fail-closed 收口：
+  // 手动触发会把消息推到手机（写动作），agent 不放行；归属人如判可暴露请另开一笔。
+  'intelligence.macro.economicCalendar.pushUpcomingToPhone': excluded('destructive'),
   'intelligence.retryItemAssessment': exposed('operate_intelligence_source'),
 
   'intelligenceSources.getHealth': exposed('get_source_detail'),
