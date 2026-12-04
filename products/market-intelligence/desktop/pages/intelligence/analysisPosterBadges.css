@@ -9,9 +9,12 @@
  * 百分号↔仪表 品红/黄绿、时钟↔日历时钟 蓝/玫红。深浅两套都各自过非文字 3:1。
  * `analysisPosterBadgeTokens.test.ts` 守「两套都有值」与「十二个值两两不相同」。
  */
+/* 看板卡标题前也挂同一枚徽记（用户 2026-12-04），所以这一组色值的作用域要把看板算进来：
+   少了它，`var(--mi-badge-market-state)` 在看板子树里解析为空，框只能退回 `--border` 的灰。 */
 .mi-analysis-timeline,
 .mi-analysis-conclusion-card,
-.mi-analysis-drawer {
+.mi-analysis-drawer,
+.mi-crypto-dashboard {
   --mi-badge-market-state: #38BDF8;
   --mi-badge-news-sentiment: #A78BFA;
   --mi-badge-macro-calendar: #FB7185;
@@ -30,7 +33,7 @@
   --mi-badge-box: 22px;
   --mi-badge-glyph: 15px;
 }
-:root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .mi-analysis-drawer) {
+:root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .mi-analysis-drawer, .mi-crypto-dashboard) {
   --mi-badge-market-state: #0369A1;
   --mi-badge-news-sentiment: #6D28D9;
   --mi-badge-macro-calendar: #BE123C;
