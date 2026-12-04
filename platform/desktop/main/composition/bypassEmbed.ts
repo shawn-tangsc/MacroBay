@@ -13,6 +13,7 @@ import {
   createBypassEmbedCredentialSource,
   type BypassEmbedProviderSummary
 } from '../bypassEmbed/bypassEmbedCredential'
+import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 
 /**
@@ -44,6 +45,8 @@ export function createBypassEmbedComposition(input: {
   getThemeMode: () => Promise<BypassEmbedThemeMode>
   /** 设置提交后的回调：用户在观潮里切深浅色要**实时**传到旁路那一层。 */
   onSettingsCommitted: (listener: () => void) => void
+  /** 观潮的网络设置（代理三档与绕过规则）：只读，传给子进程当环境变量。 */
+  getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
 }): BypassEmbedComposition {
   const config = resolveBypassEmbedConfig({
     userDataDir: input.userDataDir,
@@ -67,6 +70,14 @@ export function createBypassEmbedComposition(input: {
   const process = createBypassEmbedProcess({
     config,
     resolveCredential: () => credential.resolve(),
+    resolveProxy: async () => {
+      // 问 Chromium：`system` 跟随系统、`custom` 走用户填的那条、`none` 直连——三档同一答案来源。
+      // 目标 URL 取一个「墙外且不在绕过清单里」的代表；绕过清单本身进 NO_PROXY。
+      const decision = await resolveActiveProxy('https://www.deepseek.com')
+      if (decision === null) return null
+      const network = await input.getNetworkSettings()
+      return { decision, bypassRules: network.proxyBypassRules }
+    },
     sweepOrphans: () => {
       // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。
       for (const pid of selectBypassOrphans(listBypassCandidates(), config.root)) {
@@ -141,6 +152,7 @@ type BypassEmbedCompositionDeps = {
   revealApiKey: (providerId: string) => Promise<string | null>
   getThemeMode: () => Promise<BypassEmbedThemeMode>
   onSettingsCommitted: (listener: () => void) => void
+  getNetworkSettings: () => Promise<{ proxyBypassRules: string }>
 }
 
 let compositionInstance: BypassEmbedComposition | null = null

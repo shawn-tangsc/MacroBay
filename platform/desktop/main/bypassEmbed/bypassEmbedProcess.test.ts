@@ -44,7 +44,7 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null> }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
@@ -52,6 +52,7 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
     killGraceMs: 5,
     ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
     ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
+    ...(input.resolveProxy === undefined ? {} : { resolveProxy: input.resolveProxy }),
     deps: {
       spawn: input.spawn,
       readProcess: input.readProcess ?? (() => ({ command: 'x', startedAt: 'y' })),
@@ -61,6 +62,40 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
   })
   return { process, config, kills }
 }
+
+describe('旁路进程：把观潮的代理如实传下去', () => {
+  it('解析出代理 → spawn 的 env 里大小写两套都在，NO_PROXY 含回环', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const { process } = make({
+      root,
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      resolveProxy: async () => ({ decision: { kind: 'proxy', url: 'http://127.0.0.1:7888' }, bypassRules: '*.internal' })
+    })
+    const pending = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5040/?token=t\\n'))
+    await pending
+    const env = (spawn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }])[2].env
+    expect(env.HTTP_PROXY).toBe('http://127.0.0.1:7888')
+    expect(env.https_proxy).toBe('http://127.0.0.1:7888')
+    expect(env.NO_PROXY).toContain('127.0.0.1')
+    expect(env.NO_PROXY).toContain('*.internal')
+  })
+
+  it('解析不出来 → 不启动（裸连会把「代理没配」伪装成「网站坏了」）', async () => {
+    const spawn = vi.fn()
+    const { process } = make({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      resolveProxy: async () => null
+    })
+    const state = await process.start()
+    expect(state).toEqual({ status: 'failed', reason: 'proxy-unresolvable' })
+    expect(spawn).not.toHaveBeenCalled()
+  })
+})
 
 describe('旁路进程：起之前先扫孤儿', () => {
   it('start 之前调用一次 sweepOrphans（观潮被强退时子进程会留下来）', async () => {
