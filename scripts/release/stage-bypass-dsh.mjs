@@ -25,6 +25,7 @@
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const args = process.argv.slice(2)
 const readFlag = (name) => {
@@ -35,7 +36,8 @@ const readFlag = (name) => {
 const dest = readFlag('dest')
 const version = readFlag('version') ?? 'latest'
 const nodeBin = readFlag('node-bin')
-const prune = args.includes('--prune')
+const prune = args.includes('--prune') || args.includes('--prune-only')
+const pruneOnly = args.includes('--prune-only')
 
 if (dest === undefined) {
   console.error('stage-bypass-dsh: 缺 --dest <dir>')
@@ -43,20 +45,37 @@ if (dest === undefined) {
 }
 
 const root = resolve(dest)
+
+// 护栏（2026-12-04 事故）：一次把载荷 stage 到仓库根下的 `.bypass-stage/`，留下 2.2 GB 未跟踪目录、
+// 还没被 .gitignore 覆盖——一次 `git add -A` 就会把它卷进索引，而共享检出里脏树会让全量读数作废。
+// 规则：**只允许写到仓库外，或仓库内已被忽略的 `build/` 下**。
+const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
+const insideRepo = root === repoRoot || root.startsWith(`${repoRoot}/`)
+const insideIgnoredBuild = root.startsWith(`${join(repoRoot, 'build')}/`)
+if (insideRepo && !insideIgnoredBuild) {
+  console.error(`stage-bypass-dsh: 拒绝写到仓库内的 ${root}`)
+  console.error(`stage-bypass-dsh: 只能写到仓库外（例如 /tmp/...），或仓库内已忽略的 ${join(repoRoot, 'build')}/ 下。`)
+  console.error('stage-bypass-dsh: 理由：这类载荷是可重建产物，放在仓库根下会把共享检出弄脏（2.2 GB 那次事故）。')
+  process.exit(1)
+}
 const dshRoot = join(root, 'dsh')
 const nodeRoot = join(root, 'node', 'bin')
 
 const step = (label) => console.log(`stage-bypass-dsh: ${label}`)
 
 // ── 1. 装 dsh（嵌套布局）───────────────────────────────────────────────────────
-rmSync(dshRoot, { recursive: true, force: true })
+if (!pruneOnly) rmSync(dshRoot, { recursive: true, force: true })
 mkdirSync(dshRoot, { recursive: true })
+if (pruneOnly) {
+  step(`--prune-only：跳过安装，直接在 ${dshRoot} 上裁剪`)
+} else {
 step(`安装 @deepseek-ai/dsh@${version} → ${dshRoot}（--install-strategy=nested）`)
 execFileSync(
   'npm',
   ['install', `@deepseek-ai/dsh@${version}`, '--prefix', dshRoot, '--install-strategy=nested', '--omit=dev', '--no-audit', '--no-fund'],
   { stdio: 'inherit' }
 )
+}
 
 // ── 2. 当场核结构（这三条对不上就别往下走）──────────────────────────────────────
 const entry = join(dshRoot, 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js')
@@ -115,21 +134,25 @@ const PRUNE_PACKAGES = [
 if (prune) {
   const removePackage = (name) => {
     // 按目录名找（可能在多层嵌套里），删之前确认它确实是个包目录（有 package.json）。
-    const stack = [dshRoot]
+    // 注意：**所有目录都要下探**。之前只下探 node_modules/@*/dsh-* 是错的——
+    // npm 的嵌套布局是 `…/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-xxx`，
+    // 中间那层叫 `dsh`（不以 `dsh-` 开头），于是整棵树都剪不到（实测：12 条全跳过、体积 2129 MB 没变）。
+    const stack = [{ dir: dshRoot, depth: 0 }]
     const found = []
     while (stack.length > 0) {
-      const current = stack.pop()
+      const { dir, depth } = stack.pop()
+      if (depth > 10) continue
       let entries
       try {
-        entries = readdirSync(current, { withFileTypes: true })
+        entries = readdirSync(dir, { withFileTypes: true })
       } catch {
         continue
       }
       for (const entry of entries) {
         if (!entry.isDirectory()) continue
-        const full = join(current, entry.name)
+        const full = join(dir, entry.name)
         if (entry.name === name && existsSync(join(full, 'package.json'))) found.push(full)
-        if (entry.name === 'node_modules' || entry.name.startsWith('@') || entry.name.startsWith('dsh-')) stack.push(full)
+        stack.push({ dir: full, depth: depth + 1 })
       }
     }
     for (const target of found) rmSync(target, { recursive: true, force: true })

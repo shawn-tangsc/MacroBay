@@ -43,6 +43,9 @@ node_modules/
 /out/
 /dist/
 /build/
+# 旁路试装的临时载荷（可重建、体积可达 GB）：2026-12-04 曾在仓库根下留下 2.2 GB 未跟踪目录，
+# 一次 `git add -A` 就会进索引。脚本已拒绝写到仓库内（build/ 除外），这一行是第二道网。
+/.bypass-stage/
 /release/
 /releases/
 *.tsbuildinfo
