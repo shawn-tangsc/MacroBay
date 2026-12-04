@@ -16,10 +16,7 @@ import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, with
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
-import { resolveTriggerFocus, type TriggerFocus } from './analysisTriggerFocus'
 import type { AnalysisManualFailure } from './analysisManualFailureNotifier'
-import { analysisRunLineOf, analysisTriggerSourcePolicy, isGateExempt } from './analysisTriggerSourcePolicy'
-import { analysisRunOutcomesOf, decideAnalysisFailureNotice, type AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import { analysisUpstreamRetryPolicy, decideUpstreamRetry, waitForRetry } from './analysisUpstreamRetry'
 import { formatUnsafeOutputRedaction } from './analysisOutputValidator'
 import type { AnalysisSessionInput } from './analysisModelPrompt'
@@ -28,58 +25,21 @@ import { sessionBriefForTriggerKey } from './analysisSessionContext'
 import { slotInstantAtOrBefore } from './analysisSlotCoverage'
 import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
-import { repairableRejection, repairMessage } from './analysisModelRepair'
+import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
 import { resolveModelForRun } from './analysisRunModelResolution'
-
-type Repository = Readonly<{
-  getRun: (id: string) => AnalysisRun | undefined
-  /** 每次模型调用一行的原文存档：提示词在调用之前落盘，回答在回来后回填。 */
-  analysisIo?: AnalysisIoStore
-  /** The recent runs, for the failure-notice decision. Absent in narrow test doubles. */
-  listRuns?: () => readonly AnalysisRun[]
-  /** 断流重试的当日额度与占用；缺席时（窄测试替身）就不重试。 */
-  retry?: Readonly<{
-    usedOn: (triggerKey: string, nowIso: string) => string | null
-    claim: (runId: string, nowIso: string) => boolean
-    record: (runId: string, result: 'succeeded' | 'failed' | 'cancelled') => void
-  }>
-  getSnapshot?: (id: string) => EvidenceSnapshot | undefined
-  listSnapshots?: (eventGroupId: string) => readonly EvidenceSnapshot[]
-  getEventGroup: (id: string) => { id: string; currentSummaryId: string | null } | undefined
-  getSummary?: (id: string) => { version: number } | undefined
-  /** 这次运行为什么跑（判定行的原因码）：自动结论推送按它决定要不要进判定。 */
-  triggerReasonOf?: (runId: string) => string | undefined
-  /**
-   * 这次运行对应的账本行（`change_hash` + 原因码）：舆情档要用它取触发那条新闻的锚点。
-   * 没有行回答 `undefined`，**读失败向上抛**——两者在调用方是两种结果。
-   */
-  triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
-  /**
-   * 这个故事的**最新判定**：身份锚点用它的 itemId（与闸门同一读法）。
-   * 缺省时不带，退路是从故事键反解创建者（旧行为）。
-   */
-  latestNewsSentimentByStoryKey?: (storyKey: string, asOf: string) => Readonly<{ itemId: string }> | undefined
-  claimRun: (id: string, startedAt: string) => boolean
-  updateRunStatus: (input: { id: string; status: AnalysisRun['status']; completedAt?: string; failureCode?: string; failureDetailCode?: string }) => boolean
-  commitSuccessfulAnalysis: (input: {
-    runId: string; summary: AnalysisSummary; predictions: readonly Prediction[]; timeline?: TimelineEntry; recordGroupPointer?: boolean
-  }) => void
-  /** 新闻线算记录版本用；市场线走组指针。 */
-  latestSummaryVersion?: (eventGroupId: string) => number
-}>
+import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
+import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
+import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
 export { analysisModelResolutionPolicy, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 
-export type AnalysisOrchestratorResult = Readonly<{
-  status: 'succeeded' | 'failed' | 'invalid-output' | 'cancelled'
-  errorCode?: string
-}>
+export type { AnalysisOrchestratorResult } from './analysisRunTermination'
 
 export function createAnalysisOrchestrator(deps: Readonly<{
-  repository: Repository
+  repository: AnalysisOrchestratorRepository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
   now: () => string
   /** 读者时区：本次运行服务的开盘按它换算。 */
@@ -147,6 +107,14 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    */
   recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
 }>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
+  // 收尾那三段（取消 / 失败 / 至多一条通知）在 `analysisRunTermination`：它们只碰运行行与通知出口。
+  const { cancel, fail, announceRunOutcome } = createRunTermination({
+    repository: deps.repository,
+    now: deps.now,
+    ...(deps.notifyManualFailure === undefined ? {} : { notifyManualFailure: deps.notifyManualFailure }),
+    ...(deps.notifyAnalysisNotice === undefined ? {} : { notifyAnalysisNotice: deps.notifyAnalysisNotice })
+  })
+
   async function run(input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }): Promise<AnalysisOrchestratorResult> {
     const runRecord = deps.repository.getRun(input.analysisRunId)
     if (!runRecord || !deps.repository.claimRun(runRecord.id, deps.now())) return { status: 'failed', errorCode: 'analysis-run-not-available' }
@@ -457,40 +425,6 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // are judged from, so "recovered" and "still failing" can never both be true.
     await announceRunOutcome(runRecord.triggerKey)
     return { status: 'succeeded' }
-  }
-
-  /** One place that turns "this run just ended" into at most one notice. */
-  async function announceRunOutcome(triggerKey: string): Promise<void> {
-    if (!deps.notifyAnalysisNotice || !deps.repository.listRuns) return
-    try {
-      const decision = decideAnalysisFailureNotice({
-        runs: analysisRunOutcomesOf(deps.repository.listRuns()),
-        line: analysisRunLineOf(triggerKey)
-      })
-      if (decision.kind === 'none') return
-      await deps.notifyAnalysisNotice({ decision, occurredAt: deps.now() })
-    } catch {
-      // A notice is an addition to the record; it must never turn a finished run into a failure.
-    }
-  }
-
-  function cancel(id: string): AnalysisOrchestratorResult {
-    deps.repository.updateRunStatus({ id, status: 'cancelled', completedAt: deps.now(), failureCode: MARKET_ANALYSIS_ERROR_CODES.cancelled })
-    return { status: 'cancelled', errorCode: MARKET_ANALYSIS_ERROR_CODES.cancelled }
-  }
-
-  async function fail(id: string, status: 'failed' | 'invalid-output', errorCode: string, failureDetailCode = errorCode): Promise<AnalysisOrchestratorResult> {
-    const completedAt = deps.now()
-    deps.repository.updateRunStatus({ id, status, completedAt, failureCode: errorCode, failureDetailCode })
-    // 0′: the reader asked for this run and is waiting for an answer. Only the manual keys reach
-    // here; automatic failures are throttled by their own levels and must not wake the reader.
-    const run = deps.repository.getRun(id)
-    if (run && isGateExempt(run.triggerKey)) {
-      await deps.notifyManualFailure?.({ runId: id, analysisKind: run.analysisKind, failureCode: errorCode, failureDetailCode, occurredAt: completedAt })
-    } else if (run) {
-      await announceRunOutcome(run.triggerKey)
-    }
-    return { status, errorCode }
   }
 
   return { run }
