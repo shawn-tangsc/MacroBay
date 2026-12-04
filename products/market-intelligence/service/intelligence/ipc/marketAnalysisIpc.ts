@@ -39,7 +39,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
      * **读库失败要抛或返回 unavailable，由调用方按错误态处理**，不许当成「今天没有」。
      */
     readBriefings?: (range: Readonly<{ from: string; to: string }>) => Promise<
-      | Readonly<{ state: 'available'; rows: readonly Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string }>[] }>
+      | Readonly<{ state: 'available'; rows: readonly Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string; /** 那一版的导读；缺席＝不画那一行。 */ lede?: string }>[] }>
       | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
     >
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>

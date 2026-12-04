@@ -33,7 +33,7 @@ export type RendererBriefingEntry = Readonly<{
  * **不造假组 id**（组与运行都是 null）；**失败行只透传码**（句子归日报文案表）。
  */
 export function rendererBriefingEntryOf(
-  row: Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string }>
+  row: Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string; /** 那一版的导读；没有就不画那一行。 */ lede?: string }>
 ): RendererBriefingEntry {
   return Object.freeze({
     id: `briefing:${row.date}:${row.periodId}`,
@@ -44,7 +44,7 @@ export function rendererBriefingEntryOf(
     analysisRunId: null,
     summaryRef: null,
     safeTitle: row.periodId,
-    safeExcerpt: null,
+    safeExcerpt: row.lede === undefined || row.lede.trim() === '' ? null : row.lede.trim(),
     version: 1 as const,
     runKey: `briefing:${row.date}:${row.periodId}`,
     category: 'dailyBriefing' as const,

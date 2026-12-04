@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisBriefingEntry, MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
+import { activateOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
 import { briefingEntryOf, mergeHallEntries } from './useMarketAnalysisTimeline'
 
 /**
@@ -47,8 +48,52 @@ describe('日报行', () => {
     const row = briefingEntryOf(briefing({ status: 'failed', failureCode: 'model-not-ready' }))
     expect(row.status).toBe('failed')
     expect(row.failureCode).toBe('model-not-ready')
-    // 读者句子取自日报文案表——它不等于码本身（裸码上屏就会被这条钉住）。
-    expect(resolveText('pages.intelligence.portal.dailyBriefing.failed')).not.toBe('model-not-ready')
+    // 句子真的解析出来了：一个**非空**的原因句（空串会让「不带原因」这条判据悄悄绿掉）。
+    const reason = resolveText('pages.intelligence.portal.dashboard.dailyBriefing.aiSettings.failure.model-not-ready')
+    expect(reason).not.toBe('')
+    const sentence = failureSentenceOf(row, { failureReasons: {} }, resolveText)
+    expect(sentence).toContain(reason)
+    // 裸码不上屏。
+    expect(sentence).not.toContain('model-not-ready')
+    // 码表里没有的码：照实说「原因没有记录」，也不印码。
+    const unknown = failureSentenceOf(briefingEntryOf(briefing({ status: 'failed', failureCode: 'no-such-code' })), { failureReasons: {} }, resolveText)
+    expect(unknown).toContain(resolveText('pages.intelligence.portal.analysisTimeline.briefingFailedUnknownReason'))
+    expect(unknown).not.toContain('no-such-code')
+  })
+
+  it('shows the edition’s lede under the identity line, and an empty lede draws no line', () => {
+    // 导读来自那一版（`document.lede.text`），由服务端投影带进这一行；渲染层只搬不算。
+    const row = briefingEntryOf(briefing({ safeExcerpt: 'OpenAI 营收未达预期，全球科技股抛售。' }))
+    expect(briefingExcerptOf(row)).toBe('OpenAI 营收未达预期，全球科技股抛售。')
+    // 空导读：那一行干脆不画，不写「暂无导读」。
+    expect(briefingExcerptOf(briefingEntryOf(briefing({ safeExcerpt: '   ' })))).toBeUndefined()
+    // 失败行只放具名原因，导读不上屏。
+    expect(briefingExcerptOf(briefingEntryOf(briefing({ status: 'failed', failureCode: 'model-not-ready', safeExcerpt: '这一句不该出现' })))).toBeUndefined()
+    // 分析行不是日报行：这条判据不碰它。
+    const entry = { id: 'run:1', occurredAt: '2026-12-04T02:00:00.000Z', status: 'published', safeExcerpt: '偏空。' } as unknown as MarketAnalysisTimelineEntry
+    expect(briefingExcerptOf(entry)).toBeUndefined()
+  })
+
+  it('opens that very edition and never the analysis detail, and names the row for a screen reader', () => {
+    const row = briefingEntryOf(briefing({ briefingRef: { editionDate: '2026-12-01', periodId: 'period_x' }, occurredAt: '2026-11-30T16:05:00.000Z' }))
+    const opened: unknown[] = []
+    const selected: unknown[] = []
+    const activate = activateOf(row, {
+      onOpenDailyBriefing: (edition) => opened.push(edition),
+      onSelect: (entry) => selected.push(entry),
+      select: () => selected.push('select')
+    })
+    activate?.()
+    // 点开的是**那一期**，不是今天那一期；也不会落到分析详情。
+    expect(opened).toEqual([{ editionDate: '2026-12-01', periodId: 'period_x' }])
+    expect(selected).toEqual([])
+    // 整行一个动作、没有可见按钮：可访问名要说清打开的是哪一期。
+    const label = briefingOpenLabelOf(row, resolveText, '2026-12-01 00:05 GMT+8')
+    expect(label).toContain('2026-12-01 00:05 GMT+8')
+    expect(label).toContain('日报')
+    // 分析行没有这一句（不能把可访问名贴到别人的行上）。
+    expect(briefingOpenLabelOf({ ...row, briefingRef: undefined }, resolveText, 'x')).toBeUndefined()
+    expect(runBadgeOf(row)?.key).toBe('dailyBriefing')
   })
 
   it('merges by time, and an absent briefings column means "unreadable", not "no briefing"', () => {

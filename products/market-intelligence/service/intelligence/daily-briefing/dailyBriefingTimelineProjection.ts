@@ -1,6 +1,6 @@
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { DailyBriefingLocale } from '../../../contracts/dailyBriefing'
-import type { DailyBriefingStore } from './dailyBriefingServiceContracts'
+import type { DailyBriefingStore, DailyBriefingStoredEdition } from './dailyBriefingServiceContracts'
 
 /**
  * 日报在「十二生肖殿」时间轴上的一行（**只读投影**，给 AI分析 的时间轴用）。
@@ -26,6 +26,11 @@ export type BriefingTimelineRow = Readonly<{
   date: string
   /** 数据层的结论方向；运行记录里本来就有这一列，没有就不给（不现算）。 */
   direction?: AnalysisConclusionDirection
+  /**
+   * 那一版的导读（`document.lede.text`，读者能读的那一句），时间轴那一行显示在身份行下面。
+   * 只有成了版的那一期才有；空导读、读不到都不给这个字段（**不写占位句**）。
+   */
+  lede?: string
   /** 有可读版次＝`ready`；跑过但没成版＝`failed`。 */
   status: 'ready' | 'failed'
   /** 失败那一期的具名原因码（成功的不给）。 */
@@ -38,8 +43,14 @@ export type BriefingTimelineRead =
   | Readonly<{ state: 'available'; rows: readonly BriefingTimelineRow[] }>
   | Readonly<{ state: 'unavailable'; failureCode: 'timeline-unavailable'; detail: string }>
 
-/** 读这一段时间轴要走的那两个只读方法（写权仍归日报，这里不引用任何写方法）。 */
-type TimelinePorts = Pick<DailyBriefingStore, 'listPeriodRuns' | 'listAttempts'>
+/** 读这一段时间轴要走的那几个只读方法（写权仍归日报，这里不引用任何写方法）。 */
+type TimelinePorts = Pick<DailyBriefingStore, 'listPeriodRuns' | 'listAttempts'> & {
+  /**
+   * 版次行（`list`）：只为拿那一期的**导读**。缺省＝这一行不带导读（旧装配、纯内存替身），
+   * 不是读失败；导读是这一行的补充，不是它的身份。
+   */
+  list?: DailyBriefingStore['list']
+}
 
 /**
  * 读一段时间的日报时间轴行。
@@ -67,15 +78,19 @@ export async function readBriefingTimeline(
   }
   try {
     const rows: BriefingTimelineRow[] = []
+    const readLede = createLedeReader(ports, range)
     // 一期一行：同一 (date, periodId) 的中英两次运行合成一行，取「真的出了一版」的那条为准。
     for (const group of groupByPeriod(runs)) {
       const published = group.find((run) => run.state === 'published' || run.state === 'partial')
       const chosen = published ?? group[0]!
       const completedAt = chosen.finishedAt ?? group.map((run) => run.finishedAt ?? run.startedAt).sort().at(-1) ?? chosen.startedAt
+      // 导读只从**成了版**的那一期取：失败行没有正文，也就没有导读。
+      const lede = published === undefined ? undefined : await readLede(chosen)
       const row: BriefingTimelineRow = {
         periodId: chosen.periodId,
         date: chosen.date,
         ...(chosen.direction === undefined ? {} : { direction: chosen.direction }),
+        ...(lede === undefined ? {} : { lede }),
         status: published === undefined ? 'failed' : 'ready',
         ...(published === undefined ? { failedReason: await failureReasonOf(ports, chosen) } : {}),
         completedAt
@@ -91,6 +106,40 @@ export async function readBriefingTimeline(
       failureCode: 'timeline-unavailable' as const,
       detail: error instanceof Error ? error.message : String(error)
     })
+  }
+}
+
+/**
+ * 导读读取器：按语言把这一段版次整段读一次，再按 (日期, 期号) 取那一版的 `document.lede.text`。
+ *
+ * 三种「没有」都只表现为**没有这一行**：没有这个读口（旧装配）、读库抛错、导读是空串。
+ * 身份、状态与时刻照旧给——导读是这一行的补充，不是它的身份，读者仍能点开看全文。
+ */
+function createLedeReader(
+  ports: TimelinePorts,
+  range: Readonly<{ from: string; to: string }>
+): (run: Readonly<{ date: string; periodId: string; locale: DailyBriefingLocale | 'unknown' }>) => Promise<string | undefined> {
+  const list = ports.list
+  if (list === undefined) return async () => undefined
+  // 一种语言只读一次：一期一行，但同一段里会有很多期。
+  const cache = new Map<string, Promise<readonly DailyBriefingStoredEdition[] | undefined>>()
+  const editionsOf = (locale: DailyBriefingLocale): Promise<readonly DailyBriefingStoredEdition[] | undefined> => {
+    const known = cache.get(locale)
+    if (known !== undefined) return known
+    const read = list(range.from, range.to, locale).then(
+      (editions) => editions,
+      () => undefined
+    )
+    cache.set(locale, read)
+    return read
+  }
+  return async (run) => {
+    if (run.locale === 'unknown') return undefined
+    const editions = await editionsOf(run.locale)
+    if (editions === undefined) return undefined
+    const edition = editions.find((row) => row.date === run.date && (row.periodId ?? 'default') === run.periodId)
+    const text = edition?.document.lede.text.trim()
+    return text === undefined || text === '' ? undefined : text
   }
 }
 

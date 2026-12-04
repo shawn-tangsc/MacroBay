@@ -22,8 +22,8 @@ import { oneOffTriggerReasons } from './analysisTriggerStatusPresentation'
 import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
-import { mergeHallEntries } from './hallBriefingMerge'
-import { activateOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
+import { mergeFailedBriefings, mergeHallEntries } from './hallBriefingMerge'
+import { activateOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
@@ -163,10 +163,11 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const failedAttempt = attempt && !['queued', 'running', 'succeeded'].includes(attempt.status) ? attempt : undefined
   // Three failures can be on screen, and each is put away on its own: the request the reader just
   // made, the request that could not start, and the persisted attempt behind an empty list.
-  const refreshError = useDismissibleError(requestState === 'failed' && state.entries.length > 0)
-  const initialError = useDismissibleError(requestState === 'failed' && state.entries.length === 0)
-  // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）。
-  // 整块错误面只在真的一条都没有时出现；有内容时那件事由横幅或「上一次的读数」那行说。
+  // 「有东西可看」= 运行行或日报行：日报行不是运行，但有它就不该说「暂无」，也不该把整个列表藏起来。
+  const hallRows = state.entries.length > 0 || (timeline.state.briefings?.length ?? 0) > 0
+  const refreshError = useDismissibleError(requestState === 'failed' && hallRows)
+  const initialError = useDismissibleError(requestState === 'failed' && !hallRows)
+  // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）；整块错误面只在真的一条都没有时出现。
   const listUnreadable = state.failed && state.entries.length === 0
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
@@ -200,7 +201,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const hallEntries = mergeHallEntries(state.entries, timeline.state.briefings)
   const successEntries = hallEntries.filter((entry) => entry.status !== 'failed')
   // 失败页 = 「所有失败」，来自按运行分页的独立读口（`listFailedRuns`），与上面那条读各走各的游标。
-  const failedEntries = timeline.failedRuns.entries
+  const failedEntries = mergeFailedBriefings(timeline.failedRuns.entries, timeline.state.briefings)
   // 两个页签各自算「已经翻到几条」：一边翻到 40 条不会把另一边也撑开，切回来也不退回首页。
   const shownSuccess = analysisTimelinePaging(successEntries.length, pagesSuccess)
   const shownFailed = analysisTimelinePaging(failedEntries.length, pagesFailed)
@@ -251,7 +252,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
 
   /** 一行时间轴节点：两个页签共用这一份，行为与样式一字不改。 */
   const renderEntry = (entry: MarketAnalysisTimelineEntry): React.ReactElement => {
-  const direction = entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '')
+  const briefingExcerpt = briefingExcerptOf(entry)
+  const direction = entry.briefingRef === undefined ? entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '') : undefined
   /**
    * 新闻分组的标题是**背景**，不是触发（用户 2026-11-21）：类型单独一行，标题另起一行写
    * 「背景新闻：…」。以前两者拼成「消息面 · 标题」，读者会把标题读成这次分析的原因，
@@ -304,7 +306,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         {direction ? <span className="mi-analysis-timeline__direction" data-direction={direction}>
           {localizedDirectionTerm(direction, language)}
         </span> : null}
-        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
+        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{entry.briefingRef === undefined ? toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language) : briefingExcerpt}</span> : null}
       </span> : null}
       {entry.triggerStatus ? <AnalysisTriggerStatusLine
         status={entry.triggerStatus}
@@ -319,7 +321,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // it is registered as a clickable row in the exception list. Selection is announced with
   // `aria-current`, never by background colour alone, and the chevron shows the row is openable.
   return selectable
-    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={onActivate} type="button" aria-current={selected ? 'true' : undefined}>{content}</button>
+    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={onActivate} type="button" aria-current={selected ? 'true' : undefined} aria-label={briefingOpenLabelOf(entry, resolveProductText, formatTime(entry.occurredAt))}>{content}</button>
     : <div className="mi-analysis-timeline__entry mi-analysis-timeline__entry--static" key={rowKey} data-entry-status={entry.status}>{content}</div>
   }
 
@@ -349,9 +351,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       </header>}
       <div className="mi-analysis-timeline__workspace-wrap">
       <div className="mi-analysis-timeline__workspace" aria-hidden={masked || undefined}>
-        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）。可访问名交给 Tabs 那组
-            页签，标题字样因此不再出现在 DOM 里。 */}
-        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）；可访问名留在 aside 上。 */}
+        {/* 列表区不再有可见标题（用户 2026-11-18：那一行不要了，内容上移）；可访问名交给 Tabs 那组页签与 aside。 */}
         <aside className="mi-analysis-timeline__list" aria-label={text.timeline} data-embedded={embedded ? 'true' : undefined}>
           {state.loading ? <LoadingState label={text.loading} minHeight={160} /> : null}
           {/* 读失败要能重试：一句「暂不可用」既没出口也不说明「不是没有」，读者只能猜。
@@ -371,7 +371,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           /> : null}
           {state.lastRead && text.readTrace ? <p className="mi-analysis-timeline__state" data-timeline-read={state.lastRead}>{text.readTrace}：{state.lastRead}</p> : null}
           {/* 一行状态说明：哪些档出句子、哪些档只在已有记录时出，全在 AnalysisRequestStatusNote 那张表里。 */}
-          <AnalysisRequestStatusNote hasEntries={state.entries.length > 0} listStale={state.failed === true && state.entries.length > 0 && requestState !== 'failed'} requestState={requestState} text={text} />
+          <AnalysisRequestStatusNote hasEntries={hallRows} listStale={state.failed === true && state.entries.length > 0 && requestState !== 'failed'} requestState={requestState} text={text} />
           {refreshError.visible ? <AnalysisRequestErrorBanner
             // A run that finished without publishing is not a request that failed: the click was
             // accepted, the analysis was rejected. Saying "the request did not go through" for
@@ -384,7 +384,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             onDismiss={refreshError.dismiss}
           /> : null}
           {/* 整份列表一条都没有：保持原来的「首次分析」块，不摆两个空页签再在底下放一次按钮。 */}
-          {!state.loading && !state.failed && state.entries.length === 0 ? <>
+          {!state.loading && !state.failed && !hallRows ? <>
             {/* 整份列表为空时仍用产品那句（页签不出现，也不摆两个空态）。 */}
             <p className="mi-analysis-timeline__state">{text.empty}</p>
             {failedAttempt && attemptError.visible ? <AnalysisRequestErrorBanner
@@ -434,7 +434,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             : embedded ? (successEntries.length === 0
               ? <StateView reasonCode="not-yet" size="md" state="empty" />
               : renderDays(successEntries.slice(0, shownSuccess.visible)))
-            : state.entries.length > 0 ? <Tabs
+            : hallRows ? <Tabs
             items={[
               { value: 'success', labelKey: 'pages.intelligence.portal.analysisTimeline.tabSuccess' },
               { value: 'failed', labelKey: 'pages.intelligence.portal.analysisTimeline.tabFailed' }

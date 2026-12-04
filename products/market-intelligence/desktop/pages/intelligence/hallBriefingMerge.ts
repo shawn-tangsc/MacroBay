@@ -40,3 +40,16 @@ export function mergeHallEntries(
   return [...entries, ...briefings.map(briefingEntryOf)]
     .sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || right.id.localeCompare(left.id))
 }
+
+/**
+ * 失败页那一栏：分析失败行来自按运行分页的读口，日报失败行来自日报那一栏——
+ * 两边都要在「失败」页出现，按时刻混排（一期一条）。没有日报失败行时原样返回。
+ */
+export function mergeFailedBriefings(
+  failed: readonly MarketAnalysisTimelineEntry[],
+  briefings: readonly MarketAnalysisBriefingEntry[] | undefined
+): readonly MarketAnalysisTimelineEntry[] {
+  const fromBriefings = mergeHallEntries([], briefings).filter((entry) => entry.status === 'failed')
+  if (fromBriefings.length === 0) return failed
+  return [...fromBriefings, ...failed].sort((left, right) => right.occurredAt.localeCompare(left.occurredAt) || right.id.localeCompare(left.id))
+}

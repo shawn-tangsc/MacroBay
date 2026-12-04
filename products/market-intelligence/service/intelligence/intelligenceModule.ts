@@ -564,7 +564,7 @@ export function getIntelligenceModule(
       newsSentiment: newsSentimentExposure,
       sourcesService,
       publicQueryService, dailyBriefingService,
-      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
+      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.list ? { list: dailyBriefingStore.list.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
         ...(hooks?.deleteAgentSessions ? { deleteAgentSessions: hooks.deleteAgentSessions } : {}) }),
       dailyBriefFactEnsure,
       dailyBriefingAiSettings: dailyBriefingSettings,
