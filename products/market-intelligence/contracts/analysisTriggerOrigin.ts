@@ -26,6 +26,8 @@ export type TriggerOriginCategory =
   | 'macroRelease'
   | 'scheduledOpen'
   | 'readerRerun'
+  /** 那一期日报（架构师 2026-12-04 签）：非模块族，没有运行、没有组。 */
+  | 'dailyBriefing'
   | 'unknown'
 
 /**

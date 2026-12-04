@@ -88,7 +88,17 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
   /** The group's own subject (a news headline, a series name) — what the conclusion is about. */
   groupSubject: string | null
 }>
-export type RendererTimelinePage = Readonly<{ schemaVersion: 1; items: readonly RendererTimelineEntry[]; nextCursor: string | null }>
+import type { RendererBriefingEntry } from './analysisTimelineBriefing'
+export type { RendererBriefingEntry }
+
+/** 时间轴一页：分析行照旧在 `items`，日报行单独一栏（两栏由界面按时间合并，渲染侧不必反向窄化）。 */
+export type RendererTimelinePage = Readonly<{
+  schemaVersion: 1
+  items: readonly RendererTimelineEntry[]
+  /** 日报行（一期一条）。`undefined` 与空数组是两种状态：读不到 / 这段确实没有。 */
+  briefings?: readonly RendererBriefingEntry[]
+  nextCursor: string | null
+}>
 
 export function createAnalysisTimelineService(deps: Readonly<{
   repository: Repository

@@ -73,7 +73,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
       titleByCategory: Object.freeze({
         marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪',
         // ETF 与资金面是两条线，标题也不许同名（2026-12-03）。
-        marketFlows: '市场资金流', funds: '资金面', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布',
+        marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布',
         scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
@@ -82,7 +82,7 @@ export const analysisConclusionPushPolicy = Object.freeze({
     'en-US': {
       titleByCategory: Object.freeze({
         marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed',
-        marketFlows: 'Market flows', funds: 'Fund flows', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release',
+        marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release',
         scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source'
       }) as Readonly<Record<TriggerOriginCategory, string>>,
       separator: ' · ',
@@ -363,7 +363,11 @@ function renderedCopyFor(
   const copy = analysisConclusionPushPolicy.renderedCopy[language]
   const badge = analysisConclusionPushBadges[badgeKey]
   // `🐵 申猴 · 重点舆情`；英文 `🐵 Monkey · Key sentiment`（不带干支，只用动物名）。
-  const title = `${badge.emoji} ${badge.zodiac[language]}${copy.separator}${copy.titleByCategory[category]}`
+  // 未知来源**不配生肖**（用户 2026-12-03）：没有 emoji/干支时只写来源名，不留「 · 来源未知」前面那截空白。
+  const mark = [badge.emoji, badge.zodiac[language]].filter(part => part.length > 0).join(' ')
+  const title = mark.length === 0
+    ? copy.titleByCategory[category]
+    : `${mark}${copy.separator}${copy.titleByCategory[category]}`
   return { title, reason: copy.reason, body }
 }
 

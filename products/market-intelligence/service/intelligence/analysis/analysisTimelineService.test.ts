@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { getSource } from '../application/providerRegistry'
 import { createAnalysisTimelineService } from './analysisTimelineService'
+import { rendererBriefingEntryOf } from './analysisTimelineBriefing'
 
 describe('analysisTimelineService', () => {
   it('allows follow-up on a historical successful run without replacing it with the current summary', async () => {
@@ -378,5 +379,30 @@ describe('analysisTimelineService group identity', () => {
     expect(sources).toContainEqual({ sourceId: 'alternative-fear-greed', label: registered!.displayName, registered: true })
     // 未登记的不许静默丢，也不许假造名字：原样给出 id，界面负责说「未登记的来源」。
     expect(sources).toContainEqual({ sourceId: 'retired-source-x', label: 'retired-source-x', registered: false })
+  })
+})
+
+describe('日报那一行（架构师 2026-12-04 签的契约）', () => {
+  const ready = { periodId: 'default', date: '2026-12-04', status: 'ready' as const, completedAt: '2026-12-04T00:30:00.000Z' }
+
+  it('has no group and no run — the identity is the briefing ref, never a fake group id', () => {
+    const row = rendererBriefingEntryOf(ready)
+    expect(row.eventGroupId).toBeNull()
+    expect(row.analysisRunId).toBeNull()
+    expect(row.briefingRef).toEqual({ editionDate: '2026-12-04', periodId: 'default' })
+    // 造一个 `briefing:<日期>:<期号>` 当组 id 就会被这条钉住。
+    expect(row.eventGroupId).not.toBe('briefing:2026-12-04:default')
+  })
+
+  it('emits one row per edition: regenerating the same edition keeps the same id', () => {
+    // 一期一条：同一天重新生成必须落回同一行（行 id 由日期+期号决定），不新增行。
+    expect(rendererBriefingEntryOf(ready).id).toBe(rendererBriefingEntryOf({ ...ready, completedAt: '2026-12-04T01:00:00.000Z' }).id)
+  })
+
+  it('carries the failure code as a code, so the reader sentence comes from the briefing copy table', () => {
+    const failed = rendererBriefingEntryOf({ periodId: 'default', date: '2026-12-04', status: 'failed', failedReason: 'model-not-ready', completedAt: '2026-12-04T00:30:00.000Z' })
+    expect(failed.status).toBe('failed')
+    expect(failed.failureCode).toBe('model-not-ready')
+    expect(rendererBriefingEntryOf(ready).failureCode).toBeNull()
   })
 })

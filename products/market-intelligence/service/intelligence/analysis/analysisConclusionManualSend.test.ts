@@ -84,7 +84,7 @@ describe('sending one conclusion to the channel', () => {
       [{ triggerKey: 'schedule.us.open' }, '🐴 午马 · 定时盘口', '🐴 Horse · Session open'],
       [{ triggerKey: 'signal.market-state.range-break', moduleId: 'market-state' }, '🐭 子鼠 · 市场状态', '🐭 Rat · Market state'],
       // 历史行没有 moduleId：认不出就是「来源未知」，不拿「读者重跑」顶上。
-      [{ triggerKey: 'signal.market-state.range-break', moduleId: null }, '🐮 丑牛 · 来源未知', '🐮 Ox · Unknown source']
+      [{ triggerKey: 'signal.market-state.range-break', moduleId: null }, '来源未知', 'Unknown source']
     ]
     for (const [overrides, zh, en] of cases) {
       const { send, submit } = harness({ run: run(overrides) })
