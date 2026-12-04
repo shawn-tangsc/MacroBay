@@ -1,7 +1,8 @@
 /*
  * 卡标题前的生肖徽记（用户 2026-12-04；形态由界面设计 2026-12-04 签字）。
  *
- * 与时间轴同一套几何：22px 圆框、15px emoji、描边取该档徽记色的 55% 混边框。
+ * 几何**全部相对字号**（框 1.6em、描边 0.1em、emoji 继承标题档）：用户 2026-12-04 要求
+ * 「头像、干支名、卡名三样同大小」，所以卡标题位不采用时间轴那对 22px／15px 固定值。
  * **一个值都不新造**：尺寸走 `--mi-badge-box` / `--mi-badge-glyph`，字形档走 `--font-meta`，
  * 颜色走 `--mi-badge-color`（组件注入）与 `--muted` / `--border`。
  */
@@ -17,28 +18,42 @@
 }
 
 .mi-card-zodiac__glyph {
-  /* 徽记框：与时间轴同一段几何，固定 22px 也是「各卡标题左缘对齐」的唯一依据。 */
+  /*
+   * 头像、干支名、卡名**三样同大小**（用户 2026-12-04：「大小、字号都不一样」）：
+   * 框按 em 等比（1.6em／描边 0.1em），emoji **不设 font-size**——继承标题档，
+   * 卡名换档时框与头像跟着一起变，不会显得小一圈。
+   *
+   * 所以这里**没有任何固定 px 的尺寸**：22px／15px 那对固定值在卡标题位不成立。
+   * 左缘对齐靠框自身的等比宽度（同一张卡里四枚同档，起点天然一致）。
+   */
   display: grid;
   place-items: center;
   flex: none;
-  width: var(--mi-badge-box, 22px);
-  height: var(--mi-badge-box, 22px);
+  width: 1.6em;
+  height: 1.6em;
   margin-right: 4px;
-  border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
+  border: 0.1em solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
   border-radius: 50%;
-  font-size: var(--mi-badge-glyph, 15px);
   line-height: 1;
 }
 
 /*
- * 干支名与分隔符比卡名小一档、降为 --muted：读者要能分出它是身份标记，不是卡名的一部分。
- * **不染色**——徽记色是按非文字 3:1 校验的，拿来给 11px 文字上色会掉出 4.5:1。
+ * 干支名**与卡名同一字体样式**（用户 2026-12-04 真机反馈：「怎么生肖名字的字体样式还和标题不一样？」）。
+ *
+ * 所以这里不设 `font-size`、不设 `font-weight`、不设 `color`——全部继承标题元素。
+ * 身份靠圆框与 emoji 区分，不靠把干支名做小做灰。英文（Rat / Tiger）同理。
  */
-.mi-card-zodiac__name,
-.mi-card-zodiac__separator {
-  font-size: var(--font-meta);
-  color: var(--muted);
+.mi-card-zodiac__name {
   white-space: nowrap;
+}
+
+/*
+ * 分隔符：它的值是 `' · '`（前后各一个空格），但作为 flex item 时**首尾空白会被裁掉**，
+ * 真机上就渲染成了「子鼠·市场状态」。`pre` 把这个空白保留成排版的一部分，
+ * 不去改共享文案表（时间轴那边是整串拼接，空格本来就生效）。
+ */
+.mi-card-zodiac__separator {
+  white-space: pre;
 }
 
 /*

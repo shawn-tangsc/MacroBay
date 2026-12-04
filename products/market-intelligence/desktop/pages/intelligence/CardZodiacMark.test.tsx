@@ -155,21 +155,43 @@ describe('the mark keeps the title row and the left edge', () => {
     expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*align-items:\s*center/)
   })
 
-  it('uses the signed 22px badge box and 15px glyph tokens, not a new size', () => {
+  it('gives the stem name the very same type as the card name: no size, weight or colour of its own', () => {
     const source = css()
-    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*width:\s*var\(--mi-badge-box,\s*22px\)/)
-    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*height:\s*var\(--mi-badge-box,\s*22px\)/)
-    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*font-size:\s*var\(--mi-badge-glyph,\s*15px\)/)
-    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*border-radius:\s*50%/)
+    const block = source.slice(source.indexOf('.mi-card-zodiac__name'), source.indexOf('}', source.indexOf('.mi-card-zodiac__name')))
+    // 用户 2026-12-04 真机否掉「小一档、变灰」：身份只靠圆框与 emoji。
+    expect(block).not.toContain('font-size')
+    expect(block).not.toContain('font-weight')
+    expect(block).not.toContain('color')
+    expect(block).toContain('white-space: nowrap')
   })
 
-  it('keeps the stem name one size down and muted, and never colours it', () => {
+  it('keeps the separator as " · " by preserving its spaces, not by editing the shared table', () => {
     const source = css()
-    const block = source.slice(source.indexOf('.mi-card-zodiac__name'))
-    expect(block).toContain('font-size: var(--font-meta)')
-    expect(block).toContain('color: var(--muted)')
-    // 徽记色是按非文字 3:1 校验的，给 11px 文字上色会掉出 4.5:1。
-    expect(block.slice(0, block.indexOf('}'))).not.toContain('--mi-badge-color')
+    const block = source.slice(source.indexOf('.mi-card-zodiac__separator'))
+    expect(block.slice(0, block.indexOf('}'))).toContain('white-space: pre')
+  })
+
+  it('renders the separator with a space on each side', () => {
+    const container = render(<CardZodiacMark moduleId="market-state" />)
+    const mark = container.querySelector('.mi-card-zodiac') as HTMLElement
+    // 真机曾渲染成「子鼠·市场状态」：flex item 会裁掉首尾空白，这里断的是渲染串本身。
+    expect(mark.textContent).toBe(`🐭子鼠 · `)
+    expect(mark.textContent).not.toContain('子鼠·')
+  })
+
+  it('sizes the badge in em, never in fixed px', () => {
+    const source = css()
+    const block = source.slice(source.indexOf('.mi-card-zodiac__glyph'), source.indexOf('}', source.indexOf('.mi-card-zodiac__glyph')))
+    // 用户 2026-12-04：「大小、字号都不一样」——22px／15px 那对固定值在卡标题位不成立。
+    expect(block).toMatch(/width:\s*[\d.]+em/)
+    expect(block).toMatch(/height:\s*[\d.]+em/)
+    expect(block).toMatch(/border:\s*[\d.]+em/)
+    expect(block).not.toMatch(/width:\s*[\d.]+px/)
+    expect(block).not.toMatch(/height:\s*[\d.]+px/)
+    // 只盯**声明**，不盯注释：`font-size:` 这种带冒号的才算设了字号。
+    expect(block).not.toMatch(/font-size\s*:/)
+    expect(block).not.toMatch(/var\(--mi-badge-box/)
+    expect(block).not.toMatch(/var\(--mi-badge-glyph/)
   })
 
   it('aligns the left edge with the box, not a fixed width on the stem name', () => {
