@@ -97,6 +97,21 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
   })
 })
 
+describe('旁路进程：起之前写入内置智能体', () => {
+  it('start 之后 profile 覆盖层里有五条预置与默认 chief', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const { process, config } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5060/?token=t\\n'))
+    await pending
+    const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    expect(patch).toContain('观潮内置智能体')
+    expect(patch).toContain('default: chief')
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(5)
+  })
+})
+
 describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
   it('两个并发 start 只 spawn 一次（dev StrictMode 双挂载就是这个形状）', async () => {
     const child = fakeChild()

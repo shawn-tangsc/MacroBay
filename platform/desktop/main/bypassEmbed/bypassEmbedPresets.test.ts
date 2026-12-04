@@ -1,0 +1,124 @@
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import {
+  BYPASS_PRESETS,
+  PRESET_BLOCK_BEGIN,
+  PRESET_BLOCK_END,
+  buildPresetBlock,
+  ensureAgentPresets
+} from './bypassEmbedPresets'
+
+/**
+ * 预置智能体的四条判据（用户 2026-12-04：把观潮的角色内置进旁路，且像 DS Bot 那样有个默认 Chief）。
+ *  - 五条声明形状正确、id 合法、order 递增、人设**逐字**等于仓里那份 instructions；
+ *  - 幂等：第二次零写入；块在就不再动（用户在块里改过也不覆盖）；
+ *  - 不覆盖默认：`agent-preset-registry` 已存在就不写；
+ *  - 失败不静默：写不进去返回具名原因。
+ */
+const roots: string[] = []
+const tempHome = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'mb-preset-'))
+  roots.push(dir)
+  return dir
+}
+afterEach(() => {
+  for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const repoAgents = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'agents')
+
+describe('预置声明的形状', () => {
+  it('五个角色、id 合法、order 从 1 递增', () => {
+    expect(BYPASS_PRESETS).toHaveLength(5)
+    for (const preset of BYPASS_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+    expect(BYPASS_PRESETS.map((preset) => preset.order)).toEqual([1, 2, 3, 4, 5])
+    expect(BYPASS_PRESETS[0]?.id).toBe('chief')
+  })
+
+  it('人设逐字等于仓里四个角色 file 里的中文 instructions（抄，不许改写）', () => {
+    const pairs: Array<[string, string]> = [
+      ['cryptoMarketAnalyst.ts', 'crypto-market-analyst'],
+      ['macroEventAnalyst.ts', 'macro-event-analyst'],
+      ['newsSentimentAnalyst.ts', 'news-sentiment-analyst'],
+      ['dailyBriefEditor.ts', 'daily-brief-editor']
+    ]
+    for (const [file, presetId] of pairs) {
+      const source = readFileSync(join(repoAgents, file), 'utf8')
+      const preset = BYPASS_PRESETS.find((entry) => entry.id === presetId)
+      expect(preset?.personaPrefix, `${file} 的 instructions 必须逐字出现在 preset 里`).toBeTruthy()
+      expect(source).toContain(preset?.personaPrefix ?? '')
+    }
+  })
+
+  it('技能指向真实存在的 SKILL.md 目录', () => {
+    const skillsRoot = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')
+    for (const preset of BYPASS_PRESETS.filter((entry) => entry.skillDir !== undefined)) {
+      const dir = join(skillsRoot, preset.skillDir as string)
+      expect(readFileSync(join(dir, 'SKILL.md'), 'utf8').length).toBeGreaterThan(0)
+    }
+  })
+
+  it('生成的块：五条 insert、每条都有 persona、技能行只在给了 skillsRoot 时出现', () => {
+    const withSkills = buildPresetBlock({ skillsRoot: '/x/skills' })
+    expect(withSkills).toContain(PRESET_BLOCK_BEGIN)
+    expect(withSkills).toContain(PRESET_BLOCK_END)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(5)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(5)
+    // Chief 不挂技能，其余四个各一行
+    expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(4)
+    expect(buildPresetBlock({})).not.toContain('dsh-skill-filesystem')
+  })
+})
+
+describe('写进 profile 覆盖层', () => {
+  const profileFile = (home: string): string => join(home, 'profiles', 'web', 'cordis.patch.yml')
+
+  it('首次写入：五条预置 + 默认 chief，原文件里的别的条目原样保留', () => {
+    const home = tempHome()
+    mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
+    writeFileSync(profileFile(home), '- id: workspace-controller\n  config:\n    documentsDirectory: "/x/ws"\n', 'utf8')
+    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    const text = readFileSync(profileFile(home), 'utf8')
+    expect(text).toContain('workspace-controller')
+    expect(text).toContain(PRESET_BLOCK_BEGIN)
+    expect(text).toContain('- id: agent-preset-registry')
+    expect(text).toContain('default: chief')
+  })
+
+  it('幂等：第二次零写入（文件字节不变）', () => {
+    const home = tempHome()
+    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    const before = readFileSync(profileFile(home), 'utf8')
+    expect(ensureAgentPresets({ dshHome: home })).toBe('already')
+    expect(readFileSync(profileFile(home), 'utf8')).toBe(before)
+  })
+
+  it('不覆盖用户改过的默认：已有 agent-preset-registry 行 → 不写默认', () => {
+    const home = tempHome()
+    mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
+    writeFileSync(profileFile(home), '- id: agent-preset-registry\n  config:\n    default: minimal\n', 'utf8')
+    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    const text = readFileSync(profileFile(home), 'utf8')
+    expect((text.match(/default: chief/g) ?? []).length).toBe(0)
+    expect(text).toContain('default: minimal')
+  })
+
+  it('技能目录不存在 → 不挂技能行，但预置照样写', () => {
+    const home = tempHome()
+    expect(ensureAgentPresets({ dshHome: home, skillsRoot: '/nonexistent/skills' })).toBe('written')
+    const text = readFileSync(profileFile(home), 'utf8')
+    expect(text).toContain(PRESET_BLOCK_BEGIN)
+    expect(text).not.toContain('dsh-skill-filesystem')
+  })
+
+  it('写不进去 → 具名失败（父路径被占成文件）', () => {
+    const home = tempHome()
+    writeFileSync(join(home, 'profiles'), 'not a dir', 'utf8')
+    const result = ensureAgentPresets({ dshHome: home })
+    expect(result.startsWith('failed:')).toBe(true)
+  })
+})

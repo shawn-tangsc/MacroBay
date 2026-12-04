@@ -15,6 +15,7 @@ import {
 } from '../bypassEmbed/bypassEmbedCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
+import { join } from 'node:path'
 
 /**
  * Owner: platform/desktop/main/composition。
@@ -77,6 +78,11 @@ export function createBypassEmbedComposition(input: {
       if (decision === null) return null
       const network = await input.getNetworkSettings()
       return { decision, bypassRules: network.proxyBypassRules }
+    },
+    // 技能的来源目录：开发期在仓库里（cwd 就是仓库根），打包后不存在就自动不挂（见 ensureAgentPresets）。
+    skillsRoot: join(globalThis.process.cwd(), 'products', 'market-intelligence', 'agents', 'skills'),
+    onPresetsFailure: (reason) => {
+      console.warn(`[bypass-embed] presets ${reason}`)
     },
     sweepOrphans: () => {
       // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。

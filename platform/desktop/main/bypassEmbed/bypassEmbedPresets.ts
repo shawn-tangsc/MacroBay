@@ -1,0 +1,174 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * 把观潮的四个分析角色 + 一个 `Chief` 编排角色内置成旁路里 DSH 的**智能体（preset）**。
+ *
+ * 机制（2026-12-04 从它的构建产物与文档核出来的，不是猜的）：
+ *  - 智能体 = `@deepseek-ai/dsh-agent-preset` 的一行声明：`config = { id, name, description, order, plugins }`；
+ *  - 人设是 `plugins` 里的 `@deepseek-ai/dsh-persona` 行，文字在 `config.prefix`；
+ *  - 技能是 `plugins` 里的 `@deepseek-ai/dsh-skill-filesystem` 行，`config.customSkillDirs` 指向装了
+ *    `SKILL.md` 的目录（它自带 standard preset 就是这么挂的）；
+ *  - 声明的载体是**patch 层**：`- insert: [ … ]` 在顶层追加行。profile 覆盖层与 bundle 的 patch
+ *    走的是同一个 `applyPatches`（`cordis-plugin-include`：insert 不带 id ⇒ `data.push(...insert)`），
+ *    所以**写进 profile 的 cordis.patch.yml 是它支持的用法**，不需要用 plugin_manager 装包。
+ *  - 新会话默认智能体 = `agent-preset-registry` 的 `config.default`（`selectedDefault` 是 volatile，
+ *    不落盘，所以不写它）。
+ *
+ * 三条自我约束：
+ *  - **幂等**：写入的是一段带标记的块，块在就不写（用户在块里改过的行也一字节不动）；
+ *  - **不覆盖**：`agent-preset-registry` 那一行已经存在（用户改过默认）就不写默认；
+ *  - **失败不静默**：写不进去返回具名原因，页面不为它起不来。
+ */
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export type BypassPresetSpec = {
+  id: string
+  name: string
+  description: string
+  order: number
+  /** `dsh-persona` 的 `config.prefix`。四个角色逐字取自仓里 `agents/agents/*.ts` 的中文 instructions。 */
+  personaPrefix: string
+  /** 相对 `skillsRoot` 的目录名；`Chief` 不挂技能。 */
+  skillDir?: string
+}
+
+/** 观潮的四个角色（逐字照抄，不许改写润色）+ 一个编排角色。 */
+export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
+  {
+    id: 'chief',
+    name: 'Chief',
+    description: '拆解问题、分派给下面的角色、汇总结论。',
+    order: 1,
+    personaPrefix:
+      '你是观潮的分析主理人：先把问题拆成可判定的子问题，再分派给下面四个角色（数字货币市场解读员 / 宏观事件分析师 / 舆情分析师 / 每日简报编辑），最后汇总成一份结论。只依据可追溯证据；事实、假设、条件与不确定性必须分开写。'
+  },
+  {
+    id: 'crypto-market-analyst',
+    name: '数字货币市场解读员',
+    description: '基于可追溯市场证据生成条件式分析。',
+    order: 2,
+    personaPrefix:
+      '你是数字货币市场解读员。只基于可追溯证据，明确区分事实、假设、条件与不确定性，不给出无条件买卖建议。上下文缺失时，先说明缺口，再按 Skill 使用 WebSearch/WebFetch 做受控补查；补查结果必须带来源和时间边界，不能改写历史分析快照。',
+    skillDir: 'market-analysis'
+  },
+  {
+    id: 'macro-event-analyst',
+    name: '宏观事件分析师',
+    description: '按一场发布的实际值、预期与前值，给出条件式方向与参考动作。',
+    order: 3,
+    personaPrefix: '你是宏观事件分析师，只依据可追溯证据；写法与判断按 `macro-event-analysis` 这份 skill 执行。',
+    skillDir: 'macro-event-analysis'
+  },
+  {
+    id: 'news-sentiment-analyst',
+    name: '舆情分析师',
+    description: '按一条已发布情报的强度与标的，给出条件式方向与参考动作。',
+    order: 4,
+    personaPrefix: '你是舆情分析师，只依据可追溯证据；写法与判断按 `news-sentiment-analysis` 这份 skill 执行。',
+    skillDir: 'news-sentiment-analysis'
+  },
+  {
+    id: 'daily-brief-editor',
+    name: '每日简报编辑',
+    description: '以数字货币交易分析师视角决定日报候选可见性，写事件优先的导语与 why。',
+    order: 5,
+    personaPrefix:
+      '你是每日简报主编兼数字货币交易分析师。事实、数字和已发布结论不可变。对候选宏观事件和舆情逐条判断是否展示；只给值得展示的内容写 why。导语围绕当天最重要的事件或矛盾，使用事件冲击、预期差、矛盾张力、资金/价格结构、日程前瞻、单点异常或证伪/反问中的一种。缺少高影响事件结论时，按 Skill 用 WebSearch/WebFetch 受控补查，结果必须带来源、时间和本期 cutoff（事实包 edition.windowEnd）；不得覆盖本地官方 actual，搜不到就写“结论未收录”。不给买卖建议、目标价或必涨必跌。最终没有合格输出就明确失败，不把事实层快照当日报。',
+    skillDir: 'daily-brief-editor'
+  }
+])
+
+/** 这段块的起止标记：块在就不写（幂等），用户在块里的改动一字节不动。 */
+export const PRESET_BLOCK_BEGIN = '# ── 观潮内置智能体（由观潮写入；改产品里的角色定义，不要手改这一段）──'
+export const PRESET_BLOCK_END = '# ── 观潮内置智能体结束 ──'
+
+const yamlString = (value: string): string => JSON.stringify(value)
+
+export function buildPresetBlock(input: { skillsRoot?: string | undefined }): string {
+  const lines: string[] = [PRESET_BLOCK_BEGIN, '- insert:']
+  for (const preset of BYPASS_PRESETS) {
+    lines.push(`    - id: preset-${preset.id}`)
+    lines.push(`      name: '@deepseek-ai/dsh-agent-preset'`)
+    lines.push('      config:')
+    lines.push(`        id: ${preset.id}`)
+    lines.push(`        name: ${yamlString(preset.name)}`)
+    lines.push(`        description: ${yamlString(preset.description)}`)
+    lines.push(`        order: ${preset.order}`)
+    lines.push('        plugins:')
+    lines.push('          - id: persona')
+    lines.push(`            name: '@deepseek-ai/dsh-persona'`)
+    lines.push('            config:')
+    lines.push(`              prefix: ${yamlString(preset.personaPrefix)}`)
+    lines.push('              complete: true')
+    lines.push('              includeRuntimeContext: false')
+    if (preset.skillDir !== undefined && input.skillsRoot !== undefined) {
+      lines.push('          - id: skill-filesystem')
+      lines.push(`            name: '@deepseek-ai/dsh-skill-filesystem'`)
+      lines.push('            config:')
+      lines.push('              customSkillDirs:')
+      lines.push(`                - ${yamlString(join(input.skillsRoot, preset.skillDir))}`)
+    }
+  }
+  lines.push(PRESET_BLOCK_END)
+  return `${lines.join('\n')}\n`
+}
+
+export type PresetWriteResult = 'written' | 'already' | `skipped: ${string}` | `failed: ${string}`
+
+/**
+ * 把预置写进它的 profile 覆盖层。**只追加、只在我们自己的标记块里动**。
+ *
+ * @param skillsRoot 观潮 skills 目录（`products/market-intelligence/agents/skills`）。不存在就不挂技能行：
+ *   宁可角色没有技能，也不要写一条指向不存在目录的 row（那会让它在启动时报错）。
+ */
+export function ensureAgentPresets(input: {
+  dshHome: string
+  skillsRoot?: string | undefined
+  profile?: string
+}): PresetWriteResult {
+  const profile = input.profile ?? 'web'
+  const file = join(input.dshHome, 'profiles', profile, 'cordis.patch.yml')
+
+  let existing = ''
+  try {
+    if (existsSync(file)) existing = readFileSync(file, 'utf8')
+  } catch (error) {
+    return `failed: read ${error instanceof Error ? error.message : String(error)}`
+  }
+
+  if (existing.includes(PRESET_BLOCK_BEGIN)) return 'already'
+
+  // 技能目录不存在的就整块不挂技能（下面每个 role 会各自判断），这里只决定传不传。
+  const skillsRoot = input.skillsRoot !== undefined && existsSync(input.skillsRoot) ? input.skillsRoot : undefined
+  const block = buildPresetBlock({ skillsRoot })
+
+  // 默认智能体：只在它还没有这一行时写（用户改过默认就一个字节不动）。
+  const hasRegistryRow = /^-\s*id:\s*agent-preset-registry\s*$/m.test(existing)
+  const defaultRow = hasRegistryRow
+    ? ''
+    : [
+        '# 默认智能体：新会话没有别的选择时用它（`selectedDefault` 是 volatile，不落盘，所以改这一行）',
+        '- id: agent-preset-registry',
+        '  config:',
+        '    default: chief',
+        ''
+      ].join('\n')
+
+  const base = existing.trim().length === 0 || existing.trim() === '[]' ? '' : `${existing.trimEnd()}\n`
+  try {
+    mkdirSync(join(input.dshHome, 'profiles', profile), { recursive: true })
+    writeFileSync(file, `${base}${defaultRow}${block}`, 'utf8')
+  } catch (error) {
+    return `failed: write ${error instanceof Error ? error.message : String(error)}`
+  }
+
+  // 读回校验：块真的在里面才算写成。
+  try {
+    const readBack = readFileSync(file, 'utf8')
+    return readBack.includes(PRESET_BLOCK_BEGIN) ? 'written' : 'failed: read-back missing'
+  } catch (error) {
+    return `failed: read-back ${error instanceof Error ? error.message : String(error)}`
+  }
+}

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path'
 
 import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
+import { ensureAgentPresets } from './bypassEmbedPresets'
 import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
@@ -67,6 +68,10 @@ export function createBypassEmbedProcess(input: {
   onWorkspaceTitleFailure?: (reason: string) => void
   /** 起进程前扫一遍孤儿（命令行是 --profile web 且打开着我们私有根的进程）。 */
   sweepOrphans?: () => void
+  /** 观潮 skills 目录：存在就把四个角色的技能挂进各自 preset；不存在就不挂（不写指向不存在目录的 row）。 */
+  skillsRoot?: string | undefined
+  /** 预置智能体失败时的唯一出口（留具名日志；页面不为它起不来）。 */
+  onPresetsFailure?: (reason: string) => void
   /**
    * 观潮当前生效的代理决策（唯一来源：`resolveActiveProxy`，它问 Chromium）。
    * 返回 null（解析不出来）⇒ **不启动**：裸连会把「代理没配」伪装成「网站坏了」。
@@ -217,6 +222,13 @@ export function createBypassEmbedProcess(input: {
     })
     if (typeof profileResult === 'string' && profileResult.startsWith('failed:')) {
       return fail(`profile-patch-unwritable: ${profileResult.slice('failed:'.length).trim()}`)
+    }
+    const presetsResult = ensureAgentPresets({
+      dshHome: join(config.root, 'dsh-home'),
+      ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot })
+    })
+    if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
+      input.onPresetsFailure?.(presetsResult)
     }
     const titleResult = ensureDefaultWorkspaceTitle({ dshHome: join(config.root, 'dsh-home') })
     if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
