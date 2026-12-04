@@ -99,6 +99,11 @@ export function registerCalendarEventReminder(input: Readonly<{
    * 由组合根注入：那份库与「这一轮」的口径归期权线，播报侧不重算。
    */
   readOptionExpiryDayList?: (day: string) => Readonly<{ state: 'listed'; label: CalendarDayTypeLabel } | { state: 'not-listed' } | { state: 'unavailable'; reason: string }>
+  /** 播报提交成功后写一行记录（殿上那一栏）；不传＝这一版不记。 */
+  recordBroadcast?: (row: Readonly<{
+    id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
+    countryCode?: string; itemCount: number; summary: string; submittedAt: string
+  }>) => void
 }>): CalendarEventReminderWiring {
   const now = input.now ?? (() => new Date().toISOString())
   const settings = input.settings
@@ -187,6 +192,7 @@ export function registerCalendarEventReminder(input: Readonly<{
     now,
     timeZone: input.timeZone,
     readDayTypeSources: createDayTypeSourceReader(input),
+    ...(input.recordBroadcast === undefined ? {} : { recordBroadcast: input.recordBroadcast }),
     log: (line) => {
       console.log(JSON.stringify({ marker: 'MI_CALENDAR_REMINDER', ...line }))
     }

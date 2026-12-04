@@ -28,6 +28,7 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
+import { createCalendarBroadcastLog } from '../intelligence/macro-calendar/calendarBroadcastLog'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -291,6 +292,8 @@ export function wireCalendarReadings(input: Readonly<{
       .then((registered) => registered ? narwhalHolidaysJob.runtime.run({ backfillNames: true }) : undefined)
       .catch(() => undefined)
   })
+  /** 播报记录行（殿上那一栏）：写在日历库，分析线只读。 */
+  const broadcastLog = createCalendarBroadcastLog(input.database)
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
     queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone(),
@@ -298,6 +301,7 @@ export function wireCalendarReadings(input: Readonly<{
     // （架构师 2026-12-04 仲裁：max(observed_at)、不分日期桶、行数必须等于 scope_row_count）。
     database: input.database,
     isHolidaySourceEnabled: () => dayNotesSourceEnabled,
+    recordBroadcast: (row) => broadcastLog.record(row),
     readOptionExpiryDayList: createOptionExpiryDayListReader({
       database: input.database,
       now: () => new Date().toISOString()
@@ -310,7 +314,8 @@ export function wireCalendarReadings(input: Readonly<{
     readEvents: calendarReminder.readEvents,
     submit: (request) => input.submitNotification(request),
     timeZone: () => input.timeZone(),
-    now: () => new Date().toISOString()
+    now: () => new Date().toISOString(),
+    recordBroadcast: (row) => broadcastLog.record(row)
   })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
