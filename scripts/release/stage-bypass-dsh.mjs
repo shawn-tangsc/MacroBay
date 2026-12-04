@@ -14,11 +14,16 @@
  *
  * 本脚本只负责「摆好文件并核结构」，不打包、不签名、不改 electron-builder 配置。
  * 用法：
- *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version 0.2.3-alpha.3] [--node-bin <path>]
+ *   node scripts/release/stage-bypass-dsh.mjs --dest <dir> [--version 0.2.3-alpha.3] [--node-bin <path>] [--prune]
+ *
+ * **Node 必须是官方发行版（nodejs.org）**：实测它自己那份 `runtime/.../node`（24.21.0）加载
+ * `node-addon-require-builtin-*-napi-v9.node` 会被 macOS 的库校验拒掉
+ * （dlopen: code signature ... not valid for use in process），同一份 .node 用官方 Node 24.14.1 就正常。
+ * 也就是说：**不能图省事复用它自带的 node**。
  * 退出码：0 成功；1 结构不符（点名缺的是哪一条）。
  */
 import { execFileSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2)
@@ -30,6 +35,7 @@ const readFlag = (name) => {
 const dest = readFlag('dest')
 const version = readFlag('version') ?? 'latest'
 const nodeBin = readFlag('node-bin')
+const prune = args.includes('--prune')
 
 if (dest === undefined) {
   console.error('stage-bypass-dsh: 缺 --dest <dir>')
@@ -79,6 +85,61 @@ if (nodeBin === undefined) {
     process.exit(1)
   }
   step(`Node 已放好：${reported}`)
+}
+
+// ── 3.5 可选裁剪（2026-12-04 实测：2133 MB → 991 MB，且 web profile 仍能起）────────
+/**
+ * 只剪「web 形态不会加载」的整包。每一条都要能说出代价：
+ *  - 剪完必须真 boot 一次（临时 HOME/DSH_HOME），起得来、页面 200 才算数；
+ *  - 剪掉的东西与代价写在这里，也写进 09 文档。
+ * 判据是「包名 + 目录形态」，不按路径猜；找不到就跳过（升级后改名不会把脚本弄红）。
+ */
+const PRUNE_PACKAGES = [
+  { name: 'dsh-sdk-app', saving: '340 MB', cost: 'sdk 形态（我们只用 web 形态）' },
+  { name: 'dsh-sdk-minimal', saving: '79 MB', cost: '同上' },
+  { name: 'dsh-office-kit', saving: '340 MB', cost: '办公文档预览会不可用（它本来就会回落用户环境的 python）' },
+  { name: 'dsh-experimental-forge-bundle', saving: '50 MB', cost: '实验功能（forge）' },
+  { name: 'dsh-experimental-voice-input-bundle', saving: '50 MB', cost: '实验功能（语音输入）' },
+  { name: 'dsh-experimental-inspector-profile', saving: '33 MB', cost: '实验功能（inspector profile）' },
+  { name: 'dsh-cua-bundle', saving: '26 MB', cost: '实验功能（CUA）' },
+  { name: 'dsh-experimental-plugin-market-bundle', saving: '17 MB', cost: '实验功能（插件市场）' },
+  { name: 'dsh-experimental-liveshare', saving: '15 MB', cost: '实验功能（liveshare）' },
+  { name: 'dsh-personalized-recommendations', saving: '28 MB', cost: '个性化推荐' },
+  { name: 'dsh-host-product-telemetry-otel', saving: '57 MB', cost: '遥测上报（我们本来也不要）' },
+  { name: 'dsh-otel', saving: '56 MB', cost: '同上' },
+  { name: 'dsh-client-ui-sidebar-documentpreview', saving: '24 MB', cost: '侧栏的文档预览面板' },
+  { name: 'dsh-plugin-market', saving: '15 MB', cost: '插件市场界面' },
+  { name: 'dsh-api-terminal-controller', saving: '11 MB', cost: '内置终端（CLI 面板）' }
+]
+
+if (prune) {
+  const removePackage = (name) => {
+    // 按目录名找（可能在多层嵌套里），删之前确认它确实是个包目录（有 package.json）。
+    const stack = [dshRoot]
+    const found = []
+    while (stack.length > 0) {
+      const current = stack.pop()
+      let entries
+      try {
+        entries = readdirSync(current, { withFileTypes: true })
+      } catch {
+        continue
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory()) continue
+        const full = join(current, entry.name)
+        if (entry.name === name && existsSync(join(full, 'package.json'))) found.push(full)
+        if (entry.name === 'node_modules' || entry.name.startsWith('@') || entry.name.startsWith('dsh-')) stack.push(full)
+      }
+    }
+    for (const target of found) rmSync(target, { recursive: true, force: true })
+    return found.length
+  }
+  step('开始裁剪（清单见脚本；剪完请自己真 boot 一次）')
+  for (const entry of PRUNE_PACKAGES) {
+    const removed = removePackage(entry.name)
+    step(`  ${removed === 0 ? '跳过（本次没装）' : '已删'} ${entry.name}（省 ${entry.saving}；代价：${entry.cost}）`)
+  }
 }
 
 // ── 4. 报体积与布局（给人看的数字，不做判断）──────────────────────────────────
