@@ -77,6 +77,20 @@ export function createBypassEmbedProcess(input: {
     return next
   }
 
+  /**
+   * 删记录文件，绝不抛。
+   *
+   * `force: true` 只压 ENOENT，压不住 ENOTDIR——私有根被人占成文件时（只读盘、路径冲突），
+   * 清理动作自己会把失败路径也炸掉，于是「具名失败」变成了一个裸异常。
+   */
+  const removeRecordQuietly = (): void => {
+    try {
+      rmSync(recordPath, { force: true })
+    } catch {
+      /* 父路径都不是目录，无从删除；这本来就是要报的那件事 */
+    }
+  }
+
   /** 只清「三者全同」的残留：pid 活着、命令与启动时刻都与记录一致。 */
   const cleanupStale = (): void => {
     if (!existsSync(recordPath)) return
@@ -98,7 +112,7 @@ export function createBypassEmbedProcess(input: {
       }
     }
     // 记录本身无论清没清掉进程都要删：留着只会让下一次启动再判断一次同一个死 pid。
-    rmSync(recordPath, { force: true })
+    removeRecordQuietly()
   }
 
   const writeRecord = (pid: number): void => {
@@ -108,6 +122,28 @@ export function createBypassEmbedProcess(input: {
     // 只写 pid / 启动时刻 / 命令：**token 与地址不落盘**。
     // 命令取 ps 里的真实值（launcher 会 exec 成 Electron），不是 launcher 路径——否则下次比对不上。
     writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: actual.command }), 'utf8')
+  }
+
+  /**
+   * 把「默认工作区放在哪」写成它支持的 `--patch` 覆盖层。
+   *
+   * 为什么用 patch 而不是改它的配置文件：patch 是它公开的叠加层（`cordis.patch.yml` 同一套格式），
+   * 我们只覆盖 `workspace-controller` 这一个插件的 `documentsDirectory`，不动它的别的配置。
+   * 插件 id 与字段名取自它自己的 `dsh-web-app/cordis.patch.yml` 与 `Config` 模式：
+   * `- id: workspace-controller` / `config: { documentsDirectory }`。
+   */
+  const writePatch = (): string => {
+    mkdirSync(config.root, { recursive: true })
+    mkdirSync(config.workspaceDirectory, { recursive: true })
+    const body = [
+      '# 由观潮生成：把它的默认工作区放到旁路私有目录下（不要手工编辑）。',
+      '- id: workspace-controller',
+      '  config:',
+      `    documentsDirectory: ${JSON.stringify(config.workspaceDirectory)}`,
+      ''
+    ].join('\n')
+    writeFileSync(config.patchFile, body, 'utf8')
+    return config.patchFile
   }
 
   const killChild = (): void => {
@@ -134,7 +170,7 @@ export function createBypassEmbedProcess(input: {
 
   const fail = (reason: string): BypassEmbedState => {
     killChild()
-    rmSync(recordPath, { force: true })
+    removeRecordQuietly()
     return setState({ status: 'failed', reason })
   }
 
@@ -156,8 +192,20 @@ export function createBypassEmbedProcess(input: {
     } catch (error) {
       return fail(error instanceof Error ? error.message : 'bypass-embed-home-invalid')
     }
-    mkdirSync(homes.home, { recursive: true })
-    mkdirSync(homes.dshHome, { recursive: true })
+    try {
+      mkdirSync(homes.home, { recursive: true })
+      mkdirSync(homes.dshHome, { recursive: true })
+    } catch (error) {
+      // 目录建不出来（只读盘、路径被占成文件）：给具名失败，别让异常从 start() 里冲出去。
+      return fail(`home-unwritable: ${error instanceof Error ? error.message : String(error)}`)
+    }
+
+    let patchFile: string
+    try {
+      patchFile = writePatch()
+    } catch (error) {
+      return fail(`patch-unwritable: ${error instanceof Error ? error.message : String(error)}`)
+    }
 
     setState({ status: 'starting' })
     stdoutTail = ''
@@ -178,11 +226,15 @@ export function createBypassEmbedProcess(input: {
 
       let spawned: ChildProcess
       try {
-        spawned = deps.spawn(config.launch.command, [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS], {
-          env,
-          cwd: config.root,
-          stdio: ['ignore', 'pipe', 'pipe']
-        })
+        spawned = deps.spawn(
+          config.launch.command,
+          [...config.launch.argsPrefix, ...BYPASS_EMBED_APP_ARGS, '--patch', patchFile],
+          {
+            env,
+            cwd: config.root,
+            stdio: ['ignore', 'pipe', 'pipe']
+          }
+        )
       } catch (error) {
         settle(fail(`spawn-failed: ${error instanceof Error ? error.message : String(error)}`))
         return
@@ -234,7 +286,7 @@ export function createBypassEmbedProcess(input: {
     },
     restart: () => {
       killChild()
-      rmSync(recordPath, { force: true })
+      removeRecordQuietly()
       state = { status: 'idle' }
       pending = null
       return Promise.resolve(startOnce())
@@ -242,7 +294,7 @@ export function createBypassEmbedProcess(input: {
     stop: async () => {
       const current = child
       killChild()
-      rmSync(recordPath, { force: true })
+      removeRecordQuietly()
       state = current === null ? { status: 'idle' } : { status: 'idle' }
       if (current === null) return
       await new Promise<void>((resolve) => {
@@ -257,7 +309,7 @@ export function createBypassEmbedProcess(input: {
     },
     dispose: () => {
       killChild()
-      rmSync(recordPath, { force: true })
+      removeRecordQuietly()
       state = { status: 'idle' }
     }
   }

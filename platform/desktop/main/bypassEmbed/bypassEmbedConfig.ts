@@ -39,6 +39,14 @@ export type BypassEmbedConfig = {
   root: string
   /** 起进程到打印地址的上限。DSH web 冷启动要几秒，但超过这个数就是坏了。 */
   startTimeoutMs: number
+  /**
+   * 它的「默认工作区」父目录。默认工作区由它的 `workspaceController.initializeDefault` 建在
+   * `<Documents>/deepseek-harness/default-workspace`，`Documents` 可用配置项 `documentsDirectory` 覆盖。
+   * 我们把这一项指到旁路私有根下：**既不写用户的 Documents，也绝不可能指向用户的代码仓库**。
+   */
+  workspaceDirectory: string
+  /** 覆盖层文件（`--patch` 读它）。写在我们自己的根里，内容不含任何凭据。 */
+  patchFile: string
 }
 
 const DEV_DSH_APP = '/Applications/DeepSeek Harness.app'
@@ -51,10 +59,13 @@ export function resolveBypassEmbedConfig(input: {
   env?: Readonly<Record<string, string | undefined>>
 }): BypassEmbedConfig {
   const env = input.env ?? process.env
+  const root = join(input.userDataDir, 'bypass-embed')
   return {
     launch: resolveLaunch(input, env),
-    root: join(input.userDataDir, 'bypass-embed'),
-    startTimeoutMs: 30_000
+    root,
+    startTimeoutMs: 30_000,
+    workspaceDirectory: join(root, 'workspace'),
+    patchFile: join(root, 'profile-patch.yml')
   }
 }
 

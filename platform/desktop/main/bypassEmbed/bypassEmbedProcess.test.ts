@@ -60,6 +60,44 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
   return { process, config, kills }
 }
 
+describe('旁路进程：默认工作区被指到我们自己的目录下', () => {
+  it('启动前写下它支持的 --patch 覆盖层，并把它带给进程', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const { process, config } = make({ root, spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5020/?token=t\n'))
+    await pending
+
+    // 覆盖层内容：只覆盖 workspace-controller 的 documentsDirectory，指向旁路私有根。
+    const patch = readFileSync(config.patchFile, 'utf8')
+    expect(patch).toContain('- id: workspace-controller')
+    expect(patch).toContain('documentsDirectory:')
+    expect(patch).toContain(config.workspaceDirectory)
+    expect(config.workspaceDirectory.startsWith(config.root)).toBe(true)
+    expect(existsSync(config.workspaceDirectory)).toBe(true)
+    // 不含凭据
+    expect(patch).not.toContain('API_KEY')
+
+    // 进程真的带上了 --patch
+    const args = (spawn.mock.calls[0] as unknown as [string, string[]])[1]
+    expect(args).toContain('--patch')
+    expect(args[args.indexOf('--patch') + 1]).toBe(config.patchFile)
+  })
+
+  it('私有目录建不出来 → 具名失败，异常不从 start() 里冲出去', async () => {
+    const root = tempRoot()
+    const { process, config } = make({ root, spawn: vi.fn() as unknown as BypassEmbedProcessDeps['spawn'] })
+    // 用一个「父路径是文件」的根制造写失败：把 root 建成文件而不是目录。
+    rmSync(config.root, { recursive: true, force: true })
+    writeFileSync(config.root, 'not a directory', 'utf8')
+    const state = await process.start()
+    expect(state.status).toBe('failed')
+    expect(state.status === 'failed' ? state.reason : '').toContain('home-unwritable')
+  })
+})
+
 describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它的登录页）', () => {
   it('resolveCredential 返回 null → failed model-credential-missing，且 spawn 一次都没调', async () => {
     const spawn = vi.fn()
