@@ -134,4 +134,23 @@ describe('日期类播报：装配级端到端', () => {
     expect(start).toBeGreaterThan(-1)
     expect(call).toContain('database: input.database')
   })
+
+describe('期权那一路：未接线不发，接线后三项齐全', () => {
+  it('装配处不传期权读口 → 一拍都不发（具名原因 option-expiry-not-wired）', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' }))
+    let handler: JobHandler | undefined
+    registerCalendarEventReminder({
+      jobRuntime: {
+        registerHandler: (_id: string, value: JobHandler) => { handler = value },
+        setSchedule: () => undefined, removeSchedule: () => undefined
+      } as never,
+      settings: settingsStore(), queryMonth: (query) => page(query.month),
+      submit: submit as never, timeZone: () => 'Asia/Shanghai', now: () => '2026-12-17T12:00:00.000Z',
+      database: databaseWithEarlyClose(TARGET_DAY)
+      // 故意不传 readOptionExpiryDayList
+    })
+    await handler!({}, { log: async () => undefined } as never)
+    expect(submit).not.toHaveBeenCalled()
+  })
+})
 })

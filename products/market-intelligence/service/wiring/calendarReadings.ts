@@ -14,6 +14,7 @@ import { getPlatformFetch } from '@platform/network/platformFetch'
 import { registerNarwhalHolidaysJob } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysRuntime'
 import { narwhalCalendarCredentialRef } from '../intelligence/macro-calendar/narwhal-calendar/narwhalCalendarAssembly'
 import { loadUsEquityTradingDayClosures } from '../intelligence/macro-calendar/narwhal-holidays/calendarDayNotesStore'
+import { createOptionExpiryDayListReader } from '../intelligence/macro-calendar/calendarOptionExpiryDayList'
 import { narwhalHolidaysPolicy } from '../intelligence/macro-calendar/narwhal-holidays/narwhalHolidaysPolicy'
 import { createCalendarMonthLevelProviders, type CalendarMonthLevelProviders } from '../intelligence/macro-calendar/macroCalendarMonthLevelProviders'
 import { optionsExpirySnapshotPolicy } from '../intelligence/macro-calendar/options-expiry/optionsExpiryAggregator'
@@ -290,9 +291,14 @@ export function wireCalendarReadings(input: Readonly<{
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
     queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone(),
-    // 日期类播报（市场结构日 / 休市）读既有读口；**期权那一路尚未接线**，见 `readOptionExpiryDayList` 的缺省。
+    // 日期类播报三路都接线了：市场结构日 / 休市读既有读口，期权到期读**最近一轮**当日列表
+    // （架构师 2026-12-04 仲裁：max(observed_at)、不分日期桶、行数必须等于 scope_row_count）。
     database: input.database,
-    isHolidaySourceEnabled: () => dayNotesSourceEnabled })
+    isHolidaySourceEnabled: () => dayNotesSourceEnabled,
+    readOptionExpiryDayList: createOptionExpiryDayListReader({
+      database: input.database,
+      now: () => new Date().toISOString()
+    }) })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {
