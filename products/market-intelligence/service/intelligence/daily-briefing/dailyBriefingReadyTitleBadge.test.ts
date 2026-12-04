@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { analysisConclusionPushBadges } from '../analysis/analysisConclusionPush'
 import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
 import { briefingPushCaption } from './dailyBriefingPublishToPhone'
+import { buildBriefingNoticeRequest } from './dailyBriefingNotifier'
 
 /**
  * 「日报已生成」那条推送的标题徽记（用户 2026-12-03）：`🐷 亥猪 · 日报已完成` / `🐷 Pig · Daily brief is ready`。
@@ -63,7 +64,8 @@ describe('日报这一侧不许自己写一份徽记', () => {
 })
 
 describe('手动「发布频道」的 caption 也要有徽记标题行（用户 2026-12-04）', () => {
-  const documentWith = (lede: string) => ({ lede: { text: lede } })
+  // 构造器只吃「导读文本 + 语言」两个输入：两条发送路径（自动那条的图、手动这条）用的是同一份入参形状。
+  const documentWith = (lede: string) => ({ lede })
 
   it('中文：徽记标题行在最前，空行之后才是导读', () => {
     const caption = briefingPushCaption(documentWith('今日要点：ETF 继续流出。'), 'zh-CN')

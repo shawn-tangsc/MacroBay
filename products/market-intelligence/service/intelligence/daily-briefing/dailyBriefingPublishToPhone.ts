@@ -76,9 +76,9 @@ export type BriefingRedeliver = NonNullable<BriefingPublishDeps['redeliver']>
  * 导读为空时只留标题行（不留一个空段）。平台的「图不带 caption」是**自动那条**的既有约定，
  * 手动这条本来就能带 caption——这里只改内容，不动平台约定。
  */
-export function briefingPushCaption(document: Readonly<{ lede: Readonly<{ text: string }> }>, locale: DailyBriefingLocale): string {
+export function briefingPushCaption(subject: Readonly<{ lede: string }>, locale: DailyBriefingLocale): string {
   const title = briefingBadgeTitleLine(locale)
-  const lede = document.lede.text.trim()
+  const lede = subject.lede.trim()
   return lede === '' ? title : `${title}\n\n${lede}`
 }
 
@@ -133,7 +133,8 @@ export async function publishBriefingToPhone(
       edition: { date: input.date, periodId: input.periodId, locale: input.locale },
       // 手动这条只有「图 + 导读」，读者在图和字上都看不到「哪一类」。caption 开头补一行徽记标题
       // （用户 2026-12-04）；值取自那张唯一表，不在这里写 emoji / 干支。
-      caption: briefingPushCaption(edition.document, input.locale),
+      // 紧贴**这一个**构造器：一次只有「导读文本 + 语言」两个输入，两条发送路径共用。
+      caption: briefingPushCaption({ lede: edition.document.lede.text }, input.locale),
       // 意图：这次带了海报就按通道能力发图；没带就是「只发文字」（每条通道都发导读）。
       mode: input.withPoster === true ? 'image' : 'text'
     })
