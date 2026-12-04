@@ -124,7 +124,13 @@ export function useNewsInterpretationView(input: Readonly<{
             ...(result.state === 'not-eligible' ? { notEligibleReason: result.reason } : {})
           })
         : result.state === 'insufficient-facts'
-          ? newsInterpretationResultCopy({ insufficientReason: result.details.reason })
+          ? (() => {
+              // 渲染层日志会进 app.log：把「建证据卡在哪一步」留成可查的一行，别再只剩界面一句话。
+              console.warn('[mi-news-interpretation]', JSON.stringify({
+                marker: 'MI_NEWS_INTERPRETATION_INSUFFICIENT', itemId, detail: result.details.detail ?? null
+              }))
+              return newsInterpretationResultCopy({ insufficientReason: result.details.reason })
+            })()
           : result.state === 'not-ready' || result.state === 'failed'
             ? newsInterpretationResultCopy({ failureCode: result.failureCode })
             : newsInterpretationResultCopy({})

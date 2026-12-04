@@ -199,7 +199,8 @@ describe('按条解读：再判要不要跑', () => {
   it('refuses with insufficient-facts when the news cannot be cited at all', async () => {
     preparedFingerprint.value = null
     const { request, enqueue } = harness({ runs: [] })
-    await expect(request('item-1')).resolves.toEqual({
+    // `details` 现在还会带具名原因（`detail`）：这条用例只钉「拒绝的档位与原因码」。
+    await expect(request('item-1')).resolves.toMatchObject({
       state: 'insufficient-facts', itemId: 'item-1', details: { reason: 'trigger-evidence-missing' }
     })
     expect(enqueue).not.toHaveBeenCalled()

@@ -23,6 +23,8 @@ export function createNewsInterpretationReader(
 ): (itemId: string) => Promise<NewsInterpretationReadResult> {
   /** 此刻会冻结成的那份证据的指纹；建不出（没有判定、或建不出证据引用）就是 null。 */
   const fingerprintCache = new Map<string, { value: string | null; at: number }>()
+  /** 这条新闻最后一次算不出指纹的具名原因：给 read 的结果带出去，界面与日志都能看到。 */
+  const fingerprintReasons = new Map<string, string>()
   async function currentFingerprint(itemId: string): Promise<string | null> {
     const cached = fingerprintCache.get(itemId)
     const nowMs = Date.parse(deps.now())
@@ -36,10 +38,10 @@ export function createNewsInterpretationReader(
           if (!found) return { state: 'not-found' as const }
           return (found.title ?? '').trim().length > 0 ? { state: 'found' as const, item: found } : { state: 'title-not-recorded' as const, item: found }
         })()
-    if (lookup.state === 'not-found') return null
+    if (lookup.state === 'not-found') { fingerprintReasons.set(itemId, 'item-not-found'); return null }
     const item = lookup.item
     const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
-    if (!group) return null
+    if (!group) { fingerprintReasons.set(itemId, 'no-group'); return null }
     try {
       // 建证据要查日历/多路数据；日历源超时的时候这一步会跟着同步等下去，读者点一下就整屏卡死
       // （2026-12-04 生产：12:51–12:52 日历一路 Request timed out，点击期间主进程被占住）。
@@ -52,6 +54,7 @@ export function createNewsInterpretationReader(
         new Promise<'timeout'>(resolve => setTimeout(() => resolve('timeout'), FINGERPRINT_TIMEOUT_MS))
       ])
       if (prepared === 'timeout') {
+        fingerprintReasons.set(itemId, 'fingerprint-timeout')
         console.warn(JSON.stringify({ marker: 'MI_NEWS_INTERPRETATION_FINGERPRINT_TIMEOUT', itemId }))
         return null
       }
@@ -59,14 +62,17 @@ export function createNewsInterpretationReader(
         fingerprintCache.set(itemId, { value: null, at: Date.parse(deps.now()) })
         // 建不出证据就必须说清是哪一步（2026-12-03 用户截图「这条新闻的引用建不出来」）：
         // 返回 null 只有「做不了」，日志里要留得住原因，否则只能靠猜。
+        fingerprintReasons.set(itemId, `evidence:${prepared.errorCode}`)
         console.warn(JSON.stringify({
           marker: 'MI_NEWS_INTERPRETATION_EVIDENCE_MISSING', itemId, errorCode: prepared.errorCode
         }))
         return null
       }
       fingerprintCache.set(itemId, { value: prepared.evidenceFingerprint, at: Date.parse(deps.now()) })
+      fingerprintReasons.delete(itemId)
       return prepared.evidenceFingerprint
     } catch (error) {
+      fingerprintReasons.set(itemId, `threw:${error instanceof Error ? error.name : 'unknown'}`)
       console.warn(JSON.stringify({
         marker: 'MI_NEWS_INTERPRETATION_EVIDENCE_MISSING', itemId,
         error: error instanceof Error ? `${error.name}:${error.message}` : String(error)
@@ -93,15 +99,17 @@ export function createNewsInterpretationReader(
       now: deps.now
     })
     const currentEvidenceFingerprint = admission.ok ? await currentFingerprint(itemId) : null
-    if (!admission.ok || !item) return { itemId, state: 'none', currentEvidenceFingerprint }
+    const fingerprintReason = admission.ok ? fingerprintReasons.get(itemId) : undefined
+    const reasonFields = fingerprintReason === undefined ? {} : { currentEvidenceFingerprintReason: fingerprintReason }
+    if (!admission.ok || !item) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
     const group = deps.repository.listEventGroups().find(candidate => candidate.eventRefs.includes(itemId))
-    if (!group) return { itemId, state: 'none', currentEvidenceFingerprint }
+    if (!group) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields }
     const runs = deps.repository.listRuns().filter(run => run.eventGroupId === group.id)
     // 卡住的运行不算「正在解读」：进程被挂起、调用没回来、作业掉了，这三种都会留下一条永远
     // `running` 的行；把它当在飞，界面就永远显示「正在生成」。收尸由恢复与周期性清点负责，
     // 这里只保证读者不会看到一个不会再动的进度。
     const inFlight = runs.find(run => (run.status === 'queued' || run.status === 'running') && !isStalledAnalysisRun(run, deps.now()))
-    if (inFlight) return { itemId, state: 'in-flight', runId: inFlight.id, currentEvidenceFingerprint }
+    if (inFlight) return { itemId, state: 'in-flight', runId: inFlight.id, currentEvidenceFingerprint, ...reasonFields }
     // 为这条新闻冻过快照的那些运行，按结束时刻从新到旧：同组别的条目的摘要不能算这条的解读。
     const forItem = runs
       .filter(run => run.snapshotId)
@@ -110,12 +118,12 @@ export function createNewsInterpretationReader(
       .sort((left, right) => finishedAt(right.run).localeCompare(finishedAt(left.run)))
     const answered = forItem.find(entry => entry.run.status === 'succeeded')
     const lastRun = lastRunOf(forItem[0])
-    if (!answered?.snapshot) return { itemId, state: 'none', currentEvidenceFingerprint, ...(lastRun ? { lastRun } : {}) }
+    if (!answered?.snapshot) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields, ...(lastRun ? { lastRun } : {}) }
     const snapshot = answered.snapshot
     // 正文只有摘要 id 这一条路（`getSummary({id})`）；拿不到摘要就不许报 `available`——
     // 摘要行会被保留策略删掉而同组的运行行留下，那种组合只回 runId 就是「成功但空节」。
     const summary = deps.repository.getSummaryForRun(answered.run.id)
-    if (!summary) return { itemId, state: 'none', currentEvidenceFingerprint, ...(lastRun ? { lastRun } : {}) }
+    if (!summary) return { itemId, state: 'none', currentEvidenceFingerprint, ...reasonFields, ...(lastRun ? { lastRun } : {}) }
     const triggerFact = snapshot.facts.find(fact => fact.factId === snapshot.trigger?.factId)
     return {
       itemId, state: 'available', runId: answered.run.id, summaryId: summary.id,
@@ -129,6 +137,7 @@ export function createNewsInterpretationReader(
       },
       evidenceFingerprint: buildEvidenceFingerprint({ facts: snapshot.facts, evidenceRefs: snapshot.evidenceRefs }),
       currentEvidenceFingerprint,
+      ...reasonFields,
       ...(triggerFact?.subjectLabel ? { subjectLabel: triggerFact.subjectLabel } : {})
     }
   }

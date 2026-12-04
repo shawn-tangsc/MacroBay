@@ -152,6 +152,8 @@ export type NewsInterpretationReadResult =
     state: 'none'
     /** 此刻会冻结成的证据指纹；算不出来（这条建不出证据引用）时为 null。 */
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
     /** 最近一次按条运行失败了才有：界面据此显示失败态并给重试，而不是停在「正在生成」。 */
     lastRun?: NewsInterpretationLastRun
   }>
@@ -160,6 +162,8 @@ export type NewsInterpretationReadResult =
     state: 'in-flight'
     runId: string
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
   }>
   | Readonly<{
     itemId: string
@@ -173,6 +177,8 @@ export type NewsInterpretationReadResult =
     evidenceScope: NewsInterpretationEvidenceScope
     evidenceFingerprint: string
     currentEvidenceFingerprint: string | null
+    /** 指纹算不出来时的具名原因（`item-not-found`/`no-group`/`fingerprint-timeout`/上游码）。 */
+    currentEvidenceFingerprintReason?: string
     /** 触发事实在快照里的显示名（标题）。界面按 `subjectLabel ?? subject` 取值。 */
     subjectLabel?: string
   }>
@@ -226,7 +232,14 @@ export type NewsInterpretationRequestResult =
   | Readonly<{
     state: 'insufficient-facts'
     itemId: string
-    details: Readonly<{ reason: NewsInterpretationInsufficientReason; marketFactCount?: number; minimum?: number }>
+    details: Readonly<{
+      reason: NewsInterpretationInsufficientReason
+      /** 具体是哪一步没建出证据（`item-not-found` / `no-group` / `fingerprint-timeout` / 上游 errorCode）。
+       *  读者句子仍用 `reason`；这一项给界面与日志定位，不再只剩「建不出来」。 */
+      detail?: string
+      marketFactCount?: number
+      minimum?: number
+    }>
   }>
   | Readonly<{ state: 'not-eligible'; itemId: string; reason: NewsInterpretationNotEligibleReason }>
   | Readonly<{ state: 'not-ready'; itemId: string; failureCode: NewsInterpretationNotReadyCode }>

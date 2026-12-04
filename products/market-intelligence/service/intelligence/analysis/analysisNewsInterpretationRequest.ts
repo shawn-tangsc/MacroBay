@@ -94,7 +94,16 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
     }
     // 指纹变了是「证据变了，应该重读」；算不出指纹是「这条新闻建不出可引用的证据」。
     if (read.currentEvidenceFingerprint === null) {
-      return { state: 'insufficient-facts', itemId, details: { reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing } }
+      return {
+        state: 'insufficient-facts', itemId,
+        details: {
+          reason: NEWS_INTERPRETATION_INSUFFICIENT_REASONS.triggerEvidenceMissing,
+          // 具名原因跟到读者这一层：`item-not-found`/`no-group`/`fingerprint-timeout`/`evidence:<码>`。
+          ...(read.currentEvidenceFingerprintReason === undefined
+            ? {}
+            : { detail: read.currentEvidenceFingerprintReason })
+        }
+      }
     }
     // 组里已经有一份分析时，冻结必须以「重跑」而不是「首跑」进入：首跑在冻结边界会被
     // `analysis-already-available` 挡掉，读者会看到「点了没反应」。两条路径都必须带触发指针——
