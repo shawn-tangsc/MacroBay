@@ -319,10 +319,19 @@ function buildRingArrows(input: Readonly<{
   })))
   for (const category of placed.demoted) notes.push({ category: category as ClockRingCategory, reason: 'name-demoted' })
 
-  const arrows: ClockRingArrow[] = anchors.map((anchor) => {
+  /**
+   * **环上任何记号都必须能被叫出名字**（用户 2026-12-04，先做在结构日上、这里补四类）：
+   * 名字卡推不开（步长 2px、上限 12 步都试过）就**箭头与名字一起不画**——一类型只有当它
+   * 还能在环上被叫出名字时才算上环，读者不会看到一支不知是什么的箭头。
+   *
+   * 四类在摆位时**先占**（`placeClockNames` 从空集合开始，结构日后来才以它们的名字为障碍），
+   * 所以是结构日给四类让位，不是反过来。
+   */
+  const arrows: ClockRingArrow[] = anchors.flatMap((anchor) => {
     const name = placed.names[anchor.category]
+    if (name === undefined) return []
     const tip = clockRingPoint(anchor.angle, clockArrowGeometry.tipRadius)
-    return {
+    return [{
       category: anchor.category,
       zone: anchor.zone,
       angle: anchor.angle,
@@ -331,9 +340,9 @@ function buildRingArrows(input: Readonly<{
       ...(anchor.daysAgo === undefined ? {} : { daysAgo: anchor.daysAgo }),
       tip,
       path: clockArrowPath(anchor.angle),
-      ...(name === undefined ? {} : { name }),
+      name,
       entries: anchor.entries
-    }
+    }]
   })
   return { arrows, notes }
 }

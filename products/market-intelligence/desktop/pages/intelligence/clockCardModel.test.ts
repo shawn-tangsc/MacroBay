@@ -334,16 +334,42 @@ describe('a category stays on the release just published for three days', () => 
   })
 
   it('applies to all four categories, not just PCE', () => {
-    const allFresh: readonly ClockScheduleMetric[] = [
+    /**
+     * 过去窗口只有 3 天（`pastHoldDays`），四类同一天发布时角度会叠在一起、名字只放得下一张——
+     * 所以这里**每类单独建一次**，验「过去区这条规则对四类都生效」。
+     */
+    const rows = [
+      { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', value: '3.26%', next: '2026-12-23', periodDays: 28 },
+      { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', value: '3.7%', next: '2026-12-10', periodDays: 30 },
+      { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', value: '+88K', next: '2026-12-04', periodDays: 28 },
+      { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', value: '92.9%', next: '2026-12-09', periodDays: 42 }
+    ] as const
+    for (const row of rows) {
+      const model = build({ today: '2026-11-26', metrics: [{
+        metricKey: row.metricKey, nameKey: row.nameKey,
+        lastRelease: { date: '2026-11-25', value: row.value },
+        nextRelease: { date: row.next, expected: '1' }, periodDays: row.periodDays
+      }] })
+      expect(model.arrows.map((arrow) => arrow.zone), row.metricKey).toEqual(['past'])
+      expect(model.arrows[0]?.date, row.metricKey).toBe('2026-11-25')
+      expect(model.arrows[0]?.name, `${row.metricKey} 没有名字卡`).toBeDefined()
+    }
+  })
+
+  /** 四类挤在同一个角度、名字推不开时：**箭头也不画**（不是只把名字藏起来）。 */
+  it('drops a category entirely when its name cannot be placed', () => {
+    const sameDay: readonly ClockScheduleMetric[] = [
       { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
       { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', lastRelease: { date: '2026-11-25', value: '3.7%' }, nextRelease: { date: '2026-12-10', expected: '3.2%' }, periodDays: 30 },
       { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', lastRelease: { date: '2026-11-25', value: '+88K' }, nextRelease: { date: '2026-12-04', expected: '+90K' }, periodDays: 28 },
       { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', lastRelease: { date: '2026-11-25', value: '92.9%' }, nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 }
     ]
-    const model = build({ today: '2026-11-26', metrics: allFresh })
-    expect(model.arrows.map((arrow) => arrow.zone)).toEqual(['past', 'past', 'past', 'past'])
-    // 四类都挂在同一天发布的那一期上（角度都贴 12 点，名字靠推开让位）。
-    for (const arrow of model.arrows) expect(arrow.date).toBe('2026-11-25')
+    const model = build({ today: '2026-11-26', metrics: sameDay })
+    // 四个都在 0° 附近：最多只能摆下一张名字卡，其余整条不上环。
+    expect(model.arrows.length).toBeLessThan(4)
+    for (const arrow of model.arrows) expect(arrow.name).toBeDefined()
+    // 被让位的那几类要在 ⓘ 里说清原因（不静默消失）。
+    expect(model.notes.filter((note) => note.reason === 'name-demoted').length).toBe(4 - model.arrows.length)
   })
 
   it('keeps the P/3 retention: a fast-moving metric leaves the past half earlier', () => {
@@ -577,5 +603,29 @@ describe('every mark on the ring can be named', () => {
     expect(categoryArrows, '四类箭头都该有名字卡').toBe(categoryNames)
     expect(structureArrows, '结构日箭头数必须等于名字卡数').toBe(structureNames)
     expect(structureArrows).toBeLessThanOrEqual(3)
+  })
+})
+
+/**
+ * 四类与结构日争同一处时：**四类先占、结构日让位**（用户 2026-12-04：非农的名字卡被挤掉，
+ * 只剩一个没有名字的箭头）。
+ *
+ * 摆放顺序就是优先级：`placeClockNames` 先摆四类（从空集合开始），结构日再以四类的名字为障碍。
+ */
+describe('four categories keep their names before structure days', () => {
+  it('lets the category keep the spot and drops the structure name instead', () => {
+    // 非农 12-04（10 天后 = 80°）与结构日 10 天后同角度：四类先占，结构日这张卡放不下。
+    const metrics: readonly ClockScheduleMetric[] = [{
+      metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+      nextRelease: { date: '2026-12-04', expected: '+88K' }, periodDays: 28
+    }]
+    const model = build({ today: '2026-11-24', metrics,
+      structure: [{ day: '2026-12-04', name: '指数季度调整', daysUntil: 10 }] })
+    const payrolls = model.arrows.find((arrow) => arrow.category === 'payrolls')!
+    expect(payrolls.name, '四类必须先拿到名字卡').toBeDefined()
+    // 结构日让位：同角度那个不许上环（名字画不出来 → 箭头也不画）。
+    expect(model.structure.marks).toEqual([])
+    // ⓘ 清单里仍有它。
+    expect(model.structure.notes.map((note) => note.name)).toContain('指数季度调整')
   })
 })
