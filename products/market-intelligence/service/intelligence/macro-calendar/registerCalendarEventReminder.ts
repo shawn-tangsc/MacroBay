@@ -2,7 +2,7 @@
 import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
-import type { MarketCalendarPage, MarketCalendarQuery } from '../../../contracts/macro/marketCalendarQueryContracts'
+import type { MarketCalendarEvent, MarketCalendarPage, MarketCalendarQuery } from '../../../contracts/macro/marketCalendarQueryContracts'
 import { DEFAULT_CALENDAR_LANDED_COUNTRIES, type CalendarLandedCountrySelection } from '../../../contracts/calendarLandedCountries'
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
 import { eventInstantKindOf } from './calendarEventImportance'
@@ -54,6 +54,10 @@ export type CalendarEventReminderWiringDeps = Readonly<{
   readOptionExpiryDayList?: (day: string) => Readonly<{ state: 'listed'; label: CalendarDayTypeLabel } | { state: 'not-listed' } | { state: 'unavailable'; reason: string }>
 }>
 
+export type CalendarReminderEventRead =
+  | Readonly<{ state: 'available'; events: readonly CalendarReminderEvent[] }>
+  | Readonly<{ state: 'unavailable'; reason: 'calendar-unreadable' }>
+
 export type CalendarEventReminderWiring = Readonly<{
   read: () => CalendarReminderSettings
   write: (patch: Readonly<Partial<CalendarReminderSettings>>) => CalendarReminderSettings
@@ -67,7 +71,11 @@ export type CalendarEventReminderWiring = Readonly<{
    * **就是交给作业的同一个函数，原样暴露**，供「通知测试」选样例：测试样例必须与真实提醒同源，
    * 在这里另写一份读取会让按钮演示一条读者不会收到的链。只读，不改作业的既有接线与行为。
    */
-  readEvents: () => readonly CalendarReminderEvent[]
+  /**
+   * 提醒/播报读的那批事件。**读不到与「确实没有」必须是两个结果**：
+   * 月份读失败被当成空数组，会让「读不到」在界面上变成「接下来 24 小时没有要关注的发布」。
+   */
+  readEvents: () => CalendarReminderEventRead
 }>
 
 export function registerCalendarEventReminder(input: Readonly<{
@@ -104,15 +112,33 @@ export function registerCalendarEventReminder(input: Readonly<{
    * 提到这里只为一件事：让 `readEvents` 能原样交给调用方（见 `CalendarEventReminderWiring`），
    * 作业与测试样例因此读的是**同一个函数**，不是两份会各自漂移的实现。
    */
-  const readEvents = (): readonly CalendarReminderEvent[] => {
+  const readEvents = (): CalendarReminderEventRead => {
     const at = new Date(now())
     const months = [at, new Date(at.getFullYear(), at.getMonth() + 1, 1)]
     const asOf = at.toISOString()
-    const events = months.flatMap((month) => {
+    /**
+     * **翻完这个月的每一页**（2026-12-04 查实：月读一次最多 100 条，非农在第 2 页）。
+     * 只读第一页会让「今天要发的那场」压根不在这批里——自动四档与手动触发同时静默不响。
+     * 上限 20 页（2000 条）只为防止游标不收敛；超过就按读不到处理，不静默截断。
+     */
+    const events: MarketCalendarEvent[] = []
+    for (const month of months) {
       const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`
-      const page = input.queryMonth({ month: monthKey, locale: 'zh', asOf })
-      return page.state === 'available' ? [...page.events] : []
-    })
+      let cursor: string | undefined
+      let pages = 0
+      do {
+        const page = input.queryMonth({
+          month: monthKey, locale: 'zh', asOf,
+          ...(cursor === undefined ? {} : { cursor })
+        } as never)
+        // 任意一页读不到就整批算读不到：**不许把「读不到」当成「没有」**。
+        if (page.state !== 'available') return { state: 'unavailable', reason: 'calendar-unreadable' }
+        events.push(...page.events)
+        cursor = (page as { nextCursor?: string }).nextCursor
+        pages += 1
+        if (pages >= 20 && cursor !== undefined) return { state: 'unavailable', reason: 'calendar-unreadable' }
+      } while (cursor !== undefined)
+    }
     /**
      * **按对象逐条**（用户 2026-12-03）：一场发布里有几个对象就播几条，**不再合并成一条**。
      *
@@ -143,7 +169,7 @@ export function registerCalendarEventReminder(input: Readonly<{
         instantKind: eventInstantKindOf(event.eventNameKey ?? '')
       })
     }
-    return broadcastEvents
+    return { state: 'available', events: broadcastEvents }
   }
 
   const job = registerCalendarEventReminderJob(input.jobRuntime, {

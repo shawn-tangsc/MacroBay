@@ -6,6 +6,7 @@ import { renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
 } from './calendarReleaseBroadcast'
+import type { CalendarReminderEventRead } from './registerCalendarEventReminder'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import type {
   CalendarBroadcastCandidate as CalendarReminderCandidate,
@@ -54,8 +55,8 @@ export type CalendarReminderSettingsRead =
 
 export type CalendarEventReminderDeps = Readonly<{
   readSettings: () => CalendarReminderSettingsRead
-  /** 未来窗口内的事件；调用方只给这段窗口，本模块不负责翻页。 */
-  readEvents: () => readonly CalendarReminderEvent[]
+  /** 未来窗口内的事件；**读不到时给 unavailable**，调用方不许把它当成「没有」。 */
+  readEvents: () => CalendarReminderEventRead
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   now: () => string
   /** 读者设置时区；**只用于显示**，判断只认 UTC。 */
@@ -170,8 +171,14 @@ export function registerCalendarEventReminderJob(
       return { submitted: [], skipped: { 'settings-unreadable': 1 } }
     }
     const settings = read.settings
+    // 读不到就是读不到：不发、记具名原因，**不许**说成「接下来没有要关注的发布」。
+    const eventsRead = settings.enabled ? deps.readEvents() : ({ state: 'available', events: [] } as const)
+    if (eventsRead.state === 'unavailable') {
+      deps.log?.({ kind: 'skipped', reason: 'calendar-unreadable', count: 1 })
+      return { submitted: [], skipped: { 'calendar-unreadable': 1 } }
+    }
     const selection = selectCalendarReleaseBroadcasts({
-      events: settings.enabled ? deps.readEvents() : [],
+      events: eventsRead.events,
       settings,
       now: deps.now()
     })

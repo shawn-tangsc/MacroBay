@@ -79,6 +79,8 @@ export type CalendarBroadcastSkipReason =
   | 'settlement-instant'
   | 'missed-window'
   | 'settings-unreadable'
+  /** 日历这一批读不到（不是「没有」）：不发并记具名原因。 */
+  | 'calendar-unreadable'
 
 export type CalendarBroadcastSelection = Readonly<{
   candidates: readonly CalendarBroadcastCandidate[]

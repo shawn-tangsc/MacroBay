@@ -26,7 +26,8 @@ export const minicalTextZh = {
     // 手动触发丑牛播报（用户 2026-12-04）：按钮不带生肖——徽记在手机那条消息里才有意义。
     pushUpcoming: '未来 24 小时发到手机', pushUpcomingSending: '正在发到手机…',
     pushUpcomingSent: '已发到{channel}，收到了。', pushUpcomingEmpty: '接下来 24 小时没有要关注的发布。',
-    pushUpcomingFailed: '没发出去：{reason}。' },
+    pushUpcomingFailed: '没发出去：{reason}。',
+    pushUpcomingCalendarUnreadable: '这次读不到日历，稍后再试。' },
   minicalNoData: '暂无日程数据',
   /** 角标：数的是「格子里没显示出来的条数」，不是「重要条数」——所以是 +N，不是「N 条重要」。 */
   minicalMore: '+{count}',
@@ -42,7 +43,8 @@ export const minicalTextEn = {
   minicalTools: { prev: 'Previous month', next: 'Next month', back: 'This month', refresh: 'Refresh market calendar', configure: 'Configure calendar', refreshing: 'Refreshing…', refreshed: 'Refreshed',
     pushUpcoming: 'Next 24h to phone', pushUpcomingSending: 'Sending to phone…',
     pushUpcomingSent: 'Sent to {channel}: received.', pushUpcomingEmpty: 'Nothing to watch in the next 24 hours.',
-    pushUpcomingFailed: 'Not sent: {reason}.' },
+    pushUpcomingFailed: 'Not sent: {reason}.',
+    pushUpcomingCalendarUnreadable: 'The calendar could not be read this time. Try again later.' },
   minicalNoData: 'No calendar data yet',
   minicalMore: '+{count}',
   minicalMoreAria: '{count} more not shown'

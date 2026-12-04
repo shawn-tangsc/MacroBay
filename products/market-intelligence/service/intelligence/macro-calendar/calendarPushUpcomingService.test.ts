@@ -16,7 +16,7 @@ const event = (over: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEve
 function harness(events: readonly CalendarBroadcastEvent[], receipt: unknown = { kind: 'accepted' }) {
   const submit = vi.fn(async (_request: unknown) => receipt)
   const run = createCalendarPushUpcomingService({
-    readEvents: () => events, submit: submit as never, timeZone: () => TZ, now: () => NOW
+    readEvents: () => ({ state: 'available' as const, events }), submit: submit as never, timeZone: () => TZ, now: () => NOW
   })
   return { run, submit }
 }
@@ -57,5 +57,15 @@ describe('手动触发丑牛：提交一跳', () => {
   it('被平台拒收 → 回具名拒绝码（界面据此说人话，不裸码上屏）', async () => {
     const { run } = harness([event()], { kind: 'rejected', reason: 'daily-limit-reached' })
     expect(await run()).toEqual({ state: 'failed', reasonCode: 'daily-limit-reached' })
+  })
+
+  it('日历读不到 → failed + calendar-unreadable（**不是**「没有要关注的发布」）', async () => {
+    const submit = vi.fn(async () => ({ kind: 'accepted' }))
+    const run = createCalendarPushUpcomingService({
+      readEvents: () => ({ state: 'unavailable' as const, reason: 'calendar-unreadable' }),
+      submit: submit as never, timeZone: () => TZ, now: () => NOW
+    })
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'calendar-unreadable' })
+    expect(submit).not.toHaveBeenCalled()
   })
 })

@@ -44,7 +44,7 @@ function harness(input: Readonly<{
   const log = vi.fn()
   const deps: CalendarEventReminderDeps = {
     readSettings: () => ({ state: 'readable' as const, settings: input.settings ?? settings() }),
-    readEvents: () => input.events ?? [event()],
+    readEvents: () => ({ state: 'available' as const, events: input.events ?? [event()] }),
     submit: submit as never,
     now: () => input.now ?? NOW,
     timeZone: () => input.timeZone ?? 'Asia/Shanghai',
@@ -193,7 +193,7 @@ describe('calendar reminder job', () => {
       { registerHandler, setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
       {
         readSettings: () => ({ state: 'readable' as const, settings: settings() }),
-        readEvents: () => [event({ eventKey: 'a' }), event({ eventKey: 'b' })],
+        readEvents: () => ({ state: 'available' as const, events: [event({ eventKey: 'a' }), event({ eventKey: 'b' })] }),
         submit: submit as never,
         now: () => NOW,
         timeZone: () => 'UTC'

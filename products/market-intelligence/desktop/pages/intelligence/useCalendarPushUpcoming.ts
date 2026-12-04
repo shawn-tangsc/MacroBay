@@ -25,7 +25,10 @@ export type CalendarPushUpcomingState = Readonly<{
 export function useCalendarPushUpcoming(input: Readonly<{
   open: boolean
   locale: 'zh-CN' | 'en-US'
-  text: Readonly<{ pushUpcomingSent: string; pushUpcomingEmpty: string; pushUpcomingFailed: string }>
+  text: Readonly<{
+    pushUpcomingSent: string; pushUpcomingEmpty: string; pushUpcomingFailed: string
+    pushUpcomingCalendarUnreadable?: string
+  }>
 }>): CalendarPushUpcomingState {
   const readiness = useAnalysisConclusionSendReadiness({ open: input.open })
   const run = sendActionOf(readiness, () => macroEconomicCalendarClient.pushUpcomingToPhone())
@@ -56,6 +59,12 @@ export function useCalendarPushUpcoming(input: Readonly<{
       if (result.state === 'empty') {
         setNoteKind('status')
         setNote(input.text.pushUpcomingEmpty)
+        return
+      }
+      // 读不到日历**不是**「没有要关注的发布」：用专门那句，不落到「没发出去」的兜底。
+      if (result.reasonCode === 'calendar-unreadable' && input.text.pushUpcomingCalendarUnreadable !== undefined) {
+        setNoteKind('rejected')
+        setNote(input.text.pushUpcomingCalendarUnreadable)
         return
       }
       const reason = reasonText(result.reasonCode)

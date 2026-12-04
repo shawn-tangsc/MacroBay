@@ -20,18 +20,22 @@ export const CALENDAR_PUSH_UPCOMING_EVENT_ID = 'market-intelligence.calendar.eve
 
 export type CalendarPushUpcomingResult =
   | Readonly<{ state: 'empty'; reason: 'nothing-in-window' }>
+  /** 日历读不到：**不是**「没有要关注的发布」，界面要说「稍后再试」。 */
+  | Readonly<{ state: 'failed'; reasonCode: 'calendar-unreadable' }>
   | Readonly<{ state: 'sent'; channels: readonly string[]; items: number; overflow: number }>
   | Readonly<{ state: 'failed'; reasonCode?: string }>
 
 export function createCalendarPushUpcomingService(deps: Readonly<{
-  readEvents: () => readonly CalendarBroadcastEvent[]
+  readEvents: () => Readonly<{ state: 'available'; events: readonly CalendarBroadcastEvent[] } | { state: 'unavailable'; reason: string }>
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   timeZone: () => string
   now: () => string
 }>): () => Promise<CalendarPushUpcomingResult> {
   return async () => {
+    const read = deps.readEvents()
+    if (read.state !== 'available') return { state: 'failed', reasonCode: 'calendar-unreadable' }
     const built = buildCalendarManualBroadcast({
-      events: deps.readEvents(), now: deps.now(), timeZone: deps.timeZone()
+      events: read.events, now: deps.now(), timeZone: deps.timeZone()
     })
     if (built.state !== 'send') return { state: 'empty', reason: 'nothing-in-window' }
     const request: NotificationSubmitRequest = {
