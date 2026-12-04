@@ -28,6 +28,7 @@ import { createBriefingPosterRuntime } from './daily-briefing/briefingPosterRunt
 import { createDailyBriefingSource } from './daily-briefing/dailyBriefingSource'
 import { unavailableNewsQuery } from './daily-briefing/dailyBriefingNewsFallback'
 import { createDailyBriefingService, createDailyBriefReadinessFor, type DailyBriefingService } from './daily-briefing/dailyBriefingService'
+import type { readBriefingTimeline } from './daily-briefing/dailyBriefingTimelineProjection'
 import { macroWebReadFromHooks } from './webSearchProductHooks'
 import { briefingNotificationPorts, createBriefingCalendarCommands, type BriefingCalendarRefresh } from './daily-briefing/briefingPorts'
 import { currentBriefMarketBackfill } from './daily-briefing/dailyBriefMarketBackfill'
@@ -126,7 +127,7 @@ export type IntelligenceModule = {
   replayService: ReturnType<typeof createIntelligenceReplayService>
   archiveService: ReturnType<typeof createIntelligenceArchiveService>
   publicQueryService: ReturnType<typeof createMarketIntelligencePublicQueryService>
-  dailyBriefingService: DailyBriefingService
+  dailyBriefingService: DailyBriefingService; dailyBriefingTimelinePorts: Parameters<typeof readBriefingTimeline>[0] | Record<string, never>
   deleteDailyBriefingPeriod: DailyBriefingPeriodDeletion
   /**
    * The reader's period store behind the runtime's list — the same instance, so the settings
@@ -562,8 +563,8 @@ export function getIntelligenceModule(
       translationService,
       newsSentiment: newsSentimentExposure,
       sourcesService,
-      publicQueryService,
-      dailyBriefingService, briefingPeriods: briefingPeriodsSource.editor, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
+      publicQueryService, dailyBriefingService,
+      briefingPeriods: briefingPeriodsSource.editor, dailyBriefingTimelinePorts: { ...(dailyBriefingStore.listPeriodRuns ? { listPeriodRuns: dailyBriefingStore.listPeriodRuns.bind(dailyBriefingStore) } : {}), ...(dailyBriefingStore.listAttempts ? { listAttempts: dailyBriefingStore.listAttempts.bind(dailyBriefingStore) } : {}) }, deleteDailyBriefingPeriod: createDailyBriefingPeriodDeletion({ store: dailyBriefingStore, links: dailyBriefSessionLinks,
         ...(hooks?.deleteAgentSessions ? { deleteAgentSessions: hooks.deleteAgentSessions } : {}) }),
       dailyBriefFactEnsure,
       dailyBriefingAiSettings: dailyBriefingSettings,

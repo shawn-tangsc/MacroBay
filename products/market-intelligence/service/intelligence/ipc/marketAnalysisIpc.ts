@@ -2,6 +2,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
+import { rendererBriefingEntryOf } from '../analysis/analysisTimelineBriefing'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
 import { createAnalysisFailedRunReader } from '../analysis/analysisFailedRunRead'
 import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySources } from '../public-query/macroCalendarEventContextReaders'
@@ -33,6 +34,14 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     requestNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationRequestResult>
     /** 读者时区：时间线的「哪个开盘」按它换算。 */
     timeZone?: () => string
+    /**
+     * 日报给时间轴的只读投影（架构师 2026-12-04 签）。空/缺省＝这一段没有日报行；
+     * **读库失败要抛或返回 unavailable，由调用方按错误态处理**，不许当成「今天没有」。
+     */
+    readBriefings?: (range: Readonly<{ from: string; to: string }>) => Promise<
+      | Readonly<{ state: 'available'; rows: readonly Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string }>[] }>
+      | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
+    >
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   } = {}): void {
@@ -42,7 +51,20 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     timeZone: sessions.timeZone ?? (() => 'UTC'),
     createFollowUpSession: createAnalysisFollowUpSession(sessions)
   })
-  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, (payload) => service.listTimeline(asTimelineInput(payload)))
+  // 时间轴 = 分析行（`items`）＋日报行（`briefings`）。日报行不在分析库里：走日报线的只读投影。
+  // **入参校验与分页仍在同步段里抛**（坏输入不该变成一个 rejected promise——那会让调用方把
+  // 「参数错」当成「读失败」重试）；只有合并那一步是异步的。
+  register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, (payload) => {
+    const page = service.listTimeline(asTimelineInput(payload))
+    if (sessions.readBriefings === undefined) return page
+    const to = new Date().toISOString().slice(0, 10)
+    const from = new Date(Date.now() - 14 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
+    return sessions.readBriefings({ from, to }).then(
+      (read) => (read.state === 'available' ? { ...page, briefings: read.rows.map(rendererBriefingEntryOf) } : page),
+      // 读失败就是读失败：**不给 `briefings`**（界面按错误态处理），绝不给空数组冒充「今天没有」。
+      () => page
+    )
+  })
   // 失败页的独立读口：只读、分页；输入校验与时间轴同一套边界（不认识的形状一律边界错误）。
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.getTimelineEntry, (payload) => service.getTimelineEntry(requiredId(payload, 'id')))

@@ -144,7 +144,8 @@ describe('marketAnalysisIpc', () => {
 
   it('supports timeline pagination through the product IPC boundary', async () => {
     const { handlers, repository } = harness()
-    const firstPage = handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', limit: 1 }) as { schemaVersion: number; items: readonly Record<string, unknown>[]; nextCursor: string | null }
+    // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。
+    const firstPage = await handlers.get(MARKET_ANALYSIS_IPC_METHODS.listTimeline)?.({ eventGroupId: 'mi-eg-1', limit: 1 }) as { schemaVersion: number; items: readonly Record<string, unknown>[]; nextCursor: string | null }
     expect(firstPage).toMatchObject({ schemaVersion: 1, nextCursor: 'opaque-next' })
     // 已发布行 + 一次失败运行补出来的行（那次运行没有时间轴行，读者回看时要能看到它失败了）。
     expect(firstPage.items).toEqual(expect.arrayContaining([
