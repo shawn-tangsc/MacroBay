@@ -4,11 +4,15 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { renderAnalystSharedWritingBlock } from '@products/market-intelligence/contracts/analystSharedWriting'
+
 import {
+  BYPASS_DATA_GUARD,
   BYPASS_PRESETS,
   PRESET_BLOCK_BEGIN,
   PRESET_BLOCK_END,
   buildPresetBlock,
+  chiefPersona,
   ensureAgentPresets
 } from './bypassEmbedPresets'
 
@@ -30,18 +34,42 @@ afterEach(() => {
 })
 
 const repoAgents = join(process.cwd(), 'products', 'market-intelligence', 'agents', 'agents')
+const SHARED = renderAnalystSharedWritingBlock()
 
 describe('预置声明的形状', () => {
-  it('五个角色、id 合法、order 从 1 递增', () => {
-    expect(BYPASS_PRESETS).toHaveLength(5)
+  it('花名册恰好四条：chief（就是市场解读）+ 宏观 + 舆情 + 日报，且没有与 chief 重复的那条', () => {
+    expect(BYPASS_PRESETS).toHaveLength(4)
     for (const preset of BYPASS_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-    expect(BYPASS_PRESETS.map((preset) => preset.order)).toEqual([1, 2, 3, 4, 5])
-    expect(BYPASS_PRESETS[0]?.id).toBe('chief')
+    expect(BYPASS_PRESETS.map((preset) => preset.id)).toEqual([
+      'chief',
+      'macro-event-analyst',
+      'news-sentiment-analyst',
+      'daily-brief-editor'
+    ])
+    expect(BYPASS_PRESETS.map((preset) => preset.order)).toEqual([1, 2, 3, 4])
+    // 用户定：市场解读就是 chief 本人，不能再有第二条同身份
+    expect(BYPASS_PRESETS.some((preset) => preset.id === 'crypto-market-analyst')).toBe(false)
+    expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
   })
 
-  it('人设逐字等于仓里四个角色 file 里的中文 instructions（抄，不许改写）', () => {
+  it('chief 的 prefix = 护栏 + 市场解读 instructions 原文 + 共用写法（每一条都逐条包含）', () => {
+    const claim = BYPASS_PRESETS.find((preset) => preset.id === 'chief')
+    const persona = chiefPersona({
+      instructions: claim?.personaPrefix ?? '',
+      sharedWritingBlock: SHARED
+    })
+    expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
+    const source = readFileSync(join(repoAgents, 'cryptoMarketAnalyst.ts'), 'utf8')
+    expect(source).toContain(claim?.personaPrefix ?? '')
+    // 共用写法：输出里的每一条都必须原样出现在 chief 的 persona 里（注入值真的被烘进去）
+    for (const line of SHARED.split('\n').map((entry) => entry.trim()).filter((entry) => entry.length > 0)) {
+      expect(persona).toContain(line)
+    }
+    expect(claim?.skillDir).toBe('market-analysis')
+  })
+
+  it('三个角色的 persona 逐字等于仓里对应 file 的中文 instructions（抄，不许改写）', () => {
     const pairs: Array<[string, string]> = [
-      ['cryptoMarketAnalyst.ts', 'crypto-market-analyst'],
       ['macroEventAnalyst.ts', 'macro-event-analyst'],
       ['newsSentimentAnalyst.ts', 'news-sentiment-analyst'],
       ['dailyBriefEditor.ts', 'daily-brief-editor']
@@ -63,14 +91,14 @@ describe('预置声明的形状', () => {
   })
 
   it('生成的块：五条 insert、每条都有 persona、技能行只在给了 skillsRoot 时出现', () => {
-    const withSkills = buildPresetBlock({ skillsRoot: '/x/skills' })
+    const withSkills = buildPresetBlock({ skillsRoot: '/x/skills', sharedWritingBlock: SHARED })
     expect(withSkills).toContain(PRESET_BLOCK_BEGIN)
     expect(withSkills).toContain(PRESET_BLOCK_END)
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(5)
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(5)
-    // Chief 不挂技能，其余四个各一行
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(4)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(4)
+    // 四条都挂技能（chief 就是市场解读，也挂 market-analysis）
     expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(4)
-    expect(buildPresetBlock({})).not.toContain('dsh-skill-filesystem')
+    expect(buildPresetBlock({ sharedWritingBlock: SHARED })).not.toContain('dsh-skill-filesystem')
   })
 })
 
@@ -81,7 +109,7 @@ describe('写进 profile 覆盖层', () => {
     const home = tempHome()
     mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
     writeFileSync(profileFile(home), '- id: workspace-controller\n  config:\n    documentsDirectory: "/x/ws"\n', 'utf8')
-    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })).toBe('written')
     const text = readFileSync(profileFile(home), 'utf8')
     expect(text).toContain('workspace-controller')
     expect(text).toContain(PRESET_BLOCK_BEGIN)
@@ -91,9 +119,9 @@ describe('写进 profile 覆盖层', () => {
 
   it('幂等：第二次零写入（文件字节不变）', () => {
     const home = tempHome()
-    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })).toBe('written')
     const before = readFileSync(profileFile(home), 'utf8')
-    expect(ensureAgentPresets({ dshHome: home })).toBe('already')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })).toBe('already')
     expect(readFileSync(profileFile(home), 'utf8')).toBe(before)
   })
 
@@ -101,7 +129,7 @@ describe('写进 profile 覆盖层', () => {
     const home = tempHome()
     mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
     writeFileSync(profileFile(home), '- id: agent-preset-registry\n  config:\n    default: minimal\n', 'utf8')
-    expect(ensureAgentPresets({ dshHome: home })).toBe('written')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })).toBe('written')
     const text = readFileSync(profileFile(home), 'utf8')
     expect((text.match(/default: chief/g) ?? []).length).toBe(0)
     expect(text).toContain('default: minimal')
@@ -109,7 +137,7 @@ describe('写进 profile 覆盖层', () => {
 
   it('技能目录不存在 → 不挂技能行，但预置照样写', () => {
     const home = tempHome()
-    expect(ensureAgentPresets({ dshHome: home, skillsRoot: '/nonexistent/skills' })).toBe('written')
+    expect(ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED, skillsRoot: '/nonexistent/skills' })).toBe('written')
     const text = readFileSync(profileFile(home), 'utf8')
     expect(text).toContain(PRESET_BLOCK_BEGIN)
     expect(text).not.toContain('dsh-skill-filesystem')
@@ -118,7 +146,7 @@ describe('写进 profile 覆盖层', () => {
   it('写不进去 → 具名失败（父路径被占成文件）', () => {
     const home = tempHome()
     writeFileSync(join(home, 'profiles'), 'not a dir', 'utf8')
-    const result = ensureAgentPresets({ dshHome: home })
+    const result = ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })
     expect(result.startsWith('failed:')).toBe(true)
   })
 })

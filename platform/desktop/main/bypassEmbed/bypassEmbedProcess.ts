@@ -70,6 +70,11 @@ export function createBypassEmbedProcess(input: {
   sweepOrphans?: () => void
   /** 观潮 skills 目录：存在就把四个角色的技能挂进各自 preset；不存在就不挂（不写指向不存在目录的 row）。 */
   skillsRoot?: string | undefined
+  /**
+   * 共用写法的渲染结果（唯一来源在 products 的 analystSharedWriting.ts，由调用方注入）。
+   * 拿不到就不写预置：宁可花名册空着，也不写一个少了共用写法的 chief。
+   */
+  sharedWritingBlock?: string | undefined
   /** 预置智能体失败时的唯一出口（留具名日志；页面不为它起不来）。 */
   onPresetsFailure?: (reason: string) => void
   /**
@@ -223,10 +228,14 @@ export function createBypassEmbedProcess(input: {
     if (typeof profileResult === 'string' && profileResult.startsWith('failed:')) {
       return fail(`profile-patch-unwritable: ${profileResult.slice('failed:'.length).trim()}`)
     }
-    const presetsResult = ensureAgentPresets({
-      dshHome: join(config.root, 'dsh-home'),
-      ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot })
-    })
+    const presetsResult =
+      input.sharedWritingBlock === undefined
+        ? ('skipped: shared-writing-missing' as const)
+        : ensureAgentPresets({
+            dshHome: join(config.root, 'dsh-home'),
+            sharedWritingBlock: input.sharedWritingBlock,
+            ...(input.skillsRoot === undefined ? {} : { skillsRoot: input.skillsRoot })
+          })
     if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
       input.onPresetsFailure?.(presetsResult)
     }

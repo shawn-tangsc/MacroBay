@@ -44,7 +44,7 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null> }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
@@ -53,6 +53,8 @@ function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; rea
     ...(input.resolveCredential === undefined ? {} : { resolveCredential: input.resolveCredential }),
     ...(input.sweepOrphans === undefined ? {} : { sweepOrphans: input.sweepOrphans }),
     ...(input.resolveProxy === undefined ? {} : { resolveProxy: input.resolveProxy }),
+    ...(input.sharedWritingBlock === undefined ? {} : { sharedWritingBlock: input.sharedWritingBlock }),
+    ...(input.presetsFailure === undefined ? {} : { onPresetsFailure: input.presetsFailure }),
     deps: {
       spawn: input.spawn,
       readProcess: input.readProcess ?? (() => ({ command: 'x', startedAt: 'y' })),
@@ -101,14 +103,40 @@ describe('旁路进程：起之前写入内置智能体', () => {
   it('start 之后 profile 覆盖层里有五条预置与默认 chief', async () => {
     const root = tempRoot()
     const child = fakeChild()
-    const { process, config } = make({ root, spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'] })
+    const marker = '共用写规则-MARKER-被原样烘进 patch'
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      sharedWritingBlock: marker
+    })
     const pending = process.start()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5060/?token=t\\n'))
     await pending
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
     expect(patch).toContain('观潮内置智能体')
     expect(patch).toContain('default: chief')
-    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(5)
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(4)
+    // 注入值原样烘进去（不是手抄的固定文本）
+    expect(patch).toContain(marker)
+  })
+})
+
+describe('旁路进程：拿不到共用写法就不写预置', () => {
+  it('sharedWritingBlock 缺失 → 不写花名册（不写一个少了共用写法的 chief）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const failure = vi.fn()
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      presetsFailure: failure
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5061/?token=t\\n'))
+    await pending
+    const patchFile = join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml')
+    const text = existsSync(patchFile) ? readFileSync(patchFile, 'utf8') : ''
+    expect(text).not.toContain('观潮内置智能体')
   })
 })
 

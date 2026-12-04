@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
@@ -81,6 +82,9 @@ export function createBypassEmbedComposition(input: {
     },
     // 技能的来源目录：开发期在仓库里（cwd 就是仓库根），打包后不存在就自动不挂（见 ensureAgentPresets）。
     skillsRoot: join(globalThis.process.cwd(), 'products', 'market-intelligence', 'agents', 'skills'),
+    // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
+    // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
+    sharedWritingBlock: readSharedWritingBlock(),
     onPresetsFailure: (reason) => {
       console.warn(`[bypass-embed] presets ${reason}`)
     },
@@ -205,4 +209,22 @@ function listBypassCandidates(): BypassProcessSnapshot[] {
       const openPaths = open.split('\n').filter((entry) => entry.startsWith('n')).map((entry) => entry.slice(1))
       return [{ pid, command: line, openPaths }]
     })
+}
+
+/**
+ * 读共用写法（唯一来源在 `products/.../analystSharedWriting.ts`，由构建期脚本渲染成文件）。
+ *
+ * 为什么读文件而不是 import：`platform/` 不许 import `@products/`（删掉产品包平台照样要能跑）。
+ * 读不到就返回 undefined —— 调用方据此**不写预置**（不写一个少了共用写法的 chief）。
+ */
+function readSharedWritingBlock(): string | undefined {
+  const fromEnv = globalThis.process.env.MACROBAY_ANALYST_SHARED_WRITING
+  if (fromEnv !== undefined && fromEnv.trim().length > 0) return fromEnv
+  const file = join(globalThis.process.cwd(), 'build', 'analyst-shared-writing.txt')
+  try {
+    const text = readFileSync(file, 'utf8')
+    return text.trim().length > 0 ? text : undefined
+  } catch {
+    return undefined
+  }
 }

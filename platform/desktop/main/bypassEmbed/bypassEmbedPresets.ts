@@ -37,18 +37,15 @@ export type BypassPresetSpec = {
 /** 观潮的四个角色（逐字照抄，不许改写润色）+ 一个编排角色。 */
 export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {
+    // 用户定（2026-12-04）：chief 就是「市场解读」这个角色本身，不是另立一个泛泛的主理人。
+    // persona 由三段拼成：临时护栏（最前） + 仓里 cryptoMarketAnalyst 的 instructions 原文
+    // + `renderAnalystSharedWritingBlock()` 的渲染结果（**注入，不手抄**；抄一份就会两边悄悄不一致）。
     id: 'chief',
-    name: 'Chief',
-    description: '拆解问题、分派给下面的角色、汇总结论。',
-    order: 1,
-    personaPrefix:
-      '你是观潮的分析主理人：先把问题拆成可判定的子问题，再分派给下面四个角色（数字货币市场解读员 / 宏观事件分析师 / 舆情分析师 / 每日简报编辑），最后汇总成一份结论。只依据可追溯证据；事实、假设、条件与不确定性必须分开写。'
-  },
-  {
-    id: 'crypto-market-analyst',
-    name: '数字货币市场解读员',
+    name: '市场解读',
     description: '基于可追溯市场证据生成条件式分析。',
-    order: 2,
+    order: 1,
+    // 下面这段在代码里由 `chiefPersona()` 拼接：这里填 instructions 原文，
+    // 共用写法由调用方注入（见 buildPresetBlock 的 sharedWritingBlock）。
     personaPrefix:
       '你是数字货币市场解读员。只基于可追溯证据，明确区分事实、假设、条件与不确定性，不给出无条件买卖建议。上下文缺失时，先说明缺口，再按 Skill 使用 WebSearch/WebFetch 做受控补查；补查结果必须带来源和时间边界，不能改写历史分析快照。',
     skillDir: 'market-analysis'
@@ -57,7 +54,7 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
     id: 'macro-event-analyst',
     name: '宏观事件分析师',
     description: '按一场发布的实际值、预期与前值，给出条件式方向与参考动作。',
-    order: 3,
+    order: 2,
     personaPrefix: '你是宏观事件分析师，只依据可追溯证据；写法与判断按 `macro-event-analysis` 这份 skill 执行。',
     skillDir: 'macro-event-analysis'
   },
@@ -65,7 +62,7 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
     id: 'news-sentiment-analyst',
     name: '舆情分析师',
     description: '按一条已发布情报的强度与标的，给出条件式方向与参考动作。',
-    order: 4,
+    order: 3,
     personaPrefix: '你是舆情分析师，只依据可追溯证据；写法与判断按 `news-sentiment-analysis` 这份 skill 执行。',
     skillDir: 'news-sentiment-analysis'
   },
@@ -73,12 +70,24 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
     id: 'daily-brief-editor',
     name: '每日简报编辑',
     description: '以数字货币交易分析师视角决定日报候选可见性，写事件优先的导语与 why。',
-    order: 5,
+    order: 4,
     personaPrefix:
       '你是每日简报主编兼数字货币交易分析师。事实、数字和已发布结论不可变。对候选宏观事件和舆情逐条判断是否展示；只给值得展示的内容写 why。导语围绕当天最重要的事件或矛盾，使用事件冲击、预期差、矛盾张力、资金/价格结构、日程前瞻、单点异常或证伪/反问中的一种。缺少高影响事件结论时，按 Skill 用 WebSearch/WebFetch 受控补查，结果必须带来源、时间和本期 cutoff（事实包 edition.windowEnd）；不得覆盖本地官方 actual，搜不到就写“结论未收录”。不给买卖建议、目标价或必涨必跌。最终没有合格输出就明确失败，不把事实层快照当日报。',
     skillDir: 'daily-brief-editor'
   }
 ])
+
+/**
+ * 临时护栏（用户 2026-12-04 定，**接上观潮数据后删**）：
+ * 这一版智能体看不见观潮的数据层，所以必须先把「什么是事实」说死，否则它会答得很像、但不是我们的事实。
+ */
+export const BYPASS_DATA_GUARD =
+  '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
+
+/** chief 的 persona = 护栏 + 市场解读 instructions 原文 + 共用写法（注入）。 */
+export function chiefPersona(input: { instructions: string; sharedWritingBlock: string }): string {
+  return [BYPASS_DATA_GUARD, input.instructions, input.sharedWritingBlock].filter((part) => part.length > 0).join('\n\n')
+}
 
 /** 这段块的起止标记：块在就不写（幂等），用户在块里的改动一字节不动。 */
 export const PRESET_BLOCK_BEGIN = '# ── 观潮内置智能体（由观潮写入；改产品里的角色定义，不要手改这一段）──'
@@ -86,7 +95,11 @@ export const PRESET_BLOCK_END = '# ── 观潮内置智能体结束 ──'
 
 const yamlString = (value: string): string => JSON.stringify(value)
 
-export function buildPresetBlock(input: { skillsRoot?: string | undefined }): string {
+export function buildPresetBlock(input: {
+  skillsRoot?: string | undefined
+  /** `renderAnalystSharedWritingBlock()` 的渲染结果——**注入，不手抄**；这一份是唯一来源。 */
+  sharedWritingBlock: string
+}): string {
   const lines: string[] = [PRESET_BLOCK_BEGIN, '- insert:']
   for (const preset of BYPASS_PRESETS) {
     lines.push(`    - id: preset-${preset.id}`)
@@ -100,7 +113,11 @@ export function buildPresetBlock(input: { skillsRoot?: string | undefined }): st
     lines.push('          - id: persona')
     lines.push(`            name: '@deepseek-ai/dsh-persona'`)
     lines.push('            config:')
-    lines.push(`              prefix: ${yamlString(preset.personaPrefix)}`)
+    const prefix =
+      preset.id === 'chief'
+        ? chiefPersona({ instructions: preset.personaPrefix, sharedWritingBlock: input.sharedWritingBlock })
+        : preset.personaPrefix
+    lines.push(`              prefix: ${yamlString(prefix)}`)
     lines.push('              complete: true')
     lines.push('              includeRuntimeContext: false')
     if (preset.skillDir !== undefined && input.skillsRoot !== undefined) {
@@ -125,9 +142,13 @@ export type PresetWriteResult = 'written' | 'already' | `skipped: ${string}` | `
  */
 export function ensureAgentPresets(input: {
   dshHome: string
+  /** 共用写法（唯一来源在 products 的 analystSharedWriting.ts，由调用方渲染后传入）。 */
+  sharedWritingBlock: string
   skillsRoot?: string | undefined
   profile?: string
 }): PresetWriteResult {
+  // 拿不到共用写法就不写：宁可花名册空着，也不写一个「少了共用写法」的 chief（那会两边口径悄悄不一致）。
+  if (input.sharedWritingBlock.trim().length === 0) return 'skipped: shared-writing-missing'
   const profile = input.profile ?? 'web'
   const file = join(input.dshHome, 'profiles', profile, 'cordis.patch.yml')
 
@@ -142,7 +163,7 @@ export function ensureAgentPresets(input: {
 
   // 技能目录不存在的就整块不挂技能（下面每个 role 会各自判断），这里只决定传不传。
   const skillsRoot = input.skillsRoot !== undefined && existsSync(input.skillsRoot) ? input.skillsRoot : undefined
-  const block = buildPresetBlock({ skillsRoot })
+  const block = buildPresetBlock({ sharedWritingBlock: input.sharedWritingBlock, ...(skillsRoot === undefined ? {} : { skillsRoot }) })
 
   // 默认智能体：只在它还没有这一行时写（用户改过默认就一个字节不动）。
   const hasRegistryRow = /^-\s*id:\s*agent-preset-registry\s*$/m.test(existing)
