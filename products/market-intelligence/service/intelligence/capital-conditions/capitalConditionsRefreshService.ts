@@ -1,8 +1,26 @@
 import { snapshotFromStablecoinSeries } from '../../../contracts/stablecoinDailySeries'
+
+import { settledSegmentDrift, type SettledSegmentDrift } from './settledSegmentDrift'
 import { parseStablecoinCapitalSnapshot, parseStablecoinDailyHistory, parseStablecoinTodayTotal, type StablecoinCapitalSnapshot } from './stablecoinCapitalParser'
 import type { CapitalConditionsCurrentStateStore } from './stablecoinCapitalCurrentStateStore'
 
-export type CapitalConditionsRefreshResult = Readonly<{ state: 'updated' | 'unchanged' | 'unavailable' }>
+/**
+ * 一轮刷新的结果：状态，加上**这一轮读到的是哪一版**（2026-12-02）。
+ *
+ * 后三格只是给采集作业写那行日志用的，不参与任何判定：
+ * - `verifiedAt`：这一轮读完的时刻。判成无变化时它也前进，而快照的 `observedAt` 不前进——
+ *   2026-12-02 那天「01:50 成功了却判无变化」正是这么被看出来的。
+ * - `lastDays`：序列末两天（交易日 + 那天的总供给）。卡片与源端对不上时，这两格是最快的对照。
+ * - `drift`：已结算那段与上一份相比改了多少（`settledSegmentDrift`）。只记账，不进闸门、不挡写库。
+ *
+ * 缺席的意思是「这一轮没有可比的东西」（首轮建档、序列不足两天），不是「没有变化」。
+ */
+export type CapitalConditionsRefreshResult = Readonly<{
+  state: 'updated' | 'unchanged' | 'unavailable'
+  verifiedAt?: string
+  lastDays?: readonly Readonly<{ tradingDate: string; totalUsd: number }>[]
+  drift?: SettledSegmentDrift
+}>
 
 type CapitalConditionsTransportResult =
   | Readonly<{ state: 'available'; payload: unknown; acceptedBytes: number }>
@@ -37,7 +55,25 @@ export function createCapitalConditionsRefreshService(deps: {
         await deps.store.recordFailure({ attemptedAt, bodyTooLarge: result.bodyTooLarge })
         return unavailable()
       }
-      return deps.store.recordSuccess({ snapshot: result.snapshot, verifiedAt: attemptedAt })
+      // 上一份快照要在写之前读：写完就换成了这一份，比较的对象没了。
+      // 读失败不挡这一轮——记不了「改了多少」，仍然要知道写没写。
+      const previous = await deps.store.read().catch(() => null)
+      const recorded = await deps.store.recordSuccess({ snapshot: result.snapshot, verifiedAt: attemptedAt })
+      if (recorded.state === 'unavailable') return recorded
+      const lastDays = lastSettledDays(result.snapshot.dailyFlows)
+      return Object.freeze({
+        ...recorded,
+        verifiedAt: attemptedAt,
+        ...(lastDays === undefined ? {} : { lastDays }),
+        ...(previous?.snapshot === undefined
+          ? {}
+          : {
+              drift: settledSegmentDrift(
+                previous.snapshot.dailyFlows ?? [],
+                result.snapshot.dailyFlows ?? []
+              )
+            })
+      })
     },
     async probe(): Promise<Readonly<{ state: 'available' | 'unavailable' }>> {
       if (!await enabled(deps)) return unavailable()
@@ -91,4 +127,10 @@ async function requestAndParse(deps: {
 
 function unavailable(): Readonly<{ state: 'unavailable' }> {
   return Object.freeze({ state: 'unavailable' as const })
+}
+
+/** 末两天（旧→新）；不足两天就没有——一天的序列没有「末两天」可言，也不许拿同一天顶两次。 */
+function lastSettledDays(flows: readonly Readonly<{ tradingDate: string; totalUsd: number }>[] | undefined): readonly Readonly<{ tradingDate: string; totalUsd: number }>[] | undefined {
+  if (flows === undefined || flows.length < 2) return undefined
+  return Object.freeze(flows.slice(-2).map((row) => Object.freeze({ tradingDate: row.tradingDate, totalUsd: row.totalUsd })))
 }
