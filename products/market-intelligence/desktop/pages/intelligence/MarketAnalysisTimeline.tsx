@@ -441,8 +441,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             ariaLabelKey="pages.intelligence.portal.analysisTimeline.tabsAria"
             resolveText={resolveProductText}
             panels={{
-              success: successEntries.length === 0
-                ? <StateView reasonCode="not-yet" size="md" state="empty" />
+              success: listUnreadable ? null : successEntries.length === 0 ? <StateView reasonCode="not-yet" size="md" state="empty" />
                 : <>{renderDays(successEntries.slice(0, shownSuccess.visible))}</>,
               failed: timeline.failedRuns.loading && failedEntries.length === 0
                 ? <LoadingState label={text.loading} minHeight={160} />

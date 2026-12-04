@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { analysisTimelineRefreshPolicy, type AnalysisTimelineRefreshPolicy } from './analysisTimelineRefreshPolicy'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
+import type { MarketAnalysisBriefingEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
 import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
@@ -55,6 +56,8 @@ type State = Readonly<{
   lastRead?: string
   nextCursor?: string | null
   entries: readonly MarketAnalysisTimelineEntry[]
+  /** 日报那一栏：缺席＝读不到（走错误态）；空数组＝这段确实没有日报。 */
+  briefings?: readonly MarketAnalysisBriefingEntry[]
   selected?: MarketAnalysisTimelineEntry
   detail?: MarketAnalysisRunDetail
   detailLoading?: boolean
@@ -67,6 +70,8 @@ export type FailedRunsState = Readonly<{
   /** 这次读没成（与「确实没有失败」是两件事）。 */
   failed?: boolean
   entries: readonly MarketAnalysisTimelineEntry[]
+  /** 日报那一栏：缺席＝读不到（走错误态）；空数组＝这段确实没有日报。 */
+  briefings?: readonly MarketAnalysisBriefingEntry[]
   nextCursor?: string | null
 }>
 
@@ -256,7 +261,7 @@ export function useMarketAnalysisTimeline(input: Readonly<{
       initialFailures.current = 0
       initialFailureSince.current = undefined
       setState(current => result.state === 'available'
-        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, nextCursor: result.page.nextCursor,
+        ? { loading: false, lastRead: `${trace}->applied`, entries: cursor ? [...current.entries, ...result.page.items] : result.page.items, ...(result.page.briefings === undefined ? {} : { briefings: result.page.briefings }), nextCursor: result.page.nextCursor,
           ...(cursor ? { selected: current.selected, detail: current.detail } : {}) }
         : { ...current, loading: false, failed: true })
       return result.state === 'available' ? { entries: result.page.items, attempt: latest } : undefined

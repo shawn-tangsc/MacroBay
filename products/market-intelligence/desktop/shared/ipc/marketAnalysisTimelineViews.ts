@@ -86,9 +86,33 @@ export type MarketAnalysisTriggerStatus = Readonly<{
   slotDelayed?: boolean
 }>
 
+
+/**
+ * 日报那一行（架构师 2026-12-04 签）：**不是分析行**——没有组、没有运行，身份只在 `briefingRef`。
+ * 一期一条，不按语言拆行。
+ */
+export type MarketAnalysisBriefingEntry = Readonly<{
+  id: string
+  kind: 'briefing'
+  status: 'published' | 'failed'
+  occurredAt: string
+  eventGroupId: null
+  analysisRunId: null
+  summaryRef: null
+  safeTitle: string
+  safeExcerpt: string | null
+  version: 1
+  runKey: string
+  category: 'dailyBriefing'
+  briefingRef: Readonly<{ editionDate: string; periodId: string }>
+  failureCode: string | null
+}>
+
 export type MarketAnalysisTimelinePage = Readonly<{
   schemaVersion: 1
   items: readonly MarketAnalysisTimelineEntry[]
+  /** 日报那一栏：**缺席＝读不到**（走错误态）；空数组＝这段确实没有日报。 */
+  briefings?: readonly MarketAnalysisBriefingEntry[]
   nextCursor: string | null
 }>
 

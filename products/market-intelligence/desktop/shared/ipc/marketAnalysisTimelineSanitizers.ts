@@ -19,8 +19,11 @@ import {
 } from './marketAnalysisSanitizerPrimitives'
 import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAnalysisPredictionViewFields'
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
+import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
+import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
+  MarketAnalysisBriefingEntry,
   MarketAnalysisChangeView,
   MarketAnalysisSettingsView,
   MarketAnalysisRunDetail,
@@ -58,12 +61,18 @@ export function sanitizeSettings(value: unknown): MarketAnalysisSettingsView | u
   return { enabled: value.enabled, providerId: value.providerId, modelId: value.modelId, updatedAt: value.updatedAt }
 }
 
+/** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
 export function sanitizePage(value: unknown): { state: 'available'; page: MarketAnalysisTimelinePage } | undefined {
-  if (!isExactRecord(value, ['schemaVersion', 'items', 'nextCursor']) || value.schemaVersion !== 1 || !Array.isArray(value.items) || !timelineItemsWithinLimit(value.items.length) || (value.nextCursor !== null && !isText(value.nextCursor))) return undefined
+  // 允许的键＝必选三把＋可选 `briefings`：多出别的键仍是「这一页不是我们认识的形状」。
+  if (!isExactRecordWithOptionals(value, marketAnalysisTimelinePageFields.required, marketAnalysisTimelinePageFields.optional)) return undefined
+  if (value.schemaVersion !== 1 || !Array.isArray(value.items) || !timelineItemsWithinLimit(value.items.length) || (value.nextCursor !== null && !isText(value.nextCursor))) return undefined
   const items = value.items.map(sanitizeEntry)
   if (items.some((item) => !item)) return undefined
-  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor } }
+  const briefings = value.briefings === undefined ? undefined : sanitizeBriefingEntries(value.briefings)
+  if (value.briefings !== undefined && briefings === undefined) return undefined
+  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }) } }
 }
+
 
 /**
  * Codes the renderer can translate; a status carrying anything else is treated as absent.

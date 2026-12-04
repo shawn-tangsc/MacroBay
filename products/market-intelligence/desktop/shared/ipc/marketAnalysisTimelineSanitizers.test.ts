@@ -46,7 +46,8 @@ describe('详情白名单认得新增的可选键', () => {
 
     expect(detail).toBeDefined()
     expect(detail!.detail.run.triggerEvidence).toEqual({ ruleId: 'move', values: { observedPct: -0.92, thresholdPct: 0.75 } })
-    expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货' }])
+    // 老载荷没有 `registered` 键 → 按「没登记」处理（宁可标出来，也不默认它登记过）。
+    expect(detail!.detail.run.dataSources).toEqual([{ sourceId: 'binance-spot', label: 'Binance 现货', registered: false }])
   })
 
   it('keeps a summary whose catalyst names the calendar event it points at', () => {
@@ -166,5 +167,22 @@ describe('徽记来源栏过白名单', () => {
     expect(blank!.detail.run.moduleId).toBeNull()
     const absent = sanitizeDetail(entry, run, summary, [])
     expect(Object.prototype.hasOwnProperty.call(absent!.detail.run, 'moduleId')).toBe(false)
+  })
+})
+
+describe('时间轴页的可选键与服务端同源（2026-12-04 现场：多一个键整页判非法）', () => {
+  const page = { schemaVersion: 1, items: [], nextCursor: null }
+
+  it('accepts the briefings column the service now sends', () => {
+    const result = sanitizePage({ ...page, briefings: [] })
+    expect(result?.state).toBe('available')
+    // 空数组＝这段确实没有日报；它和「读不到」不是一回事，后者根本没有这个键。
+    expect(result?.page.briefings).toEqual([])
+  })
+
+  it('still refuses a page carrying a key nobody declared', () => {
+    // 这条是反向：服务端哪天再加一个字段而这里没登记，整页就该被判非法——但**必须有人同步**，
+    // 所以下面还有一条「服务端键集 ⊆ 渲染侧键集」的守卫（见 marketAnalysisTimelinePageKeys.test.ts）。
+    expect(sanitizePage({ ...page, somethingNew: 1 })).toBeUndefined()
   })
 })
