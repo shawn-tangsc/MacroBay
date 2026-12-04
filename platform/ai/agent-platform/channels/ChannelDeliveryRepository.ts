@@ -19,6 +19,8 @@ export type DeliveryAttempt = {
   sourceHash: string
   idempotencyKey: string
   status: ChannelDeliveryStatus
+  /** 这一条终态是什么时候定的：重放时把它原样交回去，调用方才有「首次」可写。 */
+  completedAt: string | null
 }
 
 // This opaque owner is deliberately separate from inbound execution ownership.
@@ -47,13 +49,14 @@ export class ChannelDeliveryRepository {
       if (!this.isAuthorized(input)) return null
       const sourceHash = hash(input.sourceId)
       const existing = this.database.connection.prepare(
-        `select id, channel_id, agent_id, conversation_id, source_type, source_hash, idempotency_key, status
+        `select id, channel_id, agent_id, conversation_id, source_type, source_hash, idempotency_key, status, completed_at
          from channel_delivery_attempts where channel_id = ? and conversation_id = ? and source_type = ? and source_hash = ?`
       ).get(input.channelId, input.conversationId, input.source, sourceHash) as AttemptRow | undefined
       if (existing) return mapAttempt(existing)
       const attempt: DeliveryAttempt = {
         id: randomUUID(), channelId: input.channelId, agentId: input.agentId, conversationId: input.conversationId,
-        source: input.source, sourceHash, idempotencyKey: `channel-delivery:${randomUUID()}`, status: 'pending'
+        source: input.source, sourceHash, idempotencyKey: `channel-delivery:${randomUUID()}`, status: 'pending',
+        completedAt: null
       }
       this.database.connection.prepare(
         `insert into channel_delivery_attempts (id, channel_id, agent_id, conversation_id, source_type, source_hash, source_id, idempotency_key, status, created_at, updated_at)
@@ -350,7 +353,7 @@ export class ChannelDeliveryRepository {
 }
 
 type ClaimInput = { channelId: string; agentId: string; conversationId: string; source: ChannelDeliverySource; sourceId: string; requireTarget: boolean; executionClaim?: ChannelExecutionClaim; now: Date }
-type AttemptRow = { id: string; channel_id: string; agent_id: string; conversation_id: string; source_type: ChannelDeliverySource; source_hash: string; idempotency_key: string; status: ChannelDeliveryStatus }
+type AttemptRow = { id: string; channel_id: string; agent_id: string; conversation_id: string; source_type: ChannelDeliverySource; source_hash: string; idempotency_key: string; status: ChannelDeliveryStatus; completed_at: string | null }
 type OwnedRow = { id: string; channel_id: string; agent_id: string; conversation_id: string; source_type: ChannelDeliverySource; attempt_count: number }
 type ConversationCipherRow = { channel_id: string; conversation_key_ciphertext: Uint8Array; conversation_key_ref: string; conversation_key_revision: number }
 type AttemptViewRow = AttemptRow & { stable_error_code: string | null; created_at: string; updated_at: string; completed_at: string | null }
@@ -363,5 +366,5 @@ function deliveryBackoffMs(attemptCount: number): number {
 }
 function hash(value: string): string { return createHash('sha256').update(value).digest('base64url') }
 function taskHashes(runLogId: string): [string, string, string] { return taskResultOutcomes.map((outcome) => hash(taskResultSourceId(runLogId, outcome))) as [string, string, string] }
-function mapAttempt(row: AttemptRow): DeliveryAttempt { return { id: row.id, channelId: row.channel_id, agentId: row.agent_id, conversationId: row.conversation_id, source: row.source_type, sourceHash: row.source_hash, idempotencyKey: row.idempotency_key, status: row.status } }
+function mapAttempt(row: AttemptRow): DeliveryAttempt { return { id: row.id, channelId: row.channel_id, agentId: row.agent_id, conversationId: row.conversation_id, source: row.source_type, sourceHash: row.source_hash, idempotencyKey: row.idempotency_key, status: row.status, completedAt: row.completed_at ?? null } }
 function mapView(row: AttemptViewRow): ChannelDeliveryAttemptView { return { id: row.id, channelId: row.channel_id, agentId: row.agent_id, conversationId: row.conversation_id, source: row.source_type, status: row.status, errorCode: row.stable_error_code, createdAt: row.created_at, updatedAt: row.updated_at, completedAt: row.completed_at } }

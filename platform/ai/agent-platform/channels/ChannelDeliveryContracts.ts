@@ -110,6 +110,13 @@ export type ChannelDeliveryResult = {
   status: ChannelDeliveryStatus
   attemptId: string | null
   errorCode: string | null
+  /**
+   * 这次没有真发：同一个 source 的尝试已经是终态（通常 `delivered`），把旧账原样还回来。
+   * 幂等短路在 `ChannelDeliveryService` 里——调用方据此说「已发过」，不许当成一次新发送。
+   */
+  replayed?: boolean
+  /** 重放时这条终态**当初**落定的时刻（尝试行的 completed_at）：回执要写「首次 10:10」而不是「刚刚」。 */
+  deliveredAt?: string
   /** 上游给的「等多久再试」；只有 `delivery-rate-limited` 可能带，调用点据此内联重发一次。 */
   retryAfterMs?: number
 }

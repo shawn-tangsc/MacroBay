@@ -27,6 +27,8 @@ afterEach(() => configureChannelPosterOutbox(null))
 function harness(options: {
   prior?: readonly Record<string, unknown>[]
   read?: () => Promise<ReadPosterOutcome>
+  /** 投递层真返回什么（默认空数组，让「零目标」那条路径可测）。 */
+  deliveryResult?: readonly Record<string, unknown>[]
 } = {}) {
   const recorded: unknown[] = []
   const logs: { level: string; event: string; fields?: Record<string, unknown> }[] = []
@@ -50,11 +52,11 @@ function harness(options: {
     delivery: {
       deliverImageToEnabledTargets: async (request) => {
         delivered.push(request)
-        return []
+        return (options.deliveryResult ?? []) as never
       },
       deliverToEnabledTargets: async (request) => {
         delivered.push(request)
-        return []
+        return (options.deliveryResult ?? []) as never
       }
     },
     readImage: async () => null,
@@ -87,7 +89,11 @@ describe('posterPublish — 零目标', () => {
       nothingToSend: true,
       // 这次一张都没发：`channels` 为空是「没有要补的」，记录上的旧行仍在 `delivery` 里。
       channels: [],
-      delivery: { state: 'sent-accepted', channels: [ACCEPTED_ROW] }
+      delivery: {
+        state: 'sent-accepted',
+        // 记录上已经有这张图：原样带出来，时刻就是它自己的。
+        channels: [ACCEPTED_ROW]
+      }
     })
     // 没有要补的通道：不读图、不上传、不写回。
     expect(reads).toEqual([])
@@ -118,6 +124,66 @@ describe('posterPublish — 零目标', () => {
       level: 'error',
       event: 'channel.poster-publish.refused',
       fields: { recordId: 'notification-1', code: 'delivery-image-source-not-allowed' }
+    })
+  })
+})
+
+/**
+ * 重放不是新发送：命中「同一 source 已 delivered」时投递层一个字节都不发
+ * （`ChannelDeliveryService.deliverImage` 的幂等短路），只是把旧账再还回来一次。
+ * 现场（2026-12-04 17:16/17:37）：读者连点两次，界面说「发了海报」，可 Telegram 里
+ * 上一条还是 10:10 那张——记录 `pushImage.at` 被刷成了点击时刻，读者以为刚发过。
+ */
+describe('posterPublish — 重放', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
+
+  it('重放不写回、pushImage.at 逐字不变、回执是「已发过」而不是新发送', async () => {
+    const { wiring, recorded, logs } = harness({
+      // 现场就是这样：通知记录这一格是空的，投递表里却已经有 delivered——投递层只会重放。
+      prior: [],
+      read: async () => ({ ok: true, bytes: PNG, mime: 'image/png', record: {} as never }),
+      deliveryResult: [{
+        status: 'delivered',
+        attemptId: 'attempt-9',
+        errorCode: null,
+        replayed: true,
+        deliveredAt: '2026-12-04T00:44:39.000Z'
+      }]
+    })
+
+    const outcome = await wiring.posterPublish(input)
+
+    // ① 一次写回都不发生：时间戳被改写才是根，这条比文案硬。
+    expect(recorded).toEqual([])
+    // ② 回执仍是「已发过」，且带的是**第一次**那个时刻（逐字相等，不是「差不多」）。
+    expect(outcome).toMatchObject({
+      kind: 'published',
+      nothingToSend: true,
+      channels: [],
+      delivery: {
+        state: 'sent-accepted',
+        // 证据行来自投递层还回来的那一次：时刻是**首次**，attemptId 能追到审计里的 message id。
+        channels: [{ ...ACCEPTED_ROW, attemptId: 'attempt-9' }]
+      }
+    })
+    const delivery = (outcome as { delivery: { channels: readonly { at: string }[] } }).delivery
+    expect(delivery.channels[0]!.at).toBe('2026-12-04T00:44:39.000Z')
+    expect(logs[0]).toMatchObject({ event: 'channel.poster-publish.already-sent', fields: { replayed: true } })
+  })
+
+  it('真发送时行里带 attemptId——回执要能追到那一次投递（审计里才有 telegramMessageId）', async () => {
+    const { wiring, recorded } = harness({
+      prior: [],
+      read: async () => ({ ok: true, bytes: PNG, mime: 'image/png', record: {} as never }),
+      deliveryResult: [{ status: 'delivered', attemptId: 'attempt-9', errorCode: null }]
+    })
+
+    await wiring.posterPublish(input)
+
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      recordId: 'notification-1',
+      channels: [{ channelId: READY.id, state: 'sent-accepted', attemptId: 'attempt-9', kind: 'image' }]
     })
   })
 })

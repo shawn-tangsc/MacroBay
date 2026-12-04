@@ -39,14 +39,14 @@ function transportWith(fetchImpl: typeof fetch) {
 
 describe('telegram delivery target', () => {
   it('sends to the numeric chat id parsed out of the conversation key', async () => {
-    const { fetch, calls } = fakeTelegram([{ status: 200, body: { ok: true, result: true } }])
+    const { fetch, calls } = fakeTelegram([{ status: 200, body: { ok: true, result: { message_id: 450 } } }])
     const transport = transportWith(fetch)
 
     const result = await transport.send({
       channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567', text: '你好', idempotencyKey: 'k1'
     })
 
-    expect(result).toEqual({ kind: 'delivered' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}' })
     expect(calls[0].url).toContain('/sendMessage')
     // 关键：发的是 `819234567`，不是 `telegram:chat:819234567`。
     expect(calls[0].body.chat_id).toBe('819234567')

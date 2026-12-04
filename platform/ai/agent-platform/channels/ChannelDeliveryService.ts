@@ -36,7 +36,14 @@ export class ChannelDeliveryService {
     })
     if (!attempt) return { status: 'skipped', attemptId: null, errorCode: 'delivery-not-authorized' }
     if (attempt.status === 'delivered' || attempt.status === 'failed' || attempt.status === 'skipped') {
-      return { status: attempt.status, attemptId: attempt.id, errorCode: null }
+      // 幂等短路：这次一个字节都没发，旧账原样还回去——调用方必须说「已发过」，不许刷成新发送。
+      return {
+        status: attempt.status,
+        attemptId: attempt.id,
+        errorCode: null,
+        replayed: true,
+        ...(attempt.completedAt === null ? {} : { deliveredAt: attempt.completedAt })
+      }
     }
     if (attempt.status === 'unknown-after-send') {
       if (!request.retryUnknown || !this.deps.transport.supportsIdempotency(request.channelId)) {
@@ -119,7 +126,13 @@ export class ChannelDeliveryService {
     if (!attempt) return { status: 'skipped', attemptId: null, errorCode: 'delivery-not-authorized' }
     if (attempt.status === 'delivered' || attempt.status === 'failed' || attempt.status === 'skipped') {
       // 幂等：同一 `<recordId>:image` 已有终态，直接还回去，不会再发第二张。
-      return { status: attempt.status, attemptId: attempt.id, errorCode: null }
+      return {
+        status: attempt.status,
+        attemptId: attempt.id,
+        errorCode: null,
+        replayed: true,
+        ...(attempt.completedAt === null ? {} : { deliveredAt: attempt.completedAt })
+      }
     }
 
     const validation = validateChannelImageDelivery({

@@ -27,7 +27,10 @@ export type PosterChannelOutcome = {
   kind: 'image' | 'text'
   state: NotificationDeliveryPathState
   reason?: string
+  /** 这一次真实投递的尝试 id：回执要能指着它去审计里查 provider 的 message id。 */
   attemptId?: string
+  /** 这次没有真发，是同一 source 已有终态被幂等还回来——不是一次新发送。 */
+  replayed?: true
   at: string
 }
 
@@ -169,7 +172,13 @@ export function createChannelPosterSend(deps: {
 }
 
 /** 通道投递结果 → 四档（与通知那条映射同词）：受理=accepted，未确认=unconfirmed，其余按失败/排队。 */
-function outcomeOf(results: readonly ChannelDeliveryResult[]): { state: NotificationDeliveryPathState; reason?: string } {
+function outcomeOf(results: readonly ChannelDeliveryResult[]): {
+  state: NotificationDeliveryPathState
+  reason?: string
+  attemptId?: string
+  replayed?: true
+  at?: string
+} {
   const result = results[0]
   if (result === undefined) return { state: 'failed', reason: 'delivery-no-target-bound' }
   const state: NotificationDeliveryPathState = result.status === 'delivered'
@@ -177,5 +186,13 @@ function outcomeOf(results: readonly ChannelDeliveryResult[]): { state: Notifica
     : result.status === 'unknown-after-send'
       ? 'sent-unconfirmed'
       : result.status === 'pending' || result.status === 'sending' ? 'queued' : 'failed'
-  return { state, ...(result.errorCode === null ? {} : { reason: result.errorCode }) }
+  return {
+    state,
+    ...(result.errorCode === null ? {} : { reason: result.errorCode }),
+    // 回执要能追到那一次投递：审计里那条 provider 发的 message id 只能由 attempt 反查。
+    ...(result.attemptId === null ? {} : { attemptId: result.attemptId }),
+    ...(result.replayed === true ? { replayed: true as const } : {}),
+    // 重放：时刻用尝试行当初落定的那个，别把这一行的 `at` 刷成点击时刻。
+    ...(result.deliveredAt === undefined ? {} : { at: result.deliveredAt })
+  }
 }

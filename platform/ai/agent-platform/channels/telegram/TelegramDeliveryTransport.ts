@@ -42,11 +42,9 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
       if (!response.ok) return mapFailure(response.code, response.providerDetail)
       if (typeof response.value.messageId === 'number') lastMessageId = response.value.messageId
     }
-    // 上游 id 只作证据：没有它（个别网关不回 message_id）就不写 detail，别编一个。
-    return {
-      kind: 'delivered',
-      ...(lastMessageId === null ? {} : { detail: JSON.stringify({ telegramMessageId: lastMessageId }) })
-    }
+    // 上游 id 是证据，也是「这条到底进没进会话」的唯一凭据：一个都没拿到 → 未确认，不是已送达。
+    if (lastMessageId === null) return { kind: 'unknown-after-send' }
+    return { kind: 'delivered', detail: JSON.stringify({ telegramMessageId: lastMessageId }) }
   }
 
   supportsIdempotency(): boolean { return false }
@@ -88,10 +86,10 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
     }
     if (!response.ok) return mapFailure(response.code, response.providerDetail, response.retryAfterMs)
-    return {
-      kind: 'delivered',
-      ...(response.value.messageId === null ? {} : { detail: JSON.stringify({ telegramMessageId: response.value.messageId }) })
-    }
+    // 受理但没回 message id：我们指不出这条进了哪个会话，只能是「发出去了、未确认」。
+    // 写成 delivered 就是「回执说收到、手上什么都没有」（2026-12-04）那一类错。
+    if (response.value.messageId === null) return { kind: 'unknown-after-send' }
+    return { kind: 'delivered', detail: JSON.stringify({ telegramMessageId: response.value.messageId }) }
   }
 
   async typing(input: { channelId: string; providerConversationKey: string }): Promise<void> {
