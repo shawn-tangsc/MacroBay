@@ -1,0 +1,36 @@
+/**
+ * 观潮这侧的 MCP 服务端契约（只读）。
+ *
+ * 为什么自己实现而不用 `@modelcontextprotocol/sdk`：那个包在仓里只是 `@anthropic-ai/claude-agent-sdk`
+ * 的 **peer 依赖**，没有任何 workspace 声明它（`pnpm-lock` 的 importers 里查不到）。直接 import 就是
+ * 幽灵依赖；为一个「三个方法」的服务端去新增依赖也不划算。这里只实现官方规范里最小的一组：
+ * `initialize` / `tools/list` / `tools/call` / `ping`，加 `notifications/*` 的 202 应答。
+ *
+ * 传输选 **回环 HTTP**（不是 stdio）：数据在观潮主进程里，stdio 意味着另起一个进程重新打开库，
+ * 那就会绕开现有出口、也会和主进程抢写。回环 HTTP 让工具调用留在同一个进程里，数据只走现有
+ * store/service；端口由系统分配（0），只绑 127.0.0.1，令牌每次启动随机、只在内存里。
+ */
+
+export type McpToolTextContent = { type: 'text'; text: string }
+
+export type McpToolCallResult = {
+  content: McpToolTextContent[]
+  /** 结构化结果：调用方（DSH）能直接读，不用解 text。 */
+  structuredContent?: Record<string, unknown>
+  /** 失败标记：MCP 约定 `isError: true` 表示「这次调用失败了」，不是「结果为空」。 */
+  isError?: boolean
+}
+
+export type McpServerTool = {
+  /** 工具名：业务名，全小写加下划线，不出现内部缩写。 */
+  name: string
+  description: string
+  /** JSON Schema；直接转给调用方，由它约束模型输入。 */
+  inputSchema: Record<string, unknown>
+  call: (input: unknown) => Promise<McpToolCallResult>
+}
+
+export type McpServerInfo = {
+  name: string
+  version: string
+}
