@@ -4,6 +4,7 @@ import { dailyBriefingPolicy, editionNewsTitle, editionNewsTitleIsOriginal, type
 import { formatBriefingValue } from '../../../contracts/dailyBriefingFormat'
 import { changeLedRowCopy, formatRowChange } from '../../../contracts/dailyBriefingMarkdown'
 import type { DailyBriefingText } from './dailyBriefingText'
+import { briefingPosterTitle } from './dailyBriefingPoster'
 import { localizedDirectionTerm } from './analysisConclusionDirectionPolicy'
 import { briefingDataGroups } from '../../../contracts/dailyBriefingDataGroups'
 import { briefingSessionParts } from '../../../contracts/dailyBriefingSession'
@@ -102,7 +103,8 @@ export function DailyBriefingShareCard({ document: doc, text: baseText, locale, 
     <header className="mi-brief-poster__head">
       <div>
         <p className="mi-brief-poster__kicker">MI · DAILY BRIEF</p>
-        <h1>{text.title}</h1>
+        {/* 海报页头带徽记：手机上收到的常是这张图，图头不写「哪一类」就等于没有猪（用户 2026-12-04）。 */}
+        <h1>{briefingPosterTitle(locale, text.title)}</h1>
         <p className="mi-brief-poster__meta" data-edition-meta="true">
           {/* 用户 2026-11-06：简报里**不显示具体生成时刻**——「本版读取 …」整段撤掉（正文/导出/复制
               三处同源，一起没了）。`readAt` 仍然写在文档里，排查要用，只是不上版面。 */}

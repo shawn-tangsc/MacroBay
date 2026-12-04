@@ -187,9 +187,13 @@ describe('poster route: chosen only when a poster was staged for this edition', 
 
     const outcome = await publishBriefingToPhone({ readEdition, submit: runtime.submit, redeliver: runtime.redeliver, now: () => NOW }, { ...input, withPoster: true })
 
-    // 走的是海报那一路（导读原样交给它），**没有再走一遍纯文字扇出**。
+    // 走的是海报那一路，**没有再走一遍纯文字扇出**。caption 是「徽记标题行 + 空行 + 导读」
+    // （用户 2026-12-04：手动这条只有图 + 导读时，手机上看不到「哪一类」）。
     expect(calls).toHaveLength(1)
-    expect(calls[0]).toMatchObject({ edition: input, caption: '今天的主导事件是…' })
+    expect(calls[0]).toMatchObject({ edition: input })
+    const caption = (calls[0] as { caption: string }).caption
+    expect(caption.endsWith('\n\n今天的主导事件是…')).toBe(true)
+    expect(caption.startsWith('🐷 亥猪 · 每日简报')).toBe(true)
     expect(runtime.pushes()).toBe(0)
     expect(outcome.kind).toBe('accepted')
     // 记录仍是那一条（额度按记录算）。

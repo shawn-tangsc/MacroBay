@@ -6,6 +6,7 @@ import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contra
 import type { DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
 import { notifyDailyBriefing } from './dailyBriefingNotifier'
 import type { BriefingDiagnosticLog } from './dailyBriefReadinessGate'
+import { briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
 
 /**
  * 「把眼前这一版发布到手机」：**先把这一版写进通知记录，再用回执里的记录身份推那一条**。
@@ -62,6 +63,18 @@ export type BriefingRedeliver = NonNullable<BriefingPublishDeps['redeliver']>
  * 服务侧只需要这一个入口：把存储、通知端口与时钟交给它，拿回 `publishToPhone` 方法。
  * 抽成工厂是为了让服务在体积门上不再加长——那里已经有 200 行生成流程，不该再多一段搬运。
  */
+/**
+ * 手动「发布频道」的 caption：**徽记标题行 + 空行 + 导读**。
+ *
+ * 导读为空时只留标题行（不留一个空段）。平台的「图不带 caption」是**自动那条**的既有约定，
+ * 手动这条本来就能带 caption——这里只改内容，不动平台约定。
+ */
+export function briefingPushCaption(document: Readonly<{ lede: Readonly<{ text: string }> }>, locale: DailyBriefingLocale): string {
+  const title = briefingBadgeTitleLine(locale)
+  const lede = document.lede.text.trim()
+  return lede === '' ? title : `${title}\n\n${lede}`
+}
+
 export function createPublishToPhone(deps: Readonly<{
   store: Pick<DailyBriefingStore, 'get'>
   submit: DailyBriefingNoticeSubmit | undefined
@@ -111,7 +124,9 @@ export async function publishBriefingToPhone(
     const sent = await poster({
       recordId: receipt.recordId,
       edition: { date: input.date, periodId: input.periodId, locale: input.locale },
-      caption: edition.document.lede.text,
+      // 手动这条只有「图 + 导读」，读者在图和字上都看不到「哪一类」。caption 开头补一行徽记标题
+      // （用户 2026-12-04）；值取自那张唯一表，不在这里写 emoji / 干支。
+      caption: briefingPushCaption(edition.document, input.locale),
       // 意图：这次带了海报就按通道能力发图；没带就是「只发文字」（每条通道都发导读）。
       mode: input.withPoster === true ? 'image' : 'text'
     })

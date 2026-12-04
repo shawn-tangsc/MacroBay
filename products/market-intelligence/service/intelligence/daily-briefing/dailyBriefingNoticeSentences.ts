@@ -73,6 +73,19 @@ export function monthDay(date: string): string {
  * 另写一份就是两处真源，改一处另一处必错（用户 2026-12-03 定的口径）。
  * 失败类与时区无效那两类**不加**徽记：它们不是「日报已生成」。
  */
+/**
+ * 徽记标题行：徽记（emoji ＋ 干支/动物名）、分隔符、本期标题，三段拼成一行。
+ *
+ * 手动「发布频道」那条只带图 + 导读，手机上从头到尾看不到「哪一类」（用户 2026-12-04）——
+ * 所以 caption 的开头要这一行。值与推送标题同源：只读 `analysisConclusionPushBadges.dailyBriefing`
+ * 与文案表里的本期标题，不在这边写 emoji / 干支。
+ */
+export function briefingBadgeTitleLine(language: DailyBriefingLocale): string {
+  const badge = analysisConclusionPushBadges.dailyBriefing
+  const separator = analysisConclusionPushPolicy.renderedCopy[language].separator
+  return `${badge.emoji} ${badge.zodiac[language]}${separator}${dailyBriefingText[language].title}`
+}
+
 function readyTitle(language: DailyBriefingLocale): string {
   const badge = analysisConclusionPushBadges.dailyBriefing
   // 连接符也取那一份（` · `）：徽记标题的形状只有一处定义，别在日报这边再写一个空格。

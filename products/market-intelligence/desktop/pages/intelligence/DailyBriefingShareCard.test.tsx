@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { analysisPosterNonModuleBadges } from './analysisPosterBadges'
 import { productText } from '../../shared/i18n/productText'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 import type { DailyBriefingDocument } from '../../../contracts/dailyBriefing'
@@ -321,6 +322,24 @@ describe('the macro section draws events, and says why it is empty without imply
     expect(rendered.textContent).toContain('3.4%')
     expect(rendered.querySelector('.mi-brief-poster__macro-cancelled')).toBeNull()
     expect(rendered.querySelector('.mi-brief-poster__macro-head')).not.toBeNull()
+  })
+})
+
+describe('海报抬头带生肖徽记（用户 2026-12-04：手机收到的是图，图头不能只写「每日简报」）', () => {
+  it('抬头是「徽记 · 本期标题」，值来自那张唯一表', async () => {
+    // 这个文件的主渲染是英文版面：徽记与动物名都取英文那一份。
+    const card = await render(briefing())
+    const title = card.querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    const badge = analysisPosterNonModuleBadges.dailyBriefing.emoji
+    const zodiac = productText['en-US'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.dailyBriefing
+    expect(title).toBe(`${badge} ${zodiac} · ${text.title}`)
+    // 中文版同样带上（干支名取自中文那份文案表）。
+    const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
+    const zhCard = await renderWith(briefing(), zhText, 'zh-CN')
+    const zhTitle = zhCard.querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    const zhZodiac = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.dailyBriefing
+    expect(zhTitle).toBe(`${badge} ${zhZodiac} · ${zhText.title}`)
+    expect(zhTitle).not.toMatch(/Hai|Zhu/i)
   })
 })
 

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { analysisConclusionPushBadges } from '../analysis/analysisConclusionPush'
-import { readyCopy, failureCopy, timezoneCopy } from './dailyBriefingNoticeSentences'
+import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
+import { briefingPushCaption } from './dailyBriefingPublishToPhone'
 
 /**
  * 「日报已生成」那条推送的标题徽记（用户 2026-12-03）：`🐷 亥猪 · 日报已完成` / `🐷 Pig · Daily brief is ready`。
@@ -57,5 +58,25 @@ describe('日报这一侧不许自己写一份徽记', () => {
     expect(source).not.toContain(badge.zodiac['zh-CN'])
     // 也不许把英文动物名写死（英文只动物名，但同样来自表）。
     expect(source).not.toContain(`'${badge.zodiac['en-US']}'`)
+  })
+})
+
+describe('手动「发布频道」的 caption 也要有徽记标题行（用户 2026-12-04）', () => {
+  const documentWith = (lede: string) => ({ lede: { text: lede } })
+
+  it('中文：徽记标题行在最前，空行之后才是导读', () => {
+    const caption = briefingPushCaption(documentWith('今日要点：ETF 继续流出。'), 'zh-CN')
+    expect(caption).toBe(`${briefingBadgeTitleLine('zh-CN')}\n\n今日要点：ETF 继续流出。`)
+    expect(caption.startsWith(`${badge.emoji} ${badge.zodiac['zh-CN']}`)).toBe(true)
+  })
+
+  it('英文：只写动物名，不带干支', () => {
+    const caption = briefingPushCaption(documentWith('ETF flows stay negative.'), 'en-US')
+    expect(caption.startsWith(`${badge.emoji} ${badge.zodiac['en-US']} `)).toBe(true)
+    expect(caption).not.toMatch(/Hai|Zhu/i)
+  })
+
+  it('导读为空时只留标题行（不留一个空段）', () => {
+    expect(briefingPushCaption(documentWith('   '), 'zh-CN')).toBe(briefingBadgeTitleLine('zh-CN'))
   })
 })
