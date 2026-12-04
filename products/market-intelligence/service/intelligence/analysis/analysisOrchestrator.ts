@@ -1,5 +1,4 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
-import type { AnalysisIoStore } from '../store/marketAnalysisIoStore'
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import {
   MARKET_ANALYSIS_ERROR_CODES,
