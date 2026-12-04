@@ -93,6 +93,26 @@ describe('旁路进程：懒启动与地址解析', () => {
     expect(JSON.parse(raw)).toMatchObject({ pid: 777 })
   })
 
+  it('记录的是 exec 之后的真实命令行，不是 launcher 路径（否则残留永远清不掉）', async () => {
+    const root = tempRoot()
+    const execForm = '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web'
+    const child = fakeChild(888)
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      readProcess: () => ({ command: execForm, startedAt: 'Thu Dec 4 16:00:00 2026' })
+    })
+    const pending = process.start()
+    expect(existsSync(join(config.root, 'process.json'))).toBe(false)
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5007/?token=t\n'))
+    await pending
+    expect(JSON.parse(readFileSync(join(config.root, 'process.json'), 'utf8'))).toEqual({
+      pid: 888,
+      startedAt: 'Thu Dec 4 16:00:00 2026',
+      command: execForm
+    })
+  })
+
   it('超时没打印地址 → failed，原因是具名的', async () => {
     const child = fakeChild()
     const { process } = make({ root: tempRoot(), spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'], timeoutMs: 30 })
@@ -147,12 +167,12 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     const root = tempRoot()
     const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
     mkdirSync(config.root, { recursive: true })
-    record(config.root, { pid: 9001, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/some/launcher/dsh' })
+    record(config.root, { pid: 9001, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web' })
     const child = fakeChild()
     const { process, kills } = make({
       root,
       spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
-      readProcess: () => ({ command: '/some/launcher/dsh --profile web', startedAt: 'Thu Dec 4 10:00:00 2026' })
+      readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Thu Dec 4 10:00:00 2026' })
     })
     const pending = process.start()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5004/?token=t\n'))
@@ -164,12 +184,12 @@ describe('旁路进程：残留清理只在三者全同时动手', () => {
     const root = tempRoot()
     const config = resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' })
     mkdirSync(config.root, { recursive: true })
-    record(config.root, { pid: 9002, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/some/launcher/dsh' })
+    record(config.root, { pid: 9002, startedAt: 'Thu Dec 4 10:00:00 2026', command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web' })
     const child = fakeChild()
     const { process, kills } = make({
       root,
       spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
-      readProcess: () => ({ command: '/some/launcher/dsh --profile web', startedAt: 'Fri Dec 5 09:00:00 2026' })
+      readProcess: () => ({ command: '/Applications/DeepSeek Harness.app/Contents/MacOS/DeepSeek Harness --expose-internals …/cli.js --profile web', startedAt: 'Fri Dec 5 09:00:00 2026' })
     })
     const pending = process.start()
     child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5005/?token=t\n'))

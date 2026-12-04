@@ -87,7 +87,8 @@ export function createBypassEmbedProcess(input: {
     const command = typeof record?.command === 'string' ? record.command : null
     if (pid !== null && startedAt !== null && command !== null) {
       const actual = deps.readProcess(pid)
-      if (actual !== null && actual.startedAt === startedAt && actual.command.includes(command)) {
+      // 逐字比：launcher 会 exec 成 Electron 二进制，命令行第一个字就变了，拿 launcher 路径去 includes 永远不中（实测）。
+      if (actual !== null && actual.startedAt === startedAt && actual.command === command) {
         deps.kill(pid, 'SIGTERM')
       }
     }
@@ -100,7 +101,8 @@ export function createBypassEmbedProcess(input: {
     if (actual === null) return
     mkdirSync(config.root, { recursive: true })
     // 只写 pid / 启动时刻 / 命令：**token 与地址不落盘**。
-    writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: config.launch.command }), 'utf8')
+    // 命令取 ps 里的真实值（launcher 会 exec 成 Electron），不是 launcher 路径——否则下次比对不上。
+    writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: actual.command }), 'utf8')
   }
 
   const killChild = (): void => {
@@ -174,7 +176,6 @@ export function createBypassEmbedProcess(input: {
         return
       }
       child = spawned
-      if (spawned.pid !== undefined) writeRecord(spawned.pid)
 
       const timer = setTimeout(() => settle(fail(`start-timeout: ${config.startTimeoutMs}ms 内没有打印地址`)), config.startTimeoutMs)
 
@@ -192,6 +193,8 @@ export function createBypassEmbedProcess(input: {
           settle(fail('address-unparsable'))
           return
         }
+        // 记录写在 ready 之后：这时它已经 exec 成最终的 Electron 命令行，残留比对才比得上。
+        if (spawned.pid !== undefined) writeRecord(spawned.pid)
         settle(setState({ status: 'ready', url, port }))
       }
 
