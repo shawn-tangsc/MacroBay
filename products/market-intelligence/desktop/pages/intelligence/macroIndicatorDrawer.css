@@ -308,6 +308,9 @@
 .mk-textbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mk-minical__busy { flex: 1; display: grid; place-items: center; min-height: 120px; }
 .mk-minical__note { margin: 4px 0 0; font-size: var(--font-meta); color: var(--muted); }
+/* 手动触发丑牛播报（用户 2026-12-04）：与设置类动作分开 8px；被拒那句用危险色。 */
+.mk-minical__pushupcoming { margin-left: 8px; }
+.mk-minical__note.is-alert { color: var(--danger); }
 .mk-minical__empty { flex: 1; display: grid; place-items: center; margin-top: 6px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: var(--font-meta); color: var(--muted); text-align: center; padding: 0 12px; }
 .mk-minical__h h3 { margin: 0; font-size: var(--font-section); font-weight: 600; color: var(--text-strong); }
 /*

@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createCalendarPushUpcomingService } from './calendarPushUpcomingService'
+import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
+
+/**
+ * 手动触发丑牛播报的**提交一跳**（用户 2026-12-04）：只送手机、官网页至多一个、空窗口不发。
+ */
+const NOW = '2026-12-04T12:00:00.000Z'
+const TZ = 'Asia/Shanghai'
+const event = (over: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEvent => ({
+  eventKey: 'e1', title: '非农就业人数', countryName: '美国',
+  scheduledAt: '2026-12-05T06:00:00.000Z', importance: 'high', tier: 1, instantKind: 'start', ...over
+})
+
+function harness(events: readonly CalendarBroadcastEvent[], receipt: unknown = { kind: 'accepted' }) {
+  const submit = vi.fn(async (_request: unknown) => receipt)
+  const run = createCalendarPushUpcomingService({
+    readEvents: () => events, submit: submit as never, timeZone: () => TZ, now: () => NOW
+  })
+  return { run, submit }
+}
+
+describe('手动触发丑牛：提交一跳', () => {
+  it('只送手机：收窄到 channel，且不产生分析运行', async () => {
+    const { run, submit } = harness([event()])
+    await run()
+    const request = submit.mock.calls[0]![0] as Record<string, unknown>
+    expect(request['narrowedDisruptionLevels']).toEqual(['channel'])
+    expect(request).not.toHaveProperty('eventGroupId')
+  })
+
+  it('恰好一场且 verified → 挂 open-external；多场不带链接', async () => {
+    const one = harness([event({ officialUrl: 'https://www.bls.gov/x' })])
+    await one.run()
+    expect((one.submit.mock.calls[0]![0] as { actions: unknown[] }).actions).toHaveLength(1)
+
+    const many = harness([event({ officialUrl: 'https://www.bls.gov/x' }), event({ eventKey: 'e2', title: 'CPI', scheduledAt: '2026-12-05T07:00:00.000Z' })])
+    await many.run()
+    expect((many.submit.mock.calls[0]![0] as { actions: unknown[] }).actions).toEqual([])
+  })
+
+  it('24 小时内没有 → 不发空推送，回 empty', async () => {
+    const { run, submit } = harness([])
+    expect(await run()).toEqual({ state: 'empty', reason: 'nothing-in-window' })
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('成功时点名通道（多通道是合法配置，不替读者挑一条）', async () => {
+    const { run } = harness([event()], {
+      kind: 'accepted',
+      delivery: { channels: [{ channelName: '手机 A' }, { channelName: '手机 B' }] }
+    })
+    expect(await run()).toEqual({ state: 'sent', channels: ['手机 A', '手机 B'], items: 1, overflow: 0 })
+  })
+
+  it('被平台拒收 → 回具名拒绝码（界面据此说人话，不裸码上屏）', async () => {
+    const { run } = harness([event()], { kind: 'rejected', reason: 'daily-limit-reached' })
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'daily-limit-reached' })
+  })
+})

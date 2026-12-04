@@ -6,6 +6,8 @@ export type MacroEconomicCalendarImportance = typeof macroEconomicCalendarImport
 
 export const MACRO_ECONOMIC_CALENDAR_IPC_METHODS = {
   queryMonth: 'intelligence.macro.economicCalendar.queryMonth',
+  /** 手动触发丑牛播报：把「接下来 24 小时本来会播的那一批」发一条到手机（与自动播报同源）。 */
+  pushUpcomingToPhone: 'intelligence.macro.economicCalendar.pushUpcomingToPhone',
   getEventDetail: 'intelligence.macro.economicCalendar.getEventDetail',
   previewManualBlsIcs: 'intelligence.macro.economicCalendar.previewManualBlsIcs',
   importManualBlsIcs: 'intelligence.macro.economicCalendar.importManualBlsIcs',

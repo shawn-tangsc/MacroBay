@@ -125,6 +125,8 @@ export const marketIntelligenceProductManifest = {
     { method: 'intelligence.macro.economicCalendar.importManualBlsIcs' },
     { method: 'intelligence.macro.economicCalendar.previewManualBlsIcs' },
     { method: 'intelligence.macro.economicCalendar.queryMonth' },
+    // 手动触发丑牛播报（用户 2026-12-04）：与自动播报同源，只送手机。
+    { method: 'intelligence.macro.economicCalendar.pushUpcomingToPhone' },
     // AI 解读（R36 #34 第二半）：抽屉里先读、没有才请后端生成一次；两条都是只读写库/带成本的
     // 显式请求，必须在封版清单里，否则 `seal()` 拒绝启动。
     { method: 'intelligence.macro.economicCalendar.readEventInterpretation' },

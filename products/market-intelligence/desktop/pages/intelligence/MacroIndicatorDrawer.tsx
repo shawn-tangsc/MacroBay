@@ -403,7 +403,7 @@ export function MacroIndicatorDrawer({ locale, open = true, onClose, openTarget,
           onSelectDay={selectDay}
           onMonthChange={changeMonth} onRefresh={releases.reload}
           onOpenCatalog={() => setCatalogOpen(true)} catalogAriaOf={(key) => catalogCopy[key] ?? key}
-          {...(onConfigure === undefined ? {} : { onConfigure })} />
+          {...(onConfigure === undefined ? {} : { onConfigure })} locale={locale} />
       </div>
 
       {/* 右列直接复用日历页的当日事件列表（用户 2026-11-13）：三种状态分开，谁也不冒充另一种。 */}

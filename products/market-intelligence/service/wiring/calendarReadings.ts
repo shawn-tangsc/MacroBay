@@ -27,6 +27,7 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
+import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -139,6 +140,8 @@ export function wireCalendarReadings(input: Readonly<{
   calendarReminder: ReturnType<typeof registerCalendarEventReminder>
   /** 月级字段的两个供应商：渲染口的 IPC 与标准月读共用这一份（`bootstrap` 负责转交）。 */
   monthLevelProviders: CalendarMonthLevelProviders
+  /** 手动触发丑牛播报（用户 2026-12-04）：与自动播报同一份 readEvents。 */
+  pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -299,6 +302,16 @@ export function wireCalendarReadings(input: Readonly<{
       database: input.database,
       now: () => new Date().toISOString()
     }) })
+  /**
+   * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」
+   * 两边看到的是同一行、同一份措辞；手动那条只送手机、不占自动播报的键。
+   */
+  const pushUpcomingToPhone = createCalendarPushUpcomingService({
+    readEvents: calendarReminder.readEvents,
+    submit: (request) => input.submitNotification(request),
+    timeZone: () => input.timeZone(),
+    now: () => new Date().toISOString()
+  })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。
   registerCalendarIntegrityJob(input.jobRuntime, {
@@ -329,7 +342,9 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
-  return Object.freeze({ standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue })
+  return Object.freeze({
+    standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone
+  })
 }
 
 /**

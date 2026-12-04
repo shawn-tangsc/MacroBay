@@ -39,3 +39,14 @@ export function useAnalysisConclusionSendReadiness(input: Readonly<{
 export function sendActionOffered(readiness: SendReadiness): boolean {
   return readiness.state === 'ready'
 }
+
+/**
+ * 把一个动作**按同一条判据**挂上去：就绪才给函数，否则 `undefined`（调用方据此不渲染按钮）。
+ *
+ * 为什么抽出来：日历页那颗「手动触发丑牛播报」与「发送到频道」是**同一份**判据
+ * （0 条通道 / 读不到通道都不摆按钮）。两处各写一遍 `readiness.state === 'ready'`，
+ * 下一次改判据时就会只改一处——那条路走出来的就是「点下去必然失败」的入口。
+ */
+export function sendActionOf<T>(readiness: SendReadiness, action: () => T): (() => T) | undefined {
+  return sendActionOffered(readiness) ? action : undefined
+}

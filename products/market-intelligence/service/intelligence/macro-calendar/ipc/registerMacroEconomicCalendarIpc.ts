@@ -86,7 +86,12 @@ export function registerMacroEconomicCalendarIpc(
    */
   standardMonth?: Readonly<{ queryMonth: (payload: unknown) => MarketCalendarPage }>,
   /** 主进程日志：标准月读回落时记一条（只记结构，不记任何事件内容与值）。 */
-  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void,
+  /**
+   * 手动触发丑牛播报（用户 2026-12-04）。未注入＝这个方法不注册：能力没接线时界面也拿不到
+   * 一个必然失败的入口（与「0 条通道不摆按钮」同一条规矩）。
+   */
+  pushUpcomingToPhone?: () => Promise<unknown>
 ): void {
   const releaseTimeOverrides = connection?.releaseTimeOverrides
   const valueOverrides = connection?.valueOverrides
@@ -330,6 +335,10 @@ export function registerMacroEconomicCalendarIpc(
     return { state: 'unavailable', failureCode: 'readiness-unavailable', sources: [] }
   })
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth, async (payload) => service.queryMonth(payload))
+  // 手动触发丑牛播报：未注入就不注册（能力没接线时不摆一个必然失败的入口）。
+  if (pushUpcomingToPhone !== undefined) {
+    register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone, async () => pushUpcomingToPhone())
+  }
   register(productId, MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail, async (payload) => service.getEventDetail(payload))
   /** 解读：读只读、不触发生成；request 才是唯一会花模型调用的入口，档门控在服务侧。 */
   if (interpretation) {

@@ -399,6 +399,8 @@ describe('market-intelligence product bootstrap', () => {
       .filter((method) => method.startsWith('intelligence.macro.economicCalendar.'))
     expect(macroMethods).toEqual([
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
+      // 手动触发丑牛播报（用户 2026-12-04）：紧跟月查询注册。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.getEventDetail,
       // AI 解读（R36 #34）：读已有那一份、没有才生成一次；两条一起注册、一起封版。
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation,
@@ -429,6 +431,8 @@ describe('market-intelligence product bootstrap', () => {
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.importManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.previewManualBlsIcs,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.queryMonth,
+      // 手动触发丑牛播报（用户 2026-12-04）：与注册顺序同源，紧跟月查询。
+      MACRO_ECONOMIC_CALENDAR_IPC_METHODS.pushUpcomingToPhone,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.readEventInterpretation,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.requestEventInterpretation,
       MACRO_ECONOMIC_CALENDAR_IPC_METHODS.setReleaseTime,
