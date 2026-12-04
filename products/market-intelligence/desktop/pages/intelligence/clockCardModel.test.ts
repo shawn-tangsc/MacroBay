@@ -458,3 +458,41 @@ describe('positioning change windows ride on the ring like a category arrow', ()
     expect(model.structure).toEqual({ marks: [], notes: [] })
   })
 })
+
+/**
+ * 结构日名字卡不许压进中心那块椭圆（用户 2026-12-04 真机：「纳指年…」「四巫…」压在中心右侧）。
+ *
+ * 那条椭圆读者看不见（底色与卡同色、也不裁切），但它就是中心那几行字占的地方；
+ * 判据用**外接盒**：名字卡矩形与 `60×43.9` 那个盒子不许相交。推不开就不画名字（箭头与 ⓘ 仍在）。
+ */
+describe('structure name cards stay out of the centre', () => {
+  const mark = (daysUntil: number, name: string) => ({
+    day: new Date(Date.UTC(2026, 10, 24) + daysUntil * 86_400_000).toISOString().slice(0, 10),
+    name, daysUntil
+  })
+
+  it('never lets a structure name box overlap the centre ellipse', () => {
+    const names = ['四巫日', '纳指年度重排', '指数季度调整']
+    let drawn = 0
+    for (let days = -3; days <= 30; days += 1) {
+      const model = build({ today: '2026-11-24', metrics: [], structure: [mark(days, names[(days + 3) % names.length]!)] })
+      for (const entry of model.structure.marks) {
+        const box = entry.nameBox
+        if (box === undefined) continue
+        drawn += 1
+        const halfWidth = box.width / 2
+        const halfHeight = clockArrowGeometry.nameHeight / 2
+        const overlapsX = Math.abs(box.x - clockCardCenter.cardX) < clockArrowGeometry.centreEllipseHalfWidth + halfWidth
+        const overlapsY = Math.abs(box.y - clockCardCenter.cardY) < clockArrowGeometry.centreEllipseHalfHeight + halfHeight
+        expect(overlapsX && overlapsY, `${days} 天后那张「${entry.name}」压进了中心`).toBe(false)
+      }
+    }
+    // 这条用例同时要证明「不是靠一张都不画混过去」：窗口内大多数天仍然有名字卡。
+    expect(drawn).toBeGreaterThan(20)
+  })
+
+  it('keeps the whole name on the card for short names', () => {
+    const model = build({ today: '2026-11-24', metrics: [], structure: [mark(10, '四巫日')] })
+    expect(model.structure.marks[0]?.name).toBe('四巫日')
+  })
+})

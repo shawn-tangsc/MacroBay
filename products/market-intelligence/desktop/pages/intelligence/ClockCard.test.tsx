@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { ClockCard } from './ClockCard'
 import {
@@ -376,4 +376,117 @@ it('writes just the name, without an ellipsis, on a date holding a single struct
   // 过去的那条：浮层写「3 天前」，不写「天后」。
   await act(async () => name.click())
   expect(document.body.textContent ?? '').toContain('黑色星期五 · 11–27 · 3 天前')
+})
+
+/**
+ * 中心表盘那几行（用户 2026-12-04）：真机上出现过「共识 [object Object]」，以及大数字档被空态占用。
+ *
+ * 三条判据：① 任何进中心的数值都走同一个「取显示串」，对象/契约值都不许渲染成 `[object Object]`；
+ * ② 中心小字同一档（标签弱色、值正文色，`--font-meta` + `--line-meta`），不折行；
+ * ③ 空态不用大数字档，主句不超过四个字、原因在副行。
+ */
+describe('the centre reads expectations from both sources without printing objects', () => {
+  const upcoming = (nextRelease: Record<string, unknown>) => [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    nextRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', ...nextRelease },
+    periodDays: 28
+  }]
+
+  it('shows the calendar-source consensus when there is no market odds', async () => {
+    const { host } = await render({ model: build({ today, now: '2026-12-04T06:00:00.000Z',
+      metrics: upcoming({ surveyExpected: '+90K' }) }) })
+    const core = host.querySelector('.mi-clock__core')!
+    expect(core.textContent).toContain('+90K')
+    expect(core.textContent).toContain('预期 · 共识')
+    expect(core.textContent).not.toContain('暂无预期')
+  })
+
+  it('prints both sources when both exist, each with its own label', async () => {
+    const { host } = await render({ model: build({ today, now: '2026-12-04T06:00:00.000Z',
+      metrics: upcoming({ expected: '+113K', expectedFromMarket: true, surveyExpected: '+90K' }) }) })
+    const core = host.querySelector('.mi-clock__core')!
+    expect(core.textContent).toContain('预期 · 盘口')
+    expect(core.textContent).toContain('+113K')
+    // 第四行**合并成一行**：共识 + 前值（这里没有前值，就只有共识）。
+    expect(core.querySelector('.mi-clock__facts')?.textContent).toBe('共识 +90K')
+  })
+
+  /** 空态：主句四个字、原因副行、不用大数字档。 */
+  it('keeps the empty state short and out of the big-number slot', async () => {
+    const { host } = await render({ model: build({ today, now: '2026-12-04T06:00:00.000Z',
+      metrics: [{ ...upcoming({})[0], lastRelease: { date: '2026-11-06', at: '2026-11-06T13:30:00.000Z', value: '+29K' } }] as never }) })
+    const core = host.querySelector('.mi-clock__core')!
+    const sentence = core.querySelector('.mi-clock__sentence')!
+    expect(sentence.textContent).toBe('暂无预期')
+    expect(sentence.textContent!.length).toBeLessThanOrEqual(4)
+    expect(core.querySelector('.mi-clock__value')).toBeNull()
+    expect(core.textContent).toContain('盘未开')
+    // 空态只有两行：主句 + 原因。
+    expect(core.querySelector('.mi-clock__facts')).toBeNull()
+  })
+
+  /** 守卫：把对象塞进显示串的位置（真机那次就是这样），文本里不许出现 `[object Object]`。 */
+  it('never prints an object into the centre', async () => {
+    const { host } = await render({ model: build({ today, now: '2026-12-04T06:00:00.000Z',
+      metrics: [{ metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+        nextRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', expected: { displayValue: '+113K' } as never },
+        periodDays: 28 }] }) })
+    expect(host.textContent ?? '').not.toContain('[object Object]')
+    // 契约值要取出它自己的显示串，不是丢掉整行。
+    expect(host.querySelector('.mi-clock__core')?.textContent).toContain('+113K')
+  })
+
+  /** 三行小字同一档：断言它们用同一个类，而那个类的字号/行距来自 token（不是自造数字）。 */
+  it('gives the small centre rows one type scale from the tokens', () => {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const rule = /\.mi-clock__tier \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(rule).toContain('font-size: var(--font-meta)')
+    expect(rule).toContain('line-height: var(--line-meta)')
+    // 不折行 + 省略号：一行放不下就截，折行会把中心撑出椭圆。
+    expect(rule).toContain('white-space: nowrap')
+    expect(rule).toContain('text-overflow: ellipsis')
+    expect(rule).toMatch(/color: var\(--muted\)/u)
+    // 值用正文色（标签弱、值正常），这是「标签与值分开」的另一半。
+    expect(css).toMatch(/\.mi-clock__tier b \{[^}]*color: var\(--text\)/u)
+  })
+})
+
+/**
+ * 中心固定四行（界面设计 2026-12-04）：① 名字+药丸 ② 预期来源 ③ 大数字 ④ 共识与前值合并。
+ * 真机上曾经是六行（共识、前值各一行），把中心撑出椭圆。
+ */
+describe('the centre keeps to four rows', () => {
+  const metrics: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    nextRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', expected: '+113K', expectedFromMarket: true, surveyExpected: '+90K' },
+    lastRelease: { date: '2026-11-06', at: '2026-11-06T13:30:00.000Z', value: '+29K' },
+    periodDays: 28
+  }]
+
+  it('renders exactly the four rows, with consensus and previous merged', async () => {
+    const { host } = await render({ model: build({ today: '2026-12-04', now: '2026-12-04T06:00:00.000Z', metrics }) })
+    const core = host.querySelector('.mi-clock__core')!
+    expect([...core.children].map((child) => child.className)).toEqual([
+      'mi-clock__row1', 'mi-clock__label', 'mi-clock__value', 'mi-clock__facts'
+    ])
+    // 第四行是合并过的：共识在前、前值在后，同一行里。
+    expect(core.querySelector('.mi-clock__facts')?.textContent).toBe('共识 +90K · 前值 +29K')
+    // 药丸只剩「N 小时后」——「发布」两个字腾出来给名字。
+    expect(core.querySelector('.mi-clock__badge')?.textContent).toBe('8 小时后')
+    // 名字整名显示（四个字），不再被挤成「新…」。
+    expect(core.querySelector('.mi-clock__name')?.textContent).toBe('新增就业')
+  })
+
+  /** 名字行给名字留 4 个字的宽度，整行不折（折行会把名字切成两行、中心多长一行）。 */
+  it('reserves room for at least four name characters in one line', () => {
+    const css = readFileSync('products/market-intelligence/desktop/pages/intelligence/clockCard.css', 'utf8')
+    const name = /\.mi-clock__name \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(name).toContain('min-width: 48px')
+    expect(name).toContain('white-space: nowrap')
+    const row = /\.mi-clock__row1 \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(row).toContain('min-width: 0')
+    // 药丸不许被压缩（它自己 nowrap），也不许换行。
+    const badge = /\.mi-clock__badge \{([^}]*)\}/u.exec(css)?.[1] ?? ''
+    expect(badge).toContain('white-space: nowrap')
+  })
 })

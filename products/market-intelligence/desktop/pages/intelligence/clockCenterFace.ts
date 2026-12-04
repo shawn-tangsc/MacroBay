@@ -39,8 +39,15 @@ export type ClockCenterMetricFace = Readonly<{
   /** 正数＝已过多少小时，负数＝还有多少小时（pill 用）。 */
   hoursFromNow: number
   phase: ClockCenterPhase
-  /** 这次发布的市场预期；没有就写「暂无预期（盘未开）」，不拿别的数顶。 */
+  /**
+   * 这次发布的预期主值（用户 2026-12-04）：**盘口优先，没有盘口就用日历源共识**。
+   * `expectedFrom` 说明这一个是哪种来源；两个都没有才是「暂无预期」。
+   */
   expected?: string
+  /** `expected` 的来源：`market`＝盘口（Polymarket），`survey`＝日历源共识（数据商/官方行）。 */
+  expectedFrom?: 'market' | 'survey'
+  /** 盘口与共识**同时存在**时的那第二条（日历源共识）；只有一个来源时不出现。 */
+  surveyExpected?: string
   /** 上一期公布值。 */
   previous?: string
   /** 这次发布的结果（有值才有）。 */
@@ -144,9 +151,21 @@ function metricCenterFace(entry: ClockCenterWindow): ClockCenterMetricFace {
   // 还没发布：大字是**市场预期**，前值是上一期（`previousValue` 没有时退回上一次发布的值）。
   if (phase === 'upcoming') {
     const previous = metric.previousValue ?? metric.lastRelease?.value
+    /**
+     * 两个来源**并列**（用户 2026-12-04）：盘口（`expectedFromMarket` 那一档）与日历源共识
+     * （`surveyExpected`）。盘口在就先用它做主值，共识留作第二行；只有共识时它就是主值。
+     * 两个都没有才不带上 `expected`——中央那面据此写「暂无预期」，不再拿「盘未开」当唯一解释。
+     */
+    const market = metric.nextRelease?.expectedFromMarket === true ? metric.nextRelease.expected : undefined
+    const survey = metric.nextRelease?.surveyExpected
+    const primary = market ?? survey ?? metric.nextRelease?.expected
+    const from: 'market' | 'survey' | undefined = market !== undefined ? 'market'
+      : survey !== undefined ? 'survey'
+        : metric.nextRelease?.expected === undefined ? undefined : 'market'
     return {
       ...base,
-      ...(metric.nextRelease?.expected === undefined ? {} : { expected: metric.nextRelease.expected }),
+      ...(primary === undefined ? {} : { expected: primary, ...(from === undefined ? {} : { expectedFrom: from }) }),
+      ...(market === undefined || survey === undefined ? {} : { surveyExpected: survey }),
       ...(previous === undefined ? {} : { previous })
     }
   }

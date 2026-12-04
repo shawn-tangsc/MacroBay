@@ -11,7 +11,18 @@ export const clockCardText = {
     },
     /* 主位第一行的全名（原型：中央写「非农新增就业」，环上那块写「新增就业」）。 */
     centerNames: { nonfarmPayrolls: '非农新增就业' },
-    expectation: '预期（市场共识）',
+    expectation: '预期 · 共识',
+    /* 预期两种来源（用户 2026-12-04）：盘口 / 日历源共识；两个都有时主行标盘口、副行写共识。 */
+    expectationMarket: '预期 · 盘口',
+    expectationConsensusLabel: '共识',
+    previousLabel: '前值',
+    /* 第四行**合并成一行**（界面设计：中心固定四行，上限 88）。 */
+    centerFactsBoth: '共识 {consensus} · 前值 {previous}',
+    centerPrevOnly: '前值 {previous}',
+    centerConsensusOnly: '共识 {consensus}',
+    /* 空态：主句只四个字，原因挪副行（原来那句大字占了整个中心）。 */
+    expectationEmpty: '暂无预期',
+    expectationEmptyReason: '盘未开',
     /* 政策利率那一格显示的是**盘口主推档的概率**，不是利率水平：名字必须说清楚，否则读者把 90.9% 当成利率。 */
     /* 主推档**会变**（这次加息、下次可能维持）：标签必须按主推档的名字生成，不能写死。
        标签格式：`政策利率 · {outcome}概率`。 */
@@ -85,9 +96,8 @@ export const clockCardText = {
     actualLabel: '实际',
     waitingResult: '等待发布结果',
     metricUnreadable: '{name}暂时读不到',
-    expectationNotOpen: '暂无预期（盘未开）',
     pillHoursAgo: '{hours} 小时前',
-    pillReleasesIn: '{hours} 小时后发布',
+    pillReleasesIn: '{hours} 小时后',
     pillOverdue: '已过 {hours} 小时',
     expectPrevShort: '预期 {expected} · 前值 {previous}',
     prevOnly: '前值 {previous}',
@@ -105,7 +115,15 @@ export const clockCardText = {
       aheYoy: 'Avg Hourly Earnings YoY', aheMom: 'Avg Hourly Earnings', policyRate: 'Policy rate'
     },
     centerNames: { nonfarmPayrolls: 'Nonfarm payrolls' },
-    expectation: 'Expected (market consensus)',
+    expectation: 'Expected · consensus',
+    expectationMarket: 'Expected · odds',
+    expectationConsensusLabel: 'Consensus',
+    previousLabel: 'Previous',
+    centerFactsBoth: 'Consensus {consensus} · Prev. {previous}',
+    centerPrevOnly: 'Prev. {previous}',
+    centerConsensusOnly: 'Consensus {consensus}',
+    expectationEmpty: 'No expectation',
+    expectationEmptyReason: 'Market not open',
     policyOutcomeLabel: 'Policy rate · {outcome} probability',
     policyOutcomeNames: { 'no-change': 'no change', 'hike-25': 'hike 25bp', 'hike-50-plus': 'hike 50bp or more',
       'cut-25': 'cut 25bp', 'cut-50-plus': 'cut 50bp or more' },
@@ -163,9 +181,8 @@ export const clockCardText = {
     actualLabel: 'Actual',
     waitingResult: 'Waiting for the result',
     metricUnreadable: '{name} cannot be read right now',
-    expectationNotOpen: 'No expectation (market closed)',
     pillHoursAgo: '{hours}h ago',
-    pillReleasesIn: 'Releases in {hours}h',
+    pillReleasesIn: 'in {hours}h',
     pillOverdue: '{hours}h past due',
     expectPrevShort: 'Exp. {expected} · Prev. {previous}',
     prevOnly: 'Previous {previous}',

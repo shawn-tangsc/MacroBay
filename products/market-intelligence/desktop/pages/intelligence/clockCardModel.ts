@@ -12,7 +12,7 @@
  * - 中央两张面与 ±24 小时窗口 → `clockCenterFace`
  */
 import {
-  POLICY_METRIC_KEY, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
+  POLICY_METRIC_KEY, clockCardCenter, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
   clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
 import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
@@ -39,6 +39,8 @@ export type ClockScheduleMetric = Readonly<{
     at?: string }>
   /** 下一期发布：只给出日期与预期值；没有预期值（比如盘未开）就不给 `expected`。 */
   nextRelease?: Readonly<{ date: string; at?: string; expected?: string
+    /** 日历源（数据商/官方行）给的市场预期，已格式化；与 `expected` 并列，不互相顶。 */
+    surveyExpected?: string
     /** 预期来自盘口（`market-implied`）：环上只从这类候选里挑一个。 */
     expectedFromMarket?: true }>
   /** 同一指标相邻两次发布的间隔（天）；从日程算，不许写死。 */
@@ -150,7 +152,9 @@ function structureMarks(
   return Object.freeze({
     marks: Object.freeze(drawn.map((entry) => {
       const angle = clockStructureAngle(entry.daysUntil)
-      const nameBox = placed.names[entry.day]
+      const placedBox = placed.names[entry.day]
+      // 名字卡不许压进中心那块椭圆（读者看不见它，但压进去就是压住中心那几行字）。
+      const nameBox = placedBox !== undefined && boxOverlapsCentre(placedBox) ? undefined : placedBox
       return Object.freeze({
         key: entry.day, date: entry.day,
         // 同一天多条时写「四巫日…」：写成「四巫日 · 指数季度调整」会被名字卡截成半截。
@@ -174,6 +178,20 @@ function structureMarks(
  * 不借用 `clockPastAngle`：那条按「这一类的发布周期」摊 360°，而结构日没有周期——借用就得给
  * 它编一个周期（编出来的数会随类别漂）。8°/天在两边一致，读者看到的是「3 天前」就贴在 12 点左边。
  */
+/**
+ * 名字卡与中心椭圆（`centreEllipseHalfWidth × centreEllipseHalfHeight`）的盒子相交判定。
+ *
+ * 用**外接盒**而不是椭圆方程：名字卡本身是矩形，只要矩形不碰椭圆的盒子，就不会压到那几行字；
+ * 反过来「矩形与椭圆真交」要多算一遍，收益只是多放下一两张卡，不值。
+ */
+function boxOverlapsCentre(box: Readonly<{ x: number; y: number; width: number }>): boolean {
+  const halfWidth = box.width / 2
+  const halfHeight = clockArrowGeometry.nameHeight / 2
+  const overlapsX = Math.abs(box.x - clockCardCenter.cardX) < clockArrowGeometry.centreEllipseHalfWidth + halfWidth
+  const overlapsY = Math.abs(box.y - clockCardCenter.cardY) < clockArrowGeometry.centreEllipseHalfHeight + halfHeight
+  return overlapsX && overlapsY
+}
+
 export function clockStructureAngle(daysUntil: number): number {
   return daysUntil >= 0 ? clockFutureAngle(daysUntil) : normalizeAngle(daysUntil * clockFutureAngle(1))
 }

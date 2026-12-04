@@ -60,7 +60,14 @@ export const clockArrowGeometry = Object.freeze({
    * 与四类箭头同角度时让位：箭头占 64–72（半宽 4px），在 r65 上约等于 ±3.5°。
    * 取 4° 是给这条留够余量——点到箭头上会读成第五类，而它不是。
    */
-  structureArrowClearanceDeg: 4
+  structureArrowClearanceDeg: 4,
+  /**
+   * 中心那块**看不见**的椭圆（`border-radius:50%` 的 120 宽块，半轴 60×43.9）。
+   * 它的底色与卡同色、也不裁切，所以读者看不见它——但名字卡压进去就等于压住了中心那几行字
+   * （2026-12-04 真机：结构日卡「纳指年…」压进中心右侧）。名字卡按这个盒子让位。
+   */
+  centreEllipseHalfWidth: 60,
+  centreEllipseHalfHeight: 43.9
 })
 
 /** 名字卡中心离圆心的半径：模型给的 `nameRadius`（r92），不由箭头半径推——两条带子不是一条。 */

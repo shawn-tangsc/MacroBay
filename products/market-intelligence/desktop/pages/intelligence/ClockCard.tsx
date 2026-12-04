@@ -11,6 +11,7 @@ import { clockArrowGeometry } from './clockCardModel'
 import { clockSvgGeometry, clockSvgMarks, clockTickRadius } from './clockCardSvg'
 import { ClockCategoryDetail } from './ClockCategoryDetail'
 import { ClockStructureDetail } from './ClockStructureDetail'
+import { ClockFace } from './ClockFace'
 import { shortMonthDay } from './clockCardTextFormat'
 import './clockCard.css'
 
@@ -132,7 +133,16 @@ export type ClockCardText = Readonly<{
   /** 窗口内读不到：`{name}暂时读不到`。 */
   metricUnreadable: string
   /** 窗口内没有盘口预期：`暂无预期（盘未开）`。 */
-  expectationNotOpen: string
+  /** 预期来源与空态（用户 2026-12-04）。 */
+  expectationMarket: string
+  expectationConsensusLabel: string
+  previousLabel: string
+  /** 第四行合并成一行（共识 · 前值）的三种形态。 */
+  centerFactsBoth: string
+  centerPrevOnly: string
+  centerConsensusOnly: string
+  expectationEmpty: string
+  expectationEmptyReason: string
   /** 倒计时胶囊：`{hours} 小时前` / `{hours} 小时后发布` / `已过 {hours} 小时`。 */
   pillHoursAgo: string
   pillReleasesIn: string
@@ -391,108 +401,3 @@ function categoryAria(arrow: ClockRingArrow, text: ClockCardText): string {
     .replace('{date}', date)
     .replace('{days}', String(arrow.daysUntil))
 }
-
-function ClockFace({ center, text, policyState, notice }: Readonly<{
-  center: ClockCenterFace
-  text: ClockCardText
-  policyState?: 'disabled' | 'unreadable'
-  notice?: Readonly<{ sentence: string; actionLabel?: string; onAction?: () => void }>
-}>): React.ReactElement {
-  return center.kind === 'metric'
-    ? <MetricFace face={center} text={text} />
-    : <PolicyFace face={center} text={text}
-        {...(policyState === undefined ? {} : { policyState })}
-        {...(notice === undefined ? {} : { notice })} />
-}
-
-/** 平时的利率路径面（版本一）：档名 + 概率大字 + 会议日 · 天数。 */
-function PolicyFace({ face, text, policyState, notice }: Readonly<{
-  face: Extract<ClockCenterFace, { kind: 'policy' }>
-  text: ClockCardText
-  policyState?: 'disabled' | 'unreadable'
-  notice?: Readonly<{ sentence: string; actionLabel?: string; onAction?: () => void }>
-}>): React.ReactElement {
-  const head = <span className="mi-clock__row1"><span className="mi-clock__name">{text.facePath}</span></span>
-  if (policyState === 'disabled') {
-    return <>{head}
-      <p className="mi-clock__sentence">{text.pathDisabled}</p>
-      {faceAction(notice?.actionLabel ?? text.enableSource, notice?.onAction)}
-    </>
-  }
-  if (policyState === 'unreadable') {
-    // 原因句由宿主给（哪一格没开 / 源自己关着 / 读失败）；没有就不写，不编一句。
-    return <>{head}
-      <p className="mi-clock__sentence">{text.pathUnreadable}</p>
-      {notice === undefined ? null : <span className="mi-clock__sub">{notice.sentence}</span>}
-      {faceAction(notice?.actionLabel ?? text.retry, notice?.onAction)}
-    </>
-  }
-  const outcomeName = face.outcome === undefined ? undefined : text.policyOutcomeNames[face.outcome]
-  // 档名按主推档生成：hike-25 → 「12 月加息 25bp」。取不到档位就不写这一行，不编一个。
-  const lead = outcomeName === undefined || face.meetingDate === undefined ? undefined
-    : text.policyOutcomeLead
-      .replace('{month}', String(Number(face.meetingDate.slice(5, 7))))
-      .replace('{outcome}', outcomeName)
-  return <>{head}
-    {lead === undefined ? null : <span className="mi-clock__label">{lead}</span>}
-    {face.probability === undefined
-      ? <p className="mi-clock__sentence">{text.probabilityMissing}</p>
-      : <p className="mi-clock__value">{face.probability}</p>}
-    {face.meetingDate === undefined || face.daysUntil === undefined ? null : <span className="mi-clock__sub">
-      {text.meetingLine.replace('{date}', shortMonthDay(face.meetingDate)).replace('{days}', String(face.daysUntil))}
-    </span>}
-  </>
-}
-
-/** 窗口内的指标面：四态按 42 号文件 §四——有结果 / 未到发布 / 已过时刻无结果 / 该指标读不到。 */
-function MetricFace({ face, text }: Readonly<{
-  face: Extract<ClockCenterFace, { kind: 'metric' }>
-  text: ClockCardText
-}>): React.ReactElement {
-  const name = text.names[face.nameKey] ?? face.nameKey
-  const hours = Math.max(1, Math.round(Math.abs(face.hoursFromNow)))
-  const pill = face.phase === 'upcoming' ? text.pillReleasesIn.replace('{hours}', String(hours))
-    : face.phase === 'released' ? text.pillHoursAgo.replace('{hours}', String(hours))
-      : text.pillOverdue.replace('{hours}', String(hours))
-  const head = <span className="mi-clock__row1">
-    <span className="mi-clock__name">{name}</span>
-    <span className="mi-clock__badge">{pill}</span>
-  </span>
-  // 预期、前值、结果全取不到：说这条暂时读不到，不拿别的数顶。
-  if (face.expected === undefined && face.previous === undefined && face.result === undefined) {
-    return <>{head}<p className="mi-clock__sentence">{text.metricUnreadable.replace('{name}', name)}</p></>
-  }
-  if (face.phase === 'upcoming') {
-    return <>{head}
-      <span className="mi-clock__label">{text.expectation}</span>
-      <p className="mi-clock__value">{face.expected ?? text.expectationNotOpen}</p>
-      {face.previous === undefined ? null : <span className="mi-clock__sub">{text.prevOnly.replace('{previous}', face.previous)}</span>}
-    </>
-  }
-  if (face.phase === 'overdue') {
-    return <>{head}
-      <p className="mi-clock__sentence">{text.waitingResult}</p>
-      {face.previous === undefined ? null : <span className="mi-clock__sub">{text.prevOnly.replace('{previous}', face.previous)}</span>}
-    </>
-  }
-  // 已发布：大字是实际值；「高于/低于预期」只在两个值都齐时才写。
-  const delta = face.delta === undefined ? undefined
-    : (face.deltaDirection === 'below' ? text.deltaBelow : text.deltaAbove).replace('{delta}', face.delta)
-  const sub = face.consensus !== undefined && face.previous !== undefined
-    ? text.expectPrevShort.replace('{expected}', face.consensus).replace('{previous}', face.previous)
-    : face.previous === undefined ? undefined : text.prevOnly.replace('{previous}', face.previous)
-  return <>{head}
-    <span className="mi-clock__label">{text.actualLabel}</span>
-    <p className="mi-clock__value">{face.result ?? text.waitingResult}</p>
-    {delta === undefined ? null : <span className="mi-clock__delta">{delta}</span>}
-    {sub === undefined ? null : <span className="mi-clock__sub">{sub}</span>}
-  </>
-}
-
-/** 一格只给一个主动作：再试 或 去启用。没有动作通道就不画按钮（不画一个点不动的）。 */
-function faceAction(label: string | undefined, onAction: (() => void) | undefined): React.ReactElement | null {
-  if (label === undefined || onAction === undefined) return null
-  return <button type="button" className="mi-clock__face-action" onClick={onAction}>{label}</button>
-}
-
-/** `2026-12-09` → `12–09`：会议日来自政策读数的日期串，不做时区换算（它是「哪一天开会」）。 */
