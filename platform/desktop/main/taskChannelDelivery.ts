@@ -30,6 +30,9 @@ type TaskChannelDeliveryDependencies = {
   readSessionMessages?: unknown
   patchDeliverySummary: (runLogId: string, summary: Summary) => Promise<void>
   getLanguage?: () => Promise<AppLanguage>
+  /** 跳过也要留痕：日志一行带全上下文（谁、哪条通道、为什么）。 */
+  log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
+  now?: () => Date
 }
 
 export type TaskChannelDelivery = {
@@ -39,6 +42,26 @@ export type TaskChannelDelivery = {
 }
 
 export function createTaskChannelDelivery(deps: TaskChannelDeliveryDependencies): TaskChannelDelivery {
+  function traceSkip(input: { runLogId: string; channelId: string; agentId: string; code: string | null }): void {
+    const code = input.code ?? 'delivery-skipped'
+    try {
+      deps.repository?.recordSkippedDelivery({
+        channelId: input.channelId,
+        code,
+        detail: JSON.stringify({ runLogId: input.runLogId, agentId: input.agentId }),
+        now: deps.now?.() ?? new Date()
+      })
+    } catch {
+      // 留痕失败不许反过来拖垮投递汇总：日志那一行仍会写。
+    }
+    deps.log?.('warn', 'channel.task-delivery.skipped', {
+      runLogId: input.runLogId,
+      channelId: input.channelId,
+      agentId: input.agentId,
+      code
+    })
+  }
+
   return {
     async deliver(input): Promise<void> {
       if (!deps.delivery) throw new Error('channel-delivery-unavailable')
@@ -53,7 +76,12 @@ export function createTaskChannelDelivery(deps: TaskChannelDeliveryDependencies)
           if (outcome.status === 'delivered') summary.delivered += 1
           else if (outcome.status === 'failed') summary.failed += 1
           else if (outcome.status === 'unknown-after-send') summary.unknown += 1
-          else summary.skipped += 1
+          else {
+            summary.skipped += 1
+            // 跳过**不是**「都办好了」：没有 target 的跳过连 attempt 行都没有，必须补一条审计 + 一行日志，
+            // 否则读者只会看到「没推送」，而库里、日志里都没有原因（2026-12-04 频道默认 agent 那次的要求）。
+            traceSkip({ runLogId: input.runLogId, channelId, agentId: input.agentId, code: outcome.errorCode })
+          }
         }
       }
       await deps.patchDeliverySummary(input.runLogId, summary)

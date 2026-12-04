@@ -458,7 +458,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
       const state = await agentStore.getState()
       return (state.messagesBySessionId[sessionId] ?? []).map((message) => ({ role: message.role, status: message.status, text: message.searchableText }))
     },
-    getLanguage: async () => (await settingsStore.get()).language
+    getLanguage: async () => (await settingsStore.get()).language,
+    log
   })
   const taskAutomationMaintenance = createTaskAutomationMaintenance({
     attempts: {

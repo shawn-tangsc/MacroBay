@@ -345,6 +345,14 @@ export class ChannelDeliveryRepository {
       input.executionClaim?.workItemId ?? '', input.executionClaim?.receiptId ?? '', input.executionClaim?.dispatchId ?? '', input.executionClaim?.leaseToken ?? '', input.executionClaim?.leaseExpiresAt ?? '', input.now.toISOString(), input.executionClaim?.generation ?? -1))
   }
 
+  /**
+   * 一次「没有 target 就没有投递」的留痕：这种跳过连 attempt 行都不会有（claim 之前就返回了），
+   * 所以挂一条 attempt_id 为空的审计——投递记录里查得到原因码，不许只剩一个 skipped 计数。
+   */
+  recordSkippedDelivery(input: { channelId: string; code: string; detail?: string; now: Date }): void {
+    this.audit(input.channelId, null, input.code, input.now, input.detail)
+  }
+
   private audit(channelId: string, attemptId: string | null, code: string, now: Date, detail?: string): void {
     this.database.connection.prepare(
       'insert into channel_delivery_audits (id, channel_id, attempt_id, code, detail, created_at) values (?, ?, ?, ?, ?, ?)'
