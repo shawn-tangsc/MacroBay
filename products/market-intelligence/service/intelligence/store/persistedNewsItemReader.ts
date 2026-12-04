@@ -44,10 +44,11 @@ export function createPersistedNewsItemReader(deps: Readonly<{
    */
   snapshotVersion?: () => string
   /**
-   * 快照文件根本不存在时用（全新安装、还没写过任何一版快照）。
+   * 快照里**没有这一条**时的补位（内存里那份条目）。
    *
-   * 这一档不是「内存优先」：文件存在就只认文件——那时内存里没有只说明**没灌回来**，
-   * 而库里那条新闻还在。只有一版快照都没写过时，内存才是唯一副本。
+   * 两种情形都会走到这里：① 全新安装、一版快照都没写过；② 快照是**边采边写**的，刚采集的
+   * 条目还没写进去（2026-12-04：读者点一条十几分钟前采集的新闻，快照是重启时写的、不含它，
+   * 于是读到 not-found、界面说「引用建不出来」）。只补单条、不覆盖快照。
    */
   readColdStartItem?: (itemId: string) => IntelligenceItem | undefined
   /** 快照是否还不存在；不给就按「存在」处理（从严）。 */
@@ -66,7 +67,9 @@ export function createPersistedNewsItemReader(deps: Readonly<{
   }
   return Object.freeze({
     read(itemId: string): PersistedNewsItemRead {
-      const item = indexed().get(itemId) ?? (deps.snapshotMissing?.() === true ? deps.readColdStartItem?.(itemId) : undefined)
+      // 快照 miss 时回退内存：刚采集的条目还没进快照，这时内存是它的唯一副本。
+      // 快照命中就用快照——内存只补单条，不当第二份判据。
+      const item = indexed().get(itemId) ?? deps.readColdStartItem?.(itemId)
       if (!item) return { state: 'not-found' }
       const fromItem = (item.title ?? '').trim()
       if (fromItem.length > 0) return { state: 'found', item }

@@ -31,7 +31,10 @@ const item: IntelligenceItem = {
 }
 
 describe('pipelineSnapshotNewsItemReader（生产装配）', () => {
-  it('reads from the snapshot file and never from memory once the file exists', async () => {
+  it('reads the snapshot first, and falls back to memory for an item the snapshot does not have yet', async () => {
+    // 2026-12-04 生产：快照是重启时写的，读者点一条十几分钟前采集的新闻，快照里还没有它；
+    // 「文件在就只认文件」把这种条目读成 not-found，界面就说「引用建不出来」。内存里那份是
+    // 刚采集的唯一条目，必须能补上——只补单条，快照命中仍以快照为准。
     const directory = await mkdtemp(join(tmpdir(), 'mi-snapshot-reader-'))
     try {
       await writeFile(join(directory, 'intelligence-pipeline-state.json'), JSON.stringify({
@@ -39,16 +42,16 @@ describe('pipelineSnapshotNewsItemReader（生产装配）', () => {
         sentimentSignals: [], sentimentAggregates: [], metricEvents: [], impacts: []
       }), 'utf8')
       const memoryItem: IntelligenceItem = { ...item, itemId: 'item-memory-only' }
-      const reader = createPipelineSnapshotNewsItemReader({ dataDir: directory, readColdStartItem: () => memoryItem })
+      const reader = createPipelineSnapshotNewsItemReader({ dataDir: directory, readColdStartItem: id => (id === memoryItem.itemId ? memoryItem : undefined) })
       expect(reader.read(item.itemId).state).toBe('found')
-      // 内存里的那条不是判据：文件在，它就不该被读到。
-      expect(reader.read(memoryItem.itemId).state).toBe('not-found')
+      // 快照里没有、内存里有（刚采集还没写进快照）→ 回退内存，不是「没有这条」。
+      expect(reader.read(memoryItem.itemId).state).toBe('found')
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
   })
 
-  it('falls back to memory only before any snapshot was ever written', async () => {
+  it('falls back to memory when no snapshot was ever written', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'mi-snapshot-reader-'))
     try {
       const reader = createPipelineSnapshotNewsItemReader({ dataDir: directory, readColdStartItem: () => item })
