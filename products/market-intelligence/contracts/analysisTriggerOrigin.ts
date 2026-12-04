@@ -36,7 +36,7 @@ export type TriggerOriginCategory =
  * `unknown` 与 `signal` 的区别是「认不出的键」与「认得出是信号、但模块归属不明」：
  * 后者在历史行上很常见（列落地前没有 `module_id`），必须能分开。
  */
-export type TriggerOriginKind = 'schedule' | 'manual' | 'calendar' | 'signal' | 'unknown'
+export type TriggerOriginKind = 'schedule' | 'manual' | 'calendar' | 'signal' | 'briefing' | 'unknown'
 
 /**
  * 「具体那一条」。只列能翻成人话的：定时盘口是哪一场开盘、读者是怎么让它跑的。
@@ -55,6 +55,9 @@ export type TriggerOrigin = Readonly<{
   category: TriggerOriginCategory
   detail?: TriggerOriginDetail
 }>
+
+/** 日报行的时间轴键（精确匹配，不猜前缀）：它不是分析运行，没有模块也没有组。 */
+export const DAILY_BRIEFING_ENTRY_TRIGGER_KEY = 'briefing.entry'
 
 /** 盘口定时的键形：`schedule.<slot>.open`（与服务的 `triggerKeyForSlot` 同一个形状）。 */
 const SCHEDULE_KEY = /^schedule\.(asia|europe|us)\.open$/u
@@ -116,6 +119,8 @@ export function triggerOriginOf(input: Readonly<{
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
+  // 日报那一行：**精确键**（不是前缀），它不是分析运行，单独一档。
+  if (triggerKey === DAILY_BRIEFING_ENTRY_TRIGGER_KEY) return { kind: 'briefing', category: 'dailyBriefing' }
 
   // ② 信号模块：键段只用来确认「这是信号键」，分类取自运行行的 `moduleId`。
   if (SIGNAL_KEY.test(triggerKey)) {

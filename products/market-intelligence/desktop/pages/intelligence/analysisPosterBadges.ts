@@ -30,6 +30,12 @@ import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
  */
 const CALENDAR_REFRESH_TRIGGER_KEY = 'calendar.refresh'
 
+/**
+ * 日报那一行的**精确键**（不是前缀）：日报不是分析运行，没有模块、没有组，靠这一个键认出它。
+ * 与 `calendar.refresh` 同一条规矩——精确键，不猜。新增一类来源时才加一条。
+ */
+export const DAILY_BRIEFING_TRIGGER_KEY = 'briefing.entry'
+
 export type AnalysisPosterBadgeShape = 'circle' | 'square' | 'dashed'
 
 export type AnalysisPosterBadge = Readonly<{
@@ -142,6 +148,9 @@ export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | 
     // 但那条路径的运行行没有模块归属，所以在这里按精确键补回 🐉——旁边那列本来就是「宏观发布」。
     : moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY
       ? analysisPosterModuleBadges['macro-calendar']
+      // 日报行：非模块族里的一档（🐷 亥猪 · 日报），同样按精确键认。
+      : moduleId === null && triggerKey === DAILY_BRIEFING_TRIGGER_KEY
+        ? analysisPosterNonModuleBadges.dailyBriefing
       : moduleId === null && (category === 'scheduledOpen' || category === 'readerRerun')
       // 没有模块归属时只认这两档非模块触发；键族识别在 `triggerOriginOf` 一处，不在这里再解析一遍。
       ? analysisPosterBadgeFor({ category })

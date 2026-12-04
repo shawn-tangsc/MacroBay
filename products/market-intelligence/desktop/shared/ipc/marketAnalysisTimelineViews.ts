@@ -39,6 +39,8 @@ export type MarketAnalysisChangeView = Readonly<{
 export type MarketAnalysisAttempt = Readonly<{ id: string; status: string; failureCode: string | null; queuedAt: string; evidenceCount: number }>
 
 export type MarketAnalysisTimelineEntry = Readonly<{
+  /** 日报行才有：点它打开的是那一期日报，不是分析详情。 */
+  briefingRef?: Readonly<{ editionDate: string; periodId: string }>
   id: string
   eventGroupId: string
   analysisRunId: string | null

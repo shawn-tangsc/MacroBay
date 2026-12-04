@@ -50,7 +50,12 @@ import { useBriefingPushToPhone } from './useBriefingPushToPhone'
  * The daily brief as its own reading page, not a modal: the dashboard entry navigates here and the
  * page keeps the history rail and report in one full-width surface.
  */
-export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigureSources, onConfigureWebSearch, onOpenModelSettings, onOpenSettings, client = dailyBriefingClient }: Readonly<{
+export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigureSources, onConfigureWebSearch, onOpenModelSettings, onOpenSettings, initialEdition, client = dailyBriefingClient }: Readonly<{
+  /**
+   * 从别的面**点某一期**进来时指定那一期（时间轴上「🐷 亥猪 · 日报」那一行就是这么进来的）。
+   * 拿不到那一期时不崩、也不编一期：退回默认（今天那一期）并留一句诊断。
+   */
+  initialEdition?: Readonly<{ editionDate: string; periodId: string }>
   locale: 'zh-CN' | 'en-US'
   text: DailyBriefingText
   eventTitles?: Record<string, string>
@@ -113,11 +118,11 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
   const [view, setView] = useState<ViewState>({ status: 'loading' })
   // The rail keeps its place when the pane empties: where the reader was is about the reader, not
   // about whether this issue still has content.
-  const [pinnedDate, setPinnedDate] = useState<string | undefined>(undefined)
+  const [pinnedDate, setPinnedDate] = useState<string | undefined>(initialEdition?.editionDate)
   const [reloadKey, setReloadKey] = useState(0)
   // Which edition is on screen: language is part of its identity now, chosen by the row badges.
   const [pickedLocale, setPickedLocale] = useState<'zh-CN' | 'en-US' | undefined>(undefined)
-  const [pickedPeriodId, setPickedPeriodId] = useState<string | undefined>(undefined)
+  const [pickedPeriodId, setPickedPeriodId] = useState<string | undefined>(initialEdition?.periodId)
   const pickedPeriodIdRef = useRef(pickedPeriodId); pickedPeriodIdRef.current = pickedPeriodId
   // 删除一个入口、一套行为：工具栏第五颗与行右键都走这里；"删哪一版"和"是否正在删"各只有一个答案。
   const { deleteOutcome, deleting, deleteEdition, takeSkipGenerate, retryDelete } = useBriefingEditionDelete({
@@ -143,6 +148,17 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
   effectiveLocaleRef.current = effectiveLocale
   // 「屏幕上这一版是谁」的唯一闸门，以及由它派生的删除目标、重跑那一款、事件名表：整块在
   // `briefingScreenEdition` 里（2026-11-16 搬出，判据与注释一并搬走）。
+  useEffect(() => {
+    if (initialEdition === undefined || editionsLoading) return
+    const found = editions.some(edition => edition.date === initialEdition.editionDate
+      && (edition.periodId ?? 'default') === initialEdition.periodId)
+    if (!found) {
+      console.warn(JSON.stringify({
+        marker: 'MI_DAILY_BRIEFING_PINNED_EDITION_MISSING',
+        editionDate: initialEdition.editionDate, periodId: initialEdition.periodId
+      }))
+    }
+  }, [initialEdition, editions, editionsLoading])
   const { readyDocument, selected, screenDocument, deleteTarget, onScreenPeriodId, onScreenSession, regenerateDay, screenRerun, editionEventTitles } = briefingScreenEdition({
     view, editions, todayDate, pinnedDate, pickedPeriodId, effectiveLocale, locale, text, timeZone, pageEventTitles: eventTitles
   })

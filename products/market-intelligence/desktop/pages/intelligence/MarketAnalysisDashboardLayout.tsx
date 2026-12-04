@@ -104,10 +104,10 @@ export type MarketAnalysisDashboardInjection = Readonly<{
  * define keys such as `empty`, `loading` and `title`, and merging them would let
  * one surface silently display the other surface's text.
  */
-export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenAnalysisSettings, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void; onOpenAnalysisSettings?: () => void
+export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSettings, onOpenDailyBriefing, onOpenAnalysisSettings, onOpenCalendar = () => undefined, calendarEventTitles, readCalendarMonth, renderEventDetailDrawer, readCalendarReaction }: { children: ReactNode; text: typeof productText['zh-CN' | 'en-US']['pages']['intelligence']['portal']; locale?: MarketAnalysisReadableLocale; onOpenCalendar?: (month: string, eventKey?: string) => void; onOpenAnalysisSettings?: () => void
   /** 舆情那颗设置入口：打开配置抽屉、落在「采集与数据」的**舆情组**（未传时舆情仍用本地弹框）。 */
   onOpenSettings?: (focus: Readonly<{ business: 'sentiment' }>) => void
-  /**
+  onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void  /**
    * The calendar's own title vocabulary, read from the product registry by the page entry.
    *
    * It is handed down rather than copied because the calendar already owns one list of event names,
@@ -332,6 +332,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    * 宽档把三颗动作画在块自己头上——那里没有抽屉标题行可挂；窄档的动作在抽屉标题行里。
    */
   const embeddedTimelineNode = <AnalysisDrawerTimeline
+    onOpenDailyBriefing={onOpenDailyBriefing}
     onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
     onOpenFailures={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}

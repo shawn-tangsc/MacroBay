@@ -136,6 +136,8 @@ function IntelligencePageBody(): React.ReactElement {
    * 多智能体的入口怎么给，再决定是恢复一个入口还是把这一屏下线。别当成无主代码清掉。
    */
   const [activeView, setActiveView] = useState<'portal' | 'dashboard' | 'briefing'>('dashboard')
+  /** 时间轴那一行点进来时要打开的那一期（不指定＝今天那一期）。 */
+  const [briefingInitialEdition, setBriefingInitialEdition] = useState<Readonly<{ editionDate: string; periodId: string }> | undefined>(undefined)
   const sampleAvailable = sample.state.scenarioCount > 0
     && sample.state.unavailableReason !== 'no-scenario'
   const openCryptoPrimary = (): void => {
@@ -214,6 +216,7 @@ function IntelligencePageBody(): React.ReactElement {
       {activeView === 'briefing' ? (
         <ErrorBoundary scope="intelligence-briefing">
         <DailyBriefingPage
+          {...(briefingInitialEdition === undefined ? {} : { initialEdition: briefingInitialEdition })}
           locale={language}
           text={text.dashboard.dailyBriefing}
           eventTitles={text.analysisWorkspace.readableNames.eventName}
@@ -226,6 +229,7 @@ function IntelligencePageBody(): React.ReactElement {
       ) : activeView === 'dashboard' ? (
         <ErrorBoundary scope="intelligence-dashboard">
         <MarketAnalysisDashboardLayout
+          onOpenDailyBriefing={edition => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           key={sample.sessionKey}
           onOpenAnalysisSettings={() => openConfigDrawer({ menu: 'analysis' })}
           onOpenSettings={(focus) => openConfigDrawer(sourcesDataRequestFor(focus))}
@@ -257,7 +261,7 @@ function IntelligencePageBody(): React.ReactElement {
           key={sample.sessionKey}
           locale={language}
           briefingEnabled={!sample.state.active}
-          onOpenBriefing={() => setActiveView('briefing')}
+          onOpenBriefing={(edition) => { setBriefingInitialEdition(edition); setActiveView('briefing') }}
           client={macroEconomicCalendarClient}
           sentimentOptionsClient={intelligenceSentimentOptionsCardClient}
           fundingRateClient={intelligenceFundingRateHistoryClient}
