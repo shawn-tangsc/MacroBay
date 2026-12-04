@@ -74,6 +74,8 @@ export type BriefingPushText = Readonly<{
   posterTooLarge: string
   posterTooLargeWhy: string
 
+  /** 这一版刚才已经发到这个通道：完成态，不是失败（用户 2026-12-04）。 */
+  alreadySent: string
   failedTitle: string
   failed: Readonly<Record<BriefingPushFailureKey, string>>
   disabled: Readonly<Record<BriefingPushDisabledKey, string>>
@@ -91,6 +93,8 @@ export type BriefingPushFailureKey =
   | 'edition-mismatch'
   | 'surface-invalid'
   | 'poster-refused'
+  | 'poster-invalid'
+  | 'channel-rejected'
   | 'poster-render-failed'
 
 export type BriefingPushDisabledKey = 'generating' | 'no-edition' | 'missing-locale' | 'capability'
@@ -133,6 +137,7 @@ const zh: BriefingPushText = {
   posterRenderFailedWhy: '图没有生成成功，这次一个字节都没发。可以重试。',
   posterTooLarge: '没发出去：这一版的海报 {size}，上限 {limit}',
   posterTooLargeWhy: '一条消息只带一张图，单张上限 {limit}。可以只发文字。',
+  alreadySent: '这一版刚才已经发到这个通道',
   failedTitle: '没发布出去',
   failed: {
     // 读者能做的动作写进句子：去频道页启用一条，而不是一句「未配置」。
@@ -150,6 +155,9 @@ const zh: BriefingPushText = {
     'edition-mismatch': '这一版还没进通知，先重新生成再看',
     'surface-invalid': '这次推送没能启动，重开这个页面再试',
     'poster-refused': '这次带海报的发布被整条拒了，可以只发文字',
+    // 真码分出来的两类，各自的下一步不同（用户 2026-12-04）：
+    'poster-invalid': '这张海报或导读不合规，换成只发文字',
+    'channel-rejected': '通道没有收下这一条，重试或换一个通道',
     'poster-render-failed': '这次的海报没渲染出来，没有发出去；可以重试'
   },
   disabled: {
@@ -200,6 +208,7 @@ const en: BriefingPushText = {
   posterRenderFailedWhy: 'The image was never produced, so nothing was sent. You can retry.',
   posterTooLarge: 'Not published: this poster is {size}, over the limit of {limit}',
   posterTooLargeWhy: 'One message carries one image, up to {limit}. Send text only instead.',
+  alreadySent: 'This edition has already gone to that channel',
   failedTitle: 'Not published',
   failed: {
     'channel-not-configured': 'No channel is available yet; enable one in Channels',
@@ -213,6 +222,8 @@ const en: BriefingPushText = {
     'edition-mismatch': 'This edition is not in the notifications yet; generate it again first',
     'surface-invalid': 'This send could not start; reopen this page and try again',
     'poster-refused': 'The publish with a poster was refused as a whole; try sending text only',
+    'poster-invalid': 'This poster or its caption is not accepted; send text only instead',
+    'channel-rejected': 'The channel did not take it; retry or pick another channel',
     'poster-render-failed': 'The poster could not be rendered, so nothing was sent; you can retry'
   },
   disabled: {

@@ -77,8 +77,9 @@ describe('the push client', () => {
       // 主进程先写后推之后，剩下的「记录不在」其实是「这一版还没生成」：读者要做的事一样，同一句。
       ['edition-missing', 'record-missing'],
       ['runtime-unavailable', 'capability-missing'],
-      // 带图发布整条被拒（来源对不上等）：不降级，读者自己选只发文字。
-      ['poster-refused', 'poster-refused'],
+      // 带图发布整条被拒时按**平台真码**再分一层：图/导读不合规 → 换文字；
+      // 通道拒收或没配好 → 重试/看通道。只报回一个产品词就分不出下一步（用户 2026-12-04）。
+      ['poster-refused', 'channel-rejected'],
       // 认不出的拒绝码：不冒充任何具体原因，落「回执不认识」。
       ['some-new-platform-code', 'receipt-unknown']
     ] as const) {

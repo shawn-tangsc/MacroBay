@@ -193,7 +193,8 @@ describe('poster route: chosen only when a poster was staged for this edition', 
     expect(calls[0]).toMatchObject({ edition: input })
     const caption = (calls[0] as { caption: string }).caption
     expect(caption.endsWith('\n\n今天的主导事件是…')).toBe(true)
-    expect(caption.startsWith('🐷 亥猪 · 每日简报')).toBe(true)
+    // 用户 2026-12-04 16:45：`🐷 亥猪 每日简报`（空格分隔、名字是「每日简报」）。
+    expect(caption.startsWith('🐷 亥猪 每日简报')).toBe(true)
     expect(runtime.pushes()).toBe(0)
     expect(outcome.kind).toBe('accepted')
     // 记录仍是那一条（额度按记录算）。
@@ -215,12 +216,20 @@ describe('poster route: chosen only when a poster was staged for this edition', 
     expect(outcome.kind).toBe('accepted')
   })
 
+  it('同一版第二次点：平台没有要补的通道 → 「已发过」，不是失败（用户 2026-12-04 08:45 连点三次）', async () => {
+    const runtime = runtimeWithPush()
+    configurePosterPublish(async () => ({ kind: 'published', delivery: { state: 'sent-accepted', at: NOW }, channels: [] }))
+    const outcome = await publishBriefingToPhone({ readEdition, submit: runtime.submit, redeliver: runtime.redeliver, now: () => NOW }, { ...input, withPoster: true })
+    expect(outcome).toMatchObject({ kind: 'accepted', alreadySent: true })
+  })
+
   it('refuses the whole publish instead of quietly sending text-only when the poster was refused', async () => {
     const runtime = runtimeWithPush()
     configurePosterPublish(async () => ({ kind: 'refused', code: 'delivery-caption-too-long' }))
     const outcome = await publishBriefingToPhone({ readEdition, submit: runtime.submit, redeliver: runtime.redeliver, now: () => NOW }, { ...input, withPoster: true })
     // 整条不发：既不发图，也不偷偷降级成纯文字（那是读者自己选的另一个动作）。
-    expect(outcome).toEqual({ kind: 'rejected', reason: 'poster-refused' })
+    // 原因码必须带出来：界面靠它分句（图/导读不合规 → 劝降级；通道拒收 → 劝重试）。
+    expect(outcome).toEqual({ kind: 'rejected', reason: 'poster-refused', failureCode: 'delivery-caption-too-long' })
     expect(runtime.pushes()).toBe(0)
     expect(runtime.records()).toHaveLength(1)
   })

@@ -24,11 +24,18 @@ import { briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
  */
 
 export type BriefingPublishOutcome =
-  | Readonly<{ kind: 'accepted'; recordId: string; delivery: NotificationDeliveryState }>
+  | Readonly<{ kind: 'accepted'; recordId: string; delivery: NotificationDeliveryState; alreadySent?: boolean }>
   | Readonly<{
     kind: 'rejected'
-    /** `poster-refused` = 这次带了海报、但整条不发（导读超长 / 来源不符 / 图太大）。产品词，不是平台码。 */
+    /**
+     * `poster-refused` = 这次带了海报、但整条不发。**它只是类别**，具体原因在 `failureCode`：
+     * 不带真码，界面只能印「被整条拒了」，读者和排查都读不出为什么（用户 2026-12-04）。
+     */
     reason: 'edition-missing' | 'runtime-unavailable' | 'poster-refused' | RedeliverReasonCode
+    /** 平台给的真码（`delivery-image-unavailable` / `channel-rejected` / …），原样带出。 */
+    failureCode?: string
+    /** 码之外的细节（如 `poster-outbox-unavailable`），原样带出。 */
+    failureDetail?: string
   }>
 
 export type BriefingPublishDeps = Readonly<{
@@ -130,9 +137,17 @@ export async function publishBriefingToPhone(
       // 意图：这次带了海报就按通道能力发图；没带就是「只发文字」（每条通道都发导读）。
       mode: input.withPoster === true ? 'image' : 'text'
     })
-    if (sent.kind === 'published') return { kind: 'accepted', recordId: receipt.recordId, delivery: sent.delivery }
+    if (sent.kind === 'published') {
+      // 一条通道都没发，是因为**这一版刚才已经发过了**（平台按已送达通道跳过重发）：完成态，不是失败。
+      // 以前它被写成「整条被拒」——读者连点三次看到三根红条，而手机上早就有那张图（2026-12-04）。
+      const alreadySent = sent.channels.length === 0
+      return { kind: 'accepted', recordId: receipt.recordId, delivery: sent.delivery, ...(alreadySent ? { alreadySent: true } : {}) }
+    }
     // 整条不发：不偷偷降级成纯文字（图生成/来源/导读长度与「通道没能力」是两件事）。
-    return { kind: 'rejected', reason: 'poster-refused' }
+    // 但**原因必须带出来**：码进回执给界面分句，也写一条 appLog（这一支以前一句都不记）。
+    const failureCode = sent.code ?? 'channel-rejected'
+    deps.log?.('warn', 'MI_DAILY_BRIEF_PUSH_REFUSED', { editionId, code: failureCode, ...(sent.detail === undefined ? {} : { detail: sent.detail }) })
+    return { kind: 'rejected', reason: 'poster-refused', failureCode, ...(sent.detail === undefined ? {} : { failureDetail: sent.detail }) }
   }
   return deps.redeliver({ recordId: receipt.recordId, editionId, locale: input.locale })
 }
