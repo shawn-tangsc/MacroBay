@@ -10,6 +10,8 @@ import { ensureCalendarStandardTables, recordCalendarUnmapped } from '../intelli
 import { promoteSourceIdentities } from '../intelligence/macro-calendar/marketCalendarSourcePromotion'
 import { recomputeUnmappedReasons } from '../intelligence/macro-calendar/marketCalendarUnmappedReasonBackfill'
 import type { JobRuntime } from '@platform/jobs'
+import { deferUntilAfterFirstFrame, startupDeferralPolicy } from '@platform/desktop/window/startupDeferral'
+import { waitForStartupFirstFrame } from './startupFirstFrameGate'
 
 import type { MacroCalendarProviderProfileStore } from '../intelligence/macro-calendar/macroCalendarProviderProfileStore'
 import { scheduleLandedReleaseAlignment, syncOfficialStandardRowsAtStartup } from './calendarStandardRows'
@@ -124,23 +126,55 @@ export function startCalendarStandardRows(input: Readonly<{
   jobRuntime: Pick<JobRuntime, 'registerHandler' | 'enqueueDefinition'>
   /** 一次性同步运行前重查开关：读者关掉了这条源就不花这次请求。 */
   profiles: Pick<MacroCalendarProviderProfileStore, 'list'>
+  /**
+   * 启动期「补种 + 值修订盘点」（后端自己的能力）：挪到首帧之后连同迁移一起跑。
+   * 值修订表 `count(*)` 在真库 174 万行上实测 9.6 秒（2026-12-04）。
+   */
+  reportStartupInventory?: () => void
+  /** 用例注入假首帧；生产默认等真实首帧（20 秒上界）。 */
+  waitForFirstFrame?: () => Promise<'reached' | 'timeout'>
 }>): () => Promise<void> {
-  syncOfficialStandardRowsAtStartup({
-    database: input.database,
-    listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
-    after: input.after,
-    readLatest: (metricKey, periodKey) =>
-      input.readFredObservationForPeriod(metricKey, periodKey, input.fredObservations()),
-    ...(input.log === undefined ? {} : { log: input.log }),
-    ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
-  })
-  // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
-  // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
-  void scheduleLandedReleaseAlignment({
-    database: input.database,
-    after: input.after,
-    readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
-    providerId: landedReleaseSyncJobPolicy.providerId
+  /**
+   * 启动迁移（写标准行 + 对账 + 回放 + 规范化 + 盘点 + 历史补值调度）。
+   *
+   * **顺序契约不变**：整段原样一起搬，内部那几条先后（历史回放早于启动规范化）没有动；
+   * 只是把「什么时候开始」从「启动链上」改成「首帧之后 2 秒」。一条都不少跑。
+   */
+  const runStartupMigrations = (): void => {
+    const startedAt = Date.now()
+    syncOfficialStandardRowsAtStartup({
+      database: input.database,
+      listEffectiveMonthAsOf: input.listEffectiveMonthAsOf,
+      after: input.after,
+      readLatest: (metricKey, periodKey) =>
+        input.readFredObservationForPeriod(metricKey, periodKey, input.fredObservations()),
+      ...(input.log === undefined ? {} : { log: input.log }),
+      ...(input.writeLayer === undefined ? {} : { writeLayer: input.writeLayer })
+    })
+    input.log?.('info', 'macro-calendar.startup-migrations-ran', { durationMs: Date.now() - startedAt })
+    input.reportStartupInventory?.()
+    // 启动**不**扫全表回刷（架构师 2026-11-25）；但对「最近一次落地那一族」对齐一次——
+    // 上一场发布留下的修订不然要等到下一场（Chief 2026-11-25 批准，边界见那个函数）。
+    void scheduleLandedReleaseAlignment({
+      database: input.database,
+      after: input.after,
+      readSeries: (metricKey) => readFredSeriesByPeriod(metricKey, input.fredObservations()),
+      providerId: landedReleaseSyncJobPolicy.providerId
+    })
+  }
+  deferUntilAfterFirstFrame({
+    waitForFirstFrame: input.waitForFirstFrame ?? waitForStartupFirstFrame,
+    task: runStartupMigrations,
+    onOutcome: (outcome, waitedMs) => {
+      input.log?.('info', 'macro-calendar.startup-migrations-deferred', {
+        outcome, waitedMs, delayMs: startupDeferralPolicy.delayMs
+      })
+    },
+    onError: (error) => {
+      input.log?.('warn', 'macro-calendar.startup-migrations-failed', {
+        message: error instanceof Error ? error.message : String(error)
+      })
+    }
   })
   const landedSync = createLandedReleaseSyncJob({
     jobRuntime: input.jobRuntime,

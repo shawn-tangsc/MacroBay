@@ -392,7 +392,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     readFredObservationForPeriod,
     fredObservations: () => fredObservations,
     ...(deps.log === undefined ? {} : { log: deps.log }),
-    writeLayer: macroCalendarBackend.writeLayer
+    writeLayer: macroCalendarBackend.writeLayer, reportStartupInventory: macroCalendarBackend.reportStartupWriteRecords
   })
   // Narwhal 日历：装配零件只差三行（构造 / initialize / dispose），细节全在工厂里。
   let narwhalCalendarAssembly: ReturnType<typeof createNarwhalCalendarAssembly> | undefined
