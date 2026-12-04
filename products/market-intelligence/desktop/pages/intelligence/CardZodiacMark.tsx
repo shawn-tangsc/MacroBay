@@ -4,19 +4,20 @@ import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisPosterBadgeFor, analysisPosterBadgeKeyFor } from './analysisPosterBadges'
 
 /**
- * 看板卡标题前的生肖徽记：**emoji＋干支名**（用户 2026-12-04：「这里几个标题前，也给我加上生肖和头像」）。
+ * 看板卡标题前的生肖徽记：**22px 圆框 + emoji + 干支名**（用户 2026-12-04「这里几个标题前，
+ * 也给我加上生肖和头像」；形态由界面设计 2026-12-04 签字，与时间轴同一套几何）。
  *
- * 三条约束，缺一条就红：
+ * 五条约束，缺一条就红：
  *
- * 1. **值只从唯一表取**：emoji 走 `analysisPosterBadgeFor`（与时间轴同一枚键），干支名走
- *    `triggerOrigin.zodiac.<key>`（与时间轴 `analysisPosterBadgeNameOf` 同一份文案表）。
- *    这里零 emoji、零干支字面量——写死一个，某天就会「时间轴是子鼠、卡片是牛」。
- * 2. **只在标题文字前插入，不改布局**：一个 `inline-flex` 组（`flex: none`、`nowrap`），
- *    与标题同一行；宽了先截标题（既有规则），ⓘ 与右侧动作的位置不动。
- * 3. **左缘对齐**：干支名占固定宽度位（`min-width` + 左对齐），四张卡的卡名第一个字因此对齐；
- *    长度参差只在很短的中文/很长的英文之间出现，固定位把它们拉平。
- *
- * 窄档降级（`max-width`）只收掉干支名、留 emoji：卡名与 ⓘ 任何时候都不许被挤掉。
+ * 1. **值只从唯一表取**：emoji 与色 token 走 `analysisPosterBadgeFor`（与时间轴同一枚键），
+ *    干支名走 `triggerOrigin.zodiac.<key>`（与 `analysisPosterBadgeNameOf` 同一份文案）。零字面量。
+ * 2. **颜色靠注入**：根节点写 `--mi-badge-color`，与 `AnalysisEntryBadge` 一字不差——
+ *    不注入就退回 `var(--border)`，十二枚色等于没用。
+ * 3. **不改布局**：`inline-flex` + `flex: none`，与标题同一行；不加新行、不动 ⓘ 与右角动作。
+ * 4. **左缘对齐靠框**：框固定 `--mi-badge-box`（22px）。**不给干支名设固定宽度**——
+ *    中文干支都是两字天然齐，设了固定位英文（Rat / Tiger / Dragon）反而空出一截。
+ * 5. **窄档不写降级**：承载「卡宽」的容器今天不存在（唯有看板级容器，拿它顶替就是一条
+ *    从未匹配过任何节点的死规则）；四档实测全部放得下。将来真出现更窄的卡档再加 `@container`。
  */
 export function CardZodiacMark({ moduleId, category }: Readonly<{
   /** 模块 id（与徽记表同一闭集）。与 `category` 二选一，模块优先。 */
@@ -34,9 +35,15 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
     ...(category === undefined ? {} : { category })
   })
   const zodiac = resolve(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${key}`)
-  // 来源未知不配生肖（用户 2026-12-03）：没有 emoji 也没有干支名时整枚不出现，不留空位。
+  // 来源未知不配生肖（用户 2026-12-03）：没有 emoji 也没有干支名时整枚不出现，不留空框占位。
   if (badge.emoji === '' || zodiac === '') return null
-  return <span className="mi-card-zodiac" data-zodiac={key} aria-hidden="true">
+  return <span
+    className="mi-card-zodiac"
+    data-zodiac={key}
+    aria-hidden="true"
+    // 与 `AnalysisEntryBadge` 同一写法：色值不在组件里，只注入 token 名。
+    style={{ '--mi-badge-color': `var(${badge.colorToken})` } as React.CSSProperties}
+  >
     <span className="mi-card-zodiac__glyph">{badge.emoji}</span>
     <span className="mi-card-zodiac__name">{zodiac}</span>
     <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>

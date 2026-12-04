@@ -20,7 +20,7 @@ export function CrossAssetStatusHeading({ text, resolveProductText, action }: Re
   /** 有源没配好 →「启用数据」；配好了但读不到 →「再试一次」；都读到 → 不给。 */
   action?: Readonly<{ label: string; run: () => void }>
 }>): React.ReactElement {
-  return <div className="mi-cross-asset__quote-heading"><h3><CardZodiacMark moduleId="market-state" />{text.statusTitle}</h3>
+  return <div className="mi-cross-asset__quote-heading"><h3 data-card-title-with-zodiac><CardZodiacMark moduleId="market-state" /><span className="mi-card-zodiac__card-name">{text.statusTitle}</span></h3>
     {/* 这段是代理说明，一段话而不是一句：走浮层（多行走浮层），点一下钉住。
         原来它挂在 `Tooltip` 上、`onSelect` 是空的——一段远长于提示上限的话配一颗点了没反应的 ⓘ，
         两处都不对（界面设计 2026-11-07：补充说明要么有真动作，要么不该长成按钮）。

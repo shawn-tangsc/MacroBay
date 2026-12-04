@@ -1,50 +1,62 @@
 /*
- * 卡标题前的生肖徽记（用户 2026-12-04：「这里几个标题前，也给我加上生肖和头像」）。
+ * 卡标题前的生肖徽记（用户 2026-12-04；形态由界面设计 2026-12-04 签字）。
  *
- * 只在标题文字前插一个 inline 组：**不加新行、不改外层结构、不动 ⓘ 与右侧动作**。
- * 间距用主档 4px/6px，字号继承标题（不新增档位）；颜色只用既有 token。
+ * 与时间轴同一套几何：22px 圆框、15px emoji、描边取该档徽记色的 55% 混边框。
+ * **一个值都不新造**：尺寸走 `--mi-badge-box` / `--mi-badge-glyph`，字形档走 `--font-meta`，
+ * 颜色走 `--mi-badge-color`（组件注入）与 `--muted` / `--border`。
  */
 .mi-card-zodiac {
-  /* 与标题同一行；`flex: none` 让它不被标题截断吃掉，`nowrap` 保证 emoji 与干支名不拆开。 */
+  /* 与标题同一行，且永不收缩：需要让位的是卡名，不是徽记。 */
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   flex: none;
-  gap: 4px;
-  white-space: nowrap;
-  /* 徽记与标题文字之间留 6px：贴着写会读成「子鼠市场状态」一个词。 */
-  margin-inline-end: 6px;
+  /*
+   * 这里**不写 gap**：`triggerOrigin.separator` 的值本身是 `' · '`（前后带空格），
+   * 再加 gap 就成了三个空格。emoji 与干支之间的 4px 由框自己的 margin-right 给。
+   */
 }
 
 .mi-card-zodiac__glyph {
-  /* 系统 emoji（不手绘、不换字形），尺寸随标题字号，不单独设档。 */
+  /* 徽记框：与时间轴同一段几何，固定 22px 也是「各卡标题左缘对齐」的唯一依据。 */
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--mi-badge-box, 22px);
+  height: var(--mi-badge-box, 22px);
+  margin-right: 4px;
+  border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
+  border-radius: 50%;
+  font-size: var(--mi-badge-glyph, 15px);
   line-height: 1;
 }
 
 /*
- * 干支名占**固定宽度位**：这是「各卡标题第一个字对齐」的唯一实现。
- * 中文都是两字、英文长度不同（Rat/Tiger/Goat/Dog），不固定就会参差。
+ * 干支名与分隔符比卡名小一档、降为 --muted：读者要能分出它是身份标记，不是卡名的一部分。
+ * **不染色**——徽记色是按非文字 3:1 校验的，拿来给 11px 文字上色会掉出 4.5:1。
  */
-.mi-card-zodiac__name {
-  display: inline-block;
-  min-width: 3em;
-  text-align: start;
-}
-
+.mi-card-zodiac__name,
 .mi-card-zodiac__separator {
+  font-size: var(--font-meta);
   color: var(--muted);
+  white-space: nowrap;
 }
 
 /*
- * 窄档只收掉干支名与分隔符、留 emoji：卡名与 ⓘ 任何时候都不许被徽记挤掉。
- * 判据 400px 是保守默认（窄档卡名多为四到六个字），待界面设计按真机宽度确认。
+ * 卡名让位：宽了先截它，ⓘ 与右角动作不缩（界面设计 2026-12-04 签：与 `.mk-minical__h h3` 同一条规矩）。
+ *
+ * 标题元素在这一处变成一行 flex：徽记不可缩、卡名是可缩的那一侧。这只是同一行内的排布，
+ * 不加新行、不改卡片间距，也不动标题之外的 ⓘ 与右角动作。
  */
-@media (max-width: 400px) {
-  .mi-card-zodiac__name,
-  .mi-card-zodiac__separator {
-    display: none;
-  }
+[data-card-title-with-zodiac] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
 
-  .mi-card-zodiac {
-    margin-inline-end: 4px;
-  }
+.mi-card-zodiac__card-name {
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

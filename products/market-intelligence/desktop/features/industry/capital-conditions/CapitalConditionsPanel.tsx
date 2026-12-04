@@ -243,7 +243,7 @@ export function CapitalConditionsPanel({ state, text, onRefresh, refreshing = fa
     <div className="mi-capital-conditions__content-row">
       <div className="mi-capital-conditions__summary">
         <div className="mi-capital-conditions__header-band">
-          <h2><CardZodiacMark moduleId="capital" />{text.title}</h2>
+          <h2 data-card-title-with-zodiac><CardZodiacMark moduleId="capital" /><span className="mi-card-zodiac__card-name">{text.title}</span></h2>
           {/* The module rule's chip sits beside the title, at most one per card. It is drawn only
               when the rule had something to say; a quiet card renders no element at all.
               ETF 那一格没启用时牌子也不画：它是那一格的读数产物，格子关着还报规则就是在说旧话。 */}

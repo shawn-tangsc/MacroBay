@@ -68,6 +68,26 @@ describe('CardZodiacMark', () => {
     expect(container.querySelector('.mi-card-zodiac__name')!.textContent).toBe('亥猪')
   })
 
+  it('injects the badge colour token, exactly like the timeline badge does', () => {
+    const container = render(<CardZodiacMark moduleId="market-state" />)
+    const mark = container.querySelector('.mi-card-zodiac') as HTMLElement
+    // 不注入就退回 `var(--border)`，十二枚色等于没用。
+    expect(mark.style.getPropertyValue('--mi-badge-color')).toBe('var(--mi-badge-market-state)')
+  })
+
+  it('never spells an emoji or a stem name itself: both come from the one table', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const source = readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/CardZodiacMark.tsx'), 'utf8')
+    // 任何一枚生肖 emoji 或任一干支字面量出现在组件里都算第二份真源。
+    for (const emoji of ['🐭', '🐯', '🐐', '🐶', '🐉', '🐵', '🐷', '🐰', '🐍', '🐴', '🐔']) {
+      expect(source, emoji).not.toContain(emoji)
+    }
+    for (const stem of ['子鼠', '寅虎', '未羊', '戌狗', '辰龙', '申猴', '亥猪', '卯兔', '巳蛇']) {
+      expect(source, stem).not.toContain(stem)
+    }
+  })
+
   it('draws nothing for an unknown source: no badge, not an empty one', () => {
     const container = render(<CardZodiacMark category="unknown" />)
     // 未知来源不配生肖（用户 2026-12-03）：不许留一个空头像位充数。
@@ -88,6 +108,18 @@ describe('the four board cards mount the same mark', () => {
     ['capital-conditions/CapitalConditionsPanel.tsx', 'capital'],
     ['positioning/PositioningPanel.tsx', 'open-interest']
   ] as const
+
+  it('gives the fund card the goat and the positioning card the dog, never the rabbit or the snake', () => {
+    // 这两行是最容易写错的地方：卡片是「档」，模块是「源」；按卡取主档，不按数据里碰到的模块。
+    const capital = render(<CardZodiacMark moduleId="capital" />)
+    expect(capital.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐐')
+    expect(capital.querySelector('.mi-card-zodiac__glyph')!.textContent).not.toBe('🐰')
+    act(() => root!.unmount()); root = null; document.body.replaceChildren()
+
+    const positioning = render(<CardZodiacMark moduleId="open-interest" />)
+    expect(positioning.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐶')
+    expect(positioning.querySelector('.mi-card-zodiac__glyph')!.textContent).not.toBe('🐍')
+  })
 
   it('mounts the shared mark in every card, with its own module key', async () => {
     const { readFileSync } = await import('node:fs')
@@ -116,23 +148,74 @@ describe('the mark keeps the title row and the left edge', () => {
     return readFileSync(resolve(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/cardZodiacMark.css'), 'utf8')
   }
 
-  it('stays inline with the title and never wraps away from it', () => {
+  it('is an inline, non-shrinking row that never wraps away from the title', () => {
     const source = css()
     expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*display:\s*inline-flex/)
-    expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*white-space:\s*nowrap/)
     expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*flex:\s*none/)
+    expect(source).toMatch(/\.mi-card-zodiac\s*\{[^}]*align-items:\s*center/)
   })
 
-  it('gives the stem name a fixed width slot, which is what aligns the four titles', () => {
-    expect(css()).toMatch(/\.mi-card-zodiac__name\s*\{[^}]*min-width:/)
-  })
-
-  it('drops only the stem name on narrow widths, never the card name', () => {
+  it('uses the signed 22px badge box and 15px glyph tokens, not a new size', () => {
     const source = css()
-    const narrow = source.slice(source.indexOf('@media'))
-    expect(narrow).toContain('.mi-card-zodiac__name')
-    expect(narrow).toContain('.mi-card-zodiac__separator')
-    // 窄档不许出现隐藏标题/卡名的规则（那等于把卡名挤掉）。
-    expect(narrow).not.toMatch(/h[1-6]|__title|__heading/)
+    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*width:\s*var\(--mi-badge-box,\s*22px\)/)
+    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*height:\s*var\(--mi-badge-box,\s*22px\)/)
+    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*font-size:\s*var\(--mi-badge-glyph,\s*15px\)/)
+    expect(source).toMatch(/\.mi-card-zodiac__glyph\s*\{[^}]*border-radius:\s*50%/)
+  })
+
+  it('keeps the stem name one size down and muted, and never colours it', () => {
+    const source = css()
+    const block = source.slice(source.indexOf('.mi-card-zodiac__name'))
+    expect(block).toContain('font-size: var(--font-meta)')
+    expect(block).toContain('color: var(--muted)')
+    // 徽记色是按非文字 3:1 校验的，给 11px 文字上色会掉出 4.5:1。
+    expect(block.slice(0, block.indexOf('}'))).not.toContain('--mi-badge-color')
+  })
+
+  it('aligns the left edge with the box, not a fixed width on the stem name', () => {
+    const source = css()
+    const nameBlock = source.slice(source.indexOf('.mi-card-zodiac__name'), source.indexOf('}', source.indexOf('.mi-card-zodiac__name')))
+    expect(nameBlock).not.toContain('min-width')
+  })
+
+  it('writes no viewport-width fallback: a card is not the viewport', () => {
+    // 承载「卡宽」的容器今天不存在；拿视口宽度降级就是一条从未匹配过任何节点的死规则。
+    expect(css()).not.toContain('@media')
+  })
+
+  it('lets the card name yield with an ellipsis while the badge keeps its box', () => {
+    const source = css()
+    const name = source.slice(source.indexOf('.mi-card-zodiac__card-name'))
+    expect(name).toContain('min-width: 0')
+    expect(name).toContain('text-overflow: ellipsis')
+    expect(name).toContain('overflow: hidden')
+    expect(name).toContain('flex: 0 1 auto')
+  })
+})
+
+/**
+ * 240 宽（看板最窄的卡档）下渲染徽记：结构上卡名与 ⓘ 都必须还在，且徽记自身不换行。
+ *
+ * happy-dom 没有布局引擎，量不出像素——这条钉的是「结构不塌」：徽记是一个不可缩的组、
+ * 卡名是可省略的一侧；真实挤压要真机看（已报给界面设计）。
+ */
+describe('at the narrowest card width nothing disappears from the DOM', () => {
+  it('keeps the badge, the card name and a sibling ⓘ when the box is 240 wide', () => {
+    const container = document.createElement('div')
+    container.style.width = '240px'
+    document.body.append(container)
+    root = createRoot(container)
+    act(() => root!.render(
+      <ShellLanguageProvider language="zh-CN">
+        <h2 data-card-title-with-zodiac>
+          <CardZodiacMark moduleId="open-interest" />
+          <span className="mi-card-zodiac__card-name">永续持仓与资金费率</span>
+          <button type="button" aria-label="说明">i</button>
+        </h2>
+      </ShellLanguageProvider>
+    ))
+    expect(container.querySelector('.mi-card-zodiac')).not.toBeNull()
+    expect(container.querySelector('.mi-card-zodiac__card-name')!.textContent).toBe('永续持仓与资金费率')
+    expect(container.querySelector('button[aria-label="说明"]')).not.toBeNull()
   })
 })
