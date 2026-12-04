@@ -97,6 +97,56 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
   })
 })
 
+describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
+  it('两个并发 start 只 spawn 一次（dev StrictMode 双挂载就是这个形状）', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    // 关键：**不 await 第一个**就发第二个——这正是真机里的形状（两次 attach 前后脚到）。
+    const first = process.start()
+    const second = process.start()
+    expect(spawn).toHaveBeenCalledTimes(1)
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5050/?token=t\\n'))
+    await expect(first).resolves.toMatchObject({ status: 'ready' })
+    await expect(second).resolves.toMatchObject({ status: 'ready' })
+    expect(spawn).toHaveBeenCalledTimes(1)
+  })
+
+  it('第一次失败后可以重试：第二次要真的再 spawn', async () => {
+    const child = fakeChild()
+    const spawn = vi.fn(() => child)
+    let attempt = 0
+    const { process } = make({
+      root: tempRoot(),
+      spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
+      resolveCredential: async () => {
+        attempt += 1
+        return attempt === 1 ? null : { DEEPSEEK_API_KEY: 'sk' }
+      }
+    })
+    await expect(process.start()).resolves.toEqual({ status: 'failed', reason: 'model-credential-missing' })
+    expect(spawn).not.toHaveBeenCalled()
+
+    const retry = process.start()
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5051/?token=t\\n'))
+    await expect(retry).resolves.toMatchObject({ status: 'ready' })
+  })
+
+  it('在途时 restart 不会另起一份（等它落定再重启）', async () => {
+    const first = fakeChild(7001)
+    const spawn = vi.fn(() => first)
+    const { process } = make({ root: tempRoot(), spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'] })
+    const started = process.start()
+    const restarted = process.restart()
+    expect(spawn).toHaveBeenCalledTimes(1)
+    first.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5052/?token=t\\n'))
+    await started
+    await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(2))
+    expect(restarted).toBeInstanceOf(Promise)
+  })
+})
+
 describe('旁路进程：起之前先扫孤儿', () => {
   it('start 之前调用一次 sweepOrphans（观潮被强退时子进程会留下来）', async () => {
     const root = tempRoot()

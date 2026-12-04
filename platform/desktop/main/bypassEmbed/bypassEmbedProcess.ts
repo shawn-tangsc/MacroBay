@@ -79,7 +79,16 @@ export function createBypassEmbedProcess(input: {
 
   let state: BypassEmbedState = { status: 'idle' }
   let child: ChildProcess | null = null
-  let pending: Promise<BypassEmbedState> | null = null
+  /**
+   * **单飞**：一次启动只允许一条在途 promise。
+   *
+   * 2026-12-04 真机事故：一次打开出现**两个** DSH 子进程（ppid 都是观潮主进程、同秒启动，
+   * 而 process.json 只记了其中一个）。根因不是「旧进程没杀干净」，是这里原来按 `state` 判在途：
+   * `state` 要等凭据/代理那几个 `await` 之后才变 `starting`，于是同一时刻两个调用都看到 `idle`、
+   * 各起一份。dev 下 React StrictMode 把挂载跑两遍，正好发出两次 attach —— 两份就都起来了。
+   * 现在按 promise 本身判：并发的第二个调用直接复用第一个。
+   */
+  let inFlight: Promise<BypassEmbedState> | null = null
   let stdoutTail = ''
 
   const setState = (next: BypassEmbedState): BypassEmbedState => {
@@ -283,22 +292,40 @@ export function createBypassEmbedProcess(input: {
     })
   }
 
+  const beginStart = (): Promise<BypassEmbedState> => {
+    if (inFlight !== null) return inFlight
+    // 结构性保险：任何路径都不允许「旧的还活着又起一个新的」——那正是真机上
+    // 「一个打开两个进程、process.json 只记得住后一个」的形状。
+    if (child !== null) killChild()
+    inFlight = startOnce().finally(() => {
+      // 失败也要清掉：否则一次失败就把重试路径永久堵死。
+      inFlight = null
+    })
+    return inFlight
+  }
+
+  const restartOnce = (): Promise<BypassEmbedState> => {
+    killChild()
+    removeRecordQuietly()
+    state = { status: 'idle' }
+    return beginStart()
+  }
+
   return {
     state: () => state,
     start: () => {
       if (state.status === 'ready') return Promise.resolve(state)
-      if (state.status === 'starting') return pending ?? Promise.resolve(state)
-      pending = startOnce().finally(() => {
-        pending = null
-      })
-      return pending
+      return beginStart()
     },
     restart: () => {
-      killChild()
-      removeRecordQuietly()
-      state = { status: 'idle' }
-      pending = null
-      return Promise.resolve(startOnce())
+      // 有启动在途就等它落定再重启：两路同时动子进程会又造出「一个打开两个进程」。
+      if (inFlight !== null) {
+        return inFlight.then(
+          () => restartOnce(),
+          () => restartOnce()
+        )
+      }
+      return restartOnce()
     },
     stop: async () => {
       const current = child

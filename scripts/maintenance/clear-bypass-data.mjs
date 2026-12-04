@@ -60,7 +60,11 @@ if (!existsSync(root)) {
 const holders = processesUsingRoot(root)
 if (holders.length > 0) {
   step('拒绝执行：这些进程正在用这个目录')
-  for (const holder of holders) step(`  pid=${holder.pid} ${holder.command.slice(0, 120)}`)
+  // `ps -Ao pid=,command=` 的命令列本身就以 pid 开头，直接拼 `${pid}` 会打两遍（真机看到过）。
+  for (const holder of holders) {
+    const command = holder.command.replace(new RegExp(`^\\s*${holder.pid}\\s+`), '')
+    step(`  pid=${holder.pid} ${command.slice(0, 120)}`)
+  }
   step('先完全退出观潮（或至少关掉「AI（直连）」那一页）再重跑本脚本。')
   process.exit(1)
 }
