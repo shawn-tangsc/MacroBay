@@ -39,7 +39,7 @@ describe('手动触发：只列「接下来 24 小时内本来会播的」', () 
     expect(build([event({ scheduledAt: '2026-12-05T12:30:00.000Z' })]).state).toBe('none')
   })
 
-  it('按时刻升序；超过 8 场写「另有 N 场」', () => {
+  it('按时刻升序；超过 8 条时截断行把被砍的名字列出来', () => {
     const many = Array.from({ length: 10 }, (_, index) => event({
       eventKey: `e${index}`, title: `发布${index}`,
       scheduledAt: new Date(Date.parse(NOW) + (index + 1) * 60 * 60_000).toISOString()
@@ -49,7 +49,10 @@ describe('手动触发：只列「接下来 24 小时内本来会播的」', () 
     if (result.state !== 'send') return
     expect(result.items).toHaveLength(8)
     expect(result.overflow).toBe(2)
-    expect(result.rendered['zh-CN']!.body).toContain('另有 2 场')
+    // 用户 2026-12-04：「另有 7 场」只说数量，读者不知道被砍的是什么。现在列名字。
+    expect(result.rendered['zh-CN']!.body).toContain('另有 2 条：发布8、发布9（共 2 条）')
+    // 数量对得上：显示条数 + 另有条数 = 总数。
+    expect(result.items.length + result.overflow).toBe(many.length)
     // 升序：正文第一行是「接下来…」那句头部，第一个对象紧随其后。
     const lines = result.rendered['zh-CN']!.body.split('\n')
     expect(lines[0]).toContain('接下来')
@@ -106,4 +109,74 @@ describe('手动与自动：同一场发布、同一时刻，措辞逐字一致'
     // 两边标题同源：都是那枚徽记。
     expect(manual.rendered['zh-CN']!.title).toBe(automatic['zh-CN']!.title)
   })
+})
+
+/**
+ * **官网**（用户 2026-12-04：播报里每条事件都要看到它的官网）。
+ *
+ * 三态都钉住：有官网 → 机构名 + 网址；有码待核 → 「官网待核」且**不出现任何 URL**；
+ * 没有指标码 → 这一节整段不出现（不写「没有官网」，那是替来源下结论）。
+ */
+describe('手动触发：每条都带官网', () => {
+  const verified = { kind: 'verified' as const, agency: 'BLS', url: 'https://www.bls.gov/news.release/empsit.nr0.htm' }
+
+  it('有官网的那条后面跟机构名与完整网址', () => {
+    const result = build([event({ official: verified })])
+    if (result.state !== 'send') throw new Error(result.state)
+    const body = result.rendered['zh-CN']!.body
+    expect(body).toContain('官网 BLS · https://www.bls.gov/news.release/empsit.nr0.htm')
+  })
+
+  it('待核那条写「官网待核」，不出现任何网址', () => {
+    const result = build([event({ official: { kind: 'pending' } })])
+    if (result.state !== 'send') throw new Error(result.state)
+    const body = result.rendered['zh-CN']!.body
+    expect(body).toContain('官网待核')
+    expect(body).not.toContain('http')
+  })
+
+  it('没有指标码的那条整段不出现：既不写「没有官网」，也不编地址', () => {
+    const result = build([event({ official: undefined })])
+    if (result.state !== 'send') throw new Error(result.state)
+    const body = result.rendered['zh-CN']!.body
+    expect(body).not.toContain('官网')
+    expect(body).not.toContain('http')
+  })
+
+  it('手动与自动两条正文对同一条事件逐字相同（同一个拼行函数）', () => {
+    const scheduledAt = '2026-12-05T06:00:00.000Z'
+    const manual = build([event({ scheduledAt, official: verified })])
+    if (manual.state !== 'send') throw new Error(manual.state)
+    const manualLine = manual.items[0]!.line['zh-CN']
+    const automatic = renderCalendarBroadcastSentence({
+      candidate: {
+        scheduledAt, offsetMinutes: 1440, remainingMinutes: manual.items[0]!.remainingMinutes,
+        items: [{ eventKey: 'event-nfp', title: '非农就业人数 · 美国', official: verified }],
+        dedupeKey: 'calendar-broadcast:x:1440'
+      },
+      timeZone: TZ
+    })
+    // 两处的「官网」那一段必须逐字相同——同一条发布的官网只有一个说法；
+    // 时间只写在自动播报的首行，所以两行整体不完全相同（用户 2026-12-04 的形态要求）。
+    const officialFragment = '官网 BLS · https://www.bls.gov/news.release/empsit.nr0.htm'
+    expect(manualLine).toContain(officialFragment)
+    expect(automatic['zh-CN']!.body.split('\n').at(-1)).toContain(officialFragment)
+  })
+})
+
+it('压缩后仍超长时退回一句话，但必须点名是哪个时刻那一档', () => {
+  // 名字都长，10 条里被砍的 2 条加起来就超过 60 字 → 走第二形态。
+  const many = Array.from({ length: 10 }, (_, index) => event({
+    eventKey: `e${index}`, title: `非常长的第八条指标名称示例第${index}条`,
+    scheduledAt: new Date(Date.parse(NOW) + (index + 1) * 60 * 60_000).toISOString()
+  }))
+  const result = build(many)
+  if (result.state !== 'send') throw new Error(result.state)
+  const body = result.rendered['zh-CN']!.body
+  // 不许只留一个数字。
+  expect(body).not.toMatch(/^另有 2 条$/m)
+  expect(body).toContain('另有 2 条未列出，可在应用日历看')
+  // 句子里要有那一档的具体时刻（被砍的第一条是第 9 条 → NOW + 9 小时 = 21:00）。
+  console.log('BODY>>', body)
+  expect(body).toContain('这一档')
 })

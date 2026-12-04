@@ -67,11 +67,21 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
     formatCalendarReminderInstant(candidate.scheduledAt, language, input.timeZone)
   const left = (language: 'zh-CN' | 'en-US') =>
     formatCalendarBroadcastRemaining(candidate.remainingMinutes, language)
+  /**
+   * 正文逐行：首行是「什么时候发 · 还有多久」，之后**每条一行**，每行都走
+   * `renderCalendarBroadcastEventLine`——与手动播报同一个拼行函数（用户 2026-12-04）。
+   */
   const body = (language: 'zh-CN' | 'en-US'): string => [
     language === 'zh-CN'
       ? `${timeOf(language)} 发布 · ${left(language)}`
       : `Releases ${timeOf(language)} · ${left(language)}`,
-    ...candidate.items.map((item) => item.title)
+    ...candidate.items.map((item) => renderCalendarBroadcastEventLine({
+      scheduledAt: candidate.scheduledAt,
+      title: item.title,
+      ...(item.official === undefined ? {} : { official: item.official }),
+      language,
+      timeZone: input.timeZone
+    }))
   ].join('\n')
 
   return {
@@ -79,6 +89,46 @@ export function renderCalendarBroadcastSentence(input: Readonly<{
     'zh-CN': { title: calendarBroadcastNotifTitle('zh-CN'), body: body('zh-CN'), reason: '你打开了日历事件的发布前播报。' },
     'en-US': { title: calendarBroadcastNotifTitle('en-US'), body: body('en-US'), reason: 'You turned on the pre-release broadcast for calendar events.' }
   }
+}
+
+/**
+ * **一条事件的播报正文行**（用户 2026-12-04：每条都要看得到官网）。
+ *
+ * 手动播报与自动播报**共用这一个函数**——两处各拼一遍，迟早出现「手动带官网、自动不带」
+ * 或两处措辞不同，而读者看到的却是同一批发布。
+ *
+ * 顺序：时刻 · 名字（含国家） · 还有多久 · 官网。官网那一段三态：
+ * 有官网 → `官网 DOL · https://…`（IM 端能识别成链接）；有码待核 → `官网待核`；
+ * 没有指标码 → **这一段整段不出现**（不写「没有官网」，那是替来源下结论）。
+ */
+export function renderCalendarBroadcastEventLine(input: Readonly<{
+  scheduledAt: string
+  title: string
+  /** 给了就写「还有多久」；自动播报的时间只写在首行，所以那里不传。 */
+  remainingMinutes?: number
+  official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
+  language: 'zh-CN' | 'en-US'
+  timeZone: string
+}>): string {
+  const { language } = input
+  const parts = [
+    formatCalendarReminderInstant(input.scheduledAt, language, input.timeZone),
+    input.title,
+    ...(input.remainingMinutes === undefined ? [] : [formatCalendarBroadcastRemaining(input.remainingMinutes, language)])
+  ]
+  const page = calendarBroadcastOfficialText(input.official, language)
+  if (page !== undefined) parts.push(page)
+  return parts.join(' · ')
+}
+
+/** 官网那一段的三种写法；没有官网来源时**不返回任何东西**（调用方不画这一段）。 */
+export function calendarBroadcastOfficialText(
+  official: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }> | undefined,
+  language: 'zh-CN' | 'en-US'
+): string | undefined {
+  if (official === undefined) return undefined
+  if (official.kind === 'pending') return language === 'zh-CN' ? '官网待核' : 'Official page pending review'
+  return language === 'zh-CN' ? `官网 ${official.agency} · ${official.url}` : `Official page ${official.agency} · ${official.url}`
 }
 
 /** 「还有 23 小时 56 分钟」/「还有 9 分钟」：只写实际剩余，不写档位。 */

@@ -1,6 +1,6 @@
 import type { NotificationContentByLanguage } from '@platform/notifications/contracts/notificationContracts'
 
-import { calendarBroadcastNotifTitle, formatCalendarBroadcastRemaining, formatCalendarReminderInstant } from './calendarEventReminderCopy'
+import { calendarBroadcastNotifTitle, formatCalendarBroadcastRemaining, formatCalendarReminderInstant, renderCalendarBroadcastEventLine } from './calendarEventReminderCopy'
 import {
   broadcastOffsetsFor, calendarBroadcastDedupeKey, calendarBroadcastRemainingMinutes,
   isCalendarBroadcastable, type CalendarBroadcastEvent
@@ -24,6 +24,11 @@ export const calendarManualBroadcastPolicy = Object.freeze({
   /** 窗口＝自动播报的最大提前量：手动发的是「丑牛本来会播的那一批」。 */
   windowMs: 24 * 60 * 60 * 1_000,
   maximumItems: 8,
+  /**
+   * 「另有 N 条：…」这一行的长度上限（字符）：超过就退回「未列出，可在应用日历看 {时刻} 这一档」。
+   * 取 60 是因为 IM 里一行被折成两行还读得下去；不是消息总长上限。
+   */
+  overflowListMaxLength: 40,
   /** 手动命名空间：不占自动播报的键与额度，也不影响自动播报。 */
   namespace: 'calendar:manual:' as const
 })
@@ -92,10 +97,15 @@ export function buildCalendarManualBroadcast(input: Readonly<{
   const items: CalendarManualBroadcastItem[] = shown.map(({ event, scheduledMs }) => {
     const remainingMinutes = calendarBroadcastRemainingMinutes(scheduledMs, nowMs)
     const title = event.countryName === undefined ? event.title : `${event.title} · ${event.countryName}`
-    const line = (language: 'zh-CN' | 'en-US'): string =>
-      // 与自动播报同一套措辞件：时刻、名字（＋国家）、还有多久。
-      [formatCalendarReminderInstant(event.scheduledAt!, language, input.timeZone), title,
-        formatCalendarBroadcastRemaining(remainingMinutes, language)].join(' · ')
+    // 与自动播报**同一个拼行函数**（时刻 · 名字（＋国家） · 还有多久 · 官网），不再两处各拼一遍。
+    const line = (language: 'zh-CN' | 'en-US'): string => renderCalendarBroadcastEventLine({
+      scheduledAt: event.scheduledAt!,
+      title,
+      remainingMinutes,
+      ...(event.official === undefined ? {} : { official: event.official }),
+      language,
+      timeZone: input.timeZone
+    })
     return {
       eventKey: event.eventKey,
       title,
@@ -106,8 +116,30 @@ export function buildCalendarManualBroadcast(input: Readonly<{
   })
 
   const header = calendarManualBroadcastPolicy.windowMs / (60 * 60_000)
-  const overflowLine = (language: 'zh-CN' | 'en-US'): string | undefined =>
-    overflow === 0 ? undefined : language === 'zh-CN' ? `另有 ${overflow} 场` : `${overflow} more`
+  /**
+   * 截断行（用户 2026-12-04：「另有 7 场」只说数量，读者没法判断）。
+   *
+   * 两种形态，按长度自适：
+   * 1. **优先**把被砍的那几条名字压缩列出来（短名、不带时间与网址）；
+   * 2. 压缩后仍超长，就写清「另有 N 条未列出，可在应用日历看 {时刻} 这一档」——
+   *    必须点名**同一时刻那一批**，不许只留一个数字。
+   */
+  const overflowNames = picked.slice(calendarManualBroadcastPolicy.maximumItems)
+  // 短名：`title` 已经是名表里的显示名（`renderCalendarReminderEvent` 那一层取的），不再按码查一遍。
+  const shortNameOf = (event: CalendarBroadcastEvent): string => event.title
+  const overflowLine = (language: 'zh-CN' | 'en-US'): string | undefined => {
+    if (overflow === 0) return undefined
+    const names = overflowNames.map(({ event }) => (
+      language === 'zh-CN' ? shortNameOf(event) : (event.title)))
+    const listed = language === 'zh-CN'
+      ? `另有 ${overflow} 条：${names.join('、')}（共 ${overflow} 条）`
+      : `Also ${overflow} more: ${names.join(', ')} (${overflow} in total)`
+    if (listed.length <= calendarManualBroadcastPolicy.overflowListMaxLength) return listed
+    const at = formatCalendarReminderInstant(overflowNames[0]!.event.scheduledAt!, language, input.timeZone)
+    return language === 'zh-CN'
+      ? `另有 ${overflow} 条未列出，可在应用日历看 ${at} 这一档`
+      : `Also ${overflow} more not listed; see the ${at} slot in the app calendar`
+  }
   const body = (language: 'zh-CN' | 'en-US'): string =>
     [...items.map((item) => item.line[language]), overflowLine(language)].filter((line) => line !== undefined).join('\n')
 

@@ -54,6 +54,14 @@ export type CalendarBroadcastEvent = Readonly<{
    * 待核 / 无指标码一律不带：宁可没有链接，也不拿机构主页顶。
    */
   officialUrl?: string
+  /**
+   * 官网的**三态**（用户 2026-12-04：播报里每条都要看得到官网）。
+   *
+   * 与 `officialUrl` 并存而不是替代：`officialUrl` 是「恰好一场且可点」那个动作要的，
+   * 这里要的是**逐条**表达——有官网（机构名 + 网址）、有码待核（写「官网待核」）、
+   * 没有指标码（这一节整段不出现）。三态来自 `officialSourceStateFor`，不另建映射。
+   */
+  official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
   instantKind: 'start' | 'settle'
 }>
 
@@ -61,6 +69,8 @@ export type CalendarBroadcastItem = Readonly<{
   eventKey: string
   /** `名字 · 国家`（没有国家就只有名字）——与自动/手动共用同一个拼法。 */
   title: string
+  /** 官网三态：自动播报每一行也要带它（与手动播报共用同一个拼行函数）。 */
+  official?: Readonly<{ kind: 'verified'; agency: string; url: string }> | Readonly<{ kind: 'pending' }>
 }>
 
 export type CalendarBroadcastCandidate = Readonly<{
@@ -167,7 +177,8 @@ export function selectCalendarReleaseBroadcasts(input: Readonly<{
       seen.add(event.eventKey)
       items.push({
         eventKey: event.eventKey,
-        title: event.countryName === undefined ? event.title : `${event.title} · ${event.countryName}`
+        title: event.countryName === undefined ? event.title : `${event.title} · ${event.countryName}`,
+        ...(event.official === undefined ? {} : { official: event.official })
       })
     }
     for (const offsetMinutes of offsets as readonly (typeof CALENDAR_BROADCAST_OFFSET_MINUTES[number])[]) {

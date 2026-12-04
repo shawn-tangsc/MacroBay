@@ -165,6 +165,10 @@ export function registerCalendarEventReminder(input: Readonly<{
         ...(event.importance === undefined ? {} : { importance: event.importance }),
         ...(tier === 1 || tier === 2 ? { tier } : {}),
         ...(official.kind === 'verified' ? { officialUrl: official.url } : {}),
+        // 逐条的三态（播报里每条都要有官网，见 `CalendarBroadcastEvent.official`）。
+        ...(official.kind === 'verified' ? { official: { kind: 'verified' as const, agency: official.agency, url: official.url } }
+          : official.kind === 'pending' ? { official: { kind: 'pending' as const } }
+            : {}),
         // 「发布」还是「结算」由事件族判（判据在 `calendarEventImportance`，不在这里再写一张表）。
         instantKind: eventInstantKindOf(event.eventNameKey ?? '')
       })
