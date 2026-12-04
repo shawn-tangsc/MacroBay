@@ -19,14 +19,15 @@ const moment = { date: '2026-12-03', time: '08:30', locale: 'zh-CN' as const }
 const badge = analysisConclusionPushBadges.dailyBriefing
 
 describe('日报已生成：标题带徽记', () => {
-  it('中文：emoji 最前，干支名，` · ` 连接，后面才是既有标题句', () => {
+  it('中文：emoji 最前、干支名、空格分隔、名字是「每日简报」', () => {
     const entry = readyCopy({ ...moment, locale: 'zh-CN' })['zh-CN']!
-    expect(entry.title).toBe(`${badge.emoji} ${badge.zodiac['zh-CN']} · 日报已完成`)
+    // 用户 2026-12-04 16:45：`🐷 亥猪 每日简报`——名字是本期名字、分隔是空格、不再写「日报已完成」。
+    expect(entry.title).toBe(`${badge.emoji} ${badge.zodiac['zh-CN']} 每日简报`)
   })
 
   it('英文：只写动物名，不带干支音译', () => {
     const entry = readyCopy({ ...moment, locale: 'en-US' })['en-US']!
-    expect(entry.title).toBe(`${badge.emoji} ${badge.zodiac['en-US']} · Daily brief is ready`)
+    expect(entry.title).toBe(`${badge.emoji} ${badge.zodiac['en-US']} Daily brief`)
     // 英文标题里出现「Hai」这类地支音译即错。
     expect(entry.title).not.toMatch(/Hai|Zhu|HaiZhu/i)
   })

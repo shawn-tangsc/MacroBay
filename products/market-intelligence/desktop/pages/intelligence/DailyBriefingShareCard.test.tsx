@@ -325,21 +325,19 @@ describe('the macro section draws events, and says why it is empty without imply
   })
 })
 
-describe('海报抬头带生肖徽记（用户 2026-12-04：手机收到的是图，图头不能只写「每日简报」）', () => {
-  it('抬头是「徽记 · 本期标题」，值来自那张唯一表', async () => {
-    // 这个文件的主渲染是英文版面：徽记与动物名都取英文那一份。
-    const card = await render(briefing())
-    const title = card.querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+describe('海报抬头写它自己的名字，不带来源徽记（用户 2026-12-04 16:45）', () => {
+  it('中英两版的抬头都等于本期标题，既没有 emoji 也没有干支', async () => {
     const badge = analysisPosterNonModuleBadges.dailyBriefing.emoji
-    const zodiac = productText['en-US'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.dailyBriefing
-    expect(title).toBe(`${badge} ${zodiac} · ${text.title}`)
-    // 中文版同样带上（干支名取自中文那份文案表）。
     const zhText = productText['zh-CN'].pages.intelligence.portal.dashboard.dailyBriefing
-    const zhCard = await renderWith(briefing(), zhText, 'zh-CN')
-    const zhTitle = zhCard.querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
     const zhZodiac = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.dailyBriefing
-    expect(zhTitle).toBe(`${badge} ${zhZodiac} · ${zhText.title}`)
-    expect(zhTitle).not.toMatch(/Hai|Zhu/i)
+    const zhTitle = (await renderWith(briefing(), zhText, 'zh-CN')).querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    expect(zhTitle).toBe(zhText.title)
+    expect(zhTitle).not.toContain(badge)
+    expect(zhTitle).not.toContain(zhZodiac)
+
+    const enTitle = (await render(briefing())).querySelector('.mi-brief-poster__head h1')?.textContent ?? ''
+    expect(enTitle).toBe(text.title)
+    expect(enTitle).not.toContain(badge)
   })
 })
 

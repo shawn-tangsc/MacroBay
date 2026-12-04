@@ -66,32 +66,26 @@ export function monthDay(date: string): string {
  * 三个出口各拼一套，读者把图发出去和把文字发出去就会看到两种说法。
  */
 /**
- * 「日报已生成」那条的标题：徽记（emoji ＋ 干支名/动物名）在最前，` · ` 之后才是既有标题句。
+ * 「发到手机上的文字」那一行的**唯一构造器**：徽记 + 干支/动物名 + 空格 + 本期名字。
  *
- * 形状跟既有推送标题一致（emoji 最前、` · ` 连接、中文用干支名、英文只写动物名），
- * **值只有一处**：`analysisConclusionPushBadges.dailyBriefing`。这里不写 emoji、不写干支——
- * 另写一份就是两处真源，改一处另一处必错（用户 2026-12-03 定的口径）。
- * 失败类与时区无效那两类**不加**徽记：它们不是「日报已生成」。
- */
-/**
- * 徽记标题行：徽记（emoji ＋ 干支/动物名）、分隔符、本期标题，三段拼成一行。
+ * 用户 2026-12-04 16:45 定的形状，三条都别改：
+ * - 名字是**本期名字**（文案表 `title`：「每日简报」／「Daily brief」），不是「日报已完成」也不是「日报」；
+ * - 三段之间**用空格**，不用 ` · `；
+ * - 英文只写动物名，不带地支音译。
  *
- * 手动「发布频道」那条只带图 + 导读，手机上从头到尾看不到「哪一类」（用户 2026-12-04）——
- * 所以 caption 的开头要这一行。值与推送标题同源：只读 `analysisConclusionPushBadges.dailyBriefing`
- * 与文案表里的本期标题，不在这边写 emoji / 干支。
+ * **自动推送的标题与手动「发布频道」的 caption 首行都调这一个函数**——两处各拼一次，就等着有一天
+ * 它们写成两句不同的话（今天已经出现过一次：自动是「日报已完成」、手动是「每日简报」）。
+ * 值只取 `analysisConclusionPushBadges.dailyBriefing`；这里不写 emoji、不写干支。
+ * 失败类与时区无效那两类不调它：它们不是「日报已生成」。
  */
 export function briefingBadgeTitleLine(language: DailyBriefingLocale): string {
   const badge = analysisConclusionPushBadges.dailyBriefing
-  const separator = analysisConclusionPushPolicy.renderedCopy[language].separator
-  return `${badge.emoji} ${badge.zodiac[language]}${separator}${dailyBriefingText[language].title}`
+  return `${badge.emoji} ${badge.zodiac[language]} ${dailyBriefingText[language].title}`
 }
 
+/** 推送标题就是那一行：与手动 caption 首行逐字相同，不另拼。 */
 function readyTitle(language: DailyBriefingLocale): string {
-  const badge = analysisConclusionPushBadges.dailyBriefing
-  // 连接符也取那一份（` · `）：徽记标题的形状只有一处定义，别在日报这边再写一个空格。
-  const separator = analysisConclusionPushPolicy.renderedCopy[language].separator
-  const base = sentence(language, notificationEventTitleKey(IDS.briefingReady))
-  return `${badge.emoji} ${badge.zodiac[language]}${separator}${base}`
+  return briefingBadgeTitleLine(language)
 }
 
 export function readyCopy(input: EditionMoment & Readonly<{ lede?: string; session?: DailyBriefingDocument['session'] }>): NotificationContentByLanguage {
