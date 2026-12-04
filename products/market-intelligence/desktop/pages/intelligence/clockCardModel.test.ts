@@ -496,3 +496,36 @@ describe('structure name cards stay out of the centre', () => {
     expect(model.structure.marks[0]?.name).toBe('四巫日')
   })
 })
+
+/**
+ * 结构日名字卡与**四类名字卡**不许重叠（用户 2026-12-04：六张卡挤在一起、文字互相压）。
+ *
+ * 摆放时四类卡先占位（`placed` 以它们为初始集合），结构日只能推空位，推不开就不画名字——
+ * 这条用例把「不许重叠」钉成断言，而不是靠读代码相信。
+ */
+describe('structure names never overlap the four category names', () => {
+  const realMetrics: readonly ClockScheduleMetric[] = [
+    { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', nextRelease: { date: '2026-11-25', expected: '3.12%' } },
+    { metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls', nextRelease: { date: '2026-12-04', expected: '+88K' } },
+    { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', nextRelease: { date: '2026-12-09', expected: '89.3%' } },
+    { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', nextRelease: { date: '2026-12-10', expected: '3.7%' } }
+  ]
+
+  it('keeps every structure name box clear of the category name boxes', () => {
+    const model = build({ today: '2026-11-24', metrics: realMetrics, structure: [
+      { day: '2026-12-18', name: '四巫日', daysUntil: 24 },
+      { day: '2026-12-25', name: '指数季度调整', daysUntil: 31 },
+      { day: '2026-11-27', name: '黑色星期五', daysUntil: 3 }
+    ] })
+    const categories = model.arrows.flatMap((arrow) => arrow.name === undefined ? [] : [arrow.name])
+    expect(categories.length).toBeGreaterThan(2)
+    const boxes = model.structure.marks.flatMap((mark) => mark.nameBox === undefined ? [] : [mark.nameBox])
+    for (const box of boxes) {
+      for (const other of categories) {
+        const apartX = Math.abs(box.x - other.x) >= (box.width + other.width) / 2
+        const apartY = Math.abs(box.y - other.y) >= clockArrowGeometry.nameHeight
+        expect(apartX || apartY, '结构日名字卡压到了四类名字卡').toBe(true)
+      }
+    }
+  })
+})
