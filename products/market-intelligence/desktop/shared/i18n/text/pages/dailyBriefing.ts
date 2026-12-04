@@ -3,7 +3,9 @@ import { releaseTimeWords } from '../releaseTimeWords'
 
 export const dailyBriefingText = {
   'zh-CN': {
-    entry: '今日简报', title: '每日简报', help: { generation: '生成说明', progress: '进度说明' }, close: '关闭', backToDashboard: '返回看板', generateNow: '立即生成', generating: '正在生成今天的日报…', generatingShort: '正在生成', regenerateInPanel: '在下方面板里重新生成', headerGenerate: '生成或重新生成今天的日报', headerGenerateTarget: '生成或重新生成本期日报（{date}）',
+    entry: '今日简报', title: '每日简报',
+    /** 海报抬头（用户 2026-12-04 20:08）：带上来源名，中文按原样不带两侧空格。页面标题与通知标题都不用这一句。 */
+    posterTitle: '观潮·每日简报', help: { generation: '生成说明', progress: '进度说明' }, close: '关闭', backToDashboard: '返回看板', generateNow: '立即生成', generating: '正在生成今天的日报…', generatingShort: '正在生成', regenerateInPanel: '在下方面板里重新生成', headerGenerate: '生成或重新生成今天的日报', headerGenerateTarget: '生成或重新生成本期日报（{date}）',
     // 期模型之后，顶部这一颗是"现在就按某一期跑一次"，不再兼着"重新生成整天那一条"。
     manualGenerate: '手动生成', manualGenerateTarget: '手动生成本期日报（{date}）', exportImage: '导出图片', exportingImage: '正在导出…', exported: '已导出', exportFailed: '导出失败', generateHint: '正在生成，完成后这一页会自己更新，不用刷新。', regenerate: '重新生成', previousUnderRegenerate: '上一版 · 正在重新生成', regenerateToday: '重新生成今天的日报', generateToday: '立即生成今天的日报', regenerating: '正在重新生成…', regenerateFailed: '重新生成失败', staleUnderFailure: '下面是上一次生成的版本。', loading: '正在读取日报…', unavailable: '日报暂不可用', retry: '重试',
     /** 手动发起的那一次，按钮说的是「这一次跑哪一期」；「重新生成」只留给重跑当前版。 */
@@ -509,7 +511,7 @@ export const dailyBriefingText = {
     }
   },
   'en-US': {
-    entry: 'Daily brief', title: 'Daily brief', help: { generation: 'About generation', progress: 'About the steps' }, close: 'Close', backToDashboard: 'Back to dashboard', generateNow: 'Generate now', generating: 'Generating today’s brief…', generatingShort: 'Generating', regenerateInPanel: 'Regenerate in the panel below', headerGenerate: 'Generate or regenerate today’s brief', headerGenerateTarget: 'Generate or regenerate this issue ({date})',
+    entry: 'Daily brief', title: 'Daily brief', posterTitle: 'MacroBay · Daily brief', help: { generation: 'About generation', progress: 'About the steps' }, close: 'Close', backToDashboard: 'Back to dashboard', generateNow: 'Generate now', generating: 'Generating today’s brief…', generatingShort: 'Generating', regenerateInPanel: 'Regenerate in the panel below', headerGenerate: 'Generate or regenerate today’s brief', headerGenerateTarget: 'Generate or regenerate this issue ({date})',
     manualGenerate: 'Manual generate', manualGenerateTarget: 'Generate this issue now ({date})', exportImage: 'Export image', exportingImage: 'Exporting…', exported: 'Exported', exportFailed: 'Export failed', generateHint: 'Generating now — this page updates itself when it finishes; no refresh needed.', regenerate: 'Regenerate', previousUnderRegenerate: 'Previous issue · regenerating', regenerateToday: 'Regenerate today’s brief', generateToday: 'Generate today’s brief now', regenerating: 'Regenerating…', regenerateFailed: 'Regeneration failed', staleUnderFailure: 'Below is the edition from the previous run.', loading: 'Reading today’s brief…', unavailable: 'The brief is unavailable', retry: 'Retry',
     /** A manual run names the issue it is writing; "regenerating" stays for the current one. */
     manualRunning: 'Generating {date} {time} {language}',
