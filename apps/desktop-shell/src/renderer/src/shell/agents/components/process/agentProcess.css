@@ -10,11 +10,15 @@
 
 .agent-process {
   display: grid;
+  /* 宽度显式要满：不靠父级 flex 的 stretch 碰运气——真机上曾出现容器被压成内容宽，
+     第二列（详情）因此是 0 宽，而详情自己 `overflow-y: auto` 会把横向一起裁掉 → 整片空白。 */
+  width: 100%;
   flex: 1 1 auto;
-  grid-template-columns: 264px minmax(0, 1fr);
+  /* 详情列设下限：即使容器比 264 + 间距还窄，详情也不会被压成 0 宽，
+     宁可整块横向溢出、让抽屉正文滚，也不许把内容裁成空白。 */
+  grid-template-columns: 264px minmax(240px, 1fr);
   gap: 16px;
   min-height: 320px;
-  /* 有确定高度时按高度滚；高度拿不到时至少不被内容撑破（min-height 兜底）。 */
   max-height: 100%;
 }
 
@@ -107,6 +111,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* 允许缩到内容宽以下（否则超长工具名会把两栏顶开），但列轨道有 240 下限兜底。 */
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   padding: 0 0 12px;
