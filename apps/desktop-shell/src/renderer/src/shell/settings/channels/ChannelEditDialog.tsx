@@ -7,7 +7,7 @@ import type { PlatformText } from '../../../i18n/platformText'
 
 import { ChannelFields, parseAllowedChatIds, type ChannelFieldValues, type ChannelPolicyPresence } from './ChannelFields'
 import { credentialPayload } from './credentialFieldsModel'
-import type { Agent, Channel } from './channelSettingsPresentation'
+import type { Channel } from './channelSettingsPresentation'
 
 /**
  * 编辑弹层：与新建**同一套字段布局**（需求 v7）。
@@ -17,7 +17,6 @@ import type { Agent, Channel } from './channelSettingsPresentation'
  */
 export function ChannelEditDialog(props: {
   channel: Channel
-  agents: readonly Agent[]
   labels: PlatformText['settings']
   /** 这个频道有没有显式放行名单：决定空列表的文案。 */
   policyPresence: ChannelPolicyPresence
@@ -62,7 +61,7 @@ export function ChannelEditDialog(props: {
             {labels.channelCancel}
           </Button>
           <Button
-            disabled={values.name.trim().length === 0 || values.agentId.length === 0}
+            disabled={values.name.trim().length === 0}
             key="save"
             loading={props.saving}
             onClick={() =>
@@ -109,7 +108,6 @@ export function ChannelEditDialog(props: {
         </p>
       ) : null}
       <ChannelFields
-        agents={props.agents}
         credentialFields={props.credentialFields}
         labels={labels}
         maskedFields={channel.credential.maskedFields}

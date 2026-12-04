@@ -28,11 +28,10 @@ import { CHANNEL_PLATFORM_LOGOS } from './channelPlatformLogos'
 import {
   channelFailureReason,
   mutationFailureSentence,
-  readAgents,
   toCatalog,
   toChannel
 } from './channelSettingsPresentation'
-import type { Agent, Catalog, Channel } from './channelSettingsPresentation'
+import type { Catalog, Channel } from './channelSettingsPresentation'
 
 
 /**
@@ -49,7 +48,6 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
   const labels = platformText[language].settings
   const [catalog, setCatalog] = useState<Catalog[]>([])
   const [channels, setChannels] = useState<Channel[]>([])
-  const [agents, setAgents] = useState<Agent[]>([])
   const [selectedType, setSelectedType] = useState<ChannelPlatformType>('telegram')
   const [initialLoading, setInitialLoading] = useState(true)
   const [readError, setReadError] = useState(false)
@@ -85,17 +83,15 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
 
   const reload = async (): Promise<void> => {
     try {
-      const [nextCatalog, nextChannels, agentState] = await Promise.all([
+      const [nextCatalog, nextChannels] = await Promise.all([
         window.platform.channels.catalog(),
-        window.platform.channels.list(),
-        window.platform.agents.listAgents({})
+        window.platform.channels.list()
       ])
       setCatalog(nextCatalog.map(toCatalog))
       const rows = nextChannels.map(toChannel)
       setChannels(rows)
       // 「有没有绑定会话」是另一个口：列表先上屏，这一位后到，读不到就不给入口。
       void conversationEntry.readFlags(rows)
-      setAgents(readAgents(agentState))
       setReadError(false)
       setStale(false)
     } catch {
@@ -154,7 +150,6 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
 
   const createChannel = async (input: {
     name: string
-    agentId: string
     /** 描述符里的每个字段都必须有值（校验在弹层里按字段做）。 */
     credentials: Record<string, string>
     allowedChatIds: readonly string[]
@@ -166,10 +161,10 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
     try {
       // 返回形状是 `{ ok, code, channel }`——**id 在 `channel.id` 里，不在顶层**。
       // 上一版按 `{ id }` 取，于是「建成了」也被判成「操作失败」，用户再点一次就多一条频道。
+      // 助手不再由界面选择：主进程按清单里的默认 agent 补（唯一来源），这里只发「新建」。
       const created = (await window.platform.channels.create({
         type: selectedType,
         name: input.name,
-        agentId: input.agentId,
         allowedChatIds: input.allowedChatIds,
         actorId: 'settings-user'
       }))
@@ -418,8 +413,7 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
 
       {editor !== null && editor.mode === 'create' ? (
         <ChannelCreateDialog
-          agents={agents}
-          credentialFields={platform?.credentialFields ?? []}
+            credentialFields={platform?.credentialFields ?? []}
           labels={labels}
           onCancel={() => setEditor(null)}
           onCreate={(input) => void createChannel(input)}
@@ -430,8 +424,7 @@ export function ChannelSettingsPage({ language }: { language: 'zh-CN' | 'en-US' 
 
       {editor !== null && editor.mode === 'edit' ? (
         <ChannelEditDialog
-          agents={agents}
-          channel={editor.channel}
+            channel={editor.channel}
           credentialFields={platform?.credentialFields ?? []}
           labels={labels}
           policyPresence={policyPresence}

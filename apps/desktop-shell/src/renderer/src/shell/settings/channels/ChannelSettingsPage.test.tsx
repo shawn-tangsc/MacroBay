@@ -258,8 +258,10 @@ describe('the channel dialog has one authority for permission and working folder
 
     // 字段清单**恰好**是这些：多一项就是又开始收集第二个答案了。
     expect(labelledFields()).toEqual([labels.channelCredential, labels.channelFieldAllowedChats])
-    // 只剩「绑定智能体」一个下拉：工作目录与权限模式原本各是 Select。
-    expect(selects()).toBe(1)
+    // 一个下拉都没有了：助手整块不渲染（用户 2026-12-04 定），工作目录与权限模式原本也各是 Select。
+    expect(selects()).toBe(0)
+    // 连只读的那行也不许有——「助手」不再是每行的事实，而是一个常量。
+    expect(document.body.textContent).not.toContain(labels.channelAgentId)
 
     const save = [...document.body.querySelectorAll('button')].find(
       (node): node is HTMLButtonElement => node.textContent?.trim() === labels.channelUpdate
@@ -296,7 +298,7 @@ describe('the channel dialog has one authority for permission and working folder
     await openCreate(container)
 
     expect(labelledFields()).toEqual([labels.channelCredential, labels.channelFieldAllowedChats])
-    expect(selects()).toBe(1)
+    expect(selects()).toBe(0)
     // 两个入口同一套字段：新建这条路径也不该带上那两样。
     expect(channels.create).not.toHaveBeenCalled()
   })
@@ -817,22 +819,7 @@ describe('saving a credential has to prove itself', () => {
 
     const name = document.body.querySelector('input[aria-label="名称"]') as HTMLInputElement
     await act(async () => typeInto(name, 'Telegram 9'))
-    // 助手是必填：不选它，「创建」按钮一直是禁用的。
-    const select = document.body.querySelector('.ant-select') as HTMLElement
-    const trigger = select.querySelector('.ant-select-selector') ?? select
-    await act(async () => trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
-    await vi.waitFor(() => {
-      const options = [...document.querySelectorAll('.ant-select-item-option')]
-      expect(options.some((option) => option.textContent?.trim() === '助手一')).toBe(true)
-    })
-    const option = [...document.querySelectorAll('.ant-select-item-option')].find(
-      (node) => node.textContent?.trim() === '助手一'
-    ) as HTMLElement
-    await act(async () => {
-      option.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-    })
-    // 选完之后等选择框真的显示这一项，而不是等一个宏任务。
-    await waitForSelection('助手一')
+    // 助手不再需要选（主进程按清单默认补）：填了名字就能创建。
     const token = document.body.querySelector('input[aria-label="Bot Token"]') as HTMLInputElement
     await act(async () => typeInto(token, '123:new-token'))
     await clickByText(labels.channelCreate)
@@ -872,27 +859,12 @@ describe('creating a channel reads the real result', () => {
     field.dispatchEvent(new Event('input', { bubbles: true }))
   }
 
-  /** 走完新建弹层：名称 + 助手 + Token，然后点「创建频道」。 */
+  /** 走完新建弹层：名称 + Token，然后点「创建频道」。助手已不由界面选（主进程按清单默认补）。 */
   async function fillCreateDialog(container: HTMLElement): Promise<void> {
     await openCreate(container)
 
     const name = document.body.querySelector('input[aria-label="名称"]') as HTMLInputElement
     await act(async () => typeInto(name, 'Telegram 9'))
-
-    const select = document.body.querySelector('.ant-select') as HTMLElement
-    const trigger = select.querySelector('.ant-select-selector') ?? select
-    await act(async () => trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
-    await vi.waitFor(() => {
-      const options = [...document.querySelectorAll('.ant-select-item-option')]
-      expect(options.some((option) => option.textContent?.trim() === '助手一')).toBe(true)
-    })
-    const option = [...document.querySelectorAll('.ant-select-item-option')].find(
-      (node) => node.textContent?.trim() === '助手一'
-    ) as HTMLElement
-    await act(async () => {
-      option.dispatchEvent(new MouseEvent('click', { bubbles: true }))
-      await new Promise((resolve) => setTimeout(resolve, 0))
-    })
 
     const token = document.body.querySelector('input[aria-label="Bot Token"]') as HTMLInputElement
     await act(async () => typeInto(token, '123:new-token'))
@@ -906,6 +878,29 @@ describe('creating a channel reads the real result', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  it('creates a channel without asking for an agent: no control, no agentId in the payload', async () => {
+    stubWebCrypto()
+    const channels = installPlatform({
+      list: vi.fn(async () => []),
+      create: vi.fn(async () => ({ ok: true, code: 'configuration-ready', channel: { id: 'channel-9' } })),
+      get: vi.fn(async () => ({
+        ...channel,
+        id: 'channel-9',
+        credential: { status: 'configured', hasCredential: true, maskedFields: { bot_token: '6050…xAA' } }
+      }))
+    })
+    const container = await mount()
+    await fillCreateDialog(container)
+
+    // ① 界面上一个智能体控件都没有：下拉、只读那行都没有。
+    expect(document.body.querySelector('.ant-select')).toBeNull()
+    expect(document.body.textContent).not.toContain(labels.channelAgentId)
+    // ② 载荷里不带 agentId：默认由主进程按清单补，界面不自己挑、也不自己抄一个 id。
+    const payload = channels.create.mock.calls[0]?.[0] as Record<string, unknown> | undefined
+    expect(payload).toBeDefined()
+    expect(Object.keys(payload ?? {}).sort()).toEqual(['actorId', 'allowedChatIds', 'name', 'type'])
   })
 
   it('takes the id from channel.id and keeps going instead of reporting a failure', async () => {
@@ -1359,16 +1354,9 @@ describe('multi-field credentials', () => {
     await act(async () => {})
   }
 
+  /** 助手已不由界面选择（2026-12-04 定），这里保留一个空实现，免得调用点各改一遍。 */
   async function chooseAgent(): Promise<void> {
-    const select = document.body.querySelector('.ant-select') as HTMLElement
-    const trigger = select.querySelector('.ant-select-selector') ?? select
-    await act(async () => trigger.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })))
-    await act(async () => {})
-    const option = [...document.querySelectorAll('.ant-select-item-option')].find(
-      (node) => node.textContent?.trim() === '助手一'
-    )
-    await act(async () => (option as HTMLElement | undefined)?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    await act(async () => {})
+    expect(document.body.querySelector('.ant-select')).toBeNull()
   }
 
   function typeInto(field: HTMLInputElement, value: string): void {
