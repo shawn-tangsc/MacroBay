@@ -1,6 +1,7 @@
 import { WebContentsView } from 'electron'
 import type { BrowserWindow } from 'electron'
 
+import { BYPASS_EMBED_BRAND_CSS } from './bypassEmbedAppearance'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
@@ -115,6 +116,20 @@ export function createBypassEmbedHost(input: {
     }
     view = createView()
     view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    // 品牌覆盖：注入它自己的页面。失效表现＝品牌字样回到 deepseek HARNESS（见 bypassEmbedAppearance 头注）。
+    // 只 insertCSS、不改 DOM：它重渲染也不会把我们的文字卷走。
+    // 同一份 CSS 只保留一张表：SPA 内导航会反复触发，重注前先摘掉上一次的。
+    let brandCssKey: string | null = null
+    const injectBrand = (): void => {
+      const contents = view?.webContents
+      if (contents === undefined) return
+      const previous = brandCssKey
+      brandCssKey = null
+      if (previous !== null) void contents.removeInsertedCSS(previous).catch(() => undefined)
+      void contents.insertCSS(BYPASS_EMBED_BRAND_CSS, { cssOrigin: 'user' }).then((key) => { brandCssKey = key }).catch(() => undefined)
+    }
+    view.webContents.on('did-finish-load', injectBrand)
+    view.webContents.on('did-navigate-in-page', injectBrand)
     input.window.contentView.addChildView(view)
     attached = true
   }

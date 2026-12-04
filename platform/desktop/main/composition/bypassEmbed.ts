@@ -2,7 +2,10 @@ import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
 
+import { nativeTheme } from 'electron'
+
 import { createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
+import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
@@ -36,12 +39,23 @@ export function createBypassEmbedComposition(input: {
   /** 观潮自己的模型设置：旁路的 key 只从这里取（不读别处、不落盘）。 */
   getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
   revealApiKey: (providerId: string) => Promise<string | null>
+  /** 观潮当前的 themeMode：旁路页靠把 `prefers-color-scheme` 对齐它来跟随深浅色。 */
+  getThemeMode: () => Promise<BypassEmbedThemeMode>
+  /** 设置提交后的回调：用户在观潮里切深浅色要**实时**传到旁路那一层。 */
+  onSettingsCommitted: (listener: () => void) => void
 }): BypassEmbedComposition {
   const config = resolveBypassEmbedConfig({
     userDataDir: input.userDataDir,
     isPackaged: input.isPackaged,
     resourcesPath: input.resourcesPath,
     ...(input.env === undefined ? {} : { env: input.env })
+  })
+
+  const themeSync = createBypassEmbedThemeSync({
+    getThemeMode: () => input.getThemeMode(),
+    setThemeSource: (source) => {
+      nativeTheme.themeSource = source
+    }
   })
 
   const credential = createBypassEmbedCredentialSource({
@@ -83,6 +97,11 @@ export function createBypassEmbedComposition(input: {
 
   return {
     register: (ipcMain) => {
+      // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
+      void themeSync.sync()
+      input.onSettingsCommitted(() => {
+        void themeSync.sync()
+      })
       registerBypassEmbedIpc(ipcMain, { getMainWindow: input.getMainWindow, getHost: hostFor })
     },
     dispose: () => {
@@ -109,6 +128,8 @@ type BypassEmbedCompositionDeps = {
   resourcesPath: string
   getProviderState: () => Promise<{ providers: readonly BypassEmbedProviderSummary[] }>
   revealApiKey: (providerId: string) => Promise<string | null>
+  getThemeMode: () => Promise<BypassEmbedThemeMode>
+  onSettingsCommitted: (listener: () => void) => void
 }
 
 let compositionInstance: BypassEmbedComposition | null = null
