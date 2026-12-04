@@ -18,10 +18,10 @@ describe('analysis poster badges', () => {
     expect(Object.keys(analysisPosterModuleBadges).sort()).toEqual([...moduleSignalPolicy.modules].sort())
   })
 
-  it('has the four non-module triggers, so the table is thirteen entries in total', () => {
-    // 四档：盘口／重跑／来源未知／日报（用户 2026-12-03：猪归日报）。
-    expect([...analysisPosterNonModuleKeys].sort()).toEqual(['dailyBriefing', 'readerRerun', 'scheduledOpen', 'unknown'])
-    expect(Object.keys(analysisPosterModuleBadges).length + Object.keys(analysisPosterNonModuleBadges).length).toBe(13)
+  it('has the five non-module triggers, so the table is fourteen entries in total', () => {
+    // 五档：盘口／重跑／来源未知／日报（用户 2026-12-03：猪归日报）／日历播报（用户 2026-12-04：丑牛也要进殿）。
+    expect([...analysisPosterNonModuleKeys].sort()).toEqual(['calendarBroadcast', 'dailyBriefing', 'readerRerun', 'scheduledOpen', 'unknown'])
+    expect(Object.keys(analysisPosterModuleBadges).length + Object.keys(analysisPosterNonModuleBadges).length).toBe(14)
   })
 
   it('splits shapes by how the run was started', () => {

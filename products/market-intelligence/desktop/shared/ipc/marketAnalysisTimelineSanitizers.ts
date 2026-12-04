@@ -21,6 +21,7 @@ import { marketAnalysisPredictionViewFields } from '../../../contracts/marketAna
 import { marketAnalysisTimelineEntryFields } from './marketAnalysisTimelineEntryFields'
 import { marketAnalysisTimelinePageFields } from './marketAnalysisTimelinePageFields'
 import { sanitizeBriefingEntries } from './marketAnalysisBriefingSanitizer'
+import { sanitizeBroadcastEntries } from './marketAnalysisBroadcastSanitizer'
 import { marketAnalysisTimelineLimits, timelineItemsWithinLimit } from '../../../contracts/marketAnalysisTimelineLimits'
 import type {
   MarketAnalysisBriefingEntry,
@@ -53,13 +54,8 @@ const MAX_MODEL_LIST_ITEMS = MARKET_ANALYSIS_CONTRACT_POLICY.maximumCollectionIt
 /** Bound on the change list a run detail may carry, mirroring the frozen record. */
 const MAX_CHANGE_FACTS = 200
 
-export function sanitizeSettings(value: unknown): MarketAnalysisSettingsView | undefined {
-  if (!isExactRecord(value, ['enabled', 'providerId', 'modelId', 'updatedAt'])) return undefined
-  // Empty model halves are a real state (nothing chosen yet), so they are strings, not "text".
-  if (typeof value.enabled !== 'boolean' || typeof value.providerId !== 'string' || typeof value.modelId !== 'string' ||
-    value.providerId.length > MAX_TEXT_LENGTH || value.modelId.length > MAX_TEXT_LENGTH || !isCanonicalTime(value.updatedAt)) return undefined
-  return { enabled: value.enabled, providerId: value.providerId, modelId: value.modelId, updatedAt: value.updatedAt }
-}
+/** 设置那一块的判据搬到 `marketAnalysisSettingsSanitizer`（这份文件贴着行数门禁）；调用点不变。 */
+export { sanitizeSettings } from './marketAnalysisSettingsSanitizer'
 
 /** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
 export function sanitizePage(value: unknown): { state: 'available'; page: MarketAnalysisTimelinePage } | undefined {
@@ -70,7 +66,9 @@ export function sanitizePage(value: unknown): { state: 'available'; page: Market
   if (items.some((item) => !item)) return undefined
   const briefings = value.briefings === undefined ? undefined : sanitizeBriefingEntries(value.briefings)
   if (value.briefings !== undefined && briefings === undefined) return undefined
-  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }) } }
+  const broadcasts = value.broadcasts === undefined ? undefined : sanitizeBroadcastEntries(value.broadcasts)
+  if (value.broadcasts !== undefined && broadcasts === undefined) return undefined
+  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }) } }
 }
 
 

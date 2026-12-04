@@ -28,6 +28,7 @@
   --mi-badge-manual: #D8FF62;
   /* 日报这一档（用户 2026-12-03：猪归日报）：一档一色，不许与别档同值。 */
   --mi-badge-daily: #FF9F45;
+  --mi-badge-calendar-broadcast: #C2703A;
   --mi-badge-unknown: #8D95A3;
   /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
   --mi-badge-box: 22px;
@@ -46,5 +47,6 @@
   --mi-badge-session: #2A6FD6;
   --mi-badge-manual: #2F7D6A;
   --mi-badge-daily: #B45F06;
+  --mi-badge-calendar-broadcast: #8A4A1F;
   --mi-badge-unknown: #646C78;
 }

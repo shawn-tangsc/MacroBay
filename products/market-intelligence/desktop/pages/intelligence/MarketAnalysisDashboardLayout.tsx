@@ -332,7 +332,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
    * 宽档把三颗动作画在块自己头上——那里没有抽屉标题行可挂；窄档的动作在抽屉标题行里。
    */
   const embeddedTimelineNode = <AnalysisDrawerTimeline
-    onOpenDailyBriefing={onOpenDailyBriefing}
+    onOpenDailyBriefing={onOpenDailyBriefing} onOpenCalendar={onOpenCalendar}
     onOpenDetail={entry => { setOpenEntry(entry); timeline.ensureDetail(entry) }}
     onOpenFailures={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}

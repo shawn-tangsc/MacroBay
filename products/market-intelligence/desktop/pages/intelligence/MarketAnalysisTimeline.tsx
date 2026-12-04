@@ -23,7 +23,7 @@ import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
 import { mergeFailedBriefings, mergeHallEntries } from './hallBriefingMerge'
-import { activateOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
+import { activateOf, failureSentenceOf, hallRowExcerptOf, rowOpenLabelOf, runBadgeOf } from './hallBriefingRow'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
@@ -116,23 +116,22 @@ type Props = Readonly<{
   text: MarketAnalysisTimelineText
   timeline: UseMarketAnalysisTimelineResult
   /**
-   * 内嵌变体（用户 2026-11-30）：只画「成功」那一列的行与日期条，不画页头、页签与「更多」。
-   *
-   * 主抽屉里要的是一段可滚的时间轴；完整历史（含「失败」页签、设置、立即分析）仍在
-   * `AnalysisTimelineDrawer` 里。两处**同一份数据、同一个 hook**，只是容器不同——不是第二个数据源。
+   * 内嵌变体（用户 2026-11-30）：只画「成功」那一列的行与日期条，不画页头、页签与「更多」
+   * ——主抽屉要的是一段可滚的时间轴，完整历史仍在 `AnalysisTimelineDrawer`。两处**同一份数据、
+   * 同一个 hook**，只是容器不同，不是第二个数据源。
    */
   embedded?: boolean
   /**
-   * 只列失败行（用户 2026-12-01：「失败明细」抽屉）。
-   *
-   * 成功的时间轴在主抽屉里已经有了，这里是同一份数据的第二个视图，**不许重复列成功**；
-   * 也不画页签——成功/失败两页签在这个视图里没有意义。
+   * 只列失败行（用户 2026-12-01「失败明细」抽屉）：成功的时间轴在主抽屉里已经有了，这里是同一份
+   * 数据的第二个视图，**不许重复列成功**，也不画页签。
    */
   failuresOnly?: boolean
   onBack?: () => void
   onSelect?: (entry: MarketAnalysisTimelineEntry) => void
   onOpenDetail?: (entry: MarketAnalysisTimelineEntry) => void
   onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void
+  /** 日历播报行点开：去日历看那一场（按发布时刻所在的那个月）。 */
+  onOpenCalendar?: (month: string) => void
   /**
    * 由宿主提供「打开 AI 分析设置」的入口。给了它，这一屏就不再自己挂一个设置对话框：
    * 同一个设置面两个草稿，保存的先后会互相覆盖，读者也无从知道自己在改哪一份。
@@ -146,7 +145,7 @@ type Props = Readonly<{
  * rendered in two places. Data and selection state come from the shared
  * workspace hook.
  */
-export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenDetail, onOpenSettings, onOpenDailyBriefing, embedded = false, failuresOnly = false }: Props): React.ReactElement {
+export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpenDetail, onOpenSettings, onOpenDailyBriefing, onOpenCalendar, embedded = false, failuresOnly = false }: Props): React.ReactElement {
   const { state, attempt, requestState } = timeline
   // `loading` is only the short request leg; the run itself stays `queued` while it works, so the
   // button's own icon must spin for both states instead of freezing next to a disabled label.
@@ -164,7 +163,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // Three failures can be on screen, and each is put away on its own: the request the reader just
   // made, the request that could not start, and the persisted attempt behind an empty list.
   // 「有东西可看」= 运行行或日报行：日报行不是运行，但有它就不该说「暂无」，也不该把整个列表藏起来。
-  const hallRows = state.entries.length > 0 || (timeline.state.briefings?.length ?? 0) > 0
+  const hallRows = state.entries.length > 0 || (timeline.state.briefings?.length ?? 0) > 0 || (timeline.state.broadcasts?.length ?? 0) > 0
   const refreshError = useDismissibleError(requestState === 'failed' && hallRows)
   const initialError = useDismissibleError(requestState === 'failed' && !hallRows)
   // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）；整块错误面只在真的一条都没有时出现。
@@ -198,7 +197,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // 成功页 = 有正文的行（已发布 / 过期 / 已替代）＋「正在解析」。时间轴首屏仍会按旧规则补进
   // 最多 20 条 failed 行——那是旧行为，**失败页不再用它们**（否则与新读口重复），所以这里滤掉。
   // 日报那一栏与运行行按时刻混排（薄层在 mergeHallEntries：换单栏只改那一处）。
-  const hallEntries = mergeHallEntries(state.entries, timeline.state.briefings)
+  const hallEntries = mergeHallEntries(state.entries, timeline.state.briefings, timeline.state.broadcasts)
   const successEntries = hallEntries.filter((entry) => entry.status !== 'failed')
   // 失败页 = 「所有失败」，来自按运行分页的独立读口（`listFailedRuns`），与上面那条读各走各的游标。
   const failedEntries = mergeFailedBriefings(timeline.failedRuns.entries, timeline.state.briefings)
@@ -252,8 +251,8 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
 
   /** 一行时间轴节点：两个页签共用这一份，行为与样式一字不改。 */
   const renderEntry = (entry: MarketAnalysisTimelineEntry): React.ReactElement => {
-  const briefingExcerpt = briefingExcerptOf(entry)
-  const direction = entry.briefingRef === undefined ? entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '') : undefined
+  const rowExcerpt = hallRowExcerptOf(entry)
+  const direction = rowExcerpt === undefined ? entry.direction ?? readConclusionDirection(entry.safeExcerpt ?? '') : undefined
   /**
    * 新闻分组的标题是**背景**，不是触发（用户 2026-11-21）：类型单独一行，标题另起一行写
    * 「背景新闻：…」。以前两者拼成「消息面 · 标题」，读者会把标题读成这次分析的原因，
@@ -271,7 +270,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // 失败行也点得开（用户 2026-11-30）：失败详情有了具名原因、会话与原始输出，
   // 点进去才算「能问为什么」。`running` 仍然不可点——它还没有任何记录可看。
   const selectable = entry.status !== 'running'
-  const onActivate = activateOf(entry, { onOpenDailyBriefing, onSelect, select: () => void timeline.select(entry) })
+  const onActivate = activateOf(entry, { onOpenDailyBriefing, onOpenCalendar, timeZone, onSelect, select: () => void timeline.select(entry) })
   // `failed` 行给一句人话原因；未知码不印码，药丸本身已经说了「解析失败」。
   const failureDetail = failureSentenceOf(entry, text, resolveProductText)
   const selected = state.selected?.id === entry.id
@@ -306,7 +305,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         {direction ? <span className="mi-analysis-timeline__direction" data-direction={direction}>
           {localizedDirectionTerm(direction, language)}
         </span> : null}
-        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{entry.briefingRef === undefined ? toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language) : briefingExcerpt}</span> : null}
+        {entry.safeExcerpt ? <span className="mi-analysis-timeline__conclusion-line">{rowExcerpt ?? toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}</span> : null}
       </span> : null}
       {entry.triggerStatus ? <AnalysisTriggerStatusLine
         status={entry.triggerStatus}
@@ -321,7 +320,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   // it is registered as a clickable row in the exception list. Selection is announced with
   // `aria-current`, never by background colour alone, and the chevron shows the row is openable.
   return selectable
-    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={onActivate} type="button" aria-current={selected ? 'true' : undefined} aria-label={briefingOpenLabelOf(entry, resolveProductText, formatTime(entry.occurredAt))}>{content}</button>
+    ? <button className={`mi-analysis-timeline__entry${selected ? ' is-selected' : ''}`} key={rowKey} data-entry-status={entry.status} onClick={onActivate} type="button" aria-current={selected ? 'true' : undefined} aria-label={rowOpenLabelOf(entry, resolveProductText, formatTime(entry.occurredAt))}>{content}</button>
     : <div className="mi-analysis-timeline__entry mi-analysis-timeline__entry--static" key={rowKey} data-entry-status={entry.status}>{content}</div>
   }
 

@@ -28,6 +28,8 @@ export type TriggerOriginCategory =
   | 'readerRerun'
   /** 那一期日报（架构师 2026-12-04 签）：非模块族，没有运行、没有组。 */
   | 'dailyBriefing'
+  /** 日历播报（用户 2026-12-04）：手机播报提交成功后记的一行，非模块族，没有运行。 */
+  | 'calendarBroadcast'
   | 'unknown'
 
 /**
@@ -58,6 +60,9 @@ export type TriggerOrigin = Readonly<{
 
 /** 日报行的时间轴键（精确匹配，不猜前缀）：它不是分析运行，没有模块也没有组。 */
 export const DAILY_BRIEFING_ENTRY_TRIGGER_KEY = 'briefing.entry'
+
+/** 日历播报行的时间轴键（精确匹配）：同样不是分析运行，也没有模块。 */
+export const CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY = 'broadcast.entry'
 
 /** 盘口定时的键形：`schedule.<slot>.open`（与服务的 `triggerKeyForSlot` 同一个形状）。 */
 const SCHEDULE_KEY = /^schedule\.(asia|europe|us)\.open$/u
@@ -121,6 +126,8 @@ export function triggerOriginOf(input: Readonly<{
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
   // 日报那一行：**精确键**（不是前缀），它不是分析运行，单独一档。
   if (triggerKey === DAILY_BRIEFING_ENTRY_TRIGGER_KEY) return { kind: 'briefing', category: 'dailyBriefing' }
+  // 日历播报那一行：也是精确键；它是日历引起的，但那条播报没有运行，单独一档（不并进宏观发布）。
+  if (triggerKey === CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY) return { kind: 'calendar', category: 'calendarBroadcast' }
 
   // ② 信号模块：键段只用来确认「这是信号键」，分类取自运行行的 `moduleId`。
   if (SIGNAL_KEY.test(triggerKey)) {

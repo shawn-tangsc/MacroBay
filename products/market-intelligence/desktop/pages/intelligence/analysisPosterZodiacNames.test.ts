@@ -5,6 +5,7 @@ import {
   analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
 } from './analysisPosterBadges'
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { calendarBroadcastBadge } from '../../../service/intelligence/macro-calendar/calendarEventReminderCopy'
 
 /**
  * 干支名（用户 2026-12-02：「我都有了十二生肖的头像，请你加上生肖的名字，比如子鼠解读市场状态，
@@ -20,6 +21,22 @@ const en = productText['en-US'].pages.intelligence.portal.analysisWorkspace.trig
 /** 十二枚徽记键：九个模块 id ＋ 盘口/重跑/未知。 */
 const badgeKeys = [...moduleSignalPolicy.modules, ...analysisPosterNonModuleKeys].sort()
 
+describe('the calendar broadcast badge (one value, three places)', () => {
+  // 播报的徽记有两个消费面：手机上那条通知（播报线自己的常量）与殿上那一行（这张表／文案表）。
+  // 两处各持一份是可以的（跨进程），**数值必须逐字相等**——一边改一边不改就是两个丑牛。
+  const category = productText['zh-CN'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.category
+  const categoryEn = productText['en-US'].pages.intelligence.portal.analysisWorkspace.triggerOrigin.category
+
+  it('agrees with the broadcast copy on emoji, stem-branch name and source name', () => {
+    expect(analysisPosterNonModuleBadges.calendarBroadcast.emoji).toBe(calendarBroadcastBadge.emoji)
+    expect(zh.calendarBroadcast).toBe(calendarBroadcastBadge['zh-CN'].stem)
+    expect(en.calendarBroadcast).toBe(calendarBroadcastBadge['en-US'].stem)
+    expect(category.calendarBroadcast).toBe(calendarBroadcastBadge['zh-CN'].source)
+    expect(categoryEn.calendarBroadcast).toBe(calendarBroadcastBadge['en-US'].source)
+    expect(calendarBroadcastBadge['zh-CN'].stem).toBe('丑牛')
+  })
+})
+
 describe('the 干支 names on the badges', () => {
   it('covers exactly the twelve badge keys', () => {
     expect(Object.keys(zh).sort()).toEqual(badgeKeys)
@@ -31,7 +48,8 @@ describe('the 干支 names on the badges', () => {
       'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔',
       'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎',
       // 猪归日报、美债并入辰龙（用户 2026-12-03）；未知来源不配生肖那一条此前已按用户口径保留。
-      'ust-rates': '辰龙', dailyBriefing: '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: ''
+      // 丑牛归日历播报（用户 2026-12-04：丑牛的播报也要在殿上看到，起居名就从这张表取）。
+      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: ''
     })
   })
 
@@ -39,7 +57,7 @@ describe('the 干支 names on the badges', () => {
     expect(en).toEqual({
       'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit',
       'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger',
-      'ust-rates': 'Dragon', dailyBriefing: 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: ''
+      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: ''
     })
     // 英文里不许出现拼音化的地支。
     for (const name of Object.values(en)) expect(['Zi', 'Chou', 'Yin', 'Mao', 'Chen', 'Si', 'Wu', 'Wei', 'Shen', 'You', 'Xu', 'Hai']).not.toContain(name)

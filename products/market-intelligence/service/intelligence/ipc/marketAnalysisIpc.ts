@@ -3,6 +3,7 @@ import { latestAttemptView } from '../analysis/latestAttemptView'
 
 import { MARKET_ANALYSIS_IPC_METHODS, isNewsInterpretationReadInput, isNewsInterpretationRequestInput, type NewsInterpretationReadResult, type NewsInterpretationRequestResult } from '../../../contracts/marketAnalysisIpcContracts'
 import { rendererBriefingEntryOf } from '../analysis/analysisTimelineBriefing'
+import { rendererBroadcastEntryOf, type CalendarBroadcastRecord } from '../analysis/analysisTimelineBroadcast'
 import { createAnalysisTimelineService } from '../analysis/analysisTimelineService'
 import { createAnalysisFailedRunReader } from '../analysis/analysisFailedRunRead'
 import { macroCalendarEventContextReaders, type MacroCalendarEventContextQuerySources } from '../public-query/macroCalendarEventContextReaders'
@@ -42,6 +43,15 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
       | Readonly<{ state: 'available'; rows: readonly Readonly<{ periodId: string; date: string; status: 'ready' | 'failed'; failedReason?: string; completedAt: string; /** 那一版的导读；缺席＝不画那一行。 */ lede?: string }>[] }>
       | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
     >
+    /**
+     * 日历播报给时间轴的只读投影（用户 2026-12-04：丑牛播报也要在殿上看到）。同样是三态：
+     * `unavailable` 或抛错＝这一栏读不到（**不给这一栏**），`available` + 空数组＝这段确实没有播报。
+     * 日历线写自己的库、给这个读口；时间轴不碰那份库。
+     */
+    readCalendarBroadcasts?: (range: Readonly<{ from: string; to: string }>) => Promise<
+      | Readonly<{ state: 'available'; rows: readonly CalendarBroadcastRecord[] }>
+      | Readonly<{ state: 'unavailable'; failureCode: string; detail?: string }>
+    >
     getAnalysisSettings?: () => Promise<MarketAnalysisSettings>
     updateAnalysisSettings?: (patch: Readonly<{ enabled?: boolean; providerId?: string; modelId?: string }>) => Promise<MarketAnalysisSettings>
   } = {}): void {
@@ -56,14 +66,23 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   // 「参数错」当成「读失败」重试）；只有合并那一步是异步的。
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listTimeline, (payload) => {
     const page = service.listTimeline(asTimelineInput(payload))
-    if (sessions.readBriefings === undefined) return page
+    const readBriefings = sessions.readBriefings
+    const readBroadcasts = sessions.readCalendarBroadcasts
+    if (readBriefings === undefined && readBroadcasts === undefined) return page
     const to = new Date().toISOString().slice(0, 10)
     const from = new Date(Date.now() - 14 * 24 * 60 * 60 * 1_000).toISOString().slice(0, 10)
-    return sessions.readBriefings({ from, to }).then(
-      (read) => (read.state === 'available' ? { ...page, briefings: read.rows.map(rendererBriefingEntryOf) } : page),
-      // 读失败就是读失败：**不给 `briefings`**（界面按错误态处理），绝不给空数组冒充「今天没有」。
-      () => page
+    // 读失败就是读失败：**不给这一栏**（界面按错误态处理），绝不给空数组冒充「这段没有」。
+    const briefings = readBriefings === undefined ? undefined : readBriefings({ from, to }).then(
+      (read) => (read.state === 'available' ? read.rows.map(rendererBriefingEntryOf) : undefined), () => undefined
     )
+    const broadcasts = readBroadcasts === undefined ? undefined : readBroadcasts({ from, to }).then(
+      (read) => (read.state === 'available' ? read.rows.map(rendererBroadcastEntryOf) : undefined), () => undefined
+    )
+    return Promise.all([briefings, broadcasts]).then(([briefingRows, broadcastRows]) => ({
+      ...page,
+      ...(briefingRows === undefined ? {} : { briefings: briefingRows }),
+      ...(broadcastRows === undefined ? {} : { broadcasts: broadcastRows })
+    }))
   })
   // 失败页的独立读口：只读、分页；输入校验与时间轴同一套边界（不认识的形状一律边界错误）。
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.listFailedRuns, (payload) => failedRuns.list(asFailedRunsInput(payload)))

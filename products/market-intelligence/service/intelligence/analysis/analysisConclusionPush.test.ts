@@ -278,13 +278,15 @@ describe('title badge: three-way alignment with the renderer and the copy table'
   const rendererBadges = { ...analysisPosterModuleBadges, ...analysisPosterNonModuleBadges } as Readonly<
     Record<string, { emoji: string }>>
 
-  it('holds the same twelve keys in all three places', () => {
+  it('holds the same keys in all three places, minus the ones that never push', () => {
     // A7 附录 A 1019–1041：服务侧词表 = 渲染层徽记表 = productText 干支名。
-    // 少一枚、多一枚都红——十二枚是闭集，「来源未知」也在里面。
+    // 少一枚、多一枚都红；**例外要具名**：日历播报的标题归播报自己那份常量
+    // （`calendarBroadcastBadge`，用户 2026-12-04），它不走结论推送，所以这里不比它。
+    const neverPushed = ['calendarBroadcast']
     const serviceKeys = Object.keys(analysisConclusionPushBadges).sort()
-    expect(serviceKeys).toEqual(Object.keys(rendererBadges).sort())
-    expect(serviceKeys).toEqual(Object.keys(zh).sort())
-    expect(serviceKeys).toEqual(Object.keys(en).sort())
+    expect(serviceKeys).toEqual(Object.keys(rendererBadges).filter((key) => !neverPushed.includes(key)).sort())
+    expect(serviceKeys).toEqual(Object.keys(zh).filter((key) => !neverPushed.includes(key)).sort())
+    expect(serviceKeys).toEqual(Object.keys(en).filter((key) => !neverPushed.includes(key)).sort())
   })
 
   it('matches every emoji, every Chinese stem-branch word and every English animal name', () => {

@@ -3,6 +3,8 @@ import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 // 徽记色的唯一一处定义：这张表的 colorToken 全部落在这个文件里，组件里零色值。
 import './analysisPosterBadges.css'
 import { triggerOriginOf, type TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
+// 播报的 🐂 只有一处定义（播报那条线自己的常量）；这里只借它的值，不另写一枚字面量。
+import { calendarBroadcastBadge } from '../../../service/intelligence/macro-calendar/calendarEventReminderCopy'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 
 /**
@@ -47,7 +49,7 @@ export type AnalysisPosterBadge = Readonly<{
 }>
 
 /** 三种非模块触发：与模块闭集合起来是**十二枚**。 */
-export const analysisPosterNonModuleKeys = Object.freeze(['scheduledOpen', 'readerRerun', 'unknown', 'dailyBriefing'] as const)
+export const analysisPosterNonModuleKeys = Object.freeze(['scheduledOpen', 'readerRerun', 'unknown', 'dailyBriefing', 'calendarBroadcast'] as const)
 export type AnalysisPosterNonModuleKey = (typeof analysisPosterNonModuleKeys)[number]
 
 export const analysisPosterModuleBadges = Object.freeze({
@@ -72,7 +74,9 @@ export const analysisPosterNonModuleBadges = Object.freeze({
   // 未知来源不配生肖（用户 2026-12-03 22:49）：虚线圈表达「判不出来源」，不给头像。
   unknown: { shape: 'dashed', emoji: '', colorToken: '--mi-badge-unknown' },
   // 日报条目也在这条轴上（用户 2026-12-03：猪归日报）；它不是模块，按非模块触发那一档登记。
-  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-daily' }
+  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-daily' },
+  // 日历播报（用户 2026-12-04：丑牛播报也要在殿上看到）；不是运行、不是模块，同样方框。
+  calendarBroadcast: { shape: 'square', emoji: calendarBroadcastBadge.emoji, colorToken: '--mi-badge-calendar-broadcast' }
 } as const satisfies Record<AnalysisPosterNonModuleKey, AnalysisPosterBadge>)
 
 export type AnalysisPosterBadgeKey = keyof typeof analysisPosterModuleBadges | AnalysisPosterNonModuleKey
@@ -148,12 +152,10 @@ export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | 
     // 但那条路径的运行行没有模块归属，所以在这里按精确键补回 🐉——旁边那列本来就是「宏观发布」。
     : moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY
       ? analysisPosterModuleBadges['macro-calendar']
-      // 日报行：非模块族里的一档（🐷 亥猪 · 日报），同样按精确键认。
-      : moduleId === null && triggerKey === DAILY_BRIEFING_TRIGGER_KEY
-        ? analysisPosterNonModuleBadges.dailyBriefing
-      : moduleId === null && (category === 'scheduledOpen' || category === 'readerRerun')
-      // 没有模块归属时只认这两档非模块触发；键族识别在 `triggerOriginOf` 一处，不在这里再解析一遍。
-      ? analysisPosterBadgeFor({ category })
+      // 非模块族（日报、日历播报、盘口、读者重跑）：键族识别在 `triggerOriginOf` 一处，
+      // 这里只按它给出的分类查表——分类名与这张表的键同名是登记时保证的，不加别的判断。
+      : moduleId === null && Object.hasOwn(analysisPosterNonModuleBadges, category) && category !== 'unknown'
+        ? analysisPosterBadgeFor({ category })
       : analysisPosterNonModuleBadges.unknown
   return { badge, category, key: analysisPosterBadgeKeyFor({ moduleId: typeof moduleId === 'string' && moduleId.length > 0 ? moduleId : undefined, category: moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY ? 'macro-calendar' : category }) }
 }

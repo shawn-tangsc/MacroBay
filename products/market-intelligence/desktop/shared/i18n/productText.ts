@@ -118,13 +118,13 @@ mi: miText['zh-CN'],
             roles: { user: '你', assistant: '市场解读员', system: '系统' }, messageStates: { pending: '处理中', error: '运行失败', paused: '已暂停' },
             closeDetail: '关闭详情', detailUnavailable: '该节点的分析详情暂不可用。', readTrace: '最近一次读取', conclusionBlocks: { change: '本次变化', 'causal-chain': '因果链', condition: '判断前提', macro: '宏观侧', evidence: '证据强弱', 'data-gap': '数据缺口' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
-              category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
+              category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', calendarBroadcast: '日历播报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
               /**
                * 十二生肖的**干支名**（用户 2026-12-02：徽记已经有头像，还要名字）。
                * 键与徽记表同一套闭集（九模块 + 盘口/重跑/未知），守卫逐条比对；
                * 生肖与来源一一对应是 2026-11-30 定的契约，加模块才动。
                */
-              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎', 'ust-rates': '辰龙', dailyBriefing: '亥猪', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: '' },
+              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎', 'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: '' },
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
@@ -286,6 +286,8 @@ mi: miText['zh-CN'],
             /** 日报行失败那一句：原因取日报自己的码表，查不到就照实说「没有记录」，裸码不上屏。 */
             briefingFailed: '这一期日报没有生成出来（{reason}）。点开可以看这一期的生成记录。',
             briefingFailedUnknownReason: '原因没有记录',
+            /** 日历播报那一行的可访问名：点它去日历看那一场。 */
+            openCalendarBroadcast: '打开 {time} 的日历播报',
             // 时间轴跨事件组：同一屏出现多个事件时，每行标出它属于哪条事件、在说什么，
             // 否则相隔几十秒的两条结论（一条消息面、一条宏观）看起来像重复发布。
             groupTypes: { macro: '宏观', 'market-reaction': '行情反应', capital: '资金面', sentiment: '消息面', funding: '资金费率', 'cross-asset': '跨资产' },
@@ -2196,9 +2198,9 @@ mi: miText['en-US'],
             roles: { user: 'You', assistant: 'Market analyst', system: 'System' }, messageStates: { pending: 'Processing', error: 'Run failed', paused: 'Paused' },
             closeDetail: 'Close details', detailUnavailable: 'Details for this entry are unavailable.', readTrace: 'Last read', conclusionBlocks: { change: 'What changed', 'causal-chain': 'Causal chain', condition: 'Premises', macro: 'Macro', evidence: 'Evidence strength', 'data-gap': 'Data gaps' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
-              category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
+              category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', calendarBroadcast: 'Calendar broadcast', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               // The 干支 name: English gets the animal only (no transliterated earthly branch).
-              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Pig', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: '' },
+              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: '' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
               ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',
@@ -2351,6 +2353,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             openBriefingEdition: 'Open the daily brief of {time}',
             briefingFailed: 'This daily brief was not generated ({reason}). Open it to see this issue’s attempts.',
             briefingFailedUnknownReason: 'reason not recorded',
+            openCalendarBroadcast: 'Open the calendar broadcast of {time}',
             // The list spans event groups: on one screen each row says which event it belongs to,
             // so two conclusions seconds apart do not read as the same one posted twice.
             groupTypes: { macro: 'Macro', 'market-reaction': 'Market reaction', capital: 'Capital flows', sentiment: 'News', funding: 'Funding', 'cross-asset': 'Cross-asset' },

@@ -41,6 +41,8 @@ export type MarketAnalysisAttempt = Readonly<{ id: string; status: string; failu
 export type MarketAnalysisTimelineEntry = Readonly<{
   /** 日报行才有：点它打开的是那一期日报，不是分析详情。 */
   briefingRef?: Readonly<{ editionDate: string; periodId: string }>
+  /** 日历播报行才有：点它去日历看那一场，不是分析详情。 */
+  broadcastRef?: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto'; tier: MarketAnalysisBroadcastTier; itemCount: number }>
   id: string
   eventGroupId: string
   analysisRunId: string | null
@@ -110,11 +112,40 @@ export type MarketAnalysisBriefingEntry = Readonly<{
   failureCode: string | null
 }>
 
+/**
+ * 日历播报那一行（用户 2026-12-04：丑牛播报也要在「十二生肖殿」看到）：**不是分析运行**——
+ * 播报提交成功后由日历线记一行，没有组、没有运行，身份在 `broadcastRef`。
+ */
+export type MarketAnalysisBroadcastEntry = Readonly<{
+  id: string
+  kind: 'broadcast'
+  status: 'published'
+  /** 提交时刻：这一行在殿上的位置按它排。 */
+  occurredAt: string
+  eventGroupId: null
+  analysisRunId: null
+  summaryRef: null
+  safeTitle: string
+  /** 播报正文的摘要（首行/前两行）；空就不画那一行。 */
+  safeExcerpt: string | null
+  version: 1
+  runKey: string
+  category: 'calendarBroadcast'
+  /** 这一行指向的那一场播报：手动还是自动、哪一档、播的是哪个发布时刻、几条。 */
+  broadcastRef: Readonly<{ scheduledAt: string; triggerMode: 'manual' | 'auto'; tier: MarketAnalysisBroadcastTier; itemCount: number }>
+}>
+
+/** 播报档位（与播报侧同一套闭集：四档节奏 + 手动那一条）。 */
+export const marketAnalysisBroadcastTiers = Object.freeze(['24h', '2h', '1h', '10min', 'manual'] as const)
+export type MarketAnalysisBroadcastTier = (typeof marketAnalysisBroadcastTiers)[number]
+
 export type MarketAnalysisTimelinePage = Readonly<{
   schemaVersion: 1
   items: readonly MarketAnalysisTimelineEntry[]
   /** 日报那一栏：**缺席＝读不到**（走错误态）；空数组＝这段确实没有日报。 */
   briefings?: readonly MarketAnalysisBriefingEntry[]
+  /** 日历播报那一栏：同样的规矩——缺席＝读不到，空数组＝这段确实没有播报。 */
+  broadcasts?: readonly MarketAnalysisBroadcastEntry[]
   nextCursor: string | null
 }>
 

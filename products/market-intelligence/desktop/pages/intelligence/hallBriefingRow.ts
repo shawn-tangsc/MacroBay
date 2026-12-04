@@ -1,3 +1,4 @@
+import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
@@ -17,6 +18,9 @@ export function activateOf(
   entry: MarketAnalysisTimelineEntry,
   hooks: Readonly<{
     onOpenDailyBriefing?: (edition: Readonly<{ editionDate: string; periodId: string }>) => void
+    /** 播报行点开去日历看那一场；`timeZone` 是读者时区（月份按它算，不按 UTC）。 */
+    onOpenCalendar?: (month: string) => void
+    timeZone?: string
     onSelect?: (entry: MarketAnalysisTimelineEntry) => void
     select: () => void
   }>
@@ -25,7 +29,49 @@ export function activateOf(
     const edition = entry.briefingRef
     return hooks.onOpenDailyBriefing === undefined ? undefined : () => hooks.onOpenDailyBriefing!(edition)
   }
+  if (entry.broadcastRef !== undefined) {
+    const month = broadcastMonthOf(entry, hooks.timeZone ?? 'UTC')
+    return hooks.onOpenCalendar === undefined || month === undefined ? undefined : () => hooks.onOpenCalendar!(month)
+  }
   return () => (hooks.onSelect ? hooks.onSelect(entry) : hooks.select())
+}
+
+/** 播报那一行去日历要的是哪个月（`YYYY-MM`，读者时区）；发布时刻读不出来就不给。 */
+export function broadcastMonthOf(entry: MarketAnalysisTimelineEntry, timeZone: string): string | undefined {
+  const scheduledAt = entry.broadcastRef?.scheduledAt
+  if (scheduledAt === undefined || !Number.isFinite(Date.parse(scheduledAt))) return undefined
+  return formatShellYearMonth(new Date(scheduledAt), timeZone)
+}
+
+/**
+ * 整行可点时的那句可访问名（日报说「哪一期」、播报说「哪一场」）。
+ *
+ * 整行是一个动作、没有可见按钮，读屏只有名字能说明白点下去会发生什么；时刻走调用方传进来的
+ * 统一格式化（读者时区），这里不拼日期。
+ */
+export function rowOpenLabelOf(
+  entry: MarketAnalysisTimelineEntry,
+  resolve: (key: string) => string,
+  formattedTime: string
+): string | undefined {
+  if (entry.briefingRef !== undefined) return resolve('pages.intelligence.portal.analysisTimeline.openBriefingEdition').replace('{time}', formattedTime)
+  if (entry.broadcastRef !== undefined) return resolve('pages.intelligence.portal.analysisTimeline.openCalendarBroadcast').replace('{time}', formattedTime)
+  return undefined
+}
+
+/**
+ * 这一行身份行下面要显示的那句摘要（分析行返回 `undefined`：它们的摘要是「结论摘录」，
+ * 另走可读化那一层，不从这里出）。
+ */
+export function hallRowExcerptOf(entry: MarketAnalysisTimelineEntry): string | undefined {
+  return briefingExcerptOf(entry) ?? broadcastExcerptOf(entry)
+}
+
+/** 播报行的那句摘要（播报正文首行/前两行）；空就不画。 */
+export function broadcastExcerptOf(entry: MarketAnalysisTimelineEntry): string | undefined {
+  if (entry.broadcastRef === undefined) return undefined
+  const text = entry.safeExcerpt?.trim()
+  return text === undefined || text === '' ? undefined : text
 }
 
 export function failureSentenceOf(

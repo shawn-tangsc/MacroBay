@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
+import { AnalysisDrawerTimeline } from './AnalysisDrawerTimeline'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 
@@ -85,6 +86,36 @@ describe('日报行在组件里', () => {
     expect(opened).toEqual([{ editionDate: '2026-12-01', periodId: 'default' }])
     // 点这一行**不会**落到分析详情（`onSelect` 只有挂载时清选中的一次 undefined）。
     expect(selected.filter(Boolean)).toEqual([])
+  })
+
+  it('forwards the row click through the embedded timeline block, so the dashboard row is not a dead click', async () => {
+    stubTimeline({
+      briefings: [{
+        id: 'briefing:2026-12-01:default', kind: 'briefing', status: 'published', occurredAt: '2026-11-30T16:05:00.000Z',
+        eventGroupId: null, analysisRunId: null, summaryRef: null, safeTitle: 'default', safeExcerpt: '那一期的导读。',
+        version: 1, runKey: 'briefing:2026-12-01:default', category: 'dailyBriefing',
+        briefingRef: { editionDate: '2026-12-01', periodId: 'default' }, failureCode: null
+      }]
+    })
+    const opened: unknown[] = []
+    function Embedded(): React.ReactElement {
+      const timeline = useMarketAnalysisTimeline({ text, onSelect: () => undefined })
+      return createElement(AnalysisDrawerTimeline, {
+        timeline, timelineText: text, onOpenDetail: () => undefined,
+        onOpenDailyBriefing: (edition) => opened.push(edition),
+        onOpenSettings: () => undefined, onOpenFailures: () => undefined,
+        text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings }
+      })
+    }
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(createElement(ShellTimeZoneProvider, { timeZone: 'Asia/Shanghai', children: createElement(Embedded) })))
+    await flushReads()
+    const row = [...container.querySelectorAll('button')].find(button => (button.textContent ?? '').includes('那一期的导读'))
+    await act(async () => row?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    // 这一跳以前漏了：布局把回调交给了这块，这块却没往下传，殿上点日报行是**死点**。
+    expect(opened).toEqual([{ editionDate: '2026-12-01', periodId: 'default' }])
   })
 
   it('draws the failure sentence and no lede on a failed edition, and never says "no briefing"', async () => {
