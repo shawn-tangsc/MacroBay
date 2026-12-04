@@ -12,7 +12,7 @@ import {
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
 import { analysisModelResolutionPolicy, mapInvocationError, marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { resolveAnalysisProfileForTrigger } from '../../../contracts/analysisProfiles'
-import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs } from './analysisNewsIdentityRule'
+import { identityRuleForCheck, newsIdentityRejectionOf, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { defaultPushDiagnostic } from './analysisPushDiagnostics'
 import { resolveAnalysisRunFailureDetail } from './analysisFailureDetail'
 import { ensureAnalysisRunSession } from './analysisRunSessionEnsure'
@@ -379,17 +379,42 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 这一步必须在建 newsView 与 persist 之前——两处读的是同一个对象。
     // 身份行由代码前置（2026-12-03）：模型只写后四段。`validated` 是只读结果，所以覆盖
     // `value.paragraphs` —— persist 读的就是 `validated.value`。
-    if (validated.ok && validated.identityLine !== undefined) {
-      const value = validated.value as { paragraphs?: { summary?: string } }
-      value.paragraphs = withIdentityInParagraphs(value.paragraphs, validated.identityLine)
+    // 身份行：新闻线由校验算好（`validated.identityLine`）；市场线不返回它，但同一个函数已经
+    // 在 `newsRule` 里算过——自动舆情走市场线，不取这一份就永远前置不到（2026-12-04 实证）。
+    const identityLine = validated.ok ? (validated.identityLine ?? newsRule?.identityLine) : undefined
+    if (validated.ok && identityLine !== undefined) {
+      const value = validated.value as {
+        paragraphs?: { summary?: string }
+        conclusion?: { summary?: string; [key: string]: unknown }
+      }
+      if (value.paragraphs !== undefined) {
+        value.paragraphs = withIdentityInParagraphs(value.paragraphs, identityLine)
+      } else if (value.conclusion !== undefined) {
+        // 市场线：自动舆情走这条线，输出是 `conclusion.summary`、没有 `paragraphs`。
+        // 只前置新闻线那份，自动分析就会被身份判据整批拒掉（2026-12-04 实证）。
+        value.conclusion = {
+          ...value.conclusion,
+          summary: withNewsIdentityLine(value.conclusion.summary ?? '', identityLine)
+        }
+      }
     }
-    const newsView = validated.ok && validated.identityLine !== undefined
+    const newsView = validated.ok && identityLine !== undefined
       ? {
         // 读**改写后**的那一份（`value.paragraphs`），否则前置白做了。
-        conclusion: { summary: (validated.value as { paragraphs?: { summary?: string } }).paragraphs?.summary ?? '' },
-        evidenceRefs: [(validated.value as { what?: { evidenceRefId?: string } }).what?.evidenceRefId].filter(
-          (id): id is string => typeof id === 'string' && id.length > 0
-        )
+        conclusion: {
+          summary: (validated.value as { paragraphs?: { summary?: string } }).paragraphs?.summary
+            ?? (validated.value as { conclusion?: { summary?: string } }).conclusion?.summary
+            ?? ''
+        },
+        // 新闻线把「这条新闻」写在 `what.evidenceRefId`；市场线（自动舆情走这条）写在
+        // `evidenceRefs` 数组里。两种线共用这一处判断，读错那一份就会误判「没引用这条新闻」。
+        evidenceRefs: Array.isArray((validated.value as { evidenceRefs?: unknown }).evidenceRefs)
+          ? (validated.value as { evidenceRefs: unknown[] }).evidenceRefs.filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+          : [(validated.value as { what?: { evidenceRefId?: string } }).what?.evidenceRefId].filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
       }
       : validated.ok ? validated.value : undefined
     // **判据必须读校验侧拼进去的那一行**（2026-12-03 生产实证）：`newsValidation` 用

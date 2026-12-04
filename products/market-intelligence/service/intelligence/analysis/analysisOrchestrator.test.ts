@@ -1252,3 +1252,47 @@ function idFactory(): () => string {
 function assessmentLongerThanTimelinePreviewPolicy(): string {
   return `${'宏观数据已发布，资本流向与价格反应需要结合后续证据判断。'.repeat(12)}结论仍需观察。`
 }
+
+describe('news identity line on the market line', () => {
+  it('prefixes the identity line for an automatic news run, which runs the market line', async () => {
+    // 自动舆情走市场线（analysisKind='market'）：输出是 conclusion.summary、没有 paragraphs。
+    // 2026-12-04 生产实证：只给新闻线前置身份行，自动分析整批被判 analysis-news-identity-missing。
+    const commit = vi.fn()
+    const newsFact = {
+      factId: 'triggered-news:item-1', domain: 'sentiment' as const, subject: 'BTC', metric: 'news-sentiment',
+      value: 'bearish · strength 4/5｜某公司宣布裁员｜摘录', unit: null, sourceId: 'binance-square-news',
+      sourceLabel: 'Binance Square news', observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 1,
+      comparability: 'comparable' as const, evidenceRefId: 'evidence-news', subjectLabel: '某公司宣布裁员', publishedAt: asOf
+    }
+    const snapshot = {
+      id: 'mi-es-1', schemaVersion: 1, eventGroupId: 'mi-eg-1', asOf, dataCutoff: asOf, snapshotHash: 'snapshot-hash',
+      profileId: 'crypto-market-analysis-v1',
+      facts: [newsFact, { factId: 'fact-1', domain: 'macro' as const, subject: 'CPI', metric: 'actual', value: '3.2', unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh' as const, confidence: 1, comparability: 'comparable' as const, evidenceRefId: 'evidence-1' }],
+      missingDomains: [], caveats: [],
+      evidenceRefs: [
+        { evidenceRefId: 'evidence-1', sourceId: 'official', sourceLabel: '官方', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' },
+        { evidenceRefId: 'evidence-news', sourceId: 'binance-square-news', sourceLabel: 'Binance Square news', itemId: 'item-1', occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }
+      ],
+      sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+    }
+    const repository = createRepository({ getSnapshot: () => snapshot, commitSuccessfulAnalysis: commit })
+    const base = validOutput()
+    const output = {
+      ...base,
+      evidenceRefs: ['evidence-1', 'evidence-news'],
+      // 输入里有舆情事实时校验器要求它被权衡（sentiment-not-weighed）。
+      transmissionHypotheses: [...base.transmissionHypotheses, { statement: '这条新闻压低风险偏好。', evidenceRefIds: ['evidence-news'] }]
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository,
+      structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } })) } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+    expect(result.status).toBe('succeeded')
+    const summary = commit.mock.calls[0]![0] as { summary: { conclusion: { summary: string } } }
+    // 身份行由代码生成（格式：`MM-DD HH:mm 收到 <source>：<title>`），模型只写后几段。
+    expect(summary.summary.conclusion.summary).toContain('收到 Binance Square news：某公司宣布裁员')
+    expect(summary.summary.conclusion.summary).toMatch(/^\d{2}-\d{2} \d{2}:\d{2} 收到 /)
+  })
+})
