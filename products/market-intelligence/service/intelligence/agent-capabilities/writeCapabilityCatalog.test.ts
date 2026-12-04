@@ -231,7 +231,7 @@ describe('write capability catalog', () => {
     }
   })
 
-  it('derives manifest approval rules: writes always ask, handoff never does', () => {
+  it('derives manifest approval rules: writes and handoff always ask', () => {
     const registrations = toManifestRegistrations(intelligenceAgentCapabilities)
     const byToolName = new Map(registrations.map((registration) => [registration.toolName, registration]))
 
@@ -243,9 +243,10 @@ describe('write capability catalog', () => {
       expect(registration!.timeoutMs).toBeGreaterThanOrEqual(10_000)
     }
 
+    // handoff 也要问：它是动作邀请（请读者去填凭据），不是只读数据。
     const handoff = byToolName.get(HANDOFF_CAPABILITY_ID)
     expect(handoff).toBeDefined()
-    expect(handoff!.readOnly).toBe(true)
-    expect(handoff!.requiresApproval).toBe('never')
+    expect(handoff!.readOnly).toBe(false)
+    expect(handoff!.requiresApproval).toBe('always')
   })
 })

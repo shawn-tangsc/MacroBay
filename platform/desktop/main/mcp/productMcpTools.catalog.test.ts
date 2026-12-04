@@ -66,9 +66,15 @@ describe('MCP 工具从能力目录生成（不手写第二份）', () => {
   it('写能力一条都不进 MCP（只读到底）', () => {
     setProductMcpToolSource(() => resolvedFromCatalog(intelligenceAgentCapabilities))
     const names = resolveProductMcpTools().map((tool) => tool.name)
-    // 写能力一条都不进。`request_source_credential` 是 handoff（按产品设计 readOnly=true），
-    // 它现在会出现在工具表里——这是本笔要报给 Chief 的发现，不在这里用断言把现状钉死。
-    for (const writeId of ['configure_intelligence_source', 'operate_intelligence_source', 'operate_macro_calendar', 'configure_translation', 'configure_cross_asset_interface']) {
+    // 写能力与 handoff 一条都不进：handoff 是动作邀请（请读者去填凭据），不是只读数据。
+    for (const writeId of [
+      'configure_intelligence_source',
+      'operate_intelligence_source',
+      'operate_macro_calendar',
+      'configure_translation',
+      'configure_cross_asset_interface',
+      'request_source_credential'
+    ]) {
       expect(names).not.toContain(writeId)
     }
   })
