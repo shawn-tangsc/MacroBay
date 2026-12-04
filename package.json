@@ -82,7 +82,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/ws": "^8.18.1",
     "@vitejs/plugin-react-swc": "^3.11.0",
-    "electron": "^41.9.2",
+    "electron": "^45.6.1",
     "electron-builder": "26.18.0",
     "electron-vite": "^5.0.0",
     "happy-dom": "^20.10.6",
