@@ -99,8 +99,35 @@ describe('只读判读：哪条解读、能不能读', () => {
 
   it('reports in-flight without a summary id while a run is still queued', async () => {
     const result = await reader({ run: run('queued') })('item-1')
-    expect(result).toEqual({ itemId: 'item-1', state: 'in-flight', runId: 'mi-ar-1', currentEvidenceFingerprint: null })
+    expect(result).toMatchObject({ itemId: 'item-1', state: 'in-flight', runId: 'mi-ar-1', currentEvidenceFingerprint: null })
     expect('summaryId' in result).toBe(false)
+    // 指纹建不出来时必须带具名原因（`280a0ade0`）：空着与「没算过」同形，界面与日志都看不出卡在哪。
+    expect(result.currentEvidenceFingerprintReason ?? '').not.toBe('')
+  })
+
+  it('names the step that stopped the fingerprint, instead of leaving it unexplained', async () => {
+    // 确定性的一种「建不出」：这组找不到。原因必须是那个**具名码**，不是一句兜底。
+    const noGroup = createNewsInterpretationReader({
+      publicQueryService: {} as never,
+      pipeline: { listItems: () => [item], listRevisions: () => [] } as never,
+      repository: {
+        listEventGroups: () => [],
+        listRuns: () => [run('queued')],
+        getSnapshot: () => snapshot as never,
+        getSummaryForRun: () => summary
+      } as never,
+      timeZone: () => 'UTC',
+      now: () => asOf,
+      // 准入要一条判定（没有判定就不是「该不该解读」的问题）；这里只让准入通过，判据不参与。
+      latestNewsSentiment: () => ({
+        itemId: 'item-1', sourceId: 'coindesk-rss', publishedAt: item.publishedAt, scoredAt: asOf,
+        polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], reasonCode: 'c', engine: 'model', caveats: []
+      }) as never
+    })
+    const result = await noGroup('item-1')
+    // 这一组不存在：判读就是「没有过」；但「哪一步停住了指纹」仍要说得出来。
+    expect(result).toMatchObject({ state: 'none', currentEvidenceFingerprint: null })
+    expect(result.currentEvidenceFingerprintReason).toBe('no-group')
   })
 
   it('does not report a stalled run as in flight: a dead run must not read as "being generated"', async () => {
