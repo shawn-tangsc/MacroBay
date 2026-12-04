@@ -4,9 +4,8 @@ import type { RedeliverReasonCode } from '@platform/notifications/runtime/notifi
 import { getPosterPublish } from '@platform/ai/agent-platform/channels/channelPosterPublishRegistry'
 import type { DailyBriefingDocument, DailyBriefingLocale } from '../../../contracts/dailyBriefing'
 import type { DailyBriefingNoticeSubmit } from './dailyBriefingNotifier'
-import { notifyDailyBriefing } from './dailyBriefingNotifier'
+import { briefingTimeLabel, notifyDailyBriefing } from './dailyBriefingNotifier'
 import type { BriefingDiagnosticLog } from './dailyBriefReadinessGate'
-import { briefingBadgeTitleLine } from './dailyBriefingNoticeSentences'
 
 /**
  * 「把眼前这一版发布到手机」：**先把这一版写进通知记录，再用回执里的记录身份推那一条**。
@@ -44,7 +43,15 @@ export type BriefingPublishDeps = Readonly<{
    * 页头那句「今天开不开市」也取自这一份（`document.session`），不另读一次库。
    */
   readEdition: (input: Readonly<{ date: string; locale: DailyBriefingLocale; periodId: string }>) => Promise<Readonly<{
-    document: { lede: { text: string }; session?: DailyBriefingDocument['session'] }
+    document: {
+      lede: { text: string }
+      session?: DailyBriefingDocument['session']
+      /**
+       * 这一期自己的截止与它自己的时区：自动那条的正文里有「12/04 20:00」这个时刻，
+       * 手动这条要发同一句就必须从同一处算出来，否则两条字面不同（用户 2026-12-04 20:0x）。
+       */
+      edition: Pick<DailyBriefingDocument['edition'], 'windowEnd' | 'timeZone'>
+    }
   }> | undefined>
   /** 通知提交端口；未装配时无法先写记录。 */
   submit: DailyBriefingNoticeSubmit | undefined
@@ -70,18 +77,6 @@ export type BriefingRedeliver = NonNullable<BriefingPublishDeps['redeliver']>
  * 服务侧只需要这一个入口：把存储、通知端口与时钟交给它，拿回 `publishToPhone` 方法。
  * 抽成工厂是为了让服务在体积门上不再加长——那里已经有 200 行生成流程，不该再多一段搬运。
  */
-/**
- * 手动「发布频道」的 caption：**徽记标题行 + 空行 + 导读**。
- *
- * 导读为空时只留标题行（不留一个空段）。平台的「图不带 caption」是**自动那条**的既有约定，
- * 手动这条本来就能带 caption——这里只改内容，不动平台约定。
- */
-export function briefingPushCaption(subject: Readonly<{ lede: string }>, locale: DailyBriefingLocale): string {
-  const title = briefingBadgeTitleLine(locale)
-  const lede = subject.lede.trim()
-  return lede === '' ? title : `${title}\n\n${lede}`
-}
-
 export function createPublishToPhone(deps: Readonly<{
   store: Pick<DailyBriefingStore, 'get'>
   submit: DailyBriefingNoticeSubmit | undefined
@@ -113,42 +108,48 @@ export async function publishBriefingToPhone(
   if (deps.redeliver === undefined) return { kind: 'rejected', reason: 'runtime-unavailable' }
   const editionId = briefingPushEditionId(input)
   // 先写/更新记录（deliver: false）：库里已有这一版的记录时这一步是合并，不会多一行。
+  // **正文交的就是自动那条的同一份成品**（同一个 `readyCopy`：标题 + 事实句 + 开市句 + 导读），
+  // 包括「12/04 20:00」那个时刻——它由这一期自己的截止与时区算出来，不是另编一句。
+  //
+  // 为什么必须逐字相同：合并规则里「正文取最新一次」，手动这条若少传一段，它会把自动写好的
+  // 记录正文**覆盖**成残缺版，随后重投发出去的就是残缺那句（用户 2026-12-04 20:0x 比出来的差异）。
   const receipt = await notifyDailyBriefing(deps.submit, {
     kind: 'ready', date: input.date, periodId: input.periodId, editionId, locale: input.locale, deliver: false,
-    // 手动那条也带导读：从这一版的 document 取，和自动路径共用同一个拼句函数。
-    // 页头那句开市状态同出一源（`document.session`）：普通日子没有这个字段，正文就不多一段。
     lede: edition.document.lede.text,
+    timeLabel: briefingTimeLabel(edition.document.edition.windowEnd, edition.document.edition.timeZone),
+    // 页头那句开市状态同出一源（`document.session`）：普通日子没有这个字段，正文就不多一段。
     ...(edition.document.session === undefined ? {} : { session: edition.document.session })
   }, deps.now(), deps.log)
   // 推的是**回执里那条记录**，不是自己拼出来的键：没有回执就没有可推的东西，不许假装推了。
   if (receipt === null || receipt.kind === 'rejected' || receipt.kind === 'delegated' || receipt.kind === 'collapsed') {
     return { kind: 'rejected', reason: 'runtime-unavailable' }
   }
-  // **路由按本次请求的意图**：这次带了海报才走海报那一路（按通道能力选形态），
-  // 没带就照旧只发文字——暂存区里躺着旧海报也不许改变这次发什么（否则「只发文字」会发出图）。
+  // **文字先发**：走平台「把这条已有记录再推一次」那一个入口——与自动推送同一条流水线、同一份
+  // 记录里的成品句子（title / body / reason 全从这里取）。手动侧不再自己拼「徽记行 + 导读」，
+  // 那是第二份文案，两处各拼一次就会长成两句不同的话（用户 2026-12-04 20:0x 的要求）。
+  const text = await deps.redeliver({ recordId: receipt.recordId, editionId, locale: input.locale })
+  if (text.kind === 'rejected') return { kind: 'rejected', reason: text.reason }
+  // 只发文字：到这里就完事。图片那一路连试都不试（读者选的是「只发文字」，不是「先图后文」）。
+  if (input.withPoster !== true) return { kind: 'accepted', recordId: receipt.recordId, delivery: text.delivery }
+  // **图跟在文字后面**，不是把导读塞进图里：图带 caption 就与刚才那条文字重复了一遍。
+  // 发图仍走平台「按通道能力发这一版海报」那一个入口；`caption: ''` 是「图上不写字」的唯一表达。
   const poster = getPosterPublish()
-  if (poster !== null) {
-    const sent = await poster({
-      recordId: receipt.recordId,
-      edition: { date: input.date, periodId: input.periodId, locale: input.locale },
-      // 手动这条只有「图 + 导读」，读者在图和字上都看不到「哪一类」。caption 开头补一行徽记标题
-      // （用户 2026-12-04）；值取自那张唯一表，不在这里写 emoji / 干支。
-      // 紧贴**这一个**构造器：一次只有「导读文本 + 语言」两个输入，两条发送路径共用。
-      caption: briefingPushCaption({ lede: edition.document.lede.text }, input.locale),
-      // 意图：这次带了海报就按通道能力发图；没带就是「只发文字」（每条通道都发导读）。
-      mode: input.withPoster === true ? 'image' : 'text'
-    })
-    if (sent.kind === 'published') {
-      // 一条通道都没发，是因为**这一版刚才已经发过了**（平台按已送达通道跳过重发）：完成态，不是失败。
-      // 以前它被写成「整条被拒」——读者连点三次看到三根红条，而手机上早就有那张图（2026-12-04）。
-      const alreadySent = sent.channels.length === 0
-      return { kind: 'accepted', recordId: receipt.recordId, delivery: sent.delivery, ...(alreadySent ? { alreadySent: true } : {}) }
-    }
-    // 整条不发：不偷偷降级成纯文字（图生成/来源/导读长度与「通道没能力」是两件事）。
-    // 但**原因必须带出来**：码进回执给界面分句，也写一条 appLog（这一支以前一句都不记）。
-    const failureCode = sent.code ?? 'channel-rejected'
-    deps.log?.('warn', 'MI_DAILY_BRIEF_PUSH_REFUSED', { editionId, code: failureCode, ...(sent.detail === undefined ? {} : { detail: sent.detail }) })
-    return { kind: 'rejected', reason: 'poster-refused', failureCode, ...(sent.detail === undefined ? {} : { failureDetail: sent.detail }) }
+  if (poster === null) return { kind: 'accepted', recordId: receipt.recordId, delivery: text.delivery }
+  const sent = await poster({
+    recordId: receipt.recordId,
+    edition: { date: input.date, periodId: input.periodId, locale: input.locale },
+    caption: '',
+    mode: 'image'
+  })
+  if (sent.kind === 'published') {
+    // 一张都没发，是因为**这一版刚才已经发过了**（平台按已送达通道跳过重发）：完成态，不是失败。
+    // 以前它被写成「整条被拒」——读者连点三次看到三根红条，而手机上早就有那张图（2026-12-04）。
+    const alreadySent = sent.nothingToSend === true
+    return { kind: 'accepted', recordId: receipt.recordId, delivery: sent.delivery, ...(alreadySent ? { alreadySent: true } : {}) }
   }
-  return deps.redeliver({ recordId: receipt.recordId, editionId, locale: input.locale })
+  // 图没发出去。文字已经先走了，所以这里只报**图这一段**：码原样带出给界面分句，也写一条 appLog
+  // （这一支以前一句都不记）。重试只会补图——文字那条已在终态，平台不会重发第二遍。
+  const failureCode = sent.code ?? 'channel-rejected'
+  deps.log?.('warn', 'MI_DAILY_BRIEF_PUSH_REFUSED', { editionId, code: failureCode, ...(sent.detail === undefined ? {} : { detail: sent.detail }) })
+  return { kind: 'rejected', reason: 'poster-refused', failureCode, ...(sent.detail === undefined ? {} : { failureDetail: sent.detail }) }
 }
