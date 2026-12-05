@@ -288,6 +288,19 @@ mi: miText['zh-CN'],
             briefingFailedUnknownReason: '原因没有记录',
             /** 日历播报那一行的可访问名：点它去日历看那一场。 */
             openCalendarBroadcast: '打开 {time} 的日历播报',
+            /**
+             * DSH 报错翻成读者句子（用户 2026-12-05「dsh 的报错是要发通知的」）。
+             * 任务级失败复用它所属任务既有的那条通知，只有系统级（额度/DSH 没在跑）另发一条。
+             */
+            dshFailure: {
+              quota: '模型额度用尽了，今天这几条分析都没跑成；充值后会自动恢复。',
+              unavailable: '本地 AI 运行环境没在跑，这次没生成；重启应用后会恢复。',
+              'run-timeout': '这次等太久没等到回答，已经停下。',
+              'run-failed': 'AI 这次报错了，这条没生成。',
+              'run-stopped': '这次生成被中途停掉了。',
+              'empty-output': 'AI 这次的回答是空的，这条没生成。',
+              'output-truncated': 'AI 这次只回了一半，没有拿它当结果。'
+            },
             // 时间轴跨事件组：同一屏出现多个事件时，每行标出它属于哪条事件、在说什么，
             // 否则相隔几十秒的两条结论（一条消息面、一条宏观）看起来像重复发布。
             groupTypes: { macro: '宏观', 'market-reaction': '行情反应', capital: '资金面', sentiment: '消息面', funding: '资金费率', 'cross-asset': '跨资产' },
@@ -2369,6 +2382,15 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             briefingFailed: 'This daily brief was not generated ({reason}). Open it to see this issue’s attempts.',
             briefingFailedUnknownReason: 'reason not recorded',
             openCalendarBroadcast: 'Open the calendar broadcast of {time}',
+            dshFailure: {
+              quota: 'The model account is out of credit, so today’s analyses did not run. They resume after a top-up.',
+              unavailable: 'The local AI runtime is not running, so this one was not generated. Restarting the app brings it back.',
+              'run-timeout': 'This one waited too long for an answer and was stopped.',
+              'run-failed': 'The AI reported an error, so this one was not generated.',
+              'run-stopped': 'This run was stopped before it finished.',
+              'empty-output': 'The AI answered with nothing, so this one was not generated.',
+              'output-truncated': 'The AI answered only in part, so it was not used as a result.'
+            },
             // The list spans event groups: on one screen each row says which event it belongs to,
             // so two conclusions seconds apart do not read as the same one posted twice.
             groupTypes: { macro: 'Macro', 'market-reaction': 'Market reaction', capital: 'Capital flows', sentiment: 'News', funding: 'Funding', 'cross-asset': 'Cross-asset' },

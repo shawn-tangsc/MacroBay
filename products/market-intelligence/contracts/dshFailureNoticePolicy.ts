@@ -1,0 +1,80 @@
+/**
+ * DSH 报错该发哪一层通知（用户 2026-12-05：「dsh 的报错是要发通知的」）。
+ *
+ * 两层，只有第二层新开一条通知——**同一次失败绝不发两条**：
+ *
+ * 1. **任务级**（某一次日报/分析/解读跑挂了）：复用该任务**既有的**失败通知，把 DSH 码翻成一句人话
+ *    塞进原因里，不新开事件、不加发一条。日报已有 `briefing.failed`，分析有它自己那套。
+ * 2. **系统级**（会影响所有任务的那种）：模型额度用尽、DSH 没在跑。这两类读者能自己处理（充值 / 重启），
+ *    所以进通知中心 + 桌面通知；**只有额度推手机**——「DSH 没在跑」是本地动作，手机上收到也做不了什么，
+ *    留在桌面即可。同类同一天只发一次（去重键＝码 + 日期），不让日报、复盘、解读各发一条。
+ *
+ * 文案一个字都不在这里：码 → 文案键，句子在 `productText.pages.intelligence.portal.analysisTimeline.dshFailure`。
+ */
+import type { DshInvocationOutcome } from '@platform/desktop/main/dsh/dshInvocationOutcome'
+
+/** 端口/映射层给出的失败码（不含 `running/completed/waiting-human`）。 */
+export type DshFailureCode =
+  | 'dsh-model-quota'
+  | 'dsh-unavailable'
+  | 'dsh-run-timeout'
+  | 'dsh-run-failed'
+  | 'dsh-run-stopped'
+  | 'dsh-empty-output'
+  | 'dsh-output-truncated'
+
+export type DshFailureNoticePolicy = Readonly<{
+  /** `task` 走所属任务既有的失败通知；`system` 另发一条系统通知。 */
+  layer: 'task' | 'system'
+  /** 是否推手机。任务级恒为 false（它已经在那条任务自己的通知里）。 */
+  phone: boolean
+}>
+
+export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureNoticePolicy>> = Object.freeze({
+  // 读者能自己处理（充值）：系统级 + 手机，值得把人从别处叫回来。
+  'dsh-model-quota': Object.freeze({ layer: 'system', phone: true }),
+  // 本地重启就能恢复：系统级、进中心与桌面，但不推手机（手机上做不了这件事）。
+  'dsh-unavailable': Object.freeze({ layer: 'system', phone: true }),
+  'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-run-stopped': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-empty-output': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-output-truncated': Object.freeze({ layer: 'task', phone: false })
+})
+
+/** 文案键的一段：句子在 `productText…analysisTimeline.dshFailure[<这一段>]`。 */
+export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = Object.freeze({
+  'dsh-model-quota': 'quota',
+  'dsh-unavailable': 'unavailable',
+  'dsh-run-timeout': 'run-timeout',
+  'dsh-run-failed': 'run-failed',
+  'dsh-run-stopped': 'run-stopped',
+  'dsh-empty-output': 'empty-output',
+  'dsh-output-truncated': 'output-truncated'
+})
+
+/** 系统级通知的去重键：同类同一天只一条。 */
+export function dshSystemNoticeKey(code: DshFailureCode, date: string): string {
+  return `dsh-system:${code}:${date}`
+}
+
+/**
+ * 这一次要不要发系统通知。任务级的码**永远返回 false**（它已经有自己的任务通知），
+ * 系统级的码看当天发过没有——发过就不再发，发过几次都一样。
+ */
+export function shouldSendDshSystemNotice(input: Readonly<{
+  code: DshFailureCode
+  date: string
+  alreadySentToday: readonly string[]
+}>): boolean {
+  if (dshFailureNoticePolicy[input.code].layer !== 'system') return false
+  return !input.alreadySentToday.includes(dshSystemNoticeKey(input.code, input.date))
+}
+
+/** 从端口四态里挑出可通知的失败码；`running/completed/waiting-human/timeout` 各有各的处理。 */
+export function dshFailureCodeOf(outcome: DshInvocationOutcome): DshFailureCode | undefined {
+  if (outcome.state === 'failed') return outcome.code
+  if (outcome.state === 'timeout') return 'dsh-run-timeout'
+  if (outcome.state === 'unavailable') return 'dsh-unavailable'
+  return undefined
+}
