@@ -15,14 +15,22 @@ import { join } from 'node:path'
 export const AVATAR_DATA_URL_LIMIT = 160_000
 
 /**
- * 有图片头像的三个生肖（其余九个仍是图形头像）。**运行期读文件转 data URL**，不构建期烘：
+ * 有图片头像的生肖（其余仍是图形头像）。**运行期读文件转 data URL**，不构建期烘：
  * 构建期烘要在生成器里再写一份路径表（那是另一条线的文件），而这里读一次文件很便宜；
  * 读不到就退回图形头像，不阻塞建角色。
+ *
+ * 素材统一为 512×512 JPEG（约 45–50 KB，base64 后仍远低于 160 000 上限），
+ * 由用户提供的原图居中裁方生成——竖版原图不裁会把人脸压扁。
  */
 export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.freeze({
   'zodiac-rat': 'assets/brand/agent-rat.jpg',
-  'zodiac-pig': 'assets/brand/agent-pig.jpg',
-  'zodiac-rooster': 'assets/brand/agent-rooster.jpg'
+  'zodiac-tiger': 'assets/brand/agent-tiger.jpg',
+  'zodiac-rabbit': 'assets/brand/agent-rabbit.jpg',
+  'zodiac-dragon': 'assets/brand/agent-dragon.jpg',
+  'zodiac-snake': 'assets/brand/agent-snake.jpg',
+  'zodiac-monkey': 'assets/brand/agent-monkey.jpg',
+  'zodiac-rooster': 'assets/brand/agent-rooster.jpg',
+  'zodiac-pig': 'assets/brand/agent-pig.jpg'
 })
 
 /** 读一个角色的图片头像；读不到返回 undefined（退回图形）。 */
