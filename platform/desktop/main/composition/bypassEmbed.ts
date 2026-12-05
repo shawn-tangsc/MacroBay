@@ -9,6 +9,7 @@ import { createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
+import { getPlatformLog } from './platformCore'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
 import {
   createBypassEmbedCredentialSource,
@@ -81,7 +82,7 @@ export function createBypassEmbedComposition(input: {
     startServer: ({ tools, onEvent }) => startIntelligenceMcpServer({ tools, onEvent }),
     stopServer: () => stopIntelligenceMcpServer(),
     log: (line) => {
-      console.warn(`[bypass-embed] ${line}`)
+      getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
     }
   })
 
@@ -102,25 +103,28 @@ export function createBypassEmbedComposition(input: {
     // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: readSharedWritingBlock(),
     onPresetsFailure: (reason) => {
-      console.warn(`[bypass-embed] presets ${reason}`)
+      getPlatformLog().log('warn', 'bypass-embed.presets', { reason })
     },
     startMcp: () => mcp.start(),
     stopMcp: () => mcp.stop(),
+    onLog: (event, fields) => {
+      getPlatformLog().log('warn', `bypass-embed.${event}`, fields ?? {})
+    },
     onMcpLog: (line) => {
-      console.warn(`[bypass-embed] ${line}`)
+      getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
     },
     onStartupNoticeFailure: (reason) => {
-      console.warn(`[bypass-embed] welcome-notice ${reason}`)
+      getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
     },
     // 团队形态默认关：只有显式打开才写 ds-bot 的出厂配置与花名册（见 bypassEmbedDsBot 注释）。
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
     // 安装包里的落点；开发期没有这个目录，开关打开时只会留一条具名日志。
     dsBotBundleRoot: dsBotBundlePath(input.resourcesPath),
     onDsBotVersion: (version) => {
-      console.warn(`[bypass-embed] ds-bot bundle ${version}`)
+      getPlatformLog().log('info', 'bypass-embed.ds-bot.bundle', { version })
     },
     onDsBotFailure: (reason) => {
-      console.warn(`[bypass-embed] ds-bot ${reason}`)
+      getPlatformLog().log('warn', 'bypass-embed.ds-bot', { reason })
     },
     sweepOrphans: () => {
       // 判据见 bypassEmbedWorkspace.isBypassOrphan：命令行 + 打开着我们的目录，两条都要中。

@@ -5,7 +5,15 @@ import { join } from 'node:path'
 
 import { createElectronSecretVault } from '../../../secrets'
 import { redactText } from '../../../secrets/redaction/redactText'
-import { createAppLog } from '../../../observability/logging/appLog'
+import { createAppLog, type AppLog } from '../../../observability/logging/appLog'
+
+let platformLogRef: AppLog | null = null
+
+/** 取平台日志（由 createPlatformCore 装配时登记）：旁路等切片留具名日志，不各自再开写入器。 */
+export function getPlatformLog(): AppLog {
+  if (platformLogRef === null) throw new Error('platform-log-unavailable')
+  return platformLogRef
+}
 import { registerBootMarkSink } from '../../window/bootMarks'
 import { markRendererFirstFrame, isRendererFirstFrameMessage } from '../../window/rendererFirstFrame'
 import { registerRendererProcessDiagnosticListener } from '../../window/rendererProcessDiagnostics'
@@ -53,6 +61,7 @@ const appLog = createAppLog({
   directory: join(userDataPath, 'logs'),
   redact: (text) => redactText(text).text
 })
+platformLogRef = appLog
 // 启动时间线打点（`window/bootMarks.ts`）与其它启动事件同一个日志、同一个时钟。
 registerBootMarkSink((mark, at) => appLog.log('info', 'boot.mark', { mark, at }))
 // 首帧从「一行日志」变成「可以等」：渲染层打出 `first-frame` 时唤醒等待者（`waitForRendererFirstFrame`）。

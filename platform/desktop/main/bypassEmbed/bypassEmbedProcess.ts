@@ -1,5 +1,5 @@
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedProxy'
@@ -7,6 +7,8 @@ import { ensureAgentPresets } from './bypassEmbedPresets'
 import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDsBotPresets } from './bypassEmbedDsBot'
+import { presentSections, readPatchText } from './bypassPatchWriter'
+import { createProcessRecordStore } from './bypassEmbedProcessRecord'
 import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
 import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
 import { ensureDsBotBundleEntry } from './bypassEmbedDsBot'
@@ -100,6 +102,11 @@ export function createBypassEmbedProcess(input: {
   startMcp?: () => Promise<{ url: string; token: string } | null>
   /** 退出时收掉 MCP 服务（与子进程同生共死：服务留在那里只会白占端口）。 */
   stopMcp?: () => Promise<void>
+  /**
+   * 具名日志出口（**不含令牌**）：每一次状态变化、每一次启动异常都要有一条。
+   * 2026-12-05 缺陷：拿到 non-ready 时主进程一行日志都不打，用户只看到「读取失败」。
+   */
+  onLog?: (event: string, fields?: Record<string, unknown>) => void
   /** MCP 相关的具名日志出口（**不含令牌**）。 */
   onMcpLog?: (line: string) => void
   /** 首启说明预置失败时的唯一出口：留具名日志，页面不为它起不来（最坏 = 首启弹一次说明）。 */
@@ -138,56 +145,24 @@ export function createBypassEmbedProcess(input: {
   let stdoutTail = ''
 
   const setState = (next: BypassEmbedState): BypassEmbedState => {
+    input.onLog?.('bypass.state', {
+      status: next.status,
+      ...(next.status === 'failed' ? { reason: next.reason } : {}),
+      ...(next.status === 'ready' ? { port: next.port } : {})
+    })
     state = next
     input.onStateChange?.(next)
     return next
   }
 
-  /**
-   * 删记录文件，绝不抛。
-   *
-   * `force: true` 只压 ENOENT，压不住 ENOTDIR——私有根被人占成文件时（只读盘、路径冲突），
-   * 清理动作自己会把失败路径也炸掉，于是「具名失败」变成了一个裸异常。
-   */
-  const removeRecordQuietly = (): void => {
-    try {
-      rmSync(recordPath, { force: true })
-    } catch {
-      /* 父路径都不是目录，无从删除；这本来就是要报的那件事 */
-    }
-  }
-
-  /** 只清「三者全同」的残留：pid 活着、命令与启动时刻都与记录一致。 */
-  const cleanupStale = (): void => {
-    if (!existsSync(recordPath)) return
-    let record: { pid?: unknown; startedAt?: unknown; command?: unknown } | null = null
-    try {
-      record = JSON.parse(readFileSync(recordPath, 'utf8')) as Record<string, unknown>
-    } catch {
-      rmSync(recordPath, { force: true })
-      return
-    }
-    const pid = typeof record?.pid === 'number' ? record.pid : null
-    const startedAt = typeof record?.startedAt === 'string' ? record.startedAt : null
-    const command = typeof record?.command === 'string' ? record.command : null
-    if (pid !== null && startedAt !== null && command !== null) {
-      const actual = deps.readProcess(pid)
-      // 逐字比：launcher 会 exec 成 Electron 二进制，命令行第一个字就变了，拿 launcher 路径去 includes 永远不中（实测）。
-      if (actual !== null && actual.startedAt === startedAt && actual.command === command) {
-        deps.kill(pid, 'SIGTERM')
-      }
-    }
-    // 记录本身无论清没清掉进程都要删：留着只会让下一次启动再判断一次同一个死 pid。
-    removeRecordQuietly()
-  }
-
+  const record = createProcessRecordStore({ recordPath, root: config.root })
+  const removeRecordQuietly = (): void => record.remove()
+  const cleanupStale = (): void => record.cleanupStale((pid: number) => deps.readProcess(pid), deps.kill)
   const writeRecord = (pid: number): void => {
     const actual = deps.readProcess(pid)
+    // 命令取 ps 里的真实值（launcher 会 exec 成 Electron）：拿 launcher 路径去比永远不中。
     if (actual === null) return
-    mkdirSync(config.root, { recursive: true })
-    // 只写 pid / 启动时刻 / 命令：**token 与地址不落盘**。
-    // 命令取 ps 里的真实值（launcher 会 exec 成 Electron），不是 launcher 路径——否则下次比对不上。
-    writeFileSync(recordPath, JSON.stringify({ pid, startedAt: actual.startedAt, command: actual.command }), 'utf8')
+    record.write({ pid, startedAt: actual.startedAt, command: actual.command })
   }
 
   const killChild = (): void => {
@@ -367,6 +342,11 @@ export function createBypassEmbedProcess(input: {
       }
     }
 
+    // 「本该有哪几段」不靠人记：每次启动把实际存在的段记进日志，缺一段当场看得见。
+    input.onLog?.('bypass.patch', {
+      sections: presentSections(readPatchText(join(config.root, 'dsh-home'))).join(',')
+    })
+
     setState({ status: 'starting' })
     stdoutTail = ''
 
@@ -440,7 +420,12 @@ export function createBypassEmbedProcess(input: {
     // 结构性保险：任何路径都不允许「旧的还活着又起一个新的」——那正是真机上
     // 「一个打开两个进程、process.json 只记得住后一个」的形状。
     if (child !== null) killChild()
-    inFlight = startOnce().finally(() => {
+    inFlight = startOnce().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error)
+      const stack = error instanceof Error ? (error.stack ?? '').split('\n').slice(1, 5).join(' | ') : ''
+      input.onLog?.('bypass.start-threw', { message, stack })
+      return fail('start-threw')
+    }).finally(() => {
       // 失败也要清掉：否则一次失败就把重试路径永久堵死。
       inFlight = null
     })

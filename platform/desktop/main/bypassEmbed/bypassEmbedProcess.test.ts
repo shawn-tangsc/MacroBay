@@ -710,3 +710,61 @@ describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
     expect(resolved).toBe(realpathSync(bundle))
   })
 })
+
+describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）', () => {
+  it('拿不到凭据 → 日志里有 bypass.state 且带 reason', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const root = tempRoot()
+    const { process } = (() => {
+      const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 200 }
+      return {
+        process: createBypassEmbedProcess({
+          config,
+          killGraceMs: 5,
+          resolveCredential: async () => null,
+          onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
+          deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+        })
+      }
+    })()
+    const state = await process.start()
+    expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
+    expect(logs.some((entry) => entry.event === 'bypass.state' && entry.fields?.reason === 'model-credential-missing')).toBe(true)
+  })
+
+  it('启动过程抛错 → bypass.start-threw，且返回具名失败（不是把异常丢给渲染层）', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const root = tempRoot()
+    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 200 }
+    const process = createBypassEmbedProcess({
+      config,
+      killGraceMs: 5,
+      resolveCredential: async () => { throw new Error('vault-unreadable') },
+      onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
+      deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+    })
+    const state = await process.start()
+    expect(state).toEqual({ status: 'failed', reason: 'start-threw' })
+    expect(logs.some((entry) => entry.event === 'bypass.start-threw' && String(entry.fields?.message).includes('vault-unreadable'))).toBe(true)
+  })
+
+  it('每次启动把覆盖层里实际有哪几段记进日志', async () => {
+    const logs: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const root = tempRoot()
+    const child = fakeChild()
+    const config = { ...resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+    const process = createBypassEmbedProcess({
+      config,
+      killGraceMs: 5,
+      sharedWritingBlock: '共用写法',
+      onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
+      deps: { spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5092/?token=t\n'))
+    await pending
+    const patchLog = logs.find((entry) => entry.event === 'bypass.patch')
+    expect(String(patchLog?.fields?.sections)).toContain('presets')
+    expect(String(patchLog?.fields?.sections)).toContain('notice')
+  })
+})
