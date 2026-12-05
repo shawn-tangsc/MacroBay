@@ -10,6 +10,7 @@ import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypass
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { getPlatformLog } from './platformCore'
+import { getPlatformFetch } from '../../../network/platformFetch'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
 import {
   createBypassEmbedCredentialSource,
@@ -19,6 +20,12 @@ import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
+import {
+  buildRosterPlans,
+  ensureDsBotRoster,
+  readBotNames,
+  sessionDirExists
+} from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
@@ -86,6 +93,9 @@ export function createBypassEmbedComposition(input: {
     }
   })
 
+  // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
+  const sharedWriting = readSharedWritingBlock()
+
   const process = createBypassEmbedProcess({
     config,
     resolveCredential: () => credential.resolve(),
@@ -101,7 +111,7 @@ export function createBypassEmbedComposition(input: {
     skillsRoot: join(globalThis.process.cwd(), 'products', 'market-intelligence', 'agents', 'skills'),
     // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
     // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
-    sharedWritingBlock: readSharedWritingBlock(),
+    sharedWritingBlock: sharedWriting,
     onPresetsFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.presets', { reason })
     },
@@ -112,6 +122,31 @@ export function createBypassEmbedComposition(input: {
     },
     onMcpLog: (line) => {
       getPlatformLog().log('warn', 'bypass-embed.mcp', { line })
+    },
+    // 子进程 ready 之后再走它自己的创建路径建角色：失败只记日志，页面不受影响。
+    onReady: ({ url }) => {
+      if (sharedWriting === undefined) return
+      const dshHome = join(config.root, 'dsh-home')
+      void ensureDsBotRoster({
+        url,
+        plans: buildRosterPlans({ sharedWriting }),
+        existingNames: readBotNames(dshHome),
+        // 出网守卫要求走平台适配器（proxy-aware）；目标是我们自己的回环端口。
+        fetchImpl: getPlatformFetch(),
+        sessionExists: (botId) => sessionDirExists(dshHome, botId),
+        log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
+      }).then((outcome) => {
+        if (outcome.failure !== undefined) {
+          getPlatformLog().log('warn', 'bypass-embed.roster-failed', {
+            kind: outcome.failure.kind,
+            detail: outcome.failure.detail
+          })
+        }
+      }).catch((error: unknown) => {
+        getPlatformLog().log('warn', 'bypass-embed.roster-threw', {
+          message: error instanceof Error ? error.message : String(error)
+        })
+      })
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })

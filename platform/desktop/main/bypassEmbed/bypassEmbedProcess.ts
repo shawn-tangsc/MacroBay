@@ -11,7 +11,7 @@ import { presentSections, readPatchText } from './bypassPatchWriter'
 import { createProcessRecordStore } from './bypassEmbedProcessRecord'
 import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
 import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
-import { ensureDsBotBundleEntry } from './bypassEmbedDsBot'
+import { applyDsBotPreSpawn } from './bypassEmbedDsBotPreSpawn'
 import {
   BYPASS_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
@@ -112,6 +112,11 @@ export function createBypassEmbedProcess(input: {
   onLog?: (event: string, fields?: Record<string, unknown>) => void
   /** MCP 相关的具名日志出口（**不含令牌**）。 */
   onMcpLog?: (line: string) => void
+  /**
+   * 子进程 ready 之后的钩子（不阻塞页面）：用来走 ds-bot 自己的创建路径把角色建回来。
+   * 实现里任何失败都只留日志，绝不影响页面可用。
+   */
+  onReady?: (info: { url: string; port: number }) => void
   /** 首启说明预置失败时的唯一出口：留具名日志，页面不为它起不来（最坏 = 首启弹一次说明）。 */
   onStartupNoticeFailure?: (reason: string) => void
   /**
@@ -293,42 +298,14 @@ export function createBypassEmbedProcess(input: {
       input.onStartupNoticeFailure?.(noticeResult)
     }
 
-    // 团队形态（ds-bot）：默认关；关着时这一步什么都不写，dump-config 与今天逐字相同。
-    if (input.dsBotEnabled === true) {
-      // 先接 bundle 再写出厂配置：配置行指向的是「这份包」，包没接上写配置没有意义。
-      const install = installDsBotBundle({
-        profileDir: join(config.root, 'dsh-home', 'profiles', 'web'),
-        packageDir: input.dsBotBundleRoot ?? '',
-        enabled: true
-      })
-      const bundleVersion = input.dsBotBundleRoot === undefined ? null : readPackageVersion(input.dsBotBundleRoot)
-      if (typeof install === 'string' && install.startsWith('failed:')) {
-        input.onDsBotFailure?.(`bundle ${install.slice('failed:'.length).trim()}`)
-      } else {
-        // 清单里声明这个 bundle（版本取包里那份，不写死）：DSH 按 profile 的 bundles 列表装载。
-        const entryResult = ensureDsBotBundleEntry({
-          profileDir: join(config.root, 'dsh-home', 'profiles', 'web'),
-          enabled: true,
-          packagePresent: install === 'installed' || install === 'already',
-          ...(bundleVersion === null ? {} : { version: bundleVersion })
-        })
-        if (typeof entryResult === 'string' && entryResult.startsWith('failed:')) {
-          input.onDsBotFailure?.(`bundle-entry ${entryResult.slice('failed:'.length).trim()}`)
-        }
-      }
-    }
-    const dsBotResult = ensureDsBotPresets({
+    // 团队形态（ds-bot）：安装包里的那份接进 profile + 写出厂预置（关着时一个字节不写）。
+    applyDsBotPreSpawn({
+      enabled: input.dsBotEnabled === true,
       dshHome: join(config.root, 'dsh-home'),
-      enabled: input.dsBotEnabled === true
+      bundleRoot: input.dsBotBundleRoot,
+      onFailure: input.onDsBotFailure,
+      onVersion: input.onDsBotVersion
     })
-    if (typeof dsBotResult === 'string' && dsBotResult.startsWith('failed:')) {
-      input.onDsBotFailure?.(dsBotResult)
-    }
-    // 版本判据：包新、profile 旧必须报出来（就地引用下物理上只可能有一份，这条是防退化的守卫）。
-    if (input.dsBotEnabled === true && input.dsBotBundleRoot !== undefined) {
-      const bundled = readPackageVersion(input.dsBotBundleRoot)
-      if (bundled !== null) input.onDsBotVersion?.(bundled)
-    }
 
     // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。
     // 任何一步失败都只留具名日志：工具没有就没有，页面照常起来。
@@ -413,7 +390,14 @@ export function createBypassEmbedProcess(input: {
         }
         // 记录写在 ready 之后：这时它已经 exec 成最终的 Electron 命令行，残留比对才比得上。
         if (spawned.pid !== undefined) writeRecord(spawned.pid)
-        settle(setState({ status: 'ready', url, port }))
+        const ready = setState({ status: 'ready', url, port })
+        // ready 之后再做「建角色」这类附加动作：它失败只让花名册少几条，不许拖住页面。
+        try {
+          input.onReady?.({ url, port })
+        } catch (error) {
+          input.onLog?.('bypass.on-ready-threw', { message: error instanceof Error ? error.message : String(error) })
+        }
+        settle(ready)
       }
 
       spawned.stdout?.on('data', (chunk: Buffer) => consume(chunk))
