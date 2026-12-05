@@ -1,0 +1,55 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { analysisInternalReasonCodes, readerVisibleTextDefect } from './analysisReaderVisibleText'
+
+/**
+ * 读者可见正文里的三类机器写法（用户 2026-12-05 真机：`<details><summary>`、
+ * `option-skew-query-unavailable`、`12-04T00:00Z`）。
+ *
+ * 判据只看形状，不读句子；这三条都不许退化成「禁词表」。
+ */
+describe('读者可见正文的形状判据', () => {
+  it('catches a folding tag, and does not fire on a comparison sign', () => {
+    expect(readerVisibleTextDefect({ conclusion: { summary: '四、数据缺口</details> <details><summary><b>x</b>' } }))
+      .toEqual({ kind: 'markup', value: '</details>' })
+    // `a < b` 是算式，不是标签：标签名后面必须跟 `>` 或属性。
+    expect(readerVisibleTextDefect({ conclusion: { summary: '成交量 a < b 时按区间对待。' } })).toBeUndefined()
+  })
+
+  it('catches a raw machine instant, and accepts the formatted way of saying the same day', () => {
+    expect(readerVisibleTextDefect({ knownFacts: [{ statement: '每日简报给到 6（日线，12-04T00:00Z）。' }] }))
+      .toEqual({ kind: 'raw-instant', value: '12-04T00:00Z' })
+    expect(readerVisibleTextDefect({ knownFacts: [{ statement: '每日简报给到 6 篇（日线，12 月 4 日收盘）。' }] })).toBeUndefined()
+  })
+
+  it('catches every internal reason code in the closed set, and nothing else hyphenated', () => {
+    for (const code of analysisInternalReasonCodes) {
+      expect(readerVisibleTextDefect({ conclusion: { summary: `期权那一半返回 ${code}。` } }), code)
+        .toEqual({ kind: 'internal-code', value: code })
+    }
+    // 英文里的连字符复合词不是码：闭集之外一个都不拦。
+    expect(readerVisibleTextDefect({ conclusion: { summary: 'A risk-off session with year-end flows.' } })).toBeUndefined()
+  })
+
+  it('does not police identity values — an event key may legitimately carry an instant', () => {
+    // `macro-calendar:official:2026-12-04T13:30:00.000Z` 是证据引用，不是读者读的句子。
+    expect(readerVisibleTextDefect({
+      knownFacts: [{ factId: 'mi-fact-1', statement: '这场发布在盘中落地。', evidenceRefIds: ['macro-calendar:official:2026-12-04T13:30:00.000Z'] }],
+      directions: [{ horizon: 'short', direction: 'bullish', rationale: '短期偏多。', confidence: 'medium', evidenceRefIds: [] }]
+    })).toBeUndefined()
+  })
+
+  it('keeps the closed set in step with the codes the contracts actually define', () => {
+    // 漂移守卫：契约里每一条 `*-query-unavailable` 都必须在闭集里，闭集里也不许多出已经不存在的码。
+    const contractsDir = join(import.meta.dirname, '..', '..', '..', 'contracts')
+    const found = new Set<string>()
+    for (const file of readdirSync(contractsDir)) {
+      if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
+      for (const match of readFileSync(join(contractsDir, file), 'utf8').matchAll(/'([a-z0-9-]+-query-unavailable)'/gu)) found.add(match[1]!)
+    }
+    for (const code of found) expect(analysisInternalReasonCodes, code).toContain(code)
+  })
+})

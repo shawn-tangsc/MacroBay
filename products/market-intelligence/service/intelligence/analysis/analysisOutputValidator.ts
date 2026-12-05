@@ -27,6 +27,7 @@ import { newsSentimentTriggerFactVerdict } from './newsSentimentTriggerFactValid
 import { macroReleaseTriggerFactsVerdict } from './macroReleaseTriggerFacts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { catalystsReferToKnownCalendarEvents, hasKnownReferences } from './analysisReferenceRules'
+import { readerVisibleTextDefect } from './analysisReaderVisibleText'
 import { marketAnalysisConclusionFields, marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import {
   hasExactKeys, isBoundedCollection, isBoundedText, isBoundedTextCollection, isEvidenceClaims,
@@ -237,6 +238,17 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // Every horizon must be answered for: a conclusion that speaks for one day and stays silent
   // about the month is not the answer the reader asked for, and the rule names itself so a
   // rejection is diagnosable.
+  // 读者可见正文里的三类机器写法（HTML 标签 / 原始时刻 / 内部原因码）：它们不是「写得不好」，
+  // 而是模型在替界面排版、替读者翻译。判据只看形状，见 `analysisReaderVisibleText`。
+  const visibleDefect = readerVisibleTextDefect(output)
+  if (visibleDefect !== undefined) {
+    const rule = visibleDefect.kind === 'markup'
+      ? analysisValidationRules.markupInBody
+      : visibleDefect.kind === 'raw-instant'
+        ? analysisValidationRules.rawInstantInBody
+        : analysisValidationRules.internalCodeInBody
+    return missingEvidence(rule, visibleDefect.value)
+  }
   if (!hasCompleteDirectionHorizons(output.directions)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
   // 操作方向必须是可执行的三档：给了「暂不判断」等于没给方向。
   if (!output.directions.every(entry => (marketAnalysisValidationPolicy.directionAdviceKeys as readonly string[]).includes(entry.direction))) {

@@ -962,3 +962,42 @@ describe('divergence consistency', () => {
       .toMatchObject({ ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, rule: 'shape:divergences' })
   })
 })
+
+/**
+ * 读者可见正文里的三类机器写法（用户 2026-12-05 真机）。
+ *
+ * 这三条拒收的是「模型在替界面排版 / 替读者翻译」那一类动作：HTML 标签、原始机器时刻、内部原因码。
+ * 判据只看形状——正文写得好不好不在这里判。
+ */
+describe('reader-visible machine shapes', () => {
+  const validate = (output: Record<string, unknown>) => validateAnalysisModelOutput(JSON.stringify(output), frozenSnapshot())
+
+  it('rejects a folding tag the model wrote into a block', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, dataGaps: ['四、数据缺口</details> <details><summary><b>四、数据缺口</b></summary>'] }
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-markup-in-body', detail: '</details>' })
+  })
+
+  it('rejects a raw machine instant in a fact statement', () => {
+    expect(validate({
+      ...validOutput(),
+      knownFacts: [{ factId: 'mi-fact-btc-return', statement: '每日简报给到 6 篇（日线，12-04T00:00Z）。', evidenceRefIds: ['mi-ev-market-move'] }]
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-raw-instant-in-body', detail: '12-04T00:00Z' })
+  })
+
+  it('rejects an internal reason code the model copied into the body', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, summary: '期权那一半返回 option-skew-query-unavailable，所以这次只按指数判。' }
+    })).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'analysis-internal-code-in-body', detail: 'option-skew-query-unavailable' })
+  })
+
+  it('still accepts the same facts written the way a reader reads them', () => {
+    expect(validate({
+      ...validOutput(),
+      conclusion: { ...validOutput().conclusion, summary: '期权那边的偏斜这次没拿到，所以这次只按恐惧贪婪指数判断（12 月 4 日收盘）。' },
+      knownFacts: [{ factId: 'mi-fact-btc-return', statement: '成交量 a < b 时按区间对待；日线给到 6 篇。', evidenceRefIds: ['mi-ev-market-move'] }]
+    })).toMatchObject({ ok: true })
+  })
+})

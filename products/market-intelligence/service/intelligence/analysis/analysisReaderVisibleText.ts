@@ -1,0 +1,96 @@
+import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
+
+/**
+ * 读者可见正文里**不许出现**的三类机器写法（用户 2026-12-05 真机）。
+ *
+ * 昨天正文里出现过 `<details><summary>`、`option-skew-query-unavailable`、
+ * `立（日线，12-04T00:00Z）` 三种字样。它们的共同点不是「写得不好」，而是**模型在替界面做事**：
+ * 排版（折叠）、翻译（内部码）、格式化（时刻）。所以判据只有形状，不读句子：
+ *
+ * - **HTML 标签**：折叠由渲染层的 `CollapsibleGroup` 按标题生成（`docs/development/collapsible-group.md`
+ *   写明调用方不许写 `<details>`）；正文里出现标签形态就是模型越界，一个都不该接受。
+ * - **原始机器时刻**：读者看到的时刻一律走统一格式化；正文里出现 ISO 瞬时说明这一格没人格式化。
+ * - **内部原因码**：码是闭集（下面这张表就是），读者可见正文里出现即拒——它该被翻成
+ *   「这次没拿到」这类人话。
+ *
+ * 三条都不匹配「句式」：没有任何词表、没有「不许出现某某说法」。
+ */
+
+/**
+ * 内部原因码的闭集：数据这一路读不到时，系统自己用的码。
+ *
+ * 两种来源：查询契约里每个数据源自己的 `*-query-unavailable`（七条），以及上下文缺口码
+ * （`MARKET_ANALYSIS_CONTEXT_CAVEATS`，模型真的会在输入里看到它们）。加新码时这里也要加——
+ * 守卫 `analysisReaderVisibleText.test.ts` 会扫契约里的码字面量，少一条即红。
+ */
+export const analysisInternalReasonCodes: readonly string[] = Object.freeze([
+  'calendar-query-unavailable',
+  'capital-conditions-query-unavailable',
+  'fear-greed-query-unavailable',
+  'funding-rate-history-query-unavailable',
+  'market-divergence-query-unavailable',
+  'open-interest-history-query-unavailable',
+  'option-skew-query-unavailable',
+  ...Object.values(MARKET_ANALYSIS_CONTEXT_CAVEATS)
+])
+
+export type ReaderVisibleTextDefect =
+  | Readonly<{ kind: 'markup'; value: string }>
+  | Readonly<{ kind: 'internal-code'; value: string }>
+  | Readonly<{ kind: 'raw-instant'; value: string }>
+
+/** 任何 HTML 标签形态（开/闭/自闭合）。`a < b` 这类比较式不会命中：标签名后面必须跟 `>` 或属性。 */
+const MARKUP_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>\n]{0,200})?\/?>/u
+/**
+ * 机器时刻：带年份的 `2026-12-04T00:00:00.000Z` 与读者真机里那种省掉年份的 `12-04T00:00Z`
+ * 都要抓——长什么样不重要，「正文里出现 T…Z 这种机器形态」才是缺陷。
+ */
+const RAW_INSTANT = /(?:\d{4}-)?\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?(?:\.\d{1,3})?Z/u
+/** 连字符 token：码的长相（`looksLikeReasonCode` 同一条形状，但这里只认闭集里的那几个）。 */
+const CODE_TOKEN = /[a-z0-9]+(?:-[a-z0-9]+)+/gu
+
+/**
+ * 不参与「读者可见正文」判定的键：它们的值是**身份**，不是给读者读的句子。
+ *
+ * 在 id 里出现 ISO 是正常的（`macro-calendar:official:2026-12-04T13:30:00.000Z`），拿它当
+ * 「正文没格式化」就误伤了；方向/周期/状态/资产都是闭集 token，也不是句子。
+ */
+const IDENTITY_KEYS = new Set(['calendarEventKey', 'direction', 'horizon', 'status', 'asset', 'stance'])
+
+const isIdentityKey = (key: string): boolean =>
+  IDENTITY_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids')
+
+function collectVisibleStrings(value: unknown, into: string[]): void {
+  if (typeof value === 'string') {
+    into.push(value)
+    return
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) collectVisibleStrings(item, into)
+    return
+  }
+  if (value === null || typeof value !== 'object') return
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (isIdentityKey(key)) continue
+    collectVisibleStrings(child, into)
+  }
+}
+
+/**
+ * 第一处违规（没有就 `undefined`）。顺序固定：排版 → 时刻 → 码，
+ * 因为一个段落里三样都有时，先说「不该自己排版」最贴近读者看到的样子。
+ */
+export function readerVisibleTextDefect(value: unknown): ReaderVisibleTextDefect | undefined {
+  const strings: string[] = []
+  collectVisibleStrings(value, strings)
+  for (const text of strings) {
+    const markup = MARKUP_TAG.exec(text)
+    if (markup !== null) return { kind: 'markup', value: markup[0] }
+    const instant = RAW_INSTANT.exec(text)
+    if (instant !== null) return { kind: 'raw-instant', value: instant[0] }
+    for (const token of text.match(CODE_TOKEN) ?? []) {
+      if (analysisInternalReasonCodes.includes(token)) return { kind: 'internal-code', value: token }
+    }
+  }
+  return undefined
+}
