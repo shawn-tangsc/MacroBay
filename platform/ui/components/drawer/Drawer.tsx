@@ -97,6 +97,15 @@ type DrawerBase = {
    */
   mode: DrawerMode
   /**
+   * **关掉开合过渡**（只此一档，且只收字面量 `false`；不传＝保持现状，16 个既有调用点不受影响）。
+   *
+   * 为什么需要：里面挂的是**原生子视图**时，HTML 过渡它跟不上——要么面板在滑、视图已在终点，
+   * 要么反过来；而量坐标必须在终值上。用时限去追动画（「等 350ms」）是猜的：它一改时长就又错。
+   *
+   * 只改「动」这一维：`mode` / `side` / `size` / `push` / `destroyOnHidden` 一个字不动。
+   */
+  motion?: false
+  /**
    * **几何轴**：抽屉贴哪一边。与 `mode` **正交**：两种模式都可以左置，默认右。
    *
    * 它只交给 antd 的 `placement`，不碰遮罩、焦点、容器与 Esc——那四件归 `mode`。
@@ -141,7 +150,7 @@ type DrawerHeaderShape =
 export type DrawerProps = DrawerBase & DrawerHeaderShape
 
 export function Drawer(props: DrawerProps): ReactElement {
-  const { open, onClose, size, footer, children, className, bodyClassName, resolveText, destroyOnHidden, push } = props
+  const { open, onClose, size, footer, children, className, bodyClassName, resolveText, destroyOnHidden, push, motion } = props
   const inline = props.mode === 'inline'
   const headless = props.header === 'none'
   const width = `min(${SIZE_PX[size]}px, ${VIEWPORT_CAP})`
@@ -213,7 +222,8 @@ export function Drawer(props: DrawerProps): ReactElement {
         传了只补正文这一类；头与页脚不开口子，那两个槽各有各的组件规则。
       */
       {...(bodyClassName === undefined ? {} : { classNames: { body: bodyClassName } })}
-      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, `drawer--${props.side ?? 'right'}`]
+      rootClassName={['drawer', `drawer--${size}`, `drawer--${props.mode}`, `drawer--${props.side ?? 'right'}`,
+        motion === false ? 'drawer--instant' : '']
         .filter(Boolean)
         .join(' ')}
       className={['drawer__panel', `drawer__panel--${props.contentPadding ?? 'default'}`, className]

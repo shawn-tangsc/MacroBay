@@ -96,3 +96,16 @@
 .drawer__panel--flush .ant-drawer-body {
   padding: 0;
 }
+
+/*
+ * 无过渡档（`motion={false}`）：只把「动」关掉。
+ *
+ * 里面挂原生子视图时，HTML 过渡只会让两边错位——面板在滑、视图已在终点（或反过来），
+ * 而量坐标必须落在终值上。关掉过渡后两者同时到位，不再需要「等 350ms」这类时限去追动画。
+ * 遮罩一起关：半透明的渐入也会让「面板已到位」这件事看起来慢半拍。
+ */
+.drawer--instant .ant-drawer-content-wrapper,
+.drawer--instant .ant-drawer-mask {
+  transition: none !important;
+  animation: none !important;
+}

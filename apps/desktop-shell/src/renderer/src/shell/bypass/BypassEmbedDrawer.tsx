@@ -49,11 +49,9 @@ export function rectKeyOf(rect: { x: number; y: number; width: number; height: n
 export const BYPASS_DRAWER_SETTLE_FRAMES = 2
 export const BYPASS_DRAWER_SETTLE_LIMIT_MS = 800
 /**
- * 「停稳」不许只看两帧相同：antd 的抽屉是**下一帧才开始**位移的，头两帧矩形还在起点（窗口外），
- * 会立刻被判成稳定 → 在动画起点就 attach（2026-12-05 真机 x=1080 就是这么来的）。
- * 所以再要一个最短等待：短于它，一律不算停稳。350 覆盖 antd 默认 0.3s 的开合时长。
+ * 抽屉这一档**没有开合过渡**（`motion={false}`），所以不再需要「等动画走完再量」——
+ * 那套 350ms 时限已经删掉：留着两套机制（无过渡 + 追动画时限），以后没人说得清是哪套在起作用。
  */
-export const BYPASS_DRAWER_SETTLE_MIN_MS = 350
 
 export type BypassEmbedDrawerProps = {
   language: AppLanguage
@@ -102,10 +100,6 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
       else stable = 0
       last = key
       const elapsed = performance.now() - startedAt
-      if (elapsed < BYPASS_DRAWER_SETTLE_MIN_MS) {
-        frame = requestAnimationFrame(tick)
-        return
-      }
       if (stable >= BYPASS_DRAWER_SETTLE_FRAMES || elapsed > BYPASS_DRAWER_SETTLE_LIMIT_MS) {
         setSettled(true)
         return
@@ -145,6 +139,8 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
       contentPadding="flush"
       // 里面是一整页，窄档会换成它自己的另一种排版（它自己的断点 684）——所以给宽的那一档。
       mode="modal"
+      // 里面挂原生子视图：HTML 过渡它跟不了，且坐标必须在终值上——所以这一档直接关掉过渡。
+      motion={false}
       size="full"
       open={open}
       onClose={close}

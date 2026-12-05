@@ -170,28 +170,12 @@ describe('整页形态：抽屉不碰聚焦开关', () => {
 })
 
 /**
- * 「时钟还没走完最短等待」＝动画起点：这时**不许 attach**。
- *
- * 2026-12-05 真机就是这么错的：antd 抽屉下一帧才开始位移，头两帧矩形还停在窗口外（x=1080），
- * 而「两帧相同就停稳」立刻成立 → 视图被摆到窗口外，只在右缘露一条。
+ * 这一档**没有开合过渡**（`motion={false}`），所以「等动画走完再量」那套时限已经删掉：
+ * 两套机制并存的话，以后没人说得清是哪套在起作用。这里钉住「确实传了 motion=false」。
  */
-describe('停稳判据：最短等待之前不许挂', () => {
-  it('时钟不动时不 attach（哪怕两帧矩形完全一样）', async () => {
-    clockStep = 0
-    // 把 rAF 换成「有限队列」：同步递归会把栈撑爆，队列才能安全地跑「很多帧」。
-    const queue: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-      if (queue.length < 200) queue.push(callback)
-      return queue.length
-    })
+describe('开合过渡：这一档关掉', () => {
+  it('motion={false} 传给了平台 Drawer', async () => {
     await mount(true)
-    await act(async () => {
-      for (let round = 0; round < 20 && queue.length > 0; round += 1) {
-        const pending = queue.splice(0)
-        for (const callback of pending) callback(0)
-      }
-    })
-    // 时钟没走完最短等待：跑多少帧都不许挂视图。
-    expect(bridge.attach).not.toHaveBeenCalled()
+    expect(pushed.props.at(-1)!.motion).toBe(false)
   })
 })
