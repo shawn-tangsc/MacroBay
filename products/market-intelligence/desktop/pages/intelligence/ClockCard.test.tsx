@@ -564,10 +564,10 @@ it('draws neither arrow nor name when the name card would cover the centre', asy
 })
 
 /**
- * 用户 2026-12-04 真机：过去区那枚**非农箭头没有名字卡**（其余四类都有名字）。
- * 这条把上一轮只做在结构日上的不变量扩到四类：任何箭头都必须有同名名字卡，数量相等。
+ * 用户 2026-12-04 真机：过去区那枚**非农箭头没有名字卡**。
+ * 用户 2026-12-05 否决「排不下就整条不画」：**四类永不让位**——四张名字卡与四个箭头必须都在。
  */
-it('never leaves a category arrow without its name card', async () => {
+it('always keeps four category arrows with four name cards, however they collide', async () => {
   // 四类同一天在 0° 附近：只有一张名字卡放得下，其余整条不上环。
   const sameDay: readonly ClockScheduleMetric[] = [
     { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
@@ -579,6 +579,6 @@ it('never leaves a category arrow without its name card', async () => {
   const arrows = host.querySelectorAll('path.mi-clock__arrow:not(.is-structure)').length
   const names = host.querySelectorAll('button.mi-clock__category-name').length
   expect(arrows, '四类箭头数必须等于名字卡数').toBe(names)
-  expect(names).toBeGreaterThan(0)
-  expect(arrows).toBeLessThan(4)
+  expect(names, '四类同一天发布也要四张名字卡').toBe(4)
+  expect(arrows).toBe(4)
 })

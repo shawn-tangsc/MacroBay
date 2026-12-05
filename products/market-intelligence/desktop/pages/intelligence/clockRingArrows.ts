@@ -33,6 +33,18 @@ export const clockArrowGeometry = Object.freeze({
   namePaddingX: 4,
   /** 名字卡的径向中心：放在流光外面、发丝线里面那条带上（用户 2026-11 定的 r92）。 */
   nameRadius: 92,
+  /**
+   * 四类名字卡挤在一起时的**第二档半径**（Chief 2026-12-05 定的错开规则：两档交替）。
+   * 在 r92 外面 14px，仍在卡内（卡半高 124，r106 + 半个卡高不越界）。
+   */
+  categoryAltNameRadius: 106,
+  /** 两档还撞时再沿角度微调，一次 6°，正负各试一次——方位上仍是那一天。 */
+  categoryAngleStepDeg: 6,
+  /**
+   * 角度最多试几档（±6 × 5 = ±30°）。12° 弧长在 r92 上只有约 19px，四张卡（23–26 宽）
+   * 靠两档半径是放不下的，必须把角度让到 ±30° 这一档才够——仍在那一天的方位上。
+   */
+  categoryAngleSteps: 5,
   /** 名字与轨道之间的间距。 */
   nameGap: 2,
   /** 名字盒离卡缘的最小内距（判据：≥4px）。 */
@@ -185,6 +197,56 @@ export function clockArrowPath(angle: number): string {
 }
 
 /**
+ * 摆**四类**的名字：**四类永不让位**（用户 2026-12-05：「非农的箭头呢？不管在不在正负 24 小时内，
+ * 箭头和面板都要有的呀」）。所以这里不做「降级」，只做错开：
+ *
+ * 1. 先按 r92；撞了就换第二档 r106（两档交替，径向差 14px）；
+ * 2. 两档都撞，再沿角度 ±6°、±12°、±18° 微调（方位上仍是那一天）；
+ * 3. 全试完还撞（理论上四张卡不可能），取**重叠最少**的那一档——卡必须存在。
+ *
+ * 盒子仍夹在卡内（离卡缘 ≥4px）；文字过长由 CSS 省略号 + `title` 处理，不再靠「不画」。
+ */
+export function placeCategoryNames(
+  inputs: readonly Readonly<{ key: string; angle: number; width: number }>[]
+): Readonly<Record<string, ClockNameBox>> {
+  const placed: ClockNameBox[] = []
+  const names: Record<string, ClockNameBox> = {}
+  const tiers = [clockArrowGeometry.nameRadius, clockArrowGeometry.categoryAltNameRadius]
+  const offsets: number[] = [0]
+  for (let step = 1; step <= clockArrowGeometry.categoryAngleSteps; step += 1) {
+    const delta = clockArrowGeometry.categoryAngleStepDeg * step
+    offsets.push(delta, -delta)
+  }
+  for (const input of inputs) {
+    let best: ClockNameBox | undefined
+    let bestOverlap = Number.POSITIVE_INFINITY
+    outer: for (const radius of tiers) {
+      for (const offset of offsets) {
+        const candidate = clockNameBoxAt(normalizeAngle(input.angle + offset), radius, input.width)
+        const overlap = placed.reduce((total, other) => total + overlapArea(candidate, other), 0)
+        if (overlap === 0) { best = candidate; bestOverlap = 0; break outer }
+        if (overlap < bestOverlap) { best = candidate; bestOverlap = overlap }
+      }
+    }
+    // 兜底不可能是 `undefined`（offsets 非空、tiers 非空），保留断言让类型收敛。
+    const chosen = best ?? clockNameBoxAt(input.angle, clockArrowGeometry.nameRadius, input.width)
+    placed.push(chosen)
+    names[input.key] = chosen
+  }
+  return names
+}
+
+/** 两个盒子相交的面积（只用于「取重叠最少」的兜底排序，不做像素级精确）。 */
+function overlapArea(left: ClockNameBox, right: ClockNameBox): number {
+  const gap = clockArrowGeometry.nameNudgeGapPx
+  const width = Math.min(left.x + left.width / 2, right.x + right.width / 2)
+    - Math.max(left.x - left.width / 2, right.x - right.width / 2) + gap
+  const height = Math.min(left.y + clockArrowGeometry.nameHeight / 2, right.y + clockArrowGeometry.nameHeight / 2)
+    - Math.max(left.y - clockArrowGeometry.nameHeight / 2, right.y - clockArrowGeometry.nameHeight / 2) + gap
+  return width > 0 && height > 0 ? width * height : 0
+}
+
+/**
  * 摆名字：以箭头正外侧为中心，先夹进卡内（离卡缘 ≥4px），再依次与已摆好的名字比；
  * 相交就沿顺时针每步 8px 推开（等价于角度每步 +`8 / 名字半径` 弧度），最多 6 步。
  * 六步之后仍相交就把这一块降级（不渲染名字，记一条 note）。
@@ -205,14 +267,7 @@ export function placeClockNames(
    * 顶到 r106 骑在外圈发丝线上（2026-11-24 Chief 核出来的真错）。斜角上四角会各自越界几像素
    * （实测最远 107，越一条 1px 装饰线），界面设计已同意接受：再收窄就丢内距。
    */
-  const boxOf = (angle: number, width: number): ClockNameBox => {
-    const halfWidth = width / 2
-    const margin = clockArrowGeometry.nameEdgeMargin
-    const point = clockRingPoint(angle, clockArrowNameRadius)
-    const x = Math.min(Math.max(point.x, halfWidth + margin), clockCardGeometry.cardWidth - halfWidth - margin)
-    const y = Math.min(Math.max(point.y, halfHeight + margin), clockCardGeometry.cardHeight - halfHeight - margin)
-    return { x, y, width }
-  }
+  const boxOf = (angle: number, width: number): ClockNameBox => clockNameBoxAt(angle, clockArrowNameRadius, width)
   const step = clockArrowGeometry.nudgeStep / clockArrowNameRadius * 180 / Math.PI
   for (const input of inputs) {
     let accepted: Readonly<{ x: number; y: number; width: number }> | undefined
@@ -228,6 +283,17 @@ export function placeClockNames(
 }
 
 type ClockNameBox = Readonly<{ x: number; y: number; width: number }>
+
+/** 「角度 + 半径 + 宽度」→ 夹进卡内的盒子（四类与结构日共用这一处，别各写一份）。 */
+function clockNameBoxAt(angle: number, radius: number, width: number): ClockNameBox {
+  const halfWidth = width / 2
+  const halfHeight = clockArrowGeometry.nameHeight / 2
+  const margin = clockArrowGeometry.nameEdgeMargin
+  const point = clockRingPoint(angle, radius)
+  const x = Math.min(Math.max(point.x, halfWidth + margin), clockCardGeometry.cardWidth - halfWidth - margin)
+  const y = Math.min(Math.max(point.y, halfHeight + margin), clockCardGeometry.cardHeight - halfHeight - margin)
+  return { x, y, width }
+}
 
 function boxesIntersect(left: ClockNameBox, right: ClockNameBox): boolean {
   // 两盒之间要留 `nameGapPx` 的缝；沿任一轴让开就算不撞。

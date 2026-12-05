@@ -19,7 +19,7 @@ import { marketStructurePriorityOf } from '../../../service/intelligence/macro-c
 import { clockCenterFace, selectCenterWindow, type ClockCenterFace } from './clockCenterFace'
 import {
   clockArrowGeometry, clockArrowPath, clockNameWidth,
-  placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
+  placeCategoryNames, placeClockNames, type ClockRingArrow, type ClockRingArrowEntry, type ClockRingNote, type ClockRingStructure
 } from './clockRingArrows'
 import { clockCategoryOf, clockRingCategories, type ClockRingCategory } from './clockRingCategories'
 
@@ -311,25 +311,19 @@ function buildRingArrows(input: Readonly<{
     anchors.push(anchor)
   }
 
-  // 名字只能容纳「大类名」：宽度按文案表里那一行算（英文 Rate/CPI/Jobs/PCE 也走同一条）。
-  const placed = placeClockNames(anchors.map((anchor) => ({
+  /**
+   * **四类永不让位**（用户 2026-12-05：「非农的箭头呢？不管在不在正负 24 小时内，箭头和面板都要有的呀」）：
+   * 任何时候都必须同时有箭头与名字卡，排不下就按「两档半径 + 角度微调」错开，绝不整条不画。
+   * 摆位仍是四类先用 `placeCategoryNames`（从空集合开始），结构日随后以它们的名字为障碍。
+   */
+  const placed = placeCategoryNames(anchors.map((anchor) => ({
     key: anchor.category,
     angle: anchor.angle,
     width: clockNameWidth(input.categoryNames?.[anchor.category] ?? anchor.category)
   })))
-  for (const category of placed.demoted) notes.push({ category: category as ClockRingCategory, reason: 'name-demoted' })
 
-  /**
-   * **环上任何记号都必须能被叫出名字**（用户 2026-12-04，先做在结构日上、这里补四类）：
-   * 名字卡推不开（步长 2px、上限 12 步都试过）就**箭头与名字一起不画**——一类型只有当它
-   * 还能在环上被叫出名字时才算上环，读者不会看到一支不知是什么的箭头。
-   *
-   * 四类在摆位时**先占**（`placeClockNames` 从空集合开始，结构日后来才以它们的名字为障碍），
-   * 所以是结构日给四类让位，不是反过来。
-   */
   const arrows: ClockRingArrow[] = anchors.flatMap((anchor) => {
-    const name = placed.names[anchor.category]
-    if (name === undefined) return []
+    const name = placed[anchor.category]
     const tip = clockRingPoint(anchor.angle, clockArrowGeometry.tipRadius)
     return [{
       category: anchor.category,
@@ -340,7 +334,8 @@ function buildRingArrows(input: Readonly<{
       ...(anchor.daysAgo === undefined ? {} : { daysAgo: anchor.daysAgo }),
       tip,
       path: clockArrowPath(anchor.angle),
-      name,
+      // 名字卡**必须**存在：这是四类的硬要求（类型上仍可选，结构日那条路径要能不给）。
+      ...(name === undefined ? {} : { name }),
       entries: anchor.entries
     }]
   })

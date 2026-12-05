@@ -356,8 +356,11 @@ describe('a category stays on the release just published for three days', () => 
     }
   })
 
-  /** 四类挤在同一个角度、名字推不开时：**箭头也不画**（不是只把名字藏起来）。 */
-  it('drops a category entirely when its name cannot be placed', () => {
+  /**
+   * 四类同一天发布（角度几乎叠在一起）：**四张名字卡必须都在**（用户 2026-12-05 否决「排不下整条不画」）。
+   * 错开靠两档半径（r92 / r106）+ 角度 ±6° 微调，箭头一支都不许少。
+   */
+  it('keeps all four categories on the ring even when their releases share a day', () => {
     const sameDay: readonly ClockScheduleMetric[] = [
       { metricKey: 'US.CORE_PCE.YOY', nameKey: 'corePceYoy', lastRelease: { date: '2026-11-25', value: '3.26%' }, nextRelease: { date: '2026-12-23', expected: '3.0%' }, periodDays: 28 },
       { metricKey: 'US.CPI.NSA.YOY', nameKey: 'cpiYoy', lastRelease: { date: '2026-11-25', value: '3.7%' }, nextRelease: { date: '2026-12-10', expected: '3.2%' }, periodDays: 30 },
@@ -365,11 +368,21 @@ describe('a category stays on the release just published for three days', () => 
       { metricKey: 'US.TARGET_RATE.DECISION', nameKey: 'policyRate', lastRelease: { date: '2026-11-25', value: '92.9%' }, nextRelease: { date: '2026-12-09', expected: '89.3%' }, periodDays: 42 }
     ]
     const model = build({ today: '2026-11-26', metrics: sameDay })
-    // 四个都在 0° 附近：最多只能摆下一张名字卡，其余整条不上环。
-    expect(model.arrows.length).toBeLessThan(4)
-    for (const arrow of model.arrows) expect(arrow.name).toBeDefined()
-    // 被让位的那几类要在 ⓘ 里说清原因（不静默消失）。
-    expect(model.notes.filter((note) => note.reason === 'name-demoted').length).toBe(4 - model.arrows.length)
+    expect(model.arrows, '四类一支都不许少').toHaveLength(4)
+    for (const arrow of model.arrows) expect(arrow.name, `${arrow.category} 必须有名字卡`).toBeDefined()
+    // 四张卡两两不重叠（错开之后要真的让开）。
+    const boxes = model.arrows.map((arrow) => arrow.name!)
+    for (let index = 0; index < boxes.length; index += 1) {
+      for (let other = index + 1; other < boxes.length; other += 1) {
+        const left = boxes[index]!
+        const right = boxes[other]!
+        const apartX = Math.abs(left.x - right.x) >= (left.width + right.width) / 2
+        const apartY = Math.abs(left.y - right.y) >= clockArrowGeometry.nameHeight
+        expect(apartX || apartY, '四类名字卡互相压住了').toBe(true)
+      }
+    }
+    // 四类不再有「名字放不下」这条原因。
+    expect(model.notes.filter((note) => note.reason === 'name-demoted')).toEqual([])
   })
 
   it('keeps the P/3 retention: a fast-moving metric leaves the past half earlier', () => {
@@ -627,5 +640,37 @@ describe('four categories keep their names before structure days', () => {
     expect(model.structure.marks).toEqual([])
     // ⓘ 清单里仍有它。
     expect(model.structure.notes.map((note) => note.name)).toContain('指数季度调整')
+  })
+})
+
+/**
+ * 用户 2026-12-05 真机：中心写着「新增就业 15 小时前 · 实际 −6K」，环上却没有非农的箭头与名字卡。
+ * 四类是主数据——**不在 ±24 小时内也要在过去区有箭头与名字卡**，只有超过保留期才切到下一期。
+ */
+describe('a category released yesterday still sits in the past half', () => {
+  const payrolls: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    lastRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', value: '-6K' },
+    nextRelease: { date: '2027-01-08', at: '2027-01-08T13:30:00.000Z', expected: '+90K' },
+    periodDays: 35,
+    actualValue: '-6K'
+  }]
+
+  it('keeps the arrow and its name in the past half, 15 hours after the release', () => {
+    const model = build({ today: '2026-12-05', now: '2026-12-05T04:30:00.000Z', metrics: payrolls })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')!
+    expect(arrow.zone, '15 小时前发布：仍在过去区').toBe('past')
+    expect(arrow.date).toBe('2026-12-04')
+    expect(arrow.daysAgo).toBe(1)
+    expect(arrow.name, '过去区也必须有名字卡').toBeDefined()
+    expect(model.center?.kind).toBe('metric')
+  })
+
+  it('still shows the arrow when the centre window has passed, as long as it is in the past half', () => {
+    // 30 小时后（中心已回到利率路径）：只要还在 3 天保留期里，过去区照样有箭头与名字。
+    const model = build({ today: '2026-12-05', now: '2026-12-05T19:31:00.000Z', metrics: payrolls })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')!
+    expect(arrow.zone).toBe('past')
+    expect(arrow.name).toBeDefined()
   })
 })
