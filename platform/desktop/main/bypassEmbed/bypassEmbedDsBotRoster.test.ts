@@ -42,7 +42,9 @@ const plans = buildRosterPlans({ sharedWriting: '共用写法段落' })
 
 describe('角色清单：三条都启用', () => {
   it('宏观事件 / 舆情 / 日报三条，字段一致', () => {
-    expect(ENABLED_ROSTER_IDS).toEqual(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
+    // 手写三条（用户要求保留）＋ 十二生肖（名单跟着预置里生成的那部分走，不另写一份）。
+    expect(ENABLED_ROSTER_IDS.slice(0, 3)).toEqual(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
+    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
       expect(plan.model).toBe('deepseek-official/deepseek-flash')
@@ -92,7 +94,7 @@ describe('建角色：成功路径', () => {
     expect(outcome.failure).toBeUndefined()
     expect(outcome.created.map((entry) => entry.id)).toEqual(ENABLED_ROSTER_IDS)
     expect(calls[0]).toBe('GET http://127.0.0.1:5000/?token=tok')
-    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(3)
+    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length)
   })
 
   it('已有同名角色 → 一条请求都不发（幂等）', async () => {
@@ -296,8 +298,10 @@ describe('改名不会重复建（按 id 认人）', () => {
       fetchImpl,
       sessionExists: () => true
     })
-    expect(outcome.created.map((entry) => entry.id)).toEqual(['daily-brief-editor'])
-    expect(endpoints).toEqual(['create-bot'])
+    // 手写三条里已建的跳过；十二生肖这一轮全都还没建，所以都会新建（顺序跟着名单）。
+    expect(outcome.created.map((entry) => entry.id)).toEqual(ENABLED_ROSTER_IDS.filter((id) => id === 'daily-brief-editor' || id.startsWith('zodiac-')))
+    expect(endpoints.every((endpoint) => endpoint === 'create-bot')).toBe(true)
+    expect(endpoints).toHaveLength(outcome.created.length)
   })
 
   it('Chief 改名：只在名字仍是旧名时改；已是新名 → 不发请求', async () => {

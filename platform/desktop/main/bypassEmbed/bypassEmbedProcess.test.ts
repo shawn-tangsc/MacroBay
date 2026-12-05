@@ -100,7 +100,7 @@ describe('旁路进程：把观潮的代理如实传下去', () => {
 })
 
 describe('旁路进程：起之前写入内置智能体', () => {
-  it('start 之后 profile 覆盖层里有五条预置与默认 chief', async () => {
+  it('start 之后 profile 覆盖层里有全部预置（手写四条 + 十二生肖）与默认 chief', async () => {
     const root = tempRoot()
     const child = fakeChild()
     const marker = '共用写规则-MARKER-被原样烘进 patch'
@@ -115,7 +115,8 @@ describe('旁路进程：起之前写入内置智能体', () => {
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
     expect(patch).toContain('观潮内置智能体')
     expect(patch).toContain('default: chief')
-    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(4)
+    // 预置条数跟着产品那张表走：手写四条 + 十二生肖。
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(16)
     // 注入值原样烘进去（不是手抄的固定文本）
     expect(patch).toContain(marker)
   })

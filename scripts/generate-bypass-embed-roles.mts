@@ -1,0 +1,26 @@
+/**
+ * 把十二生肖角色渲染成旁路（DSH 侧）可读的文件。
+ *
+ * 为什么要过一道文件：平台不许 import 产品代码（分层规矩），而旁路的预置与名单需要那 12 行表。
+ * 与 `generate-analyst-shared-writing` 同一条通道：构建期在这里渲染，主进程运行时只读文件。
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { agentRoles } from '../products/market-intelligence/contracts/agentRoles'
+import { zodiacRolePersona } from '../products/market-intelligence/agents/agents/zodiacAgentSeed'
+
+const roles = agentRoles.map((role) => ({
+  id: role.agentId,
+  name: role.title,
+  description: role.description,
+  order: Number(role.order),
+  skillDir: role.skillId.replace(/-skill-v\d+$/u, ''),
+  persona: zodiacRolePersona(role)
+}))
+
+const outDir = join(process.cwd(), 'build')
+mkdirSync(outDir, { recursive: true })
+const target = join(outDir, 'bypass-embed-roles.json')
+writeFileSync(target, `${JSON.stringify({ roles }, null, 2)}\n`, 'utf8')
+console.log(`generate-bypass-embed-roles: ${target} (${roles.length} 个角色)`)

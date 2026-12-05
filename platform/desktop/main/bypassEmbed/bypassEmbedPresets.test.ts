@@ -38,15 +38,21 @@ const SHARED = renderAnalystSharedWritingBlock()
 
 describe('预置声明的形状', () => {
   it('花名册恰好四条：chief（就是市场解读）+ 宏观 + 舆情 + 日报，且没有与 chief 重复的那条', () => {
-    expect(BYPASS_PRESETS).toHaveLength(4)
+    // 手写四条（用户要求保留）＋ 十二生肖（构建期从产品那张表渲染）；数量跟着表走，不写死。
+    expect(BYPASS_PRESETS.filter((preset) => !preset.id.startsWith('zodiac-'))).toHaveLength(4)
+    expect(BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-'))).toHaveLength(12)
+    expect(BYPASS_PRESETS).toHaveLength(16)
     for (const preset of BYPASS_PRESETS) expect(preset.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-    expect(BYPASS_PRESETS.map((preset) => preset.id)).toEqual([
+    // 前四条是手写的（顺序固定）；其后是十二生肖，按表里的 order 升序。
+    expect(BYPASS_PRESETS.slice(0, 4).map((preset) => preset.id)).toEqual([
       'chief',
       'macro-event-analyst',
       'news-sentiment-analyst',
       'daily-brief-editor'
     ])
-    expect(BYPASS_PRESETS.map((preset) => preset.order)).toEqual([1, 2, 3, 4])
+    expect(BYPASS_PRESETS.slice(0, 4).map((preset) => preset.order)).toEqual([1, 2, 3, 4])
+    const zodiacOrders = BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.order)
+    expect(zodiacOrders).toEqual([...zodiacOrders].sort((left, right) => left - right))
     // 用户定：市场解读就是 chief 本人，不能再有第二条同身份
     expect(BYPASS_PRESETS.some((preset) => preset.id === 'crypto-market-analyst')).toBe(false)
     expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
@@ -99,10 +105,10 @@ describe('预置声明的形状', () => {
     const withSkills = buildPresetBlock({ skillsRoot: '/x/skills', sharedWritingBlock: SHARED })
     expect(withSkills).toContain(PRESET_BLOCK_BEGIN)
     expect(withSkills).toContain(PRESET_BLOCK_END)
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(4)
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(4)
-    // 四条都挂技能（chief 就是市场解读，也挂 market-analysis）
-    expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(4)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length)
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(BYPASS_PRESETS.length)
+    // 每一条都挂技能（chief 就是市场解读，也挂 market-analysis）
+    expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(BYPASS_PRESETS.length)
     expect(buildPresetBlock({ sharedWritingBlock: SHARED })).not.toContain('dsh-skill-filesystem')
   })
 })

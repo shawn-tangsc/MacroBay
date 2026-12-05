@@ -13,18 +13,18 @@
   "main": "out/main/index.js",
   "scripts": {
     "generate:products": "tsx scripts/generate-product-registry.mts",
-    "predev": "pnpm generate:products && pnpm generate:agent-capabilities",
+    "predev": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles",
     "dev": "node scripts/run-electron-vite.mjs dev",
-    "prebuild": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:analyst-writing",
+    "prebuild": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:analyst-writing && pnpm generate:bypass-roles",
     "generate:analyst-writing": "tsx scripts/generate-analyst-shared-writing.mts",
     "build": "pnpm --filter @macrobay/desktop-shell build",
     "dist:mac": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info darwin arm64 && electron-builder --mac dmg --arm64",
     "dist:mac:dir": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info darwin arm64 && electron-builder --mac dmg --arm64 --dir",
     "dist:win": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info win32 x64 && electron-builder --win --x64",
     "dist:win:dir": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info win32 x64 && electron-builder --win --x64 --dir",
-    "pretest": "pnpm generate:products && pnpm generate:agent-capabilities",
+    "pretest": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles",
     "test": "pnpm --filter @macrobay/desktop-shell test",
-    "pretypecheck": "pnpm generate:products && pnpm generate:agent-capabilities",
+    "pretypecheck": "pnpm generate:products && pnpm generate:agent-capabilities && pnpm generate:bypass-roles",
     "lint": "pnpm --filter @macrobay/desktop-shell lint",
     "docs:check": "node scripts/check-docs.mjs",
     "docs:event-ids": "node scripts/check-notification-event-docs.mjs",
@@ -63,7 +63,8 @@
     "check:test-budget": "tsx scripts/check-test-budget.mts",
     "dist:mac:x64": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64",
     "dist:mac:dir:x64": "pnpm stage:bypass-dsbot && pnpm build && pnpm build:info darwin x64 && electron-builder --mac dmg --x64 --dir",
-    "stage:bypass-dsbot": "node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh"
+    "stage:bypass-dsbot": "node scripts/release/stage-bypass-dsbot.mjs --dest build/bypass-dsh",
+    "generate:bypass-roles": "tsx scripts/generate-bypass-embed-roles.mts"
   },
   "workspaces": [
     "apps/*",

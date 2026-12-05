@@ -31,11 +31,19 @@ import { join } from 'node:path'
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
-/** 这一轮只建这一个；其余两条等这一条真机验过再加进清单。 */
-export const ENABLED_ROSTER_IDS: readonly string[] = [
+/**
+ * 名单 = 手写的三条（用户 2026-12-05 要求保留）＋ 十二生肖（跟着 `BYPASS_PRESETS` 里的生成部分走，
+ * 不在平台另写一份名单）。用户 2026-12-05：重启后「AI（直连）」里应能看到 12 个生肖角色 + 原来那几条。
+ */
+export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
   'macro-event-analyst',
   'news-sentiment-analyst',
   'daily-brief-editor'
+]
+
+export const ENABLED_ROSTER_IDS: readonly string[] = [
+  ...HAND_WRITTEN_ROSTER_IDS,
+  ...BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.id)
 ]
 
 /** 建 bot 需要的全部字段（payload 形状照它的 create-bot）。 */

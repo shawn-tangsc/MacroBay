@@ -4,7 +4,7 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
 
-import type { AgentRole } from '../../contracts/agentRoles'
+import { AGENT_ROLE_SEED_VERSION, agentRoleTableDigest, type AgentRole } from '../../contracts/agentRoles'
 import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } from './analystAgentSeed'
 
 /**
@@ -18,6 +18,18 @@ import { buildAnalystAgentSeed, type AnalystAgentCopy, type AnalystAgentSpec } f
  *
  * 这个文件不认识任何具体生肖：每个角色的差异只有 `contracts/agentRoles.ts` 那一行。
  */
+/**
+ * 这个角色的一句话人设（不含护栏、不含共用写法）：旁路预置的人设就是它。
+ *
+ * 导出是为了让**构建期脚本**渲染成文件给主进程读——平台不许 import 产品代码，但脚本可以。
+ */
+export function zodiacRolePersona(role: AgentRole, language: AppLanguage = 'zh-CN'): string {
+  const skillName = role.skillId.replace(/-skill-v\d+$/u, '')
+  return language === 'en-US'
+    ? `You are "${role.en}" in MacroBay. Read the \`${skillName}\` SKILL.md for what you may query, how you judge, and what you must not do; it is not repeated here.`
+    : `你是「${role.title}」。按任务读 \`${skillName}\` 那份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
+}
+
 function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
   const skillName = role.skillId.replace(/-skill-v\d+$/u, '')
   return {
@@ -26,7 +38,7 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
       description: role.description,
       instructions: [
         BYPASS_DATA_GUARD,
-        `你是「${role.title}」。按任务读 \`${skillName}\` 那份 SKILL.md：能查什么、口径与不能做什么都写在那里，这里不复述。`
+        zodiacRolePersona(role, 'zh-CN')
       ].join('\n\n')
     },
     'en-US': {
@@ -34,7 +46,7 @@ function copyOf(role: AgentRole): Record<AppLanguage, AnalystAgentCopy> {
       description: role.description,
       instructions: [
         BYPASS_DATA_GUARD,
-        `You are "${role.en}" in MacroBay. Read the \`${skillName}\` SKILL.md for what you may query, how you judge, and what you must not do; it is not repeated here.`
+        zodiacRolePersona(role, 'en-US')
       ].join('\n\n')
     }
   }
@@ -54,5 +66,23 @@ export function buildZodiacAgentSeed(
     configProfileId: `${role.agentId}-default-v1`,
     skillIds: [role.skillId]
   }
-  return buildAnalystAgentSeed(spec, providers, language)
+  const seed = buildAnalystAgentSeed(spec, providers, language)
+  /**
+   * 把「这张表的版本 + 摘要」冻在记录里（用户 2026-12-05：能力随版本升级，老安装要对齐）。
+   *
+   * 启动时的对齐判据就看这两个字段：表版本更大 → 按新表对齐 instructions 与技能绑定；
+   * 版本相同就一个字段都不动。摘要用于诊断「版本没变但表变了」这种漏 bump。
+   * 它们住在 `configuration`（该字段允许扩展键），不新增 schema、不写迁移。
+   */
+  return {
+    ...seed,
+    agents: (seed.agents ?? []).map((agent) => ({
+      ...agent,
+      configuration: {
+        ...agent.configuration,
+        seededVersion: AGENT_ROLE_SEED_VERSION,
+        seededSignature: agentRoleTableDigest()
+      }
+    }))
+  }
 }

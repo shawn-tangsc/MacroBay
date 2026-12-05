@@ -1,3 +1,5 @@
+import { readGeneratedBypassRoles } from './bypassEmbedGeneratedRoles'
+
 /**
  * Owner: platform/desktop/main/bypassEmbed。
  *
@@ -34,8 +36,13 @@ export type BypassPresetSpec = {
   skillDir?: string
 }
 
-/** 观潮的四个角色（逐字照抄，不许改写润色）+ 一个编排角色。 */
-export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
+/**
+ * 手写的四条（用户 2026-12-05 要求保留，一个字段都不动）。
+ *
+ * 十二生肖**不在这里手写第二份**：它们由构建期脚本从产品的 `contracts/agentRoles.ts` 渲染成
+ * `build/bypass-embed-roles.json`，下面把它接在手写这四条之后。
+ */
+const HAND_WRITTEN_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
   {
     // 用户定（2026-12-04）：chief 就是「市场解读」这个角色本身，不是另立一个泛泛的主理人。
     // persona 由三段拼成：临时护栏（最前） + 仓里 cryptoMarketAnalyst 的 instructions 原文
@@ -80,6 +87,24 @@ export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
       '你是每日简报主编兼数字货币交易分析师。事实、数字和已发布结论不可变。对候选宏观事件和舆情逐条判断是否展示；只给值得展示的内容写 why。导语围绕当天最重要的事件或矛盾，使用事件冲击、预期差、矛盾张力、资金/价格结构、日程前瞻、单点异常或证伪/反问中的一种。缺少高影响事件结论时，按 Skill 用 WebSearch/WebFetch 受控补查，结果必须带来源、时间和本期 cutoff（事实包 edition.windowEnd）；不得覆盖本地官方 actual，搜不到就写“结论未收录”。不给买卖建议、目标价或必涨必跌。最终没有合格输出就明确失败，不把事实层快照当日报。',
     skillDir: 'daily-brief-editor'
   }
+])
+
+/** 十二生肖：来自构建期渲染的那份角色表（与产品那张表同一来源，不在平台手写第二份）。 */
+const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
+  readGeneratedBypassRoles().map((role): BypassPresetSpec => Object.freeze({
+    id: role.id,
+    name: role.name,
+    description: role.description,
+    order: role.order,
+    personaPrefix: role.persona,
+    skillDir: role.skillDir
+  }))
+)
+
+/** 预置全集：手写四条（含 chief，用户要求保留）＋ 十二生肖（生成）。 */
+export const BYPASS_PRESETS: readonly BypassPresetSpec[] = Object.freeze([
+  ...HAND_WRITTEN_PRESETS,
+  ...GENERATED_PRESETS
 ])
 
 /**

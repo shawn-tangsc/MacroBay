@@ -1,0 +1,62 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * 旁路侧的十二生肖角色**不在平台里手写第二份**：构建期脚本
+ * `scripts/generate-bypass-embed-roles.mts` 从产品的 `contracts/agentRoles.ts`（唯一真源）
+ * 渲染出 `build/bypass-embed-roles.json`，这里只读文件。
+ *
+ * 理由与共用写法那条完全相同：平台不许 import 产品代码（分层规矩），而这份数据必须与产品
+ * 那张表逐字一致——两份手抄的名单迟早会漂，且不会有任何用例报错。
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export type GeneratedBypassRole = Readonly<{
+  id: string
+  name: string
+  description: string
+  order: number
+  skillDir: string
+  persona: string
+}>
+
+const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
+
+/** 读构建期渲染的那份角色表；读不到或不合法就返回空（调用方据此只留手写的那几条）。 */
+export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
+  const fromEnv = globalThis.process.env.MACROBAY_BYPASS_EMBED_ROLES
+  const raw = fromEnv !== undefined && fromEnv.trim().length > 0
+    ? fromEnv
+    : readFileOrUndefined(join(globalThis.process.cwd(), 'build', 'bypass-embed-roles.json'))
+  if (raw === undefined) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return []
+  }
+  const list = (parsed as { roles?: unknown }).roles
+  if (!Array.isArray(list)) return []
+  const out: GeneratedBypassRole[] = []
+  const seen = new Set<string>()
+  for (const item of list) {
+    const role = item as Partial<Record<keyof GeneratedBypassRole, unknown>>
+    if (!text(role.id) || !text(role.name) || !text(role.description) || !text(role.skillDir) || !text(role.persona)) return []
+    if (typeof role.order !== 'number' || !Number.isSafeInteger(role.order)) return []
+    if (seen.has(role.id)) return []
+    seen.add(role.id)
+    out.push(Object.freeze({
+      id: role.id, name: role.name, description: role.description,
+      order: role.order, skillDir: role.skillDir, persona: role.persona
+    }))
+  }
+  return Object.freeze(out)
+}
+
+function readFileOrUndefined(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    return undefined
+  }
+}

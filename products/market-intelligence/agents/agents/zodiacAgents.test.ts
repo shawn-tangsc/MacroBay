@@ -6,10 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
 
 import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
-import { agentRoleOf, agentRoles, RESERVED_ZODIAC_KEYS } from '../../contracts/agentRoles'
+import {
+  AGENT_ROLE_SEAL, AGENT_ROLE_SEED_VERSION, agentRoleOf, agentRoles, agentRoleTableDigest, RESERVED_ZODIAC_KEYS
+} from '../../contracts/agentRoles'
 import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
+import { BYPASS_PRESETS } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
+import { ENABLED_ROSTER_IDS } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotRoster'
 import { buildZodiacAgentSeed } from './zodiacAgentSeed'
 
 /**
@@ -97,6 +101,42 @@ describe('十二生肖智能体', () => {
     for (const id of ids) {
       if (['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(id)) continue
       expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
+    }
+  })
+
+  it('shows up in the bypass roster: presets and id list both follow this table', () => {
+    // 「AI（直连）」那一栏显示的是旁路侧的 bot；预置与名单都由构建期脚本从这张表渲染，
+    // 平台不手写第二份。缺一条生肖、或 name/order/skill 与表不一致，这条就红。
+    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
+    for (const role of agentRoles) {
+      const preset = BYPASS_PRESETS.find((entry) => entry.id === role.agentId)
+      expect(preset, `${role.agentId} 不在旁路预置里`).toBeDefined()
+      expect(preset!.name).toBe(role.title)
+      expect(preset!.order).toBe(Number(role.order))
+      expect(preset!.skillDir).toBe(role.skillId.replace(/-skill-v\d+$/u, ''))
+      expect(ENABLED_ROSTER_IDS, role.agentId).toContain(role.agentId)
+    }
+    // 反过来：名单里除手写那三条外，每条都必须是这张表里的一行（手写第二份即红）。
+    const handWritten = new Set(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
+    const tableIds = new Set(agentRoles.map((role) => role.agentId))
+    for (const id of ENABLED_ROSTER_IDS) {
+      if (handWritten.has(id)) continue
+      expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
+    }
+  })
+
+  it('seals the table so a capability change without a version bump is red', () => {
+    // 用户 2026-12-05：能力随版本升级，老安装要对齐。封条把「表内容」和「版本号」绑在一起：
+    // 改了技能/工具/文案却没 bump → digest 对不上；只 bump 没改东西 → 上一版与这一版 digest 相同。
+    expect(AGENT_ROLE_SEAL.version).toBe(AGENT_ROLE_SEED_VERSION)
+    expect(AGENT_ROLE_SEAL.digest).toBe(agentRoleTableDigest())
+    expect(AGENT_ROLE_SEAL.version).toBe(AGENT_ROLE_SEAL.previous.version + 1)
+    expect(AGENT_ROLE_SEAL.previous.digest).not.toBe(AGENT_ROLE_SEAL.digest)
+    // 每条 seed 都把自己的版本与摘要冻在记录里（启动对齐就看这两个字段）。
+    for (const role of agentRoles) {
+      const agent = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!
+      expect(agent.configuration?.seededVersion, role.agentId).toBe(AGENT_ROLE_SEED_VERSION)
+      expect(agent.configuration?.seededSignature, role.agentId).toBe(agentRoleTableDigest())
     }
   })
 

@@ -14,6 +14,45 @@
  * 3. `toolIds` 全部是能力目录里 `kind: 'read'` 的工具；`skillId` 必须有对应的
  *    `agents/skills/<id>/SKILL.md`。
  */
+/**
+ * 整表版本（用户 2026-12-05：能力会随版本升级，老安装要对齐）。
+ *
+ * **任何一次改动** `instructions`（生成器的文案）、`skillId`、`toolIds`、标题或顺序，都要 +1；
+ * 守卫用下面那张封条把「表内容」和「版本号」绑在一起——改了表却没 bump，digest 对不上即红。
+ */
+export const AGENT_ROLE_SEED_VERSION = 2
+
+/**
+ * 表内容摘要：`agentId` 之外**所有会影响读者所见能力**的列都进摘要（顺序也算）。
+ *
+ * 用纯 JS 的 FNV-1a，不引 `node:crypto`——这张表在渲染进程与主进程都会被 import，
+ * 不能拖一个 node 内置模块进来。
+ */
+export function agentRoleTableDigest(roles: readonly AgentRole[] = agentRoles): string {
+  const material = roles
+    .map((role) => [role.agentId, role.zodiacKey, role.emoji, role.title, role.description, role.skillId, role.order, ...role.toolIds].join('\u0001'))
+    .join('\u0002')
+  let hash = 0x811c9dc5
+  for (let index = 0; index < material.length; index += 1) {
+    hash ^= material.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
+/**
+ * 版本封条：`version` 对应 `previous.version + 1`，`digest` 必须等于当前表摘要。
+ *
+ * 三条不变式让「加了能力却忘了 bump」变成红：
+ * ① digest 必须等于当前表；② version 必须比上一版大 1；③ 上一版与这一版的 digest 必须不同
+ * （否则说明这次 bump 什么都没改，或改完只换了 digest 没换版本）。
+ */
+export const AGENT_ROLE_SEAL = Object.freeze({
+  version: AGENT_ROLE_SEED_VERSION,
+  digest: '61640783',
+  previous: Object.freeze({ version: 1, digest: 'seed-table-v1' })
+})
+
 export type AgentRole = Readonly<{
   /** 徽记表的键（模块 id 或非模块档名）；还没挂键的三枚用角色名。 */
   zodiacKey: string
