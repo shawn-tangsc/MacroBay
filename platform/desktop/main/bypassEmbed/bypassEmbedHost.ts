@@ -3,6 +3,7 @@ import type { BrowserWindow } from 'electron'
 
 import { BYPASS_EMBED_BRAND_CSS } from './bypassEmbedAppearance'
 import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from './bypassEmbedMenu'
+import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from './bypassEmbedTeamShell'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
 
@@ -120,7 +121,7 @@ export function createBypassEmbedHost(input: {
     // 覆盖它的两处界面：品牌（左上角 + 空态）与账号菜单里那两行。失效表现见各自模块头注。
     // 只 insertCSS、不改 DOM：它重渲染也不会把我们的字卷走。
     // 同一份 CSS 只保留一张表：SPA 内导航会反复触发，重注前先摘掉上一次的。
-    const overrideCss = `${BYPASS_EMBED_BRAND_CSS}\n${BYPASS_EMBED_MENU_CSS}`
+    const overrideCss = `${BYPASS_EMBED_BRAND_CSS}\n${BYPASS_EMBED_MENU_CSS}\n${BYPASS_EMBED_TEAM_CSS}`
     let brandCssKey: string | null = null
     const injectBrand = (): void => {
       const contents = view?.webContents
@@ -132,7 +133,10 @@ export function createBypassEmbedHost(input: {
     }
     // 结构探针：样式命不中大是不报错的，探针把「菜单结构变了」变成一条日志（见 bypassEmbedMenu 头注）。
     const injectProbe = (): void => {
-      void view?.webContents.executeJavaScript(BYPASS_EMBED_MENU_PROBE_JS).catch(() => undefined)
+      // 两份探针各管一套壳：旧壳看 signedOutMenu，新壳（ds-bot 团队形态）看 bt-*。
+      for (const probe of [BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_TEAM_PROBE_JS]) {
+        void view?.webContents.executeJavaScript(probe).catch(() => undefined)
+      }
     }
     // 只转发带我们前缀的那条：它自己页面的其它 warning 不进观潮日志。
     view.webContents.on('console-message', (details) => {

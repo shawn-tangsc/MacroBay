@@ -144,10 +144,16 @@ describe('覆盖注入的接线', () => {
     for (const handler of view.handlers.get('did-finish-load') ?? []) handler()
 
     const css = view.webContents.insertCSS.mock.calls.at(-1)?.[0]
+    // 两套壳的规则必须同时在：旧壳（dsBotEnabled 关）走 brandIdentity/signedOutMenu，新壳走 bt-*。
     expect(css).toContain('[class*="brandIdentity"]::before')
     expect(css).toContain('[class*="signedOutMenu"]')
-    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(1)
-    expect(String(view.webContents.executeJavaScript.mock.calls[0]?.[0])).toContain('menu-structure-unexpected')
+    expect(css).toContain('.bt-side-top .bt-brand')
+    expect(css).toContain('.bt-account-menu')
+    // 两份探针各管一套壳，缺一份就等于那套壳「命不中也不出声」。
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(2)
+    const probes = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
+    expect(probes.some((probe) => probe.includes('menu-structure-unexpected'))).toBe(true)
+    expect(probes.some((probe) => probe.includes('team-shell-'))).toBe(true)
   })
 
   it('只转发带我们前缀的页面日志，它自己的 warning 不进观潮日志', async () => {
