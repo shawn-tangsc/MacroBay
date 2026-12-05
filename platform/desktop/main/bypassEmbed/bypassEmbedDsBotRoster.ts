@@ -32,7 +32,11 @@ import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
 /** 这一轮只建这一个；其余两条等这一条真机验过再加进清单。 */
-export const ENABLED_ROSTER_IDS: readonly string[] = ['macro-event-analyst']
+export const ENABLED_ROSTER_IDS: readonly string[] = [
+  'macro-event-analyst',
+  'news-sentiment-analyst',
+  'daily-brief-editor'
+]
 
 /** 建 bot 需要的全部字段（payload 形状照它的 create-bot）。 */
 export type DsBotRosterPlan = {
@@ -83,6 +87,15 @@ export function buildRosterPlans(input: {
   return plans
 }
 
+/** Chief 由 ds-bot 自建（它有真会话），我们只补人设；不许直写 state.json。 */
+export const CHIEF_PRESET_ID = 'chief'
+
+export function buildChiefInstructions(input: { sharedWriting: string }): string {
+  const preset = BYPASS_PRESETS.find((candidate) => candidate.id === CHIEF_PRESET_ID)
+  if (preset === undefined) return ''
+  return buildRosterInstructions({ persona: preset.personaPrefix, sharedWriting: input.sharedWriting })
+}
+
 export type RosterFailureKind = 'route-unreachable' | 'auth-rejected' | 'create-failed' | 'session-missing'
 
 export type RosterOutcome = {
@@ -97,6 +110,10 @@ export type RosterDeps = {
   plans: readonly DsBotRosterPlan[]
   /** 已有角色名（来自 bot 存档）；命中就跳过。 */
   existingNames: readonly string[]
+  /** 已有 Bot 的简要（名字 + instructions），用来决定要不要补 Chief 的人设。 */
+  existingBots?: ReadonlyArray<{ id: string; name: string; instructions: string }>
+  /** Chief 的人设文本；不传就不碰它。 */
+  chiefInstructions?: string
   fetchImpl: typeof fetch
   /** 这个 id 在会话库里存在吗（`<DSH_HOME>/sessions/…/<id>/`）。 */
   sessionExists: (botId: string) => boolean
@@ -120,7 +137,14 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   for (const plan of deps.plans) {
     if (!pending.includes(plan)) outcome.skipped.push(plan.id)
   }
-  if (pending.length === 0) return outcome
+  const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
+  const chiefNeedsInstructions = deps.chiefInstructions !== undefined
+    && chief !== undefined
+    && chief.instructions.trim().length === 0
+  if (pending.length === 0 && !chiefNeedsInstructions) {
+    if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
+    return outcome
+  }
 
   // 1) 取 cookie（鉴权那一步）
   let cookie: string | null = null
@@ -139,29 +163,31 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     return outcome
   }
 
-  // 2) 一条一条建
-  for (const plan of pending) {
-    let response: Response
+  /** 发一条 create-bot / update-bot 请求；失败就地分类并返回 null。 */
+  const post = async (endpoint: string, payload: Record<string, unknown>): Promise<Response | null> => {
     try {
-      response = await deps.fetchImpl(`${base}/api/bot`, {
+      return await deps.fetchImpl(`${base}/api/bot`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', cookie },
-        body: JSON.stringify({
-          endpoint: 'create-bot',
-          payload: {
-            name: plan.name,
-            role: plan.role,
-            color: plan.color,
-            avatar: { shape: plan.shape },
-            model: plan.model,
-            instructions: plan.instructions
-          }
-        })
+        headers: { 'content-type': 'application/json', cookie: cookie as string },
+        body: JSON.stringify({ endpoint, payload })
       })
     } catch (error) {
       outcome.failure = { kind: 'route-unreachable', detail: error instanceof Error ? error.message : String(error) }
-      return outcome
+      return null
     }
+  }
+
+  // 2) 一条一条建
+  for (const plan of pending) {
+    const response = await post('create-bot', {
+      name: plan.name,
+      role: plan.role,
+      color: plan.color,
+      avatar: { shape: plan.shape },
+      model: plan.model,
+      instructions: plan.instructions
+    })
+    if (response === null) return outcome
     if (response.status === 401 || response.status === 403) {
       outcome.failure = { kind: 'auth-rejected', detail: `create-bot status ${response.status}` }
       return outcome
@@ -191,6 +217,38 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     }
     outcome.created.push({ id: plan.id, botId })
     deps.log?.('bypass.roster.created', { id: plan.id, botId })
+  }
+
+  // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
+  if (deps.chiefInstructions !== undefined && chief !== undefined) {
+    if (chief.instructions.trim().length > 0) {
+      outcome.skipped.push('chief: instructions-present')
+      return outcome
+    }
+    const response = await post('update-bot', { id: chief.id, instructions: deps.chiefInstructions })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    let body: { ok?: unknown; error?: { message?: unknown } }
+    try {
+      body = (await response.json()) as typeof body
+    } catch (error) {
+      outcome.failure = { kind: 'create-failed', detail: `unparsable update-bot response: ${error instanceof Error ? error.message : String(error)}` }
+      return outcome
+    }
+    if (body.ok !== true) {
+      const message = typeof body.error?.message === 'string' ? body.error.message : 'update-bot refused'
+      outcome.failure = { kind: 'create-failed', detail: message }
+      return outcome
+    }
+    outcome.created.push({ id: 'chief:instructions', botId: 'chief' })
+    deps.log?.('bypass.roster.chief-instructions', {})
   }
   return outcome
 }
