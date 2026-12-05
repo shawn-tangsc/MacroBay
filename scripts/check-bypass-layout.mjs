@@ -39,6 +39,8 @@ const chrome = chromeFlag >= 0 ? args[chromeFlag + 1] : DEFAULT_CHROME
 /** 一份样式表的真实内容：脚本量的是仓库里那份，不是抄一份。 */
 const css = (file) => readFileSync(join(BYPASS_DIR, file), 'utf8')
 
+const STYLES_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+const WORKSHEET_CSS = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/shell/workspace/workspaceLayout.css'), 'utf8')
 const PAGE_CSS = css('bypassEmbedPage.css')
 const DRAWER_CSS = css('bypassEmbedDrawer.css')
 const SURFACE_CSS = css('bypassEmbedSurface.css')
@@ -123,6 +125,53 @@ function measure(html, dir, name) {
   return JSON.parse(match[1].replace(/&quot;/gu, '"'))
 }
 
+/** 页签条多一个子元素（提示行/守卫框）时，页面宿主必须仍然拿走剩余高度——2026-12-05 实测塌成 22。 */
+/**
+ * 页签条**多一个子元素**（提示行/守卫框）时，页面宿主必须仍拿走剩余高度。
+ *
+ * 这里用的是**仓库里真实的 workspaceLayout.css + 真实类名**，不是我另写一份 flex：
+ * 2026-12-05 那次就是「.workspace-tab-strip 是两行 grid、多一个子元素就把宿主挤进隐式 auto 行」，
+ * 复刻这份结构 + 真实样式，才能让「删掉 flex 改动」真的红。
+ */
+function stackedStripHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8">
+<style>${STYLES_CSS}</style><style>${WORKSHEET_CSS}</style>
+<style>${css('bypassEmbedPage.css')}</style><style>${SURFACE_CSS}</style>
+<style>html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}</style>
+</head><body>
+<div class="app-shell">
+  <aside class="global-sidebar"></aside>
+  <main class="app-main">
+    <div class="page-body" id="pageBody">
+      <div class="workspace-tab-strip" id="strip">
+        <div class="workspace-tab-strip-bar" id="bar"><div class="workspace-tablist"><button class="workspace-tab">AI（直连）</button></div></div>
+        <div class="workspace-tab-notice" id="notice" role="status">页签达到上限，请先关一个</div>
+        <div class="workspace-page-host" id="host">
+          <section class="workspace-page-host-panel" data-active="true">
+            <div class="workspace-page-body" data-page-body="bypass">
+              <div class="bypass-embed-page" id="page">
+                <div id="target" class="bypass-embed-page__surface">
+                  <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+  const h = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height * 10) / 10;
+  document.body.setAttribute('data-measure', JSON.stringify({
+    target: { width: Math.round(document.getElementById('target').getBoundingClientRect().width), height: h('target') },
+    host: { width: Math.round(document.getElementById('host').getBoundingClientRect().width), height: h('host') },
+    strip: h('strip'), bar: h('bar'), notice: h('notice'),
+    pageBody: h('pageBody')
+  }));
+</script></body></html>`
+}
+
 function main() {
   if (!existsSync(chrome)) {
     console.error(`找不到 Chrome：${chrome}\n用 --chrome <路径> 指定，或另找一台有 Chrome 的机器。`)
@@ -157,6 +206,16 @@ function main() {
     if (Math.abs(drawer.target.height - drawer.host.height) > 1) {
       problems.push(`抽屉没铺满：target=${drawer.target.height} host=${drawer.host.height}`)
     }
+    // 第二段：页签条多一个子元素（提示行）时，宿主必须仍然铺满剩余高度。
+    const stacked = measure(stackedStripHtml(), dir, 'page-stacked')
+    console.log(`  ${'页签条多一条提示行'.padEnd(24)} target=${stacked.target.width}×${stacked.target.height}  host=${stacked.host.width}×${stacked.host.height}`)
+    // 判据不能用「target == host」：塌的时候两者一起塌，等式照样成立（最容易被糊过去的地方）。
+    // 也不能用「页签条 − 工具条 − 提示行」：页签条自己也会跟着塌，基准一起掉。
+    // 所以拿**内容区**（.page-body，高度来自 .app-shell 的网格行）当基准：宿主必须吃掉它的绝大部分。
+    if (stacked.target.height < stacked.pageBody * 0.8) {
+      problems.push(`页签条多一个子元素时宿主塌了：target=${stacked.target.height}，内容区=${stacked.pageBody}（要求 ≥ 80%）`)
+    }
+
     if (problems.length > 0) {
       for (const problem of problems) console.error(`✗ ${problem}`)
       process.exit(1)

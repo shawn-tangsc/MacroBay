@@ -10,6 +10,7 @@ import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 import { getBypassEmbedHostOwner, type BypassEmbedHostOwner } from './bypassEmbedOwnership'
+import { BYPASS_EMBED_LOG_PREFIX } from './bypassEmbedEvents'
 
 import './bypassEmbedSurface.css'
 
@@ -40,6 +41,27 @@ export type BypassEmbedSurfaceProps = {
 function rectOf(element: HTMLElement): BypassEmbedRect {
   const rect = element.getBoundingClientRect()
   return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+}
+
+/**
+ * 一次性量测：把**这条高度链**逐个祖先打出来。
+ *
+ * 为什么要它：2026-12-05 页签塌成一条，我在自搭页面里量到 780 就当成好了——因为复刻页
+ * 没有真实链上的某一层。真机数字只有壳层里才有，所以每次 attach 打一条日志（带我们的前缀，
+ * 宿主会转发进 app.log），下次再塌就能直接读到「哪一层先塌」，不用猜。
+ *
+ * 只读、只看 6 层、每次 attach 一条，不刷屏。
+ */
+export function describeLayoutChain(element: Element | null, depth = 6): string {
+  const parts: string[] = []
+  let node: Element | null = element
+  for (let level = 0; level < depth && node !== null; level += 1) {
+    const box = node.getBoundingClientRect()
+    const name = node.className === '' ? node.tagName.toLowerCase() : `.${String(node.className).split(' ')[0]}`
+    parts.push(`${name}=${Math.round(box.height)}`)
+    node = node.parentElement
+  }
+  return parts.join(' < ')
 }
 
 /** 报「这块现在不可见」：0×0 是合法信号，不是「不报」。 */
@@ -76,6 +98,8 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
     const element = hostRef.current
     if (element === null) return
     let cancelled = false
+    // 真机数字留痕：这条链上的每一层高度，和 attach 用的是同一时刻的量。
+    console.warn(`${BYPASS_EMBED_LOG_PREFIX} rect ${Math.round(rectOf(element).width)}x${Math.round(rectOf(element).height)} chain ${describeLayoutChain(element)}`)
     void window.platform.bypassEmbed
       .attach(rectOf(element))
       .then((next) => {

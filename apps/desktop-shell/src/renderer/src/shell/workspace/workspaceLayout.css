@@ -292,9 +292,20 @@
  * 与 Phase 1 同一姿态：只用主题变量（`--surface/--border/--text/--accent/...`），
  * 不引入第二套调色板，也不写死 app 级颜色；布局密集、工具化，不做 hero。
  */
+/*
+ * 页签条内是「一条工具条 + 可选的提示行 + 页面宿主」。
+ *
+ * 2026-12-05：这里原先是 `display:grid; grid-template-rows: auto minmax(0,1fr)`——
+ * **只对「恰好两个子元素」成立**。一旦多出第三行（`workspace-tab-notice` 那条提示、或草稿守卫的
+ * 提示框），页面宿主就被挤进**隐式 auto 行**，它下面的 `height:100%` 整条链一起失效，
+ * 页面正文塌成内容高（复刻页实测：1684 → 22）。
+ *
+ * 改成 flex 列：工具条与提示行 `flex:none`，宿主 `flex:1 1 auto; min-height:0` ——
+ * **多几个子元素都不会改变宿主拿走剩余空间**这件事。
+ */
 .workspace-tab-strip {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   height: 100%;
@@ -303,6 +314,7 @@
 }
 
 .workspace-tab-strip-bar {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -466,6 +478,7 @@
 }
 
 .workspace-tab-notice {
+  flex: none;
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-strong);
@@ -475,6 +488,8 @@
 
 .workspace-page-host {
   position: relative;
+  /* 页签条是 flex 列：宿主拿走除工具条/提示行之外的全部高度。不靠「恰好两个子元素」这个假设。 */
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
