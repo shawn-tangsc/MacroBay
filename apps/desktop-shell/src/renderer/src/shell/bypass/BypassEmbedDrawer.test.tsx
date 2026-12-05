@@ -35,7 +35,8 @@ const bridge = {
   setBounds: vi.fn(async () => undefined),
   detach: vi.fn(async () => undefined),
   retry: vi.fn(async () => ({ status: 'starting' as const })),
-  status: vi.fn(async () => ({ status: 'ready' as const }))
+  status: vi.fn(async () => ({ status: 'ready' as const })),
+  focus: vi.fn(async () => ({ status: 'ok' }))
 }
 
 let root: Root | undefined
@@ -45,6 +46,7 @@ beforeEach(() => {
   pushed.props.length = 0
   bridge.attach.mockClear()
   bridge.setBounds.mockClear()
+  bridge.focus.mockClear()
   Object.assign(window, { platform: { bypassEmbed: bridge } })
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
   // happy-dom 没有动画：把 rAF 跑成立刻回调，矩形稳定判据才会推进到「停稳」。
@@ -99,21 +101,25 @@ describe('抽屉时序', () => {
     expect(bridge.attach).toHaveBeenCalledTimes(1)
   })
 
-  it('关闭：**先**报 0×0，**再**关（否则视图跟着滑出的面板停在半空）', async () => {
+  it('关闭顺序：**先撤聚焦 → 再报 0×0 → 最后关**（不能带着聚焦样式回去）', async () => {
     const order: string[] = []
     bridge.setBounds.mockImplementation(async () => {
       order.push('hide')
     })
+    bridge.focus.mockImplementation(async () => {
+      order.push('focus')
+      return { status: 'ok' }
+    })
     await mount(true, () => order.push('close'))
     const props = pushed.props.at(-1)!
-    // 挂载期间也会有 0×0（未持有时报隐藏），只关心「关」那一刻的先后。
+    // 挂载期间也会有 0×0（未持有时报隐藏）与一次 focus(true)，只关心「关」那一刻的先后。
     order.length = 0
     await act(async () => {
       ;(props.onClose as () => void)()
     })
     expect(order).toContain('close')
-    // 第一条必须是隐藏：视图先收，再起关闭动画。
-    expect(order[0]).toBe('hide')
+    expect(order[0]).toBe('focus')
+    expect(order.indexOf('focus')).toBeLessThan(order.indexOf('hide'))
     expect(order.indexOf('hide')).toBeLessThan(order.indexOf('close'))
   })
 })
@@ -131,5 +137,36 @@ describe('矩形稳定判据', () => {
 
   it('量不到（元素还没挂上）给空串，不冒充「稳定」', () => {
     expect(rectKeyOf(undefined)).toBe('')
+  })
+})
+
+/**
+ * 聚焦模式的接线（打包线 2026-12-05 备好通道，注入/撤销在内核里）：
+ * 这里只负责**在正确的时刻各调一次**——打开一次 true、关闭一次 false，不多不少。
+ *
+ * 这条不是「调用过某函数」：断的是参数方向对、次数对、顺序对。删掉关闭那一次，
+ * 「关闭撤聚焦」就红，页签那边就会带着聚焦样式少一栏。
+ */
+describe('聚焦模式：只调通道，不自己注入', () => {
+  it('真正打开之后调 focus(true) 一次', async () => {
+    await mount(true)
+    expect(bridge.focus).toHaveBeenCalledTimes(1)
+    expect(bridge.focus).toHaveBeenCalledWith(true)
+  })
+
+  it('关闭调 focus(false) 一次（不会因为 effect 清理再调一次）', async () => {
+    await mount(true)
+    bridge.focus.mockClear()
+    const props = pushed.props.at(-1)!
+    await act(async () => {
+      ;(props.onClose as () => void)()
+    })
+    expect(bridge.focus).toHaveBeenCalledTimes(1)
+    expect(bridge.focus).toHaveBeenCalledWith(false)
+  })
+
+  it('没打开过就不碰通道（不注入、不撤）', async () => {
+    await mount(false)
+    expect(bridge.focus).not.toHaveBeenCalled()
   })
 })

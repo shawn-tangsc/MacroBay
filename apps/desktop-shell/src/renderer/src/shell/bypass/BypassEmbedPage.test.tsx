@@ -22,7 +22,8 @@ const bridge = {
   setBounds: vi.fn(async () => undefined),
   detach: vi.fn(async () => undefined),
   retry: vi.fn(async () => ({ status: 'starting' as const })),
-  status: vi.fn(async () => ({ status: 'ready' as const }))
+  status: vi.fn(async () => ({ status: 'ready' as const })),
+  focus: vi.fn(async () => ({ status: 'ok' }))
 }
 
 beforeEach(() => {
@@ -30,6 +31,7 @@ beforeEach(() => {
   bridge.attach.mockClear()
   bridge.setBounds.mockClear()
   bridge.detach.mockClear()
+  bridge.focus.mockClear()
   Object.assign(window, { platform: { bypassEmbed: bridge } })
   // happy-dom 没有 ResizeObserver：这一层只关心「有没有碰视图」，观察器本身用空壳顶掉。
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} })
@@ -51,9 +53,10 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe('页签：没人拿着时接回来', () => {
-  it('挂上就认领并 attach 这块矩形', async () => {
+  it('挂上就认领并 attach 这块矩形；**不碰聚焦开关**（页签要完整界面）', async () => {
     await mount()
     expect(bridge.attach).toHaveBeenCalledTimes(1)
+    expect(bridge.focus).not.toHaveBeenCalled()
     const rect = (bridge.attach.mock.calls[0] as unknown as [{ width: number; height: number }])[0]
     expect(rect).toHaveProperty('width')
     expect(rect).toHaveProperty('height')
