@@ -67,13 +67,19 @@ export function createDshHttpTransport(input: Readonly<{
       // （真机：读不到 header，但同源 POST 照样被服务端接受）。所以不在这里提前判死——
       // 真鉴权失败会让服务端自己回 401/403，那才是 `dsh-unauthorized`。
       await ensureCookie()
-      const response = await input.fetchImpl(`${origin}/api/bot/${encodeURIComponent(botId)}/messages`, {
+      const response = await input.fetchImpl(`${origin}/v1/bots/${encodeURIComponent(botId)}/messages`, {
         method: 'POST',
         headers: headers({ 'content-type': 'application/json', 'idempotency-key': idempotencyKey }),
         // `wait` 让服务端跑完再回（200 终态）；自检要的是「一跳能不能完成」，用同步等待而不是异步轮询。
         body: JSON.stringify({ text, ...(waitSeconds === undefined ? { wait: 0 } : { wait: waitSeconds }) }),
         ...(signal === undefined ? {} : { signal })
       })
+      if (response.status === 404) {
+        // 404 分两种：`/v1/bots/{id}/messages` 下的 404 是「没有这个 bot」；
+        // 其它 404 说明我们**路径写错了**（真机：`/api/bot/...` 被 `segments[0] !== 'v1'` 直接拒），
+        // 两者混成一个码会把路由问题伪装成「bot 不存在」。
+        return { status: 404, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: 'dsh-bot-not-found', message: 'bot-not-found' } } }
+      }
       if (response.status === 401 || response.status === 403) {
         return { status: response.status, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: 'dsh-unauthorized', message: `http-${response.status}` } } }
       }
@@ -88,8 +94,8 @@ export function createDshHttpTransport(input: Readonly<{
     async readRun(runId) {
       const paired = await ensureCookie()
       if (paired === undefined) return undefined
-      const response = await input.fetchImpl(`${origin}/api/bot/runs/${encodeURIComponent(runId)}`, { headers: headers() })
-      if (response.status !== 200) return undefined
+      const response = await input.fetchImpl(`${origin}/v1/runs/${encodeURIComponent(runId)}`, { headers: headers() })
+      if (response.status === 404) return undefined
       const body = await response.json().catch(() => undefined)
       return dshRunSnapshotOf(body)
     }

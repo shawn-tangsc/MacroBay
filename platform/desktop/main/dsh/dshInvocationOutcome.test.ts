@@ -41,9 +41,14 @@ describe('DSH 调用结果映射', () => {
 
   it('names a missing bot as its own failure instead of a generic run failure', () => {
     // 404 / bot/not-found 是路由与身份问题（真机：拿角色键当 bot id 就会这样），不是服务端坏了。
-    for (const code of ['http-404', 'bot/not-found']) {
+    for (const code of ['dsh-bot-not-found', 'bot/not-found']) {
       expect(dshOutcomeOf(run({ status: 'failed', error: { code } })), code)
         .toMatchObject({ state: 'failed', code: 'dsh-bot-not-found', retryable: false })
+    }
+    // 路径写错是另一码：真机 `/api/bot/...` 被 `segments[0] !== 'v1'` 拒成 404，别混成「bot 不存在」。
+    for (const code of ['http-404', 'dsh-route-not-found']) {
+      expect(dshOutcomeOf(run({ status: 'failed', error: { code } })), code)
+        .toMatchObject({ state: 'failed', code: 'dsh-route-not-found', retryable: false })
     }
   })
 

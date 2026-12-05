@@ -31,7 +31,8 @@ describe('DSH HTTP 传输层', () => {
     expect(posted.snapshot).toMatchObject({ status: 'completed', output: { text: '在' } })
     // 请求走的是公开面：/api/bot/{botId}/messages，带 Idempotency-Key 与 cookie；token 不出现。
     const post = calls.find((call) => call.init?.method === 'POST')!
-    expect(post.url).toBe('http://127.0.0.1:5000/api/bot/zodiac-rabbit/messages')
+    // 逐字断言公开面路径：写错前缀（例如 /api/bot/...）在真机上会被 `segments[0] !== 'v1'` 直接拒成 404。
+    expect(post.url).toBe('http://127.0.0.1:5000/v1/bots/zodiac-rabbit/messages')
     expect((post.init!.headers as Record<string, string>)['idempotency-key']).toBe('k-1')
     expect((post.init!.headers as Record<string, string>).cookie).toContain('session=abc')
     expect(post.url).not.toContain('token')
@@ -44,7 +45,7 @@ describe('DSH HTTP 传输层', () => {
       if ((init?.method ?? 'GET') === 'GET' && url === URL_WITH_TOKEN) {
         return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
       }
-      if (url.endsWith('/api/bot/runs/run-9')) return jsonResponse(200, run({ runId: 'run-9', status: 'completed', output: { text: '第二轮' } }))
+      if (url.endsWith('/v1/runs/run-9')) return jsonResponse(200, run({ runId: 'run-9', status: 'completed', output: { text: '第二轮' } }))
       return jsonResponse(202, run({ runId: 'run-9', status: 'running' }))
     }) as unknown as typeof fetch
     const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })

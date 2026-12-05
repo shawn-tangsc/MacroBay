@@ -19,8 +19,10 @@ export type DshFailureCode =
   | 'dsh-unavailable'
   /** 鉴权失败（DSH 回 401/403，或我们拿不到可用凭据）：不是「跑了被停」，重试也不会好。 */
   | 'dsh-unauthorized'
-  /** 找不到那个 bot（404 / bot/not-found）：路由与身份问题，不是服务端故障。 */
+  /** 找不到那个 bot（`/v1/bots/{id}/messages` 下真的 404）：身份问题，不是服务端故障。 */
   | 'dsh-bot-not-found'
+  /** 我们请求的路径不对（真机：`/api/bot/...` 被 `segments[0] !== 'v1'` 直接拒成 404）。 */
+  | 'dsh-route-not-found'
   /** 自检自己没解析出 bot id（角色键 ≠ bot id）：不发请求，也不冒充 404。 */
   | 'dsh-bot-id-unresolved'
   | 'dsh-run-timeout'
@@ -45,6 +47,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   // （凭据是全局的）等 Chief 定，这一笔不擅自改系统级口径。
   'dsh-unauthorized': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-not-found': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-route-not-found': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-id-unresolved': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
@@ -59,6 +62,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-unavailable': 'unavailable',
   'dsh-unauthorized': 'unauthorized',
   'dsh-bot-not-found': 'bot-not-found',
+  'dsh-route-not-found': 'route-not-found',
   'dsh-bot-id-unresolved': 'bot-not-found',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-failed': 'run-failed',
