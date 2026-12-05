@@ -74,4 +74,12 @@ export function registerBypassEmbedIpc(
   })
 
   ipcMain.handle(IpcChannels.bypassEmbedStatus, (event) => hostOrThrow(event).status())
+
+  // 聚焦模式：一条消息一个意思（不折进 setBounds）。幂等由内核保证。
+  ipcMain.handle(IpcChannels.bypassEmbedFocus, async (event, payload: unknown) => {
+    const host = hostOrThrow(event)
+    const focused = (payload as { focused?: unknown } | null)?.focused
+    if (typeof focused !== 'boolean') return { status: 'failed: invalid-payload' }
+    return await host.focus(focused)
+  })
 }

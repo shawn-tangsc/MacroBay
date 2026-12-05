@@ -333,6 +333,7 @@ export const IpcChannels = {
   bypassEmbedDetach: 'platform:bypass-embed-detach',
   bypassEmbedRetry: 'platform:bypass-embed-retry',
   bypassEmbedStatus: 'platform:bypass-embed-status',
+  bypassEmbedFocus: 'platform:bypass-embed-focus',
   /** 通用 product IPC 分发：payload 为 (productId, method, data?) */
   productIpcInvoke: 'platform:product-ipc-invoke',
   /** 通用 product IPC 事件：payload 为 { productId, event, data } */

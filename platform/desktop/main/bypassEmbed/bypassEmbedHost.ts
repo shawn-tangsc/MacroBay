@@ -4,6 +4,7 @@ import type { BrowserWindow } from 'electron'
 import { BYPASS_EMBED_BRAND_CSS } from './bypassEmbedAppearance'
 import { BYPASS_EMBED_MENU_CSS, BYPASS_EMBED_MENU_PROBE_JS, BYPASS_EMBED_PROBE_PREFIX } from './bypassEmbedMenu'
 import { BYPASS_EMBED_TEAM_CSS, BYPASS_EMBED_TEAM_PROBE_JS } from './bypassEmbedTeamShell'
+import { createFocusModeController, type FocusModeController } from './bypassEmbedFocusMode'
 import { BYPASS_EMBED_BUILTIN_DELETE_CSS, BYPASS_EMBED_BUILTIN_DELETE_GUARD_JS } from './bypassEmbedBuiltInBots'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
@@ -25,6 +26,8 @@ export type BypassEmbedRect = { x: number; y: number; width: number; height: num
 export type BypassEmbedStatus = { status: 'idle' | 'starting' | 'ready' | 'failed'; reason?: string }
 
 export type BypassEmbedHost = {
+  /** 聚焦模式：抽屉里只留会话；页签要完整界面时撤销。幂等。 */
+  focus: (focused: boolean) => Promise<{ status: string }>
   attach: (rect: BypassEmbedRect) => Promise<BypassEmbedStatus>
   setBounds: (rect: BypassEmbedRect) => void
   detach: () => void
@@ -74,9 +77,31 @@ export function clampRectToWindow(rect: BypassEmbedRect, bounds: { width: number
   }
 }
 
+/** 每个 WebContents 一份聚焦模式内核（视图重建后自然换新的一份）。 */
+const focusControllers = new WeakMap<object, FocusModeController>()
+
+function focusControllerFor(
+  webContents: { insertCSS: (css: string) => Promise<string>; removeInsertedCSS: (key: string) => Promise<void> },
+  log?: (event: string, fields?: Record<string, unknown>) => void
+): FocusModeController {
+  const existing = focusControllers.get(webContents)
+  if (existing !== undefined) return existing
+  const created = createFocusModeController({
+    host: () => ({
+      insertCSS: (css) => webContents.insertCSS(css),
+      removeInsertedCSS: (key) => webContents.removeInsertedCSS(key)
+    }),
+    ...(log === undefined ? {} : { log })
+  })
+  focusControllers.set(webContents, created)
+  return created
+}
+
 export function createBypassEmbedHost(input: {
   window: BrowserWindow
   process: BypassEmbedProcess
+  /** 具名日志出口（聚焦模式撤销失败要留痕）。 */
+  log?: (event: string, fields?: Record<string, unknown>) => void
   /** 测试注入；生产用 `new WebContentsView(...)`。 */
   createView?: () => WebContentsView
 }): BypassEmbedHost {
@@ -193,6 +218,18 @@ export function createBypassEmbedHost(input: {
       if (lastRect !== null) applyBounds(lastRect)
       lastUrl = null
       return loadWhenReady()
+    },
+    /** 聚焦模式：抽屉里只留会话（注入第 4 份样式）；页签要完整界面时撤销。幂等。 */
+    async focus(focused: boolean) {
+      const current = view?.webContents ?? null
+      if (current === null) return { status: 'failed: web-contents-unavailable' }
+      const controller = focusControllerFor(current, input.log)
+      const status = focused ? await controller.enable() : await controller.disable()
+      if (status.startsWith('failed:')) {
+        // 撤销失败必须留痕：否则页签那边会一直少一栏。
+        input.log?.('bypass-embed.focus-failed', { focused, status })
+      }
+      return { status }
     },
     status() {
       if (!attached) return { status: 'idle' }

@@ -18,6 +18,7 @@ function harness() {
     detach: vi.fn(),
     retry: vi.fn(async () => ({ status: 'ready' as const })),
     status: vi.fn(() => ({ status: 'ready' as const })),
+    focus: vi.fn(async () => ({ status: 'enabled' as const })),
     dispose: vi.fn()
   } satisfies BypassEmbedHost
   const handlers = new Map<string, (...args: unknown[]) => unknown>()
