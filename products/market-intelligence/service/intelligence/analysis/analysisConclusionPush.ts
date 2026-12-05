@@ -326,8 +326,8 @@ export const analysisConclusionPushBadges = Object.freeze({
   'fear-greed': { emoji: '🐯', zodiac: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }) },
   // 美债利率并入宏观发布（辰龙，用户 2026-12-03）；猪空出来给日报。
   'ust-rates': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
-  /** 日报不是分析运行，但它也要在时间轴上有一枚徽记（用户 2026-12-03：猪归日报）。 */
-  dailyBriefing: { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
+  /** 日报不是分析运行，但它也要在时间轴上有一枚徽记；头像是卯兔（用户 2026-12-05：卯时出报）。 */
+  dailyBriefing: { emoji: '🐰', zodiac: Object.freeze({ 'zh-CN': '卯兔', 'en-US': 'Rabbit' }) },
   // 定时盘口改配酉鸡（用户 2026-12-05：鸡报晓＝报时）；午马空出。
   scheduledOpen: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
   // 读者重跑不占生肖（用户 2026-12-05）：头像跟被重跑的那条走，这里显式登记为空。

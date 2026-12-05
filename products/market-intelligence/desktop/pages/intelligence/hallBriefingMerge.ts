@@ -7,7 +7,7 @@ import type { MarketAnalysisBriefingEntry, MarketAnalysisBroadcastEntry, MarketA
  * 架构师签的终态是服务端唯一读口 `listHallTimeline` 返回一个列表；在那之前渲染层先合并两栏，
  * 换单栏时**只改这一个函数**，列表组件不用动。
  *
- * 形状：徽记取唯一表（`dailyBriefing` → 🐷 亥猪）、来源名「日报」、`triggerKey` 用一个登记过的
+ * 形状：徽记取唯一表（`dailyBriefing` → 🐰 卯兔）、来源名「日报」、`triggerKey` 用一个登记过的
  * 精确键族 `briefing.entry`（渲染层据此取徽记，不解析任何别的键）、点开带 `briefingRef`。
  */
 export function briefingEntryOf(briefing: MarketAnalysisBriefingEntry): MarketAnalysisTimelineEntry {

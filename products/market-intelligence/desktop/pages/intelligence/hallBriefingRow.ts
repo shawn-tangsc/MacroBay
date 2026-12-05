@@ -5,7 +5,7 @@ import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './ana
 /**
  * 时间轴上「日报那一行」的三处判断（从列表组件抽出来：那份文件贴着行数门禁，且这三条要能单测）。
  *
- * 徽记走**唯一那张表**（`dailyBriefing` → 🐷 亥猪，精确键 `briefing.entry`，不解析前缀）；
+ * 徽记走**唯一那张表**（`dailyBriefing` → 🐰 卯兔，精确键 `briefing.entry`，不解析前缀）；
  * 点开进**那一期日报**（带 `briefingRef`），分析行照旧；失败句子走日报自己的文案表，裸码不上屏。
  */
 export function runBadgeOf(entry: MarketAnalysisTimelineEntry): AnalysisPosterBadgeForRun | undefined {

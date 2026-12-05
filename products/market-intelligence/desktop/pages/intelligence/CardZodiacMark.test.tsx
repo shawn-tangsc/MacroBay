@@ -64,8 +64,8 @@ describe('CardZodiacMark', () => {
 
   it('puts the daily briefing badge on the same table', () => {
     const container = render(<CardZodiacMark category="dailyBriefing" />)
-    expect(container.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐷')
-    expect(container.querySelector('.mi-card-zodiac__name')!.textContent).toBe('亥猪')
+    expect(container.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐰')
+    expect(container.querySelector('.mi-card-zodiac__name')!.textContent).toBe('卯兔')
   })
 
   it('injects the badge colour token, exactly like the timeline badge does', () => {

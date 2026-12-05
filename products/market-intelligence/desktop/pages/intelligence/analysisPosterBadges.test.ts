@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
 
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
+import { CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY, DAILY_BRIEFING_ENTRY_TRIGGER_KEY } from '../../../contracts/analysisTriggerOrigin'
 
 import {
   analysisPosterBadgeFor, analysisPosterBadgeForRun, analysisPosterBadgeNameOf, analysisPosterModuleBadges,
@@ -39,8 +40,9 @@ describe('analysis poster badges', () => {
 
   it('shares one animal only inside the three pairs the user merged, and leaves three animals unused', () => {
     // 用户 2026-12-05：龙＝宏观发布＋美债利率、羊＝资金面＋ETF 净流、狗＝永续持仓＋资金费率；
-    // 定时盘口改配酉鸡（鸡报晓＝报时），读者重跑不占生肖；
-    // 空出来的卯兔／巳蛇／午马**任何键都不许用**（留着给以后的新模块）。
+    // 定时盘口配酉鸡（报晓＝报时）、日报配卯兔（卯时出报），读者重跑不占生肖；
+    // 空出来的亥猪／午马／巳蛇**任何键都不许用**——它们许给了「看行情做交易／复盘／审稿发帖」，
+    // 那三档还没有生产者，先挂就是死键。
     const byEmoji = new Map<string, string[]>()
     const entries: [string, { emoji: string }][] = [
       ...Object.entries(analysisPosterModuleBadges).map(([key, badge]) => [key, badge] as [string, { emoji: string }]),
@@ -57,7 +59,7 @@ describe('analysis poster badges', () => {
       if (['🐉', '🐐', '🐶'].includes(emoji)) continue
       expect(keys, `${emoji} 撞了`).toHaveLength(1)
     }
-    for (const free of ['🐰', '🐍', '🐴']) expect([...byEmoji.keys()], free).not.toContain(free)
+    for (const free of ['🐷', '🐴', '🐍']) expect([...byEmoji.keys()], free).not.toContain(free)
   })
 
   it('drops the separator when a row has no animal, so the name is just the category', () => {
@@ -69,6 +71,29 @@ describe('analysis poster badges', () => {
     expect(analysisPosterBadgeNameOf(noAnimal, resolve)).not.toContain('·')
     // 有头像的档照旧「干支名 · 来源名」。
     expect(analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move' }), resolve)).toBe('子鼠 · 市场状态')
+  })
+
+  it('has no dead key: every badge in the table can be produced by a run that really exists', () => {
+    // 「不造挂不上的键」（用户 2026-12-05）：复盘／看行情做交易／审稿发帖三档还没有生产者，
+    // 提前把它们加进表就是死键。这里按**产出路径**核：模块 id 能产出模块那几枚，
+    // 精确触发键能产出非模块那几枚，认不出的键落到 unknown——表里多一枚没有产出的键即红。
+    const produced = new Set<string>()
+    for (const moduleId of moduleSignalPolicy.modules) {
+      const run = analysisPosterBadgeForRun({ moduleId })
+      if (run !== undefined) produced.add(run.key)
+    }
+    for (const triggerKey of [
+      'schedule.asia.open', 'schedule.europe.open', 'schedule.us.open',
+      'manual.refresh', 'manual.initial', 'news.manual', 'calendar.refresh',
+      DAILY_BRIEFING_ENTRY_TRIGGER_KEY, CALENDAR_BROADCAST_ENTRY_TRIGGER_KEY,
+      // 认不出的历史条目键 → unknown（有真实入口，不是死键）。
+      'macro.actual.first-confirmed'
+    ]) {
+      const run = analysisPosterBadgeForRun({ moduleId: null, triggerKey })
+      if (run !== undefined) produced.add(run.key)
+    }
+    const table = [...Object.keys(analysisPosterModuleBadges), ...Object.keys(analysisPosterNonModuleBadges)].sort()
+    expect(table).toEqual([...produced].sort())
   })
 
   it('names a color token instead of a color value', () => {

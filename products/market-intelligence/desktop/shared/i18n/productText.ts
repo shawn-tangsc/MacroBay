@@ -124,7 +124,7 @@ mi: miText['zh-CN'],
                * 键与徽记表同一套闭集（九模块 + 盘口/重跑/未知），守卫逐条比对；
                * 生肖与来源一一对应是 2026-11-30 定的契约，加模块才动。
                */
-              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '未羊', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎', 'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: '' },
+              zodiac: { 'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '未羊', 'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎', 'ust-rates': '辰龙', dailyBriefing: '卯兔', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: '' },
               detail: { 'slot-asia': '亚洲盘开盘', 'slot-europe': '欧洲盘开盘', 'slot-us': '美洲盘开盘', 'manual-refresh': '手动重跑', 'manual-initial': '手动生成', 'manual-news': '按条解读' }
               , review: { label: '本次为复盘', firstPrefix: '首份' },
               /** 规则名与读数名：key 是内部 id，只做查表，绝不上屏。 */
@@ -2215,7 +2215,7 @@ mi: miText['en-US'],
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', calendarBroadcast: 'Calendar broadcast', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               // The 干支 name: English gets the animal only (no transliterated earthly branch).
-              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: '' },
+              zodiac: { 'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat', 'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger', 'ust-rates': 'Dragon', dailyBriefing: 'Rabbit', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: '' },
               detail: { 'slot-asia': 'Asia open', 'slot-europe': 'Europe open', 'slot-us': 'US open', 'manual-refresh': 'manual re-run', 'manual-initial': 'manual run', 'manual-news': 'item interpretation' }
               , review: { label: 'This is a review', firstPrefix: 'first analysis' },
               ruleUnnamed: 'Rule not recorded', dataSourcesLabel: 'Data sources: ', dataSourcesAria: 'Data sources', dataSourcesEmpty: 'No data sources were recorded for this run.', unregisteredSource: ' (unregistered source)',

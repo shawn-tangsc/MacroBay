@@ -19,7 +19,7 @@ export type RendererBriefingEntry = Readonly<{
   safeExcerpt: string | null
   version: 1
   runKey: string
-  /** 分类：渲染层据此取徽记（`dailyBriefing` → 🐷 亥猪）。 */
+  /** 分类：渲染层据此取徽记（`dailyBriefing` → 🐰 卯兔）。 */
   category: 'dailyBriefing'
   briefingRef: Readonly<{ editionDate: string; periodId: string }>
   /** 失败那一期的具名原因码；界面句子从日报文案表取，裸码不上屏。 */

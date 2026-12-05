@@ -23,7 +23,8 @@ import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
  *
  * 两只源可以共用一枚头像（用户 2026-12-05：ETF 并入资金面、费率并入永续持仓、美债并入宏观发布），
  * 但**颜色 token 各自一枚**——「一档一色」不变，两条线靠颜色与名字分开。
- * 空出来的卯兔／巳蛇／酉鸡谁也不许用：留着给以后的新模块。
+ * 空出来的亥猪／午马／巳蛇谁也不许用：它们已经许给「看行情做交易／复盘／审稿发帖」三档，
+ * 但那三档**还没有生产者**——表里挂上去就是死键，等角色真跑起来再挂。
  */
 
 /**
@@ -82,8 +83,9 @@ export const analysisPosterNonModuleBadges = Object.freeze({
   // 判不出来源：虚线圈 + 牛（牛不能挨着会出方向的结论）。
   // 未知来源不配生肖（用户 2026-12-03 22:49）：虚线圈表达「判不出来源」，不给头像。
   unknown: { shape: 'dashed', emoji: '', colorToken: '--mi-badge-unknown' },
-  // 日报条目也在这条轴上（用户 2026-12-03：猪归日报）；它不是模块，按非模块触发那一档登记。
-  dailyBriefing: { shape: 'square', emoji: '🐷', colorToken: '--mi-badge-daily' },
+  // 日报条目在这条轴上；头像**卯兔**（用户 2026-12-05：卯时出报，猪改去看行情做交易）。
+  // 它不是模块，按非模块触发那一档登记；颜色仍自己一枚。
+  dailyBriefing: { shape: 'square', emoji: '🐰', colorToken: '--mi-badge-daily' },
   // 日历播报（用户 2026-12-04：丑牛播报也要在殿上看到）；不是运行、不是模块，同样方框。
   calendarBroadcast: { shape: 'square', emoji: calendarBroadcastBadge.emoji, colorToken: '--mi-badge-calendar-broadcast' }
 } as const satisfies Record<AnalysisPosterNonModuleKey, AnalysisPosterBadge>)

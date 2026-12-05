@@ -8,7 +8,7 @@ import { readyCopy, failureCopy, timezoneCopy, briefingBadgeTitleLine } from './
 import { buildBriefingNoticeRequest } from './dailyBriefingNotifier'
 
 /**
- * 「日报已生成」那条推送的标题徽记（用户 2026-12-03）：`🐷 亥猪 · 日报已完成` / `🐷 Pig · Daily brief is ready`。
+ * 「日报已生成」那条推送的标题徽记（用户 2026-12-03）：`🐰 卯兔 · 日报已完成` / `🐰 Rabbit · Daily brief is ready`。
  *
  * 三条判据，缺一条这功能就会退回「只有一句标题」或者「两处真源」：
  * 1. 标题真的带上徽记，形状与既有推送标题一致（emoji 最前、` · ` 连接、中文干支、英文只动物名）；
@@ -21,7 +21,7 @@ const badge = analysisConclusionPushBadges.dailyBriefing
 describe('日报已生成：标题带徽记', () => {
   it('中文：emoji 最前、干支名、空格分隔、名字是「每日简报」', () => {
     const entry = readyCopy({ ...moment, locale: 'zh-CN' })['zh-CN']!
-    // 用户 2026-12-04 16:45：`🐷 亥猪 每日简报`——名字是本期名字、分隔是空格、不再写「日报已完成」。
+    // 用户 2026-12-04 16:45 定的是命名形态；头像是卯兔（用户 2026-12-05）：`🐰 卯兔 每日简报`——名字是本期名字、分隔是空格。
     expect(entry.title).toBe(`${badge.emoji} ${badge.zodiac['zh-CN']} 每日简报`)
   })
 
@@ -65,7 +65,7 @@ describe('日报这一侧不许自己写一份徽记', () => {
 describe('手动「发布频道」不许自己拼一份字（用户 2026-12-04 20:0x）', () => {
   it('发布这条路上没有 emoji / 干支字面量：文字那条整份来自自动那条的同一份成品', () => {
     // 手动这条现在整条复用 `readyCopy` 产出的记录正文（title / body / reason），所以它连
-    // 「徽记行」都不该自己拼——拼一次就是第二份文案。这里只钉值：写死 🐷 或「亥猪」即红。
+    // 「徽记行」都不该自己拼——拼一次就是第二份文案。这里只钉值：写死 🐰 或「卯兔」即红。
     const source = readFileSync(join(__dirname, 'dailyBriefingPublishToPhone.ts'), 'utf8')
     expect(source).not.toContain(badge.emoji)
     expect(source).not.toContain(badge.zodiac['zh-CN'])

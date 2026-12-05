@@ -7,7 +7,7 @@ import { activateOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, 
 import { briefingEntryOf, mergeHallEntries } from './useMarketAnalysisTimeline'
 
 /**
- * 时间轴上的日报行（2026-12-04）。用户要看到的是「🐷 亥猪 · 日报」，点开进那一期。
+ * 时间轴上的日报行（2026-12-04）。用户要看到的是「🐰 卯兔 · 日报」，点开进那一期。
  *
  * 三条反向都在这里：徽记被删即红、失败行不带具名原因即红、`briefings` 缺席被当成「没有」即红。
  */
@@ -27,13 +27,13 @@ const resolveText = (key: string): string => {
 }
 
 describe('日报行', () => {
-  it('takes its badge from the one table, so the row reads 🐷 亥猪 · 日报', () => {
+  it('takes its badge from the one table, so the row reads 🐰 卯兔 · 日报', () => {
     const row = briefingEntryOf(briefing())
     const badge = analysisPosterBadgeForRun({ moduleId: null, triggerKey: row.triggerKey })
-    expect(badge?.badge.emoji).toBe('🐷')
+    expect(badge?.badge.emoji).toBe('🐰')
     expect(badge?.key).toBe('dailyBriefing')
     // 名字由同一枚键拼出来：干支名 + 来源名。
-    expect(analysisPosterBadgeNameOf(badge, resolveText)).toContain('亥猪')
+    expect(analysisPosterBadgeNameOf(badge, resolveText)).toContain('卯兔')
     expect(analysisPosterBadgeNameOf(badge, resolveText)).toContain('日报')
   })
 

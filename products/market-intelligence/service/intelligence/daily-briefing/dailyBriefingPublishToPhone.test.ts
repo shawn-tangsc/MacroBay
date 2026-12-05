@@ -214,7 +214,7 @@ describe('手动那条的文字与自动那条逐字相同（用户 2026-12-04 2
     // 三件一起比：手动侧若另拼一句（只有徽记行 + 导读、或少了时刻），这里立刻不同。
     expect(byManual).toEqual(byAuto)
     // 也是读者要看到的那一句：标题是本期名字，正文里带本期自己的时刻与导读。
-    expect(byManual.title).toBe('🐷 亥猪 每日简报')
+    expect(byManual.title).toBe('🐰 卯兔 每日简报')
     expect(byManual.body).toContain('11/05 20:00')
     expect(byManual.body).toContain(LEDE)
   })
@@ -264,7 +264,7 @@ describe('poster route: 文字先发，图跟在后面且图上不写字', () =>
 
     // 文字那条先走了，而且是**自动那条的同一份字**（不是手动另拼的「徽记行 + 导读」）。
     expect(runtime.pushes()).toBe(1)
-    expect(runtime.delivered()[0]!.title).toBe('🐷 亥猪 每日简报')
+    expect(runtime.delivered()[0]!.title).toBe('🐰 卯兔 每日简报')
     expect(runtime.delivered()[0]!.body).toContain(LEDE)
     // 图那一路只发图：caption 为空——图再带一遍字，读者的聊天里就有两条一样的正文。
     expect(calls).toHaveLength(1)

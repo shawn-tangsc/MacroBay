@@ -52,7 +52,7 @@ import { useBriefingPushToPhone } from './useBriefingPushToPhone'
  */
 export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigureSources, onConfigureWebSearch, onOpenModelSettings, onOpenSettings, initialEdition, client = dailyBriefingClient }: Readonly<{
   /**
-   * 从别的面**点某一期**进来时指定那一期（时间轴上「🐷 亥猪 · 日报」那一行就是这么进来的）。
+   * 从别的面**点某一期**进来时指定那一期（时间轴上「🐰 卯兔 · 日报」那一行就是这么进来的）。
    * 拿不到那一期时不崩、也不编一期：退回默认（今天那一期）并留一句诊断。
    */
   initialEdition?: Readonly<{ editionDate: string; periodId: string }>

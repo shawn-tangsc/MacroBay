@@ -49,7 +49,7 @@ describe('the 干支 names on the badges', () => {
       'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎',
       // 羊＝资金面＋ETF、狗＝永续持仓＋资金费率（用户 2026-12-05）；美债并入辰龙、猪归日报、牛归日历播报。
       // 读者重跑与未知来源都**不配生肖**：键还在，值显式登记为空（缺键与空名是两件事）。
-      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: ''
+      'ust-rates': '辰龙', dailyBriefing: '卯兔', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: ''
     })
   })
 
@@ -57,7 +57,7 @@ describe('the 干支 names on the badges', () => {
     expect(en).toEqual({
       'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat',
       'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger',
-      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: ''
+      'ust-rates': 'Dragon', dailyBriefing: 'Rabbit', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: ''
     })
     // 英文里不许出现拼音化的地支。
     for (const name of Object.values(en)) expect(['Zi', 'Chou', 'Yin', 'Mao', 'Chen', 'Si', 'Wu', 'Wei', 'Shen', 'You', 'Xu', 'Hai']).not.toContain(name)
@@ -73,12 +73,12 @@ describe('the 干支 names on the badges', () => {
     }
   })
 
-  it('gives 亥猪 to the daily briefing and to nothing else', () => {
-    // 用户 2026-12-03：猪归日报；美债利率并入宏观发布（辰龙），不再单独占一枚。
-    expect(zh.dailyBriefing).toBe('亥猪')
+  it('gives 卯兔 to the daily briefing and to nothing else', () => {
+    // 用户 2026-12-05：日报改配卯兔（卯时出报）；猪改去看行情做交易，表里暂不占键。
+    expect(zh.dailyBriefing).toBe('卯兔')
     expect(zh['ust-rates']).toBe('辰龙')
-    const pigOwners = Object.entries(zh).filter(([, name]) => name === '亥猪').map(([key]) => key)
-    expect(pigOwners).toEqual(['dailyBriefing'])
+    const rabbitOwners = Object.entries(zh).filter(([, name]) => name === '卯兔').map(([key]) => key)
+    expect(rabbitOwners).toEqual(['dailyBriefing'])
     const dragonOwners = Object.entries(zh).filter(([, name]) => name === '辰龙').map(([key]) => key).sort()
     expect(dragonOwners).toEqual(['macro-calendar', 'ust-rates'])
   })
