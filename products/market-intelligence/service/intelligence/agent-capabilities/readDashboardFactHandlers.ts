@@ -1,3 +1,5 @@
+import { currentReaderTimeZone } from '../intelligenceModule'
+import { isValidTimeZone } from '../public-query/sentimentOptionsCardPolicy'
 import type { ReadHandlerDeps } from './readHandlerContracts'
 
 /**
@@ -75,9 +77,28 @@ export async function handleGetMarketDivergence(input: unknown, deps: ReadHandle
     ))
 }
 
+/**
+ * 情绪与期权合并卡：`timeZone` 可省略。
+ *
+ * 缺省值走**观潮自己的时区设置**（`currentReaderTimeZone()` → `shellTimeZone()`，和看板同一个出口），
+ * 不读系统/环境——否则同一个概念会有两个答案（看板按设置、工具按进程）。
+ * 返回里带 `timeZoneUsed`，让调用方看得见这次用的是哪个口径，而不是猜。
+ */
 export async function handleGetSentimentOptionsCard(input: unknown, deps: ReadHandlerDeps): Promise<unknown> {
-  return readWithAsOf(input, (parsed) =>
+  const parsed = requireAsOf(input)
+  const requested = (input as { timeZone?: unknown } | null)?.timeZone
+  if (requested !== undefined && (typeof requested !== 'string' || requested.trim() === '')) {
+    throw Object.assign(new Error('timezone-invalid'), { code: 'invalid-input' })
+  }
+  const timeZone = typeof requested === 'string' ? requested.trim() : currentReaderTimeZone()
+  if (!isValidTimeZone(timeZone)) {
+    throw Object.assign(new Error('timezone-invalid'), { code: 'invalid-input' })
+  }
+  const result = await readWithAsOf({ ...parsed, timeZone }, (withZone) =>
     deps.intelligenceModule.publicQueryService.querySentimentOptionsCard(
-      parsed as Parameters<PublicQuery['querySentimentOptionsCard']>[0]
+      withZone as Parameters<PublicQuery['querySentimentOptionsCard']>[0]
     ))
+  return result !== null && typeof result === 'object' && !Array.isArray(result)
+    ? { ...(result as Record<string, unknown>), timeZoneUsed: timeZone }
+    : { timeZoneUsed: timeZone }
 }
