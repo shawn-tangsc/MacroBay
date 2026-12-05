@@ -1,0 +1,70 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * 图片头像：哪些角色有素材、怎么读、以及「这个 bot 的头像要不要我们写」的**唯一判断点**。
+ *
+ * 从 `bypassEmbedDsBotRoster` 拆出来（那个文件到 500 行上限），行为一个字不变。
+ * 单独成文件还有一个好处：两条返回路径共用的那份判断可以直接被用例断言三种结果，
+ * 不必绕经整个 roster。
+ */
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/** 头像 data URL 上限（ds-bot 的 avatar.image 上限）。 */
+export const AVATAR_DATA_URL_LIMIT = 160_000
+
+/**
+ * 有图片头像的三个生肖（其余九个仍是图形头像）。**运行期读文件转 data URL**，不构建期烘：
+ * 构建期烘要在生成器里再写一份路径表（那是另一条线的文件），而这里读一次文件很便宜；
+ * 读不到就退回图形头像，不阻塞建角色。
+ */
+export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.freeze({
+  'zodiac-rat': 'assets/brand/agent-rat.jpg',
+  'zodiac-pig': 'assets/brand/agent-pig.jpg',
+  'zodiac-rooster': 'assets/brand/agent-rooster.jpg'
+})
+
+/** 读一个角色的图片头像；读不到返回 undefined（退回图形）。 */
+export function readRosterAvatarImage(
+  id: string,
+  readFile: (path: string) => Buffer | string = (path) => readFileSync(path),
+  base = globalThis.process.cwd()
+): string | undefined {
+  const asset = ZODIAC_AVATAR_ASSETS[id]
+  if (asset === undefined) return undefined
+  try {
+    const bytes = readFile(join(base, asset))
+    const dataUrl = `data:image/jpeg;base64,${Buffer.from(bytes).toString('base64')}`
+    return dataUrl.length > AVATAR_DATA_URL_LIMIT ? undefined : dataUrl
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 「这个 bot 的头像要不要我们写」——**唯一判断点**，两条返回路径都调它。
+ *
+ * 规则（用户 2026-12-05）：只在我们创建、且当前头像仍是我们写过的那个值时才替换；
+ * 用户挑过形状 / 换过图 → 一律不动，并说清为什么跳过（日志里要能看出是人改过，不是漏了）。
+ */
+export type AvatarUpgradeDecision =
+  | { action: 'update'; botId: string }
+  | { action: 'skip'; reason: 'avatar-present' | 'avatar-shape-user' }
+  | { action: 'none' }
+
+export function decideAvatarUpgrade(input: {
+  plan: { id: string; name: string; shape: string; avatarImage?: string }
+  bots: readonly { id: string; name: string; avatarImage?: string; avatarShape?: string }[]
+  rosterMap: Readonly<Record<string, string>>
+}): AvatarUpgradeDecision {
+  if (input.plan.avatarImage === undefined) return { action: 'none' }
+  const knownId = input.rosterMap[input.plan.id]
+  const bot = input.bots.find((candidate) => candidate.id === knownId || candidate.name === input.plan.name)
+  if (bot === undefined) return { action: 'none' }
+  if (bot.avatarImage !== undefined && bot.avatarImage !== '') return { action: 'skip', reason: 'avatar-present' }
+  if (bot.avatarShape !== undefined && bot.avatarShape !== input.plan.shape) {
+    return { action: 'skip', reason: 'avatar-shape-user' }
+  }
+  return { action: 'update', botId: bot.id }
+}

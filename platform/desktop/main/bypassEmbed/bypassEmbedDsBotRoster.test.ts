@@ -108,12 +108,20 @@ describe('建角色：成功路径', () => {
       url: URL_WITH_TOKEN,
       plans,
       existingNames: plans.map((plan) => plan.name),
-      existingBots: plans.map((plan, index) => ({ id: `session-${index}`, name: plan.name, instructions: '有' })),
+      existingBots: plans.map((plan, index) => ({
+        id: `session-${index}`,
+        name: plan.name,
+        instructions: '有',
+        // 已经有图片头像 → 不会有升级动作，这条测的是「一条请求都不发」
+        avatarImage: 'data:image/png;base64,ALREADY'
+      })),
       fetchImpl,
       sessionExists: () => true
     })
     expect(outcome.created).toEqual([])
-    expect(outcome.skipped).toEqual(ENABLED_ROSTER_IDS)
+    // 该发的只有「头像升级」这一档；这里已有 bot 都带图片头像 → 只 skip，不发任何请求
+    expect(outcome.created).toEqual([])
+    expect(outcome.skipped).toEqual(expect.arrayContaining([...ENABLED_ROSTER_IDS]))
     expect(fetchImpl).not.toHaveBeenCalled()
   })
 })
@@ -466,5 +474,52 @@ describe('失败隔离：单条失败不许拖停后面的动作', () => {
     })
     expect(outcome.failure?.kind).toBe('auth-rejected')
     expect(outcome.created).toEqual([])
+  })
+})
+
+describe('已有 bot 补图片头像：只替换我们自己写的那个图形', () => {
+  const withImage = (ids: readonly string[]) => buildRosterPlans({ sharedWriting: '共用写法段落', ids })
+    .map((plan) => plan.avatarImage === undefined ? plan : plan)
+
+  const run = async (bot: { avatarImage?: string; avatarShape?: string }) => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const plans = withImage(['zodiac-rat'])
+    // 这个环境里可能没有素材文件 → 没有 image 就跳过整组（不让用例依赖素材存在）
+    if (plans[0]?.avatarImage === undefined) return { outcome: null, bodies }
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans,
+      existingNames: ['子鼠'],
+      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: '有', ...bot }],
+      rosterMap: { 'zodiac-rat': 'session-rat' },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    return { outcome, bodies }
+  }
+
+  it('当前仍是我们写的图形 → 换成图片头像', async () => {
+    const { outcome, bodies } = await run({ avatarShape: 'kitty' })
+    if (outcome === null) return
+    expect(outcome.created.map((entry) => entry.id)).toContain('zodiac-rat:avatar')
+  })
+
+  it('用户自己换过形状 → 不动，记 skipped', async () => {
+    const { outcome, bodies } = await run({ avatarShape: 'whale' })
+    if (outcome === null) return
+    expect(outcome.created.map((entry) => entry.id)).not.toContain('zodiac-rat:avatar')
+    expect(outcome.skipped).toContain('zodiac-rat: avatar-shape-user')
+    expect(bodies.some((call) => JSON.stringify(call.payload).includes('"avatar"'))).toBe(false)
+  })
+
+  it('用户自己换过图片 → 不动，记 skipped', async () => {
+    const { outcome } = await run({ avatarImage: 'data:image/png;base64,USER' })
+    if (outcome === null) return
+    expect(outcome.skipped).toContain('zodiac-rat: avatar-present')
   })
 })

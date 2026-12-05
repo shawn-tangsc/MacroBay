@@ -28,6 +28,24 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import {
+  AVATAR_DATA_URL_LIMIT,
+  decideAvatarUpgrade,
+  readRosterAvatarImage,
+  type AvatarUpgradeDecision
+} from './bypassEmbedDsBotAvatars'
+import {
+  readBotNames,
+  readRosterMap,
+  rosterMapPath,
+  sessionDirExists,
+  writeRosterMap,
+  type RosterMap
+} from './bypassEmbedDsBotState'
+
+export { AVATAR_DATA_URL_LIMIT, decideAvatarUpgrade, readRosterAvatarImage, type AvatarUpgradeDecision }
+export { readBotNames, readRosterMap, rosterMapPath, sessionDirExists, writeRosterMap, type RosterMap }
+
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
@@ -42,11 +60,8 @@ export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
 ]
 
 /**
- * 这一轮启用哪几个生肖（用户原话：子鼠 / 猪 / 鸡，没说要 12 个）。
- *
- * **一行放回 12 个**：把下面这个三个元素的数组换成
- * `BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.id)`。
- * 十二行表与其余九个的 skill 都还在（它们是产品侧真源），只是不进旁路名单。
+ * 这一轮只启用子鼠 / 猪 / 鸡（用户原话，没说要 12 个）。**一行放回 12 个**：把这个数组换成
+ * `BYPASS_PRESETS.filter((p) => p.id.startsWith('zodiac-')).map((p) => p.id)`。十二行表与另九份 skill 不动。
  */
 export const ENABLED_ZODIAC_IDS: readonly string[] = ['zodiac-rat', 'zodiac-pig', 'zodiac-rooster']
 
@@ -63,6 +78,8 @@ export type DsBotRosterPlan = {
   role: string
   color: string
   shape: string
+  /** 有图片头像时用它（data URL）；没有就退回 shape。 */
+  avatarImage?: string
   model: string
   instructions: string
 }
@@ -97,6 +114,7 @@ export function buildRosterPlans(input: {
       role: preset.description,
       color: 'violet',
       shape: 'kitty',
+      ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: BYPASS_DS_BOT_MODEL,
       instructions: buildRosterInstructions({ persona: preset.personaPrefix, sharedWriting: input.sharedWriting })
     })
@@ -116,40 +134,10 @@ export function buildChiefInstructions(input: { sharedWriting: string }): string
 export type RosterFailureKind = 'route-unreachable' | 'auth-rejected' | 'create-failed' | 'session-missing' | 'avatar-too-large'
 
 /**
- * 名单 → 我们建出来的 bot id 的映射，**存在我们自己的私有位置**（`<root>/dsbot-roster.json`），
- * 不塞进它的 state.json。
- *
- * 为什么必须有它：幂等如果按**显示名**比对，用户一改名（例如把 Chief 改成「小道童一卦」），
- * 下次启动按名字找不到 → 又建一个，花名册里就出现两个。bot id 才是稳定身份（它就是会话 id）。
- */
-export type RosterMap = Record<string, string>
-
-export function rosterMapPath(root: string): string {
-  return join(root, 'dsbot-roster.json')
-}
-
-export function readRosterMap(root: string): RosterMap {
-  try {
-    const parsed = JSON.parse(readFileSync(rosterMapPath(root), 'utf8')) as { bots?: RosterMap }
-    return parsed.bots ?? {}
-  } catch {
-    return {}
-  }
-}
-
-export function writeRosterMap(root: string, map: RosterMap): void {
-  mkdirSync(root, { recursive: true })
-  writeFileSync(rosterMapPath(root), JSON.stringify({ version: 1, bots: map }, null, 2), 'utf8')
-}
-
-/**
  * 我们早期错误写进 Bot 的 agentPreset（ds-bot 不许 Bot 用 preset，设置页会报「这个预设无法启动」）。
  * 只在值仍等于它时才清掉——用户自己选过的 preset 不能动。
  */
 export const LEGACY_AGENT_PRESET = 'chief'
-
-/** ds-bot 的 avatar `image` 上限（data URL 字符串长度）。 */
-export const AVATAR_DATA_URL_LIMIT = 160_000
 
 export type RosterOutcome = {
   created: Array<{ id: string; botId: string }>
@@ -178,6 +166,7 @@ export type RosterDeps = {
     name: string
     instructions: string
     avatarImage?: string
+    avatarShape?: string
     agentPreset?: string
   }>
   /** Chief 的人设文本；不传就不碰它。 */
@@ -243,10 +232,24 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   const chiefNeedsRename = deps.chiefRename !== undefined
     && chief !== undefined
     && chief.name === deps.chiefRename.from
-  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean) {
+  // 已有 bot 里「还缺图片头像」的也算有待办——否则会被下面的提前返回吞掉（2026-12-05 实测）。
+  const hasAvatarUpgrade = deps.plans.some((plan) => {
+    if (plan.avatarImage === undefined) return false
+    const id = map[plan.id]
+    const bot = existing.find((candidate) => candidate.id === id || candidate.name === plan.name)
+    if (bot === undefined) return false
+    if (bot.avatarImage !== undefined && bot.avatarImage !== '') return false
+    return bot.avatarShape === undefined || bot.avatarShape === plan.shape
+  })
+  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean && !hasAvatarUpgrade) {
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
     if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
     if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
+    // 图片头像这一档即使没有动作也要说明为什么跳过（否则日志里看不出「用户换过」）。
+    for (const plan of deps.plans) {
+      const decision = decideAvatarUpgrade({ plan, bots: existing, rosterMap: map })
+      if (decision.action === 'skip') outcome.skipped.push(`${plan.id}: ${decision.reason}`)
+    }
     return outcome
   }
 
@@ -330,6 +333,42 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     map[plan.id] = botId
     deps.onRosterMap?.({ ...map })
     deps.log?.('bypass.roster.created', { id: plan.id, botId })
+  }
+
+
+  // 2.5) 已有 bot 补「图片头像」：**只在我们创建、且当前仍是我们写的那个图形时**替换。
+  //      判据（防覆盖用户）：当前没有 image、且 shape 等于 plan.shape（我们建它时写的就是它）。
+  //      用户在它设置里换过形状/换过图 → 一律不动，记 skipped。
+  for (const plan of deps.plans) {
+    const decision = decideAvatarUpgrade({ plan, bots: existing, rosterMap: map })
+    if (decision.action === 'none') continue
+    if (decision.action === 'skip') {
+      outcome.skipped.push(`${plan.id}: ${decision.reason}`)
+      continue
+    }
+    const bot = { id: decision.botId }
+    const avatarImage = plan.avatarImage as string
+    if (avatarImage.length > AVATAR_DATA_URL_LIMIT) {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'avatar-too-large', detail: `avatar-too-large: ${avatarImage.length}` }]
+      continue
+    }
+    const response = await post('update-bot', { id: bot.id, avatar: { image: avatarImage } })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot(avatar) status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot(avatar) status ${response.status}` }
+      return outcome
+    }
+    const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+    if (body.ok !== true) {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'create-failed', detail: 'update-bot(avatar) refused' }]
+      continue
+    }
+    outcome.created.push({ id: `${plan.id}:avatar`, botId: bot.id })
+    deps.log?.('bypass.roster.avatar-image', { id: plan.id })
   }
 
   // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
@@ -453,35 +492,6 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   }
 
   return outcome
-}
-
-/** 读 bot 存档里已有的角色名字（幂等判断用）；读不到就当没有。 */
-export function readBotNames(dshHome: string): string[] {
-  try {
-    const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
-      bots?: Record<string, { name?: unknown }>
-    }
-    return Object.values(parsed.bots ?? {})
-      .map((bot) => bot.name)
-      .filter((name): name is string => typeof name === 'string')
-  } catch {
-    return []
-  }
-}
-
-/** 这个 bot id 在会话库里有没有目录（`sessions/<workspace>/<id>/`）。 */
-export function sessionDirExists(dshHome: string, sessionId: string): boolean {
-  const root = join(dshHome, 'sessions')
-  try {
-    if (!existsSync(root)) return false
-    for (const workspace of readdirSync(root, { withFileTypes: true })) {
-      if (!workspace.isDirectory()) continue
-      if (existsSync(join(root, workspace.name, sessionId))) return true
-    }
-    return false
-  } catch {
-    return false
-  }
 }
 
 /** Chief 改名目标（唯一出处）；接线层的 buildRosterRunInput 用它。 */

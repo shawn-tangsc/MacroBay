@@ -1,0 +1,69 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * 旁路 Bot 存档的读写：**名单映射**（我们自己的 `dsbot-roster.json`）、**已有 bot 名字**、
+ * **会话目录是否存在**。从 `bypassEmbedDsBotRoster` 拆出来（那个文件到 500 行上限），逻辑未动。
+ *
+ * 三条仍是原来的口径：
+ * - 映射存在我们自己的私有位置，不塞进它的 state.json；
+ * - 读不到就返回空，不抛；
+ * - 会话目录按 `sessions/<workspace>/<id>/` 判断（bot id 就是会话 id）。
+ */
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+/**
+ * 名单 → 我们建出来的 bot id 的映射。
+ *
+ * 为什么必须有它：幂等如果按**显示名**比对，用户一改名（例如把 Chief 改成「小道童一卦」），
+ * 下次启动按名字找不到 → 又建一个，花名册里就出现两个。bot id 才是稳定身份（它就是会话 id）。
+ */
+export type RosterMap = Record<string, string>
+
+export function rosterMapPath(root: string): string {
+  return join(root, 'dsbot-roster.json')
+}
+
+export function readRosterMap(root: string): RosterMap {
+  try {
+    const parsed = JSON.parse(readFileSync(rosterMapPath(root), 'utf8')) as { bots?: RosterMap }
+    return parsed.bots ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export function writeRosterMap(root: string, map: RosterMap): void {
+  mkdirSync(root, { recursive: true })
+  writeFileSync(rosterMapPath(root), JSON.stringify({ version: 1, bots: map }, null, 2), 'utf8')
+}
+
+/** 读 bot 存档里已有的角色名字（幂等判断用）；读不到就当没有。 */
+export function readBotNames(dshHome: string): string[] {
+  try {
+    const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
+      bots?: Record<string, { name?: unknown }>
+    }
+    return Object.values(parsed.bots ?? {})
+      .map((bot) => bot.name)
+      .filter((name): name is string => typeof name === 'string')
+  } catch {
+    return []
+  }
+}
+
+/** 这个 bot id 在会话库里有没有目录（`sessions/<workspace>/<id>/`）。 */
+export function sessionDirExists(dshHome: string, sessionId: string): boolean {
+  const root = join(dshHome, 'sessions')
+  try {
+    if (!existsSync(root)) return false
+    for (const workspace of readdirSync(root, { withFileTypes: true })) {
+      if (!workspace.isDirectory()) continue
+      if (existsSync(join(root, workspace.name, sessionId))) return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
