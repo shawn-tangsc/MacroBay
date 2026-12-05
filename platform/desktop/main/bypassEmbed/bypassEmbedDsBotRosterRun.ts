@@ -24,6 +24,7 @@ import {
   decideAvatarUpgrade
 } from './bypassEmbedDsBotAvatars'
 import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
+import { createChannelBot, type ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 
@@ -296,24 +297,18 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.avatar-image', { id: plan.id })
   }
 
-  // 2.6) 频道专用角色（祖师爷）：真建会话（走 create-bot），工作目录隔离到空目录。
+  // 2.6) 频道专用角色（祖师爷）：目录先建、四个失败分支都留日志（细节见 channelBot 模块）。
   if (channelBotMissing && channelBot !== undefined) {
-    const response = await post('create-bot', {
-      name: channelBot.name,
-      role: channelBot.role,
-      color: channelBot.color,
-      avatar: channelBot.avatarImage === undefined ? { shape: channelBot.shape } : { image: channelBot.avatarImage },
-      model: BYPASS_DS_BOT_MODEL,
-      workDir: channelBot.workDir,
-      instructions: channelBot.instructions
-    })
-    if (response !== null && response.status === 200) {
-      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; value?: { id?: unknown } }
-      const botId = typeof body.value?.id === 'string' ? body.value.id : ''
-      if (body.ok === true && botId !== '') {
-        outcome.created.push({ id: 'channel-bot', botId })
-        deps.log?.('bypass.roster.channel-bot', { botId, workDir: channelBot.workDir })
-      }
+    const result = await createChannelBot({ spec: channelBot, post })
+    if (result.kind === 'created') {
+      outcome.created.push({ id: 'channel-bot', botId: result.botId })
+      deps.log?.('bypass.roster.channel-bot', { botId: result.botId, workDir: channelBot.workDir })
+    } else if (result.kind === 'workdir-failed') {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'workdir-create-failed', detail: result.detail }]
+      deps.log?.('bypass.roster.channel-bot-failed', { stage: 'workdir', workDir: channelBot.workDir, message: result.detail })
+    } else {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'create-failed', detail: `${result.stage}: ${result.detail}` }]
+      deps.log?.('bypass.roster.channel-bot-failed', { stage: result.stage, message: result.detail })
     }
   }
 

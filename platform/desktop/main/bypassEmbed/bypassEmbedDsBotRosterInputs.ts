@@ -59,6 +59,26 @@ export function readBotsForRoster(dshHome: string): Array<{
  * 2026-12-05：接线漏传 existingBots，Chief 的改名/人设/头像/清预设全部静默跳过。
  */
 /**
+ * 频道工作目录的位置守卫：必须在 `<userData>/bypass-embed`（root）之下，
+ * 且**不许**落在 dsh-home 或用户主目录里——ds-bot 的 folders.js 会拒绝「在数据根里」的目录，
+ * 写错位置同样会静默失败（2026-12-05 就是这种失败方式）。
+ */
+export function isAllowedChannelWorkDir(input: {
+  workDir: string
+  root: string
+  dshHome: string
+  home?: string
+}): boolean {
+  const workDir = input.workDir
+  const under = (base: string): boolean => workDir === base || workDir.startsWith(`${base}/`)
+  if (!under(input.root)) return false
+  if (under(input.dshHome)) return false
+  if (input.home !== undefined && under(input.home)) return false
+  if (workDir === input.root) return false
+  return true
+}
+
+/**
  * 祖师爷的 instructions：护栏 + 定位 + **软约束**。
  * 软约束只是兜底，**不是安全边界**（真正的防线是白名单 + 每频道开关 + 目录隔离）。
  */
@@ -100,7 +120,9 @@ export function buildRosterRunInput(input: {
     chiefRename: { from: CHIEF_LEGACY_NAME, to: CHIEF_NAME },
     fetchImpl: input.fetchImpl,
     sessionExists: input.sessionExists,
-    channelBot,
+    ...(isAllowedChannelWorkDir({ workDir: channelBot.workDir, root: input.root, dshHome: input.dshHome })
+      ? { channelBot }
+      : {}),
     ...(input.chiefAvatar === undefined ? {} : { chiefAvatar: input.chiefAvatar })
   }
 }

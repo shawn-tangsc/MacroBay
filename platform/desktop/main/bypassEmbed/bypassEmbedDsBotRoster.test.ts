@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   ENABLED_ROSTER_IDS,
@@ -619,5 +619,68 @@ describe('待办清单派生：只缺祖师爷时也必须跑', () => {
     // 只缺祖师爷 → 必须走到 2.6 建它
     expect(bodies.some((payload) => payload.includes('祖师爷'))).toBe(true)
     expect(outcome.created.some((entry) => entry.id === 'channel-bot')).toBe(true)
+  })
+})
+
+describe('祖师爷：被拒时必须有服务端原文，不许静默', () => {
+  const channelBot = {
+    name: '祖师爷',
+    role: '起卦断卦',
+    color: 'brown',
+    instructions: '软约束',
+    workDir: '',
+    shape: 'gumdrop'
+  }
+
+  it('ok:false + error.message → 记 channel-bot-failed 且带原文', async () => {
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const dir = mkdtempSync(join(tmpdir(), 'mb-workdir-'))
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'create-bot') {
+        return new Response(JSON.stringify({ ok: false, error: { message: 'There is no folder at /x' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: [],
+      existingBots: [],
+      channelBot: { ...channelBot, workDir: join(dir, 'channel-workspace') },
+      fetchImpl,
+      sessionExists: () => true,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    const failed = events.find((entry) => entry.event === 'bypass.roster.channel-bot-failed')
+    expect(failed).toBeDefined()
+    expect(JSON.stringify(failed?.fields)).toContain('There is no folder at /x')
+    expect(outcome.partialFailures?.some((entry) => entry.id === 'channel-bot')).toBe(true)
+  })
+
+  it('目录不存在时先 mkdir 再发请求（用临时目录，不碰真机路径）', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mb-workdir-'))
+    const workDir = join(dir, 'channel-workspace')
+    const bodies: string[] = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(String(init?.body))
+      return new Response(JSON.stringify({ ok: true, value: { id: 'session-founder' } }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: [],
+      existingBots: [],
+      channelBot: { ...channelBot, workDir },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    // 请求发出时目录已经存在（ds-bot 的 cleanWorkDir 才不会抛）
+    expect(existsSync(workDir)).toBe(true)
+    expect(bodies.some((body) => body.includes('祖师爷'))).toBe(true)
   })
 })

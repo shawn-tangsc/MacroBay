@@ -60,6 +60,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirExists, writeRost
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
+import type { ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
 import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
@@ -177,7 +178,14 @@ export function buildChiefInstructions(input: { sharedWriting: string }): string
 }
 
 /** 记一条头像结论（写、跳过、无动作都要有）：日志 + 结果数组，两边都留。 */
-export type RosterFailureKind = 'route-unreachable' | 'auth-rejected' | 'create-failed' | 'session-missing' | 'avatar-too-large'
+export type RosterFailureKind =
+  | 'route-unreachable'
+  | 'auth-rejected'
+  | 'create-failed'
+  | 'session-missing'
+  | 'avatar-too-large'
+  /** 频道 bot 的工作目录建不出来（ds-bot 对不存在的目录直接抛错，create-bot 必被拒）。 */
+  | 'workdir-create-failed'
 
 /**
  * 我们早期错误写进 Bot 的 agentPreset（ds-bot 不许 Bot 用 preset，设置页会报「这个预设无法启动」）。
@@ -231,15 +239,7 @@ export type RosterDeps = {
    * 频道专用角色（祖师爷）的建法；不传＝不建（老用例与不吃这块的入口不受影响）。
    * 它是**独立的一项待办**：缺失就必须跑，不能被「其它都齐了」的提前返回吃掉。
    */
-  channelBot?: {
-    name: string
-    role: string
-    color: string
-    instructions: string
-    workDir: string
-    avatarImage?: string
-    shape: string
-  }
+  channelBot?: ChannelBotSpec
   /** 重读一次 bot 存档（用于「create 报已存在」后按名字回查；不传就退回开跑时那份）。 */
   rereadBots?: () => ReadonlyArray<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }>
   log?: (event: string, fields?: Record<string, unknown>) => void
