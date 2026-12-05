@@ -64,7 +64,9 @@ describe('预置声明的形状', () => {
     for (const keyword of ['主 agent', '拆开', 'delegate_work', '汇总成一份', '默认入口', '缺口三态']) {
       expect(persona).toContain(keyword)
     }
-    // 共用写法：输出里的每一条都必须原样出现在 chief 的 persona 里（注入值真的被烘进去）
+    // 共用写法：**整段逐字**必须在（不是只查关键词）——那份文本只有一个来源，
+    // 漂移风险就在这段；只查关键词等于把守卫拆了。再逐行补一遍，定位更直接。
+    expect(persona).toContain(SHARED)
     for (const line of SHARED.split('\n').map((entry) => entry.trim()).filter((entry) => entry.length > 0)) {
       expect(persona).toContain(line)
     }
