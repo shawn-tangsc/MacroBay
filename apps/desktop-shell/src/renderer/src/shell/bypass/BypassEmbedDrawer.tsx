@@ -19,11 +19,11 @@ import './bypassEmbedDrawer.css'
  *
  * ## 三条时序，写在实现里因为不写一定出这三种难看
  *
- * ① **滑入动画期间不挂视图**：动画里挂上去，视图已在最终位置、面板还在动，看着像「浮着的一块」。
- *    所以等 body 矩形**稳定两帧**（或 800ms 兜底）再 attach。平台 `Drawer` 不透传
- *    `afterOpenChange`，所以按矩形稳定判，不按固定时长猜——它改动画时长我们不会跟着错。
+ * ① **这一档没有开合过渡**（`motion={false}`）：面板一打开就在终值位置，所以等**一帧布局**就量，
+ *    不需要「矩形稳定两帧」也不需要任何时限兜底——那些都是给动画留的，留着就是「还有动画」的证据。
+ *    为什么必须无过渡：里面是原生子视图，它跟不上 HTML 过渡；有过渡就只能靠「等多久」去赌。
  * ② **关之前先藏**：`onClose` 里先把宿主置为不持有 → Surface 报 0×0（主进程 `setVisible(false)`），
- *    再走关闭动画。等动画结束再藏，视图会跟着滑出的面板停在半空。
+ *    再关。等关完再藏，视图会跟着收起的面板停在半空。
  * ③ **只藏不销毁**：关掉不杀视图、不停进程；再打开秒开。
  *
  * ## 像素归属（原生视图永远压在网页上面）
@@ -39,19 +39,11 @@ import './bypassEmbedDrawer.css'
 /** 平台 Drawer 的标题键：文案与左侧菜单同名（里面那一页自己会写角色名，同一屏不重复）。 */
 export const BYPASS_DRAWER_TITLE_KEY = 'nav.bypass'
 
-/** 矩形稳定判据：同一组取整坐标连续两帧不变，就认为动画停了。 */
-export function rectKeyOf(rect: { x: number; y: number; width: number; height: number } | undefined): string {
-  return rect === undefined
-    ? ''
-    : `${Math.round(rect.x)},${Math.round(rect.y)},${Math.round(rect.width)},${Math.round(rect.height)}`
-}
-
-export const BYPASS_DRAWER_SETTLE_FRAMES = 2
-export const BYPASS_DRAWER_SETTLE_LIMIT_MS = 800
 /**
- * 抽屉这一档**没有开合过渡**（`motion={false}`），所以不再需要「等动画走完再量」——
- * 那套 350ms 时限已经删掉：留着两套机制（无过渡 + 追动画时限），以后没人说得清是哪套在起作用。
+ * 面板打开后等**一帧**再挂视图：这一帧只是让浏览器完成这次布局（面板已是终值尺寸/位置，
+ * 没有过渡要等）。到此为止——不再有「稳定两帧」「800ms 兜底」这类给动画留的判据。
  */
+export const BYPASS_DRAWER_LAYOUT_FRAMES = 1
 
 export type BypassEmbedDrawerProps = {
   language: AppLanguage
@@ -84,27 +76,21 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
     }
   }, [open])
 
-  // ① 等矩形稳定再挂视图（见头注）。关闭时立刻置 false，让 ② 的「先藏」成立。
+  // ① 打开后等一帧布局就挂（这一档没有过渡，见头注；不再有稳定帧/时限兜底）。
   useEffect(() => {
     if (!open) {
       setSettled(false)
       return
     }
     let frame = 0
-    let last = ''
-    let stable = 0
-    const startedAt = performance.now()
+    let framesLeft = BYPASS_DRAWER_LAYOUT_FRAMES
     const tick = (): void => {
-      const key = rectKeyOf(fillRef.current?.getBoundingClientRect())
-      if (key !== '' && key === last) stable += 1
-      else stable = 0
-      last = key
-      const elapsed = performance.now() - startedAt
-      if (stable >= BYPASS_DRAWER_SETTLE_FRAMES || elapsed > BYPASS_DRAWER_SETTLE_LIMIT_MS) {
-        setSettled(true)
+      framesLeft -= 1
+      if (framesLeft > 0) {
+        frame = requestAnimationFrame(tick)
         return
       }
-      frame = requestAnimationFrame(tick)
+      setSettled(true)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)

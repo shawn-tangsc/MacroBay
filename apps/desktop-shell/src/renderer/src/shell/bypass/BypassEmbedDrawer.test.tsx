@@ -4,9 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { platformText } from '../../i18n/platformText'
-import {
-  BYPASS_DRAWER_SETTLE_FRAMES, BypassEmbedDrawer, BYPASS_DRAWER_TITLE_KEY, rectKeyOf
-} from './BypassEmbedDrawer'
+import { BypassEmbedDrawer, BYPASS_DRAWER_LAYOUT_FRAMES, BYPASS_DRAWER_TITLE_KEY } from './BypassEmbedDrawer'
 import { resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
 
 /**
@@ -104,9 +102,9 @@ describe('抽屉形状', () => {
 })
 
 describe('抽屉时序', () => {
-  it('动画停稳之后才 attach（不在滑入期间挂视图）', async () => {
+  it('打开后等一帧布局就 attach（这一档没有过渡，不需要稳定帧/时限）', async () => {
     await mount(true)
-    expect(BYPASS_DRAWER_SETTLE_FRAMES).toBe(2)
+    expect(BYPASS_DRAWER_LAYOUT_FRAMES).toBe(1)
     expect(bridge.attach).toHaveBeenCalledTimes(1)
   })
 
@@ -125,22 +123,6 @@ describe('抽屉时序', () => {
     expect(order).toContain('close')
     expect(order[0]).toBe('hide')
     expect(order.indexOf('hide')).toBeLessThan(order.indexOf('close'))
-  })
-})
-
-describe('矩形稳定判据', () => {
-  it('取整后比较：亚像素抖动不算「还在动」', () => {
-    expect(rectKeyOf({ x: 10.2, y: 0, width: 100, height: 50 }))
-      .toBe(rectKeyOf({ x: 10.4, y: 0, width: 100, height: 50 }))
-  })
-
-  it('真的动了就换 key（宽度/位置任一变化）', () => {
-    expect(rectKeyOf({ x: 10, y: 0, width: 100, height: 50 }))
-      .not.toBe(rectKeyOf({ x: 10, y: 0, width: 120, height: 50 }))
-  })
-
-  it('量不到（元素还没挂上）给空串，不冒充「稳定」', () => {
-    expect(rectKeyOf(undefined)).toBe('')
   })
 })
 

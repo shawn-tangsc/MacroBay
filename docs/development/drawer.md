@@ -49,7 +49,17 @@ Source: `platform/ui/components/drawer/`. Visual spec:
 | `children` | `ReactNode` | yes | Body. |
 | `className` | `string` | no | Positioning only; it must not carry a width or layout. |
 | `bodyClassName` | `string` | no | Mount point on the body node, passed to antd's `classNames.body`. Hang `container-type` on this class instead of `.ant-drawer-body`. **A class name only — never a style.** |
+| `motion` | `false` | no | **Turns the open/close transition off.** Only the literal `false`: not passing it keeps today's behaviour, so existing call sites are unaffected. It changes the *motion* axis only — `mode` / `side` / `size` / `push` / `destroyOnHidden` are untouched. |
 | `resolveText` | `(key: string) => string` | yes | The caller's text resolver, used for `titleKey` only. |
+
+**Why `motion?: false` exists.** When the drawer body holds a native child view (an Electron
+`WebContentsView`, for example), that view cannot follow an HTML transition: either the panel slides
+while the view already sits at the destination, or the reverse. Measuring its rectangle is only
+correct at the final position, and "wait N milliseconds" is a guess — the day antd changes its
+animation duration, the guess is wrong again. Turning the transition off makes both land at once.
+This is a structural switch, not a shorter timing. A drawer that opts out **must** also skip any
+"stable for two frames / wait 800ms" logic in its own hosts: keeping both would leave nobody able to
+say which mechanism is in effect.
 
 The width is `min(<size>px, 94vw)` inside the component. There is no `width`, no `style`, no
 `styles`, no `mask`, no `closable`, no `placement` and no `getContainer`: each of those is how the
