@@ -18,7 +18,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
   it('sends a localized failure notice when the Agent rejects', async () => {
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hello"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value)
     }
@@ -39,7 +39,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const seen: boolean[] = []
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hi"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-restarted' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-restarted', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
       dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -72,7 +72,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const failureText = vi.fn(() => '这个对话绑的会话还属上一个助手，下一条消息会自动换过来。')
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hi"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
       dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -110,7 +110,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), markResult: vi.fn() }
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hi"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
       dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -157,7 +157,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const runs = { get: vi.fn(() => ({ status: 'started' as const })), fail: vi.fn() }
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new Uint8Array(), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value)
     }
@@ -179,7 +179,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new Uint8Array(), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value)
     }
@@ -206,7 +206,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
   it('admits once, sends one final reply through Delivery, then finalizes the same owner', async () => {
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hello"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })), finalizeDispatch: vi.fn(() => true),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })), finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value)
     }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
@@ -224,7 +224,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const runtime = { sendMessage: vi.fn(() => new Promise((resolve) => { resolveRuntime = resolve })) }
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hello"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       renewDispatchLease: vi.fn(() => null), finalizeDispatch: vi.fn(() => true)
     }
     const delivery = { deliverStreamFinal: vi.fn() }
@@ -246,7 +246,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     let resolveRuntime: ((value: any) => void) | undefined
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hello"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       renewDispatchLease: vi.fn(() => { throw new Error('sqlite busy') }), finalizeDispatch: vi.fn(() => true)
     }
     const delivery = { deliverStreamFinal: vi.fn() }
@@ -269,7 +269,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const renewed = { ...claim, leaseExpiresAt: '2026-07-19T01:01:00.000Z' }
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hello"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       renewDispatchLease: vi.fn(() => renewed), finalizeDispatch: vi.fn(() => true)
     }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
@@ -299,7 +299,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
     const turns: Array<{ text: string; displayText?: string }> = []
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(JSON.stringify(payload)), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
       dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -341,7 +341,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
       const turns: Array<{ text: string; displayText?: string }> = []
       const inbound = {
         admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(JSON.stringify(payload)), keyRef: 'ref', keyRevision: 1 })),
-        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
         finalizeDispatch: vi.fn(() => true),
         renewDispatchLease: vi.fn((value) => value),
         dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -377,14 +377,14 @@ describe('ChannelInboundExecutionCoordinator', () => {
 describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
-  function setup(answer: (input: { conversationKey: string; text: string }) => Promise<unknown>, handles = true) {
+  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string }) => Promise<unknown>, handles = true) {
     const runtime = { sendMessage: vi.fn(async () => ({ assistantMessage: { data: { parts: [{ type: 'text', text: '本地回答' }] } } })) }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
     const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
     const failureText = vi.fn((_kind: string, reason?: string) => `说明：${reason ?? 'unknown'}`)
     const inbound = {
       admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"你好"}'), keyRef: 'ref', keyRevision: 1 })),
-      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
       finalizeDispatch: vi.fn(() => true),
       renewDispatchLease: vi.fn((value) => value),
       dispatchConversationId: vi.fn(() => 'conversation-a')
@@ -400,7 +400,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       runs: runs as never,
       failureText,
       answerSource: {
-        handles: () => handles,
+        plan: ({ conversationHash }) => handles ? { conversationKey: conversationHash, botName: '寅虎' } : null,
         answer: answer as never
       }
     })
@@ -408,8 +408,10 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
   }
 
   it('answers through the external source, not the local agent, and delivers on the same inbound path', async () => {
-    const { coordinator, runtime, delivery, runs } = setup(async ({ conversationKey, text }) => {
-      expect(conversationKey).toBe('channel-a') // 一个频道一条会话
+    const { coordinator, runtime, delivery, runs } = setup(async ({ conversationKey, text, requestId, botName }) => {
+      expect(conversationKey).toBe('hash-a') // 按聊天派生，不是 channelId
+      expect(requestId).toBe('dispatch-a')   // 幂等键 = dispatchId
+      expect(botName).toBe('寅虎')
       expect(text).toContain('你好')
       return { ok: true, text: '小道童的回答' }
     })

@@ -1,60 +1,101 @@
 /**
- * 频道 → 旁路的 bot：**映射的唯一来源**。
+ * 频道 → 旁路 bot 的路由：**唯一来源**。
  *
- * 用户 2026-12-04 定「频道用 DSH 那套作答」之后，回答的人不再是观潮自己的 agent，
- * 而是旁路子进程里的某个 bot。这一份只回答一个问题：**这个频道的话交给谁、按哪条会话算**。
+ * 用户 2026-12-04 定「频道用 DSH 那套作答」；架构师 2026-12-05 审出两条必须改，都在这里：
  *
- * 三条口径：
- * - **默认不写死名字**：没有覆盖项时返回 `botName: undefined`，交给端口用它自己的默认
- *   （主 Bot 小道童一卦）。这样「默认是谁」只有一份定义，不在这里再抄一个字符串；
- * - **一个频道 = 一条会话**：`conversationKey` 就是频道 id。同一个频道里的不同聊天共用上下文
- *   （用户只有一个账号，够用）；要按聊天隔离时，这一处是唯一要动的地方；
- * - **覆盖按频道 id 存**：只存 bot 名，不存会话 id —— 会话由端口按 conversationKey 维护。
+ * 1. **会话键不许用 channelId**：频道会话本来是按聊天隔离的（`providerConversationKey` 派生的
+ *    `conversationHash`）。用 channelId 会让同一个频道里的私聊与群聊共用一条 bot 会话、互相看到上下文。
+ *    这里只接受 `conversationHash`；拿不到就**不接桥**（回本地），不拿一个会串话的键凑合。
+ * 2. **每个频道能切回本地**：桥是新的，频道是验过能用的。关掉开关就回到本地 agent，
+ *    不必整体回滚发版。
+ *
+ * 默认：没配置过的频道 → 走旁路（用户要求接）、会话键用它的 conversationHash。
+ * 覆盖只按频道 id 存，两种：`local: true`（回本地）与 `botName`（这个频道指定哪个 bot）。
+ * 不在这里写死「小道童一卦」——默认 bot 由端口那一份定义。
  */
-export type ChannelDsBotBinding = {
-  /** `undefined` = 用端口的默认 Bot；有值 = 这个频道指定交给它。 */
+export type ChannelDsBotRoute = Readonly<{
+  /** 关掉 = 这个频道回到本地 agent（今天的行为）。 */
+  local?: boolean
+  /** 这个频道指定交给哪个 bot；缺席＝端口的默认主 Bot。 */
   botName?: string
-  /** 一问一答的会话键：一个频道一条。 */
-  conversationKey: string
-}
+}>
 
-export type ChannelDsBotOverrides = Readonly<Record<string, string>>
+export type ChannelDsBotConfig = Readonly<Record<string, ChannelDsBotRoute>>
 
-/** 覆盖表里只认非空字符串；空串按「没有覆盖」处理，别把别名写成空。 */
-export function normalizeChannelDsBotOverrides(value: unknown): ChannelDsBotOverrides {
+export type ChannelDsBotDecision =
+  | Readonly<{ kind: 'local'; reason?: 'switch-off' | 'no-conversation-key' }>
+  | Readonly<{ kind: 'dsbot'; conversationKey: string; botName?: string }>
+
+export function normalizeChannelDsBotConfig(value: unknown): ChannelDsBotConfig {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
-  const out: Record<string, string> = {}
-  for (const [channelId, botName] of Object.entries(value as Record<string, unknown>)) {
-    if (typeof botName !== 'string') continue
-    const trimmedBot = botName.trim()
-    const trimmedChannel = channelId.trim()
-    if (trimmedBot.length === 0 || trimmedChannel.length === 0) continue
-    out[trimmedChannel] = trimmedBot
+  const out: Record<string, ChannelDsBotRoute> = {}
+  for (const [channelId, route] of Object.entries(value as Record<string, unknown>)) {
+    const id = channelId.trim()
+    if (id.length === 0 || route === null || typeof route !== 'object' || Array.isArray(route)) continue
+    const record = route as Record<string, unknown>
+    const botName = typeof record.botName === 'string' ? record.botName.trim() : ''
+    const local = record.local === true
+    if (!local && botName.length === 0) continue
+    out[id] = { ...(local ? { local: true as const } : {}), ...(botName.length === 0 ? {} : { botName }) }
   }
   return out
 }
 
-/** 这一轮该交给谁：没有覆盖就是默认 Bot（`botName` 缺席），会话键永远是频道 id。 */
-export function resolveChannelDsBotBinding(input: {
+/**
+ * 这一轮交给谁。
+ *
+ * `conversationHash` 是唯一的会话键来源；它是空的时候**回本地**而不是拼一个 `channelId`——
+ * 串话比少接一次桥坏得多。
+ */
+export function decideChannelDsBotRoute(input: {
   channelId: string
-  overrides?: ChannelDsBotOverrides
-}): ChannelDsBotBinding {
-  const botName = normalizeChannelDsBotOverrides(input.overrides)[input.channelId]
-  return {
-    ...(botName === undefined ? {} : { botName }),
-    conversationKey: input.channelId
-  }
+  conversationHash: string | null
+  config?: ChannelDsBotConfig
+}): ChannelDsBotDecision {
+  const route = normalizeChannelDsBotConfig(input.config)[input.channelId]
+  if (route?.local === true) return { kind: 'local', reason: 'switch-off' }
+  const conversationKey = input.conversationHash?.trim() ?? ''
+  if (conversationKey.length === 0) return { kind: 'local', reason: 'no-conversation-key' }
+  return { kind: 'dsbot', conversationKey, ...(route?.botName === undefined ? {} : { botName: route.botName }) }
 }
 
-/** 改一条覆盖（`null` = 删掉覆盖、回到默认）。返回新表，不改入参——映射的写入只走这一处。 */
-export function withChannelDsBotOverride(
-  overrides: ChannelDsBotOverrides,
+/** 改一个频道的开关（`null` = 删掉这条覆盖、回到默认「走旁路」）。不改入参。 */
+export function withChannelDsBotLocal(
+  config: ChannelDsBotConfig,
+  channelId: string,
+  local: boolean | null
+): ChannelDsBotConfig {
+  const next: Record<string, ChannelDsBotRoute> = { ...normalizeChannelDsBotConfig(config) }
+  const current = next[channelId] ?? {}
+  if (local === null) {
+    const { local: _drop, ...rest } = current
+    if (Object.keys(rest).length === 0) delete next[channelId]
+    else next[channelId] = rest
+  } else if (local) {
+    next[channelId] = { ...current, local: true }
+  } else {
+    const { local: _drop, ...rest } = current
+    if (Object.keys(rest).length === 0) delete next[channelId]
+    else next[channelId] = rest
+  }
+  return next
+}
+
+/** 改一个频道指定的 bot（`null` = 删掉、回到默认主 Bot）。不改入参。 */
+export function withChannelDsBotBot(
+  config: ChannelDsBotConfig,
   channelId: string,
   botName: string | null
-): ChannelDsBotOverrides {
-  const next: Record<string, string> = { ...normalizeChannelDsBotOverrides(overrides) }
+): ChannelDsBotConfig {
+  const next: Record<string, ChannelDsBotRoute> = { ...normalizeChannelDsBotConfig(config) }
+  const current = next[channelId] ?? {}
   const name = botName?.trim() ?? ''
-  if (name.length === 0) delete next[channelId]
-  else next[channelId] = name
+  const { botName: _drop, ...rest } = current
+  if (name.length === 0) {
+    if (Object.keys(rest).length === 0) delete next[channelId]
+    else next[channelId] = rest
+  } else {
+    next[channelId] = { ...rest, botName: name }
+  }
   return next
 }

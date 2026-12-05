@@ -54,14 +54,24 @@ export type ChannelAnswerOutcome =
   | { ok: true; text: string }
   | { ok: false; kind: ChannelAnswerFailureKind; detail?: string }
 
+/** 交给外接应答源时用的路由（由注入方按 `channelDsBotBinding` 决定，这里只执行）。 */
+export type ChannelAnswerPlan = Readonly<{ conversationKey: string; botName?: string }>
+
 export type ChannelAnswerSource = {
-  handles: (input: { channelId: string; agentId: string }) => boolean
+  /**
+   * 这一轮交给它吗？返回 `null` = 走本地 agent。
+   *
+   * 判据需要 `conversationHash`（按聊天派生的稳定键）：会话键**只用它**，
+   * 不用 channelId——否则同频道的私聊与群聊会共用一条 bot 会话。
+   */
+  plan: (input: { channelId: string; agentId: string; conversationHash: string }) => ChannelAnswerPlan | null
   answer: (input: {
     channelId: string
-    /** 一问一答的会话键：一个频道一条（`channelDsBotBinding` 定）。 */
     conversationKey: string
+    botName?: string
     text: string
-    dispatchId: string
+    /** 幂等键（= dispatchId）：同一条入站重投递不会变成两次提问。 */
+    requestId: string
   }) => Promise<ChannelAnswerOutcome>
 }
 
@@ -180,14 +190,20 @@ export class ChannelInboundExecutionCoordinator {
 
       // 外接应答源优先：命中时这一轮不问本地 agent，答案由旁路的 bot 给。
       // **其余语义不动**：仍然落同一条 run、走同一条 `inbound-reply` 投递、共用重试与去重。
-      const external = this.deps.answerSource?.handles({ channelId: owner.channelId, agentId: binding.agentId }) === true
-        ? await this.deps.answerSource!.answer({
+      const plan = this.deps.answerSource?.plan({
+        channelId: owner.channelId,
+        agentId: binding.agentId,
+        conversationHash: binding.conversationHash
+      }) ?? null
+      const external = plan === null
+        ? undefined
+        : await this.deps.answerSource!.answer({
           channelId: owner.channelId,
-          conversationKey: owner.channelId,
+          conversationKey: plan.conversationKey,
+          ...(plan.botName === undefined ? {} : { botName: plan.botName }),
           text: turn.text,
-          dispatchId: owner.dispatchId
+          requestId: owner.dispatchId
         })
-        : undefined
       if (external !== undefined && !external.ok) {
         const reason = DS_BOT_FAILURE_REASON[external.kind]
         this.deps.runs?.fail(owner.dispatchId, 'failed', this.now(), {

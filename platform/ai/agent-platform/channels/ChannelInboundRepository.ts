@@ -147,9 +147,9 @@ export class ChannelInboundRepository {
 
   // The coordinator must retrieve the bound session only while it still owns this exact
   // dispatching work item. Conversation observation alone is never execution authority.
-  getConversationBinding(input: { claim: ChannelExecutionClaim; conversationId: string; now?: Date }): { agentId: string; sessionId: string } | null {
+  getConversationBinding(input: { claim: ChannelExecutionClaim; conversationId: string; now?: Date }): { agentId: string; sessionId: string; conversationHash: string } | null {
     const row = this.database.connection.prepare(
-      `select c.agent_id, v.agent_session_id from channel_inbound_work_items w
+      `select c.agent_id, v.agent_session_id, v.conversation_key_hash as conversation_hash from channel_inbound_work_items w
        join channel_receipts r on r.id = w.receipt_id
        join channel_conversations v on v.id = w.conversation_id and v.channel_id = w.channel_id
        join agent_channels c on c.id = w.channel_id
@@ -162,8 +162,8 @@ export class ChannelInboundRepository {
     ).get(
       input.claim.workItemId, input.claim.receiptId, input.claim.channelId, input.conversationId, input.claim.dispatchId,
       input.claim.leaseToken, input.claim.leaseExpiresAt, (input.now ?? new Date()).toISOString(), input.claim.generation
-    ) as { agent_id: string; agent_session_id: string } | undefined
-    return row ? { agentId: row.agent_id, sessionId: row.agent_session_id } : null
+    ) as { agent_id: string; agent_session_id: string; conversation_hash: string } | undefined
+    return row ? { agentId: row.agent_id, sessionId: row.agent_session_id, conversationHash: row.conversation_hash } : null
   }
 
   isCurrentActive(channelId: string, generation: number): boolean {
