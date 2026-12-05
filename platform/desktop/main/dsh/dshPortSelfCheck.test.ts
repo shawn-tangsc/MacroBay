@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createDshPortSelfCheck } from './dshPortSelfCheck'
+import { createDshPortSelfCheck, resetDshPortSelfCheckForTests } from './dshPortSelfCheck'
 import type { DshInvocationPort, DshInvocationResult } from './dshInvocationPort'
 
 /**
@@ -15,6 +15,9 @@ const result = (overrides: Partial<DshInvocationResult> = {}): DshInvocationResu
 const port = (impl: () => Promise<DshInvocationResult>): DshInvocationPort => ({ invoke: vi.fn(impl) })
 
 describe('DSH 端口启动自检', () => {
+  // 闸在模块级（真机 onReady 触发两次各建一个实例），用例之间要清掉那份进程级记录。
+  beforeEach(() => resetDshPortSelfCheckForTests())
+
   it('logs ok=true with mode and field names, and only the text length', async () => {
     // 起点 1000、结束时读 1250：日志里的 ms 是两者之差，不是墙钟。
     const times = [1_000, 1_250]
@@ -31,7 +34,9 @@ describe('DSH 端口启动自检', () => {
   })
 
   it('records a failed check with its named code, and escalates only the system-level reasons', async () => {
+    // 每条用不同的 bot：闸在模块级，同一个 bot 只会跑一次。
     const failed = (code: 'dsh-model-quota' | 'dsh-run-timeout' | 'dsh-unavailable') => createDshPortSelfCheck({
+      botId: `bot-${code}`,
       port: port(async () => result({
         outcome: code === 'dsh-unavailable'
           ? { state: 'unavailable', code: 'dsh-unavailable', detail: 'not-running' }
@@ -59,6 +64,15 @@ describe('DSH 端口启动自检', () => {
     await check()
     expect(invoke).toHaveBeenCalledTimes(1)
     expect(second.log).toBe(first.log)
+  })
+
+  it('keeps the once gate at module level: two instances still send one message', async () => {
+    // onReady 真机触发两次 → 两次各建一个自检实例；闸若挂在实例上就会发两条（真机两条、相隔 0.6 秒）。
+    const invoke = vi.fn(async () => result({ outcome: { state: 'completed', runId: 'run-1', text: '在' } }))
+    const first = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rat' })
+    const second = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rat' })
+    await Promise.all([first(), second()])
+    expect(invoke).toHaveBeenCalledTimes(1)
   })
 
   it('asks DSH to wait for the turn instead of only proving the queue accepted it', async () => {

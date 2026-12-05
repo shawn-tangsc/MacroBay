@@ -18,7 +18,7 @@ import { dshSystemLevelFailureCodes } from './dshInvocationOutcome'
 import type { DshInvocationPort } from './dshInvocationPort'
 
 /** 端口/映射层给出的失败码（与 `dshInvocationOutcome` 的闭集一致）。 */
-type DshFailureCode = 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
+type DshFailureCode = 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-unauthorized' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
 
 /** 从端口四态里挑出可通知的失败码。 */
 function failureCodeOf(outcome: Awaited<ReturnType<DshInvocationPort['invoke']>>['outcome']): DshFailureCode | undefined {
@@ -69,9 +69,6 @@ export function createDshPortSelfCheck(deps: Readonly<{
 }>): () => Promise<DshPortSelfCheckResult> {
   const now = deps.now ?? (() => Date.now())
   const waitSeconds = deps.waitSeconds ?? 60
-  // **只跑一次**：onReady 真机上会被触发两次（日志里两条 status:ready），两个端口各自发一条
-  // 会把前一条 run 停掉（真机两次都是 2 秒内 dsh-run-stopped，相隔 0.6 秒）。第二次直接返回第一次的结果。
-  let once: Promise<DshPortSelfCheckResult> | undefined
   const runOnce = async (): Promise<DshPortSelfCheckResult> => {
     const startedAt = now()
     let result: DshPortSelfCheckResult
@@ -115,10 +112,24 @@ export function createDshPortSelfCheck(deps: Readonly<{
     }
     return result
   }
+  const botKey = deps.botId ?? 'zodiac-rabbit'
   return async () => {
-    once ??= runOnce()
-    return once
+    // **模块级 once**：闸挂在实例上没用——onReady 每次触发都会新建一个自检实例（真机两条日志，
+    // 相隔 0.6 秒，各起一条 run，后一条把前一条停掉）。按 bot 记住第一次的那一跳，之后复用结果。
+    const known = selfChecks.get(botKey)
+    if (known !== undefined) return known
+    const started = runOnce()
+    selfChecks.set(botKey, started)
+    return started
   }
+}
+
+/** 进程级：同一个 bot 的自检只跑一次（实例可以有很多个）。 */
+const selfChecks = new Map<string, Promise<DshPortSelfCheckResult>>()
+
+/** 只给用例：清掉进程级记录，让同一份测试文件里的各条互不影响。 */
+export function resetDshPortSelfCheckForTests(): void {
+  selfChecks.clear()
 }
 
 /** 失败时把 DSH 自己说的码与说明带出来（`dshOutcomeOf` 已把它们收进 detail，这里拆开成字段）。 */

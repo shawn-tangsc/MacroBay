@@ -17,6 +17,8 @@ import type { DshInvocationOutcome } from '@platform/desktop/main/dsh/dshInvocat
 export type DshFailureCode =
   | 'dsh-model-quota'
   | 'dsh-unavailable'
+  /** 鉴权失败（DSH 回 401/403，或我们拿不到可用凭据）：不是「跑了被停」，重试也不会好。 */
+  | 'dsh-unauthorized'
   | 'dsh-run-timeout'
   | 'dsh-run-failed'
   | 'dsh-run-stopped'
@@ -35,6 +37,9 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-model-quota': Object.freeze({ layer: 'system', phone: true }),
   // 本地重启就能恢复：系统级、进中心与桌面，但不推手机（手机上做不了这件事）。
   'dsh-unavailable': Object.freeze({ layer: 'system', phone: true }),
+  // 鉴权失败暂时按任务级走：它只会发生在被调用的那条任务上；要不要升级成系统级
+  // （凭据是全局的）等 Chief 定，这一笔不擅自改系统级口径。
+  'dsh-unauthorized': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-stopped': Object.freeze({ layer: 'task', phone: false }),
@@ -46,6 +51,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
 export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = Object.freeze({
   'dsh-model-quota': 'quota',
   'dsh-unavailable': 'unavailable',
+  'dsh-unauthorized': 'unauthorized',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-failed': 'run-failed',
   'dsh-run-stopped': 'run-stopped',

@@ -63,8 +63,10 @@ export function createDshHttpTransport(input: Readonly<{
 
   return Object.freeze({
     async postMessage({ botId, text, idempotencyKey, waitSeconds, signal }) {
-      const paired = await ensureCookie()
-      if (paired === undefined) return { status: 0, runId: '', replayed: false, snapshot: { runId: '', status: 'stopped', error: { code: 'dsh-unauthorized' } } }
+      // 握手**尽力而为**：Electron 的 net.fetch 自带 cookie jar，Set-Cookie 读不到不等于没拿到
+      // （真机：读不到 header，但同源 POST 照样被服务端接受）。所以不在这里提前判死——
+      // 真鉴权失败会让服务端自己回 401/403，那才是 `dsh-unauthorized`。
+      await ensureCookie()
       const response = await input.fetchImpl(`${origin}/api/bot/${encodeURIComponent(botId)}/messages`, {
         method: 'POST',
         headers: headers({ 'content-type': 'application/json', 'idempotency-key': idempotencyKey }),
@@ -72,6 +74,9 @@ export function createDshHttpTransport(input: Readonly<{
         body: JSON.stringify({ text, ...(waitSeconds === undefined ? { wait: 0 } : { wait: waitSeconds }) }),
         ...(signal === undefined ? {} : { signal })
       })
+      if (response.status === 401 || response.status === 403) {
+        return { status: response.status, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: 'dsh-unauthorized', message: `http-${response.status}` } } }
+      }
       const body = await response.json().catch(() => undefined)
       const snapshot = dshRunSnapshotOf(body)
       if (snapshot === undefined) {

@@ -61,7 +61,7 @@ export type DshInvocationOutcome =
   | Readonly<{
     state: 'failed'
     runId: string
-    code: 'dsh-model-quota' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
+    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
     /** 原始失败码/说明（给排查，不给读者）；额度那条也带上，便于确认是哪一类额度。 */
     detail?: string
     /** 额度类**永远不可重试**：重试只是再撞一次同一堵墙。其余按调用方策略。 */
@@ -87,6 +87,11 @@ export function dshOutcomeOf(
     return options.timedOut === true ? { state: 'timeout', runId, code: 'dsh-run-timeout' } : { state: 'running', runId }
   }
   const rawCode = typeof snapshot.error?.code === 'string' ? snapshot.error.code : ''
+  // 鉴权失败（DSH 自己给的 401/403 或我们握手时拿不到凭据）单独一码：它不是「跑了被停」，
+  // 重试也不会好，读者/运维要看到的是「凭据不对」，不是「这次被停掉了」。
+  if (rawCode === 'dsh-unauthorized' || rawCode === 'AUTH' || rawCode === 'INVALID_CREDENTIAL' || rawCode === 'MISSING_CREDENTIAL') {
+    return { state: 'failed', runId, code: 'dsh-unauthorized', detail: rawCode, retryable: false }
+  }
   const detail = [rawCode, typeof snapshot.error?.message === 'string' ? snapshot.error.message : ''].filter((part) => part !== '').join(': ')
   if (snapshot.status === 'completed') {
     const text = textOf(snapshot)

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { dshOutcomeOf } from './dshInvocationOutcome'
 import { createDshHttpTransport, dshRunSnapshotOf } from './dshHttpTransport'
 
 /**
@@ -52,11 +53,39 @@ describe('DSH HTTP 传输层', () => {
     await expect(transport.readRun('run-9')).resolves.toMatchObject({ status: 'completed', output: { text: '第二轮' } })
   })
 
-  it('reports an unauthorized handshake as a structured failure instead of throwing', async () => {
-    const fetchImpl = (async () => { throw new Error('connect ECONNREFUSED') }) as unknown as typeof fetch
+  it('does not give up when no Set-Cookie is readable: Electron keeps the cookie in its jar', async () => {
+    // 真机（2026-12-05 15:11）：Set-Cookie 读不到，但同源 POST 本来就能被接受；
+    // 之前拿不到 header 就提前返回 dsh-unauthorized，是自己把链路判死的。
+    const calls: string[] = []
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      calls.push(url)
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
+      return jsonResponse(200, run({ status: 'completed', output: { text: '在' } }))
+    }) as unknown as typeof fetch
     const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
     const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })
+    expect(posted.snapshot).toMatchObject({ status: 'completed', output: { text: '在' } })
+    // 没有 cookie 头也照发（同源请求由运行时 cookie jar 负责）。
+    expect(calls.some((url) => url.endsWith('/messages'))).toBe(true)
+  })
+
+  it('turns a real 401 into dsh-unauthorized instead of a generic run failure', async () => {
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
+      return jsonResponse(401, { error: { code: 'missing-token' } })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+    const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })
+    expect(posted.status).toBe(401)
     expect(posted.snapshot).toMatchObject({ error: { code: 'dsh-unauthorized' } })
+    // 映射层也把它当独立码，不落成 run-stopped。
+    expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-unauthorized', retryable: false })
+  })
+
+  it('never throws when the endpoint is unreachable', async () => {
+    const fetchImpl = (async () => { throw new Error('connect ECONNREFUSED') }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+    await expect(transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })).rejects.toThrow()
     await expect(transport.readRun('run-1')).resolves.toBeUndefined()
   })
 
