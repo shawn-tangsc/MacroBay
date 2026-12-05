@@ -18,6 +18,7 @@ import {
 } from '../bypassEmbed/bypassEmbedCredential'
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
+import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { ensureDsBotRoster, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
@@ -101,7 +102,23 @@ export function createBypassEmbedComposition(input: {
       const decision = await resolveActiveProxy('https://www.deepseek.com')
       if (decision === null) return null
       const network = await input.getNetworkSettings()
-      return { decision, bypassRules: network.proxyBypassRules }
+      // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
+  // **安全闸默认关闭**：受限工具集还没有实现（DSH 侧按会话给工具集这件事未落），
+  // 所以 isRestrictedToolsEnforced 先恒为 false → 端口会以 tools-unrestricted 拒绝。
+  // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
+  installChannelAnswerSource({
+    ensureChild: async () => {
+      const state = await process.start()
+      return state.status === 'ready'
+        ? { ok: true, url: state.url }
+        : { ok: false, detail: state.status === 'failed' ? state.reason : state.status }
+    },
+    fetchImpl: getPlatformFetch(),
+    dshHome: join(config.root, 'dsh-home'),
+    isRestrictedToolsEnforced: () => false
+  })
+
+  return { decision, bypassRules: network.proxyBypassRules }
     },
     // 技能的来源目录：开发期在仓库里（cwd 就是仓库根），打包后不存在就自动不挂（见 ensureAgentPresets）。
     skillsRoot: join(globalThis.process.cwd(), 'products', 'market-intelligence', 'agents', 'skills'),

@@ -64,14 +64,17 @@ export type DsBotChatDeps = {
    * ds-bot 侧若能按会话给工具集，再把它接进来。
    */
   isRestrictedToolsEnforced?: () => boolean
-  timeoutMs?: number
+  /** 两段口径：先等首个响应，之后按「仍在跑」继续等到总时长上限。 */
+  firstResponseMs?: number
+  totalMs?: number
   pollMs?: number
   newRequestId?: () => string
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
 
-const DEFAULT_TIMEOUT_MS = 60_000
+const DEFAULT_FIRST_RESPONSE_MS = 60_000
+const DEFAULT_TOTAL_MS = 300_000
 const DEFAULT_POLL_MS = 2_000
 
 type BotMessage = { id?: string; role?: string; text?: string }
@@ -114,7 +117,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
     timeoutMs?: number
   }) => Promise<DsBotChatResult>
 } {
-  const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  const firstResponseMs = deps.firstResponseMs ?? DEFAULT_FIRST_RESPONSE_MS
+  const totalMs = deps.totalMs ?? DEFAULT_TOTAL_MS
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
   const now = deps.now ?? (() => Date.now())
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
@@ -137,7 +141,10 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         return { ok: false, kind: 'tools-unrestricted', detail: 'restricted toolset not enforced' }
       }
 
-      const child = await deps.ensureChild()
+      // 自动拉起：先试一次；失败再试一次（复用 start() 的单飞，不会起第二个进程）。
+      // 两次都失败才是 child-not-running —— 频道那边看到它＝「拉起也失败了」，文案不会误导。
+      let child = await deps.ensureChild()
+      if (!child.ok) child = await deps.ensureChild()
       if (!child.ok) return { ok: false, kind: 'child-not-running', ...(child.detail === undefined ? {} : { detail: child.detail }) }
 
       // 1) 握手：跟随重定向，让网络栈收下会话票据
@@ -188,7 +195,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
 
       const requestId = givenRequestId ?? newRequestId()
-      const effectiveTimeout = givenTimeoutMs ?? timeoutMs
+      const effectiveTimeout = givenTimeoutMs ?? totalMs
       try {
         const response = await send('send', { sessionId: bot.id, text, requestId })
         if (response.status === 401 || response.status === 403) {
@@ -205,7 +212,11 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
 
       // 4) 轮询直到出现新的助手消息，或超时
-      const deadline = now() + effectiveTimeout
+      // 两段：先等首个响应（firstResponse），出现了就按「仍在跑」延长到总时长上限。
+      let sawAny = false
+      const startAt = now()
+      let firstDeadline = startAt + (givenTimeoutMs ?? firstResponseMs)
+      const hardDeadline = startAt + (givenTimeoutMs === undefined ? totalMs : effectiveTimeout)
       for (;;) {
         try {
           const response = await send('chat', { botId: bot.id })
@@ -215,6 +226,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           if (response.status === 200) {
             const messages = extractMessages((await response.json().catch(() => ({}))) as unknown)
             if (messages.length > baseline) {
+              sawAny = true
               const reply = extractNewReply(messages.slice(baseline))
               if (reply !== null) return { ok: true, text: reply }
             }
@@ -222,7 +234,13 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         } catch {
           // 轮询中的网络抖动不当失败：等下一次
         }
-        if (now() >= deadline) return { ok: false, kind: 'timeout', detail: `${effectiveTimeout}ms` }
+        if (now() >= firstDeadline && !sawAny && now() < hardDeadline) {
+          // 还没有任何响应，但没到总上限：继续等（工具调用可能正在跑）
+          firstDeadline = Math.min(hardDeadline, now() + firstResponseMs)
+        }
+        if (now() >= hardDeadline || (now() >= firstDeadline && !sawAny && firstDeadline === hardDeadline)) {
+          return { ok: false, kind: 'timeout', detail: `${now() - startAt}ms` }
+        }
         await sleep(pollMs)
       }
     }

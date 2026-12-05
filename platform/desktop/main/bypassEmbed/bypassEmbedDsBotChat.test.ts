@@ -75,7 +75,7 @@ describe('对旁路 bot 说一句话：五类失败分开', () => {
   it('一直等不到回复 → timeout（假时钟，不用 sleep 计时）', async () => {
     let clock = 0
     const chat = make({
-      timeoutMs: 10,
+      firstResponseMs: 10, totalMs: 10,
       pollMs: 1,
       now: () => clock,
       sleep: async (ms) => { clock += ms },
@@ -92,7 +92,7 @@ describe('对旁路 bot 说一句话：拿到回复', () => {
   it('发送后轮询到新的助手消息 → ok + 文本', async () => {
     let phase = 0
     const chat = make({
-      timeoutMs: 50,
+      firstResponseMs: 50, totalMs: 50,
       now: () => 0,
       sleep: async () => { phase += 1 },
       fetchImpl: async (_url, init) => {
@@ -154,5 +154,59 @@ describe('接口补全：botId / requestId / timeoutMs', () => {
     })
     await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', requestId: 'dispatch-42' })
     expect(payloads[0]).toContain('dispatch-42')
+  })
+})
+
+describe('自动拉起与两段超时（架构师 ④）', () => {
+  it('第一次拉起失败、第二次成功 → 照常拿到回复（重试一次）', async () => {
+    let attempts = 0
+    let sent = false
+    const chat = make({
+      ensureChild: async () => {
+        attempts += 1
+        return attempts === 1 ? { ok: false, detail: 'not ready' } : { ok: true, url: URL_OK }
+      },
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ role: 'assistant', text: '在。' }] : [] })
+      }
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '在。' })
+    expect(attempts).toBe(2)
+  })
+
+  it('两次拉起都失败 → child-not-running（频道那边据此写「拉起也失败了」）', async () => {
+    let attempts = 0
+    const chat = make({ ensureChild: async () => { attempts += 1; return { ok: false, detail: 'nope' } } })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toMatchObject({ ok: false, kind: 'child-not-running' })
+    expect(attempts).toBe(2)
+  })
+
+  it('首响之后仍在跑：总时长上限内继续等，而不是首响一到就判超时', async () => {
+    let clock = 0
+    let polls = 0
+    const chat = make({
+      firstResponseMs: 10,
+      totalMs: 60,
+      pollMs: 10,
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') return json({ ok: true })
+        polls += 1
+        // 第 1 次（基线）空；之后先出现一条 user（=首响已到），第 3 次才出现助手文本
+        if (polls <= 1) return json({ items: [] })
+        if (polls === 2) return json({ items: [{ role: 'user', text: 'hi' }] })
+        return json({ items: [{ role: 'user', text: 'hi' }, { role: 'assistant', text: '跑完了。' }] })
+      }
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '跑完了。' })
+    expect(clock).toBeGreaterThanOrEqual(10)
   })
 })
