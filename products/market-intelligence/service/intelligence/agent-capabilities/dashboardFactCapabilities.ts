@@ -38,6 +38,12 @@ export const dashboardFactCapabilities = [
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
+  // 「数与看板同源」**未验证**（2026-12-05 判，Chief 认可）：
+  // 它的读路径是 `queryFearGreedSnapshot → readFearGreedDailyPoints → pipeline.listMetricEvents()`，
+  // 而 pipeline 的 items 是**进程内内存表**；产品库里没有独立的第二个读数可只读复核。
+  // 所以这一条今天拿不到「工具 vs 看板」两条并排的对照。**不是「无法验证」，是没取到第二个读数。**
+  // 将来补验的方法：用户打开界面上恐惧贪婪那张卡，把那一刻的分数与时刻念出来，与工具输出并排比。
+  // 不要为了让这条「有对照」而去补一条独立读取通道——那是为了过检改设计。
   {
     id: 'get_fear_greed_snapshot',
     domain: 'query',

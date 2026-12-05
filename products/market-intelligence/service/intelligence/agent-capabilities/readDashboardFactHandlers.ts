@@ -11,6 +11,12 @@ import type { ReadHandlerDeps } from './readHandlerContracts'
  * 2. **四态原样透出**（available / stale / unavailable / source-disabled + 原因码），
  *    绝不折成空数组；
  * 3. 失败带名：`asOf` 缺 → `invalid-input`；查询抛错 → 原错误码或 `query-failed`。
+ *
+ * **同源验证状态（2026-12-05）**：
+ * - `get_capital_conditions_snapshot` 已做真对照：同一 asOf 下工具返回与
+ *   `etf-current-state.sqlite`（只读打开）逐位相同（windowEnd / verifiedAt / BTC 首末行 / ETH 末两行）。
+ * - `get_fear_greed_snapshot` **未取到第二个读数**：读路径只在运行进程的内存里（pipeline.listMetricEvents），
+ *   库里没有独立来源。补验方法见 `dashboardFactCapabilities.ts` 该条目上方注释。
  */
 
 type PublicQuery = ReadHandlerDeps['intelligenceModule']['publicQueryService']
