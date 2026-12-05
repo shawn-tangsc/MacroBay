@@ -371,3 +371,49 @@ it('product side asks the shell for the drawer over one event, not by importing 
   window.removeEventListener('app-shell:bypass-drawer', listener)
   expect(seen).toEqual([{ open: true }])
 })
+
+/**
+ * 入口②：窄档（窗口 ≤1303）那颗**底部居中小胶囊**（2026-12-05）。
+ *
+ * 它和宽档浮钮是同一件事的两种形态，所以**同一个判据**：给了 `onRequestAgent` 就交出去，
+ * 不开旧对话。上次只改了宽档，窄档这条漏了，用户点出来还是旧面板——所以这两条用例放在一起，
+ * 断的是「两颗按钮走同一条路」，不是各自为政。
+ */
+it('compact: the bottom capsule hands off too, and never opens the sheet', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const onRequestAgent = vi.fn()
+  await act(async () => root.render(
+    <AgentFloatingControl closeKey="close-agent" compact resolveText={(key) => key} text={text}
+      onRequestAgent={onRequestAgent}><p data-agent-body>对话</p></AgentFloatingControl>
+  ))
+  // 窄档同一颗 data 属性：底部胶囊就是入口。
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
+  expect(onRequestAgent).toHaveBeenCalledTimes(1)
+  // 底部上滑聊天框（.mi-agent-sheet / [data-agent-sheet]）一个都不许出现。
+  expect(host.querySelector('[data-agent-sheet]')).toBeNull()
+  expect(host.querySelector('[data-agent-body]')).toBeNull()
+  await act(async () => root.unmount())
+})
+
+it('both entries behave the same: wide button and compact capsule both hand off', async () => {
+  const clickWith = async (compact: boolean): Promise<number> => {
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const onRequestAgent = vi.fn()
+    await act(async () => root.render(
+      <AgentFloatingControl closeKey="close-agent" compact={compact} resolveText={(key) => key} text={text}
+        onRequestAgent={onRequestAgent}><p data-agent-body>对话</p></AgentFloatingControl>
+    ))
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
+    const calls = onRequestAgent.mock.calls.length
+    expect(host.querySelector('[data-agent-body]')).toBeNull()
+    await act(async () => root.unmount())
+    return calls
+  }
+  // 两种形态各调一次，行为一致——漏一边这条就会红。
+  expect(await clickWith(false)).toBe(1)
+  expect(await clickWith(true)).toBe(1)
+})

@@ -119,6 +119,18 @@ export function AgentFloatingControl({ children, text, onOpenChange, onClear, on
    * 一旦拖过就改像素坐标，并夹在视口里（整体不出界、至少留 8px）。
    */
 
+  /**
+   * 有外部入口（抽屉）时，这一下就不该再开旧对话面板——**两颗入口共用这一个判据**
+   * （用户 2026-12-05：宽档浮钮、窄档胶囊都得走同一条路，不许只改一边）。
+   *
+   * 返回 true 表示已经交出去了，调用点不要再 change()。
+   */
+  const handOffToExternal = (): boolean => {
+    if (onRequestAgent === undefined) return false
+    onRequestAgent()
+    return true
+  }
+
   const change = (next: boolean) => {
     if (controlledOpen === undefined) setOwnOpen(next)
     if (compact && next) setEverOpened(true)
@@ -170,7 +182,7 @@ export function AgentFloatingControl({ children, text, onOpenChange, onClear, on
         <IconButton ariaLabelKey="pages.intelligence.portal.analysisWorkspace.openChat"
           dataAttributes={{ 'data-agent-floating-button': '' }}
           icon={Bot}
-          onSelect={() => change(true)}
+          onSelect={() => { if (handOffToExternal()) return; change(true) }}
           ref={button}
           resolveText={resolveText}
           size="md" />
@@ -200,8 +212,8 @@ export function AgentFloatingControl({ children, text, onOpenChange, onClear, on
       onPointerCancel={() => { grab.current = null }}
       onClick={() => {
         if (dragged.current) { dragged.current = false; return }
-        // 有外部入口（抽屉）时不再开这里面的旧对话：一个按钮不要有两个去处。
-        if (onRequestAgent !== undefined) { onRequestAgent(); return }
+        // 与窄档胶囊同一个判据：有外部入口就交出去，不再开这里面的旧对话。
+        if (handOffToExternal()) return
         change(!open)
       }}
       style={{ left: position.x, top: position.y }}
