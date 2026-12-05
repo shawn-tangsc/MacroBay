@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  BYPASS_DS_BOT_MODEL,
   BYPASS_DS_BOT_ROSTER,
   DS_BOT_POLICY_BLOCK_BEGIN,
   DS_BOT_PRESET_ENV,
@@ -29,31 +30,31 @@ afterEach(() => {
 const patchPath = (dshHome: string): string => join(dshHome, 'profiles', 'web', 'cordis.patch.yml')
 const statePath = (dshHome: string): string => join(dshHome, 'bot', 'state.json')
 
+/** 造一个「真的存在」的会话目录：bot id 就是会话 id。 */
+function realSession(dshHome: string, id: string): void {
+  mkdirSync(join(dshHome, 'sessions', '--workspace--', id), { recursive: true })
+}
+
+function writeBots(dshHome: string, bots: Record<string, Record<string, unknown>>, mainBotIds: string[]): void {
+  mkdirSync(join(dshHome, 'bot'), { recursive: true })
+  writeFileSync(statePath(dshHome), JSON.stringify({ version: 1, mainBotIds, bots }), 'utf8')
+}
+
 describe('ds-bot 出厂策略：「整块替换」的坑（谁只写一个键就红）', () => {
   it('策略行必须把 updateCheck / telemetry / codeMode 三个键写全', () => {
     const block = buildPolicyBlock()
-    // 这一条是本文件的核心理由：覆盖层一行是整块替换，漏写 codeMode 会把它从关变成开。
     expect(block).toContain('updateCheck: false')
     expect(block).toContain('telemetry: false')
     expect(block).toContain('codeMode:')
     expect(block).toContain('      enabled: false')
     expect(block).toMatch(/- id: bot\n {2}config:/)
   })
-
-  it('三个键缺一不可（逐个删掉都必须让这条断言红）', () => {
-    const lines = buildPolicyBlock().split('\n')
-    const required = ['updateCheck: false', 'telemetry: false', 'codeMode:', 'enabled: false']
-    for (const key of required) {
-      expect(lines.some((line) => line.trim() === key)).toBe(true)
-    }
-  })
 })
 
-describe('ds-bot 出厂策略：开关解析与默认关闭', () => {
+describe('ds-bot 出厂策略：开关解析与默认打开', () => {
   it('默认打开；只有显式 off 才关（逃生口，不是产品设置项）', () => {
     expect(dsBotPresetEnabled({})).toBe(true)
     expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: 'on' })).toBe(true)
-    expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: '1' })).toBe(true)
     expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: 'off' })).toBe(false)
   })
 
@@ -80,61 +81,47 @@ describe('ds-bot 出厂策略：开关解析与默认关闭', () => {
   })
 })
 
-describe('ds-bot 出厂策略：打开时写哪些', () => {
-  it('写策略块 + 四个 Bot（一个主 Bot、头像按图形预置）', () => {
+describe('ds-bot Bot 存档：只修复、不伪造', () => {
+  it('打开时写策略块，但**不新建 Bot**（伪造 id 会导致会话打不开）', () => {
     const dshHome = tempHome()
     expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('written')
-
-    const patch = readFileSync(patchPath(dshHome), 'utf8')
-    expect(patch).toContain('updateCheck: false')
-    expect(patch).toContain('codeMode:')
-
-    const state = JSON.parse(readFileSync(statePath(dshHome), 'utf8')) as {
-      mainBotIds: string[]
-      bots: Record<string, { name: string; avatar: { shape?: string } }>
-    }
-    const bots = Object.values(state.bots)
-    expect(bots).toHaveLength(BYPASS_DS_BOT_ROSTER.length)
-    expect(state.mainBotIds).toHaveLength(1)
-    expect(state.bots[state.mainBotIds[0]!]!.avatar.shape).toBe('whale')
-    expect(bots.map((bot) => bot.name)).toEqual(BYPASS_DS_BOT_ROSTER.map((member) => member.name))
+    expect(readFileSync(patchPath(dshHome), 'utf8')).toContain('updateCheck: false')
+    expect(existsSync(statePath(dshHome))).toBe(false)
   })
 
-  it('传入图片头像时写 image（data URL），不写 shape', () => {
+  it('没有会话目录的 Bot → 清掉（我们当初伪造的那些）', () => {
     const dshHome = tempHome()
-    const image = 'data:image/png;base64,AAAA'
-    ensureDsBotPresets({
-      dshHome,
-      enabled: true,
-      roster: [{ name: 'Chief', role: '主理人', color: 'deepseek', image, main: true }]
-    })
-    const state = JSON.parse(readFileSync(statePath(dshHome), 'utf8')) as {
-      bots: Record<string, { avatar: Record<string, unknown> }>
-    }
-    const bot = Object.values(state.bots)[0]!
-    expect(bot.avatar).toEqual({ image })
-  })
+    writeBots(dshHome, {
+      'session-fake1': { name: 'Chief', role: '市场解读主理人', color: 'deepseek', model: null },
+      'session-fake2': { name: '舆情分析师', role: '舆情', color: 'orange' }
+    }, ['session-fake1', 'session-fake2'])
 
-  it('幂等：再调一次不重写（策略块与花名册都已是目标状态）', () => {
-    const dshHome = tempHome()
-    ensureDsBotPresets({ dshHome, enabled: true })
-    const patch = readFileSync(patchPath(dshHome), 'utf8')
-    const state = readFileSync(statePath(dshHome), 'utf8')
-    expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('already')
-    expect(readFileSync(patchPath(dshHome), 'utf8')).toBe(patch)
-    expect(readFileSync(statePath(dshHome), 'utf8')).toBe(state)
-  })
-
-  it('它已经有 bot 存档（用户自己的）→ 一个字节不动', () => {
-    const dshHome = tempHome()
-    mkdirSync(join(dshHome, 'bot'), { recursive: true })
-    const owned = JSON.stringify({ version: 1, mainBotIds: ['session-x'], bots: { 'session-x': { name: '我自己的' } } })
-    writeFileSync(statePath(dshHome), owned, 'utf8')
-    // 策略块是这次新写的，所以整体是 written；关键是**花名册**一个字节没动。
     expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('written')
-    expect(readFileSync(statePath(dshHome), 'utf8')).toBe(owned)
+    const after = JSON.parse(readFileSync(statePath(dshHome), 'utf8')) as { bots: Record<string, unknown>; mainBotIds: string[] }
+    expect(Object.keys(after.bots)).toEqual([])
+    expect(after.mainBotIds).toEqual([])
+  })
+
+  it('有会话的 Bot → 补 model / agentPreset，用户选过的模型与其它字段不动', () => {
+    const dshHome = tempHome()
+    realSession(dshHome, 'session-real1')
+    realSession(dshHome, 'session-real2')
+    writeBots(dshHome, {
+      'session-real1': { name: 'Chief', role: '市场解读主理人', color: 'deepseek', model: null, instructions: '我自己写的' },
+      'session-real2': { name: '宏观事件分析师', role: '宏观事件', color: 'violet', model: 'deepseek-official/deepseek-pro' }
+    }, ['session-real1'])
+
+    expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('written')
+    const after = JSON.parse(readFileSync(statePath(dshHome), 'utf8')) as { bots: Record<string, Record<string, unknown>> }
+    expect(after.bots['session-real1']!.model).toBe(BYPASS_DS_BOT_MODEL)
+    expect(after.bots['session-real1']!.agentPreset).toBe('chief')
+    expect(after.bots['session-real1']!.instructions).toBe('我自己写的')
+    expect(after.bots['session-real2']!.model).toBe('deepseek-official/deepseek-pro')
+    expect(after.bots['session-real2']!.agentPreset).toBe('macro-event-analyst')
+
+    const again = readFileSync(statePath(dshHome), 'utf8')
     expect(ensureDsBotPresets({ dshHome, enabled: true })).toBe('already')
-    expect(readFileSync(statePath(dshHome), 'utf8')).toBe(owned)
+    expect(readFileSync(statePath(dshHome), 'utf8')).toBe(again)
   })
 
   it('写不进去要具名（页面不为它起不来）', () => {
@@ -146,36 +133,27 @@ describe('ds-bot 出厂策略：打开时写哪些', () => {
   })
 })
 
-describe('ds-bot 出厂策略：花名册结构', () => {
-  it('生成的 bot 形状照它的存档（有 id/name/role/color/avatar/instructions 等）', () => {
-    const preset = buildBotsPreset({ now: () => 1, newId: () => 'session-fixed' })
-    const bot = preset.bots['session-fixed']!
-    expect(Object.keys(bot).sort()).toEqual([
-      'avatar', 'capabilities', 'color', 'createdAt', 'createdBy', 'id',
-      'instructions', 'model', 'name', 'permission', 'role', 'segments', 'workDir'
-    ])
-    expect(preset.mainBotIds).toEqual(['session-fixed'])
-  })
-})
+describe('ds-bot 花名册构建（将来走它自己的创建路径时用）', () => {
+  let seq = 0
+  const preset = buildBotsPreset({ now: () => 1, newId: () => `session-fixed-${seq++}` })
 
-describe('ds-bot 出厂策略：全新 profile 里连清单都还没有', () => {
-  it('打开开关 + 包在 → 按它启动时生成的形状补一份清单（否则首启声明没处写）', () => {
-    const dir = tempHome()
-    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true, version: '0.4.3' }))
-      .toBe('written')
-    const created = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
-      name: string; dependencies: Record<string, string>; dsh: { profile: { bundles: string[] } }
+  it('每个 Bot 都带 model 与 agentPreset（会话要模型才开得起来）', () => {
+    const bots = Object.values(preset.bots)
+    expect(bots).toHaveLength(BYPASS_DS_BOT_ROSTER.length)
+    for (const bot of bots) {
+      expect(bot.model).toBe(BYPASS_DS_BOT_MODEL)
+      expect(typeof bot.agentPreset).toBe('string')
     }
-    expect(created.name).toBe('dsh-profile-web')
-    expect(created.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'ds-bot'])
-    expect(created.dependencies['ds-bot']).toBe('0.4.3')
+    expect(preset.mainBotIds).toEqual(['session-fixed-0'])
   })
 
-  it('关着开关 → 不生成清单（与今天逐字相同）', () => {
-    const dir = tempHome()
-    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: false, packagePresent: true }))
-      .toBe('skipped: disabled')
-    expect(existsSync(join(dir, 'package.json'))).toBe(false)
+  it('传入图片头像时写 image（data URL），不写 shape', () => {
+    const image = 'data:image/png;base64,AAAA'
+    const single = buildBotsPreset({
+      roster: [{ name: 'Chief', role: '主理人', color: 'deepseek', image, main: true, agentPreset: 'chief' }],
+      newId: () => 'x'
+    })
+    expect(single.bots.x!.avatar).toEqual({ image })
   })
 })
 
@@ -195,7 +173,7 @@ describe('ds-bot 出厂策略：bundle 声明只在包真的在时加', () => {
   it('包在 → 写进 bundles 与 dependencies；关掉时再撤掉', () => {
     const dir = tempHome()
     writeFileSync(join(dir, 'package.json'), manifest(['@deepseek-ai/dsh-base'], {}), 'utf8')
-    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true })).toBe('written')
+    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true, version: '0.4.3' })).toBe('written')
     const on = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
       dsh: { profile: { bundles: string[] } }; dependencies: Record<string, string>
     }

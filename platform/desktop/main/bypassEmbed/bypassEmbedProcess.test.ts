@@ -632,8 +632,8 @@ describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
     expect(patch).toContain('updateCheck: false')
     expect(patch).toContain('codeMode:')
-    const state = JSON.parse(readFileSync(join(config.root, 'dsh-home', 'bot', 'state.json'), 'utf8')) as { bots: Record<string, unknown> }
-    expect(Object.keys(state.bots)).toHaveLength(4)
+    // 只写策略块，不伪造 Bot（bot id 就是会话 id，伪造的会话打不开）。
+    expect(existsSync(join(config.root, 'dsh-home', 'bot', 'state.json'))).toBe(false)
   })
 })
 
