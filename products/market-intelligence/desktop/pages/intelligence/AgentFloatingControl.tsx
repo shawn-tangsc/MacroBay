@@ -76,12 +76,19 @@ function defaultPosition(): { x: number; y: number } {
 
 export type AgentFloatingControlText = Readonly<{ open: string; close: string; title: string; clear: string }>
 
-export function AgentFloatingControl({ children, text, onOpenChange, onClear, compact = false, suppressed = false, open: controlledOpen, closeKey, resolveText }: Readonly<{
+export function AgentFloatingControl({ children, text, onOpenChange, onClear, onRequestAgent, compact = false, suppressed = false, open: controlledOpen, closeKey, resolveText }: Readonly<{
   children: ReactNode
   text: AgentFloatingControlText
   onOpenChange?: (open: boolean) => void
   /** Empties the conversation; the panel leaves what to do about history to the caller. */
   onClear?: () => void
+  /**
+   * 传了它就**不再开这里面的旧对话面板**，改成把这一下交给调用方（现在给的是「打开承载
+   * AI（直连）视图的抽屉」，用户 2026-12-05 定）。不传＝保持原行为，单独挂组件的地方不受影响。
+   *
+   * 拖动与点击的区分一个字不动：这里是「拖过就不算一次点击」的那条守卫之后才调用。
+   */
+  onRequestAgent?: () => void
   /** 窄档（看板侧容器 ≤1303）：打开的是底部上滑聊天框，不是浮窗面板。 */
   compact?: boolean
   /** 另有模态层开着（时间轴、事件详情、设置、整幅档的左抽屉）：圆钮不渲染——它 z 比那些层高，压在上面就是第二层入口。 */
@@ -191,7 +198,12 @@ export function AgentFloatingControl({ children, text, onOpenChange, onClear, co
       onPointerMove={move}
       onPointerUp={() => { grab.current = null }}
       onPointerCancel={() => { grab.current = null }}
-      onClick={() => { if (dragged.current) { dragged.current = false; return } change(!open) }}
+      onClick={() => {
+        if (dragged.current) { dragged.current = false; return }
+        // 有外部入口（抽屉）时不再开这里面的旧对话：一个按钮不要有两个去处。
+        if (onRequestAgent !== undefined) { onRequestAgent(); return }
+        change(!open)
+      }}
       style={{ left: position.x, top: position.y }}
       type="button">
       {open ? <X aria-hidden="true" size={18} /> : <Bot aria-hidden="true" size={18} />}

@@ -13,6 +13,7 @@ import type { GeneratedProductMenuEntry, GeneratedProductSettingsEntry } from '@
 import type { PlatformText } from '../i18n/platformText'
 import type { BuiltInPageMounts, createBuiltInPageAdapters } from './workspace/builtInPageAdapters'
 import { BypassEmbedPage } from './bypass/BypassEmbedPage'
+import { BypassDrawerHost } from './bypass/BypassDrawerHost'
 import type { ShellWorkspacePage } from './navigation/workspacePageRegistry'
 import type { useWorkspaceTabSession } from './workspace/useWorkspaceTabSession'
 import type { useNotificationNavigation } from './notifications/notificationDeeplinkWiring'
@@ -124,6 +125,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const setActiveNavKey = onActivateNavKey
   // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
   const notificationSettingsEntry = resolveNotificationCenterSettingsEntry(undefined, productMenuEntries)
+
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -395,6 +397,9 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
 
       {/* 右上角横幅：挂载点只占一行，文案与语言由组件自己取。 */}
       <NotificationBanner onOpen={() => setNotificationCenterOpen(true)} />
+
+      {/* 承载「AI（直连）」视图的抽屉：开关状态在组件里（听一条事件），不占壳层状态。 */}
+      <BypassDrawerHost language={settings.language} />
 
       <NotificationCenterDrawer
         open={notificationCenterOpen}

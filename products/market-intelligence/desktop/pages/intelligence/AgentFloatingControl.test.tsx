@@ -335,3 +335,39 @@ it('sizes the chat sheet 40–70dvh (dvh, so the keyboard shrinks it) under the 
   expect(scrim).toContain('z-index: calc(var(--mi-layer-base, 994) + 4)')
   expect(sheet).toContain('z-index: calc(var(--mi-layer-base, 994) + 5)')
 })
+
+/**
+ * 有外部入口时（2026-12-05：打开承载「AI（直连）」视图的看板抽屉），这颗钮**不再开旧对话面板**。
+ *
+ * 判据只有一条但很硬：一个按钮不能有两个去处。给了 `onRequestAgent` 就必须走它，页面里
+ * 不能同时冒出旧对话那块 dialog——否则读者点一次，两个 AI 各开一半。
+ */
+it('hands the click to onRequestAgent and never opens the old conversation', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const onRequestAgent = vi.fn()
+  const onOpenChange = vi.fn()
+  await act(async () => root.render(
+    <AgentFloatingControl closeKey="close-agent" resolveText={(key) => key} text={text}
+      onOpenChange={onOpenChange} onRequestAgent={onRequestAgent}><p data-agent-body>对话</p></AgentFloatingControl>
+  ))
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
+  expect(onRequestAgent).toHaveBeenCalledTimes(1)
+  expect(onOpenChange).not.toHaveBeenCalled()
+  expect(host.querySelector('[data-agent-body]')).toBeNull()
+  expect(host.querySelector('[role="dialog"]')).toBeNull()
+  await act(async () => root.unmount())
+})
+
+it('product side asks the shell for the drawer over one event, not by importing it', async () => {
+  const { openBypassAgentDrawer } = await import('../../shared/navigation/productShellNavigation')
+  const seen: Array<{ open?: boolean }> = []
+  const listener = (event: Event): void => {
+    seen.push((event as CustomEvent<{ open?: boolean }>).detail)
+  }
+  window.addEventListener('app-shell:bypass-drawer', listener)
+  openBypassAgentDrawer()
+  window.removeEventListener('app-shell:bypass-drawer', listener)
+  expect(seen).toEqual([{ open: true }])
+})

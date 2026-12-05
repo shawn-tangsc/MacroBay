@@ -1,0 +1,132 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import type { ReactElement } from 'react'
+
+import { LoadingState } from '@platform/ui/components/loading'
+import { StateView } from '@platform/ui/components/state'
+import { platformText } from '../../i18n/platformText'
+
+import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+
+/**
+ * Owner: apps/desktop-shell renderer / shell/bypass。
+ *
+ * 「AI（直连）」那一块视图的**宿主矩形 + 状态**：页签与看板抽屉共用这一份。
+ *
+ * 为什么抽出来：页签和抽屉做的是同一件事——量一块矩形、把它报给主进程、在视图起来之前显示
+ * 「正在打开」、起不来显示错误与重试。复制一份就会有两套失败文案、两套重试语义。
+ *
+ * 两条硬约束（真机上踩过）：
+ * - **0×0 也要报**：页签宿主把非活动页 hidden 起来（不卸载），0×0 就是「这一页现在不可见」的
+ *   唯一信号；在这里 return 掉，原生子视图会一直浮在上面盖住别的页（2026-12-04）。
+ * - **只隐藏、不销毁**：切走/关抽屉都只报 0×0（主进程 `setVisible(false)`），进程与会话都留着；
+ *   销毁交给页面卸载。
+ */
+
+export type BypassEmbedSurfaceProps = {
+  language: AppLanguage
+  /** 现在是否由本宿主持有视图（所有权由 `bypassEmbedOwnership` 裁决，这里只执行）。 */
+  hosting: boolean
+  className?: string
+}
+
+function rectOf(element: HTMLElement): BypassEmbedRect {
+  const rect = element.getBoundingClientRect()
+  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+}
+
+/** 报「这块现在不可见」：0×0 是合法信号，不是「不报」。 */
+function reportHidden(): void {
+  void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+}
+
+export function BypassEmbedSurface({ language, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const [status, setStatus] = useState<BypassEmbedStatus>({ status: 'starting' })
+
+  const reportBounds = useCallback(() => {
+    const element = hostRef.current
+    if (element === null) return
+    void window.platform.bypassEmbed.setBounds(rectOf(element))
+  }, [])
+
+  useEffect(() => {
+    if (!hosting) {
+      reportHidden()
+      return
+    }
+    const element = hostRef.current
+    if (element === null) return
+    let cancelled = false
+    void window.platform.bypassEmbed
+      .attach(rectOf(element))
+      .then((next) => {
+        if (!cancelled) setStatus(next)
+      })
+      .catch(() => {
+        if (!cancelled) setStatus({ status: 'failed', reason: 'bridge-unavailable' })
+      })
+
+    const observer = new ResizeObserver(() => reportBounds())
+    observer.observe(element)
+    window.addEventListener('resize', reportBounds)
+    // 容器本身也可能被外壳挪动（侧栏展开、抽屉动画），滚动与过渡都跟着报一次。
+    window.addEventListener('scroll', reportBounds, true)
+    const timer = window.setInterval(() => {
+      void window.platform.bypassEmbed.status().then((next) => {
+        if (!cancelled && next.status === 'failed') setStatus(next)
+      })
+    }, 2_000)
+
+    return () => {
+      cancelled = true
+      observer.disconnect()
+      window.removeEventListener('resize', reportBounds)
+      window.removeEventListener('scroll', reportBounds, true)
+      window.clearInterval(timer)
+      // 交还时不销毁：另一个宿主可能马上接手（页签 ↔ 抽屉）。
+      reportHidden()
+    }
+  }, [hosting, reportBounds])
+
+  const retry = useCallback(() => {
+    const element = hostRef.current
+    if (element === null) return
+    setStatus({ status: 'starting' })
+    void window.platform.bypassEmbed
+      .retry(rectOf(element))
+      .then((next) => setStatus(next))
+      .catch(() => setStatus({ status: 'failed', reason: 'bridge-unavailable' }))
+  }, [])
+
+  const failed = status.status === 'failed'
+  return (
+    <div className={className} data-bypass-embed="host" ref={hostRef}>
+      {failed ? (
+        <div className="bypass-embed-surface__status">
+          <StateView
+            state="error"
+            reasonCode="operation-failed"
+            action={{ labelKey: 'ui.state.action.retry', onSelect: retry }}
+            {...(status.reason === undefined
+              ? {}
+              : {
+                  details: {
+                    // 「没配凭据」不甩内部码：这一页用的是观潮里那把 key，说清去哪儿配。
+                    bodyText:
+                      status.reason === 'model-credential-missing'
+                        ? platformText[language].bypass.needsModel
+                        : status.reason
+                  }
+                })}
+          />
+        </div>
+      ) : (
+        <div className="bypass-embed-surface__status">
+          <LoadingState label={platformText[language].bypass.loading} fill />
+        </div>
+      )}
+    </div>
+  )
+}

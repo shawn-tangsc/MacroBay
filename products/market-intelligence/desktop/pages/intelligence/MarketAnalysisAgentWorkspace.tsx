@@ -10,6 +10,7 @@ import type { productText } from '../../shared/i18n/productText'
 import type { AnalysisWorkspaceBinding } from '../../../contracts/analysisWorkspaceContracts'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { AnalysisSelectionState, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
+import { openBypassAgentDrawer } from '../../shared/navigation/productShellNavigation'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 import { NewsSentimentFeature } from '../../features/industry/news-sentiment'
 import { newsSentimentClient } from '../../shared/ipc/newsSentimentClient'
@@ -239,6 +240,9 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
   const floating = <AgentFloatingControl
     closeKey={CLOSE_AGENT_KEY}
     compact={compact}
+    // 用户 2026-12-05：这颗浮钮打开的是承载「AI（直连）」视图的抽屉，不是这里的旧对话面板。
+    // 旧对话（chatPanel）保留不删——等抽屉验收后再按映射表退休，这一笔不动它。
+    onRequestAgent={openBypassAgentDrawer}
     {...(sheetOpen === undefined ? {} : { open: sheetOpen })}
     onOpenChange={(next) => { setChatOpen(next); onSheetOpenChange?.(next) }}
     resolveText={resolveProductText}

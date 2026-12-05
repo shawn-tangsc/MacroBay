@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import type { ReactElement } from 'react'
 
-import { LoadingState } from '@platform/ui/components/loading'
+import { Button } from 'antd'
 import { platformText } from '../../i18n/platformText'
-import { StateView } from '@platform/ui/components/state'
+import { BypassEmbedSurface } from './BypassEmbedSurface'
+import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
+import {
+  claimBypassEmbedHost, getBypassEmbedHostOwner, releaseBypassEmbedHost, subscribeBypassEmbedHostOwner
+} from './bypassEmbedOwnership'
 
-import type { BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
-
-import './bypassEmbedPage.css'
 
 /**
  * Owner: apps/desktop-shell renderer / shell/bypass。
@@ -19,107 +20,46 @@ import './bypassEmbedPage.css'
  *
  * 可逆：本组件只在**被渲染时**才调 `attach`；不点这个菜单就没有这一页，也就没有进程与视图。
  *
- * 失败时这一块显示「不可用 + 原因 + 重试」，其它页面照常——绝不整窗白屏。
+ * 与看板抽屉的关系（2026-12-05）：同一份视图同一时刻只能挂在一块矩形里，所以谁能用由
+ * `bypassEmbedOwnership` 裁决——抽屉优先。抽屉拿着时这一页显示占位，并给一个「取回到页签」
+ * 的出口；抽屉关掉后自动接回来。
+ *
+ * 失败时这一块显示「不可用 + 原因 + 重试」（在 `BypassEmbedSurface` 里），其它页面照常——绝不整窗白屏。
  */
 
-type Status = BypassEmbedStatus
-
-const POLL_MS = 2_000
-
-function rectOf(element: HTMLElement): { x: number; y: number; width: number; height: number } {
-  const rect = element.getBoundingClientRect()
-  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
-}
-
 export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
-  const hostRef = useRef<HTMLDivElement | null>(null)
-  const [status, setStatus] = useState<Status>({ status: 'starting' })
+  const owner = useSyncExternalStore(subscribeBypassEmbedHostOwner, getBypassEmbedHostOwner, getBypassEmbedHostOwner)
 
-  const reportBounds = useCallback(() => {
-    const element = hostRef.current
-    if (element === null) return
-    // **0 尺寸也要报**：页签宿主把非活动页 hidden 起来（不卸载），0×0 正是「这一页现在不可见」的
-    // 唯一信号；在这里 return 掉，原生子视图就会一直浮在上面盖住别的页（2026-12-04 真机 bug）。
-    void window.platform.bypassEmbed.setBounds(rectOf(element))
-  }, [])
-
+  // 没人持有时接回来；抽屉拿着时不抢（抢了会把抽屉的视图挤走，而挤走不报错）。
   useEffect(() => {
-    const element = hostRef.current
-    if (element === null) return
-    let cancelled = false
+    if (owner === null) claimBypassEmbedHost('tab')
+  }, [owner])
 
-    const rect = rectOf(element)
-    void window.platform.bypassEmbed
-      .attach(rect)
-      .then((next) => {
-        if (!cancelled) setStatus(next)
-      })
-      .catch(() => {
-        if (!cancelled) setStatus({ status: 'failed', reason: 'bridge-unavailable' })
-      })
-
-    const observer = new ResizeObserver(() => reportBounds())
-    observer.observe(element)
-    window.addEventListener('resize', reportBounds)
-    // 页面容器本身也可能被外壳挪动（侧栏展开、窗口分栏），滚动与过渡都跟着报一次。
-    window.addEventListener('scroll', reportBounds, true)
-
-    // 起好之后它可能自己崩掉：主进程不回推事件（这一页刻意只有 5 条通道），所以轻量轮询状态。
-    const timer = window.setInterval(() => {
-      void window.platform.bypassEmbed.status().then((next) => {
-        if (!cancelled && next.status === 'failed') setStatus(next)
-      })
-    }, POLL_MS)
-
-    return () => {
-      cancelled = true
-      observer.disconnect()
-      window.removeEventListener('resize', reportBounds)
-      window.removeEventListener('scroll', reportBounds, true)
-      window.clearInterval(timer)
-      // 离开页面只摘视图，不收进程：它那边可能还有会话在跑（设计稿 §2.1「收起」）。
-      void window.platform.bypassEmbed.detach()
-    }
-  }, [reportBounds])
-
-  const retry = useCallback(() => {
-    const element = hostRef.current
-    if (element === null) return
-    setStatus({ status: 'starting' })
-    void window.platform.bypassEmbed
-      .retry(rectOf(element))
-      .then((next) => setStatus(next))
-      .catch(() => setStatus({ status: 'failed', reason: 'bridge-unavailable' }))
+  // 卸载才交还。先看是不是自己拿着——抽屉拿着时去 detach，会把抽屉的视图一起摘掉。
+  useEffect(() => () => {
+    if (getBypassEmbedHostOwner() !== 'tab') return
+    releaseBypassEmbedHost('tab')
+    void window.platform.bypassEmbed.detach()
   }, [])
+
+  if (owner === 'drawer') {
+    return (
+      <div className="bypass-embed-page bypass-embed-page--elsewhere" data-bypass-embed="elsewhere">
+        <p className="bypass-embed-page__note">{platformText[language].bypass.inDrawer}</p>
+        <Button
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: false } }))
+          }}
+        >
+          {platformText[language].bypass.takeBack}
+        </Button>
+      </div>
+    )
+  }
 
   return (
-    <div className="bypass-embed-page" data-bypass-embed="host" ref={hostRef}>
-      {status.status === 'starting' ? (
-        <div className="bypass-embed-page__status">
-          <LoadingState label={platformText[language].bypass.loading} fill />
-        </div>
-      ) : null}
-      {status.status === 'failed' ? (
-        <div className="bypass-embed-page__status">
-          <StateView
-            state="error"
-            reasonCode="operation-failed"
-            action={{ labelKey: 'ui.state.action.retry', onSelect: retry }}
-            {...(status.reason === undefined
-              ? {}
-              : {
-                  details: {
-                    // 没有凭据这一档不把内部码甩给读者：说清「去模型设置配一个」，因为这一页用的是
-                    // 观潮里那把 key；其余原因（启动超时、被系统杀掉）保留原文，便于排障。
-                    bodyText:
-                      status.reason === 'model-credential-missing'
-                        ? platformText[language].bypass.needsModel
-                        : status.reason
-                  }
-                })}
-          />
-        </div>
-      ) : null}
+    <div className="bypass-embed-page" data-bypass-embed="page">
+      <BypassEmbedSurface className="bypass-embed-page__surface" hosting={owner === 'tab'} language={language} />
     </div>
   )
 }

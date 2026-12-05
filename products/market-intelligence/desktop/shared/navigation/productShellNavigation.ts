@@ -17,6 +17,21 @@ export function navigateAppShell(detail: AppShellNavigateDetail): void {
 }
 
 /**
+ * 看板上那颗智能体浮钮点开的东西：**承载「AI（直连）」视图的抽屉**（用户 2026-12-05 定：
+ * 不切页签，就在看板里打开，看完一关人还在原处）。
+ *
+ * 走事件不走 props：产品不许 import 壳层，而那块视图的宿主必须留在壳层（和页签共用同一份
+ * 所有权裁决）。同一条事件带 `open: false` 就是关。
+ */
+export function openBypassAgentDrawer(): void {
+  window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: true } }))
+}
+
+export function closeBypassAgentDrawer(): void {
+  window.dispatchEvent(new CustomEvent('app-shell:bypass-drawer', { detail: { open: false } }))
+}
+
+/**
  * 产品的配置入口：**开自己的配置抽屉**（用户 2026-11-11：平台设置里不再显示产品配置）。
  * 平台设置里那一页已经撤掉，这里若还指过去，壳层会回落别的面板——点了落到不相关的地方。
  */
