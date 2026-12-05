@@ -177,18 +177,26 @@ function tracedToProbability(value: number, probabilities: readonly number[]): b
  * 三档写法都合规，**没有第四档**（用户 2026-11-29：「活人不会把数字写那么细」）：
  * 1. 等值（保留一位以内的小数）；
  * 2. 取整到整百分点（76.65 写 76 / 77）；
- * 3. **四舍五入到一位小数**（0.17 写 0.2、0.04 写 0）——这一档是这次新增的：只认整百分点时，
- *    0.17 只能照抄三位小数或写成 0%，模型因此满篇抄表。
+ * 3. **四舍五入到一位小数**（0.17 写 0.2、0.04 写 0）。
  *
  * 但只要差过一位小数就不认：0.17 写 0.1 或 0.5 仍是编造。底线没动——**没出处的数一律拒**。
+ *
+ * **符号按「写法」判，不按「出处」判**（2026-12-05 真机：恐惧贪婪那次被拒，写的是
+ * 「持仓已砍掉 15.33%」，快照里是 -15.33）。共用写规则自己要求「用『下跌』『砍掉』这类词时写数值的
+ * 绝对值，不得同时说方向又带负号」——所以符号由方向词承担，**同一个数换个符号不算编数**。
+ * 这里比的是**绝对值**；「这个数在不在快照里」这条判据一点没松（15.34 仍然会拒）。
+ * 代价说清：方向词与读数符号是否一致，机器不判（那要靠词表判句式，仓规禁止）。
  */
 function tracedToOneOf(value: number, allowed: readonly number[]): boolean {
-  return allowed.some(candidate =>
-    Math.abs(candidate - value) < 0.05 ||
-    Math.abs(Math.round(candidate) - value) < 0.05 ||
-    (Number.isInteger(value) && !Number.isInteger(candidate) &&
-      (value === Math.floor(candidate) || value === Math.ceil(candidate))) ||
-    Math.abs(Math.round(candidate * 10) / 10 - value) < 0.001)
+  const magnitude = Math.abs(value)
+  return allowed.some(raw => {
+    const candidate = Math.abs(raw)
+    return Math.abs(candidate - magnitude) < 0.05 ||
+      Math.abs(Math.round(candidate) - magnitude) < 0.05 ||
+      (Number.isInteger(magnitude) && !Number.isInteger(raw) &&
+        (magnitude === Math.floor(candidate) || magnitude === Math.ceil(candidate))) ||
+      Math.abs(Math.round(candidate * 10) / 10 - magnitude) < 0.001
+  })
 }
 
 /** `observedAt` is UTC; accept the ISO form, `YYYY-MM-DD HH:mm`, or `MM-DD HH:mm`. */

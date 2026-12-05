@@ -340,10 +340,16 @@ describe('analysisOutputValidator', () => {
     output.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 -2.75%。'
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toMatchObject({ ok: true })
 
-    // 把负号写丢（2.75%）就不是快照里那个数：这一条必须仍然被拒，否则「改回旧读法」不会红。
+    // 符号按**写法**判（用户 2026-11-08 的写法规则：用「下跌」这类词时写数值的绝对值，
+    // 不得同时说方向又带负号）。所以「BTC 3 天 2.75%」是同一个数，放行。
     const dropped = validOutput()
     dropped.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 2.75%。'
-    expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toEqual({
+    expect(validateAnalysisModelOutput(JSON.stringify(dropped), snapshot)).toMatchObject({ ok: true })
+
+    // 但**量级**仍然必须在快照里：2.76 不是那个数（等于编的），照旧拒。
+    const fabricated = validOutput()
+    fabricated.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC；BTC 3 天 3.40%。'
+    expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
       rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
     })
@@ -360,6 +366,31 @@ describe('analysisOutputValidator', () => {
     }
     const fabricated = validOutput()
     fabricated.conclusion.macro = '政策与市场定价：市场定价 75%，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
+      ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
+      rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
+    })
+  })
+
+  it('accepts the absolute-value form the writing rule demands (2026-12-05 fear-greed replay)', () => {
+    // 真机：恐惧贪婪 00:21 那次被拒，正文写「Binance USDT-M 永续持仓已砍掉 15.33%」，
+    // 快照里是 open-interest-change-24h-pct = -15.33。共用写规则要求「方向词 + 绝对值」，
+    // 所以这里必须放行；而 15.34（快照里没有这个量级）仍然拒。
+    const snapshot = frozenSnapshot()
+    snapshot.facts = [...snapshot.facts, policyProbabilityFact(), {
+      ...policyProbabilityFact(),
+      factId: 'mi-fact-oi-change',
+      metric: 'open-interest-change-24h-pct',
+      value: -15.33
+    } as never]
+    const passing = validOutput()
+    passing.conclusion.summary = '永续持仓已砍掉 15.33%，追空燃料在减少。'
+    passing.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
+    expect(validateAnalysisModelOutput(JSON.stringify(passing), snapshot)).toMatchObject({ ok: true })
+
+    const fabricated = validOutput()
+    fabricated.conclusion.summary = '永续持仓已砍掉 16.4%，追空燃料在减少。'
+    fabricated.conclusion.macro = '政策与市场定价：市场定价 71%，截至 2026-10-30 15:00 UTC。'
     expect(validateAnalysisModelOutput(JSON.stringify(fabricated), snapshot)).toEqual({
       ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence,
       rule: 'policy-probability-citation', detail: 'conclusion-percentage-not-in-snapshot'
