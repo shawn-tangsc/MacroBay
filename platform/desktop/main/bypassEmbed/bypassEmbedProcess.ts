@@ -8,6 +8,8 @@ import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDsBotPresets } from './bypassEmbedDsBot'
 import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
+import { installDsBotBundle, readPackageVersion } from './bypassEmbedDsBotInstall'
+import { ensureDsBotBundleEntry } from './bypassEmbedDsBot'
 import {
   BYPASS_WORKSPACE_TITLE,
   ensureDefaultWorkspaceTitle,
@@ -109,6 +111,13 @@ export function createBypassEmbedProcess(input: {
   dsBotEnabled?: boolean
   /** 团队形态预置失败时的唯一出口（具名日志；页面不为它起不来）。 */
   onDsBotFailure?: (reason: string) => void
+  /**
+   * 安装包里那份 ds-bot 的包目录（打包后是 `<resources>/bypass-dsh/ds-bot/node_modules/ds-bot`，
+   * 开发期通常不存在）。只在开关打开时用；不存在就具名失败，不写任何东西。
+   */
+  dsBotBundleRoot?: string
+  /** 包内 ds-bot 的版本（用于日志与「包新 profile 旧」的对账）。 */
+  onDsBotVersion?: (version: string) => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -297,12 +306,40 @@ export function createBypassEmbedProcess(input: {
     }
 
     // 团队形态（ds-bot）：默认关；关着时这一步什么都不写，dump-config 与今天逐字相同。
+    if (input.dsBotEnabled === true) {
+      // 先接 bundle 再写出厂配置：配置行指向的是「这份包」，包没接上写配置没有意义。
+      const install = installDsBotBundle({
+        profileDir: join(config.root, 'dsh-home', 'profiles', 'web'),
+        packageDir: input.dsBotBundleRoot ?? '',
+        enabled: true
+      })
+      const bundleVersion = input.dsBotBundleRoot === undefined ? null : readPackageVersion(input.dsBotBundleRoot)
+      if (typeof install === 'string' && install.startsWith('failed:')) {
+        input.onDsBotFailure?.(`bundle ${install.slice('failed:'.length).trim()}`)
+      } else {
+        // 清单里声明这个 bundle（版本取包里那份，不写死）：DSH 按 profile 的 bundles 列表装载。
+        const entryResult = ensureDsBotBundleEntry({
+          profileDir: join(config.root, 'dsh-home', 'profiles', 'web'),
+          enabled: true,
+          packagePresent: install === 'installed' || install === 'already',
+          ...(bundleVersion === null ? {} : { version: bundleVersion })
+        })
+        if (typeof entryResult === 'string' && entryResult.startsWith('failed:')) {
+          input.onDsBotFailure?.(`bundle-entry ${entryResult.slice('failed:'.length).trim()}`)
+        }
+      }
+    }
     const dsBotResult = ensureDsBotPresets({
       dshHome: join(config.root, 'dsh-home'),
       enabled: input.dsBotEnabled === true
     })
     if (typeof dsBotResult === 'string' && dsBotResult.startsWith('failed:')) {
       input.onDsBotFailure?.(dsBotResult)
+    }
+    // 版本判据：包新、profile 旧必须报出来（就地引用下物理上只可能有一份，这条是防退化的守卫）。
+    if (input.dsBotEnabled === true && input.dsBotBundleRoot !== undefined) {
+      const bundled = readPackageVersion(input.dsBotBundleRoot)
+      if (bundled !== null) input.onDsBotVersion?.(bundled)
     }
 
     // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。

@@ -17,6 +17,7 @@ import {
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
+import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
@@ -113,6 +114,11 @@ export function createBypassEmbedComposition(input: {
     },
     // 团队形态默认关：只有显式打开才写 ds-bot 的出厂配置与花名册（见 bypassEmbedDsBot 注释）。
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
+    // 安装包里的落点；开发期没有这个目录，开关打开时只会留一条具名日志。
+    dsBotBundleRoot: dsBotBundlePath(input.resourcesPath),
+    onDsBotVersion: (version) => {
+      console.warn(`[bypass-embed] ds-bot bundle ${version}`)
+    },
     onDsBotFailure: (reason) => {
       console.warn(`[bypass-embed] ds-bot ${reason}`)
     },

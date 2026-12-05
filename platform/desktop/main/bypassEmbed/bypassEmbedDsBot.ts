@@ -263,6 +263,8 @@ export function ensureDsBotBundleEntry(input: {
   profileDir: string
   enabled: boolean
   packagePresent: boolean
+  /** 包里那份的版本；不传就沿用清单里已有的，没有才落默认值。 */
+  version?: string
 }): DsBotPresetResult {
   const manifestPath = join(input.profileDir, 'package.json')
   if (!existsSync(manifestPath)) return 'skipped: no-manifest'
@@ -297,7 +299,7 @@ export function ensureDsBotBundleEntry(input: {
       ...(manifest.dsh as object ?? {}),
       profile: { ...(dsh.profile ?? {}), bundles: has ? bundles : [...bundles, DS_BOT_PACKAGE] }
     },
-    dependencies: { ...dependencies, [DS_BOT_PACKAGE]: dependencies[DS_BOT_PACKAGE] ?? '0.4.3' }
+    dependencies: { ...dependencies, [DS_BOT_PACKAGE]: input.version ?? dependencies[DS_BOT_PACKAGE] ?? '0.4.3' }
   }
   return writeManifest(manifestPath, next)
 }
