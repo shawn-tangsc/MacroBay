@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { DEFAULT_CALENDAR_REMINDER_SETTINGS, type CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
+import { calendarBroadcastNotifTitle, formatCalendarReminderInstant, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   CALENDAR_EVENT_REMINDER_INTERVAL_MS,
   CALENDAR_EVENT_REMINDER_JOB_ID,
@@ -42,6 +42,7 @@ function harness(input: Readonly<{
   const registerHandler = vi.fn()
   const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' }))
   const log = vi.fn()
+  const recordBroadcast = vi.fn()
   const deps: CalendarEventReminderDeps = {
     readSettings: () => ({ state: 'readable' as const, settings: input.settings ?? settings() }),
     readEvents: () => ({ state: 'available' as const, events: input.events ?? [event()] }),
@@ -49,11 +50,12 @@ function harness(input: Readonly<{
     now: () => input.now ?? NOW,
     timeZone: () => input.timeZone ?? 'Asia/Shanghai',
     ...(input.dayType === undefined ? {} : { readDayTypeSources: input.dayType }),
+    recordBroadcast,
     log
   }
   const jobRuntime = { registerHandler, setSchedule, removeSchedule }
   const job = registerCalendarEventReminderJob(jobRuntime as never, deps)
-  return { job, submit, log, setSchedule, removeSchedule, registerHandler }
+  return { job, submit, log, recordBroadcast, setSchedule, removeSchedule, registerHandler }
 }
 
 describe('calendar reminder job', () => {
@@ -225,7 +227,7 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     closures: { state: 'available' as const, closed: null, earlyClose: null }
   })
 
-  it('20 点那拍发一条，标题是明天、正文是合并句，键按天', async () => {
+  it('20 点那拍发一条，标题是丑牛徽记、正文带日期与合并句，键按天', async () => {
     const { job, submit } = harness({
       settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
     })
@@ -234,9 +236,47 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     expect(request.dedupeVars).toMatchObject({
       vars: { eventKey: 'daytype:2026-12-05', scheduledAt: '2026-12-05T00:00:00.000Z', offsetMinutes: 'daytype' }
     })
-    expect(request.rendered!['zh-CN']!.title).toContain('明天')
-    expect(request.rendered!['zh-CN']!.body).toContain('明天：四巫日、期权到期')
+    expect(request.rendered!['zh-CN']!.title).toBe(calendarBroadcastNotifTitle('zh-CN'))
+    expect(request.rendered!['zh-CN']!.body).toContain('明天（12-05）：四巫日、期权到期')
     expect(request.narrowedDisruptionLevels).toEqual(['channel'])
+  })
+
+  it('标题就是丑牛徽记那句（不带日期）：日期类也是同一个「丑牛播报」', async () => {
+    const { job, submit } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    await job.runOnce()
+    const title = submit.mock.calls.at(-1)![0].rendered!['zh-CN']!.title
+    // 唯一来源：`calendarBroadcastNotifTitle`。改回 `明天（12-05）` 这条就红。
+    expect(title).toBe(calendarBroadcastNotifTitle('zh-CN'))
+    expect(title).toBe('🐂 丑牛 · 日历播报')
+    // 日期进正文，标题里不再重复。
+    expect(title).not.toContain('明天')
+    expect(submit.mock.calls.at(-1)![0].rendered!['en-US']!.title).toBe(calendarBroadcastNotifTitle('en-US'))
+  })
+
+  it('日期类发出去了就写一行播报记录（档位 daytype），殿上才看得到这一条', async () => {
+    const { job, recordBroadcast } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    await job.runOnce()
+    expect(recordBroadcast).toHaveBeenCalledTimes(1)
+    expect(recordBroadcast.mock.calls[0]![0]).toMatchObject({
+      trigger: 'auto', slot: 'daytype', scheduledAt: '2026-12-05T00:00:00.000Z',
+      itemCount: 2, summary: '明天（12-05）：四巫日、期权到期'
+    })
+    // 同一天再扫一拍（20 点那一小时内每 5 分钟一次）：行 id 不变，靠主键去重，不刷出第二行。
+    await job.runOnce()
+    expect(recordBroadcast.mock.calls[1]![0].id).toBe(recordBroadcast.mock.calls[0]![0].id)
+  })
+
+  it('没发出去就不许写记录：殿上那一行只代表真发到手机了', async () => {
+    const { job, submit, recordBroadcast } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    submit.mockRejectedValueOnce(new Error('channel-down'))
+    await job.runOnce()
+    expect(recordBroadcast).not.toHaveBeenCalled()
   })
 
   it('不是 20 点那一拍不发（一天只发一次，不按四档重复）', async () => {

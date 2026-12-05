@@ -3,7 +3,7 @@
  *
  * 与「四档播报」是两条完全不同的节奏，所以单独一处判定：
  * - 这三类**不分四档、也不按对象逐条**：一天只出**一条**，同一天几项**并成一句**；
- * - 时点是**前一天 20:00（读者时区）**说「明天：…」；
+ * - 时点是**前一天 20:00（读者时区）**说「明天（12-06）：…」；
  * - 明天没有就是没有（`none`），**源读不到不许写成「明天没有」**——那是两件事
  *   （`unavailable` + 具名原因，不发）。
  *
@@ -85,8 +85,13 @@ export function buildCalendarDayTypeBroadcast(sources: CalendarDayTypeSources): 
   }
 
   if (items.length === 0) return { state: 'none', day: sources.day }
-  const zh = `明天：${items.map((item) => item.label['zh-CN']).join('、')}`
-  const en = `Tomorrow: ${items.map((item) => item.label['en-US']).join(', ')}`
+  /**
+   * 标题只放徽记（用户 2026-12-05），所以**日期写进正文**：`明天（12-06）：期权到期`。
+   * 只写「明天」不带号，读者的手机隔夜再看就分不清是哪一天。
+   */
+  const dayLabel = sources.day.slice(5)
+  const zh = `明天（${dayLabel}）：${items.map((item) => item.label['zh-CN']).join('、')}`
+  const en = `Tomorrow (${dayLabel}): ${items.map((item) => item.label['en-US']).join(', ')}`
   return {
     state: 'send', day: sources.day, items,
     rendered: { 'zh-CN': zh, 'en-US': en },

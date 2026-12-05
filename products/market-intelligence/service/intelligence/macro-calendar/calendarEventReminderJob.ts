@@ -2,7 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
-import { renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
+import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
 } from './calendarReleaseBroadcast'
@@ -151,8 +151,10 @@ export function registerCalendarEventReminderJob(
         vars: { eventKey: `daytype:${built.day}`, scheduledAt: `${built.day}T00:00:00.000Z`, offsetMinutes: 'daytype' }
       },
       rendered: {
-        'zh-CN': { title: `明天（${built.day.slice(5)}）`, body: built.rendered['zh-CN'], reason: '你打开了日历事件的发布前播报。' },
-        'en-US': { title: `Tomorrow (${built.day.slice(5)})`, body: built.rendered['en-US'], reason: 'You turned on the pre-release broadcast for calendar events.' }
+        // 标题只放徽记那句（用户 2026-12-05）：日期类与发布类是同一个「丑牛播报」，
+        // 读者在手机上一眼看出是谁播的；具体哪一天由正文说（`明天（12-06）：…`）。
+        'zh-CN': { title: calendarBroadcastNotifTitle('zh-CN'), body: built.rendered['zh-CN'], reason: '你打开了日历事件的发布前播报。' },
+        'en-US': { title: calendarBroadcastNotifTitle('en-US'), body: built.rendered['en-US'], reason: 'You turned on the pre-release broadcast for calendar events.' }
       },
       actions: [],
       narrowedDisruptionLevels: ['channel'],
@@ -217,6 +219,17 @@ export function registerCalendarEventReminderJob(
       try {
         await deps.submit(dayType)
         submitted.push(dayTypeCandidate!)
+        // 日期类也是丑牛播报：提交成功后同样写一行记录（用户 2026-12-05）——
+        // 不写的话「十二生肖殿」上永远看不到这一条，而它确实发到手机了。
+        deps.recordBroadcast?.({
+          id: `auto:${dayTypeCandidate!.dedupeKey}`,
+          trigger: 'auto',
+          slot: 'daytype',
+          scheduledAt: dayTypeCandidate!.scheduledAt,
+          itemCount: dayTypeCandidate!.items.length,
+          summary: dayType.rendered?.['zh-CN']?.body.split('\n')[0] ?? '',
+          submittedAt: deps.now()
+        })
       } catch {
         // 与逐条播报同一规矩：一条失败不影响别的，下一拍同键会再试。
       }

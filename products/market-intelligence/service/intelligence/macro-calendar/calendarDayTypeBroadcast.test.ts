@@ -4,7 +4,7 @@ import { buildCalendarDayTypeBroadcast, calendarDayTypeDedupeKey, type CalendarD
 
 /**
  * 日期类播报（用户 2026-12-03 23:3x）：市场结构日 + 节假日 + 期权重要到期，
- * **一天一条、并成一句、前一晚 20:00 说「明天：…」**。
+ * **一天一条、并成一句、前一晚 20:00 说「明天（12-06）：…」**（标题只放徽记后，日期落在正文）。
  */
 const day = '2026-12-18'
 const item = (zh: string, en = zh): CalendarDayTypeItem =>
@@ -21,7 +21,7 @@ describe('日期类播报：同一天并成一条', () => {
     expect(result.state).toBe('send')
     if (result.state !== 'send') return
     // 一条，不是三条。
-    expect(result.rendered['zh-CN']).toBe('明天：四巫日、指数季度调整生效、期权到期、半日市（圣诞夜）')
+    expect(result.rendered['zh-CN']).toBe('明天（12-18）：四巫日、指数季度调整生效、期权到期、半日市（圣诞夜）')
     expect(result.rendered['zh-CN'].split('、').length).toBeGreaterThan(1)
     expect(result.dedupeKey).toBe(calendarDayTypeDedupeKey(day))
   })
@@ -65,6 +65,6 @@ describe('日期类播报：读不到 ≠ 没有', () => {
     })
     expect(result.state).toBe('send')
     if (result.state !== 'send') return
-    expect(result.rendered['zh-CN']).toBe('明天：休市（圣诞节）')
+    expect(result.rendered['zh-CN']).toBe('明天（12-25）：休市（圣诞节）')
   })
 })
