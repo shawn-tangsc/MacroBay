@@ -582,3 +582,20 @@ it('always keeps four category arrows with four name cards, however they collide
   expect(names, '四类同一天发布也要四张名字卡').toBe(4)
   expect(arrows).toBe(4)
 })
+
+/**
+ * 真机 2026-12-05：非农 19 小时前发布、周期读不出来 → 环上连箭头都没有。
+ * DOM 层钉住：过去区必须有它的箭头与名字卡（不是只修模型层）。
+ */
+it('renders the past arrow and its name when the period is unknown', async () => {
+  const metrics: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    lastRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', value: '-6K' },
+    actualValue: '-6K'
+  }]
+  const { host } = await render({ model: build({ today: '2026-12-05', now: '2026-12-05T08:09:00.000Z', metrics }) })
+  const category = host.querySelector('.mi-clock__category[data-category="payrolls"]')
+  expect(category, '非农的名字卡必须在').not.toBeNull()
+  expect(category!.querySelector('button.mi-clock__category-name')?.textContent).toBe('非农')
+  expect(host.querySelectorAll('path.mi-clock__arrow:not(.is-structure)')).toHaveLength(1)
+})

@@ -12,7 +12,7 @@
  * - 中央两张面与 ±24 小时窗口 → `clockCenterFace`
  */
 import {
-  POLICY_METRIC_KEY, clockCardCenter, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngle,
+  POLICY_METRIC_KEY, clockCardCenter, clockCardGeometry, clockDayGap, clockFutureAngle, clockPastAngleFor,
   clockPeriodIsUsable, clockRingPoint, normalizeAngle
 } from './clockPlaqueLayout'
 import { marketStructurePriorityOf } from '../../../service/intelligence/macro-calendar/marketStructureWrite'
@@ -357,9 +357,10 @@ function pastAnchor(
   if (nearest === undefined) return undefined
   // 不足 3 天：发布当天算第 1 天，3 天整就切走（边界见用例）。
   if (nearest.daysAgo >= clockCardGeometry.pastHoldDays) return undefined
-  // 保留期 P/3：周期读不出来的时候不上过去区（拿坏周期摊 360° 会把箭头摆到随机角度）。
-  if (!clockPeriodIsUsable(nearest.periodDays)) return undefined
-  if (nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
+  // 保留期 P/3 只在周期可信时生效：周期读不出来**不再把整类丢掉**（真机 2026-12-05：非农
+  // 刚发布 19 小时，因为没有上期事件与下一期排期，整类从环上消失）。
+  if (clockPeriodIsUsable(nearest.periodDays)
+    && nearest.daysAgo >= nearest.periodDays * clockCardGeometry.pastRetentionRatio) return undefined
   const released = past
     .filter((entry) => entry.date === nearest.date)
     .map<ClockRingArrowEntry>((entry) => ({
@@ -373,7 +374,7 @@ function pastAnchor(
   return {
     category,
     zone: 'past',
-    angle: clockPastAngle(nearest.daysAgo, nearest.periodDays),
+    angle: clockPastAngleFor(nearest.daysAgo, nearest.periodDays),
     date: nearest.date,
     daysAgo: nearest.daysAgo,
     entries: [...released, ...future]

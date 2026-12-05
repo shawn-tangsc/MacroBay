@@ -674,3 +674,38 @@ describe('a category released yesterday still sits in the past half', () => {
     expect(arrow.name).toBeDefined()
   })
 })
+
+/**
+ * 真机 2026-12-05：中心写着「新增就业 19 小时前 · 实际 −6K」，环上**连箭头都没有**。
+ *
+ * 真因不是「排不下让位」，而是 `periodDays` 算不出来——读窗口里既没有上期事件（11-06）、
+ * 也没有下一期排期（库里 12-04 之后非农一行都没有），旧代码在 `pastAnchor` 里直接返回
+ * `undefined`，整类被丢。判据：周期读不出来时**仍要在过去区画出箭头与名字卡**。
+ */
+describe('a release keeps its past arrow even when its period cannot be read', () => {
+  /** 只有这一期：没有上期、也没有下一期 → `periodDays` 缺失。 */
+  const onlyThisRelease: readonly ClockScheduleMetric[] = [{
+    metricKey: 'US.NONFARM.SA.CHANGE', nameKey: 'nonfarmPayrolls',
+    lastRelease: { date: '2026-12-04', at: '2026-12-04T13:30:00.000Z', value: '-6K' },
+    actualValue: '-6K'
+  }]
+
+  it('still draws the arrow and the name 19 hours after the release', () => {
+    const model = build({ today: '2026-12-05', now: '2026-12-05T08:09:00.000Z', metrics: onlyThisRelease })
+    const arrow = model.arrows.find((entry) => entry.category === 'payrolls')
+    expect(arrow, '周期读不出来也要上环').toBeDefined()
+    expect(arrow!.zone).toBe('past')
+    expect(arrow!.daysAgo).toBe(1)
+    expect(arrow!.name, '名字卡也必须在').toBeDefined()
+    // 周期读不出来时按 8°/天摊（与未来区同一速率：240°/30 天）：1 天 = 8° 逆时针 → 352°。
+    expect(arrow!.angle).toBeCloseTo(352, 5)
+    // 不再记「没有发布」这类把它当没数据的原因。
+    expect(model.notes).not.toContainEqual({ category: 'payrolls', reason: 'no-release' })
+  })
+
+  it('drops it once the three-day past retention has passed', () => {
+    // 满 3 天（daysAgo = 3）切走：既然没有下一期，这一支就不上环——这是「过期」不是「排不下」。
+    const model = build({ today: '2026-12-07', metrics: onlyThisRelease })
+    expect(model.arrows.find((entry) => entry.category === 'payrolls')).toBeUndefined()
+  })
+})

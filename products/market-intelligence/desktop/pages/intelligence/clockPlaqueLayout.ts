@@ -29,8 +29,13 @@ export const clockCardGeometry = Object.freeze({
   futureArcDegrees: 240,
   futureHorizonDays: 30,
   /**
-   * 过去区先走几天（用户 2026-11-26 定）：每类**先看最近一次已发布的那一期**，距今 3 天内箭头就挂在
-   * 它身上、落在过去区；满 3 天之后才切到下一期、进未来区。
+   * **四类在过去区的保留期：3 天**（用户 2026-11-26 立、2026-12-05 重申）。
+   *
+   * 它是四类箭头的口径，与中心那张面**不是一件事**：中心的 ±24 小时窗口只决定「谁占据视觉中心」，
+   * 过了 24 小时中心回到利率路径，**箭头照样在过去区**，直到满这 3 天才切到下一期、进未来区。
+   *
+   * 每类**先看最近一次已发布的那一期**，距今 3 天内箭头就挂在它身上、落在过去区；满 3 天之后才切到
+   * 下一期、进未来区。
    *
    * 「发布当天」算第 1 天，所以窗口是发布日 + 2 天共 3 天；`daysSince < pastHoldDays` 就挂过去。
    * 这是定值，不是可调参数——调它等于改「这一期还在不在环上」，用例钉住了边界（3 天整切走）。
@@ -100,6 +105,21 @@ export function clockFutureAngle(daysUntil: number): number {
 export function clockPastAngle(daysSince: number, periodDays: number): number {
   if (!(periodDays > 0)) return Number.NaN
   return normalizeAngle(360 - daysSince / periodDays * 360)
+}
+
+/**
+ * 过去区的角度：**周期读不出来时**按与未来区同一速率摊（8°/天，`clockFutureAngle(1)`）。
+ *
+ * 为什么需要这一档：真机 2026-12-05 那次，非农刚发布 19 小时，但读窗口里既没有上期事件、
+ * 也没有下一期排期 → `periodDays` 算不出来。旧代码在这里直接返回 `undefined`，整类被丢：
+ * 环上既没有箭头也没有名字卡，而中心明明写着「新增就业 19 小时前 · 实际 −6K」。
+ *
+ * **方向必须有，但周期不能编**：8°/天是未来区已经在用的速率（「角度就是日期」那条口径），
+ * 不是给这个指标编一个周期。周期一旦读出来，仍走 `clockPastAngle`（按 P 摊满 360°）。
+ */
+export function clockPastAngleFor(daysSince: number, periodDays: number | undefined): number {
+  if (clockPeriodIsUsable(periodDays)) return clockPastAngle(daysSince, periodDays)
+  return normalizeAngle(-daysSince * clockFutureAngle(1))
 }
 
 /**
