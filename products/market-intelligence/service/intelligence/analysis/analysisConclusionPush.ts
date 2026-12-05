@@ -317,17 +317,20 @@ export const analysisConclusionPushBadges = Object.freeze({
   'market-state': { emoji: '🐭', zodiac: Object.freeze({ 'zh-CN': '子鼠', 'en-US': 'Rat' }) },
   'news-sentiment': { emoji: '🐵', zodiac: Object.freeze({ 'zh-CN': '申猴', 'en-US': 'Monkey' }) },
   'macro-calendar': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
-  'etf-flows': { emoji: '🐰', zodiac: Object.freeze({ 'zh-CN': '卯兔', 'en-US': 'Rabbit' }) },
+  // 并入资金面（未羊，用户 2026-12-05）：手机标题与时间轴同一枚头像。
+  'etf-flows': { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
   'open-interest': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },
   capital: { emoji: '🐐', zodiac: Object.freeze({ 'zh-CN': '未羊', 'en-US': 'Goat' }) },
-  'funding-rate': { emoji: '🐍', zodiac: Object.freeze({ 'zh-CN': '巳蛇', 'en-US': 'Snake' }) },
+  // 并入永续持仓（戌狗，用户 2026-12-05）。
+  'funding-rate': { emoji: '🐶', zodiac: Object.freeze({ 'zh-CN': '戌狗', 'en-US': 'Dog' }) },
   'fear-greed': { emoji: '🐯', zodiac: Object.freeze({ 'zh-CN': '寅虎', 'en-US': 'Tiger' }) },
   // 美债利率并入宏观发布（辰龙，用户 2026-12-03）；猪空出来给日报。
   'ust-rates': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
   /** 日报不是分析运行，但它也要在时间轴上有一枚徽记（用户 2026-12-03：猪归日报）。 */
   dailyBriefing: { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
   scheduledOpen: { emoji: '🐴', zodiac: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }) },
-  readerRerun: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
+  // 读者重跑不占生肖（用户 2026-12-05）：头像跟被重跑的那条走，这里显式登记为空。
+  readerRerun: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) },
   // 未知来源**不配生肖**（用户 2026-12-03 22:49：「不存在给未知来源专门分配一个生肖的」）；
   // 丑牛已归日历播报，而播报不进 AI 分析界面、不产生运行 —— 本表不占键，免得留一个挂不上的死键。
   unknown: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) }

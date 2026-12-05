@@ -45,30 +45,30 @@ describe('the 干支 names on the badges', () => {
 
   it('names each badge with the earthly-branch name the user gave, character for character', () => {
     expect(zh).toEqual({
-      'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '卯兔',
-      'open-interest': '戌狗', capital: '未羊', 'funding-rate': '巳蛇', 'fear-greed': '寅虎',
-      // 猪归日报、美债并入辰龙（用户 2026-12-03）；未知来源不配生肖那一条此前已按用户口径保留。
-      // 丑牛归日历播报（用户 2026-12-04：丑牛的播报也要在殿上看到，起居名就从这张表取）。
-      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '午马', readerRerun: '酉鸡', unknown: ''
+      'market-state': '子鼠', 'news-sentiment': '申猴', 'macro-calendar': '辰龙', 'etf-flows': '未羊',
+      'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎',
+      // 羊＝资金面＋ETF、狗＝永续持仓＋资金费率（用户 2026-12-05）；美债并入辰龙、猪归日报、牛归日历播报。
+      // 读者重跑与未知来源都**不配生肖**：键还在，值显式登记为空（缺键与空名是两件事）。
+      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '午马', readerRerun: '', unknown: ''
     })
   })
 
   it('uses the animal alone in English — no transliterated branch name', () => {
     expect(en).toEqual({
-      'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Rabbit',
-      'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Snake', 'fear-greed': 'Tiger',
-      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Horse', readerRerun: 'Rooster', unknown: ''
+      'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat',
+      'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger',
+      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Horse', readerRerun: '', unknown: ''
     })
     // 英文里不许出现拼音化的地支。
     for (const name of Object.values(en)) expect(['Zi', 'Chou', 'Yin', 'Mao', 'Chen', 'Si', 'Wu', 'Wei', 'Shen', 'You', 'Xu', 'Hai']).not.toContain(name)
   })
 
-  it('keeps every declared source with an emoji, except the one the user said has none', () => {
-    // 「未知来源不配生肖」（用户 2026-12-03 22:49）：只有它允许空头像，其余一个都不许空。
+  it('keeps every declared source with an emoji, except the two the user said have none', () => {
+    // 未知来源不配生肖（2026-12-03）；读者重跑也不配（2026-12-05：头像跟被重跑的那条走）。
     for (const key of badgeKeys as readonly string[]) {
       const badge = (analysisPosterModuleBadges as Record<string, { emoji: string } | undefined>)[key]
         ?? (analysisPosterNonModuleBadges as Record<string, { emoji: string } | undefined>)[key]
-      if (key === 'unknown') { expect(badge?.emoji, key).toBe(''); continue }
+      if (key === 'unknown' || key === 'readerRerun') { expect(badge?.emoji, key).toBe(''); continue }
       expect(badge?.emoji, key).toBeTruthy()
     }
   })

@@ -21,7 +21,9 @@ import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
  *    跨平台画风不同（Apple Color Emoji / Segoe UI Emoji），但框与位置不变。
  * 3. **徽记不是唯一标识**：模块名永远在徽记右边。
  *
- * 牛给「来源未知」是有意的：牛在行情里就是「牛市」，放在会出方向的模块上会写成「🐮 + 偏空」。
+ * 两只源可以共用一枚头像（用户 2026-12-05：ETF 并入资金面、费率并入永续持仓、美债并入宏观发布），
+ * 但**颜色 token 各自一枚**——「一档一色」不变，两条线靠颜色与名字分开。
+ * 空出来的卯兔／巳蛇／酉鸡谁也不许用：留着给以后的新模块。
  */
 
 /**
@@ -48,7 +50,7 @@ export type AnalysisPosterBadge = Readonly<{
   colorToken: string
 }>
 
-/** 三种非模块触发：与模块闭集合起来是**十二枚**。 */
+/** 五种非模块触发：其中盘口/日报/日历播报各有头像，读者重跑与来源未知**不配生肖**。 */
 export const analysisPosterNonModuleKeys = Object.freeze(['scheduledOpen', 'readerRerun', 'unknown', 'dailyBriefing', 'calendarBroadcast'] as const)
 export type AnalysisPosterNonModuleKey = (typeof analysisPosterNonModuleKeys)[number]
 
@@ -56,10 +58,12 @@ export const analysisPosterModuleBadges = Object.freeze({
   'market-state': { shape: 'circle', emoji: '🐭', colorToken: '--mi-badge-market-state' },
   'news-sentiment': { shape: 'circle', emoji: '🐵', colorToken: '--mi-badge-news-sentiment' },
   'macro-calendar': { shape: 'circle', emoji: '🐉', colorToken: '--mi-badge-macro-calendar' },
-  'etf-flows': { shape: 'circle', emoji: '🐰', colorToken: '--mi-badge-etf-flows' },
+  // 市场资金流并入资金面（未羊，用户 2026-12-05「兔要合并给羊」）：头像共用，颜色仍自己一枚。
+  'etf-flows': { shape: 'circle', emoji: '🐐', colorToken: '--mi-badge-etf-flows' },
   'open-interest': { shape: 'circle', emoji: '🐶', colorToken: '--mi-badge-open-interest' },
   capital: { shape: 'circle', emoji: '🐐', colorToken: '--mi-badge-capital' },
-  'funding-rate': { shape: 'circle', emoji: '🐍', colorToken: '--mi-badge-funding-rate' },
+  // 资金费率并入永续持仓（戌狗，用户 2026-12-05「资金费率不是已经给狗了吗」）：头像共用，颜色自己一枚。
+  'funding-rate': { shape: 'circle', emoji: '🐶', colorToken: '--mi-badge-funding-rate' },
   'fear-greed': { shape: 'circle', emoji: '🐯', colorToken: '--mi-badge-fear-greed' },
   // 美债利率并入宏观发布：徽记跟 macro-calendar 走（用户 2026-12-03），不再单独一枚。
   // 徽记图形与美债并入宏观发布（辰龙），颜色仍是它自己那一枚：同一枚色被两档共用会破坏「一档一色」。
@@ -69,7 +73,10 @@ export const analysisPosterModuleBadges = Object.freeze({
 export const analysisPosterNonModuleBadges = Object.freeze({
   // 盘口与读者重跑是「人/时钟」叫的，不是模块自己判出来的：方框区分。
   scheduledOpen: { shape: 'square', emoji: '🐴', colorToken: '--mi-badge-session' },
-  readerRerun: { shape: 'square', emoji: '🐔', colorToken: '--mi-badge-manual' },
+  // 读者重跑**不占生肖**（用户 2026-12-05「鸡也不算职位，重跑还是跑的对应生肖的」）：
+  // 头像跟被重跑的那一条走（模块有归属时是那枚模块生肖）；解析不出就不配生肖，只留方框与名字。
+  // 方框表达「人是这么叫起来的」，名字（分类名）表达「读者重跑」——都还在，不需要一枚鸟。
+  readerRerun: { shape: 'square', emoji: '', colorToken: '--mi-badge-manual' },
   // 判不出来源：虚线圈 + 牛（牛不能挨着会出方向的结论）。
   // 未知来源不配生肖（用户 2026-12-03 22:49）：虚线圈表达「判不出来源」，不给头像。
   unknown: { shape: 'dashed', emoji: '', colorToken: '--mi-badge-unknown' },
@@ -175,5 +182,8 @@ export function analysisPosterBadgeNameOf(
 ): string | undefined {
   if (badge === undefined) return undefined
   const prefix = 'pages.intelligence.portal.analysisWorkspace.triggerOrigin'
-  return `${resolve(`${prefix}.zodiac.${badge.key}`)}${resolve(`${prefix}.separator`)}${resolve(`${prefix}.category.${badge.category}`)}`
+  const zodiac = resolve(`${prefix}.zodiac.${badge.key}`)
+  const category = resolve(`${prefix}.category.${badge.category}`)
+  // 不配生肖的档（读者重跑、来源未知）只说分类名：没有头像还留一个「 · 」在句首是排版噪声。
+  return zodiac === '' ? category : `${zodiac}${resolve(`${prefix}.separator`)}${category}`
 }

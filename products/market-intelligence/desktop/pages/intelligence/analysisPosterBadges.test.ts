@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { resolveProductTextKey } from '../../shared/i18n/productTextKey'
+
 import { moduleSignalPolicy } from '../../../contracts/moduleSignal'
 
 import {
-  analysisPosterBadgeFor, analysisPosterModuleBadges, analysisPosterNonModuleBadges, analysisPosterNonModuleKeys,
-  analysisPosterBadgeForRun
+  analysisPosterBadgeFor, analysisPosterBadgeForRun, analysisPosterBadgeNameOf, analysisPosterModuleBadges,
+  analysisPosterNonModuleBadges, analysisPosterNonModuleKeys
 } from './analysisPosterBadges'
 
 /**
@@ -32,12 +34,37 @@ describe('analysis poster badges', () => {
     expect(analysisPosterNonModuleBadges.unknown.shape).toBe('dashed')
   })
 
-  it('gives every source its own animal, except the ones the user said share one or have none', () => {
-    // 2026-12-03：美债利率并入宏观发布（同辰龙）、未知来源不配生肖（空）。其余一档一枚。
-    const all = [...Object.values(analysisPosterModuleBadges), ...Object.values(analysisPosterNonModuleBadges)]
-      .filter(badge => badge.emoji !== '' && badge.emoji !== '🐉')
-    void all
-    expect(new Set(all.map((badge) => badge.emoji)).size).toBe(all.length)
+  it('shares one animal only inside the three pairs the user merged, and leaves three animals unused', () => {
+    // 用户 2026-12-05：龙＝宏观发布＋美债利率、羊＝资金面＋ETF 净流、狗＝永续持仓＋资金费率；
+    // 读者重跑不占生肖；空出来的卯兔／巳蛇／酉鸡**任何键都不许用**（留着给以后的新模块）。
+    const byEmoji = new Map<string, string[]>()
+    const entries: [string, { emoji: string }][] = [
+      ...Object.entries(analysisPosterModuleBadges).map(([key, badge]) => [key, badge] as [string, { emoji: string }]),
+      ...Object.entries(analysisPosterNonModuleBadges).map(([key, badge]) => [key, badge] as [string, { emoji: string }])
+    ]
+    for (const [key, badge] of entries) {
+      if (badge.emoji === '') continue
+      byEmoji.set(badge.emoji, [...(byEmoji.get(badge.emoji) ?? []), key].sort())
+    }
+    expect(byEmoji.get('🐉')).toEqual(['macro-calendar', 'ust-rates'])
+    expect(byEmoji.get('🐐')).toEqual(['capital', 'etf-flows'])
+    expect(byEmoji.get('🐶')).toEqual(['funding-rate', 'open-interest'])
+    for (const [emoji, keys] of byEmoji) {
+      if (['🐉', '🐐', '🐶'].includes(emoji)) continue
+      expect(keys, `${emoji} 撞了`).toHaveLength(1)
+    }
+    for (const free of ['🐰', '🐍', '🐔']) expect([...byEmoji.keys()], free).not.toContain(free)
+  })
+
+  it('drops the separator when a row has no animal, so the name is just the category', () => {
+    // 读者重跑与来源未知没有头像：名字若还留「 · 」在句首，读者会以为头像没加载出来。
+    // 生产用的那个解析器（点分键 → 句子），不在这里另写一套遍历。
+    const resolve = (key: string): string => resolveProductTextKey('zh-CN', key)
+    const noAnimal = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })
+    expect(analysisPosterBadgeNameOf(noAnimal, resolve)).toBe('读者重跑')
+    expect(analysisPosterBadgeNameOf(noAnimal, resolve)).not.toContain('·')
+    // 有头像的档照旧「干支名 · 来源名」。
+    expect(analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'signal.market-state.sharp-move' }), resolve)).toBe('子鼠 · 市场状态')
   })
 
   it('names a color token instead of a color value', () => {
@@ -64,13 +91,27 @@ describe('analysis poster badges', () => {
    * 有值→对应生肖；`null`→按精确键族判盘口/重跑，判不出就牛；缺席→旧行，牛。
    */
   describe('analysisPosterBadgeForRun', () => {
-    it('takes the module from the run, so the two merged pairs stay apart', () => {
-      // 资金面 / 市场资金流：分类都是「资金面」，动物必须不同。
+    it('puts each merged pair on one animal, keeping their own colour so the two lines stay apart', () => {
+      // 用户 2026-12-05：ETF 并入资金面（羊）、费率并入永续持仓（狗）。同头像、不同 token。
       expect(analysisPosterBadgeForRun({ moduleId: 'capital' })?.badge.emoji).toBe('🐐')
-      expect(analysisPosterBadgeForRun({ moduleId: 'etf-flows' })?.badge.emoji).toBe('🐰')
-      // 持仓 / 费率：分类都是「永续持仓」，动物必须不同。
+      expect(analysisPosterBadgeForRun({ moduleId: 'etf-flows' })?.badge.emoji).toBe('🐐')
+      expect(analysisPosterBadgeForRun({ moduleId: 'etf-flows' })?.badge.colorToken)
+        .not.toBe(analysisPosterBadgeForRun({ moduleId: 'capital' })?.badge.colorToken)
       expect(analysisPosterBadgeForRun({ moduleId: 'open-interest' })?.badge.emoji).toBe('🐶')
-      expect(analysisPosterBadgeForRun({ moduleId: 'funding-rate' })?.badge.emoji).toBe('🐍')
+      expect(analysisPosterBadgeForRun({ moduleId: 'funding-rate' })?.badge.emoji).toBe('🐶')
+      expect(analysisPosterBadgeForRun({ moduleId: 'funding-rate' })?.badge.colorToken)
+        .not.toBe(analysisPosterBadgeForRun({ moduleId: 'open-interest' })?.badge.colorToken)
+    })
+
+    it('gives a reader re-run the badge of the run it re-ran, and no animal when nothing says what that was', () => {
+      // 用户 2026-12-05：「重跑还是跑的对应生肖的」。模块归属由运行行带出来，所以头像自然跟着它。
+      expect(analysisPosterBadgeForRun({ moduleId: 'market-state', triggerKey: 'manual.refresh' })?.badge.emoji).toBe('🐭')
+      expect(analysisPosterBadgeForRun({ moduleId: 'news-sentiment', triggerKey: 'manual.initial' })?.badge.emoji).toBe('🐵')
+      // 解析不出被重跑的是哪一条：不配生肖（空头像、方框），也不许拿一只鸡顶上。
+      const unresolved = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })
+      expect(unresolved?.badge.emoji).toBe('')
+      expect(unresolved?.badge.shape).toBe('square')
+      expect(unresolved?.category).toBe('readerRerun')
     })
 
     it('gives every module in the closed set a badge — and never the ox', () => {
@@ -85,9 +126,10 @@ describe('analysis poster badges', () => {
       const scheduled = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'schedule.asia.open' })
       expect(scheduled?.badge.emoji).toBe('🐴')
       expect(scheduled?.badge.shape).toBe('square')
-      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('🐔')
+      // 读者重跑不再占生肖（用户 2026-12-05）：只剩方框与「读者重跑」这个分类名。
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('')
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.initial' })?.badge.shape).toBe('square')
-      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'news.manual' })?.badge.emoji).toBe('🐔')
+      expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'news.manual' })?.badge.emoji).toBe('')
     })
 
     it('gives the one calendar-refresh key its own badge — the exact key, not a prefix', () => {
