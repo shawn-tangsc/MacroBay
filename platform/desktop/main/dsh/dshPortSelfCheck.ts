@@ -18,7 +18,7 @@ import { dshSystemLevelFailureCodes } from './dshInvocationOutcome'
 import type { DshInvocationPort } from './dshInvocationPort'
 
 /** 端口/映射层给出的失败码（与 `dshInvocationOutcome` 的闭集一致）。 */
-type DshFailureCode = 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-unauthorized' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
+type DshFailureCode = 'dsh-bot-id-unresolved' | 'dsh-bot-not-found' | 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-unauthorized' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
 
 /** 从端口四态里挑出可通知的失败码。 */
 function failureCodeOf(outcome: Awaited<ReturnType<DshInvocationPort['invoke']>>['outcome']): DshFailureCode | undefined {
@@ -55,8 +55,16 @@ export type DshPortSelfCheckResult = Readonly<{
 
 export function createDshPortSelfCheck(deps: Readonly<{
   port: DshInvocationPort
-  /** 默认卯兔：日报链要跑的那一个。 */
+  /**
+   * **角色键**（如 `zodiac-rabbit`）或真实 bot id。默认卯兔。
+   *
+   * 注意：ds-bot 里 **bot id 就是会话 id**（`session-...`），角色键直接当 bot id 发请求会 404
+   * （真机 2026-12-05：用 `zodiac-rabbit` 去 POST，服务端认不出）。所以调用方要么传真实 id，
+   * 要么给 `botLookup` 让这里解析；两者都没有就不发请求，落 `dsh-bot-id-unresolved`。
+   */
   botId?: string
+  /** 角色键 → 真实 bot id（roster map 优先，其次按名片名在现有 bot 里找）。 */
+  botLookup?: (roleKey: string) => string | undefined | Promise<string | undefined>
   /** 一句话级别，绝不在这里跑日报。 */
   text?: string
   timeoutMs?: number
@@ -73,8 +81,17 @@ export function createDshPortSelfCheck(deps: Readonly<{
     const startedAt = now()
     let result: DshPortSelfCheckResult
     try {
+      const target = await resolveBotId()
+      if (!target.ok) {
+        // 解析不到就别发请求：拿角色键当 bot id 打过去只会换来 404，看不出真正原因。
+        return {
+          log: { level: 'warn', marker: 'dsh-port-selfcheck', ok: false, waitSeconds, errorCode: 'dsh-bot-id-unresolved', ms: now() - startedAt },
+          escalateSystemNotice: false,
+          failureCode: 'dsh-bot-id-unresolved'
+        }
+      }
       const invoked = await deps.port.invoke({
-        botId: deps.botId ?? 'zodiac-rabbit',
+        botId: target.botId,
         idempotencyKey: `dsh-port-selfcheck:${Math.floor(startedAt / 60_000)}`,
         text: deps.text ?? '在吗？收到回一句「在」。',
         timeoutMs: deps.timeoutMs ?? 90_000,
@@ -113,6 +130,14 @@ export function createDshPortSelfCheck(deps: Readonly<{
     return result
   }
   const botKey = deps.botId ?? 'zodiac-rabbit'
+  const lookup = deps.botLookup
+  const resolveBotId = async (): Promise<{ ok: true; botId: string } | { ok: false }> => {
+    // 没有解析器就**不发请求**：角色键不是 bot id（bot id 就是会话 id），直接打过去只会换来 404，
+    // 那种 404 会把「我们没传对身份」伪装成「服务端找不到」。
+    if (lookup === undefined) return { ok: false }
+    const resolved = await Promise.resolve(lookup(botKey)).catch(() => undefined)
+    return resolved === undefined ? { ok: false } : { ok: true, botId: resolved }
+  }
   return async () => {
     // **模块级 once**：闸挂在实例上没用——onReady 每次触发都会新建一个自检实例（真机两条日志，
     // 相隔 0.6 秒，各起一条 run，后一条把前一条停掉）。按 bot 记住第一次的那一跳，之后复用结果。

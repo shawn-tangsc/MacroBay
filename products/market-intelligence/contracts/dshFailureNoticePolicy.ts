@@ -19,6 +19,10 @@ export type DshFailureCode =
   | 'dsh-unavailable'
   /** 鉴权失败（DSH 回 401/403，或我们拿不到可用凭据）：不是「跑了被停」，重试也不会好。 */
   | 'dsh-unauthorized'
+  /** 找不到那个 bot（404 / bot/not-found）：路由与身份问题，不是服务端故障。 */
+  | 'dsh-bot-not-found'
+  /** 自检自己没解析出 bot id（角色键 ≠ bot id）：不发请求，也不冒充 404。 */
+  | 'dsh-bot-id-unresolved'
   | 'dsh-run-timeout'
   | 'dsh-run-failed'
   | 'dsh-run-stopped'
@@ -40,6 +44,8 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   // 鉴权失败暂时按任务级走：它只会发生在被调用的那条任务上；要不要升级成系统级
   // （凭据是全局的）等 Chief 定，这一笔不擅自改系统级口径。
   'dsh-unauthorized': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-bot-not-found': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-bot-id-unresolved': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-stopped': Object.freeze({ layer: 'task', phone: false }),
@@ -52,6 +58,8 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-model-quota': 'quota',
   'dsh-unavailable': 'unavailable',
   'dsh-unauthorized': 'unauthorized',
+  'dsh-bot-not-found': 'bot-not-found',
+  'dsh-bot-id-unresolved': 'bot-not-found',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-failed': 'run-failed',
   'dsh-run-stopped': 'run-stopped',

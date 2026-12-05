@@ -115,8 +115,8 @@ describe('旁路进程：起之前写入内置智能体', () => {
     const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
     expect(patch).toContain('观潮内置智能体')
     expect(patch).toContain('default: chief')
-    // 预置条数跟着产品那张表走：手写四条 + 十二生肖。
-    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(16)
+    // 预置条数跟着产品那张表走：手写四条 + 十二生肖，外加频道那条受限 preset（频道线加的）。
+    expect((patch.match(/dsh-agent-preset'/g) ?? []).length).toBe(16 + 1)
     // 注入值原样烘进去（不是手抄的固定文本）
     expect(patch).toContain(marker)
   })

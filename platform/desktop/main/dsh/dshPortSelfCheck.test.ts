@@ -13,6 +13,8 @@ const result = (overrides: Partial<DshInvocationResult> = {}): DshInvocationResu
 })
 
 const port = (impl: () => Promise<DshInvocationResult>): DshInvocationPort => ({ invoke: vi.fn(impl) })
+/** 用例默认都带解析器：角色键要翻成真实 bot id（bot id 就是会话 id）。 */
+const resolveToSession = (roleKey: string): string => `session-${roleKey}`
 
 describe('DSH 端口启动自检', () => {
   // 闸在模块级（真机 onReady 触发两次各建一个实例），用例之间要清掉那份进程级记录。
@@ -22,7 +24,7 @@ describe('DSH 端口启动自检', () => {
     // 起点 1000、结束时读 1250：日志里的 ms 是两者之差，不是墙钟。
     const times = [1_000, 1_250]
     let reads = 0
-    const check = createDshPortSelfCheck({ port: port(async () => result()), now: () => times[Math.min(reads++, times.length - 1)]! })
+    const check = createDshPortSelfCheck({ botLookup: resolveToSession, port: port(async () => result()), now: () => times[Math.min(reads++, times.length - 1)]! })
     const { log, escalateSystemNotice } = await check()
     expect(log).toEqual({
       level: 'info', marker: 'dsh-port-selfcheck', ok: true, mode: 'queued',
@@ -37,6 +39,7 @@ describe('DSH 端口启动自检', () => {
     // 每条用不同的 bot：闸在模块级，同一个 bot 只会跑一次。
     const failed = (code: 'dsh-model-quota' | 'dsh-run-timeout' | 'dsh-unavailable') => createDshPortSelfCheck({
       botId: `bot-${code}`,
+      botLookup: resolveToSession,
       port: port(async () => result({
         outcome: code === 'dsh-unavailable'
           ? { state: 'unavailable', code: 'dsh-unavailable', detail: 'not-running' }
@@ -59,7 +62,7 @@ describe('DSH 端口启动自检', () => {
   it('runs only once however many times onReady fires', async () => {
     // 真机：onReady 被触发两次，两个端口各发一条 → 前一条 run 被后一条停掉（两次 dsh-run-stopped，相隔 0.6s）。
     const invoke = vi.fn(async () => result({ outcome: { state: 'completed', runId: 'run-1', text: '在' } }))
-    const check = createDshPortSelfCheck({ port: { invoke } })
+    const check = createDshPortSelfCheck({ botLookup: resolveToSession, port: { invoke } })
     const [first, second] = await Promise.all([check(), check()])
     await check()
     expect(invoke).toHaveBeenCalledTimes(1)
@@ -69,20 +72,37 @@ describe('DSH 端口启动自检', () => {
   it('keeps the once gate at module level: two instances still send one message', async () => {
     // onReady 真机触发两次 → 两次各建一个自检实例；闸若挂在实例上就会发两条（真机两条、相隔 0.6 秒）。
     const invoke = vi.fn(async () => result({ outcome: { state: 'completed', runId: 'run-1', text: '在' } }))
-    const first = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rat' })
-    const second = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rat' })
+    const first = createDshPortSelfCheck({ botLookup: resolveToSession, port: { invoke }, botId: 'zodiac-rat' })
+    const second = createDshPortSelfCheck({ botLookup: resolveToSession, port: { invoke }, botId: 'zodiac-rat' })
     await Promise.all([first(), second()])
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
+  it('resolves a role key to the real bot id instead of posting the role key', async () => {
+    // 真机 2026-12-05：`zodiac-rabbit` 不是 bot id（bot id 就是 session id），直接发请求 → 404。
+    const invoke = vi.fn(async () => result())
+    const check = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rabbit', botLookup: () => 'session-abc' })
+    await check()
+    expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ botId: 'session-abc' }))
+  })
+
+  it('does not send anything when the bot cannot be resolved, and says so by name', async () => {
+    const invoke = vi.fn(async () => result())
+    const check = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rabbit', botLookup: () => undefined })
+    const { log, failureCode } = await check()
+    expect(invoke).not.toHaveBeenCalled()
+    expect(log).toMatchObject({ ok: false, errorCode: 'dsh-bot-id-unresolved' })
+    expect(failureCode).toBe('dsh-bot-id-unresolved')
+  })
+
   it('asks DSH to wait for the turn instead of only proving the queue accepted it', async () => {
     const invoke = vi.fn(async () => result())
-    await createDshPortSelfCheck({ port: { invoke }, waitSeconds: 60 })()
+    await createDshPortSelfCheck({ botLookup: resolveToSession, port: { invoke }, waitSeconds: 60 })()
     expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ waitSeconds: 60 }))
   })
 
   it('never throws: a broken port becomes one warning line, not a startup failure', async () => {
-    const check = createDshPortSelfCheck({ port: port(async () => { throw new Error('boom') }) })
+    const check = createDshPortSelfCheck({ botLookup: resolveToSession, port: port(async () => { throw new Error('boom') }) })
     const { log, escalateSystemNotice } = await check()
     expect(log).toMatchObject({ marker: 'dsh-port-selfcheck', ok: false, level: 'warn' })
     expect(log.errorCode).toBeTruthy()
