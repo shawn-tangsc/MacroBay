@@ -130,6 +130,7 @@ export function createBypassEmbedComposition(input: {
       void ensureDsBotRoster({
         url,
         plans: buildRosterPlans({ sharedWriting }),
+        chiefAvatar: readChiefAvatar(),
         existingNames: readBotNames(dshHome),
         // 出网守卫要求走平台适配器（proxy-aware）；目标是我们自己的回环端口。
         fetchImpl: getPlatformFetch(),
@@ -293,6 +294,17 @@ function listBypassCandidates(): BypassProcessSnapshot[] {
  * 为什么读文件而不是 import：`platform/` 不许 import `@products/`（删掉产品包平台照样要能跑）。
  * 读不到就返回 undefined —— 调用方据此**不写预置**（不写一个少了共用写法的 chief）。
  */
+/** Chief 的头像（仓库里的 `assets/brand/chief-avatar.jpg` → data URL）；没有就不传，跳过这一项。 */
+function readChiefAvatar(): { dataUrl: string } | undefined {
+  try {
+    const file = join(globalThis.process.cwd(), 'assets', 'brand', 'chief-avatar.jpg')
+    const bytes = readFileSync(file)
+    return { dataUrl: `data:image/jpeg;base64,${bytes.toString('base64')}` }
+  } catch {
+    return undefined
+  }
+}
+
 function readSharedWritingBlock(): string | undefined {
   const fromEnv = globalThis.process.env.MACROBAY_ANALYST_SHARED_WRITING
   if (fromEnv !== undefined && fromEnv.trim().length > 0) return fromEnv

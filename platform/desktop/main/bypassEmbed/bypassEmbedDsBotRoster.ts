@@ -25,7 +25,7 @@
  * 3. **失败具名且不含令牌**：路由不通 / 鉴权不过 / 建会话报错 / 建完没有会话目录，四类分开。
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
@@ -96,7 +96,37 @@ export function buildChiefInstructions(input: { sharedWriting: string }): string
   return buildRosterInstructions({ persona: preset.personaPrefix, sharedWriting: input.sharedWriting })
 }
 
-export type RosterFailureKind = 'route-unreachable' | 'auth-rejected' | 'create-failed' | 'session-missing'
+export type RosterFailureKind = 'route-unreachable' | 'auth-rejected' | 'create-failed' | 'session-missing' | 'avatar-too-large'
+
+/**
+ * 名单 → 我们建出来的 bot id 的映射，**存在我们自己的私有位置**（`<root>/dsbot-roster.json`），
+ * 不塞进它的 state.json。
+ *
+ * 为什么必须有它：幂等如果按**显示名**比对，用户一改名（例如把 Chief 改成「小道童一卦」），
+ * 下次启动按名字找不到 → 又建一个，花名册里就出现两个。bot id 才是稳定身份（它就是会话 id）。
+ */
+export type RosterMap = Record<string, string>
+
+export function rosterMapPath(root: string): string {
+  return join(root, 'dsbot-roster.json')
+}
+
+export function readRosterMap(root: string): RosterMap {
+  try {
+    const parsed = JSON.parse(readFileSync(rosterMapPath(root), 'utf8')) as { bots?: RosterMap }
+    return parsed.bots ?? {}
+  } catch {
+    return {}
+  }
+}
+
+export function writeRosterMap(root: string, map: RosterMap): void {
+  mkdirSync(root, { recursive: true })
+  writeFileSync(rosterMapPath(root), JSON.stringify({ version: 1, bots: map }, null, 2), 'utf8')
+}
+
+/** ds-bot 的 avatar `image` 上限（data URL 字符串长度）。 */
+export const AVATAR_DATA_URL_LIMIT = 160_000
 
 export type RosterOutcome = {
   created: Array<{ id: string; botId: string }>
@@ -110,10 +140,21 @@ export type RosterDeps = {
   plans: readonly DsBotRosterPlan[]
   /** 已有角色名（来自 bot 存档）；命中就跳过。 */
   existingNames: readonly string[]
+  /** 名单 → bot id 的映射（按 id 认人，改名不会重复建）。 */
+  rosterMap?: RosterMap
+  /** 写回映射表（新建/认领后调用）。 */
+  onRosterMap?: (map: RosterMap) => void
+  /** Chief 的新显示名；只有当前名仍是旧名时才改（用户自己改过的不动）。 */
+  chiefRename?: { from: string; to: string }
   /** 已有 Bot 的简要（名字 + instructions），用来决定要不要补 Chief 的人设。 */
-  existingBots?: ReadonlyArray<{ id: string; name: string; instructions: string }>
+  existingBots?: ReadonlyArray<{ id: string; name: string; instructions: string; avatarImage?: string }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string
+  /**
+   * Chief 的头像（`data:image/jpeg;base64,…`）。只在**没有**或**等于这一张**时写；
+   * 用户自己换过的不覆盖。超 160,000 字符直接具名失败，不截断。
+   */
+  chiefAvatar?: { dataUrl: string }
   fetchImpl: typeof fetch
   /** 这个 id 在会话库里存在吗（`<DSH_HOME>/sessions/…/<id>/`）。 */
   sessionExists: (botId: string) => boolean
@@ -133,7 +174,19 @@ function firstCookie(response: Response): string | null {
  */
 export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome> {
   const outcome: RosterOutcome = { created: [], skipped: [] }
-  const pending = deps.plans.filter((plan) => !deps.existingNames.includes(plan.name))
+  // **按 bot id 认人，不按显示名**：用户改了名也不该再建一个。
+  const map: RosterMap = { ...(deps.rosterMap ?? {}) }
+  const existing = deps.existingBots ?? []
+  const pending = deps.plans.filter((plan) => {
+    const knownId = map[plan.id]
+    if (knownId !== undefined && existing.some((bot) => bot.id === knownId)) return false
+    const byName = existing.find((bot) => bot.name === plan.name)
+    if (byName !== undefined) {
+      map[plan.id] = byName.id
+      return false
+    }
+    return true
+  })
   for (const plan of deps.plans) {
     if (!pending.includes(plan)) outcome.skipped.push(plan.id)
   }
@@ -141,8 +194,16 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   const chiefNeedsInstructions = deps.chiefInstructions !== undefined
     && chief !== undefined
     && chief.instructions.trim().length === 0
-  if (pending.length === 0 && !chiefNeedsInstructions) {
+  const chiefNeedsAvatar = deps.chiefAvatar !== undefined
+    && chief !== undefined
+    && (chief.avatarImage ?? '') !== deps.chiefAvatar.dataUrl
+  const chiefNeedsRename = deps.chiefRename !== undefined
+    && chief !== undefined
+    && chief.name === deps.chiefRename.from
+  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename) {
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
+    if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
+    if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
     return outcome
   }
 
@@ -216,6 +277,8 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
       return outcome
     }
     outcome.created.push({ id: plan.id, botId })
+    map[plan.id] = botId
+    deps.onRosterMap?.({ ...map })
     deps.log?.('bypass.roster.created', { id: plan.id, botId })
   }
 
@@ -250,6 +313,69 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     outcome.created.push({ id: 'chief:instructions', botId: 'chief' })
     deps.log?.('bypass.roster.chief-instructions', {})
   }
+
+  // 4) Chief 的头像：同样走 update-bot，不直写存档。三条边界写在用例里。
+  if (deps.chiefAvatar !== undefined && chief !== undefined) {
+    const url = deps.chiefAvatar.dataUrl
+    if (url.length > AVATAR_DATA_URL_LIMIT) {
+      outcome.failure = { kind: 'avatar-too-large', detail: `avatar-too-large: ${url.length}` }
+      return outcome
+    }
+    const current = chief.avatarImage ?? ''
+    if (current === url) {
+      outcome.skipped.push('chief: avatar-current')
+    } else if (current !== '') {
+      // 用户自己换过：不覆盖，只记事实。
+      outcome.skipped.push('chief: avatar-present')
+    } else {
+      const response = await post('update-bot', { id: chief.id, avatar: { image: url } })
+      if (response === null) return outcome
+      if (response.status === 401 || response.status === 403) {
+        outcome.failure = { kind: 'auth-rejected', detail: `update-bot(avatar) status ${response.status}` }
+        return outcome
+      }
+      if (response.status !== 200) {
+        outcome.failure = { kind: 'route-unreachable', detail: `update-bot(avatar) status ${response.status}` }
+        return outcome
+      }
+      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+      if (body.ok !== true) {
+        outcome.failure = { kind: 'create-failed', detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(avatar) refused' }
+        return outcome
+      }
+      outcome.created.push({ id: 'chief:avatar', botId: 'chief' })
+      deps.log?.('bypass.roster.chief-avatar', {})
+    }
+  }
+
+  // 6) Chief 改名：走 update-bot，只改 name；只在当前名仍是旧名时才发（用户后来改过的不按回去）。
+  if (deps.chiefRename !== undefined && chief !== undefined) {
+    if (chief.name !== deps.chiefRename.from) {
+      outcome.skipped.push('chief: name-present')
+    } else {
+      const response = await post('update-bot', { id: chief.id, name: deps.chiefRename.to })
+      if (response === null) return outcome
+      if (response.status === 401 || response.status === 403) {
+        outcome.failure = { kind: 'auth-rejected', detail: `update-bot(name) status ${response.status}` }
+        return outcome
+      }
+      if (response.status !== 200) {
+        outcome.failure = { kind: 'route-unreachable', detail: `update-bot(name) status ${response.status}` }
+        return outcome
+      }
+      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+      if (body.ok !== true) {
+        outcome.failure = {
+          kind: 'create-failed',
+          detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(name) refused'
+        }
+        return outcome
+      }
+      outcome.created.push({ id: 'chief:rename', botId: chief.id })
+      deps.log?.('bypass.roster.chief-renamed', { to: deps.chiefRename.to })
+    }
+  }
+
   return outcome
 }
 

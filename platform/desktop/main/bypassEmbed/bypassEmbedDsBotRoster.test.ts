@@ -86,6 +86,7 @@ describe('建角色：成功路径', () => {
       url: URL_WITH_TOKEN,
       plans,
       existingNames: plans.map((plan) => plan.name),
+      existingBots: plans.map((plan, index) => ({ id: `session-${index}`, name: plan.name, instructions: '有' })),
       fetchImpl,
       sessionExists: () => true
     })
@@ -202,5 +203,113 @@ describe('Chief 的人设：走它自己的更新路由，不直写存档', () =
     expect(outcome.created).toEqual([])
     expect(outcome.skipped).toContain('chief: instructions-present')
     expect(fetchImpl).toHaveBeenCalledTimes(0)
+  })
+})
+
+describe('Chief 头像：只在需要时写，超限不静默', () => {
+  const avatar = (payload: string) => ({ dataUrl: `data:image/jpeg;base64,${payload}` })
+
+  const run = async (opts: { avatarImage?: string; dataUrl: string }) => {
+    const bodies: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: ['Chief'],
+      existingBots: [{ id: 'session-chief', name: 'Chief', instructions: '有', avatarImage: opts.avatarImage }],
+      chiefAvatar: { dataUrl: opts.dataUrl },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    return { outcome, bodies }
+  }
+
+  it('avatar 为空 → 发 update-bot 带 data URL', async () => {
+    const { outcome, bodies } = await run({ dataUrl: avatar('AAAA').dataUrl })
+    expect(outcome.failure).toBeUndefined()
+    expect(bodies[0]!.endpoint).toBe('update-bot')
+    const payload = bodies[0]!.payload as { avatar: { image: string } }
+    expect(payload.avatar.image).toBe(avatar('AAAA').dataUrl)
+  })
+
+  it('已经是我们这一张 → 一条请求都不发（幂等）', async () => {
+    const { outcome } = await run({ avatarImage: avatar('AAAA').dataUrl, dataUrl: avatar('AAAA').dataUrl })
+    expect(outcome.skipped).toContain('chief: avatar-current')
+  })
+
+  it('用户自己换过 → 不覆盖，记 avatar-present', async () => {
+    const { outcome } = await run({ avatarImage: 'data:image/png;base64,USER', dataUrl: avatar('AAAA').dataUrl })
+    expect(outcome.skipped).toContain('chief: avatar-present')
+    expect(outcome.created).toEqual([])
+  })
+
+  it('超过 160,000 字符 → avatar-too-large，不截断', async () => {
+    const huge = avatar('A'.repeat(160_001)).dataUrl
+    const { outcome, bodies } = await run({ dataUrl: huge })
+    expect(outcome.failure?.kind).toBe('avatar-too-large')
+    expect(outcome.failure?.detail).toMatch(/^avatar-too-large: \d+$/)
+    expect(bodies).toEqual([])
+  })
+})
+
+describe('改名不会重复建（按 id 认人）', () => {
+  it('映射里记着 id、显示名已变 → 不新建；缺的那条仍然建', async () => {
+    const endpoints: string[] = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const parsed = JSON.parse(String(init?.body)) as { endpoint: string }
+      endpoints.push(parsed.endpoint)
+      return created('session-new')
+    }) as unknown as typeof fetch
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: buildRosterPlans({ sharedWriting: '共用写法段落' }),
+      existingNames: ['小道童一卦'],
+      // 夹具必须有「映射里记着的那两个 bot」：映射命中要同时看 id 在不在现有 bot 里。
+      existingBots: [
+        { id: 'session-chief-renamed', name: '小道童一卦', instructions: '有' },
+        { id: 'session-macro', name: '宏观事件分析师', instructions: '有' },
+        { id: 'session-news', name: '舆情分析师', instructions: '有' }
+      ],
+      rosterMap: { 'macro-event-analyst': 'session-macro', 'news-sentiment-analyst': 'session-news' },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.created.map((entry) => entry.id)).toEqual(['daily-brief-editor'])
+    expect(endpoints).toEqual(['create-bot'])
+  })
+
+  it('Chief 改名：只在名字仍是旧名时改；已是新名 → 不发请求', async () => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const stub = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const renamed = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN, plans: [], existingNames: ['Chief'],
+      existingBots: [{ id: 'session-chief', name: 'Chief', instructions: '有' }],
+      chiefRename: { from: 'Chief', to: '小道童一卦' },
+      fetchImpl: stub, sessionExists: () => true
+    })
+    expect(renamed.created.map((entry) => entry.id)).toContain('chief:rename')
+    expect(bodies[0]!.endpoint).toBe('update-bot')
+    expect(bodies[0]!.payload.name).toBe('小道童一卦')
+
+    bodies.length = 0
+    const already = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN, plans: [], existingNames: ['小道童一卦'],
+      existingBots: [{ id: 'session-chief', name: '小道童一卦', instructions: '有' }],
+      chiefRename: { from: 'Chief', to: '小道童一卦' },
+      fetchImpl: stub, sessionExists: () => true
+    })
+    expect(already.created).toEqual([])
+    expect(bodies).toEqual([])
   })
 })
