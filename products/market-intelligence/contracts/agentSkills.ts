@@ -27,6 +27,30 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/news-sentiment-analysis'
   },
   {
+    id: 'market-state-skill-v1',
+    title: '市场状态（子鼠）',
+    description: '读跨资产五条腿与相对强弱，用四态表达读数状态；不做预测点位，不越界到其它模块。',
+    module: './agents/skills/market-state'
+  },
+  {
+    id: 'daily-review-skill-v1',
+    title: '复盘',
+    description: '收盘后逐条对账今天的判断，错只归三类（证据不足／阈值太松／传导判断错），产出改提示词或改阈值的具体建议。',
+    module: './agents/skills/daily-review'
+  },
+  {
+    id: 'market-trading-skill-v1',
+    title: '看行情做交易',
+    description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位；动作挂在读数上、带失效条件。',
+    module: './agents/skills/market-trading'
+  },
+  {
+    id: 'publish-review-skill-v1',
+    title: '审稿发帖',
+    description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML、判断带条件，再按渠道给成稿。',
+    module: './agents/skills/publish-review'
+  },
+  {
     id: 'intelligence-ops-skill-v1',
     title: '情报运维',
     description: '先读后写、一次一改、凭据不经过模型。',
