@@ -52,15 +52,18 @@ describe('预置声明的形状', () => {
     expect(BYPASS_PRESETS.find((preset) => preset.id === 'chief')?.name).toBe('市场解读')
   })
 
-  it('chief 的 prefix = 护栏 + 市场解读 instructions 原文 + 共用写法（每一条都逐条包含）', () => {
+  it('chief 的 prefix = 护栏 + 主理人职责段 + 共用写法（每一条都逐条包含）', () => {
     const claim = BYPASS_PRESETS.find((preset) => preset.id === 'chief')
     const persona = chiefPersona({
       instructions: claim?.personaPrefix ?? '',
       sharedWritingBlock: SHARED
     })
     expect(persona.startsWith(BYPASS_DATA_GUARD)).toBe(true)
-    const source = readFileSync(join(repoAgents, 'cryptoMarketAnalyst.ts'), 'utf8')
-    expect(source).toContain(claim?.personaPrefix ?? '')
+    // 2026-12-05 口径改成：chief 是团队主 agent（主理人），不再是「市场解读」本人。
+    // 所以不再校验「逐字来自产品那份 instructions」，改为校验职责字样确实在。
+    for (const keyword of ['主 agent', '拆开', 'delegate_work', '汇总成一份', '默认入口', '缺口三态']) {
+      expect(persona).toContain(keyword)
+    }
     // 共用写法：输出里的每一条都必须原样出现在 chief 的 persona 里（注入值真的被烘进去）
     for (const line of SHARED.split('\n').map((entry) => entry.trim()).filter((entry) => entry.length > 0)) {
       expect(persona).toContain(line)
