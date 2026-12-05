@@ -23,7 +23,7 @@ describe('DSH 端口启动自检', () => {
     const { log, escalateSystemNotice } = await check()
     expect(log).toEqual({
       level: 'info', marker: 'dsh-port-selfcheck', ok: true, mode: 'queued',
-      fieldNames: ['output', 'runId', 'status'], textLength: 1, ms: 250
+      fieldNames: ['output', 'runId', 'status'], runId: 'run-1', waitSeconds: 60, textLength: 1, ms: 250
     })
     // 成功不升级系统通知；日志里也没有正文（只有长度）。
     expect(escalateSystemNotice).toBe(false)
@@ -49,6 +49,22 @@ describe('DSH 端口启动自检', () => {
     const timeout = await failed('dsh-run-timeout')()
     expect(timeout.log).toMatchObject({ ok: false, errorCode: 'dsh-run-timeout' })
     expect(timeout.escalateSystemNotice).toBe(false)
+  })
+
+  it('runs only once however many times onReady fires', async () => {
+    // 真机：onReady 被触发两次，两个端口各发一条 → 前一条 run 被后一条停掉（两次 dsh-run-stopped，相隔 0.6s）。
+    const invoke = vi.fn(async () => result({ outcome: { state: 'completed', runId: 'run-1', text: '在' } }))
+    const check = createDshPortSelfCheck({ port: { invoke } })
+    const [first, second] = await Promise.all([check(), check()])
+    await check()
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(second.log).toBe(first.log)
+  })
+
+  it('asks DSH to wait for the turn instead of only proving the queue accepted it', async () => {
+    const invoke = vi.fn(async () => result())
+    await createDshPortSelfCheck({ port: { invoke }, waitSeconds: 60 })()
+    expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ waitSeconds: 60 }))
   })
 
   it('never throws: a broken port becomes one warning line, not a startup failure', async () => {

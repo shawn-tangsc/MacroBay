@@ -62,13 +62,14 @@ export function createDshHttpTransport(input: Readonly<{
     ({ ...(cookie === undefined ? {} : { cookie }), ...extra })
 
   return Object.freeze({
-    async postMessage({ botId, text, idempotencyKey, signal }) {
+    async postMessage({ botId, text, idempotencyKey, waitSeconds, signal }) {
       const paired = await ensureCookie()
       if (paired === undefined) return { status: 0, runId: '', replayed: false, snapshot: { runId: '', status: 'stopped', error: { code: 'dsh-unauthorized' } } }
       const response = await input.fetchImpl(`${origin}/api/bot/${encodeURIComponent(botId)}/messages`, {
         method: 'POST',
         headers: headers({ 'content-type': 'application/json', 'idempotency-key': idempotencyKey }),
-        body: JSON.stringify({ text, wait: 0 }),
+        // `wait` 让服务端跑完再回（200 终态）；自检要的是「一跳能不能完成」，用同步等待而不是异步轮询。
+        body: JSON.stringify({ text, ...(waitSeconds === undefined ? { wait: 0 } : { wait: waitSeconds }) }),
         ...(signal === undefined ? {} : { signal })
       })
       const body = await response.json().catch(() => undefined)

@@ -35,7 +35,13 @@ export type DshPortSelfCheckLog = Readonly<{
   ok: boolean
   mode?: 'terminal' | 'queued'
   fieldNames?: readonly string[]
+  /** 我们映射后的闭集码（读者/策略用）。 */
   errorCode?: string
+  /** DSH 自己说的原话（排查用，**只有码与短说明**，不含 url/token）。 */
+  runId?: string
+  rawErrorCode?: string
+  rawErrorMessage?: string
+  waitSeconds?: number
   textLength?: number
   ms: number
 }>
@@ -54,10 +60,19 @@ export function createDshPortSelfCheck(deps: Readonly<{
   /** 一句话级别，绝不在这里跑日报。 */
   text?: string
   timeoutMs?: number
+  /**
+   * 让服务端跑完再回（秒）。自检要的是「一跳能不能完成」，所以默认同步等待；
+   * 落成异步再轮询只能验到「已经排队」，验不到「能跑完」。
+   */
+  waitSeconds?: number
   now?: () => number
 }>): () => Promise<DshPortSelfCheckResult> {
   const now = deps.now ?? (() => Date.now())
-  return async () => {
+  const waitSeconds = deps.waitSeconds ?? 60
+  // **只跑一次**：onReady 真机上会被触发两次（日志里两条 status:ready），两个端口各自发一条
+  // 会把前一条 run 停掉（真机两次都是 2 秒内 dsh-run-stopped，相隔 0.6 秒）。第二次直接返回第一次的结果。
+  let once: Promise<DshPortSelfCheckResult> | undefined
+  const runOnce = async (): Promise<DshPortSelfCheckResult> => {
     const startedAt = now()
     let result: DshPortSelfCheckResult
     try {
@@ -65,18 +80,25 @@ export function createDshPortSelfCheck(deps: Readonly<{
         botId: deps.botId ?? 'zodiac-rabbit',
         idempotencyKey: `dsh-port-selfcheck:${Math.floor(startedAt / 60_000)}`,
         text: deps.text ?? '在吗？收到回一句「在」。',
-        timeoutMs: deps.timeoutMs ?? 90_000
+        timeoutMs: deps.timeoutMs ?? 90_000,
+        waitSeconds
       })
       const failureCode = failureCodeOf(invoked.outcome)
       const ms = now() - startedAt
       if (invoked.outcome.state === 'completed') {
         result = {
-          log: { level: 'info', marker: 'dsh-port-selfcheck', ok: true, mode: invoked.mode, fieldNames: invoked.fieldNames, textLength: invoked.outcome.text.length, ms },
+          log: { level: 'info', marker: 'dsh-port-selfcheck', ok: true, mode: invoked.mode, fieldNames: invoked.fieldNames, runId: invoked.runId, waitSeconds, textLength: invoked.outcome.text.length, ms },
           escalateSystemNotice: false
         }
       } else {
         result = {
-          log: { level: 'warn', marker: 'dsh-port-selfcheck', ok: false, mode: invoked.mode, fieldNames: invoked.fieldNames, ...(failureCode === undefined ? {} : { errorCode: failureCode }), ms },
+          log: {
+            level: 'warn', marker: 'dsh-port-selfcheck', ok: false, mode: invoked.mode, fieldNames: invoked.fieldNames,
+            runId: invoked.runId, waitSeconds,
+            ...(failureCode === undefined ? {} : { errorCode: failureCode }),
+            ...rawErrorOf(invoked.outcome),
+            ms
+          },
           escalateSystemNotice: failureCode !== undefined && dshSystemLevelFailureCodes.includes(failureCode),
           ...(failureCode === undefined ? {} : { failureCode })
         }
@@ -85,7 +107,7 @@ export function createDshPortSelfCheck(deps: Readonly<{
       // 自检自己炸了也只是一行日志：启动不能被一条诊断拖住。
       result = {
         log: {
-          level: 'warn', marker: 'dsh-port-selfcheck', ok: false,
+          level: 'warn', marker: 'dsh-port-selfcheck', ok: false, waitSeconds,
           errorCode: error instanceof Error ? error.name : 'selfcheck-threw', ms: now() - startedAt
         },
         escalateSystemNotice: false
@@ -93,4 +115,16 @@ export function createDshPortSelfCheck(deps: Readonly<{
     }
     return result
   }
+  return async () => {
+    once ??= runOnce()
+    return once
+  }
+}
+
+/** 失败时把 DSH 自己说的码与说明带出来（`dshOutcomeOf` 已把它们收进 detail，这里拆开成字段）。 */
+function rawErrorOf(outcome: Parameters<typeof failureCodeOf>[0]): Readonly<{ rawErrorCode?: string; rawErrorMessage?: string }> {
+  if (outcome.state !== 'failed' || outcome.detail === undefined) return {}
+  const separator = outcome.detail.indexOf(': ')
+  if (separator < 0) return { rawErrorCode: outcome.detail }
+  return { rawErrorCode: outcome.detail.slice(0, separator), rawErrorMessage: outcome.detail.slice(separator + 2) }
 }

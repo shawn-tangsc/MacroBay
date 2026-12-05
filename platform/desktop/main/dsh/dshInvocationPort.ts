@@ -22,7 +22,7 @@ import { dshOutcomeOf, dshWatchdogPolicy, type DshInvocationOutcome, type DshRun
 /** 传输层只做三件事；HTTP/SSE 的细节在 `dshHttpTransport.ts`，这里不认 URL。 */
 export type DshInvocationTransport = Readonly<{
   /** `POST /api/bot/{botId}/messages`：200 已终态、202 在队列。 */
-  postMessage: (input: Readonly<{ botId: string; text: string; idempotencyKey: string; signal?: AbortSignal }>) =>
+  postMessage: (input: Readonly<{ botId: string; text: string; idempotencyKey: string; waitSeconds?: number; signal?: AbortSignal }>) =>
     Promise<Readonly<{ status: number; runId: string; replayed: boolean; snapshot: DshRunSnapshot }>>
   /** run 视图：终态、output、error、pendingAction、usage 都在这里。 */
   readRun: (runId: string) => Promise<DshRunSnapshot | undefined>
@@ -51,6 +51,8 @@ export type DshInvocationPort = Readonly<{
     timeoutMs: number
     /** 轮询间隔；测试用，默认 2s。 */
     pollMs?: number
+    /** 让 DSH 服务端等这么久再回（200 终态）；不给就是异步排队（202）。 */
+    waitSeconds?: number
     signal?: AbortSignal
   }>) => Promise<DshInvocationResult>
 }>
@@ -85,6 +87,7 @@ export function createDshInvocationPort(deps: Readonly<{
     invoke: (input) => runExclusive(input.botId, async () => {
       const posted = await deps.transport.postMessage({
         botId: input.botId, text: input.text, idempotencyKey: input.idempotencyKey,
+        ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
         ...(input.signal === undefined ? {} : { signal: input.signal })
       })
       const startedAt = now()
