@@ -125,6 +125,12 @@ export function writeRosterMap(root: string, map: RosterMap): void {
   writeFileSync(rosterMapPath(root), JSON.stringify({ version: 1, bots: map }, null, 2), 'utf8')
 }
 
+/**
+ * 我们早期错误写进 Bot 的 agentPreset（ds-bot 不许 Bot 用 preset，设置页会报「这个预设无法启动」）。
+ * 只在值仍等于它时才清掉——用户自己选过的 preset 不能动。
+ */
+export const LEGACY_AGENT_PRESET = 'chief'
+
 /** ds-bot 的 avatar `image` 上限（data URL 字符串长度）。 */
 export const AVATAR_DATA_URL_LIMIT = 160_000
 
@@ -147,7 +153,13 @@ export type RosterDeps = {
   /** Chief 的新显示名；只有当前名仍是旧名时才改（用户自己改过的不动）。 */
   chiefRename?: { from: string; to: string }
   /** 已有 Bot 的简要（名字 + instructions），用来决定要不要补 Chief 的人设。 */
-  existingBots?: ReadonlyArray<{ id: string; name: string; instructions: string; avatarImage?: string }>
+  existingBots?: ReadonlyArray<{
+    id: string
+    name: string
+    instructions: string
+    avatarImage?: string
+    agentPreset?: string
+  }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string
   /**
@@ -197,10 +209,11 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   const chiefNeedsAvatar = deps.chiefAvatar !== undefined
     && chief !== undefined
     && (chief.avatarImage ?? '') !== deps.chiefAvatar.dataUrl
+  const chiefNeedsPresetClean = chief !== undefined && chief.agentPreset === LEGACY_AGENT_PRESET
   const chiefNeedsRename = deps.chiefRename !== undefined
     && chief !== undefined
     && chief.name === deps.chiefRename.from
-  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename) {
+  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean) {
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
     if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
     if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
@@ -376,6 +389,32 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
       outcome.created.push({ id: 'chief:rename', botId: chief.id })
       deps.log?.('bypass.roster.chief-renamed', { to: deps.chiefRename.to })
     }
+  }
+
+
+  // 7) 清掉我们早期错误写入的 agentPreset：ds-bot 不许 Bot 用 preset，留着设置页就报红字。
+  //    只在值仍是我们写的那一个（LEGACY_AGENT_PRESET）时才清；空串表示清除。
+  if (chief !== undefined && chief.agentPreset === LEGACY_AGENT_PRESET) {
+    const response = await post('update-bot', { id: chief.id, agentPreset: '' })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot(preset) status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot(preset) status ${response.status}` }
+      return outcome
+    }
+    const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+    if (body.ok !== true) {
+      outcome.failure = {
+        kind: 'create-failed',
+        detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(preset) refused'
+      }
+      return outcome
+    }
+    outcome.created.push({ id: 'chief:preset-cleared', botId: chief.id })
+    deps.log?.('bypass.roster.preset-cleared', {})
   }
 
   return outcome

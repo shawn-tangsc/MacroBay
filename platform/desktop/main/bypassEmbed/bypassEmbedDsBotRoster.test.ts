@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   ENABLED_ROSTER_IDS,
+  LEGACY_AGENT_PRESET,
   buildChiefInstructions,
   buildRosterInstructions,
   buildRosterPlans,
@@ -320,5 +321,53 @@ describe('改名不会重复建（按 id 认人）', () => {
     })
     expect(already.created).toEqual([])
     expect(bodies).toEqual([])
+  })
+})
+
+describe('清掉早期错误写入的 agentPreset（设置页那条红字）', () => {
+  const run = async (agentPreset?: string) => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN, plans: [], existingNames: ['Chief'],
+      existingBots: [{ id: 'session-chief', name: 'Chief', instructions: '有', agentPreset }],
+      fetchImpl, sessionExists: () => true
+    })
+    return { outcome, bodies }
+  }
+
+  it('值仍是我们写的那个 → 发 update-bot 用空串清掉', async () => {
+    const { outcome, bodies } = await run(LEGACY_AGENT_PRESET)
+    expect(outcome.created.map((entry) => entry.id)).toContain('chief:preset-cleared')
+    expect(bodies[0]!.endpoint).toBe('update-bot')
+    expect(bodies[0]!.payload.agentPreset).toBe('')
+  })
+
+  it('用户自己选过别的 preset → 不碰', async () => {
+    const { outcome, bodies } = await run('some-user-preset')
+    expect(outcome.created).toEqual([])
+    expect(bodies).toEqual([])
+  })
+
+  it('守卫：建角色的 payload 里永远不许出现 agentPreset', async () => {
+    const payloads: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      if (parsed.endpoint === 'create-bot') payloads.push(parsed.payload)
+      return created('session-x')
+    }) as unknown as typeof fetch
+    await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: buildRosterPlans({ sharedWriting: '共用写法段落' }),
+      existingNames: [], existingBots: [],
+      fetchImpl, sessionExists: () => true
+    })
+    expect(payloads.length).toBeGreaterThan(0)
+    for (const payload of payloads) expect('agentPreset' in payload).toBe(false)
   })
 })
