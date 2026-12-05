@@ -21,8 +21,9 @@ import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { installChannelAnswerSource } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
-import { ensureDsBotRoster, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
-import { buildRosterRunInput } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { ensureDsBotRoster, readRosterMap, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { buildRosterRunInput, readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
+import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
@@ -174,6 +175,9 @@ export function createBypassEmbedComposition(input: {
       void createDshPortSelfCheck({
         port: createDshInvocationPort({ transport: createDshHttpTransport({ url, fetchImpl: getPlatformFetch() }) }),
         botId: 'zodiac-rabbit',
+        // 角色键不是 bot id（ds-bot 里 bot id 就是会话 id）：没有解析器就**不发请求**，
+        // 免得把「我们没传对身份」的 404 伪装成「服务端找不到」。
+        botLookup: (roleKey) => resolveDshBotId({ root: config.root, dshHome, roleKey }),
         timeoutMs: 90_000
       })().then(({ log, escalateSystemNotice }) => {
         getPlatformLog().log(log.level, log.marker, { ...log, ...(escalateSystemNotice ? { escalateSystemNotice: true } : {}) })
@@ -350,4 +354,20 @@ function readSharedWritingBlock(): string | undefined {
 /** Chief 头像（仓库素材）；读不到就不传，避免把空图写进去。 */
 function chiefAvatarOf(): { dataUrl: string } | undefined {
   return readChiefAvatar()
+}
+
+/**
+ * 角色键 → 真实 bot id（`session-…`）。**每次现读**，不用启动时那份快照：
+ * 自检与建角色是并发跑起来的，映射表的补齐（`bypass.roster.map-healed`）可能还没写回。
+ *
+ * 两级：先查 roster map（按 id 认人，改名不影响）；查不到再按 preset 的名片名在现有 bot 里找
+ * ——覆盖「映射还没写回 / 用户手改过名字」的早期状态。都找不到就返回 `undefined`，
+ * 自检会落 `dsh-bot-id-unresolved`，而不是拿角色键去打一个必然 404 的请求。
+ */
+function resolveDshBotId(input: { root: string; dshHome: string; roleKey: string }): string | undefined {
+  const mapped = readRosterMap(input.root)[input.roleKey]
+  if (mapped !== undefined && mapped.length > 0) return mapped
+  const name = BYPASS_PRESETS.find((preset) => preset.id === input.roleKey)?.name
+  if (name === undefined) return undefined
+  return readBotsForRoster(input.dshHome).find((bot) => bot.name === name)?.id
 }
