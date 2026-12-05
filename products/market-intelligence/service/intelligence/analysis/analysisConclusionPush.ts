@@ -328,7 +328,8 @@ export const analysisConclusionPushBadges = Object.freeze({
   'ust-rates': { emoji: '🐉', zodiac: Object.freeze({ 'zh-CN': '辰龙', 'en-US': 'Dragon' }) },
   /** 日报不是分析运行，但它也要在时间轴上有一枚徽记（用户 2026-12-03：猪归日报）。 */
   dailyBriefing: { emoji: '🐷', zodiac: Object.freeze({ 'zh-CN': '亥猪', 'en-US': 'Pig' }) },
-  scheduledOpen: { emoji: '🐴', zodiac: Object.freeze({ 'zh-CN': '午马', 'en-US': 'Horse' }) },
+  // 定时盘口改配酉鸡（用户 2026-12-05：鸡报晓＝报时）；午马空出。
+  scheduledOpen: { emoji: '🐔', zodiac: Object.freeze({ 'zh-CN': '酉鸡', 'en-US': 'Rooster' }) },
   // 读者重跑不占生肖（用户 2026-12-05）：头像跟被重跑的那条走，这里显式登记为空。
   readerRerun: { emoji: '', zodiac: Object.freeze({ 'zh-CN': '', 'en-US': '' }) },
   // 未知来源**不配生肖**（用户 2026-12-03 22:49：「不存在给未知来源专门分配一个生肖的」）；

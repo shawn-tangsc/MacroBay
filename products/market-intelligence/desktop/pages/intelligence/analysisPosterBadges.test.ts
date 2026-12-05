@@ -30,13 +30,17 @@ describe('analysis poster badges', () => {
     for (const badge of Object.values(analysisPosterModuleBadges)) expect(badge.shape).toBe('circle')
     expect(analysisPosterNonModuleBadges.scheduledOpen.shape).toBe('square')
     expect(analysisPosterNonModuleBadges.readerRerun.shape).toBe('square')
+    // **方框与生肖互不绑定**（用户 2026-12-05）：盘口是方框但头像是一枚鸡；读者重跑方框、无头像。
+    expect(analysisPosterNonModuleBadges.scheduledOpen.emoji).toBe('🐔')
+    expect(analysisPosterNonModuleBadges.readerRerun.emoji).toBe('')
     // 虚线本身就表达「判不出来」，不是「没有」。
     expect(analysisPosterNonModuleBadges.unknown.shape).toBe('dashed')
   })
 
   it('shares one animal only inside the three pairs the user merged, and leaves three animals unused', () => {
     // 用户 2026-12-05：龙＝宏观发布＋美债利率、羊＝资金面＋ETF 净流、狗＝永续持仓＋资金费率；
-    // 读者重跑不占生肖；空出来的卯兔／巳蛇／酉鸡**任何键都不许用**（留着给以后的新模块）。
+    // 定时盘口改配酉鸡（鸡报晓＝报时），读者重跑不占生肖；
+    // 空出来的卯兔／巳蛇／午马**任何键都不许用**（留着给以后的新模块）。
     const byEmoji = new Map<string, string[]>()
     const entries: [string, { emoji: string }][] = [
       ...Object.entries(analysisPosterModuleBadges).map(([key, badge]) => [key, badge] as [string, { emoji: string }]),
@@ -53,7 +57,7 @@ describe('analysis poster badges', () => {
       if (['🐉', '🐐', '🐶'].includes(emoji)) continue
       expect(keys, `${emoji} 撞了`).toHaveLength(1)
     }
-    for (const free of ['🐰', '🐍', '🐔']) expect([...byEmoji.keys()], free).not.toContain(free)
+    for (const free of ['🐰', '🐍', '🐴']) expect([...byEmoji.keys()], free).not.toContain(free)
   })
 
   it('drops the separator when a row has no animal, so the name is just the category', () => {
@@ -78,7 +82,7 @@ describe('analysis poster badges', () => {
 
   it('falls back to the unknown badge instead of guessing a module', () => {
     expect(analysisPosterBadgeFor({ moduleId: 'market-state' }).emoji).toBe('🐭')
-    expect(analysisPosterBadgeFor({ category: 'scheduledOpen' }).emoji).toBe('🐴')
+    expect(analysisPosterBadgeFor({ category: 'scheduledOpen' }).emoji).toBe('🐔')
     expect(analysisPosterBadgeFor({ moduleId: 'not-a-module' }).emoji).toBe('')
     expect(analysisPosterBadgeFor({}).emoji).toBe('')
   })
@@ -124,7 +128,8 @@ describe('analysis poster badges', () => {
 
     it('reads the two non-module families from the exact key when the run has no module', () => {
       const scheduled = analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'schedule.asia.open' })
-      expect(scheduled?.badge.emoji).toBe('🐴')
+      // 定时盘口＝鸡（报晓＝报时，用户 2026-12-05）；方框仍表达「时钟/人叫的」。
+      expect(scheduled?.badge.emoji).toBe('🐔')
       expect(scheduled?.badge.shape).toBe('square')
       // 读者重跑不再占生肖（用户 2026-12-05）：只剩方框与「读者重跑」这个分类名。
       expect(analysisPosterBadgeForRun({ moduleId: null, triggerKey: 'manual.refresh' })?.badge.emoji).toBe('')

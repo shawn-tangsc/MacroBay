@@ -132,7 +132,7 @@ describe('the analysis conclusion submit', () => {
     const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
     const cases: readonly (readonly [Record<string, unknown>, string, string])[] = [
       // 定时盘口：键就是来源，不需要模块。
-      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '🐴 午马 · 定时盘口', '🐴 Horse · Session open'],
+      [{ triggerKey: 'schedule.asia.open', bucket: 'session-slot-asia:mi-eg-1' }, '🐔 酉鸡 · 定时盘口', '🐔 Rooster · Session open'],
       // 模块信号：分类只看运行行的 moduleId。
       [{ triggerKey: 'signal.market-state.sharp-move', moduleId: 'market-state', bucket: 'market-state-sharp-move:mi-eg-1' }, '🐭 子鼠 · 市场状态', '🐭 Rat · Market state'],
       // 历史行没有 moduleId：认不出就写「来源未知」，不按键反推。

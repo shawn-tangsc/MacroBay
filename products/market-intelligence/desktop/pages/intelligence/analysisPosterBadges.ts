@@ -72,7 +72,9 @@ export const analysisPosterModuleBadges = Object.freeze({
 
 export const analysisPosterNonModuleBadges = Object.freeze({
   // 盘口与读者重跑是「人/时钟」叫的，不是模块自己判出来的：方框区分。
-  scheduledOpen: { shape: 'square', emoji: '🐴', colorToken: '--mi-badge-session' },
+  // 鸡报晓＝报时（用户 2026-12-05）：正对「三个开盘准点出分析」。马空出来留给速度类模块；
+  // 方框不变——**方框表达「时钟/人叫的」，头像表达「哪一档」**，两者互不绑定。
+  scheduledOpen: { shape: 'square', emoji: '🐔', colorToken: '--mi-badge-session' },
   // 读者重跑**不占生肖**（用户 2026-12-05「鸡也不算职位，重跑还是跑的对应生肖的」）：
   // 头像跟被重跑的那一条走（模块有归属时是那枚模块生肖）；解析不出就不配生肖，只留方框与名字。
   // 方框表达「人是这么叫起来的」，名字（分类名）表达「读者重跑」——都还在，不需要一枚鸟。

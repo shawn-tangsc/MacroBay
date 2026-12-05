@@ -49,7 +49,7 @@ describe('the 干支 names on the badges', () => {
       'open-interest': '戌狗', capital: '未羊', 'funding-rate': '戌狗', 'fear-greed': '寅虎',
       // 羊＝资金面＋ETF、狗＝永续持仓＋资金费率（用户 2026-12-05）；美债并入辰龙、猪归日报、牛归日历播报。
       // 读者重跑与未知来源都**不配生肖**：键还在，值显式登记为空（缺键与空名是两件事）。
-      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '午马', readerRerun: '', unknown: ''
+      'ust-rates': '辰龙', dailyBriefing: '亥猪', calendarBroadcast: '丑牛', scheduledOpen: '酉鸡', readerRerun: '', unknown: ''
     })
   })
 
@@ -57,7 +57,7 @@ describe('the 干支 names on the badges', () => {
     expect(en).toEqual({
       'market-state': 'Rat', 'news-sentiment': 'Monkey', 'macro-calendar': 'Dragon', 'etf-flows': 'Goat',
       'open-interest': 'Dog', capital: 'Goat', 'funding-rate': 'Dog', 'fear-greed': 'Tiger',
-      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Horse', readerRerun: '', unknown: ''
+      'ust-rates': 'Dragon', dailyBriefing: 'Pig', calendarBroadcast: 'Ox', scheduledOpen: 'Rooster', readerRerun: '', unknown: ''
     })
     // 英文里不许出现拼音化的地支。
     for (const name of Object.values(en)) expect(['Zi', 'Chou', 'Yin', 'Mao', 'Chen', 'Si', 'Wu', 'Wei', 'Shen', 'You', 'Xu', 'Hai']).not.toContain(name)
