@@ -149,11 +149,13 @@ describe('覆盖注入的接线', () => {
     expect(css).toContain('[class*="signedOutMenu"]')
     expect(css).toContain('.bt-side-top .bt-brand')
     expect(css).toContain('.bt-account-menu')
+    expect(css).toContain('button.bt-danger[role="menuitem"]')
     // 两份探针各管一套壳，缺一份就等于那套壳「命不中也不出声」。
-    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(2)
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(3)
     const probes = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
     expect(probes.some((probe) => probe.includes('menu-structure-unexpected'))).toBe(true)
     expect(probes.some((probe) => probe.includes('team-shell-'))).toBe(true)
+    expect(probes.some((probe) => probe.includes('builtin-delete'))).toBe(true)
   })
 
   it('只转发带我们前缀的页面日志，它自己的 warning 不进观潮日志', async () => {
