@@ -593,3 +593,65 @@ describe('旁路进程：起之前预置「首启说明已看过」', () => {
     expect(patch).toContain('welcomeNoticeVersion')
   })
 })
+
+describe('旁路进程：团队形态（ds-bot）默认关闭', () => {
+  const readPatch = (root: string): string => join(root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml')
+
+  it('不打开开关 → 覆盖层里不出现 ds-bot 的出厂策略行（与今天逐字相同）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5080/?token=t\n'))
+    await pending
+    const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    expect(patch).not.toContain('观潮出厂策略')
+    expect(patch).not.toContain('updateCheck')
+    expect(existsSync(join(config.root, 'dsh-home', 'bot', 'state.json'))).toBe(false)
+  })
+
+  it('打开开关 → 起进程前写好出厂策略与花名册', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const { process, config } = makeWithDsBot({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      dsBotEnabled: true
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5081/?token=t\n'))
+    await pending
+    const patch = readFileSync(join(config.root, 'dsh-home', 'profiles', 'web', 'cordis.patch.yml'), 'utf8')
+    expect(patch).toContain('updateCheck: false')
+    expect(patch).toContain('codeMode:')
+    const state = JSON.parse(readFileSync(join(config.root, 'dsh-home', 'bot', 'state.json'), 'utf8')) as { bots: Record<string, unknown> }
+    expect(Object.keys(state.bots)).toHaveLength(4)
+  })
+})
+
+function makeWithDsBot(input: {
+  root: string
+  spawn: BypassEmbedProcessDeps['spawn']
+  dsBotEnabled: boolean
+  onDsBotFailure?: (reason: string) => void
+}) {
+  const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
+  return {
+    config,
+    process: createBypassEmbedProcess({
+      config,
+      killGraceMs: 5,
+      dsBotEnabled: input.dsBotEnabled,
+      ...(input.onDsBotFailure === undefined ? {} : { onDsBotFailure: input.onDsBotFailure }),
+      deps: {
+        spawn: input.spawn,
+        readProcess: () => ({ command: 'x', startedAt: 'y' }),
+        kill: () => {},
+        now: () => 0
+      }
+    })
+  }
+}

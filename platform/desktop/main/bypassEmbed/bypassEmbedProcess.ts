@@ -6,6 +6,7 @@ import { applyProxyEnvironment, type BypassProxyDecision } from './bypassEmbedPr
 import { ensureAgentPresets } from './bypassEmbedPresets'
 import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
+import { ensureDsBotPresets } from './bypassEmbedDsBot'
 import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
@@ -96,6 +97,13 @@ export function createBypassEmbedProcess(input: {
   onMcpLog?: (line: string) => void
   /** 首启说明预置失败时的唯一出口：留具名日志，页面不为它起不来（最坏 = 首启弹一次说明）。 */
   onStartupNoticeFailure?: (reason: string) => void
+  /**
+   * 团队形态（ds-bot）出厂预置开关。**默认关**：不开就与今天逐字相同。
+   * 打开后由 `ensureDsBotPresets` 写出厂策略行与花名册（见 bypassEmbedDsBot 的注释）。
+   */
+  dsBotEnabled?: boolean
+  /** 团队形态预置失败时的唯一出口（具名日志；页面不为它起不来）。 */
+  onDsBotFailure?: (reason: string) => void
 }): BypassEmbedProcess {
   const { config, deps } = input
   const killGraceMs = input.killGraceMs ?? 2_000
@@ -271,6 +279,15 @@ export function createBypassEmbedProcess(input: {
     const noticeResult = ensureStartupNoticeAcknowledged({ dshHome: join(config.root, 'dsh-home') })
     if (typeof noticeResult === 'string' && noticeResult.startsWith('failed:')) {
       input.onStartupNoticeFailure?.(noticeResult)
+    }
+
+    // 团队形态（ds-bot）：默认关；关着时这一步什么都不写，dump-config 与今天逐字相同。
+    const dsBotResult = ensureDsBotPresets({
+      dshHome: join(config.root, 'dsh-home'),
+      enabled: input.dsBotEnabled === true
+    })
+    if (typeof dsBotResult === 'string' && dsBotResult.startsWith('failed:')) {
+      input.onDsBotFailure?.(dsBotResult)
     }
 
     // MCP：先起服务、再把端点写进它的配置，最后才 spawn——顺序不能反，否则它读配置时端口还没定。
