@@ -39,6 +39,14 @@ describe('DSH 调用结果映射', () => {
       .toMatchObject({ state: 'failed', code: 'dsh-run-failed', detail: 'provider/boom', retryable: true })
   })
 
+  it('names a missing bot as its own failure instead of a generic run failure', () => {
+    // 404 / bot/not-found 是路由与身份问题（真机：拿角色键当 bot id 就会这样），不是服务端坏了。
+    for (const code of ['http-404', 'bot/not-found']) {
+      expect(dshOutcomeOf(run({ status: 'failed', error: { code } })), code)
+        .toMatchObject({ state: 'failed', code: 'dsh-bot-not-found', retryable: false })
+    }
+  })
+
   it('treats a host restart as the channel being gone, not as "this run was stopped"', () => {
     // runs.js:282 —— 宿主重启把在跑的 run 记成 stopped + api/host-restarted。
     expect(dshOutcomeOf(run({ status: 'stopped', error: { code: 'api/host-restarted', message: 'Host restarted' } })))

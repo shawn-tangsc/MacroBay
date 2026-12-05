@@ -86,6 +86,15 @@ describe('DSH 端口启动自检', () => {
     expect(invoke).toHaveBeenCalledWith(expect.objectContaining({ botId: 'session-abc' }))
   })
 
+  it('does not post a role key as a bot id when no resolver is given at all', async () => {
+    // 没有解析器时也不许拿角色键发请求：那会换来 404，把「我们没传对身份」伪装成「服务端没有」。
+    const invoke = vi.fn(async () => result())
+    const check = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rabbit' })
+    const { log } = await check()
+    expect(invoke).not.toHaveBeenCalled()
+    expect(log).toMatchObject({ ok: false, errorCode: 'dsh-bot-id-unresolved' })
+  })
+
   it('does not send anything when the bot cannot be resolved, and says so by name', async () => {
     const invoke = vi.fn(async () => result())
     const check = createDshPortSelfCheck({ port: { invoke }, botId: 'zodiac-rabbit', botLookup: () => undefined })
