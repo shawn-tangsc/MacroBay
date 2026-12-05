@@ -136,7 +136,7 @@ export type MarketAnalysisBroadcastEntry = Readonly<{
 }>
 
 /** 播报档位（与播报侧同一套闭集：四档节奏 + 手动那一条）。 */
-export const marketAnalysisBroadcastTiers = Object.freeze(['24h', '2h', '1h', '10min', 'manual'] as const)
+export const marketAnalysisBroadcastTiers = Object.freeze(['24h', '2h', '1h', '10min', 'manual', 'daytype', 'other'] as const)
 export type MarketAnalysisBroadcastTier = (typeof marketAnalysisBroadcastTiers)[number]
 
 export type MarketAnalysisTimelinePage = Readonly<{

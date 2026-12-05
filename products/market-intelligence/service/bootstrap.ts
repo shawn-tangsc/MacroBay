@@ -42,6 +42,7 @@ import { wireCrossAsset } from './wiring/crossAsset'
 import { registerTranslationRecordsCache } from './wiring/translation'
 import { analysisManualEntryWiring, registerMarketAnalysisIpc } from './intelligence/ipc/marketAnalysisIpc'
 import { readBriefingTimeline } from './intelligence/daily-briefing/dailyBriefingTimelineProjection'
+import { createCalendarBroadcastReader } from './intelligence/analysis/analysisTimelineBroadcast'
 import { registerDailyBriefingIpc } from './intelligence/ipc/registerDailyBriefingIpc'
 import type { ProductAgentPlatformDeps } from '@platform/desktop/main/productAgentPlatformWiring'
 import type { AnalysisSessionDependencies } from './intelligence/analysis/analysisFollowUpSession'
@@ -327,9 +328,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const zeroXRouterSchedule = wireZeroXRouterCalendarSchedule({ jobRuntime: deps.jobRuntime, database: macroCalendarBackend.storage.database, analysisDatabase: intelligenceModule.marketAnalysisRuntime.database, refreshAutomatic: (feeds) => marketCalendar.refreshAutomatic(feeds), readReadiness: intelligenceModule.calendarManualDependencies.readReadiness, readEnabledFeeds: createEnabledZeroXRouterFeeds({ listProfiles: () => intelligenceModule.sourceProfileStore.listProfiles() }), ...(deps.log === undefined ? {} : { log: deps.log }), writeLayer: macroCalendarBackend.writeLayer })
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
-  // Freshness rides on the same binding: the age is computed once, in the calendar runtime.
-  // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone } = wireCalendarReadings({
+  // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -488,7 +488,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   }, {
     ...deps,
     timeZone: () => currentReaderTimeZone(),
-    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range),
+    requestInitialAnalysis: intelligenceModule.marketAnalysisRuntime.requestInitialAnalysis, readBriefings: (range: Readonly<{ from: string; to: string }>) => readBriefingTimeline(intelligenceModule.dailyBriefingTimelinePorts as never, range), readCalendarBroadcasts: createCalendarBroadcastReader(calendarBroadcasts.list),
     ...analysisManualEntryWiring(intelligenceModule.marketAnalysisRuntime),
     getAnalysisSettings: intelligenceModule.marketAnalysisRuntime.getSettings,
     updateAnalysisSettings: intelligenceModule.marketAnalysisRuntime.updateSettings

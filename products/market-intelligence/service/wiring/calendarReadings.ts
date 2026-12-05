@@ -28,7 +28,7 @@ import { createMacroCalendarInterpretationService, type MacroCalendarInterpretat
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
 import { registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
-import { createCalendarBroadcastLog } from '../intelligence/macro-calendar/calendarBroadcastLog'
+import { createCalendarBroadcastLog, type CalendarBroadcastLogRow } from '../intelligence/macro-calendar/calendarBroadcastLog'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
 import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
   from '../intelligence/macro-calendar/calendarStandardWriteLayer'
@@ -143,6 +143,8 @@ export function wireCalendarReadings(input: Readonly<{
   monthLevelProviders: CalendarMonthLevelProviders
   /** 手动触发丑牛播报（用户 2026-12-04）：与自动播报同一份 readEvents。 */
   pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
+  /** 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。 */
+  calendarBroadcasts: Readonly<{ list: () => readonly CalendarBroadcastLogRow[] }>
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -348,7 +350,10 @@ export function wireCalendarReadings(input: Readonly<{
   }))
 
   return Object.freeze({
-    standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone
+    standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
+    // 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。
+    // 读失败由调用方按错误态处理（`list()` 会抛），不在这里吞成空数组。
+    calendarBroadcasts: Object.freeze({ list: () => broadcastLog.list() })
   })
 }
 
