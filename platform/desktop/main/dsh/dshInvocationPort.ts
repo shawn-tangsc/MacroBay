@@ -1,0 +1,118 @@
+/**
+ * Owner: platform/desktop/main/dsh。
+ *
+ * 「让 DSH 干一件事并等它干完」的端口（架构师 2026-12-05 契约 `docs-private/0bf15be`）。
+ *
+ * 一次调用拿到四态闭集（`completed | failed | timeout | waiting-human`），调用方不需要自己轮询、
+ * 也不需要知道 DSH 的字段。地址与 token 只在这一层用（来自 `bypassEmbedProcess.state()`），
+ * **不写日志、不写库、不交给渲染层**；本文件里任何日志都不带 url/token。
+ *
+ * 今晚实现的是**轮询 run 视图**这条降级路径（契约允许：SSE 断线后就是降级查 run 视图）。
+ * run SSE 与 `last-event-id` 重连留作下一笔，接口不变。
+ *
+ * 四条由端口自己保证、不靠调用方自觉：
+ * 1. **同一 session 串行**：同一 bot 的第二笔调用排队（并发会让上下文交错、结果互相污染）；
+ * 2. **幂等透出**：`Idempotency-Key` 由调用方给，DSH 侧重放时端口把 `replayed` 透出来；
+ * 3. **watchdog**：`running` 且 `idleProbeMs` 内没有新事件/usage 增长 → 先查一次 run 视图，
+ *    确无进展才判 `dsh-run-timeout`（总超时只兜底）；
+ * 4. **失败映射只一处**：`dshOutcomeOf`（`dshInvocationOutcome.ts`）。
+ */
+import { dshOutcomeOf, dshWatchdogPolicy, type DshInvocationOutcome, type DshRunSnapshot } from './dshInvocationOutcome'
+
+/** 传输层只做三件事；HTTP/SSE 的细节在 `dshHttpTransport.ts`，这里不认 URL。 */
+export type DshInvocationTransport = Readonly<{
+  /** `POST /api/bot/{botId}/messages`：200 已终态、202 在队列。 */
+  postMessage: (input: Readonly<{ botId: string; text: string; idempotencyKey: string; signal?: AbortSignal }>) =>
+    Promise<Readonly<{ status: number; runId: string; replayed: boolean; snapshot: DshRunSnapshot }>>
+  /** run 视图：终态、output、error、pendingAction、usage 都在这里。 */
+  readRun: (runId: string) => Promise<DshRunSnapshot | undefined>
+  /** 本次 run 的事件（用于 watchdog 的「有没有进展」与 usage 增长）。拿不到就返回 undefined。 */
+  readProgress?: (runId: string) => Promise<Readonly<{ events: number; usage: number | null }> | undefined>
+}>
+
+export type DshInvocationResult = Readonly<{
+  outcome: DshInvocationOutcome
+  runId: string
+  /** DSH 侧认出了同一个 Idempotency-Key，返回的是原来那一跑（不许重复计费/落库）。 */
+  replayed: boolean
+}>
+
+export type DshInvocationPort = Readonly<{
+  invoke: (input: Readonly<{
+    botId: string
+    /** 业务身份（日报是 `briefing:<date>:<period>:<locale>`）：同一次业务动作重试不会新建会话。 */
+    idempotencyKey: string
+    text: string
+    /** 由业务给，端口不设默认（日报 300–600s，短任务 60–120s）。 */
+    timeoutMs: number
+    /** 轮询间隔；测试用，默认 2s。 */
+    pollMs?: number
+    signal?: AbortSignal
+  }>) => Promise<DshInvocationResult>
+}>
+
+const TERMINAL = new Set(['completed', 'stopped', 'failed'])
+
+export function createDshInvocationPort(deps: Readonly<{
+  transport: DshInvocationTransport
+  now?: () => number
+  sleep?: (ms: number) => Promise<void>
+  /** 卡死判据：这么久没有任何事件/usage 增长 → 先查 run 视图。契约注释里写死 120s。 */
+  idleProbeMs?: number
+}>): DshInvocationPort {
+  const now = deps.now ?? (() => Date.now())
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+  const idleProbeMs = deps.idleProbeMs ?? dshWatchdogPolicy.idleProbeMs
+  // 同一 bot 串行：前一笔没回来之前，后一笔在这里排队（不是并发）。
+  const queues = new Map<string, Promise<unknown>>()
+
+  const runExclusive = async <T>(botId: string, task: () => Promise<T>): Promise<T> => {
+    const previous = queues.get(botId) ?? Promise.resolve()
+    const current = previous.then(task, task)
+    queues.set(botId, current.catch(() => undefined))
+    try {
+      return await current
+    } finally {
+      if (queues.get(botId) === current) queues.delete(botId)
+    }
+  }
+
+  return Object.freeze({
+    invoke: (input) => runExclusive(input.botId, async () => {
+      const posted = await deps.transport.postMessage({
+        botId: input.botId, text: input.text, idempotencyKey: input.idempotencyKey,
+        ...(input.signal === undefined ? {} : { signal: input.signal })
+      })
+      const startedAt = now()
+      const deadline = startedAt + input.timeoutMs
+      let snapshot = posted.snapshot
+      let lastActivity = now()
+      let lastProgress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
+      const settle = (current: DshRunSnapshot | undefined, timedOut: boolean): DshInvocationResult => ({
+        runId: posted.runId, replayed: posted.replayed, outcome: dshOutcomeOf(current, { timedOut })
+      })
+      // 200 = 已经终态：不用等，直接映射。
+      if (posted.status === 200 && TERMINAL.has(snapshot.status)) return settle(snapshot, false)
+      while (now() < deadline) {
+        await sleep(input.pollMs ?? 2_000)
+        snapshot = (await deps.transport.readRun(posted.runId)) ?? snapshot
+        const progress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
+        if (progress !== undefined && lastProgress !== undefined
+          && (progress.events !== lastProgress.events || progress.usage !== lastProgress.usage)) lastActivity = now()
+        lastProgress = progress ?? lastProgress
+        // 终态（含 waiting-human）立刻返回：等人审批不占超时预算。
+        if (snapshot.status === 'completed' || snapshot.status === 'stopped' || snapshot.status === 'failed'
+          || (snapshot.pendingAction !== undefined && snapshot.pendingAction !== null)) {
+          return settle(snapshot, false)
+        }
+        // watchdog：这么久没有任何进展 → 先查一次 run 视图确认（已经查过，用最新快照判），仍 running 才判超时。
+        if (now() - lastActivity >= idleProbeMs) {
+          const fresh = await deps.transport.readRun(posted.runId)
+          if (fresh !== undefined && (fresh.status === 'completed' || fresh.status === 'stopped' || fresh.status === 'failed')) return settle(fresh, false)
+          return settle(fresh ?? snapshot, true)
+        }
+      }
+      return settle(snapshot, true)
+    })
+  })
+}
