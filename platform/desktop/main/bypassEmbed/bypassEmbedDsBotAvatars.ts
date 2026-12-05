@@ -34,7 +34,9 @@ export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.fre
   'zodiac-monkey': 'assets/brand/agent-monkey.jpg',
   'zodiac-rooster': 'assets/brand/agent-rooster.jpg',
   'zodiac-dog': 'assets/brand/agent-dog.jpg',
-  'zodiac-pig': 'assets/brand/agent-pig.jpg'
+  'zodiac-pig': 'assets/brand/agent-pig.jpg',
+  // 频道专用角色「祖师爷」（素材由用户提供，与十二生肖同一条通路，不为它另开特例）
+  'channel-bot': 'assets/brand/founder-avatar.jpg'
 })
 
 /** 读一个角色的图片头像；读不到返回 undefined（退回图形）。 */

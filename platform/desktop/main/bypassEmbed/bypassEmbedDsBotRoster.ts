@@ -155,7 +155,15 @@ export function buildRosterPlans(input: {
   return plans
 }
 
-/** Chief 由 ds-bot 自建（它有真会话），我们只补人设；不许直写 state.json。 */
+/**
+ * 频道专用的「祖师爷」：同一个产品里的另一个角色，**不是**小道童的分身。
+ * 频道由它应答；工作目录隔离到空目录（不动用户的代码仓）。
+ */
+export const CHANNEL_BOT_NAME = '祖师爷'
+export const CHANNEL_BOT_WORK_DIR_SEGMENT = 'channel-workspace'
+export const CHANNEL_BOT_PRESET_ID = 'channel-bot'
+
+/** 由 ds-bot 自建的是主 Bot（小道童一卦），我们只补人设；不许直写 state.json。 */
 export const CHIEF_PRESET_ID = 'chief'
 
 export function buildChiefInstructions(input: { sharedWriting: string }): string {

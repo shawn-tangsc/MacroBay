@@ -14,7 +14,11 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
-const bots = async () => [{ id: 'session-chief', name: '小道童一卦' }]
+// 频道默认由「祖师爷」应答；界面里仍是小道童一卦
+const bots = async () => [
+  { id: 'session-founder', name: '祖师爷' },
+  { id: 'session-chief', name: '小道童一卦' }
+]
 
 function make(over: Partial<Parameters<typeof createDsBotChat>[0]> = {}) {
   return createDsBotChat({
@@ -222,6 +226,7 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
   it('bot 的 preset 就是受限 preset → 放行', async () => {
     const chat = make({
       readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'channel-restricted' }],
+      botName: '小道童一卦',
       restrictedPreset: 'channel-restricted',
       isRestrictedToolsEnforced: undefined,
       now: () => 0,
@@ -234,6 +239,7 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
   it('bot 用的是带 bash 的普通 preset → tools-unrestricted（拒绝）', async () => {
     const chat = make({
       readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'chief' }],
+      botName: '小道童一卦',
       restrictedPreset: 'channel-restricted',
       isRestrictedToolsEnforced: undefined,
       now: () => 0,

@@ -31,7 +31,7 @@
  * 只需改 `extractNewReply` 一处。
  */
 
-import { CHIEF_NAME } from './bypassEmbedDsBotRoster'
+import { CHANNEL_BOT_NAME, CHIEF_NAME } from './bypassEmbedDsBotRoster'
 
 export type DsBotChatFailureKind =
   | 'child-not-running'
@@ -165,7 +165,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
 
       // 2) 目标 bot：缺省主 Bot；找不到就是 bot-missing（不是"没人回"）
-      const botName = deps.botName ?? CHIEF_NAME
+      // 频道默认由「祖师爷」应答（用户 2026-12-05 定）；界面里用的仍是小道童一卦。
+      const botName = deps.botName ?? CHANNEL_BOT_NAME
       const bots = await deps.readBots()
       const bot = (botId === undefined ? null : bots.find((candidate) => candidate.id === botId) ?? null)
         ?? bots.find((candidate) => candidate.name === botName)

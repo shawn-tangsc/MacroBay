@@ -15,6 +15,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
@@ -22,7 +23,8 @@ import {
   AVATAR_DATA_URL_LIMIT,
   decideAvatarUpgrade
 } from './bypassEmbedDsBotAvatars'
-import { LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
+import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
+import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 
 function recordAvatarConclusion(
@@ -58,6 +60,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   // 同一轮里新建出来的 bot 也要能被「补头像」看到——2026-12-05 真机就是用了开跑时的旧名单，
   // 九个刚建好的角色查不到 → action='none' 且没有日志。
   const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }> = [...existing]
+  const mapBefore = Object.keys(map).length
   const pending = deps.plans.filter((plan) => {
     const knownId = map[plan.id]
     if (knownId !== undefined && existing.some((bot) => bot.id === knownId)) return false
@@ -70,6 +73,12 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   })
   for (const plan of deps.plans) {
     if (!pending.includes(plan)) outcome.skipped.push(plan.id)
+  }
+  // **档案自愈**：按名字认出来的 bot 也要写进 map（真机 2026-12-05：roster 里缺兔/蛇/猴三条，
+  // 但 bot 实体早在 state.json 里——那三条是 map 逻辑之前建的，按名字跳过就再也不会补）。
+  if (Object.keys(map).length !== mapBefore) {
+    deps.onRosterMap?.({ ...map })
+    deps.log?.('bypass.roster.map-healed', { added: Object.keys(map).length - mapBefore })
   }
   if (deps.existingBots === undefined) {
     // 接线漏传时 Chief 会被整段跳过（改名/人设/头像/清预设都不生效）。2026-12-05 真机就是这样，
@@ -268,6 +277,35 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     outcome.created.push({ id: `${plan.id}:avatar`, botId: bot.id })
     recordAvatarConclusion(outcome, deps.log, plan.id, { action: 'update' })
     deps.log?.('bypass.roster.avatar-image', { id: plan.id })
+  }
+
+  // 2.6) 频道专用「祖师爷」：真建会话（走 create-bot），工作目录隔离到空目录。
+  //      软约束写进 instructions：只回答、不执行、不写文件——**这是软的，不是安全边界**（注释即声明）。
+  const channelWorkDir = join(process.cwd(), CHANNEL_BOT_WORK_DIR_SEGMENT)
+  if (!existing.some((bot) => bot.name === CHANNEL_BOT_NAME)) {
+    const guard = '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
+    const soft = '（软约束，不是安全边界）只回答问题：不要执行命令、不要写文件、不要访问工作目录以外的路径。'
+    const line = '你是「祖师爷」，替人在频道里起卦断卦：先问清所问何事、起卦方式、起卦时间与地点，再按 liuyao / meihua 两份 skill 的流程走。'
+    // 头像走和十二生肖同一条通路：有素材用 image（超 160,000 字符的守卫在 readRosterAvatarImage 里），
+    // 没有就退回图形——**不为它另开特例**。
+    const founderImage = readRosterAvatarImage(CHANNEL_BOT_PRESET_ID)
+    const response = await post('create-bot', {
+      name: CHANNEL_BOT_NAME,
+      role: '起卦断卦',
+      color: 'brown',
+      avatar: founderImage === undefined ? { shape: 'gumdrop' } : { image: founderImage },
+      model: BYPASS_DS_BOT_MODEL,
+      workDir: channelWorkDir,
+      instructions: [guard, line, soft].join('\n\n')
+    })
+    if (response !== null && response.status === 200) {
+      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; value?: { id?: unknown } }
+      const botId = typeof body.value?.id === 'string' ? body.value.id : ''
+      if (body.ok === true && botId !== '') {
+        outcome.created.push({ id: 'channel-bot', botId })
+        deps.log?.('bypass.roster.channel-bot', { botId, workDir: channelWorkDir })
+      }
+    }
   }
 
   // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
