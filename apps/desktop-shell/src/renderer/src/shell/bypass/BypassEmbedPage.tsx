@@ -7,10 +7,13 @@ import { platformText } from '../../i18n/platformText'
 import { BypassEmbedSurface } from './BypassEmbedSurface'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
 import {
-  claimBypassEmbedHost, getBypassEmbedHostOwner, releaseBypassEmbedHost, subscribeBypassEmbedHostOwner
+  claimBypassEmbedHost, getBypassEmbedHostOwner, isBypassEmbedDrawerRequested, releaseBypassEmbedHost,
+  subscribeBypassEmbedHostOwner
 } from './bypassEmbedOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
+
+import './bypassEmbedPage.css'
 
 /**
  * Owner: apps/desktop-shell renderer / shell/bypass。
@@ -29,11 +32,15 @@ import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
 export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }>): ReactElement {
   const owner = useSyncExternalStore(subscribeBypassEmbedHostOwner, getBypassEmbedHostOwner, getBypassEmbedHostOwner)
+  const drawerRequested = useSyncExternalStore(
+    subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested, isBypassEmbedDrawerRequested
+  )
 
-  // 没人持有时接回来；抽屉拿着时不抢（抢了会把抽屉的视图挤走，而挤走不报错）。
+  // 抽屉一开着（还没抢到持有权的那几帧也算），页签就不认领、不挂 Surface——
+  // 它一旦挂上就会发矩形（含 0×0），把抽屉的视图藏掉。
   useEffect(() => {
-    if (owner === null) claimBypassEmbedHost('tab')
-  }, [owner])
+    if (owner === null && !drawerRequested) claimBypassEmbedHost('tab')
+  }, [owner, drawerRequested])
 
   // 卸载才交还。先看是不是自己拿着——抽屉拿着时去 detach，会把抽屉的视图一起摘掉。
   useEffect(() => () => {
@@ -42,7 +49,7 @@ export function BypassEmbedPage({ language }: Readonly<{ language: AppLanguage }
     void window.platform.bypassEmbed.detach()
   }, [])
 
-  if (owner === 'drawer') {
+  if (owner === 'drawer' || drawerRequested) {
     return (
       <div className="bypass-embed-page bypass-embed-page--elsewhere" data-bypass-embed="elsewhere">
         <p className="bypass-embed-page__note">{platformText[language].bypass.inDrawer}</p>

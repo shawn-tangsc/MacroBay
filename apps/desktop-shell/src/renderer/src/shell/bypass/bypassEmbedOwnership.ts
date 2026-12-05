@@ -25,10 +25,30 @@
 export type BypassEmbedHostOwner = 'tab' | 'drawer'
 
 let current: BypassEmbedHostOwner | null = null
+/**
+ * 抽屉「要开」这件事本身，先于它抢到持有权登记。
+ *
+ * 2026-12-05 真机（每 4 秒一轮）：抽屉持有期间页签仍在报 0×0。原因是页签只要看到 `owner === null`
+ * 就认领并重新挂 Surface——而抽屉在 `settled` 之前的那几帧里 owner 恰好是 null。所以必须有一个
+ * **比持有权更早、也更晚结束**的信号：抽屉一开就登记，关到底才撤销；这期间页签一次都不许认领。
+ */
+let drawerRequested = false
 const listeners = new Set<() => void>()
 
 function notify(): void {
   for (const listener of listeners) listener()
+}
+
+/** 抽屉是不是正开着（比持有权早登记、比它晚撤销）。 */
+export function isBypassEmbedDrawerRequested(): boolean {
+  return drawerRequested
+}
+
+/** 抽屉开/关的第一件事：开时先登记，关时最后撤销。 */
+export function requestBypassEmbedDrawer(active: boolean): void {
+  if (drawerRequested === active) return
+  drawerRequested = active
+  notify()
 }
 
 /** 现在谁持有；`null` ＝ 没人持有。 */
@@ -53,6 +73,9 @@ export function claimBypassEmbedHost(
   owner: BypassEmbedHostOwner,
   options?: { readonly preempt?: boolean }
 ): boolean {
+  // 抽屉开着的时候，页签**连认领都不许**：否则它一挂 Surface 就会发矩形（0×0 也算），
+  // 把抽屉刚摆好的视图藏掉。这条比「谁持有」更早生效，正是补上那次漏掉的路径。
+  if (owner === 'tab' && drawerRequested) return false
   if (current === owner) return true
   if (current !== null && options?.preempt !== true) return false
   current = owner
@@ -70,5 +93,6 @@ export function releaseBypassEmbedHost(owner: BypassEmbedHostOwner): void {
 /** 用例之间清空（模块级单例，不然一个用例能污染下一个）。 */
 export function resetBypassEmbedHostOwner(): void {
   current = null
+  drawerRequested = false
   listeners.clear()
 }

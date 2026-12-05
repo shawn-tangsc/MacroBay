@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { Drawer } from '@platform/ui/components/drawer'
 import { platformText } from '../../i18n/platformText'
 import { BypassEmbedSurface } from './BypassEmbedSurface'
-import { claimBypassEmbedHost, releaseBypassEmbedHost } from './bypassEmbedOwnership'
+import { claimBypassEmbedHost, releaseBypassEmbedHost, requestBypassEmbedDrawer } from './bypassEmbedOwnership'
 
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
@@ -66,6 +66,19 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
    * 「只显示会话」时还能用），只是当前没有调用者。看到这段别以为是漏了——恢复只需在下面
    * 打开/关闭两处各加一次 `focus(true/false)`。
    */
+
+  /**
+   * 抽屉一开就先登记「抽屉要开」——比抢持有权早一步。
+   * 页签看到这个信号就不再认领、也不再挂 Surface，于是它那一路的 0×0 从源头消失
+   * （2026-12-05 真机：页签每 4 秒报一次 0×0，把抽屉的视图反复藏掉）。
+   */
+  useEffect(() => {
+    requestBypassEmbedDrawer(open)
+    return () => {
+      // 关到底才撤销：关闭动画期间页签也不许回来抢。
+      requestBypassEmbedDrawer(false)
+    }
+  }, [open])
 
   // ① 等矩形稳定再挂视图（见头注）。关闭时立刻置 false，让 ② 的「先藏」成立。
   useEffect(() => {

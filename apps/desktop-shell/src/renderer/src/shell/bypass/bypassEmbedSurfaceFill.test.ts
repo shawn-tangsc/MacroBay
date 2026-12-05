@@ -21,6 +21,7 @@ const ROOT = join(process.cwd(), 'apps/desktop-shell/src/renderer/src/shell/bypa
 
 const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8')
 
+
 /** 两处调用都在自己文件里，形如 `<BypassEmbedSurface className="…" …>`。 */
 function surfaceClassNames(source: string): string[] {
   return [...source.matchAll(/<BypassEmbedSurface[\s\S]{0,200}?className="([^"]+)"/gu)]
@@ -47,6 +48,16 @@ describe('解析器自己不许空转', () => {
 })
 
 describe('被量元素必须有显式高度', () => {
+  /**
+   * **规则写了但没人 import，等于没有规则**（2026-12-05 真机 120px 的真正根因：
+   * `BypassEmbedPage.tsx` 里那行 `import './bypassEmbedPage.css'` 在重构时被删掉了，
+   * 于是整条规则一条都没加载；我把规则补了两轮，真机毫无变化）。
+   * 判据：每个渲染这个页面的组件，都必须 import 它自己的样式表。
+   */
+  it('页面组件必须 import 它自己的样式表', () => {
+    expect(read('BypassEmbedPage.tsx')).toContain("import './bypassEmbedPage.css'")
+  })
+
   it('页签传给 Surface 的类有 height: 100%（丢了它页签就塌成一条）', () => {
     const names = surfaceClassNames(read('BypassEmbedPage.tsx'))
     const css = read('bypassEmbedPage.css')

@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { platformText } from '../../i18n/platformText'
 import { BypassEmbedPage } from './BypassEmbedPage'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
-import { claimBypassEmbedHost, releaseBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
+import {
+  claimBypassEmbedHost, releaseBypassEmbedHost, requestBypassEmbedDrawer, resetBypassEmbedHostOwner
+} from './bypassEmbedOwnership'
 
 /**
  * 「页签与抽屉同一时刻只有一处显示」（2026-12-05）。
@@ -127,5 +129,55 @@ describe('页签被抽屉抢占：不许再发矩形', () => {
     // 接回来必须**重新 attach**：被抢占时视图可能已被 setVisible(false)，只报 bounds 接不回来。
     // （矩形是多少这里断不了——happy-dom 没有布局；真数字由 scripts/check-bypass-layout.mjs 量。）
     expect(bridge.attach.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+})
+
+/**
+ * 真机 ping-pong（2026-12-05，每 4 秒一轮）：抽屉持有期间页签仍在报 0×0，把视图反复藏掉。
+ *
+ * 上一版的判据只看「这一刻谁持有」，漏了**抽屉还没抢到持有权的那几帧**：页签看到 owner 是 null
+ * 就认领并挂 Surface，于是又发矩形。这次补的是更早的信号：抽屉一开就登记 `requestDrawer(true)`，
+ * 这期间页签**连认领都不许**，Surface 也不挂。
+ */
+describe('抽屉开着期间：页签一次 setBounds 都不发', () => {
+  it('抽屉一开，页签立刻让位（占位），不再挂 Surface', async () => {
+    await mount()
+    expect(bridge.attach).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      requestBypassEmbedDrawer(true)
+    })
+    expect(document.querySelector('[data-bypass-embed="elsewhere"]')).not.toBeNull()
+    expect(document.querySelector('[data-bypass-embed="host"]')).toBeNull()
+  })
+
+  it('抽屉持有期间，页签重渲染也不发 attach/setBounds（含 0×0）', async () => {
+    await mount()
+    await act(async () => {
+      requestBypassEmbedDrawer(true)
+    })
+    await act(async () => {
+      claimBypassEmbedHost('drawer', { preempt: true })
+    })
+    await act(async () => {})
+    // 从这里开始是「抽屉持有期间」：清掉计时，再触发一次页签重渲染（claim 会通知订阅者）。
+    bridge.attach.mockClear()
+    bridge.setBounds.mockClear()
+    await act(async () => {
+      claimBypassEmbedHost('drawer', { preempt: true })
+    })
+    await act(async () => {})
+    expect(bridge.attach).not.toHaveBeenCalled()
+    expect(bridge.setBounds).not.toHaveBeenCalled()
+  })
+
+  it('抽屉关掉之后页签接回来（重新 attach）', async () => {
+    await mount()
+    await act(async () => { requestBypassEmbedDrawer(true) })
+    await act(async () => { claimBypassEmbedHost('drawer', { preempt: true }) })
+    bridge.attach.mockClear()
+    await act(async () => { releaseBypassEmbedHost('drawer') })
+    await act(async () => { requestBypassEmbedDrawer(false) })
+    await act(async () => {})
+    expect(bridge.attach.mock.calls.length).toBeGreaterThan(0)
   })
 })

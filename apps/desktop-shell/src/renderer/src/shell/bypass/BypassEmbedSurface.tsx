@@ -64,8 +64,21 @@ export function describeLayoutChain(element: Element | null, depth = 6): string 
   return parts.join(' < ')
 }
 
+/**
+ * 一条日志把三件东西说清：这次要摆到哪（含 x/y）、此刻谁持有、整条高度链每层的实际高度。
+ * 2026-12-05 两次真机定位都靠它：先看出「父级 1822、子元素 120」，再看出「页签每 4 秒发一次 0×0」。
+ */
+function logRect(kind: 'attach' | 'hidden' | 'bounds', element: Element | null): void {
+  const box = element === null ? null : element.getBoundingClientRect()
+  const rect = box === null
+    ? 'x=0 y=0 0x0'
+    : `x=${Math.round(box.x)} y=${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)}`
+  console.warn(`${BYPASS_EMBED_LOG_PREFIX} rect ${kind} ${rect} owner=${String(getBypassEmbedHostOwner())} chain ${describeLayoutChain(element)}`)
+}
+
 /** 报「这块现在不可见」：0×0 是合法信号，不是「不报」。 */
 function reportHidden(): void {
+  logRect('hidden', null)
   void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
@@ -98,8 +111,9 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
     const element = hostRef.current
     if (element === null) return
     let cancelled = false
-    // 真机数字留痕：这条链上的每一层高度，和 attach 用的是同一时刻的量。
-    console.warn(`${BYPASS_EMBED_LOG_PREFIX} rect ${Math.round(rectOf(element).width)}x${Math.round(rectOf(element).height)} chain ${describeLayoutChain(element)}`)
+    // 真机数字留痕：整条链的逐层高度 + 这次用的矩形（含 x/y）与当前持有者。
+    // x/y 是 2026-12-05「视图跑到右边只露一条」那次补的：只看宽高判断不了坐标错在哪。
+    logRect('attach', element)
     void window.platform.bypassEmbed
       .attach(rectOf(element))
       .then((next) => {

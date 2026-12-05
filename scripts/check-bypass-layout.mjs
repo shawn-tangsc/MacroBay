@@ -72,9 +72,9 @@ const REPORT_SCRIPT = `
   document.body.setAttribute('data-measure', JSON.stringify(payload));
 </script>`
 
-function pageHtml(pageCss) {
+function pageHtml(pageCss, surfaceCss = SURFACE_CSS) {
   return `<!doctype html><html><head><meta charset="utf-8">
-<style>${pageCss}</style><style>${SURFACE_CSS}</style>
+<style>${pageCss}</style><style>${surfaceCss}</style>
 <style>html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}</style>
 </head><body>
 <div id="host" class="bypass-embed-page">
@@ -172,6 +172,53 @@ function stackedStripHtml() {
 </script></body></html>`
 }
 
+/**
+ * 真机那条链（2026-12-05 18:07 日志）：父级量到 1822，但它的 **computed height 是 auto**
+ * （被 flex/grid 拉伸），于是 `height:100%` 解析不出来、子元素退回内容高 120。
+ *
+ * 这一页把父级强制成 `height:auto` —— 正是真机的形态 —— 看页面根还铺不铺满。
+ * 判据：`position:absolute; inset:0` 认父级**已用**内框，所以必须仍然等于父级高度。
+ */
+function autoParentHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8">
+<style>${STYLES_CSS}</style><style>${WORKSHEET_CSS}</style>
+<style>${css('bypassEmbedPage.css')}</style><style>${SURFACE_CSS}</style>
+<style>
+html,body{margin:0;padding:0;height:${CONTENT_HEIGHT}px;background:#111}
+/* 真机：父级被拉伸、但 computed height 是 auto */
+.workspace-page-body { height: auto !important; }
+</style></head><body>
+<div class="app-shell">
+  <aside class="global-sidebar"></aside>
+  <main class="app-main">
+    <div class="page-body">
+      <div class="workspace-tab-strip">
+        <div class="workspace-tab-strip-bar"><div class="workspace-tablist"><button class="workspace-tab">AI（直连）</button></div></div>
+        <div class="workspace-page-host" id="host">
+          <section class="workspace-page-host-panel" data-active="true">
+            <div class="workspace-page-body" data-page-body="bypass" id="pageBody">
+              <div class="bypass-embed-page" id="page">
+                <div id="target" class="bypass-embed-page__surface">
+                  <div class="bypass-embed-surface__status">正在启动它自己的界面…</div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+  const h = (id) => Math.round(document.getElementById(id).getBoundingClientRect().height * 10) / 10;
+  document.body.setAttribute('data-measure', JSON.stringify({
+    target: { width: Math.round(document.getElementById('target').getBoundingClientRect().width), height: h('target') },
+    host: { width: Math.round(document.getElementById('host').getBoundingClientRect().width), height: h('host') },
+    pageBody: h('pageBody')
+  }));
+</script></body></html>`
+}
+
 function main() {
   if (!existsSync(chrome)) {
     console.error(`找不到 Chrome：${chrome}\n用 --chrome <路径> 指定，或另找一台有 Chrome 的机器。`)
@@ -181,11 +228,15 @@ function main() {
   try {
     const normal = measure(pageHtml(PAGE_CSS), dir, 'page')
     const collapsed = measure(pageHtml(withoutSurfaceRule(PAGE_CSS)), dir, 'page-collapsed')
+    // 真机 2026-12-05 的真实形态：**整份页面样式没有被加载**（import 被删掉了），
+    // 于是 .bypass-embed-page 没有任何规则，高度＝内容高。这才是那次 120px 的成因。
+    const unstyled = measure(pageHtml('', SURFACE_CSS), dir, 'page-unstyled')
     const drawer = measure(drawerHtml(), dir, 'drawer')
 
     const rows = [
       ['页签（正常）', normal.target, normal.host],
       ['页签（注掉规则＝塌陷对照）', collapsed.target, collapsed.host],
+      ['页签（整份样式没加载＝真机形态）', unstyled.target, unstyled.host],
       ['抽屉（正常）', drawer.target, drawer.host]
     ]
     console.log('被量元素 / 宿主（真渲染，CSS px）：')
@@ -196,6 +247,10 @@ function main() {
     const problems = []
     if (Math.abs(normal.target.height - normal.host.height) > 1) {
       problems.push(`页签没铺满：target=${normal.target.height} host=${normal.host.height}`)
+    }
+    // 「样式没加载」这一对照必须明显小于正常版——今天真机就是它（120 vs 1822）。
+    if (unstyled.target.height >= normal.target.height * 0.5) {
+      problems.push(`对照无效：整份页面样式不加载时仍有 ${unstyled.target.height}，说明它本来就撑得满`)
     }
     if (collapsed.target.height >= normal.target.height * 0.5) {
       problems.push(`对照无效：注掉规则后仍有 ${collapsed.target.height}，说明这条规则不是决定高度的那个`)
@@ -214,6 +269,13 @@ function main() {
     // 所以拿**内容区**（.page-body，高度来自 .app-shell 的网格行）当基准：宿主必须吃掉它的绝大部分。
     if (stacked.target.height < stacked.pageBody * 0.8) {
       problems.push(`页签条多一个子元素时宿主塌了：target=${stacked.target.height}，内容区=${stacked.pageBody}（要求 ≥ 80%）`)
+    }
+
+    // 第三段：父级 computed height 是 auto（真机形态），页面根仍必须铺满父级的已用内框。
+    const autoParent = measure(autoParentHtml(), dir, 'page-auto-parent')
+    console.log(`  ${'父级高度由内容撑（不是拉伸时）'.padEnd(24)} target=${autoParent.target.width}×${autoParent.target.height}  pageBody=${autoParent.pageBody}`)
+    if (Math.abs(autoParent.target.height - autoParent.pageBody) > 1) {
+      problems.push(`父级是 auto 时又塌了：target=${autoParent.target.height} pageBody=${autoParent.pageBody}（应当相等——绝对铺满认已用内框）`)
     }
 
     if (problems.length > 0) {
