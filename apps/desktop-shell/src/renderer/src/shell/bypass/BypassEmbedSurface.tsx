@@ -128,6 +128,12 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
     window.addEventListener('resize', reportBounds)
     // 容器本身也可能被外壳挪动（侧栏展开、抽屉动画），滚动与过渡都跟着报一次。
     window.addEventListener('scroll', reportBounds, true)
+    // 挂上之后再补两次重量：抽屉/面板的位移如果晚于 attach 落定，这里会把视图摆回正位。
+    // （2026-12-05 真机：在动画起点量到 x=1080，视图跑到窗口外；只靠 ResizeObserver 抓不到「只位移不改尺寸」。）
+    const lateSettle = [
+      window.setTimeout(() => { if (!cancelled) reportBounds() }, 400),
+      window.setTimeout(() => { if (!cancelled) reportBounds() }, 900)
+    ]
     const timer = window.setInterval(() => {
       void window.platform.bypassEmbed.status().then((next) => {
         if (!cancelled && next.status === 'failed') setStatus(next)
@@ -140,6 +146,7 @@ export function BypassEmbedSurface({ language, role, hosting, className }: Bypas
       window.removeEventListener('resize', reportBounds)
       window.removeEventListener('scroll', reportBounds, true)
       window.clearInterval(timer)
+      for (const handle of lateSettle) window.clearTimeout(handle)
       // 交还时不销毁：另一个宿主可能马上接手（页签 ↔ 抽屉）。仍然只有持有者能报。
       if (mayReport()) reportHidden()
     }

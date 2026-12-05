@@ -48,6 +48,12 @@ export function rectKeyOf(rect: { x: number; y: number; width: number; height: n
 
 export const BYPASS_DRAWER_SETTLE_FRAMES = 2
 export const BYPASS_DRAWER_SETTLE_LIMIT_MS = 800
+/**
+ * 「停稳」不许只看两帧相同：antd 的抽屉是**下一帧才开始**位移的，头两帧矩形还在起点（窗口外），
+ * 会立刻被判成稳定 → 在动画起点就 attach（2026-12-05 真机 x=1080 就是这么来的）。
+ * 所以再要一个最短等待：短于它，一律不算停稳。350 覆盖 antd 默认 0.3s 的开合时长。
+ */
+export const BYPASS_DRAWER_SETTLE_MIN_MS = 350
 
 export type BypassEmbedDrawerProps = {
   language: AppLanguage
@@ -95,7 +101,12 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
       if (key !== '' && key === last) stable += 1
       else stable = 0
       last = key
-      if (stable >= BYPASS_DRAWER_SETTLE_FRAMES || performance.now() - startedAt > BYPASS_DRAWER_SETTLE_LIMIT_MS) {
+      const elapsed = performance.now() - startedAt
+      if (elapsed < BYPASS_DRAWER_SETTLE_MIN_MS) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      if (stable >= BYPASS_DRAWER_SETTLE_FRAMES || elapsed > BYPASS_DRAWER_SETTLE_LIMIT_MS) {
         setSettled(true)
         return
       }

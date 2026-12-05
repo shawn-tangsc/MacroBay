@@ -40,6 +40,9 @@ const bridge = {
 }
 
 let root: Root | undefined
+/** 时钟步长：默认 400ms/次（动画已走完）；置 0 模拟「动画还没开始走」。 */
+let clockStep = 400
+let clock = 0
 
 beforeEach(() => {
   resetBypassEmbedHostOwner()
@@ -55,12 +58,18 @@ beforeEach(() => {
     return 1
   })
   vi.stubGlobal('cancelAnimationFrame', () => undefined)
+  // 停稳判据里有「最短等待 350ms」：同步 rAF 下真实时钟不走，会把每个用例卡在「还没停稳」。
+  // 默认让 now() 每次调用前进 400ms（等价于「动画已经走完」）；需要「时钟不走」的用例把步长置 0。
+  clockStep = 400
+  clock = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (clock += clockStep))
 })
 
 afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
   document.body.replaceChildren()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -157,5 +166,32 @@ describe('整页形态：抽屉不碰聚焦开关', () => {
   it('没打开过也不碰通道', async () => {
     await mount(false)
     expect(bridge.focus).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * 「时钟还没走完最短等待」＝动画起点：这时**不许 attach**。
+ *
+ * 2026-12-05 真机就是这么错的：antd 抽屉下一帧才开始位移，头两帧矩形还停在窗口外（x=1080），
+ * 而「两帧相同就停稳」立刻成立 → 视图被摆到窗口外，只在右缘露一条。
+ */
+describe('停稳判据：最短等待之前不许挂', () => {
+  it('时钟不动时不 attach（哪怕两帧矩形完全一样）', async () => {
+    clockStep = 0
+    // 把 rAF 换成「有限队列」：同步递归会把栈撑爆，队列才能安全地跑「很多帧」。
+    const queue: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      if (queue.length < 200) queue.push(callback)
+      return queue.length
+    })
+    await mount(true)
+    await act(async () => {
+      for (let round = 0; round < 20 && queue.length > 0; round += 1) {
+        const pending = queue.splice(0)
+        for (const callback of pending) callback(0)
+      }
+    })
+    // 时钟没走完最短等待：跑多少帧都不许挂视图。
+    expect(bridge.attach).not.toHaveBeenCalled()
   })
 })
