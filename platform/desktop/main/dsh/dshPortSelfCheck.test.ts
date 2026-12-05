@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createDshPortSelfCheck } from './dshPortSelfCheck'
+import type { DshInvocationPort, DshInvocationResult } from './dshInvocationPort'
+
+/**
+ * 启动自检（用户 2026-12-05 22:0x）：不用他点任何东西，DSH ready 之后自己发一句最小消息，
+ * 结果只落一行结构化日志；失败不许影响启动。
+ */
+const result = (overrides: Partial<DshInvocationResult> = {}): DshInvocationResult => ({
+  outcome: { state: 'completed', runId: 'run-1', text: '在' },
+  runId: 'run-1', replayed: false, mode: 'queued', fieldNames: ['output', 'runId', 'status'], ...overrides
+})
+
+const port = (impl: () => Promise<DshInvocationResult>): DshInvocationPort => ({ invoke: vi.fn(impl) })
+
+describe('DSH 端口启动自检', () => {
+  it('logs ok=true with mode and field names, and only the text length', async () => {
+    // 起点 1000、结束时读 1250：日志里的 ms 是两者之差，不是墙钟。
+    const times = [1_000, 1_250]
+    let reads = 0
+    const check = createDshPortSelfCheck({ port: port(async () => result()), now: () => times[Math.min(reads++, times.length - 1)]! })
+    const { log, escalateSystemNotice } = await check()
+    expect(log).toEqual({
+      level: 'info', marker: 'dsh-port-selfcheck', ok: true, mode: 'queued',
+      fieldNames: ['output', 'runId', 'status'], textLength: 1, ms: 250
+    })
+    // 成功不升级系统通知；日志里也没有正文（只有长度）。
+    expect(escalateSystemNotice).toBe(false)
+    expect(JSON.stringify(log)).not.toContain('在')
+  })
+
+  it('records a failed check with its named code, and escalates only the system-level reasons', async () => {
+    const failed = (code: 'dsh-model-quota' | 'dsh-run-timeout' | 'dsh-unavailable') => createDshPortSelfCheck({
+      port: port(async () => result({
+        outcome: code === 'dsh-unavailable'
+          ? { state: 'unavailable', code: 'dsh-unavailable', detail: 'not-running' }
+          : code === 'dsh-run-timeout'
+            ? { state: 'timeout', runId: 'run-1', code: 'dsh-run-timeout' }
+            : { state: 'failed', runId: 'run-1', code: 'dsh-model-quota', retryable: false }
+      }))
+    })
+    const quota = await failed('dsh-model-quota')()
+    expect(quota.log).toMatchObject({ marker: 'dsh-port-selfcheck', ok: false, errorCode: 'dsh-model-quota' })
+    expect(quota.escalateSystemNotice).toBe(true)
+    const unavailable = await failed('dsh-unavailable')()
+    expect(unavailable.escalateSystemNotice).toBe(true)
+    // 任务级不升级：它只会出现在任务自己的失败行里。
+    const timeout = await failed('dsh-run-timeout')()
+    expect(timeout.log).toMatchObject({ ok: false, errorCode: 'dsh-run-timeout' })
+    expect(timeout.escalateSystemNotice).toBe(false)
+  })
+
+  it('never throws: a broken port becomes one warning line, not a startup failure', async () => {
+    const check = createDshPortSelfCheck({ port: port(async () => { throw new Error('boom') }) })
+    const { log, escalateSystemNotice } = await check()
+    expect(log).toMatchObject({ marker: 'dsh-port-selfcheck', ok: false, level: 'warn' })
+    expect(log.errorCode).toBeTruthy()
+    expect(escalateSystemNotice).toBe(false)
+  })
+})

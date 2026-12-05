@@ -25,6 +25,12 @@
  * 真实样本：今天这条线的模型调用就有过 `ACCOUNT_QUOTA 402 Insufficient Balance`。
  */
 
+/**
+ * 会影响**所有任务**的两类原因（用户 2026-12-05：这两类才发系统通知，其余复用任务自己的失败通知）。
+ * 平台只认这两条；产品侧的通知分层引用它，不另写一份判断。
+ */
+export const dshSystemLevelFailureCodes: readonly string[] = Object.freeze(['dsh-model-quota', 'dsh-unavailable'])
+
 /** 额度类失败码（闭集；未列进来的一律按普通失败透传，不假装能识别）。 */
 export const dshQuotaErrorCodes: readonly string[] = Object.freeze(['QUOTA', 'ACCOUNT_QUOTA', 'LOCAL_AGENT_QUOTA'])
 

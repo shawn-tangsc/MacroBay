@@ -33,6 +33,10 @@ export type DshInvocationTransport = Readonly<{
 export type DshInvocationResult = Readonly<{
   outcome: DshInvocationOutcome
   runId: string
+  /** 走的是哪条路：`terminal` = 200 回来就终态；`queued` = 202 之后轮询到终态。 */
+  mode: 'terminal' | 'queued'
+  /** 终态快照里**出现过的键名**（自检日志用；只有键名，不含值）。 */
+  fieldNames: readonly string[]
   /** DSH 侧认出了同一个 Idempotency-Key，返回的是原来那一跑（不许重复计费/落库）。 */
   replayed: boolean
 }>
@@ -89,7 +93,11 @@ export function createDshInvocationPort(deps: Readonly<{
       let lastActivity = now()
       let lastProgress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
       const settle = (current: DshRunSnapshot | undefined, timedOut: boolean): DshInvocationResult => ({
-        runId: posted.runId, replayed: posted.replayed, outcome: dshOutcomeOf(current, { timedOut })
+        runId: posted.runId,
+        replayed: posted.replayed,
+        mode: posted.status === 200 ? 'terminal' as const : 'queued' as const,
+        fieldNames: current === undefined ? [] : Object.keys(current).sort(),
+        outcome: dshOutcomeOf(current, { timedOut })
       })
       // 200 = 已经终态：不用等，直接映射。
       if (posted.status === 200 && TERMINAL.has(snapshot.status)) return settle(snapshot, false)
