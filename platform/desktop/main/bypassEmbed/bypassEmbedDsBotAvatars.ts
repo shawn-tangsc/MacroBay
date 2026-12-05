@@ -24,6 +24,7 @@ export const AVATAR_DATA_URL_LIMIT = 160_000
  */
 export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.freeze({
   'zodiac-rat': 'assets/brand/agent-rat.jpg',
+  'zodiac-ox': 'assets/brand/agent-ox.jpg',
   'zodiac-tiger': 'assets/brand/agent-tiger.jpg',
   'zodiac-rabbit': 'assets/brand/agent-rabbit.jpg',
   'zodiac-dragon': 'assets/brand/agent-dragon.jpg',
