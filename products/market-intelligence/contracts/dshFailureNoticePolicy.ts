@@ -23,6 +23,8 @@ export type DshFailureCode =
   | 'dsh-bot-not-found'
   /** 我们请求的路径不对（真机：`/api/bot/...` 被 `segments[0] !== 'v1'` 直接拒成 404）。 */
   | 'dsh-route-not-found'
+  /** 打到了错的服务或错了方法（真机：`/v1/...` 打到 host 端口回 405）。 */
+  | 'dsh-endpoint-method'
   /** 自检自己没解析出 bot id（角色键 ≠ bot id）：不发请求，也不冒充 404。 */
   | 'dsh-bot-id-unresolved'
   | 'dsh-run-timeout'
@@ -48,6 +50,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-unauthorized': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-not-found': Object.freeze({ layer: 'task', phone: false }),
   'dsh-route-not-found': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-endpoint-method': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-id-unresolved': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
@@ -63,6 +66,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-unauthorized': 'unauthorized',
   'dsh-bot-not-found': 'bot-not-found',
   'dsh-route-not-found': 'route-not-found',
+  'dsh-endpoint-method': 'route-not-found',
   'dsh-bot-id-unresolved': 'bot-not-found',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-failed': 'run-failed',

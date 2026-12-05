@@ -1,103 +1,145 @@
 /**
  * Owner: platform/desktop/main/dsh。
  *
- * 端口的 HTTP 传输层：只做三件事，认 DSH 的公开面，不碰内部存储。
+ * 端口的 host 桥传输层：DSH 嵌在窗口里那一套 **host ���接口**，不是 `/v1` 那套独立 HTTP 通道。
  *
- * 契约（安装包 `src/host/api/routes.js` 核对过，不是猜）：
- * - `POST /api/bot/{botId}/messages`，头带 `Idempotency-Key`，body `{ text, wait? }`；
- *   **响应体就是 run 视图本身**，200 = 已终态、202 = 还在队列（`routes.js:1131-1133`）。
- * - `GET /api/bot/runs/{runId}` → run 视图（`routes.js:1300-1306`）。
- * - 鉴权：先 `GET <url 带 token>`，303 + `Set-Cookie`，之后同源请求带这个 cookie（与 roster 同一条路）。
+ * 依据（安装包 `src/host/channel.js`）：宿主桥是 `POST /api/bot { endpoint, payload }`，
+ * 端点是 `send`（`{ sessionId, text, requestId }`）与 `chat`（`{ botId, cursor, steps }`）。
+ * 真机 2026-12-05：`/v1/bots/{id}/messages` 打到 host 端口回 **405**——那是另一套要单独起的服务，
+ * 不是这条路。
  *
- * 两条硬约束：**token 只在这一层用**，绝不进日志/错误消息；失败一律返回结构化原因，不抛带 URL 的异常。
+ * ## 终态判据：**降级判据，已明确标注**
+ *
+ * `/v1` 那套有 run 视图（`status`）与 run SSE；host 桥的 `chat` **没有**任何「这一轮跑完没有」的字段
+ * （items 只有 `{ kind:'text', text, time, step, seq, turn }`）。所以这里用的是**降级判据**：
+ *
+ * 1. 发送前记下 `chat` 的基线（已有条目数）；
+ * 2. 轮询 `chat`，直到**基线之后出现了 bot 文本**；
+ * 3. 且**连续两次轮询没有新增条目** → 认为这一轮结束，取基线之后的全部 bot 文本；
+ * 4. 硬超时由端口给（watchdog 与业务超时都在端口那一侧）。
+ *
+ * 这条判据的代价写清楚：模型若在同一次回复里停超过一个轮询间隔再继续输出，会被提前判完成。
+ * 因此每次走这条降级路径都打一行 `dsh-terminal-heuristic` 日志（调用方据此知道「这次不是结构信号」）。
+ * 一旦确认 `/v1` 那套（run 视图 + SSE）能在本机起来，应换回结构判据——端口接口不用改。
  */
 import type { DshInvocationTransport } from './dshInvocationPort'
 import type { DshRunSnapshot, DshRunStatus } from './dshInvocationOutcome'
 
 const STATUSES: readonly DshRunStatus[] = ['queued', 'running', 'completed', 'stopped', 'failed']
 
-/** run 视图 → 端口认的快照；认不出的形状返回 undefined（调用方按「读不到」处理）。 */
-export function dshRunSnapshotOf(value: unknown): DshRunSnapshot | undefined {
-  if (value === null || typeof value !== 'object') return undefined
+/** `/api/bot` 的信封：`{ ok, value }` 或 `{ ok:false, error:{ code, message } }`。 */
+function envelopeOf(value: unknown): Readonly<{ ok: true; value: unknown } | { ok: false; code: string; message?: string }> {
+  if (value === null || typeof value !== 'object') return { ok: false, code: 'dsh-envelope-invalid' }
   const record = value as Record<string, unknown>
-  if (typeof record.runId !== 'string' || !STATUSES.includes(record.status as DshRunStatus)) return undefined
-  const output = record.output as Record<string, unknown> | null | undefined
-  const error = record.error as Record<string, unknown> | null | undefined
-  return Object.freeze({
-    runId: record.runId,
-    status: record.status as DshRunStatus,
-    output: output === null || output === undefined ? null : Object.freeze({
-      text: typeof output.text === 'string' ? output.text : null,
-      ...(typeof output.truncated === 'boolean' ? { truncated: output.truncated } : {})
-    }),
-    error: error === null || error === undefined ? null : Object.freeze({
-      code: typeof error.code === 'string' ? error.code : null,
-      message: typeof error.message === 'string' ? error.message : null
-    }),
-    ...(record.pendingAction === undefined ? {} : { pendingAction: record.pendingAction })
-  })
+  if (record.ok === true) return { ok: true, value: record.value }
+  const error = record.error as Record<string, unknown> | undefined
+  const code = typeof error?.code === 'string' ? error.code : 'dsh-envelope-invalid'
+  const message = typeof error?.message === 'string' ? error.message : undefined
+  return { ok: false, code, ...(message === undefined ? {} : { message }) }
 }
+
+/** `chat` 的一页：`{ sessionId, items, cursor }`；items 里 `kind === 'bot'` 的才是助手文本。 */
+export function botTextsOf(page: unknown): readonly Readonly<{ seq: number; turn?: number; text: string }>[] {
+  const items = (page as { items?: unknown } | undefined)?.items
+  if (!Array.isArray(items)) return []
+  const out: { seq: number; turn?: number; text: string }[] = []
+  for (const item of items) {
+    const record = item as Record<string, unknown>
+    if (record.kind !== 'bot' || typeof record.text !== 'string' || record.text.trim() === '') continue
+    const seq = typeof record.seq === 'number' && Number.isInteger(record.seq) ? record.seq : 0
+    out.push({ seq, ...(typeof record.turn === 'number' ? { turn: record.turn } : {}), text: record.text })
+  }
+  return out
+}
+
+type ChatState = { baselineCount: number; stablePolls: number; lastCount: number }
 
 export function createDshHttpTransport(input: Readonly<{
   /** `bypassEmbedProcess.state()` 给的 url（带 token）；只在内存里传，不落盘不打印。 */
   url: string
   fetchImpl: typeof fetch
+  /** 降级判据的日志出口（每次 invoke 只打一行）。 */
+  onHeuristic?: (fields: Readonly<{ mode: 'chat-poll'; stablePolls: number }>) => void
 }>): DshInvocationTransport {
   const origin = new URL(input.url).origin
   let cookie: string | undefined
-  /** 先握手拿 cookie；同一传输实例只握手一次。失败返回 undefined（调用方落具名原因）。 */
-  const ensureCookie = async (): Promise<string | undefined> => {
-    if (cookie !== undefined) return cookie
+  const chats = new Map<string, ChatState>()
+  const loggedHeuristic = new Set<string>()
+
+  const ensureCookie = async (): Promise<void> => {
+    if (cookie !== undefined) return
     try {
       const response = await input.fetchImpl(input.url, { method: 'GET' })
       const raw = response.headers.get('set-cookie') ?? ''
       const pair = raw.split(';')[0]?.trim() ?? ''
       if (pair.includes('=')) cookie = pair
-      return cookie
     } catch {
-      return undefined
+      // 拿不到 Set-Cookie 不等于没凭据：Electron 的 net.fetch 自带 cookie jar（真机 2026-12-05 的教训）。
     }
   }
-  const headers = (extra: Record<string, string> = {}): Record<string, string> =>
-    ({ ...(cookie === undefined ? {} : { cookie }), ...extra })
+
+  const post = async (endpoint: string, payload: Record<string, unknown>): Promise<Readonly<{ ok: boolean; value: unknown; code?: string }>> => {
+    await ensureCookie()
+    const response = await input.fetchImpl(`${origin}/api/bot`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(cookie === undefined ? {} : { cookie })
+      },
+      body: JSON.stringify({ endpoint, payload })
+    })
+    if (response.status === 405) return { ok: false, value: undefined, code: 'http-405' }
+    if (response.status === 401 || response.status === 403) return { ok: false, value: undefined, code: 'dsh-unauthorized' }
+    if (response.status === 404) return { ok: false, value: undefined, code: 'dsh-route-not-found' }
+    const body = await response.json().catch(() => undefined)
+    const envelope = envelopeOf(body)
+    return envelope.ok ? { ok: true, value: envelope.value } : { ok: false, value: undefined, code: envelope.code }
+  }
+
+  const readChat = async (botId: string): Promise<unknown> => {
+    const page = await post('chat', { botId })
+    return page.ok ? page.value : undefined
+  }
 
   return Object.freeze({
-    async postMessage({ botId, text, idempotencyKey, waitSeconds, signal }) {
-      // 握手**尽力而为**：Electron 的 net.fetch 自带 cookie jar，Set-Cookie 读不到不等于没拿到
-      // （真机：读不到 header，但同源 POST 照样被服务端接受）。所以不在这里提前判死——
-      // 真鉴权失败会让服务端自己回 401/403，那才是 `dsh-unauthorized`。
-      await ensureCookie()
-      const response = await input.fetchImpl(`${origin}/v1/bots/${encodeURIComponent(botId)}/messages`, {
-        method: 'POST',
-        headers: headers({ 'content-type': 'application/json', 'idempotency-key': idempotencyKey }),
-        // `wait` 让服务端跑完再回（200 终态）；自检要的是「一跳能不能完成」，用同步等待而不是异步轮询。
-        body: JSON.stringify({ text, ...(waitSeconds === undefined ? { wait: 0 } : { wait: waitSeconds }) }),
-        ...(signal === undefined ? {} : { signal })
-      })
-      if (response.status === 404) {
-        // 404 分两种：`/v1/bots/{id}/messages` 下的 404 是「没有这个 bot」；
-        // 其它 404 说明我们**路径写错了**（真机：`/api/bot/...` 被 `segments[0] !== 'v1'` 直接拒），
-        // 两者混成一个码会把路由问题伪装成「bot 不存在」。
-        return { status: 404, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: 'dsh-bot-not-found', message: 'bot-not-found' } } }
+    async postMessage({ botId, text, idempotencyKey }) {
+      // 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
+      const page = await readChat(botId)
+      const baselineCount = botTextsOf(page).length
+      chats.set(botId, { baselineCount, stablePolls: 0, lastCount: baselineCount })
+      const sent = await post('send', { sessionId: botId, text, requestId: idempotencyKey })
+      if (!sent.ok) {
+        return {
+          status: 0, runId: botId, replayed: false,
+          snapshot: { runId: botId, status: 'failed', error: { code: sent.code ?? 'dsh-send-failed' } }
+        }
       }
-      if (response.status === 401 || response.status === 403) {
-        return { status: response.status, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: 'dsh-unauthorized', message: `http-${response.status}` } } }
-      }
-      const body = await response.json().catch(() => undefined)
-      const snapshot = dshRunSnapshotOf(body)
-      if (snapshot === undefined) {
-        return { status: response.status, runId: '', replayed: false, snapshot: { runId: '', status: 'failed', error: { code: `http-${response.status}` } } }
-      }
-      const replayed = (body as { replayed?: unknown }).replayed === true
-      return { status: response.status, runId: snapshot.runId, replayed, snapshot }
+      return { status: 202, runId: botId, replayed: false, snapshot: { runId: botId, status: 'running' } }
     },
+
     async readRun(runId) {
-      const paired = await ensureCookie()
-      if (paired === undefined) return undefined
-      const response = await input.fetchImpl(`${origin}/v1/runs/${encodeURIComponent(runId)}`, { headers: headers() })
-      if (response.status === 404) return undefined
-      const body = await response.json().catch(() => undefined)
-      return dshRunSnapshotOf(body)
+      const page = await readChat(runId)
+      const texts = botTextsOf(page)
+      const state = chats.get(runId) ?? { baselineCount: 0, stablePolls: 0, lastCount: 0 }
+      const fresh = texts.filter((item) => item.seq > 0 ? true : true).slice(state.baselineCount)
+      if (texts.length === state.lastCount) state.stablePolls += 1
+      else state.stablePolls = 0
+      state.lastCount = texts.length
+      chats.set(runId, state)
+      if (fresh.length === 0) return { runId, status: 'running' }
+      if (state.stablePolls < 2) return { runId, status: 'running' }
+      if (!loggedHeuristic.has(runId)) {
+        loggedHeuristic.add(runId)
+        const fields = { mode: 'chat-poll' as const, stablePolls: state.stablePolls }
+        if (input.onHeuristic !== undefined) input.onHeuristic(fields)
+        // 没接日志口也要留痕：这条判据是降级的，出事时要能从 app.log 看出来用的是哪条。
+        else console.warn(JSON.stringify({ marker: 'dsh-terminal-heuristic', ...fields }))
+      }
+      // 降级判据成立：基线之后的 bot 文本就是这一轮的输出（可能分多条）。
+      return {
+        runId, status: 'completed',
+        output: { text: fresh.map((item) => item.text).join('\n') }
+      }
     }
   })
 }

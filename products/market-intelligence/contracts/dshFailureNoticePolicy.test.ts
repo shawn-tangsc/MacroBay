@@ -16,7 +16,7 @@ const allCodes = Object.keys(dshFailureNoticePolicy) as DshFailureCode[]
 describe('DSH 报错的通知分层', () => {
   it('keeps task-level failures on their own task notice — never a second notification', () => {
     const taskCodes = allCodes.filter((code) => dshFailureNoticePolicy[code].layer === 'task')
-    expect(taskCodes).toEqual(['dsh-unauthorized', 'dsh-bot-not-found', 'dsh-route-not-found', 'dsh-bot-id-unresolved', 'dsh-run-timeout', 'dsh-run-failed', 'dsh-run-stopped', 'dsh-empty-output', 'dsh-output-truncated'])
+    expect(taskCodes).toEqual(['dsh-unauthorized', 'dsh-bot-not-found', 'dsh-route-not-found', 'dsh-endpoint-method', 'dsh-bot-id-unresolved', 'dsh-run-timeout', 'dsh-run-failed', 'dsh-run-stopped', 'dsh-empty-output', 'dsh-output-truncated'])
     for (const code of taskCodes) {
       // 任务级永远不新开系统通知，也不自己额外推手机（它随任务自己那条通知走）。
       expect(dshFailureNoticePolicy[code].phone, code).toBe(false)

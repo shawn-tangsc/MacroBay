@@ -1,98 +1,97 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { dshOutcomeOf } from './dshInvocationOutcome'
-import { createDshHttpTransport, dshRunSnapshotOf } from './dshHttpTransport'
+import { botTextsOf, createDshHttpTransport } from './dshHttpTransport'
 
 /**
- * 传输层字段名与状态码取自安装包 `src/host/api/routes.js`：
- * `POST /api/bot/{botId}/messages`（body `{text,wait}`，响应体就是 run 视图，200 终态/202 队列）、
- * `GET /api/bot/runs/{runId}`、鉴权先 `GET <url>` 拿 Set-Cookie。
+ * host 桥传输层（`POST /api/bot { endpoint, payload }`）。真机 2026-12-05：
+ * `/v1/bots/{id}/messages` 打 host 端口回 405——那是另一套要单独起的服务，不是这条路。
+ *
+ * 终态是**降级判据**（`chat` 没有状态字段）：基线后出现 bot 文本 + 连续两次无新增。
  */
 const URL_WITH_TOKEN = 'http://127.0.0.1:5000/?token=secret-token'
-const run = (overrides: Record<string, unknown> = {}) => ({
-  runId: 'run-1', status: 'running', output: null, error: null, ...overrides
+const botPage = (texts: readonly string[], seqBase = 1) => ({
+  sessionId: 'session-abc',
+  items: texts.map((text, index) => ({ kind: 'bot', text, seq: seqBase + index })),
+  cursor: null
 })
-const jsonResponse = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const envelope = (value: unknown) => new Response(JSON.stringify({ ok: true, value }), { status: 200, headers: { 'content-type': 'application/json' } })
 
-describe('DSH HTTP 传输层', () => {
-  it('handshakes once, sends with the idempotency key, and reads the run straight from the response', async () => {
-    const calls: Array<{ url: string; init?: RequestInit }> = []
+const transportOf = (handlers: {
+  chat: () => unknown
+  send?: () => Response
+  fetchLog?: string[]
+}) => (async (url: string, init?: RequestInit) => {
+  handlers.fetchLog?.push(url)
+  if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+  const body = JSON.parse(String(init?.body)) as { endpoint: string }
+  if (body.endpoint === 'chat') return envelope(handlers.chat())
+  return handlers.send?.() ?? envelope({ queued: true })
+}) as unknown as typeof fetch
+
+describe('DSH host 桥传输层', () => {
+  it('talks the host bridge: /api/bot with endpoint+payload, never /v1', async () => {
+    const calls: Array<{ url: string; endpoint: string; payload: Record<string, unknown> }> = []
     const fetchImpl = (async (url: string, init?: RequestInit) => {
-      calls.push({ url, init })
-      if ((init?.method ?? 'GET') === 'GET') {
-        return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/; HttpOnly' } })
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      calls.push({ url, endpoint: body.endpoint, payload: body.payload })
+      if (body.endpoint === 'chat') return envelope(botPage([]))
+      return envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+    await transport.postMessage({ botId: 'session-abc', text: '在吗', idempotencyKey: 'k-1' })
+    // 逐字断言：走 /api/bot，body 里带 endpoint 与 payload（写错即红）。
+    for (const call of calls) {
+      expect(call.url).toBe('http://127.0.0.1:5000/api/bot')
+      expect(call.url).not.toContain('/v1')
+    }
+    expect(calls.map((call) => call.endpoint)).toEqual(['chat', 'send'])
+    expect(calls[1]!.payload).toMatchObject({ sessionId: 'session-abc', text: '在吗', requestId: 'k-1' })
+  })
+
+  it('uses the documented fallback completion: new bot text plus two quiet polls', async () => {
+    let polls = 0
+    const fetchImpl = transportOf({
+      chat: () => {
+        polls += 1
+        // 第一次（基线）空；之后出现一条；再两次没有新增 → 判完成。
+        return polls <= 1 ? botPage([]) : botPage(['在'])
       }
-      return jsonResponse(200, run({ status: 'completed', output: { text: '在' } }))
-    }) as unknown as typeof fetch
+    })
     const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
-    const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: '在吗', idempotencyKey: 'k-1' })
-    expect(posted).toMatchObject({ status: 200, runId: 'run-1', replayed: false })
-    expect(posted.snapshot).toMatchObject({ status: 'completed', output: { text: '在' } })
-    // 请求走的是公开面：/api/bot/{botId}/messages，带 Idempotency-Key 与 cookie；token 不出现。
-    const post = calls.find((call) => call.init?.method === 'POST')!
-    // 逐字断言公开面路径：写错前缀（例如 /api/bot/...）在真机上会被 `segments[0] !== 'v1'` 直接拒成 404。
-    expect(post.url).toBe('http://127.0.0.1:5000/v1/bots/zodiac-rabbit/messages')
-    expect((post.init!.headers as Record<string, string>)['idempotency-key']).toBe('k-1')
-    expect((post.init!.headers as Record<string, string>).cookie).toContain('session=abc')
-    expect(post.url).not.toContain('token')
-    // 握手只做一次（第二次不再 GET 根地址）。
-    expect(calls.filter((call) => call.url === URL_WITH_TOKEN)).toHaveLength(1)
+    const posted = await transport.postMessage({ botId: 'session-abc', text: '在吗', idempotencyKey: 'k' })
+    expect(posted.snapshot.status).toBe('running')
+    expect(await transport.readRun('session-abc')).toMatchObject({ status: 'running' })
+    expect(await transport.readRun('session-abc')).toMatchObject({ status: 'running' })
+    expect(await transport.readRun('session-abc')).toMatchObject({ status: 'completed', output: { text: '在' } })
   })
 
-  it('reads a queued run through the run view route', async () => {
-    const fetchImpl = (async (url: string, init?: RequestInit) => {
-      if ((init?.method ?? 'GET') === 'GET' && url === URL_WITH_TOKEN) {
-        return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
-      }
-      if (url.endsWith('/v1/runs/run-9')) return jsonResponse(200, run({ runId: 'run-9', status: 'completed', output: { text: '第二轮' } }))
-      return jsonResponse(202, run({ runId: 'run-9', status: 'running' }))
-    }) as unknown as typeof fetch
-    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
-    const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })
-    expect(posted.status).toBe(202)
-    await expect(transport.readRun('run-9')).resolves.toMatchObject({ status: 'completed', output: { text: '第二轮' } })
-  })
-
-  it('does not give up when no Set-Cookie is readable: Electron keeps the cookie in its jar', async () => {
-    // 真机（2026-12-05 15:11）：Set-Cookie 读不到，但同源 POST 本来就能被接受；
-    // 之前拿不到 header 就提前返回 dsh-unauthorized，是自己把链路判死的。
-    const calls: string[] = []
-    const fetchImpl = (async (url: string, init?: RequestInit) => {
-      calls.push(url)
+  it('maps 405 to its own code instead of a generic run failure', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
       if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
-      return jsonResponse(200, run({ status: 'completed', output: { text: '在' } }))
+      return new Response('', { status: 405 })
     }) as unknown as typeof fetch
     const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
-    const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })
-    expect(posted.snapshot).toMatchObject({ status: 'completed', output: { text: '在' } })
-    // 没有 cookie 头也照发（同源请求由运行时 cookie jar 负责）。
-    expect(calls.some((url) => url.endsWith('/messages'))).toBe(true)
+    const posted = await transport.postMessage({ botId: 'session-abc', text: 'x', idempotencyKey: 'k' })
+    expect(posted.snapshot).toMatchObject({ error: { code: 'http-405' } })
+    expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-endpoint-method', retryable: false })
   })
 
-  it('turns a real 401 into dsh-unauthorized instead of a generic run failure', async () => {
-    const fetchImpl = (async (url: string, init?: RequestInit) => {
-      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
-      return jsonResponse(401, { error: { code: 'missing-token' } })
-    }) as unknown as typeof fetch
-    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
-    const posted = await transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })
-    expect(posted.status).toBe(401)
-    expect(posted.snapshot).toMatchObject({ error: { code: 'dsh-unauthorized' } })
-    // 映射层也把它当独立码，不落成 run-stopped。
-    expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-unauthorized', retryable: false })
+  it('logs the fallback heuristic once per run', async () => {
+    const onHeuristic = vi.fn()
+    let polls = 0
+    const fetchImpl = transportOf({ chat: () => { polls += 1; return polls <= 1 ? botPage([]) : botPage(['在']) } })
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl, onHeuristic })
+    await transport.postMessage({ botId: 'session-b', text: 'x', idempotencyKey: 'k' })
+    await transport.readRun('session-b')
+    await transport.readRun('session-b')
+    await transport.readRun('session-b')
+    expect(onHeuristic).toHaveBeenCalledTimes(1)
   })
 
-  it('never throws when the endpoint is unreachable', async () => {
-    const fetchImpl = (async () => { throw new Error('connect ECONNREFUSED') }) as unknown as typeof fetch
-    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
-    await expect(transport.postMessage({ botId: 'zodiac-rabbit', text: 'x', idempotencyKey: 'k' })).rejects.toThrow()
-    await expect(transport.readRun('run-1')).resolves.toBeUndefined()
-  })
-
-  it('rejects a run view it cannot recognise (no runId / unknown status)', () => {
-    expect(dshRunSnapshotOf({ status: 'completed' })).toBeUndefined()
-    expect(dshRunSnapshotOf({ runId: 'r', status: 'weird' })).toBeUndefined()
-    expect(dshRunSnapshotOf({ runId: 'r', status: 'completed', output: { text: 'x' } })).toMatchObject({ runId: 'r' })
+  it('reads only bot text items, ignoring tool steps and empty bubbles', () => {
+    expect(botTextsOf({ items: [{ kind: 'bot', text: '答案', seq: 3 }, { kind: 'tool', text: 'x', seq: 4 }, { kind: 'bot', text: '   ', seq: 5 }] }))
+      .toEqual([{ seq: 3, text: '答案' }])
   })
 })
