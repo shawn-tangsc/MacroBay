@@ -16,8 +16,12 @@ import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
 
 const URL_WITH_TOKEN = 'http://127.0.0.1:5000/?token=tok'
 
+/**
+ * 平台适配器（net.fetch）在 `redirect: 'manual'` 下会**取消** 303（真机日志 `Redirect was cancelled`），
+ * 拿不到 Set-Cookie。所以现在握手是「跟随重定向、靠 cookie 罐」，这里用 200 表示已通过鉴权。
+ */
 function handshakeOk(): Response {
-  return new Response(null, { status: 303, headers: { 'set-cookie': 'dsh-session=abc; Path=/; HttpOnly' } })
+  return new Response('', { status: 200 })
 }
 
 function created(id: string): Response {
@@ -57,13 +61,18 @@ describe('建角色：成功路径', () => {
     const fetchImpl = vi.fn(async (input: string | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push(`${init?.method ?? 'GET'} ${url}`)
-      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      if ((init?.method ?? 'GET') === 'GET') {
+        // 生产走 net.fetch：`redirect: 'manual'` 会取消重定向（Redirect was cancelled），
+        // 303 的 Set-Cookie 因此永远拿不到。这条守卫钉住「握手必须跟随重定向」。
+        expect(init?.redirect).toBeUndefined()
+        return handshakeOk()
+      }
       const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name: string; model: string; instructions: string } }
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
       expect(body.payload.instructions).toContain(BYPASS_DATA_GUARD)
-      // cookie 必须带上
-      expect(String((init?.headers as Record<string, string>).cookie)).toContain('dsh-session=abc')
+      // 不再手动带 cookie：同源 cookie 由网络栈自动附上（这正是修 303 的关键）
+      expect((init?.headers as Record<string, string>).cookie).toBeUndefined()
       return created(`session-${body.payload.name}`)
     }) as unknown as typeof fetch
 
@@ -97,12 +106,12 @@ describe('建角色：成功路径', () => {
 })
 
 describe('建角色：三种失败分开，且失败就停手', () => {
-  it('握手失败（拿不到 cookie）→ auth-rejected', async () => {
+  it('握手被拒（401）→ auth-rejected', async () => {
     const outcome = await ensureDsBotRoster({
       url: URL_WITH_TOKEN,
       plans,
       existingNames: [],
-      fetchImpl: (async () => new Response(null, { status: 200 })) as unknown as typeof fetch,
+      fetchImpl: (async () => new Response(null, { status: 401 })) as unknown as typeof fetch,
       sessionExists: () => true
     })
     expect(outcome.failure?.kind).toBe('auth-rejected')

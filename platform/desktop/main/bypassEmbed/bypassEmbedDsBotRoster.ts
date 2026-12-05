@@ -213,10 +213,12 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   try {
     const url = new URL(deps.url)
     base = url.origin
-    const handshake = await deps.fetchImpl(deps.url, { method: 'GET', redirect: 'manual' })
-    cookie = firstCookie(handshake)
-    if (cookie === null) {
-      outcome.failure = { kind: 'auth-rejected', detail: `handshake status ${handshake.status}, no session cookie` }
+    // **不要 `redirect: 'manual'`**：Electron 的 net.fetch（getPlatformFetch）在 manual 模式会取消
+    // 重定向（真机日志：`Redirect was cancelled`），303 + Set-Cookie 根本拿不到 → 每次都判死。
+    // 改成跟随重定向，让 Chromium 的 cookie 罐自己收下会话票据，后续同源 POST 自动带上。
+    const handshake = await deps.fetchImpl(deps.url, { method: 'GET' })
+    if (!handshake.ok) {
+      outcome.failure = { kind: 'auth-rejected', detail: `handshake status ${handshake.status}` }
       return outcome
     }
   } catch (error) {
@@ -229,7 +231,7 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     try {
       return await deps.fetchImpl(`${base}/api/bot`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', cookie: cookie as string },
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ endpoint, payload })
       })
     } catch (error) {
