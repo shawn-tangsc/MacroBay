@@ -24,6 +24,9 @@ import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
 import { ensureDsBotRoster, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
 import { buildRosterRunInput } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
+import { createDshHttpTransport } from '../dsh/dshHttpTransport'
+import { createDshInvocationPort } from '../dsh/dshInvocationPort'
+import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
@@ -164,6 +167,17 @@ export function createBypassEmbedComposition(input: {
           message: error instanceof Error ? error.message : String(error)
         })
       })
+      // DSH 起得来、角色也建完之后，**用端口自己发一条最小消息**验一遍链路（判据见
+      // `dshPortSelfCheck`：失败只落一行 `marker=dsh-port-selfcheck`，永不抛、不影响启动）。
+      // 走的是正式端口（http 传输 + 调用端口），不是另写一份探活——探活通过而正式链路坏掉，
+      // 正是「证了别的东西」的典型；这里只接线，端口内部行为一个字没动。
+      void createDshPortSelfCheck({
+        port: createDshInvocationPort({ transport: createDshHttpTransport({ url, fetchImpl: getPlatformFetch() }) }),
+        botId: 'zodiac-rabbit',
+        timeoutMs: 90_000
+      })().then(({ log, escalateSystemNotice }) => {
+        getPlatformLog().log(log.level, log.marker, { ...log, ...(escalateSystemNotice ? { escalateSystemNotice: true } : {}) })
+      }).catch(() => undefined)
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
