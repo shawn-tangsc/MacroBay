@@ -44,4 +44,16 @@ describe('channel ds-bot route store', () => {
     expect(second).toEqual(first)
     expect(memory.snapshot()).toEqual({ channels: { 'channel-a': { botName: '寅虎' } } })
   })
+
+  it('stores the per-channel exec switch next to the route, and only for that channel', async () => {
+    const memory = memoryStorage({ channels: { 'channel-a': { botName: '小道童一卦' } } })
+    const store = createChannelDsBotRouteStore(memory.storage)
+    await store.setExecAllowed('channel-b', true)
+    expect(await store.read()).toEqual({
+      'channel-a': { botName: '小道童一卦' },
+      'channel-b': { execAllowed: true }
+    })
+    // 关掉 = 删掉覆盖，回到「不写就是 false」。
+    expect(await store.setExecAllowed('channel-b', false)).toEqual({ 'channel-a': { botName: '小道童一卦' } })
+  })
 })

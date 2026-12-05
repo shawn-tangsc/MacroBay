@@ -28,17 +28,30 @@ export type DispatchFailureReason =
   | 'dispatch-dsbot-bot-missing'
   | 'dispatch-dsbot-timeout'
   | 'dispatch-dsbot-send-failed'
+  | 'dispatch-dsbot-not-allowed'
+  | 'dispatch-dsbot-tools-unrestricted'
   | 'dispatch-failed-unknown'
 
 /** 旁路端口回报的失败类型（与 `DispatchFailureReason` 一一对应，映射只此一处）。 */
-export type ChannelAnswerFailureKind = 'child-not-running' | 'auth-rejected' | 'bot-missing' | 'timeout' | 'send-failed'
+export type ChannelAnswerFailureKind =
+  | 'child-not-running'
+  | 'auth-rejected'
+  | 'bot-missing'
+  | 'timeout'
+  | 'send-failed'
+  /** 这个聊天没配对（白名单里没有它）：不回应内容，只留痕。 */
+  | 'not-allowed'
+  /** 这条频道没开「允许执行」，而 bot 的工具没受限：拒绝，别把命令执行接到公网入口上。 */
+  | 'tools-unrestricted'
 
 const DS_BOT_FAILURE_REASON: Record<ChannelAnswerFailureKind, DispatchFailureReason> = {
   'child-not-running': 'dispatch-dsbot-child-not-running',
   'auth-rejected': 'dispatch-dsbot-auth-rejected',
   'bot-missing': 'dispatch-dsbot-bot-missing',
   timeout: 'dispatch-dsbot-timeout',
-  'send-failed': 'dispatch-dsbot-send-failed'
+  'send-failed': 'dispatch-dsbot-send-failed',
+  'not-allowed': 'dispatch-dsbot-not-allowed',
+  'tools-unrestricted': 'dispatch-dsbot-tools-unrestricted'
 }
 
 /**
@@ -55,7 +68,12 @@ export type ChannelAnswerOutcome =
   | { ok: false; kind: ChannelAnswerFailureKind; detail?: string }
 
 /** 交给外接应答源时用的路由（由注入方按 `channelDsBotBinding` 决定，这里只执行）。 */
-export type ChannelAnswerPlan = Readonly<{ conversationKey: string; botName?: string }>
+export type ChannelAnswerPlan = Readonly<{
+  conversationKey: string
+  botName?: string
+  /** 这条频道是否允许驱动能执行命令/写文件的 bot（默认 false，由路由表决定）。 */
+  execAllowed: boolean
+}>
 
 export type ChannelAnswerSource = {
   /**
@@ -69,6 +87,7 @@ export type ChannelAnswerSource = {
     channelId: string
     conversationKey: string
     botName?: string
+    execAllowed: boolean
     text: string
     /** 幂等键（= dispatchId）：同一条入站重投递不会变成两次提问。 */
     requestId: string
@@ -201,6 +220,7 @@ export class ChannelInboundExecutionCoordinator {
           channelId: owner.channelId,
           conversationKey: plan.conversationKey,
           ...(plan.botName === undefined ? {} : { botName: plan.botName }),
+          execAllowed: plan.execAllowed,
           text: turn.text,
           requestId: owner.dispatchId
         })

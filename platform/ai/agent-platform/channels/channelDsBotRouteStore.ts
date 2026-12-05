@@ -1,6 +1,7 @@
 import {
   normalizeChannelDsBotConfig,
   withChannelDsBotBot,
+  withChannelDsBotExecAllowed,
   withChannelDsBotLocal,
   type ChannelDsBotConfig
 } from './channelDsBotBinding'
@@ -18,6 +19,7 @@ export type ChannelDsBotRouteStore = {
   read: () => Promise<ChannelDsBotConfig>
   setLocal: (channelId: string, local: boolean | null) => Promise<ChannelDsBotConfig>
   setBot: (channelId: string, botName: string | null) => Promise<ChannelDsBotConfig>
+  setExecAllowed: (channelId: string, allowed: boolean | null) => Promise<ChannelDsBotConfig>
 }
 
 type JsonLikeStorage = {
@@ -45,6 +47,9 @@ export function createChannelDsBotRouteStore(storage: JsonLikeStorage): ChannelD
     },
     async setBot(channelId, botName) {
       return write(withChannelDsBotBot(await read(), channelId, botName))
+    },
+    async setExecAllowed(channelId, allowed) {
+      return write(withChannelDsBotExecAllowed(await read(), channelId, allowed))
     }
   }
 }

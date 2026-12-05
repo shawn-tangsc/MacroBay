@@ -377,7 +377,7 @@ describe('ChannelInboundExecutionCoordinator', () => {
 describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
-  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string }) => Promise<unknown>, handles = true) {
+  function setup(answer: (input: { conversationKey: string; text: string; requestId: string; botName?: string; execAllowed: boolean }) => Promise<unknown>, handles = true) {
     const runtime = { sendMessage: vi.fn(async () => ({ assistantMessage: { data: { parts: [{ type: 'text', text: '本地回答' }] } } })) }
     const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
     const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
@@ -400,7 +400,7 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       runs: runs as never,
       failureText,
       answerSource: {
-        plan: ({ conversationHash }) => handles ? { conversationKey: conversationHash, botName: '寅虎' } : null,
+        plan: ({ conversationHash }) => handles ? { conversationKey: conversationHash, botName: '寅虎', execAllowed: false } : null,
         answer: answer as never
       }
     })
@@ -408,10 +408,11 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
   }
 
   it('answers through the external source, not the local agent, and delivers on the same inbound path', async () => {
-    const { coordinator, runtime, delivery, runs } = setup(async ({ conversationKey, text, requestId, botName }) => {
+    const { coordinator, runtime, delivery, runs } = setup(async ({ conversationKey, text, requestId, botName, execAllowed }) => {
       expect(conversationKey).toBe('hash-a') // 按聊天派生，不是 channelId
       expect(requestId).toBe('dispatch-a')   // 幂等键 = dispatchId
       expect(botName).toBe('寅虎')
+      expect(execAllowed).toBe(false)        // 默认不允许执行
       expect(text).toContain('你好')
       return { ok: true, text: '小道童的回答' }
     })
@@ -426,6 +427,26 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
     )
   })
 
+  it('passes the per-channel exec switch through to the port', async () => {
+    const seen: boolean[] = []
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: {
+        admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"hi"}'), keyRef: 'ref', keyRevision: 1 })),
+        getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+        finalizeDispatch: vi.fn(() => true), renewDispatchLease: vi.fn((value) => value)
+      } as never,
+      delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
+      cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext, encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 }) } as never,
+      runtime: { sendMessage: vi.fn() } as never,
+      answerSource: {
+        plan: ({ conversationHash }) => ({ conversationKey: conversationHash, execAllowed: true }),
+        answer: async ({ execAllowed }) => { seen.push(execAllowed); return { ok: true, text: 'ok' } }
+      }
+    })
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(seen).toEqual([true])
+  })
+
   it('leaves the local path untouched when the source does not handle this channel', async () => {
     const { coordinator, runtime, delivery } = setup(async () => ({ ok: true, text: '不该被用' }), false)
     await expect(coordinator.execute(claim)).resolves.toBe('completed')
@@ -434,7 +455,11 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
   })
 
   it('keeps the five failure kinds apart: distinct reason codes, and each reaches the reader', async () => {
-    const kinds = ['child-not-running', 'auth-rejected', 'bot-missing', 'timeout', 'send-failed'] as const
+    const kinds = [
+      'child-not-running', 'auth-rejected', 'bot-missing', 'timeout', 'send-failed',
+      // 安全闸的两条：未配对、未允许执行——各自一个码，读者文案不同。
+      'not-allowed', 'tools-unrestricted'
+    ] as const
     const seen: string[] = []
     for (const kind of kinds) {
       const { coordinator, delivery, runs, failureText } = setup(async () => ({ ok: false, kind, detail: 'stage' }))
@@ -450,6 +475,6 @@ describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）'
       )
       seen.push(code!.code!)
     }
-    expect(new Set(seen).size).toBe(5)
+    expect(new Set(seen).size).toBe(7)
   })
 })

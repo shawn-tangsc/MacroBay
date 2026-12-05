@@ -31,6 +31,7 @@ import { discordUserAgent } from '../../../ai/agent-platform/channels/discord/di
 import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn } from '../channelAttachmentTurnText'
+import { channelFailureText } from '../channelFailureText'
 import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
 import { recordRuntimeAudit } from '../../../ai/agent-platform/channels/channelRuntimeAuditRetention'
 import { pruneChannelRuntimeAudits } from '../../../ai/agent-platform/channels/channelRuntimeAuditPrune'
@@ -212,48 +213,7 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     runs: channelDispatchRuns,
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
-    failureText: async (kind, reason) => {
-      const language = (await settingsStore.get()).language
-      if (kind === 'run-interrupted') {
-        return language === 'zh-CN' ? '上一条消息处理被中断，请重新发送。' : 'The previous request was interrupted. Please send it again.'
-      }
-      // 真实原因说到手机上：读者不该只看到「处理失败」这种套话。
-      const zh: Record<string, string> = {
-        'dispatch-session-agent-mismatch': '这个对话绑的会话还属上一个助手，下一条消息会自动换过来。',
-        'dispatch-session-missing': '这个对话的会话不在了，下一条消息会重新建一个。',
-        'dispatch-model-missing': '这个助手还没配置可用的模型，先在设置里配好再发。',
-        'dispatch-quota-exhausted': '模型额度用尽了，今天暂时发不出去。',
-        'dispatch-network-unavailable': '模型服务连不上，稍后再试一次。',
-        'dispatch-payload-invalid': '这条消息没能解开，重新发一次试试。',
-        'dispatch-conversation-unbound': '这个对话还没绑定好，重新发一次试试。',
-        // 外接应答源（旁路）的五种失败：各说各的，别把「没起」「授权失效」「超时」混成一句。
-        'dispatch-dsbot-child-not-running': '回答服务还没准备好，稍后再发一次。',
-        'dispatch-dsbot-auth-rejected': '回答服务的授权失效了，需要在设置里重新连一次。',
-        'dispatch-dsbot-bot-missing': '这个频道要用的助手不在了，需要在设置里重新选一次。',
-        'dispatch-dsbot-timeout': '这次等太久没等到回答，可以再发一次。',
-        'dispatch-dsbot-send-failed': '这条消息没能交给回答服务，再发一次试试。'
-      }
-      const en: Record<string, string> = {
-        'dispatch-session-agent-mismatch': 'this conversation still uses the session of the previous assistant; the next message switches it.',
-        'dispatch-session-missing': 'the session for this conversation is gone; the next message creates a new one.',
-        'dispatch-model-missing': 'this assistant has no usable model yet; set one up first.',
-        'dispatch-quota-exhausted': 'the model quota is used up, so it cannot answer today.',
-        'dispatch-network-unavailable': 'the model service cannot be reached; try again shortly.',
-        'dispatch-payload-invalid': 'this message could not be decoded; send it again.',
-        'dispatch-conversation-unbound': 'this conversation is not bound yet; send again.',
-        'dispatch-dsbot-child-not-running': 'the answering service is not ready yet; send again shortly.',
-        'dispatch-dsbot-auth-rejected': 'the answering service lost its authorization; reconnect it in settings.',
-        'dispatch-dsbot-bot-missing': 'the assistant this channel uses is gone; choose it again in settings.',
-        'dispatch-dsbot-timeout': 'no answer arrived in time; you can send it again.',
-        'dispatch-dsbot-send-failed': 'this message could not reach the answering service; send it again.'
-      }
-      const table = language === 'zh-CN' ? zh : en
-      // 查不到就**如实说「原因没有记录下来」**：兜底句只承认兜底，不冒充解释。
-      if (reason && table[reason]) return table[reason]
-      return language === 'zh-CN'
-        ? '处理失败：具体原因没有记录下来，请稍后重试。'
-        : 'The request failed and the reason was not recorded. Please try again later.'
-    }
+    failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })
   })
   const channelInboundExecutionRunner = new ChannelInboundExecutionRunner({
     inbound: channelInboundRepository,
