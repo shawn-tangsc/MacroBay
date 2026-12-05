@@ -29,8 +29,11 @@ export const ZODIAC_AVATAR_ASSETS: Readonly<Record<string, string>> = Object.fre
   'zodiac-rabbit': 'assets/brand/agent-rabbit.jpg',
   'zodiac-dragon': 'assets/brand/agent-dragon.jpg',
   'zodiac-snake': 'assets/brand/agent-snake.jpg',
+  'zodiac-horse': 'assets/brand/agent-horse.jpg',
+  'zodiac-goat': 'assets/brand/agent-goat.jpg',
   'zodiac-monkey': 'assets/brand/agent-monkey.jpg',
   'zodiac-rooster': 'assets/brand/agent-rooster.jpg',
+  'zodiac-dog': 'assets/brand/agent-dog.jpg',
   'zodiac-pig': 'assets/brand/agent-pig.jpg'
 })
 
