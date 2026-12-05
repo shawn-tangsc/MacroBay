@@ -44,7 +44,7 @@ afterEach(() => {
   for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
-function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
+function make(input: { root: string; spawn: BypassEmbedProcessDeps['spawn']; readProcess?: BypassEmbedProcessDeps['readProcess']; kill?: BypassEmbedProcessDeps['kill']; timeoutMs?: number; resolveCredential?: () => Promise<{ ok: true; env: Readonly<Record<string, string>> } | { ok: false; snapshot: unknown }>; sweepOrphans?: () => void; resolveProxy?: () => Promise<{ decision: { kind: 'direct' } | { kind: 'proxy'; url: string }; bypassRules: string } | null>; sharedWritingBlock?: string; presetsFailure?: (reason: string) => void }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: input.timeoutMs ?? 200 }
   const kills: Array<{ pid: number; signal: string }> = []
   const process = createBypassEmbedProcess({
@@ -164,11 +164,16 @@ describe('旁路进程：单飞（一次打开只许一个子进程）', () => {
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
       resolveCredential: async () => {
         attempt += 1
-        return attempt === 1 ? null : { DEEPSEEK_API_KEY: 'sk' }
+        // 第一次 start() 内三次都拿不到 → 判死；之后（用户点重试）就能拿到。
+        // 2026-12-05：只判一次会把「还没就绪」判成「没有」，所以 start 内部会试三次。
+        return attempt <= 3
+          ? { ok: false as const, snapshot: { kind: 'key-unreadable', providers: [], attempt } }
+          : { ok: true as const, env: { DEEPSEEK_API_KEY: 'sk' } }
       }
     })
     await expect(process.start()).resolves.toEqual({ status: 'failed', reason: 'model-credential-missing' })
     expect(spawn).not.toHaveBeenCalled()
+    expect(attempt).toBe(3)
 
     const retry = process.start()
     await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1))
@@ -257,7 +262,7 @@ describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它�
     const { process } = make({
       root: tempRoot(),
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
-      resolveCredential: async () => null
+      resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } })
     })
     const state = await process.start()
     expect(state).toEqual({ status: 'failed', reason: 'model-credential-missing' })
@@ -271,7 +276,7 @@ describe('旁路进程：没有模型凭据就根本不启动（绝不先弹它�
     const { process, config } = make({
       root,
       spawn: spawn as unknown as BypassEmbedProcessDeps['spawn'],
-      resolveCredential: async () => ({ DEEPSEEK_API_KEY: 'sk-injected-into-env' })
+      resolveCredential: async () => ({ ok: true as const, env: { DEEPSEEK_API_KEY: 'sk-injected-into-env' } })
     })
     const pending = process.start()
     // 凭据是异步解析的：等 spawn 真的发生再喂地址，否则事件没人听。
@@ -721,7 +726,7 @@ describe('旁路进程：失败必须留痕（2026-12-05 查不动的那次）',
         process: createBypassEmbedProcess({
           config,
           killGraceMs: 5,
-          resolveCredential: async () => null,
+          resolveCredential: async () => ({ ok: false as const, snapshot: { kind: 'no-provider', providers: [] } }),
           onLog: (event, fields) => logs.push({ event, ...(fields === undefined ? {} : { fields }) }),
           deps: { spawn: (() => fakeChild()) as unknown as BypassEmbedProcessDeps['spawn'], readProcess: () => ({ command: 'x', startedAt: 'y' }), kill: () => {}, now: () => 0 }
         })

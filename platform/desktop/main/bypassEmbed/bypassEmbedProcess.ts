@@ -75,7 +75,10 @@ export function createBypassEmbedProcess(input: {
    * 模型凭据来源。返回 null ⇒ **不起子进程**，直接报 `model-credential-missing`。
    * 这条顺序是刻意的：先拿不到凭据就不启动，才可能做到「永远不弹出它的登录页」。
    */
-  resolveCredential?: () => Promise<Readonly<Record<string, string>> | null>
+  resolveCredential?: () => Promise<
+    | { ok: true; env: Readonly<Record<string, string>> }
+    | { ok: false; snapshot: unknown }
+  >
   /** 改名失败时的唯一出口：调用方留一条具名日志（页面不为一个名字打扰用户）。 */
   onWorkspaceTitleFailure?: (reason: string) => void
   /** 起进程前扫一遍孤儿（命令行是 --profile web 且打开着我们私有根的进程）。 */
@@ -205,9 +208,19 @@ export function createBypassEmbedProcess(input: {
     // 先把凭据要到手：拿不到就根本不启动，界面显示我们自己的话。
     let credentialEnv: Readonly<Record<string, string>> = {}
     if (input.resolveCredential !== undefined) {
-      const resolved = await input.resolveCredential()
-      if (resolved === null) return fail('model-credential-missing')
-      credentialEnv = resolved
+      // vault 可能刚好在解锁（几百毫秒级）：给它两三次机会，界面这段时间仍是「正在准备」。
+      // 持久失败再判死，并把**当时看到的供应商清单**记进日志（2026-12-05：只记 reason 查不动）。
+      let resolved = await input.resolveCredential()
+      for (const waitMs of [300, 900]) {
+        if (resolved.ok) break
+        await new Promise((resolve) => setTimeout(resolve, waitMs))
+        resolved = await input.resolveCredential()
+      }
+      if (!resolved.ok) {
+        input.onLog?.('bypass.credential', { snapshot: resolved.snapshot })
+        return fail('model-credential-missing')
+      }
+      credentialEnv = resolved.env
     }
     const precondition = preconditionFailure(config.launch)
     if (precondition !== null) return fail(precondition)

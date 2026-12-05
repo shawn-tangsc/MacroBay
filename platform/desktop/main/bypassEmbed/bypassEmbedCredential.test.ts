@@ -6,67 +6,108 @@ import {
 } from './bypassEmbedCredential'
 
 /**
- * 凭据来源的三条边界：
- *  - 只认 **DeepSeek 官方**那条路由（`DEEPSEEK_API_KEY` 是它的名字，别家的 key 不冒充）；
- *  - 要求启用 + key 可用；
- *  - 拿不到就 null —— 调用方据此**不启动**子进程，页面永远不会先露出它的登录页。
+ * 2026-12-05 线上事故的回归点：`apiKeyAvailability` 在**本进程还没读过 key** 时是 `unverified`，
+ * 只有运行期真的读一次才变 `available`。所以「要求 available」等于「要求它先被用过一次」——
+ * 重启后必然误判成没有凭据。这里把三种可用状态都钉住。
  */
-const available = { id: 'deepseek', enabled: true, apiKeyAvailability: 'available' as const }
 
-describe('旁路凭据来源', () => {
-  it('DeepSeek 可用 → 只交一个环境变量', async () => {
+const provider = (over: Partial<{ id: string; enabled: boolean; apiKeyAvailability: 'unverified' | 'available' | 'unavailable' }> = {}) => ({
+  id: 'deepseek',
+  enabled: true,
+  apiKeyAvailability: 'unverified' as const,
+  ...over
+})
+
+describe('旁路凭据：可用判定不能依赖「已经被用过一次」', () => {
+  it('unverified（启动装载后的正常状态）→ 直接读 vault，可用', async () => {
     const source = createBypassEmbedCredentialSource({
-      getProviderState: async () => ({ providers: [available] }),
-      revealApiKey: async () => 'sk-live-key'
+      getProviderState: async () => ({ providers: [provider()] }),
+      revealApiKey: async () => 'key-material'
     })
-    await expect(source.resolve()).resolves.toEqual({ [DEEPSEEK_API_KEY_ENV]: 'sk-live-key' })
+    await expect(source.resolve()).resolves.toEqual({ ok: true, env: { [DEEPSEEK_API_KEY_ENV]: 'key-material' } })
   })
 
-  it('配的是别家供应商 → 不冒充，返回 null', async () => {
+  it('available（运行期读过一次之后）→ 同样可用', async () => {
+    const source = createBypassEmbedCredentialSource({
+      getProviderState: async () => ({ providers: [provider({ apiKeyAvailability: 'available' })] }),
+      revealApiKey: async () => 'key-material'
+    })
+    await expect(source.resolve()).resolves.toMatchObject({ ok: true })
+  })
+
+  it('unavailable 只是上一次读取失败的缓存 → 这次仍去读，读到就算可用', async () => {
+    const source = createBypassEmbedCredentialSource({
+      getProviderState: async () => ({ providers: [provider({ apiKeyAvailability: 'unavailable' })] }),
+      revealApiKey: async () => 'key-material'
+    })
+    await expect(source.resolve()).resolves.toMatchObject({ ok: true })
+  })
+})
+
+describe('旁路凭据：失败要带现场（不含密钥材料）', () => {
+  it('没配 DeepSeek → no-provider，快照里有别的供应商的启用与可用状态', async () => {
     const source = createBypassEmbedCredentialSource({
       getProviderState: async () => ({
-        providers: [{ id: 'some-gateway', enabled: true, apiKeyAvailability: 'available' }]
+        providers: [{ id: 'other-gateway', enabled: true, apiKeyAvailability: 'available' }]
       }),
-      revealApiKey: async () => 'sk-other-vendor'
+      revealApiKey: async () => 'not-used'
     })
-    await expect(source.resolve()).resolves.toBeNull()
+    const result = await source.resolve()
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.snapshot.kind).toBe('no-provider')
+    expect(result.snapshot.providers).toEqual([{ id: 'other-gateway', enabled: true, availability: 'available' }])
+    expect(JSON.stringify(result.snapshot)).not.toContain('not-used')
   })
 
-  it.each([
-    [{ ...available, enabled: false }],
-    [{ ...available, apiKeyAvailability: 'unavailable' as const }],
-    [{ ...available, apiKeyAvailability: undefined }]
-  ])('未启用 / key 不可用 → null（%j）', async (provider) => {
+  it('配了但没启用 → disabled', async () => {
     const source = createBypassEmbedCredentialSource({
-      getProviderState: async () => ({ providers: [provider] }),
-      revealApiKey: async () => 'sk-live-key'
+      getProviderState: async () => ({ providers: [provider({ enabled: false })] }),
+      revealApiKey: async () => 'key-material'
     })
-    await expect(source.resolve()).resolves.toBeNull()
+    const result = await source.resolve()
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.snapshot.kind).toBe('disabled')
   })
 
-  it('reveal 抛错或给空串 → null，不把异常往上抛', async () => {
-    const throwing = createBypassEmbedCredentialSource({
-      getProviderState: async () => ({ providers: [available] }),
+  it('vault 读失败 → key-unreadable + 原始信息（不吞）', async () => {
+    const source = createBypassEmbedCredentialSource({
+      getProviderState: async () => ({ providers: [provider()] }),
       revealApiKey: async () => {
         throw new Error('vault-locked')
       }
     })
-    await expect(throwing.resolve()).resolves.toBeNull()
-
-    const empty = createBypassEmbedCredentialSource({
-      getProviderState: async () => ({ providers: [available] }),
-      revealApiKey: async () => '   '
-    })
-    await expect(empty.resolve()).resolves.toBeNull()
+    const result = await source.resolve()
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.snapshot.kind).toBe('key-unreadable')
+    expect(result.snapshot.detail).toContain('vault-locked')
+    expect(result.snapshot.providers[0]).toEqual({ id: 'deepseek', enabled: true, availability: 'unverified' })
   })
 
-  it('读设置失败 → null（宁可不启动，也不带着空凭据起）', async () => {
+  it('读到空串 → key-unreadable', async () => {
+    const source = createBypassEmbedCredentialSource({
+      getProviderState: async () => ({ providers: [provider()] }),
+      revealApiKey: async () => '   '
+    })
+    const result = await source.resolve()
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.snapshot.kind).toBe('key-unreadable')
+  })
+
+  it('状态读取本身抛错 → state-error + 原因', async () => {
     const source = createBypassEmbedCredentialSource({
       getProviderState: async () => {
-        throw new Error('settings-unreadable')
+        throw new Error('store-not-ready')
       },
-      revealApiKey: async () => 'sk-live-key'
+      revealApiKey: async () => 'key-material'
     })
-    await expect(source.resolve()).resolves.toBeNull()
+    const result = await source.resolve()
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.snapshot.kind).toBe('state-error')
+    expect(result.snapshot.detail).toContain('store-not-ready')
   })
 })
