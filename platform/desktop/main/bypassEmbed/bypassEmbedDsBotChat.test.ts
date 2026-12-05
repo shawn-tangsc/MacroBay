@@ -210,3 +210,37 @@ describe('自动拉起与两段超时（架构师 ④）', () => {
     expect(clock).toBeGreaterThanOrEqual(10)
   })
 })
+
+describe('受限工具集按 preset 判（不再恒 true）', () => {
+  const fetchOk = (): typeof fetch => (async (_url: string | URL, init?: RequestInit) => {
+    if ((init?.method ?? 'GET') === 'GET') return handshake()
+    const body = JSON.parse(String(init?.body)) as { endpoint: string }
+    if (body.endpoint === 'send') return json({ ok: true })
+    return json({ items: [{ role: 'assistant', text: '在。' }] })
+  }) as unknown as typeof fetch
+
+  it('bot 的 preset 就是受限 preset → 放行', async () => {
+    const chat = make({
+      readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'channel-restricted' }],
+      restrictedPreset: 'channel-restricted',
+      isRestrictedToolsEnforced: undefined,
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: fetchOk()
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toMatchObject({ ok: true })
+  })
+
+  it('bot 用的是带 bash 的普通 preset → tools-unrestricted（拒绝）', async () => {
+    const chat = make({
+      readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'chief' }],
+      restrictedPreset: 'channel-restricted',
+      isRestrictedToolsEnforced: undefined,
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: fetchOk()
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' }))
+      .resolves.toMatchObject({ ok: false, kind: 'tools-unrestricted' })
+  })
+})

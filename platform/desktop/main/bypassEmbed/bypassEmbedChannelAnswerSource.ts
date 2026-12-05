@@ -51,6 +51,8 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
     readBots: async () => readBotsForRoster(deps.dshHome),
     fetchImpl: deps.fetchImpl,
     isConversationAllowed: (key) => allowlist(key),
+    // 受限判据：频道 bot 的 preset 必须是那个只读 preset（名字在 bypassEmbedPresets 里定义）。
+    restrictedPreset: 'channel-restricted',
     ...(deps.isRestrictedToolsEnforced === undefined ? {} : { isRestrictedToolsEnforced: deps.isRestrictedToolsEnforced })
   })
   source = { sendToDsBot: chat.sendToDsBot }

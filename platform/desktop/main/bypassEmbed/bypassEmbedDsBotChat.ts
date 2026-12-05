@@ -52,7 +52,7 @@ export type DsBotChatDeps = {
   /** 把子进程拉起来并给出带 token 的地址；复用现有 start() 的单飞（不会起第二个进程）。 */
   ensureChild: () => Promise<{ ok: true; url: string } | { ok: false; detail?: string }>
   /** 从 bot 存档读 { id, name }（chief 由它自建，名字就是 CHIEF_NAME）。 */
-  readBots: () => Promise<ReadonlyArray<{ id: string; name: string }>>
+  readBots: () => Promise<ReadonlyArray<{ id: string; name: string; agentPreset?: string }>>
   fetchImpl: typeof fetch
   /** 目标 bot 名；缺省用主 Bot（小道童一卦）。 */
   botName?: string
@@ -60,10 +60,14 @@ export type DsBotChatDeps = {
   isConversationAllowed: (conversationKey: string) => boolean
   /**
    * 受限工具集是否已生效（禁 bash/write/edit，只给只读）。
-   * 返回 false 就 fail-closed：不让频道驱动一个能跑命令的 bot。今天由适配器层保证；
-   * ds-bot 侧若能按会话给工具集，再把它接进来。
+   *
+   * 判据按 ds-bot 自己的规则：**bot 的 preset 是不是那个「只挂只读工具、不写 persona」的 preset**
+   * （`roster.js:215-231`：prompt 装配里有 bot-identity 才 fits；带 persona 的 preset 会被拒）。
+   * 所以这里检查目标 bot 的 `agentPreset === deps.restrictedPreset`，不是恒 true。
    */
   isRestrictedToolsEnforced?: () => boolean
+  /** 受限 preset 的 id；给了就按「bot 的 agentPreset 等于它」判，不给视为未受限（fail-closed）。 */
+  restrictedPreset?: string
   /** 两段口径：先等首个响应，之后按「仍在跑」继续等到总时长上限。 */
   firstResponseMs?: number
   totalMs?: number
@@ -137,10 +141,6 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       if (!deps.isConversationAllowed(conversationKey)) {
         return { ok: false, kind: 'not-allowed', detail: 'conversation not in allowlist' }
       }
-      if (deps.isRestrictedToolsEnforced !== undefined && !deps.isRestrictedToolsEnforced()) {
-        return { ok: false, kind: 'tools-unrestricted', detail: 'restricted toolset not enforced' }
-      }
-
       // 自动拉起：先试一次；失败再试一次（复用 start() 的单飞，不会起第二个进程）。
       // 两次都失败才是 child-not-running —— 频道那边看到它＝「拉起也失败了」，文案不会误导。
       let child = await deps.ensureChild()
@@ -171,6 +171,16 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         ?? bots.find((candidate) => candidate.name === botName)
         ?? null
       if (bot === null) return { ok: false, kind: 'bot-missing', detail: `bot ${botName}` }
+
+      // 受限工具集：按 bot 的 preset 判（ds-bot 的规则就是「preset 决定工具集」，见文件头）。
+      const restrictedOk = deps.isRestrictedToolsEnforced !== undefined
+        ? deps.isRestrictedToolsEnforced()
+        : deps.restrictedPreset !== undefined
+          ? (bot as { agentPreset?: string }).agentPreset === deps.restrictedPreset
+          : false
+      if (!restrictedOk) {
+        return { ok: false, kind: 'tools-unrestricted', detail: `preset ${(bot as { agentPreset?: string }).agentPreset ?? '(none)'}` }
+      }
 
       const headers = cookie === null ? undefined : cookie
       const send = async (endpoint: string, payload: unknown): Promise<Response> => {
