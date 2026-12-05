@@ -9,6 +9,8 @@ import { platformText } from '../../i18n/platformText'
 import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
+import './bypassEmbedSurface.css'
+
 /**
  * Owner: apps/desktop-shell renderer / shell/bypass。
  *
