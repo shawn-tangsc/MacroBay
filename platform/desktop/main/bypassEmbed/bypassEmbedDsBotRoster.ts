@@ -202,6 +202,11 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
   for (const plan of deps.plans) {
     if (!pending.includes(plan)) outcome.skipped.push(plan.id)
   }
+  if (deps.existingBots === undefined) {
+    // 接线漏传时 Chief 会被整段跳过（改名/人设/头像/清预设都不生效）。2026-12-05 真机就是这样，
+    // 三条角色都建出来了、Chief 四件事一件没做——静默跳过是最难查的一种。
+    deps.log?.('bypass.roster.missing-existing-bots', { note: 'chief 的四件事都会被跳过' })
+  }
   const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
   const chiefNeedsInstructions = deps.chiefInstructions !== undefined
     && chief !== undefined
@@ -448,3 +453,7 @@ export function sessionDirExists(dshHome: string, sessionId: string): boolean {
     return false
   }
 }
+
+/** Chief 改名目标（唯一出处）；接线层的 buildRosterRunInput 用它。 */
+export const CHIEF_NAME = '小道童一卦'
+export const CHIEF_LEGACY_NAME = 'Chief'

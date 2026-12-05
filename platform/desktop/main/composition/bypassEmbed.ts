@@ -20,12 +20,8 @@ import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { createBypassMcpProvider } from '../mcp/bypassMcpEndpoint'
 import { dsBotPresetEnabled } from '../bypassEmbed/bypassEmbedDsBot'
 import { dsBotBundlePath } from '../bypassEmbed/bypassEmbedDsBotInstall'
-import {
-  buildRosterPlans,
-  ensureDsBotRoster,
-  readBotNames,
-  sessionDirExists
-} from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { ensureDsBotRoster, sessionDirExists } from '../bypassEmbed/bypassEmbedDsBotRoster'
+import { buildRosterRunInput } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
@@ -127,14 +123,17 @@ export function createBypassEmbedComposition(input: {
     onReady: ({ url }) => {
       if (sharedWriting === undefined) return
       const dshHome = join(config.root, 'dsh-home')
-      void ensureDsBotRoster({
+      const rosterInput = buildRosterRunInput({
+        dshHome,
+        root: config.root,
         url,
-        plans: buildRosterPlans({ sharedWriting }),
-        chiefAvatar: readChiefAvatar(),
-        existingNames: readBotNames(dshHome),
-        // 出网守卫要求走平台适配器（proxy-aware）；目标是我们自己的回环端口。
+        sharedWriting,
         fetchImpl: getPlatformFetch(),
         sessionExists: (botId) => sessionDirExists(dshHome, botId),
+        ...(chiefAvatarOf() === undefined ? {} : { chiefAvatar: chiefAvatarOf() })
+      })
+      void ensureDsBotRoster({
+        ...rosterInput,
         log: (event, fields) => getPlatformLog().log('info', `bypass-embed.${event}`, fields ?? {})
       }).then((outcome) => {
         if (outcome.failure !== undefined) {
@@ -315,4 +314,9 @@ function readSharedWritingBlock(): string | undefined {
   } catch {
     return undefined
   }
+}
+
+/** Chief 头像（仓库素材）；读不到就不传，避免把空图写进去。 */
+function chiefAvatarOf(): { dataUrl: string } | undefined {
+  return readChiefAvatar()
 }

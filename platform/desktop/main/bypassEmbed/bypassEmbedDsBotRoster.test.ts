@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import {
   ENABLED_ROSTER_IDS,
   LEGACY_AGENT_PRESET,
@@ -9,6 +13,7 @@ import {
   ensureDsBotRoster
 } from './bypassEmbedDsBotRoster'
 import { BYPASS_DATA_GUARD } from './bypassEmbedPresets'
+import { CHIEF_NAME, buildRosterRunInput } from './bypassEmbedDsBotRosterInputs'
 
 /**
  * 这一笔的判据都在这里：走真路径、幂等、三种失败分开、**没有会话目录就不算成功**。
@@ -369,5 +374,38 @@ describe('清掉早期错误写入的 agentPreset（设置页那条红字）', (
     })
     expect(payloads.length).toBeGreaterThan(0)
     for (const payload of payloads) expect('agentPreset' in payload).toBe(false)
+  })
+})
+
+describe('接线级：onReady 交给 roster 的入参一个都不能少', () => {
+  it('existingBots / chiefRename / chiefInstructions / rosterMap / onRosterMap 全在', () => {
+    const dshHome = mkdtempSync(join(tmpdir(), 'mb-wire-'))
+    const root = mkdtempSync(join(tmpdir(), 'mb-wire-root-'))
+    mkdirSync(join(dshHome, 'bot'), { recursive: true })
+    writeFileSync(join(dshHome, 'bot', 'state.json'), JSON.stringify({
+      version: 1,
+      mainBotIds: ['session-chief'],
+      bots: { 'session-chief': { id: 'session-chief', name: 'Chief', instructions: '', avatar: { shape: 'whale' }, agentPreset: 'chief' } }
+    }), 'utf8')
+
+    const input = buildRosterRunInput({
+      dshHome,
+      root,
+      url: 'http://127.0.0.1:1/?token=x',
+      sharedWriting: '共用写法段落',
+      fetchImpl: (async () => new Response('', { status: 200 })) as unknown as typeof fetch,
+      sessionExists: () => true
+    })
+
+    // 2026-12-05 真机：接线只传了 url/plans/chiefAvatar，Chief 四件事全被静默跳过。
+    expect(Array.isArray(input.existingBots)).toBe(true)
+    expect(input.existingBots?.length).toBe(1)
+    expect(input.existingBots?.[0]?.id).toBe('session-chief')
+    expect(input.existingBots?.[0]?.agentPreset).toBe('chief')
+    expect(input.chiefRename).toEqual({ from: 'Chief', to: CHIEF_NAME })
+    expect(typeof input.chiefInstructions).toBe('string')
+    expect(input.rosterMap).toEqual({})
+    expect(typeof input.onRosterMap).toBe('function')
+    expect(input.plans.map((plan) => plan.id)).toEqual([...ENABLED_ROSTER_IDS])
   })
 })
