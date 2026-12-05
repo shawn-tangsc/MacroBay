@@ -60,17 +60,12 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
   const [settled, setSettled] = useState(false)
   const [hosting, setHosting] = useState(false)
   /**
-   * 聚焦模式（只显示会话）的开关：**这里只调通道，注入/撤销在内核里**（打包线 2026-12-05）。
+   * **用户 2026-12-05 定：抽屉里给整页 DSH，不做聚焦模式**（不去藏它的侧栏）。
    *
-   * 用 ref 记账是为了「每次转变只调一次」：关闭路径会先显式撤一次，随后 effect 清理还会走到
-   * 同一个出口——记账之后那次就是 no-op，不会变成两次 IPC、也不会让用例数不清。
+   * 所以这里**不再调用** `bypassEmbed.focus(...)`；通道与内核仍留在主进程（已验证、将来要
+   * 「只显示会话」时还能用），只是当前没有调用者。看到这段别以为是漏了——恢复只需在下面
+   * 打开/关闭两处各加一次 `focus(true/false)`。
    */
-  const focused = useRef(false)
-  const setFocus = useCallback((next: boolean) => {
-    if (focused.current === next) return
-    focused.current = next
-    void window.platform.bypassEmbed.focus(next).catch(() => undefined)
-  }, [])
 
   // ① 等矩形稳定再挂视图（见头注）。关闭时立刻置 false，让 ② 的「先藏」成立。
   useEffect(() => {
@@ -102,20 +97,14 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
     if (!settled) return
     claimBypassEmbedHost('drawer', { preempt: true })
     setHosting(true)
-    // 「抽屉真正打开之后」才开聚焦（不是点击那一刻）：视图还没挂上时注入等于给页签换样式。
-    setFocus(true)
     return () => {
       setHosting(false)
       releaseBypassEmbedHost('drawer')
-      // 卸载或被抢占时兜底撤销；正常关闭路径已经先撤过，这里是 no-op。
-      setFocus(false)
     }
-  }, [settled, setFocus])
+  }, [settled])
 
   const close = useCallback(() => {
-    // 顺序：**先撤聚焦，再藏视图，最后收面板**。带着聚焦样式回去，页签那边会少一栏；
-    // 而视图先藏、面板后收，才不会跟着滑出的面板停在半空。
-    setFocus(false)
+    // 视图先藏、面板后收，才不会跟着滑出的面板停在半空（整页形态下没有聚焦样式要撤）。
     void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
     setSettled(false)
     onClose()
@@ -123,7 +112,7 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
     queueMicrotask(() => {
       document.querySelector<HTMLElement>('[data-agent-floating-button]')?.focus()
     })
-  }, [onClose, setFocus])
+  }, [onClose])
 
   return (
     <Drawer

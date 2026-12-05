@@ -101,14 +101,10 @@ describe('抽屉时序', () => {
     expect(bridge.attach).toHaveBeenCalledTimes(1)
   })
 
-  it('关闭顺序：**先撤聚焦 → 再报 0×0 → 最后关**（不能带着聚焦样式回去）', async () => {
+  it('关闭顺序：**先报 0×0 → 最后关**（视图不能跟着滑出的面板停在半空）', async () => {
     const order: string[] = []
     bridge.setBounds.mockImplementation(async () => {
       order.push('hide')
-    })
-    bridge.focus.mockImplementation(async () => {
-      order.push('focus')
-      return { status: 'ok' }
     })
     await mount(true, () => order.push('close'))
     const props = pushed.props.at(-1)!
@@ -118,8 +114,7 @@ describe('抽屉时序', () => {
       ;(props.onClose as () => void)()
     })
     expect(order).toContain('close')
-    expect(order[0]).toBe('focus')
-    expect(order.indexOf('focus')).toBeLessThan(order.indexOf('hide'))
+    expect(order[0]).toBe('hide')
     expect(order.indexOf('hide')).toBeLessThan(order.indexOf('close'))
   })
 })
@@ -141,31 +136,25 @@ describe('矩形稳定判据', () => {
 })
 
 /**
- * 聚焦模式的接线（打包线 2026-12-05 备好通道，注入/撤销在内核里）：
- * 这里只负责**在正确的时刻各调一次**——打开一次 true、关闭一次 false，不多不少。
+ * **用户 2026-12-05 定：抽屉里给整页 DSH，不做聚焦模式。**
  *
- * 这条不是「调用过某函数」：断的是参数方向对、次数对、顺序对。删掉关闭那一次，
- * 「关闭撤聚焦」就红，页签那边就会带着聚焦样式少一栏。
+ * 所以这里断的是「**不**调用 focus」——这条用例是从「打开时调 focus(true)」反过来的：
+ * 留着原来那条的话，它会在新行为下永远红；改成断言不该调用，才拦得住有人顺手加回去
+ * （加回去的表现是抽屉里悄悄少了它的左栏，而用户要的正是整页）。
+ *
+ * 通道与内核仍留在主进程，将来恢复只要在抽屉开关处重新调 `focus(true/false)` 即可。
  */
-describe('聚焦模式：只调通道，不自己注入', () => {
-  it('真正打开之后调 focus(true) 一次', async () => {
+describe('整页形态：抽屉不碰聚焦开关', () => {
+  it('打开、关闭、再打开都不调用 focus（整页就是完整界面）', async () => {
     await mount(true)
-    expect(bridge.focus).toHaveBeenCalledTimes(1)
-    expect(bridge.focus).toHaveBeenCalledWith(true)
-  })
-
-  it('关闭调 focus(false) 一次（不会因为 effect 清理再调一次）', async () => {
-    await mount(true)
-    bridge.focus.mockClear()
-    const props = pushed.props.at(-1)!
+    const first = pushed.props.at(-1)!
     await act(async () => {
-      ;(props.onClose as () => void)()
+      ;(first.onClose as () => void)()
     })
-    expect(bridge.focus).toHaveBeenCalledTimes(1)
-    expect(bridge.focus).toHaveBeenCalledWith(false)
+    expect(bridge.focus).not.toHaveBeenCalled()
   })
 
-  it('没打开过就不碰通道（不注入、不撤）', async () => {
+  it('没打开过也不碰通道', async () => {
     await mount(false)
     expect(bridge.focus).not.toHaveBeenCalled()
   })
