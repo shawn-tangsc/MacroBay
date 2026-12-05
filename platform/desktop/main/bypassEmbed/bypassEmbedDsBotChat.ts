@@ -39,6 +39,10 @@ export type DsBotChatFailureKind =
   | 'bot-missing'
   | 'timeout'
   | 'send-failed'
+  /** 这个会话不在允许列表里（空表 = 拒绝，与旧语义相反）。 */
+  | 'not-allowed'
+  /** 受限工具集没能生效：**fail-closed**，宁可不回，也不让公网入口驱动能跑命令的 bot。 */
+  | 'tools-unrestricted'
 
 export type DsBotChatResult =
   | { ok: true; text: string }
@@ -52,6 +56,14 @@ export type DsBotChatDeps = {
   fetchImpl: typeof fetch
   /** 目标 bot 名；缺省用主 Bot（小道童一卦）。 */
   botName?: string
+  /** 允许列表：**空表即拒绝**。频道入站原语义是「空=允许所有」，这里反过来（安全红线）。 */
+  isConversationAllowed: (conversationKey: string) => boolean
+  /**
+   * 受限工具集是否已生效（禁 bash/write/edit，只给只读）。
+   * 返回 false 就 fail-closed：不让频道驱动一个能跑命令的 bot。今天由适配器层保证；
+   * ds-bot 侧若能按会话给工具集，再把它接进来。
+   */
+  isRestrictedToolsEnforced?: () => boolean
   timeoutMs?: number
   pollMs?: number
   newRequestId?: () => string
@@ -68,7 +80,8 @@ type BotMessage = { id?: string; role?: string; text?: string }
 function extractMessages(payload: unknown): BotMessage[] {
   if (payload === null || typeof payload !== 'object') return []
   const record = payload as Record<string, unknown>
-  for (const key of ['messages', 'rows', 'items', 'entries']) {
+  // 官方返回是 `{ sessionId, items, cursor }`（parts.js chatPage）→ items 为主路径，其余是容错。
+  for (const key of ['items', 'messages', 'rows', 'entries']) {
     const value = record[key]
     if (Array.isArray(value)) return value.filter((item): item is BotMessage => item !== null && typeof item === 'object')
   }
@@ -90,7 +103,16 @@ export function extractNewReply(messages: readonly BotMessage[]): string | null 
 }
 
 export function createDsBotChat(deps: DsBotChatDeps): {
-  sendToDsBot: (input: { conversationKey: string; text: string }) => Promise<DsBotChatResult>
+  sendToDsBot: (input: {
+    conversationKey: string
+    text: string
+    /** 指定 bot（缺省主 Bot）；频道线按映射传进来。 */
+    botId?: string
+    /** 幂等键：频道已有 dispatchId，重投递不会重发 prompt。 */
+    requestId?: string
+    /** 本条请求的总时长上限（缺省 60s）。 */
+    timeoutMs?: number
+  }) => Promise<DsBotChatResult>
 } {
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS
   const pollMs = deps.pollMs ?? DEFAULT_POLL_MS
@@ -106,7 +128,15 @@ export function createDsBotChat(deps: DsBotChatDeps): {
     })
 
   return {
-    async sendToDsBot({ text }) {
+    async sendToDsBot({ conversationKey, text, botId, requestId: givenRequestId, timeoutMs: givenTimeoutMs }) {
+      // 安全闸（架构师红线）：① 允许列表非空才生效，空表=拒绝；② 受限工具集未生效就 fail-closed。
+      if (!deps.isConversationAllowed(conversationKey)) {
+        return { ok: false, kind: 'not-allowed', detail: 'conversation not in allowlist' }
+      }
+      if (deps.isRestrictedToolsEnforced !== undefined && !deps.isRestrictedToolsEnforced()) {
+        return { ok: false, kind: 'tools-unrestricted', detail: 'restricted toolset not enforced' }
+      }
+
       const child = await deps.ensureChild()
       if (!child.ok) return { ok: false, kind: 'child-not-running', ...(child.detail === undefined ? {} : { detail: child.detail }) }
 
@@ -130,7 +160,9 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       // 2) 目标 bot：缺省主 Bot；找不到就是 bot-missing（不是"没人回"）
       const botName = deps.botName ?? CHIEF_NAME
       const bots = await deps.readBots()
-      const bot = bots.find((candidate) => candidate.name === botName) ?? null
+      const bot = (botId === undefined ? null : bots.find((candidate) => candidate.id === botId) ?? null)
+        ?? bots.find((candidate) => candidate.name === botName)
+        ?? null
       if (bot === null) return { ok: false, kind: 'bot-missing', detail: `bot ${botName}` }
 
       const headers = cookie === null ? undefined : cookie
@@ -155,7 +187,8 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         // 基线读不到就当 0：后面按"出现助手消息"判断，仍能工作
       }
 
-      const requestId = newRequestId()
+      const requestId = givenRequestId ?? newRequestId()
+      const effectiveTimeout = givenTimeoutMs ?? timeoutMs
       try {
         const response = await send('send', { sessionId: bot.id, text, requestId })
         if (response.status === 401 || response.status === 403) {
@@ -172,7 +205,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       }
 
       // 4) 轮询直到出现新的助手消息，或超时
-      const deadline = now() + timeoutMs
+      const deadline = now() + effectiveTimeout
       for (;;) {
         try {
           const response = await send('chat', { botId: bot.id })
@@ -189,7 +222,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         } catch {
           // 轮询中的网络抖动不当失败：等下一次
         }
-        if (now() >= deadline) return { ok: false, kind: 'timeout', detail: `${timeoutMs}ms` }
+        if (now() >= deadline) return { ok: false, kind: 'timeout', detail: `${effectiveTimeout}ms` }
         await sleep(pollMs)
       }
     }

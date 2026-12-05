@@ -21,10 +21,27 @@ function make(over: Partial<Parameters<typeof createDsBotChat>[0]> = {}) {
     ensureChild: async () => ({ ok: true, url: URL_OK }),
     readBots: bots,
     fetchImpl: async () => handshake(),
+    // 安全闸：默认放行 + 受限工具集已生效（各条用例再按需覆盖）
+    isConversationAllowed: () => true,
+    isRestrictedToolsEnforced: () => true,
     pollMs: 1,
     ...over
   })
 }
+
+describe('安全闸：空允许列表与未受限工具集都 fail-closed', () => {
+  it('会话不在允许列表 → not-allowed（空表即拒绝，与旧语义相反）', async () => {
+    const chat = make({ isConversationAllowed: () => false })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:stranger', text: 'hi' }))
+      .resolves.toMatchObject({ ok: false, kind: 'not-allowed' })
+  })
+
+  it('受限工具集未生效 → tools-unrestricted（宁可不回，也不让公网入口驱动能跑命令的 bot）', async () => {
+    const chat = make({ isRestrictedToolsEnforced: () => false })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' }))
+      .resolves.toMatchObject({ ok: false, kind: 'tools-unrestricted' })
+  })
+})
 
 describe('对旁路 bot 说一句话：五类失败分开', () => {
   it('子进程没起来 → child-not-running', async () => {
@@ -99,5 +116,43 @@ describe('对旁路 bot 说一句话：拿到回复', () => {
   it('只取模型侧：最后一条是 user 时往回找', () => {
     expect(extractNewReply([{ role: 'assistant', text: 'A' }, { role: 'user', text: 'B' }])).toBe('A')
     expect(extractNewReply([{ role: 'user', text: 'B' }])).toBeNull()
+  })
+})
+
+describe('接口补全：botId / requestId / timeoutMs', () => {
+  it('指定 botId 时用它，不用默认主 Bot', async () => {
+    let sent = false
+    const seen: string[] = []
+    const chat = make({
+      readBots: async () => [{ id: 'session-chief', name: '小道童一卦' }, { id: 'session-rat', name: '子鼠' }],
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { sessionId?: string; botId?: string } }
+        seen.push(JSON.stringify(body.payload))
+        if (body.endpoint === 'send') { sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ role: 'assistant', text: '在。' }] : [] })
+      }
+    })
+    await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', botId: 'session-rat' })
+    expect(seen.some((payload) => payload.includes('session-rat'))).toBe(true)
+  })
+
+  it('requestId 幂等键原样传下去', async () => {
+    let sent = false
+    const payloads: string[] = []
+    const chat = make({
+      now: () => 0,
+      sleep: async () => {},
+      fetchImpl: async (_url, init) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') { payloads.push(String(init?.body)); sent = true; return json({ ok: true }) }
+        return json({ items: sent ? [{ role: 'assistant', text: '好' }] : [] })
+      }
+    })
+    await chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi', requestId: 'dispatch-42' })
+    expect(payloads[0]).toContain('dispatch-42')
   })
 })
