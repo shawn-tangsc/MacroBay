@@ -60,6 +60,7 @@ export { readBotNames, readRosterMap, rosterMapPath, sessionDirExists, writeRost
 import { runRosterOnce } from './bypassEmbedDsBotRosterRun'
 
 import { BYPASS_DATA_GUARD, BYPASS_PRESETS } from './bypassEmbedPresets'
+import { BYPASS_MCP_SERVER_NAME } from './bypassEmbedMcp'
 import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
 
 /**
@@ -97,14 +98,30 @@ export type DsBotRosterPlan = {
 }
 
 /**
- * 人设文本 = 护栏 + 角色 instructions + 共用写法。三段都来自已有的唯一来源：
- * `BYPASS_DATA_GUARD`、`BYPASS_PRESETS[].personaPrefix`、构建期注入的共用写法。
+ * 人设文本 = 护栏 + 角色 instructions + **取数工具说明** + 共用写法。四段都来自已有的唯一来源：
+ * `BYPASS_DATA_GUARD`、`BYPASS_PRESETS[].personaPrefix`、`BYPASS_PRESETS[].tools`、构建期注入的共用写法。
+ *
+ * 工具那一段是 2026-12-05 加的：护栏句说的是「界面上显示的数值不是事实」，而它可以**自己用只读工具
+ * 取数**——不把这条说清楚，模型会对着工具也会答「拿不到」（真机就是这么答的）。
+ * 工具清单来自产品 12 行表的 `toolIds`，MCP 那一侧只映射 `readOnly === true`，写工具根本不会出现。
  */
 export function buildRosterInstructions(input: {
   persona: string
   sharedWriting: string
+  tools?: readonly string[]
 }): string {
-  return [BYPASS_DATA_GUARD, input.persona, input.sharedWriting]
+  const tools = input.tools ?? []
+  // 名字要写成模型**真能点到的那个**：MCP 客户端把工具挂在 `mcp__<server>__<tool>` 下，
+  // 只写业务 id（`get_daily_pulse`）模型得自己猜前缀——2026-12-05 真机就是「有工具也不用」。
+  const qualified = (tool: string) => `mcp__${BYPASS_MCP_SERVER_NAME}__${tool}`
+  const toolParagraph = tools.length === 0
+    ? ''
+    : [
+      `你可以用这些只读工具取数（数据只从这里来，名字带 \`mcp__${BYPASS_MCP_SERVER_NAME}__\` 前缀）：${tools.map((tool) => `\`${qualified(tool)}\``).join('、')}。`,
+      '护栏那句话限制的是「界面上显示的数值」；**你自己用工具读到的读数就是这次的事实**，引用时带时点。',
+      '工具报错或某一项读不到，就写「拿不到」并说清是哪一项、换哪个工具也不行；不许编，也不许拿旧值顶。'
+    ].join('\n')
+  return [BYPASS_DATA_GUARD, input.persona, toolParagraph, input.sharedWriting]
     .map((part) => part.trim())
     .filter((part) => part.length > 0)
     .join('\n\n')
@@ -128,7 +145,11 @@ export function buildRosterPlans(input: {
       shape: 'kitty',
       ...((image) => (image === undefined ? {} : { avatarImage: image }))(readRosterAvatarImage(id)),
       model: BYPASS_DS_BOT_MODEL,
-      instructions: buildRosterInstructions({ persona: preset.personaPrefix, sharedWriting: input.sharedWriting })
+      instructions: buildRosterInstructions({
+        persona: preset.personaPrefix,
+        sharedWriting: input.sharedWriting,
+        ...(preset.tools === undefined ? {} : { tools: preset.tools })
+      })
     })
   }
   return plans
@@ -140,7 +161,11 @@ export const CHIEF_PRESET_ID = 'chief'
 export function buildChiefInstructions(input: { sharedWriting: string }): string {
   const preset = BYPASS_PRESETS.find((candidate) => candidate.id === CHIEF_PRESET_ID)
   if (preset === undefined) return ''
-  return buildRosterInstructions({ persona: preset.personaPrefix, sharedWriting: input.sharedWriting })
+  return buildRosterInstructions({
+    persona: preset.personaPrefix,
+    sharedWriting: input.sharedWriting,
+    ...(preset.tools === undefined ? {} : { tools: preset.tools })
+  })
 }
 
 /** 记一条头像结论（写、跳过、无动作都要有）：日志 + 结果数组，两边都留。 */

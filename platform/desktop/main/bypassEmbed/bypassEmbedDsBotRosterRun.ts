@@ -76,6 +76,24 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     // 三条角色都建出来了、Chief 四件事一件没做——静默跳过是最难查的一种。
     deps.log?.('bypass.roster.missing-existing-bots', { note: 'chief 的四件事都会被跳过' })
   }
+  /**
+   * **已有 Bot 的 instructions 过期就同步**（用户 2026-12-05：能力会随版本升级，老安装要对齐）。
+   *
+   * 之前只在创建时写一次：改了人设/加了取数工具，已建出来的 bot 永远停在旧文本（真机：十二个生肖
+   * 都建好了，但它们的 instructions 里没有工具说明，于是「有工具也不用」）。这里只对齐 instructions
+   * ——名字、头像、模型、会话一律不动（那些是读者自己的东西）。
+   */
+  const staleInstructions: Array<{ id: string; botId: string; instructions: string }> = []
+  for (const plan of deps.plans) {
+    if (pending.includes(plan)) continue
+    const botId = map[plan.id] ?? existing.find((bot) => bot.name === plan.name)?.id
+    if (botId === undefined) continue
+    const bot = existing.find((candidate) => candidate.id === botId)
+    if (bot === undefined) continue
+    if ((bot.instructions ?? '').trim() === plan.instructions.trim()) continue
+    staleInstructions.push({ id: plan.id, botId, instructions: plan.instructions })
+  }
+
   const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
   const chiefNeedsInstructions = deps.chiefInstructions !== undefined
     && chief !== undefined
@@ -96,7 +114,7 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     if (bot.avatarImage !== undefined && bot.avatarImage !== '') return false
     return bot.avatarShape === undefined || bot.avatarShape === plan.shape
   })
-  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean && !hasAvatarUpgrade) {
+  if (pending.length === 0 && staleInstructions.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean && !hasAvatarUpgrade) {
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
     if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
     if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
@@ -139,6 +157,22 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
       outcome.failure = { kind: 'route-unreachable', detail: error instanceof Error ? error.message : String(error) }
       return null
     }
+  }
+
+  // 1.5) 先对齐已有 Bot 的 instructions（只改这一段文本，别的一律不动）
+  for (const stale of staleInstructions) {
+    const response = await post('update-bot', { id: stale.botId, instructions: stale.instructions })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    outcome.created.push({ id: `${stale.id}:instructions`, botId: stale.botId })
+    deps.log?.('bypass.roster.instructions-updated', { id: stale.id })
   }
 
   // 2) 一条一条建

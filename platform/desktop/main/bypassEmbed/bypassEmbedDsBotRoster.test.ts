@@ -61,6 +61,16 @@ describe('角色清单：三个手写的 + 十二个生肖都启用', () => {
     }
   })
 
+  it('工具那一段写的是模型真能点到的全名（带 mcp__macrobay__ 前缀），不是业务短名', () => {
+    // 2026-12-05 真机：十二个生肖都带工具进了会话，但人设里只写 `get_daily_pulse`，
+    // 它们照样答「拿不到」。工具在会话里的名字是 `mcp__macrobay__get_daily_pulse`，这里就写这个。
+    const rabbit = plans.find((plan) => plan.id === 'zodiac-rabbit')!
+    expect(rabbit.instructions).toContain('`mcp__macrobay__get_daily_pulse`')
+    expect(rabbit.instructions).toContain('`mcp__macrobay__get_latest_conclusion`')
+    // 短名不许单独出现（否则模型会去点一个不存在的工具）。
+    expect(rabbit.instructions).not.toContain('`get_daily_pulse`')
+  })
+
   it('人设文本 = 护栏 + 角色 instructions + 共用写法（三段都来自已有来源）', () => {
     const text = buildRosterInstructions({ persona: '角色人设原文', sharedWriting: '共用写法段落' })
     expect(text.startsWith(BYPASS_DATA_GUARD)).toBe(true)
@@ -119,7 +129,8 @@ describe('建角色：成功路径', () => {
       existingBots: plans.map((plan, index) => ({
         id: `session-${index}`,
         name: plan.name,
-        instructions: '有',
+        // 与当前计划逐字相同 → 连 instructions 对齐都不该发（幂等）
+        instructions: plan.instructions,
         // 已经有图片头像 → 不会有升级动作，这条测的是「一条请求都不发」
         avatarImage: 'data:image/png;base64,ALREADY'
       })),
@@ -320,7 +331,9 @@ describe('改名不会重复建（按 id 认人）', () => {
       sessionExists: () => true
     })
     // 手写三条里已建的跳过；十二生肖这一轮全都还没建，所以都会新建（顺序跟着名单）。
-    const createdIds = outcome.created.map((entry) => entry.id).filter((id) => !id.endsWith(':avatar'))
+    // 头像升级与 instructions 对齐都不是「建角色」，分开数（这两档已有各自的用例）。
+    const createdIds = outcome.created.map((entry) => entry.id)
+      .filter((id) => !id.endsWith(':avatar') && !id.endsWith(':instructions'))
     expect(createdIds).toEqual(ENABLED_ROSTER_IDS.filter((id) => id === 'daily-brief-editor' || id.startsWith('zodiac-')))
     // 两类请求分开数：建角色走 create-bot，补头像走 update-bot
     expect(endpoints.filter((endpoint) => endpoint === 'create-bot')).toHaveLength(createdIds.length)
@@ -506,7 +519,7 @@ describe('已有 bot 补图片头像：只替换我们自己写的那个图形',
       url: URL_WITH_TOKEN,
       plans,
       existingNames: ['子鼠'],
-      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: '有', ...bot }],
+      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: plans[0]!.instructions, ...bot }],
       rosterMap: { 'zodiac-rat': 'session-rat' },
       fetchImpl,
       sessionExists: () => true
@@ -518,6 +531,32 @@ describe('已有 bot 补图片头像：只替换我们自己写的那个图形',
     const { outcome, bodies } = await run({ avatarShape: 'kitty' })
     if (outcome === null) return
     expect(outcome.created.map((entry) => entry.id)).toContain('zodiac-rat:avatar')
+  })
+
+  it('已有 bot 的 instructions 过期 → 只同步这一段（名字/头像不动）', async () => {
+    // 用户 2026-12-05：十二个生肖建好之后才加上「你可以用这些只读工具取数」那段，
+    // 已建出来的 bot 停在旧文本里，于是有工具也不去用。这里验「过期就同步」。
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      bodies.push(JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> })
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const plan = buildRosterPlans({ sharedWriting: '共用写法段落' }).find((entry) => entry.id === 'zodiac-rat')!
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [plan],
+      existingNames: ['子鼠'],
+      existingBots: [{ id: 'session-rat', name: '子鼠', instructions: '旧人设，没有工具说明' }],
+      rosterMap: { 'zodiac-rat': 'session-rat' },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    expect(outcome.created.map((entry) => entry.id)).toContain('zodiac-rat:instructions')
+    const update = bodies.find((call) => call.endpoint === 'update-bot')
+    expect(update?.payload).toMatchObject({ id: 'session-rat', instructions: plan.instructions })
+    // 只改 instructions 一个字段：名字、头像、模型都不许跟着动。
+    expect(Object.keys(update!.payload).sort()).toEqual(['id', 'instructions'])
   })
 
   it('用户自己换过形状 → 不动，记 skipped', async () => {

@@ -34,6 +34,8 @@ export type BypassPresetSpec = {
   personaPrefix: string
   /** 相对 `skillsRoot` 的目录名；`Chief` 不挂技能。 */
   skillDir?: string
+  /** 这一档允许用的只读工具（十二生肖来自 12 行表；手写四条不列，保持原样）。 */
+  tools?: readonly string[]
 }
 
 /**
@@ -97,7 +99,8 @@ const GENERATED_PRESETS: readonly BypassPresetSpec[] = Object.freeze(
     description: role.description,
     order: role.order,
     personaPrefix: role.persona,
-    skillDir: role.skillDir
+    skillDir: role.skillDir,
+    tools: role.tools
   }))
 )
 

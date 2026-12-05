@@ -16,6 +16,7 @@ const roles = agentRoles.map((role) => ({
   description: role.description,
   order: Number(role.order),
   skillDir: role.skillId.replace(/-skill-v\d+$/u, ''),
+  tools: [...role.toolIds],
   persona: zodiacRolePersona(role)
 }))
 

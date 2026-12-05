@@ -13,7 +13,7 @@ import { marketIntelligenceAgents } from '../../contracts/productAgents'
 import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
 import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
 import { BYPASS_PRESETS } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
-import { ENABLED_ROSTER_IDS } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotRoster'
+import { buildRosterPlans, ENABLED_ROSTER_IDS } from '@platform/desktop/main/bypassEmbed/bypassEmbedDsBotRoster'
 import { buildZodiacAgentSeed } from './zodiacAgentSeed'
 
 /**
@@ -114,6 +114,8 @@ describe('十二生肖智能体', () => {
       expect(preset!.name).toBe(role.title)
       expect(preset!.order).toBe(Number(role.order))
       expect(preset!.skillDir).toBe(role.skillId.replace(/-skill-v\d+$/u, ''))
+      // 取数工具也必须跟着这张表：旁路 bot 靠这段文字知道「自己能用工具读数据」。
+      expect(preset!.tools).toEqual([...role.toolIds])
       expect(ENABLED_ROSTER_IDS, role.agentId).toContain(role.agentId)
     }
     // 反过来：名单里除手写那三条外，每条都必须是这张表里的一行（手写第二份即红）。
@@ -137,6 +139,16 @@ describe('十二生肖智能体', () => {
       const agent = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!
       expect(agent.configuration?.seededVersion, role.agentId).toBe(AGENT_ROLE_SEED_VERSION)
       expect(agent.configuration?.seededSignature, role.agentId).toBe(agentRoleTableDigest())
+    }
+  })
+
+  it('gives every bypass bot the read-tool sentence, so a tool-enabled bot never answers "拿不到" out of habit', () => {
+    // 用户 2026-12-05 20:5x：十二个生肖建出来了，但问它们数据只会答「拿不到」——因为 instructions 里
+    // 只有护栏句（「平台侧数值不是事实」），没有人告诉它「你可以用只读工具取数」。这段必须跟着技能一起发。
+    for (const plan of buildRosterPlans({ sharedWriting: '共用写法段落' })) {
+      if (!plan.id.startsWith('zodiac-')) continue
+      expect(plan.instructions, plan.id).toContain('只读工具取数')
+      expect(plan.instructions, plan.id).toContain('get_')
     }
   })
 

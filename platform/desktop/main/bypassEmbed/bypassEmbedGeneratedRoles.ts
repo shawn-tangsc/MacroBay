@@ -18,6 +18,8 @@ export type GeneratedBypassRole = Readonly<{
   order: number
   skillDir: string
   persona: string
+  /** 这一档允许用的只读工具（产品能力目录里的 id；MCP 那一侧只映射只读，写工具根本不会出现）。 */
+  tools: readonly string[]
 }>
 
 const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0
@@ -44,10 +46,13 @@ export function readGeneratedBypassRoles(): readonly GeneratedBypassRole[] {
     if (!text(role.id) || !text(role.name) || !text(role.description) || !text(role.skillDir) || !text(role.persona)) return []
     if (typeof role.order !== 'number' || !Number.isSafeInteger(role.order)) return []
     if (seen.has(role.id)) return []
+    const tools = (role as { tools?: unknown }).tools
+    if (!Array.isArray(tools) || !tools.every(text)) return []
     seen.add(role.id)
     out.push(Object.freeze({
       id: role.id, name: role.name, description: role.description,
-      order: role.order, skillDir: role.skillDir, persona: role.persona
+      order: role.order, skillDir: role.skillDir, persona: role.persona,
+      tools: Object.freeze([...tools])
     }))
   }
   return Object.freeze(out)
