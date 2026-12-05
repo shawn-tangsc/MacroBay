@@ -123,7 +123,24 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     if (bot.avatarImage !== undefined && bot.avatarImage !== '') return false
     return bot.avatarShape === undefined || bot.avatarShape === plan.shape
   })
-  if (pending.length === 0 && staleInstructions.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean && !hasAvatarUpgrade) {
+  // **要不要跑，由「待办动作清单」派生，不手写一串 && 。**
+  // 2026-12-05：手写判据漏了 2.6 的祖师爷，导致「其它都齐了」时提前返回、新角色永远建不出来。
+  // 以后新增一个动作，只往这个清单里加一条即可；漏加就会在用例里红（有「只缺某一样」的用例）。
+  const channelBot = deps.channelBot
+  const channelBotMissing = channelBot !== undefined && !existing.some((bot) => bot.name === channelBot.name)
+  const pendingActions = [
+    pending.length > 0 ? 'create-roles' : null,
+    staleInstructions.length > 0 ? 'refresh-instructions' : null,
+    hasAvatarUpgrade ? 'avatar-upgrade' : null,
+    chiefNeedsInstructions ? 'chief-instructions' : null,
+    chiefNeedsAvatar ? 'chief-avatar' : null,
+    chiefNeedsRename ? 'chief-rename' : null,
+    chiefNeedsPresetClean ? 'chief-preset-clean' : null,
+    channelBotMissing ? 'channel-bot' : null
+  ].filter((action): action is string => action !== null)
+
+  if (pendingActions.length === 0) {
+    deps.log?.('bypass.roster.noop', { reason: 'no-pending-actions' })
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
     if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
     if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
@@ -279,31 +296,23 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     deps.log?.('bypass.roster.avatar-image', { id: plan.id })
   }
 
-  // 2.6) 频道专用「祖师爷」：真建会话（走 create-bot），工作目录隔离到空目录。
-  //      软约束写进 instructions：只回答、不执行、不写文件——**这是软的，不是安全边界**（注释即声明）。
-  const channelWorkDir = join(process.cwd(), CHANNEL_BOT_WORK_DIR_SEGMENT)
-  if (!existing.some((bot) => bot.name === CHANNEL_BOT_NAME)) {
-    const guard = '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
-    const soft = '（软约束，不是安全边界）只回答问题：不要执行命令、不要写文件、不要访问工作目录以外的路径。'
-    const line = '你是「祖师爷」，替人在频道里起卦断卦：先问清所问何事、起卦方式、起卦时间与地点，再按 liuyao / meihua 两份 skill 的流程走。'
-    // 头像走和十二生肖同一条通路：有素材用 image（超 160,000 字符的守卫在 readRosterAvatarImage 里），
-    // 没有就退回图形——**不为它另开特例**。
-    const founderImage = readRosterAvatarImage(CHANNEL_BOT_PRESET_ID)
+  // 2.6) 频道专用角色（祖师爷）：真建会话（走 create-bot），工作目录隔离到空目录。
+  if (channelBotMissing && channelBot !== undefined) {
     const response = await post('create-bot', {
-      name: CHANNEL_BOT_NAME,
-      role: '起卦断卦',
-      color: 'brown',
-      avatar: founderImage === undefined ? { shape: 'gumdrop' } : { image: founderImage },
+      name: channelBot.name,
+      role: channelBot.role,
+      color: channelBot.color,
+      avatar: channelBot.avatarImage === undefined ? { shape: channelBot.shape } : { image: channelBot.avatarImage },
       model: BYPASS_DS_BOT_MODEL,
-      workDir: channelWorkDir,
-      instructions: [guard, line, soft].join('\n\n')
+      workDir: channelBot.workDir,
+      instructions: channelBot.instructions
     })
     if (response !== null && response.status === 200) {
       const body = (await response.json().catch(() => ({}))) as { ok?: unknown; value?: { id?: unknown } }
       const botId = typeof body.value?.id === 'string' ? body.value.id : ''
       if (body.ok === true && botId !== '') {
         outcome.created.push({ id: 'channel-bot', botId })
-        deps.log?.('bypass.roster.channel-bot', { botId, workDir: channelWorkDir })
+        deps.log?.('bypass.roster.channel-bot', { botId, workDir: channelBot.workDir })
       }
     }
   }

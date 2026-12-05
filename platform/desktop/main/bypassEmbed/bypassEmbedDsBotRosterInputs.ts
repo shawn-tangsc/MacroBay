@@ -11,6 +11,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  CHANNEL_BOT_NAME,
+  CHANNEL_BOT_WORK_DIR_SEGMENT,
   CHIEF_LEGACY_NAME,
   CHIEF_NAME,
   buildChiefInstructions,
@@ -21,6 +23,7 @@ import {
   writeRosterMap,
   type RosterMap
 } from './bypassEmbedDsBotRoster'
+import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
 
 export { CHIEF_NAME }
 
@@ -55,6 +58,17 @@ export function readBotsForRoster(dshHome: string): Array<{
  * 「接线该传哪些入参」收成纯函数：composition 只调它，用例直接断言键都在。
  * 2026-12-05：接线漏传 existingBots，Chief 的改名/人设/头像/清预设全部静默跳过。
  */
+/**
+ * 祖师爷的 instructions：护栏 + 定位 + **软约束**。
+ * 软约束只是兜底，**不是安全边界**（真正的防线是白名单 + 每频道开关 + 目录隔离）。
+ */
+export function buildChannelBotInstructions(input: { sharedWriting: string }): string {
+  const guard = '当前没有接入观潮平台的数据：平台侧的任何数值、来源状态都不是事实；拿不到就写拿不到，不许编。'
+  const line = '你是「祖师爷」，替人在频道里起卦断卦：先问清所问何事、起卦方式、起卦时间与地点，再按 liuyao / meihua 两份 skill 的流程走。'
+  const soft = '（软约束，不是安全边界）只回答问题：不要执行命令、不要写文件、不要访问工作目录以外的路径。'
+  return [guard, line, soft, input.sharedWriting].map((part) => part.trim()).filter((p) => p.length > 0).join('\n\n')
+}
+
 export function buildRosterRunInput(input: {
   dshHome: string
   root: string
@@ -64,6 +78,17 @@ export function buildRosterRunInput(input: {
   sessionExists: (botId: string) => boolean
   chiefAvatar?: { dataUrl: string }
 }): Parameters<typeof ensureDsBotRoster>[0] {
+  // 频道专用角色（祖师爷）：缺失就必须建——它是独立的一项待办，不许被「其它都齐了」的提前返回吃掉。
+  const founderImage = readRosterAvatarImage('channel-bot')
+  const channelBot = {
+    name: CHANNEL_BOT_NAME,
+    role: '起卦断卦',
+    color: 'brown',
+    shape: 'gumdrop',
+    workDir: join(input.root, CHANNEL_BOT_WORK_DIR_SEGMENT),
+    instructions: buildChannelBotInstructions({ sharedWriting: input.sharedWriting }),
+    ...(founderImage === undefined ? {} : { avatarImage: founderImage })
+  }
   return {
     url: input.url,
     plans: buildRosterPlans({ sharedWriting: input.sharedWriting }),
@@ -75,6 +100,7 @@ export function buildRosterRunInput(input: {
     chiefRename: { from: CHIEF_LEGACY_NAME, to: CHIEF_NAME },
     fetchImpl: input.fetchImpl,
     sessionExists: input.sessionExists,
+    channelBot,
     ...(input.chiefAvatar === undefined ? {} : { chiefAvatar: input.chiefAvatar })
   }
 }

@@ -573,3 +573,51 @@ describe('已有 bot 补图片头像：只替换我们自己写的那个图形',
     expect(outcome.skipped).toContain('zodiac-rat: avatar-present')
   })
 })
+
+describe('待办清单派生：只缺祖师爷时也必须跑', () => {
+  it('其它全齐、只缺 channel bot → 仍然发 create-bot 建祖师爷', async () => {
+    const bodies: string[] = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string } }
+      bodies.push(JSON.stringify(body.payload))
+      if (body.endpoint === 'create-bot') {
+        return new Response(JSON.stringify({ ok: true, value: { id: 'session-founder' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const plans = buildRosterPlans({ sharedWriting: '共用写法段落' })
+    // 名单里每个角色都已在存档里（都带图片头像，避免头像升级触发）；chief 的四件也都齐
+    const existingBots = plans.map((plan, index) => ({
+      id: `session-${index}`,
+      name: plan.name,
+      instructions: '已有',
+      avatarImage: 'data:image/png;base64,X'
+    }))
+    existingBots.push({ id: 'session-chief', name: '小道童一卦', instructions: '已有', avatarImage: 'data:image/png;base64,X' } as never)
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans,
+      existingNames: existingBots.map((bot) => bot.name),
+      existingBots,
+      chiefInstructions: '人设',
+      chiefAvatar: { dataUrl: 'data:image/png;base64,X' },
+      chiefRename: { from: 'Chief', to: '小道童一卦' },
+      channelBot: {
+        name: '祖师爷',
+        role: '起卦断卦',
+        color: 'brown',
+        instructions: '软约束',
+        workDir: '/tmp/channel-workspace',
+        shape: 'gumdrop'
+      },
+      fetchImpl,
+      sessionExists: () => true
+    })
+    // 只缺祖师爷 → 必须走到 2.6 建它
+    expect(bodies.some((payload) => payload.includes('祖师爷'))).toBe(true)
+    expect(outcome.created.some((entry) => entry.id === 'channel-bot')).toBe(true)
+  })
+})

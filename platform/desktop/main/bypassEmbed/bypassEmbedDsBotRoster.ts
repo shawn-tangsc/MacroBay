@@ -227,6 +227,19 @@ export type RosterDeps = {
   fetchImpl: typeof fetch
   /** 这个 id 在会话库里存在吗（`<DSH_HOME>/sessions/…/<id>/`）。 */
   sessionExists: (botId: string) => boolean
+  /**
+   * 频道专用角色（祖师爷）的建法；不传＝不建（老用例与不吃这块的入口不受影响）。
+   * 它是**独立的一项待办**：缺失就必须跑，不能被「其它都齐了」的提前返回吃掉。
+   */
+  channelBot?: {
+    name: string
+    role: string
+    color: string
+    instructions: string
+    workDir: string
+    avatarImage?: string
+    shape: string
+  }
   /** 重读一次 bot 存档（用于「create 报已存在」后按名字回查；不传就退回开跑时那份）。 */
   rereadBots?: () => ReadonlyArray<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }>
   log?: (event: string, fields?: Record<string, unknown>) => void
