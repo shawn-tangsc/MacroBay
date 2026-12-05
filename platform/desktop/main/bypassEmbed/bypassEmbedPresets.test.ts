@@ -105,9 +105,11 @@ describe('预置声明的形状', () => {
     const withSkills = buildPresetBlock({ skillsRoot: '/x/skills', sharedWritingBlock: SHARED })
     expect(withSkills).toContain(PRESET_BLOCK_BEGIN)
     expect(withSkills).toContain(PRESET_BLOCK_END)
-    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length)
+    // 角色预置 N 条 + 1 条频道只读 preset
+    expect((withSkills.match(/name: '@deepseek-ai\/dsh-agent-preset'/g) ?? []).length).toBe(BYPASS_PRESETS.length + 1)
+    // persona 只挂在角色上；频道那条**故意不挂**（挂了 ds-bot 判 fits=false）
     expect((withSkills.match(/name: '@deepseek-ai\/dsh-persona'/g) ?? []).length).toBe(BYPASS_PRESETS.length)
-    // 每一条都挂技能（chief 就是市场解读，也挂 market-analysis）
+    // 技能只挂角色
     expect((withSkills.match(/dsh-skill-filesystem/g) ?? []).length).toBe(BYPASS_PRESETS.length)
     expect(buildPresetBlock({ sharedWritingBlock: SHARED })).not.toContain('dsh-skill-filesystem')
   })
@@ -159,5 +161,22 @@ describe('写进 profile 覆盖层', () => {
     writeFileSync(join(home, 'profiles'), 'not a dir', 'utf8')
     const result = ensureAgentPresets({ dshHome: home, sharedWritingBlock: SHARED })
     expect(result.startsWith('failed:')).toBe(true)
+  })
+})
+
+describe('频道用的只读 preset（架构师安全红线）', () => {
+  it('生成块里有 channel-restricted，且不挂 persona / bash / terminal / 写盘', () => {
+    const block = buildPresetBlock({ sharedWritingBlock: 'SHARED', skillsRoot: undefined })
+    const index = block.indexOf('id: preset-channel-restricted')
+    expect(index).toBeGreaterThan(0)
+    const section = block.slice(index, index + 900)
+    expect(section).toContain("id: channel-restricted")
+    expect(section).toContain("name: '@deepseek-ai/dsh-tool-fs'")
+    expect(section).toContain('write: false')
+    expect(section).toContain('edit: false')
+    // 关键三条：不写人设（否则 ds-bot 判 fits=false）、不挂执行、不挂终端
+    expect(section).not.toContain('dsh-persona')
+    expect(section).not.toContain('dsh-tool-bash')
+    expect(section).not.toContain('dsh-terminal')
   })
 })

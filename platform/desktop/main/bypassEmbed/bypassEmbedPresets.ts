@@ -122,6 +122,29 @@ export function chiefPersona(input: { instructions: string; sharedWritingBlock: 
   return [BYPASS_DATA_GUARD, input.instructions, input.sharedWritingBlock].filter((part) => part.length > 0).join('\n\n')
 }
 
+/**
+ * 给频道触发的 bot 用的**只读** preset（架构师安全红线的落地）：
+ * 只挂 `dsh-tool-fs` 且关掉 write/edit；**不挂 persona**——ds-bot 的规则是
+ * 「preset 的 prompt 装配里有 bot-identity 才 fits」，带 persona 的 preset 会被它拒绝
+ * （`roster.js:215-231`）。不挂 bash / 终端 / pwsh，频道入口拿不到执行与写盘。
+ *
+ * 频道 bot 只要 `agentPreset === 'channel-restricted'`，安全闸才放行（见 bypassEmbedDsBotChat）。
+ */
+export const CHANNEL_RESTRICTED_PRESET_ID = 'channel-restricted'
+
+/** 生成「只读工具」那一段插件行（没有 persona 行）。 */
+function restrictedToolLines(): string[] {
+  return [
+    '          - id: tool-fs',
+    "            name: '@deepseek-ai/dsh-tool-fs'",
+    '            config:',
+    '              read: true',
+    '              readImage: false',
+    '              write: false',
+    '              edit: false'
+  ]
+}
+
 /** 这段块的起止标记：块在就不写（幂等），用户在块里的改动一字节不动。 */
 export const PRESET_BLOCK_BEGIN = '# ── 观潮内置智能体（由观潮写入；改产品里的角色定义，不要手改这一段）──'
 export const PRESET_BLOCK_END = '# ── 观潮内置智能体结束 ──'
@@ -161,6 +184,18 @@ export function buildPresetBlock(input: {
       lines.push(`                - ${yamlString(join(input.skillsRoot, preset.skillDir))}`)
     }
   }
+
+  // 频道用的只读 preset：**不写 persona**（写了会被 ds-bot 判 fits=false），不挂 bash/终端/写盘。
+  lines.push('    - id: preset-channel-restricted')
+  lines.push("      name: '@deepseek-ai/dsh-agent-preset'")
+  lines.push('      config:')
+  lines.push(`        id: ${CHANNEL_RESTRICTED_PRESET_ID}`)
+  lines.push('        name: "频道只读"')
+  lines.push('        description: "频道触发的受限智能体：只读文件，不执行、不写盘。"')
+  lines.push('        order: 90')
+  lines.push('        plugins:')
+  lines.push(...restrictedToolLines())
+
   lines.push(PRESET_BLOCK_END)
   return `${lines.join('\n')}\n`
 }
