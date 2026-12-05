@@ -158,6 +158,27 @@ describe('ds-bot 出厂策略：花名册结构', () => {
   })
 })
 
+describe('ds-bot 出厂策略：全新 profile 里连清单都还没有', () => {
+  it('打开开关 + 包在 → 按它启动时生成的形状补一份清单（否则首启声明没处写）', () => {
+    const dir = tempHome()
+    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: true, packagePresent: true, version: '0.4.3' }))
+      .toBe('written')
+    const created = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+      name: string; dependencies: Record<string, string>; dsh: { profile: { bundles: string[] } }
+    }
+    expect(created.name).toBe('dsh-profile-web')
+    expect(created.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'ds-bot'])
+    expect(created.dependencies['ds-bot']).toBe('0.4.3')
+  })
+
+  it('关着开关 → 不生成清单（与今天逐字相同）', () => {
+    const dir = tempHome()
+    expect(ensureDsBotBundleEntry({ profileDir: dir, enabled: false, packagePresent: true }))
+      .toBe('skipped: disabled')
+    expect(existsSync(join(dir, 'package.json'))).toBe(false)
+  })
+})
+
 describe('ds-bot 出厂策略：bundle 声明只在包真的在时加', () => {
   const manifest = (bundles: string[], deps: Record<string, string>) =>
     JSON.stringify({ name: 'p', private: true, dsh: { profile: { bundles } }, dependencies: deps }, null, 2)

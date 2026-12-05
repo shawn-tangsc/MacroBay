@@ -267,7 +267,25 @@ export function ensureDsBotBundleEntry(input: {
   version?: string
 }): DsBotPresetResult {
   const manifestPath = join(input.profileDir, 'package.json')
-  if (!existsSync(manifestPath)) return 'skipped: no-manifest'
+  if (!existsSync(manifestPath)) {
+    // 全新 profile 里这份清单是它启动时自己生成的（实测形状见下）。开关关着就不管；
+    // 打开时我们按同一形状先生成一份，否则首启这一笔的 bundle 声明没处可写，团队形态就起不来。
+    if (!input.enabled) return 'skipped: disabled'
+    if (!input.packagePresent) return 'skipped: package-missing'
+    const seeded = {
+      name: 'dsh-profile-web',
+      private: true,
+      dependencies: { [DS_BOT_PACKAGE]: input.version ?? '0.4.3' },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', DS_BOT_PACKAGE] } }
+    }
+    try {
+      mkdirSync(input.profileDir, { recursive: true })
+      writeFileSync(manifestPath, `${JSON.stringify(seeded, null, 2)}\n`, 'utf8')
+    } catch (error) {
+      return `failed: write ${error instanceof Error ? error.message : String(error)}`
+    }
+    return 'written'
+  }
   let manifest: Record<string, unknown>
   try {
     manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>

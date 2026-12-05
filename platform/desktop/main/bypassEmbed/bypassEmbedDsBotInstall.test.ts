@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -78,6 +78,35 @@ describe('ds-bot 就地引用：链接进 profile，版本只有一处', () => {
     // 指向别处 → 重连到包里这份（不是 already，因为链接目标换了）
     expect(installDsBotBundle({ profileDir, packageDir: secondBundle, enabled: true })).toBe('installed')
     expect(installDsBotBundle({ profileDir, packageDir: secondBundle, enabled: true })).toBe('already')
+  })
+})
+
+describe('ds-bot 就地引用：安装包被移动/改名后要能自愈', () => {
+  it('链接悬空（包被挪走）→ 下一次安装重连到当前位置', () => {
+    const profileDir = tempDir('mb-profile-')
+    const packageDir = fakeBundle('0.4.3')
+    installDsBotBundle({ profileDir, packageDir, enabled: true })
+
+    // 模拟用户把整个 .app 挪走：原路径消失，链接就悬空了。
+    const moved = `${packageDir}-moved`
+    renameSync(packageDir, moved)
+    roots.push(moved)
+    // 链接本身还在（悬空），但解析不到东西了
+    expect(lstatSync(join(profileDir, 'node_modules', 'ds-bot')).isSymbolicLink()).toBe(true)
+    expect(installedDsBotVersion(profileDir)).toBeNull()
+
+    expect(installDsBotBundle({ profileDir, packageDir: moved, enabled: true })).toBe('installed')
+    expect(installedDsBotVersion(profileDir)).toBe('0.4.3')
+  })
+
+  it('悬空链接 + 新位置也没有包 → 具名失败，不改坏现有链接', () => {
+    const profileDir = tempDir('mb-profile-')
+    const packageDir = fakeBundle('0.4.3')
+    installDsBotBundle({ profileDir, packageDir, enabled: true })
+    renameSync(packageDir, `${packageDir}-gone`)
+    roots.push(`${packageDir}-gone`)
+    const result = installDsBotBundle({ profileDir, packageDir: '/nonexistent-dsbot', enabled: true })
+    expect(result.startsWith('failed: bundle-missing')).toBe(true)
   })
 })
 
