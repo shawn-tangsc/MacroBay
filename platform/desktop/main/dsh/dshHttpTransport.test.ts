@@ -78,6 +78,27 @@ describe('DSH host 桥传输层', () => {
     expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-endpoint-method', retryable: false })
   })
 
+  it('starts DSH on demand: no fixed url, resolveUrl is asked each use', async () => {
+    // 用户 2026-12-05：不该要求每次启动应用都去点开「AI（直连）」。地址改为按需解析，
+    // 调用方接到 `bypassEmbedProcess.start()`（幂等：ready 直接返回）。
+    let ready = false
+    const resolveUrl = vi.fn(async () => (ready ? URL_WITH_TOKEN : undefined))
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ resolveUrl, fetchImpl })
+    // 还没起来：具名失败，不发请求。
+    expect(await transport.postMessage({ botId: 'session-abc', text: 'x', idempotencyKey: 'k' }))
+      .toMatchObject({ snapshot: { error: { code: 'dsh-unavailable' } } })
+    ready = true
+    expect(await transport.postMessage({ botId: 'session-abc', text: 'x', idempotencyKey: 'k' }))
+      .toMatchObject({ snapshot: { status: 'running' } })
+    // 每次用都问一次——「已经 ready 就不再 start」由被调方（process.start 幂等）保证，这里不缓存。
+    expect(resolveUrl.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
   it('logs the fallback heuristic once per run', async () => {
     const onHeuristic = vi.fn()
     let polls = 0

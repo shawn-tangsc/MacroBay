@@ -52,6 +52,8 @@ export type DshRunSnapshot = Readonly<{
   output?: Readonly<{ text?: string | null; truncated?: boolean }> | null
   error?: Readonly<{ code?: string | null; message?: string | null }> | null
   pendingAction?: unknown
+  /** 这一轮的工具调用（transport 拿到才给；旧快照没有这个字段）。 */
+  toolCalls?: readonly Readonly<{ name: string; callId: string | null }>[]
 }>
 
 export type DshInvocationOutcome =

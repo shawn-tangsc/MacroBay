@@ -37,6 +37,8 @@ export type DshInvocationResult = Readonly<{
   mode: 'terminal' | 'queued'
   /** 终态快照里**出现过的键名**（自检日志用；只有键名，不含值）。 */
   fieldNames: readonly string[]
+  /** 这一轮里模型调过的工具（终态才可能有）；调用方要把它们当运行步骤回放。 */
+  toolCalls?: readonly Readonly<{ name: string; callId: string | null }>[]
   /** DSH 侧认出了同一个 Idempotency-Key，返回的是原来那一跑（不许重复计费/落库）。 */
   replayed: boolean
 }>
@@ -100,6 +102,7 @@ export function createDshInvocationPort(deps: Readonly<{
         replayed: posted.replayed,
         mode: posted.status === 200 ? 'terminal' as const : 'queued' as const,
         fieldNames: current === undefined ? [] : Object.keys(current).sort(),
+        ...(current?.toolCalls === undefined ? {} : { toolCalls: current.toolCalls }),
         outcome: dshOutcomeOf(current, { timedOut })
       })
       // 200 = 已经终态：不用等，直接映射。

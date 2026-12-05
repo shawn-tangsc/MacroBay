@@ -55,31 +55,52 @@ export function botTextsOf(page: unknown): readonly Readonly<{ seq: number; turn
 type ChatState = { baselineCount: number; stablePolls: number; lastCount: number }
 
 export function createDshHttpTransport(input: Readonly<{
-  /** `bypassEmbedProcess.state()` 给的 url（带 token）；只在内存里传，不落盘不打印。 */
-  url: string
+  /** 固定 url（旧形态，测试用）。真正接线用下面的 `resolveUrl`。 */
+  url?: string
+  /**
+   * **按需拿地址**：每次真要用 DSH 之前调它（调用方内部应接 `bypassEmbedProcess.start()`，
+   * 那是幂等的：ready 直接返回、起中返回同一个 promise）。返回 undefined 就是「起不来」，
+   * 端口按 `dsh-unavailable` 处理，**不静默退回旧链路**。
+   *
+   * 用户 2026-12-05：不该要求他每次启动应用都手动点开「AI（直连）」才让 DSH 起来。
+   */
+  resolveUrl?: () => Promise<string | undefined> | string | undefined
   fetchImpl: typeof fetch
   /** 降级判据的日志出口（每次 invoke 只打一行）。 */
   onHeuristic?: (fields: Readonly<{ mode: 'chat-poll'; stablePolls: number }>) => void
 }>): DshInvocationTransport {
-  const origin = new URL(input.url).origin
   let cookie: string | undefined
+  let explicitCookieFor: string | undefined
+  /** 每次用之前拿地址：有 resolveUrl 就先问它（懒启动入口），否则用固定 url。 */
+  const endpointOf = async (): Promise<string | undefined> => {
+    const resolved = input.resolveUrl === undefined ? input.url : await Promise.resolve(input.resolveUrl()).catch(() => undefined)
+    if (resolved === undefined || resolved === '') return undefined
+    return resolved
+  }
+  const unavailable = (runId: string) => ({ status: 0, runId, replayed: false, snapshot: { runId, status: 'stopped' as const, error: { code: 'dsh-unavailable' } } })
   const chats = new Map<string, ChatState>()
   const loggedHeuristic = new Set<string>()
 
-  const ensureCookie = async (): Promise<void> => {
-    if (cookie !== undefined) return
+  const ensureCookie = async (url: string): Promise<void> => {
+    if (cookie !== undefined && explicitCookieFor === new URL(url).origin) return
     try {
-      const response = await input.fetchImpl(input.url, { method: 'GET' })
+      const response = await input.fetchImpl(url, { method: 'GET' })
       const raw = response.headers.get('set-cookie') ?? ''
       const pair = raw.split(';')[0]?.trim() ?? ''
-      if (pair.includes('=')) cookie = pair
+      if (pair.includes('=')) {
+        cookie = pair
+        explicitCookieFor = new URL(url).origin
+      }
     } catch {
       // 拿不到 Set-Cookie 不等于没凭据：Electron 的 net.fetch 自带 cookie jar（真机 2026-12-05 的教训）。
     }
   }
 
   const post = async (endpoint: string, payload: Record<string, unknown>): Promise<Readonly<{ ok: boolean; value: unknown; code?: string }>> => {
-    await ensureCookie()
+    const url = await endpointOf()
+    if (url === undefined) return { ok: false, value: undefined, code: 'dsh-unavailable' }
+    await ensureCookie(url)
+    const origin = new URL(url).origin
     const response = await input.fetchImpl(`${origin}/api/bot`, {
       method: 'POST',
       headers: {
@@ -103,6 +124,8 @@ export function createDshHttpTransport(input: Readonly<{
 
   return Object.freeze({
     async postMessage({ botId, text, idempotencyKey }) {
+      // 发送前先确认 DSH 在跑：拿不到地址就具名失败（不落到后续 chat/send 去撞空）。
+      if (await endpointOf() === undefined) return unavailable(botId)
       // 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
       const page = await readChat(botId)
       const baselineCount = botTextsOf(page).length
@@ -118,6 +141,7 @@ export function createDshHttpTransport(input: Readonly<{
     },
 
     async readRun(runId) {
+      if (await endpointOf() === undefined) return { runId, status: 'stopped', error: { code: 'dsh-unavailable' } }
       const page = await readChat(runId)
       const texts = botTextsOf(page)
       const state = chats.get(runId) ?? { baselineCount: 0, stablePolls: 0, lastCount: 0 }
