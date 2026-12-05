@@ -41,9 +41,18 @@ export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
   'daily-brief-editor'
 ]
 
+/**
+ * 这一轮启用哪几个生肖（用户原话：子鼠 / 猪 / 鸡，没说要 12 个）。
+ *
+ * **一行放回 12 个**：把下面这个三个元素的数组换成
+ * `BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.id)`。
+ * 十二行表与其余九个的 skill 都还在（它们是产品侧真源），只是不进旁路名单。
+ */
+export const ENABLED_ZODIAC_IDS: readonly string[] = ['zodiac-rat', 'zodiac-pig', 'zodiac-rooster']
+
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,
-  ...BYPASS_PRESETS.filter((preset) => preset.id.startsWith('zodiac-')).map((preset) => preset.id)
+  ...ENABLED_ZODIAC_IDS
 ]
 
 /** 建 bot 需要的全部字段（payload 形状照它的 create-bot）。 */

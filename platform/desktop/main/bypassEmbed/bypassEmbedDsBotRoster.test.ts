@@ -41,10 +41,15 @@ function refused(message: string): Response {
 const plans = buildRosterPlans({ sharedWriting: '共用写法段落' })
 
 describe('角色清单：三条都启用', () => {
+  it('这一轮只启用子鼠 / 亥猪 / 酉鸡三个生肖（其余九个留在表里，不进名单）', () => {
+    const zodiac = ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))
+    expect(zodiac).toEqual(['zodiac-rat', 'zodiac-pig', 'zodiac-rooster'])
+  })
+
   it('宏观事件 / 舆情 / 日报三条，字段一致', () => {
-    // 手写三条（用户要求保留）＋ 十二生肖（名单跟着预置里生成的那部分走，不另写一份）。
+    // 手写三条（用户要求保留）＋ 这一轮启用的三个生肖（子鼠/亥猪/酉鸡）。
     expect(ENABLED_ROSTER_IDS.slice(0, 3)).toEqual(['macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'])
-    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(12)
+    expect(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-'))).toHaveLength(3)
     expect(plans.map((plan) => plan.id)).toEqual(ENABLED_ROSTER_IDS)
     for (const plan of plans) {
       expect(plan.model).toBe('deepseek-official/deepseek-flash')
