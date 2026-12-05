@@ -50,11 +50,11 @@ describe('ds-bot 出厂策略：「整块替换」的坑（谁只写一个键就
 })
 
 describe('ds-bot 出厂策略：开关解析与默认关闭', () => {
-  it('只有显式 on 才算打开（默认关、别的值一律当关）', () => {
-    expect(dsBotPresetEnabled({})).toBe(false)
-    expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: 'off' })).toBe(false)
-    expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: '1' })).toBe(false)
+  it('默认打开；只有显式 off 才关（逃生口，不是产品设置项）', () => {
+    expect(dsBotPresetEnabled({})).toBe(true)
     expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: 'on' })).toBe(true)
+    expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: '1' })).toBe(true)
+    expect(dsBotPresetEnabled({ [DS_BOT_PRESET_ENV]: 'off' })).toBe(false)
   })
 
   it('关着时什么都不写：不建文件、不碰已有内容', () => {

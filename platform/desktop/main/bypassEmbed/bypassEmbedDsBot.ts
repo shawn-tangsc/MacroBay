@@ -50,11 +50,14 @@ import { randomBytes } from 'node:crypto'
 export const DS_BOT_POLICY_BLOCK_BEGIN = '# ── 观潮出厂策略（ds-bot：关自升级、关遥测、关代码模式；由观潮写入）──'
 export const DS_BOT_POLICY_BLOCK_END = '# ── 观潮出厂策略结束 ──'
 
-/** 出厂开关：默认关。打开只认这一个环境变量，不读别的设置项。 */
+/**
+ * 出厂开关：**2026-12-05 起默认打开**（用户要「产品内置」，Chief 拍板开）。
+ * 只有显式 `off` 才关；这个环境变量是运维用的逃生口，不是产品设置项。
+ */
 export const DS_BOT_PRESET_ENV = 'MACROBAY_BYPASS_DS_BOT'
 
 export function dsBotPresetEnabled(env: Readonly<Record<string, string | undefined>>): boolean {
-  return env[DS_BOT_PRESET_ENV] === 'on'
+  return env[DS_BOT_PRESET_ENV] !== 'off'
 }
 
 /** ds-bot 里承载这些开关的条目 id 与包名。 */

@@ -118,8 +118,11 @@ export function createBypassEmbedComposition(input: {
     },
     // 团队形态默认关：只有显式打开才写 ds-bot 的出厂配置与花名册（见 bypassEmbedDsBot 注释）。
     dsBotEnabled: dsBotPresetEnabled(globalThis.process.env),
-    // 安装包里的落点；开发期没有这个目录，开关打开时只会留一条具名日志。
-    dsBotBundleRoot: dsBotBundlePath(input.resourcesPath),
+    // 安装包里的落点在 Resources 下；**开发期**没有那层，用仓库里 stage 出来的同一份
+    // （`pnpm stage:bypass-dsbot` 的产物）。两条路径指向的包结构一致，只是根不同。
+    dsBotBundleRoot: input.isPackaged
+      ? dsBotBundlePath(input.resourcesPath)
+      : join(globalThis.process.cwd(), 'build', 'bypass-dsh', 'ds-bot', 'node_modules', 'ds-bot'),
     onDsBotVersion: (version) => {
       getPlatformLog().log('info', 'bypass-embed.ds-bot.bundle', { version })
     },
