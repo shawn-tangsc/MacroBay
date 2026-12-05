@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { platformText } from '../../i18n/platformText'
 import { BypassEmbedPage } from './BypassEmbedPage'
 import { BYPASS_DRAWER_EVENT } from './bypassEmbedEvents'
-import { claimBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
+import { claimBypassEmbedHost, releaseBypassEmbedHost, resetBypassEmbedHostOwner } from './bypassEmbedOwnership'
 
 /**
  * 「页签与抽屉同一时刻只有一处显示」（2026-12-05）。
@@ -90,5 +90,42 @@ describe('页签：抽屉拿着时让位', () => {
     window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
     expect(dispatched).toEqual([{ open: false }])
     expect(bridge.attach).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * 「先持有、再被抢」这条路径（2026-12-05 抽屉一直转圈的真机根因）。
+ *
+ * 页签先持有并报过真实矩形；抽屉抢占后，页签的 effect 会因为 hosting 变 false 重跑——
+ * 如果那里顺手报一次 0×0，主进程就会 setVisible(false)，**把抽屉刚挂上的视图藏掉**，
+ * 用户看到的是永远转圈。所以被抢占的一方**一次都不能发**（含 0×0）。
+ *
+ * 注意：旧用例只覆盖了「页签从未持有」的情况，所以它当时是绿的——这条补的是那条缺的路径。
+ */
+describe('页签被抽屉抢占：不许再发矩形', () => {
+  it('抢占之后页签一次 setBounds 都不发（含 0×0）', async () => {
+    await mount()
+    expect(bridge.attach).toHaveBeenCalledTimes(1)
+    // 抢占前它一直在报（ResizeObserver/scroll 那些），这里只关心抢占之后。
+    bridge.setBounds.mockClear()
+    await act(async () => {
+      claimBypassEmbedHost('drawer', { preempt: true })
+    })
+    expect(bridge.setBounds).not.toHaveBeenCalled()
+  })
+
+  it('抽屉交还之后页签重新接回来并重新报矩形', async () => {
+    await mount()
+    claimBypassEmbedHost('drawer', { preempt: true })
+    await act(async () => {})
+    bridge.setBounds.mockClear()
+    await act(async () => {
+      releaseBypassEmbedHost('drawer')
+    })
+    // 认领 → 重渲染 → effect 重新 attach 是两跳，等它落定。
+    await act(async () => {})
+    // 接回来必须**重新 attach**：被抢占时视图可能已被 setVisible(false)，只报 bounds 接不回来。
+    // （矩形是多少这里断不了——happy-dom 没有布局；真数字由 scripts/check-bypass-layout.mjs 量。）
+    expect(bridge.attach.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 })

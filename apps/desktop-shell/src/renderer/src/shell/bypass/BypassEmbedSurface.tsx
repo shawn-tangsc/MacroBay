@@ -9,6 +9,8 @@ import { platformText } from '../../i18n/platformText'
 import type { BypassEmbedRect, BypassEmbedStatus } from '@platform/desktop/main/bypassEmbed/bypassEmbedHost'
 import type { AppLanguage } from '@platform/settings/schema/appSettings'
 
+import { getBypassEmbedHostOwner, type BypassEmbedHostOwner } from './bypassEmbedOwnership'
+
 import './bypassEmbedSurface.css'
 
 /**
@@ -28,6 +30,8 @@ import './bypassEmbedSurface.css'
 
 export type BypassEmbedSurfaceProps = {
   language: AppLanguage
+  /** 我是谁：只有**当前持有者**才允许报矩形（2026-12-05 抽屉一直转圈的那次）。 */
+  role: BypassEmbedHostOwner
   /** 现在是否由本宿主持有视图（所有权由 `bypassEmbedOwnership` 裁决，这里只执行）。 */
   hosting: boolean
   className?: string
@@ -43,19 +47,30 @@ function reportHidden(): void {
   void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
 }
 
-export function BypassEmbedSurface({ language, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
+export function BypassEmbedSurface({ language, role, hosting, className }: BypassEmbedSurfaceProps): ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<BypassEmbedStatus>({ status: 'starting' })
 
+  /**
+   * **只有当前持有者能报矩形，包括 0×0。**
+   *
+   * 2026-12-05 真机：抽屉抢占后，页签那一侧的 effect 因为 `hosting` 变 false 而重跑，顺手报了
+   * 一次 0×0 —— 主进程照做 `setVisible(false)`，把抽屉刚挂上的视图藏了，用户看到一直转圈。
+   * 所以判据不是「我是不是这个组件」，而是「这一刻持有者是不是我」：被抢占的一方**一律不发**。
+   */
+  const mayReport = useCallback(() => getBypassEmbedHostOwner() === role, [role])
+
   const reportBounds = useCallback(() => {
+    if (!mayReport()) return
     const element = hostRef.current
     if (element === null) return
     void window.platform.bypassEmbed.setBounds(rectOf(element))
-  }, [])
+  }, [mayReport])
 
   useEffect(() => {
     if (!hosting) {
-      reportHidden()
+      // 交还自己（还没别人接手）才需要藏；被抢占时持有权已经不是我，这一发不能打出去。
+      if (mayReport()) reportHidden()
       return
     }
     const element = hostRef.current
@@ -87,10 +102,10 @@ export function BypassEmbedSurface({ language, hosting, className }: BypassEmbed
       window.removeEventListener('resize', reportBounds)
       window.removeEventListener('scroll', reportBounds, true)
       window.clearInterval(timer)
-      // 交还时不销毁：另一个宿主可能马上接手（页签 ↔ 抽屉）。
-      reportHidden()
+      // 交还时不销毁：另一个宿主可能马上接手（页签 ↔ 抽屉）。仍然只有持有者能报。
+      if (mayReport()) reportHidden()
     }
-  }, [hosting, reportBounds])
+  }, [hosting, reportBounds, mayReport])
 
   const retry = useCallback(() => {
     const element = hostRef.current
