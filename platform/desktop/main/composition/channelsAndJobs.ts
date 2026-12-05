@@ -225,7 +225,13 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
         'dispatch-quota-exhausted': '模型额度用尽了，今天暂时发不出去。',
         'dispatch-network-unavailable': '模型服务连不上，稍后再试一次。',
         'dispatch-payload-invalid': '这条消息没能解开，重新发一次试试。',
-        'dispatch-conversation-unbound': '这个对话还没绑定好，重新发一次试试。'
+        'dispatch-conversation-unbound': '这个对话还没绑定好，重新发一次试试。',
+        // 外接应答源（旁路）的五种失败：各说各的，别把「没起」「授权失效」「超时」混成一句。
+        'dispatch-dsbot-child-not-running': '回答服务还没准备好，稍后再发一次。',
+        'dispatch-dsbot-auth-rejected': '回答服务的授权失效了，需要在设置里重新连一次。',
+        'dispatch-dsbot-bot-missing': '这个频道要用的助手不在了，需要在设置里重新选一次。',
+        'dispatch-dsbot-timeout': '这次等太久没等到回答，可以再发一次。',
+        'dispatch-dsbot-send-failed': '这条消息没能交给回答服务，再发一次试试。'
       }
       const en: Record<string, string> = {
         'dispatch-session-agent-mismatch': 'this conversation still uses the session of the previous assistant; the next message switches it.',
@@ -234,7 +240,12 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
         'dispatch-quota-exhausted': 'the model quota is used up, so it cannot answer today.',
         'dispatch-network-unavailable': 'the model service cannot be reached; try again shortly.',
         'dispatch-payload-invalid': 'this message could not be decoded; send it again.',
-        'dispatch-conversation-unbound': 'this conversation is not bound yet; send again.'
+        'dispatch-conversation-unbound': 'this conversation is not bound yet; send again.',
+        'dispatch-dsbot-child-not-running': 'the answering service is not ready yet; send again shortly.',
+        'dispatch-dsbot-auth-rejected': 'the answering service lost its authorization; reconnect it in settings.',
+        'dispatch-dsbot-bot-missing': 'the assistant this channel uses is gone; choose it again in settings.',
+        'dispatch-dsbot-timeout': 'no answer arrived in time; you can send it again.',
+        'dispatch-dsbot-send-failed': 'this message could not reach the answering service; send it again.'
       }
       const table = language === 'zh-CN' ? zh : en
       // 查不到就**如实说「原因没有记录下来」**：兜底句只承认兜底，不冒充解释。

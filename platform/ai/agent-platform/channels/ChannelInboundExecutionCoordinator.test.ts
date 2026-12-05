@@ -373,3 +373,81 @@ describe('ChannelInboundExecutionCoordinator', () => {
     await expect(send({ providerMessageKey: 'm-3', providerUserKey: 'u-1', text: null, attachments: [] })).resolves.toEqual([{ text: '' }])
   })
 })
+
+describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）', () => {
+  const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
+
+  function setup(answer: (input: { conversationKey: string; text: string }) => Promise<unknown>, handles = true) {
+    const runtime = { sendMessage: vi.fn(async () => ({ assistantMessage: { data: { parts: [{ type: 'text', text: '本地回答' }] } } })) }
+    const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
+    const runs = { get: vi.fn(() => null), start: vi.fn(() => true), complete: vi.fn(), fail: vi.fn(), markResult: vi.fn() }
+    const failureText = vi.fn((_kind: string, reason?: string) => `说明：${reason ?? 'unknown'}`)
+    const inbound = {
+      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode('{"text":"你好"}'), keyRef: 'ref', keyRevision: 1 })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a' })),
+      finalizeDispatch: vi.fn(() => true),
+      renewDispatchLease: vi.fn((value) => value),
+      dispatchConversationId: vi.fn(() => 'conversation-a')
+    }
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: inbound as never,
+      delivery: delivery as never,
+      cipher: {
+        decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext,
+        encrypt: async () => ({ ciphertext: new Uint8Array([1]), keyRef: 'ref', keyRevision: 1 })
+      } as never,
+      runtime: runtime as never,
+      runs: runs as never,
+      failureText,
+      answerSource: {
+        handles: () => handles,
+        answer: answer as never
+      }
+    })
+    return { coordinator, runtime, delivery, runs, failureText }
+  }
+
+  it('answers through the external source, not the local agent, and delivers on the same inbound path', async () => {
+    const { coordinator, runtime, delivery, runs } = setup(async ({ conversationKey, text }) => {
+      expect(conversationKey).toBe('channel-a') // 一个频道一条会话
+      expect(text).toContain('你好')
+      return { ok: true, text: '小道童的回答' }
+    })
+
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+
+    expect(runtime.sendMessage).not.toHaveBeenCalled()
+    expect(runs.complete).toHaveBeenCalled()
+    expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'inbound-reply', sourceId: 'dispatch-a', text: '小道童的回答' }),
+      ['小道童的回答']
+    )
+  })
+
+  it('leaves the local path untouched when the source does not handle this channel', async () => {
+    const { coordinator, runtime, delivery } = setup(async () => ({ ok: true, text: '不该被用' }), false)
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect(runtime.sendMessage).toHaveBeenCalledOnce()
+    expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(expect.objectContaining({ text: '本地回答' }), ['本地回答'])
+  })
+
+  it('keeps the five failure kinds apart: distinct reason codes, and each reaches the reader', async () => {
+    const kinds = ['child-not-running', 'auth-rejected', 'bot-missing', 'timeout', 'send-failed'] as const
+    const seen: string[] = []
+    for (const kind of kinds) {
+      const { coordinator, delivery, runs, failureText } = setup(async () => ({ ok: false, kind, detail: 'stage' }))
+      await expect(coordinator.execute(claim)).resolves.toBe('failed')
+      // 落库：原因码进 run 记录（不是一句「失败」）。
+      const code = (runs.fail.mock.calls[0] as unknown[] | undefined)?.[3] as { code?: string } | undefined
+      expect(code?.code).toBe(`dispatch-dsbot-${kind}`)
+      // 对读者：交给同一个 failureText，且原因是这一种（文案不一样）。
+      expect(failureText).toHaveBeenCalledWith('run-failed', `dispatch-dsbot-${kind}`)
+      expect(delivery.deliverStreamFinal).toHaveBeenCalledWith(
+        expect.objectContaining({ text: `说明：dispatch-dsbot-${kind}` }),
+        [`说明：dispatch-dsbot-${kind}`]
+      )
+      seen.push(code!.code!)
+    }
+    expect(new Set(seen).size).toBe(5)
+  })
+})

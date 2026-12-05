@@ -22,7 +22,48 @@ export type DispatchFailureReason =
   | 'dispatch-network-unavailable'
   | 'dispatch-payload-invalid'
   | 'dispatch-conversation-unbound'
+  /** 外接应答源（旁路 DSH）的五种失败：分开落库、分开对读者说，不折成一种。 */
+  | 'dispatch-dsbot-child-not-running'
+  | 'dispatch-dsbot-auth-rejected'
+  | 'dispatch-dsbot-bot-missing'
+  | 'dispatch-dsbot-timeout'
+  | 'dispatch-dsbot-send-failed'
   | 'dispatch-failed-unknown'
+
+/** 旁路端口回报的失败类型（与 `DispatchFailureReason` 一一对应，映射只此一处）。 */
+export type ChannelAnswerFailureKind = 'child-not-running' | 'auth-rejected' | 'bot-missing' | 'timeout' | 'send-failed'
+
+const DS_BOT_FAILURE_REASON: Record<ChannelAnswerFailureKind, DispatchFailureReason> = {
+  'child-not-running': 'dispatch-dsbot-child-not-running',
+  'auth-rejected': 'dispatch-dsbot-auth-rejected',
+  'bot-missing': 'dispatch-dsbot-bot-missing',
+  timeout: 'dispatch-dsbot-timeout',
+  'send-failed': 'dispatch-dsbot-send-failed'
+}
+
+/**
+ * 这一轮的答案从哪来。
+ *
+ * 命中时**不走本地 agent 运行时**，把问题交给外接应答源（旁路的 DSH bot）；拿回文本就照原路
+ * 投递（同一条 `inbound-reply`、同一份 run 记录，所以重试与去重语义不变），拿回具名失败就
+ * 落进同一份 dispatch 原因并给读者一句对应的话。
+ *
+ * 由注入方决定「哪些频道走它」（映射见 `channelDsBotBinding`）；这里不认识任何产品 id。
+ */
+export type ChannelAnswerOutcome =
+  | { ok: true; text: string }
+  | { ok: false; kind: ChannelAnswerFailureKind; detail?: string }
+
+export type ChannelAnswerSource = {
+  handles: (input: { channelId: string; agentId: string }) => boolean
+  answer: (input: {
+    channelId: string
+    /** 一问一答的会话键：一个频道一条（`channelDsBotBinding` 定）。 */
+    conversationKey: string
+    text: string
+    dispatchId: string
+  }) => Promise<ChannelAnswerOutcome>
+}
 
 /** 把运行时抛出的错误归到闭集：先看最具体的，最后才是兜底（并标明是兜底）。 */
 export function classifyDispatchFailure(error: unknown): DispatchFailureReason {
@@ -44,6 +85,8 @@ export class ChannelInboundExecutionCoordinator {
     delivery: ChannelDeliveryService
     cipher: ChannelPayloadCipher
     runtime: { sendMessage: (request: { agentId: string; sessionId: string; text: string; displayText?: string; runId: string }) => Promise<AgentChatRuntimeResult> }
+    /** 外接应答源（旁路 DSH）：命中时这一轮不问本地 agent。缺省＝行为与今天完全一样。 */
+    answerSource?: ChannelAnswerSource
     runs?: ChannelDispatchRunRepository
     /** 失败原因码闭集之一；界面据此说人话。`dispatch-failed-unknown` 是**兜底**，不是解释。 */
     failureText?: (kind: 'run-failed' | 'run-interrupted', reason?: DispatchFailureReason) => string | Promise<string>
@@ -134,16 +177,38 @@ export class ChannelInboundExecutionCoordinator {
       // 手机通道没有确认卡：分发前标记这个会话，工具审批直接收口，不排队等界面。
       markChannelSession(binding.sessionId)
       const turn = await this.turnInput(payload)
-      const runtime = await this.deps.runtime.sendMessage({
-        agentId: binding.agentId,
-        sessionId: binding.sessionId,
-        text: turn.text,
-        ...(turn.displayText === undefined ? {} : { displayText: turn.displayText }),
-        runId: owner.dispatchId
-      })
+
+      // 外接应答源优先：命中时这一轮不问本地 agent，答案由旁路的 bot 给。
+      // **其余语义不动**：仍然落同一条 run、走同一条 `inbound-reply` 投递、共用重试与去重。
+      const external = this.deps.answerSource?.handles({ channelId: owner.channelId, agentId: binding.agentId }) === true
+        ? await this.deps.answerSource!.answer({
+          channelId: owner.channelId,
+          conversationKey: owner.channelId,
+          text: turn.text,
+          dispatchId: owner.dispatchId
+        })
+        : undefined
+      if (external !== undefined && !external.ok) {
+        const reason = DS_BOT_FAILURE_REASON[external.kind]
+        this.deps.runs?.fail(owner.dispatchId, 'failed', this.now(), {
+          code: reason,
+          ...(external.detail === undefined ? {} : { detail: external.detail })
+        })
+        await this.deliverFailure(owner, admitted.conversationId, binding.agentId, 'run-failed', reason)
+        return this.finalize(owner, 'failed')
+      }
+
+      const answerText = external !== undefined && external.ok
+        ? external.text
+        : getAgentTextParts((await this.deps.runtime.sendMessage({
+          agentId: binding.agentId,
+          sessionId: binding.sessionId,
+          text: turn.text,
+          ...(turn.displayText === undefined ? {} : { displayText: turn.displayText }),
+          runId: owner.dispatchId
+        })).assistantMessage.data).join('\n')
       if (this.deps.runs) {
-        const text = getAgentTextParts(runtime.assistantMessage.data).join('\n')
-        const encrypted = await this.deps.cipher.encrypt(owner.channelId, new TextEncoder().encode(text))
+        const encrypted = await this.deps.cipher.encrypt(owner.channelId, new TextEncoder().encode(answerText))
         this.deps.runs.complete({
           dispatchId: owner.dispatchId,
           channelId: owner.channelId,
@@ -155,7 +220,7 @@ export class ChannelInboundExecutionCoordinator {
         })
       }
       if (renewalFailed) return 'deferred'
-      const status = await this.deliverFinal(owner, admitted.conversationId, binding.agentId, runtime)
+      const status = await this.deliverFinal(owner, admitted.conversationId, binding.agentId, answerText)
       if (this.deps.runs && status === 'delivered') this.deps.runs.markResult(owner.dispatchId, 'delivered', this.now())
       if (renewalFailed || status === 'unknown-after-send') return 'deferred'
       return this.finalize(owner, status === 'delivered' ? 'completed' : 'failed')
@@ -253,8 +318,7 @@ export class ChannelInboundExecutionCoordinator {
     return this.finalize(claim, status === 'delivered' ? 'completed' : 'failed')
   }
 
-  private async deliverFinal(claim: ChannelExecutionClaim, conversationId: string, agentId: string, runtime: AgentChatRuntimeResult) {
-    const text = getAgentTextParts(runtime.assistantMessage.data).join('\n')
+  private async deliverFinal(claim: ChannelExecutionClaim, conversationId: string, agentId: string, text: string) {
     return (await this.deps.delivery.deliverStreamFinal({
       channelId: claim.channelId, agentId, conversationId, source: 'inbound-reply', sourceId: claim.dispatchId, executionClaim: claim, text
     }, [text])).status
