@@ -1,0 +1,361 @@
+/**
+ * Owner: platform/desktop/main/bypassEmbed。
+ *
+ * **执行层**：一次 roster 的实活——握手取会话票据 → 逐个 create-bot → 补图片头像 → Chief 的四件。
+ * 从 `bypassEmbedDsBotRoster` 按职责拆出来（那个文件同时长到 543 行，第三次撞 500 行门禁）。
+ *
+ * 分工（别混）：
+ *   Roster     计划与编排：名单、payload、单飞、结果类型
+ *   RosterRun  执行：网络请求与每一步的失败分类
+ *   Avatars    素材与「要不要写」的判断
+ *   State      映射与存档读写
+ *
+ * 下一个「每轮要做的动作」加在 `runRosterOnce` 里，按顺序追加一段；**这个文件到 400 行就该再拆**
+ * （按职责拆，不要靠压注释换行数——注释是给下一个人看的）。
+ */
+
+import { readFileSync } from 'node:fs'
+
+import { BYPASS_DS_BOT_MODEL } from './bypassEmbedDsBot'
+
+import {
+  AVATAR_DATA_URL_LIMIT,
+  decideAvatarUpgrade
+} from './bypassEmbedDsBotAvatars'
+import { LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
+import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
+
+function recordAvatarConclusion(
+  outcome: RosterOutcome,
+  log: ((event: string, fields?: Record<string, unknown>) => void) | undefined,
+  id: string,
+  decision: { action: 'update' | 'skip' | 'none'; reason?: string }
+): void {
+  outcome.avatarConclusions = [...(outcome.avatarConclusions ?? []), { id, action: decision.action, reason: decision.reason }]
+  log?.(`bypass.roster.avatar-${decision.action}`, { id, ...(decision.reason === undefined ? {} : { reason: decision.reason }) })
+}
+
+function firstCookie(response: Response): string | null {
+  const list = typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : []
+  const raw = list[0] ?? response.headers.get('set-cookie') ?? ''
+  const pair = raw.split(';')[0]?.trim() ?? ''
+  return pair.includes('=') ? pair : null
+}
+
+/**
+ * 按清单建角色。**任何一步失败就停手**并把这一类原因交回去。
+ */
+export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
+  const outcome: RosterOutcome = { created: [], skipped: [] }
+  // **按 bot id 认人，不按显示名**：用户改了名也不该再建一个。
+  deps.log?.('bypass.roster.inputs', {
+    existingNames: [...deps.existingNames],
+    existingBots: (deps.existingBots ?? []).map((bot) => `${bot.name}:${bot.id}`),
+    mapKeys: Object.keys(deps.rosterMap ?? {})
+  })
+  const map: RosterMap = { ...(deps.rosterMap ?? {}) }
+  const existing = deps.existingBots ?? []
+  // 同一轮里新建出来的 bot 也要能被「补头像」看到——2026-12-05 真机就是用了开跑时的旧名单，
+  // 九个刚建好的角色查不到 → action='none' 且没有日志。
+  const liveBots: Array<{ id: string; name: string; instructions?: string; avatarImage?: string; avatarShape?: string; agentPreset?: string }> = [...existing]
+  const pending = deps.plans.filter((plan) => {
+    const knownId = map[plan.id]
+    if (knownId !== undefined && existing.some((bot) => bot.id === knownId)) return false
+    const byName = existing.find((bot) => bot.name === plan.name)
+    if (byName !== undefined) {
+      map[plan.id] = byName.id
+      return false
+    }
+    return true
+  })
+  for (const plan of deps.plans) {
+    if (!pending.includes(plan)) outcome.skipped.push(plan.id)
+  }
+  if (deps.existingBots === undefined) {
+    // 接线漏传时 Chief 会被整段跳过（改名/人设/头像/清预设都不生效）。2026-12-05 真机就是这样，
+    // 三条角色都建出来了、Chief 四件事一件没做——静默跳过是最难查的一种。
+    deps.log?.('bypass.roster.missing-existing-bots', { note: 'chief 的四件事都会被跳过' })
+  }
+  const chief = (deps.existingBots ?? []).find((bot) => bot.name === 'Chief')
+  const chiefNeedsInstructions = deps.chiefInstructions !== undefined
+    && chief !== undefined
+    && chief.instructions.trim().length === 0
+  const chiefNeedsAvatar = deps.chiefAvatar !== undefined
+    && chief !== undefined
+    && (chief.avatarImage ?? '') !== deps.chiefAvatar.dataUrl
+  const chiefNeedsPresetClean = chief !== undefined && chief.agentPreset === LEGACY_AGENT_PRESET
+  const chiefNeedsRename = deps.chiefRename !== undefined
+    && chief !== undefined
+    && chief.name === deps.chiefRename.from
+  // 已有 bot 里「还缺图片头像」的也算有待办——否则会被下面的提前返回吞掉（2026-12-05 实测）。
+  const hasAvatarUpgrade = deps.plans.some((plan) => {
+    if (plan.avatarImage === undefined) return false
+    const id = map[plan.id]
+    const bot = existing.find((candidate) => candidate.id === id || candidate.name === plan.name)
+    if (bot === undefined) return false
+    if (bot.avatarImage !== undefined && bot.avatarImage !== '') return false
+    return bot.avatarShape === undefined || bot.avatarShape === plan.shape
+  })
+  if (pending.length === 0 && !chiefNeedsInstructions && !chiefNeedsAvatar && !chiefNeedsRename && !chiefNeedsPresetClean && !hasAvatarUpgrade) {
+    if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
+    if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
+    if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
+    // 图片头像这一档即使没有动作也要说明为什么跳过（否则日志里看不出「用户换过」）。
+    for (const plan of deps.plans) {
+      const decision = decideAvatarUpgrade({ plan, bots: existing, rosterMap: map })
+      if (decision.action === 'skip') outcome.skipped.push(`${plan.id}: ${decision.reason}`)
+    }
+    return outcome
+  }
+
+  // 1) 取 cookie（鉴权那一步）
+  let cookie: string | null = null
+  let base: string
+  try {
+    const url = new URL(deps.url)
+    base = url.origin
+    // **不要 `redirect: 'manual'`**：Electron 的 net.fetch（getPlatformFetch）在 manual 模式会取消
+    // 重定向（真机日志：`Redirect was cancelled`），303 + Set-Cookie 根本拿不到 → 每次都判死。
+    // 改成跟随重定向，让 Chromium 的 cookie 罐自己收下会话票据，后续同源 POST 自动带上。
+    const handshake = await deps.fetchImpl(deps.url, { method: 'GET' })
+    if (!handshake.ok) {
+      outcome.failure = { kind: 'auth-rejected', detail: `handshake status ${handshake.status}` }
+      return outcome
+    }
+  } catch (error) {
+    outcome.failure = { kind: 'route-unreachable', detail: error instanceof Error ? error.message : String(error) }
+    return outcome
+  }
+
+  /** 发一条 create-bot / update-bot 请求；失败就地分类并返回 null。 */
+  const post = async (endpoint: string, payload: Record<string, unknown>): Promise<Response | null> => {
+    try {
+      return await deps.fetchImpl(`${base}/api/bot`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ endpoint, payload })
+      })
+    } catch (error) {
+      outcome.failure = { kind: 'route-unreachable', detail: error instanceof Error ? error.message : String(error) }
+      return null
+    }
+  }
+
+  // 2) 一条一条建
+  for (const plan of pending) {
+    const response = await post('create-bot', {
+      name: plan.name,
+      role: plan.role,
+      color: plan.color,
+      avatar: { shape: plan.shape },
+      model: plan.model,
+      instructions: plan.instructions
+    })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `create-bot status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `create-bot status ${response.status}` }
+      return outcome
+    }
+    // 单条失败（例如「already exists」）**不许拖停后面的动作**：角色三条与 Chief 四步互不依赖，
+    // 2026-12-05 就是这里 return 导致 Chief 永远轮不到。只有鉴权/路由失败才整体停手（后面全用不了）。
+
+    let body: { ok?: unknown; value?: { id?: unknown }; error?: { message?: unknown } }
+    try {
+      body = (await response.json()) as typeof body
+    } catch (error) {
+      outcome.failure = { kind: 'create-failed', detail: `unparsable response: ${error instanceof Error ? error.message : String(error)}` }
+      return outcome
+    }
+    if (body.ok !== true) {
+      const message = typeof body.error?.message === 'string' ? body.error.message : 'create-bot refused'
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'create-failed', detail: message }]
+      deps.log?.('bypass.roster.partial-failure', { id: plan.id, detail: message })
+      // 「已存在」= 它其实在，只是我们开跑时那份名单里没有：重读一次再判头像，
+      // 别把它当成不存在（否则就是 2026-12-05 那九个生肖静默不补的原因之一）。
+      if (deps.rereadBots !== undefined) {
+        for (const bot of deps.rereadBots()) {
+          if (liveBots.some((known) => known.id === bot.id)) continue
+          liveBots.push(bot)
+        }
+      }
+      continue
+    }
+    const botId = typeof body.value?.id === 'string' ? body.value.id : ''
+    // 建完必须真的有会话目录：没有就是「看得见点不开」的那种假货，不算成功。
+    if (botId === '' || !deps.sessionExists(botId)) {
+      const detail = `bot ${botId === '' ? '(no id)' : botId} has no session directory`
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'session-missing', detail }]
+      deps.log?.('bypass.roster.partial-failure', { id: plan.id, kind: 'session-missing' })
+      continue
+    }
+    outcome.created.push({ id: plan.id, botId })
+    liveBots.push({ id: botId, name: plan.name, avatarShape: plan.shape })
+    map[plan.id] = botId
+    deps.onRosterMap?.({ ...map })
+    deps.log?.('bypass.roster.created', { id: plan.id, botId })
+  }
+
+
+  // 2.5) 已有 bot 补「图片头像」：**只在我们创建、且当前仍是我们写的那个图形时**替换。
+  //      判据（防覆盖用户）：当前没有 image、且 shape 等于 plan.shape（我们建它时写的就是它）。
+  //      用户在它设置里换过形状/换过图 → 一律不动，记 skipped。
+  for (const plan of deps.plans) {
+    const decision = decideAvatarUpgrade({ plan, bots: liveBots, rosterMap: map })
+    // **一个计划一条结论**：none 也必须记（含原因），否则「9 个没写也没有跳过记录」这种洞会再开一次。
+    if (decision.action !== 'update') {
+      recordAvatarConclusion(outcome, deps.log, plan.id, { action: decision.action, reason: (decision as { reason?: string }).reason })
+      continue
+    }
+    const bot = { id: decision.botId }
+    const avatarImage = plan.avatarImage as string
+    if (avatarImage.length > AVATAR_DATA_URL_LIMIT) {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'avatar-too-large', detail: `avatar-too-large: ${avatarImage.length}` }]
+      continue
+    }
+    const response = await post('update-bot', { id: bot.id, avatar: { image: avatarImage } })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot(avatar) status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot(avatar) status ${response.status}` }
+      return outcome
+    }
+    const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+    if (body.ok !== true) {
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'create-failed', detail: 'update-bot(avatar) refused' }]
+      continue
+    }
+    outcome.created.push({ id: `${plan.id}:avatar`, botId: bot.id })
+    recordAvatarConclusion(outcome, deps.log, plan.id, { action: 'update' })
+    deps.log?.('bypass.roster.avatar-image', { id: plan.id })
+  }
+
+  // 3) Chief 由它自建，我们只补人设：走它自己的 update-bot 路由，**不直写 state.json**。
+  if (deps.chiefInstructions !== undefined && chief !== undefined) {
+    if (chief.instructions.trim().length > 0) {
+      outcome.skipped.push('chief: instructions-present')
+      return outcome
+    }
+    const response = await post('update-bot', { id: chief.id, instructions: deps.chiefInstructions })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot status ${response.status}` }
+      return outcome
+    }
+    let body: { ok?: unknown; error?: { message?: unknown } }
+    try {
+      body = (await response.json()) as typeof body
+    } catch (error) {
+      outcome.failure = { kind: 'create-failed', detail: `unparsable update-bot response: ${error instanceof Error ? error.message : String(error)}` }
+      return outcome
+    }
+    if (body.ok !== true) {
+      const message = typeof body.error?.message === 'string' ? body.error.message : 'update-bot refused'
+      outcome.failure = { kind: 'create-failed', detail: message }
+      return outcome
+    }
+    outcome.created.push({ id: 'chief:instructions', botId: 'chief' })
+    deps.log?.('bypass.roster.chief-instructions', {})
+  }
+
+  // 4) Chief 的头像：同样走 update-bot，不直写存档。三条边界写在用例里。
+  if (deps.chiefAvatar !== undefined && chief !== undefined) {
+    const url = deps.chiefAvatar.dataUrl
+    if (url.length > AVATAR_DATA_URL_LIMIT) {
+      outcome.failure = { kind: 'avatar-too-large', detail: `avatar-too-large: ${url.length}` }
+      return outcome
+    }
+    const current = chief.avatarImage ?? ''
+    if (current === url) {
+      outcome.skipped.push('chief: avatar-current')
+    } else if (current !== '') {
+      // 用户自己换过：不覆盖，只记事实。
+      outcome.skipped.push('chief: avatar-present')
+    } else {
+      const response = await post('update-bot', { id: chief.id, avatar: { image: url } })
+      if (response === null) return outcome
+      if (response.status === 401 || response.status === 403) {
+        outcome.failure = { kind: 'auth-rejected', detail: `update-bot(avatar) status ${response.status}` }
+        return outcome
+      }
+      if (response.status !== 200) {
+        outcome.failure = { kind: 'route-unreachable', detail: `update-bot(avatar) status ${response.status}` }
+        return outcome
+      }
+      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+      if (body.ok !== true) {
+        outcome.failure = { kind: 'create-failed', detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(avatar) refused' }
+        return outcome
+      }
+      outcome.created.push({ id: 'chief:avatar', botId: 'chief' })
+      deps.log?.('bypass.roster.chief-avatar', {})
+    }
+  }
+
+  // 6) Chief 改名：走 update-bot，只改 name；只在当前名仍是旧名时才发（用户后来改过的不按回去）。
+  if (deps.chiefRename !== undefined && chief !== undefined) {
+    if (chief.name !== deps.chiefRename.from) {
+      outcome.skipped.push('chief: name-present')
+    } else {
+      const response = await post('update-bot', { id: chief.id, name: deps.chiefRename.to })
+      if (response === null) return outcome
+      if (response.status === 401 || response.status === 403) {
+        outcome.failure = { kind: 'auth-rejected', detail: `update-bot(name) status ${response.status}` }
+        return outcome
+      }
+      if (response.status !== 200) {
+        outcome.failure = { kind: 'route-unreachable', detail: `update-bot(name) status ${response.status}` }
+        return outcome
+      }
+      const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+      if (body.ok !== true) {
+        outcome.failure = {
+          kind: 'create-failed',
+          detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(name) refused'
+        }
+        return outcome
+      }
+      outcome.created.push({ id: 'chief:rename', botId: chief.id })
+      deps.log?.('bypass.roster.chief-renamed', { to: deps.chiefRename.to })
+    }
+  }
+
+
+  // 7) 清掉我们早期错误写入的 agentPreset：ds-bot 不许 Bot 用 preset，留着设置页就报红字。
+  //    只在值仍是我们写的那一个（LEGACY_AGENT_PRESET）时才清；空串表示清除。
+  if (chief !== undefined && chief.agentPreset === LEGACY_AGENT_PRESET) {
+    const response = await post('update-bot', { id: chief.id, agentPreset: '' })
+    if (response === null) return outcome
+    if (response.status === 401 || response.status === 403) {
+      outcome.failure = { kind: 'auth-rejected', detail: `update-bot(preset) status ${response.status}` }
+      return outcome
+    }
+    if (response.status !== 200) {
+      outcome.failure = { kind: 'route-unreachable', detail: `update-bot(preset) status ${response.status}` }
+      return outcome
+    }
+    const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+    if (body.ok !== true) {
+      outcome.failure = {
+        kind: 'create-failed',
+        detail: typeof body.error?.message === 'string' ? body.error.message : 'update-bot(preset) refused'
+      }
+      return outcome
+    }
+    outcome.created.push({ id: 'chief:preset-cleared', botId: chief.id })
+    deps.log?.('bypass.roster.preset-cleared', {})
+  }
+
+  return outcome
+}
+

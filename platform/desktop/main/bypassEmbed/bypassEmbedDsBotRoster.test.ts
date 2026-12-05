@@ -83,10 +83,11 @@ describe('建角色：成功路径', () => {
         expect(init?.redirect).toBeUndefined()
         return handshakeOk()
       }
-      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name: string; model: string; instructions: string } }
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string; instructions?: string } }
+      if (body.endpoint === 'update-bot') return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
       expect(body.endpoint).toBe('create-bot')
       expect(plans.map((plan) => plan.name)).toContain(body.payload.name)
-      expect(body.payload.instructions).toContain(BYPASS_DATA_GUARD)
+      expect(body.payload.instructions ?? '').toContain(BYPASS_DATA_GUARD)
       // 不再手动带 cookie：同源 cookie 由网络栈自动附上（这正是修 303 的关键）
       expect((init?.headers as Record<string, string>).cookie).toBeUndefined()
       return created(`session-${body.payload.name}`)
@@ -100,9 +101,13 @@ describe('建角色：成功路径', () => {
       sessionExists: (id) => id.startsWith('session-')
     })
     expect(outcome.failure).toBeUndefined()
-    expect(outcome.created.map((entry) => entry.id)).toEqual(ENABLED_ROSTER_IDS)
+    // 这一轮起：建角色成功后还会为同一角色补一次头像（`<id>:avatar`），所以只断言"建"那一类
+    expect(outcome.created.map((entry) => entry.id).filter((id) => !id.endsWith(':avatar'))).toEqual(ENABLED_ROSTER_IDS)
     expect(calls[0]).toBe('GET http://127.0.0.1:5000/?token=tok')
-    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length)
+    // 两类条目分开数：create 一轮 15 条；有素材的角色各再补一次 avatar
+    const avatarCount = outcome.created.filter((entry) => entry.id.endsWith(':avatar')).length
+    expect(avatarCount).toBe(ENABLED_ROSTER_IDS.filter((id) => id.startsWith('zodiac-')).length)
+    expect(calls.filter((call) => call.startsWith('POST'))).toHaveLength(ENABLED_ROSTER_IDS.length + avatarCount)
   })
 
   it('已有同名角色 → 一条请求都不发（幂等）', async () => {
@@ -315,8 +320,11 @@ describe('改名不会重复建（按 id 认人）', () => {
       sessionExists: () => true
     })
     // 手写三条里已建的跳过；十二生肖这一轮全都还没建，所以都会新建（顺序跟着名单）。
-    expect(outcome.created.map((entry) => entry.id)).toEqual(ENABLED_ROSTER_IDS.filter((id) => id === 'daily-brief-editor' || id.startsWith('zodiac-')))
-    expect(endpoints.every((endpoint) => endpoint === 'create-bot')).toBe(true)
+    const createdIds = outcome.created.map((entry) => entry.id).filter((id) => !id.endsWith(':avatar'))
+    expect(createdIds).toEqual(ENABLED_ROSTER_IDS.filter((id) => id === 'daily-brief-editor' || id.startsWith('zodiac-')))
+    // 两类请求分开数：建角色走 create-bot，补头像走 update-bot
+    expect(endpoints.filter((endpoint) => endpoint === 'create-bot')).toHaveLength(createdIds.length)
+    expect(endpoints.every((endpoint) => endpoint === 'create-bot' || endpoint === 'update-bot')).toBe(true)
     expect(endpoints).toHaveLength(outcome.created.length)
   })
 
