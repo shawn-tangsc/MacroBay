@@ -59,11 +59,10 @@ export const HAND_WRITTEN_ROSTER_IDS: readonly string[] = [
   'daily-brief-editor'
 ]
 
-/**
- * 这一轮只启用子鼠 / 猪 / 鸡（用户原话，没说要 12 个）。**一行放回 12 个**：把这个数组换成
- * `BYPASS_PRESETS.filter((p) => p.id.startsWith('zodiac-')).map((p) => p.id)`。十二行表与另九份 skill 不动。
- */
-export const ENABLED_ZODIAC_IDS: readonly string[] = ['zodiac-rat', 'zodiac-pig', 'zodiac-rooster']
+/** 十二个生肖全部启用（用户 2026-12-05 追问「怎么只有三个」）；名单由预置派生，不再手写、不在这里筛。 */
+export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
+  .map((preset) => preset.id)
+  .filter((id) => id.startsWith('zodiac-'))
 
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,
