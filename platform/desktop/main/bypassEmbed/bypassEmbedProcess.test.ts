@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -636,6 +636,7 @@ function makeWithDsBot(input: {
   root: string
   spawn: BypassEmbedProcessDeps['spawn']
   dsBotEnabled: boolean
+  dsBotBundleRoot?: string
   onDsBotFailure?: (reason: string) => void
 }) {
   const config = { ...resolveBypassEmbedConfig({ userDataDir: input.root, isPackaged: false, resourcesPath: '/nonexistent' }), startTimeoutMs: 500 }
@@ -645,6 +646,7 @@ function makeWithDsBot(input: {
       config,
       killGraceMs: 5,
       dsBotEnabled: input.dsBotEnabled,
+      ...(input.dsBotBundleRoot === undefined ? {} : { dsBotBundleRoot: input.dsBotBundleRoot }),
       ...(input.onDsBotFailure === undefined ? {} : { onDsBotFailure: input.onDsBotFailure }),
       deps: {
         spawn: input.spawn,
@@ -673,5 +675,38 @@ describe('旁路进程：首启就把工作区名字种好', () => {
     const rows = Object.values(store.tables.workspaces)
     expect(rows).toHaveLength(1)
     expect(rows[0]!.title).toBe(BYPASS_WORKSPACE_TITLE)
+  })
+})
+
+describe('旁路进程：app 被移动后，第一次启动就自愈', () => {
+  const makeBundle = (version = '0.4.3'): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'mb-bundle-'))
+    roots.push(dir)
+    mkdirSync(join(dir, 'node_modules', 'ws'), { recursive: true })
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'ds-bot', version }), 'utf8')
+    return dir
+  }
+
+  it('启动时发现链接悬空 → 先重连再 spawn，第一次启动就能加载', async () => {
+    const root = tempRoot()
+    const bundle = makeBundle()
+    const profileDir = join(resolveBypassEmbedConfig({ userDataDir: root, isPackaged: false, resourcesPath: '/nonexistent' }).root, 'dsh-home', 'profiles', 'web')
+    // 先制造一个悬空链接（模拟 app 被挪走后的状态）
+    mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
+    symlinkSync(join(bundle, '..', 'gone'), join(profileDir, 'node_modules', 'ds-bot'), 'dir')
+
+    const child = fakeChild()
+    const { process } = makeWithDsBot({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn'],
+      dsBotEnabled: true,
+      dsBotBundleRoot: bundle
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5091/?token=t\n'))
+    await pending
+    // 链接已经指向当前包位置，版本读得出来
+    const resolved = realpathSync(join(profileDir, 'node_modules', 'ds-bot'))
+    expect(resolved).toBe(realpathSync(bundle))
   })
 })
