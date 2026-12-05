@@ -655,3 +655,23 @@ function makeWithDsBot(input: {
     })
   }
 }
+
+describe('旁路进程：首启就把工作区名字种好', () => {
+  it('第一次启动前存档里已经有 macrobay-workspace（不是等第二次改）', async () => {
+    const root = tempRoot()
+    const child = fakeChild()
+    const { process, config } = make({
+      root,
+      spawn: (() => child) as unknown as BypassEmbedProcessDeps['spawn']
+    })
+    const pending = process.start()
+    child.stdout.emit('data', Buffer.from('dsh web: http://127.0.0.1:5090/?token=t\n'))
+    await pending
+    const store = JSON.parse(readFileSync(join(config.root, 'dsh-home', 'storages', 'workspace.json'), 'utf8')) as {
+      tables: { workspaces: Record<string, { title: string }> }
+    }
+    const rows = Object.values(store.tables.workspaces)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.title).toBe(BYPASS_WORKSPACE_TITLE)
+  })
+})

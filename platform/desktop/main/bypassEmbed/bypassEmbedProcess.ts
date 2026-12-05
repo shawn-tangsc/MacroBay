@@ -7,7 +7,12 @@ import { ensureAgentPresets } from './bypassEmbedPresets'
 import { ensureMcpClientConfig } from './bypassEmbedMcp'
 import { ensureStartupNoticeAcknowledged } from './bypassEmbedStartupNotice'
 import { ensureDsBotPresets } from './bypassEmbedDsBot'
-import { ensureDefaultWorkspaceTitle, ensureProfileWorkspaceDirectory } from './bypassEmbedWorkspace'
+import { ensureWorkspaceSeed } from './bypassEmbedWorkspaceSeed'
+import {
+  BYPASS_WORKSPACE_TITLE,
+  ensureDefaultWorkspaceTitle,
+  ensureProfileWorkspaceDirectory
+} from './bypassEmbedWorkspace'
 import {
   BYPASS_EMBED_APP_ARGS,
   assertIsolatedHome,
@@ -268,6 +273,16 @@ export function createBypassEmbedProcess(input: {
           })
     if (typeof presetsResult === 'string' && presetsResult.startsWith('failed:')) {
       input.onPresetsFailure?.(presetsResult)
+    }
+    // 首启那一刻「名字对不对」：存档还不存在时先种一份（存在就一个字节不写），
+    // 否则它第一次会建成自动名 default-workspace，只有第二次启动才被下面那步改过来。
+    const seedResult = ensureWorkspaceSeed({
+      dshHome: join(config.root, 'dsh-home'),
+      workspaceDirectory: config.workspaceDirectory,
+      title: BYPASS_WORKSPACE_TITLE
+    })
+    if (typeof seedResult === 'string' && seedResult.startsWith('failed:')) {
+      input.onWorkspaceTitleFailure?.(seedResult)
     }
     const titleResult = ensureDefaultWorkspaceTitle({ dshHome: join(config.root, 'dsh-home') })
     if (typeof titleResult === 'string' && titleResult.startsWith('failed:')) {
