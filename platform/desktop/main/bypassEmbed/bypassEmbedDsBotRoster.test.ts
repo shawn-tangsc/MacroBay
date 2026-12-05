@@ -159,8 +159,9 @@ describe('建角色：三种失败分开，且失败就停手', () => {
       )) as unknown as typeof fetch,
       sessionExists: () => true
     })
-    expect(outcome.failure?.kind).toBe('create-failed')
-    expect(outcome.failure?.detail).toContain('cannot be used')
+    // 单条失败现在进 partialFailures（不拖停其它动作）
+    expect(outcome.partialFailures?.[0]?.kind).toBe('create-failed')
+    expect(outcome.partialFailures?.[0]?.detail).toContain('cannot be used')
   })
 
   it('建出来了但没有会话目录 → session-missing（看得见点不开的那种，不算成功）', async () => {
@@ -173,7 +174,7 @@ describe('建角色：三种失败分开，且失败就停手', () => {
       )) as unknown as typeof fetch,
       sessionExists: () => false
     })
-    expect(outcome.failure?.kind).toBe('session-missing')
+    expect(outcome.partialFailures?.[0]?.kind).toBe('session-missing')
     expect(outcome.created).toEqual([])
   })
 })
@@ -407,5 +408,54 @@ describe('接线级：onReady 交给 roster 的入参一个都不能少', () => 
     expect(input.rosterMap).toEqual({})
     expect(typeof input.onRosterMap).toBe('function')
     expect(input.plans.map((plan) => plan.id)).toEqual([...ENABLED_ROSTER_IDS])
+  })
+})
+
+describe('失败隔离：单条失败不许拖停后面的动作', () => {
+  it('第一条 create 被拒（already exists），后面的角色仍然建、Chief 的动作仍执行', async () => {
+    const endpoints: string[] = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const parsed = JSON.parse(String(init?.body)) as { endpoint: string; payload: { name?: string } }
+      endpoints.push(`${parsed.endpoint}:${parsed.payload.name ?? ''}`)
+      if (parsed.endpoint === 'create-bot' && parsed.payload.name === '宏观事件分析师') {
+        return new Response(JSON.stringify({ ok: false, error: { message: 'A Bot named 宏观事件分析师 already exists' } }), { status: 200 })
+      }
+      if (parsed.endpoint === 'create-bot') return created('session-ok')
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: buildRosterPlans({ sharedWriting: '共用写法段落' }),
+      existingNames: [],
+      existingBots: [{ id: 'session-chief', name: 'Chief', instructions: '' }],
+      chiefInstructions: '人设',
+      fetchImpl,
+      sessionExists: () => true
+    })
+    // 第一条失败只进 partialFailures，不设致命 failure
+    expect(outcome.failure).toBeUndefined()
+    expect(outcome.partialFailures?.map((entry) => entry.id)).toEqual(['macro-event-analyst'])
+    // 后两条角色仍然建了
+    expect(outcome.created.map((entry) => entry.id)).toEqual(
+      expect.arrayContaining(['news-sentiment-analyst', 'daily-brief-editor'])
+    )
+    // Chief 的人设动作也执行了
+    expect(outcome.created.map((entry) => entry.id)).toContain('chief:instructions')
+  })
+
+  it('鉴权失败（401）仍然整体停手——后面全都用不了', async () => {
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => (
+      (init?.method ?? 'GET') === 'GET' ? handshakeOk() : new Response(null, { status: 401 })
+    )) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: buildRosterPlans({ sharedWriting: '共用写法段落' }),
+      existingNames: [], existingBots: [],
+      fetchImpl, sessionExists: () => true
+    })
+    expect(outcome.failure?.kind).toBe('auth-rejected')
+    expect(outcome.created).toEqual([])
   })
 })

@@ -137,7 +137,10 @@ export const AVATAR_DATA_URL_LIMIT = 160_000
 export type RosterOutcome = {
   created: Array<{ id: string; botId: string }>
   skipped: string[]
+  /** 致命失败（鉴权/路由）：后面的动作全都用不了，停手。 */
   failure?: { kind: RosterFailureKind; detail: string }
+  /** 单条失败：不影响其它动作继续（例如「already exists」）。 */
+  partialFailures?: Array<{ id: string; kind: RosterFailureKind; detail: string }>
 }
 
 export type RosterDeps = {
@@ -187,6 +190,11 @@ function firstCookie(response: Response): string | null {
 export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome> {
   const outcome: RosterOutcome = { created: [], skipped: [] }
   // **按 bot id 认人，不按显示名**：用户改了名也不该再建一个。
+  deps.log?.('bypass.roster.inputs', {
+    existingNames: [...deps.existingNames],
+    existingBots: (deps.existingBots ?? []).map((bot) => `${bot.name}:${bot.id}`),
+    mapKeys: Object.keys(deps.rosterMap ?? {})
+  })
   const map: RosterMap = { ...(deps.rosterMap ?? {}) }
   const existing = deps.existingBots ?? []
   const pending = deps.plans.filter((plan) => {
@@ -277,6 +285,8 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
       outcome.failure = { kind: 'route-unreachable', detail: `create-bot status ${response.status}` }
       return outcome
     }
+    // 单条失败（例如「already exists」）**不许拖停后面的动作**：角色三条与 Chief 四步互不依赖，
+    // 2026-12-05 就是这里 return 导致 Chief 永远轮不到。只有鉴权/路由失败才整体停手（后面全用不了）。
 
     let body: { ok?: unknown; value?: { id?: unknown }; error?: { message?: unknown } }
     try {
@@ -287,14 +297,17 @@ export async function ensureDsBotRoster(deps: RosterDeps): Promise<RosterOutcome
     }
     if (body.ok !== true) {
       const message = typeof body.error?.message === 'string' ? body.error.message : 'create-bot refused'
-      outcome.failure = { kind: 'create-failed', detail: message }
-      return outcome
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'create-failed', detail: message }]
+      deps.log?.('bypass.roster.partial-failure', { id: plan.id, detail: message })
+      continue
     }
     const botId = typeof body.value?.id === 'string' ? body.value.id : ''
     // 建完必须真的有会话目录：没有就是「看得见点不开」的那种假货，不算成功。
     if (botId === '' || !deps.sessionExists(botId)) {
-      outcome.failure = { kind: 'session-missing', detail: `bot ${botId === '' ? '(no id)' : botId} has no session directory` }
-      return outcome
+      const detail = `bot ${botId === '' ? '(no id)' : botId} has no session directory`
+      outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: plan.id, kind: 'session-missing', detail }]
+      deps.log?.('bypass.roster.partial-failure', { id: plan.id, kind: 'session-missing' })
+      continue
     }
     outcome.created.push({ id: plan.id, botId })
     map[plan.id] = botId
