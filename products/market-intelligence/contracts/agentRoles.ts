@@ -1,0 +1,170 @@
+/**
+ * 十二生肖智能体的**唯一真源**（用户 2026-12-05：要注册 12 个智能体，做成通用方式）。
+ *
+ * 一行一枚生肖：谁的徽记、叫什么、读哪份 skill、给哪些只读工具、排第几。
+ * `contracts/productAgents.ts` 由这张表 `map` 出登记，`agents/agents/zodiac/<key>.ts` 只是
+ * 一行壳（产品注册表要求每个智能体各有一个 `seedModule`），instructions 由
+ * `agents/agents/zodiacAgentSeed.ts` 生成——**12 个都不手抄**。
+ *
+ * 三条硬约束（守卫 `zodiacAgents.test.ts` 逐条钉）：
+ * 1. **12 行、生肖不重复**；`agentId` 与 `order` 不重复。
+ * 2. `zodiacKey` 若在徽记表里存在，`emoji` 必须与徽记表**同一枚**；
+ *    🐴 午马（复盘）、🐷 亥猪（看行情做交易）、🐍 巳蛇（审稿发帖）三枚**角色已定、徽记键还没挂**，
+ *    这里照建（用户要 12 个），但徽记表里仍不占键——等它们产生运行再挂。
+ * 3. `toolIds` 全部是能力目录里 `kind: 'read'` 的工具；`skillId` 必须有对应的
+ *    `agents/skills/<id>/SKILL.md`。
+ */
+export type AgentRole = Readonly<{
+  /** 徽记表的键（模块 id 或非模块档名）；还没挂键的三枚用角色名。 */
+  zodiacKey: string
+  emoji: string
+  zh: string
+  en: string
+  agentId: string
+  title: string
+  description: string
+  skillId: string
+  toolIds: readonly string[]
+  /** 侧栏排序键：同一产品内不重号。 */
+  order: string
+}>
+
+/** 还没挂徽记键的三枚：角色已定，表里照建，徽记键等产生运行再挂。 */
+export const RESERVED_ZODIAC_KEYS: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
+  dailyReview: ['🐴', '午马'],
+  marketTrading: ['🐷', '亥猪'],
+  publishReview: ['🐍', '巳蛇']
+})
+
+export const agentRoles: readonly AgentRole[] = Object.freeze([
+  {
+    zodiacKey: 'market-state', emoji: '🐭', zh: '子鼠', en: 'Rat',
+    agentId: 'zodiac-rat', title: '子鼠 · 市场状态',
+    description: '看 BTC/ETH 与跨资产的相对强弱和当下状态；读数带出处与时点，判不出就说不判。',
+    skillId: 'market-state-skill-v1',
+    toolIds: [
+      'get_market_analysis_context', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot',
+      'get_market_divergence', 'get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline',
+      'query_related_events', 'get_evidence_excerpt', 'get_source_health'
+    ],
+    order: '0100'
+  },
+  {
+    zodiacKey: 'calendarBroadcast', emoji: '🐂', zh: '丑牛', en: 'Ox',
+    agentId: 'zodiac-ox', title: '丑牛 · 日历播报',
+    description: '读日历上每场发布的名字、时刻与剩余时间；只播三样，不解读、不代发。',
+    skillId: 'calendar-broadcast-skill-v1',
+    toolIds: ['query_macro_calendar', 'get_calendar_state', 'get_source_health'],
+    order: '0200'
+  },
+  {
+    zodiacKey: 'fear-greed', emoji: '🐯', zh: '寅虎', en: 'Tiger',
+    agentId: 'zodiac-tiger', title: '寅虎 · 恐惧贪婪',
+    description: '看恐惧贪婪指数与期权偏斜：情绪换档或走极端时说明它对持仓的含义。',
+    skillId: 'fear-greed-skill-v1',
+    toolIds: ['get_fear_greed_snapshot', 'get_sentiment_options_card', 'get_daily_pulse', 'get_latest_conclusion', 'get_evidence_excerpt'],
+    order: '0300'
+  },
+  {
+    zodiacKey: 'dailyBriefing', emoji: '🐰', zh: '卯兔', en: 'Rabbit',
+    agentId: 'zodiac-rabbit', title: '卯兔 · 每日简报',
+    description: '读当天六行读数与已发布结论，说明日报里那几块在讲什么、缺哪块。',
+    skillId: 'daily-briefing-skill-v1',
+    toolIds: ['get_daily_pulse', 'get_latest_conclusion', 'query_macro_calendar', 'get_intelligence_timeline', 'get_source_health'],
+    order: '0400'
+  },
+  {
+    zodiacKey: 'macro-calendar', emoji: '🐉', zh: '辰龙', en: 'Dragon',
+    agentId: 'zodiac-dragon', title: '辰龙 · 宏观发布',
+    description: '按一场发布的实际值、预期与前值判超没超预期，含美债利率与政策路径。',
+    skillId: 'macro-event-analysis-skill-v1',
+    toolIds: [
+      'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure',
+      'query_macro_calendar', 'get_market_analysis_context'
+    ],
+    order: '0500'
+  },
+  {
+    zodiacKey: 'publishReview', emoji: '🐍', zh: '巳蛇', en: 'Snake',
+    agentId: 'zodiac-snake', title: '巳蛇 · 审稿发帖',
+    description: '发出去前过一道：数字有出处、时刻统一、无内部码与 HTML，再按渠道给成稿。',
+    skillId: 'publish-review-skill-v1',
+    toolIds: [
+      'get_latest_conclusion', 'get_evidence_excerpt', 'get_cross_asset_snapshot', 'get_macro_market_snapshot',
+      'get_macro_rates_snapshot', 'get_daily_pulse', 'query_macro_calendar', 'query_news_sentiment',
+      'get_news_sentiment_item', 'get_source_health', 'get_intelligence_timeline'
+    ],
+    order: '0600'
+  },
+  {
+    zodiacKey: 'dailyReview', emoji: '🐴', zh: '午马', en: 'Horse',
+    agentId: 'zodiac-horse', title: '午马 · 复盘',
+    description: '收盘后逐条对账今天的判断，错只归三类，产出改提示词或改阈值的具体建议。',
+    skillId: 'daily-review-skill-v1',
+    toolIds: [
+      'get_latest_conclusion', 'get_intelligence_timeline', 'query_impact_timeline', 'query_related_events',
+      'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'query_macro_calendar',
+      'get_daily_pulse', 'get_evidence_excerpt', 'get_source_health'
+    ],
+    order: '0700'
+  },
+  {
+    zodiacKey: 'capital', emoji: '🐐', zh: '未羊', en: 'Goat',
+    agentId: 'zodiac-goat', title: '未羊 · 资金面',
+    description: '看稳定币总量与净流、链上池子与 BTC/ETH 现货 ETF 净流：钱在进还是在出。',
+    skillId: 'funds-skill-v1',
+    toolIds: ['get_capital_conditions_snapshot', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health', 'get_evidence_excerpt'],
+    order: '0800'
+  },
+  {
+    zodiacKey: 'news-sentiment', emoji: '🐵', zh: '申猴', en: 'Monkey',
+    agentId: 'zodiac-monkey', title: '申猴 · 重点舆情',
+    description: '看六源新闻的极性与强度：强度 4–5 才自动解读，中低档只是背景。',
+    skillId: 'news-sentiment-analysis-skill-v1',
+    toolIds: ['get_market_analysis_context', 'query_news_sentiment', 'get_news_sentiment_item', 'get_intelligence_timeline', 'get_evidence_excerpt', 'explain_figure'],
+    order: '0900'
+  },
+  {
+    zodiacKey: 'scheduledOpen', emoji: '🐔', zh: '酉鸡', en: 'Rooster',
+    agentId: 'zodiac-rooster', title: '酉鸡 · 定时盘口',
+    description: '三个开盘到点跑一次：这一盘的局面与当日关注点，不等信号、不追涨跌。',
+    skillId: 'session-open-skill-v1',
+    toolIds: [
+      'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_macro_market_snapshot', 'query_macro_calendar',
+      'get_latest_conclusion', 'get_daily_pulse', 'get_evidence_excerpt', 'get_source_health'
+    ],
+    order: '1000'
+  },
+  {
+    zodiacKey: 'open-interest', emoji: '🐶', zh: '戌狗', en: 'Dog',
+    agentId: 'zodiac-dog', title: '戌狗 · 永续持仓',
+    description: '看永续持仓量与资金费率：杠杆在加还是在去、谁在付费。',
+    skillId: 'positioning-skill-v1',
+    toolIds: ['get_open_interest_history', 'get_funding_rate_history', 'get_daily_pulse', 'get_market_analysis_context', 'get_source_health'],
+    order: '1100'
+  },
+  {
+    zodiacKey: 'marketTrading', emoji: '🐷', zh: '亥猪', en: 'Pig',
+    agentId: 'zodiac-pig', title: '亥猪 · 看行情做交易',
+    description: '盘中只给持仓含义与动作（不追／减半／分批／等确认），不给点位，动作挂读数。',
+    skillId: 'market-trading-skill-v1',
+    toolIds: [
+      'get_cross_asset_snapshot', 'get_market_analysis_context', 'get_daily_pulse', 'get_latest_conclusion',
+      'query_impact_timeline', 'query_macro_calendar', 'query_news_sentiment', 'get_macro_market_snapshot', 'get_source_health'
+    ],
+    order: '1200'
+  }
+] as const)
+
+/** 12 枚生肖的键（守卫用；顺序即侧栏顺序）。 */
+export const agentRoleKeys: readonly string[] = Object.freeze(agentRoles.map((role) => role.zodiacKey))
+
+/**
+ * 按 agentId 取那一行。取不到就抛——seedModule 写错一个字母时启动立刻失败，
+ * 好过悄悄少一个智能体。
+ */
+export function agentRoleOf(agentId: string): AgentRole {
+  const role = agentRoles.find((entry) => entry.agentId === agentId)
+  if (role === undefined) throw new Error(`agent-role-unknown: ${agentId}`)
+  return role
+}

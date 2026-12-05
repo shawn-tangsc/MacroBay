@@ -1,0 +1,108 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { BYPASS_DATA_GUARD } from '@platform/desktop/main/bypassEmbed/bypassEmbedPresets'
+
+import { renderAnalystSharedWritingBlock } from '../../contracts/analystSharedWriting'
+import { agentRoleOf, agentRoles, RESERVED_ZODIAC_KEYS } from '../../contracts/agentRoles'
+import { marketIntelligenceAgents } from '../../contracts/productAgents'
+import { analysisPosterModuleBadges, analysisPosterNonModuleBadges } from '../../desktop/pages/intelligence/analysisPosterBadges'
+import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-capabilities/capabilityCatalog'
+import { buildZodiacAgentSeed } from './zodiacAgentSeed'
+
+/**
+ * 十二生肖智能体（用户 2026-12-05：注册 12 个，做成通用方式）。
+ *
+ * 五条反向（改回即红）：不是 12 行；生肖或 emoji 重复；emoji 与徽记表不是同一枚；
+ * 某个 skillId 没有 SKILL.md；toolIds 里出现写工具。
+ */
+const SKILLS_DIR = join(import.meta.dirname, '..', 'skills')
+
+describe('十二生肖智能体', () => {
+  it('is exactly twelve rows, one per animal, with no duplicate key or emoji', () => {
+    expect(agentRoles).toHaveLength(12)
+    expect(new Set(agentRoles.map((role) => role.zodiacKey)).size).toBe(12)
+    expect(new Set(agentRoles.map((role) => role.emoji)).size).toBe(12)
+    expect(new Set(agentRoles.map((role) => role.agentId)).size).toBe(12)
+    expect(new Set(agentRoles.map((role) => role.order)).size).toBe(12)
+    // 干支名与英文名也不许撞（英文只用动物名）。
+    expect(new Set(agentRoles.map((role) => role.zh)).size).toBe(12)
+    expect(new Set(agentRoles.map((role) => role.en)).size).toBe(12)
+  })
+
+  it('takes every emoji from the badge table, and keeps the three unmounted animals unmounted', () => {
+    const badgeEmoji = new Map<string, string>([
+      ...Object.entries(analysisPosterModuleBadges as Readonly<Record<string, { emoji: string }>>),
+      ...Object.entries(analysisPosterNonModuleBadges as Readonly<Record<string, { emoji: string }>>)
+    ].map(([key, badge]) => [key, badge.emoji]))
+    for (const role of agentRoles) {
+      const reserved = RESERVED_ZODIAC_KEYS[role.zodiacKey]
+      if (reserved !== undefined) {
+        // 🐴 午马（复盘）、🐷 亥猪（看行情）、🐍 巳蛇（审稿发帖）：角色已定、徽记键还没挂。
+        expect(role.emoji, role.zodiacKey).toBe(reserved[0])
+        expect(badgeEmoji.has(role.zodiacKey), `${role.zodiacKey} 不该已经在徽记表里`).toBe(false)
+        continue
+      }
+      expect(badgeEmoji.get(role.zodiacKey), `${role.zodiacKey} 不在徽记表里`).toBe(role.emoji)
+    }
+  })
+
+  it('has a real SKILL.md for every row, and only read tools', () => {
+    // 目录里的 id 是字面量联合，这里按字符串查（未知 id 查出来就是 undefined，正是要断的）。
+    const kinds = new Map<string, string>(intelligenceAgentCapabilities.map((entry) => [entry.id as string, entry.kind as string]))
+    for (const role of agentRoles) {
+      const dir = role.skillId.replace(/-skill-v\d+$/u, '')
+      expect(existsSync(join(SKILLS_DIR, dir, 'SKILL.md')), `${role.agentId} 缺 ${dir}/SKILL.md`).toBe(true)
+      expect(role.toolIds.length).toBeGreaterThan(0)
+      for (const toolId of role.toolIds) expect(kinds.get(toolId), `${role.agentId} 的 ${toolId}`).toBe('read')
+    }
+    // 一条兜底：能力目录里所有非 read 的 id 一个都不许出现在任何一行。
+    const writeIds = new Set([...kinds].filter(([, kind]) => kind !== 'read').map(([id]) => id))
+    for (const role of agentRoles) for (const toolId of role.toolIds) expect(writeIds.has(toolId)).toBe(false)
+  })
+
+  it('builds instructions as three parts: guardrail, one line to its own skill, the shared writing block', () => {
+    for (const role of agentRoles) {
+      const instructions = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!.instructions ?? ''
+      expect(instructions.startsWith(BYPASS_DATA_GUARD), role.agentId).toBe(true)
+      // ② 一句话 + 指向该行自己的 skill（目录名与 skillId 对得上）。
+      expect(instructions).toContain(role.skillId.replace(/-skill-v\d+$/u, ''))
+      // ③ 共用写法来自唯一来源，不是手抄。
+      expect(instructions).toContain(renderAnalystSharedWritingBlock())
+      // 名称、头像、顺序都从表里来。
+      const agent = buildZodiacAgentSeed(agentRoleOf(role.agentId), [], 'zh-CN').agents![0]!
+      expect(agent.name).toBe(role.title)
+      expect(agent.orderKey).toBe(role.order)
+      expect(agent.configuration?.avatar).toBe(role.emoji)
+    }
+  })
+
+  it('registers the twelve from the table and leaves the four existing agents untouched', () => {
+    const ids = marketIntelligenceAgents.map((agent) => agent.id)
+    // 既有四条：一个字段都不动（用户 2026-12-05：宏观事件分析师、舆情分析师暂时不要删）。
+    expect(ids).toEqual(expect.arrayContaining(['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor']))
+    expect(ids).toHaveLength(16)
+    for (const role of agentRoles) {
+      const registered = marketIntelligenceAgents.find((agent) => agent.id === role.agentId)
+      expect(registered, role.agentId).toBeDefined()
+      expect(registered!.skillIds).toEqual([role.skillId])
+      expect(registered!.toolIds).toEqual([...role.toolIds])
+      expect(registered!.seedModule).toBe(`./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`)
+      expect(registered!.seedOnStartup).toBe(true)
+    }
+    // 反过来：除既有四条之外，注册表里每条都必须是表里的一行（手写第二份即红）。
+    const tableIds = new Set(agentRoles.map((role) => role.agentId))
+    for (const id of ids) {
+      if (['crypto-market-analyst', 'macro-event-analyst', 'news-sentiment-analyst', 'daily-brief-editor'].includes(id)) continue
+      expect(tableIds.has(id), `${id} 不在 12 行表里`).toBe(true)
+    }
+  })
+
+  it('does not hard-code any zodiac agent in the registry source (it must come from the table)', () => {
+    const source = readFileSync(join(import.meta.dirname, '..', '..', 'contracts', 'productAgents.ts'), 'utf8')
+    expect(source).toContain('agentRoles.map')
+    for (const role of agentRoles) expect(source, role.agentId).not.toContain(role.agentId)
+  })
+})

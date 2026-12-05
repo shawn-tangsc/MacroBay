@@ -51,6 +51,42 @@ export const marketIntelligenceSkills: readonly ProductSkillRegistration[] = [
     module: './agents/skills/publish-review'
   },
   {
+    id: 'calendar-broadcast-skill-v1',
+    title: '日历播报（丑牛）',
+    description: '只播名字、时刻、还有多久；同一发布时刻合成一条，不解读、不代发。',
+    module: './agents/skills/calendar-broadcast'
+  },
+  {
+    id: 'fear-greed-skill-v1',
+    title: '恐惧贪婪（寅虎）',
+    description: '看情绪换没换档、期权偏斜同不同意，按代码里的触发口径解释为什么跑。',
+    module: './agents/skills/fear-greed'
+  },
+  {
+    id: 'daily-briefing-skill-v1',
+    title: '每日简报（卯兔）',
+    description: '读当天六行读数与已发布结论讲人话；读不到日报正文、不生成不重生成。',
+    module: './agents/skills/daily-briefing'
+  },
+  {
+    id: 'funds-skill-v1',
+    title: '资金面（未羊）',
+    description: '稳定币存量与净流、链上池子、ETF 每日净流（T+1）：钱在进还是在出。',
+    module: './agents/skills/funds'
+  },
+  {
+    id: 'positioning-skill-v1',
+    title: '永续持仓（戌狗）',
+    description: '持仓量（15 分钟桶）与资金费率的符号反转：杠杆在加还是在去、谁在付费。',
+    module: './agents/skills/positioning'
+  },
+  {
+    id: 'session-open-skill-v1',
+    title: '定时盘口（酉鸡）',
+    description: '三个开盘到点跑一次：这一盘的局面与当日关注点，不等信号、不给点位。',
+    module: './agents/skills/session-open'
+  },
+  {
     id: 'intelligence-ops-skill-v1',
     title: '情报运维',
     description: '先读后写、一次一改、凭据不经过模型。',

@@ -1,5 +1,7 @@
 import type { ProductAgentRegistration } from '../../../platform/product-manifest'
 
+import { agentRoles } from './agentRoles'
+
 /**
  * 本产品的内置智能体声明（清单里的 `agents`）。
  *
@@ -44,28 +46,6 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     workflowIds: []
   },
   {
-    /**
-     * 观潮参谋（用户 2026-12-05）：**一个**智能体、四份技能（复盘／看行情做交易／审稿发帖／市场状态）。
-     *
-     * 不建三个独立智能体：三者共用同一套只读能力，差的只是任务与输出规范；触发方式
-     * （收盘后定时／盘中／发帖前）在调度与入口层分，不靠「三个智能体各跑各的」。
-     * `toolIds` 只列四份技能里真的用到的只读工具——写工具（发布、下单、改配置）一个都不给。
-     */
-    id: 'intelligence-chief',
-    title: '观潮参谋',
-    description: '按任务加载复盘／看行情／审稿发帖／市场状态四份技能，只读平台已有事实。',
-    seedModule: './agents/agents/intelligenceChief',
-    seedOnStartup: true,
-    skillIds: ['daily-review-skill-v1', 'market-trading-skill-v1', 'publish-review-skill-v1', 'market-state-skill-v1'],
-    toolIds: [
-      'get_market_analysis_context', 'get_cross_asset_snapshot', 'get_macro_market_snapshot', 'get_macro_rates_snapshot',
-      'get_market_divergence', 'get_daily_pulse', 'get_latest_conclusion', 'get_intelligence_timeline',
-      'query_impact_timeline', 'query_related_events', 'query_macro_calendar', 'query_news_sentiment',
-      'get_news_sentiment_item', 'get_evidence_excerpt', 'get_source_health'
-    ],
-    workflowIds: []
-  },
-  {
     id: 'daily-brief-editor',
     title: '每日简报编辑',
     description: '以交易分析师视角决定日报候选可见性并生成编辑层。',
@@ -75,4 +55,26 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     toolIds: [],
     workflowIds: []
   }
+,
+  /**
+   * 十二生肖（用户 2026-12-05：注册 12 个，且做成通用方式）。
+   *
+   * 一行一枚生肖来自 `contracts/agentRoles.ts`（唯一真源）；文案、工具、技能、顺序都读那一张表，
+   * 这里不手写任何一条。seed 走同一个 `buildZodiacAgentSeed`，每个生肖只有一个薄壳模块
+   * （产品注册表要求每个智能体各有一个 `seedModule`）。
+   *
+   * 与既有四条**并存**：用户 2026-12-05 明确「宏观事件分析师、舆情分析师暂时不要删，留着就好」，
+   * 所以申猴（重点舆情）、辰龙（宏观发布）是**新增**入口，旧的两个不动——同一个能力因此有两个入口，
+   * 这是用户拍板的现实，不是重复实现，别当 bug 删。
+   */
+  ...agentRoles.map((role): ProductAgentRegistration => ({
+    id: role.agentId,
+    title: role.title,
+    description: role.description,
+    seedModule: `./agents/agents/zodiac/${role.agentId.replace(/^zodiac-/u, '')}`,
+    seedOnStartup: true,
+    skillIds: [role.skillId],
+    toolIds: [...role.toolIds],
+    workflowIds: []
+  }))
 ]
