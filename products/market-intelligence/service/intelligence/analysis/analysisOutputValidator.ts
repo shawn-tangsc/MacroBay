@@ -36,6 +36,7 @@ import {
 
 import { policyProbabilityDefect, untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 import { buildAnalysisReferenceMap, resolveAnalysisReferences } from './analysisReferenceHandles'
+import { sessionPlanDefect } from './analysisSessionPlanRule'
 import {
   divergenceDefectOf,
   isAnalysisDivergenceBlock,
@@ -73,6 +74,11 @@ export type ValidatedAnalysisModelOutput = Readonly<{
   evidenceRefs: readonly string[]
   /** 可选的背离立场；不写就是"没有意见"，不参与任何判定。 */
   divergences?: readonly AnalysisDivergenceStance[]
+  /**
+   * 定时盘口这一档必须有：两段动作（避免做什么／建议做什么）。结构化字段，不靠句子猜。
+   * 其他档可以不写；写了就要合规。
+   */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
 }>
 
 
@@ -148,7 +154,7 @@ function factEvidenceMismatchHint(
  */
 export const analysisOutputTopLevelKeys = [
   'conclusion', 'knownFacts', 'transmissionHypotheses', 'marketReaction', 'supportingEvidence', 'counterEvidence',
-  'scenarios', 'directions', 'nextCatalysts', 'dataCaveats', 'evidenceRefs', 'divergences'
+  'scenarios', 'directions', 'nextCatalysts', 'dataCaveats', 'evidenceRefs', 'divergences', 'sessionPlan'
 ] as const
 
 const outputKeys = analysisOutputTopLevelKeys
@@ -157,7 +163,7 @@ const outputKeys = analysisOutputTopLevelKeys
  * 这些键必须出现；`divergences` **可选**——沉默不算相反，逼着模型表态等于逼它点头
  * （`04-ai-analysis-inclusion.md` 的政策句）。
  */
-const requiredOutputKeys = outputKeys.filter((key) => key !== 'divergences')
+const requiredOutputKeys = outputKeys.filter((key) => key !== 'divergences' && key !== 'sessionPlan')
 
 /**
  * One predicate per top-level section, checked in contract order.
@@ -250,6 +256,8 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
 
   // `hasExactKeys` already established the shape, so the record fields are safe to read.
   const record = value as Record<string, unknown>
+  const sessionPlan = sessionPlanDefect(record, trigger?.triggerKey)
+  if (sessionPlan !== undefined) return invalidSchema(sessionPlan)
   const broken = outputSections.find(([key, valid]) => !valid(record[key]))
   if (broken) return invalidSchema(`shape:${broken[0]}`)
   if (record.divergences !== undefined && !isAnalysisDivergenceBlock(record.divergences, marketAnalysisValidationPolicy.maximumCollectionItems)) return invalidSchema('shape:divergences')

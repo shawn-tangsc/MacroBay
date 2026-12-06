@@ -87,6 +87,24 @@ describe('analysisOutputValidator', () => {
     expect(hint).toMatch(/实际引用了 e\d+/)
   })
 
+  it('requires sessionPlan on a session-open run, and never on other runs', () => {
+    const output = validOutput()
+    const frozen = frozenSnapshot()
+    const trigger = { triggerKey: 'schedule.asia.open' }
+    // 盘口档：缺 sessionPlan → 拒（结构化字段判定，不是句式判定）。
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozen, undefined, trigger))
+      .toMatchObject({ ok: false, rule: 'shape:sessionPlan' })
+    // 只有一半也不行：两段都要有内容。
+    const half = { ...output, sessionPlan: { avoid: '别追', suggested: '' } }
+    expect(validateAnalysisModelOutput(JSON.stringify(half), frozen, undefined, trigger))
+      .toMatchObject({ ok: false, rule: 'shape:sessionPlan' })
+    // 两段齐全 → 通过。
+    const full = { ...output, sessionPlan: { avoid: '别在薄盘追第一根', suggested: '等回踩确认再分批进' } }
+    expect(validateAnalysisModelOutput(JSON.stringify(full), frozen, undefined, trigger).ok).toBe(true)
+    // 非盘口档不写 = 正常；写了不完整才算错。
+    expect(validateAnalysisModelOutput(JSON.stringify(output), frozen, undefined, { triggerKey: 'manual.refresh' }).ok).toBe(true)
+  })
+
   it('accepts a safe output whose claims only cite frozen snapshot facts and evidence', () => {
     const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), frozenSnapshot())
 
