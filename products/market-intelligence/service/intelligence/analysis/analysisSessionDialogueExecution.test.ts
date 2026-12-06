@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+
+/**
+ * 2026-12-06 20:02 真机：第四问模型写了完整两行动作，成品却是「依据不足，先不动」。
+ *
+ * 根因在**编排层的两处**（这份用例钉在编排层，才抓得住）：
+ * 1. `plan` 这一问本来不带读数，编排却给它一个**空数值白名单**，于是它前文里合法的 +1.90% 被判成
+ *    「查不到出处」，整段被当缺口丢掉；没带读数的问必须落回「本次快照全量数值」；
+ * 2. 模型把整段写成一个 JSON 字符串（首尾引号 + 转义换行），不还原就会让「建议」吞掉「避免」。
+ */
+const REAL_Q4 = JSON.stringify(
+  '过去 8 小时 BTC 涨 +1.90%、ETH 涨 +0.95%，BTC 更强；接下来 8 小时主要看 16:05 UTC 那批数据公布前后仓位是否继续增加，以及持仓能否继续增加。\n\n建议：分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。\n\n避免：不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。'
+)
+
+type FactIn = SessionDialogueExecutionInput['facts'][number]
+const fact = (metric: string, value: number): FactIn => ({
+  metric, value, unit: 'percent', observedAt: '2026-12-06T12:00:00.000Z', asOf: '2026-12-06T12:00:00.000Z',
+  subject: 'BTC', sourceLabel: '跨资产', factId: `f-${metric}`, evidenceRefId: `e-${metric}`
+})
+
+describe('盘口编排：第四问的动作不许被拼错的数值白名单丢掉', () => {
+  it('keeps 建议/避免 from the real 20:02 answer', async () => {
+    const answers: Record<string, string> = {
+      previous: '过去 8 小时 BTC 涨 1.90%、ETH 涨 0.95%。',
+      judgement: '杠杆在加仓。',
+      expectation: '偏震荡。',
+      plan: REAL_Q4,
+      chip: '方向：震荡｜置信度：中'
+    }
+    const result = await runSessionOpenDialogueForRun({
+      runId: 'mi-ar-real-q4',
+      asOf: '2026-12-06T12:00:00.000Z',
+      facts: [fact('price-return-8h', 1.8978834663647026), fact('price-return-8h', 0.9505703422053147)],
+      evidenceRefs: [],
+      language: 'zh-CN',
+      signal: undefined,
+      now: () => '2026-12-06T12:00:00.000Z',
+      invokeText: vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+        const asked = messages.map((message) => message.content).join('\n')
+        const id = asked.includes('过去 8 小时这一盘') ? 'previous'
+          : asked.includes('是什么在主导') ? 'judgement'
+            : asked.includes('后面 8 小时可能') ? 'expectation'
+              : asked.includes('该怎么做') ? 'plan' : 'chip'
+        // 这一问的答案也要按「只引用本问读数」核：previous 的数字必须来自 8 小时那条。
+        return { ok: true as const, text: answers[id] ?? '' }
+      })
+    })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.sessionPlan.suggested).toBe('分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。')
+    expect(result.sessionPlan.avoid).toBe('不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
+  })
+})
