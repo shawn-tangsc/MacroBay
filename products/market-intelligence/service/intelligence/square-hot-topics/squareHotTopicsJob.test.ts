@@ -7,6 +7,12 @@ import { createSquareHotTopicsToolHandler, SQUARE_HOT_TOPICS_NOT_CAPTURED } from
  * 调度与只读工具（Chief 2026-12-06 的验收两条）：
  * 停用后注册表里不留定义；工具在「库里没有」时给码，不给空数组。
  */
+function jobRuntimeWithLogs() {
+  const logs: Array<{ state?: string; reason?: string }> = []
+  const base = jobRuntime()
+  return { ...base, logs, runtime: base.runtime }
+}
+
 function jobRuntime() {
   const schedules = new Map<string, unknown>()
   const handlers = new Map<string, (payload: unknown, context: { log: (entry: { level: string; message: string }) => Promise<void> }) => Promise<void>>()
@@ -22,6 +28,50 @@ function jobRuntime() {
 }
 
 describe('squareHotTopicsJob', () => {
+  it('declares an audience the platform accepts (regression: "system" threw and was swallowed)', async () => {
+    // 2026-12-06 事故：audience 写成 'system'，assertAudience 抛错，被 `.catch(() => undefined)` 吞掉，
+    // 结果「任务一次都没跑过」而日志里一个字都没有。这里钉两条：值合法、失败会写日志。
+    const { runtime, schedules, logs } = jobRuntimeWithLogs()
+    const job = createSquareHotTopicsJob({
+      jobRuntime: runtime as never,
+      collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
+      isEnabled: async () => true,
+      log: (entry) => { logs.push(entry.fields as { state?: string; reason?: string }) }
+    })
+    await job.sync()
+    expect(schedules.get(squareHotTopicsJobPolicy.jobId)).toMatchObject({ audience: 'user' })
+    expect(logs.some((entry) => entry.state === 'registered')).toBe(true)
+  })
+
+  it('logs skipped instead of staying silent when the source is off at startup', async () => {
+    const { runtime, schedules, logs } = jobRuntimeWithLogs()
+    const job = createSquareHotTopicsJob({
+      jobRuntime: runtime as never,
+      collect: async () => ({ state: 'failed', reason: 'parse-empty' }),
+      isEnabled: async () => false,
+      log: (entry) => { logs.push(entry.fields as { state?: string; reason?: string }) }
+    })
+    await job.sync()
+    expect(schedules.size).toBe(0)
+    expect(logs.some((entry) => entry.state === 'removed' && entry.reason === 'source-disabled')).toBe(true)
+  })
+
+  it('catches up once right after registering, so the first data does not wait a full cycle', async () => {
+    const { runtime } = jobRuntimeWithLogs()
+    const collect = vi.fn(async () => ({ state: 'captured' as const, itemCount: 10, capturedAt: '2026-12-06T15:00:00.000Z' }))
+    const job = createSquareHotTopicsJob({ jobRuntime: runtime as never, collect, isEnabled: async () => true, catchUpDue: () => true })
+    await job.catchUp()
+    expect(collect).toHaveBeenCalledTimes(1)
+    // 已有新鲜数据时不重复抓。
+    const fresh = createSquareHotTopicsJob({ jobRuntime: runtime as never, collect, isEnabled: async () => true, catchUpDue: () => false })
+    await fresh.catchUp()
+    expect(collect).toHaveBeenCalledTimes(1)
+    // 源关着时连补抓都不发生（不会建窗）。
+    const off = createSquareHotTopicsJob({ jobRuntime: runtime as never, collect, isEnabled: async () => false, catchUpDue: () => true })
+    await off.catchUp()
+    expect(collect).toHaveBeenCalledTimes(1)
+  })
+
   it('registers a 30-minute interval when enabled, and leaves nothing behind when disabled', async () => {
     let enabled = true
     const { runtime, schedules } = jobRuntime()

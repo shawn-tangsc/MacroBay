@@ -150,11 +150,25 @@ export function createIntelligenceNewsSentiment(input: {
   const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
     jobRuntime: input.jobRuntime,
     collect: () => squareHotTopicsCollector.collect(),
-    isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true
+    isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true,
+    // 注册表状态与注册失败都要留痕：2026-12-06 那次一次没跑，日志里一个字都没有。
+    log: (entry) => hooks?.log?.(entry.level, entry.message, entry.fields),
+    /** 从没抓到过、或上一次成功已过一个周期：注册完立刻补一次。 */
+    catchUpDue: () => {
+      const latest = squareHotTopicsStore.readLatest(new Date().toISOString())
+      return latest === undefined || latest.stale
+    }
   })
   squareHotTopicsJob?.start()
-  // 启动时按当前开关落一次注册表；失败不阻塞启动（这条采集不是读者等的东西）。
-  void squareHotTopicsJob?.sync().catch(() => undefined)
+  // 启动完成后按**当前**开关落一次注册表——不能只在「开关变化」时才 sync（冷启动会永远不注册）。
+  void (async () => {
+    try {
+      await squareHotTopicsJob?.sync()
+      await squareHotTopicsJob?.catchUp()
+    } catch {
+      // sync 自己已经写过带码的日志；这里不再吞第二次。
+    }
+  })()
   /* 工具读的是这一份库（晚绑定：工具在模块组装之前就注册了）。 */
   setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
 

@@ -25,6 +25,10 @@ export type SquareHotTopicsJobDeps = Readonly<{
   jobRuntime: Pick<JobRuntime, 'setSchedule' | 'removeSchedule' | 'registerHandler'>
   collect: () => Promise<SquareHotTopicsRunResult>
   isEnabled: () => Promise<boolean>
+  /** 注册表状态与失败原因的留痕口：没有它，下次还是只能靠猜（2026-12-06 事故）。 */
+  log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string; fields: Readonly<Record<string, unknown>> }>) => void
+  /** 距上一次成功抓取已超过一个周期（或从没抓过）时，注册后立刻补一次，别让人干等 30 分钟。 */
+  catchUpDue?: () => boolean
 }>
 
 export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
@@ -33,18 +37,43 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
     async sync(): Promise<void> {
       if (!await deps.isEnabled()) {
         deps.jobRuntime.removeSchedule?.(squareHotTopicsJobPolicy.jobId)
+        deps.log?.({ level: 'info', message: 'Square hot topics schedule', fields: { marker: 'mi.square-hot-topics.schedule', state: 'removed', reason: 'source-disabled' } })
         return
       }
-      deps.jobRuntime.setSchedule({
-        id: squareHotTopicsJobPolicy.jobId,
-        owner: 'product',
-        productId: squareHotTopicsJobPolicy.productId,
-        handlerId: squareHotTopicsJobPolicy.jobId,
-        title: 'Collect Binance Square hot topics',
-        audience: 'system',
-        trigger: { kind: 'interval', intervalMs: squareHotTopicsJobPolicy.intervalMs, anchor: 'lastComplete' },
-        payload: {}
-      } as never)
+      try {
+          deps.jobRuntime.setSchedule({
+          id: squareHotTopicsJobPolicy.jobId,
+          owner: 'product',
+          productId: squareHotTopicsJobPolicy.productId,
+          handlerId: squareHotTopicsJobPolicy.jobId,
+          title: 'Collect Binance Square hot topics',
+          // 平台只收 'user' | 'internal'（`assertAudience`）。它与其它采集作业同档：读者能在作业列表看到。
+          audience: 'user',
+          trigger: { kind: 'interval', intervalMs: squareHotTopicsJobPolicy.intervalMs, anchor: 'lastComplete' },
+          payload: {}
+        } as never)
+      } catch (error) {
+        // 注册失败不再是静默：2026-12-06 那次 `audience` 写错被 `.catch(() => undefined)` 吞掉，
+        // 表现成「任务一次都没跑过」而日志里一个字都没有。
+        deps.log?.({
+          level: 'warn',
+          message: 'Square hot topics schedule failed',
+          fields: {
+            marker: 'mi.square-hot-topics.schedule',
+            state: 'failed',
+            reason: error instanceof Error ? error.message.slice(0, 200) : String(error)
+          }
+        })
+        throw error
+      }
+      deps.log?.({ level: 'info', message: 'Square hot topics schedule', fields: { marker: 'mi.square-hot-topics.schedule', state: 'registered', intervalMs: squareHotTopicsJobPolicy.intervalMs } })
+    },
+
+    /** 注册之后立刻补一次（没有历史或已过期时）：首跑不该让读者干等一个周期。 */
+    async catchUp(): Promise<SquareHotTopicsRunResult | undefined> {
+      if (!await deps.isEnabled()) return undefined
+      if (deps.catchUpDue?.() === false) return undefined
+      return deps.collect()
     },
 
     start(): void {
