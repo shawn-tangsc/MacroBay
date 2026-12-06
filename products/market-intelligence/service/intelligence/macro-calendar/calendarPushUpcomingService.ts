@@ -1,5 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
+import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
 
@@ -56,11 +57,14 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       narrowedDisruptionLevels: ['channel'],
       occurredAt: deps.now()
     }
-    const receipt = await deps.submit(request) as
-      | { kind?: string; reason?: string; delivery?: { channels?: readonly { channelName?: string }[] } }
-      | undefined
-    if (receipt?.kind === 'rejected') return { state: 'failed', ...(receipt.reason === undefined ? {} : { reasonCode: receipt.reason }) }
-    const channels = (receipt?.delivery?.channels ?? [])
+    const receipt = await deps.submit(request)
+    // 提交成功 ≠ 手机收到（用户 2026-12-06）：推送是提交之后单独一跳，结果只看投递回执。
+    const sent = calendarBroadcastDelivery(receipt)
+    if (!sent.delivered) {
+      return { state: 'failed', ...(sent.reason === undefined ? {} : { reasonCode: sent.reason }) }
+    }
+    const channels = ((receipt as { delivery?: { channels?: readonly { channelName?: string }[] } } | undefined)
+      ?.delivery?.channels ?? [])
       .map((channel) => channel.channelName)
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '')
     const first = built.releases[0]

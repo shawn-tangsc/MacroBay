@@ -2,6 +2,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import type { CalendarReminderSettings } from '../../../contracts/calendarEventReminder'
+import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { calendarBroadcastNotifTitle, renderCalendarBroadcastSentence } from './calendarEventReminderCopy'
 import {
   selectCalendarReleaseBroadcasts, type CalendarBroadcastCandidate
@@ -61,7 +62,10 @@ export type CalendarEventReminderDeps = Readonly<{
   now: () => string
   /** 读者设置时区；**只用于显示**，判断只认 UTC。 */
   timeZone: () => string
-  log?: (line: Readonly<{ kind: 'skipped'; reason: CalendarReminderSkipReason; count: number } | { kind: 'submitted'; count: number }>) => void
+  log?: (line: Readonly<
+    | { kind: 'skipped'; reason: CalendarReminderSkipReason; count: number; detail?: string }
+    | { kind: 'submitted'; count: number }
+  >) => void
   /**
    * 日期类（市场结构日 / 节假日 / 期权重要到期）的当天事实：**由装配处用既有读口算好交进来**，
    * 作业只负责「到点没有」与合并措辞。不给就不发这一类（不是「明天没有」）。
@@ -186,12 +190,19 @@ export function registerCalendarEventReminderJob(
       if (count > 0) deps.log?.({ kind: 'skipped', reason: reason as CalendarReminderSkipReason, count })
     }
     const submitted: CalendarBroadcastCandidate[] = []
+    /** 提交了、但手机那一跳没成：**不写记录行**，记具名原因（用户 2026-12-06）。 */
+    const undelivered: string[] = []
     for (const candidate of selection.candidates) {
       // 一条提交失败不该让这一批剩下的都不发：每条独立，失败留给下一轮（键相同→合并）。
       try {
-        await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
+        const receipt = await deps.submit(buildCalendarBroadcastRequest(candidate, deps))
+        const sent = calendarBroadcastDelivery(receipt)
+        if (!sent.delivered) {
+          undelivered.push(sent.reason ?? 'channel-rejected')
+          continue
+        }
         submitted.push(candidate)
-        // 提交成功 → 写记录行（失败不写：殿上那一行只代表真的发出去了）。
+        // 手机那一跳被受理了才写记录行：殿上那一行只代表真的发到手机了。
         deps.recordBroadcast?.({
           id: `auto:${candidate.dedupeKey}`,
           trigger: 'auto',
@@ -217,25 +228,32 @@ export function registerCalendarEventReminderJob(
     const dayType = buildDayTypeRequest(settings.enabled)
     if (dayType !== undefined) {
       try {
-        await deps.submit(dayType)
-        submitted.push(dayTypeCandidate!)
-        // 日期类也是丑牛播报：提交成功后同样写一行记录（用户 2026-12-05）——
-        // 不写的话「十二生肖殿」上永远看不到这一条，而它确实发到手机了。
-        deps.recordBroadcast?.({
-          id: `auto:${dayTypeCandidate!.dedupeKey}`,
-          trigger: 'auto',
-          slot: 'daytype',
-          scheduledAt: dayTypeCandidate!.scheduledAt,
-          itemCount: dayTypeCandidate!.items.length,
-          summary: dayType.rendered?.['zh-CN']?.body.split('\n')[0] ?? '',
-          submittedAt: deps.now()
-        })
+        const receipt = await deps.submit(dayType)
+        const sent = calendarBroadcastDelivery(receipt)
+        if (!sent.delivered) {
+          undelivered.push(sent.reason ?? 'channel-rejected')
+        } else {
+          submitted.push(dayTypeCandidate!)
+          // 日期类也是丑牛播报：手机那一跳被受理后同样写一行记录（用户 2026-12-05）——
+          // 不写的话「十二生肖殿」上永远看不到这一条，而它确实发到手机了。
+          deps.recordBroadcast?.({
+            id: `auto:${dayTypeCandidate!.dedupeKey}`,
+            trigger: 'auto',
+            slot: 'daytype',
+            scheduledAt: dayTypeCandidate!.scheduledAt,
+            itemCount: dayTypeCandidate!.items.length,
+            summary: dayType.rendered?.['zh-CN']?.body.split('\n')[0] ?? '',
+            submittedAt: deps.now()
+          })
+        }
       } catch {
         // 与逐条播报同一规矩：一条失败不影响别的，下一拍同键会再试。
       }
     }
     if (submitted.length > 0) deps.log?.({ kind: 'submitted', count: submitted.length })
-    return { submitted, skipped: selection.skipped }
+    // 没发到手机的每一条都留具名原因：殿上不写行，日志里一定要查得到（否则就是「静默丢失」）。
+    for (const reason of undelivered) deps.log?.({ kind: 'skipped', reason: 'not-delivered', count: 1, detail: reason })
+    return { submitted, skipped: withUndelivered(selection.skipped, undelivered) }
   }
 
   jobRuntime.registerHandler(CALENDAR_EVENT_REMINDER_JOB_ID, async () => { await runOnce() })
@@ -281,4 +299,18 @@ export function tomorrowOf(day: string): string {
 function slotLabelOf(offsetMinutes: number): string {
   if (offsetMinutes >= 1440) return '1440'
   return String(offsetMinutes)
+}
+
+/**
+ * 把「没发到手机」的条数并进跳过统计（用户 2026-12-06）。
+ *
+ * 它与既有跳过原因**同一张表**：调用点只判一个字段就知道这一拍有没有真的推出去；
+ * 不新造第二份计数器，也不把这些条记成 `submitted`（那正是「殿上已发布、手机没收到」的来源）。
+ */
+export function withUndelivered(
+  skipped: Readonly<Partial<Record<CalendarReminderSkipReason, number>>>,
+  undelivered: readonly string[]
+): Readonly<Partial<Record<CalendarReminderSkipReason, number>>> {
+  if (undelivered.length === 0) return skipped
+  return { ...skipped, 'not-delivered': (skipped['not-delivered'] ?? 0) + undelivered.length }
 }

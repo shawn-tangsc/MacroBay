@@ -16,6 +16,11 @@ import { createDayTypeSourceReader } from './registerCalendarEventReminder'
 import { DatabaseSync } from 'node:sqlite'
 
 const NOW = '2026-11-07T12:00:00.000Z'
+/** 通知运行时的回执：记录落了库，手机那一跳也被通道受理。 */
+const ACCEPTED_AND_PUSHED = {
+  kind: 'accepted', recordId: 'notification-1', levels: ['channel'] as const, suppressedLevels: [] as const,
+  delivery: { push: { state: 'sent-accepted' as string, reason: undefined as string | undefined } }
+}
 
 function settings(overrides: Partial<CalendarReminderSettings> = {}): CalendarReminderSettings {
   // Derived from the contract's default so a newly required field cannot be left out silently.
@@ -40,7 +45,8 @@ function harness(input: Readonly<{
   const setSchedule = vi.fn()
   const removeSchedule = vi.fn()
   const registerHandler = vi.fn()
-  const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' }))
+  /** 默认「手机那一跳被通道受理」：记录行只在真发出去时写（用户 2026-12-06）。 */
+  const submit = vi.fn(async (_request: NotificationSubmitRequest) => ACCEPTED_AND_PUSHED)
   const log = vi.fn()
   const recordBroadcast = vi.fn()
   const deps: CalendarEventReminderDeps = {
@@ -193,10 +199,23 @@ describe('calendar reminder job', () => {
     expect(sentence['en-US']!.body).toContain('20 min')
   })
 
+  it('四档那条手机没收到（channel-rejected）→ 不写记录行，也不记成已发布', async () => {
+    const { job, submit, recordBroadcast } = harness({ events: [event()] })
+    submit.mockResolvedValueOnce({
+      kind: 'accepted', recordId: 'notification-1', levels: ['channel'], suppressedLevels: [],
+      delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
+    })
+    const result = await job.runOnce()
+    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(result.submitted).toEqual([])
+    expect(result.skipped['not-delivered']).toBe(1)
+  })
+
   it('keeps going when one submission fails, so one bad release cannot silence the others', async () => {
-    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' }))
+    /** 默认「手机那一跳被通道受理」：记录行只在真发出去时写（用户 2026-12-06）。 */
+  const submit = vi.fn(async (_request: NotificationSubmitRequest) => ACCEPTED_AND_PUSHED)
       .mockRejectedValueOnce(new Error('channel down'))
-      .mockResolvedValueOnce({ kind: 'accepted' })
+      .mockResolvedValueOnce(ACCEPTED_AND_PUSHED)
     const registerHandler = vi.fn()
     const job = registerCalendarEventReminderJob(
       { registerHandler, setSchedule: vi.fn(), removeSchedule: vi.fn() } as never,
@@ -268,6 +287,36 @@ describe('日期类播报：前一日 20:00 一条「明天：…」', () => {
     // 同一天再扫一拍（20 点那一小时内每 5 分钟一次）：行 id 不变，靠主键去重，不刷出第二行。
     await job.runOnce()
     expect(recordBroadcast.mock.calls[1]![0].id).toBe(recordBroadcast.mock.calls[0]![0].id)
+  })
+
+  it('提交成功但手机那一跳被拒（2026-12-06 20:00 的真身）→ 不写记录行，记 not-delivered', async () => {
+    const { job, submit, recordBroadcast, log } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    // 记录落了库（kind=accepted），但推送那一跳 channel-rejected：手机没收到。
+    submit.mockResolvedValueOnce({
+      kind: 'accepted', recordId: 'notification-1', levels: ['channel'], suppressedLevels: [],
+      delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
+    })
+    const result = await job.runOnce()
+    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(result.submitted).toEqual([])
+    expect(result.skipped['not-delivered']).toBe(1)
+    expect(log.mock.calls.some((call) => call[0].reason === 'not-delivered' && call[0].detail === 'channel-rejected'))
+      .toBe(true)
+  })
+
+  it('退避隔离（queued）也没发出去 → 不写记录行', async () => {
+    const { job, submit, recordBroadcast } = harness({
+      settings: settings(), events: [], now: '2026-12-04T12:00:00.000Z', dayType: sources
+    })
+    submit.mockResolvedValueOnce({
+      kind: 'accepted', recordId: 'notification-1', levels: ['channel'], suppressedLevels: [],
+      delivery: { push: { state: 'queued', reason: 'push-backoff' } }
+    })
+    const result = await job.runOnce()
+    expect(recordBroadcast).not.toHaveBeenCalled()
+    expect(result.skipped['not-delivered']).toBe(1)
   })
 
   it('没发出去就不许写记录：殿上那一行只代表真发到手机了', async () => {

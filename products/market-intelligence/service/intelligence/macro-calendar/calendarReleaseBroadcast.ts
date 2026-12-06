@@ -106,6 +106,11 @@ export type CalendarBroadcastSkipReason =
   | 'settings-unreadable'
   /** 日历这一批读不到（不是「没有」）：不发并记具名原因。 */
   | 'calendar-unreadable'
+  /**
+   * 提交了但**手机那一跳没成**（用户 2026-12-06：殿上「已发布」、手机没收到）。
+   * 这一档不写播报记录行——那一行只代表真发到手机了；原因在日志里。
+   */
+  | 'not-delivered'
 
 export type CalendarBroadcastSelection = Readonly<{
   candidates: readonly CalendarBroadcastCandidate[]

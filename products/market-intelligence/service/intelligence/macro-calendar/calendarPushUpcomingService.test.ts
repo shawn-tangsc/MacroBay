@@ -13,12 +13,17 @@ const event = (over: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEve
   scheduledAt: '2026-12-05T06:00:00.000Z', importance: 'high', tier: 1, instantKind: 'start', ...over
 })
 
-function harness(events: readonly CalendarBroadcastEvent[], receipt: unknown = { kind: 'accepted' }) {
+/** 默认回执：记录落了库、手机那一跳被通道受理（记录行只在真发出去时写）。 */
+const ACCEPTED_AND_PUSHED = { kind: 'accepted', delivery: { push: { state: 'sent-accepted' } } }
+
+function harness(events: readonly CalendarBroadcastEvent[], receipt: unknown = ACCEPTED_AND_PUSHED) {
   const submit = vi.fn(async (_request: unknown) => receipt)
+  const recordBroadcast = vi.fn()
   const run = createCalendarPushUpcomingService({
-    readEvents: () => ({ state: 'available' as const, events }), submit: submit as never, timeZone: () => TZ, now: () => NOW
+    readEvents: () => ({ state: 'available' as const, events }), submit: submit as never, timeZone: () => TZ, now: () => NOW,
+    recordBroadcast
   })
-  return { run, submit }
+  return { run, submit, recordBroadcast }
 }
 
 describe('手动触发丑牛：提交一跳', () => {
@@ -47,9 +52,18 @@ describe('手动触发丑牛：提交一跳', () => {
   it('成功时点名通道（多通道是合法配置，不替读者挑一条）', async () => {
     const { run } = harness([event()], {
       kind: 'accepted',
-      delivery: { channels: [{ channelName: '手机 A' }, { channelName: '手机 B' }] }
+      delivery: { push: { state: 'sent-accepted' }, channels: [{ channelName: '手机 A' }, { channelName: '手机 B' }] }
     })
     expect(await run()).toEqual({ state: 'sent', channels: ['手机 A', '手机 B'], items: 1, overflow: 0 })
+  })
+
+  it('提交成功但手机那一跳被拒 → 回 failed 具名原因，且不写播报记录（2026-12-06 的真身）', async () => {
+    const { run, recordBroadcast } = harness([event()], {
+      kind: 'accepted',
+      delivery: { push: { state: 'failed', reason: 'channel-rejected' } }
+    })
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'channel-rejected' })
+    expect(recordBroadcast).not.toHaveBeenCalled()
   })
 
   it('被平台拒收 → 回具名拒绝码（界面据此说人话，不裸码上屏）', async () => {
