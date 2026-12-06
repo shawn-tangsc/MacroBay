@@ -1,6 +1,6 @@
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { buildSessionOpenQuestionMessage, parsePlanLines, parseSessionOpenChip, sessionOpenQuestions, untracedProseNumber, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionOpenQuestions, untracedProseNumber, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 
 /**
  * 盘口档的**五问**编排（用户 2026-12-06 17:2x）：Q1→Q5 逐问，每问只带前文与这一问需要的读数；
@@ -40,7 +40,9 @@ export type SessionDialogueDeps = Readonly<{
   /** 某一问重试了：留痕（超时重试必须能查到，不然一次超时会被当成模型没答）。 */
   onRetry?: (input: Readonly<{ questionId: SessionOpenQuestionId; attempt: number; errorCode: string }>) => void
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
-  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; attempts?: number; toolCalls?: number }>) => void
+  /** 某一段写了缺口：原因具名留痕（整条照发，但「哪一段为什么缺」必须查得到）。 */
+  onGap?: (input: Readonly<{ questionId: SessionOpenQuestionId; reason: string; detail?: string }>) => void
+  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; attempts?: number; gapReason?: string; toolCalls?: number }>) => void
 }>
 
 const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
@@ -88,20 +90,39 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     }
     const ms = deps.now() - startedAt
     const failed = result?.ok !== true || text === ''
-    if (question.id === 'previous' || question.id === 'judgement') {
-      if (failed) {
-        return { kind: 'failed', questionId: question.id, reason: result?.ok === true ? 'empty-answer' : (result?.errorCode ?? 'threw') }
-      }
+    // 骨架两问（过去 8 小时、原因）拿不到就整条失败；其余三问只缺自己那一段。
+    const fatal = failurePolicyOf(question.id) === 'fail-run'
+    const gapOf = (reason: string, details?: string): void => {
+      answers.push({ id: question.id, text: gapText })
+      deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes, attempts, gapReason: reason })
+      deps.onGap?.({ questionId: question.id, reason, ...(details === undefined ? {} : { detail: details }) })
     }
     if (failed) {
-      answers.push({ id: question.id, text: gapText })
-      deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes, attempts })
+      const reason = result?.ok === true ? 'empty-answer' : (result?.errorCode ?? 'threw')
+      if (fatal) return { kind: 'failed', questionId: question.id, reason }
+      gapOf(reason)
       continue
+    }
+    /**
+     * 「怎么做」只给动作，不给点位（用户 2026-12-06 19:5x）：两行里出现数字就只缺这一段。
+     *
+     * 判据只看**建议/避免那两行**：前一句局面里说「过去 8 小时」是允许的，那是窗口不是点位。
+     */
+    if (question.id === 'plan') {
+      const lines = parsePlanLines(text)
+      const hasDigit = [lines.suggested, lines.avoid].some(line => line !== undefined && /[0-9０-９]/u.test(line))
+      if (hasDigit) {
+        gapOf('plan-contains-number', [lines.suggested, lines.avoid].filter(Boolean).join(' / '))
+        continue
+      }
     }
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
     const untraced = untracedProseNumber({ text, snapshotNumbers: deps.sectionNumbers?.[question.id] ?? deps.snapshotNumbers })
     if (untraced !== undefined) {
-      return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail: `${untraced.number} @ ${untraced.sentence}` }
+      const detail = `${untraced.number} @ ${untraced.sentence}`
+      if (fatal) return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail }
+      gapOf('number-not-traced', detail)
+      continue
     }
     answers.push({ id: question.id, text })
     deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes, attempts })

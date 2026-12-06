@@ -277,11 +277,12 @@ mi: miText['zh-CN'],
                 unknownReason: '没有拿到可用的回答',
                 questions: {
                   previous: '第一问（过去 8 小时怎么走）', judgement: '第二问（是什么在主导）',
-                  expectation: '第三问（后面 8 小时预期）', plan: '第四问（该怎么做）', chip: '第五问（方向与置信度）'
+                  expectation: '第三问（后面 8 小时预期）', plan: '第四问（怎么做）', chip: '第五问（方向与置信度）'
                 },
                 reasons: {
                   timeout: '没等到回答（超时）', 'empty-answer': '模型没有给出回答',
-                  'number-not-traced': '写到的数字在本次快照里找不到出处', 'model-not-ready': '模型还没就绪',
+                  'number-not-traced': '写到的数字在本次快照里找不到出处',
+                  'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位', 'model-not-ready': '模型还没就绪',
                   'text-invoker-missing': '调用通路没接上（我们这边的问题）', threw: '调用中断了'
                 }
               },
@@ -2400,7 +2401,8 @@ mi: miText['en-US'],
                 },
                 reasons: {
                   timeout: 'no answer arrived before it timed out', 'empty-answer': 'the model returned nothing',
-                  'number-not-traced': 'a number in it has no source in this snapshot', 'model-not-ready': 'the model was not ready',
+                  'number-not-traced': 'a number in it has no source in this snapshot',
+                  'plan-contains-number': 'it named a specific number; a session call gives actions, not price levels', 'model-not-ready': 'the model was not ready',
                   'text-invoker-missing': 'the call path was not wired (our side)', threw: 'the call was interrupted'
                 }
               },

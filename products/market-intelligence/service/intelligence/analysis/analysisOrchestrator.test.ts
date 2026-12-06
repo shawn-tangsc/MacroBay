@@ -833,6 +833,30 @@ describe('analysisOrchestrator', () => {
       await retryRunner.run({ analysisRunId: 'mi-ar-1' })
       expect(retryInvoke.mock.calls.length).toBeLessThan(5)
 
+      // 芯片没回来：不猜方向（不写成震荡），整条照发，方向落 undecided。
+      const fourAnswers = [
+        '上一轮价格小幅上行，成交没有明显放大。',
+        '短线买盘在推，但中期仍弱。',
+        '接下来偏震荡。',
+        '别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追'
+      ]
+      let asked = 0
+      const noChipText = vi.fn(async () => {
+        const index = asked++
+        return index < fourAnswers.length
+          ? { ok: true as const, text: fourAnswers[index]! }
+          : { ok: false as const, errorCode: 'timeout' as const }
+      })
+      const noChip = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
+        structuredModelInvocation: { invoke, invokeText: noChipText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await noChip.run({ analysisRunId: 'mi-ar-1' })
+      const noChipSummary = commit.mock.calls.at(-1)![0].summary
+      expect(noChipSummary.conclusion.direction).toBe('undecided')
+
       // Q1 两次都超时 → 整条失败（不发布半截），且**按事实报码**：超时不是「格式不符合要求」。
       const brokenText = vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' as const }))
       const status = vi.fn()

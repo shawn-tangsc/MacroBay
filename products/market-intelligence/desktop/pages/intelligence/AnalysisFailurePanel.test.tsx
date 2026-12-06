@@ -27,8 +27,8 @@ const text: AnalysisFailurePanelText = {
     template: '{question}：{reason}。',
     unknownQuestion: '这次盘口分析的某一问',
     unknownReason: '没有拿到可用的回答',
-    questions: { previous: '第一问（过去 8 小时怎么走）' },
-    reasons: { timeout: '没等到回答（超时）' }
+    questions: { previous: '第一问（过去 8 小时怎么走）', plan: '第四问（怎么做）' },
+    reasons: { timeout: '没等到回答（超时）', 'number-not-traced': '写到的数字在本次快照里找不到出处', 'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位' }
   },
   sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
   rawOutput: {
@@ -160,5 +160,17 @@ describe('盘口五问的失败原因', () => {
   it('falls back to plain words when the question or the reason is not in the table', () => {
     expect(analysisFailureReasonSentence(text, 'dialogue-chip:weird-code'))
       .toBe('这次盘口分析的某一问：没有拿到可用的回答。')
+  })
+})
+
+describe('第四问的两种失败', () => {
+  it('says the plan wrote a number, naming question four', () => {
+    expect(analysisFailureReasonSentence(text, 'dialogue-plan:plan-contains-number'))
+      .toBe('第四问（怎么做）：写了具体数字；盘口建议只给动作，不给点位。')
+  })
+
+  it('says the number in question four has no source in this snapshot', () => {
+    expect(analysisFailureReasonSentence(text, 'dialogue-plan:number-not-traced'))
+      .toBe('第四问（怎么做）：写到的数字在本次快照里找不到出处。')
   })
 })

@@ -112,6 +112,68 @@ describe('盘口五问编排', () => {
     expect(invoke).toHaveBeenCalledTimes(2)
   })
 
+  /**
+   * 2026-12-06 19:45 真机：Q4 写了「跌 2% 再进」，数字核不到出处，整条被判失败。
+   * 用户口径：**盘口建议只给动作，不给点位**——Q4 出现数字就只缺「建议/避免」这一段，
+   * 其余照发（Q4 是 gap 段，不是骨架）。
+   */
+  it('gaps only the action section when the plan carries a number, and still publishes the rest', async () => {
+    const result = await runSessionOpenDialogue(deps({
+      previous: '过去 8 小时 BTC 涨 0.31%。',
+      judgement: '杠杆在加仓。',
+      expectation: '后面 8 小时偏震荡。',
+      plan: '别追第一根。\n建议：跌 2% 再分批\n避免：在放量里追',
+      chip: '方向：震荡'
+    }).deps)
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.sessionPlan).toEqual({ suggested: '依据不足，先不动', avoid: '依据不足，先不动' })
+    // 其余四段照发：过去、预期、原因都在。
+    expect(result.narrative.previous).toContain('0.31%')
+    expect(result.narrative.expectation).toContain('偏震荡')
+    expect(result.narrative.judgement).toContain('杠杆')
+    expect(result.narrative.direction).toBe('震荡')
+  })
+
+  it('accepts a plan that only names actions', async () => {
+    const result = await runSessionOpenDialogue(deps({
+      previous: '过去 8 小时 BTC 涨 0.31%。',
+      judgement: '杠杆在加仓。', expectation: '偏震荡。',
+      plan: '别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
+      chip: '方向：震荡'
+    }).deps)
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
+  })
+
+  /**
+   * Q3/Q5 是缺口段：数字核不到出处时**不整条失败**（19:45 那次是 Q4，但那一步的判据对
+   * 所有 gap 段都太严：一处写错就把整条判死）。
+   */
+  it('gaps a non-fatal section instead of failing the whole run when its number is untraced', async () => {
+    const result = await runSessionOpenDialogue(deps({
+      previous: '过去 8 小时 BTC 涨 0.31%。',
+      judgement: '杠杆在加仓。',
+      expectation: '成交比 24 小时均值高 9.9%。',
+      plan: '建议：等确认\n避免：追高', chip: '方向：震荡'
+    }).deps)
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.narrative.expectation).toContain('这次没拿到')
+  })
+
+  it('publishes a run whose chip never came back, leaving the direction open', async () => {
+    const result = await runSessionOpenDialogue(deps({
+      previous: '过去 8 小时 BTC 涨 0.31%。', judgement: '杠杆在加仓。', expectation: '偏震荡。',
+      plan: '建议：等确认\n避免：追高'
+    }).deps)
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    // 芯片没回来：方向不猜（编排器落「未定」），整条照样发。
+    expect(result.narrative.direction).toBeUndefined()
+  })
+
   it('rejects an answer whose percentage the snapshot does not carry, naming it', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '上一轮 15 分钟从 -0.16% 转到 3.7%。',

@@ -76,8 +76,13 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     language: input.language,
     snapshotNumbers: facts.flatMap(fact => numbersIn(fact.value)),
     now: () => Date.parse(input.now()),
-    onAnswered: ({ questionId, ms, promptBytes, attempts }) => (input.log ?? console.log)(JSON.stringify({
-      marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: input.runId, questionId, ms, promptBytes, attempts
+    onAnswered: ({ questionId, ms, promptBytes, attempts, gapReason }) => (input.log ?? console.log)(JSON.stringify({
+      marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: input.runId, questionId, ms, promptBytes, attempts,
+      ...(gapReason === undefined ? {} : { gapReason })
+    })),
+    onGap: ({ questionId, reason, detail }) => (input.log ?? console.log)(JSON.stringify({
+      marker: 'MI_ANALYSIS_DIALOGUE_GAP', analysisRunId: input.runId, questionId, reason,
+      ...(detail === undefined ? {} : { detail })
     })),
     onRetry: ({ questionId, attempt, errorCode }) => (input.log ?? console.log)(JSON.stringify({
       marker: 'MI_ANALYSIS_DIALOGUE_RETRY', analysisRunId: input.runId, questionId, attempt, errorCode

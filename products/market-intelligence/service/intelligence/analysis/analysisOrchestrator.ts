@@ -290,7 +290,10 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 仍记哪一问、什么原因。
         return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), `dialogue-${dialogue.questionId}:${dialogue.reason}`)
       }
-      const direction = dialogue.narrative.direction === '偏多' ? 'bullish' : dialogue.narrative.direction === '偏空' ? 'bearish' : 'range'
+      // 芯片没回来就不猜方向（不把「没答」写成「震荡」）：落 undecided，界面说未定。
+      const direction = dialogue.narrative.direction === '偏多' ? 'bullish'
+        : dialogue.narrative.direction === '偏空' ? 'bearish'
+          : dialogue.narrative.direction === '震荡' ? 'range' : 'undecided'
       const value = {
         // 三段各有其位（用户 18:4x 的四段话术）：`summary` 是「这一盘怎么打」那一句（推送正文的
         // 第一行就是它），`change` 是过去 8 小时，`causalChain` 是原因；预期与四段全文在
