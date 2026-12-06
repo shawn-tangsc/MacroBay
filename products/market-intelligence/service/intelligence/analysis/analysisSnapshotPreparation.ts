@@ -9,6 +9,7 @@ import type { MarketAnalysisRepository } from '../store/marketAnalysisRepository
 import type { AnalysisRun } from '../../../contracts/marketAnalysisContracts'
 import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
+import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from './analysisWebEvidence'
 import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
 import { buildAnalysisSnapshotHash, buildEvidenceFingerprint } from './analysisHash'
 import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
@@ -52,6 +53,15 @@ export type PreparationDependencies = Readonly<{
    * 「建不出触发证据」失败——读者看到的正是「这条新闻的引用建不出来」。
    */
   readItem?: import('../store/persistedNewsItemReader').PersistedNewsItemReader
+  /**
+   * 冻结前联网取证（用户 2026-12-06 23:3x，A 方案）：只补非数值细节。
+   * 没装配就不查；装配了但抓不到，也只是少一条 fact + 一条具名缺口。
+   */
+  webEvidence?: Readonly<{
+    lookup: import('./analysisWebEvidence').WebEvidenceLookup
+    now: () => string
+    timeoutMs?: number
+  }>
   timeZone: () => string
 }>
 
@@ -93,18 +103,29 @@ export async function prepareMarketAnalysisSnapshot(
     listRevisions: () => deps.pipeline.listRevisions()
   })
   const context = triggered.context
+  // 联网取证只在**有事件身份**时发起（发布方 + 指标名），失败不影响这一条分析。
+  const web = deps.webEvidence === undefined
+    ? undefined
+    : await collectWebEvidence({
+      query: webEvidenceQueryOf(context.facts as readonly { metric: string; value: unknown; subject?: string }[]),
+      lookup: deps.webEvidence.lookup,
+      asOf: context.asOf,
+      now: deps.webEvidence.now,
+      ...(deps.webEvidence.timeoutMs === undefined ? {} : { timeoutMs: deps.webEvidence.timeoutMs })
+    })
+  const context2 = withWebEvidence(context, web)
   return {
-    context,
+    context: context2,
     ...(triggered.trigger ? { trigger: triggered.trigger } : {}),
     snapshotHash: buildAnalysisSnapshotHash({
-      profileId: context.profileId, asOf: context.asOf, dataCutoff: context.dataCutoff,
-      facts: context.facts, missingDomains: context.missingDomains, caveats: context.caveats, evidenceRefs: context.evidenceRefs
+      profileId: context2.profileId, asOf: context2.asOf, dataCutoff: context2.dataCutoff,
+      facts: context2.facts, missingDomains: context2.missingDomains, caveats: context2.caveats, evidenceRefs: context2.evidenceRefs
     }),
-    evidenceFingerprint: buildEvidenceFingerprint({ facts: context.facts, evidenceRefs: context.evidenceRefs }),
+    evidenceFingerprint: buildEvidenceFingerprint({ facts: context2.facts, evidenceRefs: context2.evidenceRefs }),
     evidenceScope: {
-      asOf: context.asOf, dataCutoff: context.dataCutoff,
-      factCount: context.facts.length, evidenceRefCount: context.evidenceRefs.length,
-      domains: [...new Set(context.facts.map(fact => fact.domain))].sort()
+      asOf: context2.asOf, dataCutoff: context2.dataCutoff,
+      factCount: context2.facts.length, evidenceRefCount: context2.evidenceRefs.length,
+      domains: [...new Set(context2.facts.map(fact => fact.domain))].sort()
     }
   }
 }

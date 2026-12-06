@@ -1,5 +1,6 @@
 import {
   calendarEventQuestions,
+  capitalQuestions,
   sessionOpenQuestions,
   type SessionOpenQuestion,
   type SessionOpenQuestionId
@@ -16,7 +17,7 @@ import {
  * 4. 动作段与芯片分别对应哪一问；
  * 5. 时间轴那一行取哪一句（本版取第 1 问首句 + 芯片，与盘口一致）。
  */
-export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state'
+export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'capital'
 
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
@@ -50,7 +51,7 @@ export type SessionProfile = Readonly<{
    * - `labels` 决定详情用哪套标题（`session-open` 与 `calendar-event` 各一套文案键）。
    */
   narrative: Readonly<{
-    labels: 'session-open' | 'calendar-event'
+    labels: 'session-open' | 'calendar-event' | 'market-state' | 'capital'
     sections: readonly Readonly<{
       key: 'previous' | 'judgement' | 'expectation' | 'plan'
       from: readonly SessionOpenQuestionId[]
@@ -59,6 +60,19 @@ export type SessionProfile = Readonly<{
   /** 动作段（建议/避免）与芯片分别取哪一问。 */
   planQuestionId: SessionOpenQuestionId
   chipQuestionId: SessionOpenQuestionId
+  /**
+   * 时间轴那一行（也是推送正文第一行）取哪一问的**首句**。
+   *
+   * 不给就沿用旧口径（盘口取动作那句、发布解读取第一段）。资金面必须给：那一行讲的是
+   * 「钱在往哪走」，不是动作——动作句上时间轴，读者扫过去看到的是一句建议。
+   */
+  summaryFrom?: SessionOpenQuestionId
+  /**
+   * 这一档要不要把**本次运行的账本触发读数**（阈值与触发值）注入问答。
+   *
+   * 子鼠与戌狗要：它们的「性质」一问只许读账本、不许从读数反推。
+   */
+  triggerBrief?: boolean
 }>
 
 /** 每问的 metric 白名单（盘口五问，原样搬过来）。 */
@@ -99,25 +113,75 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 })
 
 /**
- * 子鼠那套（**首版，等市场状态线的规格回来替换问题文本与白名单**）：
- * 按它的 skill 职责来——这一拍谁在动、动的性质、哪些读数支撑、跨资产是否同步、接下来盯什么、怎么做。
+ * 子鼠那套（**市场状态线 2026-12-06 的规格**，六问）：这一拍谁在动、动的性质、跨资产是否同步、
+ * 接下来盯什么、怎么做、方向与置信度。
+ *
+ * 三条口径来自规格与 Chief 的裁定，写在这里免得下一个人改回去：
+ * 1. **「读到了但不像任何剧本」是有效结论**，按正常回答写，不按缺口——它回答的是「这一拍不像任何
+ *    已知组合」，那是判断，不是没拿到。
+ * 2. **六问各自独立**：`watch`（观察点）不与 `sync`（跨资产同步）合成一问，观察点要可判定，合并
+ *    会被稀释。详情四段里这两问占同一段（段位只有四个），标签就是「跨资产与观察点」；问题本身
+ *    仍各问各的、各切各的读数、各自判失败。
+ * 3. **「哪条规则命中、阈值多少」不在这一档**：账本触发读数今天没覆盖市场状态
+ *   （`triggerBriefRequired` 只认日历那条线），所以 Q2 里这一项一律写缺口，**不许从读数倒推**。
+ *   覆盖到 market-state 之后再开，届时把键名登记进 `analysisTriggerBrief`。
  */
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
-  { id: 'previous', zh: '这一拍是谁在动？先用一句说清哪个标的在动（BTC / ETH / 纳指 / 美元 / 黄金），动多少；只用 15 分钟与 2 小时的读数。', en: 'Which leg is moving this tick, and by how much? Use only the 15-minute and 2-hour readings.' },
-  { id: 'judgement', zh: '这是什么样的动？急动、突破区间，还是读数翻面（例如强弱互换、美元与风险资产同向）？一句话说清性质，并点名依据的读数。', en: 'What kind of move is it — a spike, a range break, or a flip in the readings? Name the readings behind it.' },
-  { id: 'expectation', zh: '跨资产是否同步？美元、纳指、BTC 是同向还是背离；用 15 分钟 / 1 小时 / 24 小时的读数说清。', en: 'Is the move cross-asset? Say whether the dollar, the index and BTC agree or diverge, with their readings.' },
-  { id: 'pricing', zh: '接下来该盯什么？只写下一拍要看的读数与阈值（穿到哪里就要改判断），不预测点位。', en: 'What should be watched next? Name the readings and thresholds that would change the call; no price targets.' },
-  { id: 'plan', zh: '该怎么做？先用一句话说这一拍的打法，然后另起两行「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence, then two lines: 建议 and 避免 — actions only, no numbers.' },
-  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+  {
+    id: 'move',
+    zh: '这一拍谁在动、动了多少？用 15 分钟与 2 小时的收益说清是哪条腿（纳指 / BTC / ETH / 美元 / 黄金）。黄金只有价格、没有收益读数时，说明这一问只能给水平。',
+    en: 'What is moving this tick, and by how much? Use the 15-minute and 2-hour returns to say which leg it is (index / BTC / ETH / dollar / gold). If gold has only a price and no return, say this question can only give a level.'
+  },
+  {
+    id: 'nature',
+    zh: '这是什么样的动——急动、区间突破，还是读数翻面？用这一问给到的读数之间的关系说性质，并点名依据的那条。三种都要能说：读到了但不像任何剧本也是一句有效结论，按正常回答写，不按缺口。哪条规则被触发、阈值多少不在你这里，写缺口，不许从读数倒推。',
+    en: 'What kind of move is this — a spike, a range break, or a reading flip? Judge it from the relations among the readings attached here and name the one you relied on. All three must be sayable; a reading that matches no known combination is a valid conclusion, not a gap. Which rule fired and at what threshold is not available here: write it as a gap, never infer it from the readings.'
+  },
+  {
+    id: 'sync',
+    zh: '跨资产是否同步？美元、纳指、BTC、黄金是同向还是背离——先给一句结论，再逐腿给窗口读数。',
+    en: 'Is the move cross-asset? Do the dollar, the index, BTC and gold agree or diverge? Give one sentence first, then the window readings leg by leg.'
+  },
+  {
+    id: 'watch',
+    zh: '接下来这一拍盯什么？只写下一拍要看的读数，以及「看到什么就改判断」的分界；不预测点位，不编百分比。',
+    en: 'What should be watched next tick? Only the readings to watch and the boundary at which the judgement changes; no price targets, no invented percentages.'
+  },
+  {
+    id: 'plan',
+    zh: '该怎么做？先一句话说清这一拍的局面，然后另起两行固定写「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。',
+    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers, percentages or price levels.'
+  },
+  {
+    id: 'chip',
+    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。',
+    en: 'One line only: direction and confidence. Nothing else.'
+  }
 ])
 
+/**
+ * 每问的 metric 白名单（市场状态线规格 §一）。逐条核过：这些名字在 `analysisModelVocabulary` 里
+ * 都有可读名，写错一个就会切出 0 条、变成一句缺口——所以白名单不是随手写的。
+ */
 const MARKET_STATE_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  previous: ['price-return-15m', 'price-return-2h', 'dollar-index-return-15m', 'dollar-index-return-1h'],
-  judgement: ['price-return-15m', 'price-return-2h', 'price-return-8h', 'relative-return-2h', 'dollar-index-return-1h', 'dollar-index-return-4h'],
-  expectation: ['price-return-15m', 'price-return-2h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'dollar-index-return-24h', 'gold-price-usd-oz'],
-  pricing: ['price-return-24h', 'dollar-index-return-24h', 'relative-return-2h'],
+  // Q1 谁在动：两条窗口（15 分钟 / 2 小时）+ 黄金水平（黄金没有收益事实时只能给水平）。
+  move: ['price-return-15m', 'price-return-2h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'gold-price-usd-oz'],
+  // Q2 性质：靠读数之间的关系判（收益、相对强弱、利率变化），不靠账本。
+  nature: ['price-return-15m', 'price-return-2h', 'price-return-8h', 'relative-return-2h', 'dollar-index-return-1h', 'dollar-index-return-4h', 'us-10y-yield-change-1d'],
+  // Q3 同步：四条腿两个窗口，才写得出「同向还是背离」。
+  sync: ['price-return-15m', 'price-return-2h', 'price-return-24h', 'dollar-index-return-15m', 'dollar-index-return-1h', 'dollar-index-return-24h', 'gold-price-usd-oz', 'relative-return-2h'],
+  // Q4 观察点：只带下一拍要看的窗口，不带「性质」那几条（免得写成第二次判性质）。
+  watch: ['price-return-24h', 'dollar-index-return-24h', 'relative-return-2h', 'gold-price-usd-oz'],
   plan: [],
   chip: []
+})
+
+/** 子鼠每问要的是哪一族读数：切出 0 条时写成具名缺口，不画空段落。 */
+const MARKET_STATE_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
+  move: { zh: '这一拍的收益读数（15 分钟 / 2 小时）', en: 'the tick return readings (15m / 2h)' },
+  nature: { zh: '判断动性质要的读数（收益、相对强弱、利率变化）', en: 'the readings that decide the kind of move (returns, relative strength, rate change)' },
+  sync: { zh: '跨资产的窗口读数（美元、纳指、BTC、黄金）', en: 'the cross-asset window readings (dollar, index, BTC, gold)' },
+  watch: { zh: '下一拍要看的窗口读数', en: 'the window readings to watch next tick' }
 })
 
 function specsOf(
@@ -179,24 +243,80 @@ export const calendarEventProfile: SessionProfile = Object.freeze({
 /** 市场状态（子鼠）：六问，前两问是骨架。 */
 export const marketStateProfile: SessionProfile = Object.freeze({
   id: 'market-state',
-  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['previous', 'judgement']),
+  questions: specsOf(MARKET_STATE_QUESTIONS, MARKET_STATE_METRICS, ['move', 'nature'], [], MARKET_STATE_FAMILIES),
   narrative: {
-    labels: 'session-open' as const,
+    labels: 'market-state' as const,
     sections: [
-      { key: 'previous' as const, from: ['previous'] as const },
-      { key: 'judgement' as const, from: ['judgement'] as const },
-      { key: 'expectation' as const, from: ['expectation', 'pricing'] as const },
+      { key: 'previous' as const, from: ['move'] as const },
+      { key: 'judgement' as const, from: ['nature'] as const },
+      { key: 'expectation' as const, from: ['sync', 'watch'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const
   },
   planQuestionId: 'plan',
   chipQuestionId: 'chip'
+  // 账本触发读数今天不覆盖市场状态（`triggerBriefRequired` 只认日历那条线），所以 `triggerBrief`
+  // 保持不开：Q2 里「哪条规则命中、阈值多少」写缺口，不许从读数倒推。覆盖到 market-state
+  // 之后再开，届时把键名登记进 `analysisTriggerBrief`。
+})
+
+/**
+ * 资金面那档的三族读数（缺口语用）：**不填族名就等于空手问模型**，所以三问各给一句。
+ *
+ * `watch` / `plan` / `chip` 本来就不带读数，这里**故意不给族名**——给了族名而白名单是空的，
+ * 运行时会把它判成「这一问一条都没读到」，于是每一轮都写缺口、永不调模型。
+ */
+const CAPITAL_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
+  flow: { zh: '稳定币与 ETF 净流的读数', en: 'the stablecoin and ETF flow readings' },
+  persistence: { zh: '7 日 / 30 日与 5 日 / 20 日这些更长窗口的读数', en: 'the longer-window readings (7d, 30d, 5d, 20d)' },
+  divergence: { zh: '价格与背离判定的读数', en: 'the price and divergence readings' }
+})
+
+/**
+ * 未羊五问的 metric 白名单（2026-12-06 规格，只写快照里真有的名字）。
+ *
+ * 两处刻意的取舍：
+ * - **稳定币没有百分比事实**（`projectCapital` 只投美元），所以白名单里没有任何 percent，
+ *   第一问的问题文本也不许模型自己换算；
+ * - **ETF 的 5/20 日累计只在窗口完整时才成为事实**，缺了就是缺口，不是 0。
+ */
+const CAPITAL_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  flow: ['current-usd', 'change-1d-usd', 'etf-net-flow-usd'],
+  persistence: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'],
+  divergence: ['price-return-24h', 'price-return-3d', 'relative-return-2h', 'divergence-flows-price', 'divergence-liquidity-leverage'],
+  watch: [],
+  plan: [],
+  chip: []
+})
+
+/**
+ * 资金面（未羊）：五问 + 芯片，钱在进还是出与「持续还是一次性」是骨架。
+ *
+ * 时间轴那一行取第一问的首句（`summaryFrom`）：资金面要说的第一件事是钱往哪走，
+ * 不是「该怎么做」——动作句上时间轴，读者扫过去看到的是一句建议。
+ */
+export const capitalProfile: SessionProfile = Object.freeze({
+  id: 'capital',
+  questions: specsOf(capitalQuestions, CAPITAL_METRICS, ['flow', 'persistence'], [], CAPITAL_QUESTION_FAMILIES),
+  narrative: {
+    labels: 'capital' as const,
+    sections: [
+      { key: 'previous' as const, from: ['flow'] as const },
+      { key: 'judgement' as const, from: ['persistence'] as const },
+      { key: 'expectation' as const, from: ['divergence', 'watch'] as const },
+      { key: 'plan' as const, from: ['plan'] as const }
+    ] as const
+  },
+  planQuestionId: 'plan',
+  chipQuestionId: 'chip',
+  summaryFrom: 'flow'
 })
 
 export const SESSION_PROFILES: Readonly<Record<SessionProfileId, SessionProfile>> = Object.freeze({
   'session-open': sessionOpenProfile,
   'calendar-event': calendarEventProfile,
-  'market-state': marketStateProfile
+  'market-state': marketStateProfile,
+  capital: capitalProfile
 })
 
 /** 一键取配置：认不出就落盘口那套（调用方负责在此之前按角色判断）。 */
@@ -209,5 +329,7 @@ export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfil
   if (zodiacKey === 'scheduledOpen') return 'session-open'
   if (zodiacKey === 'macro-calendar') return 'calendar-event'
   if (zodiacKey === 'market-state') return 'market-state'
+  // 未羊：资金面（稳定币＋ETF 净流两个模块 id 同一只羊，读的是同一份资金面快照）。
+  if (zodiacKey === 'capital') return 'capital'
   return undefined
 }

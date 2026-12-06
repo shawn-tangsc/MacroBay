@@ -66,7 +66,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   const triggerBrief = triggerEntries === undefined
     ? undefined
     : triggerBriefLines({ entries: triggerEntries, language: input.language })
-  const triggerBriefGap = !calendarEvent || input.triggerBriefRequired !== true || triggerEntries !== undefined
+  // 要不要注入账本触发读数由**配置**说（子鼠、戌狗的「性质」一问只许读账本）。
+  // 触发证据只在**运行要求它**时注入（ust-rates 那两条规则）；其余档不塞，免得模型把触发值说成最新价。
+  const wantsTriggerBrief = calendarEvent && (input.triggerBriefRequired === true || triggerBrief !== undefined)
+  const triggerBriefGap = !wantsTriggerBrief || triggerEntries !== undefined
     ? undefined
     : input.language === 'zh-CN'
       ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
@@ -83,12 +86,13 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   }))
   const dialogue = await runSessionOpenDialogue({
     // 问题与骨架都从配置来：新增一档只加配置。
-    questions: { id: profile.id === 'calendar-event' ? 'calendar-event' : 'session-open', questions: profile.questions },
+    // 问题集的名字就是档位自己的名字：日志与用例按它认出「这一跑走的是哪一档」。
+    questions: { id: profile.id, questions: profile.questions },
     fatalIds: profile.questions.filter(question => question.fatal).map(question => question.id),
     // 触发证据只给发布解读那档，且只进问阈值的两问（运行里由 `triggerBrief` 控制）；
     // 账本里没有就写具名缺口——阈值不许由模型猜，也不许从读数里反推。
-    ...(calendarEvent && triggerBrief !== undefined ? { triggerBrief } : {}),
-    ...(calendarEvent && triggerBriefGap !== undefined ? { triggerBriefGap } : {}),
+    ...(wantsTriggerBrief && triggerBrief !== undefined ? { triggerBrief } : {}),
+    ...(wantsTriggerBrief && triggerBriefGap !== undefined ? { triggerBriefGap } : {}),
     invoke: async ({ messages: asked, callIndex }) => {
       // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
       const io = input.io?.begin({

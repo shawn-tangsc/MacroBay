@@ -14,7 +14,13 @@ import type { SessionProfile } from './analysisSessionProfiles'
  *   四段映射成「这场发布 / 关键变量 / 传导与定价 / 情景与动作」——
  *   传导与定价并进第三段，情景进第四段前半，建议/避免在 `sessionPlan`。
  */
-export type DialogueKind = 'session-open' | 'calendar-event'
+export type DialogueKind = 'session-open' | 'calendar-event' | 'capital'
+
+/** 首句：时间轴那一行只放第一句，不把整段搬上去。 */
+function firstSentenceOf(text: string): string | undefined {
+  const sentences = text.split(/(?<=[。！？!?])|\n/u).map(part => part.trim()).filter(part => part !== '')
+  return sentences[0]
+}
 
 export type DialogueRecord = Readonly<{
   direction: 'bullish' | 'bearish' | 'range' | 'undecided'
@@ -72,15 +78,28 @@ export function dialogueRecordOf(input: Readonly<{
     section.from.map(id => gapOr(dialogue.answers[id])).join('\n\n')
   ])) as Record<'previous' | 'judgement' | 'expectation' | 'plan', string>
   const calendarEvent = profile.narrative.labels === 'calendar-event'
-  const eventNarrative = calendarEvent ? { ...composed, kind: 'calendar-event' as const } : undefined
+  /**
+   * 四段属于哪一档（写进记录，渲染按它选标题）：今天只有发布解读与资金面各有自己一套；
+   * 市场状态沿用既有行为（不写 kind），免得顺手改掉别的档的版面。
+   */
+  const narratedKind = calendarEvent
+    ? 'calendar-event' as const
+    : profile.narrative.labels === 'capital' ? 'capital' as const : undefined
+  const eventNarrative = narratedKind === undefined ? undefined : { ...composed, kind: narratedKind }
+  /**
+   * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
+   * 盘口取动作那句、发布解读取第一段。首句取不到（那一问是缺口句）就落回第一段。
+   */
+  const summarySource = profile.summaryFrom === undefined ? undefined : dialogue.answers[profile.summaryFrom]
+  const summary = summarySource === undefined
+    ? (calendarEvent ? composed.previous : dialogue.narrative.plan)
+    : firstSentenceOf(summarySource) ?? composed.previous
   return {
     direction,
     value: {
       conclusion: {
         direction,
-        // 盘口：这一盘怎么打；发布解读：这场发布的事实首句（就是推送正文第一行）。
-        // 盘口：summary 是动作那句；发布解读与市场状态：summary 取第一段（这场发布 / 这一拍谁在动）。
-        summary: calendarEvent ? composed.previous : dialogue.narrative.plan,
+        summary,
         change: composed.previous,
         causalChain: composed.judgement,
         conditions: [], macro: null, evidenceStrength: null, dataGaps: []
@@ -88,9 +107,9 @@ export function dialogueRecordOf(input: Readonly<{
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       sessionPlan: dialogue.sessionPlan,
-      sessionNarrative: calendarEvent
-        ? { ...dialogue.narrative, ...eventNarrative }
-        : { ...dialogue.narrative, ...composed }
+      sessionNarrative: eventNarrative === undefined
+        ? { ...dialogue.narrative, ...composed }
+        : { ...dialogue.narrative, ...eventNarrative }
     }
   }
 }

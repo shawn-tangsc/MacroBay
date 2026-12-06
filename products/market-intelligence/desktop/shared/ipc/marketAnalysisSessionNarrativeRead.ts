@@ -19,7 +19,10 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
   if (!isText(record.previous) || !isText(record.judgement) || !isText(record.expectation) || !isText(record.plan)) return undefined
   const direction = record.direction === '偏多' || record.direction === '偏空' || record.direction === '震荡' ? record.direction : undefined
   const confidence = record.confidence === '高' || record.confidence === '中' || record.confidence === '低' ? record.confidence : undefined
-  const kind = record.kind === 'calendar-event' ? 'calendar-event' as const : undefined
+  const kind = record.kind === 'calendar-event' ? 'calendar-event' as const
+    : record.kind === 'market-state' ? 'market-state' as const
+      : record.kind === 'capital' ? 'capital' as const
+        : undefined
   return {
     previous: record.previous,
     judgement: record.judgement,
