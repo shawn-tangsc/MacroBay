@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+
+import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
+
+/**
+ * 触发证据注入（Chief 2026-12-06 拍板）：阈值走账本、不做快照事实。
+ * 这一组钉的是「只搬运、不重算、不补默认值」：账本写什么就引用什么，认不出的键一个都不写。
+ */
+const evidence = (values: Record<string, number>, overrides: Partial<{ ruleId: string; severity: 'high' | 'medium' | 'low' }> = {}) => ({
+  signalCount: 1,
+  signals: [{
+    severity: overrides.severity ?? 'medium' as const,
+    observedAt: '2026-12-05T21:00:00.000Z',
+    window: { unit: 'trading-days' as const, amount: 1, upperBoundMs: null },
+    values,
+    moduleId: 'ust-rates' as const,
+    ruleId: overrides.ruleId ?? 'curve-shift',
+    asset: null
+  }]
+})
+
+describe('触发证据 → 问题里的那一段', () => {
+  it('carries the trigger value, its threshold and the observation day as the ledger wrote them', () => {
+    const entries = triggerBriefOf({
+      language: 'zh-CN',
+      evidence: evidence({ change10yBp: 8.2, threshold10yBp: 8, adjacentTradingDays: 1 })
+    })
+    expect(entries).toBeDefined()
+    const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
+    expect(lines[0]).toContain('规则 curve-shift')
+    expect(lines[0]).toContain('2026-12-05T21:00:00.000Z')
+    expect(lines).toContain('  10 年期单日变动 8.2bp，触发阈值 8bp')
+    // 没写进账本的读数不许出现在提示里（不许拿别处的数补）。
+    expect(lines.join('\n')).not.toContain('2 年期单日变动')
+  })
+
+  it('writes the flag as a sentence only when it actually happened', () => {
+    const crossed = triggerBriefOf({ language: 'zh-CN', evidence: evidence({ changeSpreadBp: 3, thresholdSpreadBp: 5, crossedZero: 1 }) })
+    expect(triggerBriefLines({ entries: crossed!, language: 'zh-CN' })).toContain('  利差跨过 0')
+    const quiet = triggerBriefOf({ language: 'zh-CN', evidence: evidence({ changeSpreadBp: 5.4, thresholdSpreadBp: 5 }) })
+    expect(triggerBriefLines({ entries: quiet!, language: 'zh-CN' }).join('\n')).not.toContain('跨过 0')
+  })
+
+  it('answers "nothing to cite" instead of inventing a reading for keys it does not know', () => {
+    expect(triggerBriefOf({ language: 'zh-CN', evidence: evidence({ somethingElse: 3 }) })).toBeUndefined()
+    // 被拒的那一次不是这次运行：`skipped` 那一形没有 signals。
+    expect(triggerBriefOf({ language: 'zh-CN', evidence: { severity: 'medium', observedAt: 'x', window: { unit: 'trading-days', amount: 1, upperBoundMs: null }, values: { change10yBp: 9 } } })).toBeUndefined()
+    expect(triggerBriefOf({ language: 'zh-CN', evidence: null })).toBeUndefined()
+  })
+
+  it('renders the path rule without borrowing the curve wording', () => {
+    const entries = triggerBriefOf({
+      language: 'zh-CN',
+      evidence: evidence({ change24hPp: 12.5, thresholdPp: 10, expectationChange24hBp: 9, thresholdExpectationBp: 8 }, { ruleId: 'policy-path-repricing', severity: 'high' })
+    })
+    const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
+    expect(lines[0]).toContain('规则 policy-path-repricing')
+    expect(lines.join('\n')).toContain('领先桶概率 24 小时变动 12.5pp，触发阈值 10pp')
+    expect(lines.join('\n')).toContain('五桶合成隐含变动 24 小时的变动 9bp，触发阈值 8bp')
+  })
+})

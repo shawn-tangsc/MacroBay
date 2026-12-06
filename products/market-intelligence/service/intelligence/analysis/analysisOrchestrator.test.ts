@@ -931,6 +931,109 @@ describe('analysisOrchestrator', () => {
       expect(stored.conclusion.direction).toBe('bearish')
     })
 
+    /**
+     * 触发证据注入（Chief 2026-12-06）：阈值走账本、不做快照事实。
+     * 这一条钉「能引用到」：Q2/Q4 的问题里必须出现账本写的触发值与阈值。
+     */
+    it('injects the run own ledger evidence into the two questions that quote a threshold', async () => {
+      const answers = [
+        '美国 12 月非农新增 21 万，高于预期 18 万。',
+        '10 年期 4.31%（get_macro_rates_snapshot），单日 8.2bp。',
+        '非农超预期 → 加息预期升温 → 美元走强；时滞 1–3 天，衰减。',
+        '降息概率 38%；发布后 15 分钟 BTC -0.6%，反应未走完。',
+        '乐观：概率档低；中性：概率档中；悲观：概率档低。',
+        '这场的含义是路径后移。\n建议：等确认再分批\n避免：追第一根',
+        '方向：偏空｜置信度：中'
+      ]
+      let asked = 0
+      const prompts: string[] = []
+      const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+        prompts.push(request.messages.map(message => message.content).join('\n'))
+        return { ok: true as const, text: answers[asked++] ?? '' }
+      })
+      const evidenceJson = JSON.stringify({
+        signalCount: 1,
+        signals: [{
+          severity: 'medium',
+          observedAt: asOf,
+          window: { unit: 'trading-days', amount: 1, upperBoundMs: null },
+          values: { change10yBp: 8.2, threshold10yBp: 8, adjacentTradingDays: 1 },
+          moduleId: 'ust-rates', ruleId: 'curve-shift', asset: null
+        }]
+      })
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('signal.ust-rates.curve-shift'), moduleId: 'ust-rates' }),
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              { factId: 'f-actual', domain: 'macro', subject: 'US.NFP', metric: 'actual', value: 21, unit: 'count', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-10y', domain: 'macro', subject: 'US', metric: 'us-10y-yield', value: 4.31, unit: 'percent', sourceId: 'fred', sourceLabel: 'FRED', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-price', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: -0.6, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-prob', domain: 'macro', subject: 'US', metric: 'policy-implied-probability', value: 38, unit: 'percent', sourceId: 'policy', sourceLabel: '政策路径', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' }
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'official', sourceLabel: '官方', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          listTriggerLedger: () => [{
+            analysisRunId: 'mi-ar-1', decision: 'queued', evidenceJson
+          }],
+          commitSuccessfulAnalysis: vi.fn()
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      // 第二问（关键变量）与第四问（定价）带触发证据，其余问不带。
+      expect(prompts[1]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
+      expect(prompts[3]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
+      expect(prompts[0]).not.toContain('触发证据')
+      expect(prompts[2]).not.toContain('触发证据')
+    })
+
+    /**
+     * 账本里没有这次运行的证据：这两问写成具名缺口、**不调模型**——阈值不许猜，触发值不许倒推。
+     */
+    it('writes a named gap instead of asking when the run has no ledger evidence', async () => {
+      const answers = [
+        '美国 12 月非农新增 21 万，高于预期 18 万。',
+        '非农超预期 → 加息预期升温 → 美元走强；时滞 1–3 天，衰减。',
+        '乐观：概率档低；中性：概率档中；悲观：概率档低。',
+        '这场的含义是路径后移。\n建议：等确认再分批\n避免：追第一根',
+        '方向：偏空｜置信度：中'
+      ]
+      let asked = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
+      const commit = vi.fn()
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('signal.ust-rates.policy-path-repricing'), moduleId: 'ust-rates' }),
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              { factId: 'f-actual', domain: 'macro', subject: 'US.NFP', metric: 'actual', value: 21, unit: 'count', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-10y', domain: 'macro', subject: 'US', metric: 'us-10y-yield', value: 4.31, unit: 'percent', sourceId: 'fred', sourceLabel: 'FRED', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-price', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: -0.6, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' }
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'official', sourceLabel: '官方', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          listTriggerLedger: () => [],
+          commitSuccessfulAnalysis: commit
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      // 七问里只有五问真正问出去：关键变量与定价两问写了缺口。
+      expect(invokeText).toHaveBeenCalledTimes(5)
+      const stored = commit.mock.calls[0]![0].summary
+      expect(stored.sessionNarrative.judgement).toContain('这次没拿到触发证据')
+      expect(stored.sessionNarrative.expectation).toContain('这次没拿到触发证据')
+    })
+
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
       const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       const runOpen = async (second: unknown) => {

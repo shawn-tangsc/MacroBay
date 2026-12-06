@@ -33,6 +33,15 @@ export type AnalysisOrchestratorRepository = Readonly<{
    */
   triggerOf?: (runId: string) => Readonly<{ changeHash: string; reasonCode: string }> | undefined
   /**
+   * 这个组自己的账本行（含证据 JSON）：触发证据注入按 `analysisRunId` 找**这次运行自己**那一行，
+   * 阈值与触发值只从那里读，不重算、不补默认值。窄测试替身可以不给。
+   */
+  listTriggerLedger?: (eventGroupId: string) => readonly Readonly<{
+    analysisRunId?: string | null
+    decision: string
+    evidenceJson?: string | null
+  }>[]
+  /**
    * 这个故事的**最新判定**：身份锚点用它的 itemId（与闸门同一读法）。
    * 缺省时不带，退路是从故事键反解创建者（旧行为）。
    */

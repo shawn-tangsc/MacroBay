@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { triggerOriginOf, type TriggerOriginCategory } from './analysisTriggerOrigin'
+import { triggerOriginOf, ustRatesRuleCategories, type TriggerOriginCategory } from './analysisTriggerOrigin'
 import { moduleSignalPolicy } from './moduleSignal'
+import type { UstRatesRuleId } from '../service/intelligence/analysis/ustRatesTriggerPolicy'
 
 /**
  * 「这次分析是因为什么触发的」只有一处判定（架构师 2026-12-01：判据搬进契约层）。
@@ -40,6 +41,16 @@ describe('triggerOriginOf', () => {
     // 老行没有 moduleId：不按键反推，仍写「来源未知」。
     expect(signal('signal.ust-rates.curve-shift'))
       .toEqual({ kind: 'signal', category: 'unknown' })
+  })
+
+  /**
+   * 两向对齐守卫（架构师 2026-12-06）：生产者发出的规则 id 与这张表必须一一对应——
+   * 少一条，那条规则会被错标成「美债利率」；多一条，是永远没人命中的死键。
+   * `satisfies Record<UstRatesRuleId, true>` 让生产侧加规则忘登记在**编译期**就红。
+   */
+  it('keeps the rule table aligned with the producer rule ids in both directions', () => {
+    const producerRuleIds = { 'curve-shift': true, 'policy-path-repricing': true } satisfies Record<UstRatesRuleId, true>
+    expect(Object.keys(ustRatesRuleCategories).sort()).toEqual(Object.keys(producerRuleIds).sort())
   })
 
   it('reads the three session opens from the key and names which open it served', () => {

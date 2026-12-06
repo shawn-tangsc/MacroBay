@@ -1,0 +1,108 @@
+import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
+
+/**
+ * 「这次运行为什么被叫醒」变成模型能引用的一行行字（Chief 2026-12-06 拍板：阈值走账本，不做快照事实）。
+ *
+ * 阈值是**规则参数**，不是市场读数；把它做成快照事实，读者会以为阈值是从市场里读出来的。
+ * 所以这一层只读**这次运行自己的**账本证据：producer 在判定那一刻把触发值与阈值成对写进了
+ * `values`（`change10yBp` 与 `threshold10yBp` 这类键），这里**只搬运、不重算、不补默认值**。
+ *
+ * 三条边界：
+ * 1. 认不出的读数键一个都不写——多写一句就是替模型补了一个它没有的数；
+ * 2. 一条读数都认不出就返回 `undefined`，调用方据此写具名缺口，不让模型猜；
+ * 3. 阈值不在这里另存一份：`READINGS` 只登记「谁配谁」，数字仍来自账本。
+ */
+const READINGS = Object.freeze([
+  { value: 'change2yBp', threshold: 'threshold2yBp', zh: '2 年期单日变动', en: '2-year daily change', unit: 'bp' },
+  { value: 'change10yBp', threshold: 'threshold10yBp', zh: '10 年期单日变动', en: '10-year daily change', unit: 'bp' },
+  { value: 'changeSpreadBp', threshold: 'thresholdSpreadBp', zh: '10Y−2Y 利差单日变动', en: '10Y-2Y spread daily change', unit: 'bp' },
+  { value: 'changeReal10yBp', threshold: 'thresholdReal10yBp', zh: '10 年期实际利率单日变动', en: '10-year real rate daily change', unit: 'bp' },
+  { value: 'change24hPp', threshold: 'thresholdPp', zh: '领先桶概率 24 小时变动', en: 'leading-bucket probability 24-hour change', unit: 'pp' },
+  {
+    value: 'expectationChange24hBp',
+    threshold: 'thresholdExpectationBp',
+    zh: '五桶合成隐含变动 24 小时的变动',
+    en: 'implied policy change over 24 hours',
+    unit: 'bp'
+  }
+] as const)
+
+/** 不配阈值的标志位：只在真的发生时才写一句，没发生就什么都不说（0 与「没写」不是一件事）。 */
+const FLAGS = Object.freeze([
+  { key: 'crossedZero', zh: '利差跨过 0', en: 'the spread crossed zero' },
+  { key: 'leadingFlipped', zh: '领先桶翻转', en: 'the leading bucket flipped' }
+] as const)
+
+export type TriggerBriefEntry = Readonly<{
+  ruleId: string
+  severity: string
+  observedAt: string
+  window: string
+  readings: readonly Readonly<{ label: string; value: string; unit: string; threshold?: string }>[]
+  flags: readonly string[]
+}>
+
+/**
+ * 账本证据 → 一份可渲染的触发摘要。`signals` 里两条规则（曲线与路径）各占一段；
+ * 一条读数都不认识时返回 `undefined`（调用方写缺口）。
+ */
+export function triggerBriefOf(input: Readonly<{
+  evidence: SignalEvidence | null | undefined
+  language: 'zh-CN' | 'en-US'
+}>): readonly TriggerBriefEntry[] | undefined {
+  const evidence = input.evidence
+  // 只有 `queued` 那一形带 signals；`skipped` 是被拒的那一次，不是这次运行。
+  if (evidence === null || evidence === undefined || !('signals' in evidence)) return undefined
+  const entries: TriggerBriefEntry[] = []
+  for (const signal of evidence.signals) {
+    const readings: TriggerBriefEntry['readings'][number][] = []
+    for (const spec of READINGS) {
+      const value = signal.values[spec.value]
+      if (value === undefined) continue
+      const threshold = signal.values[spec.threshold]
+      readings.push({
+        label: input.language === 'zh-CN' ? spec.zh : spec.en,
+        value: String(value),
+        unit: spec.unit,
+        ...(threshold === undefined ? {} : { threshold: String(threshold) })
+      })
+    }
+    const flags = FLAGS
+      .filter(flag => signal.values[flag.key] !== undefined && signal.values[flag.key] !== 0)
+      .map(flag => input.language === 'zh-CN' ? flag.zh : flag.en)
+    if (readings.length === 0) continue
+    entries.push({
+      ruleId: signal.ruleId,
+      severity: signal.severity,
+      observedAt: signal.observedAt,
+      window: `${signal.window.unit} ${signal.window.amount}`,
+      readings,
+      flags
+    })
+  }
+  return entries.length === 0 ? undefined : entries
+}
+
+/** 渲染成问题里的那一段：触发值、阈值、观测日各就各位，模型只许引用、不许重算。 */
+export function triggerBriefLines(input: Readonly<{
+  entries: readonly TriggerBriefEntry[]
+  language: 'zh-CN' | 'en-US'
+}>): readonly string[] {
+  const zh = input.language === 'zh-CN'
+  const lines: string[] = []
+  for (const entry of input.entries) {
+    lines.push(zh
+      ? `规则 ${entry.ruleId}（严重度 ${entry.severity}）· 观测 ${entry.observedAt} · 窗口 ${entry.window}`
+      : `rule ${entry.ruleId} (severity ${entry.severity}) · observed ${entry.observedAt} · window ${entry.window}`)
+    for (const reading of entry.readings) {
+      const threshold = reading.threshold === undefined
+        ? (zh ? '（这次没有阈值读数）' : ' (no threshold recorded)')
+        : (zh ? `，触发阈值 ${reading.threshold}${reading.unit}` : `, threshold ${reading.threshold}${reading.unit}`)
+      lines.push(zh
+        ? `  ${reading.label} ${reading.value}${reading.unit}${threshold}`
+        : `  ${reading.label} ${reading.value}${reading.unit}${threshold}`)
+    }
+    for (const flag of entry.flags) lines.push(zh ? `  ${flag}` : `  ${flag}`)
+  }
+  return lines
+}

@@ -109,7 +109,7 @@ const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.fr
  * （不新写 split/正则）；表用 `satisfies` 精确匹配两个 ruleId；先模块后规则，**未登记回落模块分类**，
  * 绝不落 `unknown`——以后新加规则忘登记时，读者看到的是粗略但正确的标签，而不是「来源未知」。
  */
-const UST_RATES_RULE_CATEGORY = Object.freeze({
+export const ustRatesRuleCategories = Object.freeze({
   'curve-shift': 'treasuryYield',
   'policy-path-repricing': 'ratePath'
 } as const satisfies Record<'curve-shift' | 'policy-path-repricing', TriggerOriginCategory>)
@@ -162,7 +162,7 @@ export function triggerOriginOf(input: Readonly<{
     // 先模块后规则：只有登记过的模块才查规则表，别的模块哪怕规则同名也不改标签。
     const ruleId = signalRuleIdOfTriggerKey(triggerKey)
     const ruleCategory = moduleId === 'ust-rates' && ruleId !== undefined
-      ? (UST_RATES_RULE_CATEGORY as Readonly<Record<string, TriggerOriginCategory>>)[ruleId]
+      ? (ustRatesRuleCategories as Readonly<Record<string, TriggerOriginCategory>>)[ruleId]
       : undefined
     return { kind: 'signal', category: ruleCategory ?? MODULE_CATEGORY[moduleId] ?? 'unknown' }
   }

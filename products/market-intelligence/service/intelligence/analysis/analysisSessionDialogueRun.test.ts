@@ -58,8 +58,10 @@ describe('盘口五问编排', () => {
     }).deps)
     expect(q4Missing.kind).toBe('ok')
     if (q4Missing.kind !== 'ok') return
-    // Q4 没答：建议/避免写缺口句，不算整条失败。
-    expect(q4Missing.sessionPlan.suggested).toBe('依据不足，先不动')
+    // Q4 没答：建议/避免写**带原因**的兜底句（不再写「依据不足」），不算整条失败。
+    expect(q4Missing.sessionPlan.suggested).toContain('没拿到可用回答')
+    expect(q4Missing.sessionPlan.suggested).toContain('原因：没等到回答')
+    expect(q4Missing.sessionPlan.suggested).not.toContain('依据不足')
   })
 
   /**
@@ -128,7 +130,9 @@ describe('盘口五问编排', () => {
     }).deps)
     expect(result.kind).toBe('ok')
     if (result.kind !== 'ok') return
-    expect(result.sessionPlan).toEqual({ suggested: '依据不足，先不动', avoid: '依据不足，先不动' })
+    expect(result.sessionPlan.suggested).toContain('写了具体数字')
+    expect(result.sessionPlan.avoid).toContain('写了具体数字')
+    expect(result.sessionPlan.suggested).not.toContain('依据不足')
     // 其余四段照发：过去、预期、原因都在。
     expect(result.narrative.previous).toContain('0.31%')
     expect(result.narrative.expectation).toContain('偏震荡')
@@ -267,5 +271,48 @@ describe('空切片写成具名缺口', () => {
     expect(asked).not.toContain('transmission')
     expect(asked).toContain('variables')
     expect(onGap).toHaveBeenCalledWith(expect.objectContaining({ questionId: 'event', reason: 'slice-empty' }))
+  })
+})
+
+/**
+ * 2026-12-06 20:02 真机：第四问模型写了完整的两行动作，成品却是「依据不足，先不动」。
+ *
+ * 两个原因钉在这里：
+ * 1. 模型把整段写成**一个 JSON 字符串**（首尾引号 + 转义换行），不还原就会让「建议」吞掉「避免」；
+ * 2. `plan` 这一问本来不带读数，却拿到一个**空数值白名单**，于是它前文里合法的 +1.90% 被判成
+ *    「查不到出处」，整段被当缺口丢掉。
+ */
+const REAL_Q4 = JSON.stringify('过去 8 小时 BTC 涨 +1.90%、ETH 涨 +0.95%，BTC 更强；接下来 8 小时主要看 16:05 UTC 那批数据公布前后仓位是否继续增加，以及持仓能否继续增加。\n\n建议：分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。\n\n避免：不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
+
+describe('第四问的真实原文（2026-12-06 20:02 那盘）', () => {
+  it('parses both action lines out of the JSON-string answer', async () => {
+    const result = await runSessionOpenDialogue({
+      language: 'zh-CN',
+      slices: [
+        // 盘口五问的切片形状：plan 那一问本来就没有读数（空数组）。
+        { id: 'previous', facts: [], lines: ['[e1] BTC 8 小时价格收益 1.9%，截至 20:00'] },
+        { id: 'judgement', facts: [], lines: [] },
+        { id: 'expectation', facts: [], lines: [] },
+        { id: 'plan', facts: [], lines: [] },
+        { id: 'chip', facts: [], lines: [] }
+      ],
+      // 这次快照里的 8 小时读数（真值 1.8978…/0.9505…，模型写 1.90%/0.95% 属合规写法）。
+      snapshotNumbers: [1.8978834663647026, 0.9505703422053147],
+      now: () => 0,
+      invoke: vi.fn(async ({ questionId }: { questionId: string }) => {
+        if (questionId === 'previous') return { ok: true as const, text: '过去 8 小时 BTC 涨 1.90%、ETH 涨 0.95%。' }
+        if (questionId === 'judgement') return { ok: true as const, text: '杠杆在加仓。' }
+        if (questionId === 'expectation') return { ok: true as const, text: '偏震荡。' }
+        if (questionId === 'plan') return { ok: true as const, text: REAL_Q4 }
+        return { ok: true as const, text: '方向：震荡｜置信度：中' }
+      })
+    })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    // 两行各自完整、互不吞并，也没有残留的引号或转义。
+    expect(result.sessionPlan.suggested).toBe('分批轻仓试多，等回踩确认后再进入，等到确认后再加，不一次进满。')
+    expect(result.sessionPlan.avoid).toBe('不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
+    expect(result.sessionPlan.suggested).not.toContain('避免')
+    expect(result.sessionPlan.suggested).not.toContain('"')
   })
 })

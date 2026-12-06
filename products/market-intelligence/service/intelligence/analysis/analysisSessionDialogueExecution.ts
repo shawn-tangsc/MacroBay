@@ -1,12 +1,14 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
+import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { calendarEventSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
 /**
@@ -40,6 +42,10 @@ export type SessionDialogueExecutionInput = Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 走哪一套问题与切片：盘口（默认）或辰龙的发布解读。 */
   kind?: 'session-open' | 'calendar-event'
+  /** 这次运行自己的账本证据（阈值与触发值只有这一个出处）；只有 ust-rates 那档需要。 */
+  triggerEvidence?: SignalEvidence | null
+  /** 这一档是否必须有触发证据：有就必须有，没有就写具名缺口，不让模型猜。 */
+  triggerBriefRequired?: boolean
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   io?: Readonly<{
@@ -55,6 +61,15 @@ export type SessionDialogueExecutionInput = Readonly<{
 export async function runSessionOpenDialogueForRun(input: SessionDialogueExecutionInput): Promise<SessionDialogueOutcome> {
   const { facts } = input
   const calendarEvent = input.kind === 'calendar-event'
+  const triggerEntries = triggerBriefOf({ evidence: input.triggerEvidence ?? null, language: input.language })
+  const triggerBrief = triggerEntries === undefined
+    ? undefined
+    : triggerBriefLines({ entries: triggerEntries, language: input.language })
+  const triggerBriefGap = !calendarEvent || input.triggerBriefRequired !== true || triggerEntries !== undefined
+    ? undefined
+    : input.language === 'zh-CN'
+      ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
+      : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
   const slices = (calendarEvent
     ? calendarEventSlicesOf({ facts, asOf: input.asOf })
     : sessionOpenSlicesOf({ facts, asOf: input.asOf })).map(slice => ({
@@ -69,6 +84,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   }))
   const dialogue = await runSessionOpenDialogue({
     ...(calendarEvent ? { questions: calendarEventQuestionSet } : {}),
+    // 触发证据只给发布解读那档，且只进问阈值的两问（运行里由 `triggerBrief` 控制）；
+    // 账本里没有就写具名缺口——阈值不许由模型猜，也不许从读数里反推。
+    ...(calendarEvent && triggerBrief !== undefined ? { triggerBrief } : {}),
+    ...(calendarEvent && triggerBriefGap !== undefined ? { triggerBriefGap } : {}),
     invoke: async ({ messages: asked, callIndex }) => {
       // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
       const io = input.io?.begin({
@@ -85,7 +104,13 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
     slices,
     // 每一问只许引用它自己那份读数：「过去 8 小时」拿 24 小时的数说成 8 小时，在这里红。
-    sectionNumbers: Object.fromEntries(slices.map(slice => [slice.id, slice.facts.flatMap(fact => numbersIn(fact.value))])),
+    // 只给**真的带了读数**的那几问放白名单：plan / chip / scenarios 本来就不带数据，
+    // 给它们一个空数组等于说「这一问一个数也不许写」——2026-12-06 20:02 那次就是这样把
+    // 第四问里合法的 +1.90% 判成「查不到出处」，模型写好的建议/避免被整段丢掉。
+    // 没进表的问落回本次快照的全量数值（与盘口五问里 plan/chip 的口径一致）。
+    sectionNumbers: Object.fromEntries(
+      slices.filter(slice => slice.facts.length > 0).map(slice => [slice.id, slice.facts.flatMap(fact => numbersIn(fact.value))])
+    ),
     language: input.language,
     snapshotNumbers: facts.flatMap(fact => numbersIn(fact.value)),
     now: () => Date.parse(input.now()),

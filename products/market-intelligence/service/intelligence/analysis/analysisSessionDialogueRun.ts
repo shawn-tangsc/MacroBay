@@ -2,7 +2,7 @@ import type { StructuredModelTaskResult } from '@platform/ai/invocation/structur
 
 import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
 
-import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, failurePolicyOf, normalizeProseAnswer, parsePlanLines, parseSessionOpenChip, sessionGapReasonText, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
 
 /**
  * 盘口档的**五问**编排（用户 2026-12-06 17:2x）：Q1→Q5 逐问，每问只带前文与这一问需要的读数；
@@ -55,12 +55,21 @@ export type SessionDialogueDeps = Readonly<{
   /** 某一段写了缺口：原因具名留痕（整条照发，但「哪一段为什么缺」必须查得到）。 */
   onGap?: (input: Readonly<{ questionId: SessionOpenQuestionId; reason: string; detail?: string }>) => void
   onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; attempts?: number; gapReason?: string; toolCalls?: number }>) => void
+  /**
+   * 触发证据（Chief 2026-12-06：阈值走账本，不做快照事实）：只注进问阈值的两问
+   * （关键变量、定价）。一行一个数字，模型只许引用、不许重算。
+   */
+  triggerBrief?: readonly string[]
+  /** 该有触发证据却没有：这两问写成具名缺口，不调模型、不猜。 */
+  triggerBriefGap?: string
 }>
 
 const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
 
 export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise<SessionDialogueResult> {
   const answers: { id: SessionOpenQuestionId; text: string }[] = []
+  /** 哪一问写了缺口、为什么：兜底动作句要说得清原因，不许写「依据不足」。 */
+  const gaps = new Map<SessionOpenQuestionId, string>()
   // 纯文本调用：不再有「模型输出不是 JSON」这一档（那正是 2026-12-06 Q1 失败的原因）。
   const textOf = (output: { ok: true; text: string } | { ok: false; errorCode: string }): string => output.ok ? output.text : ''
   let callIndex = 0
@@ -83,11 +92,23 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       continue
     }
     /** 读数行两语种都要带上：只挂中文时英文那一档会空手作答（同一条读数，不该按语言两副样子）。 */
+    /** 触发证据只进问阈值的那两问：别的问带了它，模型会把触发值说成自己读到的最新价。 */
+    const asksThreshold = question.id === 'variables' || question.id === 'pricing'
+    if (asksThreshold && deps.triggerBriefGap !== undefined) {
+      const text = deps.triggerBriefGap
+      answers.push({ id: question.id, text })
+      deps.onAnswered?.({ questionId: question.id, text, ms: 0, promptBytes: 0, attempts: 0, gapReason: 'trigger-brief-missing' })
+      deps.onGap?.({ questionId: question.id, reason: 'trigger-brief-missing' })
+      continue
+    }
+    const withBrief = (text: string): string => !asksThreshold || deps.triggerBrief === undefined || deps.triggerBrief.length === 0
+      ? text
+      : `${text}\n\n## 触发证据（这次运行自己的账本记录；阈值与触发值只有这一个出处，不许重算、不许猜）\n${deps.triggerBrief.join('\n')}`
     const withReadings = (text: string): string => slice?.lines === undefined || slice.lines.length === 0
       ? text
       : `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}`
     const messages = buildSessionOpenQuestionMessage({
-      question: { ...question, zh: withReadings(question.zh), en: withReadings(question.en) },
+      question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
       language: deps.language,
       previousAnswers: answers
     })
@@ -106,7 +127,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       attempts += 1
       callIndex += 1
       result = await deps.invoke({ callIndex, questionId: question.id, messages }).catch(() => undefined)
-      text = result === undefined ? '' : textOf(result).trim()
+      // 模型偶发把整段写成 JSON 字符串（首尾引号 + 转义换行）：先还原，否则「建议/避免」会粘成一行。
+      text = result === undefined ? '' : normalizeProseAnswer(textOf(result))
       const timedOut = result !== undefined && result.ok === false && result.errorCode === 'timeout'
       if (timedOut && attempts === 1) {
         deps.onRetry?.({ questionId: question.id, attempt: attempts, errorCode: 'timeout' })
@@ -119,6 +141,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     // 骨架两问（过去 8 小时、原因）拿不到就整条失败；其余三问只缺自己那一段。
     const fatal = failurePolicyOf(question.id) === 'fail-run'
     const gapOf = (reason: string, details?: string): void => {
+      gaps.set(question.id, reason)
       answers.push({ id: question.id, text: gapText })
       deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes, attempts, gapReason: reason })
       deps.onGap?.({ questionId: question.id, reason, ...(details === undefined ? {} : { detail: details }) })
@@ -157,6 +180,13 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   const byId = new Map(answers.map(answer => [answer.id, answer.text]))
   const chip = parseSessionOpenChip(byId.get('chip') ?? '')
   const plan = parsePlanLines(byId.get('plan') ?? '')
+  /** 「这次没拿到动作」的兜底句：带原因；原因缺失也说清是未完成，不留空白。 */
+  const planFallback = (): string => {
+    const reason = gaps.get('plan')
+    return reason === undefined
+      ? '这一问这次没有可用的回答，所以不给具体动作。'
+      : `这一问这次没拿到可用回答（原因：${sessionGapReasonText(reason)}），所以不给具体动作。`
+  }
   return {
     kind: 'ok',
     narrative: {
@@ -168,8 +198,9 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       ...(chip.confidence === undefined ? {} : { confidence: chip.confidence })
     },
     sessionPlan: {
-      suggested: plan.suggested ?? '依据不足，先不动',
-      avoid: plan.avoid ?? '依据不足，先不动'
+      // 兜底句要**说清为什么**（2026-12-06 用户：「依据不足」看不懂），并且原因能查到。
+      suggested: plan.suggested ?? planFallback(),
+      avoid: plan.avoid ?? planFallback()
     },
     answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text]))
   }

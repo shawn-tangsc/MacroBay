@@ -199,3 +199,34 @@ export function untracedProseNumber(input: Readonly<{
   }
   return undefined
 }
+
+/**
+ * 模型偶尔把整段答案写成**一个 JSON 字符串**（首尾引号、换行是转义的换行符）：
+ * 2026-12-06 20:02 那次第四问就是这样，`建议：` 那一行把后面的 `避免：` 一起吞进了同一行。
+ * 纯文本通道不做 JSON 解析，但这一步「还原成普通文本」是排版，不是校验。
+ */
+export function normalizeProseAnswer(text: string): string {
+  const trimmed = text.trim()
+  if (!(trimmed.startsWith('"') && trimmed.endsWith('"')) || trimmed.length < 2) return trimmed
+  try {
+    const parsed: unknown = JSON.parse(trimmed)
+    if (typeof parsed === 'string') return parsed.trim()
+  } catch {
+    // 不是合法 JSON 也照样救：去掉首尾引号、把转义换行还原。
+  }
+  return trimmed.slice(1, -1).replace(/\\n/gu, '\n').replace(/\\"/gu, '"').trim()
+}
+
+/** 缺口原因的人话：兜底句要说得清「为什么没给」，不许只写「依据不足」。 */
+export function sessionGapReasonText(reason: string): string {
+  const copy: Readonly<Record<string, string>> = {
+    'plan-contains-number': '写了具体数字，而建议只给动作',
+    'number-not-traced': '里面的数字在本次读数里找不到出处',
+    'empty-answer': '模型没有给出回答',
+    timeout: '没等到回答，超时了',
+    'text-invoker-missing': '调用通路没接上',
+    'model-not-ready': '模型还没就绪',
+    threw: '调用中断了'
+  }
+  return copy[reason] ?? '这一问没有完成'
+}
