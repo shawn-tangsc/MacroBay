@@ -177,9 +177,30 @@ it('caps fear-greed at one run a day inside the event line', () => {
     .toEqual({ decision: 'queued', reasonCode: null })
 })
 
+/**
+ * 国债曲线与利率路径同挂 `ust-rates`：一天 2 次（曲线 1 + 路径 1，用户 2026-12-06 拍板不拆模块）。
+ *
+ * 第 3 次是模块码而不是线码：线还有四十几次余量，说「今天用完」是假话。
+ */
+const ustRates = (overrides: Partial<AnalysisBudgetInput> = {}) =>
+  decideBudget({ triggerKey: 'signal.ust-rates.curve-shift', ...roomy, ...overrides })
+
+it('caps ust-rates at two runs a day inside the event line', () => {
+  expect(analysisBudgetPolicy.moduleQuotas['ust-rates']).toEqual({ daily: 2 })
+  expect(ustRates({ eventRunsToday: 1, eventRunsTodayByModule: { 'ust-rates': 1 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+  // 同日两条规则各一次正好用满。
+  expect(ustRates({ eventRunsToday: 2, eventRunsTodayByModule: { 'ust-rates': 2 } }))
+    .toEqual({ decision: 'skipped', reasonCode: 'module-day-budget-exhausted' })
+  // 别的模块花的钱不算到它头上。
+  expect(ustRates({ eventRunsToday: 2, eventRunsTodayByModule: { 'market-state': 2 } }))
+    .toEqual({ decision: 'queued', reasonCode: null })
+})
+
 it('leaves a module without a declared quota exactly as it is today', () => {
-  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 国债跑满 20 次仍然是线在管。
-  for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'ust-rates']) {
+  // 反向守卫：只登记声明过的模块。ETF / 持仓 / 舆情 / 费率跑满 20 次仍然是线在管。
+  // （国债 2026-12-06 起登记了 daily 2，所以它不在这一组里——见上面那条用例。）
+  for (const moduleId of ['etf-flows', 'open-interest', 'news-sentiment', 'funding-rate']) {
     expect(decideBudget({
       triggerKey: `signal.${moduleId}.some-rule`, ...roomy,
       eventRunsToday: 20, eventRunsTodayByModule: { [moduleId]: 20 }

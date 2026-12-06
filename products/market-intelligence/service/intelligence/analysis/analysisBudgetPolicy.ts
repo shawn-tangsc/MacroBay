@@ -29,7 +29,14 @@ const moduleDailyQuotas: Readonly<Record<string, Readonly<{ daily: number }>>> =
    * 恐惧贪婪：一天 1 次——「每日 1 次」与「24 小时」是同一个账本桶的两面，不是两条规则
    * （用户 2026-11-28 定，见 `03-fear-greed.md` §3）。偏斜不是门，不占第二次。
    */
-  'fear-greed': Object.freeze({ daily: 1 })
+  'fear-greed': Object.freeze({ daily: 1 }),
+  /**
+   * 国债曲线与利率路径同挂 `ust-rates`（用户 2026-12-06 拍板不拆模块）：一天最多 2 次，曲线 1 +
+   * 路径 1。两者同日都命中不算重复——一条讲**已经发生的价格**，一条讲**未来会议的定价**，说的不是
+   * 一件事，所以是两次运行、各自一条规则键。同日同一模块的多条信号由扫描按模块切成一个批次，所以
+   * 「2」是后备上限，不是指望它天天用满。
+   */
+  'ust-rates': Object.freeze({ daily: 2 })
 })
 
 export const analysisBudgetPolicy = Object.freeze({
