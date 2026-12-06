@@ -26,6 +26,16 @@ export type SquareHotTopicsToolResult = Readonly<{
   rows: readonly SquareHotTopicRow[]
 }>
 
+/**
+ * 产品装配处的**晚绑定**读口：库由模块组装时打开，工具在它之前注册（与「卡片读口」同一个理由）。
+ * 没绑上就是 `undefined`：工具按「从没抓到过」报具名码，不返回空数组。
+ */
+let boundReader: ((now: string) => SquareHotTopicsLatest | undefined) | undefined
+
+export function setSquareHotTopicsReader(reader: ((now: string) => SquareHotTopicsLatest | undefined) | undefined): void {
+  boundReader = reader
+}
+
 export function createSquareHotTopicsToolHandler(deps: Readonly<{
   readLatest: (now: string) => SquareHotTopicsLatest | undefined
   now: () => string
@@ -46,6 +56,14 @@ export function createSquareHotTopicsToolHandler(deps: Readonly<{
 }
 
 /** 工具描述里必须写清的边界（架构师要求）：粒度与最大滞后。 */
+/** 装配处注册用的现成 handler：读晚绑定的那份库。 */
+export async function handleGetSquareHotTopics(): Promise<SquareHotTopicsToolResult> {
+  return createSquareHotTopicsToolHandler({
+    readLatest: (now) => boundReader?.(now),
+    now: () => new Date().toISOString()
+  })()
+}
+
 export const squareHotTopicsToolDescription =
   '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
   + `限制：采集粒度是 ${squareHotTopicsPolicy.cadenceMs / 60_000} 分钟一次，最多滞后一个周期；`

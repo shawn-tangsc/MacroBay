@@ -137,6 +137,32 @@ export const macroSnapshotEmptyInputSchema = {
   properties: {}
 } as const
 
+export const squareHotTopicsOutputSchema = {
+  type: 'object',
+  required: ['state'],
+  properties: {
+    // 三态：有榜、过期（不给数字）、从没抓到过。
+    state: { type: 'string', enum: ['ok', 'expired', 'not-captured'] },
+    capturedAt: { type: 'string', format: 'date-time' },
+    stale: { type: 'boolean' },
+    rows: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['rank', 'topicTag', 'topicUrl'],
+        properties: {
+          rank: { type: 'number' },
+          topicTag: { type: 'string' },
+          topicUrl: { type: 'string' },
+          coinSymbol: { type: 'string' },
+          coinChange: { type: 'string' },
+          discussingCount: { type: 'number' }
+        }
+      }
+    }
+  }
+} as const
+
 export const macroMarketSnapshotOutputSchema = {
   type: 'object',
   required: ['state'],

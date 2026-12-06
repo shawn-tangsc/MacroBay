@@ -93,6 +93,7 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_market_analysis_context: adapter('market-intelligence.get-market-analysis-context'),
   get_macro_market_snapshot: adapter('market-intelligence.get-macro-market-snapshot'),
   get_macro_rates_snapshot: adapter('market-intelligence.get-macro-rates-snapshot'),
+  get_square_hot_topics: adapter('market-intelligence.get-square-hot-topics'),
   get_policy_path: read(handleGetPolicyPath),
   explain_figure: adapter('market-intelligence.explain-figure'),
   query_sentiment_snapshot: adapter('market-intelligence.query-sentiment-snapshot'),

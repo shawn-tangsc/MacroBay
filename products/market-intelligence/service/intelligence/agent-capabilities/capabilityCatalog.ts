@@ -3,6 +3,7 @@ import {
   macroMarketSnapshotOutputSchema,
   macroRatesSnapshotOutputSchema,
   macroSnapshotEmptyInputSchema,
+  squareHotTopicsOutputSchema,
   marketAnalysisContextInputSchema,
   marketAnalysisContextOutputSchema,
   marketIntelligenceEvidenceInputSchema,
@@ -470,6 +471,22 @@ export const intelligenceAgentCapabilities = [
     inputSchema: requestSourceCredentialInputSchema,
     outputSchema: requestSourceCredentialOutputSchema,
     handlerId: 'market-intelligence.request-source-credential',
+    timeoutMs: 5_000,
+    maxOutputBytes: READ_OUTPUT_BYTES
+  },
+  {
+    id: 'get_square_hot_topics',
+    domain: 'query',
+    kind: 'read',
+    title: { 'zh-CN': '广场热门话题', 'en-US': 'Square hot topics' },
+    description:
+      '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
+      + '限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；'
+      + '过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，'
+      + '那与「今天没有热门话题」是两件事。只读，不触发采集。',
+    inputSchema: macroSnapshotEmptyInputSchema,
+    outputSchema: squareHotTopicsOutputSchema,
+    handlerId: 'market-intelligence.get-square-hot-topics',
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
