@@ -24,6 +24,7 @@ import type { AgentSessionEntity } from '@platform/ai/agent-platform/schemas/ses
 import type { AgentWorkspaceEntity } from '@platform/ai/agent-platform/schemas/workspaceSchemas'
 import { createAgentStoreState } from '@platform/ai/agent-platform/store/agentStore'
 import { createDefaultAppSettings, type AppLanguage } from '@platform/settings/schema/appSettings'
+import { ConfirmProvider } from '@platform/ui/components/confirm'
 import type { GeneratedProductMenuEntry } from '@platform/product-registry/types'
 import type { WorkspaceTabSnapshot } from '@platform/workspace/contracts'
 import { platformText } from '../../i18n/platformText'
@@ -342,6 +343,29 @@ describe('P2-03 F1：独立页窗渲染真实页面正文', { timeout: SHELL_REN
     expect(container.querySelector('.web-search-settings')).not.toBeNull()
     expect(container.querySelector('[data-page-panel="host-only"]')).toBeNull()
     expect(harness.state.settings.agent).toBeDefined()
+  })
+
+  // 分离窗与主窗口各有一份设置正文派发；只接一处，另一处点开就是空白（2026-12-07 漏过一次）。
+  // 这条走真实设置导航点击，断言 local-mcp 那一支派发出真实正文。
+  it('renders the local MCP panel in the detached settings body', async () => {
+    createDetachedPageHarness()
+    const provider = createWorkspacePageContentProvider()
+    const body = provider.render({ pageId: 'settings', menuKey: 'settings', language: 'zh-CN', active: true })
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    const current = root
+    await act(async () => { current.render(createElement(ConfirmProvider, null, createElement('div', null, body))) })
+    await settle(20)
+
+    const navItem = Array.from(container.querySelectorAll<HTMLButtonElement>('.settings-nav-item'))
+      .find((item) => item.textContent?.includes(platformText['zh-CN'].settings.localMcp))
+    expect(navItem).toBeDefined()
+    await act(async () => { navItem?.click() })
+    await settle(20)
+
+    expect(container.querySelector('[data-page-body-panel="local-mcp"]')).not.toBeNull()
+    expect(container.querySelector('.local-mcp-pane')).not.toBeNull()
   })
 
   it('keeps the detached page provider and the shell on one dispatch table (source guard)', () => {

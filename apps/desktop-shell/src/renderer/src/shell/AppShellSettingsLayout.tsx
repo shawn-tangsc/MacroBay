@@ -17,6 +17,7 @@ import { NotificationSettingsScreen } from './settings/NotificationSettingsScree
 import { StorageCacheSettingsPage } from './settings/storage-cache/StorageCacheSettingsPage'
 import { TaskAutomationSettingsPage } from './settings/task-automation/TaskAutomationSettingsPage'
 import { WebSearchSettingsPage } from './settings/web-search/WebSearchSettingsPage'
+import { LocalMcpSettingsPage } from './settings/local-mcp/LocalMcpSettingsPage'
 import { AppShellPreferencesPane } from './AppShellPreferencesPane'
 import { SettingsReadFailureBanner, SettingsResetDangerZone } from './settings/SettingsFileRecovery'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
@@ -126,6 +127,9 @@ export function AppShellSettingsLayout(props: AppShellSettingsLayoutProps): Reac
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'web-search' ? (
           <WebSearchSettingsPage language={settings.language} />
+        ) : null}
+        {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'local-mcp' ? (
+          <LocalMcpSettingsPage language={settings.language} title={t.settings.localMcp} />
         ) : null}
         {isBuiltInSettingsPanelId(settingsPanelKey) && settingsPanelKey === 'storage-cache' ? (
           <StorageCacheSettingsPage language={settings.language} />

@@ -24,6 +24,7 @@ import { StorageCacheSettingsPage } from '../settings/storage-cache/StorageCache
 import { TaskAutomationSettingsPage } from '../settings/task-automation/TaskAutomationSettingsPage'
 import { ChannelSettingsPage } from '../settings/channels/ChannelSettingsPage'
 import { WebSearchSettingsPage } from '../settings/web-search/WebSearchSettingsPage'
+import { LocalMcpSettingsPage } from '../settings/local-mcp/LocalMcpSettingsPage'
 import { createBuiltInPageAdapters, type BuiltInPageMounts } from './builtInPageAdapters'
 import { ProductContributionHost } from './ProductContributionHost'
 
@@ -233,6 +234,9 @@ function DetachedSettingsBody({ language, settingsPanelEntries }: {
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'assistant-library'
         ? <AssistantLibrarySettingsPage language={language} onManageAssistants={() => undefined} /> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'web-search' ? <WebSearchSettingsPage language={language} /> : null}
+      {isBuiltInSettingsPanelId(panelKey) && panelKey === 'local-mcp' ? (
+        <LocalMcpSettingsPage language={language} title={text.settings.localMcp} />
+      ) : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'storage-cache' ? <StorageCacheSettingsPage language={language} /> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'task-automation' ? <TaskAutomationSettingsPage language={language} /> : null}
       {isBuiltInSettingsPanelId(panelKey) && panelKey === 'channels' ? <ChannelSettingsPage language={language} /> : null}

@@ -142,6 +142,20 @@ describe('mergeShellNavigation', () => {
     expect(panels.find((panel) => panel.id === 'storage-cache')?.label).toBe('存储与缓存')
   })
 
+  // 「本机 MCP」与「网页搜索」互为方向相反的数据交换（我们出去取数 / 别的程序进来取数），
+  // 所以它紧跟在网页搜索后面、同在 system 组：顺序是这个理由的一部分，不是排版随意。
+  it('keeps local MCP as a built-in platform settings panel right after web search', () => {
+    const panels = createBuiltInSettingsPanels('zh-CN')
+    const ids = panels.map((panel) => panel.id)
+    const panel = panels.find((candidate) => candidate.id === 'local-mcp')
+
+    expect(ids).toContain('local-mcp')
+    expect(panel?.label).toBe('本机 MCP')
+    expect(panel?.group).toBe('system')
+    expect(ids.indexOf('local-mcp')).toBe(ids.indexOf('web-search') + 1)
+    expect(createBuiltInSettingsPanels('en-US').find((candidate) => candidate.id === 'local-mcp')?.label).toBe('Local MCP')
+  })
+
   it('keeps task automation as a built-in platform settings panel', () => {
     const panels = createBuiltInSettingsPanels('en-US')
 
