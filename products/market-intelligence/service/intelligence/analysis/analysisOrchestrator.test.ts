@@ -778,6 +778,8 @@ describe('analysisOrchestrator', () => {
         '方向：偏空｜置信度：中'
       ]
       let call = 0
+      // 五问走**纯文本**调用（invokeText），不会按 JSON 解析；invoke 只用于非盘口兜底。
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: prose[Math.min(call++, prose.length - 1)] ?? '' }))
       const invoke = vi.fn(async () => ({ ok: true as const, output: prose[call++] ?? '', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
       // 「立即分析」产生的是 manual.refresh（无模块）——必须与 schedule.* 同属盘口档、走五问。
       const openRuns = [
@@ -789,13 +791,13 @@ describe('analysisOrchestrator', () => {
         call = 0
         const runner = createAnalysisOrchestrator({
           repository: createRepository({ getRun: () => ({ ...runFixture(run.triggerKey), ...(run.moduleId === null ? {} : { moduleId: run.moduleId }) }) }),
-          structuredModelInvocation: { invoke } as never,
+          structuredModelInvocation: { invoke, invokeText } as never,
           sessionDialogue: true,
           now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
         })
         await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
       }
-      expect(invoke).toHaveBeenCalledTimes(15)
+      expect(invokeText).toHaveBeenCalledTimes(15)
 
       // 带 moduleId 的 manual 是「读者重跑」，不属于盘口档：不走五问（大 JSON 一次调用）。
       let single = 0

@@ -58,8 +58,41 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>, botId?: string): StructuredModelTaskResult<TOutput> =>
     ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode) })
 
+  /**
+   * 只发送、只取回**文本**：盘口五问的 Q1–Q3 要的是人话，`invoke` 会按 JSON 解析并把散文判成
+   * invalid-json（2026-12-06 真机：Q1 挂在 dialogue-previous:invalid-json）。这一档不解析 JSON。
+   */
+  const sendText = async (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>): Promise<
+    Readonly<{ ok: true; text: string; providerId: string; modelId: string; trace: SafeModelInvocationTrace }>
+    | Readonly<{ ok: false; errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>; trace: SafeModelInvocationTrace }>
+  > => {
+    const startedAt = now()
+    const runtime = await deps.resolveRuntime().catch(() => undefined)
+    if (runtime === undefined) return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
+    let result
+    try {
+      result = await runtime.port.invoke({
+        botId: runtime.botId,
+        idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
+        text: dshPromptOf(request.messages as StructuredModelMessage[]),
+        timeoutMs: request.timeoutMs ?? deps.timeoutMs,
+        ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
+      })
+    } catch {
+      return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
+    }
+    if (result.outcome.state !== 'completed') {
+      const code = result.outcome.state === 'timeout' ? 'timeout'
+        : result.outcome.state === 'unavailable' ? 'model-not-ready'
+          : 'provider-error'
+      return { ok: false, errorCode: code, trace: traceOf(request.taskId, startedAt, runtime.botId, code) }
+    }
+    return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
+  }
+
   return Object.freeze({
     buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...buildDshAnalysisTaskMessages(input)],
+    invokeText: sendText,
     invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)

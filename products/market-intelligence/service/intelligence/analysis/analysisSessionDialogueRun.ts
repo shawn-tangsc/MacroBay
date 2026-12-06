@@ -13,41 +13,51 @@ import { buildSessionOpenQuestionMessage, parsePlanLines, parseSessionOpenChip, 
  * 校验：散文里的百分比必须能在本次快照找到出处（`untracedProseNumber`）；找不到就点名哪句哪个数。
  */
 
-export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: readonly unknown[] }>
+export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: readonly unknown[]
+  /** 已经渲染好的人话读数行（一条一行）；给了就不再塞原始 JSON。 */
+  lines?: readonly string[] }>
 
 export type SessionDialogueResult =
   | Readonly<{ kind: 'ok'; narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }; sessionPlan: { avoid: string; suggested: string } }>
   | Readonly<{ kind: 'failed'; questionId: SessionOpenQuestionId; reason: string; detail?: string }>
 
 export type SessionDialogueDeps = Readonly<{
-  invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: ReturnType<typeof buildSessionOpenQuestionMessage> }>) => Promise<StructuredModelTaskResult<unknown>>
+  /** 一次调用：返回**纯文本**（Q1–Q3 是人话，不能按 JSON 解析）。 */
+  invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: ReturnType<typeof buildSessionOpenQuestionMessage> }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   slices: readonly SessionDialogueSlice[]
   language: 'zh-CN' | 'en-US'
   /** 本次快照里所有数值：数字核出处用。 */
   snapshotNumbers: readonly number[]
   now: () => number
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
-  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; toolCalls?: number }>) => void
+  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; toolCalls?: number }>) => void
 }>
 
 const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
 
 export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise<SessionDialogueResult> {
   const answers: { id: SessionOpenQuestionId; text: string }[] = []
-  const textOf = (output: unknown): string => typeof output === 'string' ? output : typeof (output as { text?: unknown }).text === 'string' ? (output as { text: string }).text : ''
+  // 纯文本调用：不再有「模型输出不是 JSON」这一档（那正是 2026-12-06 Q1 失败的原因）。
+  const textOf = (output: { ok: true; text: string } | { ok: false; errorCode: string }): string => output.ok ? output.text : ''
   let callIndex = 0
   for (const question of sessionOpenQuestions) {
     callIndex += 1
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     const messages = buildSessionOpenQuestionMessage({
-      question: { ...question, zh: slice === undefined ? question.zh : `${question.zh}\n\n## 这一问可用的读数（只用这些）\n${JSON.stringify(slice.facts)}` },
+      question: {
+        ...question,
+        ...(slice?.lines === undefined || slice.lines.length === 0
+          ? {}
+          : { zh: `${question.zh}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}` })
+      },
       language: deps.language,
       previousAnswers: answers
     })
+    const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)
     const result = await deps.invoke({ callIndex, questionId: question.id, messages }).catch(() => undefined)
     const ms = deps.now() - startedAt
-    const text = result?.ok === true ? textOf(result.output).trim() : ''
+    const text = result === undefined ? '' : textOf(result).trim()
     const failed = result?.ok !== true || text === ''
     if (question.id === 'previous' || question.id === 'judgement') {
       if (failed) {
@@ -56,7 +66,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     }
     if (failed) {
       answers.push({ id: question.id, text: gapText })
-      deps.onAnswered?.({ questionId: question.id, text: gapText, ms })
+      deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes })
       continue
     }
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到。
@@ -65,7 +75,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail: `${untraced.number} @ ${untraced.sentence}` }
     }
     answers.push({ id: question.id, text })
-    deps.onAnswered?.({ questionId: question.id, text, ms })
+    deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes })
   }
 
   const byId = new Map(answers.map(answer => [answer.id, answer.text]))

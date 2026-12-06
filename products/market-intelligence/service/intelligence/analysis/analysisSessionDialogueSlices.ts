@@ -17,7 +17,40 @@ const Q2_METRICS: ReadonlySet<string> = new Set([
 ])
 const EVENT_METRICS: ReadonlySet<string> = new Set(['scheduled-at', 'scheduled-date', 'event-name', 'importance'])
 
-type Fact = Readonly<{ metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string }>
+type Fact = Readonly<{
+  metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string
+  subject?: string; sourceLabel?: string; factId?: string; evidenceRefId?: string | null
+}>
+
+/**
+ * 一条读数写成**一行人话**（用户 18:3x：别再把原始 JSON 倒进去）。
+ *
+ * 只留模型真要用的六样：句柄、主语、指标名、数值与单位、时点、来源。
+ * `factId` / `comparability` / `confidence` / `freshness` / `domain` 这些内部字段一律不进消息。
+ */
+export function renderSessionSliceLines(input: Readonly<{
+  facts: readonly Fact[]
+  /** factId → `fN`、evidenceRefId → `eN`（与校验解回用同一份映射）。 */
+  factHandleById: ReadonlyMap<string, string>
+  evidenceHandleById: ReadonlyMap<string, string>
+  /** 指标键 → 读者能读的名字（传 null 就用原键）。 */
+  metricName: (metric: string) => string | null
+  /** 时点格式化：只留到分钟，去掉 Z 与毫秒。 */
+  clock: (iso: string) => string
+}>): readonly string[] {
+  return input.facts.map(fact => {
+    const handle = fact.evidenceRefId !== null && fact.evidenceRefId !== undefined
+      ? input.evidenceHandleById.get(fact.evidenceRefId)
+      : fact.factId === undefined ? undefined : input.factHandleById.get(fact.factId)
+    const subject = fact.subject ?? ''
+    const metric = input.metricName(fact.metric) ?? fact.metric
+    const value = typeof fact.value === 'number' ? String(fact.value) : String(fact.value ?? '')
+    const unit = fact.unit === null || fact.unit === undefined ? '' : fact.unit === 'percent' ? '%' : fact.unit
+    const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，截至 ${input.clock(fact.observedAt)}`
+    const source = fact.sourceLabel === undefined ? '' : `，${fact.sourceLabel}`
+    return `[${handle ?? '?'}] ${subject} ${metric} ${value}${unit}${when}${source}`
+  })
+}
 
 /** Q3 只要 24 小时内的事件：按事实自己的 asOf/observedAt 判，读不到时间就不带（宁缺不误）。 */
 function withinLastDay(fact: Fact, nowIso: string): boolean {

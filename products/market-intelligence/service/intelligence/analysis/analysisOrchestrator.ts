@@ -36,7 +36,10 @@ import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
-import { sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
+import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
+import { analysisModelVocabulary } from './analysisModelVocabulary'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -273,17 +276,28 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       const openingFacts = (withChange.facts ?? []) as readonly { metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string }[]
       const snapshotNumbers = openingFacts.flatMap(fact => typeof fact.value === 'number' ? [fact.value] : typeof fact.value === 'string' ? [...fact.value.matchAll(/-?\d+(?:\.\d+)?/gu)].map(match => Number(match[0])) : [])
       const invoking = authorInvocation ?? deps.structuredModelInvocation
+      // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
+      const textInvoker = (invoking as { invokeText?: (request: Readonly<{ taskId: string; messages: readonly { role: 'user'; content: string }[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }> }).invokeText
       const dialogue = await runSessionOpenDialogue({
-        invoke: async ({ messages: asked }) => invoking.invoke({
-          taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
-          abortSignal: signal, ...model, parse: (value) => value
-        }),
-        slices: sessionOpenSlicesOf({ facts: openingFacts, asOf: withChange.asOf }),
+        invoke: async ({ messages: asked }) => textInvoker === undefined
+          ? { ok: false as const, errorCode: 'text-invoker-missing' }
+          : await textInvoker({ taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: signal }),
+        // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
+        slices: sessionOpenSlicesOf({ facts: openingFacts, asOf: withChange.asOf }).map(slice => ({
+          ...slice,
+          lines: renderSessionSliceLines({
+            facts: slice.facts as readonly never[],
+            factHandleById: buildAnalysisReferenceMap({ facts: openingFacts as never, evidenceRefs: (withChange.evidenceRefs ?? []) as never }).factHandleById,
+            evidenceHandleById: buildAnalysisReferenceMap({ facts: openingFacts as never, evidenceRefs: (withChange.evidenceRefs ?? []) as never }).evidenceHandleById,
+            metricName: (metric) => readableAnalysisName(analysisModelVocabulary, 'metric', metric),
+            clock: (iso) => iso.slice(11, 16)
+          })
+        })),
         language: proseLanguage ?? 'zh-CN',
         snapshotNumbers,
         now: () => Date.parse(deps.now()),
-        onAnswered: ({ questionId, ms }) => console.log(JSON.stringify({
-          marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: runRecord.id, questionId, ms
+        onAnswered: ({ questionId, ms, promptBytes }) => console.log(JSON.stringify({
+          marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: runRecord.id, questionId, ms, promptBytes
         }))
       })
       if (dialogue.kind !== 'ok') {

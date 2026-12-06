@@ -18,8 +18,8 @@ const deps = (answers: Partial<Record<string, string | undefined>>) => {
       invoke: vi.fn(async ({ questionId }: { questionId: string }) => {
         const text = answers[questionId]
         return text === undefined
-          ? { ok: false as const, errorCode: 'timeout' as const, trace: { taskId: 'r', durationMs: 1 } }
-          : { ok: true as const, output: text, providerId: 'dsh', modelId: 'session-1', trace: { taskId: 'r', durationMs: 1 } }
+          ? { ok: false as const, errorCode: 'timeout' }
+          : { ok: true as const, text }
       }),
       onAnswered
     }

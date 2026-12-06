@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，
@@ -23,6 +23,25 @@ describe('盘口五问的读数切片', () => {
     expect(byId.get('judgement')).toEqual(['funding-rate-percent', 'etf-net-flow-usd'])
     expect(byId.get('plan')).toEqual([])
     expect(byId.get('chip')).toEqual([])
+  })
+
+  it('renders each reading as one human line and never leaks internal fields', () => {
+    const lines = renderSessionSliceLines({
+      facts: [{
+        metric: 'price-return-15m', value: 0.1285, unit: 'percent', observedAt: '2026-12-06T10:10:00.000Z',
+        subject: 'BTC', sourceLabel: 'binance-futures-positioning',
+        evidenceRefId: 'query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-06T10:10:00.000Z:172'
+      }],
+      factHandleById: new Map([['mi-fact-1', 'f1']]),
+      evidenceHandleById: new Map([['query:binance-futures-positioning:cross-asset:BTC:price-return-15m:2026-12-06T10:10:00.000Z:172', 'e172']]),
+      metricName: () => '15 分钟收益',
+      clock: (iso) => iso.slice(11, 16)
+    })
+    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，截至 10:10，binance-futures-positioning'])
+    // 内部字段一个都不许出现在消息里。
+    for (const banned of ['factId', 'comparability', 'confidence', 'freshness', 'asOf', 'domain']) {
+      expect(lines[0]).not.toContain(banned)
+    }
   })
 
   it('keeps only events from the last 24 hours for Q3', () => {
