@@ -19,7 +19,7 @@ export type { AnalysisIoStoredValue } from './marketAnalysisIoCodec'
  * still said thirty days.
  */
 
-export const analysisIoCallKinds = ['initial', 'repair', 'transport-retry'] as const
+export const analysisIoCallKinds = ['initial', 'repair', 'transport-retry', 'session-plan'] as const
 export type AnalysisIoCallKind = (typeof analysisIoCallKinds)[number]
 
 export const analysisIoOutputStatuses = ['inflight', 'answered', 'invalid-json', 'transport-error', 'cancelled'] as const

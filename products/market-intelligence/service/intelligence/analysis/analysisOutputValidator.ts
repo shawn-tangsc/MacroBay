@@ -106,6 +106,11 @@ export type AnalysisValidationTrigger = Readonly<{
   newsAnchor?: AnalysisNewsAnchor
   /** 宏观发布档：这次运行分析的是哪一场发布（运行行的 `trigger_event_key`，三态原样）。 */
   triggerEventKey?: string | null
+  /**
+   * 这次是否由**同一轮**产出两段动作。盘口走两轮时第一轮不带 sessionPlan（第二轮专门补），
+   * 由编排器合并后再判；单轮路径（或第二轮没跑起来）才在这里要求。
+   */
+  requireSessionPlan?: boolean
 }>
 
 /** 一条规则这次判不了（不适用），但**要说出来**：具名原因随校验结果返回、由调用方记录。 */
@@ -256,7 +261,7 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
 
   // `hasExactKeys` already established the shape, so the record fields are safe to read.
   const record = value as Record<string, unknown>
-  const sessionPlan = sessionPlanDefect(record, trigger?.triggerKey)
+  const sessionPlan = sessionPlanDefect(record, trigger?.requireSessionPlan === true ? trigger.triggerKey : undefined)
   if (sessionPlan !== undefined) return invalidSchema(sessionPlan)
   const broken = outputSections.find(([key, valid]) => !valid(record[key]))
   if (broken) return invalidSchema(`shape:${broken[0]}`)

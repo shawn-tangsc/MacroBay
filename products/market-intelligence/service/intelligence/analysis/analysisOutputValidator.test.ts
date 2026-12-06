@@ -90,7 +90,7 @@ describe('analysisOutputValidator', () => {
   it('requires sessionPlan on a session-open run, and never on other runs', () => {
     const output = validOutput()
     const frozen = frozenSnapshot()
-    const trigger = { triggerKey: 'schedule.asia.open' }
+    const trigger = { triggerKey: 'schedule.asia.open', requireSessionPlan: true }
     // 盘口档：缺 sessionPlan → 拒（结构化字段判定，不是句式判定）。
     expect(validateAnalysisModelOutput(JSON.stringify(output), frozen, undefined, trigger))
       .toMatchObject({ ok: false, rule: 'shape:sessionPlan' })

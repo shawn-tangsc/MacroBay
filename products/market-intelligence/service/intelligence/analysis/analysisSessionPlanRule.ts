@@ -28,5 +28,6 @@ export function isSessionPlanBlock(value: unknown): value is { avoid: string; su
  */
 export function sessionPlanDefect(record: Record<string, unknown>, triggerKey: string | undefined): `shape:${string}` | undefined {
   if (isSessionOpenTrigger(triggerKey)) return isSessionPlanBlock(record.sessionPlan) ? undefined : 'shape:sessionPlan'
+  // 没要求（盘口走两轮，或别的档）：不写是正常；写了但不完整才算错。
   return record.sessionPlan === undefined || isSessionPlanBlock(record.sessionPlan) ? undefined : 'shape:sessionPlan'
 }

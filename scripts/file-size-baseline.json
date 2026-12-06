@@ -46,5 +46,7 @@
   "products/market-intelligence/service/intelligence/jobs/registerMarketAnalysisRuntime.ts": 671,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextProjection.ts": 481,
   "products/market-intelligence/service/intelligence/public-query/marketAnalysisContextQuery.ts": 301,
-  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950
+  "products/market-intelligence/service/intelligence/public-query/publicQueryService.ts": 950,
+  "products/market-intelligence/service/intelligence/analysis/analysisOrchestrator.ts": 515,
+  "products/market-intelligence/service/intelligence/analysis/analysisOutputValidator.ts": 505
 }

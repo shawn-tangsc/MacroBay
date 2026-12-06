@@ -32,6 +32,8 @@ import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
+import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -197,6 +199,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       ? deps.readTriggeredNews?.(newsAnchor.itemId)
       : undefined
 
+    // 盘口走**两轮**：第一轮只写判断，第二轮专门补两段动作（用户 2026-12-06）。第一轮的校验
+    // 因此不要求 sessionPlan，合并后由编排器统一判定。
+    const isSessionOpenRun = runRecord.triggerKey === 'schedule.asia.open'
+      || runRecord.triggerKey === 'schedule.europe.open'
+      || runRecord.triggerKey === 'schedule.us.open'
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -205,7 +212,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       trigger: {
         ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }),
         triggerKey: runRecord.triggerKey,
-        ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey })
+        ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey }),
+        requireSessionPlan: !isSessionOpenRun
       },
       ...(newsAnchor === undefined ? {} : { newsAnchor }),
       ...(triggeredNews === undefined ? {} : { triggeredNews })
@@ -405,6 +413,46 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       newsView
     )
     if (newsProblem !== undefined) return fail(runRecord.id, 'failed', newsProblem.code, newsProblem.detail)
+
+    // **第二轮（盘口专用）**：只问两段动作，不重发整份快照（用户 2026-12-06）。
+    // 语义：没跑起来 → 写缺口、其余照常发布；跑起来但字段缺 → 拒收。实现在 analysisSessionPlanRound。
+    if (validated.ok && isSessionOpenRun) {
+      const first = validated.value as {
+        conclusion?: { summary?: string; direction?: string }
+        directions?: readonly { direction: string; rationale?: string }[]
+      }
+      callsSpent += 1
+      const planMessages = [...buildSessionOpenActionMessages({
+        conclusion: { summary: first.conclusion?.summary ?? '', direction: first.conclusion?.direction ?? 'range' },
+        direction: first.directions?.[0],
+        historyGap: true,
+        language: proseLanguage ?? 'zh-CN'
+      })]
+      const planIo = deps.repository.analysisIo?.begin({
+        analysisRunId: runRecord.id, callIndex: callsSpent, callKind: 'session-plan', prompt: planMessages,
+        modelProviderId: runModel?.providerId ?? null, modelId: runModel?.modelId ?? null,
+        timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
+      })
+      const plan = await runSessionPlanRound({
+        messages: planMessages,
+        invoke: (request) => (authorInvocation ?? deps.structuredModelInvocation).invoke(request as never) as never,
+        taskId: runRecord.id,
+        timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
+        signal,
+        model,
+        now: Date.now
+      })
+      if (planIo) deps.repository.analysisIo?.complete({ id: planIo.id, outputStatus: plan.kind === 'rejected' ? 'invalid-json' : plan.kind === 'gap' ? 'transport-error' : 'answered' })
+      if (plan.kind === 'rejected') {
+        return fail(runRecord.id, 'invalid-output', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, 'shape:sessionPlan')
+      }
+      ;(validated.value as { sessionPlan?: unknown }).sessionPlan = plan.kind === 'merged' ? plan.sessionPlan : sessionPlanGap
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_SESSION_PLAN', analysisRunId: runRecord.id,
+        ok: plan.kind === 'merged', ms: plan.ms,
+        ...(plan.kind === 'gap' ? { errorCode: plan.errorCode } : {})
+      }))
+    }
 
     if (!validated.ok) {
       // The coarse code is what the reader sees; the rule (and, for the probability rule, which

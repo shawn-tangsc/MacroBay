@@ -26,7 +26,7 @@ describe('analysisOrchestrator', () => {
     try {
       const orchestrator = createAnalysisOrchestrator({
         repository: createRepository(),
-        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } })) } as never,
+        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } })) } as never,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(),
         ensureRunSession: vi.fn(async () => { throw new Error('duplicate origin ref: daily-brief:x:default:zh-CN') })
       })
@@ -55,7 +55,7 @@ describe('analysisOrchestrator', () => {
       // natural-language term.
       expect(system).toContain('conclusion.direction 只能取这五个 key')
       for (const key of ['bullish', 'bearish', 'range', 'undecided', 'mixed']) expect(system).toContain(key)
-      return { ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } }
+      return { ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } }
     })
     const orchestrator = createAnalysisOrchestrator({ repository: createRepository(), structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
     expect(await orchestrator.run({ analysisRunId: 'mi-ar-1' })).toEqual({ status: 'succeeded' })
@@ -65,7 +65,7 @@ describe('analysisOrchestrator', () => {
     const systemPrompts: string[] = []
     const invoke = vi.fn(async (request: { messages: readonly { role: string; content: string }[] }) => {
       systemPrompts.push(request.messages.find(message => message.role === 'system')!.content)
-      return { ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } }
+      return { ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } }
     })
     const getLanguage = vi.fn(async () => 'en-US' as const)
     const orchestrator = createAnalysisOrchestrator({
@@ -89,7 +89,7 @@ describe('analysisOrchestrator', () => {
       expect(request.timeoutMs).toBe(marketAnalysisInvocationPolicy.modelTimeoutMs)
       expect(request.messages.every(message => !message.content.includes('providerBody'))).toBe(true)
       expect(request.abortSignal).toBeInstanceOf(AbortSignal)
-      return { ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', providerId: 'provider-1', modelId: 'model-1', durationMs: 4 } }
+      return { ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', providerId: 'provider-1', modelId: 'model-1', durationMs: 4 } }
     })
     const repository = createRepository({ commitSuccessfulAnalysis, chatMessagesWritten: () => chatMessagesWritten })
     const orchestrator = createAnalysisOrchestrator({ repository, structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory(), getLanguage: async () => 'en-US' })
@@ -194,7 +194,7 @@ describe('analysisOrchestrator', () => {
   it('re-asks once when the first answer misses the contract, and publishes the second', async () => {
     const invoke = vi.fn()
       .mockResolvedValueOnce({ ok: true as const, output: { conclusion: 'not a contract' }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
-      .mockResolvedValueOnce({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      .mockResolvedValueOnce({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
     const repository = createRepository()
     const orchestrator = createAnalysisOrchestrator({ repository, structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
 
@@ -215,7 +215,7 @@ describe('analysisOrchestrator', () => {
     // 线上那次事故的存档里三次调用全是 `initial`：修复调用没有被标出来，事后看不出哪一行是首答。
     const invoke = vi.fn()
       .mockResolvedValueOnce({ ok: true as const, output: { conclusion: 'not a contract' }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
-      .mockResolvedValueOnce({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      .mockResolvedValueOnce({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
     const begin = vi.fn((_input: { callKind: string }) => ({ id: `io-${begin.mock.calls.length}`, createdAt: asOf }))
     const repository = createRepository({ analysisIo: { begin, complete: vi.fn() } })
     const orchestrator = createAnalysisOrchestrator({ repository, structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
@@ -229,7 +229,7 @@ describe('analysisOrchestrator', () => {
     incomplete.directions = incomplete.directions.filter(entry => entry.horizon !== 'long')
     const invoke = vi.fn()
       .mockResolvedValueOnce({ ok: true as const, output: incomplete, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
-      .mockResolvedValueOnce({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      .mockResolvedValueOnce({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
     const orchestrator = createAnalysisOrchestrator({ repository: createRepository(), structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
 
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
@@ -240,7 +240,7 @@ describe('analysisOrchestrator', () => {
   it('re-asks once when the reply is not JSON at all', async () => {
     const invoke = vi.fn()
       .mockResolvedValueOnce({ ok: false as const, errorCode: 'invalid-json', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
-      .mockResolvedValueOnce({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      .mockResolvedValueOnce({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
     const orchestrator = createAnalysisOrchestrator({ repository: createRepository(), structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory() })
 
     await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
@@ -343,7 +343,7 @@ describe('analysisOrchestrator', () => {
           }
         }
         return {
-          ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1',
+          ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1',
           trace: { taskId: 'mi-ar-1', durationMs: 2 }
         }
       })
@@ -401,7 +401,7 @@ describe('analysisOrchestrator', () => {
     const invoke = vi.fn(async (request: { providerId?: string; modelId?: string }) => {
       order.push(`invoke:${request.providerId ?? 'none'}:${request.modelId ?? 'none'}`)
       return {
-        ok: true as const, output: validOutput(), providerId: 'tokenrhythm', modelId: 'deepseek-v4.1-flash-1017',
+        ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'tokenrhythm', modelId: 'deepseek-v4.1-flash-1017',
         trace: { taskId: 'mi-ar-1', durationMs: 1 }
       }
     })
@@ -464,7 +464,7 @@ describe('analysisOrchestrator', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ providerId: 'tokenrhythm', modelId: 'deepseek-v4.1-flash-1017' })
     const invoke = vi.fn(async () => ({
-      ok: true as const, output: validOutput(), providerId: 'tokenrhythm', modelId: 'deepseek-v4.1-flash-1017',
+      ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'tokenrhythm', modelId: 'deepseek-v4.1-flash-1017',
       trace: { taskId: 'mi-ar-1', durationMs: 1 }
     }))
     const orchestrator = createAnalysisOrchestrator({
@@ -549,7 +549,7 @@ describe('analysisOrchestrator', () => {
     cited.knownFacts.push({ factId: 'fact-news', statement: '舆情偏空，限制上行空间。', evidenceRefIds: ['evidence-news'] })
     const invoke = vi.fn()
       // First answer ignores the appended sentiment; the retry cites it.
-      .mockResolvedValueOnce({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      .mockResolvedValueOnce({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       .mockResolvedValueOnce({ ok: true as const, output: cited, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
     const orchestrator = createAnalysisOrchestrator({
       repository: createRepository({ getSnapshot: () => snapshot }), structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
@@ -604,7 +604,7 @@ describe('analysisOrchestrator', () => {
       const run = { ...fixtureRunShape(), moduleId: 'market-state', triggerKey: 'signal.market-state.reading-flip' }
       const orchestrator = createAnalysisOrchestrator({
         repository: createRepository({ getRun: () => run }),
-        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
+        structuredModelInvocation: { invoke: vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })) } as never,
         now: () => asOf, timeZone: () => 'UTC',
         idFactory: idFactory()
       })
@@ -726,7 +726,7 @@ describe('analysisOrchestrator', () => {
 
     it('submits exactly once after a signal-triggered run is written', async () => {
       const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-      const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+      const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisOrchestrator({
         repository: createRepository({ getRun: () => runFixture('signal.open-interest.oi-liquidation-proxy') }),
         structuredModelInvocation: { invoke } as never,
@@ -755,7 +755,7 @@ describe('analysisOrchestrator', () => {
       // 2026-12-01：夹具原来用 `severity-confirmed`，那是一条生产零写入的死码，已从表里清掉；
       // 这里换成仍在写、仍在表里的 `provider-surprise-confirmed`（同属日历线的「达门槛」）。
       const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-      const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+      const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
       const orchestrator = createAnalysisOrchestrator({
         repository: createRepository({ getRun: () => runFixture('macro.actual.first-confirmed'), triggerReasonOf: () => 'provider-surprise-confirmed' }),
         structuredModelInvocation: { invoke } as never,
@@ -767,6 +767,29 @@ describe('analysisOrchestrator', () => {
       expect(notifyAnalysisConclusion).toHaveBeenCalledTimes(1)
       // 桶带原因码与事件：同一天两条不同事件各算一次，不会被同一个触发键并成一条。
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
+    })
+
+    it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
+      const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
+      const runOpen = async (second: unknown) => {
+        const invoke = vi.fn()
+          .mockResolvedValueOnce(ok())
+          .mockResolvedValueOnce(second)
+        const orchestrator = createAnalysisOrchestrator({
+          repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
+          structuredModelInvocation: { invoke } as never,
+          now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+        })
+        const result = await orchestrator.run({ analysisRunId: 'mi-ar-1' })
+        return { calls: invoke.mock.calls.length, result }
+      }
+      // 第二轮没跑起来：只缺那一段，其余照常发布。
+      const failed = await runOpen({ ok: false as const, errorCode: 'timeout' as const, trace: { taskId: 'mi-ar-1', durationMs: 1 } })
+      expect(failed.calls).toBe(2)
+      expect(failed.result).toEqual({ status: 'succeeded' })
+      // 第二轮跑了但两段缺：拒收（结构化字段判定）。
+      const incomplete = await runOpen({ ok: true as const, output: { sessionPlan: { avoid: '别追' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } })
+      expect(incomplete.result.status).toBe('invalid-output')
     })
 
     it('pushes the routine slots but keeps historical restart catch-ups out of the phone', async () => {
@@ -782,7 +805,7 @@ describe('analysisOrchestrator', () => {
       for (const row of historical) {
         for (const ledgerStillThere of [true, false]) {
           const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-          const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+          const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
           const orchestrator = createAnalysisOrchestrator({
             repository: createRepository({
               getRun: () => runFixture(row.triggerKey),
@@ -798,7 +821,7 @@ describe('analysisOrchestrator', () => {
       }
       for (const reasonCode of ['session-slot-europe', 'session-slot-asia', 'session-slot-us']) {
         const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-        const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+        const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisOrchestrator({
           repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), triggerReasonOf: () => reasonCode }),
           structuredModelInvocation: { invoke } as never,
@@ -813,7 +836,7 @@ describe('analysisOrchestrator', () => {
     it('stays silent for a manual run and for the daily-briefing path', async () => {
       for (const triggerKey of ['manual.refresh', 'manual.initial', 'calendar.refresh']) {
         const notifyAnalysisConclusion = vi.fn(async (_notice: import('./analysisConclusionNotifier').AnalysisConclusionNotice) => undefined)
-        const invoke = vi.fn(async () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+        const invoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
         const orchestrator = createAnalysisOrchestrator({
           repository: createRepository({ getRun: () => runFixture(triggerKey) }),
           structuredModelInvocation: { invoke } as never,
@@ -856,7 +879,7 @@ describe('analysisOrchestrator', () => {
   })
 
   it('calls the model recorded on the run, and leaves the choice open for a run without one', async () => {
-    const invoke = vi.fn(async (_request: unknown) => ({ ok: true as const, output: validOutput(), providerId: 'provider-9', modelId: 'model-9', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+    const invoke = vi.fn(async (_request: unknown) => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: '别追', suggested: '等确认' } }, providerId: 'provider-9', modelId: 'model-9', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
     const run = {
       id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
       analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: 'key', status: 'queued', attempt: 1,
