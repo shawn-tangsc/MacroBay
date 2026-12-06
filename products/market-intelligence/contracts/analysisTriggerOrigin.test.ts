@@ -19,6 +19,29 @@ function signal(triggerKey: string, moduleId: string | null = null) {
 }
 
 describe('triggerOriginOf', () => {
+  /**
+   * 同一模块内部按精确规则 id 细分（架构师 2026-12-06 裁定，Chief 采纳）：先模块、后规则，
+   * 规则 id 只经 `signalRuleIdOfTriggerKey` 取，未登记回落模块分类——绝不落「来源未知」。
+   */
+  it('splits the one ust-rates module into curve and policy-path by exact rule id', () => {
+    expect(signal('signal.ust-rates.curve-shift', 'ust-rates'))
+      .toEqual({ kind: 'signal', category: 'treasuryYield' })
+    expect(signal('signal.ust-rates.policy-path-repricing', 'ust-rates'))
+      .toEqual({ kind: 'signal', category: 'ratePath' })
+    // 没登记的规则回落模块分类（粗略但正确），不是「来源未知」。
+    expect(signal('signal.ust-rates.curve-shift-v2', 'ust-rates'))
+      .toEqual({ kind: 'signal', category: 'treasuryYield' })
+    // 先模块后规则：别的模块哪怕规则同名，也不许被这张表改标签。
+    expect(signal('signal.macro-calendar.curve-shift', 'macro-calendar'))
+      .toEqual({ kind: 'signal', category: 'macroRelease' })
+    // 键与运行行不一致时仍以运行行为准（2026-12-01 那条没有放宽）。
+    expect(signal('signal.ust-rates.curve-shift', 'market-state'))
+      .toEqual({ kind: 'signal', category: 'marketStatus' })
+    // 老行没有 moduleId：不按键反推，仍写「来源未知」。
+    expect(signal('signal.ust-rates.curve-shift'))
+      .toEqual({ kind: 'signal', category: 'unknown' })
+  })
+
   it('reads the three session opens from the key and names which open it served', () => {
     expect(triggerOriginOf({ triggerKey: 'schedule.asia.open' }))
       .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-asia' })

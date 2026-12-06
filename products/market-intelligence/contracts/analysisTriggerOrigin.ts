@@ -1,4 +1,4 @@
-import type { ModuleSignalModuleId } from './moduleSignal'
+import { signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from './moduleSignal'
 
 /**
  * 「这次分析是因为什么触发的」——把运行记录里的 `triggerKey` 与 `moduleId` 翻译成读者看得懂的一档分类。
@@ -102,11 +102,26 @@ const SCHEDULE_DETAIL: Readonly<Record<string, TriggerOriginDetail>> = Object.fr
 })
 
 /**
+ * 同一模块内部的**精确规则 id → 分类**（架构师 2026-12-06 裁定，Chief 采纳）。
+ *
+ * 只给登记过的模块用：`ust-rates` 一个模块同时装着曲线与利率路径两条规则，读者要能看出
+ * 这一次是曲线还是路径。口径三条硬条件：规则 id 只经现成的 `signalRuleIdOfTriggerKey` 取
+ * （不新写 split/正则）；表用 `satisfies` 精确匹配两个 ruleId；先模块后规则，**未登记回落模块分类**，
+ * 绝不落 `unknown`——以后新加规则忘登记时，读者看到的是粗略但正确的标签，而不是「来源未知」。
+ */
+const UST_RATES_RULE_CATEGORY = Object.freeze({
+  'curve-shift': 'treasuryYield',
+  'policy-path-repricing': 'ratePath'
+} as const satisfies Record<'curve-shift' | 'policy-path-repricing', TriggerOriginCategory>)
+
+/**
  * 分类这一次运行的来源。
  *
  * - `triggerKey` 缺失 → `undefined`：老记录没带这个字段，就不显示这一行，也不假装「来源未知」
  *   ——「这条记录没带」和「带了我认不出」是两件事。
- * - 信号键的分类**只看传进来的 `moduleId`**，不从键里解析模块段：解析就是第二条路，会和运行行分叉。
+ * - 信号键的分类**先看传进来的 `moduleId`**，不从键里解析模块段：解析就是第二条路，会和运行行分叉。
+ *   同一模块内部再按**精确规则 id** 细分（架构师 2026-12-06）：规则 id 不在任何列上，唯一来源就是
+ *   `trigger_key`，且只经现成的 `signalRuleIdOfTriggerKey` 取。
  *   历史行 `moduleId` 为 null → `unknown`（列落地前的那批行不开口子、不按键反推）。
  */
 export function triggerOriginOf(input: Readonly<{
@@ -144,7 +159,12 @@ export function triggerOriginOf(input: Readonly<{
   if (SIGNAL_KEY.test(triggerKey)) {
     const moduleId = input.moduleId ?? null
     if (moduleId === null) return { kind: 'signal', category: 'unknown' }
-    return { kind: 'signal', category: MODULE_CATEGORY[moduleId] ?? 'unknown' }
+    // 先模块后规则：只有登记过的模块才查规则表，别的模块哪怕规则同名也不改标签。
+    const ruleId = signalRuleIdOfTriggerKey(triggerKey)
+    const ruleCategory = moduleId === 'ust-rates' && ruleId !== undefined
+      ? (UST_RATES_RULE_CATEGORY as Readonly<Record<string, TriggerOriginCategory>>)[ruleId]
+      : undefined
+    return { kind: 'signal', category: ruleCategory ?? MODULE_CATEGORY[moduleId] ?? 'unknown' }
   }
 
   // ③ 表外：没有别的键族能可靠判出来源，认不出就是认不出。
