@@ -706,21 +706,6 @@ describe('NewsSentimentFeature', () => {
     expect(options.filter((option) => (option as HTMLButtonElement).tabIndex === 0)).toHaveLength(1)
   })
 
-  it('keeps the original/translated toggle on the shared segmented base', async () => {
-    const getItem = vi.fn(async (input: { itemId: string; asOf: string }) => {
-      const item = VIEW.items.find((entry) => entry.itemId === input.itemId)!
-      return { ...item, asOf: input.asOf, bodyExcerpt: `body:${item.itemId}`, translatedBodyExcerpt: '译文正文' }
-    })
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ getItem })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    await openList(container)
-    const toggle = document.body.querySelector('.mi-news-drawer__body-toggle')
-    expect(toggle?.querySelector('[role="group"]')).not.toBeNull()
-    const options = [...(toggle?.querySelectorAll('button[aria-pressed]') ?? [])]
-    expect(options).toHaveLength(2)
-    expect(options.filter((option) => option.getAttribute('aria-pressed') === 'true')).toHaveLength(1)
-    expect(options.filter((option) => (option as HTMLButtonElement).tabIndex === 0)).toHaveLength(1)
-  })
-
   it('re-reads when the reader retries a failed read', async () => {
     // Chief's caution for the upcoming StateView migration: the retry button must really re-read,
     // not merely clear the error. The clock advances so the re-read has a new asOf to key on.
@@ -740,25 +725,6 @@ describe('NewsSentimentFeature', () => {
     expect(container.querySelectorAll('.mi-news-sentiment__drivers button').length).toBeGreaterThan(0)
   })
 
-  it('opens the row menu from the more button and translates that row', async () => {
-    const translateBody = vi.fn(async () => ({ state: 'translated' as const, body: '译文正文', title: '译文标题' }))
-    const container = await mount(<NewsSentimentFeature text={text} client={client({ translateBody })} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
-    await openList(container)
-    const more = [...document.body.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.getAttribute('aria-label') === text.drawer.moreActions)
-    expect(more).toBeTruthy()
-    await act(async () => { more?.click() })
-    await act(async () => {})
-    const menu = document.body.querySelector('[role="menu"]')
-    expect(menu).toBeTruthy()
-    const item = [...document.body.querySelectorAll<HTMLElement>('.ant-menu-item')]
-      .find((entry) => entry.textContent?.includes(text.drawer.translationStatus.translateOne))
-    expect(item).toBeTruthy()
-    await act(async () => { item?.click() })
-    await act(async () => {})
-    expect(translateBody).toHaveBeenCalledWith('item-a', false)
-  })
-
   it('opens the row menu from the keyboard, not only by right-click', async () => {
     const container = await mount(<NewsSentimentFeature text={text} client={client()} now={() => new Date('2026-10-24T13:00:00.000Z')} />)
     await openList(container)
@@ -767,49 +733,6 @@ describe('NewsSentimentFeature', () => {
     await act(async () => { row?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'F10', shiftKey: true })) })
     await act(async () => {})
     expect(document.body.querySelector('[role="menu"]')).toBeTruthy()
-  })
-
-  it('re-reads the list when the interface language changes', async () => {
-    // Titles and body translations are resolved for the language in force at read time, so a
-    // language switch must re-read; otherwise the list keeps the previous language's strings.
-    const query = vi.fn()
-      .mockResolvedValueOnce(VIEW)
-      .mockResolvedValueOnce({ ...VIEW, items: VIEW.items.map((item) => ({ ...item, displayTitle: `中文：${item.title}` })) })
-    const node = (language: 'zh-CN' | 'en-US') =>
-      <NewsSentimentFeature language={language} text={text} client={client({ query })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
-    const container = await mount(node('en-US'))
-    expect(query).toHaveBeenCalledTimes(1)
-    await act(async () => { root?.render(node('zh-CN')) })
-    // 条件是「中文标题已经在屏上、重读恰好发生一次」，不是数一次渲染拍子：语言切换触发的读取没有定时器。
-    await vi.waitFor(() => {
-      expect(query).toHaveBeenCalledTimes(2)
-      expect(container.textContent).toContain('中文：SEC Approves Spot Ethereum ETF Options')
-    })
-  })
-
-  it('shows a queue progress bar only while a translation batch runs', async () => {
-    const resolvers: Array<(value: unknown) => void> = []
-    const translateBody = vi.fn(() => new Promise((resolve) => { resolvers.push(resolve) }))
-    const container = await mount(
-      <NewsSentimentFeature text={text} client={client({ translateBody: translateBody as never })} now={() => new Date('2026-10-24T13:00:00.000Z')} />
-    )
-    await openList(container)
-    // No batch, no bar.
-    expect(document.body.querySelector('[data-news-sentiment-translation-queue]')).toBeNull()
-
-    const translateAll = [...document.body.querySelectorAll('button')].find((button) => button.textContent?.includes(text.settingsModal.translateAll))
-    expect(translateAll).toBeTruthy()
-    await act(async () => { translateAll?.click() })
-    await act(async () => {})
-    const queue = document.body.querySelector('[data-news-sentiment-translation-queue]')
-    expect(queue).not.toBeNull()
-    expect(queue?.textContent).toContain('正在翻译 0/2')
-    expect(queue?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('0')
-    expect(queue?.textContent).toContain(text.settingsModal.cancelTranslate)
-
-    await act(async () => { for (const resolve of resolvers.splice(0)) resolve({ state: 'translated', body: '译文', title: '译名' }) })
-    await act(async () => {})
-    expect(document.body.querySelector('[data-news-sentiment-translation-queue]')).toBeNull()
   })
 
   it('never switches sources on by itself: "去启用" only opens the drawer at the sentiment group', async () => {
@@ -1061,31 +984,30 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
   const menuLabels = (): string[] =>
     [...document.body.querySelectorAll('.ant-menu-item')].map((node) => node.textContent ?? '')
 
-  it('keeps the menu (and the AI item) when translation is off', async () => {
+  it('offers the AI interpretation item in the row menu', async () => {
     stubRead(baseRead)
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('查看 AI 解读')
-    expect(menuLabels()).not.toContain('翻译此条')
   })
 
   it('says "AI 解读" when there is no interpretation yet', async () => {
     stubRead({ ...baseRead, state: 'none', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('AI 解读')
   })
 
   it('says "再次解读" when the evidence fingerprint changed', async () => {
     stubRead({ ...baseRead, currentEvidenceFingerprint: 'fp-2' })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     expect(menuLabels()).toContain('再次解读')
   })
 
   it('greys out the running row without attaching a reason', async () => {
     stubRead({ ...baseRead, state: 'in-flight', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openRowMenu()
     const item = [...document.body.querySelectorAll('.ant-menu-item')].find((node) => node.textContent === 'AI 解读')
     expect(item).toBeDefined()
@@ -1094,7 +1016,7 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
 
   it('draws the section from the read result, and nothing for none', async () => {
     stubRead(baseRead)
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     // 读状态 → 取摘要正文是两跳，都要落地。
     await act(async () => {})
     await act(async () => {})
@@ -1110,14 +1032,14 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
 
   it('draws no section when there is nothing to show', async () => {
     stubRead({ ...baseRead, state: 'none', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     expect(document.body.querySelector('[data-ai-interpretation]')).toBeNull()
   })
 
   it('shows the pending and the unreadable states honestly', async () => {
     stubRead({ ...baseRead, state: 'in-flight', evidenceFingerprint: undefined })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
   })
@@ -1126,7 +1048,7 @@ describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住�
     ;(window as unknown as { platform: unknown }).platform = {
       products: { invoke: vi.fn(async () => { throw new Error('boom') }) }
     }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
     expect(section?.getAttribute('data-state')).toBe('failed')
@@ -1176,7 +1098,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
 
   it('queued keeps the section in its submitting state (not an empty section)', async () => {
     const { invoke } = stub({ read: readNone, request: { state: 'queued', itemId: 'item-a' } })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
     expect(invoke.mock.calls.some((call) => call[1] === REQUEST)).toBe(true)
@@ -1188,7 +1110,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       read: readNone,
       request: { state: 'failed', itemId: 'item-a', failureCode: 'analysis-initial-request-failed' }
     })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
 
@@ -1210,7 +1132,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       lastRun: { runId: 'run-9', status: 'invalid-output', failureCode: 'missing-trigger-focus', finishedAt: '2026-11-16T13:28:22.000Z' }
     }
     const { invoke } = stub({ read: lastRunRead })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     await act(async () => {})
 
@@ -1233,7 +1155,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       return undefined
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await act(async () => {})
     const section = document.body.querySelector('[data-ai-interpretation]') as HTMLElement
     const retry = section.querySelector('button.text-action') as HTMLButtonElement
@@ -1252,7 +1174,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       return undefined
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     // 右键第二行（默认选中的是第一行）。
     const rows = [...document.body.querySelectorAll<HTMLButtonElement>('.mi-news-drawer__row-open')]
     expect(rows.length).toBeGreaterThan(1)
@@ -1288,7 +1210,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     })
     ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     await clickMenuItem('AI 解读')
     // 提交中，但不是一个只能等死的壳：有「读取结果」。
@@ -1311,7 +1233,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
     vi.useFakeTimers()
     try {
       const { invoke } = stub({ read: { itemId: 'item-a', state: 'in-flight', currentEvidenceFingerprint: 'fp-1' } })
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await act(async () => {})
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
 
@@ -1348,7 +1270,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       })
       ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await openMenu()
       await clickMenuItem('AI 解读')
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
@@ -1382,7 +1304,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       })
       ;(window as unknown as { platform: unknown }).platform = { products: { invoke } }
 
-      await mountDrawer({ translationEnabled: false })
+      await mountDrawer()
       await act(async () => {})
       expect(document.body.querySelector('[data-ai-interpretation]')?.getAttribute('data-state')).toBe('pending')
 
@@ -1411,7 +1333,7 @@ describe('AI 解读：点击触发（写端点）只把结果落到右栏', () =
       },
       summary: summaryBody
     })
-    await mountDrawer({ translationEnabled: false })
+    await mountDrawer()
     await openMenu()
     // 读接口说 available 且指纹一致 → 菜单是「查看」，点了不发请求。
     await clickMenuItem('查看 AI 解读')

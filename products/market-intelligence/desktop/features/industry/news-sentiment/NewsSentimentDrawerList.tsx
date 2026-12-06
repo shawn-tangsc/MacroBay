@@ -2,7 +2,6 @@ import { Button } from 'antd'
 import { MoreVertical } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { LoadingSpinner } from '@platform/ui/components/loading'
 import { StateView } from '@platform/ui/components/state'
 import { useShellTimeFormat } from '@platform/ui/time/useShellTimeFormat'
 
@@ -27,9 +26,6 @@ export function NewsSentimentDrawerList(props: Readonly<{
   hasView: boolean
   rows: readonly NewsSentimentItemView[]
   filtered: boolean
-  translationEnabled: boolean
-  translationStates: Readonly<Record<string, string>>
-  translatedTitles: Readonly<Record<string, string>>
   activeId?: string
   onOpenRow: (row: NewsSentimentItemView) => void
   onRowContextMenu: (itemId: string, x: number, y: number) => void
@@ -77,7 +73,6 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 : <StateView reasonCode="not-yet" resolveText={props.resolveStateText} size="md" state="empty" />
             ) : null}
             {props.rows.map((row) => {
-              const rowState = props.translationStates[row.itemId] ?? row.bodyTranslationState ?? 'missing'
               return (
               <div
                 className={`mi-news-drawer__row${row.itemId === props.activeId ? ' is-selected' : ''}`}
@@ -90,18 +85,18 @@ export function NewsSentimentDrawerList(props: Readonly<{
                 // 多行富内容；可访问名说明点开哪一条，键盘与焦点环由原生 button + 全仓 `:focus-visible` 提供。
                 aria-label={(row.engine === 'rules'
                   ? text.openItemWithRules
-                  : text.openItem).replace('{title}', props.translatedTitles[row.itemId] ?? row.displayTitle ?? row.title)}
+                  : text.openItem).replace('{title}', row.displayTitle ?? row.title)}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
                 // 右键菜单不再被翻译开关绑住：翻译关着也要能开（至少有一项 AI 解读）。
                 onContextMenu={(event) => { event.preventDefault(); props.onRowContextMenu(row.itemId, event.clientX, event.clientY) }}
-                onKeyDown={props.translationEnabled ? (event) => {
+                onKeyDown={(event) => {
                   // A context menu reachable only by right-click is unreachable from the keyboard.
                   if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
                   event.preventDefault()
                   const rect = event.currentTarget.getBoundingClientRect()
                   props.onRowContextMenu(row.itemId, rect.left + 8, rect.top + 8)
-                } : undefined}
+                }}
                 type="button"
               >
                 <span className="mi-news-drawer__row-top">
@@ -118,25 +113,14 @@ export function NewsSentimentDrawerList(props: Readonly<{
                       </span>
                       )
                     : null}
-                  {props.translationEnabled && rowState === 'waiting' ? (
-                    <span className="mi-news-drawer__row-waiting">
-                      {text.drawer.translationStatus?.waiting}
-                    </span>
-                  ) : null}
-                  {props.translationEnabled && rowState === 'translating' ? (
-                    <span className="mi-news-drawer__row-loading" role="status" aria-label={text.drawer.translationStatus?.translating}>
-                      <LoadingSpinner size="sm" />
-                    </span>
-                  ) : null}
-                  {props.translationEnabled && rowState === 'failed' ? <span className="mi-news-drawer__row-failed">{text.drawer.translationStatus?.failed}</span> : null}
                   <small className="mi-news-drawer__source">{row.sourceName}</small>
                   <span className="mi-news-drawer__symbols">
                     {row.symbols.map((symbol: string) => <i key={symbol}>{symbol}</i>)}
                   </span>
                 </span>
-                <span className="mi-news-drawer__title">{props.translatedTitles[row.itemId] ?? row.displayTitle ?? row.title}</span>
+                <span className="mi-news-drawer__title">{row.displayTitle ?? row.title}</span>
               </button>
-              {props.translationEnabled && hasIconText(text, 'news.sentiment.more') ? (
+              {hasIconText(text, 'news.sentiment.more') ? (
                 <IconButton
                   ariaLabelKey="news.sentiment.more"
                   icon={MoreVertical}

@@ -21,16 +21,17 @@ import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
 import { logQueryUnavailable } from './newsSentimentQueryDiagnostics'
 
-type TranslationReader = {
-  resolveDisplayTexts: (input: {
-    itemIds: string[]
-    textMode?: 'translated' | 'original'
-  }) => Promise<Record<string, { title?: string; status?: string; titleLocale?: string } | undefined>>
-}
-
 export type NewsSentimentItemView = {
   itemId: string
   title: string
+  /**
+   * 2026-12-06 起舆情侧**不再产出译文**：标题翻译已删除，读者直接看原文；正文翻译随后退役。
+   * 这两个字段因此**恒缺席**（不写空串、不写原文冒充）。
+   *
+   * 保留字段不是给舆情用的，是给日报的判据读：`dailyBriefingNewsItem.ts` 用
+   * `displayTitle`/`titleLocale` 判断「这条标题的译文是不是本期语言、能不能直接用」；
+   * 删掉字段那条判断就永远不成立。缺席时日报回落原文标题。
+   */
   displayTitle?: string
   /** The language `displayTitle` was translated into; absent means unknown, never "same as the edition". */
   titleLocale?: string
@@ -119,7 +120,6 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
 export function createNewsSentimentQuery(deps: {
   store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument'>
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  translation?: TranslationReader
   getDisplayLocale?: () => Promise<string>
   bodyTranslation?: {
     get: (itemId: string, targetLocale?: string) => NewsBodyTranslationRecord | undefined
@@ -207,15 +207,12 @@ export function createNewsSentimentQuery(deps: {
             ...(judging === 'model-off' || judging === 'model-unavailable' ? { unjudgedCause: judging } : {})
           }
         }
-        const itemIds = visible.map((row) => row.itemId)
-        const translations = await readTranslations(deps.translation, itemIds)
         const autoAnalysis = await readAutoAnalysisStates(deps.readAutoAnalysis, visible, asOf)
         const items = visible.map((row) => {
           const body = deps.bodyTranslation?.get(row.itemId, displayLocale)
           const auto = row.storyKey === undefined ? undefined : autoAnalysis.get(row.storyKey)
           return {
-            ...toItemView(row, itemsById.get(row.itemId), translations[row.itemId]),
-            ...(body?.titleText ? { displayTitle: body.titleText, titleLocale: displayLocale } : {}),
+            ...toItemView(row, itemsById.get(row.itemId)),
             ...(auto === undefined ? {} : { autoAnalysis: auto }),
             bodyTranslationState: (body?.state === 'translated' || body?.state === 'failed' ? body.state : 'missing') as NewsSentimentItemView['bodyTranslationState']
           }
@@ -266,15 +263,12 @@ export function createNewsSentimentQuery(deps: {
       if (!row) return undefined
       const item = deps.pipeline.listItems().find((entry) => entry.itemId === input.itemId)
       if (!item) return undefined
-      const translations = await readTranslations(deps.translation, [input.itemId])
       const document = deps.store.getDocument(input.itemId)
       const displayLocale = await deps.getDisplayLocale?.()
       const body = deps.bodyTranslation?.get(input.itemId, displayLocale)
       const translatedBody = body?.bodyText
-      const bodyTitle = body?.titleText
       return {
-        ...toItemView(row, item, translations[input.itemId]),
-        ...(bodyTitle ? { displayTitle: bodyTitle, titleLocale: displayLocale } : {}),
+        ...toItemView(row, item),
         ...(document?.state === 'available' && document.bodyText
           ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
           : {}),
@@ -331,20 +325,12 @@ function toSignal(
 
 function toItemView(
   row: NewsSentimentRecord,
-  item: { itemId: string; title: string; url?: string; sourceId: string } | undefined,
-  translation: { title?: string; status?: string; titleLocale?: string } | undefined
+  item: { itemId: string; title: string; url?: string; sourceId: string } | undefined
 ): NewsSentimentItemView {
   const definition = getIntelligenceSourceDefinition(row.sourceId)
   return {
     itemId: row.itemId,
     title: item?.title ?? '',
-    ...(translation?.status === 'translated' && translation.title
-      ? {
-        displayTitle: translation.title,
-        // 只接受这一版认识的两种语言；别的一律不标，调用方按"不等于本期语言"处理。
-        ...(translation.titleLocale === 'zh-CN' || translation.titleLocale === 'en-US' ? { titleLocale: translation.titleLocale } : {})
-      }
-      : {}),
     sourceId: row.sourceId,
     sourceName: definition?.displayName ?? row.sourceId,
     ...(item?.url ? { url: item.url } : {}),
@@ -379,18 +365,6 @@ async function readReadiness(
     return await reader(asOf)
   } catch {
     return undefined
-  }
-}
-
-async function readTranslations(
-  reader: TranslationReader | undefined,
-  itemIds: string[]
-): Promise<Record<string, { title?: string; status?: string; titleLocale?: string } | undefined>> {
-  if (!reader) return {}
-  try {
-    return await reader.resolveDisplayTexts({ itemIds, textMode: 'translated' })
-  } catch {
-    return {}
   }
 }
 

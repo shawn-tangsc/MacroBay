@@ -45,7 +45,6 @@ function assemble(dataDir: string) {
     dataDir,
     pipeline: stores.pipeline,
     /* 翻译与模型调用在这一层只被惰性使用：本用例钉的是「装配与库的可用性」，不跑它们。 */
-    translationService: {} as never,
     translationStorage: stores.translationStorage,
     structuredModelInvocation: { invoke: async () => ({}) } as never,
     getAppLanguage: async () => 'zh-CN' as const,

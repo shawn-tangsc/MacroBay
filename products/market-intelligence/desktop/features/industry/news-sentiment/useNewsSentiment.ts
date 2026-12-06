@@ -69,12 +69,6 @@ export function useNewsSentiment(input: {
   readDeadlineMs?: number
   /** 重试间隔；测试缩短它，生产用 `RETRY_DELAY_MS`。 */
   readRetryDelayMs?: number
-  /**
-   * The interface language. Titles and body translations are resolved **on the server for the
-   * language in force when the read runs**, so a language switch has to re-read: without this the
-   * drawer keeps the previous language's strings while the chrome has already changed.
-   */
-  language?: string
 }): UseNewsSentimentResult {
   const [window, setWindow] = useState<NewsSentimentWindow>('all')
   const [filters, setFiltersState] = useState<NewsSentimentFilters>(DEFAULT_FILTERS)
@@ -154,7 +148,7 @@ export function useNewsSentiment(input: {
     } finally {
       if (id === requestId.current) setLoading(false)
     }
-  }, [asOf, input.client, input.language, input.readDeadlineMs, input.readRetryDelayMs, window])
+  }, [asOf, input.client, input.readDeadlineMs, input.readRetryDelayMs, window])
 
   useEffect(() => {
     void load()

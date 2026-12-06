@@ -17,7 +17,6 @@ import './newsSentiment.css'
  * 卡片与抽屉共享同一个窗口状态，避免两处各读一份。
  */
 export function NewsSentimentFeature(props: {
-  language?: 'zh-CN' | 'en-US'
   text: NewsSentimentText
   client?: NewsSentimentClient
   now?: () => Date
@@ -43,7 +42,6 @@ export function NewsSentimentFeature(props: {
   const state = useNewsSentiment({
     client,
     now,
-    language: props.language ?? 'zh-CN',
     ...(props.readDeadlineMs === undefined ? {} : { readDeadlineMs: props.readDeadlineMs }),
     ...(props.readRetryDelayMs === undefined ? {} : { readRetryDelayMs: props.readRetryDelayMs })
   })
@@ -55,10 +53,6 @@ export function NewsSentimentFeature(props: {
     const next = WINDOW_ORDER[Math.min(WINDOW_ORDER.indexOf(state.window) + 1, WINDOW_ORDER.length - 1)]
     if (next && next !== state.window) state.setWindow(next)
   }
-  // English is the source language for the feed, so the English UI has no translation surface.
-  // Any future non-English UI language reuses the same controls and translates into that language.
-  const language = props.language ?? 'zh-CN'
-  const translationEnabled = language !== 'en-US'
   // StateView prints platform state sentences; the product only chooses the state and its code.
   // 语言来自壳层上下文——产品不许自带语言参数，也不再从 app 层借解析函数。
   const resolveStateText = useStateViewText()
@@ -80,7 +74,6 @@ export function NewsSentimentFeature(props: {
         view={state.view}
       />
       <NewsSentimentDrawer
-        translationEnabled={translationEnabled}
         client={client}
         failed={state.failed}
         filters={state.filters}

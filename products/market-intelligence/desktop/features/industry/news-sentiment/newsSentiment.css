@@ -157,7 +157,6 @@
 .mi-news-drawer__detail > .mi-ai-interpretation { margin-top: 8px; }
 .mi-news-drawer__detail { border-left: 1px solid var(--border, #2a352b); padding-left: 12px; overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .mi-news-drawer__detail h3 { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text, #e7efe5); }
-.mi-news-drawer__original { margin: 0; font-size: 10px; color: var(--muted, #93a196); }
 .mi-news-drawer__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 9.5px; color: var(--muted, #93a196); }
 .mi-news-drawer__badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 9.5px; color: var(--muted, #93a196); }
 /* 详情：强度旁的判据来源。规则判定同一行接一句「不会推送手机」，不另起一行、也不与元信息行重复。 */
@@ -206,18 +205,6 @@
 .mi-news-drawer__notice { margin: 0; color: var(--muted, #93a196); font-size: 10px; }
 .mi-news-drawer__action:disabled { opacity: .5; cursor: default; }
 
-.mi-news-drawer__translating { display: inline-flex; align-items: center; gap: 7px; color: var(--muted, #93a196); }
-.mi-news-drawer__translating i,
-.mi-news-drawer__row-loading { display: inline-flex; align-items: center; color: var(--accent, #d9f67f); }
-
-.mi-news-drawer__translate-body {
-  align-self: flex-start; border: 1px solid var(--border, #2a352b); border-radius: 3px;
-  background: transparent; color: var(--accent, #d9f67f); font-size: 10.5px;
-  padding: 2px 8px; cursor: pointer;
-}
-
-.mi-news-drawer__row-failed { color: var(--mi-news-negative, #ff8a9b); font-size: 9.5px; }
-
 .mi-news-strength { display: inline-flex; align-items: center; gap: 2px; color: var(--muted, #93a196); }
 .mi-news-strength em { font-style: normal; margin-right: 4px; }
 .mi-news-strength i { width: 4px; height: 9px; border-radius: 1px; background: var(--border, #2a352b); }
@@ -226,31 +213,6 @@
 .mi-news-strength.is-compact { margin-left: 5px; }
 .mi-news-strength.is-compact em { display: none; }
 .mi-news-strength.is-compact i { width: 3px; height: 7px; }
-
-.mi-news-drawer__body-toggle { margin: 8px 0 6px; }
-/* The segmented control owns its own border and radii; the row only pins the label size. */
-
-.mi-news-drawer__queue {
-  display: flex; align-items: center; gap: 10px; margin: 10px 14px 0; padding: 7px 12px;
-  border: 1px solid color-mix(in srgb, var(--border, #2a352b) 55%, transparent);
-  border-radius: 6px; background: color-mix(in srgb, var(--panel, #171d18) 60%, transparent);
-  font-size: 10.5px; color: var(--muted, #93a196);
-}
-.mi-news-drawer__queue-label { font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
-.mi-news-drawer__queue-track {
-  position: relative; flex: 0 1 168px; height: 6px; border-radius: 999px; overflow: hidden;
-  background: color-mix(in srgb, var(--border, #2a352b) 60%, transparent);
-}
-.mi-news-drawer__queue-track i {
-  position: absolute; inset: 0 auto 0 0; border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent, #d9f67f) 72%, transparent), var(--accent, #d9f67f));
-  box-shadow: 0 0 6px color-mix(in srgb, var(--accent, #d9f67f) 28%, transparent);
-  transition: width 200ms ease;
-}
-.mi-news-drawer__queue-percent { min-width: 30px; text-align: right; font-variant-numeric: tabular-nums; }
-.mi-news-drawer__queue-cancel { margin-left: auto; }
-
-.mi-news-drawer__row-waiting { color: var(--muted, #93a196); font-size: 9.5px; border: 1px solid var(--border, #2a352b); border-radius: 2px; padding: 0 4px; }
 
 .mi-news-sentiment__drivers { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 

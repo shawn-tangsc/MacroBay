@@ -2,7 +2,6 @@ import { join } from 'node:path'
 
 import type { IntelligenceModulePlatformHooks } from '../intelligenceModule'
 import type { createSourceProfileStore } from '../application/sourceProfileStore'
-import type { createIntelligenceTranslationService } from '../application/intelligenceTranslationService'
 import type { IntelligencePipeline } from '../application/intelligencePipeline'
 import type { createStructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
@@ -26,7 +25,6 @@ import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
 export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline
   settingsStore: ReturnType<typeof createNewsSentimentSettingsStore>
-  translationService: ReturnType<typeof createIntelligenceTranslationService>
   translationSettingsStorage: Pick<ReturnType<typeof createIntelligenceTranslationJsonStorage>, 'readSettings'>
   invoke: ReturnType<typeof createStructuredModelInvocationService>['invoke']
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
@@ -92,7 +90,6 @@ export function createNewsSentimentServices(
 ) {
   const {
     pipeline,
-    translationService,
     translationSettingsStorage,
     getAppLanguage,
     profileStore,
@@ -158,7 +155,6 @@ export function createNewsSentimentServices(
   const query = createNewsSentimentQuery({
     store,
     pipeline,
-    translation: translationService,
     getDisplayLocale: getAppLanguage,
     bodyTranslation,
     // The four sources' readiness, read from the one projection that already answers "what is

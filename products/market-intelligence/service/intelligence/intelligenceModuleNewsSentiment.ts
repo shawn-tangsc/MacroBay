@@ -26,7 +26,7 @@ import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContra
  * 少了库是**能力缺席**，不是「今天没有舆情」，两者在界面上走不同的状态。
  *
  * 与搬出来之前相比，**唯一差异是入参解构**：原先读闭包里的 `dataDir` / `pipeline` /
- * `translationService` / `translationStorage` / `structuredModelInvocation` / `getAppLanguage` /
+ * `translationStorage` / `structuredModelInvocation` / `getAppLanguage` /
  * `profileStore` / `hooks`，现在都由调用方显式传入（`hooks` 传的是**当前那份对象的值**，
  * 不是工厂去读模块级 `modulePlatformHooks` 变量）。
  */
@@ -49,7 +49,6 @@ export function reportNewsSentimentStorageFailure(error: unknown): NewsSentiment
 export function createIntelligenceNewsSentiment(input: {
   dataDir: string
   pipeline: Parameters<typeof createNewsSentimentServices>[1]['pipeline']
-  translationService: Parameters<typeof createNewsSentimentServices>[1]['translationService']
   translationStorage: Parameters<typeof createNewsSentimentServices>[1]['translationSettingsStorage']
   structuredModelInvocation: { invoke: Parameters<typeof createNewsSentimentServices>[1]['invoke'] }
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
@@ -63,7 +62,7 @@ export function createIntelligenceNewsSentiment(input: {
   jobRuntime?: JobRuntime
 }) {
   const {
-    dataDir, pipeline, translationService, translationStorage, structuredModelInvocation,
+    dataDir, pipeline, translationStorage, structuredModelInvocation,
     getAppLanguage, profileStore, hooks, readAutoAnalysis
   } = input
   let newsSentimentStore: ReturnType<typeof createNewsSentimentSqliteStore> | undefined
@@ -84,7 +83,6 @@ export function createIntelligenceNewsSentiment(input: {
     createNewsSentimentServices(store, {
       pipeline,
       settingsStore: newsSentimentSettingsStore,
-      translationService,
       translationSettingsStorage: translationStorage,
       invoke: structuredModelInvocation.invoke,
       getAppLanguage,

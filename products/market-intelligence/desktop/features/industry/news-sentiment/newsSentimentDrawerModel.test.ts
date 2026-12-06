@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { NewsSentimentView } from '../../../../service/intelligence/news-sentiment/newsSentimentQuery'
-import { drawerSourceOptions, drawerTranslateMenuItem } from './newsSentimentDrawerModel'
+import { drawerSourceOptions } from './newsSentimentDrawerModel'
 
 const view = {
   state: 'available',
@@ -13,9 +13,9 @@ const view = {
     { sourceId: 'federal-reserve-rss', sourceName: 'Federal Reserve' }
   ],
   items: [
-    { itemId: 'a', sourceId: 'coindesk-rss', sourceName: 'CoinDesk', bodyTranslationState: 'translated' },
+    { itemId: 'a', sourceId: 'coindesk-rss', sourceName: 'CoinDesk' },
     // A source that left the registry but still has rows in this window: its rows must stay reachable.
-    { itemId: 'b', sourceId: 'retired-feed', sourceName: 'Retired feed', bodyTranslationState: 'missing' }
+    { itemId: 'b', sourceId: 'retired-feed', sourceName: 'Retired feed' }
   ],
   caveats: []
 } as unknown as NewsSentimentView
@@ -37,29 +37,5 @@ describe('drawerSourceOptions', () => {
 
   it('offers only "all" when there is no view yet', () => {
     expect(drawerSourceOptions(undefined, 'All sources')).toEqual([{ value: 'all', label: 'All sources' }])
-  })
-})
-
-describe('drawerTranslateMenuItem', () => {
-  const rows = [
-    { itemId: 'a', bodyTranslationState: 'translated' },
-    { itemId: 'b', bodyTranslationState: 'missing' }
-  ] as const
-
-  it('says "translate" when no row is under the menu', () => {
-    expect(drawerTranslateMenuItem({ contextMenuItemId: undefined, translationStates: {}, rows }))
-      .toEqual([{ key: 'translate', labelKey: 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.translateOne' }])
-  })
-
-  it('says "retranslate" for a row that already has a translation', () => {
-    expect(drawerTranslateMenuItem({ contextMenuItemId: 'a', translationStates: {}, rows }))
-      .toEqual([{ key: 'translate', labelKey: 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.retranslateOne' }])
-    expect(drawerTranslateMenuItem({ contextMenuItemId: 'b', translationStates: {}, rows }))
-      .toEqual([{ key: 'translate', labelKey: 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.translateOne' }])
-  })
-
-  it('lets the queue state win over what the record says', () => {
-    expect(drawerTranslateMenuItem({ contextMenuItemId: 'b', translationStates: { b: 'translated' }, rows }))
-      .toEqual([{ key: 'translate', labelKey: 'pages.intelligence.portal.newsSentiment.drawer.translationStatus.retranslateOne' }])
   })
 })

@@ -273,7 +273,6 @@ export function getIntelligenceModule(
     const newsSentiment = createIntelligenceNewsSentiment({
       dataDir,
       pipeline,
-      translationService,
       translationStorage,
       structuredModelInvocation,
       getAppLanguage,

@@ -10,8 +10,6 @@ export const NEWS_SENTIMENT_ICON_KEYS = [
   'news.sentiment.settings',
   'news.sentiment.refresh',
   'news.sentiment.more',
-  'news.sentiment.translate',
-  'news.sentiment.retranslate',
   'news.sentiment.interpretation',
   'news.sentiment.interpretationView',
   'news.sentiment.interpretationAgain'
@@ -30,8 +28,6 @@ export function createIconTextResolver(text: NewsSentimentText): (key: string) =
     'news.sentiment.settings': text.settings,
     'news.sentiment.refresh': text.refresh,
     'news.sentiment.more': text.drawer.moreActions,
-    'news.sentiment.translate': text.drawer.translationStatus?.translateOne ?? text.drawer.detail.translateBody,
-    'news.sentiment.retranslate': text.drawer.translationStatus?.retranslateOne ?? text.drawer.detail.translateBody,
   'news.sentiment.interpretation': text.drawer.menuInterpretation ?? '',
   'news.sentiment.interpretationView': text.drawer.menuInterpretationView ?? '',
   'news.sentiment.interpretationAgain': text.drawer.menuInterpretationAgain ?? ''

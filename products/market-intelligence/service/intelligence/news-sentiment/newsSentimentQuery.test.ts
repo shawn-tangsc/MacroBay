@@ -62,11 +62,10 @@ function seed() {
   return store
 }
 
-function query(store: ReturnType<typeof seed>, translation?: { resolveDisplayTexts: () => Promise<Record<string, { title?: string; status?: string }>> }) {
+function query(store: ReturnType<typeof seed>) {
   return createNewsSentimentQuery({
     store,
     pipeline: { listItems: () => ITEMS },
-    ...(translation ? { translation } : {}),
     now: () => '2026-10-24T13:00:00.000Z'
   })
 }
@@ -94,13 +93,6 @@ describe('newsSentimentQuery', () => {
     const view = await query(seed()).query({ asOf: '2026-10-24T12:01:00.000Z', window: '24h' })
     expect(view.summary?.itemCount).toBe(1)
     expect(view.items[0]?.itemId).toBe('item-b')
-  })
-
-  it('uses the translated title when the existing translation is ready', async () => {
-    const view = await query(seed(), {
-      resolveDisplayTexts: async () => ({ 'item-a': { title: 'SEC 批准以太坊现货 ETF 期权', status: 'translated' } })
-    }).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
-    expect(view.items.find((item) => item.itemId === 'item-a')?.displayTitle).toBe('SEC 批准以太坊现货 ETF 期权')
   })
 
   it('returns empty for a window with no items', async () => {

@@ -63,7 +63,6 @@ function assemble(dataDir: string) {
   const newsSentiment = createIntelligenceNewsSentiment({
     dataDir,
     pipeline: stores.pipeline,
-    translationService: {} as never,
     translationStorage: stores.translationStorage,
     structuredModelInvocation: { invoke: async () => ({}) } as never,
     getAppLanguage: async () => 'zh-CN' as const,

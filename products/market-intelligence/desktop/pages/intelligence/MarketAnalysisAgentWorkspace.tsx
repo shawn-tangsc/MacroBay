@@ -163,7 +163,6 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
   } : undefined
   const newsNode = <NewsSentimentFeature
     {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
-    language={language}
     text={text.newsSentiment}
     onSelectContext={(item) => { onClearSelectedContext?.(); setSelectedNews({ itemId: item.itemId, title: item.displayTitle ?? item.title }) }}
   />
