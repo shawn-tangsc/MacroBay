@@ -7,7 +7,9 @@ import { agentRoles } from './agentRoles'
  * 认成表里的某一枚，再把该行的 `zodiacKey` / `agentId` 交出去。认不出来就返回 undefined——
  * 调用方据此落具名原因，不许拿「默认那个 bot」顶上（那会让读者看到别人的署名）。
  *
- * 现在只认已切换的一档：定时盘口 `schedule.<slot>.open` → 酉鸡（`scheduledOpen`）。
+ * 现在只认两档：
+ * - 定时盘口 `schedule.<slot>.open`（与无模块的「立即分析」）→ 酉鸡（`scheduledOpen`）；
+ * - 日历发布解读 → 辰龙（`macro-calendar`，含美债利率那条，用户 2026-12-06 22:2x）。
  * 其余模块按 Chief 给的顺序逐个加，每加一个都要有「认得出/认不出」两条用例。
  */
 export type DshAnalysisRole = Readonly<{ zodiacKey: string; agentId: string; skillId?: string }>
@@ -42,5 +44,11 @@ export function dshAnalysisRoleForTrigger(
   if ((key === 'manual.refresh' || key === 'manual.initial') && (moduleId === undefined || moduleId === null || moduleId === '')) {
     return roleOf('scheduledOpen')
   }
+  // 日历发布解读（辰龙）：两条精确触发键，以及「这一条运行自己的模块就是 macro-calendar / ust-rates」。
+  // 后者覆盖读者重跑：重跑一条日历发布，正文应仍由辰龙写，不落回产品侧作者。
+  if (key === 'signal.macro-calendar.release-initial' || key === 'signal.macro-calendar.release-review') {
+    return roleOf('macro-calendar')
+  }
+  if (moduleId === 'macro-calendar' || moduleId === 'ust-rates') return roleOf('macro-calendar')
   return undefined
 }

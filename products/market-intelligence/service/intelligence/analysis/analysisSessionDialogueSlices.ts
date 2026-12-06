@@ -79,3 +79,43 @@ export function sessionOpenSlicesOf(input: Readonly<{
     { id: 'chip', facts: [] }
   ]
 }
+
+/**
+ * 辰龙（日历发布解读）的切片（用户 2026-12-06 22:2x）：七问各取自己那一块。
+ *
+ * - Q1 这场发布：事件本身（名字、时刻、实际/预期/前值、重要性）；
+ * - Q2 关键变量：利率与美元黄金（阈值要从这些读数里读，读不到就写缺口）；
+ * - Q3 传导：跨资产价格收益（15 分钟到 3 天）与相对强弱；
+ * - Q4 定价：政策路径读数 + 跨资产 15 分钟反应；
+ * - Q5/Q6/Q7 不带新数据（情景、动作、芯片都基于前文）。
+ */
+const CALENDAR_EVENT_METRICS: ReadonlySet<string> = new Set(['event-name', 'scheduled-at', 'importance', 'actual', 'consensus', 'previous', 'revision'])
+const CALENDAR_VARIABLE_METRICS: ReadonlySet<string> = new Set([
+  'us-10y-yield', 'us-10y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d',
+  'us-2y-yield', 'us-2y-yield-change-1d', 'us-10y-breakeven-inflation', 'us-10y-2y-term-spread',
+  'dollar-index-level', 'dollar-index-return-15m', 'dollar-index-return-1h', 'dollar-index-return-24h',
+  'gold-price-usd-oz', 'cpi-12-month-percent'
+])
+const CALENDAR_TRANSMISSION_METRICS: ReadonlySet<string> = new Set([
+  'price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
+  'funding-rate-percent'
+])
+const CALENDAR_PRICING_METRICS: ReadonlySet<string> = new Set([
+  'policy-next-meeting-date', 'policy-implied-probability', 'policy-implied-probability-change-24h',
+  'policy-target-range', 'policy-last-decision-vote', 'price-return-15m'
+])
+
+export function calendarEventSlicesOf(input: Readonly<{
+  facts: readonly Fact[]
+  asOf: string
+}>): readonly Readonly<{ id: 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios' | 'plan' | 'chip'; facts: readonly Fact[] }>[] {
+  return [
+    { id: 'event', facts: input.facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric)) },
+    { id: 'variables', facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
+    { id: 'transmission', facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
+    { id: 'pricing', facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
+    { id: 'scenarios', facts: [] },
+    { id: 'plan', facts: [] },
+    { id: 'chip', facts: [] }
+  ]
+}

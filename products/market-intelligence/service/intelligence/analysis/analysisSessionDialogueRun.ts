@@ -1,6 +1,6 @@
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
-import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionOpenQuestions, untracedProseNumber, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
+import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
 
 /**
  * 盘口档的**五问**编排（用户 2026-12-06 17:2x）：Q1→Q5 逐问，每问只带前文与这一问需要的读数；
@@ -18,12 +18,20 @@ export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: 
   lines?: readonly string[] }>
 
 export type SessionDialogueResult =
-  | Readonly<{ kind: 'ok'; narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }; sessionPlan: { avoid: string; suggested: string } }>
+  | Readonly<{
+    kind: 'ok'
+    narrative: { previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }
+    sessionPlan: { avoid: string; suggested: string }
+    /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
+    answers: Readonly<Partial<Record<SessionOpenQuestionId, string>>>
+  }>
   | Readonly<{ kind: 'failed'; questionId: SessionOpenQuestionId; reason: string; detail?: string }>
 
 export type SessionDialogueDeps = Readonly<{
   /** 一次调用：返回**纯文本**（Q1–Q3 是人话，不能按 JSON 解析）。 */
   invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: ReturnType<typeof buildSessionOpenQuestionMessage> }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+  /** 用哪一套问题：盘口五问（默认）或辰龙的发布解读七问。 */
+  questions?: SessionOpenQuestionSet
   slices: readonly SessionDialogueSlice[]
   language: 'zh-CN' | 'en-US'
   /** 本次快照里所有数值：数字核出处用。 */
@@ -52,7 +60,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   // 纯文本调用：不再有「模型输出不是 JSON」这一档（那正是 2026-12-06 Q1 失败的原因）。
   const textOf = (output: { ok: true; text: string } | { ok: false; errorCode: string }): string => output.ok ? output.text : ''
   let callIndex = 0
-  for (const question of sessionOpenQuestions) {
+  const questionSet = deps.questions ?? sessionOpenQuestionSet
+  for (const question of questionSet.questions) {
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     const messages = buildSessionOpenQuestionMessage({
@@ -144,6 +153,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     sessionPlan: {
       suggested: plan.suggested ?? '依据不足，先不动',
       avoid: plan.avoid ?? '依据不足，先不动'
-    }
+    },
+    answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text]))
   }
 }

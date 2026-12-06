@@ -36,6 +36,7 @@ import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueRecordOf } from './analysisSessionDialogueRecord'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -210,7 +211,10 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // 因此不要求 sessionPlan，合并后由编排器统一判定。
     // 盘口档的判据**只有一处**（`analysisDshRoles`）：三条 schedule.* 与「无模块的 manual」
     // 同属这一档；作者路由与这里读同一个函数，才不会两处漂（2026-12-06 17:52 那条就是这里漏了 manual）。
-    const isSessionOpenRun = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)?.zodiacKey === 'scheduledOpen'
+    const dshRole = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
+    const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
+    /** 辰龙档（日历发布解读，含美债利率）：同一套多轮问答，问题与四段标题是发布解读那套。 */
+    const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar'
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -268,7 +272,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     let validated: AnalysisLineValidationResult | undefined
     /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
     let dialogueUsed = false
-    if (deps.sessionDialogue === true && isSessionOpenRun) {
+    if (deps.sessionDialogue === true && (isSessionOpenRun || isCalendarEventRun)) {
+      const dialogueKind = isCalendarEventRun ? 'calendar-event' as const : 'session-open' as const
       const invoking = authorInvocation ?? deps.structuredModelInvocation
       // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
       const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
@@ -280,6 +285,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         facts: (withChange.facts ?? []) as never,
         evidenceRefs: withChange.evidenceRefs ?? [],
         language: proseLanguage ?? 'zh-CN',
+        kind: dialogueKind,
         ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
         ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
         ...(runModel === undefined || runModel === null ? {} : { model: { providerId: runModel.providerId ?? null, modelId: runModel.modelId ?? null } }),
@@ -290,22 +296,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 仍记哪一问、什么原因。
         return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), `dialogue-${dialogue.questionId}:${dialogue.reason}`)
       }
-      // 芯片没回来就不猜方向（不把「没答」写成「震荡」）：落 undecided，界面说未定。
-      const direction = dialogue.narrative.direction === '偏多' ? 'bullish'
-        : dialogue.narrative.direction === '偏空' ? 'bearish'
-          : dialogue.narrative.direction === '震荡' ? 'range' : 'undecided'
-      const value = {
-        // 三段各有其位（用户 18:4x 的四段话术）：`summary` 是「这一盘怎么打」那一句（推送正文的
-        // 第一行就是它），`change` 是过去 8 小时，`causalChain` 是原因；预期与四段全文在
-        // `sessionNarrative` 里，时间轴行与详情读那一份。
-        conclusion: {
-          direction, summary: dialogue.narrative.plan, change: dialogue.narrative.previous,
-          causalChain: dialogue.narrative.judgement, conditions: [], macro: null, evidenceStrength: null, dataGaps: []
-        },
-        knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
-        scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
-        sessionPlan: dialogue.sessionPlan, sessionNarrative: dialogue.narrative
-      }
+      // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
+      // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
+      const { value } = dialogueRecordOf({ dialogue, kind: dialogueKind })
       validated = { ok: true, value, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
       dialogueUsed = true
@@ -576,4 +569,3 @@ export function createAnalysisOrchestrator(deps: Readonly<{
 
   return { run }
 }
-

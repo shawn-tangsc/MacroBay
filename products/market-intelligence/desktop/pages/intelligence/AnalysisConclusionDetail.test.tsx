@@ -487,3 +487,26 @@ describe('盘口四段', () => {
     expect(groupIds()).not.toContain('session-past')
   })
 })
+
+/**
+ * 辰龙那档（日历发布解读，用户 2026-12-06 22:2x）：同样是四段，但标题换成发布解读的四块。
+ */
+describe('发布解读四段', () => {
+  it('uses the release headings when the narrative says it is a calendar event', () => {
+    render(detail({
+      sessionNarrative: {
+        kind: 'calendar-event',
+        previous: '美国 11 月 CPI 年率 3.3%，高于预期 3.2%。',
+        judgement: '10 年实际利率 1.92%，阈值 2.00%。',
+        expectation: 'CPI 超预期 → 加息预期升温；时滞 1–3 天。\n\n降息概率 42%。',
+        plan: '乐观：低；中性：中；悲观：低。'
+      },
+      sessionPlan: { suggested: '等确认再分批', avoid: '追第一根' }
+    }))
+    const titles = [...host.querySelectorAll<HTMLElement>('[data-analysis-group] .collapsible-group__title')].map(node => node.textContent)
+    expect(titles).toEqual(['这场发布', '关键变量', '传导与定价', '情景与动作'])
+    // 盘口那套标题一个都不许出现。
+    expect(titles).not.toContain('过去 8 小时')
+    expect(titles).not.toContain('后面 8 小时预期')
+  })
+})

@@ -50,6 +50,8 @@ export type AnalysisDetailText = Readonly<{
   conclusionBlocks: Readonly<Record<string, string>>
   /** 盘口四段（用户 2026-12-06 21:3x）：标题、两段动作前缀与缺口语都在这一处。 */
   sessionNarrative: Readonly<{ past: string; cause: string; expectation: string; plan: string; suggested: string; avoid: string; missing: string }>
+  /** 辰龙那档（发布解读）四段的标题。 */
+  calendarEventNarrative: Readonly<{ event: string; variables: string; transmission: string; scenarios: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -177,6 +179,10 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   /** 正文为空就写缺口句：**留标题、正文不空**（缺段不许出现空标题）。 */
   const bodyOf = (value: string | undefined): string =>
     value === undefined || value.trim() === '' ? text.sessionNarrative.missing : value.trim()
+  /** 发布解读那档的四个标题；盘口那档用 sessionNarrative 那套。 */
+  const sessionTitles = sessionNarrative?.kind === 'calendar-event'
+    ? { previous: text.calendarEventNarrative.event, expectation: text.calendarEventNarrative.transmission, judgement: text.calendarEventNarrative.variables, plan: text.calendarEventNarrative.scenarios }
+    : { previous: text.sessionNarrative.past, expectation: text.sessionNarrative.expectation, judgement: text.sessionNarrative.cause, plan: text.sessionNarrative.plan }
   const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
     <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
       <p className="mi-analysis-timeline__caveat">{bodyOf(value)}</p>
@@ -338,10 +344,19 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>
     </> : <>
-      {sessionSection('session-past', text.sessionNarrative.past, sessionNarrative.previous)}
-      {sessionSection('session-expectation', text.sessionNarrative.expectation, sessionNarrative.expectation)}
-      {sessionSection('session-cause', text.sessionNarrative.cause, sessionNarrative.judgement)}
-      <DetailGroup id="session-plan" title={text.sessionNarrative.plan} text={text} resolveText={resolveProductText}>
+      {/* 顺序：盘口那档是 过去 → 预期 → 原因（读者读的顺序）；发布解读那档是
+          这场发布 → 关键变量 → 传导与定价（理解一场发布的顺序）。 */}
+      {sessionSection('session-past', sessionTitles.previous, sessionNarrative.previous)}
+      {sessionNarrative.kind === 'calendar-event'
+        ? <>
+          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
+          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
+        </>
+        : <>
+          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
+          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
+        </>}
+      <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
         <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
         <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
       </DetailGroup>

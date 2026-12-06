@@ -2,10 +2,11 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
+import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
-import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { calendarEventSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
 /**
@@ -22,7 +23,13 @@ import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableT
 type Fact = Readonly<{ metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string; subject?: string; sourceLabel?: string; factId?: string; evidenceRefId?: string | null }>
 
 export type SessionDialogueOutcome =
-  | Readonly<{ kind: 'ok'; narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }>; sessionPlan: Readonly<{ avoid: string; suggested: string }> }>
+  | Readonly<{
+    kind: 'ok'
+    narrative: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; direction?: '偏多' | '偏空' | '震荡'; confidence?: '高' | '中' | '低' }>
+    sessionPlan: Readonly<{ avoid: string; suggested: string }>
+    /** 每一问原文（发布解读那档按问题 id 取用）。 */
+    answers: Readonly<Partial<Record<string, string>>>
+  }>
   | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
 
 export type SessionDialogueExecutionInput = Readonly<{
@@ -31,6 +38,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   facts: readonly Fact[]
   evidenceRefs: readonly unknown[]
   language: 'zh-CN' | 'en-US'
+  /** 走哪一套问题与切片：盘口（默认）或辰龙的发布解读。 */
+  kind?: 'session-open' | 'calendar-event'
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   io?: Readonly<{
@@ -45,7 +54,10 @@ export type SessionDialogueExecutionInput = Readonly<{
 
 export async function runSessionOpenDialogueForRun(input: SessionDialogueExecutionInput): Promise<SessionDialogueOutcome> {
   const { facts } = input
-  const slices = sessionOpenSlicesOf({ facts, asOf: input.asOf }).map(slice => ({
+  const calendarEvent = input.kind === 'calendar-event'
+  const slices = (calendarEvent
+    ? calendarEventSlicesOf({ facts, asOf: input.asOf })
+    : sessionOpenSlicesOf({ facts, asOf: input.asOf })).map(slice => ({
     ...slice,
     lines: renderSessionSliceLines({
       facts: slice.facts as readonly never[],
@@ -56,6 +68,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     })
   }))
   const dialogue = await runSessionOpenDialogue({
+    ...(calendarEvent ? { questions: calendarEventQuestionSet } : {}),
     invoke: async ({ messages: asked, callIndex }) => {
       // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
       const io = input.io?.begin({
@@ -89,7 +102,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     }))
   })
   if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
-  return { kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan }
+  return { kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers }
 }
 
 /**

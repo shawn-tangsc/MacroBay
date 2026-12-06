@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { calendarEventSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，
@@ -58,5 +58,34 @@ describe('盘口五问的读数切片', () => {
     })
     const expectation = slices.find(slice => slice.id === 'expectation')!
     expect(expectation.facts.map(f => f.value)).toEqual(['非农'])
+  })
+})
+
+/**
+ * 辰龙的发布解读七问切片（用户 2026-12-06 22:2x）：每问只带自己那一块，
+ * 动作与芯片**不带新数据**。
+ */
+describe('发布解读七问的切片', () => {
+  it('splits the release facts, the rate variables, the transmission and the pricing', () => {
+    const slices = calendarEventSlicesOf({
+      asOf: '2026-12-06T14:00:00.000Z',
+      facts: [
+        fact('event-name', '2026-12-06T14:00:00.000Z', 'CPI'),
+        fact('actual', '2026-12-06T14:00:00.000Z', 3.3),
+        fact('consensus', '2026-12-06T14:00:00.000Z', 3.2),
+        fact('us-10y-real-yield', '2026-12-06T14:00:00.000Z', 1.92),
+        fact('price-return-15m', '2026-12-06T14:00:00.000Z', -0.8),
+        fact('policy-implied-probability', '2026-12-06T14:00:00.000Z', 42)
+      ]
+    })
+    const byId = new Map(slices.map(slice => [slice.id, slice.facts.map(f => f.metric)]))
+    expect(byId.get('event')).toEqual(['event-name', 'actual', 'consensus'])
+    expect(byId.get('variables')).toEqual(['us-10y-real-yield'])
+    expect(byId.get('transmission')).toEqual(['price-return-15m'])
+    // 定价这一问要政策读数**和** 15 分钟反应：反应未走完那句话要有依据。
+    expect(byId.get('pricing')).toEqual(['price-return-15m', 'policy-implied-probability'])
+    // 情景 / 动作 / 芯片不取新数据（只用前文）。
+    for (const id of ['scenarios', 'plan', 'chip'] as const) expect(byId.get(id)).toEqual([])
+    expect(slices.map(slice => slice.id)).toEqual(['event', 'variables', 'transmission', 'pricing', 'scenarios', 'plan', 'chip'])
   })
 })

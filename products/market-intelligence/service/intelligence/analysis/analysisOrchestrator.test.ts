@@ -875,6 +875,62 @@ describe('analysisOrchestrator', () => {
       })
     })
 
+    /**
+     * 辰龙（日历发布解读，用户 2026-12-06 22:2x）：同一套多轮问答，七问、四段按发布解读组装，
+     * 作者是生肖 bot（不是产品侧作者），方向来自芯片。
+     */
+    it('runs the seven-question dialogue for a calendar release, and stores it as a calendar-event narrative', async () => {
+      const answers = [
+        '美国 11 月 CPI 年率 3.3%，高于预期 3.2%（机构共识）。',
+        '10 年实际利率 1.92%（get_macro_rates_snapshot）；关键阈值 2.00%。',
+        'CPI 超预期 → 加息预期升温 → 美元走强；时滞 1–3 天，衰减。',
+        '降息概率 42%；发布后 15 分钟 BTC -0.8%，反应未走完。',
+        '乐观：概率档低（触发：概率回落到 40 以下）；中性：概率档中；悲观：概率档低。',
+        '这场的含义是路径后移。\n建议：等确认再分批\n避免：追第一根',
+        '方向：偏空｜置信度：中'
+      ]
+      let asked = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
+      const commit = vi.fn()
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('signal.macro-calendar.release-initial'), moduleId: 'macro-calendar' }),
+          // 这场发布的读数：事件、利率、跨资产反应与政策定价各一条，七问的切片从这里取。
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              { factId: 'f-actual', domain: 'macro', subject: 'US.CPI', metric: 'actual', value: 3.3, unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-consensus', domain: 'macro', subject: 'US.CPI', metric: 'consensus', value: 3.2, unit: 'percent', sourceId: 'official', sourceLabel: '官方', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-real', domain: 'macro', subject: 'US', metric: 'us-10y-real-yield', value: 1.92, unit: 'percent', sourceId: 'fred', sourceLabel: 'FRED', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-price', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: -0.8, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-prob', domain: 'macro', subject: 'US', metric: 'policy-implied-probability', value: 42, unit: 'percent', sourceId: 'policy', sourceLabel: '政策路径', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' }
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'official', sourceLabel: '官方', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          commitSuccessfulAnalysis: commit
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      // 七问：一次一问，走的是纯文本调用（不是产品侧那份大 JSON）。
+      expect(invokeText).toHaveBeenCalledTimes(7)
+      const stored = commit.mock.calls[0]![0].summary
+      expect(stored.sessionNarrative).toMatchObject({
+        kind: 'calendar-event',
+        previous: '美国 11 月 CPI 年率 3.3%，高于预期 3.2%（机构共识）。',
+        judgement: '10 年实际利率 1.92%（get_macro_rates_snapshot）；关键阈值 2.00%。'
+      })
+      // 传导与定价合成第三段；情景进第四段。
+      expect(stored.sessionNarrative.expectation).toContain('时滞 1–3 天')
+      expect(stored.sessionNarrative.expectation).toContain('反应未走完')
+      expect(stored.sessionNarrative.plan).toContain('概率档低')
+      expect(stored.sessionPlan).toEqual({ suggested: '等确认再分批', avoid: '追第一根' })
+      expect(stored.conclusion.direction).toBe('bearish')
+    })
+
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
       const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       const runOpen = async (second: unknown) => {

@@ -29,6 +29,23 @@ describe('分析运行该交给哪只生肖', () => {
     expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')).toBeUndefined()
   })
 
+  /**
+   * 日历发布解读（用户 2026-12-06 22:2x）：辰龙写。两条精确触发键，以及「运行自己的模块就是
+   * macro-calendar / ust-rates」——后者保证读者重跑一条日历发布时仍由辰龙写，不落回产品侧作者。
+   */
+  it('sends the calendar release analysis to 辰龙, including the reader re-run of one', () => {
+    for (const key of ['signal.macro-calendar.release-initial', 'signal.macro-calendar.release-review']) {
+      const role = dshAnalysisRoleForTrigger(key, 'macro-calendar')
+      expect(role?.zodiacKey, key).toBe('macro-calendar')
+      expect(role?.agentId, key).toBe('zodiac-dragon')
+    }
+    // 读者重跑带的是被重跑那条的模块：日历发布与美债利率两条都归辰龙。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'macro-calendar')?.agentId).toBe('zodiac-dragon')
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'ust-rates')?.agentId).toBe('zodiac-dragon')
+    // 别的模块的重跑不跟着变成辰龙。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-dragon')
+  })
+
   it('answers "no role" for anything it has not been taught yet, instead of guessing', () => {
     for (const key of ['signal.market-state.x', 'manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open']) {
       expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()

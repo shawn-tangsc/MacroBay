@@ -481,6 +481,11 @@ export type AnalysisSummary = Readonly<{
     plan: string
     direction?: '偏多' | '偏空' | '震荡'
     confidence?: '高' | '中' | '低'
+    /**
+     * 这四段是哪一档的（用户 2026-12-06 22:2x）：盘口＝过去 8 小时那套；
+     * 发布解读（辰龙）＝这场发布 / 关键变量 / 传导与定价 / 情景与动作。旧记录没有它＝盘口那套。
+     */
+    kind?: 'session-open' | 'calendar-event'
   }>
   createdAt: string
 }>
