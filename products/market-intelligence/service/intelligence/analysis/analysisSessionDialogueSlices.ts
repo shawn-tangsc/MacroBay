@@ -44,8 +44,13 @@ export function renderSessionSliceLines(input: Readonly<{
       : fact.factId === undefined ? undefined : input.factHandleById.get(fact.factId)
     const subject = fact.subject ?? ''
     const metric = input.metricName(fact.metric) ?? fact.metric
-    const value = typeof fact.value === 'number' ? String(fact.value) : String(fact.value ?? '')
-    const unit = fact.unit === null || fact.unit === undefined ? '' : fact.unit === 'percent' ? '%' : fact.unit
+    // 数值按人能读的精度给：百分比两位小数并去掉多余的 0；其它保持原样（金额/条数不四舍五入）。
+    const raw = typeof fact.value === 'number' ? fact.value : Number(fact.value)
+    const isPercent = fact.unit === 'percent'
+    const value = Number.isFinite(raw)
+      ? (isPercent ? String(Number(raw.toFixed(2))) : String(raw))
+      : String(fact.value ?? '')
+    const unit = fact.unit === null || fact.unit === undefined ? '' : isPercent ? '%' : fact.unit
     const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，截至 ${input.clock(fact.observedAt)}`
     const source = fact.sourceLabel === undefined ? '' : `，${fact.sourceLabel}`
     return `[${handle ?? '?'}] ${subject} ${metric} ${value}${unit}${when}${source}`

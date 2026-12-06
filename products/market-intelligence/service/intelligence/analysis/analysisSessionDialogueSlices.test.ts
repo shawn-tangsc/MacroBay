@@ -37,7 +37,7 @@ describe('盘口五问的读数切片', () => {
       metricName: () => '15 分钟收益',
       clock: (iso) => iso.slice(11, 16)
     })
-    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.1285%，截至 10:10，binance-futures-positioning'])
+    expect(lines).toEqual(['[e172] BTC 15 分钟收益 0.13%，截至 10:10，binance-futures-positioning'])
     // 内部字段一个都不许出现在消息里。
     for (const banned of ['factId', 'comparability', 'confidence', 'freshness', 'asOf', 'domain']) {
       expect(lines[0]).not.toContain(banned)
