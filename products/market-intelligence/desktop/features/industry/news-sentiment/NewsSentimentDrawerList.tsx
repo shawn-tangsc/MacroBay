@@ -88,7 +88,7 @@ export function NewsSentimentDrawerList(props: Readonly<{
                   : text.openItem).replace('{title}', row.displayTitle ?? row.title)}
                 className="mi-news-drawer__row-open"
                 onClick={() => { props.onOpenRow(row) }}
-                // 右键菜单不再被翻译开关绑住：翻译关着也要能开（至少有一项 AI 解读）。
+                // 行菜单常开：菜单里只有 AI 解读一项，右键随时可开。
                 onContextMenu={(event) => { event.preventDefault(); props.onRowContextMenu(row.itemId, event.clientX, event.clientY) }}
                 onKeyDown={(event) => {
                   // A context menu reachable only by right-click is unreachable from the keyboard.

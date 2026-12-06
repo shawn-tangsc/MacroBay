@@ -931,7 +931,7 @@ it('shows thirty rows first and keeps loading past them on scroll', async () => 
   expect(rows()).toHaveLength(40)
 })
 
-describe('AI 解读入口（只读接口驱动，菜单不被翻译开关绑住）', () => {
+describe('AI 解读入口（只读接口驱动）', () => {
   const READ_METHOD = 'marketAnalysis.readNewsInterpretation'
   const baseRead = {
     itemId: 'item-a',

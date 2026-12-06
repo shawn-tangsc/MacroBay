@@ -10,7 +10,7 @@ import type { NewsInterpretationReadView } from '../../../shared/ipc/newsInterpr
  * - 有解读但证据指纹变了 → 「再次解读」（可点；真正的触发在下一笔接）；
  * - `none` → 「AI 解读」（可点；同上）。
  *
- * 只返回这一项；翻译项由调用方自己拼——菜单不再被翻译开关绑住。
+ * 只返回这一项（AI 解读）；翻译项已随 2026-12-06 的翻译退役删除，调用方不再拼接其他动作。
  */
 const OPEN = 'pages.intelligence.portal.newsSentiment.drawer.menuInterpretation'
 const VIEW = 'pages.intelligence.portal.newsSentiment.drawer.menuInterpretationView'
