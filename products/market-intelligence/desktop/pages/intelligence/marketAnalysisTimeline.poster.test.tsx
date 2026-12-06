@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
+import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
@@ -90,9 +91,11 @@ describe('timeline poster row', () => {
       entry({ id: 'capital', moduleId: 'capital', triggerKey: 'signal.capital.base', triggerStatus: { triggerKey: 'signal.capital.base', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:30:48.000+08:00' } }),
       entry({ id: 'etf', moduleId: 'etf-flows', triggerKey: 'signal.etf-flows.three-day-outflow', triggerStatus: { triggerKey: 'signal.etf-flows.three-day-outflow', reasonCode: 'signal-confirmed', decidedAt: '2026-11-30T13:31:48.000+08:00' } })
     ])
-    const glyphs = [...host.querySelectorAll('.mi-analysis-timeline__badge-glyph')].map((node) => node.textContent)
-    // 两行同属「资金面」分类、同一枚未羊；颜色 token 各自一枚（下一段断言）。
-    expect(glyphs).toEqual(['🐐', '🐐'])
+    // 2026-12-06 起十二枚徽记都换真头像：框里是图，不再有 emoji 字形。
+    const images = [...host.querySelectorAll('.mi-analysis-timeline__badge img')].map(node => node.getAttribute('src'))
+    // 两行同属「资金面」分类、同一张未羊的图；颜色 token 各自一枚（下一段断言）。
+    expect(images).toEqual([analysisZodiacBadgeImageOf('capital'), analysisZodiacBadgeImageOf('etf-flows')])
+    expect(host.querySelectorAll('.mi-analysis-timeline__badge-glyph')).toHaveLength(0)
     const tokens = [...host.querySelectorAll('.mi-analysis-timeline__badge')].map(node => (node as HTMLElement).style.getPropertyValue('--mi-badge-color'))
     expect(tokens).toEqual(['var(--mi-badge-capital)', 'var(--mi-badge-etf-flows)'])
     // 圆形＝模块触发。

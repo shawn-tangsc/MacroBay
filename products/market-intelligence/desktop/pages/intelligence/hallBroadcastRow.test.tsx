@@ -7,8 +7,9 @@ import { ShellTimeZoneProvider } from '@platform/ui/shell/ShellTimeZoneContext'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisBroadcastEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { analysisPosterBadgeNameOf, analysisPosterBadgeForRun } from './analysisPosterBadges'
-import { activateOf, broadcastMonthOf, hallRowExcerptOf, rowOpenLabelOf } from './hallBriefingRow'
+import { activateOf, broadcastMonthOf, hallRowExcerptOf, rowOpenLabelOf, runBadgeOf } from './hallBriefingRow'
 import { broadcastEntryOf, mergeHallEntries } from './hallBriefingMerge'
+import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import { MarketAnalysisTimeline } from './MarketAnalysisTimeline'
 import { useMarketAnalysisTimeline } from './useMarketAnalysisTimeline'
 
@@ -49,6 +50,22 @@ afterEach(async () => {
 })
 
 describe('日历播报行（数据与判断）', () => {
+  /**
+   * 2026-12-06 真机：丑牛那行明明是播报，左边却是**虚线空圈**（判不出来那档）、
+   * 名字却已经写着「丑牛 · 日历播报」——名与脸自相矛盾。
+   * 根因：`broadcastEntryOf` 只带 triggerKey、没有 moduleId 这一列（undefined），
+   * 而徽记判据只把显式 `null` 当「没有模块归属」，undefined 掉进 unknown 那支。
+   */
+  it('resolves the ox badge from the real broadcast row, which carries no moduleId column', () => {
+    const row = broadcastEntryOf(broadcast())
+    expect('moduleId' in row).toBe(false)
+    const badge = runBadgeOf(row)
+    expect(badge?.key).toBe('calendarBroadcast')
+    // 实心方框 + 丑牛，不是虚线圈。
+    expect(badge?.badge.shape).toBe('square')
+    expect(badge?.badge.emoji).toBe('🐂')
+  })
+
   it('takes its badge from the one table, so the row reads 🐂 丑牛 · 日历播报', () => {
     const row = broadcastEntryOf(broadcast())
     const badge = analysisPosterBadgeForRun({ moduleId: null, triggerKey: row.triggerKey })
@@ -114,6 +131,10 @@ describe('日历播报行（组件里）', () => {
 
     // 一条记录 → 殿上必须有这一行：徽记、干支名、摘要都在。
     expect(container.textContent).toContain('丑牛')
+    // 脸：丑牛那张图（不是虚线圈空框）。判据落在 DOM 上，不只看数据。
+    const badge = container.querySelector('.mi-analysis-timeline__badge')!
+    expect(badge.getAttribute('data-shape')).toBe('square')
+    expect(badge.querySelector('img')!.getAttribute('src')).toBe(analysisZodiacBadgeImageOf('calendarBroadcast'))
     expect(container.textContent).toContain('日历播报')
     expect(container.textContent).toContain('12/04 21:30 发布 · 还有 57 分钟')
     const row = [...container.querySelectorAll('button')].find(button => (button.textContent ?? '').includes('日历播报'))

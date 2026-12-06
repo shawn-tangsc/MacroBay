@@ -157,18 +157,27 @@ export function analysisPosterBadgeForRun(input: Readonly<{ moduleId?: string | 
     triggerKey,
     moduleId: (moduleId ?? null) as ModuleSignalModuleId | null
   })?.category ?? 'unknown'
+  /**
+   * 「没有模块归属」两种写法都算：显式 `null`（新投影）与缺席 `undefined`（没有这一列的旧行／
+   * 殿上拼出来的行，例如日历播报 `broadcastEntryOf` 只带 triggerKey）。
+   *
+   * 2026-12-06 真机：丑牛播报行是**虚线空圈**——它的 triggerKey 明明是 `broadcast.entry`、
+   * 分类也认得出，就因为 `moduleId` 是 `undefined` 而不是 `null`，掉进了 unknown 那支；
+   * 名字却仍按 key 取到了「丑牛 · 日历播报」，于是出现「名字是丑牛、脸是虚线圈」的自相矛盾。
+   */
+  const hasNoModule = moduleId === null || moduleId === undefined
   const badge = typeof moduleId === 'string' && moduleId.length > 0
     ? analysisPosterBadgeFor({ moduleId })
     // 日历刷新是**这一个键**（不是 `calendar.*` 前缀，那是删掉的猜测）：它确实由日历刷新引起，
     // 但那条路径的运行行没有模块归属，所以在这里按精确键补回 🐉——旁边那列本来就是「宏观发布」。
-    : moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY
+    : hasNoModule && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY
       ? analysisPosterModuleBadges['macro-calendar']
       // 非模块族（日报、日历播报、盘口、读者重跑）：键族识别在 `triggerOriginOf` 一处，
       // 这里只按它给出的分类查表——分类名与这张表的键同名是登记时保证的，不加别的判断。
-      : moduleId === null && Object.hasOwn(analysisPosterNonModuleBadges, category) && category !== 'unknown'
+      : hasNoModule && Object.hasOwn(analysisPosterNonModuleBadges, category) && category !== 'unknown'
         ? analysisPosterBadgeFor({ category })
       : analysisPosterNonModuleBadges.unknown
-  return { badge, category, key: analysisPosterBadgeKeyFor({ moduleId: typeof moduleId === 'string' && moduleId.length > 0 ? moduleId : undefined, category: moduleId === null && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY ? 'macro-calendar' : category }) }
+  return { badge, category, key: analysisPosterBadgeKeyFor({ moduleId: typeof moduleId === 'string' && moduleId.length > 0 ? moduleId : undefined, category: hasNoModule && triggerKey === CALENDAR_REFRESH_TRIGGER_KEY ? 'macro-calendar' : category }) }
 }
 
 /**
