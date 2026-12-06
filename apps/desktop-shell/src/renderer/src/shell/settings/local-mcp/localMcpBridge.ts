@@ -29,7 +29,8 @@ export type LocalMcpStatus = {
  * `platform/desktop/main/mcp/localMcpService.ts`，渲染层 import 不到，猜就是第二份真源。
  */
 export type LocalMcpBridge = {
-  getStatus: () => Promise<unknown>
+  /** 名字照 preload 的 `namespaces/localMcp.ts`：`status`，不是 `getStatus`。 */
+  status: () => Promise<unknown>
   setEnabled: (enabled: boolean) => Promise<unknown>
   resetToken: () => Promise<unknown>
 }
@@ -63,12 +64,12 @@ export function normalizeLocalMcpStatus(value: unknown): LocalMcpStatus | null {
 export function readLocalMcpBridge(): LocalMcpBridge | null {
   const candidate = (window as unknown as { platform?: { localMcp?: unknown } }).platform?.localMcp
   if (!isRecord(candidate)) return null
-  const { getStatus, setEnabled, resetToken } = candidate
-  if (typeof getStatus !== 'function' || typeof setEnabled !== 'function' || typeof resetToken !== 'function') {
+  const { status, setEnabled, resetToken } = candidate
+  if (typeof status !== 'function' || typeof setEnabled !== 'function' || typeof resetToken !== 'function') {
     return null
   }
   return {
-    getStatus: () => (getStatus as () => Promise<unknown>).call(candidate),
+    status: () => (status as () => Promise<unknown>).call(candidate),
     setEnabled: (enabled: boolean) => (setEnabled as (value: boolean) => Promise<unknown>).call(candidate, enabled),
     resetToken: () => (resetToken as () => Promise<unknown>).call(candidate)
   }

@@ -32,7 +32,7 @@ function status(overrides: Partial<LocalMcpStatus> = {}): LocalMcpStatus {
 
 function bridge(overrides: Partial<LocalMcpBridge> = {}): LocalMcpBridge {
   return {
-    getStatus: vi.fn(async () => status()),
+    status: vi.fn(async () => status()),
     setEnabled: vi.fn(async (enabled: boolean) => status({ enabled, running: enabled, url: enabled ? URL : null })),
     resetToken: vi.fn(async () => status({ token: NEXT_TOKEN })),
     ...overrides
@@ -64,13 +64,13 @@ afterEach(() => {
 describe('本机 MCP 设置页', () => {
   it('首帧只说「正在读」，不先把结论画出来', async () => {
     let resolveRead: (value: unknown) => void = () => undefined
-    const getStatus = vi.fn(
+    const readStatus = vi.fn(
       () =>
         new Promise<unknown>((resolve) => {
           resolveRead = resolve
         })
     )
-    const view = mount(bridge({ getStatus }))
+    const view = mount(bridge({ status: readStatus }))
     await view.settle()
 
     expect(view.host.textContent).toContain('正在读取本机 MCP 状态…')
@@ -132,7 +132,7 @@ describe('本机 MCP 设置页', () => {
   })
 
   it('关着时地址与令牌说「打开后显示」，不显示盘上那枚上一次的令牌', async () => {
-    const view = mount(bridge({ getStatus: vi.fn(async () => status({ enabled: false, running: false, url: null })) }))
+    const view = mount(bridge({ status: vi.fn(async () => status({ enabled: false, running: false, url: null })) }))
     await view.settle()
 
     expect(view.host.textContent).toContain('打开开关后这里显示地址')
@@ -163,7 +163,7 @@ describe('本机 MCP 设置页', () => {
   it('端口被占用：点名那个端口，并给重试（腾出端口之后重试真的能成）', async () => {
     const busyStatus = status({ enabled: true, running: false, url: null, lastError: 'port-in-use: 8790' })
     const setEnabled = vi.fn(async (enabled: boolean) => busyStatus)
-    const view = mount(bridge({ getStatus: vi.fn(async () => busyStatus), setEnabled }))
+    const view = mount(bridge({ status: vi.fn(async () => busyStatus), setEnabled }))
     await view.settle()
 
     expect(view.host.textContent).toContain('端口 8790 被占用')
@@ -177,7 +177,7 @@ describe('本机 MCP 设置页', () => {
   })
 
   it('读不出来是错误态加重试，不是白屏也不是「未启用」', async () => {
-    const view = mount(bridge({ getStatus: vi.fn(async () => Promise.reject(new Error('ipc down'))) }))
+    const view = mount(bridge({ status: vi.fn(async () => Promise.reject(new Error('ipc down'))) }))
     await view.settle()
 
     expect(view.host.textContent).toContain('读取失败')

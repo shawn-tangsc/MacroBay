@@ -70,7 +70,7 @@ export function useLocalMcpSettings(client?: LocalMcpBridge | null): LocalMcpSet
       return
     }
     try {
-      const data = normalizeLocalMcpStatus(await active.getStatus())
+      const data = normalizeLocalMcpStatus(await active.status())
       setState(data === null ? { status: 'error' } : { status: 'ready', data })
     } catch {
       setState({ status: 'error' })
