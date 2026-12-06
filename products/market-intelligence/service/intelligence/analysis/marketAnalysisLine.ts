@@ -88,6 +88,7 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
             moduleId: run.moduleId ?? null,
             cutoff: deps.snapshot.asOf,
             summary: validated.conclusion.summary,
+            ...(validated.sessionPlan === undefined ? {} : { sessionPlan: validated.sessionPlan }),
             conclusionDirection: validated.conclusion.direction,
             occurredAt: deps.now
           }))

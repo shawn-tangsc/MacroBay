@@ -224,6 +224,12 @@ export type AnalysisConclusionPushDecision = Readonly<{
   skipped?: 'same-direction' | 'quota-day' | 'quota-module' | 'no-direction'
 }>
 
+/** 两段动作的前缀（服务层同字副本，与文案表同字；守卫逐条对齐）。 */
+function sessionPlanCopy(language: AnalysisPushLanguage, key: 'suggested' | 'avoid'): string {
+  const copy = { 'zh-CN': { suggested: '建议：', avoid: '避免：' }, 'en-US': { suggested: 'Do: ', avoid: 'Avoid: ' } } as const
+  return copy[language][key]
+}
+
 /** 正文语言：含中日韩字符按中文算，否则按英文算。只用来选方向词与排版。 */
 export function bodyLanguageOf(text: string): AnalysisPushLanguage {
   return /[\u3400-\u9fff]/.test(text) ? 'zh-CN' : 'en-US'
@@ -240,6 +246,8 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   summary: string
   reason?: string
   direction: AnalysisConclusionDirection
+  /** 盘口的两段动作：推送里必须各有一次，读者要的是「我该干什么」。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
 }>): Readonly<{ text: string; language: AnalysisPushLanguage }> {
   const summary = input.summary.trim()
   const reason = (input.reason ?? '').trim()
@@ -255,7 +263,14 @@ export function buildAnalysisConclusionBody(input: Readonly<{
   const term = directionTerm(input.direction, language)
   // 一句一行对**中英都成立**（产品经理 2026-12-02 A5：排版与语言无关）；
   // 只有方括号按语言分支——中文 `【偏空】`，英文不加括号但**仍独立成行**。
-  const text = [...lines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
+  // 盘口：两段动作跟着结论走，各占一行（读数留在详情，推送只给「做什么/别做什么」）。
+  const planLines = input.sessionPlan === undefined
+    ? []
+    : [
+      `${sessionPlanCopy(language, 'suggested')}${input.sessionPlan.suggested.trim()}`,
+      `${sessionPlanCopy(language, 'avoid')}${input.sessionPlan.avoid.trim()}`
+    ]
+  const text = [...lines, ...planLines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
   return Object.freeze({ text, language })
 }
 
@@ -434,6 +449,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
    * ——「来源未知」是一个诚实的答案，「猜一个」不是。
    */
   originCategory?: TriggerOriginCategory
+  /** 盘口的两段动作：推送正文里各占一行。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   /** 这次运行的模块 id（`AnalysisRun.moduleId`）：标题的徽记与干支名按它取。 */
   originModuleId?: string | null
   /** 去重键的第一分量：这一跑的触发键（手动发送是 `manual:<事件组>`）。 */
@@ -443,7 +460,10 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   occurredAt: string
   centerOnly: boolean
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
-  const body = buildAnalysisConclusionBody({ summary: input.summary, direction: input.direction })
+  const body = buildAnalysisConclusionBody({
+    summary: input.summary, direction: input.direction,
+    ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan })
+  })
   const badgeKey = analysisConclusionPushBadgeKeyOf({
     moduleId: input.originModuleId ?? undefined,
     category: input.originCategory ?? 'unknown'

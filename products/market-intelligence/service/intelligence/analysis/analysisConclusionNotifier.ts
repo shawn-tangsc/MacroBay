@@ -35,6 +35,8 @@ export type AnalysisConclusionNotice = Readonly<{
   moduleId?: string | null
   summary: string
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
+  /** 盘口的两段动作（避免／建议）：手机推送要给读者「该干什么」，读数留在详情。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   occurredAt: string
 }>
 
@@ -109,6 +111,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
+          ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
           direction: notice.conclusionDirection,
           // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。
           originCategory: triggerOriginOf({

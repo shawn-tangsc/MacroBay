@@ -30,6 +30,22 @@ const basePhone = {
   sentToday: { byBucket: 0, module: 0 }
 }
 
+describe('盘口推送带上两段动作', () => {
+  it('puts 建议 and 避免 on their own lines before the direction, and keeps readings out', () => {
+    const body = buildAnalysisConclusionBody({
+      summary: '这一盘由欧洲盘短线资金主导，反弹乏力。',
+      direction: 'bearish',
+      sessionPlan: { avoid: '别在薄盘追第一根', suggested: '等回踩确认再分批进' }
+    })
+    const lines = body.text.split('\n')
+    expect(lines).toContain('建议：等回踩确认再分批进')
+    expect(lines).toContain('避免：别在薄盘追第一根')
+    expect(lines.at(-1)).toBe('【偏空】')
+    // 推送正文不带读数列表：只有一段局面 + 两段动作 + 方向。
+    expect(body.text).not.toMatch(/\d+(\.\d+)?%/)
+  })
+})
+
 describe('who gets woken up', () => {
   // 2026-12-01 用户口径：每一次发布都自动推手机。产品经理签字去掉了「同向只进中心」那一档；
   // 剩下的收窄只有配额，且配额那条是防跑飞的闸，不是偏好。
