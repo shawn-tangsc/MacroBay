@@ -74,7 +74,7 @@ historical answer does not silently use it.
 
 ## Data and third-party services
 
-The MIT license covers the code, not market data or provider content. MacroBay does not resell,
+The AGPL-3.0 license covers the code, not market data or provider content. MacroBay does not resell,
 host, or proxy third-party data. Your use of a provider is governed by that provider's terms.
 
 [Data and third-party services](./reference/data-disclaimer.md)
@@ -145,4 +145,4 @@ time. See [Status and limitations](reference/status-and-limitations.md).
 
 ## License
 
-[MIT](../LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](../LICENSE) © 2026 MacroBay contributors

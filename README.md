@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-0f766e?style=flat-square"></a>
+  <a href="./LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0f766e?style=flat-square"></a>
   <a href="./docs/reference/status-and-limitations.md"><img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-d97706?style=flat-square"></a>
   <a href="https://github.com/shawn-tangsc/MacroBay/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shawn-tangsc/MacroBay/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Platform: macOS" src="https://img.shields.io/badge/platform-macOS-111111?style=flat-square">
@@ -278,7 +278,7 @@ Chinese documentation: [docs/README.zh-CN.md](./docs/README.zh-CN.md)
 
 ## Data and privacy
 
-MacroBay is a client for providers you configure. The MIT license covers the code, not the data.
+MacroBay is a client for providers you configure. The AGPL-3.0 license covers the code, not the data.
 There is no MacroBay-hosted data service, no resale, and no proxy: your data stays on your machine
 and credentials stay in the local secret store. You are responsible for provider terms, keys, rate
 limits, and any commercial use.
@@ -304,4 +304,8 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10. Local AI development notes
 
 ## License
 
-[MIT](./LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
+
+Use it, change it, run it yourself, share it — no fee, no permission needed. The one thing not
+allowed: taking a modified version, running it as a hosted service for others, and keeping your
+changes closed. Data, your own keys and what is on your machine are outside this license.

@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="./LICENSE"><img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-0f766e?style=flat-square"></a>
+  <a href="./LICENSE"><img alt="许可证：AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-0f766e?style=flat-square"></a>
   <a href="./docs/reference/status-and-limitations.md"><img alt="状态：alpha" src="https://img.shields.io/badge/status-alpha-d97706?style=flat-square"></a>
   <a href="https://github.com/shawn-tangsc/MacroBay/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shawn-tangsc/MacroBay/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="平台：macOS" src="https://img.shields.io/badge/platform-macOS-111111?style=flat-square">
@@ -247,7 +247,7 @@ English documentation: [docs/README.md](./docs/README.md)
 
 ## 数据与隐私
 
-MacroBay 是你所配置供应商的客户端。MIT 许可证覆盖代码，不覆盖数据。没有 MacroBay 托管的数据
+MacroBay 是你所配置供应商的客户端。AGPL-3.0 许可证覆盖代码，不覆盖数据。没有 MacroBay 托管的数据
 服务，没有转售，也没有代理：数据留在你的机器上，密钥留在本地密钥存储里。供应商条款、密钥、
 速率限制以及任何商业用途由你负责。
 
@@ -271,4 +271,7 @@ Electron 41 · React 19 · TypeScript 5.8 · pnpm 10。本地 AI 开发笔记可
 
 ## 许可证
 
-[MIT](./LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](./LICENSE) © 2026 MacroBay contributors
+
+你可以自己用、改、自己部署、分享给朋友，都不用付费、不用申请。只有一件事不允许：把改过的版本
+做成对外经营的托管服务，却不公开你的改动。数据、你自己的 Key、你本机上的东西都不在这份许可里。

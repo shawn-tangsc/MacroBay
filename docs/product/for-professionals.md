@@ -43,7 +43,7 @@ Funding and positioning, stablecoin supply and ETF flows, risk appetite, DXY / g
 to BTC and ETH on one scale, and the macro prints that reprice all of it.
 
 **5. You own the stack.**
-Local-first, MIT, your own keys and your own model provider. The source registry is data-driven and
+Local-first, open source (AGPL-3.0), your own keys and your own model provider. The source registry is data-driven and
 extensible, so a missing feed is a configuration task, not a fork.
 
 ## How it fits an existing workflow

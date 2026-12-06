@@ -5,7 +5,7 @@
   "version": "0.4.6",
   "description": "Local-first AI desktop workspace for traceable market intelligence.",
   "author": "MacroBay contributors",
-  "license": "MIT",
+  "license": "AGPL-3.0",
   "packageManager": "pnpm@10.20.0",
   "engines": {
     "node": ">=22"

@@ -64,7 +64,7 @@ pnpm dev
 
 ## 数据与第三方服务
 
-MIT 许可证只覆盖代码，不覆盖行情数据或供应商内容。MacroBay 不转售、不托管、不代理第三方数据；
+AGPL-3.0 许可证只覆盖代码，不覆盖行情数据或供应商内容。MacroBay 不转售、不托管、不代理第三方数据；
 你对供应商的使用受该供应商条款约束。
 
 [数据与第三方服务](./reference/data-disclaimer.zh-CN.md)
@@ -132,4 +132,4 @@ Windows x64 安装器可构建、可发布，未做真机安装验收（缺 Wind
 
 ## 许可证
 
-[MIT](../LICENSE) © 2026 MacroBay contributors
+[AGPL-3.0](../LICENSE) © 2026 MacroBay contributors

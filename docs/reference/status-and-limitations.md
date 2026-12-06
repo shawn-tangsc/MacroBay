@@ -77,7 +77,7 @@ hiding it.
   masked previews.
 - Backups and migration are the user's responsibility. See
   [Privacy and security](../platform/privacy-and-security.md).
-- The MIT license covers the code, not third-party data. See
+- The AGPL-3.0 license covers the code, not third-party data. See
   [Data and third-party services](./data-disclaimer.md).
 - The product is not a hosted service and has no account recovery.
 
