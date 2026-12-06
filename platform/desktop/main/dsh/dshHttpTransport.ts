@@ -52,7 +52,20 @@ export function botTextsOf(page: unknown): readonly Readonly<{ seq: number; turn
   return out
 }
 
-type ChatState = { baselineCount: number; stablePolls: number; lastCount: number }
+/**
+ * 一轮对话的基线（**按 seq，不按条数**）。
+ *
+ * 2026-12-06 真机：`chat` 一页最多 60 条，满页之后新回答会把最老的一条挤出去，**页内 bot 行数不变**。
+ * 拿条数当基线就永远看不到新文本：酉鸡 Q1 明明 1.1 秒就答完了，端口白等 120 秒 watchdog 判超时，
+ * 界面还显示「模型输出格式不符合要求」。基线因此改记「发送时页内最大的 seq」，
+ * 判定只看「有没有 seq 更大的 bot 文本」；条数只用来判两次轮询之间有没有变化。
+ */
+type ChatState = { baselineCount: number; baselineSeq: number; stablePolls: number; lastMaxSeq: number }
+
+/** 页内最大的条目 seq；没有 seq 就返回 0（老形态，退回按条数判）。 */
+function maxSeqOf(texts: readonly Readonly<{ seq: number }>[]): number {
+  return texts.reduce((max, item) => (Number.isInteger(item.seq) && item.seq > max ? item.seq : max), 0)
+}
 
 export function createDshHttpTransport(input: Readonly<{
   /** 固定 url（旧形态，测试用）。真正接线用下面的 `resolveUrl`。 */
@@ -129,7 +142,8 @@ export function createDshHttpTransport(input: Readonly<{
       // 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
       const page = await readChat(botId)
       const baselineCount = botTextsOf(page).length
-      chats.set(botId, { baselineCount, stablePolls: 0, lastCount: baselineCount })
+      const baselineSeq = maxSeqOf(botTextsOf(page))
+      chats.set(botId, { baselineCount, baselineSeq, stablePolls: 0, lastMaxSeq: baselineSeq })
       const sent = await post('send', { sessionId: botId, text, requestId: idempotencyKey })
       if (!sent.ok) {
         return {
@@ -144,11 +158,15 @@ export function createDshHttpTransport(input: Readonly<{
       if (await endpointOf() === undefined) return { runId, status: 'stopped', error: { code: 'dsh-unavailable' } }
       const page = await readChat(runId)
       const texts = botTextsOf(page)
-      const state = chats.get(runId) ?? { baselineCount: 0, stablePolls: 0, lastCount: 0 }
-      const fresh = texts.filter((item) => item.seq > 0 ? true : true).slice(state.baselineCount)
-      if (texts.length === state.lastCount) state.stablePolls += 1
+      const state = chats.get(runId) ?? { baselineCount: 0, baselineSeq: 0, stablePolls: 0, lastMaxSeq: 0 }
+      // 有 seq 就按 seq 取（满页也看得见新回答）；整页都没有 seq 的老形态才退回按条数切。
+      const fresh = state.baselineSeq > 0
+        ? texts.filter((item) => item.seq > state.baselineSeq)
+        : texts.slice(state.baselineCount)
+      const maxSeq = maxSeqOf(texts)
+      if (maxSeq === state.lastMaxSeq) state.stablePolls += 1
       else state.stablePolls = 0
-      state.lastCount = texts.length
+      state.lastMaxSeq = maxSeq
       chats.set(runId, state)
       if (fresh.length === 0) return { runId, status: 'running' }
       if (state.stablePolls < 2) return { runId, status: 'running' }

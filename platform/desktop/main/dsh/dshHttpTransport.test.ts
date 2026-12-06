@@ -67,6 +67,41 @@ describe('DSH host 桥传输层', () => {
     expect(await transport.readRun('session-abc')).toMatchObject({ status: 'completed', output: { text: '在' } })
   })
 
+  /**
+   * 2026-12-06 真机：酉鸡页面满 60 条之后，新回答把最老的一条挤出去，**页内 bot 行数不变**。
+   * 旧判据拿「条数」当基线，于是永远看不到「新文本」，每问都白等 120 秒 watchdog ——
+   * 19:20 那次 Q1 明明 1 秒就答完了，端口却报 timeout。
+   * 判据改成按 seq：只要出现比基线更大的 seq 的 bot 文本，就是这一轮的输出。
+   */
+  it('sees the answer when the chat page is full and its row count never changes', async () => {
+    // 一页固定 60 条（30 条 bot + 30 条用户）；新回答进来时最老的一对滑出窗口。
+    const fullPage = (botTexts: readonly string[], offset = 0) => ({
+      sessionId: 'session-abc',
+      items: botTexts.flatMap((text, index) => [
+        { kind: 'bot', text, seq: 100 + (offset + index) * 2 },
+        { kind: 'user', text: `问 ${offset + index}`, seq: 101 + (offset + index) * 2 }
+      ]),
+      cursor: null
+    })
+    const before = Array.from({ length: 30 }, (_, index) => `旧回答 ${index}`)
+    const after = [...before.slice(1), '过去 8 小时上涨：BTC +2.24%']
+    let polls = 0
+    const fetchImpl = transportOf({
+      chat: () => {
+        polls += 1
+        // 基线是满页；之后每一页都还是 30 条 bot 文本（旧的那条被挤掉了）。
+        return polls <= 1 ? fullPage(before) : fullPage(after, 1)
+      }
+    })
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+    await transport.postMessage({ botId: 'session-abc', text: '这一问', idempotencyKey: 'k-full' })
+    expect(await transport.readRun('session-abc')).toMatchObject({ status: 'running' })
+    expect(await transport.readRun('session-abc')).toMatchObject({ status: 'running' })
+    expect(await transport.readRun('session-abc')).toMatchObject({
+      status: 'completed', output: { text: '过去 8 小时上涨：BTC +2.24%' }
+    })
+  })
+
   it('maps 405 to its own code instead of a generic run failure', async () => {
     const fetchImpl = (async (_url: string, init?: RequestInit) => {
       if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303 })
