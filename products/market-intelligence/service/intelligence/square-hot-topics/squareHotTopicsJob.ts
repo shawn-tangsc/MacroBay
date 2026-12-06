@@ -41,7 +41,7 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
         return
       }
       try {
-          deps.jobRuntime.setSchedule({
+        deps.jobRuntime.setSchedule({
           id: squareHotTopicsJobPolicy.jobId,
           owner: 'product',
           productId: squareHotTopicsJobPolicy.productId,
@@ -51,7 +51,7 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
           audience: 'user',
           trigger: { kind: 'interval', intervalMs: squareHotTopicsJobPolicy.intervalMs, anchor: 'lastComplete' },
           payload: {}
-        } as never)
+        })
       } catch (error) {
         // 注册失败不再是静默：2026-12-06 那次 `audience` 写错被 `.catch(() => undefined)` 吞掉，
         // 表现成「任务一次都没跑过」而日志里一个字都没有。
