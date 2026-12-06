@@ -161,6 +161,28 @@ describe('UI token file', () => {
   })
 
   /**
+   * `--danger` 当**正文**压 `--surface` 时，两套主题都必须过 4.5:1。
+   *
+   * `check:danger-color` 只数出现次数、不量对比度：谁把红调一点，计数不变、门禁照样绿，字就掉到 4.5
+   * 以下。深色现值 `#e04a4f` 压 `#14171c` 是 4.5009——余量 0.0009，再深一点就破线；浅色 5.3276。
+   * 两处 `--danger` / `--surface` 都住在壳层 `styles.css` 的两个主题块里，跨块读法与上面两条同源。
+   * 这是**正文**判据；下面那条 3:1 的是月格红点，两件事不互相顶替。
+   */
+  it('keeps --danger readable as body text on --surface, in both themes', () => {
+    const shell = readFileSync(join(ROOT, 'apps/desktop-shell/src/renderer/src/styles.css'), 'utf8')
+    const blocks = {
+      dark: shell.slice(shell.indexOf(':root {'), shell.indexOf(':root[data-theme="light"]')),
+      light: shell.slice(shell.indexOf(':root[data-theme="light"]'), shell.indexOf(':root[data-platform='))
+    } as const
+    for (const theme of ['dark', 'light'] as const) {
+      const danger = hexOf(blocks[theme], 'danger')
+      const surface = hexOf(blocks[theme], 'surface')
+      expect(contrast(danger, surface), `${theme === 'dark' ? '深色' : '浅色'}：${danger} 压在 ${surface} 上`)
+        .toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  /**
    * 深色 `--danger` 当**非文字危险标记**（月格里那颗红点）用时，量的是它实际压着的两种格子底色，
    * 门槛是图形 3:1——不是正文的 4.5（正文那条归 `check:danger-color` 的基线，两件事不互相顶替）。
    *
