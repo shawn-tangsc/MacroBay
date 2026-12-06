@@ -57,8 +57,17 @@ const CODE_TOKEN = /[a-z0-9]+(?:-[a-z0-9]+)+/gu
  */
 const IDENTITY_KEYS = new Set(['calendarEventKey', 'direction', 'horizon', 'status', 'asset', 'stance'])
 
+/**
+ * 值是**时刻/日期**的结构字段：它们不是给读者读的句子，带 ISO 是正常的。
+ *
+ * 2026-12-06 的真机误拒：模型把失效条件写成 `{"kind":"instant","at":"2026-12-06T05:19:00.000Z"}`
+ * 是契约要求的形状，却被「正文里出现机器时刻」拒掉——判据只有「键是不是正文」这一层，
+ * 不看这个键装的是不是一个时刻。
+ */
+const TIMESTAMP_KEYS = new Set(['at', 'asOf', 'dataCutoff', 'timestamp', 'time', 'publishedAt', 'occurredAt', 'generatedAt', 'startedAt', 'completedAt', 'editionDate'])
+
 const isIdentityKey = (key: string): boolean =>
-  IDENTITY_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids')
+  IDENTITY_KEYS.has(key) || TIMESTAMP_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids') || key.endsWith('At')
 
 function collectVisibleStrings(value: unknown, into: string[]): void {
   if (typeof value === 'string') {

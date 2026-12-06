@@ -11,6 +11,20 @@ import { analysisInternalReasonCodes, readerVisibleTextDefect } from './analysis
  *
  * 判据只看形状，不读句子；这三条都不许退化成「禁词表」。
  */
+describe('机器时刻只看正文，不看装时刻的结构字段', () => {
+  it('accepts human-readable instants and timestamps kept in identity/metadata fields', () => {
+    // 人话时刻：读者能读，不是缺陷。
+    expect(readerVisibleTextDefect({ conclusion: { summary: '截至 2026-12-06 05:19 UTC，定价约 97%' } })).toBeUndefined()
+    // 契约要求的结构时刻（失效条件指向某一刻）：带 ISO 是正确形状，不是「正文没格式化」。
+    expect(readerVisibleTextDefect({ scenarios: [{ invalidation: { kind: 'instant', at: '2026-12-06T05:19:00.000Z' } }] })).toBeUndefined()
+  })
+
+  it('still rejects a machine instant written into the prose itself', () => {
+    expect(readerVisibleTextDefect({ conclusion: { summary: '开于 2026-12-06T05:19Z 的发布之后' } }))
+      .toEqual({ kind: 'raw-instant', value: '2026-12-06T05:19Z' })
+  })
+})
+
 describe('读者可见正文的形状判据', () => {
   it('catches a folding tag, and does not fire on a comparison sign', () => {
     expect(readerVisibleTextDefect({ conclusion: { summary: '四、数据缺口</details> <details><summary><b>x</b>' } }))
