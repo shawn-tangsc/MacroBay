@@ -256,7 +256,7 @@ mi: miText['zh-CN'],
           },
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
-            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-empty-answer': '模型这次没有给出回答，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
             /**
              * 失败详情（用户 2026-11-30）：具名原因、打开会话、模型原始输出。
              * 原因按 `failure_detail_code` 分档说；「没记录」与「没原因」是两句话。
@@ -271,6 +271,20 @@ mi: miText['zh-CN'],
               extra: '多了 {keys}',
               code: '失败原因：{code}',
               notRecorded: '这次没有记录失败原因（旧版本运行）',
+              dialogue: {
+                template: '{question}：{reason}。',
+                unknownQuestion: '这次盘口分析的某一问',
+                unknownReason: '没有拿到可用的回答',
+                questions: {
+                  previous: '第一问（过去 8 小时怎么走）', judgement: '第二问（是什么在主导）',
+                  expectation: '第三问（后面 8 小时预期）', plan: '第四问（该怎么做）', chip: '第五问（方向与置信度）'
+                },
+                reasons: {
+                  timeout: '没等到回答（超时）', 'empty-answer': '模型没有给出回答',
+                  'number-not-traced': '写到的数字在本次快照里找不到出处', 'model-not-ready': '模型还没就绪',
+                  'text-invoker-missing': '调用通路没接上（我们这边的问题）', threw: '调用中断了'
+                }
+              },
               details: { 'analysis-macro-release-missing-field': '这条分析没把这场发布讲全：要么正文没有引用这场发布，要么实际值/预期/前值三条读数没都进到结论里，已拒绝发布。', 'analysis-sentiment-without-news-fact': '这条解读只引了行情读数，没有引用触发它的那条新闻，已拒绝发布。至少要有一条说明那条新闻与这次判断的关系。', 'trigger-ledger-unreadable': '这次运行对应的触发记录读不到，属于我们这边的读取失败，不是模型写错。请重试。', 'analysis-market-state-without-trigger-leg': '这条分析没引用触发它的那条腿的读数（纳指 / BTC / ETH / 美元 / 黄金之一），已拒绝发布。三条周期建议里至少有一条要说明这条腿当时怎么走。', 'analysis-direction-not-allowed': '三周期操作方向里出现了「暂不判断」或「信号冲突」，已拒绝发布。三个周期都必须给出可执行方向（偏多 / 偏空 / 震荡）。', 'analysis-markup-in-body': '这一版的正文里带上了网页标记（折叠标签）。模型把界面该做的事写进了正文，所以没有发布。正文只需小标题与内容；可以点「重新分析」再跑一次。', 'analysis-raw-instant-in-body': '这一版的正文里写了机器时刻（例如 2026-12-06T00:00:00.000Z）。这种写法读不懂，读者看到的时刻应由界面统一格式化，所以没有发布。可以点「重新分析」再跑一次。', 'analysis-internal-code-in-body': '这一版的正文里出现了内部原因码（例如 option-skew-query-unavailable）。读者看到的是人话，缺数据要写「这次没拿到」并说清哪一块，所以没有发布。可以点「重新分析」再跑一次。', 'http-429': '模型服务限流（429），这次没跑完。', 'http-4xx': '模型服务拒绝了这次请求（4xx）。', 'http-5xx': '模型服务返回了服务端错误（5xx）。', 'connect-failed': '连不上模型服务（连接被拒绝或中断）。', 'gateway-timeout': '模型调用超时，预算用完还没返回。', 'upstream-aborted': '这次调用被上游按预算切断了（约 55 秒以上）。', 'network-not-ready': '启动时网络还没就绪，这次请求没发出去。', 'model-not-selected': '这次没解析出要用的模型，请求没发出去。', 'provider-other': '模型服务返回错误，原因无法再细分。', 'runtime-stopped': '应用在这次分析中途退出，运行被中断。', 'run-stalled': '这次运行卡住超时，被判定为失败。', 'restart-expired': '重启后这次分析已过期，没有再补跑。', 'news-trigger-retired': '触发它的那条新闻已被取代，这次分析作废。' },
               sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
               rawOutput: { title: '模型原始输出', loading: '正在读取…', empty: '这次没有留下模型输出', absent: '这次调用没有留下输出', corrupt: '这段输出读不出来（归档损坏）', withheld: '这段输出被扣下了（可能含凭据）', truncated: '只显示前 {count} 个字符', redacted: '原文里有凭据，已替换成 [REDACTED]', call: '第 {n} 次调用', unreadable: '这次运行的输出读不到', retry: '重试' }
@@ -2361,7 +2375,7 @@ mi: miText['en-US'],
           },
           analysisTimeline: {
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
-            failureReasons: { 'analysis-trigger-ledger-unreadable': 'The trigger record could not be read (a read failure on our side), so this analysis did not run. Try again.', 'analysis-invalid-output-schema': 'Model output did not match the required format. Retry.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': 'The trigger record could not be read (a read failure on our side), so this analysis did not run. Try again.', 'analysis-invalid-output-schema': 'Model output did not match the required format. Retry.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-empty-answer': 'The model returned no answer this time. Retry.', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
             /**
              * Failure detail (user, 2026-11-30): the named reason, the run's session, and the raw model answer.
              * The reason is tiered by `failure_detail_code`; "not recorded" and "no reason" are different sentences.
@@ -2376,6 +2390,20 @@ mi: miText['en-US'],
               extra: 'unexpected {keys}',
               code: 'Failure reason: {code}',
               notRecorded: 'This run did not record a failure reason (older version).',
+              dialogue: {
+                template: '{question}: {reason}.',
+                unknownQuestion: 'one of the session questions',
+                unknownReason: 'no usable answer came back',
+                questions: {
+                  previous: 'Question 1 (how the last 8 hours went)', judgement: 'Question 2 (what is driving it)',
+                  expectation: 'Question 3 (what the next 8 hours may bring)', plan: 'Question 4 (what to do)', chip: 'Question 5 (direction and confidence)'
+                },
+                reasons: {
+                  timeout: 'no answer arrived before it timed out', 'empty-answer': 'the model returned nothing',
+                  'number-not-traced': 'a number in it has no source in this snapshot', 'model-not-ready': 'the model was not ready',
+                  'text-invoker-missing': 'the call path was not wired (our side)', threw: 'the call was interrupted'
+                }
+              },
               details: { 'analysis-macro-release-missing-field': 'This analysis did not cover the release: either its body never cited the release, or one of the actual / consensus / previous readings never reached the conclusion, so it was not published.', 'analysis-sentiment-without-news-fact': 'This analysis cited market readings but never the news story that triggered it, so it was not published. At least one point must connect that story to the judgement.', 'trigger-ledger-unreadable': 'The trigger record for this run could not be read — a read failure on our side, not a bad model answer. Try again.', 'analysis-market-state-without-trigger-leg': 'This analysis never cited the reading of the leg that triggered it (Nasdaq 100 / BTC / ETH / US dollar / gold), so it was not published. At least one horizon must say how that leg moved.', 'analysis-markup-in-body': 'This version wrote web markup (folding tags) into the body. Folding belongs to the interface, not the text, so it was not published. Run it again with “Analyze again”.', 'analysis-raw-instant-in-body': 'This version wrote a machine instant (for example 2026-12-06T00:00:00.000Z) into the body. Readers cannot use that form — the interface formats every time — so it was not published. Run it again with “Analyze again”.', 'analysis-internal-code-in-body': 'This version wrote an internal reason code (for example option-skew-query-unavailable) into the body. Readers need plain words — write what could not be read and which part — so it was not published. Run it again with “Analyze again”.', 'analysis-direction-not-allowed': 'An operation direction was \'undecided\' or \'mixed\', so the analysis was not published. All three horizons must give an actionable direction (bullish / bearish / range).', 'http-429': 'The model service rate-limited the call (429), so this run did not finish.', 'http-4xx': 'The model service refused this request (4xx).', 'http-5xx': 'The model service returned a server error (5xx).', 'connect-failed': 'Could not reach the model service (the connection was refused or dropped).', 'gateway-timeout': 'The model call timed out; its budget ran out before an answer.', 'upstream-aborted': 'The upstream cut this call at its budget (about 55 seconds or more).', 'network-not-ready': 'The network was not ready at startup, so this request was never sent.', 'model-not-selected': 'No model could be resolved for this call, so the request was never sent.', 'provider-other': 'The model service returned an error that cannot be told apart further.', 'runtime-stopped': 'The app exited in the middle of this analysis, so the run was interrupted.', 'run-stalled': 'This run stalled past its timeout and was marked failed.', 'restart-expired': 'This analysis expired across the restart and was not caught up.', 'news-trigger-retired': 'The news item that triggered it was superseded, so this analysis was retired.' },
               sessionEntry: { open: 'Open this session', aria: 'Open the session for this analysis', notOpened: 'This session did not open', loading: 'Checking the session…' },
               rawOutput: { title: 'Raw model output', loading: 'Reading…', empty: 'This run left no model output', absent: 'This call left no output', corrupt: 'This output cannot be read (the archive is damaged)', withheld: 'This output was withheld (it may contain credentials)', truncated: 'Showing the first {count} characters', redacted: 'The text contained credentials; they were replaced with [REDACTED]', call: 'Call {n}', unreadable: 'This run\'s output could not be read', retry: 'Retry' }

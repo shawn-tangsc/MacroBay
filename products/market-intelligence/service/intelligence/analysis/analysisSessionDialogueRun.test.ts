@@ -75,6 +75,43 @@ describe('盘口五问编排', () => {
     expect(rejected).toMatchObject({ kind: 'failed', questionId: 'previous', reason: 'number-not-traced' })
   })
 
+  /**
+   * 用户 2026-12-06 19:2x：单问超时后**自动重试一次**（同一问），仍超时才判失败。
+   * 2026-12-06 真机：Q1 其实 1.1 秒就答完了，端口却报超时——所以一次超时不能直接把整条判死。
+   */
+  it('retries a timed-out question once before giving up', async () => {
+    const answer: Record<string, string> = {
+      previous: '过去 8 小时 BTC 涨 2.24%。', judgement: '杠杆在加仓。', expectation: '偏震荡。',
+      plan: '别追。\n建议：等确认\n避免：追第一根', chip: '方向：震荡'
+    }
+    const calls: string[] = []
+    const invoke = vi.fn(async ({ questionId, callIndex }: { questionId: string; callIndex: number }) => {
+      calls.push(`${questionId}#${callIndex}`)
+      // 第一问第一次超时，第二次答上；其余照答。
+      if (questionId === 'previous' && callIndex === 1) return { ok: false as const, errorCode: 'timeout' }
+      return { ok: true as const, text: answer[questionId] ?? '' }
+    })
+    const result = await runSessionOpenDialogue({
+      language: 'zh-CN', slices: [], snapshotNumbers: [2.24], now: () => 0, invoke
+    })
+    expect(result.kind).toBe('ok')
+    // 重试用的是**同一问**、新的 call_index（io 表的唯一键是 run+call_index，不能复用）。
+    expect(calls.slice(0, 2)).toEqual(['previous#1', 'previous#2'])
+    expect(calls).toHaveLength(6)
+  })
+
+  it('fails the run when the same question times out twice', async () => {
+    const invoke = vi.fn(async ({ questionId }: { questionId: string }) =>
+      questionId === 'previous'
+        ? { ok: false as const, errorCode: 'timeout' }
+        : { ok: true as const, text: 'x' })
+    const result = await runSessionOpenDialogue({
+      language: 'zh-CN', slices: [], snapshotNumbers: [], now: () => 0, invoke
+    })
+    expect(result).toMatchObject({ kind: 'failed', questionId: 'previous', reason: 'timeout' })
+    expect(invoke).toHaveBeenCalledTimes(2)
+  })
+
   it('rejects an answer whose percentage the snapshot does not carry, naming it', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '上一轮 15 分钟从 -0.16% 转到 3.7%。',

@@ -833,19 +833,22 @@ describe('analysisOrchestrator', () => {
       await retryRunner.run({ analysisRunId: 'mi-ar-1' })
       expect(retryInvoke.mock.calls.length).toBeLessThan(5)
 
-      // Q1 拿不到 → 整条失败（不发布半截）。
-      let first = 0
-      const brokenInvoke = vi.fn(async () => (first++ === 0
-        ? { ok: false as const, errorCode: 'timeout' as const, trace: { taskId: 'mi-ar-1', durationMs: 1 } }
-        : { ok: true as const, output: 'x', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      // Q1 两次都超时 → 整条失败（不发布半截），且**按事实报码**：超时不是「格式不符合要求」。
+      const brokenText = vi.fn(async () => ({ ok: false as const, errorCode: 'timeout' as const }))
+      const status = vi.fn()
       const broken = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
-        structuredModelInvocation: { invoke: brokenInvoke } as never,
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), updateRunStatus: status }),
+        structuredModelInvocation: { invoke, invokeText: brokenText } as never,
         sessionDialogue: true,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
       const failed = await broken.run({ analysisRunId: 'mi-ar-1' })
       expect(failed.status).toBe('failed')
+      // 重试一次：两次都超时才判死（2026-12-06 19:2x 的硬要求）。
+      expect(brokenText).toHaveBeenCalledTimes(2)
+      expect(status.mock.calls.at(-1)?.[0]).toMatchObject({
+        status: 'failed', failureCode: 'analysis-timeout', failureDetailCode: 'dialogue-previous:timeout'
+      })
     })
 
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {

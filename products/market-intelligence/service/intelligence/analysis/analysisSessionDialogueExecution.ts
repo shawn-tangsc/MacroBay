@@ -1,5 +1,6 @@
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
+import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
@@ -75,8 +76,11 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     language: input.language,
     snapshotNumbers: facts.flatMap(fact => numbersIn(fact.value)),
     now: () => Date.parse(input.now()),
-    onAnswered: ({ questionId, ms, promptBytes }) => (input.log ?? console.log)(JSON.stringify({
-      marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: input.runId, questionId, ms, promptBytes
+    onAnswered: ({ questionId, ms, promptBytes, attempts }) => (input.log ?? console.log)(JSON.stringify({
+      marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: input.runId, questionId, ms, promptBytes, attempts
+    })),
+    onRetry: ({ questionId, attempt, errorCode }) => (input.log ?? console.log)(JSON.stringify({
+      marker: 'MI_ANALYSIS_DIALOGUE_RETRY', analysisRunId: input.runId, questionId, attempt, errorCode
     }))
   })
   if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
@@ -91,4 +95,18 @@ function numbersIn(value: unknown): number[] {
   if (typeof value === 'number') return [value]
   if (typeof value === 'string') return [...value.matchAll(/-?\d+(?:\.\d+)?/gu)].map(match => Number(match[0]))
   return []
+}
+
+/**
+ * 五问失败的原因码：**按原因给码，不按形状给码**。
+ *
+ * 2026-12-06 19:2x 真机：第一问超时，界面却显示「模型输出格式不符合要求」——原因是这里一律写了
+ * `invalidOutputSchema`。超时/空回答/传输错误各有各的码，读者看到的句子才对得上事实。
+ */
+export function dialogueFailureCodeOf(reason: string): string {
+  if (reason === 'timeout') return MARKET_ANALYSIS_ERROR_CODES.timeout
+  if (reason === 'empty-answer') return MARKET_ANALYSIS_ERROR_CODES.emptyAnswer
+  if (reason === 'number-not-traced') return MARKET_ANALYSIS_ERROR_CODES.missingEvidence
+  if (reason === 'model-not-ready' || reason === 'text-invoker-missing') return MARKET_ANALYSIS_ERROR_CODES.providerNotReady
+  return MARKET_ANALYSIS_ERROR_CODES.providerError
 }

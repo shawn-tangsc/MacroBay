@@ -183,6 +183,8 @@ export const MARKET_ANALYSIS_ERROR_CODES = Object.freeze({
   providerNotReady: 'analysis-provider-not-ready',
   providerError: 'analysis-provider-error',
   timeout: 'analysis-timeout',
+  /** 五问里某一问模型什么都没回（空回答）：与「格式不对」「超时」分开说。 */
+  emptyAnswer: 'analysis-empty-answer',
   cancelled: 'analysis-cancelled',
   invalidJson: 'analysis-invalid-json',
   invalidOutputSchema: 'analysis-invalid-output-schema',

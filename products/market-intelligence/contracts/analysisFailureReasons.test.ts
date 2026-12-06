@@ -60,3 +60,21 @@ describe('analysisFailureReasonOf', () => {
     expect(analysisFailureReasonOf('   ')).toEqual({ kind: 'not-recorded' })
   })
 })
+
+/**
+ * 盘口五问的 detail 是 `dialogue-<哪一问>:<什么原因>`（2026-12-06 真机：
+ * `dialogue-previous:timeout`）。它必须被解析成两段，而不是当成一个不明符号码原样上屏。
+ */
+describe('dialogue-<question>:<reason>', () => {
+  it('splits into the question and the reason', () => {
+    expect(analysisFailureReasonOf('dialogue-previous:timeout'))
+      .toEqual({ kind: 'dialogue', question: 'previous', reason: 'timeout' })
+    expect(analysisFailureReasonOf('dialogue-chip:empty-answer'))
+      .toEqual({ kind: 'dialogue', question: 'chip', reason: 'empty-answer' })
+  })
+
+  it('leaves other detail shapes alone', () => {
+    expect(analysisFailureReasonOf('shape:conclusion')).toMatchObject({ kind: 'shape-section' })
+    expect(analysisFailureReasonOf('http-429')).toEqual({ kind: 'code', code: 'http-429' })
+  })
+})

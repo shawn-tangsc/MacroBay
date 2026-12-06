@@ -37,8 +37,10 @@ export type SessionDialogueDeps = Readonly<{
    */
   sectionNumbers?: Readonly<Partial<Record<SessionOpenQuestionId, readonly number[]>>>
   now: () => number
+  /** 某一问重试了：留痕（超时重试必须能查到，不然一次超时会被当成模型没答）。 */
+  onRetry?: (input: Readonly<{ questionId: SessionOpenQuestionId; attempt: number; errorCode: string }>) => void
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
-  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; toolCalls?: number }>) => void
+  onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; attempts?: number; toolCalls?: number }>) => void
 }>
 
 const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
@@ -49,7 +51,6 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   const textOf = (output: { ok: true; text: string } | { ok: false; errorCode: string }): string => output.ok ? output.text : ''
   let callIndex = 0
   for (const question of sessionOpenQuestions) {
-    callIndex += 1
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
     const messages = buildSessionOpenQuestionMessage({
@@ -63,9 +64,29 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       previousAnswers: answers
     })
     const promptBytes = messages.reduce((sum, message) => sum + [...message.content].length, 0)
-    const result = await deps.invoke({ callIndex, questionId: question.id, messages }).catch(() => undefined)
+    /**
+     * 一次超时不判死：**同一问重试一次**（用户 19:2x 的硬要求）。
+     *
+     * 只对 `timeout` 重试：空回答、传输错误、模型没就绪重试也是同一个结果，只会把一次失败
+     * 拖成两倍时长。每次尝试用自己的 `callIndex`：io 表的唯一键是 `(run, call_index)`，
+     * 两行各记一次调用，「有一个录一个」才成立。
+     */
+    let result: Awaited<ReturnType<SessionDialogueDeps['invoke']>> | undefined
+    let text = ''
+    let attempts = 0
+    for (;;) {
+      attempts += 1
+      callIndex += 1
+      result = await deps.invoke({ callIndex, questionId: question.id, messages }).catch(() => undefined)
+      text = result === undefined ? '' : textOf(result).trim()
+      const timedOut = result !== undefined && result.ok === false && result.errorCode === 'timeout'
+      if (timedOut && attempts === 1) {
+        deps.onRetry?.({ questionId: question.id, attempt: attempts, errorCode: 'timeout' })
+        continue
+      }
+      break
+    }
     const ms = deps.now() - startedAt
-    const text = result === undefined ? '' : textOf(result).trim()
     const failed = result?.ok !== true || text === ''
     if (question.id === 'previous' || question.id === 'judgement') {
       if (failed) {
@@ -74,7 +95,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     }
     if (failed) {
       answers.push({ id: question.id, text: gapText })
-      deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes })
+      deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes, attempts })
       continue
     }
     // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
@@ -83,7 +104,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail: `${untraced.number} @ ${untraced.sentence}` }
     }
     answers.push({ id: question.id, text })
-    deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes })
+    deps.onAnswered?.({ questionId: question.id, text, ms, promptBytes, attempts })
   }
 
   const byId = new Map(answers.map(answer => [answer.id, answer.text]))

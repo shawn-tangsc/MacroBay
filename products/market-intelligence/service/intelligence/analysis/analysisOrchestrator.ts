@@ -35,7 +35,7 @@ import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
-import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
+import { dialogueFailureCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -287,7 +287,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         now: deps.now
       })
       if (dialogue.kind !== 'ok') {
-        return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, `dialogue-${dialogue.questionId}:${dialogue.reason}`)
+        // 原因码按事实给（超时就是超时），不一律算成「格式不对」；detail 仍记哪一问、什么原因。
+        return fail(runRecord.id, 'failed', dialogueFailureCodeOf(dialogue.reason), `dialogue-${dialogue.questionId}:${dialogue.reason}`)
       }
       const direction = dialogue.narrative.direction === '偏多' ? 'bullish' : dialogue.narrative.direction === '偏空' ? 'bearish' : 'range'
       const value = {

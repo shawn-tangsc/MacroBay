@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineClient'
-import { AnalysisFailurePanel, type AnalysisFailurePanelText } from './AnalysisFailurePanel'
+import { AnalysisFailurePanel, analysisFailureReasonSentence, type AnalysisFailurePanelText } from './AnalysisFailurePanel'
 
 /**
  * 失败详情里读者要的三件事（用户 2026-11-30）：
@@ -23,6 +23,13 @@ const text: AnalysisFailurePanelText = {
   code: '失败原因：{code}',
   notRecorded: '这次没有记录失败原因（旧版本运行）',
   details: { 'http-429': '模型服务限流（429），这次没跑完。' },
+  dialogue: {
+    template: '{question}：{reason}。',
+    unknownQuestion: '这次盘口分析的某一问',
+    unknownReason: '没有拿到可用的回答',
+    questions: { previous: '第一问（过去 8 小时怎么走）' },
+    reasons: { timeout: '没等到回答（超时）' }
+  },
   sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
   rawOutput: {
     title: '模型原始输出',
@@ -135,5 +142,23 @@ describe('AnalysisFailurePanel', () => {
     expect(loadRawOutput).toHaveBeenCalledTimes(1)
     expect(container.textContent).toContain('[REDACTED]')
     expect(container.textContent).toContain('原文里有凭据')
+  })
+})
+
+/**
+ * 2026-12-06 19:2x 真机：第一问超时，详情里原样显示 `dialogue-previous:timeout`，
+ * 粗码还说「模型输出格式不符合要求」。判据：这句话是人话，且不许出现内部拼接。
+ */
+describe('盘口五问的失败原因', () => {
+  it('turns dialogue-previous:timeout into a sentence about question one, never the raw code', () => {
+    const sentence = analysisFailureReasonSentence(text, 'dialogue-previous:timeout')
+    expect(sentence).toBe('第一问（过去 8 小时怎么走）：没等到回答（超时）。')
+    expect(sentence).not.toContain('dialogue-')
+    expect(sentence).not.toContain(':timeout')
+  })
+
+  it('falls back to plain words when the question or the reason is not in the table', () => {
+    expect(analysisFailureReasonSentence(text, 'dialogue-chip:weird-code'))
+      .toBe('这次盘口分析的某一问：没有拿到可用的回答。')
   })
 })

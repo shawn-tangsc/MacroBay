@@ -35,6 +35,14 @@ export type AnalysisFailureReason =
   | Readonly<{ kind: 'code'; code: string }>
   /** 旧版本没记下 detail：说「没有记录」，不说「没有原因」。 */
   | Readonly<{ kind: 'not-recorded' }>
+  /**
+   * 盘口五问里某一问没成：`dialogue-<哪一问>:<什么原因>`。
+   *
+   * 2026-12-06 19:2x 真机：这条 detail 原样上屏成「dialogue-previous:timeout」，而粗码说成
+   * 「模型输出格式不符合要求」。两个问题一起改：这里解析成「哪一问 + 什么原因」，
+   * 界面按这两段取人话拼一句。
+   */
+  | Readonly<{ kind: 'dialogue'; question: string; reason: string }>
 
 function isShapeSection(value: string): value is AnalysisOutputShapeSection {
   return Object.prototype.hasOwnProperty.call(analysisOutputShapeSections, value)
@@ -49,6 +57,8 @@ function isShapeSection(value: string): value is AnalysisOutputShapeSection {
 export function analysisFailureReasonOf(detail: string | null | undefined): AnalysisFailureReason {
   if (typeof detail !== 'string' || detail.trim().length === 0) return { kind: 'not-recorded' }
   const value = detail.trim()
+  const dialogue = /^dialogue-([a-z][a-z-]*):(.+)$/u.exec(value)
+  if (dialogue !== null) return { kind: 'dialogue', question: dialogue[1]!, reason: dialogue[2]! }
   if (value.startsWith('shape:top-level:')) {
     const details = value.slice('shape:top-level:'.length).split(',').filter(part => part.length > 0)
     const missing = details.filter(part => part.startsWith('missing-')).map(part => part.slice('missing-'.length))
