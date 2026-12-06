@@ -46,7 +46,7 @@ import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRun
 import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
 import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
 import { registerDshAnalysisAuthor } from './analysis/analysisDshAuthors'
-import { resolveDshBriefRuntime } from '@platform/desktop/main/dsh/dshProcessAccess'
+import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
 import { createEtfHistoryAsOf } from './public-query/etfHistoryAsOf'
@@ -391,8 +391,10 @@ export function getIntelligenceModule(
       matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey) !== undefined,
       author: createDshAnalysisInvocation({
         resolveRuntime: async () => {
-          const role = dshAnalysisRoleForTrigger('schedule.asia.open')
-          const runtime = role === undefined ? undefined : await resolveDshBriefRuntime({ botRoleKey: role.agentId })
+          // 触发键决定由哪只生肖写：三条 schedule.* 解析到酉鸡（认不出就没有作者，不猜）。
+          const run = { triggerKey: 'schedule.asia.open' }
+          const role = dshAnalysisRoleForTrigger(run.triggerKey)
+          const runtime = role === undefined ? undefined : await resolveDshRuntimeForRole(role.agentId)
           return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
         },
         timeoutMs: 600_000

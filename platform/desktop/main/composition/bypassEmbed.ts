@@ -52,6 +52,9 @@ export type BypassEmbedComposition = {
    * 用 DSH 跑任务的运行时入口（日报 runner 就取这个）：**地址按需拉起、不缓存**。
    * 解析不到真实 bot id 就返回 `undefined`——调用方据此给具名失败，不许退回本地 agent。
    */
+  /** 按角色键取 DSH 运行时（默认卯兔）；解析不到就 undefined，调用方给具名失败。 */
+  resolveDshRuntime: (roleKey?: string) => Promise<{ port: DshInvocationPort; botId: string } | undefined>
+  /** 旧名，转发到 `resolveDshRuntime()`（默认卯兔），保留给已接的调用方。 */
   resolveDshBriefRuntime: () => Promise<{ port: DshInvocationPort; botId: string } | undefined>
 }
 
@@ -223,6 +226,14 @@ export function createBypassEmbedComposition(input: {
    * 正式端口（http 传输 + 调用端口）：每次现问地址，共用同一个 `ensureRunning`。
    * 一个装配里只有这一处造端口，日报与自检不各写一份。
    */
+  /** 按角色键取运行时（默认卯兔）。放在对象之前定义，旧名转发直接调它。 */
+  const resolveDshRuntime = async (roleKey = 'zodiac-rabbit'): Promise<{ port: DshInvocationPort; botId: string } | undefined> => {
+    const botId = resolveDshBotId({ root: config.root, dshHome, roleKey })
+    if (botId === undefined) return undefined
+    triggerSelfCheck()
+    return { port: dshPort(), botId }
+  }
+
   const dshPort = (): DshInvocationPort =>
     createDshInvocationPort({ transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }) })
 
@@ -281,15 +292,14 @@ export function createBypassEmbedComposition(input: {
 
   return {
     /**
-     * 日报 runner 取的运行时：同一个 `ensureRunning`（不缓存地址）、同一份角色解析。
+     * 按角色键取运行时：同一个 `ensureRunning`（不缓存地址）、同一份角色解析。
      * 解析不到 bot id 就返回 `undefined`，调用方据此给具名失败——**不许退回本地 agent**。
+     *
+     * 2026-12-06 泛化：默认仍是卯兔（日报那条不变），传 `zodiac-rooster` 就是酉鸡（定时盘口）。
      */
-    resolveDshBriefRuntime: async () => {
-      const botId = resolveDshBotId({ root: config.root, dshHome, roleKey: 'zodiac-rabbit' })
-      if (botId === undefined) return undefined
-      triggerSelfCheck()
-      return { port: dshPort(), botId }
-    },
+    resolveDshRuntime,
+    // 旧名转发：日报那边已接的是这个，别改调用点。
+    resolveDshBriefRuntime: async () => resolveDshRuntime(),
     register: (ipcMain) => {
       // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
       void themeSync.sync()
