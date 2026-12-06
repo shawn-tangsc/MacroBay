@@ -161,12 +161,23 @@ export function createIntelligenceNewsSentiment(input: {
   })
   squareHotTopicsJob?.start()
   // 启动完成后按**当前**开关落一次注册表——不能只在「开关变化」时才 sync（冷启动会永远不注册）。
+  // 两件事**各包各自的 catch**（2026-12-06 第二次事故）：上一版一个大 catch 把 catchUp 的异常
+  // 也一起吞了，注释却写着「sync 已经写过日志」——补跑失败因此从头到尾没有落痕。
   void (async () => {
     try {
       await squareHotTopicsJob?.sync()
-      await squareHotTopicsJob?.catchUp()
     } catch {
-      // sync 自己已经写过带码的日志；这里不再吞第二次。
+      // `sync()` 注册失败时自己已经写过 state=failed 的日志；这里只保证不拖住启动。
+    }
+    try {
+      await squareHotTopicsJob?.catchUp()
+    } catch (error) {
+      // 补跑本身在 job 里已经记过结局；这一层兜的是「连 catchUp 调用都抛了」的最外层。
+      hooks?.log?.('warn', 'Square hot topics catch-up failed', {
+        marker: 'mi.square-hot-topics.capture',
+        state: 'failed',
+        reason: error instanceof Error ? error.name : 'Error'
+      })
     }
   })()
   /* 工具读的是这一份库（晚绑定：工具在模块组装之前就注册了）。 */

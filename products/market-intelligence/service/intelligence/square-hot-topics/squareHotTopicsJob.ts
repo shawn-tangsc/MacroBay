@@ -31,7 +31,25 @@ export type SquareHotTopicsJobDeps = Readonly<{
   catchUpDue?: () => boolean
 }>
 
+/** 这一轮抓到了什么：成功写行数与时刻，失败写码——补跑与调度两条路共用一句。 */
+function outcomeMessage(result: SquareHotTopicsRunResult): string {
+  return result.state === 'captured'
+    ? `Square hot topics captured: ${result.itemCount} rows at ${result.capturedAt}.`
+    : `Square hot topics not captured: ${result.reason}.`
+}
+
 export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
+  /** 结局落痕（补跑这条没有 `context.log`，走 deps.log；字段给排查用）。 */
+  const logOutcome = (level: 'info' | 'warn', result: SquareHotTopicsRunResult): void => {
+    deps.log?.({
+      level,
+      message: outcomeMessage(result),
+      fields: result.state === 'captured'
+        ? { marker: 'mi.square-hot-topics.capture', state: 'captured', itemCount: result.itemCount, capturedAt: result.capturedAt }
+        : { marker: 'mi.square-hot-topics.capture', state: 'failed', reason: result.reason }
+    })
+  }
+
   return {
     /** 开关状态 → 注册表状态。两处都由它推，界面读 `listSchedules()`，不读开关（既有口径）。 */
     async sync(): Promise<void> {
@@ -69,25 +87,48 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
       deps.log?.({ level: 'info', message: 'Square hot topics schedule', fields: { marker: 'mi.square-hot-topics.schedule', state: 'registered', intervalMs: squareHotTopicsJobPolicy.intervalMs } })
     },
 
-    /** 注册之后立刻补一次（没有历史或已过期时）：首跑不该让读者干等一个周期。 */
+    /**
+     * 注册之后立刻补一次（没有历史或已过期时）：首跑不该让读者干等一个周期。
+     *
+     * **结局必须落痕**（2026-12-06 第二次事故）：上一版 `return deps.collect()` 把返回值直接丢掉，
+     * 失败时一个字不留；补跑抛异常也没人记。所以这里与 handler 用同一句话，抛异常也写一行。
+     */
     async catchUp(): Promise<SquareHotTopicsRunResult | undefined> {
       if (!await deps.isEnabled()) return undefined
       if (deps.catchUpDue?.() === false) return undefined
-      return deps.collect()
+      try {
+        const result = await deps.collect()
+        logOutcome(result.state === 'captured' ? 'info' : 'warn', result)
+        return result
+      } catch (error) {
+        // 抛异常也要有字：名字带上，不把启动链拖死（这条采集不是读者在等的东西）。
+        const name = error instanceof Error ? error.name : 'Error'
+        deps.log?.({
+          level: 'warn',
+          message: `Square hot topics not captured: threw:${name}`,
+          fields: { marker: 'mi.square-hot-topics.capture', state: 'failed', reason: `threw:${name}` }
+        })
+        return undefined
+      }
     },
 
     start(): void {
       deps.jobRuntime.registerHandler(squareHotTopicsJobPolicy.jobId, async (_payload, context) => {
         // 关掉之后不再花一次 10–20 秒的窗口。
         if (!await deps.isEnabled()) return
-        const result = await deps.collect()
-        await context.log({
-          level: result.state === 'captured' ? 'info' : 'warn',
-          // 失败一定带码：这条日志是排查「为什么没更新」的唯一线索。
-          message: result.state === 'captured'
-            ? `Square hot topics captured: ${result.itemCount} rows at ${result.capturedAt}.`
-            : `Square hot topics not captured: ${result.reason}.`
-        })
+        try {
+          const result = await deps.collect()
+          await context.log({ level: result.state === 'captured' ? 'info' : 'warn', message: outcomeMessage(result) })
+          logOutcome(result.state === 'captured' ? 'info' : 'warn', result)
+        } catch (error) {
+          const name = error instanceof Error ? error.name : 'Error'
+          await context.log({ level: 'warn', message: `Square hot topics not captured: threw:${name}` })
+          deps.log?.({
+            level: 'warn',
+            message: `Square hot topics not captured: threw:${name}`,
+            fields: { marker: 'mi.square-hot-topics.capture', state: 'failed', reason: `threw:${name}` }
+          })
+        }
       })
     }
   }

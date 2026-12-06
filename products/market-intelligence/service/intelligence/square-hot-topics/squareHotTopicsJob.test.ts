@@ -72,6 +72,33 @@ describe('squareHotTopicsJob', () => {
     expect(logs.some((entry) => entry.state === 'removed' && entry.reason === 'source-disabled')).toBe(true)
   })
 
+  it('logs a failed catch-up with its code, instead of dropping the result on the floor', async () => {
+    // 2026-12-06 第二次事故：`return deps.collect()` 把 {state:'failed', reason} 丢掉，日志零行。
+    const { runtime, logs } = jobRuntimeWithLogs()
+    const job = createSquareHotTopicsJob({
+      jobRuntime: runtime,
+      collect: async () => ({ state: 'failed', reason: 'waf-blocked' }),
+      isEnabled: async () => true,
+      catchUpDue: () => true,
+      log: (entry) => { logs.push(entry.fields as { state?: string; reason?: string }) }
+    })
+    await job.catchUp()
+    expect(logs.some((entry) => entry.state === 'failed' && entry.reason === 'waf-blocked')).toBe(true)
+  })
+
+  it('logs a thrown catch-up by name and does not take the startup chain down', async () => {
+    const { runtime, logs } = jobRuntimeWithLogs()
+    const job = createSquareHotTopicsJob({
+      jobRuntime: runtime,
+      collect: async () => { throw new TypeError('boom') },
+      isEnabled: async () => true,
+      catchUpDue: () => true,
+      log: (entry) => { logs.push(entry.fields as { state?: string; reason?: string }) }
+    })
+    await expect(job.catchUp()).resolves.toBeUndefined()
+    expect(logs.some((entry) => entry.state === 'failed' && entry.reason === 'threw:TypeError')).toBe(true)
+  })
+
   it('catches up once right after registering, so the first data does not wait a full cycle', async () => {
     const { runtime } = jobRuntimeWithLogs()
     const collect = vi.fn(async () => ({ state: 'captured' as const, itemCount: 10, capturedAt: '2026-12-06T15:00:00.000Z' }))
