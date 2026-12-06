@@ -147,6 +147,8 @@ export async function attemptChannelPush(input: {
       state: mapped.state,
       ...(mapped.reason === undefined ? {} : { reason: mapped.reason }),
       ...(result.messageId === undefined ? {} : { attemptId: result.messageId }),
+      ...(result.providerMessageId === undefined ? {} : { providerMessageId: result.providerMessageId }),
+      ...(record.sourceAgentId === undefined ? {} : { sourceAgentId: record.sourceAgentId }),
       at
     })
   }

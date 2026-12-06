@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+
+import type { NotificationRecord } from '../contracts/notificationContracts'
+import { findPushSourceAgent } from './notificationPushSource'
+
+/**
+ * 「这条推送是谁发的」的查找。键是 (channelId, 上游 message id)，不是尝试 id。
+ */
+function record(patch: Partial<NotificationRecord> = {}): NotificationRecord {
+  return {
+    id: 'notification-1',
+    owner: 'product',
+    productId: 'market-intelligence',
+    sourceId: 'market-intelligence.signal.triggered',
+    eventTypeId: 'market-intelligence.signal.triggered',
+    delivery: {
+      push: {
+        state: 'sent-accepted',
+        at: '2026-12-06T10:44:00.000Z',
+        channels: [{
+          channelId: 'channel-a',
+          state: 'sent-accepted',
+          attemptId: 'attempt-1',
+          providerMessageId: '450',
+          at: '2026-12-06T10:44:00.000Z'
+        }]
+      }
+    },
+    rendered: { 'zh-CN': { title: '申猴 · 重点舆情', body: '收到一条看空 BTC 的条目。', reason: '' } },
+    severity: 'info',
+    priority: 'normal',
+    channels: ['center'],
+    state: 'unread',
+    actions: [],
+    sourceAgentId: 'news-sentiment-analyst',
+    occurrenceCount: 1,
+    createdAt: '2026-12-06T10:44:00.000Z',
+    updatedAt: '2026-12-06T10:44:00.000Z',
+    ...patch
+  } as NotificationRecord
+}
+
+describe('findPushSourceAgent', () => {
+  it('finds the producing role by (channelId, upstream message id), with the text that was pushed', () => {
+    expect(findPushSourceAgent({
+      records: [record()], channelId: 'channel-a', providerMessageId: '450'
+    })).toEqual({ agentId: 'news-sentiment-analyst', text: '申猴 · 重点舆情\n收到一条看空 BTC 的条目。' })
+  })
+
+  it('does not guess: unknown message id, other channel, or a record with no producing role → null', () => {
+    expect(findPushSourceAgent({ records: [record()], channelId: 'channel-a', providerMessageId: '999' })).toBeNull()
+    expect(findPushSourceAgent({ records: [record()], channelId: 'channel-b', providerMessageId: '450' })).toBeNull()
+    expect(findPushSourceAgent({
+      records: [record({ sourceAgentId: undefined })], channelId: 'channel-a', providerMessageId: '450'
+    })).toBeNull()
+  })
+
+  it('matches only the upstream id — never the attempt id', () => {
+    // 以前把上游 message id 塞进 attemptId，于是「回复关联」按尝试 id 查，永远查不对。
+    expect(findPushSourceAgent({ records: [record()], channelId: 'channel-a', providerMessageId: 'attempt-1' })).toBeNull()
+  })
+
+  it('prefers the requested language and falls back to the other one', () => {
+    const bilingual = record({
+      rendered: {
+        'zh-CN': { title: '申猴 · 重点舆情', body: '中文正文', reason: '' },
+        'en-US': { title: 'Monkey · Sentiment', body: 'English body', reason: '' }
+      }
+    })
+    expect(findPushSourceAgent({ records: [bilingual], channelId: 'channel-a', providerMessageId: '450', language: 'en-US' })?.text)
+      .toContain('English body')
+  })
+})

@@ -50,7 +50,12 @@ export type ChannelDeliveryTransportResult =
    * `detail` 是**送到之后的上游凭据**（例如 Telegram 的 `message_id`），只作证据、不参与判定：
    * 没有它，「发到了」与「发到了别处」在库里长得一模一样（2026-11-10 的用户现场）。
    */
-  | { kind: 'delivered'; detail?: string }
+  | {
+    kind: 'delivered'
+    detail?: string
+    /** 上游那条消息的 id（Telegram 的 message_id 等）。和我们的尝试 id 不是一回事。 */
+    providerMessageId?: string
+  }
   /** `detail` 是通道自己给的一句话（已脱敏截断），只用于日志排查，不参与判定。 */
   | {
     kind: 'failed'
@@ -117,6 +122,12 @@ export type ChannelDeliveryResult = {
   replayed?: boolean
   /** 重放时这条终态**当初**落定的时刻（尝试行的 completed_at）：回执要写「首次 10:10」而不是「刚刚」。 */
   deliveredAt?: string
+  /**
+   * 上游给这条消息的 id（Telegram 的 message_id 等）。和 `attemptId` 不是一回事：
+   * attemptId 是我们投递尝试的主键，providerMessageId 是「对方那条消息」的身份。
+   * 手机「回复某条推送」要靠它把我们发出去的推送与来源角色对上。
+   */
+  providerMessageId?: string
   /** 上游给的「等多久再试」；只有 `delivery-rate-limited` 可能带，调用点据此内联重发一次。 */
   retryAfterMs?: number
 }

@@ -52,6 +52,8 @@ export type ChannelPushResult = {
    * 而通道服务不返回上游消息 id——它能给出、也能在投递审计里查到的就是这一串。
    */
   messageId?: string
+  /** 上游那条消息的 id：手机「回复某条推送」靠它找回来源角色。 */
+  providerMessageId?: string
 }
 
 /**
@@ -126,7 +128,11 @@ export function externalActionUrl(actions: readonly NotificationAction[] | undef
  */
 export function mapChannelDeliveryResult(result: ChannelDeliveryResult): ChannelPushResult {
   if (result.status === 'delivered') {
-    return { ok: true, ...(result.attemptId === null ? {} : { messageId: result.attemptId }) }
+    return {
+      ok: true,
+      ...(result.attemptId === null ? {} : { messageId: result.attemptId }),
+      ...(result.providerMessageId === undefined ? {} : { providerMessageId: result.providerMessageId })
+    }
   }
   if (result.status === 'unknown-after-send') return { ok: false, reason: 'unknown-after-send' }
   if (result.status === 'failed') return { ok: false, reason: 'channel-rejected' }

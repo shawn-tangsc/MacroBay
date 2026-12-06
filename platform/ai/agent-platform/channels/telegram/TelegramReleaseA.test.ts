@@ -142,7 +142,7 @@ describe('Telegram Release A contracts', () => {
     await transport.typing({ channelId: 'channel-a', providerConversationKey: '1' })
     // 送达要带上游 message_id：它是唯一能把「发到了」与「发到了别处」分开的证据。
     await expect(transport.send({ channelId: 'channel-a', providerConversationKey: '1', text: 'hello', idempotencyKey: 'opaque' }))
-      .resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":1}' })
+      .resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":1}', providerMessageId: '1' })
     // 正文现在一直按 plain 发（避免 MarkdownV2 被拒后每条发两遍）；上游仍拒一次时只重发一次 plain。
     expect(calls).toHaveLength(2)
     expect(calls.every((call) => call.plain === true && call.signal === controller.signal)).toBe(true)

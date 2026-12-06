@@ -101,6 +101,10 @@ export type PushChannelOutcome = {
   state: NotificationDeliveryPathState
   reason?: string
   attemptId?: string
+  /** 上游那条消息的 id（与 attemptId 不是一回事）：回复关联的查找键。 */
+  providerMessageId?: string
+  /** 这条推送是哪个角色产出的（通知提交时带；不带就不写，绝不从标题推）。 */
+  sourceAgentId?: string
   at: string
 }
 
@@ -240,6 +244,11 @@ export type NotificationRecord = {
   editionPosterCaption?: string
   /** 推送那一刻这一版的**海报表行**（#46）：`null`＝那一刻表里没有行（不是失败）；字段缺席＝不知道。 */
   editionPosterRow?: EditionPosterRow | null
+  /**
+   * 这条通知是哪个角色产出的（产品侧提交时带）。用途：手机「回复某条推送」时把提问交给它。
+   * **缺席就是没记**——绝不从标题或文案反解身份。
+   */
+  sourceAgentId?: string
   occurrenceCount: number
   /** 熔断折叠掉的原文条数；只有聚合记录有。原文不落库，但这个事实必须留下。 */
   collapsedCount?: number

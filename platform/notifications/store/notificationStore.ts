@@ -5,6 +5,7 @@ import {
   normalizeEditionPoster,
   normalizeEditionPosterRow,
   normalizePosterCaption,
+  normalizeRecordAdditions,
   normalizeRecordTimes
 } from './notificationRecordFields'
 import type { NotificationCopyParam, NotificationCopyParamRef } from '../contracts/notificationCopyPort'
@@ -117,18 +118,7 @@ export function normalizeNotificationRecord(value: unknown): NotificationRecord 
     ...(normalizeAppliedLevels(candidate.appliedLevels) === undefined
       ? {}
       : { appliedLevels: normalizeAppliedLevels(candidate.appliedLevels) }),
-    ...(normalizeEdition(candidate.edition) === undefined
-      ? {}
-      : { edition: normalizeEdition(candidate.edition) }),
-    ...(normalizeEditionPoster(candidate.editionPoster) === undefined
-      ? {}
-      : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
-    // 海报 caption 写进去就要读得回来：它是那条消息的正文，丢了读者看到的是「一张没有字的图」。
-    ...(normalizePosterCaption(candidate.editionPosterCaption) === undefined
-      ? {}
-      : { editionPosterCaption: normalizePosterCaption(candidate.editionPosterCaption) }),
-    // 海报行（#46）：`null`＝没有行、缺席＝不知道，判 `undefined` 才不把两者合并。
-    ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
+    ...normalizeRecordAdditions(candidate),
     dedupeKey: candidate.dedupeKey ? String(candidate.dedupeKey) : undefined,
     correlationId: candidate.correlationId ? String(candidate.correlationId) : undefined,
     safeMetadata:

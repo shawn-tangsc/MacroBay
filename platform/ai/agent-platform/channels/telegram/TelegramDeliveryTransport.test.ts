@@ -46,7 +46,7 @@ describe('telegram delivery target', () => {
       channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567', text: '你好', idempotencyKey: 'k1'
     })
 
-    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}', providerMessageId: '450' })
     expect(calls[0].url).toContain('/sendMessage')
     // 关键：发的是 `819234567`，不是 `telegram:chat:819234567`。
     expect(calls[0].body.chat_id).toBe('819234567')
@@ -72,7 +72,7 @@ describe('telegram delivery target', () => {
       text: '美元 (DXY) 98.2. 注意!', idempotencyKey: 'k-plain'
     })
 
-    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":451}' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":451}', providerMessageId: '451' })
     expect(calls).toHaveLength(1)
     expect(calls[0]).not.toHaveProperty('parse_mode')
   })

@@ -337,7 +337,8 @@ function toLegacyRequest(
     ...(request.edition === undefined ? {} : { edition: request.edition }),
     ...(request.editionPoster === undefined ? {} : { editionPoster: request.editionPoster }),
     ...(request.editionPosterCaption === undefined ? {} : { editionPosterCaption: request.editionPosterCaption }),
-    ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow })
+    ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow }),
+    ...(request.sourceAgentId === undefined ? {} : { sourceAgentId: request.sourceAgentId })
   }
 }
 
@@ -393,6 +394,7 @@ function createRecord(
     ...(request.editionPoster === undefined ? {} : { editionPoster: request.editionPoster }),
     ...(request.editionPosterCaption === undefined ? {} : { editionPosterCaption: request.editionPosterCaption }),
     ...(request.editionPosterRow === undefined ? {} : { editionPosterRow: request.editionPosterRow }),
+    ...(request.sourceAgentId === undefined ? {} : { sourceAgentId: request.sourceAgentId }),
     occurrenceCount: 1,
     createdAt: now,
     updatedAt: now

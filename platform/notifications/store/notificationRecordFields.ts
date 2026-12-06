@@ -37,6 +37,33 @@ export function normalizeEditionPoster(value: unknown): { contentHash: string } 
   return { contentHash: contentHash.trim() }
 }
 
+/** 产出这条通知的角色 id：非空字符串才留（不让空串变成「有来源」）。 */
+export function normalizeSourceAgentId(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const trimmed = value.trim()
+  return trimmed.length === 0 ? undefined : trimmed
+}
+
+/**
+ * 归一化里「带了才覆盖」的那一组可选字段（版次 / 海报 / 来源角色）。
+ * 抽出来只为让 `notificationStore` 留在行数上限内——语义与逐条展开完全一样。
+ */
+export function normalizeRecordAdditions(candidate: {
+  edition?: unknown
+  editionPoster?: unknown
+  editionPosterCaption?: unknown
+  editionPosterRow?: unknown
+  sourceAgentId?: unknown
+}): Record<string, unknown> {
+  return {
+    ...(normalizeEdition(candidate.edition) === undefined ? {} : { edition: normalizeEdition(candidate.edition) }),
+    ...(normalizeEditionPoster(candidate.editionPoster) === undefined ? {} : { editionPoster: normalizeEditionPoster(candidate.editionPoster) }),
+    ...(normalizePosterCaption(candidate.editionPosterCaption) === undefined ? {} : { editionPosterCaption: normalizePosterCaption(candidate.editionPosterCaption) }),
+    ...(normalizeEditionPosterRow(candidate.editionPosterRow) === undefined ? {} : { editionPosterRow: normalizeEditionPosterRow(candidate.editionPosterRow) }),
+    ...(normalizeSourceAgentId(candidate.sourceAgentId) === undefined ? {} : { sourceAgentId: normalizeSourceAgentId(candidate.sourceAgentId) })
+  }
+}
+
 /**
  * 记录上的时刻：创建/更新（缺省回落到现在）+ 读者的阅读状态（已读/确认/忽略/稍后/过期）。
  * 从记录归一化里抽出来，只是为了让那个文件保持在行数上限内——语义一点没变。

@@ -76,7 +76,7 @@ describe('telegram sendPhoto', () => {
     expect(transport.supportsImage('channel-a')).toBe(true)
     const result = await transport.sendImage(imageInput())
 
-    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":4242}' })
+    expect(result).toEqual({ kind: 'delivered', detail: '{"telegramMessageId":4242}', providerMessageId: '4242' })
     expect(calls[0].url).toContain('/sendPhoto')
     const form = calls[0].form
     expect(form).not.toBeNull()
@@ -152,7 +152,7 @@ describe('delivery router with one table for both kinds', () => {
     const instance = router(fakeFetch([{ status: 200, body: { ok: true, result: { message_id: 450 } } }]).fetch)
     await expect(instance.send({
       channelId: 'channel-a', providerConversationKey: 'telegram:chat:819234567', text: 'hi', idempotencyKey: 'k'
-    })).resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}' })
+    })).resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":450}', providerMessageId: '450' })
     // 同一个实例同时有两个接口：这就是「不开第二张路由表」的可执行判据。
     expect(typeof instance.send).toBe('function')
     expect(typeof instance.sendImage).toBe('function')

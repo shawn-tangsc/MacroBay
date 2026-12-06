@@ -48,7 +48,11 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
     }
     // 上游 id 是证据，也是「这条到底进没进会话」的唯一凭据：一个都没拿到 → 未确认，不是已送达。
     if (lastMessageId === null) return { kind: 'unknown-after-send' }
-    return { kind: 'delivered', detail: JSON.stringify({ telegramMessageId: lastMessageId }) }
+    return {
+      kind: 'delivered',
+      detail: JSON.stringify({ telegramMessageId: lastMessageId }),
+      providerMessageId: String(lastMessageId)
+    }
   }
 
   supportsIdempotency(): boolean { return false }
@@ -93,7 +97,11 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
     // 受理但没回 message id：我们指不出这条进了哪个会话，只能是「发出去了、未确认」。
     // 写成 delivered 就是「回执说收到、手上什么都没有」（2026-12-04）那一类错。
     if (response.value.messageId === null) return { kind: 'unknown-after-send' }
-    return { kind: 'delivered', detail: JSON.stringify({ telegramMessageId: response.value.messageId }) }
+    return {
+      kind: 'delivered',
+      detail: JSON.stringify({ telegramMessageId: response.value.messageId }),
+      providerMessageId: String(response.value.messageId)
+    }
   }
 
   async typing(input: { channelId: string; providerConversationKey: string }): Promise<void> {

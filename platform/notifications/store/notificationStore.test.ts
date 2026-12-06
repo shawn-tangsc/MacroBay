@@ -82,6 +82,7 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
     correlationId: 'corr-1',
     safeMetadata: { note: 'ok' },
     edition: { editionId: '2026-11-23:en-US:period_1', locale: 'en-US' },
+    sourceAgentId: 'news-sentiment-analyst',
     editionPoster: { contentHash: '1cb80bea36d77b1d' },
     editionPosterCaption: '子鼠 · 市场状态\n今天三条：美元走弱、黄金站稳、纳指回补缺口',
     editionPosterRow: { status: 'ready' as const, contentHash: '1cb80bea36d77b1d', failureCode: null },
@@ -113,6 +114,8 @@ describe('归一化：写进去的契约字段必须读得回来', () => {
     expect(normalized.appliedLevels).toEqual(['center', 'desktop', 'channel'])
     // 海报 caption 是那条消息的正文：读不回来，读者看到的就是「一张没有字的图」。
     expect(normalized.editionPosterCaption).toBe('子鼠 · 市场状态\n今天三条：美元走弱、黄金站稳、纳指回补缺口')
+    // 回复关联要用的来源角色：写进去必须读得回来（丢了就永远落回默认角色）。
+    expect(normalized.sourceAgentId).toBe('news-sentiment-analyst')
   })
 
   it('海报行（#46）的 `null` 与缺席不合并：读回来仍是 null，老记录仍是 undefined', () => {

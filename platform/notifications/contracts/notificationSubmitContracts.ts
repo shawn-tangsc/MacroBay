@@ -86,6 +86,11 @@ export type NotificationSubmitRequest = {
    * **不传才是「不知道」**（不是简报的推送、老调用方）；传 `null` 是在陈述「查过了，没有」。
    */
   editionPosterRow?: EditionPosterRow | null
+  /**
+   * 产出这条通知的角色 id（可选）。手机「回复某条推送」据此把提问交给它；
+   * 不带就不记，绝不从标题/文案反解（标题是展示文案，会改）。
+   */
+  sourceAgentId?: string
   dedupeVars: NotificationDedupeVars
   /**
    * 记录上的**展示严重度**（`NotificationSeverity`）。以前提交计划器把它写死成 `info`，
