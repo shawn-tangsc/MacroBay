@@ -55,8 +55,32 @@ function currentViewport(): { width: number; height: number } {
   return { width: window.innerWidth, height: window.innerHeight }
 }
 
+/**
+ * 右下默认位。**带下限**：视口比钮还小时夹回边距上，绝不返回负坐标（否则整颗钮跑到屏幕外，
+ * 看起来就是「消失了」）。
+ */
 function defaultPosition(tier: { size: number; margin: number }, viewport: { width: number; height: number }): { x: number; y: number } {
-  return { x: viewport.width - tier.size - tier.margin, y: viewport.height - tier.size - tier.margin }
+  return {
+    x: Math.max(tier.margin, viewport.width - tier.size - tier.margin),
+    y: Math.max(tier.margin, viewport.height - tier.size - tier.margin)
+  }
+}
+
+/**
+ * 视口尺寸，并在窗口变化时更新。
+ *
+ * 没有它的时候：**拖过一次**钮的坐标就被钉在 state 里，用户从宽屏拖到窄屏、或把窗口缩小，
+ * 那个坐标还停在原位——钮被留在可视区之外，看起来就是「消失了，刷新一下才回来」
+ * （用户 2026-12-06 真机）。位置是相对视口的，所以视口一变就必须重新夹。
+ */
+function useViewportSize(): { width: number; height: number } {
+  const [viewport, setViewport] = useState(currentViewport)
+  useEffect(() => {
+    const onResize = (): void => setViewport(currentViewport())
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  return viewport
 }
 
 export type AgentDockHostProps = Readonly<{
@@ -83,6 +107,8 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
    * 是因为宽窄两档尺寸与边距都不同：存下来的数换档后会越界。拖动不持久化（界面设计定），
    * 组件不写 storage——刷新即回默认位。
    */
+  const viewportSize = useViewportSize()
+  const tier = compact ? AGENT_DOCK_TIERS.narrow : AGENT_DOCK_TIERS.wide
   const [draggedTo, setDraggedTo] = useState<{ x: number; y: number } | null>(null)
   /** 图片图标加载失败：退回线性图标，不许留一个空圆。 */
   const [iconFailed, setIconFailed] = useState(false)
@@ -97,19 +123,36 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
     setIconFailed(false)
   }, [productId])
 
+  /*
+    视口或档位一变，就把「拖过的那个坐标」重新夹进新视口——用**新档**的 size/margin，
+    否则 56 的坐标套到 44 上会露出去一点点。夹不进去（视口比钮还小）就退回默认位（null）。
+    拖动仍然不持久化：这里只在运行期纠正，不写 storage。
+  */
+  useEffect(() => {
+    setDraggedTo((previous) => {
+      if (previous === null) return null
+      const maxX = viewportSize.width - tier.size - tier.margin
+      const maxY = viewportSize.height - tier.size - tier.margin
+      if (maxX < tier.margin || maxY < tier.margin) return null
+      return {
+        x: clamp(previous.x, tier.margin, maxX),
+        y: clamp(previous.y, tier.margin, maxY)
+      }
+    })
+  }, [viewportSize.width, viewportSize.height, tier.size, tier.margin])
+
   // 挂在 `null` 之前也要先把 hooks 跑完，所以这一条放在所有 hook 之后。
   if (content === null || suppressed) return null
 
-  const tier = compact ? AGENT_DOCK_TIERS.narrow : AGENT_DOCK_TIERS.wide
-  const position = draggedTo ?? defaultPosition(tier, currentViewport())
+  const position = draggedTo ?? defaultPosition(tier, viewportSize)
+
   const label = content.resolveText(content.labelKey)
   const move = (event: React.PointerEvent<HTMLButtonElement>): void => {
     const held = grab.current
     if (!held) return
-    const viewport = currentViewport()
     const next = {
-      x: clamp(event.clientX - held.dx, tier.margin, viewport.width - tier.size - tier.margin),
-      y: clamp(event.clientY - held.dy, tier.margin, viewport.height - tier.size - tier.margin)
+      x: clamp(event.clientX - held.dx, tier.margin, viewportSize.width - tier.size - tier.margin),
+      y: clamp(event.clientY - held.dy, tier.margin, viewportSize.height - tier.size - tier.margin)
     }
     if (Math.abs(next.x - position.x) > DRAG_THRESHOLD || Math.abs(next.y - position.y) > DRAG_THRESHOLD) {
       dragged.current = true
