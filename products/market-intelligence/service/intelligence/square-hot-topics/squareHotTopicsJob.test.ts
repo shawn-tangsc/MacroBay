@@ -1,0 +1,91 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { createSquareHotTopicsJob, squareHotTopicsJobPolicy } from './squareHotTopicsJob'
+import { createSquareHotTopicsToolHandler, SQUARE_HOT_TOPICS_NOT_CAPTURED } from './squareHotTopicsTool'
+
+/**
+ * 调度与只读工具（Chief 2026-12-06 的验收两条）：
+ * 停用后注册表里不留定义；工具在「库里没有」时给码，不给空数组。
+ */
+function jobRuntime() {
+  const schedules = new Map<string, unknown>()
+  const handlers = new Map<string, (payload: unknown, context: { log: (entry: { level: string; message: string }) => Promise<void> }) => Promise<void>>()
+  return {
+    schedules,
+    handlers,
+    runtime: {
+      setSchedule: (definition: { id: string }) => { schedules.set(definition.id, definition) },
+      removeSchedule: (id: string) => { schedules.delete(id) },
+      registerHandler: (id: string, handler: never) => { handlers.set(id, handler) }
+    }
+  }
+}
+
+describe('squareHotTopicsJob', () => {
+  it('registers a 30-minute interval when enabled, and leaves nothing behind when disabled', async () => {
+    let enabled = true
+    const { runtime, schedules } = jobRuntime()
+    const job = createSquareHotTopicsJob({ jobRuntime: runtime as never, collect: async () => ({ state: 'failed', reason: 'parse-empty' }), isEnabled: async () => enabled })
+
+    await job.sync()
+    expect(schedules.size).toBe(1)
+    expect(schedules.get(squareHotTopicsJobPolicy.jobId)).toMatchObject({
+      id: squareHotTopicsJobPolicy.jobId,
+      trigger: { kind: 'interval', intervalMs: 30 * 60 * 1_000 }
+    })
+
+    enabled = false
+    await job.sync()
+    // 全禁用之后 `listSchedules()` 里不许留本产品的定义。
+    expect(schedules.size).toBe(0)
+  })
+
+  it('re-checks the switch inside the handler, so a switch-off cannot still open a window', async () => {
+    const collect = vi.fn(async () => ({ state: 'captured' as const, itemCount: 3, capturedAt: '2026-12-06T06:00:00.000Z' }))
+    const { runtime, handlers } = jobRuntime()
+    const job = createSquareHotTopicsJob({ jobRuntime: runtime as never, collect, isEnabled: async () => false })
+    job.start()
+    const handler = handlers.get(squareHotTopicsJobPolicy.jobId)!
+    await handler({}, { log: async () => undefined })
+    expect(collect).not.toHaveBeenCalled()
+  })
+
+  it('logs the reason code when a round fails, so "why is it not updating" has an answer', async () => {
+    const logged: string[] = []
+    const { runtime, handlers } = jobRuntime()
+    const job = createSquareHotTopicsJob({
+      jobRuntime: runtime as never,
+      collect: async () => ({ state: 'failed', reason: 'waf-blocked' }),
+      isEnabled: async () => true
+    })
+    job.start()
+    await handlers.get(squareHotTopicsJobPolicy.jobId)!({}, { log: async (entry: { message: string }) => { logged.push(entry.message) } })
+    expect(logged.join('\n')).toContain('waf-blocked')
+  })
+})
+
+describe('get_square_hot_topics（只读，只读已落库那一版）', () => {
+  it('answers with the captured time and the stale flag, never a bare list', async () => {
+    const handle = createSquareHotTopicsToolHandler({
+      now: () => '2026-12-06T06:10:00.000Z',
+      readLatest: () => ({
+        capture: {
+          capturedAt: '2026-12-06T06:00:00.000Z',
+          sourcePage: 'https://www.binance.com/en/square/trends',
+          items: [{ rank: 1, topicTag: '#BTCBottom', topicUrl: 'https://www.binance.com/en/square/hashtag/BTCBottom' }]
+        },
+        stale: false
+      })
+    })
+    await expect(handle()).resolves.toEqual({
+      capturedAt: '2026-12-06T06:00:00.000Z',
+      stale: false,
+      rows: [{ rank: 1, topicTag: '#BTCBottom', topicUrl: 'https://www.binance.com/en/square/hashtag/BTCBottom' }]
+    })
+  })
+
+  it('throws a named code when nothing was ever captured, instead of returning an empty list', async () => {
+    const handle = createSquareHotTopicsToolHandler({ now: () => '2026-12-06T06:10:00.000Z', readLatest: () => undefined })
+    await expect(handle()).rejects.toMatchObject({ code: SQUARE_HOT_TOPICS_NOT_CAPTURED })
+  })
+})

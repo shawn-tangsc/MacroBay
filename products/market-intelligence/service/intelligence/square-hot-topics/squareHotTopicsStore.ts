@@ -108,6 +108,24 @@ export function createSquareHotTopicsStore(filePath: string) {
   }
 }
 
+/**
+ * 读侧该怎么说（Chief 2026-12-06 的验收边界）：
+ * - 90 分钟内：给榜单，并带 `capturedAt`（界面写「上一次成功 · HH:mm」）；
+ * - 超过 90 分钟（三个周期）：**改错误态、不显示榜单数字**——旧榜当新榜用就是假话。
+ *
+ * 放在这里而不是界面：这是「能不能用」的判据，界面只负责把三种状态画出来。
+ */
+export type SquareHotTopicsDisplay =
+  | Readonly<{ state: 'ok'; capturedAt: string; items: readonly SquareHotTopicRow[] }>
+  | Readonly<{ state: 'expired'; capturedAt: string }>
+  | Readonly<{ state: 'not-captured' }>
+
+export function resolveSquareHotTopicsDisplay(latest: SquareHotTopicsLatest | undefined): SquareHotTopicsDisplay {
+  if (latest === undefined) return { state: 'not-captured' }
+  if (latest.stale) return { state: 'expired', capturedAt: latest.capture.capturedAt }
+  return { state: 'ok', capturedAt: latest.capture.capturedAt, items: latest.capture.items }
+}
+
 function isStale(capturedAt: string, now: string): boolean {
   const captured = Date.parse(capturedAt)
   const current = Date.parse(now)

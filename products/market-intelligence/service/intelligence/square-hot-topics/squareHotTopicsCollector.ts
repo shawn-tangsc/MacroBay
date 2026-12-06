@@ -1,0 +1,138 @@
+import {
+  squareHotTopicsPolicy,
+  type SquareHotTopicsCapture,
+  type SquareHotTopicsFailureReason
+} from '../../../contracts/squareHotTopics'
+import { classifySquareTrends, looksLikeChallengePage } from './squareTrendsPayload'
+
+/**
+ * 抓一次热门话题：分类顺序即口径（架构师 2026-12-06 定的四条，顺序固定）。
+ *
+ * 取数窗口由**平台**提供（`readPlatformPage`，平台不认识任何站点与 WAF），产品只给三样：
+ * 打开哪个地址、等什么就绪、就绪后取什么。挑战页判定在**产品侧**——平台把 `html` 交回来就是为这件事。
+ *
+ * 失败码是我这边六个，与平台四个的映射：
+ * - 平台 `proxy-required`（有效直连，没配代理）→ 我 `proxy-required`；
+ * - 平台 `proxy-unavailable`（配了但路走不通）→ 我 `proxy-unavailable`；
+ * - 平台 `window-failed`（建窗失败 / `render-process-gone`）→ 我 `window-failed`；
+ * - 平台 `render-timeout` + `html` 含挑战特征 → 我 `waf-blocked`；不含 → `render-timeout`。
+ *
+ * 为什么要看 `html`：挑战页在真浏览器里就是「加载成功、只是等不到目标节点」，平台按事件只能报超时。
+ * 拿不到页面内容，「被挡住」与「真超时」就分不开——那正是这套系统反复犯的「一个泛码代替具体码」。
+ */
+
+/** 平台读口的形状（`platform/desktop/main/window/headlessPageReader.ts` 定稿，结构化对齐，不 import 它）。 */
+export type PlatformPageReadInput = Readonly<{
+  url: string
+  /** 不传：用平台缺省的内存分区 `headless-fetch`（不落盘、不带读者登录态、代理判据只在一处）。 */
+  waitFor: Readonly<{ script: string; timeoutMs: number }>
+  extractScript?: string
+}>
+
+export type PlatformPageReadOutcome =
+  | Readonly<{ state: 'ok'; html: string; value: unknown }>
+  | Readonly<{
+    state: 'failed'
+    reason: 'proxy-required' | 'proxy-unavailable' | 'render-timeout' | 'window-failed'
+    detail?: string
+    /** 只在「页面已加载、但没等到就绪条件」时给；产品靠它把挑战页与真超时分开。 */
+    html?: string
+  }>
+
+export type PlatformPageRead = (input: PlatformPageReadInput) => Promise<PlatformPageReadOutcome>
+
+export type SquareHotTopicsCollectDeps = Readonly<{
+  /** 平台注入的读口；没有就是装配缺口——按 `window-failed` 报，并在日志里可见，不静默。 */
+  readPage: PlatformPageRead | undefined
+  /** 当前时刻（UTC 规范 ISO）。 */
+  now: () => string
+  /** 成功一次就往这里写。失败**不写**：旧数据原样留着，由读侧标「上一次成功 · 几点」。 */
+  publish: (capture: SquareHotTopicsCapture) => void
+}>
+
+export type SquareHotTopicsRunResult =
+  | Readonly<{ state: 'captured'; itemCount: number; capturedAt: string }>
+  | Readonly<{ state: 'failed'; reason: SquareHotTopicsFailureReason }>
+
+export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/en/square/trends'
+
+/** 等什么：榜单行的锚点出现即就绪（表达式，不是函数体）。 */
+export const SQUARE_HOT_TOPICS_WAIT_SCRIPT =
+  'document.querySelectorAll(\'a[href*="/hashtag/"]\').length > 0'
+
+/**
+ * 取什么：把榜单行读成结构化数组（IIFE 表达式）。
+ *
+ * 每行尽量多拿（币种、涨跌、讨论数），拿不到就不写这个键——「页面没给」与「0」是两件事；
+ * 行的完整性由 `classifySquareTrends` 再校验一遍（缺身份的行会被丢掉）。
+ */
+export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
+  const anchors = Array.from(document.querySelectorAll('a[href*="/hashtag/"]'));
+  const seen = new Set();
+  const rows = [];
+  for (const anchor of anchors) {
+    const href = anchor.href || anchor.getAttribute('href') || '';
+    const tag = (anchor.textContent || '').trim().match(/#[^\\s#]+/);
+    if (!href || !tag || seen.has(tag[0])) continue;
+    seen.add(tag[0]);
+    const box = anchor.closest('li, article, div') || anchor.parentElement;
+    const text = ((box && box.innerText) || '').replace(/\\s+/g, ' ');
+    const change = text.match(/[+-]\\d+(?:\\.\\d+)?%/);
+    const talking = text.match(/([\\d,]+)\\s*Discussing/i);
+    const coin = text.match(/\\b(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|NVDA|TSLA)\\b/);
+    rows.push({
+      topicTag: tag[0],
+      topicUrl: href,
+      ...(coin ? { coinSymbol: coin[1] } : {}),
+      ...(change ? { coinChange: change[0] } : {}),
+      ...(talking ? { discussingText: talking[0] } : {})
+    });
+  }
+  return rows;
+})()`
+
+export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps) {
+  return {
+    async collect(): Promise<SquareHotTopicsRunResult> {
+      if (deps.readPage === undefined) {
+        // 装配缺口不是「被挡住」：读口没接上就抓不了，按窗口类报，日志里能看到。
+        return { state: 'failed', reason: 'window-failed' }
+      }
+
+      let read: PlatformPageReadOutcome
+      try {
+        read = await deps.readPage({
+          url: SQUARE_HOT_TOPICS_PAGE_URL,
+          waitFor: { script: SQUARE_HOT_TOPICS_WAIT_SCRIPT, timeoutMs: squareHotTopicsPolicy.renderTimeoutMs },
+          extractScript: SQUARE_HOT_TOPICS_EXTRACT_SCRIPT
+        })
+      } catch {
+        // 读口自己抛了：平台侧的加载失败都走 `failed`，能抛出来的只可能是窗口这一层。
+        return { state: 'failed', reason: 'window-failed' }
+      }
+
+      if (read.state === 'failed') {
+        // 超时且拿到了页面内容：先判是不是挑战页——「被挡住」与「真超时」必须分开。
+        if (read.reason === 'render-timeout') {
+          if (read.html !== undefined && looksLikeChallengePage({ title: '', bodyText: read.html })) {
+            return { state: 'failed', reason: 'waf-blocked' }
+          }
+          return { state: 'failed', reason: 'render-timeout' }
+        }
+        // 其余三个平台码与我的同名：一一对应，不合并。
+        return { state: 'failed', reason: read.reason }
+      }
+
+      // 成功：平台保证 `waitFor.script` 已为真之后才取 html/value；行完整性由这里校验。
+      if (looksLikeChallengePage({ title: '', bodyText: read.html })) {
+        return { state: 'failed', reason: 'waf-blocked' }
+      }
+      const parsed = classifySquareTrends({ title: '', bodyText: '', rows: read.value, baseUrl: SQUARE_HOT_TOPICS_PAGE_URL })
+      if (parsed.state === 'failure') return { state: 'failed', reason: parsed.reason }
+
+      const capturedAt = deps.now()
+      deps.publish({ items: parsed.rows, capturedAt, sourcePage: SQUARE_HOT_TOPICS_PAGE_URL })
+      return { state: 'captured', itemCount: parsed.rows.length, capturedAt }
+    }
+  }
+}

@@ -1,0 +1,132 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
+import {
+  createSquareHotTopicsCollector,
+  SQUARE_HOT_TOPICS_EXTRACT_SCRIPT,
+  type PlatformPageRead,
+  type PlatformPageReadOutcome
+} from './squareHotTopicsCollector'
+
+/**
+ * 六个原因码各一条（架构师 2026-12-06 定），外加一条证明 `window-failed` 不再当兜底——
+ * 它是这套系统最容易反复犯的错：一个泛码把具体原因全吞掉。
+ *
+ * 平台侧定稿签名（`6fa481601`）：`ok{html,value}` / `failed{reason,detail?,html?}`；
+ * `html` 只在「页面已加载、等到超时」时给，产品靠它把挑战页与真超时分开。
+ */
+const VALUE = [
+  {
+    topicTag: '#WhenWillBTCBottomAmidQuantumFears',
+    topicUrl: '/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears',
+    coinSymbol: 'BTC',
+    coinChange: '-0.99%',
+    discussingText: '838 Discussing'
+  },
+  {
+    topicTag: '#AIStatement',
+    topicUrl: 'https://www.binance.com/en/square/hashtag/AIStatement',
+    discussingText: '343 Discussing'
+  }
+]
+
+const CHALLENGE_HTML = '<html><head><title>Just a moment...</title></head><body>Let\'s confirm you are human</body></html>'
+
+function collector(options: Readonly<{
+  readPage?: PlatformPageRead
+  published?: SquareHotTopicsCapture[]
+}> = {}) {
+  const published = options.published ?? []
+  return {
+    published,
+    run: createSquareHotTopicsCollector({
+      readPage: 'readPage' in options ? options.readPage : async () => ({ state: 'ok', html: '<html>Trends</html>', value: VALUE }),
+      now: () => '2026-12-06T06:00:00.000Z',
+      publish: (capture) => { published.push(capture) }
+    }).collect
+  }
+}
+
+const readReturning = (result: PlatformPageReadOutcome): PlatformPageRead => async () => result
+
+describe('squareHotTopicsCollector：六个原因码', () => {
+  it('proxy-required：平台报「没配代理」，与「配了连不上」分开', async () => {
+    const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-required' }) })
+    expect(await run()).toEqual({ state: 'failed', reason: 'proxy-required' })
+  })
+
+  it('window-failed：只认建窗失败 / 渲染进程崩了', async () => {
+    const { run, published } = collector({ readPage: readReturning({ state: 'failed', reason: 'window-failed', detail: 'render-process-gone' }) })
+    expect(await run()).toEqual({ state: 'failed', reason: 'window-failed' })
+    expect(published).toHaveLength(0)
+  })
+
+  it('proxy-unavailable：配了代理但路走不通，不许说成被 WAF 挡', async () => {
+    const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-unavailable', detail: 'ERR_TUNNEL_CONNECTION_FAILED' }) })
+    expect(await run()).toEqual({ state: 'failed', reason: 'proxy-unavailable' })
+  })
+
+  it('waf-blocked：等到超时，但交回来的 html 是挑战页', async () => {
+    const { run, published } = collector({
+      readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML })
+    })
+    expect(await run()).toEqual({ state: 'failed', reason: 'waf-blocked' })
+    expect(published).toHaveLength(0)
+  })
+
+  it('render-timeout：超时且页面内容里没有挑战特征（或平台没给 html）', async () => {
+    const withPage = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', html: '<html><body>Trends loading</body></html>' }) })
+    expect(await withPage.run()).toEqual({ state: 'failed', reason: 'render-timeout' })
+    // `load-timeout` 不带 html：不许把空串当内容，也不许因此报成 waf-blocked。
+    const withoutPage = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'load-timeout' }) })
+    expect(await withoutPage.run()).toEqual({ state: 'failed', reason: 'render-timeout' })
+  })
+
+  it('parse-empty：页面交出来了，但一行都解析不出来（结构可能变了）', async () => {
+    const { run, published } = collector({ readPage: readReturning({ state: 'ok', html: '<html>Trends</html>', value: [] }) })
+    expect(await run()).toEqual({ state: 'failed', reason: 'parse-empty' })
+    expect(published).toHaveLength(0)
+  })
+
+  it('window-failed 不吞掉前五个：网络层失败仍然报代理层', async () => {
+    // 反向证明：如果 `window-failed` 是 catch-all，这条会变成 window-failed。
+    const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-unavailable', detail: 'ERR_PROXY_CONNECTION_FAILED' }) })
+    const result = await run()
+    expect(result.state === 'failed' ? result.reason : 'captured').toBe('proxy-unavailable')
+  })
+})
+
+describe('squareHotTopicsCollector：成功一次才写库', () => {
+  it('parses the extracted rows and publishes them with the capture time', async () => {
+    const { run, published } = collector()
+    const result = await run()
+    expect(result).toMatchObject({ state: 'captured', itemCount: 2, capturedAt: '2026-12-06T06:00:00.000Z' })
+    expect(published).toHaveLength(1)
+    const [first] = published[0]!.items
+    expect(first).toMatchObject({ rank: 1, topicTag: '#WhenWillBTCBottomAmidQuantumFears' })
+    // 相对地址按源页解析成绝对地址：落库要能直接点开。
+    expect(first?.topicUrl).toBe('https://www.binance.com/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears')
+    expect(first?.discussingCount).toBe(838)
+    expect(first?.coinChange).toBe('-0.99%')
+    // 第二行页面没给币种：字段缺席，不补。
+    expect(published[0]!.items[1]!.coinSymbol).toBeUndefined()
+  })
+
+  it('keeps the previous capture when this round fails', async () => {
+    const { run, published } = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout' }) })
+    await run()
+    expect(published).toHaveLength(0)
+  })
+
+  it('asks the platform for the rendered page and for structured rows, never for a screenshot', async () => {
+    const spy = vi.fn<PlatformPageRead>(async () => ({ state: 'ok', html: '<html/>', value: VALUE }))
+    const { run } = collector({ readPage: spy })
+    await run()
+    const input = spy.mock.calls[0]![0]
+    expect(input.url).toContain('/square/trends')
+    expect(input.waitFor.script).toContain('hashtag')
+    expect(input.extractScript).toBe(SQUARE_HOT_TOPICS_EXTRACT_SCRIPT)
+    // partition 不传：用平台缺省的内存分区（代理判据只在一个地方）。
+    expect('partition' in input).toBe(false)
+  })
+})

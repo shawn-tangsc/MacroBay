@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { SquareHotTopicsCapture } from '../../../contracts/squareHotTopics'
-import { createSquareHotTopicsStore } from './squareHotTopicsStore'
+import { createSquareHotTopicsStore, resolveSquareHotTopicsDisplay } from './squareHotTopicsStore'
 
 const CAPTURE: SquareHotTopicsCapture = Object.freeze({
   capturedAt: '2026-12-06T05:00:00.000Z',
@@ -41,6 +41,21 @@ describe('squareHotTopicsStore', () => {
     expect(store.readLatest('2026-12-06T06:30:00.001Z')?.stale).toBe(true)
     // 时刻读不出来时不猜：按过期处理。
     expect(store.readLatest('not-a-date')?.stale).toBe(true)
+  })
+
+  it('at 89 minutes the previous list is still usable, at 91 minutes it becomes an error state without numbers', () => {
+    // 验收边界（Chief 2026-12-06）：89 分钟显示上一版并标「上一次成功」；91 分钟改错误态、不出数字。
+    const store = createSquareHotTopicsStore(':memory:')
+    store.replaceCapture(CAPTURE)
+    const at89 = resolveSquareHotTopicsDisplay(store.readLatest('2026-12-06T06:29:00.000Z'))
+    expect(at89.state).toBe('ok')
+    if (at89.state === 'ok') {
+      expect(at89.capturedAt).toBe('2026-12-06T05:00:00.000Z')
+      expect(at89.items).toHaveLength(2)
+    }
+    const at91 = resolveSquareHotTopicsDisplay(store.readLatest('2026-12-06T06:31:00.000Z'))
+    // 过期时**不带 items**：界面拿不到数字，就不可能把两小时前的榜当今天用。
+    expect(at91).toEqual({ state: 'expired', capturedAt: '2026-12-06T05:00:00.000Z' })
   })
 
   it('leaves the previous capture intact when a later run fails, because a failure never writes', () => {

@@ -20,6 +20,8 @@ export type SquarePageSnapshot = Readonly<{
   bodyText: string
   /** `executeJavaScript` 从 DOM 抄出来的原始数组；形状不可信，可能不是数组。 */
   rows: unknown
+  /** 相对链接的基准（源页地址）；给了就把行里的相对地址解析成绝对地址。 */
+  baseUrl?: string
 }>
 
 export type SquareTrendsRead =
@@ -55,7 +57,7 @@ export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrends
   if (!Array.isArray(snapshot.rows)) return { state: 'failure', reason: 'parse-empty' }
   const rows: SquareHotTopicRow[] = []
   for (const [index, raw] of snapshot.rows.entries()) {
-    const row = normalizeRow(raw, index)
+    const row = normalizeRow(raw, index, snapshot.baseUrl)
     if (row) rows.push(row)
     if (rows.length >= squareHotTopicsPolicy.maximumItems) break
   }
@@ -63,11 +65,11 @@ export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrends
   return { state: 'ok', rows }
 }
 
-function normalizeRow(raw: unknown, index: number): SquareHotTopicRow | undefined {
+function normalizeRow(raw: unknown, index: number, baseUrl?: string): SquareHotTopicRow | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const record = raw as Record<string, unknown>
   const topicTag = typeof record.topicTag === 'string' ? record.topicTag.trim() : ''
-  const topicUrl = typeof record.topicUrl === 'string' ? record.topicUrl.trim() : ''
+  const topicUrl = absoluteUrl(typeof record.topicUrl === 'string' ? record.topicUrl.trim() : '', baseUrl)
   // 标签与链接是这一行的身份：缺一个就不算一行（宁可少一条，也不编一条）。
   if (!topicTag.startsWith('#') || topicTag.length <= 1) return undefined
   if (!/^https?:\/\//iu.test(topicUrl)) return undefined
@@ -82,6 +84,16 @@ function normalizeRow(raw: unknown, index: number): SquareHotTopicRow | undefine
     ...(coinSymbol === undefined ? {} : { coinSymbol }),
     ...(coinChange === undefined ? {} : { coinChange }),
     ...(discussingCount === undefined ? {} : { discussingCount })
+  }
+}
+
+/** 相对地址按基准解析；解析不出来原样返回（下游按「没有身份」丢掉这一行）。 */
+function absoluteUrl(href: string, baseUrl?: string): string {
+  if (!href || baseUrl === undefined) return href
+  try {
+    return new URL(href, baseUrl).toString()
+  } catch {
+    return href
   }
 }
 
