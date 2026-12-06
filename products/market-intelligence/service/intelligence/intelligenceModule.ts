@@ -43,6 +43,10 @@ import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
+import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
+import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
+import { registerDshAnalysisAuthor } from './analysis/analysisDshAuthors'
+import { resolveDshBriefRuntime } from '@platform/desktop/main/dsh/dshProcessAccess'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
 import { createEtfHistoryAsOf } from './public-query/etfHistoryAsOf'
@@ -382,6 +386,18 @@ export function getIntelligenceModule(
       language: dailyBriefingLanguageSettings
     })
     const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
+    // 已切模块：定时盘口由酉鸡写（其余模块按顺序逐个登记，不批量切）。
+    registerDshAnalysisAuthor({
+      matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey) !== undefined,
+      author: createDshAnalysisInvocation({
+        resolveRuntime: async () => {
+          const role = dshAnalysisRoleForTrigger('schedule.asia.open')
+          const runtime = role === undefined ? undefined : await resolveDshBriefRuntime({ botRoleKey: role.agentId })
+          return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
+        },
+        timeoutMs: 600_000
+      })
+    })
     const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntime({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }) }) // 海报：文件、海报表、取图口、出图生产者一处装好
     const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
       try {

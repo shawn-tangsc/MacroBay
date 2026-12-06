@@ -1,0 +1,87 @@
+import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
+
+/**
+ * 让 DSH 生肖 bot 充当「分析作者」（用户 2026-12-06：把 AI 分析按模块拆到预制的生肖 bot 上）。
+ *
+ * 这里**复用平台现成的结构化调用契约**（`StructuredModelTaskRequest` →
+ * `StructuredModelTaskResult`），所以 orchestrator 后面那套 JSON 解析、六块校验、修复环、
+ * 失败归因一格不用改：换的只是「谁产出这段 JSON」。
+ *
+ * 三条口径：
+ * 1. **输入就是这次运行自己的冻结快照**（由调用方拼进 messages），这一层不读库、不补数据；
+ * 2. **DSH 起不来不静默退回本地**：返回 `model-not-ready`（平台闭集里的码，分析侧据此落具名失败），
+ *    调用方一律不看「有没有本地兜底」；
+ * 3. 正文必须是 JSON：`invalid-json` 原样交给现有修复环，不当成成功。
+ */
+export type DshAnalysisInvocation = Readonly<{
+  invoke: <TOutput>(request: StructuredModelTaskRequest<TOutput>) => Promise<StructuredModelTaskResult<TOutput>>
+}>
+
+export type DshAnalysisRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
+
+const PROVIDER_ID = 'dsh'
+const MODEL_ID = 'dsh-bot'
+
+/** 一份请求变成**一条**给 bot 的消息：系统规则在上，实测数据在下（bot 端不需要多轮历史）。 */
+export function dshPromptOf(messages: readonly StructuredModelMessage[]): string {
+  return messages.map((message) => message.content).join('\n\n')
+}
+
+export function createDshAnalysisInvocation(deps: Readonly<{
+  resolveRuntime: () => Promise<DshAnalysisRuntime | undefined>
+  timeoutMs: number
+  now?: () => number
+}>): DshAnalysisInvocation {
+  const now = deps.now ?? (() => Date.now())
+  // 同一次运行会有首轮、修复轮：幂等键带上轮次，重试同一轮才命中同一个 key。
+  const turns = new Map<string, number>()
+  const traceOf = (taskId: string, startedAt: number, errorCode?: SafeModelInvocationTrace['errorCode']): SafeModelInvocationTrace => ({
+    taskId, providerId: PROVIDER_ID, modelId: MODEL_ID, durationMs: now() - startedAt,
+    ...(errorCode === undefined ? {} : { errorCode })
+  })
+  const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>): StructuredModelTaskResult<TOutput> =>
+    ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, errorCode) })
+
+  return Object.freeze({
+    invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {
+      const startedAt = now()
+      const runtime = await deps.resolveRuntime().catch(() => undefined)
+      if (runtime === undefined) return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
+      const turn = (turns.get(request.taskId) ?? 0) + 1
+      turns.set(request.taskId, turn)
+      let result
+      try {
+        result = await runtime.port.invoke({
+          botId: runtime.botId,
+          idempotencyKey: `analysis:${request.taskId}:${turn}`,
+          text: dshPromptOf(request.messages),
+          timeoutMs: deps.timeoutMs,
+          ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
+        })
+      } catch {
+        // 端口只抛「连调用都没发出去」这一类：按未就绪处理，别伪装成模型写错。
+        return failure<TOutput>(request.taskId, startedAt, 'model-not-ready')
+      }
+      if (result.outcome.state !== 'completed') {
+        const code = result.outcome.state === 'timeout' ? 'timeout'
+          : result.outcome.state === 'unavailable' ? 'model-not-ready'
+            : 'provider-error'
+        return failure<TOutput>(request.taskId, startedAt, code)
+      }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(result.outcome.text)
+      } catch {
+        return failure<TOutput>(request.taskId, startedAt, 'invalid-json')
+      }
+      let output: TOutput
+      try {
+        output = request.parse(parsed)
+      } catch {
+        return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed')
+      }
+      return { ok: true, output, providerId: PROVIDER_ID, modelId: MODEL_ID, trace: traceOf(request.taskId, startedAt) }
+    }
+  })
+}

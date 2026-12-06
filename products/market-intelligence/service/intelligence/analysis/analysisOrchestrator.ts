@@ -30,6 +30,7 @@ import { resolveModelForRun } from './analysisRunModelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
+import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
@@ -40,6 +41,12 @@ export type { AnalysisOrchestratorResult } from './analysisRunTermination'
 export function createAnalysisOrchestrator(deps: Readonly<{
   repository: AnalysisOrchestratorRepository
   structuredModelInvocation: Pick<StructuredModelInvocationService, 'invoke'>
+  /**
+   * 「谁来写这一次」（可选覆盖）：命中已切模块时返回该生肖 bot 的作者（DSH）。
+   * 不传时按 `analysisDshAuthors` 的进程级登记查；两处都没有就仍走产品侧作者。
+   */
+  authorInvocationFor?: (run: Readonly<{ triggerKey?: string; moduleId?: string | null }>) =>
+    Pick<StructuredModelInvocationService, 'invoke'> | undefined
   now: () => string
   /** 读者时区：本次运行服务的开盘按它换算。 */
   timeZone: () => string
@@ -232,7 +239,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
       })
       try {
-        invocation = await deps.structuredModelInvocation.invoke({
+        const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord) ?? deps.structuredModelInvocation
+        invocation = await authorInvocation.invoke({
           taskId: runRecord.id,
           messages,
           timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
