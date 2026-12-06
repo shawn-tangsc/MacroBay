@@ -29,12 +29,28 @@ export type ChannelAnswerSourceDeps = {
   ensureChild: () => Promise<{ ok: true; url: string } | { ok: false; detail?: string }>
   fetchImpl: typeof fetch
   dshHome: string
-  /** 受限工具集是否已生效；不传视为「未生效」→ fail-closed。 */
-  isRestrictedToolsEnforced?: () => boolean
+  /**
+   * 工具限制的诚实声明（闭集，见 bypassEmbedDsBotChat）。
+   * 缺省＝未声明 → 端口拒绝（tools-unrestricted）。
+   */
+  restrictedTools?: 'enforced' | 'accepted-without-restriction'
 }
 
 let source: ChannelAnswerSource | null = null
-let allowlist: (conversationKey: string) => boolean = () => false
+/** 本次进程内被频道准入放行过的会话键（默认空＝全拒，fail-closed）。 */
+const admitted = new Set<string>()
+let allowlist: (conversationKey: string) => boolean = (key) => admitted.has(key)
+
+/** 频道准入：把这个会话键标成「本进程内可用旁路」。 */
+export function admitChannelConversation(conversationKey: string): void {
+  admitted.add(conversationKey)
+}
+
+/**
+ * 过渡期应急开关：本地 agent 退役前保留「一次性退回本地」的唯一用途。
+ * 上线后删除本常量与 plan 里那一支（**不进界面、不进设置**）。
+ */
+export const CHANNEL_BRIDGE_KILL_SWITCH = false
 
 /** 频道线设置「哪些会话可以用旁路」；不设置就是全部拒绝。 */
 export function setChannelConversationAllowlist(next: (conversationKey: string) => boolean): void {
@@ -53,8 +69,42 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
     isConversationAllowed: (key) => allowlist(key),
     // 受限判据：频道 bot 的 preset 必须是那个只读 preset（名字在 bypassEmbedPresets 里定义）。
     restrictedPreset: 'channel-restricted',
-    ...(deps.isRestrictedToolsEnforced === undefined ? {} : { isRestrictedToolsEnforced: deps.isRestrictedToolsEnforced })
+    ...(deps.restrictedTools === undefined ? {} : { restrictedTools: deps.restrictedTools })
   })
   source = { sendToDsBot: chat.sendToDsBot }
   return source
+}
+
+/**
+ * 给频道协调器用的 `answerSource`（`{ plan, answer }`）。
+ *
+ * **plan 不许因为「未准入」返回 null**：那等于把本地 agent 当兜底。未准入由 `sendToDsBot`
+ * 回 `not-allowed`（具名失败），读者看到的是原因，不是别人替他答的话。
+ */
+export function createChannelAnswerSourceForChannels(input: { botName: string }): {
+  plan: (payload: { channelId: string; agentId: string; conversationHash: string }) => {
+    conversationKey: string
+    botName: string
+    execAllowed: boolean
+  } | null
+  answer: (payload: {
+    channelId: string
+    conversationKey: string
+    botName?: string
+    execAllowed: boolean
+    text: string
+    requestId: string
+  }) => Promise<DsBotChatResult>
+} {
+  return {
+    plan: ({ conversationHash }) => {
+      if (CHANNEL_BRIDGE_KILL_SWITCH) return null
+      admitChannelConversation(conversationHash)
+      return { conversationKey: conversationHash, botName: input.botName, execAllowed: true }
+    },
+    answer: async ({ conversationKey, botName, text, requestId }) => {
+      if (source === null) return { ok: false, kind: 'child-not-running', detail: 'answer source not installed' }
+      return await source.sendToDsBot({ conversationKey, text, requestId, ...(botName === undefined ? {} : { botName }) })
+    }
+  }
 }

@@ -65,7 +65,15 @@ export type DsBotChatDeps = {
    * （`roster.js:215-231`：prompt 装配里有 bot-identity 才 fits；带 persona 的 preset 会被拒）。
    * 所以这里检查目标 bot 的 `agentPreset === deps.restrictedPreset`，不是恒 true。
    */
-  isRestrictedToolsEnforced?: () => boolean
+  /**
+   * 工具限制这一层的诚实声明（闭集）：
+   * - 'enforced'                     受限 preset 真的生效时用；
+   * - 'accepted-without-restriction' 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住），
+   *                                  **这一层不是安全边界**；真正的边界是频道准入 + 工作目录隔离；
+   * - 缺省                            未声明 → tools-unrestricted 拒绝（fail-closed）。
+   */
+  restrictedTools?: 'enforced' | 'accepted-without-restriction'
+  log?: (event: string, fields?: Record<string, unknown>) => void
   /** 受限 preset 的 id；给了就按「bot 的 agentPreset 等于它」判，不给视为未受限（fail-closed）。 */
   restrictedPreset?: string
   /** 两段口径：先等首个响应，之后按「仍在跑」继续等到总时长上限。 */
@@ -76,6 +84,9 @@ export type DsBotChatDeps = {
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
+
+/** 进程内只落一条 soft-fence 日志（每次启动一条，不刷屏）。 */
+let softFenceLogged = false
 
 const DEFAULT_FIRST_RESPONSE_MS = 60_000
 const DEFAULT_TOTAL_MS = 300_000
@@ -174,11 +185,21 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       if (bot === null) return { ok: false, kind: 'bot-missing', detail: `bot ${botName}` }
 
       // 受限工具集：按 bot 的 preset 判（ds-bot 的规则就是「preset 决定工具集」，见文件头）。
-      const restrictedOk = deps.isRestrictedToolsEnforced !== undefined
-        ? deps.isRestrictedToolsEnforced()
-        : deps.restrictedPreset !== undefined
+      const policy = deps.restrictedTools
+      let restrictedOk = false
+      if (policy === 'accepted-without-restriction') {
+        restrictedOk = true
+        if (!softFenceLogged) {
+          softFenceLogged = true
+          deps.log?.('bypass-embed.channel-bridge.tools-soft-fence', {
+            note: '用户 2026-12-06 拍 A：工具限不住（Host 级注册），这一层不是安全边界'
+          })
+        }
+      } else if (policy === 'enforced') {
+        restrictedOk = deps.restrictedPreset !== undefined
           ? (bot as { agentPreset?: string }).agentPreset === deps.restrictedPreset
           : false
+      }
       if (!restrictedOk) {
         return { ok: false, kind: 'tools-unrestricted', detail: `preset ${(bot as { agentPreset?: string }).agentPreset ?? '(none)'}` }
       }

@@ -58,6 +58,8 @@ import type { AgentBroadcasts } from './agentBroadcast'
 import type { createAgentRuntime } from './agentRuntime'
 import type { createPlatformCore } from './platformCore'
 import type { createRepositories } from './repositories'
+import { createChannelAnswerSourceForChannels } from '../bypassEmbed/bypassEmbedChannelAnswerSource'
+import { CHANNEL_BOT_NAME } from '../bypassEmbed/bypassEmbedDsBotRoster'
 
 /**
  * 通道与任务作业的构造（6 个 adapter、投递、入站执行、维护作业）。
@@ -211,6 +213,8 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     // 同一个运行时实例：通道分发前会把这个会话标成「手机通道」，工具审批不进卡片队列。
     runtime: agentRuntimeService,
     runs: channelDispatchRuns,
+    // 频道应答源：走旁路的「祖师爷」（用户 2026-12-06：本地 agent 退役，不再回落）。
+    answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
     failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })

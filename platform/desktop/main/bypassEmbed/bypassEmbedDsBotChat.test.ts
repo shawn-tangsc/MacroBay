@@ -27,7 +27,7 @@ function make(over: Partial<Parameters<typeof createDsBotChat>[0]> = {}) {
     fetchImpl: async () => handshake(),
     // 安全闸：默认放行 + 受限工具集已生效（各条用例再按需覆盖）
     isConversationAllowed: () => true,
-    isRestrictedToolsEnforced: () => true,
+    restrictedTools: 'accepted-without-restriction' as const,
     pollMs: 1,
     ...over
   })
@@ -40,8 +40,8 @@ describe('安全闸：空允许列表与未受限工具集都 fail-closed', () =
       .resolves.toMatchObject({ ok: false, kind: 'not-allowed' })
   })
 
-  it('受限工具集未生效 → tools-unrestricted（宁可不回，也不让公网入口驱动能跑命令的 bot）', async () => {
-    const chat = make({ isRestrictedToolsEnforced: () => false })
+  it('未声明工具限制 → tools-unrestricted（缺省即拒绝）', async () => {
+    const chat = make({ restrictedTools: undefined })
     await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' }))
       .resolves.toMatchObject({ ok: false, kind: 'tools-unrestricted' })
   })
@@ -228,7 +228,7 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
       readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'channel-restricted' }],
       botName: '小道童一卦',
       restrictedPreset: 'channel-restricted',
-      isRestrictedToolsEnforced: undefined,
+      restrictedTools: 'enforced' as const,
       now: () => 0,
       sleep: async () => {},
       fetchImpl: fetchOk()
@@ -241,7 +241,7 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
       readBots: async () => [{ id: 'session-c', name: '小道童一卦', agentPreset: 'chief' }],
       botName: '小道童一卦',
       restrictedPreset: 'channel-restricted',
-      isRestrictedToolsEnforced: undefined,
+      restrictedTools: 'enforced' as const,
       now: () => 0,
       sleep: async () => {},
       fetchImpl: fetchOk()

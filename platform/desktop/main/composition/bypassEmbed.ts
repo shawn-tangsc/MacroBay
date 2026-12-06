@@ -28,6 +28,8 @@ import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
+import { createDshEnsureRunning } from '../dsh/dshEnsureRunning'
+import type { DshInvocationPort } from '../dsh/dshInvocationPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
@@ -46,6 +48,11 @@ export type BypassEmbedComposition = {
   register: (ipcMain: Pick<IpcMain, 'handle' | 'on'>) => void
   /** 退出路径：摘视图、杀子进程。不写日志、不落盘。 */
   dispose: () => void
+  /**
+   * 用 DSH 跑任务的运行时入口（日报 runner 就取这个）：**地址按需拉起、不缓存**。
+   * 解析不到真实 bot id 就返回 `undefined`——调用方据此给具名失败，不许退回本地 agent。
+   */
+  resolveDshBriefRuntime: () => Promise<{ port: DshInvocationPort; botId: string } | undefined>
 }
 
 export function createBypassEmbedComposition(input: {
@@ -96,6 +103,8 @@ export function createBypassEmbedComposition(input: {
 
   // 共用写法（构建期注入的那份）：预置智能体与「建角色」两处共用同一个来源，不在别处手抄。
   const sharedWriting = readSharedWritingBlock()
+  /** 子进程的家目录：建角色与「角色键→bot id」解析读的是同一处。 */
+  const dshHome = join(config.root, 'dsh-home')
 
   const process = createBypassEmbedProcess({
     config,
@@ -106,22 +115,6 @@ export function createBypassEmbedComposition(input: {
       const decision = await resolveActiveProxy('https://www.deepseek.com')
       if (decision === null) return null
       const network = await input.getNetworkSettings()
-      // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
-  // **安全闸默认关闭**：受限工具集还没有实现（DSH 侧按会话给工具集这件事未落），
-  // 所以 isRestrictedToolsEnforced 先恒为 false → 端口会以 tools-unrestricted 拒绝。
-  // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
-  installChannelAnswerSource({
-    ensureChild: async () => {
-      const state = await process.start()
-      return state.status === 'ready'
-        ? { ok: true, url: state.url }
-        : { ok: false, detail: state.status === 'failed' ? state.reason : state.status }
-    },
-    fetchImpl: getPlatformFetch(),
-    dshHome: join(config.root, 'dsh-home'),
-    isRestrictedToolsEnforced: () => false
-  })
-
   return { decision, bypassRules: network.proxyBypassRules }
     },
     // 技能的来源目录：开发期在仓库里（cwd 就是仓库根），打包后不存在就自动不挂（见 ensureAgentPresets）。
@@ -143,7 +136,6 @@ export function createBypassEmbedComposition(input: {
     // 子进程 ready 之后再走它自己的创建路径建角色：失败只记日志，页面不受影响。
     onReady: ({ url }) => {
       if (sharedWriting === undefined) return
-      const dshHome = join(config.root, 'dsh-home')
       const rosterInput = buildRosterRunInput({
         dshHome,
         root: config.root,
@@ -168,20 +160,8 @@ export function createBypassEmbedComposition(input: {
           message: error instanceof Error ? error.message : String(error)
         })
       })
-      // DSH 起得来、角色也建完之后，**用端口自己发一条最小消息**验一遍链路（判据见
-      // `dshPortSelfCheck`：失败只落一行 `marker=dsh-port-selfcheck`，永不抛、不影响启动）。
-      // 走的是正式端口（http 传输 + 调用端口），不是另写一份探活——探活通过而正式链路坏掉，
-      // 正是「证了别的东西」的典型；这里只接线，端口内部行为一个字没动。
-      void createDshPortSelfCheck({
-        port: createDshInvocationPort({ transport: createDshHttpTransport({ url, fetchImpl: getPlatformFetch() }) }),
-        botId: 'zodiac-rabbit',
-        // 角色键不是 bot id（ds-bot 里 bot id 就是会话 id）：没有解析器就**不发请求**，
-        // 免得把「我们没传对身份」的 404 伪装成「服务端找不到」。
-        botLookup: (roleKey) => resolveDshBotId({ root: config.root, dshHome, roleKey }),
-        timeoutMs: 90_000
-      })().then(({ log, escalateSystemNotice }) => {
-        getPlatformLog().log(log.level, log.marker, { ...log, ...(escalateSystemNotice ? { escalateSystemNotice: true } : {}) })
-      }).catch(() => undefined)
+      // ready 也顺手点火一次（自检模块有 once 闸，重复触发只跑一次）。
+      triggerSelfCheck()
     },
     onStartupNoticeFailure: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.welcome-notice', { reason })
@@ -229,6 +209,67 @@ export function createBypassEmbedComposition(input: {
     }
   })
 
+  /**
+   * 按需拉起 DSH：要地址时才去要，起过的直接复用（`start` 幂等），**不缓存 url**——进程重启会换端口。
+   */
+  const ensureRunning = createDshEnsureRunning({
+    start: () => process.start(),
+    onUnavailable: (reason) => {
+      getPlatformLog().log('warn', 'bypass-embed.dsh-unavailable', { reason })
+    }
+  })
+
+  /**
+   * 正式端口（http 传输 + 调用端口）：每次现问地址，共用同一个 `ensureRunning`。
+   * 一个装配里只有这一处造端口，日报与自检不各写一份。
+   */
+  const dshPort = (): DshInvocationPort =>
+    createDshInvocationPort({ transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }) })
+
+  /**
+   * DSH 启动自检：**首次真正用到 DSH 时触发**（不是只等 `onReady`——用户不开 AI 直连页就永远不来）。
+   * `once` 闸在自检模块里是模块级的，这里再守一道只是免得重复建端口。
+   */
+  let selfCheckTriggered = false
+  const triggerSelfCheck = (): void => {
+    if (selfCheckTriggered) return
+    selfCheckTriggered = true
+    void createDshPortSelfCheck({
+      port: dshPort(),
+      botId: 'zodiac-rabbit',
+      // 角色键不是 bot id（ds-bot 里 bot id 就是会话 id）：没有解析器就**不发请求**，
+      // 免得把「我们没传对身份」的 404 伪装成「服务端找不到」。
+      botLookup: (roleKey) => resolveDshBotId({ root: config.root, dshHome, roleKey }),
+      timeoutMs: 90_000
+    })().then(({ log, escalateSystemNotice }) => {
+      getPlatformLog().log(log.level, log.marker, { ...log, ...(escalateSystemNotice ? { escalateSystemNotice: true } : {}) })
+    }).catch(() => undefined)
+  }
+
+  /** 取地址 + 首次使用时点火自检：任何真正的 DSH 用法（频道应答、日报）都会走到这里。 */
+  const ensureDshRunning = async (): Promise<string | undefined> => {
+    const url = await ensureRunning()
+    if (url !== undefined) triggerSelfCheck()
+    return url
+  }
+
+      // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
+  // **安全闸默认关闭**：受限工具集还没有实现（DSH 侧按会话给工具集这件事未落），
+  // 所以 isRestrictedToolsEnforced 先恒为 false → 端口会以 tools-unrestricted 拒绝。
+  // 等适配器层落地受限工具集后，把这一行换成它的判断即可，其余不用动。
+  installChannelAnswerSource({
+    ensureChild: async () => {
+      // 与日报共用同一个「按需拉起」：起过的直接复用，不在这里另起一份状态机。
+      const url = await ensureRunning()
+      return url === undefined ? { ok: false, detail: 'dsh-unavailable' } : { ok: true, url }
+    },
+    fetchImpl: getPlatformFetch(),
+    dshHome,
+    // 用户 2026-12-06 拍 A：明知工具限不住（Host 级注册，preset 限不住），接受这一点。
+    // **这不是证据，是决定**；真正的边界是频道准入 + 工作目录隔离。
+    restrictedTools: 'accepted-without-restriction'
+  })
+
   let host: ReturnType<typeof createBypassEmbedHost> | null = null
   const hostFor = (): ReturnType<typeof createBypassEmbedHost> | null => {
     if (host !== null) return host
@@ -239,6 +280,16 @@ export function createBypassEmbedComposition(input: {
   }
 
   return {
+    /**
+     * 日报 runner 取的运行时：同一个 `ensureRunning`（不缓存地址）、同一份角色解析。
+     * 解析不到 bot id 就返回 `undefined`，调用方据此给具名失败——**不许退回本地 agent**。
+     */
+    resolveDshBriefRuntime: async () => {
+      const botId = resolveDshBotId({ root: config.root, dshHome, roleKey: 'zodiac-rabbit' })
+      if (botId === undefined) return undefined
+      triggerSelfCheck()
+      return { port: dshPort(), botId }
+    },
     register: (ipcMain) => {
       // 装配期先对齐一次（不依赖用户是否点过这个菜单：themeSource 只是把我们的设置如实告诉渲染层）。
       void themeSync.sync()
