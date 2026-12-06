@@ -81,6 +81,9 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
+  // 广场热门话题采集（2026-12-06，`bdb7ae908`）：30 分钟一条，注册在 boot 主 runtime 上。
+  // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
+  'market-intelligence.collectSquareHotTopics',
   'market-intelligence.dailyBriefing',
   'market-intelligence.enrichNewsDocuments',
   'market-intelligence.freezeMarketAnalysisSnapshot',
