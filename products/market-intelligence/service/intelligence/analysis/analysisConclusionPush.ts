@@ -224,6 +224,14 @@ export type AnalysisConclusionPushDecision = Readonly<{
   skipped?: 'same-direction' | 'quota-day' | 'quota-module' | 'no-direction'
 }>
 
+/** 盘口推送正文的预算（用户 2026-12-06）：整条合计 ≤300 字。**不截断**，超了只记诊断。 */
+export const sessionOpenPushBodyBudget = 300
+
+/** 推送里的百分比个数（盘口档只允许少量作点缀；≥3 视为读数清单）。 */
+export function percentCountOf(text: string): number {
+  return (text.match(/\d+(?:\.\d+)?%/gu) ?? []).length
+}
+
 /** 两段动作的前缀（服务层同字副本，与文案表同字；守卫逐条对齐）。 */
 function sessionPlanCopy(language: AnalysisPushLanguage, key: 'suggested' | 'avoid'): string {
   const copy = { 'zh-CN': { suggested: '建议：', avoid: '避免：' }, 'en-US': { suggested: 'Do: ', avoid: 'Avoid: ' } } as const
@@ -271,6 +279,17 @@ export function buildAnalysisConclusionBody(input: Readonly<{
       `${sessionPlanCopy(language, 'avoid')}${input.sessionPlan.avoid.trim()}`
     ]
   const text = [...lines, ...planLines, language === 'zh-CN' ? `【${term}】` : term].join('\n')
+  // 盘口档：正文预算 300 字、读数不许堆成清单。**不截断**（仓规：超长改提示词），
+  // 只落诊断，供事后核「模型有没有守写法约束」。
+  if (input.sessionPlan !== undefined) {
+    const length = [...text].length
+    const percents = percentCountOf(text)
+    if (length > sessionOpenPushBodyBudget || percents >= 3) {
+      console.log(JSON.stringify({
+        marker: 'MI_ANALYSIS_PUSH_BODY_LONG', length, budget: sessionOpenPushBodyBudget, percents
+      }))
+    }
+  }
   return Object.freeze({ text, language })
 }
 

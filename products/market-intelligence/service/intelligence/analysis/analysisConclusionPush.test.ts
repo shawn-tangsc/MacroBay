@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   analysisConclusionPushBadgeKeyOf,
@@ -7,6 +7,8 @@ import {
   analysisConclusionPushPolicy,
   analysisConclusionPushesPhone,
   buildAnalysisConclusionBody,
+  percentCountOf,
+  sessionOpenPushBodyBudget,
   splitConclusionLines
 } from './analysisConclusionPush'
 // 同字守卫要读渲染层与文案表：只在这个测试文件里跨层，生产代码两个方向都不许跨。
@@ -29,6 +31,33 @@ const basePhone = {
   citedFactIds: ['mi-fact-flow', 'mi-fact-price'],
   sentToday: { byBucket: 0, module: 0 }
 }
+
+describe('盘口推送的预算与读数', () => {
+  const build = (summary: string) => buildAnalysisConclusionBody({
+    summary, direction: 'bearish',
+    sessionPlan: { avoid: '别在薄盘追第一根', suggested: '等回踩确认再分批进' }
+  })
+
+  it('keeps a realistic session-open push within 300 characters', () => {
+    const body = build('亚洲开盘这一段 BTC 从 92,000 跌到 90,500，跌幅约 1.6%，一路没有像样的反弹；现在欧洲开盘接手，盘面偏弱但没有加速下跌的迹象。')
+    expect([...body.text].length).toBeLessThanOrEqual(sessionOpenPushBodyBudget)
+    expect(percentCountOf(body.text)).toBeLessThan(3)
+  })
+
+  it('flags a push that blows the budget or turns into a reading list, without truncating it', () => {
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      const long = build(`${'这一段行情很弱，'.repeat(60)}15 分钟 -0.16%、2 小时 -0.18%、24 小时 -2.24%、3 天 -21.15%。`)
+      expect([...long.text].length).toBeGreaterThan(sessionOpenPushBodyBudget)
+      const markers = spy.mock.calls.map(call => String(call[0])).filter(line => line.includes('MI_ANALYSIS_PUSH_BODY_LONG'))
+      expect(markers).toHaveLength(1)
+      // 不截断：正文仍是完整的（诊断只留痕）。
+      expect(long.text).toContain('3 天 -21.15%')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+})
 
 describe('盘口推送带上两段动作', () => {
   it('puts 建议 and 避免 on their own lines before the direction, and keeps readings out', () => {
