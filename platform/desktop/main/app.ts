@@ -402,7 +402,7 @@ const runtimeDisposer = createRuntimeDisposer({
     () => discordRuntimeManager.dispose(),
     () => wechatRuntimeManager.dispose(),
     // 旁路子进程：退出必须收掉，否则应用关了它还占着一个端口。
-    async () => { getBypassEmbedComposition().dispose() },
+    async () => { getBypassEmbedComposition().dispose(); await (await import('./mcp/localMcpStartup')).disposeLocalMcp() },
   ],
   fenceChannels: () => channelManagementRepository.fenceAllForQuit(new Date().toISOString()),
   stopTaskScheduler: () => agentTaskSchedulerRuntimeService.stop(),
@@ -775,7 +775,7 @@ function registerIpcHandlers(
 
   registerNotificationIpcHandlers()
   configureBypassEmbedComposition({ getMainWindow, userDataDir: app.getPath('userData'), isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, getProviderState: providerStore.getState, revealApiKey: (providerId) => providerStore.revealApiKey(providerId), getThemeMode: async () => (await settingsStore.readStartup()).themeMode, onSettingsCommitted: settingsStore.onCommitted, getNetworkSettings: async () => (await settingsStore.readStartup()).network })
-  getBypassEmbedComposition().register(ipcMain)
+  getBypassEmbedComposition().register(ipcMain); void import('./mcp/localMcpStartup').then((m) => m.startLocalMcp(ipcMain, app.getPath('userData')))
   registerEventBusIpcHandlers()
   registerJobIpcHandlers(ipcMain, jobRunQueryService, jobScheduleQueryService)
 

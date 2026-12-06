@@ -87,6 +87,18 @@ describe('本机 MCP：令牌持久与重置', () => {
   })
 })
 
+describe('本机 MCP：退出即停', () => {
+  it('d stop 之后不再监听（不留孤儿端口）', async () => {
+    const { factory } = fakeServer()
+    const service = createLocalMcpService({ root: root(), tools: () => tools, createServer: factory })
+    await service.setEnabled(true)
+    expect(service.status().running).toBe(true)
+    await service.stop()
+    expect(service.status().running).toBe(false)
+    expect(service.status().url).toBeNull()
+  })
+})
+
 describe('本机 MCP：审计与限流', () => {
   it('e 调用落审计；超过每分钟上限返回明确错误', async () => {
     const { factory, handlers } = fakeServer()
