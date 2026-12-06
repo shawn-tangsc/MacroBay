@@ -1,5 +1,6 @@
 import type { NotificationContentByLanguage, NotificationDedupeVars } from '@platform/notifications/contracts/notificationContracts'
 
+import { NEWS_SENTIMENT_NOTIFICATION_AGENT_ID } from '../../../contracts/newsSentimentNotificationRole'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { renderSentimentAlert, type SentimentAlertLocale, type SentimentAlertStrength } from '../../../contracts/sentimentAlertSentences'
 
@@ -43,6 +44,13 @@ export type SentimentAlertRequestInput = {
  * 手机末尾那一行由平台 `formatPushText` 从同一个 `url` 附上，两处是同一个地址。
  */
 export type SentimentAlertRequest = Readonly<{
+  /**
+   * 这条推送是谁产出的（用户 2026-12-06）：手机上回复它时，问题据此落回舆情分析师。
+   *
+   * **写的是角色键、不是数据源、也不是中文标题**；值取自契约层那一份常量，清单里那一行与它同一个 id。
+   * 平台侧字段可选（通道线 `522e95da6`）：别的线不传照样发，我们这条线必须传。
+   */
+  sourceAgentId: string
   rendered: NotificationContentByLanguage
   dedupeVars: NotificationDedupeVars
   severity: 'info'
@@ -57,6 +65,7 @@ export function buildSentimentAlertRequest(input: SentimentAlertRequestInput): S
   // 只收 http/https 绝对地址：拒收规则在平台提交入口，这里先不产出明显打不开的地址。
   if (!/^https?:\/\/[^\s]+$/iu.test(url)) return undefined
   return {
+    sourceAgentId: NEWS_SENTIMENT_NOTIFICATION_AGENT_ID,
     rendered: content.rendered,
     dedupeVars: content.dedupeVars,
     severity: content.severity,

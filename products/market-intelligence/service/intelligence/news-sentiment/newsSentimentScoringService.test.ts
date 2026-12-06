@@ -14,6 +14,7 @@ import type {
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
 import { NEWS_SENTIMENT_PROMPT_VERSION } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_NOTIFICATION_AGENT_ID } from '../../../contracts/newsSentimentNotificationRole'
 import { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import { createInMemoryNewsSentimentSettingsStorage, createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
 import { createNewsSentimentScoringService, type NewsSentimentInvoke } from './newsSentimentScoringService'
@@ -268,6 +269,38 @@ describe('newsSentimentScoringService', () => {
     // 只看阈值推送那一条（桌面到达提醒是另一条事件，它会照常再发一次，与账本无关）。
     const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
     expect(alertCalls).toHaveLength(1)
+  })
+
+  it('marks the alert with the producing role, so a phone reply lands back on the sentiment analyst', async () => {
+    // 用户 2026-12-06：手机上回复一条推送后再提问，问题要落回**发这条推送的角色**。
+    // 字段在平台侧是可选的，但这条线必须传——不传，平台只能记「查不到来源」并把回复交给默认角色
+    // （数字货币市场解读员），读者问舆情却得到另一条线的答案。
+    const dir = mkdtempSync(join(tmpdir(), 'news-alert-role-'))
+    const ledgerPath = join(dir, 'ledger.sqlite')
+    const before = createNewsPushLedgerStore(ledgerPath)
+    before.enableOutlet({ at: '2026-10-24T11:00:00.000Z', baselineItemIds: [] })
+    before.close()
+
+    const submitAlert = vi.fn(async (_request: NotificationSubmitRequest): Promise<NotificationSubmitOutcome> => ({
+      kind: 'accepted',
+      recordId: 'record-1',
+      levels: ['channel'],
+      suppressedLevels: []
+    }))
+    const { service } = await harness({
+      withModel: true,
+      alertLedger: ledgerPath,
+      submitAlert,
+      // 有归并键才谈得上推：实体由模型输出给，这里给一份最小的。
+      output: () => ({ ...modelOutput(), entities: [{ name: 'sec', kind: 'org' }] })
+    })
+
+    await service.scoreItems({ itemIds: ['item-a'] })
+
+    const alertCalls = submitAlert.mock.calls.filter((call) => call[0].eventTypeId === 'market-intelligence.sentiment.alert')
+    expect(alertCalls).toHaveLength(1)
+    // 钉在**提交那一刻的实参**上：常量对、请求里没带，等于没做。
+    expect(alertCalls[0]![0].sourceAgentId).toBe(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID)
   })
 
   it('leaves a rules-scored item without a story key, so it can never be pushed', async () => {

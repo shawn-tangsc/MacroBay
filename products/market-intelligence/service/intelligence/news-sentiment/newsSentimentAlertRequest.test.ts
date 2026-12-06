@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildSentimentAlertContent, buildSentimentAlertRequest } from './newsSentimentAlertRequest'
+import { NEWS_SENTIMENT_NOTIFICATION_AGENT_ID } from '../../../contracts/newsSentimentNotificationRole'
 
 const BASE = {
   storyKey: 'story:2026-11-06:item-a',
@@ -11,6 +12,14 @@ const BASE = {
 }
 
 describe('buildSentimentAlertRequest', () => {
+  it('carries the producing role, so replying to this push on a phone lands back on the sentiment analyst', () => {
+    // 用户 2026-12-06：字段是角色键，不是数据源、也不是中文标题。
+    const request = buildSentimentAlertRequest({ ...BASE, url: 'https://www.coindesk.com/markets/x' })
+    expect(request?.sourceAgentId).toBe(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID)
+    // 提交请求里这一项必须是清单元数据里的那个键（清单侧另有守卫逐条对）。
+    expect(NEWS_SENTIMENT_NOTIFICATION_AGENT_ID).toBe('news-sentiment-analyst')
+  })
+
   it('carries exactly one open-external action with the same public url, and no deeplink', () => {
     const request = buildSentimentAlertRequest({ ...BASE, url: 'https://www.coindesk.com/markets/x' })
     expect(request?.actions).toHaveLength(1)
