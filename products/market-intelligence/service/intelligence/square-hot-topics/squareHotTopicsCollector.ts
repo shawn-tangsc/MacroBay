@@ -71,6 +71,31 @@ export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/
 const DISCUSSION_COUNT_PATTERN = '人讨论中|Discussing'
 
 /**
+ * 行作用域表达式：**就绪判定与取值共用这一段，只留一份**（2026-12-06 与 12-07 两次同一个 bug）。
+ *
+ * 真实 DOM：话题链接**自身就是一行**——链接文本里含排名、`#话题`、币种、涨跌、讨论数
+ * （`1#量子威胁下…BTC+0.37%958 人讨论中`）。所以「这一行」= 从链接自身开始、向上找到的
+ * 第一个「只含 1 个话题链接」的节点；链接自身满足时就直接用它。
+ *
+ * 旧版从**父节点**开始找：真实页面的父节点已经是整张列表（10 个链接），一路爬到列表，
+ * 于是十行都取到列表/第一行的读数（12-06 全是 838、12-07 全是 1623）。两份脚本各写一套，
+ * 就绪那套改对、取值那套没改，才有了第二次——现在只允许这一份，并对它写守卫。
+ */
+export const SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION = `(anchor) => {
+  const hashtagLinkCount = (node) => {
+    let count = node.matches('a[href*="/hashtag/"]') ? 1 : 0;
+    count += node.querySelectorAll('a[href*="/hashtag/"]').length;
+    return count;
+  };
+  let node = anchor;
+  for (let depth = 0; depth < 12 && node; depth += 1) {
+    if (hashtagLinkCount(node) === 1) return node;
+    node = node.parentElement;
+  }
+  return anchor;
+}`
+
+/**
  * 等待条件的纯函数版本：`href` 指向话题，且**这一行自己的文本**里出现讨论数。
  *
  * 2026-12-06 事故：真实 DOM 的链接文本以排名数字开头（`1#话题名BTC+0.37%958 人讨论中`），
@@ -91,21 +116,12 @@ export function isSquareHotTopicsRowReady(input: { href: string; rowText: string
  * 沿祖先往上找「只含这一个话题链接」的容器。
  */
 export const SQUARE_HOT_TOPICS_WAIT_SCRIPT = `(() => {
-  // 与取值脚本同一个行作用域：沿祖先往上找「只含这一个话题链接」的容器。
-  const ownRowOf = (anchor) => {
-    let node = anchor;
-    for (let depth = 0; depth < 12 && node && node.parentElement; depth += 1) {
-      const parent = node.parentElement;
-      if (parent.querySelectorAll('a[href*="/hashtag/"]').length === 1) return parent;
-      node = parent;
-    }
-    return anchor.parentElement || anchor;
-  };
+  const rowOf = ${SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION};
   return Array.from(document.querySelectorAll('a[href*="/hashtag/"]')).some((anchor) => {
     const href = anchor.getAttribute('href') || anchor.href || '';
     if (!href.includes('/hashtag/')) return false;
-    const own = ownRowOf(anchor);
-    const rowText = ((own && (own.innerText || own.textContent)) || anchor.textContent || '').replace(/\\s+/g, ' ');
+    const row = rowOf(anchor);
+    const rowText = ((row && (row.innerText || row.textContent)) || anchor.textContent || '').replace(/\\s+/g, ' ');
     return new RegExp('${DISCUSSION_COUNT_PATTERN}').test(rowText);
   });
 })()`
@@ -117,29 +133,21 @@ export const SQUARE_HOT_TOPICS_WAIT_SCRIPT = `(() => {
  * 行的完整性由 `classifySquareTrends` 再校验一遍（缺身份的行会被丢掉）。
  */
 export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
-  // 每一行只交**它自己**的两段文本：链接自己的文本、以及「只含这一个话题链接的那个祖先」的文本。
-  // 2026-12-06 事故：用 closest('li,article,div') 找到的是整张列表容器，于是十行都读到第一行的
-  // 838 Discussing 与 BTC。这里沿祖先往上找，取第一个「只含 1 个 hashtag 链接」的容器当作行卡片。
-  const ownRowOf = (anchor) => {
-    let node = anchor;
-    for (let depth = 0; depth < 12 && node && node.parentElement; depth += 1) {
-      const parent = node.parentElement;
-      if (parent.querySelectorAll('a[href*="/hashtag/"]').length === 1) return parent;
-      node = parent;
-    }
-    return anchor.parentElement || anchor;
-  };
+  // 每一行只交**它自己**的两段文本：链接自己的文本、以及「这一行」的文本。
+  // 「这一行」只认 SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION 这一份定义（与就绪判定共用）。
+  // 不许在取值脚本里另写祖先查找：2026-12-06 全是 838、12-07 全是 1623，都是两份作用域漂了。
+  const rowOf = ${SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION};
   const seen = new Set();
   const rows = [];
   for (const anchor of Array.from(document.querySelectorAll('a[href*="/hashtag/"]'))) {
     const href = anchor.href || anchor.getAttribute('href') || '';
     if (!href || seen.has(href)) continue;
     seen.add(href);
-    const own = ownRowOf(anchor);
+    const row = rowOf(anchor);
     rows.push({
       href,
       anchorText: (anchor.textContent || '').trim().slice(0, 200),
-      rowText: ((own && own.innerText) || '').replace(/\s+/g, ' ').slice(0, 400)
+      rowText: ((row && row.innerText) || '').replace(/\s+/g, ' ').slice(0, 400)
     });
   }
   return rows;
