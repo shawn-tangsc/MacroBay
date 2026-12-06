@@ -83,21 +83,26 @@ describe('UI token file', () => {
    * 层级 token 与主题无关：只在 `:root` 定义一次，**不进浅色块**。
    *
    * 这条是**棘轮**（防数值倒退/重复），不是行为负向验证：行为在抽屉用例里量真实层级，
-   * 这里只钉住「一处定义 + 1100 < 1150 < 1200」的顺序。架构师 2026-11-20 定的：
-   * antd 1000 → 智能体浮窗 1100 → --layer-modal-top 1150 → 右键菜单 1200。
+   * 这里只钉住「一处定义 + 停靠钮在 antd 之下 + 1150 < 1200」的顺序。
+   *
+   * 2026-12-06 `768617cc0` 退役了产品页那颗旧本地会话浮钮（连同 `--mi-agent-floating-z: 1100`），
+   * 旧的「1100 < 1150」没有了对象。现役的全局停靠钮在 `agent-dock` 里是 **990**，刻意低于 antd
+   * 模态层 1000（模态一开就盖住它、点遮罩命中的是遮罩）——所以这里改钉这条约定：谁把停靠钮抬到
+   * 模态上面，这条红。antd 的 1000 是 rc-dialog 内联的，不是我们的 token，只能当常量比较。
    */
-  it('defines --layer-modal-top exactly once, above the agent layer and below the context menu', () => {
+  it('defines --layer-modal-top exactly once, below the context menu and above the antd modal layer', () => {
     expect((css.match(/--layer-modal-top\s*:/g) ?? [])).toHaveLength(1)
     expect(dark).toMatch(/--layer-modal-top:\s*1150;/)
     expect(light).not.toMatch(/--layer-modal-top/)
 
-    const agentCss = readFileSync(join(ROOT, 'products/market-intelligence/desktop/pages/intelligence/intelligence.css'), 'utf8')
+    const dockCss = readFileSync(join(ROOT, 'platform/ui/components/agent-dock/agentDock.css'), 'utf8')
     const menuCss = readFileSync(join(ROOT, 'platform/ui/components/menu/contextMenu.css'), 'utf8')
-    const agent = Number(/--mi-agent-floating-z:\s*(\d+)/.exec(agentCss)?.[1])
+    const dock = Number(/\.agent-dock__button\s*\{[^}]*z-index:\s*(\d+)/.exec(dockCss)?.[1])
     const menu = Number(/z-index:\s*(\d+)/.exec(menuCss)?.[1])
     const top = Number(/--layer-modal-top:\s*(\d+)/.exec(css)?.[1])
-    expect(agent).toBeGreaterThan(1000)
-    expect(top).toBeGreaterThan(agent)
+    expect(dock).toBeGreaterThan(0)
+    expect(dock).toBeLessThan(1000)
+    expect(top).toBeGreaterThan(1000)
     expect(menu).toBeGreaterThan(top)
   })
 
