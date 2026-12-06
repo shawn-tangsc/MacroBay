@@ -1,3 +1,4 @@
+import { roleKeyOfDshBotId } from '@platform/desktop/main/dsh/dshProcessAccess'
 import { marketAnalysisTimelineLimits } from '../../../contracts/marketAnalysisTimelineLimits'
 import type { MarketAnalysisChangeViewShape } from '../../../contracts/marketAnalysisChangeViewFields'
 import { signalModuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
@@ -290,6 +291,10 @@ function unpublishedRunEntries(
         status: pendingRunStatuses.has(run.status) ? 'running' : 'failed',
         runKey: run.id,
         failureCode: failedRunStatuses.has(run.status) ? run.failureCode ?? null : null,
+        // 谁写的：作者列有值就按 roster 反查角色键；产品侧作者是 null；旧行没有这一列就不出现。
+        ...(run.authorBotId === undefined
+          ? {}
+          : { authorRoleKey: run.authorBotId === null ? null : roleKeyOfDshBotId(run.authorBotId) ?? null }),
         // 排队那一刻就要出现在时间轴上：读者是按下按钮之后立刻去找它的。
         occurredAt: run.startedAt ?? run.queuedAt,
         summaryRef: null,

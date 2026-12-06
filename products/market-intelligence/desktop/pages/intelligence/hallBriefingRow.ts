@@ -1,5 +1,6 @@
 import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { agentRoles } from '../../../contracts/agentRoles'
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
 /**
@@ -74,6 +75,22 @@ export function broadcastExcerptOf(entry: MarketAnalysisTimelineEntry): string |
   return text === undefined || text === '' ? undefined : text
 }
 
+/**
+ * 「这一版是谁写的」：作者角色键 → 徽记 + 名称（`agentRoles` 是唯一真源，不写死某个 bot）。
+ * 三态：没这一列（旧主进程）→ 不知道；`null`（产品侧作者）→ 不知道；有值 → 那只生肖。
+ */
+export function authorSentencePrefixOf(
+  entry: MarketAnalysisTimelineEntry,
+  resolve: (key: string) => string
+): string {
+  const roleKey = entry.authorRoleKey
+  const role = roleKey === undefined || roleKey === null
+    ? undefined
+    : agentRoles.find(candidate => candidate.agentId === roleKey)
+  if (role === undefined) return resolve('pages.intelligence.portal.analysisTimeline.failureAuthorUnknown')
+  return resolve('pages.intelligence.portal.analysisTimeline.failureAuthor').replace('{who}', `${role.emoji} ${role.title}`)
+}
+
 export function failureSentenceOf(
   entry: MarketAnalysisTimelineEntry,
   text: Readonly<{ failureReasons: Readonly<Record<string, string>> }>,
@@ -90,7 +107,8 @@ export function failureSentenceOf(
       || resolve('pages.intelligence.portal.analysisTimeline.briefingFailedUnknownReason')
     return resolve('pages.intelligence.portal.analysisTimeline.briefingFailed').replace('{reason}', reason)
   }
-  return entry.failureCode === null || entry.failureCode === undefined ? undefined : text.failureReasons[entry.failureCode]
+  const reason = entry.failureCode === null || entry.failureCode === undefined ? undefined : text.failureReasons[entry.failureCode]
+  return reason === undefined ? undefined : `${authorSentencePrefixOf(entry, resolve)}${reason}`
 }
 
 /**

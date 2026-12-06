@@ -26,6 +26,25 @@ const resolveText = (key: string): string => {
   return typeof node === 'string' ? node : ''
 }
 
+describe('失败句子先说「谁写的」', () => {
+  const resolve = (key: string): string => (key.endsWith('failureAuthor') ? '{who} 这一版：' : '这次没记录是谁写的：')
+  const failed = (authorRoleKey?: string | null) => ({
+    id: 'run:x', eventGroupId: 'g', analysisRunId: 'r', kind: 'analysis' as const, status: 'failed' as const,
+    occurredAt: '2026-12-06T05:41:36.000Z', summaryRef: null, safeTitle: '', safeExcerpt: null, direction: null, version: 1,
+    failureCode: 'analysis-missing-evidence', ...(authorRoleKey === undefined ? {} : { authorRoleKey })
+  }) as never
+  const text = { failureReasons: { 'analysis-missing-evidence': '对不上' } }
+
+  it('names the zodiac bot that wrote the version, taken from the role table', () => {
+    expect(failureSentenceOf(failed('zodiac-rooster'), text, resolve)).toBe('🐔 酉鸡 · 定时盘口 这一版：对不上')
+  })
+
+  it('says it was not recorded when the run carries no author, instead of inventing one', () => {
+    expect(failureSentenceOf(failed(null), text, resolve)).toBe('这次没记录是谁写的：对不上')
+    expect(failureSentenceOf(failed(undefined), text, resolve)).toBe('这次没记录是谁写的：对不上')
+  })
+})
+
 describe('日报行', () => {
   it('takes its badge from the one table, so the row reads 🐰 卯兔 · 日报', () => {
     const row = briefingEntryOf(briefing())

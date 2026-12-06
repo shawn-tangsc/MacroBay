@@ -53,6 +53,11 @@ export type MarketAnalysisTimelineEntry = Readonly<{
   runKey?: string
   /** 运行自己的失败码（只对 `failed` 行有意义）；未知码由界面兜一句「解析失败」，不印码。 */
   failureCode?: string | null
+  /**
+   * 这一版是谁写的（角色键，如 `zodiac-rooster`）。三态：字段缺席＝上一版主进程（不知道）；
+   * `null`＝产品侧作者；有值＝那只生肖 bot。界面按它拼「🐔 酉鸡 · 定时盘口 这一版」。
+   */
+  authorRoleKey?: string | null
   occurredAt: string
   summaryRef: string | null
   safeTitle: string

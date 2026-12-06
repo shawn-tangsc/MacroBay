@@ -30,7 +30,9 @@ export const marketAnalysisTimelineEntryFields = Object.freeze({
     /** 徽记来源三态：缺席／null／有值。 */
     'moduleId',
     /** 这次运行自己的触发键（仅在没有模块归属时用来判盘口/重跑）。 */
-    'triggerKey'
+    'triggerKey',
+    /** 谁写的：三态（缺席＝旧主进程／null＝产品侧作者／角色键）。 */
+    'authorRoleKey'
   ])
 } as const)
 

@@ -56,6 +56,23 @@ export async function ensureDshReady(): Promise<string | undefined> {
  * 先查 `bypass-embed/dsbot-roster.json` 的映射，查不到再按名片名在 `dsh-home/bot/state.json` 里找。
  * 两处都没有就返回 undefined，调用方落 `dsh-bot-id-unresolved`（不许拿角色键当 id 发请求）。
  */
+/**
+ * 反向：给定真实 bot id（`session-…`），回答它是哪个角色键（`zodiac-rooster`）。
+ *
+ * 只按 roster 映射精确反查，**不按前缀猜**——猜错就是把别人的名字挂到这一版的账上。
+ */
+export function roleKeyOfDshBotId(botId: string): string | undefined {
+  const home = access?.dshHome
+  if (home === undefined || botId === '') return undefined
+  const roster = readJson(join(home, '..', 'dsbot-roster.json'))
+  const bots = (roster as { bots?: unknown } | undefined)?.bots
+  if (bots === null || typeof bots !== 'object') return undefined
+  for (const [roleKey, mapped] of Object.entries(bots as Record<string, unknown>)) {
+    if (mapped === botId) return roleKey
+  }
+  return undefined
+}
+
 export function resolveDshBotId(roleKey: string): string | undefined {
   const home = access?.dshHome
   if (home === undefined) return undefined

@@ -255,7 +255,7 @@ mi: miText['zh-CN'],
           },
           analysisTimeline: {
             retryAnalysis: '重试分析', attemptFailed: '上次分析未发布',
-            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
+            failureReasons: { 'analysis-trigger-ledger-unreadable': '这次没读到触发记录（我们这边读取失败），分析没有继续。请重试。', 'analysis-invalid-output-schema': '模型输出格式不符合要求，请重试。', 'analysis-invalid-json': '模型返回的不是合法 JSON（可能被截断），本次未发布，请重试。', 'analysis-missing-evidence': '这一版的输出和本次冻结的证据对不上（引用了证据里没有的编号，或正文写法不合规），所以没有发布。可以点「重新分析」再跑一次。', failureAuthor: '{who} 这一版：', failureAuthorUnknown: '这次没记录是谁写的：', 'analysis-provider-not-ready': '还没有可用的模型，这次分析没有开始。请确认所选模型可用。', 'analysis-provider-error': '模型服务返回错误，这次分析没有完成，请稍后重试。', 'analysis-timeout': '模型调用超时，请重试。', 'analysis-cancelled': '分析被中断（应用关闭或任务取消），请重试。' },
             /**
              * 失败详情（用户 2026-11-30）：具名原因、打开会话、模型原始输出。
              * 原因按 `failure_detail_code` 分档说；「没记录」与「没原因」是两句话。

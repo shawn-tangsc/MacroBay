@@ -109,7 +109,7 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     !['published', 'stale', 'superseded', 'running', 'failed'].includes(value.status as string) || !isCanonicalTime(value.occurredAt) ||
     (value.summaryRef !== null && !isText(value.summaryRef)) || !titleIsReadable(value.status as string, value.safeTitle) ||
     (value.safeExcerpt !== null && !isText(value.safeExcerpt)) || typeof value.version !== 'number' || !Number.isSafeInteger(value.version) || value.version < 1) return undefined
-  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown }
+  const optional = value as { groupType?: unknown; groupSubject?: unknown; runKey?: unknown; failureCode?: unknown; authorRoleKey?: unknown }
   // 三态键单独拆出来：脏值当「没带」（不连累整页），`null` 必须原样留住——它不是缺席。
   const { moduleId: rawModuleId, triggerKey: rawTriggerKey, ...base } = value as Record<string, unknown>
   const moduleId = rawModuleId === null ? null : isText(rawModuleId) ? rawModuleId as MarketAnalysisTimelineEntry['moduleId'] : undefined
@@ -127,6 +127,8 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     // 也不把一个来路不明的串印到读者面前；老载荷的形状也因此逐字节不变。
     ...(isText(optional.runKey) ? { runKey: optional.runKey } : {}),
     ...(optional.failureCode === undefined ? {} : { failureCode: isText(optional.failureCode) ? optional.failureCode : null }),
+    // 谁写的：三态与失败码同一套——没带就整字段不出现；null 原样留住；脏值当没带。
+    ...(optional.authorRoleKey === undefined ? {} : { authorRoleKey: isText(optional.authorRoleKey) ? optional.authorRoleKey : null }),
     ...(moduleId === undefined ? {} : { moduleId }),
     ...(triggerKey === undefined ? {} : { triggerKey })
   }

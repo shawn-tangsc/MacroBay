@@ -35,9 +35,9 @@ export const analysisInternalReasonCodes: readonly string[] = Object.freeze([
 ])
 
 export type ReaderVisibleTextDefect =
-  | Readonly<{ kind: 'markup'; value: string }>
-  | Readonly<{ kind: 'internal-code'; value: string }>
-  | Readonly<{ kind: 'raw-instant'; value: string }>
+  | Readonly<{ kind: 'markup'; value: string; path: string }>
+  | Readonly<{ kind: 'internal-code'; value: string; path: string }>
+  | Readonly<{ kind: 'raw-instant'; value: string; path: string }>
 
 /** 任何 HTML 标签形态（开/闭/自闭合）。`a < b` 这类比较式不会命中：标签名后面必须跟 `>` 或属性。 */
 const MARKUP_TAG = /<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>\n]{0,200})?\/?>/u
@@ -69,19 +69,19 @@ const TIMESTAMP_KEYS = new Set(['at', 'asOf', 'dataCutoff', 'timestamp', 'time',
 const isIdentityKey = (key: string): boolean =>
   IDENTITY_KEYS.has(key) || TIMESTAMP_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids') || key.endsWith('At')
 
-function collectVisibleStrings(value: unknown, into: string[]): void {
+function collectVisibleStrings(value: unknown, into: { text: string; path: string }[], path = '$'): void {
   if (typeof value === 'string') {
-    into.push(value)
+    into.push({ text: value, path })
     return
   }
   if (Array.isArray(value)) {
-    for (const item of value) collectVisibleStrings(item, into)
+    value.forEach((item, index) => collectVisibleStrings(item, into, `${path}[${index}]`))
     return
   }
   if (value === null || typeof value !== 'object') return
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     if (isIdentityKey(key)) continue
-    collectVisibleStrings(child, into)
+    collectVisibleStrings(child, into, `${path}.${key}`)
   }
 }
 
@@ -90,25 +90,25 @@ function collectVisibleStrings(value: unknown, into: string[]): void {
  * 因为一个段落里三样都有时，先说「不该自己排版」最贴近读者看到的样子。
  */
 export function readerVisibleTextDefect(value: unknown): ReaderVisibleTextDefect | undefined {
-  const strings: string[] = []
+  const strings: { text: string; path: string }[] = []
   collectVisibleStrings(value, strings)
-  for (const text of strings) {
+  for (const { text, path } of strings) {
     // 命中那一刻把**匹配到的原文片段**打出来（诊断用，只在进程日志里）：2026-12-06 真机出现
     // 「人话时刻被拒」，而事后从落盘输出里复现不到——没有这行就只能靠猜。
     const markup = MARKUP_TAG.exec(text)
     if (markup !== null) {
-      console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'markup', value: markup[0].slice(0, 160) }))
-      return { kind: 'markup', value: markup[0] }
+      console.log(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'markup', path, value: markup[0].slice(0, 160) }))
+      return { kind: 'markup', value: markup[0], path }
     }
     const instant = RAW_INSTANT.exec(text)
     if (instant !== null) {
-      console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'raw-instant', value: instant[0].slice(0, 160) }))
-      return { kind: 'raw-instant', value: instant[0] }
+      console.log(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'raw-instant', path, value: instant[0].slice(0, 160) }))
+      return { kind: 'raw-instant', value: instant[0], path }
     }
     for (const token of text.match(CODE_TOKEN) ?? []) {
       if (analysisInternalReasonCodes.includes(token)) {
-        console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'internal-code', value: token.slice(0, 160) }))
-        return { kind: 'internal-code', value: token }
+        console.log(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'internal-code', path, value: token.slice(0, 160) }))
+        return { kind: 'internal-code', value: token, path }
       }
     }
   }
