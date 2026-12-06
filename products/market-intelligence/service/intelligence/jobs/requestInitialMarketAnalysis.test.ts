@@ -202,6 +202,25 @@ describe('createInitialMarketAnalysisRequest', () => {
     ])
   })
 
+  /**
+   * 2026-12-07 真机：点「立即分析」只看到「请求未成功」，日志里却是 `analysis-invalid-output-schema`。
+   * 那是**运行内**失败码：冻结作业把分析跑起来了、运行自己失败。请求级只能给请求级的理由，
+   * 原码进日志（否则前端认不出、只能说一句空话）。
+   */
+  it('folds a run-level failure into a request-level reason instead of leaking the run code', async () => {
+    const fixture = setup()
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
+    try {
+      fixture.freeze.mockRejectedValueOnce(new Error('analysis-invalid-output-schema'))
+      await expect(fixture.request(undefined, undefined, 'refresh', 'manual')).rejects.toThrow('analysis-run-rejected')
+      const lines = log.mock.calls.map(call => String(call[0])).join('\n')
+      expect(lines).toContain('MI_ANALYSIS_REQUEST_REFUSED')
+      expect(lines).toContain('analysis-invalid-output-schema')
+    } finally {
+      log.mockRestore()
+    }
+  })
+
   it('reports an in-flight correction as queued and starts nothing new', async () => {
     const fixture = setup()
     const queuedRunId = fixture.queuedRun()

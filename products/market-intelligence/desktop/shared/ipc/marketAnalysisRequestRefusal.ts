@@ -35,6 +35,12 @@ export function describeRequestRefusal(error: unknown, path: string): AnalysisRe
     console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'internal', message, path }))
     return 'internal-failure'
   }
+  // 运行内失败码被后端折成请求级的 `analysis-run-rejected`（2026-12-07）：这次跑过了但没成，
+  // 可以再点一次。它不该落进「认不出」那一档，否则日志里只有 unmapped、分不清是哪种。
+  if (message.includes('analysis-run-rejected')) {
+    console.warn('[mi-analysis-request-refused]', JSON.stringify({ reason: 'run-rejected', message, path }))
+    return 'failed'
+  }
   // 表外的码也留原始 name/message：不把「为什么」丢在这一层。
   console.warn('[mi-analysis-request-refused]', JSON.stringify({
     reason: 'unmapped', name: error instanceof Error ? error.name : 'unknown', message, path

@@ -173,6 +173,15 @@ export function createGroupCorrectionRequest(deps: Readonly<{
 function enqueueFailureCode(errorCode: string): string {
   const known = ENQUEUE_FAILURE_CODES.find(code => errorCode.includes(code))
   if (known) return known
+  /**
+   * **运行内的失败码不是请求级拒绝理由**（2026-12-07 真机）：冻结作业把分析跑了起来、运行自己失败，
+   * 作业 `lastError` 于是是 `analysis-invalid-output-schema` 这种运行码——原样抛给渲染层，前端不认识，
+   * 读者只看到「请求未成功」。这里统一折成**请求级**的 `analysis-run-rejected`，原码进日志。
+   */
+  if (RUN_LEVEL_FAILURE_CODES.some(code => errorCode.includes(code))) {
+    console.log(JSON.stringify({ marker: 'MI_ANALYSIS_REQUEST_REFUSED', reason: 'run-rejected', errorCode }))
+    return 'analysis-run-rejected'
+  }
   // 表外的码**原样**带出去（截断，防把任意内部文本整段抛给渲染层），同时留一条结构化日志。
   // 旧写法折成 `analysis-initial-request-failed`，界面只剩「请稍后重试」，把「哪一步没过」
   // 丢在了这一层；渲染层现在按「内部校验没过」说，并把原始码写进 app.log。
@@ -191,3 +200,13 @@ function eligible(item: IntelligenceItem): boolean {
     return labels.relevanceOutcome === 'full-intelligence' && labels.sentimentEligible === true
   } catch { return false }
 }
+
+/**
+ * 运行内失败码（读者可以在详情里看到同一条原因）。它们出现在**请求**层说明「这次跑过了但没成」，
+ * 不是「请求被拒」——两者对读者的话不一样：前者可以再点一次，后者要看具体为什么。
+ */
+const RUN_LEVEL_FAILURE_CODES: readonly string[] = Object.freeze([
+  'analysis-invalid-output-schema', 'analysis-invalid-json', 'analysis-missing-evidence',
+  'analysis-timeout', 'analysis-provider-error', 'analysis-cancelled', 'analysis-empty-answer',
+  'analysis-unsafe-output', 'analysis-insufficient-data'
+])
