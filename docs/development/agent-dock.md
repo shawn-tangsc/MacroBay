@@ -2,16 +2,24 @@
 
 # Agent dock
 
-The global Agent entry point — the round control in the window's bottom-right and the conversation
-panel it opens — renders `AgentDockHost` from `@platform/ui/components/agent-dock`. Products do not
-draw it themselves.
+The global Agent entry point — the round control in the window's bottom-right — renders
+`AgentDockHost` from `@platform/ui/components/agent-dock`. Products do not draw it themselves, and the
+host does not open anything by itself: the click belongs to the product.
 
 ## Two exports, one component
 
 | Export | Who calls it | What it does |
 | --- | --- | --- |
 | `AgentDockHost` | The shell (`AppShellView`, next to the page area) | Draws the chrome: drag and clamp, edge-aware panel placement, open/close, focus return, `aria-expanded`, `data-agent-floating-button`. |
-| `registerAgentDockContent` | A product, once at assembly time | Hands over the conversation body, an icon and the button's accessible name. Returns an unregister function. |
+| `registerAgentDockContent` | A product, once at assembly time | Hands over **what a click does** (`onActivate`), an icon and the button's accessible name. Returns an unregister function. |
+
+The host owns **the button only**. It holds no panel and draws no content: what opens on a click is
+the registrant's decision — today the DSH embed drawer, not the product's old conversation panel.
+`onActivate` is required, so "a button that renders but does nothing" cannot be built.
+
+**The icon may be an image.** The product hands over a component or an `<img>`; the host owns the
+size (56 / 44) and gives images a circular frame with `object-fit: cover`. If the image fails to
+load the host falls back to the line icon — never an empty circle.
 
 **No registration means nothing renders.** Not an empty frame, not a disabled button: the host
 returns `null`. Delete `products/<id>` and the platform still starts; this position simply stops
@@ -35,8 +43,8 @@ The shell decides, not CSS:
 - settings, preferences, model service, notification center — **not shown**, they are configuration
   surfaces;
 - product not installed or not enabled — **gone**;
-- narrow tier — the dock renders nothing; the bottom sheet owns the control there, and that form is
-  product-side for now (see the decision note).
+- narrow tier — the same control, 44px; what it opens is still the product's bottom sheet, which
+  `onActivate` reaches.
 
 ## Two tiers, one control
 
@@ -50,8 +58,8 @@ The dragged position is component state and nothing else: a reload (or a re-moun
 default corner. Do not add persistence without a design decision.
 
 In the narrow tier the panel is still the product's bottom sheet (decided 2026-11-24), so the
-platform host does **not** render a panel there: the registration supplies `onActivate`, which the
-button calls. No `onActivate`, no button — a control that does nothing is worse than none.
+host never renders a panel in either tier: the registration supplies `onActivate`, which the button
+calls.
 
 ## Mask, layers and the side-step
 

@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 
 import { act } from 'react'
-import type { ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AgentDockHost } from './AgentDockHost'
 import { registerAgentDockContent, resetAgentDockContentForTests, selectAgentDockContent } from './agentDockRegistry'
 
 /**
- * 停靠位的判据都落在**用户可见/可操作的结果**上：渲染了没有、那颗按钮在不在、它叫什么、
- * 点一下面板会不会开、两个产品注册时显示哪一份。不钉内部状态、不钉 class 结构。
+ * 停靠位的判据都落在**用户可见/可操作的结果**上：渲染了没有、那颗钮在不在、多大、叫什么、
+ * 点下去是不是调了注册方的动作、宿主有没有自作主张开面板。不钉内部状态、不钉 class 结构。
  */
 
 let root: Root | undefined
@@ -28,10 +27,10 @@ beforeEach(() => {
 
 const key = (value: string): string => value
 
-function register(overrides: Partial<Parameters<typeof registerAgentDockContent>[0]> = {}): () => void {
-  return registerAgentDockContent({
+function register(overrides: Partial<Parameters<typeof registerAgentDockContent>[0]> = {}): void {
+  registerAgentDockContent({
     productId: 'alpha',
-    render: () => <p data-body>conversation</p>,
+    onActivate: () => undefined,
     labelKey: 'test.open',
     resolveText: key,
     ...overrides
@@ -51,15 +50,16 @@ async function mount(props: { activeProductId: string | null; compact?: boolean 
   return host
 }
 
-const dockButton = (): HTMLButtonElement | null => document.querySelector<HTMLButtonElement>('[data-agent-floating-button]')
+function dockButton(): HTMLButtonElement | null {
+  return document.querySelector<HTMLButtonElement>('[data-agent-floating-button]')
+}
 
 describe('AgentDockHost：没有注册就什么都不渲染', () => {
   it('renders nothing at all when no product registered', async () => {
     const host = await mount({ activeProductId: null })
 
-    // 不是「有一颗点不动的按钮」，也不是留一个空壳：整棵子树是空的。
     expect(host.innerHTML).toBe('')
-    expect(document.querySelector('[data-agent-floating-button]')).toBeNull()
+    expect(dockButton()).toBeNull()
   })
 
   it('still renders nothing when the active product is not the one registered', async () => {
@@ -71,20 +71,38 @@ describe('AgentDockHost：没有注册就什么都不渲染', () => {
   })
 })
 
-describe('AgentDockHost：渲染了停靠位就必须有回焦锚点', () => {
-  it('puts data-agent-floating-button on the control it renders', async () => {
+/**
+ * 这一颗钮**只负责「点下去做什么由注册方决定」**：宿主不持有面板、不画内容。
+ * 用户 2026-12-05 定的是 DSH 旁路抽屉，不是 MacroBay 里那个旧会话面板——所以宿主若自己
+ * 开一个面板，就是又变回旧抽屉。
+ */
+describe('AgentDockHost：点下去调用注册的动作，宿主不开任何面板', () => {
+  it('calls onActivate exactly once and renders no panel of its own', async () => {
+    const activate = vi.fn()
+    register({ onActivate: activate })
+    await mount({ activeProductId: 'alpha' })
+
+    await act(async () => dockButton()?.click())
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    expect(activate).toHaveBeenCalledTimes(1)
+    // 宿主自己没有面板：点完页面里仍然只有那颗钮，没有 dialog / 没有新节点。
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(dockButton()).not.toBeNull()
+    expect(document.body.querySelectorAll('[data-body]')).toHaveLength(0)
+  })
+
+  it('keeps the anchor attribute the shell focuses on close', async () => {
     register()
     await mount({ activeProductId: 'alpha' })
 
-    const button = dockButton()
-    expect(button).not.toBeNull()
-    // 外壳（嵌入页关掉时）按这个属性回焦；产品不再自己带这个属性，所以它必须由宿主输出。
-    expect(button?.getAttribute('aria-expanded')).toBe('false')
-    expect(button?.getAttribute('aria-label')).toBe('test.open')
+    // 外壳（嵌入页关掉时）按这个属性回焦；产品不再自己带，所以必须由宿主输出。
+    expect(dockButton()?.getAttribute('aria-label')).toBe('test.open')
+    expect(document.querySelectorAll('[data-agent-floating-button]')).toHaveLength(1)
   })
-})
 
-describe('AgentDockHost：一个停靠位只显示一份内容', () => {
   it('shows the active product only when two are registered', async () => {
     register({ productId: 'alpha', labelKey: 'alpha.open' })
     register({ productId: 'beta', labelKey: 'beta.open' })
@@ -97,39 +115,47 @@ describe('AgentDockHost：一个停靠位只显示一份内容', () => {
 
   it('returns null from the selector when two are registered and the page belongs to neither', () => {
     const entries = [
-      { productId: 'alpha', labelKey: 'a', resolveText: key, render: () => null },
-      { productId: 'beta', labelKey: 'b', resolveText: key, render: () => null }
+      { productId: 'alpha', labelKey: 'a', resolveText: key, onActivate: () => undefined },
+      { productId: 'beta', labelKey: 'b', resolveText: key, onActivate: () => undefined }
     ]
 
-    // 内置页（嵌入页）没有所属产品：两份注册时无从判断谁是当前那份，宁可不显示也不随便挑。
     expect(selectAgentDockContent(entries, null)).toBeNull()
     expect(selectAgentDockContent(entries.slice(0, 1), null)?.productId).toBe('alpha')
   })
 })
 
-describe('AgentDockHost：开合与让位', () => {
-  it('opens the panel and hides the round button while it is open', async () => {
-    register()
+/** 图标可以是图（头像），失败必须退回线性图标——不许留一个空圆。 */
+describe('AgentDockHost：头像图标与失败兜底', () => {
+  it('renders the image the product hands over, at the size the host decides', async () => {
+    register({ icon: <img alt="" src="avatar.jpg" /> })
     await mount({ activeProductId: 'alpha' })
 
-    await act(async () => dockButton()?.click())
+    const image = dockButton()?.querySelector('img')
+    expect(image?.getAttribute('src')).toBe('avatar.jpg')
+    // 尺寸归宿主：外框就是那颗钮，产品只交图。
+    expect(dockButton()?.style.width).toBe('56px')
+  })
+
+  it('falls back to the line icon when the image fails to load', async () => {
+    register({ icon: <img alt="" src="missing.jpg" /> })
+    await mount({ activeProductId: 'alpha' })
+    expect(dockButton()?.querySelector('img')).not.toBeNull()
+
     await act(async () => {
+      dockButton()?.querySelector('img')?.dispatchEvent(new Event('error', { bubbles: false }))
       await Promise.resolve()
     })
 
-    expect(document.querySelector('[data-agent-dock-panel]')).not.toBeNull()
-    expect(document.querySelector('[data-body]')).not.toBeNull()
-    // 开着时圆钮不渲染（不是压在上面）：两颗入口会变成两层。
-    expect(dockButton()).toBeNull()
+    expect(dockButton()?.querySelector('img')).toBeNull()
+    // 退回线性图标（Bot 渲染成 svg），不是一个空的圆。
+    expect(dockButton()?.querySelector('svg')).not.toBeNull()
   })
 
-  it('renders nothing in the narrow tier when the product gave no activation', async () => {
+  it('renders the line icon when the product hands no icon at all', async () => {
     register()
+    await mount({ activeProductId: 'alpha' })
 
-    const host = await mount({ activeProductId: 'alpha', compact: true })
-
-    // 窄档的面板是产品的底部抽屉：产品没交动作，平台就不渲染一颗点了没反应的钮。
-    expect(host.innerHTML).toBe('')
+    expect(dockButton()?.querySelector('svg')).not.toBeNull()
   })
 })
 
@@ -140,15 +166,12 @@ describe('AgentDockHost：开合与让位', () => {
  * 尺寸与触摸行为写行内，所以这里断的是**真实渲染值**，不是样式表里的字面量。
  */
 describe('AgentDockHost：宽窄两档是同一颗钮', () => {
-  const size = (button: HTMLButtonElement | null): string => button?.style.width ?? ''
-
   it('wide tier: 56px, 16px page margin, bottom-right default', async () => {
     register()
-
     await mount({ activeProductId: 'alpha' })
 
     const button = dockButton()
-    expect(size(button)).toBe('56px')
+    expect(button?.style.width).toBe('56px')
     expect(button?.style.height).toBe('56px')
     expect(button?.style.touchAction).toBe('none')
     expect(button?.style.left).toBe(`${window.innerWidth - 56 - 16}px`)
@@ -156,12 +179,11 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
   })
 
   it('narrow tier: 44px, 12px page margin, same draggable control', async () => {
-    register({ onActivate: () => undefined })
-
+    register()
     await mount({ activeProductId: 'alpha', compact: true })
 
     const button = dockButton()
-    expect(size(button)).toBe('44px')
+    expect(button?.style.width).toBe('44px')
     expect(button?.style.height).toBe('44px')
     // 触摸拖动不能被当成滚页面——两档都要。
     expect(button?.style.touchAction).toBe('none')
@@ -169,8 +191,8 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
     expect(button?.style.top).toBe(`${window.innerHeight - 44 - 12}px`)
   })
 
-  it('narrow tier drags, clamps inside the viewport, and does not persist', async () => {
-    register({ onActivate: () => undefined })
+  it('narrow tier drags and clamps inside the viewport', async () => {
+    register()
     await mount({ activeProductId: 'alpha', compact: true })
     const button = dockButton()!
 
@@ -180,10 +202,8 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
       button.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: startX - 200, clientY: 120 }))
       button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: startX - 200, clientY: 120 }))
     })
-
-    // 拖过之后位置变了（跟手）。
     expect(Number.parseFloat(dockButton()!.style.left)).toBe(startX - 200)
-    // 钳制：从当前位（按下点即钮本身）一路拖出视口，也停在边距上，不会跑出屏幕。
+
     const beforeClamp = Number.parseFloat(dockButton()!.style.left)
     await act(async () => {
       dockButton()!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: beforeClamp, clientY: 120 }))
@@ -193,17 +213,21 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
     expect(dockButton()!.style.top).toBe('12px')
   })
 
-  it('a fresh mount is back at the default corner — the position is not persisted', async () => {
-    register({ onActivate: () => undefined })
+  it('a drag does not count as a click, and a fresh mount is back at the default corner', async () => {
+    const activate = vi.fn()
+    register({ onActivate: activate })
     await mount({ activeProductId: 'alpha', compact: true })
     const button = dockButton()!
     const origin = Number.parseFloat(button.style.left)
+
     await act(async () => {
-      // 按下点取钮的当前位置（dx=0），再拖到左边，位置才真的变。
       button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: origin, clientY: Number.parseFloat(button.style.top) }))
       button.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 300, clientY: 300 }))
+      button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 300, clientY: 300 }))
+      dockButton()!.click()
     })
-    expect(dockButton()!.style.left).not.toBe(`${window.innerWidth - 44 - 12}px`)
+    // 拖过之后的这一下不算点击：没把旁路抽屉叫起来。
+    expect(activate).not.toHaveBeenCalled()
 
     await act(async () => root?.unmount())
     root = undefined

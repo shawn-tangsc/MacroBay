@@ -1,4 +1,4 @@
-export { AgentDockHost } from './AgentDockHost'
+export { AgentDockHost, AGENT_DOCK_TIERS } from './AgentDockHost'
 export type { AgentDockHostProps } from './AgentDockHost'
 export {
   getAgentDockSnapshot,
@@ -8,4 +8,3 @@ export {
   subscribeAgentDockContent
 } from './agentDockRegistry'
 export type { AgentDockContent } from './agentDockRegistry'
-export { AGENT_DOCK_CLOSE_KEY, resolveAgentDockText, useAgentDockText } from './agentDockText'

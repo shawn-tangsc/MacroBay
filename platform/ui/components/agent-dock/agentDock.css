@@ -38,33 +38,22 @@
   outline-offset: 2px;
 }
 
-.agent-dock__panel {
-  position: fixed;
-  /* 与浮钮同一层：面板开着时按钮不渲染，两者不会互相盖。 */
-  z-index: 990;
-  display: flex;
-  flex-direction: column;
-  /* 上界由窗口兜住：窗口变小是面板变小，不是面板跑出屏幕。 */
-  width: min(760px, 74vw);
-  height: min(900px, 78vh);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
-}
-
-.agent-dock__head {
-  display: flex;
+/* 图标外框：尺寸归宿主（外框就是那颗钮），产品只交图/图标。 */
+.agent-dock__icon {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
 }
 
-.agent-dock__body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
+/* 头像是图片：铺满圆形、按构图取景（脸部略偏上），不当成一张拉伸的方图。 */
+.agent-dock__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+  border-radius: 50%;
 }
