@@ -44,6 +44,13 @@ describe('DSH 日报 runner', () => {
     }
   })
 
+  it('fails by name when the DSH runtime cannot be resolved — never falls back silently', async () => {
+    // 装配点拿不到 {port, botId}（DSH 起不来 / 没登记）→ dsh-unavailable；不许悄悄走旧链路。
+    const runner = createDshBriefRunner({ resolveRuntime: async () => undefined, timeoutMs: 1_000 })
+    const result = await runner.start({ date: '2026-12-05', periodId: 'default', locale: 'zh-CN', prompt: 'p' })
+    expect(result).toMatchObject({ stopped: true, stoppedReason: 'failed', failureCode: 'dsh-unavailable', assistantText: '' })
+  })
+
   it('hands back the trace identity for the attempts row', async () => {
     const onTrace = vi.fn()
     const runner = createDshBriefRunner({

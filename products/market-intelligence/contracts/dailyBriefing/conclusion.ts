@@ -211,6 +211,11 @@ export type BriefingGenerationTrace = Readonly<{
   finishedAt: string
   state: 'success' | 'failed'
   stages: readonly BriefingGenerationStage[]
+  /**
+   * 这一次走 DSH 时的身份（用户 2026-12-05：会话会变长，要能直接定位到哪一轮）。
+   * 不记正文；`partIndex` 拿不到就没有——不编号猜。旧记录没有这个字段，照旧可读。
+   */
+  dsh?: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }>
 }>
 
 /**

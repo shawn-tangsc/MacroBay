@@ -252,9 +252,14 @@ export function createDailyBriefingService(deps: Readonly<{
     const run = createDailyBriefingPeriodRunJournal(deps.store, { date: input.date, periodId: input.periodId, locale: input.locale, now })
     let activeStage: BriefingGenerationStageId | undefined
     let failedStage: BriefingGenerationStageId | undefined
+    /** DSH 这一轮的身份：拿到就并进 attempt 的 trace（`dsh` 键，旧记录没有它照样可读）。 */
+    let dshTrace: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }> | undefined
     const fail = async (failureCode: DailyBriefingTodayFailureCode): Promise<DailyBriefingTodayResult> => {
       const generationTrace = recorder.complete('failed')
-      await attempts.settle('failed', generationTrace.finishedAt, { failureCode, trace: generationTrace })
+      await attempts.settle('failed', generationTrace.finishedAt, {
+        failureCode,
+        trace: dshTrace === undefined ? generationTrace : { ...generationTrace, dsh: dshTrace }
+      })
       await run.settle('failed', 0)
       await notifyBriefingFailure(deps.noticeSubmit, { variant: 'not-generated', date: input.date, periodId: input.periodId, locale: input.locale, asOf: input.asOf, timeZone: input.timeZone }, now())
       return { state: 'unavailable', failureCode, generationTrace }
@@ -404,6 +409,7 @@ export function createDailyBriefingService(deps: Readonly<{
           // a link that is still running, so a turn that finished at the deadline keeps its state.
           if (sessionId) await deps.agentRunner.finish(sessionId, 'abandoned').catch(() => undefined)
         }
+        if (turn.dshTrace !== undefined) dshTrace = turn.dshTrace
         if (turn.state === 'accepted') {
           document = model?.state === 'agent' ? withEditorialModel(turn.document, model) : turn.document
         } else {

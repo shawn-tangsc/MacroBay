@@ -5,7 +5,7 @@ import { runEditorialGate } from './dailyBriefAgentEditorialGate'
 import { applyDailyBriefingEditorial, hasBriefingNextTransmission } from './dailyBriefingValidation'
 import { validateEditorialForPeriod, type DailyBriefingPeriodFacts } from './dailyBriefingPeriodFactsValidation'
 import { briefingLanguageBreaches } from './dailyBriefingLanguageIdentifiers'
-import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
+import type { DailyBriefAgentRunner, DailyBriefDshTrace } from './dailyBriefAgentRunner'
 import { stoppedOutcome } from './dailyBriefAgentRunner'
 import { parseAgentReply, replyStage } from './dailyBriefTurnRounds'
 import { factSummary } from './dailyBriefSessionFacts'
@@ -25,8 +25,8 @@ import {
 } from '../public-query/dailyBriefBackfill'
 
 export type DailyBriefAgentTurnResult =
-  | Readonly<{ state: 'accepted'; document: DailyBriefingDocument; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[] }>
-  | Readonly<{ state: 'failed'; failureCode: string; failureDetail?: string; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[] }>
+  | Readonly<{ state: 'accepted'; document: DailyBriefingDocument; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
+  | Readonly<{ state: 'failed'; failureCode: string; failureDetail?: string; sessionId: string; toolInvocations: readonly import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace }>
 
 /**
  * One gap the frozen edition can state but could not fill: a row that is missing, stale or disabled.
@@ -125,7 +125,9 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
   stage({ stage: 'selection', state: 'begin' })
   // The session key includes the period: two periods of one day must not share (and overwrite) one
   // writing session.
+  let dshTrace: DailyBriefDshTrace | undefined
   const started = await input.runner.start({ date: document.edition.date, periodId: document.edition.periodId ?? DEFAULT_PERIOD_ID, locale: input.locale, prompt: selectionPrompt, displayText: `${summary.detail}\n\n${copy.firstTask}`, context: summary, ...(input.allowedTools ? { allowedTools: input.allowedTools } : {}), ...(input.signal ? { signal: input.signal } : {}), ...(input.onSession ? { onSession: input.onSession } : {}) })
+  dshTrace = started.dshTrace
   const toolInvocations: import('@platform/ai/agent-platform/runtime/runtimeTypes').AgentRuntimeToolInvocation[] = [...started.toolInvocations]
   /**
    * 模型/网关自己报错（`status: 'error'`，例如 402 余额不足）时，`assistantText` 是空的——
@@ -147,6 +149,7 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
     throwIfAborted(input.signal)
     const corrected = await input.runner.continue(started.sessionId, 'Your selection JSON was invalid. Return {"stage":"select",...} and nothing else.', undefined, input.signal)
     toolInvocations.push(...corrected.toolInvocations)
+    dshTrace = corrected.dshTrace ?? dshTrace
     // 纠正轮自己也可能被 provider 打断：这时候再解析一次空文本，只会把同一个 402 说成格式问题。
     if (corrected.stopped) return stoppedNow(stoppedOutcome(corrected), 'selection')
     selection = parseAgentReply(corrected.assistantText)
@@ -154,13 +157,13 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
   if (replyStage(selection) !== 'select') {
     stage({ stage: 'selection', state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection' })
     await input.runner.finish(started.sessionId, 'failed')
-    return { state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection', sessionId: started.sessionId, toolInvocations }
+    return { state: 'failed', failureCode: 'invalid-shape', failureDetail: 'selection', sessionId: started.sessionId, toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
   }
   const unknown = unknownSelection(selection, document)
   if (unknown) {
     stage({ stage: 'selection', state: 'failed', failureCode: 'invalid-shape', failureDetail: `selection-unknown:${unknown}` })
     await input.runner.finish(started.sessionId, 'failed')
-    return { state: 'failed', failureCode: 'invalid-shape', failureDetail: `selection-unknown:${unknown}`, sessionId: started.sessionId, toolInvocations }
+    return { state: 'failed', failureCode: 'invalid-shape', failureDetail: `selection-unknown:${unknown}`, sessionId: started.sessionId, toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
   }
   stage({ stage: 'selection', state: 'success' })
   const requests = (selection as { requests?: unknown }).requests
@@ -194,7 +197,7 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
     const stop = stoppedOutcome(written)
     stage({ stage: 'writing', state: 'failed', failureCode: stop.failureCode, failureDetail: stop.failureDetail })
     await input.runner.finish(started.sessionId, stop.finish)
-    return { state: 'failed', failureCode: stop.failureCode, failureDetail: stop.failureDetail, sessionId: started.sessionId, toolInvocations }
+    return { state: 'failed', failureCode: stop.failureCode, failureDetail: stop.failureDetail, sessionId: started.sessionId, toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
   }
   response = written.assistantText
   toolInvocations.push(...written.toolInvocations)
@@ -216,15 +219,15 @@ export async function runDailyBriefAgentTurn(input: DailyBriefAgentTurnInput): P
   })
   if (gate.state === 'accepted') {
     await input.runner.finish(started.sessionId, 'accepted')
-    return { state: 'accepted', document: gate.document, sessionId: started.sessionId, toolInvocations: gate.toolInvocations }
+    return { state: 'accepted', document: gate.document, sessionId: started.sessionId, toolInvocations: gate.toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
   }
   if (gate.state === 'cancelled' || gate.state === 'interrupted') {
     await input.runner.finish(started.sessionId, 'abandoned')
     const failureCode = gate.state === 'interrupted' ? 'run-interrupted' : 'cancelled'
-    return { state: 'failed', failureCode, failureDetail: gate.failureDetail, sessionId: started.sessionId, toolInvocations: gate.toolInvocations }
+    return { state: 'failed', failureCode, failureDetail: gate.failureDetail, sessionId: started.sessionId, toolInvocations: gate.toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
   }
   await input.runner.finish(started.sessionId, 'failed')
-  return { state: 'failed', failureCode: gate.failureCode, ...(gate.failureDetail ? { failureDetail: gate.failureDetail } : {}), sessionId: started.sessionId, toolInvocations: gate.toolInvocations }
+  return { state: 'failed', failureCode: gate.failureCode, ...(gate.failureDetail ? { failureDetail: gate.failureDetail, ...(dshTrace === undefined ? {} : { dshTrace }) } : {}), sessionId: started.sessionId, toolInvocations: gate.toolInvocations, ...(dshTrace === undefined ? {} : { dshTrace }) }
 }
 
 /**

@@ -22,6 +22,18 @@ import type { DailyBriefSessionState } from './dailyBriefSessionLinks'
  */
 export type DailyBriefTurnStop = 'cancelled' | 'run-interrupted' | 'failed'
 
+/**
+ * DSH 端口的身份（不走产品会话时才有）：以后能按这几个字段直接翻到那一轮，
+ * 不用把整段聊天记录翻一遍。`partIndex` 拿不到就没有，不编号猜。
+ */
+export type DailyBriefDshTrace = Readonly<{
+  botId: string
+  runId: string
+  turn: number
+  mode: 'terminal' | 'queued'
+  replayed: boolean
+}>
+
 export type DailyBriefTurnStopped = Readonly<{
   stopped?: boolean
   stoppedReason?: DailyBriefTurnStop
@@ -36,8 +48,8 @@ export type DailyBriefAgentRunner = Readonly<{
    * `onSession` reports the session as soon as it exists — before the first turn resolves — so a
    * generation that times out mid-turn still knows which runtime session to abandon.
    */
-  start: (input: Readonly<{ date: string; periodId: string; locale: 'zh-CN' | 'en-US'; prompt: string; topic?: string; context?: AgentChatContextReference; displayText?: string; allowedTools?: readonly string[]; signal?: AbortSignal; onSession?: (sessionId: string) => void }>) => Promise<{ sessionId: string; created: boolean; assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[] } & DailyBriefTurnStopped>
-  continue: (sessionId: string, text: string, displayText?: string, signal?: AbortSignal) => Promise<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[] } & DailyBriefTurnStopped>
+  start: (input: Readonly<{ date: string; periodId: string; locale: 'zh-CN' | 'en-US'; prompt: string; topic?: string; context?: AgentChatContextReference; displayText?: string; allowedTools?: readonly string[]; signal?: AbortSignal; onSession?: (sessionId: string) => void }>) => Promise<{ sessionId: string; created: boolean; assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
+  continue: (sessionId: string, text: string, displayText?: string, signal?: AbortSignal) => Promise<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[]; dshTrace?: DailyBriefDshTrace } & DailyBriefTurnStopped>
   finish: (sessionId: string, state: DailyBriefSessionState) => Promise<void>
 }>
 

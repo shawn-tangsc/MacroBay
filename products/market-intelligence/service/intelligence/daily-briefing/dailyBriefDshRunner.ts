@@ -32,9 +32,15 @@ export type DshBriefTrace = Readonly<{
 }>
 
 export type DshBriefRunnerDeps = Readonly<{
-  port: DshInvocationPort
+  /** 固定端口（测试/已接线时）。真正装配用下面的 `resolveRuntime`。 */
+  port?: DshInvocationPort
   /** 卯兔的**真实 bot/session id**（角色键不是 id；解析不到就别发请求）。 */
-  botId: string
+  botId?: string
+  /**
+   * 每次用之前拿 `{port, botId}`：装配点从这里取 DSH 端口（内部应按需拉起 DSH）。
+   * 拿不到就是 `dsh-unavailable`——**不静默退回旧链路**（旧代码保留，回退靠 revert）。
+   */
+  resolveRuntime?: () => Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined>
   /** 业务给的总超时（日报 300–600s），端口不设默认。 */
   timeoutMs: number
   /** 落 trace：`daily_briefing_attempts.trace_json` 由调用方写（这里只交数据）。 */
@@ -63,27 +69,44 @@ export function createDshBriefRunner(deps: DshBriefRunnerDeps): DailyBriefAgentR
   const keyFor = (input: Readonly<{ editionDate: string; periodId: string; locale: string }>, index: number): string =>
     `briefing:${input.editionDate}:${input.periodId}:${input.locale}:${index}`
 
+  const runtimeOf = async (): Promise<Readonly<{ port: DshInvocationPort; botId: string }> | undefined> => {
+    if (deps.resolveRuntime !== undefined) return Promise.resolve(deps.resolveRuntime()).catch(() => undefined)
+    return deps.port !== undefined && deps.botId !== undefined ? { port: deps.port, botId: deps.botId } : undefined
+  }
+
   const runOnce = async (input: Readonly<{
     editionDate: string
     periodId: string
     locale: 'zh-CN' | 'en-US'
     text: string
-  }>): Promise<Readonly<{ assistantText: string; toolInvocations: readonly AgentRuntimeToolInvocation[] } & ReturnType<typeof stoppedOf>>> => {
+  }>): Promise<Readonly<{
+    sessionId: string
+    assistantText: string
+    toolInvocations: readonly AgentRuntimeToolInvocation[]
+    dshTrace?: Readonly<{ botId: string; runId: string; turn: number; mode: 'terminal' | 'queued'; replayed: boolean }>
+  } & ReturnType<typeof stoppedOf>>> => {
+    const runtime = await runtimeOf()
+    if (runtime === undefined) {
+      // DSH 起不来/端口没接：具名失败，绝不悄悄走旧链路。
+      return { sessionId: 'dsh-unavailable', assistantText: '', toolInvocations: [], stopped: true as const, stoppedReason: 'failed' as const, failureCode: 'dsh-unavailable' }
+    }
     turn += 1
-    const result = await deps.port.invoke({
-      botId: deps.botId,
+    const result = await runtime.port.invoke({
+      botId: runtime.botId,
       idempotencyKey: keyFor(input, turn),
       text: input.text,
       timeoutMs: deps.timeoutMs
     })
-    deps.onTrace?.({
-      botId: deps.botId, runId: result.runId, mode: result.mode, replayed: result.replayed, turn,
-      editionDate: input.editionDate, periodId: input.periodId, locale: input.locale
-    })
+    const dshTrace = {
+      botId: runtime.botId, runId: result.runId, turn, mode: result.mode, replayed: result.replayed
+    } as const
+    deps.onTrace?.({ ...dshTrace, editionDate: input.editionDate, periodId: input.periodId, locale: input.locale })
     const outcome = result.outcome
     return {
+      sessionId: runtime.botId,
       assistantText: outcome.state === 'completed' ? outcome.text : '',
       toolInvocations: toolInvocationsOf(result.toolCalls ?? []),
+      dshTrace,
       ...stoppedOf(outcome)
     }
   }
@@ -94,7 +117,7 @@ export function createDshBriefRunner(deps: DshBriefRunnerDeps): DailyBriefAgentR
       const outcome = await runOnce({
         editionDate: input.date, periodId: input.periodId, locale: input.locale, text: input.prompt
       })
-      return { sessionId: deps.botId, created: false, ...outcome }
+      return { created: false, ...outcome }
     },
     async continue(_sessionId, text) {
       // 续问还是同一个 bot/session；期号与语言沿用 start 记下的这一期（不能用 sessionId 顶）。
