@@ -33,12 +33,14 @@ function harness(
 ) {
   const submit = vi.fn(async (_request: unknown) => receipt)
   const recordBroadcast = vi.fn()
+  const log = vi.fn()
   const run = createCalendarPushUpcomingService({
     readEvents: () => ({ state: 'available' as const, events }), submit: submit as never, timeZone: () => TZ, now: () => NOW,
     ...(readDayTypeSources === null ? {} : { readDayTypeSources: readDayTypeSources as never }),
-    recordBroadcast
+    recordBroadcast,
+    log
   })
-  return { run, submit, recordBroadcast }
+  return { run, submit, recordBroadcast, log }
 }
 
 describe('手动触发丑牛：提交一跳', () => {
@@ -87,6 +89,40 @@ describe('手动触发丑牛：提交一跳', () => {
     expect(seen).toEqual(['2026-12-05'])
     const request = submit.mock.calls[0]![0] as { rendered: Record<string, { body: string }> }
     expect(request.rendered['zh-CN']!.body).toContain('12/05 · 期权到期')
+  })
+
+  it('每点一次都留一行 MI_CALENDAR_MANUAL_PUSH：成功也记（2026-12-06 那次一点痕迹都没有）', async () => {
+    const { run, log } = harness([event()])
+    expect(await run()).toMatchObject({ state: 'sent', items: 1 })
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log.mock.calls[0]![0]).toMatchObject({
+      marker: 'MI_CALENDAR_MANUAL_PUSH', ok: true, eventCount: 1, channelState: 'sent-accepted'
+    })
+  })
+
+  it('空窗口也留一行：failureCode=nothing-in-window（「没发」与「没记」从此分得开）', async () => {
+    const { run, log } = harness([])
+    expect(await run()).toMatchObject({ state: 'empty' })
+    expect(log.mock.calls[0]![0]).toMatchObject({
+      marker: 'MI_CALENDAR_MANUAL_PUSH', ok: false, failureCode: 'nothing-in-window'
+    })
+  })
+
+  it('日期类那一路没接线：日志写 detail=day-type-source-not-wired（这就是 22:0x 那次）', async () => {
+    const { run, log } = harness([event()], ACCEPTED_AND_PUSHED, null)
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'option-expiry-unreadable' })
+    expect(log.mock.calls[0]![0]).toMatchObject({
+      ok: false, failureCode: 'option-expiry-unreadable', detail: 'day-type-source-not-wired'
+    })
+  })
+
+  it('日期类源读不到 → 不开天窗：日志里带源侧原始理由', async () => {
+    const { run, log } = harness([event()], ACCEPTED_AND_PUSHED, ((day: string) => ({
+      day, closures: { state: 'available' as const, closed: null, earlyClose: null },
+      optionExpiry: { state: 'unavailable' as const, reason: 'round-stale' }
+    })) as never)
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'option-expiry-unreadable' })
+    expect(log.mock.calls[0]![0]).toMatchObject({ failureCode: 'option-expiry-unreadable', detail: 'option-expiry:round-stale' })
   })
 
   it('日期类源读不到 → 不发，回具名原因（不许说「未来没有」）', async () => {

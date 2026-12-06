@@ -296,6 +296,22 @@ export function wireCalendarReadings(input: Readonly<{
   })
   /** 播报记录行（殿上那一栏）：写在日历库，分析线只读。 */
   const broadcastLog = createCalendarBroadcastLog(input.database)
+  /**
+   * 日期类那一路的**唯一一份读口**：期权到期当日列表只在这里建一次。
+   *
+   * 2026-12-06 的教训：手动「未来 24 小时」曾经把装配入参整个交给 `createDayTypeSourceReader`，
+   * 而入参里没有这个读口 → 期权到期恒判「未接线」→ 手动那条在提交前就失败，既没通知记录也没日志。
+   * 现在自动 20:00 与手动共用这一个实例，**不可能只接上一半**。
+   */
+  const optionExpiryDayList = createOptionExpiryDayListReader({
+    database: input.database,
+    now: () => new Date().toISOString()
+  })
+  const dayTypeSources = createDayTypeSourceReader({
+    database: input.database,
+    isHolidaySourceEnabled: () => dayNotesSourceEnabled,
+    readOptionExpiryDayList: optionExpiryDayList
+  })
   // 「日历事件开始前」提醒：接线细节在独立模块里（bootstrap 的体积基线只许变小）。
   const calendarReminder = registerCalendarEventReminder({ jobRuntime: input.jobRuntime, settings: input.calendarReminderSettings,
     queryMonth: standardCalendarReader.queryMonth, submit: (request) => input.submitNotification(request), timeZone: () => input.timeZone(),
@@ -304,10 +320,7 @@ export function wireCalendarReadings(input: Readonly<{
     database: input.database,
     isHolidaySourceEnabled: () => dayNotesSourceEnabled,
     recordBroadcast: (row) => broadcastLog.record(row),
-    readOptionExpiryDayList: createOptionExpiryDayListReader({
-      database: input.database,
-      now: () => new Date().toISOString()
-    }) })
+    readOptionExpiryDayList: optionExpiryDayList })
   /**
    * 手动触发丑牛播报（用户 2026-12-04）：与自动播报**同一份 readEvents**，所以「同一场发布」
    * 两边看到的是同一行、同一份措辞；手动那条只送手机、不占自动播报的键。
@@ -317,10 +330,11 @@ export function wireCalendarReadings(input: Readonly<{
     submit: (request) => input.submitNotification(request),
     timeZone: () => input.timeZone(),
     now: () => new Date().toISOString(),
-    // 日期类（期权到期 / 休市 / 结构日）与自动 20:00 那一拍**同一个读口**：
-    // 少了它，手动列表里 12-07 的期权到期就不存在，读者看到「未来没有需要关注的」。
-    readDayTypeSources: createDayTypeSourceReader(input),
-    recordBroadcast: (row) => broadcastLog.record(row)
+    // 日期类（期权到期 / 休市 / 结构日）与自动 20:00 那一拍**同一个实例**（见上面的 `dayTypeSources`）。
+    readDayTypeSources: dayTypeSources,
+    recordBroadcast: (row) => broadcastLog.record(row),
+    // 每点一次都留一行（用户 2026-12-06：「原因还不认识」那次群里查不到任何痕迹）。
+    log: (line) => input.log?.('info', 'MI_CALENDAR_MANUAL_PUSH', line)
   })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。
   // 只读、零网络、不改数据；启动时的那一次盘点在 `syncOfficialStandardRowsAtStartup` 里。

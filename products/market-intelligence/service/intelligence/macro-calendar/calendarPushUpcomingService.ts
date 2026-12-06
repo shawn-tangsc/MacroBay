@@ -1,5 +1,6 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
+import { MACRO_EVENT_ANALYST_AGENT_ID } from '../../../contracts/productAgents'
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
 import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
@@ -20,6 +21,22 @@ import { localClockOf, tomorrowOf } from './calendarEventReminderJob'
  * 也不自己造一个「多通道拒绝」——成功时把回执里的通道名一起交回去，界面点名。
  */
 export const CALENDAR_PUSH_UPCOMING_EVENT_ID = 'market-intelligence.calendar.event-upcoming'
+
+/**
+ * 手动播报的一次尝试（`marker` 固定，`app.log` 里一眼 grep 得到）。
+ *
+ * 字段就是排障要的那五个：成没成、列了几条、失败码、走的是哪条通道、通道那一刻的状态。
+ * `detail` 放原始原因（如 `option-expiry-not-wired` / `channel-rejected`）——**不截断判断依据**。
+ */
+export type CalendarManualPushLogLine = Readonly<{
+  marker: 'MI_CALENDAR_MANUAL_PUSH'
+  ok: boolean
+  eventCount: number
+  failureCode?: string
+  channelName?: string
+  channelState?: string
+  detail?: string
+}>
 
 export type CalendarPushUpcomingResult =
   | Readonly<{ state: 'empty'; reason: 'nothing-in-window' }>
@@ -43,34 +60,62 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
    * 不传＝这一路没接线，按「读不到」处理（不发并记具名原因），不许静默当成「没有」。
    */
   readDayTypeSources?: (day: string) => CalendarDayTypeSources
+  /**
+   * 每点一次都留一行结构化痕迹（用户 2026-12-06）。
+   *
+   * 为什么必须在这里记：2026-12-06 22:0x 那次点完，通知库里没有记录、`app.log` 里没有任何一行，
+   * 读者只看到「原因还不认识」，群里三个人查了半小时。**成功也记**——「没记」和「没发」从此分得开。
+   */
+  log?: (line: CalendarManualPushLogLine) => void
   /** 提交成功 → 写一行播报记录（殿上那一行只代表真发出去了）。 */
   recordBroadcast?: (row: Readonly<{
     id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
     countryCode?: string; itemCount: number; summary: string; submittedAt: string
   }>) => void
 }>): () => Promise<CalendarPushUpcomingResult> {
+  const writeLog = (line: Omit<CalendarManualPushLogLine, 'marker'>): void => {
+    deps.log?.({ marker: 'MI_CALENDAR_MANUAL_PUSH', ...line })
+  }
   return async () => {
     const read = deps.readEvents()
-    if (read.state !== 'available') return { state: 'failed', reasonCode: 'calendar-unreadable' }
+    if (read.state !== 'available') {
+      writeLog({ ok: false, eventCount: 0, failureCode: 'calendar-unreadable', detail: read.reason })
+      return { state: 'failed', reasonCode: 'calendar-unreadable' }
+    }
     /**
      * 日期类与发布类**同一个窗口、同一张列表**（用户 2026-12-06）。
      * 描述的是「明天」——自动播报也是前一天 20:00 说明天，两处说的是同一天。
      */
     const day = tomorrowOf(localClockOf(deps.now(), deps.timeZone()).day)
     const dayTypeSources = deps.readDayTypeSources?.(day)
-    const dayType = dayTypeSources === undefined
-      ? ({ state: 'unavailable' as const, day, reason: 'option-expiry-unreadable' as const })
-      : buildCalendarDayTypeBroadcast(dayTypeSources)
-    if (dayType.state === 'unavailable') return { state: 'failed', reasonCode: dayType.reason }
+    if (dayTypeSources === undefined) {
+      // 未接线与读不到是两件事，日志里分开写（接线漏了是代码问题，读不到是数据问题）。
+      writeLog({ ok: false, eventCount: read.events.length, failureCode: 'option-expiry-unreadable', detail: 'day-type-source-not-wired' })
+      return { state: 'failed', reasonCode: 'option-expiry-unreadable' }
+    }
+    const dayType = buildCalendarDayTypeBroadcast(dayTypeSources)
+    if (dayType.state === 'unavailable') {
+      // 具名到底哪一路：`closures-unreadable` / `option-expiry-unreadable`，再带源侧的原始理由。
+      const detail = dayType.reason === 'closures-unreadable'
+        ? `closures:${describeClosures(dayTypeSources)}`
+        : `option-expiry:${describeOptionExpiry(dayTypeSources)}`
+      writeLog({ ok: false, eventCount: read.events.length, failureCode: dayType.reason, detail })
+      return { state: 'failed', reasonCode: dayType.reason }
+    }
     const built = buildCalendarManualBroadcast({
       events: read.events,
       now: deps.now(),
       timeZone: deps.timeZone(),
       ...(dayType.state === 'send' ? { dayTypes: dayType.items.map((item) => ({ day, label: item.label })) } : {})
     })
-    if (built.state !== 'send') return { state: 'empty', reason: 'nothing-in-window' }
+    if (built.state !== 'send') {
+      writeLog({ ok: false, eventCount: 0, failureCode: 'nothing-in-window', detail: `day=${day}` })
+      return { state: 'empty', reason: 'nothing-in-window' }
+    }
     const request: NotificationSubmitRequest = {
       eventTypeId: CALENDAR_PUSH_UPCOMING_EVENT_ID,
+      // 谁产出了这条推送（通道线 2026-12-06）：读者在手机上回复它，问题落到宏观事件分析师。
+      sourceAgentId: MACRO_EVENT_ANALYST_AGENT_ID,
       // 手动命名空间：同一分钟重复点是同一次，且**不与自动播报的四档键相撞**。
       dedupeVars: {
         builder: 'template',
@@ -86,6 +131,12 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
     // 提交成功 ≠ 手机收到（用户 2026-12-06）：推送是提交之后单独一跳，结果只看投递回执。
     const sent = calendarBroadcastDelivery(receipt)
     if (!sent.delivered) {
+      writeLog({
+        ok: false, eventCount: built.items.length,
+        failureCode: sent.reason ?? 'push-not-accepted',
+        ...(sent.state === undefined ? {} : { channelState: sent.state }),
+        ...(sent.reason === undefined ? {} : { detail: sent.reason })
+      })
       return { state: 'failed', ...(sent.reason === undefined ? {} : { reasonCode: sent.reason }) }
     }
     const channels = ((receipt as { delivery?: { channels?: readonly { channelName?: string }[] } } | undefined)
@@ -107,6 +158,30 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
         submittedAt: deps.now()
       })
     }
+    writeLog({
+      ok: true, eventCount: built.items.length,
+      ...(channels[0] === undefined ? {} : { channelName: channels[0] }),
+      channelState: sent.state ?? 'sent-accepted',
+      detail: `channels=${channels.join('|') || '—'} overflow=${built.overflow}`
+    })
     return { state: 'sent', channels, items: built.items.length, overflow: built.overflow }
   }
+}
+
+
+/** 休市那一路的原始理由（日志用）。 */
+function describeClosures(sources: CalendarDayTypeSources): string {
+  const closures = sources.closures
+  if (closures === undefined) return 'absent'
+  if (closures.state === 'available') return 'available'
+  return closures.reason
+}
+
+/** 期权到期那一路的原始理由（`option-expiry-not-wired` / `round-stale` / `no-round` …）。 */
+function describeOptionExpiry(sources: CalendarDayTypeSources): string {
+  const expiry = sources.optionExpiry
+  if (expiry === undefined) return 'absent'
+  if (expiry.state === 'listed') return 'listed'
+  if (expiry.state === 'not-listed') return 'not-listed'
+  return expiry.reason
 }
