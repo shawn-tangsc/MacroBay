@@ -38,6 +38,11 @@ export type ChannelInboundFacts = {
   conversationKind: ChannelConversationKind
   mentionedBot: boolean
   text?: string
+  /**
+   * 这条消息是在**回复哪一条**（跨平台的原生 message id）。
+   * 用途只有一个：把提问接到发起那条推送的角色上；缺席＝普通消息。
+   */
+  replyToProviderMessageId?: string
   attachments?: readonly ChannelVerifiedInboundAttachment[]
 }
 
@@ -128,6 +133,8 @@ export type ChannelContentGuard = (facts: ChannelInboundFacts) => ChannelInbound
 export type ChannelInboundPayload = {
   providerMessageKey: string | null
   providerUserKey: string
+  /** 这一条在回复哪一条（原生 id）；派发时据此改路由。 */
+  replyToProviderMessageId?: string
   text: string | null
   attachments: Array<{
     kind: 'image' | 'file'
@@ -151,6 +158,7 @@ export function encodeChannelInboundPayload(facts: ChannelInboundFacts): Uint8Ar
   const payload: ChannelInboundPayload = {
     providerMessageKey: facts.providerMessageKey ?? null,
     providerUserKey: facts.providerUserKey,
+    ...(facts.replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId: facts.replyToProviderMessageId }),
     text: facts.text ?? null,
     attachments: (facts.attachments ?? []).map((attachment) => {
       if (!attachment.stableRef.trim() || !attachment.mimeType.trim()) {

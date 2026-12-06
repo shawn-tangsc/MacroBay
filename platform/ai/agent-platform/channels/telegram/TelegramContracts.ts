@@ -29,6 +29,8 @@ export type TelegramUpdate = {
 
 export type TelegramMessage = {
   message_id: number
+  /** 这条消息是在回复哪一条（Telegram 原生字段）：我们靠它把提问接到发起那条推送的角色上。 */
+  reply_to_message?: { message_id?: number }
   chat: { id: number | string; type: 'private' | 'group' | 'supergroup' | 'channel' }
   from?: { id: number | string; first_name?: string; username?: string }
   text?: string
@@ -40,6 +42,8 @@ export type TelegramMessage = {
 }
 
 export type TelegramNormalizedUpdate = {
+  /** 这一条在回复哪一条（原生 message id）；普通消息没有这个字段。 */
+  replyToProviderMessageId?: string
   eventKey: string
   messageKey: string
   conversationKey: string

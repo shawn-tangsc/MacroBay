@@ -17,6 +17,11 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
     photo ? stableTelegramAttachment({ kind: 'image', fileId: photo.file_id, mimeType: photo.mime_type, size: photo.file_size }) : null,
     message.document ? stableTelegramAttachment({ kind: 'file', fileId: message.document.file_id, name: message.document.file_name, mimeType: message.document.mime_type, size: message.document.file_size }) : null
   ].filter((attachment): attachment is NonNullable<typeof attachment> => Boolean(attachment))
+  // 「你在回哪一条」必须一路带到派发：原生 message id，跨平台不引平台枚举。
+  const replyTo = message.reply_to_message?.message_id
+  const replyToProviderMessageId = typeof replyTo === 'number' && Number.isSafeInteger(replyTo) && replyTo > 0
+    ? String(replyTo)
+    : undefined
   const userLabel = (message.from?.first_name ?? message.from?.username ?? '').trim().slice(0, 128)
   return {
     eventKey: `telegram:update:${update.update_id}`,
@@ -27,6 +32,7 @@ export function normalizeTelegramUpdate(update: TelegramUpdate, botUsername?: st
     conversationKind,
     mentionedBot,
     ...(text ? { text } : {}),
+    ...(replyToProviderMessageId === undefined ? {} : { replyToProviderMessageId }),
     ...(attachments.length ? { attachments } : {})
   }
 }
