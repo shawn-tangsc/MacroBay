@@ -26,7 +26,7 @@ import { createCalendarInterpretationGenerator } from '../intelligence/macro-cal
 import { createMacroCalendarInterpretationService, type MacroCalendarInterpretationService }
   from '../intelligence/macro-calendar/macroCalendarEventInterpretationService'
 import { registerCalendarEventInterpretationBackfill } from '../intelligence/macro-calendar/interpretation/calendarEventInterpretationBackfillJob'
-import { registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
+import { createDayTypeSourceReader, registerCalendarEventReminder } from '../intelligence/macro-calendar/registerCalendarEventReminder'
 import { createCalendarPushUpcomingService } from '../intelligence/macro-calendar/calendarPushUpcomingService'
 import { createCalendarBroadcastLog, type CalendarBroadcastLogRow } from '../intelligence/macro-calendar/calendarBroadcastLog'
 import { registerCalendarIntegrityJob } from '../intelligence/macro-calendar/marketCalendarIntegrityJob'
@@ -317,6 +317,9 @@ export function wireCalendarReadings(input: Readonly<{
     submit: (request) => input.submitNotification(request),
     timeZone: () => input.timeZone(),
     now: () => new Date().toISOString(),
+    // 日期类（期权到期 / 休市 / 结构日）与自动 20:00 那一拍**同一个读口**：
+    // 少了它，手动列表里 12-07 的期权到期就不存在，读者看到「未来没有需要关注的」。
+    readDayTypeSources: createDayTypeSourceReader(input),
     recordBroadcast: (row) => broadcastLog.record(row)
   })
   // **数据一致性巡检**（用户 2026-11-19 定）：每天跑一次五项扫描，任一不为 0 就报出来。

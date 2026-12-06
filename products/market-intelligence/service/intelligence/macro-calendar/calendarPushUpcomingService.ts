@@ -1,8 +1,10 @@
 import type { NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { calendarBroadcastDelivery } from './calendarBroadcastDelivery'
+import { buildCalendarDayTypeBroadcast, type CalendarDayTypeSources } from './calendarDayTypeBroadcast'
 import { buildCalendarManualBroadcast } from './calendarManualBroadcast'
 import type { CalendarBroadcastEvent } from './calendarReleaseBroadcast'
+import { localClockOf, tomorrowOf } from './calendarEventReminderJob'
 
 /**
  * **手动触发丑牛播报**（用户 2026-12-04 11:44）的提交一跳。
@@ -23,6 +25,11 @@ export type CalendarPushUpcomingResult =
   | Readonly<{ state: 'empty'; reason: 'nothing-in-window' }>
   /** 日历读不到：**不是**「没有要关注的发布」，界面要说「稍后再试」。 */
   | Readonly<{ state: 'failed'; reasonCode: 'calendar-unreadable' }>
+  /**
+   * 日期类那一路读不到（期权到期 / 休市）：与自动播报同一条规矩——**不发**，记具名原因。
+   * 它一旦读不到，这份列表就不再是「接下来 24 小时」的全集，说「没有」就是编事实。
+   */
+  | Readonly<{ state: 'failed'; reasonCode: 'option-expiry-unreadable' | 'closures-unreadable' }>
   | Readonly<{ state: 'sent'; channels: readonly string[]; items: number; overflow: number }>
   | Readonly<{ state: 'failed'; reasonCode?: string }>
 
@@ -31,6 +38,11 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
   submit: (request: NotificationSubmitRequest) => Promise<unknown>
   timeZone: () => string
   now: () => string
+  /**
+   * 日期类事实（与自动播报 20:00 那一拍**同一个读口**）：`tomorrowOf(今天)` 一天。
+   * 不传＝这一路没接线，按「读不到」处理（不发并记具名原因），不许静默当成「没有」。
+   */
+  readDayTypeSources?: (day: string) => CalendarDayTypeSources
   /** 提交成功 → 写一行播报记录（殿上那一行只代表真发出去了）。 */
   recordBroadcast?: (row: Readonly<{
     id: string; trigger: 'manual' | 'auto'; slot: string; scheduledAt: string
@@ -40,8 +52,21 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
   return async () => {
     const read = deps.readEvents()
     if (read.state !== 'available') return { state: 'failed', reasonCode: 'calendar-unreadable' }
+    /**
+     * 日期类与发布类**同一个窗口、同一张列表**（用户 2026-12-06）。
+     * 描述的是「明天」——自动播报也是前一天 20:00 说明天，两处说的是同一天。
+     */
+    const day = tomorrowOf(localClockOf(deps.now(), deps.timeZone()).day)
+    const dayTypeSources = deps.readDayTypeSources?.(day)
+    const dayType = dayTypeSources === undefined
+      ? ({ state: 'unavailable' as const, day, reason: 'option-expiry-unreadable' as const })
+      : buildCalendarDayTypeBroadcast(dayTypeSources)
+    if (dayType.state === 'unavailable') return { state: 'failed', reasonCode: dayType.reason }
     const built = buildCalendarManualBroadcast({
-      events: read.events, now: deps.now(), timeZone: deps.timeZone()
+      events: read.events,
+      now: deps.now(),
+      timeZone: deps.timeZone(),
+      ...(dayType.state === 'send' ? { dayTypes: dayType.items.map((item) => ({ day, label: item.label })) } : {})
     })
     if (built.state !== 'send') return { state: 'empty', reason: 'nothing-in-window' }
     const request: NotificationSubmitRequest = {
@@ -67,15 +92,17 @@ export function createCalendarPushUpcomingService(deps: Readonly<{
       ?.delivery?.channels ?? [])
       .map((channel) => channel.channelName)
       .filter((name): name is string => typeof name === 'string' && name.trim() !== '')
+    // 记录行按**这一批真实列出来的对象**写：只有日期类时也要有行，否则殿上又看不到。
     const first = built.releases[0]
-    if (first !== undefined) {
+    const firstItem = built.items[0]
+    if (firstItem !== undefined) {
       deps.recordBroadcast?.({
         id: `manual:${built.dedupeKey}`,
         trigger: 'manual',
         slot: 'manual',
-        scheduledAt: first.scheduledAt,
-        ...(first.countryCode === undefined ? {} : { countryCode: first.countryCode }),
-        itemCount: first.titles.length,
+        scheduledAt: first?.scheduledAt ?? firstItem.scheduledAt,
+        ...(first?.countryCode === undefined ? {} : { countryCode: first.countryCode }),
+        itemCount: built.items.length,
         summary: `${built.items.length} 条 · 手动触发`,
         submittedAt: deps.now()
       })

@@ -16,11 +16,26 @@ const event = (over: Partial<CalendarBroadcastEvent> = {}): CalendarBroadcastEve
 /** 默认回执：记录落了库、手机那一跳被通道受理（记录行只在真发出去时写）。 */
 const ACCEPTED_AND_PUSHED = { kind: 'accepted', delivery: { push: { state: 'sent-accepted' } } }
 
-function harness(events: readonly CalendarBroadcastEvent[], receipt: unknown = ACCEPTED_AND_PUSHED) {
+/**
+ * 默认日期类源：这一天没有到期、没有休市、没有结构日（`none` 不是「读不到」）。
+ * 传 `undefined` 表示**这一路没接线**，服务必须按读不到处理。
+ */
+const NO_DAY_TYPE = (day: string) => ({
+  day,
+  closures: { state: 'available' as const, closed: null, earlyClose: null },
+  optionExpiry: { state: 'not-listed' as const }
+})
+
+function harness(
+  events: readonly CalendarBroadcastEvent[],
+  receipt: unknown = ACCEPTED_AND_PUSHED,
+  readDayTypeSources: ((day: string) => unknown) | null = NO_DAY_TYPE as never
+) {
   const submit = vi.fn(async (_request: unknown) => receipt)
   const recordBroadcast = vi.fn()
   const run = createCalendarPushUpcomingService({
     readEvents: () => ({ state: 'available' as const, events }), submit: submit as never, timeZone: () => TZ, now: () => NOW,
+    ...(readDayTypeSources === null ? {} : { readDayTypeSources: readDayTypeSources as never }),
     recordBroadcast
   })
   return { run, submit, recordBroadcast }
@@ -55,6 +70,38 @@ describe('手动触发丑牛：提交一跳', () => {
       delivery: { push: { state: 'sent-accepted' }, channels: [{ channelName: '手机 A' }, { channelName: '手机 B' }] }
     })
     expect(await run()).toEqual({ state: 'sent', channels: ['手机 A', '手机 B'], items: 1, overflow: 0 })
+  })
+
+  it('日期类（12-07 期权到期）进同一条消息：与发布类同一个窗口（用户 2026-12-06）', async () => {
+    const seen: string[] = []
+    const { run, submit } = harness([event()], ACCEPTED_AND_PUSHED, ((day: string) => {
+      seen.push(day)
+      return {
+        day,
+        closures: { state: 'available' as const, closed: null, earlyClose: null },
+        optionExpiry: { state: 'listed' as const, label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } }
+      }
+    }) as never)
+    expect(await run()).toMatchObject({ state: 'sent', items: 2 })
+    // 「明天」＝读者时区的次日：NOW 是 12-04 20:00 北京，说明天（12-05）。
+    expect(seen).toEqual(['2026-12-05'])
+    const request = submit.mock.calls[0]![0] as { rendered: Record<string, { body: string }> }
+    expect(request.rendered['zh-CN']!.body).toContain('12/05 · 期权到期')
+  })
+
+  it('日期类源读不到 → 不发，回具名原因（不许说「未来没有」）', async () => {
+    const { run, submit } = harness([event()], ACCEPTED_AND_PUSHED, ((day: string) => ({
+      day,
+      closures: { state: 'unavailable' as const, reason: 'table-missing' }
+    })) as never)
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'closures-unreadable' })
+    expect(submit).not.toHaveBeenCalled()
+  })
+
+  it('日期类那一路没接线 → 同样不发（未接线不是「没有」）', async () => {
+    const { run, submit } = harness([event()], ACCEPTED_AND_PUSHED, null)
+    expect(await run()).toEqual({ state: 'failed', reasonCode: 'option-expiry-unreadable' })
+    expect(submit).not.toHaveBeenCalled()
   })
 
   it('提交成功但手机那一跳被拒 → 回 failed 具名原因，且不写播报记录（2026-12-06 的真身）', async () => {

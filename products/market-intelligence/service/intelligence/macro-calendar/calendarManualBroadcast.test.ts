@@ -20,16 +20,19 @@ const build = (events: readonly CalendarBroadcastEvent[], now = NOW) =>
   buildCalendarManualBroadcast({ events, now, timeZone: TZ })
 
 describe('手动触发：只列「接下来 24 小时内本来会播的」', () => {
-  it('一级/二级/高重要性照列；低重要性且未分级的不列', () => {
+  it('低重要性、未分级的也列（每行都播，只是只播一次）', () => {
     const result = build([
       event(),
-      // 同一时刻的另外两个对象：合成同一条；低重要性单独一条（一小时前一次），所以这里给同一时刻。
+      // 同一时刻的另外两个对象：合成同一条。
       event({ eventKey: 'mid', title: '零售销售', tier: 2, importance: 'medium' }),
       event({ eventKey: 'low', title: '原油库存', tier: undefined, importance: 'low' })
     ])
     expect(result.state).toBe('send')
     if (result.state !== 'send') return
-    expect(result.items.map((item) => item.title)).toEqual(['非农就业人数 · 美国', '零售销售 · 美国'])
+    // 用户 2026-12-06：拿 `isCalendarBroadcastable`（四档判据）当筛子会把低重要性/未分级整批丢掉，
+    // 读者看到的就是「未来没有需要关注的」。那个判据只回答「走四档还是一小时档」，不回答「播不播」。
+    expect(result.items.map((item) => item.title))
+      .toEqual(['非农就业人数 · 美国', '零售销售 · 美国', '原油库存 · 美国'])
   })
 
   it('窗口是 24 小时：24 小时内列、超过就不列（不引第二个窗口）', () => {
@@ -60,8 +63,62 @@ describe('手动触发：只列「接下来 24 小时内本来会播的」', () 
     expect(lines[2]).toContain('发布0')
   })
 
+  it('未分级（tier 与 importance 都没有）也列：日历页上有的行都播', () => {
+    const result = build([event({ eventKey: 'unrated', title: '未分级事件', tier: undefined, importance: undefined })])
+    expect(result.state).toBe('send')
+    if (result.state !== 'send') return
+    expect(result.items.map((item) => item.title)).toEqual(['未分级事件 · 美国'])
+  })
+
   it('24 小时内为空 → 不发空推送，给界面一句人话', () => {
     expect(build([])).toEqual({ state: 'none', reason: 'nothing-in-window' })
+  })
+})
+
+/**
+ * 日期类（期权到期 / 休市 / 结构日）与发布类**同一个窗口、同一张列表**（用户 2026-12-06）。
+ *
+ * 用户看到的症状：20:00 那条播报写着「明天（12-07）：期权到期」，20:2x 点手动按钮却回
+ * 「未来没有需要关注的」。根因是日期类不在发布表里，手动路径根本没读它。
+ */
+describe('日期类进同一张列表', () => {
+  const dayTypes = [{ day: '2026-12-07', label: { 'zh-CN': '期权到期', 'en-US': 'Options expiry' } }] as const
+
+  it('日期类列出「12/07 · 期权到期」：带日期、不写「还有多久」', () => {
+    const result = buildCalendarManualBroadcast({
+      events: [event()], now: NOW, timeZone: TZ, dayTypes: [...dayTypes]
+    })
+    expect(result.state).toBe('send')
+    if (result.state !== 'send') return
+    expect(result.items.map((item) => item.title)).toContain('期权到期')
+    const body = result.rendered['zh-CN']!.body
+    expect(body).toContain('12/07 · 期权到期')
+    // 整天事实：不写「还有 N 小时」，也不把 0 点当成发布时刻。
+    expect(body).not.toContain('12/07 08:00 发布')
+    expect(body.split('\n').find((line) => line.includes('期权到期'))).toBe('12/07 · 期权到期')
+  })
+
+  it('只有日期类也要发（不写成「未来没有」）', () => {
+    const result = buildCalendarManualBroadcast({ events: [], now: NOW, timeZone: TZ, dayTypes: [...dayTypes] })
+    expect(result.state).toBe('send')
+    if (result.state !== 'send') return
+    expect(result.items).toHaveLength(1)
+    expect(result.rendered['zh-CN']!.body).toContain('12/07 · 期权到期')
+  })
+
+  it('8 条上限与发布类共用，日期类先占位：10 场发布 + 1 条日期类 → 日期类在列表里', () => {
+    const many = Array.from({ length: 10 }, (_, index) => event({
+      eventKey: `e${index}`, title: `发布${index}`,
+      scheduledAt: new Date(Date.parse(NOW) + (index + 1) * 60 * 60_000).toISOString()
+    }))
+    const result = buildCalendarManualBroadcast({ events: many, now: NOW, timeZone: TZ, dayTypes: [...dayTypes] })
+    expect(result.state).toBe('send')
+    if (result.state !== 'send') return
+    // 8 条里含日期类：发布类只排得下 7 场。
+    expect(result.items).toHaveLength(8)
+    expect(result.items.at(-1)!.title).toBe('期权到期')
+    expect(result.overflow).toBe(3)
+    expect(result.rendered['zh-CN']!.body).toContain('12/07 · 期权到期')
   })
 })
 
