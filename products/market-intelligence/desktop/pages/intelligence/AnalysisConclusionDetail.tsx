@@ -48,6 +48,8 @@ export type AnalysisDetailText = Readonly<{
   noChange: string
   /** Section titles for the labelled parts of the conclusion body. */
   conclusionBlocks: Readonly<Record<string, string>>
+  /** 盘口四段（用户 2026-12-06 21:3x）：标题、两段动作前缀与缺口语都在这一处。 */
+  sessionNarrative: Readonly<{ past: string; cause: string; expectation: string; plan: string; suggested: string; avoid: string; missing: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -167,6 +169,18 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   const triggerOrigin = triggerOriginOf({ triggerKey: detail.run.triggerKey, moduleId: detail.run.moduleId ?? null })
   /** 这一行要写的干支名按**徽记键**取：与时间轴、卡片同一处判据（`analysisPosterBadgeKeyFor`）。 */
   const runBadge = analysisPosterBadgeForRun({ moduleId: detail.run.moduleId ?? null, triggerKey: detail.run.triggerKey })
+  /**
+   * 盘口四段（用户 2026-12-06 21:3x）：记录里有 `sessionNarrative` 就按四段显示，
+   * 没有的旧记录**照旧显示六块**——历史不回改、不报错。
+   */
+  const sessionNarrative = detail.summary.sessionNarrative
+  /** 正文为空就写缺口句：**留标题、正文不空**（缺段不许出现空标题）。 */
+  const bodyOf = (value: string | undefined): string =>
+    value === undefined || value.trim() === '' ? text.sessionNarrative.missing : value.trim()
+  const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
+    <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
+      <p className="mi-analysis-timeline__caveat">{bodyOf(value)}</p>
+    </DetailGroup>
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。
    *
@@ -289,6 +303,9 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {/* 三档方向：三张卡并排，下面跟着当前那张的理由（用户 2026-11-27）。 */}
       {(detail.summary.directions ?? []).length > 0 ? <AnalysisDirectionCards directions={detail.summary.directions!} text={text.directions} /> : null}
     </section>
+    {/* 盘口档：四段人话，顺序与上屏顺序一致（过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议）。
+        缺段时**留标题、正文写缺口句**，不留空标题；「建议」「避免」各占一行。 */}
+    {sessionNarrative === undefined ? <>
     {/* 用户 2026-11-27：除结论本身，详情里其余全部默认收起；块标题只写名称与条数，空块不出现。 */}
     <DetailGroup id="premises" title={text.conclusionBlocks.condition ?? ''} count={premiseBlocks.length} text={text} resolveText={resolveProductText}>
       <ul className="mi-analysis-timeline__claims">
@@ -320,6 +337,15 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {detail.predictions.length > 0 ? <section className="mi-analysis-timeline__claims"><h3>{text.prediction}</h3>{detail.predictions.map((prediction) => <div className="mi-analysis-timeline__prediction" key={prediction.id}><div><strong>{prediction.asset} · {localizeAnalysisMagnitudeUnits(prediction.baseCase, locale)}</strong><StatusPill labelKey={ANALYSIS_STATUS_KEY[prediction.status]} resolveText={resolveProductText} tone={ANALYSIS_STATUS_TONE[prediction.status]} /></div><p>{text.conditions}：{prediction.conditions.map(condition => localizeAnalysisMagnitudeUnits(condition, locale)).join('；')}</p><p>{text.invalidation}：{localizeAnalysisMagnitudeUnits(prediction.invalidation, locale)}</p><small>{text.verificationDue}：{formatTime(prediction.verificationDueAt, 'second')}</small></div>)}</section> : null}
       <ClaimSection title={text.catalysts} claims={detail.summary.nextCatalysts} locale={locale} />
     </DetailGroup>
+    </> : <>
+      {sessionSection('session-past', text.sessionNarrative.past, sessionNarrative.previous)}
+      {sessionSection('session-expectation', text.sessionNarrative.expectation, sessionNarrative.expectation)}
+      {sessionSection('session-cause', text.sessionNarrative.cause, sessionNarrative.judgement)}
+      <DetailGroup id="session-plan" title={text.sessionNarrative.plan} text={text} resolveText={resolveProductText}>
+        <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
+        <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
+      </DetailGroup>
+    </>}
     <footer className="mi-analysis-timeline__data-cutoff">
       <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>
       {/* 判断 ≠ 操作建议：这行常驻页脚，不进折叠块（用户 2026-11-27：和数据截止并列小字）。 */}

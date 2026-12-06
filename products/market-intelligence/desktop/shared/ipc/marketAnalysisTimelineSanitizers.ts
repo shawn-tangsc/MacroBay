@@ -11,6 +11,7 @@ import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../c
 import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalysisSummaryWhitelist'
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
+import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
@@ -242,12 +243,15 @@ export function sanitizeSummary(value: unknown): MarketAnalysisTimelineDetail['s
     directions === false || scenarios === false) return undefined
   // `proseLanguage` 只认这两种；旧记录没有它、脏值也不认（不标注），但都不影响详情可用。
   const proseLanguage = value.proseLanguage === 'zh-CN' || value.proseLanguage === 'en-US' ? value.proseLanguage : undefined
+  // 盘口四段与两段动作（2026-12-06）：形状坏就整块不出现（退回六块），不因此把详情判成读不到。
+  const session = readSessionExtras(value as Record<string, unknown>)
   return {
     id: value.id,
     version: value.version,
     ...(eventAssessment ? { eventAssessment } : {}),
     ...(conclusion ? { conclusion } : {}),
     ...(proseLanguage ? { proseLanguage } : {}),
+    ...session,
     knownFacts,
     transmissionHypotheses,
     marketReaction,
@@ -427,14 +431,6 @@ function sanitizePredictions(value: unknown): MarketAnalysisTimelineDetail['pred
 }
 
 /**
- * Exact-record guard that tolerates absent optional fields.
- *
- * Required fields must all be present with own enumerable values, no unknown
- * field may appear, and an optional field may be present (then it is validated by
- * the caller) or absent. This is what lets a newer renderer read a response from
- * an older service without turning the whole DTO into "unavailable".
- */
-/**
  * Validates the structured change view.
  *
  * Returns `undefined` when the field is absent (accepted: the service may be older),
@@ -497,4 +493,3 @@ function sanitizeChangeFact(value: unknown): MarketAnalysisChangeView['facts'][n
     value: (value.value ?? null) as string | number | null
   }
 }
-

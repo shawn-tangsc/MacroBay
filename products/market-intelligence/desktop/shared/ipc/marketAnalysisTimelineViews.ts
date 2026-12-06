@@ -244,6 +244,20 @@ export type MarketAnalysisTimelineDetail = Readonly<{
     createdAt: string
     /** v2 摘要记录正文的生成语言；旧记录没有这个字段。 */
     proseLanguage?: 'zh-CN' | 'en-US'
+    /**
+     * 盘口四段（用户 2026-12-06 21:3x）：过去 8 小时 / 原因 / 后面 8 小时预期 / 操作建议。
+     * 可选：没有它的旧记录（以及别的档）仍按六块渲染——历史不回改。
+     */
+    sessionNarrative?: Readonly<{
+      previous: string
+      judgement: string
+      expectation: string
+      plan: string
+      direction?: string
+      confidence?: string
+    }>
+    /** 盘口的两段动作；与四段并存，操作建议下各占一行。 */
+    sessionPlan?: Readonly<{ suggested: string; avoid: string }>
   }>
   predictions: readonly Readonly<{
     id: string

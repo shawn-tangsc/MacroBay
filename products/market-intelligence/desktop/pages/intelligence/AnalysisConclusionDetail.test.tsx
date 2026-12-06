@@ -429,3 +429,61 @@ describe('data sources live in the trigger line’s ⓘ, not in the body', () =>
     expect(document.body.querySelector('[data-role="data-sources"]')).toBeNull()
   })
 })
+
+/**
+ * 盘口详情四段（用户 2026-12-06 21:3x）：有 `sessionNarrative` 就按四段显示（过去 8 小时 →
+ * 后面 8 小时预期 → 原因 → 操作建议），没有的旧记录照旧六块；缺段写缺口句、不留空标题。
+ */
+describe('盘口四段', () => {
+  const narrative = {
+    previous: 'BTC 过去 8 小时涨 2.79%，ETH 涨 3.70%。',
+    judgement: '杠杆在加仓，现货没跟。',
+    expectation: '后面 8 小时偏震荡。',
+    plan: '别追第一根。'
+  }
+  const sessionDetail = (overrides: Record<string, unknown> = {}) => detail({
+    sessionNarrative: narrative,
+    sessionPlan: { suggested: '等回踩确认再分批', avoid: '在第一根放量里追' },
+    ...overrides
+  })
+  const groupIds = () => [...host.querySelectorAll('[data-analysis-group]')].map(node => node.getAttribute('data-analysis-group'))
+  const titles = () => [...host.querySelectorAll<HTMLElement>('[data-analysis-group] .collapsible-group__title')].map(node => node.textContent)
+
+  it('renders the four sections in the reader order, and does not fall back to the six blocks', () => {
+    render(sessionDetail())
+    expect(titles()).toEqual(['过去 8 小时', '后面 8 小时预期', '原因', '操作建议'])
+    expect(groupIds()).toEqual(['session-past', 'session-expectation', 'session-cause', 'session-plan'])
+    // 反向：有记录却仍按六块渲染 → 红。
+    for (const six of ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注']) {
+      expect(titles()).not.toContain(six)
+    }
+  })
+
+  it('puts 建议 and 避免 on their own lines under 操作建议', async () => {
+    render(sessionDetail())
+    const plan = host.querySelector<HTMLElement>('[data-analysis-group="session-plan"] .ant-collapse-header')!
+    await act(async () => { plan.click() })
+    const lines = [...host.querySelectorAll('[data-session-line]')].map(node => node.textContent)
+    expect(lines).toEqual(['建议：等回踩确认再分批', '避免：在第一根放量里追'])
+  })
+
+  it('keeps the heading and writes the gap sentence when a section came back empty', async () => {
+    render(sessionDetail({ sessionNarrative: { ...narrative, expectation: '   ' } }))
+    // 标题照旧在（顺序不乱），正文是缺口句——不许出现空标题。
+    expect(titles()).toContain('后面 8 小时预期')
+    const expectation = host.querySelector<HTMLElement>('[data-analysis-group="session-expectation"] .ant-collapse-header')!
+    await act(async () => { expectation.click() })
+    const body = host.querySelector('[data-analysis-group="session-expectation"]')!.textContent ?? ''
+    expect(body).toContain(text.sessionNarrative.missing)
+  })
+
+  it('still renders the six blocks for a record without the four sections (history is not rewritten)', () => {
+    render(detail({}))
+    // 旧记录：六块照旧（这份摘要只有部分块有内容，所以只核「哪些块在」而不是全等）。
+    expect(titles()).toContain('判断前提')
+    expect(titles()).toContain('因果链')
+    expect(titles()).toContain('本次变化')
+    expect(titles()).not.toContain('过去 8 小时')
+    expect(groupIds()).not.toContain('session-past')
+  })
+})
