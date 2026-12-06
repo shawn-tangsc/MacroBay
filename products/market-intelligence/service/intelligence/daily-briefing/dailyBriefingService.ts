@@ -410,6 +410,13 @@ export function createDailyBriefingService(deps: Readonly<{
           if (sessionId) await deps.agentRunner.finish(sessionId, 'abandoned').catch(() => undefined)
         }
         if (turn.dshTrace !== undefined) dshTrace = turn.dshTrace
+        if (turn.state === 'accepted' && turn.dshTrace !== undefined) {
+          // 成功也要能追到哪一轮：把身份并进这份版次的 provenance（publish 据此写 attempts.trace_json）。
+          const trace = turn.document.provenance.generationTrace
+          if (trace !== undefined) {
+            turn = { ...turn, document: { ...turn.document, provenance: { ...turn.document.provenance, generationTrace: { ...trace, dsh: turn.dshTrace } } } }
+          }
+        }
         if (turn.state === 'accepted') {
           document = model?.state === 'agent' ? withEditorialModel(turn.document, model) : turn.document
         } else {

@@ -42,8 +42,7 @@ import { applyDailyBriefingSchedules } from './jobs/registerDailyBriefingJob'
 import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
-import { createDailyBriefEditorSessionPort, findLatestBriefingSessionId } from './daily-briefing/dailyBriefEditorSessionPort'
-import { createDailyBriefAgentRunner } from './daily-briefing/dailyBriefAgentRunner'
+import { findLatestBriefingSessionId } from './daily-briefing/dailyBriefEditorSessionPort'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
@@ -383,20 +382,7 @@ export function getIntelligenceModule(
       ai: dailyBriefingAiSettings,
       language: dailyBriefingLanguageSettings
     })
-    const dailyBriefSessionPort = hooks?.createAgentSession && hooks.sendAgentMessage && hooks.appendAgentSessionMessages && hooks.updateAgentSession && hooks.deleteAgentSessions
-      ? createDailyBriefEditorSessionPort({
-        links: dailyBriefSessionLinks,
-        createSession: hooks.createAgentSession,
-        ...(hooks.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
-        send: hooks.sendAgentMessage,
-        cancelAgentSession: hooks.cancelAgentSession,
-      })
-      : undefined
-    // 日报生成走 DSH（换调用点，不加开关，回退靠 revert 这一笔）；拿不到运行时 → dsh-unavailable。
-    // 旧的产品侧会话链路保留但不接。
     const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
-    void createDailyBriefAgentRunner
-    void dailyBriefSessionPort
     const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntime({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }) }) // 海报：文件、海报表、取图口、出图生产者一处装好
     const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
       try {
