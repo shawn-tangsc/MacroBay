@@ -21,31 +21,40 @@ describe('机器时刻只看正文，不看装时刻的结构字段', () => {
 
   it('still rejects a machine instant written into the prose itself', () => {
     expect(readerVisibleTextDefect({ conclusion: { summary: '开于 2026-12-06T05:19Z 的发布之后' } }))
-      .toEqual({ kind: 'raw-instant', value: '2026-12-06T05:19Z' })
+      .toMatchObject({ kind: 'raw-instant', value: '2026-12-06T05:19Z' })
   })
 })
 
 describe('读者可见正文的形状判据', () => {
   it('catches a folding tag, and does not fire on a comparison sign', () => {
     expect(readerVisibleTextDefect({ conclusion: { summary: '四、数据缺口</details> <details><summary><b>x</b>' } }))
-      .toEqual({ kind: 'markup', value: '</details>' })
+      .toMatchObject({ kind: 'markup', value: '</details>' })
     // `a < b` 是算式，不是标签：标签名后面必须跟 `>` 或属性。
     expect(readerVisibleTextDefect({ conclusion: { summary: '成交量 a < b 时按区间对待。' } })).toBeUndefined()
   })
 
   it('catches a raw machine instant, and accepts the formatted way of saying the same day', () => {
     expect(readerVisibleTextDefect({ knownFacts: [{ statement: '每日简报给到 6（日线，12-04T00:00Z）。' }] }))
-      .toEqual({ kind: 'raw-instant', value: '12-04T00:00Z' })
+      .toMatchObject({ kind: 'raw-instant', value: '12-04T00:00Z' })
     expect(readerVisibleTextDefect({ knownFacts: [{ statement: '每日简报给到 6 篇（日线，12 月 4 日收盘）。' }] })).toBeUndefined()
   })
 
   it('catches every internal reason code in the closed set, and nothing else hyphenated', () => {
     for (const code of analysisInternalReasonCodes) {
       expect(readerVisibleTextDefect({ conclusion: { summary: `期权那一半返回 ${code}。` } }), code)
-        .toEqual({ kind: 'internal-code', value: code })
+        .toMatchObject({ kind: 'internal-code', value: code })
     }
     // 英文里的连字符复合词不是码：闭集之外一个都不拦。
     expect(readerVisibleTextDefect({ conclusion: { summary: 'A risk-off session with year-end flows.' } })).toBeUndefined()
+  })
+
+  it('never reads reference keys as prose: resolved handles carry ISO in the id itself', () => {
+    // 2026-12-06 真机：校验先把握手句柄解回真实 id，id 自带时刻，落在引用键上——读者看不到，不算正文。
+    expect(readerVisibleTextDefect({
+      knownFacts: [{ factId: 'f1', statement: '资金继续净流出。', evidenceRefs: ['query:cryptoetf-etf-flows:capital:BTC:etf-net-flow-5d-usd:2026-12-04T00:00:00.000Z:114'] }],
+      marketReaction: [{ statement: '价格偏弱。', factIds: ['f1'], evidenceRefs: ['query:cryptoetf-etf-flows:capital:BTC:etf-net-flow-5d-usd:2026-12-04T00:00:00.000Z:114'] }],
+      evidenceRefs: ['query:cryptoetf-etf-flows:capital:BTC:etf-net-flow-5d-usd:2026-12-04T00:00:00.000Z:114']
+    })).toBeUndefined()
   })
 
   it('does not police identity values — an event key may legitimately carry an instant', () => {

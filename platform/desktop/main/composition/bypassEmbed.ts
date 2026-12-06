@@ -27,6 +27,7 @@ import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
 import { createDshHttpTransport } from '../dsh/dshHttpTransport'
 import { createDshInvocationPort } from '../dsh/dshInvocationPort'
+import { setDshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { createDshEnsureRunning } from '../dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
@@ -233,6 +234,14 @@ export function createBypassEmbedComposition(input: {
     triggerSelfCheck()
     return { port: dshPort(), botId }
   }
+
+  // 把「起 DSH + 拿地址 + 角色反查」登记到平台访问口：日报与分析作者都从这里取，
+  // 谁也不用 import 这个文件。登记一行，行为与 `resolveDshRuntime` 完全一致。
+  setDshProcessAccess({
+    start: () => process.start(),
+    dshHome,
+    fetchImpl: getPlatformFetch()
+  })
 
   const dshPort = (): DshInvocationPort =>
     createDshInvocationPort({ transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }) })

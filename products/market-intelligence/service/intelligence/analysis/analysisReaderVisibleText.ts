@@ -69,6 +69,19 @@ const TIMESTAMP_KEYS = new Set(['at', 'asOf', 'dataCutoff', 'timestamp', 'time',
 const isIdentityKey = (key: string): boolean =>
   IDENTITY_KEYS.has(key) || TIMESTAMP_KEYS.has(key) || key.endsWith('Id') || key.endsWith('Ids') || key.endsWith('At')
 
+/**
+ * **只有这些键装的是读者要读的散文**（白名单）。2026-12-06 的真机事故：校验先把握手句柄解回
+ * 真实 id，而真实 id 本身带 ISO 时刻（`query:…:2026-12-04T00:00:00.000Z:114`），它落在
+ * `evidenceRefs` 这类引用键上，被「正文不许出现机器时刻」误判——那串 id 读者根本看不到。
+ *
+ * 白名单而不是黑名单：下一个人加新引用键时，不会因为忘了登记就把整份结论拒掉。
+ */
+const PROSE_KEYS = new Set([
+  'summary', 'change', 'causalChain', 'conditions', 'statement', 'rationale', 'excerpt', 'text',
+  'dataCaveats', 'invalidation', 'marketReaction', 'counterEvidence', 'supportingEvidence',
+  'transmissionHypotheses', 'scenarios', 'directions', 'knownFacts', 'conclusion', 'nextCatalysts'
+])
+
 function collectVisibleStrings(value: unknown, into: { text: string; path: string }[], path = '$'): void {
   if (typeof value === 'string') {
     into.push({ text: value, path })
@@ -81,6 +94,8 @@ function collectVisibleStrings(value: unknown, into: { text: string; path: strin
   if (value === null || typeof value !== 'object') return
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
     if (isIdentityKey(key)) continue
+    // 散文白名单：其余键（引用、身份、状态、标记）一律不进「正文」判定。
+    if (!PROSE_KEYS.has(key)) continue
     collectVisibleStrings(child, into, `${path}.${key}`)
   }
 }
