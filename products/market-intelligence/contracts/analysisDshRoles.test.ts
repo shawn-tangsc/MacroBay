@@ -18,6 +18,17 @@ describe('分析运行该交给哪只生肖', () => {
     expect(dshAnalysisRoleForTrigger('schedule.asia.open')?.agentId).toBe('zodiac-rooster')
   })
 
+  it('sends the "run now" button to 酉鸡 too, but never swallows a news re-read', () => {
+    for (const key of ['manual.refresh', 'manual.initial']) {
+      expect(dshAnalysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-rooster')
+      expect(dshAnalysisRoleForTrigger(key, null)?.agentId, key).toBe('zodiac-rooster')
+    }
+    // 舆情按条解读：属申猴那档，等那边的切换，这里不许接管。
+    expect(dshAnalysisRoleForTrigger('news.manual')).toBeUndefined()
+    // 读者重跑某条已有结论：正文跟随那一条的生肖，不一律落盘口。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')).toBeUndefined()
+  })
+
   it('answers "no role" for anything it has not been taught yet, instead of guessing', () => {
     for (const key of ['signal.market-state.x', 'manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open']) {
       expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()

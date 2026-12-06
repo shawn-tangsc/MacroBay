@@ -20,13 +20,26 @@ function roleOf(zodiacKey: string): DshAnalysisRole | undefined {
   return { zodiacKey: role.zodiacKey, agentId: role.agentId, ...(role.skillId === undefined ? {} : { skillId: role.skillId }) }
 }
 
-/** 触发键 → 写着落款的那一枚生肖。只认精确键族，不猜来源。 */
-export function dshAnalysisRoleForTrigger(triggerKey: string | undefined): DshAnalysisRole | undefined {
+/**
+ * 触发键 → 写着落款的那一枚生肖。**只认精确键**，不猜来源、不放宽成前缀。
+ *
+ * `moduleId` 是这次运行自己的模块身份（读者重跑会带上被重跑那一条的模块）：重跑某条已有结论时，
+ * 正文应跟随那一条的生肖，而不是一律落到盘口那只——所以「带 moduleId 的 manual」这里不接管。
+ */
+export function dshAnalysisRoleForTrigger(
+  triggerKey: string | undefined,
+  moduleId?: string | null
+): DshAnalysisRole | undefined {
   if (triggerKey === undefined) return undefined
   const key = triggerKey.trim()
   if (key === '') return undefined
   // 定时盘口：三条精确键（schedule.asia.open / schedule.europe.open / schedule.us.open）。
   if (key === 'schedule.asia.open' || key === 'schedule.europe.open' || key === 'schedule.us.open') {
+    return roleOf('scheduledOpen')
+  }
+  // 「立即分析」按钮（用户 2026-12-06）：读者主动跑一次，酉鸡写。
+  // `news.manual` 不在这一档——那是舆情按条解读，归申猴那条线。
+  if ((key === 'manual.refresh' || key === 'manual.initial') && (moduleId === undefined || moduleId === null || moduleId === '')) {
     return roleOf('scheduledOpen')
   }
   return undefined

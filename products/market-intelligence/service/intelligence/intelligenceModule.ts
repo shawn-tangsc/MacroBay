@@ -388,7 +388,7 @@ export function getIntelligenceModule(
     const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
     // 已切模块：定时盘口由酉鸡写（其余模块按顺序逐个登记，不批量切）。
     registerDshAnalysisAuthor({
-      matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey) !== undefined,
+      matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey, run.moduleId) !== undefined,
       author: createDshAnalysisInvocation({
         resolveRuntime: async () => {
           // 触发键决定由哪只生肖写：三条 schedule.* 解析到酉鸡（认不出就没有作者，不猜）。
