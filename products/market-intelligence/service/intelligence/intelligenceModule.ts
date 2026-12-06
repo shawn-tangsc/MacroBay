@@ -23,7 +23,6 @@ import { createNewsSentimentSqliteStore } from './news-sentiment/newsSentimentSt
 import { createNewsSentimentEnrichmentService } from './news-sentiment/newsSentimentEnrichmentService'
 import { createNewsSentimentScoringService, newsPushLedgerPolicy } from './news-sentiment/newsSentimentScoringService'
 import { createNewsSentimentQuery } from './news-sentiment/newsSentimentQuery'
-import { createNewsSentimentBodyTranslationService } from './news-sentiment/newsSentimentBodyTranslation'
 import { createBriefingPosterRuntime } from './daily-briefing/briefingPosterRuntime'
 import { createDailyBriefingSource } from './daily-briefing/dailyBriefingSource'
 import { unavailableNewsQuery } from './daily-briefing/dailyBriefingNewsFallback'
@@ -43,9 +42,7 @@ import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
-import { dshAnalysisRoleForTrigger } from '../../contracts/analysisDshRoles'
-import { createDshAnalysisInvocation } from './analysis/analysisDshInvocation'
-import { registerDshAnalysisAuthor } from './analysis/analysisDshAuthors'
+import { registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
@@ -115,7 +112,6 @@ export type IntelligenceModule = {
     enrichment?: ReturnType<typeof createNewsSentimentEnrichmentService>
     scoring?: ReturnType<typeof createNewsSentimentScoringService>
     query?: ReturnType<typeof createNewsSentimentQuery>
-    bodyTranslation?: ReturnType<typeof createNewsSentimentBodyTranslationService>
     settings: {
       get: () => Promise<NewsSentimentSettingsView>
       save: (patch: Partial<NewsSentimentSettings>) => Promise<NewsSentimentSettingsView>
@@ -273,9 +269,7 @@ export function getIntelligenceModule(
     const newsSentiment = createIntelligenceNewsSentiment({
       dataDir,
       pipeline,
-      translationStorage,
       structuredModelInvocation,
-      getAppLanguage,
       profileStore,
       hooks,
       ...(hooks.readPlatformPage === undefined ? {} : { readPlatformPage: hooks.readPlatformPage }),
@@ -387,20 +381,18 @@ export function getIntelligenceModule(
       language: dailyBriefingLanguageSettings
     })
     const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
-    // 已切模块：定时盘口由酉鸡写（其余模块按顺序逐个登记，不批量切）。
-    registerDshAnalysisAuthor({
-      matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey, run.moduleId) !== undefined,
-      author: createDshAnalysisInvocation({
-        resolveRuntime: async () => {
-          // 触发键决定由哪只生肖写：三条 schedule.* 解析到酉鸡（认不出就没有作者，不猜）。
-          const run = { triggerKey: 'schedule.asia.open' }
-          const role = dshAnalysisRoleForTrigger(run.triggerKey)
-          const runtime = role === undefined ? undefined : await resolveDshRuntimeForRole(role.agentId)
+    // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写（其余模块按顺序逐个登记，不批量切）。
+    // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
+    for (const zodiacKey of ['scheduledOpen', 'macro-calendar']) {
+      registerDshAnalysisAuthorForRole({
+        zodiacKey,
+        timeoutMs: 600_000,
+        resolveRuntime: async (role) => {
+          const runtime = await resolveDshRuntimeForRole(role.agentId)
           return runtime === undefined ? undefined : { port: runtime.port, botId: runtime.botId }
-        },
-        timeoutMs: 600_000
+        }
       })
-    })
+    }
     const { store: dailyBriefingStore, renderPoster: briefingRenderPoster } = createBriefingPosterRuntime({ databasePath: join(dataDir, 'daily-briefings.sqlite'), posterDirectory: join(dataDir, 'briefing-posters'), ...(hooks.captureBriefingPoster === undefined ? {} : { capture: hooks.captureBriefingPoster }) }) // 海报：文件、海报表、取图口、出图生产者一处装好
     const isSourceEnabled = async (sourceId: string): Promise<boolean | undefined> => {
       try {

@@ -1,5 +1,4 @@
 import type {
-  NewsBodyTranslationRecord,
   NewsDocumentRecord,
   NewsSentimentEntity,
   NewsSentimentRecord,
@@ -28,21 +27,6 @@ export function toDocument(row: Record<string, unknown>): NewsDocumentRecord {
     bodyChars: Number(row.body_chars),
     state: String(row.state) as NewsDocumentRecord['state'],
     ...(row.failure_code == null ? {} : { failureCode: String(row.failure_code) })
-  }
-}
-
-export function toBodyTranslation(row: Record<string, unknown>): NewsBodyTranslationRecord {
-  return {
-    itemId: String(row.item_id),
-    bodyHash: String(row.body_hash),
-    targetLocale: String(row.target_locale),
-    state: String(row.state) as NewsBodyTranslationRecord['state'],
-    ...(row.title_text == null ? {} : { titleText: String(row.title_text) }),
-    ...(row.body_text == null ? {} : { bodyText: String(row.body_text) }),
-    ...(row.provider_id == null ? {} : { providerId: String(row.provider_id) }),
-    ...(row.model_id == null ? {} : { modelId: String(row.model_id) }),
-    ...(row.error_code == null ? {} : { errorCode: String(row.error_code) }),
-    translatedAt: String(row.translated_at)
   }
 }
 

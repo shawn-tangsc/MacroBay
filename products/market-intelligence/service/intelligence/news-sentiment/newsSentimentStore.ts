@@ -5,12 +5,11 @@ import type { DatabaseSync } from 'node:sqlite'
 import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
 
 import type {
-  NewsBodyTranslationRecord,
   NewsDocumentRecord,
   NewsSentimentRecord
 } from '../schema/newsSentiment'
 import { NEWS_SENTIMENT_LIMITS, isNewsPolarity, isNewsSymbol } from '../schema/newsSentiment'
-import { toBodyTranslation, toDocument, toSentiment } from './newsSentimentRowMapping'
+import { toDocument, toSentiment } from './newsSentimentRowMapping'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -67,6 +66,13 @@ const CREATE_TABLES_SQL = `
     source_trust text,
     primary key (item_id, scored_at)
   );
+  /*
+   * 退役（2026-12-06，用户定：舆情的标题翻译与正文翻译都不做了，读者直接看原文）：
+   * news_body_translation 表保留、不 drop、旧数据不删，只停止读写。
+   * 它做的是「把舆情正文/标题翻成界面语言并缓存」；现在界面直接显示原文，这条职责没有承接方。
+   * 留着表是为了让历史行原样可查（回滚或人工核对），代码里不再有它的读口与写口；
+   * 读者点「重新抓取所有正文」也不会再清它。
+   */
   create table if not exists news_body_translation (
     item_id text primary key,
     body_hash text not null,
@@ -125,11 +131,11 @@ export function createNewsSentimentSqliteStore(filePath: string) {
     db.exec(CREATE_TABLES_SQL)
   }
   db.exec(CREATE_INDEXES_SQL)
-  try { db.exec('alter table news_body_translation add column title_text text') } catch { /* already migrated */ }
 
   return {
     clearAll(): void {
-      db.exec('delete from news_sentiment; delete from news_document; delete from news_body_translation;')
+      // `news_body_translation` 2026-12-06 退役：只停读写，重建也不清它的旧数据。
+      db.exec('delete from news_sentiment; delete from news_document;')
     },
 
     upsertDocument(document: NewsDocumentRecord): void {
@@ -152,22 +158,6 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         document.state,
         document.failureCode ?? null
       )
-    },
-
-    getBodyTranslation(itemId: string): NewsBodyTranslationRecord | undefined {
-      const row = db.prepare('select * from news_body_translation where item_id = ?').get(itemId) as Record<string, unknown> | undefined
-      return row ? toBodyTranslation(row) : undefined
-    },
-
-    upsertBodyTranslation(record: NewsBodyTranslationRecord): void {
-      db.prepare(`
-        insert into news_body_translation (item_id, body_hash, target_locale, state, title_text, body_text, provider_id, model_id, error_code, translated_at)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        on conflict(item_id) do update set
-          body_hash=excluded.body_hash, target_locale=excluded.target_locale, state=excluded.state,
-          title_text=excluded.title_text, body_text=excluded.body_text, provider_id=excluded.provider_id, model_id=excluded.model_id,
-          error_code=excluded.error_code, translated_at=excluded.translated_at
-      `).run(record.itemId, record.bodyHash, record.targetLocale, record.state, record.titleText ?? null, record.bodyText ?? null, record.providerId ?? null, record.modelId ?? null, record.errorCode ?? null, record.translatedAt)
     },
 
     getDocument(itemId: string): NewsDocumentRecord | undefined {

@@ -254,16 +254,6 @@ export function registerIntelligenceIpc(
     intelligenceModule.newsSentiment.settings.get()
   )
 
-  register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.translateNewsSentimentBody, async (payload) => {
-    const itemId = typeof (payload as { itemId?: unknown })?.itemId === 'string' ? String((payload as { itemId: string }).itemId) : ''
-    const force = (payload as { force?: unknown })?.force === true
-    if (!itemId) throw new Error('An itemId is required.')
-    const module = intelligenceModule
-    if (!module.newsSentiment.bodyTranslation) throw new Error('Body translation is unavailable.')
-    const result = await module.newsSentiment.bodyTranslation.translate(itemId, { manual: true, force })
-    return result
-  })
-
   register(PRODUCT_ID, INTELLIGENCE_IPC_METHODS.rebuildNewsSentiment, async () => {
     const module = intelligenceModule
     // Reader-initiated only. A working store is cleared and refetched; a store that cannot be

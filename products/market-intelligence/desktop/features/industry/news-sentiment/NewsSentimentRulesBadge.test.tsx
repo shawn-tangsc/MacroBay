@@ -67,8 +67,7 @@ function client(active?: NewsSentimentItemView): NewsSentimentClient {
     getSettings: vi.fn(async () => SETTINGS),
     saveSettings: vi.fn(async () => SETTINGS),
     rescore: vi.fn(async () => ({ queued: true })),
-    rebuild: vi.fn(async () => ({ queued: true })),
-    translateBody: vi.fn(async () => ({ state: 'translated' as const, body: '译文正文', title: '译文标题' }))
+    rebuild: vi.fn(async () => ({ queued: true }))
   }
 }
 

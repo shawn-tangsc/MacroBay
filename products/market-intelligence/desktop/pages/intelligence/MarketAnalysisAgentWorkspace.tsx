@@ -152,7 +152,7 @@ export function MarketAnalysisAgentWorkspace({ text, language = 'zh-CN', onOpenS
     facts: async () => {
       const detail = await newsSentimentClient.getItem({ itemId: selectedNews.itemId, asOf: new Date().toISOString() })
       if (!detail) return `${text.newsSentiment.title}: ${selectedNews.title}`
-      const body = detail.translatedBodyExcerpt ?? detail.bodyExcerpt ?? ''
+      const body = detail.bodyExcerpt ?? ''
       return [
         `${text.newsSentiment.title}: ${selectedNews.title}`,
         `${text.newsSentiment.drawer.filters.source}: ${detail.sourceName} · ${detail.publishedAt}`,

@@ -11,23 +11,19 @@ import { listIntelligenceSourceDefinitions } from '../application/sourceCatalog'
 import { resolveRuntimeConfig } from '../application/sourceRuntimeConfig'
 import { buildSourceCoverageAsOf } from '../public-query/sourceCoverageAsOf'
 import { NEWS_SENTIMENT_SOURCE_IDS } from '../schema/newsSentiment'
-import { createNewsSentimentBodyTranslationService } from './newsSentimentBodyTranslation'
 import { createNewsSentimentEnrichmentService } from './newsSentimentEnrichmentService'
 import { createNewsSentimentQuery } from './newsSentimentQuery'
 import { summarizeNewsSentimentReadiness } from './newsSentimentReadiness'
 import { createNewsSentimentScoringService, newsPushLedgerPolicy } from './newsSentimentScoringService'
 import { resolveNewsSentimentModel } from './newsSentimentSettings'
 import type { createNewsSentimentSettingsStore } from './newsSentimentSettingsStore'
-import type { createIntelligenceTranslationJsonStorage } from '../store/intelligenceTranslationStorage'
 import type { createNewsSentimentSqliteStore } from './newsSentimentStore'
 import type { NewsSentimentAutoAnalysisRead } from './newsSentimentAutoAnalysis'
 
 export type NewsSentimentServiceDeps = Readonly<{
   pipeline: IntelligencePipeline
   settingsStore: ReturnType<typeof createNewsSentimentSettingsStore>
-  translationSettingsStorage: Pick<ReturnType<typeof createIntelligenceTranslationJsonStorage>, 'readSettings'>
   invoke: ReturnType<typeof createStructuredModelInvocationService>['invoke']
-  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   /** `resolveProfile` 也放进来：广场热门话题的调度要按「币安广场源开着没有」决定注册与否。 */
   profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles' | 'resolveProfile'>
   hooks?: IntelligenceModulePlatformHooks
@@ -79,10 +75,12 @@ function articleFetchHeaders(url: string): Record<string, string> {
 }
 
 /**
- * 舆情服务的唯一装配处：内容抓取、打分、正文翻译、读取查询。
+ * 舆情服务的唯一装配处：内容抓取、打分、读取查询。
  *
  * 从组合根抽出来（0.4.2 体积门禁）：组合根只该有「把什么拼成什么」。重建入口也要用同一份
  * 装配，所以这里必须是唯一实现，不能在组合根和重建路径各写一份。
+ *
+ * 2026-12-06：正文翻译装配已删（用户定：读者直接看原文）。
  */
 export function createNewsSentimentServices(
   store: ReturnType<typeof createNewsSentimentSqliteStore>,
@@ -90,8 +88,6 @@ export function createNewsSentimentServices(
 ) {
   const {
     pipeline,
-    translationSettingsStorage,
-    getAppLanguage,
     profileStore,
     hooks,
     dataDir,
@@ -138,25 +134,9 @@ export function createNewsSentimentServices(
       : {}),
     now
   })
-  const bodyTranslation = createNewsSentimentBodyTranslationService({
-    store,
-    invoke: structuredModelInvocation.invoke,
-    readSettings: async () => {
-      const settings = await translationSettingsStorage.readSettings()
-      // Body translation always targets the language the app is currently displayed in, not a
-      // separate preference that could drift from the UI locale.
-      return { settings, targetLocale: await getAppLanguage() }
-    },
-    getProviderState: hooks?.getProviderState,
-    getModelDefaults: hooks?.getModelDefaults,
-    getTitle: (itemId) => pipeline.listItems().find((item) => item.itemId === itemId)?.title,
-    now
-  })
   const query = createNewsSentimentQuery({
     store,
     pipeline,
-    getDisplayLocale: getAppLanguage,
-    bodyTranslation,
     // The four sources' readiness, read from the one projection that already answers "what is
     // this source doing": the card needs it to name the cause of an empty window.
     /**
@@ -207,6 +187,5 @@ export function createNewsSentimentServices(
     },
     now
   })
-  return { enrichment, scoring, bodyTranslation, query }
-  return { enrichment, scoring, bodyTranslation, query }
+  return { enrichment, scoring, query }
 }

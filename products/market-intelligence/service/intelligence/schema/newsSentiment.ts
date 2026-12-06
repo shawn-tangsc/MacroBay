@@ -57,21 +57,6 @@ export function eventKindOf(value: unknown): NewsSentimentEventKind {
   return isNewsSentimentEventKind(value) ? value : 'other'
 }
 
-export type NewsBodyTranslationState = 'translated' | 'failed'
-
-export type NewsBodyTranslationRecord = {
-  itemId: string
-  bodyHash: string
-  targetLocale: string
-  state: NewsBodyTranslationState
-  titleText?: string
-  bodyText?: string
-  providerId?: string
-  modelId?: string
-  errorCode?: string
-  translatedAt: string
-}
-
 export type NewsDocumentState = 'available' | 'too-short' | 'failed'
 
 export type NewsSentimentWindow = '1h' | '4h' | '24h' | '7d' | 'all'

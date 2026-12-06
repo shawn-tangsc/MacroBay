@@ -15,7 +15,6 @@ import {
   type NewsSentimentWindow
 } from '../schema/newsSentiment'
 import type { NewsSentimentStore } from './newsSentimentStore'
-import type { NewsBodyTranslationRecord } from '../schema/newsSentiment'
 import { isRoutineNewsNotice } from './newsSentimentRules'
 import { isAdmittedNewsItem } from './newsSentimentAdmission'
 import type { NewsSentimentAutoAnalysisRead, NewsSentimentAutoAnalysisView } from './newsSentimentAutoAnalysis'
@@ -25,7 +24,7 @@ export type NewsSentimentItemView = {
   itemId: string
   title: string
   /**
-   * 2026-12-06 起舆情侧**不再产出译文**：标题翻译已删除，读者直接看原文；正文翻译随后退役。
+   * 2026-12-06 起舆情侧**不再产出译文**：标题翻译与正文翻译整条链路已删除，读者直接看原文。
    * 这两个字段因此**恒缺席**（不写空串、不写原文冒充）。
    *
    * 保留字段不是给舆情用的，是给日报的判据读：`dailyBriefingNewsItem.ts` 用
@@ -50,7 +49,6 @@ export type NewsSentimentItemView = {
   modelRef?: string
   promptVersion?: string
   caveats: string[]
-  bodyTranslationState?: 'translated' | 'failed' | 'missing'
   /**
    * 这条新闻的**自动分析**到哪一步、没跑是因为哪一条（用户 2026-11-27 定）。被模块闸拒的新闻
    * 没有运行记录，时间轴上没有它那一行，所以解释落在卡片上；`not-triggered` 才带原因码。
@@ -108,7 +106,6 @@ export type NewsSentimentView = {
 
 export type NewsSentimentItemDetail = NewsSentimentItemView & {
   bodyExcerpt?: string
-  translatedBodyExcerpt?: string
   asOf: string
 }
 
@@ -120,10 +117,6 @@ export type NewsSentimentItemDetail = NewsSentimentItemView & {
 export function createNewsSentimentQuery(deps: {
   store: Pick<NewsSentimentStore, 'listLatestSentiment' | 'getLatestSentiment' | 'getDocument'>
   pipeline: Pick<IntelligencePipeline, 'listItems'>
-  getDisplayLocale?: () => Promise<string>
-  bodyTranslation?: {
-    get: (itemId: string, targetLocale?: string) => NewsBodyTranslationRecord | undefined
-  }
   /** Optional: a source status that cannot be read must not fail the news read itself. */
   readSourceReadiness?: (asOf: string) => Promise<NewsSentimentSourceReadiness>
   /** 模型现在能不能判：只给空态那句「为什么空」用。读不到就不说原因，不猜。 */
@@ -149,7 +142,6 @@ export function createNewsSentimentQuery(deps: {
       }
 
       try {
-        const displayLocale = await deps.getDisplayLocale?.()
         const readiness = await readReadiness(deps.readSourceReadiness, asOf)
         const from = new Date(Date.parse(asOf) - NEWS_SENTIMENT_WINDOW_MS[window]).toISOString()
         const rows = deps.store.listLatestSentiment({ from, to: asOf, limit: 500 })
@@ -209,12 +201,10 @@ export function createNewsSentimentQuery(deps: {
         }
         const autoAnalysis = await readAutoAnalysisStates(deps.readAutoAnalysis, visible, asOf)
         const items = visible.map((row) => {
-          const body = deps.bodyTranslation?.get(row.itemId, displayLocale)
           const auto = row.storyKey === undefined ? undefined : autoAnalysis.get(row.storyKey)
           return {
             ...toItemView(row, itemsById.get(row.itemId)),
-            ...(auto === undefined ? {} : { autoAnalysis: auto }),
-            bodyTranslationState: (body?.state === 'translated' || body?.state === 'failed' ? body.state : 'missing') as NewsSentimentItemView['bodyTranslationState']
+            ...(auto === undefined ? {} : { autoAnalysis: auto })
           }
         })
         // Only windows the existing aggregate can express get a summary. 7d and all have no
@@ -264,15 +254,11 @@ export function createNewsSentimentQuery(deps: {
       const item = deps.pipeline.listItems().find((entry) => entry.itemId === input.itemId)
       if (!item) return undefined
       const document = deps.store.getDocument(input.itemId)
-      const displayLocale = await deps.getDisplayLocale?.()
-      const body = deps.bodyTranslation?.get(input.itemId, displayLocale)
-      const translatedBody = body?.bodyText
       return {
         ...toItemView(row, item),
         ...(document?.state === 'available' && document.bodyText
           ? { bodyExcerpt: document.bodyText.slice(0, 8_000) }
           : {}),
-        ...(translatedBody ? { translatedBodyExcerpt: translatedBody.slice(0, 8_000) } : {}),
         asOf
       }
     }

@@ -97,7 +97,7 @@ function view(input: Readonly<{ bearish: number; directional: number }>): NewsSe
     itemId: `item-${polarity}-${index}`, title: `headline ${index}`, polarity,
     strength: 1, confidence: 0.8, engine: 'rules' as const, scoredAt: at(1), publishedAt: at(1),
     sourceId: 'wire', sourceName: 'Wire', symbols: [], reasonCode: 'scored',
-    caveats: [], bodyTranslationState: 'missing' as const
+    caveats: []
   })
   return {
     state: 'available', asOf, generatedAt: asOf, window: '24h',

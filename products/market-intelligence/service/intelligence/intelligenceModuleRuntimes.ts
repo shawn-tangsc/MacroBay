@@ -167,7 +167,6 @@ export function createIntelligenceRuntimes(input: {
     newsSentimentExposure.store = rebuilt.store
     newsSentimentExposure.enrichment = pieces.enrichment
     newsSentimentExposure.scoring = pieces.scoring
-    newsSentimentExposure.bodyTranslation = pieces.bodyTranslation
     newsSentimentExposure.query = pieces.query
     intelligenceJobDeps.newsSentiment = {
       enrichItems: pieces.enrichment.enrichItems,

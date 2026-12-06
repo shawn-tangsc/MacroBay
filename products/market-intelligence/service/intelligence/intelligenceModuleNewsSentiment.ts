@@ -21,12 +21,12 @@ import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContra
  * `intelligenceModule` 的舆情装配（拆分 M4，2026-11-15，**只搬不改**）。
  *
  * 这一段决定「舆情库打不开时产品怎么办」：**不抛、不假装有数据**——`catch` 之后把 store 留成
- * `undefined`，对外出口里就不出现 `store/query/enrichment/scoring/bodyTranslation`，
+ * `undefined`，对外出口里就不出现 `store/query/enrichment/scoring`，
  * 但设置读写照旧可用（设置是 JSON，和库无关）。这就是「读不到 ≠ 确实没有」那一条在这个模块的落法：
  * 少了库是**能力缺席**，不是「今天没有舆情」，两者在界面上走不同的状态。
  *
  * 与搬出来之前相比，**唯一差异是入参解构**：原先读闭包里的 `dataDir` / `pipeline` /
- * `translationStorage` / `structuredModelInvocation` / `getAppLanguage` /
+ * `structuredModelInvocation` /
  * `profileStore` / `hooks`，现在都由调用方显式传入（`hooks` 传的是**当前那份对象的值**，
  * 不是工厂去读模块级 `modulePlatformHooks` 变量）。
  */
@@ -49,9 +49,7 @@ export function reportNewsSentimentStorageFailure(error: unknown): NewsSentiment
 export function createIntelligenceNewsSentiment(input: {
   dataDir: string
   pipeline: Parameters<typeof createNewsSentimentServices>[1]['pipeline']
-  translationStorage: Parameters<typeof createNewsSentimentServices>[1]['translationSettingsStorage']
   structuredModelInvocation: { invoke: Parameters<typeof createNewsSentimentServices>[1]['invoke'] }
-  getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
   profileStore: Parameters<typeof createNewsSentimentServices>[1]['profileStore']
   hooks: IntelligenceModulePlatformHooks
   /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
@@ -62,8 +60,8 @@ export function createIntelligenceNewsSentiment(input: {
   jobRuntime?: JobRuntime
 }) {
   const {
-    dataDir, pipeline, translationStorage, structuredModelInvocation,
-    getAppLanguage, profileStore, hooks, readAutoAnalysis
+    dataDir, pipeline, structuredModelInvocation,
+    profileStore, hooks, readAutoAnalysis
   } = input
   let newsSentimentStore: ReturnType<typeof createNewsSentimentSqliteStore> | undefined
   const newsSentimentSettingsStore = createNewsSentimentSettingsStore(
@@ -83,9 +81,7 @@ export function createIntelligenceNewsSentiment(input: {
     createNewsSentimentServices(store, {
       pipeline,
       settingsStore: newsSentimentSettingsStore,
-      translationSettingsStorage: translationStorage,
       invoke: structuredModelInvocation.invoke,
-      getAppLanguage,
       profileStore,
       hooks,
       /**
@@ -99,7 +95,6 @@ export function createIntelligenceNewsSentiment(input: {
   const newsSentimentPieces = newsSentimentStore ? assembleNewsSentiment(newsSentimentStore) : undefined
   const newsSentimentEnrichment = newsSentimentPieces?.enrichment
   const newsSentimentScoring = newsSentimentPieces?.scoring
-  const newsSentimentBodyTranslation = newsSentimentPieces?.bodyTranslation
   const newsSentimentQuery = newsSentimentPieces?.query
   const readNewsSentimentSettings = async (): Promise<NewsSentimentSettingsView> => {
     const settings = await newsSentimentSettingsStore.getSettings()
@@ -190,7 +185,6 @@ export function createIntelligenceNewsSentiment(input: {
     ...(newsSentimentEnrichment ? { enrichment: newsSentimentEnrichment } : {}),
     ...(newsSentimentScoring ? { scoring: newsSentimentScoring } : {}),
     ...(newsSentimentQuery ? { query: newsSentimentQuery } : {}),
-    ...(newsSentimentBodyTranslation ? { bodyTranslation: newsSentimentBodyTranslation } : {}),
     settings: newsSentimentSettings,
     rebuildStorage: (): { quarantinedCopy?: string } => {
       throw new Error('news-sentiment-storage-unavailable')

@@ -44,7 +44,6 @@ export const INTELLIGENCE_IPC_METHODS = Object.freeze({
   getNewsSentiment: 'intelligence.getNewsSentiment',
   getNewsSentimentItem: 'intelligence.getNewsSentimentItem',
   getNewsSentimentSettings: 'intelligence.getNewsSentimentSettings',
-  translateNewsSentimentBody: 'intelligence.translateNewsSentimentBody',
   rebuildNewsSentiment: 'intelligence.rebuildNewsSentiment',
   rescoreNewsSentiment: 'intelligence.rescoreNewsSentiment',
   saveNewsSentimentSettings: 'intelligence.saveNewsSentimentSettings',

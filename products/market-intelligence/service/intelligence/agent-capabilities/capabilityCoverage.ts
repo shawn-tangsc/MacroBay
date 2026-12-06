@@ -105,7 +105,6 @@ export const intelligenceCapabilityCoverage: Readonly<Record<string, CoverageDec
   'intelligence.saveNewsSentimentSettings': excluded('internal-view'),
   'intelligence.rescoreNewsSentiment': excluded('internal-view'),
   'intelligence.rebuildNewsSentiment': excluded('internal-view'),
-  'intelligence.translateNewsSentimentBody': excluded('internal-view'),
   'intelligence.getSourceHealth': exposed('get_source_health'),
   'intelligence.getTimeline': exposed('get_intelligence_timeline'),
   // 读者点按钮发通知：读的是他的结论、发的是他的通道，不对代理人开放。
