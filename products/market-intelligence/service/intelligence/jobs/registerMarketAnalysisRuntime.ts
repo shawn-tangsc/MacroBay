@@ -187,6 +187,8 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       : {}),
     timeZone,
     structuredModelInvocation: input.structuredModelInvocation,
+    // 盘口档走五问（用户 17:3x）；其它档不受影响。
+    sessionDialogue: true,
     ...(repository.recordRunAuthor === undefined
       ? {}
       : { recordRunAuthor: (runId: string, botId: string) => repository.recordRunAuthor!(runId, botId) }),

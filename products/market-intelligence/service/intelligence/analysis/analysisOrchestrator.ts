@@ -35,6 +35,8 @@ import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
+import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
+import { sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -119,6 +121,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
   recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
   /** 记下这次是谁写的（DSH 生肖 bot 的真实 bot id）。产品侧作者不写，留空。 */
   recordRunAuthor?: (runId: string, botId: string) => boolean
+  /**
+   * 盘口档走五问（用户 17:3x：需要结构化的小问题只在那一问里结构化）。
+   * 由装配处显式打开；测试替身不传就仍走原来的一问大 JSON。
+   */
+  sessionDialogue?: boolean
 }>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
   // 收尾那三段（取消 / 失败 / 至多一条通知）在 `analysisRunTermination`：它们只碰运行行与通知出口。
   const { cancel, fail, announceRunOutcome } = createRunTermination({
@@ -258,13 +265,49 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       })]
     let invocation: InvocationResult | undefined
     let validated: AnalysisLineValidationResult | undefined
+    /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
+    let dialogueUsed = false
+    if (deps.sessionDialogue === true && isSessionOpenRun) {
+      const openingFacts = (withChange.facts ?? []) as readonly { metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string }[]
+      const snapshotNumbers = openingFacts.flatMap(fact => typeof fact.value === 'number' ? [fact.value] : typeof fact.value === 'string' ? [...fact.value.matchAll(/-?\d+(?:\.\d+)?/gu)].map(match => Number(match[0])) : [])
+      const invoking = authorInvocation ?? deps.structuredModelInvocation
+      const dialogue = await runSessionOpenDialogue({
+        invoke: async ({ messages: asked }) => invoking.invoke({
+          taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,
+          abortSignal: signal, ...model, parse: (value) => value
+        }),
+        slices: sessionOpenSlicesOf({ facts: openingFacts, asOf: withChange.asOf }),
+        language: proseLanguage ?? 'zh-CN',
+        snapshotNumbers,
+        now: () => Date.parse(deps.now()),
+        onAnswered: ({ questionId, ms }) => console.log(JSON.stringify({
+          marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: runRecord.id, questionId, ms
+        }))
+      })
+      if (dialogue.kind !== 'ok') {
+        return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, `dialogue-${dialogue.questionId}:${dialogue.reason}`)
+      }
+      const direction = dialogue.narrative.direction === '偏多' ? 'bullish' : dialogue.narrative.direction === '偏空' ? 'bearish' : 'range'
+      const value = {
+        conclusion: {
+          direction, summary: dialogue.narrative.judgement, change: dialogue.narrative.previous,
+          causalChain: dialogue.narrative.expectation, conditions: [], macro: null, evidenceStrength: null, dataGaps: []
+        },
+        knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
+        scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
+        sessionPlan: dialogue.sessionPlan, sessionNarrative: dialogue.narrative
+      }
+      validated = { ok: true, value, redactions: [], notApplicable: [] }
+      invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
+      dialogueUsed = true
+    }
     // One immediate repair attempt, inside the same run and against the same frozen snapshot.
     // A model that answers outside the contract once is not a failed analysis: the previous
     // product required the reader to press "Analyze now" again (which is exactly what they did,
     // and the second answer was published). Asking again in place costs one call and no re-freeze.
     // 每次调用属于哪一类，显式给出：初次 / 修复 / 传输重试。用一个计数器兼顾三种，重试和修复
     // 就会叠出第四次调用，而额度是按调用算的。
-    let callsSpent = 0
+    let callsSpent = dialogueUsed ? analysisUpstreamRetryPolicy.maximumCallsPerRun : 0
     let nextCallKind: 'initial' | 'repair' | 'transport-retry' = 'initial'
     let retried = false
     let repaired = false
@@ -427,7 +470,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
 
     // **第二轮（盘口专用）**：只问两段动作，不重发整份快照（用户 2026-12-06）。
     // 语义：没跑起来 → 写缺口、其余照常发布；跑起来但字段缺 → 拒收。实现在 analysisSessionPlanRound。
-    if (validated.ok && isSessionOpenRun) {
+    if (validated.ok && isSessionOpenRun && !dialogueUsed) {
       const first = validated.value as {
         conclusion?: { summary?: string; direction?: string }
         directions?: readonly { direction: string; rationale?: string }[]

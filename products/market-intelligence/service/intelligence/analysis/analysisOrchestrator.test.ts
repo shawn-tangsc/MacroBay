@@ -769,6 +769,40 @@ describe('analysisOrchestrator', () => {
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
     })
 
+    it('runs the dialogue for an open slot when it is switched on, and fails the run when Q1 cannot answer', async () => {
+      const prose = [
+        '上一轮价格小幅上行，成交没有明显放大。',
+        '短线买盘在推，但中期仍弱。',
+        '接下来偏震荡。',
+        '别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
+        '方向：偏空｜置信度：中'
+      ]
+      let call = 0
+      const invoke = vi.fn(async () => ({ ok: true as const, output: prose[call++] ?? '', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      const orchestrator = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
+        structuredModelInvocation: { invoke } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      expect(invoke).toHaveBeenCalledTimes(5)
+
+      // Q1 拿不到 → 整条失败（不发布半截）。
+      let first = 0
+      const brokenInvoke = vi.fn(async () => (first++ === 0
+        ? { ok: false as const, errorCode: 'timeout' as const, trace: { taskId: 'mi-ar-1', durationMs: 1 } }
+        : { ok: true as const, output: 'x', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      const broken = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
+        structuredModelInvocation: { invoke: brokenInvoke } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      const failed = await broken.run({ analysisRunId: 'mi-ar-1' })
+      expect(failed.status).toBe('failed')
+    })
+
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
       const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       const runOpen = async (second: unknown) => {
