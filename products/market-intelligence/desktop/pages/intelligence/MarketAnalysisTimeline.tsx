@@ -259,7 +259,6 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
    * 而真正的触发在下面那行「最近一次判定」。其它分组类型照旧（`宏观 · CPI` 那种是它的名字）。
    */
   const sentimentGroup = spansGroups && entry.groupType === 'sentiment'
-  const sentimentLabel = sentimentGroup ? groupTypes.sentiment : undefined
   const backgroundNews = sentimentGroup && entry.groupSubject ? entry.groupSubject : null
   const groupCaption = spansGroups && !sentimentGroup ? groupCaptionFor(entry, groupTypes) : null
   // 一次运行一行：`runKey` 在「正在解析 → 已发布 / 失败」之间不变，所以 React 复用的是同一行，
@@ -293,7 +292,6 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
       </span>
       {/* Which event this row is about. Two conclusions published seconds apart are two
           different events; without the name they read as one conclusion posted twice. */}
-      {sentimentLabel ? <small className="mi-analysis-timeline__group-type" data-group-type={entry.groupType}>{sentimentLabel}</small> : null}
       {backgroundNews ? <small className="mi-analysis-timeline__group-background" data-group-background={backgroundNews}>{text.groupBackground.replace('{title}', backgroundNews)}</small> : null}
       {groupCaption ? <small className="mi-analysis-timeline__group">{groupCaption}</small> : null}
       {failureDetail ? <small className="mi-analysis-timeline__failure">{failureDetail}</small> : null}

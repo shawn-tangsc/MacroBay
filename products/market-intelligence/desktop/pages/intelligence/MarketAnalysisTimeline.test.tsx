@@ -81,9 +81,9 @@ describe('MarketAnalysisTimeline', () => {
     const backgrounds = Array.from(container.querySelectorAll('[data-group-background]'))
     expect(backgrounds.map(node => node.textContent))
       .toEqual([text.groupBackground.replace('{title}', 'Binance 把代币化股票加入抵押品'), text.groupBackground.replace('{title}', 'Binance 把代币化股票加入抵押品')])
-    const types = Array.from(container.querySelectorAll('[data-group-type]'))
-    expect(types.map(node => node.textContent)).toEqual(['消息面', '消息面', '消息面'])
-    for (const type of types) expect(type.textContent).not.toContain('Binance')
+    // 用户 2026-12-06 20:4x：「不需要这句废话了」——组类型那一行整行删掉（数据仍在库里，
+    // 只是不上屏）。所以行上既没有这句标签，也不该残留为它留的空行。
+    expect(container.querySelectorAll('[data-group-type]')).toHaveLength(0)
 
     // 同一分组的两条运行各自显示自己的触发：一条开盘、一条手动。
     const triggers = Array.from(container.querySelectorAll('[data-trigger-status]')).map(node => node.textContent ?? '')
@@ -981,7 +981,7 @@ describe('market analysis timeline event captions', () => {
 
     // 新闻那一行不再把类型和标题拼在一起（用户 2026-11-21）：类型单独一行，标题另起一行叫
     // 「背景新闻」——否则读者会把标题读成这次分析的原因。宏观那行照旧用「类型 · 名字」。
-    expect(Array.from(container.querySelectorAll('[data-group-type]')).map(node => node.textContent)).toEqual(['消息面'])
+    expect(container.querySelectorAll('[data-group-type]')).toHaveLength(0)
     expect(Array.from(container.querySelectorAll('[data-group-background]')).map(node => node.textContent))
       .toEqual([text.groupBackground.replace('{title}', 'A Nasdaq-listed company may sell $450 million bitcoin')])
     const captions = Array.from(container.querySelectorAll('.mi-analysis-timeline__group')).map(node => node.textContent)
