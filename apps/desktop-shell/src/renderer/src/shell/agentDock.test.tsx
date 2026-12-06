@@ -159,3 +159,62 @@ describe('AppShellView 的挂载点', () => {
     expect(source).not.toMatch(/activeNavKey\s*===\s*'settings'\s*\n\s*\?\s*null/s)
   })
 })
+
+/**
+ * 「有新东西」来自通知中心的未读事实（角标、抽屉、这颗钮必须同源），而且必须是**边沿**：
+ * 未读 0 → >0 浮一次；一直 > 0 的期间再来一条不算新的一次（否则钮会一直抖）。
+ */
+describe('ShellAgentDock：未读 0 → >0 的边沿', () => {
+  const listeners: Array<() => void> = []
+  let unread = 0
+
+  beforeEach(() => {
+    unread = 0
+    listeners.length = 0
+    const platform = (window as unknown as { platform?: Record<string, unknown> }).platform ?? {}
+    ;(window as unknown as { platform: Record<string, unknown> }).platform = {
+      ...platform,
+      notifications: {
+        list: async () => ({ items: [], total: 0, page: 1, pageSize: 20 }),
+        getUnreadState: async () => ({ unread }),
+        markAllRead: async () => ({ unread: 0 }),
+        deleteRead: async () => ({ deleted: 0 }),
+        markRead: async (id: string) => ({ id, state: 'read' }),
+        onChanged: (callback: () => void) => {
+          listeners.push(callback)
+          return () => undefined
+        }
+      }
+    }
+  })
+
+  async function notify(next: number): Promise<void> {
+    unread = next
+    await act(async () => {
+      for (const listener of listeners) listener()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+  }
+
+  it('pulses once for one new thing, not once per further record', async () => {
+    await mount()
+    expect(dockButton()?.hasAttribute('data-pulse')).toBe(false)
+
+    await notify(1)
+    expect(dockButton()?.hasAttribute('data-pulse')).toBe(true)
+    await act(async () => {
+      dockButton()!.dispatchEvent(new Event('animationend', { bubbles: true }))
+    })
+    expect(dockButton()?.hasAttribute('data-pulse')).toBe(false)
+
+    // 同一次未读期间又来一条：数值变了，但不是「有新东西」的边沿，不许再浮。
+    await notify(2)
+    expect(dockButton()?.hasAttribute('data-pulse')).toBe(false)
+
+    // 归零后再升，才是新的一次。
+    await notify(0)
+    await notify(1)
+    expect(dockButton()?.hasAttribute('data-pulse')).toBe(true)
+  })
+})

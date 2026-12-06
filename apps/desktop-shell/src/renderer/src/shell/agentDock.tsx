@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import type { ReactElement } from 'react'
 
@@ -9,6 +9,7 @@ import {
   isBypassEmbedDrawerRequested,
   subscribeBypassEmbedHostOwner
 } from './bypass/bypassEmbedOwnership'
+import { createNotificationCenterSource } from './notifications/notificationCenterSource'
 import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
 
 /**
@@ -57,6 +58,46 @@ function useBypassDrawerOpen(): boolean {
   return useSyncExternalStore(subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested)
 }
 
+/**
+ * 「有新东西」的**边沿**：未读从 0 变成 > 0 时把 token +1，别的时候不动。
+ *
+ * 读的是通知中心那一份事实（`getUnreadState().unread` + `onChanged`）——角标、抽屉、这颗钮
+ * 三处必须同源，否则会出现「抽屉 3 条、钮不浮」这种同屏两个判断。
+ *
+ * 为什么是边沿不是水平：未读一直 > 0 的期间反复触发，钮就会一直抖；规格是「同一次有新东西
+ * 只浮一次」，而「归零后再升」才是新的一次。
+ */
+function useNewActivityToken(): number {
+  const [token, setToken] = useState(0)
+  const previous = useRef(0)
+
+  useEffect(() => {
+    const centre = createNotificationCenterSource()
+    let alive = true
+    const read = (): void => {
+      void centre
+        .unread()
+        .then((state) => {
+          if (!alive) return
+          const unread = state.unread
+          // 0 → >0 才是「有新东西」；>0 → 更多条不算新的一次（同一次未读期间只浮一次）。
+          if (previous.current === 0 && unread > 0) setToken((current) => current + 1)
+          previous.current = unread
+        })
+        // 读不到就什么都不做：不能把「读不到」当成「有新东西」，也不能当成「没有」。
+        .catch(() => undefined)
+    }
+    read()
+    const unsubscribe = centre.onChanged(() => read())
+    return () => {
+      alive = false
+      unsubscribe()
+    }
+  }, [])
+
+  return token
+}
+
 export type ShellAgentDockProps = Readonly<{
   /** 这颗钮的读屏名（句子由壳层文案表给，组件只收键与解析器）。 */
   label: string
@@ -73,6 +114,7 @@ export type ShellAgentDockProps = Readonly<{
 export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactElement {
   const narrow = useNarrowViewport()
   const drawerOpen = useBypassDrawerOpen()
+  const activityToken = useNewActivityToken()
 
   useEffect(() => registerAgentDockContent({
     productId: AGENT_DOCK_GLOBAL_PRODUCT_ID,
@@ -84,5 +126,5 @@ export function ShellAgentDock({ label, labelKey }: ShellAgentDockProps): ReactE
     onActivate: () => window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: true } }))
   }), [label, labelKey])
 
-  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} compact={narrow} suppressed={drawerOpen} />
+  return <AgentDockHost activeProductId={AGENT_DOCK_GLOBAL_PRODUCT_ID} activityToken={activityToken} compact={narrow} suppressed={drawerOpen} />
 }

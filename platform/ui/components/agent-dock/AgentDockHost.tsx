@@ -96,9 +96,16 @@ export type AgentDockHostProps = Readonly<{
    * 由调用方给事实，宿主不猜——它不知道屏上还有谁。
    */
   suppressed?: boolean
+  /**
+   * 「有新东西」的**边沿**信号：调用方每发生一次就 +1（不是「当前有多少」）。
+   *
+   * 宿主只在它**变化**时浮一次，`0 → 1` 与 `3 → 4` 同样算一次；值不变就什么都不做——
+   * 「未读一直 > 0」期间反复触发会让钮一直抖（用户 2026-12-06 的规格：同一时刻只跑一个动效）。
+   */
+  activityToken?: number
 }>
 
-export function AgentDockHost({ activeProductId, compact = false, suppressed = false }: AgentDockHostProps): ReactElement | null {
+export function AgentDockHost({ activeProductId, compact = false, suppressed = false, activityToken = 0 }: AgentDockHostProps): ReactElement | null {
   const entries = useSyncExternalStore(subscribeAgentDockContent, getAgentDockSnapshot, getAgentDockSnapshot)
   const content = selectAgentDockContent(entries, activeProductId)
 
@@ -122,6 +129,19 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
     setDraggedTo(null)
     setIconFailed(false)
   }, [productId])
+
+  /**
+   * 「有新东西」浮一次：只在 token **变化**时置位（边沿），`animationend` 再清掉。
+   * 留着 `data-pulse` 不清就是「永远在浮」，和「未读 > 0 就反复触发」一样错。
+   */
+  const [pulsing, setPulsing] = useState(false)
+  const lastToken = useRef(activityToken)
+  useEffect(() => {
+    if (activityToken === lastToken.current) return
+    lastToken.current = activityToken
+    if (activityToken <= 0) return
+    setPulsing(true)
+  }, [activityToken])
 
   /*
     视口或档位一变，就把「拖过的那个坐标」重新夹进新视口——用**新档**的 size/margin，
@@ -164,6 +184,9 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
     <button
       aria-label={label}
       className="agent-dock__button"
+      /* 规格：只在「有新东西」时浮一次，`animationend` 立刻清掉（留尾态即红）。 */
+      data-pulse={pulsing ? '' : undefined}
+      onAnimationEnd={() => setPulsing(false)}
       /* 外壳的嵌入页关掉时按这个属性回焦（`BypassEmbedDrawer`），用例也拿它当锚点。
          它归平台组件输出，产品不再自己带——所以只要渲染了停靠位，它就一定在。 */
       data-agent-floating-button=""
