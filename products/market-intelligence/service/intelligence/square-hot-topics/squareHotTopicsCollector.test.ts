@@ -65,11 +65,14 @@ describe('squareHotTopicsCollector：六个原因码', () => {
     expect(await run()).toMatchObject({ state: 'failed', reason: 'proxy-unavailable' })
   })
 
-  it('waf-blocked：等到超时，但交回来的 html 是挑战页', async () => {
+  it('waf-blocked：等到超时，但交回来的 html 是挑战页；detail 不许沿用平台的 wait-timeout', async () => {
     const { run, published } = collector({
       readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML })
     })
-    expect(await run()).toMatchObject({ state: 'failed', reason: 'waf-blocked' })
+    const result = await run()
+    // 挑战页与「等到超时」是两个原因：日志里 `waf-blocked detail=wait-timeout` 会被读成超时（2026-12-06）。
+    expect(result).toMatchObject({ state: 'failed', reason: 'waf-blocked', detail: 'challenge-page' })
+    expect(result.state === 'failed' ? result.detail : 'captured').not.toBe('wait-timeout')
     expect(published).toHaveLength(0)
   })
 

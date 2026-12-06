@@ -67,20 +67,47 @@ export type SquareHotTopicsRunResult =
  */
 export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/trends'
 
+/** 讨论数的两种写法：英文站 `838 Discussing`、中文站 `958 人讨论中`。等待条件与纯函数共用这一条。 */
+const DISCUSSION_COUNT_PATTERN = '人讨论中|Discussing'
+
+/**
+ * 等待条件的纯函数版本：`href` 指向话题，且**这一行自己的文本**里出现讨论数。
+ *
+ * 2026-12-06 事故：真实 DOM 的链接文本以排名数字开头（`1#话题名BTC+0.37%958 人讨论中`），
+ * 旧条件要求「文本以 `#` 开头」，于是每轮都等不满 25 秒。行是不是就绪只看两件事：
+ * 链接指向话题、这一行有讨论数——不看从哪个字开头。用例把真实文本 `1#…` 喂进来必须判真。
+ */
+export function isSquareHotTopicsRowReady(input: { href: string; rowText: string }): boolean {
+  return input.href.includes('/hashtag/') && new RegExp(DISCUSSION_COUNT_PATTERN).test(input.rowText)
+}
+
 /** 等什么：榜单行的锚点出现即就绪（表达式，不是函数体）。 */
 /**
- * 等什么才算「榜单出来了」：**至少有一行看起来是话题行**（链接文本以 `#` 开头），
- * 并且页面上出现了讨论数的字样。
+ * 等什么才算「榜单出来了」：**至少有一行真正的榜单行**——链接指向 `/hashtag/`，
+ * 且这一行自己的文本出现 `人讨论中` / `Discussing`。
  *
- * 原来只等「存在任意 hashtag 链接」：挑战页、空壳页、导航里都可能带这种链接，条件会提前为真，
- * 于是拿到一堆不是榜单的东西（或者永远等不到却报成同一类失败）。
+ * 不再要求链接文本以 `#` 开头（真实 DOM 是 `1#话题…`，排名数字在前），也不再看整页文本
+ * （导航、侧栏、别的区块都可能带讨论数字样，会让条件提前为真）。行作用域与取值脚本同一套：
+ * 沿祖先往上找「只含这一个话题链接」的容器。
  */
 export const SQUARE_HOT_TOPICS_WAIT_SCRIPT = `(() => {
-  const anchors = Array.from(document.querySelectorAll('a[href*="/hashtag/"]'));
-  const looksLikeRow = anchors.some((a) => (a.textContent || '').trim().startsWith('#'));
-  const text = document.body ? document.body.innerText : '';
-  const hasCounts = /人讨论中|Discussing/.test(text);
-  return looksLikeRow && hasCounts;
+  // 与取值脚本同一个行作用域：沿祖先往上找「只含这一个话题链接」的容器。
+  const ownRowOf = (anchor) => {
+    let node = anchor;
+    for (let depth = 0; depth < 12 && node && node.parentElement; depth += 1) {
+      const parent = node.parentElement;
+      if (parent.querySelectorAll('a[href*="/hashtag/"]').length === 1) return parent;
+      node = parent;
+    }
+    return anchor.parentElement || anchor;
+  };
+  return Array.from(document.querySelectorAll('a[href*="/hashtag/"]')).some((anchor) => {
+    const href = anchor.getAttribute('href') || anchor.href || '';
+    if (!href.includes('/hashtag/')) return false;
+    const own = ownRowOf(anchor);
+    const rowText = ((own && (own.innerText || own.textContent)) || anchor.textContent || '').replace(/\\s+/g, ' ');
+    return new RegExp('${DISCUSSION_COUNT_PATTERN}').test(rowText);
+  });
 })()`
 
 /**
@@ -142,7 +169,9 @@ export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps)
         // 超时且拿到了页面内容：先判是不是挑战页——「被挡住」与「真超时」必须分开。
         if (read.reason === 'render-timeout') {
           if (read.html !== undefined && looksLikeChallengePage({ title: '', bodyText: read.html })) {
-            return { state: 'failed', reason: 'waf-blocked', detail: read.detail ?? 'challenge-page', ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
+            // 挑战页与「等到超时」是两个原因：detail 不许沿用平台的 wait-timeout，否则日志里
+            // `waf-blocked detail=wait-timeout` 会被读成超时（2026-12-06 事故）。
+            return { state: 'failed', reason: 'waf-blocked', detail: 'challenge-page', ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
           }
           // 没有 html 就说明页面根本没交出来（load-timeout / html-unavailable），这与「交了但没到就绪」不是一件事。
           const detail = read.html === undefined ? (read.detail ?? 'html-unavailable') : (read.detail ?? 'wait-timeout')
@@ -154,7 +183,7 @@ export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps)
 
       // 成功：平台保证 `waitFor.script` 已为真之后才取 html/value；行完整性由这里校验。
       if (looksLikeChallengePage({ title: '', bodyText: read.html })) {
-        return { state: 'failed', reason: 'waf-blocked' }
+        return { state: 'failed', reason: 'waf-blocked', detail: 'challenge-page' }
       }
       const parsed = classifySquareTrends({ title: '', bodyText: '', rows: read.value, baseUrl: SQUARE_HOT_TOPICS_PAGE_URL })
       if (parsed.state === 'failure') return { state: 'failed', reason: parsed.reason }
