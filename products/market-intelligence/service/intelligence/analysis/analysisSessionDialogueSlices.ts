@@ -1,3 +1,5 @@
+import type { SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
+import { CALENDAR_QUESTION_FAMILIES, type SessionProfile } from './analysisSessionProfiles'
 /**
  * 盘口五问的**读数切片**（用户 17:3x：每问只带它需要的那几样，不重发整份快照）。
  *
@@ -93,12 +95,8 @@ export function sessionOpenSlicesOf(input: Readonly<{
 /** 这一问要的是哪一族读数：切出 0 条时用来说「缺的是哪一族」，不许画成空段落。 */
 export type SessionSliceFamily = Readonly<{ zh: string; en: string }>
 
-const CALENDAR_SLICE_FAMILY = Object.freeze({
-  event: { zh: '这场发布的读数（事件名、时刻、实际/预期/前值）', en: 'the release readings (name, time, actual, consensus, previous)' },
-  variables: { zh: '利率、美元与黄金的读数', en: 'the rate, dollar and gold readings' },
-  transmission: { zh: '跨资产价格收益与相对强弱的读数', en: 'the cross-asset return and relative-strength readings' },
-  pricing: { zh: '政策路径与 15 分钟反应的读数', en: 'the policy path and 15-minute reaction readings' }
-} as const)
+/** 族名只有一份（在档位配置里）：旧切片函数也读它，两处各写一句必然会漂。 */
+const CALENDAR_SLICE_FAMILY = CALENDAR_QUESTION_FAMILIES
 const CALENDAR_EVENT_METRICS: ReadonlySet<string> = new Set(['event-name', 'scheduled-at', 'importance', 'actual', 'consensus', 'previous', 'revision'])
 const CALENDAR_VARIABLE_METRICS: ReadonlySet<string> = new Set([
   'us-10y-yield', 'us-10y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d',
@@ -131,4 +129,22 @@ export function calendarEventSlicesOf(input: Readonly<{
     { id: 'plan', facts: [] },
     { id: 'chip', facts: [] }
   ]
+}
+
+/**
+ * 按**档位配置**切片（2026-12-06 23:0x 参数化）：每一问只带它自己白名单里的读数，
+ * 24 小时事件那条照旧按事实自己的时刻过滤。新增一档＝新增一份配置，不改这里。
+ */
+export function profileSlicesOf(input: Readonly<{
+  profile: SessionProfile
+  facts: readonly Fact[]
+  asOf: string
+}>): readonly Readonly<{ id: SessionOpenQuestionId; facts: readonly Fact[]; family?: SessionSliceFamily }>[] {
+  return input.profile.questions.map((question) => {
+    const wanted = new Set(question.metrics)
+    let facts = input.facts.filter(fact => wanted.has(fact.metric))
+    if (question.recentEvents === true) facts = facts.filter(fact => withinLastDay(fact, input.asOf))
+    // 族名原样透传：不带它，切出 0 条时就会空手问模型（2026-12-06 那次静默退回）。
+    return { id: question.id, facts, ...(question.family === undefined ? {} : { family: question.family }) }
+  })
 }

@@ -1,4 +1,5 @@
 import type { SessionDialogueOutcome } from './analysisSessionDialogueExecution'
+import type { SessionProfile } from './analysisSessionProfiles'
 
 /**
  * 多轮问答的答案 → 这次运行要落库的记录片段（用户 2026-12-06 18:4x / 22:2x）。
@@ -58,34 +59,38 @@ function directionOf(narrative: Readonly<{ direction?: '偏多' | '偏空' | '�
 
 export function dialogueRecordOf(input: Readonly<{
   dialogue: Extract<SessionDialogueOutcome, { kind: 'ok' }>
-  kind: DialogueKind
+  profile: SessionProfile
 }>): DialogueRecord {
-  const { dialogue } = input
+  const { dialogue, profile } = input
   const direction = directionOf(dialogue.narrative)
-  const eventNarrative = input.kind === 'calendar-event'
-    ? {
-      previous: gapOr(dialogue.answers.event),
-      judgement: gapOr(dialogue.answers.variables),
-      expectation: [gapOr(dialogue.answers.transmission), gapOr(dialogue.answers.pricing)].join('\n\n'),
-      plan: gapOr(dialogue.answers.scenarios),
-      kind: 'calendar-event' as const
-    }
-    : undefined
+  /**
+   * 四段由**配置**合成（2026-12-06 23:0x 参数化）：一段可以由一问或多问组成
+   * （发布解读的「传导与定价」就是两问拼的），拼法是配置里的 `sections.from`。
+   */
+  const composed = Object.fromEntries(profile.narrative.sections.map((section) => [
+    section.key,
+    section.from.map(id => gapOr(dialogue.answers[id])).join('\n\n')
+  ])) as Record<'previous' | 'judgement' | 'expectation' | 'plan', string>
+  const calendarEvent = profile.narrative.labels === 'calendar-event'
+  const eventNarrative = calendarEvent ? { ...composed, kind: 'calendar-event' as const } : undefined
   return {
     direction,
     value: {
       conclusion: {
         direction,
         // 盘口：这一盘怎么打；发布解读：这场发布的事实首句（就是推送正文第一行）。
-        summary: eventNarrative === undefined ? dialogue.narrative.plan : eventNarrative.previous,
-        change: dialogue.narrative.previous,
-        causalChain: eventNarrative === undefined ? dialogue.narrative.judgement : eventNarrative.judgement,
+        // 盘口：summary 是动作那句；发布解读与市场状态：summary 取第一段（这场发布 / 这一拍谁在动）。
+        summary: calendarEvent ? composed.previous : dialogue.narrative.plan,
+        change: composed.previous,
+        causalChain: composed.judgement,
         conditions: [], macro: null, evidenceStrength: null, dataGaps: []
       },
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
       sessionPlan: dialogue.sessionPlan,
-      sessionNarrative: eventNarrative === undefined ? dialogue.narrative : { ...dialogue.narrative, ...eventNarrative }
+      sessionNarrative: calendarEvent
+        ? { ...dialogue.narrative, ...eventNarrative }
+        : { ...dialogue.narrative, ...composed }
     }
   }
 }

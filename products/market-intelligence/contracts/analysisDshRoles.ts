@@ -62,5 +62,29 @@ export function dshAnalysisRoleForTrigger(
     return roleOf('macro-calendar')
   }
   if (moduleId === 'macro-calendar' || moduleId === 'ust-rates') return roleOf('macro-calendar')
+  // 模块信号：`signal.<moduleId>.*` 的第二段是闭集里的模块 id（架构师 2026-11-30 的三条精确规则之一），
+  // 拿它查同一张角色表；认不出就返回 undefined，不许拿默认那个 bot 顶上。
+  const signalModule = key.startsWith('signal.') ? key.split('.')[1] : undefined
+  if (signalModule !== undefined && MODULE_ZODIAC[signalModule] !== undefined) {
+    return roleOf(MODULE_ZODIAC[signalModule])
+  }
+  // 读者重跑：跟随被重跑那条的模块（用户 2026-12-06 23:0x）。
+  if (typeof moduleId === 'string' && MODULE_ZODIAC[moduleId] !== undefined) return roleOf(MODULE_ZODIAC[moduleId])
   return undefined
 }
+
+/**
+ * 模块 → 写着落款的那一枚生肖（用户 2026-12-06 23:0x：各档都切到自己的 agent）。
+ * 键是模块闭集里的 id；值是该模块在角色表里的 `zodiacKey`。
+ */
+const MODULE_ZODIAC: Readonly<Record<string, string>> = Object.freeze({
+  'market-state': 'market-state',
+  'fear-greed': 'fear-greed',
+  capital: 'capital',
+  // ETF 净流并入资金面（同未羊）：模块 id 各自独立，但落款是同一只。
+  'etf-flows': 'capital',
+  'open-interest': 'open-interest',
+  // 资金费率并入永续持仓（同戌狗）：同上，id 独立、落款同一只。
+  'funding-rate': 'open-interest',
+  'news-sentiment': 'news-sentiment'
+})

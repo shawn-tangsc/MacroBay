@@ -1034,6 +1034,57 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionNarrative.expectation).toContain('这次没拿到触发证据')
     })
 
+    /**
+     * 子鼠（市场状态）第一条接通（用户 2026-12-06 23:0x）：与盘口同一套框架，问题与切片来自配置。
+     * 六问、作者是生肖 bot、四段由配置合成。
+     */
+    it('runs the market-state profile for a market-state signal, six questions, own slices', async () => {
+      const answers = [
+        '这一拍是 BTC 在动，15 分钟涨 0.4%。',
+        '急动性质：2 小时与前值同向，属突破区间。',
+        '跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。',
+        '接下来盯 24 小时相对强弱与美元 1 小时变化。',
+        '这一拍别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
+        '方向：偏多｜置信度：中'
+      ]
+      let asked = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
+      const commit = vi.fn()
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('signal.market-state.sharp-move'), moduleId: 'market-state' }),
+          // 子鼠这一拍用到的读数：BTC 15 分钟 / 2 小时、美元 15 分钟、相对强弱。
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              { factId: 'f-btc15', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-15m', value: 0.4, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-btc2h', domain: 'cross-asset', subject: 'BTC', metric: 'price-return-2h', value: 0.5, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-dxy15', domain: 'macro', subject: 'DXY', metric: 'dollar-index-return-15m', value: -0.05, unit: 'percent', sourceId: 'macro', sourceLabel: '宏观', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' },
+              { factId: 'f-rel', domain: 'cross-asset', subject: 'btc-vs-eth', metric: 'relative-return-2h', value: 0.16, unit: 'percent', sourceId: 'cross', sourceLabel: '跨资产', observedAt: asOf, asOf, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1' }
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'cross', sourceLabel: '跨资产', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          commitSuccessfulAnalysis: commit
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      expect(invokeText).toHaveBeenCalledTimes(6)
+      const stored = commit.mock.calls[0]![0].summary
+      expect(stored.sessionNarrative).toMatchObject({
+        previous: '这一拍是 BTC 在动，15 分钟涨 0.4%。',
+        judgement: '急动性质：2 小时与前值同向，属突破区间。'
+      })
+      // 跨资产与「接下来盯什么」合成第三段（配置里两问拼一段）。
+      expect(stored.sessionNarrative.expectation).toContain('美元 15 分钟跌')
+      expect(stored.sessionNarrative.expectation).toContain('接下来盯 24 小时相对强弱')
+      expect(stored.conclusion.direction).toBe('bullish')
+      expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
+    })
+
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
       const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       const runOpen = async (second: unknown) => {

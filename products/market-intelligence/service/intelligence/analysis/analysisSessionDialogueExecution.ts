@@ -3,11 +3,11 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
-import { calendarEventQuestionSet } from './analysisSessionDialoguePrototype'
+import { sessionProfileOf, type SessionProfile } from './analysisSessionProfiles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
-import { calendarEventSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
@@ -40,8 +40,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   facts: readonly Fact[]
   evidenceRefs: readonly unknown[]
   language: 'zh-CN' | 'en-US'
-  /** 走哪一套问题与切片：盘口（默认）或辰龙的发布解读。 */
-  kind?: 'session-open' | 'calendar-event'
+  /** 走哪一档配置：盘口（默认）/ 发布解读 / 市场状态。 */
+  profile?: SessionProfile
   /** 这次运行自己的账本证据（阈值与触发值只有这一个出处）；只有 ust-rates 那档需要。 */
   triggerEvidence?: SignalEvidence | null
   /** 这一档是否必须有触发证据：有就必须有，没有就写具名缺口，不让模型猜。 */
@@ -60,7 +60,8 @@ export type SessionDialogueExecutionInput = Readonly<{
 
 export async function runSessionOpenDialogueForRun(input: SessionDialogueExecutionInput): Promise<SessionDialogueOutcome> {
   const { facts } = input
-  const calendarEvent = input.kind === 'calendar-event'
+  const profile = sessionProfileOf(input.profile?.id)
+  const calendarEvent = profile.id === 'calendar-event'
   const triggerEntries = triggerBriefOf({ evidence: input.triggerEvidence ?? null, language: input.language })
   const triggerBrief = triggerEntries === undefined
     ? undefined
@@ -70,9 +71,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     : input.language === 'zh-CN'
       ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
       : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
-  const slices = (calendarEvent
-    ? calendarEventSlicesOf({ facts, asOf: input.asOf })
-    : sessionOpenSlicesOf({ facts, asOf: input.asOf })).map(slice => ({
+  const slices = profileSlicesOf({ profile, facts, asOf: input.asOf }).map(slice => ({
     ...slice,
     lines: renderSessionSliceLines({
       facts: slice.facts as readonly never[],
@@ -83,7 +82,9 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     })
   }))
   const dialogue = await runSessionOpenDialogue({
-    ...(calendarEvent ? { questions: calendarEventQuestionSet } : {}),
+    // 问题与骨架都从配置来：新增一档只加配置。
+    questions: { id: profile.id === 'calendar-event' ? 'calendar-event' : 'session-open', questions: profile.questions },
+    fatalIds: profile.questions.filter(question => question.fatal).map(question => question.id),
     // 触发证据只给发布解读那档，且只进问阈值的两问（运行里由 `triggerBrief` 控制）；
     // 账本里没有就写具名缺口——阈值不许由模型猜，也不许从读数里反推。
     ...(calendarEvent && triggerBrief !== undefined ? { triggerBrief } : {}),

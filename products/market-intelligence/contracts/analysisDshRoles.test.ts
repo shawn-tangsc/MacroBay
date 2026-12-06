@@ -26,7 +26,8 @@ describe('分析运行该交给哪只生肖', () => {
     // 舆情按条解读：属申猴那档，等那边的切换，这里不许接管。
     expect(dshAnalysisRoleForTrigger('news.manual')).toBeUndefined()
     // 读者重跑某条已有结论：正文跟随那一条的生肖，不一律落盘口。
-    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')).toBeUndefined()
+    // 2026-12-06 23:0x 之后各档切到自己的 agent，所以这里落子鼠（不再是 undefined）。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).toBe('zodiac-rat')
   })
 
   /**
@@ -58,14 +59,42 @@ describe('分析运行该交给哪只生肖', () => {
     for (const key of ['signal.ust-rates.curve', 'signal.ust-rates.curve-shift-x', 'signal.ust-rates', 'signal.ust-rates.']) {
       expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()
     }
-    // 别的模块的曲线类键不许沾光：认的是模块 id，不是「名字里带 curve」。
-    expect(dshAnalysisRoleForTrigger('signal.market-state.curve-shift')).toBeUndefined()
+    // 别的模块的曲线类键不许沾光**到辰龙头上**：`ust-rates` 只认上面那两条精确键。
+    // 注意 2026-12-06 23:0x 之后 `signal.market-state.*` 整族归子鼠（各档切到自己的 agent），
+    // 所以这条断言的是「不是辰龙」，不再要求 undefined。
+    expect(dshAnalysisRoleForTrigger('signal.market-state.curve-shift')?.agentId).not.toBe('zodiac-dragon')
   })
 
   it('answers "no role" for anything it has not been taught yet, instead of guessing', () => {
-    for (const key of ['signal.market-state.x', 'manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open']) {
+    // `signal.<moduleId>.*` 在 2026-12-06 23:0x 之后按模块闭集认领（见下一条用例），
+    // 所以这里只留「认不出」的键。
+    for (const key of ['manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open', 'signal.unknown-module.x']) {
       expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()
     }
     expect(dshAnalysisRoleForTrigger(undefined)).toBeUndefined()
+  })
+})
+
+/**
+ * 各档切到自己的 agent（用户 2026-12-06 23:0x）：`signal.<moduleId>.*` 的第二段是闭集里的模块 id，
+ * 按同一张角色表查生肖；认不出就是 undefined，不许拿默认 bot 顶上。
+ */
+describe('模块信号归各自的生肖 bot', () => {
+  it('routes the four modules the user named to their own agents', () => {
+    expect(dshAnalysisRoleForTrigger('signal.market-state.sharp-move')?.agentId).toBe('zodiac-rat')
+    expect(dshAnalysisRoleForTrigger('signal.fear-greed.extreme')?.agentId).toBe('zodiac-tiger')
+    expect(dshAnalysisRoleForTrigger('signal.capital.stablecoin-outflow')?.agentId).toBe('zodiac-goat')
+    expect(dshAnalysisRoleForTrigger('signal.etf-flows.three-day-outflow')?.agentId).toBe('zodiac-goat')
+    expect(dshAnalysisRoleForTrigger('signal.open-interest.oi-liquidation-proxy')?.agentId).toBe('zodiac-dog')
+    expect(dshAnalysisRoleForTrigger('signal.funding-rate.funding-sign-flip')?.agentId).toBe('zodiac-dog')
+  })
+
+  it('keeps the reader re-run on the module it re-ran, and never borrows another module', () => {
+    // 带 moduleId 的重跑跟随被重跑那条。
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'fear-greed')?.agentId).toBe('zodiac-tiger')
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'capital')?.agentId).toBe('zodiac-goat')
+    expect(dshAnalysisRoleForTrigger('manual.refresh', 'open-interest')?.agentId).toBe('zodiac-dog')
+    // 闭集外的第二段不认。
+    expect(dshAnalysisRoleForTrigger('signal.option-expiry.x')).toBeUndefined()
   })
 })

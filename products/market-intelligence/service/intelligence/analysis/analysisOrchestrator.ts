@@ -37,6 +37,7 @@ import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 import { parseSignalEvidence, type SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 
@@ -216,6 +217,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     const isSessionOpenRun = dshRole?.zodiacKey === 'scheduledOpen'
     /** 辰龙档（日历发布解读，含美债利率）：同一套多轮问答，问题与四段标题是发布解读那套。 */
     const isCalendarEventRun = dshRole?.zodiacKey === 'macro-calendar'
+    const sessionProfileId = sessionProfileIdOf(dshRole?.zodiacKey)
+    const isDialogueRun = sessionProfileId !== undefined
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -273,8 +276,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     let validated: AnalysisLineValidationResult | undefined
     /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
     let dialogueUsed = false
-    if (deps.sessionDialogue === true && (isSessionOpenRun || isCalendarEventRun)) {
-      const dialogueKind = isCalendarEventRun ? 'calendar-event' as const : 'session-open' as const
+    if (deps.sessionDialogue === true && isDialogueRun) {
+      const profile = sessionProfileOf(sessionProfileId)
       const invoking = authorInvocation ?? deps.structuredModelInvocation
       // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
       const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
@@ -290,7 +293,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         facts: (withChange.facts ?? []) as never,
         evidenceRefs: withChange.evidenceRefs ?? [],
         language: proseLanguage ?? 'zh-CN',
-        kind: dialogueKind,
+        profile,
         ...(triggerEvidence === null ? {} : { triggerEvidence }),
         ...(triggerRequired && triggerEvidence === null ? { triggerBriefRequired: true } : {}),
         ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
@@ -305,7 +308,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       }
       // 映射成记录（结论三段 + 四段人话）在 `analysisSessionDialogueRecord`：两档形状不同，
       // 编排器只取结果，不在这里判断「哪一段该并进哪一段」。
-      const { value } = dialogueRecordOf({ dialogue, kind: dialogueKind })
+      const { value } = dialogueRecordOf({ dialogue, profile })
       validated = { ok: true, value, redactions: [], notApplicable: [] }
       invocation = { ok: true, output: value, providerId: 'dsh', modelId: 'dialogue', trace: { taskId: runRecord.id, durationMs: 0 } }
       dialogueUsed = true

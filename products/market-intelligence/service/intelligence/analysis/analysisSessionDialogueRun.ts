@@ -36,6 +36,8 @@ export type SessionDialogueDeps = Readonly<{
   invoke: (input: Readonly<{ callIndex: number; questionId: SessionOpenQuestionId; messages: ReturnType<typeof buildSessionOpenQuestionMessage> }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   /** 用哪一套问题：盘口五问（默认）或辰龙的发布解读七问。 */
   questions?: SessionOpenQuestionSet
+  /** 哪几问是骨架（失败＝整条失败）；不给就用两套问题共用的默认判据。 */
+  fatalIds?: readonly SessionOpenQuestionId[]
   slices: readonly SessionDialogueSlice[]
   language: 'zh-CN' | 'en-US'
   /** 本次快照里所有数值：数字核出处用。 */
@@ -139,7 +141,9 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
     const ms = deps.now() - startedAt
     const failed = result?.ok !== true || text === ''
     // 骨架两问（过去 8 小时、原因）拿不到就整条失败；其余三问只缺自己那一段。
-    const fatal = failurePolicyOf(question.id) === 'fail-run'
+    const fatal = deps.fatalIds === undefined
+      ? failurePolicyOf(question.id) === 'fail-run'
+      : deps.fatalIds.includes(question.id)
     const gapOf = (reason: string, details?: string): void => {
       gaps.set(question.id, reason)
       answers.push({ id: question.id, text: gapText })
