@@ -57,10 +57,15 @@ describe('时间轴徽记：有头像的画图，没头像的仍画 emoji', () =
     expect(host.querySelector('.mi-analysis-timeline__badge-glyph')).toBeNull()
   })
 
-  it('keeps the emoji for every zodiac the user did not name', () => {
-    const host = render(badgeOf({ moduleId: 'market-state' }))
-    expect(host.querySelector('.mi-analysis-timeline__badge > img')).toBeNull()
-    expect(host.querySelector('.mi-analysis-timeline__badge-glyph')!.textContent).toBe('🐭')
+  it('draws the photo for every zodiac, not just the two the user named first', () => {
+    // 2026-12-06 20:3x：「帮我把 12 生肖殿的头像都换了」——十二枚都必须是图。
+    for (const moduleId of ['market-state', 'news-sentiment', 'macro-calendar', 'etf-flows', 'open-interest', 'capital', 'funding-rate', 'fear-greed', 'ust-rates']) {
+      const host = render(badgeOf({ moduleId }))
+      const img = host.querySelector('.mi-analysis-timeline__badge > img')
+      expect(img, moduleId).not.toBeNull()
+      expect(img!.getAttribute('src'), moduleId).toBe(analysisZodiacBadgeImageOf(moduleId as never))
+      expect(host.querySelector('.mi-analysis-timeline__badge-glyph'), moduleId).toBeNull()
+    }
   })
 
   it('never puts a photo on a row whose zodiac could not be resolved', () => {

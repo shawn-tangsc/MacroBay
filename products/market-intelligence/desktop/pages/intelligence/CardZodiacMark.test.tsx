@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ShellLanguageProvider } from '@platform/ui/shell/ShellLanguageContext'
 
 import { CardZodiacMark } from './CardZodiacMark'
+import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 import { productText } from '../../shared/i18n/productText'
 
 /**
@@ -35,26 +36,30 @@ describe('CardZodiacMark', () => {
   it('takes emoji and stem name from the one table, never a literal of its own', () => {
     const container = render(<CardZodiacMark moduleId="market-state" />)
     const mark = container.querySelector('.mi-card-zodiac')!
-    // 与唯一表逐字相同：emoji 来自徽记表，干支名来自文案表。
-    expect(mark.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐭')
+    // 与唯一表逐字相同：图来自徽记图源表（2026-12-06 起十二枚都换真头像），干支名来自文案表。
+    expect(mark.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src')).toBe(analysisZodiacBadgeImageOf('market-state'))
+    // 换图之后框里不再有 emoji 字形（图与字叠着会挤）。
+    expect(mark.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('')
     expect(mark.querySelector('.mi-card-zodiac__name')!.textContent).toBe(zodiacTable['market-state'])
     expect(zodiacTable['market-state']).toBe('子鼠')
   })
 
   it('maps the seven board cards as the contract says', () => {
     const expected = [
-      ['market-state', '🐭', '子鼠'],
-      ['fear-greed', '🐯', '寅虎'],
-      ['capital', '🐐', '未羊'],
-      ['open-interest', '🐶', '戌狗'],
-      ['macro-calendar', '🐉', '辰龙'],
-      ['news-sentiment', '🐵', '申猴']
+      ['market-state', '子鼠'],
+      ['fear-greed', '寅虎'],
+      ['capital', '未羊'],
+      ['open-interest', '戌狗'],
+      ['macro-calendar', '辰龙'],
+      ['news-sentiment', '申猴']
     ] as const
-    for (const [moduleId, emoji, name] of expected) {
+    for (const [moduleId, name] of expected) {
       const container = render(<CardZodiacMark moduleId={moduleId} />)
       const mark = container.querySelector('.mi-card-zodiac')!
       expect(mark.getAttribute('data-zodiac')).toBe(moduleId)
-      expect(mark.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe(emoji)
+      // 十二枚都换真头像：每一枚都必须有图，且图来源是同一张表。
+      expect(mark.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+        .toBe(analysisZodiacBadgeImageOf(moduleId as never))
       expect(mark.querySelector('.mi-card-zodiac__name')!.textContent).toBe(name)
       act(() => root!.unmount())
       root = null
@@ -64,7 +69,8 @@ describe('CardZodiacMark', () => {
 
   it('puts the daily briefing badge on the same table', () => {
     const container = render(<CardZodiacMark category="dailyBriefing" />)
-    expect(container.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐰')
+    expect(container.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+      .toBe(analysisZodiacBadgeImageOf('dailyBriefing'))
     expect(container.querySelector('.mi-card-zodiac__name')!.textContent).toBe('卯兔')
   })
 
@@ -112,12 +118,18 @@ describe('the four board cards mount the same mark', () => {
   it('gives the fund card the goat and the positioning card the dog, never the rabbit or the snake', () => {
     // 这两行是最容易写错的地方：卡片是「档」，模块是「源」；按卡取主档，不按数据里碰到的模块。
     const capital = render(<CardZodiacMark moduleId="capital" />)
-    expect(capital.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐐')
-    expect(capital.querySelector('.mi-card-zodiac__glyph')!.textContent).not.toBe('🐰')
+    // 未羊：图是同一张羊（与 etf-flows 共用图、各留自己的色），不是兔子也不是蛇。
+    expect(capital.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+      .toBe(analysisZodiacBadgeImageOf('capital'))
+    expect(capital.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+      .toBe(analysisZodiacBadgeImageOf('etf-flows'))
+    expect(capital.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+      .not.toBe(analysisZodiacBadgeImageOf('dailyBriefing'))
     act(() => root!.unmount()); root = null; document.body.replaceChildren()
 
     const positioning = render(<CardZodiacMark moduleId="open-interest" />)
-    expect(positioning.querySelector('.mi-card-zodiac__glyph')!.textContent).toBe('🐶')
+    expect(positioning.querySelector('.mi-card-zodiac__glyph img')!.getAttribute('src'))
+      .toBe(analysisZodiacBadgeImageOf('open-interest'))
     expect(positioning.querySelector('.mi-card-zodiac__glyph')!.textContent).not.toBe('🐍')
   })
 
@@ -175,7 +187,8 @@ describe('the mark keeps the title row and the left edge', () => {
     const container = render(<CardZodiacMark moduleId="market-state" />)
     const mark = container.querySelector('.mi-card-zodiac') as HTMLElement
     // 真机曾渲染成「子鼠·市场状态」：flex item 会裁掉首尾空白，这里断的是渲染串本身。
-    expect(mark.textContent).toBe(`🐭子鼠 · `)
+    // 2026-12-06 起框里是照片，串里不再有 emoji。
+    expect(mark.textContent).toBe(`子鼠 · `)
     expect(mark.textContent).not.toContain('子鼠·')
   })
 
@@ -239,5 +252,38 @@ describe('at the narrowest card width nothing disappears from the DOM', () => {
     expect(container.querySelector('.mi-card-zodiac')).not.toBeNull()
     expect(container.querySelector('.mi-card-zodiac__card-name')!.textContent).toBe('永续持仓与资金费率')
     expect(container.querySelector('button[aria-label="说明"]')).not.toBeNull()
+  })
+})
+
+/**
+ * 2026-12-06 20:3x：「帮我把 12 生肖殿的头像都换了」。判据三条：
+ * 十二枚徽记都有图、图来自同一张表、判不出来的两档没有图。
+ */
+describe('十二枚徽记的图源', () => {
+  it('covers exactly the twelve badges that carry an animal, and leaves the two unknown tiers out', async () => {
+    const { analysisPosterModuleBadges, analysisPosterNonModuleBadges } = await import('./analysisPosterBadges')
+    const withAnimal = [
+      ...Object.keys(analysisPosterModuleBadges),
+      ...Object.entries(analysisPosterNonModuleBadges).filter(([, badge]) => badge.emoji !== '').map(([key]) => key)
+    ]
+    expect(withAnimal).toHaveLength(12)
+    for (const key of withAnimal) {
+      expect(analysisZodiacBadgeImageOf(key as never), key).toBeDefined()
+    }
+    // 判不出来的两档：没有生肖，也不许贴脸。
+    expect(analysisZodiacBadgeImageOf('unknown')).toBeUndefined()
+    expect(analysisZodiacBadgeImageOf('readerRerun')).toBeUndefined()
+  })
+
+  it('renders an image on every card title that has an animal, never the emoji', () => {
+    for (const moduleId of ['market-state', 'news-sentiment', 'macro-calendar', 'etf-flows', 'open-interest', 'capital', 'funding-rate', 'fear-greed', 'ust-rates']) {
+      const container = render(<CardZodiacMark moduleId={moduleId} />)
+      const glyph = container.querySelector('.mi-card-zodiac__glyph')!
+      expect(glyph.querySelector('img'), moduleId).not.toBeNull()
+      expect(glyph.textContent, moduleId).toBe('')
+      act(() => root!.unmount())
+      root = null
+      document.body.replaceChildren()
+    }
   })
 })

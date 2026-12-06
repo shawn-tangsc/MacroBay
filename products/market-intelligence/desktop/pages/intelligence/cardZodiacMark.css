@@ -35,7 +35,11 @@
   border: 0.1em solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
   border-radius: 50%;
   line-height: 1;
+  /* 照片由框裁进圆里（与时间轴同一条规矩）：图自己不切角、不缩；框尺寸仍按 1.6em，不动。 */
+  overflow: hidden;
 }
+
+.mi-card-zodiac__glyph > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /*
  * 干支名**与卡名同一字体样式**（用户 2026-12-04 真机反馈：「怎么生肖名字的字体样式还和标题不一样？」）。

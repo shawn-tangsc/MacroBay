@@ -2,6 +2,7 @@ import './cardZodiacMark.css'
 
 import { useProductTextKey } from '../../shared/i18n/productTextKey'
 import { analysisPosterBadgeFor, analysisPosterBadgeKeyFor } from './analysisPosterBadges'
+import { analysisZodiacBadgeImageOf } from './zodiacBadgeImages'
 
 /**
  * 看板卡标题前的生肖徽记：**22px 圆框 + emoji + 干支名**（用户 2026-12-04「这里几个标题前，
@@ -37,6 +38,11 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
   const zodiac = resolve(`pages.intelligence.portal.analysisWorkspace.triggerOrigin.zodiac.${key}`)
   // 来源未知不配生肖（用户 2026-12-03）：没有 emoji 也没有干支名时整枚不出现，不留空框占位。
   if (badge.emoji === '' || zodiac === '') return null
+  /**
+   * 有真头像的生肖画图（用户 2026-12-06：鸡、兔换 agent 头像，三处同一张图）。
+   * 这里**只换图源，不动尺寸**——卡标题位是 1.6em 等比，与时间轴那 26px 不是一个档，也不该并成一档。
+   */
+  const image = analysisZodiacBadgeImageOf(key)
   return <span
     className="mi-card-zodiac"
     data-zodiac={key}
@@ -44,7 +50,7 @@ export function CardZodiacMark({ moduleId, category }: Readonly<{
     // 与 `AnalysisEntryBadge` 同一写法：色值不在组件里，只注入 token 名。
     style={{ '--mi-badge-color': `var(${badge.colorToken})` } as React.CSSProperties}
   >
-    <span className="mi-card-zodiac__glyph">{badge.emoji}</span>
+    <span className="mi-card-zodiac__glyph">{image === undefined ? badge.emoji : <img src={image} alt="" />}</span>
     <span className="mi-card-zodiac__name">{zodiac}</span>
     <span className="mi-card-zodiac__separator">{resolve('pages.intelligence.portal.analysisWorkspace.triggerOrigin.separator')}</span>
   </span>
