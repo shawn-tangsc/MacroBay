@@ -116,6 +116,18 @@ export class ChannelInboundExecutionCoordinator {
     runtime: { sendMessage: (request: { agentId: string; sessionId: string; text: string; displayText?: string; runId: string }) => Promise<AgentChatRuntimeResult> }
     /** 外接应答源（旁路 DSH）：命中时这一轮不问本地 agent。缺省＝行为与今天完全一样。 */
     answerSource?: ChannelAnswerSource
+    /**
+     * 手机「回复某条推送」：把「他在回哪一条、原文是什么」作为事实加进这一轮模型输入。
+     * **不换路由**——怎么处理由默认角色判断（用户 2026-12-06）。返回 null = 没有可加的上下文。
+     */
+    replyContext?: (input: {
+      channelId: string
+      replyToProviderMessageId: string
+    }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }> | { kind: 'resolved' | 'unresolved'; text: string }
+    /** 回复关联的审计：解析到 / 解析不到各一条，不许静默。 */
+    onReplyTarget?: (event:
+      | { kind: 'resolved'; replyToProviderMessageId: string }
+      | { kind: 'unresolved'; replyToProviderMessageId: string }) => void
     runs?: ChannelDispatchRunRepository
     /** 失败原因码闭集之一；界面据此说人话。`dispatch-failed-unknown` 是**兜底**，不是解释。 */
     failureText?: (kind: 'run-failed' | 'run-interrupted', reason?: DispatchFailureReason) => string | Promise<string>
@@ -206,6 +218,15 @@ export class ChannelInboundExecutionCoordinator {
       // 手机通道没有确认卡：分发前标记这个会话，工具审批直接收口，不排队等界面。
       markChannelSession(binding.sessionId)
       const turn = await this.turnInput(payload)
+      // 「他在回哪条推送」只作为事实进模型输入，不决定谁答、也不决定答不答。
+      const replyTo = payload.replyToProviderMessageId
+      let replyBlock: string | undefined
+      if (replyTo !== undefined && this.deps.replyContext !== undefined) {
+        const context = await this.deps.replyContext({ channelId: owner.channelId, replyToProviderMessageId: replyTo })
+        replyBlock = context.text
+        this.deps.onReplyTarget?.({ kind: context.kind, replyToProviderMessageId: replyTo })
+      }
+      const modelText = replyBlock === undefined ? turn.text : `${turn.text}\n\n${replyBlock}`
 
       // 外接应答源优先：命中时这一轮不问本地 agent，答案由旁路的 bot 给。
       // **其余语义不动**：仍然落同一条 run、走同一条 `inbound-reply` 投递、共用重试与去重。
@@ -221,7 +242,7 @@ export class ChannelInboundExecutionCoordinator {
           conversationKey: plan.conversationKey,
           ...(plan.botName === undefined ? {} : { botName: plan.botName }),
           execAllowed: plan.execAllowed,
-          text: turn.text,
+          text: modelText,
           requestId: owner.dispatchId
         })
       if (external !== undefined && !external.ok) {
@@ -239,7 +260,7 @@ export class ChannelInboundExecutionCoordinator {
         : getAgentTextParts((await this.deps.runtime.sendMessage({
           agentId: binding.agentId,
           sessionId: binding.sessionId,
-          text: turn.text,
+          text: modelText,
           ...(turn.displayText === undefined ? {} : { displayText: turn.displayText }),
           runId: owner.dispatchId
         })).assistantMessage.data).join('\n')

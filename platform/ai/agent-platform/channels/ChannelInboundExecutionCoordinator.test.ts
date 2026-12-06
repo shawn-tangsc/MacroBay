@@ -374,6 +374,62 @@ describe('ChannelInboundExecutionCoordinator', () => {
   })
 })
 
+describe('ChannelInboundExecutionCoordinator · 回复某条推送', () => {
+  const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
+
+  function setup(payloadText: string, replyContext?: (input: { channelId: string; replyToProviderMessageId: string }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>) {
+    const runtime = { sendMessage: vi.fn(async (_request: { text: string }) => ({ assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } } })) }
+    const delivery = { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) }
+    const onReplyTarget = vi.fn()
+    const inbound = {
+      admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(payloadText), keyRef: 'ref', keyRevision: 1 })),
+      getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+      finalizeDispatch: vi.fn(() => true),
+      renewDispatchLease: vi.fn((value) => value),
+      dispatchConversationId: vi.fn(() => 'conversation-a')
+    }
+    const coordinator = new ChannelInboundExecutionCoordinator({
+      inbound: inbound as never, delivery: delivery as never,
+      cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext } as never,
+      runtime: runtime as never,
+      ...(replyContext === undefined ? {} : { replyContext }),
+      onReplyTarget
+    })
+    return { coordinator, runtime, onReplyTarget }
+  }
+
+  it('puts the resolved source and its quoted text into the model input, and does not change the route', async () => {
+    const { coordinator, runtime, onReplyTarget } = setup(
+      '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450"}',
+      async () => ({ kind: 'resolved', text: '[回复上下文] 申猴 · 重点舆情 …' })
+    )
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    const sent = (runtime.sendMessage.mock.calls[0]?.[0] as { text: string; agentId: string } | undefined)
+    expect(sent?.text).toContain('这条怎么看？')
+    expect(sent?.text).toContain('申猴 · 重点舆情')
+    // 路由不变：仍交给通道绑定的 agent（怎么处理由它判断）。
+    expect(sent?.agentId).toBe('agent-a')
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450' })
+  })
+
+  it('still answers when the source cannot be found, with an “unresolved” note in the input', async () => {
+    const { coordinator, runtime, onReplyTarget } = setup(
+      '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"999"}',
+      async () => ({ kind: 'unresolved', text: '[回复上下文] 查不到来源…' })
+    )
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toContain('查不到来源')
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '999' })
+  })
+
+  it('adds nothing for a plain message that replies to nothing', async () => {
+    const { coordinator, runtime, onReplyTarget } = setup('{"text":"普通一句","providerUserKey":"u","providerMessageKey":null,"attachments":[]}')
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toBe('普通一句')
+    expect(onReplyTarget).not.toHaveBeenCalled()
+  })
+})
+
 describe('ChannelInboundExecutionCoordinator · 外接应答源（旁路 DSH）', () => {
   const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
 
