@@ -62,14 +62,33 @@ const repairInstructions: Readonly<Record<string, string>> = Object.freeze({
   // The answer must return to the change that triggered the run, not to a better-writable topic.
   'divergence-contradiction': '上一次 `divergences` 里的立场与输入事实相反：输入里 `divergence-<pairId>` 事实存在，说明这一对的背离成立，`stance` 只能是 diverging；反过来，事实值是 none（查过、没背离）时不能写 diverging。与证据相反会被整份拒绝——**不写不算相反**，没意见就不要写这一项。',
   'shape:divergences': '`divergences` 是可选数组；写的话每项必须恰好包含 pairId 与 stance 两个键，pairId 取输入里 `divergence-<pairId>` 的原文，stance 只能是 diverging 或 not-diverging。',
+  // 新闻线（申猴）：13 条校验的码一条一句。这一族此前**完全没有句子**，模型拿到的是
+  // 「上一次输出未通过校验。」——既不说哪一段、也不说怎么改，修复轮等于让它猜我们的判据。
+  'news-what-missing': '第一段（这条新闻发生了什么）缺内容：`what.actor`（谁）、`what.action`（做了什么）、`what.whyRelated`（为什么与加密市场有关、偏多还是偏空）三句都要写、都要是完整句子；缺任一句整份都会被拒收。',
+  'news-stance-invalid': '`what.stance` 只能是 bullish、bearish 或 neutral 三个之一，照这三个词原样写，不要写中文、不要写「偏多」这类词。',
+  'news-citation-missing': '`what.evidenceRef` 必须逐字等于这次任务里给的**那条新闻的**证据句柄（输入里 `news.evidenceRef` 的值），它证明你读的是这条新闻而不是市场综述；不要填市场读数那条的句柄。',
+  'news-checks-too-few': '`reading.checks` 至少要两条：每条引用一条**行情读数**事实（不要引用那条新闻本身），并写出它支持还是否证这条新闻。',
+  'news-check-not-in-snapshot': '`reading.checks[].evidenceRef` 只能写本次证据里出现过的句柄原文（例如 e2、e3）；这条句柄在输入里不存在，不许自己编号。',
+  'news-check-not-market': '`reading.checks[]` 只能引用**行情读数**事实（价格、资金费率、持仓、ETF、费率这类）；引用新闻本身或日历事件都会被拒——新闻是题目，不是论据。',
+  'news-check-duplicated': '同一个句柄在 `reading.checks[]` 里只能出现一次：两条读数不能是同一件事，换一条别的事实。',
+  'news-contradiction-mismatch': '`reading.contradiction` 要按读数事实算：既有支持又有否证时写 true，只有一边时写 false；与 `checks[]` 的 effect 对不上会被拒。',
+  'news-verdict-mismatch': '`reading.verdict` 要与 checks 的净效果一致：支持占多写 supports，否证占多写 contradicts，分不出或都没有写 unrelated；只有 contradict 与 supports 同时过半时才算 unresolved。',
+  'news-watch-unresolvable': '`outlook.watchFor` 必须非空，且每一项的 `ref` 只能是本次证据里的句柄原文；指不到具体读数时，把这条判断的作废条件写进 `outlook.invalidation` 并在 `gaps` 里写明缺哪一项，不要用空数组占位。',
+  'news-invalidation-unresolvable': '`outlook.invalidation` 必须指得到本次证据：`refKind: "fact"` 时 `factId` 写事实句柄原文，`refKind: "instant"` 时 `at` 写一个明确时刻；两者都对不上会被拒。',
+  'news-check-time-missing': '每条被引用事实的 `statement` 里必须**逐字包含**该事实的 `observedAtText` 原串（连空格和 GMT+8 这类后缀一起照抄），不许改格式、不许换成 ISO 时刻、不许自己换算时区。',
+  'news-number-not-in-snapshot': '正文里的百分数只能取自本次证据里的读数：每个数字都要在输入里找得到出处，不许自己算、不许把两个数相减得出一个新数；算不出来就写缺口。',
   'missing-trigger-focus': '上一次结论没有回答触发它的那条变化：请在 supportingEvidence / marketReaction / directions 里引用那条变化的证据，并在 conclusion.change 或 conclusion.causalChain 里写出该事实的名字（照输入里的写法，不要改写）。不要换一个更好写的话题。'
 })
 
-function repairInstruction(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string }>): string {
+function repairInstruction(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string; detail?: string }>): string {
   const rule = defect.rule ?? ''
   // **点名到具体那一条**：没有这一句，模型三轮回合都只看到同一句通用提示，没有可改的信息
   // （用户 2026-12-06：明明能多轮交互，却救不回来）。
-  const specific = defect.repairHint === undefined ? '' : `具体是这一处：${defect.repairHint}。`
+  // `detail` 与 `repairHint` 都是「哪一处」：市场线给 repairHint，新闻线（`newsValidation` 的
+  // `failMissing(rule, detail)`）给 detail。只读一个的话，新闻线的修复轮永远说不出具体是哪条
+  // 句柄、哪个原串——那正是「有轮次、没信息」的形状。
+  const where = defect.repairHint ?? defect.detail
+  const specific = where === undefined ? '' : `具体是这一处：${where}。`
   if (rule.startsWith('shape:top-level')) return `${repairInstructions['shape:top-level']!}${specific}`
   if (defect.errorCode === MARKET_ANALYSIS_ERROR_CODES.invalidJson) return `${repairInstructions['invalid-json']!}${specific}`
   return `${repairInstructions[rule] ?? '上一次输出未通过校验。'}${specific}`
@@ -103,7 +122,7 @@ function rejectedAnswer(output: unknown): StructuredModelMessage | undefined {
  */
 export const TOP_LEVEL_SIBLING_RULE = '顶层分区 knownFacts、transmissionHypotheses、marketReaction、supportingEvidence、counterEvidence、scenarios、directions、nextCatalysts、dataCaveats、evidenceRefs（以及可选的 divergences）与 conclusion **平级**：一个都不许放进 conclusion 对象内部，conclusion 只能有它自己那 8 个键。'
 
-export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string }>, previous?: unknown): StructuredModelMessage[] {
+export function repairMessage(defect: Readonly<{ errorCode: string; rule?: string; repairHint?: string; detail?: string }>, previous?: unknown): StructuredModelMessage[] {
   const answer = previous === undefined ? undefined : rejectedAnswer(previous)
   return [
     ...(answer ? [answer] : []),
