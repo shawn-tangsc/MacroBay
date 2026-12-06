@@ -32,7 +32,10 @@ export class TelegramDeliveryTransport implements ChannelDeliveryTransport, Chan
     for (const segment of splitTelegramText(input.text)) {
       // A fence between delivery admission and a later segment must not leak a stale send.
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
-      let response = await client.sendMessage(chatId, segment, false, lifetime.signal)
+      // 正文在投递口已经转成纯文本（`toChannelPlainText`），这里必须按 `plain` 发：
+      // 再按 MarkdownV2 发就是自相矛盾——纯文本里的 `(` `.` `!` 会被上游拒一次再 plain 重发，每条发两次。
+      // 下面「parse entities → 整条 plain 重发」的兜底保留：别的平台/边界仍可能走到它。
+      let response = await client.sendMessage(chatId, segment, true, lifetime.signal)
       if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
       if (!response.ok && response.parseRejected) {
         if (lifetime.signal.aborted || !lifetime.isCurrent()) return { kind: 'failed', code: 'delivery-host-unavailable' }
