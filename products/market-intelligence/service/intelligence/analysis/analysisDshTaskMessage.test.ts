@@ -70,3 +70,41 @@ describe('DSH 任务消息', () => {
     expect(message!.content).not.toContain('你是数字货币市场分析器')
   })
 })
+
+/**
+ * 申猴（重点舆情）走的是**单发线的新闻契约**，不是市场那份大 JSON（用户 2026-12-07）。
+ *
+ * 这条分支必须存在的原因：直接给申猴市场契约，它会按 conclusion/knownFacts 写，而新闻线
+ * 的 13 条校验按 what/reading/outlook/gaps 判——整片拒收，比切之前更糟。
+ */
+describe('DSH 任务消息：舆情档用新闻契约', () => {
+  const news = () => buildDshAnalysisTaskMessages({
+    task: { role: 'news-sentiment', asOf: '2026-12-07T01:00:00.000Z', language: 'zh-CN', trigger: 'signal.news-sentiment.strong-story' },
+    facts: [{ factRef: 'f1', metric: 'news-sentiment', value: 4 }],
+    evidenceRefs: [{ evidenceRefId: 'e1' }],
+    taskRules: ['第一段必须以身份行原样开头：2026-12-07 09:00 GMT+8 收到 CoinDesk 的《某标题》。']
+  })
+
+  it('names the five parts and the news contract fields', () => {
+    const text = news()[0]!.content
+    expect(text).toContain('news-sentiment')
+    // 新闻契约的四块：what / reading / outlook / gaps。
+    expect(text).toContain('"what"')
+    expect(text).toContain('"reading"')
+    expect(text).toContain('"outlook"')
+    expect(text).toContain('"gaps"')
+    // 身份行由代码拼：任务规则原样带上，模型只负责照抄开头。
+    expect(text).toContain('第一段必须以身份行原样开头')
+  })
+
+  it('never puts the market contract in front of the news author', () => {
+    const text = news()[0]!.content
+    // 市场契约的字段一个都不许出现，否则模型会照它写、被新闻 13 条整片拒收。
+    expect(text).not.toContain('knownFacts')
+    expect(text).not.toContain('transmissionHypotheses')
+    expect(text).not.toContain('nextCatalysts')
+    // 盘口那两段 sessionPlan 规则也不属于新闻档。
+    expect(text).not.toContain('sessionPlan')
+    expect(text).not.toContain('定时盘口这一档')
+  })
+})

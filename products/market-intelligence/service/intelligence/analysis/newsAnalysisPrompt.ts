@@ -100,7 +100,13 @@ function isCalendarFact(fact: Pick<AgentFact, 'metric'>): boolean {
   return Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS).includes(fact.metric as never)
 }
 
-function newsPromptSchemaExample(): Record<string, unknown> {
+/**
+ * 新闻线的输出契约示例：**唯一一份**。
+ *
+ * 产品侧提示词与生肖 bot（申猴）的任务消息都读它——两处各写一份，形状一漂就是「一边能过校验、
+ * 一边整片被拒」，而且不会报错，只会表现为「这个 bot 写的全废」。
+ */
+export function newsPromptSchemaExample(): Record<string, unknown> {
   return {
     what: {
       evidenceRef: '<news.evidenceRef 原文>',

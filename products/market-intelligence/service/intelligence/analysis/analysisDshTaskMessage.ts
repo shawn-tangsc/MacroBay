@@ -2,6 +2,7 @@ import type { StructuredModelMessage } from '@platform/ai/invocation/structuredM
 
 import { analysisPromptSchemaExample } from './analysisOutputLanguage'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
 /**
  * 发给**生肖 bot**的任务消息（用户 2026-12-06：「酉鸡应该有自己的人设，而且它只做自己人设内的任务」）。
@@ -38,6 +39,10 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
   previousSession?: Readonly<{ triggerKey: string; asOf: string; readings: readonly Readonly<{ metric: string; value: string | number | null; unit: string | null; observedAt: string | null }>[] }>
 }>): readonly StructuredModelMessage[] {
   const { task } = input
+  // 舆情档（申猴）走新闻线单发契约：**不许**把市场那份大 JSON 递过去。
+  // 用户 2026-12-07：新闻线按 what / reading / outlook / gaps 四块校验 13 条，
+  // 递市场契约（conclusion / knownFacts / …）等于让它写一份必然被整片拒收的答案。
+  if (task.role === 'news-sentiment') return newsTaskMessages(input)
   const lines = [
     `## 这次的任务`,
     `- 角色：${task.role}${task.slot === undefined ? '' : `（${task.slot} 开盘）`}`,
@@ -76,5 +81,53 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     JSON.stringify({ asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }, null, 0)
   ]
   // **没有系统消息**：人设归 bot 自己。把「你是谁」写进这里，等于覆盖它的 skill。
+  return [{ role: 'user', content: lines.join('\n') }]
+}
+
+/**
+ * 舆情档（申猴）的任务消息：新闻线单发契约 + 五段顺序 + 身份行规则。
+ *
+ * 与市场档共用同一条「任务 + 冻结证据 + 输出契约」的结构，只是**契约与写法要求换成新闻那套**。
+ * 写成独立函数而不是在一串 `if` 里穿插，是为了让「两份契约不共存于一条消息」这件事一眼可见
+ * （用例按字段逐个断言：市场字段一个都不许出现）。
+ */
+function newsTaskMessages(input: Readonly<{
+  task: DshAnalysisTask
+  facts: readonly unknown[]
+  evidenceRefs: readonly unknown[]
+  taskRules?: readonly string[]
+  previousSession?: unknown
+}>): readonly StructuredModelMessage[] {
+  const { task } = input
+  const lines = [
+    '## 这次的任务',
+    `- 角色：${task.role}`,
+    `- 触发：${task.trigger}`,
+    `- 数据截止（asOf）：${task.asOf}${task.dataCutoff === undefined ? '' : '　数据窗截止：' + task.dataCutoff}`,
+    `- 正文语言：${task.language}`,
+    '',
+    '## 你要交什么',
+    '按你自己那份 skill 的写法，为**一条新闻**写解读，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',
+    '字段结构如下（字符串说明是类型说明，不能原样复制）：',
+    JSON.stringify(newsPromptSchemaExample()),
+    // 顶层规则按新闻契约写：市场那条（`TOP_LEVEL_SIBLING_RULE`）列的是 conclusion / knownFacts …，
+    // 放在这里等于又递了一份市场契约。
+    '**顶层恰好是这四项**：`what`、`reading`、`outlook`、`gaps`。除此以外不增不减——多一个键、少一个键都会被整份拒收。',
+    '',
+    '五段顺序固定，由字段承载，模型没有调换段落的自由：',
+    '1. **什么时间收到哪条新闻**：身份行（时间 + 来源 + 标题）由代码拼好、原样放在输出第一段开头，模型一个字都不改，也不重复来源。',
+    '2. **大概发生了什么**：`what.actor` 写谁、`what.action` 写做了什么、`what.whyRelated` 写为什么与加密市场有关并说出偏向（偏多 / 偏空 / 中性）。',
+    '3. **分析下来是什么**：`reading.checks` 是支撑或否证这条新闻的读数，每条 `statement` 必须逐字包含该事实的 `observedAtText` 原串；`verdict` 与 `contradiction` 按读数事实给。',
+    '4. **会有什么影响**：`outlook.direction` + `outlook.mechanism` 写方向、传到哪个变量、多快。',
+    '5. **什么情况下作废**：`outlook.invalidation` 与 `outlook.watchFor` 必须指得到本次证据里的事实；指不到就写进 `gaps`，不许编。',
+    '',
+    '**引用方式**：`what.evidenceRef` 填任务规则里给的新闻证据句柄（它证明你读的是这条新闻）；`checks[].evidenceRef` 与 `outlook.watchFor[].ref` 只填本次证据里的句柄原文（例如 e1、f1），不写长 id、不编编号。',
+    '**不许写的东西**：不写「没有读数」「信息增量来自…」这类过程话；不写时段名（亚洲盘 / 欧洲盘）；数字只能引用证据里已有的，不许自己算。',
+    ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
+    '',
+    '## 本次运行的冻结证据',
+    JSON.stringify({ asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }, null, 0)
+  ]
+  // 没有系统消息：人设归 bot 自己的 SKILL.md。
   return [{ role: 'user', content: lines.join('\n') }]
 }
