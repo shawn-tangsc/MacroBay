@@ -260,58 +260,6 @@
 .mi-agent-drawer__grip:focus-visible i { background: var(--accent); }
 .mi-agent-drawer__grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/*
- * 窄档的会话：底部上滑聊天框（同一份原型）。
- *
- * 高度 **40dvh 起、70dvh 封顶，中间随内容长**：输入框贴视口底，所以长高不会让它上下跳；
- * 用 `dvh` 而不是 `vh`——软键盘弹起时框跟着缩，输入框不会被键盘吃掉（pad 上必须）。
- *
- * 层次：聊天框是窗口级模态，永远排在两个容器内槽位之上（基座 + 4 / + 5），都低于 antd 1000；
- * 框开着时圆钮不渲染。遮罩颜色只有 `--scrim` 一个来源。
- */
-.mi-agent-sheet__scrim { position: fixed; inset: 0; z-index: calc(var(--mi-layer-base, 994) + 4); background: var(--scrim); }
-.mi-agent-sheet { position: fixed; left: 0; right: 0; bottom: 0; height: auto; min-height: 40dvh; max-height: 70dvh; display: flex; flex-direction: column; z-index: calc(var(--mi-layer-base, 994) + 5); border-top: 1px solid var(--border); border-radius: 12px 12px 0 0; background: var(--surface); box-shadow: 0 -12px 32px rgb(0 0 0 / 35%); }
-.mi-agent-sheet[data-open="false"] { display: none; }
-.mi-agent-sheet__handle { display: grid; place-items: center; height: 20px; flex: none; }
-.mi-agent-sheet__handle i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
-.mi-agent-sheet__head { display: flex; align-items: center; gap: 8px; padding: 0 12px 8px; flex: none; }
-.mi-agent-sheet__head h2 { margin: 0; color: var(--text); font-size: var(--font-body); font-weight: 600; }
-.mi-agent-sheet__head > :last-child { margin-left: auto; }
-.mi-agent-sheet__body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-/* 舆情块按自身容器收放（它自带 container）；抽屋里给它一条下边框，和对话分开。 */
-.mi-agent-sheet__body > .mi-news-sentiment { padding: 0 12px 8px; border-bottom: 1px solid var(--border); }
-.mi-agent-sheet__body > .mi-analysis-chat { flex: 1; min-height: 0; }
-/*
- * 窄档底部胶囊（用户 2026-11-24 定）：24 的 `IconButton` 外套 8px 内距 → 外径约 40，
- * 距底 12、水平居中、带阴影贴着内容浮。z 990：与两个面一样**压在 antd 1000 之下**，
- * 否则从图标栏打开设置抽屉会被它盖住。宽档那颗可拖圆钮与浮窗面板一行不改。
- */
-.mi-agent-capsule { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; padding: 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 6px 18px rgb(0 0 0 / 32%); z-index: calc(var(--mi-layer-base, 994) - 4); }
-.mi-agent-capsule .icon-button { width: 24px; height: 24px; position: relative; }
-/*
- * 命中区 = 40×40，**整块都能点**：24 的钮外面用 `::after` 撑到 40（与起拖条排除的矩形同一个数）。
- * 只有 24 可点的话，按在边缘既不开聊天也不起拖——pad 上按的正是边缘（界面设计 2026-11-24）。
- */
-.mi-agent-capsule .icon-button::after { content: ''; position: absolute; inset: -8px; border-radius: 999px; }
-/*
- * 窄档看板的底部留白（= 胶囊 40 + 距底 12 + 4 余量 56），保证滚到底时最后一张卡完整可见、
- * 不被胶囊压住。
- *
- * **用滚动内容末尾的透明占位，不用容器 padding。** 容器是 `overflow: auto` 的滚动区，
- * padding 会跟着它自己那层背景一起画，和卡片画布色不同时就是一条 56px 的横贯色带
- * （用户 2026-11-24 的截图）。占位是内容里的一个空块、无背景：它跟卡片之间的缝一个颜色，
- * 视觉上只剩那颗胶囊。
- *
- * **它必须挂在真正的滚动区里**（用户 2026-11-25 的截图）：挂在布局层 `__dashboard` 上，那层本不
- * 该滚，占位加的高度正好把它顶出溢出——于是多出第二条滚动条，而且滚到底时留白不在内容里、
- * 最后一张卡仍被胶囊压住。挂在滚动区自己的 `::after` 上，它跟着内容一起滚。
- */
-.mi-analysis-dashboard-layout[data-compact] .mi-crypto-dashboard__scroll::after {
-  content: '';
-  display: block;
-  height: 56px;
-}
-
 /* Change rows read as a list of named metrics with both values, so a conclusion
    states what moved without showing the stored machine encoding. */
 .mi-analysis-change__list { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }

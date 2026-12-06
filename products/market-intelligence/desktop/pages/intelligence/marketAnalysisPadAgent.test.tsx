@@ -172,18 +172,6 @@ describe('pad 竖屏的会话入口', () => {
     const narrow = css.slice(css.indexOf('@container mi-analysis-dashboard (max-width: 1303px)'))
     expect(narrow).toContain('.mi-analysis-agent-workspace { display: none; }')
   })
-
-  it('会话圆钮挂在布局根上，不在窄档会被隐藏的 agent 栏里', async () => {
-    const container = await mount()
-    const button = container.querySelector('[data-agent-floating-button]')
-    expect(button).not.toBeNull()
-    const host = container.querySelector('[data-agent-control-host]')
-    expect(host).not.toBeNull()
-    expect(host!.contains(button!)).toBe(true)
-    // 窄档那一栏整体隐藏（只是隐藏、不卸载）；圆钮挂在里面就永远看不见。
-    expect(container.querySelector('.mi-analysis-agent-workspace')?.contains(button!)).toBe(false)
-    expect(button!.getAttribute('aria-expanded')).toBe('false')
-  })
 })
 it('量窄档用的数字，与样式表那条容器查询同值', async () => {
   // 两个来源会漂：CSS 改了数、JS 还按老数切，抽屉就出现在「两栏其实已经并排」的宽度上。
@@ -191,95 +179,6 @@ it('量窄档用的数字，与样式表那条容器查询同值', async () => {
   const cssMax = Number(/@container mi-analysis-dashboard \(max-width: (\d+)px\)/.exec(css)?.[1])
   expect(cssMax).toBeGreaterThan(0)
   expect(MARKET_ANALYSIS_COMPACT_MAX_WIDTH).toBe(cssMax)
-})
-
-/**
- * 窄档的入口是**底部居中胶囊**（用户 2026-11-24 定：圆形悬浮钮在窄档撤掉）。
- *
- * 24 的 `IconButton` 外套 8px 内距 → 外径约 40，距底 12、水平居中、带阴影。
- * 只换形态不换语意：可访问名仍是「打开分析对话」。宽档那颗可拖圆钮与浮窗面板一行不改。
- */
-it('窄档底部是一颗居中胶囊，不是右下圆形钮', async () => {
-  const container = await mountNarrow()
-  const capsule = container.querySelector<HTMLElement>('.mi-agent-capsule')!
-  expect(capsule).not.toBeNull()
-  const button = capsule.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!
-  expect(button.getAttribute('aria-label')).toBe(portal.analysisWorkspace.openChat)
-  // 小胶囊里没有圆形悬浮钮（那是宽档的形态）。
-  expect(container.querySelector('.mi-agent-floating__button[data-compact]')).toBeNull()
-  const css = readFileSync(join(process.cwd(), 'products/market-intelligence/desktop/pages/intelligence/marketAnalysisWorkspace.css'), 'utf8')
-  const rule = css.slice(css.indexOf('.mi-agent-capsule {'), css.indexOf('\n}', css.indexOf('.mi-agent-capsule {')) + 2)
-  expect(rule).toContain('bottom: 12px')
-  expect(rule).toContain('left: 50%')
-  expect(rule).toContain('padding: 8px')
-  expect(rule).toContain('border-radius: 999px')
-  // 与两个面一样压在 antd 1000 之下（由一屏的层根算出），否则设置抽屉会被它盖住。
-  expect(rule).toContain('z-index: calc(var(--mi-layer-base, 994) - 4)')
-  // 底部留白是**滚动内容末尾的透明占位**，不是容器 padding：padding 会跟着滚动容器的背景
-  // 一起画，和卡片画布色不同时就是一条横贯色带（用户 2026-11-24 的截图）。
-  // 占位挂在**看板自己的滚动区**上：挂在布局层会把那层顶出溢出，多出第二条滚动条
-  // （用户 2026-11-25 的截图），滚到底时留白也不在内容里。
-  expect(css).not.toContain('.mi-analysis-dashboard-layout__dashboard { padding-bottom: 56px; }')
-  const spacer = css.slice(
-    css.indexOf('.mi-analysis-dashboard-layout[data-compact] .mi-crypto-dashboard__scroll::after'),
-    css.indexOf('\n}', css.indexOf('.mi-analysis-dashboard-layout[data-compact] .mi-crypto-dashboard__scroll::after')) + 2
-  )
-  expect(spacer).toContain('height: 56px')
-  // 占位**没有背景**：有背景就是第二条色带。
-  expect(spacer).not.toContain('background')
-})
-
-it('首帧就落窄档：没有 ResizeObserver 也不按宽档画一帧', async () => {
-  // 只给同步量（`getBoundingClientRect`），不留 ResizeObserver：等它回调就已经按宽档画过一帧。
-  vi.stubGlobal('ResizeObserver', undefined)
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    width: 908, height: 1440, top: 0, left: 0, right: 908, bottom: 1440, x: 0, y: 0, toJSON: () => ({})
-  } as DOMRect)
-  const container = await mount()
-  expect(container.querySelector('.mi-agent-capsule')).not.toBeNull()
-})
-
-/**
- * 抽屉开着时看板那一层不可聚焦（界面设计 2026-11-24 复签第 1 条）。
- *
- * 机制是 `inert`，不是遮罩的指针遮挡：遮罩管的是指针与视觉，键盘 Tab 是另一件事。
- * 两条判据：① 开着时整层 inert（行为上：里面的元素 focus 拿不到焦点）；② 关掉后撤掉、焦点回得去。
- */
-describe('抽屉开着时看板那一层不可聚焦', () => {
-  const openSheet = async (container: HTMLElement) => {
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-  }
-
-  it('开着时看板整层 inert，焦点进不去；抽屉自己还能操作', async () => {
-    const container = await mountNarrow()
-    const panes = container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout__panes')!
-    expect(panes.hasAttribute('inert')).toBe(false)
-    await openSheet(container)
-    expect(panes.hasAttribute('inert')).toBe(true)
-    // 行为判据：这一层里的可聚焦元素拿不到焦点（`inert` 一管就够，不靠遮罩挡住指针）。
-    const probe = document.createElement('button')
-    panes.append(probe)
-    probe.focus()
-    expect(document.activeElement).not.toBe(probe)
-    // 抽屉不在这一层里：它自己仍可操作，打开时焦点落在它的关闭上。
-    const sheet = container.querySelector<HTMLElement>('[data-agent-sheet]')!
-    expect(sheet.getAttribute('data-open')).toBe('true')
-    expect(panes.contains(sheet)).toBe(false)
-    expect(document.activeElement).toBe(sheet.querySelector('.icon-button'))
-  })
-
-  it('关掉之后 inert 撤掉，焦点能回到看板', async () => {
-    const container = await mountNarrow()
-    const panes = container.querySelector<HTMLElement>('.mi-analysis-dashboard-layout__panes')!
-    const probe = document.createElement('button')
-    panes.append(probe)
-    await openSheet(container)
-    expect(panes.hasAttribute('inert')).toBe(true)
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(panes.hasAttribute('inert')).toBe(false)
-    probe.focus()
-    expect(document.activeElement).toBe(probe)
-  })
 })
 
 /**
@@ -322,28 +221,13 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(drawer(container).getAttribute('data-tier')).toBe('full')
     await act(async () => grip(container).click())
     expect(drawer(container).getAttribute('data-open')).toBe('true')
-    // 整幅档是模态：有遮罩、看板不可聚焦、圆钮撤掉（它 z 比遮罩高，压上去就是第二层入口）。
+    // 整幅档是模态：有遮罩、看板不可聚焦；旧本地会话面（含它的入口）已退休，不再需要「撤掉圆钮」这一层。
     expect(container.querySelector('[data-analysis-drawer-scrim]')).not.toBeNull()
     expect(panes(container).hasAttribute('inert')).toBe(true)
     // 整幅档盖住整幅、图标栏也 inert：这一档才报 `aria-modal`。
     expect(drawer(container).getAttribute('aria-modal')).toBe('true')
-    expect(container.querySelector('[data-agent-floating-button]')).toBeNull()
+    expect(container.querySelector('.mi-analysis-chat')).toBeNull()
     expect(readCss()).toContain(".mi-agent-drawer[data-tier='full'] { width: 100%; box-shadow: none; }")
-  })
-
-  it('并排档抽屉开着时胶囊仍显示（两者不重叠）；整幅档才不渲染', async () => {
-    // 胶囊在底部居中，跟右半的抽屉不重叠（960 档离抽屉左沿还有 6px）：点它 = 问一句。
-    const side = await mountNarrow(908)
-    await act(async () => grip(side).click())
-    expect(drawer(side).getAttribute('data-open')).toBe('true')
-    expect(side.querySelector('[data-agent-floating-button]')).not.toBeNull()
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    // 整幅档：抽屉盖住整幅、是模态，胶囊不渲染。
-    const full = await mountNarrow(748)
-    await act(async () => grip(full).click())
-    expect(full.querySelector('[data-agent-floating-button]')).toBeNull()
   })
 
   it('打开抽屉时焦点落到关闭键，把手开着时 inert', async () => {
@@ -356,81 +240,6 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
     expect(grip(container).hasAttribute('inert')).toBe(false)
     expect(document.activeElement).toBe(grip(container))
-  })
-
-  it('胶囊命中区是整块 40×40（24 的钮 + 8px ::after），不是只有中间 24', async () => {
-    const css = readCss()
-    const rule = css.slice(
-      css.indexOf('.mi-agent-capsule .icon-button::after'),
-      css.indexOf('\n}', css.indexOf('.mi-agent-capsule .icon-button::after')) + 2
-    )
-    expect(rule).toContain('inset: -8px')
-    // 24 + 8 × 2 = 40：与起拖条排除的矩形同一个数——**只在常量里写一份**，两边不许各写各的。
-    expect(ANALYSIS_DRAWER_DRAG.capsuleHitSize).toBe(24 + 8 * 2)
-    expect(ANALYSIS_DRAWER_DRAG.capsuleInset).toBe(12)
-    const capsuleRule = css.slice(css.indexOf('.mi-agent-capsule {'), css.indexOf('\n}', css.indexOf('.mi-agent-capsule {')) + 2)
-    expect(capsuleRule).toContain(`bottom: ${ANALYSIS_DRAWER_DRAG.capsuleInset}px`)
-  })
-
-  it('整幅档开着时左侧图标栏也 inert（并排档不关，导航要能用）', async () => {
-    const rail = document.createElement('aside')
-    rail.className = 'global-sidebar'
-    document.body.append(rail)
-    // 并排档：看板要能读、导航也要能用。
-    const side = await mountNarrow(908)
-    await act(async () => grip(side).click())
-    expect(rail.hasAttribute('inert')).toBe(false)
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    document.body.append(rail)
-    // 整幅档＝切到这一屏：图标栏不在布局根里、也盖不到，只能从外面关掉。
-    const full = await mountNarrow(748)
-    await act(async () => grip(full).click())
-    expect(rail.hasAttribute('inert')).toBe(true)
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(rail.hasAttribute('inert')).toBe(false)
-    await act(async () => root?.unmount())
-    root = undefined
-    document.body.replaceChildren()
-    document.body.append(rail)
-    // 聊天框也是模态（`aria-modal`）：Tab 同样不许走到左侧图标栏。
-    const chat = await mountNarrow(908)
-    await act(async () => chat.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(rail.hasAttribute('inert')).toBe(true)
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(rail.hasAttribute('inert')).toBe(false)
-  })
-
-  it('两个面互斥：开一个关另一个（不卸载，草稿与滚动位置都留着）', async () => {
-    const container = await mountNarrow(908)
-    // 抽屉先开：焦点落在关闭键，把手 inert。
-    await act(async () => grip(container).click())
-    expect(drawer(container).getAttribute('data-open')).toBe('true')
-    // 点胶囊 = 问一句：聊天框开，抽屉自己关掉。
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(container.querySelector('[data-agent-sheet]')?.getAttribute('data-open')).toBe('true')
-    expect(drawer(container).getAttribute('data-open')).toBe('false')
-    // 关掉只是不可见：两个面都还在树上，没被卸载（草稿、舆情滚动位置都留着）。
-    expect(drawer(container)).not.toBeNull()
-    expect(container.querySelector('[data-agent-sheet]')).not.toBeNull()
-  })
-
-  it('聊天框开着时把手不渲染（它露在聊天框上沿之上），关掉就回来', async () => {
-    const container = await mountNarrow(908)
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    // 把手 z（层根 − 1）高于聊天框遮罩（层根 − 2）、又竖直居中：聊天框没铺满时会在上沿露半截。
-    // 比降 z 干净的做法：聊天框开着时整块不渲染。
-    expect(container.querySelector('.mi-agent-drawer__grip')).toBeNull()
-    // 聊天框关掉：把手回来，且不 inert（抽屉关着，键盘 Tab 得能到它）。
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(container.querySelector('.mi-agent-drawer__grip')).not.toBeNull()
-    expect(grip(container).hasAttribute('inert')).toBe(false)
-    // 回来之后仍能从它开抽屉，焦点照旧落到关闭键上。
-    await act(async () => grip(container).click())
-    expect(drawer(container).getAttribute('data-open')).toBe('true')
-    expect(document.activeElement).toBe(drawer(container).querySelector('.mi-agent-drawer__head > .icon-button:last-of-type'))
   })
 
   it('完整列表仍能从标题行那一颗按钮打开，且没有第二个入口', async () => {
@@ -448,36 +257,6 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     // 完整列表抽屉（成功/失败两页签）确实开出来了。
     const fullList = document.body.querySelector('.mi-analysis-timeline-drawer')
     expect(fullList).not.toBeNull()
-  })
-
-  it('抽屉里是「AI 时间轴 + 重点舆情」，聊天框里是对话 + 一条「选中事件」', async () => {
-    const container = await mountNarrow(908)
-    await act(async () => grip(container).click())
-    // 时间轴（用户 2026-11-30：单条结论卡换成时间轴）；段头那颗按钮进完整列表，是这一层唯一的入口。
-    expect(drawer(container).querySelector('.mi-analysis-drawer__timeline')).not.toBeNull()
-    // 用户 2026-12-01「这个单独一行完整列表不要呀」：段头整行不存在，按钮挪到抽屉标题行里，
-    // 一屏仍只有那一个入口。
-    expect(drawer(container).querySelector('.mi-analysis-drawer__section-head')).toBeNull()
-    const headButtons = [...drawer(container).querySelectorAll('.mi-agent-drawer__head-actions button')]
-    expect(headButtons.map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))).toEqual(['立即分析', '失败明细', '设置'])
-    // 标题行里那颗按钮与标题同排：不再是时间轴上方独立一行。
-    expect(drawer(container).querySelector('.mi-agent-drawer__head h2')?.textContent).toContain('十二生肖殿')
-    expect(drawer(container).textContent).not.toContain('分析时间轴')
-    // 单条结论卡已经不在抽屉里了。
-    expect(drawer(container).querySelector('.mi-analysis-conclusion-card')).toBeNull()
-    // 重点舆情：同一个节点从 agent 栏搬过来（不是复制一份）。
-    expect(drawer(container).querySelector('.mi-news-sentiment')).not.toBeNull()
-    expect(container.querySelectorAll('.mi-news-sentiment')).toHaveLength(1)
-    // 对话不在抽屉里，舆情也不在聊天框里。
-    expect(drawer(container).querySelector('.mi-analysis-chat')).toBeNull()
-    // 抽屉在右缘时圆钮不渲染：先关抽屉，再开聊天框看它里面装的是什么。
-    await act(async () => drawer(container).querySelector<HTMLButtonElement>('.mi-agent-drawer__head > .icon-button:last-of-type')!.click())
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    const sheet = container.querySelector('[data-agent-sheet]')!
-    expect(sheet.querySelector('.mi-analysis-chat')).not.toBeNull()
-    expect(sheet.querySelector('.mi-news-sentiment')).toBeNull()
-    // 「选中事件」那一条只有一行：它在对话卡的第一行。
-    expect(sheet.querySelectorAll('.mi-analysis-chat__binding')).toHaveLength(1)
   })
 
   it('X / Esc / 点遮罩三路都能关，关掉后焦点回把手', async () => {
@@ -527,17 +306,6 @@ describe('pad 竖屏 v3：左抽屉 + 底部聊天框', () => {
     expect(drawer(container).getAttribute('data-open')).toBe('false')
     expect(drawer(container).hasAttribute('aria-modal')).toBe(false)
     expect(container.querySelector('[data-analysis-drawer-scrim]')).toBeNull()
-  })
-
-  it('并排档开着时圆钮那块 inert：胶囊在遮罩之下，Tab 不该停在那儿', async () => {
-    const container = await mountNarrow(908)
-    const host = container.querySelector<HTMLElement>('[data-agent-control-host]')!
-    expect(host.hasAttribute('inert')).toBe(false)
-    await act(async () => grip(container).click())
-    expect(host.hasAttribute('inert')).toBe(true)
-    // 关掉就撤：胶囊回来，键盘又该能到它。
-    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })) })
-    expect(host.hasAttribute('inert')).toBe(false)
   })
 
   it('Esc 只关最上面一层：抽屉上还开着「AI 分析设置」时，第一下只关它', async () => {
@@ -834,22 +602,6 @@ it('层序只在一处定义：z-index 全部由层根算出，基座只声明�
  * 布局不猜 DOM 里有没有 `.ant-drawer`。
  */
 describe('宿主模态层与圆钮', () => {
-  it('看板报「我开着模态抽屉」，圆钮就撤掉', async () => {
-    stubPlatform()
-    // 窄档才有「圆钮压模态层」这回事：宽档的浮窗面板不是模态，圆钮照旧常驻。
-    stubWidth(908)
-    const container = document.createElement('div')
-    document.body.append(container)
-    root = createRoot(container)
-    // 用最小子组件扮演看板：它知道自己的抽屉开没开，把状态报上来。
-    function ModalChild({ onModalLayerChange }: { onModalLayerChange?: (open: boolean) => void }) {
-      return createElement('button', { 'data-open-modal': '', onClick: () => onModalLayerChange?.(true) }, 'open')
-    }
-    await act(async () => { root?.render(createElement(MarketAnalysisDashboardLayout, { text: portal, children: createElement(ModalChild) })) })
-    expect(container.querySelector('[data-agent-floating-button]')).not.toBeNull()
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-open-modal]')!.click())
-    expect(container.querySelector('[data-agent-floating-button]')).toBeNull()
-  })
 
   it('看板把「设置 / 关键指标 / 政策详情」三层并起来报，不去 DOM 里猜', async () => {
     // 为什么用源码断言：把真实设置抽屉打开会连带挂载四屏设置面板（各自要真实读口），
@@ -987,28 +739,6 @@ describe('v4 拖动：起拖条、跟手与吸附', () => {
     await moveTo(488, 310)             // 12 ≥ 15？不成立 → 不抢
     expect(drawerEl(vertical).getAttribute('data-drag')).toBeNull()
     expect(slidePercent(vertical)).toBe(100)
-  })
-
-  it('按在圆钮上拖 200 不起拖，点它仍然开聊天框', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    // 胶囊命中矩形：水平居中 40、距底 12 → 视口 1024×768 下是 492..532 × 716..756。
-    await press(container, 512, 730)
-    await moveTo(312, 730)             // 拖 200
-    expect(drawerEl(container).getAttribute('data-drag')).toBeNull()
-    expect(drawerEl(container).getAttribute('data-open')).toBe('false')
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(container.querySelector('[data-agent-sheet]')?.getAttribute('data-open')).toBe('true')
-  })
-
-  it('聊天框开着时右缘拖 200 不动（两个面互斥，先关它）', async () => {
-    stubStage(908)
-    const container = await mountNarrow(908)
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    await press(container, 900, 400)
-    await moveTo(700, 400)
-    expect(drawerEl(container).getAttribute('data-drag')).toBeNull()
-    expect(drawerEl(container).getAttribute('data-open')).toBe('false')
   })
 
   it('拖动期间禁止选中文字、touch-action 是 pan-y，松手即撤', async () => {

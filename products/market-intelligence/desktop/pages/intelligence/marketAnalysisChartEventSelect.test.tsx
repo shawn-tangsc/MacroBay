@@ -139,29 +139,24 @@ describe('a chart line selects a calendar event without opening the conversation
     const drawer = host.querySelector('[data-test-event-drawer]')
     expect(drawer?.getAttribute('data-test-event-drawer')).toBe(calendarEvent.eventKey)
     expect(drawer?.textContent).toBe(portal.analysisWorkspace.readableNames.eventName.cpi)
-    // 2. Nothing opened the conversation, and there is no switch row left to switch the workspace
+    // 2. Nothing opened a conversation, and there is no switch row left to switch the workspace
     //    with（用户 2026-11-24：窄档撤掉「市场看板 / 数字货币解读」切换，看板永远是底盘）。
-    expect(host.querySelector('.mi-agent-floating')).toBeNull()
-    expect(host.querySelector('[data-agent-floating-button]')?.getAttribute('aria-expanded')).toBe('false')
+    //    2026-12-06：会话面本身也没有了——旧本地会话窗口退休，AI 入口只剩 DSH 抽屉。
+    expect(host.querySelector('.mi-analysis-chat')).toBeNull()
     expect(host.querySelector('.mi-analysis-dashboard-layout__switch')).toBeNull()
-
-    // 3. Recorded: when the reader does open the conversation, it is already bound to that event.
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    const binding = host.querySelector('.mi-analysis-chat__binding')?.textContent ?? ''
-    expect(binding).toContain(portal.analysisWorkspace.selectedEvent)
-    expect(binding).not.toContain(portal.analysisWorkspace.selectedAnalysis)
-    expect(binding).toContain(portal.analysisWorkspace.readableNames.eventName.cpi)
   })
 
-  it('closes the drawer from its own control and keeps the recorded event', async () => {
+  it('closes the drawer from its own control, and the line still opens it again', async () => {
     const host = await renderSurface()
     await act(async () => host.querySelector<HTMLButtonElement>('[data-event-line]')!.click())
     expect(host.querySelector('[data-test-event-drawer]')).not.toBeNull()
     await act(async () => host.querySelector<HTMLElement>('[data-test-event-drawer]')!.click())
     expect(host.querySelector('[data-test-event-drawer]')).toBeNull()
-    // Closing the drawer is not clearing the selection: the conversation is still bound to it.
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(host.querySelector('.mi-analysis-chat__binding')?.textContent).toContain(portal.analysisWorkspace.readableNames.eventName.cpi)
+    // 关掉抽屉不是「这条线不能点了」：竖线还在，再点一次照旧开同一个详情。
+    const line = host.querySelector<HTMLButtonElement>('[data-event-line]')
+    expect(line).not.toBeNull()
+    await act(async () => line!.click())
+    expect(host.querySelector('[data-test-event-drawer]')?.getAttribute('data-test-event-drawer')).toBe(calendarEvent.eventKey)
   })
 
   it('draws and opens a provider release the official route does not carry', async () => {
@@ -186,9 +181,6 @@ describe('a chart line selects a calendar event without opening the conversation
     const providerLine = lines.find(line => line.textContent === '9月零售销售(月率)')!
     await act(async () => providerLine.click())
     expect(host.querySelector('[data-test-event-drawer]')?.getAttribute('data-test-event-drawer')).toBe(provider.eventKey)
-    // The recorded context travels with it too, so the conversation is bound to what was clicked.
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(host.querySelector('.mi-analysis-chat__binding')?.textContent).toContain('9月零售销售(月率)')
   })
 
   it('opens the same left, unmasked drawer when a calendar-card row is clicked', async () => {
@@ -218,9 +210,6 @@ describe('a chart line selects a calendar event without opening the conversation
 
     // The page's own detail drawer — the chart line and the card row lead to one surface.
     expect(host.querySelector('[data-test-event-drawer]')?.getAttribute('data-test-event-drawer')).toBe(cardEvent.eventKey)
-    // …and the Agent context was recorded as an additive side effect.
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-agent-floating-button]')!.click())
-    expect(host.querySelector('.mi-analysis-chat__binding')?.textContent).toContain(portal.analysisWorkspace.readableNames.eventName.cpi)
   })
 })
 

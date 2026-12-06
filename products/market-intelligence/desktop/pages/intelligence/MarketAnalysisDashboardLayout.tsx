@@ -136,7 +136,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
   readCalendarReaction?: CalendarCardReactionReader }): React.ReactElement {
   // 会话入口（圆钮）挂在**布局根**上，不进 agent 栏：窄档那一栏是隐藏的，挂在里面等于没有入口
   // （用户 2026-11-24 的「看板里看不见那颗钮」就是这个）。agent 栏把面板 portal 到这里。
-  const [floatingHost, setFloatingHost] = useState<HTMLDivElement | null>(null)
   // 窄档判定跟 CSS 容器查询同一把尺子：布局根就是这个容器，量它自己的 inline-size。
   const [layoutNode, setLayoutNode] = useState<HTMLDivElement | null>(null)
   const [layoutWidth, setLayoutWidth] = useState(0)
@@ -413,7 +412,6 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         {...(onOpenSettings === undefined ? {} : { onOpenSettings })}
         language={locale ?? 'zh-CN'}
         floatingText={{ open: text.calendarCard.expandAgent, close: text.calendarCard.closeAgent, title: text.calendarCard.agentTitle, clear: text.calendarCard.clearConversation }}
-        floatingHost={floatingHost}
         compact={compact}
         suppressed={agentSuppressed}
         newsHost={compact ? newsHost : undefined}
@@ -494,7 +492,5 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
         {embeddedTimelineNode}
       </AnalysisDrawerSurface>
       : null}
-    {/* 会话入口的落点：整页常驻，窄档也在；抽屉开着时整块 `inert`——胶囊在遮罩之下，看得见点不到。 */}
-    <div className="mi-analysis-dashboard-layout__agent-control" data-agent-control-host inert={compact && analysisDrawerOpen} ref={setFloatingHost} />
   </div>
 }

@@ -567,12 +567,10 @@ describe('crypto intelligence dashboard', () => {
     // 滚动区自己那一层不变：它才是唯一能滚的东西。
     expect(cssBlock(styles, '.mi-crypto-dashboard__scroll {')).toContain('overflow-y: auto')
 
-    // 56px 占位搬进滚动内容末尾；老位置（布局层 `::after`）不许留。
+    // 窄档底部那 56px 留白是给**旧会话胶囊**的：胶囊 2026-12-06 退休，占位随之删除。
+    // 反过来钉住它别回来——它存在的理由（一颗压住最后一张卡的胶囊）已经没有了。
+    expect(layoutStyles).not.toContain('.mi-crypto-dashboard__scroll::after')
     expect(layoutStyles).not.toContain('.mi-analysis-dashboard-layout[data-compact] .mi-analysis-dashboard-layout__dashboard::after')
-    const spacer = cssBlock(layoutStyles, '.mi-analysis-dashboard-layout[data-compact] .mi-crypto-dashboard__scroll::after {')
-    expect(spacer).toContain('height: 56px')
-    // 占位**没有背景**：有背景就是滚动容器里第二条色带。
-    expect(spacer).not.toContain('background')
   })
 
   it('gives each band one owner: single-column money band, card band, positioning band', () => {
