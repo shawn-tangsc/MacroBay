@@ -91,7 +91,7 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
  * 四段缺席（旧行、别的档）就返回 `undefined`，由调用方落回它自己的旧字段——不在这里猜一份出来。
  * 「建议」「避免」优先取 `sessionPlan` 那两段（推送与详情是同一份），没有才退回 plan 段。
  */
-export function sessionRowBodyOf(summary: Readonly<{
+export function sessionNarrativeBodyOf(summary: Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
   sessionNarrative?: Readonly<{ previous: string; judgement: string; expectation: string; plan: string }>
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
