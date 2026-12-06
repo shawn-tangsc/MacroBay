@@ -213,6 +213,39 @@ describe('AgentDockHost：宽窄两档是同一颗钮', () => {
     expect(dockButton()!.style.top).toBe('12px')
   })
 
+  /**
+   * 「跟手」的判据是数字，不是感觉：**每一次** pointermove 之后，按钮左缘都等于
+   * 「指针位置 − 按下时的那一点」，误差 0。
+   *
+   * 快速拖动＝每次 pointermove 跳 40px（真机上一帧就跳这么多）。旧实现的位移若按上一次渲染的
+   * 坐标累加，误差会逐次放大——这条用例就是拦那个（2026-12-06 真机：「要拖得很慢才动」）。
+   */
+  it('follows the pointer exactly through fast moves: offset from the grab point stays constant', async () => {
+    register()
+    await mount({ activeProductId: 'alpha' })
+    const button = dockButton()!
+    const startLeft = Number.parseFloat(button.style.left)
+    const startTop = Number.parseFloat(button.style.top)
+    // 按在钮的正中心：抓取偏移 = 半边长。
+    const grabX = startLeft + 28
+    const grabY = startTop + 28
+
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: grabX, clientY: grabY }))
+    })
+
+    for (let step = 1; step <= 4; step += 1) {
+      const pointerX = grabX - step * 40
+      const pointerY = grabY - step * 10
+      await act(async () => {
+        dockButton()!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: pointerX, clientY: pointerY }))
+      })
+      // 钮中心与指针的偏移，恒等于按下时那一点（28 / 28）。
+      expect(Number.parseFloat(dockButton()!.style.left)).toBe(pointerX - 28)
+      expect(Number.parseFloat(dockButton()!.style.top)).toBe(pointerY - 28)
+    }
+  })
+
   it('a drag does not count as a click, and a fresh mount is back at the default corner', async () => {
     const activate = vi.fn()
     register({ onActivate: activate })

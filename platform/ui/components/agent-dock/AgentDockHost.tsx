@@ -131,16 +131,25 @@ export function AgentDockHost({ activeProductId, compact = false, suppressed = f
         }
         content.onActivate()
       }}
-      onPointerCancel={() => {
+      onPointerCancel={(event) => {
         grab.current = null
+        event.currentTarget.releasePointerCapture?.(event.pointerId)
       }}
       onPointerDown={(event) => {
         grab.current = { dx: event.clientX - position.x, dy: event.clientY - position.y }
         dragged.current = false
+        /*
+          指针捕获：不捕获时 `pointermove` 只在这颗钮**底下**才收得到，鼠标一快就滑出这 56px 的圆、
+          事件流断掉，钮落在后面追——「要拖得很慢才动」就是这个（2026-12-06 真机）。
+          捕获之后整段拖动都归它，指针跑多快都不丢。
+        */
+        event.currentTarget.setPointerCapture?.(event.pointerId)
       }}
       onPointerMove={move}
-      onPointerUp={() => {
+      onPointerUp={(event) => {
         grab.current = null
+        // 捕获要显式释放，否则这颗钮会一直攥着后续的指针事件。
+        event.currentTarget.releasePointerCapture?.(event.pointerId)
       }}
       ref={button}
       style={{
