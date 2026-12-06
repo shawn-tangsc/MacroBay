@@ -33,7 +33,7 @@ function status(overrides: Partial<LocalMcpStatus> = {}): LocalMcpStatus {
 function bridge(overrides: Partial<LocalMcpBridge> = {}): LocalMcpBridge {
   return {
     status: vi.fn(async () => status()),
-    setEnabled: vi.fn(async (enabled: boolean) => status({ enabled, running: enabled, url: enabled ? URL : null })),
+    setEnabled: vi.fn(async (enabled: boolean) => status({ enabled, running: enabled })),
     resetToken: vi.fn(async () => status({ token: NEXT_TOKEN })),
     ...overrides
   }
@@ -131,14 +131,33 @@ describe('本机 MCP 设置页', () => {
     await view.unmount()
   })
 
-  it('关着时地址与令牌说「打开后显示」，不显示盘上那枚上一次的令牌', async () => {
-    const view = mount(bridge({ status: vi.fn(async () => status({ enabled: false, running: false, url: null })) }))
+  it('关着时地址就在（弱化、可复制），令牌不出现——盘上那枚旧令牌不外露', async () => {
+    const writeText = vi.fn(async () => undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const view = mount(
+      bridge({ status: vi.fn(async () => status({ enabled: false, running: false, token: '' })) })
+    )
     await view.settle()
 
-    expect(view.host.textContent).toContain('打开开关后这里显示地址')
-    expect(view.host.textContent).toContain('打开开关后这里显示令牌')
+    const address = view.host.querySelector('[data-local-mcp-address]')
+    expect(address?.textContent).toBe(URL)
+    expect(address?.getAttribute('data-muted')).toBe('true')
     expect(view.host.querySelector('[data-local-mcp-token]')).toBeNull()
     expect(view.host.textContent).not.toContain(TOKEN)
+
+    // 关着也能把地址抄走：这正是「先填客户端配置、再打开开关」那一步。
+    await click(view.host.querySelector<HTMLElement>('[aria-label="复制地址"]')!)
+    await view.settle()
+    expect(writeText).toHaveBeenCalledWith(URL)
+    await view.unmount()
+  })
+
+  it('打开后地址不再弱化，令牌也出现（同一条用例钉住两端）', async () => {
+    const view = mount(bridge())
+    await view.settle()
+
+    expect(view.host.querySelector('[data-local-mcp-address]')?.getAttribute('data-muted')).toBe('false')
+    expect(view.host.querySelector('[data-local-mcp-token]')).not.toBeNull()
     await view.unmount()
   })
 
@@ -161,7 +180,7 @@ describe('本机 MCP 设置页', () => {
   })
 
   it('端口被占用：点名那个端口，并给重试（腾出端口之后重试真的能成）', async () => {
-    const busyStatus = status({ enabled: true, running: false, url: null, lastError: 'port-in-use: 8790' })
+    const busyStatus = status({ enabled: true, running: false, lastError: 'port-in-use: 8790' })
     const setEnabled = vi.fn(async (enabled: boolean) => busyStatus)
     const view = mount(bridge({ status: vi.fn(async () => busyStatus), setEnabled }))
     await view.settle()

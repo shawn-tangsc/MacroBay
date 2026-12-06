@@ -15,19 +15,17 @@
 export type LocalMcpStatus = {
   enabled: boolean
   running: boolean
-  /** 未监听时为 null：地址由监听句柄给出（见下方「已知缺口」）。 */
-  url: string | null
+  /**
+   * 配置地址，**与是否在监听无关**（`d2e275915` 起后端保证一直给）：
+   * 关着的时候读者也要能先把地址抄进客户端，所以它不再是「有没有在听」的信号。
+   * 「在不在听」只看 `running`。
+   */
+  url: string
   token: string
   toolCount: number
   lastError: string | null
 }
 
-/**
- * 已知缺口（已报回）：主进程 `status()` 在**未监听**时给的是 `url: null`，
- * 而设置页要「关着也能看到打开后会用的地址」。今天页面按事实写
- * 「打开开关后这里显示地址」，不去拼一个渲染层猜出来的地址——端口常量在
- * `platform/desktop/main/mcp/localMcpService.ts`，渲染层 import 不到，猜就是第二份真源。
- */
 export type LocalMcpBridge = {
   /** 名字照 preload 的 `namespaces/localMcp.ts`：`status`，不是 `getStatus`。 */
   status: () => Promise<unknown>
@@ -47,10 +45,12 @@ export function normalizeLocalMcpStatus(value: unknown): LocalMcpStatus | null {
   const url = value.url
   const token = value.token
   const lastError = value.lastError
+  // 地址是必需项：拿不到就不拿半份现状去画界面（页面那一格没有「没有地址」这一档）。
+  if (typeof url !== 'string' || url.length === 0) return null
   return {
     enabled,
     running,
-    url: typeof url === 'string' && url.length > 0 ? url : null,
+    url,
     token: typeof token === 'string' ? token : '',
     toolCount,
     lastError: typeof lastError === 'string' && lastError.length > 0 ? lastError : null

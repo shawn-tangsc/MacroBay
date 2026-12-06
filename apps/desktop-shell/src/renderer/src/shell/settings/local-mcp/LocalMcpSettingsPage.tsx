@@ -66,10 +66,11 @@ export function LocalMcpSettingsPage(props: {
   const resolveText = (key: string): string => localMcpKeyText(key, text)
   const data = settings.state.status === 'ready' ? settings.state.data : null
   /**
-   * 地址与令牌是「能抄走的值」，只在开关打开时才成立：
-   * 关着的时候令牌还在盘上（那是给下次打开用的），但把上一次的令牌摆在界面上会让人以为端点还活着。
+   * 地址与令牌是两件事，判据也不一样：
+   * - **地址一直显示**（后端 `d2e275915` 起与监听无关）：关着也能先抄进客户端，只是弱化；
+   * - **令牌关着不显示**：后端关着就回空串，盘上那枚旧令牌不外露，摆出来会让人以为端点还活着。
    */
-  const showEndpoint = data !== null && data.enabled
+  const hasToken = data !== null && data.token.length > 0
 
   async function copy(kind: 'address' | 'token', value: string): Promise<void> {
     if (value.length === 0) return
@@ -169,23 +170,22 @@ export function LocalMcpSettingsPage(props: {
                   </span>
                 }
               >
-                {!showEndpoint || data.url === null ? (
-                  <span className="local-mcp-muted">{text.addressWhenOff}</span>
-                ) : (
-                  <>
-                    <code className="local-mcp-value" data-local-mcp-address>
-                      {data.url}
-                    </code>
-                    <IconButton
-                      ariaLabelKey={LOCAL_MCP_COPY_ADDRESS}
-                      icon={copied === 'address' ? Check : Copy}
-                      size="sm"
-                      variant="plain"
-                      resolveText={resolveText}
-                      onSelect={() => void copy('address', data.url ?? '')}
-                    />
-                  </>
-                )}
+                <code
+                  className="local-mcp-value"
+                  data-local-mcp-address
+                  data-muted={data.enabled ? 'false' : 'true'}
+                >
+                  {data.url}
+                </code>
+                {/* 关着也能复制：地址是固定的，抄走它正是「先填配置、再打开开关」那一步。 */}
+                <IconButton
+                  ariaLabelKey={LOCAL_MCP_COPY_ADDRESS}
+                  icon={copied === 'address' ? Check : Copy}
+                  size="sm"
+                  variant="plain"
+                  resolveText={resolveText}
+                  onSelect={() => void copy('address', data.url)}
+                />
               </SettingsRow>
 
               <SettingsRow
@@ -204,7 +204,7 @@ export function LocalMcpSettingsPage(props: {
                   </span>
                 }
               >
-                {!showEndpoint || data.token.length === 0 ? (
+                {!hasToken ? (
                   <span className="local-mcp-muted">{text.tokenWhenOff}</span>
                 ) : (
                   <>
@@ -266,7 +266,7 @@ export function LocalMcpSettingsPage(props: {
                   </span>
                 }
               >
-                <Button danger disabled={settings.busy || !showEndpoint} onClick={askReset} data-row-action="reset-token">
+                <Button danger disabled={settings.busy || !data.enabled} onClick={askReset} data-row-action="reset-token">
                   {text.resetAction}
                 </Button>
               </SettingsRow>

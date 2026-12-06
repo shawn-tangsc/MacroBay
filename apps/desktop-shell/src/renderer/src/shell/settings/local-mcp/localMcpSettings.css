@@ -76,7 +76,12 @@
   white-space: nowrap;
 }
 
-/* 「还没开始监听」那一格：是现状，不是错误，所以用弱化色而不是 danger。 */
+/* 关着时的地址：能看、能抄，只是弱化——弱化表示「还没在用」，不表示「没有」。 */
+.local-mcp-value[data-muted='true'] {
+  color: var(--muted);
+}
+
+/* 「打开开关后这里显示令牌」那一格：是现状，不是错误，所以用弱化色而不是 danger。 */
 .local-mcp-muted {
   color: var(--muted);
   font-size: var(--font-body);

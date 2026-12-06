@@ -19,8 +19,6 @@ export type LocalMcpText = {
   addressRow: string
   addressHint: string
   addressHintLabel: string
-  /** 关着时地址那一格的话：不是「未知」，是「还没开始监听」。 */
-  addressWhenOff: string
   copyAddress: string
   copyAddressDone: string
   tokenRow: string
@@ -67,7 +65,6 @@ const zh: LocalMcpText = {
   addressRow: '地址',
   addressHint: '填进对方的 MCP 配置里。端口固定，重启观潮之后地址不变。',
   addressHintLabel: '地址说明',
-  addressWhenOff: '打开开关后这里显示地址',
   copyAddress: '复制地址',
   copyAddressDone: '地址已复制',
   tokenRow: '访问令牌',
@@ -111,7 +108,6 @@ const en: LocalMcpText = {
   addressRow: 'Address',
   addressHint: 'Paste it into the other program’s MCP configuration. The port is fixed, so the address stays the same across restarts.',
   addressHintLabel: 'What the address is for',
-  addressWhenOff: 'The address appears here after you turn the switch on',
   copyAddress: 'Copy address',
   copyAddressDone: 'Address copied',
   tokenRow: 'Access token',

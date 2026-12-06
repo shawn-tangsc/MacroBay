@@ -16,7 +16,7 @@ import { normalizeLocalMcpStatus, readLocalMcpBridge } from './localMcpBridge'
  *
  * 它不是形状的重复描述：期望值来自 preload 自己的工厂函数，不是我另抄一份名单。
  */
-const STATUS = { enabled: false, running: false, url: null, token: '', toolCount: 0, lastError: null }
+const STATUS = { enabled: false, running: false, url: 'http://127.0.0.1:8790/mcp', token: '', toolCount: 0, lastError: null }
 
 function installNamespace(): ReturnType<typeof createLocalMcpNamespace> {
   const invoke = vi.fn(async () => STATUS)
@@ -46,6 +46,11 @@ describe('本机 MCP 的 preload 契约', () => {
     await bridge.resetToken()
     // 三条都调用到了同一个 invoke（通道名由 preload 自己决定，这里只钉「转发发生了」）。
     expect(Object.keys(namespace).sort()).toEqual(['resetToken', 'setEnabled', 'status'])
+  })
+
+  it('地址缺失或为空就不算一份现状：不拿半份数据去画「没有地址」', () => {
+    expect(normalizeLocalMcpStatus({ ...STATUS, url: null })).toBeNull()
+    expect(normalizeLocalMcpStatus({ ...STATUS, url: '' })).toBeNull()
   })
 
   it('少一条方法就不算有桥：宁可整块按「没接通」画，也不留一颗点不动的开关', () => {
