@@ -21,23 +21,32 @@ const COMPARABLE_METRICS: ReadonlySet<string> = new Set([
   'open-interest-change-24h-pct', 'open-interest-notional-usd', 'funding-rate-percent', 'fear-greed-index'
 ])
 
-type RunLike = Readonly<{ id: string; triggerKey: string; status: string; snapshotId: string; queuedAt: string }>
+type RunLike = Readonly<{ id: string; triggerKey: string; status: string; snapshotId: string; queuedAt: string; moduleId?: string | null }>
 type SnapshotLike = Readonly<{
   asOf: string
   facts: readonly Readonly<{ metric: string; value: unknown; unit: string | null; observedAt: string | null }>[]
 }>
 
-const isOpenTrigger = (triggerKey: string): boolean =>
-  triggerKey === 'schedule.asia.open' || triggerKey === 'schedule.europe.open' || triggerKey === 'schedule.us.open'
+/**
+ * 「属于开盘这一档」的判定，与 `analysisDshRoles`／`triggerOriginOf` 同一条：三条 schedule.* 精确键，
+ * 或**没有绑定模块的手动运行**（面板上的「立即分析」也算这一档）。
+ *
+ * 这正是 16:42 那条「这次没有上一盘的读数」的根因：16:30 那盘跑的是 `manual.refresh`，
+ * 旧判据只认 `schedule.*`，于是明明 12 分钟前刚跑过也算「没有上一盘」。
+ */
+const isOpenTrigger = (run: Readonly<{ triggerKey: string; moduleId?: string | null }>): boolean =>
+  run.triggerKey === 'schedule.asia.open' || run.triggerKey === 'schedule.europe.open' || run.triggerKey === 'schedule.us.open'
+  || ((run.triggerKey === 'manual.refresh' || run.triggerKey === 'manual.initial')
+    && (run.moduleId === undefined || run.moduleId === null || run.moduleId === ''))
 
 export function previousSessionOf(
-  current: Readonly<{ id: string; triggerKey: string; queuedAt: string }>,
+  current: Readonly<{ id: string; triggerKey: string; queuedAt: string; moduleId?: string | null }>,
   runs: readonly RunLike[],
   snapshotOf: (snapshotId: string) => SnapshotLike | undefined
 ): PreviousSession | undefined {
-  if (!isOpenTrigger(current.triggerKey)) return undefined
+  if (!isOpenTrigger(current)) return undefined
   const earlier = runs
-    .filter(run => run.id !== current.id && isOpenTrigger(run.triggerKey) && run.status === 'succeeded')
+    .filter(run => run.id !== current.id && isOpenTrigger(run) && run.status === 'succeeded')
     .filter(run => run.queuedAt < current.queuedAt)
     .sort((left, right) => right.queuedAt.localeCompare(left.queuedAt))[0]
   if (earlier === undefined) return undefined

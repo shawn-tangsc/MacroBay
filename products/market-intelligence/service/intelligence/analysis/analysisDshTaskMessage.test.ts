@@ -44,6 +44,13 @@ describe('DSH 任务消息', () => {
     expect(withoutPrevious[0]!.content).toContain('这次没有上一盘的读数')
   })
 
+  it('forbids naming a session the evidence does not carry', () => {
+    // 用户 16:5x：模型写「欧洲时段的短线买盘…」，可快照里没有任何场次字段——那是编的归因。
+    const [message] = messages()
+    expect(message!.content).toContain('不要给时段安名字')
+    expect(message!.content).toContain('15 分钟 / 2 小时 / 24 小时 / 3 天')
+  })
+
   it('never carries the product-side persona or the profile section', () => {
     const [message] = messages()
     const text = message!.content

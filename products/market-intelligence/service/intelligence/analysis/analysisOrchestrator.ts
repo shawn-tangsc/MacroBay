@@ -248,7 +248,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(isSessionOpenRun && deps.repository.listRuns !== undefined && deps.repository.getSnapshot !== undefined
           ? (() => {
             const previous = previousSessionOf(
-              { id: runRecord.id, triggerKey: runRecord.triggerKey, queuedAt: runRecord.queuedAt },
+              { id: runRecord.id, triggerKey: runRecord.triggerKey, queuedAt: runRecord.queuedAt, moduleId: runRecord.moduleId ?? null },
               deps.repository.listRuns!(),
               (id) => { const snap = deps.repository.getSnapshot!(id); return snap === undefined ? undefined : { asOf: snap.asOf, facts: snap.facts.map(f => ({ metric: f.metric, value: f.value, unit: f.unit, observedAt: f.observedAt })) } }
             )
