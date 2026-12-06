@@ -259,3 +259,62 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
       .resolves.toMatchObject({ ok: false, kind: 'tools-unrestricted' })
   })
 })
+
+describe('真信封与真条目（2026-12-06 真机：答了却读不出，等满 300s）', () => {
+  // 基线那次（send 之前）必须空；send 之后才出现条目，否则基线把回复吃进基线、轮询永远等不到。
+  const envelopeChat = (items: (sent: boolean) => unknown[]) => {
+    let sent = false
+    return (async (_url: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshake()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'send') {
+        sent = true
+        return json({ ok: true, value: { accepted: true } })
+      }
+      return json({ ok: true, value: { sessionId: 'session-x', items: sent ? items(true) : [] } })
+    }) as unknown as typeof fetch
+  }
+
+  it('chat 返回 {ok,value:{items:[{kind:bot}]}} → 拿到文本（不拆信封会 timeout）', async () => {
+    let clock = 0
+    const chat = make({
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      pollMs: 10,
+      firstResponseMs: 1000,
+      totalMs: 2000,
+      readBots: async () => [{ id: 'session-x', name: '祖师爷' }],
+      fetchImpl: envelopeChat(() => [{ kind: 'bot', text: '在。' }])
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '在。' })
+  })
+
+  it('最后一条是 {kind:user} → 不得当回复（要往前找到 bot 那条）', async () => {
+    let clock = 0
+    const chat = make({
+      now: () => clock,
+      sleep: async (ms) => { clock += ms },
+      pollMs: 10,
+      firstResponseMs: 1000,
+      totalMs: 2000,
+      readBots: async () => [{ id: 'session-x', name: '祖师爷' }],
+      fetchImpl: envelopeChat(() => [{ kind: 'bot', text: '我是祖师爷。' }, { kind: 'user', text: '你是谁?' }])
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: '你是谁?' })).resolves.toEqual({ ok: true, text: '我是祖师爷。' })
+  })
+
+  it('send 返回 {ok:false, code} → detail 带那个 code', async () => {
+    const chat = make({
+      readBots: async () => [{ id: 'session-x', name: '祖师爷' }],
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshake()
+        const body = JSON.parse(String(init?.body)) as { endpoint: string }
+        if (body.endpoint === 'send') return json({ ok: false, code: 'refused' })
+        return json({ ok: true, value: { items: [] } })
+      }) as unknown as typeof fetch
+    })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toMatchObject({
+      ok: false, kind: 'send-failed', detail: 'refused'
+    })
+  })
+})

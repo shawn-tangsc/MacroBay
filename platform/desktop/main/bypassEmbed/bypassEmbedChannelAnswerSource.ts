@@ -34,6 +34,8 @@ export type ChannelAnswerSourceDeps = {
    * 缺省＝未声明 → 端口拒绝（tools-unrestricted）。
    */
   restrictedTools?: 'enforced' | 'accepted-without-restriction'
+  /** 具名日志出口（soft-fence 那条要靠它，否则永远 grep 不到）。 */
+  log?: (event: string, fields?: Record<string, unknown>) => void
 }
 
 let source: ChannelAnswerSource | null = null
@@ -69,7 +71,8 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
     isConversationAllowed: (key) => allowlist(key),
     // 受限判据：频道 bot 的 preset 必须是那个只读 preset（名字在 bypassEmbedPresets 里定义）。
     restrictedPreset: 'channel-restricted',
-    ...(deps.restrictedTools === undefined ? {} : { restrictedTools: deps.restrictedTools })
+    ...(deps.restrictedTools === undefined ? {} : { restrictedTools: deps.restrictedTools }),
+    ...(deps.log === undefined ? {} : { log: deps.log })
   })
   source = { sendToDsBot: chat.sendToDsBot }
   return source

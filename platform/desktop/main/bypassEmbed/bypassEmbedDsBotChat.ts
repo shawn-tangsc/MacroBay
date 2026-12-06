@@ -92,7 +92,19 @@ const DEFAULT_FIRST_RESPONSE_MS = 60_000
 const DEFAULT_TOTAL_MS = 300_000
 const DEFAULT_POLL_MS = 2_000
 
-type BotMessage = { id?: string; role?: string; text?: string }
+type BotMessage = { id?: string; role?: string; kind?: string; text?: string }
+
+/**
+ * ds-bot 宿主桥的响应外层永远是 `{ ok, value }`（channel.js:135 `const ok = value => ({ ok: true, value })`）。
+ * **不拆信封就会永远读到空**：2026-12-06 真机就是因此等满 300 秒超时（祖师爷早就答了）。
+ */
+export function unwrapEnvelope(payload: unknown): unknown {
+  if (payload !== null && typeof payload === 'object' && 'ok' in (payload as Record<string, unknown>)) {
+    const record = payload as Record<string, unknown>
+    if (record.ok === true && record.value !== undefined) return record.value
+  }
+  return payload
+}
 
 /** 从 chat 的可能形状里取出消息数组（字段名容错；形状不对就返回空）。 */
 function extractMessages(payload: unknown): BotMessage[] {
@@ -111,9 +123,13 @@ export function extractNewReply(messages: readonly BotMessage[]): string | null 
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (message === undefined) continue
-    const role = typeof message.role === 'string' ? message.role : ''
     const text = typeof message.text === 'string' ? message.text : ''
     if (text.trim().length === 0) continue
+    // 真条目是 `{ kind: 'user' | 'bot', text }`（真机上没有 role）。必须跳过 user，
+    // 否则会把用户自己刚发的那句话当成回复。role 作为容错保留。
+    if (message.kind === 'user') continue
+    if (message.kind === 'bot') return text
+    const role = typeof message.role === 'string' ? message.role : ''
     if (role === 'user') continue
     return text
   }
@@ -221,7 +237,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
       try {
         const before = await send('chat', { botId: bot.id })
         if (before.status === 401 || before.status === 403) return { ok: false, kind: 'auth-rejected', detail: `chat ${before.status}` }
-        if (before.status === 200) baseline = extractMessages((await before.json().catch(() => ({}))) as unknown).length
+        if (before.status === 200) baseline = extractMessages(unwrapEnvelope(await before.json().catch(() => ({})))).length
       } catch {
         // 基线读不到就当 0：后面按"出现助手消息"判断，仍能工作
       }
@@ -234,9 +250,12 @@ export function createDsBotChat(deps: DsBotChatDeps): {
           return { ok: false, kind: 'auth-rejected', detail: `send ${response.status}` }
         }
         if (response.status !== 200) return { ok: false, kind: 'send-failed', detail: `send ${response.status}` }
-        const body = (await response.json().catch(() => ({}))) as { ok?: unknown; error?: { message?: unknown } }
+        const body = (await response.json().catch(() => ({}))) as { ok?: unknown; code?: unknown; error?: { message?: unknown } }
         if (body.ok === false) {
-          const message = typeof body.error?.message === 'string' ? body.error.message : 'send refused'
+          // 信封里的失败形状是 { ok:false, code }，没有 error.message——读错会把原因吞成 'send refused'。
+          const message = typeof body.code === 'string'
+            ? body.code
+            : typeof body.error?.message === 'string' ? body.error.message : 'send refused'
           return { ok: false, kind: 'send-failed', detail: message }
         }
       } catch (error) {
@@ -256,7 +275,7 @@ export function createDsBotChat(deps: DsBotChatDeps): {
             return { ok: false, kind: 'auth-rejected', detail: `chat ${response.status}` }
           }
           if (response.status === 200) {
-            const messages = extractMessages((await response.json().catch(() => ({}))) as unknown)
+            const messages = extractMessages(unwrapEnvelope(await response.json().catch(() => ({}))))
             if (messages.length > baseline) {
               sawAny = true
               const reply = extractNewReply(messages.slice(baseline))
