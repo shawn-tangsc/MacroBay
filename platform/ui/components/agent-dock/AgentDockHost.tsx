@@ -67,9 +67,14 @@ export type AgentDockHostProps = Readonly<{
   activeProductId: string | null
   /** 窄档（44px）。由壳层按页面容器宽度判，宿主不读媒体查询。 */
   compact?: boolean
+  /**
+   * 另一个面正占着整屏（例如由这颗钮打开的抽屉自己开着）：这颗钮先让开。
+   * 由调用方给事实，宿主不猜——它不知道屏上还有谁。
+   */
+  suppressed?: boolean
 }>
 
-export function AgentDockHost({ activeProductId, compact = false }: AgentDockHostProps): ReactElement | null {
+export function AgentDockHost({ activeProductId, compact = false, suppressed = false }: AgentDockHostProps): ReactElement | null {
   const entries = useSyncExternalStore(subscribeAgentDockContent, getAgentDockSnapshot, getAgentDockSnapshot)
   const content = selectAgentDockContent(entries, activeProductId)
 
@@ -93,7 +98,7 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
   }, [productId])
 
   // 挂在 `null` 之前也要先把 hooks 跑完，所以这一条放在所有 hook 之后。
-  if (content === null) return null
+  if (content === null || suppressed) return null
 
   const tier = compact ? AGENT_DOCK_TIERS.narrow : AGENT_DOCK_TIERS.wide
   const position = draggedTo ?? defaultPosition(tier, currentViewport())

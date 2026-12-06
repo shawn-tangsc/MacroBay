@@ -15,6 +15,14 @@ import type { ReactNode } from 'react'
  * 一个产品在一张表里只占一格：`productId` 就是键，同一时刻一个产品只有一份内容。
  */
 
+/**
+ * 「这个停靠位属于整个壳层，不属于某个产品」的保留 id。
+ *
+ * 壳层自己注册的那一份用它：它在**每一页**都在（用户 2026-12-06：「不管到哪个页面，这个按钮都在」），
+ * 所以选中时它优先于任何产品那份，不需要知道当前页属于谁。
+ */
+export const AGENT_DOCK_GLOBAL_PRODUCT_ID = '__global__' as const
+
 export type AgentDockContent = Readonly<{
   /** 谁的内容。宿主按「当前页属于哪个产品」挑一份，不与别的产品叠加。 */
   productId: string
@@ -87,6 +95,9 @@ export function selectAgentDockContent(
   all: readonly AgentDockContent[],
   activeProductId: string | null
 ): AgentDockContent | null {
+  // 整壳层那一份优先：它在每一页都在，与「当前页属于哪个产品」无关。
+  const global = all.find((entry) => entry.productId === AGENT_DOCK_GLOBAL_PRODUCT_ID)
+  if (global !== undefined) return global
   if (activeProductId !== null) return all.find((entry) => entry.productId === activeProductId) ?? null
   return all.length === 1 ? (all[0] ?? null) : null
 }

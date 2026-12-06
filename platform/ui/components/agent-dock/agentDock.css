@@ -17,16 +17,18 @@
   /* 尺寸（56 / 44）与 `touch-action` 由组件写行内：那是两档的契约，且行内值是测试读得到的。
      这里只放外观——颜色、描边、阴影、光标。 */
   padding: 0;
-  border: 2px solid var(--accent);
+  /* 头像铺满这颗钮：不再有绿底绿边——底色与描边交给图本身，外面只留一圈分离。
+     1px `--border-strong` 是图的边，2px 的 `--surface` 圈把它和页面分开（页面上有深浅两种底）。 */
+  border: 1px solid var(--border-strong);
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--surface);
   color: var(--surface);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent), 0 10px 24px rgb(0 0 0 / 55%);
+  box-shadow: 0 0 0 2px var(--surface), 0 6px 16px rgb(0 0 0 / 32%);
   cursor: grab;
 }
 
 .agent-dock__button:hover {
-  background: color-mix(in srgb, var(--accent) 82%, var(--surface));
+  border-color: var(--accent);
 }
 
 .agent-dock__button:active {

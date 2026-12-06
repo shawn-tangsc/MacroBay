@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, type ReactNode } from 'react'
 
 import type { AppSettings } from '@platform/settings/schema/appSettings'
 import { LoadingState } from '@platform/ui/components/loading'
@@ -40,7 +40,7 @@ import { createSettingsDraftOwnerPort, type SettingsDraftOwner } from './setting
 import { AssistantPage } from './assistants/AssistantPage'
 import { AgentPage } from './agents/AgentPage'
 import { ProductContributionHost } from './workspace/ProductContributionHost'
-import { AgentDockHost } from '@platform/ui/components/agent-dock'
+import { ShellAgentDock } from './agentDock'
 import { createWorkspacePageContentProvider } from './workspace/workspacePageContentProvider'
 import { findProductMenuEntry } from './navigation/mergeShellNavigation'
 import { isBuiltInNavItemId } from './navigation/builtInNavEntries'
@@ -114,28 +114,6 @@ export type AppShellViewProps = {
   onUpdateSettings: (patch: import('@platform/settings/schema/appSettings').AppSettingsPatch) => Promise<void>
 }
 
-/**
- * 工作区的窄档上界（px）：窄档是**形态切换**（底部抽屉），不是把这颗浮钮缩小。
- *
- * 停靠位要据此决定「渲染不渲染浮钮」——所以这一条必须由壳层给出，组件不读媒体查询：
- * 读 CSS 断点等于把「藏起来」当成「换形态」。
- */
-const NARROW_VIEWPORT_QUERY = '(max-width: 960px)'
-
-function useNarrowViewport(): boolean {
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia(NARROW_VIEWPORT_QUERY).matches)
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined
-    const query = window.matchMedia(NARROW_VIEWPORT_QUERY)
-    const onChange = (): void => setNarrow(query.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return narrow
-}
-
 export function AppShellView(props: AppShellViewProps): React.ReactElement {
   const {
     t, settings, appInfo, products, activeNavKey, sidebarNavLayout, onActivateNavKey,
@@ -145,20 +123,8 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
     shellWorkspacePages, settingsDraftOwner, getAntdTheme, renderSettings, onUpdateSettings: updateSettings
   } = props
   const activateNavKey = onActivateNavKey
-  const setActiveNavKey = onActivateNavKey
   // 通知中心那颗「去设置」：只有产品声明了抽屉、且有唯一产品页可落时才存在；否则 null（不渲染）。
   const notificationSettingsEntry = resolveNotificationCenterSettingsEntry(undefined, productMenuEntries)
-  /**
-   * 全局 Agent 停靠位：**只在这一页属于某个产品时才认那一份**，内置页（助手 / Agent / 嵌入页）
-   * 传 `null`——宿主据此写死「不叠加，一个停靠位一份内容」，而不是自己猜。
-   */
-  const activeProductId = findProductMenuEntry(activeNavKey, productMenuEntries)?.productId ?? null
-  /**
-   * 窄档由**页面容器的宽度**判，不靠 CSS 藏：窄档的形态是底部抽屉，不是把这颗浮钮缩小。
-   * 960 是工作区窄档的上界（与看板侧同一个断点口径）。
-   */
-  const narrowViewport = useNarrowViewport()
-
 
   function renderWorkspace(): React.ReactElement {
     return (
@@ -454,7 +420,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
         items={inUseRetiredModels}
         onChangeModel={() => {
           setSettingsPanelKey('models')
-          setActiveNavKey('settings')
+          activateNavKey('settings')
         }}
       />
 
@@ -522,14 +488,7 @@ export function AppShellView(props: AppShellViewProps): React.ReactElement {
             timeZone={resolveShellTimeZone(settings.timeZone)}>
             {renderWorkspacePages()}
           </MainWindowPanelArea>
-          {/*
-            全局 Agent 停靠位：**按页面 kind 判，不靠 CSS 藏**。设置 / 偏好 / 模型服务 / 通知中心
-            都是配置面（内置 `settings` 那一页的各个屏），那里不出；工作区页面（含嵌入页，
-            外壳关掉时要回焦这颗钮）出。产品没注册时它自己返回 `null`，不占位。
-          */}
-          {activeNavKey === 'settings'
-            ? null
-            : <AgentDockHost activeProductId={activeProductId} compact={narrowViewport} />}
+          <ShellAgentDock label={t.nav.bypass} labelKey="nav.bypass" />
         </div>
       </main>
       </div>

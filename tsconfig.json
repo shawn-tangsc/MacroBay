@@ -17,6 +17,7 @@
       "@platform/*": ["platform/*"],
       "@products/*": ["products/*"],
       "@renderer/*": ["apps/desktop-shell/src/renderer/src/*"],
+      "@brand/*": ["assets/brand/*"],
       "antd": ["apps/desktop-shell/node_modules/antd"],
       "dayjs": ["apps/desktop-shell/node_modules/dayjs"],
       "lucide-react": ["apps/desktop-shell/node_modules/lucide-react"]
