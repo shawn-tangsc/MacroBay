@@ -216,12 +216,21 @@ describe('自动拉起与两段超时（架构师 ④）', () => {
 })
 
 describe('受限工具集按 preset 判（不再恒 true）', () => {
-  const fetchOk = (): typeof fetch => (async (_url: string | URL, init?: RequestInit) => {
-    if ((init?.method ?? 'GET') === 'GET') return handshake()
-    const body = JSON.parse(String(init?.body)) as { endpoint: string }
-    if (body.endpoint === 'send') return json({ ok: true })
-    return json({ items: [{ role: 'assistant', text: '在。' }] })
-  }) as unknown as typeof fetch
+  // 注：这一组用例**不能**用「冻结时钟 + 空 sleep」——实现靠轮询收敛，冻结时钟会让 for(;;) 永不退出。
+  // 2026-12-06 就是踩在这里：chat 永远返回同一条消息，基线把它吃掉，循环空转 20 分钟。
+  // 正确夹具：发送前为空、发送后追加一条新的助手消息（基线之外），第一次轮询就能拿到。
+  const fetchOk = (): typeof fetch => {
+    let sent = false
+    return (async (_url: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshake()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'send') {
+        sent = true
+        return json({ ok: true })
+      }
+      return json({ items: sent ? [{ role: 'assistant', text: '在。' }] : [] })
+    }) as unknown as typeof fetch
+  }
 
   it('bot 的 preset 就是受限 preset → 放行', async () => {
     const chat = make({
@@ -233,7 +242,7 @@ describe('受限工具集按 preset 判（不再恒 true）', () => {
       sleep: async () => {},
       fetchImpl: fetchOk()
     })
-    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toMatchObject({ ok: true })
+    await expect(chat.sendToDsBot({ conversationKey: 'tg:1', text: 'hi' })).resolves.toEqual({ ok: true, text: '在。' })
   })
 
   it('bot 用的是带 bash 的普通 preset → tools-unrestricted（拒绝）', async () => {
