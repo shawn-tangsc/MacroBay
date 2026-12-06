@@ -42,7 +42,6 @@ import { applyDailyBriefingSchedules } from './jobs/registerDailyBriefingJob'
 import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
-import { findLatestBriefingSessionId } from './daily-briefing/dailyBriefEditorSessionPort'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
@@ -513,12 +512,7 @@ export function getIntelligenceModule(
       agentAllowedTools: () => resolveBriefingRunAllowedTools({
         getView: () => dailyBriefingAiSettings.getView(),
         ...(hooks?.isWebSearchProviderReady ? { isWebSearchProviderReady: hooks.isWebSearchProviderReady } : {})
-      }),
-      // E9「打开会话」：会话 id 只走这一条查找（身份是期 × 语言），列表只消费它的返回值。
-      sessionIdOf: (input) => findLatestBriefingSessionId({
-        ...(hooks?.findAgentSessionByAutomationRef ? { findAgentSessionByAutomationRef: hooks.findAgentSessionByAutomationRef } : {}),
-        ...(hooks?.log ? { log: hooks.log } : {})
-      }, { agentId: 'daily-brief-editor', editionDate: input.date, periodId: input.periodId, locale: input.locale })
+      })
     })
     // The deterministic pass runs once per module start, after the default sources exist and the
     // source runtime is up: a fresh install would otherwise look as if every source were switched

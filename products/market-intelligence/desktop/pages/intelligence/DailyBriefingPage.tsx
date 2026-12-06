@@ -159,7 +159,7 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
       }))
     }
   }, [initialEdition, editions, editionsLoading])
-  const { readyDocument, selected, screenDocument, deleteTarget, onScreenPeriodId, onScreenSession, regenerateDay, screenRerun, editionEventTitles } = briefingScreenEdition({
+  const { readyDocument, selected, screenDocument, deleteTarget, onScreenPeriodId, regenerateDay, screenRerun, editionEventTitles } = briefingScreenEdition({
     view, editions, todayDate, pinnedDate, pickedPeriodId, effectiveLocale, locale, text, timeZone, pageEventTitles: eventTitles
   })
   useEffect(() => {
@@ -325,7 +325,6 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
     text: briefingPushText[locale],
     refreshKey: settingsReloadKey,
     posterRoot: () => shareRef.current,
-    ...(onScreenSession === undefined ? {} : { sessionId: onScreenSession.sessionId })
   }))
   // A ready pane always knows its own date; an emptied one falls back to where the reader was,
   // so a delete never makes the rail jump to today.
@@ -435,7 +434,6 @@ export function DailyBriefingPage({ locale, text, eventTitles, onBack, onConfigu
         editionBar: <DailyBriefingEditionActions
           // 「打开会话」：**按屏幕上这一版的 (date, periodId, locale) 精确命中**历史里那一条的 sessionId。
           // 不取第一版、不按「最近一次生成」猜——历史多版次时打开必须是读者正在看的这一版。
-          {...(onScreenSession === undefined ? {} : { openSession: onScreenSession })}
           text={text}
           resolveText={resolveProductText}
           exportable={screenDocument !== undefined && !contentBlocked}

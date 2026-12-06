@@ -22,9 +22,7 @@ export async function readBriefingListHistory(input: Readonly<{
   /** 这台进程里正在跑的期（`date:periodId:` 前缀），"生成中"是活体事实。 */
   progressKeys: () => Iterable<string>
   /** E9：这一版最新一次生成用的会话 id；`null` 与读失败都在列表里不显示入口。 */
-  sessionIdOf?: (input: Readonly<{ date: string; periodId: string; locale: DailyBriefingLocale }>) => Promise<string | null>
 }>): Promise<Readonly<{ editions: readonly DailyBriefingEditionSummary[]; dates: readonly string[] }>> {
-  const sessionIdOf = input.sessionIdOf
   return readBriefingHistory({
     store: input.store,
     locale: input.locale,
@@ -41,6 +39,5 @@ export async function readBriefingListHistory(input: Readonly<{
       fallbackLocale: input.locale
     }),
     isRunning: (date, periodId) => [...input.progressKeys()].some((key) => key.startsWith(`${date}:${periodId}:`)),
-    ...(sessionIdOf ? { sessionId: (date, periodId, locale) => sessionIdOf({ date, periodId, locale }) } : {})
   })
 }

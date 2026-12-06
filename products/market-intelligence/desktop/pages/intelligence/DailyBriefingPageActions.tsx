@@ -116,7 +116,7 @@ export function DailyBriefingPageActions({ text, resolveText, progress, loading,
   </div>
 }
 
-export function DailyBriefingEditionActions({ text, resolveText, exportable, exportState, copyState, deleteTarget, deleting, generating, runningLabel, regenerateBlockedReason, onExport, onCopy, onDelete, onRegenerate, push, pushText, openSession }: Readonly<{
+export function DailyBriefingEditionActions({ text, resolveText, exportable, exportState, copyState, deleteTarget, deleting, generating, runningLabel, regenerateBlockedReason, onExport, onCopy, onDelete, onRegenerate, push, pushText }: Readonly<{
   text: DailyBriefingText
   resolveText: (key: string) => string
   /** 有可读版次：五颗一起亮；没有就一起禁用，原因写在整组下面一句。 */
@@ -143,11 +143,9 @@ export function DailyBriefingEditionActions({ text, resolveText, exportable, exp
    * 当前显示那一版的会话（E9）。按 `(date, periodId, locale)` 精确命中才给——没有就不传，
    * 顶上那颗**整颗不渲染**（不画禁用占位：那等于承诺"本来该有"）。
    */
-  openSession?: Readonly<{ sessionId: string; label: string }>
 }>): React.ReactElement {
   const confirm = useConfirm()
   // 「这次没打开」只对当前这一版说一句；再点是**真的再读一次**（与行尾当时同一条规矩）。
-  const [sessionNotOpened, setSessionNotOpened] = useState(false)
   // 没有可读版次时五颗一起禁用。**原因不在这条栏里另写一句**：正文的空态已经说明这一版为什么
   // 没有内容，栏上再写一遍就是同一件事两个出处，还会把吸顶栏撑高。
   const blocked = !exportable
@@ -175,21 +173,6 @@ export function DailyBriefingEditionActions({ text, resolveText, exportable, exp
   // `sticky`、不需要判定"是否吸住"，也不需要滚动时换一套外观——静止与滚动时它看起来一样。
   return <div className="mi-daily-briefing-page__report-slot">
   <div className="mi-daily-briefing-page__report-bar" data-action-group="edition">
-      {/* 「打开会话」在「重新生成」左边：读者刚看完这一版，下一件事是回它的编辑会话。
-          与其余动作同一个 `Button` + 同一个类，不另造样式；没有会话时整颗不出现。 */}
-      {openSession === undefined ? null : <Button className="mi-briefing-tool__btn" data-toolbar-action="open-session"
-        aria-label={openSession.label}
-        onClick={() => {
-          setSessionNotOpened(false)
-          void openBriefingSessionWithShell(openSession.sessionId)
-            .then((opened) => { if (!opened) setSessionNotOpened(true) })
-            .catch(() => setSessionNotOpened(true))
-        }}>
-        {text.history.openSession}
-      </Button>}
-      {sessionNotOpened ? <span className="mi-daily-briefing__session-not-opened" data-session-not-opened="true" role="status">
-        {text.history.sessionNotOpened}
-      </span> : null}
       {/* 第一颗是"这一版重跑一次"：它作用于当前打开的期号 + 语言，与页面顶部那颗"今天出不出"不是
           同一件事——两颗都在页面上，但管的是不同的东西。 */}
       <Button className="mi-briefing-tool__btn" data-toolbar-action="regenerate-edition"

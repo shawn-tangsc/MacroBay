@@ -8,7 +8,6 @@ import {
   type DailyBriefingWindowHours
 } from '../../../contracts/dailyBriefing'
 import { briefingEventTitles } from './briefingEventTitles'
-import { briefingOnScreenSession } from './briefingOnScreenSession'
 import { railClock } from './DailyBriefingHistoryRail'
 import { briefingDocument } from './dailyBriefingMode'
 import type { DailyBriefingPageViewState } from './dailyBriefingPageViewState'
@@ -39,7 +38,6 @@ export function briefingScreenEdition(input: Readonly<{
   screenDocument: DailyBriefingDocument | undefined
   deleteTarget: Readonly<{ date: string; clock: string; language: DailyBriefingLocale; periodId: string }> | undefined
   onScreenPeriodId: string
-  onScreenSession: Readonly<{ sessionId: string; label: string }> | undefined
   regenerateDay: string | undefined
   screenRerun: Readonly<{ periodTime: string; windowHours?: DailyBriefingWindowHours }> | undefined
   editionEventTitles: Readonly<Record<string, string>>
@@ -71,12 +69,7 @@ export function briefingScreenEdition(input: Readonly<{
     return { date: screenDocument.edition.date, clock: railClock(period.periodTime, input.timeZone), language: screenDocument.edition.locale, periodId: period.periodId }
   })()
   /** 屏幕上这一版的身份：正文里写着的那一期，取不到才退回当前选中/默认期。 */
-  const onScreenPeriodId = screenDocument?.edition.periodId ?? input.pickedPeriodId ?? DEFAULT_PERIOD_ID
-  /** 屏幕上这一版的会话（E9）；判据与「为空就不渲染」都在 `briefingOnScreenSession` 里。 */
-  const onScreenSession = screenDocument && briefingOnScreenSession({
-    editions: input.editions, edition: screenDocument.edition, text: input.text, locale: input.locale, timeZone: input.timeZone
-  })
-  /**
+  const onScreenPeriodId = screenDocument?.edition.periodId ?? input.pickedPeriodId ?? DEFAULT_PERIOD_ID  /**
    * 重跑屏幕上这一版时，截止与窗口取它**自己**的（用户 2026-11-06）。
    *
    * 少了这两样，服务端只能回落到期配置列表第一项（初始化那第 1 期的 07:00），于是"点重新生成，
@@ -98,5 +91,5 @@ export function briefingScreenEdition(input: Readonly<{
     pageTitles: input.pageEventTitles
   })
 
-  return { readyDocument, selected, screenDocument, deleteTarget, onScreenPeriodId, onScreenSession, regenerateDay, screenRerun, editionEventTitles }
+  return { readyDocument, selected, screenDocument, deleteTarget, onScreenPeriodId, regenerateDay, screenRerun, editionEventTitles }
 }

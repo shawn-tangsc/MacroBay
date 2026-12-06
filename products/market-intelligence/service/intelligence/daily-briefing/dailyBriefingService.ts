@@ -136,7 +136,6 @@ export function createDailyBriefingService(deps: Readonly<{
    * E9：这一版最新一次生成用的会话 id。**查不到或读失败都返回 `null`**——列表据此不显示
    * 「打开会话」，而不是显示一个禁用占位（那等于承诺"本来该有"）。
    */
-  sessionIdOf?: (input: Readonly<{ date: string; periodId: string; locale: DailyBriefingLocale }>) => Promise<string | null>
   noticeSubmit?: DailyBriefingNoticeSubmit; /** 出图（自动推送带图）：缺省＝不出图，行为回到只发正文。 */ renderPoster?: import('./briefingPosterProducer').BriefingPosterProducer['render']
   /** 结构化诊断（appLog）：导读被扣时那条日志走它；缺省时只是不记。 */
   log?: import('./dailyBriefReadinessGate').BriefingDiagnosticLog
@@ -455,7 +454,6 @@ export function createDailyBriefingService(deps: Readonly<{
       periods: await (deps.readPeriods?.().catch(() => []) ?? Promise.resolve([])),
       // "Generating" is a live fact: the stored run row outlives the process that wrote it.
       progressKeys: () => runs.progress.keys(),
-      ...(deps.sessionIdOf ? { sessionIdOf: deps.sessionIdOf } : {})
     })
     return { state: 'available', result: { editions: listed.editions, dates: listed.dates, today: window.date } }
   }
