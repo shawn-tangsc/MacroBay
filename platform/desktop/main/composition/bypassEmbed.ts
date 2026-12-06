@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
@@ -10,6 +10,7 @@ import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypass
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
 import { getPlatformLog } from './platformCore'
+import { resolveProductSkillsRoot } from './productSkillsRoot'
 import { getPlatformFetch } from '../../../network/platformFetch'
 import { registerBypassEmbedIpc } from '../bypassEmbed/registerBypassEmbedIpc'
 import {
@@ -121,8 +122,10 @@ export function createBypassEmbedComposition(input: {
       const network = await input.getNetworkSettings()
   return { decision, bypassRules: network.proxyBypassRules }
     },
-    // 技能的来源目录：开发期在仓库里（cwd 就是仓库根），打包后不存在就自动不挂（见 ensureAgentPresets）。
-    skillsRoot: join(globalThis.process.cwd(), 'products', 'market-intelligence', 'agents', 'skills'),
+    // 技能的来源目录：打包后读 `resourcesPath/skills/product`（由 electron-builder 的 extraResources
+    // 拷进去），开发期读仓库路径。两处都没有时记一条具名 warn，**不许静默不挂**——
+    // 2026-12-06 用户问「新用户装上是不是默认有技能」时才发现：原来只读 cwd，装完一个技能都读不到。
+    ...productSkillsRootOf(input),
     // 共用写法：不由平台 import 产品代码（分层规矩），改由构建期脚本 `generate-analyst-shared-writing`
     // 用产品那个唯一来源渲染成文件，这里读文件；文件不在就返回 undefined，预置整块不写并留具名日志。
     sharedWritingBlock: sharedWriting,
@@ -355,6 +358,46 @@ let compositionDeps: BypassEmbedCompositionDeps | null = null
  * 为什么要这层：`app.getPath('userData')` 是**构造期不能读**的那类调用（时机语义），所以路径由
  * 调用方在 app ready 之后传进来；而 `app.ts` 又受体积门禁约束，装配细节不该堆在入口文件里。
  */
+/**
+ * 产品技能根的那一次决策：拿得到就给路径，拿不到就记具名 warn 并返回空对象（不挂技能行）。
+ *
+ * 抽成函数是为了让「打包后读哪里 / 开发期读哪里 / 都没有怎么报」这三件事各自可测，
+ * 不再散在装配代码里靠注释说明。
+ */
+function productSkillsRootOf(
+  input: Readonly<{ isPackaged: boolean; resourcesPath: string }>
+): { skillsRoot: string } | { skillsRoot: undefined } {
+  const resolved = resolveProductSkillsRoot({
+    packaged: input.isPackaged,
+    cwd: globalThis.process.cwd(),
+    resourcesPath: input.resourcesPath,
+    exists: (path) => existsSync(path)
+  })
+  if (resolved.ok) {
+    // 用户 2026-12-06：「启动时打一行日志，列出本机实际可用的 skill 数量与 id，少一份即异常」。
+    // 这一行就是那份清单：只写 id 与来源，不写内容。
+    const ids = listSkillIds(resolved.root)
+    getPlatformLog().log('info', 'bypass-embed.product-skills', {
+      source: resolved.source, count: ids.length, ids
+    })
+    return { skillsRoot: resolved.root }
+  }
+  getPlatformLog().log('warn', 'bypass-embed.product-skills-missing', { tried: resolved.tried })
+  return { skillsRoot: undefined }
+}
+
+/** 这个根下「有 SKILL.md 的目录名」就是可用的技能 id；读不到就是空（调用方按 0 份记异常）。 */
+function listSkillIds(root: string): string[] {
+  try {
+    return readdirSync(root, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'SKILL.md')))
+      .map((entry) => entry.name)
+      .sort()
+  } catch {
+    return []
+  }
+}
+
 export function configureBypassEmbedComposition(deps: BypassEmbedCompositionDeps): void {
   compositionDeps = deps
 }

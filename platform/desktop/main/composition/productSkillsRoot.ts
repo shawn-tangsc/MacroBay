@@ -1,0 +1,57 @@
+/**
+ * Owner: platform/desktop/main/composition。
+ *
+ * **产品技能目录在两种环境下的解析**（2026-12-06，用户问「新用户安装是不是默认装上了」）。
+ *
+ * 背景：技能目录原来是 `join(process.cwd(), 'products', 'market-intelligence', 'agents', 'skills')`——
+ * 开发期 cwd 就是仓库根，所以本机一直好使；打包后 cwd 是用户机器上的任意位置，那个路径不存在，
+ * 于是 `ensureAgentPresets` 整块不挂技能：**十二只 bot 建得出来，却一个技能都读不到**，而且是静默的。
+ *
+ * 现在两处各说各的位置：
+ * - 打包后：`process.resourcesPath/skills/product`（由 `electron-builder.yml` 的 `extraResources` 拷进去）；
+ * - 开发期：仓库里的 `products/market-intelligence/agents/skills`。
+ *
+ * 两处都不存在时**不静默**：返回 `missing: true` 与具体候选路径，由调用方写一条具名 warn。
+ * 这里只做路径决策，不读文件内容、不碰产品代码（分层规矩：平台不许 import 产品模块）。
+ */
+
+/** 打包后产品技能在 `resourcesPath` 下的相对目录——必须与 `electron-builder.yml` 的 `to:` 一字不差。 */
+export const PRODUCT_SKILLS_RESOURCE_DIR = 'skills/product'
+
+/** 开发期仓库内的相对目录（cwd 是仓库根时用它）。 */
+export const PRODUCT_SKILLS_DEV_DIR = 'products/market-intelligence/agents/skills'
+
+export type ProductSkillsRoot =
+  | Readonly<{ ok: true; root: string; source: 'packaged' | 'development' }>
+  /** 两处都不存在：调用方必须记一条具名 warn，不许当「这次不需要技能」处理。 */
+  | Readonly<{ ok: false; tried: readonly string[] }>
+
+export function resolveProductSkillsRoot(input: Readonly<{
+  /** `app.isPackaged`：打包后为 true。 */
+  packaged: boolean
+  cwd: string
+  resourcesPath?: string | undefined
+  exists: (path: string) => boolean
+}>): ProductSkillsRoot {
+  const packagedPath = input.resourcesPath === undefined
+    ? undefined
+    : joinPath(input.resourcesPath, PRODUCT_SKILLS_RESOURCE_DIR)
+  const devPath = joinPath(input.cwd, PRODUCT_SKILLS_DEV_DIR)
+  // 顺序按环境：打包后先看资源目录（开发期那条在用户机器上根本不存在，先看它只是白等一次 stat）。
+  const candidates = input.packaged
+    ? [packagedPath, devPath].filter((path): path is string => path !== undefined)
+    : [devPath, packagedPath].filter((path): path is string => path !== undefined)
+  for (const candidate of candidates) {
+    if (input.exists(candidate)) {
+      return { ok: true, root: candidate, source: candidate === packagedPath ? 'packaged' : 'development' }
+    }
+  }
+  return { ok: false, tried: candidates }
+}
+
+/** 只拼路径、不 import node:path：这个模块要被渲染层无关的纯测试直接跑（也免得给平台加依赖）。 */
+function joinPath(base: string, relative: string): string {
+  const trimmed = base.endsWith('/') || base.endsWith('\\') ? base.slice(0, -1) : base
+  const separator = trimmed.includes('\\') && !trimmed.includes('/') ? '\\' : '/'
+  return `${trimmed}${separator}${relative.split('/').join(separator)}`
+}

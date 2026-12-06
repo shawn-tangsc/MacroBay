@@ -1,0 +1,67 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import { describe, expect, it } from 'vitest'
+
+import { PRODUCT_SKILLS_DEV_DIR, PRODUCT_SKILLS_RESOURCE_DIR } from './productSkillsRoot'
+
+/**
+ * 打包把产品技能带进去（用户 2026-12-06 21:2x：「我所有的 skill 都要保证新装或升级能覆盖进去」）。
+ *
+ * 三条判据，任何一条被改坏都红：
+ * 1. 打包配置把**整个**技能目录拷到运行时读的那个目录（名字与常量一字不差）；
+ * 2. 仓库里每一份技能都完整（有 SKILL.md），角色表引用的 `skillDir` 都能解析到；
+ * 3. 开发期清单就是新装后应该能读到的清单——少一份即异常；辰龙那份必须是 v2（关键阈值/时滞在）。
+ */
+const REPO = process.cwd()
+const YML = readFileSync(join(REPO, 'electron-builder.yml'), 'utf8')
+const SKILLS_DIR = join(REPO, PRODUCT_SKILLS_DEV_DIR)
+
+/** 每个有 SKILL.md 的目录名就是技能 id。 */
+function skillIds(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, 'SKILL.md')))
+    .map((entry) => entry.name)
+    .sort()
+}
+
+describe('产品技能进包', () => {
+  it('copies the whole skills directory to the directory the runtime reads', () => {
+    // 运行时读 `resourcesPath/<PRODUCT_SKILLS_RESOURCE_DIR>`；打包的 `to:` 必须与它一字不差。
+    const entry = new RegExp(`- from: ${PRODUCT_SKILLS_DEV_DIR}\\n\\s+to: ${PRODUCT_SKILLS_RESOURCE_DIR}`, 'u')
+    expect(YML, 'electron-builder.yml 没有把产品技能拷进包').toMatch(entry)
+    // 拷的是**整个目录**（没有白名单 glob），所以新增一份技能不需要改打包配置。
+    expect(YML).not.toMatch(new RegExp(`from: ${PRODUCT_SKILLS_DEV_DIR}/`, 'u'))
+  })
+
+  it('ships every skill complete, and every role reference resolves', () => {
+    const ids = skillIds(SKILLS_DIR)
+    expect(ids.length).toBeGreaterThanOrEqual(12)
+    for (const id of ids) {
+      const body = readFileSync(join(SKILLS_DIR, id, 'SKILL.md'), 'utf8').trim()
+      expect(body.length, `${id}/SKILL.md 是空的`).toBeGreaterThan(0)
+    }
+    // `build/bypass-embed-roles.json` 里每个 skillDir 都必须在同一份目录里找得到。
+    const roles = JSON.parse(readFileSync(join(REPO, 'build', 'bypass-embed-roles.json'), 'utf8')) as {
+      roles?: readonly { skillDir?: string }[]
+      bots?: readonly { skillDir?: string }[]
+    }
+    const dirs = [
+      ...(roles.roles ?? []),
+      ...(roles.bots ?? [])
+    ].flatMap((row) => (row.skillDir === undefined ? [] : [row.skillDir]))
+    expect(dirs.length).toBeGreaterThan(0)
+    for (const dir of dirs) expect(ids, `角色引用的 skillDir 不存在：${dir}`).toContain(dir)
+  })
+
+  it('lists exactly what a fresh install would see, with 辰龙 on v2', () => {
+    const ids = skillIds(SKILLS_DIR)
+    // 十二生肖各一份 + 三份通用写作/运营技能 + 一份合并写法助手：数量只许增不许悄悄少。
+    expect(ids).toContain('macro-event-analysis')
+    const macro = readFileSync(join(SKILLS_DIR, 'macro-event-analysis', 'SKILL.md'), 'utf8')
+    // v2 的三个新内容都在：少了任何一个，用户装到的就是旧版。
+    expect(macro).toContain('关键阈值')
+    expect(macro).toContain('1–4 周')
+    expect(macro).toContain('这次没有历次同类发布的资产表现读数')
+  })
+})

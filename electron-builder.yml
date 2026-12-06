@@ -31,6 +31,12 @@ asar: false
 extraResources:
   - from: resources/skills
     to: skills
+  # 产品自带的智能体技能（十二生肖各自的 SKILL.md，含辰龙 v2）：运行时从
+  # `process.resourcesPath/skills/product` 只读挂载（见 composition/productSkillsRoot.ts）。
+  # **整目录拷**，所以新增一份技能不需要改这里；目标目录与运行时那个常量一字不差，
+  # `productSkillsPackaging.test.ts` 守住这条对应关系。
+  - from: products/market-intelligence/agents/skills
+    to: skills/product
   # 产物溯源：写入提交哈希、tag、dirty、版本、构建时刻与平台架构（白名单见
   # platform/desktop/packaging/buildInfo.ts）。build/ 由 `pnpm build:info` 在打包前生成。
   - from: build/build-info.json
