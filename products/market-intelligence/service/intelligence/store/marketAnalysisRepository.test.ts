@@ -284,6 +284,21 @@ describe('marketAnalysisRepository', () => {
     repository.close()
   })
 
+  it('records who wrote a run, keeps the first author, and leaves old rows unknown', () => {
+    // 用户 2026-12-06：失败明细要能说出「谁写的」。DSH 生肖 bot 的 session id 写进 author_bot_id；
+    // 产品侧作者不写（留空＝「这次没记录是谁写的」）。
+    const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+    repository.appendEventGroup(group())
+    repository.appendSnapshot(snapshot('mi-es-A1', 'mi-eg-0001', 'A'))
+    repository.enqueueRun(run('mi-ar-0001', 'mi-eg-0001', 'mi-es-A1', 'key-1'))
+    expect(repository.getRun('mi-ar-0001')?.authorBotId ?? null).toBeNull()
+    expect(repository.recordRunAuthor('mi-ar-0001', 'session-1046036e')).toBe(true)
+    expect(repository.getRun('mi-ar-0001')?.authorBotId).toBe('session-1046036e')
+    repository.recordRunAuthor('mi-ar-0001', 'session-other')
+    expect(repository.getRun('mi-ar-0001')?.authorBotId).toBe('session-1046036e')
+    repository.close()
+  })
+
   it('records the model a run will call, and never overwrites the queued choice', () => {
     // 启动恢复补排的运行入队时没有模型；调用前补写它，失败时那一行才留得下「用的是谁」。
     const repository = createMarketAnalysisRepository({ filePath: ':memory:' })

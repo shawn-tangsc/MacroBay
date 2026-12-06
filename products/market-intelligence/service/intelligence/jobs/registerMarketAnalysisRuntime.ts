@@ -187,6 +187,9 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
       : {}),
     timeZone,
     structuredModelInvocation: input.structuredModelInvocation,
+    ...(repository.recordRunAuthor === undefined
+      ? {}
+      : { recordRunAuthor: (runId: string, botId: string) => repository.recordRunAuthor!(runId, botId) }),
     now,
     idFactory: () => randomUUID(),
     ...(input.getAppLanguage ? { getLanguage: input.getAppLanguage } : {}),

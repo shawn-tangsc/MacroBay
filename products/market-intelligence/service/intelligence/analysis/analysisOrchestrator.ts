@@ -114,6 +114,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    * 返回是否真的写入了（并发/已终态时可能不写）。
    */
   recordRunModel?: (id: string, model: Readonly<{ providerId: string; modelId: string }>) => boolean
+  /** 记下这次是谁写的（DSH 生肖 bot 的真实 bot id）。产品侧作者不写，留空。 */
+  recordRunAuthor?: (runId: string, botId: string) => boolean
 }>): Readonly<{ run: (input: { analysisRunId: string; signal?: AbortSignal; significanceSignals?: readonly unknown[] }) => Promise<AnalysisOrchestratorResult> }> {
   // 收尾那三段（取消 / 失败 / 至多一条通知）在 `analysisRunTermination`：它们只碰运行行与通知出口。
   const { cancel, fail, announceRunOutcome } = createRunTermination({
@@ -276,6 +278,10 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         // reached it. That is a provider fault we can name no further than "other".
         if (ioRecord) deps.repository.analysisIo?.complete({ id: ioRecord.id, outputStatus: 'transport-error', failureDetailCode: 'provider-other' })
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'provider-other')
+      }
+      // 谁写的：DSH 作者在 trace 里带 bot 的 session id；产品侧作者没有这一层，留空。
+      if (invocation.trace.providerId === 'dsh' && typeof invocation.trace.modelId === 'string') {
+        deps.recordRunAuthor?.(runRecord.id, invocation.trace.modelId)
       }
       if (ioRecord) {
         deps.repository.analysisIo?.complete({

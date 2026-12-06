@@ -13,6 +13,7 @@ import type {
   TimelineEntry
 } from '../../../contracts/marketAnalysisContracts'
 import { PREDICTION_LEDGER_SHAPE_POLICY } from '../../../contracts/marketAnalysisContracts'
+import { recordRunAuthor as recordRunAuthorIn } from './marketAnalysisRunAuthor'
 import {
   parseSignalEvidence, signalEvidenceJson, type SignalEvidence
 } from '../../../contracts/moduleSignalEvidence'
@@ -130,7 +131,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
         values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(value.id, value.schemaVersion, value.analysisKind, value.moduleId ?? null, value.triggerEventKey ?? null, value.eventGroupId, value.snapshotId, value.snapshotHash, value.analysisPhase, value.triggerKey, value.idempotencyKey, value.status, value.attempt, value.retryOfRunId, value.modelProviderId, value.modelId, value.policyVersion, value.promptVersion, value.skillVersion, value.outputSchemaVersion, value.jobRunId, value.traceId, value.failureCode, value.failureDetailCode, value.validationMode ?? null, value.queuedAt, value.startedAt, value.completedAt)
       // 返回的就是落库的那一行：写侧把缺席归一成 null，回给调用方的对象不能还是缺席——
       // 否则同一个入队方第一次拿到缺席、重复入队拿到 null，两种「没有模块」在下游成了两个东西。
-      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
+      return { created: true, run: { ...value, moduleId: value.moduleId ?? null, authorBotId: value.authorBotId ?? null, triggerEventKey: value.triggerEventKey ?? null } }
     },
     getRun(id: string) { const row = sqlite.database.prepare('select * from mi_analysis_runs where id = ?').get(id) as Row | undefined; return row ? fromRun(row) : undefined },
     listRuns() { return (sqlite.database.prepare('select * from mi_analysis_runs order by queued_at desc, id desc').all() as Row[]).map(fromRun) },
@@ -157,15 +158,11 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     claimRun(id: string, startedAt: string) {
       return Number(sqlite.database.prepare("update mi_analysis_runs set status='running', started_at=? where id=? and status='queued'").run(startedAt, id).changes) === 1
     },
-    /**
-     * 调用前把「这次要用哪个模型」写回运行行。
-     *
-     * 启动恢复补排的旧运行入队时没有模型；失败时那一行同样要是空的，事后就再也说不清是谁被调了。
-     * 只填空缺，不覆盖已有选择：运行行上的模型是入队那一刻的事实。
-     */
+    /** 调用前把「这次要用哪个模型」写回运行行（只填空缺：运行行上的模型是入队那一刻的事实）。 */
     recordRunModel(id: string, model: Readonly<{ providerId: string; modelId: string }>) {
       return Number(sqlite.database.prepare('update mi_analysis_runs set model_provider_id=coalesce(model_provider_id,?), model_id=coalesce(model_id,?) where id=?').run(model.providerId, model.modelId, id).changes) === 1
     },
+    recordRunAuthor: (id: string, botId: string) => recordRunAuthorIn(sqlite.database, id, botId), // 谁写的（实现见 marketAnalysisRunAuthor）
     /**
      * 写入一条成功记录。
      *

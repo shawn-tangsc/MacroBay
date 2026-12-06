@@ -11,6 +11,8 @@ export function ensureRunColumns(database: DatabaseSync): void {
   const columns = (database.prepare('pragma table_info(mi_analysis_runs)').all() as Record<string, unknown>[]).map(row => String(row.name))
   // The criterion a run was judged by.
   if (!columns.includes('validation_mode')) database.exec('alter table mi_analysis_runs add column validation_mode text')
+  // 这一次是谁写的：DSH 生肖 bot 的真实 bot id（session-…）；产品侧作者留空。可空、不回填。
+  if (!columns.includes('author_bot_id')) database.exec('alter table mi_analysis_runs add column author_bot_id text')
   // The run that opened the current failure episode, so a restart can still name it.
   if (!columns.includes('notification_episode_run_id')) database.exec('alter table mi_analysis_runs add column notification_episode_run_id text')
   // The one transport retry a run may take: when it was claimed, and how it ended. Two columns rather

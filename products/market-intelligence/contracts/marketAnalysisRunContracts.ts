@@ -50,6 +50,11 @@ export type AnalysisRun = Readonly<{
    */
   moduleId?: ModuleSignalModuleId | null
   /**
+   * 这次是谁写的：DSH 生肖 bot 的真实 bot id（`session-…`）。三态与 moduleId 同一套：
+   * 字段缺席＝旧行不知道；null＝产品侧作者；有值＝那只 bot。
+   */
+  authorBotId?: string | null
+  /**
    * 这次运行分析的那一场发布（`eventKey`，如 `US.CPI`）。三态与 `moduleId` 同一套：
    * 缺席＝上一版写下的行（确实不知道）、`null`＝新行但没有发布身份、有值＝日历发布触发。
    * 写入时每次都要给（值或 `null`）；只有日历发布路径会带值，别的触发一律 `null`。

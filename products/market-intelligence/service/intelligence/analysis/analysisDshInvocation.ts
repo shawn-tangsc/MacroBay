@@ -36,7 +36,6 @@ export type DshAnalysisInvocation = Readonly<{
 export type DshAnalysisRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
 
 const PROVIDER_ID = 'dsh'
-const MODEL_ID = 'dsh-bot'
 
 /** 一份请求变成**一条**给 bot 的消息：系统规则在上，实测数据在下（bot 端不需要多轮历史）。 */
 export function dshPromptOf(messages: readonly StructuredModelMessage[]): string {
@@ -51,12 +50,13 @@ export function createDshAnalysisInvocation(deps: Readonly<{
   const now = deps.now ?? (() => Date.now())
   // 同一次运行会有首轮、修复轮：幂等键带上轮次，重试同一轮才命中同一个 key。
   const turns = new Map<string, number>()
-  const traceOf = (taskId: string, startedAt: number, errorCode?: SafeModelInvocationTrace['errorCode']): SafeModelInvocationTrace => ({
-    taskId, providerId: PROVIDER_ID, modelId: MODEL_ID, durationMs: now() - startedAt,
+  // `modelId` 就是这次写它的那只 bot 的 session id：运行行据此记下「谁写的」。
+  const traceOf = (taskId: string, startedAt: number, botId: string | undefined, errorCode?: SafeModelInvocationTrace['errorCode']): SafeModelInvocationTrace => ({
+    taskId, providerId: PROVIDER_ID, ...(botId === undefined ? {} : { modelId: botId }), durationMs: now() - startedAt,
     ...(errorCode === undefined ? {} : { errorCode })
   })
-  const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>): StructuredModelTaskResult<TOutput> =>
-    ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, errorCode) })
+  const failure = <TOutput>(taskId: string, startedAt: number, errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>, botId?: string): StructuredModelTaskResult<TOutput> =>
+    ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, botId, errorCode) })
 
   return Object.freeze({
     buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...buildDshAnalysisTaskMessages(input)],
@@ -83,21 +83,21 @@ export function createDshAnalysisInvocation(deps: Readonly<{
         const code = result.outcome.state === 'timeout' ? 'timeout'
           : result.outcome.state === 'unavailable' ? 'model-not-ready'
             : 'provider-error'
-        return failure<TOutput>(request.taskId, startedAt, code)
+        return failure<TOutput>(request.taskId, startedAt, code, runtime.botId)
       }
       let parsed: unknown
       try {
         parsed = JSON.parse(result.outcome.text)
       } catch {
-        return failure<TOutput>(request.taskId, startedAt, 'invalid-json')
+        return failure<TOutput>(request.taskId, startedAt, 'invalid-json', runtime.botId)
       }
       let output: TOutput
       try {
         output = request.parse(parsed)
       } catch {
-        return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed')
+        return failure<TOutput>(request.taskId, startedAt, 'schema-validation-failed', runtime.botId)
       }
-      return { ok: true, output, providerId: PROVIDER_ID, modelId: MODEL_ID, trace: traceOf(request.taskId, startedAt) }
+      return { ok: true, output, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
     }
   })
 }
