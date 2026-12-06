@@ -197,4 +197,20 @@ describe('bundling boundary', () => {
 
     expect(boundary).toMatch(/^[0-9a-f]{16}$/)
   })
+
+  it('asks the model for plain text on phone channels only — one sentence, per language', () => {
+    // 用户 2026-12-06 改口径：不做硬转换，在 prompt 里说清楚。只挂在频道入站这条包装里。
+    const zh = buildGuardNotice(channelMetadata, 'zh-CN')
+    expect(zh).toContain('只用纯文本')
+    expect(zh).not.toContain('no markdown headings')
+    const en = buildGuardNotice(channelMetadata, 'en-US')
+    expect(en).toContain('use plain text only')
+    expect(en).not.toContain('只用纯文本')
+    // 搜索与工具输出不加这条：它们不是「回话给手机」。
+    expect(buildGuardNotice(webMetadata, 'zh-CN')).not.toContain('只用纯文本')
+    expect(buildGuardNotice({ kind: 'mcp', serverKey: 's', toolName: 't' }, 'zh-CN')).not.toContain('只用纯文本')
+    // 整段包装里也要真的带上（不是只存在于某个常量里）。
+    expect(guardExternalContent('你好', channelMetadata, 'full', { language: 'zh-CN' }).guardedText)
+      .toContain('只用纯文本')
+  })
 })

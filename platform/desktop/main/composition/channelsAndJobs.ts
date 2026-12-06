@@ -242,7 +242,9 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     },
     // Untrusted external text is wrapped and narrowly screened before it is encrypted and stored.
     contentGuard: createChannelInboundContentGuard({
-      channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId)
+      channelTypeForChannel: (channelId) => channelManagementRepository.channelType(channelId),
+      // 那一句「用纯文本回话」按读者语言选中英；读不到设置就用英文。
+      getLanguage: async () => (await settingsStore.get()).language
     }),
     onInitialClaimAvailable: (dispatchId) => channelInboundExecutionRunner.onInitialClaim(channelInboundService, dispatchId),
     // 「打开这条频道的会话」：会话 id 只在主进程里查、只用一次，渲染层拿不到（见 channelConversationBindings）。

@@ -123,7 +123,7 @@ export type ChannelInboundGuardDecision = {
   rejection: 'channel-content-rejected' | null
 }
 
-export type ChannelContentGuard = (facts: ChannelInboundFacts) => ChannelInboundGuardDecision
+export type ChannelContentGuard = (facts: ChannelInboundFacts) => ChannelInboundGuardDecision | Promise<ChannelInboundGuardDecision>
 
 export type ChannelInboundPayload = {
   providerMessageKey: string | null

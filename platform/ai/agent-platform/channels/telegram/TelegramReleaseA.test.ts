@@ -130,7 +130,7 @@ describe('Telegram Release A contracts', () => {
     expect(api.updates).toHaveBeenCalledTimes(1)
   })
 
-  it('passes lifetime cancellation to typing, segments and one markdown plain retry', async () => {
+  it('passes lifetime cancellation to typing, segments and one plain retry', async () => {
     let current = true
     const controller = new AbortController()
     const calls: Array<{ text: string; plain: boolean; signal?: AbortSignal }> = []
@@ -143,7 +143,9 @@ describe('Telegram Release A contracts', () => {
     // 送达要带上游 message_id：它是唯一能把「发到了」与「发到了别处」分开的证据。
     await expect(transport.send({ channelId: 'channel-a', providerConversationKey: '1', text: 'hello', idempotencyKey: 'opaque' }))
       .resolves.toEqual({ kind: 'delivered', detail: '{"telegramMessageId":1}' })
-    expect(calls).toEqual(expect.arrayContaining([expect.objectContaining({ plain: false, signal: controller.signal }), expect.objectContaining({ plain: true, signal: controller.signal })]))
+    // 正文现在一直按 plain 发（避免 MarkdownV2 被拒后每条发两遍）；上游仍拒一次时只重发一次 plain。
+    expect(calls).toHaveLength(2)
+    expect(calls.every((call) => call.plain === true && call.signal === controller.signal)).toBe(true)
     current = false
     await expect(transport.send({ channelId: 'channel-a', providerConversationKey: '1', text: 'stale', idempotencyKey: 'opaque' })).resolves.toEqual({ kind: 'failed', code: 'delivery-host-unavailable' })
   })
