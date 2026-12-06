@@ -1,3 +1,4 @@
+import { getBypassEmbedComposition } from '@platform/desktop/main/composition/bypassEmbed'
 import { resolveDshBriefRuntime } from '@platform/desktop/main/dsh/dshProcessAccess'
 
 import type { DailyBriefAgentRunner } from './dailyBriefAgentRunner'
@@ -11,7 +12,17 @@ import { createDshBriefRunner } from './dailyBriefDshRunner'
  */
 export function createDailyBriefRunnerForRuntime(): DailyBriefAgentRunner {
   return createDshBriefRunner({
-    resolveRuntime: () => resolveDshBriefRuntime({ botRoleKey: 'zodiac-rabbit' }),
+    resolveRuntime: resolveBriefRuntime,
     timeoutMs: 600_000
   })
+}
+
+/**
+ * 优先用旁路装配已经备好的运行时（它拿着 `bypassEmbedProcess` 的地址与角色解析）；
+ * 装配还没起（或那一版没给）时退回平台自己的访问口。两条都拿不到 → `dsh-unavailable`。
+ */
+async function resolveBriefRuntime(): Promise<Readonly<{ port: never; botId: string }> | undefined> {
+  const composed = getBypassEmbedComposition()?.resolveDshBriefRuntime
+  if (composed !== undefined) return (await composed().catch(() => undefined)) as never
+  return (await resolveDshBriefRuntime({ botRoleKey: 'zodiac-rabbit' })) as never
 }
