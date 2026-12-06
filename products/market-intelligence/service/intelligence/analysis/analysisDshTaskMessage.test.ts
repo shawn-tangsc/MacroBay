@@ -28,6 +28,22 @@ describe('DSH 任务消息', () => {
     expect(text).toContain('directions')
   })
 
+  it('carries the previous session readings, and says so when there are none', () => {
+    const withPrevious = buildDshAnalysisTaskMessages({
+      task: { role: 'scheduledOpen', slot: 'europe', asOf: '2026-12-06T08:00:00.000Z', language: 'zh-CN', trigger: '定时到点：欧洲盘开盘' },
+      facts: [], evidenceRefs: [],
+      previousSession: { triggerKey: 'schedule.asia.open', asOf: '2026-12-06T00:00:00.000Z', readings: [{ metric: 'price-return-24h', value: '-1.86', unit: 'percent', observedAt: '2026-12-06T00:00:00.000Z' }] }
+    })
+    expect(withPrevious[0]!.content).toContain('上一个盘口（schedule.asia.open')
+    expect(withPrevious[0]!.content).toContain('price-return-24h')
+    // 没有上一盘读数时，第一段只能写缺口——消息里必须明确这句话。
+    const withoutPrevious = buildDshAnalysisTaskMessages({
+      task: { role: 'scheduledOpen', slot: 'europe', asOf: '2026-12-06T08:00:00.000Z', language: 'zh-CN', trigger: '定时到点' },
+      facts: [], evidenceRefs: []
+    })
+    expect(withoutPrevious[0]!.content).toContain('这次没有上一盘的读数')
+  })
+
   it('never carries the product-side persona or the profile section', () => {
     const [message] = messages()
     const text = message!.content

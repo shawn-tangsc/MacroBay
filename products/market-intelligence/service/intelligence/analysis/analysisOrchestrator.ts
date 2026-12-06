@@ -34,6 +34,7 @@ import { dshAnalysisAuthorFor } from './analysisDshAuthors'
 import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
+import { previousSessionOf } from './analysisPreviousSession'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -243,7 +244,17 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         },
         facts: withChange.facts ?? [],
         evidenceRefs: withChange.evidenceRefs ?? [],
-        ...(newsRule === undefined ? {} : { taskRules: [newsRule.rule] })
+        ...(newsRule === undefined ? {} : { taskRules: [newsRule.rule] }),
+        ...(isSessionOpenRun && deps.repository.listRuns !== undefined && deps.repository.getSnapshot !== undefined
+          ? (() => {
+            const previous = previousSessionOf(
+              { id: runRecord.id, triggerKey: runRecord.triggerKey, queuedAt: runRecord.queuedAt },
+              deps.repository.listRuns!(),
+              (id) => { const snap = deps.repository.getSnapshot!(id); return snap === undefined ? undefined : { asOf: snap.asOf, facts: snap.facts.map(f => ({ metric: f.metric, value: f.value, unit: f.unit, observedAt: f.observedAt })) } }
+            )
+            return previous === undefined ? {} : { previousSession: previous }
+          })()
+          : {})
       })]
     let invocation: InvocationResult | undefined
     let validated: AnalysisLineValidationResult | undefined

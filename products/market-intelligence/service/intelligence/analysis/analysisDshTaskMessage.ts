@@ -34,6 +34,8 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
   evidenceRefs: readonly unknown[]
   /** 编排器给的额外规则（如舆情那条身份行）；只作任务要求，不覆盖人设。 */
   taskRules?: readonly string[]
+  /** **上一次盘口运行**的关键读数（用户 2026-12-06：「上一盘怎么走」要有读数）。没有就不传。 */
+  previousSession?: Readonly<{ triggerKey: string; asOf: string; readings: readonly Readonly<{ metric: string; value: string | number | null; unit: string | null; observedAt: string | null }>[] }>
 }>): readonly StructuredModelMessage[] {
   const { task } = input
   const lines = [
@@ -58,6 +60,14 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     '**每种事实只引它自己那条证据**：`knownFacts` 里每个 `factRef` 的 `evidenceRefIds` 必须是**这条 fact 自己在输入里带的**那条证据，'
       + '不许借别的事实那条；`marketReaction` 的 `evidenceRefIds` 必须恰好等于它 `factIds` 各自证据的并集，多一条也算错。',
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
+    ...(input.previousSession === undefined
+      ? ['', '## 上一个盘口', '这次没有上一盘的口径读数：第一段只能写「这次没有上一盘的读数」，不许编。']
+      : [
+        '',
+        `## 上一个盘口（${input.previousSession.triggerKey}，asOf ${input.previousSession.asOf}）`,
+        '用这一组读数与下面本次快照的读数并排，算「上一盘期间怎么走」（方向与幅度）；算不出来的项写缺口。',
+        JSON.stringify(input.previousSession.readings, null, 0)
+      ]),
     '',
     '## 本次运行的冻结证据',
     JSON.stringify({ asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }, null, 0)
