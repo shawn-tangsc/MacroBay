@@ -571,17 +571,16 @@
  * 徽记只染描边与图形，不刷文字、不刷底色。深浅两套靠调色板自身的主题值跟着变，所以这里
  * 不需要第二份定义——`analysisPosterBadgeTokens.test.ts` 守住「十二个 token 都能解析到值」。
  */
-.mi-analysis-timeline {
-  /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
-  --mi-badge-box: 22px;
-  --mi-badge-glyph: 15px;
-}
+/* 徽记尺寸不在这里定义：`--mi-badge-box` / `--mi-badge-glyph` 的唯一一处定义在
+   `analysisPosterBadges.css` 的作用域里（时间轴／结论卡／详情／看板共用）。原来这里还有一份
+   22px，盖住了那份，只改一处就是半生效——界面设计 2026-12-06 要求删掉这一份。
+   注意：`.mi-analysis-timeline` 选择器本文件别处仍在用，删的只是这一段变量声明。 */
 
 /* ── 时间轴一行：徽记列 + 正文列（界面设计 2026-11-30 出稿，用户点头） ────────────
    整行仍是一个 button；徽记是它的第一格，正文（昵称 · 时刻 · 状态牌 → 结论 → 最近一次判定）
    是第二格。状态牌是 head 的**直接子元素**：它不进任何截断容器，`data-truncate` 只标在昵称上。 */
 .mi-analysis-timeline__entry {
-  grid-template-columns: var(--mi-badge-box, 22px) minmax(0, 1fr);
+  grid-template-columns: var(--mi-badge-box, 26px) minmax(0, 1fr);
   align-items: start;
   column-gap: 8px;
   /* 右内距留给 chevron：原来只留 12，药丸右缘会被压 2px。 */
@@ -589,16 +588,20 @@
 }
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge {
   display: grid; place-items: center; flex: none;
-  width: var(--mi-badge-box, 22px); height: var(--mi-badge-box, 22px);
+  width: var(--mi-badge-box, 26px); height: var(--mi-badge-box, 26px);
   border: 1.5px solid color-mix(in srgb, var(--mi-badge-color, var(--border)) 55%, var(--border));
-  /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），22px 的方盒正好切成圆。 */
+  /* 正圆用 50%：徽记不是胶囊那一档（999px 只给已登记的胶囊），方盒正好切成圆。 */
   border-radius: 50%;
+  /* 照片由盒子裁进框里（圆/方/虚线圈全由盒子给，图自己不切角）：界面设计 2026-12-06 签字。 */
+  overflow: hidden;
 }
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="square"] { border-radius: 4px; }
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="dashed"] { border-style: dashed; }
 /* 没有 triggerKey 的记录：位置照占，图上不画——列表不会因为缺徽记而参差。 */
 .mi-analysis-timeline__entry > .mi-analysis-timeline__badge[data-shape="none"] { visibility: hidden; }
 .mi-analysis-timeline__badge-glyph { font-size: var(--mi-badge-glyph, 15px); line-height: 1; }
+/* 有头像的生肖走这张图（酉鸡／卯兔）；铺满盒子、等比裁切、不额外留内边距。 */
+.mi-analysis-timeline__badge > img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* `.entry > span` 那条横排规则会命中正文列，这里把它改回竖列。 */
 .mi-analysis-timeline__entry > .mi-analysis-timeline__body {
   display: flex; flex-direction: column; align-items: stretch; gap: 5px;

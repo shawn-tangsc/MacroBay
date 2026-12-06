@@ -30,8 +30,13 @@
   --mi-badge-daily: #FF9F45;
   --mi-badge-calendar-broadcast: #C2703A;
   --mi-badge-unknown: #8D95A3;
-  /* 22px 框 / 15px emoji（20/13 时龙与鸡认不出，界面设计实测）；行高因此 +2px。 */
-  --mi-badge-box: 22px;
+  /*
+   * 26px 框 / 15px emoji（原 22px）。用户 2026-12-06 20:0x：「鸡、兔的头像换成 agent 的头像，可以大一点」，
+   * 界面设计当日签字给 26：平台闭集里已有 26（LoadingSpinner lg），28 是自造档；22→26 是 +18%，
+   * 徽记中心只比首行中心低 5px。**行高不变**——实测 22/26/28/32 四档行高一致（短行 62、多行 104），
+   * 这行的文字块本来就比徽记高，一屏 4 条不受影响。
+   */
+  --mi-badge-box: 26px;
   --mi-badge-glyph: 15px;
 }
 :root[data-theme='light'] :is(.mi-analysis-timeline, .mi-analysis-conclusion-card, .mi-analysis-drawer, .mi-crypto-dashboard) {
