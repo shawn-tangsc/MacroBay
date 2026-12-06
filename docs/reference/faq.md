@@ -69,7 +69,8 @@ credentials protected by the OS keychain. Treat the backup as sensitive.
 
 ## Can I use it commercially? Can I modify it?
 
-Yes. Using, changing, self-hosting and sharing it need no permission and no payment. The one thing
+Yes. The project is AGPL-3.0. Using, changing, self-hosting and sharing it need no permission and
+no payment. The one thing
 not allowed: running a modified version as a hosted service for others while keeping your changes
 closed. Data is outside this license.
 
