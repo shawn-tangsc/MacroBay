@@ -28,12 +28,21 @@ describe('triggerOriginOf', () => {
       .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-us' })
   })
 
-  it('puts every reader-initiated key under one category and keeps how it was started', () => {
+  it('shows the panel "run now" as the open it is, and a re-run of one conclusion as a reader re-run', () => {
+    // 用户 2026-12-06：面板上点「立即分析」= 手动触发盘口 → 酉鸡 · 定时盘口，不写「读者重跑」。
     expect(triggerOriginOf({ triggerKey: 'manual.refresh' }))
-      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' })
+      .toEqual({ kind: 'manual', category: 'scheduledOpen', detail: 'manual-refresh' })
     expect(triggerOriginOf({ triggerKey: 'manual.initial' }))
+      .toEqual({ kind: 'manual', category: 'scheduledOpen', detail: 'manual-initial' })
+    // 详情里「重新生成某条」带 moduleId：仍是读者重跑，署名跟被重跑那条。
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'market-state' }))
+      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.initial', moduleId: 'fear-greed' }))
       .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-initial' })
+    // 舆情按条解读不在这一档，不许被吞。
     expect(triggerOriginOf({ triggerKey: 'news.manual' }))
+      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-news' })
+    expect(triggerOriginOf({ triggerKey: 'news.manual', moduleId: 'news-sentiment' }))
       .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-news' })
   })
 

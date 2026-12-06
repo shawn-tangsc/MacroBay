@@ -119,8 +119,19 @@ export function triggerOriginOf(input: Readonly<{
   // ① 触发方式：定时盘口、读者自己那一路、日历刷新。
   const schedule = SCHEDULE_KEY.exec(triggerKey)
   if (schedule) return { kind: 'schedule', category: 'scheduledOpen', detail: SCHEDULE_DETAIL[schedule[1]!] }
-  if (triggerKey === 'manual.refresh') return { kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' }
-  if (triggerKey === 'manual.initial') return { kind: 'manual', category: 'readerRerun', detail: 'manual-initial' }
+  // 面板上的「立即分析」是**手动触发盘口**（用户 2026-12-06）：没有 moduleId 的那两条 manual
+  // 归「定时盘口」、署名酉鸡；详情里「重新生成某条结论」带 moduleId，仍是读者重跑、跟那一条的生肖。
+  const manualWithoutModule = (input.moduleId ?? null) === null
+  if (triggerKey === 'manual.refresh') {
+    return manualWithoutModule
+      ? { kind: 'manual', category: 'scheduledOpen', detail: 'manual-refresh' }
+      : { kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' }
+  }
+  if (triggerKey === 'manual.initial') {
+    return manualWithoutModule
+      ? { kind: 'manual', category: 'scheduledOpen', detail: 'manual-initial' }
+      : { kind: 'manual', category: 'readerRerun', detail: 'manual-initial' }
+  }
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。
   if (triggerKey === 'calendar.refresh') return { kind: 'calendar', category: 'macroRelease' }
