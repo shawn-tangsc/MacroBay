@@ -52,6 +52,8 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     '**引用方式**：事实用 `factRef`（`f1…fN`）、证据用 `evidenceRefIds`（`e1…eM`），都从下面的证据里抄；'
       + '不要写长 id，也不要写这次证据里没有的编号。',
     // 2026-12-06 真机：模型跨事实借证据（f42 引了 f43 的那条），三轮回合都没纠回来。
+    '**定时盘口这一档另有两个必须交代的部分**：① 开场先写「这一盘是谁在场」（流动性/波动，只引这次快照的读数）'
+      + '与「这一盘的操作含义」；② 结尾要有两段动作——「尽量避免做什么」与「建议做什么」。历史参照只在快照真有该时段数据时写，没有就写缺口。',
     '**每种事实只引它自己那条证据**：`knownFacts` 里每个 `factRef` 的 `evidenceRefIds` 必须是**这条 fact 自己在输入里带的**那条证据，'
       + '不许借别的事实那条；`marketReaction` 的 `evidenceRefIds` 必须恰好等于它 `factIds` 各自证据的并集，多一条也算错。',
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
