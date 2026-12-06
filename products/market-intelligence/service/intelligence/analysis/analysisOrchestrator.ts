@@ -31,6 +31,8 @@ import { createRunTermination, type AnalysisOrchestratorResult } from './analysi
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
 import { dshAnalysisAuthorFor } from './analysisDshAuthors'
+import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
+import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
@@ -208,10 +210,31 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     }
     // 舆情档：那条新闻的身份（代码拼好的一句）与五段顺序进系统规则；其余八档一行不加。
     const newsRule = newsIdentityRuleOf(withChange.facts ?? [], deps.timeZone(), proseLanguage ?? 'zh-CN')
-    let messages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, {
+    const lineMessages = line.buildMessages({ ...withChange, facts }, (input.significanceSignals ?? []) as readonly SignificanceSignal[], session, {
       ...lineContext,
       ...(newsRule === undefined ? {} : { systemRules: [newsRule.rule], changeRule: newsRule.changeRule })
     })
+    // 誰写这一次：DSH 生肖 bot 时，消息改成「任务 + 冻结核据 + 输出契约」——**不带产品侧人设与导读**
+    // （人设归 bot 的 SKILL.md，用户 2026-12-06）。产品侧作者仍用原来那份完整提示词。
+    const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord)
+    const dshMessages = (authorInvocation as { buildMessages?: (input: unknown) => readonly StructuredModelMessage[] } | undefined)?.buildMessages
+    const role = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)
+    const slot = /^schedule\.(asia|europe|us)\.open$/u.exec(runRecord.triggerKey)?.[1]
+    let messages: StructuredModelMessage[] = dshMessages === undefined
+      ? lineMessages
+      : [...dshMessages({
+        task: {
+          role: role?.zodiacKey ?? 'unknown',
+          ...(slot === undefined ? {} : { slot }),
+          asOf: withChange.asOf,
+          ...(withChange.dataCutoff === undefined ? {} : { dataCutoff: withChange.dataCutoff }),
+          language: proseLanguage ?? 'zh-CN',
+          trigger: runRecord.triggerKey
+        },
+        facts: withChange.facts ?? [],
+        evidenceRefs: withChange.evidenceRefs ?? [],
+        ...(newsRule === undefined ? {} : { taskRules: [newsRule.rule] })
+      })]
     let invocation: InvocationResult | undefined
     let validated: AnalysisLineValidationResult | undefined
     // One immediate repair attempt, inside the same run and against the same frozen snapshot.
@@ -239,8 +262,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
       })
       try {
-        const authorInvocation = deps.authorInvocationFor?.(runRecord) ?? dshAnalysisAuthorFor(runRecord) ?? deps.structuredModelInvocation
-        invocation = await authorInvocation.invoke({
+        const invoking = authorInvocation ?? deps.structuredModelInvocation
+        invocation = await invoking.invoke({
           taskId: runRecord.id,
           messages,
           timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs,

@@ -1,0 +1,61 @@
+import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+
+import { analysisPromptSchemaExample } from './analysisOutputLanguage'
+import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
+
+/**
+ * 发给**生肖 bot**的任务消息（用户 2026-12-06：「酉鸡应该有自己的人设，而且它只做自己人设内的任务」）。
+ *
+ * 与产品侧提示词的分工：
+ * - **人设与写法不在这里**：那是 bot 自己的 `SKILL.md`（酉鸡＝定时盘口）；
+ * - 这里只给三样：**这次是什么任务**、**本次运行的冻结证据**、**输出契约**。
+ *
+ * 输出契约必须还是同一套 JSON 字段——下游的解析、六块校验、修复环都按它来；
+ * 换谁写都不许换掉这一层（换了就不再有可校验的结论）。
+ *
+ * 角色名/写法不在消息里重复：bot 端已经有 skill，重复一遍就成了第二份口径（与日报 skill 同一条规矩）。
+ */
+export type DshAnalysisTask = Readonly<{
+  /** 哪一档：`scheduledOpen` / `newsSentiment` …（与 `agentRoles` 的 zodiacKey 同一套）。 */
+  role: string
+  /** 盘口是哪个开盘（asia/europe/us）；别的档没有。 */
+  slot?: string
+  asOf: string
+  dataCutoff?: string
+  language: 'zh-CN' | 'en-US'
+  /** 读者能看到这次为什么跑（定时到点 / 读者点了「立即分析」）。 */
+  trigger: string
+}>
+
+export function buildDshAnalysisTaskMessages(input: Readonly<{
+  task: DshAnalysisTask
+  /** 本次运行冻结的证据：事实与证据引用（句柄空间由读方统一映射，见 handleRule）。 */
+  facts: readonly unknown[]
+  evidenceRefs: readonly unknown[]
+  /** 编排器给的额外规则（如舆情那条身份行）；只作任务要求，不覆盖人设。 */
+  taskRules?: readonly string[]
+}>): readonly StructuredModelMessage[] {
+  const { task } = input
+  const lines = [
+    `## 这次的任务`,
+    `- 角色：${task.role}${task.slot === undefined ? '' : `（${task.slot} 开盘）`}`,
+    `- 触发：${task.trigger}`,
+    `- 数据截止（asOf）：${task.asOf}${task.dataCutoff === undefined ? '' : `　数据窗截止：${task.dataCutoff}`}`,
+    `- 正文语言：${task.language}`,
+    '',
+    '## 你要交什么',
+    '按你自己那份 skill 的写法，把下面这份**冻结证据**写成一份结论，并且只输出一个 JSON 对象（不要 Markdown、不要额外顶层或嵌套字段）。',
+    '字段结构如下（字符串说明是类型说明，不能原样复制）：',
+    JSON.stringify(analysisPromptSchemaExample()),
+    TOP_LEVEL_SIBLING_RULE,
+    // 句柄规则属于契约：证据用句柄回引，别抄长 id。
+    '**引用方式**：事实用 `factRef`（`f1…fN`）、证据用 `evidenceRefIds`（`e1…eM`），都从下面的证据里抄；'
+      + '不要写长 id，也不要写这次证据里没有的编号。',
+    ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
+    '',
+    '## 本次运行的冻结证据',
+    JSON.stringify({ asOf: task.asOf, facts: input.facts, evidenceRefs: input.evidenceRefs }, null, 0)
+  ]
+  // **没有系统消息**：人设归 bot 自己。把「你是谁」写进这里，等于覆盖它的 skill。
+  return [{ role: 'user', content: lines.join('\n') }]
+}

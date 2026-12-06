@@ -1,4 +1,6 @@
 import type { StructuredModelTaskRequest, StructuredModelTaskResult, SafeModelInvocationTrace, StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
+
+import { buildDshAnalysisTaskMessages } from './analysisDshTaskMessage'
 import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocationPort'
 
 /**
@@ -14,8 +16,21 @@ import type { DshInvocationPort } from '@platform/desktop/main/dsh/dshInvocation
  *    调用方一律不看「有没有本地兜底」；
  * 3. 正文必须是 JSON：`invalid-json` 原样交给现有修复环，不当成成功。
  */
+/** 给生肖 bot 的任务消息输入（编排器按这次运行填）。 */
+export type DshTaskMessageInput = Readonly<{
+  task: Readonly<{ role: string; slot?: string; asOf: string; dataCutoff?: string; language: 'zh-CN' | 'en-US'; trigger: string }>
+  facts: readonly unknown[]
+  evidenceRefs: readonly unknown[]
+  taskRules?: readonly string[]
+}>
+
 export type DshAnalysisInvocation = Readonly<{
   invoke: <TOutput>(request: StructuredModelTaskRequest<TOutput>) => Promise<StructuredModelTaskResult<TOutput>>
+  /**
+   * 这一次的**任务消息**：只有任务、冻结核据与输出契约，**没有产品侧人设/导读**
+   * （人设归 bot 自己的 SKILL.md，用户 2026-12-06）。编排器优先用它替代 `line.buildMessages`。
+   */
+  buildMessages: (input: DshTaskMessageInput) => StructuredModelMessage[]
 }>
 
 export type DshAnalysisRuntime = Readonly<{ port: DshInvocationPort; botId: string }>
@@ -44,6 +59,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
     ({ ok: false, errorCode, trace: traceOf(taskId, startedAt, errorCode) })
 
   return Object.freeze({
+    buildMessages: (input: DshTaskMessageInput): StructuredModelMessage[] => [...buildDshAnalysisTaskMessages(input)],
     invoke: async <TOutput>(request: StructuredModelTaskRequest<TOutput>): Promise<StructuredModelTaskResult<TOutput>> => {
       const startedAt = now()
       const runtime = await deps.resolveRuntime().catch(() => undefined)
