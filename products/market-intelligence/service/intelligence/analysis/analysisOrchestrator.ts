@@ -35,11 +35,7 @@ import { dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { buildSessionOpenActionMessages } from './analysisSessionPlanPrompt'
 import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
-import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
-import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
-import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
-import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
@@ -273,51 +269,34 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     /** 盘口档走五问（用户 17:3x）：这一轮不再要一份大 JSON。 */
     let dialogueUsed = false
     if (deps.sessionDialogue === true && isSessionOpenRun) {
-      const openingFacts = (withChange.facts ?? []) as readonly { metric: string; value: unknown; unit: string | null; observedAt: string | null; asOf?: string }[]
-      const snapshotNumbers = openingFacts.flatMap(fact => typeof fact.value === 'number' ? [fact.value] : typeof fact.value === 'string' ? [...fact.value.matchAll(/-?\d+(?:\.\d+)?/gu)].map(match => Number(match[0])) : [])
       const invoking = authorInvocation ?? deps.structuredModelInvocation
       // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
-      const textInvoker = (invoking as { invokeText?: (request: Readonly<{ taskId: string; messages: readonly { role: 'user'; content: string }[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }> }).invokeText
-      const dialogue = await runSessionOpenDialogue({
-        invoke: async ({ messages: asked, callIndex }) => {
-          // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
-          const io = deps.repository.analysisIo?.begin({
-            analysisRunId: runRecord.id, callIndex, callKind: 'dialogue', prompt: [...asked],
-            modelProviderId: runModel?.providerId ?? null, modelId: runModel?.modelId ?? null,
-            timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
-          })
-          const answer = textInvoker === undefined
-            ? { ok: false as const, errorCode: 'text-invoker-missing' }
-            : await textInvoker({ taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: signal })
-          if (io) deps.repository.analysisIo?.complete({ id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error', ...(answer.ok ? { output: answer.text } : {}) })
-          return answer
-        },
-        // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
-        slices: sessionOpenSlicesOf({ facts: openingFacts, asOf: withChange.asOf }).map(slice => ({
-          ...slice,
-          lines: renderSessionSliceLines({
-            facts: slice.facts as readonly never[],
-            factHandleById: buildAnalysisReferenceMap({ facts: openingFacts as never, evidenceRefs: (withChange.evidenceRefs ?? []) as never }).factHandleById,
-            evidenceHandleById: buildAnalysisReferenceMap({ facts: openingFacts as never, evidenceRefs: (withChange.evidenceRefs ?? []) as never }).evidenceHandleById,
-            metricName: (metric) => readableAnalysisName(analysisModelVocabulary, 'metric', metric),
-            clock: (iso) => iso.slice(11, 16)
-          })
-        })),
+      const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
+      // 五问自己的细节（切片渲染、每问落 io、日志）在 `analysisSessionDialogueExecution`；
+      // 这里只决定「这一档走哪条路」和拿回来的四段怎么落到记录里。
+      const dialogue = await runSessionOpenDialogueForRun({
+        runId: runRecord.id,
+        asOf: withChange.asOf,
+        facts: (withChange.facts ?? []) as never,
+        evidenceRefs: withChange.evidenceRefs ?? [],
         language: proseLanguage ?? 'zh-CN',
-        snapshotNumbers,
-        now: () => Date.parse(deps.now()),
-        onAnswered: ({ questionId, ms, promptBytes }) => console.log(JSON.stringify({
-          marker: 'MI_ANALYSIS_DIALOGUE', analysisRunId: runRecord.id, questionId, ms, promptBytes
-        }))
+        ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
+        ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
+        ...(runModel === undefined || runModel === null ? {} : { model: { providerId: runModel.providerId ?? null, modelId: runModel.modelId ?? null } }),
+        signal,
+        now: deps.now
       })
       if (dialogue.kind !== 'ok') {
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema, `dialogue-${dialogue.questionId}:${dialogue.reason}`)
       }
       const direction = dialogue.narrative.direction === '偏多' ? 'bullish' : dialogue.narrative.direction === '偏空' ? 'bearish' : 'range'
       const value = {
+        // 三段各有其位（用户 18:4x 的四段话术）：`summary` 是「这一盘怎么打」那一句（推送正文的
+        // 第一行就是它），`change` 是过去 8 小时，`causalChain` 是原因；预期与四段全文在
+        // `sessionNarrative` 里，时间轴行与详情读那一份。
         conclusion: {
-          direction, summary: dialogue.narrative.judgement, change: dialogue.narrative.previous,
-          causalChain: dialogue.narrative.expectation, conditions: [], macro: null, evidenceStrength: null, dataGaps: []
+          direction, summary: dialogue.narrative.plan, change: dialogue.narrative.previous,
+          causalChain: dialogue.narrative.judgement, conditions: [], macro: null, evidenceStrength: null, dataGaps: []
         },
         knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
         scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
@@ -593,3 +572,4 @@ export function createAnalysisOrchestrator(deps: Readonly<{
 
   return { run }
 }
+

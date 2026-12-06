@@ -55,20 +55,22 @@ describe('projectCrossAsset', () => {
     const { facts, observation } = project(allRanges())
 
     const priceMetrics = facts.filter(entry => entry.metric.startsWith('price-return'))
-    // One fact per window per asset, plus the index row's 24h close: nine in total, all comparable.
-    expect(priceMetrics).toHaveLength(9)
+    // One fact per window per asset, plus the index row's 24h close: eleven in total, all comparable.
+    expect(priceMetrics).toHaveLength(11)
     for (const asset of ['BTC', 'ETH', 'USTEC'] as const) {
-      const windows = asset === 'USTEC' ? ['24h-24h'] : ['1h-15m', '24h-2h', '24h-24h', '7d-3d']
+      const windows = asset === 'USTEC' ? ['24h-24h'] : ['1h-15m', '24h-2h', '24h-8h', '24h-24h', '7d-3d']
       for (const suffix of windows) expect(factFor(priceMetrics, asset, suffix), `${asset} ${suffix}`).toBeDefined()
     }
     expect(priceMetrics.every(entry => entry.comparability === 'comparable' && entry.unit === 'percent')).toBe(true)
     // The window must be readable from the fact itself, not only from its internal id.
     expect(priceMetrics.map(entry => entry.metric).sort()).toEqual([
       'price-return-15m', 'price-return-15m', 'price-return-24h', 'price-return-24h', 'price-return-24h',
-      'price-return-2h', 'price-return-2h', 'price-return-3d', 'price-return-3d'
+      'price-return-2h', 'price-return-2h', 'price-return-3d', 'price-return-3d',
+      'price-return-8h', 'price-return-8h'
     ])
-    // 2h reads 24 points back on a 0.1/step curve; 15m reads 3 points; the 24h close is the metric.
+    // 2h reads 24 points back on a 0.1/step curve; 8h reads 96; 15m reads 3; the 24h close is the metric.
     expect(factFor(facts, 'BTC', '24h-2h')?.value).toBeCloseTo(2.4)
+    expect(factFor(facts, 'BTC', '24h-8h')?.value).toBeCloseTo(9.6)
     expect(factFor(facts, 'BTC', '1h-15m')?.value).toBeCloseTo(0.3)
     expect(factFor(facts, 'BTC', '24h-24h')?.value).toBe(2)
     expect(observation).toMatchObject({ queryState: 'available' })
@@ -119,8 +121,9 @@ describe('projectCrossAsset', () => {
     // 对照：五分钟一根的正常来源，四个窗口一条不少（同一条判据，不许把好来源一起关掉）。
     const { facts } = project(allRanges())
     const priceMetrics = facts.filter(entry => entry.metric.startsWith('price-return'))
-    expect(priceMetrics).toHaveLength(9)
+    expect(priceMetrics).toHaveLength(11)
     expect(factFor(priceMetrics, 'BTC', '24h-2h')).toBeDefined()
+    expect(factFor(priceMetrics, 'BTC', '24h-8h')).toBeDefined()
     expect(factFor(priceMetrics, 'USTEC', '24h-24h')).toBeDefined()
   })
 

@@ -799,6 +799,28 @@ describe('analysisOrchestrator', () => {
       }
       expect(invokeText).toHaveBeenCalledTimes(15)
 
+      // 四段话术落到记录里（用户 18:4x）：`summary` 是「这盘怎么打」那一句（推送正文第一行），
+      // `change` 是过去 8 小时，`causalChain` 是原因；四段全文在 `sessionNarrative` 里。
+      call = 0
+      const commit = vi.fn()
+      const written = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open'), commitSuccessfulAnalysis: commit }),
+        structuredModelInvocation: { invoke, invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await written.run({ analysisRunId: 'mi-ar-1' })
+      const stored = commit.mock.calls[0]![0].summary
+      expect(stored.conclusion.summary).toBe('别追第一根。')
+      expect(stored.conclusion.change).toBe('上一轮价格小幅上行，成交没有明显放大。')
+      expect(stored.conclusion.causalChain).toBe('短线买盘在推，但中期仍弱。')
+      expect(stored.sessionNarrative).toMatchObject({
+        previous: '上一轮价格小幅上行，成交没有明显放大。',
+        expectation: '接下来偏震荡。',
+        judgement: '短线买盘在推，但中期仍弱。'
+      })
+      expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
+
       // 带 moduleId 的 manual 是「读者重跑」，不属于盘口档：不走五问（大 JSON 一次调用）。
       let single = 0
       const retryInvoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: 'no', suggested: 'go' } }, providerId: 'p', modelId: 'm', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))

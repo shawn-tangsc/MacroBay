@@ -28,6 +28,14 @@ export type SessionDialogueDeps = Readonly<{
   language: 'zh-CN' | 'en-US'
   /** 本次快照里所有数值：数字核出处用。 */
   snapshotNumbers: readonly number[]
+  /**
+   * 某一问**只许**引用的数值（给了就盖过 `snapshotNumbers`）。
+   *
+   * 「过去 8 小时」这一问必须用它：那一问的读数里只有 8 小时收益，所以拿 24 小时的数说成
+   * 8 小时会在核出处这一步红掉（用户 18:4x 的反向要求）；快照里没有 8 小时读数时这个列表
+   * 是空的，任何百分比都核不出出处，模型只能写缺口。
+   */
+  sectionNumbers?: Readonly<Partial<Record<SessionOpenQuestionId, readonly number[]>>>
   now: () => number
   /** 每问答完的回调（落 io / trace，满足「有一个录一个」）。 */
   onAnswered?: (input: Readonly<{ questionId: SessionOpenQuestionId; text: string; ms: number; promptBytes: number; toolCalls?: number }>) => void
@@ -69,8 +77,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       deps.onAnswered?.({ questionId: question.id, text: gapText, ms, promptBytes })
       continue
     }
-    // 数字核出处：整个回答里每个百分比都要能在本次快照找到。
-    const untraced = untracedProseNumber({ text, snapshotNumbers: deps.snapshotNumbers })
+    // 数字核出处：整个回答里每个百分比都要能在本次快照找到；该问给了专属清单就只认那一份。
+    const untraced = untracedProseNumber({ text, snapshotNumbers: deps.sectionNumbers?.[question.id] ?? deps.snapshotNumbers })
     if (untraced !== undefined) {
       return { kind: 'failed', questionId: question.id, reason: 'number-not-traced', detail: `${untraced.number} @ ${untraced.sentence}` }
     }

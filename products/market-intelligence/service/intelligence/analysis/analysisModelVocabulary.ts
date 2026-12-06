@@ -48,6 +48,7 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'option-skew-coverage-days': 'BTC 期权偏斜覆盖天数',
     'price-return-15m': '15 分钟价格收益',
     'price-return-2h': '2 小时价格收益',
+    'price-return-8h': '8 小时价格收益',
     'price-return-24h': '24 小时价格收益',
     'price-return-3d': '3 天价格收益',
     'relative-return-2h': '2 小时相对收益（BTC 相对 ETH）',
@@ -175,7 +176,7 @@ export const analysisVocabularyRequiredIds = Object.freeze({
     ...Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS),
     'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
     'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index',
-    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days', 'price-return-15m', 'price-return-2h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
+    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days', 'price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
     // 重点舆情：每条新闻作为一条事实进入快照，模型必须认得它的名字。
     'news-sentiment', 'event-excerpt',
     // The 市场状态 block's dollar/gold row and FRED's daily rate block, which the analysis reads as

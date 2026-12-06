@@ -14,12 +14,16 @@ export type SessionOpenQuestionId = 'previous' | 'judgement' | 'expectation' | '
 
 export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
 
-/** 四问：顺序就是读者读的顺序（上一段 → 我判断 → 这一段预期 → 怎么做）。 */
+/**
+ * 四问：**问的顺序**按推理链（过去 → 原因 → 预期 → 怎么做），**读者看到的顺序**是
+ * 过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议（用户 2026-12-06 18:4x 给的四段）。
+ * 预期排在原因之后问，是因为模型要先有原因才写得动预期；上屏时再按用户要的顺序重排。
+ */
 export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freeze([
-  { id: 'previous', zh: '上一轮读数怎么变的？用本次快照与上一次运行的读数比出方向与幅度，给具体数值；比不出来就说不可比，并说清为什么。', en: 'How did the readings move since the previous run? Give the numbers; if they are not comparable, say why.' },
-  { id: 'judgement', zh: '现在是什么在主导？一句话结论，说清你依据哪几条读数。', en: 'What is driving the tape now? One conclusion and the readings behind it.' },
-  { id: 'expectation', zh: '接下来这段时间可能会怎样？给方向与大致节奏，不写点位。', en: 'What is likely next? Direction and rough pace, no price targets.' },
-  { id: 'plan', zh: '该怎么做？先说一句怎么打，然后另起两行，固定写「建议：…」与「避免：…」各一句。', en: 'What should the reader do? One sentence, then two fixed lines: 建议 and 避免.' },
+  { id: 'previous', zh: '过去 8 小时这一盘是怎么走的？先说涨还是跌、幅度多少（只用这一问给到的 8 小时读数），再说和另一个主流币比谁强谁弱。给具体数值，不许给时段起名字（不要写「亚洲盘」「欧洲盘」这类名字）。', en: 'How did the last 8 hours go? Give the move and the size, using only the 8-hour readings attached here, and say which of the two majors was stronger. Name the window, never the session.' },
+  { id: 'judgement', zh: '是什么在主导？一两句说清原因：哪几股力量在推，依据的是哪几条读数。', en: 'What is driving it? One or two sentences: which forces, and on which readings.' },
+  { id: 'expectation', zh: '后面 8 小时可能会怎样？只给方向与大致节奏，不写点位，**不要复述原因**（原因单独一段讲）。', en: 'What is likely over the next 8 hours? Direction and rough pace only, no price targets, and do not restate the reasons.' },
+  { id: 'plan', zh: '该怎么做？先用一句话把这盘的局面讲清（过去 8 小时怎样、后面 8 小时看什么），然后另起两行，固定写「建议：…」与「避免：…」各一句。', en: 'What should the reader do? One sentence on the setup, then two fixed lines: 建议 and 避免.' },
   // 用户 17:2x：**只有这一问是结构化的**，不混进别的回答。
   { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
@@ -45,13 +49,63 @@ export function failurePolicyOf(id: SessionOpenQuestionId): SessionAnswerFailure
   return id === 'previous' || id === 'judgement' ? 'fail-run' : 'gap-section'
 }
 
-/** 五段按序拼成一条正文（详情渲染用）；时间轴取 Q1 首句 + 方向芯片。 */
-export function composeSessionNarrative(answers: readonly Readonly<{ id: SessionOpenQuestionId; text: string }>[]): string {
-  return answers
-    .filter(answer => answer.id !== 'chip')
-    .map(answer => answer.text.trim())
-    .filter(text => text !== '')
-    .join('\n\n')
+/**
+ * 四段的标题与**上屏顺序**（用户 2026-12-06 18:4x）：过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议。
+ * 顺序写在这里一处：推送、时间轴行、详情读的都是同一份正文，不再各排一次。
+ */
+export const sessionNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '过去 8 小时', expectation: '后面 8 小时预期', judgement: '原因', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'Last 8 hours', expectation: 'Next 8 hours', judgement: 'Why', plan: 'What to do' })
+})
+
+export type SessionNarrativeParts = Readonly<{
+  previous: string
+  judgement: string
+  expectation: string
+  suggested: string
+  avoid: string
+  language?: 'zh-CN' | 'en-US'
+}>
+
+/**
+ * 拼成读者读的那条正文：**四个小标题 + 各自的正文**，「建议」「避免」在操作建议里各占一行。
+ *
+ * 只用四条已经拿到的答案与两段动作，不重写、不改写、不截断。
+ */
+export function composeSessionNarrative(input: SessionNarrativeParts): string {
+  const language = input.language ?? 'zh-CN'
+  const labels = sessionNarrativeSectionLabels[language]
+  const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
+  const body = (text: string) => text.trim() === '' ? (language === 'zh-CN' ? '这次没拿到。' : 'Not available this time.') : text.trim()
+  return [
+    `${labels.previous}\n${body(input.previous)}`,
+    `${labels.expectation}\n${body(input.expectation)}`,
+    `${labels.judgement}\n${body(input.judgement)}`,
+    `${labels.plan}\n${planCopy.suggested}${body(input.suggested)}\n${planCopy.avoid}${body(input.avoid)}`
+  ].join('\n\n')
+}
+
+/**
+ * 一条**已存摘要**的四段行正文：给时间轴行用。
+ *
+ * 四段缺席（旧行、别的档）就返回 `undefined`，由调用方落回它自己的旧字段——不在这里猜一份出来。
+ * 「建议」「避免」优先取 `sessionPlan` 那两段（推送与详情是同一份），没有才退回 plan 段。
+ */
+export function sessionRowBodyOf(summary: Readonly<{
+  proseLanguage?: 'zh-CN' | 'en-US'
+  sessionNarrative?: Readonly<{ previous: string; judgement: string; expectation: string; plan: string }>
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+}> | undefined): string | undefined {
+  const narrative = summary?.sessionNarrative
+  if (narrative === undefined) return undefined
+  return composeSessionNarrative({
+    previous: narrative.previous,
+    judgement: narrative.judgement,
+    expectation: narrative.expectation,
+    suggested: summary?.sessionPlan?.suggested ?? narrative.plan,
+    avoid: summary?.sessionPlan?.avoid ?? '',
+    ...(summary?.proseLanguage === undefined ? {} : { language: summary.proseLanguage })
+  })
 }
 
 /** Q4 的两行固定形状：`建议：…` / `避免：…`。 */
@@ -75,7 +129,7 @@ export function buildSessionOpenQuestionMessage(input: Readonly<{
     ? '**只回一行**：`方向：偏多/偏空/震荡｜置信度：高/中/低`，不要别的字。'
     : shape === 'prose-plus-two-lines'
       ? '**先用一句话说怎么打**，然后另起两行固定写「建议：…」与「避免：…」各一句；不要 JSON。'
-      : '**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（15 分钟 / 2 小时 / 24 小时 / 3 天），不要给时段安名字。'
+      : '**用大白话说，2–4 句，不要 JSON、不要 Markdown**；数字给具体值；引用只用时间窗口（8 小时 / 24 小时），不要给时段安名字。'
   const lines = [
     ...(prior === '' ? [] : ['## 前面几问的答案（沿用，不要重复写）', prior, '']),
     `## 这一问：${ask}`,

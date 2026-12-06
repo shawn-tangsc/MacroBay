@@ -61,6 +61,20 @@ describe('盘口五问编排', () => {
     expect(q4Missing.sessionPlan.suggested).toBe('依据不足，先不动')
   })
 
+  /**
+   * 用户 18:4x：「过去 8 小时」段引用了别的窗口的数却写成 8 小时 → 红。
+   * 判据不读句子：这一问的数值清单里只有 8 小时读数，写出来的百分比核不到出处就拒收。
+   */
+  it('rejects a past-8-hours answer citing a number from another window', async () => {
+    const base = deps({ previous: '过去 8 小时 BTC 涨 2.79%。', judgement: 'x', expectation: 'x', plan: '建议：a\n避免：b', chip: '方向：震荡' })
+    const strict = { ...base.deps, sectionNumbers: { previous: [2.79] } as const }
+    expect((await runSessionOpenDialogue(strict)).kind).toBe('ok')
+
+    const borrowed = deps({ previous: '过去 8 小时 BTC 涨 4.94%。', judgement: 'x', expectation: 'x', plan: '建议：a\n避免：b', chip: '方向：震荡' })
+    const rejected = await runSessionOpenDialogue({ ...borrowed.deps, sectionNumbers: { previous: [2.79] } })
+    expect(rejected).toMatchObject({ kind: 'failed', questionId: 'previous', reason: 'number-not-traced' })
+  })
+
   it('rejects an answer whose percentage the snapshot does not carry, naming it', async () => {
     const result = await runSessionOpenDialogue(deps({
       previous: '上一轮 15 分钟从 -0.16% 转到 3.7%。',

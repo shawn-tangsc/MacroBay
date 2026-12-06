@@ -45,6 +45,40 @@ describe('analysisTimelineService', () => {
     expect(entry?.direction).toBe('bearish')
   })
 
+  /**
+   * 盘口档的行正文是四段（用户 18:4x）：过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议。
+   * 判据是行里出现这四个小标题，且「建议」「避免」各自成行；只给一句总结的旧行不受影响。
+   */
+  it('renders the four session sections into the row body, in the reader order', () => {
+    const service = createAnalysisTimelineService({
+      timeZone: () => 'Asia/Shanghai',
+      repository: {
+        listTimeline: vi.fn(() => ({ items: [{ id: 'mi-tl-9', schemaVersion: 1, eventGroupId: 'mi-eg-1', analysisRunId: 'mi-ar-9', kind: 'analysis', status: 'published', occurredAt: '2026-12-06T10:42:00.000Z', summaryRef: 'mi-as-9', safeTitle: '定时盘口', safeExcerpt: '这一盘别追高。', version: 2 }], nextCursor: null })),
+        getSummary: vi.fn(() => ({
+          proseLanguage: 'zh-CN',
+          conclusion: { direction: 'range', summary: '这一盘别追高。' },
+          sessionNarrative: {
+            previous: 'BTC 过去 8 小时涨 2.79%，强过 ETH。', judgement: '杠杆在加仓，现货没跟。',
+            expectation: '后面 8 小时偏震荡。', plan: '这一盘别追高。'
+          },
+          sessionPlan: { suggested: '等回踩确认再分批', avoid: '在第一根放量里追' }
+        }))
+      } as never
+    })
+
+    const excerpt = service.listTimeline({ eventGroupId: 'mi-eg-1', limit: 50 }).items[0]!.safeExcerpt!
+    const lines = excerpt.split('\n')
+    expect(lines[0]).toBe('过去 8 小时')
+    expect(excerpt).toContain('后面 8 小时预期')
+    expect(excerpt).toContain('原因')
+    expect(excerpt).toContain('操作建议')
+    expect(excerpt.indexOf('后面 8 小时预期')).toBeLessThan(excerpt.indexOf('原因'))
+    // 建议与避免各自成行，不许并成一段。
+    expect(excerpt).toContain('建议：等回踩确认再分批\n避免：在第一根放量里追')
+    // 行里不再只显示那句总结。
+    expect(excerpt).not.toBe('这一盘别追高。')
+  })
+
   it('restores a complete assessment for a historical node whose stored excerpt was truncated', () => {
     const fullAssessment = `${'宏观数据已发布，资本流向与价格反应需要结合后续证据判断。'.repeat(12)}结论仍需观察。`
     const truncated = fullAssessment.slice(0, 240)

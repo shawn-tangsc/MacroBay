@@ -6,6 +6,7 @@ import type { AnalysisRun, AnalysisSummary, Prediction, TimelineEntry } from '..
 import { analysisWorkspacePolicy, type AnalysisFollowUpInput } from '../../../contracts/analysisWorkspaceContracts'
 import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { projectTriggerStatus, type TriggerStatus, type TriggerStatusRow } from './triggerStatusProjection'
+import { sessionRowBodyOf } from './analysisSessionDialoguePrototype'
 import type { AnalysisTriggerNewsResolution } from './analysisTriggerNews'
 import { withSnapshotChange } from './snapshotChange'
 import type { EvidenceSnapshot } from '../../../contracts/marketAnalysisContracts'
@@ -326,7 +327,7 @@ function triggerSubjectLabel(deps: { repository: Repository }, run: AnalysisRun)
 // read, so every renderer read restores the complete conclusion through the same
 // summaryRef before falling back. `??` rather than `||` on purpose: an empty
 // published assessment must stay empty instead of resurrecting a stored preview.
-function readSummary(deps: { repository: Repository }, entry: TimelineEntry): { eventAssessment?: string; conclusion?: { summary: string; direction: string } } | undefined {
+function readSummary(deps: { repository: Repository }, entry: TimelineEntry): AnalysisSummary | undefined {
   const summaryRef = entry.summaryRef
   if (!summaryRef || !deps.repository.getSummary) return undefined
   try {
@@ -384,7 +385,7 @@ export function subjectFromMergeKey(mergeKey: string | null | undefined): string
   return subject.length > 80 ? `${subject.slice(0, 79)}…` : subject
 }
 
-function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: string; conclusion?: { summary: string; direction: string } }, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
+function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
   const { schemaVersion: _schemaVersion, ...safe } = entry
   const moduleId = displayModuleIdOf(run)
   // Structured summaries publish their verdict as `summary`; legacy rows keep the stored excerpt.
@@ -398,7 +399,9 @@ function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: str
     ...(run?.authorBotId === undefined
       ? {}
       : { authorRoleKey: run.authorBotId === null ? null : roleKeyOfDshBotId(run.authorBotId) ?? null }),
-    safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
+    // 盘口档的正文是**四段**（用户 18:4x）：行里也按同一份四段读，不再只显示一句。
+    // 没有四段的旧行、别的档一行不变。
+    safeExcerpt: sessionRowBodyOf(summary) ?? summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
     // 徽记来源：有记录值一律以记录为准；只有**列落地之前**写下的行（null/缺席）才从
@@ -478,3 +481,4 @@ function changeViewFor(run: AnalysisRun, repository: Repository): RendererChange
     evidenceRefsRemoved: change.evidenceRefsRemoved.length
   }
 }
+

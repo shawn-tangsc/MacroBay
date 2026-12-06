@@ -75,6 +75,28 @@ describe('盘口推送带上两段动作', () => {
   })
 })
 
+describe('盘口推送仍是压缩版，不是四段全文', () => {
+  /**
+   * 用户 18:4x 要四段，但那四段给**详情与时间轴行**；手机上只留一句局面 + 两段动作 + 方向。
+   * 判据：四个小标题不许作为独立行出现在推送正文里（那是详情版式）。
+   */
+  it('keeps the four detail headings out of the phone body and keeps the lead first', () => {
+    const body = buildAnalysisConclusionBody({
+      summary: '过去 8 小时 BTC 涨 2.79%，后面 8 小时偏震荡，这一盘别追高。',
+      direction: 'range',
+      sessionPlan: { avoid: '别在薄盘追第一根', suggested: '等回踩确认再分批进' }
+    })
+    const lines = body.text.split('\n')
+    for (const heading of ['过去 8 小时', '后面 8 小时预期', '原因', '操作建议']) {
+      expect(lines).not.toContain(heading)
+    }
+    expect(lines[0]).toContain('这一盘别追高')
+    expect(lines).toContain('建议：等回踩确认再分批进')
+    expect(lines).toContain('避免：别在薄盘追第一根')
+    expect(lines.at(-1)).toBe('【震荡】')
+  })
+})
+
 describe('who gets woken up', () => {
   // 2026-12-01 用户口径：每一次发布都自动推手机。产品经理签字去掉了「同向只进中心」那一档；
   // 剩下的收窄只有配额，且配额那条是防跑飞的闸，不是偏好。

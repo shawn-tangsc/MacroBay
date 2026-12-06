@@ -17,7 +17,7 @@ import {
 describe('四问一答的原型件', () => {
   it('asks one thing per turn, carries the earlier answers, and never JSON', () => {
     const [previous] = buildSessionOpenQuestionMessage({ question: sessionOpenQuestions[0]!, language: 'zh-CN' })
-    expect(previous!.content).toContain('上一轮读数怎么变的')
+    expect(previous!.content).toContain('过去 8 小时')
     expect(previous!.content).toContain('不要 JSON')
     const [third] = buildSessionOpenQuestionMessage({
       question: sessionOpenQuestions[2]!, language: 'zh-CN',
@@ -40,16 +40,48 @@ describe('四问一答的原型件', () => {
     for (const id of ['expectation', 'plan', 'chip'] as const) expect(failurePolicyOf(id)).toBe('gap-section')
   })
 
-  it('parses the two fixed plan lines and composes the narrative in order', () => {
+  it('parses the two fixed plan lines', () => {
     const plan = parsePlanLines('这一盘别追高。\n建议：等回踩确认再分批\n避免：在第一根放量里追')
     expect(plan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
-    const narrative = composeSessionNarrative([
-      { id: 'previous', text: '上一轮 15 分钟从 -0.16% 转到 +0.31%。' },
-      { id: 'plan', text: '这一盘别追高。' },
-      { id: 'chip', text: '方向：偏空｜置信度：中' }
-    ])
-    expect(narrative.split('\n\n')).toHaveLength(2)
-    expect(narrative).not.toContain('方向：偏空')
+  })
+
+  /**
+   * 用户 2026-12-06 18:4x 的四段：过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议。
+   * 标题与顺序只有这一处；缺任一段、或把建议/避免并成一段，都红。
+   */
+  it('composes the four sections in the reader order with a heading each', () => {
+    const body = composeSessionNarrative({
+      previous: 'BTC 过去 8 小时涨 2.79%，强过 ETH 的 3.70%。',
+      expectation: '后面 8 小时偏震荡。',
+      judgement: '杠杆在加仓，现货没跟。',
+      suggested: '等回踩确认再分批',
+      avoid: '在第一根放量里追',
+      language: 'zh-CN'
+    })
+    const lines = body.split('\n')
+    expect(lines[0]).toBe('过去 8 小时')
+    expect(body).toContain('后面 8 小时预期')
+    expect(body).toContain('原因')
+    expect(body).toContain('操作建议')
+    // 顺序就是读者读的顺序，不是问的顺序。
+    expect(body.indexOf('过去 8 小时')).toBeLessThan(body.indexOf('后面 8 小时预期'))
+    expect(body.indexOf('后面 8 小时预期')).toBeLessThan(body.indexOf('原因'))
+    expect(body.indexOf('原因')).toBeLessThan(body.indexOf('操作建议'))
+    // 建议与避免各自成段（各占一行），不许并成一句。
+    expect(body).toMatch(/建议：等回踩确认再分批\n避免：在第一根放量里追/u)
+    expect(body).not.toContain('方向：偏空')
+  })
+
+  it('writes a gap instead of an empty section, and never invents a heading', () => {
+    const body = composeSessionNarrative({
+      previous: '', expectation: '偏震荡。', judgement: '原因', suggested: 'a', avoid: 'b'
+    })
+    expect(body.split('\n')[1]).toBe('这次没拿到。')
+    // 英文读者也一样：缺口句按语言走，不出现中文。
+    const en = composeSessionNarrative({
+      previous: '', expectation: 'Range-bound.', judgement: 'Leverage.', suggested: 'a', avoid: 'b', language: 'en-US'
+    })
+    expect(en).toContain('Not available this time.')
   })
 
   it('rejects a percentage the snapshot does not hold, naming the sentence and the number', () => {

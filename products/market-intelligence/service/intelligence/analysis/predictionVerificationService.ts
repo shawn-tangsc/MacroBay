@@ -9,7 +9,7 @@ export const predictionVerificationPolicy = Object.freeze({
   owner: 'market-intelligence.prediction-verification-service',
   ruleVersion: 'prediction-verification.v1' as const,
   supportedAssets: ['BTC', 'ETH'] as const,
-  supportedPriceHorizons: ['15m', '2h', '24h', '3d'] as const,
+  supportedPriceHorizons: ['15m', '2h', '8h', '24h', '3d'] as const,
   supportedFundingIntervals: ['8h'] as const,
   predicatePattern: /^(price_return|relative_return|funding_delta)\(([^)]+)\)(>=|<=)(-?\d+(?:\.\d+)?)%$/u
 })

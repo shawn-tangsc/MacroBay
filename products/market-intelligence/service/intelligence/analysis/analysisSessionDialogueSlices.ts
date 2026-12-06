@@ -2,14 +2,13 @@
  * 盘口五问的**读数切片**（用户 17:3x：每问只带它需要的那几样，不重发整份快照）。
  *
  * 指标分组来自 skill 那张「每问取数清单」：
- * - Q1：价格收益（15m / 2h / 24h / 3d）与跨资产相对强弱；
- * - Q2：持仓变化与名义额、费率、ETF 净流、恐惧贪婪、期权偏斜；
+ * - Q1：**只有 8 小时价格收益**（用户 18:4x：这一段就讲过去 8 小时；给了别的窗口，
+ *   模型会拿 24 小时的数说成 8 小时，那是冒充）；
+ * - Q2（原因）：持仓变化与名义额、费率、ETF 净流、恐惧贪婪、期权偏斜；
  * - Q3：**24 小时内**的在场事件（日历发布），不再把 16 场 × 6 字段全塞；
  * - Q4 / Q5：不带新数据（Q4 只用前文的数，Q5 只出芯片）。
  */
-const Q1_METRICS: ReadonlySet<string> = new Set([
-  'price-return-15m', 'price-return-2h', 'price-return-24h', 'price-return-3d', 'relative-return-2h'
-])
+const Q1_METRICS: ReadonlySet<string> = new Set(['price-return-8h'])
 const Q2_METRICS: ReadonlySet<string> = new Set([
   'open-interest-change-24h-pct', 'open-interest-notional-usd', 'funding-rate-percent',
   'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd', 'fear-greed-index',

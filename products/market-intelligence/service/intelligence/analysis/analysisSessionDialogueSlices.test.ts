@@ -9,17 +9,20 @@ import { renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionD
 const fact = (metric: string, asOf: string | null, value: unknown = '1') => ({ metric, value, unit: null, observedAt: asOf, ...(asOf === null ? {} : { asOf }) })
 
 describe('盘口五问的读数切片', () => {
-  it('splits price moves from positioning/flow readings', () => {
+  it('gives the past-8-hours question only 8-hour readings', () => {
     const slices = sessionOpenSlicesOf({
       asOf: '2026-12-06T08:42:00.000Z',
       facts: [
+        fact('price-return-8h', '2026-12-06T08:42:00.000Z', 2.79),
+        // 别的窗口不许进这一问：给了它，模型就会拿 24 小时的数说成 8 小时。
         fact('price-return-2h', '2026-12-06T08:42:00.000Z'),
+        fact('price-return-24h', '2026-12-06T08:42:00.000Z'),
         fact('funding-rate-percent', '2026-12-06T08:00:00.000Z'),
         fact('etf-net-flow-usd', '2026-12-05T00:00:00.000Z')
       ]
     })
     const byId = new Map(slices.map(slice => [slice.id, slice.facts.map(f => f.metric)]))
-    expect(byId.get('previous')).toEqual(['price-return-2h'])
+    expect(byId.get('previous')).toEqual(['price-return-8h'])
     expect(byId.get('judgement')).toEqual(['funding-rate-percent', 'etf-net-flow-usd'])
     expect(byId.get('plan')).toEqual([])
     expect(byId.get('chip')).toEqual([])
