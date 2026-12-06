@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from './analysisDshAuthors'
+import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from './analysisDshAuthors'
+import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../../contracts/analysisDshRoles'
 
 /** 只有登记过的触发键族才换作者；没登记的模块必须回到产品侧，不猜。 */
 describe('分析作者的登记点', () => {
@@ -60,5 +61,34 @@ describe('按角色登记作者', () => {
       resolveRuntime: async () => undefined
     })
     expect(dshAnalysisAuthorFor({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' })).toBeUndefined()
+  })
+})
+
+/**
+ * 已切生肖的档位清单（用户 2026-12-07：申猴补上）。
+ *
+ * 这条守卫挡的是「加了一只 bot，代码里却没这一行」——那种漏法不会报错，表现只是读者
+ * 看到别人的署名，或者某档一直没换成自己的 agent。装配处读的就是这张表，表里少一只即红。
+ */
+describe('已切的生肖档位', () => {
+  it('lists every switched role, including the news one', () => {
+    expect([...DSH_AUTHOR_ZODIAC_KEYS]).toEqual(['scheduledOpen', 'macro-calendar', 'news-sentiment'])
+  })
+
+  it('every listed role resolves to a real zodiac agent', () => {
+    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
+      const role = dshAnalysisRoleForZodiacKey(zodiacKey)
+      expect(role, zodiacKey).toBeDefined()
+      expect(role!.agentId.startsWith('zodiac-'), zodiacKey).toBe(true)
+    }
+    // 申猴这条单独点名：它是这一轮补的那一只。
+    expect(dshAnalysisRoleForZodiacKey('news-sentiment')?.agentId).toBe('zodiac-monkey')
+  })
+
+  it('routes a strong-news run to the monkey, and never the other way round', () => {
+    expect(dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    // 按条解读也归申猴：读者右键解读一条新闻，署名不该是别人。
+    expect(dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')?.zodiacKey).toBe('news-sentiment')
+    expect(dshAnalysisRoleForTrigger('schedule.asia.open', null)?.zodiacKey).toBe('scheduledOpen')
   })
 })

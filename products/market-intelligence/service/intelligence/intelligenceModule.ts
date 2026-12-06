@@ -42,7 +42,7 @@ import { wireDailyBriefingJobs } from './daily-briefing/dailyBriefingJobs'
 import type { BriefingPeriodsEditor } from './daily-briefing/dailyBriefingPeriodsSource'
 import { createDailyBriefSessionLinkStore } from './daily-briefing/dailyBriefSessionLinks'
 import { createDailyBriefRunnerForRuntime } from './daily-briefing/dailyBriefRunnerWiring'
-import { registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
+import { DSH_AUTHOR_ZODIAC_KEYS, registerDshAnalysisAuthorForRole } from './analysis/analysisDshAuthors'
 import { resolveDshRuntimeForRole } from './analysis/analysisDshRuntime'
 import { resolveBriefingRunAllowedTools } from './daily-briefing/dailyBriefAgentAllowedTools'
 import { createDailyBriefBackfillExecutor } from './public-query/dailyBriefBackfill'
@@ -381,9 +381,10 @@ export function getIntelligenceModule(
       language: dailyBriefingLanguageSettings
     })
     const dailyBriefAgentRunner = createDailyBriefRunnerForRuntime()
-    // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写（其余模块按顺序逐个登记，不批量切）。
+    // 已切模块：定时盘口由酉鸡写、日历发布与国债/利率路径由辰龙写、重点舆情由申猴写
+    // （2026-12-07 补上；其余模块按顺序逐个登记，不批量切）。
     // 每个角色各一枚作者、各解各的运行时：登记点里写死一个触发键会让别的角色署错名（2026-12-06）。
-    for (const zodiacKey of ['scheduledOpen', 'macro-calendar']) {
+    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
       registerDshAnalysisAuthorForRole({
         zodiacKey,
         timeoutMs: 600_000,

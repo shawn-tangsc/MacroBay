@@ -32,6 +32,18 @@ export function dshAnalysisAuthorFor(run: RunLike): DshAnalysisAuthor | undefine
   return registrations.find((registration) => registration.matches(run))?.author
 }
 
+/**
+ * 已经切到生肖 bot 的档位（用户 2026-12-07：申猴补上，六档之外最后一只）。
+ *
+ * 装配处（`intelligenceModule`）照这张表逐个登记，用例照它断言「一个都不许漏」——
+ * 列表和登记循环分两处写的话，加一只 bot 只会变成「代码里没这一行」，而表现是
+ * 「读者看到别人的署名」，不会报错。
+ *
+ * 加一只的顺序：角色表 `agentRoles` 有这枚 → `analysisDshRoles` 认得出它的触发键 →
+ * 这张表加一行 → 该档的输出契约（`analysisDshTaskMessage`）能按它的线校验。
+ */
+export const DSH_AUTHOR_ZODIAC_KEYS = Object.freeze(['scheduledOpen', 'macro-calendar', 'news-sentiment'] as const)
+
 /** 只给用例：清空登记，避免文件之间互相影响。 */
 export function resetDshAnalysisAuthors(): void {
   registrations.length = 0
