@@ -1,5 +1,7 @@
 import type { StructuredModelTaskResult } from '@platform/ai/invocation/structuredModelInvocationTypes'
 
+import type { SessionSliceFamily } from './analysisSessionDialogueSlices'
+
 import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parseSessionOpenChip, sessionOpenQuestionSet, untracedProseNumber, type SessionOpenQuestionId, type SessionOpenQuestionSet } from './analysisSessionDialoguePrototype'
 
 /**
@@ -15,7 +17,9 @@ import { buildSessionOpenQuestionMessage, failurePolicyOf, parsePlanLines, parse
 
 export type SessionDialogueSlice = Readonly<{ id: SessionOpenQuestionId; facts: readonly unknown[]
   /** 已经渲染好的人话读数行（一条一行）；给了就不再塞原始 JSON。 */
-  lines?: readonly string[] }>
+  lines?: readonly string[]
+  /** 这一问要的是哪一族读数：切出 0 条时写成具名缺口（Chief 2026-12-06），不画空段落、也不空手问模型。 */
+  family?: SessionSliceFamily }>
 
 export type SessionDialogueResult =
   | Readonly<{
@@ -64,13 +68,26 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   for (const question of questionSet.questions) {
     const startedAt = deps.now()
     const slice = deps.slices.find(candidate => candidate.id === question.id)
+    /**
+     * 空切片：这一问要的读数一条都没切到 → 写具名缺口，**不调模型**。
+     * 空手问模型只会要到一个编出来的数或一个空段（Chief 2026-12-06）。
+     */
+    if (slice !== undefined && slice.family !== undefined && slice.facts.length === 0) {
+      const family = deps.language === 'zh-CN' ? slice.family.zh : slice.family.en
+      const text = deps.language === 'zh-CN'
+        ? `这次没拿到（这一问没有完成）：${family}一条都没读到，先按缺口看。`
+        : `Not available this time: no ${family} were read for this question.`
+      answers.push({ id: question.id, text })
+      deps.onAnswered?.({ questionId: question.id, text, ms: 0, promptBytes: 0, attempts: 0, gapReason: 'slice-empty' })
+      deps.onGap?.({ questionId: question.id, reason: 'slice-empty', detail: family })
+      continue
+    }
+    /** 读数行两语种都要带上：只挂中文时英文那一档会空手作答（同一条读数，不该按语言两副样子）。 */
+    const withReadings = (text: string): string => slice?.lines === undefined || slice.lines.length === 0
+      ? text
+      : `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}`
     const messages = buildSessionOpenQuestionMessage({
-      question: {
-        ...question,
-        ...(slice?.lines === undefined || slice.lines.length === 0
-          ? {}
-          : { zh: `${question.zh}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}` })
-      },
+      question: { ...question, zh: withReadings(question.zh), en: withReadings(question.en) },
       language: deps.language,
       previousAnswers: answers
     })

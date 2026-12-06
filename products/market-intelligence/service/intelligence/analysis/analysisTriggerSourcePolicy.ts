@@ -1,5 +1,5 @@
 import type { AnalysisPhase } from '../../../contracts/marketAnalysisContracts'
-import { moduleSignalPolicy, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import { moduleSignalPolicy, signalModuleIdOfTriggerKey, signalRuleIdOfTriggerKey, type ModuleSignalModuleId } from '../../../contracts/moduleSignal'
 import { analysisSessionSlots, isScheduledSlotTriggerKey, triggerKeyForSlot, type AnalysisSessionSlot } from './analysisSchedulePolicy'
 
 /**
@@ -120,8 +120,9 @@ export function isSignalTriggerKey(triggerKey: string): boolean {
  */
 export function signalModuleOf(triggerKey: string): ModuleSignalModuleId | undefined {
   if (!isSignalTriggerKey(triggerKey)) return undefined
-  const candidate = triggerKey.split('.')[1]
-  return moduleSignalPolicy.modules.find(moduleId => moduleId === candidate)
+  // 模块段的读法**只有一处**（契约里的 `signalModuleIdOfTriggerKey`，反向读同一份 closed set）。
+  // 这里只加「这确实是一条规则键」的形状闸：把模块名从键里再拼一次，就是第二份推导。
+  return signalModuleIdOfTriggerKey(triggerKey)
 }
 
 /**

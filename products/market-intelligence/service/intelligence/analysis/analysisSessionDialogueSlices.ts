@@ -89,6 +89,16 @@ export function sessionOpenSlicesOf(input: Readonly<{
  * - Q4 定价：政策路径读数 + 跨资产 15 分钟反应；
  * - Q5/Q6/Q7 不带新数据（情景、动作、芯片都基于前文）。
  */
+
+/** 这一问要的是哪一族读数：切出 0 条时用来说「缺的是哪一族」，不许画成空段落。 */
+export type SessionSliceFamily = Readonly<{ zh: string; en: string }>
+
+const CALENDAR_SLICE_FAMILY = Object.freeze({
+  event: { zh: '这场发布的读数（事件名、时刻、实际/预期/前值）', en: 'the release readings (name, time, actual, consensus, previous)' },
+  variables: { zh: '利率、美元与黄金的读数', en: 'the rate, dollar and gold readings' },
+  transmission: { zh: '跨资产价格收益与相对强弱的读数', en: 'the cross-asset return and relative-strength readings' },
+  pricing: { zh: '政策路径与 15 分钟反应的读数', en: 'the policy path and 15-minute reaction readings' }
+} as const)
 const CALENDAR_EVENT_METRICS: ReadonlySet<string> = new Set(['event-name', 'scheduled-at', 'importance', 'actual', 'consensus', 'previous', 'revision'])
 const CALENDAR_VARIABLE_METRICS: ReadonlySet<string> = new Set([
   'us-10y-yield', 'us-10y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d',
@@ -102,18 +112,21 @@ const CALENDAR_TRANSMISSION_METRICS: ReadonlySet<string> = new Set([
 ])
 const CALENDAR_PRICING_METRICS: ReadonlySet<string> = new Set([
   'policy-next-meeting-date', 'policy-implied-probability', 'policy-implied-probability-change-24h',
+  // T5 的触发值（Chief 2026-12-06）：数据线把这一条补进快照事实后，定价这一问就能引用
+  // 「触发值 + 观测日」；读不到就不进切片，模型按缺口写，不许自己拿分布相减。
+  'policy-expectation-change-24h',
   'policy-target-range', 'policy-last-decision-vote', 'price-return-15m'
 ])
 
 export function calendarEventSlicesOf(input: Readonly<{
   facts: readonly Fact[]
   asOf: string
-}>): readonly Readonly<{ id: 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios' | 'plan' | 'chip'; facts: readonly Fact[] }>[] {
+}>): readonly Readonly<{ id: 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios' | 'plan' | 'chip'; facts: readonly Fact[]; family?: SessionSliceFamily }>[] {
   return [
-    { id: 'event', facts: input.facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric)) },
-    { id: 'variables', facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
-    { id: 'transmission', facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
-    { id: 'pricing', facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
+    { id: 'event', family: CALENDAR_SLICE_FAMILY.event, facts: input.facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric)) },
+    { id: 'variables', family: CALENDAR_SLICE_FAMILY.variables, facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
+    { id: 'transmission', family: CALENDAR_SLICE_FAMILY.transmission, facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
+    { id: 'pricing', family: CALENDAR_SLICE_FAMILY.pricing, facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
     { id: 'scenarios', facts: [] },
     { id: 'plan', facts: [] },
     { id: 'chip', facts: [] }

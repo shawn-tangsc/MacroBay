@@ -1,8 +1,9 @@
 import { expect, it } from 'vitest'
 import {
   analysisRunLineOf, analysisTriggerSourcePolicy, analysisTriggerSources, isGateEligible, isGateExempt,
-  isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, type AnalysisTriggerSource
+  isSignalTriggerKey, phaseForSignalTriggerKey, resolveTriggerKey, signalModuleOf, type AnalysisTriggerSource
 } from './analysisTriggerSourcePolicy'
+import { signalModuleIdOfTriggerKey } from '../../../contracts/moduleSignal'
 
 it('maps every caller to the trigger key that says who asked', () => {
   expect(resolveTriggerKey('calendar-refresh', 'refresh')).toBe('calendar.refresh')
@@ -112,4 +113,18 @@ it('treats the per-item news reading as its own exempt manual line', () => {
   expect(isGateExempt('news.manual')).toBe(true)
   expect(analysisRunLineOf('news.manual')).toBe('news')
   expect(analysisRunLineOf('calendar.refresh')).toBe('calendar')
+})
+
+/**
+ * 模块 id 只在一处读（Chief 2026-12-06）：`signalModuleOf` 只加形状闸，模块段仍由契约里的
+ * `signalModuleIdOfTriggerKey` 反向读同一份闭集。两份推导一旦漂，模块闸与模块日上限会分错组。
+ */
+it('reads the module segment from the one contract resolver, shape gate aside', () => {
+  for (const key of ['signal.ust-rates.curve-shift', 'signal.ust-rates.policy-path-repricing', 'signal.market-state.sharp-move']) {
+    expect(signalModuleOf(key), key).toBe(signalModuleIdOfTriggerKey(key))
+  }
+  // 不是规则键（形状不对）就没有模块：`signal.ust-rates` 不是一条规则。
+  expect(signalModuleOf('signal.ust-rates')).toBeUndefined()
+  expect(signalModuleOf('signal.ust-rates.curve-shift.extra')).toBeUndefined()
+  expect(signalModuleOf('signal.unknown-module.rule')).toBeUndefined()
 })

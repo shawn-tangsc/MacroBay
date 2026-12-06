@@ -87,5 +87,12 @@ describe('发布解读七问的切片', () => {
     // 情景 / 动作 / 芯片不取新数据（只用前文）。
     for (const id of ['scenarios', 'plan', 'chip'] as const) expect(byId.get(id)).toEqual([])
     expect(slices.map(slice => slice.id)).toEqual(['event', 'variables', 'transmission', 'pricing', 'scenarios', 'plan', 'chip'])
+    // 带数据的三问必须**说出自己要哪一族**：切出 0 条时才能写成具名缺口，而不是空段落。
+    for (const id of ['event', 'variables', 'transmission', 'pricing'] as const) {
+      expect(slices.find(slice => slice.id === id)?.family?.zh, id).toBeTruthy()
+    }
+    for (const id of ['scenarios', 'plan', 'chip'] as const) {
+      expect(slices.find(slice => slice.id === id)?.family, id).toBeUndefined()
+    }
   })
 })

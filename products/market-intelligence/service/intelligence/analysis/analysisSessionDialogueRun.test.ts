@@ -233,3 +233,39 @@ describe('发布解读七问', () => {
     }
   })
 })
+
+/**
+ * 空切片（Chief 2026-12-06）：切出 0 条不许画成空段落，也不许让模型空手作答——
+ * 写成具名缺口（哪一问、缺哪一族读数），这一问不调模型；后三问本来就不带数据，照问。
+ */
+describe('空切片写成具名缺口', () => {
+  it('names the missing family and skips the model call for that question', async () => {
+    const invoke = vi.fn(async (_input: { questionId: string }) => ({ ok: true as const, text: '这一问的答案。' }))
+    const onGap = vi.fn()
+    const result = await runSessionOpenDialogue({
+      questions: calendarEventQuestionSet,
+      language: 'zh-CN',
+      slices: [
+        { id: 'event', facts: [], family: { zh: '这场发布的读数', en: 'the release readings' } },
+        { id: 'variables', facts: [{ metric: 'us-10y-yield' }], lines: ['[e1] 美债 10 年期收益率 4.12%'] },
+        { id: 'transmission', facts: [], family: { zh: '跨资产价格收益', en: 'cross-asset returns' } },
+        { id: 'pricing', facts: [], family: { zh: '政策路径读数', en: 'policy path readings' } },
+        { id: 'scenarios', facts: [] },
+        { id: 'plan', facts: [] },
+        { id: 'chip', facts: [] }
+      ],
+      snapshotNumbers: [4.12],
+      now: () => 0,
+      invoke,
+      onGap
+    })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.answers.event).toContain('这场发布的读数')
+    const asked = invoke.mock.calls.map(call => (call[0] as { questionId: string }).questionId)
+    expect(asked).not.toContain('event')
+    expect(asked).not.toContain('transmission')
+    expect(asked).toContain('variables')
+    expect(onGap).toHaveBeenCalledWith(expect.objectContaining({ questionId: 'event', reason: 'slice-empty' }))
+  })
+})

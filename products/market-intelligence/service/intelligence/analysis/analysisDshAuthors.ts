@@ -1,5 +1,9 @@
 import type { StructuredModelInvocationService } from '@platform/ai/invocation/structuredModelInvocation'
 
+import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '../../../contracts/analysisDshRoles'
+import { createDshAnalysisInvocation } from './analysisDshInvocation'
+import type { DshAnalysisRuntime } from './analysisDshInvocation'
+
 /**
  * 已切到生肖 bot 的模块，作者从这里取（用户 2026-12-06：分析按模块拆到预制的生肖 bot）。
  *
@@ -31,4 +35,30 @@ export function dshAnalysisAuthorFor(run: RunLike): DshAnalysisAuthor | undefine
 /** 只给用例：清空登记，避免文件之间互相影响。 */
 export function resetDshAnalysisAuthors(): void {
   registrations.length = 0
+}
+
+/**
+ * 按**角色**登记一枚作者（用户 2026-12-06：分析按模块拆到生肖 bot）。
+ *
+ * 为什么按角色建、而不是建一枚作者再在运行时里猜：2026-12-06 的登记点里写死了
+ * `triggerKey: 'schedule.asia.open'`，于是辰龙那档（日历发布、国债、利率路径）跑起来会被酉鸡的 bot
+ * 写、署酉鸡的名。这里让每一枚作者**各自解析自己的运行时**，匹配条件由同一个
+ * `dshAnalysisRoleForTrigger` 判，两处不会漂。
+ *
+ * 角色表里没有这枚键 → 不登记（认不出就没有作者，调用方落具名失败，绝不拿别的 bot 顶上）。
+ */
+export function registerDshAnalysisAuthorForRole(input: Readonly<{
+  zodiacKey: string
+  timeoutMs: number
+  resolveRuntime: (role: DshAnalysisRole) => Promise<DshAnalysisRuntime | undefined>
+}>): void {
+  const role = dshAnalysisRoleForZodiacKey(input.zodiacKey)
+  if (role === undefined) return
+  registerDshAnalysisAuthor({
+    matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey, run.moduleId)?.zodiacKey === role.zodiacKey,
+    author: createDshAnalysisInvocation({
+      resolveRuntime: async () => input.resolveRuntime(role).catch(() => undefined),
+      timeoutMs: input.timeoutMs
+    })
+  })
 }

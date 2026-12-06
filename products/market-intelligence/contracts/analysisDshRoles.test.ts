@@ -46,6 +46,22 @@ describe('分析运行该交给哪只生肖', () => {
     expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).not.toBe('zodiac-dragon')
   })
 
+  /**
+   * 国债/利率路径（Chief 2026-12-06 拍板：不新建 `rate-path`，两条规则同挂 `ust-rates`）。
+   * 运行行可能还没带 moduleId（重放、老账本），**精确键自己就得认得出**；前缀与近似键不许被认走。
+   */
+  it('sends the two ust-rates rule keys to 辰龙 by exact key, without relying on the module column', () => {
+    for (const key of ['signal.ust-rates.curve-shift', 'signal.ust-rates.policy-path-repricing']) {
+      expect(dshAnalysisRoleForTrigger(key)?.agentId, key).toBe('zodiac-dragon')
+      expect(dshAnalysisRoleForTrigger(key, 'ust-rates')?.agentId, key).toBe('zodiac-dragon')
+    }
+    for (const key of ['signal.ust-rates.curve', 'signal.ust-rates.curve-shift-x', 'signal.ust-rates', 'signal.ust-rates.']) {
+      expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()
+    }
+    // 别的模块的曲线类键不许沾光：认的是模块 id，不是「名字里带 curve」。
+    expect(dshAnalysisRoleForTrigger('signal.market-state.curve-shift')).toBeUndefined()
+  })
+
   it('answers "no role" for anything it has not been taught yet, instead of guessing', () => {
     for (const key of ['signal.market-state.x', 'manual.rerun', 'calendar.refresh', '', 'schedule', 'schedule.unknown.open']) {
       expect(dshAnalysisRoleForTrigger(key), key).toBeUndefined()

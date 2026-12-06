@@ -23,6 +23,14 @@ function roleOf(zodiacKey: string): DshAnalysisRole | undefined {
 }
 
 /**
+ * 按角色键取这一枚（给登记点用：作者要按角色各建一枚，运行时各解各的）。
+ * 角色表里没有这枚就返回 undefined——登记点据此不登记，而不是拿别的 bot 顶上。
+ */
+export function dshAnalysisRoleForZodiacKey(zodiacKey: string): DshAnalysisRole | undefined {
+  return roleOf(zodiacKey)
+}
+
+/**
  * 触发键 → 写着落款的那一枚生肖。**只认精确键**，不猜来源、不放宽成前缀。
  *
  * `moduleId` 是这次运行自己的模块身份（读者重跑会带上被重跑那一条的模块）：重跑某条已有结论时，
@@ -47,6 +55,10 @@ export function dshAnalysisRoleForTrigger(
   // 日历发布解读（辰龙）：两条精确触发键，以及「这一条运行自己的模块就是 macro-calendar / ust-rates」。
   // 后者覆盖读者重跑：重跑一条日历发布，正文应仍由辰龙写，不落回产品侧作者。
   if (key === 'signal.macro-calendar.release-initial' || key === 'signal.macro-calendar.release-review') {
+    return roleOf('macro-calendar')
+  }
+  // 国债与利率路径（Chief 2026-12-06：不新建 `rate-path`，两条规则同挂 `ust-rates`）：精确键，不做前缀。
+  if (key === 'signal.ust-rates.curve-shift' || key === 'signal.ust-rates.policy-path-repricing') {
     return roleOf('macro-calendar')
   }
   if (moduleId === 'macro-calendar' || moduleId === 'ust-rates') return roleOf('macro-calendar')
