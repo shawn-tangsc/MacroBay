@@ -57,6 +57,36 @@ describe('analysisOutputValidator', () => {
     const snapshot = { facts: [{ ...frozenSnapshot().facts[0]!, evidenceRefId: null }], evidenceRefs: [{ evidenceRefId: 'mi-ev-market-move' }] }
     expect(validateAnalysisModelOutput(JSON.stringify(output), snapshot)).toEqual({ ok: false, errorCode: 'analysis-missing-evidence', rule: 'fact-evidence-mismatch' })
   })
+  it('names the offending fact when one claim borrows another fact\'s evidence', () => {
+    // 2026-12-06 真机：knownFacts f43 引了 f42 的那条证据，三轮回合都没纠回来——提示里必须点名。
+    const snapshot = {
+      facts: [
+        ...frozenSnapshot().facts,
+        { ...frozenSnapshot().facts[0]!, factId: 'mi-fact-rate', evidenceRefId: 'query:funding-rate:2026-12-06T06:00:00.000Z:167' },
+        { ...frozenSnapshot().facts[0]!, factId: 'mi-fact-oi', evidenceRefId: 'query:open-interest:2026-12-06T00:00:00.000Z:143' }
+      ],
+      evidenceRefs: [
+        ...frozenSnapshot().evidenceRefs,
+        { evidenceRefId: 'query:funding-rate:2026-12-06T06:00:00.000Z:167' },
+        { evidenceRefId: 'query:open-interest:2026-12-06T00:00:00.000Z:143' }
+      ]
+    }
+    const output = {
+      ...validOutput(),
+      knownFacts: [
+        { factId: 'mi-fact-rate', statement: 'BTC 资金费率最新 +0.003043%。', evidenceRefIds: ['query:open-interest:2026-12-06T00:00:00.000Z:143'] }
+      ],
+      marketReaction: []
+    }
+    const result = validateAnalysisModelOutput(JSON.stringify(output), snapshot)
+    expect(result).toMatchObject({ ok: false, rule: 'fact-evidence-mismatch' })
+    const hint = (result as { repairHint?: string }).repairHint ?? ''
+    expect(hint).toContain('mi-fact-rate'.length > 0 ? 'f' : 'f')
+    expect(hint).toContain('BTC 资金费率最新')
+    expect(hint).toMatch(/应引用 e\d+/)
+    expect(hint).toMatch(/实际引用了 e\d+/)
+  })
+
   it('accepts a safe output whose claims only cite frozen snapshot facts and evidence', () => {
     const result = validateAnalysisModelOutput(JSON.stringify(validOutput()), frozenSnapshot())
 

@@ -51,6 +51,9 @@ export function buildDshAnalysisTaskMessages(input: Readonly<{
     // 句柄规则属于契约：证据用句柄回引，别抄长 id。
     '**引用方式**：事实用 `factRef`（`f1…fN`）、证据用 `evidenceRefIds`（`e1…eM`），都从下面的证据里抄；'
       + '不要写长 id，也不要写这次证据里没有的编号。',
+    // 2026-12-06 真机：模型跨事实借证据（f42 引了 f43 的那条），三轮回合都没纠回来。
+    '**每种事实只引它自己那条证据**：`knownFacts` 里每个 `factRef` 的 `evidenceRefIds` 必须是**这条 fact 自己在输入里带的**那条证据，'
+      + '不许借别的事实那条；`marketReaction` 的 `evidenceRefIds` 必须恰好等于它 `factIds` 各自证据的并集，多一条也算错。',
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',

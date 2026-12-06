@@ -108,10 +108,35 @@ export type { AnalysisNewsAnchor, AnalysisRuleNotApplicable } from './analysisVa
 
 export type AnalysisOutputValidationResult =
   | Readonly<{ ok: true; value: ValidatedAnalysisModelOutput; redactions: readonly AnalysisOutputRedaction[]; notApplicable?: readonly AnalysisRuleNotApplicable[] }>
-  | Readonly<{ ok: false; errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.invalidJson | typeof MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema | typeof MARKET_ANALYSIS_ERROR_CODES.missingEvidence | typeof MARKET_ANALYSIS_ERROR_CODES.unsafeOutput; rule?: AnalysisValidationRule | AnalysisShapeDefect; detail?: AnalysisProbabilityDefect | string }>
+  | Readonly<{ ok: false; errorCode: typeof MARKET_ANALYSIS_ERROR_CODES.invalidJson | typeof MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema | typeof MARKET_ANALYSIS_ERROR_CODES.missingEvidence | typeof MARKET_ANALYSIS_ERROR_CODES.unsafeOutput; rule?: AnalysisValidationRule | AnalysisShapeDefect; detail?: AnalysisProbabilityDefect | string
+    /** 给修复环的**具体**提示：哪一条、应引什么、实引什么（只有能点名时才给）。 */
+    repairHint?: string }>
 
-function missingEvidence(rule: AnalysisValidationRule, detail?: AnalysisProbabilityDefect | string): AnalysisOutputValidationResult {
-  return { ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence, rule, ...(detail ? { detail } : {}) }
+function missingEvidence(rule: AnalysisValidationRule, detail?: AnalysisProbabilityDefect | string, repairHint?: string): AnalysisOutputValidationResult {
+  return { ok: false, errorCode: MARKET_ANALYSIS_ERROR_CODES.missingEvidence, rule, ...(detail ? { detail } : {}), ...(repairHint === undefined ? {} : { repairHint }) }
+}
+
+/**
+ * 点出**具体哪一条** fact 借了别人的证据：修复环拿它去教模型，读者拿它去理解为什么没发布。
+ * 只给句柄与短句（不写长 id）：后者读者看不懂，模型也不需要。
+ */
+function factEvidenceMismatchHint(
+  output: ValidatedAnalysisModelOutput,
+  snapshot: Readonly<{ facts: readonly Readonly<{ factId: string; evidenceRefId?: string | null }>[] }>,
+  handles: Readonly<{ fact: ReadonlyMap<string, string>; evidence: ReadonlyMap<string, string> }>
+): string | undefined {
+  const factById = new Map(snapshot.facts.map(fact => [fact.factId, fact]))
+  const evidenceRef = (id: string): string => handles.evidence.get(id) ?? id
+  for (const claim of output.knownFacts) {
+    const fact = factById.get(claim.factId)
+    const expected = fact?.evidenceRefId
+    if (expected === undefined || expected === null) continue
+    if (claim.evidenceRefIds.includes(expected)) continue
+    const who = handles.fact.get(claim.factId) ?? claim.factId
+    const said = claim.evidenceRefIds.map(evidenceRef).join(' / ') || '（空）'
+    return `knownFacts 里 ${who}「${claim.statement.slice(0, 40)}」应引用 ${evidenceRef(expected)}，实际引用了 ${said}`
+  }
+  return undefined
 }
 
 /**
@@ -234,7 +259,8 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
   // The model quotes short handles (`f12`, `e7`) instead of transcribing the stored encodings; the
   // real ids are put back before any reference rule runs, so what is validated and published is
   // exactly what the snapshot holds.
-  const output = resolveAnalysisReferences(record as unknown as ValidatedAnalysisModelOutput, buildAnalysisReferenceMap(snapshot))
+  const referenceMap = buildAnalysisReferenceMap(snapshot)
+  const output = resolveAnalysisReferences(record as unknown as ValidatedAnalysisModelOutput, referenceMap)
   // Every horizon must be answered for: a conclusion that speaks for one day and stays silent
   // about the month is not the answer the reader asked for, and the rule names itself so a
   // rejection is diagnosable.
@@ -273,7 +299,10 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
     return expected.every(ref => !!ref && refs.includes(ref)) && refs.every(ref => expected.includes(ref))
   }
   if (!output.knownFacts.every(claim => matchesFacts([claim.factId], claim.evidenceRefIds)) ||
-    !output.marketReaction.every(claim => matchesFacts(claim.factIds, claim.evidenceRefIds))) return missingEvidence(analysisValidationRules.factEvidenceMismatch)
+    !output.marketReaction.every(claim => matchesFacts(claim.factIds, claim.evidenceRefIds))) {
+    return missingEvidence(analysisValidationRules.factEvidenceMismatch, undefined,
+      factEvidenceMismatchHint(output, snapshot, { fact: referenceMap.factHandleById, evidence: referenceMap.evidenceHandleById }))
+  }
   const reactionFactIds = new Set(snapshot.facts.filter(isMarketReactionFact).map(fact => fact.factId))
   if (!output.marketReaction.every(claim => claim.factIds.every(id => reactionFactIds.has(id)))) return missingEvidence(analysisValidationRules.ineligibleMarketReaction)
   // 重点舆情是本次分析必须权衡的输入：至少一条实质性论证要引用它，否则「带上了」只是 prompt 里的

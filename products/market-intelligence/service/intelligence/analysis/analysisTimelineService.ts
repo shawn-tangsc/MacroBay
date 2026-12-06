@@ -394,6 +394,10 @@ function toTimelineEntry(entry: TimelineEntry, summary?: { eventAssessment?: str
     // 同一次运行在「正在解析 → 已发布」之间用同一个键，行不换身份。
     runKey: entry.analysisRunId ?? `entry:${entry.id}`,
     failureCode: null,
+    // 谁写的：发布行同样带上；旧行/产品侧作者是 null，界面写「这次没记录是谁写的」。
+    ...(run?.authorBotId === undefined
+      ? {}
+      : { authorRoleKey: run.authorBotId === null ? null : roleKeyOfDshBotId(run.authorBotId) ?? null }),
     safeExcerpt: summary?.conclusion?.summary ?? summary?.eventAssessment ?? safe.safeExcerpt,
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,

@@ -78,7 +78,7 @@ const isIdentityKey = (key: string): boolean =>
  */
 const PROSE_KEYS = new Set([
   'summary', 'change', 'causalChain', 'conditions', 'statement', 'rationale', 'excerpt', 'text',
-  'dataCaveats', 'invalidation', 'marketReaction', 'counterEvidence', 'supportingEvidence',
+  'dataCaveats', 'dataGaps', 'invalidation', 'marketReaction', 'counterEvidence', 'supportingEvidence',
   'transmissionHypotheses', 'scenarios', 'directions', 'knownFacts', 'conclusion', 'nextCatalysts'
 ])
 
