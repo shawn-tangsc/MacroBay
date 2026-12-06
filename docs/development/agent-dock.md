@@ -1,0 +1,64 @@
+[English](./agent-dock.md) | [中文](./agent-dock.zh-CN.md) | [← Docs](../README.md)
+
+# Agent dock
+
+The global Agent entry point — the round control in the window's bottom-right and the conversation
+panel it opens — renders `AgentDockHost` from `@platform/ui/components/agent-dock`. Products do not
+draw it themselves.
+
+## Two exports, one component
+
+| Export | Who calls it | What it does |
+| --- | --- | --- |
+| `AgentDockHost` | The shell (`AppShellView`, next to the page area) | Draws the chrome: drag and clamp, edge-aware panel placement, open/close, focus return, `aria-expanded`, `data-agent-floating-button`. |
+| `registerAgentDockContent` | A product, once at assembly time | Hands over the conversation body, an icon and the button's accessible name. Returns an unregister function. |
+
+**No registration means nothing renders.** Not an empty frame, not a disabled button: the host
+returns `null`. Delete `products/<id>` and the platform still starts; this position simply stops
+existing.
+
+## One dock, one content
+
+`AgentDockHost` takes `activeProductId` — the product the current page belongs to. Two products
+registered at once still show one entry: the one whose page is open. On a page that belongs to no
+product (a built-in page such as the embedded view), the dock appears only when exactly one product
+registered; with two it is ambiguous, so nothing shows.
+
+The registry is keyed by `productId`, so re-registering replaces rather than stacks.
+
+## Which pages, judged by page kind
+
+The shell decides, not CSS:
+
+- workspace pages, including embedded views (the embedded drawer returns focus to this control on
+  close) — **shown**;
+- settings, preferences, model service, notification center — **not shown**, they are configuration
+  surfaces;
+- product not installed or not enabled — **gone**;
+- narrow tier — the dock renders nothing; the bottom sheet owns the control there, and that form is
+  product-side for now (see the decision note).
+
+## Mask, layers and the side-step
+
+The host paints **above page content and below antd's modal layer (1000)**. So an open modal covers
+it, its mask takes the click, and its focus trap holds the keyboard. That is why there is no
+`suppressed` prop and no "is a modal open" listener: yielding is structural, not something every
+call site has to remember.
+
+## The close control is the component's
+
+`IconButton` with `ui.agentDock.close` from `agentDockText.ts`. The button's own accessible name is
+the product's key, resolved by the resolver the product hands over with it — the platform cannot read
+a product copy table, and a key with no resolver renders an unnamed button.
+
+## Class names
+
+`agent-dock__*` belongs to this component and is declared only in `agentDock.css`. The shell and
+products must not declare it: same specificity means load order decides, with no compile error and
+only a visual consequence.
+
+## Not expressible with `IconButton`
+
+The round control is 56px, draggable and carries `aria-expanded`; `IconButton` is a closed 22/24
+pair with no drag or expanded state. So this one control is hand-written, and it is the only place
+that writes `data-agent-floating-button`.

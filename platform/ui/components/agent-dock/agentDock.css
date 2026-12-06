@@ -1,0 +1,71 @@
+/*
+ * 全局 Agent 停靠位（`AgentDockHost`）的样式。
+ *
+ * 类名归属：`agent-dock` 这个块只在这里定义，壳层与产品侧都不许单独写它的规则——同名同特异性
+ * 时胜负只由加载顺序定，没有编译错、只有视觉后果。
+ *
+ * 层级：**页面内容之上、antd 模态层（1000）之下**。这不是随手取的数：宿主在模态打开时靠的就是
+ * 「遮罩盖住它、焦点陷阱收走焦点」，所以它必须真的在那一层下面，而不是靠每个调用点记得把自己藏掉。
+ */
+.agent-dock__button {
+  position: fixed;
+  /* antd 的模态/抽屉是 1000；990 保证模态一开就盖住它、点遮罩时命中的是遮罩。 */
+  z-index: 990;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent), 0 10px 24px rgb(0 0 0 / 55%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.agent-dock__button:hover {
+  background: color-mix(in srgb, var(--accent) 82%, var(--surface));
+}
+
+.agent-dock__button:active {
+  cursor: grabbing;
+}
+
+.agent-dock__button:focus-visible {
+  outline: 2px solid var(--text-strong);
+  outline-offset: 2px;
+}
+
+.agent-dock__panel {
+  position: fixed;
+  /* 与浮钮同一层：面板开着时按钮不渲染，两者不会互相盖。 */
+  z-index: 990;
+  display: flex;
+  flex-direction: column;
+  /* 上界由窗口兜住：窗口变小是面板变小，不是面板跑出屏幕。 */
+  width: min(760px, 74vw);
+  height: min(900px, 78vh);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
+}
+
+.agent-dock__head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-dock__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}

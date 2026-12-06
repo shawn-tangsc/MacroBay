@@ -107,14 +107,33 @@ export function BypassEmbedDrawer({ language, open, onClose }: BypassEmbedDrawer
     }
   }, [settled])
 
+  /**
+   * 打开前的焦点。关掉时浮钮**可能根本不存在**（产品没装、窄档、或这一页没有停靠位），
+   * 那时原来的 `?.focus()` 是静默失败——焦点落回 `body`，键盘读者得从头再走一遍。
+   * 所以记下触发它的那个元素，浮钮缺席时回它。
+   */
+  const triggerRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!open) return
+    const active = typeof document === 'undefined' ? null : document.activeElement
+    triggerRef.current = active instanceof HTMLElement ? active : null
+  }, [open])
+
   const close = useCallback(() => {
     // 视图先藏、面板后收，才不会跟着滑出的面板停在半空（整页形态下没有聚焦样式要撤）。
     void window.platform.bypassEmbed.setBounds({ x: 0, y: 0, width: 0, height: 0 })
     setSettled(false)
     onClose()
     // ③ 焦点回那枚浮钮：它是打开这一层的入口，关掉后就该回那儿，不是 body。
+    //    浮钮不存在时退回触发元素——两种都要落到一个真实可聚焦的节点上。
+    const trigger = triggerRef.current
     queueMicrotask(() => {
-      document.querySelector<HTMLElement>('[data-agent-floating-button]')?.focus()
+      const dockButton = document.querySelector<HTMLElement>('[data-agent-floating-button]')
+      if (dockButton !== null) {
+        dockButton.focus()
+        return
+      }
+      if (trigger !== null && trigger.isConnected) trigger.focus()
     })
   }, [onClose])
 
