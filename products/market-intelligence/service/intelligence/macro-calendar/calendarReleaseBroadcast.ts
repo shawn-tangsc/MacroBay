@@ -236,11 +236,14 @@ export const calendarLegacyReminderLeadMinutes = CALENDAR_REMINDER_LEAD_MINUTES
  * 正文里显示的名字：**指标码不许上屏**（用户 2026-12-04 截图里 `CA.UNEMPLOYMENT.NONE.RATE`）。
  *
  * 名表没认出来时适配器会退回码本身——那对读者是一个内部标识，不是名字。这一处只做兜底：
- * 认不出来就写「未命名指标」；码本身留给诊断（行上的 `eventKey`），不进正文。
+ * 认不出来就写「这项发布的名字暂时读不到」（用户 2026-12-06：原来那句「未命名指标」看着像坏了）；
+ * 码本身留给诊断（行上的 `eventKey`），不进正文。
  */
 export function displayNameOf(event: Pick<CalendarBroadcastEvent, 'title' | 'eventKey'>): string {
   const title = event.title.trim()
   const looksLikeCode = /^[A-Z]{2}\.[A-Z0-9_]+(?:\.[A-Z0-9_]+)*$/u.test(title)
-  if (title === '' || looksLikeCode || title === event.eventKey) return '未命名指标'
+  // 码本身、空串、身份键都不许当名字念给读者；但也不许写「未命名指标」这种空壳词
+  // （用户 2026-12-06：看到这四个字只会觉得坏了）。写一句**说得清状态**的话。
+  if (title === '' || looksLikeCode || title === event.eventKey) return '这项发布的名字暂时读不到'
   return title
 }

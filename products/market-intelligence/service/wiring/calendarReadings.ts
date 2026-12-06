@@ -4,7 +4,7 @@ import type { JobRuntime } from '@platform/jobs'
 import type { NotificationSubmitRequest } from '@platform/notifications'
 
 import { marketCalendarPublicPolicy } from '../../contracts/macro/marketCalendarQueryContracts'
-import { eventTypeNameByCode, nameByMetricKey, registeredSourceIdentityName }
+import { eventTypeNameByCode, nameByMetricKey, nameForMetricKey, registeredSourceIdentityName }
   from '../intelligence/macro-calendar/marketCalendarCodeNames'
 import { isDecisionEventMetricKey } from '../intelligence/macro-calendar/marketCalendarTierVisibility'
 import { createStandardMonthPageReader } from '../intelligence/macro-calendar/marketCalendarStandardMonthPage'
@@ -90,6 +90,16 @@ export function resolveStandardRowTitle(
   if (metric !== undefined) return locale === 'en' ? metric.enShort : metric.zhShort
   const event = tables.event[row.metricKey]
   if (event !== undefined) return locale === 'en' ? event.enShort : event.zhShort
+  /**
+   * **码表另一份：按国家建的那 616 条**（2026-12-06 实查）。
+   *
+   * `nameByMetricKey` 只有手写的 189 个美国码；CN/JP/SG/GB/DE 这些码的名字在
+   * `marketCalendarCountryCodeTable.json` 里（真库 616 条），而这里以前只查手写表，
+   * 于是「中国外汇储备」这类行拿到的是码本身，播报上就成了「未命名指标」。
+   * `nameForMetricKey` 是既有取名入口（先码表、再手写表、最后族名+测度），**不新写一套规则**。
+   */
+  const named = nameForMetricKey(row.metricKey)
+  if (named !== undefined) return locale === 'en' ? named.enShort : named.zhShort
   /**
    * **第三档：登记过的源内身份**（没有指标码的数组身份行）。
    *

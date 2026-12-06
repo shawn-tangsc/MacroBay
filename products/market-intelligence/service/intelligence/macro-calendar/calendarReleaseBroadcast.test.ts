@@ -148,11 +148,12 @@ describe('按发布身份分组：同刻不同国家是两场（用户 2026-12-0
     expect(candidates.map((entry) => entry.countryCode).sort()).toEqual(['CA', 'US'])
   })
 
-  it('指标码不许上屏：名表没认出来时写「未命名指标」', () => {
+  it('指标码不许上屏：名表没认出来时写一句说得清状态的话，不写「未命名指标」', () => {
     const { candidates } = scanAt(60, [
       event({ eventKey: 'ca-1', title: 'CA.UNEMPLOYMENT.NONE.RATE', countryCode: 'CA', countryName: '加拿大' })
     ])
-    expect(candidates[0]!.items[0]!.title).toBe('未命名指标 · 加拿大')
+    expect(candidates[0]!.items[0]!.title).toBe('这项发布的名字暂时读不到 · 加拿大')
+    expect(JSON.stringify(candidates)).not.toContain('未命名指标')
   })
 })
 })

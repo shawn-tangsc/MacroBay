@@ -163,13 +163,14 @@ describe('类型词与名字', () => {
       .toEqual(['经济指标', '央行活动', '金融事件'])
   })
 
-  it('名表没认出来时不许把指标码印给读者，写「未命名指标」', () => {
+  it('名表没认出来时不许把指标码印给读者，也不许写「未命名指标」这种空壳词', () => {
     // 名表里没有 CA 的码：适配器会退回码本身，播报这一层必须挡住。
     const result = build([event({ title: 'CA.UNEMPLOYMENT.NONE.RATE', countryName: '加拿大' })])
     if (result.state !== 'send') throw new Error(result.state)
     const body = result.rendered['zh-CN']!.body
     expect(body).not.toContain('CA.UNEMPLOYMENT.NONE.RATE')
-    expect(body).toContain('未命名指标 · 加拿大')
+    expect(body).toContain('这项发布的名字暂时读不到 · 加拿大')
+    expect(body).not.toContain('未命名指标')
   })
 
   it('手动与自动对同一条发布：去掉时刻后的行文本逐字相同', () => {
