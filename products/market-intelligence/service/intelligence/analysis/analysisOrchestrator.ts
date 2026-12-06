@@ -279,9 +279,19 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       // 散文调用：`invoke` 会按 JSON 解析，Q1–Q3 的人话会变成 invalid-json（2026-12-06 真机）。
       const textInvoker = (invoking as { invokeText?: (request: Readonly<{ taskId: string; messages: readonly { role: 'user'; content: string }[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }> }).invokeText
       const dialogue = await runSessionOpenDialogue({
-        invoke: async ({ messages: asked }) => textInvoker === undefined
-          ? { ok: false as const, errorCode: 'text-invoker-missing' }
-          : await textInvoker({ taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: signal }),
+        invoke: async ({ messages: asked, callIndex }) => {
+          // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
+          const io = deps.repository.analysisIo?.begin({
+            analysisRunId: runRecord.id, callIndex, callKind: 'dialogue', prompt: [...asked],
+            modelProviderId: runModel?.providerId ?? null, modelId: runModel?.modelId ?? null,
+            timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs
+          })
+          const answer = textInvoker === undefined
+            ? { ok: false as const, errorCode: 'text-invoker-missing' }
+            : await textInvoker({ taskId: runRecord.id, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: signal })
+          if (io) deps.repository.analysisIo?.complete({ id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error', ...(answer.ok ? { output: answer.text } : {}) })
+          return answer
+        },
         // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
         slices: sessionOpenSlicesOf({ facts: openingFacts, asOf: withChange.asOf }).map(slice => ({
           ...slice,
