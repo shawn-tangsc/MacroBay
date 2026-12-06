@@ -29,3 +29,11 @@ describe('给频道协调器的 answerSource', () => {
     expect(port).not.toHaveBeenCalled()
   })
 })
+
+describe('平台不硬路由（2026-12-06 改口径）', () => {
+  it('agentId 是角色也不换 bot：默认角色（祖师爷）应答，转达由它自己判', () => {
+    const source = createChannelAnswerSourceForChannels({ botName: '祖师爷' })
+    const plan = source.plan({ channelId: 'tg-1', agentId: 'zodiac-monkey', conversationHash: 'hash-1' })
+    expect(plan).toEqual({ conversationKey: 'hash-1', botName: '祖师爷', execAllowed: true })
+  })
+})

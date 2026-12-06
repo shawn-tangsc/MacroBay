@@ -84,7 +84,11 @@ export function installChannelAnswerSource(deps: ChannelAnswerSourceDeps): Chann
  * **plan 不许因为「未准入」返回 null**：那等于把本地 agent 当兜底。未准入由 `sendToDsBot`
  * 回 `not-allowed`（具名失败），读者看到的是原因，不是别人替他答的话。
  */
-export function createChannelAnswerSourceForChannels(input: { botName: string }): {
+export function createChannelAnswerSourceForChannels(input: {
+  botName: string
+  /** 具名日志出口：回落要留原因（unknown-agent / not-on-roster / no-agent）。 */
+  log?: (event: string, fields?: Record<string, unknown>) => void
+}): {
   plan: (payload: { channelId: string; agentId: string; conversationHash: string }) => {
     conversationKey: string
     botName: string
@@ -100,6 +104,8 @@ export function createChannelAnswerSourceForChannels(input: { botName: string })
   }) => Promise<DsBotChatResult>
 } {
   return {
+    // 用户 2026-12-06 改口径：**平台不再按 agentId 硬路由**。默认角色（祖师爷）照常应答，
+    // 「要不要转给某个角色」由它自己判断（规则写在它的人设里，见 buildChannelBotInstructions）。
     plan: ({ conversationHash }) => {
       if (CHANNEL_BRIDGE_KILL_SWITCH) return null
       admitChannelConversation(conversationHash)
