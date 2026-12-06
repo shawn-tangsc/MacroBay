@@ -1,6 +1,7 @@
 import type { NotificationSubmitOutcome, NotificationSubmitRequest } from '@platform/notifications/contracts/notificationContracts'
 
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS as EVENT_IDS } from '../../../contracts/notificationEventKeys'
+import { agentRoles } from '../../../contracts/agentRoles'
 import type { MarketStateLegChange, MarketStateLegRecoveryJudgment } from './marketStateLegRecovery'
 import type { RelativeStrengthCrossover } from './marketStateRelativeStrength'
 import type { SharpMoveLeg } from './marketStateSharpMove'
@@ -25,6 +26,19 @@ import type { SharpMoveLeg } from './marketStateSharpMove'
 
 /** 稳定 handler id：换名字会让平台把它当成另一个生产者。 */
 export const MARKET_STATE_NOTIFICATION_PRODUCER_ID = 'market-intelligence.market-state'
+
+const MARKET_STATE_ZODIAC_KEY = 'market-state'
+const marketStateRole = agentRoles.find((role) => role.zodiacKey === MARKET_STATE_ZODIAC_KEY)
+if (marketStateRole === undefined) throw new Error(`agent-role-missing: ${MARKET_STATE_ZODIAC_KEY}`)
+
+/**
+ * 这两条推送的**产出角色**（用户 2026-12-06）：读者在手机上回复一条推送后再提问，问题要落回
+ * 发这条推送的角色，而不是落回默认角色。
+ *
+ * 值从角色表取（`zodiacKey = 'market-state'` 那一行），**不手写 id、也不从标题反解**：表里换了
+ * id，这里跟着换，不会留一份旧的；标题是给人看的，拿它反解出 id 就是把显示文案当身份。
+ */
+export const MARKET_STATE_NOTIFICATION_AGENT_ID: string = marketStateRole.agentId
 
 const legSymbols: Readonly<Record<SharpMoveLeg, string>> = Object.freeze({
   index: 'NDX', btc: 'BTC', eth: 'ETH', dxy: 'DXY', gold: 'XAU'
@@ -59,6 +73,7 @@ export function buildLegStatusRequest(notification: LegStatusNotification): Noti
   return {
     eventTypeId: EVENT_IDS.marketStateLegStatus,
     producerId: MARKET_STATE_NOTIFICATION_PRODUCER_ID,
+    sourceAgentId: MARKET_STATE_NOTIFICATION_AGENT_ID,
     dedupeVars: {
       builder: 'template',
       vars: {
@@ -123,6 +138,7 @@ export function buildRotationRequest(notification: RotationNotification): Notifi
   return {
     eventTypeId: EVENT_IDS.marketStateRelativeStrength,
     producerId: MARKET_STATE_NOTIFICATION_PRODUCER_ID,
+    sourceAgentId: MARKET_STATE_NOTIFICATION_AGENT_ID,
     dedupeVars: {
       builder: 'template',
       vars: { a: marketStateLegSymbol(notification.a), b: marketStateLegSymbol(notification.b), bucket: notification.bucket }
