@@ -466,6 +466,8 @@ export type AnalysisSummary = Readonly<{
   nextCatalysts: readonly Catalyst[]
   dataCaveats: readonly string[]
   evidenceRefs: readonly string[]
+  /** 定时盘口的两段动作（避免／建议）；别的档没有。旧摘要没有这个键，照旧可读。 */
+  sessionPlan?: Readonly<{ avoid: string; suggested: string }>
   createdAt: string
 }>
 

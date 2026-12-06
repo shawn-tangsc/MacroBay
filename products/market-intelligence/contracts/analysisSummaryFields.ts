@@ -33,6 +33,7 @@ const SUMMARY_PERSISTED_KEY_COVERAGE: Readonly<Record<keyof AnalysisSummary, tru
   nextCatalysts: true,
   dataCaveats: true,
   evidenceRefs: true,
+  sessionPlan: true,
   createdAt: true
 }
 
