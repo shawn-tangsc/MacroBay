@@ -25,6 +25,7 @@ import {
 } from './bypassEmbedDsBotAvatars'
 import { readRosterAvatarImage } from './bypassEmbedDsBotAvatars'
 import { createChannelBot, type ChannelBotSpec } from './bypassEmbedDsBotChannelBot'
+import { applyChannelBotPermission, CHANNEL_BOT_PERMISSION } from './bypassEmbedDsBotChannelBotPermission'
 import { CHANNEL_BOT_NAME, CHANNEL_BOT_PRESET_ID, CHANNEL_BOT_WORK_DIR_SEGMENT, LEGACY_AGENT_PRESET } from './bypassEmbedDsBotRoster'
 import type { RosterDeps, RosterMap, RosterOutcome } from './bypassEmbedDsBotRoster'
 
@@ -129,6 +130,10 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
   // 以后新增一个动作，只往这个清单里加一条即可；漏加就会在用例里红（有「只缺某一样」的用例）。
   const channelBot = deps.channelBot
   const channelBotMissing = channelBot !== undefined && !existing.some((bot) => bot.name === channelBot.name)
+  // 已存在但权限不是「仅可查看」：也算待办（用户 2026-12-06：注册时就该是仅可查看）。
+  const channelBotPermissionWrong = channelBot !== undefined && existing.some(
+    (bot) => bot.name === channelBot.name && (bot as { permission?: string }).permission !== CHANNEL_BOT_PERMISSION
+  )
   const pendingActions = [
     pending.length > 0 ? 'create-roles' : null,
     staleInstructions.length > 0 ? 'refresh-instructions' : null,
@@ -137,11 +142,19 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     chiefNeedsAvatar ? 'chief-avatar' : null,
     chiefNeedsRename ? 'chief-rename' : null,
     chiefNeedsPresetClean ? 'chief-preset-clean' : null,
-    channelBotMissing ? 'channel-bot' : null
+    channelBotMissing ? 'channel-bot' : null,
+    channelBotPermissionWrong ? 'channel-bot-permission' : null
   ].filter((action): action is string => action !== null)
 
   if (pendingActions.length === 0) {
     deps.log?.('bypass.roster.noop', { reason: 'no-pending-actions' })
+    // 权限档已是对的也要留一条「跳过」——否则「注册即仅可查看」在日志里看不出是否生效。
+    if (channelBot !== undefined) {
+      const known = existing.find((bot) => bot.name === channelBot.name) as { id: string; permission?: string } | undefined
+      if (known !== undefined && known.permission === CHANNEL_BOT_PERMISSION) {
+        deps.log?.('bypass.roster.channel-bot-permission-skipping', { botId: known.id })
+      }
+    }
     if (deps.chiefInstructions !== undefined && chief !== undefined) outcome.skipped.push('chief: instructions-present')
     if (deps.chiefAvatar !== undefined && chief !== undefined) outcome.skipped.push('chief: avatar-current')
     if (deps.chiefRename !== undefined && chief !== undefined) outcome.skipped.push('chief: name-present')
@@ -309,6 +322,24 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     } else {
       outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'create-failed', detail: `${result.stage}: ${result.detail}` }]
       deps.log?.('bypass.roster.channel-bot-failed', { stage: result.stage, message: result.detail })
+    }
+  }
+
+  // 2.7) 权限档：祖师爷必须是「仅可查看」（挡写/改，不挡读）。
+  if (channelBot !== undefined) {
+    const known = existing.find((bot) => bot.name === channelBot.name) as { id: string; permission?: string } | undefined
+    const createdBotId = outcome.created.find((entry) => entry.id === 'channel-bot')?.botId
+    const botId = createdBotId ?? known?.id
+    if (botId !== undefined) {
+      const result = await applyChannelBotPermission({ botId, current: known?.permission, post })
+      if (result.kind === 'changed') {
+        deps.log?.('bypass.roster.channel-bot-permission', { botId, from: result.from ?? '(default)', to: CHANNEL_BOT_PERMISSION })
+      } else if (result.kind === 'already') {
+        deps.log?.('bypass.roster.channel-bot-permission-skipping', { botId })
+      } else {
+        outcome.partialFailures = [...(outcome.partialFailures ?? []), { id: 'channel-bot', kind: 'create-failed', detail: `permission: ${result.detail}` }]
+        deps.log?.('bypass.roster.channel-bot-permission-failed', { botId, message: result.detail })
+      }
     }
   }
 

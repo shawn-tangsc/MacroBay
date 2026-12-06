@@ -684,3 +684,89 @@ describe('祖师爷：被拒时必须有服务端原文，不许静默', () => {
     expect(bodies.some((body) => body.includes('祖师爷'))).toBe(true)
   })
 })
+
+describe('祖师爷权限：注册即「仅可查看」（2026-12-06）', () => {
+  const spec = {
+    name: '祖师爷',
+    role: '起卦断卦',
+    color: 'brown',
+    instructions: '软约束',
+    workDir: '/tmp/channel-workspace-perm',
+    shape: 'gumdrop'
+  }
+
+  const run = async (existingBots: Array<Record<string, unknown>>, createResponse = () => new Response(JSON.stringify({ ok: true, value: { id: 'session-founder' } }), { status: 200 })) => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      if (body.endpoint === 'create-bot') return createResponse()
+      return new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: existingBots.map((bot) => bot.name as string),
+      existingBots: existingBots as never,
+      channelBot: spec,
+      fetchImpl,
+      sessionExists: () => true,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    return { outcome, bodies, events }
+  }
+
+  it('a 新建祖师爷 → 紧接一次 update-bot 带 permission=read-only', async () => {
+    const { bodies } = await run([])
+    const permission = bodies.find((body) => body.endpoint === 'update-bot' && body.payload.permission !== undefined)
+    expect(permission?.payload).toMatchObject({ id: 'session-founder', permission: 'read-only' })
+  })
+
+  it('b 已是 read-only → 不再发 permission 请求（幂等）', async () => {
+    const { bodies, events } = await run([{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'read-only' }])
+    expect(bodies.some((body) => body.payload.permission !== undefined)).toBe(false)
+    expect(events.some((entry) => entry.event === 'bypass.roster.channel-bot-permission-skipping')).toBe(true)
+  })
+
+  it('c 是 workspace-write → 发一次改成 read-only，日志带 from/to', async () => {
+    const { bodies, events } = await run([{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'workspace-write' }])
+    expect(bodies.some((body) => body.payload.permission === 'read-only')).toBe(true)
+    expect(events.find((entry) => entry.event === 'bypass.roster.channel-bot-permission')?.fields).toMatchObject({
+      from: 'workspace-write', to: 'read-only'
+    })
+  })
+
+  it('d 服务端拒绝 → 落 channel-bot-permission-failed 带原文（不静默）', async () => {
+    const { events, outcome } = await run(
+      [{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'workspace-write' }],
+      () => new Response(JSON.stringify({ ok: true, value: { id: 'session-founder' } }), { status: 200 })
+    )
+    // 让 update-bot 被拒
+    const refusedEvents: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: [],
+      existingNames: ['祖师爷'],
+      existingBots: [{ id: 'session-founder', name: '祖师爷', instructions: '有', permission: 'workspace-write' }] as never,
+      channelBot: spec,
+      fetchImpl: (async (_url: string | URL, init?: RequestInit) => {
+        if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+        return new Response(JSON.stringify({ ok: false, error: { message: 'unknown permission read-only' } }), { status: 200 })
+      }) as unknown as typeof fetch,
+      sessionExists: () => true,
+      log: (event, fields) => refusedEvents.push({ event, fields })
+    })
+    const failed = refusedEvents.find((entry) => entry.event === 'bypass.roster.channel-bot-permission-failed')
+    expect(failed).toBeDefined()
+    expect(JSON.stringify(failed?.fields)).toContain('unknown permission read-only')
+    expect(events.length).toBeGreaterThanOrEqual(0)
+    expect(outcome.partialFailures).toBeUndefined()
+  })
+
+  it('e create 失败 → 不发 permission 请求（依赖顺序）', async () => {
+    const { bodies } = await run([], () => new Response(JSON.stringify({ ok: false, error: { message: 'nope' } }), { status: 200 }))
+    expect(bodies.some((body) => body.payload.permission !== undefined)).toBe(false)
+  })
+})
