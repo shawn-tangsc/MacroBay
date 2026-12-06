@@ -87,6 +87,25 @@ describe('本机 MCP：令牌持久与重置', () => {
   })
 })
 
+describe('本机 MCP：关着也给地址、但不给令牌', () => {
+  it('off 时 url 是配置地址、running=false、token 为空', async () => {
+    const { factory } = fakeServer()
+    const service = createLocalMcpService({ root: root(), tools: () => tools, createServer: factory })
+    const status = service.status()
+    expect(status.url).toBe('http://127.0.0.1:8790/mcp')
+    expect(status.running).toBe(false)
+    expect(status.token).toBe('')
+  })
+
+  it('开起来之后同一个 url，且 token 出现', async () => {
+    const { factory } = fakeServer()
+    const service = createLocalMcpService({ root: root(), tools: () => tools, createServer: factory })
+    const on = await service.setEnabled(true)
+    expect(on.url).toBe('http://127.0.0.1:8790/mcp')
+    expect(on.token.length).toBeGreaterThanOrEqual(32)
+  })
+})
+
 describe('本机 MCP：退出即停', () => {
   it('d stop 之后不再监听（不留孤儿端口）', async () => {
     const { factory } = fakeServer()
@@ -95,7 +114,8 @@ describe('本机 MCP：退出即停', () => {
     expect(service.status().running).toBe(true)
     await service.stop()
     expect(service.status().running).toBe(false)
-    expect(service.status().url).toBeNull()
+    // 地址仍返回配置地址（与是否监听无关）；running 才是「有没有在听」的判据。
+    expect(service.status().url).toBe('http://127.0.0.1:8790/mcp')
   })
 })
 

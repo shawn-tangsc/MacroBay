@@ -142,8 +142,10 @@ export function createLocalMcpService(deps: LocalMcpServiceDeps): {
   const status = (): LocalMcpStatus => ({
     enabled: state.enabled,
     running: handle !== null,
-    url: handle?.url ?? null,
-    token: state.token,
+    // **地址与是否监听无关**：关着也给配置地址，用户可以先抄走再打开（设置页要置灰显示它）。
+    url: `http://127.0.0.1:${port}/mcp`,
+    // 令牌按平台规矩：**开关关着时不返回**（盘上那枚旧令牌不外露）。
+    token: state.enabled ? state.token : '',
     toolCount: deps.tools().length,
     lastError
   })
