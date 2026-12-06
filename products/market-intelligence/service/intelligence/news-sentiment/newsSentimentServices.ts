@@ -30,7 +30,8 @@ export type NewsSentimentServiceDeps = Readonly<{
   translationSettingsStorage: Pick<ReturnType<typeof createIntelligenceTranslationJsonStorage>, 'readSettings'>
   invoke: ReturnType<typeof createStructuredModelInvocationService>['invoke']
   getAppLanguage: () => Promise<'zh-CN' | 'en-US'>
-  profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles'>
+  /** `resolveProfile` 也放进来：广场热门话题的调度要按「币安广场源开着没有」决定注册与否。 */
+  profileStore: Pick<ReturnType<typeof createSourceProfileStore>, 'listProfiles' | 'resolveProfile'>
   hooks?: IntelligenceModulePlatformHooks
   /**
    * 自动分析状态读口（可选）：回答「这条为什么没自动分析」。不给就整块不出现——

@@ -12,6 +12,9 @@ import type { SquareHotTopicsRunResult } from './squareHotTopicsCollector'
  * handler 里**先复查启用状态再抓**：调度注册与开关之间可能隔着一个读者操作，
  * 抢在开关关掉之后还去开一次窗口，就是「关了还跑」。
  */
+/** 这条采集跟随的开关：币安广场新闻源（同站点、同一条采集意图，不新增第二个开关）。 */
+export const SQUARE_HOT_TOPICS_SOURCE_ID = 'binance-square-news'
+
 export const squareHotTopicsJobPolicy = Object.freeze({
   jobId: 'market-intelligence.collectSquareHotTopics',
   productId: 'market-intelligence',

@@ -8,7 +8,13 @@ import { createNewsSentimentSqliteStore, newsSentimentStoragePolicy } from './ne
 import { createNewsSentimentServices } from './news-sentiment/newsSentimentServices'
 import { readNewsSentimentAutoAnalysis } from './news-sentiment/newsSentimentAutoAnalysisReader'
 import { resolveNewsSentimentModel } from './news-sentiment/newsSentimentSettings'
+import type { JobRuntime } from '@platform/jobs'
+
 import type { NewsSentimentSettings, NewsSentimentSettingsView } from './schema/newsSentiment'
+import { createSquareHotTopicsCollector, type PlatformPageRead } from './square-hot-topics/squareHotTopicsCollector'
+import { createSquareHotTopicsJob, SQUARE_HOT_TOPICS_SOURCE_ID } from './square-hot-topics/squareHotTopicsJob'
+import { createSquareHotTopicsStore, squareHotTopicsStoragePolicy } from './square-hot-topics/squareHotTopicsStore'
+import { setSquareHotTopicsReader } from './square-hot-topics/squareHotTopicsTool'
 import type { IntelligenceModulePlatformHooks } from './intelligenceModuleContracts'
 
 /**
@@ -51,6 +57,10 @@ export function createIntelligenceNewsSentiment(input: {
   hooks: IntelligenceModulePlatformHooks
   /** 见 `NewsSentimentAutoAnalysisRead`：卡片上「未触发：原因」的读口，缺省则那一行不出现。 */
   readAutoAnalysis?: Parameters<typeof createNewsSentimentServices>[1]['readAutoAnalysis']
+  /** 平台注入的无头读页面（广场热门话题采集用）；缺省时那条采集按 `window-failed` 报码。 */
+  readPlatformPage?: PlatformPageRead
+  /** 作业运行时：热门话题的 30 分钟调度挂在它上面；缺省则只读不采集。 */
+  jobRuntime?: JobRuntime
 }) {
   const {
     dataDir, pipeline, translationService, translationStorage, structuredModelInvocation,
@@ -126,6 +136,28 @@ export function createIntelligenceNewsSentiment(input: {
       return readNewsSentimentSettings()
     }
   }
+  /**
+   * 币安广场热门话题：独立库 + 30 分钟调度（用户 2026-12-06 定），
+   * **跟随 `binance-square-news` 源开关**：源启用时注册、停用时注销——读者关掉那个站点，
+   * 就不该还有隐藏窗口替他去开它。handler 里复查开关只是第二道防线。
+   */
+  const squareHotTopicsStore = createSquareHotTopicsStore(join(dataDir, squareHotTopicsStoragePolicy.fileName))
+  const squareHotTopicsCollector = createSquareHotTopicsCollector({
+    readPage: input.readPlatformPage,
+    now: () => new Date().toISOString(),
+    publish: (capture) => squareHotTopicsStore.replaceCapture(capture)
+  })
+  const squareHotTopicsJob = input.jobRuntime === undefined ? undefined : createSquareHotTopicsJob({
+    jobRuntime: input.jobRuntime,
+    collect: () => squareHotTopicsCollector.collect(),
+    isEnabled: async () => (await profileStore?.resolveProfile(SQUARE_HOT_TOPICS_SOURCE_ID))?.enabled === true
+  })
+  squareHotTopicsJob?.start()
+  // 启动时按当前开关落一次注册表；失败不阻塞启动（这条采集不是读者等的东西）。
+  void squareHotTopicsJob?.sync().catch(() => undefined)
+  /* 工具读的是这一份库（晚绑定：工具在模块组装之前就注册了）。 */
+  setSquareHotTopicsReader((now) => squareHotTopicsStore.readLatest(now))
+
   // 一份可更新的出口：读者重建把库换成新的以后，IPC / Agent 读到的是同一份新服务。
   const newsSentimentExposure = {
     settingsStore: newsSentimentSettingsStore,
@@ -145,6 +177,11 @@ export function createIntelligenceNewsSentiment(input: {
      与路径。库没打开时前两件是 undefined——这里不伪造空实现。 */
   return {
     newsSentimentExposure,
+    /** 源开关变化时由装配处调它：注册/注销那条 30 分钟定义。 */
+    squareHotTopics: Object.freeze({
+      sync: async () => { await squareHotTopicsJob?.sync() },
+      collect: () => squareHotTopicsCollector.collect()
+    }),
     assembleNewsSentiment,
     newsSentimentFilePath,
     newsSentimentStore,

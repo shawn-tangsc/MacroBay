@@ -271,7 +271,11 @@ export function createIntelligenceRuntimes(input: {
     capitalConditions,
     credentialStore,
     onCalendarEnabledChanged: hooks?.onCalendarEnabledChanged,
-    onSourceEnabledChanged: hooks?.onSourceEnabledChanged,
+    onSourceEnabledChanged: async (sourceId) => {
+      await hooks?.onSourceEnabledChanged?.(sourceId)
+      // 币安广场源开关 → 热门话题那条 30 分钟调度：开则注册、关则注销（读者关掉站点就不该还有窗口）。
+      if (sourceId === 'binance-square-news') await input.newsSentiment?.squareHotTopics?.sync()
+    },
     requestGovernanceQueue,
     ...(hooks?.platformFetch ? { platformFetch: hooks.platformFetch as typeof fetch } : {})
   })

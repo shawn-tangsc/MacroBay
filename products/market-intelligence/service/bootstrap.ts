@@ -127,6 +127,7 @@ export type ProductBootstrapDependencies = AnalysisSessionDependencies & Product
   registerProductDisposer?: ProductServiceDisposerRegistrar
   secretVault?: SecretVault
   platformFetch?: typeof fetch
+  /** 平台注入的「无头读页面」；产品不自己 new BrowserWindow（广场热门话题采集用）。 */ readPlatformPage?: import('./intelligence/square-hot-topics/squareHotTopicsCollector').PlatformPageRead
   getNetworkSettings?: () => Promise<NetworkSettings>
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   onSettingsCommitted?: (listener: (change: Readonly<{ changedKeys: readonly string[]; next: Readonly<{ timeZone: string }> }>) => void) => () => void
@@ -194,9 +195,8 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   const sourceEnableListeners = new Map<string, () => void>()
   const platformFetch = deps.platformFetch ?? (() => { throw new Error('market-intelligence-platform-fetch-required') })
   const intelligenceModule = getIntelligenceModule(deps.jobRuntime, {
-    ...(deps.log ? { log: deps.log } : {}),
-    getProviderState: deps.getProviderState,
-    getAppLanguage: deps.getAppLanguage,
+    ...(deps.log ? { log: deps.log } : {}), ...(deps.readPlatformPage === undefined ? {} : { readPlatformPage: deps.readPlatformPage }),
+    getProviderState: deps.getProviderState, getAppLanguage: deps.getAppLanguage,
     getModelDefaults: deps.getModelDefaults, getTimeZone: deps.getTimeZone,
     eventBusRuntime: deps.eventBusRuntime,
     platformFetch,

@@ -73,6 +73,11 @@ export const intelligenceRawRecordStartupRecoveryPolicy = {
 } as const
 
 export type IntelligenceModulePlatformHooks = WebSearchProductHooks & {
+  /**
+   * 平台注入的「无头读页面」：产品不 import 平台窗口文件，也不自己 new BrowserWindow。
+   * 币安广场热门话题那条采集用它（30 分钟一次），缺省时按 `window-failed` 报具名码。
+   */
+  readPlatformPage?: import('./square-hot-topics/squareHotTopicsCollector').PlatformPageRead;
   getProviderState?: () => Promise<ProviderState>; /** 平台落盘日志（app.log）：补跑等后台事实走它，console 只在终端里。 */ log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
   getAppLanguage?: () => Promise<'zh-CN' | 'en-US'>
   /** 模型服务页「默认模型」只读投影；翻译偏好跟随其中的默认翻译模型。 */
