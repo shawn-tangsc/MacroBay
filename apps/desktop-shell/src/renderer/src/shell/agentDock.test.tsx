@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ShellAgentDock } from './agentDock'
 import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
+import { requestBypassEmbedDrawer, resetBypassEmbedHostOwner } from './bypass/bypassEmbedOwnership'
 
 /**
  * 壳层这一半的判据：那颗全局浮钮在不在、点下去是不是发那条「开 DSH 抽屉」的事件、
@@ -28,6 +29,7 @@ afterEach(async () => {
 
 beforeEach(() => {
   document.body.replaceChildren()
+  resetBypassEmbedHostOwner()
 })
 
 async function mount(): Promise<HTMLElement> {
@@ -73,21 +75,38 @@ describe('ShellAgentDock：全局浮钮', () => {
     window.removeEventListener(BYPASS_DRAWER_EVENT, listener)
   })
 
-  it('hides while the drawer it opened is on screen, and comes back when it closes', async () => {
+  /**
+   * 「抽屉开着」这件事读的是**共享的权威状态**（`bypassEmbedOwnership`），不是这里自己数事件。
+   *
+   * 2026-12-06 真机（窄窗口）钮不见了：自己监听事件时，一条不带 detail 的偶发事件会被当成
+   * 「还开着」，钮就永久藏住。所以三条判据：共享状态开→藏、关→回、偶发事件不许藏。
+   */
+  it('hides while the drawer is really open and comes back however it closed', async () => {
     await mount()
     expect(dockButton()).not.toBeNull()
 
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: true } }))
-      await Promise.resolve()
+      requestBypassEmbedDrawer(true)
     })
     // 抽屉整屏占着，再露一颗入口就是第二层。
     expect(dockButton()).toBeNull()
 
+    // 关闭键 / 遮罩 / Esc / 组件卸载，最后都落到这一处撤销。
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT, { detail: { open: false } }))
+      requestBypassEmbedDrawer(false)
+    })
+    expect(dockButton()).not.toBeNull()
+  })
+
+  it('an incidental event without detail must not hide the button for good', async () => {
+    await mount()
+    expect(dockButton()).not.toBeNull()
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(BYPASS_DRAWER_EVENT))
       await Promise.resolve()
     })
+
     expect(dockButton()).not.toBeNull()
   })
 

@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 import type { ReactElement } from 'react'
 
 import chiefAvatarUrl from '@brand/chief-avatar.jpg?url'
 import { AgentDockHost, AGENT_DOCK_GLOBAL_PRODUCT_ID, registerAgentDockContent } from '@platform/ui/components/agent-dock'
 
+import {
+  isBypassEmbedDrawerRequested,
+  subscribeBypassEmbedHostOwner
+} from './bypass/bypassEmbedOwnership'
 import { BYPASS_DRAWER_EVENT } from './bypass/bypassEmbedEvents'
 
 /**
@@ -41,18 +45,16 @@ function useNarrowViewport(): boolean {
   return narrow
 }
 
-/** 抽屉开着没有：与 `BypassDrawerHost` 读同一条事件、同一个 `open` 语义。 */
+/**
+ * 抽屉开着没有：读**共享的那一份权威状态**，不自己数事件。
+ *
+ * 2026-12-06 真机（窄窗口）：钮不见了。原因是这里自己监听 `app-shell:bypass-drawer`，把
+ * 「收到过一条带着不清的 detail」当成「抽屉还开着」——偶发的一条（比如没有 detail 的）就把它
+ * 永久藏住。同一件事 `bypassEmbedOwnership` 已经有一份状态：抽屉在 effect 里
+ * `requestBypassEmbedDrawer(open)` 登记，关闭键 / 遮罩 / Esc / 组件卸载都会撤销。所以订阅它。
+ */
 function useBypassDrawerOpen(): boolean {
-  const [open, setOpen] = useState(false)
-  useEffect(() => {
-    const onEvent = (event: Event): void => {
-      const detail = (event as CustomEvent<{ open?: boolean }>).detail
-      setOpen(detail?.open !== false)
-    }
-    window.addEventListener(BYPASS_DRAWER_EVENT, onEvent)
-    return () => window.removeEventListener(BYPASS_DRAWER_EVENT, onEvent)
-  }, [])
-  return open
+  return useSyncExternalStore(subscribeBypassEmbedHostOwner, isBypassEmbedDrawerRequested)
 }
 
 export type ShellAgentDockProps = Readonly<{
