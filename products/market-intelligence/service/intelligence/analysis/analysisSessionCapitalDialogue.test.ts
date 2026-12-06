@@ -86,7 +86,9 @@ describe('资金面五问：走未羊这档', () => {
 
     // 时间轴那行正文用资金面的四个标题，不出现盘口的「过去 8 小时」。
     // 记录里的四段在契约上是 `Record<string, unknown>`（别的档形状不同），这里按已存的四段快照读回。
-    const body = sessionNarrativeBodyOf(record.value as Parameters<typeof sessionNarrativeBodyOf>[0])
+    // 契约上四段是 `Record<string, unknown>`（各档形状不同）：这里先按 unknown 过一手再读回，
+    // 否则 `as` 会被 TS 判成「两边毫不相干」的误转。
+    const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0])
     expect(body?.startsWith('钱在往哪走')).toBe(true)
     expect(body).toContain('是持续还是一次性')
     expect(body).toContain('背离与接下来')

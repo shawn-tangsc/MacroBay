@@ -106,7 +106,7 @@ describe('MarketAnalysisTimeline', () => {
     document.body.append(container)
     root = createRoot(container)
     await act(async () => root?.render(createElement(Timeline, { text })))
-    expect(container.textContent).toContain('模型输出格式不符合要求')
+    expect(container.textContent).toContain('这一版没通过校验')
     expect(container.textContent).toContain('mi-ar-failed')
     // The empty state's persisted failure wears the same banner as a live one.
     expect(container.querySelector('[data-analysis-error]')?.textContent).toContain('mi-ar-failed')

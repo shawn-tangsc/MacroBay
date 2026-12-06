@@ -79,9 +79,11 @@ export function analysisFailureReasonSentence(text: AnalysisFailurePanelText, fa
       : fill(text.shapeSection, { section, keys: reason.requiredKeys.join('、') })
   }
   if (reason.kind === 'shape-top-level') {
+    // 顶层缺键也是「哪一块」：用与段落名同一份 `sections` 翻成人话，别把 knownFacts 这种键名印给读者。
+    const nameOf = (key: string): string => text.sections[key] ?? key
     const parts = [
-      ...(reason.missing.length === 0 ? [] : [fill(text.missing, { keys: reason.missing.join('、') })]),
-      ...(reason.extra.length === 0 ? [] : [fill(text.extra, { keys: reason.extra.join('、') })])
+      ...(reason.missing.length === 0 ? [] : [fill(text.missing, { keys: reason.missing.map(nameOf).join('、') })]),
+      ...(reason.extra.length === 0 ? [] : [fill(text.extra, { keys: reason.extra.map(nameOf).join('、') })])
     ]
     return fill(text.shapeTopLevel, { details: parts.join('；') })
   }

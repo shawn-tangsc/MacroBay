@@ -14,13 +14,13 @@ import { AnalysisFailurePanel, analysisFailureReasonSentence, type AnalysisFailu
  */
 const text: AnalysisFailurePanelText = {
   title: '失败原因',
-  sections: { knownFacts: '事实引用' },
+  sections: { conclusion: '结论', knownFacts: '事实引用', transmissionHypotheses: '传导假设', marketReaction: '行情反应', supportingEvidence: '支持证据', counterEvidence: '反向证据', scenarios: '情景', directions: '操作方向', nextCatalysts: '后续关注', dataCaveats: '数据限制', evidenceRefs: '证据清单', divergences: '背离立场' },
   shapeSection: '模型把「{section}」这一块的字段写错了。这一块要求这些键：{keys}',
   shapeSectionNoKeys: '模型把「{section}」这一块写错了。',
   shapeTopLevel: '模型输出的顶层字段不对：{details}',
   missing: '缺 {keys}',
   extra: '多了 {keys}',
-  code: '失败原因：{code}',
+  code: '这次没跑成（原因：{code}）；可以点「重新分析」再跑一次。',
   notRecorded: '这次没有记录失败原因（旧版本运行）',
   details: { 'http-429': '模型服务限流（429），这次没跑完。' },
   dialogue: {
@@ -28,7 +28,11 @@ const text: AnalysisFailurePanelText = {
     unknownQuestion: '这次盘口分析的某一问',
     unknownReason: '没有拿到可用的回答',
     questions: { previous: '第一问（过去 8 小时怎么走）', plan: '第四问（怎么做）' },
-    reasons: { timeout: '没等到回答（超时）', 'number-not-traced': '写到的数字在本次快照里找不到出处', 'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位' }
+    reasons: {
+      timeout: '没等到回答（超时）', 'number-not-traced': '写到的数字在本次快照里找不到出处',
+      'plan-contains-number': '写了具体数字；盘口建议只给动作，不给点位',
+      'invalid-json': '的回答读不出来（既不是 JSON 也不像人话）'
+    }
   },
   sessionEntry: { open: '打开这次会话', aria: '打开这次分析的会话', notOpened: '这次没有打开这条会话', loading: '正在确认会话…' },
   rawOutput: {
@@ -96,12 +100,12 @@ describe('AnalysisFailurePanel', () => {
 
   it('lists which top-level keys were missing', async () => {
     const container = await render({ failureDetailCode: 'shape:top-level:missing-knownFacts,missing-scenarios' })
-    expect(container.textContent).toContain('缺 knownFacts、scenarios')
+    expect(container.textContent).toContain('缺 事实引用、情景')
   })
 
   it('gives a rule code as a code and a provider detail in a sentence', async () => {
     const rule = await render({ failureDetailCode: 'fact-evidence-mismatch', status: 'failed' })
-    expect(rule.textContent).toContain('失败原因：fact-evidence-mismatch')
+    expect(rule.textContent).toContain('这次没跑成（原因：fact-evidence-mismatch）；可以点「重新分析」再跑一次。')
     const provider = await render({ failureDetailCode: 'http-429' })
     expect(provider.textContent).toContain('模型服务限流（429），这次没跑完。')
   })
@@ -173,4 +177,49 @@ describe('第四问的两种失败', () => {
     expect(analysisFailureReasonSentence(text, 'dialogue-plan:number-not-traced'))
       .toBe('第四问（怎么做）：写到的数字在本次快照里找不到出处。')
   })
+})
+
+/**
+ * 每一条 detail 都要能说成人话（用户 2026-12-07 01:3x 截图：一整列都写着「模型输出格式不符合要求」）。
+ *
+ * 两条判据：
+ * 1. `shape:*` 的每个段落键都有句子（码集与文案集相等，少一条即红）；
+ * 2. 兜底句必须带可执行动作，且「格式不符合」那种既不说是哪里也不说怎么办的句子不许再出现。
+ */
+describe('失败明细的每一条都说人话', () => {
+  it('names every shape section, and the top-level misses use the same names', () => {
+    const sentences = Object.keys(text.sections).map(section => analysisFailureReasonSentence(text, `shape:${section}`))
+    for (const [index, sentence] of sentences.entries()) {
+      expect(sentence).not.toContain('失败原因：')
+      expect(sentence.length).toBeGreaterThan(4)
+    }
+    // 顶层缺键也要翻成「缺『行情反应』」这种，不是 knownFacts。
+    expect(analysisFailureReasonSentence(text, 'shape:top-level:missing-marketReaction')).toContain('行情反应')
+    expect(analysisFailureReasonSentence(text, 'shape:top-level:missing-marketReaction')).not.toContain('marketReaction')
+    expect(analysisFailureReasonSentence(text, 'shape:nextCatalysts')).toContain('后续关注')
+  })
+
+  it('turns every dialogue failure into a sentence naming the question', () => {
+    expect(analysisFailureReasonSentence(text, 'dialogue-previous:timeout')).toBe('第一问（过去 8 小时怎么走）：没等到回答（超时）。')
+    expect(analysisFailureReasonSentence(text, 'dialogue-plan:number-not-traced')).toContain('数字在本次快照里找不到出处')
+    expect(analysisFailureReasonSentence(text, 'dialogue-previous:invalid-json')).toContain('读不出来')
+  })
+
+  it('keeps exactly one fallback, and that fallback tells the reader what to do', () => {
+    const fallback = analysisFailureReasonSentence(text, 'some-unknown-detail-code')
+    expect(fallback).toContain('再跑一次')
+    // 旧的空话不许再出现。
+    expect(fallback).not.toContain('格式不符合要求')
+  })
+})
+
+/**
+ * 旧空话不许再出现在文案表里（用户 2026-12-07 01:3x 截图里整整一列都是它）。
+ */
+it('never ships the old empty sentence "模型输出格式不符合要求"', async () => {
+  const { productText } = await import('../../shared/i18n/productText')
+  const zh = JSON.stringify(productText['zh-CN'])
+  const en = JSON.stringify(productText['en-US'])
+  expect(zh).not.toContain('模型输出格式不符合要求')
+  expect(en).not.toContain('Model output did not match the required format')
 })
