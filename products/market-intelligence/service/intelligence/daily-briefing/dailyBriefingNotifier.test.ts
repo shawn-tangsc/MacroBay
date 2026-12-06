@@ -8,6 +8,7 @@ import { createNotificationRuntime, type NotificationStorage } from '@platform/n
 import { marketIntelligenceProductManifest } from '../../../product.manifest'
 import { notificationEventBodyKey } from '@platform/notifications/contracts/platformNotificationEvents'
 import { buildBriefingNoticeRequest, monthDay, notifyDailyBriefing } from './dailyBriefingNotifier'
+import { DAILY_BRIEF_EDITOR_AGENT_ID, marketIntelligenceAgents } from '../../../contracts/productAgents'
 
 const NOW = '2026-11-03T00:30:00.000Z'
 const DATE = '2026-11-03'
@@ -191,6 +192,39 @@ describe('daily briefing notifier', () => {
         deeplink: { scope: 'platform', settingsSectionId: 'preferences' }
       }]
     })
+  })
+
+  it('每条推送都报「我是哪个角色」：完成与失败都落到简报编辑（用户 2026-12-06）', () => {
+    // 手机里「回复某条推送」据此把问题交给那条推送的角色。键取自产品清单，不是中文标题——
+    // 标题是展示文案会改，反解出来迟早指错人。
+    const ready = buildBriefingNoticeRequest(
+      { kind: 'ready', date: DATE, periodId: 'default', editionId: `${DATE}:zh-CN:default`, locale: 'zh-CN' }, NOW)
+    const failures = (['not-generated', 'editorial-missing'] as const).map((variant) => buildBriefingNoticeRequest(
+      { kind: 'failed', variant, date: DATE, periodId: 'default' }, NOW))
+
+    expect(ready.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
+    for (const request of failures) expect(request.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
+    // 报的是**角色键**：它必须真的在清单里，且不等于那一行的中文标题。
+    const registered = marketIntelligenceAgents.find((agent) => agent.id === DAILY_BRIEF_EDITOR_AGENT_ID)
+    expect(registered).toBeDefined()
+    expect(ready.sourceAgentId).not.toBe(registered?.title)
+    expect(ready.sourceAgentId).not.toMatch(/[^\x00-\x7F]/u)
+  })
+
+  it('提交之后记录上真的带着这个角色键：手机回复就是按它查人', async () => {
+    const { runtime, records } = createRuntime()
+    await notifyDailyBriefing((request) => runtime.submit(request), {
+      kind: 'ready', date: DATE, periodId: 'default', editionId: `${DATE}:zh-CN:default`, locale: 'zh-CN'
+    }, NOW)
+    expect(records()[0]?.sourceAgentId).toBe(DAILY_BRIEF_EDITOR_AGENT_ID)
+  })
+
+  it('不带 sourceAgentId 的提交照常被接受：缺这个字段不是失败（老调用方不受影响）', async () => {
+    const { runtime } = createRuntime()
+    const request = buildBriefingNoticeRequest(
+      { kind: 'ready', date: DATE, periodId: 'default', editionId: `${DATE}:zh-CN:default`, locale: 'zh-CN' }, NOW)
+    const { sourceAgentId: _omitted, ...withoutRole } = request
+    await expect(runtime.submit(withoutRole)).resolves.toMatchObject({ kind: 'accepted' })
   })
 
   it('N5: two failures of one edition stay one row, and the body follows the latest run', async () => {

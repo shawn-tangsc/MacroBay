@@ -12,6 +12,8 @@ import { failureCopy, readyCopy, timezoneCopy } from './dailyBriefingNoticeSente
 import { findActionDirective } from '@platform/notifications/contracts/actionDirective'
 import type { BriefingDiagnosticLog } from './dailyBriefReadinessGate'
 import { INTELLIGENCE_DAILY_BRIEFING_JOB } from '../jobs/intelligenceJobIds'
+// 手机「回复某条推送」要落到**角色**上：键取自产品清单那一份，不在这里手写中文名。
+import { DAILY_BRIEF_EDITOR_AGENT_ID } from '../../../contracts/productAgents'
 
 /**
  * 日报线的三条通知：`briefing.ready`（一天一期完成提醒）、`briefing.failed`（两种正文变体）、
@@ -210,6 +212,8 @@ export function buildBriefingNoticeRequest(
     return {
       eventTypeId: EVENT_IDS.briefingReady,
       producerId: INTELLIGENCE_DAILY_BRIEFING_JOB,
+      // 这条推送是谁产出的：手机回复它时把问题交给简报编辑（不按标题猜）。
+      sourceAgentId: DAILY_BRIEF_EDITOR_AGENT_ID,
       // The record states which edition it carries, so a later manual push can check it is the one on
       // screen; a manual regeneration writes the record without delivering anything.
       edition: { editionId: notice.editionId, locale: notice.locale },
@@ -237,6 +241,8 @@ export function buildBriefingNoticeRequest(
     return {
       eventTypeId: EVENT_IDS.briefingFailed,
       producerId: INTELLIGENCE_DAILY_BRIEFING_JOB,
+      // 失败那条同样落回简报编辑：读者回的是「这一期为什么没出来」。
+      sourceAgentId: DAILY_BRIEF_EDITOR_AGENT_ID,
       dedupeVars: { builder: 'template', vars: { date: notice.date, period: notice.periodId } },
       // 失败也点名到哪一期，两份语言都交（它没有期次，中心按读者语言挑）。
       rendered: failureCopy({

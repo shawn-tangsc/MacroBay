@@ -11,6 +11,25 @@ import { agentRoles } from './agentRoles'
  * 每个助手的 `instructions` 都只有一句、指向自己的 skill——五段话术与推理顺序住
  * `agents/skills/<name>/SKILL.md`，两处各写一份就是两份规则。
  */
+/**
+ * 简报这条线产出通知的角色 id（手机「回复某条推送」据此把问题落回来）。
+ *
+ * 一份真源：清单里那一行与通知提交两处都读它。**不许在通知里手写中文标题**——标题是展示文案，
+ * 会改；也不许从标题反解角色（通道线 `522e95da6` 只接受角色键）。
+ */
+export const DAILY_BRIEF_EDITOR_AGENT_ID = 'daily-brief-editor'
+
+/**
+ * 宏观日历这条线产出通知的角色 id（手机「回复某条推送」据此把问题落回来）。
+ *
+ * 一条真源：清单里那一行、通知提交、以及智能体自身的 seed 都读它。
+ *
+ * 为什么不是「丑牛」（`zodiac-ox`）：丑牛的职责写死是「只播三样，不解读、不代发」——读者在手机上
+ * 回复一条播报通常是要问「这场发布意味着什么」，落到它身上只会被挡回来。`macro-event-analyst`
+ * 才是按实际值/预期/前值给判断的那个角色。
+ */
+export const MACRO_EVENT_ANALYST_AGENT_ID = 'macro-event-analyst'
+
 export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
   {
     id: 'crypto-market-analyst',
@@ -26,7 +45,7 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     workflowIds: ['market-analysis-auto-run-v1']
   },
   {
-    id: 'macro-event-analyst',
+    id: MACRO_EVENT_ANALYST_AGENT_ID,
     title: '宏观事件分析师',
     description: '按一场发布的实际值、预期与前值，给出条件式方向与参考动作。',
     seedModule: './agents/agents/macroEventAnalyst',
@@ -46,7 +65,7 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     workflowIds: []
   },
   {
-    id: 'daily-brief-editor',
+    id: DAILY_BRIEF_EDITOR_AGENT_ID,
     title: '每日简报编辑',
     description: '以交易分析师视角决定日报候选可见性并生成编辑层。',
     seedModule: './agents/agents/dailyBriefEditor',
