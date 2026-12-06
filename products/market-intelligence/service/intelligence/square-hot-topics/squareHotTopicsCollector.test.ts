@@ -51,40 +51,65 @@ const readReturning = (result: PlatformPageReadOutcome): PlatformPageRead => asy
 describe('squareHotTopicsCollector：六个原因码', () => {
   it('proxy-required：平台报「没配代理」，与「配了连不上」分开', async () => {
     const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-required' }) })
-    expect(await run()).toEqual({ state: 'failed', reason: 'proxy-required' })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'proxy-required' })
   })
 
   it('window-failed：只认建窗失败 / 渲染进程崩了', async () => {
     const { run, published } = collector({ readPage: readReturning({ state: 'failed', reason: 'window-failed', detail: 'render-process-gone' }) })
-    expect(await run()).toEqual({ state: 'failed', reason: 'window-failed' })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'window-failed' })
     expect(published).toHaveLength(0)
   })
 
   it('proxy-unavailable：配了代理但路走不通，不许说成被 WAF 挡', async () => {
     const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-unavailable', detail: 'ERR_TUNNEL_CONNECTION_FAILED' }) })
-    expect(await run()).toEqual({ state: 'failed', reason: 'proxy-unavailable' })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'proxy-unavailable' })
   })
 
   it('waf-blocked：等到超时，但交回来的 html 是挑战页', async () => {
     const { run, published } = collector({
       readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML })
     })
-    expect(await run()).toEqual({ state: 'failed', reason: 'waf-blocked' })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'waf-blocked' })
     expect(published).toHaveLength(0)
   })
 
   it('render-timeout：超时且页面内容里没有挑战特征（或平台没给 html）', async () => {
     const withPage = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', html: '<html><body>Trends loading</body></html>' }) })
-    expect(await withPage.run()).toEqual({ state: 'failed', reason: 'render-timeout' })
+    expect(await withPage.run()).toMatchObject({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout' })
     // `load-timeout` 不带 html：不许把空串当内容，也不许因此报成 waf-blocked。
     const withoutPage = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'load-timeout' }) })
-    expect(await withoutPage.run()).toEqual({ state: 'failed', reason: 'render-timeout' })
+    expect(await withoutPage.run()).toMatchObject({ state: 'failed', reason: 'render-timeout', detail: 'load-timeout' })
   })
 
   it('parse-empty：页面交出来了，但一行都解析不出来（结构可能变了）', async () => {
     const { run, published } = collector({ readPage: readReturning({ state: 'ok', html: '<html>Trends</html>', value: [] }) })
-    expect(await run()).toEqual({ state: 'failed', reason: 'parse-empty' })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'parse-empty' })
     expect(published).toHaveLength(0)
+  })
+
+  it('names a Chinese challenge page as waf-blocked, never as render-timeout', async () => {
+    // 中文站的挑战页是中文文案：只认英文会把「被挡住」塌成「超时」——一件事变成另一件事。
+    const { run } = collector({
+      readPage: readReturning({
+        state: 'failed', reason: 'render-timeout', detail: 'wait-timeout',
+        html: '<html><body>请完成安全验证 / 正在验证您是否为真人</body></html>'
+      })
+    })
+    expect(await run()).toMatchObject({ state: 'failed', reason: 'waf-blocked' })
+  })
+
+  it('carries the judgement: detail and the first 200 characters of the page', async () => {
+    const { run } = collector({
+      readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: `<html>${'x'.repeat(400)}</html>` })
+    })
+    const result = await run()
+    expect(result.state === 'failed' ? result.detail : 'captured').toBe('wait-timeout')
+    expect(result.state === 'failed' ? result.htmlExcerpt?.length : 0).toBe(200)
+  })
+
+  it('separates "the page never arrived" from "it arrived but never got ready"', async () => {
+    const noHtml = collector({ readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'html-unavailable' }) })
+    expect(await noHtml.run()).toMatchObject({ state: 'failed', reason: 'render-timeout', detail: 'html-unavailable' })
   })
 
   it('window-failed 不吞掉前五个：网络层失败仍然报代理层', async () => {

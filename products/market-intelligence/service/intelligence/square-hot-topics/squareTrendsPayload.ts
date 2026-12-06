@@ -26,7 +26,8 @@ export type SquarePageSnapshot = Readonly<{
 
 export type SquareTrendsRead =
   | Readonly<{ state: 'ok'; rows: SquareHotTopicRow[] }>
-  | Readonly<{ state: 'failure'; reason: SquareHotTopicsFailureReason }>
+  /** `detail` 是**判据**：同一族里到底卡在哪一步，没有它下次只能猜。 */
+  | Readonly<{ state: 'failure'; reason: SquareHotTopicsFailureReason; detail?: string }>
 
 /**
  * WAF 挑战页的判据。
@@ -35,10 +36,19 @@ export type SquareTrendsRead =
  * 正常渲染的占位页，状态码在窗口这一层已经不可见了。
  */
 const CHALLENGE_MARKERS: readonly RegExp[] = [
+  // 英文站
   /let'?s confirm you are human/iu,
   /checking your browser before accessing/iu,
   /just a moment\.\.\./iu,
-  /verify you are a human/iu
+  /verify you are a human/iu,
+  /complete the security check/iu,
+  // 中文站（2026-12-06：只认英文会把中文挑战页误判成 render-timeout，两个原因塌成一个码）
+  /请完成安全验证/u,
+  /正在验证/u,
+  /确认您是否真人/u,
+  /人机验证/u,
+  // AWS WAF 的脚本会把自己的 cookie 名写进页面
+  /awsWafCookie/u
 ]
 
 export function looksLikeChallengePage(snapshot: Pick<SquarePageSnapshot, 'title' | 'bodyText'>): boolean {
@@ -79,14 +89,14 @@ const DISCUSSING = /([\d,]+)\s*(?:Discussing|人讨论中)/iu
 
 export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrendsRead {
   if (looksLikeChallengePage(snapshot)) return { state: 'failure', reason: 'waf-blocked' }
-  if (!Array.isArray(snapshot.rows)) return { state: 'failure', reason: 'parse-empty' }
+  if (!Array.isArray(snapshot.rows)) return { state: 'failure', reason: 'parse-empty', detail: 'extract-failed' }
   const rows: SquareHotTopicRow[] = []
   for (const [index, raw] of snapshot.rows.entries()) {
     const row = normalizeRow(raw, index, snapshot.baseUrl)
     if (row) rows.push(row)
     if (rows.length >= squareHotTopicsPolicy.maximumItems) break
   }
-  if (rows.length === 0) return { state: 'failure', reason: 'parse-empty' }
+  if (rows.length === 0) return { state: 'failure', reason: 'parse-empty', detail: 'no-rows' }
   return { state: 'ok', rows }
 }
 

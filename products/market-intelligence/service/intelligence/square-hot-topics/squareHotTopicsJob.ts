@@ -46,7 +46,14 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
       message: outcomeMessage(result),
       fields: result.state === 'captured'
         ? { marker: 'mi.square-hot-topics.capture', state: 'captured', itemCount: result.itemCount, capturedAt: result.capturedAt }
-        : { marker: 'mi.square-hot-topics.capture', state: 'failed', reason: result.reason }
+        : {
+          marker: 'mi.square-hot-topics.capture',
+          state: 'failed',
+          reason: result.reason,
+          // 判据：同一族里卡在哪一步，以及页面开头写了什么（页面没有凭据）。
+          ...(result.detail === undefined ? {} : { detail: result.detail }),
+          ...(result.htmlExcerpt === undefined ? {} : { htmlExcerpt: result.htmlExcerpt })
+        }
     })
   }
 

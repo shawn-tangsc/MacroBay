@@ -71,12 +71,12 @@ describe('classifySquareTrends', () => {
   })
 
   it('reports parse-empty when the DOM yielded no rows at all', () => {
-    expect(classifySquareTrends(page({ rows: [] }))).toEqual({ state: 'failure', reason: 'parse-empty' })
+    expect(classifySquareTrends(page({ rows: [] }))).toMatchObject({ state: 'failure', reason: 'parse-empty', detail: 'no-rows' })
     // 形状不对（不是数组）同样是「解析不出来」，不是「空榜单」。
-    expect(classifySquareTrends(page({ rows: { items: [] } }))).toEqual({ state: 'failure', reason: 'parse-empty' })
+    expect(classifySquareTrends(page({ rows: { items: [] } }))).toMatchObject({ state: 'failure', reason: 'parse-empty', detail: 'extract-failed' })
     // 有行但每一行都缺身份（没有 # 标签或没有链接）：一行都不算数。
     expect(classifySquareTrends(page({ rows: [{ href: 'https://x/not-a-hashtag', anchorText: 'no hash', rowText: '' }] })))
-      .toEqual({ state: 'failure', reason: 'parse-empty' })
+      .toMatchObject({ state: 'failure', reason: 'parse-empty' })
   })
 
   it('drops rows without an identity but keeps the valid ones', () => {

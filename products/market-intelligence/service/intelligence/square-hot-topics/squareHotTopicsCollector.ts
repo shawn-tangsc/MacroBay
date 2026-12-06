@@ -52,7 +52,11 @@ export type SquareHotTopicsCollectDeps = Readonly<{
 
 export type SquareHotTopicsRunResult =
   | Readonly<{ state: 'captured'; itemCount: number; capturedAt: string }>
-  | Readonly<{ state: 'failed'; reason: SquareHotTopicsFailureReason }>
+  /**
+   * `detail` 与 `htmlExcerpt` 是**判据**（Chief 2026-12-06）：两次连续失败都只有 `render-timeout`
+   * 一个词，分不清是代理慢、挑战页还是结构变了。页面里没有凭据，摘 200 字符用于排查。
+   */
+  | Readonly<{ state: 'failed'; reason: SquareHotTopicsFailureReason; detail?: string; htmlExcerpt?: string }>
 
 /**
  * 采**中文站**（用户 2026-12-06 定：产品界面中文优先）。
@@ -64,8 +68,20 @@ export type SquareHotTopicsRunResult =
 export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/trends'
 
 /** 等什么：榜单行的锚点出现即就绪（表达式，不是函数体）。 */
-export const SQUARE_HOT_TOPICS_WAIT_SCRIPT =
-  'document.querySelectorAll(\'a[href*="/hashtag/"]\').length > 0'
+/**
+ * 等什么才算「榜单出来了」：**至少有一行看起来是话题行**（链接文本以 `#` 开头），
+ * 并且页面上出现了讨论数的字样。
+ *
+ * 原来只等「存在任意 hashtag 链接」：挑战页、空壳页、导航里都可能带这种链接，条件会提前为真，
+ * 于是拿到一堆不是榜单的东西（或者永远等不到却报成同一类失败）。
+ */
+export const SQUARE_HOT_TOPICS_WAIT_SCRIPT = `(() => {
+  const anchors = Array.from(document.querySelectorAll('a[href*="/hashtag/"]'));
+  const looksLikeRow = anchors.some((a) => (a.textContent || '').trim().startsWith('#'));
+  const text = document.body ? document.body.innerText : '';
+  const hasCounts = /人讨论中|Discussing/.test(text);
+  return looksLikeRow && hasCounts;
+})()`
 
 /**
  * 取什么：把榜单行读成结构化数组（IIFE 表达式）。
@@ -126,12 +142,14 @@ export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps)
         // 超时且拿到了页面内容：先判是不是挑战页——「被挡住」与「真超时」必须分开。
         if (read.reason === 'render-timeout') {
           if (read.html !== undefined && looksLikeChallengePage({ title: '', bodyText: read.html })) {
-            return { state: 'failed', reason: 'waf-blocked' }
+            return { state: 'failed', reason: 'waf-blocked', detail: read.detail ?? 'challenge-page', ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
           }
-          return { state: 'failed', reason: 'render-timeout' }
+          // 没有 html 就说明页面根本没交出来（load-timeout / html-unavailable），这与「交了但没到就绪」不是一件事。
+          const detail = read.html === undefined ? (read.detail ?? 'html-unavailable') : (read.detail ?? 'wait-timeout')
+          return { state: 'failed', reason: 'render-timeout', detail, ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
         }
-        // 其余三个平台码与我的同名：一一对应，不合并。
-        return { state: 'failed', reason: read.reason }
+        // 其余三个平台码与我的同名：一一对应，不合并；detail 一并带出去。
+        return { state: 'failed', reason: read.reason, ...(read.detail === undefined ? {} : { detail: read.detail }) }
       }
 
       // 成功：平台保证 `waitFor.script` 已为真之后才取 html/value；行完整性由这里校验。
