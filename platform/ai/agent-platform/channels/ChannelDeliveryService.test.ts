@@ -29,6 +29,27 @@ describe('ChannelDeliveryService', () => {
     expect(database.connection.prepare('select count(*) as count from channel_delivery_attempts').get()).toEqual({ count: 1 })
   })
 
+  it('sends channel text as plain text — no markdown reaches the phone', async () => {
+    // 用户 2026-12-06：手机端不渲染 markdown，收到的是一堆符号。硬保证放在投递口，
+    // 不靠模型自觉——这条用例走的是真实 deliver()，把转换点删掉就会红。
+    const { service, transport } = harness()
+    await service.deliverToEnabledTargets({
+      channelId: 'channel-a', agentId: 'agent-a', source: 'task-result', sourceId: 'run-markdown',
+      text: ['## 今日要点', '- **美元**走弱', '| 指标 | 数值 |', '|---|---|', '| 美元指数 | 98.2 |', '见[日报](https://example.com/b)'].join('\n')
+    })
+
+    const sent = (transport.send.mock.calls as unknown as Array<[{ text?: string }]>)[0]?.[0]
+    expect(sent?.text).toBeDefined()
+    expect(sent!.text).not.toContain('**')
+    expect(sent!.text).not.toContain('#')
+    expect(sent!.text).not.toContain('|')
+    expect(sent!.text).not.toContain('](')
+    expect(sent!.text).toContain('今日要点')
+    expect(sent!.text).toContain('美元走弱')
+    expect(sent!.text).toContain('美元指数 · 98.2')
+    expect(sent!.text).toContain('日报（https://example.com/b）')
+  })
+
   it('rejects discovery and legacy data by requiring an enabled target', async () => {
     const { service, database, transport } = harness(false)
     const result = await service.deliverToEnabledTargets({

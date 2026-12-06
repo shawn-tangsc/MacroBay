@@ -1,5 +1,6 @@
 import type { ChannelPayloadCipher } from '../../../secrets/channels/channelCredentialContracts'
 import { sanitizeChannelOutput } from './OutputSanitizer'
+import { toChannelPlainText } from './channelPlainText'
 import type {
   ChannelDeliveryRequest,
   ChannelDeliveryResult,
@@ -50,7 +51,9 @@ export class ChannelDeliveryService {
         return { status: 'skipped', attemptId: attempt.id, errorCode: 'delivery-retry-not-permitted' }
       }
     }
-    const output = sanitizeChannelOutput(request.text).text.trim()
+    // 出站正文的**唯一**纯文本化点：手机端不渲染 markdown（用户 2026-12-06 报）。
+    // 本地 agent 与旁路 bot 的回复都从这里出去，所以在这一层做一次就够，不靠模型自觉。
+    const output = toChannelPlainText(sanitizeChannelOutput(request.text).text.trim())
     if (!output) {
       this.deps.repository.finishSkipped(attempt, 'delivery-empty-output', now)
       return { status: 'skipped', attemptId: attempt.id, errorCode: 'delivery-empty-output' }
