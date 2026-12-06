@@ -84,12 +84,23 @@ export function readerVisibleTextDefect(value: unknown): ReaderVisibleTextDefect
   const strings: string[] = []
   collectVisibleStrings(value, strings)
   for (const text of strings) {
+    // 命中那一刻把**匹配到的原文片段**打出来（诊断用，只在进程日志里）：2026-12-06 真机出现
+    // 「人话时刻被拒」，而事后从落盘输出里复现不到——没有这行就只能靠猜。
     const markup = MARKUP_TAG.exec(text)
-    if (markup !== null) return { kind: 'markup', value: markup[0] }
+    if (markup !== null) {
+      console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'markup', value: markup[0].slice(0, 160) }))
+      return { kind: 'markup', value: markup[0] }
+    }
     const instant = RAW_INSTANT.exec(text)
-    if (instant !== null) return { kind: 'raw-instant', value: instant[0] }
+    if (instant !== null) {
+      console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'raw-instant', value: instant[0].slice(0, 160) }))
+      return { kind: 'raw-instant', value: instant[0] }
+    }
     for (const token of text.match(CODE_TOKEN) ?? []) {
-      if (analysisInternalReasonCodes.includes(token)) return { kind: 'internal-code', value: token }
+      if (analysisInternalReasonCodes.includes(token)) {
+        console.warn(JSON.stringify({ marker: 'MI_READER_TEXT_DEFECT', kind: 'internal-code', value: token.slice(0, 160) }))
+        return { kind: 'internal-code', value: token }
+      }
     }
   }
   return undefined
