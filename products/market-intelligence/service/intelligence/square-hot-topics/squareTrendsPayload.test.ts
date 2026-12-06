@@ -9,29 +9,26 @@ import { classifySquareTrends, looksLikeChallengePage, normalizeDiscussingCount,
  * 而且**一行都解析不出来时必须给原因，不许返回空数组**（空数组会被上游画成「今天没有热门话题」）。
  */
 
-/** 今天实测的真实形状：排名 / `#话题` / 币种 / 涨跌 / 讨论数。 */
+/**
+ * 今天实测的真实形状：脚本交回来的是**每一行自己的**两段文本（链接文本 + 该行卡片文本）。
+ * 读数的取法在 `squareTrendsPayload` 里，可单独跑红。
+ */
 const REAL_ROWS = [
   {
-    rank: 1,
-    topicTag: '#WhenWillBTCBottomAmidQuantumFears',
-    topicUrl: 'https://www.binance.com/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears',
-    coinSymbol: 'BTC',
-    coinChange: '-0.99%',
-    discussingText: '838 Discussing'
+    href: 'https://www.binance.com/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears',
+    anchorText: '#WhenWillBTCBottomAmidQuantumFears',
+    rowText: '#WhenWillBTCBottomAmidQuantumFears BTC -0.99% 838 Discussing'
   },
   {
-    rank: 2,
-    topicTag: '#WillBTCSecurityConcernsEaseAfterAIStatement',
-    topicUrl: 'https://www.binance.com/en/square/hashtag/WillBTCSecurityConcernsEaseAfterAIStatement',
-    discussingText: '343 Discussing'
+    href: 'https://www.binance.com/en/square/hashtag/WillBTCSecurityConcernsEaseAfterAIStatement',
+    anchorText: '#WillBTCSecurityConcernsEaseAfterAIStatement',
+    rowText: '#WillBTCSecurityConcernsEaseAfterAIStatement 343 Discussing'
   },
   {
-    rank: 3,
-    topicTag: '#Nvidia10QDelayMayFuelTechStockVolatility',
-    topicUrl: 'https://www.binance.com/en/square/hashtag/Nvidia10QDelayMayFuelTechStockVolatility',
-    coinSymbol: 'NVDA',
-    coinChange: '+1.20%'
-    // 讨论数缺失：页面这一行没有 → 字段不出现，**不许补 0**
+    href: 'https://www.binance.com/en/square/hashtag/Nvidia10QDelayMayFuelTechStockVolatility',
+    anchorText: '#Nvidia10QDelayMayFuelTechStockVolatility',
+    // 这一行页面没给币种、也没给讨论数：两项都必须缺席，不许借第一行的。
+    rowText: '#Nvidia10QDelayMayFuelTechStockVolatility'
   }
 ]
 
@@ -78,13 +75,13 @@ describe('classifySquareTrends', () => {
     // 形状不对（不是数组）同样是「解析不出来」，不是「空榜单」。
     expect(classifySquareTrends(page({ rows: { items: [] } }))).toEqual({ state: 'failure', reason: 'parse-empty' })
     // 有行但每一行都缺身份（没有 # 标签或没有链接）：一行都不算数。
-    expect(classifySquareTrends(page({ rows: [{ rank: 1, topicTag: 'no hash', topicUrl: 'https://x' }] })))
+    expect(classifySquareTrends(page({ rows: [{ href: 'https://x/not-a-hashtag', anchorText: 'no hash', rowText: '' }] })))
       .toEqual({ state: 'failure', reason: 'parse-empty' })
   })
 
   it('drops rows without an identity but keeps the valid ones', () => {
     const read = classifySquareTrends(page({
-      rows: [REAL_ROWS[0], { rank: 2, topicTag: '', topicUrl: '' }, REAL_ROWS[2]]
+      rows: [REAL_ROWS[0], { href: '', anchorText: '', rowText: '' }, REAL_ROWS[2]]
     }))
     expect(read.state).toBe('ok')
     if (read.state !== 'ok') return

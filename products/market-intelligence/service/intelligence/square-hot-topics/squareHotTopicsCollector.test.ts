@@ -17,16 +17,15 @@ import {
  */
 const VALUE = [
   {
-    topicTag: '#WhenWillBTCBottomAmidQuantumFears',
-    topicUrl: '/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears',
-    coinSymbol: 'BTC',
-    coinChange: '-0.99%',
-    discussingText: '838 Discussing'
+    // 相对地址：落库要能直接点开，采集器按源页解析成绝对地址。
+    href: '/en/square/hashtag/WhenWillBTCBottomAmidQuantumFears',
+    anchorText: '#WhenWillBTCBottomAmidQuantumFears',
+    rowText: '#WhenWillBTCBottomAmidQuantumFears BTC -0.99% 838 Discussing'
   },
   {
-    topicTag: '#AIStatement',
-    topicUrl: 'https://www.binance.com/en/square/hashtag/AIStatement',
-    discussingText: '343 Discussing'
+    href: 'https://www.binance.com/en/square/hashtag/AIStatement',
+    anchorText: '#AIStatement',
+    rowText: '#AIStatement 343 Discussing'
   }
 ]
 

@@ -52,6 +52,26 @@ export function looksLikeChallengePage(snapshot: Pick<SquarePageSnapshot, 'title
  * 顺序即口径：先认挑战页（它连榜单都不存在），再看行数组的形状，再逐行规范化；一行都留不下时
  * 是 `parse-empty`——那是「页面结构变了」，与 `render-timeout`（页面还没渲染出来）不是一件事。
  */
+/**
+ * 页面上的一行原始素材（脚本交回来的东西）：**这一行自己的文本**，不是整张列表的。
+ *
+ * 2026-12-06 事故：脚本里用 `closest('li,article,div')` 找到的是整张列表容器，于是每一行都
+ * 读到了第一行的 `838 Discussing` 与 `BTC`。所以「取哪一段文本」必须在**行**这一级完成，
+ * 规范化只认这一行自己的材料。
+ */
+export type SquareRawRow = Readonly<{
+  /** 话题链接的绝对地址（身份）。 */
+  href: string
+  /** 链接自己的文本（兜底取话题名用）。 */
+  anchorText: string
+  /** **这一行卡片**的文本（币种、涨跌、讨论数都从这里取，缺就是没有）。 */
+  rowText: string
+}>
+
+/** 行文本里「币种 + 涨跌」的成对形状：`BTC -0.99%`。没有涨跌的行不算有币种。 */
+const COIN_CHANGE = /\b(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|TON|TRX|SUI)\b\s*([+-]?\d+(?:\.\d+)?%)/iu
+const DISCUSSING = /([\d,]+)\s*Discussing/iu
+
 export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrendsRead {
   if (looksLikeChallengePage(snapshot)) return { state: 'failure', reason: 'waf-blocked' }
   if (!Array.isArray(snapshot.rows)) return { state: 'failure', reason: 'parse-empty' }
@@ -68,23 +88,50 @@ export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrends
 function normalizeRow(raw: unknown, index: number, baseUrl?: string): SquareHotTopicRow | undefined {
   if (!raw || typeof raw !== 'object') return undefined
   const record = raw as Record<string, unknown>
-  const topicTag = typeof record.topicTag === 'string' ? record.topicTag.trim() : ''
-  const topicUrl = absoluteUrl(typeof record.topicUrl === 'string' ? record.topicUrl.trim() : '', baseUrl)
-  // 标签与链接是这一行的身份：缺一个就不算一行（宁可少一条，也不编一条）。
-  if (!topicTag.startsWith('#') || topicTag.length <= 1) return undefined
-  if (!/^https?:\/\//iu.test(topicUrl)) return undefined
+  const topicUrl = absoluteUrl(typeof record.href === 'string' ? record.href.trim() : '', baseUrl)
+  // 话题名从**链接自己的地址**取（slug）：页面把话题名与读数粘在同一个节点里，
+  // 直接读整行文本会把 `3,866` 或 `BTC-838` 粘到名字后面（真库事故里的那十个键）。
+  const topicTag = tagFromUrl(topicUrl) ?? tagFromText(typeof record.anchorText === 'string' ? record.anchorText : '')
+  if (topicTag === undefined || !/^https?:\/\//iu.test(topicUrl)) return undefined
+  const rowText = typeof record.rowText === 'string' ? record.rowText : ''
+  // 下面两项**只从这一行自己的文本取**：缺就缺席，绝不借第一行的值。
+  const coin = rowText.match(COIN_CHANGE)
+  const discussing = rowText.match(DISCUSSING)
   const rank = Number.isSafeInteger(record.rank) && (record.rank as number) > 0 ? (record.rank as number) : index + 1
-  const coinSymbol = typeof record.coinSymbol === 'string' && record.coinSymbol.trim() ? record.coinSymbol.trim() : undefined
-  const coinChange = typeof record.coinChange === 'string' && record.coinChange.trim() ? record.coinChange.trim() : undefined
-  const discussingCount = normalizeDiscussingCount(record.discussingText ?? record.discussingCount)
   return {
     rank,
     topicTag,
     topicUrl,
-    ...(coinSymbol === undefined ? {} : { coinSymbol }),
-    ...(coinChange === undefined ? {} : { coinChange }),
-    ...(discussingCount === undefined ? {} : { discussingCount })
+    ...(coin ? { coinSymbol: coin[1]!.toUpperCase(), coinChange: coin[2]! } : {}),
+    ...(discussing ? { discussingCount: parseCount(discussing[1]!) } : {})
   }
+}
+
+/** 从话题链接的 slug 还原话题名（`/hashtag/Xxx` → `#Xxx`）。 */
+function tagFromUrl(topicUrl: string): string | undefined {
+  try {
+    const url = new URL(topicUrl)
+    // 只认话题链接：`/hashtag/<slug>`。别的地址即使有 slug 也不是一行话题（身份不能靠猜）。
+    if (!url.pathname.includes('/hashtag/')) return undefined
+    const slug = url.pathname.split('/').filter(Boolean).at(-1)
+    if (slug === undefined || slug.length === 0) return undefined
+    return `#${decodeURIComponent(slug)}`
+  } catch {
+    return undefined
+  }
+}
+
+/** 兜底：链接文本里的 `#...`，把粘在尾巴上的数字/分隔符剥掉。 */
+function tagFromText(anchorText: string): string | undefined {
+  const matched = anchorText.trim().match(/#[^\s#]+/u)
+  if (!matched) return undefined
+  const trimmed = matched[0].replace(/[-_,]?\d[\d,]*$/u, '')
+  return trimmed.length > 1 ? trimmed : undefined
+}
+
+function parseCount(value: string): number | undefined {
+  const parsed = Number(value.replace(/,/gu, ''))
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined
 }
 
 /** 相对地址按基准解析；解析不出来原样返回（下游按「没有身份」丢掉这一行）。 */

@@ -24,7 +24,7 @@
 - `get_news_sentiment_item`（read）；必填：itemId、asOf；读取单条舆情的详情：标题、来源、发布时间、多空判定与正文摘录（可能来自翻译）。限制：itemId 必须来自 query_news_sentiment 的返回；查不到时返回 state=unavailable，不要自行编造内容；正文摘录受长度限制，缺失时说明只有标题。
 - `get_latest_conclusion`（read）；必填：asOf；读取 asOf 时刻之前最新一条已发布分析或复盘的结论：方向、摘要、成立条件、推翻条件、反证与多周期方向。只读已发布的摘要与预测，不触发分析、不生成日报、不写库；asOf 之后发布的结论不会提前出现，没有已发布结论时返回 empty 和 no-published-conclusion，不用模板补写。
 - `get_daily_pulse`（read）；必填：asOf；读取每日简报的六行读数：恐惧贪婪、BTC/ETH 资金费率、稳定币、BTC/ETH ETF 净流，以及过去 24 小时舆情摘要。每行带 available/stale/unavailable/source-disabled 状态、窗口与观测时间；缺失或未启用是明确状态，不用 0 或上一值补齐。只读取 asOf 时刻已有的数据，不生成日报、不写库、不触发采集。
-- `get_square_hot_topics`（read）；无必填参数；读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，那与「今天没有热门话题」是两件事。只读，不触发采集。
+- `get_square_hot_topics`（read）；无必填参数；读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；每一行的数值都是该行自己的读数，缺失的字段不会以 0 或他行的值出现（不要把它解释成源侧没有差异）；过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，那与「今天没有热门话题」是两件事。只读，不触发采集。
 - `get_capital_conditions_snapshot`（read）；必填：asOf；读资金面卡片那一刻的读数（稳定币、ETF、杠杆等）。状态四态原样返回：available / stale / unavailable / source-disabled，并带原因码；读不到时给原因码，不返回空数组。
 - `get_fear_greed_snapshot`（read）；必填：asOf；读恐惧贪婪指数那一刻的读数与更新时刻。四态原样返回（available / stale / unavailable / source-disabled），stale 表示拿到的是过期读数。
 - `get_funding_rate_history`（read）；必填：asOf；读永续资金费率历史与最新一点。四态与原因码原样返回；没有数据时说清是「源未给出」还是「拿不到」。

@@ -482,6 +482,7 @@ export const intelligenceAgentCapabilities = [
     description:
       '读取币安广场「热门话题」榜单（排名、话题标签、币种、涨跌、讨论数）。'
       + '限制：采集粒度 30 分钟一次，最多滞后一个周期；返回 capturedAt（最近一次成功抓到的时间）与 stale；'
+      + '每一行的数值都是该行自己的读数，缺失的字段不会以 0 或他行的值出现（不要把它解释成源侧没有差异）；'
       + '过期时 state 为 expired 且**不返回 rows**，不要拿它当实时行情；从没抓到过时 state 为 not-captured，'
       + '那与「今天没有热门话题」是两件事。只读，不触发采集。',
     inputSchema: macroSnapshotEmptyInputSchema,

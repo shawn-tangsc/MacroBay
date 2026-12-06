@@ -67,25 +67,29 @@ export const SQUARE_HOT_TOPICS_WAIT_SCRIPT =
  * 行的完整性由 `classifySquareTrends` 再校验一遍（缺身份的行会被丢掉）。
  */
 export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
-  const anchors = Array.from(document.querySelectorAll('a[href*="/hashtag/"]'));
+  // 每一行只交**它自己**的两段文本：链接自己的文本、以及「只含这一个话题链接的那个祖先」的文本。
+  // 2026-12-06 事故：用 closest('li,article,div') 找到的是整张列表容器，于是十行都读到第一行的
+  // 838 Discussing 与 BTC。这里沿祖先往上找，取第一个「只含 1 个 hashtag 链接」的容器当作行卡片。
+  const ownRowOf = (anchor) => {
+    let node = anchor;
+    for (let depth = 0; depth < 12 && node && node.parentElement; depth += 1) {
+      const parent = node.parentElement;
+      if (parent.querySelectorAll('a[href*="/hashtag/"]').length === 1) return parent;
+      node = parent;
+    }
+    return anchor.parentElement || anchor;
+  };
   const seen = new Set();
   const rows = [];
-  for (const anchor of anchors) {
+  for (const anchor of Array.from(document.querySelectorAll('a[href*="/hashtag/"]'))) {
     const href = anchor.href || anchor.getAttribute('href') || '';
-    const tag = (anchor.textContent || '').trim().match(/#[^\\s#]+/);
-    if (!href || !tag || seen.has(tag[0])) continue;
-    seen.add(tag[0]);
-    const box = anchor.closest('li, article, div') || anchor.parentElement;
-    const text = ((box && box.innerText) || '').replace(/\\s+/g, ' ');
-    const change = text.match(/[+-]\\d+(?:\\.\\d+)?%/);
-    const talking = text.match(/([\\d,]+)\\s*Discussing/i);
-    const coin = text.match(/\\b(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|NVDA|TSLA)\\b/);
+    if (!href || seen.has(href)) continue;
+    seen.add(href);
+    const own = ownRowOf(anchor);
     rows.push({
-      topicTag: tag[0],
-      topicUrl: href,
-      ...(coin ? { coinSymbol: coin[1] } : {}),
-      ...(change ? { coinChange: change[0] } : {}),
-      ...(talking ? { discussingText: talking[0] } : {})
+      href,
+      anchorText: (anchor.textContent || '').trim().slice(0, 200),
+      rowText: ((own && own.innerText) || '').replace(/\s+/g, ' ').slice(0, 400)
     });
   }
   return rows;
