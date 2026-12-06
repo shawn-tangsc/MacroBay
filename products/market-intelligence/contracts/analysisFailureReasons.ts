@@ -19,6 +19,10 @@ export const analysisOutputShapeSections = Object.freeze({
   divergences: Object.freeze(['pairId', 'stance'])
 } as const)
 
+import { MARKET_ANALYSIS_ERROR_CODES } from './marketAnalysisContracts'
+import { analysisFailureDetailCodes } from '../service/intelligence/analysis/analysisFailureDetail'
+import { analysisValidationRules } from '../service/intelligence/analysis/analysisValidationRules'
+
 export type AnalysisOutputShapeSection = keyof typeof analysisOutputShapeSections
 
 /** 一次失败的**可解释形状**；文案不在这里，界面按 `kind` 取句子。 */
@@ -59,5 +63,18 @@ export function analysisFailureReasonOf(detail: string | null | undefined): Anal
       return { kind: 'shape-section', section, requiredKeys: analysisOutputShapeSections[section] }
     }
   }
-  return { kind: 'code', code: value }
+  // 明细字段只认**已登记的码**：`shape:*` 与规则码。别的值一律不原样上屏——
+  // 2026-12-06 真机：一个 ISO 时刻被写进 detail，界面就把它当句子显示成
+  // 「失败原因：2026-12-06T00:00:00.000Z」。历史行不改写，但显示侧兜住。
+  if (value.startsWith('shape:')) return { kind: 'code', code: value }
+  if ((Object.values(analysisValidationRules) as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  if ((analysisFailureDetailCodes as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  // 有些 detail 直接写的是另一个失败码（如 `trigger-ledger-unreadable`）：它也在文案表里有句子。
+  if ((Object.values(MARKET_ANALYSIS_ERROR_CODES) as readonly string[]).includes(value)) return { kind: 'code', code: value }
+  // 读取侧自己的具名原因（如 `trigger-ledger-unreadable`）：符号词，不是时刻、也不是内部 id。
+  const isSymbolCode = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/u.test(value)
+    && !/^(?:mi|run|session|snapshot|job)-/u.test(value)
+    && !/\d{4}-\d{2}-\d{2}T/u.test(value)
+  if (isSymbolCode && value.includes('-') && !/\d{4}-\d{2}-\d{2}/u.test(value)) return { kind: 'code', code: value }
+  return { kind: 'code', code: 'analysis-missing-evidence' }
 }

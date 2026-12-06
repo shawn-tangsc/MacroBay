@@ -247,7 +247,9 @@ export function validateAnalysisModelOutput(input: string, snapshot: FrozenAnaly
       : visibleDefect.kind === 'raw-instant'
         ? analysisValidationRules.rawInstantInBody
         : analysisValidationRules.internalCodeInBody
-    return missingEvidence(rule, visibleDefect.value)
+    // `failure_detail_code` 是读者要看的那一句的来源，**不许写裸值**（2026-12-06：一个 ISO 时刻
+    // 被当成失败原因显示在界面上）。规则码本身就有句子，落它。
+    return missingEvidence(rule)
   }
   if (!hasCompleteDirectionHorizons(output.directions)) return invalidSchema(analysisValidationRules.directionHorizonsIncomplete)
   // 操作方向必须是可执行的三档：给了「暂不判断」等于没给方向。

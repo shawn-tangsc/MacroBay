@@ -8,6 +8,19 @@ import { analysisFailureReasonOf, analysisOutputShapeSections } from './analysis
  * 判据是**数据**：`failure_detail_code` 是写入时的事实记录，这里只把它读成一条可解释的形状；
  * 不读句子、不猜成因。空 detail 是「旧版本没记」，不是「没原因」。
  */
+describe('failure detail that is not a code never reaches the reader', () => {
+  it('turns a raw instant into the generic missing-evidence sentence', () => {
+    // 2026-12-06 真机：`failure_detail_code` 被写成 ISO 时刻，界面直接当句子显示。
+    expect(analysisFailureReasonOf('2026-12-06T00:00:00.000Z'))
+      .toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    expect(analysisFailureReasonOf('mi-ar-88f1f379')).toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    expect(analysisFailureReasonOf('2026-12-06')).toEqual({ kind: 'code', code: 'analysis-missing-evidence' })
+    // 具名码照旧原样交给文案表。
+    expect(analysisFailureReasonOf('analysis-raw-instant-in-body')).toEqual({ kind: 'code', code: 'analysis-raw-instant-in-body' })
+    expect(analysisFailureReasonOf('shape:knownFacts')).toMatchObject({ kind: 'shape-section', section: 'knownFacts' })
+  })
+})
+
 describe('analysisFailureReasonOf', () => {
   it('names the section the model got wrong and the keys that section requires', () => {
     expect(analysisFailureReasonOf('shape:knownFacts')).toEqual({
