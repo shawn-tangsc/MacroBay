@@ -38,6 +38,21 @@ The shell decides, not CSS:
 - narrow tier — the dock renders nothing; the bottom sheet owns the control there, and that form is
   product-side for now (see the decision note).
 
+## Two tiers, one control
+
+The same round control, one size smaller — **56px in the wide tier, 44px in the narrow one**, with a
+16px / 12px page margin. Both are draggable, both clamp inside the viewport, both carry
+`touch-action: none` (a touch drag must not scroll the page), both hide while the panel is open and
+return focus to themselves when it closes. The narrow tier is **not** a second, bottom-centre form:
+that capsule is a product-side control, and it is being removed.
+
+The dragged position is component state and nothing else: a reload (or a re-mount) is back at the
+default corner. Do not add persistence without a design decision.
+
+In the narrow tier the panel is still the product's bottom sheet (decided 2026-11-24), so the
+platform host does **not** render a panel there: the registration supplies `onActivate`, which the
+button calls. No `onActivate`, no button — a control that does nothing is worse than none.
+
 ## Mask, layers and the side-step
 
 The host paints **above page content and below antd's modal layer (1000)**. So an open modal covers

@@ -123,11 +123,94 @@ describe('AgentDockHost：开合与让位', () => {
     expect(dockButton()).toBeNull()
   })
 
-  it('renders nothing in the narrow tier, where the bottom sheet owns the control', async () => {
+  it('renders nothing in the narrow tier when the product gave no activation', async () => {
     register()
 
     const host = await mount({ activeProductId: 'alpha', compact: true })
 
+    // 窄档的面板是产品的底部抽屉：产品没交动作，平台就不渲染一颗点了没反应的钮。
     expect(host.innerHTML).toBe('')
+  })
+})
+
+/**
+ * 两档是**同一颗钮，只是小一号**（用户 2026-12-06：「如果变成全局按钮了，就不应该是固定的了，
+ * 应该是一个可拖拽的按钮」）。窄档不许再摆成底部居中的第二种形态。
+ *
+ * 尺寸与触摸行为写行内，所以这里断的是**真实渲染值**，不是样式表里的字面量。
+ */
+describe('AgentDockHost：宽窄两档是同一颗钮', () => {
+  const size = (button: HTMLButtonElement | null): string => button?.style.width ?? ''
+
+  it('wide tier: 56px, 16px page margin, bottom-right default', async () => {
+    register()
+
+    await mount({ activeProductId: 'alpha' })
+
+    const button = dockButton()
+    expect(size(button)).toBe('56px')
+    expect(button?.style.height).toBe('56px')
+    expect(button?.style.touchAction).toBe('none')
+    expect(button?.style.left).toBe(`${window.innerWidth - 56 - 16}px`)
+    expect(button?.style.top).toBe(`${window.innerHeight - 56 - 16}px`)
+  })
+
+  it('narrow tier: 44px, 12px page margin, same draggable control', async () => {
+    register({ onActivate: () => undefined })
+
+    await mount({ activeProductId: 'alpha', compact: true })
+
+    const button = dockButton()
+    expect(size(button)).toBe('44px')
+    expect(button?.style.height).toBe('44px')
+    // 触摸拖动不能被当成滚页面——两档都要。
+    expect(button?.style.touchAction).toBe('none')
+    expect(button?.style.left).toBe(`${window.innerWidth - 44 - 12}px`)
+    expect(button?.style.top).toBe(`${window.innerHeight - 44 - 12}px`)
+  })
+
+  it('narrow tier drags, clamps inside the viewport, and does not persist', async () => {
+    register({ onActivate: () => undefined })
+    await mount({ activeProductId: 'alpha', compact: true })
+    const button = dockButton()!
+
+    const startX = Number.parseFloat(button.style.left)
+    await act(async () => {
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: startX, clientY: 300 }))
+      button.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: startX - 200, clientY: 120 }))
+      button.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: startX - 200, clientY: 120 }))
+    })
+
+    // 拖过之后位置变了（跟手）。
+    expect(Number.parseFloat(dockButton()!.style.left)).toBe(startX - 200)
+    // 钳制：从当前位（按下点即钮本身）一路拖出视口，也停在边距上，不会跑出屏幕。
+    const beforeClamp = Number.parseFloat(dockButton()!.style.left)
+    await act(async () => {
+      dockButton()!.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: beforeClamp, clientY: 120 }))
+      dockButton()!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: -5000, clientY: -5000 }))
+    })
+    expect(dockButton()!.style.left).toBe('12px')
+    expect(dockButton()!.style.top).toBe('12px')
+  })
+
+  it('a fresh mount is back at the default corner — the position is not persisted', async () => {
+    register({ onActivate: () => undefined })
+    await mount({ activeProductId: 'alpha', compact: true })
+    const button = dockButton()!
+    const origin = Number.parseFloat(button.style.left)
+    await act(async () => {
+      // 按下点取钮的当前位置（dx=0），再拖到左边，位置才真的变。
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: origin, clientY: Number.parseFloat(button.style.top) }))
+      button.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 300, clientY: 300 }))
+    })
+    expect(dockButton()!.style.left).not.toBe(`${window.innerWidth - 44 - 12}px`)
+
+    await act(async () => root?.unmount())
+    root = undefined
+    document.body.replaceChildren()
+    await mount({ activeProductId: 'alpha', compact: true })
+
+    // 刷新/重挂回默认位：拖动不写 storage。
+    expect(dockButton()!.style.left).toBe(`${window.innerWidth - 44 - 12}px`)
   })
 })

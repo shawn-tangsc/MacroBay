@@ -14,8 +14,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  /* 尺寸（56 / 44）与 `touch-action` 由组件写行内：那是两档的契约，且行内值是测试读得到的。
+     这里只放外观——颜色、描边、阴影、光标。 */
   padding: 0;
   border: 2px solid var(--accent);
   border-radius: 50%;
@@ -23,7 +23,6 @@
   color: var(--surface);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--surface) 70%, transparent), 0 10px 24px rgb(0 0 0 / 55%);
   cursor: grab;
-  touch-action: none;
 }
 
 .agent-dock__button:hover {

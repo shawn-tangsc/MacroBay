@@ -44,9 +44,16 @@ import './agentDock.css'
  * 免得和产品侧那一版同时出现两个入口。
  */
 
-/** 浮钮的边长，拖动钳制要拿它当数用。 */
-const BUTTON_SIZE = 56
-const MARGIN = 16
+/**
+ * 两档尺寸与页面边距（界面设计 2026-12-06 定的档位）。
+ *
+ * **两档是同一颗钮，只是小一号**：默认位都在右下角、都能拖、都按视口钳制。窄档没有「底部居中
+ * 的第二种形态」——那是产品侧那颗胶囊，产品线会拆掉；这里再摆一颗就是两个入口。
+ */
+export const AGENT_DOCK_TIERS = {
+  wide: { size: 56, margin: 16 },
+  narrow: { size: 44, margin: 12 }
+} as const
 /** 面板与浮钮之间的缝。 */
 const PANEL_GAP = 12
 /** 位移小于这个数就算「没拖」，松手仍然算一次点击。 */
@@ -60,21 +67,21 @@ function clamp(value: number, minimum: number, maximum: number): number {
  * 面板贴着浮钮摆，用**视口边缘**算而不是量面板自身尺寸：量出来的尺寸会随 CSS（`78vh`）漂，
  * 而代码里的常量不知道那个数——过去面板「飘在按钮外面」就是这种漂移。
  */
-function panelPlacement(position: { x: number; y: number }, viewport: { width: number; height: number }): CSSProperties {
+function panelPlacement(position: { x: number; y: number }, viewport: { width: number; height: number }, size: number): CSSProperties {
   const lowerHalf = position.y > viewport.height / 2
   const rightHalf = position.x > viewport.width / 2
   return {
     ...(lowerHalf
       ? { bottom: viewport.height - position.y + PANEL_GAP, top: 'auto' }
-      : { top: position.y + BUTTON_SIZE + PANEL_GAP, bottom: 'auto' }),
+      : { top: position.y + size + PANEL_GAP, bottom: 'auto' }),
     ...(rightHalf
-      ? { right: viewport.width - (position.x + BUTTON_SIZE), left: 'auto' }
+      ? { right: viewport.width - (position.x + size), left: 'auto' }
       : { left: position.x, right: 'auto' })
   }
 }
 
-function defaultPosition(viewport: { width: number; height: number }): { x: number; y: number } {
-  return { x: viewport.width - BUTTON_SIZE - MARGIN, y: viewport.height - BUTTON_SIZE - MARGIN }
+function defaultPosition(tier: { size: number; margin: number }, viewport: { width: number; height: number }): { x: number; y: number } {
+  return { x: viewport.width - tier.size - tier.margin, y: viewport.height - tier.size - tier.margin }
 }
 
 function currentViewport(): { width: number; height: number } {
@@ -101,7 +108,12 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
   const t = useAgentDockText()
 
   const [open, setOpen] = useState(false)
-  const [position, setPosition] = useState(() => defaultPosition(currentViewport()))
+  /**
+   * `null` = 还没拖过，位置就是**当前档的默认位**（右下角）。存成 null 而不是存一个数，
+   * 是因为宽窄两档尺寸与边距都不同：存下来的数换档后会越界。拖动不持久化（界面设计定），
+   * 组件不写 storage——刷新即回默认位。
+   */
+  const [draggedTo, setDraggedTo] = useState<{ x: number; y: number } | null>(null)
   const [returnFocus, setReturnFocus] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const dragged = useRef(false)
@@ -131,7 +143,12 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
   }, [open, returnFocus])
 
   // 挂在 `null` 之前也要先把 hooks 跑完，所以这一条放在所有 hook 之后。
-  if (content === null || compact) return null
+  if (content === null) return null
+  // 窄档的入口是产品的底部抽屉，平台不知道它怎么开；产品没给动作就不渲染钮，免得点不动。
+  if (compact && content.onActivate === undefined) return null
+
+  const tier = compact ? AGENT_DOCK_TIERS.narrow : AGENT_DOCK_TIERS.wide
+  const position = draggedTo ?? defaultPosition(tier, currentViewport())
 
   const label = content.resolveText(content.labelKey)
   const icon: ReactNode = content.icon ?? <Bot aria-hidden="true" size={18} />
@@ -144,24 +161,24 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
     if (!held) return
     const viewport = currentViewport()
     const next = {
-      x: clamp(event.clientX - held.dx, MARGIN, viewport.width - BUTTON_SIZE - MARGIN),
-      y: clamp(event.clientY - held.dy, MARGIN, viewport.height - BUTTON_SIZE - MARGIN)
+      x: clamp(event.clientX - held.dx, tier.margin, viewport.width - tier.size - tier.margin),
+      y: clamp(event.clientY - held.dy, tier.margin, viewport.height - tier.size - tier.margin)
     }
     if (Math.abs(next.x - position.x) > DRAG_THRESHOLD || Math.abs(next.y - position.y) > DRAG_THRESHOLD) {
       dragged.current = true
     }
-    setPosition(next)
+    setDraggedTo(next)
   }
 
   return (
     <>
-      {open ? (
+      {open && !compact ? (
         <section
           aria-label={label}
           className="agent-dock__panel"
           data-agent-dock-panel=""
           role="dialog"
-          style={panelPlacement(position, currentViewport())}>
+          style={panelPlacement(position, currentViewport(), tier.size)}>
           {/* 面板浮在 antd 抽屉之上，它自己的浮层（模型菜单、提示）要再高一层，否则点在面板后面。 */}
           <ConfigProvider theme={{ token: { zIndexPopupBase: 1500 } }}>
             <header className="agent-dock__head">
@@ -177,7 +194,7 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
           </ConfigProvider>
         </section>
       ) : null}
-      {open ? null : (
+      {open && !compact ? null : (
         <button
           aria-expanded={open}
           aria-label={label}
@@ -188,6 +205,11 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
           onClick={() => {
             if (dragged.current) {
               dragged.current = false
+              return
+            }
+            // 窄档：这一下交给产品（它的底部抽屉）；宽档：开平台面板。
+            if (compact) {
+              content.onActivate?.()
               return
             }
             change(!open)
@@ -204,7 +226,16 @@ export function AgentDockHost({ activeProductId, compact = false }: AgentDockHos
             grab.current = null
           }}
           ref={button}
-          style={{ left: position.x, top: position.y }}
+          style={{
+            left: position.x,
+            top: position.y,
+            /* 尺寸与触摸行为写在行内：它们是两档的**契约**（56/44），而行内值是测试环境里
+               唯一读得到的（外部样式表在 happy-dom 里不参与计算）。 */
+            width: tier.size,
+            height: tier.size,
+            /* 触摸拖动不能被浏览器当成滚页面——窄档同样要。 */
+            touchAction: 'none'
+          }}
           type="button">
           {icon}
         </button>

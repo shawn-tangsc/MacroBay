@@ -28,6 +28,13 @@ export type AgentDockContent = Readonly<{
    */
   labelKey: string
   resolveText: (key: string) => string
+  /**
+   * 窄档点一下要做什么。窄档的入口是产品的底部上滑抽屉（用户 2026-11-24 定的形态），
+   * 平台不知道它怎么开——所以在这档里由产品把这个动作交上来。
+   *
+   * 不给就不渲染窄档那颗钮：一颗点了没反应的钮比没有更糟。
+   */
+  onActivate?: () => void
 }>
 
 const entries = new Map<string, AgentDockContent>()
