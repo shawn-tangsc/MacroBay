@@ -8,6 +8,7 @@ import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
+import { manualRatesBriefHeader, manualRatesBriefLines } from './analysisManualRatesBrief'
 import { triggerBriefLines, triggerBriefOf } from './analysisTriggerBrief'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
@@ -46,6 +47,8 @@ export type SessionDialogueExecutionInput = Readonly<{
   triggerEvidence?: SignalEvidence | null
   /** 这一档是否必须有触发证据：有就必须有，没有就写具名缺口，不让模型猜。 */
   triggerBriefRequired?: boolean
+  /** 手动宏观解读：把当前读数与门槛摆给模型看，并标明「未越线、不是触发证据」。 */
+  manualRatesBrief?: boolean
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
   io?: Readonly<{
@@ -74,6 +77,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     : input.language === 'zh-CN'
       ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
       : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
+  // 手动宏观解读（Chief 2026-12-07）：没有账本行、没有越线事件；把当前读数与 policy 里的门槛摆出来，
+  // 抬头写明「未越线、不是触发证据」。读数只认快照里真有的那几条，缺的不补。
+  const manualLines = input.manualRatesBrief === true ? manualRatesBriefLines({ facts, language: input.language }) : undefined
+  const manualBrief = manualLines === undefined ? undefined : [manualRatesBriefHeader(input.language), ...manualLines]
   const slices = profileSlicesOf({ profile, facts, asOf: input.asOf }).map(slice => ({
     ...slice,
     lines: renderSessionSliceLines({
@@ -93,6 +100,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     // 账本里没有就写具名缺口——阈值不许由模型猜，也不许从读数里反推。
     ...(wantsTriggerBrief && triggerBrief !== undefined ? { triggerBrief } : {}),
     ...(wantsTriggerBrief && triggerBriefGap !== undefined ? { triggerBriefGap } : {}),
+    ...(manualBrief === undefined ? {} : { manualBrief }),
     invoke: async ({ messages: asked, callIndex }) => {
       // 「有一个录一个」：每一问（含失败）先落一行 io，再返回文本。
       const io = input.io?.begin({

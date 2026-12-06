@@ -37,9 +37,9 @@ import { runSessionPlanRound, sessionPlanGap } from './analysisSessionPlanRound'
 import { previousSessionOf } from './analysisPreviousSession'
 import { dialogueFailureCodeOf, runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
 import { dialogueRecordOf } from './analysisSessionDialogueRecord'
+import { dialogueTriggerInputsOf } from './analysisDialogueTriggerInputs'
 import { sessionProfileIdOf, sessionProfileOf } from './analysisSessionProfiles'
 import type { StructuredModelMessage } from '@platform/ai/invocation/structuredModelInvocationTypes'
-import { parseSignalEvidence, type SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 
 type InvocationResult = StructuredModelTaskResult<unknown>
 
@@ -283,10 +283,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       const textInvoker = (invoking as { invokeText?: SessionDialogueExecutionInput['invokeText'] }).invokeText
       // 五问自己的细节（切片渲染、每问落 io、日志）在 `analysisSessionDialogueExecution`；
       // 这里只决定「这一档走哪条路」和拿回来的四段怎么落到记录里。
-      // 触发证据（Chief 2026-12-06：阈值走账本）：只对 ust-rates 那两条规则读，
-      // 读的是**这次运行自己**的账本行；读不到就让这两问写具名缺口，不让模型猜。
-      const triggerRequired = isCalendarEventRun && (runRecord.triggerKey ?? '').startsWith('signal.ust-rates.')
-      const triggerEvidence = triggerRequired ? readRunTriggerEvidence(deps.repository, runRecord) : null
+      // 触发输入（账本证据 / 手动读数对照 / 无）的判据只在 `analysisDialogueTriggerInputs` 一处。
+      const triggerInputs = dialogueTriggerInputsOf(deps.repository, runRecord, isCalendarEventRun)
       const dialogue = await runSessionOpenDialogueForRun({
         runId: runRecord.id,
         asOf: withChange.asOf,
@@ -294,8 +292,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         evidenceRefs: withChange.evidenceRefs ?? [],
         language: proseLanguage ?? 'zh-CN',
         profile,
-        ...(triggerEvidence === null ? {} : { triggerEvidence }),
-        ...(triggerRequired && triggerEvidence === null ? { triggerBriefRequired: true } : {}),
+        ...triggerInputs,
         ...(textInvoker === undefined ? {} : { invokeText: textInvoker }),
         ...(deps.repository.analysisIo === undefined ? {} : { io: deps.repository.analysisIo }),
         ...(runModel === undefined || runModel === null ? {} : { model: { providerId: runModel.providerId ?? null, modelId: runModel.modelId ?? null } }),
@@ -580,16 +577,3 @@ export function createAnalysisOrchestrator(deps: Readonly<{
   return { run }
 }
 
-/**
- * 这次运行自己的触发证据（账本那一行）：`queued` 行的 `evidence_json` 里就有规则 id、
- * 触发值与阈值、观测时刻。读不到返回 `null`——调用方据此写具名缺口，**不重算、不补默认值**。
- */
-function readRunTriggerEvidence(
-  repository: AnalysisOrchestratorRepository,
-  run: Readonly<{ id: string; eventGroupId: string }>
-): SignalEvidence | null {
-  const rows = repository.listTriggerLedger?.(run.eventGroupId)
-  const row = rows?.find(candidate => candidate.analysisRunId === run.id && candidate.decision === 'queued')
-  if (row === undefined) return null
-  return parseSignalEvidence('queued', row.evidenceJson ?? null)
-}

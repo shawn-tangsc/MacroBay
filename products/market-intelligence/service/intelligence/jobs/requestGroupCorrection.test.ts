@@ -70,6 +70,18 @@ describe('createGroupCorrectionRequest', () => {
     expect(fixture.repository.getEventGroup(fixture.group.id)).toMatchObject({ eventRefs: [], currentSummaryId: null })
   })
 
+  /** 宏观页「叫辰龙解读」（Chief 2026-12-07）：模块身份随载荷进冻结，署名与来源都按它取。 */
+  it('手动宏观解读：把 ust-rates 这个模块身份带进冻结载荷', async () => {
+    const fixture = setup()
+    await expect(fixture.request(fixture.group.id, 'manual.refresh', 'ust-rates'))
+      .resolves.toEqual({ eventGroupId: fixture.group.id, queued: true })
+    expect(fixture.frozen[0]).toMatchObject({ triggerKey: 'manual.refresh', moduleId: 'ust-rates' })
+    // 不带模块时载荷里也没有这一项（旧行为一字不改）。
+    const plain = setup()
+    await plain.request(plain.group.id)
+    expect(plain.frozen[0]).not.toHaveProperty('moduleId')
+  })
+
   it('组不存在时给具名拒绝，不去猜一个条目', async () => {
     const fixture = setup()
     await expect(fixture.request('mi-eg-missing')).rejects.toThrow('analysis-event-group-not-found')

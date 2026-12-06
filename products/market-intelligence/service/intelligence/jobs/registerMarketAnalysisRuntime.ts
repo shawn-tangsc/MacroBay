@@ -82,7 +82,7 @@ export type MarketAnalysisRuntime = Readonly<{
   updateSettings: (patch: MarketAnalysisSettingsPatch) => Promise<MarketAnalysisSettings>
   requestInitialAnalysis: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
   /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）也能重跑一次。 */
-  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
   /** 最后一跳：规则线把一条模块信号交给它（见 `requestSignalAnalysis`）。 */
   requestSignalAnalysis: SignalAnalysisService
   /** 抽屉里那枚「发送到频道」：按运行 id 取结论，走与自动推送同一条提交路。 */

@@ -147,9 +147,9 @@ export function createGroupCorrectionRequest(deps: Readonly<{
   isEnabled?: () => Promise<boolean>
   /** 与条目入口同一条：没有可用模型就不要排冻结，否则读者看到的是排上去之后才出现的失败。 */
   hasModel: () => Promise<boolean>
-}>): (eventGroupId: string, triggerKey?: string) => Promise<{ eventGroupId: string; queued: true }> {
+}>): (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }> {
   const enqueue = createAnalysisRunEnqueuer({ jobRuntime: deps.jobRuntime, repository: deps.repository, now: deps.now })
-  return async (eventGroupId, triggerKey = 'manual.refresh') => {
+  return async (eventGroupId, triggerKey = 'manual.refresh', moduleId) => {
     if (deps.isEnabled && !await deps.isEnabled()) throw new Error('analysis-not-enabled')
     if (!await deps.hasModel()) throw new Error(MARKET_ANALYSIS_ERROR_CODES.providerNotReady)
     if (!deps.repository.getEventGroup(eventGroupId)) throw new Error('analysis-event-group-not-found')
@@ -161,7 +161,8 @@ export function createGroupCorrectionRequest(deps: Readonly<{
       .some(run => run.eventGroupId === eventGroupId && initialMarketAnalysisRequestPolicy.inFlightStatuses.includes(run.status))
     if (inFlight) return { eventGroupId, queued: true }
     const outcome = await enqueue({
-      analysisKind: 'market', eventGroupId, triggerKey, analysisPhase: 'correction', asOf: deps.now()
+      analysisKind: 'market', eventGroupId, triggerKey, analysisPhase: 'correction', asOf: deps.now(),
+      ...(moduleId === undefined ? {} : { moduleId })
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
     if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }

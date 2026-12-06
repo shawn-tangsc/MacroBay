@@ -64,6 +64,8 @@ export type SessionDialogueDeps = Readonly<{
   triggerBrief?: readonly string[]
   /** 该有触发证据却没有：这两问写成具名缺口，不调模型、不猜。 */
   triggerBriefGap?: string
+  /** 手动运行的「当前读数与门槛」对照（未越线、不是触发证据）：只进问阈值的两问。 */
+  manualBrief?: readonly string[]
 }>
 
 const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
@@ -103,9 +105,15 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       deps.onGap?.({ questionId: question.id, reason: 'trigger-brief-missing' })
       continue
     }
-    const withBrief = (text: string): string => !asksThreshold || deps.triggerBrief === undefined || deps.triggerBrief.length === 0
-      ? text
-      : `${text}\n\n## 触发证据（这次运行自己的账本记录；阈值与触发值只有这一个出处，不许重算、不许猜）\n${deps.triggerBrief.join('\n')}`
+    const withBrief = (text: string): string => {
+      if (!asksThreshold) return text
+      const section = deps.triggerBrief !== undefined && deps.triggerBrief.length > 0
+        ? `## 触发证据（这次运行自己的账本记录；阈值与触发值只有这一个出处，不许重算、不许猜）\n${deps.triggerBrief.join('\n')}`
+        : deps.manualBrief !== undefined && deps.manualBrief.length > 0
+          ? deps.manualBrief.join('\n')
+          : ''
+      return section === '' ? text : `${text}\n\n${section}`
+    }
     const withReadings = (text: string): string => slice?.lines === undefined || slice.lines.length === 0
       ? text
       : `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}`

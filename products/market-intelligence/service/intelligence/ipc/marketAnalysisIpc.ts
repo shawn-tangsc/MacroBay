@@ -28,7 +28,7 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<{ id: string } | null>
     requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
     /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
-    requestGroupCorrection?: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
+    requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */
     readNewsInterpretation?: (itemId: string) => Promise<NewsInterpretationReadResult>
     /** 写：按这条新闻发起一次解读（R37 §1.1）。 */
@@ -129,13 +129,17 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, async (payload) => {
     if (!sessions.requestInitialAnalysis) throw new Error('analysis-initial-request-unavailable')
-    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(key => !['retryRunId', 'mode', 'eventGroupId'].includes(key))) throw new Error('analysis-invalid-request')
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) || Object.keys(payload).some(key => !['retryRunId', 'mode', 'eventGroupId', 'moduleId'].includes(key))) throw new Error('analysis-invalid-request')
     const retryRunId = (payload as { retryRunId?: unknown }).retryRunId
     if (retryRunId !== undefined && (typeof retryRunId !== 'string' || !retryRunId)) throw new Error('analysis-invalid-request')
     const mode = (payload as { mode?: unknown }).mode
     if (mode !== undefined && mode !== 'initial' && mode !== 'refresh') throw new Error('analysis-invalid-request')
     if (mode === 'refresh' && retryRunId !== undefined) throw new Error('analysis-invalid-request')
     const eventGroupId = (payload as { eventGroupId?: unknown }).eventGroupId
+    // 宏观页「叫辰龙解读」（Chief 2026-12-07）：`manual.refresh` + 模块 `ust-rates`。
+    // 只收白名单里的模块 id——别的值一律当非法请求，不猜、不回落成「无模块」（那会署酉鸡的名）。
+    const moduleId = (payload as { moduleId?: unknown }).moduleId
+    if (moduleId !== undefined && moduleId !== 'ust-rates') throw new Error('analysis-invalid-request')
     if (eventGroupId !== undefined) {
       // 「重新生成这一条」：同一事件组再分析一次，产生**新**记录；旧记录不动（结论可追溯）。
       // 仍走这一个入口——不是新 IPC，也不在旧记录上覆盖。
@@ -147,7 +151,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
       // 当初特意没塞假 itemId）。这一类正是「点了必然被拒」的那类——按组冻结新快照才是它要的动作。
       if (itemId === undefined) {
         if (!sessions.requestGroupCorrection) throw new Error('analysis-initial-request-unavailable')
-        return sessions.requestGroupCorrection(eventGroupId)
+        // 不带模块时沿用原来的调用形状（老用例按一个参数钉着，多传两个 undefined 会把调用面改掉）。
+        return moduleId === undefined
+          ? sessions.requestGroupCorrection(eventGroupId)
+          : sessions.requestGroupCorrection(eventGroupId, undefined, moduleId as string)
       }
       return sessions.requestInitialAnalysis(itemId, undefined, 'refresh', 'manual')
     }
@@ -229,13 +236,13 @@ function asFollowUpInput(payload: unknown): { eventGroupId: string; analysisRunI
 type AnalysisManualSessions = Readonly<{
   readNewsInterpretation: (itemId: string) => Promise<NewsInterpretationReadResult>
   requestNewsInterpretation: (itemId: string) => Promise<NewsInterpretationRequestResult>
-  requestGroupCorrection: (eventGroupId: string) => Promise<{ eventGroupId: string; queued: true }>
+  requestGroupCorrection: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
 }>
 
 export function analysisManualEntryWiring(runtime: AnalysisManualSessions): AnalysisManualSessions {
   return {
     readNewsInterpretation: itemId => runtime.readNewsInterpretation(itemId),
     requestNewsInterpretation: itemId => runtime.requestNewsInterpretation(itemId),
-    requestGroupCorrection: eventGroupId => runtime.requestGroupCorrection(eventGroupId)
+    requestGroupCorrection: (eventGroupId, triggerKey, moduleId) => runtime.requestGroupCorrection(eventGroupId, triggerKey, moduleId)
   }
 }

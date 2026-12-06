@@ -987,6 +987,8 @@ describe('analysisOrchestrator', () => {
       await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
       // 第二问（关键变量）与第四问（定价）带触发证据，其余问不带。
       expect(prompts[1]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
+      // 自动运行带的是账本证据，不是手动那套「未越线」对照。
+      expect(prompts[1]).not.toContain('未越线')
       expect(prompts[3]).toContain('10 年期单日变动 8.2bp，触发阈值 8bp')
       expect(prompts[0]).not.toContain('触发证据')
       expect(prompts[2]).not.toContain('触发证据')
@@ -1032,6 +1034,56 @@ describe('analysisOrchestrator', () => {
       const stored = commit.mock.calls[0]![0].summary
       expect(stored.sessionNarrative.judgement).toContain('这次没拿到触发证据')
       expect(stored.sessionNarrative.expectation).toContain('这次没拿到触发证据')
+    })
+
+    /**
+     * 手动宏观解读（Chief 2026-12-07）：没有账本行、没有越线事件，
+     * Q2/Q4 拿的是「当前读数与门槛」对照，并标明未越线、不是触发证据。
+     */
+    it('writes the current readings against the thresholds for a manual macro read, marked as not crossed', async () => {
+      const prompts: string[] = []
+      const invokeText = vi.fn(async (request: { messages: readonly { content: string }[] }) => {
+        prompts.push(request.messages.map(message => message.content).join('\n'))
+        return { ok: true as const, text: '这一问按读数作答，动作照旧不加仓。' }
+      })
+      const rateFact = (metric: string, value: number, observedAt: string) => ({
+        factId: `f-${metric}`, domain: 'macro', subject: 'US', metric, value, unit: metric.endsWith('-change-1d') ? 'bp' : 'percent',
+        sourceId: 'fred', sourceLabel: 'FRED', observedAt, asOf: observedAt, freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1'
+      })
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          getRun: () => ({ ...runFixture('manual.refresh'), moduleId: 'ust-rates' }),
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            facts: [
+              rateFact('us-10y-yield', 4.31, '2026-11-30T00:00:00.000Z'),
+              rateFact('us-10y-yield-change-1d', 1, '2026-11-30T00:00:00.000Z'),
+              rateFact('us-2y-yield', 4.2, '2026-11-30T00:00:00.000Z'),
+              rateFact('us-2y-yield-change-1d', 0, '2026-11-30T00:00:00.000Z'),
+              rateFact('us-10y-2y-term-spread', 11, '2026-11-30T00:00:00.000Z')
+            ],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'fred', sourceLabel: 'FRED', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          // 手动运行没有 signal 账本行：一条也不给。
+          listTriggerLedger: () => [],
+          commitSuccessfulAnalysis: vi.fn()
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      const outcome = await runner.run({ analysisRunId: 'mi-ar-1' })
+      expect(outcome).toEqual({ status: 'succeeded' })
+      const brief = prompts.find(prompt => prompt.includes('手动运行：当前读数与门槛'))!
+      expect(brief).toBeDefined()
+      // 读数与门槛都在，且标明观测日。
+      expect(brief).toContain('10 年期：单日变动 +1bp（观测 2026-11-30），门槛 8bp')
+      // 抬头写明未越线、不是触发证据。
+      expect(brief).toContain('未越线')
+      expect(brief).toContain('不是触发证据')
+      expect(brief).toContain('不得据此声称发生过越线事件')
+      expect(brief).not.toContain('触发证据（这次运行自己的账本记录')
     })
 
     /**

@@ -142,6 +142,23 @@ describe('marketAnalysisIpc', () => {
       .rejects.toThrow('analysis-initial-request-unavailable')
   })
 
+  /**
+   * 宏观页「叫辰龙解读」（Chief 2026-12-07）：`manual.refresh` + 模块 `ust-rates` 走同一个入口；
+   * 模块 id 只收白名单，别的值按非法请求拒——猜一个模块会把署名落到别人身上。
+   */
+  it('passes the allowed module id through, and refuses any other value', async () => {
+    const { handlers, sessions, repository } = harness()
+    const groupCorrection = vi.fn(async (eventGroupId: string, triggerKey?: string, moduleId?: string) => ({ eventGroupId, queued: true as const, triggerKey, moduleId }))
+    registerMarketAnalysisIpc((_productId, method, handler) => { handlers.set(method, handler) },
+      repository as never, {}, { ...sessions, requestGroupCorrection: groupCorrection })
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 'ust-rates' })).resolves.toMatchObject({ queued: true })
+    expect(groupCorrection).toHaveBeenCalledWith('mi-eg-signal', undefined, 'ust-rates')
+    // 白名单之外的模块 id：拒绝，不猜、不回落成「无模块」（那会把署名落到酉鸡）。
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 'macro-calendar' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 7 })).rejects.toThrow('analysis-invalid-request')
+  })
+
   it('supports timeline pagination through the product IPC boundary', async () => {
     const { handlers, repository } = harness()
     // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。
