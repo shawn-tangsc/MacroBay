@@ -98,6 +98,8 @@ export type MarketAnalysisRuntime = Readonly<{
 }>
 
 export function registerMarketAnalysisRuntime(input: Readonly<{
+  // 冻结前联网取证（A 方案）：平台搜索口的透传；没装配就不查。
+  webEvidence?: Readonly<{ lookup: import('../analysis/analysisWebEvidence').WebEvidenceLookup; now: () => string; timeoutMs?: number }>
   jobRuntime: JobRuntime
   pipeline: IntelligencePipeline
   publicQueryService: MarketIntelligencePublicQueryService
@@ -566,7 +568,7 @@ export function registerMarketAnalysisRuntime(input: Readonly<{
     // 建上下文、追加锚点与舆情、补触发项、算指纹——与只读接口共用同一个函数（架构师裁定 §9.2）。
     const prepared = await prepareMarketAnalysisSnapshot({
       publicQueryService: input.publicQueryService, pipeline: input.pipeline, repository,
-      readItem: readNewsItem,
+      readItem: readNewsItem, ...(input.webEvidence === undefined ? {} : { webEvidence: input.webEvidence }),
       ...(input.newsSentimentQuery ? { newsSentimentQuery: input.newsSentimentQuery } : {}),
       // 判定与模块闸同一条读法（架构师 2026-12-02 §2）；没挂 story 读口时回退 itemId 读口。
       ...latestNewsSentimentForFreeze({ attemptLedgerId: value.attemptLedgerId,

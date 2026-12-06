@@ -8,6 +8,7 @@ import { createIntelligenceSourcesService } from './application/intelligenceSour
 import { createMarketIntelligencePublicQueryService } from './public-query/publicQueryService'
 import { createMarketAnalysisSettingsJsonStorage, createMarketAnalysisSettingsStore } from './application/marketAnalysisSettingsStore'
 import { createMarketAnalysisSettingsService } from './application/marketAnalysisSettingsService'
+import { createAnalysisWebEvidenceLookup } from './analysis/analysisWebEvidenceLookup'
 import { registerMarketAnalysisRuntime } from './jobs/registerMarketAnalysisRuntime'
 import { createModelNetworkReadinessGate } from './analysis/modelNetworkReadiness'
 import { registerIntelligenceJobs } from './jobs/registerIntelligenceJobs'
@@ -228,6 +229,16 @@ export function createIntelligenceRuntimes(input: {
     latestNewsSentimentByStoryKey: (storyKey, asOf) => newsSentimentExposure.store?.getLatestSentimentByStoryKey(storyKey, asOf),
     ...(newsAnalysisBaseline === undefined ? {} : { newsAnalysisBaseline }),
     ...(hooks?.submitNotification ? { submitNotification: hooks.submitNotification } : {}),
+    // 冻结前联网取证（A 方案）：平台搜索口的透传。没接就没有这一步，接了才真出网。
+    ...(hooks?.searchWeb === undefined ? {} : {
+      webEvidence: {
+        lookup: createAnalysisWebEvidenceLookup({
+          searchWeb: hooks.searchWeb,
+          ...(hooks.isWebSearchProviderReady === undefined ? {} : { isProviderReady: hooks.isWebSearchProviderReady })
+        }),
+        now: () => new Date().toISOString()
+      }
+    }),
     networkReadiness: modelNetworkReadiness,
     dataDir
   })
