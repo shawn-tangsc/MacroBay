@@ -70,7 +70,12 @@ export type SquareRawRow = Readonly<{
 
 /** 行文本里「币种 + 涨跌」的成对形状：`BTC -0.99%`。没有涨跌的行不算有币种。 */
 const COIN_CHANGE = /\b(BTC|ETH|SOL|BNB|XRP|DOGE|ADA|AVAX|LINK|TON|TRX|SUI)\b\s*([+-]?\d+(?:\.\d+)?%)/iu
-const DISCUSSING = /([\d,]+)\s*Discussing/iu
+/**
+ * 讨论数的两种写法：英文站 `838 Discussing`、中文站 `958 人讨论中`。
+ *
+ * 只认一种会让另一站的十行**恒缺讨论数**——而「缺」与「没有」是两件事，不能靠猜。
+ */
+const DISCUSSING = /([\d,]+)\s*(?:Discussing|人讨论中)/iu
 
 export function classifySquareTrends(snapshot: SquarePageSnapshot): SquareTrendsRead {
   if (looksLikeChallengePage(snapshot)) return { state: 'failure', reason: 'waf-blocked' }

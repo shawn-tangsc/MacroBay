@@ -54,7 +54,14 @@ export type SquareHotTopicsRunResult =
   | Readonly<{ state: 'captured'; itemCount: number; capturedAt: string }>
   | Readonly<{ state: 'failed'; reason: SquareHotTopicsFailureReason }>
 
-export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/en/square/trends'
+/**
+ * 采**中文站**（用户 2026-12-06 定：产品界面中文优先）。
+ *
+ * 中文页拿到的是「中文话题名 + N 人讨论中」，与产品原型里「热点」那一列的形状一致；
+ * 英文页给的是英文标签与 `N Discussing`。将来若要跟随界面语言，是另一件事——先固定中文，
+ * 别在这里读全局语言设置（读页面与读者语言耦合会让同一份数据随开关变名）。
+ */
+export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/trends'
 
 /** 等什么：榜单行的锚点出现即就绪（表达式，不是函数体）。 */
 export const SQUARE_HOT_TOPICS_WAIT_SCRIPT =
