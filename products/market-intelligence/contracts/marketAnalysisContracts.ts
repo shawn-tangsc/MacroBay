@@ -468,6 +468,18 @@ export type AnalysisSummary = Readonly<{
   evidenceRefs: readonly string[]
   /** 定时盘口的两段动作（避免／建议）；别的档没有。旧摘要没有这个键，照旧可读。 */
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /**
+   * 定时盘口的四段人话（用户 2026-12-06）：上一轮怎么走 / 我判断 / 接下来 / 怎么做。
+   * 与 `sessionPlan` 并存：四段供详情按序渲染，两段动作供推送与芯片。
+   */
+  sessionNarrative?: Readonly<{
+    previous: string
+    judgement: string
+    expectation: string
+    plan: string
+    direction?: '偏多' | '偏空' | '震荡'
+    confidence?: '高' | '中' | '低'
+  }>
   createdAt: string
 }>
 
