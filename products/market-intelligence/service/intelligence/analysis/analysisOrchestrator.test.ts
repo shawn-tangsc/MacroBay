@@ -779,14 +779,35 @@ describe('analysisOrchestrator', () => {
       ]
       let call = 0
       const invoke = vi.fn(async () => ({ ok: true as const, output: prose[call++] ?? '', providerId: 'dsh', modelId: 'session-x', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
-      const orchestrator = createAnalysisOrchestrator({
-        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
-        structuredModelInvocation: { invoke } as never,
+      // 「立即分析」产生的是 manual.refresh（无模块）——必须与 schedule.* 同属盘口档、走五问。
+      const openRuns = [
+        { triggerKey: 'manual.refresh', moduleId: null },
+        { triggerKey: 'manual.initial', moduleId: null },
+        { triggerKey: 'schedule.asia.open', moduleId: null }
+      ] as const
+      for (const run of openRuns) {
+        call = 0
+        const runner = createAnalysisOrchestrator({
+          repository: createRepository({ getRun: () => ({ ...runFixture(run.triggerKey), ...(run.moduleId === null ? {} : { moduleId: run.moduleId }) }) }),
+          structuredModelInvocation: { invoke } as never,
+          sessionDialogue: true,
+          now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+        })
+        await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      }
+      expect(invoke).toHaveBeenCalledTimes(15)
+
+      // 带 moduleId 的 manual 是「读者重跑」，不属于盘口档：不走五问（大 JSON 一次调用）。
+      let single = 0
+      const retryInvoke = vi.fn(async () => ({ ok: true as const, output: { ...validOutput(), sessionPlan: { avoid: 'no', suggested: 'go' } }, providerId: 'p', modelId: 'm', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+      const retryRunner = createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => ({ ...runFixture('manual.refresh'), moduleId: 'market-state' }) }),
+        structuredModelInvocation: { invoke: retryInvoke } as never,
         sessionDialogue: true,
         now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
       })
-      await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
-      expect(invoke).toHaveBeenCalledTimes(5)
+      await retryRunner.run({ analysisRunId: 'mi-ar-1' })
+      expect(retryInvoke.mock.calls.length).toBeLessThan(5)
 
       // Q1 拿不到 → 整条失败（不发布半截）。
       let first = 0

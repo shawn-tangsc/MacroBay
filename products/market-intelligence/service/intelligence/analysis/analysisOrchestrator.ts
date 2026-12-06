@@ -209,9 +209,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
 
     // 盘口走**两轮**：第一轮只写判断，第二轮专门补两段动作（用户 2026-12-06）。第一轮的校验
     // 因此不要求 sessionPlan，合并后由编排器统一判定。
-    const isSessionOpenRun = runRecord.triggerKey === 'schedule.asia.open'
-      || runRecord.triggerKey === 'schedule.europe.open'
-      || runRecord.triggerKey === 'schedule.us.open'
+    // 盘口档的判据**只有一处**（`analysisDshRoles`）：三条 schedule.* 与「无模块的 manual」
+    // 同属这一档；作者路由与这里读同一个函数，才不会两处漂（2026-12-06 17:52 那条就是这里漏了 manual）。
+    const isSessionOpenRun = dshAnalysisRoleForTrigger(runRecord.triggerKey, runRecord.moduleId ?? null)?.zodiacKey === 'scheduledOpen'
     const lineContext: AnalysisLineContext = {
       timeZone: deps.timeZone(),
       ...(proseLanguage === undefined ? {} : { proseLanguage }),
@@ -221,7 +221,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(runRecord.moduleId === undefined ? {} : { moduleId: runRecord.moduleId }),
         triggerKey: runRecord.triggerKey,
         ...(runRecord.triggerEventKey === undefined ? {} : { triggerEventKey: runRecord.triggerEventKey }),
-        requireSessionPlan: !isSessionOpenRun
+        // 两段动作不由第一轮负责：盘口走两轮（第二轮）或五问（Q4）；
+        // 其它档根本没有这一段。所以这里恒为 false——写成 `!isSessionOpenRun` 是反的。
+        requireSessionPlan: false
       },
       ...(newsAnchor === undefined ? {} : { newsAnchor }),
       ...(triggeredNews === undefined ? {} : { triggeredNews })
