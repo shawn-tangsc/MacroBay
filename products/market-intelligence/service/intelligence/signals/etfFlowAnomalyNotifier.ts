@@ -96,6 +96,8 @@ export function buildEtfFlowAnomalySignalRequest(signal: ModuleSignal): Notifica
 
   return {
     eventTypeId: EVENT_IDS.signalTriggered,
+    // 角色表里没有 `etf-flows` 这个同名声肖键，所以这条**不传** `sourceAgentId`：
+    // 编一个「看起来差不多」的角色会让读者回复时落到错误的角色上。
     producerId: ETF_SIGNAL_NOTIFICATION_PRODUCER_ID,
     signalSeverity: signal.severity,
     dedupeVars,

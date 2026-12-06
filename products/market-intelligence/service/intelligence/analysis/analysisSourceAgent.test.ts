@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+
+import { agentRoles } from '../../../contracts/agentRoles'
+import {
+  sourceAgentIdOfBot,
+  sourceAgentIdOfModule,
+  sourceAgentIdOfRun
+} from './analysisSourceAgent'
+
+/**
+ * 手机上「回复这条推送」要落到那条推送的角色上（用户 2026-12-06）。
+ * 这里的判据只有一条：**能确定才给角色键，不确定就省略**——编一个角色比不传更糟，
+ * 读者会把问题问到一个没发这条东西的角色那里。
+ */
+describe('推送的角色键', () => {
+  it('模块 id 与角色表的生肖键同名时才取，取的是角色表里的 agentId', () => {
+    expect(sourceAgentIdOfModule('fear-greed')).toBe('zodiac-tiger')
+    expect(sourceAgentIdOfModule('open-interest')).toBe('zodiac-dog')
+    expect(sourceAgentIdOfModule('news-sentiment')).toBe('zodiac-monkey')
+    // 角色表里没有同名键的三个模块：不猜、不近似配。
+    expect(sourceAgentIdOfModule('etf-flows')).toBeUndefined()
+    expect(sourceAgentIdOfModule('funding-rate')).toBeUndefined()
+    expect(sourceAgentIdOfModule('ust-rates')).toBeUndefined()
+    expect(sourceAgentIdOfModule(null)).toBeUndefined()
+    expect(sourceAgentIdOfModule('')).toBeUndefined()
+  })
+
+  it('角色键一律来自 `agentRoles`，不是手写字面量', () => {
+    const declared = new Set(agentRoles.map((role) => role.agentId))
+    for (const moduleId of ['market-state', 'fear-greed', 'capital', 'macro-calendar', 'news-sentiment', 'open-interest']) {
+      const found = sourceAgentIdOfModule(moduleId)
+      expect(found).toBeDefined()
+      expect(declared.has(found!)).toBe(true)
+    }
+  })
+
+  it('谁写的优先：花名册能反查出角色就用它，反查不到再退到模块', () => {
+    const roster: Record<string, string> = { 'zodiac-rabbit': 'session-rabbit' }
+    const resolve = (botId: string): string | undefined =>
+      Object.entries(roster).find(([, mapped]) => mapped === botId)?.[0]
+
+    // 兔子写的运行，但模块是恐惧贪婪：报兔子（是谁写的比在哪条线上更硬）。
+    expect(sourceAgentIdOfRun({ authorBotId: 'session-rabbit', moduleId: 'fear-greed' }, resolve)).toBe('zodiac-rabbit')
+    // 花名册里没有这只 bot：退到模块。
+    expect(sourceAgentIdOfRun({ authorBotId: 'session-unknown', moduleId: 'fear-greed' }, resolve)).toBe('zodiac-tiger')
+    // 产品侧作者（null）+ 有模块归属：报模块那个角色。
+    expect(sourceAgentIdOfRun({ authorBotId: null, moduleId: 'fear-greed' }, resolve)).toBe('zodiac-tiger')
+    // 都没有：不传，不编。
+    expect(sourceAgentIdOfRun({ authorBotId: null, moduleId: null }, resolve)).toBeUndefined()
+    expect(sourceAgentIdOfRun({}, resolve)).toBeUndefined()
+  })
+
+  it('bot id 为空或反查失败一律 undefined', () => {
+    expect(sourceAgentIdOfBot(null)).toBeUndefined()
+    expect(sourceAgentIdOfBot('')).toBeUndefined()
+    expect(sourceAgentIdOfBot('session-x', () => undefined)).toBeUndefined()
+    expect(sourceAgentIdOfBot('session-x', () => 'zodiac-rat')).toBe('zodiac-rat')
+  })
+})

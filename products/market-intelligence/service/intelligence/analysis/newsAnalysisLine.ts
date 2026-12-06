@@ -3,6 +3,7 @@ import type {
   NewsInterpretationBody, NewsInterpretationRecord
 } from '../../../contracts/newsInterpretationContracts'
 import type { AnalysisLine } from './analysisLineRegistry'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
 import { analysisConclusionPushEligible } from './analysisConclusionPush'
 import { makeAnalysisRecordId } from './analysisRecordBuilders'
@@ -94,6 +95,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         triggerKey: run.triggerKey,
         bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
         moduleId: run.moduleId ?? null,
+        // 谁发的这次运行：手机回复这条推送要落到那个角色（取不到就不传）。
+        ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
         cutoff: deps.snapshot.asOf,
         summary: summaryText,
         conclusionDirection: body.outlook.direction,

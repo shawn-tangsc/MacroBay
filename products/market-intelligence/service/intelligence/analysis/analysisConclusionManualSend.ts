@@ -4,6 +4,7 @@ import type { NotificationSubmitDelivery } from '@platform/notifications/contrac
 import type { AnalysisRun, AnalysisSummary } from '../../../contracts/marketAnalysisContracts'
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { buildAnalysisConclusionRequest } from './analysisConclusionPush'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { triggerOriginOf } from '../../../contracts/analysisTriggerOrigin'
 
 /**
@@ -89,6 +90,8 @@ export function createAnalysisConclusionManualSend(deps: AnalysisConclusionManua
     const cutoff = deps.repository.getSnapshot?.(run.snapshotId)?.asOf ?? summary.createdAt
     const request = {
       eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
+      // 谁发的：手机回复这条推送要落到那个角色。取不到就不传（平台契约里它可选）。
+      ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
       ...buildAnalysisConclusionRequest({
         summary: conclusion.summary,
         // 手动发送的正文用的是**这条结论自己的方向**（不是「读者重跑」）：标题那种来源名是另一件事。

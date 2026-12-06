@@ -37,6 +37,11 @@ export type AnalysisConclusionNotice = Readonly<{
   conclusionDirection: 'bullish' | 'bearish' | 'range' | 'undecided' | 'mixed'
   /** 盘口的两段动作（避免／建议）：手机推送要给读者「该干什么」，读数留在详情。 */
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
+  /**
+   * 这条推送是哪个角色发的（手机「回复这条」要靠它落到那个角色）。
+   * 取不到就不传——平台契约里它可选，缺了照常发；`analysisSourceAgent.ts` 是唯一判据。
+   */
+  sourceAgentId?: string
   occurredAt: string
 }>
 
@@ -109,6 +114,8 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
       const request: NotificationSubmitRequest = {
         // 事件 id 写在提交点：生产者门禁只认能静态看见的形态（常量成员、字面量、封闭表查表）。
         eventTypeId: MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS.analysisConclusion,
+        // 谁发的：手机上回复这条推送要落到那个角色。取不到就不传，不编一个名字。
+        ...(notice.sourceAgentId === undefined ? {} : { sourceAgentId: notice.sourceAgentId }),
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),

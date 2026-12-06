@@ -1,5 +1,6 @@
 import { MARKET_ANALYSIS_CONTRACT_POLICY } from '../../../contracts/marketAnalysisContracts'
 import { analysisConclusionPushEligible, analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import type { AnalysisLine } from './analysisLineRegistry'
 import { buildAnalysisMessages } from './analysisModelPrompt'
 import { repairableRejection } from './analysisModelRepair'
@@ -86,6 +87,8 @@ export const marketAnalysisLine: AnalysisLine = Object.freeze({
             bucket: `${triggerReasonCode ?? 'signal'}:${run.eventGroupId}`,
             // 标题的来源分类只看运行行的 moduleId（历史行为 null → 「来源未知」）。
             moduleId: run.moduleId ?? null,
+        // 谁发的这次运行：手机回复这条推送要落到那个角色（取不到就不传）。
+        ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
             cutoff: deps.snapshot.asOf,
             summary: validated.conclusion.summary,
             ...(validated.sessionPlan === undefined ? {} : { sessionPlan: validated.sessionPlan }),

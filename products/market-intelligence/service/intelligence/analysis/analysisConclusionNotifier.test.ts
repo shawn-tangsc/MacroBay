@@ -39,6 +39,19 @@ describe('the analysis conclusion submit', () => {
     expect(request.eventTypeId).toBe('market-intelligence.analysis.conclusion')
   })
 
+  it('把这次发的角色带上，手机回复就落到它身上；没有角色时照常发、不编一个', async () => {
+    const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
+    const send = createAnalysisConclusionNotifier({ submit, now: () => '2026-11-08T03:10:00.000Z', timeZone: () => 'Asia/Shanghai' })
+    await send(notice({ sourceAgentId: 'zodiac-tiger' }))
+    expect((submit.mock.calls[0]![0] as NotificationSubmitRequest).sourceAgentId).toBe('zodiac-tiger')
+
+    // 缺字段是合法的（平台契约里可选）：照常发出去，请求里也没有这个键。
+    await send(notice())
+    const second = submit.mock.calls[1]![0] as NotificationSubmitRequest
+    expect(Object.prototype.hasOwnProperty.call(second, 'sourceAgentId')).toBe(false)
+    expect(second.eventTypeId).toBe('market-intelligence.analysis.conclusion')
+  })
+
   it('does not narrow when the conclusion goes the other way', async () => {
     // 反向（信号说跌、结论说涨）**不传**收窄字段 = 按批准表全档，也就是手机那一档照常排上。
     const submit = vi.fn(async (_request: NotificationSubmitRequest) => ({ kind: 'accepted' as const, recordId: 'n-1', levels: [], suppressedLevels: [] }))
