@@ -44,6 +44,7 @@ import { countSameEventToday, foldSuppressedIntoLatest, withCenterForDisruptiveC
 import { evaluateProducerGate } from './notificationProducerGate'
 import { emitBackoffEvent } from './notificationBackoffEvents'
 import { reportProviderCredentialFlip, type ProviderCredentialSignal } from './notificationCredentialHealth'
+import { findPushSourceAgent } from './notificationPushSource'
 import { pruneNotificationState } from './notificationRuntimePrune'
 import { createNotificationMutationQueue, currentMutationEpoch } from './notificationMutationQueue'
 import { createNotificationStoreCache } from './notificationStoreCache'
@@ -419,6 +420,12 @@ export function createNotificationRuntime(deps: NotificationRuntimeDependencies)
     reportProviderCredential,
 
     ...composeRedeliverSurface({ getSettings: deps.getSettings, resolveContent: (record) => delivery.resolveContent(record), pushHook: deps.deliveryHooks?.push, now: nowIso, load, exclusive, persistWithDiagnostics, notifyChanged, diagnostics: deps.diagnostics, resolvePushChannels: deps.resolvePushChannels ?? (async () => NO_PUSH_CHANNELS) }),
+
+    /** 「这条推送是谁发的」：手机回复某条推送用它找回来源角色；查不到返回 null（不猜）。 */
+    async readPushSource(input: { channelId: string; providerMessageId: string; language?: 'zh-CN' | 'en-US' }) {
+      const state = await load()
+      return findPushSourceAgent({ records: state.records, ...input })
+    },
 
     async initialize(): Promise<void> {
       await load()

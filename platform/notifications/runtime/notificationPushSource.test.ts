@@ -44,7 +44,11 @@ describe('findPushSourceAgent', () => {
   it('finds the producing role by (channelId, upstream message id), with the text that was pushed', () => {
     expect(findPushSourceAgent({
       records: [record()], channelId: 'channel-a', providerMessageId: '450'
-    })).toEqual({ agentId: 'news-sentiment-analyst', text: '申猴 · 重点舆情\n收到一条看空 BTC 的条目。' })
+    })).toEqual({
+      agentId: 'news-sentiment-analyst',
+      text: '申猴 · 重点舆情\n收到一条看空 BTC 的条目。',
+      sentAt: '2026-12-06T10:44:00.000Z'
+    })
   })
 
   it('does not guess: unknown message id, other channel, or a record with no producing role → null', () => {

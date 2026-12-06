@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import { ChannelInboundExecutionCoordinator } from '../../ai/agent-platform/channels/ChannelInboundExecutionCoordinator'
+import { createChannelReplyContext } from './channelReplyContextAssembly'
+
+/**
+ * 装配级：带 replyTo 的入站 → coordinator 收到的模型输入里应当有
+ * 「来源角色 + 时刻 + 原文（在 EXTERNAL_UNTRUSTED_CONTENT 边界块内）」；
+ * 解析不到时是 unresolved 那句，且 run 仍然 completed。
+ */
+const claim = { workItemId: 'work-a', receiptId: 'receipt-a', channelId: 'channel-a', dispatchId: 'dispatch-a', generation: 1, leaseToken: 'lease-a', leaseExpiresAt: '2026-07-19T01:00:00.000Z' }
+
+function coordinatorWith(replyContext: (input: { channelId: string; replyToProviderMessageId: string }) => Promise<{ kind: 'resolved' | 'unresolved'; text: string }>, payload: string) {
+  const runtime = { sendMessage: vi.fn(async (_request: { text: string }) => ({ assistantMessage: { data: { parts: [{ type: 'text', text: 'ok' }] } } })) }
+  const onReplyTarget = vi.fn()
+  const inbound = {
+    admitDispatch: vi.fn(() => ({ ...claim, conversationId: 'conversation-a', ciphertext: new TextEncoder().encode(payload), keyRef: 'ref', keyRevision: 1 })),
+    getConversationBinding: vi.fn(() => ({ agentId: 'agent-a', sessionId: 'session-a', conversationHash: 'hash-a' })),
+    finalizeDispatch: vi.fn(() => true),
+    renewDispatchLease: vi.fn((value) => value),
+    dispatchConversationId: vi.fn(() => 'conversation-a')
+  }
+  const coordinator = new ChannelInboundExecutionCoordinator({
+    inbound: inbound as never,
+    delivery: { deliverStreamFinal: vi.fn(async () => ({ status: 'delivered' })) } as never,
+    cipher: { decrypt: async (input: { ciphertext: Uint8Array }) => input.ciphertext } as never,
+    runtime: runtime as never,
+    replyContext,
+    onReplyTarget
+  })
+  return { coordinator, runtime, onReplyTarget }
+}
+
+const payloadWithReply = '{"text":"这条怎么看？","providerUserKey":"u","providerMessageKey":null,"attachments":[],"replyToProviderMessageId":"450"}'
+
+describe('channel reply context assembly', () => {
+  it('resolves the role, its name, the time and the quoted original — wrapped, not bare', async () => {
+    const replyContext = createChannelReplyContext({
+      findSource: async () => ({
+        agentId: 'zodiac-monkey',
+        text: '收到 Binance 一条看空比特币的条目。',
+        sentAt: '2026-12-06 18:43'
+      }),
+      agentNameOf: async () => '申猴 · 重点舆情',
+      getLanguage: async () => 'zh-CN'
+    })
+    const { coordinator, runtime, onReplyTarget } = coordinatorWith(replyContext, payloadWithReply)
+
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    const text = (runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text
+    expect(text).toContain('申猴 · 重点舆情')
+    expect(text).toContain('2026-12-06 18:43')
+    expect(text).toContain('收到 Binance 一条看空比特币的条目。')
+    // 原文必须在外部内容边界块内，且边界出现在引文之前。
+    expect(text).toContain('EXTERNAL_UNTRUSTED_CONTENT')
+    expect(text.indexOf('SECURITY NOTICE')).toBeLessThan(text.indexOf('收到 Binance'))
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'resolved', replyToProviderMessageId: '450' })
+  })
+
+  it('says “cannot find the source” but still answers', async () => {
+    const replyContext = createChannelReplyContext({
+      findSource: async () => null,
+      agentNameOf: async () => undefined,
+      getLanguage: async () => 'zh-CN'
+    })
+    const { coordinator, runtime, onReplyTarget } = coordinatorWith(replyContext, payloadWithReply)
+
+    await expect(coordinator.execute(claim)).resolves.toBe('completed')
+    expect((runtime.sendMessage.mock.calls[0]?.[0] as { text: string }).text).toContain('查不到')
+    expect(onReplyTarget).toHaveBeenCalledWith({ kind: 'unresolved', replyToProviderMessageId: '450' })
+  })
+
+  it('asks the lookup with the reader’s language, and the hash-less channel is not involved', async () => {
+    const findSource = vi.fn(async () => null)
+    const replyContext = createChannelReplyContext({
+      findSource,
+      agentNameOf: async () => undefined,
+      getLanguage: async () => 'en-US'
+    })
+    await replyContext({ channelId: 'channel-a', replyToProviderMessageId: '450' })
+    expect(findSource).toHaveBeenCalledWith({ channelId: 'channel-a', providerMessageId: '450', language: 'en-US' })
+  })
+})

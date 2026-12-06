@@ -18,6 +18,8 @@ export type PushSourceHit = Readonly<{
   agentId: string
   /** 这条推送的正文（给目标角色看的引用原文；渲染成包装由调用方做）。 */
   text: string
+  /** 那条推送发出去的时刻（回复上下文里要写「于 <时刻>」）。 */
+  sentAt?: string
 }>
 
 export function findPushSourceAgent(input: {
@@ -34,7 +36,11 @@ export function findPushSourceAgent(input: {
     if (hit === undefined) continue
     const agentId = record.sourceAgentId ?? hit.sourceAgentId
     if (agentId === undefined || agentId.trim().length === 0) return null
-    return { agentId, text: renderedText(record, input.language ?? 'zh-CN') }
+    return {
+      agentId,
+      text: renderedText(record, input.language ?? 'zh-CN'),
+      ...(hit.at === undefined ? {} : { sentAt: hit.at })
+    }
   }
   return null
 }

@@ -32,6 +32,7 @@ import { resolveActiveProxy } from '../../../network/activeProxyState'
 import { assembleChannelImageWiring } from './channelImageAssembly'
 import { channelAttachmentOnlyTurn } from '../channelAttachmentTurnText'
 import { channelFailureText } from '../channelFailureText'
+import { createChannelReplyContext } from '../channelReplyContextAssembly'
 import { recordRuntimeLifecycle } from '../../../ai/agent-platform/channels/channelRuntimeLifecycle'
 import { recordRuntimeAudit } from '../../../ai/agent-platform/channels/channelRuntimeAuditRetention'
 import { pruneChannelRuntimeAudits } from '../../../ai/agent-platform/channels/channelRuntimeAuditPrune'
@@ -217,6 +218,16 @@ export function createChannelsAndJobs(ports: ChannelsAndJobsPorts) {
     answerSource: createChannelAnswerSourceForChannels({ botName: CHANNEL_BOT_NAME }),
     // 只带图、没有配文：气泡给读者一句「收到」，模型另拿「只有引用、没有画面」的约束。
     attachmentsOnlyTurn: async (attachments) => channelAttachmentOnlyTurn((await settingsStore.get()).language, attachments),
+    // 手机「回复某条推送」：把来源角色 + 原文作为事实交给默认角色判断（用户 2026-12-06）。
+    // 查不到来源也要给一句、照常作答；路由不动。
+    replyContext: createChannelReplyContext({
+      findSource: async (query) => getNotificationRuntime().readPushSource(query),
+      agentNameOf: async (agentId) => (await agentStore.getState()).agents.find((agent) => agent.id === agentId)?.name,
+      getLanguage: async () => (await settingsStore.get()).language
+    }),
+    onReplyTarget: (event) => log('info', event.kind === 'resolved' ? 'channel.reply-target-resolved' : 'channel.reply-target-unresolved', {
+      replyToProviderMessageId: event.replyToProviderMessageId
+    }),
     failureText: async (kind, reason) => channelFailureText({ kind, reason, language: (await settingsStore.get()).language })
   })
   const channelInboundExecutionRunner = new ChannelInboundExecutionRunner({
