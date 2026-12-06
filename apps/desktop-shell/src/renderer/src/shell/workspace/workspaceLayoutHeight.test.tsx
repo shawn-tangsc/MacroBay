@@ -59,15 +59,42 @@ afterEach(async () => {
 })
 
 describe('P2-05：内容区纵向约束链', () => {
-  it('Tab 条是内容区网格里的固定高度项，内容区因此拿到「视口 − 顶栏 − Tab 条」的确定高度', () => {
+  /**
+   * 2026-12-06：原先这里断言「页签条是两行 grid（`auto minmax(0, 1fr)`）」。
+   * 那个形状**只对「恰好两个子元素」成立**：页签条一旦多出第三行（`workspace-tab-notice`
+   * 那条提示、或草稿守卫的提示框），页面宿主就被挤进**隐式 auto 行**，`height:100%` 整条链
+   * 一起失效（复刻页实测 1684 → 22）。所以 8aa3b4b85 把页签条改成 flex 列，本用例跟着改。
+   *
+   * **不是把期望值换一种写法让它绿**：这条断言钉的是「谁拿剩余空间」这件事——
+   * 页签条必须是**有确定高度的 flex 列**，除页面宿主以外的每一行都必须 `flex: none`（不抢空间），
+   * 页面宿主是唯一会长的那一项且 `min-height: 0`（可被压缩）。任何一行忘了 `flex: none`、
+   * 或者宿主不再 `1 1 auto`，都会红；退回两行 grid 也会红（`grid-template-rows` 必须不存在）。
+   *
+   * 真实几何量不了这里：happy-dom 不做布局（本文件头注第 1 条）。尺寸由
+   * `scripts/check-bypass-layout.mjs`（真 Chrome 无头、真样式表）量：
+   * 「页签条多一条提示行」target=1348×679，内容区 738（≥80%）；退回两行 grid = 22。
+   */
+  it('页签条是有确定高度的 flex 列：除宿主外每一行都不抢空间，所以多几个子元素也不会把宿主挤塌', () => {
     const strip = declarations(workspaceCss, '.workspace-tab-strip')
     expect(strip).not.toBe('')
-    // 第一行 auto（Tab 条自身高度）、第二行 minmax(0, 1fr)（页面宿主吃掉剩余高度，且可被压缩）
-    expect(declaration(strip, 'grid-template-rows')).toBe('auto minmax(0, 1fr)')
+    // 列向 flex + 确定高度：宿主拿的是「剩余空间」，不是「第几行」。
+    expect(declaration(strip, 'display')).toBe('flex')
+    expect(declaration(strip, 'flex-direction')).toBe('column')
     expect(declaration(strip, 'height')).toBe('100%')
     expect(declaration(strip, 'min-height')).toBe('0')
+    // 退回按行分格的写法就是那个塌法：行数一变，宿主就被挤进隐式行。
+    expect(declaration(strip, 'grid-template-rows')).toBeNull()
+
+    // 不抢空间的两行：工具条与提示行。少一行 `flex: none`，多出来的那一行就会按内容高吃掉高度。
+    for (const selector of ['.workspace-tab-strip-bar', '.workspace-tab-notice']) {
+      const row = declarations(workspaceCss, selector)
+      expect(row, `${selector} 必须存在`).not.toBe('')
+      expect(declaration(row, 'flex'), `${selector} 不许抢剩余空间`).toMatch(/^(none|0 0 auto)$/)
+    }
 
     const pageHost = declarations(workspaceCss, '.workspace-page-host')
+    // 唯一会长的那一项：`1 1 auto`（拿剩余、且允许被压缩）+ `min-height: 0`（压缩到底不撑破父级）。
+    expect(declaration(pageHost, 'flex')).toBe('1 1 auto')
     expect(declaration(pageHost, 'min-height')).toBe('0')
   })
 
