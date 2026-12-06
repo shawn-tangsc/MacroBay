@@ -17,7 +17,7 @@ import {
  * 4. 动作段与芯片分别对应哪一问；
  * 5. 时间轴那一行取哪一句（本版取第 1 问首句 + 芯片，与盘口一致）。
  */
-export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'capital'
+export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
 
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
@@ -51,7 +51,7 @@ export type SessionProfile = Readonly<{
    * - `labels` 决定详情用哪套标题（`session-open` 与 `calendar-event` 各一套文案键）。
    */
   narrative: Readonly<{
-    labels: 'session-open' | 'calendar-event' | 'market-state' | 'capital'
+    labels: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
     sections: readonly Readonly<{
       key: 'previous' | 'judgement' | 'expectation' | 'plan'
       from: readonly SessionOpenQuestionId[]
@@ -312,11 +312,85 @@ export const capitalProfile: SessionProfile = Object.freeze({
   summaryFrom: 'flow'
 })
 
+/**
+ * 寅虎（恐惧贪婪，资金情绪线 2026-12-06 规格）：五问，只有第 1 问（指数读数）是骨架。
+ * 时间轴取第 1 问首句：首句要自带「指数 X（档位）· 前值 Y」这一对数。
+ */
+const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  previous: ['fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'],
+  judgement: ['option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'],
+  expectation: ['price-return-24h', 'price-return-3d', 'funding-rate-percent', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'],
+  plan: [],
+  chip: []
+})
+const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
+  { id: 'previous', zh: '现在怕到什么程度：指数落在哪一档、比前一份读数变了多少；偏斜这一边保费是多少、近五个日桶往哪边动。分位只有在工具真给出时才念，并说出基数天数。', en: 'How fearful is the tape? Give the index level and band, its change from the previous reading, and the skew premium with its recent direction. Only quote a percentile when the tool provides one, and name the basis.' },
+  { id: 'judgement', zh: '为什么这次值得说：是换了档，还是同一个档里动得太猛；点名依据的读数与当时的界线。偏斜说明的是「已经贵了」还是「还没贵」。', en: 'Why does this deserve a word: a band change, or a large move inside the same band? Name the readings and the boundary, and say whether protection is already expensive or still cheap.' },
+  { id: 'expectation', zh: '与价格、资金是不是背离（怕但没人卖、贪但钱在撤）；接下来要看到哪个读数变化，才算反转或延续。', en: 'Does it diverge from price and flows — fear without selling, greed with money leaving? Which reading must change to call this a reversal or a continuation?' },
+  { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
+  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+])
+export const fearGreedProfile: SessionProfile = Object.freeze({
+  id: 'fear-greed',
+  questions: specsOf(FEAR_GREED_QUESTIONS, FEAR_GREED_METRICS, ['previous']),
+  narrative: {
+    labels: 'fear-greed' as const,
+    sections: [
+      { key: 'previous' as const, from: ['previous'] as const },
+      { key: 'judgement' as const, from: ['judgement'] as const },
+      { key: 'expectation' as const, from: ['expectation'] as const },
+      { key: 'plan' as const, from: ['plan'] as const }
+    ] as const
+  },
+  planQuestionId: 'plan',
+  chipQuestionId: 'chip',
+  summaryFrom: 'previous'
+})
+
+/**
+ * 戌狗（永续持仓与资金费率，永续持仓线 2026-12-06 规格）：六问，前两问骨架；
+ * 四段标题按它自己的职责（持仓与费率 / 性质与背离 / 接下来盯什么 / 操作建议）。
+ */
+const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  previous: ['open-interest-notional-usd', 'open-interest-change-24h-pct'],
+  judgement: ['funding-rate-percent', 'positioning-state'],
+  transmission: ['price-return-2h', 'price-return-24h'],
+  expectation: [],
+  plan: [],
+  chip: []
+})
+const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
+  { id: 'previous', zh: '这一拍持仓是加还是减？分别给 BTC、ETH 的持仓名义额与 24 小时变化，再说清增减发生在哪一边（多头减仓，还是空头在堆）；指标本身判不了就直说判不了。', en: 'Is open interest building or fading? Give BTC and ETH notional open interest and its 24-hour change, then say which side moved; if the reading cannot tell, say so.' },
+  { id: 'judgement', zh: '费率现在什么状态？分别给 BTC、ETH 的资金费率，说清正负、谁付钱给谁、相对常见的 0.01%/8 小时是紧还是松；再与持仓同向还是背离。引用组合态档位时必须同时给出持仓与费率两个数。', en: 'What state is funding in? Give both funding rates, the sign, who pays whom, whether that is tight or loose against the usual level, and whether it agrees with open interest. A combined state must quote both numbers.' },
+  { id: 'transmission', zh: '持仓与费率，跟价格是同向还是背离？用 2 小时与 24 小时价格收益对照持仓 24 小时变化和费率方向；不要描述整盘行情。', en: 'Do open interest and funding agree with price? Compare the 2-hour and 24-hour returns with the open-interest change and the funding direction; do not describe the whole tape.' },
+  { id: 'expectation', zh: '接下来盯什么？只写下一拍与下一次结算要看的二三条读数与条件（持仓是否继续缩、费率是否回正或继续走负），以及什么情况说明这次判断失效；不预测点位、不写具体时刻。', en: 'What to watch next? Two or three readings and conditions for the next tick and the next settlement, plus what would invalidate the call; no price targets and no timestamps.' },
+  { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
+  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+])
+export const positioningProfile: SessionProfile = Object.freeze({
+  id: 'positioning',
+  questions: specsOf(POSITIONING_QUESTIONS, POSITIONING_METRICS, ['previous', 'judgement']),
+  narrative: {
+    labels: 'positioning' as const,
+    sections: [
+      { key: 'previous' as const, from: ['previous'] as const },
+      { key: 'judgement' as const, from: ['judgement', 'transmission'] as const },
+      { key: 'expectation' as const, from: ['expectation'] as const },
+      { key: 'plan' as const, from: ['plan'] as const }
+    ] as const
+  },
+  planQuestionId: 'plan',
+  chipQuestionId: 'chip',
+  summaryFrom: 'previous'
+})
+
 export const SESSION_PROFILES: Readonly<Record<SessionProfileId, SessionProfile>> = Object.freeze({
   'session-open': sessionOpenProfile,
   'calendar-event': calendarEventProfile,
   'market-state': marketStateProfile,
-  capital: capitalProfile
+  capital: capitalProfile,
+  'fear-greed': fearGreedProfile,
+  positioning: positioningProfile
 })
 
 /** 一键取配置：认不出就落盘口那套（调用方负责在此之前按角色判断）。 */
@@ -331,5 +405,9 @@ export function sessionProfileIdOf(zodiacKey: string | undefined): SessionProfil
   if (zodiacKey === 'market-state') return 'market-state'
   // 未羊：资金面（稳定币＋ETF 净流两个模块 id 同一只羊，读的是同一份资金面快照）。
   if (zodiacKey === 'capital') return 'capital'
+  // 寅虎：恐惧贪婪（指数与期权偏斜）。
+  if (zodiacKey === 'fear-greed') return 'fear-greed'
+  // 戌狗：永续持仓与资金费率（两个模块 id 同一只狗）。
+  if (zodiacKey === 'open-interest') return 'positioning'
   return undefined
 }

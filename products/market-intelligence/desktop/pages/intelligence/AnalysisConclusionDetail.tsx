@@ -54,6 +54,10 @@ export type AnalysisDetailText = Readonly<{
   calendarEventNarrative: Readonly<{ event: string; variables: string; transmission: string; scenarios: string }>
   /** 子鼠那档（市场状态）四段的标题。 */
   marketStateNarrative: Readonly<{ move: string; nature: string; sync: string; plan: string }>
+  /** 寅虎那档（恐惧贪婪）四段的标题。 */
+  fearGreedNarrative: Readonly<{ fear: string; why: string; divergence: string; plan: string }>
+  /** 戌狗那档（永续持仓与费率）四段的标题。 */
+  positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
   /** 未羊那档（资金面）四段的标题：钱在往哪走 / 是持续还是一次性 / 背离与接下来 / 怎么做。 */
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
   /** 合并六类主张的那一块：证据与推导。 */
@@ -356,6 +360,7 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
           这场发布 → 关键变量 → 传导与定价（理解一场发布的顺序）。 */}
       {sessionSection('session-past', sessionTitles.previous, sessionNarrative.previous)}
       {sessionNarrative.kind === 'calendar-event' || sessionNarrative.kind === 'market-state'
+        || sessionNarrative.kind === 'fear-greed' || sessionNarrative.kind === 'positioning'
         ? <>
           {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
           {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}

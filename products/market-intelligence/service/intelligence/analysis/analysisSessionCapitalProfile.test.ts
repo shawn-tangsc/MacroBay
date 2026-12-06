@@ -53,6 +53,8 @@ describe('资金面档位配置', () => {
 
   it('未羊这一只生肖认到资金面这档；认不出的不硬塞', () => {
     expect(sessionProfileIdOf('capital')).toBe('capital')
-    expect(sessionProfileIdOf('fear-greed')).toBeUndefined()
+    // 2026-12-07 起 fear-greed 接去寅虎那档（恐惧贪婪），不再落回「认不出」；真正认不出的用别的键验。
+    expect(sessionProfileIdOf('fear-greed')).toBe('fear-greed')
+    expect(sessionProfileIdOf('news-sentiment')).toBeUndefined()
   })
 })

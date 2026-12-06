@@ -256,7 +256,7 @@ export type MarketAnalysisTimelineDetail = Readonly<{
       direction?: string
       confidence?: string
       /** 这四段是哪一档（2026-12-06）：缺省＝盘口那套；`calendar-event` 用发布解读的四个标题。 */
-      kind?: 'session-open' | 'calendar-event' | 'market-state' | 'capital'
+      kind?: 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
     }>
     /** 盘口的两段动作；与四段并存，操作建议下各占一行。 */
     sessionPlan?: Readonly<{ suggested: string; avoid: string }>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventProfile, marketStateProfile, sessionOpenProfile, sessionProfileIdOf } from './analysisSessionProfiles'
+import { calendarEventProfile, fearGreedProfile, marketStateProfile, positioningProfile, sessionOpenProfile, sessionProfileIdOf } from './analysisSessionProfiles'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { readableAnalysisName } from '../../../contracts/marketAnalysisReadableText'
 
@@ -67,7 +67,41 @@ describe('档位配置', () => {
     expect(sessionProfileIdOf('scheduledOpen')).toBe('session-open')
     expect(sessionProfileIdOf('macro-calendar')).toBe('calendar-event')
     expect(sessionProfileIdOf('market-state')).toBe('market-state')
-    expect(sessionProfileIdOf('fear-greed')).toBeUndefined()
+    // fear-greed / open-interest 在接虎与狗之后各自有了配置（见下面「虎 / 狗两档」）。
+    expect(sessionProfileIdOf('fear-greed')).toBe('fear-greed')
     expect(sessionProfileIdOf(undefined)).toBeUndefined()
+  })
+})
+
+/**
+ * 寅虎（恐惧贪婪）与戌狗（永续持仓与费率）两档配置（两条线 2026-12-06 规格）。
+ * 只核**配置形状**：问数、骨架、四段映射、不带数的问、时间轴取句。
+ */
+describe('虎 / 狗两档', () => {
+  it('寅虎：五问，只有指数那一问是骨架，动作与芯片不带数', () => {
+    expect(fearGreedProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'expectation', 'plan', 'chip'])
+    expect(fearGreedProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous'])
+    expect(fearGreedProfile.questions.find(q => q.id === 'previous')?.metrics).toEqual([
+      'fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'
+    ])
+    for (const id of ['plan', 'chip'] as const) expect(fearGreedProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
+    // 时间轴取第 1 问首句（指数与档位）。
+    expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
+  })
+
+  it('戌狗：六问，前两问骨架，性质一段由费率与背离两问合成', () => {
+    expect(positioningProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'transmission', 'expectation', 'plan', 'chip'])
+    expect(positioningProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous', 'judgement'])
+    expect(positioningProfile.narrative.sections.find(s => s.key === 'judgement')?.from).toEqual(['judgement', 'transmission'])
+    for (const id of ['expectation', 'plan', 'chip'] as const) {
+      expect(positioningProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
+    }
+    expect(positioningProfile.narrative.labels).toBe('positioning')
+  })
+
+  it('两档都按生肖选得到配置，别的生肖仍不走多轮', () => {
+    expect(sessionProfileIdOf('fear-greed')).toBe('fear-greed')
+    expect(sessionProfileIdOf('open-interest')).toBe('positioning')
+    expect(sessionProfileIdOf('news-sentiment')).toBeUndefined()
   })
 })
