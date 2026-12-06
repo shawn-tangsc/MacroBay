@@ -54,6 +54,15 @@ describe('产品技能进包', () => {
     for (const dir of dirs) expect(ids, `角色引用的 skillDir 不存在：${dir}`).toContain(dir)
   })
 
+  it('treats a skill folder without SKILL.md as a defect, not as a skill that quietly does not exist', () => {
+    // 用户 2026-12-06：「少一份即异常」。运行时按「有 SKILL.md 才算一份」列清单，
+    // 所以这里反过来核：目录里每个子目录都必须有 SKILL.md，否则打包后会少一份却没人知道。
+    const dirs = readdirSync(SKILLS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    const ids = skillIds(SKILLS_DIR)
+    expect(ids.length).toBe(dirs.length)
+    expect(dirs.filter((dir) => !ids.includes(dir))).toEqual([])
+  })
+
   it('lists exactly what a fresh install would see, with 辰龙 on v2', () => {
     const ids = skillIds(SKILLS_DIR)
     // 十二生肖各一份 + 三份通用写作/运营技能 + 一份合并写法助手：数量只许增不许悄悄少。
