@@ -97,3 +97,40 @@ describe('辰龙 skill v2 的取数与边界', () => {
     expect(SKILL).toContain('所以不许把它折算成')
   })
 })
+
+/**
+ * 取数顺序与联网边界（用户 2026-12-06 22:5x）：先本机库，其次官方发布页，最后二手来源；
+ * 联网拿到的数字**不进正文**（正文只认本次快照里有出处的数），抓不到写缺口。
+ */
+describe('辰龙 skill v2 的取数顺序', () => {
+  it('states the three tiers in order', () => {
+    const local = SKILL.indexOf('本机库')
+    const official = SKILL.indexOf('官方发布页')
+    const secondhand = SKILL.indexOf('二手来源')
+    expect(local).toBeGreaterThanOrEqual(0)
+    expect(official).toBeGreaterThan(local)
+    expect(secondhand).toBeGreaterThan(official)
+  })
+
+  it('names the two web tools it actually has, and says there is no browser control', () => {
+    expect(SKILL).toContain('`web_search`')
+    expect(SKILL).toContain('`web_fetch`')
+    // 没有浏览器驱动这件事要写清楚：写不清就会有人以为能「开 chrome 抓」。
+    expect(SKILL).toContain('没有浏览器驱动')
+  })
+
+  it('keeps web-sourced numbers out of the body, and sends them to the gap list instead', () => {
+    expect(SKILL).toContain('正文里的数字只能来自这里')
+    expect(SKILL).toContain('联网拿到的数字没有 `evidenceRef`')
+    expect(SKILL).toContain('这次本机库没有这项读数，联网取到的数字不入正文')
+    // 二手来源的要价：来源名 + 时刻 + 链接，缺一不采信。
+    expect(SKILL).toContain('必须写清来源名与时刻')
+    expect(SKILL).toContain('不给链接的不采信')
+  })
+
+  it('names every web failure so a gap is never silent', () => {
+    for (const code of ['web-unreachable', 'web-page-blocked', 'web-timeout', 'web-no-official-page']) {
+      expect(SKILL, code).toContain(code)
+    }
+  })
+})
