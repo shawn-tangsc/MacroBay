@@ -162,6 +162,8 @@ export type PlatformText = {
     webSearch: string
     storageAndCache: string
     taskAutomation: string
+    /** 设置 → 本机 MCP 的导航名（正文在 settings/local-mcp）。 */
+    localMcp: string
     basicSettings: string
     /** 启动时设置文件读不到：主句（只说事实，不说"已恢复"）。 */
     settingsFileUnreadable: string
@@ -1750,6 +1752,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearch: '网页搜索',
       storageAndCache: '存储与缓存',
       taskAutomation: '任务自动化',
+      localMcp: '本机 MCP',
       basicSettings: '基础设置',
       settingsFileUnreadable: '设置文件读不到，已按默认设置启动。',
       settingsFileRetry: '重试读取',
@@ -3218,6 +3221,7 @@ export const platformText: Record<AppLanguage, PlatformText> = {
       webSearch: 'Web Search',
       storageAndCache: 'Storage and Cache',
       taskAutomation: 'Task Automation',
+      localMcp: 'Local MCP',
       basicSettings: 'Basic Settings',
       settingsFileUnreadable: 'Your settings file could not be read, so the app started with default settings.',
       settingsFileRetry: 'Try reading it again',
