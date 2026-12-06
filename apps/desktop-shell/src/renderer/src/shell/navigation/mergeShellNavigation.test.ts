@@ -56,7 +56,28 @@ describe('mergeShellNavigation', () => {
 
     const layout = splitShellSidebarNavItems(items)
 
-    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'agents', 'bypass', '/sample-product/trades'])
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass', '/sample-product/trades'])
+    expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
+  })
+
+  /**
+   * 用户 2026-12-06：侧栏那颗「智能体」删掉。**只删菜单，不删页面**——
+   * 设置里的「任务自动化」与频道会话都还会程序化跳到 `agents`，那一页必须仍然可达。
+   *
+   * 所以判据是成对的：导航项里**还在**（页面可路由），侧栏里**不在**（没有那颗菜单）。
+   * 只断一边的话，「把页面一起删了」和「菜单还在」都会绿。
+   */
+  it('hides the agents entry from the sidebar while keeping the page reachable', () => {
+    const navItems = mergeShellNavItems('zh-CN', [])
+    const layout = splitShellSidebarNavItems(navItems)
+
+    // 页面还在：程序化导航（settings 里的「任务自动化」、频道会话）仍然有目的地。
+    expect(navItems.map((item) => item.key)).toContain('agents')
+    // 菜单没了：侧栏上下两段都不出现它。
+    expect(layout.primaryItems.map((item) => item.key)).not.toContain('agents')
+    expect(layout.bottomItems.map((item) => item.key)).not.toContain('agents')
+    // 其余内置页一个不少（不是「顺手把别的也滤了」）。
+    expect(layout.primaryItems.map((item) => item.key)).toEqual(['assistants', 'bypass'])
     expect(layout.bottomItems.map((item) => item.key)).toEqual(['settings'])
   })
 
