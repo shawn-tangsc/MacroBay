@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 import { calendarEventQuestionSet, type SessionOpenQuestionId } from './analysisSessionDialoguePrototype'
 import { runSessionOpenDialogue, type SessionDialogueDeps } from './analysisSessionDialogueRun'
-import { calendarEventSlicesOf, renderSessionSliceLines } from './analysisSessionDialogueSlices'
+import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines } from './analysisSessionDialogueSlices'
+import { calendarEventProfile } from './analysisSessionProfiles'
 
 /**
  * 用**本机真实库导出的那一档快照**证明 Q2「关键变量」不是空的——词表说过「键都在」，那不算证据。
@@ -138,5 +139,68 @@ describe('真实发布快照：Q2 关键变量非空', () => {
     expect(result.kind).toBe('ok')
     // 别的问照常跑：缺的是这一族，不是整条挂了。
     expect(asked.length).toBeGreaterThan(0)
+  })
+})
+
+/**
+ * 同一份真实夹具，走**按档位配置切读数**那条路（2026-12-06 23:0x 的重构）。
+ * 旧路上的绿不算：档位配置漏了族名，空切片就会静默退回「空手问模型」。
+ */
+const profileSlicesAsRun = (facts: readonly FixtureFact[]) =>
+  profileSlicesOf({ profile: calendarEventProfile, facts: facts as never, asOf: AS_OF }).map(slice => ({
+    ...slice,
+    lines: renderSessionSliceLines({
+      facts: slice.facts as never,
+      factHandleById: new Map<string, string>(),
+      evidenceHandleById: new Map<string, string>(),
+      metricName: (metric) => metric,
+      clock: (iso) => iso.slice(11, 16)
+    })
+  }))
+
+async function runProfileQuestions(facts: readonly FixtureFact[]) {
+  const prompts = new Map<SessionOpenQuestionId, string>()
+  const asked: SessionOpenQuestionId[] = []
+  const answers: { questionId: SessionOpenQuestionId; text: string; gapReason?: string }[] = []
+  const result = await runSessionOpenDialogue({
+    invoke: async ({ questionId, messages }) => {
+      asked.push(questionId)
+      prompts.set(questionId, messages.map(message => message.content).join('\n'))
+      return { ok: true, text: '按这一问的读数给结论，动作照旧不加仓。' }
+    },
+    questions: { id: 'calendar-event', questions: calendarEventProfile.questions },
+    fatalIds: calendarEventProfile.questions.filter(question => question.fatal).map(question => question.id),
+    slices: profileSlicesAsRun(facts),
+    language: 'zh-CN',
+    snapshotNumbers: [],
+    now: () => Date.parse(AS_OF),
+    onAnswered: (answer) => { answers.push(answer) }
+  })
+  return { prompts, asked, answers, result }
+}
+
+describe('档位配置那条路：族名透传后，空切片仍写具名缺口', () => {
+  it('关键变量在档位配置这条路里也真的进到 prompt', async () => {
+    const { prompts, answers } = await runProfileQuestions(fixture.facts)
+    const prompt = prompts.get('variables')!
+    expect(prompt).toContain('us-10y-yield')
+    expect(prompt).toContain('4.93')
+    expect(answers.find(answer => answer.questionId === 'variables')?.gapReason).toBeUndefined()
+  })
+
+  it('把关键变量那一族摘掉：具名缺口，且模型调用比完整夹具少一次', async () => {
+    const sliced = profileSlicesOf({ profile: calendarEventProfile, facts: fixture.facts as never, asOf: AS_OF })
+    const familyMetrics = new Set(sliced.find(slice => slice.id === 'variables')!.facts.map(fact => fact.metric as string))
+    expect(familyMetrics.size).toBeGreaterThan(3)
+    const withoutVariables = fixture.facts.filter(fact => !familyMetrics.has(fact.metric))
+
+    const full = await runProfileQuestions(fixture.facts)
+    const partial = await runProfileQuestions(withoutVariables)
+    expect(partial.asked).not.toContain('variables')
+    expect(partial.asked.length).toBe(full.asked.length - 1)
+    const gap = partial.answers.find(answer => answer.questionId === 'variables')
+    expect(gap?.gapReason).toBe('slice-empty')
+    expect(gap?.text).toContain('利率、美元与黄金的读数')
+    expect(gap?.text).toContain('一条都没读到')
   })
 })
