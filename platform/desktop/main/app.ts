@@ -164,7 +164,7 @@ import {
 } from './workspace/panelWorkspaceStartupReport'
 import { createWorkspaceWindowRegistry } from './workspace/workspaceWindowRegistry'
 import { MAIN_WINDOW_PRELOAD_PATH, createSecureWindowSecurity } from '../window/createMainWindow'
-import { createBriefingPosterCapture, type BriefingPosterCapture } from './window/briefingPosterCapture'
+import { createProductHiddenWindowDeps, type ProductHiddenWindowDeps } from './window/productHiddenWindowDeps'
 import { expectedProductIpcMethods, resolveBootstrapProductManifests } from './productBootstrapSelection'
 import { screen } from 'electron'
 import { pathToFileURL } from 'node:url'
@@ -663,9 +663,7 @@ export type DesktopAppBootstrapOptions = {
     registerProductAgentToolHandler: (registration: ProductAgentToolHandlerRegistration) => void
     registerProductCache: ReturnType<typeof createProductCacheRegistrar>
     registerProductDisposer: ReturnType<typeof createProductServiceDisposerRegistry>['register']
-    /** 一次性隐藏窗口：入口 URL、preload 与窗口纪律在 `briefingPosterCapture`；未注入＝不出图。 */
-    captureBriefingPoster?: BriefingPosterCapture
-  } & ProductAgentPlatformDeps) => void | Promise<void>
+  } & ProductHiddenWindowDeps & ProductAgentPlatformDeps) => void | Promise<void>
 }
 
 function reportProductAcceptanceRegistration(input: {
@@ -1072,7 +1070,7 @@ export async function bootstrapDesktopApp(options: DesktopAppBootstrapOptions = 
               registerProductAgentToolHandler,
               registerProductCache,
               registerProductDisposer: productServiceDisposerRegistry.register,
-              captureBriefingPoster: createBriefingPosterCapture({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH) }),
+              ...createProductHiddenWindowDeps({ entryUrl: workspaceDetachedEntryUrl, preload: join(__dirname, MAIN_WINDOW_PRELOAD_PATH), readNetwork: async () => (await settingsStore.readStartup()).network }),
               // 产品能看到的智能体会话面：形状与绑定都在 `productAgentPlatformWiring`，这里只传服务。
               ...composeProductAgentPlatformDeps({
                 agentStore,
