@@ -27,6 +27,16 @@ export type PositioningPanelText = Readonly<{
    */
   entryAria: string
   rateLabel: string
+  /* 多空比一行（2026-12-07）：标题 / 窗口 / 1.0 平衡线 / 三条图例 / 图的可访问名 / 两句话。 */
+  ratioTitle: string
+  ratioWindow: string
+  ratioBalance: string
+  ratioChartAria: string
+  ratioSeries: Readonly<{ topPositions: string; topAccounts: string; allAccounts: string }>
+  ratioEmpty: string
+  ratioUnavailable: string
+  ratioRetry: string
+  ratioLoading: string
   oiShort: string
   rateShort: string
   settledAt: string

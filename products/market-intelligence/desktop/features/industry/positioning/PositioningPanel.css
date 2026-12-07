@@ -225,3 +225,40 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
   margin: 4px 0 0; color: var(--mi-dashboard-muted);
   font-size: var(--mi-reading-note-size); line-height: var(--mi-reading-note-line-height);
 }
+
+/* 多空比一行（2026-12-07）：整卡一行，固定近 7 天，不跟卡头窗口切换。 */
+.mi-positioning-panel__ratio-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--mi-dashboard-line);
+}
+.mi-positioning-ratio { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mi-positioning-ratio__head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+}
+.mi-positioning-ratio__title { color: var(--mi-dashboard-text); font-weight: 600; }
+.mi-positioning-ratio__legend { display: flex; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mi-positioning-ratio__legend li { display: inline-flex; align-items: center; gap: 5px; }
+.mi-positioning-ratio__legend i { display: inline-block; width: 18px; height: 2px; }
+.mi-positioning-ratio__legend i[data-dash='dashed'] {
+  /* 线型样张：虚线与点线靠背景条纹画，颜色仍来自同一个 token。 */
+  -webkit-mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 7px);
+  mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 7px);
+}
+.mi-positioning-ratio__plot { position: relative; height: 150px; min-width: 0; }
+.mi-positioning-ratio__balance { stroke: var(--mi-dashboard-line); stroke-width: 1; stroke-dasharray: 3 3; }
+.mi-positioning-ratio__balance-label,
+.mi-positioning-ratio__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
+.mi-positioning-ratio__zone { margin: 0; font-size: var(--mi-chart-label-size); color: var(--mi-dashboard-muted); }
+.mi-positioning-panel__ratio-note {
+  margin: 0; font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.mi-positioning-panel__ratio-retry {
+  border: 0; background: none; padding: 0; cursor: pointer; color: inherit;
+  text-decoration: underline; font-size: inherit;
+}

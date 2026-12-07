@@ -341,7 +341,9 @@ describe('positioning panel', () => {
     expect(markup).not.toContain('data-chart-skeleton')
     expect(doc.querySelector('[data-positioning-title-action]')).toBeNull()
     // 标题行保留：读者得知道这是哪张卡。
-    expect(doc.querySelector('header h2')?.textContent).toBe(text.pairTitle)
+    // 标题前面挂了生肖徽记（`769337d23` 起「戌狗 · …」）：断言改成「含卡片名」，
+    // 徽记是另一条线的既有改动，不该让这条用例替它锁死前缀。
+    expect(doc.querySelector('header h2')?.textContent).toContain(text.pairTitle)
   })
 
   it('keeps the frame and one title action when only some cells are not usable', () => {

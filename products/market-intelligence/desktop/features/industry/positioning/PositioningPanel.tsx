@@ -29,6 +29,8 @@ import {
 import { SignalDetail } from '../shared'
 import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
+import { PositioningRatioChart } from './PositioningRatioChart'
+import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
 import { Asset } from './positioningAsset'
 import type { PositioningPanelText } from './positioningText'
 import {
@@ -58,6 +60,11 @@ export type PositioningPanelProps = Readonly<{
   onOpenSources?: () => void
   /** 费率那格读不到时的重读入口；不传就退到整卡的 `onReload`。 */
   onReloadFunding?: () => void
+  /**
+   * 多空比这一行画不画（2026-12-07）：未配置 / 关掉 → 整行不渲染、也**不发请求**。
+   * 不传 = 不画（老调用点与既有用例行为不变）。
+   */
+  ratioEnabled?: boolean
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -74,7 +81,8 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled }: PositioningPanelProps): React.ReactElement {
+  const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: 'btc' })
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
@@ -340,6 +348,27 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
         </div>
       </div>
       )}
+      {/*
+        多空比这一行（2026-12-07）：固定近 7 天，不跟卡头的 7天/24小时 切换。
+        四态：未配置/关掉 → 整行不渲染且不发请求（`ratioEnabled` 为 false）；
+        其余三态在这里各给一句话，图本身只画 `available`（图不自己长空态）。
+      */}
+      {ratioEnabled === true
+        ? <div className="mi-positioning-panel__ratio-row" data-ratio-state={ratio.state.state}>
+          {ratio.state.state === 'available'
+            ? <PositioningRatioChart result={ratio.state.result} text={text} />
+            : ratio.state.state === 'loading' || ratio.state.state === 'idle'
+              ? <LoadingState label={text.ratioLoading} minHeight={120} />
+              : <p className="mi-positioning-panel__ratio-note">
+                {ratio.state.state === 'empty' ? text.ratioEmpty : text.ratioUnavailable}
+                {ratio.state.state === 'unavailable'
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry" onClick={ratio.reload}>
+                    {text.ratioRetry}
+                  </button>
+                  : null}
+              </p>}
+        </div>
+        : null}
       {liquidationNoteText ? (
         // 一行，muted，不是警报色：它说的是判定的结论，不是「我们出错了」。
         <p className="mi-positioning-panel__liquidation-note" data-liquidation-note={liquidationNote} role="status">
