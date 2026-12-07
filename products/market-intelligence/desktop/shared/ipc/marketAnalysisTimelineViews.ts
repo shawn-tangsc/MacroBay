@@ -76,6 +76,15 @@ export type MarketAnalysisTimelineEntry = Readonly<{
   /** Why the newest automatic decision happened, or why it did not; tokens only. */
   triggerStatus: MarketAnalysisTriggerStatus | null
   /**
+   * 行上那句「触发：…」的依据（用户 2026-12-07）：**与详情同一个函数、同一份账本证据**。
+   * 旧主进程不带这一列，渲染层回退到 `triggerStatus.signalBasis`（历史行照旧能读）。
+   */
+  triggerBasis?: Readonly<{
+    ruleId: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+    dataDay?: string
+  }>
+  /**
    * 这次运行属于哪个模块（徽记的唯一来源）。三态原样透传：
    * 有值＝模块信号触发；`null`＝新行但没有模块归属；缺席＝上一版写下的行，确实不知道。
    * 渲染层只读它，**不许**再从 `triggerKey` 里解析模块。

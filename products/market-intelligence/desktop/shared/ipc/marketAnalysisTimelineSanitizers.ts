@@ -121,6 +121,7 @@ function sanitizeEntry(value: unknown): MarketAnalysisTimelineEntry | undefined 
     ...(base as MarketAnalysisTimelineEntry),
     ...(sanitizeNarrativeSections((value as { narrativeSections?: unknown }).narrativeSections)),
     ...(sanitizeConfidence((value as { narrativeConfidence?: unknown }).narrativeConfidence)), // 空/脏值当没带
+    ...(sanitizeSignalBasis((value as { triggerBasis?: unknown }).triggerBasis) ?? {}), // 触发依据：脏值当没带
     direction: sanitizeDirectionKey((value as { direction?: unknown }).direction) ?? null,
     triggerStatus: sanitizeTriggerStatus((value as { triggerStatus?: unknown }).triggerStatus),
     // Both are optional against an older main process, and a non-text value is dropped rather than

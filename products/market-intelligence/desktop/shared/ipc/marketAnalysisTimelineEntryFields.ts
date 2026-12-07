@@ -39,7 +39,9 @@ export const marketAnalysisTimelineEntryFields = Object.freeze({
      * **服务端加一个键，这里必须同笔加**，否则一处漏登记 = 整页读不出来。
      */
     'narrativeSections',
-    'narrativeConfidence'
+    'narrativeConfidence',
+    /** 触发依据（与详情同源）：服务端新列，旧主进程不带。 */
+    'triggerBasis'
   ])
 } as const)
 

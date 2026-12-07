@@ -69,6 +69,7 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
    * 只有一句 `safeExcerpt` 的时候读者只看到结论首句——四段都在库里，界面却没印出来。
    */
   narrativeSections?: readonly string[]
+  triggerBasis?: TimelineTriggerBasis // 与详情同一函数同一份证据（旧主进程不带，渲染层回退 triggerStatus.signalBasis）
   /** 芯片的置信度（方向在 `direction` 上）：短版四段之外单独一行，不与正文同段。 */
   narrativeConfidence?: '高' | '中' | '低'
   /**
@@ -100,9 +101,9 @@ export type RendererTimelineEntry = Readonly<Omit<Pick<TimelineEntry, 'id' | 'ev
 }>
 import type { RendererBriefingEntry } from './analysisTimelineBriefing'
 import { narrativeSectionsOf } from './analysisTimelineNarrativeSections'
+import { readRunTriggerBasis, type TimelineTriggerBasis } from './analysisTimelineTriggerBasis'
 export type { RendererBriefingEntry }
 
-/** 时间轴一页：分析行照旧在 `items`，日报行单独一栏（两栏由界面按时间合并，渲染侧不必反向窄化）。 */
 export type RendererTimelinePage = Readonly<{
   schemaVersion: 1
   items: readonly RendererTimelineEntry[]
@@ -141,7 +142,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
       groups.set(eventGroupId, resolved)
       return resolved
     }
-    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry)))
+    const items = page.items.map(entry => toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), groupFor(entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry)))
     // 翻页不注入：正在跑的运行永远属于最新那一屏，往历史页里塞反而会让游标对不上。
     if (input.cursor) return { schemaVersion: 1, items, nextCursor: page.nextCursor }
     const represented = new Set(items.flatMap(item => item.analysisRunId ? [item.analysisRunId] : []))
@@ -156,7 +157,7 @@ export function createAnalysisTimelineService(deps: Readonly<{
   function getTimelineEntry(id: string): RendererTimelineEntry {
     const entry = deps.repository.getTimelineEntry?.(id)
     if (!entry) throw new Error('analysis-timeline-entry-not-found')
-    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry))
+    return toTimelineEntry(entry, readSummary(deps, entry), readTriggerStatus(deps, entry), readGroup(deps, entry.eventGroupId), runOf(deps, entry), readRunTriggerBasis(deps.repository, entry))
   }
 
   function getAnalysisRun(id: string) {
@@ -396,7 +397,7 @@ export function subjectFromMergeKey(mergeKey: string | null | undefined): string
   return subject.length > 80 ? `${subject.slice(0, 79)}…` : subject
 }
 
-function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun): RendererTimelineEntry {
+function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, triggerStatus: TriggerStatus | null = null, group: { groupType: string | null; groupSubject: string | null } = { groupType: null, groupSubject: null }, run?: AnalysisRun, triggerBasis?: TimelineTriggerBasis): RendererTimelineEntry {
   const { schemaVersion: _schemaVersion, ...safe } = entry
   const moduleId = displayModuleIdOf(run)
   // Structured summaries publish their verdict as `summary`; legacy rows keep the stored excerpt.
@@ -418,7 +419,8 @@ function toTimelineEntry(entry: TimelineEntry, summary?: AnalysisSummary, trigge
     ...narrativeSectionsOf(summary),
     direction: (summary?.conclusion?.direction as TimelineEntry['direction']) ?? safe.direction ?? null,
     triggerStatus,
-    // 徽记来源：有记录值一律以记录为准；只有**列落地之前**写下的行（null/缺席）才从
+    // 触发依据：与详情同一函数同一份证据（老进程不带这一列时由渲染层回退到 triggerStatus.signalBasis）。
+    ...(triggerBasis === undefined ? {} : { triggerBasis }),
     // `signal.<模块>.*` 的精确键补出模块——第二段是九模块闭集里的 id，不是前缀猜测。
     // 新行仍然以记录为准，闭集复用 `moduleSignalPolicy.modules`（经 `signalModuleIdOfTriggerKey`），
     // 不另抄一份名单；闭集外、非 `signal.*`、无键时保持原样（null/缺席）。

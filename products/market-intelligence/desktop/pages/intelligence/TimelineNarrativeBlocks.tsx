@@ -32,9 +32,14 @@ export type TimelineRowBodyProps = Readonly<{
   chipTemplates: Readonly<{ directionOnly: string }>
 }>
 
-/** 读数触发才有的那句「刚刚发生了什么」；手动/盘口没有。 */
+/**
+ * 读数触发才有的那句「触发：…」；手动/盘口没有。
+ *
+ * 优先读**与详情同一列**（`entry.triggerBasis`，服务端按运行自己的账本证据算出来的）；
+ * `triggerStatus.signalBasis` 只作旧行回退——两条路拼出来的句子曾经「详情有、行上没有」。
+ */
 function triggerNoteOf(input: TimelineRowBodyProps): string | undefined {
-  const basis = input.entry.triggerStatus?.signalBasis
+  const basis = input.entry.triggerBasis ?? input.entry.triggerStatus?.signalBasis
   const names = input.triggerOrigin
   if (basis === undefined || names?.triggerSentence === undefined) return undefined
   return composeTriggerNote(basis, {

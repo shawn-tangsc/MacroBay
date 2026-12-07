@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { TimelineRowBody } from './TimelineNarrativeBlocks'
+import { composeTriggerNote } from './AnalysisConclusionSessionNarrative'
 
 /**
  * 时间轴那一条的正文（用户 2026-12-07 发火两次之后定的）：
@@ -99,5 +100,33 @@ describe('时间轴正文：四段', () => {
     const host1 = render(entry({ narrativeSections: sections }))
     expect(host1.querySelector('[data-narrative-paragraph="trigger"]')).toBeNull()
     expect(host1.querySelector('[data-narrative-paragraph="0"]')?.textContent).toContain(sections[0]!)
+  })
+})
+
+/**
+ * 行上那句「触发：…」与详情**必须同源同字**（用户 2026-12-07：详情里有「刚刚触发：费率符号反转…」，
+ * 行上没有）。判据不是「有句子」，而是「就是 composeTriggerNote 在**同一份依据**上算出的那一句」——
+ * 两处各拼一份，改一处另一处就会漂。
+ */
+describe('触发依据：行与详情同源同字', () => {
+  const names = {
+    rule: { 'funding-sign-flip': '费率符号反转' }, value: { observedAfterFlipPct: '本次费率', floorPct: '上次费率' },
+    ruleUnnamed: '规则未记录',
+    triggerSentence: '刚刚触发：{rule}在 {day} 那天命中，本次费率 {readings}。',
+    triggerSentenceNoReadings: '刚刚触发：{rule}在 {day} 那天命中。'
+  }
+  const basis = { ruleId: 'funding-sign-flip', dataDay: '2026-12-07', readings: [{ key: 'observedAfterFlipPct', value: -0.009 }, { key: 'floorPct', value: 0.001 }] }
+
+  it('renders exactly the sentence the detail composes from the same basis', () => {
+    const host = render(entry({ narrativeSections: sections, triggerBasis: basis } as never), names as never)
+    const trigger = host.querySelector('[data-narrative-paragraph="trigger"]')
+    expect(trigger).not.toBeNull()
+    expect(trigger!.textContent).toBe(composeTriggerNote(basis as never, names as never, 'zh-CN'))
+    expect(trigger!.textContent).toContain('费率符号反转')
+  })
+
+  it('renders nothing at all when there is no basis (no placeholder)', () => {
+    const host = render(entry({ narrativeSections: sections }))
+    expect(host.querySelector('[data-narrative-paragraph="trigger"]')).toBeNull()
   })
 })
