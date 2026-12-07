@@ -64,10 +64,14 @@ export type FootprintDensityResult =
   | Readonly<{ state: 'unavailable'; failureCode: 'footprint-density-query-unavailable' }>
 
 /**
- * 覆盖是否满。
+ * 覆盖是否满——**只对「被求和成形状的」数据成立**（足迹图：每根的量折进价格档）。
  *
- * 只认乘法关系：桶数 × 桶宽 必须盖满窗口。`bars` 是**采集端真正折进 DTO 的桶数**，
- * 不是「我们请求了多少」——后者恒等于 168，量它等于没量。
+ * 缺一根就是量少算，最粗那条带会被搬走，所以这里只认乘法关系：桶数 × 桶宽 必须盖满窗口。
+ * `bars` 是**采集端真正折进 DTO 的桶数**，不是「我们请求了多少」——后者恒等于 168，量它等于没量。
+ *
+ * **多空比不适用这一条**：它被逐点画出，缺口就是缺口、不污染别的点，所以那边按
+ * 「首末跨度盖满窗口 + 连续缺口封顶」判（见 `contracts/longShortRatio.ts` 的 `coversRatioWindow`）。
+ * 两个判据按「数据怎么被用」分岔是刻意的，不是写岔了（架构师 2026-12-07 追认）。
  */
 export function coversWindow(input: Readonly<{ bars: number; barMs: number; windowMs: number }>): boolean {
   if (!Number.isSafeInteger(input.bars) || input.bars <= 0) return false

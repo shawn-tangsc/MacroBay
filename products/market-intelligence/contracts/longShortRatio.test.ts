@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import {
   coversRatioWindow,
+  hasAcceptableGaps,
   isLongShortRatioPoint,
   isLongShortRatioSeries,
   longShortRatioPolicy,
-  longShortRatioUnavailable
+  longShortRatioUnavailable,
+  longestConsecutiveGapMs
 } from './longShortRatio'
 
 const hour = 3_600_000
@@ -76,6 +78,24 @@ describe('多空比契约', () => {
     expect(isLongShortRatioSeries([at('2026-12-07T03:00:00.000Z'), at('2026-12-07T03:00:00.000Z')])).toBe(false)
     expect(isLongShortRatioSeries([])).toBe(false)
     expect(isLongShortRatioSeries([at('2026-12-07T03:00:00.000Z')], 0)).toBe(false)
+  })
+
+
+  it('连续缺口封顶在窗口的 1/5：到那程度「近 7 天」已经不成立', () => {
+    const start = '2026-11-30T05:00:00.000Z'
+    // 只量「相邻两点之间」，所以两点就够：多点会把剩余天数也算成一段空档。
+    const gap = (hours: number) => [
+      { observedAt: start, ratio: 1.2 },
+      { observedAt: new Date(Date.parse(start) + hours * hour).toISOString(), ratio: 1.2 }
+    ]
+    // 7 天 / 5 = 33.6 小时：33 小时允许，34 小时判读不到。
+    expect(longShortRatioPolicy.maximumConsecutiveGapMs).toBe((7 * 24 * hour) / 5)
+    expect(longestConsecutiveGapMs(gap(33))).toBe(33 * hour)
+    expect(hasAcceptableGaps(gap(33))).toBe(true)
+    expect(hasAcceptableGaps(gap(34))).toBe(false)
+    // 一个点、零点没有空档。
+    expect(longestConsecutiveGapMs([])).toBe(0)
+    expect(hasAcceptableGaps([{ observedAt: start, ratio: 1 }])).toBe(true)
   })
 
   it('读不到只有一种出口', () => {

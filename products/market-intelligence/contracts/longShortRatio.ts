@@ -16,6 +16,13 @@ export const longShortRatioPolicy = Object.freeze({
   barMs: 60 * 60 * 1_000,
   /** 一条序列最多带这么多点；缺口留着，不补齐。 */
   maximumPoints: 200,
+  /**
+   * 单次读取里**最长连续缺口**的上限：窗口的 1/5（7 天约 33.6 小时）。
+   *
+   * 缺口本身允许（缺一小时就是缺一小时），但连续缺到这个程度，「近 7 天」这句话已经不成立：
+   * 三条线会靠首末两点连成一条假直线。到这条线就判 `unavailable`，不许靠跨度判据蒙过去。
+   */
+  maximumConsecutiveGapMs: (7 * 24 * 60 * 60 * 1_000) / 5,
   maximumDtoBytes: 48 * 1024,
   /** 三条序列的身份，顺序即图例顺序（主 → 背景）。 */
   series: Object.freeze(['topPositions', 'topAccounts', 'allAccounts'] as const),
@@ -62,6 +69,26 @@ export function coversRatioWindow(input: Readonly<{
   // 末点允许比 asOf 早一个桶（最近一小时可能还没结算完），再多就不算「到现在」。
   if (asOf - last > input.barMs) return false
   return asOf - first + input.barMs >= input.windowMs
+}
+
+/** 相邻两点之间最长的一段空档（毫秒）；一个点或零点返回 0。 */
+export function longestConsecutiveGapMs(points: readonly LongShortRatioPoint[]): number {
+  let longest = 0
+  for (let index = 1; index < points.length; index += 1) {
+    const previous = Date.parse(points[index - 1]!.observedAt)
+    const current = Date.parse(points[index]!.observedAt)
+    if (!Number.isFinite(previous) || !Number.isFinite(current)) return Number.POSITIVE_INFINITY
+    longest = Math.max(longest, current - previous)
+  }
+  return longest
+}
+
+/** 连续缺口是否还在可接受范围（超过窗口 1/5 就判读不到）。 */
+export function hasAcceptableGaps(
+  points: readonly LongShortRatioPoint[],
+  maximumConsecutiveGapMs: number = longShortRatioPolicy.maximumConsecutiveGapMs
+): boolean {
+  return longestConsecutiveGapMs(points) <= maximumConsecutiveGapMs
 }
 
 export function isLongShortRatioPoint(value: unknown): value is LongShortRatioPoint {

@@ -62,6 +62,15 @@ describe('多空比解析', () => {
     expect(result.state).toBe('empty')
   })
 
+  it('连续缺口超过窗口 1/5（约 33.6 小时）判读不到', () => {
+    const full = series(169)
+    // 挖掉连续 40 小时：首末仍盖满 7 天，但那条线会是首末两点连出来的假线。
+    const holeStart = Date.parse(asOf) - 100 * hour
+    const holed = { ...full, data: full.data.filter((row) => row.time < holeStart || row.time > holeStart + 40 * hour) }
+    const result = parseLongShortRatio({ payloads: { topPositions: holed, topAccounts: holed, allAccounts: holed }, asOf })
+    expect(result.state).toBe('unavailable')
+  })
+
   it('缺口留在中间不影响覆盖（首末盖满即可）', () => {
     const full = series(169)
     const holed = { ...full, data: full.data.filter((_, index) => index % 10 !== 0) }

@@ -1,5 +1,6 @@
 import {
   coversRatioWindow,
+  hasAcceptableGaps,
   isLongShortRatioSeries,
   longShortRatioPolicy,
   longShortRatioUnavailable,
@@ -92,6 +93,8 @@ export function parseLongShortRatio(input: Readonly<{
       windowMs: longShortRatioPolicy.windowMs
     })
     if (!covered) return longShortRatioUnavailable()
+    // 连续缺口封顶：跨度够但中间断了一个多整天，「近 7 天」这条线就是首末两点连出来的假线。
+    if (!hasAcceptableGaps(points)) return longShortRatioUnavailable()
   }
   return Object.freeze({
     state: 'available' as const,
