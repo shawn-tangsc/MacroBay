@@ -35,7 +35,7 @@ describe('多空比解析', () => {
   })
 
   it('三条都在、覆盖满 7 天才给 available', () => {
-    const result = parseLongShortRatio({ payloads: payloads(170), asOf })
+    const result = parseLongShortRatio({ payloads: payloads(170), asset: 'btc', asOf })
     expect(result.state).toBe('available')
     if (result.state !== 'available') return
     expect(Object.keys(result.points).sort()).toEqual(['allAccounts', 'topAccounts', 'topPositions'])
@@ -47,18 +47,18 @@ describe('多空比解析', () => {
 
   it('任一条读不到就整条读不到，不拿另两条顶', () => {
     const broken = { ...payloads(170), topAccounts: { code: 500 } }
-    expect(parseLongShortRatio({ payloads: broken, asOf }).state).toBe('unavailable')
+    expect(parseLongShortRatio({ payloads: broken, asset: 'btc', asOf }).state).toBe('unavailable')
     const badRow = { code: 200, data: [{ time: asOfMs, close: 'x' }] }
-    expect(parseLongShortRatio({ payloads: { ...payloads(170), allAccounts: badRow }, asOf }).state).toBe('unavailable')
+    expect(parseLongShortRatio({ payloads: { ...payloads(170), allAccounts: badRow }, asset: 'btc', asOf }).state).toBe('unavailable')
   })
 
   it('覆盖不满 7 天算读不到：图上写「近 7 天」就得真有 7 天', () => {
-    expect(parseLongShortRatio({ payloads: payloads(24), asOf }).state).toBe('unavailable')
+    expect(parseLongShortRatio({ payloads: payloads(24), asset: 'btc', asOf }).state).toBe('unavailable')
   })
 
   it('三条都确实没有点是 empty，不是读不到', () => {
     const empty = { code: 200, data: [] }
-    const result = parseLongShortRatio({ payloads: { topPositions: empty, topAccounts: empty, allAccounts: empty }, asOf })
+    const result = parseLongShortRatio({ payloads: { topPositions: empty, topAccounts: empty, allAccounts: empty }, asset: 'btc', asOf })
     expect(result.state).toBe('empty')
   })
 
@@ -67,7 +67,7 @@ describe('多空比解析', () => {
     // 挖掉连续 40 小时：首末仍盖满 7 天，但那条线会是首末两点连出来的假线。
     const holeStart = Date.parse(asOf) - 100 * hour
     const holed = { ...full, data: full.data.filter((row) => row.time < holeStart || row.time > holeStart + 40 * hour) }
-    const result = parseLongShortRatio({ payloads: { topPositions: holed, topAccounts: holed, allAccounts: holed }, asOf })
+    const result = parseLongShortRatio({ payloads: { topPositions: holed, topAccounts: holed, allAccounts: holed }, asset: 'btc', asOf })
     expect(result.state).toBe('unavailable')
   })
 
@@ -76,6 +76,7 @@ describe('多空比解析', () => {
     const holed = { ...full, data: full.data.filter((_, index) => index % 10 !== 0) }
     const result = parseLongShortRatio({
       payloads: { topPositions: holed, topAccounts: holed, allAccounts: holed },
+      asset: 'btc',
       asOf
     })
     expect(result.state).toBe('available')

@@ -68,6 +68,7 @@ export type LongShortRatioPayloads = Readonly<Record<LongShortRatioSeriesId, unk
  */
 export function parseLongShortRatio(input: Readonly<{
   payloads: LongShortRatioPayloads
+  asset: 'btc' | 'eth'
   asOf: string
 }>): LongShortRatioResult {
   const trimmed: Partial<Record<LongShortRatioSeriesId, readonly LongShortRatioPoint[]>> = {}
@@ -99,6 +100,7 @@ export function parseLongShortRatio(input: Readonly<{
   return Object.freeze({
     state: 'available' as const,
     asOf: input.asOf,
+    asset: input.asset,
     barMs: longShortRatioPolicy.barMs,
     windowMs: longShortRatioPolicy.windowMs,
     points: Object.freeze({

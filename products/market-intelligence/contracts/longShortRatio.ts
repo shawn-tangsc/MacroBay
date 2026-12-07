@@ -39,6 +39,13 @@ export type LongShortRatioResult =
   | Readonly<{
       state: 'available'
       asOf: string
+      /**
+       * 这一份是哪個资产的比值。
+       *
+       * 端点按**交易对**取（`BTCUSDT` / `ETHUSDT`），所以一份 DTO 只属于一个资产；
+       * 卡上切资产就换一份，不能把两个资产的三条线画进同一张图（同一 y 轴上会读成六条）。
+       */
+      asset: 'btc' | 'eth'
       barMs: number
       windowMs: number
       points: Readonly<Record<LongShortRatioSeriesId, readonly LongShortRatioPoint[]>>
