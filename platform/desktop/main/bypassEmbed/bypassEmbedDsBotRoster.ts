@@ -79,6 +79,17 @@ export const ENABLED_ZODIAC_IDS: readonly string[] = BYPASS_PRESETS
   .map((preset) => preset.id)
   .filter((id) => id.startsWith('zodiac-'))
 
+/**
+ * 用户 2026-12-07：把这三个**内置角色**从侧栏藏起来（不是删）。
+ * 删会连会话历史一起没，而且它们还在名单里、下次启动会按名单重建；隐藏只影响侧栏可见性。
+ * **绝不包含十二生肖、祖师爷、小道童一卦**（main bot 的 hidden 会被 ds-bot 自己删掉）。
+ */
+export const BUILTIN_HIDDEN_PLAN_IDS: readonly string[] = [
+  'daily-brief-editor',
+  'macro-event-analyst',
+  'news-sentiment-analyst'
+]
+
 export const ENABLED_ROSTER_IDS: readonly string[] = [
   ...HAND_WRITTEN_ROSTER_IDS,
   ...ENABLED_ZODIAC_IDS
@@ -224,6 +235,10 @@ export type RosterDeps = {
     avatarImage?: string
     avatarShape?: string
     agentPreset?: string
+    /** 权限档（read-only / workspace-write…）：补权限时按它判幂等。 */
+    permission?: string
+    /** 侧栏隐藏：内置角色只隐藏不删除，已隐藏就一条请求都不发。 */
+    hidden?: boolean
   }>
   /** Chief 的人设文本；不传就不碰它。 */
   chiefInstructions?: string

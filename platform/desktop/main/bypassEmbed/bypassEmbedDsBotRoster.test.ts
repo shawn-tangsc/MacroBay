@@ -131,8 +131,10 @@ describe('建角色：成功路径', () => {
         name: plan.name,
         // 与当前计划逐字相同 → 连 instructions 对齐都不该发（幂等）
         instructions: plan.instructions,
-        // 已经有图片头像 → 不会有升级动作，这条测的是「一条请求都不发」
-        avatarImage: 'data:image/png;base64,ALREADY'
+        // 已经有图片头像 → 不会有升级动作
+        avatarImage: 'data:image/png;base64,ALREADY',
+        // 内置角色已隐藏 → 也没有隐藏动作（这条测的是「一条请求都不发」）
+        hidden: true
       })),
       fetchImpl,
       sessionExists: () => true
@@ -323,8 +325,9 @@ describe('改名不会重复建（按 id 认人）', () => {
       // 夹具必须有「映射里记着的那两个 bot」：映射命中要同时看 id 在不在现有 bot 里。
       existingBots: [
         { id: 'session-chief-renamed', name: '小道童一卦', instructions: '有' },
-        { id: 'session-macro', name: '宏观事件分析师', instructions: '有' },
-        { id: 'session-news', name: '舆情分析师', instructions: '有' }
+        // 内置角色已隐藏 → 不该多发 set-flags（这条测的是「按 id 认人」）
+        { id: 'session-macro', name: '宏观事件分析师', instructions: '有', hidden: true },
+        { id: 'session-news', name: '舆情分析师', instructions: '有', hidden: true }
       ],
       rosterMap: { 'macro-event-analyst': 'session-macro', 'news-sentiment-analyst': 'session-news' },
       fetchImpl,
@@ -768,5 +771,73 @@ describe('祖师爷权限：注册即「仅可查看」（2026-12-06）', () => 
   it('e create 失败 → 不发 permission 请求（依赖顺序）', async () => {
     const { bodies } = await run([], () => new Response(JSON.stringify({ ok: false, error: { message: 'nope' } }), { status: 200 }))
     expect(bodies.some((body) => body.payload.permission !== undefined)).toBe(false)
+  })
+})
+
+describe('内置角色只隐藏不删除（2026-12-07）', () => {
+  const planName = (id: string): string => buildRosterPlans({ sharedWriting: 'x' }).find((plan) => plan.id === id)?.name ?? id
+
+  const run = async (bots: Array<Record<string, unknown>>, responder?: (endpoint: string, payload: Record<string, unknown>) => Response) => {
+    const bodies: Array<{ endpoint: string; payload: Record<string, unknown> }> = []
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const fetchImpl = (async (input: string | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return handshakeOk()
+      const body = JSON.parse(String(init?.body)) as { endpoint: string; payload: Record<string, unknown> }
+      bodies.push(body)
+      return responder === undefined
+        ? new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+        : responder(body.endpoint, body.payload)
+    }) as unknown as typeof fetch
+    const outcome = await ensureDsBotRoster({
+      url: URL_WITH_TOKEN,
+      plans: buildRosterPlans({ sharedWriting: 'x' }),
+      existingNames: bots.map((bot) => bot.name as string),
+      existingBots: bots as never,
+      fetchImpl,
+      sessionExists: () => true,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    return { outcome, bodies, events }
+  }
+
+  const allBots = (hidden: boolean) => ['daily-brief-editor', 'macro-event-analyst', 'news-sentiment-analyst'].map((id, index) => ({
+    id: `session-${index}`, name: planName(id), instructions: '有', avatarImage: 'data:image/png;base64,X', hidden
+  }))
+
+  it('a 三个都已 hidden → 一条 set-flags 都不发，只记 skipping', async () => {
+    const { bodies, events } = await run(allBots(true))
+    expect(bodies.some((body) => body.endpoint === 'set-flags')).toBe(false)
+    expect(events.filter((entry) => entry.event === 'bypass.roster.builtin-hidden-skipping')).toHaveLength(3)
+  })
+
+  it('b 其中一个是 false → 只对它发一次', async () => {
+    const bots = allBots(true)
+    bots[1]!.hidden = false
+    const { bodies } = await run(bots)
+    const flags = bodies.filter((body) => body.endpoint === 'set-flags')
+    expect(flags).toHaveLength(1)
+    expect(flags[0]?.payload).toMatchObject({ id: 'session-1', hidden: true })
+  })
+
+  it('c 服务端拒绝 → 记 failed 带原文，其它两个照做', async () => {
+    const bots = allBots(false)
+    const { events, outcome } = await run(bots, (endpoint, payload) =>
+      endpoint === 'set-flags' && payload.id === 'session-0'
+        ? new Response(JSON.stringify({ ok: false, error: { message: 'Unknown conversation' } }), { status: 200 })
+        : new Response(JSON.stringify({ ok: true, value: {} }), { status: 200 })
+    )
+    const failed = events.find((entry) => entry.event === 'bypass.roster.builtin-hidden-failed')
+    expect(failed?.fields).toMatchObject({ id: 'daily-brief-editor' })
+    expect(JSON.stringify(failed?.fields)).toContain('Unknown conversation')
+    expect(events.filter((entry) => entry.event === 'bypass.roster.builtin-hidden')).toHaveLength(2)
+    expect(outcome.partialFailures?.some((entry) => entry.id === 'daily-brief-editor')).toBe(true)
+  })
+
+  it('d 名单里那只 bot 不存在（用户真删了）→ 跳过不报错', async () => {
+    const bots = allBots(true).slice(0, 2)
+    const { events, outcome } = await run(bots)
+    expect(events.some((entry) => JSON.stringify(entry.fields).includes('bot-missing'))).toBe(true)
+    // 只断言「隐藏这一步没把缺 bot 记成失败」——建角色那几步本来就会有自己的 partialFailure。
+    expect(outcome.partialFailures?.some((entry) => entry.id === 'daily-brief-editor')).toBeFalsy()
   })
 })

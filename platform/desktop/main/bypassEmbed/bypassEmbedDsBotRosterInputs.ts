@@ -36,6 +36,8 @@ export function readBotsForRoster(dshHome: string): Array<{
   agentPreset?: string
   /** 权限档（DSH 的沙箱+审批组合）；'read-only' = 界面的「仅可查看」。 */
   permission?: string
+  /** 侧栏是否隐藏（用户把内置角色藏起来用的就是它）。 */
+  hidden?: boolean
 }> {
   try {
     const parsed = JSON.parse(readFileSync(join(dshHome, 'bot', 'state.json'), 'utf8')) as {
@@ -46,6 +48,7 @@ export function readBotsForRoster(dshHome: string): Array<{
         avatar?: { image?: unknown }
         agentPreset?: unknown
         permission?: unknown
+        hidden?: unknown
       }>
     }
     return Object.values(parsed.bots ?? {}).flatMap((bot) => {
@@ -56,7 +59,8 @@ export function readBotsForRoster(dshHome: string): Array<{
         instructions: typeof bot.instructions === 'string' ? bot.instructions : '',
         ...(typeof bot.avatar?.image === 'string' ? { avatarImage: bot.avatar.image } : {}),
         ...(typeof bot.agentPreset === 'string' ? { agentPreset: bot.agentPreset } : {}),
-        ...(typeof bot.permission === 'string' ? { permission: bot.permission } : {})
+        ...(typeof bot.permission === 'string' ? { permission: bot.permission } : {}),
+        ...(bot.hidden === true ? { hidden: true } : {})
       }]
     })
   } catch {
