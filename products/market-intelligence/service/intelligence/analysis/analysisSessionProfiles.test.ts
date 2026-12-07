@@ -89,14 +89,34 @@ describe('档位配置', () => {
  * 只核**配置形状**：问数、骨架、四段映射、不带数的问、时间轴取句。
  */
 describe('虎 / 狗两档', () => {
-  it('寅虎：五问，只有指数那一问是骨架，动作与芯片不带数', () => {
-    expect(fearGreedProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'expectation', 'plan', 'chip'])
+  /**
+   * 寅虎 2026-12-07 改成「四层看情绪」六问（用户定：没读的都要读）。
+   * 这里钉的是**读取范围**：哪一层读哪些数、哪几问不带数、只有第 1 问是骨架。
+   */
+  it('寅虎：六问按四层，只有第一问是骨架，多路证据与价格印证合成一段', () => {
+    expect(fearGreedProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'divergence', 'expectation', 'plan', 'chip'])
     expect(fearGreedProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous'])
+    // ①水平与变化 + ②时间结构（档位 / 上一档 / 变化点数 / 档内天数 / 分位与基数）。
     expect(fearGreedProfile.questions.find(q => q.id === 'previous')?.metrics).toEqual([
-      'fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'
+      'fear-greed-index', 'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points',
+      'fear-greed-band-streak-days', 'fear-greed-percentile', 'fear-greed-percentile-basis-days'
     ])
-    for (const id of ['plan', 'chip'] as const) expect(fearGreedProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
-    // 时间轴取第 1 问首句（指数与档位）。
+    // ③六路证据：ETF 当日与 5 日、稳定币、舆情、费率、偏斜三项都开（此前没读的这几路）。
+    expect(fearGreedProfile.questions.find(q => q.id === 'judgement')?.metrics).toEqual([
+      'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days',
+      'funding-rate-percent', 'etf-net-flow-usd', 'etf-net-flow-5d-usd',
+      'current-usd', 'change-1d-usd', 'news-sentiment'
+    ])
+    // ④价格印证：只两条窗口。
+    expect(fearGreedProfile.questions.find(q => q.id === 'divergence')?.metrics).toEqual(['price-return-24h', 'price-return-3d'])
+    for (const id of ['expectation', 'plan', 'chip'] as const) expect(fearGreedProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
+    expect(fearGreedProfile.narrative.sections.find(s => s.key === 'judgement')?.from).toEqual(['judgement', 'divergence'])
+    // 每问都带族名：读数一条没切到时写具名缺口，不在渲染处另写一句。
+    for (const id of ['previous', 'judgement', 'divergence'] as const) {
+      expect(fearGreedProfile.questions.find(q => q.id === id)?.family).toBeDefined()
+    }
+    // 时间轴与推送首行取第 1 问（水平与变化），不是动作句。
+    expect(fearGreedProfile.summaryFrom).toBe('previous')
     expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
   })
 

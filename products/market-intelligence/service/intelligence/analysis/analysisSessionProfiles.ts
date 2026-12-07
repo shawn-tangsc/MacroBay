@@ -314,31 +314,87 @@ export const capitalProfile: SessionProfile = Object.freeze({
 })
 
 /**
- * 寅虎（恐惧贪婪，资金情绪线 2026-12-06 规格）：五问，只有第 1 问（指数读数）是骨架。
- * 时间轴取第 1 问首句：首句要自带「指数 X（档位）· 前值 Y」这一对数。
+ * 寅虎（恐惧贪婪，**四层看情绪**，用户 2026-12-07 定）：六问，只有第 1 问是骨架。
+ *
+ * 四层按顺序进问题：①水平与变化（在哪一档只是起点）②时间结构（档内连续几天、是不是一年极值）
+ * ③多路证据一致不一致（指数、防跌保费、资金费率、ETF 净流、稳定币、舆情）④价格是否印证
+ * （同向只算确认，反向才有信息量）。
+ *
+ * 三条口径写在这里，免得下一个人改回去：
+ * 1. **复合指数不许复述成单一判断**：「6 分所以怕」「极度恐惧给震荡」都算错；判不出写「暂不判断」。
+ * 2. **两腿不许相加**：指数回答「市场怕不怕」，偏斜回答「保费贵不贵」；也不许用「互相印证」当结论，
+ *    要点名哪几路同向、哪几路分歧。
+ * 3. **骨架只有第 1 问**：偏斜缺、多路缺都照常出结论，只缺自己那一段；时间结构那几个新事实
+ *    还没进快照时走具名缺口，不判死。
  */
 const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  previous: ['fear-greed-index', 'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'],
-  judgement: ['option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days'],
-  expectation: ['price-return-24h', 'price-return-3d', 'funding-rate-percent', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd'],
+  // ①水平与变化 + ②时间结构：档位、上一档、变化点数、档内连续天数、一年分位与基数。
+  previous: [
+    'fear-greed-index', 'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points',
+    'fear-greed-band-streak-days', 'fear-greed-percentile', 'fear-greed-percentile-basis-days'
+  ],
+  // ③多路证据：偏斜（防跌保费）三项、资金费率、ETF 净流（当日＋5 日）、稳定币（水平＋1 日变化）、舆情。
+  // 指数与档位在第一问，不在这里重复；ETF 20 日累计不进——它讲的是趋势，不是这一路的「现在」。
+  judgement: [
+    'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days',
+    'funding-rate-percent', 'etf-net-flow-usd', 'etf-net-flow-5d-usd',
+    'current-usd', 'change-1d-usd', 'news-sentiment'
+  ],
+  // ④价格印证：只两条窗口，不带第三条腿。
+  divergence: ['price-return-24h', 'price-return-3d'],
+  expectation: [],
   plan: [],
   chip: []
 })
+
+/** 虎每问要的是哪一族读数：切出 0 条时写成具名缺口，不在渲染处另写一句。 */
+const FEAR_GREED_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
+  previous: { zh: '情绪水平与时间结构的读数（档位、上一档、变化点数、档内连续天数、一年分位与基数）', en: 'the sentiment level and time-structure readings (band, previous band, points changed, days in band, percentile and its basis)' },
+  judgement: { zh: '六路证据的读数（指数、期权偏斜、资金费率、ETF 净流、稳定币、舆情）', en: 'the six evidence legs (index, option skew, funding rate, ETF flows, stablecoins, news sentiment)' },
+  divergence: { zh: '价格窗口的读数（24 小时与 3 天收益）', en: 'the price-window readings (24-hour and 3-day returns)' }
+})
+
 const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
-  { id: 'previous', zh: '现在怕到什么程度：指数落在哪一档、比前一份读数变了多少；偏斜这一边保费是多少、近五个日桶往哪边动。分位只有在工具真给出时才念，并说出基数天数。', en: 'How fearful is the tape? Give the index level and band, its change from the previous reading, and the skew premium with its recent direction. Only quote a percentile when the tool provides one, and name the basis.' },
-  { id: 'judgement', zh: '为什么这次值得说：是换了档，还是同一个档里动得太猛；点名依据的读数与当时的界线。偏斜说明的是「已经贵了」还是「还没贵」。', en: 'Why does this deserve a word: a band change, or a large move inside the same band? Name the readings and the boundary, and say whether protection is already expensive or still cheap.' },
-  { id: 'expectation', zh: '与价格、资金是不是背离（怕但没人卖、贪但钱在撤）；接下来要看到哪个读数变化，才算反转或延续。', en: 'Does it diverge from price and flows — fear without selling, greed with money leaving? Which reading must change to call this a reversal or a continuation?' },
-  { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；这两行只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
-  { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
+  {
+    id: 'previous',
+    zh: '现在情绪在哪一档、往哪走？先说指数读数与它所在的档位（档位直接引用，不要按分数自己划），再说比上一份变了多少点、有没有换档；然后说在这档连续待了几天（直接引用档内连续天数），最后说这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
+    en: 'Which band is sentiment in, and where is it heading? Give the index level and its band (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, then how many days it has stayed in this band, and finally whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
+  },
+  {
+    id: 'judgement',
+    zh: '六路证据一致吗？指数、防跌保费（期权偏斜，含它在往哪边动）、资金费率、ETF 净流、稳定币、舆情，逐路给方向（走强／走弱／没变／没拿到），再点名哪几路同向、哪几路分歧。指数与偏斜是两件事，不许相加；也不许用「互相印证」当结论代替点名。',
+    en: 'Do the six legs agree? Index, protection premium (option skew, including which way it is moving), funding rate, ETF flows, stablecoins and news sentiment: give each a direction (stronger, weaker, unchanged, not available), then name which legs agree and which diverge. The index and the skew are two things; never add them, and never answer with “they confirm each other” instead of naming the legs.'
+  },
+  {
+    id: 'divergence',
+    zh: '价格有没有印证？用 24 小时与 3 天的价格收益，说清是哪一种：怕但没人卖、跌了才怕、贪但钱在撤，还是同向。同向只算确认，反向才是信息；不要顺手解释为什么会背离。',
+    en: 'Does price confirm it? Using the 24-hour and 3-day returns, say which one it is: fear with no selling, fear that only followed a fall, greed while money leaves, or the same direction. Agreement only confirms; divergence is the information — do not go on to explain why it diverged.'
+  },
+  {
+    id: 'expectation',
+    zh: '现在处在什么阶段——出清、中继、拥挤、钝化，四选一，并说明凭上面哪几路判的；再说「看到哪条读数怎么变才算转折」，条件要指向具体读数（哪一条、往哪个方向、越过什么算变），不预测点位、不写「历史上通常」。',
+    en: 'Which stage is this — capitulation, continuation, crowding, or blunting? Pick one and say which legs decided it, then say what would count as a turn: name the reading, its direction and the boundary. No price targets and no “historically it usually”.'
+  },
+  {
+    id: 'plan',
+    zh: '该怎么做？先用一句话说这份情绪对持仓的含义（不是指数会怎么走），然后另起两行固定写「建议：…」「避免：…」；这两行只写动作（不追、减半、分批、等确认再进、先不动），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
+    en: 'What should the reader do? One sentence on what this sentiment means for a position (not where the index is going), then two fixed lines: 建议 and 避免 — actions only (do not chase, halve, scale in, wait for confirmation, stand aside), no numbers, percentages, price levels or position sizes. With too little to go on, write “too little to act on” on both lines.'
+  },
+  {
+    id: 'chip',
+    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。方向指这份情绪对风险偏好的含义，不是指数本身的涨跌。指数在极度恐惧或极度贪婪档时不许给「震荡」；给不出方向就写「暂不判断」并说缺哪一路；证据打架写「信号冲突」并说哪两路。偏斜缺、或多路证据缺两路以上，置信度不许给「高」。不要写别的。',
+    en: 'One line only: direction (偏多 / 偏空 / 震荡) and confidence (高 / 中 / 低). The direction is what this sentiment means for risk appetite, not where the index is going. In the extreme-fear or extreme-greed band, do not answer 震荡; if no direction can be judged, write 暂不判断 and name the missing leg; if the evidence conflicts, write 信号冲突 and name the two legs. With the skew missing, or two or more legs missing, the confidence may not be 高. Nothing else.'
+  }
 ])
 export const fearGreedProfile: SessionProfile = Object.freeze({
   id: 'fear-greed',
-  questions: specsOf(FEAR_GREED_QUESTIONS, FEAR_GREED_METRICS, ['previous']),
+  questions: specsOf(FEAR_GREED_QUESTIONS, FEAR_GREED_METRICS, ['previous'], [], FEAR_GREED_FAMILIES),
   narrative: {
     labels: 'fear-greed' as const,
     sections: [
       { key: 'previous' as const, from: ['previous'] as const },
-      { key: 'judgement' as const, from: ['judgement'] as const },
+      // 多路证据与价格印证合成一段：分开读会把「哪几路同向」与「价格跟没跟」割成两段。
+      { key: 'judgement' as const, from: ['judgement', 'divergence'] as const },
       { key: 'expectation' as const, from: ['expectation'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const
