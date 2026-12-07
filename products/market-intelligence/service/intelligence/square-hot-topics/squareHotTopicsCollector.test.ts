@@ -34,6 +34,7 @@ const CHALLENGE_HTML = '<html><head><title>Just a moment...</title></head><body>
 function collector(options: Readonly<{
   readPage?: PlatformPageRead
   published?: SquareHotTopicsCapture[]
+  wait?: (ms: number) => Promise<void>
 }> = {}) {
   const published = options.published ?? []
   return {
@@ -41,6 +42,7 @@ function collector(options: Readonly<{
     run: createSquareHotTopicsCollector({
       readPage: 'readPage' in options ? options.readPage : async () => ({ state: 'ok', html: '<html>Trends</html>', value: VALUE }),
       now: () => '2026-12-06T06:00:00.000Z',
+      wait: options.wait ?? (async () => undefined),
       publish: (capture) => { published.push(capture) }
     }).collect
   }
@@ -65,13 +67,14 @@ describe('squareHotTopicsCollector：六个原因码', () => {
     expect(await run()).toMatchObject({ state: 'failed', reason: 'proxy-unavailable' })
   })
 
-  it('waf-blocked：等到超时，但交回来的 html 是挑战页；detail 不许沿用平台的 wait-timeout', async () => {
+  it('waf-blocked：等到超时，但交回来的 html 是挑战页；detail 不许沿用平台的 wait-timeout，并写明重试次数', async () => {
     const { run, published } = collector({
       readPage: readReturning({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML })
     })
     const result = await run()
     // 挑战页与「等到超时」是两个原因：日志里 `waf-blocked detail=wait-timeout` 会被读成超时（2026-12-06）。
-    expect(result).toMatchObject({ state: 'failed', reason: 'waf-blocked', detail: 'challenge-page' })
+    // 两次重试后仍是挑战页，detail 带「重试了 2 次」这个事实（2026-12-07）。
+    expect(result).toMatchObject({ state: 'failed', reason: 'waf-blocked', detail: 'challenge-page-after-2-retries' })
     expect(result.state === 'failed' ? result.detail : 'captured').not.toBe('wait-timeout')
     expect(published).toHaveLength(0)
   })
@@ -120,6 +123,31 @@ describe('squareHotTopicsCollector：六个原因码', () => {
     const { run } = collector({ readPage: readReturning({ state: 'failed', reason: 'proxy-unavailable', detail: 'ERR_PROXY_CONNECTION_FAILED' }) })
     const result = await run()
     expect(result.state === 'failed' ? result.reason : 'captured').toBe('proxy-unavailable')
+  })
+})
+
+describe('squareHotTopicsCollector：挑战页确定性重试（2026-12-07）', () => {
+  it('第一次挑战页、第二次正常榜单：必须 captured，不报 waf-blocked', async () => {
+    const readPage = vi.fn<PlatformPageRead>()
+      .mockResolvedValueOnce({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML })
+      .mockResolvedValueOnce({ state: 'ok', html: '<html>Trends</html>', value: VALUE })
+    const wait = vi.fn(async () => undefined)
+    const { run, published } = collector({ readPage, wait })
+    expect(await run()).toMatchObject({ state: 'captured', itemCount: 2 })
+    expect(readPage).toHaveBeenCalledTimes(2)
+    expect(wait).toHaveBeenCalledTimes(1)
+    expect(published).toHaveLength(1)
+  })
+
+  it('两次重试都还是挑战页：报 waf-blocked，detail 带重试次数，而不是一次就放弃', async () => {
+    const readPage = vi.fn<PlatformPageRead>(async () => ({ state: 'failed', reason: 'render-timeout', detail: 'wait-timeout', html: CHALLENGE_HTML }))
+    const wait = vi.fn(async () => undefined)
+    const { run, published } = collector({ readPage, wait })
+    const result = await run()
+    expect(result).toMatchObject({ state: 'failed', reason: 'waf-blocked', detail: 'challenge-page-after-2-retries' })
+    expect(readPage).toHaveBeenCalledTimes(3)
+    expect(wait).toHaveBeenCalledTimes(2)
+    expect(published).toHaveLength(0)
   })
 })
 

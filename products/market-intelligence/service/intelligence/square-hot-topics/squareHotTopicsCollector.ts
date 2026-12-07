@@ -48,6 +48,8 @@ export type SquareHotTopicsCollectDeps = Readonly<{
   now: () => string
   /** 成功一次就往这里写。失败**不写**：旧数据原样留着，由读侧标「上一次成功 · 几点」。 */
   publish: (capture: SquareHotTopicsCapture) => void
+  /** 挑战页重试前的等待（默认真等；测试注入成瞬时，避免用例真睡 7 秒）。 */
+  wait?: (ms: number) => Promise<void>
 }>
 
 export type SquareHotTopicsRunResult =
@@ -66,6 +68,14 @@ export type SquareHotTopicsRunResult =
  * 别在这里读全局语言设置（读页面与读者语言耦合会让同一份数据随开关变名）。
  */
 export const SQUARE_HOT_TOPICS_PAGE_URL = 'https://www.binance.com/zh-CN/square/trends'
+
+/**
+ * 挑战页确定性重试（Chief 2026-12-07）：AWS WAF 的挑战页在真浏览器里会自己跑 JS 解开并刷新，
+ * 只是需要几秒。检测到挑战特征后等 3.5 秒再读一次，最多 2 次；同一默认分区（`headless-fetch`）
+ * 里 cookie 会落地，所以重读用同一份 input、不换分区、不新建第二个产品侧窗口。
+ */
+const CHALLENGE_MAX_RETRIES = 2
+const CHALLENGE_RETRY_DELAY_MS = 3_500
 
 /** 讨论数的两种写法：英文站 `838 Discussing`、中文站 `958 人讨论中`。等待条件与纯函数共用这一条。 */
 const DISCUSSION_COUNT_PATTERN = '人讨论中|Discussing'
@@ -178,30 +188,49 @@ export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
 export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps) {
   return {
     async collect(): Promise<SquareHotTopicsRunResult> {
-      if (deps.readPage === undefined) {
+      const readPage = deps.readPage
+      if (readPage === undefined) {
         // 装配缺口不是「被挡住」：读口没接上就抓不了，按窗口类报，日志里能看到。
         return { state: 'failed', reason: 'window-failed' }
       }
+      const input: PlatformPageReadInput = {
+        url: SQUARE_HOT_TOPICS_PAGE_URL,
+        waitFor: { script: SQUARE_HOT_TOPICS_WAIT_SCRIPT, timeoutMs: squareHotTopicsPolicy.renderTimeoutMs },
+        extractScript: SQUARE_HOT_TOPICS_EXTRACT_SCRIPT
+      }
+      const wait = deps.wait ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+      const isChallenge = (outcome: PlatformPageReadOutcome): boolean =>
+        (outcome.state === 'failed' && outcome.reason === 'render-timeout' && outcome.html !== undefined
+          && looksLikeChallengePage({ title: '', bodyText: outcome.html }))
+        || (outcome.state === 'ok' && looksLikeChallengePage({ title: '', bodyText: outcome.html }))
 
       let read: PlatformPageReadOutcome
       try {
-        read = await deps.readPage({
-          url: SQUARE_HOT_TOPICS_PAGE_URL,
-          waitFor: { script: SQUARE_HOT_TOPICS_WAIT_SCRIPT, timeoutMs: squareHotTopicsPolicy.renderTimeoutMs },
-          extractScript: SQUARE_HOT_TOPICS_EXTRACT_SCRIPT
-        })
+        read = await readPage(input)
       } catch {
         // 读口自己抛了：平台侧的加载失败都走 `failed`，能抛出来的只可能是窗口这一层。
         return { state: 'failed', reason: 'window-failed' }
       }
 
+      // 挑战页不是立刻判死：等它自己解开，再读一次。平台每次 readPage 起一个隐藏窗口，但
+      // 分区是同一个（不传 partition → `headless-fetch`），WAF cookie 在分区里落地，不换分区。
+      let retries = 0
+      while (retries < CHALLENGE_MAX_RETRIES && isChallenge(read)) {
+        retries += 1
+        await wait(CHALLENGE_RETRY_DELAY_MS)
+        try {
+          read = await readPage(input)
+        } catch {
+          return { state: 'failed', reason: 'window-failed' }
+        }
+      }
+
       if (read.state === 'failed') {
         // 超时且拿到了页面内容：先判是不是挑战页——「被挡住」与「真超时」必须分开。
         if (read.reason === 'render-timeout') {
-          if (read.html !== undefined && looksLikeChallengePage({ title: '', bodyText: read.html })) {
-            // 挑战页与「等到超时」是两个原因：detail 不许沿用平台的 wait-timeout，否则日志里
-            // `waf-blocked detail=wait-timeout` 会被读成超时（2026-12-06 事故）。
-            return { state: 'failed', reason: 'waf-blocked', detail: 'challenge-page', ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
+          if (isChallenge(read)) {
+            // 重试后仍是挑战页：detail 带上重试次数，日志里能与「一次就中挑战」区分开。
+            return { state: 'failed', reason: 'waf-blocked', detail: `challenge-page-after-${retries}-retries`, ...(read.html === undefined ? {} : { htmlExcerpt: read.html.slice(0, 200) }) }
           }
           // 没有 html 就说明页面根本没交出来（load-timeout / html-unavailable），这与「交了但没到就绪」不是一件事。
           const detail = read.html === undefined ? (read.detail ?? 'html-unavailable') : (read.detail ?? 'wait-timeout')
@@ -212,8 +241,8 @@ export function createSquareHotTopicsCollector(deps: SquareHotTopicsCollectDeps)
       }
 
       // 成功：平台保证 `waitFor.script` 已为真之后才取 html/value；行完整性由这里校验。
-      if (looksLikeChallengePage({ title: '', bodyText: read.html })) {
-        return { state: 'failed', reason: 'waf-blocked', detail: 'challenge-page' }
+      if (isChallenge(read)) {
+        return { state: 'failed', reason: 'waf-blocked', detail: `challenge-page-after-${retries}-retries` }
       }
       const parsed = classifySquareTrends({ title: '', bodyText: '', rows: read.value, baseUrl: SQUARE_HOT_TOPICS_PAGE_URL })
       if (parsed.state === 'failure') return { state: 'failed', reason: parsed.reason }
