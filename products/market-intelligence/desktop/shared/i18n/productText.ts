@@ -122,7 +122,7 @@ mi: miText['zh-CN'],
             /** 辰龙那档（日历发布解读，2026-12-06 22:2x）：同样四段，标题换成发布解读的四块。 */
             calendarEventNarrative: { event: '这场发布', variables: '关键变量', transmission: '传导与定价', scenarios: '情景与动作' },
             /** 子鼠（市场状态，2026-12-06 规格）：四段标题按它自己的职责写。 */
-            marketStateNarrative: { move: '这一拍谁在动', nature: '动的性质', sync: '跨资产与观察点', plan: '操作建议' },
+            marketStateNarrative: { move: '谁在一起动', nature: '共振的结构与来路', sync: '后面盯什么', plan: '怎么做' },
             fearGreedNarrative: { fear: '怕到什么程度', why: '为什么值得说', divergence: '背离与接下来', plan: '操作建议' },
             positioningNarrative: { position: '持仓与费率', nature: '性质与背离', watch: '接下来盯什么', plan: '操作建议' }, capitalNarrative: { flow: '钱在往哪走', persistence: '是持续还是一次性', divergence: '背离与接下来', plan: '怎么做' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
@@ -2264,7 +2264,7 @@ mi: miText['en-US'],
             closeDetail: 'Close details', detailUnavailable: 'Details for this entry are unavailable.', readTrace: 'Last read', conclusionBlocks: { change: 'What changed', 'causal-chain': 'Causal chain', condition: 'Premises', macro: 'Macro', evidence: 'Evidence strength', 'data-gap': 'Data gaps' },
             sessionNarrative: { past: 'Last 8 hours', cause: 'Why', expectation: 'Next 8 hours', plan: 'What to do', suggested: 'Do: ', avoid: 'Avoid: ', missing: 'Not available this time.' },
             calendarEventNarrative: { event: 'This release', variables: 'Key variables', transmission: 'Transmission and pricing', scenarios: 'Scenarios and what to do' },
-            marketStateNarrative: { move: 'What is moving', nature: 'Kind of move', sync: 'Cross-asset and watch points', plan: 'What to do' },
+            marketStateNarrative: { move: 'Who is moving together', nature: 'The shape and the source', sync: 'What to watch next', plan: 'What to do' },
             fearGreedNarrative: { fear: 'How fearful', why: 'Why it matters', divergence: 'Divergence and next', plan: 'What to do' },
             positioningNarrative: { position: 'Open interest and funding', nature: 'Nature and divergence', watch: 'What to watch', plan: 'What to do' }, capitalNarrative: { flow: 'Where the money is going', persistence: 'Persistent or one-off', divergence: 'Divergence and what to watch', plan: 'What to do' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
