@@ -1,4 +1,4 @@
-import type { JobRuntime } from '@platform/jobs'
+import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import type { FootprintAsset } from '../../../contracts/footprintDensity'
 import type { createFuturesCrowdingRead } from '../futures-crowding/futuresCrowdingRead'
@@ -140,16 +140,32 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
         await deps.jobRuntime.removeSchedule(jobId)
         continue
       }
-      await deps.jobRuntime.setSchedule({
+      /**
+       * `audience` 是 `ScheduledJobDefinition` 上的必填闭集（`'user' | 'internal'`），这里用类型标注而
+       * 不是 `as never`：运行时会同步拒收非法值，编译期就该先拒一次。取 `'user'` 是因为三项都跟着
+       * 源开关走、列在读者的定时任务表里——`'internal'` 留给读者既配不了也停不了的维护作业。
+       */
+      const definition: ScheduledJobDefinition = {
         id: jobId,
         owner: 'product',
         productId: futuresCrowdingCollectionPolicy.productId,
         handlerId: jobId,
         title: `Collect futures crowding: ${kind}`,
-        audience: 'system',
+        audience: 'user',
         trigger: { kind: 'interval', intervalMs: futuresCrowdingCollectionPolicy.intervalMs, anchor: 'lastComplete' },
         payload: {}
-      } as never)
+      }
+      try {
+        await deps.jobRuntime.setSchedule(definition)
+      } catch (error) {
+        // 一条定义被运行时拒收（audience 不在闭集、定义形状变了）不许拖垮整条 sync：另外两条仍要
+        // 挂上，这一条按**定义 id**具名记下来——否则日志里只剩一句「sync 失败」，分不清是哪一条、
+        // 哪种原因。启动期这段是 fire-and-forget（`void sync()`），抛出去就是未捕获的 Promise 拒绝。
+        deps.log?.('warn', 'MI_FUTURES_CROWDING_SCHEDULE_FAILED', {
+          definitionId: jobId,
+          reason: String(error).slice(0, 200)
+        })
+      }
     }
   }
 

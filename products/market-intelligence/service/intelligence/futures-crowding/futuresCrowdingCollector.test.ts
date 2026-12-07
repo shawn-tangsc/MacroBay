@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { createJobRuntime } from '@platform/jobs'
+
 import { createFuturesCrowdingCollector, futuresCrowdingCollectionPolicy } from './futuresCrowdingCollector'
 
 /**
@@ -25,6 +27,9 @@ function build(input: Readonly<{
   enabled?: Record<string, boolean>
   ratioState?: 'available' | 'unavailable'
   footprintState?: 'available' | 'unavailable'
+  /** 换成真运行时（或会拒收某条定义的那种），用来钉「交给运行时的形状」。 */
+  jobRuntime?: unknown
+  log?: (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
 }> = {}) {
   const schedules: string[] = []
   const removed: string[] = []
@@ -59,14 +64,71 @@ function build(input: Readonly<{
   }
   const enabled = input.enabled ?? { ratio: true, footprint: true, liquidation: true }
   const collector = createFuturesCrowdingCollector({
-    jobRuntime: jobRuntime as never, read: read as never, store: store as never,
+    jobRuntime: (input.jobRuntime ?? jobRuntime) as never, read: read as never, store: store as never,
     isEnabled: async (kind) => enabled[kind] !== false,
-    now: () => nowMs
+    now: () => nowMs,
+    ...(input.log === undefined ? {} : { log: input.log })
   })
   return { collector, store, read, schedules, removed, handlers }
 }
 
 describe('合约拥挤度采集', () => {
+  /**
+   * 这两条钉的是启动期那笔事故（2026-12-07）：`audience: 'system'` 让真运行时在 `setSchedule` 里同步
+   * 抛错，而启动侧是 `void sync()`，于是变成未捕获的 Promise 拒绝；同时抛在下标第一项，后面两条定义
+   * 一条都没挂上。所以一条用例钉「交给运行时的形状合法」，一条钉「一条坏了不许拖垮另外两条」。
+   */
+  it('三个作业按合法 audience 交给真运行时：一条不少地挂上', async () => {
+    const runtime = createJobRuntime()
+    try {
+      const built = build({ jobRuntime: runtime })
+      await built.collector.sync()
+      const scheduled = runtime.listSchedules()
+      expect(scheduled.map((entry) => entry.id).sort()).toEqual([
+        futuresCrowdingCollectionPolicy.jobs.footprint,
+        futuresCrowdingCollectionPolicy.jobs.liquidation,
+        futuresCrowdingCollectionPolicy.jobs.ratio
+      ])
+      // 闭集只有 'user' | 'internal'；这三项跟着源开关走、进读者那张定时任务表，因此是 'user'。
+      expect(scheduled.map((entry) => entry.audience)).toEqual(['user', 'user', 'user'])
+    } finally {
+      runtime.stopAll()
+    }
+  })
+
+  it('一条定义被运行时拒收：另两条仍挂上，失败按定义 id 记日志', async () => {
+    const rejected = futuresCrowdingCollectionPolicy.jobs.ratio
+    const accepted: string[] = []
+    const logs: { level: string; event: string; fields?: Record<string, unknown> }[] = []
+    const built = build({
+      // 与平台 `setSchedule` 同一条规矩：audience 不在闭集就同步抛错。
+      jobRuntime: {
+        registerHandler: () => undefined,
+        setSchedule: (definition: { id: string }) => {
+          if (definition.id === rejected) {
+            throw new Error(`Job definition "${definition.id}" must declare audience ('user' or 'internal').`)
+          }
+          accepted.push(definition.id)
+        },
+        removeSchedule: () => undefined
+      },
+      log: (level, event, fields) => { logs.push({ level, event, ...(fields === undefined ? {} : { fields }) }) }
+    })
+    // 启动侧就是这么调的（`void sync()`）：这里要求它自己吞掉并记下来，不许冒泡成未捕获拒绝。
+    await expect(built.collector.sync()).resolves.toBeUndefined()
+    expect(accepted).toEqual([
+      futuresCrowdingCollectionPolicy.jobs.footprint,
+      futuresCrowdingCollectionPolicy.jobs.liquidation
+    ])
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toMatchObject({
+      level: 'warn',
+      event: 'MI_FUTURES_CROWDING_SCHEDULE_FAILED',
+      fields: { definitionId: rejected }
+    })
+    expect(String(logs[0]?.fields?.reason)).toContain('must declare audience')
+  })
+
   it('关掉的能力不挂作业、也不发请求', async () => {
     const built = build({ enabled: { ratio: true, footprint: false, liquidation: false } })
     await built.collector.sync()
