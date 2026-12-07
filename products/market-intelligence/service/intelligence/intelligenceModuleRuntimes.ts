@@ -235,8 +235,54 @@ export function createIntelligenceRuntimes(input: {
   // 启动时对一次表：读者关掉的项不该还挂着作业。
   void futuresCrowdingCollector?.sync()
 
+  /**
+   * 分析侧那份「只读库」的快照：与图同一份库、同一个新鲜度常量，**不现取**。
+   * 过期或空就返回 empty/unavailable，由投影记 caveat（不许在分析里临时补一份新数据）。
+   */
+  const queryFuturesCrowdingSnapshot = futuresCrowdingStore === undefined
+    ? undefined
+    : async ({ asOf }: { asOf: string }) => {
+        const [btc, eth, footBtc, footEth] = await Promise.all([
+          futuresCrowdingStore.readRatioSeries({ asset: 'btc', asOf, windowMs: 7 * 24 * 3_600_000 }),
+          futuresCrowdingStore.readRatioSeries({ asset: 'eth', asOf, windowMs: 7 * 24 * 3_600_000 }),
+          futuresCrowdingStore.readFootprint({ asset: 'btc', asOf, maxAgeMs: 2 * 3_600_000 }),
+          futuresCrowdingStore.readFootprint({ asset: 'eth', asOf, maxAgeMs: 2 * 3_600_000 })
+        ])
+        if (btc.state === 'unavailable' || eth.state === 'unavailable'
+          || footBtc.state === 'unavailable' || footEth.state === 'unavailable') {
+          return { state: 'unavailable' as const }
+        }
+        const latestOf = (value: typeof btc): { observedAt: string; topPositions: number; topAccounts: number; allAccounts: number } | undefined => {
+          if (value.state !== 'available') return undefined
+          const last = value.value.at(-1)
+          return last === undefined ? undefined : {
+            observedAt: new Date(last.bucketMs).toISOString(),
+            topPositions: last.topPositions, topAccounts: last.topAccounts, allAccounts: last.allAccounts
+          }
+        }
+        const densest = (value: typeof footBtc): { lowPrice: number; highPrice: number; sharePercent: number } | undefined => {
+          if (value.state !== 'available' || value.value.bands.length === 0) return undefined
+          const total = value.value.bands.reduce((sum, band) => sum + band.buyBase + band.sellBase, 0)
+          if (!(total > 0)) return undefined
+          const top = value.value.bands.reduce((best, band) => (band.buyBase + band.sellBase > best.buyBase + best.sellBase ? band : best))
+          return {
+            lowPrice: top.lowPrice, highPrice: top.highPrice,
+            sharePercent: ((top.buyBase + top.sellBase) / total) * 100
+          }
+        }
+        const ratios = { ...(latestOf(btc) === undefined ? {} : { btc: latestOf(btc)! }), ...(latestOf(eth) === undefined ? {} : { eth: latestOf(eth)! }) }
+        const footprint = { ...(densest(footBtc) === undefined ? {} : { btc: densest(footBtc)! }), ...(densest(footEth) === undefined ? {} : { eth: densest(footEth)! }) }
+        if (Object.keys(ratios).length === 0 && Object.keys(footprint).length === 0) return { state: 'empty' as const }
+        return {
+          state: 'available' as const,
+          ...(Object.keys(ratios).length === 0 ? {} : { ratios }),
+          ...(Object.keys(footprint).length === 0 ? {} : { footprint })
+        }
+      }
+
   const publicQueryService = createMarketIntelligencePublicQueryService({
     pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
+    ...(queryFuturesCrowdingSnapshot === undefined ? {} : { futuresCrowdingSnapshot: queryFuturesCrowdingSnapshot }),
     futuresCrowding: {
       // 库命中零请求；过期或空才落到 0xRouter。
       ratios: (queryInput) => (futuresCrowdingReader ?? futuresCrowdingRead).ratios(queryInput),

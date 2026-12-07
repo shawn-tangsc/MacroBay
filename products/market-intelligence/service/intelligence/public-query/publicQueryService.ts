@@ -126,6 +126,16 @@ export type MarketIntelligencePublicQueryService = {
   queryOpenInterestHistory: (input: { asOf: string; window: unknown; includeDailyCloses?: boolean }) => Promise<OpenInterestHistoryResult>
   /** 合约拥挤度三项：只进图，不进六问快照（2026-12-07）。 */
   queryLongShortRatio: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LongShortRatioResult>
+  /**
+   * 这一台机器有没有配 0xRouter（合约拥挤度三项共用一个凭据）。
+   * 与「读失败」分开：没配时投影只记一个「没配」缺口、一次请求都不发；读失败才是 `unavailable`。
+   */
+  hasFuturesCrowding?: () => boolean
+  /**
+   * **只读库**的合约拥挤度快照（分析侧用）：不现取、不占额度；没过期就返回数据，
+   * 过期或空由调用方记 caveat。返回 undefined 表示这台机器没有这条读口。
+   */
+  queryFuturesCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
   queryLiquidationMapReference: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LiquidationMapReferenceResult>
   queryFootprintDensity: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<FootprintDensityResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
@@ -248,6 +258,7 @@ export type CreateMarketIntelligencePublicQueryServiceInput = {
    * 合约拥挤度三项的读取器（2026-12-07）：由装配层用 0xRouter 凭据 + 平台 fetch 建好后注入。
    * 缺席（没配 0xRouter）时三个查询各自回 `unavailable`——「读不到」与「确实没有」不合并。
    */
+  futuresCrowdingSnapshot?: (input: { asOf: string }) => Promise<import('../../../contracts/futuresCrowdingFacts').FuturesCrowdingSnapshotData>
   futuresCrowding?: Readonly<{
     ratios: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
     liquidationMap: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
@@ -392,6 +403,10 @@ export function createMarketIntelligencePublicQueryService(
       ? queryOpenInterestHistoryAsync({ ...queryInput, store: input.perpetualPositioningStore })
       : openInterestUnavailable(),
     /* 合约拥挤度三项：只进图、不进六问快照；没配 0xRouter 时各自回 unavailable。 */
+    hasFuturesCrowding: () => input.futuresCrowding !== undefined,
+    ...(input.futuresCrowdingSnapshot === undefined
+      ? {}
+      : { queryFuturesCrowdingSnapshot: (queryInput: { asOf: string }) => input.futuresCrowdingSnapshot!(queryInput) }),
     queryLongShortRatio: async (queryInput) => input.futuresCrowding === undefined
       ? { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
       : input.futuresCrowding.ratios(queryInput),

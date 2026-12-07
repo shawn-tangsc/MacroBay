@@ -37,6 +37,7 @@ import {
   projectCapital,
   projectCrossAsset,
   projectFunding,
+  projectFuturesCrowding,
   projectMacroCalendar,
   type MarketAnalysisDomainObservation
 } from './marketAnalysisContextProjection'
@@ -64,6 +65,8 @@ type MarketAnalysisContextQueryService = Pick<PublicQueryService, 'queryFearGree
   // Optional so a test double or an older wiring still compiles; the projection treats an absent
   // reader exactly like an unavailable answer.
   Partial<Pick<PublicQueryService, 'queryMarketDivergence' | 'querySentimentOptionsCard'>> &
+  // 合约拥挤度两项（2026-12-07）：同样可选——没配 0xRouter 的接线里它们不存在，投影只记「没配」。
+  Partial<Pick<PublicQueryService, 'hasFuturesCrowding' | 'queryFuturesCrowdingSnapshot'>> &
   Partial<Pick<PublicQueryService,
     'queryMacroEconomicCalendarMonth' | 'queryMarketCalendarMonth' | 'queryMacroMarketSnapshot' | 'queryMacroRatesSnapshot' | 'queryPolicyPath'>> &
   // 「上一次跨资产读取为什么没答」：四态（未接线 / 抛错 / 校验拒 / 读到了）分开记，读者面只留一句。
@@ -176,6 +179,28 @@ export async function buildMarketAnalysisContext(
       safeQuery(() => publicQueryService.queryOpenInterestHistory({ asOf: input.asOf, window: '24h' }))
     ])
     safeProject(() => projectFunding(result, positioning, input.asOf, facts, caveats, observations), observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
+    /**
+     * 合约拥挤度两项（2026-12-07，用户拍板、架构师定条件）：只进第 1 问、只作上下文，不作触发。
+     * 没配 0xRouter 就**一次请求都不发**，只记「没配」缺口——这个安装本来就没开这项能力，
+     * 记成「读失败」会把安静的一天读成坏掉的源。
+     * 请求量：多空比两个资产各 3 次 + 足迹图一次 2 次 = 8 次/轮（源限频 10 次/60 秒，
+     * 与看板那三行共用额度；超了会记 `http-429`，不静默）。
+     */
+    if (publicQueryService.hasFuturesCrowding?.() === true) {
+      // **只读库**：分析运行期间不现取，避免与界面抢 10 次/60 秒；过期就是缺口。
+      const snapshot = publicQueryService.queryFuturesCrowdingSnapshot === undefined
+        ? undefined
+        : await safeQuery(() => publicQueryService.queryFuturesCrowdingSnapshot!({ asOf: input.asOf }))
+      const latestClosePrice = positioning?.state === 'available' ? positioning.latestClosePrice : undefined
+      safeProject(
+        () => projectFuturesCrowding({
+          configured: true,
+          ...(snapshot === undefined ? {} : { snapshot }),
+          ...(latestClosePrice === undefined ? {} : { latestClosePrice })
+        }, input.asOf, facts, caveats),
+        observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingUnavailable
+      )
+    } else caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingNotConfigured)
   } else observations.funding = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('cross-asset')) {

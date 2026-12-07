@@ -152,6 +152,15 @@ export type OpenInterestHistoryResult =
        * 截断当成全部。
        */
       liquidationHintsTotal?: number
+      /**
+       * 窗口内最新一格的收盘价（每个资产一个）。**只为算「现价 vs 最密成交带」的距离**：
+       * 价格水平本身不进分析快照（进了模型就会在正文里报点位，与第 4 问「不许写价位」冲突），
+       * 只有投影算出来的百分比进快照。
+       *
+       * 可选且按资产给：老载荷没有这个字段、或某个资产那一格没有收盘价时，
+       * 就不出「距离」这条事实并记一个具名缺口——这是兼容，不是降级。
+       */
+      latestClosePrice?: Readonly<Partial<Record<'btc' | 'eth', number>>>
       liquidationHintsTruncated?: boolean
       /**
        * 窗口内**最新一条 15 分钟读数**的时刻（折叠之前）。

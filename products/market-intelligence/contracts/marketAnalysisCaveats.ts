@@ -77,5 +77,19 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   /** Neither a parsed statement nor FRED published a target range. */
   policyPathRangeUnavailable: 'policy-path-target-range-unavailable',
   /** A computed source URL was not https on an admitted host, so it was dropped. */
-  policyPathSourceUrlInvalid: 'policy-path-source-url-invalid'
+  policyPathSourceUrlInvalid: 'policy-path-source-url-invalid',
+  /**
+   * 合约拥挤度（多空比 / 成交密集带）这一路**没配** 0xRouter。这不是错误：这个安装本来就没开
+   * 这项能力，所以既不算「读失败」，也不该让第 1 问因此写不下去。**架构师 2026-12-07 签。**
+   */
+  futuresCrowdingNotConfigured: 'futures-crowding-not-configured',
+  /** 配了 0xRouter、这次读失败（限流 / 网络 / 解析），与「没配」分开记。**架构师 2026-12-07 签。** */
+  futuresCrowdingUnavailable: 'futures-crowding-unavailable',
+  /** 读到了、确实没有档位（安静的一天），与「读不到」分开记。**架构师 2026-12-07 签。** */
+  futuresCrowdingEmpty: 'futures-crowding-empty',
+  /**
+   * 最密成交带在、但这个资产的现价不在载荷里（老载荷或那一格没有收盘价），所以「现价在哪一侧、
+   * 差多少」判不了；其余三个数照出。这是兼容缺口，不是数据坏了。
+   */
+  futuresCrowdingPositionUnknown: 'futures-crowding-position-unknown'
 } as const)

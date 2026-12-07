@@ -2,6 +2,11 @@ import { computeEtfCumulativeFlow, etfFlowPolicy } from '../../../contracts/etfF
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import type { OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import { resolvePositioningState } from '../../../contracts/openInterestPositioning'
+import { longShortRatioPolicy, type LongShortRatioResult, type LongShortRatioSeriesId } from '../../../contracts/longShortRatio'
+import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
+import {
+  FUTURES_CROWDING_FACT_METRICS, footprintDistancePercent, type FuturesCrowdingSnapshotData
+} from '../../../contracts/futuresCrowdingFacts'
 
 import {
   MARKET_ANALYSIS_CONTRACT_POLICY,
@@ -319,6 +324,76 @@ function projectPositioning(positioning: OpenInterestHistoryResult | undefined, 
       facts.push(fact('funding', subject, 'positioning-state', state, null, positioningSourceId, latest.observedAt, asOf, 'comparable', 'latest', { identityFromEventOnly: true }))
     }
   }
+}
+
+/**
+ * 合约拥挤度进快照（2026-12-07，用户拍板、架构师定条件）：**只进第 1 问、只作上下文**。
+ *
+ * 两条纪律写在这里，代码里不许放宽：
+ * - 每条都按资产各一条（3 个比值 + 4 个最密带数 = 7 条 × 2），`identityFromEventOnly + latest`：
+ *   `observedAt` 不进 factId，否则每小时换 id，change 记录会一直报「旧的删了、新的加了」。
+ * - 最密带的四个数**原子产出**：band 缺就整组不出（share / distance 离开 band 没有意义）；
+ *   现价缺时只不出 distance，其余三条照出，并记「位置判不了」的缺口。
+ */
+export function projectFuturesCrowding(input: Readonly<{
+  /** 这台机器有没有配 0xRouter。没配不是错误，只是没有这项能力。 */
+  configured: boolean
+  /** **只读库**的快照（不现取）：过期就是缺口，不许在分析里临时补一份。 */
+  snapshot?: FuturesCrowdingSnapshotData
+  latestClosePrice?: Readonly<Partial<Record<'btc' | 'eth', number>>>
+}>, asOf: string, facts: AgentFact[], caveats: Set<string>): void {
+  if (!input.configured) {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingNotConfigured)
+    return
+  }
+  const snapshot = input.snapshot
+  if (snapshot === undefined || snapshot.state === 'unavailable') {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingUnavailable)
+    return
+  }
+  let wroteAny = false
+  for (const [asset, subject] of [['btc', 'BTC'], ['eth', 'ETH']] as const) {
+    const latest = snapshot.ratios?.[asset]
+    if (latest !== undefined) {
+      const push = (metric: string, value: number): void => {
+        facts.push(fact('funding', subject, metric, value, null,
+          longShortRatioPolicy.sourceId, latest.observedAt, asOf, 'comparable', 'latest', { identityFromEventOnly: true }))
+        wroteAny = true
+      }
+      push(FUTURES_CROWDING_FACT_METRICS.ratioTopPositions, latest.topPositions)
+      push(FUTURES_CROWDING_FACT_METRICS.ratioTopAccounts, latest.topAccounts)
+      push(FUTURES_CROWDING_FACT_METRICS.ratioAllAccounts, latest.allAccounts)
+    }
+    const densest = snapshot.footprint?.[asset]
+    if (densest !== undefined) {
+      const observedAt = latest?.observedAt ?? asOf
+      const push = (metric: string, value: number, unit: string | null): void => {
+        facts.push(fact('funding', subject, metric, value, unit, footprintSourceId, observedAt, asOf, 'comparable', 'latest', { identityFromEventOnly: true }))
+        wroteAny = true
+      }
+      // 最密带的四个数**原子产出**：band 缺就整组不出。
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestLowUsd, densest.lowPrice, 'USD')
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestHighUsd, densest.highPrice, 'USD')
+      push(FUTURES_CROWDING_FACT_METRICS.footprintDensestSharePercent, densest.sharePercent, 'percent')
+      const price = input.latestClosePrice?.[asset]
+      if (typeof price === 'number' && Number.isFinite(price) && price > 0) {
+        push(FUTURES_CROWDING_FACT_METRICS.footprintDensestDistancePct,
+          footprintDistancePercent(price, densest.lowPrice, densest.highPrice), 'percent')
+      } else {
+        caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingPositionUnknown)
+      }
+    }
+  }
+  if (!wroteAny) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.futuresCrowdingEmpty)
+}
+
+const footprintSourceId = '0xrouter'
+
+/** 系列 id → metric 名（三条用同一套映射，新增系列时这里会先报类型错）。 */
+function ratioMetricOf(series: LongShortRatioSeriesId): keyof typeof FUTURES_CROWDING_FACT_METRICS {
+  if (series === 'topPositions') return 'ratioTopPositions'
+  if (series === 'topAccounts') return 'ratioTopAccounts'
+  return 'ratioAllAccounts'
 }
 
 const positioningSourceId = 'binance-futures-positioning'
