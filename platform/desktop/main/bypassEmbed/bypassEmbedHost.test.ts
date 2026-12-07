@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
-import { createBypassEmbedHost, isUsableBoundsRect, isUsableRect } from './bypassEmbedHost'
+import { createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './bypassEmbedHost'
 
 /**
  * 「切走要收起、切回要挂上」的机械判据（2026-12-04 真机 bug）。
@@ -173,5 +173,68 @@ describe('覆盖注入的接线', () => {
     expect(warn).toHaveBeenCalledTimes(1)
     expect(String(warn.mock.calls[0]?.[0])).toContain('menu-structure-unexpected')
     warn.mockRestore()
+  })
+})
+
+describe('白屏可观测性与加载判据（2026-12-07）', () => {
+  it('日志里的 url 必须脱敏：去掉 token 查询参数', () => {
+    expect(sanitizeUrlForLog('http://127.0.0.1:62648/?token=abc123')).toBe('http://127.0.0.1:62648/')
+    expect(sanitizeUrlForLog('')).toBe('')
+  })
+
+  it('首次 attach 会真的 loadURL，并落一条 bypass-embed.load（非 skipped）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    expect(view.webContents.loadURL).toHaveBeenCalledOnce()
+    const load = events.filter((entry) => entry.event === 'bypass-embed.load')
+    expect(load[0]?.fields).toMatchObject({ skipped: false, url: 'http://127.0.0.1:5000/' })
+  })
+
+  it('同一视图同一 url 再 attach → 跳过 loadURL，但日志写明 skipped', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    expect(view.webContents.loadURL).toHaveBeenCalledOnce()
+    const last = events.filter((entry) => entry.event === 'bypass-embed.load').at(-1)
+    expect(last?.fields).toMatchObject({ skipped: true })
+  })
+
+  it('did-fail-load / render-process-gone 都落具名日志（白屏不再无声）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    const fire = (name: string, ...args: unknown[]): void => {
+      for (const handler of view.handlers.get(name) ?? []) (handler as (...a: unknown[]) => void)(...args)
+    }
+    fire('did-fail-load', -3, 'ERR_ABORTED', 'http://127.0.0.1:5000/?token=abc')
+    fire('render-process-gone', { reason: 'crashed', exitCode: 133 })
+    const failed = events.filter((entry) => entry.event === 'bypass-embed.load-failed')
+    expect(failed).toHaveLength(2)
+    expect(failed[0]?.fields).toMatchObject({ event: 'did-fail-load', errorCode: -3 })
+    expect(JSON.stringify(failed[0]?.fields)).not.toContain('token=abc')
+    expect(failed[1]?.fields).toMatchObject({ event: 'render-process-gone', reason: 'crashed' })
   })
 })

@@ -97,6 +97,20 @@ function focusControllerFor(
   return created
 }
 
+/**
+ * 日志里的 url 一律脱敏：去掉查询串里的令牌。
+ * （那个地址带一次性 token，写进日志就等于把凭证抄了一份。）
+ */
+export function sanitizeUrlForLog(url: string): string {
+  if (url === '') return ''
+  try {
+    const parsed = new URL(url)
+    return `${parsed.origin}${parsed.pathname}`
+  } catch {
+    return '(unparsable-url)'
+  }
+}
+
 export function createBypassEmbedHost(input: {
   window: BrowserWindow
   process: BypassEmbedProcess
@@ -119,7 +133,9 @@ export function createBypassEmbedHost(input: {
   let view: WebContentsView | null = null
   let attached = false
   let lastRect: BypassEmbedRect | null = null
-  let lastUrl: string | null = null
+  // 记「**哪个视图**加载过哪个地址」：只比 url 不比视图，视图被重建后就会跳过 loadURL 得到白视图。
+  let loadedView: unknown = null
+  let loadedUrl: string | null = null
 
   const applyBounds = (rect: BypassEmbedRect): void => {
     if (view === null) return
@@ -169,6 +185,30 @@ export function createBypassEmbedHost(input: {
       if (details.message.startsWith(BYPASS_EMBED_PROBE_PREFIX)) console.warn(details.message)
     })
     view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe() })
+    // 白屏时日志一片安静是最难查的一种。这三个监听把「加载失败 / 渲染进程没了 / 证书错」变成具名日志；
+    // url 一律脱敏（去掉 token 查询参数），不带令牌。
+    const contents = view.webContents
+    contents.on('did-fail-load', ((...args: unknown[]) => {
+      const [errorCode, errorDescription, validatedURL] = args as [number?, string?, string?]
+      input.log?.('bypass-embed.load-failed', {
+        event: 'did-fail-load',
+        errorCode: errorCode ?? null,
+        description: errorDescription ?? '',
+        url: sanitizeUrlForLog(validatedURL ?? '')
+      })
+    }) as never)
+    contents.on('render-process-gone', ((...args: unknown[]) => {
+      const [details] = args as [{ reason?: string; exitCode?: number }?]
+      input.log?.('bypass-embed.load-failed', {
+        event: 'render-process-gone',
+        reason: details?.reason ?? 'unknown',
+        exitCode: details?.exitCode ?? null
+      })
+    }) as never)
+    contents.on('certificate-error', ((...args: unknown[]) => {
+      const [url, error] = args as [string?, string?]
+      input.log?.('bypass-embed.load-failed', { event: 'certificate-error', error: error ?? '', url: sanitizeUrlForLog(url ?? '') })
+    }) as never)
     view.webContents.on('did-navigate-in-page', injectBrand)
     input.window.contentView.addChildView(view)
     attached = true
@@ -179,8 +219,11 @@ export function createBypassEmbedHost(input: {
     if (state.status !== 'ready') {
       return toBypassEmbedStatus(state)
     }
-    if (view !== null && lastUrl !== state.url) {
-      lastUrl = state.url
+    const needsLoad = view !== null && (loadedView !== view || loadedUrl !== state.url)
+    input.log?.('bypass-embed.load', { url: sanitizeUrlForLog(state.url), skipped: !needsLoad })
+    if (needsLoad && view !== null) {
+      loadedView = view
+      loadedUrl = state.url
       try {
         await view.webContents.loadURL(state.url)
       } catch {
@@ -216,7 +259,8 @@ export function createBypassEmbedHost(input: {
       if (state.status !== 'ready') return toBypassEmbedStatus(state)
       await ensureView()
       if (lastRect !== null) applyBounds(lastRect)
-      lastUrl = null
+      loadedView = null
+      loadedUrl = null
       return loadWhenReady()
     },
     /** 聚焦模式：抽屉里只留会话（注入第 4 份样式）；页签要完整界面时撤销。幂等。 */
@@ -242,7 +286,8 @@ export function createBypassEmbedHost(input: {
       }
       view?.webContents.close()
       view = null
-      lastUrl = null
+      loadedView = null
+      loadedUrl = null
       lastRect = null
     }
   }
