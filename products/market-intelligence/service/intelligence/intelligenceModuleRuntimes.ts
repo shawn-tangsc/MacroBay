@@ -1,4 +1,6 @@
 import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
+import { createFuturesCrowdingCollector } from './futures-crowding/futuresCrowdingCollector'
+import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
 
@@ -185,6 +187,37 @@ export function createIntelligenceRuntimes(input: {
       }
     }
   })
+  /**
+   * 落库（2026-12-07 用户拍板）：三张表放进自己的 sqlite 文件，采集交给下面那台 collector。
+   * 打不开就当没有这张库——界面会退回现取，不会因为一个可选能力打不开而整卡不渲染。
+   */
+  let futuresCrowdingStore: ReturnType<typeof createFuturesCrowdingSqliteStore> | undefined
+  try {
+    futuresCrowdingStore = createFuturesCrowdingSqliteStore(join(dataDir, futuresCrowdingStoragePolicy.fileName))
+    futuresCrowdingStore.prune(Date.now() - futuresCrowdingStoragePolicy.retentionDays * 24 * 60 * 60 * 1_000)
+  } catch { futuresCrowdingStore = undefined }
+
+  /**
+   * 三项共用一个 0xRouter 凭据，所以开关按源项读：
+   * 足迹图还没有自己的源项，借多空比那格（与看板那两行同一条代理判定，注释同一句）。
+   */
+  const futuresCrowdingSourceOf = (kind: 'ratio' | 'footprint' | 'liquidation'): string =>
+    kind === 'liquidation' ? '0xrouter-futures-liquidation-map' : '0xrouter-futures-long-short-ratio'
+  const futuresCrowdingCollector = futuresCrowdingStore === undefined ? undefined : createFuturesCrowdingCollector({
+    jobRuntime: jobRuntime as never,
+    read: futuresCrowdingRead,
+    store: futuresCrowdingStore,
+    isEnabled: async (kind) => {
+      try {
+        const profile = await profileStore.resolveProfile(futuresCrowdingSourceOf(kind) as never)
+        return profile.enabled === true
+      } catch { return false }
+    },
+    ...(hooks?.log === undefined ? {} : { log: hooks.log })
+  })
+  // 启动时对一次表：读者关掉的项不该还挂着作业。
+  void futuresCrowdingCollector?.sync()
+
   const publicQueryService = createMarketIntelligencePublicQueryService({
     pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
     futuresCrowding: {
@@ -336,5 +369,9 @@ export function createIntelligenceRuntimes(input: {
     requestGovernanceQueue,
     ...(hooks?.platformFetch ? { platformFetch: hooks.platformFetch as typeof fetch } : {})
   })
-  return { archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness }
+  return {
+    archiveService, replayService, publicQueryService, marketAnalysisRuntime, sourcesService, modelNetworkReadiness,
+    /* 落库与采集：模块启动对表、设置变更时再 sync；读路径见 publicQueryService 那一侧的库优先。 */
+    ...(futuresCrowdingCollector === undefined ? {} : { futuresCrowdingCollector })
+  }
 }
