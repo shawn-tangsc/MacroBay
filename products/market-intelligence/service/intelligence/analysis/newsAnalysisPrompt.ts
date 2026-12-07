@@ -10,6 +10,7 @@ import { isCalendarFact, isMarketReading } from './analysisNewsReadingPredicate'
 import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
 import { newsQualityCriteria } from './newsQualityCriteria'
+import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
 
 /**
  * 新闻线提示词（R39 C）。
@@ -85,7 +86,10 @@ export function buildNewsAnalysisMessages(
     '越线禁止：不许出现买卖动作、价位、仓位或收益承诺；方向只能取上面五个 key，不写目标价。',
     '正文不许交代「输入长什么样」：「字段」「段落」「没有读数」「信息增量来自…」这类过程话一律不写；某一块确实没有内容时，写它对读者意味着什么。',
     '',
-    ...newsQualityCriteria(language)
+    ...newsQualityCriteria(language),
+    '',
+    // 最终标准文案：五段标题与顺序只有一处（`newsInterpretationTemplate`），卡片与推送读同一份。
+    newsInterpretationShapeRule(language)
   ].join('\n')
   const userContent = JSON.stringify({
     news: trigger && triggerFact ? {

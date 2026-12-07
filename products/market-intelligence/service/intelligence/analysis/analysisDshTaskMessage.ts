@@ -6,6 +6,7 @@ import { newsPromptMessageSize, selectNewsPromptFacts } from './newsPromptSlice'
 import { newsObservedAtText } from './newsTimeText'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { newsQualityCriteria } from './newsQualityCriteria'
+import { newsInterpretationShapeRule } from './newsInterpretationTemplate'
 import { TOP_LEVEL_SIBLING_RULE } from './analysisModelRepair'
 import { newsPromptSchemaExample } from './newsAnalysisPrompt'
 
@@ -196,6 +197,8 @@ function newsTaskMessages(input: Readonly<{
     '',
     // 合格判据与产品侧提示词**同一份文本**（热点线之后也读它）：各写一份必然漂。
     ...newsQualityCriteria(task.language),
+    '',
+    newsInterpretationShapeRule(task.language),
     ...(input.taskRules === undefined ? [] : ['', ...input.taskRules]),
     '',
     '## 本次运行的冻结证据',
