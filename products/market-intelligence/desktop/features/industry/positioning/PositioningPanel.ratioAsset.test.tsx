@@ -256,4 +256,80 @@ describe('多空比的资产切换', () => {
     // 用没越界的数据时不该凭空出现标记。
     expect(container.querySelectorAll('[data-ratio-outlier]')).toHaveLength(0)
   })
+
+  it('浮层定位相对多空比图：在图容器内、不贴边丢、不跑到别的图上', async () => {
+    stubInvoke()
+    const container = await render()
+    const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+    // 中间位置选一点。
+    await act(async () => {
+      plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 450 }))
+    })
+    const readout = container.querySelector('[data-ratio-readout]') as HTMLElement
+    expect(readout, '浮层要渲染').not.toBeNull()
+    // 1) 它必须就在这张图的容器里（相对整卡算时会跑到卡片顶部——真机就是这样）。
+    expect(readout.closest('.mi-positioning-ratio__plot')).not.toBeNull()
+    const top = Number.parseFloat(readout.style.top)
+    const left = Number.parseFloat(readout.style.left)
+    // 2) top 落在容器内且不是 0（0 就是「贴在卡片顶部」那个症状）。
+    expect(top).toBeGreaterThanOrEqual(0)
+    expect(top).toBeLessThanOrEqual(150 - 76)
+    expect(top).not.toBe(0)
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(left).toBeLessThanOrEqual(900 - 176)
+  })
+
+  it('靠右的点：浮层横向翻到点的左侧（不压住光标）', async () => {
+    // 这条要看「点在画布右缘」，所以夹具得是一整条序列（只有一个点时横坐标固定在左边距上）。
+    stubInvoke()
+    ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = {
+      products: {
+        invoke: async (_product: string, method: string, payload: unknown) => {
+          calls.push({ method, asset: (payload as { asset: string }).asset })
+          const asOf = (payload as { asOf: string }).asOf
+          if (method !== INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio) {
+            return { state: 'unavailable', failureCode: 'x' }
+          }
+          const points = Array.from({ length: 40 }, (_, index) => ({
+            observedAt: new Date(anchor - (39 - index) * hour).toISOString(), ratio: 1.2 + index / 100
+          }))
+          return {
+            state: 'available', asOf, asset: 'btc', barMs: hour, windowMs: 7 * 24 * hour,
+            points: { topPositions: points, topAccounts: points.map((point) => ({ ...point, ratio: point.ratio + 0.4 })), allAccounts: points.map((point) => ({ ...point, ratio: point.ratio + 0.7 })) }
+          }
+        }
+      }
+    }
+    const container = await render()
+    const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+    // 指针贴右缘：选中的 sample x 一定 > 900 - 176 - 12。
+    await act(async () => {
+      plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 899 }))
+    })
+    const readout = container.querySelector('[data-ratio-readout]') as HTMLElement
+    const left = Number.parseFloat(readout.style.left)
+    const line = container.querySelector('[data-ratio-cursor] line')!
+    const x = Number(line.getAttribute('x1'))
+    expect(left).toBeLessThan(x)
+    expect(x - (left + 176)).toBeGreaterThanOrEqual(12)
+  })
+
+  it('靠上的点：浮层纵向翻到点的下方', async () => {
+    stubInvoke()
+    const container = await render()
+    const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+    await act(async () => {
+      plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 450 }))
+    })
+    const readout = container.querySelector('[data-ratio-readout]') as HTMLElement
+    const top = Number.parseFloat(readout.style.top)
+    const ys = [...container.querySelectorAll('[data-ratio-cursor] circle')].map((point) => Number(point.getAttribute('cy')))
+    const anchorY = Math.min(...ys)
+    // 靠上（锚点上方放不下 76+12）就翻到下方：top > 锚点 y。
+    expect(anchorY).toBeLessThan(76 + 12)
+    expect(top).toBeGreaterThan(anchorY)
+  })
 })

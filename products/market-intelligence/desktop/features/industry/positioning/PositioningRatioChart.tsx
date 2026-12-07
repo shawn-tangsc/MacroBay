@@ -55,6 +55,31 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
   const zoneLabel = formatShellTimeZoneLabel(timeZone)
   const samples = plot?.samples ?? []
   const active = activeIndex === undefined ? undefined : samples[activeIndex]
+  /** 浮层贴着哪一点：用这条竖线上最靠上的那个点做锚，三个点都看得见。 */
+  const anchorY = active === undefined
+    ? 0
+    : Math.min(...RATIO_SERIES_STYLE.map((style) => active.y[style.id]).filter((y): y is number => y !== undefined))
+  /**
+   * 浮层定位（2026-12-07 真机：浮层跑到卡片顶部、盖住观测时间与上面那张图——因为它是
+   * 相对**整卡**算的）。现在一律相对多空比这张图：
+   * - 与选中点至少留 `READOUT_GAP`：默认在点的右上方，靠右翻到左侧、靠上翻到下方；
+   * - 最后再夹进图自己的包围盒，任何情况下不许压到别的图或行头。
+   * 键盘与鼠标共用这一份坐标（`active` 就是唯一来源）。
+   */
+  const READOUT_WIDTH = 176
+  const READOUT_HEIGHT = 76
+  const READOUT_GAP = 12
+  const placeReadout = (point: Readonly<{ x: number; y: number }>): Readonly<{ left: number; top: number }> => {
+    const left = point.x + READOUT_GAP + READOUT_WIDTH <= box.width
+      ? point.x + READOUT_GAP
+      : point.x - READOUT_GAP - READOUT_WIDTH
+    const above = point.y - READOUT_GAP - READOUT_HEIGHT
+    const top = above >= 0 ? above : point.y + READOUT_GAP
+    return {
+      left: Math.max(0, Math.min(left, box.width - READOUT_WIDTH)),
+      top: Math.max(0, Math.min(top, box.height - READOUT_HEIGHT))
+    }
+  }
   /** 指针位置 → 最近的那个时间点（按 x 找，不按 index 猜）。 */
   const pickNearest = (clientX: number): void => {
     const node = ref.current
@@ -154,11 +179,16 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
           </text>
         ))}
       </svg>}
-    </div>
-    {/* 浮层：三条线各一个数 + 时刻（跟设置时区）。不盖住正在读的那一点。 */}
-    {active === undefined ? null : (
-      <div className="mi-positioning-ratio__readout" data-ratio-readout={active.at}
-        style={{ left: `${active.x > box.width / 2 ? Math.max(0, active.x - 172) : active.x + 12}px` }}>
+      {/* 浮层放在这张图的容器里（`.mi-positioning-ratio__plot` 是 position: relative）——
+          放在外面就会相对整卡定位，跑出这张图（2026-12-07 真机）。 */}
+      {active === undefined ? null : (
+        <div className="mi-positioning-ratio__readout" data-ratio-readout={active.at}
+          data-readout-left={placeReadout({ x: active.x, y: anchorY }).left}
+          data-readout-top={placeReadout({ x: active.x, y: anchorY }).top}
+          style={{
+            left: `${placeReadout({ x: active.x, y: anchorY }).left}px`,
+            top: `${placeReadout({ x: active.x, y: anchorY }).top}px`
+          }}>
         <span className="mi-positioning-ratio__readout-at">{clock(active.at)}</span>
         <ul>
           {RATIO_SERIES_STYLE.map((style) => (
@@ -169,8 +199,9 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
             </li>
           ))}
         </ul>
-      </div>
-    )}
+        </div>
+      )}
+    </div>
     <p className="mi-positioning-ratio__zone">{zoneLabel}</p>
   </div>
 }
