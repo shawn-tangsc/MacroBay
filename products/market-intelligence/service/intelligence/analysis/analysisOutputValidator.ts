@@ -1,6 +1,5 @@
 import {
   MARKET_ANALYSIS_ERROR_CODES,
-  isMarketAnalysisFiniteNumber,
   type AnalysisDirectionHorizon,
   type AnalysisScenarioHorizon,
   type DirectionAdvice,

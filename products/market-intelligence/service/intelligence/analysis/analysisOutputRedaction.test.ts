@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { containsUnsafeOutput, redactUnsafeOutput } from './analysisOutputRedaction'
 import { validateAnalysisModelOutput } from './analysisOutputValidator'
 import { marketAnalysisUnsafeOutputPolicy } from './analysisConstants'
 
@@ -77,5 +78,23 @@ describe('unsafe output handling', () => {
     // The shape defect names the missing top-level sections; the coarse code is unchanged.
     expect(validateAnalysisModelOutput(JSON.stringify({ conclusion: 'x' }), evidence))
       .toMatchObject({ ok: false, errorCode: 'analysis-invalid-output-schema', rule: expect.stringContaining('shape:top-level:missing-knownFacts') })
+  })
+})
+
+describe('negative zero is a legal reading, not an unsafe value', () => {
+  it('normalises -0 to 0 instead of redacting the number', () => {
+    // 2026-12-07：`-0` 被当成「非规范值」，模型输出里出现一次就让整条分析作废。
+    // 它在 JSON 里就是 0，落库读回来也是 0——所以归一，不脱敏、不作废。
+    expect(containsUnsafeOutput({ directions: [{ horizon: 'short', confidenceNumeric: -0 }] })).toBe(false)
+    const redacted = redactUnsafeOutput({ directions: [{ confidenceNumeric: -0 }] })
+    expect(redacted.redactions).toEqual([])
+    // 归一成的是正 0（`Object.is` 分得开 -0 与 0，所以这里不能只断言 `toBe(0)`）。
+    expect(Object.is((redacted.value as { directions: { confidenceNumeric: number }[] }).directions[0]!.confidenceNumeric, 0)).toBe(true)
+  })
+
+  it('still refuses the numbers JSON cannot express', () => {
+    // NaN / Infinity 没有归一可言：它们落不了库，必须照旧判不安全。
+    expect(containsUnsafeOutput({ value: Number.NaN })).toBe(true)
+    expect(containsUnsafeOutput({ value: Number.POSITIVE_INFINITY })).toBe(true)
   })
 })

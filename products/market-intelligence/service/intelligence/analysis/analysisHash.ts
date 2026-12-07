@@ -114,8 +114,16 @@ function canonicalize(value: unknown, path = '$'): unknown {
   }
 
   return Object.keys(value).sort().reduce<Record<string, unknown>>((result, key) => {
-    // 显式写成 `undefined` 的字段与「没这个字段」在 JSON 里是同一件事（`JSON.stringify` 会丢掉它），
-    // 落库后再读出来也正是后者；哈希只认落库后能读到的形状，否则同一个快照两次哈希不一样。
+    /**
+     * 显式写成 `undefined` 的字段与「没这个字段」在 JSON 里是同一件事（`JSON.stringify` 会丢掉它），
+     * 落库后再读出来也正是后者；哈希只认落库后能读到的形状，否则同一个快照两次哈希不一样。
+     *
+     * **表达「没有」的两条约定（2026-12-07 Chief 裁定）**，两者不许互换：
+     * - **缺失**＝省略这个键（生产者不许写 `undefined`，那只是本地与库里两样）；
+     * - **`null`** 只保留它既有的语义：「那一刻确实没有这一行/这个读数」。
+     * 前者是「不知道/没这个字段」，后者是「确认此刻为空」——把它们混成一个值，读者就分不清
+     * 「拿不到」与「确实没有」。
+     */
     if (value[key] === undefined) return result
     result[key] = canonicalize(value[key], path === '$' ? key : `${path}.${key}`)
     return result
