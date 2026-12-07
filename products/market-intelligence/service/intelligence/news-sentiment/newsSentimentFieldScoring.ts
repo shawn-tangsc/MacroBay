@@ -77,6 +77,11 @@ export function estimatedTokens(text: string): number {
   return Math.ceil(text.length / 2)
 }
 
+/** 真实回复尾部常带模板符（`<|im_end|>` 等）：解析前剥掉，不许指望模型自己不出。 */
+export function stripTemplateTokens(text: string): string {
+  return text.replace(/<\|[^>]*\|>/g, '').trim()
+}
+
 /**
  * 事件类的判据（2026-12-08 实测校准）：只给 11 个名字，小模型只认得出最典型的词，
  * 宏观类一律落 `other`——国债拍卖那条剥完模板符之后仍然是 `other`。每类补半句「什么时候算它」，
@@ -208,7 +213,7 @@ export function parseStrengthAnswer(text: string): number | undefined {
 
 /** 译文解析：去引号/空白；空即无效（重试）。 */
 export function parseTitleAnswer(text: string): string | undefined {
-  const cleaned = text.trim().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
+  const cleaned = stripTemplateTokens(text).replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
   return cleaned.length === 0 ? undefined : cleaned
 }
 
