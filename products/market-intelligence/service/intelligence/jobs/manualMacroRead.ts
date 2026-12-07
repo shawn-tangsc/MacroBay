@@ -90,8 +90,10 @@ export function createManualMacroReads(deps: Readonly<{
 
   return {
     async start() {
+      // 读口自己抛（源没开、库没就绪）按「不可用」算：这一层只判能不能跑，不让异常穿透去冒充成功，
+      // 也不把一次读失败说成「服务坏了」。
       const [ratesAvailable, pathAvailable] = await Promise.all([
-        Promise.resolve(deps.macroRatesAvailable()),
+        Promise.resolve().then(() => deps.macroRatesAvailable()).catch(() => false),
         deps.policyPathAvailable().catch(() => false)
       ])
       // 两路都读不到：七问每一问都只会是缺口，花了模型却什么都答不出。拒绝也要具名。
@@ -120,6 +122,15 @@ export function createManualMacroReads(deps: Readonly<{
   }
 }
 
+/**
+ * 常驻组 id 的形状由**这一处**保证：存储层只收 `mi-eg-` 开头的组 id（`validateEventGroup`）。
+ * 2026-12-07 真机那次把裸 UUID 传了下去，落库当场拒（`analysis-event-group-invalid`），
+ * 界面只能显示通用句。装配层不再各写一次前缀。
+ */
+export function manualMacroGroupIdOf(id: string): string {
+  return id.startsWith('mi-eg-') ? id : `mi-eg-manual-${id}`
+}
+
 /** 装配期用的一层薄皮：把运行时的三个出口与两个读数口凑成同一份 `ManualMacroReads`。 */
 export function createManualMacroReadsFor(input: Readonly<{
   runtime: Readonly<{
@@ -132,7 +143,7 @@ export function createManualMacroReadsFor(input: Readonly<{
   now: () => string
   idFactory: () => string
 }>): ManualMacroReads {
-  const ensureGroup = createManualMacroGroupEnsurer({ repository: input.runtime.repository, now: input.now, idFactory: input.idFactory })
+  const ensureGroup = createManualMacroGroupEnsurer({ repository: input.runtime.repository, now: input.now, idFactory: () => manualMacroGroupIdOf(input.idFactory()) })
   return createManualMacroReads({
     repository: input.runtime.repository,
     ensureGroup,

@@ -27,12 +27,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** 服务端拒绝的原因码原样带出来（`analysis-*` / `macro-input-unavailable` 这类）。 */
+/** 已知的拒绝码：每一个都必须有自己的一句人话（`macroDrawerActionsCopy` 那张表与它对账）。 */
+export const MANUAL_MACRO_REFUSAL_CODES = Object.freeze([
+  'macro-input-unavailable',
+  'analysis-not-enabled',
+  'analysis-provider-not-ready',
+  'analysis-already-available',
+  'analysis-invalid-request',
+  'analysis-event-group-not-found',
+  'analysis-event-group-invalid'
+] as const)
+
+/**
+ * 服务端拒绝的原因码：已知的原样带出来。
+ *
+ * 认不出的**不许悄悄折成通用句**：先打一条带原始 name/message 的日志（这是唯一能查的地方），
+ * 再回通用码。2026-12-07 真机那一跳就是被折成「请求没有完成」，把真正的
+ * `analysis-event-group-invalid` 藏了几个小时。
+ */
 function refusalCodeOf(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
-  const known = ['macro-input-unavailable', 'analysis-not-enabled', 'analysis-provider-not-ready',
-    'analysis-already-available', 'analysis-invalid-request', 'analysis-event-group-not-found']
-  return known.find(code => text.includes(code)) ?? 'analysis-request-failed'
+  const known = MANUAL_MACRO_REFUSAL_CODES.find(code => text.includes(code))
+  if (known !== undefined) return known
+  console.warn('[mi-manual-macro-refused]', error instanceof Error ? error.name : typeof error, text)
+  return 'analysis-request-failed'
 }
 
 export async function readManualMacroState(): Promise<ManualMacroState | undefined> {

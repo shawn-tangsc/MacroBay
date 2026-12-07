@@ -32,9 +32,10 @@ const zh: MacroDrawerActionsText = Object.freeze({
     'analysis-provider-not-ready': '还没有可用的模型，先在设置里选一个',
     'analysis-already-available': '这一组已经有一份可用的解读，等它跑完',
     'analysis-invalid-request': '这次请求没被接受（参数不合法）',
-    'analysis-request-failed': '请求没有完成，检查服务状态后再点一次'
+    'analysis-event-group-not-found': '这次运行的锚点组没找到，重新打开抽屉再点一次',
+    'analysis-event-group-invalid': '这次运行的锚点组没能建起来，重新打开抽屉再点一次'
   }),
-  failureFallback: '请求没有完成，检查服务状态后再点一次'
+  failureFallback: '请求没有完成，原因已记进日志'
 })
 
 const en: MacroDrawerActionsText = Object.freeze({
@@ -51,9 +52,10 @@ const en: MacroDrawerActionsText = Object.freeze({
     'analysis-provider-not-ready': 'No model is available; choose one in settings',
     'analysis-already-available': 'This group already has a reading; wait for it to finish',
     'analysis-invalid-request': 'The request was not accepted (invalid parameters)',
-    'analysis-request-failed': 'The request did not complete; check the service and try again'
+    'analysis-event-group-not-found': 'The anchor group for this reading was not found; reopen the drawer and try again',
+    'analysis-event-group-invalid': 'The anchor group for this reading could not be created; reopen the drawer and try again'
   }),
-  failureFallback: 'The request did not complete; check the service and try again'
+  failureFallback: 'The request did not complete; the reason was written to the log'
 })
 
 export function macroDrawerActionsText(language: AppLanguage): MacroDrawerActionsText {
