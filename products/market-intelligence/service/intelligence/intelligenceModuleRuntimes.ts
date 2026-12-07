@@ -182,7 +182,7 @@ export function createIntelligenceRuntimes(input: {
     futuresCrowding: {
       ratios: (queryInput) => futuresCrowdingRead.ratios(queryInput),
       liquidationMap: (queryInput) => futuresCrowdingRead.liquidationMap(queryInput),
-      footprint: async () => ({ state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const })
+      footprint: (queryInput) => futuresCrowdingRead.footprint(queryInput)
     }
   })
   // The divergence card asks whether the day's news was priced; that needs the same scored

@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+
+import { FOOTPRINT_BOX_PADDING, footprintPlot } from './positioningFootprintModel'
+
+const box = { width: 900, height: 240, padding: FOOTPRINT_BOX_PADDING }
+
+/** 真数据形状：价格档升序、金额是 base 币；最密的是 44,400–44,700。 */
+const btc = {
+  state: 'available' as const,
+  asOf: '2026-12-07T08:00:00.000Z',
+  windowMs: 7 * 24 * 3_600_000,
+  barMs: 3_600_000,
+  bars: 168,
+  bands: {
+    btc: [
+      { lowPrice: 43_800, highPrice: 44_100, buyVolume: 900, sellVolume: 400 },
+      { lowPrice: 44_100, highPrice: 44_400, buyVolume: 1_200, sellVolume: 500 },
+      { lowPrice: 44_400, highPrice: 44_700, buyVolume: 90_000, sellVolume: 42_361 },
+      { lowPrice: 44_700, highPrice: 45_000, buyVolume: 300, sellVolume: 200 }
+    ],
+    eth: []
+  }
+}
+
+describe('足迹图的几何', () => {
+  it('价格高的在上，行数等于档数', () => {
+    const plot = footprintPlot(btc, 'btc', box)!
+    expect(plot.bars).toHaveLength(4)
+    // 第一行是最高价那档，最后一行是最低价那档。
+    expect(plot.bars[0]!.highPrice).toBe(45_000)
+    expect(plot.bars[3]!.lowPrice).toBe(43_800)
+    // 行中心自上而下递增。
+    expect(plot.bars[0]!.y).toBeLessThan(plot.bars[3]!.y)
+  })
+
+  it('最粗带按买卖合计定，落在真实最密的那一档（不是价格最高的那档）', () => {
+    const plot = footprintPlot(btc, 'btc', box)!
+    expect(plot.widest.lowPrice).toBe(44_400)
+    expect(plot.widest.highPrice).toBe(44_700)
+    expect(plot.widest.volume).toBe(132_361)
+    // 横线就画在那一行上（按价格找那一根，别按下标猜：行序是价格降序）。
+    const widestBar = plot.bars.find((bar) => bar.lowPrice === 44_400)!
+    expect(plot.widest.y).toBeCloseTo(widestBar.y, 6)
+  })
+
+  it('买向右、卖向左，中轴共用', () => {
+    const plot = footprintPlot(btc, 'btc', box)!
+    const widest = plot.bars.find((bar) => bar.lowPrice === 44_400)!
+    expect(widest.buyX).toBeGreaterThan(plot.axisX)
+    expect(widest.sellX).toBeLessThan(plot.axisX)
+    // 量越大的那边伸得越远。
+    expect(widest.buyX - plot.axisX).toBeGreaterThan(widest.sellX === plot.axisX ? 0 : plot.axisX - widest.sellX)
+  })
+
+  it('没有档位就没有图（返回 undefined，不画空框）', () => {
+    expect(footprintPlot({ ...btc, bands: { btc: [], eth: [] } }, 'btc', box)).toBeUndefined()
+  })
+})

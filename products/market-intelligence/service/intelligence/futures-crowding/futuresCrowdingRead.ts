@@ -1,6 +1,8 @@
 import { longShortRatioPolicy, type LongShortRatioResult } from '../../../contracts/longShortRatio'
 import { liquidationMapReferencePolicy, type LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
+import { footprintDensityPolicy, type FootprintAsset, type FootprintDensityResult } from '../../../contracts/footprintDensity'
 import { parseLongShortRatio } from './longShortRatioParsing'
+import { composeFootprintDensity, parseFootprintAsset } from './footprintDensityParsing'
 import { parseLiquidationMapReference } from './liquidationMapParsing'
 
 /**
@@ -54,6 +56,17 @@ function ratioUrl(path: string, asset: 'btc' | 'eth', window: Readonly<{ startTi
   return `${BASE_URL}${path}?${query.toString()}`
 }
 
+function footprintUrl(asset: FootprintAsset, window: Readonly<{ startTime: number; endTime: number }>): string {
+  const query = new URLSearchParams({
+    cexname: CEX,
+    pair: PAIR_BY_ASSET[asset],
+    interval: '1h',
+    startTime: String(window.startTime),
+    endTime: String(window.endTime)
+  })
+  return `${BASE_URL}${footprintDensityPolicy.endpointPath}?${query.toString()}`
+}
+
 function mapUrl(): string {
   const query = new URLSearchParams({ coin: 'BTC', range: liquidationMapReferencePolicy.range })
   return `${BASE_URL}${liquidationMapReferencePolicy.endpointPath}?${query.toString()}`
@@ -97,6 +110,19 @@ export function createFuturesCrowdingRead(deps: Readonly<{
         asset: input.asset,
         asOf: input.asOf
       })
+    },
+    /**
+     * 足迹图：**两次请求**（端点按交易对取，一次一个资产），合成一份两资产的 DTO。
+     * 任一路读不到就整份读不到——拿一个资产顶两个，读者会以为另一个资产没有成交。
+     */
+    async footprint(input: Readonly<{ asOf: string; asset: FootprintAsset }>): Promise<FootprintDensityResult> {
+      const window = futuresCrowdingWindow(input.asOf)
+      if (window === undefined) {
+        return { state: 'unavailable', failureCode: footprintDensityPolicy.unavailableFailureCode }
+      }
+      const btc = parseFootprintAsset(await readJson(footprintUrl('btc', window)), 'btc')
+      const eth = parseFootprintAsset(await readJson(footprintUrl('eth', window)), 'eth')
+      return composeFootprintDensity({ asOf: input.asOf, btc, eth })
     },
     /** 清算地图参考层：固定 7 天、只取 Binance 那一项。 */
     async liquidationMap(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<LiquidationMapReferenceResult> {

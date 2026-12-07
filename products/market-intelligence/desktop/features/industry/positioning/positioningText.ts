@@ -37,6 +37,18 @@ export type PositioningPanelText = Readonly<{
   ratioUnavailable: string
   ratioRetry: string
   ratioLoading: string
+  /* 足迹图一行（2026-12-07）：标题 / 窗口 / 「怎么看」 / 买·卖 / 最粗带 / 两句话。 */
+  footprintTitle: string
+  footprintWindow: string
+  footprintHowTo: string
+  footprintBuy: string
+  footprintSell: string
+  footprintWidest: string
+  footprintChartAria: string
+  footprintEmpty: string
+  footprintUnavailable: string
+  footprintRetry: string
+  footprintLoading: string
   oiShort: string
   rateShort: string
   settledAt: string

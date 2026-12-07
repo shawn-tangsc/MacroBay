@@ -31,6 +31,8 @@ import { useSignalAnalysisSentence } from '../shared/useSignalAnalysisSentence'
 import { PositioningChartBody, PositioningChartSkeleton } from './PositioningChart'
 import { PositioningRatioChart } from './PositioningRatioChart'
 import { useDashboardRatio } from '../../../pages/intelligence/useDashboardRatio'
+import { useDashboardFootprint } from '../../../pages/intelligence/useDashboardFootprint'
+import { PositioningFootprintChart } from './PositioningFootprintChart'
 import { Asset } from './positioningAsset'
 import type { PositioningPanelText } from './positioningText'
 import {
@@ -65,6 +67,8 @@ export type PositioningPanelProps = Readonly<{
    * 不传 = 不画（老调用点与既有用例行为不变）。
    */
   ratioEnabled?: boolean
+  /** 足迹图那一行画不画（同一套四态与零请求口径）。不传 = 不画。 */
+  footprintEnabled?: boolean
 }>
 
 // A strip above the plot belongs to the liquidation marks: a label drawn over the curves hid the
@@ -81,8 +85,9 @@ function chipLabel(text: PositioningPanelText, chip: Extract<DashboardSignalChip
     .replace('{multiple}', chip.volumeMultiple.toFixed(1))
 }
 
-export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled }: PositioningPanelProps): React.ReactElement {
+export function PositioningPanel({ funding, positioning, window, onWindowChange, text, cells, onOpenSources, onReloadFunding, ratioEnabled, footprintEnabled }: PositioningPanelProps): React.ReactElement {
   const ratio = useDashboardRatio({ enabled: ratioEnabled === true, asset: 'btc' })
+  const footprint = useDashboardFootprint({ enabled: footprintEnabled === true, asset: 'btc' })
   const formatTime = useShellTimeFormat()
   const resolveProductKey = useProductTextKey()
   // 口径说明收在一颗 ⓘ 里（界面 2026-11-08）：正文只留读数与证据，元说明不占版面。
@@ -364,6 +369,23 @@ export function PositioningPanel({ funding, positioning, window, onWindowChange,
                 {ratio.state.state === 'unavailable'
                   ? <button type="button" className="mi-positioning-panel__ratio-retry" onClick={ratio.reload}>
                     {text.ratioRetry}
+                  </button>
+                  : null}
+              </p>}
+        </div>
+        : null}
+      {/* 足迹图那一行：与多空比同一套四态；未配置/关掉整行不渲染，且零请求。 */}
+      {footprintEnabled === true
+        ? <div className="mi-positioning-panel__footprint-row" data-footprint-state={footprint.state.state}>
+          {footprint.state.state === 'available'
+            ? <PositioningFootprintChart result={footprint.state.result} asset="btc" text={text} />
+            : footprint.state.state === 'loading' || footprint.state.state === 'idle'
+              ? <LoadingState label={text.footprintLoading} minHeight={120} />
+              : <p className="mi-positioning-panel__ratio-note">
+                {footprint.state.state === 'empty' ? text.footprintEmpty : text.footprintUnavailable}
+                {footprint.state.state === 'unavailable'
+                  ? <button type="button" className="mi-positioning-panel__ratio-retry" onClick={footprint.reload}>
+                    {text.footprintRetry}
                   </button>
                   : null}
               </p>}

@@ -442,6 +442,12 @@ export function CryptoIntelligenceDashboard({ text, locale = 'zh-CN', briefingEn
         <PositioningPanel funding={fundingRateState} positioning={positioningState} window={positioningWindow}
           onWindowChange={setPositioningWindow} text={text.positioning}
           {...(positioningCells ? { cells: positioningCells } : {})}
+          /* 两张新图各按自己那一格的判定决定画不画：格开着、源也开着才画；
+             关掉或未配置时整行不渲染，也不发请求（用户 2026-12-07）。
+             足迹图还没有自己的设置格（源项未登记），暂时跟多空比用同一格——
+             两者同属 0xRouter 同一份凭据，凭据缺失时同样整行不渲染。 */
+          ratioEnabled={readable('positioning', '多空比')}
+          footprintEnabled={readable('positioning', '多空比')}
           onOpenSources={() => onManageSource({ business: 'dashboard', moduleKey: 'positioning', cellId: 'positioning:oi' })}
           onReloadFunding={() => setFundingReloadKey(key => key + 1)} />
         {/* A conclusion about the card above it, not another section: the reader asks "so what do

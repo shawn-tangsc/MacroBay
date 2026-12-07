@@ -262,3 +262,23 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
   border: 0; background: none; padding: 0; cursor: pointer; color: inherit;
   text-decoration: underline; font-size: inherit;
 }
+
+/* 足迹图一行（2026-12-07）：整卡一行，固定近 7 天；买绿卖红用既有涨跌 token。 */
+.mi-positioning-panel__footprint-row {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding-top: 10px; border-top: 1px solid var(--mi-dashboard-line);
+}
+.mi-positioning-footprint { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mi-positioning-footprint__head {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  font-size: var(--font-meta); color: var(--mi-dashboard-muted);
+}
+.mi-positioning-footprint__title { color: var(--mi-dashboard-text); font-weight: 600; }
+.mi-positioning-footprint__howto { color: var(--mi-dashboard-muted); }
+.mi-positioning-footprint__plot { position: relative; height: 220px; min-width: 0; }
+.mi-positioning-footprint__axis { stroke: var(--mi-dashboard-line); stroke-width: 1; }
+.mi-positioning-footprint__buy { fill: var(--mi-dashboard-positive); }
+.mi-positioning-footprint__sell { fill: var(--mi-dashboard-negative); }
+.mi-positioning-footprint__widest { stroke: var(--mi-dashboard-text); stroke-width: 1; stroke-dasharray: 4 3; opacity: .7; }
+.mi-positioning-footprint__widest-label,
+.mi-positioning-footprint__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
