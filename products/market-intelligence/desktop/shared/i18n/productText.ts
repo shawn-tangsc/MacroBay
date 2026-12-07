@@ -164,6 +164,8 @@ mi: miText['zh-CN'],
               metric: {
                 'current-usd': '当前值', 'change-1d-usd': '1 日变化', 'change-7d-usd': '7 日变化', 'change-30d-usd': '30 日变化',
                 'etf-net-flow-usd': 'ETF 净流入', 'etf-net-flow-5d-usd': 'ETF 5 日累计净流入', 'etf-net-flow-20d-usd': 'ETF 20 日累计净流入', 'funding-rate-percent': '资金费率', 'fear-greed-index': '恐惧与贪婪指数',
+                'fear-greed-band': '情绪档位', 'fear-greed-previous-band': '上一次发布的情绪档位', 'fear-greed-change-points': '与上一次发布相比的点数变化',
+                'fear-greed-band-streak-days': '档内连续读数天数', 'fear-greed-percentile': '一年分位', 'fear-greed-percentile-basis-days': '一年分位基数天数',
                 'open-interest-notional-usd': 'Binance 永续持仓名义额', 'open-interest-change-24h-pct': '持仓 24 小时变化', 'positioning-state': '持仓与费率组合态',
                 'divergence-escalation': '需解读的背离组合', 'divergence-liquidity-leverage': '背离·弹药收缩而空头加仓', 'divergence-flows-price': '背离·现货流出而价格未跌', 'divergence-narrative-price': '背离·看空消息未计价',
                 'price-return-15m': '15 分钟价格收益', 'price-return-2h': '2 小时价格收益',
@@ -205,6 +207,9 @@ mi: miText['zh-CN'],
               // 唯一 owner 见文件头 `registeredEventNames`。
               eventName: registeredEventNames['zh-CN'],
               lifecycleState: { scheduled: '待公布', released: '已公布', cancelled: '已取消' },
+              fearGreedBand: {
+                'extreme-fear': '极端恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', 'extreme-greed': '极端贪婪'
+              },
               positioningState: {
                 'deleveraging': '去杠杆 · 多头减仓', 'short-crowded': '空头拥挤', 'long-crowded': '多头拥挤',
                 'refilling': '杠杆回补 · 未拥挤', neutral: '中性', mixed: '方向分歧'
@@ -216,6 +221,8 @@ mi: miText['zh-CN'],
                 'news-sentiment-unavailable': '新闻舆情不可用',
                 'option-skew-unavailable': '期权偏斜读数不可用',
                 'option-skew-coverage-short': '期权偏斜历史不足 30 天',
+                'fear-greed-series-unavailable': '恐惧贪婪日序列读不到，档位与变化无从判断',
+                'fear-greed-band-streak-window-capped': '档内天数已到窗口边界，只能确定至少这么多天',
                 'macro-calendar-unavailable': '经济日历不可用', 'macro-calendar-empty': '经济日历为空',
                 'macro-calendar-consensus-unavailable': '缺少市场预期值', 'macro-calendar-query-not-wired': '经济日历未接线',
                 'reader-entered-value': '读者自己录入的数值',
@@ -2302,6 +2309,8 @@ mi: miText['en-US'],
               metric: {
                 'current-usd': 'Current', 'change-1d-usd': '1 day change', 'change-7d-usd': '7 day change', 'change-30d-usd': '30 day change',
                 'etf-net-flow-usd': 'ETF net flow', 'etf-net-flow-5d-usd': 'ETF 5-day cumulative net flow', 'etf-net-flow-20d-usd': 'ETF 20-day cumulative net flow', 'funding-rate-percent': 'Funding rate', 'fear-greed-index': 'Fear & Greed',
+                'fear-greed-band': 'Sentiment band', 'fear-greed-previous-band': 'Sentiment band at the previous release', 'fear-greed-change-points': 'Change since the previous release',
+                'fear-greed-band-streak-days': 'Readings in a row in this band', 'fear-greed-percentile': 'One-year percentile', 'fear-greed-percentile-basis-days': 'One-year percentile basis days',
                 'open-interest-notional-usd': 'Binance perpetual notional open interest', 'open-interest-change-24h-pct': 'Open interest 24h change', 'positioning-state': 'Positioning and funding state',
                 'divergence-escalation': 'Divergence set needing explanation', 'divergence-liquidity-leverage': 'Divergence: money shrinking while shorts build', 'divergence-flows-price': 'Divergence: spot outflow with price holding', 'divergence-narrative-price': 'Divergence: bearish news not priced',
                 'price-return-15m': '15-minute price return', 'price-return-2h': '2-hour price return',
@@ -2341,6 +2350,9 @@ mi: miText['en-US'],
               // 唯一 owner 见文件头 `registeredEventNames`。
               eventName: registeredEventNames['en-US'],
               lifecycleState: { scheduled: 'Scheduled', released: 'Released', cancelled: 'Cancelled' },
+              fearGreedBand: {
+                'extreme-fear': 'Extreme fear', fear: 'Fear', neutral: 'Neutral', greed: 'Greed', 'extreme-greed': 'Extreme greed'
+              },
               positioningState: {
                 'deleveraging': 'Deleveraging · longs cutting', 'short-crowded': 'Shorts crowded', 'long-crowded': 'Longs crowded',
                 'refilling': 'Refilling · not crowded', neutral: 'Neutral', mixed: 'Mixed'
@@ -2352,6 +2364,8 @@ mi: miText['en-US'],
                 'news-sentiment-unavailable': 'News sentiment unavailable',
                 'option-skew-unavailable': 'Option skew unavailable',
                 'option-skew-coverage-short': 'Option skew history under 30 days',
+                'fear-greed-series-unavailable': 'The daily Fear & Greed series could not be read, so its band and change cannot be judged',
+                'fear-greed-band-streak-window-capped': 'The streak reaches the edge of the window we can see, so only a lower bound is known',
                 'macro-calendar-unavailable': 'Economic calendar unavailable', 'macro-calendar-empty': 'Economic calendar empty',
                 'macro-calendar-consensus-unavailable': 'Market consensus missing', 'macro-calendar-query-not-wired': 'Economic calendar not wired',
                 'reader-entered-value': 'Figure the reader entered',

@@ -42,6 +42,14 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     'divergence-flows-price': '背离·现货流出而价格未跌',
     'divergence-narrative-price': '背离·看空消息未计价',
     'fear-greed-index': '恐惧与贪婪指数',
+    // 指数的「水平与时间结构」（用户 2026-12-07 的四层读法）：档位与变化由代码给，
+    // 模型不许拿分数按 24/49/50/74 自己划档，也不许自己算差值。
+    'fear-greed-band': '情绪档位',
+    'fear-greed-previous-band': '上一次发布的情绪档位',
+    'fear-greed-change-points': '与上一次发布相比的点数变化',
+    'fear-greed-band-streak-days': '档内连续读数天数',
+    'fear-greed-percentile': '一年分位',
+    'fear-greed-percentile-basis-days': '一年分位基数天数',
     // 期权偏斜（2026-11-28 进快照）：最新读数与五桶变化，两条腿与指数口径不同、不许相加。
     'option-skew-risk-reversal-points': 'BTC 期权偏斜（25Δ／30 天，波动点）',
     'option-skew-change-5d-points': 'BTC 期权偏斜 5 日变化（波动点）',
@@ -97,6 +105,17 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     gdp: 'GDP', fomc: '美联储议息会议'
   }),
   lifecycleState: Object.freeze({ scheduled: '待公布', released: '已公布', cancelled: '已取消' }),
+  /**
+   * 档位是**值**，不是标识符：`extreme-fear` 落进中文结论里没人读得懂。
+   * 五个词与卡片弧下方的档位词同义，边界只有一个来源（`resolveFearGreedSnapshotBucket`）。
+   */
+  fearGreedBand: Object.freeze({
+    'extreme-fear': '极端恐惧',
+    'fear': '恐惧',
+    'neutral': '中性',
+    'greed': '贪婪',
+    'extreme-greed': '极端贪婪'
+  }),
   positioningState: Object.freeze({
     'deleveraging': '去杠杆 · 多头减仓',
     'short-crowded': '空头拥挤',
@@ -160,6 +179,8 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.policyPathSourceUrlInvalid]: '政策路径来源链接无效',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewUnavailable]: '期权偏斜读数不可用',
     [MARKET_ANALYSIS_CONTEXT_CAVEATS.optionSkewCoverageShort]: '期权偏斜历史不足 30 天',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable]: '恐惧贪婪日序列读不到，档位与变化无从判断',
+    [MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped]: '档内天数已到窗口边界，只能确定至少这么多天',
     'odds-are-market-pricing': '预测市场盘口，不是官方预期',
     'projections-from-latest-sep-meeting': 'SEP 属最近一次发布会议'
   }),
@@ -176,6 +197,8 @@ export const analysisVocabularyRequiredIds = Object.freeze({
     ...Object.values(MARKET_ANALYSIS_MACRO_CALENDAR_FACT_METRICS),
     'current-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd',
     'funding-rate-percent', 'open-interest-notional-usd', 'open-interest-change-24h-pct', 'positioning-state', 'fear-greed-index',
+    'fear-greed-band', 'fear-greed-previous-band', 'fear-greed-change-points', 'fear-greed-band-streak-days',
+    'fear-greed-percentile', 'fear-greed-percentile-basis-days',
     'option-skew-risk-reversal-points', 'option-skew-change-5d-points', 'option-skew-coverage-days', 'price-return-15m', 'price-return-2h', 'price-return-8h', 'price-return-24h', 'price-return-3d', 'relative-return-2h',
     // 重点舆情：每条新闻作为一条事实进入快照，模型必须认得它的名字。
     'news-sentiment', 'event-excerpt',
@@ -190,5 +213,6 @@ export const analysisVocabularyRequiredIds = Object.freeze({
   ]),
   caveat: Object.freeze(Object.values(MARKET_ANALYSIS_CONTEXT_CAVEATS)),
   domain: Object.freeze(['macro', 'capital', 'sentiment', 'funding', 'cross-asset']),
+  fearGreedBand: Object.freeze(['extreme-fear', 'fear', 'neutral', 'greed', 'extreme-greed']),
   term: Object.freeze(['consensus'])
 })

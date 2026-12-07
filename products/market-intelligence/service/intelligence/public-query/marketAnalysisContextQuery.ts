@@ -160,7 +160,7 @@ export async function buildMarketAnalysisContext(
 
   if (requestedDomains.includes('sentiment')) {
     const legs = await readSentimentLegs(publicQueryService, input.asOf, safeQuery)
-    safeProject(() => projectSentiment(legs.index, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment')
+    safeProject(() => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment')
   } else observations.sentiment = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('funding')) {

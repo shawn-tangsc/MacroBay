@@ -13,7 +13,7 @@
  * the identifier itself when it is not registered, so an unnamed field stays visible instead
  * of silently disappearing.
  */
-export type MarketAnalysisReadableKind = 'domain' | 'metric' | 'subject' | 'eventName' | 'lifecycleState' | 'positioningState' | 'comparability' | 'caveat' | 'term'
+export type MarketAnalysisReadableKind = 'domain' | 'metric' | 'subject' | 'eventName' | 'lifecycleState' | 'positioningState' | 'fearGreedBand' | 'comparability' | 'caveat' | 'term'
 export type MarketAnalysisReadableLocale = 'zh-CN' | 'en-US'
 export type MarketAnalysisReadableNames = Readonly<Record<MarketAnalysisReadableKind, Readonly<Record<string, string>>>>
 
@@ -34,7 +34,7 @@ export const marketAnalysisReadableTextPolicy = Object.freeze({
    * Metrics that are flows: their sign is the message ("+3.14 亿" inflow versus "-2.02 亿"
    * outflow). Levels such as a stablecoin total must not show a sign.
    */
-  signedMetrics: ['etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'funding-rate-percent', 'surprise'],
+  signedMetrics: ['etf-net-flow-usd', 'etf-net-flow-5d-usd', 'etf-net-flow-20d-usd', 'change-1d-usd', 'change-7d-usd', 'change-30d-usd', 'funding-rate-percent', 'surprise', 'fear-greed-change-points'],
   /**
    * Decimals kept for a derived deviation. The raw value is floating-point arithmetic on two
    * display strings (`3.4 − 3.1 = 0.2999999999999998`); the reading projection rounds it, the
@@ -64,7 +64,8 @@ export function isSignedAnalysisMetric(metric: string): boolean {
 /** An empty vocabulary: every identifier then keeps its own name, and text is still scaled. */
 const emptyReadableNames: MarketAnalysisReadableNames = Object.freeze({
   domain: Object.freeze({}), metric: Object.freeze({}), subject: Object.freeze({}), eventName: Object.freeze({}),
-  lifecycleState: Object.freeze({}), positioningState: Object.freeze({}), comparability: Object.freeze({}), caveat: Object.freeze({}), term: Object.freeze({})
+  lifecycleState: Object.freeze({}), positioningState: Object.freeze({}), fearGreedBand: Object.freeze({}),
+  comparability: Object.freeze({}), caveat: Object.freeze({}), term: Object.freeze({})
 })
 
 /** The reader's name for an identifier, or the identifier itself when it is not registered. */
@@ -150,6 +151,10 @@ export function readableAnalysisFactValue(names: MarketAnalysisReadableNames, me
   // A state is a value, not an identifier the model should see raw: `deleveraging` in a Chinese
   // conclusion is exactly the defect the vocabulary exists to prevent.
   if (typeof value === 'string' && metric === 'positioning-state') return readableAnalysisName(names, 'positioningState', value)
+  // 情绪档位同理：`extreme-fear` 落进中文结论里没人读得懂。档位值只有一个来源
+  // （`resolveFearGreedSnapshotBucket`），这里只负责把它说成词。
+  if (typeof value === 'string' && metric === 'fear-greed-band') return readableAnalysisName(names, 'fearGreedBand', value)
+  if (typeof value === 'string' && metric === 'fear-greed-previous-band') return readableAnalysisName(names, 'fearGreedBand', value)
   return formatReadableAnalysisValue(value, unit, locale, isSignedAnalysisMetric(metric))
 }
 

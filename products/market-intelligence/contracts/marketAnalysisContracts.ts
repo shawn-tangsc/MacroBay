@@ -67,13 +67,9 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
   optionSkewUnavailable: 'option-skew-unavailable',
   /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
   optionSkewCoverageShort: 'option-skew-coverage-short',
-  /**
-   * 指数那一半的日序列这一跑没读到（或读到的分数与快照对不上）。
-   *
-   * 分数还在，情绪那一半照写；但这意味着档位、上一档、变化点数、档内天数、一年分位都**没有出处**。
-   * 必须点名，否则模型会拿分数自己按边界划档——同一天两个档位就是这么来的。
-   */
+  /** 日序列读不到（分数还在时，档位与变化就没有出处）；档内天数到了窗口边界只算「至少 N 天」。 */
   fearGreedSeriesUnavailable: 'fear-greed-series-unavailable',
+  fearGreedBandStreakWindowCapped: 'fear-greed-band-streak-window-capped',
   macroCalendarUnavailable: 'macro-calendar-unavailable',
   macroCalendarEmpty: 'macro-calendar-empty',
   macroCalendarConsensusUnavailable: 'macro-calendar-consensus-unavailable',

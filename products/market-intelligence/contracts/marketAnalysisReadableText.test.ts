@@ -19,12 +19,21 @@ const names: MarketAnalysisReadableNames = Object.freeze({
   eventName: Object.freeze({ 'core-cpi': '核心 CPI' }),
   lifecycleState: Object.freeze({ released: '已公布' }),
   positioningState: Object.freeze({ deleveraging: '去杠杆 · 多头减仓', neutral: '中性' }),
+  fearGreedBand: Object.freeze({ 'extreme-fear': '极端恐惧', neutral: '中性' }),
   comparability: Object.freeze({ comparable: '可比' }),
   caveat: Object.freeze({ 'macro-calendar-consensus-unavailable': '缺少市场预期值' }),
   term: Object.freeze({ consensus: '市场预期值' })
 })
 
 describe('readable analysis text', () => {
+  it('says a sentiment band in words instead of handing the model `extreme-fear`', () => {
+    // 与 positioning-state 同形：状态是**值**，不是一个该让模型原样抄过去的标识符。
+    expect(readableAnalysisFactValue(names, 'fear-greed-band', 'extreme-fear', null)).toBe('极端恐惧')
+    expect(readableAnalysisFactValue(names, 'fear-greed-previous-band', 'neutral', null)).toBe('中性')
+    // 未登记的档位退回标识符本身：看不见词，也好过悄悄消失。
+    expect(readableAnalysisFactValue(names, 'fear-greed-band', 'greed', null)).toBe('greed')
+  })
+
   it('scales stored USD integers instead of printing them raw', () => {
     expect(formatReadableUsdAmount(258_458_629_557.07956, 'zh-CN', false)).toBe('2584.59 亿美元')
     expect(formatReadableUsdAmount(314_300_000, 'zh-CN')).toBe('+3.14 亿美元')

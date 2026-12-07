@@ -1,11 +1,14 @@
 import type { AnalysisDomain, AgentFact } from '../../../contracts/marketAnalysisContracts'
 import { MARKET_ANALYSIS_CONTEXT_CAVEATS } from '../../../contracts/marketAnalysisContracts'
 import type {
+  FearGreedCardSection,
+  FearGreedSnapshotBucket,
   FearGreedSnapshotResult,
   OptionSkewCardSection,
   SentimentOptionsCardQueryInput,
   SentimentOptionsCardResult
 } from '../../../contracts/intelligenceQueryContracts'
+import { resolveFearGreedSnapshotBucket } from '../../../contracts/intelligenceQueryContracts'
 import type { MarketDivergenceResult } from '../../../contracts/marketDivergence'
 import { observation, type MarketAnalysisDomainObservation } from './domainObservationMerge'
 import { fact, pushDivergenceFacts } from './marketAnalysisContextProjection'
@@ -51,6 +54,8 @@ export const sentimentSkewFactPolicy = Object.freeze({
 
 export function projectSentiment(
   result: FearGreedSnapshotResult | undefined,
+  /** 指数那一半的日序列（最新在前）。快照查询本身只给一个分数，档位与变化都从这里算。 */
+  series: FearGreedCardSection | undefined,
   skew: OptionSkewCardSection | undefined,
   divergence: MarketDivergenceResult | undefined,
   asOf: string,
@@ -64,8 +69,9 @@ export function projectSentiment(
 
   let factCount = 0
   if (hasScore) {
-    facts.push(fact('sentiment', 'market', 'fear-greed-index', result.score, 'score', 'alternative-fear-greed', result.observedAt, asOf, 'comparable'))
+    facts.push(fact('sentiment', 'market', 'fear-greed-index', result.score, 'score', FEAR_GREED_SOURCE_ID, result.observedAt, asOf, 'comparable'))
     factCount += 1
+    factCount += projectFearGreedLevels(result.score, series, asOf, facts, caveats)
   }
   factCount += projectOptionSkew(skew, asOf, facts, caveats)
   factCount += pushDivergenceFacts('sentiment', divergence, asOf, facts, ['narrative-price'])
@@ -87,6 +93,99 @@ export function projectSentiment(
   }
   observations.sentiment = observation('missing', 'missing', 0, 0, ['sentiment-not-computed-as-of'])
   caveats.add('sentiment-not-computed-as-of')
+}
+
+const FEAR_GREED_SOURCE_ID = 'alternative-fear-greed'
+
+/**
+ * 指数的「水平与时间结构」四件事：档位、上一档、变化点数、档内连续天数，外加一年分位与基数。
+ *
+ * 为什么必须由这里给，而不是让模型拿分数自己算：
+ * - **档位**：五档边界只有一个来源（`resolveFearGreedSnapshotBucket`），模型按分数重划阈值的
+ *   那一天就是「同一天两个档位」。所以给词，不给分数让它自己判。
+ * - **上一档**：说「换了档」要两档比较，上一档也得由代码给，不能只给分数。
+ * - **变化点数**：`points[0] - points[1]` 只在这一处算，与闸门同源。
+ * - **档内连续天数**：按**发布读数**回溯（同档就 +1，跨档归 1），不是数日历日——中间缺一天发布
+ *   就少一个读数，说「第 3 天」等于替源编了一天。
+ * - **一年分位**：复用卡片那条 `computeFearGreedPercentile`（同一个函数、同一个 300 天门槛），
+ *   这里绝不写第二份分母。不足 300 天就不出这两条事实，与卡片「基数不够不显示分位」一致。
+ *
+ * 序列读不到（卡片那一半没读成）时**只加缺口**：分数还在，情绪那一半照写；档位与变化的缺口
+ * 必须点名，否则模型会自己划档。
+ */
+function projectFearGreedLevels(
+  score: number,
+  series: FearGreedCardSection | undefined,
+  asOf: string,
+  facts: AgentFact[],
+  caveats: Set<string>
+): number {
+  const points = series?.state === 'available' ? series.points : undefined
+  const latest = points?.[0]
+  if (points === undefined || latest === undefined) {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable)
+    return 0
+  }
+  // 两半各读一次、各算一次，理论上同源；真不同时宁可不出档位，也不许同一天出现两个档位。
+  if (latest.score !== score) {
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable)
+    return 0
+  }
+  const observedAt = latest.observedAt
+  const band = resolveFearGreedSnapshotBucket(latest.score)
+  if (band === undefined) {
+    // 分数越界：没有档位可说，也不许按分数猜一个。序列本身还在，缺口照写。
+    caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedSeriesUnavailable)
+    return 0
+  }
+  let count = 0
+  facts.push(fact('sentiment', 'market', 'fear-greed-band', band, null, FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+  count += 1
+
+  const previous = points[1]
+  if (previous !== undefined) {
+    const previousBand = resolveFearGreedSnapshotBucket(previous.score)
+    if (previousBand !== undefined) {
+      facts.push(fact('sentiment', 'market', 'fear-greed-previous-band', previousBand, null, FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+      count += 1
+    }
+    // 整点差：分数本身就是整数，这里不做四舍五入的二次加工。
+    //
+    // unit 用 `points` 而不是 `score`：`points` 在 `signedMetrics` 里，涨也带 `+`；
+    // 用 `score` 会只在下行时看得见负号，上行读成「7」。另外**与日报的
+    // `publicationChange` 不同源**（那边基准是「上一次生成读到的读数」，这边是序列上一个日点），
+    // 两个数不许合并、不许互相校验。
+    facts.push(fact('sentiment', 'market', 'fear-greed-change-points', latest.score - previous.score, 'points', FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+    count += 1
+  }
+
+  const bandStreakDays = countBandStreak(points, band)
+  facts.push(fact('sentiment', 'market', 'fear-greed-band-streak-days', bandStreakDays, null, FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+  count += 1
+  // 正好数到序列末尾 = 可能还在往前延伸，只是窗口到这儿为止。
+  // 这时「拿不到」不能写成「确实是 30 天」：记缺口，正文只说「至少 N 天」。
+  if (bandStreakDays === points.length) caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.fearGreedBandStreakWindowCapped)
+
+  // 分位读卡片已经算好的那一份：卡片用**全序列**算（`readFearGreedDailyPoints` 的全部日点），
+  // 而这里的 `points` 是它按 30 天窗口过滤后的序列——拿它重算，300 天基数永远不够，
+  // 分位这两条事实就永远出不来（架构师 2026-12-07 退签时抓到的阻断项）。
+  const percentile = series?.state === 'available' ? series.percentile : undefined
+  if (percentile !== undefined) {
+    facts.push(fact('sentiment', 'market', 'fear-greed-percentile', percentile.value, 'percent', FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+    facts.push(fact('sentiment', 'market', 'fear-greed-percentile-basis-days', percentile.basisDays, null, FEAR_GREED_SOURCE_ID, observedAt, asOf, 'comparable'))
+    count += 2
+  }
+  return count
+}
+
+/** 连续第几个发布读数落在同一档；跨档即归 1（第一天就是 1，不是 0）。 */
+function countBandStreak(points: readonly { bucket: FearGreedSnapshotBucket }[], band: FearGreedSnapshotBucket): number {
+  let streak = 1
+  for (let index = 1; index < points.length; index += 1) {
+    if (points[index]!.bucket !== band) break
+    streak += 1
+  }
+  return streak
 }
 
 /**
@@ -159,6 +258,11 @@ export type SentimentLegService = Readonly<{
 
 export type SentimentLegReadings = Readonly<{
   index: FearGreedSnapshotResult | undefined
+  /**
+   * 指数那一半（含日序列）。**同一张卡已经读过它**，这里只是把它带出来，不另读一次：
+   * 快照查询只给一个分数，档位、变化、档内天数、一年分位全要序列。
+   */
+  indexSeries: FearGreedCardSection | undefined
   skew: OptionSkewCardSection | undefined
 }>
 
@@ -168,15 +272,17 @@ export async function readSentimentLegs(
   safeQuery: <T>(read: () => Promise<T>) => Promise<T | undefined>
 ): Promise<SentimentLegReadings> {
   const index = await safeQuery(() => service.queryFearGreedSnapshot({ asOf }))
-  const readSkew = service.querySentimentOptionsCard
-  if (readSkew === undefined) return { index, skew: undefined }
-  const card = await safeQuery(() => readSkew({
+  const readCard = service.querySentimentOptionsCard
+  // 没接线：两条腿都按「这一版没读它」处理，不加缺口——与「读了读不到」是两件事。
+  if (readCard === undefined) return { index, indexSeries: undefined, skew: undefined }
+  const card = await safeQuery(() => readCard({
     asOf,
     timeZone: 'UTC',
     windowDays: sentimentOptionsCardPolicy.windowDays[0]
   }))
   return {
     index,
+    indexSeries: card?.fearGreed,
     skew: card?.optionSkew ?? { state: 'unavailable' as const, failureCode: 'option-skew-query-unavailable' as const }
   }
 }
