@@ -42,11 +42,24 @@ export const newsInterpretationSectionOrder: readonly NewsInterpretationSectionK
 export const newsInterpretationReceivedLine: Readonly<Record<'zh-CN' | 'en-US', string>> =
   newsInterpretationTemplateText.receivedLine
 
+/**
+ * 段 1 第二行说的是**新闻里那件事的发生时间**（用户 2026-12-07 纠正），不是新闻发布时间。
+ *
+ * 正文写明了时点就写出来（能按发布时间换算就换算，换算不确定就照原文写）；正文没写就由模板
+ * 印固定句 `eventTimeMissing`。**绝不许拿发布时间顶上**——那是编事实。
+ */
 export type NewsInterpretationTextInput = Readonly<{
-  /** 段 1 的第二行：真实收到/发布时刻（代码填，模型不写）。 */
-  whenText: string
-  /** 段 1 的来源名（与时刻同一行，`·` 分隔）；缺省只印时刻。 */
+  /** 事件发生时间：模型从正文抽出的「原文表述」，或已换算好的可读时刻；没写就不传。 */
+  eventTimeText?: string
+  /** 来源名（与事件时间同一行，`·` 分隔，如「币安广场」）。 */
   sourceLabel?: string
+  /**
+   * @deprecated 过渡签名，只为还没切过来的调用方编译得过（AI分析 正在跟着改）。
+   * **一律忽略**：里面是发布时间，印出来就是编事实。切完即删。
+   */
+  when?: Readonly<{ kind: 'published' | 'received'; text: string }>
+  /** @deprecated 同上，忽略。 */
+  whenText?: string
   /** 段 2：谁、做了什么、哪家说的。 */
   what: string
   /** 段 3：哪个资产/板块、走什么传导。 */
@@ -68,7 +81,12 @@ export function renderNewsInterpretationText(
   language: 'zh-CN' | 'en-US'
 ): string {
   const titles = newsInterpretationSectionTitles[language]
-  const whenLine = [input.whenText.trim(), input.sourceLabel?.trim()].filter(Boolean).join(' · ')
+  // 段 1 第二行：事件发生时间。正文没写就印固定句（进 contracts，一处字面量）。
+  // 传来的 `when` / `whenText` 是发布时间——**不印**，印了就成编事实。
+  const eventTime = input.eventTimeText?.trim()
+  const whenLine = [eventTime === undefined || eventTime.length === 0
+    ? newsInterpretationTemplateText.eventTimeMissing[language]
+    : eventTime, input.sourceLabel?.trim()].filter(Boolean).join(' · ')
   const bodies: Partial<Record<NewsInterpretationSectionKey, string>> = {
     when: whenLine,
     what: input.what.trim(),

@@ -12,12 +12,23 @@ export type NewsInterpretationTemplateLanguage = 'zh-CN' | 'en-US'
 export const newsInterpretationTemplateText: Readonly<{
   /** 第一行固定文案（用户 2026-12-07 原话）；补跑时也照写，真实时刻在下一行。 */
   receivedLine: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
+  /**
+   * 正文里没写事件发生时间时的**固定句**（用户 2026-12-07）。
+   *
+   * 段 1 第二行说的是「新闻里那件事什么时候发生」，不是新闻发布时间——发布时间在原文链接里就有。
+   * 正文没写就如实说这一句；**绝不许拿发布时间顶上**，那是编事实。
+   */
+  eventTimeMissing: Readonly<Record<NewsInterpretationTemplateLanguage, string>>
   /** 五段标题：顺序由模板常量给，这里只给名字。 */
   sectionTitles: Readonly<Record<NewsInterpretationTemplateLanguage, Readonly<Record<'when' | 'what' | 'market' | 'judgement' | 'source', string>>>>
 }> = Object.freeze({
   receivedLine: Object.freeze({
     'zh-CN': '刚刚收到消息',
     'en-US': 'Just received'
+  }),
+  eventTimeMissing: Object.freeze({
+    'zh-CN': '新闻未写明事件发生时间',
+    'en-US': 'The news does not state when the event happened'
   }),
   sectionTitles: Object.freeze({
     'zh-CN': Object.freeze({

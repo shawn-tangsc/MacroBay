@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import {
   newsInterpretationReceivedLine, newsInterpretationSectionOrder, newsInterpretationSectionTitles,
   newsInterpretationShapeRule, renderNewsInterpretationText
 } from './newsInterpretationTemplate'
 
 /**
- * 舆情解读的最终标准文案（用户 2026-12-07）：固定五段、顺序不许变、第一句固定「刚刚收到消息」。
- *
- * 这里钉的是**渲染结果本身**——顺序、标题、第一行、链接段的有无。任一段挪位或删掉，断言直接红。
+ * 舆情解读的最终标准文案（用户 2026-12-07）：
+ * 固定五段、顺序不许变、第一行固定「刚刚收到消息」；第二行是**事件发生时间**（不是发布时间）。
  */
 const base = {
-  whenText: '12-07 15:24',
   sourceLabel: '币安广场',
   what: '币安因公钥已暴露，将约 24.86 万枚比特币转入新钱包。',
   market: '影响 BTC 现货与托管信心，经交易所净流出传导。',
@@ -20,32 +19,46 @@ const base = {
 
 describe('五段标准文案', () => {
   it('renders the five sections in the fixed order, with the fixed first line', () => {
-    const text = renderNewsInterpretationText({ ...base, sourceUrl: 'https://example.com/news/1' }, 'zh-CN')
+    const text = renderNewsInterpretationText(
+      { ...base, eventTimeText: '据称在本周四', sourceUrl: 'https://example.com/news/1' }, 'zh-CN'
+    )
     const titles = newsInterpretationSectionTitles['zh-CN']
     expect(text).toBe([
-      `${newsInterpretationReceivedLine['zh-CN']}\n12-07 15:24 · 币安广场`,
+      `${newsInterpretationReceivedLine['zh-CN']}\n据称在本周四 · 币安广场`,
       `${titles.what}\n${base.what}`,
       `${titles.market}\n${base.market}`,
       `${titles.judgement}\n${base.judgement}`,
       `${titles.source}\n\nhttps://example.com/news/1`
     ].join('\n\n'))
-    // 顺序由常量一份决定：任何一段被挪位，上面整串比较就红。
     expect(newsInterpretationSectionOrder).toEqual(['when', 'what', 'market', 'judgement', 'source'])
   })
 
-  it('keeps the real time on the second line even when the reading is a catch-up run', () => {
-    // 补跑时「刚刚」与真实时刻不符：第一句按用户定的固定文案，第二行必须是真实时刻，不写「刚刚」。
-    const text = renderNewsInterpretationText({ ...base, whenText: '12-07 12:00', sourceLabel: 'CoinDesk' }, 'zh-CN')
+  it('says the news never stated when the event happened, instead of leaving the line out', () => {
+    const text = renderNewsInterpretationText(base, 'zh-CN')
     const lines = text.split('\n')
     expect(lines[0]).toBe('刚刚收到消息')
-    expect(lines[1]).toBe('12-07 12:00 · CoinDesk')
-    expect(lines[1]).not.toContain('刚刚')
+    expect(lines[1]).toBe(`${newsInterpretationTemplateText.eventTimeMissing['zh-CN']} · 币安广场`)
   })
 
-  it('uses the English fixed line for an English reader, never the Chinese one', () => {
-    const text = renderNewsInterpretationText(base, 'en-US')
-    expect(text.split('\n')[0]).toBe('Just received')
-    expect(text).not.toContain('刚刚收到消息')
+  it('never prints the publication time in the first section', () => {
+    // 发布时间在原文链接里就有；把它印在段 1 等于把「新闻发布」说成「事件发生」——编事实。
+    const text = renderNewsInterpretationText({
+      ...base,
+      // 过渡签名：旧调用方还在传发布时间，模板必须忽略它。
+      when: { kind: 'published', text: '12-07 16:20' },
+      whenText: '12-07 16:20'
+    }, 'zh-CN')
+    expect(text).not.toContain('12-07 16:20')
+    expect(text.split('\n')[1]).toBe(`${newsInterpretationTemplateText.eventTimeMissing['zh-CN']} · 币安广场`)
+  })
+
+  it('uses the English fixed lines for an English reader, never the Chinese ones', () => {
+    const withTime = renderNewsInterpretationText({ ...base, eventTimeText: 'reportedly on Thursday' }, 'en-US')
+    expect(withTime.split('\n')[0]).toBe(newsInterpretationReceivedLine['en-US'])
+    expect(withTime).not.toContain('刚刚收到消息')
+    const without = renderNewsInterpretationText(base, 'en-US')
+    expect(without).toContain(newsInterpretationTemplateText.eventTimeMissing['en-US'])
+    expect(without).not.toContain('新闻未写明事件发生时间')
   })
 
   it('drops the source section entirely when the link is missing or not http(s)', () => {
