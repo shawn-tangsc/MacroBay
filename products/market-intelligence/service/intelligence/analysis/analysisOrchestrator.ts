@@ -26,7 +26,7 @@ import type { SignificanceSignal } from './significanceChangeMatcher'
 import { frozenEvidenceForRun } from './analysisFrozenEvidence'
 import { repairMessage } from './analysisModelRepair'
 import { resolveAnalysisNewsAnchor } from './analysisNewsAnchor'
-import { resolveModelForRun } from './analysisRunModelResolution'
+import { resolveModelForRunGate } from './analysisRunModelResolution'
 import { createRunTermination, type AnalysisOrchestratorResult } from './analysisRunTermination'
 import type { AnalysisFailureNoticeDecision } from './analysisFailureNotices'
 import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepository'
@@ -117,6 +117,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
    */
   resolveAnalysisModel?: () => Promise<Readonly<{ providerId: string; modelId: string }> | null>
   /**
+   * 供应商的地址（用来判「本机/内网」）。产品侧目前没有 provider 记录读口，装配处给不出就只按
+   * 供应商分类判——不假装按地址也判过了。
+   */
+  providerBaseUrlOf?: (providerId: string) => string | undefined
+  /**
    * 调用前把打算用的模型写回运行行：失败的那次也要留得下「用的是谁」。
    * 返回是否真的写入了（并发/已终态时可能不写）。
    */
@@ -160,17 +165,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerError, 'network-not-ready')
       }
     }
-    // 调用前必须有模型：运行行没带（启动恢复补排的旧行）就从设置里解析一次，解析不到就不发调用。
-    const runModel = await resolveModelForRun(deps, runRecord)
-    if (!runModel) {
-      // 只有注入了解析器（产品装配）才把「解析不出来」当成失败；headless/窄测试没有读者可问，
-      // 继续按平台默认模型调用，这是文档写明的缺省而不是放行。
-      if (deps.resolveAnalysisModel) {
-        return fail(runRecord.id, 'failed', MARKET_ANALYSIS_ERROR_CODES.providerNotReady, 'model-not-selected')
-      }
-    } else if (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId) {
-      deps.recordRunModel?.(runRecord.id, runModel)
-    }
+    // 调用前必须有模型，而且**不许是本地/内网模型**（两个出口在 `resolveModelForRunGate` 一处：
+    // 解析不出来 vs 解析出来但不许用，各写一遍就会长出两套说法）。
+    const gate = await resolveModelForRunGate(deps, runRecord)
+    if (gate.state === 'refused') return fail(runRecord.id, 'failed', gate.code, gate.detail)
+    const runModel = gate.model
+    if (runModel && (runRecord.modelProviderId !== runModel.providerId || runRecord.modelId !== runModel.modelId)) deps.recordRunModel?.(runRecord.id, runModel)
 
     // 冻结证据的构造（快照哈希、可用事实、变更摘要里的数、语言）在 `analysisFrozenEvidence` 一处。
     const frozen = await frozenEvidenceForRun({

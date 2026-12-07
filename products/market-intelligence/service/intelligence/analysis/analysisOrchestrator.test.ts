@@ -1368,6 +1368,68 @@ describe('analysisOrchestrator', () => {
     expect(invoke.mock.calls[0]?.[0]).toMatchObject({ providerId: 'provider-9', modelId: 'model-9' })
   })
 
+  it('refuses a run bound to a local provider: 解读不许跑在本机模型上', async () => {
+    // 用户 2026-12-08：本机那台千问只做评分与翻译，解读在云端。判据落在「解析模型」这一层，
+    // 市场线与新闻线共用同一个编排器，所以一处就管两条线。
+    const invoke = vi.fn()
+    const run = {
+      id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
+      analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: 'key', status: 'queued', attempt: 1,
+      retryOfRunId: null, modelProviderId: 'ollama', modelId: 'qwen2.5-7b', policyVersion: 'policy', promptVersion: 'market-analysis-v1',
+      skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null,
+      failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null
+    }
+    const updateRunStatus = vi.fn()
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => run, updateRunStatus }),
+      structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toMatchObject({
+      status: 'failed', errorCode: 'analysis-local-model-not-allowed'
+    })
+    // 一次模型调用都没发出去。
+    expect(invoke).not.toHaveBeenCalled()
+    expect(updateRunStatus).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed', failureCode: 'analysis-local-model-not-allowed' }))
+  })
+
+  it('refuses a custom provider whose address is on the LAN (按主机判，不只按 provider id)', async () => {
+    const invoke = vi.fn()
+    const run = {
+      id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
+      analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: 'key', status: 'queued', attempt: 1,
+      retryOfRunId: null, modelProviderId: 'my-cloud', modelId: 'qwen-max', policyVersion: 'policy', promptVersion: 'market-analysis-v1',
+      skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null,
+      failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => run }),
+      providerBaseUrlOf: () => 'http://192.168.0.182:8090/v1',
+      structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toMatchObject({
+      status: 'failed', errorCode: 'analysis-local-model-not-allowed'
+    })
+    expect(invoke).not.toHaveBeenCalled()
+  })
+
+  it('still runs a cloud provider (反向用例：别一刀切挡死正常路径)', async () => {
+    const invoke = vi.fn(async (_request: unknown) => ({ ok: true as const, output: validOutput(), providerId: 'provider-9', modelId: 'model-9', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+    const run = {
+      id: 'mi-ar-1', schemaVersion: 1, analysisKind: 'market', eventGroupId: 'mi-eg-1', snapshotId: 'mi-es-1', snapshotHash: 'snapshot-hash',
+      analysisPhase: 'initial', triggerKey: 'macro.actual.first-confirmed', idempotencyKey: 'key', status: 'queued', attempt: 1,
+      retryOfRunId: null, modelProviderId: 'provider-9', modelId: 'model-9', policyVersion: 'policy', promptVersion: 'market-analysis-v1',
+      skillVersion: 'market-analysis-v1', outputSchemaVersion: 1, jobRunId: null, traceId: null, failureCode: null,
+      failureDetailCode: null, queuedAt: asOf, startedAt: null, completedAt: null
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({ getRun: () => run }),
+      providerBaseUrlOf: () => 'https://api.example.com/v1',
+      structuredModelInvocation: { invoke } as never, now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toMatchObject({ status: 'succeeded' })
+    expect(invoke).toHaveBeenCalledTimes(1)
+  })
+
   it('records a caller-cancelled model call as cancelled, not as a timeout', async () => {
     const updateRunStatus = vi.fn()
     const commitSuccessfulAnalysis = vi.fn()
