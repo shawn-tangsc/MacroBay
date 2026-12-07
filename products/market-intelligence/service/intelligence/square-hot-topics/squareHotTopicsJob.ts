@@ -29,6 +29,11 @@ export type SquareHotTopicsJobDeps = Readonly<{
   log?: (entry: Readonly<{ level: 'info' | 'warn'; message: string; fields: Readonly<Record<string, unknown>> }>) => void
   /** 距上一次成功抓取已超过一个周期（或从没抓过）时，注册后立刻补一次，别让人干等 30 分钟。 */
   catchUpDue?: () => boolean
+  /**
+   * 抓到之后的热点线处理（批量分类 → 阈值 → 三段解读）。
+   * 失败只留痕，**不把这一轮采集算失败**：榜单已经落库，处理可以下一轮重试。
+   */
+  process?: () => Promise<void>
 }>
 
 /** 这一轮抓到了什么：成功写行数与时刻，失败写码——补跑与调度两条路共用一句。 */
@@ -55,6 +60,20 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
           ...(result.htmlExcerpt === undefined ? {} : { htmlExcerpt: result.htmlExcerpt })
         }
     })
+  }
+
+  /** 采集成功后的处理；失败写一行具名日志，不抛回采集（采集结果已经是事实）。 */
+  async function processAfterCapture(result: SquareHotTopicsRunResult): Promise<void> {
+    if (result.state !== 'captured' || deps.process === undefined) return
+    try {
+      await deps.process()
+    } catch (error) {
+      deps.log?.({
+        level: 'warn',
+        message: 'Square hot topics processing failed',
+        fields: { marker: 'mi.square-hot-topics.process', state: 'failed', reason: error instanceof Error ? error.name : 'Error' }
+      })
+    }
   }
 
   return {
@@ -106,6 +125,7 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
       try {
         const result = await deps.collect()
         logOutcome(result.state === 'captured' ? 'info' : 'warn', result)
+        await processAfterCapture(result)
         return result
       } catch (error) {
         // 抛异常也要有字：名字带上，不把启动链拖死（这条采集不是读者在等的东西）。
@@ -127,6 +147,7 @@ export function createSquareHotTopicsJob(deps: SquareHotTopicsJobDeps) {
           const result = await deps.collect()
           await context.log({ level: result.state === 'captured' ? 'info' : 'warn', message: outcomeMessage(result) })
           logOutcome(result.state === 'captured' ? 'info' : 'warn', result)
+          await processAfterCapture(result)
         } catch (error) {
           const name = error instanceof Error ? error.name : 'Error'
           await context.log({ level: 'warn', message: `Square hot topics not captured: threw:${name}` })

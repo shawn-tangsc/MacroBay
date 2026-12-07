@@ -39,6 +39,15 @@ export type SquareHotTopicsLatest = Readonly<{
   stale: boolean
 }>
 
+/** 申猴批量分类的一条结果（与提示词输出一一对应）。 */
+export type SquareHotTopicClassification = Readonly<{
+  coin?: string
+  sector?: string
+  eventKind: string
+  importance: number
+  why?: string
+}>
+
 /** 当前一份榜单里每个话题的状态（`listTopicStates` 的返回；下一段批量分类也读它）。 */
 export type SquareHotTopicTopicState = Readonly<{
   slug: string
@@ -57,6 +66,9 @@ export type SquareHotTopicTopicState = Readonly<{
   eventKind?: string
   interpretedState: SquareHotTopicInterpretedState
   reasonCode?: string
+  classificationJson?: string
+  interpretation?: string
+  interpretedAt?: string
 }>
 
 /** 生命周期列（幂等迁移：旧库逐列 `add column`，已有列在 SQLite 里报 duplicate、忽略）。 */
@@ -71,7 +83,11 @@ const LIFECYCLE_COLUMNS = [
   ['importance', 'integer'],
   ['event_kind', 'text'],
   ['interpreted_state', 'text'],
-  ['reason_code', 'text']
+  ['reason_code', 'text'],
+  ['slug', 'text'],
+  ['classification_json', 'text'],
+  ['interpretation_zh', 'text'],
+  ['interpreted_at', 'text']
 ] as const
 
 const CREATE_TABLE_SQL = `
@@ -95,6 +111,10 @@ const CREATE_TABLE_SQL = `
     event_kind text,
     interpreted_state text,
     reason_code text,
+    slug text,
+    classification_json text,
+    interpretation_zh text,
+    interpreted_at text,
     primary key (captured_at, rank)
   );
 `
@@ -103,8 +123,9 @@ const INSERT_SQL = `
   insert into square_hot_topic (
     captured_at, rank, topic_tag, topic_url, coin_symbol, coin_change, discussing_count, source_page,
     first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
-    classify_state, importance, event_kind, interpreted_state, reason_code
-  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    classify_state, importance, event_kind, interpreted_state, reason_code,
+    slug, classification_json, interpretation_zh, interpreted_at
+  ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 export function createSquareHotTopicsStore(filePath: string) {
@@ -118,7 +139,8 @@ export function createSquareHotTopicsStore(filePath: string) {
     const rows = db.prepare(`
       select rank, topic_tag, topic_url, discussing_count, captured_at,
              first_seen_at, last_seen_at, seen_count, discussing_first, rank_prev, discussing_prev,
-             classify_state, importance, event_kind, interpreted_state, reason_code
+             classify_state, importance, event_kind, interpreted_state, reason_code,
+             slug, classification_json, interpretation_zh, interpreted_at
       from square_hot_topic order by rank asc
     `).all() as Array<Record<string, unknown>>
     return rows.flatMap((row) => {
@@ -146,12 +168,63 @@ export function createSquareHotTopicsStore(filePath: string) {
         ...(row.importance == null ? {} : { importance: Number(row.importance) }),
         ...(row.event_kind == null ? {} : { eventKind: String(row.event_kind) }),
         interpretedState: isSquareHotTopicInterpretedState(row.interpreted_state) ? row.interpreted_state : 'none',
-        ...(row.reason_code == null ? {} : { reasonCode: String(row.reason_code) })
+        ...(row.reason_code == null ? {} : { reasonCode: String(row.reason_code) }),
+        ...(row.classification_json == null ? {} : { classificationJson: String(row.classification_json) }),
+        ...(row.interpretation_zh == null ? {} : { interpretation: String(row.interpretation_zh) }),
+        ...(row.interpreted_at == null ? {} : { interpretedAt: String(row.interpreted_at) })
       }]
     })
   }
 
   return {
+    /**
+     * 批量分类成功后落一条：分类状态、重要性、事件类与分类原文（币种/板块/why）。
+     * `interpretedState` 由调用方按阈值给：过阈值进 `pending`，否则 `none`。
+     */
+    applyTopicClassification(input: {
+      slug: string
+      classification: SquareHotTopicClassification
+      interpretedState: 'pending' | 'none'
+    }): void {
+      db.prepare(`
+        update square_hot_topic
+        set classify_state = 'classified', importance = ?, event_kind = ?, classification_json = ?,
+            reason_code = null, interpreted_state = ?
+        where slug = ?
+      `).run(
+        input.classification.importance,
+        input.classification.eventKind,
+        JSON.stringify(input.classification),
+        input.interpretedState,
+        input.slug
+      )
+    },
+
+    /** 某条分类输出坏了：只把这一条留回 pending，记具名码，下轮重试。 */
+    markTopicClassifyInvalid(slug: string, code: string): void {
+      db.prepare(`update square_hot_topic set classify_state = 'pending', reason_code = ? where slug = ?`).run(code, slug)
+    },
+
+    /** 整批调用失败：所有待判话题留回 pending，不静默标成已判。 */
+    markTopicClassifyFailed(slugs: readonly string[], code: string): void {
+      const update = db.prepare(`update square_hot_topic set classify_state = 'pending', reason_code = ? where slug = ?`)
+      for (const slug of slugs) update.run(code, slug)
+    },
+
+    /** 三段解读落库：正文含代码前置的身份行；解读状态 done。 */
+    applyTopicInterpretation(input: { slug: string; interpretation: string; interpretedAt: string }): void {
+      db.prepare(`
+        update square_hot_topic
+        set interpreted_state = 'done', interpretation_zh = ?, interpreted_at = ?, reason_code = null
+        where slug = ?
+      `).run(input.interpretation, input.interpretedAt, input.slug)
+    },
+
+    /** 解读调用/校验失败：状态 failed（不再自动重试这条解读），原因具名。 */
+    markTopicInterpretationFailed(slug: string, code: string): void {
+      db.prepare(`update square_hot_topic set interpreted_state = 'failed', reason_code = ? where slug = ?`).run(code, slug)
+    },
+
     /**
      * 用新的一次抓取替换旧的那一次。整表只留最近一份：榜单是「现在怎么样」，不是历史序列。
      * 状态机在删除之前用**上一版的状态 + 本轮抓取**算好；在一个事务里删旧插新——
@@ -186,7 +259,11 @@ export function createSquareHotTopicsStore(filePath: string) {
             state.importance ?? null,
             state.eventKind ?? null,
             state.interpretedState,
-            state.reasonCode ?? null
+            state.reasonCode ?? null,
+            state.slug,
+            state.classificationJson ?? null,
+            state.interpretation ?? null,
+            state.interpretedAt ?? null
           )
         }
         db.exec('commit')
