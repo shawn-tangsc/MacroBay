@@ -43,16 +43,16 @@ describe('多空比契约', () => {
       firstObservedAt: '2026-11-30T05:00:00.000Z', lastObservedAt: '2026-12-07T05:00:00.000Z',
       asOf, barMs: hour, windowMs: sevenDays
     })).toBe(true)
-    // 末点落后两个桶：这段没数据，不能当成「到 now」。
+    // 落后两个桶允许：一刻钟那根还在形成，时间戳是起点（真机实测 17:23 最新已收盘是 16:00）。
     expect(coversRatioWindow({
       firstObservedAt: '2026-11-30T05:00:00.000Z', lastObservedAt: '2026-12-07T03:00:00.000Z',
       asOf, barMs: hour, windowMs: sevenDays
-    })).toBe(false)
-    // 落后一个桶允许（最近一小时的结算还没出来）。
-    expect(coversRatioWindow({
-      firstObservedAt: '2026-11-30T05:00:00.000Z', lastObservedAt: '2026-12-07T04:00:00.000Z',
-      asOf, barMs: hour, windowMs: sevenDays
     })).toBe(true)
+    // 落后三个桶：这段真的没数据，不能当成「到 now」。
+    expect(coversRatioWindow({
+      firstObservedAt: '2026-11-30T05:00:00.000Z', lastObservedAt: '2026-12-07T02:00:00.000Z',
+      asOf, barMs: hour, windowMs: sevenDays
+    })).toBe(false)
   })
 
   it('末点晚于 asOf 不是覆盖，是拿未来数据', () => {

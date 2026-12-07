@@ -73,8 +73,15 @@ export function coversRatioWindow(input: Readonly<{
   if (!Number.isSafeInteger(input.barMs) || input.barMs <= 0) return false
   if (!Number.isSafeInteger(input.windowMs) || input.windowMs <= 0) return false
   if (last < first || last > asOf) return false
-  // 末点允许比 asOf 早一个桶（最近一小时可能还没结算完），再多就不算「到现在」。
-  if (asOf - last > input.barMs) return false
+  /*
+   * 末点允许比 `asOf` 早**两个**桶。
+   *
+   * 一小时一点的时间戳是这一小时的**起点**：17:23 时最新的已收盘桶是 16:00 那根（它覆盖
+   * 16:00–17:00），于是末点比 asOf 早 83 分钟——按一个桶判会把正常数据判成「没到今天」。
+   * 两个桶覆盖「当前这根还在形成」这一种正常情形；再多就是真的落后了。
+   * 这条是 2026-12-07 用真实响应跑出来的：按一个桶判，BTC/ETH 都读不到。
+   */
+  if (asOf - last > 2 * input.barMs) return false
   return asOf - first + input.barMs >= input.windowMs
 }
 
