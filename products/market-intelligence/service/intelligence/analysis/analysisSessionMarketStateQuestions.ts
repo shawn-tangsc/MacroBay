@@ -1,0 +1,41 @@
+import type { SessionOpenQuestion } from './analysisSessionDialoguePrototype'
+
+/**
+ * 子鼠（市场状态）六问的题面。
+ *
+ * 从 `analysisSessionProfiles` 抽出来（2026-12-08）：那份文件已越过 500 行硬线（506），
+ * 而这一块是完整、自足的配置。**只搬不改**，导入路径由原文件原样 re-export。
+ */
+export const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
+  {
+    id: 'move',
+    zh: '第一句只说**谁在动、朝哪个方向**，以及这意味什么——**第一句不许出现任何数字、百分比或窗口词**（数字全部留到下一问的依据段）。第二句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
+    en: 'The first sentence names **who is moving and which way**, and what that means — **no numbers, percentages or window words in the first sentence** (all figures belong to the evidence question). From the second sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. Say now for what is happening and just now or last time for the previous reading. ”**Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
+  },
+  {
+    id: 'nature',
+    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。看的是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。**至少三条腿有读数才可以用「共振」这个词**；不足三条就明说「现在只有加密在交易，另外几条腿未开市或还没更新」，并且不许据此给方向——那是时段造成的，不是市场信号。',
+    en: 'How strong is this co-movement, and what shape does it have — all legs the same way, only BTC and ETH together, or each on its own? Base it on which readings share a sign, which do not, and how far apart the sizes are.'
+  },
+  {
+    id: 'sync',
+    zh: '这种同向是怎么来的？走避险那条（美元走强、黄金也走强、风险资产走弱），还是走折现率那条（美元走强、黄金走弱），还是普涨（美元走弱）。有事件在推就点名是哪一场；没有就写缺口，不要猜。',
+    en: 'Where does this co-movement come from: the safe-haven route (dollar and gold both up, risk assets down), the discount-rate route (dollar up, gold down), or a broad rally (dollar down)? Name the event if one is driving it; if none is known, say it is missing.'
+  },
+  {
+    id: 'watch',
+    zh: '这种共振接下来靠什么判断是延续还是瓦解？给两三条可判定的观察点，每条写清「看到什么算它变了」（例如美元 1 小时收益由正转负、BTC 对 ETH 的相对收益回到零附近）。只用上面引用过的读数；不预测价位、不编百分比。',
+    en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
+  },
+  {
+    // chip 仍排在 plan 之前：动作那一段写完要能读到这一行的**方向**（置信度已从读者可见处去掉）。
+    id: 'chip',
+    zh: '只回答一行：方向：偏多/偏空/震荡。判不出方向写「暂不判断」，不要写成「震荡」。',
+    en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
+  },
+  {
+    id: 'plan',
+    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
+    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
+  },
+])

@@ -7,6 +7,7 @@ import {
 } from './analysisSessionDialoguePrototype'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { specsOf } from './analysisSessionQuestionSpecs'
+import { MARKET_STATE_QUESTIONS } from './analysisSessionMarketStateQuestions'
 
 /**
  * 多轮问答按档位**参数化**（用户 2026-12-06 23:0x）：酉鸡（盘口）、辰龙（发布解读）、
@@ -148,39 +149,6 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
  * 3. **题面与正文只用读者说法**：不出现「这一拍 / 本拍 / 切片 / 快照 / 触发」，
  *    说「现在」「这一段」「这几条读数」。
  */
-const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
-  {
-    id: 'move',
-    zh: '第一句只说**谁在动、朝哪个方向**，以及这意味什么——**第一句不许出现任何数字、百分比或窗口词**（数字全部留到下一问的依据段）。第二句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离。**不足三条腿有读数时，不许用「共振」这个词**，要明说「现在只有加密在交易，其余腿未开市或未更新」，且不许据此给方向——那是时段造成的，不是行情。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这次没给到我」说成「市场上没有读数」。',
-    en: 'The first sentence names **who is moving and which way**, and what that means — **no numbers, percentages or window words in the first sentence** (all figures belong to the evidence question). From the second sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging. **Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
-  },
-  {
-    id: 'nature',
-    zh: '这种一起动有多强、是什么结构？是全线同向（强共振）、还是只有 BTC 与 ETH 两条腿同向（币内共振）、还是各走各的（分化）。看的是这几条读数的对比：哪几条同号、哪几条反号、幅度差多少。**至少三条腿有读数才可以用「共振」这个词**；不足三条就明说「现在只有加密在交易，另外几条腿未开市或还没更新」，并且不许据此给方向——那是时段造成的，不是市场信号。',
-    en: 'How strong is this co-movement, and what shape does it have — all legs the same way, only BTC and ETH together, or each on its own? Base it on which readings share a sign, which do not, and how far apart the sizes are.'
-  },
-  {
-    id: 'sync',
-    zh: '这种同向是怎么来的？走避险那条（美元走强、黄金也走强、风险资产走弱），还是走折现率那条（美元走强、黄金走弱），还是普涨（美元走弱）。有事件在推就点名是哪一场；没有就写缺口，不要猜。',
-    en: 'Where does this co-movement come from: the safe-haven route (dollar and gold both up, risk assets down), the discount-rate route (dollar up, gold down), or a broad rally (dollar down)? Name the event if one is driving it; if none is known, say it is missing.'
-  },
-  {
-    id: 'watch',
-    zh: '这种共振接下来靠什么判断是延续还是瓦解？给两三条可判定的观察点，每条写清「看到什么算它变了」（例如美元 1 小时收益由正转负、BTC 对 ETH 的相对收益回到零附近）。只用上面引用过的读数；不预测价位、不编百分比。',
-    en: 'What would tell you this co-movement continues or breaks down? Give two or three checkable points, each saying what would count as a change; use only the readings already cited, no price targets or invented percentages.'
-  },
-  {
-    // chip 仍排在 plan 之前：动作那一段写完要能读到这一行的**方向**（置信度已从读者可见处去掉）。
-    id: 'chip',
-    zh: '只回答一行：方向：偏多/偏空/震荡。判不出方向写「暂不判断」，不要写成「震荡」。',
-    en: 'One line only: direction and confidence. If the direction cannot be judged, write 暂不判断, not 震荡; if the confidence is unsure, write low and say why in one sentence.'
-  },
-  {
-    id: 'plan',
-    zh: '该怎么做？先一句话说清现在这个共振局面，然后另起两行固定写「建议：…」「避免：…」。这两行只写动作（等确认再进、分批、减半、不追第一根放量、先不动、观望），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
-    en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only (wait for confirmation, scale in, halve, do not chase the first volume spike, stay put, stand aside), no numbers, percentages, price levels or position sizes.'
-  },
-])
 
 /**
  * 每问的 metric 白名单（共振版）。逐条核过：这些名字在 `analysisModelVocabulary` 里都有可读名，
@@ -370,8 +338,8 @@ const FEAR_GREED_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Obj
 const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'previous',
-    zh: '第一句先说现在是什么状态、比上一份变了什么（从哪一档到哪一档、跨了几档、多少点），再把这个位置意味着什么接在同一句里；这一句就是这一行的摘要，**不许用只念数字的句子开头**（「6 分、比上次低 2 分、没换档」单独成句不合格），也**不许写成没有主语的句子**（「继续走低」这类，读者不知道是谁在走低）。第二句起再给读数：现在情绪在哪一档、往哪走（档位直接引用，不要按分数自己划）、比上一份变了多少点、有没有换档、在这档连续待了几天（直接引用档内连续天数）、这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
-    en: 'Open with the state, then what changed since the previous reading — which band to which, how many bands crossed, how many points — and connect what the position means in the same sentence; that sentence is this row\'s summary, so **do not open with a sentence that only reads out numbers** ("6 points, 2 lower than last time, same band" on its own does not pass) and **do not write a sentence without a subject** ("still falling" leaves the reader unsure what is falling). From the second sentence on, give the readings: which band sentiment is in and where it is heading (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, how many days it has stayed in this band, and whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
+    zh: '第一句先说现在是什么状态、比上一份变了什么（从哪一档到哪一档、跨了几档、多少点），再把这个位置意味着什么接在同一句里；这一句就是这一行的摘要，**不许用只念数字的句子开头**（「6 分、比上次低 2 分、没换档」单独成句不合格），也**不许写成没有主语的句子**（「继续走低」这类，读者不知道是谁在走低）。说现在的事就写「现在」，说前一次就写「刚才」或「上一次」。缺哪个数就说缺哪个，不要拿别的数顶。',
+    en: 'Open with the state, then what changed since the previous reading — which band to which, how many bands crossed, how many points — and connect what the position means in the same sentence; that sentence is this row\'s summary, so **do not open with a sentence that only reads out numbers** ("6 points, 2 lower than last time, same band" on its own does not pass) and **do not write a sentence without a subject** ("still falling" leaves the reader unsure what is falling). Say now for what is happening and just now or last time for the previous reading. ” From the second sentence on, give the readings: which band sentiment is in and where it is heading (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, how many days it has stayed in this band, and whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
   },
   {
     id: 'judgement',
@@ -452,7 +420,7 @@ const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.
 const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   { id: 'previous', zh: '近 24 小时，持仓是加还是在减、价格是涨还是跌？说「谁在加」时只许用大户持仓比下结论，大户账户比与全市场账户比只在方向相反时并列，否则不提；说「筹码堆在哪」时只报到带在哪、占窗口成交比例多少、现价比它高还是低多少，不报明细与单档买卖拆分。BTC、ETH 各说一句：持仓名义额与 24 小时变化，配上 24 小时价格收益；然后按四象限说清这波是谁在推——价涨且持仓增＝新多进场；价涨且持仓减＝空头回补，涨得虚；价跌且持仓增＝新空进场；价跌且持仓减＝多头被清。两个资产不在同一象限就分开说。持仓或价格任一没读到，就说这一段判不了，不许拿另一条腿顶。', en: 'Over the last 24 hours, is open interest building or fading and which way did price go? One line each for BTC and ETH: notional open interest with its 24-hour change, next to the 24-hour return. When naming who is adding, judge from the top-trader position ratio only; mention the top-account and all-account ratios only when they point the other way. For where the chips sit, report only the band, its share of window volume, and how far above or below it price is — no per-bar detail, no buy/sell split. Then name the quadrant: price up with open interest up is new longs; price up with open interest down is short covering that may not hold; price down with open interest up is new shorts; price down with open interest down is longs being flushed. Say it per asset when the two differ. With either reading missing, say this section cannot be judged instead of standing in.' },
   { id: 'judgement', zh: '费率现在什么状态？分别给 BTC、ETH 的资金费率与符号，说清谁付钱给谁；再说这一段费率是在往上抬还是往下落、相对它自己最近的几个结算点是紧还是松——只用「偏紧／偏松／接近拥挤」这类定性说法，不写基准数值，也不引用外部常见水平；并用同一个 24 小时窗口的价格收益说一句：费率与价格是同向还是背离。两个资产的费率方向不一致就分开说。', en: 'What state is funding in? Give both rates and their signs, and who pays whom. Then say whether funding is rising or falling and whether it is tight or loose against its own recent settlements — qualitatively only (tight, loose, near crowded), with no benchmark numbers and no outside typical level; and using the same 24-hour price return, say whether funding and price agree or diverge. Split the two assets when they point different ways.' },
-  { id: 'transmission', zh: '这一拍的环境是配合还是不配合？三句各说一件事，只用这次给到的读数：①资金面——稳定币最近一个完整 UTC 日的净流方向，以及 BTC、ETH 现货 ETF 最近一个交易日的净流方向；②宏观——这次给到的日历读数里，时刻最近的一场发布是什么、几点（只点名，不判断好坏）；③情绪——恐惧贪婪是不是处在极值档，不是就直说不是。只说方向，不报金额。哪一块这次没读到就写「资金面这次没拿到」这样的具名缺口，不许拿别块顶；配合度由这一档自己判，但不替资金面、宏观、情绪各自下判断。', en: 'Does the backdrop help or not? Three sentences, one each, using only the readings attached here: (1) capital — the direction of the stablecoin net flow over the last complete UTC day and of the BTC and ETH spot ETF net flow on their latest trading day; (2) macro — the nearest scheduled release among the calendar readings here, naming it and its time (what and when only, no judgement); (3) sentiment — whether the fear-and-greed band is at an extreme, and say plainly when it is not. Directions only, no amounts. Name the block that was not read instead of standing in with another; the overall fit is your call, but do not rule separately on capital, macro or sentiment.' },
+  { id: 'transmission', zh: '环境现在是配合还是不配合？三句各说一件事，只用这次给到的读数：①资金面——稳定币最近一个完整 UTC 日的净流方向，以及 BTC、ETH 现货 ETF 最近一个交易日的净流方向；②宏观——这次给到的日历读数里，时刻最近的一场发布是什么、几点（只点名，不判断好坏）；③情绪——恐惧贪婪是不是处在极值档，不是就直说不是。只说方向，不报金额。哪一块这次没读到就写「资金面这次没拿到」这样的具名缺口，不许拿别块顶；配合度由这一档自己判，但不替资金面、宏观、情绪各自下判断。', en: 'Does the backdrop help or not? Three sentences, one each, using only the readings attached here: (1) capital — the direction of the stablecoin net flow over the last complete UTC day and of the BTC and ETH spot ETF net flow on their latest trading day; (2) macro — the nearest scheduled release among the calendar readings here, naming it and its time (what and when only, no judgement); (3) sentiment — whether the fear-and-greed band is at an extreme, and say plainly when it is not. Directions only, no amounts. Name the block that was not read instead of standing in with another; the overall fit is your call, but do not rule separately on capital, macro or sentiment.' },
   { id: 'expectation', zh: '接下来盯什么？只写下一拍与下一次结算要看的二三条读数与条件（持仓是否继续缩、费率是否回正或继续走负），以及什么情况说明这次判断失效；不预测点位、不写具体时刻。', en: 'What to watch next? Two or three readings and conditions for the next tick and the next settlement, plus what would invalidate the call; no price targets and no timestamps.' },
   { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
   { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
