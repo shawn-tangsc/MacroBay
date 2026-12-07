@@ -305,4 +305,5 @@ body:has(.mi-positioning-panel__help-dialog) .ant-tooltip { display: none; }
 }
 .mi-positioning-footprint__liquidation-label { fill: var(--mi-dashboard-caution); font-size: var(--mi-chart-label-size); }
 .mi-positioning-footprint__widest-label,
-.mi-positioning-footprint__tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }
+.mi-positioning-footprint__tick,
+.mi-positioning-footprint__volume-tick { fill: var(--mi-dashboard-muted); font-size: var(--mi-chart-label-size); }

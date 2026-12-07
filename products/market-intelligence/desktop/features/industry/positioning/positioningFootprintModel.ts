@@ -15,8 +15,10 @@ export type FootprintBox = Readonly<{ width: number; height: number; padding: Re
  * 右边距放「最粗 …」那条标签：`最粗 44,400–44,700` 在 9px 等宽字体下约 94px，
  * 56 只够报价位数字，标签会被 SVG 视口裁掉（界面设计 2026-12-07 实测 41.9px 落在视口外）。
  * 112 = 94 文字 + 4 起点偏移 + 余量，标签留在 start 锚点，才不会压在买柱上。
+ * 左边 56 给价格刻度（`61,500` 这类五位数）：刻度贴左、与上方持仓图同一侧，右侧只留标注；
+ * 底部 32 给量轴（0 与两侧最大值 + 币种），否则横向量纲是空的，读者只能靠悬停猜。
  */
-export const FOOTPRINT_BOX_PADDING = Object.freeze({ top: 10, right: 112, bottom: 16, left: 8 })
+export const FOOTPRINT_BOX_PADDING = Object.freeze({ top: 10, right: 112, bottom: 32, left: 56 })
 
 export type FootprintBar = Readonly<{
   lowPrice: number
@@ -75,6 +77,8 @@ export type FootprintPlot = Readonly<{
   widest: Readonly<{ lowPrice: number; highPrice: number; y: number; volume: number }>
   /** 价格刻度（最高、中间、最低三档的价位），y 与文本一起给。 */
   priceTicks: readonly Readonly<{ y: number; price: number }>[]
+  /** 量轴的上限（一侧的最大总量），底部刻度用它：0 / ±最大值。 */
+  volumeMax: number
 }>
 
 /**
@@ -145,6 +149,7 @@ export function footprintPlot(
   return Object.freeze({
     bars: Object.freeze(bars),
     liquidationBands: Object.freeze(liquidationBands),
+    volumeMax: maximum,
     axisX,
     widest: Object.freeze({ lowPrice: widestBand.lowPrice, highPrice: widestBand.highPrice, y: widestY, volume: totalOf(widestBand) }),
     priceTicks: Object.freeze(priceTicks)

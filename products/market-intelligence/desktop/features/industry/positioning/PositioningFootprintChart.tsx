@@ -43,7 +43,11 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
     : undefined
   const price = (value: number): string => Math.round(value).toLocaleString('en-US')
   const volume = (value: number): string => value >= 1_000 ? `${(value / 1_000).toFixed(1)}K` : value.toFixed(0)
+  /** 右侧只放标注（最粗 / 清算 · 估算）；价格刻度贴左，与上方持仓图同一侧。 */
   const labelX = box.width - box.padding.right + 4
+  const priceTickX = box.padding.left - 6
+  const volumeTickY = box.height - box.padding.bottom + 14
+  const unit = text.assets[asset]
 
   return <div className="mi-positioning-footprint" data-footprint-asset={asset}>
     <div className="mi-positioning-footprint__plot" ref={ref}>
@@ -77,10 +81,25 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
           {`${text.footprintWidest} ${price(plot.widest.lowPrice)}–${price(plot.widest.highPrice)}`}
         </text>
         {plot.priceTicks.map((tick) => (
-          <text key={tick.price} className="mi-positioning-footprint__tick" x={labelX} y={tick.y}>
+          <text key={tick.price} className="mi-positioning-footprint__tick" x={priceTickX} y={tick.y}
+            textAnchor="end">
             {price(tick.price)}
           </text>
         ))}
+        {/* 量轴：0 在中轴，两侧各是这一侧的最大总量，单位写清是哪个币。
+            没有它，横向量纲全靠悬停猜（用户 2026-12-07 当场问「x 轴为什么放在右边」）。 */}
+        <g className="mi-positioning-footprint__volume-axis">
+          <text className="mi-positioning-footprint__volume-tick" data-volume-tick="sell"
+            x={box.padding.left} y={volumeTickY} textAnchor="start">
+            {`${volume(plot.volumeMax)} ${unit}`}
+          </text>
+          <text className="mi-positioning-footprint__volume-tick" data-volume-tick="zero"
+            x={plot.axisX} y={volumeTickY} textAnchor="middle">{`0 ${unit}`}</text>
+          <text className="mi-positioning-footprint__volume-tick" data-volume-tick="buy"
+            x={box.width - box.padding.right} y={volumeTickY} textAnchor="end">
+            {`${volume(plot.volumeMax)} ${unit}`}
+          </text>
+        </g>
       </svg>}
     </div>
   </div>
