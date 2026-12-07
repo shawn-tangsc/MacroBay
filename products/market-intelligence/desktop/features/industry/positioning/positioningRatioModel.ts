@@ -1,0 +1,106 @@
+import { longShortRatioPolicy, type LongShortRatioPoint, type LongShortRatioResult, type LongShortRatioSeriesId } from '../../../../contracts/longShortRatio'
+
+/**
+ * 多空比三条线的几何与文案数据（纯函数，无 React）。
+ *
+ * 三条线共用**一个** y 轴：它们都是「多 ÷ 空」的比值，同一刻度可比；`1.0` 是平衡线，
+ * 不是「中性值」——比值的绝对值不预示涨跌，读的是趋势与三条是否分化。
+ *
+ * 缺口不连线：相邻两点间隔超过两个桶（与契约的覆盖判据同一个数）就在这里断开，
+ * 否则「7 天三条线」可以靠首末两点连成一条假直线。
+ */
+export type RatioBox = Readonly<{ width: number; height: number; padding: Readonly<{ top: number; right: number; bottom: number; left: number }> }>
+
+export const RATIO_BOX_PADDING = Object.freeze({ top: 14, right: 12, bottom: 18, left: 40 })
+/** 相邻两点超过这个间隔就断开：两个桶，与 `coversRatioWindow` 同一个容忍度。 */
+export const RATIO_GAP_BREAK_MS = 2 * longShortRatioPolicy.barMs
+
+export type RatioSeriesStyle = Readonly<{
+  id: LongShortRatioSeriesId
+  /** 线宽：主判据 2，背景两条 1.35（v3 定：靠线宽与线型分主次）。 */
+  strokeWidth: number
+  /** SVG `stroke-dasharray`：主判据实线，另两条虚线/点线。 */
+  dash?: string
+  /** 色板 token（已进 `sampleMode.css`）：不新造色值。 */
+  colorVar: string
+}>
+
+/** 图例顺序 = 主次顺序（大户持仓 → 大户账户 → 全市场账户）。 */
+export const RATIO_SERIES_STYLE: readonly RatioSeriesStyle[] = Object.freeze([
+  { id: 'topPositions', strokeWidth: 2, colorVar: 'var(--ratio-1)' },
+  { id: 'topAccounts', strokeWidth: 1.35, dash: '2 3', colorVar: 'var(--ratio-2)' },
+  { id: 'allAccounts', strokeWidth: 1.35, dash: '7 3', colorVar: 'var(--ratio-3)' }
+])
+
+export type RatioPlot = Readonly<{
+  /** 三条线各自的折线段：缺口处断成多段，每段一条 `d`。 */
+  segments: Readonly<Record<LongShortRatioSeriesId, readonly string[]>>
+  /** 1.0 平衡线的 y。 */
+  balanceY: number
+  /** y 轴上下界（含 1.0，保证平衡线一定在画布内）。 */
+  domain: Readonly<{ min: number; max: number }>
+  /** x 轴五等分刻度（首末 + 中间三格），给轴标签用。 */
+  ticks: readonly Readonly<{ x: number; at: string }>[]
+}>
+
+/**
+ * 把三条序列算成像素几何。`box` 是量到的容器宽高（按真实像素排布，不用固定 viewBox 缩放）。
+ */
+export function ratioPlot(result: Extract<LongShortRatioResult, { state: 'available' }>, box: RatioBox): RatioPlot {
+  const { width, height, padding } = box
+  const left = padding.left
+  const right = Math.max(left + 1, width - padding.right)
+  const top = padding.top
+  const bottom = Math.max(top + 1, height - padding.bottom)
+
+  const times = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => Date.parse(point.observedAt)))
+  const first = Math.min(...times)
+  const last = Math.max(...times)
+  const span = Math.max(1, last - first)
+  const xOf = (ms: number) => left + ((ms - first) / span) * (right - left)
+
+  const values = longShortRatioPolicy.series.flatMap((id) => result.points[id].map((point) => point.ratio))
+  // 三条共用刻度：把 1.0 一起算进去，平衡线才永远在画布内。
+  const min = Math.min(...values, 1)
+  const max = Math.max(...values, 1)
+  const padded = Math.max((max - min) * 0.08, 0.02)
+  const domainMin = min - padded
+  const domainMax = max + padded
+  const yOf = (ratio: number) => bottom - ((ratio - domainMin) / (domainMax - domainMin)) * (bottom - top)
+
+  const segments: Record<LongShortRatioSeriesId, readonly string[]> = { topPositions: [], topAccounts: [], allAccounts: [] }
+  for (const id of longShortRatioPolicy.series) {
+    segments[id] = pathSegments(result.points[id], xOf, yOf)
+  }
+
+  const ticks = Array.from({ length: 5 }, (_, index) => {
+    const at = index === 0 ? first : index === 4 ? last : first + (span * index) / 4
+    return { x: xOf(at), at: new Date(at).toISOString() }
+  })
+
+  return { segments, balanceY: yOf(1), domain: { min: domainMin, max: domainMax }, ticks }
+}
+
+/** 一段连续点的 `d`；间隔超过 `RATIO_GAP_BREAK_MS` 就另起一段（缺口处不连线）。 */
+function pathSegments(
+  points: readonly LongShortRatioPoint[],
+  xOf: (ms: number) => number,
+  yOf: (ratio: number) => number
+): readonly string[] {
+  const segments: string[] = []
+  let current: string[] = []
+  let previous: number | undefined
+  for (const point of points) {
+    const ms = Date.parse(point.observedAt)
+    const broken = previous !== undefined && ms - previous > RATIO_GAP_BREAK_MS
+    if (broken && current.length > 0) {
+      segments.push(current.join(' '))
+      current = []
+    }
+    current.push(`${current.length === 0 ? 'M' : 'L'}${xOf(ms).toFixed(1)} ${yOf(point.ratio).toFixed(1)}`)
+    previous = ms
+  }
+  if (current.length > 0) segments.push(current.join(' '))
+  // 只有一个点连不成线：给一条零长路径（点本身由圆点画），不丢数据。
+  return segments
+}
