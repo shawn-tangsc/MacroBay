@@ -29,7 +29,7 @@ export type CandidateBudget = Readonly<{
  */
 export function candidateBudget(packet: DailyBriefingFactPacket, document: DailyBriefingDocument): CandidateBudget {
   const newsCandidates = packet.news.items.filter((item) =>
-    item.polarity !== 'neutral' && item.strength >= 2 && item.confidence >= 50).length
+    item.polarity !== 'neutral' && item.strength >= 2 && (item.confidence ?? 100) >= 50).length
   const macroCandidates = document.news.macroCandidates?.length ?? 0
   const newsLimit = dailyBriefingPolicy.maximumNewsItems
   const macroLimit = dailyBriefingPolicy.maximumMacroItems

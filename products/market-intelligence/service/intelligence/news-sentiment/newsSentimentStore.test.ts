@@ -471,4 +471,97 @@ describe('newsSentimentStore across storage versions', () => {
       check.close()
     }
   })
+
+describe('newsSentimentStore v7：四问链路的记录', () => {
+  function fileInTempDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'news-sentiment-v7-'))
+    return join(dir, 'store.sqlite')
+  }
+
+  it('读上一版（v6）写的行：新列补空、置信照旧可读、行数不变', () => {
+    // 基础规范第 1 条：每次 bump 都要有一条「读上一版写的行」的回归。
+    const file = fileInTempDir()
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(V2_DOCUMENT_SQL)
+      db.exec(V2_SENTIMENT_SQL)
+      db.prepare(`insert into news_sentiment (
+        item_id, source_id, published_at, scored_at, polarity, strength, confidence,
+        symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json
+      ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        'item-a', 'coindesk-rss', '2026-10-24T12:00:00.000Z', '2026-10-24T12:01:00.000Z',
+        'bearish', 4, 80, '["BTC"]', 'news.rule.v1', 'quote', 'model', 'p:m', 'news-polarity-v1', null, '[]'
+      )
+      db.exec('pragma user_version = 6')
+    } finally {
+      db.close()
+    }
+
+    const store = createNewsSentimentSqliteStore(file)
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record).toMatchObject({ itemId: 'item-a', polarity: 'bearish', strength: 4 })
+    // 旧行有置信：`confidence_missing` 默认 0 ⇒ 读出来仍是 80，不被新语义当成缺席。
+    expect(record?.confidence).toBe(80)
+    // v7 的列旧行没有：读作「没记录」，不编造理由、不编造语言快照。
+    expect(record?.reasonText).toBeUndefined()
+    expect(record?.reasonState).toBeUndefined()
+    expect(record?.titleTranslationState).toBeUndefined()
+    expect(record?.scoredLanguage).toBeUndefined()
+    const check = new DatabaseSync(file)
+    try {
+      expect(check.prepare('select count(*) as count from news_sentiment').get()).toEqual({ count: 1 })
+      expect(check.prepare('pragma user_version').get()).toEqual({ user_version: newsSentimentStoragePolicy.schemaVersion })
+    } finally {
+      check.close()
+    }
+  })
+
+  it('置信问不到 → 写进去读回来是「缺席」，不是 0 分', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({
+      confidence: undefined,
+      reasonText: '交易所被盗，主流资产承压',
+      reasonState: 'done',
+      scoredLanguage: 'zh-CN',
+      titleTranslationState: 'done'
+    }))
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record?.confidence).toBeUndefined()
+    expect(record?.reasonText).toBe('交易所被盗，主流资产承压')
+    expect(record?.reasonState).toBe('done')
+    expect(record?.scoredLanguage).toBe('zh-CN')
+    expect(record?.titleTranslationState).toBe('done')
+  })
+
+  it('英文界面：标题标 not-needed、理由是英文，语言快照落库', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({
+      confidence: undefined,
+      reasonText: 'An exchange was drained and majors are selling off.',
+      reasonState: 'done',
+      scoredLanguage: 'en-US',
+      titleTranslationState: 'not-needed'
+    }))
+    const record = store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')
+    expect(record?.titleTranslationState).toBe('not-needed')
+    expect(record?.scoredLanguage).toBe('en-US')
+    expect(record?.confidence).toBeUndefined()
+  })
+
+  it('理由问不到时，判定照写、失败码是闭集里的名字', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    store.upsertSentiment(sentiment({ confidence: undefined, reasonState: 'failed:model-timeout' }))
+    expect(store.getLatestSentiment('item-a', '2026-10-25T00:00:00.000Z')?.reasonState).toBe('failed:model-timeout')
+  })
+
+  it('拒绝自由文本的状态与越界的理由', () => {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    expect(() => store.upsertSentiment(sentiment({ reasonState: 'failed:whatever' as never }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ reasonState: 'oops' as never }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ titleTranslationState: 'failed:whatever' as never }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ scoredLanguage: 'fr-FR' as never }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ reasonText: '理'.repeat(121) }))).toThrow()
+    expect(() => store.upsertSentiment(sentiment({ reasonText: '   ' }))).toThrow()
+  })
+})
 })

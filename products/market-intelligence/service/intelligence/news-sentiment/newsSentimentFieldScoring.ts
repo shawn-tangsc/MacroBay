@@ -4,7 +4,10 @@ import {
   NEWS_SENTIMENT_EVENT_KINDS,
   type NewsSentimentEntity,
   type NewsSentimentEventKind,
-  type NewsSentimentJudgment
+  type NewsSentimentJudgment,
+  type NewsSentimentModelFailureCode,
+  type NewsSentimentReasonState,
+  type NewsSentimentTitleTranslationState
 } from '../schema/newsSentiment'
 import { isUsableChineseTitle } from './newsTitleLanguage'
 
@@ -32,10 +35,23 @@ export type FieldQuestion = 'direction' | 'strength' | 'reason' | 'title'
 /** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
 export type FieldScoringLanguage = AppLanguage
 
+/**
+ * 失败码是**闭集**（`NEWS_SENTIMENT_MODEL_FAILURE_CODES`）：平台错误码/HTTP 失败/答案解析不出，
+ * 都归到那几个名字上，落库的状态字段里不出现自由文本（用户 2026-11-11）。
+ */
+export function fieldFailureCode(errorCode: string | undefined): NewsSentimentModelFailureCode {
+  const code = (errorCode ?? '').toLowerCase()
+  if (code.includes('timeout') || code.includes('abort') || code.includes('cancel')) return 'model-timeout'
+  if (code.includes('budget')) return 'model-budget-exhausted'
+  if (code.includes('degraded')) return 'model-degraded'
+  if (code === '' || code.includes('invalid') || code.includes('json') || code.includes('schema')) return 'model-invalid-output'
+  return 'model-unavailable'
+}
+
 /** 理由问的结局：`failed:<code>` 不影响极性与强度落库。 */
-export type FieldReasonState = 'done' | `failed:${string}`
+export type FieldReasonState = NewsSentimentReasonState
 /** 标题翻译的结局：英文界面是 `not-needed`——不是失败，也不是「没有」。 */
-export type FieldTitleTranslationState = 'done' | `failed:${string}` | 'not-needed'
+export type FieldTitleTranslationState = NewsSentimentTitleTranslationState
 
 export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 
@@ -346,22 +362,22 @@ export async function scoreWithFieldQuestions(input: {
 
   // 理由是「解释」不是「判定」：两次都问不到，极性/强度照样落库，只把这一次的失败记成具名状态。
   let reason: string | undefined
-  let reasonError: string | undefined
+  let reasonError: NewsSentimentModelFailureCode | undefined
   for (let attempt = 0; attempt < 2; attempt += 1) {
     calls += 1
     const built = fitMessages('reason', attempt > 0, { ...input, title, directionLine, strength }, reasonBody)
     estimated.reason = built.estimated
     const result = await input.call('reason', built.messages, attempt, maxTokens.reason)
     durations.push(result.durationMs)
-    reasonError = result.ok ? 'invalid-output' : result.errorCode
+    reasonError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
     reason = result.ok ? parseReasonAnswer(result.text) : undefined
     if (reason !== undefined) break
   }
-  const reasonState: FieldReasonState = reason === undefined ? `failed:${reasonError ?? 'invalid-output'}` : 'done'
+  const reasonState: FieldReasonState = reason === undefined ? `failed:${reasonError ?? 'model-invalid-output'}` : 'done'
 
   // 标题是可选字段（英文界面整问跳过）：问不到不把整条判成未评分；超 90 字/超原题 2 倍按无译文丢弃。
   let titleZh: string | undefined
-  let titleError: string | undefined
+  let titleError: NewsSentimentModelFailureCode | 'title-too-long' | undefined
   let titleTranslationState: FieldTitleTranslationState = 'not-needed'
   if (asksChineseTitle) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -370,7 +386,7 @@ export async function scoreWithFieldQuestions(input: {
       estimated.title = built.estimated
       const result = await input.call('title', built.messages, attempt, maxTokens.title)
       durations.push(result.durationMs)
-      titleError = result.ok ? 'invalid-output' : result.errorCode
+      titleError = result.ok ? 'model-invalid-output' : fieldFailureCode(result.errorCode)
       titleZh = result.ok ? parseTitleAnswer(result.text) : undefined
       if (titleZh !== undefined) break
     }
@@ -378,7 +394,7 @@ export async function scoreWithFieldQuestions(input: {
       titleZh = undefined
       titleError = 'title-too-long'
     }
-    titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'invalid-output'}` : 'done'
+    titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'model-invalid-output'}` : 'done'
   }
 
   return {

@@ -162,6 +162,8 @@ export const NEWS_SENTIMENT_LIMITS = Object.freeze({
   entitiesPerItem: 12,
   /** `why` 上限（字符）。它本版不进推送，只入库供读者评估质量。 */
   whyChars: 40,
+  /** 判定理由上限（字符）：四问第 3 问的答案超过就截断，不因此判无效。 */
+  reasonTextChars: 120,
   /** 中文标题上限（字符）：评分同一次调用顺带产出的 `titleZh` 超长就截断。 */
   titleZhChars: 200,
   /** 实体名长度上限：超过它的多半是模型把整句塞进来了。 */
@@ -192,13 +194,54 @@ export type NewsSentimentSettingsView = {
   defaultFastModel?: { providerId: string; modelId: string; name: string }
 }
 
+/**
+ * 评分那一刻的界面语言快照（2026-12-08 用户口径）：语言只从通用设置的界面语言读一次，
+ * 写进记录；显示按记录判，不按读者后来切的界面语言现算——否则历史理由/译文的语言会跟界面打架。
+ */
+export const NEWS_SENTIMENT_SCORED_LANGUAGES = ['zh-CN', 'en-US'] as const
+export type NewsSentimentScoredLanguage = (typeof NEWS_SENTIMENT_SCORED_LANGUAGES)[number]
+
+/**
+ * 模型侧的失败码（闭集，用户 2026-11-11：状态字段必须是固定枚举，不许自由文本）。
+ * 补充说明放别的字段，不塞进状态里。
+ */
+export const NEWS_SENTIMENT_MODEL_FAILURE_CODES = [
+  'model-unavailable',
+  'model-timeout',
+  'model-invalid-output',
+  'model-budget-exhausted',
+  'model-degraded'
+] as const
+export type NewsSentimentModelFailureCode = (typeof NEWS_SENTIMENT_MODEL_FAILURE_CODES)[number]
+
+/** 判定理由的结局：问到了 `done`；问不到记 `failed:<码>`——理由失败不影响极性与强度落库。 */
+export type NewsSentimentReasonState = 'done' | `failed:${NewsSentimentModelFailureCode}`
+
+/**
+ * 中文标题的结局：`done` 有译文；`not-needed`＝英文界面整问跳过（不是失败、也不是「没有」）；
+ * `failed:<码>` 问了但没拿到。
+ */
+export type NewsSentimentTitleTranslationState =
+  | 'done'
+  | 'not-needed'
+  | `failed:${NewsSentimentModelFailureCode | 'title-too-long'}`
+
 export type NewsSentimentJudgment = {
   polarity: NewsPolarity
   strength: number
-  confidence: number
+  /**
+   * 置信 0–100；**可缺席**：四问链路不问置信（用户 2026-12-08「问不到就 NULL，绝不填 50」），
+   * 缺席＝这一项不可得，与 0 分（很不确定）是两件事。下游缺席就不显示，不补默认值。
+   */
+  confidence?: number
   symbols: NewsSentimentSymbol[]
   reasonCode: string
   evidenceQuote?: string
+  /** 判定理由一句话（用户 2026-12-08；≤120 字）；问不到就缺席，`reasonState` 记具名原因。 */
+  reasonText?: string
+  reasonState?: NewsSentimentReasonState
+  /** 中文标题的结局；缺席＝旧行（只有 titleZh 有没有，没有结局记录）。 */
+  titleTranslationState?: NewsSentimentTitleTranslationState
   /** 模型给的规范化实体集；规则兜底时没有，因此也拿不到归并键。 */
   entities?: NewsSentimentEntity[]
   /**
@@ -233,6 +276,8 @@ export type NewsSentimentRecord = NewsSentimentJudgment & {
    */
   title?: string
   sourceTrust?: string
+  /** 当次评分的界面语言快照（v7）；旧行 NULL＝没记录，显示按当前界面语言回落。 */
+  scoredLanguage?: NewsSentimentScoredLanguage
   engine: NewsSentimentEngine
   modelRef?: string
   promptVersion?: string

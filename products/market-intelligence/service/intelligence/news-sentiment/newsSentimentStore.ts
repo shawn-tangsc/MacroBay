@@ -8,8 +8,15 @@ import type {
   NewsDocumentRecord,
   NewsSentimentRecord
 } from '../schema/newsSentiment'
-import { NEWS_SENTIMENT_LIMITS, isNewsPolarity, isNewsSymbol } from '../schema/newsSentiment'
+import {
+  NEWS_SENTIMENT_LIMITS,
+  NEWS_SENTIMENT_MODEL_FAILURE_CODES,
+  NEWS_SENTIMENT_SCORED_LANGUAGES,
+  isNewsPolarity,
+  isNewsSymbol
+} from '../schema/newsSentiment'
 import { toDocument, toSentiment } from './newsSentimentRowMapping'
+import { assertDocument, assertIso, assertSentiment } from './newsSentimentRecordValidation'
 
 export const newsSentimentStoragePolicy = Object.freeze({
   fileName: 'intelligence-news-sentiment.sqlite',
@@ -21,13 +28,18 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **旧版本按列迁移**：v3 补 `entities_json` / `story_key` / `why_text`；v4 补 `event_kind`
    *   （闭集事件类别，架构师 2026-12-02 审计阻断 1；旧行 `NULL` 读作 `other`，不重判、不拆散）；
    *   v5 补 `title` / `source_trust`（按条解读要按条目身份建组、拼身份行，这两项以前只有内存里有；
-   *   旧行 `NULL`＝没记录，不编造）；最早一版还多一列
+   *   旧行 `NULL`＝没记录，不编造）；
+   *   v7 补 `scored_language` / `reason_text` / `reason_state` / `title_translation_state`（四问链路：
+   *   评分那一刻的界面语言快照 + 判定理由 + 各自结局；旧行 `NULL`＝没记录，显示按旧口径回落）；
+   *   同版本补 `confidence_missing`：`confidence` 是 not null 的老列，问不到置信时写 0 并用这一位
+   *   记住「不可得」，读侧交回缺席——不把占位的 0 当成「很不确定」；
+   *   最早一版还多一列
    *   `news_document.extraction_version`（not null、无默认），迁移时去掉，否则新写入必失败；
    * - **比当前更新的版本直接拒绝**：列的含义可能已经变了，盲读等于把别人的格式当自己的事实；
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 6
+  schemaVersion: 7
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -65,6 +77,11 @@ const CREATE_TABLES_SQL = `
     title text,
     source_trust text,
     title_zh text,
+    confidence_missing integer not null default 0,
+    scored_language text,
+    reason_text text,
+    reason_state text,
+    title_translation_state text,
     primary key (item_id, scored_at)
   );
   /*
@@ -96,7 +113,6 @@ const CREATE_INDEXES_SQL = `
 
 export type NewsSentimentStore = ReturnType<typeof createNewsSentimentSqliteStore>
 
-const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
 /**
  * 舆情判断与正文的产品自有存储。判断按 `item_id + scored_at` 追加，查询取
@@ -184,8 +200,9 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         insert into news_sentiment (
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
-          entities_json, story_key, why_text, event_kind, title, source_trust, title_zh
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          entities_json, story_key, why_text, event_kind, title, source_trust, title_zh,
+          confidence_missing, scored_language, reason_text, reason_state, title_translation_state
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -193,7 +210,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.scoredAt,
         record.polarity,
         record.strength,
-        record.confidence,
+        // 问不到置信：老列是 not null，写 0 会看起来像「很不确定」，所以另用一位记住「不可得」。
+        record.confidence ?? 0,
         JSON.stringify(record.symbols),
         record.reasonCode,
         record.evidenceQuote ?? null,
@@ -208,7 +226,12 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.eventKind ?? null,
         record.title ?? null,
         record.sourceTrust ?? null,
-        record.titleZh ?? null
+        record.titleZh ?? null,
+        record.confidence == null ? 1 : 0,
+        record.scoredLanguage ?? null,
+        record.reasonText ?? null,
+        record.reasonState ?? null,
+        record.titleTranslationState ?? null
       )
       return 'inserted'
     },
@@ -398,6 +421,12 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   // v6：评分同一次调用顺带产出的中文标题（2026-12-07）。旧行留 NULL＝「没有译文」，
   // 读侧回落原文；不回溯重译、不让一次迁移改写历史判定。
   addColumnIfMissing(db, 'news_sentiment', 'title_zh', 'text')
+  // v7：四问链路的记录列。`confidence_missing` 必须有默认值——老库里这一位的含义是「有置信」。
+  addColumnIfMissing(db, 'news_sentiment', 'confidence_missing', 'integer not null default 0')
+  addColumnIfMissing(db, 'news_sentiment', 'scored_language', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'reason_text', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'reason_state', 'text')
+  addColumnIfMissing(db, 'news_sentiment', 'title_translation_state', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.
@@ -409,44 +438,4 @@ function upgradeLegacyShape(db: DatabaseSync): void {
 function addColumnIfMissing(db: DatabaseSync, table: string, column: string, declaration: string): void {
   if (hasColumn(db, table, column)) return
   db.exec(`alter table ${table} add column ${column} ${declaration}`)
-}
-
-function assertDocument(document: NewsDocumentRecord): void {
-  if (!document.itemId.trim() || !document.sourceId.trim()) throw new Error('invalid-news-document')
-  if (document.state !== 'failed' && !document.url.trim()) throw new Error('invalid-news-document')
-  assertIso(document.fetchedAt)
-  if (!Number.isSafeInteger(document.bodyChars) || document.bodyChars < 0) throw new Error('invalid-news-document')
-  if (!['available', 'too-short', 'failed'].includes(document.state)) throw new Error('invalid-news-document')
-}
-
-function assertSentiment(record: NewsSentimentRecord): void {
-  if (!record.itemId.trim() || !record.sourceId.trim()) throw new Error('invalid-news-sentiment')
-  assertIso(record.publishedAt)
-  assertIso(record.scoredAt)
-  if (!isNewsPolarity(record.polarity)) throw new Error('invalid-news-sentiment')
-  if (!Number.isInteger(record.strength) || record.strength < 1 || record.strength > 5) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (!Number.isInteger(record.confidence) || record.confidence < 0 || record.confidence > 100) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (record.symbols.some((symbol) => !isNewsSymbol(symbol))) throw new Error('invalid-news-sentiment')
-  if (record.engine !== 'model' && record.engine !== 'rules') throw new Error('invalid-news-sentiment')
-  for (const entity of record.entities ?? []) {
-    if (!entity.name.trim()) throw new Error('invalid-news-sentiment')
-    if (!['person', 'org', 'bill', 'asset', 'event'].includes(entity.kind)) throw new Error('invalid-news-sentiment')
-  }
-  // 键的形状由 `storyKeyOf` 独占；写进来的东西不符合这个形状，就是有人绕过了合成函数。
-  if (record.storyKey !== undefined && !/^story:\d{4}-\d{2}-\d{2}:.+$/.test(record.storyKey)) {
-    throw new Error('invalid-news-sentiment')
-  }
-  if (record.why !== undefined && (record.why.trim().length === 0 || record.why.length > NEWS_SENTIMENT_LIMITS.whyChars)) {
-    throw new Error('invalid-news-sentiment')
-  }
-}
-
-function assertIso(value: string): void {
-  if (!ISO_RE.test(value) || !Number.isFinite(Date.parse(value)) || new Date(value).toISOString() !== value) {
-    throw new Error('invalid-timestamp')
-  }
 }

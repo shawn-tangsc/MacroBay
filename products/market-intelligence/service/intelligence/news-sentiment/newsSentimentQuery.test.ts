@@ -369,3 +369,92 @@ describe('读取失败必须说清是哪一种（2026-12-02）', () => {
     } finally { warn.mockRestore() }
   })
 })
+
+describe('newsSentimentQuery 四问链路的记录字段', () => {
+  function storeWith(records: Parameters<ReturnType<typeof createNewsSentimentSqliteStore>['upsertSentiment']>[0][]) {
+    const store = createNewsSentimentSqliteStore(':memory:')
+    for (const record of records) store.upsertSentiment(record)
+    return store
+  }
+
+  it('理由与语言快照进视图；标题语言按记录判，不按当前界面语言', async () => {
+    const store = storeWith([
+      {
+        itemId: 'item-a',
+        sourceId: 'coindesk-rss',
+        publishedAt: '2026-10-24T12:00:00.000Z',
+        scoredAt: '2026-10-24T12:05:00.000Z',
+        polarity: 'bullish',
+        strength: 4,
+        symbols: ['ETH'],
+        reasonCode: 'etf-approval',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        titleZh: '美国证监会批准现货以太坊 ETF 期权',
+        scoredLanguage: 'zh-CN',
+        reasonText: 'ETF 期权获批扩大机构参与渠道',
+        reasonState: 'done',
+        titleTranslationState: 'done'
+      },
+      {
+        itemId: 'item-b',
+        sourceId: 'binance-announcements',
+        publishedAt: '2026-10-24T11:00:00.000Z',
+        scoredAt: '2026-10-24T11:05:00.000Z',
+        polarity: 'bearish',
+        strength: 4,
+        symbols: [],
+        reasonCode: 'news.delisting.v1',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        scoredLanguage: 'en-US',
+        reasonText: 'A venue is dropping a perpetual, cutting access for holders.',
+        reasonState: 'done',
+        titleTranslationState: 'not-needed'
+      }
+    ])
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const a = view.items.find((item) => item.itemId === 'item-a')!
+    const b = view.items.find((item) => item.itemId === 'item-b')!
+    expect(a.reasonText).toBe('ETF 期权获批扩大机构参与渠道')
+    expect(a.scoredLanguage).toBe('zh-CN')
+    // 中文译文语言＝这条记录评分时的语言，来自 scored_language，不是写死的字面量。
+    expect(a.displayTitle).toBe('美国证监会批准现货以太坊 ETF 期权')
+    expect(a.titleLocale).toBe('zh-CN')
+    // 四问链路不问置信：视图里缺席，不是 0。
+    expect(a.confidence).toBeUndefined()
+    // 英文界面：整问跳过，没有译文、语言快照是 en-US。
+    expect(b.titleTranslationState).toBe('not-needed')
+    expect(b.scoredLanguage).toBe('en-US')
+    expect(b.displayTitle).toBeUndefined()
+    expect(b.confidence).toBeUndefined()
+  })
+
+  it('旧行（有译文、没有语言快照）：titleLocale 回落 zh-CN，不被新语义弄丢', async () => {
+    const store = storeWith([
+      {
+        itemId: 'item-a',
+        sourceId: 'coindesk-rss',
+        publishedAt: '2026-10-24T12:00:00.000Z',
+        scoredAt: '2026-10-24T12:05:00.000Z',
+        polarity: 'bullish',
+        strength: 4,
+        confidence: 70,
+        symbols: ['ETH'],
+        reasonCode: 'etf-approval',
+        engine: 'model',
+        modelRef: 'p:m',
+        caveats: [],
+        titleZh: '旧行译文'
+      }
+    ])
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const a = view.items.find((item) => item.itemId === 'item-a')!
+    expect(a.titleLocale).toBe('zh-CN')
+    expect(a.scoredLanguage).toBeUndefined()
+    expect(a.reasonText).toBeUndefined()
+    expect(a.confidence).toBe(70)
+  })
+})

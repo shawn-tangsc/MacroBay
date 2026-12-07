@@ -27,7 +27,8 @@ export type NewsSentimentItemView = {
    * 中文标题（2026-12-07 用户改口径）：评分**同一次**模型调用顺带产出 `titleZh`，落
    * `news_sentiment.title_zh`；有译文就显示中文标题，没有就缺席、调用方回落原文。
    *
-   * `titleLocale` 固定 `'zh-CN'`（产出的是中文）；`dailyBriefingNewsItem.ts` 用它判
+   * `titleLocale` 是**这条记录评分时的界面语言快照**（`scored_language`）：中文界面产出的译文是
+   * `'zh-CN'`，旧行没有快照时按 `'zh-CN'`（那一代只产出中文）；`dailyBriefingNewsItem.ts` 用它判
    * 「译文是不是本期语言」——英文版会因语言不符回落原文，不会把中文标题混进英文版。
    * 正文翻译仍不做（2026-12-06）。
    *
@@ -44,10 +45,19 @@ export type NewsSentimentItemView = {
   scoredAt: string
   polarity: NewsPolarity
   strength: number
-  confidence: number
+  /** 置信可缺席（四问链路不问它）：缺席＝不可得，下游不显示，不补 50/0。 */
+  confidence?: number
   symbols: NewsSentimentSymbol[]
   reasonCode: string
   evidenceQuote?: string
+  /** 判定理由一句话（2026-12-08）：详情页显示一行，缺就不显示这一行；列表不显示。 */
+  reasonText?: string
+  /** 理由问的结局（`done` / `failed:<码>`）：用来区分「没问」与「问了没拿到」。 */
+  reasonState?: NewsSentimentRecord['reasonState']
+  /** 中文标题的结局：英文界面 `not-needed`——界面据此回落原文，不写「未翻译」。 */
+  titleTranslationState?: NewsSentimentRecord['titleTranslationState']
+  /** 评分那一刻的界面语言快照；显示按它判，不按当前界面语言现算。 */
+  scoredLanguage?: NewsSentimentRecord['scoredLanguage']
   engine: 'model' | 'rules'
   modelRef?: string
   promptVersion?: string
@@ -307,7 +317,7 @@ function toSignal(
     sourceGroup: item?.sourceCategory ?? row.sourceId,
     sentimentLabel: polarityToLabel(row.polarity),
     strength: row.strength,
-    confidence: row.confidence,
+    ...(row.confidence === undefined ? {} : { confidence: row.confidence }),
     trustLevel: (item?.sourceTrust as 'high' | 'medium' | 'low' | undefined) ?? 'high',
     createdAt: row.publishedAt
   }
@@ -321,7 +331,10 @@ function toItemView(
   return {
     itemId: row.itemId,
     title: item?.title ?? '',
-    ...(row.titleZh ? { displayTitle: row.titleZh, titleLocale: 'zh-CN' } : {}),
+    // 译文语言＝**当次评分的语言快照**，不是当前界面语言，也不是写死的 'zh-CN'：
+    // 读者后来切了界面语言，历史记录的译文语言不能跟着变。
+    ...(row.titleZh ? { displayTitle: row.titleZh, titleLocale: row.scoredLanguage ?? 'zh-CN' } : {}),
+    ...(row.scoredLanguage === undefined ? {} : { scoredLanguage: row.scoredLanguage }),
     sourceId: row.sourceId,
     sourceName: definition?.displayName ?? row.sourceId,
     ...(item?.url ? { url: item.url } : {}),
@@ -329,10 +342,13 @@ function toItemView(
     scoredAt: row.scoredAt,
     polarity: row.polarity,
     strength: row.strength,
-    confidence: row.confidence,
+    ...(row.confidence === undefined ? {} : { confidence: row.confidence }),
     symbols: row.symbols,
     reasonCode: row.reasonCode,
     ...(row.evidenceQuote ? { evidenceQuote: row.evidenceQuote } : {}),
+    ...(row.reasonText ? { reasonText: row.reasonText } : {}),
+    ...(row.reasonState === undefined ? {} : { reasonState: row.reasonState }),
+    ...(row.titleTranslationState === undefined ? {} : { titleTranslationState: row.titleTranslationState }),
     engine: row.engine,
     ...(row.modelRef ? { modelRef: row.modelRef } : {}),
     ...(row.promptVersion ? { promptVersion: row.promptVersion } : {}),

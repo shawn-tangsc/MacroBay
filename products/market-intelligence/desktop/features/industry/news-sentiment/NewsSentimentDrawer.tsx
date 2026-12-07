@@ -318,6 +318,13 @@ export function NewsSentimentDrawer(props: {
                   })()}
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}
                 </div>
+                {/* 判定理由（2026-12-08）：缺就不显示这一行——不问、问不到都不许印占位符。 */}
+                {active.reasonText ? (
+                  <p className="mi-news-drawer__reason">
+                    <span>{text.drawer.detail.reason}</span>
+                    {active.reasonText}
+                  </p>
+                ) : null}
                 {active.evidenceQuote ? (
                   <blockquote>
                     <span>{text.drawer.detail.evidence}</span>

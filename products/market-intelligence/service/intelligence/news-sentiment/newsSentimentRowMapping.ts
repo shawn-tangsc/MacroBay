@@ -38,7 +38,9 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     scoredAt: String(row.scored_at),
     polarity: String(row.polarity) as NewsSentimentRecord['polarity'],
     strength: Number(row.strength),
-    confidence: Number(row.confidence),
+    // 置信可缺席（四问链路不问它）：老列是 not null，`confidence_missing` 记住「不可得」，
+    // 读侧交回缺席——下游「缺席就不显示」，不补 50/0 的默认值。
+    ...(Number(row.confidence_missing) === 1 ? {} : { confidence: Number(row.confidence) }),
     symbols: parseJsonArray(row.symbols_json) as NewsSentimentSymbol[],
     reasonCode: String(row.reason_code),
     ...(row.evidence_quote == null ? {} : { evidenceQuote: String(row.evidence_quote) }),
@@ -56,7 +58,18 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.title == null ? {} : { title: String(row.title) }),
     ...(row.source_trust == null ? {} : { sourceTrust: String(row.source_trust) }),
     // v6 的中文标题：旧行 NULL＝没有译文，读侧回落原文，不编造空串。
-    ...(row.title_zh == null ? {} : { titleZh: String(row.title_zh) })
+    ...(row.title_zh == null ? {} : { titleZh: String(row.title_zh) }),
+    // v7（四问链路）：语言快照、判定理由与各自结局；旧行 NULL＝没记录，不编。
+    ...(row.scored_language == null
+      ? {}
+      : { scoredLanguage: String(row.scored_language) as NewsSentimentRecord['scoredLanguage'] }),
+    ...(row.reason_text == null ? {} : { reasonText: String(row.reason_text) }),
+    ...(row.reason_state == null
+      ? {}
+      : { reasonState: String(row.reason_state) as NewsSentimentRecord['reasonState'] }),
+    ...(row.title_translation_state == null
+      ? {}
+      : { titleTranslationState: String(row.title_translation_state) as NewsSentimentRecord['titleTranslationState'] })
   }
 }
 

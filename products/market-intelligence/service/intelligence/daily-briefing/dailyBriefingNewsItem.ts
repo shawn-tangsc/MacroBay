@@ -20,7 +20,8 @@ export function toBriefingNewsItem(item: NewsSentimentItemView, locale: 'zh-CN' 
     publishedAt: item.publishedAt,
     polarity: item.polarity,
     strength: item.strength,
-    confidence: item.confidence,
+    // 置信可缺席（四问链路不问它）：缺席就整个字段不出，不填 0 冒充「很不确定」。
+    ...(item.confidence === undefined ? {} : { confidence: item.confidence }),
     symbols: Object.freeze([...item.symbols])
   })
 }

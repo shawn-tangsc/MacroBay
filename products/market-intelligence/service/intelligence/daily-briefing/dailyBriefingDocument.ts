@@ -219,9 +219,11 @@ function buildComparison(current: DailyBriefingDocument, previous: DailyBriefing
 function selectNews(packet: DailyBriefingFactPacket): readonly BriefingNewsItem[] {
   const seen = new Set<string>()
   return Object.freeze(packet.news.items
-    .filter((item) => item.polarity !== 'neutral' && item.strength >= 2 && item.confidence >= 50)
+    // 置信可缺席（四问链路不问它）：**缺席不因此被排除**，否则新判定会整批进不了日报；
+    // 有置信的行仍按原来的 50 分门槛与加权排序，行为不变。
+    .filter((item) => item.polarity !== 'neutral' && item.strength >= 2 && (item.confidence ?? 100) >= 50)
     .sort((left, right) =>
-      right.strength * right.confidence - left.strength * left.confidence ||
+      right.strength * (right.confidence ?? 0) - left.strength * (left.confidence ?? 0) ||
       right.publishedAt.localeCompare(left.publishedAt))
     .filter((item) => {
       const key = normalizeTitle(item.displayTitle ?? item.title)

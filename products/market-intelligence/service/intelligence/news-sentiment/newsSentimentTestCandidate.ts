@@ -60,7 +60,8 @@ export type SentimentTestCandidateItem = Readonly<{
   strength: number
   /** `tierOf(strength)` 的结果；与门槛比较的就是它，调用方不必再换算一次。 */
   tier: NewsSentimentTier
-  confidence: number
+  /** 置信可缺席（四问链路不问它）：缺席就不显示，不填 0 冒充。 */
+  confidence?: number
   engine: 'model' | 'rules'
 }>
 
@@ -166,7 +167,7 @@ export function sentimentTestCandidate(input: Readonly<{
     polarity: best.polarity,
     strength: best.strength,
     tier: tierOf(best.strength),
-    confidence: best.confidence,
+    ...(best.confidence === undefined ? {} : { confidence: best.confidence }),
     engine: best.engine
   }
 }

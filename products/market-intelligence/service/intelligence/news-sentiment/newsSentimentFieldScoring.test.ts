@@ -3,13 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { createStructuredModelInvocationService, stripChatTemplateTokens } from '@platform/ai/invocation/structuredModelInvocation'
 import { createDefaultProviderState } from '@platform/ai/providers/providerStore'
 
-import { NEWS_SENTIMENT_EVENT_KINDS } from '../schema/newsSentiment'
+import { NEWS_SENTIMENT_EVENT_KINDS, NEWS_SENTIMENT_MODEL_FAILURE_CODES } from '../schema/newsSentiment'
 import {
   FIELD_REASON_INSTRUCTION,
   FIELD_REASON_MAX_CHARS,
   FIELD_TOKEN_BUDGET,
   NEWS_SENTIMENT_EVENT_KIND_CRITERIA,
   estimatedTokens,
+  fieldFailureCode,
   parseDirectionAnswer,
   parseReasonAnswer,
   parseStrengthAnswer,
@@ -182,6 +183,19 @@ describe('三问字段流（英文界面，Q4 跳过）', () => {
     expect(system).not.toContain(FIELD_REASON_INSTRUCTION['en-US'])
   })
 
+  it('失败码收窄成闭集：平台原来的自由错误码不许直接落库', () => {
+    expect(fieldFailureCode('timeout')).toBe('model-timeout')
+    expect(fieldFailureCode('cancelled')).toBe('model-timeout')
+    expect(fieldFailureCode('invalid-json')).toBe('model-invalid-output')
+    expect(fieldFailureCode('schema-validation-failed')).toBe('model-invalid-output')
+    expect(fieldFailureCode('rate-limited')).toBe('model-unavailable')
+    expect(fieldFailureCode('http-502')).toBe('model-unavailable')
+    expect(fieldFailureCode(undefined)).toBe('model-invalid-output')
+    for (const code of ['timeout', 'invalid-json', 'http-502', 'cancelled']) {
+      expect(NEWS_SENTIMENT_MODEL_FAILURE_CODES).toContain(fieldFailureCode(code))
+    }
+  })
+
   it('语言指令只有中英两条常量：不许在四问里各写一遍、也不许悄悄加第三种', () => {
     expect(Object.keys(FIELD_REASON_INSTRUCTION).sort()).toEqual(['en-US', 'zh-CN'])
     for (const text of Object.values(FIELD_REASON_INSTRUCTION)) expect(text.length).toBeGreaterThan(20)
@@ -202,7 +216,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     expect(result.polarity).toBe('bullish')
     expect(result.strength).toBe(4)
     expect(result.reason).toBeUndefined()
-    expect(result.reasonState).toBe('failed:invalid-output')
+    expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.titleTranslationState).toBe('done')
     // 方向 1 + 强度 1 + 理由 2 次空答案 + 标题 1 = 5 次。
     expect(result.calls).toBe(5)
@@ -221,7 +235,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     const result = await scoreWithFieldQuestions({ ...base, call })
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    // 两次都失败：记第二次的错码，仍然把极性与强度交出去。
+    // 两次都失败：记第二次的错码（闭集），仍然把极性与强度交出去。
     expect(result.reasonState).toBe('failed:model-invalid-output')
     expect(result.polarity).toBe('neutral')
     expect(result.strength).toBe(3)
@@ -239,7 +253,7 @@ describe('失败语义：理由/标题问不到不许拖垮判定', () => {
     if (!result.ok) return
     expect(result.polarity).toBe('bearish')
     expect(result.titleZh).toBeUndefined()
-    expect(result.titleTranslationState).toBe('failed:invalid-output')
+    expect(result.titleTranslationState).toBe('failed:model-invalid-output')
   })
 
   it('译文超 90 字/超原题 2 倍 → 丢弃译文并记 title-too-long，极性与强度照常返回', async () => {
