@@ -263,6 +263,24 @@ describe('marketAnalysisTimelineClient', () => {
     expect(invoke).toHaveBeenLastCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { eventGroupId: 'mi-eg-1', moduleId: 'open-interest' })
   })
 
+  /**
+   * 读失败必须留具名诊断（用户 2026-12-07 16:0x：界面报「读取失败」，`app.log` 里搜不到任何时间轴错误）。
+   * 三类要分得开：IPC 拒绝、校验器把返回判死、运行时没起来。
+   */
+  it('leaves a named diagnostic when the timeline read fails or is judged dead', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => { throw new Error('ipc-down') }) } } })
+    await expect(marketAnalysisTimelineClient.listTimeline()).resolves.toEqual({ state: 'unavailable', reason: 'read-failed' })
+    const rejected = warn.mock.calls.map(call => String(call[0])).join('\n')
+    expect(rejected).toContain('MI_TIMELINE_READ_FAILED')
+    expect(rejected).toContain('read-failed')
+
+    // 服务端答了、渲染侧的校验器把返回判死：以前与 IPC 拒绝同形，事后分不出是哪一头。
+    vi.stubGlobal('window', { platform: { products: { invoke: vi.fn(async () => ({ items: 'not-a-page' })) } } })
+    await expect(marketAnalysisTimelineClient.listTimeline()).resolves.toEqual({ state: 'unavailable', reason: 'read-failed' })
+    expect(warn.mock.calls.map(call => String(call[0])).join('\n')).toContain('sanitizer-rejected')
+  })
+
   it('carries "the freeze is still running" as preparing, not as a failed request', async () => {
     // 主进程回答 `preparing:true` 表示冻结作业还在跑、只是没在观察窗里结束。它与「提交成功」
     // 不是同一条消息：界面要说「正在准备，不用再点」，而不是「请求未成功」。

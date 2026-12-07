@@ -62,7 +62,7 @@ export { sanitizeSettings } from './marketAnalysisSettingsSanitizer'
 
 /** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
 export function sanitizePage(value: unknown): { state: 'available'; page: MarketAnalysisTimelinePage } | undefined {
-  // 允许的键＝必选三把＋可选 `briefings`：多出别的键仍是「这一页不是我们认识的形状」。
+  // 允许的键＝必选三把＋可选 `briefings` / `broadcasts`：多出别的键仍是「这一页不是我们认识的形状」。
   if (!isExactRecordWithOptionals(value, marketAnalysisTimelinePageFields.required, marketAnalysisTimelinePageFields.optional)) return undefined
   if (value.schemaVersion !== 1 || !Array.isArray(value.items) || !timelineItemsWithinLimit(value.items.length) || (value.nextCursor !== null && !isText(value.nextCursor))) return undefined
   const items = value.items.map(sanitizeEntry)

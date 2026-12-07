@@ -429,8 +429,10 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
                   // + 最小高度，把同一件事说两遍还占一大块）。
                   ? <p className="mi-analysis-timeline__state">{resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')}</p>
                   : renderDays(failedEntries.slice(0, shownFailed.visible)))
-            : embedded ? (successEntries.length === 0
-              ? <StateView reasonCode="not-yet" size="md" state="empty" />
+            // 四态互斥（用户 2026-12-07 16:0x：同一屏既「读取失败」又「这里还没有内容」）：
+            // 空态由上面那块「一条都没有」负责，这里不再画第二个；读不出时更不许画。
+            : embedded ? (listUnreadable || successEntries.length === 0
+              ? null
               : renderDays(successEntries.slice(0, shownSuccess.visible)))
             : hallRows ? <Tabs
             items={[

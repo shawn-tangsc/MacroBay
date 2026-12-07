@@ -32,7 +32,14 @@ export const marketAnalysisTimelineEntryFields = Object.freeze({
     /** 这次运行自己的触发键（仅在没有模块归属时用来判盘口/重跑）。 */
     'triggerKey',
     /** 谁写的：三态（缺席＝旧主进程／null＝产品侧作者／角色键）。 */
-    'authorRoleKey'
+    'authorRoleKey',
+    /**
+     * 四段正文与置信度（用户 2026-12-07 16:0x 的回归）：服务端投影已经带上它们，
+     * 但这张键集没跟上——`sanitizePage` 的精确键校验把整页判成不可读，界面只剩「读取失败」。
+     * **服务端加一个键，这里必须同笔加**，否则一处漏登记 = 整页读不出来。
+     */
+    'narrativeSections',
+    'narrativeConfidence'
   ])
 } as const)
 
