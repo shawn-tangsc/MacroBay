@@ -126,7 +126,7 @@ export function dialogueRecordOf(input: Readonly<{
    * 于是短版正文里会冒出「这次没拿到」——那是「读不到」，不是「故意没写」。
    */
   const eventNarrative = quiet
-    ? { previous: composed.previous ?? '', judgement: '', expectation: composed.expectation ?? '', plan: '', kind: narratedKind, quiet: true as const }
+    ? { previous: composed.previous ?? '', judgement: composed.judgement ?? '', expectation: composed.expectation ?? '', plan: '', kind: narratedKind, quiet: true as const }
     : { ...composed, kind: narratedKind }
   /**
    * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
@@ -142,9 +142,9 @@ export function dialogueRecordOf(input: Readonly<{
       conclusion: {
         direction,
         summary,
-        // 短版没有「变化」与「因果」两段：留空串，别把缺口句塞进去。
+        // 短版的「论证」就是因果：落到 causalChain；「变化」那一栏没有，留空串。
         change: quiet ? '' : (composed.previous ?? ''),
-        causalChain: quiet ? '' : (composed.judgement ?? ''),
+        causalChain: quiet ? (composed.judgement ?? '') : (composed.judgement ?? ''),
         conditions: [], macro: null, evidenceStrength: null,
         // 正文写缺口时，这一栏必须有对应条目：空数组会让界面上「缺口」那栏显示「没有缺口」，
         // 而正文正在讲三条腿没读数（2026-12-07 真机）。缺口一条对应「哪一问、为什么没答」。

@@ -61,8 +61,8 @@ export type AnalysisDetailText = Readonly<{
   positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
   /** 未羊那档（资金面）四段的标题：钱在往哪走 / 是持续还是一次性 / 背离与接下来 / 怎么做。 */
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
-  /** 资金面平静日短版：只有「结论」与「接下来盯什么」两个标题。 */
-  capitalQuietNarrative: Readonly<{ conclusion: string; watch: string }>
+  /** 资金面平静日短版：结论 / 论证 / 预期判断 三个标题。 */
+  capitalQuietNarrative: Readonly<{ conclusion: string; reasoning: string; expectation: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -362,8 +362,11 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
           这场发布 → 关键变量 → 传导与定价（理解一场发布的顺序）。 */}
       {sessionSection('session-past', sessionTitles.previous, sessionNarrative.previous)}
       {sessionQuiet
-        // 短版：只有「结论」与「观察点」两段，不印原因、也不印动作两行。
-        ? sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)
+        // 短版三段：结论 → 论证 → 预期判断（观察点并入第三段）；不印动作两行。
+        ? <>
+          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
+          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
+        </>
         : sessionNarrative.kind === 'calendar-event' || sessionNarrative.kind === 'market-state'
           || sessionNarrative.kind === 'fear-greed' || sessionNarrative.kind === 'positioning'
           ? <>

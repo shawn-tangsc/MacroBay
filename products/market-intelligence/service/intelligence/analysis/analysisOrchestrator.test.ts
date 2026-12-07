@@ -1175,6 +1175,68 @@ describe('analysisOrchestrator', () => {
       expect(stored.sessionPlan).toEqual({ suggested: '等回踩确认再分批', avoid: '在第一根放量里追' })
     })
 
+    /**
+     * 资金面平静日短版（用户 2026-12-08 真机 `14:12`）：**记录必须按实际用了哪一档建**。
+     *
+     * 那次错法：执行层换成短版（`conclusion` / `watch` / `chip`），记录却按完整版
+     * （`flow` / `persistence` / `divergence` / `plan`）去取答案——`conclusion` 在完整版里不存在，
+     * 整条结论落成「这次没拿到」，只有两边都有的 `watch` 活了下来。
+     */
+    it('builds the record from the profile the run actually used (capital quiet day)', async () => {
+      const answers = [
+        '稳定币总量今天几乎没动，最近一个完整 UTC 日净减 8.4 亿美元，但已连续四天净流出。',
+        '1 日净减 8.4 亿美元，7 日累计净流出 26 亿美元；连续四个交易日同向。',
+        '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
+        '下一轮看：稳定币总供给的 7 日方向。',
+        '方向：震荡｜置信度：中'
+      ]
+      let asked = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))
+      const commit = vi.fn()
+      const total = 300_000_000_000
+      const usd = (metric: string, value: number) => ({
+        factId: `f-${metric}`, domain: 'capital', subject: '稳定币', metric, value, unit: 'USD',
+        sourceId: 'defillama-stablecoins', sourceLabel: '资金面', observedAt: asOf, asOf,
+        freshness: 'fresh', confidence: 1, comparability: 'comparable', evidenceRefId: 'e1'
+      })
+      const runner = createAnalysisOrchestrator({
+        repository: createRepository({
+          // 读者重跑一条资金面分析：moduleId 是 capital，路由到未羊。
+          getRun: () => ({ ...runFixture('manual.refresh'), moduleId: 'capital' }),
+          getSnapshot: () => ({
+            snapshotHash: 'snapshot-hash', asOf, dataCutoff: asOf,
+            // 1 日 −0.28%、7 日 −0.93%：落在噪音带里 → 走短版。
+            facts: [usd('current-usd', total), usd('change-1d-usd', total * -0.0028), usd('change-7d-usd', total * -0.0093)],
+            evidenceRefs: [{ evidenceRefId: 'e1', sourceId: 'defillama-stablecoins', sourceLabel: '资金面', itemId: null, occurredAt: asOf, publishedAt: asOf, detectedAt: asOf, computedAt: null, visibleAt: asOf, excerptHash: 'hash' }],
+            missingDomains: [], caveats: [], sourceHealth: [], createdAt: asOf, policyVersion: 'cryptoMarketAnalysisTriggerPolicy.v1'
+          }),
+          listTriggerLedger: () => [],
+          commitSuccessfulAnalysis: commit
+        }),
+        structuredModelInvocation: { invoke: vi.fn(), invokeText } as never,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      })
+      await expect(runner.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+      // 短版五问：结论、论证、预期判断、观察点、芯片。
+      expect(invokeText).toHaveBeenCalledTimes(5)
+      const stored = commit.mock.calls[0]![0].summary
+      // 结论段就是模型写的那句：id 对得上，才不是兜底缺口句。
+      expect(stored.sessionNarrative.previous).toBe(answers[0])
+      expect(stored.conclusion.summary).toBe(answers[0])
+      // 论证段有内容（不是空段）；观察点并入第三段。
+      expect(stored.sessionNarrative.judgement).toBe(answers[1])
+      expect(stored.sessionNarrative.expectation).toContain(answers[2])
+      expect(stored.sessionNarrative.expectation).toContain(answers[3])
+      // 动作段没有：空串，不是缺口句。
+      expect(stored.sessionNarrative.plan).toBe('')
+      // `dataGaps` 为空时，任何一段都不许出现「这次没拿到」。
+      expect(stored.conclusion.dataGaps).toEqual([])
+      for (const section of [stored.sessionNarrative.previous, stored.sessionNarrative.judgement, stored.sessionNarrative.expectation, stored.sessionNarrative.plan]) {
+        expect(section).not.toContain('这次没拿到')
+      }
+    })
+
     it('runs a plan round for an open slot: a failed one publishes a gap, an incomplete one is rejected', async () => {
       const ok = () => ({ ok: true as const, output: validOutput(), providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } })
       const runOpen = async (second: unknown) => {

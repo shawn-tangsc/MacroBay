@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { capitalQuietQuestions } from './analysisSessionDialoguePrototype'
 import { capitalProfile, sessionProfileOf } from './analysisSessionProfiles'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { runSessionOpenDialogueForRun, type SessionDialogueExecutionInput } from './analysisSessionDialogueExecution'
@@ -44,7 +45,9 @@ const ACTIVE_FACTS: readonly FactIn[] = [
 ]
 
 const ANSWERS: Readonly<Record<string, string>> = {
-  conclusion: '稳定币总供给 3000 亿美元，最近一个完整 UTC 日减少 8.4 亿美元。',
+  conclusion: '稳定币总量今天几乎没动，最近一个完整 UTC 日净减 8.4 亿美元，但已连续四天净流出。',
+  reasoning: '1 日净减 8.4 亿美元（数据日 12-06），7 日累计净流出 26 亿美元，30 日累计净流出 129 亿美元；连续四个交易日同向。ETF 那条腿这次没读到。',
+  judgement: '只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废。',
   watch: '下一轮先看 ETF 净流的方向。',
   flow: '稳定币与 ETF 两条腿都在流出。',
   persistence: '是持续的。',
@@ -56,8 +59,10 @@ const ANSWERS: Readonly<Record<string, string>> = {
 function asker(calls: string[]) {
   return vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
     const asked = messages.map(message => message.content).join('\n').split('## 这一问：').pop() ?? ''
-    const id = asked.includes('一句话说清这一天') ? 'conclusion'
-      : asked.includes('再给**一个**观察点') ? 'watch'
+    const id = asked.includes('用一句话说清今天') ? 'conclusion'
+      : asked.includes('凭什么这么说') ? 'reasoning'
+        : asked.includes('给一句**预期判断**') ? 'judgement'
+          : asked.includes('再给一个下一轮观察点') ? 'watch'
         : asked.includes('两条腿分开说') ? 'flow'
           : asked.includes('这是持续还是一次性的') ? 'persistence'
             : asked.includes('资金流和价格是否背离') ? 'divergence'
@@ -76,11 +81,21 @@ function run(facts: readonly FactIn[], invokeText: ReturnType<typeof asker>) {
 }
 
 describe('资金面平静日短版', () => {
-  it('平静日只问三问，记录里能看出是短版，正文只有两段', async () => {
+  it('短版题面把三条硬要求写死：主语点名、失效条件、观察点起头', () => {
+    const text = capitalQuietQuestions.map(question => question.zh).join('\n')
+    // 用户 2026-12-07 原话：「第一句说结论……后面论证……最后给个预期判断」——三条缺一条就是「没头没尾」。
+    expect(text).toContain('主语必须点名')
+    expect(text).toContain('失效条件')
+    expect(text).toContain('以「下一轮看：」开头')
+    // 题面里不许出现百分比写法：快照没有百分比，写出来就是自算。
+    expect(text).not.toMatch(/[0-9]+(\.[0-9]+)?%/u)
+  })
+
+  it('平静日只问五问（结论/论证/判断/观察点/芯片），记录里能看出是短版，正文三段', async () => {
     const calls: string[] = []
     const result = await run(QUIET_FACTS, asker(calls))
     expect(result.kind).toBe('ok')
-    expect(calls).toEqual(['conclusion', 'watch', 'chip'])
+    expect(calls).toEqual(['conclusion', 'reasoning', 'judgement', 'watch', 'chip'])
     // 后四问一次都没调：这是「短版」唯一不可假的判据。
     for (const id of ['flow', 'persistence', 'divergence', 'plan']) expect(calls).not.toContain(id)
 
@@ -95,16 +110,21 @@ describe('资金面平静日短版', () => {
     expect(record.value.sessionNarrative.quiet).toBe(true)
     expect(record.value.conclusion.summary).toBe(ANSWERS.conclusion)
     // 两段故意留空：不是缺口句（缺口句会说「这次没拿到」，那是骗读者）。
-    expect(record.value.sessionNarrative.judgement).toBe('')
+    // 动作段没有：空串（不是缺口句）。
     expect(record.value.sessionNarrative.plan).toBe('')
     expect(record.value.sessionPlan).toEqual({ suggested: '', avoid: '' })
 
     const body = sessionNarrativeBodyOf(record.value as unknown as Parameters<typeof sessionNarrativeBodyOf>[0]) ?? ''
     expect(body.startsWith('结论\n')).toBe(true)
-    expect(body).toContain('接下来盯什么')
+    expect(body).toContain('论证')
+    expect(body).toContain('预期判断')
+    // 四段结构：结论 → 论证 → 预期判断（观察点并入第三段）。
+    expect(record.value.sessionNarrative.judgement).toBe(ANSWERS.reasoning)
+    expect(record.value.sessionNarrative.expectation).toContain(ANSWERS.judgement)
+    expect(record.value.sessionNarrative.expectation).toContain(ANSWERS.watch)
     // `dataGaps` 为空时，任何一段都不许出现「这次没拿到」——那是「读不到」，不是「故意没写」。
     for (const section of [body]) expect(section).not.toContain('这次没拿到')
-    // 短版不印原因、不印动作、不印盘口标题。
+    // 短版不印动作、不印盘口标题。
     expect(body).not.toContain('怎么做')
     expect(body).not.toContain('建议：')
     expect(body).not.toContain('过去 8 小时')

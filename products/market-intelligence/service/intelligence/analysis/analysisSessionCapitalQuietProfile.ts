@@ -12,13 +12,18 @@ import { specsOf } from './analysisSessionQuestionSpecs'
  * 缺任一窗口就落回完整版——「读不到」不等于「没变化」。
  */
 const CAPITAL_QUIET_QUESTION_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Object.freeze({
-  conclusion: { zh: '稳定币总供给与 1 日变化的读数', en: 'the stablecoin supply and one-day change readings' }
-  // watch / chip 不带读数：**故意不给族名**，否则会被判成「一条都没读到」而每轮写缺口。
+  conclusion: { zh: '稳定币总供给与 1 日变化的读数', en: 'the stablecoin supply and one-day change readings' },
+  reasoning: { zh: '1 日 / 7 日 / 30 日、ETF 净流与价格的读数', en: 'the one-, seven- and thirty-day, ETF flow and price readings' }
+  // judgement / watch / chip 不带读数：**故意不给族名**，否则会被判成「一条都没读到」而每轮写缺口。
 })
 
 const CAPITAL_QUIET_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  // 判据用的三个事实也切给这一问：结论句要引它们，且必须是快照里的数（不许自算百分比）。
-  conclusion: ['current-usd', 'change-1d-usd', 'change-7d-usd'],
+  // 结论句先给主语与「今天动没动」：1 日与总供给。
+  conclusion: ['current-usd', 'change-1d-usd'],
+  // 论证要回答「凭什么」：更长的窗口、ETF 那条腿、以及价格（有才给，读不到就是缺口）。
+  reasoning: ['change-7d-usd', 'change-30d-usd', 'etf-net-flow-usd', 'price-return-24h'],
+  // 判断与观察点都基于前文，不新取数。
+  judgement: [],
   watch: [],
   chip: []
 })
@@ -26,12 +31,15 @@ const CAPITAL_QUIET_METRICS: Readonly<Record<string, readonly string[]>> = Objec
 export const capitalQuietProfile: SessionProfile = Object.freeze({
   id: 'capital-quiet',
   // 只有「一句结论」是骨架：短版就这一句正文，拿不到就没有可发布的内容。
+  // 只有结论是骨架：短版就靠它点名「谁的什么没动」，拿不到就没有可发布的内容。
   questions: specsOf(capitalQuietQuestions, CAPITAL_QUIET_METRICS, ['conclusion'], [], CAPITAL_QUIET_QUESTION_FAMILIES),
   narrative: {
     labels: 'capital' as const,
     sections: [
       { key: 'previous' as const, from: ['conclusion'] as const },
-      { key: 'expectation' as const, from: ['watch'] as const }
+      { key: 'judgement' as const, from: ['reasoning'] as const },
+      // 预期判断与观察点合成一段：读者读的是「接下来会怎样、看什么」，不是两个标题。
+      { key: 'expectation' as const, from: ['judgement', 'watch'] as const }
     ] as const
   },
   planQuestionId: 'conclusion',

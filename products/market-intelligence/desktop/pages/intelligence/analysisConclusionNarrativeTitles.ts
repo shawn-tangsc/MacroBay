@@ -32,7 +32,7 @@ export type SessionNarrativeTitlesText = Readonly<{
   positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
   /** 资金面平静日短版：只有两段（结论、接下来盯什么）。 */
-  capitalQuietNarrative: Readonly<{ conclusion: string; watch: string }>
+  capitalQuietNarrative: Readonly<{ conclusion: string; reasoning: string; expectation: string }>
   calendarEventNarrative: Readonly<{ event: string; variables: string; transmission: string; scenarios: string }>
 }>
 
@@ -46,8 +46,8 @@ export function sessionNarrativeTitlesOf(
   if (quiet) {
     return {
       previous: text.capitalQuietNarrative.conclusion,
-      judgement: '',
-      expectation: text.capitalQuietNarrative.watch,
+      judgement: text.capitalQuietNarrative.reasoning,
+      expectation: text.capitalQuietNarrative.expectation,
       plan: ''
     }
   }

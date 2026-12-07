@@ -18,8 +18,8 @@ export type SessionOpenQuestionId =
   | 'move' | 'nature' | 'sync' | 'watch'
   // 未羊（资金面，2026-12-06 规格）：钱在进还是出（两条腿）/ 是持续还是一次性 / 与价格是否背离。
   | 'flow' | 'persistence' | 'divergence'
-  // 未羊的平静日短版（用户 2026-12-08）：一句结论 + 一个观察点，只有这两问加芯片。
-  | 'conclusion'
+  // 未羊的平静日短版（用户 2026-12-07 真机后重做）：结论 / 论证 / 预期判断 / 观察点 / 芯片。
+  | 'conclusion' | 'reasoning'
 
 export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
 
@@ -101,24 +101,43 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
 export const capitalQuestionSet: SessionOpenQuestionSet = Object.freeze({ id: 'capital', questions: capitalQuestions })
 
 /**
- * 资金面的**平静日短版**（用户 2026-12-08 定：每天一次分析雷打不动，平静日写短）。
+ * 资金面的**平静日短版**（用户 2026-12-07 真机后重做）：**结论 / 论证 / 预期判断 / 观察点 / 芯片**。
  *
- * 只有三问：一句结论、一个观察点、一行芯片。不跑「持续还是一次性」「背离」「动作」——
- * 平静日里那三段只会写出「今天没怎么变」的同义反复，读者一天要读两遍。
+ * 上一版只有「一句结论 + 一个观察点」，读者评价「一句没头没尾的话」——平静是「今天没动」，
+ * 不是「无事发生」：今天 1 日 −0.28% 在噪声里，但 7 日 −0.93%、30 日 −4.45%、连续四天流出，
+ * 这些因果必须写出来。所以短版按四段写，只是每段更短：
  *
- * 三问的问题文本里**不许出现百分比写法**：两个比例由路由代码判定（`decideCapitalQuietDay`），
- * 正文只许引用快照里真有的美元金额；模型自己算出的百分比没有出处，会被现有校验拒收。
+ * 1. **结论**：一句，**主语必须点名**（是资金面没动，还是价格没动）——「今天没动」这种没有主语的
+ *    句子不许出现；ETF 那条腿触发时，主语要点 ETF。
+ * 2. **论证**：2–3 句，回答「凭什么」：1/7/30 日的美元金额（带数据日）、连续几天同向、
+ *    ETF 那条腿跟没跟（读不到写缺口）、资金面与价格同向还是背离（有价格读数才能说）。
+ * 3. **预期判断**：一句判断 + 一句失效条件；**不许拿观察点冒充判断**。
+ * 4. **观察点**：下一轮看哪条读数的方向（以「下一轮看：」开头）。
+ * 5. **芯片**：方向 + 置信度。
+ *
+ * 问题文本里**不许出现百分比写法**：两个比例由路由代码判定（`decideCapitalQuietDay`），
+ * 正文只许引用快照里真有的数；模型自己算出的百分比没有出处，会被现有校验拒收。
  */
 export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'conclusion',
-    zh: '一句话说清这一天的资金面：稳定币总供给多少美元、最近一个完整 UTC 日变了多少美元。**只写美元金额，不写百分比**（这次快照没有百分比读数），也不要写「没有变化」以外的判断。',
-    en: 'In one sentence: the stablecoin total supply in USD and how much it moved over the last complete UTC day. USD amounts only — this snapshot carries no percentage — and do not add a call beyond saying the day was quiet.'
+    zh: '用一句话说清今天**资金面**怎么样。**主语必须点名**：是稳定币总量几乎没动，还是 ETF 净流在动（ETF 的 T+1 净流触发时，主语就点 ETF，并写明是哪个交易日）。不要写「今天没动」这种没有主语的句子；可以带一个美元金额，但**不要写百分比**（这次快照没有百分比读数，不许自己换算）。',
+    en: 'In one sentence: how the funding picture looks today. Name the subject — the stablecoin total supply barely moved, or the ETF net flow is the one moving (when the T+1 ETF flow triggered, name the ETF and its trading day). Never a subjectless "it did not move today". One USD amount is fine; no percentages — this snapshot carries none.'
+  },
+  {
+    id: 'reasoning',
+    zh: '凭什么这么说？2–3 句说清依据：1 日、7 日、30 日的美元金额各是多少（每个数带数据日）、连续几天同向、ETF 那条腿跟没跟（读不到就写缺口）、资金面和价格是同向还是背离（只有给了价格读数才能说）。**只引用这里给的读数，不要换算成百分比。**',
+    en: 'Why? Two or three sentences of evidence: the one-day, seven-day and thirty-day USD amounts, each with its data date; how many days in a row moved the same way; whether the ETF leg followed (say it is missing if unread); and whether flows and price agree or diverge (only if a price reading was given). Use only the readings here; do not convert to percentages.'
+  },
+  {
+    id: 'judgement',
+    zh: '给一句**预期判断**，后面跟一句失效条件（例如「只要 7 日还在流出，上行的弹药就在变少；7 日转正这条判断作废」）。这是判断，不是观察点——**不要写「继续看…」这种**。不要写数字、百分比或价位。',
+    en: 'One forward-looking call, followed by the condition that voids it (for example: while the seven-day keeps flowing out, the upside has less fuel; it turns positive and this call is void). This is a judgement, not a watch point — do not write "keep watching". No numbers, percentages or price levels.'
   },
   {
     id: 'watch',
-    zh: '再给**一个**观察点：下一轮数据到货时最该先看哪一条读数的方向。这里没有新读数，**不要写任何数字、阈值或日期**。',
-    en: 'One thing to watch: which single reading to check first when the next data arrives. No new readings here — write no numbers, thresholds or dates.'
+    zh: '再给一个下一轮观察点，**以「下一轮看：」开头**，只写看哪条读数的方向。不要写数字、阈值或日期。',
+    en: 'One thing to watch next, starting with "Next, watch:" and naming only which reading to follow. No numbers, thresholds or dates.'
   },
   {
     id: 'chip',
@@ -176,8 +195,9 @@ export const capitalNarrativeSectionLabels = Object.freeze({
  * 这种标题会留一个空段，读者会以为那段丢了。
  */
 export const capitalQuietNarrativeSectionLabels = Object.freeze({
-  'zh-CN': Object.freeze({ previous: '结论', expectation: '接下来盯什么', judgement: '', plan: '' }),
-  'en-US': Object.freeze({ previous: 'The call', expectation: 'What to watch next', judgement: '', plan: '' })
+  // 三段：结论 / 论证 / 预期判断（观察点并入第三段，以「下一轮看：」起头）；没有动作段。
+  'zh-CN': Object.freeze({ previous: '结论', judgement: '论证', expectation: '预期判断', plan: '' }),
+  'en-US': Object.freeze({ previous: 'The call', judgement: 'Why', expectation: 'What is likely', plan: '' })
 })
 
 /**
@@ -251,8 +271,8 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
    * 一段讲发布、下一段突然讲预期。
    */
   const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.quiet === true
-    // 短版只有两段：把后两段也印出来，读者会看到两个「这次没拿到」，而那不是缺口、是我们故意没写。
-    ? ['previous', 'expectation']
+    // 短版三段：结论 → 论证 → 预期判断。动作段没有，印出来只会是「这次没拿到」。
+    ? ['previous', 'judgement', 'expectation']
     : input.kind === 'calendar-event' || input.kind === 'market-state'
       ? ['previous', 'judgement', 'expectation', 'plan']
       : ['previous', 'expectation', 'judgement', 'plan']
