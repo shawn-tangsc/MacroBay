@@ -115,10 +115,14 @@ export function sanitizeUrlForLog(url: string): string {
 export const BYPASS_EMBED_PARTITION = 'bypass-embed'
 
 /**
- * 只清回环地址那批 cookie：它们是**我们自己每次启动 nuove** 的会话 cookie，删掉不影响任何站点登录态。
+ * 只清回环地址那批 cookie：它们是**我们自己每次启动新发**的会话票据，删掉不影响任何站点登录态。
  * 不整段 clearStorageData——那会把同分区里将来别的东西一起清掉。
+ *
+ * 2026-12-08 06:0x 复查：这份清理当初只对**内嵌视图的内存分区**做了，主进程 `getPlatformFetch()`
+ * 用的却是**持久**会话，那边还留着 71 张票（16 KB）——所以端口、花名册、频道应答仍然 431。
+ * 同一个函数，现在也给持久会话用一次（在拉起 DSH 之前），票据由新进程重新发。
  */
-async function clearLoopbackCookies(contents: { session: {
+export async function clearLoopbackCookies(contents: { session: {
   cookies: {
     get: (filter: { domain: string }) => Promise<Array<{ name: string; domain?: string; path?: string }>>
     remove: (url: string, name: string) => Promise<void>

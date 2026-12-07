@@ -3,9 +3,9 @@ import { execFileSync, spawn } from 'node:child_process'
 
 import type { BrowserWindow, IpcMain } from 'electron'
 
-import { nativeTheme } from 'electron'
+import { nativeTheme, session } from 'electron'
 
-import { createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
+import { clearLoopbackCookies, createBypassEmbedHost } from '../bypassEmbed/bypassEmbedHost'
 import { createBypassEmbedThemeSync, type BypassEmbedThemeMode } from '../bypassEmbed/bypassEmbedAppearance'
 import { createBypassEmbedProcess } from '../bypassEmbed/bypassEmbedProcess'
 import { resolveBypassEmbedConfig } from '../bypassEmbed/bypassEmbedConfig'
@@ -26,12 +26,11 @@ import { ensureDsBotRoster, readRosterMap, sessionDirExists } from '../bypassEmb
 import { buildRosterRunInput, readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
-import { setDshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
-import { createDshEnsureRunning, type DshEnsureOutcome } from '../dsh/dshEnsureRunning'
+import { createDshEnsureRunning, type DshEnsureOutcome, type DshProcessState } from '../dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
-import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort } from './bypassEmbedDshPort'
+import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort, createDshStarter, createLoopbackCookieSweepOnce, registerBypassEmbedDshAccess } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
@@ -216,11 +215,20 @@ export function createBypassEmbedComposition(input: {
     }
   })
 
+  // 拉起前清一次回环旧票（实现与理由见 `bypassEmbedDshPort`）：16 KB 的旧票会让服务端回 431。
+  const startProcess = createDshStarter({
+    start: () => process.start(),
+    sweep: createLoopbackCookieSweepOnce({
+      clear: () => clearLoopbackCookies({ session: session.defaultSession }),
+      log: (event, fields) => getPlatformLog().log('info', event, fields)
+    })
+  })
+
   /**
    * 按需拉起 DSH：要地址时才去要，起过的直接复用（`start` 幂等），**不缓存 url**——进程重启会换端口。
    */
   const ensureRunning = createDshEnsureRunning({
-    start: () => process.start(),
+    start: startProcess,
     onUnavailable: (reason) => {
       getPlatformLog().log('warn', 'bypass-embed.dsh-unavailable', { reason })
     }
@@ -238,13 +246,8 @@ export function createBypassEmbedComposition(input: {
     return { port: dshPort(), botId }
   }
 
-  // 把「起 DSH + 拿地址 + 角色反查」登记到平台访问口：日报与分析作者都从这里取，
-  // 谁也不用 import 这个文件。登记一行，行为与 `resolveDshRuntime` 完全一致。
-  setDshProcessAccess({
-    start: () => process.start(),
-    dshHome,
-    fetchImpl: getPlatformFetch()
-  })
+  // 把「起 DSH + 拿地址」登记到平台访问口：日报与分析作者都从这里取，谁也不用 import 这个文件。
+  registerBypassEmbedDshAccess({ start: startProcess, dshHome, fetchImpl: getPlatformFetch() })
 
   // 接线在 `bypassEmbedDshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
   const dshPort = (): DshInvocationPort => createBypassEmbedDshPort({
@@ -266,7 +269,7 @@ export function createBypassEmbedComposition(input: {
     void runDailySelfCheck({
       root: config.root,
       dshHome,
-      startProcess: () => process.start(),
+      startProcess,
       fetchImpl: getPlatformFetch(),
       createPort: () => dshPort(),
       log: (level, event, fields) => getPlatformLog().log(level, event, fields ?? {})

@@ -181,7 +181,13 @@ export function createDsBotChat(deps: DsBotChatDeps): {
         const url = new URL(child.url)
         base = url.origin
         const handshake = await deps.fetchImpl(child.url, { method: 'GET' })
-        if (!handshake.ok) return { ok: false, kind: 'auth-rejected', detail: `handshake ${handshake.status}` }
+        if (!handshake.ok) {
+          // 431 = 请求头过大（回环会话罐累积），与「凭据不对」分开，否则两种都会读成「登录失败」。
+          return {
+            ok: false, kind: 'auth-rejected',
+            detail: handshake.status === 431 ? 'handshake 431 (headers too large)' : `handshake ${handshake.status}`
+          }
+        }
         const raw = typeof handshake.headers.getSetCookie === 'function' ? handshake.headers.getSetCookie()[0] ?? '' : ''
         cookie = raw.split(';')[0]?.trim() ?? null
         // Chromium 的会话罐会自己带上票据，所以拿不到 set-cookie 也不算失败；

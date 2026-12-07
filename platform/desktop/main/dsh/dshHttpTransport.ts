@@ -54,7 +54,8 @@ export type DshSendEvent = Readonly<{
   /** 从进 `postMessage` 到真正发出这条消息（含冷启动等待）用了多久。 */
   readyMs: number
   endpoint?: string
-  state: 'sent' | 'failed'
+  /** `sending` = 请求就要发出去的那一行（挂住时唯一留下的痕迹）。 */
+  state: 'sending' | 'sent' | 'failed'
   code?: string
   /**
    * **我们自己**要发的头：只有名字与字节数，**值不进日志**。
@@ -308,6 +309,15 @@ export function createDshHttpTransport(input: Readonly<{
        * 基线读不到就**不许发**：`readRun` 会把页里所有旧回答当成这一轮的输出——
        * 那比失败更糟（一次假成功，模型没干活却有一条「成品」）。拿不到边界就具名失败。
        */
+      // **发送前先落一行意图**（用户 2026-12-08 06:0x：挂住时日志里什么都没有，查不出卡在哪一步）。
+      input.onSend?.({
+        botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'sending',
+        credentials: cookie === undefined ? 'include' : 'omit',
+        headers: [
+          { name: 'content-type', bytes: byteSizeOf('content-type') + byteSizeOf('application/json') + 2 },
+          ...(cookie === undefined ? [] : [{ name: 'cookie', bytes: byteSizeOf('cookie') + byteSizeOf(cookie) + 2 }])
+        ]
+      })
       const baseline = await post('chat', { botId })
       if (!baseline.ok) {
         // 基线读不到就不发（理由见上）。码要保留原始的：405/401 比一句「读超时」有用得多，

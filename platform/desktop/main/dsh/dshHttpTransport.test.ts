@@ -233,6 +233,30 @@ describe('DSH host 桥传输层', () => {
     expect(JSON.stringify(last)).not.toContain('dsh-auth-abc')
   })
 
+  /**
+   * 用户 2026-12-08 06:0x：运行挂着、io 停在 inflight，而日志里**一行 dsh-send 都没有**——
+   * 因为那一行是「发送返回之后」才写的。意图必须在请求出站**之前**就落盘，否则挂住时没有痕迹。
+   */
+  it('writes the intent line before the request goes out, even if the hop hangs', async () => {
+    const events: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'dsh-auth-a=1; Path=/' } })
+      // 基线那一跳收下连接却不应答。
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl, hopTimeoutMs: 20, onSend: (event) => events.push(event) })
+
+    await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    // 第一行是意图（此刻请求还没回来），最后一行才是结果。
+    expect(events[0]).toMatchObject({ state: 'sending', botId: 'session-rooster' })
+    expect(events[0]?.readyMs).toBeGreaterThanOrEqual(0)
+    expect(events[0]?.headers).toBeDefined()
+    expect(events.at(-1)).toMatchObject({ state: 'failed', code: 'dsh-read-timeout' })
+  })
+
   it('reads only bot text items, ignoring tool steps and empty bubbles', () => {
     expect(botTextsOf({ items: [{ kind: 'bot', text: '答案', seq: 3 }, { kind: 'tool', text: 'x', seq: 4 }, { kind: 'bot', text: '   ', seq: 5 }] }))
       .toEqual([{ seq: 3, text: '答案' }])

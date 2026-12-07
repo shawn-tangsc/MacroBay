@@ -184,7 +184,16 @@ export async function runRosterOnce(deps: RosterDeps): Promise<RosterOutcome> {
     // 改成跟随重定向，让 Chromium 的 cookie 罐自己收下会话票据，后续同源 POST 自动带上。
     const handshake = await deps.fetchImpl(deps.url, { method: 'GET' })
     if (!handshake.ok) {
-      outcome.failure = { kind: 'auth-rejected', detail: `handshake status ${handshake.status}` }
+      /**
+       * 431 = **请求头过大**（会话罐里按域名累积了历次启动的票，真机 71 张、约 16 KB）。
+       * 与「凭据不对」分开记：前者要清票，后者要改密钥，读者的动作完全不同。
+       */
+      outcome.failure = {
+        kind: 'auth-rejected',
+        detail: handshake.status === 431
+          ? 'handshake status 431 (headers too large: stale loopback session cookies)'
+          : `handshake status ${handshake.status}`
+      }
       return outcome
     }
   } catch (error) {

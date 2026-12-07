@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { BypassEmbedProcess, BypassEmbedState } from './bypassEmbedProcess'
-import { createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './bypassEmbedHost'
+import { clearLoopbackCookies, createBypassEmbedHost, isUsableBoundsRect, isUsableRect, sanitizeUrlForLog } from './bypassEmbedHost'
 
 /**
  * 「切走要收起、切回要挂上」的机械判据（2026-12-04 真机 bug）。
@@ -353,6 +353,56 @@ describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
     // retry 会重新加载 → 再清一次
     await host.retry({ x: 0, y: 0, width: 900, height: 700 })
     expect(view.webContents.session.cookies.remove.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  /**
+   * 2026-12-08 06:0x：同一份清理只对**内存分区**做过，主进程 `getPlatformFetch()` 用的**持久**会话
+   * 还留着 71 张票（16 KB）→ 端口、花名册、频道应答全部 431。所以这个函数要能直接用在任意会话上，
+   * 而且**只碰回环地址**：别的站点登录态一枚都不许动。
+   */
+  it('clears only loopback tickets, on whatever session it is given', async () => {
+    const removed: string[] = []
+    const jars: Record<string, Array<{ name: string; domain?: string; path?: string }>> = {
+      '127.0.0.1': [
+        { name: 'dsh-auth-a', domain: '127.0.0.1', path: '/' },
+        { name: 'dsh-auth-b', domain: '.127.0.0.1', path: '/' }
+      ],
+      localhost: [{ name: 'dsh-auth-c', domain: 'localhost', path: '/' }],
+      'www.okx.com': [{ name: 'okx-login', domain: 'www.okx.com', path: '/' }]
+    }
+    const fake = {
+      session: {
+        cookies: {
+          get: async (filter: { domain: string }) => jars[filter.domain] ?? [],
+          remove: async (url: string, name: string) => { removed.push(`${url} ${name}`) }
+        }
+      }
+    }
+
+    await expect(clearLoopbackCookies(fake)).resolves.toBe(3)
+
+    expect(removed).toEqual([
+      'http://127.0.0.1/ dsh-auth-a',
+      'http://127.0.0.1/ dsh-auth-b',
+      'http://localhost/ dsh-auth-c'
+    ])
+    // 别的站点（okx 这类登录态）连查都不查——它不在目标域名里。
+    expect(removed.some((entry) => entry.includes('okx'))).toBe(false)
+  })
+
+  /**
+   * 装配层守卫（棘轮）：拉起 DSH 之前必须先清一次持久会话的票，且**只清一次**。
+   * 行为证据在真机那一行 `bypass-embed.dsh-cookie-sweep {removed}`；这里只防「接线被删掉」。
+   */
+  it('the DSH start path sweeps the persistent session once before starting', () => {
+    const assembly = readFileSync(join(__dirname, '../composition/bypassEmbed.ts'), 'utf8')
+    const port = readFileSync(join(__dirname, '../composition/bypassEmbedDshPort.ts'), 'utf8')
+    // 拉起进程走的是「先清一次、再 start」那个入口，清的是**持久**会话（不是内嵌视图的内存分区）。
+    expect(assembly).toContain('createDshStarter(')
+    expect(assembly).toContain('clearLoopbackCookies({ session: session.defaultSession })')
+    // 一次就够：每次都清会把当前实例正在用的那张票一起删掉。
+    expect(port).toContain('swept ??=')
+    expect(port).toContain('await input.sweep()')
   })
 
   it('c 431 响应落具名日志（不再只活在控制台截图里）', async () => {
