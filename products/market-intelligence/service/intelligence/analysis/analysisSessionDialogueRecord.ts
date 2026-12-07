@@ -70,12 +70,12 @@ function gapTextOf(gap: Readonly<{ questionId: string; reason: string }>): strin
 function gapReasonText(reason: string): string {
   switch (reason) {
     case 'slice-empty': return '这一段要的读数一条都没读到'
-    case 'empty-answer': return '这一问这次没有给出回答'
+    case 'empty-answer': return '这次没有给出回答'
     case 'empty-answer-after-retry': return '重试一次后仍没有回答'
     case 'plan-contains-number': return '动作那一段出现了数字，按缺口处理'
     case 'number-not-traced': return '引用的数字在本次读数里找不到出处'
     case 'trigger-brief-missing': return '这次运行的触发证据没有拿到'
-    default: return '这一问这次没有完成'
+    default: return '这次没有完成'
   }
 }
 
@@ -95,7 +95,7 @@ export const PROFILE_SECTION_LABELS: Readonly<Record<(typeof PROFILE_SECTION_KEY
 
 export function gapOr(value: string | undefined): string {
   const text = (value ?? '').trim()
-  return text === '' ? '这次没拿到（这一问没有完成）。' : text
+  return text === '' ? '这次没拿到。' : text
 }
 
 /** 芯片没回来就不猜方向（不把「没答」写成「震荡」）：落 undecided，界面说未定。 */

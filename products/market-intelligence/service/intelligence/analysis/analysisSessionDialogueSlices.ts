@@ -107,6 +107,50 @@ export type SessionSliceFamily = Readonly<{ zh: string; en: string }>
 
 /** 族名只有一份（在档位配置里）：旧切片函数也读它，两处各写一句必然会漂。 */
 const CALENDAR_SLICE_FAMILY = CALENDAR_QUESTION_FAMILIES
+/**
+ * 「这场发布」这一问的硬上限（用户 2026-12-07：正文把当天所有指标一条条列出来，读起来像对账）。
+ *
+ * 12-07 那档快照里日历事实 83 条，按 metric 过滤等于全塞：模型照着一条条念。
+ * 这一问只需要**这次真正相关的那一场**：主事件的事实 + 至多两条同批摘要。
+ */
+export const CALENDAR_EVENT_FACT_CAP = 8
+
+/** 重要度排序：high 在最前，缺失算最低。 */
+const IMPORTANCE_RANK: Readonly<Record<string, number>> = Object.freeze({ high: 3, medium: 2, low: 1 })
+
+/**
+ * 这一问只取「这一场」：按 subject（一场发布/一个指标的身份）分组，先取重要度最高、时刻最近的一场，
+ * 其余同批最多再带两条摘要（名字 + 实际值）。返回条数恒不超过 `CALENDAR_EVENT_FACT_CAP`，
+ * 不随日历行数增长。
+ */
+export function calendarEventFactsOf(facts: readonly Fact[]): readonly Fact[] {
+  const events = facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric))
+  if (events.length === 0) return []
+  const keyOf = (fact: Fact): string => fact.subject ?? fact.evidenceRefId ?? fact.factId ?? 'unknown'
+  const stampOf = (fact: Fact): number => Date.parse(fact.asOf ?? fact.observedAt ?? '') || 0
+  const rankOf = (group: readonly Fact[]): number => Math.max(0, ...group.map(fact =>
+    fact.metric === 'importance' ? IMPORTANCE_RANK[String(fact.value)] ?? 0 : 0))
+  const groups = new Map<string, Fact[]>()
+  for (const fact of events) groups.set(keyOf(fact), [...(groups.get(keyOf(fact)) ?? []), fact])
+  const ordered = [...groups.values()].sort((left, right) =>
+    rankOf(right) - rankOf(left) ||
+    Math.max(...right.map(stampOf)) - Math.max(...left.map(stampOf)))
+  const primary = ordered[0] ?? []
+  // 主事件优先留「有数的」：名字/时刻/实际/预期/前值；超出上限的部分（同场的次要字段）先让位。
+  const rankedPrimary = [...primary].sort((left, right) => {
+    const priority = (fact: Fact): number => fact.metric === 'event-name' ? 0 : fact.metric === 'scheduled-at' ? 1 : 2
+    return priority(left) - priority(right)
+  })
+  const chosen = rankedPrimary.slice(0, CALENDAR_EVENT_FACT_CAP - 2)
+  // 同批其余事件：每个只带一条摘要，最多两条，让读者知道「同批还有别的」，但不逐项展开。
+  for (const group of ordered.slice(1)) {
+    if (chosen.length >= CALENDAR_EVENT_FACT_CAP) break
+    const summary = group.find(fact => fact.metric === 'event-name') ?? group.find(fact => fact.metric === 'actual')
+    if (summary !== undefined) chosen.push(summary)
+  }
+  return chosen.slice(0, CALENDAR_EVENT_FACT_CAP)
+}
+
 const CALENDAR_EVENT_METRICS: ReadonlySet<string> = new Set(['event-name', 'scheduled-at', 'importance', 'actual', 'consensus', 'previous', 'revision'])
 const CALENDAR_VARIABLE_METRICS: ReadonlySet<string> = new Set([
   'us-10y-yield', 'us-10y-yield-change-1d', 'us-10y-real-yield', 'us-10y-real-yield-change-1d',
@@ -131,7 +175,7 @@ export function calendarEventSlicesOf(input: Readonly<{
   asOf: string
 }>): readonly Readonly<{ id: 'event' | 'variables' | 'transmission' | 'pricing' | 'scenarios' | 'plan' | 'chip'; facts: readonly Fact[]; family?: SessionSliceFamily }>[] {
   return [
-    { id: 'event', family: CALENDAR_SLICE_FAMILY.event, facts: input.facts.filter(fact => CALENDAR_EVENT_METRICS.has(fact.metric)) },
+    { id: 'event', family: CALENDAR_SLICE_FAMILY.event, facts: calendarEventFactsOf(input.facts) },
     { id: 'variables', family: CALENDAR_SLICE_FAMILY.variables, facts: input.facts.filter(fact => CALENDAR_VARIABLE_METRICS.has(fact.metric)) },
     { id: 'transmission', family: CALENDAR_SLICE_FAMILY.transmission, facts: input.facts.filter(fact => CALENDAR_TRANSMISSION_METRICS.has(fact.metric)) },
     { id: 'pricing', family: CALENDAR_SLICE_FAMILY.pricing, facts: input.facts.filter(fact => CALENDAR_PRICING_METRICS.has(fact.metric)) },
@@ -159,6 +203,8 @@ export function profileSlicesOf(input: Readonly<{
       facts = facts.filter(fact => typeof fact.subject === 'string' && subjects.has(fact.subject))
     }
     if (question.recentEvents === true) facts = facts.filter(fact => withinLastDay(fact, input.asOf))
+    // 「这场发布」这一问按这一场取并设硬上限：不随日历行数增长（用户 2026-12-07）。
+    if (input.profile.id === 'calendar-event' && question.id === 'event') facts = [...calendarEventFactsOf(input.facts)]
     // 族名原样透传：不带它，切出 0 条时就会空手问模型（2026-12-06 那次静默退回）。
     return { id: question.id, facts, ...(question.family === undefined ? {} : { family: question.family }) }
   })

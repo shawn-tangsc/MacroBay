@@ -89,7 +89,7 @@ export type SessionDialogueDeps = Readonly<{
   manualBrief?: readonly string[]
 }>
 
-const gapText = '这次没拿到（这一问没有完成），先按缺口看。'
+const gapText = '这次没拿到，先按缺口看。'
 
 export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise<SessionDialogueResult> {
   const answers: { id: SessionOpenQuestionId; text: string }[] = []
@@ -114,7 +114,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
         ? (deps.language === 'zh-CN' ? missingNames.join('、') : missingNames.join(', '))
         : family
       const text = deps.language === 'zh-CN'
-        ? `这次没拿到（这一问没有完成）：${detail}这次没读到，先按缺口看。`
+        ? `这次没拿到：${detail}这次没读到，先按缺口看。`
         : `Not available this time: ${detail} could not be read for this question.`
       answers.push({ id: question.id, text })
       deps.onAnswered?.({ questionId: question.id, text, ms: 0, promptBytes: 0, attempts: 0, gapReason: 'slice-empty' })
@@ -147,8 +147,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       const missingNames = (slice.missing ?? []).filter(name => name.trim() !== '')
       const gapLine = missingNames.length === 0
         ? ''
-        : `\n\n## 这一问**没给到**的读数（它们没读到，不是「市场没有」；正文要点名写出是哪几档）\n${missingNames.join('、')}`
-      return `${text}\n\n## 这一问可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
+        : `\n\n## 这次**没给到**的读数（它们没读到，不是「市场没有」；正文要点名写出是哪几档）\n${missingNames.join('、')}`
+      return `${text}\n\n## 这次可用的读数（只用这些）\n${slice.lines.join('\n')}${gapLine}`
     }
     const messages = buildSessionOpenQuestionMessage({
       question: { ...question, zh: withBrief(withReadings(question.zh)), en: withBrief(withReadings(question.en)) },
@@ -236,8 +236,8 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
   const planFallback = (): string => {
     const reason = gaps.get('plan')
     return reason === undefined
-      ? '这一问这次没有可用的回答，所以不给具体动作。'
-      : `这一问这次没拿到可用回答（原因：${sessionGapReasonText(reason)}），所以不给具体动作。`
+      ? '这次没有可用的回答，所以不给具体动作。'
+      : `这次没拿到可用回答（原因：${sessionGapReasonText(reason)}），所以不给具体动作。`
   }
   return {
     kind: 'ok',

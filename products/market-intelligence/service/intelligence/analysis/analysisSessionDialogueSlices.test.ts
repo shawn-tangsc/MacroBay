@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
-import { fearGreedProfile } from './analysisSessionProfiles'
+import { CALENDAR_EVENT_FACT_CAP, calendarEventFactsOf, calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { calendarEventProfile, fearGreedProfile } from './analysisSessionProfiles'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，
@@ -130,5 +130,36 @@ describe('问级标的限制（subjects）', () => {
     // 虎的第一问是 `previous`（情绪在哪一档），它没有声明 subjects：读数原样进去。
     const previous = slices.find(slice => slice.id === 'previous')!
     expect(previous.facts).toHaveLength(1)
+  })
+})
+
+/**
+ * 「这场发布」不再逐条念日历（用户 2026-12-07）：83 条日历事实进来，这一问也只取这一场 + 至多两条摘要，
+ * 条数有硬上限、不随日历行数增长。走**运行时那条路**（档位配置）与旧切片函数各断言一次。
+ */
+describe('这场发布只取这一场，且条数有上限', () => {
+  const calendarFacts = Array.from({ length: 83 }, (_, index) => {
+    const subject = `US.EVENT_${String(index).padStart(2, '0')}`
+    const scheduledAt = `2026-12-07T${String(10 + (index % 10)).padStart(2, '0')}:00:00.000Z`
+    return [
+      { metric: 'event-name', value: `指标 ${index}`, unit: null, observedAt: scheduledAt, asOf: scheduledAt, subject },
+      { metric: 'importance', value: index === 7 ? 'high' : 'low', unit: null, observedAt: scheduledAt, asOf: scheduledAt, subject },
+      { metric: 'actual', value: index, unit: 'percent', observedAt: scheduledAt, asOf: scheduledAt, subject },
+      { metric: 'consensus', value: index + 1, unit: 'percent', observedAt: scheduledAt, asOf: scheduledAt, subject }
+    ]
+  }).flat()
+
+  it('the release question is bounded no matter how many calendar rows there are', () => {
+    expect(calendarFacts.length).toBeGreaterThan(300)
+    const viaProfile = profileSlicesOf({ profile: calendarEventProfile, facts: calendarFacts as never, asOf: '2026-12-07T23:00:00.000Z' })
+      .find(slice => slice.id === 'event')!
+    expect(viaProfile.facts.length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
+    // 主线是那场 high 的发布：名字与实际值都在里面。
+    expect(viaProfile.facts.some(fact => fact.metric === 'event-name' && fact.value === '指标 7')).toBe(true)
+    // 旧切片函数同样受限。
+    const legacy = calendarEventSlicesOf({ facts: calendarFacts as never, asOf: '2026-12-07T23:00:00.000Z' })
+      .find(slice => slice.id === 'event')!
+    expect(legacy.facts.length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
+    expect(calendarEventFactsOf(calendarFacts as never).length).toBeLessThanOrEqual(CALENDAR_EVENT_FACT_CAP)
   })
 })
