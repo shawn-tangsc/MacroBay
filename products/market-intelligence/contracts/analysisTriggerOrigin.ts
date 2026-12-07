@@ -24,6 +24,8 @@ export type TriggerOriginCategory =
   | 'perpetualPosition'
   | 'ratePath'
   | 'macroRelease'
+  /** 手动跑的宏观解读（用户 2026-12-07）：辰龙手动跑的是整条宏观线，不叫「美债利率」。 */
+  | 'macroReading'
   | 'scheduledOpen'
   | 'readerRerun'
   /** 那一期日报（架构师 2026-12-04 签）：非模块族，没有运行、没有组。 */
@@ -141,12 +143,16 @@ export function triggerOriginOf(input: Readonly<{
    * - **带了模块**＝读者选的那一档：时间轴显示「🐯 寅虎 · 恐惧贪婪」，**不是**「读者重跑」——
    *   读者选的是「跑哪条分析链路」，不是「把一条已有结论再生成一遍」；
    * - 带了模块但认不出（不在闭集里）仍落「读者重跑」：手动入口的事实没变，但推断不出是哪一档，
-   *   不猜一个模块名给他看。
+   *   不猜一个模块名给他看；
+   * - **模块是 `ust-rates` 例外**：辰龙手动跑的是整条宏观线（曲线、实际利率、路径定价一起看），
+   *   读者点的是「叫辰龙解读」，标题落「宏观解读」而不是「美债利率」；**信号触发那两条不变**，
+   *   它们仍按规则分美债利率 / 利率路径（用户要能分辨这次是曲线还是路径）。
    */
   if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') {
     const detail = triggerKey === 'manual.refresh' ? 'manual-refresh' : 'manual-initial'
     const manualModuleId = input.moduleId ?? null
     if (manualModuleId === null) return { kind: 'manual', category: 'scheduledOpen', detail }
+    if (manualModuleId === 'ust-rates') return { kind: 'manual', category: 'macroReading', detail }
     const category = Object.hasOwn(MODULE_CATEGORY, manualModuleId)
       ? MODULE_CATEGORY[manualModuleId as ModuleSignalModuleId]
       : 'readerRerun'

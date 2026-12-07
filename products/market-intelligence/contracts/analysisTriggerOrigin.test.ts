@@ -84,9 +84,10 @@ describe('triggerOriginOf', () => {
       .toEqual({ kind: 'manual', category: 'funds', detail: 'manual-refresh' })
     expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'open-interest' }))
       .toEqual({ kind: 'manual', category: 'perpetualPosition', detail: 'manual-refresh' })
-    // 宏观页「叫辰龙解读」：同一个入口、同一个模块列，分类落到美债利率那一档。
+    // 宏观页「叫辰龙解读」：辰龙管整条宏观线，手动这一跑落「宏观解读」，不叫美债利率
+    // （用户 2026-12-07）。信号触发那两条仍按规则分，见下面那条。
     expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'ust-rates' }))
-      .toEqual({ kind: 'manual', category: 'treasuryYield', detail: 'manual-refresh' })
+      .toEqual({ kind: 'manual', category: 'macroReading', detail: 'manual-refresh' })
     // 认不出（不在闭集里）仍是读者重跑：手动入口的事实没变，但不猜一个模块名给他看。
     expect(triggerOriginOf({ triggerKey: 'manual.initial', moduleId: 'no-such-module' as never }))
       .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-initial' })
@@ -167,6 +168,25 @@ describe('triggerOriginOf', () => {
 })
 
 describe('两条线不许同名（2026-12-03 用户报两个生肖都叫「资金面」）', () => {
+  /**
+   * 手动跑宏观这条线（用户 2026-12-07）：辰龙管的是整条宏观线，读者点的是「叫辰龙解读」，
+   * 标题落「宏观解读」；别的档手动跑仍按模块名，信号触发那两条仍分曲线/路径。
+   */
+  it('names a manual macro read by the line it belongs to, not by the treasury module', () => {
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'ust-rates' }))
+      .toEqual({ kind: 'manual', category: 'macroReading', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.initial', moduleId: 'ust-rates' }))
+      .toEqual({ kind: 'manual', category: 'macroReading', detail: 'manual-initial' })
+    // 别的档手动跑不被顺手改成宏观解读。
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'market-state' }))
+      .toMatchObject({ category: 'marketStatus' })
+    // 信号触发那两条不变：读者要能分辨这次是曲线还是路径。
+    expect(triggerOriginOf({ triggerKey: 'signal.ust-rates.curve-shift', moduleId: 'ust-rates' }))
+      .toMatchObject({ category: 'treasuryYield' })
+    expect(triggerOriginOf({ triggerKey: 'signal.ust-rates.policy-path-repricing', moduleId: 'ust-rates' }))
+      .toMatchObject({ category: 'ratePath' })
+  })
+
   it('routes etf-flows and capital to different categories', () => {
     // 徽记按 moduleId 分（卯兔/未羊），名字按分类取：两档同分类就都叫「资金面」。
     const etf = triggerOriginOf({ triggerKey: 'signal.etf-flows.etf-flow-anomaly', moduleId: 'etf-flows' })
