@@ -1,4 +1,5 @@
 import { appendSourceUrl } from './analysisConclusionText'
+import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 
 /**
  * 舆情解读的**最终标准文案**（用户 2026-12-07 定，卡片与手机推送同一份）。
@@ -19,14 +20,12 @@ import { appendSourceUrl } from './analysisConclusionText'
  */
 export type NewsInterpretationSectionKey = 'when' | 'what' | 'market' | 'judgement' | 'source'
 
-export const newsInterpretationSectionTitles: Readonly<Record<'zh-CN' | 'en-US', Readonly<Record<NewsInterpretationSectionKey, string>>>> = Object.freeze({
-  'zh-CN': Object.freeze({
-    when: '什么时候', what: '发生了什么', market: '影响哪个市场', judgement: '我的判断', source: '原文链接'
-  }),
-  'en-US': Object.freeze({
-    when: 'When', what: 'What happened', market: 'Which market it affects', judgement: 'My call', source: 'Source'
-  })
-})
+/**
+ * 五段标题：**唯一定义在 contracts**（服务侧模板与桌面文案表引用同一个值）。
+ * 在这里只做一次窄化转出，不复制字面量。
+ */
+export const newsInterpretationSectionTitles: Readonly<Record<'zh-CN' | 'en-US', Readonly<Record<NewsInterpretationSectionKey, string>>>> =
+  newsInterpretationTemplateText.sectionTitles
 
 /** 顺序即口径：渲染、提示词、用例都读这一份。 */
 export const newsInterpretationSectionOrder: readonly NewsInterpretationSectionKey[] = Object.freeze([
@@ -34,15 +33,14 @@ export const newsInterpretationSectionOrder: readonly NewsInterpretationSectionK
 ])
 
 /**
- * 第一行固定文案（用户 2026-12-07 原话）。**文案集中在这里**，渲染与提示词都读它，不散落在模板里。
+ * 第一行固定文案：**唯一定义在 contracts**（`newsInterpretationTemplateText.receivedLine`），
+ * 模板、提示词与桌面文案表引用同一个值。
  *
  * 注意它与时间行是两件事：补跑时「刚刚」与真实时刻可能不符，所以第一行按固定文案写、
  * 第二行必须是**真实时刻**——读者自己就能看出先后，我们不替他改事实。
  */
-export const newsInterpretationReceivedLine: Readonly<Record<'zh-CN' | 'en-US', string>> = Object.freeze({
-  'zh-CN': '刚刚收到消息',
-  'en-US': 'Just received'
-})
+export const newsInterpretationReceivedLine: Readonly<Record<'zh-CN' | 'en-US', string>> =
+  newsInterpretationTemplateText.receivedLine
 
 export type NewsInterpretationTextInput = Readonly<{
   /** 段 1 的第二行：真实收到/发布时刻（代码填，模型不写）。 */

@@ -13,6 +13,7 @@
 import { miText } from './text/mi'
 import { registeredEventNames } from '../../../contracts/indicatorNames'
 import { dailyBriefingText } from './text/pages/dailyBriefing'
+import { newsInterpretationTemplateText } from '../../../contracts/newsInterpretationTemplateText'
 import { analysisNewsInterpretationResultText } from './text/pages/analysisNewsInterpretationResult'
 import { releaseTimeWords } from './text/releaseTimeWords'
 import { macroCalendarText } from './text/settings/macroCalendar'
@@ -1258,7 +1259,12 @@ mi: miText['zh-CN'],
               sourceStale: '来源状态：上一次成功的读数 · {time}'
             },
             dailyBriefing: dailyBriefingText['zh-CN'],
-            newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN']
+            newsInterpretationResult: analysisNewsInterpretationResultText['zh-CN'],
+            // 舆情解读最终文案里读者看得见的那几句：**唯一定义在 contracts**，这里只引用同一个值。
+            newsInterpretationTemplate: {
+              receivedLine: newsInterpretationTemplateText.receivedLine['zh-CN'],
+              sectionTitles: newsInterpretationTemplateText.sectionTitles['zh-CN']
+            }
           },
           calendar: {
             /* R47 休市标记（界面设计定稿表 v8，本组 27 键）：
@@ -3299,7 +3305,11 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             },
             // One row per feed in Source status. `{tag}` is the panel's own synthetic/proxy label.
             dailyBriefing: dailyBriefingText['en-US'],
-            newsInterpretationResult: analysisNewsInterpretationResultText['en-US']
+            newsInterpretationResult: analysisNewsInterpretationResultText['en-US'],
+            newsInterpretationTemplate: {
+              receivedLine: newsInterpretationTemplateText.receivedLine['en-US'],
+              sectionTitles: newsInterpretationTemplateText.sectionTitles['en-US']
+            }
           },
           calendar: {
             /* R47 closure markers (UI copy table v7; 24 keys in this group):
