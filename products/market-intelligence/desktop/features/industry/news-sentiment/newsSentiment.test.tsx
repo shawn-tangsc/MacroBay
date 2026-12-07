@@ -1448,3 +1448,33 @@ it('retries a startup race instead of reporting a read failure on the first unav
   await waitFor(() => host.querySelector('[data-news-sentiment-state="unavailable"]') === null)
   expect(host.textContent).toContain('SEC Approves Spot Ethereum ETF Options')
 })
+
+describe('置信度缺失时抽屉不画那一格（2026-12-08）', () => {
+  // 注意：`VIEW.items[0]` 自带 confidence 78，缺省键会把它一起带过来——
+  // 「没有置信度」必须显式写 null，否则测的还是旧行。
+  const viewWith = (confidence: number | null) => ({
+    ...VIEW,
+    items: [{ ...VIEW.items[0]!, confidence }]
+  })
+
+  const mountWith = async (view: ReturnType<typeof viewWith>) => {
+    // 不用自定义 getItem：徽章读的是列表行（`view.items`），详情口与这一格无关。
+    await mountDrawer({ view: view as never })
+    await act(async () => {})
+  }
+
+  it('有置信度的旧行照旧显示百分比', async () => {
+    await mountWith(viewWith(78))
+    // 抽屉是 portal，节点在 document.body 里，不在 mount 返回的容器里。
+    expect(document.body.querySelector('.mi-news-drawer__badges')?.textContent).toContain('78%')
+  })
+
+  it('三问链路没有置信度：那一格不渲染，也不拿 0% 顶上', async () => {
+    await mountWith(viewWith(null))
+    const badges = document.body.querySelector('.mi-news-drawer__badges')
+    expect(badges).not.toBeNull()
+    // 缺失 = 没有这一项：不出现百分比、也不留「—」占位。
+    expect(badges!.textContent).not.toContain('%')
+    expect(badges!.textContent).not.toContain('—')
+  })
+})
