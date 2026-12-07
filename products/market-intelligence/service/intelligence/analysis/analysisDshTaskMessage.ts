@@ -141,9 +141,17 @@ function newsTaskMessages(input: Readonly<{
   // 长 id 在 `factsById` / `evidenceIds` 里查不到 → `news-invalidation-unresolvable`、
   // `news-watch-unresolvable`，以及 `analysis-missing-evidence` 后面跟着一串 query id。
   // 产品侧提示词早就用句柄；这里补齐，两边同一个映射（`buildAnalysisReferenceMap`）。
+  // 句柄编号按**整份事实**建（与校验同一套）：编号按位置算，消息按切片、校验按全量就会错位
+  // （2026-12-07 回放实测：calendar 的 f19 被还原成 cross-asset 的 15m 收益）。只发切片里那几条，
+  // 但编号沿用整份清单；筛选口径与 `analysisFrozenEvidence` 一致（证据 id 在清单里的事实）。
+  const knownEvidence = new Set((input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
+    .flatMap(ref => typeof ref.evidenceRefId === 'string' ? [ref.evidenceRefId] : []))
+  const handledEvidence = allFacts.filter(fact =>
+    fact.evidenceRefId !== undefined && fact.evidenceRefId !== null && knownEvidence.has(fact.evidenceRefId))
   const references = buildAnalysisReferenceMap({
-    facts: slice.facts,
-    evidenceRefs: evidenceRefs.flatMap(ref => typeof ref.evidenceRefId === 'string' ? [{ evidenceRefId: ref.evidenceRefId }] : [])
+    facts: handledEvidence,
+    evidenceRefs: (input.evidenceRefs as readonly Readonly<{ evidenceRefId?: unknown }>[])
+      .flatMap(ref => typeof ref.evidenceRefId === 'string' ? [{ evidenceRefId: ref.evidenceRefId }] : [])
   })
   const handleOfFact = (factId: string): string => references.factHandleById.get(factId) ?? factId
   const handleOfEvidence = (evidenceRefId: string | null | undefined): string | undefined =>

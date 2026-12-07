@@ -47,7 +47,10 @@ export function buildNewsAnalysisMessages(
     citableEvidenceRefIds: (snapshot.evidenceRefs ?? []).map(ref => ref.evidenceRefId)
   })
   const facts = slice.facts
-  const references = buildAnalysisReferenceMap({ facts, evidenceRefs: snapshot.evidenceRefs ?? [] })
+  // **句柄编号必须与校验同一套**：句柄是位置式的（`f1…fN`），消息按切片、校验按整份快照编号，
+  // 一错位 `f19` 就指到另一条事实（2026-12-07 回放实测：calendar 的 f19 被还原成 cross-asset 的
+  // 15m 收益，校验判 watch 不可解析）。所以映射按**整份事实**建，只把要发的那几条按它的编号发。
+  const references = buildAnalysisReferenceMap({ facts: snapshot.facts ?? facts, evidenceRefs: snapshot.evidenceRefs ?? [] })
   const trigger = snapshot.trigger
   const triggerFact = slice.triggerFact
   const observedAtText = (fact: Pick<AgentFact, 'observedAt'>): string =>
