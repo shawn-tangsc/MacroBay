@@ -187,11 +187,11 @@ describe('newsSentimentModel', () => {
  * 数据跟自己比，恒真——改词也不会红。文本身份由这张表保管，常量只管拼进提示词。
  */
 const APPROVED_STRENGTH_SCALE = Object.freeze([
-  '1 = 与加密市场无关（例行公告、企业融资、业务无关行业）',
-  '2 = 加密行业内部相关，但只涉及单一资产/小众项目，无外溢',
-  '3 = 影响整体风险偏好或一类资产（大盘科技与半导体财报、美股大盘、美元/利率/美债、监管政策表态、主流金融机构动作）',
-  '4 = 直接影响 BTC/ETH 资金流或供需（ETF 大额申赎、稳定币供给剧变、交易所/托管风险、主流链安全事件、头部政策落地）',
-  '5 = 可能改变趋势的冲击（监管禁令/重大执法、头部交易所暴雷、脱锚、国家级采用或禁止、创纪录的 ETF 流入流出）'
+  '1 = 与加密资产无关，或纯背景科普（本不该进舆情）',
+  '2 = 单个小币/小项目的消息，主流资产不受影响',
+  '3 = 一个板块或一般行业事件：读者知道即可，不需要动作',
+  '4 = 影响 BTC/ETH 或主流资产的价格、资金流、或主流交易所/托管风险：读者应重新看一眼仓位与风险',
+  '5 = 可能改变趋势或监管格局：重大政策落地、系统性风险、头部平台级别的黑天鹅'
 ] as const)
 
 describe('strength scale is written into the prompt, all five levels', () => {
@@ -207,6 +207,9 @@ describe('strength scale is written into the prompt, all five levels', () => {
     for (const line of APPROVED_STRENGTH_SCALE) {
       expect(prompt).toContain(line)
     }
+    // 锚在动作上的两条判档规则（用户 2026-12-08）：介于两档取低；4/5 必须点出主流资产。
+    expect(prompt).toContain('When a case sits between two levels, take the LOWER one')
+    expect(prompt).toContain('requires naming the affected mainstream asset')
   })
 
   it('exposes exactly five levels, numbered 1..5, from one constant', () => {

@@ -205,10 +205,10 @@ export function parseDirectionAnswer(text: string): Readonly<{
 
 /** 强度解析：只接受一个 1–5 的整数；「strong」或空都是无效。 */
 export function parseStrengthAnswer(text: string): number | undefined {
-  const matches = [...text.matchAll(/(?<!\d)([1-5])(?!\d)/g)].map((match) => Number(match[1]))
-  if (matches.length === 0) return undefined
-  if (new Set(matches).size !== 1) return undefined
-  return matches[0]
+  // 只接受「一个 1–5 的整数」本身：strong / 4/5 / 4分 都算无效，走一次重试。
+  const clean = stripTemplateTokens(text)
+  if (!/^[1-5]$/.test(clean)) return undefined
+  return Number(clean)
 }
 
 /** 译文解析：去引号/空白；空即无效（重试）。 */

@@ -158,7 +158,9 @@ describe('三问字段流', () => {
   it('解析边界：强度 strong 无效、数字 4 有效；方向闭集外单词无效', () => {
     expect(parseStrengthAnswer('strong')).toBeUndefined()
     expect(parseStrengthAnswer('4')).toBe(4)
-    expect(parseStrengthAnswer('强度 5 档')).toBe(5)
+    expect(parseStrengthAnswer('强度 5 档')).toBeUndefined()
+    expect(parseStrengthAnswer('4/5')).toBeUndefined()
+    expect(parseStrengthAnswer('4分')).toBeUndefined()
     expect(parseStrengthAnswer('10')).toBeUndefined()
     expect(parseDirectionAnswer('sideways | BTC | other')).toBeUndefined()
     expect(parseDirectionAnswer('neutral | BTC | other')?.polarity).toBe('neutral')
