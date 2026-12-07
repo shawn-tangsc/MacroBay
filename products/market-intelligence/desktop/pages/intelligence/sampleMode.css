@@ -84,6 +84,13 @@
   /* The chart's BTC series used to borrow `--mi-dashboard-caution`, so it turned brown the moment
      that semantic colour was remapped. It has its own value now: same hue, darker, 3.72:1 on white. */
   --mi-dashboard-etf-btc: #b07a1a;
+  /*
+   * 另外两条 series 之前**没进这块重映射**，于是浅色下仍拿深色值：ETH 紫 2.40:1、资金流蓝
+   * 1.85:1（WCAG 非文本下限 3:1）。同一色相压暗即可，不是换颜色：紫 261°→260°、蓝 201°→202°。
+   * 合成后的对比度由 `seriesContrast.test.ts` 守着（含柱按透明度压过底色以后的值）。
+   */
+  --mi-dashboard-etf-eth: #7d57c7;
+  --mi-dashboard-etf-funds: #1f7fb8;
 }
 
 /* 示例水印是覆盖层，不参与布局。 */

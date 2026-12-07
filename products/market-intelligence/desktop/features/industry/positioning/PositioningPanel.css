@@ -77,6 +77,9 @@
 .mi-positioning-panel__line[data-series='eth'] { stroke: var(--mi-dashboard-etf-eth); }
 .mi-positioning-panel__bar[data-series='btc'] { fill: var(--mi-dashboard-etf-btc); opacity: .95; }
 .mi-positioning-panel__bar[data-series='eth'] { fill: var(--mi-dashboard-etf-eth); opacity: .5; }
+/* 浅色主题下 ETH 柱实心：`.5` 是两根柱共用一条 8 小时带、互相压色时的残留，现在两柱并排不重叠，
+   它剩下的作用只有把 2.40:1 压成 1.51:1。深色主题保持原样（那里的底色是深色，`.5` 是刻意的层次）。 */
+:root[data-theme='light'] .mi-positioning-panel__bar[data-series='eth'] { opacity: 1; }
 /* 一枚牌的方向决定这一枚的颜色：多头＝负向色，空头＝正向色（涨出来的那条画成红的就是反方向）。
    位置会把贴边的两枚钳到同一个 x（用户那组 972/992 都成 943.5），那时只剩颜色能把牌配回自己的线，
    所以牌框、竖线、圆点、牌字全部走同一个 `currentColor`，一处声明、四处跟着变。 */
