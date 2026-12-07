@@ -51,6 +51,14 @@
   --mi-dashboard-etf-btc: #e5ae43;
   --mi-dashboard-etf-eth: #b994ff;
   /*
+   * 多空比三条线（v3 原型定的，用户 2026-12-07 为可读性要求三条必须一眼分开）。
+   * 绿红仍专属涨跌，这三个色相与它们保持距离：1 = 主判据（大户持仓比），2/3 是背景两条。
+   * 浅色在下面的 remap 块里另给一组值——三个都要过 ≥3:1，由 `seriesContrast.test.ts` 守着。
+   */
+  --ratio-1: #edf0ed;
+  --ratio-2: #e5ae43;
+  --ratio-3: #63c9ff;
+  /*
    * 页面根必须把宿主给出的确定高度继续往下传。
    *
    * 约束链（见 `workspaceLayout.css`）：`.workspace-page-body (100%)` → `.settings-contribution-host (100%)`
@@ -91,6 +99,10 @@
    */
   --mi-dashboard-etf-eth: #7d57c7;
   --mi-dashboard-etf-funds: #1f7fb8;
+  /* 多空比三条线：主判据跟正文色走（浅色下比白线清楚），另两条压暗到 ≥3:1，色相不动。 */
+  --ratio-1: var(--text);
+  --ratio-2: #a2691a;
+  --ratio-3: #1f7fb8;
 }
 
 /* 示例水印是覆盖层，不参与布局。 */

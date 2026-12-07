@@ -73,10 +73,13 @@ describe('portal palette in the light theme', () => {
   it('carries no literal colour in the semantic remap', () => {
     // The eight semantic names must resolve to platform tokens. Chart series are allowed their
     // own values: there is no platform token for a chart hue, and the design fixes them.
+    // `--ratio-*` 是同一类（多空比三条线自己的色相，2026-12-07 v3 定），所以一起豁免；
+    // 它们过不过得了浅色对比度由 `seriesContrast.test.ts` 管，不靠这张表兜。
     const declarations = lightBlock
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
       .filter((line) => !line.trim().startsWith('--mi-dashboard-etf-'))
+      .filter((line) => !line.trim().startsWith('--ratio-'))
       .join('\n')
     expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b/i)
   })

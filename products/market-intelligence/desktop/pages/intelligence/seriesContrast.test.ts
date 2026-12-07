@@ -44,8 +44,23 @@ function lightRemapBlock(source: string): string {
 const lightBlock = lightRemapBlock(sampleModeCss)
 const baseBlock = sampleModeCss.slice(0, sampleModeCss.indexOf(':root[data-theme='))
 
-/** 浅色下这个 token 的实际取值：浅色块声明过就用它，否则沿用深色基值（那正是缺陷的成因）。 */
+/** 平台浅色块里某个 `--token` 的值（`--ratio-1: var(--text)` 这类要落到真实颜色才能算对比度）。 */
+function platformLightToken(name: string): string {
+  const start = platformStyles.indexOf(':root[data-theme="light"]')
+  const block = platformStyles.slice(start, platformStyles.indexOf('}', start))
+  const value = hexTokenIn(block, name)
+  if (value === undefined) throw new Error(`平台浅色块没有 ${name}，这条 series 量不出对比度`)
+  return value
+}
+
+/**
+ * 浅色下这个 token 的实际取值：浅色块声明过就用它，否则沿用深色基值（那正是缺陷的成因）。
+ * `var(--x)` 一律解析到平台的真实值——解析不到就抛，绝不用「大概差不多」的颜色顶上。
+ */
 function lightValue(name: string): string {
+  const declared = lightBlock.slice(lightBlock.indexOf(`${name}:`))
+  const alias = new RegExp(`${name}:\\s*var\\((--[a-z-]+)\\)`).exec(declared)?.[1]
+  if (alias !== undefined) return platformLightToken(alias)
   const value = hexTokenIn(lightBlock, name) ?? hexTokenIn(baseBlock, name)
   if (value === undefined) throw new Error(`找不到 series token：${name}`)
   return value
@@ -113,7 +128,11 @@ describe('浅色主题的图表 series 对比度', () => {
   it.each([
     ['--mi-dashboard-etf-btc', '持仓卡 BTC 线'],
     ['--mi-dashboard-etf-eth', '持仓卡 ETH 线'],
-    ['--mi-dashboard-etf-funds', '资金流卡那条线']
+    ['--mi-dashboard-etf-funds', '资金流卡那条线'],
+    // 多空比三条线（v3）：主判据跟正文色，另两条是琥珀与蓝。
+    ['--ratio-1', '多空比 大户持仓（主）'],
+    ['--ratio-2', '多空比 大户账户'],
+    ['--ratio-3', '多空比 全市场账户']
   ] as const)('%s（%s）对浅色底色 ≥ 3:1', (token, label) => {
     const value = lightValue(token)
     const ratio = contrastOn(value, surface)
@@ -128,5 +147,47 @@ describe('浅色主题的图表 series 对比度', () => {
     const ratio = contrastOn(painted, surface)
     expect(ratio, `${series} 柱 ${painted}（opacity ${opacity}）on ${surface} = ${ratio.toFixed(2)}:1`)
       .toBeGreaterThanOrEqual(MINIMUM_CONTRAST)
+  })
+})
+
+/** 色相与饱和度（0–360° / 0–100%），用来判「是不是同一种颜色的深浅」。 */
+function hueSaturation(hex: string): Readonly<{ hue: number; saturation: number }> {
+  const [r, g, b] = channels(hex)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  const delta = max - min
+  if (delta === 0) return { hue: 0, saturation: 0 }
+  const lightness = (max + min) / 2
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1))
+  const raw = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4
+  return { hue: (raw * 60 + 360) % 360, saturation: saturation * 100 }
+}
+
+describe('多空比三条线不许借用涨跌的红绿', () => {
+  // 绿红在这张卡上专属涨跌与强平方向（用户 2026-12-07）。判据不是「看起来不像」，
+  // 而是色相分离：无彩色（饱和度 <10%）豁免，其余必须离红绿至少 18°。
+  const up = hexTokenIn(baseBlock, '--mi-dashboard-positive')!
+  const down = hexTokenIn(baseBlock, '--mi-dashboard-negative')!
+
+  it('三条 ratio 在深浅两套值里都离涨跌色 ≥18°（或无彩色）', () => {
+    const pairs = [
+      ['--ratio-1', hexTokenIn(baseBlock, '--ratio-1')!],
+      ['--ratio-2', hexTokenIn(baseBlock, '--ratio-2')!],
+      ['--ratio-3', hexTokenIn(baseBlock, '--ratio-3')!],
+      ['--ratio-1 (light)', lightValue('--ratio-1')],
+      ['--ratio-2 (light)', lightValue('--ratio-2')],
+      ['--ratio-3 (light)', lightValue('--ratio-3')]
+    ] as const
+    for (const [name, value] of pairs) {
+      const mine = hueSaturation(value)
+      if (mine.saturation < 10) continue
+      for (const [otherName, other] of [['涨', up], ['跌', down]] as const) {
+        const theirs = hueSaturation(other)
+        const raw = Math.abs(mine.hue - theirs.hue)
+        const distance = Math.min(raw, 360 - raw)
+        expect(distance, `${name} ${value} 离${otherName}色 ${other} 只有 ${distance.toFixed(1)}°`)
+          .toBeGreaterThanOrEqual(18)
+      }
+    }
   })
 })
