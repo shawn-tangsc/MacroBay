@@ -101,6 +101,14 @@ export function newsIdentityRejectionOf(
     ...(rule.evidenceRefId === undefined ? {} : { newsEvidenceRefId: rule.evidenceRefId })
   })
   if (problem === undefined) return undefined
+  // 拒的时候把两份值都带出来（只进日志，不进读者文案）：期望的身份行与实际开头 80 字。
+  // 没有这一行，下次只能靠猜「是时刻格式、来源名还是标题对不上」——2026-12-07 就是这么猜的。
+  console.warn(JSON.stringify({
+    marker: 'MI_NEWS_IDENTITY_REJECTED',
+    code: problem,
+    expected: rule.identityLine,
+    actual: summary.slice(0, 80)
+  }))
   return problem === 'analysis-news-identity-missing'
     ? { code: problem, detail: 'news-identity-prefix-missing' }
     : { code: problem, detail: 'news-evidence-not-cited' }

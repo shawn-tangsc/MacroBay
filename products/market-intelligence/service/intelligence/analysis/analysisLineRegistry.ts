@@ -59,6 +59,12 @@ export type AnalysisLinePersistDeps = Readonly<{
    * 两处各算一次迟早会漂，漂了就是「校验说以身份行开头、发布出去却没有」。
    */
   identityLine?: string
+  /**
+   * 新闻线的三段（含身份行），由校验算好、原样交给发布侧。
+   *
+   * 给了就**不再自己拼**：发布侧重算一次就是「拼进去的和校验要的不是同一句」（2026-12-07）。
+   */
+  paragraphs?: import('../../../contracts/newsInterpretationContracts').NewsInterpretationParagraphs
   appendRunSummary?: (input: Readonly<{ runId: string; summary: string }>) => Promise<void>
   notifyAnalysisConclusion?: (notice: AnalysisConclusionNotice) => Promise<void>
   /**
@@ -78,6 +84,12 @@ export type AnalysisLinePersistDeps = Readonly<{
  */
 export type AnalysisLineContext = Readonly<{
   timeZone: string
+  /**
+   * 新闻身份行（编排器按完整快照算好，一次）。
+   *
+   * 校验与发布都读这一份；线内不再从 facts 推——冻结证据是窄切片，推不出来。
+   */
+  identityLine?: string
   proseLanguage?: 'zh-CN' | 'en-US'
   /**
    * 本次运行的导读（按触发来源选中的那一节）。

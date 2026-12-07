@@ -9,6 +9,7 @@ import { analysisConclusionPushEligible } from './analysisConclusionPush'
 import { makeAnalysisRecordId } from './analysisRecordBuilders'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
+import { withNewsIdentityLine } from './analysisNewsIdentityRule'
 
 /**
  * 新闻线（R39 C）。
@@ -38,7 +39,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 新闻线只认自己的 13 条：不跑市场线的方向/情景/背离校验（记录里没有那些块）。
     return validateNewsInterpretation(raw, evidence, {
       timeZone: context.timeZone,
-      ...(context.proseLanguage === undefined ? {} : { proseLanguage: context.proseLanguage })
+      ...(context.proseLanguage === undefined ? {} : { proseLanguage: context.proseLanguage }),
+      ...(context.identityLine === undefined ? {} : { identityLine: context.identityLine })
     })
   },
 
@@ -46,10 +48,14 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
 
   async persist(run, output, deps) {
     const body = output as NewsInterpretationBody
-    const paragraphs = toSummaryParagraphs(body, deps.proseLanguage ?? 'zh-CN')
-    // 身份行由校验算出、随结果流下来（2026-12-02 架构师 §1：第一段必须原样以它开头）。
-    // 不在这里重算：重算要读者时区，而 persist 没有那个入口；两处各算一次迟早会漂。
-    const summaryText = deps.identityLine === undefined ? paragraphs.summary : `${deps.identityLine}${paragraphs.summary}`
+    // 三段只算一次：校验已经把身份行拼进去、随 `deps.paragraphs` 流下来，发布侧原样落库。
+    // 在这里重算（再拼一次身份行）就是「拼进去的和校验要的不是同一句」——2026-12-07 那次
+    // 运行跑了 15 秒被判 news-identity-prefix-missing，起因就是这条链上有两份。
+    const mapped = toSummaryParagraphs(body, deps.proseLanguage ?? 'zh-CN')
+    const paragraphs = deps.paragraphs ?? (deps.identityLine === undefined
+      ? mapped
+      : { ...mapped, summary: withNewsIdentityLine(mapped.summary, deps.identityLine) })
+    const summaryText = paragraphs.summary
     // 落库前三段非空：空段会被渲染侧静默丢掉，等于少一段（映射是唯一实现，这里只做关口）。
     if (!summaryText.trim() || !paragraphs.change.trim() || !paragraphs.causalChain.trim()) {
       throw new Error('news-interpretation-paragraphs-empty')

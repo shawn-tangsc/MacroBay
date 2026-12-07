@@ -10,7 +10,7 @@ import {
 } from '../../../contracts/newsInterpretationContracts'
 import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisContracts'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
-import { newsIdentityRuleOf } from './analysisNewsIdentityRule'
+import { newsIdentityRuleOf, withNewsIdentityLine } from './analysisNewsIdentityRule'
 import { untracedProsePercentageDefect, type AnalysisProbabilityDefect } from './analysisProbabilityCitation'
 
 /**
@@ -46,6 +46,14 @@ export type NewsValidationContext = Readonly<{
   /** 读者设置时区：与界面同一个格式化函数（`formatShellInstant`）算出 `observedAtText`。 */
   timeZone: string
   proseLanguage?: 'zh-CN' | 'en-US'
+  /**
+   * 身份行：**由编排器算好、随上下文传进来**（2026-12-07）。
+   *
+   * 为什么不在校验里自己推导：校验拿到的是冻结证据的**窄切片**（`Pick<AgentFact, …>`，没有
+   * `subjectLabel`/`publishedAt`/`sourceId`），自己从 facts 推必然推不出来；编排器拿的是完整快照。
+   * 两处各推一次、输入还不一样，就是「拼进去的和校验要的不是同一句」。
+   */
+  identityLine?: string
 }>
 
 /** 校验只需要事实的这几个字段（`FrozenAnalysisEvidence` 的投影正好覆盖它们）。 */
@@ -149,16 +157,17 @@ export function validateNewsInterpretation(
   if (!result.ok) return result
   // 身份行在这里拼进第一段：校验（`checkNewsIdentity`）与发布（`newsAnalysisLine.persist`）都读它，
   // 一处算、一处用。只在 persist 里拼会让校验永远找不到开头（2026-12-02 右键解读的最后一环）。
-  const identityRule = newsIdentityRuleOf(
+  const identityLine = context.identityLine ?? newsIdentityRuleOf(
     snapshot.facts as unknown as readonly Readonly<Record<string, unknown>>[],
     context.timeZone,
     context.proseLanguage ?? 'zh-CN'
-  )
-  if (identityRule === undefined) return result
+  )?.identityLine
+  if (identityLine === undefined) return result
   return {
     ...result,
-    identityLine: identityRule.identityLine,
-    paragraphs: { ...result.paragraphs, summary: `${identityRule.identityLine}${result.paragraphs.summary}` }
+    identityLine,
+    // 拼接只这一处（`withNewsIdentityLine`）：稳定分隔、trim、模型已经写了就不重复加。
+    paragraphs: { ...result.paragraphs, summary: withNewsIdentityLine(result.paragraphs.summary, identityLine) }
   }
 }
 

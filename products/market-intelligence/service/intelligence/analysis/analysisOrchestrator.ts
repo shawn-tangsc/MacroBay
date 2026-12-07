@@ -413,7 +413,11 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         messages = [...messages, ...repairMessage({ errorCode: MARKET_ANALYSIS_ERROR_CODES.invalidJson })]
         continue
       }
-      validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, lineContext)
+      validated = line.validate(JSON.stringify(invocation.output), frozenEvidence, triggerFocus, {
+        ...lineContext,
+        // 身份行只算一次（这里），校验与发布读同一句：冻结证据没有标题/发布时刻，线内推不出来。
+        ...(newsRule === undefined ? {} : { identityLine: newsRule.identityLine })
+      })
       if (validated.ok) break
       if (repaired || callsSpent >= analysisUpstreamRetryPolicy.maximumCallsPerRun || !line.repairableRejections.has(validated.errorCode)) break
       nextCallKind = 'repair'
@@ -431,8 +435,12 @@ export function createAnalysisOrchestrator(deps: Readonly<{
     // `value.paragraphs` —— persist 读的就是 `validated.value`。
     // 身份行：新闻线由校验算好（`validated.identityLine`）；市场线不返回它，但同一个函数已经
     // 在 `newsRule` 里算过——自动舆情走市场线，不取这一份就永远前置不到（2026-12-04 实证）。
+    // 新闻线的三段**带着身份行**由校验算好（`validated.paragraphs`）；`validated.value` 是结构化
+    // body，没有 `paragraphs` 字段。编排器过去在 `value.paragraphs` 上找它，于是检查读到空串、
+    // 恒判「缺前缀」（2026-12-07 生产：运行跑了 15 秒，报 news-identity-prefix-missing）。
+    const validatedParagraphs = validated.ok && 'paragraphs' in validated ? validated.paragraphs : undefined
     const identityLine = validated.ok ? (validated.identityLine ?? newsRule?.identityLine) : undefined
-    if (validated.ok && identityLine !== undefined) {
+    if (validated.ok && identityLine !== undefined && validatedParagraphs === undefined) {
       const value = validated.value as {
         paragraphs?: { summary?: string }
         conclusion?: { summary?: string; [key: string]: unknown }
@@ -452,7 +460,8 @@ export function createAnalysisOrchestrator(deps: Readonly<{
       ? {
         // 读**改写后**的那一份（`value.paragraphs`），否则前置白做了。
         conclusion: {
-          summary: (validated.value as { paragraphs?: { summary?: string } }).paragraphs?.summary
+          // 新闻线读校验算好的那三段（已带身份行）；市场线（自动舆情走这条）读 `conclusion`。
+          summary: validatedParagraphs?.summary
             ?? (validated.value as { conclusion?: { summary?: string } }).conclusion?.summary
             ?? ''
         },
@@ -546,6 +555,9 @@ export function createAnalysisOrchestrator(deps: Readonly<{
 
     try {
       await line.persist(runRecord, validated.value, {
+        // 新闻线的三段（含身份行）由校验算好、原样交给 persist：发布侧不再自己拼一次，
+        // 两处各算一份就是 2026-12-07 那次「拼进去的和校验要的不是同一句」。
+        ...(validatedParagraphs === undefined ? {} : { paragraphs: validatedParagraphs }),
         repository: deps.repository,
         snapshot,
         now: deps.now(),

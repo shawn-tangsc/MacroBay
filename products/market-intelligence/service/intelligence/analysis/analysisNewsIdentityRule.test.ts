@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { analysisProfileTexts } from '../../../contracts/analysisProfileTexts'
-import { NEWS_EXCERPT_LIMIT, checkNewsIdentity, identityRuleForCheck, newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine } from './analysisNewsIdentityRule'
+import {
+  NEWS_EXCERPT_LIMIT, checkNewsIdentity, identityRuleForCheck, newsIdentityRejectionOf,
+  newsIdentityRuleOf, withIdentityInParagraphs, withNewsIdentityLine
+} from './analysisNewsIdentityRule'
 import { buildNewsIdentityLine, newsSourceLabelOf } from './analysisNewsIdentityLine'
 
 /**
@@ -134,5 +137,37 @@ describe('prompt length budget', () => {
     })
     // 没有校验侧那一行时退回原规则（老路径/市场线）。
     expect(identityRuleForCheck(rule, undefined)).toEqual(rule)
+  })
+})
+
+describe('身份行只算一次：校验与发布读同一句（2026-12-07）', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('accepts a summary built from the very same identity line, and rejects one built from a different line', () => {
+    const rule = newsIdentityRuleOf([fact() as never], 'Asia/Shanghai', 'zh-CN')!
+    const body = '据报道，Glassnode 认为守住区间就还是箱体。'
+    const same = withNewsIdentityLine(body, rule.identityLine)
+    expect(newsIdentityRejectionOf(rule, { conclusion: { summary: same }, evidenceRefs: ['ev-news-1'] })).toBeUndefined()
+    // 换一个字符（时区不同 → 时刻不同）就是另一句：必须红。这一条钉住「两处各算一次必漂」。
+    const otherLine = buildNewsIdentityLine({
+      publishedAt: '2026-12-01T23:41:00.000Z', sourceId: 'binance-square-news',
+      title: 'Glassnode said Bitcoin is testing the $54,000–$59,000 range', timeZone: 'UTC'
+    })
+    expect(otherLine).not.toBe(rule.identityLine)
+    const drifted = withNewsIdentityLine(body, otherLine)
+    expect(newsIdentityRejectionOf(rule, { conclusion: { summary: drifted }, evidenceRefs: ['ev-news-1'] }))
+      .toMatchObject({ code: 'analysis-news-identity-missing' })
+  })
+
+  it('logs both the expected identity line and the actual opening when it rejects', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const rule = newsIdentityRuleOf([fact() as never], 'Asia/Shanghai', 'zh-CN')!
+    const actualBody = '模型自己把时刻改成了 12-01 23:41，并且没有按身份行开头。'
+    const rejection = newsIdentityRejectionOf(rule, { conclusion: { summary: actualBody }, evidenceRefs: ['ev-news-1'] })
+    expect(rejection?.code).toBe('analysis-news-identity-missing')
+    const logged = warn.mock.calls.map(call => call.map(String).join(' ')).find(line => line.includes('MI_NEWS_IDENTITY_REJECTED'))
+    expect(logged).toBeDefined()
+    expect(logged).toContain(JSON.stringify(rule.identityLine).slice(1, -1))
+    expect(logged).toContain(actualBody.slice(0, 20))
   })
 })

@@ -5,6 +5,8 @@ import { createAnalysisOrchestrator, marketAnalysisInvocationPolicy } from './an
 import { createModelNetworkReadinessGate } from './modelNetworkReadiness'
 import { analysisUpstreamRetryPolicy } from './analysisUpstreamRetry'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
+import { buildNewsIdentityLine } from './analysisNewsIdentityLine'
+import { newsIdentityRejectionOf } from './analysisNewsIdentityRule'
 import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 
 const asOf = '2026-09-28T00:00:00.000Z'
@@ -1643,6 +1645,80 @@ function idFactory(): () => string {
 function assessmentLongerThanTimelinePreviewPolicy(): string {
   return `${'宏观数据已发布，资本流向与价格反应需要结合后续证据判断。'.repeat(12)}结论仍需观察。`
 }
+
+describe('news identity line: computed once, used by both the check and the published text (2026-12-07)', () => {
+  it('publishes a summary that starts with the identity line and still passes the identity check', async () => {
+    // 线上那次：运行跑了 15 秒、被判 `analysis-news-identity-missing / news-identity-prefix-missing`。
+    // 根因是编排器去 `validated.value.paragraphs` 找前置后的正文，而新闻线的三段在
+    // `validated.paragraphs` 上（`value` 是结构化 body）——于是检查读到空串，恒判「缺前缀」。
+    const publishedAt = '2026-12-07T02:32:00.000Z'
+    const title = 'Copper Falls in Asian Trading; ANZ Says Tech Sell-Off and Weak Risk Appetite May Add Pressure'
+    const newsFact = {
+      ...fixtureFact('triggered-news:item-1', 'news:item-1', 'news-sentiment', 'sentiment', 'BTC'),
+      subjectLabel: title, sourceId: 'binance-square-news', publishedAt, observedAt: publishedAt, value: 'body excerpt'
+    }
+    const macroFact = { ...fixtureFact('fact-1', 'evidence-1', 'actual', 'macro', 'CPI'), value: 3.2 }
+    const capitalFact = { ...fixtureFact('fact-2', 'evidence-2', 'etf-net-flow-usd', 'capital', 'BTC'), value: -2.92 }
+    const newsSnapshot = {
+      ...fixtureSnapshot(),
+      facts: [newsFact, macroFact, capitalFact],
+      evidenceRefs: [{ evidenceRefId: 'news:item-1' }, { evidenceRefId: 'evidence-1' }, { evidenceRefId: 'evidence-2' }],
+      trigger: { source: 'intelligence-item' as const, itemId: 'item-1', factId: 'triggered-news:item-1', evidenceRefId: 'news:item-1' }
+    } as unknown as EvidenceSnapshot
+    const handles = buildAnalysisReferenceMap(newsSnapshot)
+    const f = (factId: string): string => handles.factHandleById.get(factId)!
+    const e = (evidenceRefId: string): string => handles.evidenceHandleById.get(evidenceRefId)!
+    const at = (factId: string): string => formatShellInstant(
+      newsSnapshot.facts.find(fact => fact.factId === factId)!.observedAt ?? '',
+      { timeZone: 'UTC', locale: 'zh-CN', precision: 'minute' }
+    )
+    const output = {
+      what: { evidenceRef: e('news:item-1'), actor: '据报道，', action: '铜价在亚洲时段下跌。', whyRelated: '风险偏好走弱，对 BTC 偏空。', stance: 'bearish' },
+      reading: {
+        checks: [
+          { evidenceRef: e('evidence-1'), effect: 'supports', statement: `CPI 3.2%，截至 ${at('fact-1')}。` },
+          { evidenceRef: e('evidence-2'), effect: 'supports', statement: `ETF 净流出 -2.92%，截至 ${at('fact-2')}。` }
+        ],
+        contradiction: false, verdict: 'supports'
+      },
+      outlook: {
+        direction: 'bearish',
+        mechanism: '短期偏空。若 ETF 净流入转正则这个判断作废。',
+        watchFor: [{ refKind: 'fact', ref: f('fact-1') }],
+        invalidation: { refKind: 'fact', factRef: f('fact-2') }
+      },
+      gaps: []
+    }
+    const commitSuccessfulAnalysis = vi.fn()
+    const newsRun = {
+      ...fixtureRunShape(),
+      analysisKind: 'news' as const, triggerKey: 'news.manual',
+      promptVersion: 'news-analysis-v2', skillVersion: 'news-analysis-v1', outputSchemaVersion: 1
+    }
+    const orchestrator = createAnalysisOrchestrator({
+      repository: createRepository({
+        getRun: () => newsRun, getSnapshot: () => newsSnapshot, listSnapshots: () => [newsSnapshot],
+        latestSummaryVersion: () => 0, commitSuccessfulAnalysis
+      }),
+      structuredModelInvocation: {
+        invoke: vi.fn(async () => ({ ok: true as const, output, providerId: 'provider-1', modelId: 'model-1', trace: { taskId: 'mi-ar-1', durationMs: 2 } }))
+      } as never,
+      now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+    })
+
+    await expect(orchestrator.run({ analysisRunId: 'mi-ar-1' })).resolves.toEqual({ status: 'succeeded' })
+    const summary = (commitSuccessfulAnalysis.mock.calls[0]![0] as Record<string, unknown>).summary as Record<string, unknown>
+    const conclusion = summary.conclusion as Record<string, unknown>
+    const identityLine = buildNewsIdentityLine({ publishedAt, sourceId: 'binance-square-news', title, timeZone: 'UTC' })
+    expect(String(conclusion.summary).startsWith(identityLine)).toBe(true)
+    // 拼接处要有稳定分隔：身份行与正文不许粘成一句（读者会把它读成一个长句）。
+    expect(String(conclusion.summary).slice(identityLine.length)).toMatch(/^\s/)
+    // 判定与发布读的是**同一条**：把发布出去的那段喂回校验必须通过。
+    expect(newsIdentityRejectionOf({ identityLine }, {
+      conclusion: { summary: conclusion.summary }, evidenceRefs: [e('news:item-1')]
+    })).toBeUndefined()
+  })
+})
 
 describe('news identity line on the market line', () => {
   it('prefixes the identity line for an automatic news run, which runs the market line', async () => {

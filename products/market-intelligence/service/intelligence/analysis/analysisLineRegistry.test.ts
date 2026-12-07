@@ -286,7 +286,9 @@ it('pushes a signal-triggered news interpretation through the same notifier', as
     // 推送正文取的是**新闻线自己的**第一段（身份行 + what 三句），不是市场线的 `conclusion.summary`：
     // 用户 2026-12-07 要「自动也按新闻解读」，读者在手机上看到的形状必须跟着换。
     const paragraphs = toSummaryParagraphs(newsBody, 'zh-CN')
-    expect(notice.summary).toBe(`${identityLine}${paragraphs.summary}`)
+    // 身份行与正文之间是稳定分隔（`withNewsIdentityLine` 的 `\n\n`），不是裸拼：
+    // 裸拼会把「12-07 10:16」和「据报道」粘成一句，读者读成一个时间 + 一句话。
+    expect(notice.summary).toBe(`${identityLine}\n\n${paragraphs.summary}`)
     expect(notice.summary).not.toContain('结论一句。')
   } finally {
     repository.close()
