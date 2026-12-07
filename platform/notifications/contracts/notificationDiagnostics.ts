@@ -110,7 +110,12 @@ export type NotificationDiagnosticsEntry = {
   /** `push-payload` 用：实际挑中的是哪一版；没挑中任何一版时不写。 */
   pickedLanguage?: 'zh-CN' | 'en-US'
   /** `push-payload` 用：成品被哪条规矩判成不可发（`undefined`＝没被拦）。 */
-  blockedBy?: 'empty' | 'placeholder' | 'bare-key' | 'action-directive'
+  /**
+   * 成品被哪条规矩判成不可发。**只剩三类机器残留**（2026-12-07 收窄）：
+   * `empty`（整段空）、`placeholder`（`{xxx}` 没填）、`key-only`（整串就是一个 i18n 键）。
+   * 更宽的判据（URL/品牌名/动作词）已删——它们会把有内容的正文判死。
+   */
+  blockedBy?: 'empty' | 'placeholder' | 'key-only'
   /** `push-payload` 用：标题前 40 字（对账用，不是读者文案）。 */
   titlePreview?: string
   /** `push-payload` 用：正文前 40 字（同上）。 */

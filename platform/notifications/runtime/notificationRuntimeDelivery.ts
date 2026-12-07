@@ -161,11 +161,14 @@ export function createNotificationDelivery(input: NotificationDeliveryInput) {
         .find((candidate) => candidate.entry !== undefined)
       const picked = pickedEntry?.entry
       // 被哪一格、哪条规矩拦下：诊断要能直接说出「因为哪句才没发」，否则只知被扣、不知扣了什么。
-      const blockedBy = picked === undefined
-        ? null
-        : ([picked.title, picked.body, picked.reason]
-            .map((text) => unsendableReason(text))
-            .find((reason) => reason !== null) ?? null)
+      const pickBlockedByOf = (entry: { title: string; body: string; reason: string }): UnsendableReason | null => {
+        // 「整段是空的」才算空：单个字段空不拦——正文承载内容，标题可以在别处补齐。
+        if ([entry.title, entry.body, entry.reason].every((text) => text.trim().length === 0)) return 'empty'
+        return [entry.title, entry.body, entry.reason]
+          .map((text) => unsendableReason(text))
+          .find((reason) => reason !== null && reason !== 'empty') ?? null
+      }
+      const blockedBy = picked === undefined ? null : pickBlockedByOf(picked)
       const blocked = blockedBy !== null
       // 走手机的那一条：把「发给读者的是哪一份」钉在一行里（含挑中哪一版、被谁拦）。
       if (record.appliedLevels?.includes('channel') === true) {
@@ -399,21 +402,34 @@ export type NotificationDeliverySurface = ReturnType<typeof createNotificationDe
  * 这里不判断「该说哪句话」——那是源头的事；只判断这句话里有没有暴露我们的内部形状，
  * 或承诺一个当前表面做不到的动作。命中就整条按不可发处理（兜底句），**绝不替它改词**。
  */
-type UnsendableReason = 'empty' | 'placeholder' | 'bare-key' | 'action-directive'
+type UnsendableReason = 'empty' | 'placeholder' | 'key-only'
 
 /**
- * 命中的是**哪一条**规矩。判据与 `looksUnsendable` 是同一份实现——那个布尔版只是它的包装，
- * 两处各写一遍话，第一次不一致就没人知道该信哪条（这正是 `copy-unresolved` 反复发生的原因之一：
- * 日志只说「降级了」，说不清被哪条拦的）。
+ * **投递层是管道，不是内容审查**（Chief 2026-12-07 拍定，用户认可）。
+ *
+ * 只拦三类**明确的机器残留**，其余一律原样发出：
+ * 1. `empty`：整段没有任何内容（空串/纯空白）；
+ * 2. `placeholder`：含没填完的骨架 `{taskName}`；
+ * 3. `key-only`：**整串就是一个 i18n 键**——形如 `a.b.c`、无空格、无标点、无中文。
+ *
+ * 曾经有两条更宽的判据，都被这次现场证伪，已删：
+ * - 「出现 `a.b.c` 形态就算裸键，除非文中没有大写拉丁字母」——它本意是放过 URL 与品牌名，
+ *   结果**中文正文里的 `www.singstat.gov.sg` 把整条判死**（2026-12-07 日历播报），读者收到
+ *   「有一条新通知」。判据设计错误，不是内容错了。
+ * - 「指向本条通知的动作词」——手机上那句话是不是空承诺，由内容源负责；投递层替它删内容，
+ *   等于让一句本来能读的话消失。词表判定仍留给需要它的地方（`findActionDirective`），不在这里拦。
+ *
+ * 判成**可疑**时不再改写：原文照发，并在 `push-payload` 那行诊断里留 `blockedBy`。
+ * 只有真的三类残留才走兜底句；「有内容却替换成『有一条新通知』」是明确禁止的。
  */
 function unsendableReason(text: string): UnsendableReason | null {
-  if (text.trim().length === 0) return 'empty'
+  const trimmed = text.trim()
+  if (trimmed.length === 0) return 'empty'
   // 花括号占位符：`{taskName}` 这种没填完的骨架。
-  if (/\{\s*\w+\s*\}/u.test(text)) return 'placeholder'
-  // 裸键：`notification.event.…` / `ui.state.…` 这类 `a.b.c` 形态（点号分段、全小写）。
-  if (/\b[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}\b/u.test(text) && !/\b[A-Z]/.test(text)) return 'bare-key'
-  // 指向本条通知的动作指令：判定只有一处（`findActionDirective`），这里不另立词表。
-  return findActionDirective(text) === null ? null : 'action-directive'
+  if (/\{\s*\w+\s*\}/u.test(trimmed)) return 'placeholder'
+  // 整串就是一个键：`notification.event.…`。带空格/标点/中文的句子不在此列（那是有内容的正文）。
+  if (/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+){2,}$/u.test(trimmed)) return 'key-only'
+  return null
 }
 
 function looksUnsendable(text: string): boolean {

@@ -131,29 +131,60 @@ describe('新形状：成品句子只挑不拼', () => {
   })
 })
 
-describe('平台只拦不改', () => {
-  const cases: [string, NotificationContentByLanguage][] = [
-    ['花括号占位符', {
+describe('平台只拦三类机器残留，其余原样发出', () => {
+  // 2026-12-07 用户/Chief 定：**投递层是管道，不是内容审查**。
+  const blockedCases: [string, NotificationContentByLanguage, string][] = [
+    ['未填占位符', {
       'zh-CN': { title: '任务失败：{taskName}', body: 'x', reason: 'y' },
       'en-US': { title: 'Task failed: {taskName}', body: 'x', reason: 'y' }
-    }],
-    ['裸键', {
+    }, 'placeholder'],
+    ['整串就是一个 i18n 键', {
       'zh-CN': { title: 'notification.event.platform.x.title', body: 'x', reason: 'y' },
       'en-US': { title: 'notification.event.platform.x.title', body: 'x', reason: 'y' }
-    }],
-    ['指向本条通知的动作词', {
-      'zh-CN': { title: '日报已完成', body: '11/06 这一期已经生成，点开可以看全文。', reason: 'y' },
-      'en-US': { title: 'Daily brief is ready', body: 'The edition is ready — open it for the full text.', reason: 'y' }
-    }]
+    }, 'key-only'],
+    ['整段一个字都没有', {
+      'zh-CN': { title: '', body: '  ', reason: '' },
+      'en-US': { title: '', body: '  ', reason: '' }
+    }, 'empty']
   ]
 
-  it.each(cases)('%s：整条按不可发处理，且**不替它改词**', async (_label, rendered) => {
+  it.each(blockedCases)('%s：走兜底句', async (_label, rendered) => {
     const { delivery, diagnostics } = harness('zh-CN')
     const content = await delivery.resolveContent(record({ rendered }))
-
     expect(content.title).toBe('有一条新通知')
     expect(content.body).toBe('')
     expect(diagnostics.map((entry) => entry.code)).toEqual(['copy-unresolved'])
+  })
+
+  // 这四条是**反向**：它们以前会被拦，现在必须原样发出。任何一条被拦即红。
+  const sentCases: [string, NotificationContentByLanguage][] = [
+    ['正文带官网页址（12-04 那条真实现场）', {
+      'zh-CN': {
+        title: '🐂 丑牛 · 日历播报',
+        body: '12/07 13:00 发布 · 还有 56 分钟\n零售销售(年率) · 新加坡 · 经济指标 · 官网 SingStat · https://www.singstat.gov.sg/',
+        reason: '你打开了日历事件的发布前播报。'
+      }
+    }],
+    ['中文正文里夹英文品牌名', {
+      'zh-CN': { title: '资金面', body: 'SingStat 与 CoinDesk 都更新了。', reason: '你打开了资金面播报。' }
+    }],
+    ['句子里提到内部键（但不是整串）', {
+      'zh-CN': { title: '日报已完成', body: '这条通知来自 notification.event.x 这个事件。', reason: 'y' }
+    }],
+    ['正文里写着「点开看全文」', {
+      'zh-CN': { title: '日报已完成', body: '11/06 这一期已经生成，点开可以看全文。', reason: 'y' }
+    }]
+  ]
+
+  it.each(sentCases)('%s：原样发出，不降级', async (_label, rendered) => {
+    const { delivery, diagnostics } = harness('zh-CN')
+    const content = await delivery.resolveContent(record({ rendered }))
+
+    expect(content.title).toBe(rendered['zh-CN']!.title)
+    expect(content.body).toBe(rendered['zh-CN']!.body)
+    // 有内容却被替换成兜底句，是这次明确禁止的行为：这条断言就是它的红线。
+    expect(content.title).not.toBe('有一条新通知')
+    expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
   })
 })
 
@@ -489,7 +520,7 @@ describe('推送体对账（push-payload）：发给读者的是哪一份', () =
     expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(false)
   })
 
-  it('真被拦下时说明是哪条规矩（裸键），且 source=fallback', async () => {
+  it('真被拦下时说明是哪条规矩（整串是键），且 source=fallback', async () => {
     const { delivery, diagnostics } = harness('zh-CN')
     const content = await delivery.resolveContent(record({
       rendered: { 'zh-CN': { title: '标题', body: 'notification.event.calendar.upcoming', reason: '原因' } },
@@ -499,7 +530,7 @@ describe('推送体对账（push-payload）：发给读者的是哪一份', () =
 
     expect(content.body).toBe('')
     const line = diagnostics.find((entry) => entry.code === 'push-payload')
-    expect(line).toMatchObject({ source: 'fallback', blockedBy: 'bare-key' })
+    expect(line).toMatchObject({ source: 'fallback', blockedBy: 'key-only' })
     expect(line?.titlePreview).toBe('有一条新通知')
     expect(diagnostics.some((entry) => entry.code === 'copy-unresolved')).toBe(true)
   })
