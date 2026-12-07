@@ -407,38 +407,43 @@ export const fearGreedProfile: SessionProfile = Object.freeze({
 })
 
 /**
- * 戌狗（永续持仓与资金费率，永续持仓线 2026-12-06 规格）：六问，前两问骨架；
- * 四段标题按它自己的职责（持仓与费率 / 性质与背离 / 接下来盯什么 / 操作建议）。
+ * 戌狗（永续持仓与资金费率，用户 2026-12-07 定稿的四段）：持仓×价格 / 费率与拥挤 /
+ * 环境与接下来盯什么 / 操作建议。六问里前两问骨架。
+ *
+ * **问法点名要引用什么，这里就放什么**（守卫 `analysisSessionProfilesPositioning.test.ts` 逐问钉）：
+ * 白名单少一条，模型照问题作答就会被核出处判成 `number-not-traced`——2026-12-07 真机
+ * `mi-ar-0ada0efa` 第二问就是这么整条失败的。只补问法点名的读数，不放宽成「全部可引用」。
  */
 const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  previous: ['open-interest-notional-usd', 'open-interest-change-24h-pct'],
-  // 问法点名要引用什么，这里就要放什么：第二问问「与持仓同向还是背离」「引用组合态档位时必须
-  // 同时给出持仓与费率两个数」，第三问问「用 2 小时与 24 小时价格收益对照持仓 24 小时变化和
-  // 费率方向」。白名单少一条，模型照问题作答就会被核出处判成 `number-not-traced`——2026-12-07
-  // 真机 `mi-ar-0ada0efa` 第二问就是这么整条失败的。只补问法点名的读数，不做「全量可引用」。
-  judgement: ['funding-rate-percent', 'positioning-state', 'open-interest-change-24h-pct', 'open-interest-notional-usd'],
-  transmission: ['price-return-2h', 'price-return-24h', 'open-interest-change-24h-pct', 'funding-rate-percent'],
+  // 持仓 × 价格：两个数缺一个就判不出「谁在推」（价涨+持仓增＝新多，价跌+持仓增＝新空）。
+  previous: ['open-interest-notional-usd', 'open-interest-change-24h-pct', 'price-return-24h'],
+  // 只讲费率：与持仓同向/背离归第一段，这里不引持仓；但费率×价格那一支在这里，用同一个 24 小时窗口。
+  judgement: ['funding-rate-percent', 'positioning-state', 'price-return-24h'],
+  // 环境三块：资金面（稳定币 + ETF 净流）、宏观（最近一场已登记发布的时刻）、情绪（档位）。
+  transmission: ['change-1d-usd', 'etf-net-flow-usd', 'event-name', 'scheduled-at', 'fear-greed-band'],
   expectation: [],
   plan: [],
   chip: []
 })
 const POSITIONING_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
-  { id: 'previous', zh: '这一拍持仓是加还是减？分别给 BTC、ETH 的持仓名义额与 24 小时变化，再说清增减发生在哪一边（多头减仓，还是空头在堆）；指标本身判不了就直说判不了。', en: 'Is open interest building or fading? Give BTC and ETH notional open interest and its 24-hour change, then say which side moved; if the reading cannot tell, say so.' },
-  { id: 'judgement', zh: '费率现在什么状态？分别给 BTC、ETH 的资金费率，说清正负、谁付钱给谁、相对常见的 0.01%/8 小时是紧还是松；再与持仓同向还是背离。引用组合态档位时必须同时给出持仓与费率两个数。', en: 'What state is funding in? Give both funding rates, the sign, who pays whom, whether that is tight or loose against the usual level, and whether it agrees with open interest. A combined state must quote both numbers.' },
-  { id: 'transmission', zh: '持仓与费率，跟价格是同向还是背离？用 2 小时与 24 小时价格收益对照持仓 24 小时变化和费率方向；不要描述整盘行情。', en: 'Do open interest and funding agree with price? Compare the 2-hour and 24-hour returns with the open-interest change and the funding direction; do not describe the whole tape.' },
+  { id: 'previous', zh: '近 24 小时，持仓是加还是在减、价格是涨还是跌？BTC、ETH 各说一句：持仓名义额与 24 小时变化，配上 24 小时价格收益；然后按四象限说清这波是谁在推——价涨且持仓增＝新多进场；价涨且持仓减＝空头回补，涨得虚；价跌且持仓增＝新空进场；价跌且持仓减＝多头被清。两个资产不在同一象限就分开说。持仓或价格任一没读到，就说这一段判不了，不许拿另一条腿顶。', en: 'Over the last 24 hours, is open interest building or fading and which way did price go? One line each for BTC and ETH: notional open interest with its 24-hour change, next to the 24-hour return. Then name the quadrant: price up with open interest up is new longs; price up with open interest down is short covering that may not hold; price down with open interest up is new shorts; price down with open interest down is longs being flushed. Say it per asset when the two differ. With either reading missing, say this section cannot be judged instead of standing in.' },
+  { id: 'judgement', zh: '费率现在什么状态？分别给 BTC、ETH 的资金费率与符号，说清谁付钱给谁；再说这一段费率是在往上抬还是往下落、相对它自己最近的几个结算点是紧还是松——只用「偏紧／偏松／接近拥挤」这类定性说法，不写基准数值，也不引用外部常见水平；并用同一个 24 小时窗口的价格收益说一句：费率与价格是同向还是背离。两个资产的费率方向不一致就分开说。', en: 'What state is funding in? Give both rates and their signs, and who pays whom. Then say whether funding is rising or falling and whether it is tight or loose against its own recent settlements — qualitatively only (tight, loose, near crowded), with no benchmark numbers and no outside typical level; and using the same 24-hour price return, say whether funding and price agree or diverge. Split the two assets when they point different ways.' },
+  { id: 'transmission', zh: '这一拍的环境是配合还是不配合？三句各说一件事，只用这一问给到的读数：①资金面——稳定币最近一个完整 UTC 日的净流方向，以及 BTC、ETH 现货 ETF 最近一个交易日的净流方向；②宏观——这一问给到的日历读数里，时刻最近的一场发布是什么、几点（只点名，不判断好坏）；③情绪——恐惧贪婪是不是处在极值档，不是就直说不是。只说方向，不报金额。哪一块这次没读到就写「资金面这次没拿到」这样的具名缺口，不许拿别块顶；配合度由你判，但不要替资金面、宏观、情绪各自下判断。', en: 'Does the backdrop help or not? Three sentences, one each, using only the readings attached here: (1) capital — the direction of the stablecoin net flow over the last complete UTC day and of the BTC and ETH spot ETF net flow on their latest trading day; (2) macro — the nearest scheduled release among the calendar readings here, naming it and its time (what and when only, no judgement); (3) sentiment — whether the fear-and-greed band is at an extreme, and say plainly when it is not. Directions only, no amounts. Name the block that was not read instead of standing in with another; the overall fit is your call, but do not rule separately on capital, macro or sentiment.' },
   { id: 'expectation', zh: '接下来盯什么？只写下一拍与下一次结算要看的二三条读数与条件（持仓是否继续缩、费率是否回正或继续走负），以及什么情况说明这次判断失效；不预测点位、不写具体时刻。', en: 'What to watch next? Two or three readings and conditions for the next tick and the next settlement, plus what would invalidate the call; no price targets and no timestamps.' },
   { id: 'plan', zh: '该怎么做？先用一句话说局面，然后另起两行「建议：…」「避免：…」；只写动作，不写数字、百分比或价位。', en: 'What should the reader do? One sentence on the setup, then two lines: 建议 and 避免 — actions only, no numbers or price levels.' },
   { id: 'chip', zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。不要写别的。', en: 'One line only: direction and confidence. Nothing else.' }
 ])
 export const positioningProfile: SessionProfile = Object.freeze({
   id: 'positioning',
-  questions: specsOf(POSITIONING_QUESTIONS, POSITIONING_METRICS, ['previous', 'judgement']),
+  // `subjects`：持仓与价格这两条腿只许引用 BTC / ETH——同一族 metric 还有代币化纳指（QQQUSDT）。
+  questions: specsOf(POSITIONING_QUESTIONS, POSITIONING_METRICS, ['previous', 'judgement'], [], {}, { previous: ['BTC', 'ETH'] }),
   narrative: {
     labels: 'positioning' as const,
     sections: [
       { key: 'previous' as const, from: ['previous'] as const },
-      { key: 'judgement' as const, from: ['judgement', 'transmission'] as const },
-      { key: 'expectation' as const, from: ['expectation'] as const },
+      // 费率段只含费率；环境与「盯什么」合成一段。
+      { key: 'judgement' as const, from: ['judgement'] as const },
+      { key: 'expectation' as const, from: ['transmission', 'expectation'] as const },
       { key: 'plan' as const, from: ['plan'] as const }
     ] as const
   },

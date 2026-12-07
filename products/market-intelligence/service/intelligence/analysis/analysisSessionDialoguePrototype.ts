@@ -200,8 +200,19 @@ export const marketStateNarrativeSectionLabels = Object.freeze({
   'en-US': Object.freeze({ previous: 'Who is moving together', judgement: 'The shape and the source', expectation: 'What to watch next', plan: 'What to do' })
 })
 
+/**
+ * 戌狗的四个标题（用户 2026-12-07）：持仓与价格 / 费率与拥挤 / 环境与接下来盯什么 / 操作建议。
+ *
+ * 不沿用盘口那套：「过去 8 小时」「原因」对持仓与费率是错的说法——持仓看的是 24 小时变化，
+ * 费率看的是一个结算点到下一个；而且持仓段一开头就要答「谁在推」（价与持仓的四象限）。
+ */
+export const positioningNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '持仓与价格', judgement: '费率与拥挤', expectation: '环境与接下来盯什么', plan: '操作建议' }),
+  'en-US': Object.freeze({ previous: 'Open interest and price', judgement: 'Funding and crowding', expectation: 'Backdrop and what to watch', plan: 'What to do' })
+})
+
 /** 哪几档有自己的四段标题：其余沿用盘口那套（历史记录也照旧）。 */
-export type NamedNarrativeKind = 'capital' | 'calendar-event' | 'market-state'
+export type NamedNarrativeKind = 'capital' | 'calendar-event' | 'market-state' | 'positioning'
 
 export type SessionNarrativeParts = Readonly<{
   previous: string
@@ -231,7 +242,9 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
       ? calendarEventNarrativeSectionLabels[language]
       : input.kind === 'market-state'
         ? marketStateNarrativeSectionLabels[language]
-        : sessionNarrativeSectionLabels[language]
+        : input.kind === 'positioning'
+          ? positioningNarrativeSectionLabels[language]
+          : sessionNarrativeSectionLabels[language]
   /**
    * 顺序也按档取，不只换标题：日历发布是「发布 → 关键变量 → 传导与定价 → 情景与动作」，
    * 盘口与资金面是「先看当下、再看预期、再说为什么」。只换标题不换顺序，读者会读到
@@ -273,7 +286,7 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
     avoid: summary?.sessionPlan?.avoid ?? '',
     ...(summary?.proseLanguage === undefined ? {} : { language: summary.proseLanguage }),
     // 具名档全转发（含子鼠）：漏一档，那条时间轴行就会回落成盘口标题（读者会读到「过去 8 小时」）。
-    ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' || narrative.kind === 'market-state'
+    ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' || narrative.kind === 'market-state' || narrative.kind === 'positioning'
       ? { kind: narrative.kind }
       : {}),
     // 短版标记一起转：漏了它，所有四段标题都会印出来，两段是空的。
