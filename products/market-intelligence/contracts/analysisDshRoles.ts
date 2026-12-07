@@ -76,8 +76,11 @@ export function dshAnalysisRoleForTrigger(
 /**
  * 模块 → 写着落款的那一枚生肖（用户 2026-12-06 23:0x：各档都切到自己的 agent）。
  * 键是模块闭集里的 id；值是该模块在角色表里的 `zodiacKey`。
+ *
+ * 导出是给登记守卫用的：能路由到模块的每一枚生肖都必须登记成 DSH 作者，
+ * 少一档的表现是「回落产品侧作者 → 对话引擎报 `text-invoker-missing`」（2026-12-07 真机）。
  */
-const MODULE_ZODIAC: Readonly<Record<string, string>> = Object.freeze({
+export const MODULE_ZODIAC: Readonly<Record<string, string>> = Object.freeze({
   'market-state': 'market-state',
   'fear-greed': 'fear-greed',
   capital: 'capital',

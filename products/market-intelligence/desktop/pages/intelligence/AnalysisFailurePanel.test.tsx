@@ -223,3 +223,41 @@ it('never ships the old empty sentence "模型输出格式不符合要求"', asy
   expect(zh).not.toContain('模型输出格式不符合要求')
   expect(en).not.toContain('Model output did not match the required format')
 })
+
+/**
+ * 2026-12-07 真机：子鼠/寅虎/未羊/戌狗四档没登记成 DSH 作者，回落到产品侧作者（只有 `invoke`、
+ * 没有 `invokeText`），对话引擎于是落 `dialogue-previous:text-invoker-missing`。
+ *
+ * 这句必须读成「我们这边调用通路没接上」，不能读成模型的问题——否则读者会去换模型、反复重试，
+ * 都没有用。两条判据：这条句子在真实文案表里两种语言都在；对话引擎能产出的**每一个**原因
+ * （`analysisSessionDialogueRun` 的 `reason` 与 `analysisDshInvocation` 的错误码）都有句子，
+ * 不许退回「没有拿到可用的回答」。
+ */
+describe('调用通路没接上不是模型的问题', () => {
+  const dialogueReasons = [
+    'timeout', 'empty-answer', 'threw', 'model-not-ready', 'text-invoker-missing',
+    'invalid-json', 'plan-contains-number', 'number-not-traced'
+  ] as const
+
+  it('names our wiring, in both languages', async () => {
+    const { productText } = await import('../../shared/i18n/productText')
+    expect(analysisFailureReasonSentence(productText['zh-CN'].pages.intelligence.portal.analysisTimeline.failure, 'dialogue-previous:text-invoker-missing'))
+      .toBe('第一问（过去 8 小时怎么走）：调用通路没接上（我们这边的问题）。')
+    expect(analysisFailureReasonSentence(productText['en-US'].pages.intelligence.portal.analysisTimeline.failure, 'dialogue-previous:text-invoker-missing'))
+      .toBe('Question 1 (how the last 8 hours went): the call path was not wired (our side).')
+  })
+
+  it('gives every dialogue reason its own sentence instead of the unknown fallback', async () => {
+    const { productText } = await import('../../shared/i18n/productText')
+    for (const language of ['zh-CN', 'en-US'] as const) {
+      const failureText = productText[language].pages.intelligence.portal.analysisTimeline.failure
+      const reasons = failureText.dialogue.reasons as Readonly<Record<string, string | undefined>>
+      for (const reason of dialogueReasons) {
+        expect(reasons[reason], `${language} 缺少 ${reason} 的句子`).toBeTruthy()
+        expect(reasons[reason], `${language} 的 ${reason} 退回了兜底`).not.toBe(failureText.dialogue.unknownReason)
+      }
+      // 「我们这边」与「模型」分开说：通路缺失不许读成模型没就绪。
+      expect(reasons['text-invoker-missing']).not.toBe(reasons['model-not-ready'])
+    }
+  })
+})

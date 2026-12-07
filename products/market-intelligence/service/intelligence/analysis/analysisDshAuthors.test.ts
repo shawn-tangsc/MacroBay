@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DSH_AUTHOR_ZODIAC_KEYS, dshAnalysisAuthorFor, registerDshAnalysisAuthor, registerDshAnalysisAuthorForRole, resetDshAnalysisAuthors } from './analysisDshAuthors'
-import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../../contracts/analysisDshRoles'
+import { MODULE_ZODIAC, dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey } from '../../../contracts/analysisDshRoles'
 
 /** 只有登记过的触发键族才换作者；没登记的模块必须回到产品侧，不猜。 */
 describe('分析作者的登记点', () => {
@@ -71,8 +71,67 @@ describe('按角色登记作者', () => {
  * 看到别人的署名，或者某档一直没换成自己的 agent。装配处读的就是这张表，表里少一只即红。
  */
 describe('已切的生肖档位', () => {
-  it('lists every switched role, including the news one', () => {
-    expect([...DSH_AUTHOR_ZODIAC_KEYS]).toEqual(['scheduledOpen', 'macro-calendar', 'news-sentiment'])
+  /**
+   * 2026-12-07 真机：寅虎那档报 `analysis-provider-not-ready / dialogue-previous:text-invoker-missing`。
+   * 根因是这张表只登记了三档，子鼠/寅虎/未羊/戌狗没登记 → 回落产品侧作者 → 那个作者只有 `invoke`，
+   * 没有 `invokeText`，对话引擎直接落 `text-invoker-missing`。
+   *
+   * 判据是**派生**的，不是手抄第二份清单：能路由到模块的每一枚生肖（`MODULE_ZODIAC` 的取值）
+   * 加上定时盘口那一枚，都必须在这张表里。加模块忘了登记，就是这一条红，而不是一条安静的失败。
+   */
+  it('registers every zodiac a module can route to, plus the two trigger-only roles', () => {
+    // 定时盘口与日历发布/国债是按**精确触发键**路由的（不在 `MODULE_ZODIAC` 里），所以这两枚
+    // 单独列出来；其余每一枚都必须能从 `MODULE_ZODIAC` 的取值派生。
+    const expected = [...new Set([...Object.values(MODULE_ZODIAC), 'scheduledOpen', 'macro-calendar'])].sort()
+    expect([...DSH_AUTHOR_ZODIAC_KEYS].sort()).toEqual(expected)
+  })
+
+  it('names the four module roles that were missing, each to its own agent', () => {
+    const agentByZodiacKey = {
+      'market-state': 'zodiac-rat',
+      'fear-greed': 'zodiac-tiger',
+      capital: 'zodiac-goat',
+      'open-interest': 'zodiac-dog'
+    } as const
+    for (const [zodiacKey, agentId] of Object.entries(agentByZodiacKey)) {
+      expect(dshAnalysisRoleForZodiacKey(zodiacKey)?.agentId, zodiacKey).toBe(agentId)
+    }
+  })
+
+  /**
+   * 真机那一枪的回归：按这张表逐个登记后，**每个模块的运行时都必须找得到作者**。
+   * 少登记一档时 `dshAnalysisAuthorFor` 返回 undefined，读者看到的就是那句
+   * 「调用通路没接上」——所以这里断的是「有没有作者」，不是「登记循环跑过」。
+   */
+  it('never lets a module run fall back to the product-side author', async () => {
+    for (const zodiacKey of DSH_AUTHOR_ZODIAC_KEYS) {
+      registerDshAnalysisAuthorForRole({
+        zodiacKey,
+        timeoutMs: 1_000,
+        resolveRuntime: async (role) => ({
+          botId: role.agentId,
+          port: {
+            invoke: vi.fn(async () => ({
+              outcome: { state: 'completed' as const, runId: `run-${role.agentId}`, text: '这一问的答案' },
+              runId: `run-${role.agentId}`, mode: 'terminal' as const, fieldNames: [], replayed: false
+            }))
+          }
+        })
+      })
+    }
+    const runs = [
+      ...Object.keys(MODULE_ZODIAC).map((moduleId) => ({ triggerKey: `signal.${moduleId}.some-rule`, moduleId })),
+      { triggerKey: 'schedule.asia.open', moduleId: undefined }
+    ] as const
+    for (const run of runs) {
+      const author = dshAnalysisAuthorFor(run) as unknown as {
+        invokeText: (request: { taskId: string; messages: readonly { role: 'user'; content: string }[] }) => Promise<{ ok: boolean; text?: string }>
+      } | undefined
+      expect(author, run.triggerKey).toBeDefined()
+      const answer = await author!.invokeText({ taskId: 'task-1', messages: [{ role: 'user', content: '这一问' }] })
+      // 产品侧作者没有 `invokeText`，落到这里会是 `text-invoker-missing`——所以断的是「答出来了」。
+      expect(answer, run.triggerKey).toMatchObject({ ok: true, text: '这一问的答案' })
+    }
   })
 
   it('every listed role resolves to a real zodiac agent', () => {

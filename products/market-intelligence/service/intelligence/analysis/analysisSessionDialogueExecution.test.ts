@@ -53,3 +53,25 @@ describe('盘口编排：第四问的动作不许被拼错的数值白名单丢�
     expect(result.sessionPlan.avoid).toBe('不追第一根放量，不在数据窗口前满仓，也不因持仓在增加就一次性把仓位加满。')
   })
 })
+
+/**
+ * 2026-12-07 真机：子鼠/寅虎/未羊/戌狗四档没登记成 DSH 作者，回落到产品侧作者——那个作者
+ * 只有 `invoke`、没有 `invokeText`，于是这一档报 `dialogue-previous:text-invoker-missing`。
+ *
+ * 这里钉住的是**那一层的判据**：没有纯文本调用面时，骨架那一问必须具名失败，不许假装答出来
+ * （假装成功的样子是「出一版没内容的分析」，比失败更难查）。
+ */
+describe('没有纯文本调用面时', () => {
+  it('fails the skeleton question with a named reason instead of pretending to answer', async () => {
+    const result = await runSessionOpenDialogueForRun({
+      runId: 'mi-ar-no-invoker',
+      asOf: '2026-12-07T00:00:00.000Z',
+      facts: [fact('price-return-8h', 1.9)],
+      evidenceRefs: [],
+      language: 'zh-CN',
+      signal: undefined,
+      now: () => '2026-12-07T00:00:00.000Z'
+    })
+    expect(result).toEqual({ kind: 'failed', questionId: 'previous', reason: 'text-invoker-missing' })
+  })
+})

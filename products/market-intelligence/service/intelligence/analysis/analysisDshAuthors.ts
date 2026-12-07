@@ -39,10 +39,24 @@ export function dshAnalysisAuthorFor(run: RunLike): DshAnalysisAuthor | undefine
  * 列表和登记循环分两处写的话，加一只 bot 只会变成「代码里没这一行」，而表现是
  * 「读者看到别人的署名」，不会报错。
  *
+ * **2026-12-07 真机已经踩过一次**：这张表只写了三档，子鼠/寅虎/未羊/戌狗四档没登记，
+ * 那四档回落到产品侧作者（只有 `invoke`、没有 `invokeText`），表现是
+ * `analysis-provider-not-ready / dialogue-previous:text-invoker-missing`——一条具名但读者
+ * 看不懂的失败。所以守卫按 `MODULE_ZODIAC` **派生**断言，不手抄第二份清单。
+ *
  * 加一只的顺序：角色表 `agentRoles` 有这枚 → `analysisDshRoles` 认得出它的触发键 →
  * 这张表加一行 → 该档的输出契约（`analysisDshTaskMessage`）能按它的线校验。
  */
-export const DSH_AUTHOR_ZODIAC_KEYS = Object.freeze(['scheduledOpen', 'macro-calendar', 'news-sentiment'] as const)
+export const DSH_AUTHOR_ZODIAC_KEYS = Object.freeze([
+  // 顺序照 `agentRoles` 的生肖序：子鼠、寅虎、辰龙、未羊、申猴、酉鸡、戌狗。
+  'market-state',
+  'fear-greed',
+  'macro-calendar',
+  'capital',
+  'news-sentiment',
+  'scheduledOpen',
+  'open-interest'
+] as const)
 
 /** 只给用例：清空登记，避免文件之间互相影响。 */
 export function resetDshAnalysisAuthors(): void {
