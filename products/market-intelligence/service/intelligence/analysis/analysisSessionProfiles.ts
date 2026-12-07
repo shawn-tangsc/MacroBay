@@ -356,8 +356,8 @@ const FEAR_GREED_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Obj
 const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'previous',
-    zh: '现在情绪在哪一档、往哪走？先说指数读数与它所在的档位（档位直接引用，不要按分数自己划），再说比上一份变了多少点、有没有换档；然后说在这档连续待了几天（直接引用档内连续天数），最后说这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
-    en: 'Which band is sentiment in, and where is it heading? Give the index level and its band (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, then how many days it has stayed in this band, and finally whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
+    zh: '第一句先说这个位置意味着什么——是这一年里最低的一档、罕见的恐慌，还是常态的回撤，以及对持仓风险意味着什么。这一句就是这一行的摘要，所以**不许拿只念数字的句子开头**：「6 分、比上次低 2 分、没换档」这样单独成句就是不合格。第二句起再给读数：现在情绪在哪一档、往哪走（档位直接引用，不要按分数自己划）、比上一份变了多少点、有没有换档、在这档连续待了几天（直接引用档内连续天数）、这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
+    en: 'Open with one sentence on what this level means: the lowest band of the year, a rare panic, or an ordinary pullback — and what it implies for the risk a position carries. That sentence is this row\'s summary, so **do not open with a sentence that only reads out numbers**; “6 points, 2 lower than last time, same band” as a sentence on its own does not pass. From the second sentence on, give the readings: which band sentiment is in and where it is heading (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, how many days it has stayed in this band, and whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
   },
   {
     id: 'judgement',
