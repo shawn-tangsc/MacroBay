@@ -16,6 +16,14 @@ import type { PositioningPanelText } from './positioningText'
  * **行头不在这里**：资产切换与「清算层」开关要在读取失败时也点得动，所以它们住在卡片那一行，
  * 这里只画图。叠加的清算带也是**估算**（`--mi-dashboard-caution`），标签必须带「估算」两字。
  */
+/**
+ * 右侧标注区的两档阈值（2026-12-07 界面设计实测）：
+ * - `full`：`最粗 44,400–44,700` 用 9px 等宽字体实测 93.86px，加 4px 起点偏移 → 98；
+ * - `compact`：`最粗 44,700` 实测 55.9px，加 4px → 60。
+ * 低于实测值就会裁字，所以这两个数是**测量结果**，不是拍的。
+ */
+export const FOOTPRINT_LABEL_ROOM = Object.freeze({ full: 98, compact: 60 })
+
 export function PositioningFootprintChart({ result, asset, text, liquidationBands }: Readonly<{
   result: Extract<FootprintDensityResult, { state: 'available' }>
   asset: FootprintAsset
@@ -51,7 +59,9 @@ export function PositioningFootprintChart({ result, asset, text, liquidationBand
    */
   const labelMode = plot === undefined
     ? 'hidden'
-    : plot.rightLabelRoom >= 98 ? 'full' : plot.rightLabelRoom >= 60 ? 'compact' : 'hidden'
+    : plot.rightLabelRoom >= FOOTPRINT_LABEL_ROOM.full
+      ? 'full'
+      : plot.rightLabelRoom >= FOOTPRINT_LABEL_ROOM.compact ? 'compact' : 'hidden'
   const labelX = (plot?.plotRight ?? box.width - box.padding.right) + 4
   const priceTickX = plot === undefined ? box.padding.left - 6 : plot.plotLeft - 6
   const volumeTickY = box.height - box.padding.bottom + 14
