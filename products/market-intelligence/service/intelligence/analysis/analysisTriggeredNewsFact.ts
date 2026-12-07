@@ -39,8 +39,16 @@ export type TriggeredNewsMissingReason =
   | 'item-missing'
   /** 这条新闻还没有判定（或判定读不到）。 */
   | 'verdict-missing'
-  /** `getEvidenceExcerpt` 取不到：抛错、evidenceRefId 对不上，或 visibleAt/publishedAt 晚于 asOf。 */
+  /** `getEvidenceExcerpt` 抛错、或 evidenceRefId 对不上——真是「取不到」。 */
   | 'excerpt-missing'
+  /**
+   * 这条在 asOf 时**还不可见**（`visibleAt` / `publishedAt` 晚于 asOf）。
+   *
+   * 与 `excerpt-missing` 分开，因为补救方向相反：这个是**时刻**问题（一次更晚的 asOf 就能读到），
+   * 那个是**数据**问题（读口坏了或引用对不上）。混成一个码，2026-12-07 那两条
+   * `signal-freeze-job-failed-permanent` 就永远读不出「冻结用了一个早于新闻出现的时刻」。
+   */
+  | 'triggered-item-not-yet-visible'
   /** 摘录本身不能用：空标题、脱敏占位、超长、含禁词。 */
   | 'excerpt-unsafe'
 
@@ -80,10 +88,15 @@ export async function appendTriggeredNewsFact(
     return { state: 'unavailable', detail: 'excerpt-missing' }
   }
   const ref = excerpt.evidenceRefs.find(candidate => candidate.itemId === input.itemId && candidate.evidenceRefId === excerpt.data.evidenceRef.evidenceRefId)
-  // 「取不到」这一档：引用对不上，或这条在 asOf 之前还不可见。
-  if (!ref || !ref.excerptHash || !isMarketAnalysisCanonicalUtc(ref.visibleAt) || ref.visibleAt > context.asOf ||
-    !ref.publishedAt || !isMarketAnalysisCanonicalUtc(ref.publishedAt) || ref.publishedAt > context.asOf) {
+  // 「取不到」这一档：引用对不上，或引用本身缺字段。
+  if (!ref || !ref.excerptHash || !isMarketAnalysisCanonicalUtc(ref.visibleAt) ||
+    !ref.publishedAt || !isMarketAnalysisCanonicalUtc(ref.publishedAt)) {
     return { state: 'unavailable', detail: 'excerpt-missing' }
+  }
+  // 「时刻不对」这一档单独说：这条在 asOf 那一刻还不可见。它和「摘录取不到」补救方向相反，
+  // 不许塌成一个码（2026-12-07）。
+  if (ref.visibleAt > context.asOf || ref.publishedAt > context.asOf) {
+    return { state: 'unavailable', detail: 'triggered-item-not-yet-visible' }
   }
   // 「取到了但不能用」这一档：空标题、脱敏占位、超长、含禁词。
   const title = (excerpt.data.title ?? '').trim()

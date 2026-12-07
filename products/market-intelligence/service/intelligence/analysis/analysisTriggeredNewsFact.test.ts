@@ -130,12 +130,24 @@ describe('触发项作为强制事实进快照（R37 §1）', () => {
     expect(outcome).toEqual({ state: 'unavailable', detail: 'verdict-missing' })
   })
 
-  it('报具名原因：摘录取不到（晚于 asOf、读失败、引用对不上）→ excerpt-missing', async () => {
+  it('报具名原因：这条在 asOf 时还不可见 → triggered-item-not-yet-visible，不与摘录问题混成一个码', async () => {
+    // 2026-12-07：`visibleAt > asOf` 原来混在 `excerpt-missing` 里，于是「时刻不对」（可被一次更晚的
+    // 运行治好）和「摘录真的取不到」（要换数据）看起来一模一样。前者必须是它自己的码，否则
+    // 这次那两条 `permanent` 永远读不出是「冻结用了一个早于新闻的时刻」。
     const late = await appendTriggeredNewsFact(context, {
       itemId: item.itemId, items: [item], verdict,
       query: queryReturning({}, { visibleAt: '2026-11-16T10:00:00.000Z' })
     })
-    expect(late).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
+    expect(late).toEqual({ state: 'unavailable', detail: 'triggered-item-not-yet-visible' })
+    // 发布时间晚于 asOf 同理：那是「还没发生」，不是「取不到」。
+    const futurePublished = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict,
+      query: queryReturning({}, { publishedAt: '2026-11-16T10:00:00.000Z' })
+    })
+    expect(futurePublished).toEqual({ state: 'unavailable', detail: 'triggered-item-not-yet-visible' })
+  })
+
+  it('报具名原因：摘录取不到（读失败、引用对不上）→ excerpt-missing', async () => {
     const unreadable = await appendTriggeredNewsFact(context, {
       itemId: item.itemId, items: [item], verdict,
       query: { getEvidenceExcerpt: async () => { throw new Error('read-failed') } } as never

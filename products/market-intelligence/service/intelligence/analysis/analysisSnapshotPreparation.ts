@@ -11,6 +11,7 @@ import { appendAnalysisEventEvidence } from './analysisEventEvidence'
 import { appendAnalysisNewsSentiment, newsSentimentSince, type AnalysisNewsSentimentQuery } from './analysisNewsSentimentEvidence'
 import { collectWebEvidence, webEvidenceQueryOf, withWebEvidence } from './analysisWebEvidence'
 import { triggeredNewsForFreeze } from './analysisTriggeredNewsFact'
+import { freezeAsOfForTriggeredItem } from './analysisFreezeAsOf'
 import { buildAnalysisSnapshotHash, buildEvidenceFingerprint } from './analysisHash'
 import { logMarketAnalysisContextDiagnostic } from './analysisContextDiagnostic'
 
@@ -77,7 +78,21 @@ export async function prepareMarketAnalysisSnapshot(
   }>
 ): Promise<PreparedMarketAnalysisSnapshot | Readonly<{ state: 'unavailable'; errorCode: string }>> {
   const previousSnapshot = deps.repository.listSnapshots(input.eventGroupId).at(-1)
-  const built = await callContext(deps, input)
+  // 这一批条目只读一次：冻结 asOf 要用触发那条的可见时刻，触发事实也要它俩，两处读一次就够。
+  const items = input.triggeredItemId !== undefined && deps.readItem
+    ? (() => {
+        const read = deps.readItem.read(input.triggeredItemId)
+        return read.state === 'not-found' ? [] : [read.item]
+      })()
+    : deps.pipeline.listItems()
+  /**
+   * 冻结用的 asOf：带触发条目时不许早于那条新闻自己的可见时刻（2026-12-07 那两条 permanent——
+   * 信号的 asOf 来自判定，比条目落库还早，`visibleAt <= asOf` 结构上必然不过）。
+   * 判据在 `freezeAsOfForTriggeredItem` 一处。这个值同时给快照、给判定读取——两处必须是同一个
+   * 时刻，否则「这次分析读到哪一刻的世界」会自己跟自己对不上。
+   */
+  const asOf = freezeAsOfForTriggeredItem(input.asOf, items.find(item => item.itemId === input.triggeredItemId))
+  const built = await callContext(deps, { ...input, asOf })
   if (built.state !== 'available') return built
   logMarketAnalysisContextDiagnostic(built)
   const group = deps.repository.getEventGroup(input.eventGroupId)
@@ -87,18 +102,13 @@ export async function prepareMarketAnalysisSnapshot(
   const runHistory = deps.repository.listRuns()
   const sentimentSince = newsSentimentSince(runHistory as readonly AnalysisRun[], previousSnapshot?.asOf)
   const withSentiment = await appendAnalysisNewsSentiment(enriched, deps.publicQueryService,
-    deps.newsSentimentQuery, { timeZone: deps.timeZone(), asOf: input.asOf, ...(sentimentSince ? { since: sentimentSince } : {}) },
+    deps.newsSentimentQuery, { timeZone: deps.timeZone(), asOf, ...(sentimentSince ? { since: sentimentSince } : {}) },
     () => deps.pipeline.listRevisions())
   const triggered = await triggeredNewsForFreeze(withSentiment, {
     triggeredItemId: input.triggeredItemId,
     // 触发的这一条从持久化读口取；其余条目只有自动那条链会用到（它自己有输入）。
-    items: input.triggeredItemId !== undefined && deps.readItem
-      ? (() => {
-          const read = deps.readItem.read(input.triggeredItemId)
-          return read.state === 'not-found' ? [] : [read.item]
-        })()
-      : deps.pipeline.listItems(),
-    verdict: input.triggeredItemId ? deps.latestNewsSentiment?.(input.triggeredItemId, input.asOf) : undefined,
+    items,
+    verdict: input.triggeredItemId ? deps.latestNewsSentiment?.(input.triggeredItemId, asOf) : undefined,
     query: deps.publicQueryService,
     listRevisions: () => deps.pipeline.listRevisions()
   })

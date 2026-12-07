@@ -63,6 +63,10 @@ export const signalFreezeFailureCodes = Object.freeze({
  */
 export function classifyFreezeFailure(message: string): 'transient' | 'permanent' {
   const text = message.toLowerCase()
+  // 「这条在 asOf 时还不可见」要排在前面：它和外层的 `analysis-missing-evidence` 一起出现，
+  // 而那条是永久的。这类失败是**时刻**问题（换一次更晚的运行就能读到），判成永久就等于
+  // 把「下次用对时刻就能成」说成「永远别试」——2026-12-07 那两条 permanent 正是这样。
+  if (text.includes('triggered-item-not-yet-visible')) return 'transient'
   if (/news-trigger-evidence-missing|item-missing|excerpt-unsafe|analysis-missing-evidence|verdict-missing/.test(text)) {
     return 'permanent'
   }

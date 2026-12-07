@@ -489,10 +489,15 @@ function crossAssetSnapshot(asOf: string, range: '1h' | '24h' | '7d', btcReturn:
  * 参数是「这条新闻在情报侧的身份」（来源 + 数据域），因为线上那次报错正好出在这两个字段上：
  * 数据域登记成 `crypto-market` 时，旧代码判不出分析域，组根本建不出来，界面只能报「内部状态对不上」。
  */
-async function runNewsInterpretation(identity: Readonly<{ itemId: string; sourceId: string; dataDomain: string }>) {
+async function runNewsInterpretation(
+  identity: Readonly<{ itemId: string; sourceId: string; dataDomain: string }>,
+  options: Readonly<{ asOf?: string; detectedAt?: string }> = {}
+) {
   const directory = await mkdtemp(`${tmpdir()}/mi-analysis-news-e2e-`)
-  const asOf = '2026-11-16T12:08:39.563Z'
-  const publishedAt = '2026-11-16T11:40:00.000Z'
+  const asOf = options.asOf ?? '2026-11-16T12:08:39.563Z'
+  // 条目什么时候「对读口可见」由 `detectedAt` 表达；发布比它早一分钟。
+  const detectedAt = options.detectedAt ?? '2026-11-16T11:40:00.000Z'
+  const publishedAt = new Date(Date.parse(detectedAt) - 60_000).toISOString()
   const handlers = new Map<string, JobHandler>()
   const enqueueDefinition = vi.fn(async (definition: { id: string; handlerId?: string; payload?: unknown }) => {
     // 真的跑一次冻结，而不是假装排上了：这是「快照里有没有指针」的唯一判据。
@@ -513,16 +518,19 @@ async function runNewsInterpretation(identity: Readonly<{ itemId: string; source
   const newsItem = item({
     itemId: identity.itemId, sourceId: identity.sourceId,
     title: 'Singapore, Germany test cross-border payments to reduce settlement risk',
-    summary: 'The two central banks trialled tokenised settlement.', publishedAt, detectedAt: publishedAt,
+    summary: 'The two central banks trialled tokenised settlement.', publishedAt, detectedAt,
     processingLabelsJson: JSON.stringify({ dataDomain: identity.dataDomain, relevanceOutcome: 'full-intelligence', sentimentEligible: true })
   })
-  const evidence = () => {
+  // 读口按**调用方问的那个 asOf** 过滤可见性：这一刻还看不到的条目不会出现在 evidenceRefs 里。
+  // 假读口要是无条件给，就测不到「冻结拿了个早于新闻的时刻」那一类失败。
+  const evidence = (askedAt: string) => {
     const ref = {
       evidenceRefId: `news:${identity.itemId}`, itemId: identity.itemId, sourceId: identity.sourceId,
-      occurredAt: publishedAt, publishedAt, detectedAt: publishedAt, computedAt: null,
-      visibleAt: publishedAt, excerptHash: 'c'.repeat(64)
+      occurredAt: publishedAt, publishedAt, detectedAt, computedAt: null,
+      visibleAt: detectedAt, excerptHash: 'c'.repeat(64)
     }
-    return { state: 'available', evidenceRefs: [ref], data: { evidenceRef: ref, title: newsItem.title, excerpt: 'body', sourceUrl: newsItem.url } }
+    const visible = Date.parse(askedAt) >= Date.parse(detectedAt)
+    return { state: 'available', evidenceRefs: visible ? [ref] : [], data: { evidenceRef: ref, title: newsItem.title, excerpt: 'body', sourceUrl: newsItem.url } }
   }
   const now = () => asOf
   const settings = createMarketAnalysisSettingsService({
@@ -535,7 +543,7 @@ async function runNewsInterpretation(identity: Readonly<{ itemId: string; source
   const runtime = registerMarketAnalysisRuntime({
     jobRuntime,
     pipeline: { listItems: () => [newsItem], listRevisions: () => [] } as never,
-    publicQueryService: { getEvidenceExcerpt: async () => evidence() } as never,
+    publicQueryService: { getEvidenceExcerpt: async (query: Readonly<{ asOf?: string }>) => evidence(query.asOf ?? asOf) } as never,
     latestNewsSentiment: () => ({
       itemId: identity.itemId, sourceId: identity.sourceId, publishedAt, scoredAt: '2026-11-16T11:45:00.000Z',
       polarity: 'bearish', strength: 3, confidence: 80, symbols: ['BTC'], reasonCode: 'cross-border-settlement',
@@ -574,6 +582,23 @@ describe('news interpretation end to end (R37 acceptance)', () => {
       expect(e2e.snapshot?.facts.some(fact => fact.factId === 'triggered-news:news-e2e-1' && fact.metric === 'news-sentiment')).toBe(true)
       // 判据三：指针可解析，所以焦点不是「不适用」——结论才有机会被要求引用它。
       expect(e2e.lastRun?.validationMode).not.toBe('not-applicable:no-change')
+    } finally { await e2e.dispose() }
+  })
+
+  it('冻结用的 asOf 不会被信号带到条目可见之前：抬到可见之后，运行不再判永久失败', async () => {
+    // 2026-12-07 真库那两条 `signal-freeze-job-failed-permanent`：账本 observedAt 是 02:09:32，
+    // 条目 detectedAt 是 02:10:25——信号时刻来自判定，比条目落库还早，`visibleAt <= asOf` 必然不过。
+    // 这条用例从写端点一路走到真冻结：抬升删掉，这里立刻回到「建不出证据」。
+    const itemId = 'item-binance-square-news:396159281387645'
+    const e2e = await runNewsInterpretation(
+      { itemId, sourceId: 'binance-square-news', dataDomain: 'crypto-market' },
+      { asOf: '2026-12-07T02:09:32.000Z', detectedAt: '2026-12-07T02:10:25.000Z' }
+    )
+    try {
+      expect(e2e.result).toMatchObject({ state: 'queued', itemId })
+      // 快照自己的 asOf 就是抬过之后的那个时刻——不是「判据过了但快照还写着过去」。
+      expect(e2e.snapshot?.asOf).toBe('2026-12-07T02:10:25.000Z')
+      expect(e2e.snapshot?.trigger).toMatchObject({ source: 'intelligence-item', itemId })
     } finally { await e2e.dispose() }
   })
 
