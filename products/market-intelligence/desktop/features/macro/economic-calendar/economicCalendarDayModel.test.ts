@@ -48,7 +48,8 @@ it.each([0, 1, 6, 7, 20])('bounds %i real rows without inventing placeholders', 
 })
 it('带指标码的日子按分级收窄：只露两条名字，其余进数字（恒等式钉住）', async () => {
   const { unifiedCalendarDay } = await model()
-  // 未分级或三级以外的码（PPI）与没有码的行都不露名字，但都计入数字。
+  // 未分级与没有码的行都不露名字，但都计入数字。**PPI 年率 2026-12-07 已升二级**
+  // （Chief 批的 11 条候选之一）：它现在会露名字，所以计入「一二级超出上限」那一档，不再算未分级。
   const events = [
     { ...market(1), eventNameKey: 'US.NONFARM.SA.CHANGE' },
     { ...market(2), eventNameKey: 'US.UNEMPLOYMENT.SA.RATE' },
@@ -59,8 +60,8 @@ it('带指标码的日子按分级收窄：只露两条名字，其余进数字�
   const result = unifiedCalendarDay('2026-09-10', [], events, 'complete')
   expect(result.visible).toHaveLength(2)                       // 上限 2
   expect(result.visible.map(item => item.key)).toEqual(['market:market-1', 'market:market-2'])
-  expect(result.hiddenTiered).toBe(1)                          // 时薪月率（一级）超出上限
-  expect(result.hiddenUntiered).toBe(2)                        // PPI 与无码行
+  expect(result.hiddenTiered).toBe(2)                          // 时薪月率（一级）与 PPI 年率（二级）超出上限
+  expect(result.hiddenUntiered).toBe(1)                        // 无码行
   expect(result.visible.length + result.hiddenTotal).toBe(5)   // 恒等式
 })
 it('决议类事件按显式清单露名字，讲话与库存这类事件只进数字', async () => {
@@ -114,7 +115,9 @@ it('只给一级、二级露名字：未分级行再多也不进格子，数字�
   const { unifiedCalendarDay } = await model()
   const result = unifiedCalendarDay('2026-09-10', [official(1)], [
     { ...market(1), eventNameKey: 'US.NONFARM.SA.CHANGE' },
-    { ...market(2), eventNameKey: 'US.PPI.NSA.YOY' },
+    // 有意不分级的码（NAHB 房价指数在「有意不纳入」清单里）：它是这一档的代表，不是 PPI——
+    // PPI 年率 2026-12-07 起是二级，会露名字。
+    { ...market(2), eventNameKey: 'US.NAHB_HOUSE_PRICE.NONE.LEVEL' },
     { ...market(3), eventNameKey: 'evt.WHITE_HOUSE.BRIEFING' },
     { ...market(4), eventNameKey: 'UNMAPPED.SOURCE.IDENTITY' }
   ], 'complete')
