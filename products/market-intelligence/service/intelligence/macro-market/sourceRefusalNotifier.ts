@@ -6,6 +6,7 @@ import type {
 import { MARKET_INTELLIGENCE_NOTIFICATION_EVENT_IDS } from '../../../contracts/notificationEventKeys'
 import { sourceNoticeActions } from '../application/sourceIssueNotifier'
 import { realMarketApiPolicy, type RealMarketApiFailureCode } from './realMarketApiPolicy'
+import type { SourceRefusalRegistry } from './sourceRefusalRegistry'
 
 /**
  * 「供应商不再提供这个品种」的通知（用户 2026-11-16：「出现这种情况，还要通知出来」）。
@@ -54,15 +55,25 @@ export function buildSourceRefusalRequest(notice: SourceRefusalNotice, occurredA
   }
 }
 
-/** 发一条：没有通知端口、没有品种时什么也不做；提交失败不把这一轮采集判成失败。 */
+/**
+ * 发一条：没有通知端口、没有品种时什么也不做；提交失败不把这一轮采集判成失败。
+ *
+ * 给了 `registry` 就先记账再读**并集**：同源的另一个运行期报过的品种也在正文里
+ * （2026-12-05 那条只写了 DXY、USTEC 被 24 小时去重挡掉，就是因为没有这一步）。
+ */
 export async function notifySourceRefusal(
   submit: ((request: NotificationSubmitRequest) => Promise<NotificationSubmitOutcome>) | undefined,
   notice: SourceRefusalNotice,
-  occurredAt: string
+  occurredAt: string,
+  registry?: SourceRefusalRegistry
 ): Promise<NotificationSubmitOutcome | null> {
   if (submit === undefined || notice.symbols.length === 0) return null
   try {
-    return await submit(buildSourceRefusalRequest(notice, occurredAt))
+    const symbols = registry === undefined
+      ? notice.symbols
+      : registry.remember({ sourceId: notice.sourceId, symbols: notice.symbols, at: occurredAt })
+    if (symbols.length === 0) return null
+    return await submit(buildSourceRefusalRequest({ ...notice, symbols }, occurredAt))
   } catch {
     return null
   }

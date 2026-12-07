@@ -22,6 +22,7 @@ import { crossAssetReadingPolicy } from '../intelligence/cross-asset/crossAssetR
 import { readingChangeRuleIds, readingScenarioIds } from '../intelligence/signals/marketStateReadingChange'
 import { attachMarketStateSignals } from '../intelligence/signals/attachMarketStateSignals'
 import { notifySourceRefusal } from '../intelligence/macro-market/sourceRefusalNotifier'
+import { createSourceRefusalRegistry } from '../intelligence/macro-market/sourceRefusalRegistry'
 
 import type { ProductBootstrapDependencies } from '../bootstrap'
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
@@ -79,7 +80,10 @@ export function wireCrossAsset(input: Readonly<{
     onPermanentRefusal: (symbolCode) => {
       const submit = input.intelligenceModule.submitNotification
       if (submit === undefined) return
-      void notifySourceRefusal(submit, { sourceId: crossAssetPolicy.index.sourceId, symbols: [symbolCode] }, new Date().toISOString())
+      // 与宏观行情那条腿共用一份「被拒品种」清单：一条通知里要能把 DXY 与 USTEC 一起说清，
+      // 否则第二个被拒的品种会被「按源 24 小时一条」的去重静默吞掉（2026-12-05 现场）。
+      void notifySourceRefusal(submit, { sourceId: crossAssetPolicy.index.sourceId, symbols: [symbolCode] },
+        new Date().toISOString(), createSourceRefusalRegistry(input.intelligenceModule.macroMarket.store))
     }
   }) : undefined
   const crossAssetRuntime = crossAssetStore ? createCrossAssetRuntime({
