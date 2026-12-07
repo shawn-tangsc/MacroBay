@@ -92,7 +92,7 @@ export type SessionDialogueExecutionInput = Readonly<{
   >
   io?: Readonly<{
     begin: (input: Readonly<{ analysisRunId: string; callIndex: number; callKind: 'dialogue'; prompt: readonly StructuredModelMessage[]; modelProviderId: string | null; modelId: string | null; timeoutMs: number }>) => { id: string }
-    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string }>) => void
+    complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string; failureDetailCode?: string }>) => void
   }>
   model?: Readonly<{ providerId: string | null; modelId: string | null }> | undefined
   signal: AbortSignal | undefined
@@ -204,7 +204,12 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       const answer = input.invokeText === undefined
         ? { ok: false as const, errorCode: 'text-invoker-missing' }
         : await input.invokeText({ taskId: input.runId, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: input.signal })
-      if (io) input.io?.complete({ id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error', ...(answer.ok ? { output: answer.text } : {}) })
+      // 失败要留**具名原因**（用户 2026-12-08：io 只有 `transport-error` 这个粗状态，事后查不出是握手、
+      // 429、宿主 500 还是响应形状不认识）。
+      if (io) input.io?.complete({
+        id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error',
+        ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.errorCode}` })
+      })
       // 只填一次：一次运行只有一个作者（重放不该改署名）。
       if (answer.ok && authorBotId === undefined && typeof answer.modelId === 'string' && answer.modelId !== '') authorBotId = answer.modelId
       return answer

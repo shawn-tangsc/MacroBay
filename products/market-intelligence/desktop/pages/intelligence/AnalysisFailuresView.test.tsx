@@ -30,19 +30,19 @@ const refusal = (overrides: Partial<MarketAnalysisRequestRefusalView> = {}): Mar
   sentenceKey: 'request-refusal:analysis-event-group-not-found', ...overrides
 })
 
-async function render(refusals: readonly MarketAnalysisRequestRefusalView[]): Promise<HTMLElement> {
+async function render(refusals: readonly MarketAnalysisRequestRefusalView[] | undefined): Promise<HTMLElement> {
   const host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () => root?.render(createElement(AnalysisFailuresView, {
-    emptyKind: 'sentence',
+    emptyKind: 'sentence' as const,
     entries: [], shown: [],
     failed: false, loading: false,
     formatTime: (iso: string) => iso.slice(11, 16),
-    moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 市场状态' : text.triggerOrigin.unknown,
+    renderDays: () => [createElement('div', { 'data-run-days': 'true', key: 'run-days' })],
+    moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 市场状态' : '未知来源',
     onRetry: vi.fn(),
     refusals,
-    renderDays: () => createElement('div', { 'data-run-days': 'true' }),
     resolveText: (key: string) => (key.endsWith('requestRefusals.badge') ? text.requestRefusals.badge : ''),
     text: {
       loading: text.loading, noFailedRuns: text.noFailedRuns,
@@ -78,9 +78,19 @@ describe('失败页合并「请求被拒」', () => {
     expect(row!.textContent).toContain('可以稍后重试')
   })
 
-  it('keeps the plain empty sentence when there is neither a run failure nor a refusal', async () => {
+  it('keeps the plain empty sentence when the read really happened and found nothing', async () => {
     const host = await render([])
     expect(host.textContent).toContain(text.noFailedRuns)
     expect(host.querySelector('[data-refusal]')).toBeNull()
+  })
+
+  /**
+   * 反向（用户 2026-12-08 05:4x：失败明细静默变成空）：`refusals` 缺席＝这一读还没回来，
+   * 不许画成「没有失败」。三态：缺席＝没读到 / []＝确实没有 / 有内容。
+   */
+  it('shows the loading state, never the empty sentence, while the read has not come back', async () => {
+    const host = await render(undefined as never)
+    expect(host.textContent).not.toContain(text.noFailedRuns)
+    expect(host.textContent).toContain(text.loading)
   })
 })

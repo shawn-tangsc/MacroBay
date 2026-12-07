@@ -36,7 +36,7 @@ describe('分析不主动开新 part', () => {
   it('never calls startFreshPart, and lets the bot use its current part', async () => {
     const { author, port, sends } = harness()
     await author.invoke({ taskId: 'mi-ar-a', messages: [], timeoutMs: 1_000 } as never)
-    await author.invokeText({ taskId: 'mi-ar-a', messages: [], timeoutMs: 1_000 } as never)
+    await (author as unknown as { invokeText: (input: unknown) => Promise<unknown> }).invokeText({ taskId: 'mi-ar-a', messages: [], timeoutMs: 1_000 })
 
     expect(port.startFreshPart).not.toHaveBeenCalled()
     // 不指定 sessionId：落在 bot 当前那一段上，由 DSH 自己在溢出时切段。

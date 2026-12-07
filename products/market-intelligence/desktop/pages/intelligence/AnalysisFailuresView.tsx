@@ -57,7 +57,13 @@ export function AnalysisFailuresView(input: Readonly<{
       state="error"
     />
   }
-  if (entries.length === 0 && (refusals === undefined || refusals.length === 0)) {
+  /**
+   * 「一条都没有」只在**读确实发生过**时才说（用户 2026-12-08 05:4x：失败明细静默变成空）。
+   * 三态：`refusals` 缺席＝这一读还没回来/读不到 → 走加载态；`refusals: []`＝确实没有；
+   * 有内容就照有内容画。拿「还没读」当「没有」正是这次看起来「失败全消失了」的来源。
+   */
+  if (entries.length === 0 && refusals === undefined) return <LoadingState label={text.loading} minHeight={160} />
+  if (entries.length === 0 && refusals !== undefined && refusals.length === 0) {
     return input.emptyKind === 'sentence'
       ? <p className="mi-analysis-timeline__state">{text.noFailedRuns}</p>
       : <StateView reasonCode="not-yet" size="md" state="empty" />
