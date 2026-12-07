@@ -28,8 +28,8 @@ export type TimelineRowBodyProps = Readonly<{
   /** 规则名/读数名与触发句模板（与详情同一份文案）。 */
   triggerOrigin: TriggerOriginNames | undefined
   language: 'zh-CN' | 'en-US'
-  /** 芯片两条模板：「方向｜置信度：中」与只有方向。 */
-  chipTemplates: Readonly<{ withConfidence: string; directionOnly: string }>
+  /** 芯片模板：只有方向（置信度已从读者可见处去掉）。 */
+  chipTemplates: Readonly<{ directionOnly: string }>
 }>
 
 /** 读数触发才有的那句「刚刚发生了什么」；手动/盘口没有。 */
@@ -44,12 +44,15 @@ function triggerNoteOf(input: TimelineRowBodyProps): string | undefined {
   }, input.language)
 }
 
-/** 芯片那一行（方向 + 置信度）；没有方向就整行不出现。 */
+/**
+ * 方向**只做牌**，不做句子（用户 2026-12-07：「偏空偏多的 tag 呢？？？」，以及「｜置信度：中 我不关注」）。
+ *
+ * 以前这里是拿模板拼一行文字（`{direction}｜置信度：{confidence}`），于是带颜色的牌退化成一串字。
+ * 现在一律用 `.mi-analysis-timeline__direction` 那颗牌（与结论卡、旧行同一套色 token），
+ * 置信度不再出现在读者能看到的地方。
+ */
 function chipOf(input: TimelineRowBodyProps): string | undefined {
-  const { directionText, entry, chipTemplates } = input
-  if (directionText === undefined) return undefined
-  const template = entry.narrativeConfidence === undefined ? chipTemplates.directionOnly : chipTemplates.withConfidence
-  return template.replace('{direction}', directionText).replace('{confidence}', entry.narrativeConfidence ?? '')
+  return input.directionText
 }
 
 export function TimelineRowBody(input: TimelineRowBodyProps): ReactElement | null {
@@ -69,11 +72,14 @@ export function TimelineRowBody(input: TimelineRowBodyProps): ReactElement | nul
         ? null
         : <p className="mi-analysis-timeline__narrative-trigger" data-narrative-paragraph="trigger">{triggerNote}</p>}
       {entry.narrativeSections.map((section, index) => (
-        <p className="mi-analysis-timeline__narrative-paragraph" data-narrative-paragraph={index} key={`narrative-${index}`}>{section}</p>
+        <p className="mi-analysis-timeline__narrative-paragraph" data-narrative-paragraph={index} key={`narrative-${index}`}>
+          {/* 方向牌内联在**首段开头**（用户 2026-12-07：牌子本来就在头上，和正文不是割裂的）。 */}
+          {index !== 0 || chip === undefined
+            ? null
+            : <span className="mi-analysis-timeline__direction" data-direction={entry.direction ?? undefined}>{chip}</span>}
+          {section}
+        </p>
       ))}
-      {chip === undefined
-        ? null
-        : <p className="mi-analysis-timeline__narrative-chip" data-narrative-paragraph="chip">{chip}</p>}
     </span>
   )
 }

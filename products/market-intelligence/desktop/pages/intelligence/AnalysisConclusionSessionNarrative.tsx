@@ -64,16 +64,33 @@ export function AnalysisConclusionSessionNarrative(input: Readonly<{
   missingText: string
   /** 动作两行的前缀（「建议：」「避免：」）：可见文案零字面量，从文案表传进来。 */
   labels: Readonly<{ suggested: string; avoid: string }>
+  /** 方向牌的原文（「偏空」）与结构化值：带上就出牌，旧记录没有就整颗不出现。 */
+  directionText?: string
+  direction?: string
 }>): ReactElement {
-  const { narrative, plan, quiet, triggerNote, missingText, labels } = input
+  const { narrative, plan, quiet, triggerNote, missingText, labels, directionText, direction } = input
+  /**
+   * 旧记录把芯片那一问的答案写进了正文（「偏空｜置信度：中」）——用户 2026-12-07 三次追问
+   * 「偏空偏多的 tag 呢」。历史不改库，**只在渲染时**把这行剔掉；方向改由方向牌显示。
+   */
+  const stripLegacyChip = (value: string | undefined): string | undefined => {
+    const text = (value ?? '').trim()
+    if (text === '') return undefined
+    const kept = text
+      .split('\n')
+      .filter(line => !/(偏多|偏空|震荡|暂不判断|信号冲突)\s*[｜|]/u.test(line) && !/置信度\s*[：:]/u.test(line))
+      .join('\n')
+      .trim()
+    return kept === '' ? undefined : kept
+  }
   const missing = missingText.trim()
   const required = (value: string | undefined): string => {
-    const text = (value ?? '').trim()
+    const text = stripLegacyChip(value) ?? missing
     return text === '' ? missing : text
   }
   const optional = (value: string | undefined): string | undefined => {
-    const text = (value ?? '').trim()
-    return text === '' ? undefined : text
+    const text = stripLegacyChip(value)
+    return text === '' || text === undefined ? undefined : text
   }
   /**
    * 动作段：一句含义 + 段内两行（建议／避免）；整段都没有才算缺。
@@ -84,7 +101,7 @@ export function AnalysisConclusionSessionNarrative(input: Readonly<{
   const planParagraph = (): string | undefined => {
     const suggested = (plan?.suggested ?? '').trim()
     const avoid = (plan?.avoid ?? '').trim()
-    const meaning = (narrative.plan ?? '')
+    const meaning = (stripLegacyChip(narrative.plan) ?? '')
       .split('\n')
       .map(line => line.trim())
       .filter(line => line !== '' && !line.startsWith(labels.suggested) && !line.startsWith(labels.avoid))
@@ -107,6 +124,11 @@ export function AnalysisConclusionSessionNarrative(input: Readonly<{
       {triggerNote === undefined ? null : <p className="mi-analysis-timeline__trigger-note">{triggerNote}</p>}
       {/* 四段各自成段、**段间空一行**；不写小标题、不加分隔线（用户定稿）。 */}
       <p className="mi-analysis-timeline__session-narrative" data-session-narrative>
+        {/* 方向牌**内联在正文最前面**（用户 2026-12-07：牌子本来就在头上，和正文不是割裂的）：
+            同一个 `<p>` 内的第一个元素，后面直接接正文，不单独成行、不换行。 */}
+        {directionText === undefined
+          ? null
+          : <span className="mi-analysis-timeline__direction" data-direction={direction}>{directionText}</span>}
         {paragraphs.join('\n\n')}
       </p>
     </>

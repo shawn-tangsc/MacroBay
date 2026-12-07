@@ -60,9 +60,18 @@ describe('时间轴正文：四段', () => {
   it('每段各占一个块，段间可分辨；正文不带标签词', () => {
     const blocks = render(entry({ narrativeSections: sections, narrativeConfidence: '中' })).querySelectorAll('[data-narrative-paragraph]')
     // 四段 + 芯片那一行。
-    expect(blocks).toHaveLength(5)
-    sections.forEach((section, index) => expect(blocks[index]?.textContent).toBe(section))
-    expect(blocks[4]?.textContent).toBe('震荡｜置信度：中')
+    // 方向牌内联在**首段开头**（用户 2026-12-07：牌子本来就在头上，和正文不是割裂的）：
+    // 四段就是四个块，不再有单独那一个「芯片」块。
+    expect(blocks).toHaveLength(4)
+    // 首段前面多了那颗方向牌，所以正文用「包含」比对（牌与正文同段，不是两段）。
+    sections.forEach((section, index) => expect(blocks[index]?.textContent).toContain(section))
+    // 方向只出**牌**，且在首段最前面：第一个子元素就是那颗带 data-direction 的牌，
+    // 之后紧接着正文（不换行、不单独成段），整段里不许出现「置信度」。
+    const first = blocks[0]!
+    expect(first.firstElementChild?.getAttribute('data-direction')).toBe('range')
+    expect(first.textContent).toContain('震荡')
+    expect(first.textContent).not.toContain('置信度')
+    expect(document.querySelector('[data-narrative-paragraph="chip"]')).toBeNull()
     // 标签词一个都不许出现在段首。
     for (const block of Array.from(blocks)) {
       for (const label of ['结论：', '论据：', '判断：', '操作建议：']) expect(block.textContent ?? '').not.toContain(label)
@@ -89,6 +98,6 @@ describe('时间轴正文：四段', () => {
   it('手动触发：没有触发句，第一段就是结论', () => {
     const host1 = render(entry({ narrativeSections: sections }))
     expect(host1.querySelector('[data-narrative-paragraph="trigger"]')).toBeNull()
-    expect(host1.querySelector('[data-narrative-paragraph="0"]')?.textContent).toBe(sections[0])
+    expect(host1.querySelector('[data-narrative-paragraph="0"]')?.textContent).toContain(sections[0]!)
   })
 })

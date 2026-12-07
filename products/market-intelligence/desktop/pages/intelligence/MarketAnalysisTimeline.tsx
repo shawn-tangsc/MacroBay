@@ -49,7 +49,6 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
    */
   triggerOrigin?: TriggerOriginNames
   /** 芯片那一行：「方向｜置信度：中」（方向与置信度分开给，模板只有一份）。 */
-  narrativeChip: string
   narrativeChipDirectionOnly: string
   /** 列表区不再有可见标题（用户 2026-11-18）；这个键只留作可访问名以外的历史字段。 */
   timeline: string
@@ -299,7 +298,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         excerptFallback={entry.safeExcerpt === null ? undefined : toReadableConclusionText(conclusionWithoutDirection(entry.safeExcerpt), conclusionReadableNames, language)}
         triggerOrigin={text.triggerOrigin}
         language={language}
-        chipTemplates={{ withConfidence: text.narrativeChip, directionOnly: text.narrativeChipDirectionOnly }}
+        chipTemplates={{ directionOnly: text.narrativeChipDirectionOnly }}
       />
       {entry.triggerStatus ? <AnalysisTriggerStatusLine
         status={entry.triggerStatus}

@@ -321,7 +321,7 @@
 /* The direction and the conclusion take the place the generated title used to hold, and they are
    what the reader scans, so they are the largest text in a row. */
 /* Same pill as the latest-conclusion badge, so a direction reads the same everywhere. */
-.mi-analysis-timeline__direction { display: inline-flex; flex: none; align-items: center; align-self: flex-start; width: fit-content; margin: 0; padding: 1px 8px; border: 1px solid color-mix(in srgb, currentcolor 45%, transparent); border-radius: 999px; background: color-mix(in srgb, currentcolor 14%, transparent); font-size: 10px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+.mi-analysis-timeline__direction { display: inline-flex; flex: none; align-items: center; align-self: auto; width: fit-content; margin: 0 6px 0 0; padding: 1px 8px; border: 1px solid color-mix(in srgb, currentcolor 45%, transparent); border-radius: 999px; background: color-mix(in srgb, currentcolor 14%, transparent); font-size: 10px; font-weight: 700; letter-spacing: .06em; white-space: nowrap; vertical-align: baseline; }
 /* The direction tokens are declared on the dashboard layout, and a timeline panel can render outside
    that subtree, where `var()` then resolves to nothing and the tag loses its colour. The fallbacks
    keep the tag readable in either scope without declaring the values a second time. */
