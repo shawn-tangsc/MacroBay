@@ -10,7 +10,7 @@ import {
   sessionOpenProfile,
   type SessionProfile
 } from '../../../service/intelligence/analysis/analysisSessionProfiles'
-import { sessionNarrativeTitlesOf, type SessionNarrativeTitles } from './analysisConclusionNarrativeTitles'
+import { sessionNarrativeTitlesOf, withoutRepeatedLeadingTitle, type SessionNarrativeTitles } from './analysisConclusionNarrativeTitles'
 
 /**
  * 四段小标题按档取（用户 2026-12-07 11:3x：子鼠的卡片上出现了「过去 8 小时」）。
@@ -76,5 +76,24 @@ describe('四段小标题按档取', () => {
   it('keeps the historical fallback for records written before the column existed', () => {
     // 旧记录没有 kind：不猜、不标注，按盘口那套显示（历史不改写）。
     expect(sessionNarrativeTitlesOf(undefined, productText['zh-CN'].pages.intelligence.portal.analysisWorkspace).previous).toBe('过去 8 小时')
+  })
+})
+
+describe('正文不许把小标题再说一遍', () => {
+  it('strips a leading repeat of its own title', () => {
+    // 2026-12-07 真机：「谁在一起动 / 谁在一起动只有加密这两条线有读数」。
+    expect(withoutRepeatedLeadingTitle('谁在一起动 谁在一起动只有加密这两条线有读数', '谁在一起动'))
+      .toBe('谁在一起动只有加密这两条线有读数')
+    expect(withoutRepeatedLeadingTitle('共振的结构与来路：这是币内共振', '共振的结构与来路')).toBe('这是币内共振')
+  })
+
+  it('leaves text that does not repeat the title alone', () => {
+    expect(withoutRepeatedLeadingTitle('BTC 与 ETH 同向，美元走平', '谁在一起动')).toBe('BTC 与 ETH 同向，美元走平')
+  })
+
+  it('never turns a section into an empty sentence', () => {
+    // 整段就是标题、或剥完只剩标点：保留原文——宁可重复一次，也不留空段。
+    expect(withoutRepeatedLeadingTitle('谁在一起动', '谁在一起动')).toBe('谁在一起动')
+    expect(withoutRepeatedLeadingTitle('谁在一起动：', '谁在一起动')).toBe('谁在一起动：')
   })
 })

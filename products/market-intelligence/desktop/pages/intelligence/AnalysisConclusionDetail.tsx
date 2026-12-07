@@ -18,7 +18,7 @@ import { analysisPosterBadgeForRun, type AnalysisPosterBadgeKey } from './analys
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
-import { sessionNarrativeTitlesOf } from './analysisConclusionNarrativeTitles'
+import { sessionNarrativeTitlesOf, withoutRepeatedLeadingTitle } from './analysisConclusionNarrativeTitles'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
@@ -198,7 +198,8 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   const sessionTitles = sessionNarrativeTitlesOf(sessionNarrative?.kind, text, sessionQuiet)
   const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
     <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
-      <p className="mi-analysis-timeline__caveat">{bodyOf(value)}</p>
+      {/* 小标题已经说过的话，正文不许再说一遍（2026-12-07 真机：「谁在一起动 谁在一起动…」）。 */}
+      <p className="mi-analysis-timeline__caveat">{bodyOf(value === undefined ? undefined : withoutRepeatedLeadingTitle(value, title))}</p>
     </DetailGroup>
   /**
    * 那一行小字：复盘写「本次为复盘 · 首份 …」，首份写触发来源。

@@ -96,3 +96,21 @@ export function sessionNarrativeTitlesOf(
       }
   }
 }
+
+/**
+ * 正文若是把**小标题**又说了一遍，就只留后半句。
+ *
+ * 2026-12-07 真机：详情读成「谁在一起动 / 谁在一起动只有加密这两条线有读数」——小标题与正文首句
+ * 都来自模型那份文本，模型会把标题词再说一次。**这是界面该负责的事**：提示词不可控，
+ * 而「不结巴」是排版问题（Chief：别去改模型提示词）。
+ *
+ * 三条边界：正文以标题开头才剥；剥完只剩标点就原样返回（不产出空段）；比较用 trim 后的标题。
+ */
+export function withoutRepeatedLeadingTitle(body: string, title: string): string {
+  const trimmedBody = body.trim()
+  const trimmedTitle = title.trim()
+  if (trimmedTitle === '' || !trimmedBody.startsWith(trimmedTitle)) return trimmedBody
+  const rest = trimmedBody.slice(trimmedTitle.length).replace(/^[\s，、,：:。;；|｜·—–-]+/u, '').trim()
+  // 整段就是标题（或剥完只剩标点）：保留原文，别把这一段变成空句。
+  return rest === '' ? trimmedBody : rest
+}
