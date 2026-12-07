@@ -38,6 +38,30 @@ describe.skipIf(!existsSync(databasePath))('标准表里不许有源身份那一
     }
   })
 
+  /**
+   * **同一 (国家, 期次) 下不许同时存在两个身份**（用户 2026-12-07）。
+   *
+   * `first_scheduled_date` 不同只说明**源改过排期**，不是两次发布；两条并存会让读者看到
+   * 「9 月耐用品订单」重复两次——比缺一条更糟。这道判据也是迁移脚本的闸门：
+   * 目标码在同 (国家, 期次) 下已有行时，**不许自动换码**，要停下来由人决定。
+   */
+  it('同一场发布的两个身份不会同时落在库里', () => {
+    const database = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      const duplicated: string[] = []
+      for (const [standard, nonStandard] of PAIRS) {
+        // 判据是「**两个身份都在**」：同一期次同一支码发过两次（修订）是合法的，不算重复。
+        const rows = database.prepare(`select period_key from mi_calendar_events
+          where metric_key in (?, ?) group by country_code, period_key
+          having count(distinct metric_key) > 1`).all(standard, nonStandard) as { period_key: string }[]
+        for (const row of rows) duplicated.push(`${row.period_key}（${standard} / ${nonStandard}）`)
+      }
+      expect(duplicated, `同一期次出现两个身份：\n${duplicated.join('\n')}`).toEqual([])
+    } finally {
+      database.close()
+    }
+  })
+
   it('标准码那一支确实有行：回填不是把行删掉换绿', () => {
     const database = new DatabaseSync(databasePath, { readOnly: true })
     try {
