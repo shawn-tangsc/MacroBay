@@ -135,6 +135,19 @@ describe('市场状态六问：按配置问，前两问骨架', () => {
     expect(logs.some(line => line.includes('MI_ANALYSIS_DIALOGUE_GAP') && line.includes('sync'))).toBe(true)
   })
 
+  it('puts a structured gap in dataGaps when a section could not be answered', async () => {
+    // 2026-12-07 真机 mi-ar-ff3c9043：正文写着「纳指、美元、黄金这次都无读数」，而 dataGaps 是空数组，
+    // 界面上「缺口」那一栏于是显示「没有缺口」。结构化字段必须跟着正文走。
+    const { result } = await runMarketState({ fail: 'sync' })
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    const record = dialogueRecordOf({ dialogue: result, profile: marketStateProfile })
+    expect(record.value.conclusion.dataGaps.length).toBeGreaterThan(0)
+    // 缺口说的是「哪一块为什么没出来」，不是原因码、也不是问题 id。
+    expect(record.value.conclusion.dataGaps.join(' ')).not.toContain('sync')
+    expect(record.value.conclusion.dataGaps.join(' ')).not.toContain('slice-empty')
+  })
+
   it('treats “read but matches no combination” as an answer, not a gap', async () => {
     // Chief 2026-12-06 的裁定：那是有效结论。它必须是 judgement 那一段的**正文**，不是缺口句。
     const { result } = await runMarketState({ answer: (id) => id === 'nature' ? '读到了，但不像任何已知剧本。' : (answersById[id] ?? '') })
