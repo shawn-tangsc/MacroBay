@@ -33,7 +33,11 @@ export type AgentFact = Readonly<{
   observedAt: string | null
   asOf: string
   freshness: AnalysisFreshness
-  confidence: number
+  /**
+   * 这条事实的可信度（0–1）。**可选**：问不到就不写（用户 2026-12-08「问不到就 NULL，
+   * 不许填 50 假装有值」）。缺席不是 0，也不是「很确定」——它是「这次没取到」。
+   */
+  confidence?: number
   comparability: AnalysisComparability
   evidenceRefId: string | null
   /**

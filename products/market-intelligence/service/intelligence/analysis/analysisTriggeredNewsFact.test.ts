@@ -160,6 +160,32 @@ describe('触发项作为强制事实进快照（R37 §1）', () => {
     expect(mismatched).toEqual({ state: 'unavailable', detail: 'excerpt-missing' })
   })
 
+  it('置信问不到就不写这个键：不是 0，也不是 50（用户 2026-12-08「不许填假数」）', async () => {
+    // 本机小模型按口径不问置信；旧链那条缺省填的 50 必须消失。
+    const withoutConfidence = { ...verdict } as Record<string, unknown>
+    delete withoutConfidence.confidence
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict: withoutConfidence as never, query: queryReturning()
+    })
+    if (outcome.state !== 'appended') throw new Error('expected appended')
+    const fact = outcome.context.facts[0] as Record<string, unknown>
+    // 断言**键不存在**：写 0 等于「完全不可信」，写 50 是编数。
+    expect('confidence' in fact).toBe(false)
+    // 给模型读的那段值文本里也不出现 confidence 那一段。
+    expect(String(fact.value)).not.toContain('confidence')
+    expect(String(fact.value)).toContain('strength')
+  })
+
+  it('有置信就照旧写入并可读', async () => {
+    const outcome = await appendTriggeredNewsFact(context, {
+      itemId: item.itemId, items: [item], verdict, query: queryReturning()
+    })
+    if (outcome.state !== 'appended') throw new Error('expected appended')
+    const fact = outcome.context.facts[0] as Record<string, unknown>
+    expect(fact.confidence).toBeCloseTo(0.8, 5)
+    expect(String(fact.value)).toContain('confidence 80%')
+  })
+
   it('报具名原因：摘录不能用（脱敏占位、空标题）→ excerpt-unsafe', async () => {
     const redacted = await appendTriggeredNewsFact(context, {
       itemId: item.itemId, items: [item], verdict, query: queryReturning({ title: '[REDACTED]' })

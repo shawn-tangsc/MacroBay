@@ -186,7 +186,8 @@ export async function appendAnalysisNewsSentiment(
       // A news item can explain a judgement but never a market reaction: `isMarketReactionFact`
       // reads these two fields, so the analysis cannot claim a price move from a headline.
       freshness: asOfMs - Date.parse(item.publishedAt) <= analysisNewsSentimentPolicy.fallbackLookbackMs ? 'fresh' as const : 'stale' as const,
-      confidence: Math.max(0, Math.min(1, item.confidence / 100)),
+      // 同上：缺席不写。窗口事实与触发事实走同一条规矩，别一个写 0 一个不写。
+      ...(typeof item.confidence === 'number' ? { confidence: Math.max(0, Math.min(1, item.confidence / 100)) } : {}),
       comparability: 'not-comparable' as const
     }
   })
@@ -203,7 +204,8 @@ export async function appendAnalysisNewsSentiment(
 export type ComposableSentimentItem = Readonly<{
   polarity: NewsPolarity
   strength: number
-  confidence: number
+  /** 可选：问不到就不印那一段。 */
+  confidence?: number
   symbols: readonly NewsSentimentSymbol[]
   title: string
   displayTitle?: string
@@ -211,7 +213,10 @@ export type ComposableSentimentItem = Readonly<{
 
 export function composeFactValue(item: ComposableSentimentItem, quote?: string): string {
   const title = item.displayTitle ?? item.title
-  const head = `${item.polarity} · strength ${item.strength}/5 · confidence ${Math.round(item.confidence)}%｜${title.slice(0, MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters)}`
+  // 置信缺席就整段不印（用户 2026-12-08「问不到就 NULL，不许填假数」）：`confidence 0%` 会读成
+  // 「模型说完全不可信」，那是另一句话。
+  const confidence = typeof item.confidence === 'number' ? ` · confidence ${Math.round(item.confidence)}%` : ''
+  const head = `${item.polarity} · strength ${item.strength}/5${confidence}｜${title.slice(0, MARKET_ANALYSIS_CONTRACT_POLICY.maximumModelFieldCharacters)}`
   // 源摘录只在有、且与标题不同时追加：规则引擎的摘录就是标题截断，重复两遍只是噪音。
   const trimmed = quote?.trim() ?? ''
   if (!trimmed || trimmed === title.trim()) return head

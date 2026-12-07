@@ -67,7 +67,8 @@ export async function appendTriggeredNewsFact(
   input: Readonly<{
     itemId: string
     items: readonly IntelligenceItem[]
-    verdict: Pick<NewsSentimentRecord, 'polarity' | 'strength' | 'confidence' | 'symbols' | 'scoredAt'> & { evidenceQuote?: string } | undefined
+    // `confidence` 可选：模型没给就不写，不填 50 假装有值（用户 2026-12-08）。
+    verdict: Pick<NewsSentimentRecord, 'polarity' | 'strength' | 'symbols' | 'scoredAt'> & { confidence?: number; evidenceQuote?: string } | undefined
     query: Pick<MarketIntelligencePublicQueryService, 'getEvidenceExcerpt'>
     listRevisions?: () => readonly { itemId: string; detectedAt: string }[]
   }>
@@ -127,7 +128,8 @@ export async function appendTriggeredNewsFact(
     observedAt: input.verdict.scoredAt,
     asOf: context.asOf,
     freshness: (Date.parse(context.asOf) - Date.parse(input.verdict.scoredAt) <= analysisNewsSentimentPolicy.fallbackLookbackMs ? 'fresh' : 'stale') as 'fresh' | 'stale',
-    confidence: Math.max(0, Math.min(1, input.verdict.confidence / 100)),
+    // 缺席就不写这个键：写 0 等于「完全不可信」，写 50 是编数（用户 2026-12-08）。
+    ...(typeof input.verdict.confidence === 'number' ? { confidence: Math.max(0, Math.min(1, input.verdict.confidence / 100)) } : {}),
     comparability: 'not-comparable' as const,
     evidenceRefId: ref.evidenceRefId,
     ...(excerpt.data.sourceUrl ? { sourceUrl: excerpt.data.sourceUrl } : {})
