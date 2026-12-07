@@ -56,6 +56,15 @@ export type DshSendEvent = Readonly<{
   endpoint?: string
   state: 'sent' | 'failed'
   code?: string
+  /**
+   * **我们自己**要发的头：只有名字与字节数，**值不进日志**。
+   *
+   * 用户 2026-12-08 06:0x：431 的真正内容不在这里——它来自 Chromium 会话罐自动附上的 Cookie，
+   * 罐里那 16 KB 我们看不到也数不到。所以这一行回答的是「我们这一侧发了什么」，
+   * 再加上 `credentials` 说明罐有没有参与。
+   */
+  headers?: readonly Readonly<{ name: string; bytes: number }>[]
+  credentials?: 'omit' | 'include'
 }>
 
 /** `/api/bot` 的信封：`{ ok, value }` 或 `{ ok:false, error:{ code, message } }`。 */
@@ -110,6 +119,21 @@ function isTimeoutAbort(error: unknown, timeoutSignal: AbortSignal, callerSignal
   return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
 }
 
+/** 响应片段里的凭据一律抹掉（query 里的令牌、票据对），只留「回了什么形状」。 */
+function redactSecrets(text: string): string {
+  return text
+    .replace(/token=[^&\s"']+/gi, 'token=***')
+    // 票据是「长名字 = 长值」这一形状：按形状抹，不按前缀写死（前缀会变）。
+    .replace(/[A-Za-z0-9_-]{20,}=[A-Za-z0-9._-]{8,}/g, '***=***')
+}
+
+/** 诊断用的响应片段：压成一行、抹掉凭据、最多 200 字符（信封不合法时要能看出回的是什么）。 */
+function snippetOf(text: string): string {
+  return redactSecrets(text.replace(/\s+/g, ' ').trim()).slice(0, 200)
+}
+
+const byteSizeOf = (value: string): number => new TextEncoder().encode(value).length
+
 type EndpointOk = Readonly<{ ok: true; url: string }>
 type EndpointFailed = Readonly<{ ok: false; code: 'dsh-unavailable' | 'dsh-not-ready'; detail?: string }>
 export function createDshHttpTransport(input: Readonly<{
@@ -153,13 +177,24 @@ export function createDshHttpTransport(input: Readonly<{
     return { ok: false, code: 'dsh-unavailable', detail: outcome.reason }
   }
 
+  /** 最近一次 `/api/bot` 请求我们这一侧发了什么头（诊断用，只有名字与字节数）。 */
+  let lastDigest: Readonly<{
+    headers: readonly Readonly<{ name: string; bytes: number }>[]
+    credentials: 'omit' | 'include'
+  }> | undefined
   const chats = new Map<string, ChatState>()
   const loggedHeuristic = new Set<string>()
 
   const ensureCookie = async (url: string): Promise<void> => {
     if (cookie !== undefined && explicitCookieFor === new URL(url).origin) return
     try {
-      const response = await input.fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(hopTimeoutMs) })
+      // **不带上会话罐**：罐里按域名累积着历次 DSH 启动留下的票据（现场 71 条、约 16 KB），
+      // 整包带出去会把服务端请求头撑爆（431）。这一步只用来「拿回 Set-Cookie」。
+      const response = await input.fetchImpl(url, {
+        method: 'GET',
+        credentials: 'omit',
+        signal: AbortSignal.timeout(hopTimeoutMs)
+      })
       const raw = response.headers.get('set-cookie') ?? ''
       const pair = raw.split(';')[0]?.trim() ?? ''
       if (pair.includes('=')) {
@@ -187,29 +222,63 @@ export function createDshHttpTransport(input: Readonly<{
     // 每一跳都有自己的上限：宿主收下连接却永不应答时，不许把整条调用挂在这里。
     const timeout = AbortSignal.timeout(options.timeoutMs ?? hopTimeoutMs)
     const signal = options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout])
-    let response: Response
-    try {
-      response = await input.fetchImpl(`${origin}/api/bot`, {
+    // 只发必要的头：`content-type` + 我们自己握手拿到的那一张票。罐不参与（见下）。
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      ...(cookie === undefined ? {} : { cookie })
+    }
+    const digest = Object.entries(headers).map(([name, value]) => ({ name, bytes: byteSizeOf(name) + byteSizeOf(value) + 2 }))
+    const send = (credentials: RequestCredentials): Promise<Response> =>
+      input.fetchImpl(`${origin}/api/bot`, {
         method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(cookie === undefined ? {} : { cookie })
-        },
+        headers,
         body: JSON.stringify({ endpoint, payload }),
+        credentials,
         signal
       })
+    let response: Response
+    try {
+      /**
+       * 默认 **omit**：Chromium 的会话罐按**域名**累积（同一台 127.0.0.1 上每次 DSH 启动都留下一条新票，
+       * 端口变化并不区分它们），现场堆到 71 条、约 16 KB，服务端直接回 431。
+       * 只有「我们手里没有票」时，才回退到让罐参与一次——那是旧行为，且失败会具名。
+       */
+      response = await send('omit')
+      if ((response.status === 401 || response.status === 403) && cookie === undefined) {
+        response = await send('include')
+      }
     } catch (error) {
       const code = isTimeoutAbort(error, timeout, options.signal) ? 'dsh-hop-timeout' : 'dsh-transport-error'
       return { ok: false, value: undefined, code, message: error instanceof Error ? error.message : String(error) }
     }
+    lastDigest = { headers: digest, credentials: cookie === undefined ? 'include' : 'omit' }
+    if (response.status === 431) {
+      // 请求头过大：与「凭据不对」是两回事（重试前该清掉过大的头，不是去设置里改密钥）。
+      return { ok: false, value: undefined, code: 'dsh-handshake-headers-too-large', message: `http 431 (sent ${digest.reduce((sum, entry) => sum + entry.bytes, 0)} bytes)` }
+    }
     if (response.status === 405) return { ok: false, value: undefined, code: 'http-405' }
     if (response.status === 401 || response.status === 403) return { ok: false, value: undefined, code: 'dsh-unauthorized' }
     if (response.status === 404) return { ok: false, value: undefined, code: 'dsh-route-not-found' }
-    const body = await response.json().catch(() => undefined)
+    // 信封解析失败时必须留下「回了什么」：状态码 + 前 200 字符（抹掉凭据），否则永远只有一个 `envelope-invalid`。
+    const raw = await response.text().catch(() => '')
+    let body: unknown
+    try {
+      body = raw === '' ? undefined : JSON.parse(raw)
+    } catch {
+      body = undefined
+    }
     const envelope = envelopeOf(body)
+    const failureMessage = `http ${response.status}: ${snippetOf(raw)}`
     return envelope.ok
       ? { ok: true, value: envelope.value }
-      : { ok: false, value: undefined, code: envelope.code, ...(envelope.message === undefined ? {} : { message: envelope.message }) }
+      : {
+        ok: false, value: undefined, code: envelope.code,
+        // 服务端**说清楚了**就原样留着（`bot/refused` 那句是它能给的全部信息）；
+        // 只有「信封本身不合法」才把状态码与片段接上去，否则永远查不出回的是什么。
+        message: envelope.code === 'dsh-envelope-invalid'
+          ? failureMessage
+          : (envelope.message ?? failureMessage)
+      }
   }
 
   const readChat = async (botId: string): Promise<unknown> => {
@@ -244,7 +313,10 @@ export function createDshHttpTransport(input: Readonly<{
         // 基线读不到就不发（理由见上）。码要保留原始的：405/401 比一句「读超时」有用得多，
         // 只有真到点才换成 `dsh-read-timeout`。
         const code = baseline.code === 'dsh-hop-timeout' ? 'dsh-read-timeout' : (baseline.code ?? 'dsh-read-timeout')
-        input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'failed', code })
+        input.onSend?.({
+          botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'failed', code,
+          ...(lastDigest === undefined ? {} : { headers: lastDigest.headers, credentials: lastDigest.credentials })
+        })
         return { status: 0, runId: botId, replayed: false, snapshot: failureSnapshot(botId, code, baseline.message) }
       }
       const baselineCount = botTextsOf(baseline.value).length
@@ -257,7 +329,10 @@ export function createDshHttpTransport(input: Readonly<{
         input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'failed', code })
         return { status: 0, runId: botId, replayed: false, snapshot: failureSnapshot(botId, code, sent.message) }
       }
-      input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'sent' })
+      input.onSend?.({
+        botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'sent',
+        ...(lastDigest === undefined ? {} : { headers: lastDigest.headers, credentials: lastDigest.credentials })
+      })
       return { status: 202, runId: botId, replayed: false, snapshot: { runId: botId, status: 'running' } }
     },
 

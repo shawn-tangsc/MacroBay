@@ -148,6 +148,91 @@ describe('DSH host 桥传输层', () => {
     expect(onHeuristic).toHaveBeenCalledTimes(1)
   })
 
+
+  /**
+   * 431（用户 2026-12-08 06:0x：重跑仍无反应，终于拿到真码）。
+   *
+   * 现场：Chromium 的会话罐里堆了 **71 条 `dsh-auth-*`**（每次 DSH 启动新增一条，按域名而不是按端口
+   * 累积），合计约 16 KB，请求把它们整包带出去 → 服务端 `431 Request Header Fields Too Large`，
+   * 响应体不是 JSON，于是被我们报成 `dsh-envelope-invalid`，真正的原因被吞掉了。
+   * 三条：只发我们自己那张票（不带罐）、431 独立成码、信封失败要留状态码与脱敏片段。
+   */
+  it('never sends the accumulated cookie jar: handshake and send both run with credentials omit', async () => {
+    const seen: Array<RequestInit | undefined> = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      seen.push(init)
+      if ((init?.method ?? 'GET') === 'GET') {
+        return new Response('', { status: 303, headers: { 'set-cookie': 'dsh-auth-abc123=xyz; Path=/' } })
+      }
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    // 罐里那 16 KB 是历史票据，不是这次的身份：一个都不许带。
+    expect(seen.length).toBeGreaterThanOrEqual(3)
+    for (const init of seen) expect(init?.credentials).toBe('omit')
+    // 我们只带自己握手拿到的那一张票。
+    const posts = seen.filter((init) => (init?.method ?? 'GET') === 'POST')
+    expect(JSON.stringify(posts)).toContain('dsh-auth-abc123=xyz')
+  })
+
+  it('maps 431 to its own code, never to unauthorized', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'dsh-auth-a=1; Path=/' } })
+      return new Response('<html>Request Header Fields Too Large</html>', { status: 431 })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(posted.snapshot).toMatchObject({ status: 'failed', error: { code: 'dsh-handshake-headers-too-large' } })
+    const outcome = dshOutcomeOf(posted.snapshot)
+    expect(outcome).toMatchObject({ state: 'failed', code: 'dsh-handshake-headers-too-large', retryable: true })
+    // 它不是「凭据不对」：重试前要做的是清掉过大的请求头，不是去设置里改密钥。
+    expect(outcome).not.toMatchObject({ code: 'dsh-unauthorized' })
+  })
+
+  it('keeps the http status and a redacted body snippet when the envelope is not JSON', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'dsh-auth-a=1; Path=/' } })
+      // 服务端回了 HTML 错误页（旧实现只知道「信封不合法」，不知道是多少、回了什么）。
+      return new Response('<html>500 </html> token=secret-token-value body', { status: 500 })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    const message = posted.snapshot.error?.message ?? ''
+    expect(posted.snapshot).toMatchObject({ status: 'failed', error: { code: 'dsh-envelope-invalid' } })
+    expect(message).toContain('500')
+    expect(message).toContain('<html>')
+    // 正文里的 token 不许原样进日志/库。
+    expect(message).not.toContain('secret-token-value')
+  })
+
+  it('logs the header names and byte sizes it sends, and nothing from the jar it cannot see', async () => {
+    const events: Array<Record<string, unknown>> = []
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'dsh-auth-abc=1; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl, onSend: (event) => events.push(event) })
+
+    await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    const last = events.at(-1) ?? {}
+    const headers = last.headers as Array<{ name: string; bytes: number }> | undefined
+    expect(headers?.map((entry) => entry.name)).toEqual(['content-type', 'cookie'])
+    for (const entry of headers ?? []) expect(entry.bytes).toBeGreaterThan(0)
+    expect(last.credentials).toBe('omit')
+    // 头里只有名字与字节数：值不进日志。
+    expect(JSON.stringify(last)).not.toContain('dsh-auth-abc')
+  })
+
   it('reads only bot text items, ignoring tool steps and empty bubbles', () => {
     expect(botTextsOf({ items: [{ kind: 'bot', text: '答案', seq: 3 }, { kind: 'tool', text: 'x', seq: 4 }, { kind: 'bot', text: '   ', seq: 5 }] }))
       .toEqual([{ seq: 3, text: '答案' }])

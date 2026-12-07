@@ -23,6 +23,11 @@ export type DshFailureCode =
   | 'dsh-bot-not-found'
   /** 我们请求的路径不对（真机：`/api/bot/...` 被 `segments[0] !== 'v1'` 直接拒成 404）。 */
   | 'dsh-route-not-found'
+  /**
+   * 握手被拒：**请求头过大**（真机 `431`，会话罐累积到约 16 KB）。与「凭据不对」分开——
+   * 重试前要做的是把头清干净，不是去改密钥。
+   */
+  | 'dsh-handshake-headers-too-large'
   /** 打到了错的服务或错了方法（真机：`/v1/...` 打到 host 端口回 405）。 */
   | 'dsh-endpoint-method'
   /** 自检自己没解析出 bot id（角色键 ≠ bot id）：不发请求，也不冒充 404。 */
@@ -57,6 +62,7 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-unauthorized': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-not-found': Object.freeze({ layer: 'task', phone: false }),
   'dsh-route-not-found': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-handshake-headers-too-large': Object.freeze({ layer: 'task', phone: false }),
   'dsh-endpoint-method': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-id-unresolved': Object.freeze({ layer: 'task', phone: false }),
   // 「还没起好 / 没发出去 / 读不到回答」都是这一跑自己的事：重试就好，不惊动全局。
@@ -77,6 +83,7 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-unauthorized': 'unauthorized',
   'dsh-bot-not-found': 'bot-not-found',
   'dsh-route-not-found': 'route-not-found',
+  'dsh-handshake-headers-too-large': 'headers-too-large',
   'dsh-endpoint-method': 'route-not-found',
   'dsh-bot-id-unresolved': 'bot-not-found',
   'dsh-not-ready': 'not-ready',

@@ -68,7 +68,7 @@ export type DshInvocationOutcome =
      * （冷启动窗口、发送与读基线的那一跳到点），不是「跑了没通过」也**不是**系统级故障：
      * 三条都可重试，且都不发系统通知——真起不来才是 `dsh-unavailable`。
      */
-    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout'
+    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-handshake-headers-too-large' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout'
     /** 原始失败码/说明（给排查，不给读者）；额度那条也带上，便于确认是哪一类额度。 */
     detail?: string
     /** 额度类**永远不可重试**：重试只是再撞一次同一堵墙。其余按调用方策略。 */
@@ -112,6 +112,15 @@ export function dshOutcomeOf(
     return { state: 'failed', runId, code: 'dsh-unauthorized', detail: rawCode, retryable: false }
   }
   const detail = [rawCode, typeof snapshot.error?.message === 'string' ? snapshot.error.message : ''].filter((part) => part !== '').join(': ')
+  /**
+   * 请求头过大（真机：`431 Request Header Fields Too Large`）。
+   *
+   * 与「凭据不对」分开：读者要做的是**清掉过大的请求头**，不是去设置里改密钥；
+   * 归进 `dsh-unauthorized` 会把人指去做一件没用的事（用户 2026-11-28 的口径）。
+   */
+  if (rawCode === 'dsh-handshake-headers-too-large') {
+    return { state: 'failed', runId, code: 'dsh-handshake-headers-too-large', ...(detail === '' ? {} : { detail }), retryable: true }
+  }
   /**
    * 冷启动那一档（用户 2026-12-08 05:2x）：进程还在起、或发送/读基线的那一跳到点。
    * 三条都在「模型还没开始写」之前发生，所以既不是 `dsh-run-failed`（跑了没通过），
