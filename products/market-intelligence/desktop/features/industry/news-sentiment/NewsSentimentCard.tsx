@@ -14,6 +14,7 @@ import type { NewsSentimentItemView, NewsSentimentView } from '../../../../servi
 import { NEWS_SENTIMENT_WINDOW_MS } from '../../../../service/intelligence/schema/newsSentiment'
 import { usableTranslatedTitle } from '../../../../service/intelligence/news-sentiment/newsTitleLanguage'
 import { labelText } from './newsSentimentPresentation'
+import { compareSentimentDrivers } from './newsSentimentDriverOrder'
 import { passesNeutralFilter } from './newsSentimentFilters'
 import { resolveNewsSentimentEmptyState } from './newsSentimentEmptyState'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
@@ -94,9 +95,7 @@ export function NewsSentimentCard(props: {
   const includeNeutral = props.includeNeutral ?? true
   const filteredItems = (view?.items ?? []).filter((item) => passesNeutralFilter(item, includeNeutral))
   const drivers = available
-    ? [...filteredItems].sort(
-        (a, b) => b.publishedAt.localeCompare(a.publishedAt) || b.strength * b.confidence - a.strength * a.confidence
-      )
+    ? [...filteredItems].sort(compareSentimentDrivers)
     : []
   useEffect(() => { setVisibleCount(NEWS_SENTIMENT_VISIBLE_STEP) }, [view?.asOf, view?.window, view?.items?.length ?? 0, includeNeutral])
   const visibleDrivers = drivers.slice(0, visibleCount)

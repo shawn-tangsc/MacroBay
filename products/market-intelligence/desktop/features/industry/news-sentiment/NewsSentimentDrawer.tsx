@@ -20,6 +20,7 @@ import { useProductTextKey } from '../../../shared/i18n/productTextKey'
 import type { NewsSentimentClient } from '../../../shared/ipc/newsSentimentClient'
 import type { NewsSentimentText } from './NewsSentimentCard'
 import { createIconTextResolver, hasIconText } from './newsSentimentIconText'
+import { confidenceCellLabel } from './newsSentimentDriverOrder'
 import { NewsSentimentDrawerList } from './NewsSentimentDrawerList'
 import { NewsSentimentStrength } from './NewsSentimentStrength'
 import { newsInterpretationMenuItem } from './newsSentimentInterpretationMenu'
@@ -310,7 +311,11 @@ export function NewsSentimentDrawer(props: {
                     <span className="mi-news-engine__label">{text.engine.basis}</span>
                     <span className="mi-news-engine__value">{text.engine.model}</span>
                   </span>
-                  <span>{text.drawer.detail.confidence} {active.confidence}%</span>
+                  {/* 置信度缺失就不渲染这一格（三问链路不问它）：不画 0%，也不用占位符顶上。 */}
+                  {(() => {
+                    const label = confidenceCellLabel(text.drawer.detail.confidence, active.confidence)
+                    return label === null ? null : <span>{label}</span>
+                  })()}
                   {active.symbols.map((symbol) => <i key={symbol}>{symbol}</i>)}
                 </div>
                 {active.evidenceQuote ? (
