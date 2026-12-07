@@ -2,6 +2,7 @@ import type { StructuredModelInvocationService } from '@platform/ai/invocation/s
 
 import { dshAnalysisRoleForTrigger, dshAnalysisRoleForZodiacKey, type DshAnalysisRole } from '../../../contracts/analysisDshRoles'
 import { createDshAnalysisInvocation } from './analysisDshInvocation'
+import { analysisDshAllowedToolsFor } from './analysisDshAllowedTools'
 import type { DshAnalysisRuntime } from './analysisDshInvocation'
 
 /**
@@ -84,7 +85,9 @@ export function registerDshAnalysisAuthorForRole(input: Readonly<{
     matches: (run) => dshAnalysisRoleForTrigger(run.triggerKey, run.moduleId)?.zodiacKey === role.zodiacKey,
     author: createDshAnalysisInvocation({
       resolveRuntime: async () => input.resolveRuntime(role).catch(() => undefined),
-      timeoutMs: input.timeoutMs
+      timeoutMs: input.timeoutMs,
+      // 只有宏观那档拿到联网两件；其余档不传，行为与加这个位置之前一字不变。
+      ...(analysisDshAllowedToolsFor(role.zodiacKey) === undefined ? {} : { allowedTools: analysisDshAllowedToolsFor(role.zodiacKey)! })
     })
   })
 }

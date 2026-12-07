@@ -29,6 +29,21 @@ describe('DSH 分析作者', () => {
     expect(dshPromptOf([{ role: 'system', content: 'a' }, { role: 'user', content: 'b' }])).toBe('a\n\nb')
   })
 
+  /** 联网工具位（Chief 2026-12-07）：配了就透传给端口，没配就一个字段都不多传。 */
+  it('passes the allowed tools through only when this line is given some', async () => {
+    const withTools = runtimeOf({ state: 'completed', runId: 'run-1', text: '{"conclusion":{"direction":"range"}}' })
+    const invocation = createDshAnalysisInvocation({
+      resolveRuntime: async () => withTools, timeoutMs: 1_000, allowedTools: ['web_search', 'web_fetch']
+    })
+    await invocation.invoke(request())
+    expect(withTools.port.invoke).toHaveBeenCalledWith(expect.objectContaining({ allowedTools: ['web_search', 'web_fetch'] }))
+
+    const plain = runtimeOf({ state: 'completed', runId: 'run-1', text: '{"conclusion":{"direction":"range"}}' })
+    const withoutTools = createDshAnalysisInvocation({ resolveRuntime: async () => plain, timeoutMs: 1_000 })
+    await withoutTools.invoke(request())
+    expect((plain.port.invoke.mock.calls[0] as unknown[])[0]).not.toHaveProperty('allowedTools')
+  })
+
   it('reports "not ready" instead of pretending the model wrote something wrong', async () => {
     const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => undefined, timeoutMs: 1_000 })
     await expect(invocation.invoke(request())).resolves.toMatchObject({ ok: false, errorCode: 'model-not-ready' })

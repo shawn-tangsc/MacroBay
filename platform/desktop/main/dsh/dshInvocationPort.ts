@@ -55,6 +55,13 @@ export type DshInvocationPort = Readonly<{
     pollMs?: number
     /** 让 DSH 服务端等这么久再回（200 终态）；不给就是异步排队（202）。 */
     waitSeconds?: number
+    /**
+     * 这次调用允许这条会话自动放行的工具（缺省＝不传，既有运行一字不变）。
+     *
+     * 不传＝沿用该 bot 自己那套；传了＝**只给这些**，名单里没有的工具不该被自动放行。
+     * 用途：让「哪些分析档能联网」成为仓内可审、可回归的一行，而不是仓外 bot profile 的状态。
+     */
+    allowedTools?: readonly string[]
     signal?: AbortSignal
   }>) => Promise<DshInvocationResult>
 }>

@@ -45,6 +45,11 @@ export function dshPromptOf(messages: readonly StructuredModelMessage[]): string
 export function createDshAnalysisInvocation(deps: Readonly<{
   resolveRuntime: () => Promise<DshAnalysisRuntime | undefined>
   timeoutMs: number
+  /**
+   * 这条分析档允许自动放行的工具（缺省不传＝沿用该 bot 自己那套，行为一字不变）。
+   * 名单由 `analysisDshAllowedTools.ts` 一处决定：今天只有宏观那档（辰龙）拿到联网两件。
+   */
+  allowedTools?: readonly string[]
   now?: () => number
 }>): DshAnalysisInvocation {
   const now = deps.now ?? (() => Date.now())
@@ -76,6 +81,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
         idempotencyKey: `text:${request.taskId}:${request.messages.length}:${startedAt}`,
         text: dshPromptOf(request.messages as StructuredModelMessage[]),
         timeoutMs: request.timeoutMs ?? deps.timeoutMs,
+        ...(deps.allowedTools === undefined ? {} : { allowedTools: deps.allowedTools }),
         ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
       })
     } catch {
@@ -106,6 +112,7 @@ export function createDshAnalysisInvocation(deps: Readonly<{
           idempotencyKey: `analysis:${request.taskId}:${turn}`,
           text: dshPromptOf(request.messages),
           timeoutMs: deps.timeoutMs,
+          ...(deps.allowedTools === undefined ? {} : { allowedTools: deps.allowedTools }),
           ...(request.abortSignal === undefined ? {} : { signal: request.abortSignal })
         })
       } catch {
