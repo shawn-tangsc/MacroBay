@@ -49,6 +49,9 @@ export type FuturesFootprintBucket = Readonly<{
   collectedBucketMs: number
   windowStartMs: number
   windowEndMs: number
+  /** 契约的 `bars` / `barMs`：读侧重建 DTO 时要用，不能靠猜。 */
+  barMs: number
+  bars: number
   bands: readonly FuturesFootprintBandRow[]
 }>
 
@@ -56,6 +59,10 @@ export type FuturesLiquidationBucket = Readonly<{
   collectedBucketMs: number
   windowStartMs: number
   windowEndMs: number
+  /** 采集时刻的现价与区间：图上的现价线用它，**整行只有一个 as-of**（同一份采集）。 */
+  lastPrice: number
+  rangeLow: number
+  rangeHigh: number
   levels: readonly Readonly<{ price: number; notionalUsd: number }>[]
 }>
 
@@ -67,11 +74,23 @@ export type FuturesCrowdingRead<T> =
 
 export type FuturesCrowdingStore = Readonly<{
   upsertRatio: (input: Readonly<{ asset: FuturesCrowdingAsset; bucket: FuturesRatioBucket; collectedAt: string }>) => Promise<boolean>
-  upsertFootprint: (input: Readonly<{ asset: FuturesCrowdingAsset; windowStartMs: number; windowEndMs: number; bands: readonly FuturesFootprintBandRow[]; collectedAt: string }>) => Promise<boolean>
-  upsertLiquidation: (input: Readonly<{ asset: FuturesCrowdingAsset; windowStartMs: number; windowEndMs: number; levels: readonly Readonly<{ price: number; notionalUsd: number }>[]; collectedAt: string }>) => Promise<boolean>
+  upsertFootprint: (input: Readonly<{
+    asset: FuturesCrowdingAsset; windowStartMs: number; windowEndMs: number
+    barMs: number; bars: number
+    bands: readonly FuturesFootprintBandRow[]; collectedAt: string
+  }>) => Promise<boolean>
+  upsertLiquidation: (input: Readonly<{
+    asset: FuturesCrowdingAsset; windowStartMs: number; windowEndMs: number
+    lastPrice: number; rangeLow: number; rangeHigh: number
+    levels: readonly Readonly<{ price: number; notionalUsd: number }>[]; collectedAt: string
+  }>) => Promise<boolean>
   readRatio: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>) => Promise<FuturesCrowdingRead<FuturesRatioBucket>>
-  readFootprint: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>) => Promise<FuturesCrowdingRead<Pick<FuturesFootprintBucket, 'collectedBucketMs' | 'windowStartMs' | 'windowEndMs' | 'bands'>>>
-  readLiquidation: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>) => Promise<FuturesCrowdingRead<Pick<FuturesLiquidationBucket, 'collectedBucketMs' | 'windowStartMs' | 'windowEndMs' | 'levels'>>>
+  readFootprint: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>) => Promise<FuturesCrowdingRead<Pick<FuturesFootprintBucket, 'collectedBucketMs' | 'windowStartMs' | 'windowEndMs' | 'barMs' | 'bars' | 'bands'>>>
+  readLiquidation: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>) => Promise<FuturesCrowdingRead<Pick<FuturesLiquidationBucket, 'collectedBucketMs' | 'windowStartMs' | 'windowEndMs' | 'lastPrice' | 'rangeLow' | 'rangeHigh' | 'levels'>>>
+  /** 7 天序列：图上要 167 个点。表结构不变，只是按窗口取。 */
+  readRatioSeries: (input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; windowMs: number }>) => Promise<FuturesCrowdingRead<readonly Readonly<{
+    bucketMs: number; topPositions: number; topAccounts: number; allAccounts: number
+  }>[]>>
   /** 超过保留期即删；快照按整桶删。返回删了多少，调用方记一行（不许静默吞）。 */
   prune: (olderThanMs: number) => Readonly<{ ratioRows: number; snapshotBuckets: number }>
   close: () => void
@@ -107,6 +126,8 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
       high_price real not null,
       buy_base real not null check (buy_base >= 0),
       sell_base real not null check (sell_base >= 0),
+      bar_ms integer not null,
+      bars integer not null,
       collected_at text not null,
       primary key (asset, collected_bucket_ms, low_price),
       check (high_price > low_price),
@@ -119,6 +140,9 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
       window_end_ms integer not null,
       price real not null,
       notional_usd real not null check (notional_usd >= 0),
+      last_price real not null,
+      range_low real not null,
+      range_high real not null,
       unit text not null check (unit = 'usd'),
       estimated integer not null check (estimated = 1),
       collected_at text not null,
@@ -129,6 +153,15 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
     return unavailableStore()
   }
 
+  /** 这一版的列在不在：旧库没有这些列时**返回 unavailable**，不是「确实没有数据」。 */
+  function hasColumns(table: string, columns: readonly string[]): boolean {
+    try {
+      const rows = database.prepare(`pragma table_info(${table})`).all() as unknown as readonly Readonly<{ name: string }>[]
+      const present = new Set(rows.map((row) => row.name))
+      return columns.every((column) => present.has(column))
+    } catch { return false }
+  }
+
   const upsertSnapshotRows = (
     table: 'mi_futures_footprint_snapshot' | 'mi_futures_liquidation_snapshot',
     asset: FuturesCrowdingAsset,
@@ -136,6 +169,8 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
     windowStartMs: number,
     windowEndMs: number,
     collectedAt: string,
+    extraA: number,
+    extraB: number,
     rows: readonly (readonly [number, number, number, number])[]
   ): boolean => {
     database.exec('begin immediate')
@@ -152,17 +187,17 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
       database.prepare(`delete from ${table} where asset = ? and collected_bucket_ms = ?`).run(asset, collectedBucketMs)
       if (table === 'mi_futures_footprint_snapshot') {
         const insert = database.prepare(`insert into mi_futures_footprint_snapshot
-          (asset, collected_bucket_ms, window_start_ms, window_end_ms, low_price, high_price, buy_base, sell_base, collected_at)
-          values (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+          (asset, collected_bucket_ms, window_start_ms, window_end_ms, low_price, high_price, buy_base, sell_base, bar_ms, bars, collected_at)
+          values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         for (const row of rows) {
-          insert.run(asset, collectedBucketMs, windowStartMs, windowEndMs, row[0], row[1], row[2], row[3], collectedAt)
+          insert.run(asset, collectedBucketMs, windowStartMs, windowEndMs, row[0], row[1], row[2], row[3], extraA, extraB, collectedAt)
         }
       } else {
         const insert = database.prepare(`insert into mi_futures_liquidation_snapshot
-          (asset, collected_bucket_ms, window_start_ms, window_end_ms, price, notional_usd, unit, estimated, collected_at)
-          values (?, ?, ?, ?, ?, ?, 'usd', 1, ?)`)
+          (asset, collected_bucket_ms, window_start_ms, window_end_ms, price, notional_usd, last_price, range_low, range_high, unit, estimated, collected_at)
+          values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'usd', 1, ?)`)
         for (const row of rows) {
-          insert.run(asset, collectedBucketMs, windowStartMs, windowEndMs, row[0], row[1], collectedAt)
+          insert.run(asset, collectedBucketMs, windowStartMs, windowEndMs, row[0], row[1], extraA, row[2], row[3], collectedAt)
         }
       }
       database.exec('commit')
@@ -175,11 +210,14 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
 
   const readSnapshot = <T>(
     table: 'mi_futures_footprint_snapshot' | 'mi_futures_liquidation_snapshot',
+    requiredColumns: readonly string[],
     input: Readonly<{ asset: FuturesCrowdingAsset; asOf: string; maxAgeMs: number }>,
     map: (rows: readonly Record<string, unknown>[], bucket: Readonly<{ collectedBucketMs: number; windowStartMs: number; windowEndMs: number }>) => T
   ): FuturesCrowdingRead<T> => {
     const asOfMs = Date.parse(input.asOf)
     if (!Number.isFinite(asOfMs)) return { state: 'unavailable' }
+    // 旧库没有这一版的列：读不到，不是没有数据。
+    if (!hasColumns(table, requiredColumns)) return { state: 'unavailable' }
     try {
       const latest = database.prepare(`select collected_bucket_ms, window_start_ms, window_end_ms from ${table}
         where asset = ? and collected_bucket_ms <= ? and collected_bucket_ms >= ?
@@ -220,19 +258,21 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
 
     async upsertFootprint(input): Promise<boolean> {
       if (input.bands.length === 0) return false
+      if (!hasColumns('mi_futures_footprint_snapshot', ['bar_ms', 'bars'])) return false
       if (input.bands.some((band) => !finite(band.lowPrice) || !finite(band.highPrice) || band.highPrice <= band.lowPrice
         || !finite(band.buyBase) || !finite(band.sellBase))) return false
       return upsertSnapshotRows('mi_futures_footprint_snapshot', input.asset, futuresCrowdingBucketOf(Date.parse(input.collectedAt)),
-        input.windowStartMs, input.windowEndMs, input.collectedAt,
+        input.windowStartMs, input.windowEndMs, input.collectedAt, input.barMs, input.bars,
         input.bands.map((band) => [band.lowPrice, band.highPrice, band.buyBase, band.sellBase] as const))
     },
 
     async upsertLiquidation(input): Promise<boolean> {
       if (input.levels.length === 0) return false
+      if (!hasColumns('mi_futures_liquidation_snapshot', ['last_price', 'range_low', 'range_high'])) return false
       if (input.levels.some((level) => !finite(level.price) || !finite(level.notionalUsd))) return false
       return upsertSnapshotRows('mi_futures_liquidation_snapshot', input.asset, futuresCrowdingBucketOf(Date.parse(input.collectedAt)),
-        input.windowStartMs, input.windowEndMs, input.collectedAt,
-        input.levels.map((level) => [level.price, level.notionalUsd, 0, 0] as const))
+        input.windowStartMs, input.windowEndMs, input.collectedAt, input.lastPrice,
+        input.levels.length, input.levels.map((level) => [level.price, level.notionalUsd, input.rangeLow, input.rangeHigh] as const))
     },
 
     async readRatio(input) {
@@ -252,8 +292,10 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
     },
 
     async readFootprint(input) {
-      return readSnapshot('mi_futures_footprint_snapshot', input, (rows, bucket) => ({
+      return readSnapshot('mi_futures_footprint_snapshot', ['bar_ms', 'bars'], input, (rows, bucket) => ({
         ...bucket,
+        barMs: Number(rows[0]!.bar_ms),
+        bars: Number(rows[0]!.bars),
         // 先排再冻结：对冻结数组排序会抛（TypeError），而这会把整次读变成 unavailable。
         bands: Object.freeze(rows.map((row) => Object.freeze({
           lowPrice: Number(row.low_price), highPrice: Number(row.high_price),
@@ -263,12 +305,37 @@ export function createFuturesCrowdingSqliteStore(filePath: string): FuturesCrowd
     },
 
     async readLiquidation(input) {
-      return readSnapshot('mi_futures_liquidation_snapshot', input, (rows, bucket) => ({
+      return readSnapshot('mi_futures_liquidation_snapshot', ['last_price', 'range_low', 'range_high'], input, (rows, bucket) => ({
         ...bucket,
+        lastPrice: Number(rows[0]!.last_price),
+        rangeLow: Number(rows[0]!.range_low),
+        rangeHigh: Number(rows[0]!.range_high),
         levels: Object.freeze(rows.map((row) => Object.freeze({
           price: Number(row.price), notionalUsd: Number(row.notional_usd)
         })).sort((left, right) => left.price - right.price))
       }))
+    },
+
+    /** 多空比按窗口取序列：图上要 167 个点，不是只要最新一桶。不改表。 */
+    async readRatioSeries(input) {
+      const asOfMs = Date.parse(input.asOf)
+      if (!Number.isFinite(asOfMs)) return { state: 'unavailable' }
+      try {
+        const rows = database.prepare(`select bucket_ms, top_positions, top_accounts, all_accounts from mi_futures_ratio_bucket
+          where asset = ? and bucket_ms <= ? and bucket_ms >= ? order by bucket_ms asc`).all(
+          input.asset, asOfMs, asOfMs - input.windowMs
+        ) as unknown as readonly Readonly<{
+          bucket_ms: number; top_positions: number; top_accounts: number; all_accounts: number
+        }>[]
+        if (rows.length === 0) return { state: 'empty' }
+        return {
+          state: 'available',
+          value: Object.freeze(rows.map((row) => Object.freeze({
+            bucketMs: row.bucket_ms,
+            topPositions: row.top_positions, topAccounts: row.top_accounts, allAccounts: row.all_accounts
+          })))
+        }
+      } catch { return { state: 'unavailable' } }
     },
 
     prune(olderThanMs) {
@@ -304,6 +371,7 @@ function unavailableStore(): FuturesCrowdingStore {
     readRatio: async () => ({ state: 'unavailable' }),
     readFootprint: async () => ({ state: 'unavailable' }),
     readLiquidation: async () => ({ state: 'unavailable' }),
+    readRatioSeries: async () => ({ state: 'unavailable' }),
     prune: () => ({ ratioRows: 0, snapshotBuckets: 0 }),
     close: () => undefined
   }

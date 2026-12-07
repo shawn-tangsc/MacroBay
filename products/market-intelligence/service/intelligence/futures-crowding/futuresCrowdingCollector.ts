@@ -92,6 +92,8 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
           asset,
           windowStartMs: Date.parse(stamp) - result.windowMs,
           windowEndMs: Date.parse(stamp),
+          barMs: result.barMs,
+          bars: result.bars,
           collectedAt: stamp,
           bands: bands.map((band) => ({
             lowPrice: band.lowPrice, highPrice: band.highPrice,
@@ -111,6 +113,8 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
         asset,
         windowStartMs: Date.parse(stamp) - 7 * 24 * 3_600_000,
         windowEndMs: Date.parse(stamp),
+        // 整行只有一个 as-of：现价与区间都取这一份快照自己的。
+        lastPrice: result.lastPrice, rangeLow: result.rangeLow, rangeHigh: result.rangeHigh,
         collectedAt: stamp,
         levels: result.levels.map((level) => ({ price: level.price, notionalUsd: level.notionalUsd }))
       })

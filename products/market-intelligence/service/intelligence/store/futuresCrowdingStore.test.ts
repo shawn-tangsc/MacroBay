@@ -71,14 +71,14 @@ describe('合约拥挤度落库', () => {
   it('足迹图快照：带窗口起止，同桶覆盖，档数变少不留孤儿档', async () => {
     const store = open()
     await store.upsertFootprint({
-      asset: 'btc', windowStartMs, windowEndMs: asOfMs, collectedAt: asOf,
+      asset: 'btc', windowStartMs, windowEndMs: asOfMs, barMs: hour, bars: 168, collectedAt: asOf,
       bands: [
         { lowPrice: 44_100, highPrice: 44_400, buyBase: 2_000, sellBase: 1_100 },
         { lowPrice: 44_400, highPrice: 44_700, buyBase: 66_000, sellBase: 66_361 }
       ]
     })
     await store.upsertFootprint({
-      asset: 'btc', windowStartMs, windowEndMs: asOfMs, collectedAt: '2026-12-07T10:31:00.000Z',
+      asset: 'btc', windowStartMs, windowEndMs: asOfMs, barMs: hour, bars: 168, collectedAt: '2026-12-07T10:31:00.000Z',
       bands: [{ lowPrice: 44_400, highPrice: 44_700, buyBase: 10, sellBase: 20 }]
     })
     const read = await store.readFootprint({ asset: 'btc', asOf, maxAgeMs: 2 * hour })
@@ -92,7 +92,7 @@ describe('合约拥挤度落库', () => {
   it('清算地图快照：读回按价格升序，窗口起止随快照', async () => {
     const store = open()
     await store.upsertLiquidation({
-      asset: 'eth', windowStartMs, windowEndMs: asOfMs, collectedAt: asOf,
+      asset: 'eth', windowStartMs, windowEndMs: asOfMs, lastPrice: 47_927, rangeLow: 40_975, rangeHigh: 53_933, collectedAt: asOf,
       levels: [{ price: 1_450, notionalUsd: 1.0e8 }, { price: 1_400, notionalUsd: 5.0e8 }]
     })
     const read = await store.readLiquidation({ asset: 'eth', asOf, maxAgeMs: 2 * hour })
@@ -105,7 +105,7 @@ describe('合约拥挤度落库', () => {
     const store = open()
     await store.upsertRatio({ asset: 'btc', bucket: ratioBucket(1.2), collectedAt: asOf })
     await store.upsertFootprint({
-      asset: 'btc', windowStartMs, windowEndMs: asOfMs, collectedAt: asOf,
+      asset: 'btc', windowStartMs, windowEndMs: asOfMs, barMs: hour, bars: 168, collectedAt: asOf,
       bands: [{ lowPrice: 44_400, highPrice: 44_700, buyBase: 1, sellBase: 2 }]
     })
     const pruned = store.prune(asOfMs + hour)
