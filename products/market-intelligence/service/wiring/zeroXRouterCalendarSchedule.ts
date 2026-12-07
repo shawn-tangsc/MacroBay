@@ -106,6 +106,8 @@ export function wireZeroXRouterCalendarSchedule(input: Readonly<{
       input.log?.('info', 'macro-calendar.zero-xrouter-standard-rows', {
         releases: report.releases, written: report.written,
         skippedExisting: report.skippedExisting, unmappedMissingCountry: report.unmappedMissingCountry,
+        // 同一概念只留一个码：未季调那支不再进标准表，停靠到「未入标准表」（计数必须看得见）。
+        supersededSameConcept: report.supersededSameConcept,
         // 源自报期次与兜底规则不一致的次数：不丢行，但必须看得见（否则标错的源头没人发现）。
         periodRuleConflicts: report.periodRuleConflicts,
         ...(report.periodRuleConflictIdentities.length === 0 ? {}

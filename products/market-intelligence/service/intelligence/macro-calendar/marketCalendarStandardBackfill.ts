@@ -15,6 +15,8 @@ import { dualWriteMeasureRows } from './marketCalendarStandardDualWrite'
 import type { CalendarStandardWriteLayer, CalendarStandardWriterId } from './calendarStandardWriteLayer'
 import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import { routeStandardRelease } from './marketCalendarStandardRowRouting'
+import { supersededStandardCodeOf } from './marketCalendarSameConceptCodes'
+import { parkSupersededSameConceptObservation } from './marketCalendarSameConceptParking'
 import { calendarStandardTablePolicy, ensureCalendarStandardTables, recordCalendarUnmapped,
   type CalendarUnmappedReason } from './marketCalendarStandardTable'
 
@@ -65,6 +67,8 @@ export type StandardBackfillReport = Readonly<{
    */
   /** 缺国家、已落进未映射表的行（原因 `missing-country`）：它们不进日历，但**不再消失**。 */
   unmappedMissingCountry: number
+  /** 同一概念只留一个码挡下的行（未季调那支停靠进「未入标准表」）：计数必须看得见。 */
+  supersededSameConcept: number
   /** 真正交给写入端的行数；dry-run 时恒为 0（没有写）。 */
   written: number
   /**
@@ -185,8 +189,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   if (exists === undefined) {
     return { observations: 0, releases: 0, indicator: 0, event: 0, source: 0,
       unmapped: { 'bad-identity': 0, 'unknown-measure': 0, 'period-unresolved': 0 }, skipped: 0, skippedExisting: 0,
-      unmappedMissingCountry: 0, written: 0, periodRuleConflicts: 0, periodRuleConflictIdentities: [],
-      numericUnparsed: 0 }
+      unmappedMissingCountry: 0, supersededSameConcept: 0, written: 0,
+      periodRuleConflicts: 0, periodRuleConflictIdentities: [], numericUnparsed: 0 }
   }
   // 同一个发布可能有多条观测（每个 measure 一条，按采集批次重复出现）：按**最新一条**取，
   // 再用发布 id 去重——回填只关心「这次发布最后是什么样」。
@@ -214,6 +218,8 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   let skippedExisting = 0
   let unmappedMissingCountry = 0
   let unmappedMissingPeriod = 0
+  /** 同一概念只留一个码：这一轮被挡在标准表外面的未季调观测数（不丢，落未入标准表）。 */
+  let supersededSameConcept = 0
   let numericUnparsed = 0
   let periodRuleConflicts = 0
   const periodRuleConflictIdentities = new Set<string>()
@@ -318,6 +324,29 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
           providerId, sourceKey: String(row.source_event_id), detectedAt: observedAt,
           reason: 'period-unresolved',
           rawJson: JSON.stringify({ metricKey, name: sourceName, scheduledDate })
+        })
+      }
+      continue
+    }
+    /**
+     * **同一概念只留一个码**：未季调那支不进标准表，改停靠进「未入标准表」并带上原始值。
+     * 判据在 `marketCalendarSameConceptCodes`，为什么必须在写入路径上问一次也写在那里。
+     */
+    const supersededBy = metricKey === '' ? undefined : supersededStandardCodeOf(metricKey)
+    if (supersededBy !== undefined) {
+      supersededSameConcept += 1
+      if (write) {
+        parkSupersededSameConceptObservation(database, {
+          providerId, sourceKey: String(row.source_event_id), observedAt,
+          metricKey, supersededBy, name: sourceName, scheduledDate,
+          ...(scheduledAt === undefined ? {} : { scheduledAt }),
+          ...(row.indicator_id === null || String(row.indicator_id).trim() === ''
+            ? {} : { indicatorId: String(row.indicator_id) }),
+          values: {
+            previous: displayOf(row.provider_previous_json),
+            consensus: displayOf(row.consensus_json),
+            actual: displayOf(row.provider_actual_json)
+          }
         })
       }
       continue
@@ -447,7 +476,7 @@ export function backfillStandardRowsFromObservations(database: DatabaseSync, inp
   return { observations: rows.length, releases: latest.size, indicator, event, source,
     unmapped: { 'bad-identity': badIdentity, 'unknown-measure': unmappedNoCurrentKey,
       'period-unresolved': unmappedMissingPeriod },
-    skipped, skippedExisting, unmappedMissingCountry, written,
+    skipped, skippedExisting, unmappedMissingCountry, supersededSameConcept, written,
     periodRuleConflicts, periodRuleConflictIdentities: [...periodRuleConflictIdentities],
     numericUnparsed }
 }

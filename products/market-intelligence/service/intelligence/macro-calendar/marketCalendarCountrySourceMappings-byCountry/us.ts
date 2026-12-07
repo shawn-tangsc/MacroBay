@@ -91,7 +91,9 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '9279': { metricKey: 'US.NET_FOREIGN_PURCHASES_GOVERNMENT_BONDS.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月外资净买入公债(亿美元) | 9月外资净买入公债(亿美元)
   '9280': { metricKey: 'US.NET_INTERNATIONAL_CAPITAL_INFLOW.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 8月国际资本净流入(亿美元) | 9月国际资本净流入(亿美元)
   '9283': { metricKey: 'US.NEW_HOUSING_STARTS.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月新屋开工(年化月率) | 10月新屋开工(年化月率)
-  '9291': { metricKey: 'US.NEW_HOME_SALES.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月新屋销售(年化月率) | 10月新屋销售(年化月率)
+  // 源给的是未季调写法（`.NONE.MOM`），但这条序列的数与 `.SA.MOM` **逐期完全一致**（同一个
+  // `source_event_id`）：源只是把测度拼错了，不是另一串数。所以指到标准码，页面不再出现两支身份。
+  '9291': { metricKey: 'US.NEW_HOME_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月新屋销售(年化月率) | 10月新屋销售(年化月率)
   '9299': { metricKey: 'US.NAR_EXISTING_HOME_CONTRACTED_SALES.SA.MOM', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数(月率) | 10月NAR季调后成屋签约销售指数(月率)
   '9301': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.LEVEL', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数 | 10月NAR季调后成屋签约销售指数
   '9303': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.YOY', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数(年率) | 10月NAR季调后成屋签约销售指数(年率)
