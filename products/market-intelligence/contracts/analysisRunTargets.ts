@@ -14,6 +14,8 @@ import type { ModuleSignalModuleId } from './moduleSignal'
  * 一条守卫断言这两枚不许出现在下拉里（`analysisRunTargets.test.ts`）。
  */
 export const ANALYSIS_RUN_TARGET_KEYS = Object.freeze([
+  // **没有默认项**（用户 2026-12-07 11:2x：「无论如何都要用户选的，不是默认鸡」）：
+  // 打开菜单不预选、不跑任何一档，点哪一项才跑哪一档。
   'market-state',
   'fear-greed',
   'capital',
