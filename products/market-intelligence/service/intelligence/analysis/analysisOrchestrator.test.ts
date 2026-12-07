@@ -771,6 +771,40 @@ describe('analysisOrchestrator', () => {
       expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ bucket: 'provider-surprise-confirmed:mi-eg-1' })
     })
 
+    it('records the bot that wrote a dialogue run, and leaves the column empty for a product-side author', async () => {
+      // 2026-12-07 真机：对话路径只回文本，运行行永远没有署名，时间轴上那一行成了「这次没记录是谁写的」。
+      const prose = ['一', '二', '三', '建议：等确认\n避免：别追', '方向：震荡｜置信度：低']
+      let call = 0
+      const invokeText = vi.fn(async () => ({ ok: true as const, text: prose[Math.min(call++, prose.length - 1)] ?? '', modelId: 'session-rat-1' }))
+      const invoke = vi.fn(async () => ({ ok: true as const, output: '', providerId: 'dsh', modelId: 'session-rat-1', trace: { taskId: 'mi-ar-1', durationMs: 1 } }))
+
+      // 有 DSH bot：写一次署名（`session-…` 就是那只 bot 的 id）。
+      call = 0
+      const recordRunAuthor = vi.fn(() => true)
+      await createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
+        structuredModelInvocation: { invoke, invokeText } as never,
+        // 署名是编排器的依赖（不是仓库上的方法）：写运行行的那一次由它做。
+        recordRunAuthor,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      }).run({ analysisRunId: 'mi-ar-1' })
+      expect(recordRunAuthor).toHaveBeenCalledWith('mi-ar-1', 'session-rat-1')
+
+      // 产品侧作者（invokeText 不带 modelId）：一次也不许写——`null` 是「产品侧作者」，不是「不知道」。
+      call = 0
+      const noAuthor = vi.fn(() => true)
+      const productInvokeText = vi.fn(async () => ({ ok: true as const, text: prose[Math.min(call++, prose.length - 1)] ?? '' }))
+      await createAnalysisOrchestrator({
+        repository: createRepository({ getRun: () => runFixture('schedule.asia.open') }),
+        structuredModelInvocation: { invoke, invokeText: productInvokeText } as never,
+        recordRunAuthor: noAuthor,
+        sessionDialogue: true,
+        now: () => asOf, timeZone: () => 'UTC', idFactory: idFactory()
+      }).run({ analysisRunId: 'mi-ar-1' })
+      expect(noAuthor).not.toHaveBeenCalled()
+    })
+
     it('runs the dialogue for an open slot when it is switched on, and fails the run when Q1 cannot answer', async () => {
       const prose = [
         '上一轮价格小幅上行，成交没有明显放大。',
@@ -1098,8 +1132,9 @@ describe('analysisOrchestrator', () => {
         '急动性质：2 小时与前值同向，属突破区间。',
         '跨资产同步：美元 15 分钟跌 0.05%，纳指同向走强。',
         '接下来盯 24 小时相对强弱与美元 1 小时变化。',
-        '这一拍别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追',
-        '方向：偏多｜置信度：中'
+        // 顺序按配置来：**chip 在 plan 之前**（91d38ec1a 把置信度前移，动作那问要按它约束自己）。
+        '方向：偏多｜置信度：中',
+        '这一拍别追第一根。\n建议：等回踩确认再分批\n避免：在第一根放量里追'
       ]
       let asked = 0
       const invokeText = vi.fn(async () => ({ ok: true as const, text: answers[asked++] ?? '' }))

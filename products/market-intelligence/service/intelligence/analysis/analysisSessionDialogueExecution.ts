@@ -36,6 +36,11 @@ export type SessionDialogueOutcome =
     answers: Readonly<Partial<Record<string, string>>>
     /** 这一跑缺了哪几问、为什么：结构化缺口要跟着正文一起出去（见 record 的 `dataGaps`）。 */
     gaps: readonly Readonly<{ questionId: string; reason: string }>[]
+    /**
+     * 写这一跑的是哪只 bot（`session-…`）。对话路径以前只回文本，运行行因此永远没有署名，
+     * 时间轴上那一行就成了「这次没记录是谁写的」（2026-12-07 真机）。
+     */
+    authorBotId?: string
   }>
   | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
 
@@ -54,7 +59,10 @@ export type SessionDialogueExecutionInput = Readonly<{
   /** 手动宏观解读：把当前读数与门槛摆给模型看，并标明「未越线、不是触发证据」。 */
   manualRatesBrief?: boolean
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
-  invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<{ ok: true; text: string } | { ok: false; errorCode: string }>
+  invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<
+    | Readonly<{ ok: true; text: string; /** 写这一段的是哪只 bot（DSH 的 `session-…`）：运行行据此署名。 */ modelId?: string }>
+    | Readonly<{ ok: false; errorCode: string }>
+  >
   io?: Readonly<{
     begin: (input: Readonly<{ analysisRunId: string; callIndex: number; callKind: 'dialogue'; prompt: readonly StructuredModelMessage[]; modelProviderId: string | null; modelId: string | null; timeoutMs: number }>) => { id: string }
     complete: (input: Readonly<{ id: string; outputStatus: 'answered' | 'transport-error'; output?: string }>) => void
@@ -104,6 +112,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       clock: (iso) => iso.slice(11, 16)
     })
   }))
+  let authorBotId: string | undefined
   const dialogue = await runSessionOpenDialogue({
     // 问题与骨架都从配置来：新增一档只加配置。
     // 问题集的名字就是档位自己的名字：日志与用例按它认出「这一跑走的是哪一档」。
@@ -125,6 +134,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
         ? { ok: false as const, errorCode: 'text-invoker-missing' }
         : await input.invokeText({ taskId: input.runId, messages: [...asked], timeoutMs: marketAnalysisInvocationPolicy.modelTimeoutMs, abortSignal: input.signal })
       if (io) input.io?.complete({ id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error', ...(answer.ok ? { output: answer.text } : {}) })
+      // 只填一次：一次运行只有一个作者（重放不该改署名）。
+      if (answer.ok && authorBotId === undefined && typeof answer.modelId === 'string' && answer.modelId !== '') authorBotId = answer.modelId
       return answer
     },
     // 切片按**人话**渲染（一条一行）：模型不用从原始 JSON 里自己找数，消息体积也小一个量级。
@@ -155,7 +166,10 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     }))
   })
   if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
-  return { kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps }
+  return {
+    kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps,
+    ...(authorBotId === undefined ? {} : { authorBotId })
+  }
 }
 
 /**
