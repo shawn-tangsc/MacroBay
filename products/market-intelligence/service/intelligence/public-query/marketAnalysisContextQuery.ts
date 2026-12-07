@@ -15,6 +15,8 @@ import {
 } from '../../../contracts/marketAnalysisContracts'
 import type { CrossAssetRange, CrossAssetSnapshot } from '../../../contracts/crossAssetObservationContracts'
 import { crossAssetAnalysisRanges } from '../cross-asset/crossAssetAnalysisWindows'
+import { crossAssetCaveatsOf } from './crossAssetDomainCaveats'
+import { safeProject } from './domainObservationMerge'
 import type { AgentSafeEvidenceRef } from './queryContracts'
 import type { MarketIntelligencePublicQueryService as PublicQueryService } from './publicQueryService'
 import { readAnalysisCalendarMonth } from './marketAnalysisCalendarReader'
@@ -62,7 +64,9 @@ type MarketAnalysisContextQueryService = Pick<PublicQueryService, 'queryFearGree
   // reader exactly like an unavailable answer.
   Partial<Pick<PublicQueryService, 'queryMarketDivergence' | 'querySentimentOptionsCard'>> &
   Partial<Pick<PublicQueryService,
-    'queryMacroEconomicCalendarMonth' | 'queryMarketCalendarMonth' | 'queryMacroMarketSnapshot' | 'queryMacroRatesSnapshot' | 'queryPolicyPath'>>
+    'queryMacroEconomicCalendarMonth' | 'queryMarketCalendarMonth' | 'queryMacroMarketSnapshot' | 'queryMacroRatesSnapshot' | 'queryPolicyPath'>> &
+  // 「上一次跨资产读取为什么没答」：四态（未接线 / 抛错 / 校验拒 / 读到了）分开记，读者面只留一句。
+  Partial<Pick<PublicQueryService, 'getCrossAssetQueryFailure'>>
 
 export async function buildMarketAnalysisContext(
   input: MarketAnalysisContextInput,
@@ -121,7 +125,7 @@ export async function buildMarketAnalysisContext(
     } else {
       const month = input.asOf.slice(0, 7)
       const provider = readAnalysisCalendarMonth(marketQuery, { month, asOf: input.asOf })
-      safeProject(() => projectMacroCalendar({ official: undefined, provider }, input.asOf, facts, evidenceRefs, caveats, observations), observations, 'macro')
+      safeProject(() => projectMacroCalendar({ official: undefined, provider }, input.asOf, facts, evidenceRefs, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
       // 一页都没读成：域状态必须是不可用，不能被投影成「这个月没有事件」。
       if (provider.observations.length === 0 && provider.caveats.includes(marketCalendarObservationPolicy.caveats.pageUnavailable)) {
         observations.macro = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.macroCalendarUnavailable])
@@ -133,9 +137,9 @@ export async function buildMarketAnalysisContext(
     // the domain rather than replacing it, so a working rates read survives an empty calendar and a
     // gap one producer reports stays named in the caveats.
     const macroMarket = publicQueryService.queryMacroMarketSnapshot
-    safeProject(() => projectMacroMarket(macroMarket ? macroMarket() : undefined, input.asOf, facts, caveats, observations), observations, 'macro')
+    safeProject(() => projectMacroMarket(macroMarket ? macroMarket() : undefined, input.asOf, facts, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
     const macroRates = publicQueryService.queryMacroRatesSnapshot
-    safeProject(() => projectMacroRates(macroRates ? macroRates() : undefined, input.asOf, facts, caveats, observations), observations, 'macro')
+    safeProject(() => projectMacroRates(macroRates ? macroRates() : undefined, input.asOf, facts, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
     // The policy path is the fourth macro producer, and the only asynchronous one: it joins the
     // meeting date, the venue's odds, the target range, the latest SEP and the last vote into the
     // same context the freeze will persist. A disabled source answers `disabled` and contributes
@@ -143,7 +147,7 @@ export async function buildMarketAnalysisContext(
     const policyPath = publicQueryService.queryPolicyPath
     if (policyPath) {
       const policyRead = await safeQuery(() => policyPath({ asOf: input.asOf }))
-      safeProject(() => projectPolicyPath(policyRead ?? { state: 'unavailable' }, input.asOf, facts, caveats, observations), observations, 'macro')
+      safeProject(() => projectPolicyPath(policyRead ?? { state: 'unavailable' }, input.asOf, facts, caveats, observations), observations, 'macro', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
     }
   } else observations.macro = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
@@ -155,12 +159,12 @@ export async function buildMarketAnalysisContext(
 
   if (requestedDomains.includes('capital')) {
     const result = await safeQuery(() => publicQueryService.queryCapitalConditionsSnapshot({ asOf: input.asOf }))
-    safeProject(() => projectCapital(result, divergence, input.asOf, facts, caveats, observations), observations, 'capital')
+    safeProject(() => projectCapital(result, divergence, input.asOf, facts, caveats, observations), observations, 'capital', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
   } else observations.capital = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('sentiment')) {
     const legs = await readSentimentLegs(publicQueryService, input.asOf, safeQuery)
-    safeProject(() => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment')
+    safeProject(() => projectSentiment(legs.index, legs.indexSeries, legs.skew, divergence, input.asOf, facts, caveats, observations), observations, 'sentiment', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
   } else observations.sentiment = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('funding')) {
@@ -170,7 +174,7 @@ export async function buildMarketAnalysisContext(
       safeQuery(() => publicQueryService.queryFundingRateHistory({ asOf: input.asOf })),
       safeQuery(() => publicQueryService.queryOpenInterestHistory({ asOf: input.asOf, window: '24h' }))
     ])
-    safeProject(() => projectFunding(result, positioning, input.asOf, facts, caveats, observations), observations, 'funding')
+    safeProject(() => projectFunding(result, positioning, input.asOf, facts, caveats, observations), observations, 'funding', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
   } else observations.funding = observation('missing', 'missing', 0, 0, ['domain-not-requested'])
 
   if (requestedDomains.includes('cross-asset')) {
@@ -182,7 +186,9 @@ export async function buildMarketAnalysisContext(
       const snapshot = await safeQuery(() => publicQueryService.queryCrossAssetSnapshot({ range, asOf: input.asOf, knowledgeAt: input.asOf }))
       if (snapshot) snapshots.set(range, snapshot)
     }
-    safeProject(() => projectCrossAsset(snapshots, input.asOf, facts, caveats, observations), observations, 'cross-asset')
+    safeProject(() => projectCrossAsset(snapshots, input.asOf, facts, caveats, observations), observations, 'cross-asset', MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable)
+    crossAssetCaveatsOf({ caveats, snapshots: [...snapshots.values()], asOf: input.asOf,
+      failure: publicQueryService.getCrossAssetQueryFailure?.() ?? null, log: (line) => console.warn(line) })
   } else observations['cross-asset'] = observation('not-comparable', 'missing', 0, 0, ['domain-not-requested'])
 
   attachQueryEvidence(facts, evidenceRefs, input.asOf)
@@ -243,14 +249,6 @@ export async function buildMarketAnalysisContext(
     return { state: 'unavailable', errorCode: MARKET_ANALYSIS_ERROR_CODES.contextTooLarge }
   }
   return output
-}
-
-function safeProject(project: () => void, observations: Partial<Record<AnalysisDomain, MarketAnalysisDomainObservation>>, domain: AnalysisDomain): void {
-  try {
-    project()
-  } catch {
-    observations[domain] = observation('unavailable', 'unavailable', 0, 0, [MARKET_ANALYSIS_CONTEXT_CAVEATS.queryUnavailable])
-  }
 }
 
 export function formatMarketAnalysisContextAcceptanceMarker(details: Readonly<{

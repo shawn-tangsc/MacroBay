@@ -498,6 +498,42 @@ describe('market analysis data-access matrix', () => {
     expect(bare.state === 'available' && bare.missingDomains).toContain('cross-asset')
   })
 
+  it('says which cross-asset legs were not read, and stays silent when the domain is simply not wired', async () => {
+    // 四态分开（Chief 2026-12-07）：整段失败 / 部分腿缺 / 未接线。未接线**一条 caveat 都不写**——
+    // 否则 headless 与测试装配每跑一条假故障，读者收到的是假警报。
+    const whole = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async () => undefined,
+        getCrossAssetQueryFailure: () => 'threw:timeout'
+      }))
+    expect(whole.state).toBe('available')
+    if (whole.state === 'available') expect(whole.caveats).toContain('cross-asset-read-failed')
+
+    const partial = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
+        getCrossAssetQueryFailure: () => null
+      }))
+    expect(partial.state).toBe('available')
+    if (partial.state === 'available') {
+      const legs = partial.caveats.find(caveat => caveat.startsWith('cross-asset-legs-missing:'))
+      // 码后面跟读者可读名（不印 metric id）。
+      expect(legs).toBeDefined()
+      expect(legs).toMatch(/纳指|BTC|ETH|美元|黄金/u)
+    }
+
+    // 未接线：即使读不到，也不许写任何跨资产 caveat。
+    const notWired = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+      contextQueryService({
+        queryCrossAssetSnapshot: async () => undefined,
+        getCrossAssetQueryFailure: () => 'not-wired'
+      }))
+    expect(notWired.state).toBe('available')
+    if (notWired.state === 'available') {
+      expect(notWired.caveats.filter(caveat => caveat.startsWith('cross-asset-'))).toEqual([])
+    }
+  })
+
   it('rejects an invalid maxFacts value instead of silently restoring the default', async () => {
     await expect(buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF, maxFacts: 0 }, contextQueryService()))
       .resolves.toEqual({ state: 'unavailable', errorCode: 'analysis-context-max-facts-invalid' })

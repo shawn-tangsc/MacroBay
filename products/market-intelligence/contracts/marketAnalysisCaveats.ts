@@ -21,6 +21,16 @@ export const MARKET_ANALYSIS_CONTEXT_CAVEATS = Object.freeze({
    * **契约改动待架构师签。**
    */
   newsSentimentNoneInWindow: 'news-sentiment-none-in-window',
+  /**
+   * 跨资产这一域**整段没读到**（所有窗口都取不到）。读者面只说到「没读到」，技术原因进日志。
+   * **待架构师签。**
+   */
+  crossAssetReadFailed: 'cross-asset-read-failed',
+  /**
+   * 只有**部分腿**没读到。码后面跟读者可读的腿名（`cross-asset-legs-missing:纳指、美元`）——
+   * 读者要知道缺的是哪几条，而不是「跨资产有问题」。**待架构师签。**
+   */
+  crossAssetLegsMissing: 'cross-asset-legs-missing',
   /** 期权偏斜这一路读不到（指数还在时也要写进缺口：两条腿不许互相顶替）。 */
   optionSkewUnavailable: 'option-skew-unavailable',
   /** 偏斜历史还没攒满分析窗口（r48 AC-15）：结论不得据此声称历史水位 / 长期均值。 */
