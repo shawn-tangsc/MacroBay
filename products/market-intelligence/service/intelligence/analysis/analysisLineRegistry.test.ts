@@ -329,8 +329,18 @@ it('时间轴标题写那条新闻，推送带上原文链接（2026-12-07 真�
     // 行标题＝那条新闻的标题，不再是市场线模板。
     expect(entry.safeTitle).toBe(newsTitle)
     expect(entry.safeTitle).not.toBe('市场分析已生成')
-    // 推送把原文链接交出去（印不印在正文里由构造器一处决定）。
-    expect(notifyAnalysisConclusion.mock.calls[0]![0]).toMatchObject({ sourceUrl: newsUrl })
+    // 推送正文按五段模板渲：第一行固定文案、第二行真实时刻 + 来源，链接在最后一段。
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
+    const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
+    expect(push.startsWith('刚刚收到消息\n')).toBe(true)
+    expect(push).toContain(newsUrl)
+    expect(push).toContain('原文链接')
+    // 不再是旧拼法（身份行前置那一套）。
+    expect(push).not.toContain('【中】')
+    // 英文那一份第一行是固定句，不泄漏中文。
+    const english = notice.bodyByLanguage?.['en-US'] ?? ''
+    expect(english.startsWith('Just received')).toBe(true)
+    expect(english).not.toContain('刚刚收到消息')
   } finally {
     repository.close()
   }
@@ -351,6 +361,55 @@ it('快照里没有原文链接时不编一个：标题回落线名，推送不�
     // 触发事实没有 subjectLabel 时不给假标题，但也不能留空——空标题会让整行被判不可读。
     expect(entry.safeTitle).toBe('舆情解读')
     expect(notifyAnalysisConclusion.mock.calls[0]![0]).not.toHaveProperty('sourceUrl')
+  } finally {
+    repository.close()
+  }
+})
+
+it('推送正文就是五段模板：补跑不写「刚刚」，无链接时整段不出现', async () => {
+  // 补跑窗 3 小时：第一行仍按用户定的固定文案，但第二行必须是**真实时刻**，读者自己看得出先后。
+  const repository = createMarketAnalysisRepository({ filePath: ':memory:' })
+  try {
+    repository.appendEventGroup(group)
+    const triggered = snapshot(true)
+    const facts = [{ ...triggered.facts[0]!, subjectLabel: '某条新闻标题' }]
+    const publishAt = '2026-09-25T06:00:00.000Z'
+    const evidenceRefs = [{ ...triggered.evidenceRefs[0]!, publishedAt: publishAt, occurredAt: publishAt }]
+    const withNews = {
+      ...triggered,
+      facts,
+      evidenceRefs,
+      snapshotHash: buildAnalysisSnapshotHash({
+        profileId: 'crypto-market-analysis-v1', asOf, dataCutoff: asOf, facts,
+        missingDomains: [], caveats: [], evidenceRefs
+      })
+    } as typeof triggered
+    repository.appendSnapshot(withNews)
+    const run = createAnalysisRunService({ repository, now: () => asOf, idFactory: () => 'mi-ar-news-catchup' }).enqueue({
+      analysisKind: 'news', moduleId: 'news-sentiment', eventGroupId: group.id,
+      snapshotId: withNews.id, snapshotHash: withNews.snapshotHash, analysisPhase: 'initial', triggerKey: 'news.manual'
+    }).run
+    expect(repository.claimRun(run.id, later)).toBe(true)
+    const notifyAnalysisConclusion = vi.fn(async (_notice: Record<string, unknown>) => undefined)
+    await lineFor('news').persist(run, newsBody, {
+      repository, snapshot: withNews, now: later, idFactory: () => 'mi-as-catchup',
+      timeZone: 'UTC', proseLanguage: 'zh-CN', notifyAnalysisConclusion
+    })
+    const notice = notifyAnalysisConclusion.mock.calls[0]![0] as { bodyByLanguage?: Record<string, string> }
+    const push = notice.bodyByLanguage?.['zh-CN'] ?? ''
+    const lines = push.split('\n')
+    expect(lines[0]).toBe('刚刚收到消息')
+    // 第二行是真实时刻（带日期与分钟），不是「刚刚」。
+    expect(lines[1]).toContain('09-25')
+    expect(lines[1]).toContain('06:00')
+    expect(lines[1]).not.toContain('刚刚')
+    // 五段标题按口径顺序出现。
+    const order = ['发生了什么', '影响哪个市场', '我的判断'].map(title => push.indexOf(title))
+    expect(order.every(index => index >= 0)).toBe(true)
+    expect([...order].sort((left, right) => left - right)).toEqual(order)
+    // 这一份快照没有 URL：链接段整段不出现，也没有空括号。
+    expect(push).not.toContain('原文链接')
+    expect(push).not.toContain('()')
   } finally {
     repository.close()
   }

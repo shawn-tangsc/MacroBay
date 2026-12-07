@@ -53,6 +53,14 @@ export type AnalysisLinePersistDeps = Readonly<{
   idFactory: () => string
   proseLanguage?: 'zh-CN' | 'en-US'
   /**
+   * 读者时区：新闻线要把「真实时刻」按读者时区写进推送第一段（`刚刚收到消息` 下面那一行）。
+   *
+   * 以前 persist 没有时区入口，所以身份行只能由校验算好传下来；推送的五段模板同样要时间行，
+   * 这里补一个入口，免得为了一个时间串再复制一份格式化。缺省按 UTC 格式化——宁可时区不同，
+   * 也不许把时刻写成「刚刚」。
+   */
+  timeZone?: string
+  /**
    * 新闻身份行（校验时按读者时区算好，随结果流下来）。
    *
    * 为什么必须从校验传下来、不在 persist 重算：重算要时区，而 persist 没有时区入口；

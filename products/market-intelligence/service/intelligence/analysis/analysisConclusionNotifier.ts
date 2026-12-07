@@ -44,11 +44,12 @@ export type AnalysisConclusionNotice = Readonly<{
   sourceAgentId?: string
   occurredAt: string
   /**
-   * 这条结论背后那篇原文的公开链接（舆情解读用）。
+   * 这一条推送的正文**按语言给好**（舆情解读五段模板的渲染结果）。
    *
-   * 有就附在正文末尾，没有就不传——**不印空括号、不印「链接：」后面空着**。读者要能点开核对原话。
+   * 给了就用它，不再用 `summary` 包出来的那份——模板是唯一实现（用户 2026-12-07），
+   * 推送侧再拼一次就是第二份文案。
    */
-  sourceUrl?: string
+  bodyByLanguage?: Readonly<Record<AnalysisPushLanguage, string>>
 }>
 
 export type AnalysisConclusionNotifierDeps = Readonly<{
@@ -124,7 +125,7 @@ export function createAnalysisConclusionNotifier(deps: AnalysisConclusionNotifie
         ...(notice.sourceAgentId === undefined ? {} : { sourceAgentId: notice.sourceAgentId }),
         ...buildAnalysisConclusionRequest({
           summary: notice.summary,
-          ...(notice.sourceUrl === undefined ? {} : { sourceUrl: notice.sourceUrl }),
+          ...(notice.bodyByLanguage === undefined ? {} : { bodyByLanguage: notice.bodyByLanguage }),
           ...(notice.sessionPlan === undefined ? {} : { sessionPlan: notice.sessionPlan }),
           direction: notice.conclusionDirection,
           // 标题按这次运行的来源取（一处判据在 `triggerOriginOf`）；认不出写「来源未知」。

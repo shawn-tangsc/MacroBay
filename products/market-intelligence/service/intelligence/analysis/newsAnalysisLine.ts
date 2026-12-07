@@ -6,6 +6,9 @@ import type { AnalysisLine } from './analysisLineRegistry'
 import { sourceAgentIdOfRun } from './analysisSourceAgent'
 import { repairableRejection } from './analysisModelRepair'
 import { buildPublishedTimeline, makeAnalysisRecordId } from './analysisRecordBuilders'
+import { renderNewsInterpretationText } from './newsInterpretationTemplate'
+import { analysisConclusionPushPolicy } from './analysisConclusionPush'
+import { formatShellInstant } from '@platform/ui/time/shellTimeFormat'
 import { buildNewsAnalysisMessages } from './newsAnalysisPrompt'
 import { toSummaryParagraphs, validateNewsInterpretation } from './newsValidation'
 import { withNewsIdentityLine } from './analysisNewsIdentityRule'
@@ -108,6 +111,22 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
     // 保护另有一套，就在 notifier 里（同一故事每天一条、模块每天 30 条、去重、免打扰），
     // 那是闸，不是「手动不推」这种按来源开的豁免——把豁免写在入口上，两条入口就会慢慢长出两套。
     if (deps.notifyAnalysisConclusion === undefined) return
+    // 推送正文按**五段模板**渲（用户 2026-12-07 定的最终形状），一处实现：
+    // `renderNewsInterpretationText` 也是提示词读的那一份，这里只把代码该填的三项交进去——
+    // 真实时刻（读者时区）、来源名、原文链接。段 2/3/4 从这份结构化记录取，不自造句子。
+    const publishedAt = deps.snapshot.evidenceRefs
+      .find(ref => ref.evidenceRefId === triggeredFact?.evidenceRefId)?.publishedAt ?? null
+    const pushBodyOf = (language: 'zh-CN' | 'en-US'): string => renderNewsInterpretationText({
+      whenText: publishedAt === null || publishedAt.length === 0
+        ? deps.now
+        : formatShellInstant(publishedAt, { timeZone: deps.timeZone ?? 'UTC', locale: language, precision: 'minute' }),
+      ...(triggeredFact?.sourceLabel === undefined ? {} : { sourceLabel: triggeredFact.sourceLabel }),
+      what: `${body.what.actor}${body.what.action}`.trim(),
+      market: body.what.whyRelated.trim(),
+      judgement: `${analysisConclusionPushPolicy.conclusionDirectionTerms[language][body.outlook.direction]}。${body.outlook.mechanism.trim()}`,
+      ...(newsUrl === undefined ? {} : { sourceUrl: newsUrl })
+    }, language)
+    const noticeBody = { 'zh-CN': pushBodyOf('zh-CN'), 'en-US': pushBodyOf('en-US') } as const
     try {
       await deps.notifyAnalysisConclusion({
         runId: run.id,
@@ -120,8 +139,8 @@ export const newsAnalysisLine: AnalysisLine = Object.freeze({
         ...(sourceAgentIdOfRun(run) === undefined ? {} : { sourceAgentId: sourceAgentIdOfRun(run) }),
         cutoff: deps.snapshot.asOf,
         summary: summaryText,
-        // 原文链接随推送走：读者能点开核对原话。取不到就不传（推送里不印空括号）。
-        ...(newsUrl === undefined || newsUrl.trim().length === 0 ? {} : { sourceUrl: newsUrl.trim() }),
+        // 正文交给模板那一份：链接、段序、标题都在里面，这里不再拼一遍。
+        bodyByLanguage: noticeBody,
         conclusionDirection: body.outlook.direction,
         occurredAt: deps.now
       })

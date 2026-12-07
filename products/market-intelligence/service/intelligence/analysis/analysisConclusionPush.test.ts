@@ -121,40 +121,30 @@ describe('who gets woken up', () => {
   })
 })
 
-describe('原文链接（舆情解读那一条）', () => {
-  const request = (sourceUrl?: string) => buildAnalysisConclusionRequest({
+describe('正文按语言给好时原样用（舆情解读五段模板）', () => {
+  const request = (bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>) => buildAnalysisConclusionRequest({
     summary: '据报道，某公司宣布裁员。这会压低风险偏好。',
     direction: 'bearish',
     triggerKey: 'news.manual',
     cutoff: '2026-12-07T15:24:00.988Z',
     occurredAt: '2026-12-07T15:24:00.988Z',
     centerOnly: false,
-    ...(sourceUrl === undefined ? {} : { sourceUrl })
+    ...(bodyByLanguage === undefined ? {} : { bodyByLanguage })
   })
-  const bodyOf = (sourceUrl?: string): string => {
-    const copy = request(sourceUrl).rendered?.['zh-CN'] as { body?: string } | undefined
+  const bodyOf = (bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>, language: 'zh-CN' | 'en-US' = 'zh-CN'): string => {
+    const copy = request(bodyByLanguage).rendered?.[language] as { body?: string } | undefined
     return copy?.body ?? ''
   }
 
-  it('把链接单独一行贴在正文末尾：裸 URL，各渠道都能自动识别成可点', () => {
-    const url = 'https://www.binance.com/en/square/post/396159281387645'
-    const text = bodyOf(url)
-    expect(text).toContain(url)
-    // 独立一行：前面空一行，不和正文挤在同一句里。
-    expect(text.endsWith(`\n\n${url}`)).toBe(true)
-    // 不拼 markdown 方括号：纯文本渠道里那会变成噪声。
-    expect(text).not.toContain('](')
+  it('给了模板渲好的正文就逐字用，推送侧不再包一层', () => {
+    // 模板是唯一实现（用户 2026-12-07）：这里再拼一次，就是「提示词写一套、推送印一套」的第二份文案。
+    const rendered = '刚刚收到消息\n12-07 15:24 · 币安广场\n\n发生了什么\n某公司宣布裁员。'
+    expect(bodyOf({ 'zh-CN': rendered, 'en-US': 'Just received' })).toBe(rendered)
+    expect(bodyOf({ 'zh-CN': rendered, 'en-US': 'Just received' }, 'en-US')).toBe('Just received')
   })
 
-  it('没有链接就不附：不印空括号，也不印「链接：」后面空着', () => {
-    const text = bodyOf()
-    expect(text).not.toContain('https://')
-    expect(text).not.toContain('()')
-    expect(text).not.toContain('链接：')
-  })
-
-  it('不是 http(s) 的一律不附：宁可没有链接，也不印一个点了没用的东西', () => {
-    expect(bodyOf('javascript:alert(1)')).not.toContain('javascript:')
+  it('没给模板正文时仍走 summary（市场线那条路不受影响）', () => {
+    expect(bodyOf()).toContain('据报道，某公司宣布裁员')
   })
 })
 

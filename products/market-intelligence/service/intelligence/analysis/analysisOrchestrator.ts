@@ -564,7 +564,7 @@ export function createAnalysisOrchestrator(deps: Readonly<{
         ...(validatedParagraphs === undefined ? {} : { paragraphs: validatedParagraphs }),
         repository: deps.repository,
         snapshot,
-        now: deps.now(),
+        now: deps.now(), timeZone: deps.timeZone(),
         idFactory: deps.idFactory,
         ...(proseLanguage === undefined ? {} : { proseLanguage }),
         ...(validated.identityLine === undefined ? {} : { identityLine: validated.identityLine }),

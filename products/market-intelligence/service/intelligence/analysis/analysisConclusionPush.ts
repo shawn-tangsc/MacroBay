@@ -3,7 +3,7 @@ import type { NotificationSubmitRequest } from '@platform/notifications/contract
 import type { AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { TriggerOriginCategory } from '../../../contracts/analysisTriggerOrigin'
 import { analysisTriggerSourcePolicy } from './analysisTriggerSourcePolicy'
-import { appendSourceUrl, firstClause, firstSentenceEnd } from './analysisConclusionText'
+import { firstClause, firstSentenceEnd } from './analysisConclusionText'
 
 /**
  * AI 分析结论推送（N12）的**判定层**：只回答"这一条要不要推、推给谁、句子写成什么"。
@@ -462,14 +462,18 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
   cutoff: string
   occurredAt: string
   centerOnly: boolean
-  /** 原文链接（舆情解读那条）：贴法见 `appendSourceUrl`（独立一行裸 URL，不是 http(s) 的不附）。 */
-  sourceUrl?: string
+  /**
+   * 正文**按语言给好**（舆情解读的五段模板渲的那一份）。给了就原样用，不再走 `summary`。
+   *
+   * 五段模板是唯一实现：这里再拼一次，就是「提示词写一套、推送印一套」那种第二份文案。
+   */
+  bodyByLanguage?: Readonly<Record<'zh-CN' | 'en-US', string>>
 }>): Omit<NotificationSubmitRequest, 'eventTypeId'> {
   const body = buildAnalysisConclusionBody({
     summary: input.summary, direction: input.direction,
     ...(input.sessionPlan === undefined ? {} : { sessionPlan: input.sessionPlan })
   })
-  const bodyText = appendSourceUrl(body.text, input.sourceUrl)
+  const bodyIn = (language: 'zh-CN' | 'en-US'): string => input.bodyByLanguage?.[language] ?? body.text
   const badgeKey = analysisConclusionPushBadgeKeyOf({
     moduleId: input.originModuleId ?? undefined,
     category: input.originCategory ?? 'unknown'
@@ -478,8 +482,8 @@ export function buildAnalysisConclusionRequest(input: Readonly<{
     dedupeVars: { builder: 'template', vars: { triggerKey: input.triggerKey, cutoff: input.cutoff } },
     ...(input.centerOnly ? { narrowedDisruptionLevels: ['center'] as const } : {}),
     rendered: {
-      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyText),
-      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyText)
+      'zh-CN': renderedCopyFor('zh-CN', input.originCategory ?? 'unknown', badgeKey, bodyIn('zh-CN')),
+      'en-US': renderedCopyFor('en-US', input.originCategory ?? 'unknown', badgeKey, bodyIn('en-US'))
     },
     actions: [],
     occurredAt: input.occurredAt
