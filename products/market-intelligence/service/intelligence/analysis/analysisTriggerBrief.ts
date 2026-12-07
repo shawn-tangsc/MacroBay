@@ -56,7 +56,7 @@ export type TriggerBriefEntry = Readonly<{
   ruleId: string
   severity: string
   observedAt: string
-  window: Readonly<{ unit: string; amount: number }>
+  window: Readonly<{ unit: string; amount: number; bucketMs?: number }>
   readings: readonly Readonly<{ label: string; value: string; unit: string; threshold?: string }>[]
   flags: readonly string[]
 }>
@@ -94,8 +94,13 @@ export function triggerBriefOf(input: Readonly<{
       ruleId: signal.ruleId,
       severity: signal.severity,
       observedAt: signal.observedAt,
-      // 机读窗口留在这里（`minute 15`），**渲染时**才写成人话——存结构、不存句子。
-      window: { unit: signal.window.unit, amount: signal.window.amount },
+      // 机读窗口留在这里（`minute 15` / `buckets 1`），**渲染时**才写成人话——存结构、不存句子。
+      // 桶还带自己的时长（`bucketMs`）：市场状态的一桶就是 15 分钟，读者要看到「15 分钟」而不是「1 桶」。
+      window: {
+        unit: signal.window.unit,
+        amount: signal.window.amount,
+        ...('bucketMs' in signal.window && typeof signal.window.bucketMs === 'number' ? { bucketMs: signal.window.bucketMs } : {})
+      },
       readings,
       flags
     })
@@ -108,10 +113,20 @@ export function triggerBriefOf(input: Readonly<{
  *
  * 只认账本里真会出现的那几种单位；认不出的写「这一档」，**不猜、不编单位**。
  */
-function windowText(window: Readonly<{ unit: string; amount: number }>, zh: boolean): string {
+function windowText(window: Readonly<{ unit: string; amount: number; bucketMs?: number }>, zh: boolean): string {
+  // 桶：一桶就是 `bucketMs` 那么长（市场状态是 15 分钟），读者要的是时长，不是「1 桶」。
+  if (window.unit === 'buckets' || window.unit === 'bucket') {
+    const totalMs = (window.bucketMs ?? 0) * window.amount
+    if (totalMs > 0 && totalMs % 60_000 === 0) {
+      const minutes = totalMs / 60_000
+      return zh ? `${minutes} 分钟` : `${minutes} minutes`
+    }
+    return zh ? `${window.amount} 个时段` : `${window.amount} buckets`
+  }
   const units: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
-    minute: ['分钟', 'minute'], hour: ['小时', 'hour'], bucket: ['个时段', 'bucket'],
-    day: ['天', 'day'], 'trading-days': ['个交易日', 'trading day'], week: ['周', 'week']
+    minute: ['分钟', 'minute'], minutes: ['分钟', 'minute'], hour: ['小时', 'hour'], hours: ['小时', 'hour'],
+    day: ['天', 'day'], days: ['天', 'day'], 'trading-days': ['个交易日', 'trading day'],
+    week: ['周', 'week'], weeks: ['周', 'week']
   })
   const entry = units[window.unit]
   const singular = window.amount === 1

@@ -54,6 +54,30 @@ describe('市场状态信号的触发读数', () => {
     expect(lines[0]).not.toContain('sharp-move-btc')
   })
 
+  it('renders a 15-minute bucket as “15 分钟”, not as “1 桶”', () => {
+    // 真账本行的形状（2026-12-06T12:45Z 那次 sharp-move-btc）：window 是 `buckets 1`，桶长 15 分钟。
+    // 读者要的是时长；把 `buckets 1` 原样给模型，正文里就会冒出「1 桶」。
+    const row = {
+      signalCount: 1,
+      signals: [{
+        severity: 'medium' as const, observedAt: '2026-12-06T12:45:00.000Z',
+        window: { unit: 'buckets' as const, amount: 1, bucketMs: 900_000, upperBoundMs: 900_000 },
+        values: { returnPercent: 3.0109, thresholdPercent: 1.5 }, moduleId: 'market-state' as const,
+        ruleId: 'sharp-move-btc', asset: null
+      }]
+    }
+    const lines = triggerBriefLines({
+      entries: triggerBriefOf({ language: 'zh-CN', evidence: row })!,
+      language: 'zh-CN',
+      ruleName: () => 'BTC 急动',
+      clock: () => '20:45'
+    })
+    expect(lines[0]).toContain('BTC 急动')
+    expect(lines[0]).toContain('15 分钟')
+    expect(lines[0]).not.toContain('桶')
+    expect(lines[0]).not.toContain('buckets')
+  })
+
   it('writes only the reading when the ledger has no threshold, and never invents one', () => {
     // 账本缺阈值就只写读数：从读数倒推一个阈值，等于替规则编参数。
     const lines = triggerBriefLines({ entries: triggerBriefOf({ language: 'zh-CN', evidence: marketState({ observedPercent: 0.2 }) })!, language: 'zh-CN' })
