@@ -299,11 +299,22 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   'US.MICHIGAN_INFLATION_5Y.NONE.LEVEL': 2,
   'US.MICHIGAN_SENTIMENT.NONE.LEVEL': 2,
   'US.PARTICIPATION_RATE.SA.RATE': 2,
-  'US.RETAIL_SALES.NSA.YOY': 2,
-  'US.RETAIL_SALES.SA.MOM': 2,
+  // 零售销售：**清掉标准表里不存在的变体**（用户 2026-12-07）。`_EX_AUTOS` / `_EX_GAS_AUTOS`
+  // 与 `.SA.MOM` / `.NSA.YOY` 四个码在标准表里一行都没有，登记它们等于登记一个永远判不中的判据。
+  // 真实存在的是 `.NONE.MOM` / `.NONE.AMOUNT` / `_CONTROL_GROUP.SA.MOM`；前两个的组与名字
+  // 还没补上（见本轮报告），所以这里暂时只留对照组。
   'US.RETAIL_SALES_CONTROL_GROUP.SA.MOM': 2,
-  'US.RETAIL_SALES_EX_AUTOS.SA.MOM': 2,
-  'US.RETAIL_SALES_EX_GAS_AUTOS.SA.MOM': 2,
+  // 这一轮批准升二级的码（只登记三张表里都已存在的那几个；零售销售与新屋销售的 `.NONE`
+  // 变体还缺组/名字，单独跟进）。
+  'US.PPI.NSA.YOY': 2,
+  'US.JOLTS_OPENINGS.SA.COUNT': 2,
+  'US.DURABLE_GOODS_ORDERS.SA.MOM': 2,
+  'US.CONSTRUCTION_SPENDING.SA.MOM': 2,
+  'US.EXISTING_HOME_SALES.SA.MOM': 2,
+  'US.NEW_HOME_SALES.SA.COUNT': 2,
+  'US.TRADE_BALANCE.NONE.DIFF': 2,
+  'US.PERSONAL_INCOME.SA.MOM': 2,
+  'US.PERSONAL_SPENDING.SA.MOM': 2,
   'US.UNEMPLOYMENT_U6.SA.RATE': 2,
   // **ADP 小非农**（用户 2026-12-02「日历里怎么没有 ADP 小非农」）：库里一直有这条
   // （`US.ADP.SA.CHANGE`，名表也有「ADP 就业人数变动 / ADP 就业」），但**从没登记分级**，

@@ -150,7 +150,7 @@
       "why": "期次推算白名单（只有 3 个初请码允许按发布结构推周次）：写的是码本身，必须在这里；新增要改这份数据并发版过评审。"
     },
     "service/intelligence/macro-calendar/marketCalendarReleaseGroups.ts": {
-      "count": 269,
+      "count": 274,
       "why": "指标→组/分级/主测度的数据表本身：它就是那张事实表，不是抄件"
     },
     "service/intelligence/macro-calendar/marketCalendarZeroXRouterSourceMappings.ts": {
@@ -160,6 +160,14 @@
     "service/intelligence/macro-calendar/narwhal-calendar/narwhalSeriesPrimaryMetric.ts": {
       "count": 52,
       "why": "Narwhal 系列 → 主测度码：外部系列名的落地位置"
+    },
+    "contracts/macro/crossAssetEventFamilies.ts": {
+      "count": 38,
+      "why": "跨资产名字带的事件族镜像（显示层）：成员是产品码表那套写法，按族归并同一发布的多个测度。它就是那份显示判断表。"
+    },
+    "service/intelligence/analysis/fixtures/calendar-release-snapshot-2026-12-01.json": {
+      "count": 1,
+      "why": "分析线的日历发布快照夹具（2026-12-01 真库那一期）：夹具必须用真实码，否则测的是假数据。"
     }
   }
 }

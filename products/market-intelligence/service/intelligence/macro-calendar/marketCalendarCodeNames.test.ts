@@ -177,6 +177,12 @@ const SOURCE_STYLE_FILES = [
     reason: '德源映射：键是德语原文串，值是德源那套码（`DE.…`），不是 US 标准码。'
   },
   {
+    path: 'contracts/macro/crossAssetEventFamilies.ts',
+    reason: '跨资产名字带的事件族镜像（2026-12-04）：它按**显示族**归并同一发布的多个测度，'
+      + '成员取自产品码表那套写法（含未季调变体 `US.PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM` 等）。'
+      + '这是显示层的族名表，不是运行时身份——那些码不该进名字表，进名字表等于给同一概念开第二个名字。'
+  },
+  {
     path: 'service/intelligence/macro-calendar/marketCalendarPendingProductCodePairs.ts',
     optional: true,
     reason: 'R45 的「一指标两码」挂起清单：picked / deferred 两个码都取自产品码表那套，'
