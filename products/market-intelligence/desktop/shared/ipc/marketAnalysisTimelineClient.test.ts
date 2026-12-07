@@ -247,6 +247,22 @@ describe('marketAnalysisTimelineClient', () => {
     }
   })
 
+  /**
+   * 2026-12-07 09:5x：「立即分析」的链路下拉。选了才带 `moduleId`；不选时载荷**逐字**还是老形状
+   * （连这个键都不出现）——默认项不是新行为。
+   */
+  it('sends the picked chain, and leaves the default payload byte-identical', async () => {
+    const invoke = vi.fn(async () => ({ itemId: 'item-1', queued: true }))
+    vi.stubGlobal('window', { platform: { products: { invoke } } })
+    await marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh', undefined, 'fear-greed')
+    expect(invoke).toHaveBeenLastCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { mode: 'refresh', moduleId: 'fear-greed' })
+    await marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh')
+    expect(invoke).toHaveBeenLastCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { mode: 'refresh' })
+    // 按组重跑（「重新生成这一条」）也能带模块：组里没有条目的那类正是走这条。
+    await marketAnalysisTimelineClient.requestInitialAnalysis(undefined, 'refresh', 'mi-eg-1', 'open-interest')
+    expect(invoke).toHaveBeenLastCalledWith('market-intelligence', 'marketAnalysis.requestInitialAnalysis', { eventGroupId: 'mi-eg-1', moduleId: 'open-interest' })
+  })
+
   it('carries "the freeze is still running" as preparing, not as a failed request', async () => {
     // 主进程回答 `preparing:true` 表示冻结作业还在跑、只是没在观察窗里结束。它与「提交成功」
     // 不是同一条消息：界面要说「正在准备，不用再点」，而不是「请求未成功」。

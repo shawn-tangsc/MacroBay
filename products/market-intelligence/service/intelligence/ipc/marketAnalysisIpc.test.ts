@@ -159,6 +159,22 @@ describe('marketAnalysisIpc', () => {
     await expect(call({ eventGroupId: 'mi-eg-signal', moduleId: 7 })).rejects.toThrow('analysis-invalid-request')
   })
 
+  /**
+   * 2026-12-07 09:5x：「立即分析」的链路下拉。选了就把模块 id 交给运行排期；不选时**调用形状**
+   * 与加下拉之前逐字相同（四个参数，没有第五个）——默认项不是新行为。
+   */
+  it('forwards the picked chain to the run, and keeps the default call shape', async () => {
+    const { handlers, sessions, repository } = harness()
+    const call = handlers.get(MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis)!
+    await expect(call({ mode: 'refresh', moduleId: 'fear-greed' })).resolves.toMatchObject({ queued: true })
+    expect(sessions.requestInitialAnalysis).toHaveBeenLastCalledWith(undefined, undefined, 'refresh', 'manual', { moduleId: 'fear-greed' })
+    await expect(call({ mode: 'refresh' })).resolves.toMatchObject({ queued: true })
+    expect(sessions.requestInitialAnalysis).toHaveBeenLastCalledWith(undefined, undefined, 'refresh', 'manual')
+    // 不能空跑的两档（辰龙要绑一场发布、申猴按新闻条目触发）不在白名单里：拒绝，不猜。
+    await expect(call({ mode: 'refresh', moduleId: 'macro-calendar' })).rejects.toThrow('analysis-invalid-request')
+    await expect(call({ mode: 'refresh', moduleId: 'news-sentiment' })).rejects.toThrow('analysis-invalid-request')
+  })
+
   it('supports timeline pagination through the product IPC boundary', async () => {
     const { handlers, repository } = harness()
     // 时间轴现在会在这一层 await 日报读口再合并，所以调用方是异步的。

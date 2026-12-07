@@ -7,6 +7,7 @@
  */
 import type { AnalysisConclusion, AnalysisConclusionDirection } from '../../../contracts/marketAnalysisContracts'
 import type { ModuleSignalModuleId } from '../../../contracts/moduleSignal'
+import type { AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
 import type { MarketAnalysisTimelineReadFailure } from './marketAnalysisTimelineReadFailure'
 
 /** Structured "what changed" for a run, safe for the renderer. */
@@ -313,8 +314,11 @@ export type MarketAnalysisTimelineClient = Readonly<{
   /**
    * `itemId` 与 `eventGroupId` 二选一：前者是「这一条入队了」，后者是「这一组整体重跑入队了」
    * （模块信号与定时盘口建的组没有条目，按组冻结——两者都不许抹成空字符串糊过去）。
+   *
+   * `moduleId`（用户 2026-12-07）：「立即分析」下拉里选的那条分析链路。不带＝盘口（酉鸡），
+   * 与加下拉之前逐字一致；`mode: 'refresh'` 才带它（首次生成没有下拉）。
    */
-  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string) => Promise<
+  requestInitialAnalysis: (retryRunId?: string, mode?: 'initial' | 'refresh', eventGroupId?: string, moduleId?: AnalysisManualModuleId) => Promise<
     | { state: 'queued'; itemId: string; preparing?: true }
     | { state: 'queued'; eventGroupId: string; preparing?: true }
     | { state: 'unavailable'; reason: 'not-eligible' | 'not-ready' | 'provider-not-ready' | 'insufficient-evidence' | 'internal-failure' | 'failed' | 'already-available' }

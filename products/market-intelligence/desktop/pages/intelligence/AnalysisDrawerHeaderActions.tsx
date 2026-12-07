@@ -1,10 +1,10 @@
 import { Button } from 'antd'
-import { RefreshCw, Settings2 } from 'lucide-react'
+import { Settings2 } from 'lucide-react'
 
 import { IconButton } from '@platform/ui/components/icon-button'
-import { LoadingSpinner } from '@platform/ui/components/loading'
 
 import { analysisRunInFlight } from './analysisRunInFlight'
+import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
 /**
@@ -20,20 +20,20 @@ const SETTINGS_LABEL_KEY = 'pages.intelligence.portal.analysisTimeline.settings'
 
 export function AnalysisDrawerHeaderActions({ timeline, text, onOpenFailures, onOpenSettings }: Readonly<{
   timeline: Pick<UseMarketAnalysisTimelineResult, 'state' | 'requestState' | 'requestRefreshAnalysis'>
-  text: Readonly<{ refreshAnalysis: string; failureList: string; settings: string }>
+  text: Readonly<{ refreshAnalysis: string; failureList: string; settings: string; runTarget: AnalysisRunTargetText }>
   onOpenFailures: () => void
   onOpenSettings: () => void
 }>): React.ReactElement {
   const inFlight = analysisRunInFlight(timeline)
   return <>
-    <Button
-      aria-busy={inFlight || undefined}
-      disabled={inFlight}
-      icon={inFlight ? <LoadingSpinner size="sm" /> : <RefreshCw aria-hidden="true" size={14} />}
-      onClick={() => void timeline.requestRefreshAnalysis()}
+    <AnalysisRunTargetButton
+      inFlight={inFlight}
+      label={text.refreshAnalysis}
+      onRun={target => void timeline.requestRefreshAnalysis(target)}
       size="small"
-      type="text"
-    >{text.refreshAnalysis}</Button>
+      text={text.runTarget}
+      variant="text"
+    />
     <Button onClick={onOpenFailures} size="small" type="text">{text.failureList}</Button>
     <IconButton
       ariaLabelKey={SETTINGS_LABEL_KEY}

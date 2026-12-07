@@ -104,7 +104,7 @@ describe('日报行在组件里', () => {
         timeline, timelineText: text, onOpenDetail: () => undefined,
         onOpenDailyBriefing: (edition) => opened.push(edition),
         onOpenSettings: () => undefined, onOpenFailures: () => undefined,
-        text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings }
+        text: { refreshAnalysis: text.refreshAnalysis, failureList: 'failureList', settings: text.settings, runTarget: text.runTarget }
       })
     }
     const container = document.createElement('div')

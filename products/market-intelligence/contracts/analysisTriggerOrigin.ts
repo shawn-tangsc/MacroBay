@@ -134,18 +134,23 @@ export function triggerOriginOf(input: Readonly<{
   // ① 触发方式：定时盘口、读者自己那一路、日历刷新。
   const schedule = SCHEDULE_KEY.exec(triggerKey)
   if (schedule) return { kind: 'schedule', category: 'scheduledOpen', detail: SCHEDULE_DETAIL[schedule[1]!] }
-  // 面板上的「立即分析」是**手动触发盘口**（用户 2026-12-06）：没有 moduleId 的那两条 manual
-  // 归「定时盘口」、署名酉鸡；详情里「重新生成某条结论」带 moduleId，仍是读者重跑、跟那一条的生肖。
-  const manualWithoutModule = (input.moduleId ?? null) === null
-  if (triggerKey === 'manual.refresh') {
-    return manualWithoutModule
-      ? { kind: 'manual', category: 'scheduledOpen', detail: 'manual-refresh' }
-      : { kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' }
-  }
-  if (triggerKey === 'manual.initial') {
-    return manualWithoutModule
-      ? { kind: 'manual', category: 'scheduledOpen', detail: 'manual-initial' }
-      : { kind: 'manual', category: 'readerRerun', detail: 'manual-initial' }
+  /**
+   * 手动入口的落款（用户 2026-12-07 09:5x：「立即分析」加了链路下拉）。
+   *
+   * - **不带模块**（默认酉鸡）＝「定时盘口」：与加下拉之前逐字一致，向后兼容；
+   * - **带了模块**＝读者选的那一档：时间轴显示「🐯 寅虎 · 恐惧贪婪」，**不是**「读者重跑」——
+   *   读者选的是「跑哪条分析链路」，不是「把一条已有结论再生成一遍」；
+   * - 带了模块但认不出（不在闭集里）仍落「读者重跑」：手动入口的事实没变，但推断不出是哪一档，
+   *   不猜一个模块名给他看。
+   */
+  if (triggerKey === 'manual.refresh' || triggerKey === 'manual.initial') {
+    const detail = triggerKey === 'manual.refresh' ? 'manual-refresh' : 'manual-initial'
+    const manualModuleId = input.moduleId ?? null
+    if (manualModuleId === null) return { kind: 'manual', category: 'scheduledOpen', detail }
+    const category = Object.hasOwn(MODULE_CATEGORY, manualModuleId)
+      ? MODULE_CATEGORY[manualModuleId as ModuleSignalModuleId]
+      : 'readerRerun'
+    return { kind: 'manual', category, detail }
   }
   if (triggerKey === 'news.manual') return { kind: 'manual', category: 'readerRerun', detail: 'manual-news' }
   // 日历刷新不是「读者重跑」：它由数据落地引起，读者没点任何东西。

@@ -1,5 +1,6 @@
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineClient'
 import { AnalysisDrawerHeaderActions } from './AnalysisDrawerHeaderActions'
+import type { AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { MarketAnalysisTimeline, type MarketAnalysisTimelineText } from './MarketAnalysisTimeline'
 import type { UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 
@@ -28,7 +29,7 @@ export function AnalysisDrawerTimeline({ timelineText, timeline, onOpenDetail, o
    * 窄档它们在抽屉标题行里，这里不重复画——一屏仍然各只有一颗。
    */
   showHeaderActions?: boolean
-  text: Readonly<{ refreshAnalysis: string; failureList: string; settings: string }>
+  text: Readonly<{ refreshAnalysis: string; failureList: string; settings: string; runTarget: AnalysisRunTargetText }>
 }>): React.ReactElement {
   return <section className="mi-analysis-drawer__timeline">
     {showHeaderActions ? <header className="mi-analysis-drawer__section-head">

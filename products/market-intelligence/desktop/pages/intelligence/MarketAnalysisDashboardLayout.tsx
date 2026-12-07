@@ -336,7 +336,7 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
     onOpenFailures={() => setTimelineOpen(true)}
     onOpenSettings={onOpenAnalysisSettings ?? (() => setAnalysisSettingsOpen(true))}
     showHeaderActions={!compact}
-    text={{ refreshAnalysis: text.analysisTimeline.refreshAnalysis, failureList: text.analysisDrawer.failureList, settings: text.analysisTimeline.settings }}
+    text={{ refreshAnalysis: text.analysisTimeline.refreshAnalysis, failureList: text.analysisDrawer.failureList, settings: text.analysisTimeline.settings, runTarget: text.analysisTimeline.runTarget }}
     timeline={timeline}
     timelineText={timelineText}
   />
@@ -476,7 +476,8 @@ export function MarketAnalysisDashboardLayout({ children, text, locale, onOpenSe
           text={{
             refreshAnalysis: text.analysisTimeline.refreshAnalysis,
             failureList: text.analysisDrawer.failureList,
-            settings: text.analysisTimeline.settings
+            settings: text.analysisTimeline.settings,
+            runTarget: text.analysisTimeline.runTarget
           }}
           timeline={timeline}
         />}

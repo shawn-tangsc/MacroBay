@@ -72,10 +72,12 @@ export const marketAnalysisTimelineClient: MarketAnalysisTimelineClient = {
       return value as MarketAnalysisAttempt
     } catch { return null }
   },
-  async requestInitialAnalysis(retryRunId, mode = 'initial', eventGroupId) {
+  async requestInitialAnalysis(retryRunId, mode = 'initial', eventGroupId, moduleId) {
     try {
       if (!window.platform?.products?.invoke) return { state: 'unavailable', reason: 'failed' }
-      const payload = eventGroupId ? { eventGroupId } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode } : {}
+      // 选了链路才带 `moduleId`：不带就还是老载荷（逐字不变），默认项因此不是新形状。
+      const withModule = moduleId === undefined ? {} : { moduleId }
+      const payload = eventGroupId ? { eventGroupId, ...withModule } : retryRunId ? { retryRunId } : mode === 'refresh' ? { mode, ...withModule } : {}
       const result = await window.platform.products.invoke(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.requestInitialAnalysis, payload)
       // 入队的对象有两种：一条条目，或一整组（模块信号与定时盘口建的组没有条目）。两种都认，
       // 但不接受别的形状——第三个键、空串都不算，免得把「服务端改了契约」当成成功。

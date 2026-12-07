@@ -8,6 +8,7 @@ export { briefingEntryOf, mergeHallEntries } from './hallBriefingMerge'
 import { analysisWorkspacePolicy } from '../../../contracts/analysisWorkspaceContracts'
 import { isAlreadyAvailableError, withReadTimeout } from './marketAnalysisTimelineRead'
 import { createAnalysisRequestRunner, type AnalysisRegenerateResult } from './marketAnalysisRequestRunner'
+import type { AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
 
 // Kept importable from here: callers and tests already name this module.
 export { isAlreadyAvailableError } from './marketAnalysisTimelineRead'
@@ -105,7 +106,8 @@ export type UseMarketAnalysisTimelineResult = Readonly<{
   /** 失败页翻下一页；`nextCursor` 为 null 时什么都不做。 */
   loadMoreFailedRuns: () => void
   requestInitialAnalysis: () => Promise<void>
-  requestRefreshAnalysis: () => Promise<void>
+  /** `target`＝「立即分析」下拉里选的那条链路；不传＝盘口（酉鸡），默认行为不变。 */
+  requestRefreshAnalysis: (target?: AnalysisRunTargetKey) => Promise<void>
   /**
    * 按条「AI 解读」：**和「立即分析」共用同一套请求状态**（`loading` → `queued` → 同一个有界
    * 轮询），所以界面上只有一种「正在解析」，不会两个入口各转各的圈。返回业务结果，让调用方按

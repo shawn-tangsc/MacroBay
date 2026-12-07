@@ -62,17 +62,37 @@ describe('triggerOriginOf', () => {
       .toEqual({ kind: 'schedule', category: 'scheduledOpen', detail: 'slot-us' })
   })
 
-  it('shows the panel "run now" as the open it is, and a re-run of one conclusion as a reader re-run', () => {
+  it('shows the panel "run now" as the open it is', () => {
     // 用户 2026-12-06：面板上点「立即分析」= 手动触发盘口 → 酉鸡 · 定时盘口，不写「读者重跑」。
     expect(triggerOriginOf({ triggerKey: 'manual.refresh' }))
       .toEqual({ kind: 'manual', category: 'scheduledOpen', detail: 'manual-refresh' })
     expect(triggerOriginOf({ triggerKey: 'manual.initial' }))
       .toEqual({ kind: 'manual', category: 'scheduledOpen', detail: 'manual-initial' })
-    // 详情里「重新生成某条」带 moduleId：仍是读者重跑，署名跟被重跑那条。
+  })
+
+  /**
+   * 2026-12-07 09:5x：「立即分析」加了链路下拉，读者选哪一档就显示哪一档
+   * （**不是**「读者重跑」——他选的是跑哪条链，不是把一条已有结论再生成一遍）。
+   * 这条覆盖了 12-06 那条「带 moduleId 一律读者重跑」的旧口径。
+   */
+  it('shows the chain the reader picked from the run-now dropdown', () => {
     expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'market-state' }))
-      .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-refresh' })
-    expect(triggerOriginOf({ triggerKey: 'manual.initial', moduleId: 'fear-greed' }))
+      .toEqual({ kind: 'manual', category: 'marketStatus', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'fear-greed' }))
+      .toEqual({ kind: 'manual', category: 'fearGreed', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'capital' }))
+      .toEqual({ kind: 'manual', category: 'funds', detail: 'manual-refresh' })
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'open-interest' }))
+      .toEqual({ kind: 'manual', category: 'perpetualPosition', detail: 'manual-refresh' })
+    // 宏观页「叫辰龙解读」：同一个入口、同一个模块列，分类落到美债利率那一档。
+    expect(triggerOriginOf({ triggerKey: 'manual.refresh', moduleId: 'ust-rates' }))
+      .toEqual({ kind: 'manual', category: 'treasuryYield', detail: 'manual-refresh' })
+    // 认不出（不在闭集里）仍是读者重跑：手动入口的事实没变，但不猜一个模块名给他看。
+    expect(triggerOriginOf({ triggerKey: 'manual.initial', moduleId: 'no-such-module' as never }))
       .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-initial' })
+  })
+
+  it('keeps the item interpretation a reader re-run', () => {
     // 舆情按条解读不在这一档，不许被吞。
     expect(triggerOriginOf({ triggerKey: 'news.manual' }))
       .toEqual({ kind: 'manual', category: 'readerRerun', detail: 'manual-news' })

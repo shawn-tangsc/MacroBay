@@ -1,6 +1,7 @@
 import { formatShellYearMonth } from '@platform/ui/time/shellTimeFormat'
 import type { MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { agentRoles } from '../../../contracts/agentRoles'
+import { MODULE_ZODIAC, dshAnalysisRoleForTrigger } from '../../../contracts/analysisDshRoles'
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
 /**
@@ -76,17 +77,39 @@ export function broadcastExcerptOf(entry: MarketAnalysisTimelineEntry): string |
 }
 
 /**
+ * 作者那一列缺席时，用**这次运行的模块归属**兜底（用户 2026-12-07 09:5x：「立即分析」下拉选了某一档）。
+ *
+ * 为什么需要兜底：选了寅虎、运行却在作者解析之前就失败（例如 `text-invoker-missing`）时，
+ * `author_bot_id` 是空——那一行就成了「这次没记录是谁写的」，读者看不出自己点的是哪一档。
+ * 模块归属是运行行自己的列，不依赖作者解析，所以按它署那一枚生肖。
+ * 认不出（`null`／旧行／不在闭集里）就返回 `undefined`，仍然说「不知道」，不猜。
+ */
+function moduleZodiacKeyOf(moduleId: string | null | undefined, triggerKey: string | undefined): string | undefined {
+  if (typeof moduleId !== 'string') return undefined
+  if (Object.hasOwn(MODULE_ZODIAC, moduleId)) return MODULE_ZODIAC[moduleId]
+  // 手动入口的模块列还可以是 `ust-rates`（宏观页「叫辰龙解读」）：它不在信号闭集里，
+  // 落款由**唯一那处**角色解析按「触发键 + 模块」给（美债并进宏观发布，署辰龙）。
+  return dshAnalysisRoleForTrigger(triggerKey ?? 'manual.refresh', moduleId)?.zodiacKey
+}
+
+/**
  * 「这一版是谁写的」：作者角色键 → 徽记 + 名称（`agentRoles` 是唯一真源，不写死某个 bot）。
- * 三态：没这一列（旧主进程）→ 不知道；`null`（产品侧作者）→ 不知道；有值 → 那只生肖。
+ * 三态：没这一列（旧主进程）→ 不知道；`null`（产品侧作者）→ 落模块归属，再没有才是不知道；
+ * 有值 → 那只生肖。
  */
 export function authorSentencePrefixOf(
   entry: MarketAnalysisTimelineEntry,
   resolve: (key: string) => string
 ): string {
-  const roleKey = entry.authorRoleKey
-  const role = roleKey === undefined || roleKey === null
+  const roleKey = entry.authorRoleKey === undefined || entry.authorRoleKey === null
+    ? moduleZodiacKeyOf(entry.moduleId, entry.triggerKey)
+    : entry.authorRoleKey
+  // 两个来源的键不同：作者那列是 **agentId**（`zodiac-rooster`），模块归属那列是**徽记键**
+  // （`scheduledOpen`）。两处都认，别把其中一种当成人名。
+  const role = roleKey === undefined
     ? undefined
-    : agentRoles.find(candidate => candidate.agentId === roleKey)
+    : agentRoles.find(candidate => candidate.agentId === roleKey) ??
+      agentRoles.find(candidate => candidate.zodiacKey === roleKey)
   if (role === undefined) return resolve('pages.intelligence.portal.analysisTimeline.failureAuthorUnknown')
   return resolve('pages.intelligence.portal.analysisTimeline.failureAuthor').replace('{who}', `${role.emoji} ${role.title}`)
 }

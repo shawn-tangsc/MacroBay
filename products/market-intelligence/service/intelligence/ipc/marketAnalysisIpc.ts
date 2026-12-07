@@ -18,6 +18,8 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisCo
 const PRODUCT_ID = 'market-intelligence'
 
 import type { AnalysisTriggerSource } from '../analysis/analysisTriggerSourcePolicy'
+import type { AnalysisSessionSlot } from '../analysis/analysisSchedulePolicy'
+import { isAnalysisManualModuleId, type AnalysisManualModuleId } from '../../../contracts/analysisRunTargets'
 import type { MarketAnalysisSettings } from '../application/marketAnalysisSettings'
 
 export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, repository: MarketAnalysisRepository,
@@ -26,7 +28,11 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
   sessions: AnalysisSessionDependencies & {
     /** 按 (agentId, runId) 窄查这条运行的会话（与建会话同一个幂等键）；只读。 */
     findAgentSessionByAutomationRef?: (agentId: string, originRef: string) => Promise<{ id: string } | null>
-    requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource) => Promise<{ itemId: string; queued: true }>
+    /**
+     * 排一次分析。`options.moduleId` 是读者从「立即分析」下拉里选的链路（Chief 2026-12-07）；
+     * 不带就是盘口（酉鸡），与加下拉之前逐字一致。
+     */
+    requestInitialAnalysis?: (itemId: string | undefined, retryRunId: string | undefined, mode: 'initial' | 'refresh', source: AnalysisTriggerSource, options?: Readonly<{ slot?: AnalysisSessionSlot; moduleId?: AnalysisManualModuleId }>) => Promise<{ itemId: string; queued: true }>
     /** 读者「重新生成」的按组入口：组里没有条目（模块信号、定时盘口建的组）时走这一条。 */
     requestGroupCorrection?: (eventGroupId: string, triggerKey?: string, moduleId?: string) => Promise<{ eventGroupId: string; queued: true }>
     /** 只读：这条新闻有没有已有解读、是哪份证据的（R37）。 */
@@ -136,10 +142,10 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     if (mode !== undefined && mode !== 'initial' && mode !== 'refresh') throw new Error('analysis-invalid-request')
     if (mode === 'refresh' && retryRunId !== undefined) throw new Error('analysis-invalid-request')
     const eventGroupId = (payload as { eventGroupId?: unknown }).eventGroupId
-    // 宏观页「叫辰龙解读」（Chief 2026-12-07）：`manual.refresh` + 模块 `ust-rates`。
+    // 「立即分析」的链路下拉（Chief 2026-12-07）与宏观页「叫辰龙解读」都走这一列。
     // 只收白名单里的模块 id——别的值一律当非法请求，不猜、不回落成「无模块」（那会署酉鸡的名）。
     const moduleId = (payload as { moduleId?: unknown }).moduleId
-    if (moduleId !== undefined && moduleId !== 'ust-rates') throw new Error('analysis-invalid-request')
+    if (moduleId !== undefined && !isAnalysisManualModuleId(moduleId)) throw new Error('analysis-invalid-request')
     if (eventGroupId !== undefined) {
       // 「重新生成这一条」：同一事件组再分析一次，产生**新**记录；旧记录不动（结论可追溯）。
       // 仍走这一个入口——不是新 IPC，也不在旧记录上覆盖。
@@ -163,12 +169,19 @@ export function registerMarketAnalysisIpc(register: ProductIpcRegistrar, reposit
     // 原来这条走条目入口，周末没有合格情报就抛 `analysis-not-eligible`，按钮永远失败；
     // 现在退回「最近一次已发布结论那一组」，按组冻结新快照（新记录、旧记录保留）。
     try {
-      return await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual')
+      // 不选链路时**沿用原来的调用形状**（四个参数）：多传一个 `undefined` 也会把调用面改掉，
+      // 老用例按原形状钉着，改动就该是有意为之而不是顺手。
+      return moduleId === undefined
+        ? await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual')
+        : await sessions.requestInitialAnalysis(undefined, retryRunId, 'refresh', 'manual', { moduleId })
     } catch (error) {
       if (!String((error as Error)?.message ?? error).includes('analysis-not-eligible')) throw error
       const newest = repository.listTimeline({ limit: 1 }).items[0]
       if (!newest || !sessions.requestGroupCorrection) throw error
-      return sessions.requestGroupCorrection(newest.eventGroupId)
+      // 按组重跑也要带上读者选的那一档：模块信号与定时盘口建的组没有条目，走的正是这一条。
+      return moduleId === undefined
+        ? sessions.requestGroupCorrection(newest.eventGroupId)
+        : sessions.requestGroupCorrection(newest.eventGroupId, undefined, moduleId as string)
     }
   })
   register(PRODUCT_ID, MARKET_ANALYSIS_IPC_METHODS.readNewsInterpretation, async (payload) => {

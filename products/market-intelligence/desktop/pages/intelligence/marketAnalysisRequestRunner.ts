@@ -5,6 +5,7 @@ import type {
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { NewsInterpretationRequestView } from '../../shared/ipc/newsInterpretationClient'
 import type { AnalysisRequestFailure, AnalysisRequestState } from './marketAnalysisRequestState'
+import { analysisRunTargetModuleId, type AnalysisRunTargetKey } from '../../../contracts/analysisRunTargets'
 
 /**
  * 「请求一次分析、等它发布」的状态机：排队、有界轮询、终态判别、把拒绝与「跑了没发布」分开报。
@@ -32,7 +33,8 @@ export type AnalysisRegenerateResult =
 
 export type AnalysisRequestRunner = Readonly<{
   requestInitialAnalysis: () => Promise<void>
-  requestRefreshAnalysis: () => Promise<void>
+  /** `target`＝「立即分析」下拉里选的那条链路；不传＝盘口（酉鸡），默认行为不变。 */
+  requestRefreshAnalysis: (target?: AnalysisRunTargetKey) => Promise<void>
   requestItemAnalysis: (itemId: string) => Promise<NewsInterpretationRequestView>
   regenerateConclusion: (eventGroupId: string) => Promise<AnalysisRegenerateResult>
 }>
@@ -130,12 +132,13 @@ export function createAnalysisRequestRunner(deps: Readonly<{
    * A refusal (`already-available`, `not-ready`, an IPC error) is reported as `request`; a run
    * that finished without publishing is reported as `run`, so the surface can say which happened.
    */
-  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string): Promise<AnalysisRegenerateResult> => {
+  const enqueueRefresh = async (baselineEntryId: string | undefined, eventGroupId?: string, target?: AnalysisRunTargetKey): Promise<AnalysisRegenerateResult> => {
     deps.setRequestState('loading')
     deps.setRequestFailure(undefined)
     let result: Awaited<ReturnType<MarketAnalysisTimelineClient['requestInitialAnalysis']>>
     try {
-      result = await deps.client.requestInitialAnalysis(undefined, 'refresh', eventGroupId)
+      // 选了哪条链路就带哪一档；不选＝不带模块＝盘口（酉鸡），与加下拉之前逐字一致。
+      result = await deps.client.requestInitialAnalysis(undefined, 'refresh', eventGroupId, target === undefined ? undefined : analysisRunTargetModuleId(target))
     } catch (error) {
       // The service refuses with `analysis-already-available` when a usable analysis already exists —
       // including the run it just finished. That is not a failure to report as "not published".
@@ -177,11 +180,11 @@ export function createAnalysisRequestRunner(deps: Readonly<{
     return result
   }
 
-  const requestRefreshAnalysis = async (): Promise<void> => {
+  const requestRefreshAnalysis = async (target?: AnalysisRunTargetKey): Promise<void> => {
     // The retry after a contract rejection lives in the analysis orchestrator, not here: it must
     // also cover scheduled runs and runs whose panel is closed, and it re-asks against the same
     // frozen snapshot. The poll simply keeps waiting while that second answer is produced.
-    await enqueueRefresh(deps.latestEntryId())
+    await enqueueRefresh(deps.latestEntryId(), undefined, target)
   }
 
   /**

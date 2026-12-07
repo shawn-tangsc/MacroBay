@@ -121,7 +121,14 @@ describe('已切的生肖档位', () => {
     }
     const runs = [
       ...Object.keys(MODULE_ZODIAC).map((moduleId) => ({ triggerKey: `signal.${moduleId}.some-rule`, moduleId })),
-      { triggerKey: 'schedule.asia.open', moduleId: undefined }
+      { triggerKey: 'schedule.asia.open', moduleId: undefined },
+      // 「立即分析」的链路下拉（用户 2026-12-07 09:5x）：手动入口带模块时也必须找得到作者；
+      // 不带模块的默认路径仍是酉鸡（盘口）。
+      { triggerKey: 'manual.refresh', moduleId: 'market-state' },
+      { triggerKey: 'manual.refresh', moduleId: 'fear-greed' },
+      { triggerKey: 'manual.refresh', moduleId: 'capital' },
+      { triggerKey: 'manual.refresh', moduleId: 'open-interest' },
+      { triggerKey: 'manual.refresh', moduleId: undefined }
     ] as const
     for (const run of runs) {
       const author = dshAnalysisAuthorFor(run) as unknown as {

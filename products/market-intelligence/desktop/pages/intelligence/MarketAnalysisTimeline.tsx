@@ -1,8 +1,8 @@
 import { Button } from 'antd'
-import { ArrowLeft, ChevronRight, RefreshCw, Settings2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useShellLanguage } from '@platform/ui/shell/ShellLanguageContext'
-import { LoadingSpinner, LoadingState } from '@platform/ui/components/loading'
+import { LoadingState } from '@platform/ui/components/loading'
 import { StatusPill } from '@platform/ui/components/status-pill'
 import { Tabs } from '@platform/ui/components/tabs'
 import { STATE_VIEW_ACTION_KEYS, StateView } from '@platform/ui/components/state'
@@ -29,6 +29,7 @@ import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from '.
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
 import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { AnalysisEntryBadge } from './AnalysisEntryBadge'
+import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { AnalysisTriggerStatusLine } from './AnalysisTriggerStatusLine'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 
@@ -50,6 +51,7 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   tabsAria: string
   requestInitialAnalysis: string
   refreshAnalysis: string
+  runTarget: AnalysisRunTargetText
   initialAnalysisQueued: string
   initialAnalysisUnavailable: string
   analysisRefreshFailed: string
@@ -340,9 +342,9 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
               手动入口现在永远走市场线（`requestInitialMarketAnalysis` 不再分流去新闻解读），
               点它产出的就是市场分析，藏掉反而是把一个已经安全的入口藏起来。 */}
           {state.entries.length > 0 ? <div className="mi-analysis-timeline__reanalyse">
-            <Button aria-busy={analysisInFlight || undefined}
-              disabled={analysisInFlight} onClick={() => void timeline.requestRefreshAnalysis()}
-              icon={analysisInFlight ? <LoadingSpinner size="sm" /> : <RefreshCw aria-hidden="true" size={14} />}>{text.refreshAnalysis}</Button>
+            {/* 点「立即分析」先选跑哪一档（用户 2026-12-07 09:5x）：五条链路，默认酉鸡＝原行为。 */}
+            <AnalysisRunTargetButton inFlight={analysisInFlight} label={text.refreshAnalysis}
+              onRun={target => void timeline.requestRefreshAnalysis(target)} text={text.runTarget} />
           </div> : null}
         </div>
       </header>}

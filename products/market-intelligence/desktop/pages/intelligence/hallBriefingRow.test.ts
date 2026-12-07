@@ -28,10 +28,12 @@ const resolveText = (key: string): string => {
 
 describe('失败句子先说「谁写的」', () => {
   const resolve = (key: string): string => (key.endsWith('failureAuthor') ? '{who} 这一版：' : '这次没记录是谁写的：')
-  const failed = (authorRoleKey?: string | null) => ({
+  const failed = (authorRoleKey?: string | null, moduleId?: string | null) => ({
     id: 'run:x', eventGroupId: 'g', analysisRunId: 'r', kind: 'analysis' as const, status: 'failed' as const,
     occurredAt: '2026-12-06T05:41:36.000Z', summaryRef: null, safeTitle: '', safeExcerpt: null, direction: null, version: 1,
-    failureCode: 'analysis-missing-evidence', ...(authorRoleKey === undefined ? {} : { authorRoleKey })
+    failureCode: 'analysis-missing-evidence',
+    ...(authorRoleKey === undefined ? {} : { authorRoleKey }),
+    ...(moduleId === undefined ? {} : { moduleId })
   }) as never
   const text = { failureReasons: { 'analysis-missing-evidence': '对不上' } }
 
@@ -42,6 +44,21 @@ describe('失败句子先说「谁写的」', () => {
   it('says it was not recorded when the run carries no author, instead of inventing one', () => {
     expect(failureSentenceOf(failed(null), text, resolve)).toBe('这次没记录是谁写的：对不上')
     expect(failureSentenceOf(failed(undefined), text, resolve)).toBe('这次没记录是谁写的：对不上')
+  })
+
+  /**
+   * 用户 2026-12-07 09:5x：「立即分析」可以选链路，某档跑挂时失败文案要写清**是哪一档**。
+   *
+   * 作者那一列缺席（选了寅虎、却在作者解析之前就失败）时，按运行自己的模块归属署那一枚生肖——
+   * 不写就成了「这次没记录是谁写的」，读者看不出自己点的是哪一档。
+   */
+  it('names the chain the reader picked even when the author column is empty', () => {
+    expect(failureSentenceOf(failed(null, 'fear-greed'), text, resolve)).toBe('🐯 寅虎 · 恐惧贪婪 这一版：对不上')
+    expect(failureSentenceOf(failed(null, 'market-state'), text, resolve)).toBe('🐭 子鼠 · 市场状态 这一版：对不上')
+    // 美债那一档的落款仍是辰龙（宏观发布含美债，2026-12-03 定的对应关系）。
+    expect(failureSentenceOf(failed(undefined, 'ust-rates'), text, resolve)).toBe('🐉 辰龙 · 宏观发布 这一版：对不上')
+    // 认不出的模块 id 不猜：仍说「没记录」。
+    expect(failureSentenceOf(failed(null, 'no-such-module'), text, resolve)).toBe('这次没记录是谁写的：对不上')
   })
 })
 
