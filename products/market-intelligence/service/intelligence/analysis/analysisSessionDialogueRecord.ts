@@ -79,13 +79,14 @@ export function dialogueRecordOf(input: Readonly<{
   ])) as Record<'previous' | 'judgement' | 'expectation' | 'plan', string>
   const calendarEvent = profile.narrative.labels === 'calendar-event'
   /**
-   * 四段属于哪一档（写进记录，渲染按它选标题）：今天只有发布解读与资金面各有自己一套；
-   * 市场状态沿用既有行为（不写 kind），免得顺手改掉别的档的版面。
+   * 四段属于哪一档（写进记录，渲染按它选标题）：**每一档都写**（用户 2026-12-07 11:3x）。
+   *
+   * 原来只写发布解读与资金面，市场状态/恐惧贪婪/持仓不写 kind，渲染就回落到盘口那套标题——
+   * 子鼠的正文前面因此挂上「过去 8 小时」，读起来像结巴。档位标签本来就由配置给
+   * （`profile.narrative.labels`），没有理由在记录里丢掉它；旧记录没有 kind 的仍按盘口那套显示。
    */
-  const narratedKind = calendarEvent
-    ? 'calendar-event' as const
-    : profile.narrative.labels === 'capital' ? 'capital' as const : undefined
-  const eventNarrative = narratedKind === undefined ? undefined : { ...composed, kind: narratedKind }
+  const narratedKind = profile.narrative.labels
+  const eventNarrative = { ...composed, kind: narratedKind }
   /**
    * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
    * 盘口取动作那句、发布解读取第一段。首句取不到（那一问是缺口句）就落回第一段。

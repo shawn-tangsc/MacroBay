@@ -49,7 +49,11 @@ describe('analysisTimelineService', () => {
    * 盘口档的行正文是四段（用户 18:4x）：过去 8 小时 → 后面 8 小时预期 → 原因 → 操作建议。
    * 判据是行里出现这四个小标题，且「建议」「避免」各自成行；只给一句总结的旧行不受影响。
    */
-  it('renders the four session sections into the row body, in the reader order', () => {
+  /**
+   * 行里只放**正文第一句**（用户 2026-12-07 11:3x）：四段小标题是详情里的分段，
+   * 拼进行里会读成「过去 8 小时 这一拍动的是…」——小标题被当成了正文开头。
+   */
+  it('shows only the first sentence of the body in the row, never the section titles', () => {
     const service = createAnalysisTimelineService({
       timeZone: () => 'Asia/Shanghai',
       repository: {
@@ -67,16 +71,11 @@ describe('analysisTimelineService', () => {
     })
 
     const excerpt = service.listTimeline({ eventGroupId: 'mi-eg-1', limit: 50 }).items[0]!.safeExcerpt!
-    const lines = excerpt.split('\n')
-    expect(lines[0]).toBe('过去 8 小时')
-    expect(excerpt).toContain('后面 8 小时预期')
-    expect(excerpt).toContain('原因')
-    expect(excerpt).toContain('操作建议')
-    expect(excerpt.indexOf('后面 8 小时预期')).toBeLessThan(excerpt.indexOf('原因'))
-    // 建议与避免各自成行，不许并成一段。
-    expect(excerpt).toContain('建议：等回踩确认再分批\n避免：在第一根放量里追')
-    // 行里不再只显示那句总结。
-    expect(excerpt).not.toBe('这一盘别追高。')
+    // 正文第一句原样，不拼小标题、不带换行。
+    expect(excerpt).toBe('这一盘别追高。')
+    for (const title of ['过去 8 小时', '后面 8 小时预期', '原因', '操作建议']) {
+      expect(excerpt, `行里出现了小标题「${title}」`).not.toContain(title)
+    }
   })
 
   it('restores a complete assessment for a historical node whose stored excerpt was truncated', () => {

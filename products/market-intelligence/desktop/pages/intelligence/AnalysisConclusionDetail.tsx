@@ -18,6 +18,7 @@ import { analysisPosterBadgeForRun, type AnalysisPosterBadgeKey } from './analys
 import { triggerOriginOf, type TriggerOriginCategory, type TriggerOriginDetail } from '../../../contracts/analysisTriggerOrigin'
 import { triggerBasisOf, type TriggerBasisReading } from './analysisTriggerBasis'
 import { type AnalysisDirectionsText } from './AnalysisDirectionsBlock'
+import { sessionNarrativeTitlesOf } from './analysisConclusionNarrativeTitles'
 import { AnalysisDirectionCards } from './AnalysisDirectionCards'
 import { analysisConclusionDirectionPolicy, type AnalysisConclusionDirection } from './analysisConclusionDirectionPolicy'
 import type { AnalysisFailurePanelText } from './AnalysisFailurePanel'
@@ -188,13 +189,7 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   const bodyOf = (value: string | undefined): string =>
     value === undefined || value.trim() === '' ? text.sessionNarrative.missing : value.trim()
   /** 发布解读那档的四个标题；盘口那档用 sessionNarrative 那套。 */
-  const sessionTitles = sessionNarrative?.kind === 'calendar-event'
-    ? { previous: text.calendarEventNarrative.event, expectation: text.calendarEventNarrative.transmission, judgement: text.calendarEventNarrative.variables, plan: text.calendarEventNarrative.scenarios }
-    : sessionNarrative?.kind === 'market-state'
-      ? { previous: text.marketStateNarrative.move, expectation: text.marketStateNarrative.sync, judgement: text.marketStateNarrative.nature, plan: text.marketStateNarrative.plan }
-      : sessionNarrative?.kind === 'capital'
-        ? { previous: text.capitalNarrative.flow, expectation: text.capitalNarrative.divergence, judgement: text.capitalNarrative.persistence, plan: text.capitalNarrative.plan }
-        : { previous: text.sessionNarrative.past, expectation: text.sessionNarrative.expectation, judgement: text.sessionNarrative.cause, plan: text.sessionNarrative.plan }
+  const sessionTitles = sessionNarrativeTitlesOf(sessionNarrative?.kind, text)
   const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
     <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
       <p className="mi-analysis-timeline__caveat">{bodyOf(value)}</p>
