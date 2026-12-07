@@ -151,8 +151,8 @@ const CALENDAR_EVENT_METRICS: Readonly<Record<string, readonly string[]>> = Obje
 const MARKET_STATE_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'move',
-    zh: '现在哪些资产在一起动？BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这一问没给到我」说成「市场上没有读数」。',
-    en: 'Which assets are moving together right now? For BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging, and how far each moved. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
+    zh: '第一句二选一，两种都要能独立读懂（用户 2026-12-07 14:50）：**这次有读数可依时**，先说刚刚发生了什么——哪条腿、哪个窗口、涨跌多少、在什么时刻，再把现在的状态接在同一句里；**没有可依的读数时，直接写现状**——现在是什么状态、处在什么位置、意味着什么。不管哪种情况，**一个字都不许写内部过程话**：「手动」「没有读数」「没有命中」都不进正文（上一行已经写了是谁发起的），**也不许编一个理由**。第二句起再说现在哪些资产在一起动：BTC、ETH、纳指、美元、黄金，谁跟谁同向、谁在背离，各自朝哪个方向、动了多少。**不足三条腿有读数时，不许用「共振」这个词**，要明说「现在只有加密在交易，其余腿未开市或未更新」，且不许据此给方向——那是时段造成的，不是行情。只用这次给到的读数；某条腿没有读数就说它缺，不拿别的腿替它，也不许把「这一问没给到我」说成「市场上没有读数」。',
+    en: 'Open with one of two sentences, and either must stand on its own (2026-12-07 14:50): **when this run has readings to go on**, say what just happened first — which leg, which window, how far it moved and at what time — then connect the current state in the same sentence; **when there are none, go straight to the state** — what it is, where it sits, and what it means. Either way, **never put an internal process remark in the body**: “by hand”, “no reading”, “nothing fired” are all out (the row above already says who started it), and **never invent a reason**. From the second sentence on, say which assets are moving together — for BTC, ETH, the Nasdaq 100, the dollar and gold: who is moving the same way, who is diverging, and how far each moved. **Use the word resonance only when at least three legs have readings**; otherwise say plainly that only crypto is trading and the other legs are closed or not updated, and do not draw a direction from it. Use only the readings given here; if a leg has no reading, say it is missing instead of standing in for it.'
   },
   {
     id: 'nature',
@@ -261,10 +261,12 @@ export const marketStateProfile: SessionProfile = Object.freeze({
     ] as const
   },
   planQuestionId: 'plan',
-  chipQuestionId: 'chip'
-  // 账本触发读数今天不覆盖市场状态（`triggerBriefRequired` 只认日历那条线），所以 `triggerBrief`
-  // 保持不开：判据类的那一问里「哪条规则命中、阈值多少」写缺口，不许从读数倒推。
-  // 覆盖到 market-state 之后再开，届时把键名登记进 `analysisTriggerBrief`。
+  chipQuestionId: 'chip',
+  // 触发读数只进第一问（`move`）：「刚刚发生了什么」那一段只能读账本，不许从读数倒推。
+  // 读数键已登记进 `analysisTriggerBrief`（急动 returnPercent/thresholdPercent、区间突破
+  // observedPercent/thresholdPercent）；账本没写阈值时那一段只写读数并注明「这次没有阈值读数」。
+  triggerBrief: true,
+  triggerBriefQuestionIds: ['move'] as const
 })
 
 /**
@@ -332,6 +334,11 @@ export const capitalProfile: SessionProfile = Object.freeze({
  *    要点名哪几路同向、哪几路分歧。
  * 3. **骨架只有第 1 问**：偏斜缺、多路缺都照常出结论，只缺自己那一段；时间结构那几个新事实
  *    还没进快照时走具名缺口，不判死。
+ * 4. **两态摘要**（用户 2026-12-07 二次纠正）：有触发读数先说「刚刚发生了什么」，没有就直接写现状；
+ *    「手动发起 / 没有触发读数」这类内部过程话一个字都不进正文（判定行已经写了谁触发）。
+ *    三要素恒定：当前情绪（第 1 问）→ 原因与结论（第 2 问六路 + 第 3 问价格）→ 未来预期（第 4 问）。
+ * 5. **动作固定收尾**：第 5 问是全文最后一段的操作建议（建议／避免各一行，不写数字与价位）；
+ *    芯片在它之前问，所以「置信度低只许观望／先不动／等确认、不许点名主攻」这一条执行得了。
  */
 const FEAR_GREED_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   // ①水平与变化 + ②时间结构：档位、上一档、变化点数、档内连续天数、一年分位与基数。
@@ -363,8 +370,8 @@ const FEAR_GREED_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = Obj
 const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
   {
     id: 'previous',
-    zh: '第一句先说**刚刚发生了什么**，再把这个位置意味着什么接在同一句里：是情绪跳变触发的，就从哪一档掉到哪一档、跨了几档、变化了多少点，再说这是这一年里最低的一档、罕见的恐慌，还是常态的回撤，以及对持仓风险意味着什么——这一句就是这一行的摘要。**不许用只念数字的句子开头**，「6 分、比上次低 2 分、没换档」这样单独成句就是不合格；**也不许编触发理由**，这次是你手动发起的就写「这次是你手动发起的」，没有触发读数就不要安一个。第二句起再给读数：现在情绪在哪一档、往哪走（档位直接引用，不要按分数自己划）、比上一份变了多少点、有没有换档、在这档连续待了几天（直接引用档内连续天数）、这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
-    en: 'Open with one sentence that says **what just happened** and then what this level means, in the same sentence: if a jump in sentiment triggered this, say which band it fell from and to, how many bands it crossed and by how many points, then whether this is the lowest band of the year, a rare panic, or an ordinary pullback, and what it implies for the risk a position carries — that sentence is this row\'s summary. **Do not open with a sentence that only reads out numbers**; “6 points, 2 lower than last time, same band” as a sentence on its own does not pass. **Do not invent a trigger reason either**: if the reader started this by hand, write “you started this one by hand”; with no trigger reading, do not supply one. From the second sentence on, give the readings: which band sentiment is in and where it is heading (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, how many days it has stayed in this band, and whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
+    zh: '第一句二选一，两种都要能独立读懂：**有触发读数时**，先说刚刚发生了什么变化——从哪一档掉到哪一档、跨了几档、变化了多少点，再把现在的状态接在同一句里；**没有触发读数时，直接写现状**——当前情绪是什么状态、处在什么位置、意味着什么。不管有没有触发读数，**一个字都不许写内部过程话**：「这次是你手动发起的」「没有触发读数」「无触发」都不许进正文（判定行已经写了是谁触发的）。这一句就是这一行的摘要，**不许用只念数字的句子开头**，「6 分、比上次低 2 分、没换档」这样单独成句就是不合格。第二句起再给读数：现在情绪在哪一档、往哪走（档位直接引用，不要按分数自己划）、比上一份变了多少点、有没有换档、在这档连续待了几天（直接引用档内连续天数）、这一年算不算极值——提到分位就必须同时报基数天数，不足 300 天不提分位。缺哪个数就说缺哪个，不要拿别的数顶。',
+    en: 'Open with one of two sentences, and either must stand on its own: **when there is a trigger reading**, say what just changed — which band it fell from and to, how many bands it crossed and by how many points — then connect the current state in the same sentence; **when there is no trigger reading, go straight to the state** — what sentiment is, where it sits, and what it means. With or without a trigger reading, **never put an internal process remark in the body**: “you started this one by hand”, “no trigger reading”, “no trigger” are all out (the judgement row already says who started it). That sentence is this row\'s summary, so **do not open with a sentence that only reads out numbers**; “6 points, 2 lower than last time, same band” on its own does not pass. From the second sentence on, give the readings: which band sentiment is in and where it is heading (quote the band, do not re-derive it from the score), the points changed since the previous reading and whether the band changed, how many days it has stayed in this band, and whether this is a one-year extreme — quoting a percentile requires naming its basis in days; below 300 days, do not mention a percentile. If a reading is missing, say which one; do not substitute another.'
   },
   {
     id: 'judgement',
@@ -382,14 +389,14 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
     en: 'Which stage is this? The first sentence must give the call itself — capitulation, continuation, crowding, or blunting, pick one — with one clause on which legs decided it; **never list conditions without the call**; a run of “what would count as a turn” with no stage named does not pass. From the second sentence on, give the turn conditions: name the reading, its direction and the boundary, with no price targets and no “historically it usually”.'
   },
   {
-    id: 'plan',
-    zh: '该怎么做？先用一句话说这份情绪对持仓的含义（不是指数会怎么走），然后另起两行固定写「建议：…」「避免：…」；这两行只写动作（不追、减半、分批、等确认再进、先不动），不写数字、百分比、价位或仓位。依据不足就两侧都写「依据不足，先不动」。',
-    en: 'What should the reader do? One sentence on what this sentiment means for a position (not where the index is going), then two fixed lines: 建议 and 避免 — actions only (do not chase, halve, scale in, wait for confirmation, stand aside), no numbers, percentages, price levels or position sizes. With too little to go on, write “too little to act on” on both lines.'
-  },
-  {
     id: 'chip',
     zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。方向指这份情绪对风险偏好的含义，不是指数本身的涨跌。指数在极度恐惧或极度贪婪档时不许给「震荡」；给不出方向就写「暂不判断」并说缺哪一路；证据打架写「信号冲突」并说哪两路。偏斜缺、或多路证据缺两路以上，置信度不许给「高」。不要写别的。',
     en: 'One line only: direction (偏多 / 偏空 / 震荡) and confidence (高 / 中 / 低). The direction is what this sentiment means for risk appetite, not where the index is going. In the extreme-fear or extreme-greed band, do not answer 震荡; if no direction can be judged, write 暂不判断 and name the missing leg; if the evidence conflicts, write 信号冲突 and name the two legs. With the skew missing, or two or more legs missing, the confidence may not be 高. Nothing else.'
+  },
+  {
+    id: 'plan',
+    zh: '该怎么做？这一段是全文最后一段的**操作建议**：先用一句话说这份情绪对持仓的含义（不是指数会怎么走），然后另起两行固定写「建议：…」「避免：…」；这两行只写动作（不追、减半、分批、等确认再进、先不动），不写数字、百分比、价位或仓位。**芯片置信度是「低」时，这里只许写观望／先不动／等确认，不许点名主攻品种，也不许说分批跟进**——置信度低还给主攻，是把不确定当确定卖。依据不足就两侧都写「依据不足，先不动」。',
+    en: 'What should the reader do? This is the **last section of the body — the action call**: one sentence on what this sentiment means for a position (not where the index is going), then two fixed lines: 建议 and 避免 — actions only (do not chase, halve, scale in, wait for confirmation, stand aside), no numbers, percentages, price levels or position sizes. **When the chip\'s confidence is 低, this section may only say stand aside / do not act yet / wait for confirmation; it must not name a primary instrument and must not suggest scaling in** — a low-confidence call that names a primary target sells uncertainty as certainty. With too little to go on, write “too little to act on” on both lines.'
   }
 ])
 export const fearGreedProfile: SessionProfile = Object.freeze({

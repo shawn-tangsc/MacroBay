@@ -72,7 +72,7 @@ function questionIdOf(message: string): string | undefined {
 
 function harness(
   invokeText: SessionDialogueExecutionInput['invokeText'],
-  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired' | 'triggerBriefManual'>> = {}
+  extras: Partial<Pick<SessionDialogueExecutionInput, 'triggerEvidence' | 'triggerBriefRequired'>> = {}
 ) {
   return runSessionOpenDialogueForRun({
     runId: 'mi-ar-fear-greed',
@@ -178,17 +178,23 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     expect(asked.judgement).not.toContain('## 触发证据')
   })
 
-  it('degrades to “you started this by hand” instead of inventing a reason', async () => {
+  it('injects nothing at all when a manual run has no trigger reading', async () => {
     const asked: Record<string, string> = {}
     await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
       const content = messages.map((message) => message.content).join('\n')
       const id = questionIdOf(content) ?? 'unknown'
       asked[id] = content
       return { ok: true as const, text: ANSWERS[id] ?? '' }
-    }), { triggerBriefManual: true })
+    }))
 
-    expect(asked.previous).toContain('这次是你手动发起的')
-    // 手动不是缺口：不许写成「没拿到触发证据」。
+    // 手动发起：没有「刚刚发生了什么」可写，所以一段触发读数都不注入……
+    expect(asked.previous).not.toContain('## 触发证据')
+    // ……而且**不许**把「没有触发读数」当成一句话塞进正文（用户 2026-12-07 二次纠正）。
+    expect(asked.previous).not.toContain('这次是读者手动发起的，账本里没有触发读数')
     expect(asked.previous).not.toContain('没拿到触发证据')
+    // 题面本身把两态与禁令写死：有触发先说变化、没有就直接写现状、过程话不许进正文。
+    expect(asked.previous).toContain('有触发读数时')
+    expect(asked.previous).toContain('没有触发读数时，直接写现状')
+    expect(asked.previous).toContain('内部过程话')
   })
 })

@@ -73,8 +73,15 @@ export type SessionDialogueExecutionInput = Readonly<{
   triggerBriefRequired?: boolean
   /** 手动宏观解读：把当前读数与门槛摆给模型看，并标明「未越线、不是触发证据」。 */
   manualRatesBrief?: boolean
-  /** 读者手动发起（这一档没有账本行）：题面写「这次是你手动发起的」，不判缺口、不编理由。 */
-  triggerBriefManual?: boolean
+  /**
+   * 这次运行是怎么被叫醒的：`signal`（规则命中）/ `manual`（读者点）/ `schedule`（盘口到点）。
+   *
+   * 「刚刚发生了什么」那一段按它分三种写法（用户 2026-12-07）：手动没有触发事件，**不许编一个**；
+   * 盘口是到点自动跑，不是「刚刚发生了什么」；只有信号才有读数与阈值。
+   */
+  triggerKind?: 'signal' | 'manual' | 'schedule'
+  /** 盘口那一场（`asia`/`europe`/`us`）：第一段要说是哪一档开盘。 */
+  triggerSlotName?: string
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<
     | Readonly<{ ok: true; text: string; /** 写这一段的是哪只 bot（DSH 的 `session-…`）：运行行据此署名。 */ modelId?: string }>
@@ -114,18 +121,25 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
   const marketState = profile.id === 'market-state'
   const wantsTriggerBrief = (calendarEvent || marketState || profile.triggerBrief === true) && (input.triggerBriefRequired === true || triggerBrief !== undefined)
   /**
-   * 两种「没有账本读数」：**手动发起**（事实，写「这次是你手动发起的」）与**该有却没读到**
-   * （缺口，写具名缺口）。合成一句话就等于把读者主动点的这一次说成数据故障。
+   * 该有触发读数却没读到 → 具名缺口。**手动发起不属于这一支**：那一档什么都不带（没有
+   * 「刚刚发生了什么」可写），正文直接写现状；「这次是你手动发起的」这类过程话一个字都不进正文。
    */
   const triggerBriefGap = !wantsTriggerBrief || triggerEntries !== undefined
     ? undefined
-    : input.triggerBriefManual === true
-      ? input.language === 'zh-CN'
-        ? '这次是读者手动发起的，账本里没有触发读数：第一句写「这次是你手动发起的」，不要安一个阈值理由，也不要把它说成缺口。'
-        : 'The reader started this run by hand and the ledger holds no trigger reading: open with “you started this one by hand”; do not invent a threshold reason, and do not report it as a gap.'
-      : input.language === 'zh-CN'
-        ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
-        : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.'
+    : input.triggerKind === 'manual'
+      /**
+       * 手动：**不给任何题面**。用户 2026-12-07 14:50 定：没有触发读数就直接写现状，
+       * 「手动」「没有规则命中」「没有触发读数」这类过程话一个字都不进正文——判定行已经写了
+       * 是谁触发的，正文再说一遍不是信息，反而把读者的注意力从行情挪到过程上。
+       */
+      ? undefined
+      : input.triggerKind === 'schedule'
+        ? (input.language === 'zh-CN'
+          ? `到点自动跑的一次（${input.triggerSlotName ?? '盘口开盘'}）。`
+          : `A scheduled run at the open (${input.triggerSlotName ?? 'session open'}).`)
+        : (input.language === 'zh-CN'
+          ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
+          : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.')
   // 手动宏观解读（Chief 2026-12-07）：没有账本行、没有越线事件；把当前读数与 policy 里的门槛摆出来，
   // 抬头写明「未越线、不是触发证据」。读数只认快照里真有的那几条，缺的不补。
   const manualLines = input.manualRatesBrief === true ? manualRatesBriefLines({ facts, language: input.language }) : undefined
