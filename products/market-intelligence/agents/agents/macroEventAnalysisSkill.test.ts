@@ -17,27 +17,40 @@ import { intelligenceAgentCapabilities } from '../../service/intelligence/agent-
  */
 const SKILL = readFileSync(join(import.meta.dirname, '..', 'skills', 'macro-event-analysis', 'SKILL.md'), 'utf8')
 
-/** 我们自己的六块，顺序就是上屏顺序（共用写规则里那一份，这里只核它没被素材的标题替换掉）。 */
-const SIX_BLOCKS = ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注'] as const
+/**
+ * 这一场发布的**四段叙述顺序**（`3c261f884` 改的口径：这场发布 / 关键变量 / 传导与定价 / 情景与动作）。
+ *
+ * 六块（判断前提 / 因果链 / 证据与推导 / 数据缺口 / 本次变化 / 情景与后续关注）是**上屏结构**，
+ * 住在共用写规则里（`analystSharedWriting`），skill 只交代四段怎么填，不再复写一遍六块标题——
+ * 所以这里断的是四段，另加一条「六块标题不许在 skill 里再抄一份」。
+ */
+const FOUR_SEGMENTS = ['这场发布', '关键变量', '传导与定价', '情景与动作'] as const
+const SCREEN_BLOCKS = ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注'] as const
 
-describe('辰龙 skill v2 的结构', () => {
-  it('keeps our six blocks, in order, and does not replace them with the source material headings', () => {
-    const positions = SIX_BLOCKS.map((name, index) => {
-      const at = SKILL.indexOf(`### ${index + 1}. ${name}`)
-      expect(at, `缺第 ${index + 1} 块：${name}`).toBeGreaterThanOrEqual(0)
+describe('辰龙 skill 的结构', () => {
+  it('keeps the four narrative segments, in order, and does not replace them with the source material headings', () => {
+    const positions = FOUR_SEGMENTS.map((name, index) => {
+      const at = SKILL.search(new RegExp(`^### ${index + 1}\\. `, 'mu'))
+      expect(at, `缺第 ${index + 1} 段：${name}`).toBeGreaterThanOrEqual(0)
+      expect(SKILL.slice(at, at + 40), `第 ${index + 1} 段的标题不是「${name}」`).toContain(name)
       return at
     })
     for (let index = 1; index < positions.length; index += 1) {
-      expect(positions[index], `${SIX_BLOCKS[index]} 不在 ${SIX_BLOCKS[index - 1]} 之后`).toBeGreaterThan(positions[index - 1]!)
+      expect(positions[index], `${FOUR_SEGMENTS[index]} 不在 ${FOUR_SEGMENTS[index - 1]} 之后`).toBeGreaterThan(positions[index - 1]!)
     }
     // 素材里的块名不许顶替我们的结构（它们只能是内容，不是标题）。
     for (const foreign of ['## 关键变量表', '## 传导路径', '## 历史类似案例', '## 情景推演', '## 交易表达', '## 失效条件']) {
       expect(SKILL, `素材标题被当成我们的结构：${foreign}`).not.toContain(foreign)
     }
+    // 六块是上屏结构，只在共用写规则里一份：skill 再抄一遍就是两套写法（改一处另一处不报错）。
+    for (const block of SCREEN_BLOCKS) {
+      expect(SKILL, `skill 复写了上屏块：${block}`).not.toContain(`### ${block}`)
+    }
   })
 
   it('makes every key variable carry both a current reading and a threshold', () => {
-    expect(SKILL).toContain('关键变量表')
+    // 变量表这一段还在（标题里叫「变量表」，不再叫「关键变量表」）。
+    expect(SKILL).toContain('个变量表')
     expect(SKILL).toContain('当前读数')
     expect(SKILL).toContain('关键阈值')
     // 「没有阈值就编一条整数」是这类 skill 最容易犯的错，明写禁止。
@@ -94,7 +107,7 @@ describe('辰龙 skill v2 的取数与边界', () => {
     }
     // 中性利率只能以「没有这个读数」的身份出现，不许被当成可算的输入。
     expect(SKILL).toContain('没有中性利率读数')
-    expect(SKILL).toContain('所以不许把它折算成')
+    expect(SKILL).toContain('不许把它折算成')
   })
 })
 

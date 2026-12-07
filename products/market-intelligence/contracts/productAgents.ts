@@ -24,9 +24,12 @@ export const DAILY_BRIEF_EDITOR_AGENT_ID = 'daily-brief-editor'
  *
  * 一条真源：清单里那一行、通知提交、以及智能体自身的 seed 都读它。
  *
- * 为什么不是「丑牛」（`zodiac-ox`）：丑牛的职责写死是「只播三样，不解读、不代发」——读者在手机上
- * 回复一条播报通常是要问「这场发布意味着什么」，落到它身上只会被挡回来。`macro-event-analyst`
- * 才是按实际值/预期/前值给判断的那个角色。
+ * 为什么不派给丑牛：它的职责写死是「只播三样，不解读、不代发」——读者在手机上回复一条播报通常是
+ * 要问「这场发布意味着什么」，落到它身上只会被挡回来。宏观事件分析师才是按实际值/预期/前值给判断
+ * 的那个角色。
+ *
+ * 这里**不写任何角色 id**：注册表必须从 `agentRoles` 那张表生成，字面量一进来，
+ * `zodiacAgents` 那条守卫就分不清「注释里提了一句」与「又手写了一份」。
  */
 export const MACRO_EVENT_ANALYST_AGENT_ID = 'macro-event-analyst'
 
@@ -50,8 +53,12 @@ export const marketIntelligenceAgents: readonly ProductAgentRegistration[] = [
     description: '按一场发布的实际值、预期与前值，给出条件式方向与参考动作。',
     seedModule: './agents/agents/macroEventAnalyst',
     seedOnStartup: true,
-    skillIds: ['macro-event-analysis-skill-v1'],
-    toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+    // 第二份技能是取数规矩（`calendar-release-value-lookup`）：它只回答「某一期那个测度到底是多少」，
+    // 与写法规矩（`macro-event-analysis`）分开放——两套规矩混在一份文件里，改一处另一处不会报错。
+    skillIds: ['macro-event-analysis-skill-v1', 'calendar-release-value-lookup-skill-v1'],
+    // 人工追问 / 现场核数用：日历该有值却没有时，去网上核那一期那一个测度。
+    // 自动回补不经过 agent（服务函数直调），这一条不接进自动链路。
+    toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure', 'search_release_value'],
     workflowIds: []
   },
   {

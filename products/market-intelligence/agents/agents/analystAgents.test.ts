@@ -65,12 +65,30 @@ describe('内置分析助手', () => {
     }
   })
 
-  it('mounts each assistant on its own skill, and only that one', () => {
+  it('mounts every skill on the assistant that owns it, and never another assistant\'s', () => {
+    /* 以前这条写死「每个助手恰好一份」。宏观事件分析师现在是**故意两份**：
+       `macro-event-analysis`（怎么写、怎么判断）与 `calendar-release-value-lookup`（某期缺的那个数
+       去网上怎么核、什么时候必须说拿不到）。两份合成的对象不同，混进一个文件就会改一处另一处不报错。
+       所以判据改成：**每份挂载都属于本助手**、本助手至少挂自己那一份、每个 skill id 都能解析到文件。 */
     for (const entry of seeds) {
       const seed = entry.create([], { language: 'zh-CN' })
-      expect(seed.agentSkills!.map((skill) => [skill.agentId, skill.skillId])).toEqual([[entry.id, entry.skillId]])
+      const mounted = seed.agentSkills!.map((skill) => [skill.agentId, skill.skillId])
+      expect(mounted).toContainEqual([entry.id, entry.skillId])
+      for (const [agentId] of mounted) expect(agentId, `${entry.id} 挂了别人的 skill`).toBe(entry.id)
+      // 每一份挂上的 skill 都要有文件：id 与目录同名，少一个文件就等于模型拿到一个空壳。
+      for (const [, skillId] of mounted) {
+        const dir = String(skillId).replace(/-skill-v1$/u, '')
+        expect(existsSync(join(SKILLS_DIR, dir, 'SKILL.md')), `missing skill file for ${skillId}`).toBe(true)
+      }
       // 只读产品工具包：分析助手不写库。
       expect(seed.agentProductToolPackages!.map((pack) => [pack.agentId, pack.permissionMode])).toEqual([[entry.id, 'allow-read-only']])
     }
+
+    // 那位两份额的助手，具体是哪两份也钉住：不加第三份、也不许顺手挂别人的。
+    const macro = createMacroSeed([], { language: 'zh-CN' })
+    expect(macro.agentSkills!.map((skill) => skill.skillId).sort())
+      .toEqual(['calendar-release-value-lookup-skill-v1', 'macro-event-analysis-skill-v1'])
+    const news = createNewsSeed([], { language: 'zh-CN' })
+    expect(news.agentSkills!.map((skill) => skill.skillId)).toEqual(['news-sentiment-analysis-skill-v1'])
   })
 })

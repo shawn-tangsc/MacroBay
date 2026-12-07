@@ -75,6 +75,12 @@ export const releaseValueLookupTool = Object.freeze({
   /** agent 看到的名字。 */
   id: 'search_release_value',
   handlerId: 'market-intelligence.search-release-value',
-  /** 一次检索最多花多久：检索是外部网络，超过就当这一轮没找到，交给下一小时。 */
-  timeoutMs: 20_000
+  /**
+   * 一次检索最多花多久：检索是外部网络，超过就当这一轮没找到，交给下一小时。
+   *
+   * 10 秒是**读能力的上限**（能力目录那条守卫：读 5–10 秒、写 10–15 秒）。这里不做例外：
+   * 查一期读数本来就是「一次检索 + 读原文」，十秒没回来，早该让下一小时重试，而不是把一次
+   * 交互卡住更久。
+   */
+  timeoutMs: 10_000
 } as const)

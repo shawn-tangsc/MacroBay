@@ -48,6 +48,7 @@ import {
   type ReadHandlerDeps
 } from './readHandlers'
 import { handleGetPolicyPath } from './readPolicyPathHandler'
+import { handleSearchReleaseValue } from './searchReleaseValueHandler'
 import {
   handleGetCapitalConditionsSnapshot,
   handleGetFearGreedSnapshot,
@@ -95,6 +96,8 @@ const handlerFactories: Record<CapabilityId, HandlerFactory> = {
   get_macro_rates_snapshot: adapter('market-intelligence.get-macro-rates-snapshot'),
   get_square_hot_topics: adapter('market-intelligence.get-square-hot-topics'),
   get_policy_path: read(handleGetPolicyPath),
+  // 人工追问 / 现场核数用：某期缺的那个值去网上核回来（自动回补不经过 agent，另有服务函数直调）。
+  search_release_value: read(handleSearchReleaseValue),
   explain_figure: adapter('market-intelligence.explain-figure'),
   query_sentiment_snapshot: adapter('market-intelligence.query-sentiment-snapshot'),
   query_sentiment_series: adapter('market-intelligence.query-sentiment-series'),

@@ -15,6 +15,7 @@ import {
   provenanceExplainOutputSchema
 } from './capabilitySchemas'
 import { dashboardFactCapabilities } from './dashboardFactCapabilities'
+import { releaseLookupCapabilities } from './releaseLookupCapability'
 import {
   calendarStateInputSchema,
   calendarStateOutputSchema,
@@ -491,7 +492,8 @@ export const intelligenceAgentCapabilities = [
     timeoutMs: 5_000,
     maxOutputBytes: READ_OUTPUT_BYTES
   },
-  ...dashboardFactCapabilities
+  ...dashboardFactCapabilities,
+  ...releaseLookupCapabilities
 ] as const satisfies readonly IntelligenceAgentCapability[]
 
 export type CapabilityId = (typeof intelligenceAgentCapabilities)[number]['id']

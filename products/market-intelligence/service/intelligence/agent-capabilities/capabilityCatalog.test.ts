@@ -5,10 +5,11 @@ import { marketIntelligenceProductManifest } from '../../../product.manifest'
 
 describe('intelligence agent capability catalog', () => {
   it('declares the full read, write, discovery, and handoff surface', () => {
-    expect(intelligenceAgentCapabilities).toHaveLength(38)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(38)
-    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(38)
-    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(31)
+    // 39 = 38 + `search_release_value`（2026-12-07 挂给宏观事件分析师：核某一期缺的那个值）。
+    expect(intelligenceAgentCapabilities).toHaveLength(39)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.id)).size).toBe(39)
+    expect(new Set(intelligenceAgentCapabilities.map((capability) => capability.handlerId)).size).toBe(39)
+    expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'read')).toHaveLength(32)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'write')).toHaveLength(5)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'handoff')).toHaveLength(1)
     expect(intelligenceAgentCapabilities.filter((capability) => capability.kind === 'discovery')).toHaveLength(1)
