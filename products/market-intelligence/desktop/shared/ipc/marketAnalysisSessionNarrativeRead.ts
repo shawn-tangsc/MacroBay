@@ -16,7 +16,16 @@ const isText = (value: unknown): value is string => typeof value === 'string' &&
 export function readSessionNarrative(value: unknown): SessionNarrativeRead | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const record = value as Record<string, unknown>
-  if (!isText(record.previous) || !isText(record.judgement) || !isText(record.expectation) || !isText(record.plan)) return undefined
+  /**
+   * 平静日短版（用户 2026-12-08）：只有「结论 + 观察点」两段，后两段是空串。
+   *
+   * 仍然要求两段正文都非空——短版不是「可以少写」，是「只写这两件」。标记缺席时照旧要四段，
+   * 免得一条写坏的长记录被当成短版放过去。
+   */
+  const quiet = record.quiet === true
+  if (quiet) {
+    if (!isText(record.previous) || !isText(record.expectation)) return undefined
+  } else if (!isText(record.previous) || !isText(record.judgement) || !isText(record.expectation) || !isText(record.plan)) return undefined
   const direction = record.direction === '偏多' || record.direction === '偏空' || record.direction === '震荡' ? record.direction : undefined
   const confidence = record.confidence === '高' || record.confidence === '中' || record.confidence === '低' ? record.confidence : undefined
   const kind = record.kind === 'calendar-event' ? 'calendar-event' as const
@@ -25,9 +34,10 @@ export function readSessionNarrative(value: unknown): SessionNarrativeRead | und
         : undefined
   return {
     previous: record.previous,
-    judgement: record.judgement,
+    judgement: quiet ? '' : record.judgement as string,
     expectation: record.expectation,
-    plan: record.plan,
+    plan: quiet ? '' : record.plan as string,
+    ...(quiet ? { quiet: true as const } : {}),
     ...(kind === undefined ? {} : { kind }),
     ...(direction === undefined ? {} : { direction }),
     ...(confidence === undefined ? {} : { confidence })

@@ -61,6 +61,8 @@ export type AnalysisDetailText = Readonly<{
   positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
   /** 未羊那档（资金面）四段的标题：钱在往哪走 / 是持续还是一次性 / 背离与接下来 / 怎么做。 */
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
+  /** 资金面平静日短版：只有「结论」与「接下来盯什么」两个标题。 */
+  capitalQuietNarrative: Readonly<{ conclusion: string; watch: string }>
   /** 合并六类主张的那一块：证据与推导。 */
   evidenceAndReasoning: string
   /** 情景与后续关注：情景、预测与催化剂合在一块。 */
@@ -188,8 +190,12 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
   /** 正文为空就写缺口句：**留标题、正文不空**（缺段不许出现空标题）。 */
   const bodyOf = (value: string | undefined): string =>
     value === undefined || value.trim() === '' ? text.sessionNarrative.missing : value.trim()
-  /** 发布解读那档的四个标题；盘口那档用 sessionNarrative 那套。 */
-  const sessionTitles = sessionNarrativeTitlesOf(sessionNarrative?.kind, text)
+  /**
+   * 发布解读那档的四个标题；盘口那档用 sessionNarrative 那套。
+   * 平静日短版（用户 2026-12-08）只印两段，且用短版自己的标题。
+   */
+  const sessionQuiet = sessionNarrative?.quiet === true
+  const sessionTitles = sessionNarrativeTitlesOf(sessionNarrative?.kind, text, sessionQuiet)
   const sessionSection = (id: string, title: string, value: string | undefined): React.ReactElement =>
     <DetailGroup id={id} title={title} text={text} resolveText={resolveProductText}>
       <p className="mi-analysis-timeline__caveat">{bodyOf(value)}</p>
@@ -354,20 +360,25 @@ export function AnalysisConclusionDetail({ detail, text, onRegenerate, regenerat
       {/* 顺序：盘口那档是 过去 → 预期 → 原因（读者读的顺序）；发布解读那档是
           这场发布 → 关键变量 → 传导与定价（理解一场发布的顺序）。 */}
       {sessionSection('session-past', sessionTitles.previous, sessionNarrative.previous)}
-      {sessionNarrative.kind === 'calendar-event' || sessionNarrative.kind === 'market-state'
-        || sessionNarrative.kind === 'fear-greed' || sessionNarrative.kind === 'positioning'
-        ? <>
-          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
-          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
-        </>
-        : <>
-          {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
-          {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
-        </>}
-      <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
-        <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
-        <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
-      </DetailGroup>
+      {sessionQuiet
+        // 短版：只有「结论」与「观察点」两段，不印原因、也不印动作两行。
+        ? sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)
+        : sessionNarrative.kind === 'calendar-event' || sessionNarrative.kind === 'market-state'
+          || sessionNarrative.kind === 'fear-greed' || sessionNarrative.kind === 'positioning'
+          ? <>
+            {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
+            {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
+          </>
+          : <>
+            {sessionSection('session-expectation', sessionTitles.expectation, sessionNarrative.expectation)}
+            {sessionSection('session-cause', sessionTitles.judgement, sessionNarrative.judgement)}
+          </>}
+      {sessionQuiet ? null : (
+        <DetailGroup id="session-plan" title={sessionTitles.plan} text={text} resolveText={resolveProductText}>
+          <p className="mi-analysis-timeline__caveat" data-session-line="suggested">{text.sessionNarrative.suggested}{bodyOf(detail.summary.sessionPlan?.suggested)}</p>
+          <p className="mi-analysis-timeline__caveat" data-session-line="avoid">{text.sessionNarrative.avoid}{bodyOf(detail.summary.sessionPlan?.avoid)}</p>
+        </DetailGroup>
+      )}
     </>}
     <footer className="mi-analysis-timeline__data-cutoff">
       <div>{text.dataCutoffLabel}：<time>{formatTime(detail.run.dataCutoff, 'second')}</time></div>

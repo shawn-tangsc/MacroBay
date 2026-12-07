@@ -31,14 +31,26 @@ export type SessionNarrativeTitlesText = Readonly<{
   fearGreedNarrative: Readonly<{ fear: string; why: string; divergence: string; plan: string }>
   positioningNarrative: Readonly<{ position: string; nature: string; watch: string; plan: string }>
   capitalNarrative: Readonly<{ flow: string; persistence: string; divergence: string; plan: string }>
+  /** 资金面平静日短版：只有两段（结论、接下来盯什么）。 */
+  capitalQuietNarrative: Readonly<{ conclusion: string; watch: string }>
   calendarEventNarrative: Readonly<{ event: string; variables: string; transmission: string; scenarios: string }>
 }>
 
 /** 这一档的四段标题；`kind` 缺席（旧记录）走盘口那套。 */
 export function sessionNarrativeTitlesOf(
   kind: string | undefined,
-  text: SessionNarrativeTitlesText
+  text: SessionNarrativeTitlesText,
+  /** 平静日短版（用户 2026-12-08）：只有两段，后两段没有标题——给了就会印出两个空段。 */
+  quiet = false
 ): SessionNarrativeTitles {
+  if (quiet) {
+    return {
+      previous: text.capitalQuietNarrative.conclusion,
+      judgement: '',
+      expectation: text.capitalQuietNarrative.watch,
+      plan: ''
+    }
+  }
   switch (kind) {
     case 'calendar-event':
       return {
