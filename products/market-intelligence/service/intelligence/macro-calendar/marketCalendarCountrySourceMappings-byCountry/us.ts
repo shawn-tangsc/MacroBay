@@ -96,7 +96,10 @@ export const mapping_US: Readonly<Record<string, Readonly<{ metricKey: string; p
   '9301': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.LEVEL', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数 | 10月NAR季调后成屋签约销售指数
   '9303': { metricKey: 'US.NAR_EXISTING_HOME_SIGNED_SALES.SA.YOY', periodRule: 'month' },  // 2 行 · 9月NAR季调后成屋签约销售指数(年率) | 10月NAR季调后成屋签约销售指数(年率)
   '9304': { metricKey: 'US.CONSUMER_CONFIDENCE.EXPECTATIONS.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者预期指数 | 11月谘商会消费者预期指数
-  '9305': { metricKey: 'US.CONFERENCE_BOARD_CONSUMER_CONFIDENCE.NONE.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者信心指数 | 11月谘商会消费者信心指数
+  // 谘商会消费者信心：源给的是 `.CONSUMER_CONFIDENCE` 那个变体，而码表里的标准码是
+  // `US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL`——**同一概念只留一个码**（用户 2026-12-07 拍板，
+  // 与零售销售同一手法：把源 id 指到已有标准码，不为它另开一个身份）。
+  '9305': { metricKey: 'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者信心指数 | 11月谘商会消费者信心指数
   '9306': { metricKey: 'US.CONSUMER_CONFIDENCE.CURRENT.SA.LEVEL', periodRule: 'current_month' },  // 2 行 · 10月谘商会消费者现况指数 | 11月谘商会消费者现况指数
   '9308': { metricKey: 'US.CORE_RETAIL_SALES.NONE.AMOUNT', periodRule: 'month' },  // 2 行 · 9月核心零售销售(亿美元) | 10月核心零售销售(亿美元)
   '9309': { metricKey: 'US.ACTUAL_PERSONAL_CONSUMPTION_EXPENDITURE.NONE.MOM', periodRule: 'month' },  // 2 行 · 9月实际个人消费支出(月率) | 10月实际个人消费支出(月率)
