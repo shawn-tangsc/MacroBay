@@ -1,0 +1,139 @@
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it } from 'vitest'
+
+import {
+  dueWebBackfill, enqueueWebBackfill, nextWebBackfillAttemptAt, recordWebBackfillAttempt,
+  webBackfillEligibility, webBackfillScope, type WebBackfillRelease
+} from './marketCalendarWebBackfill'
+
+/**
+ * **网上回补待跑表 + 三条判据**（用户 2026-12-07/08）。
+ *
+ * 三条判据各自钉死：① 经济指标发布 +10 分钟；② 央行活动/金融事件 +5 分钟；
+ * ③ 每小时重试、发布 +24 小时截止。
+ *
+ * 范围（2026-12-08 收窄）：**只有美国**，且经济指标必须是**一/二级**；
+ * 三级、未分级、未映射、非美国一律不进队——被挡的原因只记闭集里的词。
+ */
+const release = (over: Partial<WebBackfillRelease> = {}): WebBackfillRelease => ({
+  valueKey: 'US|US.CPI.NSA.YOY|2026-12',
+  countryCode: 'US',
+  metricKey: 'US.CPI.NSA.YOY',
+  eventType: 'economic-indicator',
+  releaseAt: '2026-12-07T13:30:00.000Z',
+  hasValue: false,
+  tier: 1,
+  timePrecision: 'minute',
+  ...over
+})
+const at = (iso: string) => Date.parse(iso)
+
+describe('首跳：经济指标 10 分钟、央行活动/金融事件 5 分钟', () => {
+  it('经济指标：+9 分钟不进队、+11 分钟进队', () => {
+    expect(webBackfillEligibility(release(), at('2026-12-07T13:39:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
+    expect(webBackfillEligibility(release(), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'enqueue', dueAt: '2026-12-07T13:40:00.000Z' })
+  })
+
+  it('央行活动：+4 分钟不进队、+6 分钟进队', () => {
+    const speech = release({ eventType: 'central-bank-activity', tier: undefined,
+      valueKey: 'US|evt.fomc|2026-12-07' })
+    expect(webBackfillEligibility(speech, at('2026-12-07T13:34:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
+    expect(webBackfillEligibility(speech, at('2026-12-07T13:36:00.000Z')))
+      .toEqual({ kind: 'enqueue', dueAt: '2026-12-07T13:35:00.000Z' })
+  })
+
+  it('金融事件同 5 分钟；日期型（没有时刻）不进队——没有时刻就没有超时', () => {
+    expect(webBackfillEligibility(release({ eventType: 'financial-event', tier: undefined }),
+      at('2026-12-07T13:36:00.000Z'))).toMatchObject({ kind: 'enqueue' })
+    expect(webBackfillEligibility(release({ timePrecision: 'date' }), at('2026-12-07T14:00:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-due' })
+  })
+})
+
+describe('范围：只有美国的一/二级指标、美国的央行活动与金融事件', () => {
+  it('① 非美国的二级指标 → 不进队（not-us）', () => {
+    expect(webBackfillEligibility(release({ countryCode: 'DE', tier: 2 }), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-us' })
+  })
+
+  it('② 美国的未分级指标 → 不进队（not-tiered）', () => {
+    expect(webBackfillEligibility(release({ tier: undefined }), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-tiered' })
+    expect(webBackfillEligibility(release({ tier: 3 }), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'not-tiered' })
+  })
+
+  it('③ 美国的二级指标 → 进队', () => {
+    expect(webBackfillEligibility(release({ tier: 2 }), at('2026-12-07T13:41:00.000Z')))
+      .toMatchObject({ kind: 'enqueue' })
+  })
+
+  it('④ 美国的央行活动 → 进队', () => {
+    expect(webBackfillEligibility(release({ eventType: 'central-bank-activity', tier: undefined }),
+      at('2026-12-07T13:36:00.000Z'))).toMatchObject({ kind: 'enqueue' })
+  })
+
+  it('⑤ 非美国的央行活动 → 不进队（not-us）', () => {
+    expect(webBackfillEligibility(release({ countryCode: 'JP', eventType: 'central-bank-activity', tier: undefined }),
+      at('2026-12-07T13:36:00.000Z'))).toEqual({ kind: 'skip', reason: 'not-us' })
+  })
+
+  it('已经有值 → 不进队（不抢官方/源值）', () => {
+    expect(webBackfillEligibility(release({ hasValue: true }), at('2026-12-07T13:41:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'value-present' })
+  })
+})
+
+describe('重试与截止：每小时一次、24 小时封顶', () => {
+  it('③ 下一次可重试 = 上一次 + 1 小时', () => {
+    expect(nextWebBackfillAttemptAt('2026-12-07T14:00:00.000Z')).toBe('2026-12-07T15:00:00.000Z')
+    expect(webBackfillScope.retryIntervalMs).toBe(60 * 60 * 1_000)
+  })
+
+  it('超过发布 +24 小时 → expired（边界：23:59 仍进队）', () => {
+    const releaseAt = '2026-12-07T13:30:00.000Z'
+    expect(webBackfillEligibility(release({ releaseAt }), at('2026-12-08T13:29:00.000Z')))
+      .toMatchObject({ kind: 'enqueue' })
+    expect(webBackfillEligibility(release({ releaseAt }), at('2026-12-08T13:31:00.000Z')))
+      .toEqual({ kind: 'skip', reason: 'expired' })
+  })
+})
+
+describe('表：入队幂等、到点取行、审计一行', () => {
+  const database = () => {
+    const db = new DatabaseSync(':memory:')
+    return db
+  }
+  const row = { valueKey: 'US|US.CPI.NSA.YOY|2026-12', eventKey: 'e1', releaseAt: '2026-12-07T13:30:00.000Z',
+    measure: 'actual' as const, status: 'pending' as const, attempts: 0, nextAttemptAt: '2026-12-07T13:40:00.000Z' }
+
+  it('同一 (valueKey, measure) 只排一次；到点才取得到', () => {
+    const db = database()
+    expect(enqueueWebBackfill(db, [row])).toBe(1)
+    expect(enqueueWebBackfill(db, [row])).toBe(0)
+    expect(dueWebBackfill(db, at('2026-12-07T13:39:00.000Z'))).toHaveLength(0)
+    expect(dueWebBackfill(db, at('2026-12-07T13:41:00.000Z'))).toHaveLength(1)
+    db.close()
+  })
+
+  it('发布满 24 小时后不再取出来（过期由收尾处理，不在到期查询里混）', () => {
+    const db = database()
+    enqueueWebBackfill(db, [row])
+    expect(dueWebBackfill(db, at('2026-12-08T13:31:00.000Z'))).toHaveLength(0)
+    db.close()
+  })
+
+  it('审计每次尝试只记一行（同一时刻重复写不叠加）', () => {
+    const db = database()
+    const attempt = { valueKey: row.valueKey, measure: 'actual' as const,
+      attemptedAt: '2026-12-07T14:00:00.000Z', result: 'not-found' as const, domain: 'bls.gov', elapsedMs: 1200 }
+    recordWebBackfillAttempt(db, attempt)
+    recordWebBackfillAttempt(db, attempt)
+    const count = (db.prepare('select count(*) c from mi_calendar_web_backfill_attempt').get() as { c: number }).c
+    expect(count).toBe(1)
+    db.close()
+  })
+})
