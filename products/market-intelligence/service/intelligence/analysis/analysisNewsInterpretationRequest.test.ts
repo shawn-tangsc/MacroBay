@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AnalysisRun, EventGroup } from '../../../contracts/marketAnalysisContracts'
 import { createNewsInterpretationEndpoints } from './analysisNewsInterpretationRequest'
+import { isGateExempt } from './analysisTriggerSourcePolicy'
 import { buildEvidenceFingerprint } from './analysisHash'
 
 /**
@@ -222,6 +223,20 @@ describe('按条解读：再判要不要跑', () => {
       enqueue: async () => ({ state: 'failed' as const, errorCode: 'analysis-missing-evidence:news-trigger-evidence-missing:excerpt-unsafe' })
     })
     await expect(unsafe.request('item-1')).resolves.toMatchObject({ details: { detail: 'excerpt-unsafe' } })
+  })
+
+  it('queues the news reading under the news-sentiment module, so it is written by the same author as an automatic run (2026-12-07)', async () => {
+    // 用户问「自动和手动一致了吗」：线已经一致，差的是作者。自动靠信号键解出 `news-sentiment`
+    // → 申猴；手动原来不带 moduleId → 路由返回 undefined → 落回平台模型。
+    // 这一条钉住入队参数，路由那半由 `analysisDshRoles` 的用例钉住。
+    preparedFingerprint.value = 'ev'
+    const { request, enqueue } = harness({ runs: [] })
+    await request('item-1')
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      triggerKey: 'news.manual', moduleId: 'news-sentiment'
+    }))
+    // 手动是 gate-exempt：带模块身份不等于变成模块信号，准入仍不占预算。
+    expect(isGateExempt('news.manual')).toBe(true)
   })
 
   it('maps freeze failures into the closed set: group missing vs default', async () => {

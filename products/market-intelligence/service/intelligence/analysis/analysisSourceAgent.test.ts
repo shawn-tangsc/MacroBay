@@ -50,6 +50,14 @@ describe('推送的角色键', () => {
     expect(sourceAgentIdOfRun({}, resolve)).toBeUndefined()
   })
 
+  it('一条手动按条解读（authorBotId 为空、moduleId=news-sentiment）落在申猴', () => {
+    // 2026-12-07：手动入队补上 moduleId 之后，运行行的 author_bot_id 仍是 null（DSH 作者不写
+    // 这一列），署名靠模块归属反查——这条钉住「补了 moduleId 不等于补了署名」的读侧结论。
+    expect(sourceAgentIdOfRun({ authorBotId: null, moduleId: 'news-sentiment' })).toBe('zodiac-monkey')
+    expect(sourceAgentIdOfRun({ authorBotId: null, moduleId: 'news-sentiment' }))
+      .toBe(sourceAgentIdOfRun({ authorBotId: null, moduleId: 'news-sentiment' }))
+  })
+
   it('bot id 为空或反查失败一律 undefined', () => {
     expect(sourceAgentIdOfBot(null)).toBeUndefined()
     expect(sourceAgentIdOfBot('')).toBeUndefined()

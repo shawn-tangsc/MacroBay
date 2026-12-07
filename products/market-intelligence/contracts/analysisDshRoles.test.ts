@@ -30,6 +30,18 @@ describe('分析运行该交给哪只生肖', () => {
     expect(dshAnalysisRoleForTrigger('manual.refresh', 'market-state')?.agentId).toBe('zodiac-rat')
   })
 
+  it('sends the manual news reading to the same author as the automatic one (2026-12-07)', () => {
+    // 用户问「自动和手动一致了吗」：线、证据、提示词、校验、产出都一致了，差的是作者。
+    // 自动靠 `signal.news-sentiment.strong-story` 解出模块；手动必须带上同一个模块 id，
+    // 由「读者重跑跟随被重跑那条的模块」那一支解到同一枚生肖——不新加精确键、不改角色表。
+    const automatic = dshAnalysisRoleForTrigger('signal.news-sentiment.strong-story', 'news-sentiment')
+    const manual = dshAnalysisRoleForTrigger('news.manual', 'news-sentiment')
+    expect(automatic?.zodiacKey).toBe('news-sentiment')
+    expect(manual?.zodiacKey).toBe('news-sentiment')
+    // 判据：两条路径解析出的作者**完全相同**（同一个 agentId 与 skillId），不是都「有值」。
+    expect(manual).toEqual(automatic)
+  })
+
   /**
    * 日历发布解读（用户 2026-12-06 22:2x）：辰龙写。两条精确触发键，以及「运行自己的模块就是
    * macro-calendar / ust-rates」——后者保证读者重跑一条日历发布时仍由辰龙写，不落回产品侧作者。

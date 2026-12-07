@@ -8,6 +8,7 @@ import type { NewsSentimentRecord } from '../schema/newsSentiment'
 import type { EnqueueAnalysisRunInput, EnqueueAnalysisRunOutcome } from '../jobs/analysisRunEnqueue'
 import { interpretationAdmission } from './analysisNewsInterpretationAdmission'
 import { interpretationKindForGroup } from './analysisInterpretationKind'
+import { newsSentimentTriggerPolicy } from './newsSentimentTriggerPolicy'
 import { createNewsInterpretationReader } from './analysisNewsInterpretationRead'
 import type { PreparationDependencies } from './analysisSnapshotPreparation'
 
@@ -113,6 +114,11 @@ export function createNewsInterpretationEndpoints(deps: NewsInterpretationEndpoi
     const outcome = await deps.enqueue({
       analysisKind: line,
       eventGroupId: group.id,
+      // 模块身份：作者路由靠它解到申猴（`MODULE_ZODIAC['news-sentiment']`），与自动那条
+      // `signal.news-sentiment.*` 解出的是同一枚。不带它，`dshAnalysisRoleForTrigger` 对
+      // `news.manual` 返回 undefined，运行就落回产品侧平台模型——2026-12-07 用户问「一致了吗」
+      // 的答案就差在这里。模块 id 只取一处（触发策略），不在这里写第二个字面量。
+      moduleId: newsSentimentTriggerPolicy.moduleId,
       // 按条解读只有这一个触发键（R39 §6）：它进 gate-exempt（手动路径），不占自动额度；
       // 首跑/重跑的区别由 phase 表达，不再借用 manual.* 的键。
       triggerKey: 'news.manual',
