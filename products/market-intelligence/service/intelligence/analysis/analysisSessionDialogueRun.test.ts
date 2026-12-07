@@ -276,6 +276,36 @@ describe('空切片写成具名缺口', () => {
   })
 })
 
+describe('动作段的数字判据：窗口词不算数字', () => {
+  const planRun = async (planText: string) => {
+    const { deps: input } = deps({
+      previous: '上一轮 15 分钟从 -0.16% 转到 +0.31%。',
+      judgement: '短线买盘在推，但中期仍弱。',
+      expectation: '接下来偏震荡，等确认。',
+      plan: planText,
+      chip: '方向：偏空｜置信度：中'
+    })
+    return runSessionOpenDialogue(input)
+  }
+
+  it('accepts a window word such as “等 24 小时确认再进”', async () => {
+    // 用户 2026-12-07：动作段不许出现数字，但「7 日」「24 小时」这类**窗口词**不算数字。
+    // 旧判据只要出现阿拉伯数字就判缺口，把这一句判成了「依据不足」。
+    const result = await planRun('局面还行。\n\n建议：等 24 小时确认再进\n避免：追第一根放量')
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    expect(result.answers.plan).toContain('等 24 小时确认再进')
+  })
+
+  it('still rejects a real number in the action lines', async () => {
+    const result = await planRun('局面还行。\n\n建议：跌破 92000 就走\n避免：追第一根放量')
+    expect(result.kind).toBe('ok')
+    if (result.kind !== 'ok') return
+    // 点位是数字，不是窗口词：这一段要落成具名缺口，不能照样发布。
+    expect(result.answers.plan).not.toContain('92000')
+  })
+})
+
 /**
  * 2026-12-06 20:02 真机：第四问模型写了完整的两行动作，成品却是「依据不足，先不动」。
  *
