@@ -155,6 +155,14 @@ export function createIntelligenceRuntimes(input: {
    * 只进图、不进六问快照。凭据与 fetch 都取自这台机器的配置——没配就是不再往下走一步。
    */
   const futuresCrowdingRead = createFuturesCrowdingRead({
+    /* 失败必须落到 app.log：`console.log` 只在终端里，读者/我们事后都查不到（2026-12-07 真机：
+       「多空比/成交密集带这次没读到」，日志里一条 marker 都没有，就是因为走的是 console）。 */
+    ...(hooks?.log === undefined ? {} : {
+      log: (entry) => hooks!.log!('warn', entry.marker, {
+        endpoint: entry.endpoint, reasonCode: entry.reasonCode,
+        ...(entry.detail === undefined ? {} : { detail: entry.detail })
+      })
+    }),
     /* 与 0xRouter 采集器读同一对 profile + credential：看板不能与采集器各判一套「配没配」。 */
     getApiKey: async () => {
       const profile = await profileStore.resolveProfile(zeroXRouterSourcePolicy.sourceId)
