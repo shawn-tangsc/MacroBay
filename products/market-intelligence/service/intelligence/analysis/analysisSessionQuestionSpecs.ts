@@ -14,7 +14,9 @@ export function specsOf(
   metrics: Readonly<Record<string, readonly string[]>>,
   fatal: readonly string[],
   recentEvents: readonly string[] = [],
-  families: Readonly<Record<string, SessionQuestionFamily>> = {}
+  families: Readonly<Record<string, SessionQuestionFamily>> = {},
+  /** 每问只许引用哪些标的（按事实 `subject` 精确匹配）；缺席＝不过滤。 */
+  subjects: Readonly<Record<string, readonly string[]>> = {}
 ): readonly SessionQuestionSpec[] {
   return questions.map((question) => {
     const family = families[question.id]
@@ -26,7 +28,8 @@ export function specsOf(
       fatal: fatal.includes(question.id),
       metrics: metrics[question.id] ?? [],
       ...(recentEvents.includes(question.id) ? { recentEvents: true } : {}),
-      ...(family === undefined ? {} : { family })
+      ...(family === undefined ? {} : { family }),
+      ...(subjects[question.id] === undefined ? {} : { subjects: subjects[question.id]! })
     }
   })
 }

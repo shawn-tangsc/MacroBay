@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { calendarEventSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { calendarEventSlicesOf, profileSlicesOf, renderSessionSliceLines, sessionOpenSlicesOf } from './analysisSessionDialogueSlices'
+import { fearGreedProfile } from './analysisSessionProfiles'
 
 /**
  * 每问只带它需要的那几样（用户 17:3x）。最要紧的是 Q3：只取 24 小时内的在场事件，
@@ -94,5 +95,40 @@ describe('发布解读七问的切片', () => {
     for (const id of ['scenarios', 'plan', 'chip'] as const) {
       expect(slices.find(slice => slice.id === id)?.family, id).toBeUndefined()
     }
+  })
+})
+
+describe('问级标的限制（subjects）', () => {
+  const withSubject = (metric: string, subject: string, value: unknown) => ({ metric, value, unit: 'percent', observedAt: '2026-12-07T04:26:00.000Z', asOf: '2026-12-07T04:26:00.000Z', subject })
+
+  it('keeps the tokenised index out of the price-confirmation question', () => {
+    // 2026-12-07 真机：那一问的提示词里混进了 `QQQUSDT` 的 24 小时收益（`[e26]`），
+    // 「价格有没有印证」于是拿一个指数去印证币价。
+    const slices = profileSlicesOf({
+      profile: fearGreedProfile,
+      asOf: '2026-12-07T04:26:00.000Z',
+      facts: [
+        withSubject('price-return-24h', 'BTC', 6.22),
+        withSubject('price-return-24h', 'ETH', 5.0),
+        withSubject('price-return-24h', 'QQQUSDT', -0.28),
+        withSubject('price-return-3d', 'BTC', -7.84),
+        withSubject('price-return-3d', 'QQQUSDT', 1.1)
+      ]
+    })
+    const divergence = slices.find(slice => slice.id === 'divergence')!
+    expect(divergence.facts.map(f => (f as { subject?: string }).subject)).toEqual(['BTC', 'ETH', 'BTC'])
+    expect(divergence.facts.map(f => (f as { subject?: string }).subject)).not.toContain('QQQUSDT')
+  })
+
+  it('does not filter when a question did not declare subjects (backwards compatible)', () => {
+    // 子鼠那几问本来就要五条腿：没写 `subjects` 的档位行为一字不变。
+    const slices = profileSlicesOf({
+      profile: fearGreedProfile,
+      asOf: '2026-12-07T04:26:00.000Z',
+      facts: [withSubject('fear-greed-index', 'QQQUSDT', 30)]
+    })
+    // 虎的第一问是 `previous`（情绪在哪一档），它没有声明 subjects：读数原样进去。
+    const previous = slices.find(slice => slice.id === 'previous')!
+    expect(previous.facts).toHaveLength(1)
   })
 })

@@ -143,6 +143,11 @@ export function profileSlicesOf(input: Readonly<{
   return input.profile.questions.map((question) => {
     const wanted = new Set(question.metrics)
     let facts = input.facts.filter(fact => wanted.has(fact.metric))
+    // 这一问限定了标的就只留那几个（按 `subject` 精确匹配）；没写就不过滤，向后兼容。
+    if (question.subjects !== undefined) {
+      const subjects = new Set(question.subjects)
+      facts = facts.filter(fact => typeof fact.subject === 'string' && subjects.has(fact.subject))
+    }
     if (question.recentEvents === true) facts = facts.filter(fact => withinLastDay(fact, input.asOf))
     // 族名原样透传：不带它，切出 0 条时就会空手问模型（2026-12-06 那次静默退回）。
     return { id: question.id, facts, ...(question.family === undefined ? {} : { family: question.family }) }

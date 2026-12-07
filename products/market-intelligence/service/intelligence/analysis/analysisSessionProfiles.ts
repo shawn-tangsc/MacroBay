@@ -34,6 +34,16 @@ export type SessionQuestionSpec = Readonly<{
   /** 只取最近 24 小时内的事件事实（盘口 Q3 用）。 */
   recentEvents?: boolean
   /**
+   * 这一问**只许引用哪些标的**的读数（按事实的 `subject` 精确匹配）；缺席＝不过滤。
+   *
+   * 为什么要问级：同一族 metric 会同时有 BTC / ETH / 代币化纳指（`QQQUSDT`）三种 subject。
+   * 「价格有没有印证」那一问只该看币价——2026-12-07 真机，那一问把 `QQQUSDT` 的 24 小时
+   * -0.28% 混进了提示词（`[e26]`），读者看到的是「价格分析里混进了一个指数」。
+   *
+   * 缺席＝不过滤，是为了向后兼容：没写这条的档位行为一字不变（子鼠那几问本来就要五条腿）。
+   */
+  subjects?: readonly string[]
+  /**
    * 这一问要的是哪一族读数：切出 0 条时用它写**具名缺口**（Chief 2026-12-06）。
    * 可选：不给就沿用旧行为（空切片什么都不说），所以新档必须逐问填上。
    */
@@ -377,7 +387,10 @@ const FEAR_GREED_QUESTIONS: readonly SessionOpenQuestion[] = Object.freeze([
 ])
 export const fearGreedProfile: SessionProfile = Object.freeze({
   id: 'fear-greed',
-  questions: specsOf(FEAR_GREED_QUESTIONS, FEAR_GREED_METRICS, ['previous'], [], FEAR_GREED_FAMILIES),
+  questions: specsOf(FEAR_GREED_QUESTIONS, FEAR_GREED_METRICS, ['previous'], [], FEAR_GREED_FAMILIES,
+    // 「价格有没有印证」只许看币价：同一族 metric 里还有代币化纳指 `QQQUSDT`——2026-12-07 真机
+    // 它混进了那一问的提示词（`[e26]`），读者看到「价格印证」里冒出指数。
+    { divergence: ['BTC', 'ETH'] }),
   narrative: {
     labels: 'fear-greed' as const,
     sections: [
