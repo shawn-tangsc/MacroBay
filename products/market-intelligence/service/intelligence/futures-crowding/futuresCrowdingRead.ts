@@ -67,29 +67,82 @@ function footprintUrl(asset: FootprintAsset, window: Readonly<{ startTime: numbe
   return `${BASE_URL}${footprintDensityPolicy.endpointPath}?${query.toString()}`
 }
 
-function mapUrl(): string {
-  const query = new URLSearchParams({ coin: 'BTC', range: liquidationMapReferencePolicy.range })
+/** 币种按资产走：写死 BTC 会让 ETH 那次拿到 BTC 的地图（真机 bug，成功也是错的）。 */
+function mapUrl(asset: 'btc' | 'eth'): string {
+  const query = new URLSearchParams({ coin: asset.toUpperCase(), range: liquidationMapReferencePolicy.range })
   return `${BASE_URL}${liquidationMapReferencePolicy.endpointPath}?${query.toString()}`
+}
+
+/**
+ * 失败原因的闭集。没有它，「这次没读到」就只能干瞪眼——真机那次清算层读不到，三种可能
+ * （限流、网络、解析）在日志里长得一模一样。
+ */
+export type FuturesCrowdingFailureReasonCode =
+  | 'http-429' | 'http-4xx' | 'http-5xx' | 'network' | 'parse' | 'missing-key'
+
+/** 端点名进日志用：一眼看出是哪一条失败了。 */
+export type FuturesCrowdingEndpoint = 'ratio' | 'footprint' | 'liquidation-map'
+
+export function classifyFuturesCrowdingFailure(reason: string): Readonly<{
+  reasonCode: FuturesCrowdingFailureReasonCode
+  detail?: string
+}> {
+  if (reason === 'credential-not-configured') return { reasonCode: 'missing-key' }
+  if (reason === 'http-429') return { reasonCode: 'http-429' }
+  const http = /^http-(\d{3})$/.exec(reason)
+  if (http !== null) {
+    const status = Number(http[1])
+    if (status === 429) return { reasonCode: 'http-429' }
+    if (status >= 500) return { reasonCode: 'http-5xx' }
+    if (status >= 400) return { reasonCode: 'http-4xx', detail: reason }
+    return { reasonCode: 'network', detail: reason }
+  }
+  // 传输层的其余拒绝（fetch 不可用、请求抛错、响应过大）都算网络这一档，原文进 detail 备查。
+  return { reasonCode: 'network', detail: reason }
 }
 
 export function createFuturesCrowdingRead(deps: Readonly<{
   request: FuturesCrowdingRequest
   getApiKey: () => Promise<string>
+  /** 结构化日志出口（测试里注入收集器）；默认打一行 JSON。日志里只有端点与原因码，没有 token。 */
+  log?: (entry: Readonly<{ marker: string; endpoint: FuturesCrowdingEndpoint; reasonCode: FuturesCrowdingFailureReasonCode; detail?: string }>) => void
 }>) {
-  /** 读一条端点：网络失败与信封坏掉都归到调用方那一侧的「读不到」。 */
-  async function readJson(url: string): Promise<unknown | undefined> {
+  const log = deps.log ?? ((entry: { marker: string }): void => console.log(JSON.stringify(entry)))
+  /** 失败只在**一处**记：端点 + 原因码，不含 URL、不含凭据。 */
+  function logFailure(endpoint: FuturesCrowdingEndpoint, reasonCode: FuturesCrowdingFailureReasonCode, detail?: string): void {
+    log({
+      marker: 'MI_FUTURES_CROWDING_READ_FAILED', endpoint, reasonCode, ...(detail === undefined ? {} : { detail })
+    })
+  }
+
+  /** 读一条端点：网络失败与信封坏掉都归到调用方那一侧的「读不到」，但**原因留在日志里**。 */
+  async function readJson(endpoint: FuturesCrowdingEndpoint, url: string): Promise<unknown | undefined> {
     let apiKey: string
     try {
       apiKey = await deps.getApiKey()
     } catch {
+      logFailure(endpoint, 'missing-key')
+      return undefined
+    }
+    let body: string
+    try {
+      const result = await deps.request({ url, apiKey })
+      if (!result.ok) {
+        const classified = classifyFuturesCrowdingFailure(result.reason)
+        logFailure(endpoint, classified.reasonCode, classified.detail)
+        return undefined
+      }
+      body = result.body
+    } catch {
+      // 传输层抛出来也算读不到：这一层不把异常放进采集路径，调用方只看三态。
+      logFailure(endpoint, 'network')
       return undefined
     }
     try {
-      const result = await deps.request({ url, apiKey })
-      if (!result.ok) return undefined
-      return JSON.parse(result.body) as unknown
+      return JSON.parse(body) as unknown
     } catch {
-      // 传输层抛出来也算读不到：这一层不把异常放进采集路径，调用方只看三态。
+      // 信封坏掉与网络失败要分开记：一个该等，一个该改解析。
+      logFailure(endpoint, 'parse')
       return undefined
     }
   }
@@ -101,7 +154,7 @@ export function createFuturesCrowdingRead(deps: Readonly<{
       if (window === undefined) return { state: 'unavailable', failureCode: longShortRatioPolicy.unavailableFailureCode }
       const payloads: Record<string, unknown> = {}
       for (const [series, path] of Object.entries(RATIO_PATHS)) {
-        const payload = await readJson(ratioUrl(path, input.asset, window))
+        const payload = await readJson('ratio', ratioUrl(path, input.asset, window))
         if (payload === undefined) return { state: 'unavailable', failureCode: longShortRatioPolicy.unavailableFailureCode }
         payloads[series] = payload
       }
@@ -120,13 +173,13 @@ export function createFuturesCrowdingRead(deps: Readonly<{
       if (window === undefined) {
         return { state: 'unavailable', failureCode: footprintDensityPolicy.unavailableFailureCode }
       }
-      const btc = parseFootprintAsset(await readJson(footprintUrl('btc', window)), 'btc')
-      const eth = parseFootprintAsset(await readJson(footprintUrl('eth', window)), 'eth')
+      const btc = parseFootprintAsset(await readJson('footprint', footprintUrl('btc', window)), 'btc')
+      const eth = parseFootprintAsset(await readJson('footprint', footprintUrl('eth', window)), 'eth')
       return composeFootprintDensity({ asOf: input.asOf, btc, eth })
     },
     /** 清算地图参考层：固定 7 天、只取 Binance 那一项。 */
     async liquidationMap(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<LiquidationMapReferenceResult> {
-      const payload = await readJson(mapUrl())
+      const payload = await readJson('liquidation-map', mapUrl(input.asset))
       if (payload === undefined) {
         return { state: 'unavailable', failureCode: liquidationMapReferencePolicy.unavailableFailureCode }
       }

@@ -110,4 +110,54 @@ describe('合约拥挤度两条端点的采集', () => {
     })
     await expect(noKey.liquidationMap({ asOf, asset: 'btc' })).resolves.toMatchObject({ state: 'unavailable' })
   })
+
+  it('清算地图按资产取币种：ETH 不许拿 BTC 的地图', async () => {
+    // 真机 bug：`mapUrl()` 把币种写死成 BTC，切到 ETH 也请求 BTC 的地图——成功也是错的。
+    const { read, urls } = build(() => mapPayload)
+    await read.liquidationMap({ asOf, asset: 'eth' })
+    const ethUrl = urls.find((url) => url.includes('aggregated-map'))!
+    expect(ethUrl).toContain('coin=ETH')
+    const btc = build(() => mapPayload)
+    await btc.read.liquidationMap({ asOf, asset: 'btc' })
+    expect(btc.urls.find((url) => url.includes('aggregated-map'))!).toContain('coin=BTC')
+  })
+
+  it('读失败记一条结构化日志：429 记 http-429，且日志里没有 token', async () => {
+    // 真机「清算层这次没读到」查不出原因：失败被吞成 undefined。现在留一条可检索的标记。
+    const logs: Record<string, unknown>[] = []
+    const read = createFuturesCrowdingRead({
+      request: async () => ({ ok: false as const, reason: 'http-429' }),
+      getApiKey: async () => 'secret-token-value',
+      log: (entry) => logs.push(entry)
+    })
+    await expect(read.liquidationMap({ asOf, asset: 'btc' })).resolves.toMatchObject({ state: 'unavailable' })
+    expect(logs).toHaveLength(1)
+    expect(logs[0]).toMatchObject({
+      marker: 'MI_FUTURES_CROWDING_READ_FAILED', endpoint: 'liquidation-map', reasonCode: 'http-429'
+    })
+    expect(JSON.stringify(logs)).not.toContain('secret-token-value')
+  })
+
+  it('失败原因分得开：4xx / 5xx / 网络 / 解析 / 缺钥匙', async () => {
+    const codeOf = async (request: () => Promise<{ ok: false; reason: string }>): Promise<unknown> => {
+      const logs: Record<string, unknown>[] = []
+      const read = createFuturesCrowdingRead({
+        request, getApiKey: async () => 'k', log: (entry) => logs.push(entry)
+      })
+      await read.liquidationMap({ asOf, asset: 'btc' })
+      return logs[0]
+    }
+    expect(await codeOf(async () => ({ ok: false as const, reason: 'http-403' }))).toMatchObject({ reasonCode: 'http-4xx' })
+    expect(await codeOf(async () => ({ ok: false as const, reason: 'http-503' }))).toMatchObject({ reasonCode: 'http-5xx' })
+    expect(await codeOf(async () => ({ ok: false as const, reason: 'request-failed' }))).toMatchObject({ reasonCode: 'network' })
+    // 缺钥匙：请求前就断了，也要留一条 missing-key。
+    const logs: Record<string, unknown>[] = []
+    const noKey = createFuturesCrowdingRead({
+      request: async () => ({ ok: true as const, body: '{}' }),
+      getApiKey: async () => { throw new Error('credential-not-configured') },
+      log: (entry) => logs.push(entry)
+    })
+    await noKey.liquidationMap({ asOf, asset: 'btc' })
+    expect(logs[0]).toMatchObject({ marker: 'MI_FUTURES_CROWDING_READ_FAILED', reasonCode: 'missing-key' })
+  })
 })

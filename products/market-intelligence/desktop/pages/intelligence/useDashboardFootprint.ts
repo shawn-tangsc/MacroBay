@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
+import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
 import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
 
 /**
@@ -30,8 +31,12 @@ export function useDashboardFootprint(input: Readonly<{ enabled: boolean; asset:
     }
     let cancelled = false
     setState({ state: 'loading' })
-    void intelligenceFuturesCrowdingClient
-      .queryFootprintDensity({ asOf: new Date().toISOString(), asset: input.asset })
+    const asOf = new Date().toISOString()
+    // 走合并器：来回切资产不该把 10 次/分的额度打穿（一轮最多 6 次）。
+    void futuresCrowdingReadGate.read(
+      futuresCrowdingReadKey('footprint', input.asset, asOf),
+      () => intelligenceFuturesCrowdingClient.queryFootprintDensity({ asOf, asset: input.asset })
+    )
       .then((result) => {
         if (cancelled) return
         if (result.state === 'available') setState({ state: 'available', result })

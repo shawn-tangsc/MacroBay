@@ -10,6 +10,7 @@ import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../../contracts/intelli
 import { productText } from '../../../shared/i18n/productText'
 import type { DashboardFundingRateHistoryState } from '../../../pages/intelligence/dashboardFundingRateHistoryModel'
 import type { DashboardPositioningViewState } from '../../../pages/intelligence/dashboardOpenInterestModel'
+import { clearFuturesCrowdingReadGate } from '../../../pages/intelligence/futuresCrowdingReadGate'
 import { PositioningPanel } from './PositioningPanel'
 
 /**
@@ -111,6 +112,8 @@ const roots: ReturnType<typeof createRoot>[] = []
 afterEach(async () => {
   for (const root of roots.splice(0)) await act(async () => { root.unmount() })
   document.body.innerHTML = ''
+  // 合并器是模块级缓存：用例之间不清，下一条用例会拿到上一条的读数（那正是它的用途）。
+  clearFuturesCrowdingReadGate()
   calls.length = 0
   Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth')
   Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')

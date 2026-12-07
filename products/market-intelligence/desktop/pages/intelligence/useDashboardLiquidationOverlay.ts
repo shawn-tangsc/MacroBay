@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { intelligenceFuturesCrowdingClient } from '../../shared/ipc/intelligenceFuturesCrowdingClient'
+import { futuresCrowdingReadGate, futuresCrowdingReadKey } from './futuresCrowdingReadGate'
 import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
 
 /**
@@ -31,8 +32,12 @@ export function useDashboardLiquidationOverlay(input: Readonly<{ enabled: boolea
     }
     let cancelled = false
     setState({ state: 'loading' })
-    void intelligenceFuturesCrowdingClient
-      .queryLiquidationMapReference({ asOf: new Date().toISOString(), asset: input.asset })
+    const asOf = new Date().toISOString()
+    // 走合并器：来回切资产不该把 10 次/分的额度打穿（一轮最多 6 次）。
+    void futuresCrowdingReadGate.read(
+      futuresCrowdingReadKey('liquidation-map', input.asset, asOf),
+      () => intelligenceFuturesCrowdingClient.queryLiquidationMapReference({ asOf, asset: input.asset })
+    )
       .then((result) => {
         if (cancelled) return
         if (result.state === 'available') setState({ state: 'available', result })
