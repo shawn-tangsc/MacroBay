@@ -47,9 +47,6 @@ export const untieredByDesign: readonly UntieredRule[] = Object.freeze([
   { prefix: 'US.BAKER_HUGHES_', reason: '钻井数，行业活动度，非利率定价输入' },
   { prefix: 'US.FEDERAL_FUNDS_BENCHMARK.', reason: '利率本身不是发布，利率路径卡已承担' },
   { prefix: 'US.GSCPI.', reason: '全球供应链压力指数，月度且滞后，作参考不进名字位' },
-  // 谘商会消费者信心：源 id 已指到标准码（2026-12-07），码本身还没定级；定级要连名字与组一起审，
-  // 先写明「为什么暂时不露名字」，别让守卫红着过夜。
-  { prefix: 'US.CONFERENCE_BOARD_CONFIDENCE.', reason: '谘商会信心：标准码已就位，分级待定' },
   { prefix: 'US.NAHB_HOUSE_PRICE.', reason: '房价指数，频率与发布日不稳定' },
   { prefix: 'US.NAR_EXISTING_HOME_CONTRACTED_SALES.', reason: '成屋签约销售，前瞻性弱于母项' },
   // ↓ 这一轮盘点建议升二级（待 Chief 拍板后从这里删掉、写进分级表）

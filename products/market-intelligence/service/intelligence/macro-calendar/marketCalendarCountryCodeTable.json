@@ -12398,30 +12398,6 @@
     },
     "status": "active"
   },
-  "US.CONFERENCE_BOARD_CONSUMER_CONFIDENCE.NONE.LEVEL": {
-    "code": "US.CONFERENCE_BOARD_CONSUMER_CONFIDENCE.NONE.LEVEL",
-    "kind": "metric",
-    "countryCode": "US",
-    "names": {
-      "zhFull": "谘商会消费者信心指数",
-      "zhShort": "谘商会消费者信心指数",
-      "enFull": "Conference Board Consumer Confidence Index",
-      "enShort": "Conference Board Consumer Confidence Index"
-    },
-    "tier": null,
-    "parentCode": null,
-    "childOrder": null,
-    "measure": "LEVEL",
-    "seasonality": "NONE",
-    "officialSource": {
-      "agency": "谘商会",
-      "url": "https://www.conference-board.org/topics/consumer-confidence",
-      "pageKind": "release",
-      "verifiedAt": "2026-11-18",
-      "basis": "谘商会 · 消费者信心主题页"
-    },
-    "status": "active"
-  },
   "US.CONFERENCE_BOARD_CONSUMER_EXPECTATIONS.NONE.LEVEL": {
     "code": "US.CONFERENCE_BOARD_CONSUMER_EXPECTATIONS.NONE.LEVEL",
     "kind": "metric",

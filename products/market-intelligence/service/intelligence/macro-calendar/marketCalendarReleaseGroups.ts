@@ -304,6 +304,9 @@ export const marketCalendarTierByMetricKey: Readonly<Record<string, 1 | 2 | 3>> 
   // 真实存在的是 `.NONE.MOM` / `.NONE.AMOUNT` / `_CONTROL_GROUP.SA.MOM`；前两个的组与名字
   // 还没补上（见本轮报告），所以这里暂时只留对照组。
   // 回填后（2026-12-07）真实出现的两个标准码：零售销售月率、新屋销售月率。
+  // 谘商会消费者信心（用户 2026-12-07 定级）：读者会盯的消费前瞻，和 ADP 同一类——此前只在库里有、
+  // 界面不露名（未分级 → 只进「+N」）。组沿用已有的 `us-conference-board`，不新开组。
+  'US.CONFERENCE_BOARD_CONFIDENCE.NONE.LEVEL': 2,
   'US.RETAIL_SALES.SA.MOM': 2,
   'US.NEW_HOME_SALES.SA.MOM': 2,
   'US.RETAIL_SALES_CONTROL_GROUP.SA.MOM': 2,
