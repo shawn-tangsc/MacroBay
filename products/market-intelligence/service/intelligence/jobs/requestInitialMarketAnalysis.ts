@@ -22,12 +22,28 @@ export type { AnalysisDiagnosticLog }
 
 /** 一条拒绝事实自带的上下文：拒绝属于哪一次请求（哪个组、哪个触发键）。 */
 function refusalContextOf(
-  log: AnalysisDiagnosticLog | undefined,
+  deps: Readonly<{ repository: MarketAnalysisRepository; now: () => string; log?: AnalysisDiagnosticLog }>,
   eventGroupId: string,
   triggerKey: string,
   moduleId?: string
 ): RefusalContext {
-  return { ...(log === undefined ? {} : { log }), eventGroupId, triggerKey, ...(moduleId === undefined ? {} : { moduleId }) }
+  return {
+    ...(deps.log === undefined ? {} : { log: deps.log }),
+    eventGroupId, triggerKey, ...(moduleId === undefined ? {} : { moduleId }),
+    // 被拒要留一行（用户 2026-12-07）：写失败绝不能把请求本身变成另一种失败，只记一条诊断。
+    record: (fields) => {
+      try {
+        deps.repository.appendRequestRefusal({
+          id: `mi-rr-${randomUUID()}`, occurredAt: deps.now(), triggerKey,
+          ...(moduleId === undefined ? {} : { moduleId }), ...fields
+        })
+      } catch (error) {
+        deps.log?.('warn', 'MI_ANALYSIS_REFUSAL_NOT_RECORDED', {
+          marker: 'MI_ANALYSIS_REFUSAL_NOT_RECORDED', reason: String((error as Error)?.message ?? error).slice(0, 200)
+        })
+      }
+    }
+  }
 }
 /** 一条拒绝事实自带的上下文：拒绝属于哪一次请求（哪个组、哪个触发键）。 */
 type RefusalContext = Readonly<{
@@ -36,6 +52,8 @@ type RefusalContext = Readonly<{
   /** 读者在下拉里选的那一档（子鼠/戌狗…）：没有它，日志只说「某次拒绝」，说不到是哪一档。 */
   moduleId?: string
   log?: AnalysisDiagnosticLog
+  /** 把这次拒绝落到 `mi_analysis_request_refusals`（写失败只记诊断，不阻断请求）。 */
+  record?: (fields: Readonly<{ reason: string; errorCode: string; sentenceKey: string }>) => void
 }>
 
 /**
@@ -201,7 +219,7 @@ export function createInitialMarketAnalysisRequest(deps: {
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return familyKey === undefined ? { itemId: item!.itemId, queued: true } : { eventGroupId: group.id, queued: true }
     // 冻结还在跑：这次点击**已经生效**，只是没等到终态。带 `preparing` 回去，界面据此说「正在准备」。
     if (outcome.state === 'preparing') return familyKey === undefined ? { itemId: item!.itemId, queued: true, preparing: true } : { eventGroupId: group.id, queued: true, preparing: true }
-    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps.log, group.id, triggerKey, options?.moduleId)))
+    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps, group.id, triggerKey, options?.moduleId)))
   }
 }
 
@@ -273,7 +291,7 @@ export function createGroupCorrectionRequest(deps: Readonly<{
     })
     if (outcome.state === 'enqueued' || outcome.state === 'in-flight') return { eventGroupId, queued: true }
     if (outcome.state === 'preparing') return { eventGroupId, queued: true, preparing: true }
-    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps.log, eventGroupId, triggerKey, moduleId)))
+    throw new Error(enqueueFailureCode(outcome.errorCode, refusalContextOf(deps, eventGroupId, triggerKey, moduleId)))
   }
 }
 

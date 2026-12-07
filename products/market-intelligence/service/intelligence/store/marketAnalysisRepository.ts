@@ -29,6 +29,7 @@ import { linkRunJobRun as attachRunJobRun, linkTriggerLedgerRun as attachTrigger
 import { latestQueuedReadingScenarioIndex, listLatestSignalLedgerStates } from './marketAnalysisSignalLedger'
 import { runsByIds } from './marketAnalysisRunsByIds'
 import { migrateAnalysisSchema } from './marketAnalysisMigration'
+import { createRequestRefusalStore } from './marketAnalysisRequestRefusalStore'
 import type { AnalysisFailedRunPage } from './marketAnalysisFailedRunRepository'
 import { failureEpisodeFor } from './marketAnalysisFailureEpisode'
 import {
@@ -40,7 +41,7 @@ import {
 /** 归档元数据的形状与「怎么校验它」在同一处：行换算模块拥有它，这里只转出去。 */
 export type { MarketAnalysisArchiveMetadata } from './marketAnalysisRepositoryRows'
 
-const MARKET_ANALYSIS_SCHEMA_VERSION = 6
+const MARKET_ANALYSIS_SCHEMA_VERSION = 7
 const DEFAULT_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const MAX_TIMELINE_PAGE_SIZE = marketAnalysisTimelineLimits.pageItems
 const CURSOR_TTL_MS = 15 * 60 * 1000
@@ -142,6 +143,7 @@ function createRepository(sqlite: MarketAnalysisSqlite, owned: boolean, stores: 
     listFailedRuns(input: Readonly<{ cursor?: string | null; limit?: number }>): AnalysisFailedRunPage {
       return records.listFailedRuns({ analysisKind: 'market', ...input })
     },
+    ...createRequestRefusalStore(sqlite.database, MARKET_ANALYSIS_SCHEMA_VERSION),
     getSnapshotArchive(id: string) {
       const row = sqlite.database.prepare('select archive_ref,archive_hash,archive_bytes,archive_schema_version,archive_status from mi_analysis_snapshots where id=?').get(id) as Row | undefined
       return row?.archive_ref ? { archiveRef: String(row.archive_ref), archiveHash: String(row.archive_hash), archiveBytes: Number(row.archive_bytes), archiveSchemaVersion: Number(row.archive_schema_version), archiveStatus: row.archive_status as MarketAnalysisArchiveMetadata['archiveStatus'] } : undefined

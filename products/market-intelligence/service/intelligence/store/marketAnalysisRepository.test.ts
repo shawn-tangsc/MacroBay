@@ -674,3 +674,40 @@ describe('v5 旧行回归（阻断 5）', () => {
     repository.close()
   })
 })
+
+/**
+ * 请求被拒留痕表（用户 2026-12-07）：它是**独立一张表**，不是运行行。
+ *
+ * 两条判据：
+ * ① 写一行、按时间倒序读回来（`sentence_key` 也一起存，界面按它取人话）；
+ * ② **库版本爬到 7 之后，旧版（6）写下的行照样能读**——版本 bump 不许把老数据读成「没有」。
+ */
+describe('请求被拒留痕', () => {
+  it('round-trips a refusal and keeps reading rows written before the schema bump', async () => {
+    const { migrateAnalysisSchema } = await import('./marketAnalysisMigration')
+    const file = join(tmpdir(), `mi-refusal-${randomUUID()}.sqlite`)
+    // 先用**上一版**（6）建库，并写一行「旧数据」。
+    const legacy = createMarketAnalysisSqlite(file)
+    migrateAnalysisSchema(legacy.database, 6)
+    legacy.database.prepare("insert into mi_analysis_event_groups (id,schema_version,status,group_type,merge_key,first_observed_at,last_observed_at,review_deadline_at,event_refs_json,trigger_count,review_count,current_summary_id,superseded_by_group_id,revision,created_at,updated_at) values ('mi-eg-legacy',6,'open','macro','legacy|x','2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z','[]',0,0,null,null,1,'2026-12-07T00:00:00.000Z','2026-12-07T00:00:00.000Z')").run()
+    legacy.database.close()
+
+    const repository = createMarketAnalysisRepository({ filePath: file })
+    try {
+      // 旧版写下的组照旧读得到（bump 不藏数据）。
+      expect(repository.getEventGroup('mi-eg-legacy')?.mergeKey).toBe('legacy|x')
+      repository.appendRequestRefusal({
+        id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh',
+        moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-invalid-output-schema',
+        sentenceKey: 'request-refusal:analysis-invalid-output-schema'
+      })
+      expect(repository.listRequestRefusals()).toEqual([{
+        id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh',
+        moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-invalid-output-schema',
+        sentenceKey: 'request-refusal:analysis-invalid-output-schema'
+      }])
+    } finally {
+      repository.close()
+    }
+  })
+})
