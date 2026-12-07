@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { openSqliteDatabase } from '@platform/storage/sqlite/openSqliteDatabase'
+
 import { createFuturesCrowdingSqliteStore, type FuturesCrowdingStore } from './futuresCrowdingStore'
 
 /**
@@ -114,5 +116,33 @@ describe('合约拥挤度落库', () => {
     expect(await store.readFootprint({ asset: 'btc', asOf, maxAgeMs: 2 * hour })).toEqual({ state: 'empty' })
     // 重跑幂等。
     expect(store.prune(asOfMs + hour)).toEqual({ ratioRows: 0, snapshotBuckets: 0 })
+  })
+
+  it('旧库缺列 -> unavailable，不是 empty（读不到 ≠ 确实没有）', async () => {
+    // 造一个「上一版」的库：清算快照表没有 last_price / range_low / range_high，
+    // 足迹图快照表没有 bar_ms / bars；并且里面**确实有一行**。
+    const dir = mkdtempSync(join(tmpdir(), 'mi-futures-crowding-legacy-'))
+    dirs.push(dir)
+    const file = join(dir, 'perpetual-positioning.sqlite')
+    const legacy = openSqliteDatabase(file)
+    legacy.exec(`create table mi_futures_liquidation_snapshot (
+      asset text not null, collected_bucket_ms integer not null,
+      window_start_ms integer not null, window_end_ms integer not null,
+      price real not null, notional_usd real not null,
+      unit text not null, estimated integer not null, collected_at text not null,
+      primary key (asset, collected_bucket_ms, price))`)
+    legacy.prepare(`insert into mi_futures_liquidation_snapshot values (?, ?, ?, ?, ?, ?, 'usd', 1, ?)`)
+      .run('eth', asOfMs, windowStartMs, asOfMs, 1_400, 5.0e8, asOf)
+    legacy.close()
+
+    const store = createFuturesCrowdingSqliteStore(file)
+    opened.push(store)
+    // 旧库这一版读不到：返回 unavailable，绝不是 empty（那会把「读不到」画成「没有数据」）。
+    expect(await store.readLiquidation({ asset: 'eth', asOf, maxAgeMs: 2 * hour })).toEqual({ state: 'unavailable' })
+    // 写也拒绝，不让这一版往旧表里塞一半的列。
+    expect(await store.upsertLiquidation({
+      asset: 'eth', windowStartMs, windowEndMs: asOfMs, lastPrice: 1_480, rangeLow: 1_278, rangeHigh: 1_678,
+      levels: [{ price: 1_400, notionalUsd: 1 }], collectedAt: asOf
+    })).toBe(false)
   })
 })
