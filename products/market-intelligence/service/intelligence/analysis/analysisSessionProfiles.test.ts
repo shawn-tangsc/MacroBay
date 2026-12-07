@@ -35,8 +35,9 @@ describe('档位配置', () => {
     ])
     expect(marketStateProfile.planQuestionId).toBe('plan')
     expect(marketStateProfile.chipQuestionId).toBe('chip')
-    // 账本触发读数还没覆盖市场状态，这一版不开（见配置里的注释）。
-    expect(marketStateProfile.triggerBrief).toBeUndefined()
+    // 触发现已覆盖子鼠（2026-12-07 用户要求「触发也要说明刚刚发生了什么」）：读数进第一问。
+    expect(marketStateProfile.triggerBrief).toBe(true)
+    expect(marketStateProfile.triggerBriefQuestionIds).toEqual(['move'])
     for (const id of ['plan', 'chip'] as const) {
       expect(marketStateProfile.questions.find(q => q.id === id)?.metrics).toEqual([])
     }
@@ -101,7 +102,8 @@ describe('虎 / 狗两档', () => {
    * 这里钉的是**读取范围**：哪一层读哪些数、哪几问不带数、只有第 1 问是骨架。
    */
   it('寅虎：六问按四层，只有第一问是骨架，多路证据与价格印证合成一段', () => {
-    expect(fearGreedProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'divergence', 'expectation', 'plan', 'chip'])
+    // 芯片在动作之前：动作那问要看得见置信度，才写得出「低置信度只许观望」。
+    expect(fearGreedProfile.questions.map(q => q.id)).toEqual(['previous', 'judgement', 'divergence', 'expectation', 'chip', 'plan'])
     expect(fearGreedProfile.questions.filter(q => q.fatal).map(q => q.id)).toEqual(['previous'])
     // ①水平与变化 + ②时间结构（档位 / 上一档 / 变化点数 / 档内天数 / 分位与基数）。
     expect(fearGreedProfile.questions.find(q => q.id === 'previous')?.metrics).toEqual([
@@ -127,6 +129,12 @@ describe('虎 / 狗两档', () => {
     // 触发读数进第一问（「刚刚发生了什么」）；阈值本身不进正文（`analysisTriggerBrief` 不配阈值）。
     expect(fearGreedProfile.triggerBrief).toBe(true)
     expect(fearGreedProfile.triggerBriefQuestionIds).toEqual(['previous'])
+    // 动作固定收尾：四段里 plan 仍最后（顺序不许动），且题面点明它是最后一段的操作建议。
+    expect(fearGreedProfile.narrative.sections.map(section => section.key)).toEqual(['previous', 'judgement', 'expectation', 'plan'])
+    const plan = fearGreedProfile.questions.find(question => question.id === 'plan')!
+    expect(plan.zh).toContain('全文最后一段')
+    expect(plan.zh).toContain('只许写观望／先不动／等确认')
+    expect(plan.zh).toContain('不许点名主攻品种')
     expect(fearGreedProfile.narrative.labels).toBe('fear-greed')
   })
 

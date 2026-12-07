@@ -17,8 +17,6 @@ import type { AnalysisOrchestratorRepository } from './analysisOrchestratorRepos
 export type DialogueTriggerInputs = Readonly<{
   triggerEvidence?: SignalEvidence
   triggerBriefRequired?: true
-  /** 读者手动发起（没有账本行）：题面写「这次是你手动发起的」，不许安一个触发理由。 */
-  triggerBriefManual?: true
   manualRatesBrief?: true
 }>
 
@@ -37,8 +35,10 @@ export function dialogueTriggerInputsOf(
   /**
    * 这一档要不要账本触发读数（`SessionProfile.triggerBrief`）。
    *
-   * 辰龙（发布解读）从它自己的分支走；寅虎要它进第一问（「刚刚发生了什么」）。读者手动发起时
-   * 账本里没有行，这时给的是 `triggerBriefManual`——那句话是事实，不是缺口。
+   * 辰龙（发布解读）从它自己的分支走；寅虎要它进第一问（「刚刚发生了什么」）。
+   *
+   * 读者手动发起时**什么都不带**：没有账本行就没有「刚刚发生了什么」，正文直接写现状；
+   * 「这次是你手动发起的」这类内部过程话一个字都不进正文（判据行已经写了谁触发，用户 2026-12-07）。
    */
   wantsTriggerBrief = false
 ): DialogueTriggerInputs {
@@ -51,8 +51,8 @@ export function dialogueTriggerInputsOf(
     return {}
   }
   if (!wantsTriggerBrief) return {}
-  // 手动发起（含读者重跑这一档）：没有账本行，写「这次是你手动发起的」，不判缺口。
-  if ((run.triggerKey ?? '').startsWith('manual.')) return { triggerBriefManual: true }
+  // 手动发起（含读者重跑这一档）：没有账本行，什么都不带——不给读数，也不给一句「没有触发读数」。
+  if ((run.triggerKey ?? '').startsWith('manual.')) return {}
   const evidence = readRunTriggerEvidence(repository, run)
   return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
 }
@@ -69,4 +69,25 @@ function readRunTriggerEvidence(
   const row = rows?.find(candidate => candidate.analysisRunId === run.id && candidate.decision === 'queued')
   if (row === undefined) return null
   return parseSignalEvidence('queued', row.evidenceJson ?? null)
+}
+
+/**
+ * 这次运行是怎么被叫醒的（「刚刚发生了什么」按它分三种写法，用户 2026-12-07）。
+ *
+ * 手动没有触发事件，**不许编一个「刚刚发生了」**；盘口是到点自动跑，不是「刚刚发生了什么」；
+ * 只有信号才有读数与阈值。放在这里而不是编排器：编排器是体积基线文件，且这本来就是「触发输入」。
+ */
+export function triggerKindOf(triggerKey: string): Readonly<{
+  triggerKind: 'signal' | 'manual' | 'schedule'
+  triggerSlotName?: string
+}> {
+  if (triggerKey.startsWith('signal.')) return { triggerKind: 'signal' }
+  if (triggerKey.startsWith('schedule.')) {
+    const slot = triggerKey.split('.')[1]
+    return {
+      triggerKind: 'schedule',
+      triggerSlotName: slot === 'asia' ? '亚洲盘开盘' : slot === 'europe' ? '欧洲盘开盘' : '美洲盘开盘'
+    }
+  }
+  return { triggerKind: 'manual' }
 }
