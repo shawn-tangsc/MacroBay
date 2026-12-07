@@ -86,19 +86,48 @@ export function buildEvidenceFingerprint(input: Readonly<{
   })
 }
 
-function canonicalize(value: unknown): unknown {
+/**
+ * 规范成「JSON 能原样表达」的形状，两个方向都按同一条规矩：
+ *
+ * - **`-0` 归一成 `0`**：`JSON.stringify(-0) === '0'`，两者在库里是同一个值，但 `Object.is` 分得开。
+ *   读数经四舍五入/取负很容易得到 `-0`（`Number((-0.004).toFixed(2))`、`Math.round(-0.4)`），
+ *   把它当成「输出结构不合规」会让整条分析在**冻结**这一步死掉：2026-12-07 10:0x 真机，
+ *   下拉里四档点下去全部失败，作业 `lastError` 就是 `analysis-invalid-output-schema`，
+ *   快照一个字节都没写、库里也没有运行行。这不是数据坏了，是格式化的边界值。
+ * - 其余非规范值（`NaN`/`±Infinity`/`undefined`/类实例）仍然拒绝：那些是生产者真出了错，
+ *   静默折成 `null` 会把一份假的读数值冻结进快照，比一次失败更坏。
+ * - 拒绝时**带路径与值**：只说一个码，事后要翻多少次日志才找得到是哪条读数
+ *   （2026-12-07 那次就是这样，只能看到 `reason: analysis-invalid-output-schema`）。
+ */
+function canonicalize(value: unknown, path = '$'): unknown {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return value
   if (typeof value === 'number') {
-    if (!isMarketAnalysisFiniteNumber(value)) throw new Error(MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema)
+    if (value === 0) return 0
+    if (!isMarketAnalysisFiniteNumber(value)) {
+      throw new Error(`${MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema}:${path}=${describeNonCanonical(value)}`)
+    }
     return value
   }
-  if (Array.isArray(value)) return value.map(canonicalize)
-  if (!isPlainRecord(value)) throw new Error(MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema)
+  if (Array.isArray(value)) return value.map((item, index) => canonicalize(item, `${path}[${index}]`))
+  if (!isPlainRecord(value)) {
+    throw new Error(`${MARKET_ANALYSIS_ERROR_CODES.invalidOutputSchema}:${path}=${describeNonCanonical(value)}`)
+  }
 
   return Object.keys(value).sort().reduce<Record<string, unknown>>((result, key) => {
-    result[key] = canonicalize(value[key])
+    // 显式写成 `undefined` 的字段与「没这个字段」在 JSON 里是同一件事（`JSON.stringify` 会丢掉它），
+    // 落库后再读出来也正是后者；哈希只认落库后能读到的形状，否则同一个快照两次哈希不一样。
+    if (value[key] === undefined) return result
+    result[key] = canonicalize(value[key], path === '$' ? key : `${path}.${key}`)
     return result
   }, {})
+}
+
+/** 一个非规范值的可读描述：类型 + 一段安全预览（不含内部对象引用）。 */
+function describeNonCanonical(value: unknown): string {
+  if (typeof value === 'number') return Number.isNaN(value) ? 'NaN' : String(value)
+  if (value === undefined) return 'undefined'
+  const name = Object.getPrototypeOf(value)?.constructor?.name
+  return `non-plain-object(${typeof name === 'string' ? name : typeof value})`
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
