@@ -32,6 +32,8 @@ export type SessionDialogueOutcome =
     sessionPlan: Readonly<{ avoid: string; suggested: string }>
     /** 每一问原文（发布解读那档按问题 id 取用）。 */
     answers: Readonly<Partial<Record<string, string>>>
+    /** 这一跑缺了哪几问、为什么：结构化缺口要跟着正文一起出去（见 record 的 `dataGaps`）。 */
+    gaps: readonly Readonly<{ questionId: string; reason: string }>[]
   }>
   | Readonly<{ kind: 'failed'; questionId: string; reason: string }>
 
@@ -142,7 +144,7 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     }))
   })
   if (dialogue.kind !== 'ok') return { kind: 'failed', questionId: dialogue.questionId, reason: dialogue.reason }
-  return { kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers }
+  return { kind: 'ok', narrative: dialogue.narrative, sessionPlan: dialogue.sessionPlan, answers: dialogue.answers, gaps: dialogue.gaps }
 }
 
 /**

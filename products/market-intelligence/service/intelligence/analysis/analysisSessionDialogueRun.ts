@@ -28,6 +28,13 @@ export type SessionDialogueResult =
     sessionPlan: { avoid: string; suggested: string }
     /** 每一问的原文（按问题 id）：七问那档由调用方自己组装四段，不再塞进盘口那四个键。 */
     answers: Readonly<Partial<Record<SessionOpenQuestionId, string>>>
+    /**
+     * 这一跑缺了哪几问、为什么（`slice-empty` / `empty-answer` / `plan-contains-number` …）。
+     *
+     * 结构化缺口必须带出去：只记日志会让正文写着「三条腿没读数」而 `dataGaps` 是空数组——
+     * 读者在界面上看到「没有缺口」，正文却在讲缺口（2026-12-07 真机 `mi-ar-ff3c9043`）。
+     */
+    gaps: readonly Readonly<{ questionId: SessionOpenQuestionId; reason: string }>[]
   }>
   | Readonly<{ kind: 'failed'; questionId: SessionOpenQuestionId; reason: string; detail?: string }>
 
@@ -217,6 +224,7 @@ export async function runSessionOpenDialogue(deps: SessionDialogueDeps): Promise
       suggested: plan.suggested ?? planFallback(),
       avoid: plan.avoid ?? planFallback()
     },
-    answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text]))
+    answers: Object.fromEntries(answers.map(answer => [answer.id, answer.text])),
+    gaps: [...gaps.entries()].map(([questionId, reason]) => ({ questionId, reason }))
   }
 }

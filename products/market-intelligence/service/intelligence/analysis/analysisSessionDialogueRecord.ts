@@ -51,6 +51,31 @@ export type DialogueRecord = Readonly<{
 }>
 
 /** 七问里某段没答：按缺口三态写一句，不留空段（与四段渲染的缺口句同一口径）。 */
+/**
+ * 一条结构化缺口给读者的那句话：**哪一问、为什么**。
+ *
+ * 不写原因码本身（读者不认识 `slice-empty`），但必须能对上正文里那一段：问名取配置给的那句
+ * 「这一问在问什么」的短标题（用问题 id 的稳定词），原因取缺口原因的白话。
+ */
+function gapTextOf(gap: Readonly<{ questionId: string; reason: string }>): string {
+  // **不印问题 id、也不复制整段题面**：id 是内部话，题面是给模型的指令、对读者太长。
+  // 只留一句人话说明「为什么这一块没出来」；缺的是哪条腿由正文写（模型拿得到缺腿信息）。
+  return gapReasonText(gap.reason)
+}
+
+/** 缺口原因的白话；认不出来就说「这一问没完成」，不编具体原因。 */
+function gapReasonText(reason: string): string {
+  switch (reason) {
+    case 'slice-empty': return '这一段要的读数一条都没读到'
+    case 'empty-answer': return '这一问这次没有给出回答'
+    case 'empty-answer-after-retry': return '重试一次后仍没有回答'
+    case 'plan-contains-number': return '动作那一段出现了数字，按缺口处理'
+    case 'number-not-traced': return '引用的数字在本次读数里找不到出处'
+    case 'trigger-brief-missing': return '这次运行的触发证据没有拿到'
+    default: return '这一问这次没有完成'
+  }
+}
+
 export function gapOr(value: string | undefined): string {
   const text = (value ?? '').trim()
   return text === '' ? '这次没拿到（这一问没有完成）。' : text
@@ -103,7 +128,10 @@ export function dialogueRecordOf(input: Readonly<{
         summary,
         change: composed.previous,
         causalChain: composed.judgement,
-        conditions: [], macro: null, evidenceStrength: null, dataGaps: []
+        conditions: [], macro: null, evidenceStrength: null,
+        // 正文写缺口时，这一栏必须有对应条目：空数组会让界面上「缺口」那栏显示「没有缺口」，
+        // 而正文正在讲三条腿没读数（2026-12-07 真机）。缺口一条对应「哪一问、为什么没答」。
+        dataGaps: dialogue.gaps.map(gapTextOf)
       },
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
