@@ -1,3 +1,5 @@
+import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
+import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
 
 import type { JobRuntime } from '@platform/jobs'
@@ -148,7 +150,41 @@ export function createIntelligenceRuntimes(input: {
       { limit: 500 }
     ).catch(() => undefined)
   }
-  const publicQueryService = createMarketIntelligencePublicQueryService({ pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore })
+  /*
+   * 合约拥挤度三项的读取器（2026-12-07）：多空比与清算地图按需读 0xRouter，
+   * 只进图、不进六问快照。凭据与 fetch 都取自这台机器的配置——没配就是不再往下走一步。
+   */
+  const futuresCrowdingRead = createFuturesCrowdingRead({
+    /* 与 0xRouter 采集器读同一对 profile + credential：看板不能与采集器各判一套「配没配」。 */
+    getApiKey: async () => {
+      const profile = await profileStore.resolveProfile(zeroXRouterSourcePolicy.sourceId)
+      const credential = profile.credentialRef ? await credentialStore.getByRef(profile.credentialRef as never) : null
+      return credential?.apiKey ?? ''
+    },
+    request: async ({ url, apiKey }) => {
+      if (apiKey === '') return { ok: false as const, reason: 'credential-not-configured' }
+      const platformFetch = hooks?.platformFetch as unknown as typeof fetch | undefined
+      if (platformFetch === undefined) return { ok: false as const, reason: 'fetch-unavailable' }
+      try {
+        const response = await platformFetch(url, { headers: { 'X-My-Token': apiKey, accept: 'application/json' } })
+        if (!response.ok) return { ok: false as const, reason: `http-${response.status}` }
+        const body = await response.text()
+        // 足迹图一次约 1.78MB：给 4MB 上限，超了按读不到处理（不截断——截断的 JSON 解析不出来）。
+        if (body.length > 4 * 1024 * 1024) return { ok: false as const, reason: 'response-too-large' }
+        return { ok: true as const, body }
+      } catch {
+        return { ok: false as const, reason: 'request-failed' }
+      }
+    }
+  })
+  const publicQueryService = createMarketIntelligencePublicQueryService({
+    pipeline, capitalConditionsQuery, fundingRateHistoryStore, perpetualPositioningStore,
+    futuresCrowding: {
+      ratios: (queryInput) => futuresCrowdingRead.ratios(queryInput),
+      liquidationMap: (queryInput) => futuresCrowdingRead.liquidationMap(queryInput),
+      footprint: async () => ({ state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const })
+    }
+  })
   // The divergence card asks whether the day's news was priced; that needs the same scored
   // headlines the news page and the analysis read, not the sentiment aggregate (which only
   // exists for market-wide scopes).

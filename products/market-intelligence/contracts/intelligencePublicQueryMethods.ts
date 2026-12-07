@@ -12,6 +12,10 @@ export const INTELLIGENCE_PUBLIC_QUERY_METHODS = {
   querySentimentOptionsCard: 'intelligence.querySentimentOptionsCard',
   queryFundingRateHistory: 'intelligence.queryFundingRateHistory',
   queryOpenInterestHistory: 'intelligence.queryOpenInterestHistory',
+  /** 合约拥挤度三项（2026-12-07）：只进图、不进六问快照；按需读，没有采集作业。 */
+  queryLongShortRatio: 'intelligence.queryLongShortRatio',
+  queryLiquidationMapReference: 'intelligence.queryLiquidationMapReference',
+  queryFootprintDensity: 'intelligence.queryFootprintDensity',
   queryMarketDivergence: 'intelligence.queryMarketDivergence',
   queryModuleSignalRead: 'intelligence.queryModuleSignalRead',
   queryCapitalConditionsSnapshot: 'intelligence.queryCapitalConditionsSnapshot',

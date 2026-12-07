@@ -4,6 +4,9 @@ import type { IntelligenceModule } from '../intelligenceModule'
 import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegistry'
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
+import { isLongShortRatioSeries } from '../../../contracts/longShortRatio'
+import { isLiquidationMapLevels } from '../../../contracts/liquidationMapReference'
+import { isFootprintBands } from '../../../contracts/footprintDensity'
 import type {
   EvidenceExcerptQueryInput,
   FundingRateDayCloses,
@@ -127,6 +130,41 @@ export function registerIntelligencePublicQueryIpc(
       if (!input) return fundingRateHistoryUnavailable()
       return fundingRateHistoryResult(await publicQueryService().queryFundingRateHistory(input), input)
     } catch { return fundingRateHistoryUnavailable() }
+  })
+
+  /* 合约拥挤度三项（2026-12-07）：只进图，不进六问快照。输入只认 {asOf, asset}，
+     形状不对就回 unavailable——「读不到」与「确实没有」不合并。 */
+  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLongShortRatio, async (payload) => {
+    try {
+      const input = asAsOfAssetInput(payload)
+      if (!input) return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+      const value = await publicQueryService().queryLongShortRatio(input)
+      return isLongShortRatioResult(value, input.asOf, input.asset)
+        ? value
+        : { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+    } catch { return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const } }
+  })
+
+  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, async (payload) => {
+    try {
+      const input = asAsOfAssetInput(payload)
+      if (!input) return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+      const value = await publicQueryService().queryLiquidationMapReference(input)
+      return isLiquidationMapReferenceResult(value, input.asOf)
+        ? value
+        : { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+    } catch { return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const } }
+  })
+
+  register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity, async (payload) => {
+    try {
+      const input = asAsOfAssetInput(payload)
+      if (!input) return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+      const value = await publicQueryService().queryFootprintDensity(input)
+      return isFootprintDensityResult(value, input.asOf)
+        ? value
+        : { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+    } catch { return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const } }
   })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, async (payload) => {
@@ -485,4 +523,48 @@ function fundingRateHistoryUnavailable(): Extract<FundingRateHistoryResult, { st
 
 function capitalConditionsUnavailable(): Extract<CapitalConditionsSnapshotResult, { state: 'unavailable' }> {
   return { state: 'unavailable', failureCode: capitalConditionsSnapshotPolicy.unavailableFailureCode }
+}
+
+/** 只认 `{ asOf, asset }` 两个键：多一个少一个都当形状错。 */
+function asAsOfAssetInput(payload: unknown): Readonly<{ asOf: string; asset: 'btc' | 'eth' }> | undefined {
+  if (payload === null || typeof payload !== 'object') return undefined
+  const keys = Object.keys(payload as Record<string, unknown>).sort()
+  if (keys.length !== 2 || keys[0] !== 'asOf' || keys[1] !== 'asset') return undefined
+  const record = payload as Record<string, unknown>
+  if (typeof record.asOf !== 'string' || new Date(record.asOf).toISOString() !== record.asOf) return undefined
+  if (record.asset !== 'btc' && record.asset !== 'eth') return undefined
+  return { asOf: record.asOf, asset: record.asset }
+}
+
+function isLongShortRatioResult(value: unknown, asOf: string, asset: 'btc' | 'eth'): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const result = value as Record<string, unknown>
+  if (result.state === 'empty') return result.asOf === asOf
+  if (result.state === 'unavailable') return result.failureCode === 'long-short-ratio-query-unavailable'
+  if (result.state !== 'available' || result.asOf !== asOf || result.asset !== asset) return false
+  const points = result.points
+  if (points === null || typeof points !== 'object') return false
+  const series = points as Record<string, unknown>
+  return ['topPositions', 'topAccounts', 'allAccounts'].every((key) => isLongShortRatioSeries(series[key]))
+}
+
+function isLiquidationMapReferenceResult(value: unknown, asOf: string): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const result = value as Record<string, unknown>
+  if (result.state === 'empty') return result.asOf === asOf
+  if (result.state === 'unavailable') return result.failureCode === 'liquidation-map-reference-query-unavailable'
+  if (result.state !== 'available' || result.asOf !== asOf) return false
+  return result.notionalUnit === 'usd' && result.estimated === true && isLiquidationMapLevels(result.levels)
+}
+
+function isFootprintDensityResult(value: unknown, asOf: string): boolean {
+  if (value === null || typeof value !== 'object') return false
+  const result = value as Record<string, unknown>
+  if (result.state === 'empty') return result.asOf === asOf
+  if (result.state === 'unavailable') return result.failureCode === 'footprint-density-query-unavailable'
+  if (result.state !== 'available' || result.asOf !== asOf) return false
+  const bands = result.bands
+  if (bands === null || typeof bands !== 'object') return false
+  const pair = bands as Record<string, unknown>
+  return isFootprintBands(pair.btc) && isFootprintBands(pair.eth)
 }

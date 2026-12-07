@@ -62,6 +62,9 @@ import {
 import { queryFearGreedSnapshot } from './fearGreedSnapshotQuery'
 import { querySentimentOptionsCard } from './sentimentOptionsCardQuery'
 import { queryFundingRateHistoryAsync } from './fundingRateHistoryQuery'
+import type { LongShortRatioResult } from '../../../contracts/longShortRatio'
+import type { LiquidationMapReferenceResult } from '../../../contracts/liquidationMapReference'
+import type { FootprintDensityResult } from '../../../contracts/footprintDensity'
 import { queryOpenInterestHistoryAsync } from './openInterestHistoryQuery'
 import { openInterestUnavailable, type OpenInterestHistoryResult } from '../../../contracts/openInterestHistory'
 import { divergenceUnavailable, type MarketDivergenceResult } from '../../../contracts/marketDivergence'
@@ -121,6 +124,10 @@ export type MarketIntelligencePublicQueryService = {
   querySentimentOptionsCard: (input: SentimentOptionsCardQueryInput) => Promise<SentimentOptionsCardResult>
   queryFundingRateHistory: (input: FundingRateHistoryQueryInput) => Promise<FundingRateHistoryResult>
   queryOpenInterestHistory: (input: { asOf: string; window: unknown; includeDailyCloses?: boolean }) => Promise<OpenInterestHistoryResult>
+  /** 合约拥挤度三项：只进图，不进六问快照（2026-12-07）。 */
+  queryLongShortRatio: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LongShortRatioResult>
+  queryLiquidationMapReference: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<LiquidationMapReferenceResult>
+  queryFootprintDensity: (input: { asOf: string; asset: 'btc' | 'eth' }) => Promise<FootprintDensityResult>
   queryMarketDivergence: (input: { asOf: string }) => Promise<MarketDivergenceResult>
   /**
    * The module rules' signals at one instant, for the chips the dashboard reads.
@@ -237,6 +244,15 @@ export type CreateMarketIntelligencePublicQueryServiceInput = {
   perpetualPositioningStore?: Pick<PerpetualPositioningStore, 'read'>
   macroEconomicCalendarQuery?: Pick<MacroEconomicCalendarQuery, 'queryMonth'>
   marketCalendarQuery?: MarketCalendarBinding
+  /**
+   * 合约拥挤度三项的读取器（2026-12-07）：由装配层用 0xRouter 凭据 + 平台 fetch 建好后注入。
+   * 缺席（没配 0xRouter）时三个查询各自回 `unavailable`——「读不到」与「确实没有」不合并。
+   */
+  futuresCrowding?: Readonly<{
+    ratios: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LongShortRatioResult>
+    liquidationMap: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<LiquidationMapReferenceResult>
+    footprint: (input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>) => Promise<FootprintDensityResult>
+  }>
 }
 
 export function createMarketIntelligencePublicQueryService(
@@ -375,6 +391,16 @@ export function createMarketIntelligencePublicQueryService(
     queryOpenInterestHistory: async (queryInput) => input.perpetualPositioningStore
       ? queryOpenInterestHistoryAsync({ ...queryInput, store: input.perpetualPositioningStore })
       : openInterestUnavailable(),
+    /* 合约拥挤度三项：只进图、不进六问快照；没配 0xRouter 时各自回 unavailable。 */
+    queryLongShortRatio: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+      : input.futuresCrowding.ratios(queryInput),
+    queryLiquidationMapReference: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+      : input.futuresCrowding.liquidationMap(queryInput),
+    queryFootprintDensity: async (queryInput) => input.futuresCrowding === undefined
+      ? { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+      : input.futuresCrowding.footprint(queryInput),
     queryCapitalConditionsSnapshot: async (queryInput) => input.capitalConditionsQuery?.query(queryInput) ?? ({
       state: 'unavailable', failureCode: 'capital-conditions-query-unavailable'
     }),
