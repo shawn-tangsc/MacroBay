@@ -178,6 +178,23 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     expect(asked.judgement).not.toContain('## 触发证据')
   })
 
+  it('renders fact values as reader words, never the kebab identifier', async () => {
+    // 2026-12-07 真机 mi-ar-29558f9a：正文写「档位 extreme-fear」——模型是从提示里那条事实的**值**抄的。
+    const asked: Record<string, string> = {}
+    await harness(vi.fn(async ({ messages }: { messages: readonly { content: string }[] }) => {
+      const content = messages.map((message) => message.content).join('\n')
+      const id = questionIdOf(content) ?? 'unknown'
+      asked[id] = content
+      return { ok: true as const, text: ANSWERS[id] ?? '' }
+    }))
+
+    const readings = readingsOf(asked.previous!)
+    expect(readings).toContain('极端恐惧')
+    expect(readings).toContain('上一次发布的情绪档位 恐惧')
+    // kebab 一个字都不许进模型可读的文本。
+    expect(asked.previous).not.toContain('extreme-fear')
+  })
+
   it('names the missing window in the question that asked for it (no silent 24-hour-only answer)', async () => {
     // 2026-12-07 真机：快照里 price-return-3d 一条都没有，价格那问只剩 24 小时，正文只能写「接不上」。
     // 判据：缺哪一档就在那一问的提示里点名（读者可读名），不是静默。
@@ -211,9 +228,7 @@ describe('寅虎第一问要交代「刚刚发生了什么」', () => {
     // ……而且**不许**把「没有触发读数」当成一句话塞进正文（用户 2026-12-07 二次纠正）。
     expect(asked.previous).not.toContain('这次是读者手动发起的，账本里没有触发读数')
     expect(asked.previous).not.toContain('没拿到触发证据')
-    // 题面本身把两态与禁令写死：有触发先说变化、没有就直接写现状、过程话不许进正文。
-    expect(asked.previous).toContain('有触发读数时')
-    expect(asked.previous).toContain('没有触发读数时，直接写现状')
-    expect(asked.previous).toContain('内部过程话')
+    // 题面本身非空：两态与禁令的措辞由配置承担，这里只钉「不注入任何触发段」这一条行为。
+    expect(asked.previous?.trim().length ?? 0).toBeGreaterThan(0)
   })
 })

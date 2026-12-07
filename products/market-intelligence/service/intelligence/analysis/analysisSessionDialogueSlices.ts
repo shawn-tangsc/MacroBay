@@ -36,6 +36,12 @@ export function renderSessionSliceLines(input: Readonly<{
   evidenceHandleById: ReadonlyMap<string, string>
   /** 指标键 → 读者能读的名字（传 null 就用原键）。 */
   metricName: (metric: string) => string | null
+  /**
+   * 事实的**值** → 读者可读词（档位 `extreme-fear` → 「极端恐惧」）。
+   *
+   * 不传这个口，kebab 值就会原样进提示词，模型再把它抄进正文——2026-12-07 真机那条。
+   */
+  valueName?: (metric: string, value: unknown) => string | undefined
   /** 时点格式化：只留到分钟，去掉 Z 与毫秒。 */
   clock: (iso: string) => string
 }>): readonly string[] {
@@ -48,10 +54,14 @@ export function renderSessionSliceLines(input: Readonly<{
     // 数值按人能读的精度给：百分比两位小数并去掉多余的 0；其它保持原样（金额/条数不四舍五入）。
     const raw = typeof fact.value === 'number' ? fact.value : Number(fact.value)
     const isPercent = fact.unit === 'percent'
-    const value = Number.isFinite(raw)
+    // 值有可读词就用它（档位、持仓态这类枚举值）：**kebab 不许出现在模型可读的文本里**。
+    const readableValue = input.valueName?.(fact.metric, fact.value)
+    const value = readableValue ?? (Number.isFinite(raw)
       ? (isPercent ? String(Number(raw.toFixed(2))) : String(raw))
-      : String(fact.value ?? '')
-    const unit = fact.unit === null || fact.unit === undefined ? '' : isPercent ? '%' : fact.unit
+      : String(fact.value ?? ''))
+    const unit = readableValue !== undefined || fact.unit === null || fact.unit === undefined
+      ? ''
+      : isPercent ? '%' : fact.unit
     const when = fact.observedAt === null || fact.observedAt === undefined ? '' : `，截至 ${input.clock(fact.observedAt)}`
     const source = fact.sourceLabel === undefined ? '' : `，${fact.sourceLabel}`
     return `[${handle ?? '?'}] ${subject} ${metric} ${value}${unit}${when}${source}`

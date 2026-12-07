@@ -196,6 +196,31 @@ export const analysisModelVocabulary: MarketAnalysisReadableNames = Object.freez
   term: Object.freeze({ consensus: '市场预期值', actual: '实际值', previous: '前值', stablecoins: '稳定币' })
 })
 
+/**
+ * 事实的**值**也有可读名：档位、持仓态、日历生命周期这些字段的值本身是 kebab（`extreme-fear`），
+ * 直接进提示词，模型就会把它抄进正文（2026-12-07 真机：正文写「档位 extreme-fear」）。
+ *
+ * 一张「指标 → 值组」的表，值组就是上面的词表；**找不到就原样返回**（不猜、不拼）。
+ */
+export const analysisFactValueGroupByMetric: Readonly<Record<string, keyof MarketAnalysisReadableNames>> = Object.freeze({
+  'fear-greed-band': 'fearGreedBand',
+  'fear-greed-previous-band': 'fearGreedBand',
+  'positioning-state': 'positioningState',
+  'lifecycle-state': 'lifecycleState'
+})
+
+/** 一条事实的值 → 读者可读词；没有对应的词就 `undefined`（调用方按原值渲染，不编）。 */
+export function readableFactValueName(
+  vocabulary: MarketAnalysisReadableNames,
+  metric: string,
+  value: unknown
+): string | undefined {
+  const group = analysisFactValueGroupByMetric[metric]
+  if (group === undefined || typeof value !== 'string') return undefined
+  const words = vocabulary[group] as Readonly<Record<string, string>> | undefined
+  return words?.[value]
+}
+
 /** Identifiers whose missing name would leave a reader with a machine encoding. */
 export const analysisVocabularyRequiredIds = Object.freeze({
   metric: Object.freeze([

@@ -6,7 +6,7 @@ import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { sessionProfileOf, type SessionProfile, type SessionProfileId } from './analysisSessionProfiles'
 import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
 import { decideCapitalQuietDay } from './analysisCapitalQuietDay'
-import { analysisModelVocabulary } from './analysisModelVocabulary'
+import { analysisModelVocabulary, readableFactValueName } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
 import { renderSessionSliceLines, profileSlicesOf } from './analysisSessionDialogueSlices'
@@ -156,6 +156,8 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       factHandleById: buildAnalysisReferenceMap({ facts: facts as never, evidenceRefs: input.evidenceRefs as never }).factHandleById,
       evidenceHandleById: buildAnalysisReferenceMap({ facts: facts as never, evidenceRefs: input.evidenceRefs as never }).evidenceHandleById,
       metricName: (metric) => readableAnalysisName(analysisModelVocabulary, 'metric', metric),
+      // 值也要翻译：`extreme-fear` 这类 kebab 进提示词，模型会照抄进正文（2026-12-07 真机）。
+      valueName: (metric, value) => readableFactValueName(analysisModelVocabulary, metric, value),
       clock: (iso) => iso.slice(11, 16)
     })
     }
