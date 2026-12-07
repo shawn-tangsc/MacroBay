@@ -126,23 +126,16 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
    */
   const triggerBriefGap = !wantsTriggerBrief || triggerEntries !== undefined
     ? undefined
-    : input.triggerKind === 'manual'
+    : input.triggerKind === 'manual' || input.triggerKind === 'schedule'
       /**
-       * 手动：第一段只写**短的一句**「这次是你手动点的，刚刚没有规则命中」。
-       *
-       * 读者看到一份分析，必须知道它为什么出现（Chief 2026-12-07 15:0x 定的口径）——全删等于
-       * 第一段空着；只保留这一句，别的一句过程话都不写，判断留给结论段。
+       * 手动与盘口都**不在正文里交代来源**（用户 2026-12-07 原话）：判定行已经有
+       * 「最近一次判定：你在界面上手动触发」，正文再说一遍就是同一事实说两遍。
+       * 第一段直接写现状——当前是什么状态、处在什么位置、意味着什么。
        */
-      ? (input.language === 'zh-CN'
-        ? '这次是你手动点的，刚刚没有规则命中。'
-        : 'You started this one by hand; no rule fired just now.')
-      : input.triggerKind === 'schedule'
-        ? (input.language === 'zh-CN'
-          ? `到点自动跑的一次（${input.triggerSlotName ?? '盘口开盘'}）。`
-          : `A scheduled run at the open (${input.triggerSlotName ?? 'session open'}).`)
-        : (input.language === 'zh-CN'
-          ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
-          : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.')
+      ? undefined
+      : (input.language === 'zh-CN'
+        ? '这次没拿到触发证据（账本里没有这次运行的读数记录），阈值与触发值按缺口写，不猜、不倒推。'
+        : 'No trigger evidence was available for this run; report the threshold and trigger value as missing.')
   // 手动宏观解读（Chief 2026-12-07）：没有账本行、没有越线事件；把当前读数与 policy 里的门槛摆出来，
   // 抬头写明「未越线、不是触发证据」。读数只认快照里真有的那几条，缺的不补。
   const manualLines = input.manualRatesBrief === true ? manualRatesBriefLines({ facts, language: input.language }) : undefined
