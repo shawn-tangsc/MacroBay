@@ -26,13 +26,12 @@ import { ensureDsBotRoster, readRosterMap, sessionDirExists } from '../bypassEmb
 import { buildRosterRunInput, readBotsForRoster } from '../bypassEmbed/bypassEmbedDsBotRosterInputs'
 import { BYPASS_PRESETS } from '../bypassEmbed/bypassEmbedPresets'
 import { resolveProductMcpTools } from '../mcp/productMcpTools'
-import { createDshHttpTransport } from '../dsh/dshHttpTransport'
-import { createDshInvocationPort } from '../dsh/dshInvocationPort'
 import { setDshProcessAccess } from '../dsh/dshProcessAccess'
 import { createDshPortSelfCheck } from '../dsh/dshPortSelfCheck'
 import { runDailySelfCheck } from '../dsh/dshSelfCheckBot'
-import { createDshEnsureRunning } from '../dsh/dshEnsureRunning'
+import { createDshEnsureRunning, type DshEnsureOutcome } from '../dsh/dshEnsureRunning'
 import type { DshInvocationPort } from '../dsh/dshInvocationPort'
+import { createBypassEmbedDshEndpoint, createBypassEmbedDshPort } from './bypassEmbedDshPort'
 import { startIntelligenceMcpServer, stopIntelligenceMcpServer } from '../mcp/intelligenceMcpServer'
 import { selectBypassOrphans, type BypassProcessSnapshot } from '../bypassEmbed/bypassEmbedWorkspace'
 import { join } from 'node:path'
@@ -247,12 +246,12 @@ export function createBypassEmbedComposition(input: {
     fetchImpl: getPlatformFetch()
   })
 
-  const dshPort = (): DshInvocationPort =>
-    createDshInvocationPort({
-      transport: createDshHttpTransport({ resolveUrl: ensureDshRunning, fetchImpl: getPlatformFetch() }),
-      // 开新 part 的结果都落一行：成功 / 忙 / 失败都不静默（用户 2026-12-07 定）。
-      onFreshPart: (event) => getPlatformLog().log('info', 'bypass-embed.dsh-fresh-part', event)
-    })
+  // 接线在 `bypassEmbedDshPort` 一处（含两条诊断：发送前一行、开新 part 一行）。
+  const dshPort = (): DshInvocationPort => createBypassEmbedDshPort({
+    resolveEndpoint: ensureDshRunning,
+    fetchImpl: getPlatformFetch(),
+    log: (event, fields) => getPlatformLog().log('info', event, fields)
+  })
 
   /**
    * DSH 启动自检：**首次真正用到 DSH 时触发**（不是只等 `onReady`——用户不开 AI 直连页就永远不来）。
@@ -274,12 +273,8 @@ export function createBypassEmbedComposition(input: {
     }).catch(() => undefined)
   }
 
-  /** 取地址 + 首次使用时点火自检：任何真正的 DSH 用法（频道应答、日报）都会走到这里。 */
-  const ensureDshRunning = async (): Promise<string | undefined> => {
-    const url = await ensureRunning()
-    if (url !== undefined) triggerSelfCheck()
-    return url
-  }
+  // 取地址（三态）+ 首次 ready 点火自检：实现搬进 `bypassEmbedDshPort`，这里只接两个口。
+  const ensureDshRunning = createBypassEmbedDshEndpoint({ ensureProcess: ensureRunning, onFirstReady: triggerSelfCheck })
 
       // 频道 → 旁路 bot 的应答端口：ensureChild 复用同一个 process.start()（单飞，不会起第二个进程）。
   // **安全闸默认关闭**：受限工具集还没有实现（DSH 侧按会话给工具集这件事未落），
@@ -288,8 +283,10 @@ export function createBypassEmbedComposition(input: {
   installChannelAnswerSource({
     ensureChild: async () => {
       // 与日报共用同一个「按需拉起」：起过的直接复用，不在这里另起一份状态机。
-      const url = await ensureRunning()
-      return url === undefined ? { ok: false, detail: 'dsh-unavailable' } : { ok: true, url }
+      const outcome = await ensureRunning()
+      if (outcome.state === 'ready') return { ok: true, url: outcome.url }
+      // 「还没起好」不冒充「起不来」：前者隔几秒再试就好，后者才是进程级故障。
+      return { ok: false, detail: outcome.state === 'not-ready' ? 'dsh-not-ready' : 'dsh-unavailable' }
     },
     fetchImpl: getPlatformFetch(),
     dshHome,

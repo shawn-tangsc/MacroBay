@@ -113,17 +113,19 @@ describe('DSH host 桥传输层', () => {
     expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-endpoint-method', retryable: false })
   })
 
-  it('starts DSH on demand: no fixed url, resolveUrl is asked each use', async () => {
+  it('starts DSH on demand: no fixed url, the endpoint is resolved on each use', async () => {
     // 用户 2026-12-05：不该要求每次启动应用都去点开「AI（直连）」。地址改为按需解析，
     // 调用方接到 `bypassEmbedProcess.start()`（幂等：ready 直接返回）。
     let ready = false
-    const resolveUrl = vi.fn(async () => (ready ? URL_WITH_TOKEN : undefined))
+    const resolveUrl = vi.fn(async () => (ready
+      ? { state: 'ready' as const, url: URL_WITH_TOKEN }
+      : { state: 'unavailable' as const, reason: 'starting' }))
     const fetchImpl = (async (url: string, init?: RequestInit) => {
       if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
       const body = JSON.parse(String(init?.body)) as { endpoint: string }
       return body.endpoint === 'chat' ? envelope(botPage([])) : envelope({ queued: true })
     }) as unknown as typeof fetch
-    const transport = createDshHttpTransport({ resolveUrl, fetchImpl })
+    const transport = createDshHttpTransport({ resolveEndpoint: resolveUrl, fetchImpl })
     // 还没起来：具名失败，不发请求。
     expect(await transport.postMessage({ botId: 'session-abc', text: 'x', idempotencyKey: 'k' }))
       .toMatchObject({ snapshot: { error: { code: 'dsh-unavailable' } } })
@@ -202,5 +204,61 @@ describe('DSH host 桥传输层', () => {
     await transport.postMessage({ botId: 'session-monkey', sessionId: 'session-new', text: '任务', idempotencyKey: 'k' })
 
     expect(sent.at(-1)).toMatchObject({ sessionId: 'session-new', text: '任务', requestId: 'k' })
+  })
+
+  /**
+   * 冷启动窗口（用户 2026-12-08 05:2x：消息根本没送进去，Harness 里看不到对话）。
+   *
+   * 真机时序：运行 21:26:27 建好、DSH 子进程 21:26:28 才被拉起、21:26:30 才 ready，
+   * 而发送那一跳**没有上限**，于是整条链路停在「发送中」47 分钟。
+   * 三条分别钉：未就绪不许发、发送到点必须具名收尾、基线没读到不许把旧回答当这一轮的。
+   */
+  it('never sends into the cold-start window: not-ready is a named, retryable failure and no request leaves', async () => {
+    const fetchImpl = vi.fn()
+    const transport = createDshHttpTransport({
+      resolveEndpoint: () => ({ state: 'not-ready', waitedMs: 20_000 }),
+      fetchImpl: fetchImpl as unknown as typeof fetch
+    })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: '这一问', idempotencyKey: 'k' })
+
+    expect(posted.snapshot).toMatchObject({ status: 'failed', error: { code: 'dsh-not-ready' } })
+    // 可重试、且**不是**系统级那一档（那是「进程起不来」，这个只是还没起好）。
+    expect(dshOutcomeOf(posted.snapshot)).toMatchObject({ state: 'failed', code: 'dsh-not-ready', retryable: true })
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('bounds the send hop: a host that takes the request and never answers fails by name', async () => {
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      const body = JSON.parse(String(init?.body)) as { endpoint: string }
+      if (body.endpoint === 'chat') return envelope(botPage([]))
+      // 收下连接却永不应答：真机就是这样，没有任何一层给它收尾。
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl, hopTimeoutMs: 20 })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(posted.snapshot).toMatchObject({ status: 'failed', error: { code: 'dsh-send-timeout' } })
+  })
+
+  it('never attributes an old answer to this run when the baseline read never came back', async () => {
+    // 基线没读到就发出去更糟：`readRun` 会把页里**所有旧回答**当这一轮的输出（假成功）。
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'GET') return new Response('', { status: 303, headers: { 'set-cookie': 'session=abc; Path=/' } })
+      return await new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    }) as unknown as typeof fetch
+    const transport = createDshHttpTransport({ url: URL_WITH_TOKEN, fetchImpl, hopTimeoutMs: 20 })
+
+    const posted = await transport.postMessage({ botId: 'session-rooster', text: 'x', idempotencyKey: 'k' })
+
+    expect(posted.snapshot).toMatchObject({ status: 'failed', error: { code: 'dsh-read-timeout' } })
+    // 没有基线就不许判完成：拿不到「这一轮从哪开始」，只能算还没结果。
+    await expect(transport.readRun('session-rooster')).resolves.toMatchObject({ status: 'running' })
   })
 })

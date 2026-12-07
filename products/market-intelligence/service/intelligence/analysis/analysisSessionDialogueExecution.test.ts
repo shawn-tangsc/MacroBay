@@ -75,3 +75,34 @@ describe('没有纯文本调用面时', () => {
     expect(result).toEqual({ kind: 'failed', questionId: 'previous', reason: 'text-invoker-missing' })
   })
 })
+
+describe('每一问的 io 行：失败必须带真实码，不许停在 inflight', () => {
+  /**
+   * 用户 2026-12-08 05:2x：消息根本没进 bot，io 停在 `inflight`、运行永远 running。
+   * 端口层已改成「发送到点必收尾」，这一层钉的是：收尾时**把 DSH 的真实码写进 io**，
+   * 而不是糊成 `dialogue:provider-error`——否则事后还是查不出是没发出去、还是发出去了没人答。
+   */
+  it('completes the io row as transport-error with the DSH code, never leaving it inflight', async () => {
+    const rows: Array<{ id: string; completed?: Record<string, unknown> }> = []
+    await runSessionOpenDialogueForRun({
+      runId: 'mi-ar-cold-start',
+      asOf: '2026-12-08T05:26:27.000Z',
+      facts: [fact('price-return-8h', 1.2)],
+      evidenceRefs: [],
+      language: 'zh-CN',
+      signal: undefined,
+      now: () => '2026-12-08T05:26:27.000Z',
+      io: {
+        begin: () => { const row = { id: `io-${rows.length + 1}` }; rows.push(row); return row },
+        complete: (input: { id: string } & Record<string, unknown>) => {
+          const row = rows.find((entry) => entry.id === input.id)
+          if (row !== undefined) row.completed = input
+        }
+      } as never,
+      invokeText: vi.fn(async () => ({ ok: false as const, errorCode: 'provider-error', detailCode: 'dsh-send-timeout' }))
+    } as never)
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows[0]?.completed).toMatchObject({ outputStatus: 'transport-error', failureDetailCode: 'dialogue:dsh-send-timeout' })
+  })
+})

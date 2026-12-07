@@ -168,6 +168,22 @@ export function createDshInvocationPort(deps: Readonly<{
     }
   }
 
+  /**
+   * 用**真定时器**给一跳压上限（不走注入的 `sleep`，那条是给轮询节拍用的：
+   * 测试里把它换成「立即返回」是为了免等，不能用它判「这一跳超时了」）。
+   */
+  const raceTimeout = async <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms) })
+    // 被放弃的那一侧不许变成未处理拒绝。
+    void promise.catch(() => undefined)
+    try {
+      return await Promise.race([promise, expired])
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }
+
   const finishFreshPart = (botId: string, outcome: DshFreshPartOutcome): DshFreshPartOutcome => {
     deps.onFreshPart?.({
       botId,
@@ -219,13 +235,32 @@ export function createDshInvocationPort(deps: Readonly<{
     },
 
     invoke: (input) => runExclusive(input.botId, async () => {
-      const posted = await deps.transport.postMessage({
+      /**
+       * **发送这一跳也要有上限**（用户 2026-12-08 05:2x：冷启动时消息没送进去，运行卡在 running 47 分钟）。
+       *
+       * 之前只有「每一次读」被压了上限，`postMessage` 仍是裸 await：宿主收下连接却永不应答时，
+       * 它永远不返回，后面的轮询循环根本没有机会开始——io 停在 `inflight`、界面一直「没反应」。
+       * 到点按**具名失败**收尾（`dsh-send-timeout`，可重试），不许把调用方吊在这里。
+       */
+      const posted = await raceTimeout(deps.transport.postMessage({
         botId: input.botId,
         ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
         text: input.text, idempotencyKey: input.idempotencyKey,
         ...(input.waitSeconds === undefined ? {} : { waitSeconds: input.waitSeconds }),
         ...(input.signal === undefined ? {} : { signal: input.signal })
-      })
+      }), input.timeoutMs)
+      if (posted === undefined) {
+        return {
+          runId: input.botId,
+          replayed: false,
+          mode: 'queued' as const,
+          fieldNames: [],
+          outcome: {
+            state: 'failed' as const, runId: input.botId, code: 'dsh-send-timeout' as const,
+            detail: `postMessage exceeded ${input.timeoutMs}ms`, retryable: true
+          }
+        }
+      }
       const startedAt = now()
       const deadline = startedAt + input.timeoutMs
       /**

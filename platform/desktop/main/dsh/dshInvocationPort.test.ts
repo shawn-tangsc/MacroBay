@@ -71,6 +71,21 @@ describe('DSH 调用端口', () => {
     expect(result.outcome).toMatchObject({ state: 'timeout' })
   })
 
+  /**
+   * 反向（用户 2026-12-08 05:2x：冷启动时消息没送进去，47 分钟卡在 running）。
+   *
+   * `postMessage` 是整条链路里**唯一没有上限**的一跳：之前只给「每次读」压了上限，
+   * 发送本身仍是裸 await。宿主收下连接却永不应答时，`invoke` 永远不返回、io 永远 `inflight`。
+   * 判据：发送到点必须收尾成具名失败，绝不允许整条运行停在「正在解析」。
+   */
+  it('settles as dsh-send-timeout when the send hop never comes back', async () => {
+    const port = createDshInvocationPort({
+      transport: transport({ postMessage: () => new Promise<never>(() => undefined) })
+    })
+    const result = await port.invoke({ botId: 'session-rooster', idempotencyKey: 'k', text: 'x', timeoutMs: 20 })
+    expect(result.outcome).toMatchObject({ state: 'failed', code: 'dsh-send-timeout' })
+  })
+
   it('runs one turn per bot at a time: the second call waits for the first', async () => {
     const order: string[] = []
     let releaseFirst: (() => void) | undefined

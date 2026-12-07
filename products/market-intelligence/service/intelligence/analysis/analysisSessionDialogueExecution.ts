@@ -88,7 +88,7 @@ export type SessionDialogueExecutionInput = Readonly<{
   /** 纯文本调用面：`invoke` 会按 JSON 解析，而 Q1–Q3 是散文（2026-12-06 真机那一档）。 */
   invokeText?: (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>) => Promise<
     | Readonly<{ ok: true; text: string; /** 写这一段的是哪只 bot（DSH 的 `session-…`）：运行行据此署名。 */ modelId?: string }>
-    | Readonly<{ ok: false; errorCode: string }>
+    | Readonly<{ ok: false; errorCode: string; /** DSH 的真实码，写进 io 的那一栏用它。 */ detailCode?: string }>
   >
   io?: Readonly<{
     begin: (input: Readonly<{ analysisRunId: string; callIndex: number; callKind: 'dialogue'; prompt: readonly StructuredModelMessage[]; modelProviderId: string | null; modelId: string | null; timeoutMs: number }>) => { id: string }
@@ -208,7 +208,9 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
       // 429、宿主 500 还是响应形状不认识）。
       if (io) input.io?.complete({
         id: io.id, outputStatus: answer.ok ? 'answered' : 'transport-error',
-        ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.errorCode}` })
+        // 真实码优先：`dialogue:dsh-send-timeout` 能直接回答「没发出去还是没人答」，
+        // `dialogue:provider-error` 不能（用户 2026-12-08 05:2x）。
+        ...(answer.ok ? { output: answer.text } : { failureDetailCode: `dialogue:${answer.detailCode ?? answer.errorCode}` })
       })
       // 只填一次：一次运行只有一个作者（重放不该改署名）。
       if (answer.ok && authorBotId === undefined && typeof answer.modelId === 'string' && answer.modelId !== '') authorBotId = answer.modelId

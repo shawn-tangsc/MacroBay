@@ -27,6 +27,13 @@ export type DshFailureCode =
   | 'dsh-endpoint-method'
   /** 自检自己没解析出 bot id（角色键 ≠ bot id）：不发请求，也不冒充 404。 */
   | 'dsh-bot-id-unresolved'
+  /**
+   * 冷启动那一档（用户 2026-12-08 05:2x）：进程还在起、发送或读基线到了上限。
+   * 三条都在「模型还没开始写」之前发生，可重试，**都不是系统级**——真起不来才是 `dsh-unavailable`。
+   */
+  | 'dsh-not-ready'
+  | 'dsh-send-timeout'
+  | 'dsh-read-timeout'
   | 'dsh-run-timeout'
   | 'dsh-run-failed'
   | 'dsh-run-stopped'
@@ -52,6 +59,10 @@ export const dshFailureNoticePolicy: Readonly<Record<DshFailureCode, DshFailureN
   'dsh-route-not-found': Object.freeze({ layer: 'task', phone: false }),
   'dsh-endpoint-method': Object.freeze({ layer: 'task', phone: false }),
   'dsh-bot-id-unresolved': Object.freeze({ layer: 'task', phone: false }),
+  // 「还没起好 / 没发出去 / 读不到回答」都是这一跑自己的事：重试就好，不惊动全局。
+  'dsh-not-ready': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-send-timeout': Object.freeze({ layer: 'task', phone: false }),
+  'dsh-read-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-timeout': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-failed': Object.freeze({ layer: 'task', phone: false }),
   'dsh-run-stopped': Object.freeze({ layer: 'task', phone: false }),
@@ -68,6 +79,9 @@ export const dshFailureCopySegment: Readonly<Record<DshFailureCode, string>> = O
   'dsh-route-not-found': 'route-not-found',
   'dsh-endpoint-method': 'route-not-found',
   'dsh-bot-id-unresolved': 'bot-not-found',
+  'dsh-not-ready': 'not-ready',
+  'dsh-send-timeout': 'send-timeout',
+  'dsh-read-timeout': 'read-timeout',
   'dsh-run-timeout': 'run-timeout',
   'dsh-run-failed': 'run-failed',
   'dsh-run-stopped': 'run-stopped',

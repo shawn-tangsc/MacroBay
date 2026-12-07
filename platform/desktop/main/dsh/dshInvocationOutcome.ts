@@ -63,7 +63,12 @@ export type DshInvocationOutcome =
   | Readonly<{
     state: 'failed'
     runId: string
-    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
+    /**
+     * `dsh-not-ready` / `dsh-send-timeout` / `dsh-read-timeout` 是**还没跑起来**这一档
+     * （冷启动窗口、发送与读基线的那一跳到点），不是「跑了没通过」也**不是**系统级故障：
+     * 三条都可重试，且都不发系统通知——真起不来才是 `dsh-unavailable`。
+     */
+    code: 'dsh-model-quota' | 'dsh-unauthorized' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout'
     /** 原始失败码/说明（给排查，不给读者）；额度那条也带上，便于确认是哪一类额度。 */
     detail?: string
     /** 额度类**永远不可重试**：重试只是再撞一次同一堵墙。其余按调用方策略。 */
@@ -107,6 +112,14 @@ export function dshOutcomeOf(
     return { state: 'failed', runId, code: 'dsh-unauthorized', detail: rawCode, retryable: false }
   }
   const detail = [rawCode, typeof snapshot.error?.message === 'string' ? snapshot.error.message : ''].filter((part) => part !== '').join(': ')
+  /**
+   * 冷启动那一档（用户 2026-12-08 05:2x）：进程还在起、或发送/读基线的那一跳到点。
+   * 三条都在「模型还没开始写」之前发生，所以既不是 `dsh-run-failed`（跑了没通过），
+   * 也不是 `dsh-unavailable`（系统级、要发通知）——归「还没跑起来，稍后重试」。
+   */
+  if (rawCode === 'dsh-not-ready') return { state: 'failed', runId, code: 'dsh-not-ready', ...(detail === '' ? {} : { detail }), retryable: true }
+  if (rawCode === 'dsh-send-timeout') return { state: 'failed', runId, code: 'dsh-send-timeout', ...(detail === '' ? {} : { detail }), retryable: true }
+  if (rawCode === 'dsh-read-timeout') return { state: 'failed', runId, code: 'dsh-read-timeout', ...(detail === '' ? {} : { detail }), retryable: true }
   if (snapshot.status === 'completed') {
     const text = textOf(snapshot)
     if (text.trim() === '') return { state: 'failed', runId, code: 'dsh-empty-output', ...(detail === '' ? {} : { detail }), retryable: true }

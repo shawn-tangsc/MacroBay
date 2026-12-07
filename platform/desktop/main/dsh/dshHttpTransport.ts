@@ -1,31 +1,62 @@
 /**
  * Owner: platform/desktop/main/dsh。
  *
- * 端口的 host 桥传输层：DSH 嵌在窗口里那一套 **host ���接口**，不是 `/v1` 那套独立 HTTP 通道。
+ * 端口的 host 桥传输层：DSH 嵌在窗口里那一套 **host 桥接口**，不是 `/v1` 那套独立 HTTP 通道。
  *
  * 依据（安装包 `src/host/channel.js`）：宿主桥是 `POST /api/bot { endpoint, payload }`，
  * 端点是 `send`（`{ sessionId, text, requestId }`）与 `chat`（`{ botId, cursor, steps }`）。
  * 真机 2026-12-05：`/v1/bots/{id}/messages` 打到 host 端口回 **405**——那是另一套要单独起的服务，
  * 不是这条路。
  *
+ * ## 每一跳都必须有上限（用户 2026-12-08 05:2x）
+ *
+ * 真机现场：运行 `21:26:27` 建好、子进程 `21:26:28` 才被拉起、`21:26:30` 才 ready；
+ * 第一条真实消息就在这个窗口里发出去，而**发送那一跳没有信号也没有超时**。宿主收下连接却
+ * 永不应答时，`postMessage` 永远不返回 → 端口永远等它 → io 停在 `inflight`、运行停在 `running`
+ * 47 分钟，读者在 Harness 里看不到任何对话。所以握手（`ensureCookie`）、读基线、`send`、
+ * 轮询 `chat` 每一跳都压 `hopTimeoutMs`，到点落**具名码**：
+ * `dsh-read-timeout`（读基线/轮询）与 `dsh-send-timeout`（发送）。
+ *
+ * ## 地址未就绪不许发
+ *
+ * 地址解析改成三态（`DshEnsureOutcome`）：`not-ready` 时**一个请求都不发**，直接落 `dsh-not-ready`
+ * 交给上层重试——把一条还没进 bot 的消息说成「模型调用超时」是误导（用户 2026-12-08 的抱怨就在这里）。
+ *
  * ## 终态判据：**降级判据，已明确标注**
  *
  * `/v1` 那套有 run 视图（`status`）与 run SSE；host 桥的 `chat` **没有**任何「这一轮跑完没有」的字段
  * （items 只有 `{ kind:'text', text, time, step, seq, turn }`）。所以这里用的是**降级判据**：
  *
- * 1. 发送前记下 `chat` 的基线（已有条目数）；
+ * 1. 发送前记下 `chat` 的基线（已有条目数 + 最大 seq）；
  * 2. 轮询 `chat`，直到**基线之后出现了 bot 文本**；
  * 3. 且**连续两次轮询没有新增条目** → 认为这一轮结束，取基线之后的全部 bot 文本；
  * 4. 硬超时由端口给（watchdog 与业务超时都在端口那一侧）。
  *
  * 这条判据的代价写清楚：模型若在同一次回复里停超过一个轮询间隔再继续输出，会被提前判完成。
  * 因此每次走这条降级路径都打一行 `dsh-terminal-heuristic` 日志（调用方据此知道「这次不是结构信号」）。
- * 一旦确认 `/v1` 那套（run 视图 + SSE）能在本机起来，应换回结构判据——端口接口不用改。
  */
 import type { DshInvocationTransport } from './dshInvocationPort'
+import type { DshEnsureOutcome } from './dshEnsureRunning'
 import type { DshRunSnapshot, DshRunStatus } from './dshInvocationOutcome'
 
 const STATUSES: readonly DshRunStatus[] = ['queued', 'running', 'completed', 'stopped', 'failed']
+
+/** 每一跳的默认上限：握手/读基线/发送/轮询都不许无限等。 */
+export const dshHopPolicy = Object.freeze({ hopTimeoutMs: 15_000 })
+
+/**
+ * 发送前一行诊断（用户 2026-12-08：查不出「消息到底发没发出去」）。
+ * `endpoint` 只留 origin——token 在 query 里，**不进日志**。
+ */
+export type DshSendEvent = Readonly<{
+  botId: string
+  sessionId: string
+  /** 从进 `postMessage` 到真正发出这条消息（含冷启动等待）用了多久。 */
+  readyMs: number
+  endpoint?: string
+  state: 'sent' | 'failed'
+  code?: string
+}>
 
 /** `/api/bot` 的信封：`{ ok, value }` 或 `{ ok:false, error:{ code, message } }`。 */
 function envelopeOf(value: unknown): Readonly<{ ok: true; value: unknown } | { ok: false; code: string; message?: string }> {
@@ -67,37 +98,68 @@ function maxSeqOf(texts: readonly Readonly<{ seq: number }>[]): number {
   return texts.reduce((max, item) => (Number.isInteger(item.seq) && item.seq > max ? item.seq : max), 0)
 }
 
+/**
+ * 到点被我们自己那条 `AbortSignal.timeout` 掐掉（不是调用方自己取消）。
+ *
+ * 判据是**那条信号真的被触发了**，不是去猜错误名：底层实现（Electron 的 `net.fetch` 与节点
+ * `fetch`）中止时抛出来的东西并不统一，靠 `error.name` 认会漏。
+ */
+function isTimeoutAbort(error: unknown, timeoutSignal: AbortSignal, callerSignal: AbortSignal | undefined): boolean {
+  if (callerSignal?.aborted === true) return false
+  if (timeoutSignal.aborted) return true
+  return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')
+}
+
+type EndpointOk = Readonly<{ ok: true; url: string }>
+type EndpointFailed = Readonly<{ ok: false; code: 'dsh-unavailable' | 'dsh-not-ready'; detail?: string }>
 export function createDshHttpTransport(input: Readonly<{
-  /** 固定 url（旧形态，测试用）。真正接线用下面的 `resolveUrl`。 */
+  /** 固定 url（旧形态，测试用）。真正接线用下面的 `resolveEndpoint`。 */
   url?: string
   /**
    * **按需拿地址**：每次真要用 DSH 之前调它（调用方内部应接 `bypassEmbedProcess.start()`，
-   * 那是幂等的：ready 直接返回、起中返回同一个 promise）。返回 undefined 就是「起不来」，
-   * 端口按 `dsh-unavailable` 处理，**不静默退回旧链路**。
+   * 那是幂等的：ready 直接返回、起中返回同一个 promise）。三态见 `DshEnsureOutcome`：
+   * 拿不到地址就具名失败（`dsh-unavailable` / `dsh-not-ready`），**不静默退回旧链路**。
    *
    * 用户 2026-12-05：不该要求他每次启动应用都手动点开「AI（直连）」才让 DSH 起来。
    */
-  resolveUrl?: () => Promise<string | undefined> | string | undefined
+  resolveEndpoint?: () => Promise<DshEnsureOutcome> | DshEnsureOutcome
   fetchImpl: typeof fetch
+  /** 每一跳（握手 / 读基线 / 发送 / 轮询）的上限；默认 15s。 */
+  hopTimeoutMs?: number
   /** 降级判据的日志出口（每次 invoke 只打一行）。 */
   onHeuristic?: (fields: Readonly<{ mode: 'chat-poll'; stablePolls: number }>) => void
+  /** 发送前一行诊断：发到哪个 bot / 会话、等了多久、成没成、失败码。 */
+  onSend?: (event: DshSendEvent) => void
 }>): DshInvocationTransport {
+  const hopTimeoutMs = input.hopTimeoutMs ?? dshHopPolicy.hopTimeoutMs
   let cookie: string | undefined
   let explicitCookieFor: string | undefined
-  /** 每次用之前拿地址：有 resolveUrl 就先问它（懒启动入口），否则用固定 url。 */
-  const endpointOf = async (): Promise<string | undefined> => {
-    const resolved = input.resolveUrl === undefined ? input.url : await Promise.resolve(input.resolveUrl()).catch(() => undefined)
-    if (resolved === undefined || resolved === '') return undefined
-    return resolved
+  const now = () => Date.now()
+
+  /** 每次用之前拿地址：三态直接透传，**未就绪不发任何请求**。 */
+  const endpointOf = async (): Promise<EndpointOk | EndpointFailed> => {
+    if (input.resolveEndpoint === undefined) {
+      if (input.url === undefined || input.url === '') return { ok: false, code: 'dsh-unavailable', detail: 'endpoint-unset' }
+      return { ok: true, url: input.url }
+    }
+    let outcome: DshEnsureOutcome
+    try {
+      outcome = await input.resolveEndpoint()
+    } catch (error) {
+      return { ok: false, code: 'dsh-unavailable', detail: error instanceof Error ? error.message : String(error) }
+    }
+    if (outcome.state === 'ready') return { ok: true, url: outcome.url }
+    if (outcome.state === 'not-ready') return { ok: false, code: 'dsh-not-ready', detail: `waited ${outcome.waitedMs}ms` }
+    return { ok: false, code: 'dsh-unavailable', detail: outcome.reason }
   }
-  const unavailable = (runId: string) => ({ status: 0, runId, replayed: false, snapshot: { runId, status: 'stopped' as const, error: { code: 'dsh-unavailable' } } })
+
   const chats = new Map<string, ChatState>()
   const loggedHeuristic = new Set<string>()
 
   const ensureCookie = async (url: string): Promise<void> => {
     if (cookie !== undefined && explicitCookieFor === new URL(url).origin) return
     try {
-      const response = await input.fetchImpl(url, { method: 'GET' })
+      const response = await input.fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(hopTimeoutMs) })
       const raw = response.headers.get('set-cookie') ?? ''
       const pair = raw.split(';')[0]?.trim() ?? ''
       if (pair.includes('=')) {
@@ -106,6 +168,7 @@ export function createDshHttpTransport(input: Readonly<{
       }
     } catch {
       // 拿不到 Set-Cookie 不等于没凭据：Electron 的 net.fetch 自带 cookie jar（真机 2026-12-05 的教训）。
+      // 握手到点也只是「没拿到显式 cookie」，后面的真请求会自己说明问题。
     }
   }
 
@@ -114,23 +177,31 @@ export function createDshHttpTransport(input: Readonly<{
     payload: Record<string, unknown>,
     options: Readonly<{ signal?: AbortSignal; timeoutMs?: number }> = {}
   ): Promise<Readonly<{ ok: boolean; value: unknown; code?: string; message?: string }>> => {
-    const url = await endpointOf()
-    if (url === undefined) return { ok: false, value: undefined, code: 'dsh-unavailable' }
+    const resolved = await endpointOf()
+    if (!resolved.ok) {
+      return { ok: false, value: undefined, code: resolved.code, ...(resolved.detail === undefined ? {} : { message: resolved.detail }) }
+    }
+    const url = resolved.url
     await ensureCookie(url)
     const origin = new URL(url).origin
-    const timeout = options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs)
-    const signal = options.signal === undefined
-      ? timeout
-      : timeout === undefined ? options.signal : AbortSignal.any([options.signal, timeout])
-    const response = await input.fetchImpl(`${origin}/api/bot`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        ...(cookie === undefined ? {} : { cookie })
-      },
-      body: JSON.stringify({ endpoint, payload }),
-      ...(signal === undefined ? {} : { signal })
-    })
+    // 每一跳都有自己的上限：宿主收下连接却永不应答时，不许把整条调用挂在这里。
+    const timeout = AbortSignal.timeout(options.timeoutMs ?? hopTimeoutMs)
+    const signal = options.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout])
+    let response: Response
+    try {
+      response = await input.fetchImpl(`${origin}/api/bot`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(cookie === undefined ? {} : { cookie })
+        },
+        body: JSON.stringify({ endpoint, payload }),
+        signal
+      })
+    } catch (error) {
+      const code = isTimeoutAbort(error, timeout, options.signal) ? 'dsh-hop-timeout' : 'dsh-transport-error'
+      return { ok: false, value: undefined, code, message: error instanceof Error ? error.message : String(error) }
+    }
     if (response.status === 405) return { ok: false, value: undefined, code: 'http-405' }
     if (response.status === 401 || response.status === 403) return { ok: false, value: undefined, code: 'dsh-unauthorized' }
     if (response.status === 404) return { ok: false, value: undefined, code: 'dsh-route-not-found' }
@@ -146,28 +217,53 @@ export function createDshHttpTransport(input: Readonly<{
     return page.ok ? page.value : undefined
   }
 
+  const failureSnapshot = (runId: string, code: string, message?: string): DshRunSnapshot => ({
+    runId,
+    status: 'failed',
+    error: { code, ...(message === undefined ? {} : { message }) }
+  })
+
   return Object.freeze({
     async postMessage({ botId, sessionId, text, idempotencyKey }) {
-      // 发送前先确认 DSH 在跑：拿不到地址就具名失败（不落到后续 chat/send 去撞空）。
-      if (await endpointOf() === undefined) return unavailable(botId)
-      // 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
-      const page = await readChat(botId)
-      const baselineCount = botTextsOf(page).length
-      const baselineSeq = maxSeqOf(botTextsOf(page))
+      const startedAt = now()
+      const target = sessionId ?? botId
+      const resolved = await endpointOf()
+      if (!resolved.ok) {
+        input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, state: 'failed', code: resolved.code })
+        return { status: 0, runId: botId, replayed: false, snapshot: failureSnapshot(botId, resolved.code, resolved.detail) }
+      }
+      const origin = new URL(resolved.url).origin
+      /**
+       * 发送前先记基线：这一轮新出现的 bot 文本才属于这次调用。
+       *
+       * 基线读不到就**不许发**：`readRun` 会把页里所有旧回答当成这一轮的输出——
+       * 那比失败更糟（一次假成功，模型没干活却有一条「成品」）。拿不到边界就具名失败。
+       */
+      const baseline = await post('chat', { botId })
+      if (!baseline.ok) {
+        // 基线读不到就不发（理由见上）。码要保留原始的：405/401 比一句「读超时」有用得多，
+        // 只有真到点才换成 `dsh-read-timeout`。
+        const code = baseline.code === 'dsh-hop-timeout' ? 'dsh-read-timeout' : (baseline.code ?? 'dsh-read-timeout')
+        input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'failed', code })
+        return { status: 0, runId: botId, replayed: false, snapshot: failureSnapshot(botId, code, baseline.message) }
+      }
+      const baselineCount = botTextsOf(baseline.value).length
+      const baselineSeq = maxSeqOf(botTextsOf(baseline.value))
       chats.set(botId, { baselineCount, baselineSeq, stablePolls: 0, lastMaxSeq: baselineSeq })
       // `sessionId` 是 startFreshPart 之后的那条新 part；缺省仍发到 bot 的当前前台 part。
       const sent = await post('send', { sessionId: sessionId ?? botId, text, requestId: idempotencyKey })
       if (!sent.ok) {
-        return {
-          status: 0, runId: botId, replayed: false,
-          snapshot: { runId: botId, status: 'failed', error: { code: sent.code ?? 'dsh-send-failed' } }
-        }
+        const code = sent.code === 'dsh-hop-timeout' ? 'dsh-send-timeout' : (sent.code ?? 'dsh-send-failed')
+        input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'failed', code })
+        return { status: 0, runId: botId, replayed: false, snapshot: failureSnapshot(botId, code, sent.message) }
       }
+      input.onSend?.({ botId, sessionId: target, readyMs: now() - startedAt, endpoint: origin, state: 'sent' })
       return { status: 202, runId: botId, replayed: false, snapshot: { runId: botId, status: 'running' } }
     },
 
     async startFreshPart({ botId, signal }) {
-      if (await endpointOf() === undefined) return { ok: false, code: 'dsh-unavailable' }
+      const resolved = await endpointOf()
+      if (!resolved.ok) return { ok: false, code: 'dsh-unavailable' }
       let sent
       try {
         // 只换 part：manual + clean 是 ds-bot 的「新会话不带上一条」入口，不删任何东西。
@@ -182,7 +278,7 @@ export function createDshHttpTransport(input: Readonly<{
       if (!sent.ok) {
         return {
           ok: false,
-          code: sent.code ?? 'dsh-new-part-failed',
+          code: sent.code === 'dsh-hop-timeout' ? 'dsh-new-part-timeout' : (sent.code ?? 'dsh-new-part-failed'),
           ...(sent.message === undefined ? {} : { message: sent.message })
         }
       }
@@ -192,10 +288,13 @@ export function createDshHttpTransport(input: Readonly<{
     },
 
     async readRun(runId) {
-      if (await endpointOf() === undefined) return { runId, status: 'stopped', error: { code: 'dsh-unavailable' } }
+      const resolved = await endpointOf()
+      if (!resolved.ok) return { runId, status: 'stopped', error: { code: resolved.code } }
       const page = await readChat(runId)
       const texts = botTextsOf(page)
-      const state = chats.get(runId) ?? { baselineCount: 0, baselineSeq: 0, stablePolls: 0, lastMaxSeq: 0 }
+      // 没有基线就没有「这一轮从哪开始」：只能算还没结果，**绝不许**把旧回答当成本轮输出。
+      const state = chats.get(runId)
+      if (state === undefined) return { runId, status: 'running' }
       // 有 seq 就按 seq 取（满页也看得见新回答）；整页都没有 seq 的老形态才退回按条数切。
       const fresh = state.baselineSeq > 0
         ? texts.filter((item) => item.seq > state.baselineSeq)

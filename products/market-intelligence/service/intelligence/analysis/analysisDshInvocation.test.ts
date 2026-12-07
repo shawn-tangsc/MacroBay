@@ -69,6 +69,27 @@ describe('DSH 分析作者', () => {
     await expect(prose.invoke(request())).resolves.toMatchObject({ ok: false, errorCode: 'invalid-json' })
   })
 
+  /**
+   * io 那一栏要留下**真实码**（用户 2026-12-08：io 只有 `transport-error` 这个粗状态，
+   * 事后查不出是握手、429、宿主 500，还是消息根本没发出去）。
+   * 平台闭集里的 `errorCode` 照旧用于读者文案，具体的 DSH 码另放 `detailCode`，
+   * 由写 io 的那一层拼成 `dialogue:<码>`——两者不许合成一个。
+   */
+  it('keeps the DSH code for the io row instead of flattening it into a generic error', async () => {
+    const answered = (code: 'dsh-send-timeout' | 'dsh-not-ready') => createDshAnalysisInvocation({
+      resolveRuntime: async () => runtimeOf({ state: 'failed', runId: 'run-1', code, retryable: true }),
+      timeoutMs: 1_000
+    })
+    // `invokeText` 不在公开类型上（编排器按需要投射），这里照同一处投射。
+    const textOf = (invocation: ReturnType<typeof createDshAnalysisInvocation>) =>
+      (invocation as unknown as { invokeText: (input: unknown) => Promise<Record<string, unknown>> })
+    await expect(textOf(answered('dsh-send-timeout')).invokeText({ taskId: 'run-1', messages: [{ role: 'user', content: '这一问' }] }))
+      .resolves.toMatchObject({ ok: false, errorCode: 'provider-error', detailCode: 'dsh-send-timeout' })
+    // 「还没起好」不是模型写错：读者要做的是稍后重试，不是检查模型连接。
+    await expect(textOf(answered('dsh-not-ready')).invokeText({ taskId: 'run-1', messages: [{ role: 'user', content: '这一问' }] }))
+      .resolves.toMatchObject({ ok: false, errorCode: 'model-not-ready', detailCode: 'dsh-not-ready' })
+  })
+
   it('gives each repair round its own idempotency key', async () => {
     const runtime = runtimeOf({ state: 'completed', runId: 'run-1', text: '{}' })
     const invocation = createDshAnalysisInvocation({ resolveRuntime: async () => runtime, timeoutMs: 1_000 })

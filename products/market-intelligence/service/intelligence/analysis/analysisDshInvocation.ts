@@ -69,7 +69,18 @@ export function createDshAnalysisInvocation(deps: Readonly<{
    */
   const sendText = async (request: Readonly<{ taskId: string; messages: readonly StructuredModelMessage[]; timeoutMs?: number; abortSignal?: AbortSignal }>): Promise<
     Readonly<{ ok: true; text: string; providerId: string; modelId: string; trace: SafeModelInvocationTrace }>
-    | Readonly<{ ok: false; errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>; trace: SafeModelInvocationTrace }>
+    | Readonly<{
+      ok: false
+      errorCode: NonNullable<SafeModelInvocationTrace['errorCode']>
+      /**
+       * DSH 那一侧的真实码（`dsh-send-timeout` / `dsh-not-ready` / `dsh-model-quota`…）。
+       * 读者文案只认平台的闭集 `errorCode`，但**写进 io 的那一栏要用这个**——
+       * 全都糊成 `provider-error` 的话，事后还是查不出是没发出去、还是发出去了没人答
+       * （用户 2026-12-08：io 只有 `transport-error` 这个粗状态）。
+       */
+      detailCode?: string
+      trace: SafeModelInvocationTrace
+    }>
   > => {
     const startedAt = now()
     const runtime = await deps.resolveRuntime().catch(() => undefined)
@@ -92,10 +103,19 @@ export function createDshAnalysisInvocation(deps: Readonly<{
       return { ok: false, errorCode: 'model-not-ready', trace: traceOf(request.taskId, startedAt, undefined) }
     }
     if (result.outcome.state !== 'completed') {
+      // 「还没起好」不是模型写错：读者要做的是稍后重试（`model-not-ready`），
+      // 其余按 `provider-error`——真实原因由 `detailCode` 带进 io，不在这里合并。
       const code = result.outcome.state === 'timeout' ? 'timeout'
         : result.outcome.state === 'unavailable' ? 'model-not-ready'
-          : 'provider-error'
-      return { ok: false, errorCode: code, trace: traceOf(request.taskId, startedAt, runtime.botId, code) }
+          : result.outcome.state === 'failed' && result.outcome.code === 'dsh-not-ready' ? 'model-not-ready'
+            : 'provider-error'
+      const detailCode = result.outcome.state === 'running' || result.outcome.state === 'waiting-human'
+        ? undefined
+        : result.outcome.code
+      return {
+        ok: false, errorCode: code, ...(detailCode === undefined ? {} : { detailCode }),
+        trace: traceOf(request.taskId, startedAt, runtime.botId, code)
+      }
     }
     return { ok: true, text: result.outcome.text, providerId: PROVIDER_ID, modelId: runtime.botId, trace: traceOf(request.taskId, startedAt, runtime.botId) }
   }

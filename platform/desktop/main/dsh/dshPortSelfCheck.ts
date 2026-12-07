@@ -18,7 +18,7 @@ import { dshSystemLevelFailureCodes } from './dshInvocationOutcome'
 import type { DshInvocationPort } from './dshInvocationPort'
 
 /** 端口/映射层给出的失败码（与 `dshInvocationOutcome` 的闭集一致）。 */
-type DshFailureCode = 'dsh-bot-id-unresolved' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-unauthorized' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
+type DshFailureCode = 'dsh-bot-id-unresolved' | 'dsh-bot-not-found' | 'dsh-route-not-found' | 'dsh-endpoint-method' | 'dsh-model-quota' | 'dsh-unavailable' | 'dsh-unauthorized' | 'dsh-not-ready' | 'dsh-send-timeout' | 'dsh-read-timeout' | 'dsh-run-timeout' | 'dsh-run-failed' | 'dsh-run-stopped' | 'dsh-empty-output' | 'dsh-output-truncated'
 
 /** 从端口四态里挑出可通知的失败码。 */
 function failureCodeOf(outcome: Awaited<ReturnType<DshInvocationPort['invoke']>>['outcome']): DshFailureCode | undefined {
