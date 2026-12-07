@@ -69,9 +69,24 @@ describe('时间轴的滚动容器', () => {
     expect(blockOf('.mi-agent-drawer__news')).toMatch(/overflow-y:\s*auto/u)
   })
 
-  it('leaves the drawer screen alone: its outer pane still scrolls', () => {
-    const drawer = blockOf('.mi-analysis-drawer__timeline .mi-analysis-timeline')
-    expect(drawer).toContain('overflow: visible')
-    expect(drawer).not.toMatch(/overflow(-y)?:\s*auto/u)
+  /**
+   * 抽屉那屏的滚动链（用户 2026-12-07 16:4x：「现在滚动不了了」）：
+   * 外层不滚 → 内层不滚 → 内容列不滚 → **只有列表滚**；每一层都要 `min-height: 0`，
+   * 少一层就会按 `min-height: auto` 被内容撑开，列表拿不到确定高度，既不滚也被裁掉。
+   */
+  it('keeps the drawer scroll chain constrained down to the list', () => {
+    const chain = [
+      '.mi-analysis-drawer__timeline',
+      '.mi-analysis-drawer__timeline .mi-analysis-timeline',
+      '.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace-wrap',
+      '.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace'
+    ]
+    for (const selector of chain) {
+      const block = blockOf(selector)
+      expect(block, `${selector} 缺 min-height: 0`).toContain('min-height: 0')
+      expect(block, `${selector} 不许自己滚`).not.toMatch(/overflow(-y)?:\s*auto/u)
+    }
+    expect(blockOf('.mi-analysis-drawer__timeline')).toContain('overflow: hidden')
+    expect(blockOf('.mi-analysis-drawer__timeline .mi-analysis-timeline__list')).toMatch(/overflow-y:\s*auto/u)
   })
 })

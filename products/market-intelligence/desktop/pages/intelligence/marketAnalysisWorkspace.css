@@ -239,8 +239,12 @@
   overflow: hidden; padding: 0 12px 4px;
 }
 /* 内嵌变体：外层 pane 才是滚动容器，时间轴自己不再滚（否则一次滚轮跳两格）。 */
-.mi-analysis-drawer__timeline .mi-analysis-timeline { overflow: visible; padding: 0; }
-.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; min-height: 0; }
+/* 内层也收住：滚动只发生在 __list（用户 2026-12-07 16:4x：「现在滚动不了了」）。
+   整条链每一层都要 min-height: 0，否则 flex 子项按 min-height:auto 被内容撑开，列表拿不到
+   确定高度，结果既不滚也被裁掉。 */
+.mi-analysis-drawer__timeline .mi-analysis-timeline { padding: 0; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace-wrap { flex: 1 1 auto; min-height: 0; }
+.mi-analysis-drawer__timeline .mi-analysis-timeline__workspace { display: block; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .mi-analysis-drawer__timeline .mi-analysis-timeline__list { border-right: 0; padding: 6px 0 0; overflow-y: auto; min-height: 0; }
 /* 重点舆情：自己滚，标题与结论卡不动。 */
 /* 舆情吃满剩下的高度并自己滚：卡若没有确定高度，它内部的 `__drivers`（flex-basis 0）会被压成 0，
