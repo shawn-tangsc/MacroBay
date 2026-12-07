@@ -13,10 +13,22 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
  * 形状判据原样搬过来：输入只认 `{asOf, asset}` 两个键，结果再过一遍契约校验——
  * 形状不对回 `unavailable`，绝不把畸形数据透给渲染层。
  */
+/**
+ * 两条静默路径（2026-12-07 真机）：handler 的 `catch` 与形状校验不过都直接回 unavailable，
+ * 和「真的读不到」在界面上完全一样，日志里也没有痕迹。各补一个 reasonCode：
+ * `handler-error`（服务抛错）与 `shape-rejected`（回包形状不过）。
+ */
+export type FuturesCrowdingHandlerFailure = Readonly<{
+  reasonCode: 'handler-error' | 'shape-rejected'
+  endpoint: 'ratio' | 'footprint' | 'liquidation-map'
+}>
+
 export function registerFuturesCrowdingQueryIpc(
   register: ProductIpcRegistrar,
   publicQueryService: () => Pick<MarketIntelligencePublicQueryService,
-    'queryLongShortRatio' | 'queryLiquidationMapReference' | 'queryFootprintDensity'>
+    'queryLongShortRatio' | 'queryLiquidationMapReference' | 'queryFootprintDensity'>,
+  /** 失败只记原因码与端点，不记入参、不记凭据。 */
+  onFailure?: (failure: FuturesCrowdingHandlerFailure) => void
 ): void {
   /* 合约拥挤度三项（2026-12-07）：只进图，不进六问快照。输入只认 {asOf, asset}，
      形状不对就回 unavailable——「读不到」与「确实没有」不合并。 */
@@ -25,10 +37,13 @@ export function registerFuturesCrowdingQueryIpc(
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
       const value = await publicQueryService().queryLongShortRatio(input)
-      return isLongShortRatioResult(value, input.asOf, input.asset)
-        ? value
-        : { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
-    } catch { return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const } }
+      if (isLongShortRatioResult(value, input.asOf, input.asset)) return value
+      onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'ratio' })
+      return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+    } catch {
+      onFailure?.({ reasonCode: 'handler-error', endpoint: 'ratio' })
+      return { state: 'unavailable' as const, failureCode: 'long-short-ratio-query-unavailable' as const }
+    }
   })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryLiquidationMapReference, async (payload) => {
@@ -36,10 +51,13 @@ export function registerFuturesCrowdingQueryIpc(
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
       const value = await publicQueryService().queryLiquidationMapReference(input)
-      return isLiquidationMapReferenceResult(value, input.asOf)
-        ? value
-        : { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
-    } catch { return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const } }
+      if (isLiquidationMapReferenceResult(value, input.asOf)) return value
+      onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'liquidation-map' })
+      return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+    } catch {
+      onFailure?.({ reasonCode: 'handler-error', endpoint: 'liquidation-map' })
+      return { state: 'unavailable' as const, failureCode: 'liquidation-map-reference-query-unavailable' as const }
+    }
   })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryFootprintDensity, async (payload) => {
@@ -47,10 +65,13 @@ export function registerFuturesCrowdingQueryIpc(
       const input = asAsOfAssetInput(payload)
       if (!input) return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
       const value = await publicQueryService().queryFootprintDensity(input)
-      return isFootprintDensityResult(value, input.asOf)
-        ? value
-        : { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
-    } catch { return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const } }
+      if (isFootprintDensityResult(value, input.asOf)) return value
+      onFailure?.({ reasonCode: 'shape-rejected', endpoint: 'footprint' })
+      return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+    } catch {
+      onFailure?.({ reasonCode: 'handler-error', endpoint: 'footprint' })
+      return { state: 'unavailable' as const, failureCode: 'footprint-density-query-unavailable' as const }
+    }
   })
 }
 

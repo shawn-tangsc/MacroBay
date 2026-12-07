@@ -5,6 +5,7 @@ import type { ProductIpcRegistrar } from '@platform/desktop/ipc/productIpcRegist
 
 import { INTELLIGENCE_PUBLIC_QUERY_METHODS } from '../../../contracts/intelligencePublicQueryMethods'
 import { registerFuturesCrowdingQueryIpc } from './futuresCrowdingQueryIpc'
+import { getModulePlatformHooks } from '../intelligenceModuleEnvironment'
 import type {
   EvidenceExcerptQueryInput,
   FundingRateDayCloses,
@@ -130,7 +131,10 @@ export function registerIntelligencePublicQueryIpc(
     } catch { return fundingRateHistoryUnavailable() }
   })
 
-  registerFuturesCrowdingQueryIpc(register, publicQueryService)
+  registerFuturesCrowdingQueryIpc(register, publicQueryService, (failure) => {
+    // 落盘日志（app.log）：handler 的失败也要进日志，不能只在终端里。
+    getModulePlatformHooks()?.log?.('warn', 'MI_FUTURES_CROWDING_READ_FAILED', failure)
+  })
 
   register(PRODUCT_ID, INTELLIGENCE_PUBLIC_QUERY_METHODS.queryOpenInterestHistory, async (payload) => {
     try {
