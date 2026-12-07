@@ -5,6 +5,8 @@ import {
   type SessionOpenQuestion,
   type SessionOpenQuestionId
 } from './analysisSessionDialoguePrototype'
+import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
+import { specsOf } from './analysisSessionQuestionSpecs'
 
 /**
  * 多轮问答按档位**参数化**（用户 2026-12-06 23:0x）：酉鸡（盘口）、辰龙（发布解读）、
@@ -17,7 +19,7 @@ import {
  * 4. 动作段与芯片分别对应哪一问；
  * 5. 时间轴那一行取哪一句（本版取第 1 问首句 + 芯片，与盘口一致）。
  */
-export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital'
+export type SessionProfileId = 'session-open' | 'calendar-event' | 'market-state' | 'fear-greed' | 'positioning' | 'capital' | 'capital-quiet'
 
 export type SessionQuestionSpec = Readonly<{
   id: SessionOpenQuestionId
@@ -73,6 +75,12 @@ export type SessionProfile = Readonly<{
    * 子鼠与戌狗要：它们的「性质」一问只许读账本、不许从读数反推。
    */
   triggerBrief?: boolean
+  /**
+   * 短版档：只写「一句结论 + 一个观察点 + 芯片」。
+   *
+   * 记录里落 `quiet: true`，渲染层据此只印两段；缺了它，读者会看到两个空的段标题。
+   */
+  quiet?: boolean
 }>
 
 /** 每问的 metric 白名单（盘口五问，原样搬过来）。 */
@@ -186,27 +194,6 @@ const MARKET_STATE_FAMILIES: Readonly<Record<string, SessionQuestionFamily>> = O
   watch: { zh: '判断延续或瓦解要看的窗口读数', en: 'the window readings that decide continuation' }
 })
 
-function specsOf(
-  questions: readonly SessionOpenQuestion[],
-  metrics: Readonly<Record<string, readonly string[]>>,
-  fatal: readonly string[],
-  recentEvents: readonly string[] = [],
-  families: Readonly<Record<string, SessionQuestionFamily>> = {}
-): readonly SessionQuestionSpec[] {
-  return questions.map((question) => {
-    const family = families[question.id]
-    return {
-      id: question.id,
-      zh: question.zh,
-      en: question.en,
-      shape: question.id === 'chip' ? 'chip-line' as const : question.id === 'plan' ? 'prose-plus-two-lines' as const : 'prose' as const,
-      fatal: fatal.includes(question.id),
-      metrics: metrics[question.id] ?? [],
-      ...(recentEvents.includes(question.id) ? { recentEvents: true } : {}),
-      ...(family === undefined ? {} : { family })
-    }
-  })
-}
 
 /** 盘口（酉鸡）：五问，前两问是骨架。 */
 export const sessionOpenProfile: SessionProfile = Object.freeze({
@@ -412,8 +399,12 @@ export const fearGreedProfile: SessionProfile = Object.freeze({
  */
 const POSITIONING_METRICS: Readonly<Record<string, readonly string[]>> = Object.freeze({
   previous: ['open-interest-notional-usd', 'open-interest-change-24h-pct'],
-  judgement: ['funding-rate-percent', 'positioning-state'],
-  transmission: ['price-return-2h', 'price-return-24h'],
+  // 问法点名要引用什么，这里就要放什么：第二问问「与持仓同向还是背离」「引用组合态档位时必须
+  // 同时给出持仓与费率两个数」，第三问问「用 2 小时与 24 小时价格收益对照持仓 24 小时变化和
+  // 费率方向」。白名单少一条，模型照问题作答就会被核出处判成 `number-not-traced`——2026-12-07
+  // 真机 `mi-ar-0ada0efa` 第二问就是这么整条失败的。只补问法点名的读数，不做「全量可引用」。
+  judgement: ['funding-rate-percent', 'positioning-state', 'open-interest-change-24h-pct', 'open-interest-notional-usd'],
+  transmission: ['price-return-2h', 'price-return-24h', 'open-interest-change-24h-pct', 'funding-rate-percent'],
   expectation: [],
   plan: [],
   chip: []
@@ -448,6 +439,7 @@ export const SESSION_PROFILES: Readonly<Record<SessionProfileId, SessionProfile>
   'calendar-event': calendarEventProfile,
   'market-state': marketStateProfile,
   capital: capitalProfile,
+  'capital-quiet': capitalQuietProfile,
   'fear-greed': fearGreedProfile,
   positioning: positioningProfile
 })

@@ -4,6 +4,8 @@ import { MARKET_ANALYSIS_ERROR_CODES } from '../../../contracts/marketAnalysisCo
 import type { SignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { marketAnalysisInvocationPolicy } from './analysisInvocationPolicy'
 import { sessionProfileOf, type SessionProfile } from './analysisSessionProfiles'
+import { capitalQuietProfile } from './analysisSessionCapitalQuietProfile'
+import { decideCapitalQuietDay } from './analysisCapitalQuietDay'
 import { analysisModelVocabulary } from './analysisModelVocabulary'
 import { buildAnalysisReferenceMap } from './analysisReferenceHandles'
 import { runSessionOpenDialogue } from './analysisSessionDialogueRun'
@@ -65,7 +67,16 @@ export type SessionDialogueExecutionInput = Readonly<{
 
 export async function runSessionOpenDialogueForRun(input: SessionDialogueExecutionInput): Promise<SessionDialogueOutcome> {
   const { facts } = input
-  const profile = sessionProfileOf(input.profile?.id)
+  const baseProfile = sessionProfileOf(input.profile?.id)
+  /**
+   * 资金面平静日短版（用户 2026-12-08）：**每天一次分析雷打不动**，平静只决定写多短。
+   *
+   * 判据在 `analysisCapitalQuietDay` 里算（纯函数、只读本次快照的三个事实）；这里只做一次分派，
+   * 两处各判一次就会有一天写短、一天写长的漂移。缺事实＝`undecidable`＝走完整版。
+   */
+  const profile = baseProfile.id === 'capital' && decideCapitalQuietDay(facts).state === 'quiet'
+    ? capitalQuietProfile
+    : baseProfile
   const calendarEvent = profile.id === 'calendar-event'
   const triggerEntries = triggerBriefOf({ evidence: input.triggerEvidence ?? null, language: input.language })
   const triggerBrief = triggerEntries === undefined

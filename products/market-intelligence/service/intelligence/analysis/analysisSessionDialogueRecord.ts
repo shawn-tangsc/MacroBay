@@ -101,7 +101,14 @@ export function dialogueRecordOf(input: Readonly<{
   const composed = Object.fromEntries(profile.narrative.sections.map((section) => [
     section.key,
     section.from.map(id => gapOr(dialogue.answers[id])).join('\n\n')
-  ])) as Record<'previous' | 'judgement' | 'expectation' | 'plan', string>
+  ])) as Partial<Record<'previous' | 'judgement' | 'expectation' | 'plan', string>>
+  /**
+   * 平静日短版（用户 2026-12-08）：只有两段。
+   *
+   * 后两段**必须是空串而不是缺口句**——缺口句会说「这次没拿到」，而短版里那两段是我们故意
+   * 没写，不是没拿到；把两件事写成同一句就是骗读者。
+   */
+  const quiet = profile.quiet === true
   const calendarEvent = profile.narrative.labels === 'calendar-event'
   /**
    * 四段属于哪一档（写进记录，渲染按它选标题）：**每一档都写**（用户 2026-12-07 11:3x）。
@@ -111,23 +118,32 @@ export function dialogueRecordOf(input: Readonly<{
    * （`profile.narrative.labels`），没有理由在记录里丢掉它；旧记录没有 kind 的仍按盘口那套显示。
    */
   const narratedKind = profile.narrative.labels
-  const eventNarrative = { ...composed, kind: narratedKind }
+  /**
+   * 短版：四段里只填两段，另外两段**显式清空**。
+   *
+   * 直接展开 `dialogue.narrative` 会把缺口句带进来（`judgement` 在没有这一问时就是缺口句），
+   * 于是短版正文里会冒出「这次没拿到」——那是「读不到」，不是「故意没写」。
+   */
+  const eventNarrative = quiet
+    ? { previous: composed.previous ?? '', judgement: '', expectation: composed.expectation ?? '', plan: '', kind: narratedKind, quiet: true as const }
+    : { ...composed, kind: narratedKind }
   /**
    * 时间轴那一行（也是推送正文第一行）：配置说取哪一问的首句，配置没说就沿用旧口径——
    * 盘口取动作那句、发布解读取第一段。首句取不到（那一问是缺口句）就落回第一段。
    */
   const summarySource = profile.summaryFrom === undefined ? undefined : dialogue.answers[profile.summaryFrom]
   const summary = summarySource === undefined
-    ? (calendarEvent ? composed.previous : dialogue.narrative.plan)
-    : firstSentenceOf(summarySource) ?? composed.previous
+    ? (calendarEvent ? (composed.previous ?? '') : dialogue.narrative.plan)
+    : firstSentenceOf(summarySource) ?? composed.previous ?? ''
   return {
     direction,
     value: {
       conclusion: {
         direction,
         summary,
-        change: composed.previous,
-        causalChain: composed.judgement,
+        // 短版没有「变化」与「因果」两段：留空串，别把缺口句塞进去。
+        change: quiet ? '' : (composed.previous ?? ''),
+        causalChain: quiet ? '' : (composed.judgement ?? ''),
         conditions: [], macro: null, evidenceStrength: null,
         // 正文写缺口时，这一栏必须有对应条目：空数组会让界面上「缺口」那栏显示「没有缺口」，
         // 而正文正在讲三条腿没读数（2026-12-07 真机）。缺口一条对应「哪一问、为什么没答」。
@@ -135,7 +151,8 @@ export function dialogueRecordOf(input: Readonly<{
       },
       knownFacts: [], transmissionHypotheses: [], marketReaction: [], supportingEvidence: [], counterEvidence: [],
       scenarios: [], directions: [], nextCatalysts: [], dataCaveats: [], evidenceRefs: [],
-      sessionPlan: dialogue.sessionPlan,
+      // 短版不给动作两行：空串让渲染层的 `readSessionPlan` 判成「没有这一段」，而不是印出兜底句。
+      sessionPlan: quiet ? { suggested: '', avoid: '' } : dialogue.sessionPlan,
       sessionNarrative: eventNarrative === undefined
         ? { ...dialogue.narrative, ...composed }
         : { ...dialogue.narrative, ...eventNarrative }

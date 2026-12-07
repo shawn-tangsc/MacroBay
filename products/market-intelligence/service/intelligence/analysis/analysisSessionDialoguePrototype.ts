@@ -18,6 +18,8 @@ export type SessionOpenQuestionId =
   | 'move' | 'nature' | 'sync' | 'watch'
   // 未羊（资金面，2026-12-06 规格）：钱在进还是出（两条腿）/ 是持续还是一次性 / 与价格是否背离。
   | 'flow' | 'persistence' | 'divergence'
+  // 未羊的平静日短版（用户 2026-12-08）：一句结论 + 一个观察点，只有这两问加芯片。
+  | 'conclusion'
 
 export type SessionOpenQuestion = Readonly<{ id: SessionOpenQuestionId; zh: string; en: string }>
 
@@ -36,7 +38,7 @@ export const sessionOpenQuestions: readonly SessionOpenQuestion[] = Object.freez
 ])
 
 /** 一套问题：哪一档用哪一套（盘口＝五问，发布解读＝七问）。 */
-export type SessionOpenQuestionSet = Readonly<{ id: 'session-open' | 'calendar-event' | 'market-state' | 'capital' | 'fear-greed' | 'positioning'; questions: readonly SessionOpenQuestion[] }>
+export type SessionOpenQuestionSet = Readonly<{ id: 'session-open' | 'calendar-event' | 'market-state' | 'capital' | 'capital-quiet' | 'fear-greed' | 'positioning'; questions: readonly SessionOpenQuestion[] }>
 
 /**
  * 辰龙的七问（用户 2026-12-06 22:2x，按 v2 技能的问法）：
@@ -98,6 +100,35 @@ export const capitalQuestions: readonly SessionOpenQuestion[] = Object.freeze([
 
 export const capitalQuestionSet: SessionOpenQuestionSet = Object.freeze({ id: 'capital', questions: capitalQuestions })
 
+/**
+ * 资金面的**平静日短版**（用户 2026-12-08 定：每天一次分析雷打不动，平静日写短）。
+ *
+ * 只有三问：一句结论、一个观察点、一行芯片。不跑「持续还是一次性」「背离」「动作」——
+ * 平静日里那三段只会写出「今天没怎么变」的同义反复，读者一天要读两遍。
+ *
+ * 三问的问题文本里**不许出现百分比写法**：两个比例由路由代码判定（`decideCapitalQuietDay`），
+ * 正文只许引用快照里真有的美元金额；模型自己算出的百分比没有出处，会被现有校验拒收。
+ */
+export const capitalQuietQuestions: readonly SessionOpenQuestion[] = Object.freeze([
+  {
+    id: 'conclusion',
+    zh: '一句话说清这一天的资金面：稳定币总供给多少美元、最近一个完整 UTC 日变了多少美元。**只写美元金额，不写百分比**（这次快照没有百分比读数），也不要写「没有变化」以外的判断。',
+    en: 'In one sentence: the stablecoin total supply in USD and how much it moved over the last complete UTC day. USD amounts only — this snapshot carries no percentage — and do not add a call beyond saying the day was quiet.'
+  },
+  {
+    id: 'watch',
+    zh: '再给**一个**观察点：下一轮数据到货时最该先看哪一条读数的方向。这里没有新读数，**不要写任何数字、阈值或日期**。',
+    en: 'One thing to watch: which single reading to check first when the next data arrives. No new readings here — write no numbers, thresholds or dates.'
+  },
+  {
+    id: 'chip',
+    zh: '只回答一行：方向：偏多/偏空/震荡｜置信度：高/中/低。平静日方向只许给「震荡」，置信度只许给「中」或「低」。不要写别的。',
+    en: 'One line only: 方向：偏多/偏空/震荡｜置信度：高/中/低. On a quiet day the direction is 震荡 and the confidence is 中 or 低. Nothing else.'
+  }
+])
+
+export const capitalQuietQuestionSet: SessionOpenQuestionSet = Object.freeze({ id: 'capital', questions: capitalQuietQuestions })
+
 /** 每问的返回形状：前四问是人话，第五问是唯一的结构化一行。 */
 export type SessionOpenAnswerShape = 'prose' | 'prose-plus-two-lines' | 'chip-line'
 
@@ -141,6 +172,15 @@ export const capitalNarrativeSectionLabels = Object.freeze({
 })
 
 /**
+ * 资金面**平静日短版**的两个标题（用户 2026-12-08）：短版只有两段，用「是持续还是一次性」
+ * 这种标题会留一个空段，读者会以为那段丢了。
+ */
+export const capitalQuietNarrativeSectionLabels = Object.freeze({
+  'zh-CN': Object.freeze({ previous: '结论', expectation: '接下来盯什么', judgement: '', plan: '' }),
+  'en-US': Object.freeze({ previous: 'The call', expectation: 'What to watch next', judgement: '', plan: '' })
+})
+
+/**
  * 日历发布那档的四个标题（用户 2026-12-07）：**不沿用盘口那套**——辰龙没有「过去 8 小时」。
  * 四个标题与界面 `calendarEventNarrative` 同字，顺序是发布 → 关键变量 → 传导与定价 → 情景与动作。
  */
@@ -172,6 +212,8 @@ export type SessionNarrativeParts = Readonly<{
   language?: 'zh-CN' | 'en-US'
   /** 有自己一套标题的档（今天只有资金面）；不给就沿用盘口那套。 */
   kind?: NamedNarrativeKind
+  /** 平静日短版：只有「结论 + 观察点」两段，动作与原因两段不出现。 */
+  quiet?: boolean
 }>
 
 /**
@@ -181,8 +223,10 @@ export type SessionNarrativeParts = Readonly<{
  */
 export function composeSessionNarrative(input: SessionNarrativeParts): string {
   const language = input.language ?? 'zh-CN'
-  const labels = input.kind === 'capital'
-    ? capitalNarrativeSectionLabels[language]
+  const labels = input.quiet === true
+    ? capitalQuietNarrativeSectionLabels[language]
+    : input.kind === 'capital'
+      ? capitalNarrativeSectionLabels[language]
     : input.kind === 'calendar-event'
       ? calendarEventNarrativeSectionLabels[language]
       : input.kind === 'market-state'
@@ -193,9 +237,12 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
    * 盘口与资金面是「先看当下、再看预期、再说为什么」。只换标题不换顺序，读者会读到
    * 一段讲发布、下一段突然讲预期。
    */
-  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.kind === 'calendar-event' || input.kind === 'market-state'
-    ? ['previous', 'judgement', 'expectation', 'plan']
-    : ['previous', 'expectation', 'judgement', 'plan']
+  const order: readonly ('previous' | 'judgement' | 'expectation' | 'plan')[] = input.quiet === true
+    // 短版只有两段：把后两段也印出来，读者会看到两个「这次没拿到」，而那不是缺口、是我们故意没写。
+    ? ['previous', 'expectation']
+    : input.kind === 'calendar-event' || input.kind === 'market-state'
+      ? ['previous', 'judgement', 'expectation', 'plan']
+      : ['previous', 'expectation', 'judgement', 'plan']
   const planCopy = language === 'zh-CN' ? { suggested: '建议：', avoid: '避免：' } : { suggested: 'Do: ', avoid: 'Avoid: ' }
   const body = (text: string) => text.trim() === '' ? (language === 'zh-CN' ? '这次没拿到。' : 'Not available this time.') : text.trim()
   const sectionOf = (key: 'previous' | 'judgement' | 'expectation' | 'plan'): string => key === 'plan'
@@ -213,7 +260,7 @@ export function composeSessionNarrative(input: SessionNarrativeParts): string {
  */
 export function sessionNarrativeBodyOf(summary: Readonly<{
   proseLanguage?: 'zh-CN' | 'en-US'
-  sessionNarrative?: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; kind?: string }>
+  sessionNarrative?: Readonly<{ previous: string; judgement: string; expectation: string; plan: string; kind?: string; quiet?: boolean }>
   sessionPlan?: Readonly<{ avoid: string; suggested: string }>
 }> | undefined): string | undefined {
   const narrative = summary?.sessionNarrative
@@ -228,7 +275,9 @@ export function sessionNarrativeBodyOf(summary: Readonly<{
     // 具名档全转发（含子鼠）：漏一档，那条时间轴行就会回落成盘口标题（读者会读到「过去 8 小时」）。
     ...(narrative.kind === 'capital' || narrative.kind === 'calendar-event' || narrative.kind === 'market-state'
       ? { kind: narrative.kind }
-      : {})
+      : {}),
+    // 短版标记一起转：漏了它，所有四段标题都会印出来，两段是空的。
+    ...(narrative.quiet === true ? { quiet: true } : {})
   })
 }
 
