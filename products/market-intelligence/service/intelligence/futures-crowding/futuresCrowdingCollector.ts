@@ -17,10 +17,11 @@ import { futuresCrowdingStoragePolicy, type FuturesCrowdingStore } from '../stor
 export const futuresCrowdingCollectionPolicy = Object.freeze({
   productId: 'market-intelligence',
   intervalMs: 60 * 60 * 1_000,
+  /** id 跟仓里惯例走 `market-intelligence.` 前缀：boot 级 handler 表面守卫按这个集合逐字比。 */
   jobs: Object.freeze({
-    ratio: 'mi-futures-crowding-ratio',
-    footprint: 'mi-futures-crowding-footprint',
-    liquidation: 'mi-futures-crowding-liquidation'
+    ratio: 'market-intelligence.collect-futures-crowding-ratio',
+    footprint: 'market-intelligence.collect-futures-crowding-footprint',
+    liquidation: 'market-intelligence.collect-futures-crowding-liquidation'
   })
 })
 
@@ -46,14 +47,12 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
 }>): FuturesCrowdingCollector {
   const now = deps.now ?? Date.now
   const asOf = (ms: number): string => new Date(ms).toISOString()
-  const bucketOf = (ms: number): number => Math.floor(ms / futuresCrowdingCollectionPolicy.intervalMs) * futuresCrowdingCollectionPolicy.intervalMs
-
   async function run(kind: Kind, nowMs?: number): Promise<number> {
     // handler 自己再查一次：作业挂着但读者刚关掉开关时，不该再花一次额度。
     if (!(await deps.isEnabled(kind))) return 0
     const at = nowMs ?? now()
     const stamp = asOf(at)
-    const bucketMs = bucketOf(at)
+
     if (kind === 'ratio') {
       let written = 0
       for (const asset of ASSETS) {
@@ -66,15 +65,16 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
         const all = latestOf('allAccounts')
         // 三条必须同一次读数：缺一条就是这份桶不完整，宁可这一轮不写。
         if (top === undefined || accounts === undefined || all === undefined) continue
-        const outcome = await deps.store.upsertRatio({
+        // 多空比的桶是**源点时间戳**（整点值），不是采集时刻。
+        const written_ = await deps.store.upsertRatio({
           asset,
           bucket: {
-            bucketMs, observedAt: top.observedAt,
+            bucketMs: Date.parse(top.observedAt),
             topPositions: top.ratio, topAccounts: accounts.ratio, allAccounts: all.ratio
           },
           collectedAt: stamp
         })
-        if (outcome === 'updated') written += 1
+        if (written_) written += 1
       }
       return written
     }
@@ -87,17 +87,18 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
       for (const asset of ASSETS) {
         const bands = result.bands[asset as FootprintAsset]
         if (bands.length === 0) continue
-        const outcome = await deps.store.upsertFootprint({
+        // 滚动 7 天全量快照：带窗口起止，同采集桶覆盖。
+        const written_ = await deps.store.upsertFootprint({
           asset,
-          bucket: {
-            bucketMs, collectedAt: stamp,
-            bands: bands.map((band) => ({
-              lowPrice: band.lowPrice, highPrice: band.highPrice,
-              buyBase: band.buyVolume, sellBase: band.sellVolume
-            }))
-          }
+          windowStartMs: Date.parse(stamp) - result.windowMs,
+          windowEndMs: Date.parse(stamp),
+          collectedAt: stamp,
+          bands: bands.map((band) => ({
+            lowPrice: band.lowPrice, highPrice: band.highPrice,
+            buyBase: band.buyVolume, sellBase: band.sellVolume
+          }))
         })
-        if (outcome === 'updated') written += 1
+        if (written_) written += 1
       }
       return written
     }
@@ -106,24 +107,29 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
     for (const asset of ASSETS) {
       const result = await deps.read.liquidationMap({ asOf: stamp, asset })
       if (result.state !== 'available') continue
-      const outcome = await deps.store.upsertLiquidation({
+      const written_ = await deps.store.upsertLiquidation({
         asset,
-        bucket: {
-          bucketMs, collectedAt: stamp, unit: 'usd', estimated: true,
-          levels: result.levels.map((level) => ({ price: level.price, notionalUsd: level.notionalUsd }))
-        }
+        windowStartMs: Date.parse(stamp) - 7 * 24 * 3_600_000,
+        windowEndMs: Date.parse(stamp),
+        collectedAt: stamp,
+        levels: result.levels.map((level) => ({ price: level.price, notionalUsd: level.notionalUsd }))
       })
-      if (outcome === 'updated') written += 1
+      if (written_) written += 1
     }
     return written
   }
 
   async function sync(): Promise<void> {
-    for (const [kind, jobId] of Object.entries(futuresCrowdingCollectionPolicy.jobs) as [Kind, string][]) {
+    const definitions = Object.entries(futuresCrowdingCollectionPolicy.jobs) as [Kind, string][]
+    // 先把三个 handler 全部登记完（同步完成），再异步查开关——否则第一个 await 之后
+    // 后面的登记落在微任务里，boot 级 handler 表面守卫看不到它们。
+    for (const [kind, jobId] of definitions) {
       deps.jobRuntime.registerHandler(jobId, async () => {
         const written = await run(kind)
         deps.log?.('info', 'MI_FUTURES_CROWDING_COLLECTED', { kind, buckets: written })
       })
+    }
+    for (const [kind, jobId] of definitions) {
       const enabled = await deps.isEnabled(kind)
       if (!enabled) {
         // 关掉就一个定义都不留：空转的作业只会在日志里制造噪音。

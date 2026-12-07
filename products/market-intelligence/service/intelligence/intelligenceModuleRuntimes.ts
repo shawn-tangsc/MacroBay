@@ -193,8 +193,12 @@ export function createIntelligenceRuntimes(input: {
    */
   let futuresCrowdingStore: ReturnType<typeof createFuturesCrowdingSqliteStore> | undefined
   try {
-    futuresCrowdingStore = createFuturesCrowdingSqliteStore(join(dataDir, futuresCrowdingStoragePolicy.fileName))
-    futuresCrowdingStore.prune(Date.now() - futuresCrowdingStoragePolicy.retentionDays * 24 * 60 * 60 * 1_000)
+    // 与持仓共用一个库文件（架构师：另开文件会让事务与清理各说各话）。
+    futuresCrowdingStore = createFuturesCrowdingSqliteStore(join(dataDir, futuresCrowdingStoragePolicy.databaseFileName))
+    const pruned = futuresCrowdingStore.prune(Date.now() - futuresCrowdingStoragePolicy.retentionDays * 24 * 60 * 60 * 1_000)
+    if (pruned.ratioRows > 0 || pruned.snapshotBuckets > 0) {
+      hooks?.log?.('info', 'MI_FUTURES_CROWDING_PRUNED', pruned)
+    }
   } catch { futuresCrowdingStore = undefined }
 
   /**

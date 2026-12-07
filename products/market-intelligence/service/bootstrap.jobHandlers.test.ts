@@ -81,6 +81,10 @@ const EXPECTED_HANDLER_IDS: readonly string[] = [
   'market-intelligence.collect-policy-path',
   'market-intelligence.collect-realmarketapi-dxy',
   'market-intelligence.collectSource',
+  // 合约拥挤度落库（2026-12-07）：三个能力各一个每小时定义，读者关掉哪项就摘掉哪个。
+  'market-intelligence.collect-futures-crowding-liquidation',
+  'market-intelligence.collect-futures-crowding-footprint',
+  'market-intelligence.collect-futures-crowding-ratio',
   // 广场热门话题采集（2026-12-06，`bdb7ae908`）：30 分钟一条，注册在 boot 主 runtime 上。
   // 那条线提交时漏了这里，快照把它当「多出来的一个 handler」报出来——补登记，不是放宽断言。
   'market-intelligence.collectSquareHotTopics',

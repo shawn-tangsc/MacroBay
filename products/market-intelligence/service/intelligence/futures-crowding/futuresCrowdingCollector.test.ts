@@ -94,9 +94,13 @@ describe('合约拥挤度采集', () => {
     expect(await built.collector.run('footprint')).toBe(2)
     expect(built.read.footprint).toHaveBeenCalledTimes(1)
     const eth = built.store.upsertFootprint.mock.calls[1]?.[0] as unknown as {
-      bucket: { bands: readonly { lowPrice: number; highPrice: number; buyBase: number }[] }
+      bands: readonly { lowPrice: number; highPrice: number; buyBase: number; sellBase: number }[]
+      windowStartMs: number
+      windowEndMs: number
     }
-    expect(eth.bucket.bands).toEqual([{ lowPrice: 1_400, highPrice: 1_420, buyBase: 4_000_000, sellBase: 592_118 }])
+    expect(eth.bands).toEqual([{ lowPrice: 1_400, highPrice: 1_420, buyBase: 4_000_000, sellBase: 592_118 }])
+    // 快照必须带窗口起止：没有它就没法判过期、没法复盘「当时那两条带」。
+    expect(eth.windowEndMs - eth.windowStartMs).toBe(7 * 24 * hour)
   })
 
   it('读不到就不写：不把空结果当成一桶写进去', async () => {
