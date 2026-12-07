@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { formatShellClock, formatShellTimeZoneLabel } from '@platform/ui/time/shellTimeFormat'
 import { useShellTimeZone } from '@platform/ui/shell/ShellTimeZoneContext'
@@ -66,18 +66,37 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
    * - 最后再夹进图自己的包围盒，任何情况下不许压到别的图或行头。
    * 键盘与鼠标共用这一份坐标（`active` 就是唯一来源）。
    */
-  const READOUT_WIDTH = 176
-  const READOUT_HEIGHT = 76
+  /**
+   * 浮层尺寸**量出来**，不拿估算常量：中文三行和英文三行宽度差很多，写死就会在英文下贴边裁字。
+   * 两个常量只在首帧（还没量到）时兜底，量到后立即用真值。
+   */
+  const READOUT_FALLBACK: Readonly<{ width: number; height: number }> = Object.freeze({ width: 176, height: 76 })
   const READOUT_GAP = 12
+  const readoutRef = useRef<HTMLDivElement>(null)
+  const [readoutSize, setReadoutSize] = useState<Readonly<{ width: number; height: number }>>(READOUT_FALLBACK)
+  useLayoutEffect(() => {
+    const node = readoutRef.current
+    if (node === null) { setReadoutSize(READOUT_FALLBACK); return }
+    const measure = (): void => {
+      const width = node.offsetWidth
+      const height = node.offsetHeight
+      if (width > 0 && height > 0) setReadoutSize({ width, height })
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure)
+    observer?.observe(node)
+    return () => { observer?.disconnect() }
+  }, [activeIndex, asset])
   const placeReadout = (point: Readonly<{ x: number; y: number }>): Readonly<{ left: number; top: number }> => {
-    const left = point.x + READOUT_GAP + READOUT_WIDTH <= box.width
+    const { width, height } = readoutSize
+    const left = point.x + READOUT_GAP + width <= box.width
       ? point.x + READOUT_GAP
-      : point.x - READOUT_GAP - READOUT_WIDTH
-    const above = point.y - READOUT_GAP - READOUT_HEIGHT
+      : point.x - READOUT_GAP - width
+    const above = point.y - READOUT_GAP - height
     const top = above >= 0 ? above : point.y + READOUT_GAP
     return {
-      left: Math.max(0, Math.min(left, box.width - READOUT_WIDTH)),
-      top: Math.max(0, Math.min(top, box.height - READOUT_HEIGHT))
+      left: Math.max(0, Math.min(left, box.width - width)),
+      top: Math.max(0, Math.min(top, box.height - height))
     }
   }
   /** 指针位置 → 最近的那个时间点（按 x 找，不按 index 猜）。 */
@@ -182,7 +201,7 @@ export function PositioningRatioChart({ result, text, asset, onAssetChange }: Re
       {/* 浮层放在这张图的容器里（`.mi-positioning-ratio__plot` 是 position: relative）——
           放在外面就会相对整卡定位，跑出这张图（2026-12-07 真机）。 */}
       {active === undefined ? null : (
-        <div className="mi-positioning-ratio__readout" data-ratio-readout={active.at}
+        <div className="mi-positioning-ratio__readout" data-ratio-readout={active.at} ref={readoutRef}
           data-readout-left={placeReadout({ x: active.x, y: anchorY }).left}
           data-readout-top={placeReadout({ x: active.x, y: anchorY }).top}
           style={{

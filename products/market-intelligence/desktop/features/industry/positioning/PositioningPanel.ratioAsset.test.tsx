@@ -332,4 +332,62 @@ describe('多空比的资产切换', () => {
     expect(anchorY).toBeLessThan(76 + 12)
     expect(top).toBeGreaterThan(anchorY)
   })
+
+  it('英文长文案（浮层更宽）时翻转判断仍成立：靠右翻左、不越出容器', async () => {
+    // 真机问题：浮层宽度写死 176 是按中文估的，英文三行更长就会贴边裁字。
+    // 这里把浮层量到 320×120（英文长串的样子）再悬停到右缘。
+    stubInvoke()
+    const originalWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+    const originalHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+    Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains('mi-positioning-ratio__readout') ? 320 : 0 }
+    })
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) { return this.classList.contains('mi-positioning-ratio__readout') ? 120 : 0 }
+    })
+    try {
+      ;(globalThis as unknown as { window: { platform: unknown } }).window.platform = {
+        products: {
+          invoke: async (_product: string, method: string, payload: unknown) => {
+            calls.push({ method, asset: (payload as { asset: string }).asset })
+            const asOf = (payload as { asOf: string }).asOf
+            const points = Array.from({ length: 40 }, (_, index) => ({
+              observedAt: new Date(anchor - (39 - index) * hour).toISOString(), ratio: 1.2 + index / 100
+            }))
+            return {
+              state: 'available', asOf, asset: 'btc', barMs: hour, windowMs: 7 * 24 * hour,
+              points: {
+                topPositions: points,
+                topAccounts: points.map((point) => ({ ...point, ratio: point.ratio + 0.4 })),
+                allAccounts: points.map((point) => ({ ...point, ratio: point.ratio + 0.7 }))
+              }
+            }
+          }
+        }
+      }
+      const container = await render()
+      const plot = container.querySelector('.mi-positioning-ratio__plot') as HTMLElement
+      plot.getBoundingClientRect = () => ({ left: 0, top: 0, right: 900, bottom: 150, width: 900, height: 150, x: 0, y: 0, toJSON: () => ({}) })
+      await act(async () => {
+        plot.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { clientX: 899 }))
+      })
+      const readout = container.querySelector('[data-ratio-readout]') as HTMLElement
+      expect(readout).not.toBeNull()
+      const left = Number.parseFloat(readout.style.left)
+      const top = Number.parseFloat(readout.style.top)
+      const line = container.querySelector('[data-ratio-cursor] line')!
+      const x = Number(line.getAttribute('x1'))
+      // 靠右：翻到点左边；且 320 宽必须整块落在容器里。
+      expect(left).toBeLessThan(x)
+      expect(left + 320).toBeLessThanOrEqual(900)
+      expect(top + 120).toBeLessThanOrEqual(150)
+    } finally {
+      if (originalWidth === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'offsetWidth')
+      else Object.defineProperty(HTMLElement.prototype, 'offsetWidth', originalWidth)
+      if (originalHeight === undefined) Reflect.deleteProperty(HTMLElement.prototype, 'offsetHeight')
+      else Object.defineProperty(HTMLElement.prototype, 'offsetHeight', originalHeight)
+    }
+  })
 })
