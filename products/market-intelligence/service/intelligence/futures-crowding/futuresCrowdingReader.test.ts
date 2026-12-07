@@ -179,4 +179,36 @@ describe('库优先读路径', () => {
     await reader.ratios({ asOf: '2026-12-07T11:44:00.000Z', asset: 'btc' })
     expect(read.ratios).toHaveBeenCalledTimes(1)
   })
+
+  it('首选（币安）可用时，0xRouter 那条一次都不走', async () => {
+    const built = harness({ ratioFresh: false })
+    const reader = createFuturesCrowdingReader({
+      read: built.read as never, store: built.store as never, now: () => asOf,
+      ratioPrimary: async () => ({
+        state: 'available', asOf, asset: 'btc', barMs: hour, windowMs,
+        points: {
+          topPositions: [{ observedAt: '2026-12-07T10:00:00.000Z', ratio: 1.65 }],
+          topAccounts: [{ observedAt: '2026-12-07T10:00:00.000Z', ratio: 2.1 }],
+          allAccounts: [{ observedAt: '2026-12-07T10:00:00.000Z', ratio: 1.9 }]
+        }
+      })
+    })
+    const result = await reader.ratios({ asOf, asset: 'btc' })
+    expect(result.state).toBe('available')
+    expect(built.read.ratios).toHaveBeenCalledTimes(0)
+    // 首选读到的数照常回写库（下一轮就零请求）。
+    expect(built.store.upsertRatio).toHaveBeenCalled()
+  })
+
+  it('首选失败才回退 0xRouter，且回退不改选择', async () => {
+    const built = harness({ ratioFresh: false })
+    const primary = vi.fn(async () => ({ state: 'unavailable' as const, failureCode: 'x' }))
+    const reader = createFuturesCrowdingReader({
+      read: built.read as never, store: built.store as never, now: () => asOf, ratioPrimary: primary
+    })
+    const result = await reader.ratios({ asOf, asset: 'btc' })
+    expect(primary).toHaveBeenCalledTimes(1)
+    expect(built.read.ratios).toHaveBeenCalledTimes(1)
+    expect(result.state).toBe('available')
+  })
 })

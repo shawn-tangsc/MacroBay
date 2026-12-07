@@ -18,6 +18,12 @@ import {
  */
 export function createFuturesCrowdingReader(deps: Readonly<{
   read: FuturesCrowdingReadSource
+  /**
+   * 多空比的**首选**读取（币安直连，2026-12-07 用户定）。0xRouter 那份降为备源：
+   * 只有它读不到时才走 `read.ratios`，回退不改变用户的选择、也不写进任何设置。
+   * 不传就仍以 0xRouter 为首选（老接线与测试不用改）。
+   */
+  ratioPrimary?: FuturesCrowdingReadSource['ratios']
   store: FuturesCrowdingStorageWrite
   now?: () => string
   log?: (level: 'info' | 'warn', event: string, fields?: Record<string, unknown>) => void
@@ -55,7 +61,10 @@ export function createFuturesCrowdingReader(deps: Readonly<{
         }
       }
     }
-    const fetched = await deps.read.ratios(input)
+    const primary = deps.ratioPrimary === undefined ? undefined : await deps.ratioPrimary(input)
+    const fetched = primary !== undefined && primary.state === 'available'
+      ? primary
+      : await deps.read.ratios(input)
     if (fetched.state === 'available') {
       // 回写：一个点一行（多空比的桶是源点时间戳）。写失败不影响这次读数。
       const collectedAt = now()

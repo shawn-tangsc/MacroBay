@@ -1,6 +1,7 @@
 import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
 import { createFuturesCrowdingCollector } from './futures-crowding/futuresCrowdingCollector'
 import { createFuturesCrowdingReader } from './futures-crowding/futuresCrowdingReader'
+import { createBinanceLongShortRatioRead } from './futures-crowding/binanceLongShortRatio'
 import { FUTURES_CROWDING_FRESHNESS_MS } from '../../contracts/futuresCrowdingReadPath'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
@@ -229,9 +230,23 @@ export function createIntelligenceRuntimes(input: {
    * 库优先读路径（2026-12-07）：库新鲜（<= 2 小时）直接答、零请求；过期或空才现取并回写。
    * 没建出库时退回现取——一个可选能力打不开，不该让整行消失。
    */
+  /**
+   * 多空比首选币安直连（2026-12-07 用户定）：公开接口、无密钥、不计 0xRouter 额度；
+   * 它在时 0xRouter 每小时只剩足迹 2 + 清算 2 = 4 次。币安失败才回退 0xRouter 那三条，回退不改选择。
+   */
+  const binanceRatioRead = hooks?.platformFetch === undefined ? undefined : createBinanceLongShortRatioRead({
+    request: async ({ url }) => {
+      try {
+        const response = await (hooks.platformFetch as unknown as typeof fetch)(url, { headers: { accept: 'application/json' } })
+        if (!response.ok) return { ok: false as const, reason: `http-${response.status}` }
+        return { ok: true as const, body: await response.text() }
+      } catch { return { ok: false as const, reason: 'request-failed' } }
+    }
+  })
   const futuresCrowdingReader = futuresCrowdingStore === undefined ? undefined : createFuturesCrowdingReader({
     read: futuresCrowdingRead,
-    store: futuresCrowdingStore
+    store: futuresCrowdingStore,
+    ...(binanceRatioRead === undefined ? {} : { ratioPrimary: (queryInput) => binanceRatioRead.ratios(queryInput) })
   })
   // 启动时对一次表：读者关掉的项不该还挂着作业。
   void futuresCrowdingCollector?.sync()
