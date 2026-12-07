@@ -66,6 +66,7 @@ import { withSyncAudit } from './intelligence/audit/syncAuditRecorder'
 import { createPolicyPathRuntime } from './intelligence/policy-path/policyPathRuntime'
 import { createMacroEconomicCalendarQueryService } from './intelligence/macro-calendar/macroEconomicCalendarQueryService'
 import { createMacroCalendarScheduleJobRuntime } from './intelligence/macro-calendar/macroCalendarScheduleJobRuntime'
+import { createMacroCalendarJobsWiring } from './wiring/calendarJobs'
 import { getPlatformFetch } from '@platform/network/platformFetch'
 
 import { wireOptionSkew } from './intelligence/option-skew/optionSkewWiring'
@@ -329,7 +330,7 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
   // The analysis macro route reads the 0xRouter observations through the same public page
   // service the calendar page uses, so both routes share one admission and one projection.
   // 日历读侧（标准表月查询 + 新鲜度 + 提醒 + 日报补跑）整段在 wiring/calendarReadings.ts；新鲜度只算一次。
-  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts } = wireCalendarReadings({
+  const { standardCalendarReader, calendarReminder, monthLevelProviders, pushUpcomingToPhone, calendarBroadcasts, releaseValueLookup: webBackfillReleaseLookup } = wireCalendarReadings({
     database: macroCalendarBackend.storage.database,
     jobRuntime: deps.jobRuntime,
     calendarReminderSettings,
@@ -352,12 +353,11 @@ export function registerServices(deps: ProductBootstrapDependencies): void {
     refresh: blsEmploymentMvpRefresh,
     now: () => new Date().toISOString()
   })
-  const macroCalendarJobs = createMacroCalendarScheduleJobRuntime({
-    jobRuntime: deps.jobRuntime,
-    profiles: calendarProfiles,
-    health: macroCalendarBackend.health,
-    ...(deps.log === undefined ? {} : { log: deps.log }),
-    releaseValues: { database: macroCalendarBackend.storage.database, readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value }
+  const macroCalendarJobs = createMacroCalendarJobsWiring({
+    jobRuntime: deps.jobRuntime, profiles: calendarProfiles, health: macroCalendarBackend.health,
+    ...(deps.log === undefined ? {} : { log: deps.log }), database: macroCalendarBackend.storage.database,
+    readActual: async (metricKey, periodKey) => (await readFredObservationForPeriod(metricKey, periodKey, fredObservations))?.value,
+    releaseValueLookup: webBackfillReleaseLookup
   })
   const beaOfficialReleaseJobs = macroCalendarBackend.beaOfficialReleaseRefresh ? createBeaOfficialReleaseJobRuntime({ jobRuntime: deps.jobRuntime, profiles: calendarProfiles, refresh: macroCalendarBackend.beaOfficialReleaseRefresh, onLanded: () => releasesLanded() }) : undefined
   const blsScheduleAndValuesScheduler = createBlsScheduleAndValuesScheduler({

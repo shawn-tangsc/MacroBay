@@ -7,6 +7,7 @@ import type { MacroCalendarProviderId } from './macroCalendarContracts'
 import type { MacroCalendarProviderProfileStore } from './macroCalendarProviderProfileStore'
 import type { MacroCalendarScheduleHealthService } from './macroCalendarScheduleHealthService'
 import { backfillExpiredReleaseValues } from './marketCalendarReleaseValueBackfill'
+import { runWebBackfillTick } from './marketCalendarWebBackfillDispatch'
 
 type MacroCalendarManualRunResult =
   | { state: 'queued' }
@@ -109,6 +110,15 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     database: DatabaseSync
     readActual: (metricKey: string, periodKey: string) => Promise<string | undefined>
   }>
+  /**
+   * **网上回补的调度口**（用户 2026-12-07；Chief 2026-12-07 交给日历侧）：采集成功后跑一个 tick——
+   * 扫描入队、收尾超期、派一条给分析师。装配处没接分析师时**整个不跑**（不是每次静默失败）。
+   */
+  webBackfill?: Readonly<{
+    database: DatabaseSync
+    askAnalyst: import('./marketCalendarWebBackfillDispatch').WebBackfillAnalyst
+    timeoutMs?: number
+  }>
   /** 主进程日志出口（`console.warn` 进不了 `app.log`，今晚已经踩过一次）。 */
   log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void
 }): MacroCalendarScheduleJobRuntime {
@@ -144,6 +154,32 @@ export function createMacroCalendarScheduleJobRuntime(deps: {
     // 等于用一次断网伪造「来源没给」。留下来给下一轮。
     if (deps.releaseValues && failures.length === 0) {
       await runReleaseValueBackfill(deps.releaseValues, context.signal, deps.log)
+    }
+    /**
+     * **网上回补**排在补值扫描之后、同一前提（这一轮采集没失败）：采集失败时去网上找值是白花
+     * 模型调用，而且会把「网络断了」当成「源没给」。一次 tick 只派一条，失败不拖累采集作业本身。
+     */
+    if (deps.webBackfill && failures.length === 0 && !context.signal.aborted) {
+      try {
+        const outcome = await runWebBackfillTick(deps.webBackfill.database, {
+          now: () => new Date(),
+          askAnalyst: deps.webBackfill.askAnalyst,
+          ...(deps.webBackfill.timeoutMs === undefined ? {} : { timeoutMs: deps.webBackfill.timeoutMs }),
+          ...(deps.log === undefined ? {} : { log: deps.log })
+        })
+        if (outcome.enqueued > 0 || outcome.dispatched !== undefined || outcome.expired > 0) {
+          deps.log?.('info', 'macro-calendar.web-backfill.tick', {
+            enqueued: outcome.enqueued, expired: outcome.expired,
+            ...(outcome.dispatched === undefined ? {} : { measure: outcome.dispatched.measure,
+              result: outcome.dispatched.result })
+          })
+        }
+      } catch (error) {
+        // 回补失败不是采集失败：采集已经成功，这一条下一轮还会再来。
+        deps.log?.('warn', 'macro-calendar.web-backfill.tick-failed', {
+          failureCode: error instanceof Error ? error.message : 'threw'
+        })
+      }
     }
     if (failures.length > 0) throw new Error(`${safeJobFailureMessage} ${failures.join(', ')}`)
   })

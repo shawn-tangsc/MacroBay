@@ -144,9 +144,17 @@ export function dueWebBackfill(database: DatabaseSync, nowMs: number): readonly 
   ensureWebBackfillTables(database)
   const now = new Date(nowMs).toISOString()
   const cutoff = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
-  return database.prepare(`select value_key, event_key, release_at, measure, status, attempts, next_attempt_at
+  // **列名到字段名的翻译只在这里**：直接 `as WebBackfillRow` 会拿到 snake_case 的键，
+  // 上一版就是这么写的——调用方读 `row.valueKey` 得到 undefined，绑定 SQLite 参数当场抛错。
+  return (database.prepare(`select value_key, event_key, release_at, measure, status, attempts, next_attempt_at
     from ${EVENTS} where status = 'pending' and next_attempt_at <= ? and release_at >= ?
-    order by next_attempt_at asc`).all(now, cutoff) as unknown as readonly WebBackfillRow[]
+    order by release_at asc, next_attempt_at asc`).all(now, cutoff) as Record<string, unknown>[]).map((row) =>
+    Object.freeze({
+      valueKey: String(row.value_key), eventKey: String(row.event_key), releaseAt: String(row.release_at),
+      measure: String(row.measure) as WebBackfillRow['measure'],
+      status: String(row.status) as WebBackfillRow['status'],
+      attempts: Number(row.attempts), nextAttemptAt: String(row.next_attempt_at)
+    }))
 }
 
 /** 一次尝试的审计：**只记一行**，不刷日志（与 `onMissingSourceFeedId` 同一条教训）。 */
@@ -168,7 +176,7 @@ export const webBackfillWriteRejections = [
 ] as const
 export type WebBackfillWriteRejection = typeof webBackfillWriteRejections[number]
 export type WebBackfillAttemptResult =
-  'found' | 'not-found' | 'source-error' | 'no-page' | WebBackfillWriteRejection
+  'found' | 'not-found' | 'source-error' | 'no-page' | 'no-means' | WebBackfillWriteRejection
 
 /** 原文片段上限（用户口径 280 字）：不是给人读长文，是让人能一眼复核那个数。 */
 export const webBackfillSnippetMaximum = 280

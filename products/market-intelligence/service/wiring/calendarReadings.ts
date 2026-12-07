@@ -36,6 +36,9 @@ import { latestCurrentWriteFailure, type CalendarStandardWriteLayer }
 import type { CalendarReminderSettingsStore } from '../intelligence/macro-calendar/calendarEventReminderSettingsStore'
 
 import type { IntelligenceModule } from '../intelligence/intelligenceModule'
+import { createReleaseValueLookupFromHooks } from '../intelligence/release-lookup/releaseValueLookupPort'
+import type { CalendarReleaseValueLookup } from '../intelligence/release-lookup/calendarReleaseValueLookup'
+import { getModulePlatformHooks } from '../intelligence/intelligenceModuleEnvironment'
 
 /**
  * 到期页那份「源状态」只由两件事构成：**开关**，以及**链有没有抓到**（`fetchFailureCode`）。
@@ -155,6 +158,8 @@ export function wireCalendarReadings(input: Readonly<{
   pushUpcomingToPhone: ReturnType<typeof createCalendarPushUpcomingService>
   /** 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。 */
   calendarBroadcasts: Readonly<{ list: () => readonly CalendarBroadcastLogRow[] }>
+  /** 日历侧到点用的检索口（Chief 2026-12-07）：`undefined` = 宿主没给 `searchWeb`，记 `no-means`。 */
+  releaseValueLookup: CalendarReleaseValueLookup | undefined
 }> {
   // **S2：月查询改读标准表**（`mi_calendar_releases` 视图）。对外仍是 `MarketCalendarPage`，
   // 上面的分析与日报因此不用改一行。旧观测那条路径保留给新鲜度与证据观察，读数据不再经过它。
@@ -376,8 +381,20 @@ export function wireCalendarReadings(input: Readonly<{
     readLastWrittenAt: readCalendarLastWrittenAt
   }))
 
+  /**
+   * **日历侧到点 → 调检索**这一环的口子（Chief 2026-12-07）：与日报那条 `macroWebReadFromHooks`
+   * 同一个 hooks、同一份联网设置（开关 / 授权 / 供应商就绪）。没有 `searchWeb` 时它返回
+   * `undefined`——日历侧据此记 `no-means`，不把「没有手段」写成「网上没有」。
+   */
+  const releaseValueLookup = createReleaseValueLookupFromHooks({
+    hooks: getModulePlatformHooks(),
+    getSettingsView: () => input.intelligenceModule.dailyBriefingAiSettings.getView()
+  })
+
   return Object.freeze({
     standardCalendarReader, calendarReminder, monthLevelProviders: monthLevelWithVenue, pushUpcomingToPhone,
+    // 检索口交给后台作业装配（`createMacroCalendarJobsWiring`）：`undefined` 是「没有手段」，不是「没有内容」。
+    releaseValueLookup,
     // 播报记录行的**只读**视图（分析线的时间轴读它）：只给 `list`，写口仍归这条线。
     // 读失败由调用方按错误态处理（`list()` 会抛），不在这里吞成空数组。
     calendarBroadcasts: Object.freeze({ list: () => broadcastLog.list() })

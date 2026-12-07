@@ -1,0 +1,259 @@
+import { DatabaseSync } from 'node:sqlite'
+import { describe, expect, it, vi } from 'vitest'
+
+import { writeWebBackfillValue } from './marketCalendarWebBackfill'
+import { ensureCalendarStandardTables, upsertCalendarStandardRow } from './marketCalendarStandardTable'
+import { readStandardCalendarMonth } from './marketCalendarStandardMonthRead'
+import { standardRowToMarketEvent } from './marketCalendarStandardEventAdapter'
+import { selectLandedReleases } from '../signals/macroEventLandedNotifier'
+import { withoutWebBackfillActuals } from './marketCalendarWebBackfill'
+import { runWebBackfillTick, type WebBackfillAnalyst, type WebBackfillAnalystReply } from './marketCalendarWebBackfillDispatch'
+import { createWebBackfillAnalystFromLookup } from './marketCalendarWebBackfillLookup'
+import type { CalendarReleaseValueLookup } from '../release-lookup/calendarReleaseValueLookup'
+
+/**
+ * **调度那一半的判据**（Chief 2026-12-07 交给日历侧的四条）：
+ * ① 到点后确实调了一次分析师，参数含期次与缺的测度；② 失败 → 一小时后再试一次；
+ * ③ 满 24 小时不再调（`expired`）；④ 同时刻两条待补 → 一次只调一条。
+ *
+ * 红证写在每条用例里：mock 一次都不调 → ① 红；去掉 hourly 重排 → ② 红；不挡 24h → ③ 红；
+ * `maximumPerTick` 改成 2 → ④ 红。
+ */
+const releaseAt = '2026-12-07T05:00:00.000Z'
+const metricKey = 'US.CPI.NSA.YOY'
+const valueKey = `US|${metricKey}|2026-11`
+
+const minutesAfter = (minutes: number): Date => new Date(Date.parse(releaseAt) + minutes * 60_000)
+
+function database(): DatabaseSync {
+  const db = new DatabaseSync(':memory:')
+  ensureCalendarStandardTables(db)
+  for (const [periodKey, scheduledAt] of [['2026-11', releaseAt], ['2026-10', '2026-11-13T05:00:00.000Z']] as const) {
+    upsertCalendarStandardRow(db, {
+      countryCode: 'US', metricKey, periodKey, scheduledDate: scheduledAt.slice(0, 10),
+      scheduledAt, timePrecision: 'minute', status: 'published',
+      valuesJson: JSON.stringify({ previous: '2.7%', consensus: '2.9%' }),
+      sourceProviderId: 'macro-calendar-bls', sourceEventId: `release-${periodKey}`, parserVersion: 'test-v1',
+      observedAt: '2026-12-07T05:01:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      dataObservedAt: '2026-12-07T05:01:00.000Z', eventType: 'economic-indicator'
+    })
+  }
+  return db
+}
+
+const foundReply = (value = '3.1%'): WebBackfillAnalystReply => Object.freeze({
+  kind: 'found' as const, value, sourceType: 'agent-web' as const,
+  sourceUrl: 'https://www.bls.gov/news.release/cpi.nr0.htm', fetchedAt: '2026-12-07T05:12:00.000Z',
+  snippet: `The Consumer Price Index rose ${value} over the last 12 months.`
+})
+
+const statusOf = (db: DatabaseSync): string => (db.prepare(
+  `select status from mi_calendar_web_backfill where value_key = ? and measure = 'actual'`).get(valueKey) as { status: string }).status
+
+describe('日历 → 分析师 的调度', () => {
+  it('① 到点后调一次分析师：参数带期次与缺的测度，拿到值后走写回', async () => {
+    const db = database()
+    const askAnalyst = vi.fn(async () => foundReply())
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    const [request] = askAnalyst.mock.calls[0] as unknown as [Record<string, unknown>]
+    expect(request).toMatchObject({ countryCode: 'US', metricKey, periodKey: '2026-11', releaseAt, measure: 'actual' })
+    expect(request.known).toEqual({ previous: '2.7%', consensus: '2.9%' })
+    expect(outcome.dispatched).toMatchObject({ measure: 'actual', result: 'found' })
+    // 值落进回补列（源值列一字不动）
+    const row = db.prepare(`select values_json, web_backfill_json from mi_calendar_events
+      where metric_key = ? and period_key = '2026-11'`).get(metricKey) as { values_json: string; web_backfill_json: string }
+    expect(JSON.parse(row.values_json)).toEqual({ previous: '2.7%', consensus: '2.9%' })
+    expect(JSON.parse(row.web_backfill_json).actual.value).toBe('3.1%')
+    expect(statusOf(db)).toBe('found')
+    db.close()
+  })
+
+  it('② 失败 → 一小时后重排再试一次（不在同一分钟里连着打）', async () => {
+    const db = database()
+    const askAnalyst = vi.fn<WebBackfillAnalyst>(async () => ({ kind: 'not-found', reason: 'no page' }))
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    // 同分钟再 tick：还没到下一次可尝试时刻，不调
+    await runWebBackfillTick(db, { now: () => minutesAfter(12), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    // 满一小时：再调一次
+    await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(2)
+    db.close()
+  })
+
+  it('③ 满 24 小时不再调，状态收成 expired', async () => {
+    const db = database()
+    const askAnalyst = vi.fn(async () => ({ kind: 'not-found' as const, reason: 'no page' }))
+    await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(24 * 60 + 1), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    expect(statusOf(db)).toBe('expired')
+    expect(outcome.expired).toBeGreaterThanOrEqual(1)
+    db.close()
+  })
+
+  it('④ 一次只放一条：同时刻两条待补，只调一条', async () => {
+    const db = database()
+    // 同一次时刻的另一条发布（核心 CPI），两条都到点、都缺 actual
+    upsertCalendarStandardRow(db, {
+      countryCode: 'US', metricKey: 'US.CORE_CPI.NSA.YOY', periodKey: '2026-11',
+      scheduledDate: releaseAt.slice(0, 10), scheduledAt: releaseAt, timePrecision: 'minute', status: 'published',
+      valuesJson: JSON.stringify({ previous: '3.3%', consensus: '3.1%' }),
+      sourceProviderId: 'macro-calendar-bls', sourceEventId: 'release-core-2026-11', parserVersion: 'test-v1',
+      observedAt: '2026-12-07T05:01:00.000Z', firstSeenAt: '2026-12-01T00:00:00.000Z',
+      dataObservedAt: '2026-12-07T05:01:00.000Z', eventType: 'economic-indicator'
+    })
+    const askAnalyst = vi.fn(async () => foundReply())
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(askAnalyst).toHaveBeenCalledTimes(1)
+    // 队列里确实排了两条，但这一轮只派一条
+    const pending = db.prepare(`select count(*) n from mi_calendar_web_backfill`).get() as { n: number }
+    expect(pending.n).toBe(2)
+    expect(outcome.dispatched).toBeDefined()
+    db.close()
+  })
+
+  it('超时：分析师不回话也算一次尝试，按小时重排（不让 tick 挂住）', async () => {
+    const db = database()
+    const askAnalyst: WebBackfillAnalyst = async (_request, signal) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(new Error('aborted')))
+    })
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst, timeoutMs: 5 })
+    expect(outcome.dispatched).toMatchObject({ result: 'timeout' })
+    expect(statusOf(db)).toBe('pending')
+    db.close()
+  })
+})
+
+describe('检索口 → 调度认的三种结论（有值 / 网上没有 / 没有可用手段）', () => {
+  const request = (): { countryCode: string; metricKey: string; periodKey: string; releaseAt: string
+    measure: 'actual'; known: Record<string, string> } => ({
+    countryCode: 'US', metricKey, periodKey: '2026-11', releaseAt, measure: 'actual', known: {}
+  })
+
+  it('有值：证据翻成写回输入；期次与指标码原样交给检索口', async () => {
+    const lookup = vi.fn<CalendarReleaseValueLookup>(async () => ({
+      state: 'found' as const,
+      evidence: {
+        value: '3.1%', url: 'https://www.bls.gov/cpi', domain: 'www.bls.gov',
+        fetchedAt: '2026-12-07T05:12:00.000Z', snippet: 'CPI rose 3.1% year over year.',
+        period: '2026-11', metricKey
+      }
+    }))
+    const ask = createWebBackfillAnalystFromLookup({ lookup })
+    const reply = await ask(request(), new AbortController().signal)
+    expect(reply).toMatchObject({
+      kind: 'found', value: '3.1%', sourceUrl: 'https://www.bls.gov/cpi',
+      fetchedAt: '2026-12-07T05:12:00.000Z'
+    })
+    // 检索口收到的是这条发布的身份与期次（不许拿别的期次顶替）
+    expect((lookup.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toMatchObject({
+      country: 'US', metricKey, period: '2026-11', measure: 'actual'
+    })
+  })
+
+  it('网上没有 → not-found（按小时重试）；没有可用手段 → no-means（不空转）', async () => {
+    const notFound = createWebBackfillAnalystFromLookup({
+      lookup: async () => ({ state: 'unavailable' as const, reason: 'not-found' as const })
+    })
+    expect(await notFound(request(), new AbortController().signal))
+      .toMatchObject({ kind: 'not-found', reason: 'not-found' })
+    // 宿主没给 searchWeb：lookup 是 undefined → no-means（不是 not-found）
+    const noMeans = createWebBackfillAnalystFromLookup({ lookup: undefined })
+    expect(await noMeans(request(), new AbortController().signal))
+      .toMatchObject({ kind: 'no-means' })
+    // 接线了但开关/授权/供应商不满足：也是 no-means（等开关，不是等新内容）
+    const notEnabled = createWebBackfillAnalystFromLookup({
+      lookup: async () => ({ state: 'unavailable' as const, reason: 'not-enabled' as const })
+    })
+    expect(await notEnabled(request(), new AbortController().signal))
+      .toMatchObject({ kind: 'no-means', reason: 'not-enabled' })
+  })
+})
+
+describe('端到端：到点 → 调检索 → 写回 → 显示标记、不发通知', () => {
+  it('真库 + mock 检索：值写进回补列，valueSources 标网上回补，且不产生偏离通知', async () => {
+    const db = database()
+    const lookup = vi.fn<CalendarReleaseValueLookup>(async () => ({
+      state: 'found' as const,
+      evidence: {
+        value: '3.1%', url: 'https://www.bls.gov/news.release/cpi.nr0.htm', domain: 'www.bls.gov',
+        fetchedAt: '2026-12-07T05:12:00.000Z',
+        snippet: 'The Consumer Price Index rose 3.1% over the last 12 months.',
+        period: '2026-11', metricKey
+      }
+    }))
+    const askAnalyst = createWebBackfillAnalystFromLookup({ lookup })
+    const outcome = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(outcome.dispatched).toMatchObject({ result: 'found' })
+
+    const [row] = readStandardCalendarMonth(db, { month: '2026-12' })
+    const event = standardRowToMarketEvent(row!, { locale: 'zh', resolveTitle: () => 'CPI 年率' })
+    // 标准行的值更新到回补列，显示层用同一字段 + 来源标记
+    expect(event.providerActual?.displayValue).toBe('3.1%')
+    expect(event.valueSources?.actual).toBe('web-backfill')
+    expect(event.webBackfill?.actual?.domain).toBe('www.bls.gov')
+    // 偏离通知：同一条发布（3.1% vs 2.9%）本该过阈值，但回补值不进通知
+    const asOf = '2026-12-07T05:45:00.000Z'
+    expect(selectLandedReleases(withoutWebBackfillActuals([event]), asOf).landings).toEqual([])
+    // 写回成功 → 队列收成 found，不再重试（下一小时再 tick 也不调检索）
+    expect(statusOf(db)).toBe('found')
+    await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
+    expect(lookup).toHaveBeenCalledTimes(1)
+    db.close()
+  })
+
+  it('网上没有：不写回、记 not-found、下一小时再试', async () => {
+    const db = database()
+    const lookup = vi.fn<CalendarReleaseValueLookup>(async () => ({ state: 'unavailable' as const, reason: 'not-found' as const }))
+    const askAnalyst = createWebBackfillAnalystFromLookup({ lookup })
+    const first = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(first.dispatched).toMatchObject({ result: 'not-found' })
+    // 没写回：回补列还是空的
+    const row = db.prepare(`select web_backfill_json from mi_calendar_events
+      where metric_key = ? and period_key = '2026-11'`).get(metricKey) as { web_backfill_json: string | null }
+    expect(row.web_backfill_json).toBeNull()
+    expect((db.prepare(`select result from mi_calendar_web_backfill_attempt`).all() as { result: string }[])
+      .map((entry) => entry.result)).toEqual(['not-found'])
+    expect(statusOf(db)).toBe('pending')
+    // 满一小时再试一次
+    await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
+    expect(lookup).toHaveBeenCalledTimes(2)
+    db.close()
+  })
+
+  it('没有可用手段：记 no-means、不按小时重试，24 小时后收期', async () => {
+    const db = database()
+    const askAnalyst = createWebBackfillAnalystFromLookup({ lookup: undefined })
+    const first = await runWebBackfillTick(db, { now: () => minutesAfter(11), askAnalyst })
+    expect(first.dispatched).toMatchObject({ result: 'no-means' })
+    expect(statusOf(db)).toBe('unavailable')
+    const attempts = db.prepare(`select result from mi_calendar_web_backfill_attempt`).all() as { result: string }[]
+    expect(attempts.map((row) => row.result)).toEqual(['no-means'])
+    // 一小时后**不再调**（没手段就别空转）
+    await runWebBackfillTick(db, { now: () => minutesAfter(71), askAnalyst })
+    expect((db.prepare(`select count(*) n from mi_calendar_web_backfill_attempt`).get() as { n: number }).n).toBe(1)
+    // 满 24 小时：收期
+    await runWebBackfillTick(db, { now: () => minutesAfter(24 * 60 + 1), askAnalyst })
+    expect(statusOf(db)).toBe('expired')
+    db.close()
+  })
+})
+
+describe('写回闸门仍然有效', () => {
+  it('写回拒绝不合规的值（片段超长 / 值字符集不对）', () => {
+    const db = database()
+    const base = {
+      valueKey, measure: 'actual' as const, releaseAt, value: '3.1%', sourceType: 'agent-web',
+      sourceUrl: 'https://www.bls.gov/cpi', fetchedAt: '2026-12-07T05:12:00.000Z', snippet: 'CPI rose 3.1%.'
+    }
+    expect(writeWebBackfillValue(db, { ...base, value: '三' })).toEqual({ ok: false, reason: 'invalid-value' })
+    expect(writeWebBackfillValue(db, { ...base, snippet: 'x'.repeat(281) }))
+      .toEqual({ ok: false, reason: 'snippet-too-long' })
+    db.close()
+  })
+})

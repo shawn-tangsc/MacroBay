@@ -1,0 +1,268 @@
+import type { DatabaseSync } from 'node:sqlite'
+
+import { marketCalendarTierByMetricKey } from './marketCalendarReleaseGroups'
+import { parseWebBackfillJson, type CalendarWebBackfillMeasure } from './macroCalendarWebBackfillValues'
+import {
+  dueWebBackfill, enqueueWebBackfill, ensureWebBackfillTables, nextWebBackfillAttemptAt,
+  recordWebBackfillAttempt, webBackfillEligibility, webBackfillScope, writeWebBackfillValue,
+  type WebBackfillRow, type WebBackfillWriteInput
+} from './marketCalendarWebBackfill'
+import { calendarStandardTablePolicy } from './marketCalendarStandardTable'
+
+/**
+ * **把待跑行真的交给分析师**（用户 2026-12-07 的整条链；Chief 2026-12-07 拆给日历侧的这一段）。
+ *
+ * 之前只有「到点判据 + 待跑表 + 写回」，中间没有人去问分析师——表里的行永远不会被处理。
+ * 这里补三件事，一次**只放一条**（模型调用按次计费，上游网站也会拦）：
+ * 1. **扫描入队**：发布已过首跳、该测度还没有值 → 进待跑表（判据仍只有 `webBackfillEligibility` 一处）；
+ * 2. **超期收尾**：发布满 24 小时的行标 `expired`，不再调用（否则队列永远涨）；
+ * 3. **派一条**：按发布时刻先后取一条，调分析师（带国家/码/期次/发布时刻/缺哪个测度/现有前值与预期），
+ *    拿到值走 `writeWebBackfillValue`；失败记审计并按每小时重排。
+ */
+export const webBackfillDispatchPolicy = Object.freeze({
+  /** 单次调用的超时：与平台模型调用同一档（默认 60 秒；装配处可覆盖）。 */
+  timeoutMs: 60_000,
+  /** 一次 tick 最多派几条：**1**。不许并发轰炸。 */
+  maximumPerTick: 1
+})
+
+export type WebBackfillAnalystRequest = Readonly<{
+  countryCode: string
+  metricKey: string
+  periodKey: string
+  /** 发布时刻（UTC canonical）：分析师据此认定「哪一期」。 */
+  releaseAt: string
+  /** 缺的是哪一个测度。 */
+  measure: CalendarWebBackfillMeasure
+  /** 现有前值与预期（显示串）：给分析师核对，不许拿别的期次顶替。 */
+  known: Readonly<{ previous?: string; consensus?: string }>
+}>
+
+/** 分析师回来的结果：**只有三种**，找不到要明说，不许用空值或 0 代替。 */
+export type WebBackfillAnalystReply =
+  | Readonly<{ kind: 'found'; value: string; sourceType: 'agent-web'; sourceUrl: string
+    fetchedAt: string; snippet: string }>
+  | Readonly<{ kind: 'not-found'; reason: string }>
+  /**
+   * **没有可用手段**：宿主没给检索口子、或联网检索开关/授权/供应商这一刻不满足。
+   * 这不是「网上没有」——搜都没搜过。记 `no-means`，**不按小时重试**（没手段就别空转），等 24 小时收期。
+   */
+  | Readonly<{ kind: 'no-means'; reason: string }>
+  | Readonly<{ kind: 'failed'; failureCode: string }>
+
+export type WebBackfillAnalyst = (request: WebBackfillAnalystRequest, signal: AbortSignal) =>
+  Promise<WebBackfillAnalystReply>
+
+export type WebBackfillTickOutcome = Readonly<{
+  enqueued: number
+  expired: number
+  /** 这一 tick 派出去的那一条（没有可派的就没有这个键）。 */
+  dispatched?: Readonly<{ valueKey: string; measure: CalendarWebBackfillMeasure
+    result: 'found' | 'not-found' | 'failed' | 'rejected' | 'timeout' | 'no-means' }>
+}>
+
+const EVENTS = 'mi_calendar_web_backfill'
+
+/**
+ * 一行发布的一个测度该不该进队：**判据只问 `webBackfillEligibility`**，这里只负责把行翻译成它的输入。
+ * 事件类型、分级、时间精度、国家都从库里那一行读，不另判一遍。
+ */
+function candidatesOf(database: DatabaseSync, nowMs: number): readonly WebBackfillRow[] {
+  const table = calendarStandardTablePolicy.eventsTable
+  const now = new Date(nowMs).toISOString()
+  const from = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
+  const rows = database.prepare(`select country_code, metric_key, period_key, scheduled_at, time_precision,
+      event_type, values_json, web_backfill_json
+    from ${table}
+    where scheduled_at is not null and scheduled_at <= ? and scheduled_at >= ?
+      and row_kind = 'release'
+    order by scheduled_at asc`).all(now, from) as Record<string, unknown>[]
+  const out: WebBackfillRow[] = []
+  for (const row of rows) {
+    const countryCode = String(row.country_code)
+    const metricKey = String(row.metric_key)
+    const eventType = String(row.event_type ?? '') as 'economic-indicator' | 'central-bank-activity' | 'financial-event' | 'unknown'
+    const releaseAt = String(row.scheduled_at)
+    const tier = marketCalendarTierByMetricKey[metricKey]
+    const values = readValues(row.values_json)
+    const backfill = parseWebBackfillJson(row.web_backfill_json)
+    for (const measure of ['actual', 'previous', 'consensus'] as const) {
+      const hasValue = (values[measure] ?? '').trim() !== '' || backfill[measure] !== undefined
+      const verdict = webBackfillEligibility({
+        valueKey: `${countryCode}|${metricKey}|${String(row.period_key)}`, countryCode, metricKey,
+        eventType: isEventType(eventType) ? eventType : 'unknown', releaseAt, hasValue,
+        tier: tier === 1 || tier === 2 || tier === 3 ? tier : undefined,
+        timePrecision: String(row.time_precision) === 'minute' ? 'minute' : 'date'
+      }, nowMs)
+      if (verdict.kind !== 'enqueue') continue
+      out.push(Object.freeze({
+        valueKey: `${countryCode}|${metricKey}|${String(row.period_key)}`, eventKey: `${countryCode}|${metricKey}|${String(row.period_key)}|${measure}`,
+        releaseAt, measure, status: 'pending' as const, attempts: 0, nextAttemptAt: verdict.dueAt
+      }))
+    }
+  }
+  return Object.freeze(out)
+}
+
+const isEventType = (value: string): value is 'economic-indicator' | 'central-bank-activity' | 'financial-event' =>
+  value === 'economic-indicator' || value === 'central-bank-activity' || value === 'financial-event'
+
+function readValues(raw: unknown): Readonly<Record<string, string>> {
+  if (typeof raw !== 'string') return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    return Object.fromEntries(Object.entries(parsed as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  } catch { return {} }
+}
+
+/** 满 24 小时的待跑行标 `expired`：**不再调用**。返回条数，供日志。 */
+export function expireWebBackfill(database: DatabaseSync, nowMs: number): number {
+  ensureWebBackfillTables(database)
+  const cutoff = new Date(nowMs - webBackfillScope.cutoffMs).toISOString()
+  const changes = database.prepare(`update ${EVENTS} set status = 'expired', last_result = 'expired'
+    where status in ('pending', 'running', 'unavailable') and release_at < ?`).run(cutoff).changes
+  return Number(changes)
+}
+
+/**
+ * **一个 tick**：扫描入队 → 收尾超期 → 派**一条**。
+ *
+ * 派一条的实现顺序很关键：先 `update ... status='running'` 并检查 `changes=1` 才算拿到这一条，
+ * 两个 tick 同时跑时只有一个能派出去（并发上限 1 不是靠排队，是靠这条原子改状态）。
+ */
+export async function runWebBackfillTick(
+  database: DatabaseSync,
+  input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<WebBackfillTickOutcome> {
+  ensureWebBackfillTables(database)
+  const nowMs = input.now().getTime()
+  const candidates = candidatesOf(database, nowMs)
+  const enqueued = candidates.length === 0 ? 0 : enqueueWebBackfill(database, candidates)
+  const expired = expireWebBackfill(database, nowMs)
+  const dispatched = await dispatchOne(database, nowMs, input)
+  return Object.freeze({ enqueued, expired, ...(dispatched === undefined ? {} : { dispatched }) })
+}
+
+async function dispatchOne(
+  database: DatabaseSync,
+  nowMs: number,
+  input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
+  // 上限是**策略常量**（默认 1）：这是「一次只放一条」的唯一开关，调大就是并发轰炸。
+  const due = dueWebBackfill(database, nowMs).slice(0, webBackfillDispatchPolicy.maximumPerTick)
+  let first: NonNullable<WebBackfillTickOutcome['dispatched']> | undefined
+  for (const row of due) {
+    const outcome = await dispatchRow(database, row, nowMs, input)
+    if (outcome !== undefined && first === undefined) first = outcome
+  }
+  return first
+}
+
+async function dispatchRow(
+  database: DatabaseSync,
+  row: WebBackfillRow,
+  nowMs: number,
+  input: Readonly<{ now: () => Date; askAnalyst: WebBackfillAnalyst; timeoutMs?: number
+    log?: (level: 'info' | 'warn' | 'error', event: string, fields?: Record<string, unknown>) => void }>
+): Promise<NonNullable<WebBackfillTickOutcome['dispatched']> | undefined> {
+  const claimed = database.prepare(`update ${EVENTS} set status = 'running', attempts = attempts + 1,
+      last_attempt_at = ? where value_key = ? and measure = ? and status = 'pending'`)
+    .run(new Date(nowMs).toISOString(), row.valueKey, row.measure).changes
+  if (Number(claimed) !== 1) return undefined
+  const identity = identityOf(row.valueKey)
+  const startedAt = Date.now()
+  const timeoutMs = input.timeoutMs ?? webBackfillDispatchPolicy.timeoutMs
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<'timeout'>(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve('timeout') }, timeoutMs)
+    timer.unref?.()
+  })
+  let reply: WebBackfillAnalystReply | 'timeout'
+  try {
+    reply = await Promise.race([input.askAnalyst({
+      countryCode: identity.country, metricKey: identity.metric, periodKey: identity.period,
+      releaseAt: row.releaseAt, measure: row.measure, known: knownOf(database, identity)
+    }, controller.signal), timeout])
+  } catch (error) {
+    reply = { kind: 'failed', failureCode: error instanceof Error ? error.message : 'analyst-threw' }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+  const elapsedMs = Date.now() - startedAt
+  const attemptedAt = new Date(nowMs).toISOString()
+
+  if (reply === 'timeout') {
+    retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
+    input.log?.('warn', 'macro-calendar.web-backfill.timeout', { measure: row.measure, elapsedMs })
+    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'timeout' as const })
+  }
+  if (reply.kind === 'found') {
+    const write: WebBackfillWriteInput = {
+      valueKey: row.valueKey, measure: row.measure, releaseAt: row.releaseAt, value: reply.value,
+      sourceType: reply.sourceType, sourceUrl: reply.sourceUrl, fetchedAt: reply.fetchedAt, snippet: reply.snippet
+    }
+    const written = writeWebBackfillValue(database, write)
+    if (written.ok) {
+      input.log?.('info', 'macro-calendar.web-backfill.found', { measure: row.measure, elapsedMs })
+      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'found' as const })
+    }
+    // 官方值这一轮到了 → 这条不必再找（再找也不能覆盖）。其余拒写按失败重试。
+    if (written.reason === 'value-present') {
+      database.prepare(`update ${EVENTS} set status = 'found', last_result = 'value-present' where value_key = ? and measure = ?`)
+        .run(row.valueKey, row.measure)
+      return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
+    }
+    retryLater(database, row, attemptedAt, 'source-error', undefined, elapsedMs)
+    input.log?.('warn', 'macro-calendar.web-backfill.write-rejected', { measure: row.measure, reason: written.reason })
+    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'rejected' as const })
+  }
+  if (reply.kind === 'no-means') {
+    // 没手段：这一次记清楚，**不排下一次**（`dueWebBackfill` 只取 pending）；24 小时收期时一并关掉。
+    database.prepare(`update ${EVENTS} set status = 'unavailable', last_result = 'no-means'
+      where value_key = ? and measure = ?`).run(row.valueKey, row.measure)
+    recordWebBackfillAttempt(database, {
+      valueKey: row.valueKey, measure: row.measure, attemptedAt, result: 'no-means', elapsedMs
+    })
+    input.log?.('warn', 'macro-calendar.web-backfill.no-means', { measure: row.measure, reason: reply.reason })
+    return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: 'no-means' as const })
+  }
+  const notFound = reply.kind === 'not-found'
+  retryLater(database, row, attemptedAt, notFound ? 'not-found' : 'source-error', undefined, elapsedMs)
+  input.log?.('info', 'macro-calendar.web-backfill.not-found', { measure: row.measure, elapsedMs })
+  return Object.freeze({ valueKey: row.valueKey, measure: row.measure, result: notFound ? 'not-found' as const : 'failed' as const })
+}
+
+/** 失败/没找到：回到 `pending`，下一次 = 这次 + 1 小时（`attempts` 已在认领时加过，这里不再加）。 */
+function retryLater(database: DatabaseSync, row: WebBackfillRow, attemptedAt: string,
+  result: 'not-found' | 'source-error', domain: string | undefined, elapsedMs: number): void {
+  database.prepare(`update ${EVENTS} set status = 'pending', last_result = ?, last_domain = ?, next_attempt_at = ?
+    where value_key = ? and measure = ?`)
+    .run(result, domain ?? null, nextWebBackfillAttemptAt(attemptedAt), row.valueKey, row.measure)
+  recordWebBackfillAttempt(database, {
+    valueKey: row.valueKey, measure: row.measure, attemptedAt, result,
+    ...(domain === undefined ? {} : { domain }), elapsedMs
+  })
+}
+
+function identityOf(valueKey: string): Readonly<{ country: string; metric: string; period: string }> {
+  const [country, metric, period] = valueKey.split('|') as [string, string, string]
+  return { country, metric, period }
+}
+
+/** 现有前值/预期（显示串）：给分析师核对，**不许拿别的期次顶替**。 */
+function knownOf(database: DatabaseSync, identity: Readonly<{ country: string; metric: string; period: string }>):
+Readonly<{ previous?: string; consensus?: string }> {
+  const row = database.prepare(`select values_json from ${calendarStandardTablePolicy.eventsTable}
+    where country_code = ? and metric_key = ? and period_key = ? order by scheduled_date desc limit 1`)
+    .get(identity.country, identity.metric, identity.period) as { values_json?: unknown } | undefined
+  const values = readValues(row?.values_json)
+  return Object.freeze({
+    ...(values.previous === undefined ? {} : { previous: values.previous }),
+    ...(values.consensus === undefined ? {} : { consensus: values.consensus })
+  })
+}
