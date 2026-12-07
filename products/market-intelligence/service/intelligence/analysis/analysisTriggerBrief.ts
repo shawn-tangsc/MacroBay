@@ -24,7 +24,17 @@ const READINGS = Object.freeze([
     zh: '五桶合成隐含变动 24 小时的变动',
     en: 'implied policy change over 24 hours',
     unit: 'bp'
-  }
+  },
+  /**
+   * 市场状态：急动与区间突破的读数（2026-12-07 用户要求「触发也要说明刚刚发生了什么」）。
+   *
+   * 阈值与读数成对写进 `values`（`returnPercent` / `thresholdPercent` / `observedPercent`），
+   * 这里**只搬运**：账本没有阈值时那一行就只写读数，绝不从读数倒推一个阈值出来。
+   * 判读变化（`reading-flip` / `reading-no-match`）没有数值读数，不进这张表——它用剧本名说，
+   * 由第一段自己写（编一个数字比不写更坏）。
+   */
+  { value: 'returnPercent', threshold: 'thresholdPercent', zh: '15 分钟收益', en: '15-minute return', unit: '%' },
+  { value: 'observedPercent', threshold: 'thresholdPercent', zh: '越界幅度', en: 'distance beyond the range', unit: '%' }
 ] as const)
 
 /** 不配阈值的标志位：只在真的发生时才写一句，没发生就什么都不说（0 与「没写」不是一件事）。 */

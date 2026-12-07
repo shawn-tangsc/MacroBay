@@ -19,6 +19,33 @@ const evidence = (values: Record<string, number>, overrides: Partial<{ ruleId: s
   }]
 })
 
+describe('市场状态信号的触发读数', () => {
+  /** 急动那条规则写进账本的形状：收益、阈值、越界幅度成对出现。 */
+  const marketState = (values: Record<string, number>, ruleId = 'sharp-move-btc') => ({
+    signalCount: 1,
+    signals: [{
+      severity: 'medium' as const, observedAt: '2026-12-07T06:15:00.000Z',
+      window: { unit: 'buckets' as const, amount: 1, bucketMs: 900_000, upperBoundMs: 900_000 },
+      values, moduleId: 'market-state' as const, ruleId, asset: null
+    }]
+  })
+
+  it('carries the 15-minute return and the threshold the ledger recorded', () => {
+    // 用户 2026-12-07：「触发也要说明刚刚发生了什么」——第一段要能说「BTC 15 分钟跌 0.92%、越过 0.75%」。
+    const entries = triggerBriefOf({ language: 'zh-CN', evidence: marketState({ returnPercent: -0.92, thresholdPercent: 0.75, excessPercent: 0.17 }) })
+    expect(entries).toBeDefined()
+    const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
+    expect(lines[0]).toContain('规则 sharp-move-btc')
+    expect(lines).toContain('  15 分钟收益 -0.92%，触发阈值 0.75%')
+  })
+
+  it('writes only the reading when the ledger has no threshold, and never invents one', () => {
+    // 账本缺阈值就只写读数：从读数倒推一个阈值，等于替规则编参数。
+    const lines = triggerBriefLines({ entries: triggerBriefOf({ language: 'zh-CN', evidence: marketState({ observedPercent: 0.2 }) })!, language: 'zh-CN' })
+    expect(lines).toContain('  越界幅度 0.2%（这次没有阈值读数）')
+  })
+})
+
 describe('触发证据 → 问题里的那一段', () => {
   it('carries the trigger value, its threshold and the observation day as the ledger wrote them', () => {
     const entries = triggerBriefOf({
