@@ -18,6 +18,13 @@ export type DialogueTriggerInputs = Readonly<{
   triggerEvidence?: SignalEvidence
   triggerBriefRequired?: true
   manualRatesBrief?: true
+  /**
+   * 这次运行是怎么被叫醒的（「刚刚发生了什么」按它分三种写法，用户 2026-12-07）。
+   *
+   * 放在这里而不是编排器：编排器是体积基线文件，而这三类输入本来就同源（账本 / 手动 / 盘口）。
+   */
+  triggerKind?: 'signal' | 'manual' | 'schedule'
+  triggerSlotName?: string
 }>
 
 /** 手动宏观解读：没有信号、但读者主动要了一份解读。 */
@@ -28,6 +35,16 @@ export function isManualMacroRun(run: Readonly<{ triggerKey?: string; moduleId?:
 /**
  * 这次运行该带哪些触发输入。`calendarEvent` 是档位判据（只有辰龙那档才有阈值这一说）。
  */
+/** 触发种类与盘口槽名：一处推导，正文按它分三种写法。 */
+function kindOf(triggerKey: string): Readonly<{ triggerKind: 'signal' | 'manual' | 'schedule'; triggerSlotName?: string }> {
+  if (triggerKey.startsWith('signal.')) return { triggerKind: 'signal' }
+  if (triggerKey.startsWith('schedule.')) {
+    const slot = triggerKey.split('.')[1]
+    return { triggerKind: 'schedule', triggerSlotName: slot === 'asia' ? '亚洲盘开盘' : slot === 'europe' ? '欧洲盘开盘' : '美洲盘开盘' }
+  }
+  return { triggerKind: 'manual' }
+}
+
 export function dialogueTriggerInputsOf(
   repository: AnalysisOrchestratorRepository,
   run: Readonly<{ id: string; eventGroupId: string; triggerKey?: string; moduleId?: string | null }>,
@@ -42,26 +59,27 @@ export function dialogueTriggerInputsOf(
    */
   wantsTriggerBrief = false
 ): DialogueTriggerInputs {
+  const kind = kindOf(run.triggerKey ?? '')
   if (calendarEvent) {
-    if (isManualMacroRun(run)) return { manualRatesBrief: true }
+    if (isManualMacroRun(run)) return { manualRatesBrief: true, ...kind }
     if ((run.triggerKey ?? '').startsWith('signal.ust-rates.')) {
       const evidence = readRunTriggerEvidence(repository, run)
-      return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
+      return evidence === null ? { triggerBriefRequired: true, ...kind } : { triggerEvidence: evidence, ...kind }
     }
-    return {}
+    return { ...kind }
   }
-  if (!wantsTriggerBrief) return {}
-  // 手动发起（含读者重跑这一档）：没有账本行，什么都不带——不给读数，也不给一句「没有触发读数」。
-  if ((run.triggerKey ?? '').startsWith('manual.')) return {}
+  if (!wantsTriggerBrief) return { ...kind }
+  // 手动发起（含读者重跑这一档）：没有账本行，什么都不带——不给读数。
+  if ((run.triggerKey ?? '').startsWith('manual.')) return { ...kind }
   const evidence = readRunTriggerEvidence(repository, run)
-  return evidence === null ? { triggerBriefRequired: true } : { triggerEvidence: evidence }
+  return evidence === null ? { triggerBriefRequired: true, ...kind } : { triggerEvidence: evidence, ...kind }
 }
 
 /**
  * 这次运行自己的触发证据（账本那一行）：`queued` 行的 `evidence_json` 里就有规则 id、
  * 触发值与阈值、观测时刻。读不到返回 `null`——调用方据此写具名缺口，**不重算、不补默认值**。
  */
-function readRunTriggerEvidence(
+export function readRunTriggerEvidence(
   repository: AnalysisOrchestratorRepository,
   run: Readonly<{ id: string; eventGroupId: string }>
 ): SignalEvidence | null {

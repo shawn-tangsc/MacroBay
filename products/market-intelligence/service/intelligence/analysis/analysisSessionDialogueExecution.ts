@@ -128,11 +128,14 @@ export async function runSessionOpenDialogueForRun(input: SessionDialogueExecuti
     ? undefined
     : input.triggerKind === 'manual'
       /**
-       * 手动：**不给任何题面**。用户 2026-12-07 14:50 定：没有触发读数就直接写现状，
-       * 「手动」「没有规则命中」「没有触发读数」这类过程话一个字都不进正文——判定行已经写了
-       * 是谁触发的，正文再说一遍不是信息，反而把读者的注意力从行情挪到过程上。
+       * 手动：第一段只写**短的一句**「这次是你手动点的，刚刚没有规则命中」。
+       *
+       * 读者看到一份分析，必须知道它为什么出现（Chief 2026-12-07 15:0x 定的口径）——全删等于
+       * 第一段空着；只保留这一句，别的一句过程话都不写，判断留给结论段。
        */
-      ? undefined
+      ? (input.language === 'zh-CN'
+        ? '这次是你手动点的，刚刚没有规则命中。'
+        : 'You started this one by hand; no rule fired just now.')
       : input.triggerKind === 'schedule'
         ? (input.language === 'zh-CN'
           ? `到点自动跑的一次（${input.triggerSlotName ?? '盘口开盘'}）。`
