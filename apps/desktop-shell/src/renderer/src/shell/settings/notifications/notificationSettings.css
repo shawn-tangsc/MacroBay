@@ -255,3 +255,24 @@
   font-weight: 500;
 }
 
+
+/*
+ * 免打扰时段：组标题下那一句行为说明（用户 2026-12-07 明确要求放在正文，不进 ⓘ），
+ * 以及起止两个原生时间输入。它们只用既有 token。
+ */
+.notification-settings-behavior {
+  margin: 2px 0 6px;
+  color: var(--muted);
+  font-size: var(--font-meta);
+  line-height: 1.5;
+}
+
+.notification-time-input {
+  padding: 3px 6px;
+  color: var(--text-primary);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: var(--font-body);
+}

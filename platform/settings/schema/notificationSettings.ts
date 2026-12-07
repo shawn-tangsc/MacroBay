@@ -34,6 +34,45 @@ const NOTIFICATION_SETTING_FIELDS = {
   productPermissions: true
 } as const satisfies Record<keyof NotificationSettings, true>
 
+/**
+ * 免打扰时段：**默认没有**（用户 2026-12-07：不允许默认 22:00–次日 08:00）。
+ *
+ * 三条硬规矩，每条都对应一次会被误读的情形：
+ *
+ * - **没写过就是没有**（`undefined`），不是「用默认窗口」：悄悄替读者挡掉整夜通知，是这一版
+ *   最不能接受的默认值。此前的 `?? '22:00'` / `?? '08:00'` 兜底就是这个「静悄悄替你静音」。
+ * - **开着但时间不全或起止相同 → 落成关闭**，不猜窗口：开着却缺时间，猜一个等于凭空白名单；
+ *   起止相同（`22:00–22:00`）在运行时本来就判成「不在窗口内」，界面若还显示开启就是说谎。
+ * - **关着时允许时间为空串**：它只是「上次填过什么」的残留，判定只看 `enabled`，
+ *   但不许回落到 `defaults`——否则关掉一次之后又被旧窗口顶回去。
+ */
+const QUIET_HOURS_TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/
+
+function normalizeQuietHours(
+  raw: unknown,
+  fallback: NotificationSettings['quietHours']
+): NotificationSettings['quietHours'] {
+  if (raw === undefined || raw === null) return fallback
+  if (typeof raw !== 'object') return fallback
+  const candidate = raw as { enabled?: unknown; startLocalTime?: unknown; endLocalTime?: unknown }
+  const start =
+    typeof candidate.startLocalTime === 'string' && QUIET_HOURS_TIME.test(candidate.startLocalTime)
+      ? candidate.startLocalTime
+      : null
+  const end =
+    typeof candidate.endLocalTime === 'string' && QUIET_HOURS_TIME.test(candidate.endLocalTime)
+      ? candidate.endLocalTime
+      : null
+  const off: NotificationSettings['quietHours'] = {
+    enabled: false,
+    startLocalTime: start ?? '',
+    endLocalTime: end ?? ''
+  }
+  if (candidate.enabled !== true) return off
+  if (start === null || end === null || start === end) return off
+  return { enabled: true, startLocalTime: start, endLocalTime: end }
+}
+
 /** 派生出来的成员判定表：归一化只查这一处，不再维护第二份清单。 */
 const KNOWN_NOTIFICATION_SETTING_FIELDS: ReadonlySet<string> = new Set(Object.keys(NOTIFICATION_SETTING_FIELDS))
 
@@ -76,19 +115,7 @@ export function normalizeNotificationSettings(
       typeof candidate.defaultSnoozeMinutes === 'number' && candidate.defaultSnoozeMinutes > 0
         ? Math.round(candidate.defaultSnoozeMinutes)
         : defaults.defaultSnoozeMinutes,
-    quietHours: candidate.quietHours
-      ? {
-          enabled: Boolean(candidate.quietHours.enabled),
-          startLocalTime:
-            typeof candidate.quietHours.startLocalTime === 'string'
-              ? candidate.quietHours.startLocalTime
-              : defaults.quietHours?.startLocalTime ?? '22:00',
-          endLocalTime:
-            typeof candidate.quietHours.endLocalTime === 'string'
-              ? candidate.quietHours.endLocalTime
-              : defaults.quietHours?.endLocalTime ?? '08:00'
-        }
-      : defaults.quietHours,
+    quietHours: normalizeQuietHours(candidate.quietHours, defaults.quietHours),
     minimumDisruptivePriority: candidate.minimumDisruptivePriority ?? defaults.minimumDisruptivePriority,
     productPermissions: candidate.productPermissions ?? defaults.productPermissions,
     // 下面两行曾经都缺着。写法是白名单：没列进来的字段在读回时被丢掉——写进去了、重启后没有，
