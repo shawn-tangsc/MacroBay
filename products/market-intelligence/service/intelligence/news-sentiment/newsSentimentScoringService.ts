@@ -402,6 +402,8 @@ export function createNewsSentimentScoringService(deps: {
           eventKind,
           ...(storyKey ? { storyKey } : {}),
           ...(judgment.why ? { why: judgment.why } : {}),
+          // 同一次评分调用顺带产出的中文标题：只入库供显示，不参与触发/推送。
+          ...(judgment.titleZh ? { titleZh: judgment.titleZh } : {}),
           engine,
           ...(modelRefUsed ? { modelRef: modelRefUsed } : {}),
           ...(promptVersion ? { promptVersion } : {}),

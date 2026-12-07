@@ -170,6 +170,25 @@ describe('newsSentimentScoringService', () => {
     expect(record?.modelRef).toMatch(/.+:.+/)
   })
 
+  it('carries the Chinese title from the same scoring call, without a second call', async () => {
+    const { store, service, invoke } = await harness({ withModel: true, output: () => ({ ...modelOutput(), titleZh: '美联储推进《清晰法案》' }) })
+    await service.scoreItems({ itemIds: ['item-a'] })
+
+    // 同一次调用的判据：调用计数，不是「结果里有译文」。
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')?.titleZh).toBe('美联储推进《清晰法案》')
+  })
+
+  it('quietly omits a missing Chinese title and still judges the item', async () => {
+    const { store, service, invoke } = await harness({ withModel: true })
+    await service.scoreItems({ itemIds: ['item-a'] })
+
+    expect(invoke).toHaveBeenCalledTimes(1)
+    const record = store.getLatestSentiment('item-a', '2026-10-24T13:00:00.000Z')
+    expect(record?.titleZh).toBeUndefined()
+    expect(record).toMatchObject({ engine: 'model', polarity: 'bullish' })
+  })
+
   it('gives two reports of one event one story key and stores entities and why', async () => {
     // 名字已是规范化形态：规范化由 `parseNewsSentimentEntities` 负责，这里验的是接线。
     const entities = [

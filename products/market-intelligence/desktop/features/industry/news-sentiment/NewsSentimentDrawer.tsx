@@ -284,6 +284,8 @@ export function NewsSentimentDrawer(props: {
             {active ? (
               <>
                 <h3>{active.displayTitle ?? active.title}</h3>
+                {/* 有中文译文时原文仍要能看到（一行小字，不占正文）：读者要核对原话与引用。 */}
+                {active.displayTitle ? <p className="mi-news-drawer__original">{active.title}</p> : null}
                 <div className="mi-news-drawer__meta">
                   <span>{active.sourceName}</span>
                   <time>{formatTime(active.publishedAt, 'minute')}</time>

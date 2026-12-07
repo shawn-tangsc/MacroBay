@@ -43,7 +43,8 @@ const SYSTEM_PROMPT = [
   // 事件类别是闭集（架构师 2026-12-02 审计阻断 1）：跨媒体归并靠它判「同一件事」，
   // 自由短语会让同一件事出现两种写法、永远并不上。
   '"eventKind":"exploit|halt|listing|delisting|etf-approval|enforcement|macro-release|policy|market-move|corporate|other",',
-  '"why":"one sentence, at most 40 characters, saying why this matters to a crypto trader"}.',
+  '"why":"one sentence, at most 40 characters, saying why this matters to a crypto trader",',
+  '"titleZh":"Chinese translation of the title, at most 200 characters; omit this field when the title is already Chinese"},',
   'Only BTC and ETH are valid symbols; use an empty list when the article names neither.',
   'evidenceQuote must be copied from the article, at most 200 characters.',
   'Use neutral when the article has no directional content.',
@@ -58,7 +59,10 @@ const SYSTEM_PROMPT = [
   // 闭集的说明放在实体之后：先讲实体、再讲类别，模型不会把两者混成一个字段。
   'eventKind is the ONE event category this item belongs to; choose exactly one of: '
     + NEWS_SENTIMENT_EVENT_KINDS.join(', ')
-    + '; never invent a value, and use "other" when none of them fits.'
+    + '; never invent a value, and use "other" when none of them fits.',
+  // 同一次调用顺带产出中文标题；翻译不是判定输入，翻不出来也不许改情绪结果。
+  'Also translate the title into Chinese in titleZh for readers; if the title is already Chinese, omit the field.',
+  'titleZh is display only: never let it change polarity, strength, confidence, symbols or evidenceQuote.'
 ].join(' ')
 
 export function buildNewsSentimentMessages(input: {
@@ -120,6 +124,11 @@ export function parseNewsPolarityModelOutput(raw: unknown, body: string): Parsed
   const why = typeof value.why === 'string' ? value.why.trim() : undefined
   if (why && why.length > NEWS_SENTIMENT_LIMITS.whyChars) return invalid()
 
+  // 中文标题是**可选的显示字段**：空串/非字符串/超长都不算错，只按「没有译文」处理，
+  // 绝不影响情绪判定本身（用户 2026-12-07：没有译文就安静回落原文）。
+  const titleZhRaw = typeof value.titleZh === 'string' ? value.titleZh.trim() : ''
+  const titleZh = titleZhRaw.length > 0 ? titleZhRaw.slice(0, NEWS_SENTIMENT_LIMITS.titleZhChars) : undefined
+
   return {
     ok: true,
     value: {
@@ -134,6 +143,7 @@ export function parseNewsPolarityModelOutput(raw: unknown, body: string): Parsed
       ...(entities.value.length > 0 ? { entities: entities.value } : {}),
       eventKind,
       ...(why ? { why } : {}),
+      ...(titleZh ? { titleZh } : {}),
       caveats: []
     }
   }

@@ -326,6 +326,8 @@ describe('newsSentimentStore across storage versions', () => {
     // v5 的 `title` / `source_trust` 同理：旧行没有标题就报「读不到」，**不编造**空标题。
     expect(record?.title).toBeUndefined()
     expect(record?.sourceTrust).toBeUndefined()
+    // v6 的中文标题同理：旧行留 NULL＝没有译文，读侧回落原文，不编造空串。
+    expect(record?.titleZh).toBeUndefined()
     expect(store.getDocument('item-a')).toMatchObject({ state: 'available', bodyChars: 4 })
 
     const check = new DatabaseSync(file)

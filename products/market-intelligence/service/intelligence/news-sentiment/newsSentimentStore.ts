@@ -27,7 +27,7 @@ export const newsSentimentStoragePolicy = Object.freeze({
    * - **两种情况都不删一行**。推送账本仍独立存放（`intelligence-news-push-ledger.sqlite`），
    *   不随这里的版本走。
    */
-  schemaVersion: 5
+  schemaVersion: 6
 })
 
 /** 表本身与版本无关；列补齐在 `upgradeLegacyShape`，索引要等列补齐之后才能建。 */
@@ -64,6 +64,7 @@ const CREATE_TABLES_SQL = `
     event_kind text,
     title text,
     source_trust text,
+    title_zh text,
     primary key (item_id, scored_at)
   );
   /*
@@ -183,8 +184,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         insert into news_sentiment (
           item_id, source_id, published_at, scored_at, polarity, strength, confidence,
           symbols_json, reason_code, evidence_quote, engine, model_ref, prompt_version, rule_id, caveats_json,
-          entities_json, story_key, why_text, event_kind, title, source_trust
-        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          entities_json, story_key, why_text, event_kind, title, source_trust, title_zh
+        ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         record.itemId,
         record.sourceId,
@@ -206,7 +207,8 @@ export function createNewsSentimentSqliteStore(filePath: string) {
         record.why ?? null,
         record.eventKind ?? null,
         record.title ?? null,
-        record.sourceTrust ?? null
+        record.sourceTrust ?? null,
+        record.titleZh ?? null
       )
       return 'inserted'
     },
@@ -385,6 +387,9 @@ function upgradeLegacyShape(db: DatabaseSync): void {
   // 读侧按「读不到」处理，**不编造**一个空标题（那是把没有写成有）。
   addColumnIfMissing(db, 'news_sentiment', 'title', 'text')
   addColumnIfMissing(db, 'news_sentiment', 'source_trust', 'text')
+  // v6：评分同一次调用顺带产出的中文标题（2026-12-07）。旧行留 NULL＝「没有译文」，
+  // 读侧回落原文；不回溯重译、不让一次迁移改写历史判定。
+  addColumnIfMissing(db, 'news_sentiment', 'title_zh', 'text')
   // The earliest shape carried `news_document.extraction_version` as `not null` with no default.
   // Today's writes do not supply it, so the column has to go before the first document insert —
   // otherwise an upgraded file accepts reads and rejects every new body.

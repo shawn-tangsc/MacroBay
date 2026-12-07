@@ -143,7 +143,7 @@ export const NEWS_SENTIMENT_WINDOW_MS: Readonly<Record<NewsSentimentWindow, numb
  * （`newsSentimentScoringService.ts:471`），不看提示词版本；旧行保持原样，历史不回溯改写。
  * 所以「升到 v4 让旧行拿到 eventKind」这条路不存在——旧行仍是 NULL，归并时按 `other` 处理。
  */
-export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v4'
+export const NEWS_SENTIMENT_PROMPT_VERSION = 'news-polarity-v5'
 
 /** 正文抽取器版本：选择器变更时递增，旧正文不会被当成新格式复用。 */
 
@@ -162,6 +162,8 @@ export const NEWS_SENTIMENT_LIMITS = Object.freeze({
   entitiesPerItem: 12,
   /** `why` 上限（字符）。它本版不进推送，只入库供读者评估质量。 */
   whyChars: 40,
+  /** 中文标题上限（字符）：评分同一次调用顺带产出的 `titleZh` 超长就截断。 */
+  titleZhChars: 200,
   /** 实体名长度上限：超过它的多半是模型把整句塞进来了。 */
   entityNameChars: 60
 })
@@ -207,6 +209,13 @@ export type NewsSentimentJudgment = {
   eventKind?: NewsSentimentEventKind
   /** 一句为什么值得看（≤40 字符）。本版只入库，不进推送文案。 */
   why?: string
+  /**
+   * 中文标题（2026-12-07）：评分**同一次**调用顺带产出，不新增任何模型调用。
+   *
+   * 标题本来就是中文、模型没给、或旧行 → 缺席；缺席时调用方安静回落原文，不报「翻译失败」。
+   * 它不参与情绪判定、触发与推送，只供界面显示。
+   */
+  titleZh?: string
   caveats: string[]
 }
 

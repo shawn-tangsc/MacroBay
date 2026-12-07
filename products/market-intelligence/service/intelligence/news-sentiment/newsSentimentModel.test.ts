@@ -53,6 +53,36 @@ describe('newsSentimentModel', () => {
     expect(longBody.includes(parsed.value.evidenceQuote!)).toBe(true)
   })
 
+  it('keeps an optional Chinese title from the same call, and treats empty/non-string as absent', () => {
+    const withTitle = parseNewsPolarityModelOutput(output({ titleZh: '美联储推进《清晰法案》' }), BODY)
+    expect(withTitle.ok).toBe(true)
+    if (withTitle.ok) {
+      expect(withTitle.value.titleZh).toBe('美联储推进《清晰法案》')
+      // 译文只是显示字段：情绪判定一点不受影响。
+      expect(withTitle.value).toMatchObject({ polarity: 'bullish', strength: 2, confidence: 64 })
+    }
+
+    for (const bad of ['', '   ', 42, null, undefined]) {
+      const parsed = parseNewsPolarityModelOutput(output({ titleZh: bad }), BODY)
+      expect(parsed.ok, `titleZh=${String(bad)} 不该让整条判定作废`).toBe(true)
+      if (parsed.ok) {
+        expect(parsed.value.titleZh).toBeUndefined()
+        expect(parsed.value).toMatchObject({ polarity: 'bullish', strength: 2 })
+      }
+    }
+
+    const long = parseNewsPolarityModelOutput(output({ titleZh: '中'.repeat(250) }), BODY)
+    expect(long.ok).toBe(true)
+    if (long.ok) expect(long.value.titleZh).toHaveLength(200)
+  })
+
+  it('asks for the Chinese title in the same prompt, not a second call', () => {
+    const messages = buildNewsSentimentMessages({ sourceName: 'coindesk-rss', publishedAt: '2026-10-24T12:00:00.000Z', title: 'T', body: BODY })
+    const system = messages.find((message) => message.role === 'system')?.content ?? ''
+    expect(system).toContain('titleZh')
+    expect(system).toContain('omit this field when the title is already Chinese')
+  })
+
   it('rejects unknown symbols, invalid ranges and a missing reason', () => {
     expect(parseNewsPolarityModelOutput(output({ symbols: ['DOGE'] }), BODY).ok).toBe(false)
     expect(parseNewsPolarityModelOutput(output({ strength: 9 }), BODY).ok).toBe(false)

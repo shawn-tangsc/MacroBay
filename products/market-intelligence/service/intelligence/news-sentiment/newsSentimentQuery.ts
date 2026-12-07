@@ -24,15 +24,15 @@ export type NewsSentimentItemView = {
   itemId: string
   title: string
   /**
-   * 2026-12-06 起舆情侧**不再产出译文**：标题翻译与正文翻译整条链路已删除，读者直接看原文。
-   * 这两个字段因此**恒缺席**（不写空串、不写原文冒充）。
+   * 中文标题（2026-12-07 用户改口径）：评分**同一次**模型调用顺带产出 `titleZh`，落
+   * `news_sentiment.title_zh`；有译文就显示中文标题，没有就缺席、调用方回落原文。
    *
-   * 保留字段不是给舆情用的，是给日报的判据读：`dailyBriefingNewsItem.ts` 用
-   * `displayTitle`/`titleLocale` 判断「这条标题的译文是不是本期语言、能不能直接用」；
-   * 删掉字段那条判断就永远不成立。缺席时日报回落原文标题。
+   * `titleLocale` 固定 `'zh-CN'`（产出的是中文）；`dailyBriefingNewsItem.ts` 用它判
+   * 「译文是不是本期语言」——英文版会因语言不符回落原文，不会把中文标题混进英文版。
+   * 正文翻译仍不做（2026-12-06）。
    */
   displayTitle?: string
-  /** The language `displayTitle` was translated into; absent means unknown, never "same as the edition". */
+  /** `displayTitle` 的语言；缺席＝未知，绝不写成「本期语言」。 */
   titleLocale?: string
   sourceId: string
   sourceName: string
@@ -317,6 +317,7 @@ function toItemView(
   return {
     itemId: row.itemId,
     title: item?.title ?? '',
+    ...(row.titleZh ? { displayTitle: row.titleZh, titleLocale: 'zh-CN' } : {}),
     sourceId: row.sourceId,
     sourceName: definition?.displayName ?? row.sourceId,
     ...(item?.url ? { url: item.url } : {}),

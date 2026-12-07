@@ -95,6 +95,33 @@ describe('newsSentimentQuery', () => {
     expect(view.items[0]?.itemId).toBe('item-b')
   })
 
+  it('shows the stored Chinese title as displayTitle; without it the view falls back to the original', async () => {
+    const store = seed()
+    store.upsertSentiment({
+      itemId: 'item-a',
+      sourceId: 'coindesk-rss',
+      publishedAt: '2026-10-24T12:00:00.000Z',
+      scoredAt: '2026-10-24T12:06:00.000Z',
+      polarity: 'bullish',
+      strength: 4,
+      confidence: 78,
+      symbols: ['ETH'],
+      reasonCode: 'etf-approval',
+      engine: 'model',
+      modelRef: 'p:m',
+      promptVersion: 'news-polarity-v5',
+      titleZh: 'SEC 批准现货以太坊 ETF 期权',
+      caveats: []
+    })
+    const view = await query(store).query({ asOf: '2026-10-24T13:00:00.000Z', window: '24h' })
+    const withTitle = view.items.find((item) => item.itemId === 'item-a')
+    expect(withTitle).toMatchObject({ displayTitle: 'SEC 批准现货以太坊 ETF 期权', titleLocale: 'zh-CN', title: 'SEC Approves Spot Ethereum ETF Options' })
+    // 没有译文的行不出现 displayTitle（读到的是原文，不是空串）。
+    const withoutTitle = view.items.find((item) => item.itemId === 'item-b')
+    expect(withoutTitle?.displayTitle).toBeUndefined()
+    expect(withoutTitle?.titleLocale).toBeUndefined()
+  })
+
   it('returns empty for a window with no items', async () => {
     const view = await query(seed()).query({ asOf: '2026-10-25T13:00:00.000Z', window: '1h' })
     expect(view.state).toBe('empty')

@@ -54,7 +54,9 @@ export function toSentiment(row: Record<string, unknown>): NewsSentimentRecord {
     ...(row.event_kind == null ? {} : { eventKind: eventKindOf(row.event_kind) }),
     // v5 之前写的行没有这两列：读作「没记录」，不编造空标题。
     ...(row.title == null ? {} : { title: String(row.title) }),
-    ...(row.source_trust == null ? {} : { sourceTrust: String(row.source_trust) })
+    ...(row.source_trust == null ? {} : { sourceTrust: String(row.source_trust) }),
+    // v6 的中文标题：旧行 NULL＝没有译文，读侧回落原文，不编造空串。
+    ...(row.title_zh == null ? {} : { titleZh: String(row.title_zh) })
   }
 }
 

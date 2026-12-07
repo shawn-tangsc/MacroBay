@@ -368,6 +368,17 @@ describe('the drawer does not answer before its reads do', () => {
     expect(list?.querySelector('.loading-state')).not.toBeNull()
   })
 
+  it('shows the Chinese title and keeps the original as a small line', async () => {
+    const view: NewsSentimentView = {
+      ...VIEW,
+      items: [{ ...VIEW.items[0]!, displayTitle: 'SEC 批准现货以太坊 ETF 期权', titleLocale: 'zh-CN' }]
+    }
+    await mountDrawer({ view })
+    expect(document.body.querySelector('.mi-news-drawer__detail h3')?.textContent).toContain('SEC 批准现货以太坊 ETF 期权')
+    const original = document.body.querySelector('.mi-news-drawer__original')
+    expect(original?.textContent).toContain(VIEW.items[0]!.title)
+  })
+
   it('does not call the body missing while the detail read is still in flight', async () => {
     let resolveDetail: ((value: unknown) => void) | undefined
     const getItem = vi.fn(() => new Promise((resolve) => { resolveDetail = resolve }))
