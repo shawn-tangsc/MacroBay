@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { JobRuntime } from '@platform/jobs'
 import type { IntelligenceModule } from '../intelligenceModule'
@@ -522,6 +522,25 @@ describe('market analysis data-access matrix', () => {
       // 部分缺时域仍算「读到了」。
       expect(partial.missingDomains).not.toContain('cross-asset')
     }
+
+    // ③ 间歇性失败的排障入口：日志里必须同时有「哪几条腿」与「失败类型」。
+    const logs: string[] = []
+    const warn = vi.spyOn(console, 'warn').mockImplementation((line: unknown) => { logs.push(String(line)) })
+    try {
+      await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },
+        contextQueryService({
+          queryCrossAssetSnapshot: async ({ range }) => crossAssetSnapshotFor(range),
+          getCrossAssetQueryFailure: () => 'threw:timeout'
+        }))
+    } finally {
+      warn.mockRestore()
+    }
+    const marker = logs.map(line => { try { return JSON.parse(line) as { marker?: string; reason?: string; legs?: unknown[] } } catch { return {} } })
+      .find(entry => entry.marker === 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING')
+    expect(marker).toBeDefined()
+    // 没有失败类型，间歇性跨资产失败只能靠 job 表倒推（2026-12-07 真机）。
+    expect(marker!.reason).toBe('threw:timeout')
+    expect(Array.isArray(marker!.legs) && marker!.legs.length > 0).toBe(true)
 
     // 未接线：即使读不到，也不许写任何跨资产 caveat。
     const notWired = await buildMarketAnalysisContext({ eventGroupId: 'mi-eg-test', asOf: AS_OF },

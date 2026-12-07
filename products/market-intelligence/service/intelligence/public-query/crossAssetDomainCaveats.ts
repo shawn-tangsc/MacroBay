@@ -36,7 +36,12 @@ export function crossAssetCaveatsOf(input: Readonly<{
   if (missing.length === 0) return
   // 码不带后缀（架构师裁定）：`caveats` 没有参数位，带腿名会原样上屏。腿名只进日志。
   caveats.add(MARKET_ANALYSIS_CONTEXT_CAVEATS.crossAssetLegsMissing)
-  input.log(JSON.stringify({ marker: 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING', asOf, legs: missing }))
+  // 失败类型（timeout / 解析 / 上游码）**只进日志**：读者只看「哪几条腿没读到」，排障的人看这一行。
+  // 没有它，间歇性跨资产失败永远只能靠 job 表倒推（2026-12-07 真机就是这样）。
+  input.log(JSON.stringify({
+    marker: 'MI_ANALYSIS_CROSS_ASSET_LEGS_MISSING', asOf, legs: missing,
+    reason: failure ?? 'unavailable'
+  }))
 }
 
 /** 哪几条腿在**所有**读到的那几份窗口里都没有收益读数（取并集：15 分钟缺、24 小时有也算读到）。 */
