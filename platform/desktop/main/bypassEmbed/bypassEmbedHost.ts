@@ -111,6 +111,32 @@ export function sanitizeUrlForLog(url: string): string {
   }
 }
 
+/** 内嵌视图的会话分区名（内存态；不带 `persist:` 前缀）。 */
+export const BYPASS_EMBED_PARTITION = 'bypass-embed'
+
+/**
+ * 只清回环地址那批 cookie：它们是**我们自己每次启动 nuove** 的会话 cookie，删掉不影响任何站点登录态。
+ * 不整段 clearStorageData——那会把同分区里将来别的东西一起清掉。
+ */
+async function clearLoopbackCookies(contents: { session: {
+  cookies: {
+    get: (filter: { domain: string }) => Promise<Array<{ name: string; domain?: string; path?: string }>>
+    remove: (url: string, name: string) => Promise<void>
+  }
+} }): Promise<number> {
+  const targets = ['127.0.0.1', 'localhost']
+  let removed = 0
+  for (const domain of targets) {
+    const cookies = await contents.session.cookies.get({ domain }).catch(() => [])
+    for (const cookie of cookies) {
+      const host = (cookie.domain ?? domain).replace(/^\./, '')
+      await contents.session.cookies.remove(`http://${host}${cookie.path ?? '/'}`, cookie.name).catch(() => undefined)
+      removed += 1
+    }
+  }
+  return removed
+}
+
 export function createBypassEmbedHost(input: {
   window: BrowserWindow
   process: BypassEmbedProcess
@@ -118,10 +144,21 @@ export function createBypassEmbedHost(input: {
   log?: (event: string, fields?: Record<string, unknown>) => void
   /** 测试注入；生产用 `new WebContentsView(...)`。 */
   createView?: () => WebContentsView
+  /**
+   * 取证目录（白屏排查用）：给了就把视图自捕获的 PNG 写到 `<dir>/last-view.png`（覆盖写）。
+   * 生产传 `<userData>/bypass-embed`。不传就不截图。
+   */
+  captureDir?: string
 }): BypassEmbedHost {
   const createView = input.createView ?? (() =>
     new WebContentsView({
       webPreferences: {
+        // **独立内存分区**：不能和主窗口共用 default session。
+        // 2026-12-07 白屏根因就是这么来的——cookie 按 host 存、不按端口，
+        // 每次重启都往 127.0.0.1 叠一枚会话 cookie，攒到 71 枚后 Cookie 头超 16KB，
+        // DSH 直接回 431 (Request Header Fields Too Large)，视图里就是纯白。
+        // 不带 `persist:` 前缀 = 内存态，应用退出即消失。
+        partition: BYPASS_EMBED_PARTITION,
         // 它是独立产品，不该拿到我们的 preload，也不需要 Node。
         sandbox: true,
         contextIsolation: true,
@@ -184,7 +221,60 @@ export function createBypassEmbedHost(input: {
     view.webContents.on('console-message', (details) => {
       if (details.message.startsWith(BYPASS_EMBED_PROBE_PREFIX)) console.warn(details.message)
     })
-    view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe() })
+    // ── 白屏取证（2026-12-07）─────────────────────────────────────────────
+    // 加载成功但页面白时，日志必须能当场分清是「DOM 空（客户端没起来）」还是
+    // 「DOM 有内容但画不出来（合成层）」。**只取证，不改样式与逻辑。**
+    const forensics = (stage: string): void => {
+      const contents = view?.webContents
+      if (contents === undefined) return
+      input.log?.('probe', { stage, url: sanitizeUrlForLog(contents.getURL()), zoom: contents.getZoomFactor() })
+      void contents
+        .executeJavaScript(
+          `(() => ({ title: document.title, htmlLength: document.body ? document.body.innerHTML.length : -1, text: (document.body ? document.body.innerText : '').slice(0, 120) }))()`,
+          true
+        )
+        .then((info: unknown) => {
+          const record = (info ?? {}) as { title?: unknown; htmlLength?: unknown; text?: unknown }
+          input.log?.('probe', {
+            stage: `${stage}:dom`,
+            title: typeof record.title === 'string' ? record.title.slice(0, 80) : '',
+            htmlLength: typeof record.htmlLength === 'number' ? record.htmlLength : -1,
+            text: typeof record.text === 'string' ? record.text : ''
+          })
+        })
+        .catch((error: unknown) => {
+          input.log?.('probe', { stage: `${stage}:dom-failed`, reason: error instanceof Error ? error.message : String(error) })
+        })
+      if (input.captureDir !== undefined) {
+        void contents
+          .capturePage()
+          .then(async (image) => {
+            const { mkdirSync, writeFileSync } = await import('node:fs')
+            const { join } = await import('node:path')
+            mkdirSync(input.captureDir as string, { recursive: true })
+            writeFileSync(join(input.captureDir as string, 'last-view.png'), image.toPNG())
+            input.log?.('probe', { stage: `${stage}:capture`, path: 'last-view.png' })
+          })
+          .catch((error: unknown) => {
+            input.log?.('probe', { stage: `${stage}:capture-failed`, reason: error instanceof Error ? error.message : String(error) })
+          })
+      }
+    }
+    // 431 / 401 各自留一条具名日志：这次白屏就是因为它们在控制台里、日志里什么都没有。
+    const session = view.webContents.session
+    const tagged = session as unknown as { __bypassBypassLog?: true; webRequest?: { onCompleted: (filter: { urls: string[] }, cb: (details: { statusCode: number; url: string }) => void) => void } }
+    if (tagged.__bypassBypassLog !== true && tagged.webRequest !== undefined) {
+      tagged.__bypassBypassLog = true
+      tagged.webRequest.onCompleted({ urls: ['http://127.0.0.1:*/*', 'http://localhost:*/*'] }, (details) => {
+        if (details.statusCode < 400) return
+        input.log?.(details.statusCode === 431 ? 'load-http-431' : 'load-http-error', {
+          status: details.statusCode,
+          url: sanitizeUrlForLog(details.url)
+        })
+      })
+    }
+    view.webContents.on('dom-ready', () => { forensics('dom-ready') })
+    view.webContents.on('did-finish-load', () => { injectBrand(); injectProbe(); forensics('did-finish-load') })
     // 白屏时日志一片安静是最难查的一种。这三个监听把「加载失败 / 渲染进程没了 / 证书错」变成具名日志；
     // url 一律脱敏（去掉 token 查询参数），不带令牌。
     const contents = view.webContents
@@ -227,6 +317,9 @@ export function createBypassEmbedHost(input: {
     if (needsLoad && view !== null) {
       loadedView = view
       loadedUrl = state.url
+      // 每次加载前清一次回环 cookie：无论重启多少次，Cookie 头都只有本次那一枚。
+      const removed = await clearLoopbackCookies(view.webContents as never).catch(() => 0)
+      if (removed > 0) input.log?.('cleared-loopback-cookies', { count: removed })
       try {
         await view.webContents.loadURL(state.url)
       } catch {

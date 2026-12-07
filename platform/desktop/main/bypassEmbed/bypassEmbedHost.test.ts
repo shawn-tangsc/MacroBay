@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
@@ -32,8 +33,10 @@ function fakeWindow(width = 1200, height = 800) {
 
 function fakeView() {
   const handlers = new Map<string, Array<(...args: never[]) => void>>()
+  const completed = new Map<unknown, (details: { statusCode: number; url: string }) => void>()
   return {
     handlers,
+    completed,
     webContents: {
       setWindowOpenHandler: vi.fn(),
       on: vi.fn((event: string, handler: (...args: never[]) => void) => {
@@ -43,7 +46,21 @@ function fakeView() {
       }),
       insertCSS: vi.fn(async (_css: string, _options?: { cssOrigin?: string }) => 'css-key'),
       removeInsertedCSS: vi.fn(async () => undefined),
-      executeJavaScript: vi.fn(async (_code: string) => undefined),
+      executeJavaScript: vi.fn(async (_code: string) => ({ title: 'DSH', htmlLength: 42, text: 'hello' })),
+      getURL: vi.fn(() => 'http://127.0.0.1:5000/?token=t'),
+      getZoomFactor: vi.fn(() => 1),
+      capturePage: vi.fn(async () => ({ toPNG: () => Buffer.from('png') })),
+      session: {
+        cookies: {
+          get: vi.fn(async () => [{ name: 'dsh-session', domain: '127.0.0.1', path: '/' }]),
+          remove: vi.fn(async () => undefined)
+        },
+        webRequest: {
+          onCompleted: vi.fn((_filter: { urls: string[] }, handler: (details: { statusCode: number; url: string }) => void) => {
+            completed.set('completed', handler)
+          })
+        }
+      },
       loadURL: vi.fn(async () => undefined),
       close: vi.fn()
     },
@@ -153,8 +170,9 @@ describe('覆盖注入的接线', () => {
     expect(css).toContain('.bt-side-top .bt-brand')
     expect(css).toContain('.bt-account-menu')
     expect(css).toContain('button.bt-danger[role="menuitem"]')
-    // 两份探针各管一套壳，缺一份就等于那套壳「命不中也不出声」。
-    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(3)
+    // 三段探针各管一套壳（旧菜单 / 团队壳 / 内置删除），缺一份就等于那套壳「命不中也不出声」；
+    // +1 是白屏取证那一次 DOM 读取（只读，不改注入）。
+    expect(view.webContents.executeJavaScript).toHaveBeenCalledTimes(4)
     const probes = view.webContents.executeJavaScript.mock.calls.map((call) => String(call[0]))
     expect(probes.some((probe) => probe.includes('menu-structure-unexpected'))).toBe(true)
     expect(probes.some((probe) => probe.includes('team-shell-'))).toBe(true)
@@ -270,5 +288,88 @@ describe('白屏真根因：宿主没有 log + starting 被当失败（2026-12-0
     const source = readFileSync(join(__dirname, '..', 'composition', 'bypassEmbed.ts'), 'utf8')
     expect(source).toContain('createBypassEmbedHost({')
     expect(source).toMatch(/createBypassEmbedHost\(\{[\s\S]{0,400}?log:/)
+  })
+})
+
+describe('白屏取证（2026-12-07：只取证不改逻辑）', () => {
+  it('did-finish-load 后落 probe：url 脱敏、含 title/htmlLength/text/zoom', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    for (const handler of view.handlers.get('did-finish-load') ?? []) (handler as () => void)()
+    // 让 executeJavaScript 的 then 落下来
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const probes = events.filter((entry) => entry.event === 'probe')
+    const base = probes.find((entry) => entry.fields?.stage === 'did-finish-load')
+    expect(base?.fields).toMatchObject({ url: 'http://127.0.0.1:5000/', zoom: 1 })
+    const dom = probes.find((entry) => entry.fields?.stage === 'did-finish-load:dom')
+    expect(dom?.fields).toMatchObject({ title: 'DSH', htmlLength: 42, text: 'hello' })
+    expect(JSON.stringify(probes)).not.toContain('token=t')
+  })
+
+  it('captureDir 给了 → 调用 capturePage 并写 last-view.png', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const dir = mkdtempSync(join(tmpdir(), 'mb-capture-'))
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      captureDir: dir
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    for (const handler of view.handlers.get('did-finish-load') ?? []) (handler as () => void)()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(view.webContents.capturePage).toHaveBeenCalled()
+    expect(existsSync(join(dir, 'last-view.png'))).toBe(true)
+  })
+})
+
+describe('白屏真因：cookie 叠加到 431（2026-12-07）', () => {
+  it('b 视图必须用独立内存分区（不是 default session，也不带 persist:）', () => {
+    const source = readFileSync(join(__dirname, 'bypassEmbedHost.ts'), 'utf8')
+    expect(source).toContain("partition: BYPASS_EMBED_PARTITION")
+    expect(source).toContain("BYPASS_EMBED_PARTITION = 'bypass-embed'")
+    expect(source).not.toContain("partition: 'persist:")
+  })
+
+  it('a 每次 loadURL 之前都清一次回环 cookie（重启多少次都只有本次那一枚）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    expect(view.webContents.session.cookies.remove).toHaveBeenCalledWith('http://127.0.0.1/', 'dsh-session')
+    // retry 会重新加载 → 再清一次
+    await host.retry({ x: 0, y: 0, width: 900, height: 700 })
+    expect(view.webContents.session.cookies.remove.mock.calls.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('c 431 响应落具名日志（不再只活在控制台截图里）', async () => {
+    const window = fakeWindow()
+    const view = fakeView()
+    const events: Array<{ event: string; fields?: Record<string, unknown> }> = []
+    const host = createBypassEmbedHost({
+      window: window as never,
+      process: readyProcess(),
+      createView: () => view as never,
+      log: (event, fields) => events.push({ event, fields })
+    })
+    await host.attach({ x: 0, y: 0, width: 900, height: 700 })
+    const handler = [...view.completed.values()][0]
+    handler?.({ statusCode: 431, url: 'http://127.0.0.1:58374/?token=ijUZ' })
+    const logged = events.find((entry) => entry.event === 'load-http-431')
+    expect(logged?.fields).toMatchObject({ status: 431, url: 'http://127.0.0.1:58374/' })
+    expect(JSON.stringify(logged?.fields)).not.toContain('ijUZ')
   })
 })
