@@ -51,6 +51,26 @@ describe('DSH 调用端口', () => {
     expect(result.outcome).not.toHaveProperty('text')
   })
 
+  /**
+   * 反向（用户 2026-12-08：一条运行卡在 running 47 分钟，第二问永远 inflight）：
+   * `readRun` 挂住不返回时，循环过去只在**每圈返回之后**才看 deadline，于是永远走不到判断。
+   * 判据：每一次读都被压上限，到点必须收尾成 timeout，绝不允许整条运行永远不结束。
+   */
+  it('still settles when a poll read never comes back', async () => {
+    let clock = 0
+    const port = createDshInvocationPort({
+      transport: transport({
+        postMessage: async () => ({ status: 202, runId: 'run-1', replayed: false, snapshot: run() }),
+        // 永不 resolve：宿主那边挂起的样子。
+        readRun: () => new Promise<never>(() => undefined)
+      }),
+      now: () => clock,
+      sleep: async (ms) => { clock += ms }
+    })
+    const result = await port.invoke({ botId: 'zodiac-rooster', idempotencyKey: 'k', text: 'x', timeoutMs: 3_000, pollMs: 1_000 })
+    expect(result.outcome).toMatchObject({ state: 'timeout' })
+  })
+
   it('runs one turn per bot at a time: the second call waits for the first', async () => {
     const order: string[] = []
     let releaseFirst: (() => void) | undefined

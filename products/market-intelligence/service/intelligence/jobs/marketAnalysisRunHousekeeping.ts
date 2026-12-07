@@ -34,6 +34,16 @@ export function createAnalysisRunHousekeeping(deps: Readonly<{
       if (!await deps.isEnabled()) return
       // 模型选择在读之前先取：恢复补排的运行必须带着它，不能留给调用层去猜默认供应商。
       const model = deps.resolveModel ? await deps.resolveModel().catch(() => null) : null
+      // 启动先清陈尸（用户 2026-12-08：一条运行卡在 running 47 分钟，把后续点击全挡住）。
+      // 定时扫是 15 分钟阈值 + 时钟拍；进程重启那一刻不会跑，所以上一进程遗留的 running 只能在这里收。
+      const reapedAtStartup = deps.runs.sweepStalled()
+      if (reapedAtStartup.length > 0) {
+        await context.log({
+          level: 'warn',
+          message: `Reaped ${reapedAtStartup.length} zombie market analysis run(s) at startup.`,
+          metadata: { analysisRunIds: reapedAtStartup }
+        })
+      }
       const recovery = deps.runs.recover({ model })
       // The service can only write rows; this is the only place that can hand a recovered
       // run to the job runtime, and the freeze path is not available to it (recovery

@@ -228,9 +228,21 @@ export function createDshInvocationPort(deps: Readonly<{
       })
       const startedAt = now()
       const deadline = startedAt + input.timeoutMs
+      /**
+       * 每一次读都要有上限（用户 2026-12-08：一条运行卡在 running 47 分钟，第二问永远 inflight）。
+       *
+       * 根因：循环条件 `now() < deadline` 只在**每圈返回之后**才被检查；一旦某次 `readRun`
+       * 卡住不返回（宿主那边挂起），循环就再也走不到判断，整条运行永远不结束——超时预算形同虚设。
+       * 所以把每次读也压在一个上限里：到点当作「这次没读到」，循环继续，最终由 deadline 收尾。
+       */
+      const bounded = async <T>(promise: Promise<T>, ms: number): Promise<T | undefined> =>
+        Promise.race([promise, sleep(ms).then(() => undefined)])
       let snapshot = posted.snapshot
       let lastActivity = now()
-      let lastProgress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
+      const readProgressOf = deps.transport.readProgress
+      let lastProgress = readProgressOf === undefined
+        ? undefined
+        : await bounded(readProgressOf(posted.runId), input.pollMs ?? 2_000).catch(() => undefined)
       const settle = (current: DshRunSnapshot | undefined, timedOut: boolean): DshInvocationResult => ({
         runId: posted.runId,
         replayed: posted.replayed,
@@ -243,7 +255,7 @@ export function createDshInvocationPort(deps: Readonly<{
       if (posted.status === 200 && TERMINAL.has(snapshot.status)) return settle(snapshot, false)
       while (now() < deadline) {
         await sleep(input.pollMs ?? 2_000)
-        snapshot = (await deps.transport.readRun(posted.runId)) ?? snapshot
+        snapshot = (await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)) ?? snapshot
         const progress = await deps.transport.readProgress?.(posted.runId).catch(() => undefined)
         if (progress !== undefined && lastProgress !== undefined
           && (progress.events !== lastProgress.events || progress.usage !== lastProgress.usage)) lastActivity = now()
@@ -255,7 +267,7 @@ export function createDshInvocationPort(deps: Readonly<{
         }
         // watchdog：这么久没有任何进展 → 先查一次 run 视图确认（已经查过，用最新快照判），仍 running 才判超时。
         if (now() - lastActivity >= idleProbeMs) {
-          const fresh = await deps.transport.readRun(posted.runId)
+          const fresh = await bounded(deps.transport.readRun(posted.runId), input.pollMs ?? 2_000)
           if (fresh !== undefined && (fresh.status === 'completed' || fresh.status === 'stopped' || fresh.status === 'failed')) return settle(fresh, false)
           return settle(fresh ?? snapshot, true)
         }
