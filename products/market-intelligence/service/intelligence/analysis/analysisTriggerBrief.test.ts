@@ -35,8 +35,23 @@ describe('市场状态信号的触发读数', () => {
     const entries = triggerBriefOf({ language: 'zh-CN', evidence: marketState({ returnPercent: -0.92, thresholdPercent: 0.75, excessPercent: 0.17 }) })
     expect(entries).toBeDefined()
     const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
-    expect(lines[0]).toContain('规则 sharp-move-btc')
+    expect(lines[0]).toContain('规则命中')
     expect(lines).toContain('  15 分钟收益 -0.92%，触发阈值 0.75%')
+  })
+
+  it('prints the reader name the name table supplies, the clock, and a human window', () => {
+    // 表由产出这些 id 的那条线给；这里只接线与渲染色，不自己命名。
+    const lines = triggerBriefLines({
+      entries: triggerBriefOf({ language: 'zh-CN', evidence: marketState({ returnPercent: -0.92, thresholdPercent: 0.75 }) })!,
+      language: 'zh-CN',
+      ruleName: (ruleId) => (ruleId === 'sharp-move-btc' ? 'BTC 急动' : undefined),
+      clock: () => '14:16'
+    })
+    expect(lines[0]).toContain('BTC 急动')
+    expect(lines[0]).toContain('14:16')
+    // 机读窗口不许原样给模型：`bucket 1` 要写成读得懂的那一档。
+    expect(lines[0]).not.toContain('bucket 1')
+    expect(lines[0]).not.toContain('sharp-move-btc')
   })
 
   it('writes only the reading when the ledger has no threshold, and never invents one', () => {
@@ -83,8 +98,12 @@ describe('触发证据 → 问题里的那一段', () => {
     })
     expect(entries).toBeDefined()
     const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
-    expect(lines[0]).toContain('规则 curve-shift')
-    expect(lines[0]).toContain('2026-12-05T21:00:00.000Z')
+    // 不传名字表就写「规则命中」，**绝不回落到 kebab id**（模型会照抄进正文）。
+    expect(lines[0]).toContain('规则命中')
+    expect(lines[0]).not.toContain('curve-shift')
+    // 裸 ISO 不许出现在题面里：不传 clock 就只留 HH:mm。
+    expect(lines[0]).toContain('21:00')
+    expect(lines[0]).not.toContain('2026-12-05T21:00:00.000Z')
     expect(lines).toContain('  10 年期单日变动 8.2bp，触发阈值 8bp')
     // 没写进账本的读数不许出现在提示里（不许拿别处的数补）。
     expect(lines.join('\n')).not.toContain('2 年期单日变动')
@@ -110,7 +129,7 @@ describe('触发证据 → 问题里的那一段', () => {
       evidence: evidence({ change24hPp: 12.5, thresholdPp: 10, expectationChange24hBp: 9, thresholdExpectationBp: 8 }, { ruleId: 'policy-path-repricing', severity: 'high' })
     })
     const lines = triggerBriefLines({ entries: entries!, language: 'zh-CN' })
-    expect(lines[0]).toContain('规则 policy-path-repricing')
+    expect(lines[0]).toContain('规则命中')
     expect(lines.join('\n')).toContain('领先桶概率 24 小时变动 12.5pp，触发阈值 10pp')
     expect(lines.join('\n')).toContain('五桶合成隐含变动 24 小时的变动 9bp，触发阈值 8bp')
   })

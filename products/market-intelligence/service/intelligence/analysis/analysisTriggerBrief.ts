@@ -56,7 +56,7 @@ export type TriggerBriefEntry = Readonly<{
   ruleId: string
   severity: string
   observedAt: string
-  window: string
+  window: Readonly<{ unit: string; amount: number }>
   readings: readonly Readonly<{ label: string; value: string; unit: string; threshold?: string }>[]
   flags: readonly string[]
 }>
@@ -94,7 +94,8 @@ export function triggerBriefOf(input: Readonly<{
       ruleId: signal.ruleId,
       severity: signal.severity,
       observedAt: signal.observedAt,
-      window: `${signal.window.unit} ${signal.window.amount}`,
+      // 机读窗口留在这里（`minute 15`），**渲染时**才写成人话——存结构、不存句子。
+      window: { unit: signal.window.unit, amount: signal.window.amount },
       readings,
       flags
     })
@@ -102,17 +103,41 @@ export function triggerBriefOf(input: Readonly<{
   return entries.length === 0 ? undefined : entries
 }
 
-/** 渲染成问题里的那一段：触发值、阈值、观测日各就各位，模型只许引用、不许重算。 */
+/**
+ * 窗口写成读者话：`minute 15` → 「15 分钟」。机读单位一个都不许原样给模型看。
+ *
+ * 只认账本里真会出现的那几种单位；认不出的写「这一档」，**不猜、不编单位**。
+ */
+function windowText(window: Readonly<{ unit: string; amount: number }>, zh: boolean): string {
+  const units: Readonly<Record<string, readonly [string, string]>> = Object.freeze({
+    minute: ['分钟', 'minute'], hour: ['小时', 'hour'], bucket: ['个时段', 'bucket'],
+    day: ['天', 'day'], 'trading-days': ['个交易日', 'trading day'], week: ['周', 'week']
+  })
+  const entry = units[window.unit]
+  const singular = window.amount === 1
+  if (entry === undefined) return zh ? '这一档' : 'this window'
+  return zh ? `${window.amount} ${entry[0]}` : `${window.amount} ${entry[1]}${singular ? '' : 's'}`
+}
+
+/** 渲染成问题里的那一段：触发值、阈值、观测时刻各就各位，模型只许引用、不许重算。 */
 export function triggerBriefLines(input: Readonly<{
   entries: readonly TriggerBriefEntry[]
   language: 'zh-CN' | 'en-US'
+  /**
+   * 规则 id → 读者名（表由产出这些 id 的那条线提供，这里不命名）。
+   *
+   * 缺名字就写「规则命中」——**绝不回落到 kebab id**：模型会照着抄进正文。
+   */
+  ruleName?: (ruleId: string) => string | undefined
+  /** 观测时刻按读者时区格式化；不传就只留 `HH:mm`，裸 ISO 不许出现在题面里。 */
+  clock?: (iso: string) => string
 }>): readonly string[] {
   const zh = input.language === 'zh-CN'
   const lines: string[] = []
   for (const entry of input.entries) {
-    lines.push(zh
-      ? `规则 ${entry.ruleId}（严重度 ${entry.severity}）· 观测 ${entry.observedAt} · 窗口 ${entry.window}`
-      : `rule ${entry.ruleId} (severity ${entry.severity}) · observed ${entry.observedAt} · window ${entry.window}`)
+    const name = input.ruleName?.(entry.ruleId) ?? (zh ? '规则命中' : 'a rule fired')
+    const clock = input.clock?.(entry.observedAt) ?? entry.observedAt.slice(11, 16)
+    lines.push(`${name} · ${zh ? '观测' : 'observed'} ${clock} · ${zh ? '窗口' : 'window'} ${windowText(entry.window, zh)}`)
     for (const reading of entry.readings) {
       const threshold = reading.threshold === undefined
         ? (zh ? '（这次没有阈值读数）' : ' (no threshold recorded)')
