@@ -87,11 +87,15 @@ export const SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION = `(anchor) => {
     count += node.querySelectorAll('a[href*="/hashtag/"]').length;
     return count;
   };
-  let node = anchor;
+  // 优先找「行 wrapper」：从链接上一级开始，第一个只含 1 个话题链接的祖先。
+  // 真实页面的币种/涨跌在 wrapper 里（链接的兄弟节点）；链接自身只含排名/话题/讨论数。
+  let node = anchor.parentElement;
   for (let depth = 0; depth < 12 && node; depth += 1) {
     if (hashtagLinkCount(node) === 1) return node;
     node = node.parentElement;
   }
+  // 没有 wrapper（链接直接挂在列表下）时用链接自身。绝不再退到父节点——
+  // 那正是把整张列表当行、十行借第一行读数的 1623 bug。
   return anchor;
 }`
 
@@ -137,6 +141,22 @@ export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
   // 「这一行」只认 SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION 这一份定义（与就绪判定共用）。
   // 不许在取值脚本里另写祖先查找：2026-12-06 全是 838、12-07 全是 1623，都是两份作用域漂了。
   const rowOf = ${SQUARE_HOT_TOPICS_ROW_SCOPE_EXPRESSION};
+  // 币种/涨跌不是每行都有，也不是第一行固定有（2026-12-07 实测：十行里只有 rank 3 有）。
+  // 它们是行 wrapper 里「一个 div 下两个 data-bn-type=text 子 div」且第二个形如 ±x.xx%，
+  // 不靠整行文本猜——文本拼接以后还会变，元素结构更稳定。
+  const coinOf = (row) => {
+    if (!row) return undefined;
+    for (const box of Array.from(row.querySelectorAll('div'))) {
+      const texts = Array.from(box.children).filter((child) =>
+        child.tagName === 'DIV' && child.getAttribute('data-bn-type') === 'text'
+      );
+      if (texts.length !== 2) continue;
+      const symbol = (texts[0].textContent || '').trim();
+      const change = (texts[1].textContent || '').trim();
+      if (/^[A-Z]{2,10}$/.test(symbol) && /^[+-]?\\d+(?:\\.\\d+)?%$/.test(change)) return { symbol, change };
+    }
+    return undefined;
+  };
   const seen = new Set();
   const rows = [];
   for (const anchor of Array.from(document.querySelectorAll('a[href*="/hashtag/"]'))) {
@@ -144,10 +164,12 @@ export const SQUARE_HOT_TOPICS_EXTRACT_SCRIPT = `(() => {
     if (!href || seen.has(href)) continue;
     seen.add(href);
     const row = rowOf(anchor);
+    const coin = coinOf(row);
     rows.push({
       href,
       anchorText: (anchor.textContent || '').trim().slice(0, 200),
-      rowText: ((row && row.innerText) || '').replace(/\s+/g, ' ').slice(0, 400)
+      rowText: ((row && row.innerText) || '').replace(/\\s+/g, ' ').slice(0, 400),
+      ...(coin === undefined ? {} : { coinSymbol: coin.symbol, coinChange: coin.change })
     });
   }
   return rows;

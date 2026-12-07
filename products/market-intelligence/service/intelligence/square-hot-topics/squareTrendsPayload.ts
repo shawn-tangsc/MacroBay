@@ -74,8 +74,17 @@ export type SquareRawRow = Readonly<{
   href: string
   /** 链接自己的文本（兜底取话题名用）。 */
   anchorText: string
-  /** **这一行卡片**的文本（币种、涨跌、讨论数都从这里取，缺就是没有）。 */
+  /** **这一行卡片**的文本（讨论数从这里取；币种/涨跌优先用下面的结构化字段）。 */
   rowText: string
+  /**
+   * 取值脚本从 DOM 结构里直接读到的币种对（行 wrapper 里「一个 div 下两个
+   * data-bn-type="text" 子 div」且第二个形如 `±x.xx%`）。没有就不出现。
+   *
+   * 2026-12-07 实测：币种不是每行都有、也不是第一行固定有；它不在话题链接自身里，
+   * 在链接的兄弟节点，所以不能靠整行文本猜——元素结构更稳定。
+   */
+  coinSymbol?: string
+  coinChange?: string
 }>
 
 /** 行文本里「币种 + 涨跌」的成对形状：`BTC -0.99%`。没有涨跌的行不算有币种。 */
@@ -109,15 +118,23 @@ function normalizeRow(raw: unknown, index: number, baseUrl?: string): SquareHotT
   const topicTag = tagFromUrl(topicUrl) ?? tagFromText(typeof record.anchorText === 'string' ? record.anchorText : '')
   if (topicTag === undefined || !/^https?:\/\//iu.test(topicUrl)) return undefined
   const rowText = typeof record.rowText === 'string' ? record.rowText : ''
-  // 下面两项**只从这一行自己的文本取**：缺就缺席，绝不借第一行的值。
-  const coin = rowText.match(COIN_CHANGE)
+  // 下面两项**只从这一行自己取**：缺就缺席，绝不借第一行的值。
+  // 币种/涨跌优先用取值脚本从 DOM 结构读到的显式字段；没有才退回这一行的文本
+  // （文本里的币种对允许跨行，COIN_CHANGE 的 \s* 会跨过换行）。
+  const explicitSymbol = typeof record.coinSymbol === 'string' ? record.coinSymbol.trim().toUpperCase() : ''
+  const explicitChange = typeof record.coinChange === 'string' ? record.coinChange.trim() : ''
+  const explicitCoin = /^[A-Z]{2,10}$/.test(explicitSymbol) && /^[+-]?\d+(?:\.\d+)?%$/.test(explicitChange)
+    ? { symbol: explicitSymbol, change: explicitChange }
+    : undefined
+  const textCoin = rowText.match(COIN_CHANGE)
+  const coin = explicitCoin ?? (textCoin ? { symbol: textCoin[1]!.toUpperCase(), change: textCoin[2]! } : undefined)
   const discussing = rowText.match(DISCUSSING)
   const rank = Number.isSafeInteger(record.rank) && (record.rank as number) > 0 ? (record.rank as number) : index + 1
   return {
     rank,
     topicTag,
     topicUrl,
-    ...(coin ? { coinSymbol: coin[1]!.toUpperCase(), coinChange: coin[2]! } : {}),
+    ...(coin ? { coinSymbol: coin.symbol, coinChange: coin.change } : {}),
     ...(discussing ? { discussingCount: parseCount(discussing[1]!) } : {})
   }
 }

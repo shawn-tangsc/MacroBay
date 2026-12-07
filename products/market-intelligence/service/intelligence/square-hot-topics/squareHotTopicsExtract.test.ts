@@ -9,32 +9,34 @@ import {
 } from './squareHotTopicsCollector'
 
 /**
- * 2026-12-07 事故回归：01:15 那轮 captured，但十行讨论数全是 1623、币种全空。
+ * 2026-12-07 第二次/第三次事故回归：行作用域两次漂移，第三次是币种取不到。
  *
- * 与 12-06「全是 838」是同一个 bug 的第二次：就绪判定已经按「这一行」改了，取值脚本里的
- * 行作用域还是从**父节点**往上找——真实页面的链接本身就是一行（文本里含排名、话题、币种、
- * 涨跌、讨论数），父节点已经是整张列表，于是每一行都取到列表/第一行的读数。
+ * 真实中文页的当前结构（Chief 2026-12-07 实测）：每一行是一个 wrapper，话题链接只含
+ * 排名/话题/讨论数；币种与涨跌在**链接的兄弟节点**里（div > 两个 data-bn-type="text"）。
+ * 一行只有部分行带币种——不是第一行固定有；实测十行里只有 rank 3 带 BTC +5.98%。
  *
- * fixture 用真实中文页的十行形状（链接文本一整串，讨论数各不相同，只有第一行带币种与涨跌）。
+ * 两条判据：十行讨论数各是各的；只有 rank 3 有币种，其余九行必须缺席（null，不借别人的）。
  */
-const TOPICS = [
-  '量子威胁下比特币波动剧烈，底部何时出现？',
-  'Anthropic与OpenAI联合声明：密码学漏洞无即时威胁',
-  '英伟达延迟提交10-Q财报，科技股波动或加剧',
-  'BTC抗量子交易现身四大矿池区块',
-  '美联储12月降息概率升至87％',
-  '某交易所暂停充提，称正在排查',
-  '巨鲸地址转入交易所，规模超预期',
-  'ETF连续四日净流出，累计超6.8亿美元',
-  '稳定币总市值小幅回落',
-  '矿业公司宣布新一轮算力扩张'
+const ROWS = [
+  { topic: '美联储12月议息临近，市场押注明年降息节奏', count: 28 },
+  { topic: 'BTC逢低买盘反弹至47127美元，短线情绪回暖', count: 233 },
+  { topic: '量子威胁下比特币波动剧烈，底部何时出现？', count: 1863, coin: ['BTC', '+5.98%'] },
+  { topic: 'Arbitrum联创称过早迁移后量子钱包或降安全性', count: 87 },
+  { topic: 'BTC升破47000美元日内涨超9%', count: 65 },
+  { topic: 'ZEC后量子签名拟数周内上线', count: 71 },
+  { topic: '司法部长称不清楚黄仁勋是否获赦免', count: 21 },
+  { topic: 'M等代币下周解锁，解锁价值近3000万美元', count: 69 },
+  { topic: '传2500万美元可破解椭圆曲线密钥遭质疑', count: 94 },
+  { topic: 'Anthropic与OpenAI联合声明：密码学漏洞无即时威胁', count: 704 }
 ]
-const COUNTS = [958, 453, 348, 64, 72, 57, 140, 66, 137, 109]
 
-const TEN_ROWS_HTML = `<div class="trends">${TOPICS.map((topic, index) => {
+const TEN_ROWS_HTML = `<div class="trends">${ROWS.map((row, index) => {
   const rank = index + 1
-  const coin = index === 0 ? '<span>BTC</span><span>+0.37%</span>' : ''
-  return `<a href="/zh-CN/square/hashtag/${encodeURIComponent(topic)}">${rank}<span>#${topic}</span>${coin}<span>${COUNTS[index]} 人讨论中</span></a>`
+  const count = row.count.toLocaleString('en-US')
+  const coin = row.coin
+    ? `<div class="coin"><div data-bn-type="text">${row.coin[0]}</div><div data-bn-type="text">${row.coin[1]}</div></div>`
+    : ''
+  return `<div class="trend-row"><a href="/zh-CN/square/hashtag/${encodeURIComponent(row.topic)}">${rank}<span>#${row.topic}</span><span>${count} 人讨论中</span></a>${coin}</div>`
 }).join('')}</div>`
 
 function extract(): unknown {
@@ -42,23 +44,23 @@ function extract(): unknown {
   return new Function(`return ${SQUARE_HOT_TOPICS_EXTRACT_SCRIPT}`)()
 }
 
-describe('取值脚本的行作用域（2026-12-07 第二次同类事故）', () => {
+describe('取值脚本的行作用域与币种（2026-12-07 实测结构）', () => {
   it('十行各取自己的讨论数，互不相同；不借第一行', () => {
     const read = classifySquareTrends({ title: '', bodyText: '', rows: extract() })
     expect(read.state).toBe('ok')
     if (read.state !== 'ok') return
     expect(read.rows).toHaveLength(10)
-    expect(read.rows.map((row) => row.discussingCount)).toEqual(COUNTS)
+    expect(read.rows.map((row) => row.discussingCount)).toEqual(ROWS.map((row) => row.count))
     expect(new Set(read.rows.map((row) => row.discussingCount)).size).toBe(10)
   })
 
-  it('只有第一行带币种与涨跌，其余行缺席（不是第一行的值）', () => {
+  it('只有 rank 3 带币种；其余九行 coinSymbol/coinChange 缺席', () => {
     const read = classifySquareTrends({ title: '', bodyText: '', rows: extract() })
     if (read.state !== 'ok') throw new Error('expected rows')
-    expect(read.rows[0]).toMatchObject({ coinSymbol: 'BTC', coinChange: '+0.37%' })
-    for (const row of read.rows.slice(1)) {
-      expect(row.coinSymbol).toBeUndefined()
-      expect(row.coinChange).toBeUndefined()
+    expect(read.rows[2]).toMatchObject({ coinSymbol: 'BTC', coinChange: '+5.98%' })
+    for (const index of [0, 1, 3, 4, 5, 6, 7, 8, 9]) {
+      expect(read.rows[index]!.coinSymbol, `rank ${index + 1} 不该有币种`).toBeUndefined()
+      expect(read.rows[index]!.coinChange, `rank ${index + 1} 不该有涨跌`).toBeUndefined()
     }
   })
 })
