@@ -2,7 +2,6 @@ import { Button } from 'antd'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useCallback, useRef, useState } from 'react'
 
-import { IconButton } from '@platform/ui/components/icon-button'
 import { LoadingSpinner } from '@platform/ui/components/loading'
 import { ContextMenu, type MenuAnchor, type MenuItem } from '@platform/ui/components/menu'
 
@@ -74,28 +73,24 @@ export function AnalysisRunTargetButton(props: Readonly<{
   }
 
   return <>
-    {/* 「立即分析」照旧：点它直接跑默认的酉鸡（读者最常用的那一下必须仍然只有一次点击）。 */}
+    {/*
+      **点一下只打开菜单，不跑任何一档**（用户 2026-12-07 11:2x：「无论如何都要用户选的，
+      不是默认鸡」）。看起来是下拉，就必须先选；不选就关掉，什么都不跑。
+    */}
     <Button
+      ref={menuTriggerRef}
       aria-busy={props.inFlight || undefined}
+      aria-expanded={anchor !== null}
+      aria-haspopup="menu"
       disabled={props.inFlight}
       icon={props.inFlight ? <LoadingSpinner size="sm" /> : <RefreshCw aria-hidden="true" size={14} />}
-      onClick={() => props.onRun('scheduledOpen')}
+      onClick={openMenu}
       size={props.size}
       type={props.variant}
-    >{props.label}</Button>
-    {/* 箭头是**独立**的一颗：左半边执行、右半边弹菜单的拆分按钮会让读者以为整颗都是菜单。 */}
-    <IconButton
-      ariaLabelKey={ARIA_LABEL_KEY}
-      disabled={props.inFlight}
-      expanded={anchor !== null}
-      hasPopup="menu"
-      icon={ChevronDown}
-      onSelect={openMenu}
-      ref={menuTriggerRef}
-      resolveText={(key: string) => (key === ARIA_LABEL_KEY ? props.text.aria : '')}
-      size="sm"
-      variant="plain"
-    />
+    >
+      {props.label}
+      <ChevronDown aria-hidden="true" size={12} />
+    </Button>
     <ContextMenu
       anchor={anchor}
       ariaLabelKey={ARIA_LABEL_KEY}

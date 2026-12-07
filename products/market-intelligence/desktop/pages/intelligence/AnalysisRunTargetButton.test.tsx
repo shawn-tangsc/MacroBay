@@ -33,7 +33,6 @@ afterEach(async () => {
 async function mount(overrides: Partial<{ inFlight: boolean; onRun: (target: string) => void }> = {}): Promise<{
   host: HTMLDivElement
   action: HTMLButtonElement
-  chevron: HTMLButtonElement
   onRun: ReturnType<typeof vi.fn>
 }> {
   const host = document.createElement('div')
@@ -49,10 +48,8 @@ async function mount(overrides: Partial<{ inFlight: boolean; onRun: (target: str
     }))
   })
   const action = host.querySelector('button')
-  const chevron = host.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')
   expect(action).not.toBeNull()
-  expect(chevron).not.toBeNull()
-  return { host, action: action!, chevron: chevron!, onRun }
+  return { host, action: action!, onRun }
 }
 
 function items(): HTMLElement[] {
@@ -64,28 +61,23 @@ async function open(trigger: HTMLButtonElement): Promise<void> {
 }
 
 describe('立即分析的链路下拉', () => {
-  it('keeps the one-click action: 立即分析 runs the default chain without opening anything', async () => {
+  /**
+   * 用户 2026-12-07 11:2x：「无论如何都要用户选的，不是默认鸡」。
+   * 点一下只开门，不跑任何一档；不选就关掉，什么都不发生。
+   */
+  it('opens the menu on click and starts nothing until the reader picks', async () => {
     const { action, onRun } = await mount()
-    expect(items()).toHaveLength(0)
+    expect(action.getAttribute('aria-haspopup')).toBe('menu')
+    expect(action.getAttribute('aria-expanded')).toBe('false')
     await act(async () => { action.click() })
-    expect(onRun).toHaveBeenCalledWith('scheduledOpen')
-    expect(items()).toHaveLength(0)
-  })
-
-  it('opens from the independent chevron, which announces itself as a menu trigger', async () => {
-    const { chevron } = await mount()
-    expect(chevron.getAttribute('aria-haspopup')).toBe('menu')
-    expect(chevron.getAttribute('aria-expanded')).toBe('false')
-    await open(chevron)
+    expect(action.getAttribute('aria-expanded')).toBe('true')
     expect(items()).toHaveLength(5)
-    expect(chevron.getAttribute('aria-expanded')).toBe('true')
-    // 那颗箭头是**独立**的一颗：它不能就是执行按钮本身。
-    expect(chevron.getAttribute('aria-label')).toBe('选择这次分析跑哪一档')
+    expect(onRun).not.toHaveBeenCalled()
   })
 
   it('offers exactly five chains, each as the badge emoji plus its name', async () => {
-    const { chevron } = await mount()
-    await open(chevron)
+    const { action } = await mount()
+    await open(action)
     expect(items().map(item => item.textContent)).toEqual([
       '🐭 子鼠 · 市场状态',
       '🐯 寅虎 · 恐惧贪婪',
@@ -98,47 +90,61 @@ describe('立即分析的链路下拉', () => {
     expect(document.body.textContent).not.toContain('申猴')
   })
 
+  /** 没有默认项：不许写「默认」、不许高亮预选（反向）。 */
+  it('marks no item as the default and pre-selects nothing', async () => {
+    const { action } = await mount()
+    await open(action)
+    expect(document.body.textContent).not.toContain('默认')
+    expect(document.body.textContent).not.toContain('(default)')
+    for (const item of items()) {
+      expect(item.getAttribute('aria-selected')).not.toBe('true')
+      expect(item.className).not.toContain('ant-menu-item-selected')
+    }
+  })
+
   it('names the menu itself for screen readers instead of printing the key', async () => {
-    const { chevron } = await mount()
-    await open(chevron)
+    const { action } = await mount()
+    await open(action)
     expect(document.querySelector('[data-context-menu] [role="menu"]')?.getAttribute('aria-label')).toBe('选择这次分析跑哪一档')
     expect(document.body.textContent).not.toContain('runTarget')
   })
 
   it('runs the chain the reader picked, and closes behind it', async () => {
-    const { chevron, onRun } = await mount()
-    await open(chevron)
+    const { action, onRun } = await mount()
+    await open(action)
     const tiger = items().find(item => item.textContent?.includes('寅虎'))
     expect(tiger).toBeDefined()
     await act(async () => { tiger!.click() })
     expect(onRun).toHaveBeenCalledWith('fear-greed')
     expect(items()).toHaveLength(0)
+    expect(onRun).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps 酉鸡 as the default chain, carrying no module', async () => {
-    const { chevron, onRun } = await mount()
-    await open(chevron)
-    const rooster = items().find(item => item.textContent?.includes('酉鸡'))
-    await act(async () => { rooster!.click() })
-    expect(onRun).toHaveBeenCalledWith('scheduledOpen')
+  it('runs nothing when the reader closes the menu without choosing', async () => {
+    const { action, onRun } = await mount()
+    await open(action)
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(items()).toHaveLength(0)
+    expect(onRun).not.toHaveBeenCalled()
   })
 
-  it('closes on Escape and gives the focus back to the chevron', async () => {
-    const { chevron } = await mount()
-    await open(chevron)
+  it('closes on Escape and gives the focus back to the button', async () => {
+    const { action } = await mount()
+    await open(action)
     expect(items()).toHaveLength(5)
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
     expect(items()).toHaveLength(0)
-    expect(document.activeElement).toBe(chevron)
+    expect(document.activeElement).toBe(action)
   })
 
   it('does not open while a run is in flight', async () => {
-    const { action, chevron } = await mount({ inFlight: true })
+    const { action } = await mount({ inFlight: true })
     expect(action.disabled).toBe(true)
-    expect(chevron.disabled).toBe(true)
-    await open(chevron)
+    await open(action)
     expect(items()).toHaveLength(0)
   })
 })
