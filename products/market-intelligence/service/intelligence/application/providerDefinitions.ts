@@ -115,7 +115,12 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
       // 广场新闻流（Binance News）：2026-11-28 用户拍板接进舆情、逐条判定；只进舆情，不上面板也不进简报。
       src({ purposes: ['sentiment'], sourceId: 'binance-square-news', summaryKey: 'settings.intelligenceSources.sourceSummary.binance-square-news', displayName: 'Binance Square news', requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'binance-square-news' }),
       src({ purposes: ['analysis'], sourceId: 'binance-spot-market', summaryKey: 'settings.intelligenceSources.sourceSummary.binance-spot-market', displayName: 'Binance spot market', requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'binance-spot-market' }),
-      src({ sourceId: 'binance-futures-positioning', summaryKey: 'settings.intelligenceSources.sourceSummary.binance-futures-positioning', displayName: 'Binance futures positioning', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'binance-futures-positioning' })
+      src({ sourceId: 'binance-futures-positioning', summaryKey: 'settings.intelligenceSources.sourceSummary.binance-futures-positioning', displayName: 'Binance futures positioning', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'binance-futures-positioning' }),
+      /* 合约多空比**主源**（2026-12-07 用户定：默认币安，0xRouter 降为备源）。公开接口、无密钥、
+         不计 0xRouter 额度；三条端点 period=1h。`collection: 'none'` 与 0xRouter 那条一致——
+         读发生在看板画图/采集器按需时，不另排作业。备源是 `0xrouter-futures-long-short-ratio`：
+         只有它失败时回退，回退不改读者选择。 */
+      src({ purposes: ['dashboard'], sourceId: 'binance-futures-long-short-ratio', summaryKey: 'settings.intelligenceSources.sourceSummary.binance-futures-long-short-ratio', displayName: 'Binance futures long/short ratio', collection: 'none', kind: 'feed', readiness: 'live', capabilities: { runNow: 'none', testConnection: false }, requiresProxy: true })
     ]
   }),
   provider({
@@ -185,6 +190,27 @@ export const providerDefinitions: readonly ProviderDefinition[] = [
     category: 'crypto',
     credential: 'none',
     sources: [src({ sourceId: 'coindesk-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.coindesk-rss', displayName: 'CoinDesk RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing', 'sentiment'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'coindesk-rss' })]
+  }),
+  provider({
+    providerId: 'thedefiant',
+    displayName: 'The Defiant',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'thedefiant-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.thedefiant-rss', displayName: 'The Defiant RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'thedefiant-rss' })]
+  }),
+  provider({
+    providerId: 'cryptobriefing',
+    displayName: 'Crypto Briefing',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'cryptobriefing-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.cryptobriefing-rss', displayName: 'Crypto Briefing RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'cryptobriefing-rss' })]
+  }),
+  provider({
+    providerId: 'panews',
+    displayName: 'PANews',
+    category: 'crypto',
+    credential: 'none',
+    sources: [src({ sourceId: 'panews-rss', summaryKey: 'settings.intelligenceSources.sourceSummary.panews-rss', displayName: 'PANews RSS', visibility: 'advanced', purposes: ['dashboard', 'briefing'], requiresProxy: true, capabilities: { runNow: 'adapter', testConnection: true }, adapterRef: 'panews-rss' })]
   }),
   provider({
     providerId: 'theblock',

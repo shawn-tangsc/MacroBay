@@ -288,6 +288,25 @@ const catalogEntries: IntelligenceSourceCatalogEntry[] = [
       symbols: ['ETHUSDT', 'BTCUSDT']
     }
   }),
+  /* 合约多空比主源（2026-12-07）：币安公开接口、无密钥、**不计 0xRouter 额度**。
+     与 0xRouter 那条同形：不排采集作业（`collection: 'none'`），按需读、按小时桶落库。
+     备源 `0xrouter-futures-long-short-ratio` 只在它失败时回退，读者选择不变。 */
+  source({
+    sourceId: 'binance-futures-long-short-ratio',
+    displayName: 'Binance futures long/short ratio',
+    sourceGroup: 'exchange-announcement',
+    adapterType: 'rest-api-poller',
+    category: 'exchange-announcement',
+    parserStrategy: 'binance-long-short-ratio-v1',
+    intelligenceLayer: 'asset',
+    dataDomain: 'asset-market',
+    reliabilityTier: 'exchange-api',
+    readiness: 'live',
+    readinessNote: '按需读币安三条公开多空比序列（7 天、1 小时一根）：全市场账户、大户账户、大户持仓。',
+    collectionOwner: 'product',
+    supportsRunNow: false,
+    adapterConfig: { baseUrl: 'https://fapi.binance.com' }
+  }),
   source({
     sourceId: 'binance-futures-positioning',
     displayName: 'Binance Futures Positioning',

@@ -29,7 +29,7 @@ export const agentRegistry: readonly AgentDefinition[] = [
       { groupId: 'funding-rate', agentId: 'crypto', tier: 'required', sourceIds: ['binance-futures-positioning'] },
       /* 合约拥挤度（2026-12-07）：只进图、不进六问快照，所以挂最弱一档 `optional`——
          「面板源必须在 agent 里」这条判据要满足，但它不是分析快照的输入。 */
-      { groupId: 'futures-crowding', agentId: 'crypto', tier: 'optional', sourceIds: ['0xrouter-futures-long-short-ratio', '0xrouter-futures-liquidation-map'] },
+      { groupId: 'futures-crowding', agentId: 'crypto', tier: 'optional', sourceIds: ['binance-futures-long-short-ratio', '0xrouter-futures-long-short-ratio', '0xrouter-futures-liquidation-map'] },
       {
         groupId: 'macro-calendar',
         agentId: 'crypto',
@@ -68,7 +68,7 @@ export const agentRegistry: readonly AgentDefinition[] = [
           'solana-status'
         ]
       },
-      { groupId: 'industry-news', agentId: 'crypto', tier: 'optional', sourceIds: ['coindesk-rss', 'cointelegraph-rss', 'theblock-rss', 'decrypt-rss', 'ethereum-foundation-blog', 'cryptopanic', 'github-releases'] }
+      { groupId: 'industry-news', agentId: 'crypto', tier: 'optional', sourceIds: ['coindesk-rss', 'cointelegraph-rss', 'thedefiant-rss', 'cryptobriefing-rss', 'panews-rss', 'theblock-rss', 'decrypt-rss', 'ethereum-foundation-blog', 'cryptopanic', 'github-releases'] }
     ]
   },
   { agentId: 'stocks', displayName: 'Equities Market Analyst', activation: 'coming-soon', groups: [] },

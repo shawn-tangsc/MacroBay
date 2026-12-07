@@ -40,6 +40,7 @@ describe('the derived panels match what the registry declared before purposes ex
     ['binance-square-news', []],
     ['binance-spot-market', []],
     ['binance-futures-positioning', ['dashboard']],
+    ['binance-futures-long-short-ratio', ['dashboard']],
     ['okx-latest-announcements', ['dashboard']],
     ['okx-api-announcements', []],
     ['coingecko-market', []],
@@ -52,7 +53,10 @@ describe('the derived panels match what the registry declared before purposes ex
     ['deribit-options', ['dashboard']],
     ['coindesk-rss', ['dashboard']],
     // 2026-12-08：Cointelegraph 免费 RSS 接进新闻（#111）；purposes 与 CoinDesk 同档。
-    // 2026-12-08：The Block、Decrypt、Cointelegraph 三个免费 RSS（#111），顺序与 provider 表一致。
+    // 2026-12-08：#111 的六个免费 RSS，顺序与 provider 表一致。
+    ['thedefiant-rss', ['dashboard']],
+    ['cryptobriefing-rss', ['dashboard']],
+    ['panews-rss', ['dashboard']],
     ['theblock-rss', ['dashboard']],
     ['decrypt-rss', ['dashboard']],
     ['cointelegraph-rss', ['dashboard']],
