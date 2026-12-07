@@ -1,3 +1,5 @@
+import type { AppLanguage } from '@platform/settings/schema/appSettings'
+
 import {
   NEWS_SENTIMENT_EVENT_KINDS,
   type NewsSentimentEntity,
@@ -9,21 +11,31 @@ import { isUsableChineseTitle } from './newsTitleLanguage'
 /**
  * 本地小模型的**逐字段短问**（用户 2026-12-08：不让模型拼 JSON，代码自己拼）。
  *
- * 三问，各只要极短答案：
+ * 四问，各只要极短答案（**翻译放最后**：判断在前、展示在后）：
  * 1. `方向 | 实体,实体 | 事件类`（带标题 + 正文前 6000 字）；
  * 2. 强度 1–5 的一个数字（只带标题 + 方向 + 正文前 1500 字，强度不需要全文）；
- * 3. 中文标题（只带标题，不带正文）。
+ * 3. 判定理由一句话（只带标题 + 方向 + 强度 + 正文前 1500 字；语言跟界面语言走）；
+ * 4. 中文标题（只带标题，不带正文）——**英文界面整问跳过**（记录标 `not-needed`），不白花一次调用。
  *
- * 每问最多 2 次（第一次不合规 → 更严格的「只回一个词/数字」再问一次）。极性/强度两次都无效
- * → 整条未评分（原因写明字段）；标题两次都空 → 无译文，不影响判定。
+ * 每问最多 2 次（第一次不合规 → 更严格的「只回一个词/数字」再问一次）。失败语义（用户 2026-12-08）：
+ * 方向/强度两次都无效 → 整条未评分；理由两次都无效 → 极性/强度照写、记 `failed:<code>`；
+ * 标题两次都无效 → 判定照写、标题回落原文。
  *
  * **token 分寸**（用户本机千问上下文 46k）：
  * - 单次输入 ≤ 8000 token 估算，超了先减正文；
- * - 单条三问合计 ≤ 20000 token 估算，超了减正文、不减问数；
+ * - 单条四问合计 ≤ 24000 token 估算，超了减正文、不减问数；
  * - 每问输出 max_tokens 32–100；估算按字符数 /2（6000 字 ≈ 3000 token，留足余量）。
  */
 
-export type FieldQuestion = 'direction' | 'strength' | 'title'
+export type FieldQuestion = 'direction' | 'strength' | 'reason' | 'title'
+
+/** 语言只认通用设置里那个界面语言（`getAppLanguage()`），这里只是它的类型别名，不另立来源。 */
+export type FieldScoringLanguage = AppLanguage
+
+/** 理由问的结局：`failed:<code>` 不影响极性与强度落库。 */
+export type FieldReasonState = 'done' | `failed:${string}`
+/** 标题翻译的结局：英文界面是 `not-needed`——不是失败，也不是「没有」。 */
+export type FieldTitleTranslationState = 'done' | `failed:${string}` | 'not-needed'
 
 export type FieldQuestionMessage = Readonly<{ role: 'system' | 'user'; content: string }>
 
@@ -43,8 +55,14 @@ export type FieldScoringResult =
     ok: true
     polarity: NewsSentimentJudgment['polarity']
     strength: number
-    /** 没有译文/译文超限时缺席；不写「翻译失败」。 */
+    /** 判定理由一句话；问不到就缺席（记 `reasonState`），不许编。 */
+    reason?: string
+    reasonState: FieldReasonState
+    /** 没有译文/译文超限时缺席；英文界面恒 `not-needed`，不写「翻译失败」。 */
     titleZh?: string
+    titleTranslationState: FieldTitleTranslationState
+    /** 评分那一刻的界面语言快照：显示按它判，不按读者后来切的界面语言现算。 */
+    scoredLanguage: FieldScoringLanguage
     entities: readonly NewsSentimentEntity[]
     eventKind: NewsSentimentEventKind
     calls: number
@@ -63,14 +81,18 @@ export type FieldScoringResult =
 
 const DIRECTIONS: readonly NewsSentimentJudgment['polarity'][] = ['bullish', 'bearish', 'neutral', 'mixed']
 
+/** 理由最长字数：模型偶尔会写一段，超过就截断（不因此判无效）。 */
+export const FIELD_REASON_MAX_CHARS = 120
+
 /** 单次/单条预算（token 估算，字符数 /2）。 */
 export const FIELD_TOKEN_BUDGET = Object.freeze({
   perCall: 8000,
-  perItem: 20000,
-  /** 正文按问截断：方向要全文尾部，强度只看开头，标题不带正文。 */
+  perItem: 24000,
+  /** 正文按问截断：方向要全文尾部，强度/理由只看开头，标题不带正文。 */
   directionBodyChars: 6000,
   strengthBodyChars: 1500,
-  maxTokens: Object.freeze({ direction: 64, strength: 32, title: 100 } as const)
+  reasonBodyChars: 1500,
+  maxTokens: Object.freeze({ direction: 64, strength: 32, reason: 80, title: 100 } as const)
 })
 
 export function estimatedTokens(text: string): number {
@@ -123,10 +145,32 @@ const TITLE_SYSTEM = [
   'If the title is already Chinese, repeat it as is.'
 ].join(' ')
 
+/**
+ * 第 3 问的语言指令：中英各**一份常量**（Chief 2026-12-08：不许在四问里各写一遍）。
+ * 中文界面必须中文理由、英文界面必须英文理由——语言跟通用设置的界面语言走。
+ */
+export const FIELD_REASON_INSTRUCTION: Readonly<Record<FieldScoringLanguage, string>> = Object.freeze({
+  'zh-CN': '用一句中文写出这个判定的理由：为什么是这个方向、这个强度，指到文章里的事实。不超过 60 字，不写买卖建议，不重复标题。',
+  'en-US': 'In one English sentence, state why this article gets this direction and strength, pointing at the facts in it. At most 25 words, no trading advice, do not repeat the title.'
+})
+
+function reasonSystem(language: FieldScoringLanguage): string {
+  return ['You score one crypto-market article.', FIELD_REASON_INSTRUCTION[language], 'Answer with that one sentence only, no markdown, no quotes.'].join(' ')
+}
+
+type QuestionInput = Readonly<{
+  title: string
+  body: string
+  sourceName: string
+  language: FieldScoringLanguage
+  directionLine?: string
+  strength?: number
+}>
+
 function messagesOf(
   field: FieldQuestion,
   strict: boolean,
-  input: { title: string; body: string; sourceName: string; directionLine?: string },
+  input: QuestionInput,
   bodyChars: number
 ): FieldQuestionMessage[] {
   if (field === 'direction') {
@@ -139,6 +183,15 @@ function messagesOf(
     return [
       { role: 'system', content: STRENGTH_SYSTEM + (strict ? ' Reply with ONLY the digit.' : '') },
       { role: 'user', content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}` }
+    ]
+  }
+  if (field === 'reason') {
+    return [
+      { role: 'system', content: reasonSystem(input.language) + (strict ? ' Reply with one plain sentence; no other words.' : '') },
+      {
+        role: 'user',
+        content: `title: ${input.title}\ndirection: ${input.directionLine ?? ''}\nstrength: ${input.strength ?? ''}\n\narticle:\n${input.body.slice(0, bodyChars)}`
+      }
     ]
   }
   return [
@@ -155,7 +208,7 @@ function tokensOf(messages: readonly FieldQuestionMessage[]): number {
 function fitMessages(
   field: FieldQuestion,
   strict: boolean,
-  input: { title: string; body: string; sourceName: string; directionLine?: string },
+  input: QuestionInput,
   bodyChars: number
 ): { messages: FieldQuestionMessage[]; estimated: number } {
   let chars = bodyChars
@@ -217,6 +270,13 @@ export function parseTitleAnswer(text: string): string | undefined {
   return cleaned.length === 0 ? undefined : cleaned
 }
 
+/** 理由解析：去引号/空白；空即无效（重试）；超过 120 字截断，不因此判无效。 */
+export function parseReasonAnswer(text: string): string | undefined {
+  const cleaned = stripTemplateTokens(text).replace(/^["“”'‘’]+|["“”'‘’]+$/g, '').trim()
+  if (cleaned.length === 0) return undefined
+  return cleaned.slice(0, FIELD_REASON_MAX_CHARS)
+}
+
 /** 实体名 → 现有归并判据要的实体形状：币种记 asset，其余记 org（person/org/bill 同一类条件）。 */
 export function entitiesOf(names: readonly string[]): readonly NewsSentimentEntity[] {
   return names.map((name) => ({
@@ -229,27 +289,33 @@ export async function scoreWithFieldQuestions(input: {
   title: string
   body: string
   sourceName: string
+  /** 评分那一刻的界面语言（通用设置唯一读口）：决定问几问、理由用哪种语言。 */
+  language: FieldScoringLanguage
   call: FieldCall
 }): Promise<FieldScoringResult> {
+  // 中文界面四问（含中文标题）；英文界面三问——Q4 整问跳过，不花一次调用。
+  const asksChineseTitle = input.language === 'zh-CN'
   const durations: number[] = []
-  const estimated: Record<FieldQuestion, number> = { direction: 0, strength: 0, title: 0 }
+  const estimated: Record<FieldQuestion, number> = { direction: 0, strength: 0, reason: 0, title: 0 }
   const maxTokens: Record<FieldQuestion, number> = { ...FIELD_TOKEN_BUDGET.maxTokens }
   let calls = 0
   let direction: ReturnType<typeof parseDirectionAnswer>
   let directionLine: string | undefined
 
-  // 三问合计预算：先按单问预算拼；合计超 20000 就按比例减正文（方向/强度各缩），问数不变。
+  // 合计预算：先按单问预算拼；合计超 24000 就按比例减正文（强度先让位、再理由、再方向），问数不变。
   let directionBody: number = FIELD_TOKEN_BUDGET.directionBodyChars
   let strengthBody: number = FIELD_TOKEN_BUDGET.strengthBodyChars
+  let reasonBody: number = FIELD_TOKEN_BUDGET.reasonBodyChars
   let title = input.title
-  const total = (): number => estimated.direction + estimated.strength + estimated.title
-  // 三问合计预算：超了先减正文（强度先让位、再方向），正文为 0 仍超才缩标题；问数不变。
+  const total = (): number => estimated.direction + estimated.strength + estimated.reason + estimated.title
   for (let guard = 0; guard < 40; guard += 1) {
     estimated.direction = fitMessages('direction', false, { ...input, title }, directionBody).estimated
     estimated.strength = fitMessages('strength', false, { ...input, title, directionLine }, strengthBody).estimated
-    estimated.title = fitMessages('title', false, { ...input, title }, 0).estimated
+    estimated.reason = fitMessages('reason', false, { ...input, title, directionLine }, reasonBody).estimated
+    estimated.title = asksChineseTitle ? fitMessages('title', false, { ...input, title }, 0).estimated : 0
     if (total() <= FIELD_TOKEN_BUDGET.perItem) break
     if (strengthBody > 0) strengthBody = Math.max(0, strengthBody - 300)
+    else if (reasonBody > 0) reasonBody = Math.max(0, reasonBody - 300)
     else if (directionBody > 0) directionBody = Math.max(0, directionBody - 300)
     else title = title.slice(0, Math.max(50, Math.floor(title.length * 0.8)))
   }
@@ -278,24 +344,52 @@ export async function scoreWithFieldQuestions(input: {
   }
   if (strength === undefined) return { ok: false, code: 'field-invalid:strength', calls, durations, estimatedInputTokens: estimated, maxTokens }
 
-  // 标题是可选字段：两次都空就无译文，不把整条判成未评分；超 90 字/超原题 2 倍按无译文丢弃。
-  let titleZh: string | undefined
+  // 理由是「解释」不是「判定」：两次都问不到，极性/强度照样落库，只把这一次的失败记成具名状态。
+  let reason: string | undefined
+  let reasonError: string | undefined
   for (let attempt = 0; attempt < 2; attempt += 1) {
     calls += 1
-    const built = fitMessages('title', attempt > 0, { ...input, title }, 0)
-    estimated.title = built.estimated
-    const result = await input.call('title', built.messages, attempt, maxTokens.title)
+    const built = fitMessages('reason', attempt > 0, { ...input, title, directionLine, strength }, reasonBody)
+    estimated.reason = built.estimated
+    const result = await input.call('reason', built.messages, attempt, maxTokens.reason)
     durations.push(result.durationMs)
-    titleZh = result.ok ? parseTitleAnswer(result.text) : undefined
-    if (titleZh !== undefined) break
+    reasonError = result.ok ? 'invalid-output' : result.errorCode
+    reason = result.ok ? parseReasonAnswer(result.text) : undefined
+    if (reason !== undefined) break
   }
-  if (titleZh !== undefined && !isUsableChineseTitle(title, titleZh)) titleZh = undefined
+  const reasonState: FieldReasonState = reason === undefined ? `failed:${reasonError ?? 'invalid-output'}` : 'done'
+
+  // 标题是可选字段（英文界面整问跳过）：问不到不把整条判成未评分；超 90 字/超原题 2 倍按无译文丢弃。
+  let titleZh: string | undefined
+  let titleError: string | undefined
+  let titleTranslationState: FieldTitleTranslationState = 'not-needed'
+  if (asksChineseTitle) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      calls += 1
+      const built = fitMessages('title', attempt > 0, { ...input, title }, 0)
+      estimated.title = built.estimated
+      const result = await input.call('title', built.messages, attempt, maxTokens.title)
+      durations.push(result.durationMs)
+      titleError = result.ok ? 'invalid-output' : result.errorCode
+      titleZh = result.ok ? parseTitleAnswer(result.text) : undefined
+      if (titleZh !== undefined) break
+    }
+    if (titleZh !== undefined && !isUsableChineseTitle(title, titleZh)) {
+      titleZh = undefined
+      titleError = 'title-too-long'
+    }
+    titleTranslationState = titleZh === undefined ? `failed:${titleError ?? 'invalid-output'}` : 'done'
+  }
 
   return {
     ok: true,
     polarity: direction.polarity,
     strength,
+    ...(reason === undefined ? {} : { reason }),
+    reasonState,
     ...(titleZh === undefined ? {} : { titleZh }),
+    titleTranslationState,
+    scoredLanguage: input.language,
     entities: entitiesOf(direction.entities),
     eventKind: direction.eventKind,
     calls,
