@@ -29,8 +29,8 @@ export function createFuturesCrowdingReader(deps: Readonly<{
    * - 末点最多落后**两个桶**（小时数据的时间戳是这一小时的起点，最新已收盘桶会早至 ~2 小时）；
    * - 首末跨度要**盖满窗口**（`windowMs - 2 * barMs`），否则那是半条曲线，不是这份读数。
    */
-  const fresh = (bucketMs: number, asOfMs: number, barMs: number): boolean =>
-    Number.isFinite(asOfMs) && asOfMs - bucketMs <= Math.max(FUTURES_CROWDING_FRESHNESS_MS, 2 * barMs)
+  const fresh = (bucketMs: number, asOfMs: number, barMs: number, threshold: number): boolean =>
+    Number.isFinite(asOfMs) && asOfMs - bucketMs <= Math.max(threshold, 2 * barMs)
   const covers = (oldestMs: number, newestMs: number, windowMs: number, barMs: number): boolean =>
     newestMs - oldestMs >= windowMs - 2 * barMs
 
@@ -40,7 +40,7 @@ export function createFuturesCrowdingReader(deps: Readonly<{
     if (cached.state === 'available' && cached.value.length > 0) {
       const newest = cached.value.at(-1)!.bucketMs
       const oldest = cached.value[0]!.bucketMs
-      if (fresh(newest, asOfMs, longShortRatioPolicy.barMs)
+      if (fresh(newest, asOfMs, longShortRatioPolicy.barMs, FUTURES_CROWDING_FRESHNESS_MS.ratio)
         && covers(oldest, newest, longShortRatioPolicy.windowMs, longShortRatioPolicy.barMs)) {
         const points = longShortRatioPolicy.series.map((series) => cached.value.map((row) => ({
           observedAt: new Date(row.bucketMs).toISOString(),
@@ -79,12 +79,12 @@ export function createFuturesCrowdingReader(deps: Readonly<{
   async function footprint(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<FootprintDensityResult> {
     const asOfMs = Date.parse(input.asOf)
     const [btc, eth] = await Promise.all([
-      deps.store.readFootprint({ asset: 'btc', asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS }),
-      deps.store.readFootprint({ asset: 'eth', asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS })
+      deps.store.readFootprint({ asset: 'btc', asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint }),
+      deps.store.readFootprint({ asset: 'eth', asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint })
     ])
     if (btc.state === 'available' && eth.state === 'available'
-      && fresh(btc.value.collectedBucketMs, asOfMs, btc.value.barMs)
-      && fresh(eth.value.collectedBucketMs, asOfMs, eth.value.barMs)) {
+      && fresh(btc.value.collectedBucketMs, asOfMs, btc.value.barMs, FUTURES_CROWDING_FRESHNESS_MS.footprint)
+      && fresh(eth.value.collectedBucketMs, asOfMs, eth.value.barMs, FUTURES_CROWDING_FRESHNESS_MS.footprint)) {
       return {
         state: 'available',
         asOf: input.asOf,
@@ -102,8 +102,8 @@ export function createFuturesCrowdingReader(deps: Readonly<{
 
   async function liquidationMap(input: Readonly<{ asOf: string; asset: 'btc' | 'eth' }>): Promise<LiquidationMapReferenceResult> {
     const asOfMs = Date.parse(input.asOf)
-    const cached = await deps.store.readLiquidation({ asset: input.asset, asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS })
-    if (cached.state === 'available' && fresh(cached.value.collectedBucketMs, asOfMs, 3_600_000)) {
+    const cached = await deps.store.readLiquidation({ asset: input.asset, asOf: input.asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.liquidation })
+    if (cached.state === 'available' && fresh(cached.value.collectedBucketMs, asOfMs, 3_600_000, FUTURES_CROWDING_FRESHNESS_MS.liquidation)) {
       return {
         state: 'available',
         asOf: input.asOf,

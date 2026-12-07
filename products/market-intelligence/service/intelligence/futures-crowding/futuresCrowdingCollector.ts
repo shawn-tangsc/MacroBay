@@ -2,6 +2,7 @@ import type { JobRuntime, ScheduledJobDefinition } from '@platform/jobs'
 
 import type { FootprintAsset } from '../../../contracts/footprintDensity'
 import type { createFuturesCrowdingRead } from '../futures-crowding/futuresCrowdingRead'
+import { FUTURES_CROWDING_CADENCE_MS } from '../../../contracts/futuresCrowdingReadPath'
 import { futuresCrowdingStoragePolicy, type FuturesCrowdingStore } from '../store/futuresCrowdingStore'
 
 /**
@@ -16,7 +17,12 @@ import { futuresCrowdingStoragePolicy, type FuturesCrowdingStore } from '../stor
  */
 export const futuresCrowdingCollectionPolicy = Object.freeze({
   productId: 'market-intelligence',
-  intervalMs: 60 * 60 * 1_000,
+  /**
+   * 节奏按数据变化速度分开（2026-12-07 用户「额度就别浪费」）：
+   * 多空比 1 小时一个点 → 每小时；足迹图与清算地图是滚动 7 天快照，每小时只新增 1/168 →
+   * 每 4 小时。平均 `6 + 2/4 + 2/4 ≈ 7 次/小时`，最坏一轮 10 次只在三种都到点时发生。
+   */
+  intervalMs: FUTURES_CROWDING_CADENCE_MS.ratio,
   /** id 跟仓里惯例走 `market-intelligence.` 前缀：boot 级 handler 表面守卫按这个集合逐字比。 */
   jobs: Object.freeze({
     ratio: 'market-intelligence.collect-futures-crowding-ratio',
@@ -152,7 +158,7 @@ export function createFuturesCrowdingCollector(deps: Readonly<{
         handlerId: jobId,
         title: `Collect futures crowding: ${kind}`,
         audience: 'user',
-        trigger: { kind: 'interval', intervalMs: futuresCrowdingCollectionPolicy.intervalMs, anchor: 'lastComplete' },
+        trigger: { kind: 'interval', intervalMs: FUTURES_CROWDING_CADENCE_MS[kind], anchor: 'lastComplete' },
         payload: {}
       }
       try {

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { FUTURES_CROWDING_FRESHNESS_MS } from '../../../contracts/futuresCrowdingReadPath'
+import { FUTURES_CROWDING_CADENCE_MS, FUTURES_CROWDING_FRESHNESS_MS } from '../../../contracts/futuresCrowdingReadPath'
 import { createFuturesCrowdingReader } from './futuresCrowdingReader'
 
 /**
@@ -27,7 +27,8 @@ function harness(input: Readonly<{
   footprintFresh?: boolean
   liquidationFresh?: boolean
 }>) {
-  const bucket = (fresh: boolean | undefined): number => fresh === false ? asOfMs - 10 * FUTURES_CROWDING_FRESHNESS_MS : asOfMs - hour
+  // 足迹/清算是 4 小时档：造「过期」就放到 10 小时前，「新鲜」就 1 小时前。
+  const bucket = (fresh: boolean | undefined): number => fresh === false ? asOfMs - 10 * hour : asOfMs - hour
   const store = {
     readRatioSeries: vi.fn(async () => input.ratioFresh === false
       ? { state: 'empty' as const }
@@ -102,8 +103,34 @@ describe('库优先读路径', () => {
     expect(store.upsertLiquidation).toHaveBeenCalled()
   })
 
-  it('新鲜度用同一个常量：2 小时', () => {
-    expect(FUTURES_CROWDING_FRESHNESS_MS).toBe(2 * hour)
+  it('新鲜度与采集节奏都按类型分开，且两两对齐（阈值不短于采集间隔）', () => {
+    // 多空比：1 小时一个点，阈值 2 小时（两个桶）。
+    expect(FUTURES_CROWDING_CADENCE_MS.ratio).toBe(hour)
+    expect(FUTURES_CROWDING_FRESHNESS_MS.ratio).toBe(2 * hour)
+    // 足迹与清算：滚动快照，4 小时一次；阈值同为 4 小时——短于采集间隔就会「刚写就被判过期、又去现取」。
+    expect(FUTURES_CROWDING_CADENCE_MS.footprint).toBe(4 * hour)
+    expect(FUTURES_CROWDING_FRESHNESS_MS.footprint).toBe(4 * hour)
+    expect(FUTURES_CROWDING_CADENCE_MS.liquidation).toBe(4 * hour)
+    expect(FUTURES_CROWDING_FRESHNESS_MS.liquidation).toBe(4 * hour)
+  })
+
+  it('平均请求数 ≈ 7 次/小时（最坏一轮 10 次只在三种都到点时发生）', () => {
+    const averagePerHour =
+      (6 * hour) / FUTURES_CROWDING_CADENCE_MS.ratio
+      + (2 * hour) / FUTURES_CROWDING_CADENCE_MS.footprint
+      + (2 * hour) / FUTURES_CROWDING_CADENCE_MS.liquidation
+    expect(averagePerHour).toBeCloseTo(7, 6)
+    // 最坏一轮：多空比 6（3 条 × 2 资产）+ 足迹 2（一次读带回两资产）+ 清算 2。
+    expect(6 + 2 + 2).toBe(10)
+  })
+
+  it('足迹图：4 小时内库命中零请求，超过 4 小时才现取', async () => {
+    const withinFourHours = harness({ footprintFresh: true })
+    await withinFourHours.reader.footprint({ asOf, asset: 'btc' })
+    expect(withinFourHours.read.footprint).toHaveBeenCalledTimes(0)
+    const expired = harness({ footprintFresh: false })
+    await expired.reader.footprint({ asOf, asset: 'btc' })
+    expect(expired.read.footprint).toHaveBeenCalledTimes(1)
   })
 
   it('真机形状：167 点、末点 1h44m 前、跨度盖满 7 天 -> 命中且零请求', async () => {

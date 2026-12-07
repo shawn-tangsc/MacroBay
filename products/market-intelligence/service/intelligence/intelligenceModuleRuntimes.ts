@@ -1,6 +1,7 @@
 import { createFuturesCrowdingRead } from './futures-crowding/futuresCrowdingRead'
 import { createFuturesCrowdingCollector } from './futures-crowding/futuresCrowdingCollector'
 import { createFuturesCrowdingReader } from './futures-crowding/futuresCrowdingReader'
+import { FUTURES_CROWDING_FRESHNESS_MS } from '../../contracts/futuresCrowdingReadPath'
 import { createFuturesCrowdingSqliteStore, futuresCrowdingStoragePolicy } from './store/futuresCrowdingStore'
 import { zeroXRouterSourcePolicy } from './application/zeroXRouterSourcePolicy'
 import { join } from 'node:path'
@@ -245,8 +246,8 @@ export function createIntelligenceRuntimes(input: {
         const [btc, eth, footBtc, footEth] = await Promise.all([
           futuresCrowdingStore.readRatioSeries({ asset: 'btc', asOf, windowMs: 7 * 24 * 3_600_000 }),
           futuresCrowdingStore.readRatioSeries({ asset: 'eth', asOf, windowMs: 7 * 24 * 3_600_000 }),
-          futuresCrowdingStore.readFootprint({ asset: 'btc', asOf, maxAgeMs: 2 * 3_600_000 }),
-          futuresCrowdingStore.readFootprint({ asset: 'eth', asOf, maxAgeMs: 2 * 3_600_000 })
+          futuresCrowdingStore.readFootprint({ asset: 'btc', asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint }),
+          futuresCrowdingStore.readFootprint({ asset: 'eth', asOf, maxAgeMs: FUTURES_CROWDING_FRESHNESS_MS.footprint })
         ])
         if (btc.state === 'unavailable' || eth.state === 'unavailable'
           || footBtc.state === 'unavailable' || footEth.state === 'unavailable') {
