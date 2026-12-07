@@ -5,6 +5,26 @@ import { MODULE_ZODIAC, dshAnalysisRoleForTrigger } from '../../../contracts/ana
 import { analysisPosterBadgeForRun, type AnalysisPosterBadgeForRun } from './analysisPosterBadges'
 
 /**
+ * 这一行要不要挂「背景新闻」。
+ *
+ * 判据是**这次运行自己的触发键**（用户 2026-12-07 16:1x）：只有新闻驱动的运行
+ * （`news.manual` / `signal.news-sentiment.*`）才有一条「背景新闻」；盘口、模块信号、
+ * 手动选档这些行挂到消息面组上时，那条标题属于那个组，不属于这次运行——照旧渲染就变成
+ * 「酉鸡 · 定时盘口」下面挂一条 Qantas 新闻。
+ *
+ * 三态：触发键**缺席**（旧主进程写下的行）按原样显示，不改写历史观感；
+ * 缺席之外，只有新闻触发才显示；`groupSubject` 为空就没有可显示的东西。
+ */
+export function backgroundNewsOf(entry: MarketAnalysisTimelineEntry): string | null {
+  if (entry.groupType !== 'sentiment') return null
+  const subject = entry.groupSubject
+  if (subject === undefined || subject === null || subject.trim() === '') return null
+  const triggerKey = entry.triggerKey
+  if (triggerKey === undefined) return subject
+  return triggerKey === 'news.manual' || triggerKey.startsWith('signal.news-sentiment.') ? subject : null
+}
+
+/**
  * 时间轴上「日报那一行」的三处判断（从列表组件抽出来：那份文件贴着行数门禁，且这三条要能单测）。
  *
  * 徽记走**唯一那张表**（`dailyBriefing` → 🐰 卯兔，精确键 `briefing.entry`，不解析前缀）；

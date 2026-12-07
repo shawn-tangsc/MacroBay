@@ -23,7 +23,7 @@ import { analysisRunInFlight } from './analysisRunInFlight'
 import { ANALYSIS_STATUS_KEY, ANALYSIS_STATUS_TONE } from './analysisStatusPresentation'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
 import { mergeFailedBriefings, mergeHallEntries } from './hallBriefingMerge'
-import { activateOf, failureSentenceOf, hallRowExcerptOf, rowOpenLabelOf, runBadgeOf } from './hallBriefingRow'
+import { activateOf, backgroundNewsOf, failureSentenceOf, hallRowExcerptOf, rowOpenLabelOf, runBadgeOf } from './hallBriefingRow'
 import type { AnalysisTimelineText, UseMarketAnalysisTimelineResult } from './useMarketAnalysisTimeline'
 import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from './useMarketAnalysisSettings'
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
@@ -259,7 +259,7 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
    * 而真正的触发在下面那行「最近一次判定」。其它分组类型照旧（`宏观 · CPI` 那种是它的名字）。
    */
   const sentimentGroup = spansGroups && entry.groupType === 'sentiment'
-  const backgroundNews = sentimentGroup && entry.groupSubject ? entry.groupSubject : null
+  const backgroundNews = spansGroups ? backgroundNewsOf(entry) : null
   const groupCaption = spansGroups && !sentimentGroup ? groupCaptionFor(entry, groupTypes) : null
   // 一次运行一行：`runKey` 在「解析中 → 已发布 / 失败」之间不变，React 复用同一行；老的没有就退。
   const rowKey = entry.runKey ?? entry.analysisRunId ?? entry.id

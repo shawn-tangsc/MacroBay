@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { productText } from '../../shared/i18n/productText'
 import type { MarketAnalysisBriefingEntry, MarketAnalysisTimelineEntry } from '../../shared/ipc/marketAnalysisTimelineViews'
 import { analysisPosterBadgeForRun, analysisPosterBadgeNameOf } from './analysisPosterBadges'
-import { activateOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
+import { activateOf, backgroundNewsOf, briefingExcerptOf, briefingOpenLabelOf, failureSentenceOf, runBadgeOf } from './hallBriefingRow'
 import { briefingEntryOf, mergeHallEntries } from './useMarketAnalysisTimeline'
 
 /**
@@ -59,6 +59,40 @@ describe('失败句子先说「谁写的」', () => {
     expect(failureSentenceOf(failed(undefined, 'ust-rates'), text, resolve)).toBe('🐉 辰龙 · 宏观发布 这一版：对不上')
     // 认不出的模块 id 不猜：仍说「没记录」。
     expect(failureSentenceOf(failed(null, 'no-such-module'), text, resolve)).toBe('这次没记录是谁写的：对不上')
+  })
+})
+
+/**
+ * 背景新闻只属于**新闻驱动**的运行（用户 2026-12-07 16:1x：酉鸡 · 定时盘口那行下面挂着
+ * 「背景新闻：Qantas…」）。盘口运行被挂进消息面组时，那条标题属于组、不属于这次运行。
+ */
+describe('背景新闻只属于新闻触发的运行', () => {
+  const row = (triggerKey?: string, groupSubject: string | null = 'Qantas Wins Court Approval') => ({
+    id: 'run:x', eventGroupId: 'g', analysisRunId: 'r', kind: 'analysis' as const, status: 'published' as const,
+    occurredAt: '2026-12-07T08:03:31.000Z', summaryRef: 's', safeTitle: '', safeExcerpt: null, version: 1,
+    groupType: 'sentiment', groupSubject,
+    ...(triggerKey === undefined ? {} : { triggerKey })
+  }) as never
+
+  it('does not put the group headline under a session-open run', () => {
+    expect(backgroundNewsOf(row('schedule.europe.open'))).toBeNull()
+  })
+
+  it('does not put it under a module signal or a manual chain pick either', () => {
+    expect(backgroundNewsOf(row('signal.capital.stablecoin-shrink'))).toBeNull()
+    expect(backgroundNewsOf(row('manual.refresh'))).toBeNull()
+  })
+
+  it('keeps it for the runs that really are about that news', () => {
+    expect(backgroundNewsOf(row('news.manual'))).toBe('Qantas Wins Court Approval')
+    expect(backgroundNewsOf(row('signal.news-sentiment.strong-story'))).toBe('Qantas Wins Court Approval')
+  })
+
+  it('leaves rows from the older main process alone, and needs a subject to show', () => {
+    // 没有触发键的旧行照旧显示（不改写历史观感）；没有标题就没有可显示的东西。
+    expect(backgroundNewsOf(row(undefined))).toBe('Qantas Wins Court Approval')
+    expect(backgroundNewsOf(row('news.manual', null))).toBeNull()
+    expect(backgroundNewsOf(row('news.manual', '   '))).toBeNull()
   })
 })
 
