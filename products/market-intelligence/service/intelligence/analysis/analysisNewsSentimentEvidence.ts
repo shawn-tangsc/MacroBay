@@ -159,7 +159,9 @@ export async function appendAnalysisNewsSentiment(
     })
     .sort((left, right) => right.publishedAt.localeCompare(left.publishedAt))
     .slice(0, analysisNewsSentimentPolicy.maximumItems)
-  if (selected.length === 0) return context
+  // 读到了、但这一窗口里没有新的强故事：这是「确实没有」，不是「拿不到」——两者混成一句，
+  // 读者会把安静的市场读成坏掉的库（Chief 2026-12-07）。
+  if (selected.length === 0) return withCaveat(context, MARKET_ANALYSIS_CONTEXT_CAVEATS.newsSentimentNoneInWindow)
 
   const before = new Set(context.facts.map(fact => fact.factId))
   const withEvidence = await appendAnalysisEventEvidence(

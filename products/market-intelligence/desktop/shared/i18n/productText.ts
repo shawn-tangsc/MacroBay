@@ -124,7 +124,7 @@ mi: miText['zh-CN'],
             /** 子鼠（市场状态，2026-12-06 规格）：四段标题按它自己的职责写。 */
             marketStateNarrative: { move: '谁在一起动', nature: '共振的结构与来路', sync: '后面盯什么', plan: '怎么做' },
             fearGreedNarrative: { fear: '怕到什么程度', why: '为什么值得说', divergence: '背离与接下来', plan: '操作建议' },
-            positioningNarrative: { position: '持仓与费率', nature: '性质与背离', watch: '接下来盯什么', plan: '操作建议' }, capitalNarrative: { flow: '钱在往哪走', persistence: '是持续还是一次性', divergence: '背离与接下来', plan: '怎么做' }, capitalQuietNarrative: { conclusion: '结论', watch: '接下来盯什么' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
+            positioningNarrative: { position: '持仓与价格', nature: '费率与拥挤', watch: '环境与接下来盯什么', plan: '操作建议' }, capitalNarrative: { flow: '钱在往哪走', persistence: '是持续还是一次性', divergence: '背离与接下来', plan: '怎么做' }, capitalQuietNarrative: { conclusion: '结论', watch: '接下来盯什么' }, evidenceAndReasoning: '证据与推导', scenariosAndWatch: '情景与后续关注', scenarios: '情景', scenarioHorizons: { '0-15m': '15 分钟内', '15m-2h': '15 分钟–2 小时', '2h-24h': '2–24 小时', '1d-3d': '1–3 天' }, unknownScenarioHorizon: '其他周期', sectionCount: '{count} 条', dataCutoffLabel: '数据截止', notInvestmentAdvice: '不构成操作建议', triggerOrigin: {
               label: '触发来源：', separator: ' · ', unknown: '来源未知',
               category: { marketStatus: '市场状态', keySentiment: '重点舆情', treasuryYield: '美债利率', fearGreed: '恐惧贪婪', marketFlows: '市场资金流', funds: '资金面', dailyBriefing: '日报', calendarBroadcast: '日历播报', perpetualPosition: '永续持仓', ratePath: '利率路径', macroRelease: '宏观发布', macroReading: '宏观解读', scheduledOpen: '定时盘口', readerRerun: '读者重跑', unknown: '来源未知' },
               /**
@@ -221,7 +221,7 @@ mi: miText['zh-CN'],
               caveat: {
                 'max-items-truncated': '证据条数已截断', 'source-health-unavailable': '来源健康度不可用', 'query-unavailable': '查询不可用',
                 'query-empty': '查询结果为空', 'evidence-unavailable': '证据不可用', 'not-comparable': '与其他数据不可比',
-                'news-sentiment-unavailable': '新闻舆情不可用',
+                'news-sentiment-unavailable': '新闻舆情不可用', 'news-sentiment-none-in-window': '这段时间没有新的强舆情（库读得到）',
                 'option-skew-unavailable': '期权偏斜读数不可用',
                 'option-skew-coverage-short': '期权偏斜历史不足 30 天',
                 'fear-greed-series-unavailable': '恐惧贪婪日序列读不到，档位与变化无从判断',
@@ -2276,7 +2276,7 @@ mi: miText['en-US'],
             calendarEventNarrative: { event: 'This release', variables: 'Key variables', transmission: 'Transmission and pricing', scenarios: 'Scenarios and what to do' },
             marketStateNarrative: { move: 'Who is moving together', nature: 'The shape and the source', sync: 'What to watch next', plan: 'What to do' },
             fearGreedNarrative: { fear: 'How fearful', why: 'Why it matters', divergence: 'Divergence and next', plan: 'What to do' },
-            positioningNarrative: { position: 'Open interest and funding', nature: 'Nature and divergence', watch: 'What to watch', plan: 'What to do' }, capitalNarrative: { flow: 'Where the money is going', persistence: 'Persistent or one-off', divergence: 'Divergence and what to watch', plan: 'What to do' }, capitalQuietNarrative: { conclusion: 'The call', watch: 'What to watch next' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
+            positioningNarrative: { position: 'Open interest and price', nature: 'Funding and crowding', watch: 'Backdrop and what to watch', plan: 'What to do' }, capitalNarrative: { flow: 'Where the money is going', persistence: 'Persistent or one-off', divergence: 'Divergence and what to watch', plan: 'What to do' }, capitalQuietNarrative: { conclusion: 'The call', watch: 'What to watch next' }, evidenceAndReasoning: 'Evidence and reasoning', scenariosAndWatch: 'Scenarios and watch', scenarios: 'Scenarios', scenarioHorizons: { '0-15m': 'Within 15 minutes', '15m-2h': '15 minutes to 2 hours', '2h-24h': '2 to 24 hours', '1d-3d': '1 to 3 days' }, unknownScenarioHorizon: 'Other horizon', sectionCount: '{count} items', dataCutoffLabel: 'Data cutoff', notInvestmentAdvice: 'Not trading advice', triggerOrigin: {
               label: 'Triggered by: ', separator: ' · ', unknown: 'Unknown source',
               category: { marketStatus: 'Market state', keySentiment: 'Key sentiment', treasuryYield: 'Treasury yields', fearGreed: 'Fear and greed', marketFlows: 'Market flows', funds: 'Fund flows', dailyBriefing: 'Daily brief', calendarBroadcast: 'Calendar broadcast', perpetualPosition: 'Perpetual positions', ratePath: 'Rate path', macroRelease: 'Macro release', macroReading: 'Macro reading', scheduledOpen: 'Session open', readerRerun: 'Reader re-run', unknown: 'Unknown source' },
               // The 干支 name: English gets the animal only (no transliterated earthly branch).
@@ -2365,7 +2365,7 @@ mi: miText['en-US'],
               caveat: {
                 'max-items-truncated': 'Evidence count truncated', 'source-health-unavailable': 'Source health unavailable', 'query-unavailable': 'Query unavailable',
                 'query-empty': 'Query returned nothing', 'evidence-unavailable': 'Evidence unavailable', 'not-comparable': 'Not comparable with other data',
-                'news-sentiment-unavailable': 'News sentiment unavailable',
+                'news-sentiment-unavailable': 'News sentiment unavailable', 'news-sentiment-none-in-window': 'No new strong stories in this window (the store answered)',
                 'option-skew-unavailable': 'Option skew unavailable',
                 'option-skew-coverage-short': 'Option skew history under 30 days',
                 'fear-greed-series-unavailable': 'The daily Fear & Greed series could not be read, so its band and change cannot be judged',
