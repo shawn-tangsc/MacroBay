@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createReleaseValueLookupFromHooks, releaseValueLookupTool } from './releaseValueLookupPort'
-import type { ReleaseValueExpectation } from './releaseValueEvidence'
+import {
+  createReleaseValueLookupFromHooks, releaseValueLookupAbsence, releaseValueLookupTool
+} from './releaseValueLookupPort'
+import { releaseValueUnavailableReasons, type ReleaseValueExpectation } from './releaseValueEvidence'
 
 const expectation: ReleaseValueExpectation = {
   country: 'US',
@@ -62,6 +64,35 @@ describe('createReleaseValueLookupFromHooks', () => {
     })
     // 没有口子 ≠ 搜不到：调用方据此把待补行留到下一轮，而不是记一条「没找到」。
     expect(lookup).toBeUndefined()
+  })
+
+  it('keeps "no means" apart from "searched and nothing was there" and from "turned off"', async () => {
+    /* Chief 2026-12-07：两边对「没手段」和「网上没有」的理解不许分叉。
+       ——没口子 → undefined（记 no-means）；有口子但关着 → not-enabled；真搜了没有 → not-found。 */
+    expect(releaseValueLookupAbsence.noMeans).toBe('no-means')
+    expect(releaseValueLookupAbsence.notEnabled).toBe('not-enabled')
+    // `no-means` 不是一次检索的结果，所以不许混进结果闭集里——混进去就等于说「搜过了」。
+    expect(releaseValueUnavailableReasons).toContain('not-enabled')
+    expect(releaseValueUnavailableReasons).not.toContain('no-means')
+
+    // 没口子：不产出 lookup（不是 not-found）。
+    expect(createReleaseValueLookupFromHooks({
+      hooks: undefined,
+      getSettingsView: async () => ({ settings: { webSearchEnabled: true, webSearchAuthorizedAt: '2026-12-01T00:00:00.000Z' } })
+    })).toBeUndefined()
+
+    // 有口子但关着：not-enabled（不是 undefined，也不是 not-found）。
+    const off = hooks(false)
+    expect(await createReleaseValueLookupFromHooks(off.value)!(expectation))
+      .toEqual({ state: 'unavailable', reason: 'not-enabled' })
+
+    // 真搜了、网上没有：not-found。
+    const empty = createReleaseValueLookupFromHooks({
+      hooks: { searchWeb: async () => ({ results: [] }) },
+      getSettingsView: async () => ({ settings: { webSearchEnabled: true, webSearchAuthorizedAt: '2026-12-01T00:00:00.000Z' } }),
+      now: () => '2026-12-07T11:00:00.000Z'
+    })!
+    expect(await empty(expectation)).toEqual({ state: 'unavailable', reason: 'not-found' })
   })
 
   it('freezes the tool identity in one place', () => {

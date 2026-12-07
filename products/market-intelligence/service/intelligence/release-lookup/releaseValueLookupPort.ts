@@ -52,6 +52,22 @@ export function createReleaseValueLookupFromHooks(input: Readonly<{
 }
 
 /**
+ * 「这一轮没拿到值」的两种原因，**日历侧记审计时必须分开**（Chief 2026-12-07 定，防两边理解分叉）：
+ *
+ * - `noMeans`：宿主没给检索口子（`searchWeb` 缺），本函数返回 `undefined`。这不是一次搜索失败，
+ *   也不该记成「网上没有」——它该记「没有可用手段」，读者那边的下一步是「把联网检索接上/打开」。
+ * - `notEnabled`：接线了，但开关 / 授权 / 供应商这一刻不满足，返回 `{ state: 'unavailable', reason: 'not-enabled' }`。
+ *   下一步是等开关打开，不是等新内容。
+ *
+ * 两者与「真的搜了、网上没有」（`not-found`）是三件事。下面这条守卫把三者钉死：
+ * 没有手段不许落成 `not-found`，`noMeans` 也不许混进 lookup 的结果闭集里（它压根没有结果）。
+ */
+export const releaseValueLookupAbsence = Object.freeze({
+  noMeans: 'no-means',
+  notEnabled: 'not-enabled'
+} as const)
+
+/**
  * 这个能力的工具身份（给 agent 会话用）。名字与 handlerId 都定在这里一处：
  * 注册那一步只允许引用它，不许各处再拼一遍字符串。
  */
