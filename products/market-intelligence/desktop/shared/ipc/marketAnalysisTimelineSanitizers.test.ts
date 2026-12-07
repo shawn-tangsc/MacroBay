@@ -186,3 +186,28 @@ describe('时间轴页的可选键与服务端同源（2026-12-04 现场：多�
     expect(sanitizePage({ ...page, somethingNew: 1 })).toBeUndefined()
   })
 })
+
+/**
+ * 「请求被拒」那一栏（用户 2026-12-07）：整栏要么全认、要么整栏当没带。
+ *
+ * 反向：键集没登记 → 整页判死（上一笔 `narrativeSections` 就是这么把时间轴读没的）。
+ */
+describe('请求被拒那一栏', () => {
+  const page = (refusals: unknown) => ({ schemaVersion: 1, items: [], nextCursor: null, refusals })
+  const row = { id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh', moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-run-rejected', sentenceKey: 'request-refusal:analysis-run-rejected' }
+
+  it('accepts a page with the column, and keeps the rows', () => {
+    const result = sanitizePage(page([row]))
+    expect(result?.state).toBe('available')
+    expect(result?.state === 'available' ? result.page.refusals : undefined).toEqual([row])
+  })
+
+  it('rejects the whole column when one row is malformed, instead of showing half', () => {
+    expect(sanitizePage(page([row, { ...row, occurredAt: 'not-a-time' }]))).toBeUndefined()
+    expect(sanitizePage(page([{ ...row, extra: 1 }]))).toBeUndefined()
+  })
+
+  it('treats an absent column as "no column", not as "no refusals"', () => {
+    expect(sanitizePage({ schemaVersion: 1, items: [], nextCursor: null })?.state).toBe('available')
+  })
+})

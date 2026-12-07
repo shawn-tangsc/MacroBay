@@ -29,6 +29,8 @@ import { useMarketAnalysisSettings, type MarketAnalysisSettingsRefusal } from '.
 import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisRequestErrorBanner'
 import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { AnalysisEntryBadge } from './AnalysisEntryBadge'
+import { AnalysisFailuresView } from './AnalysisFailuresView'
+import type { AnalysisRefusalsText } from './AnalysisRefusalsBlock'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
 import { AnalysisTriggerStatusLine, type MarketAnalysisTriggerStatusText, type TriggerOriginNames } from './AnalysisTriggerStatusLine'
 import { TimelineRowBody } from './TimelineNarrativeBlocks'
@@ -60,6 +62,8 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   requestInitialAnalysis: string
   refreshAnalysis: string
   runTarget: AnalysisRunTargetText
+  /** 失败页那一栏「没跑起来」（请求被拒）：与运行失败角标不同（用户 2026-12-07）。 */
+  requestRefusals: AnalysisRefusalsText
   initialAnalysisQueued: string
   initialAnalysisUnavailable: string
   analysisRefreshFailed: string
@@ -167,6 +171,13 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
   const initialError = useDismissibleError(requestState === 'failed' && !hallRows)
   // `failed` 是「上一次读失败」，不是「一条都没有」（`useMarketAnalysisTimeline` 置真时不清 entries）；整块错误面只在真的一条都没有时出现。
   const listUnreadable = state.failed && state.entries.length === 0
+  /**
+   * 「请求被拒」那一行里的「哪一档」：走与时间轴行同一张徽记表（`analysisPosterBadgeNameOf`），
+   * 认不出（没有 moduleId）就写「来源未知」——不编一个模块名。
+   */
+  const moduleNameOfRefusal = (moduleId: string | null): string =>
+    analysisPosterBadgeNameOf(analysisPosterBadgeForRun({ moduleId, triggerKey: undefined }), resolveProductText)
+    ?? resolveProductText('pages.intelligence.portal.analysisWorkspace.triggerOrigin.unknown')
   const attemptError = useDismissibleError(Boolean(failedAttempt) && requestState !== 'loading' && requestState !== 'queued'
     && !state.loading && !state.failed && state.entries.length === 0)
   // While a run is in flight the action is unavailable, so its label stays the request it was:
@@ -408,26 +419,20 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
           {/* 两个页签：成功＝有正文的行，失败＝没有正文的行。两块面板都真渲染（Tabs 全部挂载、
               非活动的加 hidden），行渲染共用 `renderEntry`，分页与「加载更多」两边都在。 */}
           {failuresOnly
-            ? (timeline.failedRuns.loading && failedEntries.length === 0
-              ? <LoadingState label={text.loading} minHeight={160} />
-              : timeline.failedRuns.failed === true && failedEntries.length === 0
-                ? <StateView
-                  action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => void timeline.ensureFailedRuns() }}
-                  productReason={{
-                    key: 'mi.analysisTimeline.failedRunsUnreadable',
-                    resolve: (key, _params) => key === 'mi.analysisTimeline.failedRunsUnreadable'
-                      ? resolveProductText('pages.intelligence.portal.data.drawerUnavailable')
-                      : ''
-                  }}
-                  reasonCode="unreadable"
-                  size="md"
-                  state="error"
-                />
-                : failedEntries.length === 0
-                  // 没有失败就是一句话（用户 2026-11-30：别用平台空态——图标圈 +「这里还没有内容」
-                  // + 最小高度，把同一件事说两遍还占一大块）。
-                  ? <p className="mi-analysis-timeline__state">{resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns')}</p>
-                  : renderDays(failedEntries.slice(0, shownFailed.visible)))
+            ? <AnalysisFailuresView
+              emptyKind="sentence"
+              entries={failedEntries}
+              failed={timeline.failedRuns.failed === true}
+              formatTime={(iso) => formatTime(iso, 'minute')}
+              loading={timeline.failedRuns.loading}
+              moduleNameOf={moduleNameOfRefusal}
+              onRetry={() => void timeline.ensureFailedRuns()}
+              refusals={timeline.failedRuns.refusals}
+              renderDays={(entries) => renderDays(entries)}
+              resolveText={resolveProductText}
+              shown={failedEntries.slice(0, shownFailed.visible)}
+              text={{ loading: text.loading, noFailedRuns: resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns'), unreadable: resolveProductText('pages.intelligence.portal.data.drawerUnavailable'), refusals: text.requestRefusals }}
+            />
             // 四态互斥（用户 2026-12-07 16:0x：同一屏既「读取失败」又「这里还没有内容」）：
             // 空态由上面那块「一条都没有」负责，这里不再画第二个；读不出时更不许画。
             : embedded ? (listUnreadable || successEntries.length === 0
@@ -445,26 +450,20 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
             panels={{
               success: listUnreadable ? null : successEntries.length === 0 ? <StateView reasonCode="not-yet" size="md" state="empty" />
                 : <>{renderDays(successEntries.slice(0, shownSuccess.visible))}</>,
-              failed: timeline.failedRuns.loading && failedEntries.length === 0
-                ? <LoadingState label={text.loading} minHeight={160} />
-                : timeline.failedRuns.failed === true && failedEntries.length === 0
-                  // 读失败不是「没有失败」：给错误面与重试，别画成空。
-                  ? <StateView
-                    action={{ labelKey: STATE_VIEW_ACTION_KEYS.retry, onSelect: () => timeline.ensureFailedRuns() }}
-                    productReason={{
-                      key: 'mi.analysisTimeline.failedRunsUnreadable',
-                      resolve: (key, _params) => key === 'mi.analysisTimeline.failedRunsUnreadable'
-                        ? resolveProductText('pages.intelligence.portal.data.drawerUnavailable')
-                        : ''
-                    }}
-                    reasonCode="unreadable"
-                    size="md"
-                    state="error"
-                  />
-                  : failedEntries.length === 0
-                    ? <StateView reasonCode="not-yet" size="md" state="empty" />
-                    : <>{renderDays(failedEntries.slice(0, shownFailed.visible))}
-                      {timeline.failedRuns.loading ? <p role="status" className="mi-analysis-timeline__state">{text.loading}</p> : null}</>
+              failed: <AnalysisFailuresView
+                emptyKind="state"
+                entries={failedEntries}
+                failed={timeline.failedRuns.failed === true}
+                formatTime={(iso) => formatTime(iso, 'minute')}
+                loading={timeline.failedRuns.loading}
+                moduleNameOf={moduleNameOfRefusal}
+                onRetry={() => void timeline.ensureFailedRuns()}
+                refusals={timeline.failedRuns.refusals}
+                renderDays={(entries) => renderDays(entries)}
+                resolveText={resolveProductText}
+                shown={failedEntries.slice(0, shownFailed.visible)}
+                text={{ loading: text.loading, noFailedRuns: resolveProductText('pages.intelligence.portal.analysisTimeline.noFailedRuns'), unreadable: resolveProductText('pages.intelligence.portal.data.drawerUnavailable'), refusals: text.requestRefusals }}
+              />
             }}
           /> : null}
           {canPull ? <div className="mi-analysis-timeline__pull" ref={pullTarget}>

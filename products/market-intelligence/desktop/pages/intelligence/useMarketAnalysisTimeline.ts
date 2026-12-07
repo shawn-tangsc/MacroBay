@@ -17,7 +17,7 @@ import {
   type MarketAnalysisAttempt,
   type MarketAnalysisRunDetail,
   type MarketAnalysisTimelineDetail,
-  type MarketAnalysisTimelineEntry
+  type MarketAnalysisRequestRefusalView, type MarketAnalysisTimelineEntry
 } from '../../shared/ipc/marketAnalysisTimelineClient'
 import type { MarketAnalysisTimelineReadFailure } from '../../shared/ipc/marketAnalysisTimelineReadFailure'
 import { listFailedRuns } from '../../shared/ipc/marketAnalysisFailedRunClient'
@@ -77,6 +77,11 @@ export type FailedRunsState = Readonly<{
   entries: readonly MarketAnalysisTimelineEntry[]
   /** 日报那一栏：缺席＝读不到（走错误态）；空数组＝这段确实没有日报。 */
   briefings?: readonly MarketAnalysisBriefingEntry[]
+  /**
+   * 请求被拒那一栏（用户 2026-12-07）：**不是运行失败**，所以单独一栏、单独角标。
+   * 缺席＝这一版主进程没有这一栏（或读不到），空数组＝确实没有被拒。
+   */
+  refusals?: readonly MarketAnalysisRequestRefusalView[]
   nextCursor?: string | null
 }>
 
@@ -445,7 +450,10 @@ export function useMarketAnalysisTimeline(input: Readonly<{
           seen.add(key)
           return true
         })
-        return { loading: false, entries: [...existing, ...appended], nextCursor: result.page.nextCursor }
+        return {
+          loading: false, entries: [...existing, ...appended], nextCursor: result.page.nextCursor,
+          ...(result.page.refusals === undefined ? {} : { refusals: cursor === undefined ? result.page.refusals : current.refusals })
+        }
       })
     } finally {
       failedReading.current = false

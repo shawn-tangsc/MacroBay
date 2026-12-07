@@ -17,6 +17,7 @@ export type {
   MarketAnalysisAttempt,
   MarketAnalysisChangeView,
   MarketAnalysisFailedRunDetail,
+  MarketAnalysisRequestRefusalView,
   MarketAnalysisRunDetail,
   MarketAnalysisSettingsPatch,
   MarketAnalysisSettingsSaveResult,

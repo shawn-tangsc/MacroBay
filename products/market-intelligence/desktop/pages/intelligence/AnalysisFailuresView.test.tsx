@@ -1,0 +1,86 @@
+// @vitest-environment happy-dom
+import { act, createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { productText } from '../../shared/i18n/productText'
+import type { MarketAnalysisRequestRefusalView } from '../../shared/ipc/marketAnalysisTimelineViews'
+import { AnalysisFailuresView } from './AnalysisFailuresView'
+
+/**
+ * 失败页合并两类（用户 2026-12-07：「被拒了也要能在明细里看到哪一档、为什么」）。
+ *
+ * 三条反向：
+ * ① 拒绝后明细里查不到这一行 → 红；
+ * ② 把请求级拒绝画成运行失败（时间轴出现假运行）→ 红：它必须是**另一栏**，不带运行行结构；
+ * ③ 两类角标不可区分 → 红：拒绝那栏是「没跑起来」，与运行的「失败」不是同一个词。
+ */
+const text = productText['zh-CN'].pages.intelligence.portal.analysisTimeline
+let root: Root | undefined
+
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  root = undefined
+  document.body.replaceChildren()
+})
+
+const refusal = (overrides: Partial<MarketAnalysisRequestRefusalView> = {}): MarketAnalysisRequestRefusalView => ({
+  id: 'mi-rr-1', occurredAt: '2026-12-07T09:40:00.000Z', triggerKey: 'manual.refresh',
+  moduleId: 'market-state', reason: 'run-rejected', errorCode: 'analysis-event-group-not-found',
+  sentenceKey: 'request-refusal:analysis-event-group-not-found', ...overrides
+})
+
+async function render(refusals: readonly MarketAnalysisRequestRefusalView[]): Promise<HTMLElement> {
+  const host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root?.render(createElement(AnalysisFailuresView, {
+    emptyKind: 'sentence',
+    entries: [], shown: [],
+    failed: false, loading: false,
+    formatTime: (iso: string) => iso.slice(11, 16),
+    moduleNameOf: (moduleId: string | null) => moduleId === 'market-state' ? '🐭 子鼠 · 市场状态' : text.triggerOrigin.unknown,
+    onRetry: vi.fn(),
+    refusals,
+    renderDays: () => createElement('div', { 'data-run-days': 'true' }),
+    resolveText: (key: string) => (key.endsWith('requestRefusals.badge') ? text.requestRefusals.badge : ''),
+    text: {
+      loading: text.loading, noFailedRuns: text.noFailedRuns,
+      unreadable: productText['zh-CN'].pages.intelligence.portal.data.drawerUnavailable,
+      refusals: text.requestRefusals
+    }
+  })))
+  return host
+}
+
+describe('失败页合并「请求被拒」', () => {
+  it('shows the refused chain and the reason, not just an empty page', async () => {
+    const host = await render([refusal()])
+    const row = host.querySelector('[data-refusal="analysis-event-group-not-found"]')
+    expect(row).not.toBeNull()
+    expect(row!.textContent).toContain('🐭 子鼠 · 市场状态')
+    expect(row!.textContent).toContain(text.requestRefusals.rows['analysis-event-group-not-found'])
+    expect(row!.textContent).toContain('09:40')
+  })
+
+  it('marks it as "did not start", never as a run that failed', async () => {
+    const host = await render([refusal()])
+    const badge = host.querySelector('[data-refusal-badge]')
+    expect(badge?.textContent).toBe(text.requestRefusals.badge)
+    // 不是运行失败：这一栏与时间轴行结构无关（没有 entry、没有「解析失败」）。
+    expect(host.querySelector('[data-entry-status]')).toBeNull()
+    expect(host.textContent).not.toContain(text.failureReasons['analysis-provider-error'] ?? '__none__')
+  })
+
+  it('falls back to a sentence with an action when the code has no copy', async () => {
+    const host = await render([refusal({ errorCode: 'analysis-unknown-code' })])
+    const row = host.querySelector('[data-refusal="analysis-unknown-code"]')
+    expect(row!.textContent).toContain('可以稍后重试')
+  })
+
+  it('keeps the plain empty sentence when there is neither a run failure nor a refusal', async () => {
+    const host = await render([])
+    expect(host.textContent).toContain(text.noFailedRuns)
+    expect(host.querySelector('[data-refusal]')).toBeNull()
+  })
+})

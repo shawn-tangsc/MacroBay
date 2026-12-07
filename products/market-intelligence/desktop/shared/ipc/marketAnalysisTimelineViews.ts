@@ -170,6 +170,16 @@ export type MarketAnalysisBroadcastEntry = Readonly<{
 export const marketAnalysisBroadcastTiers = Object.freeze(['24h', '2h', '1h', '10min', 'manual', 'daytype', 'other'] as const)
 export type MarketAnalysisBroadcastTier = (typeof marketAnalysisBroadcastTiers)[number]
 
+export type MarketAnalysisRequestRefusalView = Readonly<{
+  id: string
+  occurredAt: string
+  triggerKey: string
+  moduleId: string | null
+  reason: string
+  errorCode: string
+  sentenceKey: string
+}>
+
 export type MarketAnalysisTimelinePage = Readonly<{
   schemaVersion: 1
   items: readonly MarketAnalysisTimelineEntry[]
@@ -177,6 +187,11 @@ export type MarketAnalysisTimelinePage = Readonly<{
   briefings?: readonly MarketAnalysisBriefingEntry[]
   /** 日历播报那一栏：同样的规矩——缺席＝读不到，空数组＝这段确实没有播报。 */
   broadcasts?: readonly MarketAnalysisBroadcastEntry[]
+  /**
+   * 请求被拒的行（用户 2026-12-07）：被拒的那一次**没有运行**，所以它不是时间轴条目，
+   * 只挂在失败页上、与运行失败分开显示。缺席＝这一版主进程没有这一栏。
+   */
+  refusals?: readonly MarketAnalysisRequestRefusalView[]
   nextCursor: string | null
 }>
 

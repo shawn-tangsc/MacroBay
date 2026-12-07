@@ -61,6 +61,24 @@ const MAX_CHANGE_FACTS = 200
 export { sanitizeSettings } from './marketAnalysisSettingsSanitizer'
 
 /** 时间轴一页。可选键（如 `briefings`）由 `marketAnalysisTimelinePageFields` 一处登记。 */
+/**
+ * 请求被拒那一栏：**整栏要么全认、要么整栏当没带**（一行的形状不对就不能半栏上屏）。
+ * 它不是时间轴条目：没有状态机、没有快照，字段就是这七样。
+ */
+function sanitizeRequestRefusals(value: unknown): NonNullable<MarketAnalysisTimelinePage['refusals']> | undefined {
+  if (!Array.isArray(value) || value.length > 200) return undefined
+  const rows: NonNullable<MarketAnalysisTimelinePage['refusals']>[number][] = []
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined
+    const row = item as Record<string, unknown>
+    if (!isExactRecord(row, ['id', 'occurredAt', 'triggerKey', 'moduleId', 'reason', 'errorCode', 'sentenceKey'])) return undefined
+    if (!isText(row.id) || !isCanonicalTime(row.occurredAt) || !isText(row.triggerKey) || !isText(row.reason) || !isText(row.errorCode) || !isText(row.sentenceKey)) return undefined
+    if (row.moduleId !== null && !isText(row.moduleId)) return undefined
+    rows.push({ id: row.id, occurredAt: row.occurredAt, triggerKey: row.triggerKey, moduleId: row.moduleId as string | null, reason: row.reason, errorCode: row.errorCode, sentenceKey: row.sentenceKey })
+  }
+  return rows
+}
+
 export function sanitizePage(value: unknown): { state: 'available'; page: MarketAnalysisTimelinePage } | undefined {
   // 允许的键＝必选三把＋可选 `briefings` / `broadcasts`：多出别的键仍是「这一页不是我们认识的形状」。
   if (!isExactRecordWithOptionals(value, marketAnalysisTimelinePageFields.required, marketAnalysisTimelinePageFields.optional)) return undefined
@@ -69,9 +87,11 @@ export function sanitizePage(value: unknown): { state: 'available'; page: Market
   if (items.some((item) => !item)) return undefined
   const briefings = value.briefings === undefined ? undefined : sanitizeBriefingEntries(value.briefings)
   if (value.briefings !== undefined && briefings === undefined) return undefined
+  const refusals = value.refusals === undefined ? undefined : sanitizeRequestRefusals(value.refusals)
+  if (value.refusals !== undefined && refusals === undefined) return undefined
   const broadcasts = value.broadcasts === undefined ? undefined : sanitizeBroadcastEntries(value.broadcasts)
   if (value.broadcasts !== undefined && broadcasts === undefined) return undefined
-  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }) } }
+  return { state: 'available', page: { schemaVersion: 1, items: items as MarketAnalysisTimelineEntry[], nextCursor: value.nextCursor, ...(briefings === undefined ? {} : { briefings }), ...(broadcasts === undefined ? {} : { broadcasts }), ...(refusals === undefined ? {} : { refusals }) } }
 }
 
 

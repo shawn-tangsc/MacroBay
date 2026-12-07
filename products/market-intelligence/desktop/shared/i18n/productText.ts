@@ -280,6 +280,20 @@ mi: miText['zh-CN'],
              * 五项＝能**空跑**的五条链路；辰龙（要绑一场具体发布）与申猴（按新闻条目触发）不在里面，
              * 守卫钉住。徽记由组件从时间轴同一张表取，这里只写名字。
              */
+            /** 失败页上「请求被拒」那一栏（用户 2026-12-07）：角标与运行失败不同，每行说清哪一档、为什么。 */
+            requestRefusals: {
+              title: '没跑起来（请求被拒）', badge: '没跑起来',
+              rows: {
+                'analysis-event-group-not-found': '这一档今天还没有自己的组，请求没有开始',
+                'analysis-not-eligible': '现在没有可分析的条目，请求没有开始',
+                'analysis-not-enabled': '分析总开关是关的，请求没有开始',
+                'analysis-provider-not-ready': '还没有可用的模型，请求没有开始',
+                'analysis-already-available': '同一档正在跑（或已有结论），这次没有再排',
+                'analysis-run-rejected': '这次跑过了但没成，原因在下面那条运行失败里',
+                'analysis-invalid-request': '这次请求的形状不对（我们这边的问题），没有开始'
+              },
+              fallback: '这次请求没通过（原因：{code}）；可以稍后重试，或先看「最近一次判定」。'
+            },
             runTarget: {
               aria: '选择这次分析跑哪一档',
               options: {
@@ -897,6 +911,7 @@ mi: miText['zh-CN'],
             positioning: {
               title: '永续持仓与资金费率',
               ratioTitle: '多空比',
+              ratioHowTo: '三条线一起看：都在 1 之上是多头占优，分岔说明大户和全市场看法不一样',
               ratioWindow: '近 7 天 · 1 小时一点',
               ratioBalance: '1.0',
               ratioChartAria: '多空比三条线：大户持仓比、大户账户比、全市场账户比',
@@ -906,6 +921,13 @@ mi: miText['zh-CN'],
               ratioRetry: '重试',
               ratioLoading: '正在读取多空比…',
               footprintTitle: '成交密集带',
+              footprintAssetGroup: '成交密集带看哪个资产',
+              liquidationToggle: '清算层',
+              liquidationEstimated: '估算',
+              liquidationNote: '模型估算的密集清算价位，不是交易所的强平数据；只当参考，别当事实',
+              liquidationNoteLabel: '清算层的口径说明',
+              liquidationUnavailable: '清算层这次没读到。',
+              liquidationEmpty: '近 7 天没有清算估算档位。',
               footprintWindow: '近 7 天 · 1 小时一根',
               footprintHowTo: '看最粗那一条落在哪个价位：那是这七天成交堆得最多的地方',
               footprintBuy: '主动买',
@@ -2437,6 +2459,20 @@ mi: miText['en-US'],
             retryAnalysis: 'Retry analysis', attemptFailed: 'Last analysis was not published',
             failureReasons: { 'analysis-trigger-ledger-unreadable': 'The trigger record could not be read (a read failure on our side), so this analysis did not run. Try again.', 'analysis-invalid-output-schema': 'This version failed validation. The details panel names the part that failed; run it again with “Analyze again”.', 'analysis-invalid-json': 'The model reply was not valid JSON (it may have been cut off), so it was not published. Retry.', 'analysis-missing-evidence': 'The analysis output did not match the frozen evidence, so it was not published. The run\'s conversation shows which reference did not match.', 'analysis-provider-not-ready': 'No usable model was available, so this analysis did not start. Check that the selected model is available.', 'analysis-provider-error': 'The model service returned an error, so this analysis did not finish. Try again shortly.', 'analysis-timeout': 'Model invocation timed out. Retry.', 'analysis-empty-answer': 'The model returned no answer this time. Retry.', failureAuthor: '{who} · this edition: ', failureAuthorUnknown: 'No author was recorded for this run: ', 'analysis-cancelled': 'The analysis was interrupted (app closed or task cancelled). Retry.' },
             /** The "Analyze now" chain picker (user, 2026-12-07): five chains that can run with nothing bound. */
+            /** Request refusals in the failure view (user, 2026-12-07): a different badge from run failures. */
+            requestRefusals: {
+              title: 'Did not start (request refused)', badge: 'Did not start',
+              rows: {
+                'analysis-event-group-not-found': 'This chain has no group for today yet, so the request did not start',
+                'analysis-not-eligible': 'There is no analysable item right now, so the request did not start',
+                'analysis-not-enabled': 'Analysis is switched off, so the request did not start',
+                'analysis-provider-not-ready': 'No usable model is available, so the request did not start',
+                'analysis-already-available': 'That chain is already running (or already has a conclusion), so nothing new was queued',
+                'analysis-run-rejected': 'The run did start and did not finish — see the run failure below',
+                'analysis-invalid-request': 'The request was malformed (our side), so it did not start'
+              },
+              fallback: 'The request did not go through (reason: {code}); try again later, or check the latest decision.'
+            },
             runTarget: {
               aria: 'Choose which analysis to run',
               options: {
@@ -2996,6 +3032,7 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
             positioning: {
               title: 'Perpetual positioning & funding',
               ratioTitle: 'Long/short ratio',
+              ratioHowTo: 'Read the three together: all above 1 means longs dominate; when they split, large traders and the wider market disagree',
               ratioWindow: 'Last 7 days · one point an hour',
               ratioBalance: '1.0',
               ratioChartAria: 'Three long/short ratio lines: top-trader positions, top-trader accounts, all accounts',
@@ -3005,6 +3042,13 @@ loadMore: 'Load more', selectEntry: 'Select a timeline entry to view details.',
               ratioRetry: 'Retry',
               ratioLoading: 'Reading the long/short ratio…',
               footprintTitle: 'Volume by price',
+              footprintAssetGroup: 'Which asset the volume-by-price chart shows',
+              liquidationToggle: 'Liquidation layer',
+              liquidationEstimated: 'estimated',
+              liquidationNote: 'Model-estimated liquidation clusters, not exchange liquidation data; treat it as a reference, not a fact',
+              liquidationNoteLabel: 'How the liquidation layer is estimated',
+              liquidationUnavailable: 'The liquidation layer could not be read this time.',
+              liquidationEmpty: 'No estimated liquidation levels in the last 7 days.',
               footprintWindow: 'Last 7 days · one bar an hour',
               footprintHowTo: 'Look at where the widest band sits: that is where the most volume traded in these seven days',
               footprintBuy: 'Aggressive buy',
