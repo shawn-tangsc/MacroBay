@@ -149,6 +149,9 @@ mi: miText['zh-CN'],
               value: {
                 observedPct: '15 分钟变化', thresholdPct: '阈值', observedRelativeFraction: '相对偏离', thresholdRelativeFraction: '阈值',
                 ratePct: '本次费率', previousRatePct: '上次费率', strongDropPct: '持仓跌幅', priceChangePct: '价格变化',
+                // 强平代理的观测值：判定那一刻写进账本的三个数（`openInterestSignals.ts`）。
+                // 「持仓跌幅」这个名字属于强平阈值那条常量，观测值不能沿用——阈值与观测混名，读者会把线读成读数。
+                dropPct: '15 分钟持仓变化', volumeMultiple: '量能倍数', notionalUsd: '持仓名义额',
                 strength: '情绪强度', dueOffsetMinutes: '发布后分钟'
               }
             }, changeFacts: '发生变化的字段', changeStructural: '结构性变化', changeDomainAdded: '新增缺失域', changeDomainRemoved: '恢复缺失域', changeCaveatAdded: '新增数据限制', changeCaveatRemoved: '解除数据限制', changeEvidenceAdded: '新增证据', changeEvidenceRemoved: '移除证据', changeObservationsAdded: '新增观测', changeObservationsRemoved: '退出窗口',
@@ -2293,6 +2296,7 @@ mi: miText['en-US'],
               value: {
                 observedPct: '15-minute change', thresholdPct: 'threshold', observedRelativeFraction: 'relative deviation', thresholdRelativeFraction: 'threshold',
                 ratePct: 'current rate', previousRatePct: 'previous rate', strongDropPct: 'open interest drop', priceChangePct: 'price change',
+                dropPct: '15-minute open interest change', volumeMultiple: 'volume multiple', notionalUsd: 'notional open interest',
                 strength: 'sentiment strength', dueOffsetMinutes: 'minutes after release'
               }
             }, changeFacts: 'Fields that changed', changeStructural: 'Structural changes', changeDomainAdded: 'Missing domains added', changeDomainRemoved: 'Missing domains resolved', changeCaveatAdded: 'Data caveats added', changeCaveatRemoved: 'Data caveats cleared', changeEvidenceAdded: 'Evidence added', changeEvidenceRemoved: 'Evidence removed', changeObservationsAdded: 'Observations added', changeObservationsRemoved: 'Left the window',

@@ -510,3 +510,46 @@ describe('发布解读四段', () => {
     expect(titles).not.toContain('后面 8 小时预期')
   })
 })
+
+describe('the trigger basis line names the reading a reader acts on', () => {
+  /**
+   * 一条**真实账本行**（2026-12-05T12:15Z 那次 ETH 强平嫌疑，medium），values 原样照抄
+   * `mi_analysis_trigger_ledger.evidence_json`。用真行而不是手捏两只数，是为了钉住生产者的
+   * 键名与文案表对得上——这一处错的表现是「句子照样出，最关键的那个数不见了」，
+   * 界面上看起来完全正常（2026-12-07 实测发现持仓跌幅整句丢了）。
+   */
+  const realRow = {
+    ruleId: 'oi-liquidation-proxy',
+    values: {
+      dropPct: -2.26,
+      volumeMultiple: 2.91,
+      notionalUsd: 3698720294.089145,
+      priceUsd: 1329.97,
+      priceChangePct: -1.66
+    }
+  } as const
+
+  it('renders the open interest drop and the volume multiple, not just the rule name', () => {
+    // 运行行带 `moduleId`（2026-12-05 那批新增行都带）→ 分类念「戌狗 · 永续持仓」；
+    // 缺 moduleId 的老行落「来源未知」，但依据那半句照样得念全。
+    const base = detail({}, 'signal.open-interest.oi-liquidation-proxy', realRow)
+    render({ ...base, run: { ...base.run, moduleId: 'open-interest' } } as MarketAnalysisTimelineDetail)
+    const row = host.querySelector('[data-role="trigger-origin"]')!
+    const rendered = row.textContent ?? ''
+    // 规则名说「是什么」，这两条说「有多大」——只有规则名的那一行判不出要不要接飞刀。
+    expect(rendered).toContain(text.triggerOrigin.rule['oi-liquidation-proxy']!)
+    expect(rendered).toContain(`${text.triggerOrigin.value.dropPct} ${(-2.26).toLocaleString('zh-CN', { maximumFractionDigits: 4 })}%`)
+    expect(rendered).toContain(`${text.triggerOrigin.value.volumeMultiple} ${(2.91).toLocaleString('zh-CN', { maximumFractionDigits: 4 })}`)
+  })
+
+  it('keeps observation names apart from threshold names', () => {
+    // 观测值与当时用的线不许同名：同名那句话读起来就是「跌幅 −2.26，超过跌幅 −1.5」。
+    const values = text.triggerOrigin.value as Readonly<Record<string, string>>
+    for (const key of ['dropPct', 'volumeMultiple', 'notionalUsd']) {
+      expect(values[key], key).toBeTruthy()
+    }
+    expect(values.dropPct).not.toBe(values.strongDropPct)
+    expect(values.dropPct).not.toBe(values.thresholdPct)
+    expect(values.volumeMultiple).not.toBe(values.thresholdPct)
+  })
+})
