@@ -12,6 +12,7 @@ import { SUMMARY_OPTIONAL_FIELDS, SUMMARY_REQUIRED_FIELDS } from './marketAnalys
 import { marketAnalysisRunViewFields } from './marketAnalysisRunViewFields'
 import { marketAnalysisSectionFields } from '../../../contracts/analysisOutputSectionFields'
 import { readSessionExtras } from './marketAnalysisSessionNarrativeRead'
+import { sanitizeSignalBasis } from './marketAnalysisSignalBasisSanitizer'
 import { marketAnalysisConclusionFields } from '../../../contracts/analysisOutputSectionFields'
 import { marketAnalysisChangeFactRequiredKeys, marketAnalysisChangeViewFields } from '../../../contracts/marketAnalysisChangeViewFields'
 import {
@@ -96,7 +97,10 @@ function sanitizeTriggerStatus(value: unknown): MarketAnalysisTriggerStatus | nu
   const slotOpenAt = typeof status.slotOpenAt === 'string' && isCanonicalTime(status.slotOpenAt) ? status.slotOpenAt : undefined
   return {
     triggerKey: status.triggerKey, reasonCode: status.reasonCode, decidedAt: status.decidedAt,
-    ...(slotOpenAt ? { slotOpenAt, slotDelayed: status.slotDelayed === true } : {})
+    ...(slotOpenAt ? { slotOpenAt, slotDelayed: status.slotDelayed === true } : {}),
+    ...(sanitizeSignalBasis((status as Record<string, unknown>).signalBasis) === undefined
+      ? {}
+      : { signalBasis: sanitizeSignalBasis((status as Record<string, unknown>).signalBasis) })
   }
 }
 

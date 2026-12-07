@@ -18,7 +18,26 @@ export type AnalysisTriggerStatusText = Readonly<{
   slotLateBy: string
   slotLateByMinutes: string
   reasons: Record<string, string>
+  /** 规则依据：「规则名（数据日）」，没有数据日就用不带括号的那条。缺省退回原因句。 */
+  signalBasisRule?: string
+  signalBasisRuleNoDay?: string
+  /** 规则名与读数之间、两条读数之间的分隔（一条规则 + 读数读起来是一句话）。 */
+  signalBasisSeparator?: string
 }>
+
+/** 规则名与读数名那一组（与详情同一份文案键）：内部 id 不上屏。 */
+export type TriggerOriginNames = Readonly<{
+  rule: Record<string, string>
+  value: Record<string, string>
+  ruleUnnamed: string
+}>
+
+/**
+ * 时间轴文案里「最近一次判定」那一组（与 `AnalysisTriggerStatusText` 同形）。
+ *
+ * 时间轴组件已到 500 行体积门禁，而这一组只服务这一行：类型放这里，时间轴 import 即可。
+ */
+export type MarketAnalysisTriggerStatusText = AnalysisTriggerStatusText
 
 /**
  * 盘口开跑晚了多久。**只用已有两列算**（`slotOpenAt` 与 `decidedAt`），缺一边就不写——
@@ -41,18 +60,56 @@ export function slotDelayNoteOf(
     : text.slotLateBy.replace('{minutes}', String(minutes)).replace('{seconds}', String(seconds))
 }
 
+/**
+ * 「刚刚发生了什么」：**哪条规则 + 哪个数据日 + 关键读数**（用户 2026-12-07 原话）。
+ *
+ * 读数只念账本里真有的（`signalBasis.readings`）；没有就只写规则名与数据日——
+ * 拿一个看起来合理的数字补上，比不写更糟。规则名走文案表，内部 id 不上屏。
+ */
+function signalBasisText(
+  basis: NonNullable<MarketAnalysisTriggerStatus['signalBasis']>,
+  text: AnalysisTriggerStatusText,
+  names: Readonly<{ ruleNames: Record<string, string>; valueNames: Record<string, string>; ruleUnnamed: string }>
+): string {
+  const rule = names.ruleNames[basis.ruleId] ?? names.ruleUnnamed
+  const ruleOnly = text.signalBasisRuleNoDay ?? '{rule}'
+  const ruleWithDay = text.signalBasisRule ?? '{rule}'
+  const head = basis.dataDay === undefined
+    ? ruleOnly.replace('{rule}', rule)
+    : ruleWithDay.replace('{rule}', rule).replace('{day}', basis.dataDay)
+  const readings = basis.readings.map((reading) => {
+    const label = names.valueNames[reading.key] ?? reading.key
+    const percent = /pct|percent/iu.test(reading.key)
+    return `${label} ${reading.value.toLocaleString()}${percent ? '%' : ''}`
+  })
+  // 规则名与读数之间、读数之间都只用同一个分隔：多一种写法，读者就要多解析一次。
+  return [head, ...readings].join(text.signalBasisSeparator ?? ' · ')
+}
+
 export function AnalysisTriggerStatusLine(input: Readonly<{
   status: MarketAnalysisTriggerStatus
   text: AnalysisTriggerStatusText
   /** 读者点的那一下是**一次性时刻**，读作时间而不是「起」。 */
   oneOff: boolean
   formatDecidedAt: (instant: string) => string
+  /**
+   * 规则名与读数名（文案表 `triggerOrigin.rule` / `.value`）：内部 id 不上屏。
+   * 缺省时整块不出现（退回原因句）——部分文案对象没有这一组，不能因此抛错。
+   */
+  ruleNames?: Record<string, string>
+  valueNames?: Record<string, string>
+  ruleUnnamed?: string
 }>): React.ReactElement {
   const { status, text } = input
   const delay = slotDelayNoteOf(status, text)
   const decidedSuffix = input.oneOff ? '' : ` ${text.since}`
+  // 规则信号那几行：说出「哪条规则 + 哪天 + 什么读数」；其余档位照旧念原因句。
+  const basis = status.signalBasis === undefined
+    || input.ruleNames === undefined || input.valueNames === undefined || input.ruleUnnamed === undefined
+    ? undefined
+    : signalBasisText(status.signalBasis, text, { ruleNames: input.ruleNames, valueNames: input.valueNames, ruleUnnamed: input.ruleUnnamed })
   return <small className="mi-analysis-timeline__trigger-status" data-trigger-status={status.reasonCode}>
-    {text.label}：{text.reasons[status.reasonCode]}
+    {text.label}：{basis ?? text.reasons[status.reasonCode]}
     {delay === undefined ? null : ` · ${delay}`}
     {status.slotOpenAt === undefined ? `（${input.formatDecidedAt(status.decidedAt)}${decidedSuffix}）` : null}
   </small>

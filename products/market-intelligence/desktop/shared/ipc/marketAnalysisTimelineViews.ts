@@ -94,6 +94,15 @@ export type MarketAnalysisTriggerStatus = Readonly<{
   /** Which open a session-slot run served, and whether it was caught up rather than on time. */
   slotOpenAt?: string
   slotDelayed?: boolean
+  /**
+   * 规则信号那几行的依据（用户 2026-12-07：「触发也要说明，刚刚发生了什么事儿」）：
+   * 哪条规则 + 哪个数据日 + 关键读数。证据里没有读数就只写规则名与数据日，绝不补数。
+   */
+  signalBasis?: Readonly<{
+    ruleId: string
+    dataDay?: string
+    readings: readonly Readonly<{ key: string; value: number }>[]
+  }>
 }>
 
 

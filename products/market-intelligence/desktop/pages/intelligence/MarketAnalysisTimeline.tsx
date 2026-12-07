@@ -30,7 +30,7 @@ import { AnalysisRequestErrorBanner, useDismissibleError } from './AnalysisReque
 import { AnalysisRequestStatusNote } from './AnalysisRequestStatusNote'
 import { AnalysisEntryBadge } from './AnalysisEntryBadge'
 import { AnalysisRunTargetButton, type AnalysisRunTargetText } from './AnalysisRunTargetButton'
-import { AnalysisTriggerStatusLine } from './AnalysisTriggerStatusLine'
+import { AnalysisTriggerStatusLine, type MarketAnalysisTriggerStatusText, type TriggerOriginNames } from './AnalysisTriggerStatusLine'
 import { MarketAnalysisSettingsDialog } from './MarketAnalysisSettingsDialog'
 
 export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
@@ -42,6 +42,11 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   empty: string
   /** Optional so partial text objects used outside the full i18n bundle still type-check. */
   readTrace?: string
+  /**
+   * 规则名与读数名（与详情同一组文案键）：时间轴那一行要说「哪条规则 + 哪天 + 什么读数」。
+   * 可选——部分文案对象没有这一组，缺省时只念原因句。
+   */
+  triggerOrigin?: TriggerOriginNames
   /** 列表区不再有可见标题（用户 2026-11-18）；这个键只留作可访问名以外的历史字段。 */
   timeline: string
   /** 两个页签：成功（有正文的行）与失败（没有正文的行）。 */
@@ -92,19 +97,8 @@ export type MarketAnalysisTimelineText = AnalysisTimelineText & Readonly<{
   evidenceCount: string
   analysisRun: string
   loadMore: string
-  triggerStatus: {
-    label: string
-    since: string
-    slotOpen: string
-    slotDelayed: string
-    /** 盘口准时开跑（判定与开盘相差不到 1 分钟）。 */
-    slotOnTime: string
-    /** 晚开跑：`这次晚 {minutes} 分 {seconds} 秒开跑`。 */
-    slotLateBy: string
-    /** 整分钟时省掉秒：`这次晚 {minutes} 分开跑`。 */
-    slotLateByMinutes: string
-    reasons: Record<string, string>
-  }
+  /** 「最近一次判定」那一组（含规则依据）；类型住在组件旁边，这里只引用。 */
+  triggerStatus: MarketAnalysisTriggerStatusText
   /**
    * Names for the event kinds. Optional so a partial text object (a test, an older bundle) still
    * renders: the caption then falls back to the event's own subject.
@@ -312,6 +306,11 @@ export function MarketAnalysisTimeline({ onBack, text, timeline, onSelect, onOpe
         text={text.triggerStatus}
         oneOff={oneOffTriggerReasons.has(entry.triggerStatus.reasonCode)}
         formatDecidedAt={(instant) => formatTime(instant, 'second')}
+        {...(text.triggerOrigin === undefined ? {} : {
+          ruleNames: text.triggerOrigin.rule,
+          valueNames: text.triggerOrigin.value,
+          ruleUnnamed: text.triggerOrigin.ruleUnnamed
+        })}
       /> : null}
       </span>
       {selectable ? <ChevronRight className="mi-analysis-timeline__chevron" size={14} aria-hidden="true" /> : null}

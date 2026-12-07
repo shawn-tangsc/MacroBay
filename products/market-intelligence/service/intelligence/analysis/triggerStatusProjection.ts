@@ -1,3 +1,4 @@
+import { parseSignalEvidence } from '../../../contracts/moduleSignalEvidence'
 import { analysisTriggerSourcePolicy, isSignalTriggerKey } from './analysisTriggerSourcePolicy'
 import { analysisSchedulePolicy, slotForTriggerKey } from './analysisSchedulePolicy'
 import { slotInstantAtOrBefore } from './analysisSlotCoverage'
@@ -28,6 +29,8 @@ export type TriggerStatusRow = Readonly<{
   createdAt: string
   /** Set when the decision was recorded for one specific run; that is the strongest attribution. */
   analysisRunId?: string | null
+  /** 判定那一刻写下的读数（`moduleSignalEvidence` 的形状）；读者要知道「刚刚发生了什么」就靠它。 */
+  evidenceJson?: string | null
 }>
 
 export type TriggerStatus = Readonly<{
@@ -42,6 +45,20 @@ export type TriggerStatus = Readonly<{
   slotOpenAt?: string
   /** True when the run happened well after the open it served, i.e. it was caught up. */
   slotDelayed?: boolean
+  /**
+   * 规则信号那几行的依据：**哪条规则 + 哪个数据日 + 关键读数**（用户 2026-12-07：
+   * 「触发也要说明，刚刚发生了什么事儿」）。
+   *
+   * 只从账本证据里取，取不到就不写数——「规则触发」四个字看不出是哪条规则、哪天。
+   */
+  signalBasis?: Readonly<{
+    /** 规则 id（如 `etf-flow-anomaly`）；人话名字由渲染层的文案表给。 */
+    ruleId: string
+    /** 数据日（ETF 是交易日、稳定币是 UTC 数据日）；证据里没有就是 undefined。 */
+    dataDay?: string
+    /** 关键读数，最多两条；没有读数就是空数组（句子只写规则名 + 数据日）。 */
+    readings: readonly Readonly<{ key: string; value: number }>[]
+  }>
 }>
 
 /**
@@ -169,7 +186,47 @@ export function projectTriggerStatus(
   const candidates = forThisRun.length > 0 ? forThisRun : explainable.filter(row => !row.analysisRunId)
   if (candidates.length === 0) return null
   const latest = [...candidates].sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0]!
-  return withSlotOpen({ triggerKey: latest.triggerKey, reasonCode: latest.reasonCode, decidedAt: latest.createdAt }, run, timeZone)
+  const basis = signalBasisOf(latest)
+  return withSlotOpen({
+    triggerKey: latest.triggerKey,
+    reasonCode: latest.reasonCode,
+    decidedAt: latest.createdAt,
+    ...(basis === undefined ? {} : { signalBasis: basis })
+  }, run, timeZone)
+}
+
+/** 覆盖率那两个数不是「读数」：它们说窗口够不够，说「发生了什么」会把读者带偏。 */
+const COVERAGE_KEYS: ReadonlySet<string> = new Set(['coveredDays', 'requiredDays'])
+
+/**
+ * 规则信号那一行的依据：**只念账本里真有的东西**。
+ *
+ * 账本行的 `evidenceJson` 是判定那一刻写下的形状（`moduleSignalEvidence`），这里只挑：
+ * 规则 id（从触发键第三段取，和预算、账本同一个来源）、数据日（信号自己的 `observedAt` 的日期，
+ * 不是这一轮扫描的时刻）、最多两条读数。证据读不出来时**只给规则 id**——不补一个看起来合理的数。
+ */
+function signalBasisOf(row: TriggerStatusRow): TriggerStatus['signalBasis'] {
+  if (!isSignalTriggerKey(row.triggerKey)) return undefined
+  const ruleId = row.triggerKey.split('.')[2]
+  if (ruleId === undefined) return undefined
+  const raw = row.evidenceJson
+  if (raw === null || raw === undefined) return { ruleId, readings: [] }
+  const evidence = parseSignalEvidence(row.decision, raw)
+  if (evidence === null) return { ruleId, readings: [] }
+  // 两种形状：`skipped` 是一行读数，`queued` 是一批信号；取第一条，与「这次为什么跑」同一件事。
+  const reading = 'signals' in evidence ? evidence.signals[0] : evidence
+  if (reading === undefined) return { ruleId, readings: [] }
+  const values = (reading.values ?? {}) as Readonly<Record<string, number>>
+  const readings = Object.entries(values)
+    .filter(([key, value]) => !COVERAGE_KEYS.has(key) && typeof value === 'number' && Number.isFinite(value))
+    .slice(0, 2)
+    .map(([key, value]) => ({ key, value }))
+  const observedAt = (reading as { observedAt?: string }).observedAt
+  return {
+    ruleId,
+    ...(typeof observedAt === 'string' && observedAt.length >= 10 ? { dataDay: observedAt.slice(0, 10) } : {}),
+    readings
+  }
 }
 
 /**
