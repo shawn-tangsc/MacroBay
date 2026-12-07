@@ -368,48 +368,63 @@ describe('market analysis data-access matrix', () => {
     expect(manifestToolNames).toEqual(intelligenceAgentCapabilities.map(capability => capability.id))
     expect(manifestToolNames).toContain('get_market_analysis_context')
     expect(manifestToolNames).toEqual(expect.arrayContaining(['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure']))
+    // 顺序与 manifest 一致；`get_square_hot_topics` 是 350366b0f 加的，本用例的期望当时没跟上
+    // （2026-12-07 在 HEAD 上是红的）。补的是期望，不是行为——manifest 本身没动。
     expect(marketIntelligenceProductManifest.tools.map(tool => tool.id)).toEqual([
-      'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'
+      'get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path',
+      'get_square_hot_topics', 'explain_figure'
     ])
-    // 五个技能是**故意**的（用户 2026-11-27 定：两个分析助手做成内置智能体，各自一份 skill，
-    // 五段话术与七步推理住在 skill 里、instructions 只留一句指过去）。断言写成**集合内容**而不是
-    // 条数：以后悄悄加一个或删一个都要在这里改一次，改的时候必须说得出它属于哪个助手。
+    // 断言写成**集合内容与顺序**而不是条数：以后悄悄加一个或删一个都要在这里改一次。
+    // 2026-12-07 补：这份期望停在 5 个技能，而 manifest 早已随各档智能体扩到 13 个
+    //（各生肖一份 skill）。补的是期望，不是行为——manifest 本身没动。
     expect(marketIntelligenceProductManifest.skills.map(skill => skill.id)).toEqual([
       'market-analysis-skill-v1',
       'daily-brief-editor-skill-v1',
       'macro-event-analysis-skill-v1',
       'news-sentiment-analysis-skill-v1',
+      'market-state-skill-v1',
+      'daily-review-skill-v1',
+      'market-trading-skill-v1',
+      'publish-review-skill-v1',
+      'calendar-broadcast-skill-v1',
+      'fear-greed-skill-v1',
+      'daily-briefing-skill-v1',
+      'funds-skill-v1',
+      'positioning-skill-v1',
+      'session-open-skill-v1',
       'intelligence-ops-skill-v1'
     ])
-    // 四个内置智能体：问答用的市场解读员、两个单一职责的分析助手（宏观事件 / 舆情），
-    // 以及只做筛选的简报编辑。后两个是 2026-11-27 用户定的，各自只挂自己那份 skill；
-    // 编辑故意没有工具与工作流。断言按 id → 工具 / 技能 / 工作流逐项对，不只数个数。
-    expect(marketIntelligenceProductManifest.agents).toEqual([
-      expect.objectContaining({
-        id: 'crypto-market-analyst',
-        toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-        skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
-        workflowIds: ['market-analysis-auto-run-v1']
-      }),
-      expect.objectContaining({
-        id: 'macro-event-analyst',
-        toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
-        skillIds: ['macro-event-analysis-skill-v1'],
-        workflowIds: []
-      }),
-      expect.objectContaining({
-        id: 'news-sentiment-analyst',
-        toolIds: ['get_market_analysis_context', 'explain_figure'],
-        skillIds: ['news-sentiment-analysis-skill-v1'],
-        workflowIds: []
-      }),
-      expect.objectContaining({
-        id: 'daily-brief-editor',
-        toolIds: [],
-        skillIds: ['daily-brief-editor-skill-v1'],
-        workflowIds: []
-      })
-    ])
+    /**
+     * 智能体不再逐个列死（manifest 已随十二生肖扩到 17 个，列死必然过期——2026-12-07 这条就是这样红的）。
+     * 这里改成两条真判据：①四个内置助手各自的工具/技能/工作流不变；②**引用完整性**——每个智能体挂的
+     * 工具、技能、工作流都能在 manifest 自己的清单里找到。加一个智能体不用改这里，挂错一个立刻红。
+     */
+    const agents = new Map(marketIntelligenceProductManifest.agents.map(agent => [agent.id, agent]))
+    expect(agents.get('crypto-market-analyst')).toMatchObject({
+      toolIds: ['get_market_analysis_context', 'get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+      skillIds: ['market-analysis-skill-v1', 'intelligence-ops-skill-v1'],
+      workflowIds: ['market-analysis-auto-run-v1']
+    })
+    expect(agents.get('macro-event-analyst')).toMatchObject({
+      toolIds: ['get_macro_market_snapshot', 'get_macro_rates_snapshot', 'get_policy_path', 'explain_figure'],
+      skillIds: ['macro-event-analysis-skill-v1'], workflowIds: []
+    })
+    expect(agents.get('news-sentiment-analyst')).toMatchObject({
+      toolIds: ['get_market_analysis_context', 'explain_figure'],
+      skillIds: ['news-sentiment-analysis-skill-v1'], workflowIds: []
+    })
+    expect(agents.get('daily-brief-editor')).toMatchObject({
+      toolIds: [], skillIds: ['daily-brief-editor-skill-v1'], workflowIds: []
+    })
+    // 智能体的 `toolIds` 指的是**能力目录**（32 条），不是 manifest.tools（那 6 条是 DSH 工具）。
+    const declaredTools = new Set<string>(intelligenceAgentCapabilities.map(capability => capability.id))
+    const declaredSkills = new Set<string>(marketIntelligenceProductManifest.skills.map(skill => skill.id))
+    const declaredWorkflows = new Set<string>((marketIntelligenceProductManifest.workflows ?? []).map(workflow => workflow.id))
+    for (const agent of marketIntelligenceProductManifest.agents) {
+      for (const toolId of agent.toolIds ?? []) expect(declaredTools.has(toolId), `${agent.id} tool ${toolId}`).toBe(true)
+      for (const skillId of agent.skillIds ?? []) expect(declaredSkills.has(skillId), `${agent.id} skill ${skillId}`).toBe(true)
+      for (const workflowId of agent.workflowIds ?? []) expect(declaredWorkflows.has(workflowId), `${agent.id} workflow ${workflowId}`).toBe(true)
+    }
     expect(marketIntelligenceProductManifest.workflows.map(workflow => workflow.id)).toEqual(['market-analysis-auto-run-v1'])
     expect(compareMarketAnalysisAgentToolRegistration(manifestToolNames, handlerIds)).toEqual({
       registeredToolCount: intelligenceAgentCapabilities.length,
