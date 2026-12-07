@@ -431,83 +431,60 @@ describe('data sources live in the trigger line’s ⓘ, not in the body', () =>
 })
 
 /**
- * 盘口详情四段（用户 2026-12-06 21:3x）：有 `sessionNarrative` 就按四段显示（过去 8 小时 →
- * 后面 8 小时预期 → 原因 → 操作建议），没有的旧记录照旧六块；缺段写缺口句、不留空标题。
+ * 结论正文（用户 2026-12-07 定稿）：**四段各自成段、段间空一行、不写小标题**。
+ *
+ * 他要过「连成一坨」，当场否掉：「就不能换行吗？」——分段是为了让眼睛有落点，不是分模块。
+ * 所以这里钉三件：四段与顺序、段间恰好一个空行、正文里没有标题也没有标签。
  */
-describe('盘口四段', () => {
+describe('结论正文：四段成段', () => {
   const narrative = {
-    previous: 'BTC 过去 8 小时涨 2.79%，ETH 涨 3.70%。',
-    judgement: '杠杆在加仓，现货没跟。',
-    expectation: '后面 8 小时偏震荡。',
-    plan: '别追第一根。'
+    previous: '情绪仍在极端恐惧，6 分、比上一次低 2 点。',
+    judgement: '六条线索里三条同向，偏斜反着走。',
+    expectation: '仍按出清看；流出继续扩大，这条判断就作废。',
+    plan: '这份情绪对持仓的含义是先别追。'
   }
   const sessionDetail = (overrides: Record<string, unknown> = {}) => detail({
     sessionNarrative: narrative,
-    sessionPlan: { suggested: '等回踩确认再分批', avoid: '在第一根放量里追' },
+    sessionPlan: { suggested: '等确认再进', avoid: '追第一根' },
     ...overrides
   })
-  const groupIds = () => [...host.querySelectorAll('[data-analysis-group]')].map(node => node.getAttribute('data-analysis-group'))
-  const titles = () => [...host.querySelectorAll<HTMLElement>('[data-analysis-group] .collapsible-group__title')].map(node => node.textContent)
+  const paragraph = () => host.querySelector<HTMLElement>('[data-session-narrative]')?.textContent ?? ''
 
-  it('renders the four sections in the reader order, and does not fall back to the six blocks', () => {
+  it('renders one continuous paragraph — no blank lines, no per-part blocks, order kept', () => {
+    // 用户 2026-12-07：「我要的分析是一段人话，不是还要我点开详情看的东西。」
     render(sessionDetail())
-    expect(titles()).toEqual(['过去 8 小时', '后面 8 小时预期', '原因', '操作建议'])
-    expect(groupIds()).toEqual(['session-past', 'session-expectation', 'session-cause', 'session-plan'])
-    // 反向：有记录却仍按六块渲染 → 红。
-    for (const six of ['判断前提', '因果链', '证据与推导', '数据缺口', '本次变化', '情景与后续关注']) {
-      expect(titles()).not.toContain(six)
+    const text = paragraph()
+    expect(text).not.toContain('\n\n')
+    expect(text).not.toContain('\n')
+    // 顺序：现状 → 论据 → 判断 → 建议。
+    const order = ['情绪仍在极端恐惧', '六条线索', '仍按出清看', '这份情绪对持仓的含义'].map(piece => text.indexOf(piece))
+    expect(order.every(index => index >= 0)).toBe(true)
+    expect([...order].sort((left, right) => left - right)).toEqual(order)
+    // 动作两行并在同一段里，仍带「建议：/避免：」前缀。
+    expect(text).toContain('建议：等确认再进')
+    expect(text).toContain('避免：追第一根')
+  })
+
+  it('writes no heading and no section label', () => {
+    render(sessionDetail())
+    // 四段这一块里没有 <h3>（六块那套标题仍在，但四段不许有）。
+    expect(host.querySelector('[data-session-narrative] h3')).toBeNull()
+    for (const label of ['结论：', '论据：', '依据：', '判断：', '操作建议：']) {
+      expect(paragraph()).not.toContain(label)
     }
   })
 
-  it('puts 建议 and 避免 on their own lines under 操作建议', async () => {
-    render(sessionDetail())
-    const plan = host.querySelector<HTMLElement>('[data-analysis-group="session-plan"] .ant-collapse-header')!
-    await act(async () => { plan.click() })
-    const lines = [...host.querySelectorAll('[data-session-line]')].map(node => node.textContent)
-    expect(lines).toEqual(['建议：等回踩确认再分批', '避免：在第一根放量里追'])
-  })
-
-  it('keeps the heading and writes the gap sentence when a section came back empty', async () => {
+  it('keeps the paragraph and writes the gap sentence when one part came back empty', () => {
     render(sessionDetail({ sessionNarrative: { ...narrative, expectation: '   ' } }))
-    // 标题照旧在（顺序不乱），正文是缺口句——不许出现空标题。
-    expect(titles()).toContain('后面 8 小时预期')
-    const expectation = host.querySelector<HTMLElement>('[data-analysis-group="session-expectation"] .ant-collapse-header')!
-    await act(async () => { expectation.click() })
-    const body = host.querySelector('[data-analysis-group="session-expectation"]')!.textContent ?? ''
-    expect(body).toContain(text.sessionNarrative.missing)
+    // 缺件不许整段消失：原位写缺口句，仍是一段。
+    expect(paragraph()).toContain(text.sessionNarrative.missing)
+    expect(paragraph()).not.toContain('\n\n')
   })
 
   it('still renders the six blocks for a record without the four sections (history is not rewritten)', () => {
     render(detail({}))
-    // 旧记录：六块照旧（这份摘要只有部分块有内容，所以只核「哪些块在」而不是全等）。
-    expect(titles()).toContain('判断前提')
-    expect(titles()).toContain('因果链')
-    expect(titles()).toContain('本次变化')
-    expect(titles()).not.toContain('过去 8 小时')
-    expect(groupIds()).not.toContain('session-past')
-  })
-})
-
-/**
- * 辰龙那档（日历发布解读，用户 2026-12-06 22:2x）：同样是四段，但标题换成发布解读的四块。
- */
-describe('发布解读四段', () => {
-  it('uses the release headings when the narrative says it is a calendar event', () => {
-    render(detail({
-      sessionNarrative: {
-        kind: 'calendar-event',
-        previous: '美国 11 月 CPI 年率 3.3%，高于预期 3.2%。',
-        judgement: '10 年实际利率 1.92%，阈值 2.00%。',
-        expectation: 'CPI 超预期 → 加息预期升温；时滞 1–3 天。\n\n降息概率 42%。',
-        plan: '乐观：低；中性：中；悲观：低。'
-      },
-      sessionPlan: { suggested: '等确认再分批', avoid: '追第一根' }
-    }))
-    const titles = [...host.querySelectorAll<HTMLElement>('[data-analysis-group] .collapsible-group__title')].map(node => node.textContent)
-    expect(titles).toEqual(['这场发布', '关键变量', '传导与定价', '情景与动作'])
-    // 盘口那套标题一个都不许出现。
-    expect(titles).not.toContain('过去 8 小时')
-    expect(titles).not.toContain('后面 8 小时预期')
+    expect(host.querySelector('[data-session-narrative]')).toBeNull()
+    expect([...host.querySelectorAll('[data-analysis-group]')].map(node => node.getAttribute('data-analysis-group'))).not.toContain('session-past')
   })
 })
 

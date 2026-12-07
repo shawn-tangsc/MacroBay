@@ -1,19 +1,20 @@
 import type { ReactElement } from 'react'
 
 import type { MarketAnalysisTimelineDetail } from '../../shared/ipc/marketAnalysisTimelineViews'
-import type { SessionNarrativeTitles } from './analysisConclusionNarrativeTitles'
 
 /**
- * 结论正文的「人话四段」（外加读数触发时最前面那句「刚刚发生了什么」）。
+ * 结论正文：**一整段连续的人话**（用户 2026-12-07 定稿：「我要的分析是一段人话，不是还要我
+ * 点开详情看的东西」）。
  *
- * 从 `AnalysisConclusionDetail` 抽出来：那份文件已到 500 行体积门禁，而这一段自身语义完整——
- * 一段一段读的顺序（触发 → 结论 → 依据 → 判断 → 操作建议）只在这一处。
+ * 形态：
+ * - 一个自然段、**不分小标题、不空行**，句子按固定顺序连写：刚刚发生了什么/现在什么状态 →
+ *   谁跟谁同向（结论，不带数字）→ 依据（数字集中在这里）→ 什么情况说明判断作废 → 怎么做；
+ * - 每段内容在记录里仍是分开的字段（来源可查、缺口可追），**只在渲染时连成一段**；
+ * - 动作那段的「建议／避免」两行并进同一段（用句号收尾，不换行）；
+ * - 缺哪一件就在原位写具名缺口，不许整段不发；
+ * - 读数触发时最前面那句「刚刚发生了什么」也接在同一段里（手动触发一个字都不写）。
  *
- * 两条规矩写死在这里，不再靠各处记得：
- * - **读数触发**才有开头那句（手动触发一个字都不写，尤其不写「手动发起」）；
- * - **短版也是四段**（用户 2026-12-07：手动/自动都一样），动作段一句话。
- *
- * 动作两行的渲染留在详情组件里：那两行带 `data-session-line`，是推送与详情共用的同一份排版。
+ * 之前是「四段各自成段、段间空一行」——用户看图后否掉了：他要读一段，不想拼四块。
  */
 type Narrative = NonNullable<MarketAnalysisTimelineDetail['summary']>['sessionNarrative']
 
@@ -53,40 +54,52 @@ export function composeTriggerNote(
 
 export function AnalysisConclusionSessionNarrative(input: Readonly<{
   narrative: NonNullable<Narrative>
-  titles: SessionNarrativeTitles
+  /** 动作两行：完整版在 `sessionPlan`，与正文同一份排版。 */
+  plan: NonNullable<MarketAnalysisTimelineDetail['summary']>['sessionPlan']
+  /** 平静日短版：只印有内容的那几段（短版两段就两段）。 */
   quiet: boolean
   /** 读数触发时那句「刚刚触发：…」；手动触发是 undefined。 */
   triggerNote: string | undefined
-  /** 段标题 + 正文的渲染（`DetailGroup` 在详情组件里，这里只收一个渲染函数）。 */
-  renderSection: (id: string, title: string, value: string | undefined) => ReactElement
-  /** 完整版的动作两行（带 `data-session-line`，由详情组件渲染）；短版不印。 */
-  renderPlan: () => ReactElement
+  /** 某一段没答出来时写进那一段的缺口句（具名缺口，不整段消失）。 */
+  missingText: string
+  /** 动作两行的前缀（「建议：」「避免：」）：可见文案零字面量，从文案表传进来。 */
+  labels: Readonly<{ suggested: string; avoid: string }>
 }>): ReactElement {
-  const { narrative, titles, quiet, triggerNote, renderSection, renderPlan } = input
+  const { narrative, plan, quiet, triggerNote, missingText, labels } = input
+  const missing = missingText.trim()
+  const required = (value: string | undefined): string => {
+    const text = (value ?? '').trim()
+    return text === '' ? missing : text
+  }
+  const optional = (value: string | undefined): string | undefined => {
+    const text = (value ?? '').trim()
+    return text === '' ? undefined : text
+  }
+  /** 动作段：一句含义 + 段内两行（建议／避免）；整段都没有才算缺。 */
+  const planParagraph = (): string | undefined => {
+    const meaning = (narrative.plan ?? '').trim()
+    const suggested = (plan?.suggested ?? '').trim()
+    const avoid = (plan?.avoid ?? '').trim()
+    const lines = [
+      ...(meaning === '' ? [] : [meaning]),
+      ...(suggested === '' ? [] : [`${labels.suggested}${suggested}`]),
+      ...(avoid === '' ? [] : [`${labels.avoid}${avoid}`])
+    ]
+    // 段内两行（建议／避免）各占一行；段与段之间才空一行（用户 2026-12-07 定稿）。
+    return lines.length === 0 ? undefined : lines.map(line => (/[。！？.!?]$/u.test(line) ? line : `${line}。`)).join('\n')
+  }
+  const paragraphs = (quiet
+    ? [optional(narrative.previous), optional(narrative.judgement), optional(narrative.expectation), planParagraph()]
+    : [required(narrative.previous), required(narrative.judgement), required(narrative.expectation), planParagraph() ?? missing]
+  ).filter((paragraph): paragraph is string => paragraph !== undefined)
   return (
     <>
-      {/* 读数触发：正文最开头单独一句「刚刚发生了什么」（用户 2026-12-07）；手动没有。 */}
+      {/* 读数触发：正文最前面**单独一句**（用户 2026-12-07）；手动触发一个字都不写。 */}
       {triggerNote === undefined ? null : <p className="mi-analysis-timeline__trigger-note">{triggerNote}</p>}
-      {renderSection('session-past', titles.previous, narrative.previous)}
-      {quiet
-        // 短版四段：结论 → 依据 → 判断 → 操作建议（手动/自动都一样）。
-        ? <>
-          {renderSection('session-cause', titles.judgement, narrative.judgement)}
-          {renderSection('session-expectation', titles.expectation, narrative.expectation)}
-          {renderSection('session-plan', titles.plan, narrative.plan)}
-        </>
-        : narrative.kind === 'calendar-event' || narrative.kind === 'market-state'
-          || narrative.kind === 'fear-greed' || narrative.kind === 'positioning'
-          ? <>
-            {renderSection('session-cause', titles.judgement, narrative.judgement)}
-            {renderSection('session-expectation', titles.expectation, narrative.expectation)}
-            {renderPlan()}
-          </>
-          : <>
-            {renderSection('session-expectation', titles.expectation, narrative.expectation)}
-            {renderSection('session-cause', titles.judgement, narrative.judgement)}
-            {renderPlan()}
-          </>}
+      {/* 四段各自成段、**段间空一行**；不写小标题、不加分隔线（用户定稿）。 */}
+      <p className="mi-analysis-timeline__session-narrative" data-session-narrative>
+        {paragraphs.join('\n\n')}
+      </p>
     </>
   )
 }
